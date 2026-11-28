@@ -452,3 +452,58 @@
 .cr-wa-testes { display: grid; gap: var(--e2); padding-top: var(--e3); border-top: 1px solid var(--border); margin-top: var(--e2); }
 .cr-wa-barra { position: sticky; bottom: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: var(--e3); flex-wrap: wrap; margin-top: var(--e3); padding: var(--e3) var(--e4); border: 1px solid var(--border-forte); border-radius: 10px; background: var(--surface-2); box-shadow: 0 -6px 18px rgba(0, 0, 0, .25); }
 .cr-wa-barra .cr-botoes { margin: 0; }
+
+/* ---------- a Central inteira (28/11/2026, "melhora a área dos robôs inteira") ----------
+   Máquinas, Registros e Ajustes viraram páginas no lugar do quadro (não mais gaveta por cima); o topo ganhou a faixa do
+   resumo (funcionando, atenção, fila, erros) e cada robô, o ponto do estado no canto do ícone. */
+.cr-pagina { display: flex; flex-direction: column; gap: var(--e4); max-width: 1120px; }
+.cr-pagina-topo { padding-bottom: var(--e4); border-bottom: 1px solid var(--border); }
+.cr-pagina-abas .cr-abas { padding: 0; margin-top: calc(var(--e4) * -1); }
+.cr-pagina-corpo { min-width: 0; }
+
+@media (min-width: 900px) {
+  .cr-pagina.com-lateral { display: grid; grid-template-columns: 200px minmax(0, 1fr); column-gap: var(--e6); row-gap: var(--e5); align-items: start; }
+  .cr-pagina.com-lateral .cr-pagina-topo { grid-column: 1 / -1; }
+  .cr-pagina.com-lateral .cr-pagina-abas { position: sticky; top: 0; }
+  .cr-pagina.com-lateral .cr-abas { flex-direction: column; gap: 2px; margin: 0; border-bottom: 0; overflow: visible; }
+  .cr-pagina.com-lateral .cr-aba { height: 36px; padding: 0 var(--e3); border-radius: 6px; text-align: left; font-size: var(--f-sm); }
+  .cr-pagina.com-lateral .cr-aba:hover { background: var(--surface-2); }
+  .cr-pagina.com-lateral .cr-aba.ativa { background: var(--surface-3); }
+  .cr-pagina.com-lateral .cr-aba.ativa::after { left: 0; right: auto; top: 8px; bottom: 8px; width: 2px; height: auto; border-radius: 2px; }
+  .cr-pagina.com-lateral .cr-pagina-corpo { max-width: 820px; }
+}
+
+/* as máquinas em cartões lado a lado */
+.cr-maquinas-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--e4); }
+.cr-maquinas-grade .cr-maquina-ficha, .cr-maquinas-grade .cr-maquina-ficha:first-child { padding: var(--e4); border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
+.cr-maquinas-grade .cr-botoes { margin-top: var(--e4); }
+
+/* a faixa do resumo */
+.cr-resumo-faixa { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e2); margin-top: var(--e4); }
+.cr-resumo-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: var(--e3) var(--e4); border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); color: var(--ink-muted); font-size: var(--f-sm); text-align: left; }
+button.cr-resumo-item { cursor: pointer; }
+button.cr-resumo-item:hover { border-color: var(--border-forte); background: var(--surface-3); }
+.cr-resumo-item b { color: var(--ink); font-size: var(--f-xl); font-weight: 500; line-height: 1.15; }
+.cr-resumo-item small { color: var(--ink-faint); font-size: var(--f-sm); }
+.cr-resumo-item.ok b { color: var(--ok); }
+.cr-resumo-item.aviso { border-color: rgba(210, 153, 34, 0.45); }
+.cr-resumo-item.aviso b { color: var(--warn); }
+.cr-resumo-item.erro { border-color: rgba(240, 136, 62, 0.45); }
+.cr-resumo-item.erro b { color: var(--danger); }
+.cr-resumo-item.neutro b { color: var(--ink); }
+@media (min-width: 600px) { .cr-resumo-faixa { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* o ponto do estado no canto do ícone (a pausa continua com o símbolo dela) */
+.cr-app-ponto { position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--bg); background: var(--ink-faint); }
+.cr-app-ponto.ok { background: var(--ok); }
+.cr-app-ponto.aviso { background: var(--warn); }
+.cr-app-ponto.erro { background: var(--danger); }
+.cr-ocorrencia .cr-app-ponto { display: none; }
+/* as chaves que dependem de outra (28/11/2026, "muita opcao acho"): só com a de cima ligada, recuadas; linhas mais baixas */
+.cr-wa-chave { padding: 6px 0; }
+.cr-wa-filha { position: relative; padding-left: 20px; }
+.cr-wa-filha.nivel-2 { padding-left: 40px; }
+.cr-wa-filha::before { content: ''; position: absolute; left: 6px; top: 0; bottom: 50%; width: 9px; border-left: 1px solid var(--border-forte); border-bottom: 1px solid var(--border-forte); border-bottom-left-radius: 4px; }
+.cr-wa-filha.nivel-2::before { left: 26px; }
+.cr-wa-chaves li.cr-wa-filha { border-top: 0; }
+.cr-wa-filha .cr-wa-nome { font-size: var(--f-sm); }

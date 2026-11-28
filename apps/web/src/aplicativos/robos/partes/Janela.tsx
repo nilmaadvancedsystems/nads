@@ -7,6 +7,21 @@ import { IconeDoRobo } from './IconeDoRobo';
 const FECHAR_MS = 160;
 const semMovimento = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+/**
+ * Uma página da navegação (28/11/2026, "melhora a área dos robôs inteira"): Máquinas, Registros e Ajustes deixaram de ser
+ * gaveta por cima do quadro e viraram páginas no lugar dele, com o trilho marcando onde a pessoa está. `lateral`: as abas
+ * numa coluna à esquerda no PC (os Ajustes, que têm muitas); no celular, sempre na linha de cima.
+ */
+export function Pagina({ titulo, children, abas, rotulo, lateral }: { titulo: ReactNode; children: ReactNode; abas?: ReactNode; rotulo: string; lateral?: boolean }) {
+  return (
+    <section className={'cr-pagina' + (lateral && abas ? ' com-lateral' : '')} aria-label={rotulo}>
+      <header className="cr-pagina-topo">{titulo}</header>
+      {abas && <div className="cr-pagina-abas">{abas}</div>}
+      <div className="cr-pagina-corpo">{children}</div>
+    </section>
+  );
+}
+
 export function Janela({ titulo, aoFechar, children, abas, rotulo }: { titulo: ReactNode; aoFechar: () => void; children: ReactNode; /** as abas, fixas debaixo do título */ abas?: ReactNode; rotulo: string }) {
   const [fechando, setFechando] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);

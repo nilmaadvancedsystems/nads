@@ -1393,11 +1393,30 @@ export function textoDoResumo(c: ContagemDoDia): string {
 export type GrupoDaChave = 'atendimento' | 'escritorio' | 'avisos' | 'trava';
 
 export const GRUPOS_DAS_CHAVES: { id: GrupoDaChave; titulo: string; dica: string; chaves: ChaveDoWhatsapp[] }[] = [
-  { id: 'atendimento', titulo: 'Atendimento ao cliente', dica: 'Quando o cliente escreve para o robô', chaves: ['autoatendimento', 'ia', 'audio', 'respostas', 'conversas', 'arquivos', 'chamados', 'avaliacao'] },
+  { id: 'atendimento', titulo: 'Atendimento ao cliente', dica: 'Quando o cliente escreve para o robô', chaves: ['respostas', 'conversas', 'arquivos', 'autoatendimento', 'ia', 'chamados', 'audio', 'avaliacao'] },
   { id: 'escritorio', titulo: 'Envios do escritório', dica: 'O que o nads manda junto com o e-mail', chaves: ['guias', 'boletos', 'mandei'] },
   { id: 'avisos', titulo: 'Avisos automáticos', dica: 'O robô manda sozinho, só a quem já conversou com ele', chaves: ['avisoGuias', 'avisoCertificado', 'avisoBoleto', 'resumoDoDia'] },
   { id: 'trava', titulo: 'Trava e testes', dica: 'Quem pode receber', chaves: ['liberado'] },
 ];
+
+/**
+ * A chave de que cada uma depende (28/11/2026, o dono: "muita opcao acho"): a tela só mostra a dependente com a de cima
+ * ligada, recuada embaixo dela. O robô já não usa a dependente sem a de cima (o Claude e o áudio só no autoatendimento; o
+ * chamado só pelo Claude; a nota só nas tarefas que o autoatendimento abre).
+ */
+export const PAI_DA_CHAVE: Partial<Record<ChaveDoWhatsapp, ChaveDoWhatsapp>> = { ia: 'autoatendimento', audio: 'autoatendimento', avaliacao: 'autoatendimento', chamados: 'ia' };
+
+/** Se a chave aparece na tela: todas as de cima ligadas. */
+export function chaveAparece(chave: ChaveDoWhatsapp, c: Pick<ChavesDoWhatsapp, ChaveDoWhatsapp>): boolean {
+  const pai = PAI_DA_CHAVE[chave];
+  return !pai || (!!c[pai] && chaveAparece(pai, c));
+}
+
+/** Quantos níveis abaixo da primeira (0, 1, 2). */
+export function nivelDaChave(chave: ChaveDoWhatsapp): number {
+  const pai = PAI_DA_CHAVE[chave];
+  return pai ? 1 + nivelDaChave(pai) : 0;
+}
 
 /** A explicação curta de cada chave (a longa fica no explica). */
 export const CURTO_DA_CHAVE: Record<ChaveDoWhatsapp, string> = {

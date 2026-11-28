@@ -4,7 +4,7 @@ import {
   numeroDoWhatsapp, numeroFormatado, passoDoAtendimento, pedidoParaCliente, pedidoRespondido, respostaParaGravar, textoDaResposta, textoDosDocumentos,
   desdeDasRespostas, esperaParaResponder, lerRespostaRecebida, linhaComChaves, mudancasDasChaves, respostasDoPedido,
   CONVERSA_NOVA, MENU_DE_NOVO_MS, conversaComMensagem, idDaConversa, lerConversa, MAX_MENSAGENS_DA_CONVERSA, motivoParaNaoTranscrever, pedidoDaEquipe, transcricaoLimpa, mesesCitados, motivoDoFreioDaResposta, comCabecalho, nomeParaOCliente, vencimentoDoNome, avisosDoDia, conversouHaPouco, dataIso, informacoesDaEmpresa, envioDoArquivoRecebido, motivoParaNaoGuardar, nomeDoArquivoRecebido, textoDoArquivoRecebido, idDaTarefaDoWhatsapp, tarefaDoWhatsapp, especieDaGuia, conversaParaOClaude, documentosParaOClaude, historicoCom, MAX_HISTORICO, mesesParaProcurar, registrosDaPasta, respostaDoEscritor, INSTRUCOES_DO_CLAUDE, opcaoDoClaude, passoComOClaude, perguntaAoClaude, vaiAoClaude, TEXTO_NAO_ENTENDI, TEXTO_NAO_ENTENDI_EQUIPE, TEXTO_DE_ENCERRAR, TEXTO_DE_MAIS_ALGUMA, nomeDaEmpresa, saudacaoDoAtendimento, NOME_DO_ATENDIMENTO, MENU_VALE_MS, NUMERO_DO_ESCRITORIO, RESPOSTA_VALE_MS, TEXTO_DO_ESCRITORIO, TEXTO_FORA_DO_CADASTRO,
-  pedidoDeChamadoDoWhatsapp, perguntaDaAvaliacao, notaDaAvaliacao, obrigadoPelaNota, contarNoDia, textoDoResumo, CONTAGEM_VAZIA, GRUPOS_DAS_CHAVES, CURTO_DA_CHAVE, CHAVES_DO_WHATSAPP,
+  pedidoDeChamadoDoWhatsapp, perguntaDaAvaliacao, notaDaAvaliacao, obrigadoPelaNota, contarNoDia, textoDoResumo, CONTAGEM_VAZIA, GRUPOS_DAS_CHAVES, CURTO_DA_CHAVE, CHAVES_DO_WHATSAPP, PAI_DA_CHAVE, chaveAparece, nivelDaChave,
   type EmpresaDoAtendimento,
 } from './whatsappAtendimento';
 
@@ -622,5 +622,22 @@ describe('a tela das chaves em grupos (28/11/2026)', () => {
   });
   it('a trava fica sozinha no último grupo', () => {
     expect(GRUPOS_DAS_CHAVES[GRUPOS_DAS_CHAVES.length - 1]).toMatchObject({ id: 'trava', chaves: ['liberado'] });
+  });
+});
+
+describe('as chaves que dependem de outra (28/11/2026)', () => {
+  it('a dependente só aparece com as de cima ligadas', () => {
+    expect(chaveAparece('respostas', CHAVES_DESLIGADAS)).toBe(true);
+    expect(chaveAparece('ia', CHAVES_DESLIGADAS)).toBe(false);
+    expect(chaveAparece('ia', { ...CHAVES_DESLIGADAS, autoatendimento: true })).toBe(true);
+    expect(chaveAparece('chamados', { ...CHAVES_DESLIGADAS, ia: true })).toBe(false);
+    expect(chaveAparece('chamados', { ...CHAVES_DESLIGADAS, autoatendimento: true, ia: true })).toBe(true);
+    expect([nivelDaChave('autoatendimento'), nivelDaChave('ia'), nivelDaChave('chamados')]).toEqual([0, 1, 2]);
+  });
+  it('a de cima vem antes no mesmo grupo', () => {
+    for (const g of GRUPOS_DAS_CHAVES) for (const [filha, pai] of Object.entries(PAI_DA_CHAVE)) {
+      if (g.chaves.includes(filha as never)) expect(g.chaves.indexOf(pai as never)).toBeGreaterThanOrEqual(0);
+      if (g.chaves.includes(filha as never)) expect(g.chaves.indexOf(pai as never)).toBeLessThan(g.chaves.indexOf(filha as never));
+    }
   });
 });

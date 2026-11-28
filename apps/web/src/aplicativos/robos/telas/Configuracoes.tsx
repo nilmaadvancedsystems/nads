@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { Central } from '../casca/useCentral';
 import type { PessoaDaEquipe, ValoresDoGrupo } from '../dados/ajustes';
 import { IconeDoRobo } from '../partes/IconeDoRobo';
-import { Confirmacao, Janela } from '../partes/Janela';
+import { Confirmacao, Pagina } from '../partes/Janela';
 import { useAbaAjustes, useAbaAlertas, useAbaHorarios, useAbaQuemPode } from './useAjustes';
 import { TAMANHO_DO_QR, useAbaWhatsapp } from './useWhatsapp';
 import { useConversas } from './useConversas';
@@ -16,14 +16,14 @@ const ABAS: { id: AbaDosAjustes; nome: string; nivel: 'todos' | 'administrar' | 
   { id: 'alertas', nome: 'Alertas', nivel: 'administrar' }, { id: 'whatsapp', nome: 'WhatsApp', nivel: 'admin' }, { id: 'conversas', nome: 'Conversas', nivel: 'administrar' }, { id: 'pessoas', nome: 'Quem pode', nivel: 'admin' },
 ];
 
-export function PainelConfiguracoes({ central, aba, irPara, aoFechar }: { central: Central; aba: string; irPara: (a: AbaDosAjustes) => void; aoFechar: () => void }) {
+export function PainelConfiguracoes({ central, aba, irPara }: { central: Central; aba: string; irPara: (a: AbaDosAjustes) => void }) {
   const visiveis = ABAS.filter(a => a.nivel === 'todos' || (a.nivel === 'administrar' ? central.administra : central.permissao.admin));
   const atual = visiveis.find(a => a.id === aba)?.id || 'conta';
   return (
-    <Janela rotulo="Ajustes" aoFechar={aoFechar}
+    <Pagina rotulo="Ajustes" lateral
       titulo={<div className="cr-cabeca"><IconeDoRobo nome="settings" tamanho={22} /><h1 className="cr-titulo-simples">Ajustes</h1></div>}
       abas={visiveis.length > 1 ? (
-        <div className="cr-abas" role="tablist" aria-label="Partes dos ajustes">
+        <div className="cr-abas" role="tablist" aria-label="Partes dos ajustes" aria-orientation="vertical">
           {visiveis.map(a => <button key={a.id} type="button" role="tab" aria-selected={atual === a.id} className={'cr-aba' + (atual === a.id ? ' ativa' : '')} onClick={() => irPara(a.id)}>{a.nome}</button>)}
         </div>
       ) : undefined}>
@@ -36,7 +36,7 @@ export function PainelConfiguracoes({ central, aba, irPara, aoFechar }: { centra
         {atual === 'conversas' && <AbaConversas central={central} />}
         {atual === 'pessoas' && <AbaQuemPode central={central} />}
       </div>
-    </Janela>
+    </Pagina>
   );
 }
 
@@ -351,11 +351,11 @@ function AbaWhatsapp({ central }: { central: Central }) {
               <div key={g.id} className={'cr-wa-grupo' + (g.id === 'trava' ? ' trava' + (g.itens[0]?.ligada ? ' aberta' : '') : '')}>
                 <div className="cr-wa-grupo-topo">
                   <div><b>{g.titulo}</b><span className="cr-fraco cr-pequeno">{g.dica}</span></div>
-                  {g.id !== 'trava' && <span className="cr-wa-contagem">{g.ligadas} de {g.itens.length}</span>}
+                  {g.id !== 'trava' && <span className="cr-wa-contagem">{g.ligadas} de {g.total}</span>}
                 </div>
                 <ul className="cr-wa-chaves">
                   {g.itens.map(c => (
-                    <li key={c.chave}>
+                    <li key={c.chave} className={c.nivel ? 'cr-wa-filha nivel-' + c.nivel : undefined}>
                       <label className="cr-wa-chave" title={c.explica}>
                         <span className="cr-wa-texto">
                           <span className="cr-wa-nome">{c.rotulo}{c.mudou && <span className="cr-wa-mudou">mudou</span>}</span>

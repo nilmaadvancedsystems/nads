@@ -1586,13 +1586,13 @@ const GRUPOS_DAS_CHAVES = [
 		titulo: "Atendimento ao cliente",
 		dica: "Quando o cliente escreve para o robô",
 		chaves: [
-			"autoatendimento",
-			"ia",
-			"audio",
 			"respostas",
 			"conversas",
 			"arquivos",
+			"autoatendimento",
+			"ia",
 			"chamados",
+			"audio",
 			"avaliacao"
 		]
 	},
@@ -1624,6 +1624,20 @@ const GRUPOS_DAS_CHAVES = [
 		chaves: ["liberado"]
 	}
 ];
+const PAI_DA_CHAVE = {
+	ia: "autoatendimento",
+	audio: "autoatendimento",
+	avaliacao: "autoatendimento",
+	chamados: "ia"
+};
+function chaveAparece(chave, c) {
+	const pai = PAI_DA_CHAVE[chave];
+	return !pai || !!c[pai] && chaveAparece(pai, c);
+}
+function nivelDaChave(chave) {
+	const pai = PAI_DA_CHAVE[chave];
+	return pai ? 1 + nivelDaChave(pai) : 0;
+}
 const CURTO_DA_CHAVE = {
 	autoatendimento: "Menu de opções para quem escreve",
 	ia: "O Claude entende e escreve a resposta",
@@ -6359,6 +6373,7 @@ exports.MENU_VALE_MS = MENU_VALE_MS;
 exports.MESES_DA_PASTA = MESES_DA_PASTA;
 exports.NOME_DO_ATENDIMENTO = NOME_DO_ATENDIMENTO;
 exports.NUMERO_DO_ESCRITORIO = NUMERO_DO_ESCRITORIO;
+exports.PAI_DA_CHAVE = PAI_DA_CHAVE;
 exports.PEDACO_DO_ARQUIVO_RECEBIDO = PEDACO_DO_ARQUIVO_RECEBIDO;
 exports.PEDIDO_DE_TRANSCRICAO = PEDIDO_DE_TRANSCRICAO;
 exports.RESPONDENDO_MS = RESPONDENDO_MS;
@@ -6376,6 +6391,7 @@ exports.TEXTO_NAO_ENTENDI_EQUIPE = TEXTO_NAO_ENTENDI_EQUIPE;
 exports.TIPOS_DE_ARQUIVO_RECEBIDO = TIPOS_DE_ARQUIVO_RECEBIDO;
 exports.TIPOS_DE_CHAMADO = TIPOS_DE_CHAMADO;
 exports.avisosDoDia = avisosDoDia;
+exports.chaveAparece = chaveAparece;
 exports.chaveDoNome = chaveDoNome;
 exports.chavesParaGravar = chavesParaGravar;
 exports.comCabecalho = comCabecalho;
@@ -6411,6 +6427,7 @@ exports.motivoDoFreioDaResposta = motivoDoFreioDaResposta;
 exports.motivoParaNaoGuardar = motivoParaNaoGuardar;
 exports.motivoParaNaoTranscrever = motivoParaNaoTranscrever;
 exports.mudancasDasChaves = mudancasDasChaves;
+exports.nivelDaChave = nivelDaChave;
 exports.nomeDaEmpresa = nomeDaEmpresa;
 exports.nomeDoArquivoRecebido = nomeDoArquivoRecebido;
 exports.nomeParaOCliente = nomeParaOCliente;

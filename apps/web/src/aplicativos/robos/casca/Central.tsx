@@ -35,6 +35,7 @@ export function Central() {
   const busca = useBusca(central.situacoes);
   const ir = useNavigate();
   const atencaoRef = useRef<HTMLElement>(null);
+  const filasRef = useRef<HTMLElement>(null);
   const { '*': resto = '' } = useParams();
   const partes = resto.split('/').filter(Boolean);
   const secao = partes[0] || '';
@@ -44,6 +45,19 @@ export function Central() {
   const abrir = (id: string, a: AbaDoRobo = 'geral') => ir('/robos/robo/' + id + '/' + a);
 
   const atencao = central.situacoes.filter(s => s.tom === 'erro' || s.tom === 'aviso');
+  // Máquinas, Registros e Ajustes (28/11/2026): páginas no lugar do quadro, não mais gaveta por cima dele
+  const pagina = secao === 'maquinas' ? <PainelMaquinas central={central} acoes={acoes} />
+    : secao === 'registros' ? <PainelRegistros central={central} acoes={acoes} />
+    : secao === 'configuracoes' ? <PainelConfiguracoes central={central} aba={partes[1] || ''} irPara={a => ir('/robos/configuracoes/' + a, { replace: true })} />
+    : null;
+  // o resumo do topo: quatro números que levam ao lugar certo
+  const funcionando = central.situacoes.filter(s => s.tom === 'ok' && !s.pausa).length;
+  const resumo = [
+    { id: 'ok', rotulo: 'funcionando', valor: funcionando, de: central.situacoes.length, tom: 'ok', ir: undefined },
+    { id: 'atencao', rotulo: atencao.length === 1 ? 'pede atenção' : 'pedem atenção', valor: atencao.length, tom: atencao.length ? 'aviso' : 'neutro', ir: () => atencaoRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) },
+    { id: 'fila', rotulo: 'na fila', valor: central.filas.esperando, tom: 'neutro', ir: () => filasRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) },
+    { id: 'erros', rotulo: central.erros.length === 1 ? 'erro hoje' : 'erros hoje', valor: central.erros.length, tom: central.erros.length ? 'erro' : 'neutro', ir: () => ir('/robos/registros') },
+  ] as const;
   const visiveis = new Set(busca.visiveis.map(s => s.robo.id));
   const campoDeBusca = (classe: string) => (
     <label className={'cr-busca ' + classe}>
@@ -55,7 +69,7 @@ export function Central() {
   return (
     <div className="cr">
       <div className="cr-rolagem">
-        <main className="cr-inicio">
+        {pagina ? <main className="cr-inicio">{pagina}</main> : <main className="cr-inicio">
           <header className="cr-topo">
             <div className="cr-topo-nome">
               <h1>Central dos robôs</h1>
@@ -79,6 +93,15 @@ export function Central() {
             </div>
           </header>
           {campoDeBusca('cr-so-celular')}
+          {central.carregado && !central.semPermissao && (
+            <div className="cr-resumo-faixa" role="list" aria-label="Resumo">
+              {resumo.map(x => {
+                const corpo = <><b className="num">{x.valor}{'de' in x && <small>/{x.de}</small>}</b><span>{x.rotulo}</span></>;
+                return x.ir ? <button key={x.id} type="button" role="listitem" className={'cr-resumo-item ' + x.tom} onClick={x.ir}>{corpo}</button>
+                  : <div key={x.id} role="listitem" className={'cr-resumo-item ' + x.tom}>{corpo}</div>;
+              })}
+            </div>
+          )}
 
           <div className="cr-colunas">
             <div className="cr-principal">
@@ -99,7 +122,7 @@ export function Central() {
                         const naFila = s.fila ? s.fila.esperando + s.fila.andamento : 0;
                         return (
                           <button key={s.robo.id} type="button" className="cr-app" onClick={() => abrir(s.robo.id)} aria-label={s.robo.nome + ': ' + (s.pausa ? 'Pausado' : s.rotulo)}>
-                            <AppIcone robo={s.robo}>{s.pausa && <span className="cr-app-pausa"><IconeDoRobo nome="pausa" tamanho={10} /></span>}</AppIcone>
+                            <AppIcone robo={s.robo}>{s.pausa ? <span className="cr-app-pausa"><IconeDoRobo nome="pausa" tamanho={10} /></span> : <span className={'cr-app-ponto ' + s.tom} />}</AppIcone>
                             <span className="cr-app-nome">{s.robo.nome}</span>
                             {s.tom === 'erro' || s.tom === 'aviso' ? <Estado tom={s.tom}>{(s.pausa ? 'pausado' : s.rotulo).toLowerCase()}</Estado>
                               : <span className="cr-estado">{s.pausa ? 'pausado' : naFila ? <><span className="num">{naFila}</span> na fila</> : s.rotulo.toLowerCase()}</span>}
@@ -169,7 +192,7 @@ export function Central() {
                 ) : <p className="cr-calmo">Nenhum erro hoje.</p>}
               </section>
 
-              <section className="cr-bloco">
+              <section className="cr-bloco" ref={filasRef}>
                 <div className="cr-bloco-topo"><h2>Filas</h2></div>
                 {central.filas.linhas.length ? (
                   <table className="cr-tabela">
@@ -189,7 +212,7 @@ export function Central() {
               </section>
             </aside>
           </div>
-        </main>
+        </main>}
       </div>
 
       <nav className="cr-nav" aria-label="Navegação">
@@ -209,9 +232,6 @@ export function Central() {
         <JanelaDoRobo key={roboAberto.robo.id} central={central} s={roboAberto} aba={aba} acoes={acoes} aoFechar={voltar}
           irPara={a => ir('/robos/robo/' + roboAberto.robo.id + '/' + a, { replace: true })} />
       )}
-      {secao === 'maquinas' && <PainelMaquinas central={central} acoes={acoes} aoFechar={voltar} />}
-      {secao === 'registros' && <PainelRegistros central={central} acoes={acoes} aoFechar={voltar} />}
-      {secao === 'configuracoes' && <PainelConfiguracoes central={central} aba={partes[1] || ''} irPara={a => ir('/robos/configuracoes/' + a, { replace: true })} aoFechar={voltar} />}
 
       {acoes.pendente && (
         <Confirmacao

@@ -4,7 +4,7 @@ import { robos as r } from '@nads/core';
 import { useState } from 'react';
 import type { Central, useAcoes } from '../casca/useCentral';
 import { IconeDoRobo } from '../partes/IconeDoRobo';
-import { Janela } from '../partes/Janela';
+import { Pagina } from '../partes/Janela';
 import { Estado, Historico, Refazer } from './JanelaDoRobo';
 
 type Acoes = ReturnType<typeof useAcoes>;
@@ -24,10 +24,11 @@ const Titulo = ({ icone, texto }: { icone: string; texto: string }) => (
   <div className="cr-cabeca"><IconeDoRobo nome={icone} tamanho={22} /><h1 className="cr-titulo-simples">{texto}</h1></div>
 );
 
-export function PainelMaquinas({ central, acoes, aoFechar }: { central: Central; acoes: Acoes; aoFechar: () => void }) {
+export function PainelMaquinas({ central, acoes }: { central: Central; acoes: Acoes }) {
   return (
-    <Janela rotulo="Máquinas" aoFechar={aoFechar} titulo={<Titulo icone="servidor" texto="Máquinas" />}>
+    <Pagina rotulo="Máquinas" titulo={<Titulo icone="servidor" texto="Máquinas" />}>
       {acoes.erro && !acoes.pendente && <p className="cr-erro-linha" role="alert" style={{ marginBottom: 16 }}>{acoes.erro}</p>}
+      <div className="cr-maquinas-grade">
       {central.maquinas.map(m => {
         const robos = central.situacoes.filter(s => s.robo.maquina === m.maquina.id);
         return (
@@ -59,17 +60,18 @@ export function PainelMaquinas({ central, acoes, aoFechar }: { central: Central;
           </section>
         );
       })}
-    </Janela>
+      </div>
+    </Pagina>
   );
 }
 
 const horaDe = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
 
-export function PainelRegistros({ central, acoes, aoFechar }: { central: Central; acoes: Acoes; aoFechar: () => void }) {
+export function PainelRegistros({ central, acoes }: { central: Central; acoes: Acoes }) {
   const [soErros, setSoErros] = useState(false);
   const lista = central.atividades.filter(a => !soErros || a.erro).slice(0, 80);
   return (
-    <Janela rotulo="Registros" aoFechar={aoFechar} titulo={<Titulo icone="terminal" texto="Registros" />}>
+    <Pagina rotulo="Registros" titulo={<Titulo icone="terminal" texto="Registros" />}>
       {acoes.erro && !acoes.pendente && <p className="cr-erro-linha" role="alert" style={{ marginBottom: 16 }}>{acoes.erro}</p>}
       <section className="cr-secao">
         <div className="cr-registros-barra">
@@ -100,6 +102,6 @@ export function PainelRegistros({ central, acoes, aoFechar }: { central: Central
         <h2>Pedidos feitos pela central</h2>
         <Historico comandos={central.comandos.slice(0, 20)} agora={central.agora} />
       </section>
-    </Janela>
+    </Pagina>
   );
 }

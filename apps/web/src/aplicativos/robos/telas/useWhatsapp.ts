@@ -121,11 +121,12 @@ export function useAbaWhatsapp(por: string) {
       lista: r.CHAVES_DO_WHATSAPP.map(c => ({ ...c, ligada: !!rascunho?.[c.chave], mudou: !!rascunho && !!salvas && rascunho[c.chave] !== salvas[c.chave] })),
       // os grupos da tela (28/11/2026, "melhora a ui"): o título, a dica, as chaves com a explicação curta e quantas estão ligadas
       grupos: r.GRUPOS_DAS_CHAVES.map(g => {
-        const itens = g.chaves.map(k => {
+        // a dependente só aparece com a de cima ligada (no rascunho), recuada embaixo dela
+        const itens = g.chaves.filter(k => !rascunho || r.chaveAparece(k, rascunho)).map(k => {
           const c = r.CHAVES_DO_WHATSAPP.find(x => x.chave === k);
-          return { chave: k, rotulo: c ? c.rotulo : k, curto: r.CURTO_DA_CHAVE[k], explica: c ? c.explica : '', ligada: !!rascunho?.[k], mudou: !!rascunho && !!salvas && rascunho[k] !== salvas[k] };
+          return { chave: k, rotulo: c ? c.rotulo : k, curto: r.CURTO_DA_CHAVE[k], explica: c ? c.explica : '', nivel: r.nivelDaChave(k), ligada: !!rascunho?.[k], mudou: !!rascunho && !!salvas && rascunho[k] !== salvas[k] };
         });
-        return { id: g.id, titulo: g.titulo, dica: g.dica, itens, ligadas: itens.filter(i => i.ligada).length };
+        return { id: g.id, titulo: g.titulo, dica: g.dica, itens, ligadas: g.chaves.filter(k => !!rascunho?.[k]).length, total: g.chaves.length };
       }),
       trocar: (chave: r.ChaveDoWhatsapp) => setRascunho(c => (c ? { ...c, [chave]: !c[chave] } : c)),
       empresaDeTeste: rascunho?.empresaDeTeste ?? '',
