@@ -3,7 +3,7 @@ import {
   CHAVES_DESLIGADAS, chavesParaGravar, envioMaisRecente, lerChaves, lerMensagemRecebida, mensagemDasGuias, mensagemDoBoleto, mensagemDoMandei,
   numeroDoWhatsapp, numeroFormatado, passoDoAtendimento, pedidoParaCliente, pedidoRespondido, respostaParaGravar, textoDaResposta, textoDosDocumentos,
   desdeDasRespostas, esperaParaResponder, lerRespostaRecebida, linhaComChaves, mudancasDasChaves, respostasDoPedido,
-  CONVERSA_NOVA, MENU_DE_NOVO_MS, mesesCitados, motivoDoFreioDaResposta, comCabecalho, nomeParaOCliente, vencimentoDoNome, avisosDoDia, conversouHaPouco, dataIso, informacoesDaEmpresa, envioDoArquivoRecebido, motivoParaNaoGuardar, nomeDoArquivoRecebido, textoDoArquivoRecebido, idDaTarefaDoWhatsapp, tarefaDoWhatsapp, especieDaGuia, conversaParaOClaude, documentosParaOClaude, historicoCom, MAX_HISTORICO, mesesParaProcurar, registrosDaPasta, respostaDoEscritor, INSTRUCOES_DO_CLAUDE, opcaoDoClaude, passoComOClaude, perguntaAoClaude, vaiAoClaude, TEXTO_NAO_ENTENDI, TEXTO_NAO_ENTENDI_EQUIPE, TEXTO_DE_ENCERRAR, TEXTO_DE_MAIS_ALGUMA, nomeDaEmpresa, saudacaoDoAtendimento, NOME_DO_ATENDIMENTO, MENU_VALE_MS, NUMERO_DO_ESCRITORIO, RESPOSTA_VALE_MS, TEXTO_DO_ESCRITORIO, TEXTO_FORA_DO_CADASTRO,
+  CONVERSA_NOVA, MENU_DE_NOVO_MS, conversaComMensagem, idDaConversa, lerConversa, MAX_MENSAGENS_DA_CONVERSA, motivoParaNaoTranscrever, pedidoDaEquipe, transcricaoLimpa, mesesCitados, motivoDoFreioDaResposta, comCabecalho, nomeParaOCliente, vencimentoDoNome, avisosDoDia, conversouHaPouco, dataIso, informacoesDaEmpresa, envioDoArquivoRecebido, motivoParaNaoGuardar, nomeDoArquivoRecebido, textoDoArquivoRecebido, idDaTarefaDoWhatsapp, tarefaDoWhatsapp, especieDaGuia, conversaParaOClaude, documentosParaOClaude, historicoCom, MAX_HISTORICO, mesesParaProcurar, registrosDaPasta, respostaDoEscritor, INSTRUCOES_DO_CLAUDE, opcaoDoClaude, passoComOClaude, perguntaAoClaude, vaiAoClaude, TEXTO_NAO_ENTENDI, TEXTO_NAO_ENTENDI_EQUIPE, TEXTO_DE_ENCERRAR, TEXTO_DE_MAIS_ALGUMA, nomeDaEmpresa, saudacaoDoAtendimento, NOME_DO_ATENDIMENTO, MENU_VALE_MS, NUMERO_DO_ESCRITORIO, RESPOSTA_VALE_MS, TEXTO_DO_ESCRITORIO, TEXTO_FORA_DO_CADASTRO,
   type EmpresaDoAtendimento,
 } from './whatsappAtendimento';
 
@@ -25,7 +25,7 @@ describe('as chaves', () => {
   });
   it('grava só os campos conhecidos e recusa código estranho', () => {
     const g = chavesParaGravar({ ...CHAVES_DESLIGADAS, mandei: true, empresaDeTeste: '77' }, 'Ana', '2026-11-27T15:00:00.000Z');
-    expect(Object.keys(g).sort()).toEqual(['arquivos', 'atualizadoEm', 'atualizadoPor', 'autoatendimento', 'avisoBoleto', 'avisoCertificado', 'avisoGuias', 'boletos', 'empresaDeTeste', 'guias', 'ia', 'liberado', 'mandei', 'numerosDeTeste', 'respostas']);
+    expect(Object.keys(g).sort()).toEqual(['arquivos', 'atualizadoEm', 'atualizadoPor', 'audio', 'autoatendimento', 'avisoBoleto', 'avisoCertificado', 'avisoGuias', 'boletos', 'conversas', 'empresaDeTeste', 'guias', 'ia', 'liberado', 'mandei', 'numerosDeTeste', 'respostas']);
     expect(g.mandei).toBe(true);
     expect(() => chavesParaGravar({ ...CHAVES_DESLIGADAS, empresaDeTeste: 'x1' }, 'Ana', '')).toThrow(/código/);
   });
@@ -512,5 +512,37 @@ describe('o mês que o cliente cita', () => {
       { competencia: '2026-01', enviadoEm: '', arquivos: [{ nome: 'HOLERITE JANEIRO.pdf', id: 'jan' }] },
     ] }], ['2026-01']);
     expect(docs[0].nome).toBe('HOLERITE JANEIRO.pdf');
+  });
+});
+
+describe('o áudio do cliente', () => {
+  it('a mensagem de áudio traz o tipo e a duração', () => {
+    expect(lerMensagemRecebida(msg({ audioMessage: { mimetype: 'audio/ogg; codecs=opus', seconds: 12 } }))).toMatchObject({ tipo: 'audio', mime: 'audio/ogg; codecs=opus', duracao: 12 });
+  });
+  it('o que não é transcrito e a transcrição limpa', () => {
+    expect(motivoParaNaoTranscrever(200, 1000)).toMatch(/3 minutos/);
+    expect(motivoParaNaoTranscrever(10, 0)).toMatch(/vazio/);
+    expect(motivoParaNaoTranscrever(10, 1000)).toBe('');
+    expect(transcricaoLimpa('  "me manda o  das"  ')).toBe('me manda o das');
+    expect(transcricaoLimpa(undefined)).toBe('');
+  });
+});
+
+describe('as conversas para a equipe responder', () => {
+  const T = '2026-11-28T12:00:00.000Z';
+  it('um documento por número (com e sem o 9), com as últimas mensagens', () => {
+    expect(idDaConversa('5538999991234')).toBe(idDaConversa('553899991234'));
+    let c = conversaComMensagem(null, '5538999991234', { de: 'cliente', texto: 'oi', em: T }, PADARIA);
+    c = conversaComMensagem(c, '5538999991234', { de: 'robo', texto: 'Olá!', em: T });
+    expect([c.tipo, c.status, c.empresa, c.codigo, c.ultimaDe, (c.mensagens as unknown[]).length]).toEqual(['whatsapp-conversa', 'conversa', 'Padaria Boa', '123', 'robo', 2]);
+    for (let i = 0; i < 120; i++) c = conversaComMensagem(c, '5538999991234', { de: 'cliente', texto: 'm' + i, em: T });
+    expect((c.mensagens as unknown[]).length).toBe(MAX_MENSAGENS_DA_CONVERSA);
+  });
+  it('a tela lê e a equipe responde pela fila', () => {
+    const c = lerConversa('whatsapp-conversa-553899991234', conversaComMensagem(null, '5538999991234', { de: 'cliente', texto: 'oi', em: T }, PADARIA));
+    expect([c.numeroFormatado, c.empresa, c.mensagens[0].de]).toEqual(['(38) 99999-1234', 'Padaria Boa', 'cliente']);
+    const p = pedidoDaEquipe(c, ' Bom dia! Já vou ver. ', { nome: 'Vitor', email: 'v@x', uid: 'u1' });
+    expect([p.tipo, p.status, p.origem, p.para, p.texto, p.clienteId, p.conversa]).toEqual(['whatsapp', 'pendente', 'conversa', '5538999991234', 'Bom dia! Já vou ver.', 'c1', c.id]);
+    expect(() => pedidoDaEquipe(c, '  ', { nome: 'V', email: '', uid: '' })).toThrow(/Escreva/);
   });
 });

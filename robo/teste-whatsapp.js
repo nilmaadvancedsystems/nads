@@ -133,6 +133,7 @@ function cenario(chaves) {
   for (const f of fs.readdirSync(pasta)) fs.rmSync(path.join(pasta, f));
   Z.prepararParaOTeste({ db, sockFalso: sock, driveFalso, chavesDoTeste: chaves, pasta, esperarFalso: async ms => { esperas.push(ms); }, claudeFalso,
     midiaFalsa: async m => Buffer.from('%PDF-do-cliente-' + (m.key && m.key.id)),
+    transcreverFalso: async () => '  "me manda o das"  ',
     leitorFalso: async (id, baixar) => { const arq = await baixar(); return { valor: 'R$' + arq.buffer.length + ',00', vencimento: '20/12/2026' }; } });
   return { db, sock };
 }
@@ -460,6 +461,41 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     // 35 conversas (menu + opção 4) = 70 respostas na hora: passam, mesmo com o freio de 30 do que o escritório manda
     for (let i = 0; i < 35; i++) { await Z.receber(texto(CELULAR_DO_TESTE, 'menu')); await Z.receber(texto(CELULAR_DO_TESTE, '4')); }
     igual('as respostas a quem escreveu não param no 30', sock.mandadas.length, 70);
+  }
+
+  // ---------- 6i. o áudio do cliente (chave audio): transcrito e tratado como texto ----------
+  {
+    const { sock } = cenario({ autoatendimento: true, audio: true, ia: true, empresaDeTeste: '123' });
+    saidaDoClaude = p => (p.includes('me manda o das') ? '{"resposta": "Ouvi seu áudio: segue o DAS.", "documentos": [], "equipe": false}' : null);
+    await Z.receber(chega(CELULAR_DO_TESTE, { audioMessage: { mimetype: 'audio/ogg; codecs=opus', seconds: 5 } }));
+    igual('o áudio transcrito vai ao Claude como texto e o cliente recebe a resposta', sock.mandadas[0] && sock.mandadas[0].text, 'Ouvi seu áudio: segue o DAS.');
+    await Z.receber(chega(CELULAR_DO_TESTE, { audioMessage: { mimetype: 'audio/ogg', seconds: 600 } }));
+    igual('áudio de 10 minutos fica só no celular', sock.mandadas.length, 1);
+  }
+  {
+    const { sock } = cenario({ autoatendimento: true, empresaDeTeste: '123' });
+    await Z.receber(chega(CELULAR_DO_TESTE, { audioMessage: { mimetype: 'audio/ogg', seconds: 5 } }));
+    igual('chave audio desligada: o áudio não é ouvido', sock.mandadas.length, 0);
+  }
+
+  // ---------- 6j. as conversas (chave conversas): guardadas por número e a resposta da equipe pela fila ----------
+  {
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, empresaDeTeste: '123' });
+    await Z.receber(texto(CELULAR_DO_TESTE, 'oi'));
+    await Z.receber(texto(CELULAR_DO_TESTE, '4'));
+    const id = W.idDaConversa(CELULAR_DO_TESTE);
+    await new Promise(ok => setTimeout(ok, 20));
+    const c = db._docs.get('solicitacoesEmail/' + id);
+    igual('a conversa guarda o cliente e o robô, em ordem, com a empresa', c && [c.tipo, c.status, c.empresa, c.mensagens.map(x => x.de).join(',')], ['whatsapp-conversa', 'conversa', 'Padaria Boa', 'cliente,robo,cliente,robo']);
+    verdade('sem o nome NADS na conversa guardada', !!c && !c.mensagens.some(x => x.texto.startsWith('*NADS')));
+    // a equipe responde pela tela: o pedido da fila, com o freio de resposta e marcado como da equipe
+    const p = W.pedidoDaEquipe(W.lerConversa(id, c), 'Bom dia! Já vou verificar.', { nome: 'Vitor', email: 'v@x', uid: 'u1' });
+    const ref = await db.collection('solicitacoesEmail').add(p);
+    await Z.atenderPedido(p, ref, null);
+    await new Promise(ok => setTimeout(ok, 20));
+    const depois = db._docs.get('solicitacoesEmail/' + id);
+    igual('a resposta da equipe sai pelo chip, com o nome NADS', [sock.mandadas[sock.mandadas.length - 1].text, sock.mandadas[sock.mandadas.length - 1].comNome], ['Bom dia! Já vou verificar.', true]);
+    igual('e fica na conversa como da equipe, com quem respondeu', depois && depois.mensagens.slice(-1)[0], { de: 'equipe', texto: 'Bom dia! Já vou verificar.', em: depois.mensagens.slice(-1)[0].em, por: 'Vitor' });
   }
 
   // ---------- 7. o freio ----------

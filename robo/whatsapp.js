@@ -346,7 +346,10 @@ function naoLigado() {
  * sem o 9. Quem chama já está em emOrdem. Devolve o id da mensagem. `responder`: é a resposta do autoatendimento a quem
  * acabou de escrever (27/11/2026): espera de 3 a 8 s, não de 20 a 60.
  */
-async function enviar(numero, conteudo, responder) {
+/** o texto sem o nome "NADS (...)" da frente (na conversa guardada ele só ocupa espaço) */
+const semONome = t => (t.startsWith(W.comCabecalho("x").slice(0, -1)) ? t.slice(W.comCabecalho("x").length - 1) : t).trim();
+
+async function enviar(numero, conteudo, responder, quem) {
   if (estado.situacao !== 'conectado' || !sock) throw new Error('o WhatsApp do robô não está conectado (' + (estado.motivo || estado.situacao) + ')');
   // o freio: o que o escritório manda sozinho, 30 por hora e 150 por dia; a resposta a quem escreveu, 100 e 500 (27/11/2026)
   const freio = responder ? W.motivoDoFreioDaResposta(respostasEnviadas, Date.now()) : R.motivoDoFreio(enviados, Date.now());
@@ -367,6 +370,11 @@ async function enviar(numero, conteudo, responder) {
   if (typeof comNome.caption === 'string' && comNome.caption.trim()) comNome.caption = W.comCabecalho(comNome.caption);
   const msg = await sock.sendMessage(achado.jid, comNome);
   if (responder) guardarRespostaEnviada(Date.now()); else guardarEnvio(Date.now());
+  // na conversa do número (chave conversas): o que o robô (ou a equipe, pela tela) mandou
+  if (chaves.conversas) {
+    const t = comNome.text || comNome.caption || (comNome.fileName ? '(arquivo ' + comNome.fileName + ')' : '');
+    if (t) registrarNaConversa(numero, { de: quem && quem.de === 'equipe' ? 'equipe' : 'robo', texto: semONome(String(t)), em: agoraIso(), ...(quem && quem.por ? { por: quem.por } : {}) });
+  }
   return (msg && msg.key && msg.key.id) || '';
 }
 
@@ -414,9 +422,11 @@ async function atenderPedido(p, ref, anexo) {
   const numero = R.numeroDoWhatsApp(p.para);
   const texto = String(p.texto).trim();
   // com o PDF, a mensagem vai de legenda dele (uma mensagem só, como o Acessórias)
+  // a resposta da equipe pela tela Conversas (28/11/2026): conta no freio de resposta e fica na conversa como da equipe
+  const daEquipe = p.origem === 'conversa';
   const idDaMensagem = await emOrdem(() => enviar(numero, arquivo
     ? { document: arquivo.buffer, mimetype: arquivo.mime, fileName: arquivo.nome, caption: texto }
-    : { text: texto }));
+    : { text: texto }, daEquipe, daEquipe ? { de: 'equipe', por: String(p.criadoPor || '') } : null));
   if (idDaMensagem && ref && ref.path) { rastreio[idDaMensagem] = { caminho: ref.path, em: Date.now() }; guardarRastreio(); }
   if (ref && ref.path) registrarConversa(numero, ref.path);
   if (arquivo && anexo && !p.boleto) await anexo.apagar().catch(() => {});
@@ -458,9 +468,63 @@ async function receber(m) {
   const agora = Date.now();
   // quem falou com o robô (os avisos do dia só vão a quem conversou nos últimos 60 dias)
   atendimentos[r.numero] = Object.assign({}, W.CONVERSA_NOVA, atendimentos[r.numero] || {}, { vistoEm: agora });
+  if (chaves.conversas) await guardarNaConversa(r, agora).catch(err => st.log('whatsapp: não guardei na conversa:', err.message));
   if (chaves.respostas) await guardarResposta(r, agora);
+  if (chaves.audio && chaves.autoatendimento && r.tipo === 'audio') await emOrdem(() => atenderAudio(m, r, agora));
   if (chaves.arquivos && W.TIPOS_DE_ARQUIVO_RECEBIDO.includes(r.tipo)) await emOrdem(() => guardarArquivo(m, r, agora));
   if (chaves.autoatendimento && r.tipo === 'texto') await emOrdem(() => atender(r, agora));
+}
+
+// a conversa de cada número (28/11/2026): uma gravação de cada vez (lê, junta a mensagem e grava)
+let filaDaConversa = Promise.resolve();
+function registrarNaConversa(numero, mensagem, empresa) {
+  const vai = filaDaConversa.then(async () => {
+    const ref = st.db.collection('solicitacoesEmail').doc(W.idDaConversa(numero));
+    const atual = (await ref.get()).data() || null;
+    await ref.set(W.conversaComMensagem(atual, numero, mensagem, empresa));
+  });
+  filaDaConversa = vai.catch(err => { if (st) st.log('whatsapp: não guardei na conversa:', err.message); });
+  return filaDaConversa;
+}
+
+/** A mensagem do cliente na conversa (só de número do cadastro, ou de teste com a trava fechada). */
+async function guardarNaConversa(r, agora) {
+  const teste = numerosDeTeste().some(t => W.mesmoNumero(t, r.numero));
+  if (!chaves.liberado && !teste) return;
+  const empresas = await empresasDoNumero(r.numero, teste);
+  const conversa = atendimentos[r.numero] || null;
+  const empresa = (conversa && conversa.empresa && empresas.find(e => e.codigo === conversa.empresa.codigo)) || empresas[0] || null;
+  if (!empresa) return;
+  const t = r.tipo === 'texto' ? r.texto : W.textoDaResposta(W.respostaParaGravar(r, new Date(agora).toISOString()));
+  await registrarNaConversa(r.numero, { de: 'cliente', texto: t || '(mensagem)', em: r.em || new Date(agora).toISOString() }, empresa);
+}
+
+/**
+ * O áudio do cliente (chave audio, 28/11/2026): baixa, o Gemini transcreve e o texto segue como se ele tivesse escrito (o
+ * menu ou o Claude). Áudio longo demais ou sem fala fica só no celular. O teste troca o transcrever por um de mentira.
+ */
+let transcrever = async (buffer, mime) => {
+  const chave = require('./ia-atendente').lerChave();
+  if (!chave) throw new Error('o robô está sem a chave do Gemini');
+  const { GoogleGenAI } = require('@google/genai');
+  const ai = new GoogleGenAI({ apiKey: chave });
+  const r = await ai.models.generateContent({
+    model: 'gemini-2.5-flash',
+    contents: [{ role: 'user', parts: [{ inlineData: { mimeType: String(mime || 'audio/ogg').split(';')[0], data: buffer.toString('base64') } }, { text: W.PEDIDO_DE_TRANSCRICAO }] }],
+  });
+  return r.text;
+};
+async function atenderAudio(m, r, agora) {
+  const teste = numerosDeTeste().some(t => W.mesmoNumero(t, r.numero));
+  if (!chaves.liberado && !teste) return;
+  const buffer = await baixarMidia(m);
+  const motivo = W.motivoParaNaoTranscrever(Number(r.duracao) || 0, buffer ? buffer.length : 0);
+  if (motivo) { st.log('whatsapp: áudio de', R.numeroFormatado(r.numero), 'não transcrito:', motivo); return; }
+  const t = W.transcricaoLimpa(await transcrever(buffer, r.mime).catch(err => { st.log('whatsapp: a transcrição falhou:', err.message); return ''; }));
+  if (!t) return;
+  st.log('whatsapp: áudio de', R.numeroFormatado(r.numero), 'transcrito (' + t.length + ' letras)');
+  if (chaves.conversas) registrarNaConversa(r.numero, { de: 'cliente', texto: '(áudio, transcrito) ' + t, em: new Date(agora).toISOString() });
+  await atender(Object.assign({}, r, { tipo: 'texto', texto: t }), agora);
 }
 
 /** A mídia da mensagem (o PDF, a foto) em bytes, pela Baileys. O teste troca por uma de mentira. */
@@ -912,8 +976,10 @@ async function atenderComando(p) {
  * Só para o teste (robo/teste-whatsapp.js): um banco e um socket de mentira, as chaves do teste, os arquivos numa pasta
  * temporária e sem a espera entre as mensagens. Nunca chamado pelo vigia.
  */
-function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, log, esperarFalso, claudeFalso, leitorFalso, midiaFalsa }) {
+function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, log, esperarFalso, claudeFalso, leitorFalso, midiaFalsa, transcreverFalso }) {
   if (midiaFalsa) baixarMidia = midiaFalsa;
+  if (transcreverFalso) transcrever = transcreverFalso;
+  filaDaConversa = Promise.resolve();
   if (claudeFalso) perguntarAoClaude = claudeFalso;
   raizDoMapa = { em: 0, dados: null };
   if (leitorFalso) lerAGuia = leitorFalso;

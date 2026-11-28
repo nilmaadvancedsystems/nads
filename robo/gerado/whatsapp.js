@@ -248,6 +248,8 @@ const CHAVES_DESLIGADAS = {
 	avisoGuias: false,
 	avisoCertificado: false,
 	avisoBoleto: false,
+	audio: false,
+	conversas: false,
 	liberado: false,
 	empresaDeTeste: "",
 	numerosDeTeste: [],
@@ -311,6 +313,16 @@ const CHAVES_DO_WHATSAPP = [
 		explica: "No dia seguinte ao vencimento do boleto de honorários do Efí ainda em aberto, o robô manda a 2ª via (só a quem já conversou com ele)."
 	},
 	{
+		chave: "audio",
+		rotulo: "Entender áudio",
+		explica: "O áudio que o cliente manda é transcrito pelo Gemini (o áudio passa pelo Google) e tratado como se ele tivesse escrito: o menu ou o Claude respondem."
+	},
+	{
+		chave: "conversas",
+		rotulo: "Guardar as conversas",
+		explica: "O que o cliente escreve e o que o robô responde fica guardado por número; a equipe lê e responde em Central dos robôs › Conversas, e a resposta sai pelo chip."
+	},
+	{
 		chave: "liberado",
 		rotulo: "Liberar para clientes",
 		explica: "Desligada, tudo vai só para os números de teste (o que iria a um cliente vai ao escritório como TESTE)."
@@ -332,6 +344,8 @@ function lerChaves(bruto) {
 		avisoGuias: d.avisoGuias === true,
 		avisoCertificado: d.avisoCertificado === true,
 		avisoBoleto: d.avisoBoleto === true,
+		audio: d.audio === true,
+		conversas: d.conversas === true,
 		liberado: d.liberado === true,
 		empresaDeTeste: CODIGO_DE_EMPRESA.test(empresa) ? empresa : "",
 		numerosDeTeste: numerosDeTesteValidos(d.numerosDeTeste),
@@ -355,6 +369,8 @@ function chavesParaGravar(c, quem, agoraIso) {
 		avisoGuias: c.avisoGuias,
 		avisoCertificado: c.avisoCertificado,
 		avisoBoleto: c.avisoBoleto,
+		audio: c.audio,
+		conversas: c.conversas,
 		liberado: c.liberado,
 		empresaDeTeste: empresa,
 		numerosDeTeste: numerosDeTesteValidos(c.numerosDeTeste),
@@ -487,7 +503,9 @@ function lerMensagemRecebida(m) {
 		...base,
 		tipo: "audio",
 		texto: "",
-		arquivo: ""
+		arquivo: "",
+		mime: texto(obj(c.audioMessage)?.mimetype) || "audio/ogg",
+		duracao: Number(obj(c.audioMessage)?.seconds) || 0
 	};
 	if (obj(c.videoMessage)) return {
 		...base,
@@ -1105,7 +1123,7 @@ function tarefaDoWhatsapp(d, responsavel, o) {
 			"O cliente pediu para falar com a equipe pelo WhatsApp do robô (" + numeroFormatado(d.numero) + ").",
 			"Motivo: " + d.motivo.slice(0, 300),
 			falas ? "\nÚltimas mensagens:\n" + falas : "",
-			"\nResponda pelo WhatsApp do escritório " + numeroFormatado(NUMERO_DO_ESCRITORIO) + " (o número do robô só manda avisos e o atendimento automático)."
+			"\nResponda em Central dos robôs › Ajustes › Conversas (sai pelo WhatsApp do robô) ou pelo WhatsApp do escritório " + numeroFormatado(NUMERO_DO_ESCRITORIO) + "."
 		].filter(Boolean).join("\n").slice(0, 2e3),
 		clientes: [{
 			codigo,
@@ -1359,6 +1377,91 @@ function mesesCitados(recebido, agora) {
 	for (const [re, mes] of NOMES_DOS_MESES) for (const m of t.matchAll(new RegExp(re.source + String.raw`(?:\s+(?:de\s+)?(20\d{2}))?`, "g"))) pos.push([m.index ?? 0, ano(m[m.length - 1], mes) + "-" + String(mes).padStart(2, "0")]);
 	for (const [, c] of pos.sort((a, b) => a[0] - b[0])) if (!achados.includes(c)) achados.push(c);
 	return achados.slice(0, MAX_MESES_CITADOS);
+}
+const AUDIO_MAX_SEGUNDOS = 180;
+const PEDIDO_DE_TRANSCRICAO = "Transcreva fielmente este áudio de um cliente de um escritório de contabilidade, em português do Brasil. Responda só com o texto falado, sem comentários, sem aspas e sem marcar quem fala. Se não houver fala, responda vazio.";
+function motivoParaNaoTranscrever(duracao, tamanho) {
+	if (!tamanho) return "o áudio chegou vazio";
+	if (duracao > 180) return "o áudio passa de 3 minutos";
+	if (tamanho > 10485760) return "o áudio passa de 10 MB";
+	return "";
+}
+function transcricaoLimpa(t) {
+	return texto(t).trim().replace(/^["'“”]+|["'“”]+$/g, "").replace(/\s+/g, " ").trim().slice(0, 1e3);
+}
+const MAX_MENSAGENS_DA_CONVERSA = 100;
+const DIAS_DAS_CONVERSAS = 30;
+const MAX_LETRAS_DA_MENSAGEM = 1500;
+function idDaConversa(numero) {
+	const d = numero.replace(/\D/g, "");
+	return "whatsapp-conversa-" + (/^55\d{2}9[6-9]\d{7}$/.test(d) ? d.slice(0, 4) + d.slice(5) : d);
+}
+function conversaComMensagem(atual, numero, m, empresa) {
+	const a = obj(atual) || {};
+	const antigas = Array.isArray(a.mensagens) ? a.mensagens.map(obj).filter((x) => !!x) : [];
+	const nova = {
+		de: m.de,
+		texto: m.texto.trim().slice(0, MAX_LETRAS_DA_MENSAGEM),
+		em: m.em,
+		...m.por ? { por: m.por.slice(0, 80) } : {}
+	};
+	const mensagens = [...antigas, nova].slice(-100);
+	return {
+		tipo: "whatsapp-conversa",
+		status: "conversa",
+		numero: texto(a.numero) || numero,
+		empresa: empresa ? empresa.nome : texto(a.empresa),
+		codigo: empresa ? empresa.codigo : texto(a.codigo),
+		clienteId: empresa ? empresa.clienteId : texto(a.clienteId),
+		ultimaEm: m.em,
+		ultimaDe: m.de,
+		ultimaTexto: nova.texto.slice(0, 200),
+		mensagens
+	};
+}
+function lerConversa(id, bruto) {
+	const d = obj(bruto) || {};
+	const quem = (v) => v === "cliente" || v === "equipe" ? v : "robo";
+	const mensagens = (Array.isArray(d.mensagens) ? d.mensagens : []).map(obj).filter((x) => !!x).map((x) => ({
+		de: quem(x.de),
+		texto: texto(x.texto),
+		em: texto(x.em),
+		...texto(x.por) ? { por: texto(x.por) } : {}
+	}));
+	return {
+		id,
+		numero: texto(d.numero),
+		numeroFormatado: numeroFormatado(d.numero),
+		empresa: texto(d.empresa) || "Sem empresa no cadastro",
+		codigo: texto(d.codigo),
+		clienteId: texto(d.clienteId),
+		ultimaEm: texto(d.ultimaEm),
+		ultimaDe: quem(d.ultimaDe),
+		ultimaTexto: texto(d.ultimaTexto),
+		mensagens
+	};
+}
+function pedidoDaEquipe(c, mensagem, por) {
+	const t = mensagem.trim();
+	if (!t) throw new Error("Escreva a mensagem.");
+	if (t.length > 3e3) throw new Error("A mensagem passa de 3000 letras.");
+	if (!numeroDoWhatsapp(c.numero)) throw new Error("A conversa não tem um número válido.");
+	return {
+		tipo: "whatsapp",
+		status: "pendente",
+		origem: "conversa",
+		para: c.numero,
+		texto: t,
+		clienteNome: c.empresa,
+		...c.clienteId ? { clienteId: c.clienteId } : {},
+		conversa: c.id,
+		criadoPor: por.nome,
+		criadoPorEmail: por.email,
+		criadoPorUid: por.uid
+	};
+}
+function desdeDasConversas(agora) {
+	return (/* @__PURE__ */ new Date(agora.getTime() - 30 * 864e5)).toISOString();
 }
 
 //#endregion
@@ -6048,11 +6151,13 @@ function chaveDoNome(nome) {
 }
 
 //#endregion
+exports.AUDIO_MAX_SEGUNDOS = AUDIO_MAX_SEGUNDOS;
 exports.AVISO_SO_QUEM_CONVERSOU_DIAS = AVISO_SO_QUEM_CONVERSOU_DIAS;
 exports.CHAVES_DESLIGADAS = CHAVES_DESLIGADAS;
 exports.CHAVES_DO_WHATSAPP = CHAVES_DO_WHATSAPP;
 exports.CONFIRMACAO_DE_NOVO_MS = CONFIRMACAO_DE_NOVO_MS;
 exports.CONVERSA_NOVA = CONVERSA_NOVA;
+exports.DIAS_DAS_CONVERSAS = DIAS_DAS_CONVERSAS;
 exports.DIAS_DAS_RESPOSTAS = DIAS_DAS_RESPOSTAS;
 exports.ESPERA_DO_CLAUDE_MS = ESPERA_DO_CLAUDE_MS;
 exports.HORA_DOS_AVISOS = HORA_DOS_AVISOS;
@@ -6061,6 +6166,7 @@ exports.INSTRUCOES_DO_ESCRITOR = INSTRUCOES_DO_ESCRITOR;
 exports.MAX_ARQUIVOS_DO_ATENDIMENTO = MAX_ARQUIVOS_DO_ATENDIMENTO;
 exports.MAX_ARQUIVO_RECEBIDO = MAX_ARQUIVO_RECEBIDO;
 exports.MAX_HISTORICO = MAX_HISTORICO;
+exports.MAX_MENSAGENS_DA_CONVERSA = MAX_MENSAGENS_DA_CONVERSA;
 exports.MAX_NAO_ENTENDI = MAX_NAO_ENTENDI;
 exports.MAX_NUMEROS_DE_TESTE = MAX_NUMEROS_DE_TESTE;
 exports.MAX_RESPOSTAS_POR_PEDIDO = MAX_RESPOSTAS_POR_PEDIDO;
@@ -6070,6 +6176,7 @@ exports.MESES_DA_PASTA = MESES_DA_PASTA;
 exports.NOME_DO_ATENDIMENTO = NOME_DO_ATENDIMENTO;
 exports.NUMERO_DO_ESCRITORIO = NUMERO_DO_ESCRITORIO;
 exports.PEDACO_DO_ARQUIVO_RECEBIDO = PEDACO_DO_ARQUIVO_RECEBIDO;
+exports.PEDIDO_DE_TRANSCRICAO = PEDIDO_DE_TRANSCRICAO;
 exports.RESPONDENDO_MS = RESPONDENDO_MS;
 exports.RESPOSTAS_POR_DIA = RESPOSTAS_POR_DIA;
 exports.RESPOSTAS_POR_HORA = RESPOSTAS_POR_HORA;
@@ -6087,9 +6194,11 @@ exports.avisosDoDia = avisosDoDia;
 exports.chaveDoNome = chaveDoNome;
 exports.chavesParaGravar = chavesParaGravar;
 exports.comCabecalho = comCabecalho;
+exports.conversaComMensagem = conversaComMensagem;
 exports.conversaParaOClaude = conversaParaOClaude;
 exports.conversouHaPouco = conversouHaPouco;
 exports.dataIso = dataIso;
+exports.desdeDasConversas = desdeDasConversas;
 exports.desdeDasRespostas = desdeDasRespostas;
 exports.documentosParaOClaude = documentosParaOClaude;
 exports.envioDoArquivoRecebido = envioDoArquivoRecebido;
@@ -6097,9 +6206,11 @@ exports.envioMaisRecente = envioMaisRecente;
 exports.especieDaGuia = especieDaGuia;
 exports.esperaParaResponder = esperaParaResponder;
 exports.historicoCom = historicoCom;
+exports.idDaConversa = idDaConversa;
 exports.idDaTarefaDoWhatsapp = idDaTarefaDoWhatsapp;
 exports.informacoesDaEmpresa = informacoesDaEmpresa;
 exports.lerChaves = lerChaves;
+exports.lerConversa = lerConversa;
 exports.lerMensagemRecebida = lerMensagemRecebida;
 exports.lerRespostaRecebida = lerRespostaRecebida;
 exports.linhaComChaves = linhaComChaves;
@@ -6112,6 +6223,7 @@ exports.mesesParaProcurar = mesesParaProcurar;
 exports.mesmoNumero = mesmoNumero;
 exports.motivoDoFreioDaResposta = motivoDoFreioDaResposta;
 exports.motivoParaNaoGuardar = motivoParaNaoGuardar;
+exports.motivoParaNaoTranscrever = motivoParaNaoTranscrever;
 exports.mudancasDasChaves = mudancasDasChaves;
 exports.nomeDaEmpresa = nomeDaEmpresa;
 exports.nomeDoArquivoRecebido = nomeDoArquivoRecebido;
@@ -6121,6 +6233,7 @@ exports.numeroFormatado = numeroFormatado;
 exports.opcaoDoClaude = opcaoDoClaude;
 exports.passoComOClaude = passoComOClaude;
 exports.passoDoAtendimento = passoDoAtendimento;
+exports.pedidoDaEquipe = pedidoDaEquipe;
 exports.pedidoParaCliente = pedidoParaCliente;
 exports.pedidoRespondido = pedidoRespondido;
 exports.perguntaAoClaude = perguntaAoClaude;
@@ -6137,5 +6250,6 @@ exports.textoDasEmpresas = textoDasEmpresas;
 exports.textoDoArquivoRecebido = textoDoArquivoRecebido;
 exports.textoDoMenu = textoDoMenu;
 exports.textoDosDocumentos = textoDosDocumentos;
+exports.transcricaoLimpa = transcricaoLimpa;
 exports.vaiAoClaude = vaiAoClaude;
 exports.vencimentoDoNome = vencimentoDoNome;

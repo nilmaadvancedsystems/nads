@@ -406,3 +406,24 @@
 /* a tela ao vivo do e-CAC (28/11/2026): a foto da tela do robô, clicável */
 .cr-ao-vivo-tela{margin-top:8px;}
 .cr-ao-vivo-tela img{display:block;width:100%;max-width:960px;border:1px solid var(--line,#d0d7de);border-radius:6px;cursor:crosshair;}
+/* as conversas do WhatsApp (28/11/2026): a lista e a conversa aberta lado a lado; no celular, uma de cada vez */
+.cr-conv { display: grid; gap: var(--e4); margin-top: var(--e3); }
+.cr-conv.com-aberta { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.cr-conv-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e2); align-content: start; }
+.cr-conv-item { width: 100%; display: grid; gap: 2px; text-align: left; padding: var(--e3); border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--ink); font: inherit; cursor: pointer; overflow-wrap: anywhere; }
+.cr-conv-item.ativa { border-color: var(--border-forte); }
+.cr-conv-topo { display: flex; justify-content: space-between; gap: var(--e2); }
+.cr-conv-espera { color: var(--warn); font-size: 12px; white-space: nowrap; }
+.cr-conv-ultima { color: var(--ink-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cr-conv-aberta { display: grid; gap: var(--e3); align-content: start; min-width: 0; }
+.cr-conv-cabeca { display: flex; justify-content: space-between; align-items: center; gap: var(--e3); }
+.cr-conv-msgs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--e2); max-height: 50vh; overflow-y: auto; }
+.cr-conv-msg { display: grid; gap: 2px; max-width: 85%; padding: var(--e2) var(--e3); border-radius: 8px; border: 1px solid var(--border); overflow-wrap: anywhere; }
+.cr-conv-msg.cliente { justify-self: start; background: var(--surface-2); }
+.cr-conv-msg.robo, .cr-conv-msg.equipe { justify-self: end; }
+.cr-conv-msg.equipe { border-color: var(--border-forte); }
+.cr-conv-texto { white-space: pre-wrap; }
+@media (max-width: 720px) {
+  .cr-conv.com-aberta { grid-template-columns: minmax(0, 1fr); }
+  .cr-conv.com-aberta .cr-conv-lista { display: none; }
+}

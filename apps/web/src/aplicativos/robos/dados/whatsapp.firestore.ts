@@ -5,6 +5,9 @@
 //                          confere que é admin) e 'whatsapp' (a mensagem de teste para o número do escritório)
 //   config/whatsapp        as chaves (27/11/2026): a regra geral de config deixa a equipe ler e só o admin gravar; lidas uma
 //                          vez quando a aba abre (o robô é quem escuta)
+//   solicitacoesEmail      as conversas (28/11/2026): um documento por número (whatsapp-conversa-<número>, com ultimaEm),
+//                          ao vivo só enquanto a aba Conversas está aberta, até 40; a resposta da equipe é um pedido
+//                          tipo 'whatsapp' (origem 'conversa'), como o teste
 //   solicitacoesEmail      as respostas: os pedidos com respondidoEm dos últimos 7 dias (e os whatsapp-recebida do
 //                          autoatendimento), lidos uma vez quando a pessoa pede, até 30
 import { robos as r } from '@nads/core';
@@ -16,6 +19,7 @@ import type { RepoWhatsapp } from './whatsapp';
 const addDoc = guardarPedido(addDocBruto) as typeof addDocBruto;
 const setDoc = guardarPedido(setDocBruto) as typeof setDocBruto;
 const MAX_RESPOSTAS = 30;
+const MAX_CONVERSAS = 40;
 const ESPERA_MS = 60000;
 
 /** Espera o robô responder no próprio pedido (feito, erro com o motivo, ou 'na-fila' depois de 1 minuto). */
@@ -70,6 +74,18 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
     },
     async gravarChaves(c, por) {
       await setDoc(doc(db, 'config', 'whatsapp'), r.chavesParaGravar(c, por || 'Central dos robôs', new Date().toISOString()));
+    },
+    ouvirConversas(aoMudar, aoErrar) {
+      const q = query(collection(db, 'solicitacoesEmail'), where('ultimaEm', '>=', r.desdeDasConversas(new Date())), orderBy('ultimaEm', 'desc'), limit(MAX_CONVERSAS));
+      return onSnapshot(q, snap => aoMudar(snap.docs.filter(d => d.get('tipo') === 'whatsapp-conversa').map(d => r.lerConversa(d.id, d.data()))),
+        e => aoErrar(/permission|insufficient/i.test(e.message) ? 'Sem acesso às conversas.' : e.message));
+    },
+    async responder(c, texto, por) {
+      const conta = contaDoEntregas();
+      if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');
+      const p = r.pedidoDaEquipe(c, texto, { nome: por || 'Equipe', email: conta.email || '', uid: conta.uid });
+      const ref = await addDoc(collection(db, 'solicitacoesEmail'), { ...p, criadoEm: serverTimestamp() });
+      return esperarORobo(ref);
     },
     async respostas() {
       const q = query(collection(db, 'solicitacoesEmail'), where('respondidoEm', '>=', r.desdeDasRespostas(new Date())), orderBy('respondidoEm', 'desc'), limit(MAX_RESPOSTAS));

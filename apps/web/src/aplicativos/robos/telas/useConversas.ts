@@ -1,0 +1,64 @@
+// ViewModel da aba Conversas dos Ajustes da Central (28/11/2026, o dono: "faz o 1 e o 3"): as conversas do WhatsApp dos
+// últimos 30 dias (o que o cliente escreveu, o que o robô e a equipe responderam), ao vivo enquanto a aba está aberta, e a
+// resposta da equipe, que sai pelo chip (a fila do robô, com a trava e o freio de resposta). A regra é do core
+// (robos/whatsappAtendimento.ts: lerConversa, pedidoDaEquipe); as conversas só existem com a chave "Guardar as conversas".
+import { robos as r } from '@nads/core';
+import { useEffect, useState } from 'react';
+import { useWhatsappDoRobo } from '../dados/repo';
+
+const mensagemDe = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const hora = (iso: string) => {
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? new Date(t).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+};
+const QUEM: Record<r.QuemFala, string> = { cliente: 'Cliente', robo: 'Robô', equipe: 'Equipe' };
+
+export function useConversas(por: string) {
+  const { repo } = useWhatsappDoRobo();
+  const [lista, setLista] = useState<r.ConversaNaTela[] | null>(null);
+  const [erro, setErro] = useState('');
+  const [abertaId, setAbertaId] = useState('');
+  const [texto, setTexto] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
+
+  useEffect(() => repo.ouvirConversas(l => { setLista(l); setErro(''); }, setErro), [repo]);
+
+  const aberta = (lista || []).find(c => c.id === abertaId) || null;
+
+  async function responder() {
+    if (!aberta || enviando) return;
+    setEnviando(true);
+    setAviso(null);
+    try {
+      const r2 = await repo.responder(aberta, texto, por);
+      setTexto('');
+      setAviso({ ok: true, texto: r2 === 'feito' ? 'Mandou pelo WhatsApp do robô.' : 'Na fila do robô: ele ainda não pegou (o robô da nuvem está ligado?).' });
+    } catch (e) {
+      setAviso({ ok: false, texto: mensagemDe(e) });
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return {
+    exemplos: repo.exemplos,
+    carregando: lista === null && !erro,
+    erro,
+    lista: (lista || []).map(c => ({
+      id: c.id, empresa: c.empresa, numero: c.numeroFormatado, quando: hora(c.ultimaEm),
+      ultima: (c.ultimaDe === 'cliente' ? '' : QUEM[c.ultimaDe] + ': ') + c.ultimaTexto,
+      esperando: c.ultimaDe === 'cliente', aberta: c.id === abertaId,
+    })),
+    abrir: (id: string) => { setAbertaId(id); setAviso(null); },
+    fechar: () => setAbertaId(''),
+    aberta: aberta ? {
+      empresa: aberta.empresa, numero: aberta.numeroFormatado,
+      mensagens: aberta.mensagens.map((m, i) => ({ chave: i + '|' + m.em, de: m.de, quem: m.de === 'equipe' && m.por ? m.por : QUEM[m.de], texto: m.texto, quando: hora(m.em) })),
+    } : null,
+    texto, escrever: (v: string) => setTexto(v.slice(0, 3000)),
+    pode: !!aberta && !!texto.trim() && !enviando,
+    enviando, aviso,
+    responder: () => { void responder(); },
+  };
+}

@@ -21,6 +21,10 @@ export interface RepoWhatsapp {
   gravarChaves(c: r.ChavesDoWhatsapp, por: string): Promise<void>;
   /** as respostas dos últimos 7 dias, da mais nova para a mais velha (uma leitura, quando a pessoa pede) */
   respostas(): Promise<r.RespostaRecebida[]>;
+  /** as conversas dos últimos 30 dias, ao vivo enquanto a aba está aberta (28/11/2026); devolve o parar */
+  ouvirConversas(aoMudar: (lista: r.ConversaNaTela[]) => void, aoErrar: (mensagem: string) => void): () => void;
+  /** a resposta da equipe: vai pela fila do robô (sai pelo chip); espera o robô mandar */
+  responder(c: r.ConversaNaTela, texto: string, por: string): Promise<'feito' | 'na-fila'>;
   assinar(aoMudar: () => void): () => void;
   versao(): number;
 }
@@ -45,6 +49,14 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
     r.lerRespostaRecebida('ex2', { tipo: 'whatsapp-recebida', origem: 'autoatendimento', pedeEscritorio: true, empresa: 'Mercado Bom (exemplo)', numero: '5538999990000',
       respondidoEm: new Date(agora - 2 * 86400000).toISOString(), ultimaResposta: 'pediu para falar com o escritório' }),
   ];
+  const ouvintesDasConversas = new Set<() => void>();
+  const PADARIA = { codigo: '123', nome: 'Padaria Boa (exemplo)', clienteId: 'c1' };
+  let conversas: r.ConversaNaTela[] = [
+    r.lerConversa('whatsapp-conversa-553899990000', [
+      { de: 'cliente' as const, texto: 'Bom dia, me manda o DAS de outubro?' }, { de: 'robo' as const, texto: 'Bom dia! Segue o DAS de outubro de 2026.' },
+      { de: 'cliente' as const, texto: 'O valor está alto, pode verificar?' }, { de: 'robo' as const, texto: 'Avisamos a equipe do escritório, que vai te responder.' },
+    ].reduce<Record<string, unknown> | null>((c, m, i) => r.conversaComMensagem(c, '5538999990000', { ...m, em: new Date(agora - (4 - i) * 60000).toISOString() }, PADARIA), null)),
+  ];
   return {
     exemplos: true,
     situacao: () => w,
@@ -68,6 +80,19 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       mudar({ liberado: chaves.liberado });
     },
     async respostas() { await esperar(400); return respostas; },
+    ouvirConversas(aoMudar) {
+      aoMudar(conversas);
+      const f = () => aoMudar(conversas);
+      ouvintesDasConversas.add(f);
+      return () => { ouvintesDasConversas.delete(f); };
+    },
+    async responder(c, texto, por) {
+      r.pedidoDaEquipe(c, texto, { nome: por, email: '', uid: 'exemplo' });
+      await esperar(700);
+      conversas = conversas.map(x => (x.id === c.id ? r.lerConversa(x.id, r.conversaComMensagem({ ...x }, x.numero, { de: 'equipe', texto: texto.trim(), em: new Date().toISOString(), por }, null)) : x));
+      for (const g of ouvintesDasConversas) g();
+      return 'feito';
+    },
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
     versao: () => ver,
   };

@@ -8,11 +8,12 @@ import { IconeDoRobo } from '../partes/IconeDoRobo';
 import { Confirmacao, Janela } from '../partes/Janela';
 import { useAbaAjustes, useAbaAlertas, useAbaHorarios, useAbaQuemPode } from './useAjustes';
 import { TAMANHO_DO_QR, useAbaWhatsapp } from './useWhatsapp';
+import { useConversas } from './useConversas';
 
-export type AbaDosAjustes = 'conta' | 'robos' | 'horarios' | 'alertas' | 'whatsapp' | 'pessoas';
+export type AbaDosAjustes = 'conta' | 'robos' | 'horarios' | 'alertas' | 'whatsapp' | 'conversas' | 'pessoas';
 const ABAS: { id: AbaDosAjustes; nome: string; nivel: 'todos' | 'administrar' | 'admin' }[] = [
   { id: 'conta', nome: 'Conta', nivel: 'todos' }, { id: 'robos', nome: 'Ajustes', nivel: 'administrar' }, { id: 'horarios', nome: 'Horários', nivel: 'administrar' },
-  { id: 'alertas', nome: 'Alertas', nivel: 'administrar' }, { id: 'whatsapp', nome: 'WhatsApp', nivel: 'admin' }, { id: 'pessoas', nome: 'Quem pode', nivel: 'admin' },
+  { id: 'alertas', nome: 'Alertas', nivel: 'administrar' }, { id: 'whatsapp', nome: 'WhatsApp', nivel: 'admin' }, { id: 'conversas', nome: 'Conversas', nivel: 'administrar' }, { id: 'pessoas', nome: 'Quem pode', nivel: 'admin' },
 ];
 
 export function PainelConfiguracoes({ central, aba, irPara, aoFechar }: { central: Central; aba: string; irPara: (a: AbaDosAjustes) => void; aoFechar: () => void }) {
@@ -32,6 +33,7 @@ export function PainelConfiguracoes({ central, aba, irPara, aoFechar }: { centra
         {atual === 'horarios' && <AbaHorarios central={central} />}
         {atual === 'alertas' && <AbaAlertas central={central} />}
         {atual === 'whatsapp' && <AbaWhatsapp central={central} />}
+        {atual === 'conversas' && <AbaConversas central={central} />}
         {atual === 'pessoas' && <AbaQuemPode central={central} />}
       </div>
     </Janela>
@@ -422,6 +424,60 @@ function AbaWhatsapp({ central }: { central: Central }) {
         <Confirmacao titulo="Desconectar o WhatsApp?" rotuloSim="Desconectar" perigo enviando={false} erro="" aoConfirmar={w.desconectar} aoCancelar={w.cancelarDesconectar}
           texto={<p>O robô sai do chip {w.numero} e para de mandar pelo WhatsApp. Para voltar, é preciso ler o QR code de novo com o celular.</p>} />
       )}
+    </div>
+  );
+}
+
+// ---------- Conversas (28/11/2026) ----------
+
+function AbaConversas({ central }: { central: Central }) {
+  const c = useConversas(central.nome);
+  return (
+    <div>
+      <section className="cr-secao">
+        <h2>Conversas do WhatsApp</h2>
+        <p className="cr-fraco cr-pequeno">O que os clientes escreveram ao robô nos últimos 30 dias (com a chave Guardar as conversas ligada). A resposta sai pelo WhatsApp do robô, com o nome NADS na frente.{c.exemplos ? ' Dados de exemplo: nada vai para o banco nem para o WhatsApp.' : ''}</p>
+        {c.carregando && <p className="cr-fraco cr-pequeno" role="status">Lendo as conversas…</p>}
+        {c.erro && <p className="cr-erro-linha" role="alert">{c.erro}</p>}
+        {!c.carregando && !c.erro && !c.lista.length && <p className="cr-fraco cr-pequeno">Nenhuma conversa nos últimos 30 dias.</p>}
+        <div className={'cr-conv' + (c.aberta ? ' com-aberta' : '')}>
+          {c.lista.length > 0 && (
+            <ul className="cr-conv-lista" aria-label="Conversas">
+              {c.lista.map(x => (
+                <li key={x.id}>
+                  <button type="button" className={'cr-conv-item' + (x.aberta ? ' ativa' : '')} onClick={() => c.abrir(x.id)} aria-current={x.aberta ? 'true' : undefined}>
+                    <span className="cr-conv-topo"><b>{x.empresa}</b>{x.esperando && <span className="cr-conv-espera">aguarda</span>}</span>
+                    <span className="cr-fraco cr-pequeno">{x.numero}{x.quando ? ' · ' + x.quando : ''}</span>
+                    <span className="cr-pequeno cr-conv-ultima">{x.ultima}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {c.aberta && (
+            <div className="cr-conv-aberta">
+              <div className="cr-conv-cabeca">
+                <div><b>{c.aberta.empresa}</b> <span className="cr-fraco cr-pequeno">{c.aberta.numero}</span></div>
+                <button type="button" className="cr-botao" onClick={c.fechar}>Voltar</button>
+              </div>
+              <ol className="cr-conv-msgs" aria-label="Mensagens">
+                {c.aberta.mensagens.map(m => (
+                  <li key={m.chave} className={'cr-conv-msg ' + m.de}>
+                    <span className="cr-fraco cr-pequeno">{m.quem}{m.quando ? ' · ' + m.quando : ''}</span>
+                    <span className="cr-conv-texto">{m.texto}</span>
+                  </li>
+                ))}
+              </ol>
+              <label className="cr-campo">
+                <span>Responder</span>
+                <textarea className="cr-whats-texto" rows={3} aria-label="Resposta para o cliente" maxLength={3000} value={c.texto} onChange={e => c.escrever(e.target.value)} />
+              </label>
+              <div className="cr-botoes"><button type="button" className="cr-botao primario" disabled={!c.pode} onClick={c.responder}>{c.enviando ? 'Mandando…' : 'Mandar pelo WhatsApp'}</button></div>
+              {c.aviso && (c.aviso.ok ? <p className="cr-fraco cr-pequeno" role="status">{c.aviso.texto}</p> : <p className="cr-erro-linha" role="alert">{c.aviso.texto}</p>)}
+            </div>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

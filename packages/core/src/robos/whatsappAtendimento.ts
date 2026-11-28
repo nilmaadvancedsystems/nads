@@ -55,6 +55,10 @@ export interface ChavesDoWhatsapp {
   avisoGuias: boolean;
   avisoCertificado: boolean;
   avisoBoleto: boolean;
+  /** o áudio do cliente é transcrito pelo Gemini e tratado como texto (28/11/2026) */
+  audio: boolean;
+  /** a conversa de cada número fica guardada para a equipe ler e responder pelo nads (28/11/2026) */
+  conversas: boolean;
   /** a trava aberta: sai para os clientes (fechada, só para os números de teste) */
   liberado: boolean;
   /** o código da empresa que os números de teste "são" no autoatendimento ('' = nenhuma) */
@@ -68,10 +72,10 @@ export interface ChavesDoWhatsapp {
   atualizadoPor: string;
 }
 
-export type ChaveDoWhatsapp = 'guias' | 'boletos' | 'mandei' | 'respostas' | 'autoatendimento' | 'ia' | 'arquivos' | 'avisoGuias' | 'avisoCertificado' | 'avisoBoleto' | 'liberado';
+export type ChaveDoWhatsapp = 'guias' | 'boletos' | 'mandei' | 'respostas' | 'autoatendimento' | 'ia' | 'arquivos' | 'avisoGuias' | 'avisoCertificado' | 'avisoBoleto' | 'audio' | 'conversas' | 'liberado';
 
 export const CHAVES_DESLIGADAS: ChavesDoWhatsapp = {
-  guias: false, boletos: false, mandei: false, respostas: false, autoatendimento: false, ia: false, arquivos: false, avisoGuias: false, avisoCertificado: false, avisoBoleto: false, liberado: false, empresaDeTeste: '', numerosDeTeste: [], atualizadoEm: '', atualizadoPor: '',
+  guias: false, boletos: false, mandei: false, respostas: false, autoatendimento: false, ia: false, arquivos: false, avisoGuias: false, avisoCertificado: false, avisoBoleto: false, audio: false, conversas: false, liberado: false, empresaDeTeste: '', numerosDeTeste: [], atualizadoEm: '', atualizadoPor: '',
 };
 
 export const MAX_NUMEROS_DE_TESTE = 5;
@@ -94,6 +98,8 @@ export const CHAVES_DO_WHATSAPP: { chave: ChaveDoWhatsapp; rotulo: string; expli
   { chave: 'avisoGuias', rotulo: 'Lembrete de guia vencendo', explica: 'Dois dias antes do vencimento, o robô lembra a guia do mês (lida no PDF), só a quem já conversou com ele.' },
   { chave: 'avisoCertificado', rotulo: 'Aviso de certificado digital', explica: 'A 15, 5 e 1 dia do vencimento do certificado do Cofre, o robô avisa a empresa (só a quem já conversou com ele).' },
   { chave: 'avisoBoleto', rotulo: 'Aviso de boleto vencido', explica: 'No dia seguinte ao vencimento do boleto de honorários do Efí ainda em aberto, o robô manda a 2ª via (só a quem já conversou com ele).' },
+  { chave: 'audio', rotulo: 'Entender áudio', explica: 'O áudio que o cliente manda é transcrito pelo Gemini (o áudio passa pelo Google) e tratado como se ele tivesse escrito: o menu ou o Claude respondem.' },
+  { chave: 'conversas', rotulo: 'Guardar as conversas', explica: 'O que o cliente escreve e o que o robô responde fica guardado por número; a equipe lê e responde em Central dos robôs › Conversas, e a resposta sai pelo chip.' },
   { chave: 'liberado', rotulo: 'Liberar para clientes', explica: 'Desligada, tudo vai só para os números de teste (o que iria a um cliente vai ao escritório como TESTE).' },
 ];
 
@@ -106,7 +112,7 @@ export function lerChaves(bruto: unknown): ChavesDoWhatsapp {
   const empresa = texto(d.empresaDeTeste).trim();
   return {
     guias: d.guias === true, boletos: d.boletos === true, mandei: d.mandei === true, respostas: d.respostas === true,
-    autoatendimento: d.autoatendimento === true, ia: d.ia === true, arquivos: d.arquivos === true, avisoGuias: d.avisoGuias === true, avisoCertificado: d.avisoCertificado === true, avisoBoleto: d.avisoBoleto === true, liberado: d.liberado === true,
+    autoatendimento: d.autoatendimento === true, ia: d.ia === true, arquivos: d.arquivos === true, avisoGuias: d.avisoGuias === true, avisoCertificado: d.avisoCertificado === true, avisoBoleto: d.avisoBoleto === true, audio: d.audio === true, conversas: d.conversas === true, liberado: d.liberado === true,
     empresaDeTeste: CODIGO_DE_EMPRESA.test(empresa) ? empresa : '',
     numerosDeTeste: numerosDeTesteValidos(d.numerosDeTeste),
     atualizadoEm: texto(d.atualizadoEm), atualizadoPor: texto(d.atualizadoPor),
@@ -120,7 +126,7 @@ export function chavesParaGravar(c: ChavesDoWhatsapp, quem: string, agoraIso: st
   const ruins = c.numerosDeTeste.filter(n => n.trim() && !numeroDoWhatsapp(n));
   if (ruins.length) throw new Error('Número de teste inválido: ' + ruins.join(', ') + ' (use DDD + número).');
   return {
-    guias: c.guias, boletos: c.boletos, mandei: c.mandei, respostas: c.respostas, autoatendimento: c.autoatendimento, ia: c.ia, arquivos: c.arquivos, avisoGuias: c.avisoGuias, avisoCertificado: c.avisoCertificado, avisoBoleto: c.avisoBoleto, liberado: c.liberado,
+    guias: c.guias, boletos: c.boletos, mandei: c.mandei, respostas: c.respostas, autoatendimento: c.autoatendimento, ia: c.ia, arquivos: c.arquivos, avisoGuias: c.avisoGuias, avisoCertificado: c.avisoCertificado, avisoBoleto: c.avisoBoleto, audio: c.audio, conversas: c.conversas, liberado: c.liberado,
     empresaDeTeste: empresa, numerosDeTeste: numerosDeTesteValidos(c.numerosDeTeste), atualizadoEm: agoraIso, atualizadoPor: quem.slice(0, 80),
   };
 }
@@ -195,8 +201,10 @@ export interface MensagemRecebida {
   texto: string;
   /** o nome do arquivo (documento) */
   arquivo: string;
-  /** o tipo do arquivo (documento e foto), para guardar no Drive */
+  /** o tipo do arquivo (documento, foto e áudio), para guardar no Drive ou transcrever */
   mime?: string;
+  /** a duração do áudio, em segundos */
+  duracao?: number;
 }
 
 type Solto = Record<string, unknown>;
@@ -242,7 +250,7 @@ export function lerMensagemRecebida(m: unknown): MensagemRecebida | null {
     return { ...base, tipo: pdf ? 'pdf' : 'documento', texto: texto(doc.caption), arquivo: nome, mime: texto(doc.mimetype) || (pdf ? 'application/pdf' : '') };
   }
   if (obj(c.imageMessage)) return { ...base, tipo: 'imagem', texto: texto(obj(c.imageMessage)?.caption), arquivo: '', mime: texto(obj(c.imageMessage)?.mimetype) || 'image/jpeg' };
-  if (obj(c.audioMessage)) return { ...base, tipo: 'audio', texto: '', arquivo: '' };
+  if (obj(c.audioMessage)) return { ...base, tipo: 'audio', texto: '', arquivo: '', mime: texto(obj(c.audioMessage)?.mimetype) || 'audio/ogg', duracao: Number(obj(c.audioMessage)?.seconds) || 0 };
   if (obj(c.videoMessage)) return { ...base, tipo: 'video', texto: texto(obj(c.videoMessage)?.caption), arquivo: '' };
   // tique, reação, apagada, enquete...: não é resposta
   if (c.reactionMessage || c.protocolMessage || c.senderKeyDistributionMessage || c.pollUpdateMessage) return null;
@@ -900,7 +908,7 @@ export function tarefaDoWhatsapp(
       'O cliente pediu para falar com a equipe pelo WhatsApp do robô (' + numeroFormatado(d.numero) + ').',
       'Motivo: ' + d.motivo.slice(0, 300),
       falas ? '\nÚltimas mensagens:\n' + falas : '',
-      '\nResponda pelo WhatsApp do escritório ' + numeroFormatado(NUMERO_DO_ESCRITORIO) + ' (o número do robô só manda avisos e o atendimento automático).',
+      '\nResponda em Central dos robôs › Ajustes › Conversas (sai pelo WhatsApp do robô) ou pelo WhatsApp do escritório ' + numeroFormatado(NUMERO_DO_ESCRITORIO) + '.',
     ].filter(Boolean).join('\n').slice(0, 2000),
     clientes: [{ codigo, nome: nomeEmp }], prioridade: 'alta', prazo: hoje, prazoHora: '', status: 'pendente', responsavel,
   }, { id: idDaTarefaDoWhatsapp(d.empresa.codigo, o.agora), numero: o.numero, por: { uid: 'robo', nome: 'Robô' }, em: o.em });
@@ -1186,4 +1194,95 @@ export function mesesCitados(recebido: string, agora: number): string[] {
   }
   for (const [, c] of pos.sort((a, b) => a[0] - b[0])) if (!achados.includes(c)) achados.push(c);
   return achados.slice(0, MAX_MESES_CITADOS);
+}
+
+// ---------- o áudio do cliente (28/11/2026, o dono: "faz o 1 e o 3") ----------
+// Com a chave audio, o áudio que chega é baixado e transcrito pelo Gemini (o robô da nuvem já tem a chave); o texto segue
+// como se o cliente tivesse escrito. Áudio longo demais fica só no celular (a equipe ouve).
+
+export const AUDIO_MAX_SEGUNDOS = 180;
+export const PEDIDO_DE_TRANSCRICAO = 'Transcreva fielmente este áudio de um cliente de um escritório de contabilidade, em português do Brasil. ' +
+  'Responda só com o texto falado, sem comentários, sem aspas e sem marcar quem fala. Se não houver fala, responda vazio.';
+
+/** Por que o áudio não é transcrito ('' = vai). */
+export function motivoParaNaoTranscrever(duracao: number, tamanho: number): string {
+  if (!tamanho) return 'o áudio chegou vazio';
+  if (duracao > AUDIO_MAX_SEGUNDOS) return 'o áudio passa de ' + AUDIO_MAX_SEGUNDOS / 60 + ' minutos';
+  if (tamanho > 10 * 1024 * 1024) return 'o áudio passa de 10 MB';
+  return '';
+}
+
+/** A transcrição limpa (sem aspas em volta, sem espaço sobrando, até 1000 letras); '' = não entendeu nada. */
+export function transcricaoLimpa(t: unknown): string {
+  return texto(t).trim().replace(/^["'“”]+|["'“”]+$/g, '').replace(/\s+/g, ' ').trim().slice(0, 1000);
+}
+
+// ---------- as conversas para a equipe responder pelo nads (28/11/2026) ----------
+// Com a chave conversas, cada número de cliente tem UM documento na fila (solicitacoesEmail/whatsapp-conversa-<número>,
+// tipo 'whatsapp-conversa', status 'conversa': o vigia não atende) com as últimas MAX_MENSAGENS_DA_CONVERSA mensagens, de
+// quem são (cliente, robô ou equipe) e quando. A tela Central dos robôs › Conversas lê as dos últimos 30 dias e responde
+// com um pedido tipo 'whatsapp' (origem 'conversa'): a trava e o freio de resposta valem como sempre.
+
+export const MAX_MENSAGENS_DA_CONVERSA = 100;
+export const DIAS_DAS_CONVERSAS = 30;
+const MAX_LETRAS_DA_MENSAGEM = 1500;
+
+export type QuemFala = 'cliente' | 'robo' | 'equipe';
+
+export interface MensagemDaConversa { de: QuemFala; texto: string; em: string; por?: string }
+
+/** O id da conversa do número (o celular com e sem o 9 é a mesma conversa). */
+export function idDaConversa(numero: string): string {
+  const d = numero.replace(/\D/g, '');
+  const sem9 = /^55\d{2}9[6-9]\d{7}$/.test(d) ? d.slice(0, 4) + d.slice(5) : d;
+  return 'whatsapp-conversa-' + sem9;
+}
+
+/** O documento da conversa com mais uma mensagem (as últimas MAX_MENSAGENS_DA_CONVERSA ficam). */
+export function conversaComMensagem(
+  atual: unknown, numero: string, m: MensagemDaConversa, empresa?: EmpresaDoAtendimento | null,
+): Record<string, unknown> {
+  const a = obj(atual) || {};
+  const antigas = Array.isArray(a.mensagens) ? (a.mensagens as unknown[]).map(obj).filter((x): x is Solto => !!x) : [];
+  const nova = { de: m.de, texto: m.texto.trim().slice(0, MAX_LETRAS_DA_MENSAGEM), em: m.em, ...(m.por ? { por: m.por.slice(0, 80) } : {}) };
+  const mensagens = [...antigas, nova].slice(-MAX_MENSAGENS_DA_CONVERSA);
+  return {
+    tipo: 'whatsapp-conversa', status: 'conversa', numero: texto(a.numero) || numero,
+    empresa: empresa ? empresa.nome : texto(a.empresa), codigo: empresa ? empresa.codigo : texto(a.codigo), clienteId: empresa ? empresa.clienteId : texto(a.clienteId),
+    ultimaEm: m.em, ultimaDe: m.de, ultimaTexto: nova.texto.slice(0, 200), mensagens,
+  };
+}
+
+export interface ConversaNaTela {
+  id: string; numero: string; numeroFormatado: string; empresa: string; codigo: string; clienteId: string;
+  ultimaEm: string; ultimaDe: QuemFala; ultimaTexto: string; mensagens: MensagemDaConversa[];
+}
+
+/** O documento da conversa → o que a tela mostra. */
+export function lerConversa(id: string, bruto: unknown): ConversaNaTela {
+  const d = obj(bruto) || {};
+  const quem = (v: unknown): QuemFala => (v === 'cliente' || v === 'equipe' ? v : 'robo');
+  const mensagens = (Array.isArray(d.mensagens) ? d.mensagens : []).map(obj).filter((x): x is Solto => !!x)
+    .map(x => ({ de: quem(x.de), texto: texto(x.texto), em: texto(x.em), ...(texto(x.por) ? { por: texto(x.por) } : {}) }));
+  return {
+    id, numero: texto(d.numero), numeroFormatado: numeroFormatado(d.numero), empresa: texto(d.empresa) || 'Sem empresa no cadastro',
+    codigo: texto(d.codigo), clienteId: texto(d.clienteId), ultimaEm: texto(d.ultimaEm), ultimaDe: quem(d.ultimaDe), ultimaTexto: texto(d.ultimaTexto), mensagens,
+  };
+}
+
+/** A resposta da equipe pela tela: o pedido para a fila do robô (o robô põe o nome NADS na frente). Erro = o motivo. */
+export function pedidoDaEquipe(c: ConversaNaTela, mensagem: string, por: { nome: string; email: string; uid: string }): Record<string, unknown> {
+  const t = mensagem.trim();
+  if (!t) throw new Error('Escreva a mensagem.');
+  if (t.length > 3000) throw new Error('A mensagem passa de 3000 letras.');
+  if (!numeroDoWhatsapp(c.numero)) throw new Error('A conversa não tem um número válido.');
+  return {
+    tipo: 'whatsapp', status: 'pendente', origem: 'conversa', para: c.numero, texto: t, clienteNome: c.empresa,
+    ...(c.clienteId ? { clienteId: c.clienteId } : {}), conversa: c.id, criadoPor: por.nome, criadoPorEmail: por.email, criadoPorUid: por.uid,
+  };
+}
+
+/** A partir de quando a tela lê as conversas (ISO). */
+export function desdeDasConversas(agora: Date): string {
+  return new Date(agora.getTime() - DIAS_DAS_CONVERSAS * 864e5).toISOString();
 }
