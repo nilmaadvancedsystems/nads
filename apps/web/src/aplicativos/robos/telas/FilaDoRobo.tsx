@@ -4,7 +4,7 @@ import { robos as r } from '@nads/core';
 import { useState } from 'react';
 import type { Central, useAcoes } from '../casca/useCentral';
 import { Estado } from './JanelaDoRobo';
-import { useFila } from './useFila';
+import { useFila, useTelaAoVivoDaFila } from './useFila';
 
 type Acoes = ReturnType<typeof useAcoes>;
 
@@ -32,6 +32,8 @@ export function FilaDoRobo({ central, s, maquina, acoes }: { central: Central; s
                     <div>
                       <b>{i.titulo}</b>
                       <span>{[i.detalhe, i.criadoPor, r.haQuantoTempo(i.criadoEm, central.agora)].filter(Boolean).join(', ')}</span>
+                      {/* a tela ao vivo do e-CAC (28/11/2026): a pessoa clica no "não sou um robô" e o robô repete o clique */}
+                      {i.aoVivo && <TelaAoVivoDoPedido robo={s.robo.id} id={i.id} />}
                       {/* o captcha da certidão (27/11/2026): o robô espera até 10 min alguém digitar os caracteres da imagem */}
                       {i.captcha && (
                         <form className="cr-captcha" onSubmit={e => { e.preventDefault(); void captcha.enviar(i.id); }}>
@@ -54,6 +56,26 @@ export function FilaDoRobo({ central, s, maquina, acoes }: { central: Central; s
           ) : <p className="cr-fraco">Nenhum pedido esperando.</p>}
       </section>
       <p className="cr-nota">{mexe ? 'O que já está em andamento termina; só dá para mexer no que ainda espera. Cancelado não é apagado: fica marcado, com quem cancelou.' : 'Nesta fila só dá para ver: mexer num pedido daqui não é seguro.'}</p>
+    </div>
+  );
+}
+
+/** A foto da tela do robô; o clique na foto vira o clique no navegador do robô (nas medidas da tela dele). */
+function TelaAoVivoDoPedido({ robo, id }: { robo: string; id: string }) {
+  const { tela, clicar } = useTelaAoVivoDaFila(robo, id);
+  const [aviso, setAviso] = useState('');
+  if (!tela) return <p className="cr-nota">Esperando a tela do robô…</p>;
+  return (
+    <div className="cr-ao-vivo-tela">
+      <p className="cr-nota">Clique na imagem como se fosse a tela: o robô repete o clique. Resolva o "não sou um robô"; o resto ele faz.</p>
+      <img src={tela.imagem} alt="A tela do robô, ao vivo" onClick={e => {
+        const r = e.currentTarget.getBoundingClientRect();
+        const x = ((e.clientX - r.left) / r.width) * tela.largura;
+        const y = ((e.clientY - r.top) / r.height) * tela.altura;
+        setAviso('');
+        void clicar(x, y).catch(err => setAviso('O clique não foi: ' + (err instanceof Error ? err.message : String(err))));
+      }} />
+      {aviso && <p className="cr-erro-linha" role="alert">{aviso}</p>}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 // O ViewModel da aba Fila: a fila do robô, ao vivo, e os clientes para o "Pedir para um cliente" (lidos só se o robô aceita).
 import { useState } from 'react';
-import { useClientesDaCentral, useFilaDoRobo, useResponderCaptcha } from '../dados/repo';
+import { useClientesDaCentral, useFilaDoRobo, useResponderCaptcha, useTelaAoVivo } from '../dados/repo';
 
 export function useFila(robo: string, comClientes: boolean) {
   const responder = useResponderCaptcha();
@@ -24,4 +24,9 @@ export function useFila(robo: string, comClientes: boolean) {
       },
     },
   };
+}
+
+/** A tela ao vivo do robô num pedido da fila (28/11/2026, o e-CAC de manhã) e o clique da pessoa nela. */
+export function useTelaAoVivoDaFila(robo: string, id: string) {
+  return useTelaAoVivo(robo, id, true);
 }

@@ -72,3 +72,13 @@ describe('a resposta do captcha das certidões (27/11/2026)', () => {
     expect(falso.gravados).toHaveLength(0);
   });
 });
+
+describe('a tela ao vivo do e-CAC (28/11/2026)', () => {
+  it('o clique vai para os cliques do próprio pedido, nas medidas da tela do robô', async () => {
+    comModoDev(false);
+    await criarCentralFirestore().clicarAoVivo('pgdas', 'abc123', 640.4, 2000);
+    expect(falso.gravados.map(g => g.caminho)).toEqual(['pedidosPgdas/abc123/cliques']);
+    expect([falso.gravados[0].dados.x, falso.gravados[0].dados.y, falso.gravados[0].dados.por]).toEqual([640, 900, 'vitor@exemplo.com']);
+    await expect(criarCentralFirestore().clicarAoVivo('pgdas', '../x', 1, 1)).rejects.toThrow(/desconhecido/);
+  });
+});

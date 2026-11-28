@@ -254,3 +254,12 @@ describe('os registros', () => {
     expect(lerRegistros('sieg', null).linhas).toEqual([]);
   });
 });
+
+describe('o pedido do e-CAC esperando a pessoa (28/11/2026)', () => {
+  it('em verificação, o item da fila pede a tela ao vivo', async () => {
+    const { lerItemDaFila, roboPorId } = await import('./central');
+    const rb = roboPorId('pgdas')!;
+    expect(lerItemDaFila(rb, 'a', { status: 'verificacao', codigo: 55, empresa: 'X', competencia: '2026-10', modo: 'extrato' })).toMatchObject({ aoVivo: true, emAndamento: true, detalhe: 'Extrato do PGDAS-D' });
+    expect(lerItemDaFila(rb, 'a', { status: 'pendente', codigo: 55 }).aoVivo).toBeUndefined();
+  });
+});

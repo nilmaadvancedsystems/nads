@@ -13,7 +13,7 @@
 import { entregas as e, robos as r } from '@nads/core';
 import { addDoc as addDocBruto, collection, doc, getDocs, limit, onSnapshot, orderBy, query, updateDoc as updateDocBruto, where } from 'firebase/firestore';
 import { bancoDoEntregas, contaDoEntregas } from '../../tarefas/dados/entregas.firestore';
-import type { ClienteDaTela, DocsDaCentral, FilaDaTela, PedidoDaTela, RepoCentral } from './central';
+import type { ClienteDaTela, DocsDaCentral, FilaDaTela, PedidoDaTela, RepoCentral, TelaAoVivo } from './central';
 import { travarPedido } from '../../../comum/disjuntorDeGravacao';
 import { guardarPedido } from '../../../comum/modoDesenvolvedor';
 
@@ -115,6 +115,20 @@ export function criarCentralFirestore(): RepoCentral {
       return onSnapshot(query(collection(db, rb.itens.colecao), where('status', 'in', [...rb.itens.esperando, ...rb.itens.andamento]), limit(ITENS_NA_FILA)),
         s => avisar({ carregada: true, erro: '', itens: r.ordenarFila(s.docs.map(d => r.lerItemDaFila(rb, d.id, d.data()))) }),
         () => avisar({ carregada: true, itens: [], erro: 'O banco não deixou ler esta fila.' }));
+    },
+    acompanharTelaAoVivo(robo, id, aoMudar) {
+      const rb = r.roboPorId(robo);
+      if (!rb?.itens || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) return () => {};
+      return onSnapshot(doc(db, rb.itens.colecao, id, 'ao-vivo', 'tela'), s => {
+        const d = s.data();
+        aoMudar(d && typeof d.imagem === 'string' ? { imagem: 'data:image/jpeg;base64,' + d.imagem, largura: Number(d.largura) || 1280, altura: Number(d.altura) || 900, quando: String(d.quando || '') } as TelaAoVivo : null);
+      }, () => aoMudar(null));
+    },
+    async clicarAoVivo(robo, id, x, y) {
+      const rb = r.roboPorId(robo);
+      if (!rb?.itens || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw new Error('Pedido desconhecido.');
+      const quem = contaDoEntregas();
+      await addDoc(collection(db, rb.itens.colecao, id, 'cliques'), { x: Math.round(Math.max(0, Math.min(1280, x))), y: Math.round(Math.max(0, Math.min(900, y))), em: new Date().toISOString(), por: String((quem && quem.email) || '').slice(0, 80) });
     },
     async responderCaptcha(robo, id, resposta) {
       const rb = r.roboPorId(robo);

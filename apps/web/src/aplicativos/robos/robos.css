@@ -402,3 +402,7 @@
 .cr-captcha{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;}
 .cr-captcha img{height:48px;border-radius:6px;border:1px solid var(--line,#d0d7de);background:#fff;}
 .cr-captcha input{width:160px;padding:6px 8px;border:1px solid var(--line,#d0d7de);border-radius:6px;font:inherit;letter-spacing:.08em;}
+
+/* a tela ao vivo do e-CAC (28/11/2026): a foto da tela do robô, clicável */
+.cr-ao-vivo-tela{margin-top:8px;}
+.cr-ao-vivo-tela img{display:block;width:100%;max-width:960px;border:1px solid var(--line,#d0d7de);border-radius:6px;cursor:crosshair;}

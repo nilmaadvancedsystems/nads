@@ -31,6 +31,10 @@ const ENTRADA = process.env.PGDAS_ENTRADA || 'G:\\Meu Drive\\Claudio Secretario'
 const MAX_TENTATIVAS = 3;
 const COMPETENCIA_OK = /^20\d{2}-(0[1-9]|1[0-2])$/;
 const dormirPadrao = ms => new Promise(r => setTimeout(r, ms));
+// a tela do Chrome do robô (a tela ao vivo e os cliques da pessoa usam estas medidas)
+const LARGURA = 1280, ALTURA = 900;
+// a Central dos robôs, para o aviso no celular
+const LINK_CENTRAL = 'https://robos.nilmacontabilidade.com';
 const core = () => require('./gerado/danfse');
 
 // ---------- funções puras (o teste-ecac-pgdas.js roda sem banco e sem portal) ----------
@@ -71,6 +75,30 @@ function proximaNoite(agoraMs) {
   return t + P.esperaAteAJanela(t);
 }
 
+// ---------- a manhã com a pessoa (28/11/2026, o dono: "alguém clica de manhã") ----------
+// Na primeira noite com o login certo, o gov.br mostrou o desafio "não sou um robô" (hCaptcha). Ninguém resolve de madrugada:
+// o robô deixa para as 7h, ainda dentro da janela do e-CAC (até as 8h). Às 7h ele tenta de novo; com o desafio na tela, avisa
+// no celular e manda a tela ao vivo para a Central dos robôs, onde a pessoa clica (o robô repete o clique, como no FGTS).
+// Depois do login, segue sozinho até as 8h. O robô nunca resolve o desafio.
+function minutoEmBrasilia(ms) {
+  const p = {};
+  for (const x of new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(ms))) p[x.type] = x.value;
+  return Number(p.hour) * 60 + Number(p.minute);
+}
+/** das 7h às 7h59, em Brasília: a hora da pessoa */
+const naManha = ms => Math.floor(minutoEmBrasilia(ms) / 60) === 7;
+/** a próxima vez que der 7h (se já é 7h, a de amanhã) */
+function proximaManha(ms) {
+  const m = minutoEmBrasilia(ms);
+  const faltam = ((7 * 60 - m) + 1440) % 1440 || 1440;
+  return ms + faltam * 60000 - (new Date(ms).getUTCSeconds() * 1000 + new Date(ms).getUTCMilliseconds());
+}
+/** até quando a pessoa pode resolver: 10 min, sem passar das 7h55 */
+function fimDaEsperaDaPessoa(ms) {
+  const m = minutoEmBrasilia(ms);
+  return Math.min(ms + 10 * 60000, ms + (7 * 60 + 55 - m) * 60000);
+}
+
 /** "58 PADARIA (10/2026)" para o painel. */
 const quem = p => String(p.codigo) + ' ' + String(p.empresa || '').slice(0, 40) + ' (' + String(p.competencia).slice(5) + '/' + String(p.competencia).slice(0, 4) + ')';
 
@@ -89,15 +117,21 @@ async function atenderLote(o) {
   let feitos = 0;
   let ultimoPerfilEm = o.ultimoPerfilEm || 0;
   if (!P.dentroDaJanelaDoEcac(agora())) return { feitos, parouPor: 'janela', esperarAte: agora() + P.esperaAteAJanela(agora()) };
-  const entrada = await o.portal.entrar();
+  const manha = naManha(agora());
+  // de manhã, com quem avisar, o desafio vai para a pessoa (a tela ao vivo no primeiro pedido do lote)
+  const pessoa = manha && o.pessoa && o.pedidos.length ? { ref: o.pedidos[0].ref, ate: fimDaEsperaDaPessoa(agora()), avisar: o.pessoa.avisar } : null;
+  const entrada = await o.portal.entrar(pessoa ? { pessoa } : {});
   // a tela de agora, quando algo não fecha (27/11/2026): vai para o pedido, para acertar o caminho do portal
   const tela = async () => { try { return o.portal.diagnostico ? String(await o.portal.diagnostico()) : ''; } catch (_) { return ''; } };
   if (entrada) {
     const naTela = await tela();
-    // a verificação de robô ou o login que não fecha: ninguém resolve de madrugada; tenta de novo só amanhã
-    painel.erro(ROBO, entrada === 'captcha' ? 'O gov.br pediu a verificação "não sou um robô"' : 'O e-CAC não entrou com o certificado do escritório', 'os pedidos esperam a próxima noite');
-    for (const it of o.pedidos) await it.ref.update({ aviso: entrada === 'captcha' ? 'o gov.br pediu a verificação "não sou um robô"; tento de novo na próxima noite' : 'o e-CAC não entrou com o certificado; tento de novo na próxima noite', ...(naTela ? { tela: naTela } : {}) }).catch(() => {});
-    return { feitos, parouPor: entrada === 'captcha' ? 'captcha' : 'login', esperarAte: proximaNoite(agora()) };
+    // a verificação de robô de madrugada: fica para as 7h, com a pessoa; de manhã sem ninguém (ou o login que não fecha): a
+    // próxima noite
+    const praManha = entrada === 'captcha' && !manha;
+    const quando = praManha ? 'às 7h alguém resolve na Central dos robôs' : 'tento de novo na próxima noite';
+    painel.erro(ROBO, entrada === 'captcha' ? 'O gov.br pediu a verificação "não sou um robô"' : 'O e-CAC não entrou com o certificado do escritório', 'os pedidos esperam: ' + quando);
+    for (const it of o.pedidos) await it.ref.update({ aviso: (entrada === 'captcha' ? 'o gov.br pediu a verificação "não sou um robô"; ' : 'o e-CAC não entrou com o certificado; ') + quando, ...(naTela ? { tela: naTela } : {}) }).catch(() => {});
+    return { feitos, parouPor: entrada === 'captcha' ? 'captcha' : 'login', esperarAte: praManha ? proximaManha(agora()) : proximaNoite(agora()) };
   }
   for (const it of o.pedidos) {
     if (o.parar && o.parar()) return { feitos, parouPor: 'parada', esperarAte: 0 };
@@ -203,10 +237,60 @@ function criarPortalNoChrome(log) {
   const resumoDaTela = async () => ({ em: new Date().toISOString(), texto: (page.url() + ' · ' + String(await textoDaPagina()).replace(/\s+/g, ' ')).slice(0, 300) });
 
   return {
-    async entrar() {
+    /**
+     * A pessoa resolve o desafio (28/11/2026): a tela ao vivo no pedido (ao-vivo/tela, a cada 1,5 s) e os cliques dela
+     * (cliques), repetidos no navegador como uma mão; até entrar no e-CAC (true) ou passar o tempo (false).
+     */
+    async esperarPessoa(pessoa) {
+      const ref = pessoa.ref;
+      await ref.update({ status: 'verificacao', verificacaoDesde: new Date().toISOString() }).catch(() => {});
+      try { if (pessoa.avisar) await pessoa.avisar(); } catch (_) { /* o aviso no celular não segura a tela */ }
+      const aoVivo = ref.collection('ao-vivo').doc('tela');
+      const cliques = [];
+      const parar = ref.collection('cliques').onSnapshot(s => { for (const ch of s.docChanges()) if (ch.type === 'added') cliques.push(ch.doc); }, () => {});
+      let ultimaFoto = 0, clicouCert = false;
+      try {
+        while (Date.now() < pessoa.ate && !page.isClosed()) {
+          if (await logado()) break;
+          // desafio resolvido: segue o login (o "Seu certificado digital" do gov.br)
+          if (!(await temCaptcha()) && /acesso\.gov\.br/.test(page.url()) && !clicouCert) clicouCert = await clicarTexto(/Seu certificado digital/);
+          while (cliques.length) {
+            const c = cliques.shift();
+            const { x, y } = c.data();
+            if (Number.isFinite(x) && Number.isFinite(y)) {
+              const cx = Math.max(0, Math.min(LARGURA, x)), cy = Math.max(0, Math.min(ALTURA, y));
+              log('PGDAS: clique da pessoa em', Math.round(cx), Math.round(cy));
+              await page.mouse.move(cx, cy, { steps: 12 }).catch(() => {});
+              await dormirPadrao(120);
+              await page.mouse.down().catch(() => {});
+              await dormirPadrao(90);
+              await page.mouse.up().catch(() => {});
+            }
+            await c.ref.delete().catch(() => {});
+            ultimaFoto = 0;
+          }
+          if (Date.now() - ultimaFoto > 1500) {
+            ultimaFoto = Date.now();
+            try {
+              const imagem = await page.screenshot({ type: 'jpeg', quality: 50, fullPage: false, encoding: 'base64' });
+              await aoVivo.set({ imagem, largura: LARGURA, altura: ALTURA, quando: new Date().toISOString() });
+            } catch (_) { /* a página está trocando; a próxima foto vem */ }
+          }
+          await dormirPadrao(300);
+        }
+      } finally {
+        parar();
+        await aoVivo.delete().catch(() => {});
+        await ref.update({ status: 'pendente' }).catch(() => {});
+      }
+      return logado();
+    },
+    async entrar(opcoes = {}) {
       if (!browser) {
         ({ browser } = await chrome.ligarNoChrome(log));
         page = await browser.newPage();
+        // o tamanho fixo: a tela ao vivo e os cliques da pessoa usam as mesmas medidas (a regra aceita até 1280 × 900)
+        await page.setViewport({ width: LARGURA, height: ALTURA }).catch(() => {});
       }
       await page.goto(PORTAL.ecac, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
       await dormirPadrao(3000);
@@ -228,7 +312,11 @@ function criarPortalNoChrome(log) {
       const ate = Date.now() + 90000;
       let clicouCert = false;
       while (Date.now() < ate) {
-        if (await temCaptcha()) return 'captcha';
+        if (await temCaptcha()) {
+          // de manhã, com a pessoa: a tela ao vivo; de madrugada: para (fica para as 7h)
+          if (!opcoes.pessoa) return 'captcha';
+          return (await this.esperarPessoa(opcoes.pessoa)) ? '' : 'captcha';
+        }
         if (await logado()) return '';
         if (/acesso\.gov\.br/.test(page.url()) && !clicouCert) clicouCert = await clicarTexto(/Seu certificado digital/);
         await dormirPadrao(2000);
@@ -418,6 +506,12 @@ function iniciarPgdas(db, log) {
       painel.fazendo(ROBO, NOME + ': lote de ' + lote.length + (lote.length === 1 ? ' empresa' : ' empresas'));
       const r = await atenderLote({
         pedidos: lote, portal, log, painel, ultimoPerfilEm,
+        // de manhã (28/11/2026): o aviso no celular do admin e do Fiscal quando o desafio aparece
+        pessoa: { avisar: async () => {
+          const envio = require('./avisos-push').criarEnvio(db, log);
+          const corpo = 'Abra a Central dos robôs › Simples na Receita › Fila e clique no "não sou um robô" da tela (até as 7h55).';
+          await Promise.all([envio.enviar('admin', '', 'e-CAC: o robô precisa de você', corpo, 'ecac', LINK_CENTRAL), envio.enviar('fiscal', '', 'e-CAC: o robô precisa de você', corpo, 'ecac', LINK_CENTRAL)]).catch(() => {});
+        } },
         parar: () => pausaLocal.estaPausado(ROBO) || ocupado.parando(),
         lerPgdas: async codigo => { const s = await db.collection('pgdas').doc(String(codigo)).get(); return s.exists ? s.data() : null; },
         gravarPgdas: (codigo, doc) => db.collection('pgdas').doc(String(codigo)).set(doc),
@@ -499,4 +593,4 @@ function iniciarPgdas(db, log) {
   log('PGDAS: ligado (atende só das 23h às 8h)');
 }
 
-module.exports = { iniciarPgdas, atenderLote, criarPortalNoChrome, motivoDoPedidoRuim, ordemDaFila, nomeDoPdf, pastaDeEntrada, proximaNoite, noiteDe, competenciaAlvo, planoDaNoite, motivoParaNaoPedir, LOTE_POR_NOITE, COLECAO, PORTAL };
+module.exports = { iniciarPgdas, atenderLote, naManha, proximaManha, fimDaEsperaDaPessoa, criarPortalNoChrome, motivoDoPedidoRuim, ordemDaFila, nomeDoPdf, pastaDeEntrada, proximaNoite, noiteDe, competenciaAlvo, planoDaNoite, motivoParaNaoPedir, LOTE_POR_NOITE, COLECAO, PORTAL };

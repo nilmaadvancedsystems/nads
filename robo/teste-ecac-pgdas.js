@@ -124,9 +124,43 @@ function contexto(pedidos, portal, extra = {}) {
     const { o } = contexto([p1], portal);
     const r = await R.atenderLote(o);
     igual('captcha: não troca perfil nem baixa', portal.chamadas, ['entrar']);
-    igual('captcha: para e espera a próxima noite', [r.parouPor, new Date(r.esperarAte).toISOString()], ['captcha', '2026-11-27T02:00:00.000Z']);
-    igual('captcha: o pedido continua pendente, com o aviso', [p1.ref.estado.status, /não sou um robô/.test(p1.ref.estado.aviso)], ['pendente', true]);
+    // 28/11/2026 ("alguém clica de manhã"): de madrugada, fica para as 7h (10h UTC do dia seguinte às 23h30 de 25/11)
+    igual('captcha de madrugada: fica para as 7h', [r.parouPor, new Date(r.esperarAte).toISOString()], ['captcha', '2026-11-26T10:00:00.000Z']);
+    igual('captcha: o pedido continua pendente, com o aviso das 7h', [p1.ref.estado.status, /não sou um robô/.test(p1.ref.estado.aviso), /às 7h/.test(p1.ref.estado.aviso)], ['pendente', true, true]);
   }
+  {
+    // de manhã: o desafio vai para a pessoa (o portal recebe o primeiro pedido e o aviso); ela resolve e o lote segue
+    const p1 = pedido('a', base()), p2 = pedido('b', base({ codigo: 9002 }));
+    const portal = portalDeMentira();
+    let recebeu = null;
+    portal.entrar = async opcoes => { portal.chamadas.push('entrar'); recebeu = opcoes; return ''; };
+    const { o, relogio } = contexto([p1, p2], portal);
+    relogio.t = Date.parse('2026-11-26T07:05:00-03:00');
+    let avisou = 0;
+    o.pessoa = { avisar: async () => { avisou++; } };
+    const r = await R.atenderLote(o);
+    verdade('de manhã: o portal recebe a pessoa, com o primeiro pedido', recebeu && recebeu.pessoa && recebeu.pessoa.ref === p1.ref);
+    igual('de manhã: a pessoa tem até 10 min (antes das 7h55)', new Date(recebeu.pessoa.ate).toISOString(), '2026-11-26T10:15:00.000Z');
+    igual('de manhã, resolvido: o lote segue', r.feitos, 2);
+    // às 7h50: só até 7h55
+    relogio.t = Date.parse('2026-11-26T07:50:00-03:00');
+    await R.atenderLote(Object.assign({}, o, { pedidos: [pedido('c', base())] }));
+    igual('às 7h50: até as 7h55', new Date(recebeu.pessoa.ate).toISOString(), '2026-11-26T10:55:00.000Z');
+    igual('o aviso no celular é do portal (quando o desafio aparece)', avisou, 0);
+  }
+  {
+    // de manhã, ninguém resolveu: a próxima noite
+    const p1 = pedido('a', base());
+    const portal = portalDeMentira({ entrada: 'captcha' });
+    const { o, relogio } = contexto([p1], portal);
+    relogio.t = Date.parse('2026-11-26T07:20:00-03:00');
+    o.pessoa = { avisar: async () => {} };
+    const r = await R.atenderLote(o);
+    igual('de manhã sem ninguém: a próxima noite', new Date(r.esperarAte).toISOString(), '2026-11-27T02:00:00.000Z');
+  }
+  igual('a próxima manhã: das 14h vai para as 7h do dia seguinte', new Date(R.proximaManha(Date.parse('2026-11-26T14:00:00-03:00'))).toISOString(), '2026-11-27T10:00:00.000Z');
+  igual('a próxima manhã: de madrugada, as 7h do mesmo dia', new Date(R.proximaManha(Date.parse('2026-11-27T03:00:00-03:00'))).toISOString(), '2026-11-27T10:00:00.000Z');
+  igual('a manhã é das 7h às 7h59', [R.naManha(Date.parse('2026-11-26T06:59:00-03:00')), R.naManha(Date.parse('2026-11-26T07:00:00-03:00')), R.naManha(Date.parse('2026-11-26T07:59:00-03:00')), R.naManha(Date.parse('2026-11-26T08:00:00-03:00'))], [false, true, true, false]);
 
   // ---------- o CNPJ que não bate: nada é gravado ----------
   {

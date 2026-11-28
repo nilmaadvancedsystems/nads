@@ -335,6 +335,8 @@ export interface ItemDaFila {
   podeCancelar: boolean; podePassarNaFrente: boolean;
   /** 27/11/2026 (as certidões com captcha): a imagem do captcha esperando alguém digitar (data URL); só no status 'captcha' */
   captcha?: string;
+  /** 28/11/2026 (o e-CAC de manhã): o robô está com a tela ao vivo esperando a pessoa clicar no "não sou um robô" */
+  aoVivo?: boolean;
 }
 
 /** "10/2026" a partir de "2026-10" (ou o que veio). */
@@ -362,6 +364,7 @@ export function lerItemDaFila(r: RoboDaCentral, id: string, d: Obj): ItemDaFila 
   else if (r.id === 'alterdata') detalhe = TIPOS_DO_ALTERDATA[txt(d.tipo) || 'balancete'] || txt(d.tipo);
   else if (r.id === 'sefaz') detalhe = 'Situação das notas';
   else if (r.id === 'certidoes') detalhe = ORGAOS_DAS_CERTIDOES[txt(d.orgao)] || txt(d.orgao);
+  else if (r.id === 'pgdas') detalhe = d.modo === 'ensaio' ? 'Conferir o caminho' : 'Extrato do PGDAS-D';
   else if (r.id === 'arquivador') { titulo = 'Arquivar agora'; detalhe = d.modo === 'SIMULACAO' ? 'Simulação' : 'Para valer'; }
   else if (r.id === 'vigia') { titulo = txt(d.clienteNome) || txt(d.para) || txt(d.assunto) || TIPOS_DO_GMAIL[txt(d.tipo)] || 'Pedido'; detalhe = TIPOS_DO_GMAIL[txt(d.tipo)] || txt(d.tipo); }
   const espera = !!itens && !emAndamento;
@@ -370,6 +373,7 @@ export function lerItemDaFila(r: RoboDaCentral, id: string, d: Obj): ItemDaFila 
     criadoEm: txt(d.criadoEm) || txt(d.em), criadoPor: txt(d.criadoPor), naFrenteEm: txt(d.naFrenteEm),
     podeCancelar: espera && !!itens?.cancelar, podePassarNaFrente: espera && !!itens?.naFrente,
     ...(status === 'captcha' && /^data:image\/(png|jpe?g|gif);base64,[A-Za-z0-9+/=]+$/.test(txt(d.captchaImagem)) ? { captcha: txt(d.captchaImagem) } : {}),
+    ...(status === 'verificacao' && r.id === 'pgdas' ? { aoVivo: true } : {}),
   };
 }
 

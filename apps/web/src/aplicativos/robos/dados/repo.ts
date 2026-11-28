@@ -2,7 +2,7 @@
 // repositório.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { robos } from '@nads/core';
-import type { ClienteDaTela, DocsDaCentral, FilaDaTela, PedidoDaTela } from './central';
+import type { ClienteDaTela, DocsDaCentral, FilaDaTela, PedidoDaTela, TelaAoVivo } from './central';
 import { repoDaCentral, repoDosAjustes, repoDoWhatsapp } from './fonte';
 import type { RepoWhatsapp } from './whatsapp';
 
@@ -23,6 +23,14 @@ export function useFilaDoRobo(robo: string): FilaDaTela {
   useEffect(() => repo.acompanharFila(robo), [repo, robo]);
   useSyncExternalStore(repo.assinar, repo.versao, repo.versao);
   return repo.fila(robo);
+}
+
+/** A tela ao vivo do robô num pedido (28/11/2026, o e-CAC de manhã) e o clique da pessoa nela. */
+export function useTelaAoVivo(robo: string, id: string, ligado: boolean): { tela: TelaAoVivo | null; clicar: (x: number, y: number) => Promise<void> } {
+  const repo = repoDaCentral();
+  const [tela, setTela] = useState<TelaAoVivo | null>(null);
+  useEffect(() => (ligado ? repo.acompanharTelaAoVivo(robo, id, setTela) : undefined), [repo, robo, id, ligado]);
+  return { tela, clicar: (x, y) => repo.clicarAoVivo(robo, id, x, y) };
 }
 
 /** A resposta do captcha de uma certidão (27/11/2026): o robô espera no próprio pedido. */

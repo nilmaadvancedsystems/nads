@@ -18,6 +18,9 @@ export interface DocsDaCentral {
 export interface PedidoDaTela extends r.ExtrasDaAcao { robo: string; acao: string; tarefa?: string; maquina?: string; porNome?: string }
 
 /** A fila de um robô, pedido a pedido (só enquanto a aba Fila está aberta). */
+/** a foto da tela do robô (28/11/2026) */
+export interface TelaAoVivo { imagem: string; largura: number; altura: number; quando: string }
+
 export interface FilaDaTela { carregada: boolean; itens: r.ItemDaFila[]; erro: string }
 /** Um cliente para o campo "Pedir para um cliente". */
 export interface ClienteDaTela { codigo: string; nome: string }
@@ -39,6 +42,10 @@ export interface RepoCentral {
   pedir(p: PedidoDaTela): Promise<string>;
   /** 27/11/2026: a resposta do captcha de uma certidão (o robô espera no próprio pedido, status 'captcha') */
   responderCaptcha(robo: string, id: string, resposta: string): Promise<void>;
+  /** 28/11/2026: a tela ao vivo do robô (o e-CAC de manhã): a foto que o robô manda; devolve como parar */
+  acompanharTelaAoVivo(robo: string, id: string, aoMudar: (t: TelaAoVivo | null) => void): () => void;
+  /** o clique da pessoa na foto (nas medidas da tela do robô); o robô repete e apaga */
+  clicarAoVivo(robo: string, id: string, x: number, y: number): Promise<void>;
   assinar(aoMudar: () => void): () => void;
   versao(): number;
 }
@@ -240,6 +247,8 @@ export function criarCentralMemoria(): RepoCentral {
     },
     acompanharFila() { return () => {}; },
     async responderCaptcha() { /* nos exemplos não há captcha */ },
+    acompanharTelaAoVivo() { return () => {}; },
+    async clicarAoVivo() { /* nos exemplos não há tela ao vivo */ },
     clientes: () => Promise.resolve(CLIENTES_DE_EXEMPLO),
     async pedir(p) {
       const d = r.montarComando(p, { uid: 'uid-exemplo', nome: p.porNome || 'Vitor' });
