@@ -339,6 +339,62 @@ function AbaWhatsapp({ central }: { central: Central }) {
         {w.aviso && (w.aviso.ok ? <p className="cr-fraco cr-pequeno" role="status" style={{ marginTop: 8 }}>{w.aviso.texto}</p> : <p className="cr-erro-linha" role="alert" style={{ marginTop: 8 }}>{w.aviso.texto}</p>)}
       </section>
       <section className="cr-secao">
+        <div className="cr-wa-cabeca">
+          <h2>O que o robô faz pelo WhatsApp</h2>
+          {w.chaves.gravadoPor && <span className="cr-fraco cr-pequeno">Gravado por {w.chaves.gravadoPor}</span>}
+        </div>
+        <p className="cr-fraco cr-pequeno">Tudo vem desligado. Cada chave liga uma parte; o robô obedece na hora, sem atualizar nada.</p>
+        {!w.chaves.carregadas && !w.chaves.erro && <p className="cr-fraco cr-pequeno" role="status">Lendo as chaves…</p>}
+        {w.chaves.carregadas && (
+          <div className="cr-wa-grupos">
+            {w.chaves.grupos.map(g => (
+              <div key={g.id} className={'cr-wa-grupo' + (g.id === 'trava' ? ' trava' + (g.itens[0]?.ligada ? ' aberta' : '') : '')}>
+                <div className="cr-wa-grupo-topo">
+                  <div><b>{g.titulo}</b><span className="cr-fraco cr-pequeno">{g.dica}</span></div>
+                  {g.id !== 'trava' && <span className="cr-wa-contagem">{g.ligadas} de {g.itens.length}</span>}
+                </div>
+                <ul className="cr-wa-chaves">
+                  {g.itens.map(c => (
+                    <li key={c.chave}>
+                      <label className="cr-wa-chave" title={c.explica}>
+                        <span className="cr-wa-texto">
+                          <span className="cr-wa-nome">{c.rotulo}{c.mudou && <span className="cr-wa-mudou">mudou</span>}</span>
+                          <span className="cr-fraco cr-pequeno">{c.chave === 'liberado' && c.ligada ? 'Ligada: os clientes recebem de verdade' : c.curto}</span>
+                        </span>
+                        <input type="checkbox" role="switch" className="cr-wa-switch" checked={c.ligada} onChange={() => w.chaves.trocar(c.chave)} aria-label={c.rotulo} />
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+                {g.id === 'trava' && (
+                  <div className="cr-wa-testes">
+                    <label className="cr-campo">
+                      <span>Empresa de teste</span>
+                      <input className="cr-busca" inputMode="numeric" aria-label="Código da empresa de teste" placeholder="código do cliente" value={w.chaves.empresaDeTeste} onChange={e => w.chaves.escreverEmpresa(e.target.value)} />
+                    </label>
+                    <label className="cr-campo">
+                      <span>Números de teste a mais</span>
+                      <input className="cr-busca" aria-label="Números de teste a mais" placeholder="(38) 90000-0000, separados por vírgula" value={w.chaves.numerosDeTeste} onChange={e => w.chaves.escreverNumeros(e.target.value)} />
+                    </label>
+                    <p className="cr-fraco cr-pequeno">Os números de teste usam o robô como se fossem a empresa de teste. Até {w.chaves.maxNumeros} números, só no banco.</p>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {w.chaves.erro && !w.chaves.confirmar && <p className="cr-erro-linha" role="alert" style={{ marginTop: 8 }}>{w.chaves.erro}</p>}
+        {w.chaves.mudancas.length > 0 && (
+          <div className="cr-wa-barra" role="region" aria-label="Mudanças nas chaves">
+            <span>{w.chaves.mudancas.length === 1 ? '1 mudança' : w.chaves.mudancas.length + ' mudanças'} para gravar</span>
+            <div className="cr-botoes">
+              <button type="button" className="cr-botao" onClick={w.chaves.desfazer}>Desfazer</button>
+              <button type="button" className="cr-botao primario" disabled={!w.chaves.pode} onClick={w.chaves.pedirGravar}>Gravar</button>
+            </div>
+          </div>
+        )}
+      </section>
+      <section className="cr-secao">
         <h2>Mensagem de teste</h2>
         <p className="cr-fraco cr-pequeno">Vai para {w.numeroDeTeste || 'o número de teste'}, pela fila do robô. A trava só deixa os números de teste.</p>
         {w.teste.numeros.length > 1 && (
@@ -352,41 +408,6 @@ function AbaWhatsapp({ central }: { central: Central }) {
           <textarea className="cr-whats-texto" rows={3} aria-label="Texto da mensagem de teste" maxLength={1000} value={w.teste.texto} onChange={e => w.teste.escrever(e.target.value)} />
         </label>
         <div className="cr-botoes"><button type="button" className="cr-botao" disabled={!w.teste.pode} onClick={w.teste.mandar}>Mandar o teste</button></div>
-      </section>
-      <section className="cr-secao">
-        <h2>O que o robô faz pelo WhatsApp</h2>
-        <p className="cr-fraco cr-pequeno">Tudo vem desligado. Cada chave liga uma parte; o robô obedece na hora, sem atualizar nada.{w.chaves.gravadoPor ? ' Gravado por ' + w.chaves.gravadoPor + '.' : ''}</p>
-        {!w.chaves.carregadas && !w.chaves.erro && <p className="cr-fraco cr-pequeno" role="status">Lendo as chaves…</p>}
-        {w.chaves.carregadas && (
-          <>
-            <ul className="cr-whats-chaves">
-              {w.chaves.lista.map(c => (
-                <li key={c.chave}>
-                  <label className="cr-chave">
-                    <input type="checkbox" checked={c.ligada} onChange={() => w.chaves.trocar(c.chave)} />
-                    <span><b>{c.rotulo}</b>{c.mudou ? ' (mudou)' : ''}</span>
-                  </label>
-                  <span className="cr-fraco cr-pequeno">{c.explica}</span>
-                </li>
-              ))}
-            </ul>
-            <label className="cr-campo" style={{ marginTop: 8 }}>
-              <span>Empresa de teste</span>
-              <input className="cr-busca" inputMode="numeric" aria-label="Código da empresa de teste" placeholder="código do cliente" value={w.chaves.empresaDeTeste} onChange={e => w.chaves.escreverEmpresa(e.target.value)} />
-            </label>
-            <p className="cr-fraco cr-pequeno">Com a trava fechada, os números de teste usam o autoatendimento como se fossem esta empresa.</p>
-            <label className="cr-campo" style={{ marginTop: 8 }}>
-              <span>Números de teste a mais</span>
-              <input className="cr-busca" aria-label="Números de teste a mais" placeholder="(38) 90000-0000, separados por vírgula" value={w.chaves.numerosDeTeste} onChange={e => w.chaves.escreverNumeros(e.target.value)} />
-            </label>
-            <p className="cr-fraco cr-pequeno">Até {w.chaves.maxNumeros}, além do escritório e do celular do teste. Ficam só no banco. Com a trava fechada, a mensagem para um cliente cujo telefone é um destes vai direto a ele.</p>
-            <div className="cr-botoes">
-              <button type="button" className="cr-botao primario" disabled={!w.chaves.pode} onClick={w.chaves.pedirGravar}>Gravar as chaves</button>
-              {w.chaves.mudancas.length > 0 && <button type="button" className="cr-botao" onClick={w.chaves.desfazer}>Desfazer</button>}
-            </div>
-          </>
-        )}
-        {w.chaves.erro && !w.chaves.confirmar && <p className="cr-erro-linha" role="alert" style={{ marginTop: 8 }}>{w.chaves.erro}</p>}
       </section>
       <section className="cr-secao">
         <h2>Respostas dos clientes</h2>

@@ -119,6 +119,14 @@ export function useAbaWhatsapp(por: string) {
       carregadas: !!rascunho,
       erro: erroDasChaves,
       lista: r.CHAVES_DO_WHATSAPP.map(c => ({ ...c, ligada: !!rascunho?.[c.chave], mudou: !!rascunho && !!salvas && rascunho[c.chave] !== salvas[c.chave] })),
+      // os grupos da tela (28/11/2026, "melhora a ui"): o título, a dica, as chaves com a explicação curta e quantas estão ligadas
+      grupos: r.GRUPOS_DAS_CHAVES.map(g => {
+        const itens = g.chaves.map(k => {
+          const c = r.CHAVES_DO_WHATSAPP.find(x => x.chave === k);
+          return { chave: k, rotulo: c ? c.rotulo : k, curto: r.CURTO_DA_CHAVE[k], explica: c ? c.explica : '', ligada: !!rascunho?.[k], mudou: !!rascunho && !!salvas && rascunho[k] !== salvas[k] };
+        });
+        return { id: g.id, titulo: g.titulo, dica: g.dica, itens, ligadas: itens.filter(i => i.ligada).length };
+      }),
       trocar: (chave: r.ChaveDoWhatsapp) => setRascunho(c => (c ? { ...c, [chave]: !c[chave] } : c)),
       empresaDeTeste: rascunho?.empresaDeTeste ?? '',
       escreverEmpresa: (v: string) => setRascunho(c => (c ? { ...c, empresaDeTeste: v.replace(/\D/g, '').slice(0, 8) } : c)),

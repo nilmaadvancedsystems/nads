@@ -45,6 +45,8 @@ let ARQUIVO_DAS_CONVERSAS = path.join(__dirname, 'whatsapp-conversas.json');
 let ARQUIVO_DO_ATENDIMENTO = path.join(__dirname, 'whatsapp-atendimento.json');
 /** os avisos já mandados (chave → quando) e o último dia em que rodaram */
 let ARQUIVO_DOS_AVISOS = path.join(__dirname, 'whatsapp-avisos.json');
+// o resumo do dia (28/11/2026): a contagem de hoje e o dia em que já foi mandado (sem ler o banco)
+let ARQUIVO_DO_RESUMO = path.join(__dirname, 'whatsapp-resumo.json');
 let relogioDosAvisos = null;
 const MAX_ARQUIVO_BYTES = 10 * 1024 * 1024;
 const MAX_QRS = 5;                      // cada QR vale ~20 s: depois de uns 2 minutos sem ler, desiste
@@ -317,7 +319,12 @@ function iniciarWhatsapp({ db, log, roboRef, painel }) {
   atendimentos = lerJson(ARQUIVO_DO_ATENDIMENTO);
   // os avisos do dia (guia vencendo, certificado, boleto vencido): confere de meia em meia hora, roda uma vez depois das 9h
   clearInterval(relogioDosAvisos);
-  relogioDosAvisos = setInterval(() => { rodarAvisos(Date.now()).catch(err => log('whatsapp: os avisos do dia falharam:', err.message)); }, 30 * 60000);
+  // (28/11/2026) no mesmo relógio: a nota das tarefas concluídas e o resumo das 18h
+  relogioDosAvisos = setInterval(() => {
+    rodarAvisos(Date.now()).catch(err => log('whatsapp: os avisos do dia falharam:', err.message));
+    rodarAvaliacoes(Date.now()).catch(err => log('whatsapp: a pesquisa de satisfação falhou:', err.message));
+    rodarResumo(Date.now()).catch(err => log('whatsapp: o resumo do dia falhou:', err.message));
+  }, 30 * 60000);
   // as chaves (27/11/2026): só este documento, escutado (uma leitura por mudança)
   pararChaves = db.collection('config').doc('whatsapp').onSnapshot(s => {
     const antes = JSON.stringify([chaves.liberado, chaves.numerosDeTeste]);
@@ -369,7 +376,7 @@ async function enviar(numero, conteudo, responder, quem) {
   if (typeof comNome.text === 'string') comNome.text = W.comCabecalho(comNome.text);
   if (typeof comNome.caption === 'string' && comNome.caption.trim()) comNome.caption = W.comCabecalho(comNome.caption);
   const msg = await sock.sendMessage(achado.jid, comNome);
-  if (responder) guardarRespostaEnviada(Date.now()); else guardarEnvio(Date.now());
+  if (responder) { guardarRespostaEnviada(Date.now()); contar({ tipo: 'resposta' }); } else guardarEnvio(Date.now());
   // na conversa do número (chave conversas): o que o robô (ou a equipe, pela tela) mandou
   if (chaves.conversas) {
     const t = comNome.text || comNome.caption || (comNome.fileName ? '(arquivo ' + comNome.fileName + ')' : '');
@@ -468,8 +475,11 @@ async function receber(m) {
   const agora = Date.now();
   // quem falou com o robô (os avisos do dia só vão a quem conversou nos últimos 60 dias)
   atendimentos[r.numero] = Object.assign({}, W.CONVERSA_NOVA, atendimentos[r.numero] || {}, { vistoEm: agora });
+  contar({ tipo: 'mensagem', numero: r.numero });
   if (chaves.conversas) await guardarNaConversa(r, agora).catch(err => st.log('whatsapp: não guardei na conversa:', err.message));
   if (chaves.respostas) await guardarResposta(r, agora);
+  // a nota da pesquisa de satisfação (28/11/2026): o número sozinho, logo depois da pergunta, é a nota (não a opção do menu)
+  if (chaves.avaliacao && r.tipo === 'texto' && await emOrdem(() => receberANota(r, agora))) return;
   if (chaves.audio && chaves.autoatendimento && r.tipo === 'audio') await emOrdem(() => atenderAudio(m, r, agora));
   if (chaves.arquivos && W.TIPOS_DE_ARQUIVO_RECEBIDO.includes(r.tipo)) await emOrdem(() => guardarArquivo(m, r, agora));
   if (chaves.autoatendimento && r.tipo === 'texto') await emOrdem(() => atender(r, agora));
@@ -573,6 +583,7 @@ async function guardarArquivo(m, r, agora) {
   const confirmar = !conversa || !conversa.confirmouEm || agora - conversa.confirmouEm > W.CONFIRMACAO_DE_NOVO_MS;
   atendimentos[r.numero] = Object.assign({}, W.CONVERSA_NOVA, conversa || {}, { empresa, empresas: [], historico: h }, confirmar ? { confirmouEm: agora } : {});
   guardarJson(ARQUIVO_DO_ATENDIMENTO, atendimentos, 'o autoatendimento');
+  contar({ tipo: 'arquivo' });
   st.log('whatsapp: arquivo de ' + empresa.nome + ' para o Drive' + (ticketDoMandei ? ' (Mandei)' : '') + ': ' + nome);
   if (confirmar) await enviar(r.numero, { text: W.textoDoArquivoRecebido(nome, !!ticketDoMandei) }, true);
 }
@@ -639,6 +650,7 @@ async function avisarAEquipe(e, r, oque) {
     criadoEm: agora, criadoPor: 'robô',
   });
   st.log('whatsapp: ' + e.nome + ' pediu para falar com o escritório');
+  contar({ tipo: 'pedido', empresa: e.nome, motivo: String(oque) });
   await criarTarefaDaEquipe(e, r, oque).catch(err => st.log('whatsapp: não criei a tarefa da equipe de', e.nome, '-', err.message));
 }
 
@@ -667,6 +679,8 @@ async function criarTarefaDaEquipe(e, r, oque) {
   const t = W.tarefaDoWhatsapp({ empresa: e, motivo: String(oque), historico, numero: r.numero }, { uid: u.uid, nome: String(u.nome) }, { numero, em: new Date(agora).toISOString(), agora });
   const campos = Object.assign({}, t, { pessoas: W.pessoasDaTarefa(t) });
   delete campos.id;
+  // o número que pediu (28/11/2026): com a chave avaliacao, ao concluir a tarefa o robô pergunta a nota (rodarAvaliacoes)
+  campos.whatsapp = Object.assign({ numero: r.numero }, chaves.avaliacao ? { avaliacao: 'pendente' } : {});
   try { await ref.create(campos); } catch (err) { if (err.code !== 6) throw err; return false; }
   st.log('whatsapp: tarefa #' + numero + ' para ' + u.nome + ' (' + e.nome + ')');
   return true;
@@ -806,8 +820,14 @@ async function escreverComOClaude(r, empresa, guardada, agora) {
     const a = achados[d.tipo];
     if (a) mandou += await mandarArquivos(r.numero, [{ id: d.id, nome: d.nome, nomeNoWhatsapp: W.nomeParaOCliente(d, empresa.nome) }], a.baixar, '');
   }
-  if (resp.equipe) await avisarAEquipe(empresa, r, 'o Claude chamou a equipe: ' + r.texto);
-  st.log('whatsapp: o Claude respondeu a ' + empresa.nome + ' (' + mandou + ' arquivo(s)' + (resp.equipe ? ', chamou a equipe' : '') + ')');
+  // o pedido que a equipe precisa fazer (28/11/2026, item 6): com a chave chamados, vira chamado na Área do Cliente; sem a
+  // chave ou sem a Área, vai para a equipe (o registro e a tarefa), uma vez só
+  let chamado = '';
+  if (resp.chamado && chaves.chamados) chamado = await abrirChamado(empresa, resp.chamado).catch(err => { st.log('whatsapp: não abri o chamado de', empresa.nome, '-', err.message); return 'erro'; });
+  if (resp.equipe || (resp.chamado && chamado !== 'aberto')) {
+    await avisarAEquipe(empresa, r, resp.chamado ? 'pediu (' + resp.chamado.tipo + '): ' + resp.chamado.texto : 'o Claude chamou a equipe: ' + r.texto);
+  }
+  st.log('whatsapp: o Claude respondeu a ' + empresa.nome + ' (' + mandou + ' arquivo(s)' + (chamado === 'aberto' ? ', abriu um chamado' : resp.equipe || resp.chamado ? ', chamou a equipe' : '') + ')');
   return true;
 }
 
@@ -993,6 +1013,7 @@ function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, l
   ARQUIVO_DAS_CONVERSAS = path.join(pasta, 'whatsapp-conversas.json');
   ARQUIVO_DO_ATENDIMENTO = path.join(pasta, 'whatsapp-atendimento.json');
   ARQUIVO_DOS_AVISOS = path.join(pasta, 'whatsapp-avisos.json');
+  ARQUIVO_DO_RESUMO = path.join(pasta, 'whatsapp-resumo.json');
   enviados = []; respostasEnviadas = []; ultimoEnvio = 0; rastreio = {}; conversas = {}; atendimentos = {};
   esperar = esperarFalso || (async () => {});
   if (driveFalso) drive = () => driveFalso;
@@ -1060,4 +1081,110 @@ async function rodarAvisos(agora) {
   return mandou;
 }
 
-module.exports = { prepararParaOTeste, rodarAvisos, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, atenderComando, pedirPeloWhatsapp, chavesDoWhatsapp, receber };
+// ---------- o chamado, a nota e o resumo do dia (28/11/2026, itens 6, 8 e 7) ----------
+
+const diaDeBrasilia = agora => new Date(agora - 3 * 3600000).toISOString().slice(0, 10);
+
+/** O resumo do dia (chave resumoDoDia): conta no disco, sem ler o banco. */
+function contar(e) {
+  if (!chaves.resumoDoDia) return;
+  const reg = lerJson(ARQUIVO_DO_RESUMO);
+  reg.contagem = W.contarNoDia(reg.contagem || null, diaDeBrasilia(Date.now()), e);
+  guardarJson(ARQUIVO_DO_RESUMO, reg, 'o resumo do dia');
+}
+
+/**
+ * O chamado na Área do Cliente (chave chamados): vai para a caixa areaClienteChamados com o link da empresa
+ * (areasClientePorEmpresa/{codigo}); o robô da Área confere e cria o chamado da equipe, como o que o cliente abre pela Área.
+ * Devolve 'aberto' ou 'sem-area' (a empresa não tem Área do Cliente: quem chamou manda para a equipe).
+ */
+async function abrirChamado(e, c) {
+  const d = await st.db.collection('areasClientePorEmpresa').doc(String(e.codigo)).get();
+  const x = d.exists ? d.data() || {} : {};
+  const token = [].concat(x.token || [], x.tokens || []).find(t => typeof t === 'string' && t);
+  if (!token) return 'sem-area';
+  await st.db.collection('areaClienteChamados').add(W.pedidoDeChamadoDoWhatsapp(token, c));
+  contar({ tipo: 'chamado' });
+  st.log('whatsapp: chamado (' + c.tipo + ') de ' + e.nome + ' na Área do Cliente');
+  return 'aberto';
+}
+
+/**
+ * A pesquisa de satisfação (chave avaliacao): as tarefas do WhatsApp com a nota pendente; a concluída recebe a pergunta pela
+ * fila (a trava e o freio de sempre) e o número fica esperando a nota por AVALIACAO_VALE_MS. A cancelada (ou sem número)
+ * não pergunta. Lê só as pendentes (até 20).
+ */
+async function rodarAvaliacoes(agora) {
+  if (!st || !chaves.avaliacao) return 0;
+  const db = st.db;
+  const snap = await db.collection('nadsTarefasDelegadas').where('whatsapp.avaliacao', '==', 'pendente').limit(20).get();
+  let perguntou = 0;
+  for (const d of snap.docs) {
+    const t = d.data() || {};
+    const numero = String((t.whatsapp || {}).numero || '');
+    // a cancelada, a sem número e a esquecida há mais de 30 dias saem da lista
+    const velha = t.criadaEm && agora - Date.parse(t.criadaEm) > 30 * 864e5;
+    if (t.status === 'cancelada' || !numero || (velha && t.status !== 'concluida')) { await d.ref.update({ 'whatsapp.avaliacao': 'nao' }); continue; }
+    if (t.status !== 'concluida') continue;
+    const empresa = String(((t.clientes || [])[0] || {}).nome || '');
+    const w = await pedirPeloWhatsapp(db, 'avaliacao', { telefone: numero, cliente: empresa, mensagem: () => W.perguntaDaAvaliacao(empresa), extra: { origem: 'avaliacao', tarefa: d.id } })
+      .catch(err => { st.log('whatsapp: a pergunta da nota não foi para a fila:', err.message); return null; });
+    if (!w) continue;
+    if (!w.pedido) { await d.ref.update({ 'whatsapp.avaliacao': 'nao' }); continue; }
+    await d.ref.update({ 'whatsapp.avaliacao': 'perguntada', 'whatsapp.perguntadaEm': new Date(agora).toISOString() });
+    atendimentos[numero] = Object.assign({}, W.CONVERSA_NOVA, atendimentos[numero] || {}, { aguardandoNota: { tarefa: d.id, empresa, em: agora } });
+    perguntou++;
+  }
+  if (perguntou) {
+    guardarJson(ARQUIVO_DO_ATENDIMENTO, atendimentos, 'o autoatendimento');
+    st.log('whatsapp: ' + perguntou + ' pergunta(s) de satisfação na fila');
+  }
+  return perguntou;
+}
+
+/** A resposta à pergunta da nota: grava na tarefa (e em Respostas), agradece. false = não era a nota (segue o atendimento). */
+async function receberANota(r, agora) {
+  const conversa = atendimentos[r.numero];
+  const espera = conversa && conversa.aguardandoNota;
+  if (!espera) return false;
+  // uma chance só: a próxima mensagem, dentro do prazo
+  atendimentos[r.numero] = Object.assign({}, conversa, { aguardandoNota: null });
+  guardarJson(ARQUIVO_DO_ATENDIMENTO, atendimentos, 'o autoatendimento');
+  if (agora - espera.em > W.AVALIACAO_VALE_MS) return false;
+  const n = W.notaDaAvaliacao(r.texto);
+  if (!n) return false;
+  const em = new Date(agora).toISOString();
+  await st.db.collection('nadsTarefasDelegadas').doc(String(espera.tarefa)).update({
+    'whatsapp.avaliacao': 'respondida', 'whatsapp.nota': n.nota, 'whatsapp.comentario': n.comentario, 'whatsapp.respondidaEm': em,
+  }).catch(err => st.log('whatsapp: não gravei a nota na tarefa:', err.message));
+  // em Respostas: com a chave respostas ela já foi para o pedido da pergunta; sem ela, um registro à parte
+  if (!chaves.respostas) {
+    await st.db.collection('solicitacoesEmail').add({
+      tipo: 'whatsapp-recebida', status: 'recebida', origem: 'avaliacao', pedeEscritorio: n.nota <= 2, numero: r.numero,
+      empresa: espera.empresa || '', clienteNome: espera.empresa || '', ultimaResposta: ('Nota ' + n.nota + (n.comentario ? ': ' + n.comentario : '')).slice(0, 200),
+      respondidoEm: em, criadoEm: em, criadoPor: 'robô',
+    }).catch(err => st.log('whatsapp: não registrei a nota em Respostas:', err.message));
+  }
+  contar({ tipo: 'nota', nota: n.nota });
+  await enviar(r.numero, { text: W.obrigadoPelaNota(n.nota) }, true);
+  st.log('whatsapp: nota ' + n.nota + ' de ' + (espera.empresa || R.numeroFormatado(r.numero)));
+  return true;
+}
+
+/** O resumo do dia (chave resumoDoDia): uma vez por dia, depois das 18h de Brasília, ao WhatsApp do escritório, pela fila. */
+async function rodarResumo(agora) {
+  if (!st || !chaves.resumoDoDia) return false;
+  if (new Date(agora - 3 * 3600000).getUTCHours() < W.HORA_DO_RESUMO) return false;
+  const hoje = diaDeBrasilia(agora);
+  const reg = lerJson(ARQUIVO_DO_RESUMO);
+  if (reg.enviadoDia === hoje) return false;
+  const c = reg.contagem && reg.contagem.dia === hoje ? reg.contagem : W.CONTAGEM_VAZIA(hoje);
+  const w = await pedirPeloWhatsapp(st.db, 'resumoDoDia', { telefone: W.NUMERO_DO_ESCRITORIO, cliente: 'Escritório', mensagem: () => W.textoDoResumo(c), extra: { origem: 'resumoDoDia' } });
+  if (!w || !w.pedido) return false;
+  reg.enviadoDia = hoje;
+  guardarJson(ARQUIVO_DO_RESUMO, reg, 'o resumo do dia');
+  st.log('whatsapp: resumo do dia na fila');
+  return true;
+}
+
+module.exports = { prepararParaOTeste, rodarAvisos, rodarAvaliacoes, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, atenderComando, pedirPeloWhatsapp, chavesDoWhatsapp, receber };

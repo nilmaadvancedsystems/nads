@@ -4,6 +4,7 @@ import {
   numeroDoWhatsapp, numeroFormatado, passoDoAtendimento, pedidoParaCliente, pedidoRespondido, respostaParaGravar, textoDaResposta, textoDosDocumentos,
   desdeDasRespostas, esperaParaResponder, lerRespostaRecebida, linhaComChaves, mudancasDasChaves, respostasDoPedido,
   CONVERSA_NOVA, MENU_DE_NOVO_MS, conversaComMensagem, idDaConversa, lerConversa, MAX_MENSAGENS_DA_CONVERSA, motivoParaNaoTranscrever, pedidoDaEquipe, transcricaoLimpa, mesesCitados, motivoDoFreioDaResposta, comCabecalho, nomeParaOCliente, vencimentoDoNome, avisosDoDia, conversouHaPouco, dataIso, informacoesDaEmpresa, envioDoArquivoRecebido, motivoParaNaoGuardar, nomeDoArquivoRecebido, textoDoArquivoRecebido, idDaTarefaDoWhatsapp, tarefaDoWhatsapp, especieDaGuia, conversaParaOClaude, documentosParaOClaude, historicoCom, MAX_HISTORICO, mesesParaProcurar, registrosDaPasta, respostaDoEscritor, INSTRUCOES_DO_CLAUDE, opcaoDoClaude, passoComOClaude, perguntaAoClaude, vaiAoClaude, TEXTO_NAO_ENTENDI, TEXTO_NAO_ENTENDI_EQUIPE, TEXTO_DE_ENCERRAR, TEXTO_DE_MAIS_ALGUMA, nomeDaEmpresa, saudacaoDoAtendimento, NOME_DO_ATENDIMENTO, MENU_VALE_MS, NUMERO_DO_ESCRITORIO, RESPOSTA_VALE_MS, TEXTO_DO_ESCRITORIO, TEXTO_FORA_DO_CADASTRO,
+  pedidoDeChamadoDoWhatsapp, perguntaDaAvaliacao, notaDaAvaliacao, obrigadoPelaNota, contarNoDia, textoDoResumo, CONTAGEM_VAZIA, GRUPOS_DAS_CHAVES, CURTO_DA_CHAVE, CHAVES_DO_WHATSAPP,
   type EmpresaDoAtendimento,
 } from './whatsappAtendimento';
 
@@ -25,7 +26,7 @@ describe('as chaves', () => {
   });
   it('grava só os campos conhecidos e recusa código estranho', () => {
     const g = chavesParaGravar({ ...CHAVES_DESLIGADAS, mandei: true, empresaDeTeste: '77' }, 'Ana', '2026-11-27T15:00:00.000Z');
-    expect(Object.keys(g).sort()).toEqual(['arquivos', 'atualizadoEm', 'atualizadoPor', 'audio', 'autoatendimento', 'avisoBoleto', 'avisoCertificado', 'avisoGuias', 'boletos', 'conversas', 'empresaDeTeste', 'guias', 'ia', 'liberado', 'mandei', 'numerosDeTeste', 'respostas']);
+    expect(Object.keys(g).sort()).toEqual(['arquivos', 'atualizadoEm', 'atualizadoPor', 'audio', 'autoatendimento', 'avaliacao', 'avisoBoleto', 'avisoCertificado', 'avisoGuias', 'boletos', 'chamados', 'conversas', 'empresaDeTeste', 'guias', 'ia', 'liberado', 'mandei', 'numerosDeTeste', 'respostas', 'resumoDoDia']);
     expect(g.mandei).toBe(true);
     expect(() => chavesParaGravar({ ...CHAVES_DESLIGADAS, empresaDeTeste: 'x1' }, 'Ana', '')).toThrow(/código/);
   });
@@ -544,5 +545,82 @@ describe('as conversas para a equipe responder', () => {
     const p = pedidoDaEquipe(c, ' Bom dia! Já vou ver. ', { nome: 'Vitor', email: 'v@x', uid: 'u1' });
     expect([p.tipo, p.status, p.origem, p.para, p.texto, p.clienteId, p.conversa]).toEqual(['whatsapp', 'pendente', 'conversa', '5538999991234', 'Bom dia! Já vou ver.', 'c1', c.id]);
     expect(() => pedidoDaEquipe(c, '  ', { nome: 'V', email: '', uid: '' })).toThrow(/Escreva/);
+  });
+});
+
+describe('o chamado pelo WhatsApp (28/11/2026)', () => {
+  const docs: Parameters<typeof respostaDoEscritor>[1] = [];
+  it('o Claude abre o chamado só com um tipo da Área e o texto', () => {
+    const r = respostaDoEscritor('{"resposta": "Registrado!", "documentos": [], "equipe": false, "chamado": {"tipo": "ferias", "titulo": "Férias do João", "texto": "Férias de 05/01 a 03/02"}}', docs);
+    expect(r?.chamado).toEqual({ tipo: 'ferias', titulo: 'Férias do João', texto: 'Férias de 05/01 a 03/02' });
+    expect(respostaDoEscritor('{"resposta": "Ok", "documentos": [], "chamado": {"tipo": "viagem", "texto": "x"}}', docs)?.chamado).toBeNull();
+    expect(respostaDoEscritor('{"resposta": "Ok", "documentos": [], "chamado": {"tipo": "duvida", "texto": "  "}}', docs)?.chamado).toBeNull();
+    expect(respostaDoEscritor('{"resposta": "Ok", "documentos": []}', docs)?.chamado).toBeNull();
+  });
+  it('o pedido da caixa leva o link, o tipo e a marca do WhatsApp', () => {
+    expect(pedidoDeChamadoDoWhatsapp('TOK', { tipo: 'admissao', titulo: 'Contratar Ana', texto: 'Ana começa dia 10' }))
+      .toEqual({ token: 'TOK', tipo: 'admissao', titulo: 'Contratar Ana', texto: 'Ana começa dia 10\n\n(pedido pelo WhatsApp)' });
+    expect(pedidoDeChamadoDoWhatsapp('TOK', { tipo: 'outro', titulo: '', texto: 'x' })).not.toHaveProperty('titulo');
+  });
+});
+
+describe('a pesquisa de satisfação (28/11/2026)', () => {
+  it('a pergunta traz a empresa', () => {
+    expect(perguntaDaAvaliacao('PADARIA BOA LTDA')).toContain('De 1 a 5');
+  });
+  it('lê a nota pelo número, por "nota 4", por "4 estrelas" e pelas estrelas', () => {
+    expect(notaDaAvaliacao('5')).toEqual({ nota: 5, comentario: '' });
+    expect(notaDaAvaliacao('5 muito bom')).toEqual({ nota: 5, comentario: 'muito bom' });
+    expect(notaDaAvaliacao('Nota 4, demorou um pouco')).toEqual({ nota: 4, comentario: 'demorou um pouco' });
+    expect(notaDaAvaliacao('3 estrelas')).toEqual({ nota: 3, comentario: '' });
+    expect(notaDaAvaliacao('⭐⭐⭐⭐ ótimo')).toEqual({ nota: 4, comentario: 'ótimo' });
+  });
+  it('o que não é nota fica null', () => {
+    expect(notaDaAvaliacao('6')).toBeNull();
+    expect(notaDaAvaliacao('0')).toBeNull();
+    expect(notaDaAvaliacao('me manda o DAS')).toBeNull();
+    expect(notaDaAvaliacao('10 de dezembro')).toBeNull();
+  });
+  it('o obrigado muda com a nota', () => {
+    expect(obrigadoPelaNota(5)).toMatch(/Muito obrigado/);
+    expect(obrigadoPelaNota(2)).toMatch(/Vamos melhorar/);
+  });
+});
+
+describe('o resumo do dia (28/11/2026)', () => {
+  it('conta cada acontecimento e conta cada número uma vez', () => {
+    let c = contarNoDia(null, '2026-11-28', { tipo: 'mensagem', numero: '5538999991234' });
+    c = contarNoDia(c, '2026-11-28', { tipo: 'mensagem', numero: '5538999991234' });
+    c = contarNoDia(c, '2026-11-28', { tipo: 'resposta' });
+    c = contarNoDia(c, '2026-11-28', { tipo: 'arquivo' });
+    c = contarNoDia(c, '2026-11-28', { tipo: 'pedido', empresa: 'Padaria Boa', motivo: 'pediu para falar com o escritório' });
+    c = contarNoDia(c, '2026-11-28', { tipo: 'chamado' });
+    c = contarNoDia(c, '2026-11-28', { tipo: 'nota', nota: 5 });
+    c = contarNoDia(c, '2026-11-28', { tipo: 'nota', nota: 4 });
+    expect([c.numeros.length, c.mensagens, c.respostas, c.arquivos, c.pedidos.length, c.chamados, c.notas]).toEqual([1, 2, 1, 1, 1, 1, [5, 4]]);
+    const t = textoDoResumo(c);
+    expect(t).toContain('Resumo do dia 28/11');
+    expect(t).toContain('1 cliente(s) escreveram (2 mensagens)');
+    expect(t).toContain('Padaria Boa: pediu para falar com o escritório');
+    expect(t).toContain('2 nota(s) de satisfação, média 4,5');
+  });
+  it('outro dia começa do zero', () => {
+    const c = contarNoDia(contarNoDia(null, '2026-11-27', { tipo: 'resposta' }), '2026-11-28', { tipo: 'arquivo' });
+    expect([c.dia, c.respostas, c.arquivos]).toEqual(['2026-11-28', 0, 1]);
+  });
+  it('o dia sem nada', () => {
+    expect(textoDoResumo(CONTAGEM_VAZIA('2026-11-28'))).toContain('nenhuma nota de satisfação');
+  });
+});
+
+describe('a tela das chaves em grupos (28/11/2026)', () => {
+  it('toda chave está em um grupo só e tem a explicação curta', () => {
+    const nosGrupos = GRUPOS_DAS_CHAVES.flatMap(g => g.chaves);
+    expect([...nosGrupos].sort()).toEqual(CHAVES_DO_WHATSAPP.map(c => c.chave).sort());
+    expect(new Set(nosGrupos).size).toBe(nosGrupos.length);
+    for (const k of nosGrupos) expect(CURTO_DA_CHAVE[k]).toBeTruthy();
+  });
+  it('a trava fica sozinha no último grupo', () => {
+    expect(GRUPOS_DAS_CHAVES[GRUPOS_DAS_CHAVES.length - 1]).toMatchObject({ id: 'trava', chaves: ['liberado'] });
   });
 });

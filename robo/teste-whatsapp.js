@@ -57,7 +57,7 @@ function bancoFalso(inicial) {
       limit: n => colecao(c, f, ordem, n),
       get: async () => {
         let chaves = [...docs.keys()].filter(k => k.startsWith(c + '/') && !k.slice(c.length + 1).includes('/'))
-          .filter(k => f.every(([campo, valor]) => docs.get(k)[campo] === valor)).sort();
+          .filter(k => f.every(([campo, valor]) => campo.split('.').reduce((o, x) => (o == null ? undefined : o[x]), docs.get(k)) === valor)).sort();
         if (ordem) chaves.sort((a, b) => (Number(docs.get(a)[ordem[0]]) - Number(docs.get(b)[ordem[0]])) * (ordem[1] === 'desc' ? -1 : 1));
         if (limite) chaves = chaves.slice(0, limite);
         const lista = chaves.map(snapDoc);
@@ -496,6 +496,81 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const depois = db._docs.get('solicitacoesEmail/' + id);
     igual('a resposta da equipe sai pelo chip, com o nome NADS', [sock.mandadas[sock.mandadas.length - 1].text, sock.mandadas[sock.mandadas.length - 1].comNome], ['Bom dia! Já vou verificar.', true]);
     igual('e fica na conversa como da equipe, com quem respondeu', depois && depois.mensagens.slice(-1)[0], { de: 'equipe', texto: 'Bom dia! Já vou verificar.', em: depois.mensagens.slice(-1)[0].em, por: 'Vitor' });
+  }
+
+  // ---------- 6k. o chamado na Área do Cliente (chave chamados, 28/11/2026) ----------
+  const CHAMADO_DO_CLAUDE = '{"resposta": "Pedido registrado: a equipe vai marcar as férias.", "documentos": [], "equipe": false, "chamado": {"tipo": "ferias", "titulo": "Férias do João", "texto": "Férias do João de 05/01 a 03/02"}}';
+  const chamadosNa = db => [...db._docs.entries()].filter(([k]) => k.startsWith('areaClienteChamados/')).map(([, v]) => v);
+  {
+    const { db, sock } = cenario({ autoatendimento: true, ia: true, chamados: true, empresaDeTeste: '123' });
+    db._docs.set('areasClientePorEmpresa/123', { token: 'TOKEN-DA-PADARIA-123' });
+    saidaDoClaude = () => CHAMADO_DO_CLAUDE;
+    await Z.receber(texto(CELULAR_DO_TESTE, 'quero marcar as férias do João de 05/01 a 03/02'));
+    igual('o pedido vira chamado na Área, com o link da empresa e a marca do WhatsApp', chamadosNa(db).map(c => [c.token, c.tipo, c.titulo, c.texto]),
+      [['TOKEN-DA-PADARIA-123', 'ferias', 'Férias do João', 'Férias do João de 05/01 a 03/02\n\n(pedido pelo WhatsApp)']]);
+    igual('com o chamado aberto, não vira pedido para a equipe', [...db._docs.values()].filter(d => d.tipo === 'whatsapp-recebida').length, 0);
+    igual('o cliente recebe a resposta do Claude', sock.mandadas[0] && sock.mandadas[0].text, 'Pedido registrado: a equipe vai marcar as férias.');
+  }
+  for (const [nome, chavesDoCaso] of [['sem Área do Cliente', { chamados: true }], ['chave chamados desligada', {}]]) {
+    const { db } = cenario(Object.assign({ autoatendimento: true, ia: true, empresaDeTeste: '123' }, chavesDoCaso));
+    if (!chavesDoCaso.chamados) db._docs.set('areasClientePorEmpresa/123', { token: 'TOKEN-DA-PADARIA-123' });
+    saidaDoClaude = () => CHAMADO_DO_CLAUDE;
+    await Z.receber(texto(CELULAR_DO_TESTE, 'quero marcar as férias do João de 05/01 a 03/02'));
+    const recebidas = [...db._docs.values()].filter(d => d.tipo === 'whatsapp-recebida');
+    igual(nome + ': nenhum chamado', chamadosNa(db).length, 0);
+    verdade(nome + ': o pedido vai para a equipe uma vez, com o que o cliente pediu', recebidas.length === 1 && /^pediu \(ferias\): Férias do João/.test(recebidas[0].ultimaResposta));
+  }
+
+  // ---------- 6l. a pesquisa de satisfação (chave avaliacao, 28/11/2026) ----------
+  {
+    const { db, sock } = cenario({ autoatendimento: true, avaliacao: true, empresaDeTeste: '123' });
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    await Z.receber(texto(CELULAR_DO_TESTE, '4'));
+    const id = 'nadsTarefasDelegadas/' + W.idDaTarefaDoWhatsapp('123', Date.now());
+    igual('a tarefa guarda o número e a nota pendente', db._docs.get(id) && db._docs.get(id).whatsapp, { numero: CELULAR_DO_TESTE, avaliacao: 'pendente' });
+    igual('tarefa aberta: ainda não pergunta', await Z.rodarAvaliacoes(Date.now()), 0);
+    db._docs.set(id, Object.assign({}, db._docs.get(id), { status: 'concluida' }));
+    igual('concluída: a pergunta vai para a fila', await Z.rodarAvaliacoes(Date.now()), 1);
+    const [caminho, p] = pendentes(db).find(([, x]) => x.origem === 'avaliacao') || [];
+    verdade('a pergunta vai ao número que pediu, com a empresa', !!p && p.para === CELULAR_DO_TESTE && p.texto.includes('*Padaria Boa*') && p.texto.includes('De 1 a 5'));
+    await Z.atenderPedido(p, db.doc(caminho), null);
+    igual('não pergunta de novo', await Z.rodarAvaliacoes(Date.now()), 0);
+    const antes = sock.mandadas.length;
+    await Z.receber(texto(CELULAR_DO_TESTE, '5 muito bom'));
+    const w = db._docs.get(id).whatsapp;
+    igual('a nota e o comentário ficam na tarefa', [w.avaliacao, w.nota, w.comentario], ['respondida', 5, 'muito bom']);
+    igual('o cliente recebe o obrigado (o 5 não é opção do menu)', sock.mandadas.slice(antes).map(m => m.text), [W.obrigadoPelaNota(5)]);
+    verdade('a nota aparece em Respostas', [...db._docs.values()].some(d => d.tipo === 'whatsapp-recebida' && d.origem === 'avaliacao' && d.ultimaResposta === 'Nota 5: muito bom'));
+    await Z.receber(texto(CELULAR_DO_TESTE, '3'));
+    verdade('depois da nota, o número volta a ser a opção do menu', (sock.mandadas[sock.mandadas.length - 1].text || '').startsWith('Não achamos os documentos do DP'));
+  }
+  {
+    const { db } = cenario({ autoatendimento: true, avaliacao: true, empresaDeTeste: '123' });
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    await Z.receber(texto(CELULAR_DO_TESTE, '4'));
+    const id = 'nadsTarefasDelegadas/' + W.idDaTarefaDoWhatsapp('123', Date.now());
+    db._docs.set(id, Object.assign({}, db._docs.get(id), { status: 'cancelada' }));
+    igual('tarefa cancelada: não pergunta', await Z.rodarAvaliacoes(Date.now()), 0);
+    igual('e sai da lista', db._docs.get(id).whatsapp.avaliacao, 'nao');
+  }
+
+  // ---------- 6m. o resumo do dia (chave resumoDoDia, 28/11/2026) ----------
+  {
+    const { db } = cenario({ autoatendimento: true, resumoDoDia: true, empresaDeTeste: '123' });
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    await Z.receber(texto(CELULAR_DO_TESTE, '4'));
+    const hoje = new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+    igual('antes das 18h não manda', await Z.rodarResumo(Date.parse(hoje + 'T13:00:00Z')), false);
+    igual('às 19h: o resumo vai para a fila', await Z.rodarResumo(Date.parse(hoje + 'T22:00:00Z')), true);
+    const p = pendentes(db).map(([, x]) => x).find(x => x.origem === 'resumoDoDia');
+    verdade('para o escritório, com o dia contado', !!p && p.para === ESCRITORIO && p.texto.includes('1 cliente(s) escreveram (2 mensagens); o robô respondeu 2 vez(es)') &&
+      p.texto.includes('1 pedido(s) para a equipe:') && p.texto.includes('Padaria Boa: pediu para falar com o escritório'));
+    igual('uma vez por dia', await Z.rodarResumo(Date.parse(hoje + 'T23:00:00Z')), false);
+  }
+  {
+    const { db } = cenario({ autoatendimento: true, empresaDeTeste: '123' });
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    igual('chave resumoDoDia desligada: não conta nem manda', [await Z.rodarResumo(Date.now() + 864e5), fs.existsSync(path.join(pasta, 'whatsapp-resumo.json')), pendentes(db).length], [false, false, 0]);
   }
 
   // ---------- 7. o freio ----------
