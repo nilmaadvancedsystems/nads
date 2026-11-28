@@ -269,16 +269,25 @@ function criarPortalDeTaiobeiras(log) {
           await dormirPadrao(1000);
           url = await page.evaluate(() => (window.__nadsAbriu || [])[0] || '').catch(() => '');
           if (!url) {
+            // o aviso da prefeitura: a caixa de erro (o ícone dlg_*) ou qualquer janela de aviso do GWT na tela (28/11/2026: 8
+            // empresas deram "o portal não abriu a certidão" sem o robô ler o aviso; a empresa de fora de Taiobeiras, por exemplo)
             const aviso = await page.evaluate(() => {
-              const img = document.querySelector('img[src*="dlg_error"], img[src*="dlg_warn"]');
+              const vis = e => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden'; };
+              const img = [...document.querySelectorAll('img[src*="dlg_"]')].find(i => vis(i) && !/load/i.test(i.src));
               let p = img && img.parentElement;
               for (let k = 0; k < 5 && p && (p.innerText || '').trim().length < 5; k++) p = p.parentElement;
-              return p ? (p.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 200) : '';
+              if (p) return (p.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+              const caixa = [...document.querySelectorAll('.gwt-DialogBox, [role=dialog], [role=alertdialog]')].find(d => vis(d) && !/DialogBoxLoad/.test(d.className) && (d.innerText || '').trim().length > 3);
+              return caixa ? (caixa.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 200) : '';
             }).catch(() => '');
             if (aviso) return { erro: 'a prefeitura respondeu: ' + aviso };
           }
         }
-        if (!url) return { erro: 'o portal não abriu a certidão' };
+        if (!url) {
+          const naTela = String(await page.evaluate(() => document.body ? document.body.innerText : '').catch(() => '')).replace(/\s+/g, ' ');
+          const i = naTela.search(/03 - DADOS PARA EMISS/i);
+          return { erro: 'o portal não abriu a certidão · tela: ' + (i >= 0 ? naTela.slice(i, i + 300) : naTela.slice(-300)) };
+        }
         // 27/11/2026, a segunda volta no servidor: a página da certidão chama a impressão sozinha ao abrir, e o PDF dava
         // "Page is already being printed". A certidão é HTML parado: abre sem os scripts da página.
         await page.setJavaScriptEnabled(false);
