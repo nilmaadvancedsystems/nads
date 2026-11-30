@@ -1,6 +1,7 @@
 // ViewModel do Faturamento dos clientes (Fiscal › Faturamento; Heverton, 20/10/2026: "relação de faturamento dos
-// clientes"; o usuário decidiu em 21/10/2026: é a receita de cada cliente). O período (o mês, o ano até o mês, ou os
-// últimos 12 meses), uma linha por cliente com o faturamento de cada mês, o total e a variação contra o mês anterior, e
+// clientes"; o usuário decidiu em 21/10/2026: é a receita de cada cliente). O período: sempre os 12 meses até o mês
+// escolhido (30/11/2026: "qual a lógica de ter seleção de mês e seleção de mês, 12 meses e ano"; saiu o Mês/Ano/12 meses),
+// o mês escolhido em destaque com as notas dele; uma linha por cliente com o faturamento de cada mês, o total e a variação contra o mês anterior, e
 // de onde veio cada número (hoje, as NF-e e NFC-e emitidas no SIEG; core tarefas.sieg.faturamento). Sem dado, vazio.
 // Exporta para o Excel e imprime. Fica no Fiscal porque o dado é do Fiscal (o SIEG, a mesma fonte do Painel) e a tela
 // das Solicitações, onde o pedido nasceu, é da Entregas.
@@ -19,7 +20,6 @@ export function useFaturamentoDosClientes() {
   const repo = useRepo();
   const sieg = useSieg();
   const { toast } = useRetorno();
-  const [periodo, setPeriodo] = useState<t.sieg.PeriodoDoFaturamento>('12m');
   const [competencia, setCompetencia] = useState(() => competenciasDaTela(1)[0]);
   const [busca, setBusca] = useState('');
   const [regime, setRegime] = useState('');
@@ -27,7 +27,7 @@ export function useFaturamentoDosClientes() {
   // o cliente aberto no faturamento detalhado (22/10/2026: "quando eu clique no cliente abra um faturamento detalhado")
   const [params] = useSearchParams();
   const [aberto, setAberto] = useState<number | null>(() => Number(params.get('empresa')) || null);
-  const competencias = f.competenciasDoPeriodo(periodo, competencia);
+  const competencias = f.competenciasDoPeriodo('12m', competencia);
   // cada mês numa consulta só (todos os clientes; a mesma do Painel do Fiscal)
   const meses = competencias.map(c => sieg.doMes(c));
   const permitidas = useEmpresasPermitidas();
@@ -52,11 +52,10 @@ export function useFaturamentoDosClientes() {
   const penultimo = mesesComDado[mesesComDado.length - 2];
   const vUltimo = ultimo ? totalDoMes(ultimo) || 0 : 0, vPenultimo = penultimo ? totalDoMes(penultimo) || 0 : 0;
   const maior = linhas.reduce<(typeof linhas)[number] | null>((m, l) => (!m || (l.total || 0) > (m.total || 0) ? l : m), null);
-  const rotuloDoPeriodo = periodo === 'mes' ? t.rotuloCompetencia(competencia) : periodo === 'ano' ? 'Janeiro a ' + t.rotuloCompetencia(competencia) : '12 meses até ' + t.rotuloCompetencia(competencia);
+  const rotuloDoPeriodo = '12 meses até ' + t.rotuloCompetencia(competencia);
   return {
     exemplos: sieg.exemplos,
     carregando: meses.some(m => !m.carregado) || !pgdas.carregado,
-    periodo, setPeriodo, periodos: f.PERIODOS_DO_FATURAMENTO,
     competencia, setCompetencia,
     // a empresa (a peça EmpresaDaBarra)
     empresa: aberto == null ? null : (() => { const e = todas.find(l => l.codigo === aberto); return e ? { codigo: e.codigo, nome: e.nome } : null; })(),

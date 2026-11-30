@@ -13,7 +13,12 @@ import { useNavigate } from 'react-router';
 import { caminhoDoCadastro, podeMexerNoCadastro } from '../../../casca/navegacao';
 import { useOperador } from '../../../casca/operador';
 import { useCartasDoFiscal, useRepo, useTodosOsCadastros } from '../../../dados/repo';
-import { useEmpresasPermitidas } from '../../empresas/andamento';
+import { useEmpresasDaPessoa, useEmpresasPermitidas } from '../../empresas/andamento';
+
+/** O rótulo das empresas sem responsável do Fiscal no filtro (30/11/2026). */
+export const SEM_RESPONSAVEL = 'Sem responsável';
+/** 'GUSTAVO' -> 'Gustavo' (o nome todo em maiúsculas, como vem da planilha do DP); o resto fica como está. */
+const nomeBonito = (n: string) => (n && n === n.toUpperCase() ? n.charAt(0) + n.slice(1).toLowerCase() : n);
 
 export type AbaDasCartas = 'balanco' | 'checklist';
 
@@ -21,6 +26,8 @@ export interface LinhaDasCartas {
   codigo: number;
   nome: string;
   regime: string;
+  /** o responsável do Fiscal da empresa ('' = ninguém), o mesmo das outras telas do Fiscal */
+  responsavel: string;
   email: string;
   situacao: cf.SituacaoDoCliente | undefined;
   /** o selo da coluna da carta (30/11/2026: no mesmo estilo do checklist) */
@@ -65,24 +72,37 @@ export function useTelaDasCartas() {
   }
   const [busca, setBusca] = useState('');
   const [regime, setRegime] = useState('');
+  // o filtro pelo responsável do Fiscal (30/11/2026: "quero que tenha filtro por responsavel do fiscal"), nas duas abas;
+  // mais de um de uma vez ("coloca para marcar mais de um"); vazio = todos
+  const [escolhidos, setEscolhidos] = useState<ReadonlySet<string>>(new Set());
+  function alternarResponsavel(nome: string) {
+    setEscolhidos(s => { const n = new Set(s); if (n.has(nome)) n.delete(nome); else n.add(nome); return n; });
+  }
   const [marcados, setMarcados] = useState<ReadonlySet<number>>(new Set());
   const [pedindo, setPedindo] = useState('');
 
   // só as empresas da pessoa (12/11/2026: "quero apenas as empresas da pessoa"), como nas outras telas do Fiscal: a lista
   // do escritório filtrada pelo responsável do Fiscal (o admin e o diretor veem todas); o e-mail vem do Cadastro
   const permitidas = useEmpresasPermitidas();
+  const responsaveis = useEmpresasDaPessoa();
   const empresasDaPessoa = permitidas.filtrar(useRepo().listarEmpresas());
   const porCodigo = useMemo(() => new Map([...cadastros.porId.values()].filter(c => c.codigo != null).map(c => [Number(c.codigo), c])), [cadastros.porId]);
   const clientes = empresasDaPessoa
     .filter(e => e.codigo != null)
     .map(e => {
       const c = cadastros.porId.get(formatos.slug(e.nome)) || porCodigo.get(e.codigo as number);
-      return { codigo: e.codigo as number, nome: e.nome, regime: e.regime || c?.regime || '', email: (c?.contato?.email || '').trim() };
+      return {
+        codigo: e.codigo as number, nome: e.nome, regime: e.regime || c?.regime || '', email: (c?.contato?.email || '').trim(),
+        responsavel: nomeBonito(responsaveis.responsavel({ nome: e.nome, codigo: e.codigo }, 'fiscal').trim()),
+      };
     })
     .sort((a, b) => a.codigo - b.codigo);
   const regimes = [...new Set(clientes.map(c => c.regime).filter(Boolean))].sort();
-  const filtra = (c: { codigo: number; nome: string; regime: string }) =>
-    (!regime || c.regime === regime) && (!busca.trim() || sem(c.nome).includes(sem(busca.trim())) || String(c.codigo) === busca.trim());
+  // os responsáveis das empresas da tela, em ordem; o "Sem responsável" no fim, se houver
+  const nomesDosResponsaveis = [...new Set(clientes.map(c => c.responsavel).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const responsaveisDaTela = clientes.some(c => !c.responsavel) ? [...nomesDosResponsaveis, SEM_RESPONSAVEL] : nomesDosResponsaveis;
+  const filtra = (c: { codigo: number; nome: string; regime: string; responsavel: string }) =>
+    (!regime || c.regime === regime) && (!escolhidos.size || escolhidos.has(c.responsavel || SEM_RESPONSAVEL)) && (!busca.trim() || sem(c.nome).includes(sem(busca.trim())) || String(c.codigo) === busca.trim());
 
   // ── a Carta de balanço ── (cada aba só ouve o banco quando é aberta: menos leituras)
   const cartas = aba === 'balanco' ? repo.cartas(ano) : VAZIO;
@@ -199,6 +219,11 @@ export function useTelaDasCartas() {
 
   return {
     exemplos: repo.exemplos, aba, setAba, busca, setBusca, regime, setRegime, regimes, pedindo,
+    responsaveis: responsaveisDaTela,
+    // os escolhidos que ainda existem na tela (o rótulo do botão), na ordem da lista
+    responsaveisEscolhidos: responsaveisDaTela.filter(r => escolhidos.has(r)),
+    responsavelEscolhido: (nome: string) => escolhidos.has(nome), alternarResponsavel,
+    todosOsResponsaveis: () => setEscolhidos(new Set()),
     carregando: !cadastros.carregada || !permitidas.carregada,
     // as duas abas só com as empresas da pessoa (30/11/2026: "quero que a pessoa só veja suas empresas"); o selo avisa
     soAsSuas: permitidas.filtra,
@@ -215,6 +240,21 @@ export function useTelaDasCartas() {
     // o resumo do alto (30/11/2026: no lugar do parágrafo): o dia e o prazo curtos, e os números da tela
     saiHoje, diaCurto: diaEMes(diaIso), prazoCurto: diaEMes(cf.prazoDoChecklist(competencia)), numerosDoChecklist,
     pausar: (ligado: boolean) => gravarConfig({ ligado, fora: config.fora }),
+    // os sem e-mail que ainda estão com o "Recebe" ligado, dos filtros da tela (30/11/2026: "coloca um botao para desmarcar os sem gmail")
+    semEmailLigados: linhasDoChecklist.filter(l => !l.email && !l.fora).length,
+    desligarOsSemEmail: async () => {
+      if (pedindo === 'config') return;
+      const codigos = linhasDoChecklist.filter(l => !l.email && !l.fora).map(l => String(l.codigo));
+      if (!codigos.length) return;
+      const ok = await modal({
+        icone: 'envelope', titulo: 'Desligar o checklist de ' + codigos.length + (codigos.length === 1 ? ' cliente sem e-mail?' : ' clientes sem e-mail?'),
+        texto: 'O "Recebe" fica desligado para quem não tem e-mail no Cadastro (só os da tela, com a busca e os filtros). Depois dá para ligar de novo um por um.',
+        botoes: [{ rotulo: 'Desligar', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
+      });
+      if (!ok) return;
+      await gravarConfig({ ligado: config.ligado, fora: [...config.fora, ...codigos] });
+      toast(codigos.length + (codigos.length === 1 ? ' cliente sem e-mail desligado.' : ' clientes sem e-mail desligados.'));
+    },
     alternarFora: async (codigo: number, tirar: boolean) => {
       if (pedindo === 'config') return; // um de cada vez: a lista de fora vai inteira
       await gravarConfig({ ligado: config.ligado, fora: tirar ? [...config.fora, String(codigo)] : config.fora.filter(x => x !== String(codigo)) });

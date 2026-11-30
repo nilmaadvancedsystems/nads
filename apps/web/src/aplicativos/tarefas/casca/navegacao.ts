@@ -258,7 +258,8 @@ export const APLICACOES: readonly Aplicacao[] = [
     { id: 'documentos', rotulo: 'Documentos', icone: 'fileText', titulo: 'Documentos dos clientes' },
     // os comunicados aos clientes (22/11/2026, ficha comunicados): a equipe vê; o admin e os diretores publicam
     { id: 'comunicados', rotulo: 'Comunicados', icone: 'sino', titulo: 'Comunicados aos clientes' },
-    { id: 'clientes', rotulo: 'Clientes', icone: 'equipe', titulo: 'Clientes com acesso' },
+    // quem tem acesso (o link, as senhas e a logo): só o admin (30/11/2026: "quem não é adm não deveria ter acesso a essa tela")
+    { id: 'clientes', rotulo: 'Clientes', icone: 'equipe', titulo: 'Clientes com acesso', soAdmin: true },
   ] },
   // o Mandei saiu da gaveta (26/11/2026: "remove o madei"); os endereços dele levam para a Área do Cliente
   // o Desenvolvedor (Vitor, 13/11/2026: "quero que a Área do Cliente e a do robô estejam no modo dev do nads"; "um botão que
