@@ -28,8 +28,9 @@ export function ShadersCi() {
   return (
     <section className="sci">
       {/* o título da página é a empresa aberta, no lugar de "minimum" (24/11/2026: "troque o titulo minimum pelo nome da empresa numero e nome") */}
-      <TituloDoTopo titulo={vm.empresa?.nome || ''} selo={vm.empresa?.codigo != null ? String(vm.empresa.codigo) : undefined}
-        aoTrocar={vm.empresa ? () => { void vm.trocarEmpresa(); } : undefined} dicaDoTrocar="Os apps e a troca de empresa"
+      {/* só o número e a setinha (30/11/2026: "pode colocar a empresa com apenas o numero e a setinha"); o nome na dica */}
+      <TituloDoTopo titulo={vm.empresa ? (vm.empresa.codigo != null ? String(vm.empresa.codigo) : vm.empresa.nome) : ''}
+        aoTrocar={vm.empresa ? () => { void vm.trocarEmpresa(); } : undefined} dicaDoTrocar={vm.empresa ? vm.empresa.nome + ' · os apps e a troca de empresa' : 'Os apps e a troca de empresa'}
         // o clique no nome abre os outros apps e o Trocar de empresa, que volta para a escolha (25/11/2026: "Clicando nessa tela ele
         // pode sair, que vai voltar para tela inicial de selecao de empresa. Ou aparece o nome dos outros aplicativos")
         menu={vm.empresa ? [

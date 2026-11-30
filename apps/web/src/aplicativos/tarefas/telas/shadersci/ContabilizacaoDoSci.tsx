@@ -9,6 +9,7 @@
 import { sci } from '@nads/core';
 import { Icone, LogoSci, SeletorMes } from '@nads/ui';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { LateralDoTopo } from '../../../../comum/topo';
 import { JanelaBuscarNoEmail } from '../../etapas/extrator/telas/tarefa/JanelaBuscarNoEmail';
 import { FechamentoDoPeriodo } from './BalanceteDoSci';
 import { BalanceteMesAMes } from './BalanceteMesAMes';
@@ -40,23 +41,13 @@ export function ContabilizacaoDoSci({ vm }: { vm: VmShadersCi }) {
   const i = etapas.findIndex(e => e.id === etapa);
   return (
     <>
+      {/* as etapas na barra lateral do nads (30/11/2026, o Vitor: "Faz no padrao nads essa barra lateral"): a da casca, com o
+          "Ocultar barra lateral"; no alto, voltar aos apps do minimum (27/11/2026: "Esse botao voltar nada haver", o do topo) */}
+      <LateralDoTopo onSecao={id => (id === 'apps' ? vm.abrirApp(null) : ir(id as Etapa))} secoes={[
+        { id: 'apps', rotulo: 'Apps do minimum', icone: 'chevronLeft', grupo: 0 },
+        ...etapas.map((e, k) => ({ id: e.id, rotulo: e.rotulo, icone: 'list' as const, grupo: 1, ativa: e.id === etapa, caixa: e.feita ? 'marcada' as const : 'vazia' as const, ...(k === 0 ? { titulo: 'Etapas' } : {}) })),
+      ]} />
       <div className="contab-layout">
-        {/* o menu lateral da tarefa (o mesmo .subnav, com a caixinha de cada etapa) */}
-        <nav className="subnav contab-subnav" aria-label="Etapas da Contabilização">
-          {/* voltar aos apps do minimum no alto do menu (o Vitor, 27/11/2026: "Esse botao voltar nada haver", o do topo) */}
-          <div className="subnav-itens">
-            <button type="button" className="subnav-item" onClick={() => vm.abrirApp(null)}><Icone nome="chevronLeft" /><span>Apps do minimum</span></button>
-          </div>
-          <p className="subnav-titulo depois">Etapas</p>
-          <div className="subnav-itens">
-            {etapas.map(e => (
-              <button key={e.id} type="button" className={'subnav-item' + (e.id === etapa ? ' active' : '')} onClick={() => ir(e.id)} aria-current={e.id === etapa ? 'page' : undefined}>
-                <span className={'subnav-caixa ' + (e.feita ? 'marcada' : 'vazia')}>{e.feita && <Icone nome="check" />}</span>
-                <span>{e.rotulo}</span>
-              </button>
-            ))}
-          </div>
-        </nav>
         <div className="contab-etapa">
           {etapa === 'importacao' ? <Importacao imp={imp} /> : etapa === 'balancete' ? <BalanceteMesAMes vm={vm} b={b} calculado={calculado} todos={imp.consulta?.lancamentos || []} /> : <FechamentoDoPeriodo vm={vm} />}
           {etapas[i + 1] && (

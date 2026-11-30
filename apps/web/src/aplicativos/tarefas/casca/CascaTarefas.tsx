@@ -2,7 +2,7 @@
 import { Casca, MenuSuspenso, type NomeIcone } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
-import { LugarDasAcoes, useTituloDoTopo, useTrilhaDoTopo } from '../../../comum/topo';
+import { LugarDasAcoes, useLateralDoTopo, useTituloDoTopo, useTrilhaDoTopo } from '../../../comum/topo';
 import { LogoDoMinimum } from '../telas/shadersci/LogoDoMinimum';
 import { useAvisoDeBloqueio, useModoDesenvolvedor } from '../../../comum/modoDesenvolvedor';
 import type { IdAplicacao } from './navegacao';
@@ -50,7 +50,9 @@ export interface EmpresaDaCasca {
 /** semLateral: sem a barra lateral, mas com o título (Minhas empresas, uma tela só; 27/10/2026). */
 export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empresa, children }: { app: IdAplicacao; pagina: string; telaInteira?: boolean; semLateral?: boolean; larga?: boolean; empresa?: EmpresaDaCasca; children: ReactNode }) {
   const vm = useCascaTarefas(app, pagina);
-  const secoes = empresa ? empresa.paginas.map(p => ({ id: p.id, rotulo: p.rotulo, icone: p.icone, grupo: 1, ativa: p.id === empresa.pagina })) : vm.secoes;
+  // a barra lateral que a página pôs (o <LateralDoTopo>; o minimum, 30/11/2026) vale no lugar da do aplicativo
+  const lateralDaPagina = useLateralDoTopo();
+  const secoes = lateralDaPagina ? lateralDaPagina.secoes : empresa ? empresa.paginas.map(p => ({ id: p.id, rotulo: p.rotulo, icone: p.icone, grupo: 1, ativa: p.id === empresa.pagina })) : vm.secoes;
   // o título que a página pôs (o <TituloDoTopo>) vale no lugar do do menu
   const tituloDaPagina = useTituloDoTopo();
   // o minimum sem empresa aberta fica sem título (25/11/2026: "Remova" o "minimum" do topo da tela inicial)
@@ -75,8 +77,8 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
   useAvisoDosMeusFeedbacks();
   return (
     <Casca sistema="Tarefas" marcaNoCentro={marcaNoCentro} temaNaGaveta={false} empresa={vm.empresa} versao={vm.versao} trilha={trilha} secoes={secoes} paginas={vm.paginas} titulo={telaInteira || vm.semTitulo ? '' : titulo} seloDoTitulo={telaInteira || vm.semTitulo ? undefined : seloDoTitulo} trocarDoTitulo={telaInteira || vm.semTitulo ? undefined : trocarDoTitulo} saudacao={vm.saudacao}
-      lateral={telaInteira || semLateral || vm.soAbas ? 'nenhuma' : undefined} larga={telaInteira || larga}
-      acoes={telaInteira || vm.semTitulo || (empresa && !titulo) ? undefined : <LugarDasAcoes />} onSecao={empresa ? empresa.onPagina : vm.onSecao} onPagina={vm.onPagina} onInicio={vm.inicio} onAplicativos={vm.abrirInicio}
+      lateral={!telaInteira && lateralDaPagina ? undefined : telaInteira || semLateral || vm.soAbas ? 'nenhuma' : undefined} larga={telaInteira || larga}
+      acoes={telaInteira || vm.semTitulo || (empresa && !titulo) ? undefined : <LugarDasAcoes />} onSecao={lateralDaPagina ? lateralDaPagina.onSecao : empresa ? empresa.onPagina : vm.onSecao} onPagina={vm.onPagina} onInicio={vm.inicio} onAplicativos={vm.abrirInicio}
       contadorDoInicio={mural.naoLidos ? String(mural.naoLidos) : undefined}
       onEmpresa={vm.trocarPessoa} aplicativos={vm.aplicacoes} onAplicativo={vm.onAplicacao}
       cartaoNoTopo={empresa ? <CartaoDaEmpresa empresa={empresa} /> : undefined}

@@ -3,7 +3,7 @@
 // Do mesmo jeito, <TrilhaDoTopo> põe os pedaços do caminho na barra de cima ("Tarefas / Vitor / Minhas empresas / 292 …"):
 // a navegação fica lá, sem "← Voltar" no meio da página (Vitor, 02/10/2026).
 // É de todos os aplicativos (a casca é a mesma).
-import type { NomeIcone } from '@nads/ui';
+import type { NomeIcone, SecaoCasca } from '@nads/ui';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -13,7 +13,11 @@ const Ctx = createContext<{
   alvo: HTMLElement | null; setAlvo: (e: HTMLElement | null) => void;
   trilha: PedacoDaTrilha[]; setTrilha: (t: PedacoDaTrilha[]) => void;
   titulo: TituloDaPagina; setTitulo: (t: TituloDaPagina) => void;
+  lateral: LateralDaPagina | null; setLateral: (l: LateralDaPagina | null) => void;
 } | null>(null);
+
+/** A barra lateral que a página põe na casca (a de sempre do nads, com "Ocultar barra lateral"): as seções e o clique nelas. */
+export type LateralDaPagina = { secoes: SecaoCasca[]; onSecao: (id: string) => void };
 
 /** O título que a página põe na casca: o texto e, se tiver, a cápsula antes dele (o código da empresa). */
 export type TituloDaPagina = { texto: string; selo?: string; trocar?: { titulo: string; onClick: () => void; menu?: ItemDoMenuDoTitulo[] } };
@@ -25,7 +29,33 @@ export function TopoProvider({ children }: { children: ReactNode }) {
   const [alvo, setAlvo] = useState<HTMLElement | null>(null);
   const [trilha, setTrilha] = useState<PedacoDaTrilha[]>([]);
   const [titulo, setTitulo] = useState<TituloDaPagina>(SEM_TITULO);
-  return <Ctx.Provider value={{ alvo, setAlvo, trilha, setTrilha, titulo, setTitulo }}>{children}</Ctx.Provider>;
+  const [lateral, setLateral] = useState<LateralDaPagina | null>(null);
+  return <Ctx.Provider value={{ alvo, setAlvo, trilha, setTrilha, titulo, setTitulo, lateral, setLateral }}>{children}</Ctx.Provider>;
+}
+
+/** A casca lê a barra lateral que a página pôs (null = a do aplicativo, ou nenhuma). */
+export function useLateralDoTopo(): LateralDaPagina | null {
+  return useContext(Ctx)?.lateral || null;
+}
+
+/**
+ * Usado pelas páginas que não têm a barra lateral do aplicativo e querem a do nads (o minimum, 30/11/2026: as etapas da
+ * Contabilização "no padrão nads"): <LateralDoTopo secoes={[...]} onSecao={id => ...} />. Vale enquanto a página está aberta.
+ */
+export function LateralDoTopo({ secoes, onSecao }: LateralDaPagina) {
+  const ctx = useContext(Ctx);
+  const setLateral = ctx?.setLateral;
+  // o onSecao muda a cada desenho: a casca recebe um que não muda e chama o mais novo
+  const agora = useRef(onSecao);
+  useEffect(() => { agora.current = onSecao; });
+  const clique = useCallback((id: string) => agora.current(id), []);
+  // a barra só muda para a casca quando mudam as seções (o rótulo, o ativo, a caixinha), não a cada desenho
+  const chave = JSON.stringify(secoes);
+  useEffect(() => {
+    setLateral?.({ secoes: JSON.parse(chave) as SecaoCasca[], onSecao: clique });
+  }, [setLateral, chave, clique]);
+  useEffect(() => () => setLateral?.(null), [setLateral]);
+  return null;
 }
 
 /** A casca lê o título que a página pôs no lugar do dela (texto '' = o da página, do menu). */
