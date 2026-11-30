@@ -168,9 +168,10 @@ export function Segmentado<T extends string>({ valor, opcoes, onMudar, id }: {
   valor: T;
   /**
    * ponto: o pontinho vermelho de "falta configurar" (o texto vai na dica; Vitor, 08/10/2026); icone: a logo antes do nome
-   * (12/11/2026, o WhatsApp no Envio das guias do Fiscal)
+   * (12/11/2026, o WhatsApp no Envio das guias do Fiscal); soIcone: só a logo, o nome na dica e no leitor de tela (30/11/2026,
+   * o Envio das guias: "coloca so a logo ao invez do nome")
    */
-  opcoes: { valor: T; rotulo: string; oculta?: boolean; travada?: string | false; ponto?: string; icone?: ReactNode }[];
+  opcoes: { valor: T; rotulo: string; oculta?: boolean; travada?: string | false; ponto?: string; icone?: ReactNode; soIcone?: boolean }[];
   onMudar: (v: T) => void;
   id?: string;
 }) {
@@ -179,9 +180,9 @@ export function Segmentado<T extends string>({ valor, opcoes, onMudar, id }: {
   return (
     <div ref={trilho} className="steps com-indicador" id={id}>
       {opcoes.filter(o => !o.oculta).map(o => (
-        <button key={o.valor} type="button" className={'step-pill' + (o.travada ? ' is-locked' : '')} aria-current={o.valor === valor ? 'true' : 'false'} aria-pressed={o.valor === valor}
-          aria-disabled={o.travada ? 'true' : undefined} title={o.travada || o.ponto || undefined} onClick={() => onMudar(o.valor)}>
-          {o.icone}{o.rotulo}{o.ponto && <span className="ponto-vermelho" aria-label={o.ponto} />}
+        <button key={o.valor} type="button" className={'step-pill' + (o.travada ? ' is-locked' : '') + (o.soIcone && o.icone ? ' so-icone' : '')} aria-current={o.valor === valor ? 'true' : 'false'} aria-pressed={o.valor === valor}
+          aria-disabled={o.travada ? 'true' : undefined} title={o.travada || o.ponto || (o.soIcone && o.icone ? o.rotulo : undefined)} aria-label={o.soIcone && o.icone ? o.rotulo : undefined} onClick={() => onMudar(o.valor)}>
+          {o.icone}{o.soIcone && o.icone ? null : o.rotulo}{o.ponto && <span className="ponto-vermelho" aria-label={o.ponto} />}
         </button>
       ))}
     </div>
@@ -619,8 +620,11 @@ export function MenuSuspenso({ rotulo, icone, titulo, dica, className = 'btn btn
     if (!aberto || !flutuante) { setLugar(null); return; }
     const medir = () => {
       const b = botao.current?.getBoundingClientRect(); if (!b) return;
-      const w = Math.min(largura || (larguraDoBotao ? b.width : 0) || pop.current?.offsetWidth || 200, window.innerWidth - 16);
-      const left = Math.max(8, Math.min(direita ? b.right - w : b.left, window.innerWidth - w - 8));
+      // a largura sem a barra de rolagem (30/11/2026: com o innerWidth, o menu perto da borda direita ficava espremido pela
+      // largura da barra e o item mais comprido, o "Não se aplica" da Entrega, quebrava a linha: "ta torto")
+      const tela = document.documentElement.clientWidth || window.innerWidth;
+      const w = Math.min(largura || (larguraDoBotao ? b.width : 0) || pop.current?.offsetWidth || 200, tela - 16);
+      const left = Math.max(8, Math.min(direita ? b.right - w : b.left, tela - w - 8));
       // o espaço livre embaixo e em cima do botão (4px de folga dele e 8px da borda da tela)
       const embaixo = window.innerHeight - b.bottom - 12;
       const emCima = b.top - 12;
