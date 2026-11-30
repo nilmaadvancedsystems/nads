@@ -209,7 +209,12 @@ export function CartasDoFiscal() {
             {vm.carregando ? <Esqueleto linhas={8} /> : !vm.linhasDoChecklist.length ? <Vazio compacto titulo="Nenhum cliente com esses filtros" /> : (
               <div className="table-wrap" ref={tabela}>
                 <table className="dp-tabela fgts-tabela">
-                  <thead><tr><th>Cód.</th><th>Cliente</th><th>Regime</th><th>E-mail</th><th>Checklist de {vm.mes}</th><th className="cartas-recebe">Recebe</th></tr></thead>
+                  <thead><tr><th>Cód.</th><th>Cliente</th><th>Regime</th><th>E-mail</th><th>Checklist de {vm.mes}</th><th className="cartas-recebe">
+                    {/* a chave de todos (30/11/2026): desliga ou liga de uma vez todos os clientes da tela (com a busca e os filtros) */}
+                    <span className="cartas-recebe-todos">Recebe
+                      <Interruptor semTexto ligado={vm.todosRecebem} rotulo={vm.todosRecebem ? 'Desligar todos os clientes da tela' : 'Ligar todos os clientes da tela'} onMudar={() => void vm.alternarTodos()} />
+                    </span>
+                  </th></tr></thead>
                   <tbody>
                     {vm.linhasDoChecklist.map(l => (
                       <tr key={l.codigo} className={'dp-linha' + (l.fora ? ' cartas-fora' : '')}>
