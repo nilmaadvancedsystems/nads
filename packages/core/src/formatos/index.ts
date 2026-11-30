@@ -186,3 +186,20 @@ export function diaEmBrasilia(quando: Date | string = new Date()): string {
   const p = Object.fromEntries(DIA_EM_BRASILIA.formatToParts(d).map(x => [x.type, x.value]));
   return p.year + '-' + p.month + '-' + p.day;
 }
+
+/**
+ * O valor curto dos gráficos (o eixo, o topo da barra, o limite): 120 mil, 4,8 mi, sem o R$. Vinha da Área do Cliente
+ * (useAdministrativo); desde 30/11/2026 o Faturamento do Fiscal usa o mesmo, com o visual da Área.
+ */
+export function valorCurto(n: number): string {
+  if (n >= 1_000_000) return String(Math.round(n / 100_000) / 10).replace('.', ',') + ' mi';
+  if (n >= 1_000) return String(Math.round(n / 100) / 10).replace('.', ',').replace(/,0$/, '') + ' mil';
+  return String(Math.round(n));
+}
+
+/** O topo redondo do eixo de um gráfico: um degrau redondo logo acima do maior valor (120 mil, 150 mil, 2 mi…). */
+export function topoDoEixo(maior: number): number {
+  if (maior <= 0) return 1;
+  const p = 10 ** Math.floor(Math.log10(maior));
+  return ([1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(f => f * p).find(v => v >= maior) ?? 10 * p);
+}

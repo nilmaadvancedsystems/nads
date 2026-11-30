@@ -5,7 +5,7 @@
 // catálogo (Segmentado, SeletorMes, a busca curta, MenuSuspenso, chip, Tabela padrão, Vazio, Esqueleto). O visual novo
 // (30/10/2026, "refazendo o fiscal inteiro"): a tabela num .card com o título e a legenda, o mês escolhido marcado na
 // coluna e o mês sem dado com o traço.
-import { baixarBytes, Dica, Esqueleto, Icone, MenuSuspenso, Segmentado, SeletorMes, Stat, useCarregando, Variacao, Vazio } from '@nads/ui';
+import { baixarBytes, Dica, Esqueleto, Icone, MenuSuspenso, Segmentado, SeletorMes, useCarregando, Variacao, Vazio } from '@nads/ui';
 import { JanelaDoFaturamento } from './JanelaDoFaturamento';
 import { useFaturamentoDosClientes } from './useFaturamentoDosClientes';
 
@@ -37,15 +37,71 @@ export function FaturamentoDosClientes() {
       </div>
       {vm.exemplos && <p className="fs-aviso"><Icone nome="ajuda" width={14} height={14} />Dados de exemplo: só umas empresas têm saídas do SIEG, com valores inventados.</p>}
       {!vm.carregando && vm.linhas.length > 0 && (
-        <div className="stat-grid fs-fat-numeros">
-          <Stat rotulo={'Faturamento · ' + vm.rotuloDoPeriodo} valor={'R$ ' + brl(vm.totalGeral)} sub={vm.linhas.length + (vm.linhas.length === 1 ? ' cliente' : ' clientes')} />
-          {vm.numeros.ultimo && (
-            <Stat rotulo={vm.numeros.ultimo.rotulo} valor={'R$ ' + brl(vm.numeros.ultimo.valor)}
-              sub={vm.numeros.ultimo.anterior ? <><Variacao pct={vm.numeros.ultimo.variacao} /> sobre {vm.numeros.ultimo.anterior}</> : 'o único mês com dado'} />
-          )}
-          <Stat rotulo="Clientes que faturaram" valor={String(vm.numeros.clientes)} />
-          {vm.numeros.maior && <Stat rotulo="Maior cliente no período" valor={'R$ ' + brl(vm.numeros.maior.valor)} sub={<span className="fat-maior-nome">{vm.numeros.maior.nome}</span>} />}
-        </div>
+        <>
+          {/* o visual da Área do Cliente (30/11/2026: "copia o faturamento da área do cliente"): os números grandes, o gráfico
+              mês a mês e os maiores clientes; a tabela de todos continua embaixo */}
+          <div className="fsf-numeros">
+            <div className="fsf-numero fsf-numero-principal">
+              <span className="fsf-sobre">Faturamento · {vm.rotuloDoPeriodo}</span>
+              <span className="fsf-valor">R$ {brl(vm.totalGeral)}</span>
+              <span className="hint">{vm.linhas.length + (vm.linhas.length === 1 ? ' cliente' : ' clientes')}</span>
+            </div>
+            {vm.numeros.ultimo && (
+              <div className="fsf-numero">
+                <span className="fsf-sobre">{vm.numeros.ultimo.rotulo}</span>
+                <span className="fsf-valor">R$ {brl(vm.numeros.ultimo.valor)}</span>
+                <span className="hint">{vm.numeros.ultimo.anterior ? <><Variacao pct={vm.numeros.ultimo.variacao} /> sobre {vm.numeros.ultimo.anterior}</> : 'o único mês com dado'}</span>
+              </div>
+            )}
+            <div className="fsf-numero">
+              <span className="fsf-sobre">Clientes que faturaram</span>
+              <span className="fsf-valor">{vm.numeros.clientes}</span>
+              <span className="hint">no período</span>
+            </div>
+          </div>
+          <div className="fsf-dupla">
+            <section className="card fsf-cartao">
+              <div className="card-head">
+                <h3>Faturamento por mês</h3>
+                {vm.grafico.foco && <span className="fsf-foco" aria-live="polite"><span>{vm.grafico.foco.rotulo} · {vm.grafico.foco.clientes} {vm.grafico.foco.clientes === 1 ? 'cliente' : 'clientes'}</span><b>{vm.grafico.foco.valor}</b></span>}
+              </div>
+              <div className="fsf-grafico" style={{ ['--fsf-n' as string]: vm.grafico.colunas.length }} onMouseLeave={() => vm.focar(null)}>
+                <div className="fsf-eixo" aria-hidden="true">{vm.grafico.eixo.map(l => <span key={l.valor} style={{ bottom: l.posicao + '%' }}>{l.valor}</span>)}</div>
+                <div className="fsf-plot">
+                  {vm.grafico.eixo.map(l => <span key={l.valor} className={'fsf-grade' + (l.posicao ? '' : ' base')} style={{ bottom: l.posicao + '%' }} aria-hidden="true" />)}
+                  <div className="fsf-colunas" role="group" aria-label="O faturamento de cada mês do período">
+                    {vm.grafico.colunas.map(c => (
+                      <button key={c.chave} type="button" aria-label={c.aria} aria-pressed={c.foco} className={'fsf-coluna' + (c.foco ? ' escolhida' : '')}
+                        onMouseEnter={() => vm.focar(c.chave)} onFocus={() => vm.focar(c.chave)} onClick={() => vm.focar(c.chave)}>
+                        {c.vazia ? <span className="fsf-barra vazia" /> : <span className="fsf-barra" style={{ height: c.altura + '%' }}>{c.foco && <span className="fsf-barra-valor">{c.valor}</span>}</span>}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="fsf-meses" aria-hidden="true">{vm.grafico.colunas.map(c => <span key={c.chave} className={c.foco ? 'escolhida' : ''}>{c.rotulo}</span>)}</div>
+              </div>
+            </section>
+            <section className="card fsf-cartao">
+              <div className="card-head"><h3>Maiores clientes</h3></div>
+              <ol className="fsf-ranking">
+                {vm.ranking.itens.map(x => (
+                  <li key={x.chave}>
+                    <button type="button" className="fsf-ranking-topo" onClick={() => vm.abrir(x.codigo)} title={'Ver o faturamento detalhado de ' + x.nome}>
+                      <span className="fsf-ranking-nome"><b>{x.nome}</b><span className="hint">{x.detalhe}</span></span>
+                      <span className="fsf-ranking-num"><b>{x.valor}</b></span>
+                    </button>
+                    <span className="fsf-ranking-barra" aria-hidden="true"><span style={{ width: x.largura + '%' }} /></span>
+                  </li>
+                ))}
+                {vm.ranking.fim && (
+                  <li className="fsf-ranking-fim">
+                    <span className="fsf-ranking-topo"><span className="fsf-ranking-nome"><span className="hint">{vm.ranking.fim.texto}</span></span><span className="fsf-ranking-num"><b>{vm.ranking.fim.valor}</b></span></span>
+                  </li>
+                )}
+              </ol>
+            </section>
+          </div>
+        </>
       )}
       {vm.carregando ? <Esqueleto linhas={8} numeros={4} /> : !vm.linhas.length ? (
         <section className="card fs-fat-cartao">
