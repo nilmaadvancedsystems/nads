@@ -49,3 +49,19 @@ describe('máscara do CNPJ/CPF enquanto digita (20/10/2026)', () => {
     expect(diaEmBrasilia('não é data')).toBe('');
   });
 });
+
+describe('o valor curto e o topo do eixo dos gráficos (30/11/2026)', () => {
+  it('120 mil, 4,8 mi, e o número inteiro abaixo de mil', async () => {
+    const { valorCurto } = await import('./index');
+    expect(valorCurto(120_000)).toBe('120 mil');
+    expect(valorCurto(4_812_000)).toBe('4,8 mi');
+    expect(valorCurto(3_278_318.72)).toBe('3,3 mi');
+    expect(valorCurto(950)).toBe('950');
+  });
+  it('o topo é o degrau redondo logo acima do maior', async () => {
+    const { topoDoEixo } = await import('./index');
+    expect(topoDoEixo(110_000)).toBe(120_000);
+    expect(topoDoEixo(3_278_318)).toBe(4_000_000);
+    expect(topoDoEixo(0)).toBe(1);
+  });
+});
