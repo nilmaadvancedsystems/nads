@@ -25,8 +25,9 @@ export function useJanelaDoDecimoDoDp(fechar: () => void) {
   const retorno = useRetorno();
   const doMesAgora = t.parcelaDoMes();
   const ano = doMesAgora?.ano ?? new Date().getFullYear();
-  // a folha do mês (26/11/2026: "quero poder puxar folha de pagamento também"): a do mês que passou, a que se entrega agora
-  const competenciaDaFolha = entregas.competenciaAnterior(entregas.competenciaAtual());
+  // a folha do mês (26/11/2026: "quero poder puxar folha de pagamento também"): a que está para sair (até o dia 10, a do mês
+  // que passou; depois, a do mês corrente; 30/11/2026: "não entreguei essas folhas, nem foram geradas"), e dá para trocar o mês
+  const [competenciaDaFolha, setCompetenciaDaFolha] = useState(() => entregas.competenciaDaFolhaAEntregar(new Date()));
   // abre no 13º da época (novembro a janeiro); fora dela, só a folha
   const [escolhido, setEscolhido] = useState<DocumentoDaJanela>(doMesAgora?.parcela ?? 'folha');
   const documento = useMemo(() => (escolhido === 'folha' ? entregas.documentoDaFolha(competenciaDaFolha) : entregas.documentoDoDecimo(escolhido, ano)), [escolhido, competenciaDaFolha, ano]);
@@ -65,7 +66,9 @@ export function useJanelaDoDecimoDoDp(fechar: () => void) {
       { valor: 'folha' as DocumentoDaJanela, rotulo: 'Folha · ' + entregas.rotuloDaCompetencia(competenciaDaFolha) },
       ...(doMesAgora ? t.PARCELAS_DO_13.map(p => ({ valor: p.id as DocumentoDaJanela, rotulo: '13º ' + p.rotulo + ' · ' + p.mes })) : []),
     ],
-    linhas: linhas.map(l => ({ chave: String(l.codigo), nome: l.nome, ...ROTULOS[l.situacao] })),
+    // o "Já entregue" com a data, para conferir (30/11/2026)
+    linhas: linhas.map(l => ({ chave: String(l.codigo), nome: l.nome, ...ROTULOS[l.situacao], ...(l.situacao === 'entregue' && l.entregueEm ? { rotulo: 'Já entregue em ' + l.entregueEm.slice(8, 10) + '/' + l.entregueEm.slice(5, 7) } : {}) })),
+    competenciaDaFolha, setCompetenciaDaFolha,
     contagem: (s: entregas.SituacaoDoDecimo) => linhas.filter(l => l.situacao === s).length,
     quantasVao: vao.length,
     gravando,
