@@ -86,17 +86,37 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       mudou();
     } catch { /* sem rede: fica o que o ouvinte trouxer */ }
   }
-  // a aba que volta relê a lista do servidor (27/11/2026: "a tarefa só aparece se recarregar a tela"): com o nads aberto em
-  // mais de uma aba, o cache é dividido entre elas e a aba que ficou para trás podia não receber a tarefa nova até
-  // recarregar. Ao aparecer (ou a rede voltar), no máximo uma vez a cada 3 min: a lista da pessoa, uma leitura por tarefa
-  let ultimaReleitura = 0;
+  /** liga o ouvinte da lista da pessoa (negada, tenta de novo: ouvirInsistindo.firestore.ts) */
+  function ligar(este: NonNullable<typeof estado>) {
+    // sem orderBy (a ordem é a do core): a busca por um campo só não pede índice composto. Negada, tenta de novo: o login
+    // recém-liberado ainda não chegou ao banco, e a lista ficava vazia até recarregar
+    parar = ouvirInsistindo(daPessoa(este.uid), s => {
+      if (estado?.uid !== este.uid) return;
+      estado = { uid: este.uid, carregadas: true, tarefas: s.docs.map(x => d.lerTarefa(x.id, x.data())) };
+      mudou();
+    }, e => {
+      if (estado?.uid !== este.uid) return;
+      console.warn('As tarefas delegadas não abriram:', e instanceof Error ? e.message : e);
+      estado = { uid: este.uid, carregadas: true, tarefas: [], erro: 'Não consegui abrir as tarefas (o banco recusou). Vou tentar de novo sozinho a cada minuto.' };
+      mudou();
+    });
+  }
+  // a pessoa que volta para o nads religa o ouvinte (27/11/2026: "a tarefa só aparece se recarregar a tela"; 30/11/2026: "o
+  // tarefas não tá atualizando nem notificando"). O ouvinte que fica para trás (a aba que dormiu atrás do Alterdata, a conexão
+  // que caiu e não voltou, a outra aba do nads que é quem fala com o banco) não recebe a tarefa nova até recarregar. Ao voltar
+  // para a janela (o foco), à aba (visível) ou à rede, no máximo uma vez a cada 3 min: religado em menos de 30 min, o banco
+  // cobra só o que mudou (a releitura inteira de antes cobrava uma leitura por tarefa)
+  let ultimaReligada = Date.now();
   if (typeof document !== 'undefined' && typeof window !== 'undefined') {
     const aoVoltar = () => {
-      if (document.visibilityState !== 'visible' || Date.now() - ultimaReleitura < 3 * 60 * 1000) return;
-      ultimaReleitura = Date.now();
-      void reler();
+      if (document.visibilityState !== 'visible' || !estado || !parar || modoDesenvolvedor()) return;
+      if (Date.now() - ultimaReligada < 3 * 60 * 1000) return;
+      ultimaReligada = Date.now();
+      parar();
+      ligar(estado);
     };
     document.addEventListener('visibilitychange', aoVoltar);
+    window.addEventListener('focus', aoVoltar);
     window.addEventListener('online', aoVoltar);
   }
   const parte = (id: string, anexoId: string, n: number) => doc(db, COLECAO, id, 'partes', anexoId + '-' + n);
@@ -127,18 +147,9 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
         parar?.();
         const este: NonNullable<typeof estado> = { uid: q.uid, carregadas: false, tarefas: [] };
         estado = este;
-        // sem orderBy (a ordem é a do core): a busca por um campo só não pede índice composto. Negada, tenta de novo
-        // (ouvirInsistindo.firestore.ts): o login recém-liberado ainda não chegou ao banco, e a lista ficava vazia até recarregar
-        parar = ouvirInsistindo(daPessoa(q.uid), s => {
-          if (estado !== este) return;
-          estado = { uid: q.uid, carregadas: true, tarefas: s.docs.map(x => d.lerTarefa(x.id, x.data())) };
-          mudou();
-        }, e => {
-          if (estado !== este) return;
-          console.warn('As tarefas delegadas não abriram:', e instanceof Error ? e.message : e);
-          estado = { uid: q.uid, carregadas: true, tarefas: [], erro: 'Não consegui abrir as tarefas (o banco recusou). Vou tentar de novo sozinho a cada minuto.' };
-          mudou();
-        });
+        // a conferência é pela pessoa (30/11/2026): era "estado !== este", e a primeira foto troca o estado por outro objeto;
+        // dali em diante toda foto era jogada fora e a tarefa nova só aparecia recarregando (ou depois de gravar algo)
+        ligar(este);
       }
       return estado;
     },

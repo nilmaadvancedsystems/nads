@@ -134,6 +134,7 @@ export function useEnviosDoDp() {
   const naFila = todas.filter(l => l.situacao === 'fila').sort((a, b) => (a.envio?.criadoEm || '').localeCompare(b.envio?.criadoEm || ''));
   const comArquivos = doResponsavel.filter(l => l.arquivos.length > 0).length;
   const modelo = repo.modelo();
+  const whatsapp = repo.whatsappDoDp();
 
   // O envio feito marca a Entrega do mês (quem pediu, quando o robô mandou), quando todos os arquivos do mês já foram. Só
   // uma vez: quem desfez a Entrega depois do envio decide (a etapa mexida ou desfeita depois do envio fica como está; o
@@ -163,7 +164,8 @@ export function useEnviosDoDp() {
     if (enviandoTodos || !lote.length) return;
     const ok = await modal({
       icone: 'envelope', titulo: 'Enviar para ' + lote.length + (lote.length === 1 ? ' cliente?' : ' clientes?'),
-      texto: 'Cada cliente recebe, no e-mail do cadastro, os documentos do DP de ' + t.rotuloCompetencia(competencia) + ' que estão na pasta dele.',
+      texto: 'Cada cliente recebe, no e-mail do cadastro, os documentos do DP de ' + t.rotuloCompetencia(competencia) + ' que estão na pasta dele' +
+        (whatsapp.ligado ? ', e o aviso pelo WhatsApp com o link da Área do Cliente.' : '.'),
       botoes: [{ rotulo: 'Enviar', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
     });
     if (!ok) return;
@@ -228,6 +230,14 @@ export function useEnviosDoDp() {
     roboAgora: comORobo ? { codigo: comORobo.codigo, nome: comORobo.nome, desde: comORobo.envio?.criadoEm || '' } : null,
     fila: naFila.map(l => ({ codigo: l.codigo, nome: l.nome })),
     progresso: { enviados: doResponsavel.filter(l => l.situacao === 'enviado').length, total: comArquivos },
+    /** o aviso pelo WhatsApp depois do e-mail (30/11/2026): ligado ou não; só o admin muda */
+    whatsapp: {
+      carregado: whatsapp.carregado, ligado: whatsapp.ligado, podeMudar: op.admin,
+      mudar: async (v: boolean) => {
+        try { await repo.ligarWhatsappDoDp(v); toast(v ? 'Ligado: cada envio do DP também avisa pelo WhatsApp.' : 'Desligado: o DP só manda por e-mail.'); }
+        catch (e) { toast('Não consegui mudar: ' + (e instanceof Error ? e.message : String(e))); }
+      },
+    },
     /** o modelo do e-mail (vazio = o padrão), a janela de editar e a prévia com um cliente da lista */
     modelo: { carregado: modelo.carregado, assunto: modelo.assunto, texto: modelo.texto, padrao: MODELO_PADRAO_DO_ENVIO },
     editandoModelo, setEditandoModelo,

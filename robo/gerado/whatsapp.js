@@ -255,6 +255,7 @@ const CHAVES_DESLIGADAS = {
 	equipe: false,
 	tarefaDaEquipe: false,
 	cobranca: false,
+	documentosDp: false,
 	resumoDoDia: false,
 	liberado: false,
 	empresaDeTeste: "",
@@ -339,6 +340,11 @@ const CHAVES_DO_WHATSAPP = [
 		explica: "Quando o cliente pede ajuda (o 4 do menu, o \"não entendi\" duas vezes ou o Claude chamando), vira registro em Respostas e tarefa no Início do responsável, com o aviso no celular; o cliente recebe a lista do que foi passado. Desligada, ninguém é avisado e o robô manda o cliente chamar no WhatsApp do escritório."
 	},
 	{
+		chave: "documentosDp",
+		rotulo: "Documentos do DP",
+		explica: "Depois do e-mail dos documentos do DP (DP › Envios e o Lote), o robô manda pelo WhatsApp do cadastro o aviso com o link da Área do Cliente (a parte Pessoal), uma mensagem por cliente. Sem Área do Cliente ou sem WhatsApp, fica só o e-mail."
+	},
+	{
 		chave: "cobranca",
 		rotulo: "Cobrar documentos",
 		explica: "Em Central dos robôs › Ajustes › Conversas, a equipe escolhe o cliente e o mês e clica em Cobrar: o robô vê o que falta (a mesma conta da cobrança por e-mail) e manda a lista pelo WhatsApp do cadastro; o cliente responde com os arquivos ali mesmo. Nunca sai sozinho. Fica registrado como cobrança do mês."
@@ -387,6 +393,7 @@ function lerChaves(bruto) {
 		equipe: d.equipe === true,
 		tarefaDaEquipe: d.tarefaDaEquipe === true,
 		cobranca: d.cobranca === true,
+		documentosDp: d.documentosDp === true,
 		resumoDoDia: d.resumoDoDia === true,
 		liberado: d.liberado === true,
 		empresaDeTeste: CODIGO_DE_EMPRESA.test(empresa) ? empresa : "",
@@ -418,6 +425,7 @@ function chavesParaGravar(c, quem, agoraIso) {
 		equipe: c.equipe,
 		tarefaDaEquipe: c.tarefaDaEquipe,
 		cobranca: c.cobranca,
+		documentosDp: c.documentosDp,
 		resumoDoDia: c.resumoDoDia,
 		liberado: c.liberado,
 		empresaDeTeste: empresa,
@@ -474,6 +482,12 @@ const reais = (v) => Number.isFinite(v) && v > 0 ? v.toLocaleString("pt-BR", {
 	currency: "BRL"
 }) : "";
 const dataBr = (iso) => /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : "";
+function mensagemDoDp(d, atende) {
+	const mes = mesPorExtenso(d.competencia) || "do mês";
+	const nomes = d.arquivos.map((a) => String(a).replace(/\.[a-z0-9]{2,5}$/i, "").trim()).filter(Boolean);
+	const lista = nomes.slice(0, 6).map((n) => "• " + n).join("\n") + (nomes.length > 6 ? "\n• e mais " + (nomes.length - 6) : "");
+	return "Olá, " + (d.cliente.trim() || "cliente") + "! Os documentos do DP de " + mes + " já estão na sua Área do Cliente" + (d.link ? ": " + d.link : ".") + (lista ? "\n\n" + lista : "") + "\n\nTambém mandamos por e-mail.\n\n" + rodapeDasMensagens(atende);
+}
 function mensagemDoBoleto(d, atende) {
 	const mes = mesPorExtenso(d.competencia);
 	const valor = reais(d.valor);
@@ -1694,6 +1708,7 @@ const GRUPOS_DAS_CHAVES = [
 		chaves: [
 			"guias",
 			"boletos",
+			"documentosDp",
 			"mandei",
 			"cobranca"
 		]
@@ -1743,6 +1758,7 @@ const CURTO_DA_CHAVE = {
 	equipe: "O pedido de ajuda vai para a equipe (Respostas)",
 	tarefaDaEquipe: "Vira tarefa no Início e aviso no celular",
 	cobranca: "Cobra o que falta, com um clique em Conversas",
+	documentosDp: "Aviso dos documentos do DP depois do e-mail",
 	avaliacao: "Pede nota de 1 a 5 ao concluir a tarefa",
 	guias: "Aviso das guias do lote do Fiscal",
 	boletos: "Boleto de honorários em PDF",
@@ -6831,6 +6847,7 @@ exports.lerResultadoDaSimulacao = lerResultadoDaSimulacao;
 exports.linhaComChaves = linhaComChaves;
 exports.mensagemDasGuias = mensagemDasGuias;
 exports.mensagemDoBoleto = mensagemDoBoleto;
+exports.mensagemDoDp = mensagemDoDp;
 exports.mensagemDoMandei = mensagemDoMandei;
 exports.mesPorExtenso = mesPorExtenso;
 exports.mesesCitados = mesesCitados;

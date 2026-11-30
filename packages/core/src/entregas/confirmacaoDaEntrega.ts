@@ -27,6 +27,8 @@ export interface EntregaNova {
   foto: string | null;
   /** a imagem é a da guia (veio de um PDF) */
   fotoEhGuia: boolean;
+  /** a tarefa do office boy que pôs a parada (30/11/2026): confirmada a parada, o robô conclui a tarefa */
+  tarefa?: { id: string; numero: number };
 }
 
 /** O que falta para pôr na rota, por campo (as mensagens do formulário do Entregas). */
@@ -72,6 +74,7 @@ export function dadosDaEntregaNova(n: EntregaNova, quem: QuemEntrega, agora: str
     status: link ? 'link' : 'pendente',
     criadoEm: agora,
     confirmadoEm: null,
+    ...(n.tarefa ? { tarefaId: n.tarefa.id, tarefaNumero: n.tarefa.numero } : {}),
   };
 }
 

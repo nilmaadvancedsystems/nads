@@ -46,7 +46,8 @@ export const NOVIDADES = {
    *  pro diretor definir o valor tbm, que nao fique bloqueado pelo financeiro, ele pode colocar o valor que quiser"); aprovada para todos no mesmo dia ("PUBLICA NA FINAL") */
   'comissao-valor-do-diretor': { desde: '30/11/2026', aprovada: true },
   /** a Entrega na tarefa nova delegada ao office boy (16/11/2026: "quando for delegado para o officeboy, a opcao 'entrega' que vai
-   *  jogar direto no modulo de entregas"): marcada, nenhuma tarefa é criada; o pedido vai para Entregas › Solicitações */
+   *  jogar direto no modulo de entregas"); desde 30/11/2026, com a aba Solicitações fora do Entregas, marcada, a tarefa é criada e
+   *  vai junto a parada na Rota (confirmada a parada, o robô conclui a tarefa) */
   'entrega-do-office-boy': { desde: '16/11/2026', aprovada: false },
   /** a conversa de cada feedback (16/11/2026: "preciso de um chat onde eu possa responder os feedbacks, para entender mais,
    *  fazendo perguntas"): o Perguntar na janela do feedback do admin; quem mandou responde na janela grande e no balão (só aparece

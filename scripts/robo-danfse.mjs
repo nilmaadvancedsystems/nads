@@ -90,6 +90,11 @@ const codigo = [
   // o documento vencendo vira tarefa (22/11/2026, ficha M03): a tarefa no formato das delegadas e quem é a pessoa pelo nome
   'export { tarefaDoPapel, papelViraTarefaHoje, idDaTarefaDoPapel } from ' + caminho('packages/core/src/tarefas/regras/papelViraTarefa.ts') + ';',
   'export { pessoasDaTarefa } from ' + caminho('packages/core/src/tarefas/regras/delegadas.ts') + ';',
+  // as Solicitações viram tarefas (30/11/2026): o aviso da tarefa nova, a parada que conclui a tarefa e o recado do cliente
+  'export { avisoDaTarefaNova, mudancaPelaParada, officeBoyDaEquipe, tarefaDoRecado, idDaTarefaDoRecado, recadoVaiParaARota } from ' + caminho('packages/core/src/tarefas/regras/tarefaDoOfficeBoy.ts') + ';',
+  'export { paradaDaTarefa } from ' + caminho('packages/core/src/entregas/solicitacoes.ts') + ';',
+  'export { dadosDaEntregaNova } from ' + caminho('packages/core/src/entregas/confirmacaoDaEntrega.ts') + ';',
+  'export { clienteDaRotaDoDocumento } from ' + caminho('packages/core/src/entregas/documentos.ts') + ';',
   'export { chaveDoNome } from ' + caminho('packages/core/src/tarefas/regras/insights.ts') + ';',
   // o aviso de acesso novo e o "Não fui eu" (22/11/2026, ficha E21)
   'export { textoDoAvisoDeAcesso, textoDoAlertaNaoFuiEu } from ' + caminho('packages/core/src/usuarios/regras/liberacao.ts') + ';',

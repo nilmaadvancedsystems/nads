@@ -763,6 +763,24 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     verdade('o Gemini sem cota aparece na simulação', /O Gemini não transcreveu o áudio: 429/.test(r.saidas[0].texto));
   }
 
+  // ---------- 6s. os documentos do DP pelo WhatsApp (30/11/2026) ----------
+  {
+    const DP = require('./envios-do-dp');
+    const { db } = cenario({ documentosDp: true });
+    db._docs.set('areasClientePorEmpresa/123', { token: 'a'.repeat(40) });
+    const r = await DP.avisarDpPeloWhatsapp(db, { codigo: '123', competencia: '2026-10', empresa: 'Padaria Boa', clienteId: 'c1', arquivos: ['Folha de pagamento 10-2026.pdf'], criadoPor: 'Ana' });
+    const pedido = pendentes(db).map(([, v]) => v).find(v => v.origem === 'envio-dp');
+    igual('o aviso do DP vai para a fila com o link da parte Pessoal', [!!r.pedido, !!pedido && pedido.texto.includes('/cliente/' + 'a'.repeat(40) + '/dp'), !!pedido && pedido.texto.includes('• Folha de pagamento 10-2026')], [true, true, true]);
+    const semArea = await DP.avisarDpPeloWhatsapp(db, { codigo: '456', competencia: '2026-10', empresa: 'Mercado Bom', clienteId: 'c2', arquivos: [] });
+    igual('sem Área do Cliente, fica só o e-mail', semArea.semEnvio, 'a empresa não tem a Área do Cliente');
+  }
+  {
+    const DP = require('./envios-do-dp');
+    const { db } = cenario({});
+    const r = await DP.avisarDpPeloWhatsapp(db, { codigo: '123', competencia: '2026-10', empresa: 'Padaria Boa', clienteId: 'c1', arquivos: [] });
+    igual('chave desligada: nada', [r.semEnvio, pendentes(db).length], ['a chave Documentos do DP está desligada', 0]);
+  }
+
   // ---------- 7. o freio ----------
   {
     const { db } = cenario({ guias: true });

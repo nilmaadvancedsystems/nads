@@ -122,22 +122,50 @@ function iniciarAvisos(db, log) {
     snap.docChanges().forEach(m => {
       if (m.type !== 'added' || jaAvisadas.has(m.doc.id)) return;
       const e = m.doc.data();
-      if (e.status !== 'pendente') return;
+      // a parada de uma tarefa (tarefaId) já avisa pela tarefa nova: um aviso só
+      if (e.status !== 'pendente' || e.tarefaId) return;
       jaAvisadas.add(m.doc.id);
       novaParada(e.entregadoPor || '', e);
     });
   }, log);
   ouvir('avisos (entregas)', () => db.collection('entregas').where('confirmadoEm', '>=', ligadoEm), snap => {
     snap.docChanges().forEach(m => {
-      if (m.type !== 'added' || jaAvisadas.has('f:' + m.doc.id)) return;
+      if (m.type !== 'added') return;
       const e = m.doc.data();
-      if (e.status !== 'falha') return;
+      // a parada que nasceu de uma tarefa do office boy (30/11/2026): confirmada (aqui ou no app do Entregas), a tarefa se conclui
+      if (e.tarefaId && (e.status === 'confirmada' || e.status === 'falha') && !jaAvisadas.has('t:' + m.doc.id)) {
+        jaAvisadas.add('t:' + m.doc.id);
+        fecharTarefaDaParada(e).catch(err => log('a tarefa da parada não fechou:', err.message));
+      }
+      if (jaAvisadas.has('f:' + m.doc.id) || e.status !== 'falha') return;
       jaAvisadas.add('f:' + m.doc.id);
       naoEntregue(e.entregadoPor || '', e);
     });
   }, log);
 
-  log('avisos no celular ligados (parada nova pro office boy, entrega não realizada pro admin)');
+  // As Solicitações viraram tarefas (30/11/2026, o dono: "quero que notifique para o office boy"; e o "não tá atualizando nem
+  // notificando"): a tarefa nova delegada a alguém avisa no celular dele. Só as criadas depois de o vigia ligar (a primeira
+  // leva traria todas). A regra (quem avisa, o texto) é do core: tarefaDoOfficeBoy.ts.
+  const core = () => require('./gerado/danfse');
+  ouvir('avisos (tarefas)', () => db.collection('nadsTarefasDelegadas').where('criadaEm', '>=', ligadoEm), snap => {
+    snap.docChanges().forEach(m => {
+      if (m.type !== 'added' || jaAvisadas.has('n:' + m.doc.id)) return;
+      jaAvisadas.add('n:' + m.doc.id);
+      const a = core().avisoDaTarefaNova(m.doc.data() || {});
+      if (a) enviarPara([a.uid], a.titulo, a.corpo, 'tarefa-nova', 'https://nilma-nads.web.app/').catch(err => log('aviso da tarefa não saiu:', err.message));
+    });
+  }, log);
+  async function fecharTarefaDaParada(e) {
+    const ref = db.collection('nadsTarefasDelegadas').doc(String(e.tarefaId));
+    const s = await ref.get();
+    if (!s.exists) return;
+    const mudar = core().mudancaPelaParada(s.data() || {}, e, new Date().toISOString());
+    if (!mudar) return;
+    await ref.update(mudar);
+    log('tarefa #' + (s.get('numero') || '?') + (mudar.status === 'concluida' ? ' concluída pela Rota' : ': entrega não realizada'));
+  }
+
+  log('avisos no celular ligados (parada nova pro office boy, entrega não realizada pro admin, tarefa nova pro responsável)');
   // quem mais quiser avisar (o vigia de CNPJ) usa o mesmo envio
   return { enviar, enviarPara };
 }
