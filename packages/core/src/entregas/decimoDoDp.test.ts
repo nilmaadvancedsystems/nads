@@ -1,7 +1,7 @@
 // O 13º do DP na rota do Entregas (11/11/2026): quando a parcela está pronta e quem vai para a rota.
 import { describe, expect, it } from 'vitest';
 import { clienteDaRotaDoDocumento } from './documentos';
-import { decimoParaARota, documentoDaFolha, documentoDoDecimo, dpParaARota, entregaDoDecimo, entregaDoDp } from './decimoDoDp';
+import { competenciaDaFolhaAEntregar, decimoParaARota, documentoDaFolha, documentoDoDecimo, dpParaARota, entregaDoDecimo, entregaDoDp } from './decimoDoDp';
 import { execucaoNova, fazer } from '../tarefas/regras/execucao';
 import { etapasDaParcela, folhaProntaParaEntregar, parcelaDoDecimoPronta, parcelaDoMes, parcelaProntaParaEntregar } from '../tarefas/regras/decimoTerceiro';
 
@@ -81,5 +81,20 @@ describe('o que vai para a rota: só o papel do office boy (26/11/2026)', () => 
     const parada = entregaDoDp(clientes[0], doc);
     expect(parada.itens).toEqual([{ tipo: 'Folha de Pagamento', valor: null }]);
     expect(parada.competencia).toBe('2026-10');
+  });
+});
+
+describe('a folha que vai para a rota agora (30/11/2026)', () => {
+  it('até o dia 10, a do mês que passou; do 11 em diante, a do mês corrente', () => {
+    expect(competenciaDaFolhaAEntregar(new Date(2026, 10, 30))).toBe('2026-11');
+    expect(competenciaDaFolhaAEntregar(new Date(2026, 11, 5))).toBe('2026-11');
+    expect(competenciaDaFolhaAEntregar(new Date(2026, 11, 11))).toBe('2026-12');
+    expect(competenciaDaFolhaAEntregar(new Date(2027, 0, 8))).toBe('2026-12');
+  });
+  it('o "Já entregue" diz quando foi confirmada', () => {
+    const doc = documentoDaFolha('2026-10');
+    const l = dpParaARota({ documento: doc, empresas: [{ codigo: 10, nome: 'A', pronta: true }], clientes: [cliente('a', '10')],
+      doMes: [{ clienteId: 'a', competencia: '2026-10', status: 'confirmada' as const, confirmadoEm: '2026-11-06T13:00:00Z', itens: [{ tipo: doc.tipo, valor: null }] }] });
+    expect(l[0]).toMatchObject({ situacao: 'entregue', entregueEm: '2026-11-06T13:00:00Z' });
   });
 });
