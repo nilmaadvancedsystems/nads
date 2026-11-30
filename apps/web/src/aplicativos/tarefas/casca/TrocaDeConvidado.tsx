@@ -27,7 +27,7 @@ function BarraDoTeste({ vm }: { vm: Vm }) {
     <div className="troca-convidado" role="group" aria-label="Modo convidado (desenvolvedor)">
       {/* o "Imitar…" mora no balão do seu nome (30/11/2026: "coloca nesse balao"): clicar abre a equipe; quem não pode imitar só volta a ser você */}
       {vm.podeImitar ? (
-        <MenuSuspenso className={'troca-convidado-btn troca-imitar' + (vm.sendoEu || vm.imitando ? ' ativo' : '')} semSeta flutuante largura={320}
+        <MenuSuspenso className={'troca-convidado-btn troca-imitar' + (vm.sendoEu || vm.imitando ? ' ativo' : '')} semSeta flutuante largura={380}
           titulo="Ver o nads como…" dica={vm.imitando ? 'Vendo como ' + vm.imitando.nome + ' (nada grava). Clique para trocar ou voltar a ser você.' : 'Imitar alguém da equipe: ver o nads como a pessoa vê (só na tela; nada grava)'}
           rotulo={vm.imitando
             ? <><Icone nome="olho" width={14} height={14} />{vm.imitando.nome}<small>imitando</small></>
@@ -70,33 +70,46 @@ function BarraDoTeste({ vm }: { vm: Vm }) {
   );
 }
 
+// o menu no padrão dos menus com busca do nads (30/11/2026: "dois scroll e visual que nao encaixa"): a busca fica parada e só a
+// lista rola (.menu-busca-lista); os itens são os do MenuSuspenso (o ✓ em quem a tela está sendo)
 function ListaParaImitar({ vm, fechar }: { vm: Vm; fechar: () => void }) {
   const [busca, setBusca] = useState('');
   const termo = busca.trim().toLocaleLowerCase('pt-BR');
   const lista = vm.pessoas.filter(p => !termo || (p.nome + ' ' + p.resumo).toLocaleLowerCase('pt-BR').includes(termo));
+  const escolher = (p: Vm['pessoas'][number]) => { vm.imitar(p); fechar(); };
   return (
-    <div className="troca-imitar-menu">
-      <button type="button" className={'troca-imitar-item troca-imitar-eu' + (vm.sendoEu ? ' ativo' : '')} onClick={() => { vm.voltarAEu(); fechar(); }}>
-        <strong><Icone nome="usuario" width={13} height={13} />{vm.eu}</strong><small>{vm.sendoEu ? 'Você' : 'Voltar a mim'}</small>
+    <>
+      <button type="button" className="popover-item" role="menuitemradio" aria-checked={vm.sendoEu} onClick={() => { vm.voltarAEu(); fechar(); }}>
+        <span className="popover-marca">{vm.sendoEu && <Icone nome="check" />}</span>
+        <span className="popover-texto"><b>{vm.eu}</b></span>
+        <span className="popover-dica">{vm.sendoEu ? 'você' : 'voltar a mim'}</span>
       </button>
-      <input type="search" className="input" placeholder="Procurar na equipe" value={busca} autoFocus onChange={e => setBusca(e.target.value)}
-        aria-label="Procurar na equipe" />
-      <div className="troca-imitar-lista" role="listbox" aria-label="Pessoas da equipe">
-        {!vm.equipeCarregada && <p className="troca-imitar-vazio">Carregando a equipe…</p>}
-        {vm.equipeCarregada && !lista.length && <p className="troca-imitar-vazio">Ninguém encontrado.</p>}
+      <hr className="popover-sep" />
+      <label className="busca-curta larga">
+        <Icone nome="search" />
+        {/* o foco depois de o menu aparecer (ele nasce escondido, enquanto mede onde cabe, e o autoFocus se perdia) */}
+        <input type="text" placeholder="Imitar alguém da equipe" aria-label="Procurar na equipe" value={busca} onChange={e => setBusca(e.target.value)}
+          ref={el => { if (el && document.activeElement !== el) setTimeout(() => el.focus(), 0); }}
+          onKeyDown={e => { if (e.key === 'Enter' && lista.length === 1) escolher(lista[0]); }} />
+      </label>
+      <div className="menu-busca-lista">
         {lista.map(p => (
-          <button key={p.uid} type="button" role="option" aria-selected={vm.imitando?.uid === p.uid}
-            className={'troca-imitar-item' + (vm.imitando?.uid === p.uid ? ' ativo' : '')} onClick={() => { vm.imitar(p); fechar(); }}>
-            <strong>{p.nome}</strong><small>{p.resumo}</small>
+          <button key={p.uid} type="button" className="popover-item" role="menuitemradio" aria-checked={vm.imitando?.uid === p.uid} onClick={() => escolher(p)}>
+            <span className="popover-marca">{vm.imitando?.uid === p.uid && <Icone nome="check" />}</span>
+            <span className="popover-texto">{p.nome}</span>
+            <span className="popover-dica">{p.resumo}</span>
           </button>
         ))}
+        {!vm.equipeCarregada && <p className="hint">Carregando a equipe…</p>}
+        {vm.equipeCarregada && !lista.length && <p className="hint">Ninguém com essa busca.</p>}
       </div>
-      <label className="troca-imitar-novidades">
-        <input type="checkbox" checked={!!vm.imitando?.novidades} disabled={!vm.imitando} onChange={e => vm.novidades(e.target.checked)} />
-        <span>Com as novidades do modo desenvolvedor</span>
-      </label>
-      <p className="troca-imitar-nota">Só na tela: o login continua o seu e nada grava no banco enquanto imita.</p>
-    </div>
+      <hr className="popover-sep" />
+      <button type="button" className="popover-item" role="menuitemcheckbox" aria-checked={!!vm.imitando?.novidades} disabled={!vm.imitando}
+        title={vm.imitando ? undefined : 'Escolha alguém primeiro'} onClick={() => vm.novidades(!vm.imitando?.novidades)}>
+        <span className="popover-marca">{vm.imitando?.novidades && <Icone nome="check" />}</span>
+        <span className="popover-texto">Com as novidades do modo desenvolvedor</span>
+      </button>
+    </>
   );
 }
 

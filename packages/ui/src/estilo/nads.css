@@ -8979,19 +8979,7 @@ tr.cad-linha-sci:hover > td{background:color-mix(in srgb,var(--info, #3b82f6) 20
 .troca-convidado-cfg:hover{background:var(--hover-bg);color:var(--ink);}
 .troca-convidado-form{display:flex;flex-direction:column;gap:10px;padding:10px;}
 .troca-convidado-form label{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-12);color:var(--ink-muted);}
-/* o "Imitar…" do modo teste (30/11/2026): a lista da equipe e o aviso fixo no pé da tela enquanto imita */
-.troca-imitar-menu{display:flex;flex-direction:column;gap:8px;padding:10px;}
-.troca-imitar-lista{display:flex;flex-direction:column;max-height:min(320px, calc(100vh - 340px));overflow-y:auto;margin:0 -4px;}
-.troca-imitar-item{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 8px;border:0;border-radius:8px;background:transparent;
-  color:var(--ink);font:inherit;font-size:var(--fs-13, 13px);text-align:left;cursor:pointer;}
-.troca-imitar-item small{font-size:var(--fs-11);color:var(--ink-muted);}
-.troca-imitar-item:hover{background:var(--hover-bg);}
-.troca-imitar-item.ativo{background:var(--accent-soft);}
-.troca-imitar-eu{border-bottom:1px solid var(--border);border-radius:8px 8px 0 0;padding-bottom:8px;}
-.troca-imitar-eu strong{display:inline-flex;align-items:center;gap:6px;}
-.troca-imitar-vazio{margin:6px 8px;font-size:var(--fs-12);color:var(--ink-muted);}
-.troca-imitar-novidades{display:flex;align-items:center;gap:6px;font-size:var(--fs-12);color:var(--ink-muted);cursor:pointer;}
-.troca-imitar-nota{margin:0;font-size:var(--fs-11);color:var(--ink-muted);}
+/* o "Imitar…" do modo teste (30/11/2026): o aviso fixo no pé da tela enquanto imita (a lista é um menu com busca do nads) */
 .aviso-imitacao{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:3001;display:flex;align-items:center;gap:10px;
   max-width:calc(100vw - 32px);padding:8px 8px 8px 16px;border-radius:999px;background:#b45309;color:#fff;box-shadow:var(--shadow-lg);
   font-size:var(--fs-13, 13px);outline:3px solid rgba(180,83,9,.35);}
