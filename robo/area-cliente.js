@@ -1529,6 +1529,9 @@ function iniciarAreaDoCliente(db, log) {
     const ja = await col.doc(id).get();
     if (ja.exists && !ja.get('erro')) { await doc.ref.delete(); return; }
     const link = Object.assign({ codigos: [] }, linkSnap.data());
+    // a NFS-e (30/11/2026): a empresa do link pelo código, o XML pelo número na pasta do mês, a DANFSe do nads
+    const nfse = P.nfseDaChave(chave);
+    if (nfse) { await tratarDanfse(doc, link, col, id, chave, nfse); return; }
     const partes = P.partesDaChave(chave);
     const nome = 'DANFE ' + partes.numero + '.pdf';
     const mapa = await clientesDoEntregas();
@@ -1550,6 +1553,36 @@ function iniciarAreaDoCliente(db, log) {
     await doc.ref.delete();
     log('Área do Cliente: DANFE no espelho -', emp.nome, '· nota', partes.numero);
     painel.atividade('area-cliente', 'DANFE pedida pelo cliente' + (link.nome ? ' — ' + link.nome : ''), 'nota ' + partes.numero);
+  }
+
+  /** A DANFSe de uma NFS-e do relatório do dia: só da empresa do link; só a NFS-e nacional tem o desenho. */
+  async function tratarDanfse(doc, link, col, id, chave, nfse) {
+    const nome = 'DANFSe ' + nfse.numero + '.pdf';
+    const gravarMeta = extra => col.doc(id).set(R.conferirListaBranca('documentoDanfe', Object.assign({ tipo: 'danfe', id, nome, chave, partes: 0, atualizadoEm: new Date().toISOString() }, extra)));
+    if (!(link.codigos || []).map(Number).includes(nfse.codigo)) { await gravarMeta({ erro: 'Esta nota não é de uma empresa deste link.' }); await doc.ref.delete(); return; }
+    // os XMLs do mês (a mesma busca da DANFE); a nota de serviço pelo número dela
+    await xmlDaNota(nfse.codigo, nfse.competencia, '');
+    const numero = new RegExp('<(?:\\w+:)?(?:nNFSe|Numero)>0*' + nfse.numero + '</');
+    const xml = xmlsGuardados.xmls.find(x => /<(?:\w+:)?(?:infNFSe|CompNfse|Nfse)\b/.test(x) && numero.test(x)) || null;
+    if (!xml) {
+      await gravarMeta({ erro: 'O XML desta nota ainda não chegou ao Drive do escritório. Tente de novo mais tarde.' });
+      await doc.ref.delete();
+      log('Área do Cliente: DANFSe sem o XML no Drive -', nfse.codigo, nfse.competencia, 'nota', nfse.numero);
+      return;
+    }
+    // a DANFSe do nads é a da NFS-e nacional; a nota no padrão antigo da prefeitura (ABRASF) não tem o desenho
+    if (!/<(?:\w+:)?infNFSe\b/.test(xml)) {
+      await gravarMeta({ erro: 'Esta nota é do sistema da prefeitura: o PDF dela fica com o escritório. Peça pelas Solicitações.' });
+      await doc.ref.delete();
+      return;
+    }
+    const bytes = Buffer.from(await doCore().pdfDaDanfse(xml));
+    const pedacos = R.pedacosDoPdf(bytes.toString('base64'));
+    for (const pd of pedacos) await col.doc(id + '~' + pd.n).set(R.conferirListaBranca('pedacoDp', { base64: pd.base64, n: pd.n, total: pd.total, de: id }));
+    await gravarMeta({ partes: pedacos.length });
+    await doc.ref.delete();
+    log('Área do Cliente: DANFSe no espelho -', nfse.codigo, '· nota', nfse.numero);
+    painel.atividade('area-cliente', 'DANFSe pedida pelo cliente' + (link.nome ? ' — ' + link.nome : ''), 'nota ' + nfse.numero);
   }
 
   let filaChamados = Promise.resolve();

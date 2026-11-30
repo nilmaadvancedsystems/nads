@@ -484,7 +484,7 @@ export function criarRepoAreaClienteFirestore(banco: () => Firestore = bancoDoCl
       const pedido = ac.pedidoDeDanfe(chave);
       if (!ehTokenDoLink(token) || !pedido) return { erro: 'Esta nota não tem DANFE.' };
       const banco = abrir();
-      const id = ac.idDaDanfe(ac.chaveDeNota(chave));
+      const id = ac.idDaDanfe(ac.chaveDoDocumentoFiscal(chave));
       const ref = doc(banco, 'areasCliente', token, 'documentos', id);
       try {
         let meta = (await getDoc(ref)).data();

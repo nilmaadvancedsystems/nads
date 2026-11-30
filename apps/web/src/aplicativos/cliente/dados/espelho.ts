@@ -278,7 +278,7 @@ const TIPOS_DE_NOTA = new Set(['NF-e', 'NFC-e', 'NFS-e']);
 export function lerDanfe(id: string, x: unknown): DanfeNoEspelho | null {
   const d = objeto(x);
   if (!d || d.tipo !== 'danfe' || d.erro || !(typeof d.partes === 'number' && d.partes > 0)) return null;
-  const chave = ac.chaveDeNota(d.chave);
+  const chave = ac.chaveDoDocumentoFiscal(d.chave);
   return chave ? { id, nome: texto(d.nome) || 'DANFE.pdf', chave, atualizadoEm: instante(d.atualizadoEm) } : null;
 }
 

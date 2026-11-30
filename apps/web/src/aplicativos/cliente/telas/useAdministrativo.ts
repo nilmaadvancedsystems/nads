@@ -101,7 +101,9 @@ export interface ColunaDoGrafico { chave: string; altura: number; vazia: boolean
  * 12 meses, o limite do Simples/MEI, o gráfico e a tabela, com a planilha do Excel).
  */
 /** O relatório do dia já em texto (a janela que abre no clique do dia; no estilo da lista do portal do SIEG). */
-export function vistaDoRelatorio(r: ac.RelatorioDoDia, titulo: string, cortadas: boolean) {
+export function vistaDoRelatorio(r: ac.RelatorioDoDia, titulo: string, cortadas: boolean, nota?: { codigo: number; competencia: string }) {
+  // a NFS-e (30/11/2026): o pedido leva a empresa, o mês e o número
+  const chaveDe = (n: ac.RelatorioDoDia['notas'][number]) => ac.chaveDeNota(n.chave) || (n.tipo === 'NFS-e' && nota ? ac.chaveDaNfse(nota.codigo, nota.competencia, n.numero) : '');
   return {
     titulo,
     resumo: [
@@ -112,7 +114,7 @@ export function vistaDoRelatorio(r: ac.RelatorioDoDia, titulo: string, cortadas:
     ],
     porTipo: r.porTipo.map(t => t.tipo + ': ' + plural(t.notas, 'nota', 'notas') + ', ' + formatos.reais(t.valor)).join('  ·  '),
     notas: r.notas.map(n => ({
-      chave: n.chave || n.tipo + n.numero, temDanfe: !!ac.chaveDeNota(n.chave) && !n.cancelada, numero: n.numero, serie: n.serie, tipo: n.tipo, cliente: n.cliente,
+      chave: chaveDe(n) || n.chave || n.tipo + n.numero, temDanfe: !!chaveDe(n) && !n.cancelada, rotuloDanfe: n.tipo === 'NFS-e' ? 'DANFSe' : 'DANFE', numero: n.numero, serie: n.serie, tipo: n.tipo, cliente: n.cliente,
       cfop: n.cfop || '—', valor: formatos.reais(n.valor), cancelada: !!n.cancelada,
       chaveCurta: n.chave ? n.chave.slice(0, 4) + '…' + n.chave.slice(-6) : '', chaveInteira: n.chave.replace(/(\d{4})(?=\d)/g, '$1 '),
     })),
@@ -344,7 +346,7 @@ export function useFaturamento({ token, area, hoje, copiar }: DaCasca) {
       if (!e) return null;
       const notas = await repoAreaCliente.notasDoMes(token, e.codigo, mes);
       if (!notas) { toast('As notas deste mês ainda não chegaram. Tente mais tarde.'); return null; }
-      return vistaDoRelatorio(ac.relatorioDoDia(notas, i + 1), formatos.capital(dataDoDia(i)), false);
+      return vistaDoRelatorio(ac.relatorioDoDia(notas, i + 1), formatos.capital(dataDoDia(i)), false, { codigo: e.codigo, competencia: mes });
     },
     copiarChave: (chave: string) => copiar(chave.replace(/\D/g, ''), 'Chave de acesso'),
     /** a DANFE da nota (12/11/2026: "quero poder clicar e ver a danfe da nota"): pede ao robô e devolve o PDF */
