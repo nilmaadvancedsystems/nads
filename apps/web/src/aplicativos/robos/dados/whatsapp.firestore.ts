@@ -103,6 +103,20 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
       const ref = await addDoc(collection(db, 'solicitacoesEmail'), { ...p, criadoEm: serverTimestamp() });
       return esperarORobo(ref);
     },
+    async cobrar(d, por) {
+      const conta = contaDoEntregas();
+      if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');
+      const ref = await addDoc(collection(db, 'solicitacoesEmail'), { ...r.pedidoDeCobranca(d, { nome: por || 'Central dos robôs', email: conta.email || '', uid: conta.uid }), criadoEm: serverTimestamp() });
+      // o resumo do robô (o que cobrou) volta no próprio pedido
+      return new Promise((ok, falha) => {
+        const fim = setTimeout(() => { parar(); ok('na-fila'); }, ESPERA_MS);
+        const parar = onSnapshot(ref, s => {
+          const x = s.data() || {};
+          if (x.status === 'concluido') { clearTimeout(fim); parar(); ok(String(x.resumo || 'cobrou')); }
+          if (x.status === 'erro') { clearTimeout(fim); parar(); falha(new Error(String(x.erro || 'o robô não cobrou'))); }
+        }, e => { clearTimeout(fim); falha(e); });
+      });
+    },
     async simular(d, por) {
       const conta = contaDoEntregas();
       if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');

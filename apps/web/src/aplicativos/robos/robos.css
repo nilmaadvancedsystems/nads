@@ -519,3 +519,6 @@ button.cr-resumo-item:hover { border-color: var(--border-forte); background: var
 .cr-sim-avisos { margin: 0 0 var(--e3); padding-left: 1.2em; color: var(--warn); font-size: 13px; display: grid; gap: 2px; }
 .cr-sim-form { display: flex; align-items: flex-end; gap: var(--e3); flex-wrap: wrap; }
 .cr-sim-form .cr-campo { flex: 1 1 280px; min-width: 0; }
+
+/* a cobrança pelo WhatsApp (30/11/2026): o mês estreito ao lado do cliente */
+.cr-sim-form .cr-campo.cr-cobrar-mes { flex: 0 1 180px; }

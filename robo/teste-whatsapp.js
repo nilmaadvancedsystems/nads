@@ -108,13 +108,15 @@ const BOLETO_PDF = Buffer.from('%PDF-boleto');
 let esperas = [];
 // o Claude do escritório de mentira: anota as perguntas e devolve a saída combinada (uma função da pergunta; null = calado)
 let perguntasAoClaude = [];
+let transcricaoFalha = false;
 let saidaDoClaude = () => null;
 const claudeFalso = async pergunta => { perguntasAoClaude.push(pergunta); return saidaDoClaude(pergunta); };
 function cenario(chaves) {
   // passar para a equipe (30/11/2026) vem ligada nos testes; os da chave desligada dizem equipe: false
-  chaves = Object.assign({ equipe: true }, chaves);
+  chaves = Object.assign({ equipe: true, tarefaDaEquipe: true }, chaves);
   esperas = [];
   perguntasAoClaude = [];
+  transcricaoFalha = false;
   saidaDoClaude = () => null;
   const db = bancoFalso({
     'clientes/c1': { ativo: true, codigoOrigem: '123', nome: 'Padaria Boa', telefone: '(38) 99999-1234' },
@@ -135,7 +137,7 @@ function cenario(chaves) {
   for (const f of fs.readdirSync(pasta)) fs.rmSync(path.join(pasta, f));
   Z.prepararParaOTeste({ db, sockFalso: sock, driveFalso, chavesDoTeste: chaves, pasta, esperarFalso: async ms => { esperas.push(ms); }, claudeFalso,
     midiaFalsa: async m => Buffer.from('%PDF-do-cliente-' + (m.key && m.key.id)),
-    transcreverFalso: async () => '  "me manda o das"  ',
+    transcreverFalso: async () => { if (transcricaoFalha) throw new Error('429 RESOURCE_EXHAUSTED'); return '  "me manda o das"  '; },
     leitorFalso: async (id, baixar) => { const arq = await baixar(); return { valor: 'R$' + arq.buffer.length + ',00', vencimento: '20/12/2026' }; } });
   return { db, sock };
 }
@@ -217,7 +219,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     verdade('3: sem documento do DP enviado, avisa', sock.mandadas[5].text.startsWith('Não achamos os documentos do DP de Padaria Boa'));
     await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
     await Z.receber(texto(CELULAR_DO_TESTE, '4'));
-    igual('4: responde com o WhatsApp do escritório', sock.mandadas[7].text, W.TEXTO_DO_ESCRITORIO);
+    igual('4: responde com o WhatsApp do escritório', sock.mandadas[7].text, W.textoDoEscritorio(Date.now()));
     const recebida = [...db._docs.values()].find(d => d.tipo === 'whatsapp-recebida');
     igual('4: o pedido para falar com o escritório fica registrado', recebida && [recebida.status, recebida.codigo, recebida.pedeEscritorio], ['recebida', '123', true]);
     const tarefa = db._docs.get('nadsTarefasDelegadas/' + W.idDaTarefaDoWhatsapp('123', Date.now()));
@@ -225,9 +227,11 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     verdade('4: a tarefa traz as últimas mensagens', !!tarefa && tarefa.descricao.includes('Cliente: menu') && tarefa.descricao.includes('Cliente: 4') && tarefa.titulo === 'WhatsApp: Padaria Boa — pediu atendimento');
     verdade('o autoatendimento responde em até 8 s (não 20 a 60)', esperas.length > 0 && esperas.every(ms => ms <= W.RESPOSTA_MAX_MS));
     await Z.receber(texto(CELULAR_DO_TESTE, 'valeu'));
-    igual('texto solto logo depois: não repete o menu', sock.mandadas.length, 8);
+    igual('o "valeu" logo depois encerra o atendimento, uma vez (sem repetir o menu)', [sock.mandadas.length, sock.mandadas[8] && sock.mandadas[8].text], [9, W.TEXTO_DE_ATE_LOGO]);
+    await Z.receber(texto(CELULAR_DO_TESTE, 'obrigado'));
+    igual('o "obrigado" seguinte não recebe nada', sock.mandadas.length, 9);
     await Z.receber(chega(CELULAR_DO_TESTE, { imageMessage: { caption: 'foto' } }));
-    igual('foto não puxa o menu', sock.mandadas.length, 8);
+    igual('foto não puxa o menu', sock.mandadas.length, 9);
   }
 
   // ---------- 6. o autoatendimento liberado: a empresa pelo número do cadastro ----------
@@ -236,9 +240,9 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await Z.receber(texto('553899991234', 'oi'));   // o mesmo celular, sem o 9 (conta antiga)
     verdade('acha a empresa pelo telefone do cadastro, com ou sem o 9', sock.mandadas[0] && sock.mandadas[0].text.includes('atendimento de *Padaria Boa*'));
     await Z.receber(chega('', { conversation: 'oi' }, { remoteJid: '99887766@lid', remoteJidAlt: '5511911112222@s.whatsapp.net' }));
-    igual('número fora do cadastro (contato novo em LID): o aviso', sock.mandadas[1] && (CABECALHO + sock.mandadas[1].text), W.TEXTO_FORA_DO_CADASTRO);
+    igual('número fora do cadastro (contato novo em LID): o robô não responde', sock.mandadas.length, 1);
     await Z.receber(texto('5511911112222', 'oi de novo'));
-    igual('o aviso só uma vez por dia', sock.mandadas.length, 2);
+    igual('nem na segunda mensagem', sock.mandadas.length, 1);
   }
 
   // ---------- 6b. um número de teste a mais (só nas chaves) com a empresa de teste ----------
@@ -529,9 +533,11 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
     await Z.receber(texto(CELULAR_DO_TESTE, '4'));
     const id = 'nadsTarefasDelegadas/' + W.idDaTarefaDoWhatsapp('123', Date.now());
-    igual('a tarefa guarda o número e a nota pendente', db._docs.get(id) && db._docs.get(id).whatsapp, { numero: CELULAR_DO_TESTE, avaliacao: 'pendente' });
+    const w0 = db._docs.get(id) && db._docs.get(id).whatsapp;
+    igual('a tarefa guarda o número e a nota pendente', w0 && [w0.numero, w0.avaliacao], [CELULAR_DO_TESTE, 'pendente']);
     igual('tarefa aberta: ainda não pergunta', await Z.rodarAvaliacoes(Date.now()), 0);
     db._docs.set(id, Object.assign({}, db._docs.get(id), { status: 'concluida' }));
+    await Z.rodarRespostasDasTarefas(Date.now());   // concluída sem a resposta ao cliente: a nota já pode ir
     igual('concluída: a pergunta vai para a fila', await Z.rodarAvaliacoes(Date.now()), 1);
     const [caminho, p] = pendentes(db).find(([, x]) => x.origem === 'avaliacao') || [];
     verdade('a pergunta vai ao número que pediu, com a empresa', !!p && p.para === CELULAR_DO_TESTE && p.texto.includes('*Padaria Boa*') && p.texto.includes('De 1 a 5'));
@@ -655,6 +661,86 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     verdade('chave desligada: o 4 manda chamar o escritório', sock.mandadas[1] && /Para falar com a equipe do escritório, chame no WhatsApp/.test(sock.mandadas[1].text));
     igual('sem registro nem tarefa', [...db._docs.entries()].filter(([k, v]) => v.tipo === 'whatsapp-recebida' || /^nadsTarefasDelegadas\/whatsapp-/.test(k)).length, 0);
     verdade('sem o Claude, o menu não tem a dica de escrever', sock.mandadas[0] && !/Se preferir, escreva/.test(sock.mandadas[0].text));
+  }
+
+  // ---------- 6p. só número de cliente, o freio do áudio e a resposta da tarefa (30/11/2026) ----------
+  {
+    const { sock } = cenario({ autoatendimento: true, audio: true, liberado: true });
+    await Z.receber(chega('5511911112222', { audioMessage: { mimetype: 'audio/ogg', seconds: 5 } }));
+    igual('áudio de quem não é cliente: nada (nem baixa)', sock.mandadas.length, 0);
+  }
+  {
+    const { sock } = cenario({ autoatendimento: true, audio: true, empresaDeTeste: '123' });
+    for (let i = 0; i < W.LIMITE_DE_AUDIOS_POR_NUMERO; i++) await Z.receber(chega(CELULAR_DO_TESTE, { audioMessage: { mimetype: 'audio/ogg', seconds: 5 } }));
+    const antes = sock.mandadas.length;
+    await Z.receber(chega(CELULAR_DO_TESTE, { audioMessage: { mimetype: 'audio/ogg', seconds: 5 } }));
+    igual('passou o limite do dia: pede para escrever', sock.mandadas.length === antes + 1 && sock.mandadas[antes].text, W.TEXTO_AUDIO_DEMAIS);
+    await Z.receber(chega(CELULAR_DO_TESTE, { audioMessage: { mimetype: 'audio/ogg', seconds: 5 } }));
+    igual('e só uma vez no dia', sock.mandadas.length, antes + 1);
+  }
+  {
+    const { sock } = cenario({ autoatendimento: true, audio: true, empresaDeTeste: '123' });
+    transcricaoFalha = true;
+    await Z.receber(chega(CELULAR_DO_TESTE, { audioMessage: { mimetype: 'audio/ogg', seconds: 5 } }));
+    await Z.receber(chega(CELULAR_DO_TESTE, { audioMessage: { mimetype: 'audio/ogg', seconds: 5 } }));
+    igual('o Gemini sem cota: o cliente fica sabendo, uma vez', sock.mandadas.map(m => m.text), [W.TEXTO_AUDIO_FALHOU]);
+  }
+  {
+    const { db, sock } = cenario({ autoatendimento: true, avaliacao: true, empresaDeTeste: '123' });
+    await Z.receber(texto(CELULAR_DO_TESTE, 'oi'));
+    await Z.receber(texto(CELULAR_DO_TESTE, '4'));
+    const id = [...db._docs.keys()].find(k => /^nadsTarefasDelegadas\/whatsapp-/.test(k));
+    const t0 = db._docs.get(id);
+    verdade('a tarefa nasce com a resposta pendente', t0 && t0.whatsapp && t0.whatsapp.resposta === 'pendente' && !!t0.whatsapp.respostaDesde);
+    igual('aberta, nada vai ao cliente', await Z.rodarRespostasDasTarefas(Date.now()), 0);
+    // concluída com a resposta escrita ao concluir (o parecer com o prefixo)
+    const depois = new Date(Date.now() + 1000).toISOString();
+    db._docs.set(id, Object.assign({}, t0, { status: 'concluida', pareceres: [{ por: 'Vitor Lima', em: depois, texto: W.PREFIXO_DA_RESPOSTA_AO_CLIENTE + 'Conferimos: o INSS está certo.' }] }));
+    igual('a avaliação espera a resposta ir primeiro', await Z.rodarAvaliacoes(Date.now()), 0);
+    igual('concluída com a resposta: vai para a fila', await Z.rodarRespostasDasTarefas(Date.now()), 1);
+    const pedido = pendentes(db).map(([, v]) => v).find(v => v.origem === 'tarefa');
+    verdade('o pedido leva a resposta, o nome e a origem tarefa', pedido && pedido.texto.includes('Conferimos: o INSS está certo.') && pedido.texto.includes('— Vitor') && pedido.criadoPor === 'Vitor Lima');
+    igual('a tarefa marca enviada', db._docs.get(id).whatsapp.resposta, 'enviada');
+    igual('e aí a nota é perguntada', await Z.rodarAvaliacoes(Date.now()), 1);
+    igual('nada direto pelo socket (vai pela fila)', sock.mandadas.filter(m => /Conferimos/.test(m.text || '')).length, 0);
+  }
+  {
+    const { db } = cenario({ autoatendimento: true, empresaDeTeste: '123' });
+    await Z.receber(texto(CELULAR_DO_TESTE, 'oi'));
+    await Z.receber(texto(CELULAR_DO_TESTE, '4'));
+    const id = [...db._docs.keys()].find(k => /^nadsTarefasDelegadas\/whatsapp-/.test(k));
+    db._docs.set(id, Object.assign({}, db._docs.get(id), { status: 'concluida', pareceres: [{ por: 'Vitor', em: new Date().toISOString(), texto: 'nota interna' }] }));
+    await Z.rodarRespostasDasTarefas(Date.now());
+    igual('concluída sem a resposta ao cliente: nada vai, marca sem-resposta', [db._docs.get(id).whatsapp.resposta, pendentes(db).length], ['sem-resposta', 0]);
+  }
+
+  {
+    const { db } = cenario({ autoatendimento: true, tarefaDaEquipe: false, empresaDeTeste: '123' });
+    await Z.receber(texto(CELULAR_DO_TESTE, 'oi'));
+    await Z.receber(texto(CELULAR_DO_TESTE, '4'));
+    igual('chave da tarefa desligada: o registro fica, a tarefa não', [[...db._docs.values()].filter(d => d.tipo === 'whatsapp-recebida').length, [...db._docs.keys()].filter(k => /^nadsTarefasDelegadas\/whatsapp-/.test(k)).length], [1, 0]);
+  }
+
+  // ---------- 6q. cobrar os documentos pelo WhatsApp (30/11/2026) ----------
+  {
+    const { db } = cenario({ cobranca: true });
+    db._docs.set('usuarios/u3', { nome: 'Ana', roles: ['staff', 'contabil'] });
+    db._docs.set('documentosMensal/c1_2026-10', { clienteId: 'c1', extrato: true, cobrancas: [{ em: '2026-11-05T12:00:00.000Z', canal: 'robo' }] });
+    const r = await Z.atenderCobranca({ codigo: '123', competencia: '2026-10', criadoPorUid: 'u3', criadoPor: 'Ana' });
+    const pedido = pendentes(db).map(([, v]) => v).find(v => v.origem === 'cobranca');
+    verdade('vai para a fila com o que falta (sem o extrato, que já veio)', !!pedido && pedido.texto.includes('outubro de 2026') && pedido.texto.includes('• Comprovante') && !pedido.texto.includes('• Extrato'));
+    verdade('trava fechada: vai ao escritório como teste', pedido && pedido.teste === true && /teste/.test(r.resumo));
+    const cobs = db._docs.get('documentosMensal/c1_2026-10').cobrancas;
+    igual('fica registrado como cobrança do mês (canal whatsapp), sem perder a de antes', [cobs.length, cobs[1].canal, cobs[1].por, cobs[0].canal], [2, 'whatsapp', 'Ana', 'robo']);
+    let erro = '';
+    try { await Z.atenderCobranca({ codigo: '123', competencia: '2026-10', criadoPorUid: 'u2x' }); } catch (e) { erro = e.message; }
+    verdade('quem não é da equipe não cobra', /equipe/.test(erro));
+  }
+  {
+    cenario({});
+    let erro = '';
+    try { await Z.atenderCobranca({ codigo: '123', competencia: '2026-10', criadoPorUid: 'u2' }); } catch (e) { erro = e.message; }
+    verdade('chave desligada: não cobra', /desligada/.test(erro));
   }
 
   // ---------- 7. o freio ----------

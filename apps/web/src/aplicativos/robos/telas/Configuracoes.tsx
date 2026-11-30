@@ -10,6 +10,7 @@ import { useAbaAjustes, useAbaAlertas, useAbaHorarios, useAbaQuemPode } from './
 import { TAMANHO_DO_QR, useAbaWhatsapp } from './useWhatsapp';
 import { useConversas } from './useConversas';
 import { useSimulador } from './useSimulador';
+import { useCobrancaPeloWhatsapp } from './useCobrancaPeloWhatsapp';
 
 export type AbaDosAjustes = 'conta' | 'robos' | 'horarios' | 'alertas' | 'whatsapp' | 'conversas' | 'simulador' | 'pessoas';
 const ABAS: { id: AbaDosAjustes; nome: string; nivel: 'todos' | 'administrar' | 'admin' }[] = [
@@ -454,10 +455,39 @@ function AbaWhatsapp({ central }: { central: Central }) {
 
 // ---------- Conversas (28/11/2026) ----------
 
+/** Cobrar os documentos do mês pelo WhatsApp (30/11/2026): com um clique e a confirmação; nunca sozinho. */
+function CobrarPeloWhatsapp({ central }: { central: Central }) {
+  const k = useCobrancaPeloWhatsapp(central.nome, central.agora);
+  return (
+    <section className="cr-secao">
+      <h2>Cobrar documentos pelo WhatsApp</h2>
+      <p className="cr-fraco cr-pequeno">O robô vê o que falta do mês (a mesma conta da cobrança por e-mail) e manda a lista pelo WhatsApp do cadastro; o cliente responde com os arquivos ali mesmo, e eles vão para o Drive. Fica registrado como cobrança do mês. Precisa da chave Cobrar documentos ligada.{k.exemplos ? ' Dados de exemplo: nada é mandado.' : ''}</p>
+      <form className="cr-sim-form" onSubmit={e => { e.preventDefault(); if (k.pode) k.pedir(); }}>
+        <label className="cr-campo">
+          <span>Cliente</span>
+          <span className="cr-busca"><input list="cr-cobrar-clientes" value={k.campo} onChange={e => k.escolher(e.target.value)} placeholder="Código ou nome" autoComplete="off" /></span>
+          <datalist id="cr-cobrar-clientes">{k.clientes.map(c => <option key={c.codigo} value={c.codigo + ' ' + c.nome} />)}</datalist>
+        </label>
+        <label className="cr-campo cr-cobrar-mes">
+          <span>Mês</span>
+          <span className="cr-busca"><input type="month" value={k.competencia} onChange={e => k.mudarMes(e.target.value)} /></span>
+        </label>
+        <button type="submit" className="cr-botao primario" disabled={!k.pode}>{k.enviando ? 'Cobrando…' : 'Cobrar'}</button>
+      </form>
+      {k.aviso && (k.aviso.ok ? <p className="cr-fraco cr-pequeno" role="status">{k.aviso.texto}</p> : <p className="cr-erro-linha" role="alert">{k.aviso.texto}</p>)}
+      {k.confirmando && (
+        <Confirmacao titulo="Cobrar pelo WhatsApp?" texto={k.pergunta} rotuloSim="Cobrar" perigo={false} enviando={k.enviando} erro=""
+          aoConfirmar={k.confirmar} aoCancelar={k.cancelar} />
+      )}
+    </section>
+  );
+}
+
 function AbaConversas({ central }: { central: Central }) {
   const c = useConversas(central.nome);
   return (
     <div>
+      <CobrarPeloWhatsapp central={central} />
       <section className="cr-secao">
         <h2>Conversas do WhatsApp</h2>
         <p className="cr-fraco cr-pequeno">O que os clientes escreveram ao robô nos últimos 30 dias (com a chave Guardar as conversas ligada). A resposta sai pelo WhatsApp do robô, com o nome NADS na frente.{c.exemplos ? ' Dados de exemplo: nada vai para o banco nem para o WhatsApp.' : ''}</p>

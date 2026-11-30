@@ -7,14 +7,16 @@ import { useState } from 'react';
 
 const d = tarefas.delegadas;
 
-export function CampoDaObservacao({ onMudar }: { onMudar: (v: string) => void }) {
+export function CampoDaObservacao({ onMudar, rotulo = 'A observação', exemplo = 'Ex.: faltou a nota 1234; o arquivo está na pasta do Drive; conferir o mês que vem…', maximo = d.MAIOR_PARECER }: {
+  onMudar: (v: string) => void; rotulo?: string; exemplo?: string; maximo?: number;
+}) {
   const [v, setV] = useState('');
   return (
     <div className="concluir-obs-caixa">
-      <textarea className="concluir-obs" rows={5} autoFocus maxLength={d.MAIOR_PARECER} value={v} aria-label="A observação"
-        placeholder="Ex.: faltou a nota 1234; o arquivo está na pasta do Drive; conferir o mês que vem…"
+      <textarea className="concluir-obs" rows={5} autoFocus maxLength={maximo} value={v} aria-label={rotulo}
+        placeholder={exemplo}
         onChange={e => { setV(e.target.value); onMudar(e.target.value); }} />
-      <span className="concluir-obs-conta">{v.length}/{d.MAIOR_PARECER}</span>
+      <span className="concluir-obs-conta">{v.length}/{maximo}</span>
     </div>
   );
 }

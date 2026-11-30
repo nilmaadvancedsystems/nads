@@ -30,6 +30,8 @@ export interface RepoWhatsapp {
    * sai pelo WhatsApp. Devolve o que o robô mandaria, ou 'na-fila' se ele não pegou em 90 s; erro = o motivo dele
    */
   simular(d: { sessao: string; empresa: { codigo: string; nome: string }; texto: string }, por: string): Promise<r.ResultadoDaSimulacao | 'na-fila'>;
+  /** cobrar os documentos do mês pelo WhatsApp (30/11/2026): o robô vê o que falta e manda; devolve o resumo dele */
+  cobrar(d: { codigo: string; nome: string; competencia: string }, por: string): Promise<string | 'na-fila'>;
   assinar(aoMudar: () => void): () => void;
   versao(): number;
 }
@@ -99,6 +101,11 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       conversas = conversas.map(x => (x.id === c.id ? r.lerConversa(x.id, r.conversaComMensagem({ ...x }, x.numero, { de: 'equipe', texto: texto.trim(), em: new Date().toISOString(), por }, null)) : x));
       for (const g of ouvintesDasConversas) g();
       return 'feito';
+    },
+    async cobrar(d, por) {
+      r.pedidoDeCobranca(d, { nome: por, email: '', uid: 'exemplo' });
+      await esperar(800);
+      return 'cobrou Comprovante, Aplicação (exemplo: nada foi mandado)';
     },
     async simular(d, por) {
       r.pedidoDeSimulacao(d, { nome: por, email: '', uid: 'exemplo' });
