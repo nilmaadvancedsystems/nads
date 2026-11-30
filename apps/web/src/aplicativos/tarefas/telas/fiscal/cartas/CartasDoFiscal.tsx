@@ -1,8 +1,8 @@
 // Fiscal › Cartas (12/11/2026): a Carta de balanço do fim do ano (o Fiscal marca os clientes e o robô manda o PDF assinado)
 // e o Checklist mensal (o robô manda sozinho no último dia útil do mês). Só desenha: tudo vem de useTelaDasCartas.
-import { BotaoAcao, BotaoIcone, Esqueleto, Icone, Interruptor, MenuSuspenso, Segmentado, useCarregando, useEntradaAnimada } from '@nads/ui';
+import { Alerta, BotaoAcao, BotaoIcone, CampoDataComCalendario, Esqueleto, Icone, Interruptor, MenuSuspenso, NumeroQueConta, Segmentado, useCarregando, useEntradaAnimada, Vazio, type NomeIcone } from '@nads/ui';
 import type { cartasFiscal as cf } from '@nads/core';
-import { useTelaDasCartas, type AbaDasCartas } from './useCartasDoFiscal';
+import { useTelaDasCartas, type AbaDasCartas, type SeloDoChecklist } from './useCartasDoFiscal';
 
 const hora = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
 const SELO: Record<cf.SituacaoDoEnvio, { classe: string; rotulo: string }> = {
@@ -10,6 +10,22 @@ const SELO: Record<cf.SituacaoDoEnvio, { classe: string; rotulo: string }> = {
   enviada: { classe: 'badge badge-ok', rotulo: 'Enviada' },
   erro: { classe: 'badge badge-parada', rotulo: 'Não deu' },
 };
+const TOM_DO_SELO: Record<SeloDoChecklist['tom'], string> = { ok: 'badge-ok', fila: 'badge-info', erro: 'badge-bad', aguarda: '', pausado: '' };
+
+/** Os cartões do alto do checklist (30/11/2026): o dia do envio, o prazo do cliente e os números das empresas da tela. */
+function numeros(vm: ReturnType<typeof useTelaDasCartas>): { rotulo: string; valor: string | number; dica: string; tom: string; icone: NomeIcone; titulo?: string }[] {
+  const n = vm.numerosDoChecklist;
+  const andando = [n.naFila ? n.naFila + ' enviando' : '', n.naoDeu ? n.naoDeu + ' não deu' : ''].filter(Boolean).join(' · ');
+  return [
+    { rotulo: 'Sai em', valor: vm.diaCurto, tom: vm.config.ligado ? 'marca' : 'aviso', icone: 'calendar',
+      dica: !vm.config.ligado ? 'pausado' : vm.saiHoje ? 'hoje, a partir das 8h' : 'último dia útil, 8h', titulo: 'O robô manda sozinho em ' + vm.diaDoChecklist + ', a partir das 8h' },
+    { rotulo: 'Prazo do cliente', valor: vm.prazoCurto, tom: 'info', icone: 'clock', dica: '2º dia útil do mês seguinte', titulo: 'O cliente manda as informações até ' + vm.prazoDoChecklist },
+    { rotulo: 'Recebem', valor: n.recebem, tom: 'ok', icone: 'envelope', dica: n.tirados ? n.tirados + (n.tirados === 1 ? ' tirado da lista' : ' tirados da lista') : 'com e-mail no Cadastro' },
+    { rotulo: 'Sem e-mail', valor: n.semEmail, tom: n.semEmail ? 'laranja' : 'ok', icone: 'alert', dica: n.semEmail ? 'falta o e-mail no Cadastro' : 'todos têm e-mail' },
+    { rotulo: 'Já receberam', valor: n.enviados, tom: n.naoDeu ? 'laranja' : 'roxo', icone: 'checkCircle', dica: andando || (n.enviados ? 'neste mês' : 'o robô ainda não mandou') },
+  ];
+}
+
 const ABAS: { valor: AbaDasCartas; rotulo: string }[] = [{ valor: 'balanco', rotulo: 'Carta de balanço' }, { valor: 'checklist', rotulo: 'Checklist do mês' }];
 
 function Selo({ s, enviada = 'Enviada' }: { s: cf.SituacaoDoCliente | undefined; enviada?: string }) {
@@ -38,6 +54,7 @@ export function CartasDoFiscal() {
         </label>
         <MenuSuspenso rotulo={'Regime: ' + (vm.regime || 'Todos')} titulo="Regime" dica="Regime" className={'btn btn-outline' + (vm.regime ? ' ativo' : '')}
           itens={[{ rotulo: 'Todos', marcado: !vm.regime, onClick: () => vm.setRegime('') }, ...vm.regimes.map(r => ({ rotulo: r, marcado: r === vm.regime, onClick: () => vm.setRegime(r) }))]} />
+        {vm.soAsSuas && <span className="badge badge-suave badge-info" title="Você vê só as empresas em que é o responsável do Fiscal no Cadastro">Só as suas empresas</span>}
         {vm.exemplos && <span className="badge badge-warn" title="Modo de exemplo: nada vai para o robô">Exemplo</span>}
       </div>
 
@@ -54,7 +71,7 @@ export function CartasDoFiscal() {
                 {anos.map(a => <option key={a} value={a}>{a}</option>)}
               </select>
               <span className="hint">Entregar o inventário até</span>
-              <input type="date" className="select-compact" value={vm.prazo} onChange={e => vm.setPrazo(e.target.value)} aria-label="Prazo de entrega do inventário" />
+              <CampoDataComCalendario valor={vm.prazoTexto} onMudar={vm.setPrazoTexto} rotulo="Prazo de entrega do inventário" />
               {vm.problema && <span className="badge badge-parada">{vm.problema}</span>}
               <span className="tarefas-barra-espaco" />
               <span className="hint">
@@ -100,34 +117,64 @@ export function CartasDoFiscal() {
         </>
       ) : (
         <>
-          <section className="card dp-lista">
+          <section className="card dp-lista cartas-checklist">
             <div className="dp-lista-topo">
               <h3 className="dp-titulo">Checklist de {vm.mes}</h3>
+              <span className="hint">O checklist no corpo do e-mail e o PDF do escritório anexo, para cada cliente ativo.</span>
               <span className="tarefas-barra-espaco" />
-              <Interruptor ligado={vm.config.ligado} rotulo={vm.config.ligado ? 'Saindo todo mês' : 'Pausado'} onMudar={() => void vm.pausar(!vm.config.ligado)} />
+              {/* o interruptor de sempre, agora com o nome (30/11/2026: era só um "Sim/Não" solto): pausa o mês inteiro */}
+              <span className="cartas-chave">
+                <span className="cartas-chave-rotulo">Envio automático</span>
+                <Interruptor ligado={vm.config.ligado} rotulo="Envio automático do checklist todo mês" onMudar={() => void vm.pausar(!vm.config.ligado)} />
+              </span>
             </div>
-            <p className="hint">
-              O robô manda sozinho no último dia útil do mês (<b>{vm.diaDoChecklist}</b>), a partir das 8h, para cada cliente ativo com e-mail: o checklist no corpo do
-              e-mail e o PDF do escritório anexo. O prazo do cliente é o 2º dia útil do mês seguinte (<b>{vm.prazoDoChecklist}</b>).
-              {' '}{(vm.doChecklist.enviada || 0)} {(vm.doChecklist.enviada || 0) === 1 ? 'cliente recebeu' : 'clientes receberam'} neste mês{vm.doChecklist.erro ? ', ' + vm.doChecklist.erro + ' não deu' : ''}.
-            </p>
-            {vm.carregando ? <Esqueleto linhas={8} /> : !vm.linhasDoChecklist.length ? <p className="hint dp-vazio">Nenhum cliente com esses filtros.</p> : (
+
+            {/* o resumo (30/11/2026: no lugar do parágrafo): quando sai, o prazo do cliente e os números da tela */}
+            <div className="cartas-resumo">
+              {vm.carregando ? <Esqueleto numeros={5} linhas={0} /> : (
+                <div className="stat-grid dp-numeros">
+                  {numeros(vm).map(n => (
+                    <div key={n.rotulo} className={'stat painel-numero painel-' + n.tom} title={n.titulo}>
+                      <span className="painel-numero-icone" aria-hidden="true"><Icone nome={n.icone} /></span>
+                      <p className="stat-label">{n.rotulo}</p>
+                      <p className="stat-value num">{typeof n.valor === 'number' ? <NumeroQueConta texto={String(n.valor)} /> : n.valor}</p>
+                      <p className="hint dp-numero-dica">{n.dica}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {!vm.config.ligado && (
+                <Alerta naLinha titulo="O checklist está pausado" texto={'Com o envio automático desligado, o robô não manda o checklist de ' + vm.mes + '. Ligue a chave acima para voltar.'} />
+              )}
+            </div>
+
+            {vm.carregando ? <Esqueleto linhas={8} /> : !vm.linhasDoChecklist.length ? <Vazio compacto titulo="Nenhum cliente com esses filtros" /> : (
               <div className="table-wrap" ref={tabela}>
                 <table className="dp-tabela fgts-tabela">
-                  <thead><tr><th>Cód.</th><th>Cliente</th><th>Regime</th><th>E-mail</th><th>Checklist de {vm.mes}</th><th>Recebe</th></tr></thead>
+                  <thead><tr><th>Cód.</th><th>Cliente</th><th>Regime</th><th>E-mail</th><th>Checklist de {vm.mes}</th><th className="cartas-recebe">Recebe</th></tr></thead>
                   <tbody>
                     {vm.linhasDoChecklist.map(l => (
-                      <tr key={l.codigo} className={'dp-linha' + (l.fora ? ' fraco' : '')}>
+                      <tr key={l.codigo} className={'dp-linha' + (l.fora ? ' cartas-fora' : '')}>
                         <td className="num fraco">{l.codigo}</td>
                         <td className="dp-cliente"><span className="dp-cliente-nome">{l.nome}</span></td>
                         <td className="fraco">{l.regime || '—'}</td>
-                        <td className="fraco">{l.email || <span className="badge badge-parada">Sem e-mail</span>}</td>
-                        <td><Selo s={l.situacao} enviada="Enviado" /></td>
+                        <td className="fraco">
+                          {l.email ? l.email : vm.podeAbrirContato ? (
+                            <button type="button" className="badge badge-suave badge-warn cartas-sem-email" onClick={() => vm.abrirContato(l.codigo)} title={'Pôr o e-mail no Cadastro de ' + l.nome}>
+                              Sem e-mail<Icone nome="lapis" />
+                            </button>
+                          ) : <span className="badge badge-suave badge-warn">Sem e-mail</span>}
+                        </td>
                         <td>
-                          <label className="hint">
-                            <input type="checkbox" checked={!l.fora} disabled={vm.pedindo === 'config'} onChange={e => void vm.alternarFora(l.codigo, !e.target.checked)} aria-label={'Mandar o checklist para ' + l.nome} />
-                            {' '}{l.fora ? 'Não' : 'Sim'}
-                          </label>
+                          {l.selo ? (
+                            <span className="cartas-selo" title={l.selo.dica}>
+                              <span className={'badge badge-suave ' + TOM_DO_SELO[l.selo.tom]}>{l.selo.rotulo}</span>
+                              {l.selo.quando && <span className="fraco">{l.selo.quando}</span>}
+                            </span>
+                          ) : <span className="fraco">—</span>}
+                        </td>
+                        <td className="cartas-recebe">
+                          <Interruptor semTexto ligado={!l.fora} rotulo={'Mandar o checklist para ' + l.nome} onMudar={() => void vm.alternarFora(l.codigo, !l.fora)} />
                         </td>
                       </tr>
                     ))}

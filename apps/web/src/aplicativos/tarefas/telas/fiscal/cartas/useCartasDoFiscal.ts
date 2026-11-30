@@ -9,6 +9,9 @@
 import { cartasFiscal as cf, formatos } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { caminhoDoCadastro, podeMexerNoCadastro } from '../../../casca/navegacao';
+import { useOperador } from '../../../casca/operador';
 import { useCartasDoFiscal, useRepo, useTodosOsCadastros } from '../../../dados/repo';
 import { useEmpresasPermitidas } from '../../empresas/andamento';
 
@@ -22,6 +25,16 @@ export interface LinhaDasCartas {
   situacao: cf.SituacaoDoCliente | undefined;
 }
 
+/** O selo da coluna do checklist do mês (30/11/2026: no lugar do "—"): enviado, enviando, não deu, aguardando ou pausado. */
+export interface SeloDoChecklist { tom: 'ok' | 'fila' | 'erro' | 'aguarda' | 'pausado'; rotulo: string; quando: string; dica: string }
+
+/** Os números do alto do checklist, das empresas da tela (com a busca e o regime). */
+export interface NumerosDoChecklist { recebem: number; semEmail: number; tirados: number; enviados: number; naFila: number; naoDeu: number }
+
+const hora = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
+const isoDeHoje = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const diaEMes = (iso: string) => cf.dataBr(iso).slice(0, 5);
+
 const sem = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const VAZIO: { carregados: boolean; lista: cf.RegistroDoEnvio[] } = { carregados: false, lista: [] };
 const CONFIG_VAZIA: { carregado: boolean } & cf.ConfigDoChecklist = { carregado: false, ligado: true, fora: [] };
@@ -31,9 +44,20 @@ export function useTelaDasCartas() {
   const repo = useCartasDoFiscal();
   const cadastros = useTodosOsCadastros();
   const { toast, modal } = useRetorno();
+  const navegar = useNavigate();
+  const op = useOperador().operador;
   const [aba, setAba] = useState<AbaDasCartas>('balanco');
   const [ano, setAnoBruto] = useState(() => cf.anoSugeridoDoBalanco(new Date()));
-  const [prazo, setPrazo] = useState(() => cf.prazoPadraoDoBalanco(cf.anoSugeridoDoBalanco(new Date())));
+  const [prazo, setPrazoIso] = useState(() => cf.prazoPadraoDoBalanco(cf.anoSugeridoDoBalanco(new Date())));
+  // o prazo como a pessoa digita (dd/mm/aaaa), no campo com calendário do nads (30/11/2026: era o seletor do navegador);
+  // a data só vale quando está inteira: no meio da digitação o prazo fica vazio e os botões esperam
+  const [prazoTexto, setPrazoTextoBruto] = useState(() => cf.dataBr(prazo));
+  function setPrazo(iso: string) { setPrazoIso(iso); setPrazoTextoBruto(cf.dataBr(iso)); }
+  function setPrazoTexto(v: string) {
+    setPrazoTextoBruto(v);
+    const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v);
+    setPrazoIso(m ? m[3] + '-' + m[2] + '-' + m[1] : '');
+  }
   const [busca, setBusca] = useState('');
   const [regime, setRegime] = useState('');
   const [marcados, setMarcados] = useState<ReadonlySet<number>>(new Set());
@@ -132,29 +156,64 @@ export function useTelaDasCartas() {
   const situacaoDoChecklist = useMemo(() => cf.situacaoPorCliente(registros.lista, 'checklistMensal', { competencia }), [registros.lista, competencia]);
   const config = aba === 'checklist' ? repo.config() : CONFIG_VAZIA;
   const fora = new Set(config.fora);
-  const linhasDoChecklist = clientes.filter(filtra).map(c => ({ ...c, situacao: situacaoDoChecklist[String(c.codigo)], fora: fora.has(String(c.codigo)) }));
+  const diaIso = cf.diaDoChecklist(competencia);
+  const saiHoje = isoDeHoje() === diaIso;
+  const linhasDoChecklist = clientes.filter(filtra).map(c => {
+    const situacao = situacaoDoChecklist[String(c.codigo)];
+    const tirado = fora.has(String(c.codigo));
+    return { ...c, situacao, fora: tirado, selo: seloDoChecklist(situacao, { fora: tirado, comEmail: !!c.email, ligado: config.ligado, dia: saiHoje ? 'hoje' : diaEMes(diaIso) }) };
+  });
   const doChecklist = Object.values(situacaoDoChecklist).reduce((c, s) => ({ ...c, [s.situacao]: (c[s.situacao] || 0) + 1 }), {} as Partial<Record<cf.SituacaoDoEnvio, number>>);
+  const numerosDoChecklist: NumerosDoChecklist = { recebem: 0, semEmail: 0, tirados: 0, enviados: 0, naFila: 0, naoDeu: 0 };
+  for (const l of linhasDoChecklist) {
+    if (l.fora) numerosDoChecklist.tirados++;
+    else if (!l.email) numerosDoChecklist.semEmail++;
+    else numerosDoChecklist.recebem++;
+    if (l.situacao?.situacao === 'enviada') numerosDoChecklist.enviados++;
+    else if (l.situacao?.situacao === 'fila') numerosDoChecklist.naFila++;
+    else if (l.situacao?.situacao === 'erro') numerosDoChecklist.naoDeu++;
+  }
 
-  async function gravarConfig(c: cf.ConfigDoChecklist, aviso: string) {
+  async function gravarConfig(c: cf.ConfigDoChecklist) {
     setPedindo('config');
-    try { await repo.gravarConfig(c); toast(aviso); }
+    // sem aviso de "feito" (30/11/2026: o aviso de cada clique cobria as linhas da tabela): a chave da linha e o alerta de
+    // pausado, dentro do cartão, já mostram; o erro avisa sempre
+    try { await repo.gravarConfig(c); }
     catch (e) { toast('Não consegui gravar: ' + (e instanceof Error ? e.message : String(e))); } finally { setPedindo(''); }
   }
 
   return {
     exemplos: repo.exemplos, aba, setAba, busca, setBusca, regime, setRegime, regimes, pedindo,
     carregando: !cadastros.carregada || !permitidas.carregada,
+    // as duas abas só com as empresas da pessoa (30/11/2026: "quero que a pessoa só veja suas empresas"); o selo avisa
+    soAsSuas: permitidas.filtra,
     // a carta
-    ano, setAno, prazo, setPrazo, problema, linhas, carregandoCartas: !cartas.carregados, contagem,
+    ano, setAno, prazo, prazoTexto, setPrazoTexto, problema, linhas, carregandoCartas: !cartas.carregados, contagem,
     marcado: (codigo: number) => marcados.has(codigo), podeMarcar, alternar, marcarTodos,
     todosMarcados: linhas.some(podeMarcar) && linhas.filter(podeMarcar).every(l => marcados.has(l.codigo)),
     quantosMarcados: marcadosDaTela.filter(podeMarcar).length, enviar, mandarTeste, verCarta,
     // o checklist
     competencia, mes: cf.mesPorExtenso(competencia), diaDoChecklist: cf.dataBr(cf.diaDoChecklist(competencia)),
     prazoDoChecklist: cf.dataBr(cf.prazoDoChecklist(competencia)), config, linhasDoChecklist, carregandoChecklist: !registros.carregados, doChecklist,
-    pausar: (ligado: boolean) => gravarConfig({ ligado, fora: config.fora }, ligado ? 'O checklist do mês voltou a sair.' : 'O checklist do mês está pausado.'),
-    alternarFora: (codigo: number, tirar: boolean) => gravarConfig(
-      { ligado: config.ligado, fora: tirar ? [...config.fora, String(codigo)] : config.fora.filter(x => x !== String(codigo)) },
-      tirar ? 'Esse cliente não recebe mais o checklist.' : 'Esse cliente volta a receber o checklist.'),
+    // o resumo do alto (30/11/2026: no lugar do parágrafo): o dia e o prazo curtos, e os números da tela
+    saiHoje, diaCurto: diaEMes(diaIso), prazoCurto: diaEMes(cf.prazoDoChecklist(competencia)), numerosDoChecklist,
+    pausar: (ligado: boolean) => gravarConfig({ ligado, fora: config.fora }),
+    alternarFora: async (codigo: number, tirar: boolean) => {
+      if (pedindo === 'config') return; // um de cada vez: a lista de fora vai inteira
+      await gravarConfig({ ligado: config.ligado, fora: tirar ? [...config.fora, String(codigo)] : config.fora.filter(x => x !== String(codigo)) });
+    },
+    // o atalho do "Sem e-mail": a aba Contato do Cadastro da empresa, para quem mexe no Cadastro
+    podeAbrirContato: podeMexerNoCadastro(op),
+    abrirContato: (codigo: number) => navegar(caminhoDoCadastro(String(codigo), 'contato')),
   };
+}
+
+/** O selo de um cliente na coluna do checklist do mês. null: sem selo (o cliente tirado ou sem e-mail, que as outras colunas já mostram). */
+export function seloDoChecklist(s: cf.SituacaoDoCliente | undefined, o: { fora: boolean; comEmail: boolean; ligado: boolean; dia: string }): SeloDoChecklist | null {
+  if (s?.situacao === 'enviada') return { tom: 'ok', rotulo: 'Enviado', quando: hora(s.em), dica: s.para.length ? 'Para ' + s.para.join(', ') : '' };
+  if (s?.situacao === 'fila') return { tom: 'fila', rotulo: 'Enviando', quando: hora(s.em), dica: 'O robô está mandando' };
+  if (s?.situacao === 'erro') return { tom: 'erro', rotulo: 'Não deu', quando: hora(s.em), dica: s.erro };
+  if (o.fora || !o.comEmail) return null;
+  if (!o.ligado) return { tom: 'pausado', rotulo: 'Pausado', quando: '', dica: 'O envio automático está desligado' };
+  return { tom: 'aguarda', rotulo: 'Aguardando', quando: o.dia === 'hoje' ? 'sai hoje, 8h' : 'sai ' + o.dia + ', 8h', dica: 'O robô manda no último dia útil do mês, a partir das 8h' };
 }
