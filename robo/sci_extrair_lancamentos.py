@@ -29,6 +29,7 @@ import time
 
 import win32con
 import win32gui
+import win32process
 from pywinauto import Desktop, keyboard, mouse
 
 sys.stdout.reconfigure(encoding='utf-8')
@@ -99,11 +100,14 @@ def recusar_confirmacao():
     return True
 
 
-def fechar_tudo():
-    """Volta para a tela inicial: fecha as janelas da rotina, de trás para frente, até sobrar só a principal."""
+def fechar_tudo(manter_escolha=False):
+    """Volta para a tela inicial: fecha as janelas da rotina, de trás para frente, até sobrar só a principal.
+    manter_escolha: a "Escolha da empresa atual" fica aberta (o SCI recém-aberto já vem com ela; o robô escolhe nela)."""
     for _ in range(3):
         sobrou = False
         for cls in JANELAS_DA_ROTINA:
+            if manter_escolha and cls == 'TfrConsultaEmpresaPadrao':
+                continue
             while True:
                 h = janela(cls)
                 if not h:
@@ -125,17 +129,27 @@ def empresa_atual(principal):
     return None, None
 
 
-def escolher_empresa(principal, codigo):
-    atual, botao = empresa_atual(principal)
-    if atual == codigo:
-        print('empresa: ' + str(codigo) + ' (já era a atual)', flush=True)
-        return
-    if not botao:
-        raise Parou('não achei o botão da empresa no topo do SCI')
-    # o SCI na frente antes do clique: com outra janela por cima, o clique caía nela (27/11/2026)
-    frente(principal)
-    botao.click_input()
-    h = esperar_janela('TfrConsultaEmpresaPadrao', 'Escolha da empresa atual')
+def o_que_esta_aberto(principal):
+    """Para o erro dizer o que o robô viu (30/11/2026: "não achei o botão da empresa" sem saber por quê): as janelas
+    visíveis do SCI e os primeiros botões da principal."""
+    _, pid = win32process.GetWindowThreadProcessId(principal)
+    janelas = []
+
+    def cada(h, _):
+        if win32gui.IsWindowVisible(h) and win32process.GetWindowThreadProcessId(h)[1] == pid and h != principal:
+            janelas.append(win32gui.GetClassName(h) + (' "' + win32gui.GetWindowText(h) + '"' if win32gui.GetWindowText(h) else ''))
+    win32gui.EnumWindows(cada, None)
+    try:
+        botoes = [(b.element_info.name or '').strip() for b in uia.window(handle=principal).descendants(control_type='Button')]
+    except Exception as e:
+        botoes = ['(não li os botões: ' + str(e) + ')']
+    botoes = [b for b in botoes if b][:8]
+    return 'janelas abertas do SCI: ' + (', '.join(janelas[:6]) or 'só a principal') + '; botões: ' + (' | '.join(botoes) or 'nenhum com nome')
+
+
+def escolher_na_janela(h, principal, codigo):
+    """Na "Escolha da empresa atual" (h): o título Código, o número e Enter."""
+    frente(h)
     grade = [e for e in uia.window(handle=h).descendants() if e.element_info.class_name == 'TDBGrid_Padrao_SCI']
     if not grade:
         raise Parou('não achei a grade das empresas')
@@ -153,10 +167,38 @@ def escolher_empresa(principal, codigo):
         mouse.double_click(coords=(x0 + 145, y0 + 116))
         esperar(lambda: not janela('TfrConsultaEmpresaPadrao'), 10)
     time.sleep(1)
-    atual, _ = empresa_atual(principal)
+    # depois de escolher, o topo do SCI demora um pouco para mostrar a empresa
+    atual = esperar(lambda: empresa_atual(principal)[0], 15)
     if atual != codigo:
         raise Parou('a empresa atual ficou ' + str(atual) + ', não a ' + str(codigo))
     print('empresa: ' + str(codigo), flush=True)
+
+
+def escolher_empresa(principal, codigo):
+    # o SCI recém-aberto já vem com a "Escolha da empresa atual" (30/11/2026: o robô fechava a janela e ficava sem o botão)
+    h = janela('TfrConsultaEmpresaPadrao')
+    if h:
+        print('a Escolha da empresa já estava aberta', flush=True)
+        escolher_na_janela(h, principal, codigo)
+        return
+    # recém-aberto, o topo demora para mostrar a empresa (30/11/2026: três pedidos logo depois de abrir o SCI pararam aqui)
+    achado = esperar(lambda: empresa_atual(principal)[1] or janela('TfrConsultaEmpresaPadrao'), 30, 1)
+    h = janela('TfrConsultaEmpresaPadrao')
+    if h:
+        print('a Escolha da empresa abriu', flush=True)
+        escolher_na_janela(h, principal, codigo)
+        return
+    atual, botao = empresa_atual(principal)
+    if atual == codigo:
+        print('empresa: ' + str(codigo) + ' (já era a atual)', flush=True)
+        return
+    if not achado or not botao:
+        raise Parou('não achei o botão da empresa no topo do SCI (' + o_que_esta_aberto(principal) + ')')
+    # o SCI na frente antes do clique: com outra janela por cima, o clique caía nela (27/11/2026)
+    frente(principal)
+    botao.click_input()
+    h = esperar_janela('TfrConsultaEmpresaPadrao', 'Escolha da empresa atual')
+    escolher_na_janela(h, principal, codigo)
 
 
 def digitar_no_campo(h, x, y, texto):
@@ -251,7 +293,7 @@ def main():
     os.makedirs(pasta, exist_ok=True)
     arquivo = os.path.join(pasta, 'lancamentos-' + str(codigo) + '-' + mes + '-' + ano + '.xls')
     try:
-        fechar_tudo()
+        fechar_tudo(manter_escolha=True)
         escolher_empresa(principal, codigo)
         h = abrir_lancamentos(principal, mes, ano)
         exportar(h, arquivo)
