@@ -8979,6 +8979,15 @@ tr.cad-linha-sci:hover > td{background:color-mix(in srgb,var(--info, #3b82f6) 20
 .troca-convidado-cfg:hover{background:var(--hover-bg);color:var(--ink);}
 .troca-convidado-form{display:flex;flex-direction:column;gap:10px;padding:10px;}
 .troca-convidado-form label{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-12);color:var(--ink-muted);}
+/* o "Imitar…" do modo teste (30/11/2026): o aviso fixo no pé da tela enquanto imita (a lista é um menu com busca do nads) */
+.aviso-imitacao{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:3001;display:flex;align-items:center;gap:10px;
+  max-width:calc(100vw - 32px);padding:8px 8px 8px 16px;border-radius:999px;background:#b45309;color:#fff;box-shadow:var(--shadow-lg);
+  font-size:var(--fs-13, 13px);outline:3px solid rgba(180,83,9,.35);}
+.aviso-imitacao > span:first-of-type{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.aviso-imitacao-trava{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.18);
+  font-size:var(--fs-11);white-space:nowrap;}
+.aviso-imitacao-voltar{flex:none;height:30px;padding:0 14px;border:0;border-radius:999px;background:#fff;color:#92400e;font:inherit;font-weight:700;cursor:pointer;}
+.aviso-imitacao-voltar:hover{background:#fef3c7;}
 
 /* Contabilização: o Lote e a chave de cada lançamento no SCI, e a lixeira que exclui no SCI (27/11/2026) */
 .sci-razao-lote { font-family: var(--font-mono); font-size: 12px; color: var(--ink-muted); letter-spacing: .02em; }
@@ -9096,7 +9105,6 @@ tr.cad-linha-sci:hover > td{background:color-mix(in srgb,var(--info, #3b82f6) 20
 .cartas-sem-email:hover{filter:brightness(1.15);}
 .cartas-sem-email:focus-visible{outline:2px solid var(--focus,var(--accent));outline-offset:2px;}
 .cartas-fora .dp-cliente-nome,.cartas-fora td.fraco{opacity:.6;}
-.badge.badge-suave.badge-info{background:var(--info-soft);color:var(--info);}
 
 /* Fiscal › Faturamento no visual da Área do Cliente (30/11/2026: "copia o faturamento da área do cliente"): os números
    grandes, o gráfico mês a mês com o eixo e o valor do mês em foco, e os maiores clientes com a barra; a tabela embaixo */
@@ -9144,3 +9152,33 @@ button.fsf-ranking-topo:hover b{text-decoration:underline;}
 @media (prefers-reduced-motion:reduce){.fsf-barra{transition:none;}}
 @media (max-width:900px){.fsf-dupla{grid-template-columns:minmax(0,1fr);}.fsf-numeros{grid-template-columns:minmax(0,1fr);}}
 @media (max-width:640px){.fsf-grafico{grid-template-columns:36px minmax(0,1fr);grid-template-rows:170px auto;column-gap:4px;}.fsf-eixo > span,.fsf-meses > span{font-size:10px;}}
+/* a empresa escolhida no Faturamento do Fiscal (30/11/2026): quem é, no alto; quatro números; os cartões com o corpo */
+.fsf-cabeca{display:flex;align-items:center;gap:14px;margin:4px 0 14px;}
+.fsf-cabeca-cod{flex:none;display:grid;place-items:center;min-width:52px;height:52px;padding:0 8px;border-radius:12px;background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:var(--accent);font-weight:700;font-size:16px;}
+.fsf-cabeca-nome{flex:1;min-width:0;}
+.fsf-cabeca-nome h2{margin:0;font-size:20px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.fsf-cabeca-fichas{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0 0;}
+.fsf-numeros-4{grid-template-columns:repeat(4,minmax(0,1fr));}
+.fsf-cartao{margin-bottom:12px;}
+.fsf-corpo{padding:12px 16px 0;}
+.fsf-mix{padding:14px 16px 0;}
+@media (max-width:1100px){.fsf-numeros-4{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media (max-width:640px){.fsf-numeros-4{grid-template-columns:minmax(0,1fr);}.fsf-cabeca{flex-wrap:wrap;}}
+/* sem empresa no Faturamento (30/11/2026: "deixa que nem aqui"): o cartão de início da Projeção do Fator R */
+.fsf-inicio{display:flex;flex-direction:column;gap:22px;padding:28px 28px 30px;background:var(--surface);border:1px solid var(--border);border-radius:12px;}
+.fsf-inicio-titulo{display:flex;align-items:center;gap:14px;}
+.fsf-inicio-titulo h2{margin:0;font-size:var(--fs-20);}
+.fsf-inicio-titulo p{margin:2px 0 0;color:var(--ink-muted);font-size:var(--fs-13);}
+.fsf-inicio-icone{flex:none;display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;border-radius:12px;background:var(--surface-2);color:var(--ink);}
+.fsf-passos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0;padding:0;list-style:none;}
+.fsf-passos li{display:flex;gap:12px;padding:16px;border:1px solid var(--border);border-radius:12px;}
+.fsf-passos li > b{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--surface-3);color:var(--ink);font-size:var(--fs-13);}
+.fsf-passos li span{display:flex;flex-direction:column;gap:3px;font-size:var(--fs-13);color:var(--ink-muted);}
+.fsf-passos li strong{color:var(--ink);font-size:var(--fs-14);}
+@media (max-width:760px){.fsf-passos{grid-template-columns:minmax(0,1fr);}}
+/* a Carta de balanço no mesmo padrão do Checklist do mês (30/11/2026): o ano e o prazo com o rótulo junto, numa barra com
+   margem; a linha marcada em destaque */
+.cartas-controles{padding:10px 16px;border-bottom:1px solid var(--border);margin:0;}
+.cartas-campo{display:inline-flex;align-items:center;gap:8px;}
+.cartas-campo-rotulo{font-size:var(--fs-13);color:var(--ink-muted);white-space:nowrap;}
+.dp-tabela tr.cartas-marcada td{background:color-mix(in srgb, var(--accent) 7%, transparent);}

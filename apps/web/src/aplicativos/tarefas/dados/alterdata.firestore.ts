@@ -4,10 +4,13 @@
 //     arquivos ({balancete|razao: {status, nome, tamanho, partes, erro}}) e, se o mesmo mês já saiu, mesmoQue;
 //   - os pedaços dos arquivos em pedidosAlterdata/{id}/partes/{relatorio}-{nnn} ({dados: base64});
 //   - robo/alterdata (só leitura): o Contábil de cada máquina do robô (maquinas.{servidor|pc}.contabil).
-import { addDoc, collection, doc, getDocs, onSnapshot, query, updateDoc as updateDocBruto, where } from 'firebase/firestore';
+import { addDoc as addDocBruto, collection, doc, getDocs, onSnapshot, query, updateDoc as updateDocBruto, where } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
 import { pedidoAndando, type ArquivoDoAlterdata, type ContabilDoRobo, type PedidoMensalDoAlterdata, type RelatorioDoAlterdata, type RepoAlterdata } from './alterdata';
+import { travarPedido } from '../../../comum/disjuntorDeGravacao';
+// o "Imitar…" do modo teste (30/11/2026): esta gravação passava por fora da trava; enquanto imita, nada grava (travaDoModoDev.ts)
+const addDoc = travarPedido(addDocBruto) as typeof addDocBruto;
 
 const updateDoc = guardar(updateDocBruto) as typeof updateDocBruto;
 

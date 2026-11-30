@@ -8,10 +8,13 @@
 // saía (14/10/2026); a importação que vem depois, no modo desenvolvedor, continua só na tela.
 import { robos } from '@nads/core';
 import { getAuth } from 'firebase/auth';
-import { addDoc as addDocBruto, collection, doc, getDocs, onSnapshot, query, runTransaction, updateDoc, where, type Firestore } from 'firebase/firestore';
-import { travarPedido } from '../../../comum/disjuntorDeGravacao';
+import { addDoc as addDocBruto, collection, doc, getDocs, onSnapshot, query, runTransaction as runTransactionBruto, updateDoc as updateDocBruto, where, type Firestore } from 'firebase/firestore';
+import { travar, travarPedido } from '../../../comum/disjuntorDeGravacao';
 import { abrirBancoDoEntregas } from './conexaoEntregas.firestore';
 import { appDoEntregas } from './driveDasFerramentas.firestore';
+// o "Imitar…" do modo teste (30/11/2026): esta gravação passava por fora da trava; enquanto imita, nada grava (travaDoModoDev.ts)
+const runTransaction = travarPedido(runTransactionBruto) as typeof runTransactionBruto;
+const updateDoc = travar(updateDocBruto) as typeof updateDocBruto;
 
 const addDoc = travarPedido(addDocBruto) as typeof addDocBruto;
 

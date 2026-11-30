@@ -9,12 +9,15 @@
 // A tela vê o ticket já com o que o cliente fez (mandei.ticketComOsLinks). Sem fetch: só o Firestore.
 import { mandei as m, type entregas } from '@nads/core';
 import {
-  collection, doc, limit, onSnapshot, orderBy, query, runTransaction, setDoc as setDocBruto, Timestamp,
+  collection, doc, limit, onSnapshot, orderBy, query, runTransaction as runTransactionBruto, setDoc as setDocBruto, Timestamp,
   updateDoc as updateDocBruto, where, type Unsubscribe,
 } from 'firebase/firestore';
 import { EVENTO_BLOQUEADO, guardar, guardarPedido, MENSAGEM_BLOQUEADO, modoDesenvolvedor } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
 import type { RepoMandei } from './mandei';
+import { travarPedido } from '../../../comum/disjuntorDeGravacao';
+// o "Imitar…" do modo teste (30/11/2026): esta gravação passava por fora da trava; enquanto imita, nada grava (travaDoModoDev.ts)
+const runTransaction = travarPedido(runTransactionBruto) as typeof runTransactionBruto;
 
 // a trava do modo desenvolvedor: com o modo ligado, só ver (nada é gravado nem pedido ao robô)
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;

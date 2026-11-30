@@ -2,6 +2,7 @@
 // disponibiliza para todos"). O que é novo aparece primeiro só para quem está com o modo desenvolvedor ligado. Os outros
 // continuam no de antes, sem mudança nenhuma. Só o Vitor aprova: aprovada, a novidade passa a `aprovada: true` e vale para
 // todos. Depois, numa limpeza, o código de antes sai junto com a entrada daqui.
+import { imitacaoAtual, useImitacao } from './imitacao';
 import { modoDesenvolvedor, useModoDesenvolvedor } from './modoDesenvolvedor';
 
 export const NOVIDADES = {
@@ -94,9 +95,6 @@ export const NOVIDADES = {
   /** a troca de responsável mostra o que está pendente em cada empresa (25/11/2026, plano do Acessórias, ficha M02): o selo na
    *  janela Trocar empresas, o "Vão junto" na frase e o "Vêm pendentes" no cartão de aceite */
   'pendencias-na-troca': { desde: '25/11/2026', aprovada: false },
-  /** Prazos › Prazos do mês (25/11/2026, plano do Acessórias, ficha E04; o dono: "E03 + E04: Prazos do mês"): as obrigações com prazo de
-   *  todas as empresas na competência, com a situação pelo prazo; por ora só o Fiscal */
-  prazos: { desde: '25/11/2026', aprovada: false },
   /** o "Mostrar apenas as minhas" na barra de Minhas empresas (26/11/2026): para quem vê a coluna Responsável, esconde as empresas
    *  de outra pessoa; aprovada para todos no mesmo dia ("Liberar para todos") */
   'apenas-as-minhas': { desde: '26/11/2026', aprovada: true },
@@ -104,14 +102,18 @@ export const NOVIDADES = {
 
 export type IdNovidade = keyof typeof NOVIDADES;
 
-/** A pessoa vê a novidade? (aprovada, todos; ainda em teste, só com o modo desenvolvedor ligado) */
+/**
+ * A pessoa vê a novidade? (aprovada, todos; ainda em teste, só com o modo desenvolvedor ligado). Imitando alguém da equipe
+ * (comum/imitacao.ts), as em teste ficam de fora, como ela vê o nads hoje, a não ser que quem imita peça para ver com elas.
+ */
 export function novidadeLigada(id: IdNovidade, dev = modoDesenvolvedor()): boolean {
   const n: { aprovada: boolean } = NOVIDADES[id];
-  return n.aprovada || dev;
+  return n.aprovada || (dev && (imitacaoAtual()?.novidades ?? true));
 }
 
-/** O mesmo, numa tela (acompanha o modo desenvolvedor) */
+/** O mesmo, numa tela (acompanha o modo desenvolvedor e a imitação) */
 export function useNovidade(id: IdNovidade): boolean {
   const [dev] = useModoDesenvolvedor();
+  useImitacao();
   return novidadeLigada(id, dev);
 }

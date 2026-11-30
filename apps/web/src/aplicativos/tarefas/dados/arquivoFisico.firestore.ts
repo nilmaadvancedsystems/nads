@@ -5,10 +5,13 @@
 // A regra (lê e grava quem é da equipe; apagar, só a caixa sem envelopes) fica em firestore.rules do Entregas, e só vale
 // depois de publicada. No modo desenvolvedor nada é gravado: a mudança fica só na tela.
 import { arquivoFisico as af } from '@nads/core';
-import { collection, deleteDoc as deleteDocBruto, doc, getDocs, query, runTransaction, setDoc as setDocBruto, where } from 'firebase/firestore';
+import { collection, deleteDoc as deleteDocBruto, doc, getDocs, query, runTransaction as runTransactionBruto, setDoc as setDocBruto, where } from 'firebase/firestore';
 import { guardar, modoDesenvolvedor } from '../../../comum/modoDesenvolvedor';
 import { listaDeCaixas, problemaParaExcluir, type RepoArquivoFisico } from './arquivoFisico';
 import { bancoDoEntregas } from './entregas.firestore';
+import { travarPedido } from '../../../comum/disjuntorDeGravacao';
+// o "Imitar…" do modo teste (30/11/2026): esta gravação passava por fora da trava; enquanto imita, nada grava (travaDoModoDev.ts)
+const runTransaction = travarPedido(runTransactionBruto) as typeof runTransactionBruto;
 
 const deleteDoc = guardar(deleteDocBruto) as typeof deleteDocBruto;
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;

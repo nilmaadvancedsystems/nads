@@ -3,7 +3,7 @@
 // escolhido, as notas para procurar e abrir, por comprador ou por CFOP, pelas notas do "Baixar XMLs" (core
 // tarefas.sieg.resumoDasEmitidas). Sem os XMLs do mês, diz onde baixar. E as despesas do mês pelo balancete
 // dinâmico do Contábil (core tarefas.despesasDoMes: água, energia, FGTS…) e a guia do FGTS emitida pelo robô.
-import { tarefas as t } from '@nads/core';
+import { formatos, tarefas as t } from '@nads/core';
 import { useMemo, useState } from 'react';
 import { useContabilDaEmpresa } from '../../../../../comum/contabilDaEmpresa';
 import { useFgts, useSieg } from '../../../dados/repo';
@@ -122,6 +122,23 @@ export function useDetalheDoFaturamento(codigo: number, nome: string, competenci
       valor: m.total ? compacto(m.total) : '',
       leitura: f.mesCurto(m.competencia) + ': ' + (m.total == null ? 'sem dado' : 'R$ ' + m.total.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) + (m.variacao == null ? '' : ', ' + (m.variacao > 0 ? '+' : '') + m.variacao + '% sobre o mês anterior')),
     })),
+    /**
+     * o gráfico do período no visual da Área do Cliente (30/11/2026: "a pessoa seleciona a empresa e vê só da empresa, assim
+     * como na área do cliente"): todos os meses do período, o eixo redondo e o mês escolhido em destaque, com o valor
+     */
+    grafico: (() => {
+      const topo = formatos.topoDoEixo(Math.max(0, ...meses.map(m => m.total || 0)));
+      return {
+        colunas: meses.map(m => ({
+          chave: m.competencia, rotulo: f.mesCurto(m.competencia), vazia: m.total == null, foco: m.competencia === mes?.competencia,
+          altura: m.total == null ? 0 : Math.max(1, Math.round((m.total / topo) * 1000) / 10),
+          valor: m.total == null ? '' : 'R$ ' + formatos.valorCurto(m.total),
+          aria: t.rotuloCompetencia(m.competencia) + ': ' + (m.total == null ? 'sem dado' : formatos.reais(m.total)),
+        })),
+        eixo: [0, topo / 2, topo].map(v => ({ valor: v ? formatos.valorCurto(v) : '0', posicao: Math.round((v / topo) * 1000) / 10 })),
+        foco: mes ? { rotulo: t.rotuloCompetencia(mes.competencia), valor: formatos.reais(mes.total || 0), variacao: mes.variacao } : null,
+      };
+    })(),
     /** quantos meses do período ficaram de fora por não ter dado */
     semDado: mostrarVazios ? 0 : meses.length - comDado.length,
     escolher: (c: string) => setEscolhido(c),
