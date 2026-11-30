@@ -2267,9 +2267,16 @@ main.main:has(> .content > .explorador){padding:0;}
 .envio-lista li.com-problema .fraco{color:var(--danger);}
 .envio-nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .envio-campos{display:flex;flex-direction:column;gap:12px;}
-.envio-campo{display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:var(--fs-13);min-width:0;}
-.envio-campo > span{color:var(--ink-muted);font-size:var(--fs-12);}
-.envio-campo select{width:100%;height:32px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;padding:0 8px;min-width:0;}
+/* o cliente e os meses numa linha só (30/11/2026): o cliente pega o que sobra */
+.envio-linha{display:flex;align-items:center;gap:8px;}
+.envio-linha > .popover-wrap:first-child{flex:1;min-width:0;}
+.envio-linha .envio-clientes{width:100%;justify-content:flex-start;}
+.envio-linha .envio-clientes .menu-seta{margin-left:auto;}
+.envio-busca{display:flex;flex-direction:column;gap:6px;padding:4px;}
+.envio-busca .busca-curta{width:100%;}
+.envio-busca-lista{max-height:300px;overflow:auto;}
+.envio-meses{padding:8px;}
+.envio-meses-pe{display:flex;justify-content:flex-end;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--border);}
 .etq-janela{max-width:440px;}
 .etq-janela h3{display:flex;align-items:center;gap:8px;}
 .etq-janela h3 svg,.etq-janela .btn svg{width:16px;height:16px;}

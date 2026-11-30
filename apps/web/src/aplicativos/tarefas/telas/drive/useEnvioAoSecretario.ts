@@ -2,7 +2,9 @@
 // arrastados, o cliente — começa no cliente aberto no Explorador — e o mês) e o andamento de cada envio. Os
 // arquivos sobem um de cada vez (em pedaços, pelo banco do Entregas); o robô grava em
 // Claudio Secretario/<mês>/<cliente>, de onde a próxima rodada do arquivamento tira. Duas opções (Vitor, 10/11/2026): 100%
-// automático ou "Ajudar o Claude", com os clientes e os meses dos arquivos (nenhum, um ou vários).
+// automático ou "Ajudar o Claude", com os clientes e os meses dos arquivos (nenhum, um ou vários). Sem a faixa de escolher
+// (Vitor, 30/11/2026: "Nao gostei essa aba superior de arquivar e ajudar o claude, faz de outra maneira"): sem cliente nem mês
+// é o 100% automático, que já dava o mesmo destino; os meses se marcam vários de uma vez.
 import { entregas as e } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
@@ -32,7 +34,6 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
   const { toast } = useRetorno();
   const [aberto, setAberto] = useState(false);
   const [arquivos, setArquivos] = useState<File[]>([]);
-  const [modo, setModo] = useState<'automatico' | 'ajuda'>('automatico');
   const [clientesIds, setClientesIds] = useState<string[]>([]);
   const [meses, setMeses] = useState<string[]>([]);
   const [envios, setEnvios] = useState<EnvioNaTela[]>([]);
@@ -51,9 +52,9 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
 
   const clientes = e.buscarClientes(repo.mapa().clientes, '');
   const mesDaFila = e.competenciaDe(new Date());
-  const escolhidos = modo === 'ajuda' ? clientesIds.flatMap(id => clientes.filter(c => c.id === id)) : [];
+  const escolhidos = clientesIds.flatMap(id => clientes.filter(c => c.id === id));
   const daAjuda: e.ClienteDaAjuda[] = escolhidos.map(c => ({ nome: c.nome, cliente: c.nomePasta || c.nome, codigo: c.codigo || '' }));
-  const mesesDaAjuda = modo === 'ajuda' ? meses : [];
+  const mesesDaAjuda = meses;
   const lista = arquivos.map(f => ({ nome: f.name, tamanho: e.tamanhoLegivel(f.size), problema: e.problemaDoArquivo({ nome: f.name, tamanho: f.size }) }));
   const bons = arquivos.filter(f => !e.problemaDoArquivo({ nome: f.name, tamanho: f.size }));
 
@@ -108,7 +109,6 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
     /** abre a janela (com os arquivos arrastados, se vieram) já no cliente aberto no Explorador */
     abrir(fs: File[] = []) {
       setArquivos(fs.slice(0, e.MAX_ARQUIVOS_POR_ENVIO));
-      setModo(clienteAberto ? 'ajuda' : 'automatico');
       setClientesIds(clienteAberto ? [clienteAberto.id] : []);
       setMeses([]);
       setAberto(true);
@@ -118,14 +118,20 @@ export function useEnvioAoSecretario(clienteAberto: e.PastaDeCliente | null) {
     adicionar: (fs: File[]) => setArquivos(a => [...a, ...fs].slice(0, e.MAX_ARQUIVOS_POR_ENVIO)),
     tirarArquivo: (i: number) => setArquivos(a => a.filter((_, k) => k !== i)),
     maxArquivos: e.MAX_ARQUIVOS_POR_ENVIO,
-    modo, setModo,
-    clientes: clientes.filter(c => !clientesIds.includes(c.id)).map(c => ({ id: c.id, rotulo: c.nomePasta || c.nome })),
+    /** a busca do cliente (pelo código ou pelo nome), sem os já escolhidos */
+    achadasPara: (q: string) => e.buscarClientes(repo.mapa().clientes, q).filter(c => !clientesIds.includes(c.id)).slice(0, 50)
+      .map(c => ({ id: c.id, rotulo: c.nomePasta || c.nome })),
     clientesEscolhidos: escolhidos.map(c => ({ id: c.id, rotulo: c.nomePasta || c.nome })),
     adicionarCliente: (id: string) => { if (id) setClientesIds(l => (l.includes(id) ? l : [...l, id])); },
     tirarCliente: (id: string) => setClientesIds(l => l.filter(x => x !== id)),
-    meses: meses.map(m => ({ valor: m, rotulo: rotuloDoMes(m) })),
-    adicionarMes: (m: string) => setMeses(l => (l.includes(m) ? l : [...l, m].sort())),
-    tirarMes: (m: string) => setMeses(l => l.filter(x => x !== m)),
+    /** os meses marcados ("aaaa-mm") e o texto do botão: nenhum, o mês, ou quantos */
+    meses,
+    rotuloDosMeses: !meses.length ? 'Meses' : meses.length === 1 ? rotuloDoMes(meses[0]) : meses.length + ' meses',
+    dicaDosMeses: meses.map(rotuloDoMes).join(', '),
+    alternarMes: (m: string) => setMeses(l => (l.includes(m) ? l.filter(x => x !== m) : [...l, m].sort())),
+    limparMeses: () => setMeses([]),
+    /** sem cliente nem mês: o Claude descobre sozinho (o antigo "Arquivar 100% automático") */
+    automatico: !escolhidos.length && !meses.length,
     onde: e.ondeVaiNaAjuda(daAjuda, mesesDaAjuda, mesDaFila),
     podeEnviar: bons.length > 0 && !subindo,
     quantos: bons.length,
