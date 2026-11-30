@@ -69,6 +69,22 @@ export function semMudanca(g: Gravacao): boolean {
 
 /** Remonta a empresa a partir dos documentos lidos (arquivos na ordem de importação). */
 export function empresaDoBanco(nome: string, doc: Partial<DocEmpresaExtrator> | null, arquivos: ArquivoImportado[]): EmpresaExtrator {
-  const ordenados = [...arquivos].sort((a, b) => a.importadoEm.localeCompare(b.importadoEm) || a.id.localeCompare(b.id));
+  const ordenados = semCopiasIdenticas([...arquivos].sort((a, b) => a.importadoEm.localeCompare(b.importadoEm) || a.id.localeCompare(b.id)));
   return normalizarEmpresa({ nome, arquivos: ordenados, auditoria: doc?.auditoria || [], bancos: doc?.bancos, pedidos: doc?.pedidos });
+}
+
+/**
+ * Sem as cópias idênticas (30/11/2026, a 581: o mesmo "581 Razão 10507 2026-01 a 2026-10.xls" guardado duas vezes, com 1.985
+ * lançamentos cada, e as 1.726 pendências "Lançado duas vezes no razão: exclua um" sem nada lançado duas vezes): o arquivo do
+ * mesmo lado, banco e nome, com os mesmos lançamentos de um que veio antes, conta uma vez só. Fica o mais antigo.
+ */
+export function semCopiasIdenticas(arquivos: readonly ArquivoImportado[]): ArquivoImportado[] {
+  const vistos = new Set<string>();
+  return arquivos.filter(a => {
+    const chave = a.lado + '|' + (a.banco || '') + '|' + a.nome + '|' + a.lancamentos.length + '|'
+      + a.lancamentos.map(l => l.data + ';' + l.valor + ';' + l.historico).join('¦');
+    if (vistos.has(chave)) return false;
+    vistos.add(chave);
+    return true;
+  });
 }
