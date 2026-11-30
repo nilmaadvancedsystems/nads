@@ -29,3 +29,22 @@ describe('o pedido da DANFE', () => {
     expect(idDaDanfe(CHAVE)).toBe('danfe-' + CHAVE);
   });
 });
+
+describe('a DANFSe da nota de serviço (30/11/2026)', () => {
+  it('a chave da NFS-e: a empresa, o mês e o número (sem zeros à esquerda)', async () => {
+    const { chaveDaNfse, nfseDaChave, chaveDoDocumentoFiscal } = await import('./pedidoDeDanfe');
+    expect(chaveDaNfse(481, '2026-10', '000087')).toBe('NFSE-481-2026-10-87');
+    expect(chaveDaNfse(481, '2026-13', '87')).toBe('');
+    expect(chaveDaNfse(null, '2026-10', '87')).toBe('');
+    expect(nfseDaChave('NFSE-481-2026-10-87')).toEqual({ codigo: 481, competencia: '2026-10', numero: '87' });
+    expect(nfseDaChave('NFSE-481-2026-10-')).toBeNull();
+    expect(chaveDoDocumentoFiscal('NFSE-481-2026-10-87')).toBe('NFSE-481-2026-10-87');
+    expect(chaveDoDocumentoFiscal('qualquer coisa')).toBe('');
+  });
+  it('o pedido leva a chave da NFS-e e o robô lê de volta', () => {
+    const p = pedidoDeDanfe('NFSE-481-2026-10-87');
+    expect(p?.texto).toBe('danfe:NFSE-481-2026-10-87');
+    expect(chaveDoPedidoDeDanfe(p)).toBe('NFSE-481-2026-10-87');
+    expect(idDaDanfe('NFSE-481-2026-10-87')).toBe('danfe-NFSE-481-2026-10-87');
+  });
+});

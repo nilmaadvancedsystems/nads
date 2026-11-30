@@ -14,9 +14,30 @@ export function chaveDeNota(chave: unknown): string {
   return c.length === 44 && (c.slice(20, 22) === '55' || c.slice(20, 22) === '65') ? c : '';
 }
 
+/**
+ * A nota de serviço (30/11/2026: "cade a opcao de ver danfe aqui no faturamento"): a NFS-e não tem a chave de 44 números;
+ * o pedido leva a empresa, o mês e o número ('NFSE-<código>-<AAAA-MM>-<número>'), e o robô acha o XML na pasta do mês e
+ * desenha a DANFSe (só a NFS-e nacional; a da prefeitura no padrão antigo não tem o desenho).
+ */
+export function chaveDaNfse(codigo: number | null | undefined, competencia: string, numero: string): string {
+  const n = String(numero ?? '').replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  return codigo != null && codigo > 0 && /^\d{4}-(0[1-9]|1[0-2])$/.test(competencia) && n && n.length <= 15 ? 'NFSE-' + codigo + '-' + competencia + '-' + n : '';
+}
+
+/** A empresa, o mês e o número de uma chave de NFS-e; null quando não é. */
+export function nfseDaChave(chave: unknown): { codigo: number; competencia: string; numero: string } | null {
+  const m = /^NFSE-(\d{1,6})-(\d{4}-(?:0[1-9]|1[0-2]))-(\d{1,15})$/.exec(String(chave ?? '').trim());
+  return m ? { codigo: Number(m[1]), competencia: m[2], numero: m[3] } : null;
+}
+
+/** A chave que serve para pedir o desenho: a da NF-e/NFC-e (44 números) ou a da NFS-e; '' quando não serve. */
+export function chaveDoDocumentoFiscal(chave: unknown): string {
+  return chaveDeNota(chave) || (nfseDaChave(chave) ? String(chave).trim() : '');
+}
+
 /** O pedido que o site manda (sem o token e a hora). */
 export function pedidoDeDanfe(chave: string): { tipo: 'documento'; titulo: string; texto: string } | null {
-  const c = chaveDeNota(chave);
+  const c = chaveDoDocumentoFiscal(chave);
   return c ? { tipo: 'documento', titulo: TITULO_DO_PEDIDO_DE_DANFE, texto: PREFIXO + c } : null;
 }
 
@@ -24,7 +45,7 @@ export function pedidoDeDanfe(chave: string): { tipo: 'documento'; titulo: strin
 export function chaveDoPedidoDeDanfe(p: { tipo?: unknown; titulo?: unknown; texto?: unknown } | null | undefined): string {
   if (!p || p.tipo !== 'documento' || p.titulo !== TITULO_DO_PEDIDO_DE_DANFE || typeof p.texto !== 'string') return '';
   const t = p.texto.trim();
-  return t.startsWith(PREFIXO) ? chaveDeNota(t.slice(PREFIXO.length)) : '';
+  return t.startsWith(PREFIXO) ? chaveDoDocumentoFiscal(t.slice(PREFIXO.length)) : '';
 }
 
 /** O id do documento da DANFE no espelho (documentos/{id}; os pedaços em {id}~{n}). */

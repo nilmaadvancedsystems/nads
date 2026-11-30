@@ -44,8 +44,8 @@ function RelatorioDoDia({ r, onCopiar, pegarDanfe }: { r: VistaDoRelatorio; onCo
                   <td className="cli-relatorio-danfe">
                     <span className="cli-fat-acoes" onClick={ev => ev.stopPropagation()}>
                       {n.temDanfe ? (
-                        <button type="button" className="btn btn-sm" disabled={!!vista.abrindo} aria-label={'Ver a DANFE da nota ' + n.numero} onClick={() => verDanfe(n.chave)}>
-                          <Icone nome="olho" width={14} height={14} />{vista.abrindo === n.chave ? 'Abrindo…' : 'DANFE'}
+                        <button type="button" className="btn btn-sm" disabled={!!vista.abrindo} aria-label={'Ver a ' + n.rotuloDanfe + ' da nota ' + n.numero} onClick={() => verDanfe(n.chave)}>
+                          <Icone nome="olho" width={14} height={14} />{vista.abrindo === n.chave ? 'Abrindo…' : n.rotuloDanfe}
                         </button>
                       ) : <span className="cli-fat-vaga" aria-hidden="true" />}
                       {n.chaveCurta ? (
@@ -60,7 +60,7 @@ function RelatorioDoDia({ r, onCopiar, pegarDanfe }: { r: VistaDoRelatorio; onCo
           </table>
         </div>
       )}
-      {vista.abrindo && <p className="hint cli-relatorio-espera">Pedindo a DANFE ao escritório… a primeira de cada mês pode levar um minuto.</p>}
+      {vista.abrindo && <p className="hint cli-relatorio-espera">Pedindo o PDF da nota ao escritório… o primeiro de cada mês pode levar um minuto.</p>}
       {vista.aberto && <JanelaDoArquivo arquivo={vista.aberto} onBaixar={vista.baixar} onFechar={vista.fechar} />}
     </div>
   );

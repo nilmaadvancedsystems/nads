@@ -42,7 +42,7 @@ const codigo = [
   'export { certidaoMunicipalDoTexto, certidaoFgtsDoTexto, certidaoEstadualDoTexto, certidaoTrabalhistaDoTexto, nomeDoPdfDaCertidao, certidoesParaPedir } from ' + caminho('packages/core/src/tarefas/certidoes/index.ts') + ';',
   'export { extratoDoPgdas, juntarExtrato, lerPgdasDaEmpresa, dentroDaJanelaDoEcac, esperaAteAJanela, ESPERA_ENTRE_PERFIS_MS } from ' + caminho('packages/core/src/tarefas/pgdas/index.ts') + ';',
   'export { erroDaLogo } from ' + caminho('packages/core/src/areaCliente/logo.ts') + ';',
-  'export { chaveDoPedidoDeDanfe, idDaDanfe, partesDaChave } from ' + caminho('packages/core/src/areaCliente/pedidoDeDanfe.ts') + ';',
+  'export { chaveDoPedidoDeDanfe, idDaDanfe, partesDaChave, nfseDaChave } from ' + caminho('packages/core/src/areaCliente/pedidoDeDanfe.ts') + ';',
   // os documentos antigos do RH sob pedido (ficha 37, 24/11/2026)
   'export { idDoPedidoDeDocumentoDp, mesComArquivoDp, MESES_COM_ARQUIVO_DP, MESES_NA_LISTA_DP, textoDoPdf, informeDaEmpresa, anoDoInforme } from ' + caminho('packages/core/src/areaCliente/documentoAntigo.ts') + ';',
   // os vencimentos da agenda do cliente com os feriados (17/11/2026, ficha E01 do plano do Acessórias): o robô faz a mesma
