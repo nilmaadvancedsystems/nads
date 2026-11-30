@@ -501,33 +501,51 @@ def exportar(h):
     pasta = os.path.dirname(DESTINO)
     antes = set(glob.glob(os.path.join(pasta, '*')))
     sv = None
-    limite = time.time() + 120
+    t0 = time.time()
+    limite = t0 + 120
+    gravou = None   # a "Configurações para salvar em excel" em que o Gravar já foi clicado
+    # uma espera só, que responde à janela que aparecer primeiro (30/11/2026, Vitor: "na parte de exportar esta com um grande
+    # delay"): antes, a Configurações tinha 8 s para aparecer; com o período inteiro o Contábil leva mais que isso para montar
+    # a consulta, o robô seguia esperando o Salvar por 30 s (que não vinha: a Configurações estava parada no Gravar) e só na
+    # volta seguinte clicava no Gravar — uns 40 s parados a cada balancete
     while time.time() < limite and not sv:
         b = BOTOES.get('exportar') or next((e for e in itens(h) if norm(nome(e)) == 'exportar' and tipo(e) in ('Button', 'MenuItem', 'SplitButton')), None)
-        BOTOES['exportar'] = None   # se não abriu, procura de novo na próxima volta
+        BOTOES['exportar'] = None   # se não abriu nada, procura de novo na próxima volta
         if not b:
             time.sleep(1)
             continue
         clicar(b, 'Exportar')
-        # a "Configurações para salvar em excel": Gravar, sem mexer em nada (como o Vitor fez)
-        cf = esperar(lambda: next((x for x in topo_do_fiscal() if win32gui.GetClassName(x) == 'TfrmConfiguraExibicaoSaldo'), None), 8, .2)
-        if cf:
-            # o Gravar pelo Windows (é um botão-janela): sem ler a tela pelo UI Automation
-            g = botao_win32(cf, 'Gravar', '&Gravar')
-            if g:
-                clique('Gravar')
-                x0, y0, x1, y1 = win32gui.GetWindowRect(g)
-                mouse.click(coords=((x0 + x1) // 2, (y0 + y1) // 2))
-            else:
-                gg = next((e for e in itens(cf) if tipo(e) == 'Button' and norm(nome(e)) == 'gravar'), None)
-                if not gg:
-                    falhar('não achei o Gravar das Configurações para salvar em excel')
-                clicar(gg, 'Gravar')
-        sv = esperar(salvar_como, 30, .2)
-        if not sv:
-            mensagem_na_frente('ao exportar')
+        clicou = time.time()
+        # até 45 s pelo que vier (o Contábil monta a consulta do período antes de mostrar a Configurações)
+        while time.time() - clicou < 45 and not sv:
+            sv = salvar_como()
+            if sv:
+                break
+            cf = next((x for x in topo_do_fiscal() if win32gui.GetClassName(x) == 'TfrmConfiguraExibicaoSaldo'), None)
+            if cf and cf != gravou:
+                diag('a Configurações para salvar em excel apareceu ' + str(round(time.time() - clicou, 1)) + ' s depois do Exportar')
+                # a "Configurações para salvar em excel": Gravar, sem mexer em nada (como o Vitor fez); pelo Windows (é um
+                # botão-janela), sem ler a tela pelo UI Automation
+                g = botao_win32(cf, 'Gravar', '&Gravar')
+                if g:
+                    clique('Gravar')
+                    x0, y0, x1, y1 = win32gui.GetWindowRect(g)
+                    mouse.click(coords=((x0 + x1) // 2, (y0 + y1) // 2))
+                else:
+                    gg = next((e for e in itens(cf) if tipo(e) == 'Button' and norm(nome(e)) == 'gravar'), None)
+                    if not gg:
+                        falhar('não achei o Gravar das Configurações para salvar em excel')
+                    clicar(gg, 'Gravar')
+                gravou = cf
+                clicou = time.time()   # a partir do Gravar, de novo até 45 s pelo Salvar
+                continue
+            # mensagem do Contábil só conta depois de 10 s sem a próxima janela (um aviso de "processando" passa sozinho)
+            if time.time() - clicou > 10:
+                mensagem_na_frente('ao exportar')
+            time.sleep(.15)
     if not sv:
         falhar('a janela Salvar não abriu depois do Exportar')
+    diag('a janela Salvar abriu ' + str(round(time.time() - t0, 1)) + ' s depois do Exportar')
     edits = []
 
     def ver(c, _):
@@ -567,6 +585,7 @@ def exportar(h):
                 break
     if not novo or os.path.getsize(novo) <= 0:
         falhar('a planilha não apareceu na pasta depois do Salvar')
+    diag('a planilha ficou pronta ' + str(round(time.time() - t0, 1)) + ' s depois do Exportar')
     return novo
 
 
