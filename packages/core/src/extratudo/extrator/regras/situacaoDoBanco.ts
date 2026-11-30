@@ -9,7 +9,7 @@
 // tira da conta — o saldo final confere ignorando o cheque especial.
 import { normalizarTexto } from '../../../formatos';
 import type { EmpresaExtrator, LancamentoDoArquivo, LinhaConferencia } from '../tipos';
-import { arquivosDoBanco, soAPontaDoMes } from './bancos';
+import { arquivosDoBanco, bancoDoArquivo, soAPontaDoMes } from './bancos';
 import { conferir } from './conferencia';
 import { movimentoDoExtrato } from './movimento';
 
@@ -82,18 +82,56 @@ export function ehAjusteDeExerciciosAnteriores(historico: string): boolean {
   return /\bajustes? (?:de |do |dos )?exercicios? anterior(?:es)?\b/.test(normalizarTexto(historico));
 }
 
+const lancamentosDoMes = (e: EmpresaExtrator, banco: string, primeiro: string, lado: 'banco' | 'sistema', mes: string): LancamentoDoArquivo[] =>
+  arquivosDoBanco(e, banco, primeiro, lado, mes).flatMap(a =>
+    a.lancamentos.flatMap((l, i) => (l.data.startsWith(mes) ? [{ ...l, id: a.id + ':' + i, idArquivo: a.id, lado }] : [])));
+
+const mesSeguinte = (mes: string) => { const [a, m] = mes.split('-').map(Number); return m === 12 ? (a + 1) + '-01' : a + '-' + String(m + 1).padStart(2, '0'); };
+
+/**
+ * O mês em que o extrato é só a ponta de um PDF de antes, mas o saldo fecha (Vitor, 30/11/2026, na 581: "leva em consideração o
+ * saldo" — o PDF "01/10/2025 até 03/03/2026" foi tirado em 03/03 às 09:33 e não há outro de março): o saldo do banco no fim do
+ * mês anterior, mais o razão do mês, dá no centavo o saldo anterior do extrato que começa no mês seguinte. Aí o mês conta: lançamento
+ * por lançamento até onde o PDF vai (no último dia dele, o que só o razão tem não conta: o PDF é de uma hora daquele dia) e, dali em
+ * diante, pelo saldo. Devolve o último dia do PDF no mês; null = não é só a ponta, ou o saldo não fecha (falta o extrato do mês).
+ */
+export function pontaFechadaPeloSaldo(e: EmpresaExtrator, banco: string, primeiro: string, mes: string): string | null {
+  const extratos = arquivosDoBanco(e, banco, primeiro, 'banco', mes);
+  if (!soAPontaDoMes(extratos, arquivosDoBanco(e, banco, primeiro, 'sistema', mes), mes)) return null;
+  const extrato = lancamentosDoMes(e, banco, primeiro, 'banco', mes), razao = lancamentosDoMes(e, banco, primeiro, 'sistema', mes);
+  if (!extrato.length || !razao.length) return null;
+  const ate = extrato.reduce((m, l) => (l.data > m ? l.data : m), '');
+  // o saldo no fim do mês: o saldo anterior do extrato que começa no mês seguinte
+  const seguinte = mesSeguinte(mes);
+  const depois = e.arquivos.find(a => a.lado === 'banco' && bancoDoArquivo(a, primeiro) === banco && typeof a.saldoAnterior === 'number'
+    && a.lancamentos.length > 0 && a.lancamentos.reduce((m, l) => (l.data < m ? l.data : m), '9999').startsWith(seguinte));
+  if (!depois || typeof depois.saldoAnterior !== 'number') return null;
+  // o saldo no fim do mês anterior, pela corrente dos extratos (sem o saldo que abre a conta, não dá para saber)
+  const mov = movimentoDoExtrato(e, banco, primeiro, mes);
+  if (mov.abertura == null) return null;
+  // o razão no sentido do banco (o da conciliação do Alterdata vem ao contrário: a conferência dos dias do PDF diz)
+  const { sistemaInvertido } = conferir(extrato, razao.filter(l => l.data <= ate));
+  const doRazao = razao.reduce((t, l) => t + l.valor, 0) * (sistemaInvertido ? -1 : 1);
+  return Math.round(mov.saldoAnterior + doRazao - depois.saldoAnterior) === 0 ? ate : null;
+}
+
 /** A conferência do banco no período: mês a mês, extrato × razão, tirando o cheque especial do razão. */
 export function conferenciaDoBanco(e: EmpresaExtrator, banco: string, primeiro: string, meses: readonly string[], semMovimento: readonly string[] = []): ConferenciaDoBanco {
   const comMovimento = meses.filter(m => !semMovimento.includes(m)).slice().sort();
-  const doMes = (lado: 'banco' | 'sistema', mes: string): LancamentoDoArquivo[] =>
-    arquivosDoBanco(e, banco, primeiro, lado, mes).flatMap(a =>
-      a.lancamentos.flatMap((l, i) => (l.data.startsWith(mes) ? [{ ...l, id: a.id + ':' + i, idArquivo: a.id, lado }] : [])));
+  const doMes = (lado: 'banco' | 'sistema', mes: string) => lancamentosDoMes(e, banco, primeiro, lado, mes);
   let completo = comMovimento.length > 0;
   const porMes: { mes: string; linhas: LinhaConferencia[] }[] = [];
   for (const mes of comMovimento) {
     const extrato = doMes('banco', mes), razao = doMes('sistema', mes);
-    // (só a ponta de um PDF de antes é falta de extrato, e não o mês inteiro "apenas no razão")
-    if (!extrato.length || !razao.length || soAPontaDoMes(arquivosDoBanco(e, banco, primeiro, 'banco', mes), arquivosDoBanco(e, banco, primeiro, 'sistema', mes), mes)) { completo = false; continue; }
+    if (!extrato.length || !razao.length) { completo = false; continue; }
+    // só a ponta de um PDF de antes é falta de extrato, e não o mês inteiro "apenas no razão" — a não ser que o saldo feche
+    // (30/11/2026): aí confere até o último dia do PDF, e o resto vai pelo saldo
+    if (soAPontaDoMes(arquivosDoBanco(e, banco, primeiro, 'banco', mes), arquivosDoBanco(e, banco, primeiro, 'sistema', mes), mes)) {
+      const ate = pontaFechadaPeloSaldo(e, banco, primeiro, mes);
+      if (!ate) { completo = false; continue; }
+      porMes.push({ mes, linhas: conferir(extrato, razao.filter(l => l.data <= ate)).linhas.filter(l => l.situacao !== 'ok' && !(l.situacao === 'amais' && l.data === ate)) });
+      continue;
+    }
     porMes.push({ mes, linhas: conferir(extrato, razao).linhas.filter(l => l.situacao !== 'ok') });
   }
   const negativos = completo ? diasNegativos(e, banco, primeiro, comMovimento) : [];

@@ -530,8 +530,10 @@ export function useImportacao() {
         const razao = lado('sistema');
         return {
           mes, rotulo: tarefas.rotuloNumericoCompetencia(mes),
-          // só a ponta de um PDF de antes não é o extrato do mês: a célula pede o arquivo dele
-          extrato: extrato.qtdArquivos > 0 && !x.soAPontaDoMes(arquivosDe(banco, 'banco', mes), arquivosDe(banco, 'sistema', mes), mes), razao: razao.qtdArquivos > 0, ladoExtrato: extrato, ladoRazao: razao,
+          // só a ponta de um PDF de antes não é o extrato do mês: a célula pede o arquivo dele — a não ser que o saldo feche com o
+          // extrato do mês seguinte (30/11/2026, Vitor: "leva em consideração o saldo")
+          extrato: extrato.qtdArquivos > 0 && (!x.soAPontaDoMes(arquivosDe(banco, 'banco', mes), arquivosDe(banco, 'sistema', mes), mes)
+            || !!x.pontaFechadaPeloSaldo(s.empresa, banco, primeiro, mes)), razao: razao.qtdArquivos > 0, ladoExtrato: extrato, ladoRazao: razao,
           semMovimento: (semMovimentoPorMes[mes] || []).includes(banco),
         };
       }),

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ArquivoImportado, EmpresaExtrator, Lancamento } from '../tipos';
-import { chequeDaViradaDoAno, diasNegativos, situacaoDoBancoNoPeriodo } from './situacaoDoBanco';
+import { chequeDaViradaDoAno, diasNegativos, pontaFechadaPeloSaldo, situacaoDoBancoNoPeriodo } from './situacaoDoBanco';
 import { soAPontaDoMes } from './bancos';
+import { movimentoDoExtrato } from './movimento';
 
 const arq = (id: string, lado: 'banco' | 'sistema', lancamentos: Lancamento[], saldoAnterior?: number): ArquivoImportado =>
   ({ id, lado, nome: id, importadoEm: '2026-10-01T12:00:00Z', modo: 'primeira', lancamentos, ...(saldoAnterior != null ? { saldoAnterior } : {}) });
@@ -107,5 +108,55 @@ describe('o mês em que o extrato é só a ponta de um PDF de antes (10/11/2026)
     expect(soAPontaDoMes([ponta], [{ lancamentos: [L('2026-03-03', 200, 'B')] }], '2026-03')).toBe(false);
     expect(soAPontaDoMes([ponta, { lancamentos: [L('2026-03-02', 10, 'X'), L('2026-03-31', 20, 'Y')] }], [], '2026-03')).toBe(false);
     expect(soAPontaDoMes([{ lancamentos: [L('2026-02-20', 100, 'A'), L('2026-03-28', 200, 'B')] }], [], '2026-03')).toBe(false);
+  });
+});
+
+describe('a ponta de um PDF de antes, com o saldo fechando no mês seguinte (30/11/2026, a 581: "leva em consideração o saldo")', () => {
+  // saldo anterior 100,00; fevereiro entra 50,00 (fim de fevereiro 150,00); o PDF vai até 02/03 (sai 20,00) e foi tirado naquela
+  // manhã: março continua só no razão (03/03 e 20/03, saem mais 30,00). Abril abre com 100,00
+  const PDF = arq('pdf', 'banco', [L('2026-02-10', 5000, 'PIX RECEBIDO'), L('2026-03-02', -2000, 'BOLETO PAGO'), L('2026-03-03', 0, 'REND')].filter(l => l.valor), 10000);
+  const RAZAO_MARCO = [L('2026-03-02', -2000, 'Fornecedor'), L('2026-03-03', -1000, 'Tarifa'), L('2026-03-20', -2000, 'Fornecedor')];
+  const razao = (marco: Lancamento[]) => arq('r', 'sistema', [L('2026-02-10', 5000, 'Cliente'), ...marco]);
+  const abril = (saldo: number) => arq('abr', 'banco', [L('2026-04-01', 700, 'PIX RECEBIDO')], saldo);
+  const MESES = ['2026-02', '2026-03', '2026-04'];
+  const ABRIL_RAZAO = arq('ra', 'sistema', [L('2026-04-01', 700, 'Cliente')]);
+
+  it('o saldo fecha: março conta (até o dia do PDF lançamento por lançamento, o resto pelo saldo) e o banco fica Ok', () => {
+    const e = emp([PDF, razao(RAZAO_MARCO), abril(10000), ABRIL_RAZAO]);
+    expect(pontaFechadaPeloSaldo(e, 'b', 'b', '2026-03')).toBe('2026-03-02');
+    expect(situacaoDoBancoNoPeriodo(e, 'b', 'b', MESES).tipo).toBe('ok');
+  });
+  it('o saldo não fecha (falta lançamento no razão): continua faltando o extrato de março', () => {
+    const e = emp([PDF, razao(RAZAO_MARCO.slice(0, 2)), abril(10000), ABRIL_RAZAO]);
+    expect(pontaFechadaPeloSaldo(e, 'b', 'b', '2026-03')).toBeNull();
+    expect(situacaoDoBancoNoPeriodo(e, 'b', 'b', MESES).tipo).toBe('pendente');
+  });
+  it('sem o extrato do mês seguinte com o saldo anterior: não dá para fechar', () => {
+    const e = emp([PDF, razao(RAZAO_MARCO), arq('abr', 'banco', [L('2026-04-01', 700, 'PIX RECEBIDO')]), ABRIL_RAZAO]);
+    expect(pontaFechadaPeloSaldo(e, 'b', 'b', '2026-03')).toBeNull();
+  });
+  it('nos dias do PDF, o que falta no razão continua pendência', () => {
+    const e = emp([PDF, razao([L('2026-03-03', -1000, 'Tarifa'), L('2026-03-20', -4000, 'Fornecedor')]), abril(10000), ABRIL_RAZAO]);
+    expect(pontaFechadaPeloSaldo(e, 'b', 'b', '2026-03')).toBe('2026-03-02');
+    expect(situacaoDoBancoNoPeriodo(e, 'b', 'b', MESES).tipo).toBe('pendente');
+  });
+});
+
+describe('o saldo do dia depois do buraco da ponta (30/11/2026, a 581)', () => {
+  it('o extrato do mês seguinte traz o saldo do banco: os dias dali em diante vão por ele (sem negativo que o banco não teve)', () => {
+    // o PDF de antes: abre com 100,00, vai até 02/03 (fecha 130,00); o de abril abre com 50,00 (março teve −80,00 que nenhum extrato traz)
+    const e = emp([
+      arq('pdf', 'banco', [L('2026-02-10', 5000, 'PIX'), L('2026-03-02', -2000, 'BOLETO')], 10000),
+      arq('abr', 'banco', [L('2026-04-01', -4000, 'BOLETO')], 5000),
+    ]);
+    expect(movimentoDoExtrato(e, 'b', 'b', '2026-04').linhas.map(l => l.saldo)).toEqual([1000]);
+    expect(diasNegativos(e, 'b', 'b', ['2026-04'])).toEqual([]);
+  });
+  it('sem buraco (o mês anterior tem o extrato inteiro), a soma segue como sempre', () => {
+    const e = emp([
+      arq('mar', 'banco', [L('2026-03-02', -2000, 'BOLETO'), L('2026-03-30', 1000, 'PIX')], 10000),
+      arq('abr', 'banco', [L('2026-04-01', -4000, 'BOLETO')], 5000),
+    ]);
+    expect(movimentoDoExtrato(e, 'b', 'b', '2026-04').linhas.map(l => l.saldo)).toEqual([5000]);
   });
 });
