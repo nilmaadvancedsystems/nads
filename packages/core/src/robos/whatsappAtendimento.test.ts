@@ -701,7 +701,8 @@ describe('avisar a equipe (30/11/2026)', () => {
   });
   it('as instruções pedem a lista e proíbem prometer a equipe', () => {
     expect(INSTRUCOES_DO_ESCRITOR).toContain('"equipe": []');
-    expect(INSTRUCOES_DO_ESCRITOR).toContain('NÃO escreva que a equipe vai verificar');
+    expect(INSTRUCOES_DO_ESCRITOR).toContain('NUNCA fale da equipe nem do escritório');
+    expect(INSTRUCOES_DO_ESCRITOR).toContain('não diga que registrou, anotou, encaminhou ou passou o pedido');
   });
   it('o aviso ao cliente leva a lista e o WhatsApp do escritório', () => {
     const a = avisoDaEquipeAoCliente(['certidões da empresa', 'INSS de novembro que veio alto']);
