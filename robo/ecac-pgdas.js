@@ -232,6 +232,11 @@ function criarPortalNoChrome(log) {
   };
   // logado de verdade: a página interna do e-CAC (/ecac) com o cabeçalho de quem entrou. 27/11/2026: a página de LOGIN tem a
   // palavra "procurador" no texto, e o robô achou que já estava dentro
+  // 30/11/2026: nas 3 primeiras noites o desafio do hCaptcha estava na tela (o quadro challenge), mas o temCaptcha não o
+  // via (tamanho/visibilidade), e o robô dava 'login' (próxima noite) em vez de 'captcha' (a pessoa às 7h). Agora: se depois
+  // do clique no gov.br a página continua no login da Receita com o quadro do desafio, é o desafio.
+  const presoNoDesafio = async () => /cav\.receita\.fazenda\.gov\.br\/autenticacao/i.test(page.url())
+    && (await page.evaluate(() => !!document.querySelector('iframe[src*="hcaptcha"][src*="challenge"], iframe[src*="recaptcha"][src*="bframe"]')).catch(() => false));
   const logado = async () => /cav\.receita\.fazenda\.gov\.br\/ecac/i.test(page.url()) && !/autenticacao/i.test(page.url())
     && /Alterar perfil de acesso|Sair com seguran/i.test(await textoDaPagina());
   const resumoDaTela = async () => ({ em: new Date().toISOString(), texto: (page.url() + ' · ' + String(await textoDaPagina()).replace(/\s+/g, ' ')).slice(0, 300) });
@@ -309,10 +314,10 @@ function criarPortalNoChrome(log) {
         if (!clicouImagem) await clicarTexto(/Entrar com gov\.?br|Acesso gov\.?br/);
         await dormirPadrao(5000);
       }
-      const ate = Date.now() + 90000;
+      const ate = Date.now() + 90000, desafioDepois = Date.now() + 20000;
       let clicouCert = false;
       while (Date.now() < ate) {
-        if (await temCaptcha()) {
+        if ((await temCaptcha()) || (Date.now() > desafioDepois && (await presoNoDesafio()))) {
           // de manhã, com a pessoa: a tela ao vivo; de madrugada: para (fica para as 7h)
           if (!opcoes.pessoa) return 'captcha';
           return (await this.esperarPessoa(opcoes.pessoa)) ? '' : 'captcha';
@@ -321,7 +326,7 @@ function criarPortalNoChrome(log) {
         if (/acesso\.gov\.br/.test(page.url()) && !clicouCert) clicouCert = await clicarTexto(/Seu certificado digital/);
         await dormirPadrao(2000);
       }
-      return (await temCaptcha()) ? 'captcha' : 'login';
+      return ((await temCaptcha()) || (await presoNoDesafio())) ? 'captcha' : 'login';
     },
     async trocarPerfil(cnpj) {
       await page.goto(PORTAL.ecac, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
@@ -464,7 +469,9 @@ function planoDaNoite({ empresas, resumos, naFila, competencia, limite = LOTE_PO
  * O lote automático pode começar? Só depois que o caminho do portal funcionou (um extrato gravado, ou um ensaio que achou o
  * mês) e não se a noite anterior só deu erro (o portal mudou: alguém precisa olhar antes de pedir mais). '' = pode.
  */
-function motivoParaNaoPedir({ temResumo, ensaioAchou, ontem }) {
+function motivoParaNaoPedir({ temResumo, ensaioAchou, ontem, parados = 0 }) {
+  // 30/11/2026: o e-CAC travou no login 3 noites e o lote empilhou 61 pedidos parados; sem lote novo enquanto o de antes espera
+  if (parados >= LOTE_POR_NOITE) return parados + ' pedido(s) ainda esperando na fila; o lote novo sai quando eles andarem';
   if (!temResumo && !ensaioAchou) return 'o caminho do portal ainda não foi provado (falta um ensaio que ache o mês ou um extrato baixado)';
   if (ontem && ontem.total >= 3 && ontem.prontos === 0 && ontem.erros >= Math.ceil(ontem.total / 2)) return 'o lote da noite anterior só deu erro (' + ontem.erros + ' de ' + ontem.total + '); confira o portal com um ensaio';
   return '';
@@ -551,7 +558,7 @@ function iniciarPgdas(db, log) {
       const ensaioAchou = ensaios.docs.some(d => { const x = d.data() || {}; return x.status === 'pronto' && x.resultado && x.resultado.achouOMes === true; });
       const ontemSnap = await db.collection(COLECAO).where('lote', '==', noiteDe(agora - 86400000)).get();
       const ontem = ontemSnap.empty ? null : { total: ontemSnap.size, prontos: ontemSnap.docs.filter(d => d.get('status') === 'pronto').length, erros: ontemSnap.docs.filter(d => d.get('status') === 'erro').length };
-      const motivo = motivoParaNaoPedir({ temResumo: resumos.size > 0, ensaioAchou, ontem });
+      const motivo = motivoParaNaoPedir({ temResumo: resumos.size > 0, ensaioAchou, ontem, parados: fila.length });
       if (motivo) { loteFeitoEm = noite; log('PGDAS: sem lote esta noite -', motivo); painel.atividade(ROBO, 'Sem o lote do PGDAS-D esta noite', motivo); return; }
       // as empresas ativas e o regime que vale (o cadastro do nads e, sem ele, o do Entregas; a mesma regra da Área do Cliente)
       const R = require('./area-cliente-regras');

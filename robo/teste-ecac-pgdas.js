@@ -242,6 +242,8 @@ function contexto(pedidos, portal, extra = {}) {
   verdade('o lote não começa antes do caminho do portal ser provado', /não foi provado/.test(R.motivoParaNaoPedir({ temResumo: false, ensaioAchou: false, ontem: null })));
   igual('o lote começa depois de um ensaio que achou o mês', R.motivoParaNaoPedir({ temResumo: false, ensaioAchou: true, ontem: null }), '');
   verdade('o lote para se a noite anterior só deu erro', /só deu erro/.test(R.motivoParaNaoPedir({ temResumo: true, ensaioAchou: true, ontem: { total: 20, prontos: 0, erros: 18 } })));
+  verdade('sem lote novo com 20 pedidos parados na fila', /esperando na fila/.test(R.motivoParaNaoPedir({ temResumo: true, ensaioAchou: true, ontem: null, parados: 20 })));
+  igual('o lote sai com poucos parados', R.motivoParaNaoPedir({ temResumo: true, ensaioAchou: true, ontem: null, parados: 3 }), '');
   igual('o lote segue se a noite anterior teve algum pronto', R.motivoParaNaoPedir({ temResumo: true, ensaioAchou: true, ontem: { total: 20, prontos: 5, erros: 15 } }), '');
 
   // ---------- o robô na Central dos robôs ----------

@@ -16,7 +16,7 @@ function igual(nome, obtido, esperado) {
 }
 const verdade = (nome, v) => igual(nome, !!v, true);
 
-const CNPJ = '99888777000166';
+const CNPJ = '99888777000100';
 const certidao = (cnpj = '99.888.777/0001-66') => 'PREFEITURA MUNICIPAL DE TAIOBEIRAS SECRETARIA DA FAZENDA CERTIDÃO NEGATIVA DE DÉBITOS Nº 1234/2026 '
   + 'Certifico, para os devido fins que: PADARIA FICTICIA LTDA CPF/CNPJ: ' + cnpj + ' não existe nesta repartição qualquer dívida '
   + 'Chave de Validação WEB: ab12cd34 Prefeitura Municipal de Taiobeiras, sexta-feira, 27 de novembro de 2026 VALIDADE: 90 dias';
@@ -182,6 +182,38 @@ function contexto(pedidos, emitir) {
   }
   igual('o pedido da central sai no formato do robô', R.motivoDoPedidoRuim(central.PEDIDOS_POR_CLIENTE['certidoes:municipal'].modelo({ codigo: '9001', nome: 'X', documento: CNPJ }, {})), '');
   verdade('a fila do painel é a do catálogo', painel.FILAS.pc.some(f => f.id === 'certidoes' && f.colecao === R.COLECAO));
+
+  // 30/11/2026: o CNPJ com o dígito errado, as respostas da Caixa que não são o CRF e o impedimento do FGTS
+  verdade('o CNPJ fictício dos testes é válido', R.cnpjValido(CNPJ));
+  verdade('o CNPJ com o dígito errado não vai para o portal', /dígito errado/.test(R.motivoDoPedidoRuim(base({ cnpj: '99888777000101' }))));
+  verdade('Caixa: "tentar mais tarde" é resposta, sem repetir no dia', (r => r && r.final && /tentar mais tarde/.test(r.erro))(R.respostaDoCrf('Inscrição: 99.888.777/0001-00 Não foi possível verificar a regularidade junto à CAIXA. Solicitamos tentar mais tarde.')));
+  verdade('Caixa: o CNPJ recusado', (r => r && r.final && /recusou o CNPJ/.test(r.erro))(R.respostaDoCrf('Inscrição: informar o CNPJ correto Consulta Regularidade do Empregador')));
+  igual('Caixa: o resultado regular não é resposta de erro', R.respostaDoCrf('A empresa abaixo identificada está REGULAR perante o FGTS. Certificado de Regularidade do FGTS - CRF'), null);
+  const imp = R.respostaDoCrf('A empresa abaixo identificada está REGULAR na PGFN. Constam impedimentos na CAIXA para a comprovação da regularidade do empregador no FGTS. Para mais informações, clique aqui');
+  verdade('Caixa: o impedimento vem separado', imp && imp.final && /^Constam impedimentos na CAIXA/.test(imp.impedimento));
+  {
+    const it = pedido('f1', base({ orgao: 'fgts' }));
+    const ctx = contexto([it], async () => imp);
+    const avisos = [];
+    ctx.o.avisarImpedimento = async (p, texto) => { avisos.push([p.codigo, texto.slice(0, 20)]); };
+    await R.atenderPedidos(ctx.o);
+    igual('impedimento: erro final no pedido', it.ref.estado.status, 'erro');
+    igual('impedimento: um aviso', avisos, [[9001, 'Constam impedimentos']]);
+    verdade('impedimento: no resumo da empresa', /^Constam impedimentos/.test(((ctx.resumos.get(9001) || {}).fgtsImpedimento || {}).texto || ''));
+  }
+
+  verdade('prefeitura: o POSITIVO é débito no município', (r => r && r.final && r.impedimento && /débito/.test(r.erro))(R.respostaDaPrefeitura('03 - DADOS PARA EMISSÃO CNPJ O retorno das validações para modelo de documento selecionado foi POSITIVO. Verifique se o contribuinte atende as configurações.')));
+  igual('prefeitura: a tela comum não é débito', R.respostaDaPrefeitura('03 - DADOS PARA EMISSÃO CNPJ Imprimir'), null);
+  {
+    const it = pedido('m1', base());
+    const ctx = contexto([it], async () => R.respostaDaPrefeitura('O retorno das validações para modelo de documento selecionado foi POSITIVO.'));
+    await R.atenderPedidos(ctx.o);
+    igual('débito na prefeitura: erro final, sem tentar de novo', [it.ref.estado.status, it.ref.estado.tentativas], ['erro', 1]);
+    verdade('débito na prefeitura: no resumo da empresa', /POSITIVO/.test(((ctx.resumos.get(9001) || {}).municipalImpedimento || {}).texto || ''));
+  }
+
+  verdade('CDT: o aviso de pendência é a pendência de verdade', (r => r.final && /SEF-MG/.test(r.impedimento))(R.respostaDaCdt(['Contribuinte possui pendências. Não é possível emitir a certidão.'], 'menu')));
+  verdade('CDT: sem aviso, erro comum (tenta de novo)', (r => !r.final && /sem aviso/.test(r.erro))(R.respostaDaCdt([], 'menu')));
 
   console.log((falhas ? falhas + ' de ' + total + ' FALHARAM' : 'ok: ' + total + ' testes do robô das certidões'));
   process.exit(falhas ? 1 : 0);
