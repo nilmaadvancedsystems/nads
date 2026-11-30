@@ -48,7 +48,8 @@ try {
     pausar: async () => { const p = pararIA; pararIA = null; if (p) await p(); },
     retomar: async () => { if (!pararIA) pararIA = require('./atendente-claude').iniciarAtendenteClaude({ db, log }); },
   });
-  central.iniciarCentral({ db, maquina: 'escritorio', log });
+  // atualizar e reiniciar pela Central (30/11/2026, ganchos-do-escritorio.js): git pull e o laço liga de novo
+  central.iniciarCentral({ db, maquina: 'escritorio', log, ganchos: require('./ganchos-do-escritorio').criarGanchosDoEscritorio({ log }) });
 } catch (err) { log('central dos robôs não ligou:', err.message); }
 log('ligado: FGTS' + (process.env.ALTERDATA_NO_PC === '1' ? ', Alterdata' : '') + ', atendente de IA e suporte');
 
