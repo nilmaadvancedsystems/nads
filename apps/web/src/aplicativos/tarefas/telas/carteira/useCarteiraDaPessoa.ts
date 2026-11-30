@@ -2,7 +2,7 @@
 // ele). A lógica de conta é do core (carteira); aqui fica o estado da tela e as ações com o aviso de erro.
 import { carteira, empresas, formatos, tarefas as tf, usuarios, type financeiro } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Decisao } from '../../dados/carteira';
 import { empresasNovas } from '../../dados/fonte';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
@@ -166,8 +166,18 @@ export function useJanelaDaComissao(comissao: carteira.Comissao | null, fechar: 
   const pctDigitado = diretor && pctDoDiretor.trim() ? Number(pctDoDiretor.replace(',', '.')) : NaN;
   const percentual = travada ? comissao!.percentual ?? 0 : oculta ? 0 : Number.isFinite(pctDigitado) ? Math.min(100, Math.max(0, pctDigitado)) : carteira.percentualDoServico(servicos.lista, servico);
   const qtd = comQuantidade ? Math.min(carteira.QUANTIDADE_MAXIMA, Math.max(1, parseInt(quantidade, 10) || 1)) : 1;
-  // com o valor do Financeiro, a pessoa não digita (a já decidida fica com o que foi gravado)
-  const valorFixo = comQuantidade && !travada ? carteira.valorDoServico(servicos.lista, servico) : 0;
+  // com o valor do Financeiro, a pessoa não digita (a já decidida fica com o que foi gravado); o Diretor e o Dono digitam o que
+  // quiserem, com o do Financeiro já no campo (Vitor, 30/11/2026: "Coloca pro diretor definir o valor tbm, que nao fique bloqueado
+  // pelo financeiro"; a novidade 'comissao-valor-do-diretor')
+  const valorDoDiretor = useNovidade('comissao-valor-do-diretor') && diretor;
+  const valorDoFinanceiro = comQuantidade && !travada ? carteira.valorDoServico(servicos.lista, servico) : 0;
+  const valorFixo = valorDoDiretor ? 0 : valorDoFinanceiro;
+  const servicoAnterior = useRef(servico);
+  useEffect(() => {
+    if (servicoAnterior.current === servico) return;
+    servicoAnterior.current = servico;
+    if (valorDoDiretor && valorDoFinanceiro > 0) setValorServico(valorNoCampo(valorDoFinanceiro));
+  }, [servico, valorDoDiretor, valorDoFinanceiro]);
   const unidade = valorFixo > 0 ? valorFixo : valorDigitado(valorServico);
   const vs = Math.round(unidade * qtd * 100) / 100;
   const cliente = avulso ? nomeAvulso : clientes.find(c => c.codigo === clienteCodigo)?.nome ?? comissao?.cliente ?? '';

@@ -42,6 +42,9 @@ export const NOVIDADES = {
   /** o valor de cada serviço comissionado, definido pelo Financeiro, e a quantidade na comissão (23/11/2026: "O valor que nao foi
    *  inputado no financeiro, o usuario coloca manual, mas deixa configurado no financeiro"; "Adiciona quantidade tambem") */
   'comissao-quantidade': { desde: '23/11/2026', aprovada: true },
+  /** o Diretor e o Dono digitam o valor do serviço na comissão, mesmo com o do Financeiro, que vem já no campo (30/11/2026: "Coloca
+   *  pro diretor definir o valor tbm, que nao fique bloqueado pelo financeiro, ele pode colocar o valor que quiser") */
+  'comissao-valor-do-diretor': { desde: '30/11/2026', aprovada: false },
   /** a Entrega na tarefa nova delegada ao office boy (16/11/2026: "quando for delegado para o officeboy, a opcao 'entrega' que vai
    *  jogar direto no modulo de entregas"): marcada, nenhuma tarefa é criada; o pedido vai para Entregas › Solicitações */
   'entrega-do-office-boy': { desde: '16/11/2026', aprovada: false },
