@@ -297,11 +297,20 @@ const mimeDe = nome => MIME[(String(nome).match(/\.([a-z0-9]{2,5})$/i) || [, '']
 // O cliente do Entregas (ativo, pelo código) e para quem vai: o e-mail do Cadastro do nads manda (28/10/2026: "quando eu
 // altero no cadastro da empresa o gmail não altera lá no envios"), como o regime; o do Entregas só quando o nads não tem.
 // ativos: o snapshot dos clientes ativos (clientes-cache). Também o lote do DP (lote-dp.js).
+// o nome da empresa no Cadastro do nads: a razão social trocada no nads, senão o nome de sempre
+function clienteDoNads(c) {
+  const trocada = c && c.razaoSocial && typeof c.razaoSocial.atual === 'string' ? c.razaoSocial.atual.trim() : '';
+  return trocada || String((c && c.nome) || '').trim();
+}
+
 async function destinatarios(db, codigo, ativos) {
   let cliente = null;
   ativos.forEach(d => { if (!cliente && String(d.data().codigoOrigem || '').trim() === String(codigo)) cliente = d.data(); });
-  if (!cliente) throw new Error('o cliente ' + codigo + ' não está no cadastro (ou está inativo)');
   const doNads = (await db.collection('cadastro').where('codigo', '==', Number(codigo)).limit(2).get()).docs.map(d => d.data());
+  // fora da lista de clientes ativos do Entregas, mas no Cadastro do nads (30/11/2026: a carta da Aurora, 394 e 395, "não
+  // está no cadastro" enquanto a tela das Cartas, que lê o Cadastro do nads, mostrava a empresa com e-mail): vale o nads
+  if (!cliente && doNads.length === 1) cliente = { nome: clienteDoNads(doNads[0]), codigoOrigem: String(codigo) };
+  if (!cliente) throw new Error('o cliente ' + codigo + ' não está no cadastro (ou está inativo)');
   const para = paraQuem(doNads, cliente);
   if (!para.length) throw new Error('o cliente não tem e-mail no cadastro');
   return { cliente, para };
