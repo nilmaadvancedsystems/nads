@@ -4,3 +4,4 @@ export * from './ajustes';
 export * from './robosDePc';
 export * from './whatsapp';
 export * from './whatsappAtendimento';
+export * from './whatsappVariar';

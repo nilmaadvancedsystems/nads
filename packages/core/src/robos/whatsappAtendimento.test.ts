@@ -10,6 +10,7 @@ import {
   pedidoDeChamadoDoWhatsapp, perguntaDaAvaliacao, notaDaAvaliacao, obrigadoPelaNota, contarNoDia, textoDoResumo, CONTAGEM_VAZIA, GRUPOS_DAS_CHAVES, CURTO_DA_CHAVE, CHAVES_DO_WHATSAPP, PAI_DA_CHAVE, chaveAparece, nivelDaChave,
   type EmpresaDoAtendimento,
 } from './whatsappAtendimento';
+import { pausaDoLote, tempoDigitando, escolhaPor, assinaturaDaMensagem } from './whatsappVariar';
 
 const AGORA = Date.parse('2026-11-27T15:00:00.000Z');
 const PADARIA: EmpresaDoAtendimento = { codigo: '123', nome: 'Padaria Boa', clienteId: 'c1' };
@@ -54,16 +55,19 @@ describe('o número e a trava', () => {
 describe('as mensagens', () => {
   it('guias: com o menu ligado, ensina a pedir; sem ele, avisa que não lê', () => {
     const com = mensagemDasGuias({ cliente: 'Padaria Boa', competencia: '2026-10', link: 'https://x/guias' }, true);
-    expect(com).toContain('As guias de outubro de 2026 já estão na sua Área do Cliente: https://x/guias');
-    expect(com).toContain('responda MENU');
-    expect(mensagemDasGuias({ cliente: '', competencia: '', link: '' }, false)).toContain('não lê respostas');
+    expect(com).toContain('Padaria Boa');
+    expect(com).toMatch(/guias de outubro de 2026 .*Área do Cliente: https:\/\/x\/guias/);
+    expect(com).toContain('MENU');
+    expect(mensagemDasGuias({ cliente: '', competencia: '', link: '' }, false)).toMatch(/não lê respostas|não são lidas/);
   });
   it('boleto: mês, valor e vencimento', () => {
     const m = mensagemDoBoleto({ cliente: 'Padaria Boa', competencia: '2026-11', valor: 850.5, vencimento: '2026-12-10' }, false);
-    expect(m).toMatch(/^Olá, Padaria Boa! Segue o boleto dos honorários contábeis de novembro de 2026, no valor de R\$\s?850,50, com vencimento em 10\/12\/2026\./);
+    expect(m).toContain('Padaria Boa');
+    expect(m).toMatch(/boleto dos honorários( contábeis)? de novembro de 2026, no valor de R\$\s?850,50, com vencimento em 10\/12\/2026\./);
   });
   it('Mandei: o número do pedido e o link', () => {
-    expect(mensagemDoMandei({ cliente: 'Padaria Boa', numero: '#0003', link: 'https://cliente/mandei/ABC' }, false)).toContain('(pedido #0003). Responda e mande os arquivos por este link: https://cliente/mandei/ABC');
+    const m = mensagemDoMandei({ cliente: 'Padaria Boa', numero: '#0003', link: 'https://cliente/mandei/ABC' }, false);
+    expect([m.includes('(pedido #0003)'), m.includes('https://cliente/mandei/ABC'), m.includes('Padaria Boa')]).toEqual([true, true, true]);
   });
 });
 
@@ -577,7 +581,7 @@ describe('o chamado pelo WhatsApp (28/11/2026)', () => {
 
 describe('a pesquisa de satisfação (28/11/2026)', () => {
   it('a pergunta traz a empresa', () => {
-    expect(perguntaDaAvaliacao('PADARIA BOA LTDA')).toContain('De 1 a 5');
+    expect(perguntaDaAvaliacao('PADARIA BOA LTDA')).toMatch(/1 a 5/);
   });
   it('lê a nota pelo número, por "nota 4", por "4 estrelas" e pelas estrelas', () => {
     expect(notaDaAvaliacao('5')).toEqual({ nota: 5, comentario: '' });
@@ -779,7 +783,8 @@ describe('a resposta da tarefa volta ao cliente (30/11/2026)', () => {
   });
   it('o texto ao cliente leva a resposta e o primeiro nome', () => {
     const t = textoDaRespostaDaTarefa('O INSS está certo.', 'Gustavo.S');
-    expect(t).toBe('📌 *Resposta da equipe do escritório*\n\nO INSS está certo.\n\n— Gustavo\n\n_Se precisar de mais alguma coisa, é só escrever ou digitar *menu*._');
+    expect(t.startsWith('📌 *Resposta da equipe do escritório*\n\nO INSS está certo.\n\n— Gustavo\n\n_')).toBe(true);
+    expect(t).toContain('*menu*');
   });
 });
 
@@ -857,7 +862,7 @@ describe('cobrar os documentos pelo WhatsApp (30/11/2026)', () => {
   });
   it('o texto tem o mês, a lista e o jeito de mandar', () => {
     const t = textoDaCobrancaDeDocumentos({ empresa: 'PADARIA BOA LTDA', competencia: '2026-10', faltando: ['Extrato Bancário', 'Comprovante'], link: 'https://x/cliente' });
-    expect(t).toBe('Olá! Para fecharmos a contabilidade de *outubro de 2026* de *Padaria Boa LTDA*, ainda faltam:\n\n• Extrato Bancário\n• Comprovante\n\nPode mandar por aqui mesmo (PDF ou foto). 📎\nOu pelo link: https://x/cliente');
+    expect([t.includes('*outubro de 2026*'), t.includes('*Padaria Boa LTDA*'), t.includes('\n\n• Extrato Bancário\n• Comprovante\n\n'), t.endsWith('📎\nOu pelo link: https://x/cliente')]).toEqual([true, true, true, true]);
     expect(GRUPOS_DAS_CHAVES[1].chaves).toContain('cobranca');
   });
 });
@@ -886,9 +891,11 @@ describe('o modelo da transcrição (30/11/2026)', () => {
 
 describe('os documentos do DP pelo WhatsApp (30/11/2026)', () => {
   it('a legenda do primeiro arquivo e o nome nos outros', () => {
-    expect(mensagemDoDp({ cliente: 'Padaria Boa', competencia: '2026-10', quantos: 3 }, false).startsWith('Olá, Padaria Boa! Aqui estão os seus documentos do DP de outubro de 2026 📄 (3 arquivos).\n\nTambém mandamos por e-mail.')).toBe(true);
+    const m = mensagemDoDp({ cliente: 'Padaria Boa', competencia: '2026-10', quantos: 3 }, false);
+    expect([m.includes('Padaria Boa'), /documentos do (DP|Departamento Pessoal) de outubro de 2026/.test(m), m.includes('(3 arquivos)'), /e-mail/.test(m)]).toEqual([true, true, true, true]);
     expect(mensagemDoDp({ cliente: 'X', competencia: '2026-10', quantos: 1 }, false)).not.toContain('arquivos)');
-    expect(legendaDoArquivoDoDp('Folha de pagamento 10-2026.pdf')).toBe('Folha de pagamento 10-2026');
+    expect(legendaDoArquivoDoDp('Folha de pagamento 10-2026.pdf')).toContain('Folha de pagamento 10-2026');
+    expect(legendaDoArquivoDoDp('Folha de pagamento 10-2026.pdf')).not.toContain('.pdf');
     expect(GRUPOS_DAS_CHAVES[1].chaves).toContain('documentosDp');
   });
 });
@@ -902,5 +909,75 @@ describe('a espera no limite do chip (30/11/2026)', () => {
     expect(aindaEspera({ esperarAte: new Date(agora + ESPERA_NO_FREIO_MS).toISOString() }, agora)).toBe(true);
     expect(aindaEspera({ esperarAte: '2026-11-30T11:00:00Z' }, agora)).toBe(false);
     expect(aindaEspera({}, agora)).toBe(false);
+  });
+});
+
+describe('as mensagens variadas (30/11/2026, "nao mandar msg sempre iguais")', () => {
+  const clientes = ['Padaria Boa', 'Mercado Bom', 'Torra Torra LTDA', 'Minas Forestry', 'Dornas Havana', 'Agropecuária X', 'Oficina do Zé', 'Loja Azul'];
+  it('num lote, os clientes recebem textos diferentes, todos com os dados', () => {
+    const guias = clientes.map(c => mensagemDasGuias({ cliente: c, competencia: '2026-10', link: 'https://x/g' }, true));
+    expect(new Set(guias.map(g => g.replace(/Padaria Boa|Mercado Bom|Torra Torra LTDA|Minas Forestry|Dornas Havana|Agropecuária X|Oficina do Zé|Loja Azul/, 'N'))).size).toBeGreaterThan(2);
+    guias.forEach((g, i) => expect([g.includes(clientes[i]), g.includes('outubro de 2026'), g.includes('https://x/g'), g.includes('MENU')]).toEqual([true, true, true, true]));
+    const dp = clientes.map(c => mensagemDoDp({ cliente: c, competencia: '2026-10', quantos: 2 }, false));
+    expect(new Set(dp.map((t, i) => t.replace(clientes[i], 'N'))).size).toBeGreaterThan(2);
+    dp.forEach(t => expect(t).toMatch(/não lê respostas|não são lidas/));
+  });
+  it('o mesmo pedido sai sempre igual (o sorteio é pela semente)', () => {
+    const d = { cliente: 'Padaria Boa', competencia: '2026-10', valor: 100, vencimento: '2026-11-10' };
+    expect(mensagemDoBoleto(d, true)).toBe(mensagemDoBoleto(d, true));
+  });
+  it('a cobrança e a pergunta da nota também variam, com os dados', () => {
+    const cobs = clientes.map(c => textoDaCobrancaDeDocumentos({ empresa: c, competencia: '2026-10', faltando: ['Extrato'] }));
+    expect(new Set(cobs.map(t => t.split('\n')[0].replace(/\*[^*]+\*$/, '').replace(/de \*[^*]+\*/, ''))).size).toBeGreaterThan(1);
+    cobs.forEach(t => expect([t.includes('outubro de 2026'), t.includes('• Extrato')]).toEqual([true, true]));
+    clientes.forEach(c => expect(perguntaDaAvaliacao(c)).toMatch(/1 a 5/));
+  });
+});
+
+describe('as pausas que parecem gente (30/11/2026)', () => {
+  const agora = Date.parse('2026-11-30T15:00:00Z');
+  it('a pausa longa só depois de uns 8 a 12 envios em 10 min, de 3 a 8 min', () => {
+    const poucos = Array.from({ length: 7 }, (_, i) => agora - i * 30000);
+    const muitos = Array.from({ length: 12 }, (_, i) => agora - i * 30000);
+    expect(pausaDoLote(poucos, agora, [0, 0])).toBe(0);
+    expect(pausaDoLote(muitos, agora, [1, 0])).toBe(3 * 60000);
+    expect(pausaDoLote(muitos, agora, [1, 1])).toBe(8 * 60000);
+    expect(pausaDoLote(muitos.map(t => t - 3600000), agora, [0, 0])).toBe(0);
+  });
+  it('o digitando cresce com o texto, de 1,5 a 9 s (±20%)', () => {
+    expect(tempoDigitando('ok', 0.5)).toBe(1500);
+    expect(tempoDigitando('x'.repeat(5000), 0.5)).toBe(9000);
+    expect(tempoDigitando('x'.repeat(100), 0)).toBe(Math.round(4300 * 0.8));
+  });
+  it('o sorteio é estável e espalha', () => {
+    expect(escolhaPor('a', 4)).toBe(escolhaPor('a', 4));
+    expect(new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(s => escolhaPor(s, 4))).size).toBeGreaterThan(1);
+  });
+});
+
+describe('muitas variações (30/11/2026, "quero mais variacoes, muito mais")', () => {
+  it('num lote de 40 clientes, quase todos recebem um texto diferente', () => {
+    const nomes = Array.from({ length: 40 }, (_, i) => 'Empresa ' + (i + 1));
+    const norm = (t: string, n: string) => t.split(n).join('N');
+    const guias = new Set(nomes.map(n => norm(mensagemDasGuias({ cliente: n, competencia: '2026-10', link: 'https://x' }, true), n)));
+    const dp = new Set(nomes.map(n => norm(mensagemDoDp({ cliente: n, competencia: '2026-10', quantos: 2 }, true), n)));
+    const boleto = new Set(nomes.map(n => norm(mensagemDoBoleto({ cliente: n, competencia: '2026-10', valor: 500, vencimento: '2026-11-10' }, true), n)));
+    expect(guias.size).toBeGreaterThanOrEqual(30);
+    expect(dp.size).toBeGreaterThanOrEqual(30);
+    expect(boleto.size).toBeGreaterThanOrEqual(30);
+  });
+});
+
+describe('a cara da mensagem (30/11/2026)', () => {
+  it('sem o nome, os números e o link: duas mensagens iguais para clientes diferentes têm a mesma cara', () => {
+    const a = assinaturaDaMensagem('Oi, PADARIA BOA LTDA! Guias de 10/2026: https://x/a1', ['PADARIA BOA LTDA', 'Padaria Boa LTDA']);
+    const b = assinaturaDaMensagem('Oi, Mercado Bom! Guias de 11/2026: https://x/b2', ['Mercado Bom']);
+    expect(a).toBe(b);
+    expect(assinaturaDaMensagem('Olá, X!', ['X'])).not.toBe(assinaturaDaMensagem('Oi, X!', ['X']));
+  });
+  it('o sal muda a versão', () => {
+    const d = { cliente: 'Padaria Boa', competencia: '2026-10', quantos: 2 };
+    const caras = new Set(Array.from({ length: 10 }, (_, i) => assinaturaDaMensagem(mensagemDoDp({ ...d, sal: '#' + i }, true), ['Padaria Boa'])));
+    expect(caras.size).toBeGreaterThan(5);
   });
 });

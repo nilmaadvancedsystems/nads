@@ -9,6 +9,7 @@
 //   - o AUTOATENDIMENTO: um menu simples, sem IA ("1 – Guias do mês, 2 – Boleto..."), que reconhece a empresa pelo número
 //     do cadastro e só manda o que o escritório já enviou (as guias do Fiscal, o boleto e os documentos do DP).
 import { mesmoNumero } from './whatsapp';
+import { aberturaCom, talvezEmoji, umaDas } from './whatsappVariar';
 import { nova, type Pessoa, type TarefaDelegada } from '../tarefas/regras/delegadas';
 
 // ---------- o número ----------
@@ -182,16 +183,52 @@ export function mesPorExtenso(competencia: string): string {
 }
 
 /** O fim das mensagens: com o autoatendimento ligado, como pedir o menu; sem ele, que o número só avisa. */
-export function rodapeDasMensagens(atende: boolean): string {
+export function rodapeDasMensagens(atende: boolean, semente = ''): string {
+  // variado (30/11/2026, "nao mandar msg sempre iguais"); o MENU e o "não lê respostas" ficam em todas
+  const zap = numeroFormatado(NUMERO_DO_ESCRITORIO);
   return atende
-    ? 'Para pedir guias, boletos ou documentos, responda MENU. Para falar com a equipe, chame o escritório no WhatsApp ' + numeroFormatado(NUMERO_DO_ESCRITORIO) + '.'
-    : 'Este número só envia avisos e não lê respostas. Qualquer dúvida, fale com o escritório pelo WhatsApp ' + numeroFormatado(NUMERO_DO_ESCRITORIO) + '.';
+    ? umaDas(semente + '|rodape', [
+      'Para pedir guias, boletos ou documentos, responda MENU. Para falar com a equipe, chame o escritório no WhatsApp ' + zap + '.',
+      'Precisa de outra guia, boleto ou documento? Responda MENU. Com a equipe, é pelo WhatsApp ' + zap + '.',
+      'Se precisar de algo, responda MENU para ver as opções. Para falar com alguém do escritório: ' + zap + '.',
+      'Quer outra guia ou documento? É só responder MENU. Para conversar com a equipe: ' + zap + '.',
+      'Responda MENU para ver o que dá para pedir por aqui. A equipe atende no ' + zap + '.',
+      'Para guias, boletos e documentos, mande MENU. Dúvidas com a equipe: WhatsApp ' + zap + '.',
+      'Se quiser pedir mais alguma coisa, digite MENU. E, para falar com a gente, chame no ' + zap + '.',
+      'Mande MENU para ver as opções do atendimento. Para falar com a equipe, o número é ' + zap + '.',
+      'Qualquer coisa, responda MENU. Se preferir falar com alguém da equipe: ' + zap + '.',
+    ])
+    : umaDas(semente + '|rodape', [
+      'Este número só envia avisos e não lê respostas. Qualquer dúvida, fale com o escritório pelo WhatsApp ' + zap + '.',
+      'Por aqui só saem avisos (este número não lê respostas). Dúvidas: WhatsApp do escritório, ' + zap + '.',
+      'Este número não lê respostas; para falar com a equipe, chame o ' + zap + '.',
+      'Atenção: este número não lê respostas. Para qualquer dúvida, o WhatsApp do escritório é ' + zap + '.',
+      'As mensagens daqui são só avisos e o número não lê respostas. Fale com a equipe no ' + zap + '.',
+      'Este número não lê respostas, tá? Para falar com a gente, use o ' + zap + '.',
+      'Respostas aqui não são lidas; a equipe atende no ' + zap + '.',
+    ]);
 }
 
 /** As guias do mês, com o link da Área do Cliente (a mensagem do lote do Fiscal). */
-export function mensagemDasGuias(d: { cliente: string; competencia: string; link: string }, atende: boolean): string {
+export function mensagemDasGuias(d: { cliente: string; competencia: string; link: string; sal?: string }, atende: boolean): string {
   const mes = mesPorExtenso(d.competencia) || 'do mês';
-  return 'Olá, ' + (d.cliente.trim() || 'cliente') + '! As guias de ' + mes + ' já estão na sua Área do Cliente' + (d.link ? ': ' + d.link : '.') + '\n\n' + rodapeDasMensagens(atende);
+  const sem = 'guias|' + d.cliente + '|' + d.competencia + (d.sal || '');
+  const onde = d.link ? ': ' + d.link : '.';
+  const meio = umaDas(sem + '|meio-guias', [
+      'As guias de ' + mes + ' já estão na sua Área do Cliente' + onde,
+      'Já deixamos as guias de ' + mes + ' na sua Área do Cliente' + onde,
+      'Suas guias de ' + mes + ' estão disponíveis na Área do Cliente' + onde,
+      'Separamos as guias de ' + mes + ' para você na Área do Cliente' + onde,
+      'As guias de ' + mes + ' chegaram na sua Área do Cliente' + onde,
+      'Já dá para ver as guias de ' + mes + ' na Área do Cliente' + onde,
+      'Colocamos as guias de ' + mes + ' na sua Área do Cliente' + onde,
+      'As guias de ' + mes + ' foram publicadas na sua Área do Cliente' + onde,
+      'Estão prontas as guias de ' + mes + '. Elas ficam na Área do Cliente' + onde,
+      'Passando para avisar que as guias de ' + mes + ' já estão na Área do Cliente' + onde,
+      'Pode conferir as guias de ' + mes + ' na sua Área do Cliente' + onde,
+      'As guias de ' + mes + ' já podem ser pagas: estão na sua Área do Cliente' + onde,
+    ]);
+  return aberturaCom(d.cliente, sem) + ' ' + meio + talvezEmoji(sem, ['📄', '✅', '🗂️']) + '\n\n' + rodapeDasMensagens(atende, sem);
 }
 
 const reais = (v: number) => (Number.isFinite(v) && v > 0 ? v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '');
@@ -202,30 +239,93 @@ const dataBr = (iso: string) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(8, 1
  * enquanto, vai enviar o arquivo bruto com uma mensagem tipo 'aqui está os seus recibos'"): a legenda do primeiro PDF; os
  * outros vão com o nome (legendaDoArquivoDoDp).
  */
-export function mensagemDoDp(d: { cliente: string; competencia: string; quantos: number }, atende: boolean): string {
+export function mensagemDoDp(d: { cliente: string; competencia: string; quantos: number; sal?: string }, atende: boolean): string {
   const mes = mesPorExtenso(d.competencia) || 'do mês';
-  return 'Olá, ' + (d.cliente.trim() || 'cliente') + '! Aqui estão os seus documentos do DP de ' + mes + ' 📄' +
-    (d.quantos > 1 ? ' (' + d.quantos + ' arquivos)' : '') + '.\n\nTambém mandamos por e-mail.\n\n' + rodapeDasMensagens(atende);
+  const sem = 'dp|' + d.cliente + '|' + d.competencia + (d.sal || '');
+  const quantos = d.quantos > 1 ? ' (' + d.quantos + ' arquivos)' : '';
+  const meio = umaDas(sem + '|meio-dp', [
+      'Aqui estão os seus documentos do DP de ' + mes + ' 📄' + quantos + '.',
+      'Seguem os documentos do Departamento Pessoal de ' + mes + quantos + '.',
+      'Estamos mandando os documentos do DP de ' + mes + quantos + ' 📎',
+      'Os documentos do DP de ' + mes + ' estão aqui' + quantos + '.',
+      'Seguem a folha e os documentos do DP de ' + mes + quantos + '.',
+      'Enviamos os documentos do Departamento Pessoal referentes a ' + mes + quantos + '.',
+      'Chegaram os documentos do DP de ' + mes + quantos + '. Estão logo abaixo.',
+      'Mandamos aqui os documentos do DP de ' + mes + quantos + '.',
+      'Os recibos e documentos do DP de ' + mes + ' seguem nesta conversa' + quantos + '.',
+      'Segue o que o DP preparou para ' + mes + quantos + '.',
+      'Aqui vão os documentos do Departamento Pessoal de ' + mes + quantos + ' 🗂️',
+      'Já estão prontos os documentos do DP de ' + mes + quantos + '. Seguem aqui.',
+    ]);
+  const email = umaDas(sem + '|email', [
+      'Também mandamos por e-mail.',
+      'Uma cópia também foi para o seu e-mail.',
+      'Eles também foram por e-mail.',
+      'Também estão no seu e-mail.',
+      'O mesmo foi enviado para o e-mail do cadastro.',
+      'Você recebe uma cópia por e-mail também.',
+      'Mandamos também para o seu e-mail, para guardar.',
+    ]);
+  return aberturaCom(d.cliente, sem) + ' ' + meio + '\n\n' + email + '\n\n' + rodapeDasMensagens(atende, sem);
 }
 
 /** A legenda dos outros PDFs do DP: o nome, sem a extensão. */
-export function legendaDoArquivoDoDp(nome: string): string {
-  return String(nome || '').replace(/\.[a-z0-9]{2,5}$/i, '').trim() || 'Documento do DP';
+export function legendaDoArquivoDoDp(nome: string, cliente = '', sal = ''): string {
+  const n = String(nome || '').replace(/\.[a-z0-9]{2,5}$/i, '').trim() || 'Documento do DP';
+  const c = cliente.trim();
+  // o começo e o fim combinados (10 × 8): num lote grande, cada cliente com a sua (o robô não repete a cara)
+  const sem = 'legenda-dp|' + nome + '|' + c + sal;
+  const comeco = umaDas(sem + '|comeco', ['', '📎 ', 'Segue também: ', 'E aqui: ', 'Mais um: ', 'Também vai: ', '➡️ ', 'Junto: ', 'Agora: ', 'Este é o ']);
+  const fim = umaDas(sem + '|fim', ['', ' 📄', ' ✅', c ? ' · ' + c : ' 📎', c ? ' (' + c + ')' : ' 🗂️', '.', ' 👆', ' – DP']);
+  return comeco + n + fim;
 }
 
 /** O boleto de honorários (vai de legenda do PDF). */
-export function mensagemDoBoleto(d: { cliente: string; competencia: string; valor: number; vencimento: string }, atende: boolean): string {
+export function mensagemDoBoleto(d: { cliente: string; competencia: string; valor: number; vencimento: string; sal?: string }, atende: boolean): string {
   const mes = mesPorExtenso(d.competencia);
   const valor = reais(d.valor);
   const venc = dataBr(d.vencimento);
-  return 'Olá, ' + (d.cliente.trim() || 'cliente') + '! Segue o boleto dos honorários contábeis' + (mes ? ' de ' + mes : '') +
-    (valor ? ', no valor de ' + valor : '') + (venc ? ', com vencimento em ' + venc : '') + '.\n\nSe o pagamento já foi feito, por favor desconsidere.\n\n' + rodapeDasMensagens(atende);
+  const sem = 'boleto|' + d.cliente + '|' + d.competencia + (d.sal || '');
+  const dados = (mes ? ' de ' + mes : '') + (valor ? ', no valor de ' + valor : '') + (venc ? ', com vencimento em ' + venc : '') + '.';
+  const meio = umaDas(sem + '|meio-boleto', [
+      'Segue o boleto dos honorários contábeis' + dados,
+      'Aqui está o boleto dos honorários' + dados,
+      'Enviamos o boleto dos honorários contábeis' + dados,
+      'Estamos mandando o boleto dos honorários' + dados,
+      'O boleto dos honorários contábeis está aqui' + dados,
+      'Segue em anexo o boleto dos honorários' + dados,
+      'Mandamos o boleto dos honorários contábeis' + dados,
+      'Já está disponível o boleto dos honorários' + dados,
+      'Aqui vai o boleto dos honorários contábeis' + dados,
+    ]);
+  const pago = umaDas(sem + '|pago', [
+      'Se o pagamento já foi feito, por favor desconsidere.',
+      'Se já pagou, pode desconsiderar.',
+      'Caso já tenha pago, é só desconsiderar.',
+      'Se o boleto já foi pago, desconsidere esta mensagem.',
+      'Já pagou? Então pode ignorar esta mensagem.',
+      'Se já estiver pago, tudo certo: é só desconsiderar.',
+      'Caso o pagamento já tenha sido feito, pode ignorar.',
+      'Se já quitou, obrigado e pode desconsiderar.',
+    ]);
+  return aberturaCom(d.cliente, sem) + ' ' + meio + '\n\n' + pago + '\n\n' + rodapeDasMensagens(atende, sem);
 }
 
 /** O link do Mandei (o formulário onde o cliente responde e manda os arquivos). */
-export function mensagemDoMandei(d: { cliente: string; numero: string; link: string }, atende: boolean): string {
-  return 'Olá, ' + (d.cliente.trim() || 'cliente') + '! O escritório precisa de algumas informações' + (d.numero ? ' (pedido ' + d.numero + ')' : '') +
-    '. Responda e mande os arquivos por este link: ' + d.link + '\n\n' + rodapeDasMensagens(atende);
+export function mensagemDoMandei(d: { cliente: string; numero: string; link: string; sal?: string }, atende: boolean): string {
+  const sem = 'mandei|' + d.cliente + '|' + d.numero + (d.sal || '');
+  const pedido = d.numero ? ' (pedido ' + d.numero + ')' : '';
+  const meio = umaDas(sem + '|meio-mandei', [
+      'O escritório precisa de algumas informações' + pedido + '. Responda e mande os arquivos por este link: ' + d.link,
+      'Precisamos de algumas informações suas' + pedido + '. É só responder e mandar os arquivos por aqui: ' + d.link,
+      'Para seguirmos com o seu pedido' + pedido + ', responda e anexe os arquivos neste link: ' + d.link,
+      'Falta pouco para concluirmos o seu pedido' + pedido + '. Responda e envie os arquivos por este link: ' + d.link,
+      'Precisamos que você responda algumas perguntas' + pedido + ' e mande os arquivos. O link é este: ' + d.link,
+      'Deixamos um formulário para você' + pedido + ': responda e anexe os arquivos aqui: ' + d.link,
+      'Para andar com o pedido' + pedido + ', precisamos de algumas informações. Responda por este link: ' + d.link,
+      'Abra este link para responder e mandar os arquivos' + pedido + ': ' + d.link,
+    ]);
+  return aberturaCom(d.cliente, sem) + ' ' + meio + '\n\n' + rodapeDasMensagens(atende, sem);
 }
 
 // ---------- as respostas (a mensagem que chega, do jeito da Baileys) ----------
@@ -1208,8 +1308,10 @@ export function avisosDoDia(dados: DadosDoAviso[], ligados: Record<TipoDoAviso, 
         const especie = especieDaGuia(g.nome) || 'guia';
         add({
           empresa: d.empresa, tipo: 'avisoGuias', chave: 'guia|' + d.empresa.codigo + '|' + g.nome + '|' + venc,
-          texto: TITULO + '\n\nLembrete para *' + nomeEmp + '*: a guia ' + especie + (mesPorExtenso(g.competencia) ? ' de ' + mesPorExtenso(g.competencia) : '') +
-            (g.valor ? ', no valor de ' + g.valor : '') + ', vence em ' + dataDoIso(venc) + ' (depois de amanhã).\n\nSe já pagou, desconsidere. Para receber a guia de novo, responda *menu*.',
+          texto: TITULO + '\n\n' + umaDas('aviso-guia|' + d.empresa.codigo + '|' + venc, ['Lembrete para *' + nomeEmp + '*:', 'Um lembrete para *' + nomeEmp + '*:', 'Oi, *' + nomeEmp + '*! Passando para lembrar:', 'Olá, *' + nomeEmp + '*! Só lembrando:', '*' + nomeEmp + '*, um lembrete rápido:', 'Oi, *' + nomeEmp + '*, tudo bem? Lembrete:', 'Olá, *' + nomeEmp + '*! Para não esquecer:']) +
+            ' a guia ' + especie + (mesPorExtenso(g.competencia) ? ' de ' + mesPorExtenso(g.competencia) : '') +
+            (g.valor ? ', no valor de ' + g.valor : '') + ', vence em ' + dataDoIso(venc) + ' (depois de amanhã).\n\n' +
+            umaDas('aviso-guia-fim|' + d.empresa.codigo + '|' + venc, ['Se já pagou, desconsidere. Para receber a guia de novo, responda *menu*.', 'Se já foi paga, pode desconsiderar. Quer a guia de novo? Responda *menu*.', 'Já pagou? Então é só desconsiderar. Para a guia de novo, mande *menu*.', 'Se estiver paga, tudo certo. Precisa da guia? Responda *menu*.', 'Caso já tenha pago, ignore. A guia de novo: responda *menu*.']),
         });
       }
     }
@@ -1219,7 +1321,7 @@ export function avisosDoDia(dados: DadosDoAviso[], ligados: Record<TipoDoAviso, 
       if (DIAS_DO_AVISO_DO_CERTIFICADO.includes(dias)) {
         add({
           empresa: d.empresa, tipo: 'avisoCertificado', chave: 'certificado|' + d.empresa.codigo + '|' + venc + '|' + dias,
-          texto: TITULO + '\n\nAviso para *' + nomeEmp + '*: o certificado digital da empresa vence em ' + dataDoIso(venc) +
+          texto: TITULO + '\n\n' + umaDas('aviso-cert|' + d.empresa.codigo + '|' + dias, ['Aviso para *' + nomeEmp + '*:', 'Atenção, *' + nomeEmp + '*:', 'Oi, *' + nomeEmp + '*! Um aviso importante:', 'Olá, *' + nomeEmp + '*! Fique de olho:', '*' + nomeEmp + '*, um aviso:', 'Oi, *' + nomeEmp + '*, tudo bem? Um lembrete importante:']) + ' o certificado digital da empresa vence em ' + dataDoIso(venc) +
             (dias === 1 ? ' (amanhã)' : ' (em ' + dias + ' dias)') + '. Sem ele, o escritório não consegue entregar as obrigações.\n\nPara renovar, fale com a equipe pelo WhatsApp ' + numeroFormatado(NUMERO_DO_ESCRITORIO) + '.',
         });
       }
@@ -1230,7 +1332,7 @@ export function avisosDoDia(dados: DadosDoAviso[], ligados: Record<TipoDoAviso, 
         if (b.status !== 'emitido' || !venc || !DIAS_DO_AVISO_DO_BOLETO.includes(diasEntre(venc, hoje))) continue;
         add({
           empresa: d.empresa, tipo: 'avisoBoleto', chave: 'boleto|' + d.empresa.codigo + '|' + b.competencia,
-          texto: TITULO + '\n\nOlá, *' + nomeEmp + '*! O boleto dos honorários' + (mesPorExtenso(b.competencia) ? ' de ' + mesPorExtenso(b.competencia) : '') +
+          texto: TITULO + '\n\n' + umaDas('aviso-boleto|' + d.empresa.codigo + '|' + b.competencia, ['Olá, *' + nomeEmp + '*!', 'Oi, *' + nomeEmp + '*!', '*' + nomeEmp + '*, tudo bem?', 'Olá, *' + nomeEmp + '*, tudo certo?', 'Oi, *' + nomeEmp + '*, como vai?', 'Olá, *' + nomeEmp + '*! Um aviso rápido:']) + ' O boleto dos honorários' + (mesPorExtenso(b.competencia) ? ' de ' + mesPorExtenso(b.competencia) : '') +
             (b.valor ? ', de ' + reais(b.valor) + ',' : '') + ' venceu em ' + dataDoIso(venc) + ' e ainda consta em aberto.' +
             (b.link ? ' A 2ª via: ' + b.link : '') + '\n\nSe já pagou, desconsidere.',
         });
@@ -1437,9 +1539,24 @@ export function pedidoDeChamadoDoWhatsapp(token: string, c: ChamadoDoWhatsapp): 
 
 export const AVALIACAO_VALE_MS = 48 * 3600000;
 
-export function perguntaDaAvaliacao(empresa: string): string {
-  return 'Olá! O escritório concluiu o atendimento que você pediu para *' + nomeDaEmpresa(empresa) + '*.\n\n' +
-    'De 1 a 5, que nota você dá para esse atendimento? Responda só com o número (e, se quiser, um comentário).';
+export function perguntaDaAvaliacao(empresa: string, sal = ''): string {
+  const nome = nomeDaEmpresa(empresa);
+  const sem = 'nota|' + empresa + sal;
+  return umaDas(sem + '|meio-nota', [
+      'Olá! O escritório concluiu o atendimento que você pediu para *' + nome + '*.',
+      'Oi! Terminamos o atendimento que você pediu para *' + nome + '*.',
+      'Olá! O seu pedido para *' + nome + '* foi concluído pela equipe.',
+      'Oi! A equipe finalizou o que você pediu para *' + nome + '*.',
+      'Olá! Concluímos o seu atendimento de *' + nome + '*.',
+      'Oi, tudo bem? O pedido de *' + nome + '* já foi resolvido.',
+      'Olá! Finalizamos o atendimento de *' + nome + '*.',
+    ]) + '\n\n' + umaDas(sem + '|pergunta', [
+      'De 1 a 5, que nota você dá para esse atendimento? Responda só com o número (e, se quiser, um comentário).',
+      'De 1 a 5, como foi esse atendimento? É só responder com o número (um comentário é bem-vindo).',
+      'De 1 a 5, quanto você ficou satisfeito? Responda com o número e, se quiser, conte o que achou.',
+      'Que nota de 1 a 5 você dá para nós desta vez? Pode mandar só o número.',
+      'Pode avaliar de 1 a 5? Responda com o número (e um comentário, se quiser).',
+    ]);
 }
 
 /** A nota da resposta (1 a 5) e o comentário; null = não é uma nota. */
@@ -1720,7 +1837,14 @@ export function textoDaRespostaDaTarefa(resposta: string, por: string): string {
     resposta.trim(),
     ...(nome ? ['', '— ' + nome] : []),
     '',
-    '_Se precisar de mais alguma coisa, é só escrever ou digitar *menu*._',
+    umaDas('resposta|' + resposta.slice(0, 40) + '|' + por, [
+      '_Se precisar de mais alguma coisa, é só escrever ou digitar *menu*._',
+      '_Qualquer outra coisa, é só escrever aqui ou digitar *menu*._',
+      '_Precisando de algo mais, escreva por aqui ou digite *menu*._',
+      '_Se tiver mais alguma dúvida, é só mandar aqui ou digitar *menu*._',
+      '_Estamos à disposição: escreva aqui ou digite *menu*._',
+      '_Para outra coisa, é só escrever ou digitar *menu*._',
+    ]),
   ].join('\n');
 }
 
@@ -1826,13 +1950,33 @@ export function pedidoDeCobranca(d: { codigo: string; nome: string; competencia:
 }
 
 /** O texto ao cliente: o mês, a lista do que falta e como mandar (o link da página do cliente, se tiver). */
-export function textoDaCobrancaDeDocumentos(d: { empresa: string; competencia: string; faltando: string[]; link?: string }): string {
+export function textoDaCobrancaDeDocumentos(d: { empresa: string; competencia: string; faltando: string[]; link?: string; sal?: string }): string {
+  const mes = mesPorExtenso(d.competencia);
+  const nome = nomeDaEmpresa(d.empresa);
+  const sem = 'cobranca|' + d.empresa + '|' + d.competencia + (d.sal || '');
   return [
-    'Olá! Para fecharmos a contabilidade de *' + mesPorExtenso(d.competencia) + '* de *' + nomeDaEmpresa(d.empresa) + '*, ainda faltam:',
+    umaDas(sem + '|meio-cobranca', [
+      'Olá! Para fecharmos a contabilidade de *' + mes + '* de *' + nome + '*, ainda faltam:',
+      'Oi! Ainda precisamos destes documentos de *' + mes + '* de *' + nome + '* para fechar o mês:',
+      'Olá, tudo bem? Para concluir a contabilidade de *' + mes + '* de *' + nome + '*, faltam:',
+      'Oi, tudo certo? Estamos fechando *' + mes + '* de *' + nome + '* e ainda não recebemos:',
+      'Olá! Faltam alguns documentos de *' + mes + '* de *' + nome + '*:',
+      'Oi! Para terminarmos *' + mes + '* de *' + nome + '*, precisamos de:',
+      'Olá, tudo bem? Ainda estão faltando estes documentos de *' + mes + '* de *' + nome + '*:',
+      'Oi! Só faltam estes documentos de *' + mes + '* de *' + nome + '* para fecharmos:',
+    ]),
     '',
     ...d.faltando.slice(0, 10).map(f => '• ' + f),
     '',
-    'Pode mandar por aqui mesmo (PDF ou foto). 📎' + (d.link ? '\nOu pelo link: ' + d.link : ''),
+    umaDas(sem + '|como', [
+      'Pode mandar por aqui mesmo (PDF ou foto). 📎',
+      'É só mandar por aqui, em PDF ou foto. 📎',
+      'Pode responder com os arquivos aqui mesmo (PDF ou foto). 📎',
+      'Manda por aqui mesmo, em PDF ou foto, que já vai para a pasta certa. 📎',
+      'Pode enviar nesta conversa (PDF ou foto).',
+      'Se puder, mande por aqui mesmo, em PDF ou foto.',
+      'Pode responder esta mensagem com os arquivos (PDF ou foto). 📎',
+    ]) + (d.link ? '\nOu pelo link: ' + d.link : ''),
   ].join('\n');
 }
 

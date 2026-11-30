@@ -76,6 +76,8 @@ function socketFalso(semWhatsapp) {
   return {
     mandadas,
     onWhatsApp: async jid => [{ exists: !(semWhatsapp || []).includes(jid.split('@')[0]), jid }],
+    presencas: [],
+    sendPresenceUpdate: async function (tipo, jid) { this.presencas.push(tipo + '@' + jid.split('@')[0]); },
     // guarda o texto e a legenda sem o nome "NADS (...)" da frente (os testes comparam o conteúdo); semNome anota se ele veio
     sendMessage: async (jid, conteudo) => {
       const m = { para: jid.split('@')[0], ...conteudo };
@@ -266,7 +268,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const p = { tipo: 'whatsapp', para: ESCRITORIO, texto: 'oi' };
     await Z.atenderPedido(p, db.doc('solicitacoesEmail/a'), null);
     await Z.atenderPedido(p, db.doc('solicitacoesEmail/b'), null);
-    verdade('o segundo pedido da fila espera pelo menos 19 s', esperas.length === 1 && esperas[0] >= 19000);
+    verdade('o segundo pedido da fila espera pelo menos 19 s (o resto é o "digitando")', esperas.filter(ms => ms >= 19000).length === 1 && esperas.filter(ms => ms > 10000).length === 1);
   }
 
   // ---------- 6d. o console sem as chaves da criptografia ----------
@@ -541,7 +543,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await Z.rodarRespostasDasTarefas(Date.now());   // concluída sem a resposta ao cliente: a nota já pode ir
     igual('concluída: a pergunta vai para a fila', await Z.rodarAvaliacoes(Date.now()), 1);
     const [caminho, p] = pendentes(db).find(([, x]) => x.origem === 'avaliacao') || [];
-    verdade('a pergunta vai ao número que pediu, com a empresa', !!p && p.para === CELULAR_DO_TESTE && p.texto.includes('*Padaria Boa*') && p.texto.includes('De 1 a 5'));
+    verdade('a pergunta vai ao número que pediu, com a empresa', !!p && p.para === CELULAR_DO_TESTE && p.texto.includes('*Padaria Boa*') && /1 a 5/.test(p.texto));
     await Z.atenderPedido(p, db.doc(caminho), null);
     igual('não pergunta de novo', await Z.rodarAvaliacoes(Date.now()), 0);
     const antes = sock.mandadas.length;
@@ -770,10 +772,10 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const r = await DP.avisarDpPeloWhatsapp(db, { codigo: '123', competencia: '2026-10', empresa: 'Padaria Boa', clienteId: 'c1',
       arquivos: [{ id: 'drvFolha', nome: 'Folha de pagamento 10-2026.pdf' }, { id: 'drvFgts', nome: 'FGTS 10-2026.pdf' }, { id: 'drvX', nome: 'planilha.xlsx' }], criadoPor: 'Ana' });
     const peds = pendentes(db).filter(([, v]) => v.origem === 'envio-dp').sort((a, b) => a[1].ordem - b[1].ordem);
-    igual('um pedido por PDF (a planilha fica de fora), o primeiro com a mensagem', [r.pedidos && r.pedidos.length, peds.map(([, v]) => v.arquivoDrive.id), /Aqui estão os seus documentos do DP de outubro de 2026/.test(peds[0][1].texto), peds[1][1].texto], [2, ['drvFolha', 'drvFgts'], true, 'FGTS 10-2026']);
+    igual('um pedido por PDF (a planilha fica de fora), o primeiro com a mensagem', [r.pedidos && r.pedidos.length, peds.map(([, v]) => v.arquivoDrive.id), /documentos do (DP|Departamento Pessoal) de outubro de 2026/.test(peds[0][1].texto), peds[1][1].texto.includes('FGTS 10-2026') && !peds[1][1].texto.includes('.pdf')], [2, ['drvFolha', 'drvFgts'], true, true]);
     await Z.atenderPedido(peds[0][1], db.doc(peds[0][0]), null);
     const m = sock.mandadas[0];
-    igual('o PDF do Drive vai com a legenda e o nome do pedido', [m && m.fileName, m && m.document.toString(), m && /Aqui estão/.test(m.caption)], ['Folha de pagamento 10-2026.pdf', '%PDF-guia-drvFolha', true]);
+    igual('o PDF do Drive vai com a legenda e o nome do pedido', [m && m.fileName, m && m.document.toString(), m && /outubro de 2026/.test(m.caption)], ['Folha de pagamento 10-2026.pdf', '%PDF-guia-drvFolha', true]);
     // o limite do chip: o pedido que pode esperar volta para a fila em vez de dar erro
     const comum = { tipo: 'whatsapp', para: ESCRITORIO, texto: 'oi' };
     for (let i = 0; i < 40; i++) { try { await Z.atenderPedido(comum, db.doc('solicitacoesEmail/cheio' + i), null); } catch (e) { break; } }
@@ -788,6 +790,32 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const { db } = cenario({});
     const r = await DP.avisarDpPeloWhatsapp(db, { codigo: '123', competencia: '2026-10', empresa: 'Padaria Boa', clienteId: 'c1', arquivos: [{ id: 'a', nome: 'a.pdf' }] });
     igual('chave desligada: nada', [r.semEnvio, pendentes(db).length], ['a chave Documentos do DP está desligada', 0]);
+  }
+
+  // ---------- 6t. o digitando e a pausa longa (30/11/2026) ----------
+  {
+    const { db, sock } = cenario({ guias: true, liberado: true });
+    const p = { tipo: 'whatsapp', para: ESCRITORIO, texto: 'As guias de outubro chegaram.' };
+    await Z.atenderPedido(p, db.doc('solicitacoesEmail/d1'), null);
+    igual('antes da mensagem, o "digitando" e depois o "parou"', sock.presencas, ['composing@' + ESCRITORIO, 'paused@' + ESCRITORIO]);
+    esperas = [];
+    for (let i = 0; i < 14; i++) await Z.atenderPedido(p, db.doc('solicitacoesEmail/d' + (i + 2)), null);
+    verdade('no meio do lote, uma pausa longa (3 a 8 min)', esperas.some(ms => ms >= 3 * 60000 && ms <= 8 * 60000));
+  }
+
+  // ---------- 6u. num lote, nunca a mesma cara (30/11/2026) ----------
+  {
+    const DP = require('./envios-do-dp');
+    const { db } = cenario({ documentosDp: true, liberado: true });
+    for (let i = 0; i < 40; i++) {
+      db._docs.set('clientes/lote' + i, { ativo: true, codigoOrigem: String(900 + i), nome: 'Empresa Lote ' + i, telefone: '(38) 9' + String(80000000 + i) });
+      await DP.avisarDpPeloWhatsapp(db, { codigo: String(900 + i), competencia: '2026-10', empresa: 'Empresa Lote ' + i, clienteId: 'lote' + i, arquivos: [{ id: 'f' + i, nome: 'Folha de pagamento 10-2026.pdf' }, { id: 'g' + i, nome: 'FGTS 10-2026.pdf' }] });
+    }
+    const textos = pendentes(db).map(([, v]) => v).filter(v => v.origem === 'envio-dp');
+    const primeiros = textos.filter(v => v.ordem === 0).map(v => W.assinaturaDaMensagem(v.texto, [v.clienteNome]));
+    const legendas = textos.filter(v => v.ordem === 1).map(v => W.assinaturaDaMensagem(v.texto, [v.clienteNome]));
+    igual('40 clientes: 40 mensagens com caras diferentes', [primeiros.length, new Set(primeiros).size], [40, 40]);
+    igual('e as legendas do 2º PDF também', [legendas.length, new Set(legendas).size], [40, 40]);
   }
 
   // ---------- 7. o freio ----------

@@ -18,6 +18,8 @@ const caminho = rel => JSON.stringify(path.join(raiz, rel).split(path.sep).join(
 
 const codigo = [
   'export * from ' + caminho('packages/core/src/robos/whatsappAtendimento.ts') + ';',
+  // as mensagens variadas e as pausas (30/11/2026, o anti-ban)
+  'export * from ' + caminho('packages/core/src/robos/whatsappVariar.ts') + ';',
   'export { mesmoNumero } from ' + caminho('packages/core/src/robos/whatsapp.ts') + ';',
   // a tarefa para a equipe (27/11/2026): quem vê a tarefa e o nome para achar o responsável
   'export { pessoasDaTarefa } from ' + caminho('packages/core/src/tarefas/regras/delegadas.ts') + ';',
