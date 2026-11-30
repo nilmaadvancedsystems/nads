@@ -1552,11 +1552,12 @@ export function numeroDaSimulacao(sessao: string): string {
 
 /** O pedido da tela: a empresa (código e nome) e o que o "cliente" escreveu. */
 export function pedidoDeSimulacao(
-  d: { sessao: string; empresa: { codigo: string; nome: string }; texto: string },
+  d: { sessao: string; empresa: { codigo: string; nome: string }; texto: string; comAudio?: boolean },
   por: { nome: string; email: string; uid: string },
 ): Record<string, unknown> {
   const t = String(d.texto || '').trim();
-  if (!t) throw new Error('Escreva a mensagem do cliente.');
+  // com o áudio (30/11/2026, "coloca um botao"), o texto pode vir vazio: o robô transcreve
+  if (!t && !d.comAudio) throw new Error('Escreva a mensagem do cliente.');
   if (t.length > MAX_TEXTO_DA_SIMULACAO) throw new Error('A mensagem passa de ' + MAX_TEXTO_DA_SIMULACAO + ' letras.');
   const codigo = String(d.empresa.codigo || '').replace(/\D/g, '');
   if (!codigo) throw new Error('Escolha a empresa do cliente.');
@@ -1628,7 +1629,9 @@ export function semFalarDaEquipe(resposta: string): string {
   const fala = /\b(equipe|escrit[oó]rio|registr\w*|encaminh\w*|anot(ei|amos|ado)|repass\w*|retorn\w*|em breve|vai (verificar|analisar|responder|te responder|retornar)|v[aã]o (verificar|analisar|responder|te responder|retornar))\b/i;
   const frases = resposta.split(/(?<=[.!?])\s+/);
   const ficam = frases.filter(f => !fala.test(f));
-  return ficam.join(' ').trim() || 'Certo!';
+  // o "Enquanto isso, ..." que sobra sem a frase de antes perde o conector (e volta a começar com maiúscula)
+  const junto = ficam.join(' ').trim().replace(/^(enquanto isso|enquanto aguarda|nesse meio tempo|por enquanto|mas|e)\s*,?\s+/i, '');
+  return (junto.charAt(0).toUpperCase() + junto.slice(1)) || 'Certo!';
 }
 
 /** Com a chave equipe desligada, o que vai junto da resposta do Claude no lugar do aviso. */
@@ -1801,4 +1804,25 @@ export function textoDaCobrancaDeDocumentos(d: { empresa: string; competencia: s
     '',
     'Pode mandar por aqui mesmo (PDF ou foto). 📎' + (d.link ? '\nOu pelo link: ' + d.link : ''),
   ].join('\n');
+}
+
+// ---------- o áudio no simulador (30/11/2026, o dono: "como testo a transcricao de audio?" → "coloca um botao") ----------
+// A Central grava (ou abre um arquivo), converte para WAV mono de 16 kHz (o Gemini lê WAV; o WebM do navegador não) e manda
+// em pedaços com o pedido da simulação; o robô transcreve com o mesmo Gemini e segue como texto. Até AUDIO_DO_SIMULADOR_MAX_S.
+
+export const AUDIO_DO_SIMULADOR_MAX_S = 60;
+export const TAXA_DO_AUDIO_DO_SIMULADOR = 16000;
+
+/** WAV PCM de 16 bits, mono, das amostras (-1 a 1). */
+export function wavMono16(amostras: Float32Array, taxa: number): Uint8Array {
+  const n = amostras.length;
+  const buf = new ArrayBuffer(44 + n * 2);
+  const v = new DataView(buf);
+  const escrever = (o: number, s: string) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  escrever(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); escrever(8, 'WAVE');
+  escrever(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, taxa, true); v.setUint32(28, taxa * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  escrever(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const x = Math.max(-1, Math.min(1, amostras[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
+  return new Uint8Array(buf);
 }

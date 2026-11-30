@@ -4,8 +4,9 @@
 // documentos) sem mandar nada pelo WhatsApp, e o que ele mandaria aparece como conversa. A regra é do core
 // (robos/whatsappAtendimento.ts: pedidoDeSimulacao, lerResultadoDaSimulacao); a conversa fica no robô pela `sessao`.
 import { robos as r } from '@nads/core';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useClientesDaCentral, useWhatsappDoRobo } from '../dados/repo';
+import { criarGravador, paraWav } from './audioDoSimulador';
 
 const mensagemDe = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const novaSessao = () => (Math.random().toString(36).slice(2, 10) + Date.now().toString(36)).replace(/[^a-z0-9]/g, '').slice(0, 24);
@@ -42,6 +43,24 @@ export function useSimulador(por: string) {
   const cliente = clientes.find(c => c.codigo === codigo) || null;
   const empresa = codigo ? { codigo, nome: cliente ? cliente.nome : '' } : null;
   const pode = !!empresa && !!texto.trim() && !enviando;
+  // o áudio (30/11/2026): gravar pelo microfone ou escolher um arquivo; vira WAV e vai ao robô
+  const [gravando, setGravando] = useState(false);
+  const gravador = useRef<ReturnType<typeof criarGravador> | null>(null);
+  useEffect(() => () => gravador.current?.cancelar(), []);
+
+  async function mandarAudio(audio: Blob) {
+    if (!empresa || enviando) return;
+    setErro('');
+    setEnviando(true);
+    try {
+      const wav = await paraWav(audio);
+      setMensagens(m => m.concat({ chave: 'c' + m.length, de: 'cliente', tipo: 'cliente', texto: '🎤 Áudio (' + wav.segundos + ' s)' }));
+      await pedir('', wav.bytes);
+    } catch (e) {
+      setErro(mensagemDe(e));
+      setEnviando(false);
+    }
+  }
 
   async function mandar() {
     if (!pode || !empresa) return;
@@ -50,8 +69,13 @@ export function useSimulador(por: string) {
     setEnviando(true);
     setTexto('');
     setMensagens(m => m.concat({ chave: 'c' + m.length, de: 'cliente', tipo: 'cliente', texto: t }));
+    await pedir(t);
+  }
+
+  async function pedir(t: string, audio?: Uint8Array) {
+    if (!empresa) return;
     try {
-      const res = await repo.simular({ sessao, empresa, texto: t }, por);
+      const res = await repo.simular({ sessao, empresa, texto: t, ...(audio ? { audio } : {}) }, por);
       if (res === 'na-fila') {
         setErro('O robô ainda não pegou a simulação (o robô da nuvem está ligado? a fila pode ter outro pedido na frente).');
         return;
@@ -81,6 +105,16 @@ export function useSimulador(por: string) {
     enviando,
     erro,
     mandar: () => { void mandar(); },
+    podeAudio: !!empresa && !enviando,
+    gravando,
+    gravar: () => {
+      if (gravando) { gravador.current?.parar(); return; }
+      setErro('');
+      gravador.current = criarGravador(b => { setGravando(false); void mandarAudio(b); }, m => { setGravando(false); setErro(m); });
+      gravador.current.comecar().then(() => setGravando(true), e => setErro(mensagemDe(e)));
+    },
+    arquivoDeAudio: (f: File | null | undefined) => { if (f) void mandarAudio(f); },
+    maxSegundos: r.AUDIO_DO_SIMULADOR_MAX_S,
     recomecar: () => { setSessao(novaSessao()); setMensagens([]); setAvisos([]); setErro(''); setTexto(''); },
   };
 }

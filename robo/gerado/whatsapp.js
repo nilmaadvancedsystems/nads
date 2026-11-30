@@ -1762,7 +1762,7 @@ function numeroDaSimulacao(sessao) {
 }
 function pedidoDeSimulacao(d, por) {
 	const t = String(d.texto || "").trim();
-	if (!t) throw new Error("Escreva a mensagem do cliente.");
+	if (!t && !d.comAudio) throw new Error("Escreva a mensagem do cliente.");
 	if (t.length > 1e3) throw new Error("A mensagem passa de 1000 letras.");
 	const codigo = String(d.empresa.codigo || "").replace(/\D/g, "");
 	if (!codigo) throw new Error("Escolha a empresa do cliente.");
@@ -1833,7 +1833,8 @@ function avisoDaEquipeAoCliente(itens, agora) {
 }
 function semFalarDaEquipe(resposta) {
 	const fala = /\b(equipe|escrit[oó]rio|registr\w*|encaminh\w*|anot(ei|amos|ado)|repass\w*|retorn\w*|em breve|vai (verificar|analisar|responder|te responder|retornar)|v[aã]o (verificar|analisar|responder|te responder|retornar))\b/i;
-	return resposta.split(/(?<=[.!?])\s+/).filter((f) => !fala.test(f)).join(" ").trim() || "Certo!";
+	const junto = resposta.split(/(?<=[.!?])\s+/).filter((f) => !fala.test(f)).join(" ").trim().replace(/^(enquanto isso|enquanto aguarda|nesse meio tempo|por enquanto|mas|e)\s*,?\s+/i, "");
+	return junto.charAt(0).toUpperCase() + junto.slice(1) || "Certo!";
 }
 function semEquipeAoCliente() {
 	return "📌 Para isso, fale com a equipe pelo WhatsApp do escritório: " + numeroFormatado(NUMERO_DO_ESCRITORIO) + ".";
@@ -2005,6 +2006,34 @@ function textoDaCobrancaDeDocumentos(d) {
 		"",
 		"Pode mandar por aqui mesmo (PDF ou foto). 📎" + (d.link ? "\nOu pelo link: " + d.link : "")
 	].join("\n");
+}
+const AUDIO_DO_SIMULADOR_MAX_S = 60;
+const TAXA_DO_AUDIO_DO_SIMULADOR = 16e3;
+function wavMono16(amostras, taxa) {
+	const n = amostras.length;
+	const buf = /* @__PURE__ */ new ArrayBuffer(44 + n * 2);
+	const v = new DataView(buf);
+	const escrever = (o, s) => {
+		for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i));
+	};
+	escrever(0, "RIFF");
+	v.setUint32(4, 36 + n * 2, true);
+	escrever(8, "WAVE");
+	escrever(12, "fmt ");
+	v.setUint32(16, 16, true);
+	v.setUint16(20, 1, true);
+	v.setUint16(22, 1, true);
+	v.setUint32(24, taxa, true);
+	v.setUint32(28, taxa * 2, true);
+	v.setUint16(32, 2, true);
+	v.setUint16(34, 16, true);
+	escrever(36, "data");
+	v.setUint32(40, n * 2, true);
+	for (let i = 0; i < n; i++) {
+		const x = Math.max(-1, Math.min(1, amostras[i]));
+		v.setInt16(44 + i * 2, x < 0 ? x * 32768 : x * 32767, true);
+	}
+	return new Uint8Array(buf);
 }
 
 //#endregion
@@ -6694,6 +6723,7 @@ function chaveDoNome(nome) {
 }
 
 //#endregion
+exports.AUDIO_DO_SIMULADOR_MAX_S = AUDIO_DO_SIMULADOR_MAX_S;
 exports.AUDIO_MAX_SEGUNDOS = AUDIO_MAX_SEGUNDOS;
 exports.AVALIACAO_VALE_MS = AVALIACAO_VALE_MS;
 exports.AVISO_SO_QUEM_CONVERSOU_DIAS = AVISO_SO_QUEM_CONVERSOU_DIAS;
@@ -6741,6 +6771,7 @@ exports.RESPOSTAS_POR_HORA = RESPOSTAS_POR_HORA;
 exports.RESPOSTA_MAX_MS = RESPOSTA_MAX_MS;
 exports.RESPOSTA_MIN_MS = RESPOSTA_MIN_MS;
 exports.RESPOSTA_VALE_MS = RESPOSTA_VALE_MS;
+exports.TAXA_DO_AUDIO_DO_SIMULADOR = TAXA_DO_AUDIO_DO_SIMULADOR;
 exports.TEXTO_AUDIO_DEMAIS = TEXTO_AUDIO_DEMAIS;
 exports.TEXTO_AUDIO_FALHOU = TEXTO_AUDIO_FALHOU;
 exports.TEXTO_DE_ATE_LOGO = TEXTO_DE_ATE_LOGO;
@@ -6851,3 +6882,4 @@ exports.textoNaoEntendiEquipe = textoNaoEntendiEquipe;
 exports.transcricaoLimpa = transcricaoLimpa;
 exports.vaiAoClaude = vaiAoClaude;
 exports.vencimentoDoNome = vencimentoDoNome;
+exports.wavMono16 = wavMono16;

@@ -29,7 +29,7 @@ export interface RepoWhatsapp {
    * o simulador (30/11/2026): o texto vai ao autoatendimento do robô da nuvem como se fosse de um cliente da empresa; nada
    * sai pelo WhatsApp. Devolve o que o robô mandaria, ou 'na-fila' se ele não pegou em 90 s; erro = o motivo dele
    */
-  simular(d: { sessao: string; empresa: { codigo: string; nome: string }; texto: string }, por: string): Promise<r.ResultadoDaSimulacao | 'na-fila'>;
+  simular(d: { sessao: string; empresa: { codigo: string; nome: string }; texto: string; audio?: Uint8Array }, por: string): Promise<r.ResultadoDaSimulacao | 'na-fila'>;
   /** cobrar os documentos do mês pelo WhatsApp (30/11/2026): o robô vê o que falta e manda; devolve o resumo dele */
   cobrar(d: { codigo: string; nome: string; competencia: string }, por: string): Promise<string | 'na-fila'>;
   assinar(aoMudar: () => void): () => void;
@@ -108,8 +108,9 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       return 'cobrou Comprovante, Aplicação (exemplo: nada foi mandado)';
     },
     async simular(d, por) {
-      r.pedidoDeSimulacao(d, { nome: por, email: '', uid: 'exemplo' });
+      r.pedidoDeSimulacao({ ...d, comAudio: !!d.audio }, { nome: por, email: '', uid: 'exemplo' });
       await esperar(900);
+      if (d.audio) return { saidas: [{ tipo: 'nota', texto: 'Dados de exemplo: o áudio não é ouvido (no robô da nuvem, o Gemini transcreve e o texto segue como se o cliente tivesse escrito).' }], avisos: [] };
       const empresa = { codigo: d.empresa.codigo, nome: d.empresa.nome || 'Cliente ' + d.empresa.codigo, clienteId: 'c-' + d.empresa.codigo };
       const passo = r.passoDoAtendimento(simuladas.get(d.sessao) || null, d.texto.trim(), [empresa], Date.now());
       simuladas.set(d.sessao, passo.conversa);

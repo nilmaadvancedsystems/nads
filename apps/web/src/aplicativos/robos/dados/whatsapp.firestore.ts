@@ -13,13 +13,14 @@
 //   solicitacoesEmail      o simulador (30/11/2026): um pedido tipo 'whatsapp-simulacao' por mensagem; o robô (só admin)
 //                          responde no próprio pedido (saidas), ouvido só até ele responder (até 90 s)
 import { robos as r } from '@nads/core';
-import { addDoc as addDocBruto, collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc as setDocBruto, where, type DocumentReference } from 'firebase/firestore';
+import { addDoc as addDocBruto, collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc as setDocBruto, updateDoc as updateDocBruto, where, type DocumentReference } from 'firebase/firestore';
 import { guardarPedido } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas, contaDoEntregas } from '../../tarefas/dados/entregas.firestore';
 import type { RepoWhatsapp } from './whatsapp';
 
 const addDoc = guardarPedido(addDocBruto) as typeof addDocBruto;
 const setDoc = guardarPedido(setDocBruto) as typeof setDocBruto;
+const updateDoc = guardarPedido(updateDocBruto) as typeof updateDocBruto;
 const MAX_RESPOSTAS = 30;
 const MAX_CONVERSAS = 40;
 const ESPERA_MS = 60000;
@@ -120,8 +121,18 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
     async simular(d, por) {
       const conta = contaDoEntregas();
       if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');
-      const p = r.pedidoDeSimulacao(d, { nome: por || 'Central dos robôs', email: conta.email || '', uid: conta.uid });
-      const ref = await addDoc(collection(db, 'solicitacoesEmail'), { ...p, criadoEm: serverTimestamp() });
+      const p = r.pedidoDeSimulacao({ ...d, comAudio: !!d.audio }, { nome: por || 'Central dos robôs', email: conta.email || '', uid: conta.uid });
+      // o áudio (30/11/2026): em pedaços base64 em partes/{n}, como o PDF do WhatsApp; o pedido nasce "subindo" (o robô só
+      // pega "pendente") e vira pendente quando o áudio subiu inteiro
+      const pedacos = d.audio ? r.pedacosDoAnexo(d.audio) : [];
+      const ref = await addDoc(collection(db, 'solicitacoesEmail'), {
+        ...p, criadoEm: serverTimestamp(),
+        ...(pedacos.length ? { status: 'subindo', anexo: { nome: 'audio.wav', mime: 'audio/wav', partes: pedacos.length } } : {}),
+      });
+      if (pedacos.length) {
+        for (let i = 0; i < pedacos.length; i++) await setDoc(doc(ref, 'partes', String(i)), { dados: pedacos[i] });
+        await updateDoc(ref, { status: 'pendente' });
+      }
       return esperarASimulacao(ref);
     },
     async respostas() {

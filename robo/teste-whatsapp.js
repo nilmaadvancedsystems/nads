@@ -44,6 +44,7 @@ function bancoFalso(inicial) {
         }
         docs.set(p, atual);
       },
+      delete: async () => { docs.delete(p); },
       collection: n => colecao(p + '/' + n),
     };
   }
@@ -741,6 +742,25 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     let erro = '';
     try { await Z.atenderCobranca({ codigo: '123', competencia: '2026-10', criadoPorUid: 'u2' }); } catch (e) { erro = e.message; }
     verdade('chave desligada: não cobra', /desligada/.test(erro));
+  }
+
+  // ---------- 6r. o áudio no simulador (30/11/2026) ----------
+  {
+    const { db, sock } = cenario({ autoatendimento: true, audio: true, ia: true });
+    saidaDoClaude = p => (p.includes('me manda o das') ? '{"resposta": "Segue o DAS.", "documentos": [], "equipe": []}' : null);
+    const ref = db.doc('solicitacoesEmail/simaudio');
+    await ref.collection('partes').doc('0').set({ dados: Buffer.from('RIFF-audio-de-mentira').toString('base64') });
+    const r = await Z.atenderSimulacao({ sessao: 'sessaoAudio', codigo: '123', criadoPorUid: 'u2', texto: '', anexo: { nome: 'audio.wav', mime: 'audio/wav', partes: 1 } }, ref);
+    igual('o áudio é transcrito e segue como texto', r.saidas.map(x => x.tipo + ':' + x.texto), ['nota:Áudio transcrito pelo Gemini: "me manda o das"', 'texto:Segue o DAS.']);
+    igual('os pedaços do áudio são apagados e nada sai pelo WhatsApp', [[...db._docs.keys()].filter(k => k.startsWith('solicitacoesEmail/simaudio/partes')).length, sock.mandadas.length], [0, 0]);
+  }
+  {
+    const { db } = cenario({ autoatendimento: true, audio: true });
+    transcricaoFalha = true;
+    const ref = db.doc('solicitacoesEmail/simaudio2');
+    await ref.collection('partes').doc('0').set({ dados: Buffer.from('x').toString('base64') });
+    const r = await Z.atenderSimulacao({ sessao: 'sessaoAudio2', codigo: '123', criadoPorUid: 'u2', anexo: { mime: 'audio/wav', partes: 1 } }, ref);
+    verdade('o Gemini sem cota aparece na simulação', /O Gemini não transcreveu o áudio: 429/.test(r.saidas[0].texto));
   }
 
   // ---------- 7. o freio ----------

@@ -522,3 +522,8 @@ button.cr-resumo-item:hover { border-color: var(--border-forte); background: var
 
 /* a cobrança pelo WhatsApp (30/11/2026): o mês estreito ao lado do cliente */
 .cr-sim-form .cr-campo.cr-cobrar-mes { flex: 0 1 180px; }
+
+/* o áudio do simulador (30/11/2026) */
+.cr-sim-audio { display: flex; align-items: center; gap: var(--e3); flex-wrap: wrap; margin-top: var(--e3); }
+.cr-sim-audio .cr-botao { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.cr-sim-audio .cr-botao.desligado { opacity: .5; pointer-events: none; }
