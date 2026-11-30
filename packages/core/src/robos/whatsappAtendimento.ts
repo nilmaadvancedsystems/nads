@@ -68,6 +68,13 @@ export interface ChavesDoWhatsapp {
    * cliente vira registro, tarefa e aviso no celular; desligada, o robô manda ele chamar no WhatsApp do escritório
    */
   equipe: boolean;
+  /**
+   * o pedido passado à equipe vira tarefa no Início do responsável, com o aviso no celular (30/11/2026, o dono: "cade a
+   * opcao de desativar ... ir para as tarefas"); desligada, fica só o registro em Respostas
+   */
+  tarefaDaEquipe: boolean;
+  /** cobrar os documentos que faltam pelo WhatsApp, com um clique na Central (30/11/2026; nunca sozinho) */
+  cobranca: boolean;
   /** o resumo do dia, às 18h, no WhatsApp do escritório (28/11/2026) */
   resumoDoDia: boolean;
   /** a trava aberta: sai para os clientes (fechada, só para os números de teste) */
@@ -83,10 +90,10 @@ export interface ChavesDoWhatsapp {
   atualizadoPor: string;
 }
 
-export type ChaveDoWhatsapp = 'guias' | 'boletos' | 'mandei' | 'respostas' | 'autoatendimento' | 'ia' | 'arquivos' | 'avisoGuias' | 'avisoCertificado' | 'avisoBoleto' | 'audio' | 'conversas' | 'chamados' | 'avaliacao' | 'equipe' | 'resumoDoDia' | 'liberado';
+export type ChaveDoWhatsapp = 'guias' | 'boletos' | 'mandei' | 'respostas' | 'autoatendimento' | 'ia' | 'arquivos' | 'avisoGuias' | 'avisoCertificado' | 'avisoBoleto' | 'audio' | 'conversas' | 'chamados' | 'avaliacao' | 'equipe' | 'tarefaDaEquipe' | 'cobranca' | 'resumoDoDia' | 'liberado';
 
 export const CHAVES_DESLIGADAS: ChavesDoWhatsapp = {
-  guias: false, boletos: false, mandei: false, respostas: false, autoatendimento: false, ia: false, arquivos: false, avisoGuias: false, avisoCertificado: false, avisoBoleto: false, audio: false, conversas: false, chamados: false, avaliacao: false, equipe: false, resumoDoDia: false, liberado: false, empresaDeTeste: '', numerosDeTeste: [], atualizadoEm: '', atualizadoPor: '',
+  guias: false, boletos: false, mandei: false, respostas: false, autoatendimento: false, ia: false, arquivos: false, avisoGuias: false, avisoCertificado: false, avisoBoleto: false, audio: false, conversas: false, chamados: false, avaliacao: false, equipe: false, tarefaDaEquipe: false, cobranca: false, resumoDoDia: false, liberado: false, empresaDeTeste: '', numerosDeTeste: [], atualizadoEm: '', atualizadoPor: '',
 };
 
 export const MAX_NUMEROS_DE_TESTE = 5;
@@ -113,6 +120,8 @@ export const CHAVES_DO_WHATSAPP: { chave: ChaveDoWhatsapp; rotulo: string; expli
   { chave: 'conversas', rotulo: 'Guardar as conversas', explica: 'O que o cliente escreve e o que o robô responde fica guardado por número; a equipe lê e responde em Central dos robôs › Conversas, e a resposta sai pelo chip.' },
   { chave: 'chamados', rotulo: 'Abrir chamados na Área do Cliente', explica: 'O que a equipe precisa fazer (férias, contratar, demitir, uma dúvida, um documento que não está na lista) vira chamado na Área do Cliente da empresa, com o que o cliente escreveu; sem Área do Cliente, vira tarefa.' },
   { chave: 'equipe', rotulo: 'Passar para a equipe', explica: 'Quando o cliente pede ajuda (o 4 do menu, o "não entendi" duas vezes ou o Claude chamando), vira registro em Respostas e tarefa no Início do responsável, com o aviso no celular; o cliente recebe a lista do que foi passado. Desligada, ninguém é avisado e o robô manda o cliente chamar no WhatsApp do escritório.' },
+  { chave: 'cobranca', rotulo: 'Cobrar documentos', explica: 'Em Central dos robôs › Ajustes › Conversas, a equipe escolhe o cliente e o mês e clica em Cobrar: o robô vê o que falta (a mesma conta da cobrança por e-mail) e manda a lista pelo WhatsApp do cadastro; o cliente responde com os arquivos ali mesmo. Nunca sai sozinho. Fica registrado como cobrança do mês.' },
+  { chave: 'tarefaDaEquipe', rotulo: 'Criar tarefa no Início', explica: 'O pedido passado à equipe vira tarefa no Início do responsável do Contábil da empresa, com o aviso no celular, e a resposta escrita ao concluir volta ao cliente. Desligada, o pedido fica só em Respostas (e em Conversas).' },
   { chave: 'avaliacao', rotulo: 'Pesquisa de satisfação', explica: 'Quando a tarefa do WhatsApp é concluída, o robô pergunta ao cliente a nota de 1 a 5; a nota fica na tarefa e em Respostas.' },
   { chave: 'resumoDoDia', rotulo: 'Resumo do dia', explica: 'Às 18h, o robô manda ao WhatsApp do escritório quantos clientes falaram, o que pediram à equipe, os arquivos que chegaram e as notas do dia.' },
   { chave: 'liberado', rotulo: 'Liberar para clientes', explica: 'Desligada, tudo vai só para os números de teste (o que iria a um cliente vai ao escritório como TESTE).' },
@@ -127,7 +136,7 @@ export function lerChaves(bruto: unknown): ChavesDoWhatsapp {
   const empresa = texto(d.empresaDeTeste).trim();
   return {
     guias: d.guias === true, boletos: d.boletos === true, mandei: d.mandei === true, respostas: d.respostas === true,
-    autoatendimento: d.autoatendimento === true, ia: d.ia === true, arquivos: d.arquivos === true, avisoGuias: d.avisoGuias === true, avisoCertificado: d.avisoCertificado === true, avisoBoleto: d.avisoBoleto === true, audio: d.audio === true, conversas: d.conversas === true, chamados: d.chamados === true, avaliacao: d.avaliacao === true, equipe: d.equipe === true, resumoDoDia: d.resumoDoDia === true, liberado: d.liberado === true,
+    autoatendimento: d.autoatendimento === true, ia: d.ia === true, arquivos: d.arquivos === true, avisoGuias: d.avisoGuias === true, avisoCertificado: d.avisoCertificado === true, avisoBoleto: d.avisoBoleto === true, audio: d.audio === true, conversas: d.conversas === true, chamados: d.chamados === true, avaliacao: d.avaliacao === true, equipe: d.equipe === true, tarefaDaEquipe: d.tarefaDaEquipe === true, cobranca: d.cobranca === true, resumoDoDia: d.resumoDoDia === true, liberado: d.liberado === true,
     empresaDeTeste: CODIGO_DE_EMPRESA.test(empresa) ? empresa : '',
     numerosDeTeste: numerosDeTesteValidos(d.numerosDeTeste),
     atualizadoEm: texto(d.atualizadoEm), atualizadoPor: texto(d.atualizadoPor),
@@ -141,7 +150,7 @@ export function chavesParaGravar(c: ChavesDoWhatsapp, quem: string, agoraIso: st
   const ruins = c.numerosDeTeste.filter(n => n.trim() && !numeroDoWhatsapp(n));
   if (ruins.length) throw new Error('Número de teste inválido: ' + ruins.join(', ') + ' (use DDD + número).');
   return {
-    guias: c.guias, boletos: c.boletos, mandei: c.mandei, respostas: c.respostas, autoatendimento: c.autoatendimento, ia: c.ia, arquivos: c.arquivos, avisoGuias: c.avisoGuias, avisoCertificado: c.avisoCertificado, avisoBoleto: c.avisoBoleto, audio: c.audio, conversas: c.conversas, chamados: c.chamados, avaliacao: c.avaliacao, equipe: c.equipe, resumoDoDia: c.resumoDoDia, liberado: c.liberado,
+    guias: c.guias, boletos: c.boletos, mandei: c.mandei, respostas: c.respostas, autoatendimento: c.autoatendimento, ia: c.ia, arquivos: c.arquivos, avisoGuias: c.avisoGuias, avisoCertificado: c.avisoCertificado, avisoBoleto: c.avisoBoleto, audio: c.audio, conversas: c.conversas, chamados: c.chamados, avaliacao: c.avaliacao, equipe: c.equipe, tarefaDaEquipe: c.tarefaDaEquipe, cobranca: c.cobranca, resumoDoDia: c.resumoDoDia, liberado: c.liberado,
     empresaDeTeste: empresa, numerosDeTeste: numerosDeTesteValidos(c.numerosDeTeste), atualizadoEm: agoraIso, atualizadoPor: quem.slice(0, 80),
   };
 }
@@ -340,8 +349,6 @@ export const MENU_VALE_MS = 30 * 60000;
 export const MENU_DE_NOVO_MS = 6 * 3600000;
 /** quem acabou de receber mensagem do robô (24 h) está respondendo a ela: texto solto não puxa o menu */
 export const RESPONDENDO_MS = 24 * 3600000;
-/** o aviso de "número fora do cadastro", no máximo uma vez por dia */
-const AVISO_DE_NOVO_MS = 24 * 3600000;
 
 // O jeito do autoatendimento (27/11/2026, o dono: "deixe o robo mais elaborado, ... troque o nome para 'autoatendimento
 // nilma contabilidade'"): o título em negrito, a saudação pela hora, o nome da empresa sem tudo em maiúsculas, os números
@@ -396,7 +403,8 @@ const LEMBRETE = '_A qualquer momento, digite *menu* para voltar aqui._';
 /** com o Claude do escritório ligado, o menu diz que dá para escrever com as próprias palavras */
 const DICA_DO_CLAUDE = '✍️ Se preferir, escreva o que precisa, como _"me manda o DAS de outubro"_.';
 /** o fim de cada atendimento (os documentos, o "não achei" e o falar com a equipe) */
-export const TEXTO_DE_MAIS_ALGUMA = 'Precisa de mais alguma coisa? Responda com outro número do menu ou *0* para encerrar.';
+// 30/11/2026 ("o cliente nao vai finalizar"): sem pedir o 0; o atendimento se encerra sozinho (passoDoOk e os 30 min)
+export const TEXTO_DE_MAIS_ALGUMA = 'Precisa de mais alguma coisa? É só responder com outro número do menu.';
 export const TEXTO_DE_ENCERRAR = 'Atendimento encerrado. Obrigado! Quando precisar, é só mandar *menu*. 👋';
 
 const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -444,6 +452,50 @@ export const TEXTO_FORA_DO_CADASTRO = [
   '',
   'Olá! Não achamos este número no cadastro de nenhuma empresa. Fale com a equipe pelo WhatsApp ' + numeroFormatado(NUMERO_DO_ESCRITORIO) + '.',
 ].join('\n');
+
+// ---------- fora do horário (30/11/2026, o dono escolheu o "7") ----------
+// O menu e os documentos respondem a qualquer hora; o que vai para a equipe, fora do horário (seg. a sex., das 8h às 18h de
+// Brasília; feriado não conta), diz quando a resposta vem.
+export const HORARIO_DA_EQUIPE = { inicio: 8, fim: 18 };
+const DIAS_DA_SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+
+/** null = no horário; fora dele, quando a equipe volta ("amanhã, a partir das 8h", "na segunda-feira, a partir das 8h"). */
+export function quandoAEquipeVolta(agora: number): string | null {
+  const d = new Date(agora - 3 * 3600000);
+  const dia = d.getUTCDay();
+  const h = d.getUTCHours();
+  const util = (x: number) => x >= 1 && x <= 5;
+  if (util(dia) && h >= HORARIO_DA_EQUIPE.inicio && h < HORARIO_DA_EQUIPE.fim) return null;
+  const as = ', a partir das ' + HORARIO_DA_EQUIPE.inicio + 'h';
+  if (util(dia) && h < HORARIO_DA_EQUIPE.inicio) return 'hoje' + as;
+  for (let k = 1; k <= 7; k++) {
+    const outro = (dia + k) % 7;
+    if (util(outro)) return (k === 1 ? 'amanhã' : 'na ' + DIAS_DA_SEMANA[outro]) + as;
+  }
+  return 'no próximo dia útil' + as;
+}
+
+/** "Estamos fora do horário (...): a resposta vem por aqui mesmo amanhã, a partir das 8h." ('' no horário) */
+function foraDoHorario(agora: number): string {
+  const volta = quandoAEquipeVolta(agora);
+  return volta ? 'Estamos fora do horário (seg. a sex., das ' + HORARIO_DA_EQUIPE.inicio + 'h às ' + HORARIO_DA_EQUIPE.fim + 'h): a resposta vem por aqui mesmo ' + volta + '.' : '';
+}
+
+/** O "falar com a equipe" (o 4 do menu), com o fora do horário quando for o caso. */
+export function textoDoEscritorio(agora: number): string {
+  const fora = foraDoHorario(agora);
+  return fora
+    ? ['Certo! Avisamos a equipe do escritório. ' + fora + ' Se for urgente, chame direto no WhatsApp ' + numeroFormatado(NUMERO_DO_ESCRITORIO) + '.', '', TEXTO_DE_MAIS_ALGUMA].join('\n')
+    : TEXTO_DO_ESCRITORIO;
+}
+
+/** O "não entendi" que chama a equipe, com o fora do horário quando for o caso. */
+export function textoNaoEntendiEquipe(agora: number): string {
+  const fora = foraDoHorario(agora);
+  return fora
+    ? ['Desculpe, não consegui entender. Avisamos a equipe do escritório. ' + fora + ' Se for urgente, chame no WhatsApp ' + numeroFormatado(NUMERO_DO_ESCRITORIO) + '.', '', 'Para voltar às opções, digite *menu*.'].join('\n')
+    : TEXTO_NAO_ENTENDI_EQUIPE;
+}
 
 export const TEXTO_DO_ESCRITORIO = [
   'Certo! Avisamos a equipe do escritório, que vai te responder assim que possível. Se for urgente, chame direto no WhatsApp ' +
@@ -498,10 +550,9 @@ export function passoDoAtendimento(
   const n = /^\d{1,2}$/.test(t) ? Number(t) : 0;
   const nada = (conversa = c): PassoDoAtendimento => ({ responder: '', acao: null, conversa });
 
-  if (!empresas.length) {
-    if (agora - c.avisoEm < AVISO_DE_NOVO_MS) return nada();
-    return { responder: TEXTO_FORA_DO_CADASTRO, acao: null, conversa: { ...c, etapa: '', empresa: null, avisoEm: agora } };
-  }
+  // número fora do cadastro (30/11/2026, o dono: "O robo so responde coisas de numeros de empresas clientes ... nao encha a
+  // conversa de coisa"): nada, nem o aviso de antes; quem não é cliente não recebe mensagem do robô
+  if (!empresas.length) return nada();
   // a empresa escolhida antes ainda é deste número?
   const empresa = (c.empresa ? empresas.find(e => e.codigo === c.empresa?.codigo) : undefined) || (empresas.length === 1 ? empresas[0] : null);
   const esperando = { aguardando: true, invalidas: 0 };
@@ -516,7 +567,7 @@ export function passoDoAtendimento(
   const naoEntendeu = (): PassoDoAtendimento => {
     const invalidas = (c.invalidas || 0) + 1;
     if (invalidas >= MAX_NAO_ENTENDI && empresa) {
-      return { responder: comEquipe ? TEXTO_NAO_ENTENDI_EQUIPE : TEXTO_NAO_ENTENDI_SEM_AVISO, acao: { tipo: 'escritorio', empresa }, conversa: { ...c, empresa, aguardando: false, invalidas: 0, menuEm: agora } };
+      return { responder: comEquipe ? textoNaoEntendiEquipe(agora) : TEXTO_NAO_ENTENDI_SEM_AVISO, acao: { tipo: 'escritorio', empresa }, conversa: { ...c, empresa, aguardando: false, invalidas: 0, menuEm: agora } };
     }
     const opcoes = empresa ? textoDoMenu(empresa, agora) : textoDasEmpresas(empresas, agora);
     return { responder: TEXTO_NAO_ENTENDI + '\n\n' + opcoes, acao: null, conversa: { ...c, aguardando: true, invalidas, menuEm: agora } };
@@ -540,7 +591,7 @@ export function passoDoAtendimento(
     // depois de atender, o menu continua valendo (27/11/2026, o dono: "se ja mandei uma mensagem ele so repete"): outro número
     // da lista é atendido direto por mais 30 min; o "obrigado" que vem não puxa o menu de novo (menuEm = agora)
     return {
-      responder: opcao.acao === 'escritorio' ? (comEquipe ? TEXTO_DO_ESCRITORIO : TEXTO_DO_ESCRITORIO_SEM_AVISO) : '', acao: { tipo: opcao.acao, empresa },
+      responder: opcao.acao === 'escritorio' ? (comEquipe ? textoDoEscritorio(agora) : TEXTO_DO_ESCRITORIO_SEM_AVISO) : '', acao: { tipo: opcao.acao, empresa },
       conversa: { ...c, etapa: 'menu', empresa, menuEm: agora, aguardando: false, invalidas: 0 },
     };
   }
@@ -1442,8 +1493,8 @@ export function textoDoResumo(c: ContagemDoDia): string {
 export type GrupoDaChave = 'atendimento' | 'escritorio' | 'avisos' | 'trava';
 
 export const GRUPOS_DAS_CHAVES: { id: GrupoDaChave; titulo: string; dica: string; chaves: ChaveDoWhatsapp[] }[] = [
-  { id: 'atendimento', titulo: 'Atendimento ao cliente', dica: 'Quando o cliente escreve para o robô', chaves: ['respostas', 'conversas', 'arquivos', 'autoatendimento', 'ia', 'chamados', 'equipe', 'audio', 'avaliacao'] },
-  { id: 'escritorio', titulo: 'Envios do escritório', dica: 'O que o nads manda junto com o e-mail', chaves: ['guias', 'boletos', 'mandei'] },
+  { id: 'atendimento', titulo: 'Atendimento ao cliente', dica: 'Quando o cliente escreve para o robô', chaves: ['respostas', 'conversas', 'arquivos', 'autoatendimento', 'ia', 'chamados', 'equipe', 'tarefaDaEquipe', 'audio', 'avaliacao'] },
+  { id: 'escritorio', titulo: 'Envios do escritório', dica: 'O que o nads manda junto com o e-mail', chaves: ['guias', 'boletos', 'mandei', 'cobranca'] },
   { id: 'avisos', titulo: 'Avisos automáticos', dica: 'O robô manda sozinho, só a quem já conversou com ele', chaves: ['avisoGuias', 'avisoCertificado', 'avisoBoleto', 'resumoDoDia'] },
   { id: 'trava', titulo: 'Trava e testes', dica: 'Quem pode receber', chaves: ['liberado'] },
 ];
@@ -1453,7 +1504,7 @@ export const GRUPOS_DAS_CHAVES: { id: GrupoDaChave; titulo: string; dica: string
  * ligada, recuada embaixo dela. O robô já não usa a dependente sem a de cima (o Claude e o áudio só no autoatendimento; o
  * chamado só pelo Claude; a nota só nas tarefas que o autoatendimento abre).
  */
-export const PAI_DA_CHAVE: Partial<Record<ChaveDoWhatsapp, ChaveDoWhatsapp>> = { ia: 'autoatendimento', audio: 'autoatendimento', avaliacao: 'autoatendimento', equipe: 'autoatendimento', chamados: 'ia' };
+export const PAI_DA_CHAVE: Partial<Record<ChaveDoWhatsapp, ChaveDoWhatsapp>> = { ia: 'autoatendimento', audio: 'autoatendimento', avaliacao: 'autoatendimento', equipe: 'autoatendimento', tarefaDaEquipe: 'equipe', chamados: 'ia' };
 
 /** Se a chave aparece na tela: todas as de cima ligadas. */
 export function chaveAparece(chave: ChaveDoWhatsapp, c: Pick<ChavesDoWhatsapp, ChaveDoWhatsapp>): boolean {
@@ -1471,7 +1522,7 @@ export function nivelDaChave(chave: ChaveDoWhatsapp): number {
 export const CURTO_DA_CHAVE: Record<ChaveDoWhatsapp, string> = {
   autoatendimento: 'Menu de opções para quem escreve', ia: 'O Claude entende e escreve a resposta', audio: 'Transcreve o áudio do cliente (Gemini)',
   respostas: 'Grava o que o cliente responde aos pedidos', conversas: 'Guarda a conversa para responder pelo nads', arquivos: 'PDF e foto do cliente vão para o Drive',
-  chamados: 'Pedido para a equipe vira chamado na Área', equipe: 'Pedido de ajuda vira tarefa e aviso no celular', avaliacao: 'Pede nota de 1 a 5 ao concluir a tarefa',
+  chamados: 'Pedido para a equipe vira chamado na Área', equipe: 'O pedido de ajuda vai para a equipe (Respostas)', tarefaDaEquipe: 'Vira tarefa no Início e aviso no celular', cobranca: 'Cobra o que falta, com um clique em Conversas', avaliacao: 'Pede nota de 1 a 5 ao concluir a tarefa',
   guias: 'Aviso das guias do lote do Fiscal', boletos: 'Boleto de honorários em PDF', mandei: 'Link do Mandei depois do e-mail',
   avisoGuias: 'Lembra a guia 2 dias antes de vencer', avisoCertificado: 'Avisa o certificado a 15, 5 e 1 dia', avisoBoleto: 'Manda a 2ª via do boleto vencido',
   resumoDoDia: 'Resumo às 18h no WhatsApp do escritório', liberado: 'Desligada, só os números de teste recebem',
@@ -1558,12 +1609,13 @@ export function lerResultadoDaSimulacao(bruto: unknown): ResultadoDaSimulacao {
 // recebe o aviso no celular.
 
 /** O aviso ao cliente quando o pedido vai para a equipe (vai junto da resposta do Claude). */
-export function avisoDaEquipeAoCliente(itens: string[]): string {
+export function avisoDaEquipeAoCliente(itens: string[], agora?: number): string {
   const lista = itens.slice(0, MAX_ITENS_PARA_A_EQUIPE);
+  const fora = agora === undefined ? '' : foraDoHorario(agora);
   return [
     lista.length ? '📌 *Passei para a equipe do escritório:*' : '📌 *Passei o seu pedido para a equipe do escritório.*',
     ...lista.map(i => '• ' + i),
-    'A resposta vem por aqui mesmo, assim que alguém da equipe olhar. Se for urgente, chame no WhatsApp ' + numeroFormatado(NUMERO_DO_ESCRITORIO) + '.',
+    (fora || 'A resposta vem por aqui mesmo, assim que alguém da equipe olhar.') + ' Se for urgente, chame no WhatsApp ' + numeroFormatado(NUMERO_DO_ESCRITORIO) + '.',
   ].join('\n');
 }
 
@@ -1608,4 +1660,145 @@ export function avisoNoCelularDaEquipe(empresa: string, d: { motivo: string; ite
     titulo: ('WhatsApp: ' + nomeDaEmpresa(empresa) + (novoPedido ? ' pediu de novo' : '')).slice(0, 80),
     corpo: (itens.length ? itens.join(' · ') : d.motivo).slice(0, 180),
   };
+}
+
+// ---------- a resposta da tarefa volta ao cliente (30/11/2026, o dono escolheu o "1") ----------
+// Ao concluir a tarefa que veio do WhatsApp (id whatsapp-<código>-<dia>), o nads pergunta o que responder ao cliente; o texto
+// vai como parecer, com PREFIXO_DA_RESPOSTA_AO_CLIENTE na frente (a regra do banco já aceita parecer; nenhum campo novo). O
+// robô (a cada 3 min) lê as tarefas com whatsapp.resposta 'pendente': a concluída com esse parecer manda ao cliente pela
+// fila (a trava e o freio de sempre) e vira 'enviada'; a concluída sem ele vira 'sem-resposta'; a cancelada, 'nao'.
+
+export const PREFIXO_DA_RESPOSTA_AO_CLIENTE = 'Resposta ao cliente pelo WhatsApp: ';
+
+/** A tarefa veio do WhatsApp do robô (o id da tarefa da equipe). */
+export function ehTarefaDoWhatsapp(id: string): boolean {
+  return /^whatsapp-\d+-\d{8}$/.test(id);
+}
+
+/** A última resposta ao cliente escrita nos pareceres desde `desde` (ISO; '' = qualquer uma), ou null. */
+export function respostaAoClienteDaTarefa(pareceres: unknown, desde = ''): { texto: string; por: string } | null {
+  const lista = Array.isArray(pareceres) ? pareceres : [];
+  for (let i = lista.length - 1; i >= 0; i--) {
+    const p = (lista[i] && typeof lista[i] === 'object' ? lista[i] : {}) as Record<string, unknown>;
+    const t = texto(p.texto);
+    if (!t.startsWith(PREFIXO_DA_RESPOSTA_AO_CLIENTE)) continue;
+    if (desde && texto(p.em) < desde) return null;
+    const resposta = t.slice(PREFIXO_DA_RESPOSTA_AO_CLIENTE.length).trim();
+    if (resposta) return { texto: resposta.slice(0, 3000), por: texto(p.por) };
+  }
+  return null;
+}
+
+/** O que o cliente recebe: a resposta, quem respondeu (o primeiro nome) e o convite para continuar. */
+export function textoDaRespostaDaTarefa(resposta: string, por: string): string {
+  const nome = texto(por).trim().split(/[\s.]+/)[0];
+  return [
+    '📌 *Resposta da equipe do escritório*',
+    '',
+    resposta.trim(),
+    ...(nome ? ['', '— ' + nome] : []),
+    '',
+    '_Se precisar de mais alguma coisa, é só escrever ou digitar *menu*._',
+  ].join('\n');
+}
+
+// ---------- o freio do áudio (30/11/2026, o dono: "nao vai estourar o gemini rapido demais?") ----------
+// Cada áudio é uma chamada ao Gemini (o plano gratuito: o dono, "agente so tem o gratis"), no MODELO_DA_TRANSCRICAO, o mais
+// leve, que tem a cota própria (não divide com as outras IAs do robô). Por dia (Brasília): até LIMITE_DE_AUDIOS_POR_DIA
+// no total e LIMITE_DE_AUDIOS_POR_NUMERO por número; passou, o áudio não vai ao Gemini e o cliente recebe, uma vez no dia,
+// o pedido para escrever.
+
+export const MODELO_DA_TRANSCRICAO = 'gemini-2.5-flash-lite';
+export const LIMITE_DE_AUDIOS_POR_DIA = 40;
+export const LIMITE_DE_AUDIOS_POR_NUMERO = 8;
+export const TEXTO_AUDIO_DEMAIS = 'Não consigo ouvir mais áudios hoje. 🙏 Pode escrever o que precisa? Ou digite *menu* para ver as opções.';
+/** o Gemini recusou (a cota do gratuito acabou, ou caiu): uma vez no dia por número */
+export const TEXTO_AUDIO_FALHOU = 'Não consegui ouvir o seu áudio agora. 🙏 Pode escrever o que precisa? Ou digite *menu* para ver as opções.';
+
+/** A contagem de hoje (a de outro dia começa do zero), numa cópia que pode mudar. */
+export function contagemDeHoje(c: Partial<ContagemDeAudios> | null, dia: string): ContagemDeAudios {
+  return c && c.dia === dia ? { dia, total: Number(c.total) || 0, porNumero: { ...(c.porNumero || {}) }, avisados: [...(c.avisados || [])] } : { dia, total: 0, porNumero: {}, avisados: [] };
+}
+
+/** Marca o número como avisado hoje (o aviso do áudio vai uma vez no dia): true = avisar agora. */
+export function avisarDoAudio(c: ContagemDeAudios, numero: string): boolean {
+  if (c.avisados.includes(numero)) return false;
+  c.avisados.push(numero);
+  return true;
+}
+
+export interface ContagemDeAudios { dia: string; total: number; porNumero: Record<string, number>; avisados: string[] }
+
+/** Conta mais um áudio do número: { pode: vai ao Gemini; avisar: manda o TEXTO_AUDIO_DEMAIS (uma vez no dia); contagem }. */
+export function contarAudio(c: ContagemDeAudios | null, dia: string, numero: string): { pode: boolean; avisar: boolean; contagem: ContagemDeAudios } {
+  const atual: ContagemDeAudios = c && c.dia === dia ? { ...c, porNumero: { ...c.porNumero }, avisados: [...c.avisados] } : { dia, total: 0, porNumero: {}, avisados: [] };
+  const doNumero = atual.porNumero[numero] || 0;
+  if (atual.total >= LIMITE_DE_AUDIOS_POR_DIA || doNumero >= LIMITE_DE_AUDIOS_POR_NUMERO) {
+    const avisar = !atual.avisados.includes(numero);
+    if (avisar) atual.avisados.push(numero);
+    return { pode: false, avisar, contagem: atual };
+  }
+  atual.total++;
+  atual.porNumero[numero] = doNumero + 1;
+  return { pode: true, avisar: false, contagem: atual };
+}
+
+// ---------- o atendimento se encerra sozinho (30/11/2026, o dono: "o cliente nao vai finalizar, voce deve finalizar
+// automatico ou perguntar se tudo certo ou algo assim quando acabar") ----------
+// O "tá", "ok", "obrigado", 👍 logo depois de um atendimento encerra a conversa com uma frase curta, uma vez; os "ok" que
+// vêm depois não recebem nada. Sem mensagem por MENU_VALE_MS (30 min), o atendimento já está encerrado: a próxima mensagem
+// começa de novo (o menu com a saudação). Nunca vai ao Claude (não gasta e não enche a conversa).
+
+export const TEXTO_DE_ATE_LOGO = 'Combinado! 😊 Se precisar de mais alguma coisa, é só chamar.';
+
+const PALAVRAS_DE_OK = new Set(('ok okay oks okk okok ta bom certo certinho beleza blz show valeu vlw obrigado obrigada obg obgd brigado brigada muito muitissimo ' +
+  'grato grata agradeco agradecido agradecida entendi entendido perfeito otimo combinado tudo tranquilo tchau ate mais logo joia top sim e de nada entao ' +
+  'abraco abracos beijo beijos legal massa demais ah aa hum uhum isso pode deixar maravilha excelente amem deus abencoe').split(' '));
+
+/** "tá", "ok obrigado", "valeu!", "👍🙏": só concordar, agradecer ou se despedir (até 6 palavras). */
+export function ehOkOuObrigado(recebido: string): boolean {
+  const bruto = String(recebido || '').trim();
+  if (!bruto) return false;
+  if (/^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\s|\u200d|\ufe0f)+$/u.test(bruto)) return true;
+  const palavras = normal(bruto).split(' ').filter(Boolean);
+  return palavras.length > 0 && palavras.length <= 6 && palavras.every(p => PALAVRAS_DE_OK.has(p));
+}
+
+/**
+ * O "ok" do cliente: null = não é (segue o atendimento). Logo depois de um atendimento (conversa aberta, nos 30 min), encerra
+ * com TEXTO_DE_ATE_LOGO; já encerrada, ou com o menu esperando o número, não responde nada.
+ */
+export function passoDoOk(guardada: ConversaDoAtendimento | null, recebido: string, agora: number): { responder: string; conversa: ConversaDoAtendimento } | null {
+  if (!guardada || !ehOkOuObrigado(recebido)) return null;
+  const c = { ...CONVERSA_NOVA, ...guardada };
+  const recente = agora - c.menuEm < MENU_VALE_MS;
+  if (c.etapa !== '' && recente && !c.aguardando) return { responder: TEXTO_DE_ATE_LOGO, conversa: { ...c, etapa: '', aguardando: false, invalidas: 0, menuEm: agora } };
+  if (agora - c.menuEm < MENU_DE_NOVO_MS) return { responder: '', conversa: c };
+  return null;
+}
+
+// ---------- cobrar os documentos pelo WhatsApp (30/11/2026, o dono escolheu o "3", "nao automatico") ----------
+// A Central pede (tipo TIPO_DA_COBRANCA, com o código e o mês); o robô vê o que falta com a mesma conta da cobrança por
+// e-mail (robo/regua-cobranca.js › faltandoDo), monta o texto daqui e põe na fila do WhatsApp (a trava e o freio de sempre).
+
+export const TIPO_DA_COBRANCA = 'whatsapp-cobranca';
+
+/** O pedido da Central: o cliente (código) e o mês (AAAA-MM). */
+export function pedidoDeCobranca(d: { codigo: string; nome: string; competencia: string }, por: { nome: string; email: string; uid: string }): Record<string, unknown> {
+  const codigo = String(d.codigo || '').replace(/\D/g, '');
+  if (!codigo) throw new Error('Escolha o cliente.');
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(d.competencia)) throw new Error('Escolha o mês.');
+  return { tipo: TIPO_DA_COBRANCA, status: 'pendente', codigo, empresa: String(d.nome || '').slice(0, 120), competencia: d.competencia,
+    criadoPor: por.nome, criadoPorEmail: por.email, criadoPorUid: por.uid, origem: 'nads' };
+}
+
+/** O texto ao cliente: o mês, a lista do que falta e como mandar (o link da página do cliente, se tiver). */
+export function textoDaCobrancaDeDocumentos(d: { empresa: string; competencia: string; faltando: string[]; link?: string }): string {
+  return [
+    'Olá! Para fecharmos a contabilidade de *' + mesPorExtenso(d.competencia) + '* de *' + nomeDaEmpresa(d.empresa) + '*, ainda faltam:',
+    '',
+    ...d.faltando.slice(0, 10).map(f => '• ' + f),
+    '',
+    'Pode mandar por aqui mesmo (PDF ou foto). 📎' + (d.link ? '\nOu pelo link: ' + d.link : ''),
+  ].join('\n');
 }

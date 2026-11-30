@@ -48,7 +48,10 @@ let ARQUIVO_DO_ATENDIMENTO = path.join(__dirname, 'whatsapp-atendimento.json');
 let ARQUIVO_DOS_AVISOS = path.join(__dirname, 'whatsapp-avisos.json');
 // o resumo do dia (28/11/2026): a contagem de hoje e o dia em que já foi mandado (sem ler o banco)
 let ARQUIVO_DO_RESUMO = path.join(__dirname, 'whatsapp-resumo.json');
+// o freio do áudio (30/11/2026): quantos foram ao Gemini hoje (fora do git)
+let ARQUIVO_DOS_AUDIOS = path.join(__dirname, 'whatsapp-audios.json');
 let relogioDosAvisos = null;
+let relogioDasRespostas = null;
 const MAX_ARQUIVO_BYTES = 10 * 1024 * 1024;
 const MAX_QRS = 5;                      // cada QR vale ~20 s: depois de uns 2 minutos sem ler, desiste
 const RENOVAR_A_CADA_MS = 10 * 60000;   // o "estou vivo" enquanto conectado
@@ -348,6 +351,11 @@ function iniciarWhatsapp({ db, log, roboRef, painel, avisos }) {
     rodarAvaliacoes(Date.now()).catch(err => log('whatsapp: a pesquisa de satisfação falhou:', err.message));
     rodarResumo(Date.now()).catch(err => log('whatsapp: o resumo do dia falhou:', err.message));
   }, 30 * 60000);
+  // a resposta das tarefas concluídas volta ao cliente (30/11/2026): mais perto do concluir que os avisos
+  clearInterval(relogioDasRespostas);
+  relogioDasRespostas = setInterval(() => {
+    rodarRespostasDasTarefas(Date.now()).catch(err => log('whatsapp: a resposta das tarefas falhou:', err.message));
+  }, 3 * 60000);
   // as chaves (27/11/2026): só este documento, escutado (uma leitura por mudança)
   pararChaves = db.collection('config').doc('whatsapp').onSnapshot(s => {
     const antes = JSON.stringify([chaves.liberado, chaves.numerosDeTeste]);
@@ -364,6 +372,7 @@ function iniciarWhatsapp({ db, log, roboRef, painel, avisos }) {
 function pararWhatsapp() {
   if (pararChaves) { try { pararChaves(); } catch (e) { /* segue */ } pararChaves = null; }
   clearInterval(relogioDosAvisos); relogioDosAvisos = null;
+  clearInterval(relogioDasRespostas); relogioDasRespostas = null;
   pararSocket();
 }
 
@@ -454,7 +463,7 @@ async function atenderPedido(p, ref, anexo) {
   const texto = String(p.texto).trim();
   // com o PDF, a mensagem vai de legenda dele (uma mensagem só, como o Acessórias)
   // a resposta da equipe pela tela Conversas (28/11/2026): conta no freio de resposta e fica na conversa como da equipe
-  const daEquipe = p.origem === 'conversa';
+  const daEquipe = p.origem === 'conversa' || p.origem === 'tarefa';
   const idDaMensagem = await emOrdem(() => enviar(numero, arquivo
     ? { document: arquivo.buffer, mimetype: arquivo.mime, fileName: arquivo.nome, caption: texto }
     : { text: texto }, daEquipe, daEquipe ? { de: 'equipe', por: String(p.criadoPor || '') } : null));
@@ -543,7 +552,7 @@ let transcrever = async (buffer, mime) => {
   const { GoogleGenAI } = require('@google/genai');
   const ai = new GoogleGenAI({ apiKey: chave });
   const r = await ai.models.generateContent({
-    model: 'gemini-2.5-flash',
+    model: W.MODELO_DA_TRANSCRICAO,
     contents: [{ role: 'user', parts: [{ inlineData: { mimeType: String(mime || 'audio/ogg').split(';')[0], data: buffer.toString('base64') } }, { text: W.PEDIDO_DE_TRANSCRICAO }] }],
   });
   return r.text;
@@ -551,10 +560,28 @@ let transcrever = async (buffer, mime) => {
 async function atenderAudio(m, r, agora) {
   const teste = numerosDeTeste().some(t => W.mesmoNumero(t, r.numero));
   if (!chaves.liberado && !teste) return;
+  // só de número de cliente (30/11/2026): o áudio de quem não está no cadastro nem é baixado
+  if (!(await empresasDoNumero(r.numero, teste)).length) return;
+  // o freio do Gemini: por dia, no total e por número; passou, pede para escrever (uma vez no dia)
+  const freio = W.contarAudio(lerJson(ARQUIVO_DOS_AUDIOS), diaDeBrasilia(agora), r.numero);
+  guardarJson(ARQUIVO_DOS_AUDIOS, freio.contagem, 'a contagem dos áudios');
+  if (!freio.pode) {
+    st.log('whatsapp: áudio de', R.numeroFormatado(r.numero), 'não transcrito: passou o limite do dia');
+    if (freio.avisar) await enviar(r.numero, { text: W.TEXTO_AUDIO_DEMAIS }, true).catch(err => st.log('whatsapp: não avisei do limite do áudio -', err.message));
+    return;
+  }
   const buffer = await baixarMidia(m);
   const motivo = W.motivoParaNaoTranscrever(Number(r.duracao) || 0, buffer ? buffer.length : 0);
   if (motivo) { st.log('whatsapp: áudio de', R.numeroFormatado(r.numero), 'não transcrito:', motivo); return; }
-  const t = W.transcricaoLimpa(await transcrever(buffer, r.mime).catch(err => { st.log('whatsapp: a transcrição falhou:', err.message); return ''; }));
+  let falhou = false;
+  const t = W.transcricaoLimpa(await transcrever(buffer, r.mime).catch(err => { falhou = true; st.log('whatsapp: a transcrição falhou:', err.message); return ''; }));
+  if (falhou) {
+    // a cota do Gemini gratuito acabou (ou ele caiu): o cliente fica sabendo, uma vez no dia
+    const c = W.contagemDeHoje(lerJson(ARQUIVO_DOS_AUDIOS), diaDeBrasilia(agora));
+    if (W.avisarDoAudio(c, r.numero)) await enviar(r.numero, { text: W.TEXTO_AUDIO_FALHOU }, true).catch(() => {});
+    guardarJson(ARQUIVO_DOS_AUDIOS, c, 'a contagem dos áudios');
+    return;
+  }
   if (!t) return;
   st.log('whatsapp: áudio de', R.numeroFormatado(r.numero), 'transcrito (' + t.length + ' letras)');
   if (chaves.conversas) registrarNaConversa(r.numero, { de: 'cliente', texto: '(áudio, transcrito) ' + t, em: new Date(agora).toISOString() });
@@ -670,7 +697,7 @@ async function avisarAEquipe(e, r, oque, itens = []) {
   const resumo = itens.length ? itens.join('; ') : String(oque);
   // a chave equipe desligada (30/11/2026): ninguém é avisado (o cliente já recebeu o WhatsApp do escritório)
   if (!chaves.equipe) { naSimulacao({ tipo: 'nota', texto: 'A chave Passar para a equipe está desligada: ninguém seria avisado (' + resumo.slice(0, 200) + ').' }); return; }
-  if (naSimulacao({ tipo: 'nota', texto: 'Avisaria a equipe (registro em Respostas, tarefa no Início do responsável e aviso no celular): ' + resumo.slice(0, 300) })) return;
+  if (naSimulacao({ tipo: 'nota', texto: 'Avisaria a equipe (registro em Respostas' + (chaves.tarefaDaEquipe ? ', tarefa no Início do responsável e aviso no celular' : '; a chave Criar tarefa está desligada') + '): ' + resumo.slice(0, 300) })) return;
   const agora = agoraIso();
   await st.db.collection('solicitacoesEmail').add({
     tipo: 'whatsapp-recebida', status: 'recebida', origem: 'autoatendimento', pedeEscritorio: true, numero: r.numero, codigo: e.codigo,
@@ -679,7 +706,8 @@ async function avisarAEquipe(e, r, oque, itens = []) {
   });
   st.log('whatsapp: ' + e.nome + ' pediu para falar com o escritório');
   contar({ tipo: 'pedido', empresa: e.nome, motivo: String(oque) });
-  await criarTarefaDaEquipe(e, r, oque, itens).catch(err => st.log('whatsapp: não criei a tarefa da equipe de', e.nome, '-', err.message));
+  // a tarefa só com a chave (30/11/2026); sem ela, fica o registro em Respostas
+  if (chaves.tarefaDaEquipe) await criarTarefaDaEquipe(e, r, oque, itens).catch(err => st.log('whatsapp: não criei a tarefa da equipe de', e.nome, '-', err.message));
 }
 
 /**
@@ -705,6 +733,8 @@ async function criarTarefaDaEquipe(e, r, oque, itens = []) {
     const acr = W.acrescimoNaTarefa({ motivo: String(oque), itens, agora });
     const mudar = { descricao: W.descricaoComAcrescimo(String(t.descricao || ''), acr.texto), historico: (Array.isArray(t.historico) ? t.historico : []).concat(acr.historico), atualizadaEm: new Date(agora).toISOString() };
     if (t.status === 'concluida' || t.status === 'cancelada') Object.assign(mudar, { status: 'pendente', concluidaEm: '' });
+    // o novo pedido espera a nova resposta (a de antes já foi)
+    if (t.whatsapp && t.whatsapp.numero) Object.assign(mudar, { 'whatsapp.resposta': 'pendente', 'whatsapp.respostaDesde': new Date(agora).toISOString() });
     await ref.update(mudar);
     st.log('whatsapp: novo pedido na tarefa #' + (t.numero || '?') + ' (' + e.nome + ')');
     avisarNoCelular(t.responsavel && t.responsavel.uid, e, { motivo: String(oque), itens }, true);
@@ -727,7 +757,8 @@ async function criarTarefaDaEquipe(e, r, oque, itens = []) {
   const campos = Object.assign({}, t, { pessoas: W.pessoasDaTarefa(t) });
   delete campos.id;
   // o número que pediu (28/11/2026): com a chave avaliacao, ao concluir a tarefa o robô pergunta a nota (rodarAvaliacoes)
-  campos.whatsapp = Object.assign({ numero: r.numero }, chaves.avaliacao ? { avaliacao: 'pendente' } : {});
+  // a resposta da tarefa (30/11/2026): fica pendente até a tarefa ser concluída (com ou sem a resposta ao cliente)
+  campos.whatsapp = Object.assign({ numero: r.numero, resposta: 'pendente', respostaDesde: new Date(agora).toISOString() }, chaves.avaliacao ? { avaliacao: 'pendente' } : {});
   try { await ref.create(campos); } catch (err) { if (err.code !== 6) throw err; return false; }
   st.log('whatsapp: tarefa #' + numero + ' para ' + u.nome + ' (' + e.nome + ')');
   avisarNoCelular(u.uid, e, { motivo: String(oque), itens }, false);
@@ -871,7 +902,7 @@ async function escreverComOClaude(r, empresa, guardada, agora) {
   const chamaAEquipe = resp.equipe || (resp.chamado && chamado !== 'aberto');
   const itens = resp.paraAEquipe.length ? resp.paraAEquipe : resp.chamado && chamado !== 'aberto' ? [resp.chamado.titulo || resp.chamado.texto.slice(0, 160)] : [];
   // a resposta sem as frases da equipe (o aviso com a lista vai embaixo e diz isso de um jeito só)
-  const texto = chamaAEquipe ? W.semFalarDaEquipe(resp.resposta) + '\n\n' + (chaves.equipe ? W.avisoDaEquipeAoCliente(itens) : W.semEquipeAoCliente()) : resp.resposta;
+  const texto = chamaAEquipe ? W.semFalarDaEquipe(resp.resposta) + '\n\n' + (chaves.equipe ? W.avisoDaEquipeAoCliente(itens, agora) : W.semEquipeAoCliente()) : resp.resposta;
   const h = W.historicoCom(W.historicoCom(historico, { de: 'cliente', texto: r.texto }), { de: 'robo', texto });
   // a conversa fica aberta no menu (o número digitado continua valendo), com as falas para a próxima vez
   gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, guardada || {}, { etapa: 'menu', empresa, empresas: [], menuEm: agora, aguardando: false, invalidas: 0, historico: h }));
@@ -895,6 +926,13 @@ async function atender(r, agora) {
   if (!sim && !chaves.liberado && !teste) return;
   const empresas = sim ? sim.empresas : await empresasDoNumero(r.numero, teste);
   const guardada = lerAtendimento(r.numero);
+  // o "tá", "ok", "obrigado" (30/11/2026): encerra o atendimento uma vez, sem o Claude; os seguintes, nada
+  const ok = empresas.length ? W.passoDoOk(guardada, r.texto, agora) : null;
+  if (ok) {
+    gravarAtendimento(r.numero, Object.assign({}, ok.conversa, { empresas: [], historico: W.historicoCom((guardada && guardada.historico) || [], { de: 'cliente', texto: r.texto }) }));
+    if (ok.responder) await enviar(r.numero, { text: ok.responder }, true);
+    return;
+  }
   // o texto livre ("me manda o DAS") com a chave ia: o Claude do escritório escreve a resposta
   if (chaves.ia && W.vaiAoClaude(r.texto) && empresas.length) {
     const empresa = (guardada && guardada.empresa && empresas.find(e => e.codigo === guardada.empresa.codigo)) || (empresas.length === 1 ? empresas[0] : null);
@@ -1058,6 +1096,41 @@ async function atenderSimulacao(p) {
   };
 }
 
+/**
+ * Cobrar os documentos pelo WhatsApp (tipo W.TIPO_DA_COBRANCA, 30/11/2026; só com a chave cobranca e só da equipe): o que
+ * falta do mês com a mesma conta do e-mail (regua-cobranca.js › faltandoDo), pela fila do WhatsApp (a trava e o freio), e
+ * fica registrado em documentosMensal.cobrancas (canal whatsapp), como as do e-mail.
+ */
+async function atenderCobranca(p) {
+  if (!st) throw naoLigado();
+  if (!chaves.cobranca) throw new Error('a chave Cobrar documentos está desligada (Ajustes › WhatsApp)');
+  const u = p.criadoPorUid ? await st.db.collection('usuarios').doc(String(p.criadoPorUid)).get() : null;
+  const pessoa = u && u.exists ? u.data() : null;
+  if (!pessoa || pessoa.ativo === false || !Array.isArray(pessoa.roles) || !pessoa.roles.includes('staff')) throw new Error('só a equipe cobra pelo WhatsApp');
+  const codigo = String(p.codigo || '').replace(/\D/g, '');
+  const competencia = String(p.competencia || '');
+  if (!codigo || !/^\d{4}-\d{2}$/.test(competencia)) throw new Error('a cobrança veio sem o cliente ou sem o mês');
+  const snap = await require('./clientes-cache').clientesAtivos(st.db);
+  let cliente = null;
+  snap.forEach(d => { const c = d.data() || {}; if (!cliente && String(c.codigoOrigem || '').trim() === codigo) cliente = Object.assign({ id: d.id }, c); });
+  if (!cliente) throw new Error('o cliente ' + codigo + ' não está entre os ativos');
+  const ref = st.db.collection('documentosMensal').doc(cliente.id + '_' + competencia);
+  const doc = (await ref.get()).data() || null;
+  const faltando = require('./regua-cobranca').faltandoDo(cliente, doc);
+  if (!faltando.length) throw new Error('nada falta de ' + competencia + ' (' + (cliente.nome || codigo) + ')');
+  const link = cliente.portalToken ? 'https://nilmaadvancedsystems.github.io/Entregas/cliente.html?portal=' + cliente.portalToken : '';
+  const w = await pedirPeloWhatsapp(st.db, 'cobranca', {
+    clienteId: cliente.id, cliente: cliente.nome || p.empresa || '',
+    mensagem: () => W.textoDaCobrancaDeDocumentos({ empresa: cliente.nome || p.empresa || '', competencia, faltando: faltando.map(t => t.label), link }),
+    extra: { origem: 'cobranca', codigo, competencia }, criadoPor: p.criadoPor || 'Equipe', criadoPorUid: p.criadoPorUid || '',
+  });
+  if (!w || !w.pedido) throw new Error((w && w.semEnvio) || 'a cobrança não foi para a fila');
+  const registro = { em: agoraIso(), por: String(p.criadoPor || 'Equipe'), para: w.para, tipos: faltando.map(t => t.chave), canal: 'whatsapp', departamento: 'contabil', ...(w.teste ? { teste: true } : {}) };
+  await ref.set({ clienteId: cliente.id, clienteNome: cliente.nome || '', competencia, cobrancas: ((doc && doc.cobrancas) || []).concat(registro) }, { merge: true });
+  st.log('whatsapp: cobrança de ' + competencia + ' para ' + (cliente.nome || codigo) + ' (' + faltando.length + ' documento(s))' + (w.teste ? ', como teste' : ''));
+  return { status: 'concluido', concluidoEm: agoraIso(), resumo: 'cobrou ' + faltando.map(t => t.label.split(' — ')[0]).join(', ') + (w.teste ? ' (trava fechada: foi ao escritório como teste)' : '') };
+}
+
 /** 'whatsapp-conectar' e 'whatsapp-desconectar': só admin. */
 async function atenderComando(p) {
   if (!st) throw naoLigado();
@@ -1103,6 +1176,7 @@ function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, l
   raizDoMapa = { em: 0, dados: null };
   if (leitorFalso) lerAGuia = leitorFalso;
   st = { db, log: log || (() => {}), roboRef: { set: async () => {} }, painel: null };
+  ARQUIVO_DOS_AUDIOS = path.join(pasta, 'whatsapp-audios.json');
   sock = sockFalso;
   estado = { situacao: 'conectado', numero: '553800000000', motivo: '' };
   chaves = W.lerChaves(chavesDoTeste);
@@ -1228,6 +1302,8 @@ async function rodarAvaliacoes(agora) {
     const velha = t.criadaEm && agora - Date.parse(t.criadaEm) > 30 * 864e5;
     if (t.status === 'cancelada' || !numero || (velha && t.status !== 'concluida')) { await d.ref.update({ 'whatsapp.avaliacao': 'nao' }); continue; }
     if (t.status !== 'concluida') continue;
+    // a resposta da equipe vai antes da pergunta da nota (rodarRespostasDasTarefas, a cada 3 min)
+    if ((t.whatsapp || {}).resposta === 'pendente') continue;
     const empresa = String(((t.clientes || [])[0] || {}).nome || '');
     const w = await pedirPeloWhatsapp(db, 'avaliacao', { telefone: numero, cliente: empresa, mensagem: () => W.perguntaDaAvaliacao(empresa), extra: { origem: 'avaliacao', tarefa: d.id } })
       .catch(err => { st.log('whatsapp: a pergunta da nota não foi para a fila:', err.message); return null; });
@@ -1242,6 +1318,38 @@ async function rodarAvaliacoes(agora) {
     st.log('whatsapp: ' + perguntou + ' pergunta(s) de satisfação na fila');
   }
   return perguntou;
+}
+
+/**
+ * A resposta da tarefa volta ao cliente (30/11/2026): as tarefas do WhatsApp com whatsapp.resposta 'pendente' (até 20). A
+ * concluída com a resposta escrita ao concluir (o parecer com W.PREFIXO_DA_RESPOSTA_AO_CLIENTE, desde respostaDesde) vai ao
+ * cliente pela fila; sem ela, 'sem-resposta'; a cancelada, a sem número e a esquecida há 30 dias, 'nao'.
+ */
+async function rodarRespostasDasTarefas(agora) {
+  if (!st || !chaves.equipe) return 0;
+  const db = st.db;
+  const snap = await db.collection('nadsTarefasDelegadas').where('whatsapp.resposta', '==', 'pendente').limit(20).get();
+  let mandou = 0;
+  for (const d of snap.docs) {
+    const t = d.data() || {};
+    const w = t.whatsapp || {};
+    const numero = String(w.numero || '');
+    const velha = t.criadaEm && agora - Date.parse(t.criadaEm) > 30 * 864e5;
+    if (t.status === 'cancelada' || !numero || (velha && t.status !== 'concluida')) { await d.ref.update({ 'whatsapp.resposta': 'nao' }); continue; }
+    if (t.status !== 'concluida') continue;
+    const resp = W.respostaAoClienteDaTarefa(t.pareceres, String(w.respostaDesde || ''));
+    if (!resp) { await d.ref.update({ 'whatsapp.resposta': 'sem-resposta' }); continue; }
+    const empresa = String(((t.clientes || [])[0] || {}).nome || '');
+    const pedido = await pedirPeloWhatsapp(db, 'equipe', {
+      telefone: numero, cliente: empresa, mensagem: () => W.textoDaRespostaDaTarefa(resp.texto, resp.por),
+      extra: { origem: 'tarefa', tarefa: d.id }, criadoPor: resp.por || 'Equipe',
+    }).catch(err => { st.log('whatsapp: a resposta da tarefa não foi para a fila:', err.message); return null; });
+    if (!pedido) continue;
+    await d.ref.update({ 'whatsapp.resposta': pedido.pedido ? 'enviada' : 'nao', 'whatsapp.respostaEm': new Date(agora).toISOString() });
+    if (pedido.pedido) mandou++;
+  }
+  if (mandou) st.log('whatsapp: ' + mandou + ' resposta(s) de tarefa para o cliente na fila');
+  return mandou;
 }
 
 /** A resposta à pergunta da nota: grava na tarefa (e em Respostas), agradece. false = não era a nota (segue o atendimento). */
@@ -1289,4 +1397,4 @@ async function rodarResumo(agora) {
   return true;
 }
 
-module.exports = { prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, atenderComando, atenderSimulacao, pedirPeloWhatsapp, chavesDoWhatsapp, receber };
+module.exports = { atenderCobranca, rodarRespostasDasTarefas, prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, atenderComando, atenderSimulacao, pedirPeloWhatsapp, chavesDoWhatsapp, receber };
