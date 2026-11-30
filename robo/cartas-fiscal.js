@@ -16,10 +16,12 @@
 //
 // A TRAVA (como a do Mandei e a dos boletos): enquanto LIBERADO_PARA_CLIENTES for false, a carta só sai como teste (para
 // INTERNOS) e o checklist automático não roda. Liberar é mudar a constante, com o ok do escritório, e atualizar o robô.
+// Liberada em 30/11/2026 pelo dono ("tira a trava", "tanto da carta de balanço quanto do checklist"; o checklist de novembro
+// para todos os clientes com Recebe ligado: "pode mandar para todos").
 const fs = require('fs');
 const path = require('path');
 
-const LIBERADO_PARA_CLIENTES = false;
+const LIBERADO_PARA_CLIENTES = true;
 const INTERNOS = ['nilmacontabilidade@gmail.com'];
 const PDF_DO_CHECKLIST = path.join(__dirname, 'modelos-fiscal', 'checklist-mensal.pdf');
 const NOME_DO_PDF_DO_CHECKLIST = 'Checklist mensal de documentos.pdf';
@@ -131,7 +133,7 @@ function clienteDosAtivos(ativos, codigo) {
 async function atenderCartaBalanco(p, deps) {
   const { db } = deps;
   const C = cartas();
-  const motivo = motivoParaNaoMandarCarta(p, { podeFiscal: await podeNoFiscal(db, p.criadoPorUid) });
+  const motivo = motivoParaNaoMandarCarta(p, { podeFiscal: await podeNoFiscal(db, p.criadoPorUid), liberado: deps.liberado ?? LIBERADO_PARA_CLIENTES });
   if (motivo) throw new Error(motivo);
   const ativos = await deps.clientesAtivos();
   let empresa;

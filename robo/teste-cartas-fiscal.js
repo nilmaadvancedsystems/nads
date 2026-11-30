@@ -102,8 +102,10 @@ const ativosDe = lista => ({ size: lista.length, forEach: fn => lista.forEach((c
 
   await caso('a trava: só o teste sai enquanto não for liberado; só o Fiscal e o admin; ano e prazo conferidos', async () => {
     const p = { tipo: 'cartaBalanco', codigo: '58', ano: 2026, prazo: '2027-01-10' };
-    assert.strictEqual(K.LIBERADO_PARA_CLIENTES, false, 'a carta não pode nascer liberada');
-    assert.match(K.motivoParaNaoMandarCarta(p, { podeFiscal: true }), /ainda não foi liberado/);
+    // liberada em 30/11/2026 pelo dono ("tira a trava")
+    assert.strictEqual(K.LIBERADO_PARA_CLIENTES, true, 'a carta e o checklist liberados para os clientes');
+    assert.strictEqual(K.motivoParaNaoMandarCarta(p, { podeFiscal: true }), '');
+    assert.match(K.motivoParaNaoMandarCarta(p, { podeFiscal: true, liberado: false }), /ainda não foi liberado/);
     assert.strictEqual(K.motivoParaNaoMandarCarta(Object.assign({ teste: true }, p), { podeFiscal: true }), '');
     assert.strictEqual(K.motivoParaNaoMandarCarta(p, { podeFiscal: true, liberado: true }), '');
     assert.match(K.motivoParaNaoMandarCarta(p, { podeFiscal: false, liberado: true }), /só o Fiscal/);
@@ -133,7 +135,7 @@ const ativosDe = lista => ({ size: lista.length, forEach: fn => lista.forEach((c
     const db = bancoDeMentira({ usuarios: { u1: { roles: ['fiscal'] } } });
     let mandou = false;
     await assert.rejects(K.atenderCartaBalanco({ tipo: 'cartaBalanco', codigo: '58', ano: 2026, prazo: '2027-01-10', criadoPorUid: 'u1' }, {
-      db, clientesAtivos: async () => ativosDe([]), certificado: () => cert, agora: () => Date.now(), enviar: async () => { mandou = true; },
+      db, liberado: false, clientesAtivos: async () => ativosDe([]), certificado: () => cert, agora: () => Date.now(), enviar: async () => { mandou = true; },
     }), /ainda não foi liberado/);
     assert.strictEqual(mandou, false);
   });
