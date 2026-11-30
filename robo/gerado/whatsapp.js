@@ -1897,7 +1897,11 @@ function textoDaRespostaDaTarefa(resposta, por) {
 		"_Se precisar de mais alguma coisa, é só escrever ou digitar *menu*._"
 	].join("\n");
 }
-const MODELO_DA_TRANSCRICAO = "gemini-2.5-flash-lite";
+const MODELOS_DA_TRANSCRICAO = ["gemini-flash-lite-latest", "gemini-flash-latest"];
+const MODELO_DA_TRANSCRICAO = MODELOS_DA_TRANSCRICAO[0];
+function modeloIndisponivel(mensagem) {
+	return /"code"\s*:\s*404|\b404\b|not found|no longer available|is not supported for generateContent/i.test(String(mensagem || ""));
+}
 const LIMITE_DE_AUDIOS_POR_DIA = 40;
 const LIMITE_DE_AUDIOS_POR_NUMERO = 8;
 const TEXTO_AUDIO_DEMAIS = "Não consigo ouvir mais áudios hoje. 🙏 Pode escrever o que precisa? Ou digite *menu* para ver as opções.";
@@ -6757,6 +6761,7 @@ exports.MAX_TEXTO_DA_SIMULACAO = MAX_TEXTO_DA_SIMULACAO;
 exports.MENU_DE_NOVO_MS = MENU_DE_NOVO_MS;
 exports.MENU_VALE_MS = MENU_VALE_MS;
 exports.MESES_DA_PASTA = MESES_DA_PASTA;
+exports.MODELOS_DA_TRANSCRICAO = MODELOS_DA_TRANSCRICAO;
 exports.MODELO_DA_TRANSCRICAO = MODELO_DA_TRANSCRICAO;
 exports.NOME_DO_ATENDIMENTO = NOME_DO_ATENDIMENTO;
 exports.NUMERO_DO_ESCRITORIO = NUMERO_DO_ESCRITORIO;
@@ -6831,6 +6836,7 @@ exports.mesPorExtenso = mesPorExtenso;
 exports.mesesCitados = mesesCitados;
 exports.mesesParaProcurar = mesesParaProcurar;
 exports.mesmoNumero = mesmoNumero;
+exports.modeloIndisponivel = modeloIndisponivel;
 exports.motivoDoFreioDaResposta = motivoDoFreioDaResposta;
 exports.motivoParaNaoGuardar = motivoParaNaoGuardar;
 exports.motivoParaNaoTranscrever = motivoParaNaoTranscrever;

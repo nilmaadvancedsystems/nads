@@ -551,11 +551,22 @@ let transcrever = async (buffer, mime) => {
   if (!chave) throw new Error('o robô está sem a chave do Gemini');
   const { GoogleGenAI } = require('@google/genai');
   const ai = new GoogleGenAI({ apiKey: chave });
-  const r = await ai.models.generateContent({
-    model: W.MODELO_DA_TRANSCRICAO,
-    contents: [{ role: 'user', parts: [{ inlineData: { mimeType: String(mime || 'audio/ogg').split(';')[0], data: buffer.toString('base64') } }, { text: W.PEDIDO_DE_TRANSCRICAO }] }],
-  });
-  return r.text;
+  // o primeiro modelo da lista; o seguinte só quando o modelo não existe mais (30/11/2026), nunca no erro da cota
+  let ultimo = null;
+  for (const model of W.MODELOS_DA_TRANSCRICAO) {
+    try {
+      const r = await ai.models.generateContent({
+        model,
+        contents: [{ role: 'user', parts: [{ inlineData: { mimeType: String(mime || 'audio/ogg').split(';')[0], data: buffer.toString('base64') } }, { text: W.PEDIDO_DE_TRANSCRICAO }] }],
+      });
+      return r.text;
+    } catch (err) {
+      ultimo = err;
+      if (!W.modeloIndisponivel(err && err.message)) throw err;
+      if (st) st.log('whatsapp: o modelo', model, 'não está disponível; tento o próximo');
+    }
+  }
+  throw ultimo || new Error('nenhum modelo de transcrição disponível');
 };
 async function atenderAudio(m, r, agora) {
   const teste = numerosDeTeste().some(t => W.mesmoNumero(t, r.numero));
