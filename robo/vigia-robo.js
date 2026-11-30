@@ -1231,7 +1231,7 @@ async function iniciar() {
     catch (err) { log('situação das notas desligada:', err.message); painel.modulo('sefaz', 'Situação na SEFAZ', false, err.message); }
     // O WhatsApp do chip do escritório (12/11/2026, robo/whatsapp.js): conectado pelo QR code, só aqui (o mesmo número
     // em duas máquinas derruba as duas). Sem sessão no disco, fica esperando o QR ser pedido na Central dos robôs.
-    try { require('./whatsapp').iniciarWhatsapp({ db, log, roboRef, painel }); }
+    try { require('./whatsapp').iniciarWhatsapp({ db, log, roboRef, painel, avisos }); }
     catch (err) { log('WhatsApp desligado:', err.message); painel.modulo('whatsapp', 'WhatsApp', false, err.message); }
   }
   // Os dois abaixo mandam e-mail pra CLIENTE e vêm desligados: quem liga é o

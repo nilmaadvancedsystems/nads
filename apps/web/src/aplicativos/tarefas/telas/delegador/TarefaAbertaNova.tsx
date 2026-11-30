@@ -299,7 +299,7 @@ function Descricao({ vm }: { vm: Vm }) {
   return (
     <div className="field">
       <label htmlFor={id}>Detalhes</label>
-      <textarea id={id} rows={4} value={vm.rascunho.descricao} maxLength={vm.maiorDescricao} onPaste={colar}
+      <textarea id={id} rows={4} className="ini-detalhe-caixa" value={vm.rascunho.descricao} maxLength={vm.maiorDescricao} onPaste={colar}
         placeholder={'Os detalhes, o que já foi visto, onde estão os documentos' + (vm.podeColarPrint ? '. Cole um print com Ctrl+V' : '')}
         onChange={e => vm.setDescricao(e.target.value)} />
       <PrintsColados vm={vm} />
