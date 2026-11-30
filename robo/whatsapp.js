@@ -870,7 +870,8 @@ async function escreverComOClaude(r, empresa, guardada, agora) {
   // cliente recebe, junto da resposta, o aviso de sempre com a lista
   const chamaAEquipe = resp.equipe || (resp.chamado && chamado !== 'aberto');
   const itens = resp.paraAEquipe.length ? resp.paraAEquipe : resp.chamado && chamado !== 'aberto' ? [resp.chamado.titulo || resp.chamado.texto.slice(0, 160)] : [];
-  const texto = chamaAEquipe ? resp.resposta + '\n\n' + (chaves.equipe ? W.avisoDaEquipeAoCliente(itens) : W.semEquipeAoCliente()) : resp.resposta;
+  // a resposta sem as frases da equipe (o aviso com a lista vai embaixo e diz isso de um jeito só)
+  const texto = chamaAEquipe ? W.semFalarDaEquipe(resp.resposta) + '\n\n' + (chaves.equipe ? W.avisoDaEquipeAoCliente(itens) : W.semEquipeAoCliente()) : resp.resposta;
   const h = W.historicoCom(W.historicoCom(historico, { de: 'cliente', texto: r.texto }), { de: 'robo', texto });
   // a conversa fica aberta no menu (o número digitado continua valendo), com as falas para a próxima vez
   gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, guardada || {}, { etapa: 'menu', empresa, empresas: [], menuEm: agora, aguardando: false, invalidas: 0, historico: h }));

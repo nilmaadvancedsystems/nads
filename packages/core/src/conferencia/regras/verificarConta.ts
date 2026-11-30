@@ -28,6 +28,8 @@ export interface LinhaRazao {
   dica?: string;
   /** a operação da nota do histórico (Entrada, Saída, Tomado, Prestado), achada nas notas fiscais */
   operacao?: string;
+  /** o CFOP da nota do histórico (30/11/2026, Vitor: "quando for a mais na conta, coloca uma coluna de cfop daquela nota") */
+  cfop?: string;
 }
 
 /** Nota alvo da conferência: fiscal (com CFOP) ou de serviço. */
@@ -99,22 +101,22 @@ export const podeNaoIrParaOContabil = (cfop?: string): boolean => CFOPS_QUE_PODE
 
 export function linhaDaTabela(l: LinhaRazao): LinhaTabela {
   const p = partesDoHistorico(l.txt);
-  return { data: l.data, nota: p.nota, part: (p.nome || l.txt) + (l.dica ? ' · ' + l.dica : ''), contra: l.contra || p.lanc, valor: l.valor, txt: l.txt, conta: l.conta, operacao: l.operacao || '' };
+  return { data: l.data, nota: p.nota, part: (p.nome || l.txt) + (l.dica ? ' · ' + l.dica : ''), contra: l.contra || p.lanc, valor: l.valor, txt: l.txt, conta: l.conta, operacao: l.operacao || '', cfop: l.cfop || '' };
 }
 
 // ---------- a operação da nota (Vitor, 14/10/2026: serviço prestado lançado na conta de tomados aparecia só como "A mais
 // na conta"; a coluna Operação mostra de onde a nota é, e a linha de outra operação vira "Operação incorreta") ----------
 export type Operacao = 'Entrada' | 'Saída' | 'Tomado' | 'Prestado';
 const OPERACAO_DO_SERVICO: Record<TipoServico, Operacao> = { tomados: 'Tomado', prestados: 'Prestado' };
-interface NotaDaOperacao { op: Operacao; nome: string; doc: string; valor: number }
+interface NotaDaOperacao { op: Operacao; nome: string; doc: string; valor: number; cfop: string }
 
 /** As notas da empresa (entradas, saídas, tomados, prestados) pelo número, com a operação de cada uma. */
 function notasPorNumero(e: Empresa): Record<string, NotaDaOperacao[]> {
   const m: Record<string, NotaDaOperacao[]> = {};
   const add = (numero: string, n: NotaDaOperacao) => { const k = semZeros(String(numero || '').trim()); if (k) (m[k] = m[k] || []).push(n); };
-  for (const n of todasNotasComTipo(e)) add(n.numero, { op: n.tipo, nome: n.nome, doc: String(n.doc || '').replace(/\D/g, ''), valor: n.valor });
+  for (const n of todasNotasComTipo(e)) add(n.numero, { op: n.tipo, nome: n.nome, doc: String(n.doc || '').replace(/\D/g, ''), valor: n.valor, cfop: String(n.cfop || '') });
   for (const t of ['tomados', 'prestados'] as const) {
-    for (const n of listaTipo(e, t)) add(n.numero, { op: OPERACAO_DO_SERVICO[t], nome: n.nome, doc: String(n.cnpj || '').replace(/\D/g, ''), valor: n.valor });
+    for (const n of listaTipo(e, t)) add(n.numero, { op: OPERACAO_DO_SERVICO[t], nome: n.nome, doc: String(n.cnpj || '').replace(/\D/g, ''), valor: n.valor, cfop: '' });
   }
   return m;
 }
@@ -128,17 +130,20 @@ export const mesmoNome = (a: string, b: string) => {
  * As operações da nota que a linha do razão cita: o número do histórico e, para não pegar a nota de mesmo número de
  * outro participante, o valor, o CPF/CNPJ ou o nome batendo.
  */
-function operacoesDaLinha(l: LinhaRazao, porNumero: Record<string, NotaDaOperacao[]>): Operacao[] {
+function operacoesDaLinha(l: LinhaRazao, porNumero: Record<string, NotaDaOperacao[]>): { ops: Operacao[]; cfops: string[] } {
   const p = partesDoHistorico(l.txt);
   const numeros = new Set([...numerosDoHistorico(l.txt, true), ...numerosDoHistorico(l.txt, false), p.nota].filter(Boolean).map(semZeros));
   const ops: Operacao[] = [];
+  const cfops: string[] = [];
   for (const k of numeros) {
     for (const n of porNumero[k] || []) {
       const bate = Math.abs(Math.abs(n.valor) - l.valor) < IGUAL || (!!p.doc && !!n.doc && p.doc.replace(/^0+/, '') === n.doc.replace(/^0+/, '')) || (!!p.nome && mesmoNome(p.nome, n.nome));
-      if (bate && ops.indexOf(n.op) < 0) ops.push(n.op);
+      if (!bate) continue;
+      if (ops.indexOf(n.op) < 0) ops.push(n.op);
+      for (const c of n.cfop.split(/[^\d]+/).filter(Boolean)) if (cfops.indexOf(c) < 0) cfops.push(c);
     }
   }
-  return ops;
+  return { ops, cfops: cfops.sort() };
 }
 
 // ---------- o que conferir ----------
@@ -404,7 +409,12 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
   if (x.servTipo) { addOp(OPERACAO_DO_SERVICO[x.servTipo]); for (const n of alvo) if (n.tipo) addOp(n.tipo); }
   else for (const n of alvo) if (n.tipo) addOp(n.tipo);
   const opsDe = new Map<LinhaRazao, Operacao[]>();
-  for (const l of razao) { const ops = operacoesDaLinha(l, porNumero); opsDe.set(l, ops); if (ops.length) l.operacao = ops.join(' / '); }
+  for (const l of razao) {
+    const { ops, cfops } = operacoesDaLinha(l, porNumero);
+    opsDe.set(l, ops);
+    if (ops.length) l.operacao = ops.join(' / ');
+    if (cfops.length) l.cfop = cfops.join(', ');
+  }
   const deOutraOperacao = (l: LinhaRazao) => { const ops = opsDe.get(l) || []; return ops.length > 0 && operacoesDaConta.length > 0 && ops.every(o => operacoesDaConta.indexOf(o) < 0); };
   // só as notas: o que sobrou na conta é de outro assunto (recebimentos, Pix, baixas do adiantamento), não pendência
   const soNotas = !x.servTipo && conferirSoAsNotas(uniaoCfops(gs), x.contas);

@@ -1775,6 +1775,10 @@ function avisoDaEquipeAoCliente(itens) {
 		"A resposta vem por aqui mesmo, assim que alguém da equipe olhar. Se for urgente, chame no WhatsApp " + numeroFormatado(NUMERO_DO_ESCRITORIO) + "."
 	].join("\n");
 }
+function semFalarDaEquipe(resposta) {
+	const fala = /\b(equipe|escrit[oó]rio|registr\w*|encaminh\w*|anot(ei|amos|ado)|repass\w*|retorn\w*|em breve|vai (verificar|analisar|responder|te responder|retornar)|v[aã]o (verificar|analisar|responder|te responder|retornar))\b/i;
+	return resposta.split(/(?<=[.!?])\s+/).filter((f) => !fala.test(f)).join(" ").trim() || "Certo!";
+}
 function semEquipeAoCliente() {
 	return "📌 Para isso, fale com a equipe pelo WhatsApp do escritório: " + numeroFormatado(NUMERO_DO_ESCRITORIO) + ".";
 }
@@ -6618,6 +6622,7 @@ exports.rodapeDasMensagens = rodapeDasMensagens;
 exports.saidaDoConteudo = saidaDoConteudo;
 exports.saudacaoDoAtendimento = saudacaoDoAtendimento;
 exports.semEquipeAoCliente = semEquipeAoCliente;
+exports.semFalarDaEquipe = semFalarDaEquipe;
 exports.tarefaDoWhatsapp = tarefaDoWhatsapp;
 exports.textoDaResposta = textoDaResposta;
 exports.textoDasEmpresas = textoDasEmpresas;
