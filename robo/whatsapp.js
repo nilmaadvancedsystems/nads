@@ -50,6 +50,8 @@ let ARQUIVO_DOS_AVISOS = path.join(__dirname, 'whatsapp-avisos.json');
 let ARQUIVO_DO_RESUMO = path.join(__dirname, 'whatsapp-resumo.json');
 // o freio do áudio (30/11/2026): quantos foram ao Gemini hoje (fora do git)
 let ARQUIVO_DOS_AUDIOS = path.join(__dirname, 'whatsapp-audios.json');
+// as caras das últimas mensagens (30/11/2026, nunca a mesma num lote; fora do git)
+let ARQUIVO_DAS_CARAS = path.join(__dirname, 'whatsapp-caras.json');
 let relogioDosAvisos = null;
 let relogioDasRespostas = null;
 const MAX_ARQUIVO_BYTES = 10 * 1024 * 1024;
@@ -395,7 +397,9 @@ async function enviar(numero, conteudo, responder, quem) {
   const freio = responder ? W.motivoDoFreioDaResposta(respostasEnviadas, Date.now()) : R.motivoDoFreio(enviados, Date.now());
   if (freio) throw new Error(freio);
   const espera = (responder ? W.esperaParaResponder : R.esperaAntesDeMandar)(ultimoEnvio, Date.now(), Math.random());
-  if (espera) await esperar(espera);
+  // a pausa longa no meio do lote (30/11/2026, o anti-ban: "coloque pausas"): uns 8 a 12 envios seguidos, de 3 a 8 min
+  const longa = responder ? 0 : W.pausaDoLote(enviados, Date.now(), [Math.random(), Math.random()]);
+  if (espera || longa) await esperar(Math.max(espera, longa));
   if (!sock || estado.situacao !== 'conectado') throw new Error('o WhatsApp desconectou antes de mandar');
   let achado = null;
   for (const n of R.variantesDoNumero(numero)) {
@@ -403,6 +407,8 @@ async function enviar(numero, conteudo, responder, quem) {
     if (a && a.exists) { achado = a; break; }
   }
   if (!achado) throw new Error(R.numeroFormatado(numero) + ' não tem WhatsApp');
+  // o "digitando…" antes de mandar (30/11/2026): pelo tamanho do texto, como quem escreve; na resposta, no máximo 4 s
+  await digitando(achado.jid, String(conteudo.text || conteudo.caption || ''), responder);
   // toda mensagem com o nome "NADS (Autoatendimento Nilma Contabilidade)" na frente (27/11/2026): o texto e a legenda do
   // primeiro arquivo; o arquivo sozinho (sem legenda) vai como está
   const comNome = Object.assign({}, conteudo);
@@ -416,6 +422,17 @@ async function enviar(numero, conteudo, responder, quem) {
     if (t) registrarNaConversa(numero, { de: quem && quem.de === 'equipe' ? 'equipe' : 'robo', texto: semONome(String(t)), em: agoraIso(), ...(quem && quem.por ? { por: quem.por } : {}) });
   }
   return (msg && msg.key && msg.key.id) || '';
+}
+
+/** O "digitando…" no WhatsApp do cliente antes da mensagem (sem socket que saiba, nada; nunca derruba o envio). */
+async function digitando(jid, texto, responder) {
+  if (!sock || typeof sock.sendPresenceUpdate !== 'function') return;
+  try {
+    const ms = W.tempoDigitando(texto, Math.random());
+    await sock.sendPresenceUpdate('composing', jid);
+    await esperar(responder ? Math.min(ms, 4000) : ms);
+    await sock.sendPresenceUpdate('paused', jid);
+  } catch (e) { /* segue: é só a aparência */ }
 }
 
 /** O boleto do lote de Boletos que vai junto (27/11/2026): só o já enviado por e-mail e do mesmo cliente do pedido. */
@@ -456,7 +473,9 @@ async function atenderPedido(p, ref, anexo) {
   const cliente = await cadastroDoPedido(p);
   const motivo = R.motivoParaNaoMandar(p, cliente, { liberado: chaves.liberado, teste: numerosDeTeste() });
   if (motivo) throw new Error(motivo);
-  const arquivo = p.boleto ? await anexoDoBoleto(p) : p.anexo && anexo ? await anexo.ler() : null;
+  // o PDF do Drive (30/11/2026, os documentos do DP): baixado agora, com o nome do pedido
+  const arquivo = p.boleto ? await anexoDoBoleto(p) : p.anexo && anexo ? await anexo.ler()
+    : p.arquivoDrive && p.arquivoDrive.id ? Object.assign(await doDrive(String(p.arquivoDrive.id)), { nome: String(p.arquivoDrive.nome || 'documento.pdf') }) : null;
   const motivoDoArquivo = R.motivoDoAnexo(arquivo);
   if (motivoDoArquivo) throw new Error(motivoDoArquivo);
   const numero = R.numeroDoWhatsApp(p.para);
@@ -464,9 +483,19 @@ async function atenderPedido(p, ref, anexo) {
   // com o PDF, a mensagem vai de legenda dele (uma mensagem só, como o Acessórias)
   // a resposta da equipe pela tela Conversas (28/11/2026): conta no freio de resposta e fica na conversa como da equipe
   const daEquipe = p.origem === 'conversa' || p.origem === 'tarefa';
-  const idDaMensagem = await emOrdem(() => enviar(numero, arquivo
-    ? { document: arquivo.buffer, mimetype: arquivo.mime, fileName: arquivo.nome, caption: texto }
-    : { text: texto }, daEquipe, daEquipe ? { de: 'equipe', por: String(p.criadoPor || '') } : null));
+  let idDaMensagem;
+  try {
+    idDaMensagem = await emOrdem(() => enviar(numero, arquivo
+      ? { document: arquivo.buffer, mimetype: arquivo.mime, fileName: arquivo.nome, caption: texto }
+      : { text: texto }, daEquipe, daEquipe ? { de: 'equipe', por: String(p.criadoPor || '') } : null));
+  } catch (err) {
+    // no limite do chip, o pedido que pode esperar volta para a fila (30/11/2026, os documentos do DP): o vigia tenta de
+    // novo depois de ESPERA_NO_FREIO_MS, em vez de dar erro
+    if (p.esperarNoFreio && W.ehFreioDoChip(err && err.message)) {
+      return { status: 'pendente', esperarAte: new Date(Date.now() + W.ESPERA_NO_FREIO_MS).toISOString(), aguardando: String(err.message).slice(0, 160) };
+    }
+    throw err;
+  }
   if (idDaMensagem && ref && ref.path) { rastreio[idDaMensagem] = { caminho: ref.path, em: Date.now() }; guardarRastreio(); }
   if (ref && ref.path) registrarConversa(numero, ref.path);
   if (arquivo && anexo && !p.boleto) await anexo.apagar().catch(() => {});
@@ -486,7 +515,10 @@ async function pedirPeloWhatsapp(db, origem, d) {
     const c = (await db.collection('clientes').doc(String(d.clienteId)).get()).data();
     telefone = c ? c.telefone : '';
   }
-  const pedido = W.pedidoParaCliente({ telefone, cliente: String(d.cliente || ''), texto: d.mensagem(chaves.autoatendimento) }, chaves.liberado, numerosDeTeste());
+  // nunca a mesma cara (30/11/2026, "num lote de 40 clientes todos recebem mensagens diferentes"): outra versão (o sal)
+  // enquanto a sorteada já tiver saído nos últimos dias
+  const texto = textoSemRepetir(d.mensagem, String(d.cliente || ''));
+  const pedido = W.pedidoParaCliente({ telefone, cliente: String(d.cliente || ''), texto }, chaves.liberado, numerosDeTeste());
   if (!pedido) return { semEnvio: 'sem o WhatsApp no cadastro' };
   const agora = agoraIso();
   const w = await db.collection('solicitacoesEmail').add(Object.assign({
@@ -494,6 +526,22 @@ async function pedirPeloWhatsapp(db, origem, d) {
     criadoEm: agora, criadoPor: d.criadoPor || 'robô', criadoPorUid: d.criadoPorUid || '',
   }, d.clienteId ? { clienteId: String(d.clienteId) } : {}, d.extra || {}));
   return { pedido: w.id, para: pedido.para, teste: pedido.teste };
+}
+
+/** O texto da mensagem com uma cara que não saiu nos últimos dias (guarda a cara nova). mensagem(atende, sal). */
+function textoSemRepetir(mensagem, cliente) {
+  const guardado = lerJson(ARQUIVO_DAS_CARAS);
+  const caras = Array.isArray(guardado.caras) ? guardado.caras : [];
+  const ja = new Set(caras);
+  let texto = '';
+  let cara = '';
+  for (let t = 0; t < W.TENTATIVAS_SEM_REPETIR; t++) {
+    texto = String(mensagem(chaves.autoatendimento, t ? '#' + t : '') || '');
+    cara = W.assinaturaDaMensagem(texto, [cliente, W.nomeDaEmpresa(cliente)]);
+    if (!ja.has(cara)) break;
+  }
+  if (cara) guardarJson(ARQUIVO_DAS_CARAS, { caras: caras.concat(cara).slice(-W.ASSINATURAS_LEMBRADAS) }, 'as caras das mensagens');
+  return texto;
 }
 
 /** As chaves de agora (os outros envios do robô perguntam aqui). */
@@ -1162,7 +1210,7 @@ async function atenderCobranca(p) {
   const link = cliente.portalToken ? 'https://nilmaadvancedsystems.github.io/Entregas/cliente.html?portal=' + cliente.portalToken : '';
   const w = await pedirPeloWhatsapp(st.db, 'cobranca', {
     clienteId: cliente.id, cliente: cliente.nome || p.empresa || '',
-    mensagem: () => W.textoDaCobrancaDeDocumentos({ empresa: cliente.nome || p.empresa || '', competencia, faltando: faltando.map(t => t.label), link }),
+    mensagem: (atende, sal) => W.textoDaCobrancaDeDocumentos({ empresa: cliente.nome || p.empresa || '', competencia, faltando: faltando.map(t => t.label), link, sal }),
     extra: { origem: 'cobranca', codigo, competencia }, criadoPor: p.criadoPor || 'Equipe', criadoPorUid: p.criadoPorUid || '',
   });
   if (!w || !w.pedido) throw new Error((w && w.semEnvio) || 'a cobrança não foi para a fila');
@@ -1218,6 +1266,7 @@ function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, l
   if (leitorFalso) lerAGuia = leitorFalso;
   st = { db, log: log || (() => {}), roboRef: { set: async () => {} }, painel: null };
   ARQUIVO_DOS_AUDIOS = path.join(pasta, 'whatsapp-audios.json');
+  ARQUIVO_DAS_CARAS = path.join(pasta, 'whatsapp-caras.json');
   sock = sockFalso;
   estado = { situacao: 'conectado', numero: '553800000000', motivo: '' };
   chaves = W.lerChaves(chavesDoTeste);
@@ -1346,7 +1395,7 @@ async function rodarAvaliacoes(agora) {
     // a resposta da equipe vai antes da pergunta da nota (rodarRespostasDasTarefas, a cada 3 min)
     if ((t.whatsapp || {}).resposta === 'pendente') continue;
     const empresa = String(((t.clientes || [])[0] || {}).nome || '');
-    const w = await pedirPeloWhatsapp(db, 'avaliacao', { telefone: numero, cliente: empresa, mensagem: () => W.perguntaDaAvaliacao(empresa), extra: { origem: 'avaliacao', tarefa: d.id } })
+    const w = await pedirPeloWhatsapp(db, 'avaliacao', { telefone: numero, cliente: empresa, mensagem: (atende, sal) => W.perguntaDaAvaliacao(empresa, sal), extra: { origem: 'avaliacao', tarefa: d.id } })
       .catch(err => { st.log('whatsapp: a pergunta da nota não foi para a fila:', err.message); return null; });
     if (!w) continue;
     if (!w.pedido) { await d.ref.update({ 'whatsapp.avaliacao': 'nao' }); continue; }

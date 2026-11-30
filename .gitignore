@@ -35,6 +35,7 @@ robo/whatsapp-atendimento.json
 robo/whatsapp-avisos.json
 robo/whatsapp-resumo.json
 robo/whatsapp-audios.json
+robo/whatsapp-caras.json
 robo/gmail-processados-*.json
 robo/gmail-processados.json
 robo/gmail-sem-cliente-*.json

@@ -912,6 +912,7 @@ let ocupado = false;
 // Falha de rede no meio da fila não gera novo aviso do Firestore: sem isto o
 // pedido ficava "na fila" até alguém fazer outro.
 let filaFalhou = false;
+let filaEsperando = false;
 async function atenderFila() {
   if (ocupado) return;
   ocupado = true;
@@ -920,7 +921,11 @@ async function atenderFila() {
   try {
     for (;;) {
       const snap = await fila.where('status', '==', 'pendente').get();
-      const pendentes = snap.docs.filter(d => d.data().tipo !== 'cancelar').sort((a, b) => String(a.data().criadoEm).localeCompare(String(b.data().criadoEm)));
+      // o pedido que espera o limite do chip (esperarAte, 30/11/2026) fica para depois: o relógio de 1 min passa de novo
+      const agoraMs = Date.now();
+      const esperando = snap.docs.filter(d => d.data().esperarAte && Date.parse(d.data().esperarAte) > agoraMs);
+      filaEsperando = esperando.length > 0;
+      const pendentes = snap.docs.filter(d => d.data().tipo !== 'cancelar' && !esperando.includes(d)).sort((a, b) => String(a.data().criadoEm).localeCompare(String(b.data().criadoEm)));
       if (!pendentes.length) break;
       const doc = pendentes[0];
       const p = doc.data();
@@ -989,7 +994,8 @@ async function atenderFila() {
         else throw new Error('tipo de pedido desconhecido: ' + p.tipo);
         await doc.ref.update(resultado);
         // no painel do robô (a leitura do Gmail já se registra sozinha em rodarRobo)
-        const feito = resultado && resultado.status !== 'cancelado' && {
+        // o pedido que voltou para esperar o limite do chip (status pendente) ainda não foi feito
+        const feito = resultado && resultado.status !== 'cancelado' && resultado.status !== 'pendente' && {
           um: ['cobranca', 'Enviou a cobrança de ' + (p.clienteNome || p.para || 'um cliente')],
           lote: ['cobranca', 'Enviou a cobrança em lote' + (Array.isArray(p.clientes) ? ' (' + p.clientes.length + ' clientes)' : '')],
           salvar: ['gmail', 'Salvou no Drive um e-mail' + (p.clienteNome ? ' de ' + p.clienteNome : '')],
@@ -1035,7 +1041,7 @@ async function iniciar() {
   await limparEstadoPreso('o robô reiniciou no meio da leitura; a próxima continua de onde parou').catch(err => log('não consegui limpar o estado:', err.message));
 
   baterPonto();
-  setInterval(() => { baterPonto(); talvezMandarResumo(); if (filaFalhou) atenderFila(); }, 60 * 1000);
+  setInterval(() => { baterPonto(); talvezMandarResumo(); if (filaFalhou || filaEsperando) atenderFila(); }, 60 * 1000);
   painel.iniciar(db, { robo: 'vm', log, filas: painel.FILAS.vm });
   painel.modulo('gmail', 'Gmail e cobranças', true);
 

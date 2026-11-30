@@ -103,7 +103,7 @@ export function EnviosDoDp() {
           <button type="button" className="btn btn-outline" onClick={() => vm.setEditandoModelo(true)}><Icone nome="envelope" />Modelo do e-mail</button>
           {/* o aviso pelo WhatsApp depois do e-mail (30/11/2026): a chave Documentos do DP; só o admin liga */}
           <label className={'dp-whats' + (vm.whatsapp.ligado ? ' ligado' : '')}
-            title={vm.whatsapp.podeMudar ? 'Depois do e-mail, o cliente recebe pelo WhatsApp o aviso com o link da Área do Cliente' : 'Só o administrador liga e desliga (também em Central dos robôs › Ajustes › WhatsApp)'}>
+            title={vm.whatsapp.podeMudar ? 'Depois do e-mail, o cliente recebe os PDFs pelo WhatsApp ("Aqui estão os seus documentos do DP")' : 'Só o administrador liga e desliga (também em Central dos robôs › Ajustes › WhatsApp)'}>
             <input type="checkbox" role="switch" checked={vm.whatsapp.ligado} disabled={!vm.whatsapp.carregado || !vm.whatsapp.podeMudar}
               onChange={e => void vm.whatsapp.mudar(e.target.checked)} />
             <Icone nome="celular" />Também pelo WhatsApp
