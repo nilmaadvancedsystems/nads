@@ -142,6 +142,17 @@ export function useVerificarConta() {
     s.setVerificar(x => ({ ...x, abaRes: aba }));
   }
 
+  /**
+   * O Vitor no reconferir (30/11/2026: "No corrigir, quero reconferir, deixa a opcao vitor tbm"): o robô puxa o razão da conta de
+   * novo e, quando ele chega (escolherRelatorio), confere na hora, como o arquivo escolhido de novo.
+   */
+  function reconferirPeloRobo(pedir: () => void) {
+    reimportando.current = true;
+    pedir();
+  }
+  /** As contas do reconferir pelo robô: a conta, a da aba aberta ou, em "todas", cada uma do grupo */
+  const contasDoReconferir = !d.multi ? (d.conta ? [d.conta.codigo] : []) : v.abaRes && v.abaRes !== 'todas' ? [v.abaRes] : d.grupo.map(a => a.codigo);
+
   /** "Corrigi, quero reconferir": escolhe o relatório de novo e já confere. */
   async function reimportar() {
     const abrir = (codigo: string) => { reimportando.current = true; setAbrirArquivo({ codigo, n: Date.now() }); };
@@ -246,7 +257,7 @@ export function useVerificarConta() {
     multi: d.multi,
     servico: d.servTipo ? c.resumoServicoVerificar(e, d.servTipo, d.codigos) : null,
     cfop, escolherCfop,
-    relatorios, escolherRelatorio, abrirArquivo,
+    relatorios, escolherRelatorio, abrirArquivo, reconferirPeloRobo, contasDoReconferir,
     comparando, conferir: () => conferir(), limpar, voltar,
     foraDoPadrao, acoes,
     resultado: montarResultado(e, s.filtro, v, d),
