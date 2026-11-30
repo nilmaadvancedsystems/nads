@@ -7281,6 +7281,9 @@ tr:hover .icon-btn.ini-sino-cobrar,.ini-linha:hover .icon-btn.ini-sino-cobrar{co
 .ini-detalhe-acoes{display:inline-flex;gap:8px;}
 .ini-detalhe-texto{white-space:pre-wrap;margin:12px 0 0;}
 .field .ini-detalhe-texto{margin:0;padding:0;overflow-wrap:anywhere;}
+/* os Detalhes da tarefa crescem com o texto (30/11/2026, o dono: "o tamanho disso ta muito ruim, tem que ficar rolando pra baixo"): a caixa
+   acompanha o que está escrito até 60% da tela; só passando disso aparece a rolagem */
+.field textarea.ini-detalhe-caixa{field-sizing:content;min-height:96px;max-height:60vh;resize:vertical;}
 .ini-prazo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .ini-prazo .chip-row{margin:0;}
 .ini-delegar{display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap;}
@@ -9094,3 +9097,50 @@ tr.cad-linha-sci:hover > td{background:color-mix(in srgb,var(--info, #3b82f6) 20
 .cartas-sem-email:focus-visible{outline:2px solid var(--focus,var(--accent));outline-offset:2px;}
 .cartas-fora .dp-cliente-nome,.cartas-fora td.fraco{opacity:.6;}
 .badge.badge-suave.badge-info{background:var(--info-soft);color:var(--info);}
+
+/* Fiscal › Faturamento no visual da Área do Cliente (30/11/2026: "copia o faturamento da área do cliente"): os números
+   grandes, o gráfico mês a mês com o eixo e o valor do mês em foco, e os maiores clientes com a barra; a tabela embaixo */
+.fsf-numeros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:12px;}
+.fsf-numero{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;padding:18px;border:1px solid var(--border);border-radius:12px;background:var(--surface);}
+.fsf-numero-principal{border-color:color-mix(in srgb,var(--accent) 45%,var(--border));background:color-mix(in srgb,var(--accent) 6%,var(--surface));}
+.fsf-sobre{font-size:11.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-muted);}
+.fsf-valor{font-size:26px;font-weight:700;line-height:1.25;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;}
+.fsf-numero .hint{font-size:12.5px;}
+.fsf-dupla{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px;margin-bottom:12px;}
+.fsf-cartao{padding-bottom:16px;}
+.fsf-cartao .card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.fsf-foco{display:inline-flex;align-items:baseline;gap:10px;font-size:12.5px;color:var(--ink-muted);}
+.fsf-foco b{font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums;}
+.fsf-grafico{display:grid;grid-template-columns:48px minmax(0,1fr);grid-template-rows:200px auto;column-gap:8px;padding:20px 16px 0;}
+.fsf-eixo{position:relative;}
+.fsf-eixo > span{position:absolute;right:0;transform:translateY(50%);font-size:11px;color:var(--ink-muted);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.fsf-plot{position:relative;}
+.fsf-grade{position:absolute;left:0;right:0;height:1px;background:color-mix(in srgb,var(--border) 60%,transparent);}
+.fsf-grade.base{background:var(--border);}
+.fsf-colunas{position:absolute;inset:0;display:grid;grid-template-columns:repeat(var(--fsf-n,12),minmax(0,1fr));}
+.fsf-coluna{display:flex;align-items:flex-end;justify-content:center;height:100%;padding:0;border:0;border-radius:6px;background:none;color:inherit;font:inherit;cursor:pointer;}
+.fsf-coluna:hover{background:var(--hover-bg);}
+.fsf-coluna:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+.fsf-barra{position:relative;display:block;width:min(28px,62%);border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--ink) 30%,transparent);transition:background .15s;}
+.fsf-coluna:hover .fsf-barra{background:color-mix(in srgb,var(--ink) 45%,transparent);}
+.fsf-coluna.escolhida .fsf-barra{background:var(--accent);}
+.fsf-barra.vazia{height:0;}
+.fsf-barra-valor{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);font-size:12px;font-weight:700;color:var(--ink);white-space:nowrap;}
+.fsf-meses{grid-column:2;display:grid;grid-template-columns:repeat(var(--fsf-n,12),minmax(0,1fr));padding-top:8px;}
+.fsf-meses > span{text-align:center;font-size:11.5px;color:var(--ink-muted);white-space:nowrap;}
+.fsf-meses > span.escolhida{color:var(--ink);font-weight:700;}
+.fsf-ranking{display:flex;flex-direction:column;gap:14px;margin:0;padding:12px 16px 0;list-style:none;}
+.fsf-ranking li{display:flex;flex-direction:column;gap:6px;}
+.fsf-ranking-topo{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;}
+button.fsf-ranking-topo{cursor:pointer;}
+button.fsf-ranking-topo:hover b{text-decoration:underline;}
+.fsf-ranking-nome{display:flex;flex-direction:column;gap:1px;min-width:0;}
+.fsf-ranking-nome b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.fsf-ranking-num{display:flex;align-items:baseline;gap:8px;flex:none;font-variant-numeric:tabular-nums;}
+.fsf-ranking-barra{display:block;height:6px;border-radius:99px;background:var(--surface-3);overflow:hidden;}
+.fsf-ranking-barra > span{display:block;height:100%;border-radius:99px;background:color-mix(in srgb,var(--ink) 40%,transparent);}
+.fsf-ranking li:first-child .fsf-ranking-barra > span{background:var(--accent);}
+.fsf-ranking-fim{padding-top:10px;border-top:1px solid var(--border);}
+@media (prefers-reduced-motion:reduce){.fsf-barra{transition:none;}}
+@media (max-width:900px){.fsf-dupla{grid-template-columns:minmax(0,1fr);}.fsf-numeros{grid-template-columns:minmax(0,1fr);}}
+@media (max-width:640px){.fsf-grafico{grid-template-columns:36px minmax(0,1fr);grid-template-rows:170px auto;column-gap:4px;}.fsf-eixo > span,.fsf-meses > span{font-size:10px;}}

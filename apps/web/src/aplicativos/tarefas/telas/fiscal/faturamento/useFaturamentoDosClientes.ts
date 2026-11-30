@@ -4,7 +4,7 @@
 // de onde veio cada número (hoje, as NF-e e NFC-e emitidas no SIEG; core tarefas.sieg.faturamento). Sem dado, vazio.
 // Exporta para o Excel e imprime. Fica no Fiscal porque o dado é do Fiscal (o SIEG, a mesma fonte do Painel) e a tela
 // das Solicitações, onde o pedido nasceu, é da Entregas.
-import { empresas as emp, tarefas as t } from '@nads/core';
+import { empresas as emp, formatos, tarefas as t } from '@nads/core';
 import { useEmpresasPermitidas } from '../../empresas/andamento';
 import { useRetorno } from '@nads/ui';
 import { useState } from 'react';
@@ -25,6 +25,8 @@ export function useFaturamentoDosClientes() {
   const [soComDado, setSoComDado] = useState(true);
   // o cliente aberto no faturamento detalhado (22/10/2026: "quando eu clique no cliente abra um faturamento detalhado")
   const [aberto, setAberto] = useState<number | null>(null);
+  // o mês em foco no gráfico (30/11/2026, o visual da Área do Cliente): passar o mouse ou clicar mostra o valor dele
+  const [foco, setFoco] = useState<string | null>(null);
   const competencias = f.competenciasDoPeriodo(periodo, competencia);
   // cada mês numa consulta só (todos os clientes; a mesma do Painel do Fiscal)
   const meses = competencias.map(c => sieg.doMes(c));
@@ -46,6 +48,27 @@ export function useFaturamentoDosClientes() {
   const penultimo = mesesComDado[mesesComDado.length - 2];
   const vUltimo = ultimo ? totalDoMes(ultimo) || 0 : 0, vPenultimo = penultimo ? totalDoMes(penultimo) || 0 : 0;
   const maior = linhas.reduce<(typeof linhas)[number] | null>((m, l) => (!m || (l.total || 0) > (m.total || 0) ? l : m), null);
+  // o gráfico mês a mês e os maiores clientes (30/11/2026: "copia o faturamento da área do cliente"; o visual da tela toda)
+  const totais = competencias.map(c => ({ c, v: totalDoMes(c) }));
+  const topo = formatos.topoDoEixo(Math.max(0, ...totais.map(x => x.v || 0)));
+  const emFoco = foco && competencias.includes(foco) ? foco : ultimo || null;
+  const grafico = {
+    colunas: totais.map(({ c, v }) => ({
+      chave: c, rotulo: f.mesCurto(c), vazia: v == null, foco: c === emFoco,
+      altura: v == null ? 0 : Math.max(1, Math.round((v / topo) * 1000) / 10),
+      valor: v == null ? '' : 'R$ ' + formatos.valorCurto(v),
+      aria: t.rotuloCompetencia(c) + ': ' + (v == null ? 'sem dado' : formatos.reais(v)),
+    })),
+    eixo: [0, topo / 2, topo].map(v => ({ valor: v ? formatos.valorCurto(v) : '0', posicao: Math.round((v / topo) * 1000) / 10 })),
+    foco: emFoco ? { rotulo: t.rotuloCompetencia(emFoco), valor: formatos.reais(totalDoMes(emFoco) || 0), clientes: linhas.filter(l => l.meses[emFoco]).length } : null,
+  };
+  const ordenadas = [...linhas].filter(l => (l.total || 0) > 0).sort((a, b) => (b.total || 0) - (a.total || 0));
+  const doMaior = ordenadas[0]?.total || 1;
+  const outros = ordenadas.slice(5);
+  const ranking = {
+    itens: ordenadas.slice(0, 5).map(l => ({ chave: String(l.codigo), codigo: l.codigo, nome: l.nome, detalhe: [l.codigo, l.regime].filter(Boolean).join(' · '), valor: formatos.reais(l.total || 0), largura: Math.max(2, Math.round(((l.total || 0) / doMaior) * 100)) })),
+    fim: outros.length ? { texto: 'Outros ' + outros.length + (outros.length === 1 ? ' cliente' : ' clientes'), valor: formatos.reais(outros.reduce((x, l) => x + (l.total || 0), 0)) } : null,
+  };
   const rotuloDoPeriodo = periodo === 'mes' ? t.rotuloCompetencia(competencia) : periodo === 'ano' ? 'Janeiro a ' + t.rotuloCompetencia(competencia) : '12 meses até ' + t.rotuloCompetencia(competencia);
   return {
     exemplos: sieg.exemplos,
@@ -75,6 +98,8 @@ export function useFaturamentoDosClientes() {
     /** a última consulta do robô do e-CAC ('' = nenhuma empresa com o PGDAS-D ainda) */
     receitaConsultada: consultas.length ? t.pgdas.consultadoEmTexto(consultas[consultas.length - 1]) : '',
     rotuloDoPeriodo,
+    grafico, focar: (c: string | null) => setFoco(c),
+    ranking,
     exportar() {
       const p = f.planilhaDoFaturamento(linhas, competencias);
       return { bytes: t.planilhaXlsx('Faturamento', p.cabecalho, p.linhas), nome: 'Faturamento dos clientes ' + competencias[0] + (competencias.length > 1 ? ' a ' + competencias[competencias.length - 1] : '') + '.xlsx' };

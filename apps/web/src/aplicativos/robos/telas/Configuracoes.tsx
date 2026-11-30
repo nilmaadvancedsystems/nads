@@ -532,7 +532,7 @@ function AbaSimulador({ central }: { central: Central }) {
           {s.mensagens.map(m => (
             <li key={m.chave} className={'cr-conv-msg ' + m.classe}>
               <span className="cr-fraco cr-pequeno">{m.quem}</span>
-              <span className="cr-conv-texto">{m.tipo === 'arquivo' && <IconeDoRobo nome="clipe" tamanho={14} className="cr-sim-clipe" />}{m.pedacos.map((p, i) => (p.estilo === 'negrito' ? <b key={i}>{p.texto}</b> : p.estilo === 'italico' ? <i key={i}>{p.texto}</i> : <span key={i}>{p.texto}</span>))}</span>
+              <span className="cr-conv-texto">{m.tipo === 'arquivo' && <IconeDoRobo nome="clipe" tamanho={14} className="cr-sim-clipe" />}{m.pedacos.map((p, i) => { const t = p.negrito ? <b>{p.texto}</b> : p.texto; return p.italico ? <i key={i}>{t}</i> : <span key={i}>{t}</span>; })}</span>
             </li>
           ))}
           {s.enviando && <li className="cr-conv-msg robo cr-sim-pensando" role="status"><span className="cr-fraco cr-pequeno">Robô</span><span>Pensando… (com o Claude, uns 30 segundos)</span></li>}

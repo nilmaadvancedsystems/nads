@@ -69,20 +69,12 @@ const mesBr = (c: string) => c.slice(5, 7) + '/' + c.slice(0, 4);
 const mesPorExtenso = (c: string) => formatos.capital(formatos.rot(c).toLowerCase());
 const porcento = (v: number) => (v > 0 ? '+' : '') + String(v).replace('.', ',') + '%';
 
-/** O valor curto do eixo, do topo da barra e do limite: 120 mil, 4,8 mi (com o R$ fora do eixo). */
-export function curto(n: number): string {
-  if (n >= 1_000_000) return String(Math.round(n / 100_000) / 10).replace('.', ',') + ' mi';
-  if (n >= 1_000) return String(Math.round(n / 100) / 10).replace('.', ',').replace(/,0$/, '') + ' mil';
-  return String(Math.round(n));
-}
+/** O valor curto do eixo, do topo da barra e do limite: 120 mil, 4,8 mi (com o R$ fora do eixo). Vive no core desde 30/11/2026. */
+export const curto = formatos.valorCurto;
 const reaisCurto = (n: number) => 'R$ ' + curto(n);
 
-/** O topo redondo do eixo (um degrau redondo logo acima do maior mês: 120 mil, 150 mil, 2 mi…). */
-export function topoDoEixo(maior: number): number {
-  if (maior <= 0) return 1;
-  const p = 10 ** Math.floor(Math.log10(maior));
-  return ([1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(f => f * p).find(v => v >= maior) ?? 10 * p);
-}
+/** O topo redondo do eixo (um degrau redondo logo acima do maior mês: 120 mil, 150 mil, 2 mi…). Vive no core desde 30/11/2026. */
+export const topoDoEixo = formatos.topoDoEixo;
 
 const numero = (n: number) => n.toLocaleString('pt-BR');
 const plural = (n: number, um: string, varios: string) => numero(n) + ' ' + (n === 1 ? um : varios);
