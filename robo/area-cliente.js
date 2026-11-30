@@ -1071,7 +1071,9 @@ function iniciarAreaDoCliente(db, log) {
   const lancamentosEmCache = new Map(); // codigo -> Map(mês -> { lancamentos, cortados }), os últimos 6 meses com extrato
   let dbConferencia = null, semConferencia = false;
   function conferencia() {
-    if (dbConferencia || semConferencia) return dbConferencia;
+    // sem permissão (ou sem abrir) uma vez, não tenta de novo até o robô reiniciar (30/11/2026: o aviso saía em cada empresa)
+    if (semConferencia) return null;
+    if (dbConferencia) return dbConferencia;
     try {
       const admin = require('firebase-admin');
       // (27/11/2026: "Cannot read properties of undefined (reading 'find')": nesta versão do firebase-admin a lista dos apps
