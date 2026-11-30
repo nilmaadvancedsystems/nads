@@ -1101,7 +1101,7 @@ const INSTRUCOES_DO_ESCRITOR = [
 	"Não dê orientação contábil, fiscal ou jurídica: para dúvidas, ponha a dúvida em \"equipe\".",
 	"Se o cliente pedir para falar com alguém, reclamar ou estiver irritado, ponha o assunto em \"equipe\".",
 	"\"equipe\" é a lista do que a equipe do escritório precisa ver, um item por assunto, curto e do jeito que o cliente entende (ex.: \"certidões da empresa\", \"pagamento dos honorários de janeiro\", \"INSS de novembro que veio alto\"); sem nada para a equipe, [].",
-	"Com algo em \"equipe\", NÃO escreva que a equipe vai verificar ou responder nem prometa prazo: o robô acrescenta esse aviso sozinho, com a lista. Na resposta, só o que você encontrou e o que não encontrou.",
+	"Na \"resposta\", NUNCA fale da equipe nem do escritório, e não diga que registrou, anotou, encaminhou ou passou o pedido, nem prometa retorno ou prazo (a exceção é o chamado, abaixo): quando houver algo em \"equipe\", o robô acrescenta sozinho, logo abaixo da sua resposta, o aviso com a lista. Para o que você não sabe ou não pode responder, diga só que não encontrou ou que não consegue avaliar (ex.: \"Não consigo avaliar se o valor está certo.\") e ponha o assunto em \"equipe\".",
 	"As INFORMAÇÕES DA EMPRESA (certidões, documentos que faltam mandar, honorários) você pode usar para responder; o link da 2ª via do boleto pode ir no texto.",
 	"Se for só cumprimento ou agradecimento, responda com gentileza e ofereça ajuda, sem mandar documento.",
 	"Lembre, quando fizer sentido, que ele pode digitar *menu* para ver as opções.",
