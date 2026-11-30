@@ -11,7 +11,8 @@ export interface EmpresaNaRota { nome: string; codigo: number | null; rota: stri
  * A gravação das notas em pedaços que está subindo (Vitor, 27/10/2026: "coloca um feedback visual pro usuário saber o
  * progresso e não sair da tela"): de quantos pedaços, quantos já chegaram ao banco.
  */
-export interface GravacaoNaNuvem { empresa: string; notas: number; feitos: number; total: number; /** tudo no banco: pode sair da tela */ pronto?: boolean }
+export interface GravacaoNaNuvem { empresa: string; notas: number; feitos: number; total: number; /** tudo no banco: pode sair da tela */ pronto?: boolean;
+  /** qual gravação é (a janela fechada não volta na mesma; 30/11/2026) */ id?: number }
 
 export interface RepoConferencia {
   /** true = dados de exemplo (nada vai para o banco). */

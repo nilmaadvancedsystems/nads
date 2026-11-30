@@ -7,9 +7,9 @@ import { useGravacaoNaNuvem as useGravacao } from '../dados/repo';
 
 export function useGravacaoNaNuvem() {
   const g = useGravacao();
-  // a que a pessoa fechou (a próxima gravação abre de novo)
+  // a que a pessoa fechou (a próxima gravação grande abre de novo): pela gravação, não pelo objeto, que muda a cada pedaço
   const [fechada, setFechada] = useState<typeof g>(null);
-  if (!g || g === fechada) return null;
+  if (!g || g === fechada || (fechada && g.id != null && g.id === fechada.id)) return null;
   const pct = Math.min(100, Math.round((g.feitos / g.total) * 100));
   return {
     pronto: !!g.pronto,

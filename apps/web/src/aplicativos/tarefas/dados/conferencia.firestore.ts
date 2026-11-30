@@ -67,6 +67,9 @@ export function criarRepoConferenciaFirestore(): RepoConferenciaFirestore {
 
   // o andamento da gravação grande (a tela ouve à parte: não redesenha as notas a cada pedaço)
   let andamento: c.GravacaoNaNuvem | null = null;
+  // o número de cada gravação com janela: o pedaço de uma gravação de antes que chega depois não conta na de agora (30/11/2026:
+  // "44 notas … 19 de 2 partes", várias gravações uma em cima da outra)
+  let gravacoes = 0;
   let pendentes = 0;
   const ouvintesDaGravacao = new Set<() => void>();
   const mudouGravacao = () => { for (const f of ouvintesDaGravacao) f(); };
@@ -95,9 +98,14 @@ export function criarRepoConferenciaFirestore(): RepoConferenciaFirestore {
       novas.push({ lista, json, versao: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), pedacos: c.dividirEmPartes(itens), qtd: itens.length });
     }
     // a janela do andamento: os pedaços novos + o documento principal
-    const total = novas.reduce((s, n) => s + n.pedacos.length, 0);
-    if (total) { andamento = { empresa: e.nome, notas: novas.reduce((s, n) => s + n.qtd, 0), feitos: 0, total: total + 1 }; mudouGravacao(); }
-    const chegou = () => { if (andamento) { andamento = { ...andamento, feitos: andamento.feitos + 1 }; mudouGravacao(); } };
+    // a janela só na gravação grande, a de mais de um pedaço (as milhares de notas de uma importação, que levam segundos); a
+    // pequena (mexer numa conta da Configuração regrava as notas) grava calada (30/11/2026, o Vitor: "Ta aparecendo isso toda hora,
+    // mesmo depois de eu entender e ja fechar"); o navegador continua perguntando antes de sair enquanto grava
+    const pecas = novas.reduce((s, n) => s + n.pedacos.length, 0);
+    const total = pecas > 1 ? pecas : 0;
+    const id = total ? ++gravacoes : 0;
+    if (total) { andamento = { id, empresa: e.nome, notas: novas.reduce((s, n) => s + n.qtd, 0), feitos: 0, total: total + 1 }; mudouGravacao(); }
+    const chegou = () => { if (andamento && andamento.id === id) { andamento = { ...andamento, feitos: Math.min(andamento.total, andamento.feitos + 1) }; mudouGravacao(); } };
     try {
       for (const n of novas) {
         // os pedaços antes do documento principal: quem lê o principal novo já acha todos
@@ -111,10 +119,10 @@ export function criarRepoConferenciaFirestore(): RepoConferenciaFirestore {
       await setDoc(ref, principal);
       chegou();
       await apagarPedacosVelhos(slug, emPartes);
-      if (total && andamento) { andamento = { ...andamento, feitos: andamento.total, pronto: true }; mudouGravacao(); }
+      if (total && andamento && andamento.id === id) { andamento = { ...andamento, feitos: andamento.total, pronto: true }; mudouGravacao(); }
     } catch (err) {
       // o erro vai para o aviso de sempre (gravar); a janela sai
-      if (total) { andamento = null; mudouGravacao(); }
+      if (total && andamento?.id === id) { andamento = null; mudouGravacao(); }
       throw err;
     }
   }

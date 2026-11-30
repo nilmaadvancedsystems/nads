@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { conferencia } from '@nads/core';
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement as h } from 'react';
 import { describe, expect, it } from 'vitest';
 import { RepoProvider } from '../dados/repo';
@@ -38,6 +38,19 @@ describe('a janela "Salvando as notas" (27/10/2026: o progresso e não sair da t
     expect(document.body.textContent).toContain('Pode sair da tela');
     fireEvent.click(document.querySelector('.sieg-flutuante [aria-label="Fechar"]')!);
     expect(document.querySelector('.sieg-flutuante')).toBeNull();
+  });
+  it('fechada, não volta na mesma gravação (30/11/2026: "aparecendo toda hora, mesmo depois de eu entender e ja fechar"); a próxima abre', () => {
+    const { repo, mudar } = comGravacao();
+    render(comRepo(repo));
+    mudar({ id: 1, empresa: 'BC SAUDE', notas: 9000, feitos: 4, total: 4, pronto: true });
+    fireEvent.click(document.querySelector('.sieg-flutuante [aria-label="Fechar"]')!);
+    expect(document.querySelector('.sieg-flutuante')).toBeNull();
+    // o mesmo andamento redesenhado (outro objeto, a mesma gravação): continua fechada
+    mudar({ id: 1, empresa: 'BC SAUDE', notas: 9000, feitos: 4, total: 4, pronto: true });
+    expect(document.querySelector('.sieg-flutuante')).toBeNull();
+    mudar({ id: 2, empresa: 'BC SAUDE', notas: 9000, feitos: 1, total: 4 });
+    expect(document.body.textContent).toContain('1 de 4 partes');
+    cleanup();
   });
   it('nos exemplos (sem banco) não aparece nada', () => {
     render(comRepo(conferencia.criarRepoConferenciaMemoria()));
