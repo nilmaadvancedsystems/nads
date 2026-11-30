@@ -763,21 +763,30 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     verdade('o Gemini sem cota aparece na simulação', /O Gemini não transcreveu o áudio: 429/.test(r.saidas[0].texto));
   }
 
-  // ---------- 6s. os documentos do DP pelo WhatsApp (30/11/2026) ----------
+  // ---------- 6s. os documentos do DP pelo WhatsApp (30/11/2026): os PDFs, e a espera no limite do chip ----------
   {
     const DP = require('./envios-do-dp');
-    const { db } = cenario({ documentosDp: true });
-    db._docs.set('areasClientePorEmpresa/123', { token: 'a'.repeat(40) });
-    const r = await DP.avisarDpPeloWhatsapp(db, { codigo: '123', competencia: '2026-10', empresa: 'Padaria Boa', clienteId: 'c1', arquivos: ['Folha de pagamento 10-2026.pdf'], criadoPor: 'Ana' });
-    const pedido = pendentes(db).map(([, v]) => v).find(v => v.origem === 'envio-dp');
-    igual('o aviso do DP vai para a fila com o link da parte Pessoal', [!!r.pedido, !!pedido && pedido.texto.includes('/cliente/' + 'a'.repeat(40) + '/dp'), !!pedido && pedido.texto.includes('• Folha de pagamento 10-2026')], [true, true, true]);
-    const semArea = await DP.avisarDpPeloWhatsapp(db, { codigo: '456', competencia: '2026-10', empresa: 'Mercado Bom', clienteId: 'c2', arquivos: [] });
-    igual('sem Área do Cliente, fica só o e-mail', semArea.semEnvio, 'a empresa não tem a Área do Cliente');
+    const { db, sock } = cenario({ documentosDp: true, liberado: true });
+    const r = await DP.avisarDpPeloWhatsapp(db, { codigo: '123', competencia: '2026-10', empresa: 'Padaria Boa', clienteId: 'c1',
+      arquivos: [{ id: 'drvFolha', nome: 'Folha de pagamento 10-2026.pdf' }, { id: 'drvFgts', nome: 'FGTS 10-2026.pdf' }, { id: 'drvX', nome: 'planilha.xlsx' }], criadoPor: 'Ana' });
+    const peds = pendentes(db).filter(([, v]) => v.origem === 'envio-dp').sort((a, b) => a[1].ordem - b[1].ordem);
+    igual('um pedido por PDF (a planilha fica de fora), o primeiro com a mensagem', [r.pedidos && r.pedidos.length, peds.map(([, v]) => v.arquivoDrive.id), /Aqui estão os seus documentos do DP de outubro de 2026/.test(peds[0][1].texto), peds[1][1].texto], [2, ['drvFolha', 'drvFgts'], true, 'FGTS 10-2026']);
+    await Z.atenderPedido(peds[0][1], db.doc(peds[0][0]), null);
+    const m = sock.mandadas[0];
+    igual('o PDF do Drive vai com a legenda e o nome do pedido', [m && m.fileName, m && m.document.toString(), m && /Aqui estão/.test(m.caption)], ['Folha de pagamento 10-2026.pdf', '%PDF-guia-drvFolha', true]);
+    // o limite do chip: o pedido que pode esperar volta para a fila em vez de dar erro
+    const comum = { tipo: 'whatsapp', para: ESCRITORIO, texto: 'oi' };
+    for (let i = 0; i < 40; i++) { try { await Z.atenderPedido(comum, db.doc('solicitacoesEmail/cheio' + i), null); } catch (e) { break; } }
+    const espera = await Z.atenderPedido(peds[1][1], db.doc(peds[1][0]), null);
+    verdade('no limite, o PDF do DP espera na fila (pendente, com esperarAte)', espera.status === 'pendente' && W.aindaEspera(espera, Date.now()) && /por hora/.test(espera.aguardando));
+    let erro = '';
+    try { await Z.atenderPedido(comum, db.doc('solicitacoesEmail/cheioX'), null); } catch (e) { erro = e.message; }
+    verdade('o pedido comum continua dando o erro do limite', /por hora/.test(erro));
   }
   {
     const DP = require('./envios-do-dp');
     const { db } = cenario({});
-    const r = await DP.avisarDpPeloWhatsapp(db, { codigo: '123', competencia: '2026-10', empresa: 'Padaria Boa', clienteId: 'c1', arquivos: [] });
+    const r = await DP.avisarDpPeloWhatsapp(db, { codigo: '123', competencia: '2026-10', empresa: 'Padaria Boa', clienteId: 'c1', arquivos: [{ id: 'a', nome: 'a.pdf' }] });
     igual('chave desligada: nada', [r.semEnvio, pendentes(db).length], ['a chave Documentos do DP está desligada', 0]);
   }
 

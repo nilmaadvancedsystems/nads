@@ -274,8 +274,8 @@ async function dispararLote(db, ref, lote, deps) {
       }
       Object.assign(resultado, { status: 'enviado', para, enviadoEm: agora, salvos });
       if (ec.semEmail) resultado.via = 'econtador';
-      // o aviso pelo WhatsApp (30/11/2026, chave documentosDp): depois do e-mail, com o link da Área do Cliente; nunca derruba
-      resultado.whatsapp = await dp.avisarDpPeloWhatsapp(db, { codigo, competencia, empresa: nome, clienteId: dp.idDoAtivo(ativos, codigo), arquivos: noDrive.map(x => x.nome), criadoPor: lote.disparadoPor, criadoPorUid: lote.disparadoPorUid, origem: 'lote-dp' });
+      // os PDFs pelo WhatsApp (30/11/2026, chave documentosDp): depois do e-mail, os que foram salvos no Drive; nunca derruba
+      resultado.whatsapp = await dp.avisarDpPeloWhatsapp(db, { codigo, competencia, empresa: nome, clienteId: dp.idDoAtivo(ativos, codigo), arquivos: salvos.filter(x => x.id).map(x => ({ id: x.id, nome: x.nome })), criadoPor: lote.disparadoPor, criadoPorUid: lote.disparadoPorUid, origem: 'lote-dp' });
       if (ec.pasta) {
         const arquivos = salvos.map((s, k) => ({ driveId: s.id || '', nome: s.nome, tipo: itens[k].vai.tipo, tributo: itens[k].vai.tributo, pasta: (itens[k].vai.destino || []).join('/') }));
         resultado.econtadorSaida = await EC.anotarSaida(db, { origem: 'lote-dp', codigo, competencia, empresa: nome, registro: registro.id, arquivos })

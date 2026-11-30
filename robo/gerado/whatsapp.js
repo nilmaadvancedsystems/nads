@@ -342,7 +342,7 @@ const CHAVES_DO_WHATSAPP = [
 	{
 		chave: "documentosDp",
 		rotulo: "Documentos do DP",
-		explica: "Depois do e-mail dos documentos do DP (DP › Envios e o Lote), o robô manda pelo WhatsApp do cadastro o aviso com o link da Área do Cliente (a parte Pessoal), uma mensagem por cliente. Sem Área do Cliente ou sem WhatsApp, fica só o e-mail."
+		explica: "Depois do e-mail dos documentos do DP (DP › Envios e o Lote), o robô manda os PDFs pelo WhatsApp do cadastro (\"Aqui estão os seus documentos do DP\"). Cada arquivo conta no limite do chip (30 por hora, 150 por dia): passou, o envio espera na fila e sai depois. Sem WhatsApp no cadastro, fica só o e-mail."
 	},
 	{
 		chave: "cobranca",
@@ -484,9 +484,10 @@ const reais = (v) => Number.isFinite(v) && v > 0 ? v.toLocaleString("pt-BR", {
 const dataBr = (iso) => /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : "";
 function mensagemDoDp(d, atende) {
 	const mes = mesPorExtenso(d.competencia) || "do mês";
-	const nomes = d.arquivos.map((a) => String(a).replace(/\.[a-z0-9]{2,5}$/i, "").trim()).filter(Boolean);
-	const lista = nomes.slice(0, 6).map((n) => "• " + n).join("\n") + (nomes.length > 6 ? "\n• e mais " + (nomes.length - 6) : "");
-	return "Olá, " + (d.cliente.trim() || "cliente") + "! Os documentos do DP de " + mes + " já estão na sua Área do Cliente" + (d.link ? ": " + d.link : ".") + (lista ? "\n\n" + lista : "") + "\n\nTambém mandamos por e-mail.\n\n" + rodapeDasMensagens(atende);
+	return "Olá, " + (d.cliente.trim() || "cliente") + "! Aqui estão os seus documentos do DP de " + mes + " 📄" + (d.quantos > 1 ? " (" + d.quantos + " arquivos)" : "") + ".\n\nTambém mandamos por e-mail.\n\n" + rodapeDasMensagens(atende);
+}
+function legendaDoArquivoDoDp(nome) {
+	return String(nome || "").replace(/\.[a-z0-9]{2,5}$/i, "").trim() || "Documento do DP";
 }
 function mensagemDoBoleto(d, atende) {
 	const mes = mesPorExtenso(d.competencia);
@@ -1758,7 +1759,7 @@ const CURTO_DA_CHAVE = {
 	equipe: "O pedido de ajuda vai para a equipe (Respostas)",
 	tarefaDaEquipe: "Vira tarefa no Início e aviso no celular",
 	cobranca: "Cobra o que falta, com um clique em Conversas",
-	documentosDp: "Aviso dos documentos do DP depois do e-mail",
+	documentosDp: "Os PDFs do DP pelo WhatsApp, depois do e-mail",
 	avaliacao: "Pede nota de 1 a 5 ao concluir a tarefa",
 	guias: "Aviso das guias do lote do Fiscal",
 	boletos: "Boleto de honorários em PDF",
@@ -2054,6 +2055,14 @@ function wavMono16(amostras, taxa) {
 		v.setInt16(44 + i * 2, x < 0 ? x * 32768 : x * 32767, true);
 	}
 	return new Uint8Array(buf);
+}
+const ESPERA_NO_FREIO_MS = 9e5;
+function ehFreioDoChip(mensagem) {
+	return /mensagens de WhatsApp por (hora|dia) atingido/.test(String(mensagem || ""));
+}
+function aindaEspera(p, agora) {
+	const t = Date.parse(String(p.esperarAte || ""));
+	return Number.isFinite(t) && t > agora;
 }
 
 //#endregion
@@ -6756,6 +6765,7 @@ exports.CURTO_DA_CHAVE = CURTO_DA_CHAVE;
 exports.DIAS_DAS_CONVERSAS = DIAS_DAS_CONVERSAS;
 exports.DIAS_DAS_RESPOSTAS = DIAS_DAS_RESPOSTAS;
 exports.ESPERA_DO_CLAUDE_MS = ESPERA_DO_CLAUDE_MS;
+exports.ESPERA_NO_FREIO_MS = ESPERA_NO_FREIO_MS;
 exports.GRUPOS_DAS_CHAVES = GRUPOS_DAS_CHAVES;
 exports.HORARIO_DA_EQUIPE = HORARIO_DA_EQUIPE;
 exports.HORA_DOS_AVISOS = HORA_DOS_AVISOS;
@@ -6809,6 +6819,7 @@ exports.TIPOS_DE_CHAMADO = TIPOS_DE_CHAMADO;
 exports.TIPO_DA_COBRANCA = TIPO_DA_COBRANCA;
 exports.TIPO_DA_SIMULACAO = TIPO_DA_SIMULACAO;
 exports.acrescimoNaTarefa = acrescimoNaTarefa;
+exports.aindaEspera = aindaEspera;
 exports.avisarDoAudio = avisarDoAudio;
 exports.avisoDaEquipeAoCliente = avisoDaEquipeAoCliente;
 exports.avisoNoCelularDaEquipe = avisoNoCelularDaEquipe;
@@ -6829,6 +6840,7 @@ exports.descricaoComAcrescimo = descricaoComAcrescimo;
 exports.desdeDasConversas = desdeDasConversas;
 exports.desdeDasRespostas = desdeDasRespostas;
 exports.documentosParaOClaude = documentosParaOClaude;
+exports.ehFreioDoChip = ehFreioDoChip;
 exports.ehOkOuObrigado = ehOkOuObrigado;
 exports.ehTarefaDoWhatsapp = ehTarefaDoWhatsapp;
 exports.envioDoArquivoRecebido = envioDoArquivoRecebido;
@@ -6839,6 +6851,7 @@ exports.historicoCom = historicoCom;
 exports.idDaConversa = idDaConversa;
 exports.idDaTarefaDoWhatsapp = idDaTarefaDoWhatsapp;
 exports.informacoesDaEmpresa = informacoesDaEmpresa;
+exports.legendaDoArquivoDoDp = legendaDoArquivoDoDp;
 exports.lerChaves = lerChaves;
 exports.lerConversa = lerConversa;
 exports.lerMensagemRecebida = lerMensagemRecebida;

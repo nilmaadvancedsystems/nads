@@ -4,7 +4,7 @@ import {
   numeroDoWhatsapp, numeroFormatado, passoDoAtendimento, pedidoParaCliente, pedidoRespondido, respostaParaGravar, textoDaResposta, textoDosDocumentos,
   desdeDasRespostas, esperaParaResponder, lerRespostaRecebida, linhaComChaves, mudancasDasChaves, respostasDoPedido,
   CONVERSA_NOVA, MENU_DE_NOVO_MS, conversaComMensagem, idDaConversa, lerConversa, MAX_MENSAGENS_DA_CONVERSA, motivoParaNaoTranscrever, pedidoDaEquipe, transcricaoLimpa, mesesCitados, motivoDoFreioDaResposta, comCabecalho, nomeParaOCliente, vencimentoDoNome, avisosDoDia, conversouHaPouco, dataIso, informacoesDaEmpresa, envioDoArquivoRecebido, motivoParaNaoGuardar, nomeDoArquivoRecebido, textoDoArquivoRecebido, idDaTarefaDoWhatsapp, tarefaDoWhatsapp, especieDaGuia, conversaParaOClaude, documentosParaOClaude, historicoCom, MAX_HISTORICO, mesesParaProcurar, registrosDaPasta, respostaDoEscritor, INSTRUCOES_DO_CLAUDE, opcaoDoClaude, passoComOClaude, perguntaAoClaude, vaiAoClaude, TEXTO_NAO_ENTENDI, TEXTO_NAO_ENTENDI_EQUIPE, TEXTO_DE_ENCERRAR, TEXTO_DE_MAIS_ALGUMA, nomeDaEmpresa, saudacaoDoAtendimento, NOME_DO_ATENDIMENTO, MENU_VALE_MS, NUMERO_DO_ESCRITORIO, RESPOSTA_VALE_MS, TEXTO_DO_ESCRITORIO, TEXTO_FORA_DO_CADASTRO,
-  mensagemDoDp, modeloIndisponivel, MODELOS_DA_TRANSCRICAO, wavMono16, pedidoDeCobranca, textoDaCobrancaDeDocumentos, TIPO_DA_COBRANCA, ehOkOuObrigado, passoDoOk, TEXTO_DE_ATE_LOGO, quandoAEquipeVolta, textoDoEscritorio, textoNaoEntendiEquipe, contarAudio, LIMITE_DE_AUDIOS_POR_DIA, LIMITE_DE_AUDIOS_POR_NUMERO,
+  ehFreioDoChip, aindaEspera, ESPERA_NO_FREIO_MS, mensagemDoDp, legendaDoArquivoDoDp, modeloIndisponivel, MODELOS_DA_TRANSCRICAO, wavMono16, pedidoDeCobranca, textoDaCobrancaDeDocumentos, TIPO_DA_COBRANCA, ehOkOuObrigado, passoDoOk, TEXTO_DE_ATE_LOGO, quandoAEquipeVolta, textoDoEscritorio, textoNaoEntendiEquipe, contarAudio, LIMITE_DE_AUDIOS_POR_DIA, LIMITE_DE_AUDIOS_POR_NUMERO,
   TEXTO_DO_ESCRITORIO_SEM_AVISO, semEquipeAoCliente, semFalarDaEquipe, PREFIXO_DA_RESPOSTA_AO_CLIENTE, ehTarefaDoWhatsapp, respostaAoClienteDaTarefa, textoDaRespostaDaTarefa, avisoDaEquipeAoCliente, acrescimoNaTarefa, descricaoComAcrescimo, avisoNoCelularDaEquipe, MAX_ITENS_PARA_A_EQUIPE, INSTRUCOES_DO_ESCRITOR,
   TIPO_DA_SIMULACAO, numeroDaSimulacao, pedidoDeSimulacao, saidaDoConteudo, avisosDaSimulacao, lerResultadoDaSimulacao, MAX_SAIDAS_DA_SIMULACAO,
   pedidoDeChamadoDoWhatsapp, perguntaDaAvaliacao, notaDaAvaliacao, obrigadoPelaNota, contarNoDia, textoDoResumo, CONTAGEM_VAZIA, GRUPOS_DAS_CHAVES, CURTO_DA_CHAVE, CHAVES_DO_WHATSAPP, PAI_DA_CHAVE, chaveAparece, nivelDaChave,
@@ -885,11 +885,22 @@ describe('o modelo da transcrição (30/11/2026)', () => {
 });
 
 describe('os documentos do DP pelo WhatsApp (30/11/2026)', () => {
-  it('o aviso tem o mês, o link e o que foi', () => {
-    const m = mensagemDoDp({ cliente: 'Padaria Boa', competencia: '2026-10', link: 'https://x/cliente/t/dp', arquivos: ['Folha de pagamento 10-2026.pdf', 'FGTS 10-2026.pdf'] }, false);
-    expect(m.startsWith('Olá, Padaria Boa! Os documentos do DP de outubro de 2026 já estão na sua Área do Cliente: https://x/cliente/t/dp\n\n• Folha de pagamento 10-2026\n• FGTS 10-2026\n\nTambém mandamos por e-mail.')).toBe(true);
-    const muitos = mensagemDoDp({ cliente: 'X', competencia: '2026-10', link: '', arquivos: Array.from({ length: 8 }, (_, i) => 'a' + i + '.pdf') }, false);
-    expect(muitos).toContain('• e mais 2');
+  it('a legenda do primeiro arquivo e o nome nos outros', () => {
+    expect(mensagemDoDp({ cliente: 'Padaria Boa', competencia: '2026-10', quantos: 3 }, false).startsWith('Olá, Padaria Boa! Aqui estão os seus documentos do DP de outubro de 2026 📄 (3 arquivos).\n\nTambém mandamos por e-mail.')).toBe(true);
+    expect(mensagemDoDp({ cliente: 'X', competencia: '2026-10', quantos: 1 }, false)).not.toContain('arquivos)');
+    expect(legendaDoArquivoDoDp('Folha de pagamento 10-2026.pdf')).toBe('Folha de pagamento 10-2026');
     expect(GRUPOS_DAS_CHAVES[1].chaves).toContain('documentosDp');
+  });
+});
+
+describe('a espera no limite do chip (30/11/2026)', () => {
+  it('reconhece o freio e a espera', () => {
+    expect(ehFreioDoChip('limite de 30 mensagens de WhatsApp por hora atingido; tente mais tarde')).toBe(true);
+    expect(ehFreioDoChip('limite de 150 mensagens de WhatsApp por dia atingido; tente amanhã')).toBe(true);
+    expect(ehFreioDoChip('o WhatsApp do robô não está conectado')).toBe(false);
+    const agora = Date.parse('2026-11-30T12:00:00Z');
+    expect(aindaEspera({ esperarAte: new Date(agora + ESPERA_NO_FREIO_MS).toISOString() }, agora)).toBe(true);
+    expect(aindaEspera({ esperarAte: '2026-11-30T11:00:00Z' }, agora)).toBe(false);
+    expect(aindaEspera({}, agora)).toBe(false);
   });
 });

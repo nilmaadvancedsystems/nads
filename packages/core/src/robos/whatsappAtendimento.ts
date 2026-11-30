@@ -122,7 +122,7 @@ export const CHAVES_DO_WHATSAPP: { chave: ChaveDoWhatsapp; rotulo: string; expli
   { chave: 'conversas', rotulo: 'Guardar as conversas', explica: 'O que o cliente escreve e o que o robô responde fica guardado por número; a equipe lê e responde em Central dos robôs › Conversas, e a resposta sai pelo chip.' },
   { chave: 'chamados', rotulo: 'Abrir chamados na Área do Cliente', explica: 'O que a equipe precisa fazer (férias, contratar, demitir, uma dúvida, um documento que não está na lista) vira chamado na Área do Cliente da empresa, com o que o cliente escreveu; sem Área do Cliente, vira tarefa.' },
   { chave: 'equipe', rotulo: 'Passar para a equipe', explica: 'Quando o cliente pede ajuda (o 4 do menu, o "não entendi" duas vezes ou o Claude chamando), vira registro em Respostas e tarefa no Início do responsável, com o aviso no celular; o cliente recebe a lista do que foi passado. Desligada, ninguém é avisado e o robô manda o cliente chamar no WhatsApp do escritório.' },
-  { chave: 'documentosDp', rotulo: 'Documentos do DP', explica: 'Depois do e-mail dos documentos do DP (DP › Envios e o Lote), o robô manda pelo WhatsApp do cadastro o aviso com o link da Área do Cliente (a parte Pessoal), uma mensagem por cliente. Sem Área do Cliente ou sem WhatsApp, fica só o e-mail.' },
+  { chave: 'documentosDp', rotulo: 'Documentos do DP', explica: 'Depois do e-mail dos documentos do DP (DP › Envios e o Lote), o robô manda os PDFs pelo WhatsApp do cadastro ("Aqui estão os seus documentos do DP"). Cada arquivo conta no limite do chip (30 por hora, 150 por dia): passou, o envio espera na fila e sai depois. Sem WhatsApp no cadastro, fica só o e-mail.' },
   { chave: 'cobranca', rotulo: 'Cobrar documentos', explica: 'Em Central dos robôs › Ajustes › Conversas, a equipe escolhe o cliente e o mês e clica em Cobrar: o robô vê o que falta (a mesma conta da cobrança por e-mail) e manda a lista pelo WhatsApp do cadastro; o cliente responde com os arquivos ali mesmo. Nunca sai sozinho. Fica registrado como cobrança do mês.' },
   { chave: 'tarefaDaEquipe', rotulo: 'Criar tarefa no Início', explica: 'O pedido passado à equipe vira tarefa no Início do responsável do Contábil da empresa, com o aviso no celular, e a resposta escrita ao concluir volta ao cliente. Desligada, o pedido fica só em Respostas (e em Conversas).' },
   { chave: 'avaliacao', rotulo: 'Pesquisa de satisfação', explica: 'Quando a tarefa do WhatsApp é concluída, o robô pergunta ao cliente a nota de 1 a 5; a nota fica na tarefa e em Respostas.' },
@@ -198,15 +198,19 @@ const reais = (v: number) => (Number.isFinite(v) && v > 0 ? v.toLocaleString('pt
 const dataBr = (iso: string) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '');
 
 /**
- * Os documentos do DP (30/11/2026, o dono: "quero no dp a opcao de enviar no whatsapp"): depois do e-mail, o aviso com o
- * link da Área do Cliente (a parte Pessoal) e o que foi (até 6 nomes de arquivo, sem a extensão).
+ * Os documentos do DP (30/11/2026, o dono: "quero no dp a opcao de enviar no whatsapp" e "nao vai ter area do cliente por
+ * enquanto, vai enviar o arquivo bruto com uma mensagem tipo 'aqui está os seus recibos'"): a legenda do primeiro PDF; os
+ * outros vão com o nome (legendaDoArquivoDoDp).
  */
-export function mensagemDoDp(d: { cliente: string; competencia: string; link: string; arquivos: string[] }, atende: boolean): string {
+export function mensagemDoDp(d: { cliente: string; competencia: string; quantos: number }, atende: boolean): string {
   const mes = mesPorExtenso(d.competencia) || 'do mês';
-  const nomes = d.arquivos.map(a => String(a).replace(/\.[a-z0-9]{2,5}$/i, '').trim()).filter(Boolean);
-  const lista = nomes.slice(0, 6).map(n => '• ' + n).join('\n') + (nomes.length > 6 ? '\n• e mais ' + (nomes.length - 6) : '');
-  return 'Olá, ' + (d.cliente.trim() || 'cliente') + '! Os documentos do DP de ' + mes + ' já estão na sua Área do Cliente' + (d.link ? ': ' + d.link : '.') +
-    (lista ? '\n\n' + lista : '') + '\n\nTambém mandamos por e-mail.\n\n' + rodapeDasMensagens(atende);
+  return 'Olá, ' + (d.cliente.trim() || 'cliente') + '! Aqui estão os seus documentos do DP de ' + mes + ' 📄' +
+    (d.quantos > 1 ? ' (' + d.quantos + ' arquivos)' : '') + '.\n\nTambém mandamos por e-mail.\n\n' + rodapeDasMensagens(atende);
+}
+
+/** A legenda dos outros PDFs do DP: o nome, sem a extensão. */
+export function legendaDoArquivoDoDp(nome: string): string {
+  return String(nome || '').replace(/\.[a-z0-9]{2,5}$/i, '').trim() || 'Documento do DP';
 }
 
 /** O boleto de honorários (vai de legenda do PDF). */
@@ -1537,7 +1541,7 @@ export function nivelDaChave(chave: ChaveDoWhatsapp): number {
 export const CURTO_DA_CHAVE: Record<ChaveDoWhatsapp, string> = {
   autoatendimento: 'Menu de opções para quem escreve', ia: 'O Claude entende e escreve a resposta', audio: 'Transcreve o áudio do cliente (Gemini)',
   respostas: 'Grava o que o cliente responde aos pedidos', conversas: 'Guarda a conversa para responder pelo nads', arquivos: 'PDF e foto do cliente vão para o Drive',
-  chamados: 'Pedido para a equipe vira chamado na Área', equipe: 'O pedido de ajuda vai para a equipe (Respostas)', tarefaDaEquipe: 'Vira tarefa no Início e aviso no celular', cobranca: 'Cobra o que falta, com um clique em Conversas', documentosDp: 'Aviso dos documentos do DP depois do e-mail', avaliacao: 'Pede nota de 1 a 5 ao concluir a tarefa',
+  chamados: 'Pedido para a equipe vira chamado na Área', equipe: 'O pedido de ajuda vai para a equipe (Respostas)', tarefaDaEquipe: 'Vira tarefa no Início e aviso no celular', cobranca: 'Cobra o que falta, com um clique em Conversas', documentosDp: 'Os PDFs do DP pelo WhatsApp, depois do e-mail', avaliacao: 'Pede nota de 1 a 5 ao concluir a tarefa',
   guias: 'Aviso das guias do lote do Fiscal', boletos: 'Boleto de honorários em PDF', mandei: 'Link do Mandei depois do e-mail',
   avisoGuias: 'Lembra a guia 2 dias antes de vencer', avisoCertificado: 'Avisa o certificado a 15, 5 e 1 dia', avisoBoleto: 'Manda a 2ª via do boleto vencido',
   resumoDoDia: 'Resumo às 18h no WhatsApp do escritório', liberado: 'Desligada, só os números de teste recebem',
@@ -1853,3 +1857,20 @@ export function wavMono16(amostras: Float32Array, taxa: number): Uint8Array {
   return new Uint8Array(buf);
 }
 
+
+// ---------- a espera no limite do chip (30/11/2026, os documentos do DP pelo WhatsApp) ----------
+// O pedido com esperarNoFreio que bate no limite (30 por hora, 150 por dia) volta para a fila com esperarAte; a fila do vigia
+// pula o que ainda espera e passa de novo a cada minuto enquanto houver alguém esperando.
+
+export const ESPERA_NO_FREIO_MS = 15 * 60000;
+
+/** O erro é o limite do chip (por hora ou por dia)? */
+export function ehFreioDoChip(mensagem: string): boolean {
+  return /mensagens de WhatsApp por (hora|dia) atingido/.test(String(mensagem || ''));
+}
+
+/** O pedido da fila ainda espera (esperarAte no futuro)? */
+export function aindaEspera(p: { esperarAte?: unknown }, agora: number): boolean {
+  const t = Date.parse(String(p.esperarAte || ''));
+  return Number.isFinite(t) && t > agora;
+}

@@ -456,7 +456,9 @@ async function atenderPedido(p, ref, anexo) {
   const cliente = await cadastroDoPedido(p);
   const motivo = R.motivoParaNaoMandar(p, cliente, { liberado: chaves.liberado, teste: numerosDeTeste() });
   if (motivo) throw new Error(motivo);
-  const arquivo = p.boleto ? await anexoDoBoleto(p) : p.anexo && anexo ? await anexo.ler() : null;
+  // o PDF do Drive (30/11/2026, os documentos do DP): baixado agora, com o nome do pedido
+  const arquivo = p.boleto ? await anexoDoBoleto(p) : p.anexo && anexo ? await anexo.ler()
+    : p.arquivoDrive && p.arquivoDrive.id ? Object.assign(await doDrive(String(p.arquivoDrive.id)), { nome: String(p.arquivoDrive.nome || 'documento.pdf') }) : null;
   const motivoDoArquivo = R.motivoDoAnexo(arquivo);
   if (motivoDoArquivo) throw new Error(motivoDoArquivo);
   const numero = R.numeroDoWhatsApp(p.para);
@@ -464,9 +466,19 @@ async function atenderPedido(p, ref, anexo) {
   // com o PDF, a mensagem vai de legenda dele (uma mensagem só, como o Acessórias)
   // a resposta da equipe pela tela Conversas (28/11/2026): conta no freio de resposta e fica na conversa como da equipe
   const daEquipe = p.origem === 'conversa' || p.origem === 'tarefa';
-  const idDaMensagem = await emOrdem(() => enviar(numero, arquivo
-    ? { document: arquivo.buffer, mimetype: arquivo.mime, fileName: arquivo.nome, caption: texto }
-    : { text: texto }, daEquipe, daEquipe ? { de: 'equipe', por: String(p.criadoPor || '') } : null));
+  let idDaMensagem;
+  try {
+    idDaMensagem = await emOrdem(() => enviar(numero, arquivo
+      ? { document: arquivo.buffer, mimetype: arquivo.mime, fileName: arquivo.nome, caption: texto }
+      : { text: texto }, daEquipe, daEquipe ? { de: 'equipe', por: String(p.criadoPor || '') } : null));
+  } catch (err) {
+    // no limite do chip, o pedido que pode esperar volta para a fila (30/11/2026, os documentos do DP): o vigia tenta de
+    // novo depois de ESPERA_NO_FREIO_MS, em vez de dar erro
+    if (p.esperarNoFreio && W.ehFreioDoChip(err && err.message)) {
+      return { status: 'pendente', esperarAte: new Date(Date.now() + W.ESPERA_NO_FREIO_MS).toISOString(), aguardando: String(err.message).slice(0, 160) };
+    }
+    throw err;
+  }
   if (idDaMensagem && ref && ref.path) { rastreio[idDaMensagem] = { caminho: ref.path, em: Date.now() }; guardarRastreio(); }
   if (ref && ref.path) registrarConversa(numero, ref.path);
   if (arquivo && anexo && !p.boleto) await anexo.apagar().catch(() => {});

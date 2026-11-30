@@ -165,7 +165,7 @@ export function useEnviosDoDp() {
     const ok = await modal({
       icone: 'envelope', titulo: 'Enviar para ' + lote.length + (lote.length === 1 ? ' cliente?' : ' clientes?'),
       texto: 'Cada cliente recebe, no e-mail do cadastro, os documentos do DP de ' + t.rotuloCompetencia(competencia) + ' que estão na pasta dele' +
-        (whatsapp.ligado ? ', e o aviso pelo WhatsApp com o link da Área do Cliente.' : '.'),
+        (whatsapp.ligado ? ', e os PDFs pelo WhatsApp (no limite do chip, o resto sai depois, sozinho).' : '.'),
       botoes: [{ rotulo: 'Enviar', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
     });
     if (!ok) return;
@@ -234,7 +234,7 @@ export function useEnviosDoDp() {
     whatsapp: {
       carregado: whatsapp.carregado, ligado: whatsapp.ligado, podeMudar: op.admin,
       mudar: async (v: boolean) => {
-        try { await repo.ligarWhatsappDoDp(v); toast(v ? 'Ligado: cada envio do DP também avisa pelo WhatsApp.' : 'Desligado: o DP só manda por e-mail.'); }
+        try { await repo.ligarWhatsappDoDp(v); toast(v ? 'Ligado: cada envio do DP também manda os PDFs pelo WhatsApp.' : 'Desligado: o DP só manda por e-mail.'); }
         catch (e) { toast('Não consegui mudar: ' + (e instanceof Error ? e.message : String(e))); }
       },
     },
