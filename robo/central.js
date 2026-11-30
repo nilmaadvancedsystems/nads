@@ -696,7 +696,8 @@ function publicarEstado(desligado) {
   const semGancho = [];
   // reiniciar só com o ocupado.js E este processo ligado nele (o arquivo robo-vivo-<nome>.json do ocupado.iniciar)
   if (st.ganchos.reiniciar === reinicioEducado && !reinicioLigado()) semGancho.push('reiniciar');
-  if (st.maquina !== 'servidor' || !fs.existsSync(path.join(__dirname, 'atualizar-robo.js'))) semGancho.push('atualizar');
+  // o atualizar padrão é só do servidor; a máquina com o seu (o PC do escritório, 30/11/2026) sabe atualizar
+  if (st.ganchos.atualizar === atualizarAgora && (st.maquina !== 'servidor' || !fs.existsSync(path.join(__dirname, 'atualizar-robo.js')))) semGancho.push('atualizar');
   const doc = desligado ? { desligadoEm: agoraIso } : {
     maquina: st.maquina, host: os.hostname(), em: agoraIso, ligadoEm: st.ligadoEm, versao: st.versao, desligadoEm: null,
     sinais: sinaisDaMaquina(st.raiz), semGancho,

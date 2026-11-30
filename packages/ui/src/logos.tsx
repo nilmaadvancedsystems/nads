@@ -274,13 +274,14 @@ export function LogoSci({ altura = 32 }: { altura?: number }) {
   return <img src={logoSci} alt="SCI" height={altura} style={{ height: altura, width: 'auto', display: 'block' }} draggable={false} />;
 }
 
-/** O SCI Report (06/11/2026: "quero que coloque la em envio o sci report"): o anel azul-claro aberto e o ponto azul-escuro, no quadrado claro. */
+/** O SCI Report (06/11/2026: "quero que coloque la em envio o sci report"): o anel azul-claro aberto e o ponto azul-escuro (claro no tema escuro), sem fundo. */
 export function LogoSciReport() {
   return (
+    // sem o quadrado branco atrás (30/11/2026: "remove o branco da logo do sci report do fiscal"); o miolo azul-escuro fica
+    // claro no tema escuro, senão some no fundo
     <svg viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="1" y="1" width="22" height="22" rx="5" fill="#EEF3F7" />
       <path d="M17.6 15.2A6.4 6.4 0 1 1 18.2 10" fill="none" stroke="#95DBF9" strokeWidth={2.6} strokeLinecap="round" />
-      <circle cx="11.8" cy="12" r="3.4" fill="#2B3662" />
+      <circle cx="11.8" cy="12" r="3.4" style={{ fill: 'light-dark(#2B3662, #C9D4EE)' }} />
     </svg>
   );
 }
