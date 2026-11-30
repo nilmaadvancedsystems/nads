@@ -942,6 +942,7 @@ async function atenderFila() {
         whatsapp: 'WhatsApp para ' + (p.clienteNome || p.para || 'um cliente'),
         'whatsapp-conectar': 'Conectando o WhatsApp',
         'whatsapp-desconectar': 'Desconectando o WhatsApp',
+        'whatsapp-simulacao': 'Simulação do WhatsApp (nada é mandado)',
         cartaBalanco: 'Carta de balanço ' + (p.teste ? '(teste) ' : '') + 'para ' + (p.empresa || 'o cliente ' + (p.codigo || '')),
         rhnet: 'RH NET (' + (p.acao || '?') + ') da empresa ' + (p.codigo || '?'),
       }[p.tipo] || 'Pedido da tela';
@@ -977,6 +978,8 @@ async function atenderFila() {
         // o WhatsApp do robô (12/11/2026, robo/whatsapp.js): só liga na nuvem; fora dela, o pedido vira erro com o motivo
         else if (p.tipo === 'whatsapp') resultado = await require('./whatsapp').atenderPedido(p, doc.ref, { ler: () => lerAnexoDasPartes(p, doc.ref), apagar: () => apagarPartes(p, doc.ref) });
         else if (p.tipo === 'whatsapp-conectar' || p.tipo === 'whatsapp-desconectar') resultado = await require('./whatsapp').atenderComando(p);
+        // o simulador da Central (30/11/2026): o autoatendimento de verdade, sem mandar nada; a resposta volta no pedido
+        else if (p.tipo === 'whatsapp-simulacao') resultado = await require('./whatsapp').atenderSimulacao(p);
         else if (p.tipo === 'cartaBalanco') resultado = await atenderCartaBalanco(p);
         // o RH NET da SCI (25/11/2026, robo/rhnet.js; desligado em config/sci): os dados pessoais do pedido saem do banco também no erro
         else if (p.tipo === 'rhnet') resultado = await require('./rhnet').atenderPedido(db, p).catch(async err => { await doc.ref.update({ dados: null }).catch(() => {}); throw err; });

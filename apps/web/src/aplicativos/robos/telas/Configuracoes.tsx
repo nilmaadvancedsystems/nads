@@ -1,7 +1,7 @@
 // O Ajustes da Central: a conta, os ajustes dos robôs (os mesmos documentos que o robô já lê), os horários, os alertas e quem
 // pode o quê. Tudo que grava passa por uma confirmação com o "de → para". O endereço guarda a aba: /robos/configuracoes/<aba>.
 import { robos as r } from '@nads/core';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Central } from '../casca/useCentral';
 import type { PessoaDaEquipe, ValoresDoGrupo } from '../dados/ajustes';
 import { IconeDoRobo } from '../partes/IconeDoRobo';
@@ -9,11 +9,13 @@ import { Confirmacao, Pagina } from '../partes/Janela';
 import { useAbaAjustes, useAbaAlertas, useAbaHorarios, useAbaQuemPode } from './useAjustes';
 import { TAMANHO_DO_QR, useAbaWhatsapp } from './useWhatsapp';
 import { useConversas } from './useConversas';
+import { useSimulador } from './useSimulador';
 
-export type AbaDosAjustes = 'conta' | 'robos' | 'horarios' | 'alertas' | 'whatsapp' | 'conversas' | 'pessoas';
+export type AbaDosAjustes = 'conta' | 'robos' | 'horarios' | 'alertas' | 'whatsapp' | 'conversas' | 'simulador' | 'pessoas';
 const ABAS: { id: AbaDosAjustes; nome: string; nivel: 'todos' | 'administrar' | 'admin' }[] = [
   { id: 'conta', nome: 'Conta', nivel: 'todos' }, { id: 'robos', nome: 'Ajustes', nivel: 'administrar' }, { id: 'horarios', nome: 'Horários', nivel: 'administrar' },
-  { id: 'alertas', nome: 'Alertas', nivel: 'administrar' }, { id: 'whatsapp', nome: 'WhatsApp', nivel: 'admin' }, { id: 'conversas', nome: 'Conversas', nivel: 'administrar' }, { id: 'pessoas', nome: 'Quem pode', nivel: 'admin' },
+  { id: 'alertas', nome: 'Alertas', nivel: 'administrar' }, { id: 'whatsapp', nome: 'WhatsApp', nivel: 'admin' }, { id: 'conversas', nome: 'Conversas', nivel: 'administrar' },
+  { id: 'simulador', nome: 'Simulador', nivel: 'admin' }, { id: 'pessoas', nome: 'Quem pode', nivel: 'admin' },
 ];
 
 export function PainelConfiguracoes({ central, aba, irPara }: { central: Central; aba: string; irPara: (a: AbaDosAjustes) => void }) {
@@ -34,6 +36,7 @@ export function PainelConfiguracoes({ central, aba, irPara }: { central: Central
         {atual === 'alertas' && <AbaAlertas central={central} />}
         {atual === 'whatsapp' && <AbaWhatsapp central={central} />}
         {atual === 'conversas' && <AbaConversas central={central} />}
+        {atual === 'simulador' && <AbaSimulador central={central} />}
         {atual === 'pessoas' && <AbaQuemPode central={central} />}
       </div>
     </Pagina>
@@ -498,6 +501,51 @@ function AbaConversas({ central }: { central: Central }) {
             </div>
           )}
         </div>
+      </section>
+    </div>
+  );
+}
+
+// ---------- Simulador (30/11/2026) ----------
+
+function AbaSimulador({ central }: { central: Central }) {
+  const s = useSimulador(central.nome);
+  // a última mensagem sempre à vista (a resposta do robô chega embaixo)
+  const conversa = useRef<HTMLOListElement>(null);
+  useEffect(() => { const el = conversa.current; if (el) el.scrollTop = el.scrollHeight; }, [s.mensagens.length, s.enviando]);
+  return (
+    <div>
+      <section className="cr-secao">
+        <h2>Simulador do WhatsApp</h2>
+        <p className="cr-fraco cr-pequeno">Escreva como se fosse um cliente da empresa escolhida e veja o que o robô responderia: o menu, o Claude do escritório e os documentos de verdade. Nada sai pelo WhatsApp e nada é gravado: os arquivos aparecem só pelo nome, e o aviso à equipe e o chamado viram uma nota. Funciona com o WhatsApp desconectado.{s.exemplos ? ' Dados de exemplo: só o menu responde.' : ''}</p>
+        <div className="cr-sim-topo">
+          <label className="cr-campo">
+            <span>Cliente</span>
+            <span className="cr-busca"><input list="cr-sim-clientes" value={s.campo} onChange={e => s.escolher(e.target.value)} placeholder="Código ou nome" autoComplete="off" disabled={s.comecou} aria-describedby="cr-sim-empresa" /></span>
+            <datalist id="cr-sim-clientes">{s.clientes.map(c => <option key={c.codigo} value={c.codigo + ' ' + c.nome} />)}</datalist>
+          </label>
+          {s.comecou && <button type="button" className="cr-botao" onClick={s.recomecar} disabled={s.enviando}>Recomeçar</button>}
+        </div>
+        <p id="cr-sim-empresa" className="cr-fraco cr-pequeno">{s.empresaTexto}</p>
+        <ol ref={conversa} className="cr-conv-msgs cr-sim-msgs" aria-label="Conversa simulada" aria-live="polite">
+          {!s.mensagens.length && <li className="cr-fraco cr-pequeno cr-sim-vazio">Comece com "oi" para ver o menu, ou escreva o pedido com as suas palavras ("me manda o DAS de outubro").</li>}
+          {s.mensagens.map(m => (
+            <li key={m.chave} className={'cr-conv-msg ' + m.classe}>
+              <span className="cr-fraco cr-pequeno">{m.quem}</span>
+              <span className="cr-conv-texto">{m.tipo === 'arquivo' && <IconeDoRobo nome="clipe" tamanho={14} className="cr-sim-clipe" />}{m.pedacos.map((p, i) => (p.estilo === 'negrito' ? <b key={i}>{p.texto}</b> : p.estilo === 'italico' ? <i key={i}>{p.texto}</i> : <span key={i}>{p.texto}</span>))}</span>
+            </li>
+          ))}
+          {s.enviando && <li className="cr-conv-msg robo cr-sim-pensando" role="status"><span className="cr-fraco cr-pequeno">Robô</span><span>Pensando… (com o Claude, uns 30 segundos)</span></li>}
+        </ol>
+        {s.avisos.length > 0 && <ul className="cr-sim-avisos">{s.avisos.map(a => <li key={a}>{a}</li>)}</ul>}
+        <form className="cr-sim-form" onSubmit={e => { e.preventDefault(); s.mandar(); }}>
+          <label className="cr-campo">
+            <span>Mensagem do cliente</span>
+            <span className="cr-busca"><input value={s.texto} onChange={e => s.escrever(e.target.value)} maxLength={1000} placeholder="Escreva como o cliente escreveria" autoComplete="off" /></span>
+          </label>
+          <button type="submit" className="cr-botao primario" disabled={!s.pode}>{s.enviando ? 'Esperando o robô…' : 'Mandar'}</button>
+        </form>
+        {s.erro && <p className="cr-erro-linha" role="alert">{s.erro}</p>}
       </section>
     </div>
   );

@@ -573,6 +573,45 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('chave resumoDoDia desligada: não conta nem manda', [await Z.rodarResumo(Date.now() + 864e5), fs.existsSync(path.join(pasta, 'whatsapp-resumo.json')), pendentes(db).length], [false, false, 0]);
   }
 
+  // ---------- 6n. o simulador da Central (30/11/2026): o autoatendimento de verdade, sem mandar nada ----------
+  {
+    const { db, sock } = cenario({});
+    const antes = db._docs.size;
+    const sim = (texto, extra) => Z.atenderSimulacao(Object.assign({ tipo: W.TIPO_DA_SIMULACAO, sessao: 'sessaoA', codigo: '123', criadoPorUid: 'u2', criadoPor: 'Nilma', texto }, extra || {}));
+    const r1 = await sim('oi');
+    verdade('com tudo desligado, a simulação mostra o menu da empresa escolhida', r1.status === 'concluido' && r1.saidas[0].tipo === 'texto' && r1.saidas[0].texto.includes('Escolha uma opção') && r1.saidas[0].texto.includes('Padaria Boa'));
+    verdade('e avisa que o autoatendimento está desligado', r1.avisos.some(a => /Autoatendimento está desligado/.test(a)));
+    const r2 = await sim('1');
+    verdade('a mesma sessão continua no menu: o 1 traz as guias pelo nome', r2.saidas.some(x => x.tipo === 'arquivo' && /^Guia Outubro 2026/.test(x.texto)));
+    igual('nada sai pelo WhatsApp', sock.mandadas.length, 0);
+    igual('nada é gravado no banco', db._docs.size, antes);
+    const outra = await sim('1', { sessao: 'sessaoB' });
+    verdade('outra sessão começa do zero', outra.saidas[0] && outra.saidas[0].texto.includes('Escolha uma opção'));
+    const arq = path.join(pasta, 'whatsapp-atendimento.json');
+    verdade('a conversa simulada não vai para o arquivo do autoatendimento', !fs.existsSync(arq) || !fs.readFileSync(arq, 'utf8').includes('simulacao'));
+    let erro = '';
+    try { await sim('oi', { criadoPorUid: 'u1' }); } catch (e) { erro = e.message; }
+    verdade('quem não é admin não simula', /administrador/.test(erro));
+    erro = '';
+    try { await sim('oi', { codigo: '999' }); } catch (e) { erro = e.message; }
+    verdade('empresa fora dos ativos é recusada', /999/.test(erro));
+  }
+  {
+    const { db, sock } = cenario({ autoatendimento: true, ia: true, chamados: true, empresaDeTeste: '123' });
+    db._docs.set('areasClientePorEmpresa/123', { token: 'TOKEN-DA-PADARIA-123' });
+    const antes = db._docs.size;
+    saidaDoClaude = () => CHAMADO_DO_CLAUDE;
+    const r = await Z.atenderSimulacao({ sessao: 'sessaoC', codigo: '123', criadoPorUid: 'u2', texto: 'quero marcar as férias do João de 05/01 a 03/02' });
+    igual('o Claude de verdade escreve; o chamado vira nota', r.saidas.map(x => x.tipo), ['texto', 'nota']);
+    verdade('a nota diz o chamado que abriria', /Abriria um chamado \(ferias\)/.test(r.saidas[1].texto));
+    igual('nenhum chamado, nenhum WhatsApp, nada gravado', [chamadosNa(db).length, sock.mandadas.length, db._docs.size], [0, 0, antes]);
+    saidaDoClaude = () => '{"resposta": "A equipe vai verificar, tá?", "documentos": [], "equipe": true}';
+    const r2 = await Z.atenderSimulacao({ sessao: 'sessaoC', codigo: '123', criadoPorUid: 'u2', texto: 'o valor do DAS está errado' });
+    verdade('o Claude chamando a equipe vira a nota do aviso, sem tarefa', r2.saidas.some(x => x.tipo === 'nota' && /Avisaria a equipe/.test(x.texto)) && db._docs.size === antes);
+    await Z.receber(texto(CELULAR_DO_TESTE, 'oi'));
+    verdade('depois da simulação, o número de teste de verdade recebe pelo chip', sock.mandadas.length > 0);
+  }
+
   // ---------- 7. o freio ----------
   {
     const { db } = cenario({ guias: true });

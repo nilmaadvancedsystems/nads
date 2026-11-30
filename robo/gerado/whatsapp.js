@@ -1656,6 +1656,75 @@ const CURTO_DA_CHAVE = {
 	resumoDoDia: "Resumo às 18h no WhatsApp do escritório",
 	liberado: "Desligada, só os números de teste recebem"
 };
+const TIPO_DA_SIMULACAO = "whatsapp-simulacao";
+const MAX_TEXTO_DA_SIMULACAO = 1e3;
+const MAX_SAIDAS_DA_SIMULACAO = 20;
+const RECOMECAR_A_SIMULACAO_MS = 72e5;
+function numeroDaSimulacao(sessao) {
+	return "simulacao-" + (String(sessao || "").replace(/[^a-z0-9]/gi, "").slice(0, 24).replace(/[0-9]/g, (d) => "abcdefghij"[Number(d)]) || "x");
+}
+function pedidoDeSimulacao(d, por) {
+	const t = String(d.texto || "").trim();
+	if (!t) throw new Error("Escreva a mensagem do cliente.");
+	if (t.length > 1e3) throw new Error("A mensagem passa de 1000 letras.");
+	const codigo = String(d.empresa.codigo || "").replace(/\D/g, "");
+	if (!codigo) throw new Error("Escolha a empresa do cliente.");
+	const sessao = String(d.sessao || "").replace(/[^a-z0-9]/gi, "").slice(0, 24);
+	if (!sessao) throw new Error("A simulação está sem identificação: recomece.");
+	return {
+		tipo: TIPO_DA_SIMULACAO,
+		status: "pendente",
+		sessao,
+		codigo,
+		empresa: String(d.empresa.nome || "").slice(0, 120),
+		texto: t,
+		criadoPor: por.nome,
+		criadoPorEmail: por.email,
+		criadoPorUid: por.uid,
+		origem: "nads"
+	};
+}
+function saidaDoConteudo(conteudo) {
+	const saidas = [];
+	if (typeof conteudo.text === "string" && conteudo.text.trim()) saidas.push({
+		tipo: "texto",
+		texto: conteudo.text.trim().slice(0, 3e3)
+	});
+	if (typeof conteudo.fileName === "string" && conteudo.fileName.trim()) {
+		if (typeof conteudo.caption === "string" && conteudo.caption.trim()) saidas.push({
+			tipo: "texto",
+			texto: conteudo.caption.trim().slice(0, 3e3)
+		});
+		saidas.push({
+			tipo: "arquivo",
+			texto: conteudo.fileName.trim().slice(0, 150)
+		});
+	}
+	return saidas;
+}
+function avisosDaSimulacao(c, conectado) {
+	const avisos = [];
+	if (!c.autoatendimento) avisos.push("O Autoatendimento está desligado: hoje o cliente não receberia esta resposta.");
+	else if (!c.ia) avisos.push("O Claude do escritório está desligado: só o menu responde.");
+	if (c.autoatendimento && c.ia && !c.chamados) avisos.push("Os chamados estão desligados: o pedido para a equipe vira aviso e tarefa, não chamado.");
+	if (!conectado) avisos.push("O WhatsApp do robô está desconectado: com ele assim, nada chegaria ao cliente.");
+	return avisos;
+}
+function lerResultadoDaSimulacao(bruto) {
+	const d = bruto && typeof bruto === "object" ? bruto : {};
+	const tipos = [
+		"texto",
+		"arquivo",
+		"nota"
+	];
+	return {
+		saidas: (Array.isArray(d.saidas) ? d.saidas : []).map((s) => s && typeof s === "object" ? s : {}).filter((s) => tipos.includes(s.tipo) && typeof s.texto === "string" && s.texto.trim()).slice(0, 20).map((s) => ({
+			tipo: s.tipo,
+			texto: String(s.texto).slice(0, 3e3)
+		})),
+		avisos: (Array.isArray(d.avisos) ? d.avisos : []).filter((a) => typeof a === "string" && !!a.trim()).slice(0, 6)
+	};
+}
 
 //#endregion
 //#region packages/core/src/empresas/lista.ts
@@ -6368,6 +6437,8 @@ exports.MAX_MENSAGENS_DA_CONVERSA = MAX_MENSAGENS_DA_CONVERSA;
 exports.MAX_NAO_ENTENDI = MAX_NAO_ENTENDI;
 exports.MAX_NUMEROS_DE_TESTE = MAX_NUMEROS_DE_TESTE;
 exports.MAX_RESPOSTAS_POR_PEDIDO = MAX_RESPOSTAS_POR_PEDIDO;
+exports.MAX_SAIDAS_DA_SIMULACAO = MAX_SAIDAS_DA_SIMULACAO;
+exports.MAX_TEXTO_DA_SIMULACAO = MAX_TEXTO_DA_SIMULACAO;
 exports.MENU_DE_NOVO_MS = MENU_DE_NOVO_MS;
 exports.MENU_VALE_MS = MENU_VALE_MS;
 exports.MESES_DA_PASTA = MESES_DA_PASTA;
@@ -6376,6 +6447,7 @@ exports.NUMERO_DO_ESCRITORIO = NUMERO_DO_ESCRITORIO;
 exports.PAI_DA_CHAVE = PAI_DA_CHAVE;
 exports.PEDACO_DO_ARQUIVO_RECEBIDO = PEDACO_DO_ARQUIVO_RECEBIDO;
 exports.PEDIDO_DE_TRANSCRICAO = PEDIDO_DE_TRANSCRICAO;
+exports.RECOMECAR_A_SIMULACAO_MS = RECOMECAR_A_SIMULACAO_MS;
 exports.RESPONDENDO_MS = RESPONDENDO_MS;
 exports.RESPOSTAS_POR_DIA = RESPOSTAS_POR_DIA;
 exports.RESPOSTAS_POR_HORA = RESPOSTAS_POR_HORA;
@@ -6390,6 +6462,8 @@ exports.TEXTO_NAO_ENTENDI = TEXTO_NAO_ENTENDI;
 exports.TEXTO_NAO_ENTENDI_EQUIPE = TEXTO_NAO_ENTENDI_EQUIPE;
 exports.TIPOS_DE_ARQUIVO_RECEBIDO = TIPOS_DE_ARQUIVO_RECEBIDO;
 exports.TIPOS_DE_CHAMADO = TIPOS_DE_CHAMADO;
+exports.TIPO_DA_SIMULACAO = TIPO_DA_SIMULACAO;
+exports.avisosDaSimulacao = avisosDaSimulacao;
 exports.avisosDoDia = avisosDoDia;
 exports.chaveAparece = chaveAparece;
 exports.chaveDoNome = chaveDoNome;
@@ -6415,6 +6489,7 @@ exports.lerChaves = lerChaves;
 exports.lerConversa = lerConversa;
 exports.lerMensagemRecebida = lerMensagemRecebida;
 exports.lerRespostaRecebida = lerRespostaRecebida;
+exports.lerResultadoDaSimulacao = lerResultadoDaSimulacao;
 exports.linhaComChaves = linhaComChaves;
 exports.mensagemDasGuias = mensagemDasGuias;
 exports.mensagemDoBoleto = mensagemDoBoleto;
@@ -6432,6 +6507,7 @@ exports.nomeDaEmpresa = nomeDaEmpresa;
 exports.nomeDoArquivoRecebido = nomeDoArquivoRecebido;
 exports.nomeParaOCliente = nomeParaOCliente;
 exports.notaDaAvaliacao = notaDaAvaliacao;
+exports.numeroDaSimulacao = numeroDaSimulacao;
 exports.numeroDoWhatsapp = numeroDoWhatsapp;
 exports.numeroFormatado = numeroFormatado;
 exports.obrigadoPelaNota = obrigadoPelaNota;
@@ -6440,6 +6516,7 @@ exports.passoComOClaude = passoComOClaude;
 exports.passoDoAtendimento = passoDoAtendimento;
 exports.pedidoDaEquipe = pedidoDaEquipe;
 exports.pedidoDeChamadoDoWhatsapp = pedidoDeChamadoDoWhatsapp;
+exports.pedidoDeSimulacao = pedidoDeSimulacao;
 exports.pedidoParaCliente = pedidoParaCliente;
 exports.pedidoRespondido = pedidoRespondido;
 exports.perguntaAoClaude = perguntaAoClaude;
@@ -6450,6 +6527,7 @@ exports.respostaDoEscritor = respostaDoEscritor;
 exports.respostaParaGravar = respostaParaGravar;
 exports.respostasDoPedido = respostasDoPedido;
 exports.rodapeDasMensagens = rodapeDasMensagens;
+exports.saidaDoConteudo = saidaDoConteudo;
 exports.saudacaoDoAtendimento = saudacaoDoAtendimento;
 exports.tarefaDoWhatsapp = tarefaDoWhatsapp;
 exports.textoDaResposta = textoDaResposta;

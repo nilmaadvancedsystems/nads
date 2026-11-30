@@ -4,6 +4,7 @@ import {
   numeroDoWhatsapp, numeroFormatado, passoDoAtendimento, pedidoParaCliente, pedidoRespondido, respostaParaGravar, textoDaResposta, textoDosDocumentos,
   desdeDasRespostas, esperaParaResponder, lerRespostaRecebida, linhaComChaves, mudancasDasChaves, respostasDoPedido,
   CONVERSA_NOVA, MENU_DE_NOVO_MS, conversaComMensagem, idDaConversa, lerConversa, MAX_MENSAGENS_DA_CONVERSA, motivoParaNaoTranscrever, pedidoDaEquipe, transcricaoLimpa, mesesCitados, motivoDoFreioDaResposta, comCabecalho, nomeParaOCliente, vencimentoDoNome, avisosDoDia, conversouHaPouco, dataIso, informacoesDaEmpresa, envioDoArquivoRecebido, motivoParaNaoGuardar, nomeDoArquivoRecebido, textoDoArquivoRecebido, idDaTarefaDoWhatsapp, tarefaDoWhatsapp, especieDaGuia, conversaParaOClaude, documentosParaOClaude, historicoCom, MAX_HISTORICO, mesesParaProcurar, registrosDaPasta, respostaDoEscritor, INSTRUCOES_DO_CLAUDE, opcaoDoClaude, passoComOClaude, perguntaAoClaude, vaiAoClaude, TEXTO_NAO_ENTENDI, TEXTO_NAO_ENTENDI_EQUIPE, TEXTO_DE_ENCERRAR, TEXTO_DE_MAIS_ALGUMA, nomeDaEmpresa, saudacaoDoAtendimento, NOME_DO_ATENDIMENTO, MENU_VALE_MS, NUMERO_DO_ESCRITORIO, RESPOSTA_VALE_MS, TEXTO_DO_ESCRITORIO, TEXTO_FORA_DO_CADASTRO,
+  TIPO_DA_SIMULACAO, numeroDaSimulacao, pedidoDeSimulacao, saidaDoConteudo, avisosDaSimulacao, lerResultadoDaSimulacao, MAX_SAIDAS_DA_SIMULACAO,
   pedidoDeChamadoDoWhatsapp, perguntaDaAvaliacao, notaDaAvaliacao, obrigadoPelaNota, contarNoDia, textoDoResumo, CONTAGEM_VAZIA, GRUPOS_DAS_CHAVES, CURTO_DA_CHAVE, CHAVES_DO_WHATSAPP, PAI_DA_CHAVE, chaveAparece, nivelDaChave,
   type EmpresaDoAtendimento,
 } from './whatsappAtendimento';
@@ -639,5 +640,43 @@ describe('as chaves que dependem de outra (28/11/2026)', () => {
       if (g.chaves.includes(filha as never)) expect(g.chaves.indexOf(pai as never)).toBeGreaterThanOrEqual(0);
       if (g.chaves.includes(filha as never)) expect(g.chaves.indexOf(pai as never)).toBeLessThan(g.chaves.indexOf(filha as never));
     }
+  });
+});
+
+describe('o simulador (30/11/2026)', () => {
+  const POR = { nome: 'Gustavo', email: 'g@x', uid: 'u1' };
+  it('o número da simulação nunca é um telefone', () => {
+    expect(numeroDaSimulacao('ab12-cd')).toBe('simulacao-abbccd');
+    expect(numeroDoWhatsapp(numeroDaSimulacao('5538999991234'))).toBe('');
+  });
+  it('o pedido leva a sessão, a empresa e o texto; recusa vazio, longo e sem empresa', () => {
+    const p = pedidoDeSimulacao({ sessao: 's1', empresa: { codigo: '123', nome: 'Padaria Boa' }, texto: '  me manda o DAS ' }, POR);
+    expect([p.tipo, p.status, p.sessao, p.codigo, p.empresa, p.texto, p.criadoPorUid]).toEqual([TIPO_DA_SIMULACAO, 'pendente', 's1', '123', 'Padaria Boa', 'me manda o DAS', 'u1']);
+    expect(() => pedidoDeSimulacao({ sessao: 's1', empresa: { codigo: '123', nome: '' }, texto: ' ' }, POR)).toThrow(/Escreva/);
+    expect(() => pedidoDeSimulacao({ sessao: 's1', empresa: { codigo: '123', nome: '' }, texto: 'x'.repeat(1001) }, POR)).toThrow(/1000/);
+    expect(() => pedidoDeSimulacao({ sessao: 's1', empresa: { codigo: 'abc', nome: '' }, texto: 'oi' }, POR)).toThrow(/empresa/);
+    expect(() => pedidoDeSimulacao({ sessao: '--', empresa: { codigo: '1', nome: '' }, texto: 'oi' }, POR)).toThrow(/recomece/);
+  });
+  it('o que seria mandado vira saída: o texto, a legenda e o arquivo pelo nome', () => {
+    expect(saidaDoConteudo({ text: ' Olá ' })).toEqual([{ tipo: 'texto', texto: 'Olá' }]);
+    expect(saidaDoConteudo({ fileName: 'DAS.pdf', caption: 'Segue o DAS' })).toEqual([{ tipo: 'texto', texto: 'Segue o DAS' }, { tipo: 'arquivo', texto: 'DAS.pdf' }]);
+    expect(saidaDoConteudo({ fileName: 'DAS.pdf' })).toEqual([{ tipo: 'arquivo', texto: 'DAS.pdf' }]);
+    expect(saidaDoConteudo({})).toEqual([]);
+  });
+  it('os avisos dizem o que muda com as chaves de agora', () => {
+    const tudo = { autoatendimento: true, ia: true, chamados: true };
+    expect(avisosDaSimulacao(tudo, true)).toEqual([]);
+    expect(avisosDaSimulacao({ ...tudo, autoatendimento: false }, true)[0]).toMatch(/Autoatendimento está desligado/);
+    expect(avisosDaSimulacao({ ...tudo, ia: false }, true)[0]).toMatch(/só o menu/);
+    expect(avisosDaSimulacao({ ...tudo, chamados: false }, true)[0]).toMatch(/chamados estão desligados/);
+    expect(avisosDaSimulacao(tudo, false)[0]).toMatch(/desconectado/);
+  });
+  it('lê o resultado só com o que é texto, com teto', () => {
+    const bruto = { saidas: [{ tipo: 'texto', texto: 'Oi' }, { tipo: 'xx', texto: 'a' }, { tipo: 'nota', texto: '' }, null, ...Array.from({ length: 30 }, () => ({ tipo: 'arquivo', texto: 'a.pdf' }))], avisos: ['x', 3, ''] };
+    const r = lerResultadoDaSimulacao(bruto);
+    expect(r.saidas[0]).toEqual({ tipo: 'texto', texto: 'Oi' });
+    expect(r.saidas).toHaveLength(MAX_SAIDAS_DA_SIMULACAO);
+    expect(r.avisos).toEqual(['x']);
+    expect(lerResultadoDaSimulacao(null)).toEqual({ saidas: [], avisos: [] });
   });
 });

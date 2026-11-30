@@ -10,6 +10,8 @@
 //                          tipo 'whatsapp' (origem 'conversa'), como o teste
 //   solicitacoesEmail      as respostas: os pedidos com respondidoEm dos últimos 7 dias (e os whatsapp-recebida do
 //                          autoatendimento), lidos uma vez quando a pessoa pede, até 30
+//   solicitacoesEmail      o simulador (30/11/2026): um pedido tipo 'whatsapp-simulacao' por mensagem; o robô (só admin)
+//                          responde no próprio pedido (saidas), ouvido só até ele responder (até 90 s)
 import { robos as r } from '@nads/core';
 import { addDoc as addDocBruto, collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc as setDocBruto, where, type DocumentReference } from 'firebase/firestore';
 import { guardarPedido } from '../../../comum/modoDesenvolvedor';
@@ -21,6 +23,20 @@ const setDoc = guardarPedido(setDocBruto) as typeof setDocBruto;
 const MAX_RESPOSTAS = 30;
 const MAX_CONVERSAS = 40;
 const ESPERA_MS = 60000;
+// o simulador espera mais: o Claude do escritório pode levar uns 30 s, e a fila pode ter outro pedido na frente
+const ESPERA_DA_SIMULACAO_MS = 90000;
+
+/** Espera o robô responder a simulação no próprio pedido (o resultado, erro com o motivo, ou 'na-fila'). */
+function esperarASimulacao(ref: DocumentReference): Promise<r.ResultadoDaSimulacao | 'na-fila'> {
+  return new Promise((ok, falha) => {
+    const fim = setTimeout(() => { parar(); ok('na-fila'); }, ESPERA_DA_SIMULACAO_MS);
+    const parar = onSnapshot(ref, d => {
+      const s = d.data() || {};
+      if (s.status === 'concluido') { clearTimeout(fim); parar(); ok(r.lerResultadoDaSimulacao(s)); }
+      if (s.status === 'erro') { clearTimeout(fim); parar(); falha(new Error(String(s.erro || 'o robô não simulou'))); }
+    }, e => { clearTimeout(fim); falha(e); });
+  });
+}
 
 /** Espera o robô responder no próprio pedido (feito, erro com o motivo, ou 'na-fila' depois de 1 minuto). */
 function esperarORobo(ref: DocumentReference): Promise<'feito' | 'na-fila'> {
@@ -86,6 +102,13 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
       const p = r.pedidoDaEquipe(c, texto, { nome: por || 'Equipe', email: conta.email || '', uid: conta.uid });
       const ref = await addDoc(collection(db, 'solicitacoesEmail'), { ...p, criadoEm: serverTimestamp() });
       return esperarORobo(ref);
+    },
+    async simular(d, por) {
+      const conta = contaDoEntregas();
+      if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');
+      const p = r.pedidoDeSimulacao(d, { nome: por || 'Central dos robôs', email: conta.email || '', uid: conta.uid });
+      const ref = await addDoc(collection(db, 'solicitacoesEmail'), { ...p, criadoEm: serverTimestamp() });
+      return esperarASimulacao(ref);
     },
     async respostas() {
       const q = query(collection(db, 'solicitacoesEmail'), where('respondidoEm', '>=', r.desdeDasRespostas(new Date())), orderBy('respondidoEm', 'desc'), limit(MAX_RESPOSTAS));

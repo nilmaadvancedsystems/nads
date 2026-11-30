@@ -164,3 +164,19 @@ describe('a trava pela chave', () => {
     expect(R.NUMEROS_DE_TESTE).toContain(robos.NUMERO_DO_ESCRITORIO);
   });
 });
+
+describe('o simulador de exemplo (30/11/2026)', () => {
+  it('responde com o menu e, no 1, com a guia pelo nome; recusa sem empresa', async () => {
+    const { criarWhatsappMemoria } = await import('./whatsapp');
+    const repo = criarWhatsappMemoria();
+    const empresa = { codigo: '123', nome: 'Padaria Boa' };
+    const r1 = await repo.simular({ sessao: 's1', empresa, texto: 'oi' }, 'Teste');
+    if (r1 === 'na-fila') throw new Error('não respondeu');
+    expect(r1.saidas[0].texto).toContain('Escolha uma opção');
+    const r2 = await repo.simular({ sessao: 's1', empresa, texto: '1' }, 'Teste');
+    if (r2 === 'na-fila') throw new Error('não respondeu');
+    expect(r2.saidas.map(s => s.tipo)).toEqual(['texto', 'arquivo']);
+    expect(r2.saidas[1].texto).toMatch(/^Guia .*Padaria Boa/);
+    await expect(repo.simular({ sessao: 's1', empresa: { codigo: '', nome: '' }, texto: 'oi' }, 'Teste')).rejects.toThrow(/empresa/);
+  });
+});

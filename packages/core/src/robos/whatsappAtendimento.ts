@@ -1427,3 +1427,77 @@ export const CURTO_DA_CHAVE: Record<ChaveDoWhatsapp, string> = {
   avisoGuias: 'Lembra a guia 2 dias antes de vencer', avisoCertificado: 'Avisa o certificado a 15, 5 e 1 dia', avisoBoleto: 'Manda a 2ª via do boleto vencido',
   resumoDoDia: 'Resumo às 18h no WhatsApp do escritório', liberado: 'Desligada, só os números de teste recebem',
 };
+
+// ---------- o simulador (30/11/2026, o dono: "tem como eu testar o robo sem precisar de outro numero de whatsapp?") ----------
+// A Central escreve como se fosse um cliente de uma empresa escolhida: o pedido vai pela fila do robô da nuvem (tipo
+// TIPO_DA_SIMULACAO, só admin), que passa o texto pelo mesmo autoatendimento (o menu, o Claude do escritório, as guias, os
+// boletos), com os dados de verdade, mas NADA sai pelo WhatsApp: o que seria mandado volta no próprio pedido (saidas), os
+// arquivos só pelo nome (não são baixados), e o aviso à equipe e o chamado na Área viram uma nota (nada é gravado). A conversa
+// (a etapa do menu e as últimas falas) fica na memória do robô pela `sessao` até RECOMECAR_A_SIMULACAO_MS sem mensagem.
+
+export const TIPO_DA_SIMULACAO = 'whatsapp-simulacao';
+export const MAX_TEXTO_DA_SIMULACAO = 1000;
+export const MAX_SAIDAS_DA_SIMULACAO = 20;
+export const RECOMECAR_A_SIMULACAO_MS = 2 * 3600000;
+
+export type TipoDaSaida = 'texto' | 'arquivo' | 'nota';
+export interface SaidaDaSimulacao { tipo: TipoDaSaida; texto: string }
+export interface ResultadoDaSimulacao { saidas: SaidaDaSimulacao[]; avisos: string[] }
+
+/** O "número" da conversa simulada (nunca um telefone: não casa com cadastro, conversa guardada nem aviso). */
+export function numeroDaSimulacao(sessao: string): string {
+  // os algarismos viram letras: nenhum pedaço do "número" passa por telefone (numeroDoWhatsapp, mesmoNumero)
+  return 'simulacao-' + (String(sessao || '').replace(/[^a-z0-9]/gi, '').slice(0, 24).replace(/[0-9]/g, d => 'abcdefghij'[Number(d)]) || 'x');
+}
+
+/** O pedido da tela: a empresa (código e nome) e o que o "cliente" escreveu. */
+export function pedidoDeSimulacao(
+  d: { sessao: string; empresa: { codigo: string; nome: string }; texto: string },
+  por: { nome: string; email: string; uid: string },
+): Record<string, unknown> {
+  const t = String(d.texto || '').trim();
+  if (!t) throw new Error('Escreva a mensagem do cliente.');
+  if (t.length > MAX_TEXTO_DA_SIMULACAO) throw new Error('A mensagem passa de ' + MAX_TEXTO_DA_SIMULACAO + ' letras.');
+  const codigo = String(d.empresa.codigo || '').replace(/\D/g, '');
+  if (!codigo) throw new Error('Escolha a empresa do cliente.');
+  const sessao = String(d.sessao || '').replace(/[^a-z0-9]/gi, '').slice(0, 24);
+  if (!sessao) throw new Error('A simulação está sem identificação: recomece.');
+  return {
+    tipo: TIPO_DA_SIMULACAO, status: 'pendente', sessao, codigo, empresa: String(d.empresa.nome || '').slice(0, 120), texto: t,
+    criadoPor: por.nome, criadoPorEmail: por.email, criadoPorUid: por.uid, origem: 'nads',
+  };
+}
+
+/** O que o robô mandaria, como uma saída da simulação (o texto sem o nome NADS da frente; o arquivo pelo nome). */
+export function saidaDoConteudo(conteudo: { text?: unknown; caption?: unknown; fileName?: unknown }): SaidaDaSimulacao[] {
+  const saidas: SaidaDaSimulacao[] = [];
+  if (typeof conteudo.text === 'string' && conteudo.text.trim()) saidas.push({ tipo: 'texto', texto: conteudo.text.trim().slice(0, 3000) });
+  if (typeof conteudo.fileName === 'string' && conteudo.fileName.trim()) {
+    if (typeof conteudo.caption === 'string' && conteudo.caption.trim()) saidas.push({ tipo: 'texto', texto: conteudo.caption.trim().slice(0, 3000) });
+    saidas.push({ tipo: 'arquivo', texto: conteudo.fileName.trim().slice(0, 150) });
+  }
+  return saidas;
+}
+
+/** Os avisos da simulação: o que muda para o cliente de verdade com as chaves de agora. */
+export function avisosDaSimulacao(c: Pick<ChavesDoWhatsapp, 'autoatendimento' | 'ia' | 'chamados'>, conectado: boolean): string[] {
+  const avisos: string[] = [];
+  if (!c.autoatendimento) avisos.push('O Autoatendimento está desligado: hoje o cliente não receberia esta resposta.');
+  else if (!c.ia) avisos.push('O Claude do escritório está desligado: só o menu responde.');
+  if (c.autoatendimento && c.ia && !c.chamados) avisos.push('Os chamados estão desligados: o pedido para a equipe vira aviso e tarefa, não chamado.');
+  if (!conectado) avisos.push('O WhatsApp do robô está desconectado: com ele assim, nada chegaria ao cliente.');
+  return avisos;
+}
+
+/** O resultado que o robô gravou no pedido (só o que é texto, com teto). */
+export function lerResultadoDaSimulacao(bruto: unknown): ResultadoDaSimulacao {
+  const d = (bruto && typeof bruto === 'object' ? bruto : {}) as Record<string, unknown>;
+  const tipos: TipoDaSaida[] = ['texto', 'arquivo', 'nota'];
+  const saidas = (Array.isArray(d.saidas) ? d.saidas : [])
+    .map(s => (s && typeof s === 'object' ? s : {}) as Record<string, unknown>)
+    .filter(s => tipos.includes(s.tipo as TipoDaSaida) && typeof s.texto === 'string' && s.texto.trim())
+    .slice(0, MAX_SAIDAS_DA_SIMULACAO)
+    .map(s => ({ tipo: s.tipo as TipoDaSaida, texto: String(s.texto).slice(0, 3000) }));
+  const avisos = (Array.isArray(d.avisos) ? d.avisos : []).filter((a): a is string => typeof a === 'string' && !!a.trim()).slice(0, 6);
+  return { saidas, avisos };
+}

@@ -25,6 +25,11 @@ export interface RepoWhatsapp {
   ouvirConversas(aoMudar: (lista: r.ConversaNaTela[]) => void, aoErrar: (mensagem: string) => void): () => void;
   /** a resposta da equipe: vai pela fila do robô (sai pelo chip); espera o robô mandar */
   responder(c: r.ConversaNaTela, texto: string, por: string): Promise<'feito' | 'na-fila'>;
+  /**
+   * o simulador (30/11/2026): o texto vai ao autoatendimento do robô da nuvem como se fosse de um cliente da empresa; nada
+   * sai pelo WhatsApp. Devolve o que o robô mandaria, ou 'na-fila' se ele não pegou em 90 s; erro = o motivo dele
+   */
+  simular(d: { sessao: string; empresa: { codigo: string; nome: string }; texto: string }, por: string): Promise<r.ResultadoDaSimulacao | 'na-fila'>;
   assinar(aoMudar: () => void): () => void;
   versao(): number;
 }
@@ -51,6 +56,8 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
   ];
   const ouvintesDasConversas = new Set<() => void>();
   const PADARIA = { codigo: '123', nome: 'Padaria Boa (exemplo)', clienteId: 'c1' };
+  // o simulador de mentira: a mesma regra do menu (core), com arquivos de exemplo; o Claude não entra
+  const simuladas = new Map<string, r.ConversaDoAtendimento>();
   let conversas: r.ConversaNaTela[] = [
     r.lerConversa('whatsapp-conversa-553899990000', [
       { de: 'cliente' as const, texto: 'Bom dia, me manda o DAS de outubro?' }, { de: 'robo' as const, texto: 'Bom dia! Segue o DAS de outubro de 2026.' },
@@ -92,6 +99,26 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       conversas = conversas.map(x => (x.id === c.id ? r.lerConversa(x.id, r.conversaComMensagem({ ...x }, x.numero, { de: 'equipe', texto: texto.trim(), em: new Date().toISOString(), por }, null)) : x));
       for (const g of ouvintesDasConversas) g();
       return 'feito';
+    },
+    async simular(d, por) {
+      r.pedidoDeSimulacao(d, { nome: por, email: '', uid: 'exemplo' });
+      await esperar(900);
+      const empresa = { codigo: d.empresa.codigo, nome: d.empresa.nome || 'Cliente ' + d.empresa.codigo, clienteId: 'c-' + d.empresa.codigo };
+      const passo = r.passoDoAtendimento(simuladas.get(d.sessao) || null, d.texto.trim(), [empresa], Date.now());
+      simuladas.set(d.sessao, passo.conversa);
+      const saidas: r.SaidaDaSimulacao[] = [];
+      if (passo.responder) saidas.push({ tipo: 'texto', texto: passo.responder });
+      const acao = passo.acao ? passo.acao.tipo : null;
+      if (acao === 'escritorio') saidas.push({ tipo: 'nota', texto: 'Avisaria a equipe (registro em Respostas e tarefa no Início do responsável): pediu para falar com o escritório' });
+      else if (acao) {
+        const competencia = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 7);
+        const tipo: r.TipoDoDocumento = acao === 'guias' ? 'guia' : acao;
+        const registro = { competencia, enviadoEm: '', arquivos: [{ nome: 'arquivo de exemplo.pdf', id: 'ex' }] };
+        saidas.push({ tipo: 'texto', texto: r.textoDosDocumentos(acao, empresa, registro) });
+        saidas.push({ tipo: 'arquivo', texto: r.nomeParaOCliente({ tipo, nome: 'arquivo de exemplo.pdf', competencia }, empresa.nome) });
+      }
+      if (!saidas.length) saidas.push({ tipo: 'nota', texto: 'O robô não responderia nada a esta mensagem.' });
+      return { saidas, avisos: ['Dados de exemplo: só o menu responde (o Claude e os documentos de verdade ficam no robô da nuvem).'] };
     },
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
     versao: () => ver,

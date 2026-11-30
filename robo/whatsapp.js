@@ -31,6 +31,7 @@
 const fs = require('fs');
 const path = require('path');
 
+const { AsyncLocalStorage } = require('async_hooks');
 const R = require('./whatsapp-regras');
 const W = require('./gerado/whatsapp');
 const PASTA_DA_SESSAO = path.join(__dirname, 'whatsapp-sessao');
@@ -72,6 +73,10 @@ let pararChaves = null;
 let conversas = {};
 let atendimentos = {};
 let corrente = Promise.resolve();
+// o simulador da Central (30/11/2026): enquanto atende uma simulação, o que seria mandado vai para `saidas` (nada sai pelo
+// WhatsApp, nada é gravado) e a conversa fica em `simulacoes` (na memória, pela sessão), nunca em `atendimentos`
+const simulacao = new AsyncLocalStorage();
+const simulacoes = new Map();
 
 const agoraIso = () => new Date().toISOString();
 const dormir = ms => new Promise(ok => setTimeout(ok, ms));
@@ -82,6 +87,24 @@ function numerosDeTeste() {
   const lista = R.NUMEROS_DE_TESTE.slice();
   for (const n of chaves.numerosDeTeste) if (!lista.some(t => W.mesmoNumero(t, n))) lista.push(n);
   return lista;
+}
+
+/** A conversa guardada do número (na simulação, a da sessão). */
+function lerAtendimento(numero) {
+  if (simulacao.getStore()) return (simulacoes.get(numero) || {}).conversa || null;
+  return atendimentos[numero] || null;
+}
+function gravarAtendimento(numero, conversa) {
+  if (simulacao.getStore()) { simulacoes.set(numero, { conversa, em: Date.now() }); return; }
+  atendimentos[numero] = conversa;
+  guardarJson(ARQUIVO_DO_ATENDIMENTO, atendimentos, 'o autoatendimento');
+}
+/** Na simulação: guarda o que seria mandado (com teto) e devolve true; fora dela, false. */
+function naSimulacao(...saidas) {
+  const sim = simulacao.getStore();
+  if (!sim) return false;
+  for (const x of saidas) if (sim.saidas.length < W.MAX_SAIDAS_DA_SIMULACAO) sim.saidas.push(x);
+  return true;
 }
 
 /** Um envio de cada vez (a fila do vigia, o menu e os documentos do autoatendimento), para o freio valer para todos. */
@@ -357,6 +380,7 @@ function naoLigado() {
 const semONome = t => (t.startsWith(W.comCabecalho("x").slice(0, -1)) ? t.slice(W.comCabecalho("x").length - 1) : t).trim();
 
 async function enviar(numero, conteudo, responder, quem) {
+  if (naSimulacao(...W.saidaDoConteudo(conteudo))) return 'simulacao';
   if (estado.situacao !== 'conectado' || !sock) throw new Error('o WhatsApp do robô não está conectado (' + (estado.motivo || estado.situacao) + ')');
   // o freio: o que o escritório manda sozinho, 30 por hora e 150 por dia; a resposta a quem escreveu, 100 e 500 (27/11/2026)
   const freio = responder ? W.motivoDoFreioDaResposta(respostasEnviadas, Date.now()) : R.motivoDoFreio(enviados, Date.now());
@@ -643,6 +667,7 @@ let perguntarAoClaude = async pergunta => {
 
 /** O pedido para falar com a equipe (o 4, o "não entendi" 2x, ou o Claude chamando): fica na fila como whatsapp-recebida. */
 async function avisarAEquipe(e, r, oque) {
+  if (naSimulacao({ tipo: 'nota', texto: 'Avisaria a equipe (registro em Respostas e tarefa no Início do responsável): ' + String(oque).slice(0, 300) })) return;
   const agora = agoraIso();
   await st.db.collection('solicitacoesEmail').add({
     tipo: 'whatsapp-recebida', status: 'recebida', origem: 'autoatendimento', pedeEscritorio: true, numero: r.numero, codigo: e.codigo,
@@ -688,6 +713,10 @@ async function criarTarefaDaEquipe(e, r, oque) {
 
 /** Manda os arquivos (cada um baixado na hora); a legenda vai no primeiro. Devolve quantos foram. */
 async function mandarArquivos(numero, arquivos, baixar, legenda) {
+  if (simulacao.getStore()) {
+    naSimulacao(...(legenda ? [{ tipo: 'texto', texto: legenda }] : []), ...arquivos.map(a => ({ tipo: 'arquivo', texto: String(a.nomeNoWhatsapp || a.nome || 'arquivo').slice(0, 150) })));
+    return arquivos.length;
+  }
   let mandou = 0;
   for (const a of arquivos) {
     let arq;
@@ -812,8 +841,7 @@ async function escreverComOClaude(r, empresa, guardada, agora) {
   if (!resp) return false;
   const h = W.historicoCom(W.historicoCom(historico, { de: 'cliente', texto: r.texto }), { de: 'robo', texto: resp.resposta });
   // a conversa fica aberta no menu (o número digitado continua valendo), com as falas para a próxima vez
-  atendimentos[r.numero] = Object.assign({}, W.CONVERSA_NOVA, guardada || {}, { etapa: 'menu', empresa, empresas: [], menuEm: agora, aguardando: false, invalidas: 0, historico: h });
-  guardarJson(ARQUIVO_DO_ATENDIMENTO, atendimentos, 'o autoatendimento');
+  gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, guardada || {}, { etapa: 'menu', empresa, empresas: [], menuEm: agora, aguardando: false, invalidas: 0, historico: h }));
   await enviar(r.numero, { text: resp.resposta }, true);
   let mandou = 0;
   for (const d of resp.documentos) {
@@ -827,16 +855,17 @@ async function escreverComOClaude(r, empresa, guardada, agora) {
   if (resp.equipe || (resp.chamado && chamado !== 'aberto')) {
     await avisarAEquipe(empresa, r, resp.chamado ? 'pediu (' + resp.chamado.tipo + '): ' + resp.chamado.texto : 'o Claude chamou a equipe: ' + r.texto);
   }
-  st.log('whatsapp: o Claude respondeu a ' + empresa.nome + ' (' + mandou + ' arquivo(s)' + (chamado === 'aberto' ? ', abriu um chamado' : resp.equipe || resp.chamado ? ', chamou a equipe' : '') + ')');
+  st.log('whatsapp: o Claude respondeu a ' + empresa.nome + (simulacao.getStore() ? ' na simulação' : '') + ' (' + mandou + ' arquivo(s)' + (chamado === 'aberto' ? ', abriu um chamado' : resp.equipe || resp.chamado ? ', chamou a equipe' : '') + ')');
   return true;
 }
 
 /** O autoatendimento: a regra (core) diz o que responder e o que buscar; aqui só busca e manda. */
 async function atender(r, agora) {
+  const sim = simulacao.getStore();
   const teste = numerosDeTeste().some(t => W.mesmoNumero(t, r.numero));
-  if (!chaves.liberado && !teste) return;
-  const empresas = await empresasDoNumero(r.numero, teste);
-  const guardada = atendimentos[r.numero] || null;
+  if (!sim && !chaves.liberado && !teste) return;
+  const empresas = sim ? sim.empresas : await empresasDoNumero(r.numero, teste);
+  const guardada = lerAtendimento(r.numero);
   // o texto livre ("me manda o DAS") com a chave ia: o Claude do escritório escreve a resposta
   if (chaves.ia && W.vaiAoClaude(r.texto) && empresas.length) {
     const empresa = (guardada && guardada.empresa && empresas.find(e => e.codigo === guardada.empresa.codigo)) || (empresas.length === 1 ? empresas[0] : null);
@@ -845,8 +874,7 @@ async function atender(r, agora) {
   const passo = W.passoDoAtendimento(guardada, r.texto, empresas, agora, ultimoPedidoPara(r.numero));
   const h = W.historicoCom(W.historicoCom((guardada && guardada.historico) || [], { de: 'cliente', texto: r.texto }),
     { de: 'robo', texto: passo.responder || (passo.acao ? '(mandou: ' + passo.acao.tipo + ')' : '') });
-  atendimentos[r.numero] = Object.assign({}, passo.conversa, { empresas: [], historico: h });
-  guardarJson(ARQUIVO_DO_ATENDIMENTO, atendimentos, 'o autoatendimento');
+  gravarAtendimento(r.numero, Object.assign({}, passo.conversa, { empresas: [], historico: h }));
   if (passo.responder) await enviar(r.numero, { text: passo.responder }, true);
   if (passo.acao) await fazer(passo.acao, r);
 }
@@ -955,9 +983,47 @@ async function fazer(acao, r) {
   const arquivos = registro.arquivos.map(a => Object.assign({}, a, { nomeNoWhatsapp: W.nomeParaOCliente({ tipo, nome: a.nome, competencia: registro.competencia }, e.nome) }));
   const mandou = await mandarArquivos(r.numero, arquivos, achado.baixar, legenda);
   if (!mandou) await enviar(r.numero, { text: 'Não conseguimos pegar os arquivos agora. Fale com o escritório pelo WhatsApp ' + W.numeroFormatado(W.NUMERO_DO_ESCRITORIO) + '.' }, true);
-  st.log('whatsapp: autoatendimento mandou', mandou, 'arquivo(s) (' + acao.tipo + ') para', e.nome);
+  st.log('whatsapp: autoatendimento ' + (simulacao.getStore() ? 'simulou' : 'mandou'), mandou, 'arquivo(s) (' + acao.tipo + ') para', e.nome);
 }
 
+
+/** A empresa ativa pelo código (o mesmo codigoOrigem do cadastro que o autoatendimento usa). */
+async function empresaDoCodigo(codigo) {
+  const snap = await require('./clientes-cache').clientesAtivos(st.db);
+  let achada = null;
+  snap.forEach(d => {
+    const c = d.data() || {};
+    if (!achada && String(c.codigoOrigem || '').trim() === codigo) achada = { codigo, nome: String(c.nome || '').trim() || 'Cliente ' + codigo, clienteId: d.id };
+  });
+  return achada;
+}
+
+/**
+ * O simulador da Central (tipo W.TIPO_DA_SIMULACAO, só admin, 30/11/2026): o texto passa pelo mesmo autoatendimento (o
+ * menu, o Claude do escritório, os documentos de verdade) como se viesse de um cliente da empresa, mas nada sai pelo
+ * WhatsApp e nada é gravado: o que seria mandado volta no pedido (saidas). Funciona com o chip desconectado.
+ */
+async function atenderSimulacao(p) {
+  if (!st) throw naoLigado();
+  const u = p.criadoPorUid ? await st.db.collection('usuarios').doc(String(p.criadoPorUid)).get() : null;
+  if (!R.podeComandar(u && u.exists ? u.data() : null)) throw new Error('só o administrador usa o simulador');
+  const texto = String(p.texto || '').trim().slice(0, W.MAX_TEXTO_DA_SIMULACAO);
+  const codigo = String(p.codigo || '').replace(/\D/g, '');
+  if (!texto || !codigo) throw new Error('a simulação veio sem a mensagem ou sem a empresa');
+  const empresa = await empresaDoCodigo(codigo);
+  if (!empresa) throw new Error('a empresa ' + codigo + ' não está entre os clientes ativos');
+  const agora = Date.now();
+  for (const [n, x] of simulacoes) if (agora - x.em > W.RECOMECAR_A_SIMULACAO_MS) simulacoes.delete(n);
+  const sim = { empresas: [empresa], saidas: [] };
+  const r = { numero: W.numeroDaSimulacao(String(p.sessao || '')), tipo: 'texto', texto, em: new Date(agora).toISOString() };
+  await emOrdem(() => simulacao.run(sim, () => atender(r, agora)));
+  if (!sim.saidas.length) sim.saidas.push({ tipo: 'nota', texto: 'O robô não responderia nada a esta mensagem.' });
+  st.log('whatsapp: simulação de ' + (p.criadoPor || 'alguém') + ' como ' + empresa.nome + ' (' + sim.saidas.length + ' saída(s))');
+  return {
+    status: 'concluido', concluidoEm: agoraIso(), resumo: sim.saidas.length + ' resposta(s) simulada(s)',
+    saidas: sim.saidas, avisos: W.avisosDaSimulacao(chaves, estado.situacao === 'conectado'),
+  };
+}
 
 /** 'whatsapp-conectar' e 'whatsapp-desconectar': só admin. */
 async function atenderComando(p) {
@@ -1014,7 +1080,7 @@ function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, l
   ARQUIVO_DO_ATENDIMENTO = path.join(pasta, 'whatsapp-atendimento.json');
   ARQUIVO_DOS_AVISOS = path.join(pasta, 'whatsapp-avisos.json');
   ARQUIVO_DO_RESUMO = path.join(pasta, 'whatsapp-resumo.json');
-  enviados = []; respostasEnviadas = []; ultimoEnvio = 0; rastreio = {}; conversas = {}; atendimentos = {};
+  enviados = []; respostasEnviadas = []; ultimoEnvio = 0; rastreio = {}; conversas = {}; atendimentos = {}; simulacoes.clear();
   esperar = esperarFalso || (async () => {});
   if (driveFalso) drive = () => driveFalso;
 }
@@ -1103,6 +1169,7 @@ async function abrirChamado(e, c) {
   const x = d.exists ? d.data() || {} : {};
   const token = [].concat(x.token || [], x.tokens || []).find(t => typeof t === 'string' && t);
   if (!token) return 'sem-area';
+  if (naSimulacao({ tipo: 'nota', texto: 'Abriria um chamado (' + c.tipo + ') na Área do Cliente: ' + String(c.texto || '').slice(0, 300) })) return 'aberto';
   await st.db.collection('areaClienteChamados').add(W.pedidoDeChamadoDoWhatsapp(token, c));
   contar({ tipo: 'chamado' });
   st.log('whatsapp: chamado (' + c.tipo + ') de ' + e.nome + ' na Área do Cliente');
@@ -1187,4 +1254,4 @@ async function rodarResumo(agora) {
   return true;
 }
 
-module.exports = { prepararParaOTeste, rodarAvisos, rodarAvaliacoes, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, atenderComando, pedirPeloWhatsapp, chavesDoWhatsapp, receber };
+module.exports = { prepararParaOTeste, rodarAvisos, rodarAvaliacoes, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, atenderComando, atenderSimulacao, pedirPeloWhatsapp, chavesDoWhatsapp, receber };
