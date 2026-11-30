@@ -122,10 +122,15 @@ def fechar_tudo(manter_escolha=False):
 
 
 def empresa_atual(principal):
+    """(o código da empresa do topo, o botão); sem empresa (o SCI recém-aberto mostra "NENHUMA EMPRESA SELECIONADA", visto em
+    30/11/2026), (None, o botão): o clique nele abre a Escolha da empresa do mesmo jeito."""
     for b in uia.window(handle=principal).descendants(control_type='Button'):
-        m = re.match(r'^\s*(\d{3,6}) - ', b.element_info.name or '')   # o nome vem com um espaço na frente
+        nome = b.element_info.name or ''
+        m = re.match(r'^\s*(\d{3,6}) - ', nome)   # o nome vem com um espaço na frente
         if m:
             return int(m.group(1)), b
+        if re.search(r'nenhuma\s+empresa', nome, re.I):
+            return None, b
     return None, None
 
 
