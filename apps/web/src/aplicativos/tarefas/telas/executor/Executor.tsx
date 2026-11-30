@@ -189,7 +189,7 @@ export function Executor() {
   // sem dia negativo (a Importação disse), o Cheque especial nem aparece; ao seguir, ele fica dispensado (Vitor, 02/10/2026)
   const semCheque = vm.etapa?.id === 'extratos' && requisitos?.precisaChequeEspecial === false;
   // tudo ok na etapa da vez (Vitor, 28/10/2026): o check automático e a próxima etapa revelada, para a pessoa clicar
-  const botoesDaEtapa = vm.etapa && telaPronta && !vm.revendo && !vm.delegada;
+  const botoesDaEtapa = vm.etapa && telaPronta && !vm.revendo && !vm.delegada && !vm.soOlhando;
   const liberada = !!botoesDaEtapa && !faltam && requisitosConhecidos && !vm.conferindo;
   // a etapa delegada: só ela na lateral, o resto da empresa fica bloqueado
   // a tarefa em conjunto: quem recebeu vê só as etapas dele (Vitor, 12/11/2026)
@@ -219,7 +219,7 @@ export function Executor() {
       : !vm.soAsMinhas && !vm.delegada && vm.comQuem(e.id) ? 'delegada' as const
       : e.daVez && liberada ? 'marcada' as const : e.situacao === 'interrompida' ? 'parada' as const : 'vazia' as const,
     // as da frente que ainda não foram feitas: mais apagadas; a próxima, liberada, revelada
-    apagada: !vm.delegada && !vm.soAsMinhas && !!vm.etapa && e.n > nDaVez && e.situacao !== 'feita' && e.id !== proxima?.id && !vm.livre(e.id),
+    apagada: !vm.diretorDeFora && !vm.delegada && !vm.soAsMinhas && !!vm.etapa && e.n > nDaVez && e.situacao !== 'feita' && e.id !== proxima?.id && !vm.livre(e.id),
   }));
 
   // os grupos da rotina num menu só (como o "+ ▾" do GitHub): o ícone do grupo da vez e, aberto, todos (os da frente travados)
@@ -323,6 +323,13 @@ export function Executor() {
   const avisosDoExecutor = vm.carregando || !vm.etapa ? null : vm.dev && !vm.revendo ? (
     <div className="alerta-linha faixa-dev">
       <Alerta naLinha titulo="Modo desenvolvedor" texto="Os dados de verdade, mas o que você fizer fica só nesta tela: nada vai para o banco." />
+    </div>
+  ) : vm.soOlhando ? (
+    // o diretor numa etapa da frente da empresa de outra pessoa: só ver (o Próximo concluiria a da vez, não esta)
+    <div className="alerta-linha">
+      <Alerta naLinha titulo={vm.etapa.nome + ': ainda não é a etapa da vez'}>
+        <div className="btn-row"><button type="button" className="btn" onClick={vm.voltarAEtapaDaVez}>Ir para a etapa da vez</button></div>
+      </Alerta>
     </div>
   ) : vm.revendo ? (
     <div className="alerta-linha">

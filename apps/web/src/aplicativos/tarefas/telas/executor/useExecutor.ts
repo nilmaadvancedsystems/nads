@@ -6,7 +6,7 @@
 // Extrator), o Próximo confere e marca todos os meses que faltam de uma vez; senão, vai mês a mês.
 // O período fica prometido: gravado em cada mês (execucao.periodo); abrir a empresa num desses meses leva de
 // volta ao período, e só dá para encerrar quando todos os meses dele estiverem concluídos.
-import { clientes as cl, empresas, extrator, formatos, tarefas as t } from '@nads/core';
+import { clientes as cl, empresas, extrator, formatos, tarefas as t, usuarios } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -22,7 +22,7 @@ import { apagarTiques } from './useChecklistDaFolha';
 import { useEscopoDoGuardado, useGuardado, useVersaoDoGuardado } from '../../../../comum/guardado';
 import { dinamicoDaEmpresa } from '../../../../comum/contabilDaEmpresa';
 import { criarTravaDeRepeticao } from '../../../../comum/travaDeRepeticao';
-import { useEmpresasPermitidas } from '../empresas/andamento';
+import { useEmpresasDoOperador, useEmpresasPermitidas } from '../empresas/andamento';
 
 /**
  * A conferência automática do "Próximo" (extrato e razão importados…). DESLIGADA por enquanto (Vitor, 30/09/2026:
@@ -58,6 +58,13 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
     && x.responsavel.uid === euNaDelegacao && x.status !== 'cancelada' && (x.id === idDelegada || (!!x.etapaDelegada.conjunto && x.etapaDelegada.periodo === periodo)));
   const pelaDelegacao = !!achada && permitidas.carregada && !permitidas.pode(achada) && recebeuAqui;
   const empresa = achada && permitidas.carregada && (permitidas.pode(achada) || recebeuAqui) ? achada : null;
+  // o diretor na empresa de outra pessoa navega por todas as etapas, livre (30/11/2026: "Libera pro diretor, navegar entre as
+  // etapas livremente de outra pessoa que nao seja ele"): só para ver; a da frente aberta fica sem os botões de concluir.
+  // Na dele, a ordem de sempre. O modo desenvolvedor, como antes, em todas.
+  const daPessoa = useEmpresasDoOperador(op);
+  const diretorDeFora = !dev && !!empresa && usuarios.nivelDeDiretor(op.nivel)
+    && !((dep === 'fiscal' || dep === 'contabil') && daPessoa.minha(empresa, dep));
+  const navegaLivre = dev || diretorDeFora;
   // a da empresa (16/10/2026): no Contábil, a 62 (com o LCDPR) tem só a etapa LCDPR
   const rotina = t.rotinaDaEmpresa(dep, empresa?.codigo) || t.ROTINA_CONTABIL;
   // as seções da rotina, na ordem (Preparação, Ativo, Passivo, Resultado, Fechamento)
@@ -267,7 +274,7 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
   // rever uma etapa já concluída (Vitor, 05/10/2026): ela abre como estava, com os checks, tudo ofuscado; só o Editar
   // (na barra de cima) desmarca e a faz voltar a ser a da vez
   const [vendo, setVendo] = useState<string | null>(null);
-  const revista = etapaDelegada || (vendo && vendo !== etapa?.id && (dev || meses.some(c => concluidaEm(vendo, c))) ? rotina.etapas.find(e => e.id === vendo) || null : null);
+  const revista = etapaDelegada || (vendo && vendo !== etapa?.id && (navegaLivre || meses.some(c => concluidaEm(vendo, c))) ? rotina.etapas.find(e => e.id === vendo) || null : null);
   const vista = revista || etapa;
   // a etapa "só quando adicionada" (o Creditor) trabalha os meses em que entrou: os do caixa com CRÉD.LIQ.COBRANÇA
   // (Vitor, 05/10/2026: "já deixa configurado, de acordo com os meses de cred liq do caixa")
@@ -341,8 +348,8 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
 
   /** Clique numa etapa do checklist: a concluída abre para rever (sem desmarcar); a da vez volta para ela; a pendente do grupo abre. */
   function abrirEtapa(id: string) {
-    // desenvolvedor: abre qualquer uma, só para ver
-    if (dev) { setVendo(id === etapa?.id ? null : id); return; }
+    // desenvolvedor (e o diretor na empresa de outra pessoa): abre qualquer uma, só para ver
+    if (navegaLivre) { setVendo(id === etapa?.id ? null : id); setAviso(null); return; }
     // tudo pronto: a etapa clicada abre para rever (antes o clique não fazia nada e a empresa ficava presa no "Tudo pronto")
     if (tudoPronto) { if (meses.some(c => concluidaEm(id, c))) { setVendo(id); setAviso(null); } return; }
     // a tarefa em conjunto com todas as da pessoa feitas: abre a clicada para rever
@@ -471,11 +478,11 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
   // feito: os de trás (tudo concluído); atual: o da vez; travado: os da frente; visto: o que está na tela
   const grupos = secoes.map((nome, i) => {
     const es = rotina.etapas.filter(e => (e.secao || '') === nome);
-    return { nome, feitas: es.filter(e => concluidaNoPeriodo(e.id)).length, total: es.length, feito: i < iDaVez, atual: i === iDaVez, travado: !dev && i > iDaVez, visto: i === iVisto };
+    return { nome, feitas: es.filter(e => concluidaNoPeriodo(e.id)).length, total: es.length, feito: i < iDaVez, atual: i === iDaVez, travado: !navegaLivre && i > iDaVez, visto: i === iVisto };
   });
   /** Abrir um grupo de trás: revê a primeira etapa dele (sem desmarcar nada); o da vez: volta para a etapa da vez. */
   function abrirGrupo(nome: string) {
-    if (dev) { const p = rotina.etapas.find(e => (e.secao || '') === nome); if (p) setVendo(p.id === etapa?.id ? null : p.id); return; }
+    if (navegaLivre) { const p = rotina.etapas.find(e => (e.secao || '') === nome); if (p) setVendo(p.id === etapa?.id ? null : p.id); return; }
     const i = secoes.indexOf(nome);
     if (i < 0 || i > iDaVez) return;
     if (i === iDaVez) { setVendo(null); return; }
@@ -516,6 +523,10 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
     /** revendo uma etapa concluída: tudo ofuscado, só o Editar */
     // (no modo desenvolvedor, a etapa da frente aberta para ver não é "concluída": fica livre, sem a barra do Editar)
     revendo: !etapaDelegada && !!revista && meses.some(c => concluidaEm(revista.id, c)),
+    /** o diretor na empresa de outra pessoa (navega livre por todas) */
+    diretorDeFora,
+    /** o diretor olhando uma etapa da frente, que ainda não é a da vez: só ver, sem concluir */
+    soOlhando: diretorDeFora && !!revista && !meses.some(c => concluidaEm(revista.id, c)),
     /** aberta pela tarefa delegada: só esta etapa */
     delegada: !!etapaDelegada,
     /** a tarefa em conjunto: a pessoa recebeu etapas desta empresa e vê só elas */
