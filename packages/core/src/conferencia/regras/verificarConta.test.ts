@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { conta, empresa, linha, nota, servico } from '../__legado__/fixtures';
 import { marcarNotaNaoContabil } from '../acoes';
 import { chaveNaturezaNota, chaveNota } from './cfop';
-import { conferirConta, conferirSoAsNotas, linhasForaDoContabil, podeNaoIrParaOContabil, ehLinhaIcms, naturezasDaConferencia, numerosDoHistorico, opcoesCfop, partesDoHistorico, linhasFaltando, semPendencias, soPendenciasQuePassam, totaisVerificacao, type LinhaRazao, type ResultadoVerificacao } from './verificarConta';
+import { conferirConta, conferirSoAsNotas, linhaDaTabela, linhasForaDoContabil, podeNaoIrParaOContabil, ehLinhaIcms, naturezasDaConferencia, numerosDoHistorico, opcoesCfop, partesDoHistorico, linhasFaltando, semPendencias, soPendenciasQuePassam, totaisVerificacao, type LinhaRazao, type ResultadoVerificacao } from './verificarConta';
 
 describe('numerosDoHistorico', () => {
   it('padrão fiscal: o número antes do CNPJ, ignorando o resto', () => {
@@ -256,6 +256,12 @@ describe('Operação incorreta (Vitor, 14/10/2026: serviço prestado na conta de
     expect(r.linhas.map(l => l.operacao)).toEqual(['Prestado']);
     expect(linhasFaltando(r).map(l => l.operacao)).toEqual(['Entrada']);
     expect(conferir([linha('100', 500)]).linhas[0].operacao).toBe('Entrada');
+  });
+  it('o "A mais" que é nota de outro CFOP da mesma operação mostra o CFOP dela (30/11/2026)', () => {
+    const e2 = { ...e, entradas: [...e.entradas, nota('1556', '6', 300, '200')] };
+    const r = conferirConta({ empresa: e2, contas: [e2.contas[0]], razaoPorConta: { 66005: [linha('100', 500), linha('200', 300)] }, cfopGrupo: COMPRA, servTipo: null });
+    expect(r.aMais.map(l => [l.operacao, l.cfop])).toEqual([['Entrada', '1556']]);
+    expect(linhaDaTabela(r.aMais[0]).cfop).toBe('1556');
   });
   it('o mesmo número de outro participante, com outro valor: não é a nota, continua "A mais"', () => {
     const r = conferir([linha('100', 500), { txt: 'conf NF 777 - 99.888.777/0001-66 - FULANO DE TAL', data: '05/07/2026', valor: 12, sinal: 1, contra: '' }]);
