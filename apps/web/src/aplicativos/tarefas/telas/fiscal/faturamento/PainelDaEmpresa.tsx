@@ -8,10 +8,12 @@ import { useDetalheDoFaturamento } from './useDetalheDoFaturamento';
 
 const brl = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
-export function PainelDaEmpresa({ cliente, competencias, rotuloDoPeriodo, anual }: {
-  cliente: { codigo: number; nome: string; regime: string }; competencias: readonly string[]; rotuloDoPeriodo: string; anual: boolean;
+export function PainelDaEmpresa({ cliente, competencias, rotuloDoPeriodo, mesEscolhido }: {
+  cliente: { codigo: number; nome: string; regime: string }; competencias: readonly string[]; rotuloDoPeriodo: string;
+  /** o mês da barra de cima: abre em destaque, com as notas dele */
+  mesEscolhido: string;
 }) {
-  const vm = useDetalheDoFaturamento(cliente.codigo, cliente.nome, competencias, anual, cliente.regime);
+  const vm = useDetalheDoFaturamento(cliente.codigo, cliente.nome, competencias, false, cliente.regime, mesEscolhido);
   const g = vm.grafico;
   return (
     <>

@@ -47,7 +47,7 @@ function agrupar(vendas: readonly t.sieg.NotaDoSieg[], modo: ModoDasNotas): Grup
 const POR_VEZ = 30;
 
 /** mostrarVazios: os meses sem dado entram na tabela (só no período Ano; 22/10/2026: "se não tá marcado anual não tem por que estar ali comendo espaço") */
-export function useDetalheDoFaturamento(codigo: number, nome: string, competencias: readonly string[], mostrarVazios = false, regime = '') {
+export function useDetalheDoFaturamento(codigo: number, nome: string, competencias: readonly string[], mostrarVazios = false, regime = '', mesInicial: string | null = null) {
   const sieg = useSieg();
   const fgts = useFgts();
   const contabil = useContabilDaEmpresa(nome, codigo);
@@ -60,7 +60,8 @@ export function useDetalheDoFaturamento(codigo: number, nome: string, competenci
   const meses = f.mesesPelaReceita(doSieg, daReceita, regime);
   const comDado = meses.filter(m => m.total != null);
   const doSiegComDado = doSieg.filter(m => m.total != null);
-  const [escolhido, setEscolhido] = useState<string | null>(null);
+  // começa no mês da barra de cima (30/11/2026: o mês escolhido em destaque, com as notas dele); sem dado nele, o último com dado
+  const [escolhido, setEscolhido] = useState<string | null>(mesInicial);
   const mes = (escolhido && meses.find(m => m.competencia === escolhido && m.total != null)) || comDado[comDado.length - 1] || null;
   const notas = mes ? sieg.notas(String(codigo), mes.competencia) : null;
   const resumo = notas?.dados ? f.resumoDasEmitidas(notas.dados) : null;
@@ -77,7 +78,9 @@ export function useDetalheDoFaturamento(codigo: number, nome: string, competenci
   const notasNoPeriodo = doSiegComDado.reduce((s, m) => s + m.notas, 0);
   const totalDasNotas = doSiegComDado.reduce((s, m) => s + (m.total || 0), 0);
   const nfe = doSiegComDado.reduce((s, m) => s + (m.nfe || 0), 0), nfce = doSiegComDado.reduce((s, m) => s + (m.nfce || 0), 0);
-  const ultimo = comDado[comDado.length - 1] || null;
+  // o número do mês (30/11/2026): o mês em destaque (o da barra ou o clicado no gráfico), contra o mês com dado anterior a ele
+  const ultimo = mes;
+  const antesDoUltimo = mes ? comDado.filter(m => m.competencia < mes.competencia).pop() || null : null;
   // as notas do mês, para procurar e abrir (23/10/2026: "por que não tem como eu ver todos os clientes / abrir e ver /
   // pesquisar as notas por aqui?" e "por que não ter como ver as notas por CFOP se eu clicar?"): por comprador ou por
   // CFOP, todos (de 30 em 30), a busca pelo nome, o CNPJ, o CFOP ou o número da nota; clicar abre as notas do grupo
@@ -112,7 +115,7 @@ export function useDetalheDoFaturamento(codigo: number, nome: string, competenci
       notas: notasNoPeriodo,
       canceladas: doSiegComDado.reduce((s, m) => s + m.canceladas, 0),
       ticket: notasNoPeriodo ? totalDasNotas / notasNoPeriodo : 0,
-      ultimo: ultimo ? { rotulo: t.rotuloCompetencia(ultimo.competencia), valor: ultimo.total || 0, variacao: ultimo.variacao, anterior: comDado.length > 1 ? f.mesCurto(comDado[comDado.length - 2].competencia) : '' } : null,
+      ultimo: ultimo ? { rotulo: t.rotuloCompetencia(ultimo.competencia), valor: ultimo.total || 0, variacao: ultimo.variacao, anterior: antesDoUltimo ? f.mesCurto(antesDoUltimo.competencia) : '' } : null,
       mix: { nfe, nfce, pctNfe: Math.round(pct(nfe, nfe + nfce)), pctNfce: Math.round(pct(nfce, nfe + nfce)) },
     },
     /** a evolução: uma barra por mês (fora do período Ano, só os meses com dado), o valor em cima; clicar escolhe o mês */
