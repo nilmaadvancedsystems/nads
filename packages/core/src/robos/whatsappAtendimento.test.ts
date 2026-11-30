@@ -4,6 +4,7 @@ import {
   numeroDoWhatsapp, numeroFormatado, passoDoAtendimento, pedidoParaCliente, pedidoRespondido, respostaParaGravar, textoDaResposta, textoDosDocumentos,
   desdeDasRespostas, esperaParaResponder, lerRespostaRecebida, linhaComChaves, mudancasDasChaves, respostasDoPedido,
   CONVERSA_NOVA, MENU_DE_NOVO_MS, conversaComMensagem, idDaConversa, lerConversa, MAX_MENSAGENS_DA_CONVERSA, motivoParaNaoTranscrever, pedidoDaEquipe, transcricaoLimpa, mesesCitados, motivoDoFreioDaResposta, comCabecalho, nomeParaOCliente, vencimentoDoNome, avisosDoDia, conversouHaPouco, dataIso, informacoesDaEmpresa, envioDoArquivoRecebido, motivoParaNaoGuardar, nomeDoArquivoRecebido, textoDoArquivoRecebido, idDaTarefaDoWhatsapp, tarefaDoWhatsapp, especieDaGuia, conversaParaOClaude, documentosParaOClaude, historicoCom, MAX_HISTORICO, mesesParaProcurar, registrosDaPasta, respostaDoEscritor, INSTRUCOES_DO_CLAUDE, opcaoDoClaude, passoComOClaude, perguntaAoClaude, vaiAoClaude, TEXTO_NAO_ENTENDI, TEXTO_NAO_ENTENDI_EQUIPE, TEXTO_DE_ENCERRAR, TEXTO_DE_MAIS_ALGUMA, nomeDaEmpresa, saudacaoDoAtendimento, NOME_DO_ATENDIMENTO, MENU_VALE_MS, NUMERO_DO_ESCRITORIO, RESPOSTA_VALE_MS, TEXTO_DO_ESCRITORIO, TEXTO_FORA_DO_CADASTRO,
+  TEXTO_DO_ESCRITORIO_SEM_AVISO, semEquipeAoCliente, avisoDaEquipeAoCliente, acrescimoNaTarefa, descricaoComAcrescimo, avisoNoCelularDaEquipe, MAX_ITENS_PARA_A_EQUIPE, INSTRUCOES_DO_ESCRITOR,
   TIPO_DA_SIMULACAO, numeroDaSimulacao, pedidoDeSimulacao, saidaDoConteudo, avisosDaSimulacao, lerResultadoDaSimulacao, MAX_SAIDAS_DA_SIMULACAO,
   pedidoDeChamadoDoWhatsapp, perguntaDaAvaliacao, notaDaAvaliacao, obrigadoPelaNota, contarNoDia, textoDoResumo, CONTAGEM_VAZIA, GRUPOS_DAS_CHAVES, CURTO_DA_CHAVE, CHAVES_DO_WHATSAPP, PAI_DA_CHAVE, chaveAparece, nivelDaChave,
   type EmpresaDoAtendimento,
@@ -27,7 +28,7 @@ describe('as chaves', () => {
   });
   it('grava só os campos conhecidos e recusa código estranho', () => {
     const g = chavesParaGravar({ ...CHAVES_DESLIGADAS, mandei: true, empresaDeTeste: '77' }, 'Ana', '2026-11-27T15:00:00.000Z');
-    expect(Object.keys(g).sort()).toEqual(['arquivos', 'atualizadoEm', 'atualizadoPor', 'audio', 'autoatendimento', 'avaliacao', 'avisoBoleto', 'avisoCertificado', 'avisoGuias', 'boletos', 'chamados', 'conversas', 'empresaDeTeste', 'guias', 'ia', 'liberado', 'mandei', 'numerosDeTeste', 'respostas', 'resumoDoDia']);
+    expect(Object.keys(g).sort()).toEqual(['arquivos', 'atualizadoEm', 'atualizadoPor', 'audio', 'autoatendimento', 'avaliacao', 'avisoBoleto', 'avisoCertificado', 'avisoGuias', 'boletos', 'chamados', 'conversas', 'empresaDeTeste', 'equipe', 'guias', 'ia', 'liberado', 'mandei', 'numerosDeTeste', 'respostas', 'resumoDoDia']);
     expect(g.mandei).toBe(true);
     expect(() => chavesParaGravar({ ...CHAVES_DESLIGADAS, empresaDeTeste: 'x1' }, 'Ana', '')).toThrow(/código/);
   });
@@ -198,9 +199,16 @@ describe('o jeito do menu', () => {
   });
   it('o menu: título em negrito, opções com emoji, o 0 e o lembrete do menu', () => {
     const m = passoDoAtendimento(null, 'oi', [PADARIA], Date.parse('2026-11-27T13:00:00.000Z')).responder;
-    expect(m.startsWith('*NADS (Autoatendimento Nilma Contabilidade)*\n\nBom dia! Você está no atendimento de *Padaria Boa*.')).toBe(true);
-    expect(m).toContain('4️⃣ Falar com a equipe do escritório\n0️⃣ Encerrar');
+    expect(m.startsWith('*NADS (Autoatendimento Nilma Contabilidade)*\n\nBom dia! 👋 Você está no atendimento de *Padaria Boa*.')).toBe(true);
+    expect(m).toContain('*Escolha uma opção* e responda só com o número:');
+    expect(m).toContain('3️⃣ Documentos do DP _(folha, férias, rescisão)_\n4️⃣ Falar com a equipe do escritório\n\n0️⃣ Encerrar');
     expect(m).toContain('digite *menu*');
+    expect(m).not.toContain('Se preferir, escreva');
+  });
+  it('com o Claude ligado, o menu tem a dica de escrever (30/11/2026)', () => {
+    const m = passoDoAtendimento(null, 'oi', [PADARIA], Date.parse('2026-11-27T13:00:00.000Z'), 0, { comClaude: true }).responder;
+    expect(m).toContain('✍️ Se preferir, escreva o que precisa');
+    expect(m.endsWith('_A qualquer momento, digite *menu* para voltar aqui._')).toBe(true);
   });
 });
 
@@ -382,8 +390,8 @@ describe('a tarefa para a equipe', () => {
       { empresa: { codigo: '590', nome: 'TORIBA TECNOLOGIA LTDA', clienteId: 'c' }, motivo: 'o valor do DAS está errado', historico: [{ de: 'cliente', texto: 'oi' }, { de: 'robo', texto: 'Olá!' }], numero: '5538991717962' },
       { uid: 'u1', nome: 'Vitor' }, { numero: 7, em: '2026-11-27T20:00:00.000Z', agora: Date.parse('2026-11-27T20:00:00Z') },
     );
-    expect([t.titulo, t.prioridade, t.prazo, t.numero, t.clientes[0].codigo]).toEqual(['WhatsApp: Toriba Tecnologia LTDA pediu atendimento', 'alta', '2026-11-27', 7, 590]);
-    expect(t.descricao).toContain('Motivo: o valor do DAS está errado');
+    expect([t.titulo, t.prioridade, t.prazo, t.numero, t.clientes[0].codigo]).toEqual(['WhatsApp: Toriba Tecnologia LTDA — pediu atendimento', 'alta', '2026-11-27', 7, 590]);
+    expect(t.descricao).toContain('Pedido: o valor do DAS está errado');
     expect(t.descricao).toContain('Cliente: oi\nRobô: Olá!');
   });
 });
@@ -678,5 +686,61 @@ describe('o simulador (30/11/2026)', () => {
     expect(r.saidas).toHaveLength(MAX_SAIDAS_DA_SIMULACAO);
     expect(r.avisos).toEqual(['x']);
     expect(lerResultadoDaSimulacao(null)).toEqual({ saidas: [], avisos: [] });
+  });
+});
+
+describe('avisar a equipe (30/11/2026)', () => {
+  const docs = [] as Parameters<typeof respostaDoEscritor>[1];
+  it('o Claude devolve a lista; o true e o texto solto de antes também valem', () => {
+    const r = respostaDoEscritor('{"resposta": "Não achei o DARF.", "documentos": [], "equipe": ["DARF do INSS de janeiro", " certidões  da empresa ", "", 3]}', docs);
+    expect([r?.equipe, r?.paraAEquipe]).toEqual([true, ['DARF do INSS de janeiro', 'certidões da empresa', '3']]);
+    expect(respostaDoEscritor('{"resposta": "x", "equipe": true}', docs)).toMatchObject({ equipe: true, paraAEquipe: [] });
+    expect(respostaDoEscritor('{"resposta": "x", "equipe": "o INSS veio alto"}', docs)).toMatchObject({ equipe: true, paraAEquipe: ['o INSS veio alto'] });
+    expect(respostaDoEscritor('{"resposta": "x", "equipe": []}', docs)).toMatchObject({ equipe: false, paraAEquipe: [] });
+    expect(respostaDoEscritor('{"resposta": "x", "equipe": ["a","b","c","d","e","f","g"]}', docs)?.paraAEquipe).toHaveLength(MAX_ITENS_PARA_A_EQUIPE);
+  });
+  it('as instruções pedem a lista e proíbem prometer a equipe', () => {
+    expect(INSTRUCOES_DO_ESCRITOR).toContain('"equipe": []');
+    expect(INSTRUCOES_DO_ESCRITOR).toContain('NÃO escreva que a equipe vai verificar');
+  });
+  it('o aviso ao cliente leva a lista e o WhatsApp do escritório', () => {
+    const a = avisoDaEquipeAoCliente(['certidões da empresa', 'INSS de novembro que veio alto']);
+    expect(a).toContain('📌 *Passei para a equipe do escritório:*\n• certidões da empresa\n• INSS de novembro que veio alto\nA resposta vem por aqui mesmo');
+    expect(a).toContain(numeroFormatado(NUMERO_DO_ESCRITORIO));
+    expect(avisoDaEquipeAoCliente([])).toContain('Passei o seu pedido para a equipe do escritório.');
+  });
+  it('a tarefa tem a lista no título e nos detalhes', () => {
+    const t = tarefaDoWhatsapp({ empresa: PADARIA, motivo: 'o Claude chamou a equipe: e o INSS?', historico: [], numero: '5538999991234', itens: ['INSS de novembro que veio alto', 'certidões'] },
+      { uid: 'u1', nome: 'Vitor' }, { numero: 8, em: '2026-11-27T20:00:00.000Z', agora: AGORA });
+    expect(t.titulo).toBe('WhatsApp: Padaria Boa — INSS de novembro que veio alto (+1)');
+    expect(t.descricao).toContain('O que ver:\n• INSS de novembro que veio alto\n• certidões');
+  });
+  it('o segundo pedido do dia entra na mesma tarefa, com a hora, sem perder o novo', () => {
+    const a = acrescimoNaTarefa({ motivo: 'pediu de novo', itens: ['boleto de janeiro'], agora: Date.parse('2026-11-27T17:05:00Z') });
+    expect(a.texto).toBe('— Novo pedido às 14h05 —\n• boleto de janeiro\nPedido: pediu de novo');
+    expect(a.historico.texto).toBe('Novo pedido pelo WhatsApp: boleto de janeiro');
+    expect(descricaoComAcrescimo('antes', a.texto)).toBe('antes\n\n' + a.texto);
+    const longa = descricaoComAcrescimo('x'.repeat(5000), a.texto);
+    expect([longa.length, longa.endsWith(a.texto), longa.startsWith('…')]).toEqual([4000, true, true]);
+  });
+  it('o aviso no celular é curto', () => {
+    expect(avisoNoCelularDaEquipe('PADARIA BOA LTDA', { motivo: 'm', itens: ['a', 'b'] }, false)).toEqual({ titulo: 'WhatsApp: Padaria Boa LTDA', corpo: 'a · b' });
+    expect(avisoNoCelularDaEquipe('PADARIA BOA LTDA', { motivo: 'pediu para falar com o escritório' }, true)).toEqual({ titulo: 'WhatsApp: Padaria Boa LTDA pediu de novo', corpo: 'pediu para falar com o escritório' });
+  });
+});
+
+describe('a chave equipe (30/11/2026)', () => {
+  it('desligada: o 4 e o não entendi mandam chamar o escritório, sem dizer que avisou', () => {
+    const p1 = passoDoAtendimento(null, 'oi', [PADARIA], AGORA, 0, { comEquipe: false });
+    const p4 = passoDoAtendimento(p1.conversa, '4', [PADARIA], AGORA + 1000, 0, { comEquipe: false });
+    expect(p4.responder).toBe(TEXTO_DO_ESCRITORIO_SEM_AVISO);
+    expect(p4.responder).not.toMatch(/Avisamos/);
+    expect(passoDoAtendimento(p1.conversa, '4', [PADARIA], AGORA + 1000).responder).toBe(TEXTO_DO_ESCRITORIO);
+    expect(semEquipeAoCliente()).toContain(numeroFormatado(NUMERO_DO_ESCRITORIO));
+  });
+  it('fica no cartão do atendimento, embaixo do autoatendimento', () => {
+    expect(GRUPOS_DAS_CHAVES[0].chaves).toContain('equipe');
+    expect(PAI_DA_CHAVE.equipe).toBe('autoatendimento');
+    expect(lerChaves({ equipe: true }).equipe).toBe(true);
   });
 });

@@ -332,8 +332,8 @@ function filtrarConsole() {
 }
 
 /** Liga junto com o vigia (só na nuvem). Com sessão no disco, reconecta; sem, espera o QR ser pedido. */
-function iniciarWhatsapp({ db, log, roboRef, painel }) {
-  st = { db, log, roboRef, painel };
+function iniciarWhatsapp({ db, log, roboRef, painel, avisos }) {
+  st = { db, log, roboRef, painel, avisos: avisos || null };
   filtrarConsole();
   lerEnvios();
   lerRespostasEnviadas();
@@ -666,28 +666,50 @@ let perguntarAoClaude = async pergunta => {
 };
 
 /** O pedido para falar com a equipe (o 4, o "não entendi" 2x, ou o Claude chamando): fica na fila como whatsapp-recebida. */
-async function avisarAEquipe(e, r, oque) {
-  if (naSimulacao({ tipo: 'nota', texto: 'Avisaria a equipe (registro em Respostas e tarefa no Início do responsável): ' + String(oque).slice(0, 300) })) return;
+async function avisarAEquipe(e, r, oque, itens = []) {
+  const resumo = itens.length ? itens.join('; ') : String(oque);
+  // a chave equipe desligada (30/11/2026): ninguém é avisado (o cliente já recebeu o WhatsApp do escritório)
+  if (!chaves.equipe) { naSimulacao({ tipo: 'nota', texto: 'A chave Passar para a equipe está desligada: ninguém seria avisado (' + resumo.slice(0, 200) + ').' }); return; }
+  if (naSimulacao({ tipo: 'nota', texto: 'Avisaria a equipe (registro em Respostas, tarefa no Início do responsável e aviso no celular): ' + resumo.slice(0, 300) })) return;
   const agora = agoraIso();
   await st.db.collection('solicitacoesEmail').add({
     tipo: 'whatsapp-recebida', status: 'recebida', origem: 'autoatendimento', pedeEscritorio: true, numero: r.numero, codigo: e.codigo,
-    clienteId: e.clienteId, clienteNome: e.nome, empresa: e.nome, ultimaResposta: String(oque).slice(0, 200), respondidoEm: agora,
+    clienteId: e.clienteId, clienteNome: e.nome, empresa: e.nome, ultimaResposta: resumo.slice(0, 300), respondidoEm: agora,
     criadoEm: agora, criadoPor: 'robô',
   });
   st.log('whatsapp: ' + e.nome + ' pediu para falar com o escritório');
   contar({ tipo: 'pedido', empresa: e.nome, motivo: String(oque) });
-  await criarTarefaDaEquipe(e, r, oque).catch(err => st.log('whatsapp: não criei a tarefa da equipe de', e.nome, '-', err.message));
+  await criarTarefaDaEquipe(e, r, oque, itens).catch(err => st.log('whatsapp: não criei a tarefa da equipe de', e.nome, '-', err.message));
 }
 
 /**
  * A tarefa no Início do responsável do Contábil da empresa (o Cadastro do nads; sem ele, um Diretor), como a do documento
  * vencendo (papeis-vencendo.js): uma por empresa por dia (o id é fixo e a gravação é create). A regra é do core.
  */
-async function criarTarefaDaEquipe(e, r, oque) {
+/** O aviso no celular de quem cuida da tarefa (o envio do vigia; sem ele, nada). */
+function avisarNoCelular(uid, e, d, novoPedido) {
+  if (!st.avisos || !uid || uid === 'robo') return;
+  const a = W.avisoNoCelularDaEquipe(e.nome, d, novoPedido);
+  Promise.resolve().then(() => st.avisos.enviarPara([uid], a.titulo, a.corpo, 'whatsapp', 'https://nilma-nads.web.app/'))
+    .catch(err => st.log('whatsapp: não avisei no celular -', err.message));
+}
+
+async function criarTarefaDaEquipe(e, r, oque, itens = []) {
   const db = st.db;
   const agora = Date.now();
   const ref = db.collection('nadsTarefasDelegadas').doc(W.idDaTarefaDoWhatsapp(String(e.codigo), agora));
-  if ((await ref.get()).exists) return false;
+  const existe = await ref.get();
+  if (existe.exists) {
+    // o segundo pedido do dia (30/11/2026): entra na mesma tarefa, com a hora; a já concluída (ou cancelada) volta a pendente
+    const t = existe.data() || {};
+    const acr = W.acrescimoNaTarefa({ motivo: String(oque), itens, agora });
+    const mudar = { descricao: W.descricaoComAcrescimo(String(t.descricao || ''), acr.texto), historico: (Array.isArray(t.historico) ? t.historico : []).concat(acr.historico), atualizadaEm: new Date(agora).toISOString() };
+    if (t.status === 'concluida' || t.status === 'cancelada') Object.assign(mudar, { status: 'pendente', concluidaEm: '' });
+    await ref.update(mudar);
+    st.log('whatsapp: novo pedido na tarefa #' + (t.numero || '?') + ' (' + e.nome + ')');
+    avisarNoCelular(t.responsavel && t.responsavel.uid, e, { motivo: String(oque), itens }, true);
+    return true;
+  }
   const equipe = (await db.collection('usuarios').get()).docs.map(d => Object.assign({ uid: d.id }, d.data())).filter(u => u.ativo !== false && u.nome);
   const diretor = equipe.find(u => u.nivel === 'diretor' || u.nivel === 'dono') || null;
   const codigo = Number(e.codigo);
@@ -701,13 +723,14 @@ async function criarTarefaDaEquipe(e, r, oque) {
   const ultima = await db.collection('nadsTarefasDelegadas').orderBy('numero', 'desc').limit(1).get();
   const numero = (Number(ultima.empty ? 0 : ultima.docs[0].get('numero')) || 0) + 1;
   const historico = (atendimentos[r.numero] && atendimentos[r.numero].historico) || [];
-  const t = W.tarefaDoWhatsapp({ empresa: e, motivo: String(oque), historico, numero: r.numero }, { uid: u.uid, nome: String(u.nome) }, { numero, em: new Date(agora).toISOString(), agora });
+  const t = W.tarefaDoWhatsapp({ empresa: e, motivo: String(oque), historico, numero: r.numero, itens }, { uid: u.uid, nome: String(u.nome) }, { numero, em: new Date(agora).toISOString(), agora });
   const campos = Object.assign({}, t, { pessoas: W.pessoasDaTarefa(t) });
   delete campos.id;
   // o número que pediu (28/11/2026): com a chave avaliacao, ao concluir a tarefa o robô pergunta a nota (rodarAvaliacoes)
   campos.whatsapp = Object.assign({ numero: r.numero }, chaves.avaliacao ? { avaliacao: 'pendente' } : {});
   try { await ref.create(campos); } catch (err) { if (err.code !== 6) throw err; return false; }
   st.log('whatsapp: tarefa #' + numero + ' para ' + u.nome + ' (' + e.nome + ')');
+  avisarNoCelular(u.uid, e, { motivo: String(oque), itens }, false);
   return true;
 }
 
@@ -839,21 +862,26 @@ async function escreverComOClaude(r, empresa, guardada, agora) {
   const saida = await perguntarAoClaude(W.conversaParaOClaude({ empresa: empresa.nome, agora, documentos, historico, recebido: r.texto, informacoes: extras ? extras.informacoes : [] })).catch(() => null);
   const resp = W.respostaDoEscritor(saida, documentos);
   if (!resp) return false;
-  const h = W.historicoCom(W.historicoCom(historico, { de: 'cliente', texto: r.texto }), { de: 'robo', texto: resp.resposta });
+  // o pedido que a equipe precisa fazer (28/11/2026, item 6): com a chave chamados, vira chamado na Área do Cliente; sem a
+  // chave ou sem a Área, vai para a equipe (o registro e a tarefa), uma vez só
+  let chamado = '';
+  if (resp.chamado && chaves.chamados) chamado = await abrirChamado(empresa, resp.chamado).catch(err => { st.log('whatsapp: não abri o chamado de', empresa.nome, '-', err.message); return 'erro'; });
+  // para a equipe (30/11/2026, "melhora a questao de avisar a equipe"): a lista do Claude (ou o chamado que não abriu); o
+  // cliente recebe, junto da resposta, o aviso de sempre com a lista
+  const chamaAEquipe = resp.equipe || (resp.chamado && chamado !== 'aberto');
+  const itens = resp.paraAEquipe.length ? resp.paraAEquipe : resp.chamado && chamado !== 'aberto' ? [resp.chamado.titulo || resp.chamado.texto.slice(0, 160)] : [];
+  const texto = chamaAEquipe ? resp.resposta + '\n\n' + (chaves.equipe ? W.avisoDaEquipeAoCliente(itens) : W.semEquipeAoCliente()) : resp.resposta;
+  const h = W.historicoCom(W.historicoCom(historico, { de: 'cliente', texto: r.texto }), { de: 'robo', texto });
   // a conversa fica aberta no menu (o número digitado continua valendo), com as falas para a próxima vez
   gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, guardada || {}, { etapa: 'menu', empresa, empresas: [], menuEm: agora, aguardando: false, invalidas: 0, historico: h }));
-  await enviar(r.numero, { text: resp.resposta }, true);
+  await enviar(r.numero, { text: texto }, true);
   let mandou = 0;
   for (const d of resp.documentos) {
     const a = achados[d.tipo];
     if (a) mandou += await mandarArquivos(r.numero, [{ id: d.id, nome: d.nome, nomeNoWhatsapp: W.nomeParaOCliente(d, empresa.nome) }], a.baixar, '');
   }
-  // o pedido que a equipe precisa fazer (28/11/2026, item 6): com a chave chamados, vira chamado na Área do Cliente; sem a
-  // chave ou sem a Área, vai para a equipe (o registro e a tarefa), uma vez só
-  let chamado = '';
-  if (resp.chamado && chaves.chamados) chamado = await abrirChamado(empresa, resp.chamado).catch(err => { st.log('whatsapp: não abri o chamado de', empresa.nome, '-', err.message); return 'erro'; });
-  if (resp.equipe || (resp.chamado && chamado !== 'aberto')) {
-    await avisarAEquipe(empresa, r, resp.chamado ? 'pediu (' + resp.chamado.tipo + '): ' + resp.chamado.texto : 'o Claude chamou a equipe: ' + r.texto);
+  if (chamaAEquipe) {
+    await avisarAEquipe(empresa, r, resp.chamado ? 'pediu (' + resp.chamado.tipo + '): ' + resp.chamado.texto : 'o cliente escreveu: ' + r.texto, itens);
   }
   st.log('whatsapp: o Claude respondeu a ' + empresa.nome + (simulacao.getStore() ? ' na simulação' : '') + ' (' + mandou + ' arquivo(s)' + (chamado === 'aberto' ? ', abriu um chamado' : resp.equipe || resp.chamado ? ', chamou a equipe' : '') + ')');
   return true;
@@ -871,7 +899,7 @@ async function atender(r, agora) {
     const empresa = (guardada && guardada.empresa && empresas.find(e => e.codigo === guardada.empresa.codigo)) || (empresas.length === 1 ? empresas[0] : null);
     if (empresa && await escreverComOClaude(r, empresa, guardada, agora)) return;
   }
-  const passo = W.passoDoAtendimento(guardada, r.texto, empresas, agora, ultimoPedidoPara(r.numero));
+  const passo = W.passoDoAtendimento(guardada, r.texto, empresas, agora, ultimoPedidoPara(r.numero), { comClaude: !!chaves.ia, comEquipe: !!chaves.equipe });
   const h = W.historicoCom(W.historicoCom((guardada && guardada.historico) || [], { de: 'cliente', texto: r.texto }),
     { de: 'robo', texto: passo.responder || (passo.acao ? '(mandou: ' + passo.acao.tipo + ')' : '') });
   gravarAtendimento(r.numero, Object.assign({}, passo.conversa, { empresas: [], historico: h }));
@@ -987,6 +1015,9 @@ async function fazer(acao, r) {
 }
 
 
+/** Só para o teste: o envio do aviso no celular de mentira (null = sem aviso). */
+function prepararAvisosParaOTeste(avisos) { if (st) st.avisos = avisos || null; }
+
 /** A empresa ativa pelo código (o mesmo codigoOrigem do cadastro que o autoatendimento usa). */
 async function empresaDoCodigo(codigo) {
   const snap = await require('./clientes-cache').clientesAtivos(st.db);
@@ -1014,9 +1045,10 @@ async function atenderSimulacao(p) {
   if (!empresa) throw new Error('a empresa ' + codigo + ' não está entre os clientes ativos');
   const agora = Date.now();
   for (const [n, x] of simulacoes) if (agora - x.em > W.RECOMECAR_A_SIMULACAO_MS) simulacoes.delete(n);
-  const sim = { empresas: [empresa], saidas: [] };
+  const sim = { empresas: [empresa], saidas: [], depois: [] };
   const r = { numero: W.numeroDaSimulacao(String(p.sessao || '')), tipo: 'texto', texto, em: new Date(agora).toISOString() };
   await emOrdem(() => simulacao.run(sim, () => atender(r, agora)));
+  sim.saidas.push(...sim.depois.slice(0, Math.max(0, W.MAX_SAIDAS_DA_SIMULACAO - sim.saidas.length)));
   if (!sim.saidas.length) sim.saidas.push({ tipo: 'nota', texto: 'O robô não responderia nada a esta mensagem.' });
   st.log('whatsapp: simulação de ' + (p.criadoPor || 'alguém') + ' como ' + empresa.nome + ' (' + sim.saidas.length + ' saída(s))');
   return {
@@ -1169,7 +1201,9 @@ async function abrirChamado(e, c) {
   const x = d.exists ? d.data() || {} : {};
   const token = [].concat(x.token || [], x.tokens || []).find(t => typeof t === 'string' && t);
   if (!token) return 'sem-area';
-  if (naSimulacao({ tipo: 'nota', texto: 'Abriria um chamado (' + c.tipo + ') na Área do Cliente: ' + String(c.texto || '').slice(0, 300) })) return 'aberto';
+  // na simulação, a nota vai depois da resposta (o chamado abre antes de mandar, para o aviso saber se abriu)
+  const sim = simulacao.getStore();
+  if (sim) { sim.depois.push({ tipo: 'nota', texto: 'Abriria um chamado (' + c.tipo + ') na Área do Cliente: ' + String(c.texto || '').slice(0, 300) }); return 'aberto'; }
   await st.db.collection('areaClienteChamados').add(W.pedidoDeChamadoDoWhatsapp(token, c));
   contar({ tipo: 'chamado' });
   st.log('whatsapp: chamado (' + c.tipo + ') de ' + e.nome + ' na Área do Cliente');
@@ -1254,4 +1288,4 @@ async function rodarResumo(agora) {
   return true;
 }
 
-module.exports = { prepararParaOTeste, rodarAvisos, rodarAvaliacoes, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, atenderComando, atenderSimulacao, pedirPeloWhatsapp, chavesDoWhatsapp, receber };
+module.exports = { prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, atenderComando, atenderSimulacao, pedirPeloWhatsapp, chavesDoWhatsapp, receber };

@@ -180,3 +180,18 @@ describe('o simulador de exemplo (30/11/2026)', () => {
     await expect(repo.simular({ sessao: 's1', empresa: { codigo: '', nome: '' }, texto: 'oi' }, 'Teste')).rejects.toThrow(/empresa/);
   });
 });
+
+describe('o negrito e o itálico do WhatsApp no simulador', () => {
+  it('um dentro do outro, como o WhatsApp mostra', async () => {
+    const { pedacosDoWhatsapp } = await import('../telas/useSimulador');
+    expect(pedacosDoWhatsapp('_A qualquer momento, digite *menu* para voltar._')).toEqual([
+      { texto: 'A qualquer momento, digite ', negrito: false, italico: true },
+      { texto: 'menu', negrito: true, italico: true },
+      { texto: ' para voltar.', negrito: false, italico: true },
+    ]);
+    expect(pedacosDoWhatsapp('Oi *Padaria* e 2*3*4')).toEqual([
+      { texto: 'Oi ', negrito: false, italico: false }, { texto: 'Padaria', negrito: true, italico: false },
+      { texto: ' e 2', negrito: false, italico: false }, { texto: '3', negrito: true, italico: false }, { texto: '4', negrito: false, italico: false },
+    ]);
+  });
+});

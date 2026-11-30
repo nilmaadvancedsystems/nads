@@ -14,11 +14,17 @@ type DeQuem = 'cliente' | 'robo' | 'nota';
 interface MensagemSimulada { chave: string; de: DeQuem; tipo: r.TipoDaSaida | 'cliente'; texto: string }
 const QUEM: Record<DeQuem, string> = { cliente: 'Cliente', robo: 'Robô', nota: 'O que aconteceria' };
 
-/** O texto em pedaços com o negrito (*assim*) e o itálico (_assim_) do WhatsApp, como o cliente vê. */
-export function pedacosDoWhatsapp(texto: string): { texto: string; estilo: '' | 'negrito' | 'italico' }[] {
-  return texto.split(/(\*[^*\n]+\*|_[^_\n]+_)/).filter(Boolean).map(p => (
-    /^\*[^*\n]+\*$/.test(p) ? { texto: p.slice(1, -1), estilo: 'negrito' as const }
-      : /^_[^_\n]+_$/.test(p) ? { texto: p.slice(1, -1), estilo: 'italico' as const } : { texto: p, estilo: '' as const }));
+/** Um pedaço do texto com o jeito do WhatsApp: negrito (*assim*), itálico (_assim_) ou os dois, um dentro do outro. */
+export interface PedacoDoWhatsapp { texto: string; negrito: boolean; italico: boolean }
+
+/** O texto em pedaços como o cliente vê no WhatsApp (o itálico de fora e o negrito de dentro, ou o contrário). */
+export function pedacosDoWhatsapp(texto: string, jeito: { negrito: boolean; italico: boolean } = { negrito: false, italico: false }): PedacoDoWhatsapp[] {
+  const marca = /(\*[^*\n]+\*|_[^_\n]+_)/;
+  return texto.split(marca).filter(Boolean).flatMap(p => {
+    if (/^\*[^*\n]+\*$/.test(p) && !jeito.negrito) return pedacosDoWhatsapp(p.slice(1, -1), { ...jeito, negrito: true });
+    if (/^_[^_\n]+_$/.test(p) && !jeito.italico) return pedacosDoWhatsapp(p.slice(1, -1), { ...jeito, italico: true });
+    return [{ texto: p, ...jeito }];
+  });
 }
 
 export function useSimulador(por: string) {
@@ -67,7 +73,7 @@ export function useSimulador(por: string) {
     empresaTexto: cliente ? 'O robô responde como se fosse um cliente de ' + cliente.codigo + ' ' + cliente.nome + '.'
       : codigo ? 'Código ' + codigo + (clientes.length ? ': não está na lista dos clientes ativos.' : '.') : 'Escolha o cliente para começar.',
     comecou: mensagens.length > 0,
-    mensagens: mensagens.map(m => ({ chave: m.chave, classe: m.de === 'nota' ? 'robo cr-sim-nota' : m.de, quem: QUEM[m.de], tipo: m.tipo, pedacos: m.de === 'cliente' ? [{ texto: m.texto, estilo: '' as const }] : pedacosDoWhatsapp(m.texto) })),
+    mensagens: mensagens.map(m => ({ chave: m.chave, classe: m.de === 'nota' ? 'robo cr-sim-nota' : m.de, quem: QUEM[m.de], tipo: m.tipo, pedacos: m.de === 'cliente' ? [{ texto: m.texto, negrito: false, italico: false }] : pedacosDoWhatsapp(m.texto) })),
     avisos,
     texto,
     escrever: (v: string) => setTexto(v.slice(0, r.MAX_TEXTO_DA_SIMULACAO)),
