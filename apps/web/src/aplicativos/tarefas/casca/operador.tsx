@@ -3,6 +3,7 @@
 // pessoa escolhe o nome na lista da equipe (fica no navegador).
 import { usuarios } from '@nads/core';
 import { createContext, useContext, useState, type ReactNode } from 'react';
+import { useImitacao } from '../../../comum/imitacao';
 
 const CHAVE = 'nads-tarefas-operador';
 
@@ -12,17 +13,15 @@ export interface Operador { nome: string; email?: string; departamento: usuarios
   /** tem o papel Financeiro, dado pelo Diretor (09/11/2026) */
   financeiro?: boolean }
 
-/** A pessoa da conta do Entregas como operador (null = a conta não diz o departamento). */
+/** A pessoa da conta do Entregas como operador (null = a conta não diz o departamento; a regra é a do core). */
 export function operadorDaConta(u: usuarios.Usuario): Operador | null {
-  const departamento = usuarios.departamentoDaConta(u);
-  if (!departamento) return null;
-  return { nome: u.nome, email: u.email, departamento, nivel: u.nivel, admin: u.papeis.includes('admin'), desenvolvedor: u.papeis.includes('desenvolvedor') && u.nivel !== 'dono', financeiro: u.papeis.includes('financeiro') };
+  return usuarios.perfilDeOperador(u);
 }
 
 function daEquipe(nome: string | null): Operador | null {
   const u = usuarios.EQUIPE_EXEMPLO.find(x => x.nome === nome);
   if (!u || !u.departamento || !u.nivel) return null;
-  return { nome: u.nome, departamento: u.departamento, nivel: u.nivel, admin: u.papeis.includes('admin'),
+  return { nome: u.nome, email: u.email, departamento: u.departamento, nivel: u.nivel, admin: u.papeis.includes('admin'),
     // nos exemplos (no computador de quem desenvolve, sem o banco), o modo fica livre
     desenvolvedor: true };
 }
@@ -31,8 +30,12 @@ function ler(): Operador | null {
   try { return daEquipe(localStorage.getItem(CHAVE)); } catch { return null; }
 }
 
-/** comLogin: quem está é a conta do Entregas, e "escolher(null)" é sair da conta. */
-const Ctx = createContext<{ operador: Operador | null; escolher: (nome: string | null) => void; comLogin: boolean } | null>(null);
+/**
+ * comLogin: quem está é a conta do Entregas, e "escolher(null)" é sair da conta. `eu` é sempre quem entrou; `operador` é quem a
+ * tela está sendo: o mesmo, ou a pessoa imitada no "Imitar…" do modo teste (30/11/2026; só o admin ou o dono imitam, e enquanto
+ * imita nada grava: comum/imitacao.ts).
+ */
+const Ctx = createContext<{ operador: Operador | null; eu: Operador | null; imitando: boolean; escolher: (nome: string | null) => void; comLogin: boolean } | null>(null);
 
 export function OperadorProvider({ children, daConta }: { children: ReactNode; daConta?: { operador: Operador; sair: () => void } }) {
   const [escolhido, setEscolhido] = useState<Operador | null>(ler);
@@ -41,8 +44,11 @@ export function OperadorProvider({ children, daConta }: { children: ReactNode; d
     try { if (nome) localStorage.setItem(CHAVE, nome); else localStorage.removeItem(CHAVE); } catch { /* vale só agora */ }
     setEscolhido(daEquipe(nome));
   }
-  const operador = daConta ? daConta.operador : escolhido;
-  return <Ctx.Provider value={{ operador, escolher, comLogin: !!daConta }}>{children}</Ctx.Provider>;
+  const eu = daConta ? daConta.operador : escolhido;
+  const imitacao = useImitacao();
+  const imitando = !!imitacao && usuarios.podeImitar(eu);
+  const operador = imitando ? imitacao!.perfil : eu;
+  return <Ctx.Provider value={{ operador, eu, imitando, escolher, comLogin: !!daConta }}>{children}</Ctx.Provider>;
 }
 
 export function useOperador() {

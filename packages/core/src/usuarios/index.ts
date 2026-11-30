@@ -10,4 +10,5 @@ export * from './regras/liberacao';
 export * from './regras/presenca';
 export * from './regras/exclusao';
 export * from './regras/registro';
+export * from './regras/imitar';
 export { EQUIPE_EXEMPLO } from './__exemplos__/equipe';

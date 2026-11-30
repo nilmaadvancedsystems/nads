@@ -19,7 +19,7 @@ import { aplicarSimulacao, useSaudacaoSimulada } from '../telas/inicio/saudacaoS
 export function useCascaTarefas(app: IdAplicacao, pagina: string) {
   const navegar = useNavigate();
   const { search } = useLocation();
-  const { escolher, comLogin } = useOperador();
+  const { escolher, comLogin, eu } = useOperador();
   const op = useOperador().operador as Operador;
   // as páginas que a pessoa vê
   const a = aplicacoesDe(op).find(x => x.id === app) ?? aplicacao(app);
@@ -39,8 +39,11 @@ export function useCascaTarefas(app: IdAplicacao, pagina: string) {
   const [dev, setDev] = useModoDesenvolvedor();
   // só para quem tem o papel Desenvolvedor (Vitor, 06/11/2026: "apenas para quem tá desenvolvendo"): quem não tem e
   // estava com o modo ligado neste navegador volta ao normal (desligar recarrega a página)
+  // imitando alguém da equipe (30/11/2026), o avatar é o dela (sem o interruptor, se ela não é desenvolvedora), mas quem decide
+  // desligar o modo é quem entrou: senão, imitar alguém sem o papel desligaria o modo (e a barra do teste) na hora
   const podeDev = op.desenvolvedor;
-  useEffect(() => { if (dev && !podeDev) setDev(false); }, [dev, podeDev, setDev]);
+  const euPossoDev = !!eu?.desenvolvedor;
+  useEffect(() => { if (dev && !euPossoDev) setDev(false); }, [dev, euPossoDev, setDev]);
   const { aviso } = useRetorno();
   // o Início novo (só no modo desenvolvedor): a saudação no lugar do título "Início" (Vitor, 13/11/2026: "Olá, Vitor. deixa no
   // lugar do inicio"; "Fica variando, as frases"), a mesma frase dentro do turno; e as abas no alto ("Menu superior abaixo do

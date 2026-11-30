@@ -7,9 +7,12 @@
 // O lote é M + o número com 6 algarismos (sci.loteDaSequencia): M000001, M000002…
 import { sci } from '@nads/core';
 import { getAuth } from 'firebase/auth';
-import { doc, runTransaction } from 'firebase/firestore';
+import { doc, runTransaction as runTransactionBruto } from 'firebase/firestore';
 import { abrirBancoDoEntregas } from './conexaoEntregas.firestore';
 import { appDoEntregas } from './driveDasFerramentas.firestore';
+import { travarPedido } from '../../../comum/disjuntorDeGravacao';
+// o "Imitar…" do modo teste (30/11/2026): esta gravação passava por fora da trava; enquanto imita, nada grava (travaDoModoDev.ts)
+const runTransaction = travarPedido(runTransactionBruto) as typeof runTransactionBruto;
 
 export interface PedidoDeLote {
   codigo: number;
