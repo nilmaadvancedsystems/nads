@@ -236,20 +236,24 @@ async function dispararLote(db, ref, lote, deps) {
       const ec = await EC.decisaoDoDp(db, codigo, competencia);
       let para = [];
       let nome = '';
+      let soWhatsapp = false;
       if (ec.semEmail) {
         nome = EC.nomeDoAtivo(ativos, codigo);
         if (!nome) throw new Error('o cliente ' + codigo + ' não está no cadastro (ou está inativo)');
       } else {
-        const d = await dp.destinatarios(db, codigo, ativos);
-        para = d.para;
-        nome = String(d.cliente.nome || '').trim();
+        // sem e-mail no cadastro (30/11/2026, "Só pelo WhatsApp"): com a chave documentosDp, os PDFs vão só pelo WhatsApp
+        const d = await dp.destinatarios(db, codigo, ativos).catch(err => {
+          if (/não tem e-mail/.test(err.message) && require('./whatsapp').chavesDoWhatsapp().documentosDp) return null;
+          throw err;
+        });
+        if (d) { para = d.para; nome = String(d.cliente.nome || '').trim(); } else { soWhatsapp = true; nome = EC.nomeDoAtivo(ativos, codigo) || ''; }
       }
       const anexos = [];
       for (const i of itens) anexos.push({ nome: i.vai.nome, mime: dp.mimeDe(i.vai.nome), buffer: await bufferDoArquivo(i.ref, i), tipo: i.vai.tipo, tributo: i.vai.tributo, pasta: (i.vai.destino || []).join('/'), valor: i.vai.valor, vencimento: ((i.leitura || {}).vencimento) || '' });
-      if (!ec.semEmail && anexos.reduce((s, a) => s + a.buffer.length, 0) > dp.MAX_BYTES) throw new Error('os arquivos do cliente passam de 18 MB juntos');
+      if (!ec.semEmail && !soWhatsapp && anexos.reduce((s, a) => s + a.buffer.length, 0) > dp.MAX_BYTES) throw new Error('os arquivos do cliente passam de 18 MB juntos');
       let gmailId = '';
       let assunto = '';
-      if (!ec.semEmail) {
+      if (!ec.semEmail && !soWhatsapp) {
         const cfg = deps.config ? await deps.config().catch(() => ({})) : {};
         ({ gmailId, assunto } = await dp.mandarEmailDoDp(db, { comp: competencia, nome, para, anexos }, { enviar: deps.enviar, caixa: deps.caixa, assinatura: cfg.assinatura || 'Nilma Contabilidade' }));
       }
@@ -258,7 +262,7 @@ async function dispararLote(db, ref, lote, deps) {
       const registro = await db.collection('solicitacoesEmail').add({
         tipo: 'envioDp', origem: 'lote', lote: ref.id, status: 'enviado', competencia, codigo: String(codigo), empresa: nome, arquivos: [],
         para, enviados: anexos.map(a => a.nome), assunto, gmailId, enviadoEm: agora, criadoEm: agora,
-        criadoPor: lote.disparadoPor || '', criadoPorUid: lote.disparadoPorUid || '', ...(ec.semEmail ? { via: 'econtador' } : {}),
+        criadoPor: lote.disparadoPor || '', criadoPorUid: lote.disparadoPorUid || '', ...(ec.semEmail ? { via: 'econtador' } : soWhatsapp ? { via: 'whatsapp' } : {}),
       });
       // e no Drive, na pasta do cliente (sem sobrescrever: o mesmo arquivo de novo não duplica), com o nome limpo sem o
       // cliente (06/11/2026, Vitor: "Quero que o robô renomeie o arquivos quando subir também"): "Folha de pagamento 10-2026.pdf"
@@ -275,7 +279,11 @@ async function dispararLote(db, ref, lote, deps) {
       Object.assign(resultado, { status: 'enviado', para, enviadoEm: agora, salvos });
       if (ec.semEmail) resultado.via = 'econtador';
       // os PDFs pelo WhatsApp (30/11/2026, chave documentosDp): depois do e-mail, os que foram salvos no Drive; nunca derruba
-      resultado.whatsapp = await dp.avisarDpPeloWhatsapp(db, { codigo, competencia, empresa: nome, clienteId: dp.idDoAtivo(ativos, codigo), arquivos: salvos.filter(x => x.id).map(x => ({ id: x.id, nome: x.nome })), criadoPor: lote.disparadoPor, criadoPorUid: lote.disparadoPorUid, origem: 'lote-dp' });
+      resultado.whatsapp = await dp.avisarDpPeloWhatsapp(db, { codigo, competencia, empresa: nome, clienteId: dp.idDoAtivo(ativos, codigo), arquivos: salvos.filter(x => x.id).map(x => ({ id: x.id, nome: x.nome })), criadoPor: lote.disparadoPor, criadoPorUid: lote.disparadoPorUid, origem: 'lote-dp', semEmail: soWhatsapp });
+      if (soWhatsapp) {
+        resultado.via = 'whatsapp';
+        if (!resultado.whatsapp.pedidos) Object.assign(resultado, { status: 'erro', erro: 'sem e-mail no cadastro e não foi pelo WhatsApp: ' + (resultado.whatsapp.semEnvio || resultado.whatsapp.erro || 'sem motivo') });
+      }
       if (ec.pasta) {
         const arquivos = salvos.map((s, k) => ({ driveId: s.id || '', nome: s.nome, tipo: itens[k].vai.tipo, tributo: itens[k].vai.tributo, pasta: (itens[k].vai.destino || []).join('/') }));
         resultado.econtadorSaida = await EC.anotarSaida(db, { origem: 'lote-dp', codigo, competencia, empresa: nome, registro: registro.id, arquivos })

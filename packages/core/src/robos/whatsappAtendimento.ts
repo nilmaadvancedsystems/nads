@@ -239,7 +239,7 @@ const dataBr = (iso: string) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(8, 1
  * enquanto, vai enviar o arquivo bruto com uma mensagem tipo 'aqui está os seus recibos'"): a legenda do primeiro PDF; os
  * outros vão com o nome (legendaDoArquivoDoDp).
  */
-export function mensagemDoDp(d: { cliente: string; competencia: string; quantos: number; sal?: string }, atende: boolean): string {
+export function mensagemDoDp(d: { cliente: string; competencia: string; quantos: number; sal?: string; semEmail?: boolean }, atende: boolean): string {
   const mes = mesPorExtenso(d.competencia) || 'do mês';
   const sem = 'dp|' + d.cliente + '|' + d.competencia + (d.sal || '');
   const quantos = d.quantos > 1 ? ' (' + d.quantos + ' arquivos)' : '';
@@ -266,7 +266,8 @@ export function mensagemDoDp(d: { cliente: string; competencia: string; quantos:
       'Você recebe uma cópia por e-mail também.',
       'Mandamos também para o seu e-mail, para guardar.',
     ]);
-  return aberturaCom(d.cliente, sem) + ' ' + meio + '\n\n' + email + '\n\n' + rodapeDasMensagens(atende, sem);
+  // sem e-mail no cadastro (30/11/2026), vai só pelo WhatsApp: sem a frase do e-mail
+  return aberturaCom(d.cliente, sem) + ' ' + meio + '\n\n' + (d.semEmail ? '' : email + '\n\n') + rodapeDasMensagens(atende, sem);
 }
 
 /** A legenda dos outros PDFs do DP: o nome, sem a extensão. */

@@ -621,7 +621,7 @@ function mensagemDoDp(d, atende) {
 		"Você recebe uma cópia por e-mail também.",
 		"Mandamos também para o seu e-mail, para guardar."
 	]);
-	return aberturaCom(d.cliente, sem) + " " + meio + "\n\n" + email + "\n\n" + rodapeDasMensagens(atende, sem);
+	return aberturaCom(d.cliente, sem) + " " + meio + "\n\n" + (d.semEmail ? "" : email + "\n\n") + rodapeDasMensagens(atende, sem);
 }
 function legendaDoArquivoDoDp(nome, cliente = "", sal = "") {
 	const n = String(nome || "").replace(/\.[a-z0-9]{2,5}$/i, "").trim() || "Documento do DP";

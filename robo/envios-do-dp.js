@@ -198,7 +198,7 @@ async function avisarDpPeloWhatsapp(db, d) {
     for (let k = 0; k < pdfs.length; k++) {
       const r = await Z.pedirPeloWhatsapp(db, 'documentosDp', {
         clienteId: d.clienteId, cliente: d.empresa,
-        mensagem: (atende, sal) => (k === 0 ? W.mensagemDoDp({ cliente: d.empresa, competencia: d.competencia, quantos: pdfs.length, sal }, atende) : W.legendaDoArquivoDoDp(pdfs[k].nome, d.empresa, sal)),
+        mensagem: (atende, sal) => (k === 0 ? W.mensagemDoDp({ cliente: d.empresa, competencia: d.competencia, quantos: pdfs.length, sal, semEmail: !!d.semEmail }, atende) : W.legendaDoArquivoDoDp(pdfs[k].nome, d.empresa, sal)),
         extra: { origem: d.origem || 'envio-dp', codigo: String(d.codigo), competencia: d.competencia, arquivoDrive: { id: String(pdfs[k].id), nome: String(pdfs[k].nome) }, esperarNoFreio: true, ordem: k },
         criadoPor: d.criadoPor || 'robô', criadoPorUid: d.criadoPorUid || '',
       });
@@ -250,6 +250,21 @@ async function atenderEnvioDp(p, ctx) {
     return {
       status: 'enviado', via: 'econtador', enviadoEm: new Date().toISOString(), gmailId: '', para: [], assunto: '', econtadorSaida,
       enviados: vao.map(a => a.n), resumo: vao.length + ' arquivo(s) para a pasta do eContador' + (whatsapp.pedidos ? ' e ' + whatsapp.pedidos.length + ' PDF(s) na fila do WhatsApp' : ''), whatsapp,
+    };
+  }
+  // sem e-mail no cadastro (30/11/2026, "Só pelo WhatsApp"): com a chave documentosDp ligada, os PDFs vão só pelo WhatsApp
+  const semEmail = await destinatarios(db, codigo, ativos).then(() => false, err => {
+    if (/não tem e-mail/.test(err.message) && require('./whatsapp').chavesDoWhatsapp().documentosDp) return true;
+    throw err;
+  });
+  if (semEmail) {
+    const empresa = EC.nomeDoAtivo(ativos, codigo) || String(p.empresa || '');
+    const whatsapp = await avisarDpPeloWhatsapp(db, { codigo, competencia: comp, empresa, clienteId: idDoAtivo(ativos, codigo), arquivos: vao.map(a => ({ id: a.i, nome: a.n })), criadoPor: p.criadoPor, criadoPorUid: p.criadoPorUid, semEmail: true });
+    if (!whatsapp.pedidos) throw new Error('o cliente não tem e-mail no cadastro e não foi pelo WhatsApp: ' + (whatsapp.semEnvio || whatsapp.erro || 'sem motivo'));
+    ctx.log('DP: documentos de', comp, 'de', codigo, empresa, 'só pelo WhatsApp (sem e-mail no cadastro; ' + whatsapp.pedidos.length + ' PDF(s) na fila)');
+    return {
+      status: 'enviado', via: 'whatsapp', enviadoEm: new Date().toISOString(), gmailId: '', para: [], assunto: '', whatsapp,
+      enviados: vao.filter(a => /\.pdf$/i.test(a.n)).map(a => a.n), resumo: whatsapp.pedidos.length + ' PDF(s) só pelo WhatsApp (sem e-mail no cadastro)',
     };
   }
   const total = vao.reduce((s, a) => s + (a.s || 0), 0);

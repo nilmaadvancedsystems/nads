@@ -896,6 +896,7 @@ describe('os documentos do DP pelo WhatsApp (30/11/2026)', () => {
     expect(mensagemDoDp({ cliente: 'X', competencia: '2026-10', quantos: 1 }, false)).not.toContain('arquivos)');
     expect(legendaDoArquivoDoDp('Folha de pagamento 10-2026.pdf')).toContain('Folha de pagamento 10-2026');
     expect(legendaDoArquivoDoDp('Folha de pagamento 10-2026.pdf')).not.toContain('.pdf');
+    expect(mensagemDoDp({ cliente: 'X', competencia: '2026-10', quantos: 1, semEmail: true }, true)).not.toMatch(/e-mail/);
     expect(GRUPOS_DAS_CHAVES[1].chaves).toContain('documentosDp');
   });
 });

@@ -86,6 +86,8 @@ export function useEnviosDoDp() {
   const emailsDe = new Map(clientesDoEntregas.lista.map(c => [c.codigo, [...new Set([c.email, ...c.emails].filter(Boolean))]]));
   const porNome = new Map(execucoes.map(e => [e.empresa, e]));
 
+  // o WhatsApp do DP (a chave documentosDp): ligado, o cliente sem e-mail vai só por ele (30/11/2026, "Só pelo WhatsApp")
+  const whatsapp = repo.whatsappDoDp();
   const comTirados = doDp.clientes
     // os clientes com alguma obrigação do DP no mês (os mesmos das Obrigações)
     .filter(c => c.obrigacoes.length > 0)
@@ -113,11 +115,12 @@ export function useEnviosDoDp() {
       const escolhidos = desmarcados ? arquivos.filter(a => !desmarcados.has(a.id)) : arquivos;
       return {
         codigo: c.codigo, nome: c.nomeNaTela, responsavel: nomeDe(c.responsavel), arquivos, arquivosFora, tirado: !!tirado?.tudo, escolhidos, emails, origemDoEmail, emailDoCadastro: doCadastro, emailsDoEntregas: doEntregas, envio, jaEnviados,
-        situacao: situacaoDoEnvio(envio, arquivos.length, emails.length, jaEnviados.completo), ex: porNome.get(c.nomeNaTela) || null,
+        situacao: situacaoDoEnvio(envio, arquivos.length, emails.length || (whatsapp.ligado ? 1 : 0), jaEnviados.completo), ex: porNome.get(c.nomeNaTela) || null,
+        soWhatsapp: !emails.length && whatsapp.ligado,
       };
     })
     // marcar para o lote: tem arquivo e e-mail e não está com o robô
-    .map(l => ({ ...l, podeMarcar: l.arquivos.length > 0 && l.emails.length > 0 && l.situacao !== 'fila' && l.situacao !== 'enviando' }))
+    .map(l => ({ ...l, podeMarcar: l.arquivos.length > 0 && (l.emails.length > 0 || l.soWhatsapp) && l.situacao !== 'fila' && l.situacao !== 'enviando' }))
     .sort((a, b) => a.codigo - b.codigo);
   type Linha = (typeof comTirados)[number];
   // o cliente tirado sai da lista (e do lote, do progresso e da contagem); fica no cartão Fora da lista, para pôr de volta
@@ -134,7 +137,6 @@ export function useEnviosDoDp() {
   const naFila = todas.filter(l => l.situacao === 'fila').sort((a, b) => (a.envio?.criadoEm || '').localeCompare(b.envio?.criadoEm || ''));
   const comArquivos = doResponsavel.filter(l => l.arquivos.length > 0).length;
   const modelo = repo.modelo();
-  const whatsapp = repo.whatsappDoDp();
 
   // O envio feito marca a Entrega do mês (quem pediu, quando o robô mandou), quando todos os arquivos do mês já foram. Só
   // uma vez: quem desfez a Entrega depois do envio decide (a etapa mexida ou desfeita depois do envio fica como está; o
@@ -158,7 +160,7 @@ export function useEnviosDoDp() {
     if (!arquivos.length) return;
     await repo.enviar({ codigo: l.codigo, empresa: l.nome, competencia, arquivos: arquivos.map(a => a.id) });
   }
-  const podeEnviar = (l: Linha) => l.emails.length > 0 && l.situacao !== 'fila' && l.situacao !== 'enviando';
+  const podeEnviar = (l: Linha) => (l.emails.length > 0 || l.soWhatsapp) && l.situacao !== 'fila' && l.situacao !== 'enviando';
   /** um lote (os prontos ou os marcados), depois de confirmar: são e-mails para muitos clientes de uma vez */
   async function enviarLote(lote: readonly Linha[], depois?: () => void) {
     if (enviandoTodos || !lote.length) return;
