@@ -181,7 +181,7 @@ const ativosDe = lista => ({ size: lista.length, forEach: fn => lista.forEach((c
     const mandados = [];
     let vagas = 1;
     const deps = {
-      clientesAtivos: async () => ativos, pdf: Buffer.from('%PDF-1.4'), agora: () => Date.parse('2026-11-30T12:00:00Z'),
+      clientesAtivos: async () => ativos, pdf: Buffer.from('%PDF-1.4'), agora: () => Date.parse('2026-11-30T12:00:00Z'), checklistLiberado: true,
       envio: async () => ({ de: 'fiscal@x.com', assinatura: 'Nilma', podeMais: () => vagas > 0, enviar: async d => { vagas--; mandados.push(d.para); return 'g' + mandados.length; } }),
     };
     const ja = new Set();
