@@ -73,19 +73,15 @@ export function useJanelaDoDecimoDoDp(fechar: () => void) {
     async porNaRota() {
       if (gravando || !vao.length) return;
       setGravando(true);
-      let foram = 0, noAparelho = 0;
-      const falharam: string[] = [];
-      for (const l of vao) {
-        try {
-          const { resultado } = await repo.registrar(entregas.entregaDoDp(l.cliente as entregas.ClienteDaRota, documento), []);
-          foram++;
-          if (resultado === 'aparelho') noAparelho++;
-        } catch { falharam.push(l.nome); }
-      }
-      setGravando(false);
-      if (foram) retorno.aviso({ tom: 'ok', titulo: foram + (foram === 1 ? ' empresa foi' : ' empresas foram') + ' para a rota com ' + (escolhido === 'folha' ? 'a folha.' : 'o 13º.') + (noAparelho ? ' ' + noAparelho + ' ficaram no aparelho e sobem quando voltar o sinal.' : '') });
-      if (falharam.length) retorno.aviso({ tom: 'erro', titulo: 'Não consegui pôr na rota: ' + falharam.join(', ') + '.' });
-      if (!falharam.length) fechar();
+      // todas num lote só (30/11/2026: 19 paradas recusadas pelo disjuntor, "60 gravações em 1 min", quando eram uma a uma)
+      try {
+        const { resultado } = await repo.registrarVarias(vao.map(l => entregas.entregaDoDp(l.cliente as entregas.ClienteDaRota, documento)));
+        const foram = vao.length;
+        retorno.aviso({ tom: 'ok', titulo: foram + (foram === 1 ? ' empresa foi' : ' empresas foram') + ' para a rota com ' + (escolhido === 'folha' ? 'a folha.' : 'o 13º.') + (resultado === 'aparelho' ? ' Ficaram no aparelho e sobem quando voltar o sinal.' : '') });
+        fechar();
+      } catch (e) {
+        retorno.aviso({ tom: 'erro', titulo: 'Não consegui pôr na rota: ' + (e instanceof Error ? e.message : String(e)) });
+      } finally { setGravando(false); }
     },
   };
 }

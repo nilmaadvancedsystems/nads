@@ -8,7 +8,11 @@ export function FaixaDasGravacoes() {
   return (
     <>
       {vm.conexao && <Alerta naLinha titulo={vm.conexao.titulo} texto={vm.conexao.texto} />}
-      {vm.perdidas && <Alerta naLinha titulo="Uma gravação não subiu" texto={vm.perdidas} onFechar={vm.limpar} />}
+      {vm.perdidas && (
+        <Alerta naLinha titulo="Uma gravação não subiu" texto={vm.perdidas} onFechar={vm.limpar}>
+          <button type="button" className="btn btn-outline" onClick={vm.limpar}>Entendi, limpar aviso</button>
+        </Alerta>
+      )}
     </>
   );
 }

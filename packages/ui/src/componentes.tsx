@@ -38,7 +38,8 @@ function faixaDosAlertas(): HTMLElement {
  * A pergunta (pergunta, ou o título que acaba em "?") não some nem tem ×: fica até a pessoa responder (Vitor, 08/10/2026).
  */
 export function Alerta(p: { titulo: string; texto?: ReactNode; tom?: 'ok'; /** no lugar do ícone do tom (na linha) */ icone?: NomeIcone; children?: ReactNode; onFechar?: () => void; naLinha?: boolean; pergunta?: boolean; className?: string }) {
-  if (p.naLinha) return <CaixaDoAlerta {...p} />;
+  // o X do aviso na linha (30/11/2026: "não tem um botão de limpar"): a caixa recebe o fechar com o nome dela
+  if (p.naLinha) return <CaixaDoAlerta {...p} fechar={p.onFechar} />;
   return <AlertaNoTopo key={p.titulo + '|' + (typeof p.texto === 'string' || typeof p.texto === 'number' ? p.texto : '')} {...p} />;
 }
 

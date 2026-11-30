@@ -90,6 +90,11 @@ export interface RepoEntregasDeDocumentos {
   // ---- gravações ----
   /** põe na rota (ou no link); devolve o id e se ficou só no aparelho */
   registrar(n: tipos.EntregaNova, guias: readonly GuiaParaAnexar[]): Promise<{ id: string; resultado: ResultadoDaGravacao }>;
+  /**
+   * põe várias de uma vez na rota, sem foto nem guia (o "Folha e 13º do DP", 30/11/2026): um lote no banco por até 400, para
+   * as dezenas de paradas não baterem no disjuntor de gravação (60 entregas novas por minuto, por aba)
+   */
+  registrarVarias(lista: readonly tipos.EntregaNova[]): Promise<{ ids: string[]; resultado: ResultadoDaGravacao }>;
   confirmar(e: tipos.Entrega, c: tipos.Confirmacao, avaliacao: tipos.AvaliacaoDoLocal): Promise<ResultadoDaGravacao>;
   confirmarJuntas(lista: readonly tipos.Entrega[], c: tipos.ConfirmacaoEmLote, avaliacao: tipos.AvaliacaoDoLocal): Promise<ResultadoDaGravacao>;
   /** a confirmação recusada: outra pessoa confirmou ou tirou a parada um instante antes? (o texto, ou '' se não) */
@@ -284,8 +289,13 @@ export function criarEntregasDeDocumentosMemoria(): RepoEntregasDeDocumentos {
       return comps.filter(c => c < comp(0)).flatMap((c, i) => ['c1', 'c2', 'c3', 'c4', 'c5']
         .filter(id => !(id === 'c4' && i % 3 === 1)).map(id => ({ clienteId: id, competencia: c, extrato: id !== 'c3', semMovimento: id === 'c3' })));
     },
+    async registrarVarias(l) {
+      const ids: string[] = [];
+      for (const n of l) ids.push((await this.registrar(n, [])).id);
+      return { ids, resultado: 'servidor' };
+    },
     async registrar(n) {
-      const id = 'ex-' + Date.now();
+      const id = 'ex-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
       lista = [...lista, entregas.entregaDoDocumento(id, entregas.dadosDaEntregaNova(n, quem, agora()))];
       if (n.foto) comprovantes.set(id, { assinatura: '', foto: n.foto });
       if (n.para.tipo === 'cliente' && n.zona && n.modo === 'rota') mudarCliente(n.para.cliente.id, { zona: n.zona, entrega: true });

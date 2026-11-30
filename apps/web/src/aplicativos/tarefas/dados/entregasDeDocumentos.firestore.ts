@@ -528,6 +528,28 @@ export function criarEntregasDeDocumentosFirestore(pessoa: () => { nome: string;
       const resultado = await naoTrava(gravacao, 'a entrega de ' + (String(dados.clienteNome) || 'um cliente'));
       return { id: ref.id, resultado };
     },
+    async registrarVarias(lista) {
+      const q = precisaDeQuem();
+      const ids: string[] = [];
+      const gravacoes: Promise<void>[] = [];
+      // um lote por até 400 (o teto do Firestore é 500): o disjuntor conta o lote uma vez, e não uma por parada
+      for (let i = 0; i < lista.length; i += 400) {
+        const lote = writeBatch(db);
+        const clientes: (string | null)[] = [];
+        for (const n of lista.slice(i, i + 400)) {
+          const ref = doc(collection(db, 'entregas'));
+          lote.set(ref, entregas.dadosDaEntregaNova(n, q, agora()));
+          ids.push(ref.id);
+          const clienteId = n.para.tipo === 'cliente' ? n.para.cliente.id : null;
+          clientes.push(clienteId);
+          linkMudou(clienteId);
+          marcarClienteDeEntrega(clienteId);
+        }
+        gravacoes.push(lote.commit().then(() => { for (const c of clientes) linkMudou(c); }));
+      }
+      const resultado = await naoTrava(Promise.all(gravacoes), lista.length + (lista.length === 1 ? ' parada' : ' paradas') + ' da rota');
+      return { ids, resultado };
+    },
     async confirmar(e, c, avaliacao) {
       const q = precisaDeQuem();
       const quando = agora();
