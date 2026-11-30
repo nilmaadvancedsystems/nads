@@ -57,6 +57,12 @@ export interface RepoEnviosDp {
   /** o modelo do e-mail como está no banco (vazio = o padrão) */
   modelo(): { carregado: boolean } & ModeloDoEnvio;
   gravarModelo(m: ModeloDoEnvio): Promise<void>;
+  /**
+   * o aviso pelo WhatsApp depois do e-mail (30/11/2026, "quero no dp a opcao de enviar no whatsapp"): a chave documentosDp
+   * de config/whatsapp (a equipe lê; só o admin grava, a mesma de Central dos robôs › Ajustes › WhatsApp)
+   */
+  whatsappDoDp(): { carregado: boolean; ligado: boolean };
+  ligarWhatsappDoDp(ligado: boolean): Promise<void>;
   /** os documentos do DP do mês, por código do cliente (o que o robô achou nas pastas) */
   arquivos(competencia: string): { carregados: boolean; porCodigo: ReadonlyMap<string, readonly ArquivoDoDp[]> };
   /**
@@ -114,10 +120,13 @@ export function criarEnviosDpMemoria(): RepoEnviosDp {
     }
     return listas.get(competencia)!;
   }
+  let whatsappLigado = false;
   return {
     exemplos: true,
     modelo: () => ({ carregado: true, ...modelo }),
     async gravarModelo(m) { modelo = { ...m }; mudou(); },
+    whatsappDoDp: () => ({ carregado: true, ligado: whatsappLigado }),
+    async ligarWhatsappDoDp(v) { whatsappLigado = v; mudou(); },
     arquivos: competencia => ({ carregados: true, porCodigo: listaDe(competencia) }),
     envios: competencia => {
       const todosPorCodigo = new Map<string, EnvioDoDp[]>();

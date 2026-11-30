@@ -179,6 +179,36 @@ const MIME = { pdf: 'application/pdf', xlsx: 'application/vnd.openxmlformats-off
 
 // ctx: { db, getDrive, enviar(dados), clientesAtivos(), assinatura, caixa, log, pedidoId (o solicitacoesEmail/{id}, para a
 // pasta do eContador marcar nele) }. Devolve o que vai no pedido.
+/**
+ * O aviso pelo WhatsApp depois do envio do DP (30/11/2026, chave documentosDp de config/whatsapp; desligada, nada): o link
+ * da Área do Cliente (a parte Pessoal), pela fila do WhatsApp (a trava e o freio de sempre), uma mensagem por cliente. Nunca
+ * derruba o envio: devolve { pedido, para } | { semEnvio } | { erro }. Também o lote do DP (lote-dp.js).
+ */
+async function avisarDpPeloWhatsapp(db, d) {
+  try {
+    const Z = require('./whatsapp');
+    if (!Z.chavesDoWhatsapp().documentosDp) return { semEnvio: 'a chave Documentos do DP está desligada' };
+    const ponteiro = await db.collection('areasClientePorEmpresa').doc(String(d.codigo)).get();
+    const token = ponteiro.exists ? String(ponteiro.get('token') || '') : '';
+    if (!/^[0-9a-f]{40}$/.test(token)) return { semEnvio: 'a empresa não tem a Área do Cliente' };
+    const link = 'https://cliente.nilmacontabilidade.com/cliente/' + token + '/dp';
+    const W = require('./gerado/whatsapp');
+    const r = await Z.pedirPeloWhatsapp(db, 'documentosDp', {
+      clienteId: d.clienteId, cliente: d.empresa,
+      mensagem: atende => W.mensagemDoDp({ cliente: d.empresa, competencia: d.competencia, link, arquivos: d.arquivos }, atende),
+      extra: { origem: d.origem || 'envio-dp', codigo: String(d.codigo), competencia: d.competencia }, criadoPor: d.criadoPor || 'robô', criadoPorUid: d.criadoPorUid || '',
+    });
+    return r || { semEnvio: 'o WhatsApp não está ligado nesta máquina' };
+  } catch (err) { return { erro: String(err.message || err).slice(0, 200) }; }
+}
+
+/** O id do cliente do Entregas (ativo) pelo código (para o telefone do aviso pelo WhatsApp). */
+function idDoAtivo(ativos, codigo) {
+  let id = '';
+  ativos.forEach(d => { if (!id && String(d.data().codigoOrigem || '').trim() === String(codigo)) id = d.id; });
+  return id;
+}
+
 async function atenderEnvioDp(p, ctx) {
   const { db } = ctx;
   const quem = p.criadoPorUid ? ((await db.collection('usuarios').doc(String(p.criadoPorUid)).get()).data() || {}) : {};
@@ -207,9 +237,10 @@ async function atenderEnvioDp(p, ctx) {
     const econtadorSaida = await naFila(empresa);
     if (!econtadorSaida) throw new Error('nenhum PDF para a pasta do eContador (o UpDocs só lê PDF)');
     ctx.log('DP: documentos de', comp, 'de', codigo, empresa, 'na fila da pasta do eContador (' + vao.length + ' arquivo(s), sem e-mail)');
+    const whatsapp = await avisarDpPeloWhatsapp(db, { codigo, competencia: comp, empresa, clienteId: idDoAtivo(ativos, codigo), arquivos: vao.map(a => a.n), criadoPor: p.criadoPor, criadoPorUid: p.criadoPorUid });
     return {
       status: 'enviado', via: 'econtador', enviadoEm: new Date().toISOString(), gmailId: '', para: [], assunto: '', econtadorSaida,
-      enviados: vao.map(a => a.n), resumo: vao.length + ' arquivo(s) para a pasta do eContador',
+      enviados: vao.map(a => a.n), resumo: vao.length + ' arquivo(s) para a pasta do eContador' + (whatsapp.pedido ? ' e o aviso pelo WhatsApp' : ''), whatsapp,
     };
   }
   const total = vao.reduce((s, a) => s + (a.s || 0), 0);
@@ -228,10 +259,12 @@ async function atenderEnvioDp(p, ctx) {
   ctx.log('DP: documentos de', comp, 'enviados a', codigo, nome, '(' + anexos.length + ' arquivo(s), para ' + para.join(', ') + ')');
   // o e-mail já foi: a fila da pasta do eContador não vira erro do envio
   const econtadorSaida = ec.pasta ? await naFila(nome).catch(err => { ctx.log('DP: a fila do eContador de', codigo, 'deu erro:', err.message); return ''; }) : '';
+  // o aviso pelo WhatsApp (30/11/2026, chave documentosDp): depois do e-mail, nunca no lugar dele
+  const whatsapp = await avisarDpPeloWhatsapp(db, { codigo, competencia: comp, empresa: nome, clienteId: idDoAtivo(ativos, codigo), arquivos: anexos.map(a => a.nome), criadoPor: p.criadoPor, criadoPorUid: p.criadoPorUid });
   return {
     status: 'enviado', enviadoEm: new Date().toISOString(), gmailId, para, assunto,
-    enviados: anexos.map(a => a.nome), resumo: anexos.length + ' arquivo(s) para ' + para.join(', ') + (econtadorSaida ? ' e a pasta do eContador' : ''),
-    ...(econtadorSaida ? { econtadorSaida } : {}),
+    enviados: anexos.map(a => a.nome), resumo: anexos.length + ' arquivo(s) para ' + para.join(', ') + (econtadorSaida ? ' e a pasta do eContador' : '') + (whatsapp.pedido ? ' e o aviso pelo WhatsApp' : ''),
+    ...(econtadorSaida ? { econtadorSaida } : {}), whatsapp,
   };
 }
 
@@ -313,5 +346,5 @@ async function mandarEmailDoDp(db, { comp, nome, para, anexos }, ctx) {
 module.exports = {
   gravarArquivosDoDp, atenderEnvioDp, destinatarios, mandarEmailDoDp, mimeDe, MAX_BYTES,
   // puras, pro teste
-  competenciaDoDp, arquivosDoDpNaPasta, nomesNoEmail, documentoDoAnexo, escolhidos, doSetorDoDp, tirarOsDeFora, paraQuem, mesPorExtenso, mesesRecentes, mesAnterior, mensagemDoEnvio, MODELO_PADRAO, COLECAO,
+  competenciaDoDp, arquivosDoDpNaPasta, nomesNoEmail, documentoDoAnexo, escolhidos, doSetorDoDp, tirarOsDeFora, paraQuem, mesPorExtenso, mesesRecentes, mesAnterior, mensagemDoEnvio, MODELO_PADRAO, COLECAO, avisarDpPeloWhatsapp, idDoAtivo,
 };

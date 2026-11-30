@@ -401,6 +401,11 @@ def abrir_a_consulta(principal):
     # reaproveitada (o Contábil traz a mesma para a frente em vez de abrir outra; antes o robô esperava uma nova e desistia)
     pid = proc.pid_da_janela(principal)
     def nova():
+        # o Contábil sem o banco (30/11/2026, a 581: a "Falha na conexão com o banco de dados" vinha como a consulta nova e o erro
+        # saía "não achei a caixa da empresa"): diz o que é, sem mexer no aviso (fechar pode encerrar o Contábil)
+        for h in topo_do_fiscal():
+            if win32gui.GetClassName(h) == 'TfrmTelaFalhaConexaoBanco' and proc.pid_da_janela(h) == pid:
+                falhar('o Contábil está com a "Falha na conexão com o banco de dados" na tela: veja a conexão do Alterdata e peça de novo')
         for h in topo_do_fiscal():
             if h not in antes and h != principal and proc.pid_da_janela(h) == pid and win32gui.GetClassName(h).startswith('Tfrm') and 'aviso' not in win32gui.GetClassName(h).lower():
                 return h

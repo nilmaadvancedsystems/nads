@@ -75,6 +75,8 @@ export interface ChavesDoWhatsapp {
   tarefaDaEquipe: boolean;
   /** cobrar os documentos que faltam pelo WhatsApp, com um clique na Central (30/11/2026; nunca sozinho) */
   cobranca: boolean;
+  /** depois do e-mail dos documentos do DP (Envios e Lote), o aviso pelo WhatsApp com o link da Área do Cliente (30/11/2026) */
+  documentosDp: boolean;
   /** o resumo do dia, às 18h, no WhatsApp do escritório (28/11/2026) */
   resumoDoDia: boolean;
   /** a trava aberta: sai para os clientes (fechada, só para os números de teste) */
@@ -90,10 +92,10 @@ export interface ChavesDoWhatsapp {
   atualizadoPor: string;
 }
 
-export type ChaveDoWhatsapp = 'guias' | 'boletos' | 'mandei' | 'respostas' | 'autoatendimento' | 'ia' | 'arquivos' | 'avisoGuias' | 'avisoCertificado' | 'avisoBoleto' | 'audio' | 'conversas' | 'chamados' | 'avaliacao' | 'equipe' | 'tarefaDaEquipe' | 'cobranca' | 'resumoDoDia' | 'liberado';
+export type ChaveDoWhatsapp = 'guias' | 'boletos' | 'mandei' | 'respostas' | 'autoatendimento' | 'ia' | 'arquivos' | 'avisoGuias' | 'avisoCertificado' | 'avisoBoleto' | 'audio' | 'conversas' | 'chamados' | 'avaliacao' | 'equipe' | 'tarefaDaEquipe' | 'cobranca' | 'documentosDp' | 'resumoDoDia' | 'liberado';
 
 export const CHAVES_DESLIGADAS: ChavesDoWhatsapp = {
-  guias: false, boletos: false, mandei: false, respostas: false, autoatendimento: false, ia: false, arquivos: false, avisoGuias: false, avisoCertificado: false, avisoBoleto: false, audio: false, conversas: false, chamados: false, avaliacao: false, equipe: false, tarefaDaEquipe: false, cobranca: false, resumoDoDia: false, liberado: false, empresaDeTeste: '', numerosDeTeste: [], atualizadoEm: '', atualizadoPor: '',
+  guias: false, boletos: false, mandei: false, respostas: false, autoatendimento: false, ia: false, arquivos: false, avisoGuias: false, avisoCertificado: false, avisoBoleto: false, audio: false, conversas: false, chamados: false, avaliacao: false, equipe: false, tarefaDaEquipe: false, cobranca: false, documentosDp: false, resumoDoDia: false, liberado: false, empresaDeTeste: '', numerosDeTeste: [], atualizadoEm: '', atualizadoPor: '',
 };
 
 export const MAX_NUMEROS_DE_TESTE = 5;
@@ -120,6 +122,7 @@ export const CHAVES_DO_WHATSAPP: { chave: ChaveDoWhatsapp; rotulo: string; expli
   { chave: 'conversas', rotulo: 'Guardar as conversas', explica: 'O que o cliente escreve e o que o robô responde fica guardado por número; a equipe lê e responde em Central dos robôs › Conversas, e a resposta sai pelo chip.' },
   { chave: 'chamados', rotulo: 'Abrir chamados na Área do Cliente', explica: 'O que a equipe precisa fazer (férias, contratar, demitir, uma dúvida, um documento que não está na lista) vira chamado na Área do Cliente da empresa, com o que o cliente escreveu; sem Área do Cliente, vira tarefa.' },
   { chave: 'equipe', rotulo: 'Passar para a equipe', explica: 'Quando o cliente pede ajuda (o 4 do menu, o "não entendi" duas vezes ou o Claude chamando), vira registro em Respostas e tarefa no Início do responsável, com o aviso no celular; o cliente recebe a lista do que foi passado. Desligada, ninguém é avisado e o robô manda o cliente chamar no WhatsApp do escritório.' },
+  { chave: 'documentosDp', rotulo: 'Documentos do DP', explica: 'Depois do e-mail dos documentos do DP (DP › Envios e o Lote), o robô manda pelo WhatsApp do cadastro o aviso com o link da Área do Cliente (a parte Pessoal), uma mensagem por cliente. Sem Área do Cliente ou sem WhatsApp, fica só o e-mail.' },
   { chave: 'cobranca', rotulo: 'Cobrar documentos', explica: 'Em Central dos robôs › Ajustes › Conversas, a equipe escolhe o cliente e o mês e clica em Cobrar: o robô vê o que falta (a mesma conta da cobrança por e-mail) e manda a lista pelo WhatsApp do cadastro; o cliente responde com os arquivos ali mesmo. Nunca sai sozinho. Fica registrado como cobrança do mês.' },
   { chave: 'tarefaDaEquipe', rotulo: 'Criar tarefa no Início', explica: 'O pedido passado à equipe vira tarefa no Início do responsável do Contábil da empresa, com o aviso no celular, e a resposta escrita ao concluir volta ao cliente. Desligada, o pedido fica só em Respostas (e em Conversas).' },
   { chave: 'avaliacao', rotulo: 'Pesquisa de satisfação', explica: 'Quando a tarefa do WhatsApp é concluída, o robô pergunta ao cliente a nota de 1 a 5; a nota fica na tarefa e em Respostas.' },
@@ -136,7 +139,7 @@ export function lerChaves(bruto: unknown): ChavesDoWhatsapp {
   const empresa = texto(d.empresaDeTeste).trim();
   return {
     guias: d.guias === true, boletos: d.boletos === true, mandei: d.mandei === true, respostas: d.respostas === true,
-    autoatendimento: d.autoatendimento === true, ia: d.ia === true, arquivos: d.arquivos === true, avisoGuias: d.avisoGuias === true, avisoCertificado: d.avisoCertificado === true, avisoBoleto: d.avisoBoleto === true, audio: d.audio === true, conversas: d.conversas === true, chamados: d.chamados === true, avaliacao: d.avaliacao === true, equipe: d.equipe === true, tarefaDaEquipe: d.tarefaDaEquipe === true, cobranca: d.cobranca === true, resumoDoDia: d.resumoDoDia === true, liberado: d.liberado === true,
+    autoatendimento: d.autoatendimento === true, ia: d.ia === true, arquivos: d.arquivos === true, avisoGuias: d.avisoGuias === true, avisoCertificado: d.avisoCertificado === true, avisoBoleto: d.avisoBoleto === true, audio: d.audio === true, conversas: d.conversas === true, chamados: d.chamados === true, avaliacao: d.avaliacao === true, equipe: d.equipe === true, tarefaDaEquipe: d.tarefaDaEquipe === true, cobranca: d.cobranca === true, documentosDp: d.documentosDp === true, resumoDoDia: d.resumoDoDia === true, liberado: d.liberado === true,
     empresaDeTeste: CODIGO_DE_EMPRESA.test(empresa) ? empresa : '',
     numerosDeTeste: numerosDeTesteValidos(d.numerosDeTeste),
     atualizadoEm: texto(d.atualizadoEm), atualizadoPor: texto(d.atualizadoPor),
@@ -150,7 +153,7 @@ export function chavesParaGravar(c: ChavesDoWhatsapp, quem: string, agoraIso: st
   const ruins = c.numerosDeTeste.filter(n => n.trim() && !numeroDoWhatsapp(n));
   if (ruins.length) throw new Error('Número de teste inválido: ' + ruins.join(', ') + ' (use DDD + número).');
   return {
-    guias: c.guias, boletos: c.boletos, mandei: c.mandei, respostas: c.respostas, autoatendimento: c.autoatendimento, ia: c.ia, arquivos: c.arquivos, avisoGuias: c.avisoGuias, avisoCertificado: c.avisoCertificado, avisoBoleto: c.avisoBoleto, audio: c.audio, conversas: c.conversas, chamados: c.chamados, avaliacao: c.avaliacao, equipe: c.equipe, tarefaDaEquipe: c.tarefaDaEquipe, cobranca: c.cobranca, resumoDoDia: c.resumoDoDia, liberado: c.liberado,
+    guias: c.guias, boletos: c.boletos, mandei: c.mandei, respostas: c.respostas, autoatendimento: c.autoatendimento, ia: c.ia, arquivos: c.arquivos, avisoGuias: c.avisoGuias, avisoCertificado: c.avisoCertificado, avisoBoleto: c.avisoBoleto, audio: c.audio, conversas: c.conversas, chamados: c.chamados, avaliacao: c.avaliacao, equipe: c.equipe, tarefaDaEquipe: c.tarefaDaEquipe, cobranca: c.cobranca, documentosDp: c.documentosDp, resumoDoDia: c.resumoDoDia, liberado: c.liberado,
     empresaDeTeste: empresa, numerosDeTeste: numerosDeTesteValidos(c.numerosDeTeste), atualizadoEm: agoraIso, atualizadoPor: quem.slice(0, 80),
   };
 }
@@ -193,6 +196,18 @@ export function mensagemDasGuias(d: { cliente: string; competencia: string; link
 
 const reais = (v: number) => (Number.isFinite(v) && v > 0 ? v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '');
 const dataBr = (iso: string) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4) : '');
+
+/**
+ * Os documentos do DP (30/11/2026, o dono: "quero no dp a opcao de enviar no whatsapp"): depois do e-mail, o aviso com o
+ * link da Área do Cliente (a parte Pessoal) e o que foi (até 6 nomes de arquivo, sem a extensão).
+ */
+export function mensagemDoDp(d: { cliente: string; competencia: string; link: string; arquivos: string[] }, atende: boolean): string {
+  const mes = mesPorExtenso(d.competencia) || 'do mês';
+  const nomes = d.arquivos.map(a => String(a).replace(/\.[a-z0-9]{2,5}$/i, '').trim()).filter(Boolean);
+  const lista = nomes.slice(0, 6).map(n => '• ' + n).join('\n') + (nomes.length > 6 ? '\n• e mais ' + (nomes.length - 6) : '');
+  return 'Olá, ' + (d.cliente.trim() || 'cliente') + '! Os documentos do DP de ' + mes + ' já estão na sua Área do Cliente' + (d.link ? ': ' + d.link : '.') +
+    (lista ? '\n\n' + lista : '') + '\n\nTambém mandamos por e-mail.\n\n' + rodapeDasMensagens(atende);
+}
 
 /** O boleto de honorários (vai de legenda do PDF). */
 export function mensagemDoBoleto(d: { cliente: string; competencia: string; valor: number; vencimento: string }, atende: boolean): string {
@@ -1494,7 +1509,7 @@ export type GrupoDaChave = 'atendimento' | 'escritorio' | 'avisos' | 'trava';
 
 export const GRUPOS_DAS_CHAVES: { id: GrupoDaChave; titulo: string; dica: string; chaves: ChaveDoWhatsapp[] }[] = [
   { id: 'atendimento', titulo: 'Atendimento ao cliente', dica: 'Quando o cliente escreve para o robô', chaves: ['respostas', 'conversas', 'arquivos', 'autoatendimento', 'ia', 'chamados', 'equipe', 'tarefaDaEquipe', 'audio', 'avaliacao'] },
-  { id: 'escritorio', titulo: 'Envios do escritório', dica: 'O que o nads manda junto com o e-mail', chaves: ['guias', 'boletos', 'mandei', 'cobranca'] },
+  { id: 'escritorio', titulo: 'Envios do escritório', dica: 'O que o nads manda junto com o e-mail', chaves: ['guias', 'boletos', 'documentosDp', 'mandei', 'cobranca'] },
   { id: 'avisos', titulo: 'Avisos automáticos', dica: 'O robô manda sozinho, só a quem já conversou com ele', chaves: ['avisoGuias', 'avisoCertificado', 'avisoBoleto', 'resumoDoDia'] },
   { id: 'trava', titulo: 'Trava e testes', dica: 'Quem pode receber', chaves: ['liberado'] },
 ];
@@ -1522,7 +1537,7 @@ export function nivelDaChave(chave: ChaveDoWhatsapp): number {
 export const CURTO_DA_CHAVE: Record<ChaveDoWhatsapp, string> = {
   autoatendimento: 'Menu de opções para quem escreve', ia: 'O Claude entende e escreve a resposta', audio: 'Transcreve o áudio do cliente (Gemini)',
   respostas: 'Grava o que o cliente responde aos pedidos', conversas: 'Guarda a conversa para responder pelo nads', arquivos: 'PDF e foto do cliente vão para o Drive',
-  chamados: 'Pedido para a equipe vira chamado na Área', equipe: 'O pedido de ajuda vai para a equipe (Respostas)', tarefaDaEquipe: 'Vira tarefa no Início e aviso no celular', cobranca: 'Cobra o que falta, com um clique em Conversas', avaliacao: 'Pede nota de 1 a 5 ao concluir a tarefa',
+  chamados: 'Pedido para a equipe vira chamado na Área', equipe: 'O pedido de ajuda vai para a equipe (Respostas)', tarefaDaEquipe: 'Vira tarefa no Início e aviso no celular', cobranca: 'Cobra o que falta, com um clique em Conversas', documentosDp: 'Aviso dos documentos do DP depois do e-mail', avaliacao: 'Pede nota de 1 a 5 ao concluir a tarefa',
   guias: 'Aviso das guias do lote do Fiscal', boletos: 'Boleto de honorários em PDF', mandei: 'Link do Mandei depois do e-mail',
   avisoGuias: 'Lembra a guia 2 dias antes de vencer', avisoCertificado: 'Avisa o certificado a 15, 5 e 1 dia', avisoBoleto: 'Manda a 2ª via do boleto vencido',
   resumoDoDia: 'Resumo às 18h no WhatsApp do escritório', liberado: 'Desligada, só os números de teste recebem',

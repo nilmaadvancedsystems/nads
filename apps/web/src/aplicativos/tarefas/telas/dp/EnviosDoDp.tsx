@@ -101,6 +101,13 @@ export function EnviosDoDp() {
           {/* o lote (28/10/2026: "subo um lote de arquivos, esses arquivos são lidos e organizados para dispará-los em lote") */}
           <button type="button" className="btn btn-outline" onClick={() => setLoteAberto(true)}><Icone nome="upload" />Subir lote</button>
           <button type="button" className="btn btn-outline" onClick={() => vm.setEditandoModelo(true)}><Icone nome="envelope" />Modelo do e-mail</button>
+          {/* o aviso pelo WhatsApp depois do e-mail (30/11/2026): a chave Documentos do DP; só o admin liga */}
+          <label className={'dp-whats' + (vm.whatsapp.ligado ? ' ligado' : '')}
+            title={vm.whatsapp.podeMudar ? 'Depois do e-mail, o cliente recebe pelo WhatsApp o aviso com o link da Área do Cliente' : 'Só o administrador liga e desliga (também em Central dos robôs › Ajustes › WhatsApp)'}>
+            <input type="checkbox" role="switch" checked={vm.whatsapp.ligado} disabled={!vm.whatsapp.carregado || !vm.whatsapp.podeMudar}
+              onChange={e => void vm.whatsapp.mudar(e.target.checked)} />
+            <Icone nome="celular" />Também pelo WhatsApp
+          </label>
           {vm.marcadas > 0 ? (
             <BotaoAcao carregando={vm.enviandoTodos} textoCarregando="Pedindo…" onClick={() => void vm.enviarMarcadas()}>
               <Icone nome="aviao" />Enviar marcadas · {vm.marcadas}
