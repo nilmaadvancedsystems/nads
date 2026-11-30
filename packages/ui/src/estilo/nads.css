@@ -9096,7 +9096,6 @@ tr.cad-linha-sci:hover > td{background:color-mix(in srgb,var(--info, #3b82f6) 20
 .cartas-sem-email:hover{filter:brightness(1.15);}
 .cartas-sem-email:focus-visible{outline:2px solid var(--focus,var(--accent));outline-offset:2px;}
 .cartas-fora .dp-cliente-nome,.cartas-fora td.fraco{opacity:.6;}
-.badge.badge-suave.badge-info{background:var(--info-soft);color:var(--info);}
 
 /* Fiscal › Faturamento no visual da Área do Cliente (30/11/2026: "copia o faturamento da área do cliente"): os números
    grandes, o gráfico mês a mês com o eixo e o valor do mês em foco, e os maiores clientes com a barra; a tabela embaixo */
@@ -9168,3 +9167,9 @@ button.fsf-ranking-topo:hover b{text-decoration:underline;}
 .fsf-passos li span{display:flex;flex-direction:column;gap:3px;font-size:var(--fs-13);color:var(--ink-muted);}
 .fsf-passos li strong{color:var(--ink);font-size:var(--fs-14);}
 @media (max-width:760px){.fsf-passos{grid-template-columns:minmax(0,1fr);}}
+/* a Carta de balanço no mesmo padrão do Checklist do mês (30/11/2026): o ano e o prazo com o rótulo junto, numa barra com
+   margem; a linha marcada em destaque */
+.cartas-controles{padding:10px 16px;border-bottom:1px solid var(--border);margin:0;}
+.cartas-campo{display:inline-flex;align-items:center;gap:8px;}
+.cartas-campo-rotulo{font-size:var(--fs-13);color:var(--ink-muted);white-space:nowrap;}
+.dp-tabela tr.cartas-marcada td{background:color-mix(in srgb, var(--accent) 7%, transparent);}

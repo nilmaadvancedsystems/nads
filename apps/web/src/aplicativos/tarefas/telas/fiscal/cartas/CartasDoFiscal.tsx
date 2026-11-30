@@ -1,19 +1,65 @@
 // Fiscal › Cartas (12/11/2026): a Carta de balanço do fim do ano (o Fiscal marca os clientes e o robô manda o PDF assinado)
 // e o Checklist mensal (o robô manda sozinho no último dia útil do mês). Só desenha: tudo vem de useTelaDasCartas.
 import { Alerta, BotaoAcao, BotaoIcone, CampoDataComCalendario, Esqueleto, Icone, Interruptor, MenuSuspenso, NumeroQueConta, Segmentado, useCarregando, useEntradaAnimada, Vazio, type NomeIcone } from '@nads/ui';
-import type { cartasFiscal as cf } from '@nads/core';
 import { useTelaDasCartas, type AbaDasCartas, type SeloDoChecklist } from './useCartasDoFiscal';
 
-const hora = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
-const SELO: Record<cf.SituacaoDoEnvio, { classe: string; rotulo: string }> = {
-  fila: { classe: 'badge badge-neutral', rotulo: 'Na fila' },
-  enviada: { classe: 'badge badge-ok', rotulo: 'Enviada' },
-  erro: { classe: 'badge badge-parada', rotulo: 'Não deu' },
-};
-const TOM_DO_SELO: Record<SeloDoChecklist['tom'], string> = { ok: 'badge-ok', fila: 'badge-info', erro: 'badge-bad', aguarda: '', pausado: '' };
+const TOM_DO_SELO: Record<SeloDoChecklist['tom'], string> = { ok: 'badge-ok', fila: 'badge-info', erro: 'badge-bad', aguarda: '', pausado: '', neutro: '' };
+type Vm = ReturnType<typeof useTelaDasCartas>;
+interface Numero { rotulo: string; valor: string | number; dica: string; tom: string; icone: NomeIcone; titulo?: string }
+
+/** Os cartões de números das duas abas (30/11/2026), no padrão do Painel de entregas. */
+function Numeros({ lista }: { lista: Numero[] }) {
+  return (
+    <div className="stat-grid dp-numeros">
+      {lista.map(n => (
+        <div key={n.rotulo} className={'stat painel-numero painel-' + n.tom} title={n.titulo}>
+          <span className="painel-numero-icone" aria-hidden="true"><Icone nome={n.icone} /></span>
+          <p className="stat-label">{n.rotulo}</p>
+          <p className="stat-value num">{typeof n.valor === 'number' ? <NumeroQueConta texto={String(n.valor)} /> : n.valor}</p>
+          <p className="hint dp-numero-dica">{n.dica}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** O selo da situação do envio, com a hora ao lado (o motivo do erro e para quem foi ao passar o mouse). */
+function SeloNaLinha({ selo }: { selo: SeloDoChecklist | null }) {
+  if (!selo) return <span className="fraco">—</span>;
+  return (
+    <span className="cartas-selo" title={selo.dica}>
+      <span className={'badge badge-suave ' + TOM_DO_SELO[selo.tom]}>{selo.rotulo}</span>
+      {selo.quando && <span className="fraco">{selo.quando}</span>}
+    </span>
+  );
+}
+
+/** O e-mail do cadastro ou o "Sem e-mail", que abre o Cadastro › Contato da empresa (para quem mexe no Cadastro). */
+function EmailDaLinha({ vm, l }: { vm: Vm; l: { codigo: number; nome: string; email: string } }) {
+  if (l.email) return <>{l.email}</>;
+  if (!vm.podeAbrirContato) return <span className="badge badge-suave badge-warn">Sem e-mail</span>;
+  return (
+    <button type="button" className="badge badge-suave badge-warn cartas-sem-email" onClick={() => vm.abrirContato(l.codigo)} title={'Pôr o e-mail no Cadastro de ' + l.nome}>
+      Sem e-mail<Icone nome="lapis" />
+    </button>
+  );
+}
+
+/** Os cartões do alto da Carta de balanço: o prazo que vai na carta, os marcados e os números das empresas da tela. */
+function numerosDaCarta(vm: Vm): Numero[] {
+  const n = vm.numerosDaCarta;
+  const andando = [n.naFila ? n.naFila + ' na fila' : '', n.naoDeu ? n.naoDeu + ' não deu' : ''].filter(Boolean).join(' · ');
+  return [
+    { rotulo: 'Inventário até', valor: vm.prazoDaCartaCurto, tom: vm.problema ? 'aviso' : 'info', icone: 'calendar', dica: vm.problema ? 'confira o prazo' : 'o prazo que vai na carta', titulo: vm.problema || undefined },
+    { rotulo: 'Marcados', valor: vm.quantosMarcados, tom: 'marca', icone: 'check', dica: vm.quantosMarcados ? 'prontos para enviar' : 'marque quem tem estoque' },
+    { rotulo: 'Com e-mail', valor: n.comEmail, tom: 'ok', icone: 'envelope', dica: 'podem receber a carta' },
+    { rotulo: 'Sem e-mail', valor: n.semEmail, tom: n.semEmail ? 'laranja' : 'ok', icone: 'alert', dica: n.semEmail ? 'falta o e-mail no Cadastro' : 'todos têm e-mail' },
+    { rotulo: 'Enviadas', valor: n.enviadas, tom: n.naoDeu ? 'laranja' : 'roxo', icone: 'checkCircle', dica: andando || (n.enviadas ? 'cartas de ' + vm.ano : 'nenhuma ainda') },
+  ];
+}
 
 /** Os cartões do alto do checklist (30/11/2026): o dia do envio, o prazo do cliente e os números das empresas da tela. */
-function numeros(vm: ReturnType<typeof useTelaDasCartas>): { rotulo: string; valor: string | number; dica: string; tom: string; icone: NomeIcone; titulo?: string }[] {
+function numeros(vm: Vm): Numero[] {
   const n = vm.numerosDoChecklist;
   const andando = [n.naFila ? n.naFila + ' enviando' : '', n.naoDeu ? n.naoDeu + ' não deu' : ''].filter(Boolean).join(' · ');
   return [
@@ -27,16 +73,6 @@ function numeros(vm: ReturnType<typeof useTelaDasCartas>): { rotulo: string; val
 }
 
 const ABAS: { valor: AbaDasCartas; rotulo: string }[] = [{ valor: 'balanco', rotulo: 'Carta de balanço' }, { valor: 'checklist', rotulo: 'Checklist do mês' }];
-
-function Selo({ s, enviada = 'Enviada' }: { s: cf.SituacaoDoCliente | undefined; enviada?: string }) {
-  if (!s) return <span className="fraco">—</span>;
-  const selo = SELO[s.situacao];
-  return (
-    <span title={s.erro || (s.para.length ? 'para ' + s.para.join(', ') : '')}>
-      <span className={selo.classe}>{s.situacao === 'enviada' ? enviada : selo.rotulo}</span> <span className="fraco">{hora(s.em)}</span>
-    </span>
-  );
-}
 
 export function CartasDoFiscal() {
   const vm = useTelaDasCartas();
@@ -60,24 +96,24 @@ export function CartasDoFiscal() {
 
       {vm.aba === 'balanco' ? (
         <>
-          <section className="card dp-lista">
+          <section className="card dp-lista cartas-balanco">
             <div className="dp-lista-topo">
-              <h3 className="dp-titulo">Carta de balanço</h3>
-              <span className="hint">A Carta de balanço e a Declaração de inventário em PDF, assinadas com o certificado do escritório, para o e-mail do cadastro de cada cliente marcado.</span>
+              <h3 className="dp-titulo">Carta de balanço de {vm.ano}</h3>
+              <span className="hint">A carta e a Declaração de inventário em PDF, assinadas com o certificado do escritório, para o e-mail de cada cliente marcado.</span>
             </div>
-            <div className="tarefas-barra-topo dp-filtros-linha">
-              <span className="hint">Ano do balanço</span>
-              <select className="select-compact" value={vm.ano} onChange={e => vm.setAno(Number(e.target.value))} aria-label="Ano do balanço">
-                {anos.map(a => <option key={a} value={a}>{a}</option>)}
-              </select>
-              <span className="hint">Entregar o inventário até</span>
-              <CampoDataComCalendario valor={vm.prazoTexto} onMudar={vm.setPrazoTexto} rotulo="Prazo de entrega do inventário" />
-              {vm.problema && <span className="badge badge-parada">{vm.problema}</span>}
-              <span className="tarefas-barra-espaco" />
-              <span className="hint">
-                {(vm.contagem.enviada || 0)} {(vm.contagem.enviada || 0) === 1 ? 'enviada' : 'enviadas'}
-                {vm.contagem.fila ? ' · ' + vm.contagem.fila + ' na fila' : ''}{vm.contagem.erro ? ' · ' + vm.contagem.erro + ' não deu' : ''}
+            {/* o ano, o prazo e os botões numa barra com margem (30/11/2026: colavam na borda do cartão) */}
+            <div className="tarefas-barra-topo dp-filtros-linha cartas-controles">
+              <label className="cartas-campo">
+                <span className="cartas-campo-rotulo">Ano do balanço</span>
+                <select className="select-compact" value={vm.ano} onChange={e => vm.setAno(Number(e.target.value))} aria-label="Ano do balanço">
+                  {anos.map(a => <option key={a} value={a}>{a}</option>)}
+                </select>
+              </label>
+              <span className="cartas-campo">
+                <span className="cartas-campo-rotulo">Entregar o inventário até</span>
+                <CampoDataComCalendario valor={vm.prazoTexto} onMudar={vm.setPrazoTexto} rotulo="Prazo de entrega do inventário" />
               </span>
+              <span className="tarefas-barra-espaco" />
               <BotaoAcao className="btn btn-outline" carregando={vm.pedindo === 'teste'} textoCarregando="Pedindo…" disabled={!!vm.problema || !vm.linhas.length}
                 onClick={() => void vm.mandarTeste()} title="Manda a carta do 1º marcado só para o e-mail do escritório">
                 <Icone nome="envelope" />Mandar teste ao escritório
@@ -86,7 +122,13 @@ export function CartasDoFiscal() {
                 <Icone nome="aviao" />Enviar marcados{vm.quantosMarcados ? ' · ' + vm.quantosMarcados : ''}
               </BotaoAcao>
             </div>
-            {vm.carregando ? <Esqueleto linhas={8} /> : !vm.linhas.length ? <p className="hint dp-vazio">Nenhum cliente com esses filtros.</p> : (
+
+            <div className="cartas-resumo">
+              {vm.carregando ? <Esqueleto numeros={5} linhas={0} /> : <Numeros lista={numerosDaCarta(vm)} />}
+              {vm.problema && <Alerta naLinha titulo="Não dá para mandar ainda" texto={'O ' + vm.problema + '.'} />}
+            </div>
+
+            {vm.carregando ? <Esqueleto linhas={8} /> : !vm.linhas.length ? <Vazio compacto titulo="Nenhum cliente com esses filtros" /> : (
               <div className="table-wrap" ref={tabela}>
                 <table className="dp-tabela fgts-tabela">
                   <thead>
@@ -97,15 +139,15 @@ export function CartasDoFiscal() {
                   </thead>
                   <tbody>
                     {vm.linhas.map(l => (
-                      <tr key={l.codigo} className={'dp-linha' + (l.situacao?.situacao === 'enviada' ? ' feita' : '')}>
+                      <tr key={l.codigo} className={'dp-linha' + (l.situacao?.situacao === 'enviada' ? ' feita' : '') + (vm.marcado(l.codigo) ? ' cartas-marcada' : '')}>
                         <td className="fgts-marca">
                           <input type="checkbox" checked={vm.marcado(l.codigo)} disabled={!vm.podeMarcar(l)} onChange={() => vm.alternar(l.codigo)} aria-label={'Marcar ' + l.nome} />
                         </td>
                         <td className="num fraco">{l.codigo}</td>
                         <td className="dp-cliente"><span className="dp-cliente-nome">{l.nome}</span></td>
                         <td className="fraco">{l.regime || '—'}</td>
-                        <td className="fraco">{l.email || <span className="badge badge-parada">Sem e-mail</span>}</td>
-                        <td><Selo s={l.situacao} /></td>
+                        <td className="fraco"><EmailDaLinha vm={vm} l={l} /></td>
+                        <td><SeloNaLinha selo={l.selo} /></td>
                         <td className="dp-tabela-acao"><BotaoIcone icone="olho" titulo={'Ver a carta de ' + l.nome} disabled={!!vm.problema} onClick={() => void vm.verCarta(l)} /></td>
                       </tr>
                     ))}
@@ -131,18 +173,7 @@ export function CartasDoFiscal() {
 
             {/* o resumo (30/11/2026: no lugar do parágrafo): quando sai, o prazo do cliente e os números da tela */}
             <div className="cartas-resumo">
-              {vm.carregando ? <Esqueleto numeros={5} linhas={0} /> : (
-                <div className="stat-grid dp-numeros">
-                  {numeros(vm).map(n => (
-                    <div key={n.rotulo} className={'stat painel-numero painel-' + n.tom} title={n.titulo}>
-                      <span className="painel-numero-icone" aria-hidden="true"><Icone nome={n.icone} /></span>
-                      <p className="stat-label">{n.rotulo}</p>
-                      <p className="stat-value num">{typeof n.valor === 'number' ? <NumeroQueConta texto={String(n.valor)} /> : n.valor}</p>
-                      <p className="hint dp-numero-dica">{n.dica}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
+              {vm.carregando ? <Esqueleto numeros={5} linhas={0} /> : <Numeros lista={numeros(vm)} />}
               {!vm.config.ligado && (
                 <Alerta naLinha titulo="O checklist está pausado" texto={'Com o envio automático desligado, o robô não manda o checklist de ' + vm.mes + '. Ligue a chave acima para voltar.'} />
               )}
@@ -159,19 +190,10 @@ export function CartasDoFiscal() {
                         <td className="dp-cliente"><span className="dp-cliente-nome">{l.nome}</span></td>
                         <td className="fraco">{l.regime || '—'}</td>
                         <td className="fraco">
-                          {l.email ? l.email : vm.podeAbrirContato ? (
-                            <button type="button" className="badge badge-suave badge-warn cartas-sem-email" onClick={() => vm.abrirContato(l.codigo)} title={'Pôr o e-mail no Cadastro de ' + l.nome}>
-                              Sem e-mail<Icone nome="lapis" />
-                            </button>
-                          ) : <span className="badge badge-suave badge-warn">Sem e-mail</span>}
+                          <EmailDaLinha vm={vm} l={l} />
                         </td>
                         <td>
-                          {l.selo ? (
-                            <span className="cartas-selo" title={l.selo.dica}>
-                              <span className={'badge badge-suave ' + TOM_DO_SELO[l.selo.tom]}>{l.selo.rotulo}</span>
-                              {l.selo.quando && <span className="fraco">{l.selo.quando}</span>}
-                            </span>
-                          ) : <span className="fraco">—</span>}
+                          <SeloNaLinha selo={l.selo} />
                         </td>
                         <td className="cartas-recebe">
                           <Interruptor semTexto ligado={!l.fora} rotulo={'Mandar o checklist para ' + l.nome} onMudar={() => void vm.alternarFora(l.codigo, !l.fora)} />
