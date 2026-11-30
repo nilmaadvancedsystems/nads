@@ -45,7 +45,19 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
   // Cadastro chegar (de onde vem o responsável), nenhuma: a tela espera, sem mostrar
   const permitidas = useEmpresasPermitidas();
   const achada = empresas.empresaPelaRota(repo.listarEmpresas(), rotaEmpresa);
-  const empresa = achada && permitidas.carregada && permitidas.pode(achada) ? achada : null;
+  // as tarefas delegadas: a etapa aberta pela tarefa (?delegada=) e a tarefa em conjunto
+  const [paramsDaUrl] = useSearchParams();
+  const idDelegada = paramsDaUrl.get('delegada');
+  const repoDelegadas = useTarefasDelegadas();
+  const listaDelegadas = repoDelegadas.lista();
+  const euNaDelegacao = repoDelegadas.eu()?.uid || '';
+  // quem recebeu uma etapa desta empresa entra nela mesmo sem ser a responsável no Cadastro (30/11/2026: a Clara, com a Contabilização
+  // da Folha da 292, voltava para o início: "ela nao tem acesso a empresa"; "Deixa so aquela etapa disponivel"): pela tarefa
+  // (?delegada=, só aquela etapa, o resto bloqueado) ou pelas etapas dela numa tarefa em conjunto deste período (só as dela)
+  const recebeuAqui = !!euNaDelegacao && listaDelegadas.tarefas.some(x => !!x.etapaDelegada && x.etapaDelegada.rota === rotaEmpresa
+    && x.responsavel.uid === euNaDelegacao && x.status !== 'cancelada' && (x.id === idDelegada || (!!x.etapaDelegada.conjunto && x.etapaDelegada.periodo === periodo)));
+  const pelaDelegacao = !!achada && permitidas.carregada && !permitidas.pode(achada) && recebeuAqui;
+  const empresa = achada && permitidas.carregada && (permitidas.pode(achada) || recebeuAqui) ? achada : null;
   // a da empresa (16/10/2026): no Contábil, a 62 (com o LCDPR) tem só a etapa LCDPR
   const rotina = t.rotinaDaEmpresa(dep, empresa?.codigo) || t.ROTINA_CONTABIL;
   // as seções da rotina, na ordem (Preparação, Ativo, Passivo, Resultado, Fechamento)
@@ -73,13 +85,7 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
   const exDe: Record<string, t.Execucao> = {};
   if (empresa) for (const m of porMes) exDe[m.competencia] = m.execucoes.find(e => e.empresa === empresa.nome) || t.execucaoNova(empresa.nome, empresa.codigo, m.competencia, rotina.departamento);
   const concluidaEm = (id: string, c: string) => t.concluida(t.situacaoDa(exDe[c] || null, id));
-  // as tarefas delegadas: a etapa aberta pela tarefa (?delegada=) e a tarefa em conjunto
-  const [paramsDaUrl] = useSearchParams();
-  const idDelegada = paramsDaUrl.get('delegada');
-  const repoDelegadas = useTarefasDelegadas();
   const concluirComPergunta = useConcluirComPergunta();
-  const listaDelegadas = repoDelegadas.lista();
-  const euNaDelegacao = repoDelegadas.eu()?.uid || '';
   // a tarefa em conjunto (Vitor, 12/11/2026: "mais de uma pessoa delegada, aí você coloca todas as boxes, quando o usuário
   // entrar na empresa, vai ter apenas os processos que ele vai fazer"): quem recebeu etapas desta empresa e período vê só
   // elas e as conclui na rotina; quem delegou (e quem não recebeu nada) continua com a empresa inteira
@@ -479,7 +485,10 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
 
   return {
     /** o Cadastro ainda não chegou: não dá para saber se a empresa é da pessoa */
-    esperandoEmpresa: !permitidas.carregada,
+    // e, sem ser a responsável, as tarefas delegadas ainda não chegaram (a etapa delegada a ela abre quando chegarem)
+    esperandoEmpresa: !permitidas.carregada || (!!achada && !permitidas.pode(achada) && !listaDelegadas.carregadas),
+    /** entrou só pela delegação, mas a etapa dela não está na rotina: não abre a empresa inteira */
+    semEtapaLiberada: pelaDelegacao && !carregando && !etapaDelegada && !soAsMinhas,
     bancosDaEmpresa,
     departamento: rotina.departamento,
     grupos, abrirGrupo,

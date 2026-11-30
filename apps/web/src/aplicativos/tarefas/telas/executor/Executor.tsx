@@ -181,7 +181,7 @@ export function Executor() {
   const requisitosConhecidos = temChecklist ? folha.faltam !== null : vm.tela ? !!requisitos : true;
   // sair da etapa por qualquer lugar do app só sai: o "Por que interromper?" saiu (Vitor, 12/11/2026: "Remove isso aqui, não quero mais")
   if (vm.esperandoEmpresa) return null;
-  if (!vm.empresa) return <Navigate to={BASE} replace />;
+  if (!vm.empresa || vm.semEtapaLiberada) return <Navigate to={BASE} replace />;
   // o mês faz parte de um período prometido (vários meses): abre o período
   if (vm.irParaPeriodo) return <Navigate to={vm.irParaPeriodo} replace />;
 
