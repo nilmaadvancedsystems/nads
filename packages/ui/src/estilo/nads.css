@@ -9075,3 +9075,22 @@ tr.cad-linha-sci:hover > td{background:color-mix(in srgb,var(--info, #3b82f6) 20
 .bal-razao-hist{white-space:normal;min-width:240px;}
 .bal-razao-contra small{color:var(--ink-faint);}
 .bal-razao-mes td{background:var(--surface-2);font-size:var(--fs-12);font-weight:600;color:var(--ink-muted);}
+
+/* Fiscal › Cartas › Checklist do mês (30/11/2026: "melhora o visual disso"): o resumo em números no lugar do parágrafo,
+   a chave do envio automático com o nome, a chave de cada cliente centrada e o "Sem e-mail" que abre o Cadastro */
+.cartas-chave{display:inline-flex;align-items:center;gap:10px;}
+.cartas-chave-rotulo{font-size:var(--fs-13);font-weight:500;color:var(--ink-muted);}
+.cartas-resumo{padding:14px 16px;border-bottom:1px solid var(--border);}
+.cartas-resumo .stat-grid{margin:0;}
+.cartas-resumo .esqueleto{padding:0;}
+.cartas-resumo .alert{margin:12px 0 0;}
+.cartas-resumo .dp-numero-dica{margin:2px 0 0;}
+.dp-tabela .cartas-recebe{width:1%;text-align:center;padding-left:16px;padding-right:16px;}
+.dp-tabela td.cartas-recebe .toggle-switch{vertical-align:middle;}
+.cartas-selo{display:inline-flex;align-items:center;gap:8px;}
+.cartas-sem-email{cursor:pointer;font-family:inherit;}
+.cartas-sem-email svg{width:11px;height:11px;margin-left:2px;}
+.cartas-sem-email:hover{filter:brightness(1.15);}
+.cartas-sem-email:focus-visible{outline:2px solid var(--focus,var(--accent));outline-offset:2px;}
+.cartas-fora .dp-cliente-nome,.cartas-fora td.fraco{opacity:.6;}
+.badge.badge-suave.badge-info{background:var(--info-soft);color:var(--info);}

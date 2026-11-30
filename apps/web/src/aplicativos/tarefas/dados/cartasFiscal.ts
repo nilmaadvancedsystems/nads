@@ -48,7 +48,7 @@ export function criarCartasFiscalMemoria(): RepoCartasFiscal {
   let ver = 0;
   const ouvintes = new Set<() => void>();
   const mudou = () => { ver++; for (const f of ouvintes) f(); };
-  const registros: cf.RegistroDoEnvio[] = [];
+  const registros: cf.RegistroDoEnvio[] = [...exemplosDoChecklist(new Date())];
   let config: cf.ConfigDoChecklist = { ligado: true, fora: [] };
   let seq = 0;
   return {
@@ -73,4 +73,20 @@ export function criarCartasFiscalMemoria(): RepoCartasFiscal {
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
     versao: () => ver,
   };
+}
+
+/** O checklist deste mês nos exemplos (30/11/2026): alguns enviados, um enviando e um que não deu, para a tela mostrar cada selo. */
+function exemplosDoChecklist(hoje: Date): cf.RegistroDoEnvio[] {
+  const competencia = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0');
+  const dia = cf.diaDoChecklist(competencia);
+  const as = (h: string) => new Date(dia + 'T' + h + ':00').toISOString();
+  const r = (codigo: string, status: string, h: string, extra: Partial<cf.RegistroDoEnvio> = {}): cf.RegistroDoEnvio =>
+    ({ id: 'ex-checklist-' + codigo, tipo: 'checklistMensal', status, codigo, competencia, criadoEm: as(h), ...extra });
+  return [
+    r('10', 'enviado', '08:02', { enviadoEm: as('08:03'), para: ['contato@exemplo.com.br'] }),
+    r('15', 'enviado', '08:03', { enviadoEm: as('08:04'), para: ['contato@exemplo.com.br'] }),
+    r('23', 'enviado', '08:04', { enviadoEm: as('08:05'), para: ['contato@exemplo.com.br'] }),
+    r('37', 'erro', '08:05', { erro: 'o cliente não tem e-mail no cadastro' }),
+    r('40', 'enviando', '08:06'),
+  ];
 }
