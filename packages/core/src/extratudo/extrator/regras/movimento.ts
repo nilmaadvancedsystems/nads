@@ -4,7 +4,7 @@
 // "SALDO ANTERIOR" do PDF; Vitor, 01/10/2026: antes de 2026 não há meses no sistema, então o de janeiro abre a
 // conta); sem ele, conta a partir de zero.
 import type { ArquivoImportado, EmpresaExtrator, RegistroAuditoria } from '../tipos';
-import { bancoDoArquivo } from './bancos';
+import { bancoDoArquivo, soAPontaDoMes } from './bancos';
 
 export interface LinhaDoMovimento { data: string; historico: string; valor: number; saldo: number }
 /** Todos os extratos importados da conta, do primeiro ao último mês. */
@@ -26,12 +26,24 @@ export function movimentoDoExtrato(e: EmpresaExtrator, banco: string, primeiro: 
     .flatMap(a => a.lancamentos)
     .map((l, i) => ({ ...l, i }))
     .sort((a, b) => a.data.localeCompare(b.data) || a.i - b.i);
+  // o buraco depois da ponta de um PDF (30/11/2026, a 581: o PDF de antes vai até 03/03 e não há outro de março): a soma dos
+  // lançamentos perde o resto do mês, e o extrato que começa no mês seguinte traz o saldo do banco naquele dia: dali em diante
+  // vale o saldo dele (sem isso, abril a outubro saíam com dias negativos que o banco não teve)
+  const reancoras = doBanco.flatMap(a => {
+    if (a === primeiroExtrato || typeof a.saldoAnterior !== 'number' || !a.lancamentos.length) return [];
+    const inicio = comeco(a);
+    const [ano, mes] = inicio.slice(0, 7).split('-').map(Number);
+    const antes = mes === 1 ? (ano - 1) + '-12' : ano + '-' + String(mes - 1).padStart(2, '0');
+    const doMesAntes = doBanco.filter(b => b !== a && b.lancamentos.some(l => l.data.startsWith(antes)));
+    return doMesAntes.length && soAPontaDoMes(doMesAntes, [], antes) ? [{ data: inicio, saldo: a.saldoAnterior }] : [];
+  }).sort((a, b) => a.data.localeCompare(b.data));
   let saldo = abertura ?? 0;
   let saldoAnterior = saldo;
   let mesesAntes = false;
   const linhas: LinhaDoMovimento[] = [];
   for (const l of todos) {
     if (l.data.slice(0, 7) > ate) break;
+    while (reancoras.length && l.data >= reancoras[0].data) saldo = reancoras.shift()!.saldo;
     saldo += l.valor;
     if (l.data.slice(0, 7) >= competencia) linhas.push({ data: l.data, historico: l.historico, valor: l.valor, saldo });
     else { saldoAnterior = saldo; mesesAntes = true; }

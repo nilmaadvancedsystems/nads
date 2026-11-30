@@ -22,7 +22,7 @@ export type { RepoExtrator } from './repo';
 export { arquivoDeTeste } from './regras/teste';
 export { bancoDoArquivo, bancosNaCompetencia, bancosDaEmpresaNa, arquivosDoBanco, soAPontaDoMes, indiceDosArquivos, adicionarBanco } from './regras/bancos';
 export {
-  bancoOkNoPeriodo, situacaoDoBancoNoPeriodo, conferenciaDoBanco, diasNegativos, chequeEspecialNoRazao,
+  bancoOkNoPeriodo, situacaoDoBancoNoPeriodo, conferenciaDoBanco, diasNegativos, chequeEspecialNoRazao, pontaFechadaPeloSaldo,
   type SituacaoDoBanco, type DiaNegativo, type ConferenciaDoBanco, type ChequeNoRazao,
 } from './regras/situacaoDoBanco';
 export { resumoDosBancos, categoriaDoLancamento, ROTULO_CATEGORIA, type ResumoDoBanco, type CategoriaBancaria, type CategoriaNoPeriodo, type MesDoBanco, type SocioDoCadastro } from './regras/resumoDosBancos';
