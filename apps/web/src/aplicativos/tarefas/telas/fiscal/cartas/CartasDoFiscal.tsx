@@ -90,6 +90,28 @@ export function CartasDoFiscal() {
         </label>
         <MenuSuspenso rotulo={'Regime: ' + (vm.regime || 'Todos')} titulo="Regime" dica="Regime" className={'btn btn-outline' + (vm.regime ? ' ativo' : '')}
           itens={[{ rotulo: 'Todos', marcado: !vm.regime, onClick: () => vm.setRegime('') }, ...vm.regimes.map(r => ({ rotulo: r, marcado: r === vm.regime, onClick: () => vm.setRegime(r) }))]} />
+        {vm.responsaveis.length > 0 && (
+          // mais de um responsável de uma vez (30/11/2026): o menu fica aberto e cada clique marca ou desmarca
+          <MenuSuspenso titulo="Responsável do Fiscal" dica="Responsável do Fiscal (pode marcar mais de um)"
+            className={'btn btn-outline' + (vm.responsaveisEscolhidos.length ? ' ativo' : '')}
+            rotulo={'Responsável: ' + (!vm.responsaveisEscolhidos.length ? 'Todos'
+              : vm.responsaveisEscolhidos.length <= 2 ? vm.responsaveisEscolhidos.join(', ') : vm.responsaveisEscolhidos.length + ' pessoas')}
+            conteudo={() => (
+              <>
+                <button type="button" className="popover-item" role="menuitemcheckbox" aria-checked={!vm.responsaveisEscolhidos.length} onClick={vm.todosOsResponsaveis}>
+                  <span className="popover-marca">{!vm.responsaveisEscolhidos.length && <Icone nome="check" />}</span>
+                  <span className="popover-texto">Todos</span>
+                </button>
+                <hr className="popover-sep" />
+                {vm.responsaveis.map(r => (
+                  <button key={r} type="button" className="popover-item" role="menuitemcheckbox" aria-checked={vm.responsavelEscolhido(r)} onClick={() => vm.alternarResponsavel(r)}>
+                    <span className="popover-marca">{vm.responsavelEscolhido(r) && <Icone nome="check" />}</span>
+                    <span className="popover-texto">{r}</span>
+                  </button>
+                ))}
+              </>
+            )} />
+        )}
         {vm.soAsSuas && <span className="badge badge-suave badge-info" title="Você vê só as empresas em que é o responsável do Fiscal no Cadastro">Só as suas empresas</span>}
         {vm.exemplos && <span className="badge badge-warn" title="Modo de exemplo: nada vai para o robô">Exemplo</span>}
       </div>
@@ -164,6 +186,11 @@ export function CartasDoFiscal() {
               <h3 className="dp-titulo">Checklist de {vm.mes}</h3>
               <span className="hint">O checklist no corpo do e-mail e o PDF do escritório anexo, para cada cliente ativo.</span>
               <span className="tarefas-barra-espaco" />
+              {/* desliga o "Recebe" de todos os sem e-mail da tela de uma vez (30/11/2026) */}
+              <button type="button" className="btn btn-outline" disabled={!vm.semEmailLigados || vm.pedindo === 'config'}
+                title="Desligar o Recebe de quem não tem e-mail no Cadastro (os da tela)" onClick={() => void vm.desligarOsSemEmail()}>
+                <Icone nome="envelope" />Desligar os sem e-mail{vm.semEmailLigados ? ' (' + vm.semEmailLigados + ')' : ''}
+              </button>
               {/* o interruptor de sempre, agora com o nome (30/11/2026: era só um "Sim/Não" solto): pausa o mês inteiro */}
               <span className="cartas-chave">
                 <span className="cartas-chave-rotulo">Envio automático</span>
