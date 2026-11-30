@@ -3,6 +3,8 @@
 // PDF na entrada do arquivador, que já arquiva em SOCIETÁRIO\CERTIDÕES\<ÓRGÃO>; a Área do Cliente e a tarefa de renovar já
 // vêm de lá. tarefas.certidoes.*
 
+import { cnpjValido } from '../../empresas/cadastro/receita';
+
 const MESES = ['JANEIRO', 'FEVEREIRO', 'MARCO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
 const DIA_MS = 86_400_000;
 
@@ -180,13 +182,19 @@ export interface CertidoesDaEmpresa {
   municipal?: CertidaoDaEmpresa;
   /** a prefeitura não tem a empresa no cadastro (não tentar de novo até alguém pedir pela Central) */
   municipalSemCadastro?: string;
+  /** 30/11/2026: a prefeitura não emite a negativa (débito no município, a validação deu POSITIVO); vazio quando a certidão sai */
+  municipalImpedimento?: { texto: string; em: string } | '';
   /** o CRF do FGTS (27/11/2026) */
   fgts?: CertidaoDaEmpresa;
   /** a Caixa não tem a empresa como empregadora (não tentar de novo até alguém pedir pela Central) */
   fgtsSemCadastro?: string;
+  /** 30/11/2026: a Caixa respondeu "Constam impedimentos" (uma pendência de FGTS de verdade); vazio quando o CRF sai */
+  fgtsImpedimento?: { texto: string; em: string } | '';
   /** a CDT de Minas (27/11/2026) */
   estadual?: CertidaoDaEmpresa;
   estadualSemCadastro?: string;
+  /** 30/11/2026: a SEF-MG não emitiu por pendência ou débito (o aviso do portal); vazio quando a CDT sai */
+  estadualImpedimento?: { texto: string; em: string } | '';
   /** a CNDT do TST (27/11/2026) */
   trabalhista?: CertidaoDaEmpresa;
   trabalhistaSemCadastro?: string;
@@ -214,7 +222,8 @@ export function certidoesParaPedir(p: {
   const atual = (r: CertidoesDaEmpresa | undefined) => r?.[orgao];
   const semCadastro = (r: CertidoesDaEmpresa | undefined) => (orgao === 'fgts' ? r?.fgtsSemCadastro : orgao === 'estadual' ? r?.estadualSemCadastro : orgao === 'trabalhista' ? r?.trabalhistaSemCadastro : r?.municipalSemCadastro);
   return p.empresas
-    .filter(e => /^\d{14}$/.test(String(e.cnpj)) && e.codigo > 0 && !p.naFila.has(e.codigo))
+    // 30/11/2026: o CNPJ com o dígito errado no cadastro dava erro em todo portal, todo dia; fica fora até alguém corrigir
+    .filter(e => cnpjValido(String(e.cnpj)) && e.codigo > 0 && !p.naFila.has(e.codigo))
     .map(e => ({ e, r: p.resumos.get(e.codigo) }))
     .filter(({ r }) => !semCadastro(r) && (!atual(r)?.vence || String(atual(r)?.vence) <= limiar))
     .sort((a, b) => String(atual(a.r)?.vence || '').localeCompare(String(atual(b.r)?.vence || '')) || a.e.codigo - b.e.codigo)

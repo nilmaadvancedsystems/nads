@@ -26,6 +26,7 @@ const NOME = 'Certidões';
 const ENTRADA = process.env.CERTIDOES_ENTRADA || 'G:\\Meu Drive\\Claudio Secretario';
 const PORTAL_TAIOBEIRAS = 'https://gpi17.cloud.el.com.br/ServerExec/acessoBase/?idPortal=cbbbcdf6-33fc-4449-abb4-28178f54f3ae&idFunc=f452dd1d-392b-4929-88b3-1116265adebb';
 const MAX_TENTATIVAS = 3;
+const LINK_CENTRAL = 'https://robos.nilmacontabilidade.com';
 const POR_DIA = 15;
 const ESPERA_ENTRE_MS = 20000;
 const dormirPadrao = ms => new Promise(r => setTimeout(r, ms));
@@ -33,10 +34,24 @@ const core = () => require('./gerado/danfse');
 
 // ---------- funções puras (o teste-certidoes.js roda sem banco e sem portal) ----------
 
+/** O CNPJ tem 14 números e os dígitos verificadores batem? (o mesmo do core, empresas/cadastro/receita.ts) */
+function cnpjValido(cnpj) {
+  const d = String(cnpj || '').replace(/\D/g, '');
+  if (d.length !== 14 || /^(\d)\1{13}$/.test(d)) return false;
+  const dv = b => {
+    const pesos = b.length === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const r = b.split('').reduce((s, c, i) => s + Number(c) * pesos[i], 0) % 11;
+    return r < 2 ? 0 : 11 - r;
+  };
+  return dv(d.slice(0, 12)) === Number(d[12]) && dv(d.slice(0, 13)) === Number(d[13]);
+}
+
 function motivoDoPedidoRuim(p) {
   if (!p || typeof p !== 'object') return 'pedido vazio';
   if (!ORGAOS[p.orgao]) return 'órgão que o robô ainda não emite (' + String(p.orgao) + ')';
   if (!/^\d{14}$/.test(String(p.cnpj || ''))) return 'sem o CNPJ da empresa (14 números)';
+  // 30/11/2026: 3 empresas com o dígito errado no cadastro davam erro em todo portal ("informar o CNPJ correto", na Caixa)
+  if (!cnpjValido(p.cnpj)) return 'o CNPJ do cadastro está com o dígito errado; corrija o cadastro da empresa e peça de novo';
   if (!Number.isInteger(Number(p.codigo)) || Number(p.codigo) <= 0) return 'sem o código da empresa';
   return '';
 }
@@ -126,6 +141,12 @@ async function atenderPedidos(o) {
       const portal = (o.portais && o.portais[p.orgao]) || o.portal;
       const r = await portal.emitir(String(p.cnpj), ajudaDoPedido(it, o, agora, dormir, painel));
       if (r.erro) {
+        if (r.impedimento) {
+          const em = new Date(agora()).toISOString();
+          // o aviso antes do resumo: quem avisa olha o resumo para não avisar a mesma empresa todo dia
+          if (o.avisarImpedimento) { try { await o.avisarImpedimento(p, r.impedimento); } catch (err) { o.log('Certidões: o aviso do impedimento não foi -', err.message); } }
+          await o.gravarResumo(Number(p.codigo), { codigo: Number(p.codigo), [p.orgao + 'Impedimento']: { texto: String(r.impedimento).slice(0, 400), em } });
+        }
         if (semCadastroNaPrefeitura(r.erro)) {
           await o.gravarResumo(Number(p.codigo), { codigo: Number(p.codigo), [org.semCadastro]: diaEHora(agora()).dia });
           throw Object.assign(new Error(org.quem + ' não tem a empresa no cadastro: ' + r.erro), { final: true });
@@ -141,7 +162,7 @@ async function atenderPedidos(o) {
       try { arquivo = await o.gravarPdf(p, P.nomeDoPdfDaCertidao(Object.assign({ orgao: p.orgao }, c)), bytes); }
       catch (err) { o.log('Certidões: o PDF de', quem(p), 'não foi para o Drive -', err.message); }
       const resumo = { numero: c.numero, emitidaEm: c.emitidaEm, vence: c.vence, chave: c.chave, negativa: c.negativa, consultadoEm: new Date(agora()).toISOString() };
-      await o.gravarResumo(Number(p.codigo), { codigo: Number(p.codigo), [org.chave]: resumo, [org.semCadastro]: '' });
+      await o.gravarResumo(Number(p.codigo), { codigo: Number(p.codigo), [org.chave]: resumo, [org.semCadastro]: '', [p.orgao + 'Impedimento']: '' });
       await it.ref.update({ status: 'pronto', fimEm: new Date(agora()).toISOString(), erro: '', resultado: Object.assign({ arquivo }, resumo) });
       painel.atividade(ROBO, org.nome + ' de ' + quem(p) + (c.negativa ? '' : ' (POSITIVA)'), 'vence em ' + (c.vence || '?').split('-').reverse().join('/'));
       feitos++;
@@ -281,10 +302,14 @@ function criarPortalDeTaiobeiras(log) {
               return caixa ? (caixa.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 200) : '';
             }).catch(() => '');
             if (aviso) return { erro: 'a prefeitura respondeu: ' + aviso };
+            const debito = respostaDaPrefeitura(await page.evaluate(() => document.body ? document.body.innerText : '').catch(() => ''));
+            if (debito) return debito;
           }
         }
         if (!url) {
           const naTela = String(await page.evaluate(() => document.body ? document.body.innerText : '').catch(() => '')).replace(/\s+/g, ' ');
+          const debito = respostaDaPrefeitura(naTela);
+          if (debito) return debito;
           const i = naTela.search(/03 - DADOS PARA EMISS/i);
           return { erro: 'o portal não abriu a certidão · tela: ' + (i >= 0 ? naTela.slice(i, i + 300) : naTela.slice(-300)) };
         }
@@ -315,6 +340,44 @@ function criarPortalDeTaiobeiras(log) {
 // janela a partir do HTML da página de impressão. Com o desafio do anti-robô na tela, o pedido para (nunca resolve).
 const CRF = 'https://consulta-crf.caixa.gov.br/consultacrf/pages/consultaEmpregador.jsf';
 
+/**
+ * A CDT que não saiu (30/11/2026): o que o portal avisou depois do emitir. Com pendência ou débito no aviso, é a pendência
+ * de verdade (final, no resumo e no aviso); sem aviso nenhum, um erro comum (tenta de novo) com a tela.
+ */
+function respostaDaCdt(avisos, tela) {
+  const ditos = (avisos || []).join(' | ');
+  if (/pend.ncia|d.bito|irregular|inadimpl|positiva|n.o .{0,20}poss.vel emitir/i.test(ditos)) {
+    return { erro: 'a SEF-MG não emitiu a CDT: ' + ditos.slice(0, 300), final: true, impedimento: 'SEF-MG: ' + ditos.slice(0, 300) };
+  }
+  if (/n.o (encontrad|localizad|cadastrad|inscrit)|inv.lid/i.test(ditos)) return { erro: 'a SEF-MG não emitiu a CDT: ' + ditos.slice(0, 300), final: true };
+  return { erro: 'a CDT não saiu (o portal voltou ao menu)' + (ditos ? ' · o portal disse: ' + ditos.slice(0, 300) : ' sem aviso') + ' · tela: ' + String(tela || '').slice(0, 200) };
+}
+
+/**
+ * A prefeitura de Taiobeiras sem a certidão (30/11/2026): "O retorno das validações para modelo de documento selecionado foi
+ * POSITIVO" quer dizer que a empresa tem débito no município, e a negativa não sai pela internet. null quando não é isso.
+ */
+function respostaDaPrefeitura(texto) {
+  const t = String(texto || '').replace(/\s+/g, ' ');
+  if (!/retorno das valida..es[^.]{0,80}foi POSITIVO/i.test(t)) return null;
+  return { erro: 'a prefeitura não emitiu: a empresa tem débito no município (a validação deu POSITIVO); regularize na prefeitura', final: true,
+    impedimento: 'Débito na Prefeitura de Taiobeiras (a validação da certidão deu POSITIVO).' };
+}
+
+/**
+ * A resposta da Caixa que não é o CRF (30/11/2026), pelo texto da página depois do Consultar; null quando é o resultado com o
+ * link do CRF. { erro, final, impedimento? }: o "tentar mais tarde" e o CNPJ recusado não se repetem no mesmo dia (o lote de
+ * amanhã pede de novo); o "Constam impedimentos" é a pendência de FGTS de verdade (vai para o resumo e para o aviso).
+ */
+function respostaDoCrf(texto) {
+  const t = String(texto || '').replace(/\s+/g, ' ');
+  if (/N.o foi poss.vel verificar a regularidade/i.test(t)) return { erro: 'a Caixa não conseguiu verificar a regularidade agora ("tentar mais tarde"); o lote de amanhã pede de novo', final: true };
+  if (/informar o CNPJ correto/i.test(t)) return { erro: 'a Caixa recusou o CNPJ ("informar o CNPJ correto"); confira o CNPJ no cadastro da empresa', final: true };
+  const imp = /(Constam impedimentos na CAIXA[^.]*\.)/i.exec(t);
+  if (imp) return { erro: 'a Caixa não deu o CRF: ' + imp[1] + ' É uma pendência de FGTS da empresa (veja no Conectividade Social).', final: true, impedimento: imp[1] };
+  return null;
+}
+
 function criarPortalDoFgts(log) {
   let browser = null;
   return {
@@ -334,12 +397,16 @@ function criarPortalDoFgts(log) {
         // a página do resultado; se não vier, clica de novo pelo próprio botão. 27/11/2026, a quinta volta: "situação de
         // regularidade do empregador" também está no texto da página INICIAL; o resultado se reconhece pelo "A empresa abaixo
         // identificada" (regular ou não) ou pelo "não são suficientes" (a Caixa não decide sozinha).
-        const resultado = () => page.waitForFunction(() => /A empresa abaixo identificada|informa..es dispon.veis n.o s.o suficientes|n.o (foi )?(encontrad|localizad)/i.test(document.body.innerText || ''), { timeout: 30000, polling: 500 }).then(() => true, () => false);
+        // 30/11/2026: "Não foi possível verificar a regularidade ... tentar mais tarde" e "informar o CNPJ correto" também são
+        // respostas (antes o robô esperava 60 s e tentava 3 vezes)
+        const resultado = () => page.waitForFunction(() => /A empresa abaixo identificada|informa..es dispon.veis n.o s.o suficientes|n.o (foi )?(encontrad|localizad)|N.o foi poss.vel verificar a regularidade|informar o CNPJ correto/i.test(document.body.innerText || ''), { timeout: 30000, polling: 500 }).then(() => true, () => false);
         await page.click('[id="mainForm:btnConsultar"]').catch(() => {});
         let veio = await resultado();
         if (!veio) { await page.evaluate(() => { const b = document.getElementById('mainForm:btnConsultar'); if (b) b.click(); }).catch(() => {}); veio = await resultado(); }
         const consulta = String(await page.evaluate(() => document.body.innerText || '')).replace(/\s+/g, ' ');
         if (!veio) return { erro: 'a consulta do CRF não trouxe o resultado · tela: ' + consulta.slice(0, 300) };
+        const respostaDaCaixa = respostaDoCrf(consulta);
+        if (respostaDaCaixa) return respostaDaCaixa;
         const link = await page.evaluate(() => { const a = [...document.querySelectorAll('a')].find(x => /^\s*Certificado de Regularidade do FGTS\s*-\s*CRF\s*$/i.test(x.innerText || '')); if (!a) return false; a.click(); return true; });
         if (!link) {
           // irregular, sem cadastro ou sem informação suficiente: o texto da Caixa vai para o pedido
@@ -416,6 +483,15 @@ function criarPortalEstadualMG(log) {
       // o PDF da certidão: pela resposta (application/pdf) ou pela janela nova
       let pdf = null;
       page.on('response', async r => { try { if (!pdf && /application\/pdf/i.test(r.headers()['content-type'] || '')) pdf = Buffer.from(await r.buffer()); } catch (_) { /* segue */ } });
+      // 30/11/2026: 8 empresas voltavam ao menu da CDT sem PDF e sem o robô ler o porquê; agora guarda os alertas do navegador e
+      // as mensagens que aparecem na tela depois do emitir
+      const avisos = [];
+      const guardarAviso = t => { const s = String(t || '').replace(/\s+/g, ' ').trim().slice(0, 240); if (s && !avisos.includes(s) && avisos.length < 6) avisos.push(s); };
+      page.on('dialog', async d => { guardarAviso(d.message()); await d.dismiss().catch(() => {}); });
+      const lerAvisosDaTela = async () => {
+        for (const s of await page.evaluate(() => [...document.querySelectorAll('[role=alert], [role=alertdialog], [role=dialog], .alert, .toast, .swal2-popup, .modal.show, .mat-snack-bar-container, .mat-mdc-snack-bar-container, .p-toast-message, .ui-messages, .erro, .error, .mensagem, .msg')]
+          .filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }).map(e => e.innerText || '')).catch(() => [])) guardarAviso(s);
+      };
       try {
         await page.goto(CDT, { waitUntil: 'networkidle2', timeout: 90000 }).catch(() => {});
         // o Login Único: "Entrar com Certificado Digital" (o Chrome escolhe o certificado pela regra)
@@ -466,6 +542,7 @@ function criarPortalEstadualMG(log) {
         if (!clicou) return { erro: 'não achei o botão de emitir na CDT · tela: ' + await tela() };
         for (let i = 0; i < 60 && !pdf; i++) {
           await dormirPadrao(1000);
+          await lerAvisosDaTela();
           const url = await page.evaluate(() => (window.__nadsAbriu || [])[0] || '').catch(() => '');
           if (url) { const r = await page.goto(url, { waitUntil: 'networkidle0', timeout: 60000 }).catch(() => null); if (r && /pdf/i.test(r.headers()['content-type'] || '')) pdf = Buffer.from(await r.buffer()); break; }
         }
@@ -474,7 +551,8 @@ function criarPortalEstadualMG(log) {
         if (pdf) { const P = core(); try { texto = P.textoDoPdf(await P.itensDoPdf(new Uint8Array(pdf))); } catch (_) { texto = ''; } }
         if (!pdf) {
           texto = await page.evaluate(() => document.body ? document.body.innerText : '').catch(() => '');
-          if (!/CERTID/i.test(texto)) return { erro: 'a certidão estadual não veio · tela: ' + await tela() };
+          // o menu da CDT ("Selecione uma das opções abaixo para emitir") também diz "Certidão": não é a certidão
+          if (!/CERTID/i.test(texto) || /Selecione uma das op..es abaixo para emitir/i.test(texto)) return respostaDaCdt(avisos, await tela());
           pdf = Buffer.from(await page.pdf({ format: 'A4', printBackground: true }).catch(() => Buffer.alloc(0)));
         }
         return { texto, pdf };
@@ -559,6 +637,18 @@ function iniciarCertidoes(db, log) {
         parar: () => pausaLocal.estaPausado(ROBO) || ocupado.parando(),
         gravarResumo: (codigo, parcial) => db.collection('certidoes').doc(String(codigo)).set(parcial, { merge: true }),
         gravarPdf,
+        // 30/11/2026: "Constam impedimentos na CAIXA" é pendência de FGTS de verdade: um aviso no celular do DP e do admin, só
+        // na primeira vez (enquanto o resumo da empresa já tem o impedimento, não avisa de novo)
+        avisarImpedimento: async (p, texto) => {
+          const antes = (await db.collection('certidoes').doc(String(p.codigo)).get()).data() || {};
+          const ja = antes[p.orgao + 'Impedimento'];
+          if (ja && ja.texto) return;
+          const envio = require('./avisos-push').criarEnvio(db, log);
+          const fgts = p.orgao === 'fgts';
+          const titulo = fgts ? 'FGTS: impedimento na Caixa' : ORGAOS[p.orgao].nome + ': pendência';
+          const corpo = quem(p) + ': ' + String(texto).slice(0, 160) + ' A certidão não sai até resolver.';
+          for (const papel of [fgts ? 'dp' : 'fiscal', 'admin']) await envio.enviar(papel, '', titulo, corpo, 'certidao-impedimento-' + p.orgao + '-' + p.codigo, LINK_CENTRAL);
+        },
       });
     } catch (err) {
       log('Certidões: o lote não abriu -', err.message);
@@ -618,4 +708,4 @@ function iniciarCertidoes(db, log) {
   log('Certidões: ligado (a municipal de Taiobeiras)');
 }
 
-module.exports = { iniciarCertidoes, atenderPedidos, criarPortalDeTaiobeiras, criarPortalDoFgts, criarPortalEstadualMG, criarPortalTrabalhista, ORGAOS, motivoDoPedidoRuim, motivoParaNaoPedir, semCadastroNaPrefeitura, diaEHora, COLECAO, PORTAL_TAIOBEIRAS, POR_DIA };
+module.exports = { cnpjValido, respostaDoCrf, respostaDaPrefeitura, respostaDaCdt, iniciarCertidoes, atenderPedidos, criarPortalDeTaiobeiras, criarPortalDoFgts, criarPortalEstadualMG, criarPortalTrabalhista, ORGAOS, motivoDoPedidoRuim, motivoParaNaoPedir, semCadastroNaPrefeitura, diaEHora, COLECAO, PORTAL_TAIOBEIRAS, POR_DIA };

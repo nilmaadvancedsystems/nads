@@ -2,6 +2,17 @@
 import { describe, expect, it } from 'vitest';
 import { certidaoFgtsDoTexto, certidaoMunicipalDoTexto, certidoesParaPedir, nomeDoPdfDaCertidao, somarDias, type CertidoesDaEmpresa } from './index';
 
+/** um CNPJ inventado com os dígitos verificadores certos (a base de 12 números) */
+function comDv(base: string): string {
+  const dv = (b: string) => {
+    const pesos = b.length === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const r = b.split('').reduce((s, c, i) => s + Number(c) * pesos[i], 0) % 11;
+    return r < 2 ? 0 : 11 - r;
+  };
+  const a = base + dv(base);
+  return a + dv(a);
+}
+
 const NEGATIVA = 'PREFEITURA MUNICIPAL DE TAIOBEIRAS CNPJ: 18.677.591/0001-00 - Estado de Minas Gerais SECRETARIA DA FAZENDA '
   + 'CERTIDÃO NEGATIVA DE DÉBITOS Nº 1234/2026 Certifico, para os devido fins que: PADARIA FICTICIA LTDA CPF/CNPJ: 99.888.777/0001-66 '
   + 'Endereço: Rua Inventada Nº000100 - - CENTRO - Taiobeiras-MG CEP: 39550-000 Que em nome do(s) requerentes(s), até a presente data, '
@@ -50,21 +61,26 @@ describe('o CRF do FGTS (27/11/2026)', () => {
   it('o lote do FGTS: só o vencido ou vencendo amanhã (o CRF novo só sai quando o anterior vence)', () => {
     const resumos = new Map<number, CertidoesDaEmpresa>([[1, { codigo: 1, fgts: { numero: null, emitidaEm: '2026-11-09', vence: '2026-12-08', chave: null, negativa: true, consultadoEm: '' } }],
       [2, { codigo: 2, fgts: { numero: null, emitidaEm: '2026-10-30', vence: '2026-11-28', chave: null, negativa: true, consultadoEm: '' } }], [3, { codigo: 3, fgtsSemCadastro: '2026-11-20' }]]);
-    const empresas = [1, 2, 3, 4].map(c => ({ codigo: c, nome: 'E' + c, cnpj: '9988877700010' + c }));
+    const empresas = [1, 2, 3, 4].map(c => ({ codigo: c, nome: 'E' + c, cnpj: comDv('99888777000' + c) }));
     expect(certidoesParaPedir({ empresas, resumos, naFila: new Set(), hoje: '2026-11-27', limite: 10, orgao: 'fgts' }).map(p => [p.codigo, p.orgao])).toEqual([[4, 'fgts'], [2, 'fgts']]);
   });
 });
 
 describe('o lote do dia', () => {
-  const e = (codigo: number, cnpj = '99888777000' + String(100 + codigo).slice(-3)) => ({ codigo, nome: 'EMPRESA ' + codigo, cnpj });
+  const e = (codigo: number, cnpj = comDv('9988877700' + String(100 + codigo).slice(-2))) => ({ codigo, nome: 'EMPRESA ' + codigo, cnpj });
   const r = (codigo: number, x: Partial<CertidoesDaEmpresa>): [number, CertidoesDaEmpresa] => [codigo, { codigo, ...x }];
   const mun = (vence: string) => ({ numero: null, emitidaEm: '2026-09-01', vence, chave: null, negativa: true, consultadoEm: '' });
   it('sem certidão ou vencendo em até 10 dias; sem quem a prefeitura não conhece nem quem está na fila', () => {
     const resumos = new Map([r(2, { municipal: mun('2026-12-05') }), r(3, { municipal: mun('2027-02-01') }), r(4, { municipalSemCadastro: '2026-11-20' }), r(6, { municipal: mun('2026-12-01') })]);
     const plano = certidoesParaPedir({ empresas: [e(1), e(2), e(3), e(4), e(5, '123'), e(6), e(7)], resumos, naFila: new Set([7]), hoje: '2026-11-27', limite: 10 });
     expect(plano.map(p => p.codigo)).toEqual([1, 6, 2]);
-    expect(plano[0]).toEqual({ status: 'pendente', orgao: 'municipal', cnpj: '99888777000101', codigo: 1, empresa: 'EMPRESA 1' });
+    expect(plano[0]).toEqual({ status: 'pendente', orgao: 'municipal', cnpj: comDv('998887770001'), codigo: 1, empresa: 'EMPRESA 1' });
     expect(certidoesParaPedir({ empresas: [e(1), e(2), e(6)], resumos, naFila: new Set(), hoje: '2026-11-27', limite: 2 })).toHaveLength(2);
+  });
+  it('o CNPJ com o dígito errado no cadastro fica fora do lote (30/11/2026)', () => {
+    const certo = comDv('998887770001');
+    const errado = certo.slice(0, 13) + String((Number(certo[13]) + 1) % 10);
+    expect(certidoesParaPedir({ empresas: [{ codigo: 1, nome: 'A', cnpj: errado }, { codigo: 2, nome: 'B', cnpj: certo }], resumos: new Map(), naFila: new Set(), hoje: '2026-11-27', limite: 10 }).map(p => p.codigo)).toEqual([2]);
   });
 });
 
