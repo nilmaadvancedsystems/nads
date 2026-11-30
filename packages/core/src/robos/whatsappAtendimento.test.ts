@@ -4,7 +4,7 @@ import {
   numeroDoWhatsapp, numeroFormatado, passoDoAtendimento, pedidoParaCliente, pedidoRespondido, respostaParaGravar, textoDaResposta, textoDosDocumentos,
   desdeDasRespostas, esperaParaResponder, lerRespostaRecebida, linhaComChaves, mudancasDasChaves, respostasDoPedido,
   CONVERSA_NOVA, MENU_DE_NOVO_MS, conversaComMensagem, idDaConversa, lerConversa, MAX_MENSAGENS_DA_CONVERSA, motivoParaNaoTranscrever, pedidoDaEquipe, transcricaoLimpa, mesesCitados, motivoDoFreioDaResposta, comCabecalho, nomeParaOCliente, vencimentoDoNome, avisosDoDia, conversouHaPouco, dataIso, informacoesDaEmpresa, envioDoArquivoRecebido, motivoParaNaoGuardar, nomeDoArquivoRecebido, textoDoArquivoRecebido, idDaTarefaDoWhatsapp, tarefaDoWhatsapp, especieDaGuia, conversaParaOClaude, documentosParaOClaude, historicoCom, MAX_HISTORICO, mesesParaProcurar, registrosDaPasta, respostaDoEscritor, INSTRUCOES_DO_CLAUDE, opcaoDoClaude, passoComOClaude, perguntaAoClaude, vaiAoClaude, TEXTO_NAO_ENTENDI, TEXTO_NAO_ENTENDI_EQUIPE, TEXTO_DE_ENCERRAR, TEXTO_DE_MAIS_ALGUMA, nomeDaEmpresa, saudacaoDoAtendimento, NOME_DO_ATENDIMENTO, MENU_VALE_MS, NUMERO_DO_ESCRITORIO, RESPOSTA_VALE_MS, TEXTO_DO_ESCRITORIO, TEXTO_FORA_DO_CADASTRO,
-  TEXTO_DO_ESCRITORIO_SEM_AVISO, semEquipeAoCliente, avisoDaEquipeAoCliente, acrescimoNaTarefa, descricaoComAcrescimo, avisoNoCelularDaEquipe, MAX_ITENS_PARA_A_EQUIPE, INSTRUCOES_DO_ESCRITOR,
+  TEXTO_DO_ESCRITORIO_SEM_AVISO, semEquipeAoCliente, semFalarDaEquipe, avisoDaEquipeAoCliente, acrescimoNaTarefa, descricaoComAcrescimo, avisoNoCelularDaEquipe, MAX_ITENS_PARA_A_EQUIPE, INSTRUCOES_DO_ESCRITOR,
   TIPO_DA_SIMULACAO, numeroDaSimulacao, pedidoDeSimulacao, saidaDoConteudo, avisosDaSimulacao, lerResultadoDaSimulacao, MAX_SAIDAS_DA_SIMULACAO,
   pedidoDeChamadoDoWhatsapp, perguntaDaAvaliacao, notaDaAvaliacao, obrigadoPelaNota, contarNoDia, textoDoResumo, CONTAGEM_VAZIA, GRUPOS_DAS_CHAVES, CURTO_DA_CHAVE, CHAVES_DO_WHATSAPP, PAI_DA_CHAVE, chaveAparece, nivelDaChave,
   type EmpresaDoAtendimento,
@@ -743,5 +743,17 @@ describe('a chave equipe (30/11/2026)', () => {
     expect(GRUPOS_DAS_CHAVES[0].chaves).toContain('equipe');
     expect(PAI_DA_CHAVE.equipe).toBe('autoatendimento');
     expect(lerChaves({ equipe: true }).equipe).toBe(true);
+  });
+});
+
+describe('a resposta sem falar da equipe (30/11/2026)', () => {
+  it('tira as frases da equipe e do registro, deixa o resto', () => {
+    expect(semFalarDaEquipe('Boa tarde! Suas certidões estão em dia: a Estadual é negativa. Sobre o valor do INSS de outubro, a equipe vai verificar e responder. Já registrei o seu pedido.'))
+      .toBe('Boa tarde! Suas certidões estão em dia: a Estadual é negativa.');
+    expect(semFalarDaEquipe('Boa tarde! Entendi que você quer falar com alguém sobre a sua folha. Já registramos seu pedido e a equipe vai responder em breve.'))
+      .toBe('Boa tarde! Entendi que você quer falar com alguém sobre a sua folha.');
+    expect(semFalarDaEquipe('Segue a guia do INSS de outubro (R$ 243,14). Não consigo avaliar se o valor está certo.'))
+      .toBe('Segue a guia do INSS de outubro (R$ 243,14). Não consigo avaliar se o valor está certo.');
+    expect(semFalarDaEquipe('A equipe vai verificar.')).toBe('Certo!');
   });
 });

@@ -1567,6 +1567,18 @@ export function avisoDaEquipeAoCliente(itens: string[]): string {
   ].join('\n');
 }
 
+/**
+ * A resposta do Claude sem as frases sobre a equipe (30/11/2026: o Haiku seguia escrevendo "a equipe vai verificar. Já
+ * registrei o seu pedido" mesmo com a instrução): quando o aviso com a lista vai embaixo, a frase que fala da equipe, do
+ * escritório, de registrar/encaminhar ou de retorno sai. Se não sobrar nada, fica um "Certo!".
+ */
+export function semFalarDaEquipe(resposta: string): string {
+  const fala = /\b(equipe|escrit[oó]rio|registr\w*|encaminh\w*|anot(ei|amos|ado)|repass\w*|retorn\w*|em breve|vai (verificar|analisar|responder|te responder|retornar)|v[aã]o (verificar|analisar|responder|te responder|retornar))\b/i;
+  const frases = resposta.split(/(?<=[.!?])\s+/);
+  const ficam = frases.filter(f => !fala.test(f));
+  return ficam.join(' ').trim() || 'Certo!';
+}
+
 /** Com a chave equipe desligada, o que vai junto da resposta do Claude no lugar do aviso. */
 export function semEquipeAoCliente(): string {
   return '📌 Para isso, fale com a equipe pelo WhatsApp do escritório: ' + numeroFormatado(NUMERO_DO_ESCRITORIO) + '.';
