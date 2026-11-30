@@ -1073,26 +1073,56 @@ async function empresaDoCodigo(codigo) {
  * menu, o Claude do escritório, os documentos de verdade) como se viesse de um cliente da empresa, mas nada sai pelo
  * WhatsApp e nada é gravado: o que seria mandado volta no pedido (saidas). Funciona com o chip desconectado.
  */
-async function atenderSimulacao(p) {
+/** O áudio do simulador, nos pedaços base64 do pedido (até 12, 4 MB). */
+async function audioDaSimulacao(p, ref) {
+  const n = Math.min(Number(p.anexo && p.anexo.partes) || 0, 12);
+  const pedacos = [];
+  for (let i = 0; i < n; i++) {
+    const d = (await ref.collection('partes').doc(String(i)).get()).data();
+    if (!d || typeof d.dados !== 'string') throw new Error('o áudio não chegou inteiro');
+    pedacos.push(d.dados);
+  }
+  const buffer = Buffer.from(pedacos.join(''), 'base64');
+  if (!buffer.length || buffer.length > 4 * 1024 * 1024) throw new Error('o áudio passa de 4 MB');
+  for (let i = 0; i < n; i++) await ref.collection('partes').doc(String(i)).delete().catch(() => {});
+  return buffer;
+}
+
+async function atenderSimulacao(p, ref) {
   if (!st) throw naoLigado();
   const u = p.criadoPorUid ? await st.db.collection('usuarios').doc(String(p.criadoPorUid)).get() : null;
   if (!R.podeComandar(u && u.exists ? u.data() : null)) throw new Error('só o administrador usa o simulador');
-  const texto = String(p.texto || '').trim().slice(0, W.MAX_TEXTO_DA_SIMULACAO);
+  let texto = String(p.texto || '').trim().slice(0, W.MAX_TEXTO_DA_SIMULACAO);
   const codigo = String(p.codigo || '').replace(/\D/g, '');
+  // o áudio (30/11/2026): o mesmo Gemini do atendimento transcreve, e o texto segue como se o cliente tivesse escrito
+  const antes = [];
+  const comAudio = !!(p.anexo && /^audio\//.test(String(p.anexo.mime || '')) && ref);
+  if (comAudio) {
+    const buffer = await audioDaSimulacao(p, ref);
+    if (!chaves.audio) return fimDaSimulacao([{ tipo: 'nota', texto: 'A chave Entender áudio está desligada: o áudio ficaria só no celular, sem resposta.' }]);
+    const ouvido = await transcrever(buffer, String(p.anexo.mime)).then(t => ({ t: W.transcricaoLimpa(t) }), err => ({ erro: err.message }));
+    if (ouvido.erro) return fimDaSimulacao([{ tipo: 'nota', texto: 'O Gemini não transcreveu o áudio: ' + String(ouvido.erro).slice(0, 300) + '. Com um cliente, ele receberia uma vez o pedido para escrever.' }]);
+    if (!ouvido.t) return fimDaSimulacao([{ tipo: 'nota', texto: 'O Gemini não ouviu fala nenhuma no áudio: o robô não responderia nada.' }]);
+    antes.push({ tipo: 'nota', texto: 'Áudio transcrito pelo Gemini: "' + ouvido.t.slice(0, 500) + '"' });
+    texto = ouvido.t.slice(0, W.MAX_TEXTO_DA_SIMULACAO);
+  }
   if (!texto || !codigo) throw new Error('a simulação veio sem a mensagem ou sem a empresa');
   const empresa = await empresaDoCodigo(codigo);
   if (!empresa) throw new Error('a empresa ' + codigo + ' não está entre os clientes ativos');
   const agora = Date.now();
   for (const [n, x] of simulacoes) if (agora - x.em > W.RECOMECAR_A_SIMULACAO_MS) simulacoes.delete(n);
-  const sim = { empresas: [empresa], saidas: [], depois: [] };
+  const sim = { empresas: [empresa], saidas: antes, depois: [] };
   const r = { numero: W.numeroDaSimulacao(String(p.sessao || '')), tipo: 'texto', texto, em: new Date(agora).toISOString() };
   await emOrdem(() => simulacao.run(sim, () => atender(r, agora)));
   sim.saidas.push(...sim.depois.slice(0, Math.max(0, W.MAX_SAIDAS_DA_SIMULACAO - sim.saidas.length)));
   if (!sim.saidas.length) sim.saidas.push({ tipo: 'nota', texto: 'O robô não responderia nada a esta mensagem.' });
-  st.log('whatsapp: simulação de ' + (p.criadoPor || 'alguém') + ' como ' + empresa.nome + ' (' + sim.saidas.length + ' saída(s))');
+  st.log('whatsapp: simulação de ' + (p.criadoPor || 'alguém') + ' como ' + empresa.nome + ' (' + sim.saidas.length + ' saída(s))' + (comAudio ? ', com áudio' : ''));
+  return fimDaSimulacao(sim.saidas);
+}
+function fimDaSimulacao(saidas) {
   return {
-    status: 'concluido', concluidoEm: agoraIso(), resumo: sim.saidas.length + ' resposta(s) simulada(s)',
-    saidas: sim.saidas, avisos: W.avisosDaSimulacao(chaves, estado.situacao === 'conectado'),
+    status: 'concluido', concluidoEm: agoraIso(), resumo: saidas.length + ' resposta(s) simulada(s)',
+    saidas: saidas.slice(0, W.MAX_SAIDAS_DA_SIMULACAO), avisos: W.avisosDaSimulacao(chaves, estado.situacao === 'conectado'),
   };
 }
 

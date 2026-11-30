@@ -4,7 +4,7 @@ import {
   numeroDoWhatsapp, numeroFormatado, passoDoAtendimento, pedidoParaCliente, pedidoRespondido, respostaParaGravar, textoDaResposta, textoDosDocumentos,
   desdeDasRespostas, esperaParaResponder, lerRespostaRecebida, linhaComChaves, mudancasDasChaves, respostasDoPedido,
   CONVERSA_NOVA, MENU_DE_NOVO_MS, conversaComMensagem, idDaConversa, lerConversa, MAX_MENSAGENS_DA_CONVERSA, motivoParaNaoTranscrever, pedidoDaEquipe, transcricaoLimpa, mesesCitados, motivoDoFreioDaResposta, comCabecalho, nomeParaOCliente, vencimentoDoNome, avisosDoDia, conversouHaPouco, dataIso, informacoesDaEmpresa, envioDoArquivoRecebido, motivoParaNaoGuardar, nomeDoArquivoRecebido, textoDoArquivoRecebido, idDaTarefaDoWhatsapp, tarefaDoWhatsapp, especieDaGuia, conversaParaOClaude, documentosParaOClaude, historicoCom, MAX_HISTORICO, mesesParaProcurar, registrosDaPasta, respostaDoEscritor, INSTRUCOES_DO_CLAUDE, opcaoDoClaude, passoComOClaude, perguntaAoClaude, vaiAoClaude, TEXTO_NAO_ENTENDI, TEXTO_NAO_ENTENDI_EQUIPE, TEXTO_DE_ENCERRAR, TEXTO_DE_MAIS_ALGUMA, nomeDaEmpresa, saudacaoDoAtendimento, NOME_DO_ATENDIMENTO, MENU_VALE_MS, NUMERO_DO_ESCRITORIO, RESPOSTA_VALE_MS, TEXTO_DO_ESCRITORIO, TEXTO_FORA_DO_CADASTRO,
-  pedidoDeCobranca, textoDaCobrancaDeDocumentos, TIPO_DA_COBRANCA, ehOkOuObrigado, passoDoOk, TEXTO_DE_ATE_LOGO, quandoAEquipeVolta, textoDoEscritorio, textoNaoEntendiEquipe, contarAudio, LIMITE_DE_AUDIOS_POR_DIA, LIMITE_DE_AUDIOS_POR_NUMERO,
+  wavMono16, pedidoDeCobranca, textoDaCobrancaDeDocumentos, TIPO_DA_COBRANCA, ehOkOuObrigado, passoDoOk, TEXTO_DE_ATE_LOGO, quandoAEquipeVolta, textoDoEscritorio, textoNaoEntendiEquipe, contarAudio, LIMITE_DE_AUDIOS_POR_DIA, LIMITE_DE_AUDIOS_POR_NUMERO,
   TEXTO_DO_ESCRITORIO_SEM_AVISO, semEquipeAoCliente, semFalarDaEquipe, PREFIXO_DA_RESPOSTA_AO_CLIENTE, ehTarefaDoWhatsapp, respostaAoClienteDaTarefa, textoDaRespostaDaTarefa, avisoDaEquipeAoCliente, acrescimoNaTarefa, descricaoComAcrescimo, avisoNoCelularDaEquipe, MAX_ITENS_PARA_A_EQUIPE, INSTRUCOES_DO_ESCRITOR,
   TIPO_DA_SIMULACAO, numeroDaSimulacao, pedidoDeSimulacao, saidaDoConteudo, avisosDaSimulacao, lerResultadoDaSimulacao, MAX_SAIDAS_DA_SIMULACAO,
   pedidoDeChamadoDoWhatsapp, perguntaDaAvaliacao, notaDaAvaliacao, obrigadoPelaNota, contarNoDia, textoDoResumo, CONTAGEM_VAZIA, GRUPOS_DAS_CHAVES, CURTO_DA_CHAVE, CHAVES_DO_WHATSAPP, PAI_DA_CHAVE, chaveAparece, nivelDaChave,
@@ -757,6 +757,7 @@ describe('a resposta sem falar da equipe (30/11/2026)', () => {
     expect(semFalarDaEquipe('Segue a guia do INSS de outubro (R$ 243,14). Não consigo avaliar se o valor está certo.'))
       .toBe('Segue a guia do INSS de outubro (R$ 243,14). Não consigo avaliar se o valor está certo.');
     expect(semFalarDaEquipe('A equipe vai verificar.')).toBe('Certo!');
+    expect(semFalarDaEquipe('Registrei o seu pedido para a equipe. Enquanto isso, se precisar de alguma guia, é só me pedir.')).toBe('Se precisar de alguma guia, é só me pedir.');
   });
 });
 
@@ -858,5 +859,19 @@ describe('cobrar os documentos pelo WhatsApp (30/11/2026)', () => {
     const t = textoDaCobrancaDeDocumentos({ empresa: 'PADARIA BOA LTDA', competencia: '2026-10', faltando: ['Extrato Bancário', 'Comprovante'], link: 'https://x/cliente' });
     expect(t).toBe('Olá! Para fecharmos a contabilidade de *outubro de 2026* de *Padaria Boa LTDA*, ainda faltam:\n\n• Extrato Bancário\n• Comprovante\n\nPode mandar por aqui mesmo (PDF ou foto). 📎\nOu pelo link: https://x/cliente');
     expect(GRUPOS_DAS_CHAVES[1].chaves).toContain('cobranca');
+  });
+});
+
+describe('o áudio no simulador (30/11/2026)', () => {
+  it('o WAV tem o cabeçalho certo e as amostras', () => {
+    const w = wavMono16(new Float32Array([0, 1, -1]), 16000);
+    const t = (a: number, b: number) => String.fromCharCode(...w.slice(a, b));
+    expect([t(0, 4), t(8, 12), t(36, 40), w.length]).toEqual(['RIFF', 'WAVE', 'data', 50]);
+    const v = new DataView(w.buffer);
+    expect([v.getUint32(24, true), v.getUint16(22, true), v.getInt16(46, true), v.getInt16(48, true)]).toEqual([16000, 1, 32767, -32768]);
+  });
+  it('com áudio, o texto pode vir vazio', () => {
+    const p = pedidoDeSimulacao({ sessao: 's1', empresa: { codigo: '1', nome: '' }, texto: '', comAudio: true }, { nome: '', email: '', uid: '' });
+    expect(p.texto).toBe('');
   });
 });

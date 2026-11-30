@@ -575,6 +575,16 @@ function AbaSimulador({ central }: { central: Central }) {
           </label>
           <button type="submit" className="cr-botao primario" disabled={!s.pode}>{s.enviando ? 'Esperando o robô…' : 'Mandar'}</button>
         </form>
+        <div className="cr-sim-audio">
+          <button type="button" className={'cr-botao' + (s.gravando ? ' perigo' : '')} disabled={!s.podeAudio && !s.gravando} onClick={s.gravar} aria-pressed={s.gravando}>
+            <IconeDoRobo nome={s.gravando ? 'x' : 'microfone'} tamanho={16} />{s.gravando ? 'Parar e mandar o áudio' : 'Gravar áudio'}
+          </button>
+          <label className={'cr-botao' + (!s.podeAudio ? ' desligado' : '')}>
+            <IconeDoRobo nome="upload" tamanho={16} />Mandar arquivo de áudio
+            <input type="file" accept="audio/*,.opus,.ogg" hidden disabled={!s.podeAudio} onChange={e => { s.arquivoDeAudio(e.target.files?.[0]); e.target.value = ''; }} />
+          </label>
+          <span className="cr-fraco cr-pequeno">{s.gravando ? 'Gravando… fale como o cliente falaria.' : 'Até ' + s.maxSegundos + ' s. O robô transcreve com o Gemini (gasta a cota) e responde como ao cliente.'}</span>
+        </div>
         {s.erro && <p className="cr-erro-linha" role="alert">{s.erro}</p>}
       </section>
     </div>

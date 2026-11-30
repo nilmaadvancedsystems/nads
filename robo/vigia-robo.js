@@ -980,7 +980,7 @@ async function atenderFila() {
         else if (p.tipo === 'whatsapp') resultado = await require('./whatsapp').atenderPedido(p, doc.ref, { ler: () => lerAnexoDasPartes(p, doc.ref), apagar: () => apagarPartes(p, doc.ref) });
         else if (p.tipo === 'whatsapp-conectar' || p.tipo === 'whatsapp-desconectar') resultado = await require('./whatsapp').atenderComando(p);
         // o simulador da Central (30/11/2026): o autoatendimento de verdade, sem mandar nada; a resposta volta no pedido
-        else if (p.tipo === 'whatsapp-simulacao') resultado = await require('./whatsapp').atenderSimulacao(p);
+        else if (p.tipo === 'whatsapp-simulacao') resultado = await require('./whatsapp').atenderSimulacao(p, doc.ref);
         // cobrar os documentos pelo WhatsApp (30/11/2026): com um clique na Central, nunca sozinho
         else if (p.tipo === 'whatsapp-cobranca') resultado = await require('./whatsapp').atenderCobranca(p);
         else if (p.tipo === 'cartaBalanco') resultado = await atenderCartaBalanco(p);
