@@ -39,8 +39,8 @@ export function Hoje() {
             sub={atrasadosTexto(c.atrasados.cliente, c.cliente, 'nada pedido')} ativo={vm.fila === 'cliente'} onClick={() => vm.setFila('cliente')} />
           <Painel tom={c.atrasados.revisar ? 'aviso' : 'roxo'} icone="caixaEntrada" rotulo="Arquivos para revisar" valor={c.revisar}
             sub={atrasadosTexto(c.atrasados.revisar, c.revisar, 'nada novo')} ativo={vm.fila === 'revisar'} onClick={() => vm.setFila('revisar')} />
-          <Painel tom={r.acessosComErro ? 'marca' : 'ciano'} icone="equipe" rotulo="Clientes com acesso" valor={r.comAcesso}
-            sub={r.acessosComErro ? r.acessosComErro + (r.acessosComErro === 1 ? ' senha com problema' : ' senhas com problema') : 'empresas com link'} onClick={vm.ir.clientes} />
+          {vm.admin && <Painel tom={r.acessosComErro ? 'marca' : 'ciano'} icone="equipe" rotulo="Clientes com acesso" valor={r.comAcesso}
+            sub={r.acessosComErro ? r.acessosComErro + (r.acessosComErro === 1 ? ' senha com problema' : ' senhas com problema') : 'empresas com link'} onClick={vm.ir.clientes} />}
         </div>
 
         <div className="hoje-grade">
