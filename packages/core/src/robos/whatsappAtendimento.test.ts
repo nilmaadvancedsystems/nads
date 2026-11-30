@@ -4,7 +4,7 @@ import {
   numeroDoWhatsapp, numeroFormatado, passoDoAtendimento, pedidoParaCliente, pedidoRespondido, respostaParaGravar, textoDaResposta, textoDosDocumentos,
   desdeDasRespostas, esperaParaResponder, lerRespostaRecebida, linhaComChaves, mudancasDasChaves, respostasDoPedido,
   CONVERSA_NOVA, MENU_DE_NOVO_MS, conversaComMensagem, idDaConversa, lerConversa, MAX_MENSAGENS_DA_CONVERSA, motivoParaNaoTranscrever, pedidoDaEquipe, transcricaoLimpa, mesesCitados, motivoDoFreioDaResposta, comCabecalho, nomeParaOCliente, vencimentoDoNome, avisosDoDia, conversouHaPouco, dataIso, informacoesDaEmpresa, envioDoArquivoRecebido, motivoParaNaoGuardar, nomeDoArquivoRecebido, textoDoArquivoRecebido, idDaTarefaDoWhatsapp, tarefaDoWhatsapp, especieDaGuia, conversaParaOClaude, documentosParaOClaude, historicoCom, MAX_HISTORICO, mesesParaProcurar, registrosDaPasta, respostaDoEscritor, INSTRUCOES_DO_CLAUDE, opcaoDoClaude, passoComOClaude, perguntaAoClaude, vaiAoClaude, TEXTO_NAO_ENTENDI, TEXTO_NAO_ENTENDI_EQUIPE, TEXTO_DE_ENCERRAR, TEXTO_DE_MAIS_ALGUMA, nomeDaEmpresa, saudacaoDoAtendimento, NOME_DO_ATENDIMENTO, MENU_VALE_MS, NUMERO_DO_ESCRITORIO, RESPOSTA_VALE_MS, TEXTO_DO_ESCRITORIO, TEXTO_FORA_DO_CADASTRO,
-  wavMono16, pedidoDeCobranca, textoDaCobrancaDeDocumentos, TIPO_DA_COBRANCA, ehOkOuObrigado, passoDoOk, TEXTO_DE_ATE_LOGO, quandoAEquipeVolta, textoDoEscritorio, textoNaoEntendiEquipe, contarAudio, LIMITE_DE_AUDIOS_POR_DIA, LIMITE_DE_AUDIOS_POR_NUMERO,
+  modeloIndisponivel, MODELOS_DA_TRANSCRICAO, wavMono16, pedidoDeCobranca, textoDaCobrancaDeDocumentos, TIPO_DA_COBRANCA, ehOkOuObrigado, passoDoOk, TEXTO_DE_ATE_LOGO, quandoAEquipeVolta, textoDoEscritorio, textoNaoEntendiEquipe, contarAudio, LIMITE_DE_AUDIOS_POR_DIA, LIMITE_DE_AUDIOS_POR_NUMERO,
   TEXTO_DO_ESCRITORIO_SEM_AVISO, semEquipeAoCliente, semFalarDaEquipe, PREFIXO_DA_RESPOSTA_AO_CLIENTE, ehTarefaDoWhatsapp, respostaAoClienteDaTarefa, textoDaRespostaDaTarefa, avisoDaEquipeAoCliente, acrescimoNaTarefa, descricaoComAcrescimo, avisoNoCelularDaEquipe, MAX_ITENS_PARA_A_EQUIPE, INSTRUCOES_DO_ESCRITOR,
   TIPO_DA_SIMULACAO, numeroDaSimulacao, pedidoDeSimulacao, saidaDoConteudo, avisosDaSimulacao, lerResultadoDaSimulacao, MAX_SAIDAS_DA_SIMULACAO,
   pedidoDeChamadoDoWhatsapp, perguntaDaAvaliacao, notaDaAvaliacao, obrigadoPelaNota, contarNoDia, textoDoResumo, CONTAGEM_VAZIA, GRUPOS_DAS_CHAVES, CURTO_DA_CHAVE, CHAVES_DO_WHATSAPP, PAI_DA_CHAVE, chaveAparece, nivelDaChave,
@@ -873,5 +873,13 @@ describe('o áudio no simulador (30/11/2026)', () => {
   it('com áudio, o texto pode vir vazio', () => {
     const p = pedidoDeSimulacao({ sessao: 's1', empresa: { codigo: '1', nome: '' }, texto: '', comAudio: true }, { nome: '', email: '', uid: '' });
     expect(p.texto).toBe('');
+  });
+});
+
+describe('o modelo da transcrição (30/11/2026)', () => {
+  it('usa o apelido latest e só troca quando o modelo não existe', () => {
+    expect(MODELOS_DA_TRANSCRICAO[0]).toBe('gemini-flash-lite-latest');
+    expect(modeloIndisponivel('{"error":{"code":404,"message":"This model models/gemini-2.5-flash-lite is no longer available to new users."}}')).toBe(true);
+    expect(modeloIndisponivel('{"error":{"code":429,"message":"Resource has been exhausted"}}')).toBe(false);
   });
 });

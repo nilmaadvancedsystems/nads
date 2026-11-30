@@ -1711,7 +1711,18 @@ export function textoDaRespostaDaTarefa(resposta: string, por: string): string {
 // no total e LIMITE_DE_AUDIOS_POR_NUMERO por número; passou, o áudio não vai ao Gemini e o cliente recebe, uma vez no dia,
 // o pedido para escrever.
 
-export const MODELO_DA_TRANSCRICAO = 'gemini-2.5-flash-lite';
+/**
+ * Os modelos da transcrição, em ordem (30/11/2026: o gemini-2.5-flash-lite "is no longer available to new users", pego pelo
+ * teste do simulador): os apelidos "latest" seguem o modelo atual, como no ia-atendente.js. O seguinte só entra quando o
+ * modelo não existe (404); o erro da cota (429) não troca de modelo.
+ */
+export const MODELOS_DA_TRANSCRICAO = ['gemini-flash-lite-latest', 'gemini-flash-latest'];
+export const MODELO_DA_TRANSCRICAO = MODELOS_DA_TRANSCRICAO[0];
+
+/** O erro do Gemini é "esse modelo não existe / não está disponível" (vale tentar o próximo)? */
+export function modeloIndisponivel(mensagem: string): boolean {
+  return /"code"\s*:\s*404|\b404\b|not found|no longer available|is not supported for generateContent/i.test(String(mensagem || ''));
+}
 export const LIMITE_DE_AUDIOS_POR_DIA = 40;
 export const LIMITE_DE_AUDIOS_POR_NUMERO = 8;
 export const TEXTO_AUDIO_DEMAIS = 'Não consigo ouvir mais áudios hoje. 🙏 Pode escrever o que precisa? Ou digite *menu* para ver as opções.';
@@ -1826,3 +1837,4 @@ export function wavMono16(amostras: Float32Array, taxa: number): Uint8Array {
   for (let i = 0; i < n; i++) { const x = Math.max(-1, Math.min(1, amostras[i])); v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true); }
   return new Uint8Array(buf);
 }
+
