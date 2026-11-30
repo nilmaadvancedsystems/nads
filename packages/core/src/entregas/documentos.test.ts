@@ -27,7 +27,7 @@ import {
 } from './clienteDaEntrega';
 import { clientesSemEntrega, entregasPorDia, idsComEntregaConfirmada, metaDaEquipe, rankingDaEquipe } from './numerosDasEntregas';
 import type { ItemDoDrive } from './drive';
-import { dadosDaSolicitacao, ehOfficeBoy, faltaNaSolicitacao, linhaDaSolicitacao, pendentesPeloPrazo, podeConcluirSolicitacao, problemaDaEntregaDaTarefa, solicitacaoDaTarefa, solicitacaoDoDocumento, tipoProvavelDaEntrega } from './solicitacoes';
+import { dadosDaSolicitacao, ehOfficeBoy, faltaNaSolicitacao, linhaDaSolicitacao, pendentesPeloPrazo, itemDaEntregaDaTarefa, paradaDaTarefa, podeConcluirSolicitacao, problemaDaEntregaDaTarefa, solicitacaoDoDocumento, tipoProvavelDaEntrega } from './solicitacoes';
 
 const cliente = (id: string, nome: string, extra: Record<string, unknown> = {}): ClienteDaRota =>
   clienteDaRotaDoDocumento(id, { nome, codigoOrigem: id.replace(/\D/g, ''), documento: '', entrega: true, ...extra });
@@ -647,9 +647,10 @@ describe('as solicitações', () => {
   });
 });
 
-describe('a tarefa delegada ao office boy vira solicitação', () => {
-  const hoje = new Date(2026, 10, 16);
-  const t = { titulo: 'Retirada de documentação - ME ATACADO', descricao: '', clientes: [{ codigo: 501, nome: 'ME ATACADO LTDA' }], prioridade: 'normal', prazo: '', prazoHora: '' };
+describe('a tarefa delegada ao office boy com a Entrega: a parada na Rota', () => {
+  const hoje = new Date(2026, 10, 30);
+  const t = { titulo: 'Retirada de documentação - ME ATACADO', descricao: 'Com a Joana', clientes: [{ codigo: 501, nome: 'ME ATACADO LTDA' }], prioridade: 'normal', prazo: '2026-12-02', prazoHora: '' };
+  const tarefa = { id: 'abc', numero: 77 };
   it('quem é office boy e o tipo que já vem marcado', () => {
     expect(ehOfficeBoy(['staff', 'office_boy'])).toBe(true);
     expect(ehOfficeBoy(['admin', 'contabil'])).toBe(false);
@@ -659,25 +660,35 @@ describe('a tarefa delegada ao office boy vira solicitação', () => {
     expect(tipoProvavelDaEntrega('Pagar a taxa na prefeitura')).toBe('outro');
     expect(tipoProvavelDaEntrega('Levantamento do estoque')).toBe('entregar');
   });
-  it('o pedido que vai para a fila: o local, a descrição, o prazo e a prioridade', () => {
-    expect(solicitacaoDaTarefa(t, 'buscar', hoje)).toEqual({
-      tipo: 'buscar', local: 'ME ATACADO LTDA', descricao: 'Retirada de documentação - ME ATACADO', clinica: '', funcionario: '', empresa: null, prazo: '2026-11-18', urgente: false,
+  it('o item diz o que fazer e o nome da tarefa', () => {
+    expect(itemDaEntregaDaTarefa('  Retirada de   documentação ', 'buscar')).toBe('Buscar: Retirada de documentação');
+    expect(itemDaEntregaDaTarefa('Contrato social', 'entregar')).toBe('Entregar: Contrato social');
+    expect(itemDaEntregaDaTarefa('Pagar a taxa', 'outro')).toBe('Pagar a taxa');
+    expect(itemDaEntregaDaTarefa('x'.repeat(200), 'outro')).toHaveLength(120);
+  });
+  it('o cliente que a Rota conhece vira a parada dele, com a região; o vencimento é o prazo', () => {
+    const me = cliente('c501', 'ME ATACADO LTDA', { zona: 'Centro' });
+    const p = paradaDaTarefa(t, 'buscar', [cliente('c9', 'OUTRO'), me], tarefa, hoje);
+    expect(p).toEqual({
+      modo: 'rota', para: { tipo: 'cliente', cliente: me }, competencia: '2026-11', vencimento: '2026-12-02',
+      itens: [{ tipo: 'Buscar: Retirada de documentação - ME ATACADO', valor: null }], zona: 'Centro', codigoPagamento: null, foto: null, fotoEhGuia: false, tarefa,
     });
-    const n = solicitacaoDaTarefa({ ...t, descricao: 'Com a Joana,\n\nno balcão.', clientes: [], prioridade: 'urgente', prazo: '2026-11-17', prazoHora: '14:00' }, 'entregar', hoje);
-    expect(n).toMatchObject({ local: '', descricao: 'Retirada de documentação - ME ATACADO — Com a Joana, no balcão. (até 14:00)', prazo: '2026-11-17', urgente: true });
-    expect(solicitacaoDaTarefa({ ...t, prioridade: 'alta' }, 'outro', hoje).urgente).toBe(false);
-    // o documento sai como o da janela de Solicitações
-    expect(dadosDaSolicitacao(solicitacaoDaTarefa(t, 'buscar', hoje), { email: 'v@x', nome: 'Vitor' }, 't')).toEqual({
-      tipo: 'buscar', local: 'ME ATACADO LTDA', descricao: 'Retirada de documentação - ME ATACADO', urgente: false, prazo: '2026-11-18', status: 'pendente', criadoPor: 'v@x', criadoPorNome: 'Vitor', criadoEm: 't',
-    });
+    // o documento leva a tarefa (o robô conclui a tarefa quando a parada é confirmada)
+    expect(dadosDaEntregaNova(p, QUEM, 't')).toMatchObject({ clienteId: 'c501', status: 'pendente', zona: 'Centro', tarefaId: 'abc', tarefaNumero: 77 });
+  });
+  it('sem cliente que a Rota conheça: parada avulsa com os nomes (ou o nome da tarefa)', () => {
+    expect(paradaDaTarefa(t, 'buscar', [], tarefa, hoje).para).toEqual({ tipo: 'avulso', nome: 'ME ATACADO LTDA' });
+    expect(paradaDaTarefa({ ...t, clientes: [] }, 'outro', [], tarefa, hoje).para).toEqual({ tipo: 'avulso', nome: 'Retirada de documentação - ME ATACADO' });
+    expect(paradaDaTarefa({ ...t, clientes: [{ codigo: null, nome: 'Cartório' }] }, 'entregar', [cliente('c501', 'ME')], tarefa, hoje).para).toEqual({ tipo: 'avulso', nome: 'Cartório' });
+    expect(paradaDaTarefa({ ...t, prazo: '' }, 'buscar', [], tarefa, hoje).vencimento).toBe('');
+    // a parada sem tarefa (a Nova entrega) não leva o campo
+    expect(dadosDaEntregaNova({ ...paradaDaTarefa(t, 'buscar', [], tarefa, hoje), tarefa: undefined }, QUEM, 't')).not.toHaveProperty('tarefaId');
   });
   it('o que impede', () => {
-    const c = { ...t, anexos: 0, links: 0 };
-    expect(problemaDaEntregaDaTarefa(c, 'buscar', hoje)).toBe('');
-    expect(problemaDaEntregaDaTarefa({ ...c, anexos: 1 }, 'buscar', hoje)).toBe('A entrega não leva anexos nem links: tire-os ou desmarque Entrega.');
-    expect(problemaDaEntregaDaTarefa({ ...c, links: 1 }, 'buscar', hoje)).toMatch(/anexos nem links/);
-    expect(problemaDaEntregaDaTarefa({ ...c, titulo: ' ' }, 'buscar', hoje)).toBe('Dê um nome à entrega.');
-    expect(problemaDaEntregaDaTarefa({ ...c, prazo: '2026-11-15' }, 'buscar', hoje)).toBe('O prazo da entrega já passou: escolha hoje ou depois.');
-    expect(problemaDaEntregaDaTarefa({ ...c, prazo: '2026-11-16' }, 'buscar', hoje)).toBe('');
+    expect(problemaDaEntregaDaTarefa(t, hoje)).toBe('');
+    expect(problemaDaEntregaDaTarefa({ ...t, titulo: ' ' }, hoje)).toBe('Dê um nome à entrega.');
+    expect(problemaDaEntregaDaTarefa({ ...t, prazo: '2026-11-29' }, hoje)).toBe('O prazo da entrega já passou: escolha hoje ou depois.');
+    expect(problemaDaEntregaDaTarefa({ ...t, prazo: '2026-11-30' }, hoje)).toBe('');
+    expect(problemaDaEntregaDaTarefa({ ...t, prazo: '' }, hoje)).toBe('');
   });
 });

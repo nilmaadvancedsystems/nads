@@ -7,6 +7,7 @@
 //                        atestadoClinica?, atestadoFuncionario?, atestadoEmpresa?, atestadoEmpresaId?,
 //                        concluidoEm?, concluidoPor?, concluidoPorNome? }
 import { rotuloDoCliente, semAcento, type ClienteDaRota } from './documentos';
+import type { EntregaNova } from './confirmacaoDaEntrega';
 
 export type TipoDaSolicitacao = 'entregar' | 'buscar' | 'atestado' | 'outro';
 export const TIPOS_DE_SOLICITACAO: readonly { valor: TipoDaSolicitacao; rotulo: string }[] = [
@@ -148,9 +149,10 @@ export function dadosDaSolicitacao(n: SolicitacaoNova, quem: { email: string; no
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// a tarefa delegada ao office boy vira solicitação (16/11/2026: "quando for delegado para o officeboy, a opcao 'entrega' que vai
-// jogar direto no modulo de entregas"): na Nova tarefa, escolhido o office boy, a caixinha Entrega; marcada, nenhuma tarefa é
-// criada, o pedido vai para a fila do office boy (Entregas › Solicitações) e quem pediu acompanha lá
+// a tarefa delegada ao office boy (16/11/2026: a opção Entrega; 30/11/2026: "remove isso do módulo de entregas, e coloca a
+// função dela para se adaptar nas tarefas do app tarefas, quero que notifique para o office boy"): a Solicitação saiu do
+// Entregas. Marcada a Entrega, a tarefa é criada como qualquer outra (o office boy recebe o aviso na tela, no computador e no
+// celular) e, junto, a parada na Rota, ligada à tarefa (tarefaId): confirmada a parada, o robô conclui a tarefa
 // ---------------------------------------------------------------------------------------------------------------------
 
 /** Os tipos que a tarefa escolhe (o atestado tem o formulário próprio, na janela de Solicitações). */
@@ -172,7 +174,7 @@ export function tipoProvavelDaEntrega(titulo: string): Exclude<TipoDaSolicitacao
   return 'entregar';
 }
 
-/** O que a tarefa leva para a solicitação. */
+/** O que a tarefa leva para a parada. */
 export interface TarefaParaEntrega {
   titulo: string;
   descricao: string;
@@ -184,23 +186,41 @@ export interface TarefaParaEntrega {
   prazoHora: string;
 }
 
-/**
- * A solicitação da tarefa: o local são os clientes, a descrição é o nome com os Detalhes (e a hora do prazo, que a solicitação
- * não tem), o prazo sem data vira o padrão (daqui a 2 dias) e só a prioridade Urgente vira urgente.
- */
-export function solicitacaoDaTarefa(t: TarefaParaEntrega, tipo: Exclude<TipoDaSolicitacao, 'atestado'>, hoje = new Date()): SolicitacaoNova {
-  const detalhes = t.descricao.replace(/\s+/g, ' ').trim();
-  const descricao = t.titulo.trim() + (detalhes ? ' — ' + detalhes : '') + (t.prazo && t.prazoHora ? ' (até ' + t.prazoHora + ')' : '');
-  return {
-    tipo, local: t.clientes.map(c => c.nome.trim()).filter(Boolean).join(', '), descricao, clinica: '', funcionario: '', empresa: null,
-    prazo: t.prazo || prazoPadraoDaSolicitacao(hoje), urgente: t.prioridade === 'urgente',
-  };
-}
-
-/** Por que a tarefa não vai como entrega ('' = vai): os anexos e os links não cabem na solicitação, e o que a solicitação exige. */
-export function problemaDaEntregaDaTarefa(t: TarefaParaEntrega & { anexos: number; links: number }, tipo: Exclude<TipoDaSolicitacao, 'atestado'>, hoje = new Date()): string {
-  if (t.anexos || t.links) return 'A entrega não leva anexos nem links: tire-os ou desmarque Entrega.';
+/** Por que a tarefa não vai com a parada na Rota ('' = vai). */
+export function problemaDaEntregaDaTarefa(t: Pick<TarefaParaEntrega, 'titulo' | 'prazo'>, hoje = new Date()): string {
   if (!t.titulo.trim()) return 'Dê um nome à entrega.';
   if (t.prazo && t.prazo < isoDoDia(hoje)) return 'O prazo da entrega já passou: escolha hoje ou depois.';
-  return faltaNaSolicitacao(solicitacaoDaTarefa(t, tipo, hoje), hoje).texto;
+  return '';
+}
+
+/** O item da parada: o que fazer e o nome da tarefa ("Buscar: procuração no cartório"), até 120 letras. */
+export function itemDaEntregaDaTarefa(titulo: string, tipo: Exclude<TipoDaSolicitacao, 'atestado'>): string {
+  const nome = titulo.replace(/\s+/g, ' ').trim();
+  const prefixo = tipo === 'entregar' ? 'Entregar: ' : tipo === 'buscar' ? 'Buscar: ' : '';
+  return (prefixo + nome).slice(0, 120);
+}
+
+/** A tarefa já gravada que a parada aponta (o robô conclui a tarefa quando a parada é confirmada). */
+export interface TarefaDaParada { id: string; numero: number }
+
+/**
+ * A parada na Rota da tarefa: o primeiro cliente vinculado que a Rota conhece (pelo código), com a região dele; sem ele, uma
+ * parada avulsa com os nomes dos clientes (ou o nome da tarefa). A competência é a do mês de hoje, o vencimento é o prazo.
+ */
+export function paradaDaTarefa(t: TarefaParaEntrega, tipo: Exclude<TipoDaSolicitacao, 'atestado'>, clientesDaRota: readonly ClienteDaRota[], tarefa: TarefaDaParada, hoje = new Date()): EntregaNova {
+  const cliente = t.clientes.map(c => (c.codigo == null ? undefined : clientesDaRota.find(r => r.codigoOrigem != null && String(r.codigoOrigem) === String(c.codigo))))
+    .find((c): c is ClienteDaRota => !!c);
+  const nomes = t.clientes.map(c => c.nome.trim()).filter(Boolean).join(', ');
+  return {
+    modo: 'rota',
+    para: cliente ? { tipo: 'cliente', cliente } : { tipo: 'avulso', nome: (nomes || t.titulo.trim()).slice(0, 120) },
+    competencia: isoDoDia(hoje).slice(0, 7),
+    vencimento: t.prazo || '',
+    itens: [{ tipo: itemDaEntregaDaTarefa(t.titulo, tipo), valor: null }],
+    zona: cliente?.zona || '',
+    codigoPagamento: null,
+    foto: null,
+    fotoEhGuia: false,
+    tarefa,
+  };
 }

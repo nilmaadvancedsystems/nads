@@ -74,8 +74,8 @@ describe('Sênior, Pleno e Júnior: Entregas só o Painel, e o Início para todo
   const paginas = (o: Operador) => aplicacoesDe(o).find(a => a.id === 'entregas')?.paginas.map(p => p.id);
   it('quem não é Diretor só vê o Painel do Entregas; o Diretor e o admin veem tudo', () => {
     for (const n of ['senior', 'pleno', 'junior'] as const) expect(paginas({ ...op(n), departamento: 'fiscal' })).toEqual(['painel']);
-    expect(paginas(op('diretor'))).toEqual(['nova', 'rota', 'painel', 'solicitacoes']);
-    expect(paginas(op('pleno', true))).toEqual(['nova', 'rota', 'painel', 'solicitacoes']);
+    expect(paginas(op('diretor'))).toEqual(['nova', 'rota', 'painel']);
+    expect(paginas(op('pleno', true))).toEqual(['nova', 'rota', 'painel']);
   });
   it('o Início volta para todo mundo', () => {
     for (const n of ['diretor', 'senior', 'pleno', 'junior'] as const) for (const d of ['fiscal', 'contabil', 'dp'] as const)

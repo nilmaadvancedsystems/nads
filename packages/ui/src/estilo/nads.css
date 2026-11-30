@@ -503,6 +503,9 @@ hr{border:0;border-top:1px solid var(--border);margin:24px 0;}
 .step-pill[aria-current="true"]{background:var(--surface);border-color:var(--border-strong);font-weight:600;}
 .step-pill:disabled{opacity:.5;cursor:not-allowed;}
 .step-pill .logo-img{width:14px;height:14px;flex:none;}
+/* só a logo (o Envio das guias, 30/11/2026): o nome fica na dica */
+.step-pill.so-icone{min-width:36px;justify-content:center;padding-inline:10px;}
+.step-pill.so-icone > svg,.step-pill.so-icone > .logo-img{width:16px;height:16px;flex:none;}
 
 /* ---------------------------------- Dialog / Toast ---------------------------------- */
 /* com uma janela aberta, a página de trás não rola nem mostra a barra de rolagem (Vitor, 05/10/2026: "remove esse scroll
@@ -3542,6 +3545,12 @@ button.dp-marca:disabled{cursor:default;opacity:.6;}
 .dp-tabela .dp-guia-valor .dp-guia-valor-num{display:block;}
 
 .dp-tabela-guias .dp-cliente{width:auto;max-width:190px;}
+/* a largura do cliente não muda quando troca o Envio (30/11/2026: "os layouts mudam quando eu troco") */
+.dp-tabela-guias td.dp-cliente{width:190px;min-width:190px;}
+/* Já na pasta (30/11/2026: "o check ta torto"): sem o marcador da lista, o check alinhado com a primeira linha */
+.dp-pasta-lista{list-style:none;padding:0;margin:0 0 12px;display:flex;flex-direction:column;gap:6px;}
+.dp-pasta-lista label{display:flex;align-items:flex-start;gap:8px;cursor:pointer;line-height:1.4;}
+.dp-pasta-lista input[type="checkbox"]{flex:none;margin:2px 0 0;}
 .dp-tabela-guias .dp-cliente > span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .dp-tabela .dp-cliente-nome{max-width:205px;}
 /* Obrigações do DP: o nome inteiro, sem o "…" (Vitor, 28/10/2026), e o responsável embaixo, discreto */
@@ -5791,7 +5800,7 @@ button.uso-pilula:hover{border-color:var(--ink-muted);color:var(--ink);}
 .ctrl-entrega-sinal{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;flex:none;}
 .ctrl-entrega-sinal svg,.ctrl-entrega-sinal .logo-img{width:16px;height:16px;}
 .ctrl-entrega-texto{color:var(--ink-muted);}
-.ctrl-entrega-item{display:inline-flex;align-items:center;gap:8px;}
+.ctrl-entrega-item{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;}
 .ctrl-entrega-item .ctrl-entrega-texto{width:16px;flex:none;visibility:hidden;overflow:hidden;}
 .ctrl-linha-entregue td{background:color-mix(in srgb,var(--success) 5%,transparent);}
 .ctrl-linha-entregue td.ctrl-cod,.ctrl-linha-entregue td.ctrl-nome{background:color-mix(in srgb,var(--success) 5%,var(--surface));}

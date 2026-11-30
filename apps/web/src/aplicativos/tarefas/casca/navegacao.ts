@@ -143,8 +143,8 @@ export const APLICACOES: readonly Aplicacao[] = [
     { id: 'nova', rotulo: 'Nova entrega', icone: 'lapis', titulo: 'Nova entrega' },
     { id: 'rota', rotulo: 'Rota', icone: 'caminhao', titulo: 'Rota' },
     { id: 'painel', rotulo: 'Painel', icone: 'painel', titulo: 'Painel do mês' },
-    // as Solicitações (16/10/2026, "cadê as solicitações"): a aba do Entregas, logo depois do Painel como lá
-    { id: 'solicitacoes', rotulo: 'Solicitações', icone: 'envelope', titulo: 'Solicitações' },
+    // as Solicitações (16/10/2026) saíram em 30/11/2026 (o dono: "remove isso do módulo de entregas"): o pedido ao office boy
+    // é uma tarefa delegada a ele (com a Entrega marcada, vai também a parada na Rota)
   ] },
   // as senhas gov.br e os certificados digitais, no cofre com a chave por pessoa (Vitor, 07/10/2026); todo o escritório
   { id: 'senhas', nome: 'Senhas', icone: 'lock', grupo: 'Escritório', pronta: true, paginas: [
