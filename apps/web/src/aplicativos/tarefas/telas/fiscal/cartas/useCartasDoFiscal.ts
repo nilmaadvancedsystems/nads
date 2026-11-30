@@ -23,10 +23,15 @@ export interface LinhaDasCartas {
   regime: string;
   email: string;
   situacao: cf.SituacaoDoCliente | undefined;
+  /** o selo da coluna da carta (30/11/2026: no mesmo estilo do checklist) */
+  selo: SeloDoChecklist;
 }
 
 /** O selo da coluna do checklist do mês (30/11/2026: no lugar do "—"): enviado, enviando, não deu, aguardando ou pausado. */
-export interface SeloDoChecklist { tom: 'ok' | 'fila' | 'erro' | 'aguarda' | 'pausado'; rotulo: string; quando: string; dica: string }
+export interface SeloDoChecklist { tom: 'ok' | 'fila' | 'erro' | 'aguarda' | 'pausado' | 'neutro'; rotulo: string; quando: string; dica: string }
+
+/** Os números do alto da Carta de balanço, das empresas da tela. */
+export interface NumerosDaCarta { comEmail: number; semEmail: number; enviadas: number; naFila: number; naoDeu: number }
 
 /** Os números do alto do checklist, das empresas da tela (com a busca e o regime). */
 export interface NumerosDoChecklist { recebem: number; semEmail: number; tirados: number; enviados: number; naFila: number; naoDeu: number }
@@ -82,7 +87,17 @@ export function useTelaDasCartas() {
   // ── a Carta de balanço ── (cada aba só ouve o banco quando é aberta: menos leituras)
   const cartas = aba === 'balanco' ? repo.cartas(ano) : VAZIO;
   const situacaoDaCarta = useMemo(() => cf.situacaoPorCliente(cartas.lista, 'cartaBalanco', { ano }), [cartas.lista, ano]);
-  const linhas: LinhaDasCartas[] = clientes.filter(filtra).map(c => ({ ...c, situacao: situacaoDaCarta[String(c.codigo)] }));
+  const linhas: LinhaDasCartas[] = clientes.filter(filtra).map(c => {
+    const situacao = situacaoDaCarta[String(c.codigo)];
+    return { ...c, situacao, selo: seloDaCarta(situacao, !!c.email) };
+  });
+  const numerosDaCarta: NumerosDaCarta = { comEmail: 0, semEmail: 0, enviadas: 0, naFila: 0, naoDeu: 0 };
+  for (const l of linhas) {
+    if (l.email) numerosDaCarta.comEmail++; else numerosDaCarta.semEmail++;
+    if (l.situacao?.situacao === 'enviada') numerosDaCarta.enviadas++;
+    else if (l.situacao?.situacao === 'fila') numerosDaCarta.naFila++;
+    else if (l.situacao?.situacao === 'erro') numerosDaCarta.naoDeu++;
+  }
   const problema = cf.problemaDaCarta(ano, prazo);
   const marcadosDaTela = linhas.filter(l => marcados.has(l.codigo));
   const podeMarcar = (l: LinhaDasCartas) => cf.podeMandarDeNovo(l.situacao);
@@ -192,6 +207,8 @@ export function useTelaDasCartas() {
     marcado: (codigo: number) => marcados.has(codigo), podeMarcar, alternar, marcarTodos,
     todosMarcados: linhas.some(podeMarcar) && linhas.filter(podeMarcar).every(l => marcados.has(l.codigo)),
     quantosMarcados: marcadosDaTela.filter(podeMarcar).length, enviar, mandarTeste, verCarta,
+    // o resumo do alto da carta (30/11/2026, como no checklist)
+    numerosDaCarta, prazoDaCartaCurto: prazo ? diaEMes(prazo) : '—',
     // o checklist
     competencia, mes: cf.mesPorExtenso(competencia), diaDoChecklist: cf.dataBr(cf.diaDoChecklist(competencia)),
     prazoDoChecklist: cf.dataBr(cf.prazoDoChecklist(competencia)), config, linhasDoChecklist, carregandoChecklist: !registros.carregados, doChecklist,
@@ -216,4 +233,12 @@ export function seloDoChecklist(s: cf.SituacaoDoCliente | undefined, o: { fora: 
   if (o.fora || !o.comEmail) return null;
   if (!o.ligado) return { tom: 'pausado', rotulo: 'Pausado', quando: '', dica: 'O envio automático está desligado' };
   return { tom: 'aguarda', rotulo: 'Aguardando', quando: o.dia === 'hoje' ? 'sai hoje, 8h' : 'sai ' + o.dia + ', 8h', dica: 'O robô manda no último dia útil do mês, a partir das 8h' };
+}
+
+/** O selo de um cliente na coluna da Carta de balanço: enviada (com a hora), na fila, não deu ou ainda não enviada. */
+export function seloDaCarta(s: cf.SituacaoDoCliente | undefined, comEmail: boolean): SeloDoChecklist {
+  if (s?.situacao === 'enviada') return { tom: 'ok', rotulo: 'Enviada', quando: hora(s.em), dica: s.para.length ? 'Para ' + s.para.join(', ') : '' };
+  if (s?.situacao === 'fila') return { tom: 'fila', rotulo: 'Na fila', quando: hora(s.em), dica: 'O robô vai mandar' };
+  if (s?.situacao === 'erro') return { tom: 'erro', rotulo: 'Não deu', quando: hora(s.em), dica: s.erro };
+  return { tom: 'neutro', rotulo: 'Não enviada', quando: '', dica: comEmail ? 'Marque e clique em Enviar marcados' : 'Falta o e-mail no Cadastro' };
 }
