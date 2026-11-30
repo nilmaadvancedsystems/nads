@@ -43,7 +43,8 @@ export const NOVIDADES = {
    *  inputado no financeiro, o usuario coloca manual, mas deixa configurado no financeiro"; "Adiciona quantidade tambem") */
   'comissao-quantidade': { desde: '23/11/2026', aprovada: true },
   /** a Entrega na tarefa nova delegada ao office boy (16/11/2026: "quando for delegado para o officeboy, a opcao 'entrega' que vai
-   *  jogar direto no modulo de entregas"): marcada, nenhuma tarefa é criada; o pedido vai para Entregas › Solicitações */
+   *  jogar direto no modulo de entregas"); desde 30/11/2026, com a aba Solicitações fora do Entregas, marcada, a tarefa é criada e
+   *  vai junto a parada na Rota (confirmada a parada, o robô conclui a tarefa) */
   'entrega-do-office-boy': { desde: '16/11/2026', aprovada: false },
   /** a conversa de cada feedback (16/11/2026: "preciso de um chat onde eu possa responder os feedbacks, para entender mais,
    *  fazendo perguntas"): o Perguntar na janela do feedback do admin; quem mandou responde na janela grande e no balão (só aparece

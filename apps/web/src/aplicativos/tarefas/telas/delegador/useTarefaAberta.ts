@@ -108,8 +108,8 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   const [pessoasDocs, setPessoasDocs] = useState<string[]>([]);
   // o ⚡ preencheu com o exemplo: o Criar não grava nada (modo desenvolvedor)
   const [deTeste, setDeTeste] = useState(false);
-  // a Entrega (a novidade 'entrega-do-office-boy', 16/11/2026): a nova delegada ao office boy vai para a fila dele no Entregas
-  // (Entregas › Solicitações) em vez de virar tarefa; null = a caixinha desmarcada
+  // a Entrega (a novidade 'entrega-do-office-boy', 16/11/2026): a nova delegada ao office boy ganha a parada na Rota
+  // (30/11/2026: antes ia para Entregas › Solicitações em vez de virar tarefa); null = a caixinha desmarcada
   const entregaLigada = useNovidade('entrega-do-office-boy');
   const repoDasEntregas = useEntregasDeDocumentos();
   const [tipoDaEntrega, setTipoDaEntrega] = useState<TipoDaEntrega | null>(null);
@@ -142,7 +142,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     status: ehNova && delegar ? 'pendente' : r.status,
     ...(recorrencia ? { recorrencia } : {}),
   };
-  // a Entrega só aparece na nova (não a de documentos) delegada a quem é office boy; marcada, o Criar manda para o Entregas
+  // a Entrega só aparece na nova (não a de documentos) delegada a quem é office boy; marcada, o Criar põe também a parada na Rota
   const papeisDe = (u: string) => acesso.equipe().lista.find(x => x.uid === u)?.papeis || [];
   const podeEntrega = entregaLigada && ehNova && !pedido && delegar && !!r.responsavel && entregas.ehOfficeBoy(papeisDe(r.responsavel.uid));
   const emEntrega = podeEntrega && tipoDaEntrega !== null;
@@ -546,17 +546,10 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
       if (dev && ehNova && !pedido && repete && vezes && !(Number(vezes) >= 1 && Number(vezes) <= tarefas.recorrencia.MAIS_VEZES)) { setErro('Repetir: de 1 a ' + tarefas.recorrencia.MAIS_VEZES + ' vezes.'); return; }
       const problema = d.problemaDaTarefa(final);
       if (problema) { setErro(problema); setAba('tarefa'); return; }
-      // a Entrega: nenhuma tarefa é criada; o pedido vai para a fila do office boy no Entregas
+      // a Entrega (30/11/2026: a Solicitação saiu do Entregas): a tarefa é criada como as outras e, junto, a parada na Rota
       if (emEntrega && tipoDaEntrega) {
-        const problemaDaEntrega = entregas.problemaDaEntregaDaTarefa({ ...tarefaParaEntrega, anexos: pendentes.length, links: linksPendentes.length }, tipoDaEntrega);
+        const problemaDaEntrega = entregas.problemaDaEntregaDaTarefa(tarefaParaEntrega);
         if (problemaDaEntrega) { setErro(problemaDaEntrega); return; }
-        setOcupado('salvar');
-        try {
-          const onde = await repoDasEntregas.enviarSolicitacao(entregas.solicitacaoDaTarefa(tarefaParaEntrega, tipoDaEntrega));
-          toast(onde === 'aparelho' ? 'Sem conexão: a entrega fica no aparelho e sobe sozinha quando a rede voltar.' : 'Entrega enviada para a fila do office boy (Solicitações do Entregas).');
-          criada(false);
-        } catch (e) { setErro('Não enviei a entrega: ' + (e instanceof Error ? e.message : String(e))); } finally { setOcupado(''); }
-        return;
       }
       setOcupado('salvar');
       try {
@@ -564,7 +557,16 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
           const id = await repo.criar(final, pendentes);
           for (const u of linksPendentes) await repo.fixarLink(id, u);
           const paraMim = final.responsavel?.uid === uid;
-          toast(paraMim ? 'Tarefa criada.' : 'Tarefa delegada para ' + final.responsavel?.nome + '.');
+          if (emEntrega && tipoDaEntrega) {
+            // a parada aponta a tarefa: confirmada na Rota (aqui ou no app do Entregas), o robô conclui a tarefa
+            const numero = repo.lista().tarefas.find(x => x.id === id)?.numero ?? 0;
+            try {
+              const { resultado } = await repoDasEntregas.registrar(entregas.paradaDaTarefa(tarefaParaEntrega, tipoDaEntrega, repoDasEntregas.clientes().lista, { id, numero }), []);
+              toast('Tarefa delegada para ' + final.responsavel?.nome + (resultado === 'aparelho' ? '. Sem conexão: a parada na Rota sobe sozinha quando a rede voltar.' : ' e posta na Rota.'));
+            } catch (e) {
+              toast('Tarefa delegada para ' + final.responsavel?.nome + ', mas a parada não entrou na Rota: ' + (e instanceof Error ? e.message : String(e)));
+            }
+          } else toast(paraMim ? 'Tarefa criada.' : 'Tarefa delegada para ' + final.responsavel?.nome + '.');
           criada(paraMim);
         } else if (tarefa) {
           // o parecer escrito vai junto (primeiro: se não gravar, a pessoa fica na tarefa com o texto)

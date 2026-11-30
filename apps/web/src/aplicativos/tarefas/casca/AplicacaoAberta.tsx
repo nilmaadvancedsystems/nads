@@ -7,7 +7,6 @@ import { TopoProvider } from '../../../comum/topo';
 import { ABAS_DO_PAINEL, type AbaDoPainel } from '../telas/dp/abasDoPainel';
 import { NovaEntrega } from '../telas/entregas/NovaEntrega';
 import { PainelDeEntregas } from '../telas/entregas/PainelDeEntregas';
-import { Solicitacoes } from '../telas/entregas/Solicitacoes';
 import { RotaDeEntregas } from '../telas/entregas/RotaDeEntregas';
 import { CascaTarefas } from './CascaTarefas';
 import { aplicacao, aplicacoesDe, BASE, caminhoDaPagina, CARTEIRA_PARA_O_FINANCEIRO, type IdAplicacao } from './navegacao';
@@ -93,7 +92,7 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     case 'area-cliente': return pagina === 'solicitacoes' ? <SolicitacoesDaArea /> : pagina === 'documentos' ? <DocumentosDaArea /> : pagina === 'comunicados' ? <ComunicadosAosClientes /> : pagina === 'clientes' ? <ClientesDaArea /> : <HojeDaArea />;
     case 'financeiro': return <LoginLiberadoNoFinanceiro>{pagina === 'painel' ? <PainelFinanceiro /> : pagina === 'devedores' ? <Devedores /> : pagina === 'resultado' ? <PainelFinanceiro comResultado /> : pagina === 'extrato' || pagina === 'conciliacao' ? <ImportarExtrato /> : pagina === 'configuracoes' ? <ConfiguracoesDoFinanceiro /> : pagina === 'caixa' ? <Caixa /> : pagina === 'honorarios' ? <Honorarios /> : pagina === 'pagar' ? <ContasAPagar /> : pagina === 'comissoes-equipe' ? <ComissoesDaEquipe /> : pagina === 'holerites-equipe' ? <EnviarHolerites /> : pagina === 'insumos-equipe' ? <Insumos /> : pagina === 'equipe' ? <EquipeDoFinanceiro /> : pagina === 'boletos' ? <Boletos /> : pagina === 'plano' ? <PlanoDeContas /> : <NotasFiscais />}</LoginLiberadoNoFinanceiro>;
     // a entrega de documentos aos clientes, trazida do Entregas (16/10/2026)
-    case 'entregas': return pagina === 'painel' ? <PainelDeEntregas /> : pagina === 'solicitacoes' ? <Solicitacoes /> : pagina === 'nova' ? <NovaEntrega /> : <RotaDeEntregas />;
+    case 'entregas': return pagina === 'painel' ? <PainelDeEntregas /> : pagina === 'nova' ? <NovaEntrega /> : <RotaDeEntregas />;
     case 'drive': return <ExploradorDoDrive />;
     // as Ferramentas de documentos (30/10/2026): PDF e planilha, no navegador
     case 'ferramentas': return <Ferramentas />;

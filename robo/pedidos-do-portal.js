@@ -1,41 +1,47 @@
 // Recado que o cliente manda pela página dele ("Falar com o escritório").
 //
 // Ele grava em pedidosDoPortal; aqui, no PC do robô, o recado vira uma
-// solicitação na mesma fila que o office boy já usa, com o nome do cliente
-// junto, e o pedido original é apagado. Quem tem o cargo de office boy
-// recebe aviso no celular.
+// tarefa do office boy no nads (30/11/2026: a aba Solicitações saiu do
+// Entregas; o dono: "coloca a função dela para se adaptar nas tarefas do app
+// tarefas, quero que notifique para o office boy"). O "Buscar documento no
+// cliente" também vira parada na Rota, ligada à tarefa: confirmada a parada,
+// a tarefa se conclui (avisos-push.js). O office boy recebe aviso no celular,
+// e o pedido original é apagado. A regra é do core (tarefaDoOfficeBoy.ts).
 //
 // Cuidados:
 //   - o token diz de quem é: sem portal, ou com link já trocado, o recado é
-//     descartado (não vira solicitação anônima);
+//     descartado (não vira tarefa anônima);
+//   - sem ninguém com o papel office_boy, o recado fica esperando (tenta de
+//     novo a cada 30 min);
+//   - o id da tarefa vem do recado: tentar de novo não cria outra;
 //   - a coleção é pequena e esvazia sozinha, então o ouvinte custa quase nada.
 const { ouvir } = require('./ouvinte');
 
-const ASSUNTOS = {
-  'segunda-via': { tipo: 'documento', titulo: 'Segunda via de guia' },
-  'buscar-documento': { tipo: 'documento', titulo: 'Buscar documento no cliente' },
-  'duvida': { tipo: 'outro', titulo: 'Dúvida do cliente' },
-  'outro': { tipo: 'outro', titulo: 'Recado do cliente' },
-};
+const LINK_DO_NADS = 'https://nilma-nads.web.app/';
 
-// O que vai virar solicitação. Função pura, pra testar sem rede.
-function solicitacaoDoPedido(pedido, cliente, agora) {
-  const assunto = ASSUNTOS[pedido && pedido.assunto] || ASSUNTOS.outro;
-  const nome = (cliente && (cliente.nomeFantasia || cliente.nome)) || 'cliente';
-  return {
-    tipo: assunto.tipo,
-    local: nome,
-    descricao: assunto.titulo + ' — ' + nome + ': ' + String((pedido && pedido.texto) || '').trim().slice(0, 400),
-    urgente: false,
-    status: 'pendente',
-    criadoPor: 'pagina-do-cliente',
-    criadoPorNome: nome + ' (pela página dele)',
-    criadoEm: (agora || new Date()).toISOString(),
-    clienteId: (cliente && cliente.id) || null,
-  };
+/** O código do cliente (o do ERP mora em codigoOrigem nos clientes do Entregas), ou null. */
+function codigoDoCliente(c) {
+  const bruto = c && c.codigoOrigem != null && String(c.codigoOrigem).trim() !== '' ? c.codigoOrigem : c && c.codigo;
+  return bruto != null && String(bruto).trim() !== '' && Number.isFinite(Number(bruto)) ? Number(bruto) : null;
 }
 
-function iniciarPedidosDoPortal(db, log, avisos) {
+/** A tarefa (e a parada, quando é buscar documento) do recado. Função pura, pra testar sem rede. */
+function tarefaDoPedido(P, pedido, cliente, officeBoy, numero, agora) {
+  const em = (agora || new Date()).toISOString();
+  const nome = String((cliente && (cliente.nomeFantasia || cliente.nome)) || 'cliente').slice(0, 120);
+  const t = P.tarefaDoRecado({ id: pedido.id, assunto: pedido.assunto, texto: pedido.texto }, { codigo: codigoDoCliente(cliente), nome }, officeBoy, { numero, em });
+  const campos = Object.assign({}, t, { pessoas: P.pessoasDaTarefa(t) });
+  delete campos.id;
+  let parada = null;
+  if (P.recadoVaiParaARota(pedido.assunto) && cliente && cliente.id) {
+    const rota = P.clienteDaRotaDoDocumento(cliente.id, cliente);
+    const n = P.paradaDaTarefa({ titulo: t.titulo, descricao: t.descricao, clientes: t.clientes, prioridade: 'normal', prazo: '', prazoHora: '' }, 'buscar', [rota], { id: t.id, numero }, agora || new Date());
+    parada = P.dadosDaEntregaNova(n, { email: 'robo', nome: 'Robô' }, em);
+  }
+  return { id: t.id, campos, parada, nome };
+}
+
+function iniciarPedidosDoPortal(db, log, avisos, core = () => require('./gerado/danfse')) {
   const tratando = new Set();
 
   async function tratar(doc) {
@@ -53,11 +59,24 @@ function iniciarPedidosDoPortal(db, log, avisos) {
         return;
       }
       const cliente = Object.assign({ id: cs.id }, cs.data());
-      await db.collection('solicitacoes').add(solicitacaoDoPedido(pedido, cliente));
+      const P = core();
+      const equipe = (await db.collection('usuarios').get()).docs.map(d => Object.assign({ uid: d.id }, d.data()));
+      const officeBoy = P.officeBoyDaEquipe(equipe);
+      if (!officeBoy) { log('recado do cliente esperando: ninguém com o papel office_boy'); return; }
+      const ref = db.collection('nadsTarefasDelegadas').doc(P.idDaTarefaDoRecado(doc.id));
+      let nome = cliente.nomeFantasia || cliente.nome || 'Cliente';
+      if (!(await ref.get()).exists) {
+        const ultima = await db.collection('nadsTarefasDelegadas').orderBy('numero', 'desc').limit(1).get();
+        const numero = (Number(ultima.empty ? 0 : ultima.docs[0].get('numero')) || 0) + 1;
+        const r = tarefaDoPedido(P, { id: doc.id, assunto: pedido.assunto, texto: pedido.texto }, cliente, officeBoy, numero);
+        nome = r.nome;
+        try { await ref.create(r.campos); } catch (err) { if (err.code !== 6) throw err; }
+        if (r.parada) await db.collection('entregas').add(r.parada);
+        log('recado do cliente virou a tarefa #' + numero + ' de ' + officeBoy.nome + ':', nome, '-', pedido.assunto);
+      }
       await doc.ref.delete();
-      log('recado do cliente virou solicitação:', cliente.nome, '-', pedido.assunto);
-      if (avisos) {
-        avisos.enviar('office_boy', '', 'Pedido de cliente', (cliente.nomeFantasia || cliente.nome || 'Cliente') + ': ' + String(pedido.texto || '').slice(0, 80), 'pedido')
+      if (avisos && avisos.enviarPara) {
+        avisos.enviarPara([officeBoy.uid], 'Pedido de cliente', nome + ': ' + String(pedido.texto || '').slice(0, 80), 'pedido', LINK_DO_NADS)
           .catch(err => log('aviso do recado não saiu:', err.message));
       }
     } catch (err) {
@@ -68,11 +87,11 @@ function iniciarPedidosDoPortal(db, log, avisos) {
   ouvir('recados da página do cliente', () => db.collection('pedidosDoPortal').limit(10), snap => {
     snap.docs.forEach(d => { tratar(d); });
   }, log);
-  // o que ficou pra trás (banco fora do ar na hora) é tentado de novo
+  // o que ficou pra trás (banco fora do ar na hora, sem office boy) é tentado de novo
   setInterval(async () => {
     try { (await db.collection('pedidosDoPortal').limit(10).get()).docs.forEach(d => { tratar(d); }); } catch (e) {}
   }, 30 * 60 * 1000);
-  log('recados da página do cliente: ligado');
+  log('recados da página do cliente: ligado (viram tarefa do office boy)');
 }
 
-module.exports = { solicitacaoDoPedido, iniciarPedidosDoPortal };
+module.exports = { tarefaDoPedido, codigoDoCliente, iniciarPedidosDoPortal };

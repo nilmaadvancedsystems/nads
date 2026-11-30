@@ -417,17 +417,20 @@ const lembretes = [{ texto: 'GFIP', dia: 5, quem: 'contabil' }, { texto: 'Boleto
 igual('só o que cai hoje', lb.lembretesDeHoje(lembretes, new Date(2026, 8, 7), semFeriado).map(l => l.texto), ['GFIP']);
 igual('dia sem lembrete devolve vazio', lb.lembretesDeHoje(lembretes, new Date(2026, 8, 10), semFeriado), []);
 
-// ---------- recado da página do cliente ----------
+// ---------- recado da página do cliente (vira tarefa do office boy; 30/11/2026) ----------
 const pp = require('./pedidos-do-portal');
-const solic = pp.solicitacaoDoPedido(
-  { assunto: 'segunda-via', texto: 'Perdi a guia do DAS de agosto' },
-  { id: 'c1', nome: 'PADARIA SAO JORGE LTDA', nomeFantasia: 'Padaria São Jorge' },
-  new Date('2026-09-20T12:00:00Z'));
-igual('recado vira solicitação com nome e texto', [solic.tipo, solic.status, solic.clienteId, solic.descricao],
-  ['documento', 'pendente', 'c1', 'Segunda via de guia — Padaria São Jorge: Perdi a guia do DAS de agosto']);
-igual('assunto desconhecido cai em "outro"', pp.solicitacaoDoPedido({ assunto: 'xxx', texto: 'oi' }, { nome: 'X' }).tipo, 'outro');
-igual('texto comprido é cortado em 400', pp.solicitacaoDoPedido({ assunto: 'duvida', texto: 'a'.repeat(500) }, { nome: 'X' }).descricao.length,
-  'Dúvida do cliente — X: '.length + 400);
+const Pp = require('./gerado/danfse');
+const ob = { uid: 'ob', nome: 'Joaquim' };
+const clienteDoRecado = { id: 'c1', nome: 'PADARIA SAO JORGE LTDA', nomeFantasia: 'Padaria São Jorge', codigoOrigem: '292', zona: 'Centro' };
+const rec = pp.tarefaDoPedido(Pp, { id: 'p1', assunto: 'segunda-via', texto: 'Perdi a guia do DAS de agosto' }, clienteDoRecado, ob, 41, new Date('2026-11-30T12:00:00Z'));
+igual('recado vira tarefa do office boy, com a empresa e o texto', [rec.id, rec.campos.numero, rec.campos.titulo, rec.campos.responsavel.uid, rec.campos.criadaPor.uid, rec.campos.clientes, rec.campos.pessoas],
+  ['recado-p1', 41, 'Segunda via de guia — Padaria São Jorge', 'ob', 'robo', [{ codigo: 292, nome: 'Padaria São Jorge' }], ['robo', 'ob']]);
+igual('o texto do cliente nos Detalhes', rec.campos.descricao, 'O cliente escreveu pela página dele: "Perdi a guia do DAS de agosto"');
+igual('segunda via não vai para a Rota', rec.parada, null);
+const busca = pp.tarefaDoPedido(Pp, { id: 'p2', assunto: 'buscar-documento', texto: 'Pode buscar o contrato' }, clienteDoRecado, ob, 42, new Date('2026-11-30T12:00:00Z'));
+igual('buscar documento vira também parada na Rota, ligada à tarefa', [busca.parada.clienteId, busca.parada.status, busca.parada.zona, busca.parada.tarefaId, busca.parada.tarefaNumero, busca.parada.itens[0].tipo, busca.parada.competencia],
+  ['c1', 'pendente', 'Centro', 'recado-p2', 42, 'Buscar: Buscar documento no cliente — Padaria São Jorge', '2026-11']);
+igual('o código do ERP vem de codigoOrigem; sem ele, nada', [pp.codigoDoCliente({ codigoOrigem: '292' }), pp.codigoDoCliente({ codigo: 7 }), pp.codigoDoCliente({ codigoOrigem: 'x' }), pp.codigoDoCliente({})], [292, 7, null, null]);
 
 // ---------- certidão, procuração e certificado vencendo ----------
 const pv = require('./papeis-vencendo');
