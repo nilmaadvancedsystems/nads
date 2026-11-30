@@ -25,6 +25,8 @@
     "previa": "npm run build:exemplos -w @nads/web && npm run previa -w @nads/web",
     "sites": "node scripts/sites.mjs",
     "faq": "node scripts/faq-para-ia.mjs",
+    "regra:entregas": "node scripts/regra.mjs entregas",
+    "regra:conferencia": "node scripts/regra.mjs conferencia",
     "funcoes:sci": "node scripts/funcoes-sci.mjs",
     "robo:sci": "node scripts/robo-sci.mjs"
   },

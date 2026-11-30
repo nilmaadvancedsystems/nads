@@ -55,9 +55,10 @@ Como os ids se ligam:
 7. **Não faça commit, push, merge nem publicação** (`npm run sites`) sem o dono pedir com todas as letras. Ao terminar a
    ficha, entregue um relatório: o que mudou, os testes que rodaram, o que ficou "a confirmar" e o que precisa do dono,
    do Vitor ou do robô.
-8. **Regra do banco: peça ao Vitor.** Você não publica regra nenhuma. Se a ficha precisa de regra nova, escreva o texto
-   proposto num `.md` em `docs/` (por exemplo `docs/aplicativos/tarefas/regra-<ficha>.md`), marque a ficha como
-   "depende do Vitor" e deixe a tela avisando "o banco ainda não aceita" até a regra sair.
+8. **Regra do banco: peça ao Vitor.** Você não publica regra nenhuma. Se a ficha precisa de regra nova, escreva-a direto
+   em `firebase/entregas/firestore.rules` (desde 30/11/2026 a regra mora no repositório; veja `firebase/LEIAME.md`), confira
+   com `npm run regra:entregas` (compara com a do ar e testa, sem publicar), marque a ficha como "depende do Vitor" e deixe
+   a tela avisando "o banco ainda não aceita" até a regra sair.
 9. **Robô**: se a ficha muda um módulo da nuvem, o relatório tem de lembrar que falta o push **e** a troca do metadado
    `robo-versao` da VM `robo-nilma` pelo gcloud, com o OK do dono. Se a ficha depende do robô do PC, confira antes o
    campo `versao` do documento `robo/painelPC` no banco (o robô parou de se atualizar em 12/11/2026). Robô parado:

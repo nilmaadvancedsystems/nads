@@ -39,6 +39,7 @@ packages/
   core/src/<módulo>/       Model (conferencia, conciliadorzinho, cheque-especial, creditor);  core/src/formatos/  o que é de todos
   ui/                      componentes e estilo (src/estilo/nads.css)
 docs/aplicativos/<app>/    mapas e inventários (a Conferência em concilia-ai/conferencia/)
+firebase/<projeto>/        a regra do Firestore (firestore.rules) e o controle do que está no ar (firebase/LEIAME.md)
 ```
 
 Aplicativo novo = uma pasta em `aplicativos/`, uma em `packages/core/src/` e uma em `docs/aplicativos/`,
@@ -62,7 +63,11 @@ npm run verificar    # tipos + lint das camadas + testes + conexões
 npm run versao       # soma 1 na versão do sistema (0.0.1 → 0.0.2) — uma vez por branch publicada
 npm run publicar     # build ligado ao banco + publica só a hospedagem em https://nads-nilma.web.app
 npm run previa       # build com dados de exemplo + link temporário de prévia (7 dias)
+npm run regra:entregas   # a regra do banco: compara com a do ar, recusa cópia velha e testa (-- --publicar só com o ok do dono)
 ```
+
+A regra do Firestore só se muda em `firebase/entregas/firestore.rules` e só se publica pelo `npm run regra:entregas`.
+Nunca pelo console nem por `firebase deploy` direto. Veja `firebase/LEIAME.md`.
 
 Empresas de exemplo: **901** (comércio), **902** (serviços médicos), **903** (nova, vazia). Na entrada,
 "restaurar exemplos" volta tudo ao início. Os arquivos reais do escritório (balancete, entradas,

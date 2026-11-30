@@ -57,11 +57,16 @@
 // (o único package.json com firebase-admin, o único firebase.json com "functions", e o funcoes/index.js com o Admin SDK e
 // o fetch só para api-auth.sci.com.br e api-relatorio.sci.com.br). Os tokens da SCI ficam no Secret Manager. O site do
 // cliente fala só com essa função, só em aplicativos/cliente/dados/sciReport.ts (ENDERECO_DA_FUNCAO).
+// A regra do Firestore no repositório (2026-11-30, a melhoria escolhida pelo dono: trazer a regra do banco para o repositório;
+// publicar de cópia velha apagou o trabalho de outra sessão em 16/11 e 18/11): SÓ em firebase/<nome>/firestore.rules, com um
+// firebase.json ao lado que só tem "firestore": { "rules" }. Publica-se só pelo scripts/regra.mjs (npm run regra:<nome>), que
+// lê a regra no ar com fetch só para a API das regras (firebaserules.googleapis.com) e publica pelo firebase CLI.
 // Esta checagem falha se:
 //  1. aparecer dependência de rede fora do permitido (só "firebase", e só no apps/web);
 //  2. código fora de apps/web/src/aplicativos/<app>/dados/*.firestore.ts importar/usar Firebase;
 //  3. qualquer código fizer fetch/XHR/WebSocket para fora;
-//  4. o firebase.json (só em apps/web) tiver algo além de "hosting", ou houver arquivo de regras do banco.
+//  4. o firebase.json (só em apps/web) tiver algo além de "hosting", ou houver arquivo de regras do banco fora de
+//     firebase/<nome>/firestore.rules (e o firebase.json de lá com algo além de "firestore.rules").
 // Não edite a lista pra passar: se precisar de outra conexão, pergunte ao usuário.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -96,6 +101,12 @@ const ONDE_PODE_FUNCAO = /[\\/]funcoes[\\/]index\.js$/;
 const ENDERECOS_DA_FUNCAO = ['https://api-auth.sci.com.br/', 'https://api-relatorio.sci.com.br/', 'https://cliente.nilmacontabilidade.com', 'https://nilma-cliente.web.app'];
 const ONDE_PODE_FETCH_SCI = /[\\/]apps[\\/]web[\\/]src[\\/]aplicativos[\\/]cliente[\\/]dados[\\/]sciReport\.ts$/;
 const ENDERECO_DA_FUNCAO_SCI = 'https://southamerica-east1-entregas-2e5e2.cloudfunctions.net/guiasDoSciReport';
+// a regra do Firestore no repositório (2026-11-30): o arquivo e o firebase.json só em firebase/<nome>/; o script que confere e
+// publica fala só com a API das regras
+const ONDE_PODE_REGRA = /^firebase[\\/][a-z-]+[\\/]firestore\.rules$/;
+const ONDE_PODE_FIREBASE_JSON_DA_REGRA = /^firebase[\\/][a-z-]+[\\/]firebase\.json$/;
+const ONDE_PODE_FETCH_REGRA = /[\\/]scripts[\\/]regra\.mjs$/;
+const ENDERECO_DA_API_DAS_REGRAS = 'https://firebaserules.googleapis.com/v1/';
 
 const achados = [];
 // robo/: o robô do escritório (Gmail, Drive, avisos, arquivador, SIEG, FGTS), movido do Entregas para cá a pedido do
@@ -150,6 +161,8 @@ varrer(raiz, p => {
       if (re === TEXTOS_REDE[0] && ONDE_PODE_FUNCAO.test(p) && l.includes('fetch(url, init)') && fs.readFileSync(p, 'utf8').includes('ENDERECOS_DA_SCI.some(e => url.startsWith(e))')) continue;
       // o site do cliente: só a função do SCI Report
       if (re === TEXTOS_REDE[0] && ONDE_PODE_FETCH_SCI.test(p) && l.includes('fetch(ENDERECO_DA_FUNCAO,')) continue;
+      // o script da regra do banco: só a API das regras (conferido no fim)
+      if (re === TEXTOS_REDE[0] && ONDE_PODE_FETCH_REGRA.test(p) && l.includes('fetch(API + caminho,')) continue;
       achados.push(rel + ':' + (i + 1) + ': chamada de rede ("' + re.source + '")');
     }
   });
@@ -161,8 +174,14 @@ const ONDE_PODE_FIREBASE_JSON = path.join('apps', 'web', 'firebase.json');
 varrer(raiz, p => {
   const nome = path.basename(p);
   const rel = path.relative(raiz, p);
-  if (/\.rules$/.test(nome)) achados.push(rel + ': arquivo de regras do banco não pode ficar no repositório');
+  if (/\.rules$/.test(nome) && !ONDE_PODE_REGRA.test(rel)) achados.push(rel + ': arquivo de regras do banco só em firebase/<nome>/firestore.rules');
   if (nome !== 'firebase.json') return;
+  if (ONDE_PODE_FIREBASE_JSON_DA_REGRA.test(rel)) {
+    const j = JSON.parse(fs.readFileSync(p, 'utf8'));
+    const ok = Object.keys(j).join() === 'firestore' && Object.keys(j.firestore || {}).join() === 'rules' && j.firestore.rules === 'firestore.rules';
+    if (!ok) achados.push(rel + ': aqui só { "firestore": { "rules": "firestore.rules" } }');
+    return;
+  }
   if (rel === FIREBASE_JSON_DA_FUNCAO) {
     const chaves = Object.keys(JSON.parse(fs.readFileSync(p, 'utf8')));
     if (chaves.some(k => k !== 'functions')) achados.push(rel + ': só "functions" é permitido aqui (achei: ' + chaves.join(', ') + ')');
@@ -196,6 +215,11 @@ const funcao = path.join(raiz, 'funcoes', 'index.js');
 if (fs.existsSync(funcao)) {
   const outros = (semComentarios(fs.readFileSync(funcao, 'utf8')).match(/https?:\/\/[^'"`\s]+/g) || []).filter(u => !ENDERECOS_DA_FUNCAO.includes(u));
   if (outros.length) { console.error('conexoes: funcoes/index.js só pode citar ' + ENDERECOS_DA_FUNCAO.join(', ') + ' (achei: ' + outros.join(', ') + ')'); process.exit(1); }
+}
+const scriptDaRegra = path.join(raiz, 'scripts', 'regra.mjs');
+if (fs.existsSync(scriptDaRegra)) {
+  const outros = (semComentarios(fs.readFileSync(scriptDaRegra, 'utf8')).match(/https?:\/\/[^'"`\s]+/g) || []).filter(u => u !== ENDERECO_DA_API_DAS_REGRAS);
+  if (outros.length) { console.error('conexoes: scripts/regra.mjs só pode chamar ' + ENDERECO_DA_API_DAS_REGRAS + ' (achei: ' + outros.join(', ') + ')'); process.exit(1); }
 }
 const sciDoCliente = path.join(raiz, 'apps', 'web', 'src', 'aplicativos', 'cliente', 'dados', 'sciReport.ts');
 if (fs.existsSync(sciDoCliente)) {
