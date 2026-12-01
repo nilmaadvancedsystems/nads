@@ -9221,20 +9221,20 @@ button.fsf-ranking-topo:hover b{text-decoration:underline;}
      ver só o véu, não a tela;
    - a lente é o filtro #vidro-lente do index.html (só o Chrome e o Edge); nos outros, o vidro sem a lente. */
 :root{
-  --vidro:light-dark(rgba(255,255,255,.55), rgba(24,28,36,.56));
+  --vidro:light-dark(rgba(255,255,255,.78), rgba(22,25,31,.80));
   /* a altura cheia (a gaveta) fica mais opaca, como a folha da Apple em altura cheia */
   --vidro-cheio:light-dark(rgba(255,255,255,.82), rgba(24,28,36,.82));
-  --vidro-reflexo:linear-gradient(180deg, light-dark(rgba(255,255,255,.50), rgba(255,255,255,.08)) 0, transparent 140px);
-  --vidro-faixa:light-dark(rgba(246,248,250,.38), rgba(255,255,255,.03));
+  --vidro-reflexo:linear-gradient(180deg, light-dark(rgba(255,255,255,.30), rgba(255,255,255,.035)) 0, transparent 120px);
+  --vidro-faixa:light-dark(rgba(246,248,250,.45), rgba(255,255,255,.02));
   --vidro-desfoque:20px;
-  --vidro-saturacao:190%;
+  --vidro-saturacao:140%;
   --vidro-claridade:1.04;
   --vidro-linha:light-dark(rgba(31,35,40,.09), rgba(255,255,255,.07));
   /* a borda que pega a luz: forte no canto de cima à esquerda, some no meio, volta fraca embaixo à direita */
-  --vidro-aro:linear-gradient(135deg, light-dark(rgba(255,255,255,1), rgba(255,255,255,.55)) 0%, light-dark(rgba(255,255,255,.35), rgba(255,255,255,.10)) 22%,
-    transparent 50%, light-dark(rgba(255,255,255,.25), rgba(255,255,255,.06)) 78%, light-dark(rgba(255,255,255,.7), rgba(255,255,255,.22)) 100%);
+  --vidro-aro:linear-gradient(135deg, light-dark(rgba(255,255,255,.85), rgba(255,255,255,.22)) 0%, light-dark(rgba(255,255,255,.25), rgba(255,255,255,.06)) 25%,
+    transparent 50%, light-dark(rgba(255,255,255,.15), rgba(255,255,255,.04)) 80%, light-dark(rgba(255,255,255,.4), rgba(255,255,255,.10)) 100%);
   /* a espessura do vidro: um clarão por dentro da borda e a sombra macia embaixo */
-  --vidro-espessura:inset 0 0 18px light-dark(rgba(255,255,255,.55), rgba(255,255,255,.05)),
+  --vidro-espessura:inset 0 0 14px light-dark(rgba(255,255,255,.35), rgba(255,255,255,.025)),
     inset 0 -10px 24px -12px light-dark(rgba(31,35,40,.10), rgba(0,0,0,.45));
   --vidro-sombra:0 1px 1px light-dark(rgba(31,35,40,.06), rgba(0,0,0,.4)), 0 12px 32px -6px light-dark(rgba(31,35,40,.22), rgba(0,0,0,.55)),
     0 36px 80px -24px light-dark(rgba(31,35,40,.28), rgba(0,0,0,.7));
@@ -9269,7 +9269,7 @@ html.fundo-embacado body::after{-webkit-backdrop-filter:none;backdrop-filter:non
 /* o vidro surge dobrando a luz, não aparecendo aos poucos (Apple: "gradually modulating the light bending"): o desfoque e a
    cor crescem quando a janela abre */
 @property --vidro-desfoque{syntax:'<length>';inherits:true;initial-value:20px;}
-@property --vidro-saturacao{syntax:'<percentage>';inherits:true;initial-value:190%;}
+@property --vidro-saturacao{syntax:'<percentage>';inherits:true;initial-value:140%;}
 @keyframes vidro-surge{from{--vidro-desfoque:0px;--vidro-saturacao:100%;}}
 @media (prefers-reduced-motion:no-preference){
   html:not([data-sem-animacao]) :is(.modal,.pessoal-janela,.cad-janela,.mx-gaveta,.versao-trava-caixa,.sci-paleta)::before{animation:vidro-surge .5s cubic-bezier(.2,.8,.2,1) both;}
@@ -9401,7 +9401,7 @@ table[class*="tabela"] > tbody > tr:hover > td{box-shadow:inset 0 0 0 9999px lig
 table[class*="tabela"] > thead th{font-weight:600;color:var(--ink-muted);}
 /* o foco do teclado: o anel da cor do nads, suave e por fora */
 :is(.btn,.icon-btn,.input,.nf-entrada,select,textarea,input:not([type=checkbox]):not([type=radio]),.step-pill,.subnav-item,.popover-item):focus-visible{
-  outline:3px solid color-mix(in srgb, var(--accent) 45%, transparent);outline-offset:1px;}
+  outline:2px solid color-mix(in srgb, var(--accent) 55%, transparent);outline-offset:1px;}
 /* os indicadores que deslizam até o item escolhido: o realce suave da cor do nads na lateral e nas abas do Cadastro, e a
    cápsula no seletor de abas */
 .subnav-itens.com-indicador > .indicador,.cad-janela-abas.com-indicador > .indicador{border-radius:10px;background:light-dark(rgba(31,35,40,.08), rgba(255,255,255,.09));}
