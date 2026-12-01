@@ -9,8 +9,8 @@
 // E, só leitura, os bancos de cada cliente que o Entregas já sabe (clientes: bancos e contasBancarias, que o robô
 // aprende pelo Drive e pelos extratos). E o interruptor dessa leitura do robô: config/indiceDrive.contas (só o
 // admin grava, pela regra do Entregas; a gravação mexe só nesse campo).
-import { formatos, type empresas } from '@nads/core';
-import { deleteField, doc, getDoc, onSnapshot, setDoc as setDocBruto, writeBatch as writeBatchBruto } from 'firebase/firestore';
+import { entregas, formatos, type empresas } from '@nads/core';
+import { Bytes, collection, deleteField, doc, getDoc, getDocs, onSnapshot, setDoc as setDocBruto, writeBatch as writeBatchBruto } from 'firebase/firestore';
 import { estamosAtualizando } from '@nads/ui';
 import { criarCacheDaAtualizacao } from '../../../comum/cacheDaAtualizacao';
 import { bancoDoEntregas, contaDoEntregas } from './entregas.firestore';
@@ -53,6 +53,43 @@ export async function cnpjNoCadastro(nome: string): Promise<string> {
   const s = await getDoc(doc(bancoDoEntregas(), 'cadastro', formatos.slug(nome)));
   const d = s.exists() ? (s.data() as { cnpj?: unknown; receita?: { cnpj?: unknown } }) : null;
   return String(d?.cnpj || d?.receita?.cnpj || '').replace(/\D/g, '');
+}
+
+// ---------- o CCMEI do MEI (Vitor, 01/12/2026: "ter um botão de upar o CCMEI, e deixar ele armazenado no banco") ----------
+//   cadastro/{slug}/documentos/ccmei          → { arquivo, tamanho, partes, cnpj, enviadoEm, enviadoPor }
+//   cadastro/{slug}/documentos/ccmei/partes/n → { dados } (o PDF em pedaços de 900 KB)
+/** o CCMEI guardado (sem os bytes) */
+export interface CcmeiNoBanco { arquivo: string; tamanho: number; cnpj: string; enviadoEm: string; enviadoPor: string }
+export const LIMITE_DO_CCMEI = 5 * 1024 * 1024;
+
+/** Grava o CCMEI da empresa: os pedaços primeiro, o documento só depois que tudo subiu (o de antes é trocado). */
+export async function guardarCcmeiNoBanco(nome: string, a: { nome: string; bytes: Uint8Array }, cnpj: string, por: string): Promise<void> {
+  if (a.bytes.length > LIMITE_DO_CCMEI) throw new Error('O CCMEI passa de 5 MB.');
+  const db = bancoDoEntregas();
+  const ref = doc(db, 'cadastro', formatos.slug(nome), 'documentos', 'ccmei');
+  const partes = entregas.partesDoArquivo(a.bytes);
+  for (let i = 0; i < partes.length; i++) await setDoc(doc(ref, 'partes', String(i)), { dados: Bytes.fromUint8Array(partes[i]) });
+  await setDoc(ref, { arquivo: entregas.nomeParaEnviar(a.nome), tamanho: a.bytes.length, partes: partes.length, cnpj: cnpj.replace(/\D/g, ''), enviadoEm: new Date().toISOString(), enviadoPor: por.slice(0, 100) });
+}
+
+/** O CCMEI da empresa (sem os bytes); null se não tiver. */
+export async function ccmeiNoBanco(nome: string): Promise<CcmeiNoBanco | null> {
+  const s = await getDoc(doc(bancoDoEntregas(), 'cadastro', formatos.slug(nome), 'documentos', 'ccmei'));
+  if (!s.exists()) return null;
+  const d = s.data();
+  return { arquivo: String(d.arquivo || 'CCMEI.pdf'), tamanho: Number(d.tamanho) || 0, cnpj: String(d.cnpj || ''), enviadoEm: String(d.enviadoEm || ''), enviadoPor: String(d.enviadoPor || '') };
+}
+
+/** Os bytes do PDF do CCMEI, juntando os pedaços. */
+export async function bytesDoCcmeiNoBanco(nome: string): Promise<Uint8Array> {
+  const ref = doc(bancoDoEntregas(), 'cadastro', formatos.slug(nome), 'documentos', 'ccmei');
+  const s = await getDocs(collection(ref, 'partes'));
+  const pedacos = s.docs.sort((x, y) => Number(x.id) - Number(y.id)).map(x => (x.data().dados as Bytes).toUint8Array());
+  if (!pedacos.length) throw new Error('O CCMEI não está mais no banco.');
+  const todo = new Uint8Array(pedacos.reduce((t, p) => t + p.length, 0));
+  let k = 0;
+  for (const p of pedacos) { todo.set(p, k); k += p.length; }
+  return todo;
 }
 
 /** O documento da empresa na Conferência (só leitura: de onde sai o plano "do balancete"). */
