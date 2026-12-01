@@ -213,6 +213,7 @@ function contexto(pedidos, emitir) {
   }
 
   verdade('CDT: o aviso de pendência é a pendência de verdade', (r => r.final && /SEF-MG/.test(r.impedimento))(R.respostaDaCdt(['Contribuinte possui pendências. Não é possível emitir a certidão.'], 'menu')));
+  verdade('CDT: a janela do CNPJ e o nome do portal não são pendência (01/12/2026)', (r => !r.final && !r.impedimento)(R.respostaDaCdt(['Emissão de CDT para empresa Para prosseguir com a emissão da CDT, informe o CNPJ desejado. CNPJ CANCELAR', 'Secretaria de Fazenda CDT Certidão de Débitos Tributários'], 'menu')));
   verdade('CDT: sem aviso, erro comum (tenta de novo)', (r => !r.final && /sem aviso/.test(r.erro))(R.respostaDaCdt([], 'menu')));
 
   console.log((falhas ? falhas + ' de ' + total + ' FALHARAM' : 'ok: ' + total + ' testes do robô das certidões'));
