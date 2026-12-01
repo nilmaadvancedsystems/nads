@@ -2573,11 +2573,6 @@ html[data-visual="cristal"]{
   @media (max-width:560px){.cli-app .cli-fat-abas{width:auto;}}
   /* o segmentado das Solicitações cabe no painel estreito */
   .cli-app .cli-sc-filtro{padding:0 10px;font-size:12.5px;}
-  /* a luz ambiente por trás do vidro (como os fundos da Apple): um brilho leve da cor do nads em cima, à esquerda, e um tom
-     frio embaixo, à direita; parado ao rolar. Dá cor ao que a barra lateral e a de cima desfocam. Sem ele no OLED. */
-  .cli-app.cli-raiz{background:
-    radial-gradient(1100px 700px at 0% -10%, light-dark(color-mix(in srgb, var(--accent) 9%, transparent), color-mix(in srgb, var(--accent) 13%, transparent)), transparent 70%),
-    radial-gradient(900px 700px at 105% 110%, light-dark(rgba(90,130,230,.08), rgba(90,130,230,.10)), transparent 70%),
-    var(--bg);background-attachment:fixed;}
-  &[data-oled] .cli-app.cli-raiz{background:#000;}
+  /* sem a luz ambiente colorida (01/12/2026: "erro de cor": o brilho da cor do nads, realçado pelo vidro, deixava a barra de
+     cima e a lateral num marrom avermelhado); o fundo de sempre */
 }
