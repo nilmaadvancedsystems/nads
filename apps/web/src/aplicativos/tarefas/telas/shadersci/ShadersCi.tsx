@@ -29,7 +29,8 @@ export function ShadersCi() {
     <section className="sci">
       {/* o título da página é a empresa aberta, no lugar de "minimum" (24/11/2026: "troque o titulo minimum pelo nome da empresa numero e nome") */}
       {/* só o número e a setinha (30/11/2026: "pode colocar a empresa com apenas o numero e a setinha"); o nome na dica */}
-      <TituloDoTopo titulo={vm.empresa ? (vm.empresa.codigo != null ? String(vm.empresa.codigo) : vm.empresa.nome) : ''}
+      {/* na tela inicial (sem app aberto), o número e o nome inteiro (01/12/2026: "nessa tela inicial pode colocar o nome inteiro da empresa") */}
+      <TituloDoTopo titulo={vm.empresa ? (vm.empresa.codigo == null ? vm.empresa.nome : !vm.app ? vm.empresa.codigo + ' · ' + vm.empresa.nome : String(vm.empresa.codigo)) : ''}
         aoTrocar={vm.empresa ? () => { void vm.trocarEmpresa(); } : undefined} dicaDoTrocar={vm.empresa ? vm.empresa.nome + ' · os apps e a troca de empresa' : 'Os apps e a troca de empresa'}
         // o clique no nome abre os outros apps e o Trocar de empresa, que volta para a escolha (25/11/2026: "Clicando nessa tela ele
         // pode sair, que vai voltar para tela inicial de selecao de empresa. Ou aparece o nome dos outros aplicativos")

@@ -93,10 +93,13 @@ function proximaManha(ms) {
   const faltam = ((7 * 60 - m) + 1440) % 1440 || 1440;
   return ms + faltam * 60000 - (new Date(ms).getUTCSeconds() * 1000 + new Date(ms).getUTCMilliseconds());
 }
-/** até quando a pessoa pode resolver: 10 min, sem passar das 7h55 */
+/**
+ * até quando a pessoa pode resolver: 20 min, sem passar das 7h55. 01/12/2026: são dois desafios (o da Receita e, no
+ * "Seu certificado digital", o do gov.br), e 10 min não deram.
+ */
 function fimDaEsperaDaPessoa(ms) {
   const m = minutoEmBrasilia(ms);
-  return Math.min(ms + 10 * 60000, ms + (7 * 60 + 55 - m) * 60000);
+  return Math.min(ms + 20 * 60000, ms + (7 * 60 + 55 - m) * 60000);
 }
 
 /** "58 PADARIA (10/2026)" para o painel. */
@@ -249,6 +252,16 @@ function criarPortalNoChrome(log) {
     async esperarPessoa(pessoa) {
       const ref = pessoa.ref;
       await ref.update({ status: 'verificacao', verificacaoDesde: new Date().toISOString() }).catch(() => {});
+      // 01/12/2026: a foto congelou depois do "Verificar". A aba do e-CAC divide o Chrome com a do robô do FGTS, e a aba de
+      // fundo o Chrome não desenha (a foto espera um quadro que não vem; o hCaptcha também para). Agora a aba do e-CAC fica na
+      // frente, "com o foco" para a página, e a foto tem prazo: se não vier em 5 s, o laço segue com os cliques.
+      await page.bringToFront().catch(() => {});
+      try { const cdp = await page.target().createCDPSession(); await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true }); } catch (_) { /* segue sem */ }
+      const foto = () => Promise.race([
+        page.screenshot({ type: 'jpeg', quality: 50, fullPage: false, encoding: 'base64' }),
+        new Promise((_, falhou) => setTimeout(() => falhou(new Error('a foto não veio em 5 s')), 5000)),
+      ]);
+      let fotosPerdidas = 0;
       try { if (pessoa.avisar) await pessoa.avisar(); } catch (_) { /* o aviso no celular não segura a tela */ }
       const aoVivo = ref.collection('ao-vivo').doc('tela');
       const cliques = [];
@@ -277,9 +290,14 @@ function criarPortalNoChrome(log) {
           if (Date.now() - ultimaFoto > 1500) {
             ultimaFoto = Date.now();
             try {
-              const imagem = await page.screenshot({ type: 'jpeg', quality: 50, fullPage: false, encoding: 'base64' });
+              const imagem = await foto();
               await aoVivo.set({ imagem, largura: LARGURA, altura: ALTURA, quando: new Date().toISOString() });
-            } catch (_) { /* a página está trocando; a próxima foto vem */ }
+              fotosPerdidas = 0;
+            } catch (err) {
+              // a página está trocando, ou a aba foi para o fundo: traz para a frente de novo; a próxima foto vem
+              if (++fotosPerdidas % 3 === 1) log('PGDAS: a foto da tela não veio -', err.message, '·', page.url().split('?')[0]);
+              await page.bringToFront().catch(() => {});
+            }
           }
           await dormirPadrao(300);
         }
@@ -297,6 +315,8 @@ function criarPortalNoChrome(log) {
         // o tamanho fixo: a tela ao vivo e os cliques da pessoa usam as mesmas medidas (a regra aceita até 1280 × 900)
         await page.setViewport({ width: LARGURA, height: ALTURA }).catch(() => {});
       }
+      // a aba do e-CAC na frente (01/12/2026: a de fundo o Chrome não desenha, e o hCaptcha e a foto param)
+      await page.bringToFront().catch(() => {});
       await page.goto(PORTAL.ecac, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
       await dormirPadrao(3000);
       if (await logado()) return '';

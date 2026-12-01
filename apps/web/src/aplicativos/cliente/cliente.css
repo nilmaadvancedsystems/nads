@@ -2501,3 +2501,87 @@ html.cli-tut-aberto::-webkit-scrollbar,html.cli-tut-aberto body::-webkit-scrollb
   .cli-app .cli-contato-destaque .cli-acoes{display:flex;justify-content:center;width:100%;gap:8px;}
   .cli-app .cli-contato-destaque .cli-acoes > *{flex:1 1 0;justify-content:center;}
 }
+
+/* ═══ O Cristal na Área do Cliente (01/12/2026: "aplica isso na área do cliente", "Visual único") ═══
+   A Área vem sempre no visual Cristal (dados/aparencia.ts): as janelas, os menus, os cartões e os botões seguem o do nads
+   (estilo/nads.css, "O visual Cristal"); aqui, o vidro nas peças próprias da Área: a barra de cima (presa no alto, a página
+   rola por baixo), a barra lateral, a janela dos arquivos, a busca e o balão do tutorial. Com o OLED, o preto puro de
+   sempre (as regras do OLED, acima, valem por cima destas). */
+html[data-visual="cristal"]{
+  .cli-app .cli-topo{background:transparent;border-bottom-color:var(--vidro-linha);box-shadow:none;isolation:isolate;}
+  .cli-app .cli-topo::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--vidro-reflexo), var(--vidro-barra);
+    -webkit-backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao));backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao));}
+  .cli-app .cli-lateral{background:var(--vidro-reflexo), var(--vidro-gaveta);border-right-color:var(--vidro-linha);
+    -webkit-backdrop-filter:blur(28px) saturate(var(--vidro-saturacao));backdrop-filter:blur(28px) saturate(var(--vidro-saturacao));}
+  /* a janela dos arquivos e a busca: o mesmo vidro das janelas do nads */
+  .cli-arquivo-janela,.cli-app.cli-busca-janela{position:relative;isolation:isolate;background:transparent;border-color:transparent;border-radius:var(--vidro-canto);box-shadow:var(--vidro-sombra);}
+  .cli-arquivo-janela::before,.cli-app.cli-busca-janela::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+    background:var(--vidro-reflexo), var(--vidro-regular);box-shadow:var(--vidro-espessura);
+    -webkit-backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade));
+    backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade));}
+  .cli-arquivo-janela::after,.cli-app.cli-busca-janela::after{content:"";position:absolute;inset:0;z-index:5;border-radius:inherit;pointer-events:none;padding:1px;background:var(--vidro-aro);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);}
+  .cli-arquivo-fundo{-webkit-backdrop-filter:none;backdrop-filter:none;}
+  /* o balão do tutorial: vidro regular, com o véu de trás sem desfoque */
+  .cli-tut-balao{background:var(--vidro-regular);border-color:transparent;
+    -webkit-backdrop-filter:blur(22px) saturate(var(--vidro-saturacao));backdrop-filter:blur(22px) saturate(var(--vidro-saturacao));
+    box-shadow:var(--vidro-sombra), inset 0 0 0 1px light-dark(rgba(255,255,255,.7), rgba(255,255,255,.10)), inset 0 1px 0 light-dark(rgba(255,255,255,.95), rgba(255,255,255,.14));}
+  .cli-tut-fundo{-webkit-backdrop-filter:none;backdrop-filter:none;}
+  @media (max-width:640px){.cli-arquivo-janela{border-radius:0;}}
+  /* no computador, a barra lateral flutua: o painel de vidro solto da borda, como a barra lateral do macOS novo (Apple: as
+     barras laterais "flutuam" na camada de vidro); o conteúdo se afasta na mesma medida */
+  @media (min-width:768px){
+    .cli-app .cli-lateral{top:10px;left:10px;bottom:10px;border:0;border-radius:20px;
+      box-shadow:var(--vidro-sombra), inset 0 0 0 1px light-dark(rgba(255,255,255,.7), rgba(255,255,255,.08)), inset 0 1px 0 light-dark(rgba(255,255,255,.95), rgba(255,255,255,.12));}
+    .cli-app .cli-corpo{padding-left:284px;}
+    .cli-app.cli-recolhida .cli-corpo{padding-left:84px;}
+  }
+  /* a barra de abas do celular: a cápsula de vidro solta da borda, como a barra de abas do iPhone (iOS 26) */
+  @media (max-width:767px){
+    .cli-app .cli-abas-baixo{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));padding:6px;border:0;border-radius:30px;
+      background:var(--vidro-reflexo), var(--vidro-menu);
+      -webkit-backdrop-filter:blur(22px) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade));backdrop-filter:blur(22px) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade));
+      box-shadow:var(--vidro-sombra), inset 0 0 0 1px light-dark(rgba(255,255,255,.7), rgba(255,255,255,.10)), inset 0 1px 0 light-dark(rgba(255,255,255,.95), rgba(255,255,255,.14));}
+    .cli-app .cli-aba-baixo{border-radius:24px;}
+    .cli-app .cli-aba-baixo-conta{box-shadow:none;}
+    .cli-app .cli-main{padding-bottom:calc(108px + env(safe-area-inset-bottom));}
+  }
+  /* ─── a mesma família de controles (01/12/2026: "pode mexer na ui pra ficar mais condizente") ───
+     As três "abas" da Área (as segmentadas do RH e do Faturamento, as fichas Ativos/Inativos e as sublinhadas das
+     Solicitações) viram o controle segmentado da Apple: a cápsula com o item escolhido numa pílula neutra levantada (sem o
+     realce vermelho); os botões, a busca e o "Nova solicitação" em cápsula, como os controles do iPhone. */
+  .cli-app :is(.cli-fat-abas,.cli-sol-filtros,.cli-sc-filtros){gap:2px;padding:3px;border:1px solid var(--vidro-linha);border-radius:999px;
+    background:light-dark(rgba(31,35,40,.05), rgba(255,255,255,.05));}
+  .cli-app .cli-sol-filtros{align-self:flex-start;margin:4px 4px 10px;width:max-content;max-width:calc(100% - 8px);}
+  .cli-app .cli-sc-filtros{margin:10px 10px 4px;width:max-content;max-width:calc(100% - 20px);}
+  .cli-app .cli-reg-equipe-topo .cli-sol-filtros{margin:0;}
+  .cli-app :is(.cli-fat-aba,.cli-sol-filtro,.cli-sc-filtro){height:30px;padding:0 14px;border-radius:999px;font-size:13px;font-weight:500;color:var(--ink-muted);}
+  .cli-app :is(.cli-fat-aba,.cli-sol-filtro,.cli-sc-filtro):hover:not(.ativa):not(.ativo){background:light-dark(rgba(31,35,40,.05), rgba(255,255,255,.06));color:var(--ink);}
+  /* o escolhido como no seletor de abas do nads (01/12/2026: "eu gostei dessas seleções aqui"): a pílula da cor do cartão,
+     com o contorno fino e o brilho em cima */
+  .cli-app :is(.cli-fat-aba.ativa,.cli-sol-filtro.ativo,.cli-sc-filtro.ativo){color:var(--ink);font-weight:600;background:light-dark(#fff, var(--surface));
+    box-shadow:inset 0 0 0 1px light-dark(rgba(31,35,40,.10), rgba(255,255,255,.10)), 0 1px 2px light-dark(rgba(31,35,40,.12), rgba(0,0,0,.45)), inset 0 1px 0 light-dark(rgba(255,255,255,.9), rgba(255,255,255,.08));}
+  .cli-app .cli-fat-aba.ativa svg{color:var(--ink);}
+  .cli-app .cli-sc-filtro.ativo::after{display:none;}
+  .cli-app .cli-sol-filtro.ativo b{background:light-dark(rgba(31,35,40,.10), rgba(255,255,255,.16));color:var(--ink);}
+  /* botões e busca em cápsula */
+  .cli-app :is(.btn,.cli-busca-topo){border-radius:999px;}
+  .cli-app .cli-topo :is(.icon-btn,.cli-sino){border-radius:999px;}
+  /* os cartões da Área, os cantos da mesma família das janelas */
+  .cli-app .card{border-radius:16px;}
+  @media (max-width:560px){.cli-app .cli-fat-abas{width:auto;}}
+  /* o segmentado das Solicitações cabe no painel estreito */
+  .cli-app .cli-sc-filtro{padding:0 10px;font-size:12.5px;}
+  /* sem a luz ambiente colorida (01/12/2026: "erro de cor": o brilho da cor do nads, realçado pelo vidro, deixava a barra de
+     cima e a lateral num marrom avermelhado); o fundo de sempre */
+  /* a barra de cima no tom do fundo (01/12/2026: "a parte de cima com a Personaly Company ... tá estranho"): sem a faixa mais
+     escura e sem a linha de baixo, que paravam na lateral flutuante e faziam uma emenda; fica só o desfoque quando o
+     conteúdo passa por baixo (o "scroll edge" da Apple) */
+  .cli-app .cli-topo{border-bottom-color:transparent;}
+  .cli-app .cli-topo::before{background:color-mix(in srgb, var(--bg) 80%, transparent);
+    -webkit-mask-image:linear-gradient(to bottom, #000 70%, transparent);mask-image:linear-gradient(to bottom, #000 70%, transparent);}
+  /* o quadrinho da empresa: sem o aro branco grosso; o logo ocupa o quadrinho, com o contorno fino */
+  .cli-app .cli-empresa-ico{border-color:var(--vidro-linha);border-radius:10px;}
+  .cli-app .cli-empresa-logo{padding:0;}
+}

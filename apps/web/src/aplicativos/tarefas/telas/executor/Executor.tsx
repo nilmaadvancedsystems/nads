@@ -178,6 +178,14 @@ export function Executor() {
     dispensou.current = chaveDaTela;
     vm.dispensarSemCheque();
   }, [chequeDesnecessario, chaveDaTela, vm]);
+  // o Pró-labore da empresa sem conta de pró-labore (01/12/2026, Vitor: "Sim, dispensa"): na etapa da vez, dispensa e segue, como o cheque
+  const dispensouProlabore = useRef('');
+  const prolaboreDesnecessario = vm.etapa?.id === 'pro-labore' && requisitos?.semProlabore === true && !vm.soOlhando && !vm.revendo && !vm.delegada;
+  useEffect(() => {
+    if (!prolaboreDesnecessario || dispensouProlabore.current === chaveDaTela) return;
+    dispensouProlabore.current = chaveDaTela;
+    vm.dispensarSemProlabore();
+  }, [prolaboreDesnecessario, chaveDaTela, vm]);
   const requisitosConhecidos = temChecklist ? folha.faltam !== null : vm.tela ? !!requisitos : true;
   // sair da etapa por qualquer lugar do app só sai: o "Por que interromper?" saiu (Vitor, 12/11/2026: "Remove isso aqui, não quero mais")
   if (vm.esperandoEmpresa) return null;
@@ -191,6 +199,9 @@ export function Executor() {
   // tudo ok na etapa da vez (Vitor, 28/10/2026): o check automático e a próxima etapa revelada, para a pessoa clicar
   const botoesDaEtapa = vm.etapa && telaPronta && !vm.revendo && !vm.delegada && !vm.soOlhando;
   const liberada = !!botoesDaEtapa && !faltam && requisitosConhecidos && !vm.conferindo;
+  // a etapa da frente aberta só para ver, com tudo ok (01/12/2026, Vitor, no Honorários: "se honorário tá zerando, tá certo uai, pode
+  // dar check"): o mesmo check automático da da vez; quando ela chegar, segue como sempre
+  const vistaOk = !!vm.etapa && telaPronta && vm.soOlhando && !faltam && requisitosConhecidos && !vm.conferindo;
   // a etapa delegada: só ela na lateral, o resto da empresa fica bloqueado
   // a tarefa em conjunto: quem recebeu vê só as etapas dele (Vitor, 12/11/2026)
   const visiveis = vm.delegada ? vm.etapas.filter(e => e.atual)
@@ -217,7 +228,7 @@ export function Executor() {
     // icone do aviaozinho de papel, para mostrar que aquela etapa esta delegada"); feita, o check de sempre. Na final desde 19/11/2026.
     caixa: e.situacao === 'feita' && e.laranja ? 'laranja' as const : e.situacao === 'feita' ? 'marcada' as const
       : !vm.soAsMinhas && !vm.delegada && vm.comQuem(e.id) ? 'delegada' as const
-      : e.daVez && liberada ? 'marcada' as const : e.situacao === 'interrompida' ? 'parada' as const : 'vazia' as const,
+      : (e.daVez && liberada) || (e.atual && vistaOk) ? 'marcada' as const : e.situacao === 'interrompida' ? 'parada' as const : 'vazia' as const,
     // as da frente que ainda não foram feitas: mais apagadas; a próxima, liberada, revelada
     apagada: !vm.diretorDeFora && !vm.delegada && !vm.soAsMinhas && !!vm.etapa && e.n > nDaVez && e.situacao !== 'feita' && e.id !== proxima?.id && !vm.livre(e.id),
   }));

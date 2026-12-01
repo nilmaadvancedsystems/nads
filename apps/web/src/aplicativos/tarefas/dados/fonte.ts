@@ -91,7 +91,7 @@ import { criarSaudeMemoria, type RepoSaude } from './saude';
 import { criarSaudeFirestore } from './saude.firestore';
 import { criarPainelRoboMemoria, type RepoPainelRobo } from './painelRobo';
 import { criarPainelRoboFirestore } from './painelRobo.firestore';
-import { balanceteNoEntregas, clientesNoEntregas, conferenciaNoBanco, gravarLeituraDeContas, ouvirLeituraDeContas, portaCadastroFirestore } from './cadastro.firestore';
+import { balanceteNoEntregas, bytesDoCcmeiNoBanco, ccmeiNoBanco, clientesNoEntregas, conferenciaNoBanco, gravarLeituraDeContas, guardarCcmeiNoBanco, ouvirLeituraDeContas, portaCadastroFirestore, type CcmeiNoBanco } from './cadastro.firestore';
 import { criarRepoTarefasFirestore, extratorNoBanco, type RepoTarefasFirestore } from './tarefas.firestore';
 import { ligadoAoBanco } from '../../../comum/modoDesenvolvedor';
 import { definirEmpresasExtras } from '../../../comum/empresaDaRota';
@@ -277,6 +277,23 @@ export function dadosDaEmpresaNoEntregas(): Promise<Map<number, empresas.cadastr
 function clientesDoEntregas(): Promise<Record<string, unknown>[]> {
   if (!docsDoEntregas) docsDoEntregas = (noBanco ? clientesNoEntregas() : Promise.resolve(CLIENTES_EXEMPLO)).catch(() => []);
   return docsDoEntregas;
+}
+
+// o CCMEI do MEI (01/12/2026): no banco, cadastro/{slug}/documentos/ccmei; no modo desenvolvedor, só nesta aba
+export type { CcmeiNoBanco };
+const ccmeisDeExemplo = new Map<string, { info: CcmeiNoBanco; bytes: Uint8Array }>();
+export function guardarCcmei(nome: string, a: { nome: string; bytes: Uint8Array }, cnpj: string, por: string): Promise<void> {
+  if (noBanco) return guardarCcmeiNoBanco(nome, a, cnpj, por);
+  ccmeisDeExemplo.set(formatos.slug(nome), { info: { arquivo: a.nome, tamanho: a.bytes.length, cnpj, enviadoEm: new Date().toISOString(), enviadoPor: por }, bytes: a.bytes });
+  return Promise.resolve();
+}
+export function ccmeiDaEmpresa(nome: string): Promise<CcmeiNoBanco | null> {
+  return noBanco ? ccmeiNoBanco(nome) : Promise.resolve(ccmeisDeExemplo.get(formatos.slug(nome))?.info ?? null);
+}
+export function bytesDoCcmei(nome: string): Promise<Uint8Array> {
+  if (noBanco) return bytesDoCcmeiNoBanco(nome);
+  const x = ccmeisDeExemplo.get(formatos.slug(nome));
+  return x ? Promise.resolve(x.bytes) : Promise.reject(new Error('O CCMEI não está guardado.'));
 }
 
 /** Os bancos que o Entregas já sabe de cada cliente, por código do ERP (lido uma vez por sessão; falha = vazio). */

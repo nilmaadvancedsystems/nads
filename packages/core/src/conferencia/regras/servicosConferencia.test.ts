@@ -47,7 +47,7 @@ describe('conferirServicos (prestados dos médicos)', () => {
 describe('cadastroServicos', () => {
   const c = cadastroServicos(comercio, 'tomados');
   it('lista as categorias padrão com a conta de cada uma', () => {
-    expect(c.map(x => x.cat.id)).toEqual(['geral', 'honorario', 'telefone', 'internet', 'agua', 'energia', 'comissoes', 'viagem', 'sistemas']);
+    expect(c.map(x => x.cat.id)).toEqual(['geral', 'honorario', 'telefone', 'internet', 'agua', 'energia', 'comissoes', 'viagem', 'sistemas', 'royalties']);
     expect(c[0].chaveConta).toBe('serv|tomados|*');
     expect(c[0].contas).toEqual(['31130']);
   });
@@ -59,6 +59,17 @@ describe('cadastroServicos', () => {
   it('telefone lista o participante; sistemas sugere quem usou 503', () => {
     expect(c.find(x => x.cat.id === 'telefone')?.participantes.map(p => p.nome)).toEqual(['TELEFONIA KAPPA S.A.']);
     expect(c.find(x => x.cat.id === 'sistemas')?.sugestoes).toEqual(['SISTEMAS NU SOFTWARE LTDA']);
+  });
+  it('os tipos opcionais aparecem só na empresa que tem (01/12/2026): os em uso sim, Royalties não, até adicionar', async () => {
+    const { adicionarTipoDeServico, tirarTipoDeServico } = await import('../acoes');
+    const vis = (e: typeof comercio) => cadastroServicos(e, 'tomados').filter(x => x.visivel).map(x => x.cat.id);
+    expect(vis(comercio)).toContain('telefone');
+    expect(vis(comercio)).toContain('sistemas');
+    expect(vis(comercio)).not.toContain('royalties');
+    const com = adicionarTipoDeServico(comercio, 'tomados', 'royalties');
+    expect(vis(com)).toContain('royalties');
+    expect(cadastroServicos(com, 'tomados').find(x => x.cat.id === 'royalties')?.adicionado).toBe(true);
+    expect(vis(tirarTipoDeServico(com, 'tomados', 'royalties'))).not.toContain('royalties');
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  adiantamentoNoDinamico, emprestimosNoDinamico, emprestimoBancario, resultadoErradoNoDinamico, tipoDoRazao, razoesPedidos, mesesFaltandoNoRazao, conferirFechamento, dinamicoCompletoDeTeste, assinaturaDoEnvio, clientesDoDinamico, comBalancete, conferidosQuePassam, credores, credoresNoPeriodo, dinamicoDeTeste, docDoDocumento, lerBalanceteDinamico, razaoComPendencia, situacaoDe, textoDaMensagem,
+  adiantamentoNoDinamico, emprestimosNoDinamico, emprestimoBancario, resultadoErradoNoDinamico, tipoDoRazao, razoesPedidos, contaDoTipoNoDinamico, mesesFaltandoNoRazao, conferirFechamento, dinamicoCompletoDeTeste, assinaturaDoEnvio, clientesDoDinamico, comBalancete, conferidosQuePassam, credores, credoresNoPeriodo, dinamicoDeTeste, docDoDocumento, lerBalanceteDinamico, razaoComPendencia, situacaoDe, textoDaMensagem,
 } from './index';
 
 // o formato do balancete dinâmico do Alterdata (292, bdinamico.xls)
@@ -194,6 +194,15 @@ describe('de que é o razão, pelo dinâmico (16/10/2026)', () => {
     // a conta parada (sem saldo nem movimento) não é pedida
     const parada = { ...d, linhas: d.linhas.map(l => (l.codigo === '54010' ? { ...l, saldos: { '2026-01': 0 } } : l)) };
     expect(razoesPedidos(parada).some(r => r.codigo === '54010')).toBe(false);
+  });
+  it('a conta do tipo para o botão Vitor (01/12/2026, a 581): a analítica, não a sintética "SALARIOS A PAGAR" de cima', () => {
+    const din = { meses: ['2026-01'], linhas: [
+      linha('00214', '2.1.3.04', 'OBRIGACOES SOCIAIS'), linha('21401', '2.1.3.04.001', 'INSS a recolher'),
+      linha('00215', '2.1.3.05', 'SALARIOS A PAGAR'), linha('21501', '2.1.3.05.001', 'Salários a pagar'),
+    ] };
+    expect(contaDoTipoNoDinamico(din, 'salarios')).toBe('21501');
+    expect(contaDoTipoNoDinamico(din, 'inss')).toBe('21401');
+    expect(contaDoTipoNoDinamico(din, 'fgts')).toBe('');
   });
   it('os meses que faltam no razão: o dinâmico mexeu e o razão não tem lançamento; o mês parado não falta', () => {
     const din = { meses: ['2026-01', '2026-02', '2026-03', '2026-04'], linhas: [

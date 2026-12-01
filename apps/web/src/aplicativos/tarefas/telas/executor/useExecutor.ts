@@ -513,7 +513,9 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
       // o Cheque especial dispensado por não ter dia negativo: some da lista
       // a etapa "só quando adicionada" (o Creditor) que não entrou em nenhum mês: também some
       // e a etapa de outro mês do ano (o Estoque só em dezembro; Vitor, 07/10/2026): fora dele, nem aparece
+      // o Pró-labore dispensado por a empresa não ter a conta (01/12/2026): também some
       const oculta = (e.id === 'cheque-especial' && meses.length > 0 && meses.every(c => exDe[c]?.etapas[e.id]?.objecao === 'sem-saldo-negativo'))
+        || (e.id === 'pro-labore' && meses.length > 0 && meses.every(c => exDe[c]?.etapas[e.id]?.objecao === 'sem-pro-labore'))
         || (!!e.soQuandoAdicionada && !meses.some(c => t.etapaNoMes(exDe[c] || null, e.id)))
         || (!!e.meses && meses.length > 0 && !meses.some(c => t.etapaNoMesDoAno(e, c)));
       return { id: e.id, n: i + 1, nome: e.nome, secao: e.secao, grupo, oculta, situacao: feitos === meses.length && meses.length ? 'feita' as const : parada ? 'interrompida' as const : 'pendente' as const, laranja, feitos, atual: e.id === vista?.id, daVez: e.id === etapa?.id };
@@ -642,6 +644,14 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
       if (!etapa || etapa.id !== 'cheque-especial') return;
       for (const c of alvos) {
         const d = t.dispensar(exDe[c], etapa.id, 'sem-saldo-negativo', '', op.nome, new Date());
+        repo.gravar(d.execucao, d.evento, exDe[c]);
+      }
+    },
+    /** o Pró-labore da empresa sem conta de pró-labore: dispensa e segue (01/12/2026, Vitor: "Sim, dispensa") */
+    dispensarSemProlabore: () => {
+      if (!etapa || etapa.id !== 'pro-labore') return;
+      for (const c of alvos) {
+        const d = t.dispensar(exDe[c], etapa.id, 'sem-pro-labore', '', op.nome, new Date());
         repo.gravar(d.execucao, d.evento, exDe[c]);
       }
     },

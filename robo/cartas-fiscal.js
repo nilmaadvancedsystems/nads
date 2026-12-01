@@ -16,10 +16,15 @@
 //
 // A TRAVA (como a do Mandei e a dos boletos): enquanto LIBERADO_PARA_CLIENTES for false, a carta só sai como teste (para
 // INTERNOS) e o checklist automático não roda. Liberar é mudar a constante, com o ok do escritório, e atualizar o robô.
+// Liberada em 30/11/2026 pelo dono ("tira a trava", "tanto da carta de balanço quanto do checklist"; o checklist de novembro
+// para todos os clientes com Recebe ligado: "pode mandar para todos").
 const fs = require('fs');
 const path = require('path');
 
-const LIBERADO_PARA_CLIENTES = false;
+const LIBERADO_PARA_CLIENTES = true;
+// O checklist automático tem a trava própria (30/11/2026: liberado junto com a carta, saiu às 18:34 e o dono disse "era
+// para ir a carta, não o checklist"): fica travado até o escritório pedir; a carta segue liberada.
+const CHECKLIST_LIBERADO = false;
 const INTERNOS = ['nilmacontabilidade@gmail.com'];
 const PDF_DO_CHECKLIST = path.join(__dirname, 'modelos-fiscal', 'checklist-mensal.pdf');
 const NOME_DO_PDF_DO_CHECKLIST = 'Checklist mensal de documentos.pdf';
@@ -131,7 +136,7 @@ function clienteDosAtivos(ativos, codigo) {
 async function atenderCartaBalanco(p, deps) {
   const { db } = deps;
   const C = cartas();
-  const motivo = motivoParaNaoMandarCarta(p, { podeFiscal: await podeNoFiscal(db, p.criadoPorUid) });
+  const motivo = motivoParaNaoMandarCarta(p, { podeFiscal: await podeNoFiscal(db, p.criadoPorUid), liberado: deps.liberado ?? LIBERADO_PARA_CLIENTES });
   if (motivo) throw new Error(motivo);
   const ativos = await deps.clientesAtivos();
   let empresa;
@@ -211,6 +216,9 @@ async function mandarChecklistDoMes(db, deps, comp, ja) {
   for (const c of clientes) {
     if (ja.has(c.codigo)) continue;
     if (!envio.podeMais()) { parou = true; break; }
+    // a pausa (config/checklistMensal) e a trava valem no meio da volta, antes de cada e-mail
+    if (!CHECKLIST_LIBERADO && !deps.checklistLiberado) { parou = true; break; }
+    if (!C.configDoChecklist((await db.collection('config').doc('checklistMensal').get()).data()).ligado) { parou = true; break; }
     const ref = db.collection('solicitacoesEmail').doc(C.idDoChecklist(comp, c.codigo));
     try {
       await ref.create({ tipo: 'checklistMensal', status: 'enviando', origem: 'robo', departamento: 'fiscal', competencia: comp, codigo: c.codigo, empresa: c.nome, criadoEm: new Date(agora()).toISOString(), criadoPor: 'robô' });
@@ -251,7 +259,7 @@ function iniciarChecklistMensal(db, deps) {
     const { dia, hora } = agoraEmBrasilia(new Date(agora()));
     const comp = C.checklistDeHoje(dia);
     if (!comp || hora < HORA_DO_CHECKLIST || feitos.has(comp)) return;
-    if (!LIBERADO_PARA_CLIENTES) {
+    if (!LIBERADO_PARA_CLIENTES || !CHECKLIST_LIBERADO) {
       if (avisouTrava !== comp) { avisouTrava = comp; log('checklist do mês ' + comp + ': ainda não liberado para os clientes (robo/cartas-fiscal.js); nada foi mandado'); }
       return;
     }
@@ -276,12 +284,12 @@ function iniciarChecklistMensal(db, deps) {
   }
   setInterval(() => { void rodar(); }, A_CADA_MS);
   setTimeout(() => { void rodar(); }, 60 * 1000);
-  log('checklist do mês: ligado' + (LIBERADO_PARA_CLIENTES ? '' : ' (travado: não manda para os clientes)'));
+  log('checklist do mês: ligado' + (LIBERADO_PARA_CLIENTES && CHECKLIST_LIBERADO ? '' : ' (travado: não manda para os clientes)'));
 }
 
 module.exports = {
   atenderCartaBalanco, iniciarChecklistMensal, mandarChecklistDoMes,
   // puras, pro teste
   assinarPdf, motivoParaNaoMandarCarta, titularDoCertificado, agoraEmBrasilia, clientesDoChecklist, emailDoChecklist,
-  LIBERADO_PARA_CLIENTES, INTERNOS, PDF_DO_CHECKLIST,
+  LIBERADO_PARA_CLIENTES, CHECKLIST_LIBERADO, INTERNOS, PDF_DO_CHECKLIST,
 };

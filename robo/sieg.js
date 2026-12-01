@@ -310,13 +310,15 @@ async function contagemDoMes(c, cnpj, competencia, aoAndar, desistir) {
 /**
  * Todos os XMLs do mês (nads, 07/10/2026: "importar os XML direto do SIEG"): emitidos (NF-e, NFC-e, CT-e, NFS-e) e recebidos
  * (NF-e, CT-e, NFS-e), com os eventos. Devolve os arquivos (nome e conteúdo) e o resumo de cada nota (o que vai para o banco).
+ * soTipos (opcional, 01/12/2026): só estes tipos ('NF-e', 'NFC-e', 'CT-e', 'NFS-e'), os que o portal não deu.
  */
-async function xmlsDoMes(c, doc, competencia, aoAndar) {
+async function xmlsDoMes(c, doc, competencia, aoAndar, soTipos) {
   const p = periodo(competencia);
   const grupos = [
     ['emitidas', 'CnpjEmit', [['NF-e', TIPO.NFe], ['NFC-e', TIPO.NFCe], ['CT-e', TIPO.CTe], ['NFS-e', TIPO.NFSe]]],
-    // o CT-e recebido vem pelo tomador (10/11/2026), o resto pelo destinatário
-    ['recebidas', 'CnpjDest', [['NF-e', TIPO.NFe], ['CT-e', TIPO.CTe, 'CnpjTom'], ['NFS-e', TIPO.NFSe]]],
+    // o CT-e recebido vem pelo tomador (10/11/2026), o resto pelo destinatário. A NFS-e recebida pelo destinatário e, se
+    // vier menos do que o SIEG conta, também pelo tomador (01/12/2026: a 450 de 11/2026 contou 2 e a API entregou 0)
+    ['recebidas', 'CnpjDest', [['NF-e', TIPO.NFe], ['CT-e', TIPO.CTe, 'CnpjTom'], ['NFS-e', TIPO.NFSe, null, 'CnpjTom']]],
   ];
   const arquivos = new Map();
   const resumo = { emitidas: [], recebidas: [] };
@@ -327,23 +329,40 @@ async function xmlsDoMes(c, doc, competencia, aoAndar) {
   const contagem = await contagemDoMes(c, doc, competencia);
   const CHAVE = { 'NF-e': 'NFe', 'NFC-e': 'NFCe', 'CT-e': 'CTe', 'NFS-e': 'NFSe' };
   for (const [grupo, campo, tipos] of grupos) {
-    for (const [nome, tipo, campoDoTipo] of tipos) {
+    for (const [nome, tipo, campoDoTipo, campoExtra] of tipos) {
       if (!contagem[grupo][CHAVE[nome]]) continue;
-      for (let skip = 0; skip < 50000; skip += 50) {
-        if (aoAndar) await aoAndar((grupo === 'emitidas' ? 'Emitidas' : 'Recebidas') + ' · ' + nome + ' (' + arquivos.size + ' XMLs até agora)');
-        // a NFS-e só aceita dia/mês/ano, sem a hora ("Certifique-se de apenas passar dia/mês/ano em NFSe", 07/10/2026)
-        const datas = tipo === TIPO.NFSe ? { DataEmissaoInicio: p.DataEmissaoInicio, DataEmissaoFim: p.DataEmissaoFim.slice(0, 10) } : p;
-        const xmls = xmlsDaResposta(await chamar(c, 'baixar-xmls', Object.assign({ TipoXml: tipo, Take: 50, Skip: skip, [campoDoTipo || campo]: doc, BaixarEventos: true }, datas)));
-        for (const x of xmls) {
-          arquivos.set(sx.nomeDoArquivo(x), x);
-          const r = sx.resumoDaNota(x);
-          if (!r) continue;
-          if (r.cancela) { canceladas.add(r.cancela); continue; }
-          // o CT-e que o próprio cliente emitiu e tomou já entrou nas emitidas
-          if (campoDoTipo && soDigitos(r.emitente && r.emitente.doc) === soDigitos(doc)) continue;
-          resumo[grupo].push(r);
+      if (soTipos && !soTipos.includes(nome)) continue;
+      const notasDoTipo = () => resumo[grupo].filter(r => r.tipo === nome).length;
+      for (const campoDaVez of [campoDoTipo || campo, campoExtra].filter(Boolean)) {
+        // a segunda via (o tomador da NFS-e) só quando a primeira trouxe menos do que a contagem
+        if (campoDaVez !== (campoDoTipo || campo) && notasDoTipo() >= contagem[grupo][CHAVE[nome]]) break;
+        try {
+          for (let skip = 0; skip < 50000; skip += 50) {
+            if (aoAndar) await aoAndar((grupo === 'emitidas' ? 'Emitidas' : 'Recebidas') + ' · ' + nome + ' (' + arquivos.size + ' XMLs até agora)');
+            // a NFS-e só aceita dia/mês/ano, sem a hora ("Certifique-se de apenas passar dia/mês/ano em NFSe", 07/10/2026)
+            const datas = tipo === TIPO.NFSe ? { DataEmissaoInicio: p.DataEmissaoInicio, DataEmissaoFim: p.DataEmissaoFim.slice(0, 10) } : p;
+            const xmls = xmlsDaResposta(await chamar(c, 'baixar-xmls', Object.assign({ TipoXml: tipo, Take: 50, Skip: skip, [campoDaVez]: doc, BaixarEventos: true }, datas)));
+            for (const x of xmls) {
+              const nomeDoArquivo = sx.nomeDoArquivo(x);
+              // o mesmo XML pelas duas vias da NFS-e entra uma vez só
+              if (campoDaVez === campoExtra && arquivos.has(nomeDoArquivo)) continue;
+              arquivos.set(nomeDoArquivo, x);
+              const r = sx.resumoDaNota(x);
+              if (!r) continue;
+              if (r.cancela) { canceladas.add(r.cancela); continue; }
+              // o CT-e que o próprio cliente emitiu e tomou já entrou nas emitidas
+              if (campoDoTipo && soDigitos(r.emitente && r.emitente.doc) === soDigitos(doc)) continue;
+              // pelo tomador, só a NFS-e que o cliente recebeu (a que ele mesmo emitiu já está nas emitidas)
+              if (campoDaVez === campoExtra && soDigitos(r.emitente && r.emitente.doc) === soDigitos(doc)) continue;
+              resumo[grupo].push(r);
+            }
+            if (xmls.length < 50) break; // a página vem com 50 XMLs, contando os eventos (08/10/2026: parar pelas notas perdia metade)
+          }
+        } catch (err) {
+          // a segunda via é uma tentativa: o erro dela não derruba o download
+          if (campoDaVez !== campoExtra || err.message === DESISTIU) throw err;
+          console.log(new Date().toLocaleString('pt-BR'), 'SIEG:', nome, 'recebidas pelo tomador de', doc, '-', motivo(err));
         }
-        if (xmls.length < 50) break; // a página vem com 50 XMLs, contando os eventos (08/10/2026: parar pelas notas perdia metade)
       }
     }
   }
@@ -672,6 +691,21 @@ function juntarOsDoDrive(cnpj, baixado, xmlsDoDrive) {
   if (!extras.length) return { baixado, extras: 0 };
   const junto = require('./sieg-portal').montarXmls(cnpj, [...baixado.arquivos.map(a => a.xml), ...extras]);
   return { baixado: Object.assign({}, baixado, { arquivos: junto.arquivos, resumo: junto.resumo, doDrive: (baixado.doDrive || 0) + extras.length }), extras: extras.length };
+}
+
+/**
+ * O que o portal trouxe mais o que a API trouxe dos tipos que o portal não deu (01/12/2026, a 450 de 11/2026: um tipo com
+ * erro no portal mandava o mês todo para a API, que não entrega a NFS-e recebida). Fica tudo num resumo só, com as canceladas
+ * marcadas e a contagem refeita; o resto do download do portal (o que veio do Drive) continua como estava.
+ */
+function juntarComApi(cnpj, doPortal, daApi) {
+  const junto = require('./sieg-portal').montarXmls(cnpj, [...doPortal.arquivos.map(a => a.xml), ...daApi.arquivos.map(a => a.xml)]);
+  return Object.assign({}, doPortal, { arquivos: junto.arquivos, resumo: junto.resumo, contagem: junto.contagem, tiposQueFalharam: [], pelaApi: doPortal.tiposQueFalharam || [] });
+}
+/** Quem precisa de todos os tipos pedidos (as saídas, os cancelamentos da madrugada): o tipo que o portal não deu é erro, como antes. */
+function tudoDoPortal(r) {
+  if (r && r.tiposQueFalharam && r.tiposQueFalharam.length) throw new Error('o portal não deu ' + (r.falhasDoPortal || r.tiposQueFalharam).join('; '));
+  return r;
 }
 
 // a NFS-e não tem chave: vale o tipo, o número, o prestador e a data
@@ -1175,6 +1209,13 @@ function iniciarSieg({ db, log }) {
           peloPortal = true;
           portal404.limpar(cnpj);
           log('SIEG: XMLs de', p.codigo, 'pelo portal' + (baixado.tiposDoDrive.length ? ' (do Drive: ' + baixado.tiposDoDrive.join(', ') + ')' : ''));
+          // o tipo que o portal não deu vai pela API, só ele (01/12/2026): o resto do portal fica (a NFS-e recebida só vem por lá)
+          if (baixado.tiposQueFalharam && baixado.tiposQueFalharam.length) {
+            const faltam = baixado.tiposQueFalharam;
+            log('SIEG: XMLs de', p.codigo, p.competencia, '- o portal não deu', faltam.join(', '), '(' + baixado.falhasDoPortal.join('; ') + '): esses pela API');
+            await andar('baixando', 'O portal não deu ' + faltam.join(', ') + ': esses pela API', null, true);
+            baixado = juntarComApi(cnpj, baixado, await xmlsDoMes(c, cnpj, p.competencia, t => andar('baixando', t, null), faltam));
+          }
         } catch (err) {
           if (est.ehPortal404(err)) portal404.anotar(cnpj);
           log('SIEG: portal não deu (' + motivo(err) + '), XMLs de', p.codigo, 'pela API');
@@ -1396,7 +1437,7 @@ function iniciarSieg({ db, log }) {
       let series;
       try {
         if (portal404.recente(cnpj)) throw new Error('o portal deu 404 para este cliente há pouco');
-        const r = await require('./sieg-portal').xmlsPeloPortal(cnpj, p.competencia, andarSaidas, lerZip, ['NF-e', 'NFC-e']);
+        const r = tudoDoPortal(await require('./sieg-portal').xmlsPeloPortal(cnpj, p.competencia, andarSaidas, lerZip, ['NF-e', 'NFC-e']));
         portal404.limpar(cnpj);
         series = seriesDasNotas(saidasDoResumo(r.resumo.emitidas));
       } catch (err) {
@@ -1512,7 +1553,7 @@ function iniciarSieg({ db, log }) {
       memoria: cancelamentosVistos,
       lerResumo: async (codigo, comp) => { const s = await db.collection('siegNotas').doc(codigo + '_' + comp).get(); return s.exists ? s.data() : null; },
       baixar: async (cnpj, comp, tipos) => {
-        try { return (await sp.xmlsPeloPortal(cnpj, comp, null, lerZip, tipos)).arquivos; }
+        try { return tudoDoPortal(await sp.xmlsPeloPortal(cnpj, comp, null, lerZip, tipos)).arquivos; }
         catch (err) { if (est.ehPortal404(err)) portal404.anotar(cnpj); throw err; }
       },
       pedir: (it, novas) => db.collection('pedidosSieg').add({ status: 'pendente', tipo: 'xmls', codigo: it.codigo, competencia: it.comp, madrugada: true, cancelamentos: novas.length,
@@ -1581,4 +1622,4 @@ function iniciarSieg({ db, log }) {
   return () => { clearInterval(relogio); clearInterval(relogioNoite); clearInterval(relogioDaFila); pararPedidos(); };
 }
 
-module.exports = { procurarCancelamentos, tiposComNotas, cancelamentosDe, canceladasDoResumo, eventoDeAntes, ordemDaFila, urgenciaDoPedido, criarTrabalhadores, chaveDaPasta, cobreOUltimo, juntarOsDoDrive, mesmaContagem, completoNoNads, contagemDoUltimoDownload, semMudancaNoSieg, PARALELO, normalizarDocumento, xmlsJaNoDrive, seriesDasNotas, saidasDoResumo, servicosDoResumo, saidasParaGravar, iniciarSieg, lerXml, xmlsDaResposta, lerZip, periodo, contagemDoMes, saidasDoMes, xmlsDoMes, resumoQueCabe, chamar, lerCredenciais };
+module.exports = { procurarCancelamentos, tiposComNotas, cancelamentosDe, canceladasDoResumo, eventoDeAntes, ordemDaFila, urgenciaDoPedido, criarTrabalhadores, chaveDaPasta, cobreOUltimo, juntarOsDoDrive, juntarComApi, tudoDoPortal, mesmaContagem, completoNoNads, contagemDoUltimoDownload, semMudancaNoSieg, PARALELO, normalizarDocumento, xmlsJaNoDrive, seriesDasNotas, saidasDoResumo, servicosDoResumo, saidasParaGravar, iniciarSieg, lerXml, xmlsDaResposta, lerZip, periodo, contagemDoMes, saidasDoMes, xmlsDoMes, resumoQueCabe, chamar, lerCredenciais };

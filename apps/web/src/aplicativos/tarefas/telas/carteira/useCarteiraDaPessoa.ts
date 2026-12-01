@@ -35,6 +35,8 @@ export function useMinhasComissoes(mesDeFora?: ReturnType<typeof useMes>) {
   // os lançamentos do mês numa lista só (Vitor, 19/11/2026: "Essas boxes da pra unificar em uma unica box de lancamentos"): as comissões,
   // os holerites e comprovantes do mês e os pagamentos do escritório que vencem ou foram pagos no mês
   const { toast, modal } = useRetorno();
+  // o Diretor e o Dono sem a trava do mês (01/12/2026, Vitor: "diretores deixa tudo livre")
+  const diretorSemTrava = usuarios.nivelDeDiretor(useOperador().operador?.nivel);
   const docsDoMes = docs.lista.filter(d => d.competencia === m.mes);
   const pagsDoMes = pagamentosDe(contas.lista).filter(p => p.vencimento.startsWith(m.mes) || (p.pagoEm || '').startsWith(m.mes));
   // os materiais (os insumos) que a pessoa registrou no mês, na mesma tabela (19/11/2026: "tipo: Comissao, salario, materiais")
@@ -79,7 +81,7 @@ export function useMinhasComissoes(mesDeFora?: ReturnType<typeof useMes>) {
       return { bytes: tf.planilhaXlsx('Comissões', ['Data', 'Cliente', 'Porte', 'Serviço', 'Comissão', 'Status'], linhas), nome: 'Extrato de comissões ' + carteira.mesPorExtenso(m.mes) + '.xlsx' };
     },
     /** os ⋯ da tabela (19/11/2026: "coloca a opcao de editar e excluir, um 3 pontinhos"): só a comissão ainda lançada muda ou sai */
-    podeMexer: (c: carteira.Comissao) => carteira.pessoaPodeMexer(c, new Date()),
+    podeMexer: (c: carteira.Comissao) => (diretorSemTrava ? carteira.podeEditar(c) : carteira.pessoaPodeMexer(c, new Date())),
     async excluir(c: carteira.Comissao) {
       const ok = await modal<boolean>({ icone: 'alert', titulo: 'Excluir a comissão?', texto: c.cliente + ' · ' + (c.oculta ? c.descricao : formatos.reais(c.valor)),
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }] });
@@ -157,11 +159,14 @@ export function useJanelaDaComissao(comissao: carteira.Comissao | null, fechar: 
   const [salvando, setSalvando] = useState(false);
   // a escondida não muda depois de registrada (o valor do serviço sai do banco quando o robô calcula): só apaga, enquanto lançada
   // virou o mês, a da pessoa trava (19/11/2026); o Financeiro continua mexendo
-  const travada = !!comissao && (!carteira.podeEditar(comissao) || oculta || (!doFinanceiro && !carteira.pessoaPodeMexer(comissao, agora)));
+  // o Diretor e o Dono não têm a trava do mês (01/12/2026, Vitor: "diretores deixa tudo livre"): registram com a data de um mês
+  // que já virou, mudam e apagam a lançada depois da virada
+  const diretor = usuarios.nivelDeDiretor(useOperador().operador?.nivel);
+  const semTravaDoMes = doFinanceiro || diretor;
+  const travada = !!comissao && (!carteira.podeEditar(comissao) || oculta || (!semTravaDoMes && !carteira.pessoaPodeMexer(comissao, agora)));
   // a %: a que ficou gravada na comissão já decidida; senão, a de hoje do serviço (a escondida vai sem)
   // o Diretor define a % no lançamento (Vitor, 19/11/2026: "O diretor, pode definir a comissao diretamente dessa tela, abaixo do
   // valor, APENAS DIRETORES podem definir a porcentagem de comissao no lancamento"): pelo nível da conta (Diretor e Dono); vazio, a do serviço
-  const diretor = usuarios.nivelDeDiretor(useOperador().operador?.nivel);
   const [pctDoDiretor, setPctDoDiretor] = useState(comissao?.percentual != null && comissao.percentual !== carteira.percentualDoServico(servicos.lista, comissao.servico ?? '') ? String(comissao.percentual).replace('.', ',') : '');
   const pctDigitado = diretor && pctDoDiretor.trim() ? Number(pctDoDiretor.replace(',', '.')) : NaN;
   const percentual = travada ? comissao!.percentual ?? 0 : oculta ? 0 : Number.isFinite(pctDigitado) ? Math.min(100, Math.max(0, pctDigitado)) : carteira.percentualDoServico(servicos.lista, servico);
@@ -198,7 +203,7 @@ export function useJanelaDaComissao(comissao: carteira.Comissao | null, fechar: 
     podeDefinirPercentual: diretor && !oculta, pctDoDiretor, setPctDoDiretor: (v: string) => setPctDoDiretor(v.replace(/[^\d,.]/g, '').slice(0, 6)),
     percentualDoServico: carteira.percentualDoServico(servicos.lista, servico),
     /** apagar: a própria pessoa, enquanto está lançada (a escondida também) */
-    podeApagar: !!comissao && (doFinanceiro ? carteira.podeEditar(comissao) : carteira.pessoaPodeMexer(comissao, agora)),
+    podeApagar: !!comissao && (semTravaDoMes ? carteira.podeEditar(comissao) : carteira.pessoaPodeMexer(comissao, agora)),
     valorServico, setValorServico,
     /** a quantidade (23/11/2026): o texto do campo, o número que vale e o − e o + ; o valor que o Financeiro definiu (0 = a pessoa digita) e o total */
     comQuantidade, quantidade, qtd, valorFixo, unidade, total: vs,
@@ -212,7 +217,7 @@ export function useJanelaDaComissao(comissao: carteira.Comissao | null, fechar: 
         competencia, data: isoDaData(data), cliente: cliente.trim(), clienteCodigo: avulso ? null : clienteCodigo, porte: avulso ? porte : null,
         servico, valorServico: vs, percentual, ...(oculta ? { oculta: true } : {}), ...(qtd > 1 ? { quantidade: qtd } : {}),
       };
-      const retroativa = doFinanceiro ? '' : carteira.conferirDataDaPessoa(c.data, new Date());
+      const retroativa = semTravaDoMes ? '' : carteira.conferirDataDaPessoa(c.data, new Date());
       const problemas = [...(doFinanceiro && !para ? ['Escolha a pessoa.'] : []), ...(retroativa ? [retroativa] : []), ...carteira.conferirComissao(c)];
       setErros(problemas);
       if (problemas.length) return;

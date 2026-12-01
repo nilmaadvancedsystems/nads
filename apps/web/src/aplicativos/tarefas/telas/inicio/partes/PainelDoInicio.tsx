@@ -10,6 +10,7 @@ import { useNovidade } from '../../../../../comum/novidades';
 import { SeloDoStatus } from '../../delegador/partes/SelosDaTarefa';
 import type { PessoaComFoto, useInicioNovo } from '../useInicioNovo';
 import { JanelaDeRemarcar } from './ReunioesDoInicio';
+import { usePendenciasDoInicio } from '../usePendenciasDoInicio';
 
 type Vm = ReturnType<typeof useInicioNovo>;
 
@@ -159,6 +160,8 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
             ))}
           </div>
         )}
+        {/* as pendências das certidões das empresas da pessoa (01/12/2026): só aparece quando há alguma */}
+        <PendenciasDoInicio />
         {/* a dica "Passe o mouse em cima do aviso e marque recebido" saiu (27/11/2026: "remove isso") */}
         <Cartao titulo={<>{vm.proximas.titulo} <span className="fraco num">({vm.proximas.total})</span></>}
           acao={c.dia ? <button type="button" className="btn btn-ghost" onClick={() => c.escolher(null)}><Icone nome="x" />Todas</button>
@@ -205,6 +208,30 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
         </Cartao>
       </div>
     </div>
+  );
+}
+
+/**
+ * As pendências das certidões (01/12/2026, o dono: "quero que apareça na tela da pessoa responsável pela empresa"): o débito
+ * na prefeitura, o impedimento no FGTS ou a pendência na SEF-MG que o robô das certidões encontrou, nas empresas da pessoa.
+ */
+function PendenciasDoInicio() {
+  const vm = usePendenciasDoInicio();
+  if (!vm.carregado || !vm.linhas.length) return null;
+  return (
+    <Cartao titulo={<>{vm.titulo} <span className="fraco num">({vm.linhas.length})</span></>}>
+      {vm.linhas.map(l => (
+        <div key={l.chave} className="ini-linha" title={l.texto}>
+          <span className="ini-marca ini-pendencia-marca"><Icone nome="alert" /></span>
+          <span className="ini-linha-texto">
+            <span className="ini-empresa">{l.empresa}</span>
+            <br /><span className="hint">{l.rotulo}{l.responsavel && ' · ' + l.responsavel}</span>
+          </span>
+          <span className="hint num">{l.quando}</span>
+        </div>
+      ))}
+      <p className="hint ini-pendencia-dica">A certidão não sai até resolver. O robô confere de novo todo dia.</p>
+    </Cartao>
   );
 }
 

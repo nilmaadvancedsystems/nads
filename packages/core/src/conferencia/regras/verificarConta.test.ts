@@ -324,6 +324,22 @@ describe('só as notas: o simples faturamento da entrega futura e as contas de a
     expect(conferirSoAsNotas(['1102'], [{ nome: 'Adiantamentos a Fornecedores' }])).toBe(true);
     expect(conferirSoAsNotas(['1102'], [{ nome: 'Compras de Mercadorias' }])).toBe(false);
   });
+  it('o Caixa (Vitor, 01/12/2026): só procura o cupom; a Caixa Econômica é banco', () => {
+    expect(conferirSoAsNotas(['5929'], [{ nome: 'Caixa' }])).toBe(true);
+    expect(conferirSoAsNotas(['5929'], [{ nome: 'Caixa Geral' }])).toBe(true);
+    expect(conferirSoAsNotas(['1102'], [{ nome: 'Caixa Econômica Federal' }])).toBe(false);
+    expect(conferirSoAsNotas(['1102'], [{ nome: 'Banco Caixa' }])).toBe(false);
+  });
+  it('o Caixa: a nota achada no meio de tudo, sem pendência; o Pix que cita o mesmo número não é duplicada', () => {
+    const cupom = nota('5929', '30', 30, '14');
+    const kc = chaveNaturezaNota(cupom, 'Saída');
+    const ec = empresa({ contas: [conta('10101', 'Caixa', 0, 'Ativo', 'D')], saidas: [cupom], naturezaConta: { [kc]: ['10101'] } });
+    const rz = [linha('14', 30), { ...linha('0', 12.9), txt: 'PIX RECEBIDO FULANO 014.445.835-73' }, { ...linha('0', 5000), txt: 'Vendas do dia' }];
+    const r = conferirConta({ empresa: ec, contas: [ec.contas[0]], razaoPorConta: { 10101: rz }, cfopGrupo: kc, servTipo: null });
+    expect(r.soNotas).toMatchObject({ encontradas: 1, total: 1 });
+    expect(r.duplicada).toEqual([]);
+    expect(semPendencias(r)).toBe(true);
+  });
 });
 
 describe('a nota do fornecedor da categoria com o CFOP de outra natureza (Vitor, 10/11/2026)', () => {

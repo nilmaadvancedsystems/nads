@@ -3,6 +3,7 @@
 // Só para o dono do robô (robosDePc).
 import { useEffect, useRef, useState } from 'react';
 import { useEsperaDoPc } from '../../../../dados/useEsperaDoPc';
+import { useFilaDoPc } from '../../../../dados/filaDoPc';
 import { marcarPedidoFeito, semConectar, useConexaoDoRobo } from '../../../../dados/useConexaoDoRobo';
 import { cancelarPedidoDoFiscal, ouvirDinamicos, pedirDinamico, planilhaDoFiscal, roboDePcDoUsuario, type PedidoDoFiscal } from '../../../../dados/notasDoFiscal.firestore';
 
@@ -35,10 +36,12 @@ export function useDinamicoPeloRobo(o: { codigo: number | null; empresa: string;
   }, [atual]);
   const andando = pedindo || (!!atual && ANDANDO.includes(atual.status));
   const espera = useEsperaDoPc(atual);
+  // na fila do robô (01/12/2026): quantos pedidos ele faz antes deste
+  const fila = useFilaDoPc(atual);
   // 3 s sem o robô do PC conectar: cancela e o botão volta, com o erro (19/11/2026)
   const conexao = useConexaoDoRobo(atual, espera);
   return {
-    disponivel, rotulo: doPc?.rotulo || '', andando, pct: atual?.pct || 0, conectando: pedindo || semConectar(atual),
+    disponivel, rotulo: doPc?.rotulo || '', andando, pct: atual?.pct || 0, conectando: pedindo || semConectar(atual), fila,
     // o Cancelar (17/11/2026): o robô para na hora e volta o Alterdata ao ponto de antes
     cancelar: () => { if (atual && ANDANDO.includes(atual.status)) void cancelarPedidoDoFiscal(atual.id).catch((e: unknown) => setFalha(e instanceof Error ? e.message : String(e))); },
     erro: falha || conexao.erro || espera || (atual?.status === 'erro' ? 'O robô não conseguiu puxar o balancete: ' + atual.erro.replace(/\s*\(tela \d+x\d+;[\s\S]*$/, '') : ''),

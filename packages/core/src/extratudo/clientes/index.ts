@@ -364,6 +364,16 @@ export function razoesPedidos(d: BalanceteDinamico): RazaoPedido[] {
 }
 
 /**
+ * A conta de um tipo no dinâmico, para o botão Vitor pedir o razão dela (01/12/2026, a 581: a sintética "SALARIOS A PAGAR" 00215
+ * vinha antes da analítica 21501 e o robô puxava a 00215): só a analítica; a que mexe no período primeiro. '' = sem a conta.
+ */
+export function contaDoTipoNoDinamico(d: BalanceteDinamico, tipo: TipoDoRazao): string {
+  const mexe = (l: LinhaDinamico) => Math.abs(l.saldoAnterior) >= 0.005 || d.meses.some(m => Math.abs(l.saldos[m] || 0) >= 0.005);
+  const doTipo = d.linhas.filter(l => l.codigo && !temContaDebaixo(d, l) && tipoDoRazao(d, l.codigo) === tipo);
+  return (doTipo.find(mexe) || doTipo[0])?.codigo || '';
+}
+
+/**
  * Os meses que faltam no razão importado (Vitor, 19/10/2026: "às vezes pode faltar alguns meses em alguns razões, acuse
  * também"): os meses do período em que o dinâmico mostra movimento na conta (o saldo mudou do mês de antes) e o razão não tem
  * lançamento nenhum. O mês parado (sem movimento) não falta.

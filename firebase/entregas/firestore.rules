@@ -1384,6 +1384,26 @@ service cloud.firestore {
           && request.resource.data.contas is list && request.resource.data.contas.size() <= 5000;
         allow delete: if ehAdmin();
       }
+      // o CCMEI do MEI (Vitor, 01/12/2026: "ter um botão de upar o CCMEI, e deixar ele armazenado no banco"): quem cadastra a
+      // empresa guarda, a equipe lê; o PDF em pedaços de 900 KB (até 5 MB), o documento só depois dos pedaços
+      match /documentos/{documento} {
+        allow read: if membroNoNads();
+        allow create, update: if membroNoNads() && documento == 'ccmei'
+          && request.resource.data.keys().hasOnly(['arquivo', 'tamanho', 'partes', 'cnpj', 'enviadoEm', 'enviadoPor'])
+          && request.resource.data.arquivo is string && request.resource.data.arquivo.size() <= 200
+          && request.resource.data.tamanho is int && request.resource.data.tamanho <= 5242880
+          && request.resource.data.partes is int && request.resource.data.partes >= 1 && request.resource.data.partes <= 6
+          && request.resource.data.cnpj is string && request.resource.data.cnpj.size() <= 14
+          && request.resource.data.enviadoPor is string && request.resource.data.enviadoPor.size() <= 100;
+        allow delete: if ehAdmin();
+        match /partes/{n} {
+          allow read: if membroNoNads();
+          allow create, update: if membroNoNads() && documento == 'ccmei' && n.matches('^[0-5]$')
+            && request.resource.data.keys().hasOnly(['dados']) && request.resource.data.dados is bytes
+            && request.resource.data.dados.size() <= 921600;
+          allow delete: if ehAdmin();
+        }
+      }
     }
 
     // Balancete do cliente (29/09/2026): só o texto das contas, subido em
@@ -2395,14 +2415,15 @@ service cloud.firestore {
           && comissaoOk(request.resource.data));
       // a pessoa mexe enquanto está lançada, sem trocar o mês do pagamento
       // virou o mês (o do pagamento chegou), a da pessoa trava: só o Financeiro mexe (Vitor, 19/11/2026: "Virou o mes, a comissao e bloqueada")
+      // o Diretor e o Dono, sem a trava do mês na dele (01/12/2026, Vitor: "diretores deixa tudo livre")
       allow update: if (membroNoNads() && resource.data.uid == request.auth.uid && resource.data.situacao == 'lancada'
-          && resource.data.competencia > mesDeHojeNoBrasil()
+          && (resource.data.competencia > mesDeHojeNoBrasil() || ehDiretorNads())
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['data', 'cliente', 'descricao', 'valor', 'clienteCodigo', 'porte', 'servico', 'valorServico', 'percentual'])
           && comissaoOk(request.resource.data) && valorDaComissaoOk(request.resource.data))
         || (podeNoFinanceiroNads()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['situacao', 'decididoPor', 'decididoEm', 'motivo', 'pagoEm'])
           && request.resource.data.situacao in ['lancada', 'aprovada', 'paga', 'recusada']);
-      allow delete: if (membroNoNads() && resource.data.uid == request.auth.uid && resource.data.situacao == 'lancada' && resource.data.competencia > mesDeHojeNoBrasil()) || podeNoFinanceiroNads();
+      allow delete: if (membroNoNads() && resource.data.uid == request.auth.uid && resource.data.situacao == 'lancada' && (resource.data.competencia > mesDeHojeNoBrasil() || ehDiretorNads())) || podeNoFinanceiroNads();
     }
     // os serviços comissionados e a % de cada um (carteiraConfig/servicos; 12/11/2026): todos no nads leem (a janela de
     // registrar a comissão), só o Financeiro grava. A % própria por pessoa (carteiraConfig/porPessoa; 13/11/2026: "só os

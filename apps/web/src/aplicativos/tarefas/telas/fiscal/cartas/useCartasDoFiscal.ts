@@ -255,6 +255,18 @@ export function useTelaDasCartas() {
       await gravarConfig({ ligado: config.ligado, fora: [...config.fora, ...codigos] });
       toast(codigos.length + (codigos.length === 1 ? ' cliente sem e-mail desligado.' : ' clientes sem e-mail desligados.'));
     },
+    // a chave no título da coluna Recebe (30/11/2026: "coloca um botao de desmarcar rapido na checklist"): ligada se todos
+    // os da tela recebem; o clique desliga todos os da tela (ou liga todos, se já estavam desligados), numa gravação só
+    todosRecebem: linhasDoChecklist.length > 0 && linhasDoChecklist.every(l => !l.fora),
+    alternarTodos: async () => {
+      if (pedindo === 'config' || !linhasDoChecklist.length) return;
+      const daTela = linhasDoChecklist.map(l => String(l.codigo));
+      const desligar = linhasDoChecklist.every(l => !l.fora);
+      const naTela = new Set(daTela);
+      const fora = desligar ? [...config.fora, ...daTela] : config.fora.filter(x => !naTela.has(x));
+      await gravarConfig({ ligado: config.ligado, fora });
+      toast((desligar ? 'Desligados: ' : 'Ligados: ') + daTela.length + (daTela.length === 1 ? ' cliente.' : ' clientes.'));
+    },
     alternarFora: async (codigo: number, tirar: boolean) => {
       if (pedindo === 'config') return; // um de cada vez: a lista de fora vai inteira
       await gravarConfig({ ligado: config.ligado, fora: tirar ? [...config.fora, String(codigo)] : config.fora.filter(x => x !== String(codigo)) });

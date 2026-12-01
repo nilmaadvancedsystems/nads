@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { caminhoDoCadastro } from '../../../casca/navegacao';
 import { useOperador } from '../../../casca/operador';
-import { empresasNovas } from '../../../dados/fonte';
+import { empresasNovas, guardarCcmei } from '../../../dados/fonte';
 import { consultarCnpj } from '../../../dados/receita';
 import { useGravarCadastro } from '../../../dados/repo';
 
@@ -63,10 +63,37 @@ export function useNovaEmpresa(fechar: () => void) {
       setReceita(d);
       setCnpj(empresas.cadastro.cnpjFormatado(d.cnpj));
       setNome(d.razaoSocial);
+      setCcmei(null);
     } catch (err) {
       setAvisoReceita(err instanceof Error ? err.message : String(err));
     } finally {
       setLendoCartao(false);
+    }
+  }
+  // o CCMEI do MEI (Vitor, 01/12/2026: "ter um botão de upar o CCMEI, e deixar ele armazenado no banco"): lido aqui como o
+  // cartão (o CNPJ, o nome empresarial e o regime MEI) e, diferente dele, guardado no Cadastrar (cadastro/{empresa}/documentos/ccmei)
+  const [ccmei, setCcmei] = useState<{ nome: string; bytes: Uint8Array } | null>(null);
+  const [lendoCcmei, setLendoCcmei] = useState(false);
+  async function lerCcmei(f: File | null) {
+    if (!f || lendoCcmei) return;
+    setLendoCcmei(true);
+    setAvisoReceita('');
+    try {
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      if (!extrator.ehPdf(bytes)) throw new Error('Esse arquivo não é um PDF. Use o CCMEI (Certificado da Condição de Microempreendedor Individual) em PDF.');
+      const paginas = t.linhasDasPaginas(await extrator.itensDoPdf(bytes.slice()));
+      const d = empresas.cadastro.lerCcmei(paginas.map(l => l.join('\n')).join('\n'));
+      if (!d) throw new Error('Não reconheci o CCMEI nesse PDF. Use o "Certificado da Condição de Microempreendedor Individual" do Portal do Empreendedor.');
+      setReceita(d);
+      setCnpj(empresas.cadastro.cnpjFormatado(d.cnpj));
+      setNome(d.razaoSocial);
+      setRegime('MEI');
+      setCcmei({ nome: f.name, bytes });
+    } catch (err) {
+      setCcmei(null);
+      setAvisoReceita(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLendoCcmei(false);
     }
   }
   /** o que a Receita disse, numa linha (a situação, o regime, a atividade e a cidade) */
@@ -97,9 +124,14 @@ export function useNovaEmpresa(fechar: () => void) {
     setSalvando(true);
     try {
       await gravar(n, cod, () => empresas.cadastro.cadastrarEmpresa(n, cod, regime, por, new Date(), receita?.cnpj || ''));
+      // o CCMEI fica guardado com o cadastro; se não subir, a empresa já está cadastrada e o aviso diz o que faltou
+      if (ccmei) {
+        try { await guardarCcmei(n, ccmei, receita?.cnpj || '', por); }
+        catch (err) { setErros(['A empresa foi cadastrada, mas o CCMEI não foi guardado: ' + (err instanceof Error ? err.message : String(err))]); return; }
+      }
       if (outra) {
         setFeita(n);
-        setCodigo(''); setNome(''); setRegime(''); setCnpj(''); setReceita(null); setAvisoReceita('');
+        setCodigo(''); setNome(''); setRegime(''); setCnpj(''); setReceita(null); setAvisoReceita(''); setCcmei(null);
         return;
       }
       fechar();
@@ -111,7 +143,8 @@ export function useNovaEmpresa(fechar: () => void) {
 
   return {
     codigo, setCodigo, nome, setNome, regime, setRegime, erros, salvando, cadastrar, regimes: REGIMES,
-    cnpj, setCnpj: (v: string) => { setCnpj(v); setReceita(null); setAvisoReceita(''); },
+    cnpj, setCnpj: (v: string) => { setCnpj(v); setReceita(null); setAvisoReceita(''); setCcmei(null); },
+    lerCcmei, lendoCcmei, ccmei: ccmei ? ccmei.nome : '',
     buscar, consultando, avisoReceita, lerCartao, lendoCartao, resumoDaReceita, receitaAtiva: !receita || receita.situacao === 'ATIVA',
     receita, outra, setOutra, feita,
     /** o regime veio da Receita (Simples ou MEI) e ninguém trocou */

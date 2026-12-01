@@ -28,6 +28,11 @@ export interface CategoriaServico {
   fixos?: string[];
   fixosRot?: string[];
   dica?: string;
+  /**
+   * o tipo só aparece na empresa que tem (Vitor, 01/12/2026: "como tem muitos, dê a opção do usuário adicionar caso aquela
+   * empresa tenha"): pelo "Adicionar tipo", ou sozinho quando já tem conta, fornecedor ou nota lançada com o lançamento dele
+   */
+  opcional?: boolean;
 }
 
 /** Categorias padrão do escritório (iguais em todas as empresas); a conta é de cada empresa. */
@@ -35,15 +40,17 @@ export const SERV_CAT: Readonly<Record<TipoServico, readonly CategoriaServico[]>
   tomados: [
     { id: 'geral', nome: 'Serviços tomados gerais', lanc: '527' },
     { id: 'honorario', nome: 'Honorário', lanc: '42', travado: true, fixos: ['NILMA DIAS OLIVEIRA', 'NILMA CONTABILIDADE'], fixosRot: ['NILMA DIAS OLIVEIRA - ME', 'NILMA CONTABILIDADE LTDA'] },
-    { id: 'telefone', nome: 'Telefone', lanc: '38' },
-    { id: 'internet', nome: 'Internet', lanc: '52' },
+    { id: 'telefone', nome: 'Telefone', lanc: '38', opcional: true },
+    { id: 'internet', nome: 'Internet', lanc: '52', opcional: true },
     // Vitor, 01/10/2026: a conta de água (COPASA, lanç. 39) e a de energia (CEMIG, lanç. 40) também vêm como serviço tomado
-    { id: 'agua', nome: 'Água', lanc: '39' },
-    { id: 'energia', nome: 'Energia elétrica', lanc: '40' },
+    { id: 'agua', nome: 'Água', lanc: '39', opcional: true },
+    { id: 'energia', nome: 'Energia elétrica', lanc: '40', opcional: true },
     // comissões de representantes (na 292, lançadas com o 527, o mesmo dos serviços gerais; a conta é outra: 80005)
-    { id: 'comissoes', nome: 'Comissões', lanc: '527' },
-    { id: 'viagem', nome: 'Despesas de viagem', lanc: '259' },
-    { id: 'sistemas', nome: 'Locação de sistemas', lanc: '503' },
+    { id: 'comissoes', nome: 'Comissões', lanc: '527', opcional: true },
+    { id: 'viagem', nome: 'Despesas de viagem', lanc: '259', opcional: true },
+    { id: 'sistemas', nome: 'Locação de sistemas', lanc: '503', opcional: true },
+    // Vitor, 01/12/2026: "coloca outro tipo aí, Royalties de Franquia" (o lançamento, o 527 dos serviços gerais, como as comissões)
+    { id: 'royalties', nome: 'Royalties de Franquia', lanc: '527', opcional: true },
   ],
   prestados: [
     { id: 'geral', nome: 'Serviços prestados', lanc: '160' },

@@ -777,8 +777,21 @@ export function CampoAssinatura({ valor, onMudar, rotulo = 'Assinatura', altura:
   const devolvido = useRef<string | null | undefined>(undefined);
   const [vazio, setVazio] = useState(!valor);
   const [cheia, setCheia] = useState(false);
-  // na tela cheia, o quadro vai até embaixo (sobra o espaço do estado e dos botões)
-  const altura = cheia ? Math.max(320, Math.round((window.visualViewport?.height || window.innerHeight) - 130)) : alturaNormal;
+  const caixa = useRef<HTMLDivElement>(null);
+  // na tela cheia, o quadro ocupa todo o espaço que sobra do estado e dos botões (01/12/2026: no celular ficava pequeno,
+  // com uma faixa vazia embaixo): mede o quadro de verdade e acompanha a tela (barra do navegador, girar o aparelho)
+  const [alturaCheia, setAlturaCheia] = useState(0);
+  useLayoutEffect(() => {
+    const el = caixa.current;
+    if (!cheia || !el) return;
+    const medir = () => setAlturaCheia(Math.round(el.clientHeight));
+    medir();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [cheia]);
+  const altura = cheia ? alturaCheia || 320 : alturaNormal;
   // trocou de tamanho: a assinatura que já estava é redesenhada no quadro novo (esticada, como o Entregas)
   useLayoutEffect(() => {
     const atual = devolvido.current;
@@ -787,7 +800,7 @@ export function CampoAssinatura({ valor, onMudar, rotulo = 'Assinatura', altura:
     const img = new Image();
     img.onload = () => { const q = quadroDaAssinatura(quadro.current, altura); if (q) q.ctx.drawImage(img, 0, 0, q.largura, q.alto); };
     img.src = atual;
-  }, [altura]);
+  }, [altura, cheia]);
 
   // a assinatura de fora (ou o "limpar" de fora): redesenha só quando o valor não é o que este quadro acabou de devolver
   useEffect(() => {
@@ -805,9 +818,9 @@ export function CampoAssinatura({ valor, onMudar, rotulo = 'Assinatura', altura:
     const r = ev.currentTarget.getBoundingClientRect();
     return { x: ev.clientX - r.left, y: ev.clientY - r.top };
   };
-  return (
+  const conteudo = (
     <div className={'assinatura' + (cheia ? ' assinatura-cheia' : '')}>
-      <div className="assinatura-quadro" style={{ height: altura }}>
+      <div ref={caixa} className="assinatura-quadro" style={cheia ? undefined : { height: altura }}>
         <canvas ref={quadro} aria-label={rotulo} role="img"
           onPointerDown={ev => {
             const q = quadroDaAssinatura(quadro.current, altura);
@@ -853,4 +866,6 @@ export function CampoAssinatura({ valor, onMudar, rotulo = 'Assinatura', altura:
       </div>
     </div>
   );
+  // a tela cheia vai direto no body: dentro da janela (o fundo com desfoque e a animação) o "fixed" ficava preso na moldura
+  return cheia ? createPortal(conteudo, document.body) : conteudo;
 }

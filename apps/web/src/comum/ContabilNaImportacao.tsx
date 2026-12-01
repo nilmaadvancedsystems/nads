@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { roboNasEtapas, useContabilDaEmpresa } from './contabilDaEmpresa';
 import { BotaoDiario } from './BotaoDiario';
 import { ComRoboDoDinamico, MenuDeImportar } from '../aplicativos/tarefas/etapas/extrator/telas/tarefa/BotaoVitorDoRazao';
+import { useRazoesPeloRobo } from '../aplicativos/tarefas/etapas/extrator/telas/tarefa/useRazoesPeloRobo';
 
 /**
  * meses: o período da Tarefa (para acusar o mês que falta no razão). soDiario: a empresa ainda não saiu da Importação (Vitor,
@@ -65,6 +66,19 @@ export function ContabilNaImportacao({ nome, codigo, meses = [], soDiario = fals
       texto: r.contas.length + (r.contas.length === 1 ? ' razão preenchido' : ' razões preenchidos') + (r.semLancamento.length ? ' · sem lançamento no período: ' + r.semLancamento.join(', ') : ''),
     });
   }
+
+  // o botão Vitor dos razões (01/12/2026: "coloca para o robô puxar cada um e vir importando"): as contas que faltam, uma de
+  // cada vez; sem nenhuma faltando, puxa todas de novo
+  const roboDosRazoes = useRazoesPeloRobo({
+    codigo, empresa: nome, meses,
+    importar: (conta, f) => vm.importarRazaoDaConta(conta, f),
+    terminou: r => aviso({
+      tom: r.falhas.length || r.cancelada ? 'erro' : 'ok', titulo: r.cancelada ? 'Razões pelo robô: parado' : 'Razões pelo robô',
+      texto: [r.importadas.length + (r.importadas.length === 1 ? ' razão importado' : ' razões importados'),
+        ...r.falhas.map(x => x.conta + ': ' + x.erro)].join(' · '),
+    }),
+  });
+  const contasParaORobo = pedidos.length ? (faltam ? pedidos.filter(p => !vm.razoes[p.codigo]) : pedidos).map(p => p.codigo) : [];
 
   async function importarRazoes(fs: File[]) {
     if (!fs.length) return;
@@ -148,13 +162,25 @@ export function ContabilNaImportacao({ nome, codigo, meses = [], soDiario = fals
             <span><b>Razões das contas</b></span>
           </div>
           <div className="imp-resumo"><div><span>{pedidos.length ? (pedidos.length - faltam) + ' de ' + pedidos.length + ' importados' + (faltam ? ' · falta' + (faltam === 1 ? '' : 'm') + ' ' + faltam : '') + (incompletos ? ' · ' + incompletos + (incompletos === 1 ? ' com mês faltando' : ' com meses faltando') : '')
-            : razoes.length ? razoes.length + (razoes.length === 1 ? ' razão' : ' razões') : vm.dinamico ? 'Nenhuma conta das etapas com saldo no dinâmico' : 'Importe o dinâmico para ver quais razões a Tarefa precisa'}</span></div></div>
+            : razoes.length ? razoes.length + (razoes.length === 1 ? ' razão' : ' razões') : vm.dinamico ? 'Nenhuma conta das etapas com saldo no dinâmico' : 'Importe o dinâmico para ver quais razões a Tarefa precisa'}</span>
+            {roboDosRazoes.andando && <span>{roboDosRazoes.fila ? 'Na fila do robô de ' + roboDosRazoes.rotulo + ' (' + roboDosRazoes.fila + ' na frente) · ' + roboDosRazoes.andamento : 'O robô de ' + roboDosRazoes.rotulo + ' está puxando ' + roboDosRazoes.andamento}</span>}
+            {roboDosRazoes.erro && <span className="ext-neg">{roboDosRazoes.erro}</span>}</div></div>
           <div className="imp-grupos">
             <div className="imp-grupo" aria-label="Razões das contas">
               <span className="imp-rotulo">Razões</span>
               <BotaoDiario naImportacao onClick={diarioNosRazoes} titulo="Preencher os razões das contas que as etapas usam, pelo razão que o robô puxou" />
-              <label htmlFor={idRaz} className="icon-btn icon-btn-sm imp-btn" title="Importar os razões (XLS da conciliação do Alterdata; vários de uma vez)" aria-label="Importar os razões"><Icone nome="upload" /></label>
-              <CampoArquivo semCaixa multiplo id={idRaz} aceitar=".xls,.xlsx,.ods" onEscolherVarios={fs => { void importarRazoes(fs); }} />
+              {roboDosRazoes.disponivel && contasParaORobo.length > 0 ? (
+                // o ⬆ com o botão Vitor no menu: puxa cada razão que falta pelo robô do PC dele
+                <MenuDeImportar titulo="os razões" aceitar=".xls,.xlsx,.ods" travado={false} onArquivos={fs => { void importarRazoes(fs); }}
+                  robo={{ rotulo: roboDosRazoes.rotulo, andando: roboDosRazoes.andando, pct: roboDosRazoes.pct, conectando: roboDosRazoes.conectando, fila: roboDosRazoes.fila, cancelar: roboDosRazoes.cancelar,
+                    pedir: () => roboDosRazoes.pedir(contasParaORobo),
+                    titulo: 'Puxar do Alterdata ' + (faltam ? 'os ' + contasParaORobo.length + ' razões que faltam' : 'todos os ' + contasParaORobo.length + ' razões de novo') + ', um de cada vez, e importar cada um' }} />
+              ) : (
+                <>
+                  <label htmlFor={idRaz} className="icon-btn icon-btn-sm imp-btn" title="Importar os razões (XLS da conciliação do Alterdata; vários de uma vez)" aria-label="Importar os razões"><Icone nome="upload" /></label>
+                  <CampoArquivo semCaixa multiplo id={idRaz} aceitar=".xls,.xlsx,.ods" onEscolherVarios={fs => { void importarRazoes(fs); }} />
+                </>
+              )}
             </div>
           </div>
         </div>

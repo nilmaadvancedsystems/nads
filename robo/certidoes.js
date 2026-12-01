@@ -145,7 +145,7 @@ async function atenderPedidos(o) {
           const em = new Date(agora()).toISOString();
           // o aviso antes do resumo: quem avisa olha o resumo para não avisar a mesma empresa todo dia
           if (o.avisarImpedimento) { try { await o.avisarImpedimento(p, r.impedimento); } catch (err) { o.log('Certidões: o aviso do impedimento não foi -', err.message); } }
-          await o.gravarResumo(Number(p.codigo), { codigo: Number(p.codigo), [p.orgao + 'Impedimento']: { texto: String(r.impedimento).slice(0, 400), em } });
+          await o.gravarResumo(Number(p.codigo), { codigo: Number(p.codigo), [p.orgao + 'Impedimento']: { texto: String(r.impedimento).slice(0, 400), em, empresa: String(p.empresa || '').slice(0, 120) } });
         }
         if (semCadastroNaPrefeitura(r.erro)) {
           await o.gravarResumo(Number(p.codigo), { codigo: Number(p.codigo), [org.semCadastro]: diaEHora(agora()).dia });
@@ -345,8 +345,11 @@ const CRF = 'https://consulta-crf.caixa.gov.br/consultacrf/pages/consultaEmprega
  * de verdade (final, no resumo e no aviso); sem aviso nenhum, um erro comum (tenta de novo) com a tela.
  */
 function respostaDaCdt(avisos, tela) {
-  const ditos = (avisos || []).join(' | ');
-  if (/pend.ncia|d.bito|irregular|inadimpl|positiva|n.o .{0,20}poss.vel emitir/i.test(ditos)) {
+  // 01/12/2026: 8 empresas viraram "pendência na SEF-MG" por engano: a janela "informe o CNPJ desejado" entrou como aviso e o
+  // nome do portal ("Certidão de Débitos Tributários") casou com "débito". Agora essa janela não conta e o nome sai antes.
+  const ditos = (avisos || []).filter(a => !/informe o CNPJ desejado/i.test(a)).join(' | ');
+  const semONome = ditos.replace(/Certid.o de D.bitos Tribut.rios/gi, '');
+  if (/pend.ncia|d.bito|irregular|inadimpl|positiva|n.o .{0,20}poss.vel emitir/i.test(semONome)) {
     return { erro: 'a SEF-MG não emitiu a CDT: ' + ditos.slice(0, 300), final: true, impedimento: 'SEF-MG: ' + ditos.slice(0, 300) };
   }
   if (/n.o (encontrad|localizad|cadastrad|inscrit)|inv.lid/i.test(ditos)) return { erro: 'a SEF-MG não emitiu a CDT: ' + ditos.slice(0, 300), final: true };
@@ -519,9 +522,12 @@ function criarPortalEstadualMG(log) {
         if (escolheu) await dormirPadrao(2000);
         await page.waitForFunction(() => document.querySelectorAll('input:not([type=hidden]):not([type=radio]):not([type=checkbox])').length > 0, { timeout: 60000, polling: 500 }).catch(() => {});
         // o campo do CNPJ: pelo rótulo, pelo nome ou pelo placeholder
+        // 01/12/2026: depois do EMPRESA abre a janela "Emissão de CDT para empresa · informe o CNPJ desejado"; o robô digitava
+        // num campo de trás e a janela ficava com o CNPJ vazio. Agora o campo e o botão vêm primeiro de dentro da janela.
         const achou = await page.evaluate(() => {
           const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
-          const campos = [...document.querySelectorAll('input:not([type=hidden]):not([type=radio]):not([type=checkbox])')].filter(vis);
+          const janela = [...document.querySelectorAll('[role=dialog], mat-dialog-container, .mat-mdc-dialog-container, .modal.show, .modal-dialog, .cdk-overlay-pane, .p-dialog, .swal2-popup')].filter(vis).pop() || document;
+          const campos = [...janela.querySelectorAll('input:not([type=hidden]):not([type=radio]):not([type=checkbox])')].filter(vis);
           const rotulo = e => ((e.labels && e.labels[0] && e.labels[0].innerText) || e.placeholder || e.name || e.id || e.getAttribute('aria-label') || '');
           const c = campos.find(e => /cnpj|cpf|identifica|inscri|documento/i.test(rotulo(e))) || (campos.length === 1 ? campos[0] : null);
           if (!c) return false;
@@ -534,7 +540,13 @@ function criarPortalEstadualMG(log) {
         await page.keyboard.type(cnpj, { delay: 60 });
         await page.evaluate(() => { window.__nadsAbriu = []; window.open = u => { window.__nadsAbriu.push(String(u)); return null; }; });
         const clicou = await page.evaluate(() => {
-          const b = [...document.querySelectorAll('button, input[type=submit], input[type=button], a')].find(x => x.getBoundingClientRect().width > 0 && /emitir|gerar|consultar|pesquisar|solicitar/i.test((x.innerText || x.value || '').trim()));
+          const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+          const janela = [...document.querySelectorAll('[role=dialog], mat-dialog-container, .mat-mdc-dialog-container, .modal.show, .modal-dialog, .cdk-overlay-pane, .p-dialog, .swal2-popup')].filter(vis).pop();
+          const rotulo = x => (x.innerText || x.value || x.getAttribute('aria-label') || '').trim();
+          // na janela: o botão que não é o Cancelar/Fechar (de preferência o Prosseguir/Emitir)
+          const naJanela = janela ? [...janela.querySelectorAll('button, input[type=submit], input[type=button], a')].filter(x => vis(x) && !x.disabled && !/cancelar|fechar|voltar/i.test(rotulo(x))) : [];
+          const b = naJanela.find(x => /prosseguir|continuar|emitir|confirmar|gerar|avan|ok\b/i.test(rotulo(x))) || naJanela.find(x => rotulo(x))
+            || [...document.querySelectorAll('button, input[type=submit], input[type=button], a')].find(x => vis(x) && /emitir|gerar|consultar|pesquisar|solicitar/i.test(rotulo(x)));
           if (!b) return false;
           b.click();
           return true;
