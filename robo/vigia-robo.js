@@ -48,9 +48,7 @@ const SO_VER_RESUMO = args.includes('--ver-resumo');   // imprime o resumo de ho
 // este sai com código 3.
 const fs = require('fs');
 const TRAVA = path.join(__dirname, 'vigia.lock');
-function processoVivo(pid) {
-  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
-}
+const processoVivo = require('./trava').roboVivo;
 if (!SO_VER_RESUMO) try {
   const pidAntigo = parseInt(fs.readFileSync(TRAVA, 'utf8'), 10);
   if (pidAntigo && pidAntigo !== process.pid && processoVivo(pidAntigo)) {

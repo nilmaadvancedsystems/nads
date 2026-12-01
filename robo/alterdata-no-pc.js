@@ -31,7 +31,7 @@ const log = (...m) => console.log(new Date().toLocaleString('pt-BR'), '[alterdat
 const TRAVA = path.join(__dirname, 'alterdata-no-pc.lock');
 try {
   const pid = parseInt(fs.readFileSync(TRAVA, 'utf8'), 10);
-  if (pid && pid !== process.pid) { try { process.kill(pid, 0); log('já existe um robô do Alterdata rodando neste PC (processo ' + pid + ')'); process.exit(3); } catch (e) { /* era de um processo morto */ } }
+  if (pid && pid !== process.pid) { if (require('./trava').roboVivo(pid)) { log('já existe um robô do Alterdata rodando neste PC (processo ' + pid + ')'); process.exit(3); } }
 } catch (e) { /* sem trava */ }
 fs.writeFileSync(TRAVA, String(process.pid));
 process.on('exit', () => { try { if (parseInt(fs.readFileSync(TRAVA, 'utf8'), 10) === process.pid) fs.unlinkSync(TRAVA); } catch (e) { /* segue */ } });

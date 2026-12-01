@@ -72,7 +72,7 @@ const SO_SERVIDOR = process.env.ARQ_SO_SERVIDOR === '1';
 const TRAVA = path.join(__dirname, 'arquivador.lock');
 try {
   const pid = parseInt(fs.readFileSync(TRAVA, 'utf8'), 10);
-  if (pid && pid !== process.pid) { try { process.kill(pid, 0); log('já existe um arquivador rodando (processo ' + pid + ')'); process.exit(3); } catch (e) {} }
+  if (pid && pid !== process.pid) { if (require('./trava').roboVivo(pid)) { log('já existe um arquivador rodando (processo ' + pid + ')'); process.exit(3); } }
 } catch (e) {}
 fs.writeFileSync(TRAVA, String(process.pid));
 process.on('exit', () => { try { if (parseInt(fs.readFileSync(TRAVA, 'utf8'), 10) === process.pid) fs.unlinkSync(TRAVA); } catch (e) {} });
