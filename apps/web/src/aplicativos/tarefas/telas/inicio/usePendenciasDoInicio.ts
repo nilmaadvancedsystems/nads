@@ -1,7 +1,8 @@
 // ViewModel das pendências das certidões no Painel do Início (01/12/2026, o dono: "quero que apareça na tela da pessoa
 // responsável pela empresa"). O robô das certidões grava, no resumo da empresa, o que o órgão respondeu quando a certidão não
 // sai por pendência (débito na prefeitura, impedimento no FGTS, pendência na SEF-MG). Aqui: cada pessoa vê as das empresas em
-// que é a responsável do Fiscal no Cadastro; o admin e o diretor veem todas, com o nome do responsável.
+// que é a responsável do Fiscal no Cadastro, e só elas (o dono: "até eu que não tenho nenhuma aparece"). Só as empresas sem
+// responsável no Fiscal aparecem também para o admin, para a pendência não se perder.
 import { tarefas } from '@nads/core';
 import { useRepo, useSieg } from '../../dados/repo';
 import { useEmpresasDaPessoa } from '../empresas/andamento';
@@ -33,18 +34,18 @@ export function usePendenciasDoInicio(): { carregado: boolean; titulo: string; l
       const emp = { nome: porCodigo.get(p.codigo) || p.empresa, codigo: p.codigo };
       return { p, emp, minha: daPessoa.minha(emp, 'fiscal'), responsavel: daPessoa.responsavel(emp, 'fiscal') };
     })
-    .filter(x => x.minha || daPessoa.podeVerTodas)
-    .map(({ p, emp, minha, responsavel }): LinhaDaPendencia => ({
+    .filter(x => x.minha || (daPessoa.podeVerTodas && !x.responsavel))
+    .map(({ p, emp, minha }): LinhaDaPendencia => ({
       chave: p.codigo + '|' + p.orgao,
       empresa: p.codigo + ' ' + (emp.nome || 'Empresa ' + p.codigo),
       rotulo: tarefas.certidoes.ROTULO_DA_PENDENCIA[p.orgao],
       texto: p.texto,
       quando: diaEMes(p.em),
-      responsavel: daPessoa.podeVerTodas && !minha ? responsavel || 'sem responsável no Fiscal' : '',
+      responsavel: minha ? '' : 'sem responsável no Fiscal',
     }));
   return {
     carregado: carregado && daPessoa.carregada,
-    titulo: daPessoa.podeVerTodas ? 'Pendências das empresas' : 'Pendências das minhas empresas',
+    titulo: 'Pendências das minhas empresas',
     linhas,
   };
 }

@@ -46,6 +46,18 @@ function cnpjValido(cnpj) {
   return dv(d.slice(0, 12)) === Number(d[12]) && dv(d.slice(0, 13)) === Number(d[13]);
 }
 
+/**
+ * O uid do responsável fiscal da empresa (01/12/2026, o dono: "ta notificando pra todos os responsáveis, e apenas pro do
+ * fiscal"): o nome em cadastro.responsaveis.fiscal casado com a equipe ativa do Fiscal (pelo nome, sem acento nem caixa).
+ * '' quando a empresa não tem responsável escolhido ou ele não é do Fiscal.
+ */
+function uidDoResponsavelFiscal(cadastro, equipe, chave) {
+  const nome = String(((cadastro || {}).responsaveis || {}).fiscal || '').trim();
+  if (!nome) return '';
+  const u = (equipe || []).find(x => x && x.uid && x.ativo !== false && chave(x.nome) === chave(nome) && (x.departamento === 'fiscal' || (x.roles || []).includes('fiscal')));
+  return u ? u.uid : '';
+}
+
 function motivoDoPedidoRuim(p) {
   if (!p || typeof p !== 'object') return 'pedido vazio';
   if (!ORGAOS[p.orgao]) return 'órgão que o robô ainda não emite (' + String(p.orgao) + ')';
@@ -664,10 +676,15 @@ function iniciarCertidoes(db, log) {
           const ja = antes[p.orgao + 'Impedimento'];
           if (ja && ja.texto) return;
           const envio = require('./avisos-push').criarEnvio(db, log);
-          const fgts = p.orgao === 'fgts';
-          const titulo = fgts ? 'FGTS: impedimento na Caixa' : ORGAOS[p.orgao].nome + ': pendência';
+          const titulo = p.orgao === 'fgts' ? 'FGTS: impedimento na Caixa' : ORGAOS[p.orgao].nome + ': pendência';
           const corpo = quem(p) + ': ' + String(texto).slice(0, 160) + ' A certidão não sai até resolver.';
-          for (const papel of [fgts ? 'dp' : 'fiscal', 'admin']) await envio.enviar(papel, '', titulo, corpo, 'certidao-impedimento-' + p.orgao + '-' + p.codigo, LINK_CENTRAL);
+          const tag = 'certidao-impedimento-' + p.orgao + '-' + p.codigo;
+          // só o responsável fiscal da empresa (o do Cadastro); sem ele, o admin, para a pendência não se perder
+          const cad = await db.collection('cadastro').where('codigo', '==', Number(p.codigo)).limit(1).get().catch(() => null);
+          const equipe = (await db.collection('usuarios').get()).docs.map(d => Object.assign({ uid: d.id }, d.data()));
+          const uid = uidDoResponsavelFiscal(cad && !cad.empty ? cad.docs[0].data() : null, equipe, P.chaveDoNome);
+          if (uid) await envio.enviarPara([uid], titulo, corpo, tag, LINK_CENTRAL);
+          else { log('Certidões: a empresa', p.codigo, 'não tem responsável fiscal no Cadastro; o aviso vai para o admin'); await envio.enviar('admin', '', titulo, corpo, tag, LINK_CENTRAL); }
         },
       });
     } catch (err) {
@@ -728,4 +745,4 @@ function iniciarCertidoes(db, log) {
   log('Certidões: ligado (a municipal de Taiobeiras)');
 }
 
-module.exports = { cnpjValido, respostaDoCrf, respostaDaPrefeitura, respostaDaCdt, iniciarCertidoes, atenderPedidos, criarPortalDeTaiobeiras, criarPortalDoFgts, criarPortalEstadualMG, criarPortalTrabalhista, ORGAOS, motivoDoPedidoRuim, motivoParaNaoPedir, semCadastroNaPrefeitura, diaEHora, COLECAO, PORTAL_TAIOBEIRAS, POR_DIA };
+module.exports = { uidDoResponsavelFiscal, cnpjValido, respostaDoCrf, respostaDaPrefeitura, respostaDaCdt, iniciarCertidoes, atenderPedidos, criarPortalDeTaiobeiras, criarPortalDoFgts, criarPortalEstadualMG, criarPortalTrabalhista, ORGAOS, motivoDoPedidoRuim, motivoParaNaoPedir, semCadastroNaPrefeitura, diaEHora, COLECAO, PORTAL_TAIOBEIRAS, POR_DIA };
