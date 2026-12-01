@@ -130,11 +130,12 @@ export function JogoDeIcones({ desenhos, children }: { desenhos: Partial<Record<
 }
 
 /** <Icone nome="upload" /> — SVG de traço, na cor do texto. */
+// o data-icone diz qual é o desenho (o tema de Natal troca alguns pelo CSS, nads.css "O tema de Natal")
 export function Icone({ nome, ...resto }: { nome: NomeIcone } & SVGProps<SVGSVGElement>) {
   const outros = useContext(OutrosDesenhos);
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round"
-      aria-hidden="true" {...resto} dangerouslySetInnerHTML={{ __html: outros?.[nome] ?? ICONS[nome] }} />
+      aria-hidden="true" data-icone={nome} {...resto} dangerouslySetInnerHTML={{ __html: outros?.[nome] ?? ICONS[nome] }} />
   );
 }
 
