@@ -9209,3 +9209,85 @@ button.fsf-ranking-topo:hover b{text-decoration:underline;}
 /* as pendências das certidões no Painel do Início (01/12/2026) */
 .ini-pendencia-marca{color:var(--warn);}
 .ini-pendencia-dica{margin:8px 0 0;}
+
+/* ─── As janelas de vidro (01/12/2026: "era pra substituir os blur por liquid glass"; "As janelas viram vidro"; "melhora
+   isso, faz usando a skill de liquid glass") ───
+   O Liquid Glass da Apple trazido para o nads, pelas regras da skill: o vidro é a moldura da janela (o conteúdo de dentro
+   continua sólido), um vidro só (vidro não fica sobre vidro), a lente nas bordas, o brilho especular onde a luz bate
+   (em cima, à esquerda), os cantos concêntricos e, com "reduzir transparência" ou "mais contraste", a janela sólida.
+   - o desfoque mora numa camada de trás (::before), não na janela: dentro de um backdrop-filter o Chrome desenha o texto
+     sem o antisserrilhado de subpixel (o mesmo cuidado da .pessoal-fundo, 26/10/2026);
+   - o fundo (.modal-overlay e os outros) não pode ter backdrop-filter: ele vira a "raiz" do vidro e a janela passaria a
+     ver só o véu, não a tela;
+   - a lente é o filtro #vidro-lente do index.html (só o Chrome e o Edge); nos outros, o vidro sem a lente. */
+:root{
+  --vidro:light-dark(rgba(255,255,255,.44), rgba(24,28,36,.48));
+  --vidro-reflexo:linear-gradient(180deg, light-dark(rgba(255,255,255,.50), rgba(255,255,255,.08)) 0, transparent 140px);
+  --vidro-faixa:light-dark(rgba(246,248,250,.38), rgba(255,255,255,.03));
+  --vidro-desfoque:20px;
+  --vidro-saturacao:190%;
+  --vidro-claridade:1.04;
+  --vidro-linha:light-dark(rgba(31,35,40,.09), rgba(255,255,255,.07));
+  /* a borda que pega a luz: forte no canto de cima à esquerda, some no meio, volta fraca embaixo à direita */
+  --vidro-aro:linear-gradient(135deg, light-dark(rgba(255,255,255,1), rgba(255,255,255,.55)) 0%, light-dark(rgba(255,255,255,.35), rgba(255,255,255,.10)) 22%,
+    transparent 50%, light-dark(rgba(255,255,255,.25), rgba(255,255,255,.06)) 78%, light-dark(rgba(255,255,255,.7), rgba(255,255,255,.22)) 100%);
+  /* a espessura do vidro: um clarão por dentro da borda e a sombra macia embaixo */
+  --vidro-espessura:inset 0 0 18px light-dark(rgba(255,255,255,.55), rgba(255,255,255,.05)),
+    inset 0 -10px 24px -12px light-dark(rgba(31,35,40,.10), rgba(0,0,0,.45));
+  --vidro-sombra:0 1px 1px light-dark(rgba(31,35,40,.06), rgba(0,0,0,.4)), 0 12px 32px -6px light-dark(rgba(31,35,40,.22), rgba(0,0,0,.55)),
+    0 36px 80px -24px light-dark(rgba(31,35,40,.28), rgba(0,0,0,.7));
+  --vidro-canto:18px;
+}
+/* no escuro, o vidro um pouco mais claro que o fundo (o light-dark só vale para cor) */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--vidro-claridade:1.12;}}
+:root[data-theme="dark"]{--vidro-claridade:1.12;}
+.modal-overlay,.modal-overlay.modal-blur,.cad-janela-fundo,.mx-gaveta-fundo,.versao-trava,.sci-paleta-fundo{-webkit-backdrop-filter:none;backdrop-filter:none;}
+.pessoal-fundo::before{-webkit-backdrop-filter:none;backdrop-filter:none;}
+html.fundo-embacado body::after{-webkit-backdrop-filter:none;backdrop-filter:none;}
+.modal,.pessoal-janela,.cad-janela,.mx-gaveta,.versao-trava-caixa,.sci-paleta{
+  position:relative;isolation:isolate;background:transparent;border-color:transparent;box-shadow:var(--vidro-sombra);}
+.modal,.pessoal-janela,.cad-janela,.versao-trava-caixa,.sci-paleta{border-radius:var(--vidro-canto);}
+.modal::before,.pessoal-janela::before,.cad-janela::before,.mx-gaveta::before,.versao-trava-caixa::before,.sci-paleta::before{
+  content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+  background:var(--vidro-reflexo), var(--vidro);box-shadow:var(--vidro-espessura);
+  -webkit-backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade));
+  backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade));}
+/* os modais e as caixas pequenas no vidro "regular" (mais encorpado), como pede a skill para o que fica no meio da tela por
+   cima de conteúdo cheio: o texto sempre legível; as janelas grandes ficam no vidro mais claro */
+:root{--vidro-regular:light-dark(rgba(255,255,255,.72), rgba(24,28,36,.74));}
+.modal::before,.versao-trava-caixa::before,.sci-paleta::before{background:var(--vidro-reflexo), var(--vidro-regular);}
+/* a lente (Chrome e Edge): a borda curva o que está atrás para dentro */
+@supports (backdrop-filter:url(#vidro-lente)) and (not (-webkit-hyphens:none)){
+  .modal::before,.pessoal-janela::before,.cad-janela::before,.mx-gaveta::before,.versao-trava-caixa::before,.sci-paleta::before{
+    backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade)) url(#vidro-lente);}
+}
+.modal::after,.pessoal-janela::after,.cad-janela::after,.mx-gaveta::after,.versao-trava-caixa::after,.sci-paleta::after{
+  content:"";position:absolute;inset:0;z-index:5;border-radius:inherit;pointer-events:none;padding:1px;background:var(--vidro-aro);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);}
+/* as faixas de dentro (a lateral, o topo) deixam o vidro aparecer; vidro sobre vidro, não */
+.pessoal-lado,.cad-janela-topo{background:var(--vidro-faixa);border-color:var(--vidro-linha);}
+.pessoal-topo{border-color:var(--vidro-linha);}
+/* os cartões de dentro (01/12/2026: o cartão preto sólido destoava em cima do vidro): um tom por cima do vidro, sem outro
+   desfoque (vidro sobre vidro, não), nos cantos concêntricos da janela; o cabeçalho do cartão some no mesmo tom */
+:root{--vidro-cartao:light-dark(rgba(255,255,255,.62), rgba(255,255,255,.045));}
+.pessoal-janela .card,.cad-janela .card,.mx-gaveta .card{border-radius:12px;background:var(--vidro-cartao);border-color:var(--vidro-linha);
+  box-shadow:inset 0 1px 0 light-dark(rgba(255,255,255,.8), rgba(255,255,255,.06));}
+.pessoal-janela .card > h3,.pessoal-janela .card-head,.cad-janela .card > h3,.cad-janela .card-head,.mx-gaveta .card > h3,.mx-gaveta .card-head{background:transparent;border-color:var(--vidro-linha);}
+@media (max-width:760px){.pessoal-janela{border-radius:0;}}
+/* os campos de dentro da janela (o Modelo do e-mail): o mesmo tom, um pouco mais fundo que o cartão */
+/* os campos (01/12/2026, "resolve todas essas incoerências"): todo campo de texto e de escolha, o mesmo tom */
+:is(.modal,.pessoal-janela,.cad-janela,.mx-gaveta) :is(.nf-entrada,.input,.pessoal-select,textarea,select,
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not(.sr-only)){
+  background:light-dark(rgba(255,255,255,.7), rgba(0,0,0,.22));border-color:var(--vidro-linha);}
+/* os outros blocos de dentro que eram sólidos: o resumo do Cadastro e as partes recolhíveis das Particularidades */
+:is(.pessoal-janela,.cad-janela,.mx-gaveta) :is(.cad-resumo-linha,.cad-particularidades-parte){background:var(--vidro-cartao);border-color:var(--vidro-linha);}
+/* sem suporte ao backdrop-filter, "reduzir transparência" ou "mais contraste": a janela sólida, com a borda de sempre */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  .modal::before,.pessoal-janela::before,.cad-janela::before,.mx-gaveta::before,.versao-trava-caixa::before,.sci-paleta::before{background:var(--surface);}
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
+  .modal::before,.pessoal-janela::before,.cad-janela::before,.mx-gaveta::before,.versao-trava-caixa::before,.sci-paleta::before{
+    background:var(--surface);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;}
+  .modal::after,.pessoal-janela::after,.cad-janela::after,.mx-gaveta::after,.versao-trava-caixa::after,.sci-paleta::after{background:var(--border);}
+}
