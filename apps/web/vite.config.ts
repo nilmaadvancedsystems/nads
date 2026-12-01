@@ -135,5 +135,7 @@ export default defineConfig({
   plugins: [react(), versaoDoSite(), tituloDoSite(), ...(process.env.VITE_APLICATIVO === 'cliente' ? [appDoCliente()] : []), ...(ROTAS_DO_SITE ? [rotasProprias()] : [arquivosDoOcr()])],
   build: { rolldownOptions: { treeshake: SEM_EFEITO_NO_CORE, output: { codeSplitting: { groups: BIBLIOTECAS } } } },
   base: '/',
-  server: { port: 5178 },
+  // o nads no localhost (01/12/2026, Vitor, na 66: "Failed to fetch" ao trazer o extrato do Drive): o armazenamento do Entregas só
+  // libera os sites publicados (CORS); aqui o servidor de desenvolvimento repassa a cópia do Drive (só no dev; o site não usa)
+  server: { port: 5178, proxy: { '/__copia-do-drive': { target: 'https://firebasestorage.googleapis.com', changeOrigin: true, rewrite: p => p.replace(/^\/__copia-do-drive/, '') } } },
 });

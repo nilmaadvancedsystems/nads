@@ -81,6 +81,15 @@ describe('o banco do arquivo pelo cabeçalho (12/11/2026)', () => {
     expect(bancoDoTexto('Santander e Bradesco no mesmo cabeçalho')).toBeNull();
     expect(bancoDoTexto('x '.repeat(400) + 'PIX recebido do Santander')).toBeNull();
   });
+  it('o lançamento não diz o banco (01/12/2026, a 66: o Bradesco sem o nome no topo e a TED da PagSeguro no 1º dia)', () => {
+    const bradesco = 'Extrato Consolidado / Por Período EMPRESA EXEMPLO LTDA | CNPJ: 003.149.551/0001-00 Agência | Conta Total Disponível (R$) '
+      + '02557 | 0551042-2 Extrato de: Ag: 2557 | CC: 0551042-2 | Entre 01/01/2026 e 31/01/2026 Data Lançamento Dcto. Crédito (R$) Débito (R$) Saldo (R$) '
+      + '29/01/2026 SALDO ANTERIOR 0,00 30/01/2026 TED-TRANSF ELET DISPON 6498031 1.700,05 REMET.PAGSEGURO INTERNET L';
+    expect(bancoDoTexto(bradesco)).toBeNull();
+    expect(deOutroBanco(bancoDoTexto(bradesco), 'bradesco')).toBe(false);
+    // o cabeçalho com o banco continua valendo
+    expect(bancoDoTexto('PagBank Extrato da conta Agência 0001 Data Descrição Valor 01/02 Pix recebido BRADESCO')).toBe('pagbank');
+  });
   it('outro banco só quando os dois são conhecidos e diferentes', () => {
     expect(deOutroBanco('infinitepay', 'santander')).toBe(true);
     expect(deOutroBanco('santander', 'santander')).toBe(false);

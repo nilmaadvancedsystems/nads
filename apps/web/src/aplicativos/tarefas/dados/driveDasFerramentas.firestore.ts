@@ -66,8 +66,10 @@ export function dentroDoEntregas(): boolean {
 async function baixarDoRobo(url: string, passo?: (texto: string) => void): Promise<ArrayBuffer> {
   if (!url.startsWith(LINK_DO_ROBO)) throw new Error('O robô respondeu com um endereço inesperado.');
   passo?.('baixando a cópia');
+  // no servidor de desenvolvimento (localhost), pelo repasse do vite.config (o armazenamento só libera os sites publicados)
+  const pelo = import.meta.env.DEV ? url.replace('https://firebasestorage.googleapis.com', '/__copia-do-drive') : url;
   try {
-    const r = await fetch(url);
+    const r = await fetch(pelo);
     if (!r.ok) throw new Error('HTTP ' + r.status);
     return await r.arrayBuffer();
   } catch (e) {

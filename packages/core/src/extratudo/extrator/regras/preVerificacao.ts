@@ -101,8 +101,15 @@ const BANCO_NO_TOPO: Record<string, RegExp> = {
   'mercado-pago': /\bmercado ?pago\b/, pagbank: /\bpagbank\b|\bpagseguro\b/, inter: /\bbanco inter\b/, bnb: /\bbanco do nordeste\b/,
   c6: /\bc6 ?bank\b/, btg: /\bbtg pactual\b/, safra: /\bbanco safra\b/, banrisul: /\bbanrisul\b/, cresol: /\bcresol\b/,
 };
+/**
+ * O cabeçalho para de valer onde os lançamentos começam (01/12/2026, a 66: o extrato do Bradesco não diz "Bradesco" no topo, e a
+ * TED "REMET.PAGSEGURO" do primeiro dia caía nos 700 primeiros caracteres: o nads dizia "É o extrato do PagBank" e não trazia).
+ */
+const COMECO_DOS_LANCAMENTOS = /\bsaldo anterior\b|\bdata\s+(?:lancamento|historico|descricao|movimentacao|documento)\b/;
 export function bancoDoTexto(texto: string): string | null {
-  const topo = normalizarTexto(texto).slice(0, TOPO);
+  const tudo = normalizarTexto(texto).slice(0, TOPO);
+  const m = COMECO_DOS_LANCAMENTOS.exec(tudo);
+  const topo = m ? tudo.slice(0, m.index) : tudo;
   const achados = Object.keys(BANCO_NO_TOPO).filter(id => BANCO_NO_TOPO[id].test(topo));
   return achados.length === 1 ? achados[0] : null;
 }
