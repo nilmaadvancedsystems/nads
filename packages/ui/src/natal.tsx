@@ -10,17 +10,17 @@ function sorteio(semente: number) {
   return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
 }
 
-/** A neve caindo de leve, por cima da tela e sem pegar os cliques (some com "reduzir movimento"). */
+/** A neve leve (Vitor: "sistema com uma leve neve"): poucos flocos pequenos, devagar, por cima da tela e sem pegar os cliques (some com "reduzir movimento"). */
 export function NeveDeNatal() {
   const flocos = useMemo(() => {
     const r = sorteio(1225);
-    return Array.from({ length: 38 }, () => ({
+    return Array.from({ length: 24 }, () => ({
       '--x': `${(r() * 100).toFixed(2)}vw`,
-      '--tam': `${(2.5 + r() * 4.5).toFixed(1)}px`,
-      '--dur': `${(11 + r() * 13).toFixed(1)}s`,
-      '--atraso': `${(-r() * 24).toFixed(1)}s`,
-      '--balanco': `${(3 + r() * 4).toFixed(1)}s`,
-      '--op': (0.35 + r() * 0.45).toFixed(2),
+      '--tam': `${(2 + r() * 2).toFixed(1)}px`,
+      '--dur': `${(20 + r() * 14).toFixed(1)}s`,
+      '--atraso': `${(-r() * 34).toFixed(1)}s`,
+      '--balanco': `${(4 + r() * 4).toFixed(1)}s`,
+      '--op': (0.3 + r() * 0.35).toFixed(2),
     }) as CSSProperties);
   }, []);
   return (
@@ -30,11 +30,11 @@ export function NeveDeNatal() {
   );
 }
 
-/** O pisca-pisca pendurado embaixo do cabeçalho: as lâmpadas coloridas acendendo em duas levas. */
+/** O pisca-pisca discreto pendurado embaixo do cabeçalho: as lâmpadas pequenas acendendo em duas levas. */
 export function PiscaPisca() {
   return (
     <div className="natal-pisca" aria-hidden="true">
-      {Array.from({ length: 90 }, (_, i) => <i key={i} />)}
+      {Array.from({ length: 70 }, (_, i) => <i key={i} />)}
     </div>
   );
 }
