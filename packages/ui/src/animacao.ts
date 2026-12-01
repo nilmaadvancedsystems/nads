@@ -56,6 +56,17 @@ export function definirNivelDeAnimacao(n: NivelDeAnimacao): void {
   marcarNivelNoHtml();
 }
 
+/**
+ * Usa um nível só nesta visita, sem guardar (01/12/2026, a Área do Cliente: "quero que se a pessoa tá no PC tenha algumas
+ * animações"; o cliente não escolhe o nível, então a Área liga o Parciais no computador). Quem já escolheu um nível neste
+ * navegador fica com o dele.
+ */
+export function usarNivelDeAnimacaoNestaVisita(n: NivelDeAnimacao): void {
+  try { if (localStorage.getItem(CHAVE_NIVEL)) return; } catch { /* sem storage: segue */ }
+  nivel = n;
+  marcarNivelNoHtml();
+}
+
 /** Nada se mexe (o Normal e a Nenhuma): tudo vai direto para o estado final. Só o carregamento anima (usa prefereMenosMovimento). */
 export const semMovimento = () => nivel === 'normal' || nivel === 'nenhuma';
 /** As animações feitas a pedido (o menu do perfil, a Minha página, a troca, a competência): só a Nenhuma (ou o computador com menos movimento) tira. */

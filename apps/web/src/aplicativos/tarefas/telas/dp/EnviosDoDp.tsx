@@ -101,13 +101,6 @@ export function EnviosDoDp() {
           {/* o lote (28/10/2026: "subo um lote de arquivos, esses arquivos são lidos e organizados para dispará-los em lote") */}
           <button type="button" className="btn btn-outline" onClick={() => setLoteAberto(true)}><Icone nome="upload" />Subir lote</button>
           <button type="button" className="btn btn-outline" onClick={() => vm.setEditandoModelo(true)}><Icone nome="envelope" />Modelo do e-mail</button>
-          {/* o aviso pelo WhatsApp depois do e-mail (30/11/2026): a chave Documentos do DP; só o admin liga */}
-          <label className={'dp-whats' + (vm.whatsapp.ligado ? ' ligado' : '')}
-            title={vm.whatsapp.podeMudar ? 'Depois do e-mail, o cliente recebe os PDFs pelo WhatsApp ("Aqui estão os seus documentos do DP")' : 'Só o administrador liga e desliga (também em Central dos robôs › Ajustes › WhatsApp)'}>
-            <input type="checkbox" role="switch" checked={vm.whatsapp.ligado} disabled={!vm.whatsapp.carregado || !vm.whatsapp.podeMudar}
-              onChange={e => void vm.whatsapp.mudar(e.target.checked)} />
-            <Icone nome="celular" />Também pelo WhatsApp
-          </label>
           {vm.marcadas > 0 ? (
             <BotaoAcao carregando={vm.enviandoTodos} textoCarregando="Pedindo…" onClick={() => void vm.enviarMarcadas()}>
               <Icone nome="aviao" />Enviar marcadas · {vm.marcadas}
@@ -151,8 +144,8 @@ export function EnviosDoDp() {
                       <td className="fraco">
                         {/* mudar o e-mail daqui (28/10/2026: "mudar o gmail do cliente direto do envios") */}
                         <button type="button" className="fgts-situacao dp-envio-email" title={(l.emails.join('\n') || 'Sem e-mail') + ' · mudar o e-mail'} onClick={() => vm.abrir(l.codigo, 'email')}>
-                          {l.emails.length ? <span>{l.emails[0]}{l.emails.length > 1 ? ' +' + (l.emails.length - 1) : ''}</span>
-                            : l.soWhatsapp ? <span className="badge badge-neutral" title="Sem e-mail no cadastro: com o WhatsApp do DP ligado, vai só pelo WhatsApp">Só WhatsApp</span>
+                          {l.soWhatsapp ? <span className="badge badge-neutral" title="Entrega = WhatsApp nas Configurações do DP: os PDFs vão pelo WhatsApp do cadastro">WhatsApp</span>
+                            : l.emails.length ? <span>{l.emails[0]}{l.emails.length > 1 ? ' +' + (l.emails.length - 1) : ''}</span>
                             : <span className="badge badge-parada">Pôr e-mail</span>}
                           <Icone nome="lapis" />
                         </button>
