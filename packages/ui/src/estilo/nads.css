@@ -9412,4 +9412,16 @@ table[class*="tabela"] > thead th{font-weight:600;color:var(--ink-muted);}
 .steps.com-indicador > .indicador{border-radius:999px;border-color:var(--vidro-linha);
   box-shadow:0 1px 2px light-dark(rgba(31,35,40,.12), rgba(0,0,0,.4)), inset 0 1px 0 light-dark(rgba(255,255,255,.9), rgba(255,255,255,.10));}
 .subnav-itens.com-indicador .subnav-item.active svg,.cad-janela-aba.ativa svg{color:var(--ink);}
+/* a barra de rolagem dentro do vidro (01/12/2026: "esse scroll"): longe dos cantos arredondados (o trilho começa e termina
+   a 14px da curva) e afastada da borda, com o polegar mais claro só ao passar o mouse, como dentro das janelas do macOS */
+:is(.modal,.pessoal-janela,.cad-janela,.mx-gaveta,.drawer,.popover,.ctx-menu,.sci-paleta)::-webkit-scrollbar-track,
+:is(.modal,.pessoal-janela,.cad-janela,.mx-gaveta,.drawer,.popover,.ctx-menu,.sci-paleta) ::-webkit-scrollbar-track{margin-block:14px;}
+:is(.modal,.pessoal-janela,.cad-janela,.mx-gaveta,.drawer,.popover,.ctx-menu,.sci-paleta)::-webkit-scrollbar,
+:is(.modal,.pessoal-janela,.cad-janela,.mx-gaveta,.drawer,.popover,.ctx-menu,.sci-paleta) ::-webkit-scrollbar{width:10px;height:10px;}
+:is(.modal,.pessoal-janela,.cad-janela,.mx-gaveta,.drawer,.popover,.ctx-menu,.sci-paleta)::-webkit-scrollbar-thumb,
+:is(.modal,.pessoal-janela,.cad-janela,.mx-gaveta,.drawer,.popover,.ctx-menu,.sci-paleta) ::-webkit-scrollbar-thumb{
+  border:3px solid transparent;background-clip:padding-box;border-radius:999px;background-color:light-dark(rgba(31,35,40,.22), rgba(255,255,255,.18));}
+:is(.modal,.pessoal-janela,.cad-janela,.mx-gaveta,.drawer,.popover,.ctx-menu,.sci-paleta)::-webkit-scrollbar-thumb:hover,
+:is(.modal,.pessoal-janela,.cad-janela,.mx-gaveta,.drawer,.popover,.ctx-menu,.sci-paleta) ::-webkit-scrollbar-thumb:hover{
+  border-width:2px;background-color:light-dark(rgba(31,35,40,.42), rgba(255,255,255,.38));}
 }
