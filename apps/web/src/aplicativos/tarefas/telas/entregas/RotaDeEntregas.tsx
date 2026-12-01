@@ -4,7 +4,7 @@
 // do mês), Ordem fixa (o admin), Protocolos e Qualidade (o admin). As peças: cartão, busca, seleção, menu suspenso,
 // tabela, selo, botão.
 import { BotaoAcao, BotaoIcone, CampoData, Esqueleto, Icone, MenuSuspenso, Vazio, useCarregando, useLinhasQueSeMovem } from '@nads/ui';
-import { useRef, type PointerEvent as EventoDoPonteiro } from 'react';
+import { useRef, useState, type PointerEvent as EventoDoPonteiro } from 'react';
 import { FaixaDasGravacoes } from './FaixaDasGravacoes';
 import { JanelaDoDecimoDoDp } from './JanelaDoDecimoDoDp';
 import { JanelasDasEntregas } from './JanelasDasEntregas';
@@ -169,14 +169,42 @@ function Paradas({ vm }: { vm: Vm }) {
   );
 }
 
+/**
+ * A posição na ordem fixa, digitável (01/12/2026: "coloca um jeito de mudar mais facil a parte de ordem fixa"): clicar no
+ * número, escrever a nova posição e Enter (ou sair do campo) move a linha para lá; Esc desiste.
+ */
+function PosicaoDaFixa({ posicao, total, nome, aoMudar }: { posicao: number; total: number; nome: string; aoMudar: (n: number) => void }) {
+  const [texto, setTexto] = useState<string | null>(null);
+  const aplicar = () => {
+    const n = Number(texto);
+    setTexto(null);
+    if (Number.isInteger(n) && n >= 1 && n !== posicao) aoMudar(Math.min(n, total));
+  };
+  return (
+    <input type="text" inputMode="numeric" className="ent-pos-campo num" value={texto ?? String(posicao)} aria-label={'Posição de ' + nome + ' (digite o número e Enter)'}
+      title="Digite a nova posição e Enter" onFocus={e => { setTexto(String(posicao)); e.currentTarget.select(); }}
+      onChange={e => setTexto(e.target.value.replace(/\D/g, '').slice(0, 3))} onBlur={aplicar}
+      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } else if (e.key === 'Escape') { setTexto(null); e.currentTarget.blur(); } }} />
+  );
+}
+
 function OrdemFixa({ vm }: { vm: Vm }) {
   const arraste = useRef<{ zona: 'superior' | 'central' | 'inferior'; id: string } | null>(null);
+  // a busca dentro da ordem (achar a empresa sem o Ctrl+F do navegador): as que combinam em destaque
+  const [procura, setProcura] = useState('');
   return (
     <section className="card ent-cartao">
       <div className="card-head">
         <h3><Icone nome="list" width={16} height={16} /> Ordem fixa da rota</h3>
-        <span className="card-head-ctl"><button type="button" className="btn btn-primary" disabled={vm.salvandoFixa} onClick={() => void vm.salvarFixa()}>
-          {vm.salvandoFixa ? <span className="btn-spinner" aria-hidden="true" /> : <Icone nome="check" />}Salvar</button></span>
+        <span className="card-head-ctl">
+          <label className="busca-curta ent-fixa-busca">
+            <Icone nome="search" />
+            <input type="text" value={procura} onChange={e => setProcura(e.target.value)} placeholder="Achar na ordem" aria-label="Achar um cliente na ordem fixa (nome ou código)"
+              onKeyDown={e => { if (e.key === 'Escape') setProcura(''); }} />
+          </label>
+          <button type="button" className="btn btn-primary" disabled={vm.salvandoFixa} onClick={() => void vm.salvarFixa()}>
+          {vm.salvandoFixa ? <span className="btn-spinner" aria-hidden="true" /> : <Icone nome="check" />}Salvar</button>
+        </span>
       </div>
       {vm.zonasDaOrdemFixa.map(z => {
         const ids = vm.fixa[z.id];
@@ -187,7 +215,7 @@ function OrdemFixa({ vm }: { vm: Vm }) {
             {!ids.length ? <p className="hint">Nenhum cliente.</p> : (
               <ul className="ent-linhas ent-fixa-lista">
                 {ids.map((id, i) => (
-                  <li key={id} data-fixa={id}
+                  <li key={id} data-fixa={id} className={procura.trim() ? (vm.combinaNaFixa(id, procura) ? 'ent-fixa-achou' : 'ent-fixa-apagada') : undefined}
                     onPointerMove={ev => {
                       const a = arraste.current;
                       if (!a || a.zona !== z.id || a.id === id) return;
@@ -200,8 +228,16 @@ function OrdemFixa({ vm }: { vm: Vm }) {
                       onKeyDown={ev => { const p = ({ ArrowUp: -1, ArrowDown: 1 } as Record<string, number>)[ev.key]; if (p && ev.altKey) { ev.preventDefault(); vm.moverNaFixa(z.id, id, Math.max(0, i + p)); } }}>
                       <Icone nome="arrastar" />
                     </button>
-                    <span className="num fraco ent-pos">{i + 1}</span>
+                    <PosicaoDaFixa posicao={i + 1} total={ids.length} nome={vm.nomeDoCliente(id)} aoMudar={n => vm.moverNaFixa(z.id, id, n - 1)} />
                     <div><b>{vm.nomeDoCliente(id)}</b></div>
+                    <MenuSuspenso rotulo="" icone="mais" className="icon-btn icon-btn-sm" semSeta direita flutuante compacto dica="Mover" titulo={'Mover ' + vm.nomeDoCliente(id)}
+                      itens={[
+                        ...(i > 0 ? [{ rotulo: 'Subir para o 1º lugar', onClick: () => vm.moverNaFixa(z.id, id, 0) }] : []),
+                        ...(i > 0 ? [{ rotulo: 'Subir uma posição', onClick: () => vm.moverNaFixa(z.id, id, i - 1) }] : []),
+                        ...(i < ids.length - 1 ? [{ rotulo: 'Descer uma posição', onClick: () => vm.moverNaFixa(z.id, id, i + 1) }] : []),
+                        ...(i < ids.length - 1 ? [{ rotulo: 'Descer para o último lugar', onClick: () => vm.moverNaFixa(z.id, id, ids.length - 1) }] : []),
+                        ...vm.zonasDaOrdemFixa.filter(o => o.id !== z.id).map(o => ({ rotulo: 'Passar para ' + o.rotulo + ' (no fim)', onClick: () => vm.moverDeZona(z.id, o.id, id) })),
+                      ]} />
                     <BotaoIcone pequeno icone="x" titulo="Tirar da rota fixa" aria-label={'Tirar ' + vm.nomeDoCliente(id) + ' da rota fixa'} onClick={() => vm.tirarDaFixa(z.id, id)} />
                   </li>
                 ))}

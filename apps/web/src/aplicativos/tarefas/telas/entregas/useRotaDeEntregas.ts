@@ -256,6 +256,18 @@ export function useRotaDeEntregas() {
     incluirNaFixa(z: keyof entregas.EstadoDaOrdemFixa, id: string) { setEstadoFixa({ ...fixaNaTela, [z]: [...fixaNaTela[z], id] }); setBuscaFixa(b => ({ ...b, [z]: '' })); },
     tirarDaFixa(z: keyof entregas.EstadoDaOrdemFixa, id: string) { setEstadoFixa({ ...fixaNaTela, [z]: fixaNaTela[z].filter(x => x !== id) }); },
     moverNaFixa(z: keyof entregas.EstadoDaOrdemFixa, id: string, para: number) { setEstadoFixa({ ...fixaNaTela, [z]: entregas.moverPara(fixaNaTela[z], id, para) }); },
+    // (01/12/2026: "coloca um jeito de mudar mais facil a parte de ordem fixa") mudar de zona de uma vez: sai de uma e entra no fim da outra
+    moverDeZona(de: keyof entregas.EstadoDaOrdemFixa, para: keyof entregas.EstadoDaOrdemFixa, id: string) {
+      if (de === para) return;
+      setEstadoFixa({ ...fixaNaTela, [de]: fixaNaTela[de].filter(x => x !== id), [para]: [...fixaNaTela[para].filter(x => x !== id), id] });
+    },
+    /** a busca dentro da ordem (o nome ou o código): as linhas que combinam ficam em destaque e as outras apagadas */
+    combinaNaFixa(id: string, busca: string) {
+      const t = busca.trim();
+      if (!t) return true;
+      const c = porId.get(id);
+      return c ? entregas.clienteCombina(c, t) : id.toLowerCase().includes(t.toLowerCase());
+    },
     salvandoFixa,
     async salvarFixa() {
       setSalvandoFixa(true);

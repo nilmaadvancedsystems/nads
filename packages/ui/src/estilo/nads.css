@@ -566,6 +566,9 @@ html:has(.modal-overlay){overflow:hidden;}
 .file-picker.has-file{border-style:solid;border-color:var(--success);color:var(--ink);background:var(--surface);}
 .file-picker.has-file svg{color:var(--success);}
 .file-picker-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0;}
+/* o botão de arquivo dentro de um campo de formulário (01/12/2026, o "Tirar foto / anexar" do Entregas: o ícone colado no
+   texto): a regra .field label o virava bloco, sem o espaço; o rótulo do arquivo continua do jeito dele */
+.field label.file-picker{display:flex;font-size:var(--fs-14);font-weight:400;margin-bottom:0;}
 .file-clear{display:none;flex:none;width:20px;height:20px;border:none;border-radius:6px;background:none;color:var(--ink-muted);
   cursor:pointer;align-items:center;justify-content:center;font-size:var(--fs-14);line-height:1;padding:0;}
 .file-clear:hover{background:var(--destructive-soft);color:var(--destructive);}
@@ -4510,7 +4513,10 @@ button.cofre-pessoa:hover{background:var(--hover-bg);}
 .pessoal-cartao > .gm-texto-corpo{padding-bottom:16px;}
 /* a gaveta, segunda versão (14/10/2026: "gostei, mas estou estranhando, pode fazer novamente?"): sem os quadradinhos de
    fundo e sem a caixa branca das logos; o ícone solto na cor do módulo, as linhas mais leves */
-.drawer-app-icone,.drawer-app-icone.marca{width:20px;height:20px;border-radius:0;background:none;box-shadow:none;}
+.drawer-app-icone,.drawer-app-icone.marca,.drawer-app-icone.minimum{width:20px;height:20px;border-radius:0;background:none;box-shadow:none;}
+/* o m do minimum solto como os outros ícones (01/12/2026: "a logo do minimun ta bugando na versao liquid glass": o quadradinho
+   cinza dele ficava e o m de 20 px saía cortado) */
+.drawer-item .drawer-app-icone.minimum .drawer-app-m{font-size:18px;transform:translateY(-1px);}
 .drawer-item .drawer-app-icone svg{width:17px;height:17px;}
 .drawer-item .drawer-app-icone.marca svg,.drawer-app-icone.marca img{width:17px;height:17px;}
 .drawer-item{gap:12px;min-height:34px;padding:6px 10px;}
@@ -5110,6 +5116,15 @@ html[data-animacoes=todas] tbody tr:hover{transition-duration:0s;}
 .ent-fixa-zona + .ent-fixa-zona{margin-top:16px;}
 .ent-fixa-lista{margin-bottom:6px;}
 .ent-fixa-lista > li{user-select:none;}
+/* a ordem fixa mais fácil de mudar (01/12/2026): a posição digitável, a busca dentro da ordem e o realce do que achou */
+.ent-fixa-lista .ent-pos-campo{flex:none;width:40px;min-width:0;height:26px;padding:0 4px;border:1px solid transparent;border-radius:6px;background:none;color:var(--ink-muted);font:inherit;font-size:var(--fs-13);text-align:center;}
+.ent-fixa-lista .ent-pos-campo:hover{border-color:var(--border);}
+.ent-fixa-lista .ent-pos-campo:focus{border-color:var(--accent);background:var(--surface);color:var(--ink);outline:none;}
+.ent-fixa-busca{min-width:200px;}
+.ent-fixa-lista > li.ent-fixa-apagada{opacity:.35;}
+.ent-fixa-lista > li.ent-fixa-achou{background:var(--accent-soft);}
+/* o menu ⋯ (um bloco também) não estica: fica junto do ✕, no fim da linha */
+.ent-fixa-lista > li > div ~ div{flex:none;}
 /* o Painel */
 .ent-barras{overflow-x:auto;}
 .ent-meta{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;}
