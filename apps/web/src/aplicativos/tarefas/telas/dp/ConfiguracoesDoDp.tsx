@@ -4,7 +4,7 @@
 // movimento e as obrigações do mês; a REINF é do Fiscal) e Entrega (como recebe e o agrupamento). Grava ao mudar; o que foi mudado
 // ganha o selo "mudado" e o "Voltar à planilha".
 import { MenuDeAgrupamento } from './MenuDeAgrupamento';
-import { baixarBytes, BotaoIcone, Esqueleto, Icone, LogoExcel, useCarregando, useEntradaAnimada, useRetorno, MenuSuspenso } from '@nads/ui';
+import { baixarBytes, BotaoIcone, Esqueleto, Icone, Interruptor, LogoExcel, useCarregando, useEntradaAnimada, useRetorno, MenuSuspenso } from '@nads/ui';
 import { Cartao, JanelaLateral, Linha, type TopicoDaJanela } from '../janela/JanelaLateral';
 import { copiarTexto } from './copiarTexto';
 import { MenuDeFiltro } from './MenuDeFiltro';
@@ -44,6 +44,14 @@ export function ConfiguracoesDoDp() {
         </label>
         {/* o botão Categorias saiu (Vitor, 28/10/2026: "exclui o botão categorias"); as criadas continuam nas colunas */}
       </div>
+      {/* o envio dos documentos (30/11/2026): os PDFs também pelo WhatsApp; só o admin muda (a mesma chave dos Ajustes da Central) */}
+      <Cartao titulo="Envio dos documentos">
+        <Linha rotulo="Envio pelo WhatsApp" dica="Os clientes com Entrega = WhatsApp recebem os PDFs do DP pelo WhatsApp do cadastro, no lugar do e-mail. Vale para Envios e para o Lote; os outros seguem por e-mail.">
+          {vm.whatsapp.podeMudar
+            ? <Interruptor ligado={vm.whatsapp.ligado} onMudar={vm.whatsapp.alternar} rotulo="Mandar os documentos do DP pelo WhatsApp a quem tem Entrega = WhatsApp" />
+            : <span className={'badge ' + (vm.whatsapp.ligado ? 'badge-ok' : 'badge-neutral')} title="Só o administrador muda">{vm.whatsapp.ligado ? 'Ligado' : 'Desligado'}</span>}
+        </Linha>
+      </Cartao>
       {vm.carregando ? <Esqueleto linhas={8} /> : (
         <section className="card dp-lista">
           <div className="dp-lista-topo">

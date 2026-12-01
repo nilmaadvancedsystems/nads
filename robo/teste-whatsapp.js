@@ -144,6 +144,8 @@ function cenario(chaves) {
     leitorFalso: async (id, baixar) => { const arq = await baixar(); return { valor: 'R$' + arq.buffer.length + ',00', vencimento: '20/12/2026' }; } });
   return { db, sock };
 }
+// o mês do nome do arquivo ('2026-12' → 'Dezembro 2026'): os testes usam o mês de hoje, não um mês fixo (01/12/2026)
+const mesDoArquivo = comp => ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'][Number(comp.slice(5, 7)) - 1] + ' ' + comp.slice(0, 4);
 const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith('solicitacoesEmail/') && v.tipo === 'whatsapp');
 
 (async () => {
@@ -307,7 +309,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     // o leitor de mentira devolve o tamanho do PDF de mentira ('%PDF-guia-drvNov' = 16 bytes) como valor
     verdade('a guia vai com o valor e o vencimento lidos no PDF', pergunta.includes('11-2026.pdf | valor R$16,00 | vence 20/12/2026'));
     igual('o texto do Claude e só o arquivo da lista', [sock.mandadas[0] && sock.mandadas[0].text, sock.mandadas[1] && sock.mandadas[1].fileName, sock.mandadas[1] && sock.mandadas[1].document.toString(), sock.mandadas.length],
-      ['Segue o DAS de novembro!', 'DAS Novembro 2026 - Padaria Boa.pdf', '%PDF-guia-drvNov', 2]);
+      ['Segue o DAS de novembro!', 'DAS ' + mesDoArquivo(W.mesesParaProcurar(Date.now())[0]) + ' - Padaria Boa.pdf', '%PDF-guia-drvNov', 2]);
     await Z.receber(texto(CELULAR_DO_TESTE, '2'));
     igual('o número digitado não passa pelo Claude (a conversa ficou no menu)', perguntasAoClaude.length, 1);
     igual('e é atendido (o boleto)', sock.mandadas[2] && sock.mandadas[2].fileName, 'Boleto honorários Novembro 2026 - Padaria Boa.pdf');
@@ -332,7 +334,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     db._docs.set('dpEnviosFora/' + nov, { clientes: { '123': { arquivos: ['fgts1'] } } });
     await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
     await Z.receber(texto(CELULAR_DO_TESTE, '3'));
-    igual('3: o DP da pasta, sem o que o DP tirou do envio', [sock.mandadas[1] && sock.mandadas[1].fileName, sock.mandadas.length], ['HOLERITE - Novembro 2026 - Padaria Boa.pdf', 2]);
+    igual('3: o DP da pasta, sem o que o DP tirou do envio', [sock.mandadas[1] && sock.mandadas[1].fileName, sock.mandadas.length], ['HOLERITE - ' + mesDoArquivo(W.mesesParaProcurar(Date.now())[0]) + ' - Padaria Boa.pdf', 2]);
   }
 
   // ---------- 6f. o lado do PC do escritório (whatsapp-claude.js) ----------
@@ -816,6 +818,14 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const legendas = textos.filter(v => v.ordem === 1).map(v => W.assinaturaDaMensagem(v.texto, [v.clienteNome]));
     igual('40 clientes: 40 mensagens com caras diferentes', [primeiros.length, new Set(primeiros).size], [40, 40]);
     igual('e as legendas do 2º PDF também', [legendas.length, new Set(legendas).size], [40, 40]);
+  }
+
+  // ---------- 6v. a Entrega do DP decide quem recebe pelo WhatsApp (30/11/2026) ----------
+  {
+    const EC = require('./econtador');
+    const { db } = cenario({});
+    db._docs.set('cadastro/kw', { codigo: 777, dp: { entrega: 'E-mail', porCompetencia: { '2026-10': { entrega: 'WhatsApp' } } } });
+    igual('a Entrega vale da competência em diante', [await EC.entregaDoDp(db, '777', '2026-09'), await EC.entregaDoDp(db, '777', '2026-11')], ['E-mail', 'WhatsApp']);
   }
 
   // ---------- 7. o freio ----------
