@@ -2529,6 +2529,14 @@ html[data-visual="cristal"]{
     box-shadow:var(--vidro-sombra), inset 0 0 0 1px light-dark(rgba(255,255,255,.7), rgba(255,255,255,.10)), inset 0 1px 0 light-dark(rgba(255,255,255,.95), rgba(255,255,255,.14));}
   .cli-tut-fundo{-webkit-backdrop-filter:none;backdrop-filter:none;}
   @media (max-width:640px){.cli-arquivo-janela{border-radius:0;}}
+  /* no computador, a barra lateral flutua: o painel de vidro solto da borda, como a barra lateral do macOS novo (Apple: as
+     barras laterais "flutuam" na camada de vidro); o conteúdo se afasta na mesma medida */
+  @media (min-width:768px){
+    .cli-app .cli-lateral{top:10px;left:10px;bottom:10px;border:0;border-radius:20px;
+      box-shadow:var(--vidro-sombra), inset 0 0 0 1px light-dark(rgba(255,255,255,.7), rgba(255,255,255,.08)), inset 0 1px 0 light-dark(rgba(255,255,255,.95), rgba(255,255,255,.12));}
+    .cli-app .cli-corpo{padding-left:284px;}
+    .cli-app.cli-recolhida .cli-corpo{padding-left:84px;}
+  }
   /* a barra de abas do celular: a cápsula de vidro solta da borda, como a barra de abas do iPhone (iOS 26) */
   @media (max-width:767px){
     .cli-app .cli-abas-baixo{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));padding:6px;border:0;border-radius:30px;
