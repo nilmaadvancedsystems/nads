@@ -9315,3 +9315,62 @@ html.fundo-embacado body::after{-webkit-backdrop-filter:none;backdrop-filter:non
     background:var(--surface);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;}
   .modal::after,.pessoal-janela::after,.cad-janela::after,.mx-gaveta::after,.versao-trava-caixa::after,.sci-paleta::after{background:var(--ink);}
 }
+
+/* ─── A navegação de vidro (01/12/2026: "gostei, consegue ajustar a ui pra combinar mais com essa pegada?") ───
+   A regra da Apple (HIG, Materials): o vidro é a camada de navegação, que flutua por cima do conteúdo; o conteúdo continua
+   sólido. Então ficam de vidro a barra de cima (fixa no alto, a página rola por baixo), os menus, a gaveta do ☰, os avisos
+   e o botão do chat; os botões da barra de ferramentas viram cápsulas; e os cartões e os botões ganham os cantos mais
+   suaves da mesma família. O desfoque mora no ::before onde o elemento tem filhos fixos ou texto grande (a barra). */
+:root{
+  --vidro-barra:light-dark(rgba(255,255,255,.62), rgba(10,10,13,.58));
+  --vidro-menu:light-dark(rgba(255,255,255,.74), rgba(28,32,40,.72));
+  --vidro-gaveta:light-dark(rgba(255,255,255,.70), rgba(18,20,26,.70));
+  --canto-cartao:12px;
+  --canto-controle:9px;
+}
+/* a barra de cima: fixa no alto, de vidro, com a linha de baixo suave e o conteúdo passando por baixo */
+.gh-header{position:sticky;top:0;z-index:40;background:transparent;border-bottom-color:var(--vidro-linha);isolation:isolate;}
+.gh-header::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--vidro-reflexo), var(--vidro-barra);
+  -webkit-backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao));backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao));
+  box-shadow:inset 0 -1px 0 light-dark(rgba(255,255,255,.6), rgba(255,255,255,.04));}
+/* os menus: o vidro regular, o aro que pega a luz e os itens nos cantos concêntricos */
+.popover,.ctx-menu{background:var(--vidro-menu);border:none;border-radius:16px;
+  -webkit-backdrop-filter:blur(22px) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade));backdrop-filter:blur(22px) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade));
+  box-shadow:var(--vidro-sombra), inset 0 0 0 1px var(--vidro-borda, light-dark(rgba(255,255,255,.7), rgba(255,255,255,.10))), inset 0 1px 0 light-dark(rgba(255,255,255,.95), rgba(255,255,255,.16));}
+.popover-item{border-radius:calc(16px - 8px);}
+.popover.compacto{border-radius:12px;}
+.popover.compacto .popover-item{border-radius:calc(12px - 4px);}
+.popover-item:hover{background:light-dark(rgba(31,35,40,.07), rgba(255,255,255,.08));}
+/* a gaveta do ☰: a barra lateral de vidro, solta da borda como na Apple */
+.drawer{top:8px;left:8px;bottom:8px;border-radius:20px;background:var(--vidro-reflexo), var(--vidro-gaveta);
+  -webkit-backdrop-filter:blur(28px) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade));backdrop-filter:blur(28px) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade));
+  box-shadow:var(--vidro-sombra), inset 0 0 0 1px light-dark(rgba(255,255,255,.7), rgba(255,255,255,.10)), inset 0 1px 0 light-dark(rgba(255,255,255,.95), rgba(255,255,255,.16));}
+.drawer-overlay{background:var(--fundo-janela);}
+/* os avisos (toast): vidro */
+.toast{background:var(--vidro-menu);border-color:transparent;border-radius:14px;
+  -webkit-backdrop-filter:blur(22px) saturate(var(--vidro-saturacao));backdrop-filter:blur(22px) saturate(var(--vidro-saturacao));
+  box-shadow:var(--vidro-sombra), inset 0 0 0 1px light-dark(rgba(255,255,255,.7), rgba(255,255,255,.10));}
+/* o botão do chat: o vidro tingido da cor do nads (Apple: "tinted glass"), com o brilho em cima */
+.suporte-botao{background:color-mix(in srgb, var(--accent) 78%, transparent);
+  -webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);
+  box-shadow:var(--shadow-floating), inset 0 1px 0 rgba(255,255,255,.45), inset 0 0 0 1px rgba(255,255,255,.18), inset 0 -6px 12px -6px rgba(0,0,0,.35);}
+/* a barra de ferramentas da tela: botões e busca em cápsula, como os controles da Apple */
+.tarefas-barra-topo :is(.btn,.icon-btn,.input,.busca,input[type=search],.campo-busca){border-radius:999px;}
+/* a mesma família de cantos: cartões, botões, campos, o seletor de abas e os chips */
+.card{border-radius:var(--canto-cartao);}
+.card > :is(.card-head,h3):first-child{border-top-left-radius:inherit;border-top-right-radius:inherit;}
+.btn,.input,.nf-entrada{border-radius:var(--canto-controle);}
+.steps{border-radius:999px;padding:2px;background:light-dark(rgba(31,35,40,.05), rgba(255,255,255,.05));border-color:var(--vidro-linha);}
+.step-pill{border-radius:999px;margin:0;}
+.step-pill[aria-current="true"]{box-shadow:0 1px 2px light-dark(rgba(31,35,40,.12), rgba(0,0,0,.4)), inset 0 1px 0 light-dark(rgba(255,255,255,.9), rgba(255,255,255,.10));}
+/* "reduzir transparência" e "mais contraste" também na navegação */
+@media (prefers-reduced-transparency:reduce){
+  .gh-header::before,.popover,.ctx-menu,.drawer,.toast{-webkit-backdrop-filter:blur(40px);backdrop-filter:blur(40px);}
+  .gh-header::before{background:light-dark(rgba(255,255,255,.94), rgba(10,10,13,.94));}
+  .popover,.ctx-menu,.drawer,.toast{background:light-dark(rgba(255,255,255,.94), rgba(28,32,40,.94));}
+}
+@media (prefers-contrast:more){
+  .gh-header::before,.popover,.ctx-menu,.drawer,.toast{-webkit-backdrop-filter:none;backdrop-filter:none;}
+  .gh-header::before{background:var(--header-bg);}
+  .popover,.ctx-menu,.drawer,.toast{background:var(--surface);box-shadow:var(--shadow-floating), inset 0 0 0 1px var(--ink);}
+}
