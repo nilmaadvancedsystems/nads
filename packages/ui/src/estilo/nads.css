@@ -9221,9 +9221,9 @@ button.fsf-ranking-topo:hover b{text-decoration:underline;}
      ver só o véu, não a tela;
    - a lente é o filtro #vidro-lente do index.html (só o Chrome e o Edge); nos outros, o vidro sem a lente. */
 :root{
-  --vidro:light-dark(rgba(255,255,255,.78), rgba(22,25,31,.80));
+  --vidro:light-dark(rgba(255,255,255,.78), rgba(23,23,26,.80));
   /* a altura cheia (a gaveta) fica mais opaca, como a folha da Apple em altura cheia */
-  --vidro-cheio:light-dark(rgba(255,255,255,.82), rgba(24,28,36,.82));
+  --vidro-cheio:light-dark(rgba(255,255,255,.82), rgba(23,23,26,.84));
   --vidro-reflexo:linear-gradient(180deg, light-dark(rgba(255,255,255,.30), rgba(255,255,255,.035)) 0, transparent 120px);
   --vidro-faixa:light-dark(rgba(246,248,250,.45), rgba(255,255,255,.02));
   --vidro-desfoque:20px;
@@ -9256,7 +9256,7 @@ html.fundo-embacado body::after{-webkit-backdrop-filter:none;backdrop-filter:non
   backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade));}
 /* os modais e as caixas pequenas no vidro "regular" (mais encorpado), como pede a skill para o que fica no meio da tela por
    cima de conteúdo cheio: o texto sempre legível; as janelas grandes ficam no vidro mais claro */
-:root{--vidro-regular:light-dark(rgba(255,255,255,.72), rgba(24,28,36,.74));}
+:root{--vidro-regular:light-dark(rgba(255,255,255,.72), rgba(23,23,26,.80));}
 .modal::before,.versao-trava-caixa::before,.sci-paleta::before{background:var(--vidro-reflexo), var(--vidro-regular);}
 /* a lente (Chrome e Edge): a borda curva o que está atrás para dentro */
 @supports (backdrop-filter:url(#vidro-lente)) and (not (-webkit-hyphens:none)){
@@ -9307,7 +9307,7 @@ html.fundo-embacado body::after{-webkit-backdrop-filter:none;backdrop-filter:non
 /* "reduzir transparência": mais fosco, cobre mais o que está atrás (Apple: "frostier") */
 @media (prefers-reduced-transparency:reduce){
   .modal::before,.pessoal-janela::before,.cad-janela::before,.mx-gaveta::before,.versao-trava-caixa::before,.sci-paleta::before{
-    background:light-dark(rgba(255,255,255,.92), rgba(24,28,36,.92));-webkit-backdrop-filter:blur(40px);backdrop-filter:blur(40px);}
+    background:light-dark(rgba(255,255,255,.92), rgba(23,23,26,.92));-webkit-backdrop-filter:blur(40px);backdrop-filter:blur(40px);}
 }
 /* "mais contraste": sólida, com a borda forte (Apple: "predominantly black or white" e borda contrastante) */
 @media (prefers-contrast:more){
@@ -9323,8 +9323,8 @@ html.fundo-embacado body::after{-webkit-backdrop-filter:none;backdrop-filter:non
    suaves da mesma família. O desfoque mora no ::before onde o elemento tem filhos fixos ou texto grande (a barra). */
 :root{
   --vidro-barra:light-dark(rgba(255,255,255,.62), rgba(10,10,13,.58));
-  --vidro-menu:light-dark(rgba(255,255,255,.74), rgba(28,32,40,.72));
-  --vidro-gaveta:light-dark(rgba(255,255,255,.70), rgba(18,20,26,.70));
+  --vidro-menu:light-dark(rgba(255,255,255,.74), rgba(28,28,31,.76));
+  --vidro-gaveta:light-dark(rgba(255,255,255,.70), rgba(20,20,23,.74));
   --canto-cartao:12px;
   --canto-controle:9px;
 }
@@ -9367,7 +9367,7 @@ html.fundo-embacado body::after{-webkit-backdrop-filter:none;backdrop-filter:non
 @media (prefers-reduced-transparency:reduce){
   .gh-header::before,.popover,.ctx-menu,.drawer,.toast{-webkit-backdrop-filter:blur(40px);backdrop-filter:blur(40px);}
   .gh-header::before{background:light-dark(rgba(255,255,255,.94), rgba(10,10,13,.94));}
-  .popover,.ctx-menu,.drawer,.toast{background:light-dark(rgba(255,255,255,.94), rgba(28,32,40,.94));}
+  .popover,.ctx-menu,.drawer,.toast{background:light-dark(rgba(255,255,255,.94), rgba(28,28,31,.94));}
 }
 @media (prefers-contrast:more){
   .gh-header::before,.popover,.ctx-menu,.drawer,.toast{-webkit-backdrop-filter:none;backdrop-filter:none;}
