@@ -9374,3 +9374,36 @@ html.fundo-embacado body::after{-webkit-backdrop-filter:none;backdrop-filter:non
   .gh-header::before{background:var(--header-bg);}
   .popover,.ctx-menu,.drawer,.toast{background:var(--surface);box-shadow:var(--shadow-floating), inset 0 0 0 1px var(--ink);}
 }
+
+/* ─── O desenho da Apple no resto da interface (01/12/2026: "verifica a apple e como ela faz design e tenta aplicar aqui"),
+   pelas Human Interface Guidelines (Typography, Sidebars, Lists and tables, Color, Layout) ───
+   - tipografia: a hierarquia do macOS (Large Title em negrito para o título da tela, Headline nos títulos dos cartões),
+     as letras um pouco mais juntas nos tamanhos grandes (o "tracking" do SF Pro), sem pesos finos;
+   - cor com moderação: a cor do nads só na ação principal e nos ícones da barra lateral (a seleção é um realce suave);
+   - tabelas largas com linhas alternadas e o hover de um degrau;
+   - o foco do teclado visível, no anel da cor do nads. */
+.page-title{font-size:26px;line-height:32px;font-weight:700;letter-spacing:-.022em;}
+.card > h3,.card-head h3,.card > .card-head > h3{font-size:15px;line-height:20px;font-weight:600;letter-spacing:-.012em;}
+:is(h1,h2):not(.page-title){letter-spacing:-.015em;}
+/* a barra lateral: os ícones na cor do nads (Apple: "sidebar icons default to the accent color"), a seleção num realce
+   suave da mesma cor, nos cantos concêntricos */
+.subnav-item{border-radius:10px;}
+.subnav-item svg{color:color-mix(in srgb, var(--accent) 82%, var(--ink-muted));}
+.subnav-item.active{background:color-mix(in srgb, var(--accent) 13%, transparent);font-weight:600;color:var(--ink);}
+.subnav-item.active svg{color:var(--accent);}
+.subnav-item:hover:not(.active){background:light-dark(rgba(31,35,40,.05), rgba(255,255,255,.06));}
+.subnav-title{text-transform:none;letter-spacing:0;font-size:11px;font-weight:600;color:var(--ink-muted);}
+/* as tabelas largas: as linhas alternadas (Apple: "alternating row backgrounds" nas tabelas de muitas colunas) por cima da cor
+   de cada célula, e o hover um degrau acima */
+table[class*="tabela"] > tbody > tr:nth-child(even) > td{box-shadow:inset 0 0 0 9999px light-dark(rgba(31,35,40,.022), rgba(255,255,255,.022));}
+table[class*="tabela"] > tbody > tr:hover > td{box-shadow:inset 0 0 0 9999px light-dark(rgba(31,35,40,.05), rgba(255,255,255,.045));}
+table[class*="tabela"] > thead th{font-weight:600;color:var(--ink-muted);}
+/* o foco do teclado: o anel da cor do nads, suave e por fora */
+:is(.btn,.icon-btn,.input,.nf-entrada,select,textarea,input:not([type=checkbox]):not([type=radio]),.step-pill,.subnav-item,.popover-item):focus-visible{
+  outline:3px solid color-mix(in srgb, var(--accent) 45%, transparent);outline-offset:1px;}
+/* os indicadores que deslizam até o item escolhido: o realce suave da cor do nads na lateral e nas abas do Cadastro, e a
+   cápsula no seletor de abas */
+.subnav-itens.com-indicador > .indicador,.cad-janela-abas.com-indicador > .indicador{border-radius:10px;background:color-mix(in srgb, var(--accent) 13%, transparent);}
+.steps.com-indicador > .indicador{border-radius:999px;border-color:var(--vidro-linha);
+  box-shadow:0 1px 2px light-dark(rgba(31,35,40,.12), rgba(0,0,0,.4)), inset 0 1px 0 light-dark(rgba(255,255,255,.9), rgba(255,255,255,.10));}
+.subnav-itens.com-indicador .subnav-item.active svg,.cad-janela-aba.ativa svg{color:var(--accent);}
