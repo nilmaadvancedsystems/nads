@@ -266,7 +266,15 @@ export interface ResultadoVerificacao {
 
 /** A conferência só procura as notas na conta (os outros lançamentos são de outro assunto)? */
 export function conferirSoAsNotas(cfops: readonly string[], contas: readonly Pick<Conta, 'nome'>[]): boolean {
-  return (cfops.length > 0 && cfops.every(c => /922$/.test(c))) || (contas.length > 0 && contas.every(a => /\badiantament/.test(nomeNorm(a.nome))));
+  return (cfops.length > 0 && cfops.every(c => /922$/.test(c))) || (contas.length > 0 && contas.every(a => /\badiantament/.test(nomeNorm(a.nome)))) || contaDeCaixa(contas);
+}
+
+/**
+ * A conta Caixa (01/12/2026, Vitor: "quando a conta for caixa, só procura aquele cupom no meio de tudo"): o caixa movimenta a
+ * empresa inteira; a conferência só procura as notas (o 5929 do cupom) nele. A Caixa Econômica (o banco) não é o caixa.
+ */
+export function contaDeCaixa(contas: readonly Pick<Conta, 'nome'>[]): boolean {
+  return contas.length > 0 && contas.every(a => { const n = nomeNorm(a.nome); return /\bcaixa\b/.test(n) && !/econom|\bcef\b|banco/.test(n); });
 }
 
 export interface EntradaVerificacao {
@@ -418,6 +426,8 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
   const deOutraOperacao = (l: LinhaRazao) => { const ops = opsDe.get(l) || []; return ops.length > 0 && operacoesDaConta.length > 0 && ops.every(o => operacoesDaConta.indexOf(o) < 0); };
   // só as notas: o que sobrou na conta é de outro assunto (recebimentos, Pix, baixas do adiantamento), não pendência
   const soNotas = !x.servTipo && conferirSoAsNotas(uniaoCfops(gs), x.contas);
+  // no caixa, as outras linhas que citam o número (o Pix com o CPF "014…" e a nota 14) não são a nota lançada de novo
+  const semDuplicadas = !x.servTipo && contaDeCaixa(x.contas);
   // o honorário lançado sem nota (Vitor, 09/11/2026: a provisão do mês, "… a pagar 01/2026", está certa no razão e não tem
   // nota nos tomados): não é "A mais". A linha que cita um número de nota continua sendo conferida
   const contasDoHonorario = x.servTipo === 'tomados' ? contasDaNatureza(e, chaveContaCat('tomados', 'honorario')) : [];
@@ -446,7 +456,7 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
     : { codigo: comRel.map(a => a.codigo).join(' + '), nome: nomeComumContas(comRel.map(a => a.nome)) || rot.slice(rot.indexOf(' — ') + 3) };
 
   return {
-    faltando, duplicada, aMais, operacaoIncorreta, operacoesDaConta, peloValor, foraDoContabil, icms: icmsLinhas, honorarioSemNota, somaRazao, somaSemIcms, icmsSub, somaFiscal,
+    faltando, duplicada: semDuplicadas ? [] : duplicada, aMais, operacaoIncorreta, operacoesDaConta, peloValor, foraDoContabil, icms: icmsLinhas, honorarioSemNota, somaRazao, somaSemIcms, icmsSub, somaFiscal,
     serv: x.servTipo, conta,
     contas: comRel.length > 1 ? comRel.map(a => ({ codigo: a.codigo, nome: a.nome })) : null,
     fonte, linhas: razao,

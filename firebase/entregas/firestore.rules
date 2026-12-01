@@ -2395,14 +2395,15 @@ service cloud.firestore {
           && comissaoOk(request.resource.data));
       // a pessoa mexe enquanto está lançada, sem trocar o mês do pagamento
       // virou o mês (o do pagamento chegou), a da pessoa trava: só o Financeiro mexe (Vitor, 19/11/2026: "Virou o mes, a comissao e bloqueada")
+      // o Diretor e o Dono, sem a trava do mês na dele (01/12/2026, Vitor: "diretores deixa tudo livre")
       allow update: if (membroNoNads() && resource.data.uid == request.auth.uid && resource.data.situacao == 'lancada'
-          && resource.data.competencia > mesDeHojeNoBrasil()
+          && (resource.data.competencia > mesDeHojeNoBrasil() || ehDiretorNads())
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['data', 'cliente', 'descricao', 'valor', 'clienteCodigo', 'porte', 'servico', 'valorServico', 'percentual'])
           && comissaoOk(request.resource.data) && valorDaComissaoOk(request.resource.data))
         || (podeNoFinanceiroNads()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['situacao', 'decididoPor', 'decididoEm', 'motivo', 'pagoEm'])
           && request.resource.data.situacao in ['lancada', 'aprovada', 'paga', 'recusada']);
-      allow delete: if (membroNoNads() && resource.data.uid == request.auth.uid && resource.data.situacao == 'lancada' && resource.data.competencia > mesDeHojeNoBrasil()) || podeNoFinanceiroNads();
+      allow delete: if (membroNoNads() && resource.data.uid == request.auth.uid && resource.data.situacao == 'lancada' && (resource.data.competencia > mesDeHojeNoBrasil() || ehDiretorNads())) || podeNoFinanceiroNads();
     }
     // os serviços comissionados e a % de cada um (carteiraConfig/servicos; 12/11/2026): todos no nads leem (a janela de
     // registrar a comissão), só o Financeiro grava. A % própria por pessoa (carteiraConfig/porPessoa; 13/11/2026: "só os
