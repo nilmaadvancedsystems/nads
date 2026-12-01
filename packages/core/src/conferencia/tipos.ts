@@ -149,6 +149,8 @@ export interface Empresa {
   naturezaConta: Record<string, string[] | string>;
   /** participante normalizado → categoria, por tipo de serviço */
   servCat: Partial<Record<TipoServico, Record<string, CategoriaDoParticipante>>>;
+  /** os tipos opcionais de serviço que a empresa tem (o "Adicionar tipo" das Configurações; 01/12/2026) */
+  servTipos?: Partial<Record<TipoServico, string[]>>;
   vendaVista: VendaVista;
   /** naturezas marcadas "Não vai para o Contábil" */
   naoContabil: Record<string, boolean>;

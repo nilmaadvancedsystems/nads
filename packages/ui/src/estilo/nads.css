@@ -4441,6 +4441,7 @@ button.cofre-pessoa:hover{background:var(--hover-bg);}
 .registro-busca:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent);}
 .registro-busca.com-erro{border-color:var(--danger);}
 /* o cartão CNPJ em PDF ao lado do Buscar na Receita (18/11/2026); o input do arquivo fica escondido dentro do rótulo */
+.serv-add-tipo{margin-top:12px;}
 .registro-arquivos{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:-6px;font-size:var(--fs-13);}
 .registro-arquivos .btn{padding:4px 8px;}
 .registro-cartao{display:inline-flex;align-items:center;gap:6px;flex:none;cursor:pointer;white-space:nowrap;}

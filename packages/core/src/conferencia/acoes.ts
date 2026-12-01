@@ -191,6 +191,23 @@ export function tirarDaCategoria(e: Empresa, t: TipoServico, nome: string): Empr
   return produzir(e, x => { const m = x.servCat[t]; if (m) delete m[nomeNorm(nome)]; });
 }
 
+/** O tipo opcional de serviço que a empresa tem (o "Adicionar tipo"; 01/12/2026). */
+export function adicionarTipoDeServico(e: Empresa, t: TipoServico, id: string): Empresa {
+  return produzir(e, x => {
+    const atuais = ((x.servTipos || {})[t] || []).slice();
+    if (atuais.indexOf(id) < 0) atuais.push(id);
+    x.servTipos = { ...(x.servTipos || {}), [t]: atuais };
+  });
+}
+
+/** Tira o tipo que a empresa adicionou (a conta e os fornecedores ficam: com eles, o tipo continua aparecendo). */
+export function tirarTipoDeServico(e: Empresa, t: TipoServico, id: string): Empresa {
+  return produzir(e, x => {
+    const atuais = ((x.servTipos || {})[t] || []).filter(c => c !== id);
+    x.servTipos = { ...(x.servTipos || {}), [t]: atuais };
+  });
+}
+
 // ---------- lançamentos automáticos ----------
 export function gravarDp(e: Empresa, lanc: string, codigo: string): Empresa {
   return produzir(e, x => {
