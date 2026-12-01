@@ -37,7 +37,8 @@ export function useRazaoDaFolha(conta: t.ContaDaFolha, chave: string, meses: rea
   // o passivo fica credor ou zera: o errado é o devedor (a mesma regra do Adiantamento de clientes)
   const devedores = t.mesesErrados(doPeriodo, 'clientes');
   // Salários tem que zerar (Vitor, 07/10/2026): a folha de antes paga no mês; a sobra trava
-  const sobras = t.CONTAS_QUE_ZERAM.includes(conta) && !soImportar ? t.sobrasDaFolha(doPeriodo) : [];
+  // no Simples, o DAS pago com atraso ou em parcelas dentro do período não é sobra (01/12/2026, a 581: "no razão está tudo zeradinho")
+  const sobras = t.CONTAS_QUE_ZERAM.includes(conta) && !soImportar ? (conta === 'simples' ? t.sobrasNaoQuitadas(doPeriodo) : t.sobrasDaFolha(doPeriodo)) : [];
   return {
     conta, nome: NOME[conta],
     /** o botão Vitor do razão (19/11/2026): a conta pelo dinâmico */

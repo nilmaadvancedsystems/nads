@@ -273,6 +273,25 @@ export function sobrasDaFolha(meses: readonly MesDoRazao[]): { mes: string; sobr
 }
 
 /**
+ * As sobras que não foram quitadas até o fim do período (01/12/2026, Vitor, no Simples da 581: "no razão está tudo zeradinho";
+ * o DAS de 07 foi pago em duas vezes e o de 08 com atraso, e a conta zerou em 10). A sobra do mês (o que vinha de antes e não foi
+ * pago nele) só fica quando os pagamentos dos meses seguintes, até o último do período, não a cobrem.
+ */
+export function sobrasNaoQuitadas(meses: readonly MesDoRazao[]): { mes: string; sobra: number }[] {
+  const creditos = (m: MesDoRazao) => m.lancamentos.filter(l => l.valor > 0).reduce((t, l) => t + l.valor, 0);
+  return sobrasDaFolha(meses).filter(x => {
+    const i = meses.findIndex(m => m.mes === x.mes);
+    // o que vinha de antes até este mês: quitado quando, num mês seguinte, o saldo não passa do que entrou depois deste mês
+    let entrouDepois = 0;
+    for (let k = i + 1; k < meses.length; k++) {
+      entrouDepois += creditos(meses[k]);
+      if (centavos(meses[k].saldoFinal - entrouDepois) <= 0.005) return false;
+    }
+    return true;
+  });
+}
+
+/**
  * Um razão fictício para o ⚡ do modo desenvolvedor: um adiantamento por mês, baixado no mês seguinte pela nota; com
  * credor, a baixa do penúltimo mês sai maior que o adiantamento (o mês fecha credor).
  */

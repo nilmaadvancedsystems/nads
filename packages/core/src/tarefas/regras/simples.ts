@@ -29,7 +29,10 @@ export interface ObrigacaoDoSimples {
   valor: number;
   /** AAAA-MM-DD: o dia 20 do mês seguinte */
   vencimento: string;
+  /** o (primeiro) pagamento; pago em parcelas, os outros estão em pagamentos */
   pagamento: PagamentoDoSimples | null;
+  /** todos os pagamentos do DAS (01/12/2026, a 581: o de 07/2026 pago em duas vezes, 20/08 e 10/09) */
+  pagamentos?: PagamentoDoSimples[];
   /** ok = pago e baixado no razão; banco = pago pelo banco sem a baixa; aberto = vencido sem pagamento; depois = vence depois do período */
   situacao: 'ok' | 'banco' | 'aberto' | 'depois';
   /** o pago a mais (juros e multa do atraso) */
@@ -118,24 +121,30 @@ export function conferirSimples(razaoDoArquivo: RazaoDaConta, meses: readonly st
     if (ja) ja.valor = centavos(ja.valor + l.valor);
     else obrigacoes.push({ competencia: c, anterior: false, valor: centavos(l.valor), vencimento: vencimentoDe(c), pagamento: null, situacao: 'aberto', juros: 0 });
   }
-  const abertas = () => obrigacoes.filter(o => !o.pagamento).sort((a, b) => a.competencia.localeCompare(b.competencia));
+  // o DAS pode ser pago em parcelas (01/12/2026): soma os pagamentos; fica aberto até a soma chegar ao valor
+  const pago = (o: ObrigacaoDoSimples) => centavos((o.pagamentos || []).reduce((t, x) => t + x.valor, 0));
+  const quitada = (o: ObrigacaoDoSimples) => pago(o) >= o.valor - 0.02;
+  const abertas = () => obrigacoes.filter(o => !quitada(o)).sort((a, b) => a.competencia.localeCompare(b.competencia));
   const pagar = (o: ObrigacaoDoSimples, p: PagamentoDoSimples) => {
-    o.pagamento = p;
-    o.juros = centavos(Math.max(0, p.valor - o.valor));
-    o.situacao = p.onde === 'razao' ? 'ok' : 'banco';
+    o.pagamentos = [...(o.pagamentos || []), p];
+    if (!o.pagamento) o.pagamento = p;
+    o.juros = centavos(Math.max(0, pago(o) - o.valor));
+    o.situacao = o.pagamentos.every(x => x.onde === 'razao') ? 'ok' : 'banco';
   };
   // achar a obrigação de um pagamento: a competência dita; o mesmo valor; o valor com juros (até 25% a mais) da mais antiga vencida
+  // (o que falta pagar do DAS em parcelas também conta como o valor)
   const acharObrigacao = (valor: number, data: string, competencia: string) => {
-    const vencidas = abertas().filter(o => o.vencimento <= addDias(data, 5));
+    const vencidas = abertas().filter(o => o.vencimento <= addDias(data, 5)).map(o => ({ ...o, valor: centavos(o.valor - pago(o)), o }));
     return (competencia && abertas().find(o => o.competencia === competencia))
-      || vencidas.find(o => quaseIgual(o.valor, valor))
-      || vencidas.find(o => centavos(valor - o.valor) >= -0.02 && valor <= o.valor * 1.25)
+      || vencidas.find(o => quaseIgual(o.valor, valor))?.o
+      || vencidas.find(o => centavos(valor - o.valor) >= -0.02 && valor <= o.valor * 1.25)?.o
       || null;
   };
   // 1. os pagamentos que já estão no razão
   const pagosNoRazao: LancamentoDoRazao[] = ls.filter(l => l.valor < 0).sort((a, b) => a.data.localeCompare(b.data));
   for (const l of pagosNoRazao) {
-    const comp = /refer\w*\s+(\d{2})\/(\d{4})/i.exec(l.historico);
+    // "referente 07/2026" ou, no Alterdata, "referente <07/2026>" (01/12/2026: sem o "<", a competência não era lida)
+    const comp = /refer\w*\s*<?\s*(\d{2})\/(\d{4})/i.exec(l.historico);
     const o = acharObrigacao(-l.valor, l.data, comp ? comp[2] + '-' + comp[1] : '');
     if (o) pagar(o, { onde: 'razao', data: l.data, valor: centavos(-l.valor), historico: l.historico });
   }
@@ -151,19 +160,29 @@ export function conferirSimples(razaoDoArquivo: RazaoDaConta, meses: readonly st
     else dasSemObrigacao.push({ data: e.data, valor, historico: e.historico });
   }
   // 3. as que ficaram sem pagamento: vencidas no período (em aberto) ou que vencem depois dele
-  for (const o of obrigacoes) if (!o.pagamento) o.situacao = o.vencimento <= ultimoDia ? 'aberto' : 'depois';
+  // (o pago em parte pelo banco continua "pago no banco, falta baixar"; o pago em parte só no razão fica aberto pelo resto)
+  for (const o of obrigacoes) if (!quitada(o) && !(o.pagamentos || []).some(p => p.onde === 'extrato')) o.situacao = o.vencimento <= ultimoDia ? 'aberto' : 'depois';
 
   const sugestoes: SugestaoDoSimples[] = [];
   for (const o of obrigacoes.filter(x => x.situacao === 'banco' && x.pagamento)) {
-    const p = o.pagamento!;
+    // cada pagamento do extrato que falta no razão (o DAS em parcelas tem mais de um); a baixa não passa do que falta do DAS
+    let falta = centavos(o.valor - (o.pagamentos || []).filter(x => x.onde === 'razao').reduce((t, x) => t + x.valor, 0));
+    let p = o.pagamento!;
+    for (const x of (o.pagamentos || []).filter(y => y.onde === 'extrato')) {
+      p = x;
+      const contra = x.noCaixa ? 'caixa' as const : 'banco' as const;
+      const onde = x.noCaixa ? ' (está no Caixa Geral)' : ' (não está no razão)';
+      const valor = centavos(Math.max(0, Math.min(falta, x.valor)));
+      falta = centavos(falta - valor);
+      if (valor < 0.01) continue;
+      sugestoes.push({
+        // pago a menos (a competência dita, valor menor): a baixa é só o que saiu do banco
+        competencia: o.competencia, data: x.data, tipo: 'pagamento', contra, banco: x.banco, valor,
+        historico: 'Pago Simples Nacional referente ' + rotulo(o.competencia) + ' conforme DARF quitado.',
+        motivo: 'DAS de ' + rotulo(o.competencia) + ' pago em ' + x.data.split('-').reverse().join('/') + ' pelo banco' + onde,
+      });
+    }
     const contra = p.noCaixa ? 'caixa' as const : 'banco' as const;
-    const onde = p.noCaixa ? ' (está no Caixa Geral)' : ' (não está no razão)';
-    sugestoes.push({
-      // pago a menos (a competência dita, valor menor): a baixa é só o que saiu do banco
-      competencia: o.competencia, data: p.data, tipo: 'pagamento', contra, banco: p.banco, valor: Math.min(o.valor, p.valor),
-      historico: 'Pago Simples Nacional referente ' + rotulo(o.competencia) + ' conforme DARF quitado.',
-      motivo: 'DAS de ' + rotulo(o.competencia) + ' pago em ' + p.data.split('-').reverse().join('/') + ' pelo banco' + onde,
-    });
     if (o.juros > 0.005) {
       sugestoes.push({
         competencia: o.competencia, data: p.data, tipo: 'juros', contra, banco: p.banco, valor: o.juros,

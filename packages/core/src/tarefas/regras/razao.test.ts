@@ -227,3 +227,16 @@ describe('a conta do razão (19/10/2026)', () => {
     expect(lerRazaoDoArquivo(arquivo('CAIXA EMPRESA'), 'razao caixa.xls').conta).toBeUndefined();
   });
 });
+
+describe('as sobras não quitadas até o fim do período (01/12/2026, o Simples da 581)', () => {
+  it('a sobra paga com atraso, ainda no período, não fica', async () => {
+    const { sobrasNaoQuitadas, sobrasDaFolha } = await import('./razao');
+    const mes = (m: string, creditos: number[], saldoFinal: number) => ({ mes: m, lancamentos: creditos.map(v => ({ data: m + '-28', valor: v, saldo: 0, contrapartida: '', nomeContrapartida: '', codigoHistorico: '', historico: '' })), saldoInicial: 0, saldoFinal, diasCredor: [] });
+    const meses = [mes('2026-07', [149.21, 1172.08], 1321.29), mes('2026-08', [1673.79], 1823), mes('2026-09', [1609.48], 3283.27), mes('2026-10', [], 0)];
+    expect(sobrasDaFolha(meses).map(x => x.mes)).toEqual(['2026-08', '2026-09']);
+    expect(sobrasNaoQuitadas(meses)).toEqual([]);
+    // sem o pagamento de outubro, a de 09 (o DAS de 08) continua
+    const semOutubro = [...meses.slice(0, 3), mes('2026-10', [], 3283.27)];
+    expect(sobrasNaoQuitadas(semOutubro).map(x => x.mes)).toEqual(['2026-08', '2026-09', '2026-10']);
+  });
+});
