@@ -16,6 +16,9 @@ export type Nivel = 'dono' | 'diretor' | 'senior' | 'pleno' | 'junior';
 /** 'financeiro': autoriza quem não é Diretor a ver o Financeiro do nads; só o Diretor dá (09/11/2026). 'desenvolvedor': quem pode ligar o modo desenvolvedor (Vitor, 06/11/2026: "apenas para quem tá desenvolvendo"). */
 export type Papel = 'staff' | 'admin' | 'contabil' | 'fiscal' | 'dp' | 'office_boy' | 'equipe_geral' | 'desenvolvedor' | 'financeiro';
 
+/** O sexo da pessoa, quando o administrador informa (01/12/2026). */
+export type Sexo = 'masculino' | 'feminino';
+
 /** usuarios/{uid} como está gravado (campos do Entregas + os novos, todos opcionais na leitura). */
 export interface DocUsuario {
   /** o nome de usuário: é o login de quem entra pelo nome (único na equipe) */
@@ -34,6 +37,12 @@ export interface DocUsuario {
   aniversario?: string;
   /** os apelidos, que a saudação do Início usa no lugar do nome às vezes (16/11/2026: "Apelidos da equipe por usuário") */
   apelidos?: string[];
+  /** o sexo ('masculino' | 'feminino'; sem o campo = não informado), que o administrador marca em Usuários (01/12/2026:
+   *  "o um/uma vai do sexo da pessoa"; o "um"/"uma" das mensagens, como a carta do Feliz NADStal). Nunca pelo nome */
+  sexo?: string;
+  /** o ano em que a pessoa já viu a tela do Feliz NADStal (01/12/2026: "é apenas uma vez! Não repita"): gravado na conta, para
+   *  não repetir noutro computador, noutra aba ou depois de limpar o navegador */
+  felizNadstalVisto?: number;
   departamento?: string;
   nivel?: string;
   /** false = desativado (o Entregas já lê este campo na Tarefas e nos robôs) */
@@ -62,6 +71,8 @@ export interface Usuario {
   papeis: Papel[];
   ativo: boolean;
   fotoPerfil: string | null;
+  /** o sexo informado em Usuários (null = não informado) */
+  sexo?: Sexo | null;
   /** a última vez que o nads dela estava aberto (ISO), ou null se nunca abriu */
   vistoNoNads?: string | null;
   /** a empresa e a etapa do Contábil em que ela está (null = em nenhuma) */

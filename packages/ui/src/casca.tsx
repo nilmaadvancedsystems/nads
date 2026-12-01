@@ -12,7 +12,8 @@ import { atualizarVersao, useVersaoNova } from './versaoNova';
 import { useMotivoParaEsperar } from './carregamento';
 import { BotaoFechar } from './componentes';
 import { useJanela } from './janela';
-import { NeveDeNatal, PiscaPisca, TrenoDoPapaiNoel } from './natal';
+import { NeveDaGaveta, NeveDeNatal, PiscaPisca, TrenoDoPapaiNoel } from './natal';
+import { sortearNeveDaGaveta } from './natalGaveta';
 
 /** caixa: no lugar do ícone, uma caixinha de checklist (vazia, marcada ou parada) — as etapas de uma tarefa */
 /** titulo: o nome do grupo, em cima da primeira seção dele (Ativo, Passivo…) */
@@ -152,6 +153,8 @@ export function Casca(p: {
     return () => window.removeEventListener('nads-lateral', mudou);
   }, []);
   const [gaveta, setGaveta] = useState(false);
+  // a neve que se solta do alto da gaveta, 1 em 10 aberturas (o tema de Natal; natalGaveta.ts)
+  const [neveNaGaveta, setNeveNaGaveta] = useState(false);
   // o menu do título (o minimum, 25/11/2026): abre no clique, fecha no clique fora e no Esc; sem menu, o clique troca direto
   const [menuDoTitulo, setMenuDoTitulo] = useState(false);
   const menuDoTituloRef = useRef<HTMLDivElement>(null);
@@ -304,7 +307,7 @@ export function Casca(p: {
           {!noOutro && (
             <>
               <button className="gh-hamb" type="button" aria-label={'Abrir menu' + (versaoNova ? ' (versão nova)' : '') + (p.contadorDoInicio ? ' (aviso novo no Início)' : '')}
-                title={versaoNova ? 'Menu · saiu a versão ' + versaoNova : p.contadorDoInicio ? 'Menu · aviso novo no Início' : 'Menu'} onClick={() => setGaveta(true)}>
+                title={versaoNova ? 'Menu · saiu a versão ' + versaoNova : p.contadorDoInicio ? 'Menu · aviso novo no Início' : 'Menu'} onClick={() => { setNeveNaGaveta(sortearNeveDaGaveta()); setGaveta(true); }}>
                 {(versaoNova || p.contadorDoInicio) && <span className="gh-hamb-ponto" aria-hidden="true" />}
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
               </button>
@@ -348,6 +351,7 @@ export function Casca(p: {
       {gaveta && (
         <aside ref={gavetaEl} className="drawer" role="dialog" aria-modal="true" aria-label="Menu">
           <PiscaPisca className="na-gaveta" quantas={10} />
+          {neveNaGaveta && <NeveDaGaveta onFim={() => setNeveNaGaveta(false)} />}
           <div className="drawer-head">
             <span className="brand-mark" aria-hidden="true"><MarcaN /></span>
             {(() => {

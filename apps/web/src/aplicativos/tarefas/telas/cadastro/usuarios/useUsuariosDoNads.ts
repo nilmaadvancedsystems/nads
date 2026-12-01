@@ -121,6 +121,8 @@ export function useUsuariosDoNads() {
       if ((p.nivel === 'dono' && nivel !== 'dono') || (nivel === 'dono' && p.nivel !== 'dono')) { toast('O nível do Dono não muda por aqui.'); return Promise.resolve(); }
       return tentar(() => repo.salvarCargo(p.uid, departamento, nivel), 'Cargo de ' + p.nome + ' salvo.');
     },
+    /** o sexo (01/12/2026: o "um"/"uma" das mensagens, como a carta do Feliz NADStal); só o administrador */
+    mudarSexo: (p: usuarios.Usuario, sexo: usuarios.Sexo | null) => tentar(() => repo.salvarSexo(p.uid, sexo), 'Sexo de ' + p.nome + ' salvo.'),
     /** o Dono vendo a própria ficha: só ele tem o Deixar de ser dono */
     ehODonoQueVe: (p: usuarios.Usuario) => p.nivel === 'dono' && operador?.nivel === 'dono' && !!operador.email && operador.email.trim().toLowerCase() === p.email.trim().toLowerCase(),
     /**

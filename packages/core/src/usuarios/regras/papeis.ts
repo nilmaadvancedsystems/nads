@@ -116,6 +116,7 @@ export function lerUsuario(uid: string, doc: DocUsuario): Usuario {
     papeis: arrumar(papeisDoDoc(doc)),
     ativo: doc.ativo !== false,
     fotoPerfil: doc.fotoPerfil || null,
+    sexo: doc.sexo === 'masculino' || doc.sexo === 'feminino' ? doc.sexo : null,
     vistoNoNads: doc.nadsVistoEm || null,
     ondeNoNads: lerOndeNoNads(doc.nadsOnde),
   };

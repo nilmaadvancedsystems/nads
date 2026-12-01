@@ -1,12 +1,14 @@
 // o ⚡ do modo desenvolvedor no Início, como nas telas das etapas: marcar põe os exemplos na tela; nada vai para o banco
 // (13/11/2026: "SEMPRE desenvolver formas de preenchimento de dados ficticios para meu teste"). E a saudação simulada: o turno,
 // a segunda-feira, o aniversário e o "Outra frase" ("No ⚡ Dados de teste, uma opção para simular hora, dia e aniversário").
-import { MenuSuspenso } from '@nads/ui';
+import { FelizNadstal, forcarNeveDaGaveta, MenuSuspenso, useRetorno } from '@nads/ui';
+import { useCallback, useState } from 'react';
 import type { useInicio } from './useInicio';
 import { simularSaudacao, useSaudacaoSimulada } from './saudacaoSimulada';
 import { useNovidade } from '../../../../comum/novidades';
 import { simularEmailPrincipal } from '../../casca/simulacaoDoEmailPrincipal';
 import { useOperador } from '../../casca/operador';
+import { useAcesso } from '../../dados/repo';
 
 export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof useInicio>['teste'] }) {
   const s = useSaudacaoSimulada();
@@ -16,7 +18,17 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
   const agindo = t.agindo;
   const emailPrincipal = useNovidade('email-principal');
   const turno = (x: 'manha' | 'tarde' | 'noite') => () => simularSaudacao({ turno: s.turno === x ? undefined : x, troca: 0 });
+  // a tela do Feliz NADStal (Vitor, 01/12/2026: "coloca isso no dados teste"), com o nome curto do "Boa tarde Vitor!"
+  const { aviso } = useRetorno();
+  const [nadstal, setNadstal] = useState(false);
+  // o sexo da pessoa (o "um"/"uma" da carta), do cadastro dela em Usuários: pela conta (o e-mail), nunca pelo nome
+  const equipe = useAcesso().equipe().lista;
+  const meuEmail = (op?.email || '').trim().toLowerCase();
+  const eu = meuEmail ? equipe.find(u => u.email.trim().toLowerCase() === meuEmail) : undefined;
+  const fecharNadstal = useCallback(() => setNadstal(false), []);
   return (
+    <>
+    {nadstal && <FelizNadstal apelido={op?.nome.split(' ')[0]} sexo={eu?.sexo ?? null} onFechar={fecharNadstal} />}
     <MenuSuspenso rotulo="Dados de teste" icone="zap" className="btn btn-outline" direita largura={280} titulo="Modo desenvolvedor · nada vai para o banco"
       itens={[
         // tudo de uma vez (Vitor, 13/11/2026: "Coloca mais dados de teste, de notificações e tudo")
@@ -36,6 +48,10 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
         { rotulo: 'Saudação: com apelido', icone: 'usuario', marcado: !!s.apelido, onClick: () => simularSaudacao({ apelido: !s.apelido, troca: 0 }) },
         { rotulo: 'Saudação: outra frase', icone: 'repeat', onClick: () => simularSaudacao({ troca: (s.troca || 0) + 1 }) },
         'separador',
+        { rotulo: 'Ver a tela do Feliz NADStal', icone: 'zap', onClick: () => setNadstal(true) },
+        // a neve da gaveta (1 em 10 aberturas): força a próxima, para ver sem abrir dez vezes
+        { rotulo: 'Ver a neve da gaveta', icone: 'zap', onClick: () => { forcarNeveDaGaveta(); aviso({ tom: 'info', titulo: 'Neve da gaveta', texto: 'Abra o menu ☰ agora: a neve cai nesta abertura.' }); } },
+        'separador',
         // o nível nas Notificações: o Sênior pede reunião, o Diretor aprova, os outros ficam com Delegar documentos e Nova tarefa
         { rotulo: 'Nível: Sênior', icone: 'usuario', marcado: s.nivel === 'senior', onClick: () => simularSaudacao({ nivel: s.nivel === 'senior' ? undefined : 'senior' }) },
         { rotulo: 'Nível: Diretor', icone: 'usuario', marcado: s.nivel === 'diretor', onClick: () => simularSaudacao({ nivel: s.nivel === 'diretor' ? undefined : 'diretor' }) },
@@ -53,5 +69,6 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
         'separador',
         { rotulo: 'Apagar os dados de teste', icone: 'x', desabilitado: !t.tarefas && !t.avisos && !Object.keys(s).length, onClick: () => { t.ligar('tarefas', false); t.ligar('avisos', false); simularSaudacao(null); } },
       ]} />
+    </>
   );
 }

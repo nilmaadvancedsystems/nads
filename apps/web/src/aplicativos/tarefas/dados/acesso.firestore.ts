@@ -203,6 +203,15 @@ export function criarAcessoFirestore(quem: () => Quem): RepoAcesso {
     },
     registrarAlteracao: registrar,
     async salvarPapeis(uid, papeis) { await updateDoc(doc(db, 'usuarios', uid), { roles: papeis }); registrar('usuario-papeis', nomeDe(uid) + ': ' + papeis.join(', ')); },
+    // o sexo (01/12/2026): as regras já deixam o admin gravar campos que não são de cargo nem de acesso; o "não informado" apaga
+    // o Feliz NADStal visto (01/12/2026): no cadastro de quem está logado, pelo uid (a regra já deixa a pessoa gravar campos
+    // que não são de cargo nem de acesso no próprio documento)
+    async marcarFelizNadstalVisto(ano) {
+      const q = quem();
+      if (!q) return;
+      await updateDoc(doc(db, 'usuarios', q.uid), { felizNadstalVisto: ano });
+    },
+    async salvarSexo(uid, sexo) { await updateDoc(doc(db, 'usuarios', uid), { sexo: sexo ?? deleteField() }); },
     minhaFoto: () => { ouvir(); const q = quem(); return (q && equipe.docs[q.uid]?.fotoPerfil) || null; },
     // as regras deixam o dono mexer na própria foto (usuarios/{uid}.fotoPerfil), como as Configurações do Entregas
     async salvarMinhaFoto(foto) {

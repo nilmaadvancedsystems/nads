@@ -125,6 +125,20 @@ export function JanelaDoUsuario({ vm }: { vm: VmUsuarios }) {
           )}
         </Cartao>
       )}
+      {/* o sexo (Vitor, 01/12/2026: "o um/uma vai do sexo da pessoa… se for homem, um, se for mulher, uma"): quem administra
+          marca; sem ele, as mensagens usam uma frase que não precisa do artigo. Nunca pelo nome */}
+      {topico === 'cargo' && (
+        <Cartao titulo="Pessoal">
+          <Linha rotulo="Sexo" dica="Para o “um” ou “uma” das mensagens do nads, como a carta do Feliz NADStal.">
+            <select className="pessoal-select" value={p.sexo || ''} disabled={!vm.admin} aria-label="Sexo"
+              onChange={ev => void vm.mudarSexo(p, (ev.target.value || null) as usuarios.Sexo | null)}>
+              <option value="">Não informado</option>
+              <option value="masculino">Masculino</option>
+              <option value="feminino">Feminino</option>
+            </select>
+          </Linha>
+        </Cartao>
+      )}
       {topico === 'papeis' && (
         <Cartao titulo="Papéis">
           {vm.papeis.filter(x => x.id !== 'financeiro' || temNivelDiretor(operador)).map(x => (
