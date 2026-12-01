@@ -145,7 +145,7 @@ async function atenderPedidos(o) {
           const em = new Date(agora()).toISOString();
           // o aviso antes do resumo: quem avisa olha o resumo para não avisar a mesma empresa todo dia
           if (o.avisarImpedimento) { try { await o.avisarImpedimento(p, r.impedimento); } catch (err) { o.log('Certidões: o aviso do impedimento não foi -', err.message); } }
-          await o.gravarResumo(Number(p.codigo), { codigo: Number(p.codigo), [p.orgao + 'Impedimento']: { texto: String(r.impedimento).slice(0, 400), em } });
+          await o.gravarResumo(Number(p.codigo), { codigo: Number(p.codigo), [p.orgao + 'Impedimento']: { texto: String(r.impedimento).slice(0, 400), em, empresa: String(p.empresa || '').slice(0, 120) } });
         }
         if (semCadastroNaPrefeitura(r.erro)) {
           await o.gravarResumo(Number(p.codigo), { codigo: Number(p.codigo), [org.semCadastro]: diaEHora(agora()).dia });

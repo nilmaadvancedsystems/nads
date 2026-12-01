@@ -108,3 +108,19 @@ describe('a CNDT do TST (27/11/2026)', () => {
     expect(certidaoTrabalhistaDoTexto('Emissão de certidão de débito trabalhista')).toBeNull();
   });
 });
+
+describe('as pendências na tela do responsável (01/12/2026)', () => {
+  it('lê do resumo só o órgão com pendência, com o código do documento quando falta', async () => {
+    const { pendenciasDoResumo, ordenarPendencias } = await import('./index');
+    const resumo = {
+      municipalImpedimento: { texto: 'Débito na Prefeitura de Taiobeiras (a validação da certidão deu POSITIVO).', em: '2026-12-01T11:10:00Z', empresa: 'PADARIA FICTICIA LTDA' },
+      fgtsImpedimento: '', estadualImpedimento: { texto: '  ', em: 'x' },
+    };
+    const lidas = pendenciasDoResumo(resumo, '9001');
+    expect(lidas).toEqual([{ codigo: 9001, orgao: 'municipal', texto: 'Débito na Prefeitura de Taiobeiras (a validação da certidão deu POSITIVO).', em: '2026-12-01T11:10:00Z', empresa: 'PADARIA FICTICIA LTDA' }]);
+    expect(pendenciasDoResumo({ fgtsImpedimento: { texto: 'Constam impedimentos na CAIXA.', em: '2026-12-01T09:00:00Z' } }, 'abc')).toEqual([]);
+    const fgts = pendenciasDoResumo({ codigo: 9002, fgtsImpedimento: { texto: 'Constam impedimentos na CAIXA.', em: '2026-12-01T12:00:00Z' } });
+    expect(fgts[0]).toMatchObject({ codigo: 9002, orgao: 'fgts', empresa: '' });
+    expect(ordenarPendencias([...lidas, ...fgts]).map(p => p.codigo)).toEqual([9002, 9001]);
+  });
+});

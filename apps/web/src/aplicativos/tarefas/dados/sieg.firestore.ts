@@ -4,6 +4,7 @@
 //     chaves); o robô escreve o andamento, o concluído ou o erro no próprio pedido;
 //   - robo/sieg (só leitura): o robô ligado (com as credenciais) e o ponto;
 //   - pgdas/{código} (só leitura, 25/11/2026): o resumo do PGDAS-D da empresa, que o robô do e-CAC grava.
+//   - certidoes/{código} (só leitura; admin, fiscal e contábil): o resumo das certidões, com as pendências (01/12/2026).
 import { escutasDoBanco, sci, tarefas as t } from '@nads/core';
 import { addDoc as addDocBruto, collection, doc, getDoc, getDocs, onSnapshot, query, setDoc as setDocBruto, where } from 'firebase/firestore';
 import { bancoDoEntregas } from './entregas.firestore';
@@ -33,6 +34,8 @@ export function criarSiegFirestore(quem: () => Quem): RepoSieg {
   const situacoes = new Map<string, PedidoSituacao | null>();
   let pgdasPedido = false;
   let pgdasLido: { carregado: boolean; empresas: Map<number, t.pgdas.PgdasDaEmpresa> } = { carregado: false, empresas: new Map() };
+  let pendenciasPedidas = false;
+  let pendencias: { carregado: boolean; lista: t.certidoes.PendenciaDaCertidao[] } = { carregado: false, lista: [] };
   const doMes = new Map<string, { carregado: boolean; contagens: Map<string, t.sieg.ContagemSieg>; saidas: Map<string, t.sieg.SaidasSieg>; vieram: number }>();
 
   const tipos = (r: unknown) => {
@@ -77,6 +80,19 @@ export function criarSiegFirestore(quem: () => Quem): RepoSieg {
         }, () => { pgdasLido = { carregado: true, empresas: new Map() }; mudou(); });
       }
       return pgdasLido;
+    },
+    pendenciasDasCertidoes() {
+      // só as empresas com pendência: "<órgão>Impedimento.em" existe quando há pendência (vazio quando a certidão sai)
+      if (!pendenciasPedidas) {
+        pendenciasPedidas = true;
+        Promise.all(t.certidoes.ORGAOS_COM_PENDENCIA.map(o => getDocs(query(collection(db, 'certidoes'), where(o + 'Impedimento.em', '>', ''))))).then(snaps => {
+          const vistas = new Map<string, t.certidoes.PendenciaDaCertidao>();
+          for (const s of snaps) for (const x of s.docs) for (const p of t.certidoes.pendenciasDoResumo(x.data(), x.id)) vistas.set(p.codigo + '|' + p.orgao, p);
+          pendencias = { carregado: true, lista: t.certidoes.ordenarPendencias([...vistas.values()]) };
+          mudou();
+        }, () => { pendencias = { carregado: true, lista: [] }; mudou(); });
+      }
+      return pendencias;
     },
     doMes(competencia) {
       escutas.usar('mes|' + competencia);

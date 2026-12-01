@@ -230,3 +230,53 @@ export function certidoesParaPedir(p: {
     .slice(0, p.limite)
     .map(({ e }) => ({ status: 'pendente' as const, orgao, cnpj: String(e.cnpj), codigo: e.codigo, empresa: String(e.nome || '').slice(0, 200) }));
 }
+
+// ---------- as pendências de verdade, na tela do responsável (01/12/2026) ----------
+// O dono: "quero que apareça na tela da pessoa responsável pela empresa". O robô grava no resumo da empresa
+// (certidoes/{código}) o que o órgão respondeu quando a certidão não sai por pendência: fgtsImpedimento,
+// municipalImpedimento e estadualImpedimento ({ texto, em, empresa? }; vazio quando a certidão sai). O Início do
+// nads lê só as empresas com pendência (uma consulta por órgão) e mostra ao responsável fiscal de cada uma.
+
+/** os órgãos em que a certidão pode não sair por pendência da empresa */
+export const ORGAOS_COM_PENDENCIA = ['municipal', 'fgts', 'estadual'] as const;
+export type OrgaoComPendencia = (typeof ORGAOS_COM_PENDENCIA)[number];
+
+/** o nome da pendência na tela */
+export const ROTULO_DA_PENDENCIA: Record<OrgaoComPendencia, string> = {
+  municipal: 'Débito na prefeitura (certidão municipal)',
+  fgts: 'Impedimento no FGTS (CRF da Caixa)',
+  estadual: 'Pendência na SEF-MG (certidão estadual)',
+};
+
+export interface PendenciaDaCertidao {
+  codigo: number;
+  orgao: OrgaoComPendencia;
+  /** o que o órgão respondeu */
+  texto: string;
+  /** quando o robô viu (ISO) */
+  em: string;
+  /** o nome da empresa que o robô viu no pedido ('' nos resumos antigos) */
+  empresa: string;
+}
+
+/** As pendências de um resumo de certidões (certidoes/{código}); o código vem do documento ou do id. */
+export function pendenciasDoResumo(dados: unknown, idDoDocumento = ''): PendenciaDaCertidao[] {
+  const d = (dados && typeof dados === 'object' ? dados : {}) as Record<string, unknown>;
+  const codigo = Number(d.codigo) || Number(idDoDocumento) || 0;
+  if (!(codigo > 0)) return [];
+  const saida: PendenciaDaCertidao[] = [];
+  for (const orgao of ORGAOS_COM_PENDENCIA) {
+    const p = d[orgao + 'Impedimento'];
+    if (!p || typeof p !== 'object') continue;
+    const x = p as Record<string, unknown>;
+    const texto = String(x.texto ?? '').replace(/\s+/g, ' ').trim();
+    if (!texto) continue;
+    saida.push({ codigo, orgao, texto: texto.slice(0, 400), em: String(x.em ?? ''), empresa: String(x.empresa ?? '').trim().slice(0, 120) });
+  }
+  return saida;
+}
+
+/** A mais nova primeiro; no mesmo instante, pela empresa. */
+export function ordenarPendencias(lista: readonly PendenciaDaCertidao[]): PendenciaDaCertidao[] {
+  return [...lista].sort((a, b) => b.em.localeCompare(a.em) || a.codigo - b.codigo || a.orgao.localeCompare(b.orgao));
+}
