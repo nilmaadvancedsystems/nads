@@ -58,8 +58,8 @@ function usePlanoDaEmpresa(empresa: string, codigo: number | null) {
   return useMemo(() => (empresa ? analiticas(contas, linhas) : []), [empresa, contas, linhas]);
 }
 
-/** informar: só para o dono do robô de PC (o botão Vitor é só dele) */
-export interface ContaDoRazao { conta: string; informada: boolean; informar?: (codigo: string) => void }
+/** informar: só para o dono do robô de PC (o botão Vitor é só dele). carregado: o Cadastro e o balancete já chegaram (o '' vale) */
+export interface ContaDoRazao { conta: string; informada: boolean; carregado: boolean; informar?: (codigo: string) => void }
 
 /** soInformada: o nads não adivinha (a conta tem de vir da pessoa) */
 export function useContaDoTipo(empresa: string, codigo: number | null, tipo: string | null, doDinamico: string, soInformada = false): ContaDoRazao {
@@ -69,13 +69,15 @@ export function useContaDoTipo(empresa: string, codigo: number | null, tipo: str
   const informada = tipo ? cadastro?.contasPadrao?.contas[campo(tipo)] || '' : '';
   const procurar = !!empresa && !!tipo && !informada && !doDinamico && !soInformada;
   const plano = usePlanoDaEmpresa(procurar ? empresa : '', codigo);
+  // o balancete da Conferência ainda chegando: a conta pelo nome pode aparecer (null = carregando)
+  const balancete = useContasDoBalancete(procurar ? empresa : '');
   let conta = informada || (soInformada ? '' : doDinamico);
   if (!conta && tipo && procurar) {
     const achadas = contasPeloNome(tipo, plano);
     if (achadas.length === 1) conta = achadas[0].codigo;
   }
   return {
-    conta, informada: !!informada,
+    conta, informada: !!informada, carregado: vivo.carregada && (!procurar || balancete !== null),
     informar: !roboDePcDoUsuario() ? undefined : (cod: string) => {
       if (!cadastro || !tipo) return;
       const novo = empresas.cadastro.definirContaPadrao(cadastro, campo(tipo), cod.replace(/\D/g, ''), null, op?.nome || 'Tarefa', new Date());

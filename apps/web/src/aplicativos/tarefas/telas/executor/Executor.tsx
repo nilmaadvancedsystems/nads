@@ -178,6 +178,14 @@ export function Executor() {
     dispensou.current = chaveDaTela;
     vm.dispensarSemCheque();
   }, [chequeDesnecessario, chaveDaTela, vm]);
+  // o Pró-labore da empresa sem conta de pró-labore (01/12/2026, Vitor: "Sim, dispensa"): na etapa da vez, dispensa e segue, como o cheque
+  const dispensouProlabore = useRef('');
+  const prolaboreDesnecessario = vm.etapa?.id === 'pro-labore' && requisitos?.semProlabore === true && !vm.soOlhando && !vm.revendo && !vm.delegada;
+  useEffect(() => {
+    if (!prolaboreDesnecessario || dispensouProlabore.current === chaveDaTela) return;
+    dispensouProlabore.current = chaveDaTela;
+    vm.dispensarSemProlabore();
+  }, [prolaboreDesnecessario, chaveDaTela, vm]);
   const requisitosConhecidos = temChecklist ? folha.faltam !== null : vm.tela ? !!requisitos : true;
   // sair da etapa por qualquer lugar do app só sai: o "Por que interromper?" saiu (Vitor, 12/11/2026: "Remove isso aqui, não quero mais")
   if (vm.esperandoEmpresa) return null;

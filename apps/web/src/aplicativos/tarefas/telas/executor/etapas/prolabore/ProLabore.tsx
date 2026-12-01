@@ -15,7 +15,8 @@ function useProLabore() {
     ...vm.sobras.map(x => 'O pró-labore de antes não zerou em ' + x.mes + ' (sobrou ' + x.valor + ')'),
     ...(vm.devedores.length ? ['Corrigir o saldo devedor do Pró-labore a pagar em ' + vm.devedores.join(', ')] : []),
   ];
-  useRequisitosDaEtapa({ pronto: !faltam.length, faltam });
+  // sem conta de pró-labore na empresa (nada no dinâmico, no Cadastro e no balancete; 01/12/2026): a Tarefa dispensa a etapa
+  useRequisitosDaEtapa({ pronto: !faltam.length, faltam, ...(vm.semConta ? { semProlabore: true } : {}) });
   return { vm, dev: s.dev };
 }
 

@@ -43,6 +43,11 @@ export function useRazaoDaFolha(conta: t.ContaDaFolha, chave: string, meses: rea
     /** o botão Vitor do razão (19/11/2026): a conta pelo dinâmico */
     robo: empresa ? { empresa, codigo: codigoDaEmpresa(empresa), conta: contaDoRobo.conta, informar: contaDoRobo.informar, meses } : null,
     temRazao: !!r, arquivo: r?.arquivo || '',
+    /**
+     * a empresa não tem a conta (01/12/2026, Vitor, no Pró-labore da 581: "Sim, dispensa"): com o dinâmico, o Cadastro e o
+     * balancete carregados, nenhuma conta do tipo (nem a informada, nem pelo dinâmico, nem pelo nome) e nenhum razão importado
+     */
+    semConta: !!empresa && !r && !!contabil.dinamico && contaDoRobo.carregado && !contaDoRobo.conta,
     /** o razão importado (o Honorários tira dele a conta de despesa das provisões de antes) */
     razao: r?.razao ?? null,
     importar, remover: () => { setRazao(null); if (!proprio && daImportacao) contabil.tirarRazao(daImportacao.conta); },
