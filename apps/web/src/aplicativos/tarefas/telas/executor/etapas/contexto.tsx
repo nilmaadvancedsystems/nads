@@ -31,6 +31,8 @@ export interface RequisitosDaEtapa {
   alvos?: (string | null)[];
   /** a Importação diz se algum banco fecha negativo (false: a Tarefa pula o Cheque especial) */
   precisaChequeEspecial?: boolean;
+  /** o Pró-labore diz que a empresa não tem a conta de pró-labore (true: a Tarefa dispensa a etapa; 01/12/2026) */
+  semProlabore?: boolean;
 }
 
 /** As abas da tela no cabeçalho (como as da Importação: Bancos, Balancete…) e o que fazer ao clicar numa. */
