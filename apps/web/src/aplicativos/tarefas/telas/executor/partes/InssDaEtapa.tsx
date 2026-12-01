@@ -111,7 +111,7 @@ export function InssDaEtapa({ inss, conferir, teste = [], folha, so, conferencia
                     <tr><th scope="row">Diferença</th>{inss.meses.map(m => <td key={m.mes} className={'num' + (m.mes === inss.mesAberto ? ' atual' : '') + (m.diferenca && !m.bate ? ' ext-neg' : '')}>{m.diferenca ? <ValorNaGrade texto={m.diferenca} /> : '—'}</td>)}</tr>
                     <tr><th scope="row">Baixa</th>{inss.meses.map(m => (
                       <td key={m.mes} className={m.mes === inss.mesAberto ? 'atual' : undefined}
-                        title={m.baixa === 'em-aberto' ? 'Provisão de ' + m.provisao + ' no razão sem guia e sem pagamento: falta a guia de ' + m.rotulo : m.baixa === 'falta' ? 'Guia paga em ' + m.pagaEm + ' sem a baixa no razão' : m.baixa === 'nao-pago' ? 'Marcada como não paga: sem baixa, o valor continua a recolher' : m.baixa === 'depois' ? 'Paga em ' + (m.pagaEm || '?') + ', depois do período' : m.pagaEm ? 'Paga em ' + m.pagaEm + (m.baixaComOutroValor ? '; a baixa no razão é de ' + m.baixaComOutroValor + ' (o saldo da conta, com a diferença da guia no mesmo lançamento)' : '') : undefined}>
+                        title={m.baixa === 'em-aberto' ? 'Provisão de ' + m.provisao + ' no razão sem o comprovante: falta a guia paga de ' + m.rotulo : m.baixa === 'falta' ? 'Guia paga em ' + m.pagaEm + ' sem a baixa no razão' : m.baixa === 'nao-pago' ? 'Marcada como não paga: sem baixa, o valor continua a recolher' : m.baixa === 'depois' ? 'Paga em ' + (m.pagaEm || '?') + ', depois do período' : m.pagaEm ? 'Paga em ' + m.pagaEm + (m.baixaComOutroValor ? '; a baixa no razão é de ' + m.baixaComOutroValor + ' (o saldo da conta, com a diferença da guia no mesmo lançamento)' : '') : undefined}>
                         {/* no Falta, passar o mouse mostra o "Não pago"; marcado, o Desfazer */}
                         {m.baixa === 'falta' || m.baixa === 'nao-pago' ? (
                           <button type="button" className={'btn btn-outline inss-baixa' + (m.baixa === 'falta' ? ' inss-baixa-falta' : '')} onClick={() => inss.alternarNaoPago(m.mes)}>
@@ -191,7 +191,7 @@ export function InssDaEtapa({ inss, conferir, teste = [], folha, so, conferencia
                   <div className="imp-faixa-corpo imp-mov-caixa">
                     <p>
                       <b>Fechamento em {inss.fechamento.fim}:</b> o razão está em {inss.fechamento.razao}; com os lançamentos sugeridos, fica em {inss.fechamento.ajustado}.
-                      O certo é {inss.fechamento.esperado} ({inss.temNaoPagas ? 'as guias não pagas e as pagas depois do período' : 'as guias pagas depois do período'}{inss.temEmAberto ? ', os meses em aberto' : ''} e o último mês, que vence depois).
+                      O certo é {inss.fechamento.esperado} ({inss.temNaoPagas ? 'as guias não pagas e as pagas depois do período' : 'as guias pagas depois do período'}{inss.temEmAberto ? ' e os meses em aberto, sem o comprovante' : ''}).
                     </p>
                     {inss.fechamento.antes
                       ? <p className="hint">Sobram {inss.fechamento.antes} que vêm de antes de {inss.fechamento.inicio}: importe o razão desde o mês anterior para achar.</p>

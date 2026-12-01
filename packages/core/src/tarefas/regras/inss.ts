@@ -205,10 +205,12 @@ export interface MesDoInss {
   /** diferenças de centavos entre os grupos (até R$ 0,05 cada) */
   arredondamento: number;
   /**
-   * provisão no razão sem guia e sem pagamento, num mês que não é o último do período (01/12/2026, Vitor, na 581: "o 08 que está
-   * em aberto"): falta a guia. O último mês não entra: a guia dele vence depois do período
+   * provisão no razão sem o comprovante (a guia paga) do mês (01/12/2026, Vitor, na 581: "o 08 que está em aberto"; "quando não tem
+   * o comprovante, pode colocar em aberto direto"): o último mês do período também
    */
   emAberto: boolean;
+  /** o razão tem o pagamento com o "ref" deste mês (sem o comprovante): não fica no saldo esperado */
+  pagoPeloRef: boolean;
 }
 
 export interface BaixaDoInss {
@@ -324,10 +326,9 @@ export function conferirInss(razaoDoArquivo: RazaoDaConta, guias: readonly GuiaD
         });
       }
     }
-    const ultimoMes = mes === meses[meses.length - 1];
     const pagoPeloRef = pagamentos.some(l => referenciaDoPagamento(l.historico) === mes);
-    const emAberto = !guia && !foraDoRazao && !ultimoMes && provisao > TOLERANCIA && !pagoPeloRef;
-    return { mes, foraDoRazao, guia, provisao, diferenca, grupos, naoProvisionadas, arredondamento, emAberto };
+    const emAberto = !guia && !foraDoRazao && provisao > TOLERANCIA;
+    return { mes, foraDoRazao, guia, provisao, diferenca, grupos, naoProvisionadas, arredondamento, emAberto, pagoPeloRef };
   });
 
   // as baixas: cada guia paga dentro do período (e dentro do que o razão alcança) tem que ter o pagamento no razão (o
@@ -377,9 +378,9 @@ export function conferirInss(razaoDoArquivo: RazaoDaConta, guias: readonly GuiaD
   });
   const pagamentosSemGuia = pagamentos.filter(l => !usados.has(l) && l.data >= primeiro && l.data <= ultimo);
 
-  // o que fica a recolher no fim: as guias pagas depois do período (ou não pagas) e os meses sem guia que ficam no saldo (o em
-  // aberto e o último mês, que vence depois), pela provisão do razão
-  const semGuiaNoSaldo = mesesConferidos.filter(m => !m.guia && !m.foraDoRazao && (m.emAberto || m.mes === meses[meses.length - 1]));
+  // o que fica a recolher no fim: as guias pagas depois do período (ou não pagas) e os meses em aberto (sem o comprovante), pela
+  // provisão do razão; o em aberto que o razão já baixou pelo "ref" não fica
+  const semGuiaNoSaldo = mesesConferidos.filter(m => m.emAberto && !m.pagoPeloRef);
   const saldoEsperado = centavos(guias.filter(g => g.competencia <= meses[meses.length - 1] && (!g.pagaEm || g.pagaEm > ultimo || naoPagas.includes(g.competencia))).reduce((s, g) => s + g.principal, 0)
     + semGuiaNoSaldo.reduce((s, m) => s + m.provisao, 0));
   // cada sugestão de provisão aumenta (ou diminui) o saldo credor; cada baixa diminui pelo principal da guia

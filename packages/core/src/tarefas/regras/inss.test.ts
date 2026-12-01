@@ -143,7 +143,7 @@ describe('as baixas com o mesmo valor em meses seguidos (01/12/2026, a 581)', ()
     expect(c.baixas.map(b => [b.guia.competencia, b.lancamento?.data])).toEqual([['2026-05', '2026-06-19'], ['2026-06', '2026-07-20'], ['2026-07', '2026-08-20']]);
     expect(c.sugestoes.some(s => s.tipo === 'baixa')).toBe(false);
   });
-  it('o 08 (provisão sem guia nem pagamento) é o em aberto; o 09, o último do período, não', () => {
-    expect(c.meses.map(m => [m.mes, m.emAberto])).toEqual([['2026-05', false], ['2026-06', false], ['2026-07', false], ['2026-08', true], ['2026-09', false]]);
+  it('sem o comprovante, o mês fica em aberto direto: o 08 e o 09, o último do período', () => {
+    expect(c.meses.map(m => [m.mes, m.emAberto])).toEqual([['2026-05', false], ['2026-06', false], ['2026-07', false], ['2026-08', true], ['2026-09', true]]);
   });
 });
