@@ -2547,4 +2547,35 @@ html[data-visual="cristal"]{
     .cli-app .cli-aba-baixo-conta{box-shadow:none;}
     .cli-app .cli-main{padding-bottom:calc(108px + env(safe-area-inset-bottom));}
   }
+  /* ─── a mesma família de controles (01/12/2026: "pode mexer na ui pra ficar mais condizente") ───
+     As três "abas" da Área (as segmentadas do RH e do Faturamento, as fichas Ativos/Inativos e as sublinhadas das
+     Solicitações) viram o controle segmentado da Apple: a cápsula com o item escolhido numa pílula neutra levantada (sem o
+     realce vermelho); os botões, a busca e o "Nova solicitação" em cápsula, como os controles do iPhone. */
+  .cli-app :is(.cli-fat-abas,.cli-sol-filtros,.cli-sc-filtros){gap:2px;padding:3px;border:1px solid var(--vidro-linha);border-radius:999px;
+    background:light-dark(rgba(31,35,40,.05), rgba(255,255,255,.05));}
+  .cli-app .cli-sol-filtros{align-self:flex-start;margin:4px 4px 10px;width:max-content;max-width:calc(100% - 8px);}
+  .cli-app .cli-sc-filtros{margin:10px 10px 4px;width:max-content;max-width:calc(100% - 20px);}
+  .cli-app .cli-reg-equipe-topo .cli-sol-filtros{margin:0;}
+  .cli-app :is(.cli-fat-aba,.cli-sol-filtro,.cli-sc-filtro){height:30px;padding:0 14px;border-radius:999px;font-size:13px;font-weight:500;color:var(--ink-muted);}
+  .cli-app :is(.cli-fat-aba,.cli-sol-filtro,.cli-sc-filtro):hover:not(.ativa):not(.ativo){background:light-dark(rgba(31,35,40,.05), rgba(255,255,255,.06));color:var(--ink);}
+  .cli-app :is(.cli-fat-aba.ativa,.cli-sol-filtro.ativo,.cli-sc-filtro.ativo){color:var(--ink);font-weight:600;background:light-dark(#fff, rgba(255,255,255,.12));
+    box-shadow:0 1px 2px light-dark(rgba(31,35,40,.14), rgba(0,0,0,.45)), inset 0 1px 0 light-dark(rgba(255,255,255,.9), rgba(255,255,255,.10));}
+  .cli-app .cli-fat-aba.ativa svg{color:var(--ink);}
+  .cli-app .cli-sc-filtro.ativo::after{display:none;}
+  .cli-app .cli-sol-filtro.ativo b{background:light-dark(rgba(31,35,40,.10), rgba(255,255,255,.16));color:var(--ink);}
+  /* botões e busca em cápsula */
+  .cli-app :is(.btn,.cli-busca-topo){border-radius:999px;}
+  .cli-app .cli-topo :is(.icon-btn,.cli-sino){border-radius:999px;}
+  /* os cartões da Área, os cantos da mesma família das janelas */
+  .cli-app .card{border-radius:16px;}
+  @media (max-width:560px){.cli-app .cli-fat-abas{width:auto;}}
+  /* o segmentado das Solicitações cabe no painel estreito */
+  .cli-app .cli-sc-filtro{padding:0 10px;font-size:12.5px;}
+  /* a luz ambiente por trás do vidro (como os fundos da Apple): um brilho leve da cor do nads em cima, à esquerda, e um tom
+     frio embaixo, à direita; parado ao rolar. Dá cor ao que a barra lateral e a de cima desfocam. Sem ele no OLED. */
+  .cli-app.cli-raiz{background:
+    radial-gradient(1100px 700px at 0% -10%, light-dark(color-mix(in srgb, var(--accent) 9%, transparent), color-mix(in srgb, var(--accent) 13%, transparent)), transparent 70%),
+    radial-gradient(900px 700px at 105% 110%, light-dark(rgba(90,130,230,.08), rgba(90,130,230,.10)), transparent 70%),
+    var(--bg);background-attachment:fixed;}
+  &[data-oled] .cli-app.cli-raiz{background:#000;}
 }
