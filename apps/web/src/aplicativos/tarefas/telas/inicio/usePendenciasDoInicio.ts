@@ -1,8 +1,8 @@
 // ViewModel das pendências das certidões no Painel do Início (01/12/2026, o dono: "quero que apareça na tela da pessoa
 // responsável pela empresa"). O robô das certidões grava, no resumo da empresa, o que o órgão respondeu quando a certidão não
 // sai por pendência (débito na prefeitura, impedimento no FGTS, pendência na SEF-MG). Aqui: cada pessoa vê as das empresas em
-// que é a responsável do Fiscal no Cadastro, e só elas (o dono: "até eu que não tenho nenhuma aparece"). Só as empresas sem
-// responsável no Fiscal aparecem também para o admin, para a pendência não se perder.
+// que é a responsável do Fiscal no Cadastro, e só elas, sem exceção para o admin (o dono: "até eu que não tenho nenhuma
+// aparece"; "tira a exceção"). A empresa sem responsável no Fiscal não aparece para ninguém até alguém escolher no Cadastro.
 import { tarefas } from '@nads/core';
 import { useRepo, useSieg } from '../../dados/repo';
 import { useEmpresasDaPessoa } from '../empresas/andamento';
@@ -34,14 +34,15 @@ export function usePendenciasDoInicio(): { carregado: boolean; titulo: string; l
       const emp = { nome: porCodigo.get(p.codigo) || p.empresa, codigo: p.codigo };
       return { p, emp, minha: daPessoa.minha(emp, 'fiscal'), responsavel: daPessoa.responsavel(emp, 'fiscal') };
     })
-    .filter(x => x.minha || (daPessoa.podeVerTodas && !x.responsavel))
-    .map(({ p, emp, minha }): LinhaDaPendencia => ({
+    // só as da própria pessoa, sem exceção para o admin (o dono, 01/12/2026: "tira a exceção")
+    .filter(x => x.minha)
+    .map(({ p, emp }): LinhaDaPendencia => ({
       chave: p.codigo + '|' + p.orgao,
       empresa: p.codigo + ' ' + (emp.nome || 'Empresa ' + p.codigo),
       rotulo: tarefas.certidoes.ROTULO_DA_PENDENCIA[p.orgao],
       texto: p.texto,
       quando: diaEMes(p.em),
-      responsavel: minha ? '' : 'sem responsável no Fiscal',
+      responsavel: '',
     }));
   return {
     carregado: carregado && daPessoa.carregada,

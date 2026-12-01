@@ -684,7 +684,7 @@ function iniciarCertidoes(db, log) {
           const equipe = (await db.collection('usuarios').get()).docs.map(d => Object.assign({ uid: d.id }, d.data()));
           const uid = uidDoResponsavelFiscal(cad && !cad.empty ? cad.docs[0].data() : null, equipe, P.chaveDoNome);
           if (uid) await envio.enviarPara([uid], titulo, corpo, tag, LINK_CENTRAL);
-          else { log('Certidões: a empresa', p.codigo, 'não tem responsável fiscal no Cadastro; o aviso vai para o admin'); await envio.enviar('admin', '', titulo, corpo, tag, LINK_CENTRAL); }
+          else log('Certidões: a empresa', p.codigo, 'não tem responsável fiscal no Cadastro; sem aviso no celular (a pendência fica no resumo)');
         },
       });
     } catch (err) {
