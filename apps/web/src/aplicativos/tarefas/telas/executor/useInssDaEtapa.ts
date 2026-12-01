@@ -147,7 +147,8 @@ export function useInssDaEtapa(chave: string, meses: readonly string[], balancet
         totalDaGuia: m.guia?.documento != null ? reais(m.guia.documento) : '',
         diferenca: m.foraDoRazao || !m.guia ? '' : reais(m.diferenca), bate: Math.abs(m.diferenca) < 0.01,
         // a guia do mês: baixada, sem a baixa, paga depois do período, ou o PDF não trouxe
-        baixa: !m.guia ? 'sem-guia' as const : naoPagas.includes(m.mes) ? 'nao-pago' as const : baixa ? (baixa.lancamento ? 'ok' as const : 'falta' as const) : m.guia.pagaEm > ultimoDia || !m.guia.pagaEm ? 'depois' as const : 'fora' as const,
+        // sem guia: o mês com a provisão no razão e nenhum pagamento é o em aberto (falta a guia; 01/12/2026, a 581 em 08/2026)
+        baixa: !m.guia ? (m.emAberto ? 'em-aberto' as const : 'sem-guia' as const) : naoPagas.includes(m.mes) ? 'nao-pago' as const : baixa ? (baixa.lancamento ? 'ok' as const : 'falta' as const) : m.guia.pagaEm > ultimoDia || !m.guia.pagaEm ? 'depois' as const : 'fora' as const,
         pagaEm: m.guia ? dataBR(m.guia.pagaEm) : '',
         // a baixa achada pelo "ref" ou pela data, com outro valor (o lançamento com várias contrapartidas; 26/10/2026)
         baixaComOutroValor: baixa?.lancamento && baixa.outroValor ? reais(-baixa.lancamento.valor) : '',
@@ -160,6 +161,8 @@ export function useInssDaEtapa(chave: string, meses: readonly string[], balancet
     /** marca a guia do mês como não paga, ou desfaz */
     alternarNaoPago: (m: string) => setNaoPagas(x => (x.includes(m) ? x.filter(y => y !== m) : [...x, m])),
     temNaoPagas: naoPagas.some(m => meses.includes(m)),
+    /** algum mês com a provisão e sem guia nem pagamento (01/12/2026) */
+    temEmAberto: !!c?.meses.some(m => m.emAberto),
     mostrando: mesAberto ? t.rotuloCompetencia(mesAberto) : t.rotuloDoPeriodo([...meses]),
     /** os lançamentos sugeridos (o período todo ou o mês aberto) */
     sugestoes: sugestoes.map((s, i) => {

@@ -110,14 +110,40 @@ describe('a conferência do INSS (razão × guias)', () => {
   });
 
   it('o fechamento: o saldo no fim do período, com as sugestões, contra a guia de março (paga depois)', () => {
-    // a provisão de 02/2026 (100,00) não tem guia de fevereiro no PDF: sobra como diferença
-    expect([c.saldoDoRazao, c.saldoEsperado, c.saldoAjustado, c.antesDoPeriodo]).toEqual([5034.25, 2047.03, 2147.03, -100]);
+    // a provisão de 02/2026 (100,00) não tem guia de fevereiro no PDF nem pagamento: o mês fica em aberto e entra no que
+    // continua a recolher (01/12/2026; antes sobrava como diferença sem explicação)
+    expect(c.meses[1].emAberto).toBe(true);
+    expect([c.saldoDoRazao, c.saldoEsperado, c.saldoAjustado, c.antesDoPeriodo]).toEqual([5034.25, 2147.03, 2147.03, 0]);
   });
 
   it('a guia marcada como não paga não pede baixa e continua a recolher no fechamento (10/11/2026)', () => {
     const n = conferirInss(RAZAO, guiasDasLinhas(PAGINAS), ['2026-01', '2026-02', '2026-03'], undefined, ['2026-01']);
     expect(n.baixas).toEqual([]);
     expect(n.sugestoes.some(s => s.tipo === 'baixa')).toBe(false);
-    expect([n.saldoEsperado, n.saldoAjustado, n.antesDoPeriodo]).toEqual([5031.5, 5131.5, -100]);
+    expect([n.saldoEsperado, n.saldoAjustado, n.antesDoPeriodo]).toEqual([5131.5, 5131.5, 0]);
+  });
+});
+
+describe('as baixas com o mesmo valor em meses seguidos (01/12/2026, a 581)', () => {
+  const l = (data: string, valor: number, historico: string) => ({ data, valor, saldo: 0, contrapartida: '10507', nomeContrapartida: '', codigoHistorico: '', historico });
+  const prov = (mes: string, v: number) => l(mes + '-28', v, 'Pelo valor de INSS descontado em folha a recolher <' + mes.slice(5) + '/' + mes.slice(0, 4) + '> FULANO');
+  const razao = {
+    lancamentos: [
+      prov('2026-05', 379.54), l('2026-06-19', -379.54, 'Pagamento de INSS ref 05/2026 conforme DARF.'),
+      prov('2026-06', 404.8), l('2026-07-20', -404.8, 'Pagamento de INSS ref QR-CODE RECEITA FEDERAL'),
+      prov('2026-07', 379.54), l('2026-08-20', -379.54, 'Pagamento de INSS ref 07/2026 conforme DARF.'),
+      prov('2026-08', 379.54), prov('2026-09', 300),
+    ],
+    saldoInicial: 0, saldoFinal: 0, inicio: '2026-05-28', fim: '2026-09-28',
+  };
+  const guia = (competencia: string, valor: number, pagaEm: string) => ({ competencia, numero: competencia, pagaEm, vencimento: pagaEm, itens: [], principal: valor, total: valor, banco: '' });
+  const c = conferirInss(razao, [guia('2026-05', 379.54, '2026-06-19'), guia('2026-06', 379.54, '2026-07-20'), guia('2026-07', 379.54, '2026-08-20')],
+    ['2026-05', '2026-06', '2026-07', '2026-08', '2026-09']);
+  it('a guia de 06 fica com a baixa de 20/07 (outro valor), e a de 07 com o "ref 07/2026" de 20/08', () => {
+    expect(c.baixas.map(b => [b.guia.competencia, b.lancamento?.data])).toEqual([['2026-05', '2026-06-19'], ['2026-06', '2026-07-20'], ['2026-07', '2026-08-20']]);
+    expect(c.sugestoes.some(s => s.tipo === 'baixa')).toBe(false);
+  });
+  it('o 08 (provisão sem guia nem pagamento) é o em aberto; o 09, o último do período, não', () => {
+    expect(c.meses.map(m => [m.mes, m.emAberto])).toEqual([['2026-05', false], ['2026-06', false], ['2026-07', false], ['2026-08', true], ['2026-09', false]]);
   });
 });

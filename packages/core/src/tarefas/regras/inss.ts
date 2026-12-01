@@ -159,9 +159,18 @@ export function competenciaDoLancamento(l: Pick<LancamentoDoRazao, 'historico' |
   return m ? m[2] + '-' + m[1] : l.data.slice(0, 7);
 }
 
+/**
+ * A dedução da provisão no próprio mês, não o pagamento (01/12/2026, a 581: "Pelo valor de salário família a deduzir no valor do
+ * INSS a recolher"): o salário-família (e o salário-maternidade) abatem o INSS da guia; contavam como pagamento e a provisão do
+ * mês ficava bruta (a diferença de −67,54 em todo mês, com a guia batendo com o líquido).
+ */
+function ehDeducao(l: Pick<LancamentoDoRazao, 'valor' | 'historico'>): boolean {
+  return l.valor < 0 && /sal[aá]rio[- ]?(fam[ií]lia|maternidade)|\ba deduzir\b/i.test(l.historico);
+}
+
 /** Débito com cara de pagamento da guia ("Pagamento de INSS ref 02/2026 conforme DARF."). */
 function ehPagamento(l: LancamentoDoRazao): boolean {
-  return l.valor < 0 && (/pag|darf|recolhiment|guia|quita/i.test(l.historico) || !grupoDoHistorico(l.historico));
+  return l.valor < 0 && !ehDeducao(l) && (/pag|darf|recolhiment|guia|quita/i.test(l.historico) || !grupoDoHistorico(l.historico));
 }
 
 // ─── A conferência ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -195,6 +204,11 @@ export interface MesDoInss {
   naoProvisionadas: { grupo: GrupoDoInss; nome: string; itens: ItemDaGuia[]; valor: number }[];
   /** diferenças de centavos entre os grupos (até R$ 0,05 cada) */
   arredondamento: number;
+  /**
+   * provisão no razão sem guia e sem pagamento, num mês que não é o último do período (01/12/2026, Vitor, na 581: "o 08 que está
+   * em aberto"): falta a guia. O último mês não entra: a guia dele vence depois do período
+   */
+  emAberto: boolean;
 }
 
 export interface BaixaDoInss {
@@ -212,6 +226,8 @@ export function referenciaDoPagamento(historico: string): string | null {
 
 /** até quantos dias da arrecadação o pagamento sem o mesmo valor e sem o "ref" ainda é a baixa da guia */
 const DIAS_DA_BAIXA = 5;
+/** o pagamento do mesmo valor da guia (sem o "ref") vale até um pouco mais longe: o banco pode compensar dias depois */
+const DIAS_DO_MESMO_VALOR = 15;
 
 export interface ConferenciaDoInss {
   meses: MesDoInss[];
@@ -308,7 +324,10 @@ export function conferirInss(razaoDoArquivo: RazaoDaConta, guias: readonly GuiaD
         });
       }
     }
-    return { mes, foraDoRazao, guia, provisao, diferenca, grupos, naoProvisionadas, arredondamento };
+    const ultimoMes = mes === meses[meses.length - 1];
+    const pagoPeloRef = pagamentos.some(l => referenciaDoPagamento(l.historico) === mes);
+    const emAberto = !guia && !foraDoRazao && !ultimoMes && provisao > TOLERANCIA && !pagoPeloRef;
+    return { mes, foraDoRazao, guia, provisao, diferenca, grupos, naoProvisionadas, arredondamento, emAberto };
   });
 
   // as baixas: cada guia paga dentro do período (e dentro do que o razão alcança) tem que ter o pagamento no razão (o
@@ -323,15 +342,23 @@ export function conferirInss(razaoDoArquivo: RazaoDaConta, guias: readonly GuiaD
   const dias = (l: LancamentoDoRazao, guia: GuiaDoInss) => Math.abs(Date.parse(l.data) - Date.parse(guia.pagaEm)) / 86400000;
   const doMesmoValor = (l: LancamentoDoRazao, guia: GuiaDoInss) => Math.abs(centavos(-l.valor - guia.total)) <= 0.02 || Math.abs(centavos(-l.valor - guia.principal)) <= 0.02;
   const achados = new Map<GuiaDoInss, LancamentoDoRazao>();
+  // a ordem (01/12/2026, a 581: as guias de 05, 06 e 07 tinham o mesmo valor, e a de 06 pegava o "ref 07/2026" de 20/08, um mês
+  // depois, deixando a de 07 em "Falta"): 1º o pagamento com o "ref" da guia; 2º o mesmo valor perto da data; 3º o mais perto da
+  // data. O pagamento com o "ref" de uma competência nunca baixa a guia de outra
+  const daRef = (x: LancamentoDoRazao) => referenciaDoPagamento(x.historico);
+  const livresPara = (guia: GuiaDoInss) => pagamentos.filter(x => !usados.has(x) && (!daRef(x) || daRef(x) === guia.competencia));
   for (const guia of pagas) {
-    const l = pagamentos.filter(x => !usados.has(x) && doMesmoValor(x, guia)).sort((a, b) => dias(a, guia) - dias(b, guia))[0];
+    const l = pagamentos.find(x => !usados.has(x) && daRef(x) === guia.competencia);
     if (l) { usados.add(l); achados.set(guia, l); }
   }
   for (const guia of pagas) {
     if (achados.has(guia)) continue;
-    const livres = pagamentos.filter(x => !usados.has(x));
-    const l = livres.find(x => referenciaDoPagamento(x.historico) === guia.competencia)
-      || livres.filter(x => !referenciaDoPagamento(x.historico) && dias(x, guia) <= DIAS_DA_BAIXA).sort((a, b) => dias(a, guia) - dias(b, guia))[0];
+    const l = livresPara(guia).filter(x => doMesmoValor(x, guia) && dias(x, guia) <= DIAS_DO_MESMO_VALOR).sort((a, b) => dias(a, guia) - dias(b, guia))[0];
+    if (l) { usados.add(l); achados.set(guia, l); }
+  }
+  for (const guia of pagas) {
+    if (achados.has(guia)) continue;
+    const l = livresPara(guia).filter(x => dias(x, guia) <= DIAS_DA_BAIXA).sort((a, b) => dias(a, guia) - dias(b, guia))[0];
     if (l) { usados.add(l); achados.set(guia, l); }
   }
   // o principal de cada baixa sugerida (duas guias da mesma competência: cada uma abate o dela)
@@ -350,7 +377,11 @@ export function conferirInss(razaoDoArquivo: RazaoDaConta, guias: readonly GuiaD
   });
   const pagamentosSemGuia = pagamentos.filter(l => !usados.has(l) && l.data >= primeiro && l.data <= ultimo);
 
-  const saldoEsperado = centavos(guias.filter(g => g.competencia <= meses[meses.length - 1] && (!g.pagaEm || g.pagaEm > ultimo || naoPagas.includes(g.competencia))).reduce((s, g) => s + g.principal, 0));
+  // o que fica a recolher no fim: as guias pagas depois do período (ou não pagas) e os meses sem guia que ficam no saldo (o em
+  // aberto e o último mês, que vence depois), pela provisão do razão
+  const semGuiaNoSaldo = mesesConferidos.filter(m => !m.guia && !m.foraDoRazao && (m.emAberto || m.mes === meses[meses.length - 1]));
+  const saldoEsperado = centavos(guias.filter(g => g.competencia <= meses[meses.length - 1] && (!g.pagaEm || g.pagaEm > ultimo || naoPagas.includes(g.competencia))).reduce((s, g) => s + g.principal, 0)
+    + semGuiaNoSaldo.reduce((s, m) => s + m.provisao, 0));
   // cada sugestão de provisão aumenta (ou diminui) o saldo credor; cada baixa diminui pelo principal da guia
   const ajuste = sugestoes.reduce((s, x) => {
     if (x.tipo === 'baixa') return s - (principalDaBaixa.get(x) ?? x.valor);
