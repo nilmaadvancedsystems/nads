@@ -415,7 +415,7 @@ const CHAVES_DO_WHATSAPP = [
 	{
 		chave: "documentosDp",
 		rotulo: "Documentos do DP",
-		explica: "Depois do e-mail dos documentos do DP (DP › Envios e o Lote), o robô manda os PDFs pelo WhatsApp do cadastro (\"Aqui estão os seus documentos do DP\"). Cada arquivo conta no limite do chip (30 por hora, 150 por dia): passou, o envio espera na fila e sai depois. Sem WhatsApp no cadastro, fica só o e-mail."
+		explica: "Os clientes com Entrega = WhatsApp nas Configurações do DP recebem os PDFs do DP (Envios e o Lote) pelo WhatsApp do cadastro, no lugar do e-mail. Cada arquivo conta no limite do chip (30 por hora, 150 por dia): passou, o envio espera na fila e sai depois. Os outros clientes seguem por e-mail."
 	},
 	{
 		chave: "cobranca",
@@ -2000,7 +2000,7 @@ const CURTO_DA_CHAVE = {
 	equipe: "O pedido de ajuda vai para a equipe (Respostas)",
 	tarefaDaEquipe: "Vira tarefa no Início e aviso no celular",
 	cobranca: "Cobra o que falta, com um clique em Conversas",
-	documentosDp: "Os PDFs do DP pelo WhatsApp, depois do e-mail",
+	documentosDp: "Os PDFs do DP para quem tem Entrega = WhatsApp",
 	avaliacao: "Pede nota de 1 a 5 ao concluir a tarefa",
 	guias: "Aviso das guias do lote do Fiscal",
 	boletos: "Boleto de honorários em PDF",

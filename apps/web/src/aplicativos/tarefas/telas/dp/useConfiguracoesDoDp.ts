@@ -8,7 +8,7 @@ import { useSearchParams } from 'react-router';
 import { competenciasDaTela, competenciasDoDp, guardarCompetenciaDoDp } from '../../casca/navegacao';
 import { useRetorno } from '@nads/ui';
 import { useOperador } from '../../casca/operador';
-import { useCategoriasDp } from '../../dados/repo';
+import { useCategoriasDp, useEnviosDp } from '../../dados/repo';
 import { useClientesDoDp } from './useClientesDoDp';
 import { useDocumentosDoDp } from './useDocumentosDoDp';
 import { documentoFormatado } from '../financeiro/formatosDaNota';
@@ -35,6 +35,10 @@ export function useConfiguracoesDoDp() {
   const categorias = repoCategorias.lista().lista;
   const admin = !!useOperador().operador?.admin;
   const { modal, toast } = useRetorno();
+  // os documentos do DP também pelo WhatsApp (30/11/2026; "dp tem configuracao": saiu do topo de Envios): a chave
+  // documentosDp de config/whatsapp, que só o admin muda
+  const envios = useEnviosDp();
+  const whatsapp = envios.whatsappDoDp();
   const [categoriasAbertas, setCategoriasAbertas] = useState(false);
   const [nova, setNova] = useState<{ nome: string; rotulo: string; parte: empresas.ParteDaCategoriaDp; erro: string }>({ nome: '', rotulo: '', parte: 'guias', erro: '' });
   // o CNPJ/CPF de cada cliente, só os dígitos: o do Cadastro do nads ou, sem ele, o do Entregas (useDocumentosDoDp)
@@ -66,6 +70,15 @@ export function useConfiguracoesDoDp() {
   const cliente = aberto != null ? dp.clientes.find(c => c.codigo === aberto) || null : null;
   const obrigacoes = [...empresas.OBRIGACOES_DP.map(o => ({ id: o.id as string, nome: o.nome, rotulo: o.rotulo })), ...categorias];
   return {
+    whatsapp: {
+      carregado: whatsapp.carregado, ligado: whatsapp.ligado, podeMudar: admin,
+      alternar: () => {
+        const v = !whatsapp.ligado;
+        envios.ligarWhatsappDoDp(v).then(
+          () => toast(v ? 'Ligado: quem tem Entrega = WhatsApp recebe os PDFs pelo WhatsApp.' : 'Desligado: o DP só manda por e-mail.'),
+          e => toast('Não consegui mudar: ' + (e instanceof Error ? e.message : String(e))));
+      },
+    },
     carregando: !dp.carregado,
     linhas,
     total: dp.clientes.length,

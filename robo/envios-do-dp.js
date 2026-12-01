@@ -246,25 +246,22 @@ async function atenderEnvioDp(p, ctx) {
     const econtadorSaida = await naFila(empresa);
     if (!econtadorSaida) throw new Error('nenhum PDF para a pasta do eContador (o UpDocs só lê PDF)');
     ctx.log('DP: documentos de', comp, 'de', codigo, empresa, 'na fila da pasta do eContador (' + vao.length + ' arquivo(s), sem e-mail)');
-    const whatsapp = await avisarDpPeloWhatsapp(db, { codigo, competencia: comp, empresa, clienteId: idDoAtivo(ativos, codigo), arquivos: vao.map(a => ({ id: a.i, nome: a.n })), criadoPor: p.criadoPor, criadoPorUid: p.criadoPorUid });
     return {
       status: 'enviado', via: 'econtador', enviadoEm: new Date().toISOString(), gmailId: '', para: [], assunto: '', econtadorSaida,
-      enviados: vao.map(a => a.n), resumo: vao.length + ' arquivo(s) para a pasta do eContador' + (whatsapp.pedidos ? ' e ' + whatsapp.pedidos.length + ' PDF(s) na fila do WhatsApp' : ''), whatsapp,
+      enviados: vao.map(a => a.n), resumo: vao.length + ' arquivo(s) para a pasta do eContador',
     };
   }
-  // sem e-mail no cadastro (30/11/2026, "Só pelo WhatsApp"): com a chave documentosDp ligada, os PDFs vão só pelo WhatsApp
-  const semEmail = await destinatarios(db, codigo, ativos).then(() => false, err => {
-    if (/não tem e-mail/.test(err.message) && require('./whatsapp').chavesDoWhatsapp().documentosDp) return true;
-    throw err;
-  });
+  // a Entrega do DP = WhatsApp (30/11/2026, o dono: "apenas os que estao marcados nas configuracoes na entrega como
+  // whatsapp recebe via whatsapp"): com a chave documentosDp ligada, os PDFs vão só pelo WhatsApp, no lugar do e-mail
+  const semEmail = require('./whatsapp').chavesDoWhatsapp().documentosDp && /whats/i.test(await EC.entregaDoDp(db, codigo, comp));
   if (semEmail) {
     const empresa = EC.nomeDoAtivo(ativos, codigo) || String(p.empresa || '');
     const whatsapp = await avisarDpPeloWhatsapp(db, { codigo, competencia: comp, empresa, clienteId: idDoAtivo(ativos, codigo), arquivos: vao.map(a => ({ id: a.i, nome: a.n })), criadoPor: p.criadoPor, criadoPorUid: p.criadoPorUid, semEmail: true });
-    if (!whatsapp.pedidos) throw new Error('o cliente não tem e-mail no cadastro e não foi pelo WhatsApp: ' + (whatsapp.semEnvio || whatsapp.erro || 'sem motivo'));
-    ctx.log('DP: documentos de', comp, 'de', codigo, empresa, 'só pelo WhatsApp (sem e-mail no cadastro; ' + whatsapp.pedidos.length + ' PDF(s) na fila)');
+    if (!whatsapp.pedidos) throw new Error('a Entrega é WhatsApp e não foi pelo WhatsApp: ' + (whatsapp.semEnvio || whatsapp.erro || 'sem motivo'));
+    ctx.log('DP: documentos de', comp, 'de', codigo, empresa, 'pelo WhatsApp (a Entrega; ' + whatsapp.pedidos.length + ' PDF(s) na fila)');
     return {
       status: 'enviado', via: 'whatsapp', enviadoEm: new Date().toISOString(), gmailId: '', para: [], assunto: '', whatsapp,
-      enviados: vao.filter(a => /\.pdf$/i.test(a.n)).map(a => a.n), resumo: whatsapp.pedidos.length + ' PDF(s) só pelo WhatsApp (sem e-mail no cadastro)',
+      enviados: vao.filter(a => /\.pdf$/i.test(a.n)).map(a => a.n), resumo: whatsapp.pedidos.length + ' PDF(s) pelo WhatsApp (a Entrega do cliente)',
     };
   }
   const total = vao.reduce((s, a) => s + (a.s || 0), 0);
@@ -283,12 +280,10 @@ async function atenderEnvioDp(p, ctx) {
   ctx.log('DP: documentos de', comp, 'enviados a', codigo, nome, '(' + anexos.length + ' arquivo(s), para ' + para.join(', ') + ')');
   // o e-mail já foi: a fila da pasta do eContador não vira erro do envio
   const econtadorSaida = ec.pasta ? await naFila(nome).catch(err => { ctx.log('DP: a fila do eContador de', codigo, 'deu erro:', err.message); return ''; }) : '';
-  // o aviso pelo WhatsApp (30/11/2026, chave documentosDp): depois do e-mail, nunca no lugar dele
-  const whatsapp = await avisarDpPeloWhatsapp(db, { codigo, competencia: comp, empresa: nome, clienteId: idDoAtivo(ativos, codigo), arquivos: vao.map(a => ({ id: a.i, nome: a.n })), criadoPor: p.criadoPor, criadoPorUid: p.criadoPorUid });
   return {
     status: 'enviado', enviadoEm: new Date().toISOString(), gmailId, para, assunto,
-    enviados: anexos.map(a => a.nome), resumo: anexos.length + ' arquivo(s) para ' + para.join(', ') + (econtadorSaida ? ' e a pasta do eContador' : '') + (whatsapp.pedidos ? ' e ' + whatsapp.pedidos.length + ' PDF(s) na fila do WhatsApp' : ''),
-    ...(econtadorSaida ? { econtadorSaida } : {}), whatsapp,
+    enviados: anexos.map(a => a.nome), resumo: anexos.length + ' arquivo(s) para ' + para.join(', ') + (econtadorSaida ? ' e a pasta do eContador' : ''),
+    ...(econtadorSaida ? { econtadorSaida } : {}),
   };
 }
 

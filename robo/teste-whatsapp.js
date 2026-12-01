@@ -818,6 +818,14 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('e as legendas do 2º PDF também', [legendas.length, new Set(legendas).size], [40, 40]);
   }
 
+  // ---------- 6v. a Entrega do DP decide quem recebe pelo WhatsApp (30/11/2026) ----------
+  {
+    const EC = require('./econtador');
+    const { db } = cenario({});
+    db._docs.set('cadastro/kw', { codigo: 777, dp: { entrega: 'E-mail', porCompetencia: { '2026-10': { entrega: 'WhatsApp' } } } });
+    igual('a Entrega vale da competência em diante', [await EC.entregaDoDp(db, '777', '2026-09'), await EC.entregaDoDp(db, '777', '2026-11')], ['E-mail', 'WhatsApp']);
+  }
+
   // ---------- 7. o freio ----------
   {
     const { db } = cenario({ guias: true });

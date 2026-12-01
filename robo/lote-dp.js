@@ -240,13 +240,14 @@ async function dispararLote(db, ref, lote, deps) {
       if (ec.semEmail) {
         nome = EC.nomeDoAtivo(ativos, codigo);
         if (!nome) throw new Error('o cliente ' + codigo + ' não está no cadastro (ou está inativo)');
+      } else if (require('./whatsapp').chavesDoWhatsapp().documentosDp && /whats/i.test(await EC.entregaDoDp(db, codigo, competencia))) {
+        // a Entrega do DP = WhatsApp (30/11/2026): os PDFs vão só pelo WhatsApp, no lugar do e-mail
+        soWhatsapp = true;
+        nome = EC.nomeDoAtivo(ativos, codigo) || '';
       } else {
-        // sem e-mail no cadastro (30/11/2026, "Só pelo WhatsApp"): com a chave documentosDp, os PDFs vão só pelo WhatsApp
-        const d = await dp.destinatarios(db, codigo, ativos).catch(err => {
-          if (/não tem e-mail/.test(err.message) && require('./whatsapp').chavesDoWhatsapp().documentosDp) return null;
-          throw err;
-        });
-        if (d) { para = d.para; nome = String(d.cliente.nome || '').trim(); } else { soWhatsapp = true; nome = EC.nomeDoAtivo(ativos, codigo) || ''; }
+        const d = await dp.destinatarios(db, codigo, ativos);
+        para = d.para;
+        nome = String(d.cliente.nome || '').trim();
       }
       const anexos = [];
       for (const i of itens) anexos.push({ nome: i.vai.nome, mime: dp.mimeDe(i.vai.nome), buffer: await bufferDoArquivo(i.ref, i), tipo: i.vai.tipo, tributo: i.vai.tributo, pasta: (i.vai.destino || []).join('/'), valor: i.vai.valor, vencimento: ((i.leitura || {}).vencimento) || '' });
@@ -278,11 +279,11 @@ async function dispararLote(db, ref, lote, deps) {
       }
       Object.assign(resultado, { status: 'enviado', para, enviadoEm: agora, salvos });
       if (ec.semEmail) resultado.via = 'econtador';
-      // os PDFs pelo WhatsApp (30/11/2026, chave documentosDp): depois do e-mail, os que foram salvos no Drive; nunca derruba
-      resultado.whatsapp = await dp.avisarDpPeloWhatsapp(db, { codigo, competencia, empresa: nome, clienteId: dp.idDoAtivo(ativos, codigo), arquivos: salvos.filter(x => x.id).map(x => ({ id: x.id, nome: x.nome })), criadoPor: lote.disparadoPor, criadoPorUid: lote.disparadoPorUid, origem: 'lote-dp', semEmail: soWhatsapp });
+      // a Entrega = WhatsApp (30/11/2026): os PDFs (os que foram salvos no Drive) pela fila do WhatsApp, no lugar do e-mail
       if (soWhatsapp) {
         resultado.via = 'whatsapp';
-        if (!resultado.whatsapp.pedidos) Object.assign(resultado, { status: 'erro', erro: 'sem e-mail no cadastro e não foi pelo WhatsApp: ' + (resultado.whatsapp.semEnvio || resultado.whatsapp.erro || 'sem motivo') });
+        resultado.whatsapp = await dp.avisarDpPeloWhatsapp(db, { codigo, competencia, empresa: nome, clienteId: dp.idDoAtivo(ativos, codigo), arquivos: salvos.filter(x => x.id).map(x => ({ id: x.id, nome: x.nome })), criadoPor: lote.disparadoPor, criadoPorUid: lote.disparadoPorUid, origem: 'lote-dp', semEmail: true });
+        if (!resultado.whatsapp.pedidos) Object.assign(resultado, { status: 'erro', erro: 'a Entrega é WhatsApp e não foi pelo WhatsApp: ' + (resultado.whatsapp.semEnvio || resultado.whatsapp.erro || 'sem motivo') });
       }
       if (ec.pasta) {
         const arquivos = salvos.map((s, k) => ({ driveId: s.id || '', nome: s.nome, tipo: itens[k].vai.tipo, tributo: itens[k].vai.tributo, pasta: (itens[k].vai.destino || []).join('/') }));
