@@ -1981,6 +1981,8 @@ td.cad-acoes .menu-seta{display:none;}
 .imp-mes-sem{font-size:var(--fs-10);}
 
 .executor-fim-botoes{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:4px;}
+/* o ícone dos botões no tamanho e na cor de sempre (01/12/2026: o "Revisar" pegava o 40px verde do ✓ grande da tela) */
+.executor-fim .executor-fim-botoes .btn svg{width:16px;height:16px;color:currentColor;}
 
 
 /* o seletor de competência com abas (como o "Code ▾" do GitHub): Competência | Vários meses */
