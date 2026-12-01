@@ -4,7 +4,7 @@
 // gravou — o que a pessoa fez fica só nesta sessão, na tela — e os pedidos que disparam ação (addDoc: e-mail, robô, IA)
 // são recusados. Ficam livres só o que não altera dado: os pedidos para ler o Drive (aberturasDrive, pedidosMapaDrive) e
 // o registro do login (nadsSessoes). Ligar ou desligar recarrega a página (desligado, volta tudo ao que está no banco).
-// A interface fica azul (data-dev no <html>), para nunca confundir com o uso de verdade.
+// A interface muda de cor (data-dev no <html>; em dezembro, o tema de Natal), para nunca confundir com o uso de verdade.
 import { useRetorno } from '@nads/ui';
 import { useEffect, useSyncExternalStore } from 'react';
 import { travar, travarLote, travarPedido } from './disjuntorDeGravacao';
@@ -26,7 +26,12 @@ export function modoDesenvolvedor(): boolean {
 }
 
 // a interface azul (o CSS troca o vermelho da marca pelo azul quando o <html> tem data-dev)
-if (typeof document !== 'undefined') document.documentElement.toggleAttribute('data-dev', modoDesenvolvedor());
+// e o tema de Natal (Vitor, 01/12/2026: "coloca no modo DEV… pode até colocar o modo dev ao invés de azul"): a classe natal
+// troca o azul pelo vermelho e verde de Natal, com a neve e o pisca-pisca (nads.css, "O tema de Natal"; @nads/ui natal.tsx)
+if (typeof document !== 'undefined') {
+  document.documentElement.toggleAttribute('data-dev', modoDesenvolvedor());
+  document.documentElement.classList.toggle('natal', modoDesenvolvedor());
+}
 
 export function definirModoDesenvolvedor(ligado: boolean) {
   try { if (ligado) localStorage.setItem(CHAVE, '1'); else localStorage.removeItem(CHAVE); } catch { /* sem armazenamento: não liga */ }

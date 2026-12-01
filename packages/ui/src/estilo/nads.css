@@ -9439,3 +9439,82 @@ table[class*="tabela"] > thead th{font-weight:600;color:var(--ink-muted);}
 :is(.modal,.pessoal-janela,.cad-janela,.mx-gaveta,.drawer,.popover,.ctx-menu,.sci-paleta) ::-webkit-scrollbar-thumb:hover{
   border-width:2px;background-color:light-dark(rgba(31,35,40,.42), rgba(255,255,255,.38));}
 }
+
+/* ═══ O tema de Natal (Vitor, 01/12/2026: "coloca no modo DEV algumas partes do NADS com efeitos de natal, juntamente com
+   alguma neve, pisca pisca, as cores do botão verde natal… pode até colocar o modo dev ao invés de azul, as cores e coisas
+   que você iria usar na versão final") ═══
+   Tudo vale com a classe natal no <html>: por ora ela liga junto com o modo desenvolvedor (comum/modoDesenvolvedor.ts) e
+   troca o azul dele; para a versão final, basta ligar a classe. O cabeçalho vermelho com o pisca-pisca embaixo, os botões
+   e a cor da marca em verde natal, a faixa verde com a borda de bengala doce e a neve caindo (natal.tsx). Vem depois do
+   azul do modo dev e do visual Cristal, para valer por cima dos dois. */
+:root.natal{
+  --natal-vermelho:light-dark(#A8182C, #7C1222); --natal-vermelho-borda:light-dark(#8A1222, #9E1F31);
+  --natal-verde:light-dark(#17703A, #1F8A47); --natal-verde-faixa:light-dark(#17703A, #1A6B38);
+  --natal-fio:light-dark(#0E3B1F, #0A2A16); --natal-neve:light-dark(#9DB7D3, #FFFFFF);
+  /* as cores da página voltam às do nads (o modo dev as trocava pelo azul-acinzentado), com o verde no lugar da marca */
+  --bg:light-dark(#FFFFFF, #0E0E10); --surface:light-dark(#FFFFFF, #0E0E10); --surface-2:light-dark(#F7F7F8, #17171A); --surface-3:light-dark(#EEEEF0, #222226);
+  --border:light-dark(#DADADF, #34343A); --border-muted:light-dark(#DADADFB3, #34343AB3); --border-strong:light-dark(#8C8C92, #6B6B73);
+  --ink:light-dark(#1D1C1F, #F1F1F3); --ink-muted:light-dark(#5E5D64, #A0A0A8); --ink-faint:light-dark(#5E5D64, #A0A0A8);
+  --btn-bg:light-dark(#F7F7F8, #222226); --btn-hover:light-dark(#EEEEF0, #2A2A2F); --btn-border:light-dark(#DADADF, #34343A);
+  --drawer-bg:light-dark(#FFFFFF, #08080A); --input-bg:light-dark(#FFFFFF, #17171A); --overlay-bg:light-dark(#FFFFFF, #08080A); --hover-bg:light-dark(#8C8C9226, #8C8C9233);
+  --accent:light-dark(#17703A, #4CC27A); --accent-strong:light-dark(#0F5A2D, #6FD596); --accent-soft:light-dark(#E4F3E9, #4CC27A1F);
+  --accent-border:light-dark(#17703A40, #4CC27A55); --accent-ink:light-dark(#13643A, #6FD596); --tab-active:light-dark(#17703A, #4CC27A);
+  --btn-primary:var(--natal-verde); --btn-primary-hover:light-dark(#115A2E, #24A052);
+  /* a faixa e o cabeçalho do modo desenvolvedor: verde e vermelho no lugar do azul */
+  --faixa-dev:var(--natal-verde-faixa); --cabecalho-dev:var(--natal-vermelho); --cabecalho-dev-borda:var(--natal-vermelho-borda);
+  --ink-pagina:var(--ink); --ink-muted-pagina:var(--ink-muted); --border-pagina:var(--border); --btn-bg-pagina:var(--btn-bg);
+  --btn-border-pagina:var(--btn-border); --btn-hover-pagina:var(--btn-hover); --hover-bg-pagina:var(--hover-bg); --tab-active-pagina:var(--tab-active);
+}
+/* o cabeçalho vermelho, com o texto e os ícones brancos; os menus que abrem dele voltam às cores da página */
+:root.natal .gh-header{--header-bg:var(--natal-vermelho);--ink:#FFFFFF;--ink-muted:#FFFFFFCC;--border:var(--natal-vermelho-borda);
+  --btn-bg:#FFFFFF1F;--btn-border:#FFFFFF4D;--btn-hover:#FFFFFF2E;--hover-bg:#FFFFFF2E;--tab-active:#FFFFFF;}
+:root.natal .gh-header .popover{--ink:var(--ink-pagina);--ink-muted:var(--ink-muted-pagina);--border:var(--border-pagina);--btn-bg:var(--btn-bg-pagina);
+  --btn-border:var(--btn-border-pagina);--btn-hover:var(--btn-hover-pagina);--hover-bg:var(--hover-bg-pagina);--tab-active:var(--tab-active-pagina);}
+:root.natal .gh-header .gh-topo-btn.gh-topo-proximo,:root.natal .gh-header .gh-topo-btn.gh-topo-proximo:hover:not(:disabled){background:#FFFFFF;color:var(--natal-vermelho);}
+:root.natal .gh-header .gh-topo-btn.gh-topo-proximo:hover:not(:disabled){filter:brightness(.92);}
+:root.natal .gh-header .gh-topo-btn.gh-topo-proximo.seguir-assim{background:var(--danger);color:#FFFFFF;}
+:root.natal .gh-topo-btn.gh-topo-proximo.dev{background:var(--natal-verde);}
+/* no visual Cristal a barra é de vidro: o vidro vermelho, com o mesmo desfoque e um reflexo mais fraco (o branco o deixava rosado) */
+html.natal[data-visual="cristal"] .gh-header{border-bottom-color:var(--natal-vermelho-borda);}
+html.natal[data-visual="cristal"] .gh-header::before{background:linear-gradient(180deg, light-dark(rgba(255,255,255,.14), rgba(255,255,255,.04)) 0, transparent 120px),
+  color-mix(in srgb, var(--natal-vermelho) 93%, transparent);}
+/* a marca no vermelho: um contorno claro para o N aparecer e o gorro de Papai Noel por cima */
+:root.natal .gh-header .brand-mark{position:relative;}
+:root.natal .gh-header .brand-mark svg{filter:drop-shadow(0 0 1px #FFFFFFE6) drop-shadow(0 0 2px #FFFFFF66);}
+:root.natal .gh-header .brand-mark::after{content:"";position:absolute;left:-5px;top:-11px;width:22px;height:18px;transform:rotate(-14deg);pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 20'%3E%3Cpath d='M4 15C6 7 11 2 18 3c-2 3-1 6 1 10Z' fill='%23D42A3A' stroke='%237A0F1C' stroke-width='.7'/%3E%3Crect x='2' y='13.4' width='19' height='4.6' rx='2.3' fill='%23fff'/%3E%3Ccircle cx='19' cy='3.6' r='2.6' fill='%23fff'/%3E%3C/svg%3E") center/contain no-repeat;}
+/* a faixa do modo desenvolvedor: verde, com listras suaves e a borda de bengala doce embaixo */
+:root.natal .acima-do-cabecalho .faixa-dev .alert,:root.natal .faixa-modo-dev{
+  background:repeating-linear-gradient(135deg, transparent 0 16px, #FFFFFF0F 16px 32px), var(--natal-verde-faixa);color:#FFFFFF;
+  border-bottom:4px solid transparent;border-image:repeating-linear-gradient(135deg, #D42A3A 0 8px, #FFFFFF 8px 16px) 4;}
+:root.natal .faixa-modo-dev .btn{color:var(--natal-verde-faixa);}
+
+/* o pisca-pisca: o fio caído entre as lâmpadas, pendurado na beira de baixo do cabeçalho; acendem em duas levas. Ele e a
+   neve andam em qualquer nível de animação da Minha página (o !important, como o Interruptor), só não com "reduzir movimento" */
+.natal-pisca{display:none;}
+:root.natal .natal-pisca{display:flex;position:absolute;left:0;right:0;bottom:-13px;height:18px;overflow:hidden;pointer-events:none;z-index:2;}
+.natal-pisca i{flex:none;position:relative;width:30px;height:18px;--cor:#FF3B47;}
+.natal-pisca i:nth-child(4n+2){--cor:#FFC83D;}
+.natal-pisca i:nth-child(4n+3){--cor:#3CD46A;}
+.natal-pisca i:nth-child(4n+4){--cor:#4EA8FF;}
+.natal-pisca i::before{content:"";position:absolute;left:0;right:0;top:-6px;height:11px;border-bottom:1.5px solid var(--natal-fio);border-radius:0 0 50% 50%;}
+.natal-pisca i::after{content:"";position:absolute;left:50%;top:5px;width:7px;height:10px;margin-left:-3.5px;border-top:2px solid var(--natal-fio);
+  border-radius:3px 3px 50% 50% / 3px 3px 60% 60%;background:var(--cor);box-shadow:0 0 6px 1px var(--cor), 0 0 12px var(--cor);
+  animation:natal-acende 1.8s ease-in-out infinite alternate !important;}
+.natal-pisca i:nth-child(even)::after{animation-delay:-1.8s !important;}
+@keyframes natal-acende{from{opacity:1;}to{opacity:.28;}}
+
+/* a neve: flocos redondos caindo devagar e balançando, por cima da tela mas embaixo das janelas, sem pegar os cliques */
+.natal-neve{display:none;}
+:root.natal .natal-neve{display:block;position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:35;}
+.natal-neve i{position:absolute;top:0;left:var(--x);width:var(--tam);height:var(--tam);border-radius:50%;background:var(--natal-neve);
+  opacity:var(--op);translate:0 -12px;box-shadow:0 0 3px light-dark(#5A7BA04D, #FFFFFF80);
+  animation:natal-cai var(--dur) linear var(--atraso) infinite, natal-balanca var(--balanco) ease-in-out var(--atraso) infinite alternate !important;}
+@keyframes natal-cai{from{translate:0 -12px;}to{translate:0 calc(100vh + 12px);}}
+@keyframes natal-balanca{from{transform:translateX(-14px);}to{transform:translateX(14px);}}
+/* menos movimento: sem neve, e o pisca-pisca fica aceso, parado */
+@media (prefers-reduced-motion:reduce){
+  :root.natal .natal-neve{display:none;}
+  .natal-pisca i::after{animation:none !important;}
+}
+@media print{:root.natal .natal-neve,:root.natal .natal-pisca{display:none;}}

@@ -12,6 +12,7 @@ import { atualizarVersao, useVersaoNova } from './versaoNova';
 import { useMotivoParaEsperar } from './carregamento';
 import { BotaoFechar } from './componentes';
 import { useJanela } from './janela';
+import { NeveDeNatal, PiscaPisca } from './natal';
 
 /** caixa: no lugar do ícone, uma caixinha de checklist (vazia, marcada ou parada) — as etapas de uma tarefa */
 /** titulo: o nome do grupo, em cima da primeira seção dele (Ativo, Passivo…) */
@@ -294,7 +295,10 @@ export function Casca(p: {
     <div id="app" className={'on' + (p.larga ? ' larga' : '') + (noOutro ? ' acoplada' : '')}>
       {/* a faixa acima do cabeçalho: os avisos da tela (acimaDoCabecalho) e o lugar dos Alerta (Vitor, 08/10/2026) */}
       <div className="acima-do-cabecalho">{p.acimaDoCabecalho}<div id="alertas-topo" className="alertas-topo" aria-live="polite" /></div>
+      {/* o tema de Natal (01/12/2026): a neve e o pisca-pisca, que o CSS só mostra com a classe natal no <html> (natal.tsx) */}
+      <NeveDeNatal />
       <header className="gh-header" ref={cabecalho} hidden={abasSobem}>
+        <PiscaPisca />
         <div className="gh-header-top" hidden={naEtapa}>
           {!noOutro && (
             <>
