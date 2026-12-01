@@ -12,7 +12,7 @@ import { atualizarVersao, useVersaoNova } from './versaoNova';
 import { useMotivoParaEsperar } from './carregamento';
 import { BotaoFechar } from './componentes';
 import { useJanela } from './janela';
-import { NeveDeNatal, PiscaPisca } from './natal';
+import { NeveDeNatal, PiscaPisca, TrenoDoPapaiNoel } from './natal';
 
 /** caixa: no lugar do ícone, uma caixinha de checklist (vazia, marcada ou parada) — as etapas de uma tarefa */
 /** titulo: o nome do grupo, em cima da primeira seção dele (Ativo, Passivo…) */
@@ -295,8 +295,9 @@ export function Casca(p: {
     <div id="app" className={'on' + (p.larga ? ' larga' : '') + (noOutro ? ' acoplada' : '')}>
       {/* a faixa acima do cabeçalho: os avisos da tela (acimaDoCabecalho) e o lugar dos Alerta (Vitor, 08/10/2026) */}
       <div className="acima-do-cabecalho">{p.acimaDoCabecalho}<div id="alertas-topo" className="alertas-topo" aria-live="polite" /></div>
-      {/* o tema de Natal (01/12/2026): a neve e o pisca-pisca, que o CSS só mostra com a classe natal no <html> (natal.tsx) */}
+      {/* o tema de Natal (01/12/2026): a neve, o trenó e os pisca-piscas, que o CSS só mostra com a classe natal no <html> (natal.tsx) */}
       <NeveDeNatal />
+      <TrenoDoPapaiNoel />
       <header className="gh-header" ref={cabecalho} hidden={abasSobem}>
         <PiscaPisca />
         <div className="gh-header-top" hidden={naEtapa}>
@@ -346,6 +347,7 @@ export function Casca(p: {
       {gaveta && <div ref={fundoEl} className="drawer-overlay" onClick={fecharGaveta} />}
       {gaveta && (
         <aside ref={gavetaEl} className="drawer" role="dialog" aria-modal="true" aria-label="Menu">
+          <PiscaPisca className="na-gaveta" quantas={10} />
           <div className="drawer-head">
             <span className="brand-mark" aria-hidden="true"><MarcaN /></span>
             {(() => {
