@@ -24,11 +24,12 @@ export function ComprovantesDoBanco({ vm, id, competencia, avisarErro }: {
       e => { janela?.close(); avisarErro('Não consegui abrir do Drive', e instanceof Error ? e.message : String(e)); });
   }
   // todos os meses de uma vez (Vitor, 27/10/2026: "igual a outra tela", o Extrato da aba Bancos)
-  const todos = b.meses.length > 1 && b.comArquivo < b.meses.length
+  // antes de ler a pasta não se sabe o que falta: o "todos" espera a faixa abrir
+  const todos = vm.lido && b.meses.length > 1 && b.comArquivo < b.meses.length
     ? <ImportarComprovantesTodos restantes={b.comArquivo > 0} onArquivos={fs => vm.todosDoComputador(b, fs, b.comArquivo > 0)} onDrive={vm.buscarNoDrive} />
     : undefined;
   return (
-    <FaixaQueAbre titulo="Comprovantes anexados (opcional)" qtd={b.comArquivo} acoes={todos}>
+    <FaixaQueAbre titulo="Comprovantes anexados (opcional)" qtd={vm.lido ? b.comArquivo : null} acoes={todos} aoAbrir={vm.abrir}>
       {/* opcional: o que não deu certo no Drive fica em cinza, não é pendência */}
       {vm.erro && <p className="hint">{vm.erro}</p>}
       {!vm.entrou && <p className="hint">Para ver os comprovantes do Drive e buscar no e-mail, entre com o login do Entregas (o Buscar no Drive de um mês pede).</p>}
