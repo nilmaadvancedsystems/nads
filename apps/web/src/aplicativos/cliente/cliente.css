@@ -2575,4 +2575,13 @@ html[data-visual="cristal"]{
   .cli-app .cli-sc-filtro{padding:0 10px;font-size:12.5px;}
   /* sem a luz ambiente colorida (01/12/2026: "erro de cor": o brilho da cor do nads, realçado pelo vidro, deixava a barra de
      cima e a lateral num marrom avermelhado); o fundo de sempre */
+  /* a barra de cima no tom do fundo (01/12/2026: "a parte de cima com a Personaly Company ... tá estranho"): sem a faixa mais
+     escura e sem a linha de baixo, que paravam na lateral flutuante e faziam uma emenda; fica só o desfoque quando o
+     conteúdo passa por baixo (o "scroll edge" da Apple) */
+  .cli-app .cli-topo{border-bottom-color:transparent;}
+  .cli-app .cli-topo::before{background:color-mix(in srgb, var(--bg) 80%, transparent);
+    -webkit-mask-image:linear-gradient(to bottom, #000 70%, transparent);mask-image:linear-gradient(to bottom, #000 70%, transparent);}
+  /* o quadrinho da empresa: sem o aro branco grosso; o logo ocupa o quadrinho, com o contorno fino */
+  .cli-app .cli-empresa-ico{border-color:var(--vidro-linha);border-radius:10px;}
+  .cli-app .cli-empresa-logo{padding:0;}
 }
