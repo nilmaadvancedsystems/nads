@@ -42,9 +42,9 @@ export function ContabilizacaoDoSci({ vm }: { vm: VmShadersCi }) {
   return (
     <>
       {/* as etapas na barra lateral do nads (30/11/2026, o Vitor: "Faz no padrao nads essa barra lateral"): a da casca, com o
-          "Ocultar barra lateral"; no alto, voltar aos apps do minimum (27/11/2026: "Esse botao voltar nada haver", o do topo) */}
-      <LateralDoTopo onSecao={id => (id === 'apps' ? vm.abrirApp(null) : ir(id as Etapa))} secoes={[
-        { id: 'apps', rotulo: 'Apps do minimum', icone: 'chevronLeft', grupo: 0 },
+          "Ocultar barra lateral". Sem o "Apps do minimum" no alto (01/12/2026: "Remove isso, não gostei"): os apps ficam no menu
+          do título (a empresa e a setinha) e no logo do minimum */}
+      <LateralDoTopo onSecao={id => ir(id as Etapa)} secoes={[
         ...etapas.map((e, k) => ({ id: e.id, rotulo: e.rotulo, icone: 'list' as const, grupo: 1, ativa: e.id === etapa, caixa: e.feita ? 'marcada' as const : 'vazia' as const, ...(k === 0 ? { titulo: 'Etapas' } : {}) })),
       ]} />
       <div className="contab-layout">
