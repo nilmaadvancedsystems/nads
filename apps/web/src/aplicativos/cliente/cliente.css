@@ -2585,3 +2585,22 @@ html[data-visual="cristal"]{
   .cli-app .cli-empresa-ico{border-color:var(--vidro-linha);border-radius:10px;}
   .cli-app .cli-empresa-logo{padding:0;}
 }
+
+/* ═══ As animações no computador (01/12/2026: "quero que se a pessoa tá no PC tenha algumas animações") ═══
+   Com o nível Parciais (dados/aparencia.ts liga no computador), os cartões de cada tela entram em sequência: sobem um
+   pouco e aparecem, um depois do outro. O nads desliga as animações de CSS no Parciais; estas valem só aqui. */
+@keyframes cli-surge{from{opacity:0;transform:translateY(10px) scale(.985);}to{opacity:1;transform:none;}}
+@media (min-width:1024px) and (prefers-reduced-motion:no-preference){
+  html[data-animacoes=parciais] .cli-app .cli-main > *,
+  html[data-animacoes=parciais] .cli-app .cli-main :is(.cli-coluna,.cli-numeros,.cli-duas,.cli-tres,.cli-iguais) > *{
+    animation:cli-surge .5s cubic-bezier(.2,.8,.2,1) both !important;}
+  html[data-animacoes=parciais] .cli-app .cli-main > :nth-child(2),html[data-animacoes=parciais] .cli-app .cli-main :is(.cli-coluna,.cli-numeros,.cli-duas,.cli-tres,.cli-iguais) > :nth-child(2){animation-delay:.05s !important;}
+  html[data-animacoes=parciais] .cli-app .cli-main > :nth-child(3),html[data-animacoes=parciais] .cli-app .cli-main :is(.cli-coluna,.cli-numeros,.cli-duas,.cli-tres,.cli-iguais) > :nth-child(3){animation-delay:.1s !important;}
+  html[data-animacoes=parciais] .cli-app .cli-main > :nth-child(4),html[data-animacoes=parciais] .cli-app .cli-main :is(.cli-coluna,.cli-numeros,.cli-duas,.cli-tres,.cli-iguais) > :nth-child(4){animation-delay:.15s !important;}
+  html[data-animacoes=parciais] .cli-app .cli-main > :nth-child(n+5),html[data-animacoes=parciais] .cli-app .cli-main :is(.cli-coluna,.cli-numeros,.cli-duas,.cli-tres,.cli-iguais) > :nth-child(n+5){animation-delay:.2s !important;}
+  /* o passar do mouse: o cartão e as linhas reagem com suavidade */
+  html[data-animacoes=parciais] .cli-app :is(.card,.btn,.cli-sc-item,.cli-menu button,.cli-fat-aba,.cli-sol-filtro,.cli-sc-filtro){
+    transition:background-color .18s ease, box-shadow .2s ease, transform .2s ease, color .18s ease !important;}
+  html[data-animacoes=parciais] .cli-app .btn:active{transform:scale(.97);}
+}
+
