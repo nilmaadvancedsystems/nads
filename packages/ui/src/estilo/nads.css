@@ -9210,6 +9210,13 @@ button.fsf-ranking-topo:hover b{text-decoration:underline;}
 .ini-pendencia-marca{color:var(--warn);}
 .ini-pendencia-dica{margin:8px 0 0;}
 
+/* ═══ O visual Cristal (01/12/2026: "coloca isso como uma opção de visual no nads, padrão ou (inventa algum nome)") ═══
+   Tudo daqui para baixo vale só com o visual Cristal escolhido na Minha página (o <html data-visual="cristal">, a peça
+   visual.tsx); no visual Padrão o nads fica como era. */
+@property --vidro-desfoque{syntax:'<length>';inherits:true;initial-value:20px;}
+@property --vidro-saturacao{syntax:'<percentage>';inherits:true;initial-value:140%;}
+@keyframes vidro-surge{from{--vidro-desfoque:0px;--vidro-saturacao:100%;}}
+html[data-visual="cristal"]{
 /* ─── As janelas de vidro (01/12/2026: "era pra substituir os blur por liquid glass"; "As janelas viram vidro"; "melhora
    isso, faz usando a skill de liquid glass") ───
    O Liquid Glass da Apple trazido para o nads, pelas regras da skill: o vidro é a moldura da janela (o conteúdo de dentro
@@ -9220,7 +9227,7 @@ button.fsf-ranking-topo:hover b{text-decoration:underline;}
    - o fundo (.modal-overlay e os outros) não pode ter backdrop-filter: ele vira a "raiz" do vidro e a janela passaria a
      ver só o véu, não a tela;
    - a lente é o filtro #vidro-lente do index.html (só o Chrome e o Edge); nos outros, o vidro sem a lente. */
-:root{
+&{
   --vidro:light-dark(rgba(255,255,255,.78), rgba(23,23,26,.80));
   /* a altura cheia (a gaveta) fica mais opaca, como a folha da Apple em altura cheia */
   --vidro-cheio:light-dark(rgba(255,255,255,.82), rgba(23,23,26,.84));
@@ -9241,11 +9248,11 @@ button.fsf-ranking-topo:hover b{text-decoration:underline;}
   --vidro-canto:18px;
 }
 /* no escuro, o vidro um pouco mais claro que o fundo (o light-dark só vale para cor) */
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--vidro-claridade:1.12;}}
-:root[data-theme="dark"]{--vidro-claridade:1.12;}
+@media (prefers-color-scheme:dark){&:not([data-theme="light"]){--vidro-claridade:1.12;}}
+&[data-theme="dark"]{--vidro-claridade:1.12;}
 .modal-overlay,.modal-overlay.modal-blur,.cad-janela-fundo,.mx-gaveta-fundo,.versao-trava,.sci-paleta-fundo{-webkit-backdrop-filter:none;backdrop-filter:none;}
 .pessoal-fundo::before{-webkit-backdrop-filter:none;backdrop-filter:none;}
-html.fundo-embacado body::after{-webkit-backdrop-filter:none;backdrop-filter:none;}
+&.fundo-embacado body::after{-webkit-backdrop-filter:none;backdrop-filter:none;}
 .modal,.pessoal-janela,.cad-janela,.mx-gaveta,.versao-trava-caixa,.sci-paleta{
   position:relative;isolation:isolate;background:transparent;border-color:transparent;box-shadow:var(--vidro-sombra);}
 .modal,.pessoal-janela,.cad-janela,.versao-trava-caixa,.sci-paleta{border-radius:var(--vidro-canto);}
@@ -9256,7 +9263,7 @@ html.fundo-embacado body::after{-webkit-backdrop-filter:none;backdrop-filter:non
   backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade));}
 /* os modais e as caixas pequenas no vidro "regular" (mais encorpado), como pede a skill para o que fica no meio da tela por
    cima de conteúdo cheio: o texto sempre legível; as janelas grandes ficam no vidro mais claro */
-:root{--vidro-regular:light-dark(rgba(255,255,255,.72), rgba(23,23,26,.80));}
+&{--vidro-regular:light-dark(rgba(255,255,255,.72), rgba(23,23,26,.80));}
 .modal::before,.versao-trava-caixa::before,.sci-paleta::before{background:var(--vidro-reflexo), var(--vidro-regular);}
 /* a lente (Chrome e Edge): a borda curva o que está atrás para dentro */
 @supports (backdrop-filter:url(#vidro-lente)) and (not (-webkit-hyphens:none)){
@@ -9268,11 +9275,8 @@ html.fundo-embacado body::after{-webkit-backdrop-filter:none;backdrop-filter:non
 .mx-gaveta::before{background:var(--vidro-reflexo), var(--vidro-cheio);}
 /* o vidro surge dobrando a luz, não aparecendo aos poucos (Apple: "gradually modulating the light bending"): o desfoque e a
    cor crescem quando a janela abre */
-@property --vidro-desfoque{syntax:'<length>';inherits:true;initial-value:20px;}
-@property --vidro-saturacao{syntax:'<percentage>';inherits:true;initial-value:140%;}
-@keyframes vidro-surge{from{--vidro-desfoque:0px;--vidro-saturacao:100%;}}
 @media (prefers-reduced-motion:no-preference){
-  html:not([data-sem-animacao]) :is(.modal,.pessoal-janela,.cad-janela,.mx-gaveta,.versao-trava-caixa,.sci-paleta)::before{animation:vidro-surge .5s cubic-bezier(.2,.8,.2,1) both;}
+  &:not([data-sem-animacao]) :is(.modal,.pessoal-janela,.cad-janela,.mx-gaveta,.versao-trava-caixa,.sci-paleta)::before{animation:vidro-surge .5s cubic-bezier(.2,.8,.2,1) both;}
 }
 /* o conteúdo se dissolve na borda ao rolar por baixo do topo da janela (o "scroll edge effect" da Apple) */
 .pessoal-rola,.cad-janela-conteudo{-webkit-mask-image:linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
@@ -9288,7 +9292,7 @@ html.fundo-embacado body::after{-webkit-backdrop-filter:none;backdrop-filter:non
 .pessoal-topo{border-color:var(--vidro-linha);}
 /* os cartões de dentro (01/12/2026: o cartão preto sólido destoava em cima do vidro): um tom por cima do vidro, sem outro
    desfoque (vidro sobre vidro, não), nos cantos concêntricos da janela; o cabeçalho do cartão some no mesmo tom */
-:root{--vidro-cartao:light-dark(rgba(255,255,255,.62), rgba(255,255,255,.045));}
+&{--vidro-cartao:light-dark(rgba(255,255,255,.62), rgba(255,255,255,.045));}
 .pessoal-janela .card,.cad-janela .card,.mx-gaveta .card{border-radius:12px;background:var(--vidro-cartao);border-color:var(--vidro-linha);
   box-shadow:inset 0 1px 0 light-dark(rgba(255,255,255,.8), rgba(255,255,255,.06));}
 .pessoal-janela .card > h3,.pessoal-janela .card-head,.cad-janela .card > h3,.cad-janela .card-head,.mx-gaveta .card > h3,.mx-gaveta .card-head{background:transparent;border-color:var(--vidro-linha);}
@@ -9321,7 +9325,7 @@ html.fundo-embacado body::after{-webkit-backdrop-filter:none;backdrop-filter:non
    sólido. Então ficam de vidro a barra de cima (fixa no alto, a página rola por baixo), os menus, a gaveta do ☰, os avisos
    e o botão do chat; os botões da barra de ferramentas viram cápsulas; e os cartões e os botões ganham os cantos mais
    suaves da mesma família. O desfoque mora no ::before onde o elemento tem filhos fixos ou texto grande (a barra). */
-:root{
+&{
   --vidro-barra:light-dark(rgba(255,255,255,.62), rgba(10,10,13,.58));
   --vidro-menu:light-dark(rgba(255,255,255,.74), rgba(28,28,31,.76));
   --vidro-gaveta:light-dark(rgba(255,255,255,.70), rgba(20,20,23,.74));
@@ -9408,3 +9412,4 @@ table[class*="tabela"] > thead th{font-weight:600;color:var(--ink-muted);}
 .steps.com-indicador > .indicador{border-radius:999px;border-color:var(--vidro-linha);
   box-shadow:0 1px 2px light-dark(rgba(31,35,40,.12), rgba(0,0,0,.4)), inset 0 1px 0 light-dark(rgba(255,255,255,.9), rgba(255,255,255,.10));}
 .subnav-itens.com-indicador .subnav-item.active svg,.cad-janela-aba.ativa svg{color:var(--ink);}
+}

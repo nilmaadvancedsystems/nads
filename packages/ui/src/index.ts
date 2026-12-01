@@ -4,6 +4,7 @@ export { Icone, JogoDeIcones, DefsMarca, MarcaN, type NomeIcone } from './icones
 export { logoNilmaParaImprimir, type LogoParaImprimir } from './logoParaImprimir';
 export { RetornoProvider, useRetorno, classeDaJanela, ordemDosBotoes, type Retorno, type OpcoesAviso, type OpcoesModal, type BotaoModal } from './retorno';
 export { useTema, SeletorTema, type Tema } from './tema';
+export { useVisual, VISUAIS, type Visual } from './visual';
 export { Alerta, Esqueleto, NumeroQueConta, MensagemFlutuante, CampoArquivo, CampoArquivos, SoltarArquivos, Segmentado, BlocosDeEscolha, Stat, Interruptor, SeletorMes, BotaoAcao, BotaoIcone, BotaoFechar, Vazio, ConfigLinha, ConfigSecao, Dica, CampoData, CampoReais, useEstadoPorChave, MenuSuspenso, CampoEscolha, TituloDaConta, MedalhaGov, type ItemMenu } from './componentes';
 export { CalendarioDoMes, CampoDataComCalendario, somarMeses } from './calendario';
 export { useJanela } from './janela';

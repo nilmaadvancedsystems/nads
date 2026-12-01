@@ -2,7 +2,7 @@
 // que segue o Notion) — à esquerda a pessoa, a busca e os tópicos em grupos; à direita o tópico aberto, em seções
 // com cabeçalho e uma opção por linha (o rótulo e a explicação à esquerda, o controle à direita). Fecha no ×, no Esc e
 // clicando fora.
-import { animacoesPedidas, BotaoFechar, CampoArquivo, ConfigLinha, ConfigSecao, definirNivelDeAnimacao, Icone, MenuSuspenso, NIVEIS_DE_ANIMACAO, nivelDeAnimacao, SeletorTema, useIndicador, useJanela, type NivelDeAnimacao, type NomeIcone } from '@nads/ui';
+import { animacoesPedidas, BotaoFechar, CampoArquivo, ConfigLinha, ConfigSecao, definirNivelDeAnimacao, Icone, MenuSuspenso, NIVEIS_DE_ANIMACAO, nivelDeAnimacao, Segmentado, SeletorTema, useIndicador, useJanela, useVisual, VISUAIS, type NivelDeAnimacao, type NomeIcone } from '@nads/ui';
 import { animate, cleanInlineStyles, spring, stagger, type JSAnimation } from 'animejs';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useNovidade } from '../../../../comum/novidades';
@@ -204,6 +204,7 @@ function MinhaConta({ vm }: { vm: VmPessoal }) {
       </ConfigSecao>
       <ConfigSecao titulo="Preferências">
         <ConfigLinha titulo="Tema"><SeletorTema /></ConfigLinha>
+        <SeletorDoVisual />
         <NivelDasAnimacoes />
       </ConfigSecao>
       <ConfigSecao titulo="Sessão">
@@ -306,5 +307,19 @@ export function JanelaPessoal({ topico, mudar, fechar }: { topico: TopicoPessoal
         </section>
       </div>
     </div>
+  );
+}
+
+/**
+ * O visual do nads (01/12/2026: "coloca isso como uma opção de visual no nads, padrão ou (inventa algum nome)"): o Padrão
+ * ou o Cristal (o Liquid Glass da Apple), guardado neste navegador como o tema.
+ */
+function SeletorDoVisual() {
+  const [visual, mudar] = useVisual();
+  const atual = VISUAIS.find(v => v.valor === visual);
+  return (
+    <ConfigLinha titulo="Visual" descricao={atual?.dica}>
+      <Segmentado valor={visual} opcoes={VISUAIS.map(v => ({ valor: v.valor, rotulo: v.rotulo }))} onMudar={mudar} />
+    </ConfigLinha>
   );
 }
