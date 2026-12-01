@@ -4976,7 +4976,13 @@ html[data-animacoes=todas] tbody tr:hover{transition-duration:0s;}
 .assinatura-status svg{width:14px;height:14px;flex:none;}
 .assinatura-pe .btn svg{width:14px;height:14px;}
 /* a tela cheia da assinatura (como o Entregas: o quadro ocupa a tela em pé, sem girar o aparelho) */
-.assinatura.assinatura-cheia{position:fixed;inset:0;z-index:120;background:var(--surface);padding:16px;gap:10px;}
+.assinatura.assinatura-cheia{position:fixed;inset:0;height:100vh;height:100dvh;z-index:1200;background:var(--surface);gap:6px;
+  padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));}
+/* 01/12/2026: o quadro ocupa todo o resto da tela (antes a altura era um chute e sobrava uma faixa vazia embaixo) */
+.assinatura-cheia .assinatura-quadro{flex:1;min-height:0;}
+.assinatura-cheia .assinatura-pe{flex:none;}
+.assinatura-cheia .assinatura-status{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.assinatura-cheia .assinatura-status svg{vertical-align:-2px;margin-right:6px;}
 /* ---------- Entregas: a cópia fiel do entregas.html no visual do nads (16/10/2026: "só copia o entregas e joga aqui no design n1") ---------- */
 .ent-tela{display:flex;flex-direction:column;}
 .ent-tela svg{flex:none;}
