@@ -140,7 +140,7 @@ function contexto(pedidos, portal, extra = {}) {
     o.pessoa = { avisar: async () => { avisou++; } };
     const r = await R.atenderLote(o);
     verdade('de manhã: o portal recebe a pessoa, com o primeiro pedido', recebeu && recebeu.pessoa && recebeu.pessoa.ref === p1.ref);
-    igual('de manhã: a pessoa tem até 10 min (antes das 7h55)', new Date(recebeu.pessoa.ate).toISOString(), '2026-11-26T10:15:00.000Z');
+    igual('de manhã: a pessoa tem até 20 min (antes das 7h55)', new Date(recebeu.pessoa.ate).toISOString(), '2026-11-26T10:25:00.000Z');
     igual('de manhã, resolvido: o lote segue', r.feitos, 2);
     // às 7h50: só até 7h55
     relogio.t = Date.parse('2026-11-26T07:50:00-03:00');
