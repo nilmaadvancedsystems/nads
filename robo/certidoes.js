@@ -392,7 +392,15 @@ function criarPortalDoFgts(log) {
         const desafio = await page.evaluate(() => /shieldsquare|captcha/i.test(document.title || '') || [...document.querySelectorAll('iframe')].some(f => /captcha|perfdrive|shieldsquare/i.test(f.src || ''))).catch(() => false);
         if (desafio) return { erro: 'a Caixa mostrou a verificação anti-robô; tento de novo depois', final: false };
         const campo = '[id="mainForm:txtInscricao1"]';
-        if (!(await page.$(campo))) return { erro: 'não achei o campo da inscrição na consulta do CRF' };
+        // 01/12/2026: as 15 do lote deram "não achei o campo" sem dizer o que a página mostrava. Agora a aba vai para a frente
+        // (a de fundo o Chrome não desenha), espera o campo até 20 s e, se ele não vier, o erro leva o endereço e o texto da tela.
+        await page.bringToFront().catch(() => {});
+        await page.waitForSelector(campo, { timeout: 20000 }).catch(() => {});
+        if (!(await page.$(campo))) {
+          const onde = page.url().split('?')[0];
+          const naTela = String(await page.evaluate(() => (document.title || '') + ' · ' + (document.body ? document.body.innerText : '')).catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
+          return { erro: 'não achei o campo da inscrição na consulta do CRF · ' + onde + ' · ' + naTela };
+        }
         await page.evaluate(() => { const s = document.getElementById('mainForm:tipoEstabelecimento'); if (s && s.value !== '1') { s.value = '1'; s.dispatchEvent(new Event('change', { bubbles: true })); } });
         await page.$eval(campo, e => { e.value = ''; });
         await page.type(campo, cnpj, { delay: 60 });
