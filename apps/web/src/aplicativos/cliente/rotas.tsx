@@ -1,6 +1,8 @@
 // Rotas da Área do Cliente (Vitor, 16/10/2026): /cliente/<token>/<aba>. O link secreto de cada empresa, sem senha e sem
 // nada do sistema do escritório. Por enquanto só com os dados de exemplo (token "exemplo").
 import type { RouteObject } from 'react-router';
+// a Área do Cliente toda no visual Cristal (dados/aparencia.ts liga ao carregar)
+import './dados/aparencia';
 import { AreaDoCliente } from './telas/AreaDoCliente';
 import { CriarSenha } from './telas/CriarSenha';
 

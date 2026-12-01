@@ -17,3 +17,12 @@ export function aplicarOled(ligado: boolean): void {
   if (ligado) document.documentElement.setAttribute('data-oled', '');
   else document.documentElement.removeAttribute('data-oled');
 }
+
+/**
+ * A Área do Cliente é toda no visual Cristal (01/12/2026: "aplica isso na área do cliente", "Visual único"): o vidro do nads
+ * (estilo/nads.css, "O visual Cristal") e o da Área (cliente.css, no fim). Vale ao abrir, sem escolha do cliente.
+ */
+export function ligarCristal(): void {
+  if (typeof document !== 'undefined') document.documentElement.setAttribute('data-visual', 'cristal');
+}
+ligarCristal();

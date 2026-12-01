@@ -27,7 +27,8 @@ function aplicar(v: Visual) {
 
 let atual: Visual = typeof document === 'undefined' ? 'padrao' : lerVisual();
 const ouvintes = new Set<(v: Visual) => void>();
-if (typeof document !== 'undefined') aplicar(atual);
+// ao abrir, só impõe o Cristal se a pessoa escolheu; no Padrão deixa a página como veio (a Área do Cliente já vem Cristal)
+if (typeof document !== 'undefined' && atual === 'cristal') aplicar(atual);
 // trocou em outra aba do mesmo site: esta segue junto (como o tema)
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', e => {
