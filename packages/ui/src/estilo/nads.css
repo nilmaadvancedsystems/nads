@@ -9221,7 +9221,9 @@ button.fsf-ranking-topo:hover b{text-decoration:underline;}
      ver só o véu, não a tela;
    - a lente é o filtro #vidro-lente do index.html (só o Chrome e o Edge); nos outros, o vidro sem a lente. */
 :root{
-  --vidro:light-dark(rgba(255,255,255,.44), rgba(24,28,36,.48));
+  --vidro:light-dark(rgba(255,255,255,.55), rgba(24,28,36,.56));
+  /* a altura cheia (a gaveta) fica mais opaca, como a folha da Apple em altura cheia */
+  --vidro-cheio:light-dark(rgba(255,255,255,.82), rgba(24,28,36,.82));
   --vidro-reflexo:linear-gradient(180deg, light-dark(rgba(255,255,255,.50), rgba(255,255,255,.08)) 0, transparent 140px);
   --vidro-faixa:light-dark(rgba(246,248,250,.38), rgba(255,255,255,.03));
   --vidro-desfoque:20px;
@@ -9258,9 +9260,25 @@ html.fundo-embacado body::after{-webkit-backdrop-filter:none;backdrop-filter:non
 .modal::before,.versao-trava-caixa::before,.sci-paleta::before{background:var(--vidro-reflexo), var(--vidro-regular);}
 /* a lente (Chrome e Edge): a borda curva o que está atrás para dentro */
 @supports (backdrop-filter:url(#vidro-lente)) and (not (-webkit-hyphens:none)){
-  .modal::before,.pessoal-janela::before,.cad-janela::before,.mx-gaveta::before,.versao-trava-caixa::before,.sci-paleta::before{
+  .modal::before,.versao-trava-caixa::before,.sci-paleta::before{
     backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade)) url(#vidro-lente);}
+  .pessoal-janela::before,.cad-janela::before,.mx-gaveta::before{
+    backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade)) url(#vidro-lente-grande);}
 }
+.mx-gaveta::before{background:var(--vidro-reflexo), var(--vidro-cheio);}
+/* o vidro surge dobrando a luz, não aparecendo aos poucos (Apple: "gradually modulating the light bending"): o desfoque e a
+   cor crescem quando a janela abre */
+@property --vidro-desfoque{syntax:'<length>';inherits:true;initial-value:20px;}
+@property --vidro-saturacao{syntax:'<percentage>';inherits:true;initial-value:190%;}
+@keyframes vidro-surge{from{--vidro-desfoque:0px;--vidro-saturacao:100%;}}
+@media (prefers-reduced-motion:no-preference){
+  html:not([data-sem-animacao]) :is(.modal,.pessoal-janela,.cad-janela,.mx-gaveta,.versao-trava-caixa,.sci-paleta)::before{animation:vidro-surge .5s cubic-bezier(.2,.8,.2,1) both;}
+}
+/* o conteúdo se dissolve na borda ao rolar por baixo do topo da janela (o "scroll edge effect" da Apple) */
+.pessoal-rola,.cad-janela-conteudo{-webkit-mask-image:linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  mask-image:linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);}
+/* os cantos concêntricos (Apple: "concentric to their containers"): o item da lateral, a 8px da borda, com o canto da janela menos 8 */
+.pessoal-topico,.cad-janela-aba{border-radius:calc(var(--vidro-canto) - 8px);}
 .modal::after,.pessoal-janela::after,.cad-janela::after,.mx-gaveta::after,.versao-trava-caixa::after,.sci-paleta::after{
   content:"";position:absolute;inset:0;z-index:5;border-radius:inherit;pointer-events:none;padding:1px;background:var(--vidro-aro);
   -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);-webkit-mask-composite:xor;
@@ -9286,8 +9304,14 @@ html.fundo-embacado body::after{-webkit-backdrop-filter:none;backdrop-filter:non
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   .modal::before,.pessoal-janela::before,.cad-janela::before,.mx-gaveta::before,.versao-trava-caixa::before,.sci-paleta::before{background:var(--surface);}
 }
-@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
+/* "reduzir transparência": mais fosco, cobre mais o que está atrás (Apple: "frostier") */
+@media (prefers-reduced-transparency:reduce){
+  .modal::before,.pessoal-janela::before,.cad-janela::before,.mx-gaveta::before,.versao-trava-caixa::before,.sci-paleta::before{
+    background:light-dark(rgba(255,255,255,.92), rgba(24,28,36,.92));-webkit-backdrop-filter:blur(40px);backdrop-filter:blur(40px);}
+}
+/* "mais contraste": sólida, com a borda forte (Apple: "predominantly black or white" e borda contrastante) */
+@media (prefers-contrast:more){
   .modal::before,.pessoal-janela::before,.cad-janela::before,.mx-gaveta::before,.versao-trava-caixa::before,.sci-paleta::before{
     background:var(--surface);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;}
-  .modal::after,.pessoal-janela::after,.cad-janela::after,.mx-gaveta::after,.versao-trava-caixa::after,.sci-paleta::after{background:var(--border);}
+  .modal::after,.pessoal-janela::after,.cad-janela::after,.mx-gaveta::after,.versao-trava-caixa::after,.sci-paleta::after{background:var(--ink);}
 }
