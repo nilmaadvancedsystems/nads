@@ -113,6 +113,11 @@ export function useContabilDaEmpresa(nome: string, codigo: number | null = null)
       if (Object.keys(lidos).length) setG(x => ({ ...x, razoes: { ...(x.razoes || {}), ...lidos } }));
       return { contas: Object.keys(lidos), semConta, erros };
     },
+    /** o razão que o robô puxou de uma conta (01/12/2026): o nome do arquivo do robô começa pelo código da empresa, não da conta */
+    async importarRazaoDaConta(conta: string, f: File) {
+      const r = releitura.lerRazao(await f.arrayBuffer(), f.name);
+      setG(x => ({ ...x, razoes: { ...(x.razoes || {}), [conta]: { arquivo: f.name, razao: { ...r, conta } } } }));
+    },
     tirarRazao: (conta: string) => setG(x => { const r = { ...(x.razoes || {}) }; delete r[conta]; return { ...x, razoes: r }; }),
     /** o razão da conta (o código) */
     razaoDaConta: (conta: string): RazaoGuardado | null => razoes[conta] || null,
