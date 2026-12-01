@@ -163,7 +163,7 @@ export function ContabilNaImportacao({ nome, codigo, meses = [], soDiario = fals
           </div>
           <div className="imp-resumo"><div><span>{pedidos.length ? (pedidos.length - faltam) + ' de ' + pedidos.length + ' importados' + (faltam ? ' · falta' + (faltam === 1 ? '' : 'm') + ' ' + faltam : '') + (incompletos ? ' · ' + incompletos + (incompletos === 1 ? ' com mês faltando' : ' com meses faltando') : '')
             : razoes.length ? razoes.length + (razoes.length === 1 ? ' razão' : ' razões') : vm.dinamico ? 'Nenhuma conta das etapas com saldo no dinâmico' : 'Importe o dinâmico para ver quais razões a Tarefa precisa'}</span>
-            {roboDosRazoes.andando && <span>O robô de {roboDosRazoes.rotulo} está puxando {roboDosRazoes.andamento}</span>}
+            {roboDosRazoes.andando && <span>{roboDosRazoes.fila ? 'Na fila do robô de ' + roboDosRazoes.rotulo + ' (' + roboDosRazoes.fila + ' na frente) · ' + roboDosRazoes.andamento : 'O robô de ' + roboDosRazoes.rotulo + ' está puxando ' + roboDosRazoes.andamento}</span>}
             {roboDosRazoes.erro && <span className="ext-neg">{roboDosRazoes.erro}</span>}</div></div>
           <div className="imp-grupos">
             <div className="imp-grupo" aria-label="Razões das contas">
@@ -172,7 +172,7 @@ export function ContabilNaImportacao({ nome, codigo, meses = [], soDiario = fals
               {roboDosRazoes.disponivel && contasParaORobo.length > 0 ? (
                 // o ⬆ com o botão Vitor no menu: puxa cada razão que falta pelo robô do PC dele
                 <MenuDeImportar titulo="os razões" aceitar=".xls,.xlsx,.ods" travado={false} onArquivos={fs => { void importarRazoes(fs); }}
-                  robo={{ rotulo: roboDosRazoes.rotulo, andando: roboDosRazoes.andando, pct: roboDosRazoes.pct, conectando: roboDosRazoes.conectando, cancelar: roboDosRazoes.cancelar,
+                  robo={{ rotulo: roboDosRazoes.rotulo, andando: roboDosRazoes.andando, pct: roboDosRazoes.pct, conectando: roboDosRazoes.conectando, fila: roboDosRazoes.fila, cancelar: roboDosRazoes.cancelar,
                     pedir: () => roboDosRazoes.pedir(contasParaORobo),
                     titulo: 'Puxar do Alterdata ' + (faltam ? 'os ' + contasParaORobo.length + ' razões que faltam' : 'todos os ' + contasParaORobo.length + ' razões de novo') + ', um de cada vez, e importar cada um' }} />
               ) : (

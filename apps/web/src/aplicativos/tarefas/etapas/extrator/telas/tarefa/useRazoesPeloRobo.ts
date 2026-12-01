@@ -4,6 +4,7 @@
 // a fila segue. Só para o dono do robô (robosDePc); a fila vive enquanto a tela está aberta.
 import { useEffect, useRef, useState } from 'react';
 import { useEsperaDoPc } from '../../../../dados/useEsperaDoPc';
+import { useFilaDoPc } from '../../../../dados/filaDoPc';
 import { cancelarPedidoDoFiscal, ouvirRazoesDaConta, pedirRazaoDaConta, planilhaDoFiscal, roboDePcDoUsuario, type PedidoDoRazaoDaConta } from '../../../../dados/notasDoFiscal.firestore';
 
 const ANDANDO = ['pendente', 'pendentePc', 'trabalhando'];
@@ -59,13 +60,16 @@ export function useRazoesPeloRobo(o: { codigo: number | null; empresa: string; m
   }, [atual]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const espera = useEsperaDoPc(atual);
+  // na fila do robô (01/12/2026): outros pedidos na frente deste
+  const naFila = useFilaDoPc(atual);
   const feitas = fila ? fila.total - fila.resto.length - 1 : 0;
   return {
     disponivel, rotulo: doPc?.rotulo || '', andando: !!fila,
     /** "3 de 8 · conta 21401" */
     andamento: fila ? (feitas + 1) + ' de ' + fila.total + ' · conta ' + fila.conta : '',
     pct: fila ? Math.round(((feitas + (atual?.pct || 0) / 100) / fila.total) * 100) : 0,
-    conectando: !!fila && (!atual || atual.status === 'pendente' || atual.status === 'pendentePc'),
+    conectando: !!fila && (!atual || ((atual.status === 'pendente' || atual.status === 'pendentePc') && !atual.recebido)),
+    fila: naFila,
     erro: falha || espera,
     /** pede as contas, uma de cada vez */
     pedir(contas: readonly string[]) {

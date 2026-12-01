@@ -9,11 +9,12 @@ import { useRazaoDaContaPeloRobo } from './useRazaoDaContaPeloRobo';
 import { useDinamicoPeloRobo } from './useDinamicoPeloRobo';
 
 /** O robô para o menu do ⬆: o nome no item, se está puxando e o pedir. */
-export interface RoboDoImportar { rotulo: string; andando: boolean; pedir: () => void; titulo?: string; /** a barra (0 a 100) e o Cancelar */ pct?: number; cancelar?: () => void; /** clicado, o robô ainda não conectou: a barra carregando (19/11/2026) */ conectando?: boolean }
+export interface RoboDoImportar { rotulo: string; andando: boolean; pedir: () => void; titulo?: string; /** a barra (0 a 100) e o Cancelar */ pct?: number; cancelar?: () => void; /** clicado, o robô ainda não conectou: a barra carregando (19/11/2026) */ conectando?: boolean;
+  /** quantos pedidos o robô faz antes deste (01/12/2026): a barra amarela e "Na fila" até ele começar */ fila?: number }
 
 export function ComRoboDoRazao(p: { codigo: number | null; empresa: string; conta: string; meses: readonly string[]; importar: (f: File) => unknown; retomar?: boolean; children: (robo: RoboDoImportar | undefined) => ReactNode }) {
   const r = useRazaoDaContaPeloRobo(p);
-  const robo = r.disponivel ? { rotulo: r.rotulo, andando: r.andando, pct: r.pct, conectando: r.conectando, cancelar: r.cancelar, pedir: () => { void r.pedir(); }, titulo: 'Puxar o razão da conta ' + p.conta + ' do Alterdata' } : undefined;
+  const robo = r.disponivel ? { rotulo: r.rotulo, andando: r.andando, pct: r.pct, conectando: r.conectando, fila: r.fila, cancelar: r.cancelar, pedir: () => { void r.pedir(); }, titulo: 'Puxar o razão da conta ' + p.conta + ' do Alterdata' } : undefined;
   return (
     <>
       {p.children(robo)}
@@ -27,10 +28,16 @@ export function MenuDeImportar({ titulo, aceitar, travado, onArquivos, robo, gra
   const arquivo = useRef<HTMLInputElement>(null);
   // puxando (17/11/2026, Vitor: "coloca a opção de cancelar... coloca uma barra de progresso tbm"): a barra e o ×
   if (robo.andando) {
+    // na fila (01/12/2026, Vitor: "se eu estiver esperando deixa a barra amarela, assim que liberar ele deixa verde, mas coloca a
+    // descrição de fila também"): a barra amarela e quantos estão na frente; quando o robô começa este, volta a verde
+    const naFila = !robo.conectando && (robo.fila || 0) > 0;
+    const textoDaFila = naFila ? 'Na fila · ' + robo.fila + (robo.fila === 1 ? ' na frente' : ' na frente') : '';
     return (
-      <span className="imp-robo-mini" role="status" title={robo.conectando ? 'Conectando ao robô de ' + robo.rotulo + '…' : 'O robô de ' + robo.rotulo + ' está puxando ' + titulo}>
+      <span className={'imp-robo-mini' + (naFila ? ' na-fila' : '')} role="status"
+        title={robo.conectando ? 'Conectando ao robô de ' + robo.rotulo + '…' : naFila ? 'Na fila do robô de ' + robo.rotulo + ': ' + robo.fila + (robo.fila === 1 ? ' pedido' : ' pedidos') + ' antes de ' + titulo : 'O robô de ' + robo.rotulo + ' está puxando ' + titulo}>
         {/* clicado e o robô ainda não conectou: a barra carregando, de um lado ao outro (19/11/2026) */}
-        <span className={'imp-robo-barra' + (robo.conectando ? ' conectando' : '')}><span style={robo.conectando ? undefined : { width: Math.max(6, robo.pct || 0) + '%' }} /></span>
+        <span className={'imp-robo-barra' + (robo.conectando ? ' conectando' : '') + (naFila ? ' fila' : '')}><span style={robo.conectando || naFila ? undefined : { width: Math.max(6, robo.pct || 0) + '%' }} /></span>
+        {naFila && <span className="imp-robo-fila">{textoDaFila}</span>}
         {robo.cancelar && <button type="button" className="icon-btn icon-btn-sm imp-btn" onClick={robo.cancelar} title="Cancelar: o robô para e volta o Alterdata ao ponto de antes" aria-label="Cancelar o robô"><Icone nome="x" /></button>}
       </span>
     );
@@ -57,7 +64,7 @@ export function MenuDeImportar({ titulo, aceitar, travado, onArquivos, robo, gra
 /** O mesmo para o Balancete dinâmico do período (17/11/2026). */
 export function ComRoboDoDinamico(p: { codigo: number | null; empresa: string; meses: readonly string[]; importar: (f: File) => unknown; children: (robo: RoboDoImportar | undefined) => ReactNode }) {
   const r = useDinamicoPeloRobo(p);
-  const robo = r.disponivel ? { rotulo: r.rotulo, andando: r.andando, pct: r.pct, conectando: r.conectando, cancelar: r.cancelar, pedir: () => { void r.pedir(); }, titulo: 'Puxar o Balancete Dinâmico do período do Alterdata' } : undefined;
+  const robo = r.disponivel ? { rotulo: r.rotulo, andando: r.andando, pct: r.pct, conectando: r.conectando, fila: r.fila, cancelar: r.cancelar, pedir: () => { void r.pedir(); }, titulo: 'Puxar o Balancete Dinâmico do período do Alterdata' } : undefined;
   return (
     <>
       {p.children(robo)}
