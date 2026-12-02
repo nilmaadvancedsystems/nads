@@ -6,12 +6,23 @@
 #   - o UI Automation da janela da frente do Alterdata (as grades e a faixa de opções do DevExpress, que não são janelas),
 #     com prazo de 40 s.
 # Uso: python alterdata_olhar.py <pasta>   → escreve RESULTADO: {"ok": true, "foto": "...png", "arvore": "...txt"}
+import ctypes
 import json
 import os
 import sys
 import time
 
-import win32gui
+# a tela inteira, nos pixels de verdade (02/12/2026: o PC do Vitor está com 200% de zoom e a foto saía só com o canto de cima à
+# esquerda); com isso as posições da árvore também ficam em pixels de verdade, como as do UI Automation
+try:
+    ctypes.windll.shcore.SetProcessDpiAwareness(2)
+except Exception:
+    try:
+        ctypes.windll.user32.SetProcessDPIAware()
+    except Exception:
+        pass
+
+import win32gui  # noqa: E402
 
 sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # o -I tira a pasta do roteiro do caminho
