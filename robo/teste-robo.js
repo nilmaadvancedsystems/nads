@@ -2,6 +2,8 @@
 // Rode antes de publicar qualquer mudança no robô:  node teste-robo.js
 // Não acessa Gmail nem Firestore: só as funções de detecção.
 const r = require('./download-attachments');
+// o texto do DUA do Espírito Santo como o arquivador lê o PDF (02/12/2026; dados fictícios: o CLIENTE SEIS EXEMPLO)
+const T_DUA_ES = require('fs').readFileSync(require('path').join(__dirname, 'teste-guia-dua-es.txt'), 'utf8');
 
 let falhas = 0, total = 0;
 function igual(nome, obtido, esperado) {
@@ -1119,6 +1121,24 @@ igual('sem nome no assunto: não decide pelo nome', r.desempatarPorNome(fitos, '
     const u = 'HISTORICO ORGAO: SECRET EST FAZENDA-DAE ON LINE RECEITA: 0327-7 ICMS REC.ANTECIPADO-INDUSTRIA PERIODO REF. DOC. ORIGEM VENCIMENTO VALOR MULTA JUROS TOTAL 01 A 31/10/2026 3417 21/12/2026 344.12 0.00 0.00 344.12\n\nSECRETARIA DE ESTADO DE FAZENDA DE MINAS GERAIS\n\nDOCUMENTO DE ARRECADACAO ESTADUAL - DAE\n\nMES ANO DE REFERENCIA 10 / 2026\n';
     const g = F.camposDaGuiaFiscal('DAE', u);
     igual('fiscal: a receita do DAE do SIARE', [g.receita, g.tributo, F.colunaDaGuia('sn', 'DAE', g.tributo, g.parcelamento, g.receita)], ['0327-7 ICMS REC.ANTECIPADO-INDUSTRIA', 'ICMS', 'icms-ant']);
+  }
+  {
+    // 02/12/2026 (feedback DKEWGG: "Valor de ICMS não esta aparecendo!"): o DUA do Espírito Santo da Antecipação ICMS-ES (dados fictícios, o layout
+    // do PDF como o arquivador lê): é DAE, o valor no "Total", o vencimento, a referência e o "Serviço" como receita → coluna Antec.
+    const u = R.norm(T_DUA_ES);
+    igual('fiscal: o DUA do ES é DAE', R.REGRAS_PDF.find(r => r.re.test(u)).tipo, 'DAE');
+    const g = F.camposDaGuiaFiscal('DAE', u);
+    igual('fiscal: o DUA do ES (valor, vencimento, referência, receita e a coluna Antec. do Simples)', [g.tributo, g.valor, g.vencimento, g.competencia, g.receita, F.colunaDaGuia('sn', 'DAE', g.tributo, g.parcelamento, g.receita)], ['ICMS', 'R$1591,10', '10-01-2027', { mes: 11, ano: 2026 }, 'ICMS - ANTECIPACAO PARCIAL', 'icms-ant']);
+    // o DAE consolidado de Minas (várias notas; 02/12/2026, o da 492): a receita em cada linha da tabela, sem o "Receita:". A mesma em todas → a coluna dela
+    const consolidado = linhas => R.norm('DOCUMENTO DE ARRECADAÇÃO ESTADUAL - DAE\nHistórico: DAE CONSOLIDADO\nÓrgão: SECRET EST FAZENDA-DAE ON LINE\nNº do DAE      Receita                                   Período Ref.     Doc. Origem                  Valor        Multa        Juros        Total\n' + linhas.join('\n') + '\nTOTAL:          100.00         0.00         0.00       100.00\n');
+    const l1 = '00000000001-01 0326-9 ICMS REC.ANTECIPADO-COMERCIO       01 a 30/11/2026  1001                       60.00         0.00         0.00       60.00';
+    const l2 = '00000000002-02 0326-9 ICMS REC.ANTECIPADO-COMERCIO       01 a 30/11/2026  1002                       40.00         0.00         0.00       40.00';
+    const cIgual = F.camposDaGuiaFiscal('DAE', consolidado([l1, l2]));
+    igual('fiscal: o DAE consolidado com a mesma receita nas linhas: a coluna Antec.', [cIgual.receita, F.colunaDaGuia('sn', 'DAE', cIgual.tributo, cIgual.parcelamento, cIgual.receita)], ['0326-9 ICMS REC.ANTECIPADO-COMERCIO', 'icms-ant']);
+    const cDif = F.camposDaGuiaFiscal('DAE', consolidado([l1, l2.replace('0326-9 ICMS REC.ANTECIPADO-COMERCIO', '0317-8 ICMS DIFERENCA DE ALIQUOTA')]));
+    igual('fiscal: o DAE consolidado com receitas diferentes não escolhe a coluna', cDif.receita, '');
+    // o "Serviço" só vale no DUA: num DAE de Minas sem receita, continua sem coluna
+    igual('fiscal: o "Serviço" não vira receita fora do DUA', F.camposDaGuiaFiscal('DAE', R.norm('DOCUMENTO DE ARRECADACAO ESTADUAL - DAE\nServiço\nICMS - Antecipação Parcial\nTOTAL\n10,00')).receita, '');
   }
   {
     // 05/11/2026 (o lote da 356 e da 444): o DAE do ICMS normal sem o "Doc. Origem" no Histórico, como o arquivador lê o PDF
