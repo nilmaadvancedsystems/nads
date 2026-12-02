@@ -3,7 +3,7 @@
 // quando a planilha volta, ela entra na linha "Razão" como se a pessoa tivesse subido. Só para o dono do robô (robosDePc).
 import { useEffect, useRef, useState } from 'react';
 import { useEsperaDoPc } from '../../../../dados/useEsperaDoPc';
-import { useFilaDoPc } from '../../../../dados/filaDoPc';
+import { useFilaDoPc } from '../../../../dados/filaDoPc.firestore';
 import { marcarPedidoFeito, semConectar, useConexaoDoRobo } from '../../../../dados/useConexaoDoRobo';
 import { cancelarPedidoDoFiscal, ouvirRazoesDaConta, pedirRazaoDaConta, planilhaDoFiscal, roboDePcDoUsuario, type PedidoDoRazaoDaConta } from '../../../../dados/notasDoFiscal.firestore';
 

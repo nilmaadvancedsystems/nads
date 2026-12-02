@@ -4,7 +4,7 @@
 // a fila segue. Só para o dono do robô (robosDePc); a fila vive enquanto a tela está aberta.
 import { useEffect, useRef, useState } from 'react';
 import { useEsperaDoPc } from '../../../../dados/useEsperaDoPc';
-import { useFilaDoPc } from '../../../../dados/filaDoPc';
+import { useFilaDoPc } from '../../../../dados/filaDoPc.firestore';
 import { cancelarPedidoDoFiscal, ouvirRazoesDaConta, pedirRazaoDaConta, planilhaDoFiscal, roboDePcDoUsuario, type PedidoDoRazaoDaConta } from '../../../../dados/notasDoFiscal.firestore';
 
 const ANDANDO = ['pendente', 'pendentePc', 'trabalhando'];

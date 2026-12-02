@@ -3,7 +3,7 @@
 // Só para o dono do robô (robosDePc).
 import { useEffect, useRef, useState } from 'react';
 import { useEsperaDoPc } from '../../../../dados/useEsperaDoPc';
-import { useFilaDoPc } from '../../../../dados/filaDoPc';
+import { useFilaDoPc } from '../../../../dados/filaDoPc.firestore';
 import { marcarPedidoFeito, semConectar, useConexaoDoRobo } from '../../../../dados/useConexaoDoRobo';
 import { cancelarPedidoDoFiscal, ouvirDinamicos, pedirDinamico, planilhaDoFiscal, roboDePcDoUsuario, type PedidoDoFiscal } from '../../../../dados/notasDoFiscal.firestore';
 

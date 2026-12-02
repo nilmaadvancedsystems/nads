@@ -8,32 +8,23 @@
 //     Fiscal (29/10/2026: segmento, monofásico, ICMS-ST, antecipação, DIFAL, retenções, benefício, parcelamento…).
 // Cada opção numa linha solta (ConfigLinha): o nome, a descrição curta e o controle à direita.
 import { empresas } from '@nads/core';
-import { BotaoAcao, BotaoIcone, ConfigLinha, ConfigSecao, Icone, Interruptor, LogoSci, MenuSuspenso, SeletorMes, useCarregando, useRetorno } from '@nads/ui';
-import { useEffect, useState, type ReactNode } from 'react';
-import { bytesDoCcmei, ccmeiDaEmpresa, type CcmeiNoBanco } from '../../../dados/fonte';
-import { abrirBytes } from '../../carteira/comum';
+import { BotaoAcao, BotaoIcone, ConfigLinha, ConfigSecao, Icone, Interruptor, LogoSci, MenuSuspenso, SeletorMes, useCarregando } from '@nads/ui';
+import { useState, type ReactNode } from 'react';
 import { JanelaDaReceita } from './JanelaDaReceita';
-import { useDadosDaEmpresa } from './useDadosDaEmpresa';
+import { useCcmeiDaEmpresa, useDadosDaEmpresa } from './useDadosDaEmpresa';
 
 const dataBr = (iso: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : iso; };
 const Valor = ({ v }: { v: string }) => <span className={'cfg-valor' + (v ? '' : ' vazio')}>{v || '—'}</span>;
 
 /** O CCMEI guardado na Empresa nova (01/12/2026), com o Abrir; nada quando a empresa não tem. */
 function CcmeiDaEmpresa({ nome }: { nome: string }) {
-  const { toast } = useRetorno();
-  const [ccmei, setCcmei] = useState<CcmeiNoBanco | null>(null);
-  useEffect(() => {
-    let vale = true;
-    setCcmei(null);
-    if (nome) void ccmeiDaEmpresa(nome).then(c => { if (vale) setCcmei(c); }).catch(() => undefined);
-    return () => { vale = false; };
-  }, [nome]);
+  const { ccmei, abrir } = useCcmeiDaEmpresa(nome);
   if (!ccmei) return null;
   return (
     <Dado rotulo="CCMEI">
       <span className="cfg-razao">
         <span className="cfg-valor">{'Guardado em ' + dataBr(ccmei.enviadoEm) + (ccmei.enviadoPor ? ' por ' + ccmei.enviadoPor : '')}</span>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => { void abrirBytes(() => bytesDoCcmei(nome), ccmei.arquivo, toast); }}>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={abrir}>
           <Icone nome="fileText" />Abrir
         </button>
       </span>

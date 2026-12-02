@@ -8,7 +8,7 @@ import { simularSaudacao, useSaudacaoSimulada } from './saudacaoSimulada';
 import { useNovidade } from '../../../../comum/novidades';
 import { simularEmailPrincipal } from '../../casca/simulacaoDoEmailPrincipal';
 import { useOperador } from '../../casca/operador';
-import { useAcesso } from '../../dados/repo';
+import { useNaEquipe } from './useNaEquipe';
 
 export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof useInicio>['teste'] }) {
   const s = useSaudacaoSimulada();
@@ -22,9 +22,7 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
   const { aviso } = useRetorno();
   const [nadstal, setNadstal] = useState(false);
   // o sexo da pessoa (o "um"/"uma" da carta), do cadastro dela em Usuários: pela conta (o e-mail), nunca pelo nome
-  const equipe = useAcesso().equipe().lista;
-  const meuEmail = (op?.email || '').trim().toLowerCase();
-  const eu = meuEmail ? equipe.find(u => u.email.trim().toLowerCase() === meuEmail) : undefined;
+  const eu = useNaEquipe(op?.email);
   const fecharNadstal = useCallback(() => setNadstal(false), []);
   return (
     <>
