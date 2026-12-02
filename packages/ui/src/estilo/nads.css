@@ -9731,6 +9731,10 @@ html.natal[data-visual="cristal"] .drawer{background:var(--vidro-reflexo), var(-
   background:radial-gradient(120% 90% at 50% 0%, #1B4D33 0%, #0E2A1C 55%, #07150E 100%);color:#FFFFFF;
   animation:feliz-nadstal-entra .45s ease-out both !important;}
 @keyframes feliz-nadstal-entra{from{opacity:0;}to{opacity:1;}}
+/* o toque na tela de Natal não pisca azul no celular (02/12/2026, o app da Área do Cliente: "quando eu clico na tela com a
+   questão do natal ela pisca azul"): sem o realce de toque do Android, sem o anel do foco (a tela recebe o foco para o teclado)
+   e sem selecionar o texto num toque demorado */
+.feliz-nadstal{-webkit-tap-highlight-color:transparent;outline:none;-webkit-user-select:none;user-select:none;}
 .feliz-nadstal-neve{position:absolute;inset:0;pointer-events:none;}
 .feliz-nadstal-neve i{position:absolute;top:0;left:var(--x);width:var(--tam);height:var(--tam);border-radius:50%;background:#FFFFFF;opacity:var(--op);
   translate:0 -12px;animation:natal-cai var(--dur) linear var(--atraso) infinite, natal-balanca var(--balanco) ease-in-out var(--atraso) infinite alternate !important;}

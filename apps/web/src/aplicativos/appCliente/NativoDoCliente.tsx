@@ -10,6 +10,7 @@ import { areaCliente as ac } from '@nads/core';
 import { useEffect } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { aoAbrirPeloLink, aoVoltar, linksDeForaNoApp, pintarBarraDeStatus } from './dados/aparelhoDoCliente';
+import './nativoDoCliente.css';
 
 /** Fecha o que está aberto por cima da Área; diz se havia algo. */
 function fecharOQueEstaAberto(): boolean {
