@@ -271,7 +271,17 @@ def escolher_layout(lay, tentativa):
         time.sleep(.3)
         keyboard.send_keys('^a{DEL}', pause=0.02)
         keyboard.send_keys('Personalizada - Excel', pause=0.02, with_spaces=True)   # sem acento: o type_keys não digita ç/ã aqui
-        time.sleep(.8)
+        time.sleep(.4)
+        try:
+            print('DIAG: a pesquisa da lista ficou "' + (busca[0].window_text() or '') + '"', flush=True)
+        except Exception:
+            pass
+        # a pesquisa da lista do Alterdata (TAlterdataVCLEditSearchGrid) filtra no Enter, não a cada letra (02/12/2026: sem o
+        # Enter, o clique caía na lista inteira e o layout não trocava)
+        keyboard.send_keys('{ENTER}', pause=0.05)
+        time.sleep(1.2)
+        if not janelas('TcxPopupEditPopupWindow'):   # o Enter já escolheu (a lista fechou)
+            return
     else:
         print('DIAG: a lista de layouts sem a pesquisa: escolho pela linha', flush=True)
     rg = grade[0].rectangle()
@@ -281,6 +291,12 @@ def escolher_layout(lay, tentativa):
         # a 1ª linha da lista filtrada: o duplo clique escolhe e fecha a lista
         clique(LAYOUT)
         mouse.double_click(coords=(rg.left + 120, rg.top + 33))
+    elif tentativa == 2:
+        # um clique na 1ª linha e o Enter
+        clique(LAYOUT + ' (clique e Enter)')
+        mouse.click(coords=(rg.left + 120, rg.top + 33))
+        time.sleep(.3)
+        keyboard.send_keys('{ENTER}', pause=0.15)
     else:
         # pelo teclado: da pesquisa desce para a 1ª linha filtrada e o Enter escolhe
         clique(LAYOUT + ' (pelo teclado)')
