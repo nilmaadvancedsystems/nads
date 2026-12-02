@@ -9,37 +9,8 @@
 // (robo/alterdata-fila.js): o "passar na frente" primeiro, depois o criadoEm. Os pedidos do dono com status 'pendente' (o
 // mensal e o balancete da Conferência) também entram: o robô do PC pega os do dono nos dois status.
 import { useSyncExternalStore } from 'react';
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
-import { abrirBancoDoEntregas } from './conexaoEntregas.firestore';
-import { appDoEntregas } from './driveDasFerramentas.firestore';
+import { assinarFilaDoPc, ativosDaFila, versaoDaFila, type Ativo } from './filaDoPc.firestore';
 import { roboDePcDoUsuario, uidDoUsuario } from './notasDoFiscal.firestore';
-
-interface Ativo { id: string; status: string; criadoEm: string; naFrente: boolean; onde: string; /** quem pediu (criadoPorUid) */ uid?: string }
-
-let ativos: Ativo[] = [];
-let versao = 0;
-const ouvintes = new Set<() => void>();
-let parar: (() => void) | null = null;
-
-function assinar(f: () => void): () => void {
-  ouvintes.add(f);
-  if (!parar) {
-    try {
-      parar = onSnapshot(query(collection(abrirBancoDoEntregas(appDoEntregas()), 'pedidosAlterdata'), where('status', 'in', ['pendente', 'pendentePc', 'trabalhando'])), s => {
-        ativos = s.docs.map(d => {
-          const x = d.data();
-          return { id: d.id, status: String(x.status || ''), criadoEm: String(x.criadoEm || ''), naFrente: !!x.naFrenteEm, onde: String(x.onde || x.recebidoPor || ''), uid: String(x.criadoPorUid || '') };
-        });
-        versao++;
-        ouvintes.forEach(o => o());
-      }, () => undefined);
-    } catch { parar = null; }
-  }
-  return () => {
-    ouvintes.delete(f);
-    if (!ouvintes.size && parar) { parar(); parar = null; ativos = []; versao++; }
-  };
-}
 
 /**
  * Quantos pedidos o robô do PC faz antes deste (0 = este é o próximo ou já está andando; o mesmo robô, na ordem de chegada), de
@@ -60,8 +31,8 @@ export function aFrenteNaFila(p: { id: string; criadoEm: string }, lista: readon
 export function useFilaDoPc(pedido: { id: string; status: string; criadoEm: string; recebido: boolean } | null): number {
   const doPc = roboDePcDoUsuario();
   const esperando = !!doPc && !!pedido && pedido.status === 'pendentePc' && pedido.recebido;
-  useSyncExternalStore(esperando ? assinar : semAssinar, () => versao, () => versao);
-  return esperando && pedido && doPc ? aFrenteNaFila(pedido, ativos, doPc.maquina, uidDoUsuario()) : 0;
+  useSyncExternalStore(esperando ? assinarFilaDoPc : semAssinar, versaoDaFila, versaoDaFila);
+  return esperando && pedido && doPc ? aFrenteNaFila(pedido, ativosDaFila(), doPc.maquina, uidDoUsuario()) : 0;
 }
 
 const semAssinar = () => () => undefined;

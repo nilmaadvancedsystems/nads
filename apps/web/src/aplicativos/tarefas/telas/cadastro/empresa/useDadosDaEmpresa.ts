@@ -2,12 +2,13 @@
 // (Vitor, 30/09/2026: a regra fica no Cadastro): decide a aba Prestados na Importação e os serviços prestados
 // na Conferência. Grava na hora, com o registro no histórico.
 import { empresas, sci, tarefas } from '@nads/core';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ehDiretor, podeTrocarRazaoSocial } from '../../../casca/navegacao';
 import { useRetorno } from '@nads/ui';
 import { useNovidade } from '../../../../../comum/novidades';
 import { useOperador } from '../../../casca/operador';
-import { ativarEmpresaNoEntregas, empresasNovas, regimeNoEntregas } from '../../../dados/fonte';
+import { ativarEmpresaNoEntregas, bytesDoCcmei, ccmeiDaEmpresa, empresasNovas, regimeNoEntregas, type CcmeiNoBanco } from '../../../dados/fonte';
+import { abrirBytes } from '../../carteira/comum';
 import { useAcesso, useDadosDaEmpresaNoEntregas, useRegimesDoEntregas } from '../../../dados/repo';
 import { competenciaDeHoje, rotuloCompetencia, useCadastroAberto } from '../useCadastroAberto';
 import { somarMeses } from '../obrigacoes/useObrigacoesDaEmpresa';
@@ -363,4 +364,17 @@ export function useDadosDaEmpresa(rota: string) {
       },
     },
   };
+}
+
+/** O CCMEI guardado na Empresa nova (01/12/2026), com o Abrir; null quando a empresa não tem. (02/12/2026: saiu da tela, a View não fala com o repositório) */
+export function useCcmeiDaEmpresa(nome: string): { ccmei: CcmeiNoBanco | null; abrir: () => void } {
+  const { toast } = useRetorno();
+  const [ccmei, setCcmei] = useState<CcmeiNoBanco | null>(null);
+  useEffect(() => {
+    let vale = true;
+    setCcmei(null);
+    if (nome) void ccmeiDaEmpresa(nome).then(c => { if (vale) setCcmei(c); }).catch(() => undefined);
+    return () => { vale = false; };
+  }, [nome]);
+  return { ccmei, abrir: () => { if (ccmei) void abrirBytes(() => bytesDoCcmei(nome), ccmei.arquivo, toast); } };
 }
