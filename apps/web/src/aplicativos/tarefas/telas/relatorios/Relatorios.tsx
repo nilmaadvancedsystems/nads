@@ -1,6 +1,7 @@
-// O módulo Relatórios (02/12/2026: "coloca um modulo so de relatorios, bem estruturado, ai essa aba de papeis do mes vai ir
-// pra la"): cada papel do mês é uma página da barra lateral (Etiquetas do mês, Protocolo de tributos, de extratos e da
-// REINF), no lugar da janela "Papéis do mês" do Cadastro › Empresas. Em cima, o que o papel é; depois, as opções numa grade
+// Os papéis do mês na aba Relatórios do Fiscal (02/12/2026: "coloca um modulo so de relatorios, bem estruturado, ai essa aba
+// de papeis do mes vai ir pra la"; no mesmo dia, "preciso que fique na aba do fiscal, apenas eles utilizam"): cada papel é
+// uma página da barra lateral (Etiquetas do mês, Protocolo de tributos, de extratos e da REINF; /tarefas/fiscal/papel-<papel>),
+// no lugar da janela "Papéis do mês" do Cadastro › Empresas. Em cima, o que o papel é; depois, as opções numa grade
 // (rótulo e escolha), as empresas (a busca filtra; todas marcadas, a caixa do topo marca e desmarca todas) e, no pé, o
 // total e Imprimir. As regras e a impressão são as de sempre (usePapeisDoMes).
 import { Icone, Interruptor, Segmentado, SeletorMes, useCarregando, Vazio } from '@nads/ui';
