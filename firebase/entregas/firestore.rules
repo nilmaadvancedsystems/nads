@@ -552,6 +552,14 @@ service cloud.firestore {
         && request.resource.data.get('assunto', '') is string && request.resource.data.get('assunto', '').size() <= 200
         && request.resource.data.get('texto', '') is string && request.resource.data.get('texto', '').size() <= 5000;
     }
+    // o checklist do mês (nads › Fiscal › Cartas, 02/12/2026: "libera permissão para poder ativar ou desativar o envio para as
+    // empresas dela"): o Fiscal também grava a lista de quem não recebe (fora); a pausa do mês inteiro (ligado) segue só do admin
+    match /config/checklistMensal {
+      allow create, update: if doSetor('fiscal')
+        && request.resource.data.keys().hasOnly(['ligado', 'fora', 'atualizadoEm', 'atualizadoPor'])
+        && request.resource.data.fora is list && request.resource.data.fora.size() <= 3000
+        && request.resource.data.get('ligado', true) == (resource == null ? true : resource.data.get('ligado', true));
+    }
     // o modelo do e-mail das guias do nads › Fiscal › Enviar guias (03/11/2026): o fiscal também grava, só o assunto e o texto
     match /config/envioFiscal {
       allow write: if (ehAdmin() || doSetor('fiscal'))

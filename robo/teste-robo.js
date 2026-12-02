@@ -1083,6 +1083,8 @@ igual('sem nome no assunto: não decide pelo nome', r.desempatarPorNome(fitos, '
   igual('DP: o e-mail do Cadastro do nads vale no lugar do Entregas', dp.paraQuem([{ contato: { email: ' Novo@Cliente.com ' } }], { email: 'velho@x.com' }), ['novo@cliente.com']);
   igual('DP: sem e-mail no nads, vão os do Entregas (sem repetir)', dp.paraQuem([{ contato: {} }], { email: 'a@x.com', emails: ['B@x.com', 'a@x.com'] }), ['a@x.com', 'b@x.com']);
   igual('DP: e-mail inválido não conta', dp.paraQuem([{ contato: { email: 'sem-arroba' } }], { email: 'ruim' }), []);
+  igual('DP: dois e-mails no mesmo campo (; ou ,) recebem os dois', dp.paraQuem([{ contato: { email: 'Um@Exemplo.com; dois@exemplo.com.br', outrosEmails: ['tres@exemplo.com, um@exemplo.com'] } }], {}), ['um@exemplo.com', 'dois@exemplo.com.br', 'tres@exemplo.com']);
+  igual('DP: os outros e-mails do Cadastro também recebem', dp.paraQuem([{ contato: { email: 'a@exemplo.com', outrosEmails: ['b@exemplo.com'] } }], {}), ['a@exemplo.com', 'b@exemplo.com']);
   // o lote do DP (28/10/2026): a leitura do arquivador, a escolha na revisão, os grupos e os valores
   const L = require('./lote-dp');
   igual('lote: o valor da guia vira número', [L.valorNumero('R$1234,56'), L.valorNumero('1.234,56'), L.valorNumero('')], [1234.56, 1234.56, null]);

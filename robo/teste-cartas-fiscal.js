@@ -205,6 +205,30 @@ const ativosDe = lista => ({ size: lista.length, forEach: fn => lista.forEach((c
     assert.strictEqual(await K.mandarChecklistDoMes(db, { clientesAtivos: async () => ativosDe([{ codigoOrigem: '7', nome: 'A' }]), envio: async () => ({ podeMais: () => true }) }, '2026-11', new Set()), null);
   });
 
+  await caso('o checklist na hora (o botão da tela): sai com o automático travado, para todos os e-mails; só o Fiscal; o Recebe desligado não', async () => {
+    assert.strictEqual(K.CHECKLIST_LIBERADO, false, 'o automático segue travado');
+    const db = bancoDeMentira({
+      usuarios: { u1: { roles: ['fiscal'] }, u2: { roles: ['contabil'] } },
+      cadastro: [{ codigo: 7, nome: 'EMPRESA EXEMPLO LTDA', contato: { email: 'um@exemplo.com; dois@exemplo.com' } }],
+      config: { checklistMensal: { ligado: false, fora: ['9'] } },
+    });
+    const mandados = [];
+    const deps = {
+      db, clientesAtivos: async () => ativosDe([{ codigoOrigem: '7', nome: 'EMPRESA EXEMPLO LTDA' }]), pdf: Buffer.from('%PDF-1.4'),
+      agora: () => Date.parse('2026-12-02T12:00:00Z'), de: 'fiscal@x.com', assinatura: 'Nilma', enviar: async d => { mandados.push(d); return 'g1'; },
+    };
+    const p = { tipo: 'checklistMensal', status: 'pendente', naHora: true, competencia: '2026-12', codigo: '7', criadoPorUid: 'u1' };
+    const r = await K.atenderChecklistNaHora(p, deps);
+    assert.strictEqual(r.status, 'enviado');
+    assert.deepStrictEqual(r.para, ['um@exemplo.com', 'dois@exemplo.com']);
+    assert.strictEqual(mandados[0].para, 'um@exemplo.com, dois@exemplo.com');
+    assert.match(mandados[0].assunto, /dezembro de 2026/);
+    await assert.rejects(K.atenderChecklistNaHora(Object.assign({}, p, { criadoPorUid: 'u2' }), deps), /só quem é do Fiscal/);
+    await assert.rejects(K.atenderChecklistNaHora(Object.assign({}, p, { codigo: '9' }), deps), /Recebe desligado/);
+    await assert.rejects(K.atenderChecklistNaHora(Object.assign({}, p, { competencia: '2026-13' }), deps), /mês do checklist/);
+    assert.strictEqual(mandados.length, 1);
+  });
+
   console.log('\n' + ok + ' ok, ' + falhas + ' falha(s)');
   process.exit(falhas ? 1 : 0);
 })();
