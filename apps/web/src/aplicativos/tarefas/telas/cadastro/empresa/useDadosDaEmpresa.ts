@@ -3,10 +3,11 @@
 // na Conferência. Grava na hora, com o registro no histórico.
 import { empresas, sci, tarefas } from '@nads/core';
 import { useMemo, useState } from 'react';
-import { podeTrocarRazaoSocial } from '../../../casca/navegacao';
+import { ehDiretor, podeTrocarRazaoSocial } from '../../../casca/navegacao';
+import { useRetorno } from '@nads/ui';
 import { useNovidade } from '../../../../../comum/novidades';
 import { useOperador } from '../../../casca/operador';
-import { empresasNovas, regimeNoEntregas } from '../../../dados/fonte';
+import { ativarEmpresaNoEntregas, empresasNovas, regimeNoEntregas } from '../../../dados/fonte';
 import { useAcesso, useDadosDaEmpresaNoEntregas, useRegimesDoEntregas } from '../../../dados/repo';
 import { competenciaDeHoje, rotuloCompetencia, useCadastroAberto } from '../useCadastroAberto';
 import { somarMeses } from '../obrigacoes/useObrigacoesDaEmpresa';
@@ -22,6 +23,7 @@ export function useDadosDaEmpresa(rota: string) {
   const [regimeDesde, setRegimeDesde] = useState(hoje);
   useRegimesDoEntregas();
   const codigo = c.empresa?.codigo ?? null;
+  const { modal, toast } = useRetorno();
   const doEntregas = regimeNoEntregas(codigo);
   const padraoEntregas = empresas.cadastro.regimeDoEntregas(doEntregas);
   // os dados da empresa que o Entregas tem (o CNPJ, o cadastro de lá e a Receita; 14/10/2026)
@@ -72,6 +74,11 @@ export function useDadosDaEmpresa(rota: string) {
     const novo = empresas.cadastro.definirParametrosFiscais(c.cadastro, { [campo]: igual ? null : valor }, c.por, new Date());
     if (novo !== c.cadastro) c.salvar(novo);
   }
+  // a situação na Receita (o motivo do Desativar, 02/12/2026): ATIVA, BAIXADA, INAPTA… e desde quando (dd/mm/aaaa)
+  const retratoReceita = empresas.cadastro.retratoQueVale(c.cadastro.receita, daReceitaNoEntregas);
+  const situacaoNaReceita = (retratoReceita.situacao || '').toUpperCase();
+  const desdeIso = retratoReceita.situacaoDesde || '';
+  const desdeNaReceita = /^\d{4}-\d{2}-\d{2}/.test(desdeIso) ? desdeIso.slice(8, 10) + '/' + desdeIso.slice(5, 7) + '/' + desdeIso.slice(0, 4) : '';
   // os dados que a tela mostra (26/11/2026: "queria cadastrar a empresa manualmente tbm"): o digitado à mão vale primeiro;
   // sem ele, o da Receita; sem ela, o do Entregas
   const dados = (() => {
@@ -319,6 +326,41 @@ export function useDadosDaEmpresa(rota: string) {
       if (c.carregando) return;
       const novo = empresas.cadastro.definirSocios(c.cadastro, lista, c.por, new Date());
       if (novo !== c.cadastro) c.salvar(novo);
+    },
+    /**
+     * Desativar a empresa (02/12/2026: "preciso de um botão para desativar uma empresa que já foi baixada"): só o admin e o
+     * diretor; sai das listas e das rotinas do nads (o Cadastro continua com ela, marcada) e do Entregas (os robôs, a rota).
+     * O motivo é a situação na Receita, quando ela não está ativa. Reativar faz o caminho de volta.
+     */
+    desativacao: {
+      pode: ehDiretor(operador),
+      inativa: c.cadastro.inativa || null,
+      /** a Receita diz que a empresa não está ativa (o botão aparece em destaque) */
+      sugerida: !!situacaoNaReceita && situacaoNaReceita !== 'ATIVA',
+      async desativar() {
+        if (c.carregando || c.cadastro.inativa) return;
+        const motivo = situacaoNaReceita && situacaoNaReceita !== 'ATIVA'
+          ? situacaoNaReceita + (desdeNaReceita ? ' desde ' + desdeNaReceita : '') + ' na Receita' : 'Desativada no nads';
+        const ok = await modal<boolean>({ icone: 'alert', titulo: 'Desativar ' + (c.empresa?.nome || 'a empresa') + '?',
+          texto: 'Ela sai das listas, das rotinas e dos robôs (o Entregas também). O cadastro e o histórico ficam, e dá para reativar aqui.',
+          botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Desativar', valor: true, variante: 'btn-danger' }] });
+        if (!ok) return;
+        const salvo = await c.salvar(empresas.cadastro.definirInativa(c.cadastro, motivo, c.por, new Date()));
+        if (!salvo) return;
+        try {
+          if (codigo != null) await ativarEmpresaNoEntregas(codigo, false);
+          toast('Empresa desativada.');
+        } catch { toast('Desativada no nads; no Entregas não deu. Desative lá pela janela do cliente.'); }
+      },
+      async reativar() {
+        if (c.carregando || !c.cadastro.inativa) return;
+        const salvo = await c.salvar(empresas.cadastro.definirInativa(c.cadastro, null, c.por, new Date()));
+        if (!salvo) return;
+        try {
+          if (codigo != null) await ativarEmpresaNoEntregas(codigo, true);
+          toast('Empresa reativada.');
+        } catch { toast('Reativada no nads; no Entregas não deu. Reative lá pela janela do cliente.'); }
+      },
     },
   };
 }

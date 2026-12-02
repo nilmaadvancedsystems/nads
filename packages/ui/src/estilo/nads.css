@@ -9660,6 +9660,12 @@ html.natal[data-visual="cristal"] .drawer{background:var(--vidro-reflexo), var(-
    animação da Minha página (o !important, como o Interruptor), só não com "reduzir movimento" (aí as luzes ficam acesas) */
 /* o pisca-pisca colorido (02/12/2026, a Área do Cliente: "melhor do que o do Tarefas"): o fio verde-escuro, as lâmpadas em
    gota com o soquete, cada uma acendendo no seu tempo com o halo da própria cor (a cor vem no style, em color) */
+/* a empresa desativada no Cadastro (02/12/2026): a faixa no alto dos Dados da empresa, o botão Desativar embaixo da situação
+   e a linha apagada na lista do Cadastro */
+.cad-inativa{display:flex;align-items:center;gap:10px;margin-bottom:16px;}
+.cad-inativa > span{flex:1;min-width:0;}
+.cad-desativar{margin-top:8px;align-self:flex-start;}
+tr.cad-linha-inativa td{opacity:.6;}
 .natal-rajada{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1500;}
 .natal-rajada span{position:absolute;top:0;line-height:1;}
 .natal-rajada-ponto{border-radius:50%;background:light-dark(#BCCBE0, #FFFFFF);box-shadow:0 0 4px light-dark(#8FA6C7, #FFFFFFAA);}
