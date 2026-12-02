@@ -2,7 +2,7 @@
 // fundo e nos cartões (as telas OLED apagam o pixel preto: economiza bateria e o contraste fica máximo). Fica só no
 // navegador (localStorage), como o tema claro/escuro do nads; o <html> ganha data-oled e o tema fica escuro.
 import { usarNivelDeAnimacaoNestaVisita } from '@nads/ui';
-import { natalLigado } from '../../../comum/natal';
+import { natalLigado, natalNaTela } from '../../../comum/natal';
 
 const CHAVE = 'nads-area-cliente|oled';
 
@@ -64,7 +64,8 @@ export function definirNatal(ligado: boolean): void {
 
 export function ligarNatal(): void {
   if (typeof document === 'undefined') return;
-  document.documentElement.classList.toggle('natal', natalLigado() && !natalDesligadoPeloCliente());
+  // natalNaTela: o código da Área também carrega dentro do nads da equipe; lá vale a chave de Minha conta (comum/natal.ts)
+  document.documentElement.classList.toggle('natal', natalNaTela() && !natalDesligadoPeloCliente());
   // a fonte natalina do título do Feliz Natal (a mesma do nads): só baixa com o tema ligado
   if (natalLigado() && !document.getElementById('fonte-natalina')) {
     document.head.append(Object.assign(document.createElement('link'), {

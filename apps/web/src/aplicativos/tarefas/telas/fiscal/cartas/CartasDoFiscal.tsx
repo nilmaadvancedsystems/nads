@@ -140,6 +140,11 @@ export function CartasDoFiscal() {
                 onClick={() => void vm.mandarTeste()} title="Manda a carta do 1º marcado só para o e-mail do escritório">
                 <Icone nome="envelope" />Mandar teste ao escritório
               </BotaoAcao>
+              {/* as cartas dos marcados num PDF só, para entregar em mãos (02/12/2026) */}
+              <BotaoAcao className="btn btn-outline" carregando={vm.pedindo === 'imprimir'} textoCarregando="Montando…" disabled={!vm.quantosParaImprimir || !!vm.problema}
+                onClick={() => void vm.imprimirCartas()} title="Abre as cartas dos marcados num PDF só, para imprimir e entregar em mãos">
+                <Icone nome="printer" />Imprimir marcados{vm.quantosParaImprimir ? ' · ' + vm.quantosParaImprimir : ''}
+              </BotaoAcao>
               <BotaoAcao carregando={vm.pedindo === 'enviar'} textoCarregando="Pedindo…" disabled={!vm.quantosMarcados || !!vm.problema} onClick={() => void vm.enviar()}>
                 <Icone nome="aviao" />Enviar marcados{vm.quantosMarcados ? ' · ' + vm.quantosMarcados : ''}
               </BotaoAcao>

@@ -462,7 +462,8 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       await banco.atualizar(id, { status: 'pronto', resultado: msgs.join(' · ') || 'importação concluída', empresaAlterdata: String(r.empresa || '').slice(0, 200), andamento: andamentoFim, fimEm: agora() });
       if (painel) painel.atividade('alterdata', 'Importou lançamentos na ' + codigo + ' (lote "' + lote + '") no Alterdata', p.criadoPor ? 'pedido de ' + p.criadoPor : '');
     } else {
-      await banco.atualizar(id, { status: 'erro', erro: classe ? mensagemClara(classe, [r.erro]) : String(r.erro || 'não deu').slice(0, 500), resultado: msgs.join(' · '), andamento: andamentoFim, fimEm: agora() });
+      // o que o roteiro viu na tela (DIAG:) vai junto no pedido (02/12/2026: o layout que não trocava, sem pista de por quê)
+      await banco.atualizar(id, { status: 'erro', erro: classe ? mensagemClara(classe, [r.erro]) : String(r.erro || 'não deu').slice(0, 500), resultado: msgs.join(' · '), diag: Array.isArray(r.diag) ? r.diag.slice(0, 40) : [], andamento: andamentoFim, fimEm: agora() });
       if (painel) painel.erro('alterdata', 'Importação na ' + codigo, String(r.erro || ''));
     }
     log('Alterdata: fim da importação', id, codigo, r.ok ? 'ok' : 'erro: ' + r.erro);

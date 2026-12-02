@@ -169,6 +169,38 @@ export function useTelaDasCartas() {
     } catch (e) { toast('Não consegui pedir: ' + (e instanceof Error ? e.message : String(e))); } finally { setPedindo(''); }
   }
 
+  /**
+   * as cartas dos marcados num PDF só, para imprimir (02/12/2026: "coloca um botao para imprimir a carta de balanco, pq tem
+   * empresas que sao entregues em maos impressos"): a Declaração e a Carta de cada um, sem a assinatura digital (no papel,
+   * quem assina é o escritório, à mão); abre numa aba nova, com a impressão do navegador
+   */
+  async function imprimirCartas() {
+    const lista = marcadosDaTela;
+    if (!lista.length || pedindo) return;
+    if (problema) { toast('Não dá: ' + problema + '.'); return; }
+    const aba = window.open('', '_blank');
+    setPedindo('imprimir');
+    try {
+      const { desenharCartaDeBalanco } = await import('./cartaDeBalancoPdf');
+      const { PDFDocument } = await import('pdf-lib');
+      const junto = await PDFDocument.create();
+      const hoje = new Date();
+      for (const l of lista) {
+        const uma = await PDFDocument.load(await desenharCartaDeBalanco(cf.dadosDaCarta({ empresa: l.nome, ano, prazo, hoje })));
+        for (const pagina of await junto.copyPages(uma, uma.getPageIndices())) junto.addPage(pagina);
+      }
+      junto.setTitle('Cartas de balanço ' + ano);
+      const bytes = await junto.save();
+      const url = URL.createObjectURL(new Blob([bytes.slice().buffer], { type: 'application/pdf' }));
+      if (aba && !aba.closed) aba.location.href = url; else window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
+      toast(lista.length + (lista.length === 1 ? ' carta pronta' : ' cartas prontas') + ' para imprimir: use a impressora na aba que abriu.');
+    } catch (e) {
+      try { aba?.close(); } catch { /* já fechou */ }
+      toast('Não consegui montar as cartas: ' + (e instanceof Error ? e.message : String(e)));
+    } finally { setPedindo(''); }
+  }
+
   /** abre o PDF da carta de um cliente numa aba nova (sem a assinatura digital: o robô assina no envio) */
   async function verCarta(l: { codigo: number; nome: string }) {
     if (problema) { toast('Não dá: ' + problema + '.'); return; }
@@ -186,6 +218,7 @@ export function useTelaDasCartas() {
   }
 
   // ── o Checklist do mês ──
+  const carregandoDaTela = !cadastros.carregada || !permitidas.carregada;
   const competencia = mesDeHoje();
   const registros = aba === 'checklist' ? repo.checklist(competencia) : VAZIO;
   const situacaoDoChecklist = useMemo(() => cf.situacaoPorCliente(registros.lista, 'checklistMensal', { competencia }), [registros.lista, competencia]);
@@ -209,7 +242,10 @@ export function useTelaDasCartas() {
     else if (l.situacao?.situacao === 'erro') numerosDoChecklist.naoDeu++;
   }
 
-  const paraMandarAgora = linhasDoChecklist.filter(l => !l.fora && !!l.email && cf.podeMandarDeNovo(l.situacao));
+  // só depois de ler o Recebe (config) e os registros do mês (02/12/2026: antes de chegar a config, a lista de fora estava
+  // vazia e o botão contava todos os clientes da tela: saíram 217 pedidos no lugar dos 37 da Adivania)
+  const prontoParaMandar = config.carregado && registros.carregados && !carregandoDaTela;
+  const paraMandarAgora = prontoParaMandar ? linhasDoChecklist.filter(l => !l.fora && !!l.email && cf.podeMandarDeNovo(l.situacao)) : [];
   async function mandarAgora() {
     const lista = paraMandarAgora;
     if (!lista.length || pedindo) return;
@@ -228,6 +264,8 @@ export function useTelaDasCartas() {
   }
 
   async function gravarConfig(c: cf.ConfigDoChecklist) {
+    // a lista de fora vai inteira: antes de ler a do banco, gravar apagaria a dos outros (02/12/2026)
+    if (!config.carregado) { toast('Espere a lista do Recebe carregar.'); return; }
     setPedindo('config');
     // sem aviso de "feito" (30/11/2026: o aviso de cada clique cobria as linhas da tabela): a chave da linha e o alerta de
     // pausado, dentro do cartão, já mostram; o erro avisa sempre
@@ -249,7 +287,9 @@ export function useTelaDasCartas() {
     ano, setAno, prazo, prazoTexto, setPrazoTexto, problema, linhas, carregandoCartas: !cartas.carregados, contagem,
     marcado: (codigo: number) => marcados.has(codigo), podeMarcar, alternar, marcarTodos,
     todosMarcados: linhas.some(podeMarcar) && linhas.filter(podeMarcar).every(l => marcados.has(l.codigo)),
-    quantosMarcados: marcadosDaTela.filter(podeMarcar).length, enviar, mandarTeste, verCarta,
+    quantosMarcados: marcadosDaTela.filter(podeMarcar).length, enviar, mandarTeste, verCarta, imprimirCartas,
+    // para imprimir vale qualquer marcado (a carta já enviada também: o cliente pode querer o papel)
+    quantosParaImprimir: marcadosDaTela.length,
     // o resumo do alto da carta (30/11/2026, como no checklist)
     numerosDaCarta, prazoDaCartaCurto: prazo ? diaEMes(prazo) : '—',
     // o checklist

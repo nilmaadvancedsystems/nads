@@ -1,4 +1,6 @@
-// ViewModel dos papéis do mês do Cadastro › Empresas (Heverton, 20/10/2026), no padrão das Etiquetas da folha do DP:
+// ViewModel dos papéis do mês (Heverton, 20/10/2026), no padrão das Etiquetas da folha do DP. Era a janela "Papéis do mês"
+// do Cadastro › Empresas; desde 02/12/2026 cada papel é uma página do módulo Relatórios ("coloca um modulo so de relatorios,
+// bem estruturado, ai essa aba de papeis do mes vai ir pra la"):
 //   - "Etiquetas do mês" ("Gerador de etiqueta mensal"; a planilha ETIQUETA ENVELOPE 2026): a competência, o
 //     departamento (Fiscal por padrão), quantas por página e o texto da caixa (o tipo, PJ-F, por padrão);
 //   - "Protocolo de tributos" ("Relatório de empresa (Movimentação mensal)"; a planilha RELATORIO EMPRESA 2026): a
@@ -12,32 +14,33 @@
 import { arquivoFisico as af, tarefas as t } from '@nads/core';
 import { logoNilmaParaImprimir, useRetorno } from '@nads/ui';
 import { useEffect, useMemo, useState } from 'react';
-import { competenciasDaTela } from '../../../casca/navegacao';
-import type { DocumentoMensal } from '../../../dados/entregasDeDocumentos';
-import { useArquivoFisico, useEntregasDeDocumentos, useExecucoesDoPeriodo, useGmailDoEntregas } from '../../../dados/repo';
-import { useOperador } from '../../../casca/operador';
-import { imprimirHtml } from '../../dp/imprimirHtml';
-import { qrDoEnvelope } from '../../arquivo-fisico/imprimirEtiquetas';
-import { useClientesDoDp } from '../../dp/useClientesDoDp';
-import { estadosDaReinf } from '../../fiscal/reinf/useReinf';
-import type { LinhaEmpresa } from './useListaDoCadastro';
+import { competenciasDaTela } from '../../casca/navegacao';
+import type { DocumentoMensal } from '../../dados/entregasDeDocumentos';
+import { useArquivoFisico, useEntregasDeDocumentos, useExecucoesDoPeriodo, useGmailDoEntregas } from '../../dados/repo';
+import { useOperador } from '../../casca/operador';
+import { imprimirHtml } from '../dp/imprimirHtml';
+import { qrDoEnvelope } from '../arquivo-fisico/imprimirEtiquetas';
+import { useClientesDoDp } from '../dp/useClientesDoDp';
+import { estadosDaReinf } from '../fiscal/reinf/useReinf';
+import type { LinhaEmpresa } from '../cadastro/escolher/useListaDoCadastro';
 
-export type PapelDoCadastro = 'etiquetas' | 'protocolo' | 'extratos' | 'reinf';
+export type PapelDoMes = 'etiquetas' | 'protocolo' | 'extratos' | 'reinf';
 /** os protocolos do ano (uma coluna por mês) */
-const DO_ANO: readonly PapelDoCadastro[] = ['extratos', 'reinf'];
+const DO_ANO: readonly PapelDoMes[] = ['extratos', 'reinf'];
 export type TextoDaCaixa = 'tipo' | 'sigla' | 'regime' | 'branco';
 export const TEXTOS_DA_CAIXA: { valor: TextoDaCaixa; rotulo: string }[] = [
   { valor: 'tipo', rotulo: 'PJ-F' }, { valor: 'sigla', rotulo: 'Sigla' }, { valor: 'regime', rotulo: 'Regime' }, { valor: 'branco', rotulo: 'Nada' },
 ];
 
-export function usePapeisDoCadastro(linhas: readonly LinhaEmpresa[]) {
+/** papel: a página do Relatórios aberta (o papel fica fixo nela). */
+export function usePapeisDoMes(linhas: readonly LinhaEmpresa[], papel: PapelDoMes) {
   const { toast } = useRetorno();
   // as etiquetas do mês impressas viram envelopes esperando quem arquive (Arquivo físico › A arquivar; 19/11/2026)
   const arquivo = useArquivoFisico();
   const quem = useOperador().operador?.nome || '';
   const entregas = useEntregasDeDocumentos();
   const gmail = useGmailDoEntregas();
-  const [aberto, setAberto] = useState<PapelDoCadastro | null>(null);
+  const aberto = papel;
   // a competência de trabalho da tela (em outubro, o movimento de setembro)
   const [competencia, setCompetencia] = useState(() => competenciasDaTela(1)[0]);
   const [departamento, setDepartamento] = useState<t.DepartamentoDoEnvelope>('Fiscal');
@@ -45,6 +48,8 @@ export function usePapeisDoCadastro(linhas: readonly LinhaEmpresa[]) {
   const [grupoId, setGrupoId] = useState(t.GRUPOS_DO_PROTOCOLO[0].id);
   const [preencher, setPreencher] = useState(true);
   const [desmarcadas, setDesmarcadas] = useState<ReadonlySet<string>>(new Set());
+  // outra página, todas as empresas marcadas de novo
+  useEffect(() => { setDesmarcadas(new Set()); }, [papel]);
   const grupo = t.grupoDoProtocolo(grupoId);
   // os protocolos do ano: o da competência de trabalho (em janeiro, ainda o ano passado) ou o anterior
   const deTrabalho = competenciasDaTela(1)[0];
@@ -122,8 +127,6 @@ export function usePapeisDoCadastro(linhas: readonly LinhaEmpresa[]) {
   const textoDaCaixa = (regime: string) => (caixa === 'branco' ? '' : caixa === 'tipo' ? t.tipoNaEtiqueta(regime, departamento) : caixa === 'regime' ? regime : t.regimeAbreviado(regime));
   return {
     aberto,
-    abrir: (p: PapelDoCadastro) => { setDesmarcadas(new Set()); setAberto(p); },
-    fechar: () => setAberto(null),
     competencia, setCompetencia,
     departamento, setDepartamento, departamentos: t.DEPARTAMENTOS_DO_ENVELOPE.map(d => ({ valor: d, rotulo: d })),
     caixa, setCaixa, textosDaCaixa: TEXTOS_DA_CAIXA,
@@ -174,9 +177,8 @@ export function usePapeisDoCadastro(linhas: readonly LinhaEmpresa[]) {
         imprimirHtml(t.htmlDoProtocolo({ competencia, grupo, linhas: linhasDoProtocolo, logo: logoNilmaParaImprimir('colorida') }));
         toast('Protocolo pronto: escolha a impressora');
       }
-      setAberto(null);
     },
   };
 }
 
-export type VmPapeis = ReturnType<typeof usePapeisDoCadastro>;
+export type VmPapeis = ReturnType<typeof usePapeisDoMes>;

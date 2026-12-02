@@ -19,7 +19,7 @@ export const BASE = '/tarefas';
  */
 export const FERRAMENTAS_DO_FISCAL: readonly string[] = ['sintegra', 'faturamento', 'rateio-frete', 'simples', 'fator-r', 'antecipacao-es', 'auditoria-itens', 'tabelas-reforma'];
 
-export type IdAplicacao = 'inicio' | 'minhas-empresas' | 'lancatudo' | 'shadersci' | 'controle-contabil' | 'contabil' | 'cadastro' | 'fiscal' | 'dp' | 'senhas' | 'drive' | 'contato' | 'mandei' | 'financeiro' | 'entregas' | 'area-cliente' | 'ferramentas' | 'arquivo-fisico' | 'carteira' | 'administrativo' | 'insights' | 'desenvolvedor';
+export type IdAplicacao = 'inicio' | 'minhas-empresas' | 'lancatudo' | 'shadersci' | 'controle-contabil' | 'contabil' | 'cadastro' | 'fiscal' | 'dp' | 'senhas' | 'drive' | 'contato' | 'mandei' | 'financeiro' | 'entregas' | 'area-cliente' | 'ferramentas' | 'arquivo-fisico' | 'carteira' | 'administrativo' | 'insights' | 'desenvolvedor' | 'relatorios';
 
 export interface Pagina {
   id: string; rotulo: string; icone: NomeIcone; titulo: string; /** a logo da marca no lugar do ícone (fgts na lateral; as outras nas abas do Fiscal) */ marca?: 'fgts' | 'simples' | 'receita' | 'sped' | 'sieg';
@@ -111,9 +111,7 @@ export const APLICACOES: readonly Aplicacao[] = [
     // a auditoria tributária dos itens (04/11/2026: o prompt "Gestor Fiscal e Auditor Tributário" virou ferramenta): a
     // planilha de itens ganha o PIS/COFINS (monofásico, alíquota zero) e o ICMS-ST de MG, e sai auditada
     { id: 'auditoria-itens', rotulo: 'Auditoria de itens', icone: 'checklist', titulo: 'Auditoria de itens — PIS/COFINS e ICMS-ST MG', secao: 'Ferramentas' },
-    // as cartas aos clientes (12/11/2026: "preciso de um envio de carta de balanco para varios clientes para o final do ano,
-    // e todo mês enviar mandar um cheklist do que ele tem que enviar"): a Carta de balanço e o Checklist mensal, pelo robô
-    { id: 'cartas', rotulo: 'Cartas aos clientes', icone: 'envelope', titulo: 'Cartas aos clientes', secao: 'Ferramentas' },
+    // as Cartas aos clientes foram para o módulo Relatórios (02/12/2026: "quero que vai pra ca"); o link antigo leva para lá
     // as tabelas oficiais da Reforma (22/11/2026: a fase 2 das calculadoras da Receita): o cClassTrib, o CST e as alíquotas
     { id: 'tabelas-reforma', rotulo: 'Tabelas da Reforma', icone: 'fileSearch', titulo: 'Tabelas da Reforma — cClassTrib, CST e alíquotas', secao: 'Ferramentas' },
   ] },
@@ -239,6 +237,19 @@ export const APLICACOES: readonly Aplicacao[] = [
     // a Visão geral, o Robô, a Saúde dos robôs, o Uso do sistema, o Sistema e agentes e a Releitura dos extratos saíram do menu
     // (25/11/2026: "remove isso"); as telas continuam no código
     ...PAGINAS_NO_MENU.map(p => ({ id: p.id, rotulo: p.rotulo, icone: p.icone, titulo: p.titulo, secao: 'Admin', soAdmin: true })),
+  ] },
+  // os Relatórios (02/12/2026: "coloca um modulo so de relatorios, bem estruturado, ai essa aba de papeis do mes vai ir pra
+  // la"): os papéis do mês para imprimir, um por página, no lugar do menu "Papéis do mês" do Cadastro › Empresas. Para todo o
+  // escritório; cada um vê as empresas que pode abrir (useEmpresasPermitidas, como na lista do Cadastro)
+  { id: 'relatorios', nome: 'Relatórios', icone: 'printer', grupo: 'Escritório', pronta: true, paginas: [
+    // as cartas aos clientes (12/11/2026: "preciso de um envio de carta de balanco para varios clientes para o final do ano,
+    // e todo mês enviar mandar um cheklist do que ele tem que enviar"): a Carta de balanço e o Checklist mensal, pelo robô.
+    // Eram uma aba do Fiscal; vieram para cá em 02/12/2026 ("quero que vai pra ca"). Só o Fiscal e o admin (aplicacoesDe)
+    { id: 'cartas', rotulo: 'Cartas aos clientes', icone: 'envelope', titulo: 'Cartas aos clientes', secao: 'Cartas' },
+    { id: 'etiquetas', rotulo: 'Etiquetas do mês', icone: 'fileText', titulo: 'Etiquetas do mês', secao: 'Papéis do mês' },
+    { id: 'protocolo', rotulo: 'Protocolo de tributos', icone: 'list', titulo: 'Protocolo de entrega de tributos', secao: 'Papéis do mês' },
+    { id: 'extratos', rotulo: 'Protocolo de extratos', icone: 'landmark', titulo: 'Protocolo de extratos', secao: 'Papéis do ano' },
+    { id: 'reinf', rotulo: 'Protocolo da REINF', icone: 'fileUp', titulo: 'Protocolo da REINF', secao: 'Papéis do ano' },
   ] },
   // as Ferramentas (30/10/2026: "um botão de Ferramentas ao lado da engrenagem"): utilitários de documentos que rodam no
   // navegador (PDF: separar, juntar, girar, tirar páginas, virar imagem ou texto; planilhas). Sem entrada na gaveta: o botão
@@ -375,6 +386,8 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
       ? { ...a, paginas: a.paginas.filter(p => !['comissoes-equipe', 'holerites-equipe', 'insumos-equipe'].includes(p.id)) }
       : { ...a, paginas: a.paginas.filter(p => p.id !== 'equipe') }))
     .map(a => (a.id === 'entregas' && !ehDiretor(op) ? { ...a, paginas: a.paginas.filter(p => p.id === 'painel') } : a))
+    // as Cartas aos clientes no Relatórios: só o Fiscal e o admin, como quando eram uma aba do Fiscal (02/12/2026)
+    .map(a => (a.id === 'relatorios' && !op.admin && op.departamento !== 'fiscal' ? { ...a, paginas: a.paginas.filter(p => p.id !== 'cartas') } : a))
     // a lista dos usuários cadastrados só para o Diretor e o admin (Vitor, 06/11/2026: "O sênior, pleno e júnior não pode em
     // hipótese alguma ter acesso onde ele vê os usuários cadastrados, em qualquer função"): os Usuários das Configurações e a
     // Liberação de acessos das Senhas saem; o link direto cai na primeira página liberada. O Sênior também não abre
