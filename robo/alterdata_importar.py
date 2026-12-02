@@ -279,19 +279,38 @@ def escolher_layout(imp, lay, tentativa):
                            for c in filhos(pesq)[:20]), flush=True)
     except Exception:
         pass
+    from pywinauto import keyboard
     busca = filhos(pesq, 'TcxCustomInnerTextEdit')
     if busca:
-        clique('pesquisa do layout: ' + LAYOUT)
-        colar(busca[0], LAYOUT)   # colado: o acento entra
-        time.sleep(1.2)
+        rb = busca[0].rectangle()
+        clique('pesquisa do layout: Personalizada - Excel')
+        mouse.click(coords=((rb.left + rb.right) // 2, (rb.top + rb.bottom) // 2))
+        time.sleep(.3)
+        keyboard.send_keys('^a{DEL}', pause=0.02)
+        keyboard.send_keys('Personalizada - Excel', pause=0.02, with_spaces=True)
+        time.sleep(.3)
+        # a pesquisa do Alterdata (TAlterdataVCLEditSearchGrid) filtra no Enter
+        keyboard.send_keys('{ENTER}', pause=0.05)
+        time.sleep(1.5)
+        try:
+            print('DIAG: a pesquisa do layout ficou "' + (busca[0].window_text() or '') + '"', flush=True)
+        except Exception:
+            pass
+        if not pesq.is_visible():   # o Enter já escolheu
+            print('DIAG: o Enter da pesquisa escolheu e fechou', flush=True)
+            time.sleep(.6)
+            print('DIAG: layout na tela depois da tentativa ' + str(tentativa) + ' "' + (lay.window_text() or '') + '"', flush=True)
+            return
     grade = sorted(filhos(pesq, 'TcxGridSite'), key=lambda c: c.rectangle().top)
     if not grade:
         print('DIAG: a pesquisa do layout sem a grade', flush=True)
         return
     rg = grade[0].rectangle()
+    print('DIAG: a grade dos leiautes ' + str(rg.width()) + 'x' + str(rg.height()), flush=True)
     clique('duplo clique em ' + LAYOUT)
-    mouse.double_click(coords=(rg.left + 120, rg.top + 30))
-    time.sleep(1)
+    # a 1ª linha (o cabeçalho tem uns 22 pontos): o duplo clique escolhe
+    mouse.double_click(coords=(rg.left + 150, rg.top + (30 if tentativa == 1 else 40)))
+    time.sleep(1.2)
     try:
         if pesq.is_visible():   # o duplo clique não fechou: o Selecionar
             sel = [b for b, t in botoes(pesq) if t == 'Selecionar']
@@ -310,7 +329,8 @@ def escolher_layout(imp, lay, tentativa):
             print('DIAG: a pesquisa do layout ficou aberta', flush=True)
             if not apertar(pesq, ('Fechar', 'Cancelar', 'Sair')):
                 pesq.type_keys('{ESC}')
-            time.sleep(.6)
+            esperar(lambda: not pesq.is_visible(), 5)
+            time.sleep(1)
     except Exception:
         pass
     print('DIAG: layout na tela depois da tentativa ' + str(tentativa) + ' "' + (lay.window_text() or '') + '"', flush=True)
