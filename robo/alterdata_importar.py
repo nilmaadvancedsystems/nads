@@ -307,10 +307,17 @@ def escolher_layout(imp, lay, tentativa):
         return
     rg = grade[0].rectangle()
     print('DIAG: a grade dos leiautes ' + str(rg.width()) + 'x' + str(rg.height()), flush=True)
-    clique('duplo clique em ' + LAYOUT)
-    # a 1ª linha (o cabeçalho tem uns 22 pontos): o duplo clique escolhe
-    mouse.double_click(coords=(rg.left + 150, rg.top + (30 if tentativa == 1 else 40)))
-    time.sleep(1.2)
+    # o duplo clique na linha escolhe (Vitor, 02/12/2026: "seleciona dando double click"). A altura da 1ª linha depende do
+    # cabeçalho da grade: desce até ela (filtrada, só sobra o Excel; a linha errada não passa da conferência do layout)
+    for y in (28, 42, 56):
+        clique('duplo clique em ' + LAYOUT + ' (' + str(y) + ' pontos abaixo do topo da grade)')
+        mouse.double_click(coords=(rg.left + 150, rg.top + y))
+        time.sleep(1.2)
+        try:
+            if not pesq.is_visible():
+                break
+        except Exception:
+            break
     try:
         if pesq.is_visible():   # o duplo clique não fechou: o Selecionar
             sel = [b for b, t in botoes(pesq) if t == 'Selecionar']
