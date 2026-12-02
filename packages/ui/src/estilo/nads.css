@@ -9326,6 +9326,9 @@ html[data-visual="cristal"]{
     backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade)) url(#vidro-lente-grande);}
 }
 .mx-gaveta::before{background:var(--vidro-reflexo), var(--vidro-cheio);}
+/* o feedback aberto fica por cima da janela dos Feedbacks, cheia de texto (02/12/2026): o vidro encorpado dos modais, para a
+   lista de trás não aparecer no meio do texto */
+.feedback-janela::before{background:var(--vidro-reflexo), var(--vidro-regular);}
 /* o vidro surge dobrando a luz, não aparecendo aos poucos (Apple: "gradually modulating the light bending"): o desfoque e a
    cor crescem quando a janela abre */
 @media (prefers-reduced-motion:no-preference){
