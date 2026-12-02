@@ -2638,7 +2638,7 @@ html.natal .cli-app .cli-lateral .subnav-title::before{content:"";display:inline
 /* a faixa de Natal no alto da tela (02/12/2026, como a contagem do evento de fim de ano do Discord): a frase do dia
    (comum/natal.ts) numa cápsula de vidro com a borda vermelha e verde; tocar faz nevar (rajadaDeNeve). Só com o tema ligado */
 .cli-app .cli-natal-faixa{display:none;}
-html.natal .cli-app .cli-natal-faixa{display:inline-flex;align-items:center;gap:10px;align-self:flex-start;padding:6px 16px 6px 8px;border-radius:999px;
+html.natal .cli-app .cli-natal-faixa{display:inline-flex;align-items:center;gap:10px;align-self:flex-start;padding:6px 14px 6px 8px;border-radius:999px;
   border:1px solid var(--vidro-linha, var(--border));background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;
   box-shadow:0 1px 2px light-dark(rgba(31,35,40,.08), rgba(0,0,0,.4)), inset 0 1px 0 light-dark(rgba(255,255,255,.9), rgba(255,255,255,.05));}
 html.natal .cli-app .cli-natal-faixa:hover{border-color:light-dark(rgba(31,35,40,.18), rgba(255,255,255,.16));}
@@ -2647,8 +2647,6 @@ html.natal .cli-app .cli-natal-faixa-arvore{position:relative;display:inline-fle
   background:var(--natal-arvore) center/16px 16px no-repeat, light-dark(#E4F3E9, #1F8A4726);}
 html.natal .cli-app .cli-natal-faixa-arvore::after{content:"";position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:#F5C451;
   box-shadow:0 0 6px #F5C451;animation:natal-cintila 2.4s ease-in-out infinite !important;}
-html.natal .cli-app .cli-natal-faixa-dica{font-weight:500;font-size:12px;color:var(--ink-muted);padding-left:10px;border-left:1px solid var(--vidro-linha, var(--border));}
-@media (max-width:560px){html.natal .cli-app .cli-natal-faixa-dica{display:none;}}
 /* a chave do tema de Natal em Aparência */
 .cli-app .cli-aparencia-natal{display:flex;align-items:center;gap:8px;width:100%;margin-top:6px;padding:7px 10px;border:0;border-radius:10px;background:none;
   color:var(--ink);font:inherit;font-size:13px;cursor:pointer;}

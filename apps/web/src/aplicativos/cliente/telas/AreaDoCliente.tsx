@@ -238,11 +238,11 @@ function Area() {
           )}
         </header>
         <main className="cli-main">
-          {/* a faixa de Natal (02/12/2026, a contagem do evento de fim de ano, como no Discord): quantos dias faltam; tocar faz nevar.
+          {/* a faixa de Natal (02/12/2026, a contagem do evento de fim de ano, como no Discord): quantos dias faltam; tocar faz nevar (a surpresa, sem aviso na faixa: 02/12/2026, "tira isso").
               Só aparece com o tema ligado (cliente.css) */}
           {valido && fraseDeNatal() && (
             <button type="button" className="cli-natal-faixa" onClick={rajadaDeNeve} title="Toque para nevar">
-              <span className="cli-natal-faixa-arvore" aria-hidden="true">🎄</span>{fraseDeNatal()}<span className="cli-natal-faixa-dica">toque para nevar</span>
+              <span className="cli-natal-faixa-arvore" aria-hidden="true">🎄</span>{fraseDeNatal()}
             </button>
           )}
           {vm.exemplos && valido && <p className="cli-exemplo">Versão de exemplo: os dados são de mentira e nada chega ao escritório.</p>}
