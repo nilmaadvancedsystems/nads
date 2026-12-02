@@ -304,6 +304,64 @@ function novo(id, tipo, codigo, competencia) {
     assert.strictEqual(limpou, 0, 'o SCI não mexe na tela do Alterdata');
   }
 
+  // ── a fila dos dois sistemas (02/12/2026, Vitor: "tem vez que vai puxar do minimum e tem vez que vai puxar do Tarefa"): os
+  // pedidos do Alterdata (Tarefa) e do SCI (minimum) chegam embaralhados (o robô reiniciou: o ouvinte manda na ordem dos ids);
+  // rodam um de cada vez, o "passar na frente" primeiro e depois pelo criadoEm; o pedido que não pôde começar (o Contábil
+  // assentando) volta para o lugar dele, não para o fim
+  {
+    const rodou = [];
+    let juntos = 0, maxJuntos = 0, pausada = true, adiou = false;
+    let f8 = null;
+    const banco8 = { ...banco, async pegar(id) {
+      // a primeira vez do ta1: o Contábil ainda assentando (alterdata.js põe de volta na fila depois)
+      if (id === 'ta1' && !adiou) { adiou = true; return null; }
+      return banco.pegar(id);
+    } };
+    f8 = criarFilaAlterdata({ banco: banco8, limiteMs: 5000, pausado: () => pausada, pastaDoPedido: id => path.join(BASE, 'dois', id),
+      rodar: async (rel, a8) => {
+        juntos++; maxJuntos = Math.max(maxJuntos, juntos);
+        rodou.push(rel);
+        // o ta1 volta à fila enquanto o primeiro do SCI depois dele roda
+        if (rel === 'sciLancamentos') f8.chegou('ta1');
+        await espera(10);
+        juntos--;
+        if (rel === 'sciExcluir') return { ok: true, mensagem: 'lote excluído' };
+        const arq = a8.destino || path.join(BASE, 'dois-' + rel + '.xls');
+        fs.mkdirSync(path.dirname(arq), { recursive: true });
+        fs.writeFileSync(arq, rel);
+        return { ok: true, arquivo: arq };
+      } });
+    const em = s => '2026-12-02T10:00:0' + s + '.000Z';
+    const pedidosDoTeste = {
+      ta1: { tipo: 'fiscal', relatorio: 'entradas', codigo: 501, competencia: '2026-11', criadoEm: em(1) },
+      mi1: { tipo: 'sciLancamentos', codigo: 590, competencia: '11/2026', criadoEm: em(2) },
+      ta2: { tipo: 'razaoConta', codigo: 501, conta: '10503', competencia: '2026-11', ate: '2026-11', criadoEm: em(3) },
+      mi2: { tipo: 'sciExcluir', codigo: 590, lote: 'M000001', chave: '', ano: '2026', criadoEm: em(4) },
+      mi3: { tipo: 'sciBalancete', codigo: 590, competencia: '00/2026', criadoEm: em(5), naFrenteEm: em(6) },
+    };
+    for (const id of ['mi2', 'ta2', 'mi3', 'ta1', 'mi1']) {
+      const p = pedidosDoTeste[id];
+      pedidos.set(id, { status: 'pendente', ...p });
+      f8.chegou(id, { criadoEm: p.criadoEm, naFrente: !!p.naFrenteEm });
+    }
+    assert.deepStrictEqual(f8.emOrdem(), ['mi3', 'ta1', 'mi1', 'ta2', 'mi2'], 'a fila não ficou na ordem (na frente, depois o criadoEm)');
+    pausada = false;
+    f8.retomar();
+    await espera(5);
+    await f8.ocioso();
+    assert.strictEqual(maxJuntos, 1, 'o Alterdata e o SCI rodaram juntos: ' + maxJuntos);
+    assert.deepStrictEqual(rodou, ['sciBalancete', 'sciLancamentos', 'fiscal', 'razaoConta', 'sciExcluir'], 'a ordem dos dois sistemas: ' + rodou.join(', '));
+    for (const id of Object.keys(pedidosDoTeste)) assert.strictEqual(st(id), 'pronto', id + ': ' + JSON.stringify(pedidos.get(id).erro));
+    // o mesmo pedido avisado de novo, sem a informação, não perde o lugar
+    pausada = true;
+    pedidos.set('o1', { status: 'pendente', tipo: 'sciLancamentos', codigo: 1, competencia: '01/2026', criadoEm: em(1) });
+    pedidos.set('o2', { status: 'pendente', tipo: 'sciLancamentos', codigo: 2, competencia: '01/2026', criadoEm: em(2) });
+    f8.chegou('o2', { criadoEm: em(2) }); f8.chegou('o1', { criadoEm: em(1) }); f8.chegou('o1'); f8.naFrente('o2');
+    assert.deepStrictEqual(f8.emOrdem(), ['o2', 'o1']);
+    f8.saiu('o1'); f8.saiu('o2');
+    assert.deepStrictEqual(f8.emOrdem(), []);
+  }
+
   fs.rmSync(BASE, { recursive: true, force: true });
   console.log('ok: ' + pedidos.size + ' pedidos, ' + chamadas.length + ' roteiros, no máximo ' + maximo + ' ao mesmo tempo; o travado virou erro e a fila seguiu; duas máquinas: ' + porMaquina.s.length / 2 + ' no servidor + ' + porMaquina.p.length / 2 + ' no PC, nenhum repetido');
 })().catch(err => { console.error('FALHOU:', err.message); process.exit(1); });
