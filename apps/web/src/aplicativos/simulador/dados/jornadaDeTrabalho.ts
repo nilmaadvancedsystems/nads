@@ -2,15 +2,15 @@
 // "sobe como link pro nads, quero que melhore e deixe o mais didatico possivel e com a cara do nads"; "quero que seja um
 // pagina separada do nads, e para mandar aos clientes"). Só contas, sem tela e sem banco: a soma do dia e da
 // semana, o intervalo (CLT, art. 71), o descanso entre jornadas (art. 66), as 8h + 2h extras do dia (art. 59), a escala
-// 12x36 (art. 59-A) e as fases da EC 141 (fim da escala 6x1: 44h até 14/12/2026, 42h com 5x2 até 14/12/2027, 40h depois).
+// 12x36 (art. 59-A) e as fases da EC 141 (fim da escala 6x1: 44h até 15/12/2026, 42h com 5x2 até 15/12/2027, 40h depois).
 // Cada aviso diz o que aconteceu, o porquê numa frase de quem não é advogado e o artigo.
 
 /** O limite semanal de cada fase da EC 141, em horas. */
 export type Fase = 44 | 42 | 40;
 
-/** O primeiro dia de cada fase (contado da promulgação em 16/10/2026: 60 dias e mais 12 meses). */
-export const INICIO_DAS_42H = '2026-12-15';
-export const INICIO_DAS_40H = '2027-12-15';
+/** O primeiro dia de cada fase (02/12/2026: "muda os dias de 15 para 16 em todos os dias"). */
+export const INICIO_DAS_42H = '2026-12-16';
+export const INICIO_DAS_40H = '2027-12-16';
 
 export interface InfoDaFase {
   horas: Fase;
@@ -24,9 +24,9 @@ export interface InfoDaFase {
 }
 
 export const FASES: readonly InfoDaFase[] = [
-  { horas: 44, periodo: 'Até 14/12/2026', nome: 'Regra anterior', descansos: 1, resumo: 'Até 8h por dia e 44h por semana, com 1 dia de descanso. É a escala 6x1 de hoje.' },
-  { horas: 42, periodo: 'De 15/12/2026 a 14/12/2027', nome: 'Transição', descansos: 2, resumo: 'Até 42h por semana e 2 dias de descanso remunerado (a 5x2), um deles de preferência no domingo.' },
-  { horas: 40, periodo: 'A partir de 15/12/2027', nome: 'Regra final', descansos: 2, resumo: 'Até 40h por semana, mantidos os 2 dias de descanso e o limite de 8h por dia.' },
+  { horas: 44, periodo: 'Até 15/12/2026', nome: 'Regra anterior', descansos: 1, resumo: 'Até 8h por dia e 44h por semana, com 1 dia de descanso. É a escala 6x1 de hoje.' },
+  { horas: 42, periodo: 'De 16/12/2026 a 15/12/2027', nome: 'Transição', descansos: 2, resumo: 'Até 42h por semana e 2 dias de descanso remunerado (a 5x2), um deles de preferência no domingo.' },
+  { horas: 40, periodo: 'A partir de 16/12/2027', nome: 'Regra final', descansos: 2, resumo: 'Até 40h por semana, mantidos os 2 dias de descanso e o limite de 8h por dia.' },
 ];
 
 /** A fase que vale numa data (aaaa-mm-dd). */

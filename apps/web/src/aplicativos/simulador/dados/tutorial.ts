@@ -10,8 +10,8 @@ export const PASSOS_DO_SIMULADOR: readonly PassoDoTutorial[] = [
     texto: 'O limite da semana vai baixando:',
     marcas: [
       { alvo: '.sim-regra', texto: '44h: vale hoje' },
-      { alvo: '.sim-regra', texto: '42h: a partir de 15/12/2026' },
-      { alvo: '.sim-regra', texto: '40h: a partir de 15/12/2027' },
+      { alvo: '.sim-regra', texto: '42h: a partir de 16/12/2026' },
+      { alvo: '.sim-regra', texto: '40h: a partir de 16/12/2027' },
     ] },
   { id: 'horarios', capitulo: 'Os horários', alvo: '.sim-horarios', icone: 'calendar', titulo: 'Lance os horários',
     texto: 'Entrada, almoço e saída de cada dia. Dia em branco conta como folga.',

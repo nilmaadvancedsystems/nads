@@ -19,8 +19,8 @@ const CLASSE_DO_SELO: Record<Tom, string> = { bad: 'badge badge-bad', warn: 'bad
 const CAMPOS = ['Entrada', 'Saída para o almoço', 'Volta do almoço', 'Saída'] as const;
 const OPCOES_DA_FASE: { valor: string; rotulo: string }[] = [
   { valor: '44', rotulo: '44h · hoje' },
-  { valor: '42', rotulo: '42h · 15/12/26' },
-  { valor: '40', rotulo: '40h · 15/12/27' },
+  { valor: '42', rotulo: '42h · 16/12/26' },
+  { valor: '40', rotulo: '40h · 16/12/27' },
 ];
 
 /** a tela do celular (02/12/2026: "mobile ta ruim"): os dias viram blocos no lugar da tabela larga */
@@ -111,6 +111,10 @@ function CartaoDaSemana({ vm, estreita }: { vm: Vm; estreita: boolean }) {
         <h3 className="dp-titulo">Horários da semana</h3>
         {vm.exemplo && <span className="badge badge-neutral" title={vm.exemplo.explicacao}>Exemplo: {vm.exemplo.nome}</span>}
         <span className="tarefas-barra-espaco" />
+        <button type="button" className="btn btn-outline" onClick={vm.repetirSegunda} disabled={!vm.dias[0].some(Boolean)}
+          title="Copia os horários de segunda para terça, quarta, quinta e sexta">
+          <Icone nome="copiar" width={16} height={16} />Repetir segunda nos dias úteis
+        </button>
         <span className="toggle-row" title="Ligue se a empresa tem acordo com o empregado ou convenção coletiva que compensa horas (banco de horas) ou prevê a escala 12x36.">
           Tem acordo ou convenção coletiva<Interruptor ligado={vm.acordo} onMudar={vm.alternarAcordo} rotulo="Tem acordo ou convenção coletiva" />
         </span>

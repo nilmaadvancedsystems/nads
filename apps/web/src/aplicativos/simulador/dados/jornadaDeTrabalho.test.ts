@@ -37,11 +37,11 @@ describe('horas e datas', () => {
 });
 
 describe('fases da EC 141', () => {
-  it('troca de fase em 15/12/2026 e em 15/12/2027', () => {
-    expect(faseDaData('2026-12-14')).toBe(44);
-    expect(faseDaData('2026-12-15')).toBe(42);
-    expect(faseDaData('2027-12-14')).toBe(42);
-    expect(faseDaData('2027-12-15')).toBe(40);
+  it('troca de fase em 16/12/2026 e em 16/12/2027', () => {
+    expect(faseDaData('2026-12-15')).toBe(44);
+    expect(faseDaData('2026-12-16')).toBe(42);
+    expect(faseDaData('2027-12-15')).toBe(42);
+    expect(faseDaData('2027-12-16')).toBe(40);
   });
 });
 
