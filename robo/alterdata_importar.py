@@ -62,9 +62,20 @@ def so_contabil(ws):
     except Exception:
         return ws
 
+def todas_as_janelas():
+    """As janelas da área de trabalho. Uma janela que fecha no meio da lista (o "Aguarde" que o Contábil abre e fecha ao montar
+    o relatório) não derruba o roteiro: lista de novo (02/12/2026, o Balancete da 363: "Handle … is not a vaild window handle")."""
+    for _ in range(10):
+        try:
+            return d.windows()
+        except Exception:
+            time.sleep(.2)
+    return []
+
+
 def janelas(cls=None):
     r = []
-    for w in d.windows():
+    for w in todas_as_janelas():
         try:
             if w.is_visible() and (cls is None or w.class_name() == cls):
                 r.append(w)
@@ -545,7 +556,7 @@ try:
     conc = [b for b, t in botoes(imp) if t == 'Concluir']
     if not conc:
         falhar('não achei o Concluir')
-    antes = {w.handle for w in d.windows()}
+    antes = {w.handle for w in todas_as_janelas()}
     clique('Concluir (o Alterdata importa a planilha)')
     conc[0].click_input()
 
