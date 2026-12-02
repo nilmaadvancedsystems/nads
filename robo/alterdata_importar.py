@@ -275,10 +275,23 @@ def escolher_layout(lay, tentativa):
     else:
         print('DIAG: a lista de layouts sem a pesquisa: escolho pela linha', flush=True)
     rg = grade[0].rectangle()
-    clique(LAYOUT)
-    mouse.double_click(coords=(rg.left + 120, rg.top + 33))
+    print('DIAG: a grade da lista ' + str(rg.width()) + 'x' + str(rg.height()) + ' em ' + str(rg.left) + ',' + str(rg.top)
+          + (' · a pesquisa em ' + str(busca[0].rectangle().left) + ',' + str(busca[0].rectangle().top) if busca else ''), flush=True)
+    if tentativa == 1:
+        # a 1ª linha da lista filtrada: o duplo clique escolhe e fecha a lista
+        clique(LAYOUT)
+        mouse.double_click(coords=(rg.left + 120, rg.top + 33))
+    else:
+        # pelo teclado: da pesquisa desce para a 1ª linha filtrada e o Enter escolhe
+        clique(LAYOUT + ' (pelo teclado)')
+        keyboard.send_keys('{DOWN}{ENTER}', pause=0.15)
     time.sleep(.8)
-    print('DIAG: layout na tela depois da tentativa ' + str(tentativa) + ' "' + (lay.window_text() or '') + '"', flush=True)
+    try:
+        aberta = bool(janelas('TcxPopupEditPopupWindow'))
+    except Exception:
+        aberta = False
+    print('DIAG: layout na tela depois da tentativa ' + str(tentativa) + ' "' + (lay.window_text() or '') + '"'
+          + (' (a lista continua aberta)' if aberta else ''), flush=True)
 
 
 def preparar_tela():
@@ -493,7 +506,7 @@ try:
         falhar('não achei o campo Layout de importação')
     lay = lay[0]
     print('DIAG: layout na tela antes "' + (lay.window_text() or '') + '"', flush=True)
-    for tentativa in (1, 2):
+    for tentativa in (1, 2, 3):
         if (lay.window_text() or '').strip() == LAYOUT:
             break
         escolher_layout(lay, tentativa)
