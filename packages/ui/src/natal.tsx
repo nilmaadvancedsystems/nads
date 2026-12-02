@@ -181,6 +181,38 @@ const prefereMenosMovimento = () => typeof matchMedia !== 'undefined' && matchMe
  * verde e branco quente; cada uma acende e brilha no seu tempo, com o halo da própria cor. A faixa tem a altura das lâmpadas
  * com o brilho (nada corta). Só aparece com a classe natal no <html>; com "reduzir movimento", acesas e paradas.
  */
+/**
+ * A rajada de neve (02/12/2026, a Área do Cliente: a surpresa ao tocar na faixa de Natal, como os pequenos toques dos apps
+ * com tema sazonal): uns 40 flocos (pontos e ❄) caem de uma vez pela tela toda e somem. Pelo animate do navegador (não pelo
+ * CSS, que o nível de animação pode desligar); com "reduzir movimento", não acontece.
+ */
+export function rajadaDeNeve(): void {
+  if (typeof document === 'undefined' || prefereMenosMovimento()) return;
+  const caixa = Object.assign(document.createElement('div'), { className: 'natal-rajada' });
+  caixa.setAttribute('aria-hidden', 'true');
+  document.body.append(caixa);
+  const r = sorteio(Date.now() % 2147483646 || 1);
+  let restam = 0;
+  for (let i = 0; i < 42; i++) {
+    const floco = document.createElement('span');
+    const estrela = r() < 0.35;
+    // o ❄ como texto (o ︎): sem ele, o Windows desenha o emoji azul
+    floco.textContent = estrela ? '❄︎' : '';
+    floco.className = estrela ? 'natal-rajada-estrela' : 'natal-rajada-ponto';
+    const tam = estrela ? 10 + r() * 10 : 3 + r() * 4;
+    Object.assign(floco.style, { left: (r() * 100).toFixed(2) + 'vw', fontSize: tam.toFixed(1) + 'px', width: estrela ? '' : tam + 'px', height: estrela ? '' : tam + 'px' });
+    caixa.append(floco);
+    const lado = (r() - 0.5) * 140;
+    const a = floco.animate([
+      { transform: 'translate(0,-24px) rotate(0deg)', opacity: 0 },
+      { opacity: 1, offset: 0.1 },
+      { transform: `translate(${lado.toFixed(0)}px, 105vh) rotate(${(r() * 360).toFixed(0)}deg)`, opacity: 0.9 },
+    ], { duration: 2600 + r() * 2200, delay: r() * 700, easing: 'cubic-bezier(.3,.1,.5,1)', fill: 'both' });
+    restam++;
+    a.onfinish = () => { if (--restam === 0) caixa.remove(); };
+  }
+}
+
 const CORES_DAS_LAMPADAS = ['#E5484D', '#F5C451', '#3FB868', '#FFF1CC'] as const;
 export function PiscaPiscaColorido({ curvas = 24 }: { curvas?: number }) {
   // cada curva: 96 px de largura, o fio caindo 9 px no meio, com três lâmpadas penduradas nele

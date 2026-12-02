@@ -49,9 +49,22 @@ ligarAnimacoesNoComputador();
  * período (comum/natal.ts, de 01/12 ao Dia de Reis): o verde e o vermelho, o fundo off-white e a neve leve (nads.css, "O
  * tema de Natal"; a neve é a NeveDeNatal da AreaDoCliente). No dia seguinte ao de Reis, a Área volta sozinha ao de sempre.
  */
+// a chave do tema de Natal em Aparência (02/12/2026, como o "Show Seasonal Theme" do Discord): quem preferir, desliga
+const CHAVE_SEM_NATAL = 'nads-area-cliente|sem-natal';
+export function natalDesligadoPeloCliente(): boolean {
+  try { return localStorage.getItem(CHAVE_SEM_NATAL) === '1'; } catch { return false; }
+}
+/** O tema de Natal está no período (a chave só aparece nele) */
+export const periodoDeNatal = (): boolean => natalLigado();
+/** Liga ou desliga o tema de Natal neste navegador (vale na hora) */
+export function definirNatal(ligado: boolean): void {
+  try { if (ligado) localStorage.removeItem(CHAVE_SEM_NATAL); else localStorage.setItem(CHAVE_SEM_NATAL, '1'); } catch { /* vale só agora */ }
+  ligarNatal();
+}
+
 export function ligarNatal(): void {
   if (typeof document === 'undefined') return;
-  document.documentElement.classList.toggle('natal', natalLigado());
+  document.documentElement.classList.toggle('natal', natalLigado() && !natalDesligadoPeloCliente());
   // a fonte natalina do título do Feliz Natal (a mesma do nads): só baixa com o tema ligado
   if (natalLigado() && !document.getElementById('fonte-natalina')) {
     document.head.append(Object.assign(document.createElement('link'), {
@@ -66,7 +79,7 @@ export function ligarNatal(): void {
  */
 const chaveDoNatal = () => 'nads-area-cliente|feliz-natal-' + new Date().getFullYear();
 export function mostrarFelizNatal(): boolean {
-  if (!natalLigado()) return false;
+  if (!natalLigado() || natalDesligadoPeloCliente()) return false;
   try { return !localStorage.getItem(chaveDoNatal()); } catch { return false; }
 }
 export function felizNatalVisto(): void {

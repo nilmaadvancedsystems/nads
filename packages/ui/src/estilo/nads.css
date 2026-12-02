@@ -9634,6 +9634,10 @@ html.natal[data-visual="cristal"] .drawer{background:var(--vidro-reflexo), var(-
    animação da Minha página (o !important, como o Interruptor), só não com "reduzir movimento" (aí as luzes ficam acesas) */
 /* o pisca-pisca colorido (02/12/2026, a Área do Cliente: "melhor do que o do Tarefas"): o fio verde-escuro, as lâmpadas em
    gota com o soquete, cada uma acendendo no seu tempo com o halo da própria cor (a cor vem no style, em color) */
+.natal-rajada{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1500;}
+.natal-rajada span{position:absolute;top:0;line-height:1;}
+.natal-rajada-ponto{border-radius:50%;background:light-dark(#BCCBE0, #FFFFFF);box-shadow:0 0 4px light-dark(#8FA6C7, #FFFFFFAA);}
+.natal-rajada-estrela{font-family:'Segoe UI Symbol','Apple Symbols','Noto Sans Symbols 2',sans-serif;font-variant-emoji:text;color:light-dark(#8FA6C7, #FFFFFF);text-shadow:0 0 6px light-dark(#FFFFFF, #FFFFFF99);}
 .natal-guirlanda{display:none;}
 :root.natal .natal-guirlanda{display:flex;position:absolute;left:0;right:0;top:100%;height:34px;margin-top:-3px;overflow:hidden;pointer-events:none;z-index:2;}
 .natal-guirlanda-curva{flex:none;width:96px !important;height:34px !important;overflow:visible;}

@@ -9,8 +9,9 @@
 // "Enviar documento" vai para o topo); sem token (a raiz do site), o aviso para usar o link que o escritório mandou.
 // Polida de 17/10/2026: a gaveta do celular leva o foco para o ✕ ao abrir e devolve ao ☰ ao fechar; o WhatsApp do cartão
 // de atendimento abre a conversa. "Melhora mais" de 17/10/2026: na Visão geral o envio fica no cartão dela, sem o botão do topo.
-import { FelizNadstal, Icone, JogoDeIcones, MarcaN, MenuSuspenso, NeveDeNatal, PiscaPiscaColorido, TrenoDoPapaiNoel, useRetorno } from '@nads/ui';
+import { FelizNadstal, Icone, JogoDeIcones, MarcaN, MenuSuspenso, NeveDeNatal, PiscaPiscaColorido, rajadaDeNeve, TrenoDoPapaiNoel, useRetorno } from '@nads/ui';
 import { felizNatalVisto, mostrarFelizNatal, RECADO_DE_NATAL } from '../dados/aparencia';
+import { fraseDeNatal } from '../../../comum/natal';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router';
@@ -237,6 +238,13 @@ function Area() {
           )}
         </header>
         <main className="cli-main">
+          {/* a faixa de Natal (02/12/2026, a contagem do evento de fim de ano, como no Discord): quantos dias faltam; tocar faz nevar.
+              Só aparece com o tema ligado (cliente.css) */}
+          {valido && fraseDeNatal() && (
+            <button type="button" className="cli-natal-faixa" onClick={rajadaDeNeve} title="Toque para nevar">
+              <span className="cli-natal-faixa-arvore" aria-hidden="true">🎄</span>{fraseDeNatal()}<span className="cli-natal-faixa-dica">toque para nevar</span>
+            </button>
+          )}
           {vm.exemplos && valido && <p className="cli-exemplo">Versão de exemplo: os dados são de mentira e nada chega ao escritório.</p>}
           {!area.carregado ? <EsqueletoDaArea /> : area.pedeLogin ? <EntrarComSenha token={vm.token} nome={area.pedeLogin.nome} /> : !area.valido ? (
             <div className="card cli-link-ruim">

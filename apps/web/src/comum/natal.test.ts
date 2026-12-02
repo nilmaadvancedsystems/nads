@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NATAL_ATE, NATAL_DE, natalLigado } from './natal';
+import { fraseDeNatal, NATAL_ATE, NATAL_DE, natalLigado } from './natal';
 
 describe('o período do tema de Natal', () => {
   it('liga no primeiro dia e vai até o fim do Dia de Reis', () => {
@@ -14,3 +14,22 @@ describe('o período do tema de Natal', () => {
     expect(natalLigado(new Date(2027, 5, 1))).toBe(false);
   });
 });
+
+describe('a frase da faixa de Natal da Área do Cliente', () => {
+  it('conta os dias até o Natal, a véspera e o dia', () => {
+    expect(fraseDeNatal(new Date(2026, 11, 2, 9, 0))).toBe('Faltam 23 dias para o Natal');
+    expect(fraseDeNatal(new Date(2026, 11, 23, 23, 0))).toBe('Faltam 2 dias para o Natal');
+    expect(fraseDeNatal(new Date(2026, 11, 24, 8, 0))).toBe('Hoje é véspera de Natal');
+    expect(fraseDeNatal(new Date(2026, 11, 25, 20, 0))).toBe('Feliz Natal!');
+  });
+  it('depois do Natal, as boas festas até o ano novo; em janeiro, o Feliz Ano Novo até o Dia de Reis', () => {
+    expect(fraseDeNatal(new Date(2026, 11, 26, 10, 0))).toBe('Boas festas! Faltam 6 dias para 2027');
+    expect(fraseDeNatal(new Date(2026, 11, 31, 10, 0))).toBe('Boas festas! Amanhã já é 2027');
+    expect(fraseDeNatal(new Date(2027, 0, 3, 10, 0))).toBe('Feliz Ano Novo! Que 2027 seja de muitas conquistas');
+  });
+  it('fora do período, nada', () => {
+    expect(fraseDeNatal(new Date(2026, 10, 30))).toBeNull();
+    expect(fraseDeNatal(new Date(2027, 0, 7))).toBeNull();
+  });
+});
+
