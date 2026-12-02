@@ -50,7 +50,29 @@ ligarAnimacoesNoComputador();
  * tema de Natal"; a neve é a NeveDeNatal da AreaDoCliente). No dia seguinte ao de Reis, a Área volta sozinha ao de sempre.
  */
 export function ligarNatal(): void {
-  if (typeof document !== 'undefined') document.documentElement.classList.toggle('natal', natalLigado());
+  if (typeof document === 'undefined') return;
+  document.documentElement.classList.toggle('natal', natalLigado());
+  // a fonte natalina do título do Feliz Natal (a mesma do nads): só baixa com o tema ligado
+  if (natalLigado() && !document.getElementById('fonte-natalina')) {
+    document.head.append(Object.assign(document.createElement('link'), {
+      id: 'fonte-natalina', rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@400;700&display=swap',
+    }));
+  }
 }
+
+/**
+ * O Feliz Natal da Área (02/12/2026: "com uma mensagem no início tipo do Tarefas"): uma vez por ano em cada navegador, só no
+ * período do tema. Guardado aqui (localStorage), como o OLED.
+ */
+const chaveDoNatal = () => 'nads-area-cliente|feliz-natal-' + new Date().getFullYear();
+export function mostrarFelizNatal(): boolean {
+  if (!natalLigado()) return false;
+  try { return !localStorage.getItem(chaveDoNatal()); } catch { return false; }
+}
+export function felizNatalVisto(): void {
+  try { localStorage.setItem(chaveDoNatal(), '1'); } catch { /* sem armazenamento: aparece de novo na próxima */ }
+}
+/** O recado da carta para o cliente (no lugar do da equipe) */
+export const RECADO_DE_NATAL = 'Obrigada por mais um ano de parceria com a Nilma Contabilidade. Que 2027 venha com muita saúde e bons negócios!';
 ligarNatal();
 

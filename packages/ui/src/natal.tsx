@@ -47,7 +47,11 @@ export function NeveDeNatal() {
  * e no lugar dela sobe do chão da floresta a árvore de Natal com o "Boas festas!"; a árvore também fica até um clique ou uma
  * tecla, e aí tudo some junto, suave (nunca some seco).
  */
-export function FelizNadstal({ apelido, sexo, onFechar }: { apelido?: string; sexo?: 'masculino' | 'feminino' | null; onFechar: () => void }) {
+/**
+ * titulo e recado (02/12/2026, a Área do Cliente: "deixa mais natalino e com uma mensagem no início tipo do Tarefas"): o mesmo
+ * Feliz NADStal com outro título ("Feliz Natal") e o recado da carta no lugar do da equipe.
+ */
+export function FelizNadstal({ apelido, sexo, onFechar, titulo = 'Feliz NADStal', recado }: { apelido?: string; sexo?: 'masculino' | 'feminino' | null; onFechar: () => void; titulo?: string; recado?: string }) {
   const flocos = useFlocos(46, 2512, NEVE_DA_ABERTURA);
   const botao = useRef<HTMLButtonElement>(null);
   const tela = useRef<HTMLDivElement>(null);
@@ -124,12 +128,12 @@ export function FelizNadstal({ apelido, sexo, onFechar }: { apelido?: string; se
       <FlorestaNevada />
       <div className="feliz-nadstal-miolo" aria-hidden={fase !== 'boas-vindas'}>
         <span className="feliz-nadstal-estrela" aria-hidden="true" />
-        <h1 id="feliz-nadstal-titulo">Feliz NADStal{apelido ? ',' : '!'}{apelido && <><br /><em>{apelido}!</em></>}</h1>
+        <h1 id="feliz-nadstal-titulo">{titulo}{apelido ? ',' : '!'}{apelido && <><br /><em>{apelido}!</em></>}</h1>
         <p>Que seu fim de ano seja leve, com a casa cheia e repleta de bênçãos</p>
         <button ref={botao} type="button" className="btn btn-primary feliz-nadstal-botao" tabIndex={fase === 'boas-vindas' ? 0 : -1}
           onClick={e => { e.stopPropagation(); avancar(); }}>Vamos lá</button>
       </div>
-      {fase !== 'boas-vindas' && <CartaDoPapaiNoel apelido={apelido} sexo={sexo} />}
+      {fase !== 'boas-vindas' && <CartaDoPapaiNoel apelido={apelido} sexo={sexo} recado={recado} />}
       {(fase === 'arvore' || fase === 'saindo') && <p className="feliz-boas-festas" role="status">Boas festas!</p>}
     </div>
   );
@@ -150,14 +154,14 @@ function recadoDaCarta(apelido?: string, sexo?: 'masculino' | 'feminino' | null)
   return 'Pedi ao Papai Noel que tivesse você, ' + apelido + ',' + fim;
 }
 
-function CartaDoPapaiNoel({ apelido, sexo }: { apelido?: string; sexo?: 'masculino' | 'feminino' | null }) {
+function CartaDoPapaiNoel({ apelido, sexo, recado }: { apelido?: string; sexo?: 'masculino' | 'feminino' | null; recado?: string }) {
   return (
     <div className="carta-lugar">
       <div className="carta">
         <div className="carta-fundo" aria-hidden="true" />
         <div className="carta-papel" role="status">
           <span className="carta-enfeite" aria-hidden="true" />
-          <p>{recadoDaCarta(apelido, sexo)}</p>
+          <p>{recado || recadoDaCarta(apelido, sexo)}</p>
         </div>
         <div className="carta-bolso" aria-hidden="true" />
         <div className="carta-aba" aria-hidden="true" />

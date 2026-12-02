@@ -9,8 +9,10 @@
 // "Enviar documento" vai para o topo); sem token (a raiz do site), o aviso para usar o link que o escritório mandou.
 // Polida de 17/10/2026: a gaveta do celular leva o foco para o ✕ ao abrir e devolve ao ☰ ao fechar; o WhatsApp do cartão
 // de atendimento abre a conversa. "Melhora mais" de 17/10/2026: na Visão geral o envio fica no cartão dela, sem o botão do topo.
-import { Icone, JogoDeIcones, MarcaN, MenuSuspenso, NeveDeNatal, useRetorno } from '@nads/ui';
-import { useEffect, useRef } from 'react';
+import { FelizNadstal, Icone, JogoDeIcones, MarcaN, MenuSuspenso, NeveDeNatal, PiscaPisca, TrenoDoPapaiNoel, useRetorno } from '@nads/ui';
+import { felizNatalVisto, mostrarFelizNatal, RECADO_DE_NATAL } from '../dados/aparencia';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router';
 import { Aparencia } from '../partes/Aparencia';
 import { BuscaGeral } from '../partes/BuscaGeral';
@@ -62,6 +64,10 @@ function Area() {
     gavetaAbriu.current = vm.menuAberto;
   }, [vm.menuAberto]);
 
+  // o Feliz Natal ao abrir (02/12/2026: "uma mensagem no início tipo do Tarefas"), uma vez por ano neste navegador
+  const [felizNatal, setFelizNatal] = useState(mostrarFelizNatal);
+  const fecharFelizNatal = () => { felizNatalVisto(); setFelizNatal(false); };
+
   const abrirWhatsapp = () => {
     if (vm.exemplos) { toast('Na versão de exemplo o WhatsApp não abre.'); return; }
     window.open(c.whatsappLink, '_blank', 'noopener');
@@ -72,7 +78,8 @@ function Area() {
     <div className={'cli-app cli-raiz' + (valido && vm.recolhida ? ' sidebar-oculta cli-recolhida' : '')} data-sem-animacao={vm.tutorial.modo ? '' : undefined}>
       {/* o modo de Natal (02/12/2026: "aplica o modo de Natal na área do cliente"): a neve leve, que o CSS só mostra com a
           classe natal no <html> (dados/aparencia.ts liga de 01/12 ao Dia de Reis, como no nads) */}
-      <NeveDeNatal />
+      {/* a neve e o trenó direto no <body>: a Área tem zoom de 90% na tela grande (cliente.css), e dentro dela não cobririam a tela */}
+      {createPortal(<><NeveDeNatal /><TrenoDoPapaiNoel /></>, document.body)}
       {valido && (
         <>
           <aside className={'cli-lateral' + (vm.menuAberto ? ' aberta' : '')} id="cli-lateral" aria-label="Menu">
@@ -124,6 +131,8 @@ function Area() {
       )}
       <div className={'cli-corpo' + (valido ? '' : ' sem-lateral')}>
         <header className="cli-topo">
+          {/* o pisca-pisca pendurado na linha vermelha e verde da barra de cima (o tema de Natal, como no nads) */}
+          <PiscaPisca quantas={24} />
           <div className="cli-topo-esq">
             {valido && (
               <button type="button" ref={botaoDoMenu} className="gh-hamb" aria-label="Abrir o menu" aria-expanded={vm.menuAberto} aria-controls="cli-lateral" onClick={() => vm.setMenuAberto(!vm.menuAberto)}>
@@ -272,6 +281,9 @@ function Area() {
           )}
         </main>
       </div>
+      {felizNatal && valido && !vm.tutorial.modo && createPortal(
+        <FelizNadstal titulo="Feliz Natal" apelido={vm.empresa || undefined} recado={RECADO_DE_NATAL} onFechar={fecharFelizNatal} />, document.body,
+      )}
       {vm.tutorial.modo && valido && <Tutorial passos={vm.tutorial.passos} abaAtual={vm.aba} irPara={vm.tutorial.irPara} onFechar={vm.tutorial.fechar} />}
       {vm.busca.aberta && <BuscaGeral indice={vm.busca.indice} onEscolher={vm.busca.escolher} onFechar={vm.busca.fechar} />}
       {/* a barra de abas de baixo, no celular (13/11/2026: "cara de app no celular"); o Mais abre o menu inteiro */}

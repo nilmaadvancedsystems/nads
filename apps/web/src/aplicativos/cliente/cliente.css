@@ -2610,3 +2610,8 @@ html[data-visual="cristal"]{
    fundo próprio dela não cobrir os flocos. No OLED, o preto puro de sempre. */
 html.natal:not([data-oled]) .cli-app.cli-raiz{background:transparent;}
 html.natal:not([data-oled]) body{background:var(--bg);}
+/* mais natalino (02/12/2026: "deixa mais natalino"): a linha fina vermelha e verde embaixo da barra de cima, de onde pende o
+   pisca-pisca (o mesmo do nads), e o trenó passando de vez em quando no alto */
+html.natal .cli-app .cli-topo::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;pointer-events:none;z-index:1;opacity:.85;
+  background:repeating-linear-gradient(90deg, var(--natal-linha-vermelha) 0 40px, var(--natal-linha-verde) 40px 80px);}
+html.natal .cli-app .cli-topo .natal-pisca{bottom:-15px;}
