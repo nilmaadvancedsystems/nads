@@ -19,8 +19,8 @@ const CLASSE_DO_SELO: Record<Tom, string> = { bad: 'badge badge-bad', warn: 'bad
 const CAMPOS = ['Entrada', 'Saída para o almoço', 'Volta do almoço', 'Saída'] as const;
 const OPCOES_DA_FASE: { valor: string; rotulo: string }[] = [
   { valor: '44', rotulo: '44h · hoje' },
-  { valor: '42', rotulo: '42h · 15/12/26' },
-  { valor: '40', rotulo: '40h · 15/12/27' },
+  { valor: '42', rotulo: '42h · 16/12/26' },
+  { valor: '40', rotulo: '40h · 16/12/27' },
 ];
 
 /** a tela do celular (02/12/2026: "mobile ta ruim"): os dias viram blocos no lugar da tabela larga */
