@@ -2573,6 +2573,9 @@ html[data-visual="cristal"]{
   @media (max-width:560px){.cli-app .cli-fat-abas{width:auto;}}
   /* o segmentado das Solicitações cabe no painel estreito */
   .cli-app .cli-sc-filtro{padding:0 10px;font-size:12.5px;}
+  /* (02/12/2026: o "Concluídas 1" saía cortado na borda) as quatro dividem a largura do painel, sem rolar para o lado */
+  .cli-app .cli-sc-filtros{width:auto;overflow:visible;}
+  .cli-app .cli-sc-filtro{flex:1 1 auto;min-width:0;justify-content:center;gap:5px;padding:0 8px;}
   /* sem a luz ambiente colorida (01/12/2026: "erro de cor": o brilho da cor do nads, realçado pelo vidro, deixava a barra de
      cima e a lateral num marrom avermelhado); o fundo de sempre */
   /* a barra de cima no tom do fundo (01/12/2026: "a parte de cima com a Personaly Company ... tá estranho"): sem a faixa mais
