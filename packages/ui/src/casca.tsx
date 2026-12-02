@@ -350,7 +350,7 @@ export function Casca(p: {
       {gaveta && <div ref={fundoEl} className="drawer-overlay" onClick={fecharGaveta} />}
       {gaveta && (
         <aside ref={gavetaEl} className="drawer" role="dialog" aria-modal="true" aria-label="Menu">
-          <PiscaPisca className="na-gaveta" quantas={10} />
+          <PiscaPisca className="na-gaveta" quantas={3} />
           {neveNaGaveta && <NeveDaGaveta onFim={() => setNeveNaGaveta(false)} />}
           <div className="drawer-head">
             <span className="brand-mark" aria-hidden="true"><MarcaN /></span>
