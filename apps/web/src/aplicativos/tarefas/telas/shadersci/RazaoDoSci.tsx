@@ -486,15 +486,25 @@ export function PuxarDoSci({ robo, temLancamentos = false, semTudo = false }: { 
 }
 
 /** O andamento do robô do SCI: a barra, o passo do roteiro e o Cancelar; o erro, quando não deu. */
+/**
+ * A fila dos dois sistemas (02/12/2026): o robô do PC faz um pedido por vez, da Tarefa (Alterdata) ou do minimum (SCI). Este
+ * esperando: a barra amarela e quantos estão na frente (o mesmo "Na fila" dos botões da Tarefa); com o robô desligado, o porquê.
+ */
+export function textoDaFila(fila: number, espera: string): string {
+  if (espera) return espera;
+  return fila > 0 ? 'Na fila do robô · ' + fila + ' na frente' : '';
+}
+
 export function SituacaoDoRobo({ robo }: { robo: RoboDoSci }) {
   const barra = robo.andando || robo.lendo;
+  const naFila = robo.andando && !robo.conectando && !robo.lendo && (robo.fila > 0 || !!robo.espera);
   const texto = robo.erro || (robo.lendo ? 'A planilha chegou: lendo os lançamentos…'
-    : robo.andando ? (robo.conectando ? 'Chamando o robô do PC de ' + robo.rotulo + '…' : 'Puxando ' + rotuloDaCompetenciaDoSci(robo.competencia) + ' do SCI' + (robo.etapa ? ' · ' + robo.etapa : '')) : '');
+    : robo.andando ? (robo.conectando ? 'Chamando o robô do PC de ' + robo.rotulo + '…' : naFila ? textoDaFila(robo.fila, robo.espera) : 'Puxando ' + rotuloDaCompetenciaDoSci(robo.competencia) + ' do SCI' + (robo.etapa ? ' · ' + robo.etapa : '')) : '');
   if (!barra && !texto) return null;
   return (
-    <div className={'imp-robo-fiscal sci-contab-robo' + (robo.erro ? ' ext-neg' : '')} role="status" aria-label={barra ? 'Puxando do SCI' : undefined}>
-      {barra && <div className={'imp-robo-barra' + (robo.conectando && !robo.lendo ? ' conectando' : '')}><span style={robo.conectando && !robo.lendo ? undefined : { width: (robo.lendo ? 100 : Math.max(4, robo.pct)) + '%' }} /></div>}
-      {texto && <span>{texto}</span>}
+    <div className={'imp-robo-fiscal sci-contab-robo' + (robo.erro ? ' ext-neg' : '')} role="status" aria-label={barra ? (naFila ? 'Na fila do robô' : 'Puxando do SCI') : undefined}>
+      {barra && <div className={'imp-robo-barra' + (robo.conectando && !robo.lendo ? ' conectando' : '') + (naFila ? ' fila' : '')}><span style={(robo.conectando && !robo.lendo) || naFila ? undefined : { width: (robo.lendo ? 100 : Math.max(4, robo.pct)) + '%' }} /></div>}
+      {texto && <span className={naFila ? 'imp-robo-fila' : undefined}>{texto}</span>}
       {robo.andando && !robo.conectando && <button type="button" className="btn btn-ghost btn-sm imp-robo-cancelar" onClick={robo.cancelar} title="O robô para e fecha as janelas do SCI">Cancelar</button>}
     </div>
   );
@@ -503,14 +513,15 @@ export function SituacaoDoRobo({ robo }: { robo: RoboDoSci }) {
 /** O andamento da exclusão no SCI: a barra, o passo e o Cancelar; no lote, o lembrete da senha de segurança no PC. */
 function SituacaoDaExclusao({ exclusao }: { exclusao: ExcluirNoSci }) {
   const senha = exclusao.andando && exclusao.doLote && /senha/i.test(exclusao.etapa);
+  const naFila = exclusao.andando && !exclusao.conectando && (exclusao.fila > 0 || !!exclusao.espera);
   const texto = exclusao.erro || (exclusao.andando ? (exclusao.conectando ? 'Chamando o robô do PC de ' + exclusao.rotulo + '…'
-    : senha ? 'O SCI pediu a senha de segurança: digite no PC de ' + exclusao.rotulo + ' para excluir ' + exclusao.alvo
+    : naFila ? textoDaFila(exclusao.fila, exclusao.espera) : senha ? 'O SCI pediu a senha de segurança: digite no PC de ' + exclusao.rotulo + ' para excluir ' + exclusao.alvo
       : 'Excluindo ' + exclusao.alvo + ' no SCI' + (exclusao.etapa ? ' · ' + exclusao.etapa : '')) : '');
   if (!exclusao.andando && !texto) return null;
   return (
     <div className={'imp-robo-fiscal sci-contab-robo' + (exclusao.erro ? ' ext-neg' : '')} role="status" aria-label={exclusao.andando ? 'Excluindo no SCI' : undefined}>
-      {exclusao.andando && <div className={'imp-robo-barra' + (exclusao.conectando ? ' conectando' : '')}><span style={exclusao.conectando ? undefined : { width: Math.max(4, exclusao.pct) + '%' }} /></div>}
-      {texto && <span>{texto}</span>}
+      {exclusao.andando && <div className={'imp-robo-barra' + (exclusao.conectando ? ' conectando' : '') + (naFila ? ' fila' : '')}><span style={exclusao.conectando || naFila ? undefined : { width: Math.max(4, exclusao.pct) + '%' }} /></div>}
+      {texto && <span className={naFila ? 'imp-robo-fila' : undefined}>{texto}</span>}
       {exclusao.andando && !exclusao.conectando && <button type="button" className="btn btn-ghost btn-sm imp-robo-cancelar" onClick={exclusao.cancelar} title="O robô para (as janelas do SCI ficam como estão)">Cancelar</button>}
     </div>
   );

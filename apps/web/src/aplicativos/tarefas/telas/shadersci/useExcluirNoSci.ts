@@ -4,6 +4,8 @@
 // PC). Só para o dono do robô (robosDePc), pela conta.
 import { useEffect, useRef, useState } from 'react';
 import { marcarPedidoFeito, semConectar, useConexaoDoRobo } from '../../dados/useConexaoDoRobo';
+import { useEsperaDoPc } from '../../dados/useEsperaDoPc';
+import { useFilaDoPc } from '../../dados/filaDoPc';
 import { cancelarPedidoDoFiscal, ouvirExclusoesNoSci, pedirExclusaoNoSci, roboDePcDoUsuario, type PedidoDeExcluirNoSci } from '../../dados/notasDoFiscal.firestore';
 
 const ANDANDO = ['pendente', 'pendentePc', 'trabalhando'];
@@ -32,7 +34,11 @@ export function useExcluirNoSci(o: { codigo: number | null; empresa: string; sai
     saiu.current({ lote: atual.lote, chave: atual.chave, ano: atual.ano });
   }, [atual]);
   const andando = pedindo || (!!atual && ANDANDO.includes(atual.status));
-  const conexao = useConexaoDoRobo(atual, '');
+  // a fila dos dois sistemas (02/12/2026): o robô do PC faz um pedido por vez, da Tarefa ou do minimum; enquanto este espera, quantos
+  // estão na frente e, com o robô desligado, o porquê
+  const fila = useFilaDoPc(atual);
+  const espera = useEsperaDoPc(atual, 'sci');
+  const conexao = useConexaoDoRobo(atual, espera);
   const erro = falha || conexao.erro || (atual?.status === 'erro' && VISTOS.has(atual.id) ? 'O robô não conseguiu excluir no SCI: ' + atual.erro : '');
   return {
     disponivel,
@@ -41,6 +47,10 @@ export function useExcluirNoSci(o: { codigo: number | null; empresa: string; sai
     pct: atual?.pct || 0,
     etapa: andando ? atual?.etapa || '' : '',
     conectando: pedindo || semConectar(atual),
+    /** quantos pedidos (da Tarefa ou do minimum) o robô faz antes deste; 0 = sem fila */
+    fila: andando ? fila : 0,
+    /** parado na fila do PC: o porquê (o robô desligado) */
+    espera: andando ? espera : '',
     erro,
     /** o que está sendo excluído (o do pedido andando ou do último) */
     alvo: atual ? (atual.chave ? 'o lançamento ' + atual.chave : 'o lote ' + atual.lote) + (atual.ano ? ' de ' + atual.ano : '') : '',

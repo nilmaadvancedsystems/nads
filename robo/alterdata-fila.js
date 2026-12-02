@@ -16,6 +16,20 @@
 // balancete e o razão de todas as contas) e 'importar' (06/11/2026: a planilha de lançamentos de 10 colunas importada no
 // Contábil, num lote novo). O banco e o roteiro entram por fora (o robô usa o Firestore e o Python; o teste,
 // memória e um roteiro de mentira): teste-alterdata-fila.js.
+//
+// UMA FILA SÓ PARA OS DOIS SISTEMAS (02/12/2026, Vitor: "organizasse meus robôs em fila, mas não só de um sistema, mas dos
+// dois... tem vez que vai puxar do minimum e tem vez que vai puxar do Tarefa"). A regra:
+//   - por máquina há UMA fila e UM pedido por vez, seja do Alterdata (os da Tarefa: balancete, razão, importar, notas do Fiscal)
+//     ou do SCI (os do minimum: sciLancamentos, sciBalancete, sciExcluir). O mouse, o teclado e a tela são um só: dois roteiros
+//     juntos brigariam por eles. Os pedidos dos dois sistemas ficam em pedidosAlterdata e entram aqui pelo mesmo ouvinte.
+//   - a ordem: primeiro o que voltou para a fila esperando o ambiente (já era a vez dele), depois o "passar na frente" da Central
+//     dos robôs, depois a ordem de chegada pelo criadoEm do pedido (o empate fica com quem chegou antes aqui). É a MESMA ordem
+//     que o nads usa para dizer "Na fila · N na frente" (apps/web/src/aplicativos/tarefas/dados/filaDoPc.ts, aFrenteNaFila).
+//     Antes, a ordem era a do ouvinte: ao reiniciar o robô (cada atualização do GitHub) os pendentes vinham na ordem dos ids,
+//     e o pedido adiado (o Contábil assentando) voltava para o fim.
+//   - o pedido que não pode rodar agora (o Contábil fechado, a tela em diagnóstico, o login do robô no meio) não segura os
+//     outros: sai da vez e volta depois para o seu lugar na ordem.
+//   - nada mais mexe na tela com um pedido andando: o "Ver depois" e o login do robô no Contábil esperam a fila (alterdata.js).
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -197,19 +211,50 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     }
   }
 
-  function chegou(id) {
-    if (!id || fila.includes(id) || atual === id) return;
-    fila.push(id);
+  // a ordem de cada pedido (02/12/2026, a fila dos dois sistemas): {voltou, frente, chave (o criadoEm), seq (a chegada aqui)}
+  const ordem = new Map();
+  let seq = 0;
+  const peso = o => (o.voltou ? 0 : o.frente ? 1 : 2);
+  function comparar(a, b) {
+    const x = ordem.get(a), y = ordem.get(b);
+    return peso(x) - peso(y) || (x.chave < y.chave ? -1 : x.chave > y.chave ? 1 : 0) || x.seq - y.seq;
+  }
+  const ordenar = () => fila.sort(comparar);
+
+  /** info (do pedido no banco): {criadoEm, naFrente}. Sem ela, vale a que o pedido já tinha (ou a hora de agora). */
+  function chegou(id, info = null) {
+    if (!id) return;
+    const antes = ordem.get(id);
+    if (!antes || info) {
+      ordem.set(id, {
+        voltou: antes ? antes.voltou : false,
+        frente: !!((info && info.naFrente) || (antes && antes.frente)),
+        chave: String((info && info.criadoEm) || (antes && antes.chave) || agora()),
+        seq: antes ? antes.seq : ++seq,
+      });
+    }
+    if (atual === id) return;
+    if (!fila.includes(id)) fila.push(id);
+    ordenar();
     setImmediate(proximo);
   }
   function saiu(id) {
     const i = fila.indexOf(id);
     if (i >= 0) fila.splice(i, 1);
+    if (atual !== id) ordem.delete(id);
   }
-  /** "Passar na frente" (a Central dos robôs): o pedido que ainda espera vira o próximo; o que já está rodando não muda. */
+  /** "Passar na frente" (a Central dos robôs): o pedido que ainda espera vai antes dos outros; o que já está rodando não muda. */
   function naFrente(id) {
-    const i = fila.indexOf(id);
-    if (i > 0) { fila.splice(i, 1); fila.unshift(id); }
+    const o = ordem.get(id);
+    if (o) o.frente = true;
+    if (fila.includes(id)) ordenar();
+  }
+  /** O pedido que voltou esperando o ambiente: era a vez dele, continua sendo o próximo. */
+  function deVolta(id) {
+    const o = ordem.get(id) || { frente: false, chave: agora(), seq: ++seq };
+    ordem.set(id, { ...o, voltou: true });
+    if (!fila.includes(id)) fila.push(id);
+    ordenar();
   }
 
   async function proximo() {
@@ -227,6 +272,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     }
     ocupado = true;
     const id = fila.shift();
+    if (ordem.has(id)) ordem.get(id).voltou = false;
     atual = id;
     try { await atender(id); } catch (err) {
       log('Alterdata: erro', id, err.message);
@@ -375,7 +421,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const acao = classe ? aposFalhaDeAmbiente(classe, Number(p.esperas || 0)) : 'erro';
     if (acao === 'esperar') {
       await banco.atualizar(id, { status: 'pendente', onde: '', esperas: Number(p.esperas || 0) + 1, ...camposEspera(), arquivos, erro: '', fimEm: '' });
-      fila.unshift(id);
+      deVolta(id);
       log('Alterdata: pedido de volta para a fila,', textoEspera(), id);
       return;
     }
@@ -454,7 +500,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const classe = r.ok ? '' : classeDoErro([r.erro]);
     if (classe && aposFalhaDeAmbiente(classe, Number(p.esperas || 0)) === 'esperar') {
       await banco.atualizar(id, { status: 'pendente', onde: '', esperas: Number(p.esperas || 0) + 1, ...camposEspera(), erro: '', fimEm: '' });
-      fila.unshift(id);
+      deVolta(id);
       log('Alterdata: importação de volta para a fila,', textoEspera(), id);
       return;
     }
@@ -549,7 +595,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if ((classe === 'remoto' || classe === 'semTela') && aposFalhaDeAmbiente(classe, Number(p.esperas || 0)) === 'esperar') {
       try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ }
       await banco.atualizar(id, { status: p.status === 'pendentePc' ? 'pendentePc' : 'pendente', onde: '', esperas: Number(p.esperas || 0) + 1, ...camposEspera(), erro: '', fimEm: '' });
-      fila.unshift(id);
+      deVolta(id);
       log('Alterdata: pedido de volta para a fila,', textoEspera(), id);
       return;
     }
@@ -680,6 +726,10 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     retomar: () => { setImmediate(proximo); },
     /** quantos esperam (sem o que está com o robô) */
     tamanho: () => fila.length,
+    /** os ids que esperam, na ordem em que vão rodar (o teste e o log usam) */
+    emOrdem: () => [...fila],
+    /** o pedido que está com o robô agora (null = nenhum) */
+    atual: () => atual,
     pausada: () => emPausa(),
     /** se um pedido está com o robô agora (o diagnóstico da tela espera) */
     ocupado: () => ocupado,

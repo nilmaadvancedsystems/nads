@@ -209,7 +209,13 @@ function iniciarAlterdata(db, log) {
 
   let ultimoConsole = '';
   let estadoFiscal = '';
-  async function verificar() {
+  /**
+   * daFila: quem chama é a própria fila, antes de começar um pedido (a tela é dela). Fora disso (a checagem do minuto), com um
+   * pedido andando, só olha: o "Ver depois" e o login do robô esperam (02/12/2026, a fila dos dois sistemas: o clique no
+   * Contábil no meio de um roteiro do SCI tirava a janela dele da frente).
+   */
+  async function verificar(daFila = false) {
+    const podeMexer = daFila || !fila.ocupado();
     // no servidor: a sessão do robô desconectada (o RDP fechado) vai para o console, senão nenhum clique funciona
     // com alguém conectado por acesso remoto (19/11/2026), o robô não clica nem digita nada: nem o "Ver depois", nem o login
     let comAlguem = false;
@@ -222,7 +228,7 @@ function iniciarAlterdata(db, log) {
       ultimoConsole = c;
     }
     let r = await estadoDoContabil();
-    if (r.aviso && !comAlguem && await verDepois(r.aviso)) r = await estadoDoContabil();
+    if (r.aviso && !comAlguem && podeMexer && await verDepois(r.aviso)) r = await estadoDoContabil();
     // com a tela de atualizações na frente, o Contábil não está pronto para relatório
     if (r.aviso && r.estado === 'ok') r.estado = 'abrindo';
     // um prazo estourado sozinho não muda o estado (o servidor às vezes demora a abrir o Python); dois seguidos, sim
@@ -246,7 +252,7 @@ function iniciarAlterdata(db, log) {
     if (r.fiscal && r.fiscal !== estadoFiscal) { log('Alterdata: o Fiscal deste ' + ONDE + ' está ' + (ESTADOS[r.fiscal] || r.fiscal)); estadoFiscal = r.fiscal; }
     const sinal = { ligado: true, maquinas: { [ONDE]: { contabil: estado, fiscal: estadoFiscal, login: loginParado, em: agora() } }, atualizadoEm: agora() };
     if (batidaDoEstado.vale(sinal)) await estadoDoc.set(sinal, { merge: true }).catch(() => batidaDoEstado.falhou());
-    if ((estado === 'login' || estado === 'fechado') && !comAlguem) void entrarSozinho(estado);
+    if ((estado === 'login' || estado === 'fechado') && !comAlguem && podeMexer) void entrarSozinho(estado);
     return estado;
   }
 
@@ -313,7 +319,7 @@ function iniciarAlterdata(db, log) {
     abertoEm = 0; loginParado = ''; okDesde = 0; avisouRodando = false;
     // o estado dele agora é "fechado": o mesmo caminho do robô abre e entra (espera a tela de login até 3 min)
     await entrarSozinho('fechado');
-    const novo = await verificar();
+    const novo = await verificar(true);
     log('Alterdata: depois de reabrir, o Contábil está ' + (ESTADOS[novo] || novo));
     return novo === 'ok';
   }
@@ -363,18 +369,28 @@ function iniciarAlterdata(db, log) {
     async ler(id) { const s = await pedidos.doc(id).get(); return s.exists ? s.data() : null; },
     async pegar(id) {
       if (diagnosticando) { setTimeout(() => fila.chegou(id), 30 * 1000).unref(); return null; }
-      const est = await verificar();
-      // o pedido do Fiscal (16/11/2026) precisa do Fiscal aberto e logado, não do Contábil (no PC do Vitor, o Contábil
-      // ficou com a janela oculta e o pedido do Fiscal esperou à toa)
       const ped = await pedidos.doc(id).get();
       // o robô no PC de uma pessoa (17/11/2026, Vitor: "se todo mundo for usar meu pc, lascou"): só pega os pedidos da conta do
       // dono (packages/core/src/robos/robosDePc.json). O balancete e o razão que o nads pede sozinho e os pedidos dos outros
-      // ficam para o servidor; o servidor não pega o que é do dono de um PC (fica para o robô dele).
+      // ficam para o servidor; o servidor não pega o que é do dono de um PC (fica para o robô dele). Visto antes do Contábil
+      // (02/12/2026): o pedido que não é desta máquina sai da vez sem esperar o Python do estado.
       const quem = ped.exists ? String(ped.data().criadoPorUid || '') : '';
       // o robô de um PC sem dono no robosDePc.json não pega nada (ALTERDATA_SO_DONO, alterdata-no-pc.js)
       if (process.env.ALTERDATA_SO_DONO === '1' && !DONO_UID) return null;
       // o SCI (27/11/2026) só existe no PC: o servidor nunca pega
       if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir'].includes(ped.data().tipo))))) return null;
+      let est = await verificar(true);
+      // o login do robô no Contábil começou agora (ele abre o Contábil e digita na tela): nenhum pedido, nem o do SCI, roda junto
+      // (02/12/2026, a fila dos dois sistemas). Espera o login terminar (até 6 min) e olha de novo; se ainda estiver entrando,
+      // o pedido volta à vez depois
+      if (entrando) {
+        const ate = Date.now() + 6 * 60 * 1000;
+        while (entrando && Date.now() < ate) await new Promise(r => setTimeout(r, 500));
+        est = await verificar(true);
+        if (entrando) { setTimeout(() => fila.chegou(id), 30 * 1000).unref(); return null; }
+      }
+      // o pedido do Fiscal (16/11/2026) precisa do Fiscal aberto e logado, não do Contábil (no PC do Vitor, o Contábil
+      // ficou com a janela oculta e o pedido do Fiscal esperou à toa)
       const doFiscal = ped.exists && ped.data().tipo === 'fiscal';
       // os lançamentos do SCI não usam o Alterdata: nem o estado do Contábil, nem a espera de assentar (o roteiro vê se o SCI
       // está aberto e diz no erro)
@@ -486,7 +502,8 @@ function iniciarAlterdata(db, log) {
 
   // os pendentes: cada um entra na fila (o mesmo id não entra duas vezes); a cada minuto, com o Contábil pronto, os que
   // ficaram (o Contábil estava fechado quando chegaram) entram de novo
-  const pendentes = new Set();
+  // id → {criadoEm, naFrente}: a ordem de chegada que a fila usa (02/12/2026, a fila dos dois sistemas)
+  const pendentes = new Map();
   ouvir('pedidos do Alterdata', () => (ESPERANDO.length > 1 ? pedidos.where('status', 'in', ESPERANDO) : pedidos.where('status', '==', 'pendente')), snap => {
     for (const ch of snap.docChanges()) {
       if (ch.type === 'removed') { pendentes.delete(ch.doc.id); fila.saiu(ch.doc.id); } else {
@@ -494,16 +511,18 @@ function iniciarAlterdata(db, log) {
         // pedido do dono ganha recebidoEm na hora em que chega, antes de olhar o Contábil; sem isso em 3 s, o nads cancela
         const d = ch.doc.data();
         if (DONO_UID && d.criadoPorUid === DONO_UID && !d.recebidoEm) pedidos.doc(ch.doc.id).update({ recebidoEm: agora(), recebidoPor: ONDE }).catch(() => {});
-        pendentes.add(ch.doc.id); fila.chegou(ch.doc.id);
-        // o "passar na frente" da Central dos robôs (depois de reiniciar, vale de novo: naFrenteEm fica no pedido)
-        if (ch.doc.data().naFrenteEm) fila.naFrente(ch.doc.id);
+        // na ordem de chegada (o criadoEm), com o "passar na frente" da Central dos robôs (depois de reiniciar, vale de novo:
+        // naFrenteEm fica no pedido)
+        const info = { criadoEm: String(d.criadoEm || ''), naFrente: !!d.naFrenteEm };
+        pendentes.set(ch.doc.id, info); fila.chegou(ch.doc.id, info);
       }
     }
   }, log);
   void verificar();
   setInterval(async () => {
     await diagnostico();
-    if (await verificar() === 'ok' || estadoFiscal === 'ok') for (const id of pendentes) fila.chegou(id);
+    // os pedidos do SCI não dependem do Contábil: com algum pendente, a fila também anda
+    if (await verificar() === 'ok' || estadoFiscal === 'ok' || pendentes.size) for (const [id, info] of pendentes) fila.chegou(id, info);
   }, VERIFICAR_MS).unref();
 }
 

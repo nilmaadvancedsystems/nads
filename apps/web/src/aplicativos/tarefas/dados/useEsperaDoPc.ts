@@ -8,8 +8,11 @@ interface Maquina { contabil: string; fiscal: string; em: string }
 
 const QUIETO_MS = 6 * 60 * 1000;   // o robô publica a cada 5 min sem mudança: passou disso, está desligado
 
-/** null enquanto não há motivo para mostrar. doFiscal: o pedido usa o Alterdata Fiscal (as notas), não o Contábil. */
-export function useEsperaDoPc(pedido: { status: string } | null, doFiscal = false): string {
+/**
+ * null enquanto não há motivo para mostrar. doFiscal: o pedido usa o Alterdata Fiscal (as notas), não o Contábil; 'sci': o pedido
+ * do minimum (02/12/2026, a fila dos dois sistemas), que não depende do Alterdata: só o robô desligado é motivo.
+ */
+export function useEsperaDoPc(pedido: { status: string } | null, doFiscal: boolean | 'sci' = false): string {
   const doPc = roboDePcDoUsuario();
   const esperando = !!doPc && pedido?.status === 'pendentePc';
   const [m, setM] = useState<Maquina | null>(null);
@@ -23,6 +26,7 @@ export function useEsperaDoPc(pedido: { status: string } | null, doFiscal = fals
   if (!esperando || !doPc || !m) return '';
   const pc = 'no PC de ' + doPc.rotulo;
   if (m.em && agora - Date.parse(m.em) > QUIETO_MS) return 'O robô ' + pc + ' está desligado: ligue o PC (ou o robô) e o pedido segue.';
+  if (doFiscal === 'sci') return '';
   const qual = doFiscal ? 'Fiscal' : 'Contábil';
   const st = doFiscal ? m.fiscal : m.contabil;
   if (st === 'dois') return 'O Alterdata ' + qual + ' está aberto duas vezes ' + pc + ': feche um e o robô continua.';
