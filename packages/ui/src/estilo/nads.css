@@ -9587,7 +9587,6 @@ html.natal[data-visual="cristal"] .drawer{background:var(--vidro-reflexo), var(-
 :root.natal .drawer .drawer-item.active{background:#FFFFFF2E;color:#FFFFFF;}
 :root.natal .drawer .drawer-item:hover{background:#FFFFFF1F;}
 :root.natal .drawer .drawer-item svg{color:#FFFFFFD9;}
-:root.natal .natal-pisca.na-gaveta{border-image:repeating-linear-gradient(90deg, #FFFFFFCC 0 40px, #3FB868 40px 80px) 1;}
 
 /* as bolinhas penduradas nos cartões grandes (Vitor: "nas tabelas, deixa umas bolinhas de árvore de natal penduradas"): duas
    por cartão, num fio fino saindo da borda de cima, em alturas diferentes, entre o título (à esquerda) e as ações (à
@@ -9659,8 +9658,13 @@ html.natal[data-visual="cristal"] .drawer{background:var(--vidro-reflexo), var(-
 .natal-luz{animation:natal-cintila var(--d, 3s) ease-in-out var(--a, 0s) infinite !important;}
 @keyframes natal-cintila{0%,100%{opacity:1;}50%{opacity:.3;}}
 @keyframes natal-acende{0%,100%{opacity:.95;}50%{opacity:.22;}}
-/* o mesmo fio no alto da gaveta do ☰: curto, por dentro dos cantos arredondados, na luz branca quente sobre o vermelho */
-:root.natal .natal-pisca.na-gaveta{top:3px;bottom:auto;left:22px;right:22px;height:16px;}
+/* o mesmo fio no alto da gaveta do ☰: curto, por dentro dos cantos arredondados, na luz branca quente sobre o vermelho.
+   Três trechos que dividem a largura (antes eram trechos de 120 px e o último saía cortado na direita, colado na beira e
+   no "Boas festas!"; Vitor, 02/12/2026: "a neve superior tá meio bugada, refaça"): cada trecho encolhe sem distorcer as
+   lâmpadas, e o topo da gaveta desce um pouco para o fio não encostar no título */
+:root.natal .natal-pisca.na-gaveta{top:4px;bottom:auto;left:24px;right:24px;height:18px;}
+:root.natal .natal-pisca.na-gaveta .natal-fio{flex:1 1 0;min-width:0;width:auto;height:18px;}
+:root.natal .drawer-head{margin-top:6px;}
 :root.natal .natal-pisca.na-gaveta .natal-fio-linha{stroke:#FFFFFF;stroke-opacity:.45;}
 :root.natal .natal-pisca.na-gaveta .natal-luz-nucleo{fill:#FFF1CC;}
 :root.natal .natal-pisca.na-gaveta .natal-luz-brilho{fill:#FFE7A8;}
@@ -9884,10 +9888,11 @@ html.natal[data-visual="cristal"] .drawer{background:var(--vidro-reflexo), var(-
 /* a neve que se solta do alto da gaveta, 1 em 10 aberturas (natal.tsx NeveDaGaveta): a faixa de neve acumulada da beira de
    cima escorrega e some, e os flocos caem dela com um balanço de lado, em ~2 s; não pega o clique */
 .natal-neve-gaveta{position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none;border-radius:inherit;}
-.natal-neve-gaveta::before{content:"";position:absolute;left:0;right:0;top:0;height:9px;
+.natal-neve-gaveta::before{content:"";position:absolute;left:0;right:0;top:0;height:9px;transform-origin:50% 0;
   background:var(--natal-neve-a), var(--natal-neve-b);background-repeat:repeat-x;background-size:560px 9px, 389px 7px;background-position:-90px 0, -20px 0;
   animation:natal-gaveta-escorrega 1.3s cubic-bezier(.5,0,.75,0) .1s both !important;}
-@keyframes natal-gaveta-escorrega{from{transform:none;opacity:1;}70%{opacity:.9;}to{transform:translateY(22px);opacity:0;}}
+/* a faixa some no lugar (afinando para a borda de cima), sem descer por cima do pisca-pisca */
+@keyframes natal-gaveta-escorrega{from{transform:none;opacity:1;}55%{opacity:.9;}to{transform:scaleY(.35);opacity:0;}}
 .natal-neve-gaveta i{position:absolute;top:2px;left:var(--x);width:var(--tam);height:var(--tam);border-radius:50%;background:#FFFFFF;
   box-shadow:0 0 2px rgba(255,255,255,.7);opacity:0;animation:natal-gaveta-cai var(--dur) cubic-bezier(.45,0,.8,.6) var(--atraso) both !important;}
 @keyframes natal-gaveta-cai{0%{opacity:0;transform:none;}12%{opacity:.95;}100%{opacity:0;transform:translate(var(--deriva), var(--queda));}}
