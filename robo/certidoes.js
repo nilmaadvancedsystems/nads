@@ -542,12 +542,9 @@ function criarPortalEstadualMG(log) {
         if (escolheu) await dormirPadrao(2000);
         await page.waitForFunction(() => document.querySelectorAll('input:not([type=hidden]):not([type=radio]):not([type=checkbox])').length > 0, { timeout: 60000, polling: 500 }).catch(() => {});
         // o campo do CNPJ: pelo rótulo, pelo nome ou pelo placeholder
-        // 01/12/2026: depois do EMPRESA abre a janela "Emissão de CDT para empresa · informe o CNPJ desejado"; o robô digitava
-        // num campo de trás e a janela ficava com o CNPJ vazio. Agora o campo e o botão vêm primeiro de dentro da janela.
         const achou = await page.evaluate(() => {
           const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
-          const janela = [...document.querySelectorAll('[role=dialog], mat-dialog-container, .mat-mdc-dialog-container, .modal.show, .modal-dialog, .cdk-overlay-pane, .p-dialog, .swal2-popup')].filter(vis).pop() || document;
-          const campos = [...janela.querySelectorAll('input:not([type=hidden]):not([type=radio]):not([type=checkbox])')].filter(vis);
+          const campos = [...document.querySelectorAll('input:not([type=hidden]):not([type=radio]):not([type=checkbox])')].filter(vis);
           const rotulo = e => ((e.labels && e.labels[0] && e.labels[0].innerText) || e.placeholder || e.name || e.id || e.getAttribute('aria-label') || '');
           const c = campos.find(e => /cnpj|cpf|identifica|inscri|documento/i.test(rotulo(e))) || (campos.length === 1 ? campos[0] : null);
           if (!c) return false;
@@ -560,13 +557,7 @@ function criarPortalEstadualMG(log) {
         await page.keyboard.type(cnpj, { delay: 60 });
         await page.evaluate(() => { window.__nadsAbriu = []; window.open = u => { window.__nadsAbriu.push(String(u)); return null; }; });
         const clicou = await page.evaluate(() => {
-          const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
-          const janela = [...document.querySelectorAll('[role=dialog], mat-dialog-container, .mat-mdc-dialog-container, .modal.show, .modal-dialog, .cdk-overlay-pane, .p-dialog, .swal2-popup')].filter(vis).pop();
-          const rotulo = x => (x.innerText || x.value || x.getAttribute('aria-label') || '').trim();
-          // na janela: o botão que não é o Cancelar/Fechar (de preferência o Prosseguir/Emitir)
-          const naJanela = janela ? [...janela.querySelectorAll('button, input[type=submit], input[type=button], a')].filter(x => vis(x) && !x.disabled && !/cancelar|fechar|voltar/i.test(rotulo(x))) : [];
-          const b = naJanela.find(x => /prosseguir|continuar|emitir|confirmar|gerar|avan|ok\b/i.test(rotulo(x))) || naJanela.find(x => rotulo(x))
-            || [...document.querySelectorAll('button, input[type=submit], input[type=button], a')].find(x => vis(x) && /emitir|gerar|consultar|pesquisar|solicitar/i.test(rotulo(x)));
+          const b = [...document.querySelectorAll('button, input[type=submit], input[type=button], a')].find(x => x.getBoundingClientRect().width > 0 && /emitir|gerar|consultar|pesquisar|solicitar/i.test((x.innerText || x.value || '').trim()));
           if (!b) return false;
           b.click();
           return true;
@@ -584,7 +575,13 @@ function criarPortalEstadualMG(log) {
         if (!pdf) {
           texto = await page.evaluate(() => document.body ? document.body.innerText : '').catch(() => '');
           // o menu da CDT ("Selecione uma das opções abaixo para emitir") também diz "Certidão": não é a certidão
-          if (!/CERTID/i.test(texto) || /Selecione uma das op..es abaixo para emitir/i.test(texto)) return respostaDaCdt(avisos, await tela());
+          if (!/CERTID/i.test(texto) || /Selecione uma das op..es abaixo para emitir/i.test(texto)) {
+            const controles = await page.evaluate(() => [...document.querySelectorAll('button, input, a[role=button]')].filter(x => x.getBoundingClientRect().width > 0).map(x => (x.tagName === 'INPUT' ? 'campo:' + (x.placeholder || x.name || x.type) + '=' + (x.value ? x.value.length + ' car.' : 'vazio') : 'botão:' + (x.innerText || x.value || x.getAttribute('aria-label') || '').trim().slice(0, 30) + (x.disabled ? '(desligado)' : ''))).slice(0, 14).join(' ; ')).catch(() => '');
+            const r = respostaDaCdt(avisos, await tela());
+            // os controles na frente: o motivo é cortado em 300 letras no pedido
+            if (!r.final) r.erro = 'a CDT não saiu · controles: ' + controles.slice(0, 220);
+            return r;
+          }
           pdf = Buffer.from(await page.pdf({ format: 'A4', printBackground: true }).catch(() => Buffer.alloc(0)));
         }
         return { texto, pdf };
