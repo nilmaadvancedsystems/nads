@@ -17,6 +17,8 @@ const BaixarDoSieg = pedaco(() => import('../telas/fiscal/sieg/BaixarDoSieg'), '
 const CalculadoraDoSimples = pedaco(() => import('../telas/fiscal/simples/CalculadoraDoSimples'), 'CalculadoraDoSimples');
 const AntecipacaoIcms = pedaco(() => import('../telas/fiscal/antecipacao/AntecipacaoIcms'), 'AntecipacaoIcms');
 const AlterdataDaEmpresa = pedaco(() => import('../telas/contabil/alterdata/AlterdataDaEmpresa'), 'AlterdataDaEmpresa');
+// o balancete e o razão do SCI lidos do banco (02/12/2026): só no modo desenvolvedor (a página só entra na lista em navegacao.ts)
+const SciDaEmpresa = pedaco(() => import('../telas/contabil/sci/SciDaEmpresa'), 'SciDaEmpresa');
 
 function PaginaDaEmpresa({ rota, pagina }: { rota: string; pagina: string }) {
   switch (pagina) {
@@ -28,6 +30,7 @@ function PaginaDaEmpresa({ rota, pagina }: { rota: string; pagina: string }) {
     case 'simples': return <CalculadoraDoSimples />;
     case 'antecipacao-es': return <AntecipacaoIcms />;
     case 'alterdata': return <AlterdataDaEmpresa />;
+    case 'sci': return <SciDaEmpresa />;
     default: return <EmpresaTarefas rota={rota} parte="visao" />;
   }
 }

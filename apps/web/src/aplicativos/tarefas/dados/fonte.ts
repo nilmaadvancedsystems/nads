@@ -17,6 +17,8 @@ import { criarFgtsMemoria, type RepoFgts } from './fgts';
 import { criarFgtsFirestore } from './fgts.firestore';
 import { criarAlterdataMemoria, type RepoAlterdata } from './alterdata';
 import { criarAlterdataFirestore } from './alterdata.firestore';
+import { criarSciMemoria, type RepoSci } from './sci';
+import { criarSciFirestore } from './sci.firestore';
 import { criarEnviosDpMemoria, type RepoEnviosDp } from './enviosDp';
 import { criarEnviosDpFirestore } from './enviosDp.firestore';
 import { criarLoteDpMemoria, type RepoLoteDp } from './loteDp';
@@ -451,6 +453,14 @@ let alterdata: RepoAlterdata | null = null;
 export function repoDoAlterdata(): RepoAlterdata {
   if (!alterdata) alterdata = noBanco ? criarAlterdataFirestore(() => { const q = quemPede(); return q ? { nome: q.nome, uid: q.uid } : null; }) : criarAlterdataMemoria();
   return alterdata;
+}
+
+let sci: RepoSci | null = null;
+
+/** O balancete e o razão do SCI lidos do banco Firebird pelo robô do servidor (02/12/2026): os pedidos de cada empresa. */
+export function repoDoSci(): RepoSci {
+  if (!sci) sci = noBanco ? criarSciFirestore(() => { const q = quemPede(); return q ? { nome: q.nome, uid: q.uid } : null; }) : criarSciMemoria();
+  return sci;
 }
 
 let enviosDp: RepoEnviosDp | null = null;

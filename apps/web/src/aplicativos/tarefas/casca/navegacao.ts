@@ -518,6 +518,11 @@ export function paginasDaEmpresa(dep: string): Pagina[] {
     ...(dep === 'contabil' ? [
       { id: 'alterdata', rotulo: 'Alterdata', icone: 'fileDown', titulo: 'Balancete e razão do Alterdata' },
     ] satisfies Pagina[] : []),
+    // o balancete e o razão do SCI lidos do banco Firebird direto (02/12/2026, Vitor: "ler o SCI direto do banco"): só no
+    // modo desenvolvedor, para testar com uma empresa de verdade antes de liberar (como o Lançatudo)
+    ...(dep === 'contabil' && modoDesenvolvedor() ? [
+      { id: 'sci', rotulo: 'SCI (banco)', icone: 'fileSearch', titulo: 'Balancete e razão do SCI (banco)' },
+    ] satisfies Pagina[] : []),
   ];
 }
 /** As abas da janela de uma empresa no Cadastro. */
