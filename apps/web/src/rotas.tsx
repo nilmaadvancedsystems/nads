@@ -22,6 +22,7 @@ import { rotasCliente } from './aplicativos/cliente/rotas';
 import { rotasConversor } from './aplicativos/conversor/rotas';
 import { rotasTarefas } from './aplicativos/tarefas/rotas';
 import { rotasMandei } from './aplicativos/mandei/rotas';
+import { rotasSimulador } from './aplicativos/simulador/rotas';
 import { rotasRobos } from './aplicativos/robos/rotas';
 import { ErroDaTela } from './comum/ErroDaTela';
 import { rotasDoModoDev } from './rotasDoModoDev';
@@ -43,7 +44,7 @@ const APLICATIVOS: Record<string, { nome: string; rotas: RouteObject[]; raiz: st
   // a Central dos robôs (Vitor, 07/11/2026): os robôs das três máquinas, num site próprio; no build do site, o rotasDosRobos.tsx
   robos: { nome: NOMES_DOS_APLICATIVOS['robos'], rotas: SO === 'robos' ? rotasRobos : [], raiz: '/robos' },
   // com a Área do Cliente e a Central dos robôs só no modo desenvolvedor (o módulo Desenvolvedor; 13/11/2026, rotasDoModoDev.tsx)
-  tarefas: { nome: NOMES_DOS_APLICATIVOS['tarefas'], rotas: SO === 'tarefas' ? [...rotasTarefas, ...rotasMandei, ...rotasDoModoDev(true)] : [], raiz: '/tarefas' },
+  tarefas: { nome: NOMES_DOS_APLICATIVOS['tarefas'], rotas: SO === 'tarefas' ? [...rotasTarefas, ...rotasMandei, ...rotasSimulador, ...rotasDoModoDev(true)] : [], raiz: '/tarefas' },
 };
 
 const so = APLICATIVOS[SO];
@@ -56,6 +57,8 @@ export const roteador = createBrowserRouter(comErro(so
   : !TODOS ? [] : [
     ...rotasConversor,
     ...rotasMandei,
+    // o Simulador de jornada, aberto para mandar aos clientes (02/12/2026: "quero que seja um pagina separada do nads")
+    ...rotasSimulador,
     // a Área do Cliente e a Central dos robôs abrem sempre aqui; no modo desenvolvedor, com a faixa de volta ao módulo
     ...rotasDoModoDev(false),
     ...rotasAdmin,

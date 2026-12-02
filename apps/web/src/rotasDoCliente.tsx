@@ -5,6 +5,7 @@
 import { createBrowserRouter, Navigate } from 'react-router';
 import { rotasCliente } from './aplicativos/cliente/rotas';
 import { rotasMandei } from './aplicativos/mandei/rotas';
+import { rotasSimulador } from './aplicativos/simulador/rotas';
 import { AreaDoCliente } from './aplicativos/cliente/telas/AreaDoCliente';
 
 document.title = 'Área do Cliente — Nilma';
@@ -13,6 +14,8 @@ export const roteador = createBrowserRouter([
   ...rotasCliente,
   // o formulário do Mandei (11/11/2026): o Responder da Visão geral abre o ticket aqui mesmo (só o formulário, sem nada da equipe)
   ...rotasMandei,
+  // o Simulador de jornada da EC 141, aberto para mandar aos clientes (02/12/2026)
+  ...rotasSimulador,
   { path: '/', element: <AreaDoCliente /> },
   { path: '*', element: <Navigate to="/" replace /> },
 ]);
