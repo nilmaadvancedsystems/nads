@@ -19,6 +19,8 @@ export * from './paginasPorCliente';
 export * from './rotaDeEntregas';
 export * from './confirmacaoDaEntrega';
 export * from './clienteDaEntrega';
+// o app do Entregas no celular do office boy (01/12/2026): o mapa, a ligação, o resumo do dia e os aparelhos dos avisos
+export * from './appDoOfficeBoy';
 export * from './numerosDasEntregas';
 export * from './solicitacoes';
 // o 13º do DP na rota (o botão "13º do DP" da Rota, 11/11/2026)

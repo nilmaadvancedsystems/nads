@@ -93,7 +93,9 @@ function arquivosDoOcr(): Plugin {
 // O site do admin (VITE_APLICATIVO=admin, 21/10/2026) faz o mesmo com src/rotasDoAdmin.tsx: leva só o site do admin e as
 // telas da Tarefas que ele reaproveita (sem o OCR, que nenhuma tela dele usa).
 // A Central dos robôs (VITE_APLICATIVO=robos, 07/11/2026) também: src/rotasDosRobos.tsx, só a central e o login.
-const ROTAS_PROPRIAS: Record<string, string> = { cliente: 'src/rotasDoCliente.tsx', admin: 'src/rotasDoAdmin.tsx', robos: 'src/rotasDosRobos.tsx' };
+// O app do Entregas para Android (VITE_APLICATIVO=app-entregas, 01/12/2026; apps/app-entregas): src/rotasDoAppEntregas.tsx, só a
+// rota no celular, as janelas da entrega e o login.
+const ROTAS_PROPRIAS: Record<string, string> = { cliente: 'src/rotasDoCliente.tsx', admin: 'src/rotasDoAdmin.tsx', robos: 'src/rotasDosRobos.tsx', 'app-entregas': 'src/rotasDoAppEntregas.tsx' };
 const ROTAS_DO_SITE = ROTAS_PROPRIAS[process.env.VITE_APLICATIVO || ''] || '';
 function rotasProprias(): Plugin {
   return {

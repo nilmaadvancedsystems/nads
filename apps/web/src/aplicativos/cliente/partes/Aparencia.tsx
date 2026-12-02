@@ -4,7 +4,7 @@
 // nads põe ao ligar): o site do cliente nunca tem, e a Área do Cliente não leva o módulo do modo dev da equipe.
 import { Icone, useTema } from '@nads/ui';
 import { useState, useSyncExternalStore } from 'react';
-import { aplicarOled, guardarOled, lerOled } from '../dados/aparencia';
+import { aplicarOled, definirNatal, guardarOled, lerOled, natalDesligadoPeloCliente, periodoDeNatal } from '../dados/aparencia';
 
 const emModoDev = () => typeof document !== 'undefined' && document.documentElement.hasAttribute('data-dev');
 function assinarModoDev(aoMudar: () => void) {
@@ -23,6 +23,9 @@ export function Aparencia({ recolhida }: { recolhida?: boolean }) {
   const [tema, mudarTema] = useTema();
   const dev = useSyncExternalStore(assinarModoDev, emModoDev, () => false);
   const [oledGuardado, setOled] = useState(lerOled);
+  // o tema de Natal (02/12/2026, como o "Show Seasonal Theme" do Discord): só no período, ligado para todos, e quem preferir desliga
+  const [natal, setNatal] = useState(() => !natalDesligadoPeloCliente());
+  const alternarNatal = () => { definirNatal(!natal); setNatal(!natal); };
   const oled = oledGuardado && dev;
   // desligou o modo dev com o OLED escolhido: volta ao escuro normal
   if (!dev && typeof document !== 'undefined' && document.documentElement.hasAttribute('data-oled')) aplicarOled(false);
@@ -50,6 +53,13 @@ export function Aparencia({ recolhida }: { recolhida?: boolean }) {
           </button>
         ))}
       </div>
+      {periodoDeNatal() && (
+        <button type="button" className={'cli-aparencia-natal' + (natal ? ' ligado' : '')} aria-pressed={natal} onClick={alternarNatal}
+          title={natal ? 'Tirar o tema de Natal' : 'Ligar o tema de Natal'} aria-label={natal ? 'Tema de Natal ligado' : 'Tema de Natal desligado'}>
+          <span aria-hidden="true">🎄</span>{!recolhida && <span>Tema de Natal</span>}
+          {!recolhida && <span className="cli-aparencia-natal-chave" aria-hidden="true" />}
+        </button>
+      )}
     </div>
   );
 }

@@ -5,7 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/dist-sites/**', '**/dist-tipos/**', '**/node_modules/**', '.claude/**', 'docs/**', '**/__legado__/**', 'robo/**', 'funcoes/gerado/**'] },
+  { ignores: ['**/dist/**', '**/dist-sites/**', '**/dist-tipos/**', '**/node_modules/**', '.claude/**', 'docs/**', '**/__legado__/**', 'robo/**', 'funcoes/gerado/**', 'apps/app-entregas/www/**', 'apps/app-entregas/android/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -19,7 +19,7 @@ export default tseslint.config(
   },
   {
     // scripts de Node da raiz (a trava de conexões)
-    files: ['scripts/**/*.mjs'],
+    files: ['scripts/**/*.mjs', 'apps/app-entregas/*.mjs'],
     languageOptions: { globals: { console: 'readonly', process: 'readonly', URL: 'readonly' } },
   },
   {

@@ -47,7 +47,11 @@ export function NeveDeNatal() {
  * e no lugar dela sobe do chão da floresta a árvore de Natal com o "Boas festas!"; a árvore também fica até um clique ou uma
  * tecla, e aí tudo some junto, suave (nunca some seco).
  */
-export function FelizNadstal({ apelido, sexo, onFechar }: { apelido?: string; sexo?: 'masculino' | 'feminino' | null; onFechar: () => void }) {
+/**
+ * titulo e recado (02/12/2026, a Área do Cliente: "deixa mais natalino e com uma mensagem no início tipo do Tarefas"): o mesmo
+ * Feliz NADStal com outro título ("Feliz Natal") e o recado da carta no lugar do da equipe.
+ */
+export function FelizNadstal({ apelido, sexo, onFechar, titulo = 'Feliz NADStal', recado }: { apelido?: string; sexo?: 'masculino' | 'feminino' | null; onFechar: () => void; titulo?: string; recado?: string }) {
   const flocos = useFlocos(46, 2512, NEVE_DA_ABERTURA);
   const botao = useRef<HTMLButtonElement>(null);
   const tela = useRef<HTMLDivElement>(null);
@@ -124,12 +128,12 @@ export function FelizNadstal({ apelido, sexo, onFechar }: { apelido?: string; se
       <FlorestaNevada />
       <div className="feliz-nadstal-miolo" aria-hidden={fase !== 'boas-vindas'}>
         <span className="feliz-nadstal-estrela" aria-hidden="true" />
-        <h1 id="feliz-nadstal-titulo">Feliz NADStal{apelido ? ',' : '!'}{apelido && <><br /><em>{apelido}!</em></>}</h1>
+        <h1 id="feliz-nadstal-titulo">{titulo}{apelido ? ',' : '!'}{apelido && <><br /><em>{apelido}!</em></>}</h1>
         <p>Que seu fim de ano seja leve, com a casa cheia e repleta de bênçãos</p>
         <button ref={botao} type="button" className="btn btn-primary feliz-nadstal-botao" tabIndex={fase === 'boas-vindas' ? 0 : -1}
           onClick={e => { e.stopPropagation(); avancar(); }}>Vamos lá</button>
       </div>
-      {fase !== 'boas-vindas' && <CartaDoPapaiNoel apelido={apelido} sexo={sexo} />}
+      {fase !== 'boas-vindas' && <CartaDoPapaiNoel apelido={apelido} sexo={sexo} recado={recado} />}
       {(fase === 'arvore' || fase === 'saindo') && <p className="feliz-boas-festas" role="status">Boas festas!</p>}
     </div>
   );
@@ -150,14 +154,14 @@ function recadoDaCarta(apelido?: string, sexo?: 'masculino' | 'feminino' | null)
   return 'Pedi ao Papai Noel que tivesse você, ' + apelido + ',' + fim;
 }
 
-function CartaDoPapaiNoel({ apelido, sexo }: { apelido?: string; sexo?: 'masculino' | 'feminino' | null }) {
+function CartaDoPapaiNoel({ apelido, sexo, recado }: { apelido?: string; sexo?: 'masculino' | 'feminino' | null; recado?: string }) {
   return (
     <div className="carta-lugar">
       <div className="carta">
         <div className="carta-fundo" aria-hidden="true" />
         <div className="carta-papel" role="status">
           <span className="carta-enfeite" aria-hidden="true" />
-          <p>{recadoDaCarta(apelido, sexo)}</p>
+          <p>{recado || recadoDaCarta(apelido, sexo)}</p>
         </div>
         <div className="carta-bolso" aria-hidden="true" />
         <div className="carta-aba" aria-hidden="true" />
@@ -169,6 +173,73 @@ function CartaDoPapaiNoel({ apelido, sexo }: { apelido?: string; sexo?: 'masculi
 }
 
 const prefereMenosMovimento = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * O pisca-pisca colorido (02/12/2026, a Área do Cliente: "tá cortado, quero que trabalhe para ficar melhor do que o do
+ * Tarefas"; "quero que fique melhor em todos os aspectos"): as luzes de Natal de verdade, penduradas na barra de cima. Um fio
+ * verde-escuro caindo em curvas regulares; em cada curva, três lâmpadas em gota com o soquete, alternando vermelho, dourado,
+ * verde e branco quente; cada uma acende e brilha no seu tempo, com o halo da própria cor. A faixa tem a altura das lâmpadas
+ * com o brilho (nada corta). Só aparece com a classe natal no <html>; com "reduzir movimento", acesas e paradas.
+ */
+/**
+ * A rajada de neve (02/12/2026, a Área do Cliente: a surpresa ao tocar na faixa de Natal, como os pequenos toques dos apps
+ * com tema sazonal): uns 40 flocos (pontos e ❄) caem de uma vez pela tela toda e somem. Pelo animate do navegador (não pelo
+ * CSS, que o nível de animação pode desligar); com "reduzir movimento", não acontece.
+ */
+export function rajadaDeNeve(): void {
+  if (typeof document === 'undefined' || prefereMenosMovimento()) return;
+  const caixa = Object.assign(document.createElement('div'), { className: 'natal-rajada' });
+  caixa.setAttribute('aria-hidden', 'true');
+  document.body.append(caixa);
+  const r = sorteio(Date.now() % 2147483646 || 1);
+  let restam = 0;
+  for (let i = 0; i < 42; i++) {
+    const floco = document.createElement('span');
+    const estrela = r() < 0.35;
+    // o ❄ como texto (o ︎): sem ele, o Windows desenha o emoji azul
+    floco.textContent = estrela ? '❄︎' : '';
+    floco.className = estrela ? 'natal-rajada-estrela' : 'natal-rajada-ponto';
+    const tam = estrela ? 10 + r() * 10 : 3 + r() * 4;
+    Object.assign(floco.style, { left: (r() * 100).toFixed(2) + 'vw', fontSize: tam.toFixed(1) + 'px', width: estrela ? '' : tam + 'px', height: estrela ? '' : tam + 'px' });
+    caixa.append(floco);
+    const lado = (r() - 0.5) * 140;
+    const a = floco.animate([
+      { transform: 'translate(0,-24px) rotate(0deg)', opacity: 0 },
+      { opacity: 1, offset: 0.1 },
+      { transform: `translate(${lado.toFixed(0)}px, 105vh) rotate(${(r() * 360).toFixed(0)}deg)`, opacity: 0.9 },
+    ], { duration: 2600 + r() * 2200, delay: r() * 700, easing: 'cubic-bezier(.3,.1,.5,1)', fill: 'both' });
+    restam++;
+    a.onfinish = () => { if (--restam === 0) caixa.remove(); };
+  }
+}
+
+const CORES_DAS_LAMPADAS = ['#E5484D', '#F5C451', '#3FB868', '#FFF1CC'] as const;
+export function PiscaPiscaColorido({ curvas = 24 }: { curvas?: number }) {
+  // cada curva: 96 px de largura, o fio caindo 9 px no meio, com três lâmpadas penduradas nele
+  const pontos = [0.2, 0.5, 0.8].map(t => ({ x: 96 * t, y: (1 - t) * (1 - t) * 3 + 2 * (1 - t) * t * 18 + t * t * 3 }));
+  const tempos = useMemo(() => {
+    const r = sorteio(2412);
+    return Array.from({ length: curvas * 3 }, (_, i) => ({
+      '--d': (1.8 + r() * 2.4).toFixed(2) + 's', '--a': (-r() * 4).toFixed(2) + 's', color: CORES_DAS_LAMPADAS[i % CORES_DAS_LAMPADAS.length],
+    }) as CSSProperties);
+  }, [curvas]);
+  return (
+    <div className="natal-guirlanda" aria-hidden="true">
+      {Array.from({ length: curvas }, (_, k) => (
+        <svg key={k} className="natal-guirlanda-curva" width="96" height="34" viewBox="0 0 96 34">
+          <path d="M0 3Q48 18 96 3" className="natal-guirlanda-fio" />
+          {pontos.map((pt, i) => (
+            <g key={i} className="natal-lampada" style={tempos[k * 3 + i]} transform={`translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`}>
+              <rect x="-1.9" y="0" width="3.8" height="3.6" rx="0.8" className="natal-lampada-soquete" />
+              <path d="M0 3.2C3.6 5.4 3.9 10.2 0 14.2C-3.9 10.2 -3.6 5.4 0 3.2Z" className="natal-lampada-vidro" />
+              <ellipse cx="-1.05" cy="7.4" rx="0.75" ry="1.9" className="natal-lampada-reflexo" />
+            </g>
+          ))}
+        </svg>
+      ))}
+    </div>
+  );
+}
 
 /**
  * O pisca-pisca do topo (Vitor: "troca esse pisca-pisca do cabeçalho para outro"): um fio fino caído em curvas, pendurado de

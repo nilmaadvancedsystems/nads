@@ -13,6 +13,11 @@
     "previa": "firebase hosting:channel:deploy previa --only nads-nilma --expires 7d --project conferencia-nilma"
   },
   "dependencies": {
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/push-notifications": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2",
     "@nads/core": "*",
     "@nads/ui": "*",
     "@tesseract.js-data/por": "^1.0.0",
