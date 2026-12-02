@@ -113,7 +113,9 @@ const achados = [];
 // usuário (07/10/2026: "quero que o robô entre no nads completamente… movido pro repositório do nads"). Ele é um serviço
 // (na máquina do Google e no PC), não o app: fala com a rede e com o Admin SDK por natureza, e não vai para o navegador.
 // Esta trava continua valendo para o app (apps/ e packages/).
-const ignorar = new Set(['node_modules', '.git', 'dist', 'dist-sites', 'dist-tipos', '.claude', 'docs', '.firebase', 'robo']);
+// O app do Entregas para Android (apps/app-entregas, 01/12/2026): www/ é a cópia gerada do site do app (o mesmo código de
+// apps/web, já conferido aqui), saida/ o APK e android/ o projeto nativo do Capacitor (Java e Gradle, não vai para o navegador).
+const ignorar = new Set(['node_modules', '.git', 'dist', 'dist-sites', 'dist-tipos', '.claude', 'docs', '.firebase', 'robo', 'www', 'saida', 'android']);
 
 function varrer(dir, fn) {
   for (const nome of fs.readdirSync(dir)) {

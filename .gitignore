@@ -59,3 +59,11 @@ robo/fgts_certificado.senha
 robo/fgts-telas/
 robo/.suporte/
 robo/sci_credenciais.json
+
+# o app do Entregas para Android (01/12/2026, apps/app-entregas): o site do app (gerado), o APK e as cópias do Capacitor
+apps/app-entregas/www/
+apps/app-entregas/saida/
+apps/app-entregas/android/app/src/main/assets/public/
+apps/app-entregas/android/app/src/main/assets/capacitor.config.json
+apps/app-entregas/android/app/src/main/assets/capacitor.plugins.json
+apps/app-entregas/android/capacitor-cordova-android-plugins/

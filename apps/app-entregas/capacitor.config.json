@@ -1,0 +1,14 @@
+{
+  "appId": "com.nilmacontabilidade.entregas",
+  "appName": "Entregas Nilma",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    }
+  }
+}

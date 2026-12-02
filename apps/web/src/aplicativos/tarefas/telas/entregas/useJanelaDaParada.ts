@@ -125,6 +125,8 @@ export function useJanelaDaParada(inicial: Entrega, assinaturaInicial?: { assina
       setEdicao({ competencia: e.competencia || entregas.competenciaAtual(), zona: e.zona, ...entregas.documentosParaEditar(e.itens) });
     },
     mudarEdicao: (m: Partial<EdicaoDaParada>) => setEdicao(x => (x ? { ...x, ...m } : x)),
+    /** desiste da edição (o app do celular, 02/12/2026) */
+    cancelarEdicao: () => setEdicao(null),
     /** o valor de um dos documentos a mais (o 2º DARF, o repetido) */
     mudarValorAMais: (k: number, valor: string) => setEdicao(x => (x ? { ...x, aMais: x.aMais.map((a, j) => (j === k ? { ...a, valor } : a)) } : x)),
     tirarAMais: (k: number) => setEdicao(x => (x ? { ...x, aMais: x.aMais.filter((_, j) => j !== k) } : x)),

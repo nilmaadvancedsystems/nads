@@ -60,6 +60,9 @@ function criarEnvio(db, log) {
       tokens: alvos.map(a => a.token),
       data: { titulo, corpo, tag, link: link || 'https://nilmaadvancedsystems.github.io/Entregas/entregas.html' },
       webpush: { headers: { Urgency: 'high' } },
+      // o app do Entregas para Android (01/12/2026, apps/app-entregas): lá não há service worker, então o próprio Android
+      // mostra o aviso (no canal "entregas", com som). Os aparelhos do navegador ignoram esta parte.
+      android: { priority: 'high', notification: Object.assign({ title: titulo, body: corpo || '', channelId: 'entregas' }, tag ? { tag } : {}) },
     });
     const erro = (r.responses.find(x => x.error) || {}).error;
     log('aviso "' + titulo + '":', r.successCount, 'entregue(s),', r.failureCount, 'falha(s)' + (erro ? ' (' + (erro.code || erro.message) + ')' : ''));
