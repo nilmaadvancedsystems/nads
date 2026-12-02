@@ -238,6 +238,49 @@ def com_tela(motivo, nome):
         return motivo
 
 
+def escolher_layout(lay, tentativa):
+    """Abre a lista de layouts, pesquisa e escolhe a 1ª linha (o duplo clique escolhe e fecha). Pelo mouse e pelo teclado
+    direto: a caixa da pesquisa da lista do DevExpress não passa na checagem do pywinauto (o erro sem texto de 02/12/2026)."""
+    from pywinauto import keyboard
+    rl = lay.rectangle()
+    pop = janelas('TcxPopupEditPopupWindow')
+    if not pop:
+        clique('lista de layouts' + (' (de novo)' if tentativa > 1 else ''))
+        mouse.click(coords=(rl.right - 12, (rl.top + rl.bottom) // 2))
+        pop = esperar(lambda: janelas('TcxPopupEditPopupWindow'), 5)
+    if not pop:
+        print('DIAG: a lista de layouts não abriu (tentativa ' + str(tentativa) + ')', flush=True)
+        return
+    pop = pop[0]
+    time.sleep(.4)
+    try:
+        pecas = [c.class_name() + '@' + str(c.rectangle().left - pop.rectangle().left) + ',' + str(c.rectangle().top - pop.rectangle().top)
+                 for c in filhos(pop)]
+        print('DIAG: a lista de layouts (tentativa ' + str(tentativa) + '): ' + ' | '.join(pecas[:20]), flush=True)
+    except Exception:
+        pass
+    busca = filhos(pop, 'TcxCustomInnerTextEdit') or filhos(pop, 'TcxTextEdit')
+    grade = filhos(pop, 'TcxGridSite')
+    if not grade:
+        print('DIAG: a lista de layouts sem a grade', flush=True)
+        return
+    if busca:
+        rb = busca[0].rectangle()
+        clique('pesquisa da lista de layouts')
+        mouse.click(coords=((rb.left + rb.right) // 2, (rb.top + rb.bottom) // 2))
+        time.sleep(.3)
+        keyboard.send_keys('^a{DEL}', pause=0.02)
+        keyboard.send_keys('Personalizada - Excel', pause=0.02, with_spaces=True)   # sem acento: o type_keys não digita ç/ã aqui
+        time.sleep(.8)
+    else:
+        print('DIAG: a lista de layouts sem a pesquisa: escolho pela linha', flush=True)
+    rg = grade[0].rectangle()
+    clique(LAYOUT)
+    mouse.double_click(coords=(rg.left + 120, rg.top + 33))
+    time.sleep(.8)
+    print('DIAG: layout na tela depois da tentativa ' + str(tentativa) + ' "' + (lay.window_text() or '') + '"', flush=True)
+
+
 def preparar_tela():
     """A tela acesa enquanto o roteiro roda (sem trocar a resolução): alterdata_tela.py (09/11/2026)."""
     try:
@@ -440,33 +483,27 @@ try:
     digitar(arq, PLANILHA)
     time.sleep(.3)
 
-    # ── o layout LAYOUT MISTER (a lista com pesquisa; a 1ª linha depois de pesquisar é o nome exato)
+    # ── o layout (a lista com pesquisa; a 1ª linha depois de pesquisar é o nome exato). Vitor, 02/12/2026: com o "LAYOUT
+    # MISTER" escolhido na tela (o Alterdata lembra o último), o robô tinha de abrir a lista e travava ali, com um erro sem
+    # texto (o click_input/type_keys do pywinauto recusa a caixa que não está pronta). Agora: a pesquisa pelo mouse e pelo
+    # teclado direto (sem a checagem do pywinauto), duas tentativas e o que a lista mostrou no DIAG.
     passo('layout ' + LAYOUT)
     lay = filhos(imp, 'TcxPopupEdit')
     if not lay:
         falhar('não achei o campo Layout de importação')
     lay = lay[0]
+    print('DIAG: layout na tela antes "' + (lay.window_text() or '') + '"', flush=True)
+    for tentativa in (1, 2):
+        if (lay.window_text() or '').strip() == LAYOUT:
+            break
+        escolher_layout(lay, tentativa)
     if (lay.window_text() or '').strip() != LAYOUT:
-        rl = lay.rectangle()
-        clique('lista de layouts')
-        mouse.click(coords=(rl.right - 12, (rl.top + rl.bottom) // 2))
-        pop = esperar(lambda: janelas('TcxPopupEditPopupWindow'), 5)
-        if not pop:
-            falhar('a lista de layouts não abriu')
-        pop = pop[0]
-        busca = filhos(pop, 'TcxCustomInnerTextEdit')
-        grade = filhos(pop, 'TcxGridSite')
-        if not busca or not grade:
-            falhar('não achei a pesquisa da lista de layouts')
-        digitar(busca[0], 'Personalizada - Excel')   # sem acento: o type_keys não digita ç/ã nessa caixa
-        time.sleep(.8)
-        rg = grade[0].rectangle()
-        clique(LAYOUT)
-        # a 1ª linha da lista filtrada: duplo clique escolhe e fecha a lista
-        mouse.double_click(coords=(rg.left + 120, rg.top + 33))
-        time.sleep(.8)
-    if (lay.window_text() or '').strip() != LAYOUT:
-        falhar('o layout na tela é "' + (lay.window_text() or '') + '", não ' + LAYOUT)
+        for w in janelas('TcxPopupEditPopupWindow'):   # a lista que ficou aberta: fecha (o campo continua como estava)
+            try:
+                w.type_keys('{ESC}')
+            except Exception:
+                pass
+        falhar('não consegui escolher o layout "' + LAYOUT + '": na tela ficou "' + (lay.window_text() or '') + '"')
 
     # ── tudo conferido antes do Concluir
     confere = {
@@ -552,4 +589,4 @@ try:
 except SystemExit:
     raise
 except Exception as e:
-    falhar('o roteiro parou: ' + str(e)[:200])
+    falhar('o roteiro parou: ' + (type(e).__name__ + (': ' + str(e) if str(e) else ''))[:200])
