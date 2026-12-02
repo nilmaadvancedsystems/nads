@@ -209,6 +209,24 @@ export function useTelaDasCartas() {
     else if (l.situacao?.situacao === 'erro') numerosDoChecklist.naoDeu++;
   }
 
+  const paraMandarAgora = linhasDoChecklist.filter(l => !l.fora && !!l.email && cf.podeMandarDeNovo(l.situacao));
+  async function mandarAgora() {
+    const lista = paraMandarAgora;
+    if (!lista.length || pedindo) return;
+    const ok = await modal({
+      icone: 'envelope', titulo: 'Mandar o checklist de ' + cf.mesPorExtenso(competencia) + ' agora para ' + lista.length + (lista.length === 1 ? ' cliente?' : ' clientes?'),
+      texto: 'Cada cliente da tela com o Recebe ligado recebe agora, no e-mail do Cadastro (em todos, quando tem mais de um), o checklist com o PDF anexo e o prazo até ' +
+        cf.dataBr(cf.prazoDoChecklist(competencia)) + '. Quem já recebeu neste mês não recebe de novo.',
+      botoes: [{ rotulo: 'Mandar agora', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
+    });
+    if (!ok) return;
+    setPedindo('checklist');
+    try {
+      const n = await repo.pedirChecklist(competencia, lista.map(l => ({ codigo: l.codigo, empresa: l.nome })));
+      toast(n ? n + (n === 1 ? ' checklist pedido' : ' checklists pedidos') + ' ao robô.' : 'Nenhum pedido novo: esses clientes já receberam ou estão na fila.');
+    } catch (e) { toast('Não consegui pedir: ' + (e instanceof Error ? e.message : String(e))); } finally { setPedindo(''); }
+  }
+
   async function gravarConfig(c: cf.ConfigDoChecklist) {
     setPedindo('config');
     // sem aviso de "feito" (30/11/2026: o aviso de cada clique cobria as linhas da tabela): a chave da linha e o alerta de
@@ -240,6 +258,13 @@ export function useTelaDasCartas() {
     // o resumo do alto (30/11/2026: no lugar do parágrafo): o dia e o prazo curtos, e os números da tela
     saiHoje, diaCurto: diaEMes(diaIso), prazoCurto: diaEMes(cf.prazoDoChecklist(competencia)), numerosDoChecklist,
     pausar: (ligado: boolean) => gravarConfig({ ligado, fora: config.fora }),
+    // a pausa do mês inteiro é do admin; o Recebe de cada empresa, o Fiscal também (02/12/2026: "libera permissão para poder
+    // ativar ou desativar o envio para as empresas dela")
+    podePausar: !!op?.admin,
+    // o Mandar agora (02/12/2026: "libera para eles poderem disparar logo com algum botão"): os da tela com o Recebe ligado,
+    // com e-mail e que ainda não receberam neste mês (o que deu erro vai de novo)
+    paraMandarAgora: paraMandarAgora.length,
+    mandarAgora,
     // os sem e-mail que ainda estão com o "Recebe" ligado, dos filtros da tela (30/11/2026: "coloca um botao para desmarcar os sem gmail")
     semEmailLigados: linhasDoChecklist.filter(l => !l.email && !l.fora).length,
     desligarOsSemEmail: async () => {

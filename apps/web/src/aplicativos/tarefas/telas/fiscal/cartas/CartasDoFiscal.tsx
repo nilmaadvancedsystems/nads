@@ -191,11 +191,18 @@ export function CartasDoFiscal() {
                 title="Desligar o Recebe de quem não tem e-mail no Cadastro (os da tela)" onClick={() => void vm.desligarOsSemEmail()}>
                 <Icone nome="envelope" />Desligar os sem e-mail{vm.semEmailLigados ? ' (' + vm.semEmailLigados + ')' : ''}
               </button>
-              {/* o interruptor de sempre, agora com o nome (30/11/2026: era só um "Sim/Não" solto): pausa o mês inteiro */}
-              <span className="cartas-chave">
-                <span className="cartas-chave-rotulo">Envio automático</span>
-                <Interruptor ligado={vm.config.ligado} rotulo="Envio automático do checklist todo mês" onMudar={() => void vm.pausar(!vm.config.ligado)} />
-              </span>
+              {/* o interruptor de sempre, agora com o nome (30/11/2026: era só um "Sim/Não" solto): pausa o mês inteiro; só o admin (02/12/2026) */}
+              {vm.podePausar && (
+                <span className="cartas-chave">
+                  <span className="cartas-chave-rotulo">Envio automático</span>
+                  <Interruptor ligado={vm.config.ligado} rotulo="Envio automático do checklist todo mês" onMudar={() => void vm.pausar(!vm.config.ligado)} />
+                </span>
+              )}
+              {/* o checklist na hora (02/12/2026): os da tela com o Recebe ligado que ainda não receberam neste mês */}
+              <button type="button" className="btn btn-primary" disabled={!vm.paraMandarAgora || !!vm.pedindo}
+                title="Mandar agora o checklist do mês para os clientes da tela com o Recebe ligado" onClick={() => void vm.mandarAgora()}>
+                <Icone nome="aviao" />Mandar agora{vm.paraMandarAgora ? ' · ' + vm.paraMandarAgora : ''}
+              </button>
             </div>
 
             {/* o resumo (30/11/2026: no lugar do parágrafo): quando sai, o prazo do cliente e os números da tela */}
