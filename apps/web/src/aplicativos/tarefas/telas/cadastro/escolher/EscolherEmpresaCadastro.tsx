@@ -3,9 +3,7 @@
 // clicar na linha abre a janela da empresa, por cima da lista.
 import { Icone, LogoBanco, MenuSuspenso, useCarregando, useEntradaAnimada, useLinhasQueSeMovem, Vazio } from '@nads/ui';
 import { useState } from 'react';
-import { JanelaDosPapeis } from './JanelaDosPapeis';
 import { JanelaNovaEmpresa } from './JanelaNovaEmpresa';
-import { usePapeisDoCadastro } from './usePapeisDoCadastro';
 import { SITUACOES, useListaDoCadastro } from './useListaDoCadastro';
 
 /** um logo por banco: as contas do mesmo banco juntas (a dica diz o nome e cada conta) */
@@ -25,9 +23,7 @@ export function EscolherEmpresaCadastro() {
   // a Nova empresa (Vitor, 07/10/2026: "um cadastro de empresas sem o botão de cadastrar empresa")
   const [nova, setNova] = useState(false);
   const vm = useListaDoCadastro();
-  // os papéis do mês (Heverton, 20/10/2026): as etiquetas do envelope, o protocolo de tributos e os protocolos do ano (de
-  // extratos e da REINF; 22/10/2026), das empresas da lista
-  const papeis = usePapeisDoCadastro(vm.linhas);
+  // os papéis do mês (as etiquetas e os protocolos) saíram daqui para o módulo Relatórios (02/12/2026)
   useCarregando(vm.carregando);
   // as linhas chegam em cascata quando o banco responde
   // tela com muitas caixas (Vitor, 01/10/2026: "tudo que tiver muita box pode reduzir"): a lista inteira só acende rápido
@@ -37,7 +33,6 @@ export function EscolherEmpresaCadastro() {
   return (
     <section>
       {nova && <JanelaNovaEmpresa fechar={() => setNova(false)} />}
-      <JanelaDosPapeis vm={papeis} />
       <div className="tarefas-barra-topo">
         <span className="tarefas-contador"><Icone nome="briefcase" /><b>{vm.total}</b> empresas</span>
         {/* o que falta (13/10/2026): clicar filtra as incompletas; o robô que lê agência e conta foi para Robôs e agentes */}
@@ -54,10 +49,6 @@ export function EscolherEmpresaCadastro() {
         <MenuSuspenso rotulo={vm.rotuloSituacao} titulo="Situação" direita className={'btn btn-outline' + (vm.situacao ? ' ativo' : '')}
           itens={[{ rotulo: 'Todas', marcado: !vm.situacao, onClick: () => vm.setSituacao('') },
             ...SITUACOES.map(s => ({ rotulo: s.rotulo, marcado: s.valor === vm.situacao, onClick: () => vm.setSituacao(s.valor) }))]} />
-        {/* os papéis do mês num menu só (a barra não quebra): as etiquetas do envelope e o protocolo de tributos */}
-        <MenuSuspenso rotulo="Papéis do mês" icone="printer" titulo="Imprimir os papéis do mês das empresas da lista" direita largura={240}
-          itens={[{ rotulo: 'Etiquetas do mês', onClick: () => papeis.abrir('etiquetas') }, { rotulo: 'Protocolo de tributos', onClick: () => papeis.abrir('protocolo') },
-            { rotulo: 'Protocolo de extratos', onClick: () => papeis.abrir('extratos') }, { rotulo: 'Protocolo da REINF', onClick: () => papeis.abrir('reinf') }]} />
         <button type="button" className="btn btn-primary" onClick={() => setNova(true)}><Icone nome="plus" />Nova empresa</button>
       </div>
 
