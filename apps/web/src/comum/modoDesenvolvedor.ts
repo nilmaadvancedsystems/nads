@@ -8,6 +8,7 @@
 import { useRetorno } from '@nads/ui';
 import { useEffect, useSyncExternalStore } from 'react';
 import { travar, travarLote, travarPedido } from './disjuntorDeGravacao';
+import { natalLigado } from './natal';
 import { CHAVE_DO_MODO_DEV as CHAVE, EVENTO_BLOQUEADO, MENSAGEM_BLOQUEADO, modoDevLigado } from './travaDoModoDev';
 
 // a chave e a mensagem moram em travaDoModoDev.ts (sem imports, para a Área do Cliente usar sem levar o disjuntor)
@@ -26,11 +27,19 @@ export function modoDesenvolvedor(): boolean {
 }
 
 // a interface azul (o CSS troca o vermelho da marca pelo azul quando o <html> tem data-dev)
-// e o tema de Natal (Vitor, 01/12/2026: "coloca no modo DEV… pode até colocar o modo dev ao invés de azul"): a classe natal
-// troca o azul pelo vermelho e verde de Natal, com a neve e o pisca-pisca (nads.css, "O tema de Natal"; @nads/ui natal.tsx)
+// e o tema de Natal: nasceu no modo desenvolvedor (Vitor, 01/12/2026: "coloca no modo DEV") e foi para todos ("pode colocar
+// na versão final"), até o Dia de Reis (comum/natal.ts). A classe natal traz o vermelho e o verde, a neve e o pisca-pisca
+// (nads.css, "O tema de Natal"; @nads/ui natal.tsx); no modo desenvolvedor, ela também troca o azul dele
 if (typeof document !== 'undefined') {
   document.documentElement.toggleAttribute('data-dev', modoDesenvolvedor());
-  document.documentElement.classList.toggle('natal', modoDesenvolvedor());
+  document.documentElement.classList.toggle('natal', natalLigado());
+  // a fonte natalina do Feliz NADStal: só baixa com o tema ligado
+  if (natalLigado() && !document.getElementById('fonte-natalina')) {
+    const fonte = Object.assign(document.createElement('link'), {
+      id: 'fonte-natalina', rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@400;700&display=swap',
+    });
+    document.head.append(fonte);
+  }
 }
 
 export function definirModoDesenvolvedor(ligado: boolean) {

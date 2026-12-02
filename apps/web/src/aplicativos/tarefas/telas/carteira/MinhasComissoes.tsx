@@ -1,7 +1,7 @@
 // Carteira › Comissões (12/11/2026): a pessoa registra as comissões e acompanha cada uma (lançada → aprovada → paga, ou
 // recusada com o motivo). Em cima, o total do mês com a barra das partes; clicar numa linha abre a comissão (muda enquanto está lançada).
 import { carteira, formatos } from '@nads/core';
-import { baixarBytes, Icone, LogoExcel, MenuSuspenso, useCarregando, type NomeIcone } from '@nads/ui';
+import { baixarBytes, brincarNoTitulo, Icone, LogoExcel, MenuSuspenso, useCarregando, type NomeIcone } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { DadosDeTesteDaCarteira, SeletorDoMes, type useMes, SeloDaComissao } from './comum';
@@ -20,6 +20,8 @@ const nomeDoCliente = (n: string) => n.replace(/^[\d./-]{6,}\s+/, '').trim() || 
  */
 export function MinhasComissoes({ m: mesDeFora, onMateriais }: { m?: ReturnType<typeof useMes>; onMateriais?: () => void } = {}) {
   const vm = useMinhasComissoes(mesDeFora);
+  // o tema de Natal (Vitor, 01/12/2026: "Separou pro meu presente, né?" no título, com animação): uma vez por abertura da tela
+  useEffect(() => brincarNoTitulo('Separou pro meu presente, né? 🎁'), []);
   const { m, lista, totais: t, aberta, setAberta } = vm;
   useCarregando(!vm.carregada);
   const nomeDoMes = carteira.mesPorExtenso(m.mes).split(' ')[0];

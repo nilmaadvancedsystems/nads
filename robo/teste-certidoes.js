@@ -216,6 +216,17 @@ function contexto(pedidos, emitir) {
   verdade('CDT: a janela do CNPJ e o nome do portal não são pendência (01/12/2026)', (r => !r.final && !r.impedimento)(R.respostaDaCdt(['Emissão de CDT para empresa Para prosseguir com a emissão da CDT, informe o CNPJ desejado. CNPJ CANCELAR', 'Secretaria de Fazenda CDT Certidão de Débitos Tributários'], 'menu')));
   verdade('CDT: sem aviso, erro comum (tenta de novo)', (r => !r.final && /sem aviso/.test(r.erro))(R.respostaDaCdt([], 'menu')));
 
+  {
+    const chave = n => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const equipe = [{ uid: 'u1', nome: 'Heverton', departamento: 'fiscal', ativo: true }, { uid: 'u2', nome: 'Savio', departamento: 'dp' }, { uid: 'u3', nome: 'Adivania', roles: ['staff', 'fiscal'] }, { uid: 'u4', nome: 'Antiga', departamento: 'fiscal', ativo: false }];
+    igual('aviso: o responsável fiscal do Cadastro', R.uidDoResponsavelFiscal({ responsaveis: { fiscal: 'HEVERTON' } }, equipe, chave), 'u1');
+    igual('aviso: pelo papel fiscal, sem acento', R.uidDoResponsavelFiscal({ responsaveis: { fiscal: 'adivânia' } }, equipe, chave), 'u3');
+    igual('aviso: quem não é do Fiscal não vale', R.uidDoResponsavelFiscal({ responsaveis: { fiscal: 'Savio' } }, equipe, chave), '');
+    igual('aviso: inativo não vale', R.uidDoResponsavelFiscal({ responsaveis: { fiscal: 'Antiga' } }, equipe, chave), '');
+    igual('aviso: sem responsável escolhido', R.uidDoResponsavelFiscal({ responsaveis: {} }, equipe, chave), '');
+    igual('aviso: sem cadastro', R.uidDoResponsavelFiscal(null, equipe, chave), '');
+  }
+
   console.log((falhas ? falhas + ' de ' + total + ' FALHARAM' : 'ok: ' + total + ' testes do robô das certidões'));
   process.exit(falhas ? 1 : 0);
 })().catch(err => { console.error(err); process.exit(1); });

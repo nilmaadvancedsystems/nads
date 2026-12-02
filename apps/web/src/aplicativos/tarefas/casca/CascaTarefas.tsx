@@ -12,6 +12,7 @@ import { peDaGaveta } from './PeDaGaveta';
 import { AvisoDeCertificados } from './AvisoDeCertificados';
 import { JanelaDaCobranca } from './JanelaDaCobranca';
 import { JanelaDoEmailPrincipal } from './JanelaDoEmailPrincipal';
+import { FelizNadstalDaVez } from './FelizNadstalDaVez';
 import { useAvisoDosMeusFeedbacks } from './useAvisoDosMeusFeedbacks';
 import { CartaoDaEmpresa } from './CartaoDaEmpresa';
 import { useCorreioDeTarefas } from './useCorreioDeTarefas';
@@ -94,6 +95,8 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
       {!dev && <JanelaDaCobranca />}
       {/* o e-mail principal de quem ainda entra pelo nome (16/11/2026; só no modo desenvolvedor) */}
       <JanelaDoEmailPrincipal />
+      {/* o Feliz NADStal, uma vez por pessoa no ano, quando o tema de Natal valer para todos (fora do modo desenvolvedor) */}
+      <FelizNadstalDaVez />
     </Casca>
   );
 }

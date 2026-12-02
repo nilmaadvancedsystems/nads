@@ -154,6 +154,35 @@ function RecibosDaPessoa({ recibos, abrindo, onAbrir }: { recibos: { id: string;
   );
 }
 
+/**
+ * O registro em passos (02/12/2026: "nao gostei de como ficou a parte de registro"; escolhido "Em passos", como o Gusto e
+ * o Deel): a pessoa, o documento, o contato e o endereço, e o trabalho, um de cada vez, com a barra no alto (o passo pronto
+ * ganha o ✓). O que cada passo pede é só para o ✓; o Enviar continua conferindo tudo, como antes.
+ */
+const PASSOS_DA_ADMISSAO: readonly { rotulo: string; pede: readonly (keyof PedidoDeAdmissao)[] }[] = [
+  { rotulo: 'A pessoa', pede: ['nome', 'cpf', 'nascimento', 'sexo', 'estadoCivil', 'racaCor', 'escolaridade', 'nascCidade', 'maeNome', 'nascUf'] },
+  { rotulo: 'Documento', pede: ['rg', 'rgEmissao', 'rgOrgao', 'rgUf'] },
+  { rotulo: 'Contato e endereço', pede: ['celular', 'cep', 'logradouro', 'numero', 'bairro', 'cidade', 'uf'] },
+  { rotulo: 'O trabalho', pede: ['cargo', 'salario', 'inicio', 'contrato'] },
+];
+const passoPronto = (a: PedidoDeAdmissao, i: number) => PASSOS_DA_ADMISSAO[i].pede.every(k => String(a[k] ?? '').trim() !== '');
+
+/** a barra dos passos do registro: o número (ou o ✓ do passo pronto) e o nome; tocar leva ao passo */
+function BarraDosPassos({ passo, prontos, aoIr }: { passo: number; prontos: boolean[]; aoIr: (i: number) => void }) {
+  return (
+    <ol className="cli-pa-passos cli-largo" aria-label="Os passos do registro">
+      {PASSOS_DA_ADMISSAO.map((x, i) => (
+        <li key={x.rotulo} className={(i === passo ? 'agora' : '') + (prontos[i] ? ' pronto' : '')}>
+          <button type="button" aria-current={i === passo ? 'step' : undefined} onClick={() => aoIr(i)}>
+            <i aria-hidden="true">{prontos[i] && i !== passo ? <Icone nome="check" width={12} height={12} /> : i + 1}</i>
+            <span>{x.rotulo}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** as opções do cadastro completo (26/11/2026), as mesmas que o robô lê para o RH NET */
 const OPC = sci.integracao.OPCOES_DA_ADMISSAO;
 const rotulos = (l: readonly (readonly [string, number])[]) => l.map(([r]) => r);
@@ -162,6 +191,7 @@ const UFS = [...sci.integracao.UFS];
 
 export function FormDoPedido({ pedido, inicial, erro, nomes, equipe, hoje, aoMudar, cargos = [] }: { pedido: Pedido; inicial: DadosDoPedido; erro: string; nomes: string[]; equipe: PessoaDasFerias[]; hoje: Date; aoMudar: (d: DadosDoPedido) => void; cargos?: string[] }) {
   const [d, setD] = useState(inicial);
+  const [passo, setPasso] = useState(0);
   // pelo valor de antes (duas mudanças seguidas não se atropelam)
   const mudar = (m: Partial<PedidoDeAdmissao & PedidoDeFerias & PedidoDeDemissao>) => setD(antes => { const novo = { ...antes, ...m } as DadosDoPedido; aoMudar(novo); return novo; });
   const a = d as PedidoDeAdmissao, f = d as PedidoDeFerias, x = d as PedidoDeDemissao;
@@ -180,7 +210,8 @@ export function FormDoPedido({ pedido, inicial, erro, nomes, equipe, hoje, aoMud
       {pedido === 'admissao' && (
         <>
           <TopoDaAdmissao nome={a.nome} foto={a.foto} aoMudar={foto => mudar({ foto })} />
-          <p className="cli-pf-rotulo cli-largo">A pessoa</p>
+          <BarraDosPassos passo={passo} prontos={PASSOS_DA_ADMISSAO.map((_, i) => passoPronto(a, i))} aoIr={setPasso} />
+          {passo === 0 && <>
           <div className="field cli-pa-dois"><label htmlFor="cli-nome">Nome completo</label><input id="cli-nome" type="text" value={a.nome} onChange={e => mudar({ nome: e.target.value })} placeholder="Como está no documento" /></div>
           <div className="field"><label htmlFor="cli-cpf">CPF</label><input id="cli-cpf" type="text" inputMode="numeric" value={a.cpf} onChange={e => mudar({ cpf: e.target.value })} placeholder="000.000.000-00" /></div>
           {/* (26/11/2026: "aqui os campos necessarios para a pre admissao") o que a pré-admissão do SCI pede a mais */}
@@ -194,13 +225,15 @@ export function FormDoPedido({ pedido, inicial, erro, nomes, equipe, hoje, aoMud
           <div className="field"><label htmlFor="cli-nasc-cid">Cidade de nascimento</label><input id="cli-nasc-cid" type="text" value={a.nascCidade ?? ''} onChange={e => mudar({ nascCidade: e.target.value })} placeholder="Ex.: Montes Claros" /></div>
           <div className="field cli-pa-dois"><label htmlFor="cli-mae">Nome da mãe</label><input id="cli-mae" type="text" value={a.maeNome ?? ''} onChange={e => mudar({ maeNome: e.target.value })} placeholder="Como está no documento" /></div>
           <div className="field"><label>UF de nascimento</label><CampoEscolha rotulo="UF de nascimento" valor={a.nascUf ?? ''} opcoes={UFS} onMudar={v => mudar({ nascUf: v })} /></div>
-          <p className="cli-pf-rotulo cli-largo">O documento</p>
+          </>}
+          {passo === 1 && <>
           <div className="field"><label htmlFor="cli-rg">RG</label><input id="cli-rg" type="text" value={a.rg ?? ''} onChange={e => mudar({ rg: e.target.value })} placeholder="Número do RG" /></div>
           <div className="field"><label htmlFor="cli-rg-emi">Emissão do RG</label><CampoData id="cli-rg-emi" rotulo="Emissão do RG" valor={a.rgEmissao ?? ''} onMudar={v => mudar({ rgEmissao: v })} /></div>
           <div className="field"><label htmlFor="cli-rg-org">Órgão emissor</label><input id="cli-rg-org" type="text" value={a.rgOrgao ?? ''} onChange={e => mudar({ rgOrgao: e.target.value.toUpperCase() })} placeholder="Ex.: SSP" /></div>
           <div className="field"><label>UF do RG</label><CampoEscolha rotulo="UF do RG" valor={a.rgUf ?? ''} opcoes={UFS} onMudar={v => mudar({ rgUf: v })} /></div>
           <div className="field"><label htmlFor="cli-pis">PIS <span className="cli-pf-opc">opcional</span></label><input id="cli-pis" type="text" inputMode="numeric" value={a.pis ?? ''} onChange={e => mudar({ pis: e.target.value })} placeholder="000.00000.00-0" /></div>
-          <p className="cli-pf-rotulo cli-largo">Contato e endereço</p>
+          </>}
+          {passo === 2 && <>
           <div className="field"><label htmlFor="cli-cel">Celular</label><input id="cli-cel" type="tel" inputMode="tel" value={a.celular ?? ''} onChange={e => mudar({ celular: e.target.value })} placeholder="(38) 99999-9999" /></div>
           <div className="field"><label htmlFor="cli-cep">CEP</label><input id="cli-cep" type="text" inputMode="numeric" value={a.cep ?? ''} onChange={e => mudar({ cep: e.target.value })} placeholder="00000-000" /></div>
           <div className="field"><label>Tipo</label><CampoEscolha rotulo="Tipo de logradouro" valor={a.logradouroTipo ?? 'Rua'} opcoes={rotulos(OPC.logradouro)} onMudar={v => mudar({ logradouroTipo: v })} /></div>
@@ -210,7 +243,8 @@ export function FormDoPedido({ pedido, inicial, erro, nomes, equipe, hoje, aoMud
           <div className="field"><label htmlFor="cli-bairro">Bairro</label><input id="cli-bairro" type="text" value={a.bairro ?? ''} onChange={e => mudar({ bairro: e.target.value })} /></div>
           <div className="field"><label htmlFor="cli-cid">Cidade</label><input id="cli-cid" type="text" value={a.cidade ?? ''} onChange={e => mudar({ cidade: e.target.value })} placeholder="Ex.: Montes Claros" /></div>
           <div className="field"><label>UF</label><CampoEscolha rotulo="UF do endereço" valor={a.uf ?? ''} opcoes={UFS} onMudar={v => mudar({ uf: v })} /></div>
-          <p className="cli-pf-rotulo cli-largo">O trabalho</p>
+          </>}
+          {passo === 3 && <>
           {/* (26/11/2026: "funcao selecionavel puxando do rh net pois os cargos sao variaveis e criados por empresa") com os
               cargos da empresa no sistema de folha, escolhe da lista (só os do SCI) */}
           {cargos.length > 0 ? (
@@ -242,6 +276,15 @@ export function FormDoPedido({ pedido, inicial, erro, nomes, equipe, hoje, aoMud
           ) : <p className="cli-pf-vazio cli-largo"><Icone nome="ajuda" width={15} height={15} />O eSocial pede o registro até um dia antes do primeiro dia de trabalho.</p>}
           {contaA?.aviso && <p className="cli-pf-aviso cli-largo"><Icone nome="alert" width={15} height={15} />{contaA.aviso}</p>}
           <div className="field cli-largo"><label htmlFor="cli-obs">Horário, vale-transporte e outros detalhes <span className="cli-pf-opc">opcional</span></label><textarea id="cli-obs" rows={2} value={a.observacoes} onChange={e => mudar({ observacoes: e.target.value })} placeholder="Ex.: seg a sex, 8h às 17h; usa 2 conduções por dia" /></div>
+          </>}
+          {/* Voltar e Continuar; no último passo, o lembrete do Enviar */}
+          <div className="cli-pa-navegar cli-largo">
+            {passo > 0 ? <button type="button" className="btn btn-outline" onClick={() => setPasso(passo - 1)}><Icone nome="chevronLeft" width={16} height={16} />Voltar</button> : <span />}
+            <span className="hint">Passo {passo + 1} de {PASSOS_DA_ADMISSAO.length}</span>
+            {passo < PASSOS_DA_ADMISSAO.length - 1
+              ? <button type="button" className="btn btn-primary" onClick={() => setPasso(passo + 1)}>Continuar<Icone nome="chevronRight" width={16} height={16} /></button>
+              : <span className="hint cli-pa-fim">{PASSOS_DA_ADMISSAO.every((_, i) => passoPronto(a, i)) ? 'Tudo pronto: é só enviar.' : 'Falta preencher os passos sem ✓.'}</span>}
+          </div>
         </>
       )}
       {pedido === 'ferias' && (

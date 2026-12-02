@@ -2,6 +2,18 @@
 // que os clientes mandam"), lidos no navegador: os .xml soltos e os de dentro dos .zip (sem biblioteca: o índice do fim
 // do .zip e o DecompressionStream do navegador). Devolve o texto de cada XML de nota ou evento; o resto fica de fora.
 
+/**
+ * O evento de manifestação do destinatário (Ciência da Operação 210210, Confirmação 210200, Desconhecimento 210220, Operação não
+ * realizada 210240), sem a nota junto (02/12/2026: o .zip baixado direto do SIEG trouxe só a Ciência de 7 notas e a reclamação
+ * foi "não há autenticação nesses XMLs"). Devolve a chave da nota, ou null quando não é esse caso.
+ */
+export function manifestacaoSemNota(x: string): string | null {
+  if (/<(?:\w+:)?(?:infNFe|nfeProc)[\s>]/.test(x)) return null;
+  const tipo = /<(?:\w+:)?tpEvento>\s*(\d+)/.exec(x)?.[1] || '';
+  if (!/^2102[0-4]0$/.test(tipo)) return null;
+  return /<(?:\w+:)?chNFe>\s*(\d{44})/.exec(x)?.[1] || '';
+}
+
 /** Um XML de nota (NF-e, NFC-e, CT-e, NFS-e) ou de evento? (o robô confere de novo e fica só com os do cliente) */
 export const ehXmlDeNota = (x: string) => /<(?:\w+:)?(?:infNFe|infCte|infCTe|tpEvento|NFSe|CompNfse|Nfse|InfNfse|infNFSe)[\s>]/.test(x);
 
@@ -42,9 +54,11 @@ const texto = (bytes: Uint8Array) => {
 };
 
 /** Os XMLs de nota dos arquivos soltos (.xml e .zip, até um .zip dentro de outro); ignorados = os outros arquivos. */
-export async function lerXmlsDosArquivos(arquivos: readonly File[]): Promise<{ xmls: string[]; ignorados: number }> {
+export async function lerXmlsDosArquivos(arquivos: readonly File[]): Promise<{ xmls: string[]; ignorados: number; soManifestacao: string[] }> {
   const xmls: string[] = [];
   let ignorados = 0;
+  // as chaves que vieram só com o evento de manifestação (sem o XML da nota)
+  const soManifestacao: string[] = [];
   const ler = async (nome: string, bytes: Uint8Array, fundo: number) => {
     if (/\.zip$/i.test(nome) && fundo < 3) {
       const dentro = await arquivosDoZip(bytes.slice().buffer);
@@ -54,8 +68,10 @@ export async function lerXmlsDosArquivos(arquivos: readonly File[]): Promise<{ x
     }
     if (!/\.xml$/i.test(nome)) { ignorados++; return; }
     const x = texto(bytes);
+    const manif = manifestacaoSemNota(x);
+    if (manif != null) { if (manif) soManifestacao.push(manif); xmls.push(x); return; }
     if (ehXmlDeNota(x)) xmls.push(x); else ignorados++;
   };
   for (const f of arquivos) await ler(f.name, new Uint8Array(await f.arrayBuffer()), 0);
-  return { xmls, ignorados };
+  return { xmls, ignorados, soManifestacao: [...new Set(soManifestacao)] };
 }

@@ -16,7 +16,7 @@ const rodando = (p: PedidoSieg | null) => !!p && (p.status === 'pendente' || p.s
 export function useXmlsDoCliente(codigo: string, competencia: string) {
   const repo = useSieg();
   const { toast } = useRetorno();
-  const [lidos, setLidos] = useState<{ xmls: string[]; ignorados: number; arquivos: number } | null>(null);
+  const [lidos, setLidos] = useState<{ xmls: string[]; ignorados: number; arquivos: number; soManifestacao: string[] } | null>(null);
   const [lendo, setLendo] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [enviado, setEnviado] = useState(false);
@@ -49,7 +49,7 @@ export function useXmlsDoCliente(codigo: string, competencia: string) {
         // juntando com o que já tinha sido solto (sem repetir o mesmo XML)
         setLidos(v => {
           const xmls = [...new Set([...(v?.xmls || []), ...r.xmls])];
-          return { xmls, ignorados: (v?.ignorados || 0) + r.ignorados, arquivos: (v?.arquivos || 0) + arquivos.length };
+          return { xmls, ignorados: (v?.ignorados || 0) + r.ignorados, arquivos: (v?.arquivos || 0) + arquivos.length, soManifestacao: [...new Set([...(v?.soManifestacao || []), ...r.soManifestacao])] };
         });
       } catch (err) { toast('Não consegui ler os arquivos: ' + (err instanceof Error ? err.message : String(err))); }
       finally { setLendo(false); }

@@ -46,6 +46,18 @@ function cnpjValido(cnpj) {
   return dv(d.slice(0, 12)) === Number(d[12]) && dv(d.slice(0, 13)) === Number(d[13]);
 }
 
+/**
+ * O uid do responsável fiscal da empresa (01/12/2026, o dono: "ta notificando pra todos os responsáveis, e apenas pro do
+ * fiscal"): o nome em cadastro.responsaveis.fiscal casado com a equipe ativa do Fiscal (pelo nome, sem acento nem caixa).
+ * '' quando a empresa não tem responsável escolhido ou ele não é do Fiscal.
+ */
+function uidDoResponsavelFiscal(cadastro, equipe, chave) {
+  const nome = String(((cadastro || {}).responsaveis || {}).fiscal || '').trim();
+  if (!nome) return '';
+  const u = (equipe || []).find(x => x && x.uid && x.ativo !== false && chave(x.nome) === chave(nome) && (x.departamento === 'fiscal' || (x.roles || []).includes('fiscal')));
+  return u ? u.uid : '';
+}
+
 function motivoDoPedidoRuim(p) {
   if (!p || typeof p !== 'object') return 'pedido vazio';
   if (!ORGAOS[p.orgao]) return 'órgão que o robô ainda não emite (' + String(p.orgao) + ')';
@@ -392,7 +404,15 @@ function criarPortalDoFgts(log) {
         const desafio = await page.evaluate(() => /shieldsquare|captcha/i.test(document.title || '') || [...document.querySelectorAll('iframe')].some(f => /captcha|perfdrive|shieldsquare/i.test(f.src || ''))).catch(() => false);
         if (desafio) return { erro: 'a Caixa mostrou a verificação anti-robô; tento de novo depois', final: false };
         const campo = '[id="mainForm:txtInscricao1"]';
-        if (!(await page.$(campo))) return { erro: 'não achei o campo da inscrição na consulta do CRF' };
+        // 01/12/2026: as 15 do lote deram "não achei o campo" sem dizer o que a página mostrava. Agora a aba vai para a frente
+        // (a de fundo o Chrome não desenha), espera o campo até 20 s e, se ele não vier, o erro leva o endereço e o texto da tela.
+        await page.bringToFront().catch(() => {});
+        await page.waitForSelector(campo, { timeout: 20000 }).catch(() => {});
+        if (!(await page.$(campo))) {
+          const onde = page.url().split('?')[0];
+          const naTela = String(await page.evaluate(() => (document.title || '') + ' · ' + (document.body ? document.body.innerText : '')).catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
+          return { erro: 'não achei o campo da inscrição na consulta do CRF · ' + onde + ' · ' + naTela };
+        }
         await page.evaluate(() => { const s = document.getElementById('mainForm:tipoEstabelecimento'); if (s && s.value !== '1') { s.value = '1'; s.dispatchEvent(new Event('change', { bubbles: true })); } });
         await page.$eval(campo, e => { e.value = ''; });
         await page.type(campo, cnpj, { delay: 60 });
@@ -522,12 +542,9 @@ function criarPortalEstadualMG(log) {
         if (escolheu) await dormirPadrao(2000);
         await page.waitForFunction(() => document.querySelectorAll('input:not([type=hidden]):not([type=radio]):not([type=checkbox])').length > 0, { timeout: 60000, polling: 500 }).catch(() => {});
         // o campo do CNPJ: pelo rótulo, pelo nome ou pelo placeholder
-        // 01/12/2026: depois do EMPRESA abre a janela "Emissão de CDT para empresa · informe o CNPJ desejado"; o robô digitava
-        // num campo de trás e a janela ficava com o CNPJ vazio. Agora o campo e o botão vêm primeiro de dentro da janela.
         const achou = await page.evaluate(() => {
           const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
-          const janela = [...document.querySelectorAll('[role=dialog], mat-dialog-container, .mat-mdc-dialog-container, .modal.show, .modal-dialog, .cdk-overlay-pane, .p-dialog, .swal2-popup')].filter(vis).pop() || document;
-          const campos = [...janela.querySelectorAll('input:not([type=hidden]):not([type=radio]):not([type=checkbox])')].filter(vis);
+          const campos = [...document.querySelectorAll('input:not([type=hidden]):not([type=radio]):not([type=checkbox])')].filter(vis);
           const rotulo = e => ((e.labels && e.labels[0] && e.labels[0].innerText) || e.placeholder || e.name || e.id || e.getAttribute('aria-label') || '');
           const c = campos.find(e => /cnpj|cpf|identifica|inscri|documento/i.test(rotulo(e))) || (campos.length === 1 ? campos[0] : null);
           if (!c) return false;
@@ -540,13 +557,7 @@ function criarPortalEstadualMG(log) {
         await page.keyboard.type(cnpj, { delay: 60 });
         await page.evaluate(() => { window.__nadsAbriu = []; window.open = u => { window.__nadsAbriu.push(String(u)); return null; }; });
         const clicou = await page.evaluate(() => {
-          const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
-          const janela = [...document.querySelectorAll('[role=dialog], mat-dialog-container, .mat-mdc-dialog-container, .modal.show, .modal-dialog, .cdk-overlay-pane, .p-dialog, .swal2-popup')].filter(vis).pop();
-          const rotulo = x => (x.innerText || x.value || x.getAttribute('aria-label') || '').trim();
-          // na janela: o botão que não é o Cancelar/Fechar (de preferência o Prosseguir/Emitir)
-          const naJanela = janela ? [...janela.querySelectorAll('button, input[type=submit], input[type=button], a')].filter(x => vis(x) && !x.disabled && !/cancelar|fechar|voltar/i.test(rotulo(x))) : [];
-          const b = naJanela.find(x => /prosseguir|continuar|emitir|confirmar|gerar|avan|ok\b/i.test(rotulo(x))) || naJanela.find(x => rotulo(x))
-            || [...document.querySelectorAll('button, input[type=submit], input[type=button], a')].find(x => vis(x) && /emitir|gerar|consultar|pesquisar|solicitar/i.test(rotulo(x)));
+          const b = [...document.querySelectorAll('button, input[type=submit], input[type=button], a')].find(x => x.getBoundingClientRect().width > 0 && /emitir|gerar|consultar|pesquisar|solicitar/i.test((x.innerText || x.value || '').trim()));
           if (!b) return false;
           b.click();
           return true;
@@ -564,7 +575,13 @@ function criarPortalEstadualMG(log) {
         if (!pdf) {
           texto = await page.evaluate(() => document.body ? document.body.innerText : '').catch(() => '');
           // o menu da CDT ("Selecione uma das opções abaixo para emitir") também diz "Certidão": não é a certidão
-          if (!/CERTID/i.test(texto) || /Selecione uma das op..es abaixo para emitir/i.test(texto)) return respostaDaCdt(avisos, await tela());
+          if (!/CERTID/i.test(texto) || /Selecione uma das op..es abaixo para emitir/i.test(texto)) {
+            const controles = await page.evaluate(() => [...document.querySelectorAll('button, input, a[role=button]')].filter(x => x.getBoundingClientRect().width > 0).map(x => (x.tagName === 'INPUT' ? 'campo:' + (x.placeholder || x.name || x.type) + '=' + (x.value ? x.value.length + ' car.' : 'vazio') : 'botão:' + (x.innerText || x.value || x.getAttribute('aria-label') || '').trim().slice(0, 30) + (x.disabled ? '(desligado)' : ''))).slice(0, 14).join(' ; ')).catch(() => '');
+            const r = respostaDaCdt(avisos, await tela());
+            // os controles na frente: o motivo é cortado em 300 letras no pedido
+            if (!r.final) r.erro = 'a CDT não saiu · controles: ' + controles.slice(0, 220);
+            return r;
+          }
           pdf = Buffer.from(await page.pdf({ format: 'A4', printBackground: true }).catch(() => Buffer.alloc(0)));
         }
         return { texto, pdf };
@@ -656,10 +673,15 @@ function iniciarCertidoes(db, log) {
           const ja = antes[p.orgao + 'Impedimento'];
           if (ja && ja.texto) return;
           const envio = require('./avisos-push').criarEnvio(db, log);
-          const fgts = p.orgao === 'fgts';
-          const titulo = fgts ? 'FGTS: impedimento na Caixa' : ORGAOS[p.orgao].nome + ': pendência';
+          const titulo = p.orgao === 'fgts' ? 'FGTS: impedimento na Caixa' : ORGAOS[p.orgao].nome + ': pendência';
           const corpo = quem(p) + ': ' + String(texto).slice(0, 160) + ' A certidão não sai até resolver.';
-          for (const papel of [fgts ? 'dp' : 'fiscal', 'admin']) await envio.enviar(papel, '', titulo, corpo, 'certidao-impedimento-' + p.orgao + '-' + p.codigo, LINK_CENTRAL);
+          const tag = 'certidao-impedimento-' + p.orgao + '-' + p.codigo;
+          // só o responsável fiscal da empresa (o do Cadastro); sem ele, o admin, para a pendência não se perder
+          const cad = await db.collection('cadastro').where('codigo', '==', Number(p.codigo)).limit(1).get().catch(() => null);
+          const equipe = (await db.collection('usuarios').get()).docs.map(d => Object.assign({ uid: d.id }, d.data()));
+          const uid = uidDoResponsavelFiscal(cad && !cad.empty ? cad.docs[0].data() : null, equipe, P.chaveDoNome);
+          if (uid) await envio.enviarPara([uid], titulo, corpo, tag, LINK_CENTRAL);
+          else log('Certidões: a empresa', p.codigo, 'não tem responsável fiscal no Cadastro; sem aviso no celular (a pendência fica no resumo)');
         },
       });
     } catch (err) {
@@ -720,4 +742,4 @@ function iniciarCertidoes(db, log) {
   log('Certidões: ligado (a municipal de Taiobeiras)');
 }
 
-module.exports = { cnpjValido, respostaDoCrf, respostaDaPrefeitura, respostaDaCdt, iniciarCertidoes, atenderPedidos, criarPortalDeTaiobeiras, criarPortalDoFgts, criarPortalEstadualMG, criarPortalTrabalhista, ORGAOS, motivoDoPedidoRuim, motivoParaNaoPedir, semCadastroNaPrefeitura, diaEHora, COLECAO, PORTAL_TAIOBEIRAS, POR_DIA };
+module.exports = { uidDoResponsavelFiscal, cnpjValido, respostaDoCrf, respostaDaPrefeitura, respostaDaCdt, iniciarCertidoes, atenderPedidos, criarPortalDeTaiobeiras, criarPortalDoFgts, criarPortalEstadualMG, criarPortalTrabalhista, ORGAOS, motivoDoPedidoRuim, motivoParaNaoPedir, semCadastroNaPrefeitura, diaEHora, COLECAO, PORTAL_TAIOBEIRAS, POR_DIA };
