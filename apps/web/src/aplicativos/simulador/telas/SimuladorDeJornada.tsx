@@ -111,6 +111,10 @@ function CartaoDaSemana({ vm, estreita }: { vm: Vm; estreita: boolean }) {
         <h3 className="dp-titulo">Horários da semana</h3>
         {vm.exemplo && <span className="badge badge-neutral" title={vm.exemplo.explicacao}>Exemplo: {vm.exemplo.nome}</span>}
         <span className="tarefas-barra-espaco" />
+        <button type="button" className="btn btn-outline" onClick={vm.repetirSegunda} disabled={!vm.dias[0].some(Boolean)}
+          title="Copia os horários de segunda para terça, quarta, quinta e sexta">
+          <Icone nome="copiar" width={16} height={16} />Repetir segunda nos dias úteis
+        </button>
         <span className="toggle-row" title="Ligue se a empresa tem acordo com o empregado ou convenção coletiva que compensa horas (banco de horas) ou prevê a escala 12x36.">
           Tem acordo ou convenção coletiva<Interruptor ligado={vm.acordo} onMudar={vm.alternarAcordo} rotulo="Tem acordo ou convenção coletiva" />
         </span>

@@ -71,6 +71,9 @@ export function useSimuladorDeJornada() {
     mudarHorario(dia: number, campo: number, valor: string) {
       setG(s => ({ ...s, exemplo: '', dias: s.dias.map((d, i) => (i === dia ? (d.map((x, k) => (k === campo ? valor : x)) as unknown as Horarios) : d)) }));
     },
+    /** os horários da segunda copiados de terça a sexta, como no simulador original (02/12/2026: "coloca o botao de
+     *  repitir a segunda feira para os outros dias"; "assim como no original") */
+    repetirSegunda() { setG(s => ({ ...s, exemplo: '', dias: s.dias.map((d, i) => (i >= 1 && i <= 4 ? s.dias[0] : d)) })); },
     limpar() { setG(s => ({ ...s, exemplo: '', acordo: false, dias: Array.from({ length: 7 }, () => DIA_EM_BRANCO) })); },
     carregarExemplo(id: string) {
       const e = EXEMPLOS.find(x => x.id === id);
