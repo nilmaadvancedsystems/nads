@@ -2573,6 +2573,9 @@ html[data-visual="cristal"]{
   @media (max-width:560px){.cli-app .cli-fat-abas{width:auto;}}
   /* o segmentado das Solicitações cabe no painel estreito */
   .cli-app .cli-sc-filtro{padding:0 10px;font-size:12.5px;}
+  /* (02/12/2026: o "Concluídas 1" saía cortado na borda) as quatro dividem a largura do painel, sem rolar para o lado */
+  .cli-app .cli-sc-filtros{width:auto;overflow:visible;}
+  .cli-app .cli-sc-filtro{flex:1 1 auto;min-width:0;justify-content:center;gap:5px;padding:0 8px;}
   /* sem a luz ambiente colorida (01/12/2026: "erro de cor": o brilho da cor do nads, realçado pelo vidro, deixava a barra de
      cima e a lateral num marrom avermelhado); o fundo de sempre */
   /* a barra de cima no tom do fundo (01/12/2026: "a parte de cima com a Personaly Company ... tá estranho"): sem a faixa mais
@@ -2657,3 +2660,21 @@ html.natal .cli-app .cli-natal-faixa-arvore::after{content:"";position:absolute;
 .cli-app .cli-aparencia-natal.ligado .cli-aparencia-natal-chave::after{transform:translateX(12px);}
 .cli-app .cli-aparencia.recolhida .cli-aparencia-natal{justify-content:center;padding:7px 0;}
 
+
+/* o registro em passos (02/12/2026: "nao gostei de como ficou a parte de registro"; "Em passos"): a barra no alto, um passo
+   de cada vez e o Voltar/Continuar embaixo */
+.cli-app .cli-pa-passos{display:flex;gap:6px;margin:2px 0 6px;padding:0;list-style:none;counter-reset:none;}
+.cli-app .cli-pa-passos li{flex:1 1 0;min-width:0;}
+.cli-app .cli-pa-passos button{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:0;border-bottom:2px solid var(--cli-linha);background:none;color:var(--ink-muted);font:inherit;font-size:13px;font-weight:600;text-align:left;cursor:pointer;}
+.cli-app .cli-pa-passos button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cli-app .cli-pa-passos i{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--surface-3);color:var(--ink-muted);font-style:normal;font-size:12px;font-weight:700;}
+.cli-app .cli-pa-passos li.pronto i{background:var(--success-soft);color:var(--success-ink);}
+.cli-app .cli-pa-passos li.agora button{border-bottom-color:var(--accent);color:var(--ink);}
+.cli-app .cli-pa-passos li.agora i{background:var(--accent);color:#fff;}
+.cli-app .cli-pa-passos button:hover{color:var(--ink);}
+.cli-app .cli-pa-navegar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;padding-top:12px;border-top:1px solid var(--cli-linha);}
+.cli-app .cli-pa-navegar .hint{margin:0;}
+@media (max-width:640px){
+  .cli-app .cli-pa-passos button span{display:none;}
+  .cli-app .cli-pa-passos li.agora button span{display:inline;}
+}
