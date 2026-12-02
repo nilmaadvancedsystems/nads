@@ -3,6 +3,7 @@
 // o link de fora (WhatsApp, ligação) no app certo, o link da Área que abriu o app, o botão Voltar e a barra de cima do
 // Android. No navegador (o site da Área), nada daqui roda: ehApp() é falso.
 import { App } from '@capacitor/app';
+import { Clipboard } from '@capacitor/clipboard';
 import { Capacitor } from '@capacitor/core';
 import { FileViewer } from '@capacitor/file-viewer';
 import { Directory, Filesystem } from '@capacitor/filesystem';
@@ -76,4 +77,14 @@ export function pintarBarraDeStatus(cor: string, fundoEscuro: boolean): void {
   void StatusBar.setOverlaysWebView({ overlay: false }).catch(() => undefined);
   void StatusBar.setBackgroundColor({ color: cor }).catch(() => undefined);
   void StatusBar.setStyle({ style: fundoEscuro ? Style.Dark : Style.Light }).catch(() => undefined);
+}
+
+/** O que está copiado no celular (o "Colar o link" da entrada): no app pelo Android; no navegador, pelo navegador (se deixar). */
+export async function lerOQueEstaCopiado(): Promise<string> {
+  try {
+    if (ehApp()) return (await Clipboard.read()).value || '';
+    return await navigator.clipboard.readText();
+  } catch {
+    return '';
+  }
 }

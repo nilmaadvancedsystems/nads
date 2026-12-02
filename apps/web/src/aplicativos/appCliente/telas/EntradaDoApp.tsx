@@ -8,6 +8,7 @@ import './entradaDoApp.css';
 
 export function EntradaDoApp() {
   const vm = useEntradaDoApp();
+  const campo = useRef<HTMLTextAreaElement>(null);
   if (vm.abrirDireto) return <Navigate to={vm.abrirDireto} replace />;
   return (
     <div className="appc-entrada">
@@ -18,11 +19,13 @@ export function EntradaDoApp() {
       </div>
 
       {vm.lendoQr ? <LeitorDeQr leu={vm.leuQr} falhou={vm.semCamera} fechar={vm.fecharQr} /> : (
-        <form className="appc-caixa" onSubmit={e => { e.preventDefault(); vm.entrar(); }}>
-          <label htmlFor="appc-link">Link da sua área</label>
-          <textarea id="appc-link" rows={3} value={vm.link} onChange={e => vm.setLink(e.target.value)} placeholder="Cole aqui o link que o escritório mandou no WhatsApp" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+        <form className="appc-caixa" onSubmit={e => { e.preventDefault(); vm.entrarCom(campo.current?.value || ''); }}>
+          <button type="button" className="appc-botao" onClick={() => void vm.colarDoCelular()}><Icone nome="copiar" />Colar o link copiado</button>
+          <label htmlFor="appc-link">Ou cole aqui</label>
+          <textarea ref={campo} id="appc-link" rows={3} value={vm.link} onChange={e => vm.setLink(e.target.value)} onPaste={e => vm.colou(e.clipboardData.getData('text'))}
+            placeholder="O link que o escritório mandou no WhatsApp" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
           {vm.erro && <p className="appc-erro" role="alert"><Icone nome="alert" />{vm.erro}</p>}
-          <button type="submit" className="appc-botao" disabled={!vm.link.trim()}>Entrar</button>
+          <button type="submit" className="appc-botao claro">Entrar</button>
           {vm.podeLerQr && <button type="button" className="appc-botao claro" onClick={vm.abrirQr}><Icone nome="qrCode" />Ler o QR do link</button>}
           <p className="appc-dica">Dica: no WhatsApp, é só tocar no link que o escritório mandou — o app abre sozinho na sua empresa.</p>
         </form>
