@@ -545,7 +545,8 @@
             }
           ]
         }
-      ]
+      ],
+      "appAssociation": "NONE"
     },
     {
       "site": "admin-nilma",
