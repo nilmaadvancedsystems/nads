@@ -100,6 +100,19 @@ function atalhoDoGravador() {
     (err, out) => { if (err) log('atalho do Gravador: não criei:', err.message); else if (String(out).includes('criado')) log('atalho do Gravador de rotinas criado na área de trabalho'); });
 }
 setTimeout(atalhoDoGravador, 8 * 1000).unref();
+// e abre o Gravador uma vez (02/12/2026, Vitor: "consegue abrir ele pra mim"): a marca ensino\.gravador-aberto diz que já abriu
+function abrirGravadorUmaVez() {
+  if (process.platform !== 'win32') return;
+  const marca = path.join(PASTA_ENSINO, '.gravador-aberto');
+  if (fs.existsSync(marca)) return;
+  try { fs.mkdirSync(PASTA_ENSINO, { recursive: true }); fs.writeFileSync(marca, new Date().toISOString()); } catch (e) { return; }
+  const { spawn } = require('child_process');
+  try {
+    spawn('cmd', ['/c', path.join(__dirname, 'gravador.cmd')], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    log('abri o Gravador de rotinas');
+  } catch (err) { log('não abri o Gravador:', err.message); }
+}
+setTimeout(abrirGravadorUmaVez, 12 * 1000).unref();
 setTimeout(() => { void subirEnsino(); }, 5 * 1000).unref();
 
 // ---------- o código novo do GitHub ----------
