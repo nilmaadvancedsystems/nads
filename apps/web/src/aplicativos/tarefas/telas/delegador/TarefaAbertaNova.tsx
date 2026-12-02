@@ -11,6 +11,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ClipboardEvent, type 
 import { Link } from 'react-router';
 import { Propriedade } from '../financeiro/partes/Propriedade';
 import { SeloDoStatus } from './partes/SelosDaTarefa';
+import { ChecklistDaTarefa, comTextoNovo, RotuloComChecklist, textoSemChecklist } from './partes/ChecklistDaTarefa';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../../comum/novidades';
 import { lembrarAgora } from './useLembreteDoRecebimento';
@@ -283,8 +284,9 @@ function Descricao({ vm }: { vm: Vm }) {
   // só para ler, o texto sem a caixa (16/11/2026: "Detalhes depois das tarefas e documentos concluidas não pode ser editadas")
   if (!vm.podeMudarDetalhes) return (
     <div className="field">
-      <span className="field-rotulo">Detalhes</span>
-      <p className="ini-detalhe-texto">{vm.rascunho.descricao}</p>
+      <RotuloComChecklist rotulo="Detalhes" descricao={vm.rascunho.descricao} />
+      {textoSemChecklist(vm.rascunho.descricao).trim() && <p className="ini-detalhe-texto">{textoSemChecklist(vm.rascunho.descricao)}</p>}
+      <ChecklistDaTarefa descricao={vm.rascunho.descricao} />
     </div>
   );
   // o print colado (a novidade 'colar-print'): a imagem da área de transferência vira anexo; o que vem com texto (o Excel
@@ -298,10 +300,12 @@ function Descricao({ vm }: { vm: Vm }) {
   };
   return (
     <div className="field">
-      <label htmlFor={id}>Detalhes</label>
-      <textarea id={id} rows={4} className="ini-detalhe-caixa" value={vm.rascunho.descricao} maxLength={vm.maiorDescricao} onPaste={colar}
+      <RotuloComChecklist rotulo="Detalhes" htmlFor={id} descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} />
+      <textarea id={id} rows={4} className="ini-detalhe-caixa" value={textoSemChecklist(vm.rascunho.descricao)} onPaste={colar}
+        maxLength={vm.maiorDescricao - (vm.rascunho.descricao.length - textoSemChecklist(vm.rascunho.descricao).length)}
         placeholder={'Os detalhes, o que já foi visto, onde estão os documentos' + (vm.podeColarPrint ? '. Cole um print com Ctrl+V' : '')}
-        onChange={e => vm.setDescricao(e.target.value)} />
+        onChange={e => vm.setDescricao(comTextoNovo(vm.rascunho.descricao, e.target.value))} />
+      <ChecklistDaTarefa descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} maior={vm.maiorDescricao} />
       <PrintsColados vm={vm} />
     </div>
   );
