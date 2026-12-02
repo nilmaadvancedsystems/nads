@@ -2,9 +2,10 @@
 // que segue o Notion) — à esquerda a pessoa, a busca e os tópicos em grupos; à direita o tópico aberto, em seções
 // com cabeçalho e uma opção por linha (o rótulo e a explicação à esquerda, o controle à direita). Fecha no ×, no Esc e
 // clicando fora.
-import { animacoesPedidas, BotaoFechar, CampoArquivo, ConfigLinha, ConfigSecao, definirNivelDeAnimacao, Icone, MenuSuspenso, NIVEIS_DE_ANIMACAO, nivelDeAnimacao, Segmentado, SeletorTema, useIndicador, useJanela, useVisual, VISUAIS, type NivelDeAnimacao, type NomeIcone } from '@nads/ui';
+import { animacoesPedidas, BotaoFechar, CampoArquivo, ConfigLinha, ConfigSecao, definirNivelDeAnimacao, Icone, Interruptor, MenuSuspenso, NIVEIS_DE_ANIMACAO, nivelDeAnimacao, Segmentado, SeletorTema, useIndicador, useJanela, useVisual, VISUAIS, type NivelDeAnimacao, type NomeIcone } from '@nads/ui';
 import { animate, cleanInlineStyles, spring, stagger, type JSAnimation } from 'animejs';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { assinarNatal, definirNatalNoNads, natalDesligadoAqui, natalLigado } from '../../../../comum/natal';
 import { useNovidade } from '../../../../comum/novidades';
 import { simularEmailPrincipal } from '../../casca/simulacaoDoEmailPrincipal';
 import { EntradaDeTeste } from '../entrar/EntradaDeTeste';
@@ -205,6 +206,7 @@ function MinhaConta({ vm }: { vm: VmPessoal }) {
       <ConfigSecao titulo="Preferências">
         <ConfigLinha titulo="Tema"><SeletorTema /></ConfigLinha>
         <SeletorDoVisual />
+        <ChaveDoNatal />
         <NivelDasAnimacoes />
       </ConfigSecao>
       <ConfigSecao titulo="Sessão">
@@ -307,6 +309,21 @@ export function JanelaPessoal({ topico, mudar, fechar }: { topico: TopicoPessoal
         </section>
       </div>
     </div>
+  );
+}
+
+/**
+ * O tema de Natal (02/12/2026: "coloca para poder desativar o tema de natal no nads assim como na área do cliente"): só
+ * aparece no período do tema (comum/natal.ts); desligado, some a neve, o pisca-pisca, as cores e o Feliz NADStal, neste
+ * navegador e na hora.
+ */
+function ChaveDoNatal() {
+  const ligado = useSyncExternalStore(assinarNatal, () => !natalDesligadoAqui(), () => true);
+  if (!natalLigado()) return null;
+  return (
+    <ConfigLinha titulo="Tema de Natal" descricao="A neve, o pisca-pisca e as cores de Natal. Vale neste navegador.">
+      <Interruptor ligado={ligado} onMudar={() => definirNatalNoNads(!ligado)} rotulo="Tema de Natal" />
+    </ConfigLinha>
   );
 }
 
