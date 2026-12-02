@@ -122,8 +122,17 @@ export interface ResumoDasEmitidas {
   porCfop: { cfop: string; valor: number }[];
 }
 
+/**
+ * A nota de venda do faturamento: a NF-e, a NFC-e e a NFS-e (02/12/2026: "o relatório de faturamento do PGDAS não tem os
+ * clientes que mais compraram"; a Zelo, 602, só emite NFS-e e a lista de compradores ficava vazia). Na NFS-e, o comprador é
+ * quem tomou o serviço (o destinatário do resumo); o CT-e fica de fora.
+ */
+export const notaDeVenda = (x: Pick<NotasSieg['emitidas'][number], 'tipo'>): boolean => x.tipo === 'NF-e' || x.tipo === 'NFC-e' || x.tipo === 'NFS-e';
+/** A NFS-e não tem CFOP: no "Por CFOP" ela entra neste grupo */
+export const CFOP_DO_SERVICO = 'Serviços (NFS-e)';
+
 export function resumoDasEmitidas(n: NotasSieg): ResumoDasEmitidas {
-  const vendas = n.emitidas.filter(x => x.tipo === 'NF-e' || x.tipo === 'NFC-e');
+  const vendas = n.emitidas.filter(notaDeVenda);
   const validas = vendas.filter(x => !x.cancelada);
   const clientes = new Map<string, { nome: string; doc: string; valor: number; notas: number }>();
   const cfops = new Map<string, number>();
@@ -134,7 +143,8 @@ export function resumoDasEmitidas(n: NotasSieg): ResumoDasEmitidas {
     const c = clientes.get(k) || { nome, doc, valor: 0, notas: 0 };
     c.valor += x.valor || 0; c.notas++;
     clientes.set(k, c);
-    if (x.itens?.length) for (const i of x.itens) cfops.set(i.cfop || '—', (cfops.get(i.cfop || '—') || 0) + (i.valor || 0));
+    if (x.tipo === 'NFS-e') cfops.set(CFOP_DO_SERVICO, (cfops.get(CFOP_DO_SERVICO) || 0) + (x.valor || 0));
+    else if (x.itens?.length) for (const i of x.itens) cfops.set(i.cfop || '—', (cfops.get(i.cfop || '—') || 0) + (i.valor || 0));
     else cfops.set(x.cfop || '—', (cfops.get(x.cfop || '—') || 0) + (x.valor || 0));
   }
   return {

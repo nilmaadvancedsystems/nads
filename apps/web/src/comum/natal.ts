@@ -16,6 +16,49 @@ export function natalLigado(agora: Date = new Date()): boolean {
   return agora >= dia(NATAL_DE, false) && agora <= dia(NATAL_ATE, true);
 }
 
+// a chave do tema de Natal no nads da equipe (02/12/2026: "coloca para poder desativar o tema de natal no nads assim como na
+// área do cliente"): quem preferir desliga em Minha conta › Preferências; vale neste navegador e na hora
+const CHAVE_SEM_NATAL = 'nads|sem-natal';
+const EVENTO_NATAL = 'nads-natal';
+
+/** A pessoa desligou o tema de Natal neste navegador? */
+export function natalDesligadoAqui(): boolean {
+  try { return localStorage.getItem(CHAVE_SEM_NATAL) === '1'; } catch { return false; }
+}
+
+/** O tema de Natal aparece na tela: está no período e ninguém o desligou neste navegador. */
+export function natalNaTela(agora: Date = new Date()): boolean {
+  return natalLigado(agora) && !natalDesligadoAqui();
+}
+
+/** Põe (ou tira) a classe natal no <html> e, com ela, baixa a fonte natalina do Feliz NADStal. */
+export function aplicarNatal(): void {
+  if (typeof document === 'undefined') return;
+  const ligado = natalNaTela();
+  document.documentElement.classList.toggle('natal', ligado);
+  if (ligado && !document.getElementById('fonte-natalina')) {
+    const fonte = Object.assign(document.createElement('link'), {
+      id: 'fonte-natalina', rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@400;700&display=swap',
+    });
+    document.head.append(fonte);
+  }
+}
+
+/** Liga ou desliga o tema de Natal neste navegador (vale na hora, em todas as guias). */
+export function definirNatalNoNads(ligado: boolean): void {
+  try { if (ligado) localStorage.removeItem(CHAVE_SEM_NATAL); else localStorage.setItem(CHAVE_SEM_NATAL, '1'); } catch { /* vale só agora */ }
+  aplicarNatal();
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENTO_NATAL));
+}
+
+/** Ouve a troca da chave (nesta guia e nas outras): a outra guia também liga ou desliga na hora. */
+export function assinarNatal(f: () => void): () => void {
+  const mudou = (e: Event) => { if (e.type !== 'storage' || (e as StorageEvent).key === CHAVE_SEM_NATAL) { aplicarNatal(); f(); } };
+  window.addEventListener(EVENTO_NATAL, mudou);
+  window.addEventListener('storage', mudou);
+  return () => { window.removeEventListener(EVENTO_NATAL, mudou); window.removeEventListener('storage', mudou); };
+}
+
 /**
  * A frase da faixa de Natal da Área do Cliente (02/12/2026, como a contagem do evento de fim de ano do Discord): até a véspera,
  * quantos dias faltam; no dia 24, a véspera; no 25, o Feliz Natal; até o fim do ano, as boas festas com quantos dias faltam

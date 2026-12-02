@@ -35,6 +35,9 @@ function agrupar(vendas: readonly t.sieg.NotaDoSieg[], modo: ModoDasNotas): Grup
       const doc = String(n.destinatario?.doc || '');
       const nome = String(n.destinatario?.nome || '').trim();
       somar(doc || nome || '—', nome || 'Consumidor (sem identificação)', doc, n, n.valor || 0);
+    } else if (n.tipo === 'NFS-e') {
+      // a NFS-e não tem CFOP (02/12/2026): no Por CFOP, o grupo dos serviços
+      somar(f.CFOP_DO_SERVICO, f.CFOP_DO_SERVICO, '', n, n.valor || 0);
     } else if (n.itens?.length) {
       const porCfop = new Map<string, number>();
       for (const i of n.itens) porCfop.set(i.cfop || '—', (porCfop.get(i.cfop || '—') || 0) + (i.valor || 0));
@@ -90,7 +93,8 @@ export function useDetalheDoFaturamento(codigo: number, nome: string, competenci
   const [aberto, setAberto] = useState('');
   const [limite, setLimite] = useState(POR_VEZ);
   const emitidas = notas?.dados?.emitidas;
-  const vendas = useMemo(() => (emitidas || []).filter(n => (n.tipo === 'NF-e' || n.tipo === 'NFC-e') && !n.cancelada), [emitidas]);
+  // as notas de venda: NF-e, NFC-e e, desde 02/12/2026, a NFS-e (o tomador é o comprador; a Zelo só emite NFS-e)
+  const vendas = useMemo(() => (emitidas || []).filter(n => f.notaDeVenda(n) && !n.cancelada), [emitidas]);
   const grupos = useMemo(() => agrupar(vendas, modo), [vendas, modo]);
   const q = normal(busca.trim());
   const soDigitos = busca.replace(/\D/g, '');

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { fraseDeNatal, NATAL_ATE, NATAL_DE, natalLigado } from './natal';
 
@@ -33,3 +34,26 @@ describe('a frase da faixa de Natal da Área do Cliente', () => {
   });
 });
 
+
+describe('desligar o tema de Natal no nads (Minha conta › Preferências)', () => {
+  const temDom = typeof document !== 'undefined' && typeof localStorage !== 'undefined';
+  it.skipIf(!temDom)('desligado, tira a classe natal na hora; ligado de novo, volta', async () => {
+    const { aplicarNatal, definirNatalNoNads, natalDesligadoAqui, natalNaTela } = await import('./natal');
+    const noPeriodo = new Date(2026, 11, 10);
+    localStorage.clear();
+    expect(natalDesligadoAqui()).toBe(false);
+    expect(natalNaTela(noPeriodo)).toBe(true);
+    definirNatalNoNads(false);
+    expect(natalDesligadoAqui()).toBe(true);
+    expect(natalNaTela(noPeriodo)).toBe(false);
+    expect(document.documentElement.classList.contains('natal')).toBe(false);
+    definirNatalNoNads(true);
+    expect(natalDesligadoAqui()).toBe(false);
+    aplicarNatal();
+    expect(document.documentElement.classList.contains('natal')).toBe(natalLigado());
+  });
+  it('fora do período, nunca aparece (mesmo sem ninguém ter desligado)', async () => {
+    const { natalNaTela } = await import('./natal');
+    expect(natalNaTela(new Date(2027, 5, 1))).toBe(false);
+  });
+});
