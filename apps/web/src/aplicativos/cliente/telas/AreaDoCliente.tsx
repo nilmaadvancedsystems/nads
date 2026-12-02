@@ -9,7 +9,7 @@
 // "Enviar documento" vai para o topo); sem token (a raiz do site), o aviso para usar o link que o escritório mandou.
 // Polida de 17/10/2026: a gaveta do celular leva o foco para o ✕ ao abrir e devolve ao ☰ ao fechar; o WhatsApp do cartão
 // de atendimento abre a conversa. "Melhora mais" de 17/10/2026: na Visão geral o envio fica no cartão dela, sem o botão do topo.
-import { Icone, JogoDeIcones, MarcaN, MenuSuspenso, useRetorno } from '@nads/ui';
+import { Icone, JogoDeIcones, MarcaN, MenuSuspenso, NeveDeNatal, useRetorno } from '@nads/ui';
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router';
 import { Aparencia } from '../partes/Aparencia';
@@ -70,6 +70,9 @@ function Area() {
   return (
     // durante o tutorial a tela não faz a entrada animada a cada troca de aba (13/11/2026: "toda vez que clico no próximo roda a animação de carregando")
     <div className={'cli-app cli-raiz' + (valido && vm.recolhida ? ' sidebar-oculta cli-recolhida' : '')} data-sem-animacao={vm.tutorial.modo ? '' : undefined}>
+      {/* o modo de Natal (02/12/2026: "aplica o modo de Natal na área do cliente"): a neve leve, que o CSS só mostra com a
+          classe natal no <html> (dados/aparencia.ts liga de 01/12 ao Dia de Reis, como no nads) */}
+      <NeveDeNatal />
       {valido && (
         <>
           <aside className={'cli-lateral' + (vm.menuAberto ? ' aberta' : '')} id="cli-lateral" aria-label="Menu">

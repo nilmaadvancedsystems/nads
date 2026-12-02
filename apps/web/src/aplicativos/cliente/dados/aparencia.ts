@@ -2,6 +2,7 @@
 // fundo e nos cartões (as telas OLED apagam o pixel preto: economiza bateria e o contraste fica máximo). Fica só no
 // navegador (localStorage), como o tema claro/escuro do nads; o <html> ganha data-oled e o tema fica escuro.
 import { usarNivelDeAnimacaoNestaVisita } from '@nads/ui';
+import { natalLigado } from '../../../comum/natal';
 
 const CHAVE = 'nads-area-cliente|oled';
 
@@ -42,4 +43,14 @@ export function ligarAnimacoesNoComputador(): void {
   usarNivelDeAnimacaoNestaVisita('parciais');
 }
 ligarAnimacoesNoComputador();
+
+/**
+ * O modo de Natal (02/12/2026: "aplica o modo de Natal na área do cliente"): a mesma classe natal do nads no <html>, no mesmo
+ * período (comum/natal.ts, de 01/12 ao Dia de Reis): o verde e o vermelho, o fundo off-white e a neve leve (nads.css, "O
+ * tema de Natal"; a neve é a NeveDeNatal da AreaDoCliente). No dia seguinte ao de Reis, a Área volta sozinha ao de sempre.
+ */
+export function ligarNatal(): void {
+  if (typeof document !== 'undefined') document.documentElement.classList.toggle('natal', natalLigado());
+}
+ligarNatal();
 

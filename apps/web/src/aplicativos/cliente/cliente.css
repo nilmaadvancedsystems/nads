@@ -2604,3 +2604,9 @@ html[data-visual="cristal"]{
   html[data-animacoes=parciais] .cli-app .btn:active{transform:scale(.97);}
 }
 
+
+/* o modo de Natal (02/12/2026: "aplica o modo de Natal na área do cliente"): as cores vêm do nads (a classe natal no <html>,
+   dados/aparencia.ts); a neve cai por trás do conteúdo, como no nads: o fundo da Área fica no <body> (o mesmo tom), para o
+   fundo próprio dela não cobrir os flocos. No OLED, o preto puro de sempre. */
+html.natal:not([data-oled]) .cli-app.cli-raiz{background:transparent;}
+html.natal:not([data-oled]) body{background:var(--bg);}
