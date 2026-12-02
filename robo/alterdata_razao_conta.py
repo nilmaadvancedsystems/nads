@@ -26,7 +26,10 @@ sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # o -I tira a pasta do roteiro do caminho
 import alterdata_processo as proc  # noqa: E402
 
-ARGS = sys.argv[1:]
+# o "só consultar" (Vitor, 02/12/2026, ensinando do zero: "ir em lançamentos, selecionar empresa, conta, período e pesquisar, faz
+# isso e para"): preenche, clica em Consultar e para com a tela aberta, sem exportar e sem fechar nada (nem no erro)
+SO_CONSULTAR = '--so-consultar' in sys.argv
+ARGS = [a for a in sys.argv[1:] if a != '--so-consultar']
 CODIGO = ARGS[0] if ARGS else ''
 CONTA = ARGS[1] if len(ARGS) > 1 else ''
 INICIO = ARGS[2] if len(ARGS) > 2 else ''
@@ -337,10 +340,11 @@ def falhar(motivo):
         motivo = alterdata_tela.resumo_do_erro(motivo, 'fiscal-' + RELATORIO)
     except Exception:
         pass
-    try:
-        limpar()
-    except Exception:
-        pass
+    if not SO_CONSULTAR:   # no "só consultar", a tela fica onde parou
+        try:
+            limpar()
+        except Exception:
+            pass
     fim(ok=False, erro=motivo)
 
 
@@ -622,6 +626,9 @@ try:
         responder_nao(m)
     form = abrir_a_consulta(principal)
     preencher(form)
+    if SO_CONSULTAR:
+        passo('consultado: a tela fica aberta')
+        fim(ok=True, consultado=True)
     arquivo = exportar(form)
     passo('razão salvo')
     limpar()

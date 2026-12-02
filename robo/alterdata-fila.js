@@ -563,7 +563,9 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const [aA, mA] = ate.split('-').map(Number);
     const mesSeguinte = mA === 12 ? (aA + 1) + '-01' : aA + '-' + String(mA + 1).padStart(2, '0');
     const [, fimDoPedido] = periodo(ate);
-    const fim = razaoConta ? periodo(mesSeguinte)[1] : fimDoPedido;
+    // o "só consultar" (02/12/2026, Vitor ensinando do zero): o período exato do pedido, preenche, Consultar e para com a tela aberta
+    const soConsultar = razaoConta && p.soConsultar === true;
+    const fim = razaoConta && !soConsultar ? periodo(mesSeguinte)[1] : fimDoPedido;
     const lote = ate !== p.competencia ? p.competencia + ' a ' + ate : p.competencia;
     await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 0, etapa, clique: '', em: agora() } });
     if (painel) painel.fazendo('alterdata', rotuloRel + ' ' + codigo + ' ' + lote + (doContabil ? ' no Alterdata Contábil' : ' no Alterdata Fiscal'));
@@ -572,7 +574,15 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // o número da empresa na frente (17/11/2026, Vitor: "ele coloca o numero da empresa e o nome do arquivo")
     const nomeBase = codigo + ' ' + rotuloRel + ' ' + lote;
     const destino = path.join(pasta, nomeBase + '.xls');
-    let r = await comPrazo(balancete ? 'balancetePeriodo' : dinamico ? 'dinamicoPeriodo' : razaoConta ? 'razaoConta' : 'fiscal', { relatorio: rel, codigo, conta, inicio, fim, destino }, passo, clique, id);
+    let r = await comPrazo(balancete ? 'balancetePeriodo' : dinamico ? 'dinamicoPeriodo' : razaoConta ? 'razaoConta' : 'fiscal', { relatorio: rel, codigo, conta, inicio, fim, destino, soConsultar }, passo, clique, id);
+    if (soConsultar) {
+      // nada de planilha nem de limpar a tela: a consulta fica aberta para o próximo passo do Vitor
+      try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ }
+      if (r.ok) await banco.atualizar(id, { status: 'pronto', erro: '', resultado: 'consultado ' + inicio + ' a ' + fim + '; a tela ficou aberta', andamento: andamentoFim('pronto'), fimEm: agora() });
+      else await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'não deu').slice(0, 500), diag: Array.isArray(r.diag) ? r.diag.slice(0, 40) : [], andamento: andamentoFim('erro'), fimEm: agora() });
+      log('Alterdata: só consultar', codigo, conta, inicio, fim, r.ok ? 'ok' : 'erro: ' + r.erro, id);
+      return;
+    }
     if (razaoConta && fim !== fimDoPedido && !r.ok && !r.cancelado && r.semMovimento) {
       log('Alterdata: o mês seguinte não tem movimento; o razão de novo até', fimDoPedido, id);
       if (limparTela) { try { await limparTela(); } catch (_) { /* segue */ } }
