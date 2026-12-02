@@ -1799,7 +1799,9 @@ service cloud.firestore {
         && request.resource.data.status in ['pendente', 'pendentePc']
         && request.resource.data.tipo == 'razaoConta'
         && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'conta', 'competencia', 'ate', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        // o "só consultar" (02/12/2026, Vitor ensinando do zero): preenche a Consulta de Movimentos, Consultar e para com a tela aberta
+        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'conta', 'competencia', 'ate', 'soConsultar', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && (!('soConsultar' in request.resource.data) || request.resource.data.soConsultar is bool)
         && request.resource.data.codigo is int && request.resource.data.codigo > 0
         && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
         && request.resource.data.conta is string && request.resource.data.conta.matches('^[0-9.]{1,30}$')
