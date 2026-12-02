@@ -360,6 +360,9 @@ function respostaDaCdt(avisos, tela) {
   // 01/12/2026: 8 empresas viraram "pendência na SEF-MG" por engano: a janela "informe o CNPJ desejado" entrou como aviso e o
   // nome do portal ("Certidão de Débitos Tributários") casou com "débito". Agora essa janela não conta e o nome sai antes.
   const ditos = (avisos || []).filter(a => !/informe o CNPJ desejado/i.test(a)).join(' | ');
+  // 02/12/2026: "Usuário sem permissão" é o certificado do escritório sem autorização na SEF-MG para o CNPJ, não uma
+  // pendência da empresa: erro explicado, sem marcar o resumo nem avisar ninguém
+  if (/usu.rio sem permiss/i.test(ditos)) return { erro: 'o escritório não tem permissão na SEF-MG para emitir a CDT desta empresa ("usuário sem permissão"); confira a procuração ou a autorização no portal do estado', final: true };
   const semONome = ditos.replace(/Certid.o de D.bitos Tribut.rios/gi, '');
   if (/pend.ncia|d.bito|irregular|inadimpl|positiva|n.o .{0,20}poss.vel emitir/i.test(semONome)) {
     return { erro: 'a SEF-MG não emitiu a CDT: ' + ditos.slice(0, 300), final: true, impedimento: 'SEF-MG: ' + ditos.slice(0, 300) };
