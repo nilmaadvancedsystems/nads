@@ -25,6 +25,11 @@ const ISQL = process.env.SCI_ISQL || 'C:\\Program Files\\Firebird\\Firebird_4_0\
 const FIREBIRD_DIR = process.env.SCI_FIREBIRD || path.dirname(ISQL);
 const BANCO = process.env.SCI_BANCO || 'C:\\SCI\\banco\\VSCI.SDB_TESTERESTORE';
 const ONDE = process.env.SCI_ONDE || 'servidor';
+// o usuário de leitura do SCI (02/12/2026: o servidor tem D:\nads-dados\sci\permissoes-leitor.sql, um GRANT SELECT para
+// NADS_LEITOR). Vazios = embutido como SYSDBA de confiança (sem senha). A senha NUNCA fica no git nem no log: só a variável
+// de ambiente SCI_SENHA (ou SCI_PASSWORD), ou o metadado/credencial da máquina que alguém definir fora do código.
+const USUARIO = process.env.SCI_USER || '';
+const SENHA = process.env.SCI_SENHA || process.env.SCI_PASSWORD || '';
 const PEDACO = 700 * 1000;            // caracteres por pedaço (o documento do Firestore vai até 1 MiB), como o Alterdata
 const SENT = '~^~';                   // a sentinela entre as colunas na saída do isql (não aparece em nome de conta)
 const VERIFICAR_MS = 5 * 60 * 1000;   // de quando em quando confere que o isql e o banco ainda estão lá, para o painel
@@ -61,6 +66,15 @@ function celulas(linha) {
 
 const vazio = s => { const t = String(s || '').trim(); return !t || /^<null>$/i.test(t) ? '' : t; };
 
+/** Os argumentos do isql: só leitura (-b para na primeira falha), UTF8, e -user/-password só quando há (a senha vem de fora). */
+function argsDoIsql(banco = BANCO, user = USUARIO, senha = SENHA) {
+  const a = ['-q', '-b', '-ch', 'UTF8', '-m', '-m2'];
+  if (user) a.push('-user', user);
+  if (senha) a.push('-password', senha);
+  a.push(banco);
+  return a;
+}
+
 /**
  * Roda um script SQL no banco do SCI e devolve as linhas da saída (cada SELECT escreve uma linha por registro, com as
  * colunas unidas pela sentinela). Só leitura. Nunca joga: o erro volta em {ok:false, erro}.
@@ -69,7 +83,7 @@ function rodarSql(sql, limiteMs = LIMITE_MS) {
   return new Promise(resolve => {
     let filho;
     try {
-      filho = spawn(ISQL, ['-q', '-b', '-ch', 'UTF8', '-m', '-m2', BANCO], {
+      filho = spawn(ISQL, argsDoIsql(), {
         cwd: FIREBIRD_DIR, windowsHide: true, env: { ...process.env, FIREBIRD: FIREBIRD_DIR },
       });
     } catch (e) { return resolve({ ok: false, erro: 'não consegui rodar o isql: ' + e.message }); }
@@ -353,7 +367,7 @@ function iniciarSciBanco(db, log) {
 module.exports = {
   iniciarSciBanco, disponivel,
   // puros, para o teste
-  diasDoMes, numero, celulas, emPedacos,
+  diasDoMes, numero, celulas, emPedacos, argsDoIsql,
   sqlEmpresaPorCnpj, sqlEmpresaPorCodigo, sqlBalancete, sqlRazao,
   parseEmpresa, parseBalancete, parseRazao, SENT,
 };

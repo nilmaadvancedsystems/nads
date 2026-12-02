@@ -84,6 +84,13 @@ certo('a empresa tira a pontuação do CNPJ do banco', sqlEmp.includes("REPLACE(
 certo('a empresa pega o nome atual (maior BDREFEMP)', sqlEmp.includes('MAX(x.BDREFEMP)'));
 certo('a empresa por código filtra o BDCODEMP', s.sqlEmpresaPorCodigo(66).includes('e.BDCODEMP=66'));
 
+// ---------- os argumentos do isql (usuário/senha opcionais) ----------
+igual('sem usuário: embutido (SYSDBA de confiança), sem -user/-password', s.argsDoIsql('x.sdb', '', ''), ['-q', '-b', '-ch', 'UTF8', '-m', '-m2', 'x.sdb']);
+igual('com usuário, sem senha', s.argsDoIsql('x.sdb', 'NADS_LEITOR', ''), ['-q', '-b', '-ch', 'UTF8', '-m', '-m2', '-user', 'NADS_LEITOR', 'x.sdb']);
+igual('com usuário e senha (o banco por último)', s.argsDoIsql('x.sdb', 'NADS_LEITOR', 'segredo'), ['-q', '-b', '-ch', 'UTF8', '-m', '-m2', '-user', 'NADS_LEITOR', '-password', 'segredo', 'x.sdb']);
+certo('a senha só entra quando existe (nunca vazia nos argumentos)', !s.argsDoIsql('x.sdb', 'NADS_LEITOR', '').includes('-password'));
+certo('é só leitura (-b para na primeira falha)', s.argsDoIsql('x.sdb', '', '').includes('-b'));
+
 // ---------- os pedaços ----------
 igual('texto curto: um pedaço', s.emPedacos('abc').length, 1);
 const grande = 'x'.repeat(700 * 1000 * 2 + 5);
