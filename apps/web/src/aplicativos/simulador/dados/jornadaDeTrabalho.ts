@@ -57,6 +57,29 @@ export function minutos(hhmm: string): number | null {
   return h * 60 + mi;
 }
 
+/**
+ * O que a pessoa digitou no campo de hora, arrumado (02/12/2026: "melhora essa selecao deixa a pessoa digitar"): "8" →
+ * "08:00", "830" → "08:30", "0800" → "08:00", "8:5" → "08:05", "17h30" → "17:30". Em branco, ''; hora que não existe, null.
+ */
+export function arrumarHora(texto: string): string | null {
+  const t = texto.trim();
+  if (!t) return '';
+  const separado = /^(\d{1,2})\s*[:hH.]\s*(\d{0,2})$/.exec(t);
+  let h: number;
+  let m: number;
+  if (separado) {
+    h = Number(separado[1]);
+    m = separado[2] ? Number(separado[2]) : 0;
+  } else {
+    if (!/^\d{1,4}$/.test(t)) return null;
+    if (t.length <= 2) { h = Number(t); m = 0; }
+    else if (t.length === 3) { h = Number(t[0]); m = Number(t.slice(1)); }
+    else { h = Number(t.slice(0, 2)); m = Number(t.slice(2)); }
+  }
+  if (h > 23 || m > 59) return null;
+  return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+}
+
 /** Os minutos entre dois horários; se a saída é menor que a entrada, virou a meia-noite. */
 export function duracao(de: number, ate: number): number {
   const d = ate - de;

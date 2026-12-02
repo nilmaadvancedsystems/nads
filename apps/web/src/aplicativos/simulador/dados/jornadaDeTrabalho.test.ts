@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conferirDia, conferirSemana, dataIso, EXEMPLOS, faseDaData, horas, minutos, segundaDaSemana, type Horarios } from './jornadaDeTrabalho';
+import { arrumarHora, conferirDia, conferirSemana, dataIso, EXEMPLOS, faseDaData, horas, minutos, segundaDaSemana, type Horarios } from './jornadaDeTrabalho';
 
 const FOLGA: Horarios = ['', '', '', ''];
 const selos = (avisos: { selo: string }[]) => avisos.map(a => a.selo);
@@ -11,6 +11,19 @@ describe('horas e datas', () => {
     expect(minutos('25:00')).toBeNull();
     expect(horas(510)).toBe('8h30');
     expect(horas(-60)).toBe('-1h00');
+  });
+  it('arruma a hora digitada', () => {
+    expect(arrumarHora('8')).toBe('08:00');
+    expect(arrumarHora('830')).toBe('08:30');
+    expect(arrumarHora('0800')).toBe('08:00');
+    expect(arrumarHora('1730')).toBe('17:30');
+    expect(arrumarHora('8:5')).toBe('08:05');
+    expect(arrumarHora('17h30')).toBe('17:30');
+    expect(arrumarHora('12:')).toBe('12:00');
+    expect(arrumarHora('')).toBe('');
+    expect(arrumarHora('2500')).toBeNull();
+    expect(arrumarHora('8:75')).toBeNull();
+    expect(arrumarHora('abc')).toBeNull();
   });
   it('acha a segunda-feira da semana', () => {
     expect(segundaDaSemana('2026-12-02')).toBe('2026-11-30');

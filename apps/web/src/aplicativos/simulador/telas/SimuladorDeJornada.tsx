@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Tutorial } from '../../cliente/partes/Tutorial';
 import '../../cliente/cliente.css';
 import { PASSOS_DO_SIMULADOR } from '../dados/tutorial';
-import { DIAS_DA_SEMANA, FASES, horas, type Fase, type Tom } from '../dados/jornadaDeTrabalho';
+import { arrumarHora, DIAS_DA_SEMANA, FASES, horas, type Fase, type Tom } from '../dados/jornadaDeTrabalho';
 import { maisGrave, useSimuladorDeJornada } from './useSimuladorDeJornada';
 
 type Vm = ReturnType<typeof useSimuladorDeJornada>;
@@ -128,7 +128,7 @@ function CartaoDaSemana({ vm, estreita }: { vm: Vm; estreita: boolean }) {
                 <tr key={nome}>
                   <td><b>{nome}</b></td>
                   {CAMPOS.map((c, k) => (
-                    <td key={c}><input type="time" value={vm.dias[i][k]} aria-label={nome + ': ' + c} onChange={e => vm.mudarHorario(i, k, e.target.value)} /></td>
+                    <td key={c}><CampoHora valor={vm.dias[i][k]} rotulo={nome + ': ' + c} onMudar={v => vm.mudarHorario(i, k, v)} /></td>
                   ))}
                   <td className="num"><b>{d.descanso ? '—' : horas(d.total)}</b></td>
                   <td><SeloDoDia vm={vm} i={i} /></td>
@@ -154,6 +154,77 @@ function CartaoDaSemana({ vm, estreita }: { vm: Vm; estreita: boolean }) {
   );
 }
 
+/**
+ * A hora digitada (02/12/2026: "melhora essa selecao deixa a pessoa digitar"; o relógio do navegador abria uma lista de
+ * horas e minutos): aceita "8", "830", "0800" ou "8:30" e arruma para 08:30 ao sair do campo. Com os quatro números,
+ * arruma na hora e pula para o próximo campo. Hora que não existe fica com a borda vermelha e não entra na conta.
+ * O reloginho ao lado abre a lista das horas de meia em meia (02/12/2026: "coloca a opcao de selecionar e digitar tambem").
+ */
+function CampoHora({ valor, onMudar, rotulo }: { valor: string; onMudar: (v: string) => void; rotulo: string }) {
+  const [texto, setTexto] = useState(valor);
+  const [errada, setErrada] = useState(false);
+  const editando = useRef(false);
+  useEffect(() => { if (!editando.current) { setTexto(valor); setErrada(false); } }, [valor]);
+  const fixar = (t: string): boolean => {
+    const h = arrumarHora(t);
+    if (h == null) { setErrada(true); return false; }
+    setErrada(false);
+    setTexto(h);
+    if (h !== valor) onMudar(h);
+    return true;
+  };
+  const proximo = (el: HTMLInputElement) => {
+    const todos = [...document.querySelectorAll<HTMLInputElement>('input[data-hora]')];
+    todos[todos.indexOf(el) + 1]?.focus();
+  };
+  return (
+    <span className="campo-data-cal" style={{ display: 'flex', width: '100%' }}>
+    <input type="text" data-hora="" inputMode="numeric" autoComplete="off" maxLength={5} placeholder="--:--" value={texto} aria-label={rotulo}
+      aria-invalid={errada || undefined} title={errada ? 'Hora que não existe: use de 00:00 a 23:59' : undefined}
+      style={{ minWidth: 72, fontVariantNumeric: 'tabular-nums', borderColor: errada ? 'var(--danger)' : undefined }}
+      onFocus={e => { editando.current = true; e.target.select(); }}
+      onBlur={e => { editando.current = false; fixar(e.target.value); }}
+      onKeyDown={e => { if (e.key === 'Enter' && fixar(e.currentTarget.value)) proximo(e.currentTarget); }}
+      onChange={e => {
+        const t = e.target.value.replace(/[^0-9:hH.]/g, '');
+        setTexto(t);
+        setErrada(false);
+        if (/^\d{4}$/.test(t) || /^\d{2}[:hH.]\d{2}$/.test(t)) { if (fixar(t)) proximo(e.target); }
+        else if (t === '') onMudar('');
+      }} />
+      <MenuSuspenso rotulo="" icone="clock" semSeta className="icon-btn icon-btn-sm" dica="Escolher na lista" flutuante direita largura={120}
+        conteudo={fechar => (
+          <div style={{ maxHeight: 260, overflowY: 'auto' }} ref={centrarNaHora}>
+            {HORAS_DA_LISTA.map(h => (
+              <button key={h} type="button" className="popover-item" aria-current={h === valor || undefined} data-perto={h === maisPerto(valor) || undefined}
+                onClick={() => { editando.current = false; fixar(h); fechar(); }}>
+                <span className="popover-marca">{h === valor && <Icone nome="check" width={14} height={14} />}</span>
+                <span className="popover-texto num">{h}</span>
+              </button>
+            ))}
+          </div>
+        )} />
+    </span>
+  );
+}
+
+/** a hora da lista mais perto da do campo (em branco: 08:00), para a lista abrir nela */
+function maisPerto(valor: string): string {
+  const [h, m] = (valor || '08:00').split(':').map(Number);
+  return String(h).padStart(2, '0') + (m >= 30 ? ':30' : ':00');
+}
+/** a lista abre com a hora do campo no meio (o menu flutuante só tem tamanho depois do primeiro quadro) */
+function centrarNaHora(el: HTMLDivElement | null): void {
+  if (!el) return;
+  requestAnimationFrame(() => {
+    const alvo = el.querySelector<HTMLElement>('[data-perto]');
+    if (alvo) el.scrollTop = alvo.offsetTop - el.clientHeight / 2 + alvo.offsetHeight / 2;
+  });
+}
+
+/** as horas da lista do reloginho: de meia em meia hora */
+const HORAS_DA_LISTA = Array.from({ length: 48 }, (_, k) => String(Math.floor(k / 2)).padStart(2, '0') + (k % 2 ? ':30' : ':00'));
+
 function SeloDoDia({ vm, i }: { vm: Vm; i: number }) {
   const d = vm.semana.dias[i];
   const selo = maisGrave(d.avisos);
@@ -176,7 +247,7 @@ function DiasEmBlocos({ vm }: { vm: Vm }) {
               {CAMPOS.map((c, k) => (
                 <label key={c} style={{ display: 'grid', gap: 2 }}>
                   <span className="hint" style={{ margin: 0 }}>{c}</span>
-                  <input type="time" value={vm.dias[i][k]} aria-label={nome + ': ' + c} onChange={e => vm.mudarHorario(i, k, e.target.value)} />
+                  <CampoHora valor={vm.dias[i][k]} rotulo={nome + ': ' + c} onMudar={v => vm.mudarHorario(i, k, v)} />
                 </label>
               ))}
             </div>
