@@ -9632,6 +9632,20 @@ html.natal[data-visual="cristal"] .drawer{background:var(--vidro-reflexo), var(-
    pequenas e redondas de luz branca quente (âmbar no tema claro, para aparecer no fundo claro) que acendem e apagam bem
    devagar, cada uma no seu tempo (2,6 a 4,8 s, sorteado em natal.tsx). Ele, a neve e o trenó andam em qualquer nível de
    animação da Minha página (o !important, como o Interruptor), só não com "reduzir movimento" (aí as luzes ficam acesas) */
+/* o pisca-pisca colorido (02/12/2026, a Área do Cliente: "melhor do que o do Tarefas"): o fio verde-escuro, as lâmpadas em
+   gota com o soquete, cada uma acendendo no seu tempo com o halo da própria cor (a cor vem no style, em color) */
+.natal-guirlanda{display:none;}
+:root.natal .natal-guirlanda{display:flex;position:absolute;left:0;right:0;top:100%;height:34px;margin-top:-3px;overflow:hidden;pointer-events:none;z-index:2;}
+.natal-guirlanda-curva{flex:none;width:96px !important;height:34px !important;overflow:visible;}
+.natal-guirlanda-fio{fill:none;stroke:light-dark(#2E4A35, #3D5C44);stroke-width:1.2;stroke-linecap:round;}
+.natal-lampada-soquete{fill:light-dark(#3A4A3E, #556B5B);}
+.natal-lampada-vidro{fill:currentColor;}
+.natal-lampada-reflexo{fill:#FFFFFF;opacity:.55;}
+.natal-lampada{animation:natal-lampada-brilha var(--d, 3s) ease-in-out var(--a, 0s) infinite !important;}
+@keyframes natal-lampada-brilha{
+  0%,100%{opacity:1;filter:drop-shadow(0 0 2.5px currentColor) drop-shadow(0 0 6px currentColor);}
+  50%{opacity:.5;filter:drop-shadow(0 0 1px currentColor);}}
+@media (prefers-reduced-motion:reduce){.natal-lampada{animation:none !important;filter:drop-shadow(0 0 2.5px currentColor);}}
 .natal-pisca{display:none;}
 :root.natal .natal-pisca{display:flex;position:absolute;left:0;right:0;bottom:-15px;height:16px;overflow:hidden;pointer-events:none;z-index:2;}
 .natal-fio{flex:none;width:120px;height:16px;overflow:visible;}

@@ -175,6 +175,41 @@ function CartaDoPapaiNoel({ apelido, sexo, recado }: { apelido?: string; sexo?: 
 const prefereMenosMovimento = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
+ * O pisca-pisca colorido (02/12/2026, a Área do Cliente: "tá cortado, quero que trabalhe para ficar melhor do que o do
+ * Tarefas"; "quero que fique melhor em todos os aspectos"): as luzes de Natal de verdade, penduradas na barra de cima. Um fio
+ * verde-escuro caindo em curvas regulares; em cada curva, três lâmpadas em gota com o soquete, alternando vermelho, dourado,
+ * verde e branco quente; cada uma acende e brilha no seu tempo, com o halo da própria cor. A faixa tem a altura das lâmpadas
+ * com o brilho (nada corta). Só aparece com a classe natal no <html>; com "reduzir movimento", acesas e paradas.
+ */
+const CORES_DAS_LAMPADAS = ['#E5484D', '#F5C451', '#3FB868', '#FFF1CC'] as const;
+export function PiscaPiscaColorido({ curvas = 24 }: { curvas?: number }) {
+  // cada curva: 96 px de largura, o fio caindo 9 px no meio, com três lâmpadas penduradas nele
+  const pontos = [0.2, 0.5, 0.8].map(t => ({ x: 96 * t, y: (1 - t) * (1 - t) * 3 + 2 * (1 - t) * t * 18 + t * t * 3 }));
+  const tempos = useMemo(() => {
+    const r = sorteio(2412);
+    return Array.from({ length: curvas * 3 }, (_, i) => ({
+      '--d': (1.8 + r() * 2.4).toFixed(2) + 's', '--a': (-r() * 4).toFixed(2) + 's', color: CORES_DAS_LAMPADAS[i % CORES_DAS_LAMPADAS.length],
+    }) as CSSProperties);
+  }, [curvas]);
+  return (
+    <div className="natal-guirlanda" aria-hidden="true">
+      {Array.from({ length: curvas }, (_, k) => (
+        <svg key={k} className="natal-guirlanda-curva" width="96" height="34" viewBox="0 0 96 34">
+          <path d="M0 3Q48 18 96 3" className="natal-guirlanda-fio" />
+          {pontos.map((pt, i) => (
+            <g key={i} className="natal-lampada" style={tempos[k * 3 + i]} transform={`translate(${pt.x.toFixed(1)} ${pt.y.toFixed(1)})`}>
+              <rect x="-1.9" y="0" width="3.8" height="3.6" rx="0.8" className="natal-lampada-soquete" />
+              <path d="M0 3.2C3.6 5.4 3.9 10.2 0 14.2C-3.9 10.2 -3.6 5.4 0 3.2Z" className="natal-lampada-vidro" />
+              <ellipse cx="-1.05" cy="7.4" rx="0.75" ry="1.9" className="natal-lampada-reflexo" />
+            </g>
+          ))}
+        </svg>
+      ))}
+    </div>
+  );
+}
+
+/**
  * O pisca-pisca do topo (Vitor: "troca esse pisca-pisca do cabeçalho para outro"): um fio fino caído em curvas, pendurado de
  * ponto em ponto pela largura toda, com lampadinhas pequenas e redondas de luz branca quente (fairy lights), acendendo e
  * apagando bem devagar, cada uma no seu tempo. Embaixo do cabeçalho e, mais curto, no alto da gaveta (className="na-gaveta").

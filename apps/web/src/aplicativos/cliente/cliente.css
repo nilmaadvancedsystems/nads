@@ -2614,4 +2614,25 @@ html.natal:not([data-oled]) body{background:var(--bg);}
    pisca-pisca (o mesmo do nads), e o trenó passando de vez em quando no alto */
 html.natal .cli-app .cli-topo::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;pointer-events:none;z-index:1;opacity:.85;
   background:repeating-linear-gradient(90deg, var(--natal-linha-vermelha) 0 40px, var(--natal-linha-verde) 40px 80px);}
-html.natal .cli-app .cli-topo .natal-pisca{bottom:-15px;}
+/* o nome da empresa na barra de cima nunca quebra letra por letra (02/12/2026: em ~800 px de largura, com a lateral flutuante,
+   ele ficava espremido na vertical): uma linha só, com reticências, e o bloco encolhe antes da busca */
+.cli-app .cli-topo-esq{flex:1 1 220px;min-width:140px;}
+.cli-app .cli-topo-dir{min-width:0;flex:0 1 auto;}
+.cli-app .cli-topo .cli-busca-topo{min-width:0;flex:0 1 240px;}
+.cli-app .cli-topo .cli-empresa-troca,.cli-app .cli-topo .cli-empresa{min-width:0;max-width:100%;}
+.cli-app .cli-topo .cli-empresa-txt{min-width:0;}
+.cli-app .cli-topo .cli-empresa-txt :is(b,span,small){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* mais enfeites de Natal na Área (02/12/2026: "quero que fique melhor em todos os aspectos"):
+   - a neve acumulada no alto de cada cartão (os montinhos irregulares das tabelas do nads), sem cobrir o conteúdo;
+   - o gorrinho de Papai Noel inclinado sobre o quadrinho da empresa, na barra de cima;
+   - a arvorezinha antes do nome das seções da barra lateral. */
+html.natal .cli-app .cli-main .card{position:relative;}
+html.natal .cli-app .cli-main .card::after{content:"";position:absolute;left:10px;right:10px;top:-2px;height:9px;z-index:3;pointer-events:none;
+  border-radius:9px 9px 0 0;background:var(--natal-neve-fundo);background-repeat:repeat-x;background-size:var(--natal-neve-tamanho);
+  background-position:var(--natal-neve-posicao);opacity:.9;}
+html.natal .cli-app .cli-topo :is(.cli-empresa-troca,.cli-empresa){position:relative;}
+html.natal .cli-app .cli-topo :is(.cli-empresa-troca,.cli-empresa)::before{content:"";position:absolute;left:-4px;top:-9px;width:22px;height:18px;
+  transform:rotate(-24deg);pointer-events:none;z-index:2;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 20'%3E%3Cpath d='M4 15C6 7 11 2 18 3c-2 3-1 6 1 10Z' fill='%23D42A3A' stroke='%237A0F1C' stroke-width='.7'/%3E%3Crect x='2' y='13.4' width='19' height='4.6' rx='2.3' fill='%23fff'/%3E%3Ccircle cx='19' cy='3.6' r='2.6' fill='%23fff'/%3E%3C/svg%3E") center/contain no-repeat;}
+html.natal .cli-app .cli-lateral .subnav-title::before{content:"";display:inline-block;width:11px;height:11px;margin:0 6px -1px 0;
+  background:var(--natal-arvore) center/contain no-repeat;}
+

@@ -9,7 +9,7 @@
 // "Enviar documento" vai para o topo); sem token (a raiz do site), o aviso para usar o link que o escritório mandou.
 // Polida de 17/10/2026: a gaveta do celular leva o foco para o ✕ ao abrir e devolve ao ☰ ao fechar; o WhatsApp do cartão
 // de atendimento abre a conversa. "Melhora mais" de 17/10/2026: na Visão geral o envio fica no cartão dela, sem o botão do topo.
-import { FelizNadstal, Icone, JogoDeIcones, MarcaN, MenuSuspenso, NeveDeNatal, PiscaPisca, TrenoDoPapaiNoel, useRetorno } from '@nads/ui';
+import { FelizNadstal, Icone, JogoDeIcones, MarcaN, MenuSuspenso, NeveDeNatal, PiscaPiscaColorido, TrenoDoPapaiNoel, useRetorno } from '@nads/ui';
 import { felizNatalVisto, mostrarFelizNatal, RECADO_DE_NATAL } from '../dados/aparencia';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -131,8 +131,8 @@ function Area() {
       )}
       <div className={'cli-corpo' + (valido ? '' : ' sem-lateral')}>
         <header className="cli-topo">
-          {/* o pisca-pisca pendurado na linha vermelha e verde da barra de cima (o tema de Natal, como no nads) */}
-          <PiscaPisca quantas={24} />
+          {/* as luzes de Natal penduradas embaixo da barra de cima (o tema de Natal; o pisca-pisca colorido, natal.tsx) */}
+          <PiscaPiscaColorido />
           <div className="cli-topo-esq">
             {valido && (
               <button type="button" ref={botaoDoMenu} className="gh-hamb" aria-label="Abrir o menu" aria-expanded={vm.menuAberto} aria-controls="cli-lateral" onClick={() => vm.setMenuAberto(!vm.menuAberto)}>
