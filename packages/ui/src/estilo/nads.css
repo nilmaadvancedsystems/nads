@@ -2315,6 +2315,16 @@ main.main:has(> .content > .explorador){padding:0;}
 .papeis-lista li + li{border-top:1px solid var(--border-muted,var(--border));}
 .papeis-item{display:grid;grid-template-columns:auto 44px 1fr auto;align-items:center;gap:8px;padding:5px 10px;font-size:var(--fs-13);cursor:pointer;}
 .papeis-nome{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* o módulo Relatórios (02/12/2026): cada papel do mês numa página, no lugar da janela do Cadastro */
+.relatorio-papel{display:flex;flex-direction:column;gap:16px;padding:20px;}
+.relatorio-topo{display:flex;align-items:center;gap:12px;}
+.relatorio-descricao{margin:0;color:var(--ink-muted);font-size:var(--fs-14,14px);}
+.relatorio-icone{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;background:var(--surface-muted,var(--canvas-subtle));color:var(--accent,var(--ink));flex:none;}
+.relatorio-icone svg{width:18px;height:18px;}
+.relatorio-corpo{display:flex;flex-direction:column;gap:16px;}
+.relatorio-empresas-topo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.relatorio-papel .papeis-lista{max-height:min(56vh,560px);}
+.relatorio-pe{display:flex;align-items:center;gap:8px;justify-content:flex-end;border-top:1px solid var(--border);padding-top:14px;}
 .envio-onde{display:flex;align-items:center;gap:8px;font-size:var(--fs-13) !important;padding:8px 10px !important;border-radius:6px;background:var(--surface-2);}
 
 /* ---------------------------------- Drive com a cara do GitHub (30/09/2026) ----------------------------------

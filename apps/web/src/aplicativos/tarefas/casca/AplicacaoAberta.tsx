@@ -71,6 +71,8 @@ const ContasAPagar = pedaco(() => import('../telas/financeiro/ContasAPagar'), 'C
 const Boletos = pedaco(() => import('../telas/financeiro/Boletos'), 'Boletos');
 const ArquivoFisico = pedaco(() => import('../telas/arquivo-fisico/ArquivoFisico'), 'ArquivoFisico');
 const Ferramentas = pedaco(() => import('../telas/ferramentas/Ferramentas'), 'Ferramentas');
+// os Relatórios (02/12/2026): os papéis do mês para imprimir
+const Relatorios = pedaco(() => import('../telas/relatorios/Relatorios'), 'Relatorios');
 const Carteira = pedaco(() => import('../telas/carteira/Carteira'), 'Carteira');
 // o lado do Financeiro da Carteira, no Financeiro (12/11/2026)
 const ComissoesDaEquipe = pedaco(() => import('../telas/carteira/ComissoesDaEquipe'), 'ComissoesDaEquipe');
@@ -83,7 +85,7 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     case 'inicio': return <Inicio />;
     case 'minhas-empresas': return <MinhasEmpresas />;
     // as Empresas, o Painel, a Visão geral e as Paradas do Fiscal saíram (27/10/2026): ficam as ferramentas
-    case 'fiscal': return pagina === 'sintegra' ? <PaginaSintegra /> : pagina === 'faturamento' ? <FaturamentoDosClientes /> : pagina === 'simples' ? <CalculadoraDoSimples /> : pagina === 'rateio-frete' ? <RateioDeFrete /> : pagina === 'fator-r' ? <ProjecaoDoFatorR /> : pagina === 'sieg' ? <BaixarDoSieg /> : pagina === 'antecipacao-es' ? <AntecipacaoIcms /> : pagina === 'auditoria-itens' ? <AuditoriaDeItens /> : pagina === 'cartas' ? <CartasDoFiscal /> : pagina === 'tabelas-reforma' ? <TabelasDaReforma /> : pagina === 'relatorio-presumido' || pagina === 'particularidades-presumido' ? <RelatorioGeral regime="lp" /> : pagina === 'relatorio-simples' || pagina === 'relatorio' || pagina === 'controle-tributos' || pagina === 'particularidades-simples' ? <RelatorioGeral regime="sn" /> : <Reinf />;
+    case 'fiscal': return pagina === 'sintegra' ? <PaginaSintegra /> : pagina === 'faturamento' ? <FaturamentoDosClientes /> : pagina === 'simples' ? <CalculadoraDoSimples /> : pagina === 'rateio-frete' ? <RateioDeFrete /> : pagina === 'fator-r' ? <ProjecaoDoFatorR /> : pagina === 'sieg' ? <BaixarDoSieg /> : pagina === 'antecipacao-es' ? <AntecipacaoIcms /> : pagina === 'auditoria-itens' ? <AuditoriaDeItens /> : pagina === 'tabelas-reforma' ? <TabelasDaReforma /> : pagina === 'relatorio-presumido' || pagina === 'particularidades-presumido' ? <RelatorioGeral regime="lp" /> : pagina === 'relatorio-simples' || pagina === 'relatorio' || pagina === 'controle-tributos' || pagina === 'particularidades-simples' ? <RelatorioGeral regime="sn" /> : <Reinf />;
     case 'dp': return ABAS_DO_PAINEL.includes(pagina as AbaDoPainel) ? <PainelDoDp aba={pagina as AbaDoPainel} /> : pagina === 'configuracoes' ? <ConfiguracoesDoDp /> : pagina === 'fgts' ? <FgtsDoDp /> : pagina === 'envios' ? <EnviosDoDp /> : pagina === 'legislacao' ? <LegislacaoDoDp /> : <VisaoContabil pagina={pagina} dep="dp" />;
     case 'senhas': return pagina === 'acesso' ? <AcessoAoCofre /> : pagina === 'gov' ? <ContasGov /> : pagina === 'certificados' ? <Certificados /> : <SenhasDasEmpresas />;
     // as Configurações (28/10/2026): a Equipe e as páginas do admin (as Empresas têm rota própria, CadastroAberto)
@@ -96,6 +98,7 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     case 'drive': return <ExploradorDoDrive />;
     // as Ferramentas de documentos (30/10/2026): PDF e planilha, no navegador
     case 'ferramentas': return <Ferramentas />;
+    case 'relatorios': return pagina === 'cartas' ? <CartasDoFiscal /> : <Relatorios pagina={pagina} />;
     // o Arquivo físico (19/11/2026): as caixas e os envelopes do arquivo do escritório
     case 'arquivo-fisico': return <ArquivoFisico pagina={pagina} />;
     case 'contato': return pagina === 'historico' ? <HistoricoDoRobo /> : <CaixaDoRobo />;
@@ -137,6 +140,8 @@ export function AplicacaoAberta() {
   // a Área do Cliente refeita (26/11/2026): os endereços de antes levam para a seção nova; o Mandei voltou a ser aplicação
   if (app === 'area-cliente' && AREA_CLIENTE_ANTES[pagina]) return <Navigate to={AREA_CLIENTE_ANTES[pagina]} replace />;
   // o Mandei saiu (26/11/2026: "remove o madei"): o endereço dele leva para a Área do Cliente
+  // as Cartas aos clientes saíram do Fiscal para o Relatórios (02/12/2026)
+  if (app === 'fiscal' && pagina === 'cartas') return <Navigate to={caminhoDaPagina('relatorios', 'cartas')} replace />;
   if (app === 'mandei') return <Navigate to={caminhoDaPagina('area-cliente', 'hoje')} replace />;
   // as Comissões da equipe e o Enviar holerites saíram da Carteira para o Financeiro (12/11/2026): os links antigos levam para lá
   if (app === 'carteira' && CARTEIRA_PARA_O_FINANCEIRO[pagina]) return <Navigate to={caminhoDaPagina('financeiro', CARTEIRA_PARA_O_FINANCEIRO[pagina])} replace />;
