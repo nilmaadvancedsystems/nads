@@ -177,8 +177,17 @@ export function DadosDaEmpresa({ rota }: { rota: string }) {
     : nr.simples?.optante ? 'Simples' + (nr.simples.desde ? ' desde ' + dataBr(nr.simples.desde) : '')
       : nr.simples?.optante === false ? 'Fora do Simples' + (nr.simples.exclusao ? ' (excluída em ' + dataBr(nr.simples.exclusao) + ')' : '') : '';
   const conferido = vm.conferidoNaReceita;
+  const d = vm.desativacao;
   return (
     <>
+      {/* a empresa desativada (02/12/2026): a faixa no alto, com quem e quando, e o Reativar (admin e diretor) */}
+      {d.inativa && (
+        <div className="alert alert-warn cad-inativa" role="status">
+          <Icone nome="alert" width={16} height={16} />
+          <span><b>Empresa desativada</b> em {dataBr(d.inativa.em.slice(0, 10))} por {d.inativa.por}{d.inativa.motivo ? ' · ' + d.inativa.motivo : ''}. Está fora das listas, das rotinas e dos robôs.</span>
+          {d.pode && <BotaoAcao className="btn btn-sm" onClick={() => { void d.reativar(); }}>Reativar</BotaoAcao>}
+        </div>
+      )}
       {/* a identificação com o que a Receita diz na mesma grade e o Consultar na Receita no topo (26/11/2026: "Coloca isso tudo
           dentro de identificacao"); o retrato é o do vigia do Entregas (toda semana) ou o gravado aqui (17/11/2026) */}
       <Identificacao vm={vm}
@@ -199,6 +208,10 @@ export function DadosDaEmpresa({ rota }: { rota: string }) {
                   <span className="cad-dado-linha"><span className={'badge ' + (ativa ? 'badge-ok' : 'badge-bad')}>{nr.situacao}</span>
                     {nr.situacaoDesde && <span className="cad-dado-nota">desde {dataBr(nr.situacaoDesde)}</span>}</span>
                   {!ativa && <span className="cad-dado-aviso">A empresa não está ativa na Receita.{nr.motivoSituacao ? ' ' + nr.motivoSituacao : ''}</span>}
+                  {/* o Desativar (02/12/2026: "um botão para desativar uma empresa que já foi baixada"): admin e diretor */}
+                  {!ativa && d.pode && !d.inativa && (
+                    <BotaoAcao className="btn btn-sm btn-danger cad-desativar" onClick={() => { void d.desativar(); }}><Icone nome="lixeira" />Desativar empresa</BotaoAcao>
+                  )}
                 </Dado>
                 <Dado rotulo="Simples / MEI" valor={simples} />
                 <Dado rotulo="Atividade principal" largo valor={nr.cnae ? nr.cnae.codigo + (nr.cnae.descricao ? ' · ' + nr.cnae.descricao : '') : ''} />

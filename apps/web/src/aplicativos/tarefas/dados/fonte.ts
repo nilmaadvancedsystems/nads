@@ -91,7 +91,7 @@ import { criarSaudeMemoria, type RepoSaude } from './saude';
 import { criarSaudeFirestore } from './saude.firestore';
 import { criarPainelRoboMemoria, type RepoPainelRobo } from './painelRobo';
 import { criarPainelRoboFirestore } from './painelRobo.firestore';
-import { balanceteNoEntregas, bytesDoCcmeiNoBanco, ccmeiNoBanco, clientesNoEntregas, conferenciaNoBanco, gravarLeituraDeContas, guardarCcmeiNoBanco, ouvirLeituraDeContas, portaCadastroFirestore, type CcmeiNoBanco } from './cadastro.firestore';
+import { ativarNoEntregas, balanceteNoEntregas, bytesDoCcmeiNoBanco, ccmeiNoBanco, clientesNoEntregas, conferenciaNoBanco, gravarLeituraDeContas, guardarCcmeiNoBanco, ouvirLeituraDeContas, portaCadastroFirestore, type CcmeiNoBanco } from './cadastro.firestore';
 import { criarRepoTarefasFirestore, extratorNoBanco, type RepoTarefasFirestore } from './tarefas.firestore';
 import { ligadoAoBanco } from '../../../comum/modoDesenvolvedor';
 import { definirEmpresasExtras } from '../../../comum/empresaDaRota';
@@ -120,11 +120,20 @@ export function repoDaTarefas(): tarefas.RepoTarefas {
     const r = demo.tarefasComDemo(noBanco ? criarRepoTarefasFirestore(empresas.EMPRESAS_COM_DP) : tarefas.criarRepoTarefasMemoria({ empresas: empresas.EMPRESAS_COM_DP }));
     // a lista do escritório com as empresas cadastradas pelo nads (Cadastro › Nova empresa)
     const listar = r.listarEmpresas.bind(r);
-    let cache: { base: readonly empresas.EmpresaDoEscritorio[]; novas: readonly empresas.EmpresaDoEscritorio[]; junto: readonly empresas.EmpresaDoEscritorio[] } | null = null;
+    // sem as empresas desativadas no Cadastro (02/12/2026: "um botão para desativar uma empresa que já foi baixada"): saem
+    // das listas e das rotinas; o Cadastro continua mostrando todas (lê a lista inteira)
+    let cache: { base: readonly empresas.EmpresaDoEscritorio[]; novas: readonly empresas.EmpresaDoEscritorio[]; ver: number; junto: readonly empresas.EmpresaDoEscritorio[] } | null = null;
     r.listarEmpresas = () => {
       const base = listar();
       const novas = empresasNovas();
-      if (!cache || cache.base !== base || cache.novas !== novas) cache = { base, novas, junto: novas.length ? [...base, ...novas] : base };
+      const cad = repoDoCadastro();
+      const ver = cad.versao();
+      if (!cache || cache.base !== base || cache.novas !== novas || cache.ver !== ver) {
+        const todas = novas.length ? [...base, ...novas] : base;
+        const porId = cad.todos().porId;
+        const ativas = todas.filter(e => !empresas.cadastro.empresaInativa(porId.get(formatos.slug(e.nome))));
+        cache = { base, novas, ver, junto: ativas.length === todas.length ? todas : ativas };
+      }
       return cache.junto;
     };
     definirEmpresasExtras(empresasNovas);
@@ -271,6 +280,11 @@ let dadosEntregas: Promise<Map<number, empresas.cadastro.DadosDaEmpresaNoEntrega
 export function dadosDaEmpresaNoEntregas(): Promise<Map<number, empresas.cadastro.DadosDaEmpresaNoEntregas>> {
   if (!dadosEntregas) dadosEntregas = clientesDoEntregas().then(docs => empresas.cadastro.dadosDaEmpresaNoEntregasPorCodigo(docs)).catch(() => new Map());
   return dadosEntregas;
+}
+
+/** Liga ou desliga a empresa no Entregas pelo código (o Desativar do Cadastro, 02/12/2026); nos exemplos, nada muda. */
+export function ativarEmpresaNoEntregas(codigo: number, ativo: boolean): Promise<number> {
+  return noBanco ? ativarNoEntregas(codigo, ativo) : Promise.resolve(0);
 }
 
 /** Os clientes do Entregas (só leitura), lidos uma vez por sessão e usados pelos bancos e pelo contato (falha = vazio). */
