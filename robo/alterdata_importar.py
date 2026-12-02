@@ -239,107 +239,53 @@ def com_tela(motivo, nome):
 
 
 def escolher_layout(imp, lay, tentativa):
-    """O layout pela lupa do campo (Vitor, 02/12/2026: "tem que clicar na lupa e dar duplo clique selecionando o excel"): a
-    lupa ao lado do campo Layout de importação abre a pesquisa; pesquisa o nome e o duplo clique na 1ª linha escolhe. (A
-    setinha da lista, de antes, abria uma lista em que o clique não escolhia nada.)"""
-    rl = lay.rectangle()
-    ri = imp.rectangle()
-    meio = (rl.top + rl.bottom) // 2
-    # a lupa: o TcxButton sem texto na altura do campo, logo à direita dele
-    lupas = []
-    for c in filhos(imp, 'TcxButton'):
-        try:
-            if (c.window_text() or '').strip():
-                continue
-            r = c.rectangle()
-            if abs((r.top + r.bottom) // 2 - meio) <= 14 and r.left >= rl.left:
-                lupas.append(c)
-        except Exception:
-            pass
-    lupas.sort(key=lambda c: abs(c.rectangle().left - rl.right))
-    print('DIAG: o campo Layout em ' + str((rl.left - ri.left, rl.top - ri.top, rl.width(), rl.height())) + '; lupas na altura dele '
-          + str([(c.rectangle().left - ri.left, c.rectangle().top - ri.top) for c in lupas[:3]]), flush=True)
-    if not lupas:
-        todas = [c for c in filhos(imp, 'TcxButton') if not (c.window_text() or '').strip()]
-        print('DIAG: as lupas da janela ' + str([(c.rectangle().left - ri.left, c.rectangle().top - ri.top) for c in todas]), flush=True)
-        return
-    antes = {w.handle for w in janelas()}
-    r = lupas[0].rectangle()
-    clique('lupa do layout' + (' (de novo)' if tentativa > 1 else ''))
-    mouse.click(coords=((r.left + r.right) // 2, (r.top + r.bottom) // 2))
-    pesq = esperar(lambda: [w for w in so_contabil(janelas()) if w.handle not in antes and w.class_name() not in ('TMessageForm', '#32770')], 8)
-    if not pesq:
-        print('DIAG: a pesquisa do layout não abriu (tentativa ' + str(tentativa) + ')', flush=True)
-        return
-    pesq = pesq[0]
-    time.sleep(.5)
-    try:
-        print('DIAG: a pesquisa do layout ' + pesq.class_name() + ' "' + (pesq.window_text() or '') + '": '
-              + ' | '.join(c.class_name() + '@' + str(c.rectangle().left - pesq.rectangle().left) + ',' + str(c.rectangle().top - pesq.rectangle().top)
-                           for c in filhos(pesq)[:20]), flush=True)
-    except Exception:
-        pass
+    """O layout pela lupa do campo (Vitor, 02/12/2026: "na lupa que dá pra selecionar"; o botão ao lado do campo é o lápis, que
+    abre o cadastro dos Leiautes): a lupa é o botão dentro do próprio campo e abre a lista com a pesquisa. A pesquisa filtra no
+    Enter; o duplo clique na linha escolhe ("seleciona dando double click")."""
     from pywinauto import keyboard
-    busca = filhos(pesq, 'TcxCustomInnerTextEdit')
+    rl = lay.rectangle()
+    pop = janelas('TcxPopupEditPopupWindow')
+    if not pop:
+        clique('lupa do layout' + (' (de novo)' if tentativa > 1 else ''))
+        mouse.click(coords=(rl.right - 12, (rl.top + rl.bottom) // 2))
+        pop = esperar(lambda: janelas('TcxPopupEditPopupWindow'), 5)
+    if not pop:
+        print('DIAG: a lista da lupa do layout não abriu (tentativa ' + str(tentativa) + ')', flush=True)
+        return
+    pop = pop[0]
+    time.sleep(.3)
+    busca = filhos(pop, 'TcxCustomInnerTextEdit')
+    grade = filhos(pop, 'TcxGridSite')
+    if not grade:
+        print('DIAG: a lista da lupa sem a grade', flush=True)
+        return
     if busca:
         rb = busca[0].rectangle()
-        clique('pesquisa do layout: Personalizada - Excel')
+        clique('pesquisa da lupa: Excel')
         mouse.click(coords=((rb.left + rb.right) // 2, (rb.top + rb.bottom) // 2))
-        time.sleep(.3)
+        time.sleep(.2)
         keyboard.send_keys('^a{DEL}', pause=0.02)
-        keyboard.send_keys('Personalizada - Excel', pause=0.02, with_spaces=True)
-        time.sleep(.3)
-        # a pesquisa do Alterdata (TAlterdataVCLEditSearchGrid) filtra no Enter
-        keyboard.send_keys('{ENTER}', pause=0.05)
-        time.sleep(1.5)
+        keyboard.send_keys('Excel' if tentativa == 1 else 'Personalizada', pause=0.02, with_spaces=True)
+        keyboard.send_keys('{ENTER}', pause=0.05)   # filtra no Enter
+        time.sleep(1)
         try:
-            print('DIAG: a pesquisa do layout ficou "' + (busca[0].window_text() or '') + '"', flush=True)
+            print('DIAG: a pesquisa da lupa ficou "' + (busca[0].window_text() or '') + '"', flush=True)
         except Exception:
             pass
-        if not pesq.is_visible():   # o Enter já escolheu
-            print('DIAG: o Enter da pesquisa escolheu e fechou', flush=True)
-            time.sleep(.6)
-            print('DIAG: layout na tela depois da tentativa ' + str(tentativa) + ' "' + (lay.window_text() or '') + '"', flush=True)
+        if not janelas('TcxPopupEditPopupWindow'):
+            print('DIAG: layout na tela depois do Enter "' + (lay.window_text() or '') + '"', flush=True)
             return
-    grade = sorted(filhos(pesq, 'TcxGridSite'), key=lambda c: c.rectangle().top)
-    if not grade:
-        print('DIAG: a pesquisa do layout sem a grade', flush=True)
-        return
     rg = grade[0].rectangle()
-    print('DIAG: a grade dos leiautes ' + str(rg.width()) + 'x' + str(rg.height()), flush=True)
-    # o duplo clique na linha escolhe (Vitor, 02/12/2026: "seleciona dando double click"). A altura da 1ª linha depende do
-    # cabeçalho da grade: desce até ela (filtrada, só sobra o Excel; a linha errada não passa da conferência do layout)
-    for y in (28, 42, 56):
-        clique('duplo clique em ' + LAYOUT + ' (' + str(y) + ' pontos abaixo do topo da grade)')
+    print('DIAG: a grade da lupa ' + str(rg.width()) + 'x' + str(rg.height()) + ' em ' + str(rg.left) + ',' + str(rg.top), flush=True)
+    # o duplo clique na 1ª linha (a altura dela depende do cabeçalho): desce até a lista fechar
+    for y in (12, 28, 44, 60):
+        clique('duplo clique na linha (' + str(y) + ' pontos abaixo do topo da grade)')
         mouse.double_click(coords=(rg.left + 150, rg.top + y))
-        time.sleep(1.2)
-        try:
-            if not pesq.is_visible():
-                break
-        except Exception:
+        time.sleep(.8)
+        if not janelas('TcxPopupEditPopupWindow'):
             break
-    try:
-        if pesq.is_visible():   # o duplo clique não fechou: o Selecionar
-            sel = [b for b, t in botoes(pesq) if t == 'Selecionar']
-            if sel:
-                clique('Selecionar')
-                sel[0].click_input()
-                time.sleep(1)
-    except Exception:
-        pass
-    for w in mensagens_abertas():   # "nenhum registro selecionado" e afins: lê e fecha
-        print('DIAG: mensagem na pesquisa do layout "' + texto_da_mensagem(w) + '"', flush=True)
-        apertar(w, ('OK', 'Ok', 'Fechar'))
-        time.sleep(.4)
-    try:
-        if pesq.is_visible():   # não escolheu: fecha a pesquisa (o campo fica como estava)
-            print('DIAG: a pesquisa do layout ficou aberta', flush=True)
-            if not apertar(pesq, ('Fechar', 'Cancelar', 'Sair')):
-                pesq.type_keys('{ESC}')
-            esperar(lambda: not pesq.is_visible(), 5)
-            time.sleep(1)
-    except Exception:
-        pass
+        if (lay.window_text() or '').strip() == LAYOUT:
+            break
     print('DIAG: layout na tela depois da tentativa ' + str(tentativa) + ' "' + (lay.window_text() or '') + '"', flush=True)
 
 
