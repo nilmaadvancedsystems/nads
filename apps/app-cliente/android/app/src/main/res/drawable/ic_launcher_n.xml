@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O N da Nilma (o mesmo do ícone do site, apps/web/index.html), no centro do ícone adaptável (108 dp; a parte que sempre
+     aparece é o círculo de 66 dp do meio). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="35.64" android:translateY="24" android:scaleX="0.051" android:scaleY="0.051">
+        <path android:fillColor="#B0262D" android:pathData="M2,40 C2,0 18,5 40,30 L490,482 C508,498 515,505 515,522 L515,640 C515,662 510,668 490,648 L165,322 C140,295 120,270 118,292 L118,738 C118,758 122,764 140,780 L218,858 C228,868 230,872 230,890 L230,1010 C230,1032 222,1030 200,1008 L12,818 C4,810 2,806 2,792 Z" />
+        <group android:rotation="180" android:pivotX="360" android:pivotY="588">
+            <path android:fillColor="#8C8C92" android:pathData="M2,40 C2,0 18,5 40,30 L490,482 C508,498 515,505 515,522 L515,640 C515,662 510,668 490,648 L165,322 C140,295 120,270 118,292 L118,738 C118,758 122,764 140,780 L218,858 C228,868 230,872 230,890 L230,1010 C230,1032 222,1030 200,1008 L12,818 C4,810 2,806 2,792 Z" />
+        </group>
+    </group>
+</vector>

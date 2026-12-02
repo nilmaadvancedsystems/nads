@@ -510,6 +510,10 @@
       ],
       "rewrites": [
         {
+          "source": "/.well-known/assetlinks.json",
+          "destination": "/app/assetlinks.json"
+        },
+        {
           "source": "**",
           "destination": "/index.html"
         }

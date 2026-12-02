@@ -45,7 +45,9 @@ function appDoCliente(): Plugin {
     ].join('\n    ') + '\n  </head>'),
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: JSON.stringify(MANIFESTO_DO_CLIENTE, null, 2) });
-      for (const nome of ['icone-180.png', 'icone-192.png', 'icone-512.png']) this.emitFile({ type: 'asset', fileName: 'app/' + nome, source: fs.readFileSync(path.join(PASTA_DO_APP, nome)) });
+      // o assetlinks.json (02/12/2026, o app Android da Área, apps/app-cliente): diz ao Android que o app é dono dos links da
+      // Área, e o link do WhatsApp abre o app sem perguntar. Servido em /.well-known/assetlinks.json (firebase.json, rewrites)
+      for (const nome of ['icone-180.png', 'icone-192.png', 'icone-512.png', 'assetlinks.json']) this.emitFile({ type: 'asset', fileName: 'app/' + nome, source: fs.readFileSync(path.join(PASTA_DO_APP, nome)) });
     },
   };
 }
@@ -94,8 +96,9 @@ function arquivosDoOcr(): Plugin {
 // telas da Tarefas que ele reaproveita (sem o OCR, que nenhuma tela dele usa).
 // A Central dos robôs (VITE_APLICATIVO=robos, 07/11/2026) também: src/rotasDosRobos.tsx, só a central e o login.
 // O app do Entregas para Android (VITE_APLICATIVO=app-entregas, 01/12/2026; apps/app-entregas): src/rotasDoAppEntregas.tsx, só a
-// rota no celular, as janelas da entrega e o login.
-const ROTAS_PROPRIAS: Record<string, string> = { cliente: 'src/rotasDoCliente.tsx', admin: 'src/rotasDoAdmin.tsx', robos: 'src/rotasDosRobos.tsx', 'app-entregas': 'src/rotasDoAppEntregas.tsx' };
+// rota no celular, as janelas da entrega e o login. O app da Área do Cliente (VITE_APLICATIVO=app-cliente, 02/12/2026;
+// apps/app-cliente): src/rotasDoAppCliente.tsx, a Área do Cliente com a camada do Android.
+const ROTAS_PROPRIAS: Record<string, string> = { cliente: 'src/rotasDoCliente.tsx', admin: 'src/rotasDoAdmin.tsx', robos: 'src/rotasDosRobos.tsx', 'app-entregas': 'src/rotasDoAppEntregas.tsx', 'app-cliente': 'src/rotasDoAppCliente.tsx' };
 const ROTAS_DO_SITE = ROTAS_PROPRIAS[process.env.VITE_APLICATIVO || ''] || '';
 function rotasProprias(): Plugin {
   return {
