@@ -38,7 +38,9 @@ const ROTEIROS = { balancete: path.join(__dirname, 'alterdata_balancete.py'), ra
   sciExcluir: path.join(__dirname, 'sci_excluir_lote.py') };
 // os roteiros que podem ainda não existir neste PC (o balancete do SCI, 27/11/2026: a sessão do robô ainda testa o caminho que o
 // Vitor ensinou): sem o arquivo, só aquele pedido dá erro; o módulo do Alterdata liga do mesmo jeito
-const ROTEIROS_OPCIONAIS = { sciBalancete: path.join(__dirname, 'sci_balancete.py') };
+const ROTEIROS_OPCIONAIS = { sciBalancete: path.join(__dirname, 'sci_balancete.py'),
+  // olhar a tela de longe (02/12/2026): só a foto e a árvore das janelas do Alterdata, sem clicar (alterdata_olhar.py)
+  olhar: path.join(__dirname, 'alterdata_olhar.py') };
 const ROTEIRO_ESTADO = path.join(__dirname, 'alterdata_estado.py');
 // a sessão do Windows do robô (19/11/2026, o acesso remoto no meio dos pedidos): a de agora, para explicar um erro
 const ROTEIRO_SESSAO = path.join(__dirname, 'alterdata_sessao.py');
@@ -114,7 +116,8 @@ let registrarDiag = () => {};
 function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}) {
   const roteiro = ROTEIROS[relatorio] || ROTEIROS_OPCIONAIS[relatorio];
   if (ROTEIROS_OPCIONAIS[relatorio] && !fs.existsSync(roteiro)) return Promise.resolve({ ok: false, erro: 'falta o roteiro ' + path.basename(roteiro) + ' neste PC (o robô ainda não aprendeu esse caminho)' });
-  const args = relatorio === 'sciLancamentos' || relatorio === 'sciBalancete' ? [String(a.codigo), a.competenciaSci]
+  const args = relatorio === 'olhar' ? [a.pasta]
+    : relatorio === 'sciLancamentos' || relatorio === 'sciBalancete' ? [String(a.codigo), a.competenciaSci]
     : relatorio === 'sciExcluir' ? [...(a.chave ? [String(a.codigo), '--chave', a.chave] : [String(a.codigo), a.lote]), ...(a.ano ? ['--ano', a.ano] : [])]
     : relatorio === 'razao' ? [String(a.codigo), a.inicio, a.fim, a.pasta, a.destino]
     : relatorio === 'importar' ? [String(a.codigo), a.lote, a.destino]
@@ -378,7 +381,7 @@ function iniciarAlterdata(db, log) {
       // o robô de um PC sem dono no robosDePc.json não pega nada (ALTERDATA_SO_DONO, alterdata-no-pc.js)
       if (process.env.ALTERDATA_SO_DONO === '1' && !DONO_UID) return null;
       // o SCI (27/11/2026) só existe no PC: o servidor nunca pega
-      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir'].includes(ped.data().tipo))))) return null;
+      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'olhar'].includes(ped.data().tipo))))) return null;
       let est = await verificar(true);
       // o login do robô no Contábil começou agora (ele abre o Contábil e digita na tela): nenhum pedido, nem o do SCI, roda junto
       // (02/12/2026, a fila dos dois sistemas). Espera o login terminar (até 6 min) e olha de novo; se ainda estiver entrando,
@@ -394,7 +397,8 @@ function iniciarAlterdata(db, log) {
       const doFiscal = ped.exists && ped.data().tipo === 'fiscal';
       // os lançamentos do SCI não usam o Alterdata: nem o estado do Contábil, nem a espera de assentar (o roteiro vê se o SCI
       // está aberto e diz no erro)
-      const doSci = ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir'].includes(ped.data().tipo);
+      // olhar a tela (02/12/2026) também não depende do Contábil pronto: é justamente para ver o que está na tela
+      const doSci = ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'olhar'].includes(ped.data().tipo);
       // o razão de uma conta usa o Contábil (o de sempre)
       if (!doSci && (doFiscal ? estadoFiscal !== 'ok' : est !== 'ok')) return null;   // fica para a máquina que estiver pronta
       // acabou de abrir: espera assentar e tenta de novo (o pedido continua pendente)

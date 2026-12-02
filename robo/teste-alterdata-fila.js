@@ -362,6 +362,23 @@ function novo(id, tipo, codigo, competencia) {
     assert.deepStrictEqual(f8.emOrdem(), []);
   }
 
+  // ── olhar a tela (02/12/2026): só a foto e a árvore; os dois sobem em pedaços e o pedido fica pronto
+  {
+    const f9 = criarFilaAlterdata({ banco, limiteMs: 5000, pastaDoPedido: id => path.join(BASE, 'olhar', id),
+      rodar: async (rel, a9) => {
+        assert.strictEqual(rel, 'olhar');
+        const foto = path.join(a9.pasta, 'tela.png'), arvore = path.join(a9.pasta, 'tela.txt');
+        fs.writeFileSync(foto, 'png'); fs.writeFileSync(arvore, 'TfrmPrincipal | "Contábil"');
+        return { ok: true, foto, arvore };
+      } });
+    pedidos.set('ol1', { status: 'pendente', tipo: 'olhar', criadoEm: new Date().toISOString() });
+    f9.chegou('ol1');
+    await espera(5); await f9.ocioso();
+    assert.strictEqual(st('ol1'), 'pronto', JSON.stringify(pedidos.get('ol1')));
+    assert.strictEqual(partes.get('ol1').arvore.toString(), 'TfrmPrincipal | "Contábil"');
+    assert.strictEqual(partes.get('ol1').foto.toString(), 'png');
+  }
+
   fs.rmSync(BASE, { recursive: true, force: true });
   console.log('ok: ' + pedidos.size + ' pedidos, ' + chamadas.length + ' roteiros, no máximo ' + maximo + ' ao mesmo tempo; o travado virou erro e a fila seguiu; duas máquinas: ' + porMaquina.s.length / 2 + ' no servidor + ' + porMaquina.p.length / 2 + ' no PC, nenhum repetido');
 })().catch(err => { console.error('FALHOU:', err.message); process.exit(1); });

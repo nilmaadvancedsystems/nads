@@ -321,6 +321,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (tipo === 'fiscal' || tipo === 'razaoConta' || tipo === 'balanceteDinamico' || tipo === 'balancetePeriodo') return fiscal(id, p, codigo);
     if (tipo === 'sciLancamentos' || tipo === 'sciBalancete') return lancamentosDoSci(id, p, codigo, tipo);
     if (tipo === 'sciExcluir') return excluirNoSci(id, p, codigo);
+    if (tipo === 'olhar') return olhar(id, p);
     if (tipo !== 'balancete' && tipo !== 'mensal') { await banco.atualizar(id, { status: 'erro', erro: 'tipo de relatório desconhecido: ' + tipo, fimEm: agora() }); return; }
     if (!Number.isInteger(codigo) || codigo <= 0) { await banco.atualizar(id, { status: 'erro', erro: 'código da empresa inválido', fimEm: agora() }); return; }
     if (!competenciaValida(p.competencia)) { await banco.atualizar(id, { status: 'erro', erro: 'competência inválida', fimEm: agora() }); return; }
@@ -716,6 +717,34 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     await banco.atualizar(id, { status: 'pronto', erro: '', resultado: String(r.mensagem || '').slice(0, 300), andamento: andamentoFim('pronto'), fimEm: agora() });
     if (painel) painel.atividade('alterdata', 'Excluiu no SCI ' + codigo + ': ' + alvo, p.criadoPor ? 'pedido de ' + p.criadoPor : '');
     log('SCI: fim da exclusão', id, chave || lote);
+  }
+
+  /**
+   * Olhar a tela (02/12/2026, Vitor ensinando a rotina contábil: "ja ta na tela aberta, pode olhar"): o roteiro só tira a foto
+   * da tela e a árvore das janelas do Alterdata (alterdata_olhar.py), sem clicar. Os dois arquivos sobem em pedaços
+   * (partes/foto-nnn e partes/arvore-nnn) e o resumo vai em arquivos.{foto, arvore}. Passa pela fila como os outros: nunca no
+   * meio de um roteiro.
+   */
+  async function olhar(id, p) {
+    const fim = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
+    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'olhando a tela', clique: '', em: agora() } });
+    log('Alterdata: olhar a tela', id);
+    const pasta = pastaVazia(pastaDoPedido(id));
+    const r = await comPrazo('olhar', { pasta }, () => {}, () => {}, id);
+    const arquivos = {};
+    for (const [rel, arq] of [['foto', r.foto], ['arvore', r.arvore]]) {
+      if (!arq || !fs.existsSync(arq)) continue;
+      const buf = fs.readFileSync(arq);
+      const g = await banco.gravarArquivo(id, rel, buf, path.basename(arq), 'olhar');
+      arquivos[rel] = { status: 'pronto', nome: path.basename(arq), tamanho: buf.length, partes: g.partes, erro: '' };
+    }
+    if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
+    if (!r.ok || !arquivos.arvore) {
+      await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'a árvore da tela não saiu').slice(0, 500), arquivos, andamento: fim('erro'), fimEm: agora() });
+      return;
+    }
+    await banco.atualizar(id, { status: 'pronto', erro: '', semFoto: String(r.semFoto || ''), arquivos, andamento: fim('pronto'), fimEm: agora() });
+    log('Alterdata: olhei a tela', id, Object.keys(arquivos).join('+'));
   }
 
   return {
