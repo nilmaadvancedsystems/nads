@@ -261,11 +261,13 @@ def escolher_layout(imp, lay, tentativa):
         return
     if busca:
         rb = busca[0].rectangle()
-        clique('pesquisa da lupa: Excel')
+        clique('pesquisa da lupa: Personalizada - Excel')
         mouse.click(coords=((rb.left + rb.right) // 2, (rb.top + rb.bottom) // 2))
         time.sleep(.2)
-        keyboard.send_keys('^a{DEL}', pause=0.02)
-        keyboard.send_keys('Excel' if tentativa == 1 else 'Personalizada', pause=0.02, with_spaces=True)
+        # limpa pelo Backspace (o Ctrl+A não seleciona nessa caixa: a 2ª pesquisa virava "ExcelPersonalizada") e pesquisa o nome
+        # sem o acento ("Excel" só trazia o "excel teste" na frente)
+        keyboard.send_keys('{END}' + '{BACKSPACE 40}', pause=0.01)
+        keyboard.send_keys('Personalizada - Excel', pause=0.02, with_spaces=True)
         keyboard.send_keys('{ENTER}', pause=0.05)   # filtra no Enter
         time.sleep(1)
         try:
