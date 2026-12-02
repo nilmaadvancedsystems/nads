@@ -149,7 +149,7 @@ def limpar():
         apertar(w, ('Não', 'Nao', 'No', 'Cancelar') + (() if ENSAIO else ('OK',)))
     for w in [x for x in janelas() if x.class_name() in ('TfrmImportacaoLotes', CLASSE)]:
         if apertar(w, ('Fechar', 'Cancelar')):
-            time.sleep(.8)
+            time.sleep(.5)
         try:
             if w.is_visible():   # o clique não pegou (outra janela na frente): fecha pela mensagem de fechar
                 w.close()
@@ -269,7 +269,7 @@ def escolher_layout(imp, lay, tentativa):
         keyboard.send_keys('{END}' + '{BACKSPACE 40}', pause=0.01)
         keyboard.send_keys('Personalizada - Excel', pause=0.02, with_spaces=True)
         keyboard.send_keys('{ENTER}', pause=0.05)   # filtra no Enter
-        time.sleep(1)
+        time.sleep(.6)
         try:
             print('DIAG: a pesquisa da lupa ficou "' + (busca[0].window_text() or '') + '"', flush=True)
         except Exception:
@@ -279,14 +279,13 @@ def escolher_layout(imp, lay, tentativa):
             return
     rg = grade[0].rectangle()
     print('DIAG: a grade da lupa ' + str(rg.width()) + 'x' + str(rg.height()) + ' em ' + str(rg.left) + ',' + str(rg.top), flush=True)
-    # o duplo clique na 1ª linha (a altura dela depende do cabeçalho): desce até a lista fechar
-    for y in (12, 28, 44, 60):
+    # o duplo clique na 1ª linha (a altura dela depende do cabeçalho): começa onde ela costuma estar e tenta as outras alturas
+    for y in (28, 44, 12, 60):
         clique('duplo clique na linha (' + str(y) + ' pontos abaixo do topo da grade)')
         mouse.double_click(coords=(rg.left + 150, rg.top + y))
-        time.sleep(.8)
-        if not janelas('TcxPopupEditPopupWindow'):
-            break
-        if (lay.window_text() or '').strip() == LAYOUT:
+        time.sleep(.6)
+        if not janelas('TcxPopupEditPopupWindow') or (lay.window_text() or '').strip() == LAYOUT:
+            print('DIAG: o duplo clique pegou a ' + str(y) + ' pontos do topo da grade', flush=True)
             break
     print('DIAG: layout na tela depois da tentativa ' + str(tentativa) + ' "' + (lay.window_text() or '') + '"', flush=True)
 
@@ -339,11 +338,11 @@ try:
     principal.set_focus()
     if not principal.is_maximized():
         principal.maximize()
-    time.sleep(.5)
+    time.sleep(.3)
     import win32gui
     if win32gui.GetForegroundWindow() != principal.handle:
         principal.set_focus()
-        time.sleep(.5)
+        time.sleep(.3)
     if win32gui.GetForegroundWindow() != principal.handle:
         fim(ok=False, erro='o Contábil não veio para a frente (outra janela por cima); não cliquei em nada')
 
@@ -382,10 +381,10 @@ try:
             falhar('não achei o Avançar')
         clique('Avançar')
         av[0].click_input()
-        time.sleep(1)
+        time.sleep(.6)
     if not esperar(lambda: filhos(imp, 'TcxLabel', 'Descrição do lote'), 10):
         falhar('a tela com a empresa, o lote e a planilha não apareceu')
-    time.sleep(.5)
+    time.sleep(.3)
 
     # ── a empresa (o campo pequeno de cima; o nome aparece ao lado)
     passo('empresa ' + CODIGO)
@@ -396,7 +395,7 @@ try:
     clique('campo Empresa: ' + str(int(CODIGO)))
     digitar(emp, str(int(CODIGO)))
     emp.type_keys('{TAB}', pause=0.05)
-    time.sleep(1.2)
+    time.sleep(.8)
     for w in mensagens_abertas():
         falhar('o Alterdata mostrou uma mensagem ao escolher a empresa ' + CODIGO + ': ' + texto_da_mensagem(w))
     ret = emp.rectangle()
@@ -416,7 +415,7 @@ try:
     if existente:
         clique('Importar em Lote já existente')
         existente[0].click_input()
-        time.sleep(.6)
+        time.sleep(.4)
         # a lupa do lote: o TcxButton sem texto mais perto de onde o Vitor clicou (239,147 na janela)
         ri = imp.rectangle()
         alvo = (ri.left + 239, ri.top + 147)
