@@ -213,14 +213,15 @@ async function lerPagamentos(page, ini, fim) {
  */
 async function puxarPagamentos({ cnpj, ini, fim }, passo = () => {}, log = () => {}) {
   if (digitos(cnpj).length !== 14) return { ok: false, erro: 'CNPJ inválido: ' + cnpj };
-  let page, browser;
-  try { ({ page, browser } = await ligarNoChrome(log)); } catch (err) { return { ok: false, erro: 'o Chrome do robô não abriu: ' + err.message }; }
+  let page;
+  try { ({ page } = await ligarNoChrome(log)); } catch (err) { return { ok: false, erro: 'o Chrome do robô não abriu: ' + err.message }; }
   try {
     const l = await garantirLogin(page, passo);
     if (l === 'captcha') {
-      // fecha o Chrome do robô: na próxima vez ele abre de novo com a cópia do perfil (os cookies novos)
-      try { await browser.close(); } catch (_) { /* segue */ }
-      return { ok: false, erro: 'o gov.br pediu a verificação "não sou um robô" (o robô não resolve). Fechei o Chrome do robô: peça de novo, ele abre com a cópia do seu perfil do Chrome' };
+      // a janela do Chrome do robô fica aberta na verificação (03/12/2026: o gov.br pede o "não sou um robô" no Chrome do robô
+      // mesmo com a cópia do perfil): o Vitor resolve uma vez nela, e os pedidos seguintes usam a mesma sessão
+      try { await page.bringToFront(); } catch (_) { /* segue */ }
+      return { ok: false, captcha: true, erro: 'o gov.br pediu a verificação "não sou um robô" (o robô não resolve). Resolva uma vez na janela do Chrome do robô no PC (ela ficou aberta) e peça de novo: a sessão vale para os próximos pedidos' };
     }
     if (l === 'login') return { ok: false, erro: 'não consegui entrar no gov.br com o certificado (o Chrome não escolheu o certificado da Nilma?)' };
     await representar(page, cnpj, passo);
