@@ -11,9 +11,9 @@
 // que entra vai para o mês da data; o "Puxar do SIEG" puxa cada mês; a planilha sai com todos.
 import { formatos, lcdpr, type tarefas } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { PedidoSieg } from '../../../dados/sieg';
-import { useSieg } from '../../../dados/repo';
+import { useLcdpr, useSieg } from '../../../dados/repo';
 import { useRegrasDoLcdpr } from './useRegrasDoLcdpr';
 import { contasLembradas, lembrarContasDe, lerSessao, mesDoLancamento, mudarCadaMes, mudarMes, mudarTela, trocarLancamentos, useSessaoDoLcdpr } from './useSessaoDoLcdpr';
 
@@ -23,11 +23,43 @@ export interface Desfazivel { titulo: string; voltar: () => void }
 const ROTULO_DA_REGRA: Record<lcdpr.OrigemDaRegra, { rotulo: string; classe: string } | null> = {
   'NCM': { rotulo: 'NCM', classe: 'badge badge-ok' },
   'Padrão CT-e': { rotulo: 'padrão CT-e', classe: 'badge badge-neutral' },
+  // a conta em que o fornecedor caiu no LCDPR do Alterdata (03/12/2026)
+  'Fornecedor': { rotulo: 'Alterdata', classe: 'badge badge-ok' },
   'Manual': { rotulo: 'manual', classe: 'badge badge-neutral' },
   'Nenhuma': null,
 };
 
 const SITUACAO: Record<lcdpr.SituacaoDoMes, string> = { vazio: 'parada', revisar: 'parada', pronto: 'andamento', baixado: 'concluida' };
+
+/** como cada resultado da conferência com o Alterdata aparece */
+const RESULTADO: Record<lcdpr.ResultadoDaConferencia, { rotulo: string; classe: string }> = {
+  igual: { rotulo: 'Igual', classe: 'badge badge-ok' },
+  conta: { rotulo: 'Outra conta', classe: 'badge badge-warn' },
+  valor: { rotulo: 'Outro valor', classe: 'badge badge-bad' },
+  soNads: { rotulo: 'Só no nads', classe: 'badge badge-neutral' },
+  soAlterdata: { rotulo: 'Só no Alterdata', classe: 'badge badge-neutral' },
+};
+/** quantas linhas da conferência a tela desenha (um ano inteiro tem mais de mil) */
+const LINHAS_DA_CONFERENCIA = 300;
+
+/** As linhas da conferência para a tabela (as primeiras 300) e quantas ficaram de fora. */
+function linhasDaConferencia(itens: readonly lcdpr.ItemDaConferencia[]) {
+  const ordem = (i: lcdpr.ItemDaConferencia) => (i.nads?.data || i.alterdata?.data || '');
+  const ordenados = [...itens].sort((a, b) => ordem(a).localeCompare(ordem(b)));
+  return {
+    linhas: ordenados.slice(0, LINHAS_DA_CONFERENCIA).map((i, k) => ({
+      chave: (i.nads ? 'n' + i.nads.id : 'a') + '-' + k,
+      ...RESULTADO[i.resultado],
+      idNads: i.nads?.id ?? null,
+      data: lcdpr.dataBr(ordem(i)),
+      quem: i.nads?.fornecedor || i.alterdata?.historico || '',
+      documento: i.nads?.documento || i.alterdata?.documento || '',
+      noNads: i.nads ? (i.nads.contaDeved || 'sem conta') + ' · ' + formatos.brl(Number(i.nads.valor) || 0) : '',
+      noAlterdata: i.alterdata ? i.alterdata.conta + (i.alterdata.contaNome ? ' ' + i.alterdata.contaNome : '') + ' · ' + formatos.brl(i.alterdata.valor) : '',
+    })),
+    foraDaTela: Math.max(0, ordenados.length - LINHAS_DA_CONFERENCIA),
+  };
+}
 
 const dataHora = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
 const espera = () => new Promise(r => setTimeout(r, 0));
@@ -38,6 +70,18 @@ export function useLancamentosLcdpr() {
   const r = useRegrasDoLcdpr();
   const s = useSessaoDoLcdpr();
   const sieg = useSieg();
+  const repoLcdpr = useLcdpr();
+  // o LCDPR transmitido, que o robô tira do backup do Alterdata (03/12/2026: "puxa do backup os lancamentos de anos
+  // anteriores"; "verifique o lcdpr que foi transmitido e resolva os problemas de leitura errada"): a conferência dos meses
+  // abertos e a conta de cada fornecedor. A planilha do movimento (Configuração) só completa os fornecedores que o backup não tem.
+  const doAlterdata = s.empresa != null ? repoLcdpr.alterdata(s.empresa) : { carregado: true, anos: [], erro: '' };
+  const planilha = s.empresa != null ? repoLcdpr.cadastros(s.empresa).cadastros : lcdpr.cadastrosVazios();
+  const anos = doAlterdata.anos;
+  const aprendidos = useMemo(() => {
+    const doBackup = lcdpr.fornecedoresDoAlterdata(anos);
+    const tem = new Set(doBackup.map(f => f.cnpj));
+    return { fornecedores: [...doBackup, ...planilha.fornecedores.filter(f => !tem.has(f.cnpj))], historicos: planilha.historicos };
+  }, [anos, planilha]);
   const { modal, toast, aviso } = useRetorno();
   const [lendo, setLendo] = useState('');
   const [aberto, setAberto] = useState<number | 'novo' | null>(null);
@@ -91,6 +135,17 @@ export function useLancamentosLcdpr() {
     if (antes.length > 1) setDesfazer({ titulo: antes.length + ' lançamento(s) com a conta ' + lcdpr.rotuloDaConta(contas, conta), voltar: () => trocarLancamentos(antes, falhou) });
   };
 
+  /** os lançamentos dos meses abertos que estão numa conta diferente da que o fornecedor teve nos anos anteriores (ou em REVISAR) */
+  const comAnosAnteriores = lcdpr.comContaDosAnosAnteriores(lancs, aprendidos, r.config.categorias);
+  const paraCorrigir = comAnosAnteriores === lancs ? 0 : comAnosAnteriores.filter((l, i) => l !== lancs[i]).length;
+
+  // a conferência dos meses abertos com o que foi para o LCDPR no Alterdata
+  const [verTudoDoAlterdata, setVerTudoDoAlterdata] = useState(false);
+  const meses = s.meses;
+  const conferencia = useMemo(() => lcdpr.conferirComOAlterdata(lancs, meses.flatMap(m => lcdpr.doMesNoAlterdata(anos, m))), [lancs, anos, meses]);
+  const doAlterdataNoPeriodo = conferencia.itens.filter(i => i.alterdata).length;
+  const maisNovo = [...anos].sort((a, b) => b.geradoEm.localeCompare(a.geradoEm))[0];
+
   /** depois de classificar à mão: oferece a regra do NCM (que vale já para o que está em REVISAR e para as próximas) */
   const talvezVirarRegra = async (l: lcdpr.Lancamento) => {
     const sug = lcdpr.regraSugerida(l, lerSessao().lancamentos, r.atual());
@@ -118,7 +173,8 @@ export function useLancamentosLcdpr() {
       mudarMes(mes, m => {
         // os ids são os do mês (o que veio do arquivo é renumerado depois dos guardados)
         let proximo = lcdpr.proximoIdDoMes(m.lancamentos, mes);
-        const novos = lcdpr.comContaDosFornecedores(doMes, contasLembradas()).map(l => ({ ...l, id: proximo++ }));
+        const comAConta = lcdpr.comContaDosAnosAnteriores(doMes, aprendidos, r.atual().categorias);
+        const novos = lcdpr.comContaDosFornecedores(comAConta, contasLembradas()).map(l => ({ ...l, id: proximo++ }));
         const j = lcdpr.juntarNoMes(m.lancamentos, novos);
         entraram += j.entraram.length;
         repetidos += j.repetidos;
@@ -234,6 +290,35 @@ export function useLancamentosLcdpr() {
           aviso({ tom: 'erro', titulo: 'Não pediu ao robô (' + formatos.mesCurto(mes) + ')', texto: e instanceof Error ? e.message : String(e) });
         }
       }
+    },
+
+    /** a conta de cada fornecedor no Alterdata: quantos fornecedores têm conta certa e quantos lançamentos abertos estão fora dela */
+    anosAnteriores: { fornecedores: aprendidos.fornecedores.length, corrigir: paraCorrigir },
+
+    /** o LCDPR que foi para o Alterdata nos meses abertos (do backup), conferido com o do nads */
+    alterdata: {
+      carregado: doAlterdata.carregado,
+      erro: doAlterdata.erro,
+      /** o robô já trouxe algum ano */
+      tem: anos.length > 0,
+      anos: anos.map(a => a.ano),
+      /** de quando é o backup lido */
+      lidoEm: maisNovo ? dataHora(maisNovo.geradoEm) : '',
+      noPeriodo: doAlterdataNoPeriodo,
+      contagem: conferencia.contagem,
+      verTudo: verTudoDoAlterdata,
+      alternarVerTudo: () => setVerTudoDoAlterdata(v => !v),
+      ...linhasDaConferencia(conferencia.itens.filter(i => verTudoDoAlterdata || i.resultado !== 'igual')),
+    },
+    /** passa os lançamentos abertos para a conta dos anos anteriores (o feito ou escolhido à mão fica), com o Desfazer */
+    usarContaDosAnosAnteriores() {
+      const atuais = lerSessao().lancamentos;
+      const novos = lcdpr.comContaDosAnosAnteriores(atuais, aprendidos, r.atual().categorias);
+      const antes = atuais.filter((l, i) => l !== novos[i]);
+      if (!antes.length) { toast('Tudo já está na conta do Alterdata.'); return; }
+      const depois = novos.filter((l, i) => l !== atuais[i]);
+      trocarLancamentos(depois, falhou);
+      setDesfazer({ titulo: depois.length + ' lançamento(s) na conta do Alterdata', voltar: () => trocarLancamentos(antes, falhou) });
     },
 
     /** lê os relatórios escolhidos (um de cada vez, dizendo em qual está) */

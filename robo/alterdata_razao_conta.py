@@ -1449,12 +1449,29 @@ def abrir_linha_que_bate(h, bate, oque, maximo=12):
     """Duplo clique linha a linha (a grade não se lê): a tela do lançamento que bate com o pedido fica aberta; as outras fecham sem
     gravar. Acabaram as linhas (o duplo clique não abre nada) ou passou do máximo: None."""
     time.sleep(1.2)
+    # um lançamento que ficou aberto de antes e não é o pedido (03/12/2026: depois de exportar o Caixa da 237, 12 MB, a janela abriu
+    # depois do prazo e ficou na frente; os duplos cliques seguintes caíam atrás dela): fecha sem gravar antes de começar
+    for x0 in topo_do_fiscal():
+        try:
+            if win32gui.IsWindowVisible(x0) and win32gui.GetClassName(x0).startswith('TfrmEdicaoLanc'):
+                if bate(x0):
+                    passo(oque + ': já estava aberto')
+                    return x0
+                diag('um lançamento de antes estava aberto (' + json.dumps(_lido(x0), ensure_ascii=False) + '): fecho sem gravar')
+                fechar_sem_gravar(x0)
+                time.sleep(.6)
+        except Exception:
+            pass
     for n in range(1, maximo + 1):
         antes = set(topo_do_fiscal())
         x, y = linha_da_grade(h, n)
         clique('linha ' + str(n) + ' da grade')
         mouse.double_click(coords=(x, y))
         f = janela_nova(antes, 8)
+        if not f and contabil_ocupado():
+            # o Contábil lento (depois de uma exportação grande): espera ele voltar e a janela aparecer
+            esperar_contabil_livre('abrir o lançamento', 60)
+            f = janela_nova(antes, 6)
         if not f:
             avisos = [texto_da_mensagem(m) for m in mensagens()]
             for m in mensagens():

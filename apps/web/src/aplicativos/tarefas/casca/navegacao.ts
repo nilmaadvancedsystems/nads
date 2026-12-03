@@ -4,7 +4,7 @@
 // o executor das etapas é /tarefas/executar/<empresa>/<competência>.
 // O Cadastro é a lista de empresas (/tarefas/cadastro/empresas); a empresa abre numa janela por cima da lista,
 // com as abas dela: /tarefas/cadastro/empresas/<empresa>/<aba>.
-import { carteira, tarefas as t, usuarios, type uso } from '@nads/core';
+import { carteira, lcdpr, tarefas as t, usuarios, type uso } from '@nads/core';
 import type { NomeIcone } from '@nads/ui';
 import { PAGINAS_NO_MENU } from '../../admin/casca/navegacao';
 import type { Operador } from './operador';
@@ -28,7 +28,7 @@ export const RELATORIOS_DO_FISCAL: readonly string[] = ['cartas', 'papel-etiquet
 /** /tarefas/relatorios/<página> (o módulo de 02/12/2026) -> a página do Fiscal */
 export const RELATORIOS_PARA_O_FISCAL: Record<string, string> = { cartas: 'cartas', etiquetas: 'papel-etiquetas', protocolo: 'papel-protocolo', extratos: 'papel-extratos', reinf: 'papel-reinf' };
 
-export type IdAplicacao = 'inicio' | 'minhas-empresas' | 'lancatudo' | 'alterdata' | 'shadersci' | 'controle-contabil' | 'contabil' | 'cadastro' | 'fiscal' | 'dp' | 'senhas' | 'drive' | 'contato' | 'mandei' | 'financeiro' | 'entregas' | 'area-cliente' | 'ferramentas' | 'arquivo-fisico' | 'carteira' | 'administrativo' | 'insights' | 'desenvolvedor';
+export type IdAplicacao = 'inicio' | 'minhas-empresas' | 'lancatudo' | 'alterdata' | 'lcdpr' | 'shadersci' | 'controle-contabil' | 'contabil' | 'cadastro' | 'fiscal' | 'dp' | 'senhas' | 'drive' | 'contato' | 'mandei' | 'financeiro' | 'entregas' | 'area-cliente' | 'ferramentas' | 'arquivo-fisico' | 'carteira' | 'administrativo' | 'insights' | 'desenvolvedor';
 
 export interface Pagina {
   id: string; rotulo: string; icone: NomeIcone; titulo: string; /** a logo da marca no lugar do ícone (fgts na lateral; as outras nas abas do Fiscal) */ marca?: 'fgts' | 'simples' | 'receita' | 'sped' | 'sieg';
@@ -44,6 +44,22 @@ export interface Aplicacao {
   /** o grupo na gaveta ☰ (14/10/2026: "melhore, atualize ícones") e a logo da marca no lugar do ícone (o Drive, o Gmail) */
   grupo: 'Rotinas' | 'Comunicação' | 'Escritório'; marca?: 'drive' | 'gmail' | 'minimum';
 }
+
+/**
+ * O Importador LCDPR (o que era o lcdpr.html do Entregas), só nas empresas com ele (16/10/2026: "coloque o lcdpr como
+ * parte da empresa 62 de carlos lucas apenas"; a lista é lcdpr.EMPRESAS_COM_LCDPR, no core). Depois, no mesmo dia ("ele só
+ * precisa do lcdpr"), ele virou a rotina do Contábil dessas empresas: a etapa LCDPR do executor, com estas telas nas abas
+ * de cima (executor/etapas/lcdpr). O endereço antigo da página da empresa (…/empresa/<código>/lcdpr/<página>) volta
+ * para a página da empresa, que abre o executor.
+ */
+export const PAGINAS_DO_LCDPR: readonly Pagina[] = [
+  { id: 'lancamentos', rotulo: 'Lançamentos', icone: 'dinheiro', titulo: 'Importar e conferir' },
+  { id: 'categorias', rotulo: 'Categorias', icone: 'grade', titulo: 'Categorias' },
+  { id: 'regras', rotulo: 'Regras de NCM', icone: 'hash', titulo: 'Regras de NCM' },
+  { id: 'plano', rotulo: 'Plano de contas', icone: 'list', titulo: 'Plano de contas' },
+  { id: 'tabelas', rotulo: 'Tabelas de apoio', icone: 'fileText', titulo: 'Tabelas de apoio' },
+  { id: 'configuracao', rotulo: 'Configuração', icone: 'settings', titulo: 'Configuração geral' },
+];
 
 export const APLICACOES: readonly Aplicacao[] = [
   // o Início (27/10/2026): os avisos do escritório e a última empresa em que a pessoa mexeu, com o progresso dela. Uma tela
@@ -74,6 +90,9 @@ export const APLICACOES: readonly Aplicacao[] = [
   ] },
   // o Alterdata (02/12/2026: "coloca a tela como um módulo próprio"): o balancete e o razão lidos do backup, escolhendo a empresa
   // e o mês; o Contábil e o admin, só no modo desenvolvedor. Uma tela só, sem a barra lateral
+  // o LCDPR como módulo (03/12/2026: "deixa apenas para gustavo.s um modulo do lcdpr", depois que a 62 saiu do Contábil): as
+  // mesmas telas da etapa LCDPR, com a lateral; a empresa e os meses no topo. Só quem está em lcdpr.QUEM_VE_O_MODULO_LCDPR
+  { id: 'lcdpr', nome: 'LCDPR', icone: 'dinheiro', grupo: 'Rotinas', pronta: true, paginas: [...PAGINAS_DO_LCDPR] },
   { id: 'alterdata', nome: 'Alterdata', icone: 'fileDown', grupo: 'Rotinas', pronta: true, paginas: [
     { id: 'balancete', rotulo: 'Balancete e Razão', icone: 'fileDown', titulo: 'Balancete e Razão' },
   ] },
@@ -350,6 +369,8 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     (a.id !== 'contabil' || op.admin || op.departamento === 'contabil') &&
     (a.id !== 'lancatudo' || ((op.admin || op.departamento === 'contabil') && novidadeLigada('lancatudo'))) &&
     // o Alterdata (o balancete e o razão do backup, em teste): o Contábil e o admin, só com o modo desenvolvedor ligado
+    // o LCDPR (03/12/2026): só o Gustavo.S (lcdpr.veOModuloLcdpr), nem o admin
+    (a.id !== 'lcdpr' || lcdpr.veOModuloLcdpr(op.nome)) &&
     (a.id !== 'alterdata' || ((op.admin || op.departamento === 'contabil') && modoDesenvolvedor())) &&
     // o minimum na versão final para os diretores (27/11/2026: "Publica o minimum na final apenas para diretores, pode publicar
     // direto, irei precisar gravar algumas coisas no banco"); para o resto do Contábil, só no modo desenvolvedor
@@ -559,18 +580,3 @@ export const caminhoDoCadastro = (rotaEmpresa: string | null, aba = 'empresa') =
   BASE + '/cadastro/empresas' + (rotaEmpresa ? '/' + rotaEmpresa + '/' + aba : '');
 export const caminhoDoExecutor = (rotaEmpresa: string, competencia: string) => BASE + '/executar/' + rotaEmpresa + '/' + competencia;
 
-/**
- * O Importador LCDPR (o que era o lcdpr.html do Entregas), só nas empresas com ele (16/10/2026: "coloque o lcdpr como
- * parte da empresa 62 de carlos lucas apenas"; a lista é lcdpr.EMPRESAS_COM_LCDPR, no core). Depois, no mesmo dia ("ele só
- * precisa do lcdpr"), ele virou a rotina do Contábil dessas empresas: a etapa LCDPR do executor, com estas telas nas abas
- * de cima (executor/etapas/lcdpr). O endereço antigo da página da empresa (…/empresa/<código>/lcdpr/<página>) volta
- * para a página da empresa, que abre o executor.
- */
-export const PAGINAS_DO_LCDPR: readonly Pagina[] = [
-  { id: 'lancamentos', rotulo: 'Lançamentos', icone: 'dinheiro', titulo: 'Importar e conferir' },
-  { id: 'categorias', rotulo: 'Categorias', icone: 'grade', titulo: 'Categorias' },
-  { id: 'regras', rotulo: 'Regras de NCM', icone: 'hash', titulo: 'Regras de NCM' },
-  { id: 'plano', rotulo: 'Plano de contas', icone: 'list', titulo: 'Plano de contas' },
-  { id: 'tabelas', rotulo: 'Tabelas de apoio', icone: 'fileText', titulo: 'Tabelas de apoio' },
-  { id: 'configuracao', rotulo: 'Configuração', icone: 'settings', titulo: 'Configuração geral' },
-];

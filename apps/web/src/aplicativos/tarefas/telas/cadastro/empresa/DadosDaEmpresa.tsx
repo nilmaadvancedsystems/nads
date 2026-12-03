@@ -10,6 +10,7 @@
 import { empresas } from '@nads/core';
 import { BotaoAcao, BotaoIcone, ConfigLinha, ConfigSecao, Icone, Interruptor, LogoSci, MenuSuspenso, SeletorMes, useCarregando } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { JanelaDaReceita } from './JanelaDaReceita';
 import { useCcmeiDaEmpresa, useDadosDaEmpresa } from './useDadosDaEmpresa';
 
@@ -232,7 +233,9 @@ export function DadosDaEmpresa({ rota }: { rota: string }) {
         ))}
       </ConfigSecao>
 
-      {vm.consulta.aberta && <JanelaDaReceita consulta={vm.consulta} />}
+      {/* na raiz da página (04/12/2026: "ta comendo o canto"): dentro da tela, o cabeçalho e a lateral do Cadastro
+          passavam por cima da janela e cortavam o canto; fora dela, a janela fica por cima de tudo */}
+      {vm.consulta.aberta && createPortal(<JanelaDaReceita consulta={vm.consulta} />, document.body)}
 
       {/* os sócios, com o nome e o CPF (Vitor, 06/10/2026): o relatório da etapa Bancos mostra a transferência para eles */}
       <ConfigSecao titulo="Sócios" acao={(

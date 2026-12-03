@@ -4875,6 +4875,15 @@ html[data-animacoes=todas] tbody tr:hover{transition-duration:0s;}
 .lcdpr-lancamentos td,.lcdpr-lancamentos th{overflow:hidden;}
 .lcdpr-lancamentos select.select-compact.lanc-sel{width:100%;max-width:none;min-width:0;text-overflow:ellipsis;}
 .lcdpr-lancamentos .lcdpr-corta{max-width:100%;}
+/* a conferência com o LCDPR do Alterdata (03/12/2026): cabe na largura, sem rolar para o lado; o nads e o Alterdata um embaixo do outro */
+.lcdpr-conferencia{table-layout:fixed;width:100%;}
+.lcdpr-conferencia .c-situacao{width:132px;}
+.lcdpr-conferencia .c-data{width:92px;}
+.lcdpr-conferencia .c-documento{width:96px;}
+.lcdpr-conferencia .c-lados{width:34%;}
+.lcdpr-conferencia td,.lcdpr-conferencia th{overflow:hidden;}
+.lcdpr-conferencia .lcdpr-corta{max-width:100%;display:block;}
+.lcdpr-conferencia .lcdpr-lado{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .lcdpr-fornecedor{display:flex;flex-direction:column;gap:1px;min-width:0;max-width:100%;}
 .lcdpr-itens{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-12);color:var(--ink-muted);}
 .lcdpr-doc{display:inline-flex;align-items:center;justify-content:flex-end;gap:2px;max-width:100%;min-width:0;}
