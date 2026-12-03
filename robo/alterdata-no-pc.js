@@ -100,16 +100,26 @@ function atalhoDoGravador() {
     (err, out) => { if (err) log('atalho do Gravador: não criei:', err.message); else if (String(out).includes('criado')) log('atalho do Gravador de rotinas criado na área de trabalho'); });
 }
 setTimeout(atalhoDoGravador, 8 * 1000).unref();
-// e abre o Gravador uma vez (02/12/2026, Vitor: "consegue abrir ele pra mim"): a marca ensino\.gravador-aberto diz que já abriu
+// e abre o Gravador (02/12/2026, Vitor: "consegue abrir ele pra mim" / "nao, abre ele ai"): uma vez por marca (a ensino\.gravador-aberto-N);
+// pelo Python do robô (o pythonw ao lado do python.exe), direto, sem o cmd; o que o Python disser vai para ensino\gravador-abrir.log
+const MARCA_DO_GRAVADOR = '.gravador-aberto-2';
 function abrirGravadorUmaVez() {
   if (process.platform !== 'win32') return;
-  const marca = path.join(PASTA_ENSINO, '.gravador-aberto');
+  const marca = path.join(PASTA_ENSINO, MARCA_DO_GRAVADOR);
   if (fs.existsSync(marca)) return;
   try { fs.mkdirSync(PASTA_ENSINO, { recursive: true }); fs.writeFileSync(marca, new Date().toISOString()); } catch (e) { return; }
-  const { spawn } = require('child_process');
+  const { spawn, execFileSync } = require('child_process');
+  let py = process.env.PYTHON_EXE || ['D:\\Programas\\Python313\\python.exe'].find(p => fs.existsSync(p)) || '';
+  if (!py) { try { py = String(execFileSync('where', ['python'], { windowsHide: true })).split(/\r?\n/)[0].trim(); } catch (e) { py = 'python'; } }
+  const pyw = path.join(path.dirname(py), 'pythonw.exe');
+  const exe = fs.existsSync(pyw) ? pyw : py;
   try {
-    spawn('cmd', ['/c', path.join(__dirname, 'gravador.cmd')], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-    log('abri o Gravador de rotinas');
+    const saida = fs.openSync(path.join(PASTA_ENSINO, 'gravador-abrir.log'), 'a');
+    const filho = spawn(exe, ['-I', path.join(__dirname, 'gravador.py')], { cwd: __dirname, detached: true, stdio: ['ignore', saida, saida] });
+    filho.on('error', err => log('não abri o Gravador (' + exe + '):', err.message));
+    filho.on('exit', c => { if (c) log('o Gravador fechou com erro ' + c + ' (veja ensino\\gravador-abrir.log e ensino\\gravador.log)'); });
+    filho.unref();
+    log('abri o Gravador de rotinas (' + exe + ')');
   } catch (err) { log('não abri o Gravador:', err.message); }
 }
 setTimeout(abrirGravadorUmaVez, 12 * 1000).unref();
