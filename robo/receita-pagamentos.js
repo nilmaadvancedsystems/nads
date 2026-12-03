@@ -104,15 +104,18 @@ const temCaptcha = page => page.evaluate(() => [...document.querySelectorAll('if
  * gov.br" (03/12/2026: o pedido de sessão responde OK mesmo sem login). */
 async function logado(page) {
   if (!/servicos\.receitafederal\.gov\.br\/servico\/pagamentos/.test(page.url())) return false;
-  return page.evaluate(() => {
-    const entrar = [...document.querySelectorAll('button, a')].some(e => e.offsetParent !== null && /Entrar com gov\.?br/i.test(e.innerText || ''));
-    const conta = [...document.querySelectorAll('button')].some(e => e.offsetParent !== null && /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/.test(e.innerText || ''));
-    return conta && !entrar;
-  }).catch(() => false);
+  // o botão da conta com o CNPJ, no alto (03/12/2026: a página logada também tem um "Entrar com gov.br" escondido fora da tela;
+  // ele não diz nada)
+  return page.evaluate(() => [...document.querySelectorAll('button')].some(e => {
+    if (e.offsetParent === null || !/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/.test(e.innerText || '')) return false;
+    const r = e.getBoundingClientRect();
+    return r.top < 200 && r.bottom > 0 && r.width > 0;
+  })).catch(() => false);
 }
 
 /** Entra com o certificado (o Chrome escolhe o da Nilma). Devolve '' (logado), 'captcha' ou 'login'. */
 async function garantirLogin(page, passo) {
+  if (await logado(page)) return '';
   await page.goto(LOGIN, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
   for (let i = 0; i < 8 && !(await logado(page)); i++) {
     if (/receitafederal\.gov\.br\/login/.test(page.url()) && /Entrar com gov/i.test(await texto(page))) break;
@@ -123,14 +126,15 @@ async function garantirLogin(page, passo) {
   const ate = Date.now() + 90000;
   let clicouGov = false, clicouCert = false;
   while (Date.now() < ate) {
-    if (await temCaptcha(page)) return 'captcha';
     if (await logado(page)) return '';
+    // a verificação só conta na página do gov.br (a da Receita carrega uma escondida, que não é pergunta)
+    if (/acesso\.gov\.br/.test(page.url()) && await temCaptcha(page)) return 'captcha';
     const url = page.url();
     if (/acesso\.gov\.br/.test(url) && !clicouCert) clicouCert = await clicarTexto(page, /^Seu certificado digital$/);
     else if (/receitafederal\.gov\.br/.test(url) && !clicouGov) clicouGov = await clicarTexto(page, /Entrar com gov\.?br/);
     await dormir(2000);
   }
-  return (await temCaptcha(page)) ? 'captcha' : 'login';
+  return (/acesso\.gov\.br/.test(page.url()) && await temCaptcha(page)) ? 'captcha' : 'login';
 }
 
 /** Já representa a empresa (o alto da página mostra o CNPJ dela e "Procurador")? */
@@ -179,7 +183,6 @@ async function representar(page, cnpj, passo) {
   }).catch(() => false);
   if (!clicou) throw new Error('não achei o botão Representar');
   for (let i = 0; i < 15 && !(await representando(page, cnpj)); i++) {
-    if (await temCaptcha(page)) throw new Error('apareceu a verificação "não sou um robô" ao representar: o robô não resolve');
     await dormir(1000);
   }
   if (!(await representando(page, cnpj))) throw new Error('a representação de ' + cnpjFormatado(cnpj) + ' não entrou');
