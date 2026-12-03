@@ -2,9 +2,14 @@
 // o dinâmico, o mesmo leitor da Importação da Conferência), a lista das contas analíticas com o saldo, e quem delega marca as que
 // a pessoa vai revisar e escreve uma observação em cada uma. As marcadas viram itens do checklist dos Detalhes ("Revisar 21303
 // Rescisões a pagar (483,29 D): não zera, conferir o TRCT"). Nada vai para o banco além da descrição da tarefa.
-import { conferencia, tarefas } from '@nads/core';
+// O botão Vitor (03/12/2026: "Coloca o botão Vitor lá... também"): para quem tem o robô do Alterdata no PC, o mesmo pedido do
+// balancete do período da Importação (pedidosAlterdata, tipo balancetePeriodo) para o cliente da tarefa, do mês passado ou do mês
+// escolhido; a planilha que o robô devolve entra na mesma lista. Quem não tem o robô segue com o arquivo.
+import { conferencia, formatos, tarefas } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { roboDePcDoUsuario } from '../../../dados/notasDoFiscal.firestore';
+import { useNotasDoRobo } from '../../../etapas/conferencia/telas/importacao/useNotasDoRobo';
 import { useModoDesenvolvedor } from '../../../../../comum/modoDesenvolvedor';
 import { useOperador } from '../../../casca/operador';
 import { useAcesso, usePerfisDeTeste } from '../../../dados/repo';
@@ -33,7 +38,15 @@ function useVeOBalancete(): boolean {
   return !!quem && quem.departamento === 'contabil' && NIVEIS_DO_BALANCETE.includes(quem.nivel);
 }
 
-export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: string) => void, maior: number) {
+/** o mês anterior ao de hoje (no horário de Brasília), 'aaaa-mm': o do fechamento que se revisa */
+function mesPassado(): string {
+  const [a, m] = formatos.diaEmBrasilia().split('-').map(Number);
+  return m === 1 ? a - 1 + '-12' : a + '-' + String(m - 1).padStart(2, '0');
+}
+const mesNaTela = (mes: string) => mes.slice(5) + '/' + mes.slice(0, 4);
+
+/** cliente: o primeiro cliente da tarefa com código (o do pedido ao robô) */
+export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: string) => void, maior: number, cliente: { codigo: number | null; nome: string } | null) {
   const { toast } = useRetorno();
   const disponivel = useVeOBalancete();
   const [contas, setContas] = useState<Conta[] | null>(null);
@@ -45,7 +58,7 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
   const [busca, setBusca] = useState('');
   const [soComSaldo, setSoComSaldo] = useState(true);
 
-  async function abrir(f: File | null | undefined) {
+  async function abrir(f: File | null | undefined, rotulo?: string) {
     if (!f) return;
     setLendo(true); setErro('');
     try {
@@ -57,13 +70,30 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
         return;
       }
       const mes = lido.dinamico ? ', saldo de ' + lido.dinamico.mes.slice(5) + '/' + lido.dinamico.mes.slice(0, 4) : '';
-      setContas(lista); setOrigem(f.name + mes); setMarcadas({}); setBusca(''); setSoComSaldo(true);
+      setContas(lista); setOrigem((rotulo || f.name) + mes); setMarcadas({}); setBusca(''); setSoComSaldo(true);
     } catch (e) {
       setErro('Não deu para ler o arquivo' + (e instanceof Error && e.message ? ': ' + e.message : '.'));
     } finally {
       setLendo(false);
     }
   }
+
+  // o botão Vitor: o balancete do mês pelo robô do PC (só quem tem o robô; o cliente da tarefa com código)
+  const temRobo = disponivel && !!roboDePcDoUsuario();
+  const [mes, setMes] = useState(mesPassado);
+  const empresa = cliente?.codigo != null ? cliente : null;
+  const robo = useNotasDoRobo({
+    tipo: 'balancete', codigo: temRobo && empresa ? empresa.codigo : null, empresa: empresa?.nome || '', meses: [mes],
+    importar: f => abrir(f, 'Alterdata, balancete de ' + mesNaTela(mes) + (empresa ? ' · ' + empresa.nome : '')),
+  });
+  // trocar o mês na caixa pede o balancete dele (o pedir do robô usa o mês da tela, então espera ela mudar)
+  const [pedirNoMes, setPedirNoMes] = useState(false);
+  useEffect(() => {
+    if (!pedirNoMes || !robo.disponivel) return;
+    setPedirNoMes(false);
+    void robo.pedir();
+  }, [pedirNoMes, mes, robo.disponivel]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pedirOutroMes = (m: string) => { if (!/^\d{4}-\d{2}$/.test(m) || m === mes) return; setMes(m); setPedirNoMes(true); };
 
   const visiveis = useMemo(() => {
     if (!contas) return [];
@@ -104,6 +134,12 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
     aberto: !!contas, lendo, erro, origem, total: contas?.length ?? 0, visiveis, marcadas, quantas: Object.keys(marcadas).length,
     busca, setBusca, soComSaldo, setSoComSaldo, abrir, alternar, setObservacao, fechar, porNoChecklist, maiorObservacao: MAIOR_OBSERVACAO,
     limparErro: () => setErro(''),
+    /** o botão Vitor: aparece para quem tem o robô no PC; sem cliente com código, desligado com o porquê */
+    vitor: temRobo ? {
+      robo, rotulo: robo.rotulo || (roboDePcDoUsuario()?.rotulo ?? ''), mes, mesNaTela: mesNaTela(mes), pedirOutroMes,
+      semCliente: !empresa, empresa: empresa?.nome || '',
+      pedir: () => { setErro(''); void robo.pedir(); },
+    } : null,
   };
 }
 

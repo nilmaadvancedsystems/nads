@@ -7359,6 +7359,10 @@ tr:hover .icon-btn.ini-sino-cobrar,.ini-linha:hover .icon-btn.ini-sino-cobrar{co
 .tdl-detalhe-rotulo .tdl-check-balancete{margin-left:auto;gap:6px;}
 .tdl-detalhe-rotulo .tdl-check-balancete svg{width:15px;height:15px;}
 .tdl-detalhe-rotulo .tdl-check-balancete ~ .tdl-check-novo{margin-left:0;}
+.tdl-detalhe-rotulo .tdl-check-balancete ~ .tdl-check-balancete{margin-left:0;}
+.tdl-detalhe-rotulo .btn-icone-alterdata svg{width:15px;height:15px;}
+.tdl-balancete-topo input.tdl-balancete-mes{flex:none;width:auto;height:28px;min-height:28px;padding:0 6px;font-size:var(--fs-12,12px);}
+.field .imp-robo-fiscal{margin-top:8px;}
 .tdl-balancete{margin-top:10px;border:1px solid var(--border);border-radius:10px;padding:10px 10px 8px;display:flex;flex-direction:column;gap:8px;}
 .tdl-balancete-topo{display:flex;align-items:center;gap:8px;min-width:0;}
 .tdl-balancete-topo > svg{width:16px;height:16px;flex:none;color:var(--ink-muted);}
