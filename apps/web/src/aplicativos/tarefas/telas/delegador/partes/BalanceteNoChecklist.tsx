@@ -1,4 +1,4 @@
-// Importar o balancete ao delegar (Vitor, 03/12/2026; só para quem é do Contábil): o botão Balancete ao lado do Checklist e a
+// Importar o balancete ao delegar (Vitor, 03/12/2026; só para quem é do Contábil e Sênior, Diretor ou Dono): o botão Balancete ao lado do Checklist e a
 // caixa com as contas e o saldo, em que quem delega marca as contas que a pessoa vai revisar e escreve a observação de cada
 // uma. "Pôr no checklist" leva as marcadas para os itens dos Detalhes. A regra fica em useBalanceteNoChecklist.
 import { formatos } from '@nads/core';
