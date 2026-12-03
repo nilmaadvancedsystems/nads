@@ -864,7 +864,9 @@ def inserir_lancamento(h):
         r = radio['novo']
         mouse.click(coords=(caixa(r)[0] + 30, (caixa(r)[1] + caixa(r)[3]) // 2))
         time.sleep(.5)
-        limpar_e_digitar(caixas[0], _teclas(lote), 'descrição do lote', fim='')
+        clicar(caixas[0], 'descrição do lote')
+        keyboard.send_keys('{END}+{HOME}{DEL}', pause=0.02)
+        keyboard.send_keys(_teclas(lote), pause=0.03, with_spaces=True)
     time.sleep(.8)
     b = next((e for e in itens(sel) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'selecionar'), None)
     if not b:
