@@ -213,6 +213,30 @@ class _W:
 
 # ---------------------------------------------------------------- o caminho
 
+def fechar_visualizacao(pv):
+    """A visualização do ReportBuilder não fecha com WM_CLOSE (02/12/2026): o fechar do sistema, o Esc na frente e, por último, o WM_CLOSE."""
+    for jeito in ('sistema', 'esc', 'close'):
+        try:
+            if jeito == 'sistema':
+                win32gui.PostMessage(pv, win32con.WM_SYSCOMMAND, win32con.SC_CLOSE, 0)
+            elif jeito == 'esc':
+                try:
+                    win32gui.ShowWindow(pv, win32con.SW_SHOW)
+                    win32gui.SetForegroundWindow(pv)
+                except Exception:
+                    pass
+                time.sleep(.3)
+                keyboard.send_keys('{ESC}')
+            else:
+                win32gui.PostMessage(pv, win32con.WM_CLOSE, 0, 0)
+        except Exception:
+            pass
+        if esperar(lambda: not win32gui.IsWindow(pv) or not win32gui.IsWindowVisible(pv), 5):
+            return True
+    diag('a visualização não fechou')
+    return False
+
+
 def abrir_impressao(dp):
     """A "Impressão de Processos": a que já está aberta volta ao começo (Cancelar e abre de novo é mais certo que adivinhar a página)."""
     # o que sobrou de uma vez anterior (02/12/2026: a visualização e a Impressão ficaram abertas e o TRCT(Recibo) não aparecia):
@@ -234,8 +258,7 @@ def abrir_impressao(dp):
         pv = janela('TAlterdataTppPrintPreview')
         if pv:
             sobras = True
-            win32gui.PostMessage(pv, win32con.WM_CLOSE, 0, 0)
-            esperar(lambda: not janela('TAlterdataTppPrintPreview'), 8)
+            fechar_visualizacao(pv)
         velha = janela('TfrmImpressao')
         if velha:
             sobras = True
@@ -440,9 +463,12 @@ def exportar(prev):
     while os.path.getsize(DESTINO) != t0:   # espera terminar de escrever
         t0 = os.path.getsize(DESTINO)
         time.sleep(1)
-    # fecha a visualização (a Impressão de Processos fica aberta)
-    win32gui.PostMessage(prev, win32con.WM_CLOSE, 0, 0)
-    time.sleep(.8)
+    # fecha a visualização e a Impressão de Processos (a próxima começa limpa)
+    fechar_visualizacao(prev)
+    imp = janela('TfrmImpressao')
+    if imp:
+        b = filho(imp, 'TcxButton', 'Cancelar')
+        clicar_janela(b, 'Cancelar (fechar a Impressão de Processos)') if b else win32gui.PostMessage(imp, win32con.WM_CLOSE, 0, 0)
 
 
 try:

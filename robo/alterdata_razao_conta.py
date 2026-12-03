@@ -504,7 +504,19 @@ def limpar_e_digitar(e, texto, oque, fim='{TAB}'):
     keyboard.send_keys(texto + fim, pause=0.04)
 
 
+def para_frente(h):
+    # a consulta na frente antes de digitar (02/12/2026: a visualização do DP aberta por cima pegava os cliques do período)
+    try:
+        win32gui.ShowWindow(h, win32con.SW_SHOW)
+        win32gui.BringWindowToTop(h)
+        win32gui.SetForegroundWindow(h)
+    except Exception:
+        pass
+    time.sleep(.3)
+
+
 def preencher(h):
+    para_frente(h)
     # a tela é lida UMA vez, aqui, com a grade vazia (18/11/2026, Vitor: "ta com um delay antes de clicar em exportar": cada leitura
     # da tela inteira pelo UI Automation leva segundos; a descrição completa da tela só vai para o log quando dá erro, no falhar)
     x0, y0, _, _ = win32gui.GetWindowRect(h)
@@ -548,6 +560,7 @@ def preencher(h):
         passo('período ' + INICIO + ' a ' + FIM + ' (já estava na tela)')
     else:
         passo('período ' + INICIO + ' a ' + FIM)
+        para_frente(h)
         for c, d in zip(mascaras[:2], (INICIO, FIM)):
             clicar(c, 'período ' + d)
             keyboard.send_keys('{HOME}' + d.replace('/', '') + '{TAB}', pause=0.04)
