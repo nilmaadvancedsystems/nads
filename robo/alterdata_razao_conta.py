@@ -1318,13 +1318,21 @@ def editar_debito(h):
     if not win32gui.GetClassName(f).startswith('TfrmEdicaoLanc'):
         desistir('abriu a janela ' + descrever(f) + ', não a do lançamento')
     passo('lançamento de ' + vl + ': débito ' + deb_antes + ' → ' + deb_novo + ' (o crédito ' + CONTA + ', o banco, fica)')
+    nome_antes = valor(caixa_em(f, 292, 254) or f)
     limpar_e_digitar(caixa_em(f, 28, 254), deb_novo, 'conta devedora')
-    time.sleep(1.5)
+    time.sleep(1)
     for m in mensagens():
         t = texto_da_mensagem(m)
         responder_nao(m)
         desistir('o Contábil não aceitou a conta ' + deb_novo + ': ' + t)
-    nome_deb = valor(caixa_em(f, 292, 254) or f)
+    # o nome da conta nova demora a aparecer (03/12/2026: logo depois ainda mostrava "Caixa"): espera mudar, até 6 s
+    nome_deb = nome_antes
+    limite_nome = time.time() + 6
+    while time.time() < limite_nome:
+        nome_deb = valor(caixa_em(f, 292, 254) or f)
+        if nome_deb and nome_deb != nome_antes:
+            break
+        time.sleep(.5)
     diag('a conta ' + deb_novo + ' na tela: "' + nome_deb + '"')
     if not nome_deb or nome_deb.isdigit():
         desistir('o Alterdata não mostrou o nome da conta ' + deb_novo)
