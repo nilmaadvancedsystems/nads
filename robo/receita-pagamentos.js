@@ -226,7 +226,14 @@ async function puxarPagamentos({ cnpj, ini, fim }, passo = () => {}, log = () =>
       try { await page.bringToFront(); } catch (_) { /* segue */ }
       return { ok: false, captcha: true, erro: 'o gov.br pediu a verificação "não sou um robô" (o robô não resolve). Resolva uma vez na janela do Chrome do robô no PC (ela ficou aberta) e peça de novo: a sessão vale para os próximos pedidos' };
     }
-    if (l === 'login') return { ok: false, erro: 'não consegui entrar no gov.br com o certificado (o Chrome não escolheu o certificado da Nilma?)' };
+    if (l === 'login') {
+      const onde = page.url().replace(/[?#].*$/, '');
+      const visto = await page.evaluate(() => {
+        const botoes = [...document.querySelectorAll('button')].filter(e => e.offsetParent !== null).slice(0, 8).map(e => { const r = e.getBoundingClientRect(); return (e.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 40) + '@' + Math.round(r.top); });
+        return (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').slice(0, 160) + ' | botões: ' + botoes.join(' ; ');
+      }).catch(() => '');
+      return { ok: false, erro: 'não consegui entrar no gov.br com o certificado (na página ' + onde + ': ' + visto + ')' };
+    }
     await representar(page, cnpj, passo);
     passo('pagamentos com arrecadação de ' + ini.split('-').reverse().join('/') + ' a ' + fim.split('-').reverse().join('/'));
     const brutos = await lerPagamentos(page, ini, fim);
