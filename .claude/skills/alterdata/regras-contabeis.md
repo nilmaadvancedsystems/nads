@@ -1,0 +1,57 @@
+# As regras contábeis que o Vitor ensinou
+
+O que ele decidiu para cada caso. Se uma correção não estiver aqui, só relate ao Vitor e não lance.
+
+## Conta a pagar tem de zerar
+
+Toda conta **a pagar** (rescisões a pagar, salários a pagar, férias a pagar...) zera por pessoa e competência: o que se provisionou, se pagou. Como conferir:
+1. Na Consulta de Movimentos, a conta, o período e o **nome na pesquisa**.
+2. Exporte e some. A soma tem de dar 0,00.
+3. Se não zerar, diga **por quê**: o que falta, o que está a mais, ou o valor que não bate.
+4. **Se zerou: conciliação manual.** Marque todas, F7 e Sim em toda confirmação. Isso prova que está certo, e a coluna "Status conciliação" passa a mostrar "Conciliação manual".
+
+Isso vale para salários e férias também. O Vitor vai ensinar a férias.
+
+## Rescisão (TRCT x Rescisões a pagar)
+
+1. **Primeiro**, as verbas do TRCT que não estão na conta (com o valor). **Depois**, se a conta zera e, se não zera, por quê.
+2. **Como ler o razão:** valor positivo é crédito (verba a pagar); negativo é débito (desconto, pagamento). O saldo de salário pode estar bruto, com as faltas num débito à parte; isso conta como lançado.
+3. **Salário-família da rescisão faltando:**
+   1. Procure o valor na **INSS a recolher** (21401), com o nome do funcionário.
+   2. Se está lá contra a **Salários a pagar** (21301), olhe a Salários a pagar do funcionário no mês da rescisão (as linhas com a tag `<mm/aaaa>`).
+      - **Não zera**, e sobra justo esse valor: abra o lançamento (duplo clique) e **troque a credora** para Rescisões a pagar.
+      - **Zera** (ou o valor não está lá): **lançamento novo**, D INSS a recolher (em cima) / C Rescisões a pagar (embaixo), no **último dia do mês da rescisão**, com o histórico "Pelo valor do salário família em rescisão <mm/aaaa> NOME".
+   3. Se faltar salário-família na **folha** (não na rescisão): D INSS a recolher / C Salários a pagar.
+4. **O pagamento é o líquido do TRCT.**
+   - Pelo **caixa** e diferente: altere o lançamento para o líquido.
+   - Pelo **banco**: não mexa em nada, só relate.
+5. **Lançamento novo:** sempre no lote separado **"LANCAMENTOS DO NADS"**, para ter controle do que o robô lançou. Depois de gravar, Atualizar e conferir.
+
+O caso que ensinou (363, 03/12/2026): o salário-família de 49,53 faltava e o pagamento estava 840,11 contra o líquido de 406,35. Depois das duas correções, a conta zerou e foi conciliada.
+
+## Depreciação faltando no balancete
+
+**Sinal:** as contas de **Depreciação Acumulada (-)** movimentam e a despesa de depreciação do grupo 3 não; as linhas estão sem contrapartida ou com uma que não fecha.
+
+1. Pegue no balancete **todas** as contas acumuladas que movimentaram.
+2. Ache a conta de depreciação do **grupo 3** da empresa: na 363, 32007 "Depreciacao"; em outra, procure "deprecia" no grupo 3.
+3. Para cada acumulada, faça o "alterar lançamento em lote": `contrapartida` = a do grupo 3, `contrapartidaNome: 'deprecia'`.
+4. Confira o balancete de novo.
+
+## Esperando o cliente
+
+**363, aplicação BB [11001] credora:** só há resgates. Espere os extratos das aplicações; depois o Vitor manda o layout do BB e ensina o lançamento (exportar para planilha e importar no Alterdata).
+
+## Dissídio na folha (razão da Salários a pagar 21301)
+
+Ensinado em 03/12/2026, com a 237, folha de dissídio 06/2026. A partir da **Folha de Pagamento Analítica** (PDF do DP), o razão da 21301 sai pronto com `node robo/razao-dissidio.mjs "<folha.pdf>"`. O gerador grava o .xls ao lado do PDF. Os lançamentos são, por funcionário:
+- **Verbas** (C 21301 / D Folha de Pagamento 30012), no último dia do mês da folha, somadas por tipo, com um histórico para cada:
+  - salário base 93256;
+  - 2a parcela do 13º 93257;
+  - periculosidade 10127;
+  - quebra de caixa 96311;
+  - salário base e DSR horista 91360;
+  - arredondamento 91927.
+- **INSS do dissídio** (eventos 925 e 926 somados): D 21301 / C INSS a recolher (91003), histórico 00120.
+- **Líquido pago:** D 21301 / C Caixa 10101, no dia 5 do mês seguinte (`--pagamento DD/MM/AAAA` muda a data), histórico 00033.
+- **Conferência:** verbas − INSS − líquido = 0 por funcionário. Uma verba que não esteja na tabela do gerador não entra: vai para as pendências, e o Vitor diz a conta.
