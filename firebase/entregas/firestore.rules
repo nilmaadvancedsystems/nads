@@ -1812,7 +1812,7 @@ service cloud.firestore {
         // o lançamento (03/12/2026, a correção da rescisão que o Vitor ensinou): abrir o lançamento da consulta e trocar a conta
         && (!('lancamento' in request.resource.data) || (request.resource.data.lancamento is map
             && request.resource.data.lancamento.keys().hasOnly(['acao', 'valor', 'valorNovo', 'credito', 'creditoAntes', 'debito', 'data', 'historico', 'lote'])
-            && request.resource.data.lancamento.acao in ['explorar', 'explorarInserir', 'editar', 'editarValor', 'inserir']))
+            && request.resource.data.lancamento.acao in ['explorar', 'explorarInserir', 'editar', 'editarValor', 'inserir', 'conciliar']))
         && request.resource.data.codigo is int && request.resource.data.codigo > 0
         && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
         && request.resource.data.conta is string && request.resource.data.conta.matches('^[0-9.]{1,30}$')

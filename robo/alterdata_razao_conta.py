@@ -1085,6 +1085,57 @@ def inserir_lancamento(h):
     fim(ok=True, consultado=True, inserido=True, nomeConta=nome_cred, lote=titulo[:80])
 
 
+def marcar_todas(h):
+    """A caixinha do cabeçalho da grade: marca todas as linhas que a consulta mostra."""
+    its = itens(h)
+    _, y0, _, _ = win32gui.GetWindowRect(h)
+    k = escala(h)
+    caixas = sorted([e for e in its if tipo(e) == 'CheckBox' and not nome(e) and caixa(e)[1] - y0 > 250 * k], key=lambda e: (caixa(e)[1], caixa(e)[0]))
+    if not caixas:
+        falhar('não achei a caixinha de marcar todas as linhas (a consulta trouxe linhas?)')
+    passo('marcando todas as linhas')
+    clicar(caixas[0], 'marcar todas')
+    time.sleep(.6)
+    try:
+        if caixas[0].get_toggle_state() != 1:
+            clicar(caixas[0], 'marcar todas (de novo)')
+            time.sleep(.6)
+    except Exception:
+        pass
+
+
+def conciliar(h):
+    """A conciliação manual (03/12/2026, o Vitor: "toda vez que você somar os lançamentos, eles forem zerados, você aperta F7 ...
+    sempre quando você aperta F7, você clica sim"): marca todas as linhas da consulta (a pesquisa deixa só as do funcionário), F7,
+    Sim em cada confirmação, e Atualizar. Quem pede confere antes que a soma zera."""
+    time.sleep(1.5)
+    marcar_todas(h)
+    para_frente(h)
+    passo('F7 (conciliação manual)')
+    clique('F7')
+    keyboard.send_keys('{F7}')
+    respondidas = 0
+    limite = time.time() + 25
+    quieto = time.time()
+    while time.time() < limite and time.time() - quieto < 5:
+        time.sleep(.6)
+        for m in mensagens():
+            quieto = time.time()
+            t = texto_da_mensagem(m)
+            sim = botao_win32(m, 'Sim')
+            ok = botao_win32(m, 'OK')
+            diag('depois do F7, o Contábil: ' + t + (' → Sim' if sim else ' → OK' if ok else ''))
+            b = sim or ok
+            if not b:
+                falhar('depois do F7 apareceu "' + t + '" sem Sim nem OK; não respondi')
+            win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
+            respondidas += 1
+            time.sleep(.8)
+    atualizar_consulta(h)
+    passo('conciliado' + (' (' + str(respondidas) + ' confirmação(ões): Sim)' if respondidas else ''))
+    fim(ok=True, consultado=True, conciliado=True)
+
+
 def editar_valor(h):
     """Troca o valor do pagamento da rescisão (03/12/2026, o Vitor: "se for caixa, pode alterar sim ... altera pelo líquido da
     rescisão"; "se for banco, não altera, não mexe em nada"). Duplo clique na primeira linha; só mexe se a tela tiver o valor antigo,
@@ -1365,6 +1416,8 @@ try:
         inserir_lancamento(form)
     if LANC.get('acao') == 'editarValor':
         editar_valor(form)
+    if LANC.get('acao') == 'conciliar':
+        conciliar(form)
     if CONTRAPARTIDA:
         nome_conta = alterar_contrapartida(form)
         passo('contrapartida trocada para ' + CONTRAPARTIDA + ': a tela fica aberta')
