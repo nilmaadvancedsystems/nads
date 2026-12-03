@@ -1326,6 +1326,7 @@ def editar_debito(h):
     a credora (o banco) é conferida antes e depois e nunca muda; a devedora nova tem de ter o pedaço da trava do nome."""
     vl, deb_antes, deb_novo = sem_milhar(LANC.get('valor', '')), LANC.get('debitoAntes', ''), LANC.get('debito', '')
     cod_hist, ref = LANC.get('historicoCodigo', ''), LANC.get('referencia', '')
+    hist_texto = LANC.get('historico', '')
     data_pedida = LANC.get('data', '')
 
     def e_o_pedido(fx, debitos):
@@ -1384,7 +1385,30 @@ def editar_debito(h):
     if NOME_TEM and norm(NOME_TEM) not in norm(nome_deb):
         desistir('a conta ' + deb_novo + ' é "' + nome_deb + '", sem "' + NOME_TEM + '" no nome')
     # o histórico padrão e a referência no lugar do "?"
-    if cod_hist:
+    texto = ''
+    if hist_texto:
+        # o histórico escrito, sem histórico padrão (03/12/2026, o Vitor: "deixa o histórico vazio e só cola ... fica melhor do que
+        # você colocar o 10, porque é meio bugado do Alterdata")
+        passo('histórico: "' + hist_texto + '"')
+        limpar_e_digitar(caixa_em(f, 28, 410), '', 'histórico padrão (vazio)')
+        time.sleep(.6)
+        for m in mensagens():
+            t = texto_da_mensagem(m)
+            responder_nao(m)
+            desistir('o Contábil avisou ao limpar o histórico padrão: ' + t)
+        memo = caixa_em(f, 286, 402, 'TcxCustomInnerMemo')
+        if not memo:
+            desistir('não achei o texto do histórico')
+        clicar(memo, 'texto do histórico')
+        keyboard.send_keys('^a{DEL}', pause=0.03)
+        keyboard.send_keys(_teclas(hist_texto), pause=0.015, with_spaces=True)
+        time.sleep(.8)
+        texto = valor(caixa_em(f, 286, 402, 'TcxCustomInnerMemo') or memo)
+        if ' '.join(texto.split()) != ' '.join(hist_texto.split()):
+            desistir('o histórico não ficou como pedi ("' + texto[:120] + '")')
+        if sem_milhar(valor(caixa_em(f, 668, 98) or f)) != vl:
+            desistir('o que se digitou mexeu no Valor (ficou ' + valor(caixa_em(f, 668, 98) or f) + ')')
+    elif cod_hist:
         passo('histórico ' + cod_hist + (' com a referência ' + ref if ref else ''))
         # o texto de antes sai primeiro (03/12/2026: com ele, o Alterdata enchia o "?" com um pedaço do texto do extrato)
         memo0 = caixa_em(f, 286, 402, 'TcxCustomInnerMemo')
@@ -1413,7 +1437,7 @@ def editar_debito(h):
             if ref not in texto:
                 desistir('a referência ' + ref + ' não ficou no histórico ("' + texto[:120] + '")')
     lido = _lido(f)
-    diag('na tela: ' + json.dumps(lido, ensure_ascii=False) + ', histórico "' + texto[:120] + '"' if cod_hist else 'na tela: ' + json.dumps(lido, ensure_ascii=False))
+    diag('na tela: ' + json.dumps(lido, ensure_ascii=False) + ', histórico "' + texto[:120] + '"')
     # o banco (a credora) e o valor não mudaram; a devedora é a nova
     if (lido['valor'], lido['debito'], lido['credito']) != (vl, deb_novo, CONTA):
         desistir('a tela não ficou como pedi (' + json.dumps(lido, ensure_ascii=False) + ')')
