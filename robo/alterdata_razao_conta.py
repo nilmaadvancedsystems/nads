@@ -995,7 +995,7 @@ def retomar_insert():
         return False
     v = {k: valor(caixa_em(f, *xy) or f) for k, xy in (('data', (196, 98)), ('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))}
     diag('o lançamento que ficou aberto: ' + json.dumps(v, ensure_ascii=False))
-    if (v['data'], v['valor'], v['debito'], v['credito']) != (LANC.get('data'), LANC.get('valor'), LANC.get('debito'), LANC.get('credito')):
+    if (v['data'], sem_milhar(v['valor']), v['debito'], v['credito']) != (LANC.get('data'), sem_milhar(LANC.get('valor')), LANC.get('debito'), LANC.get('credito')):
         falhar('há um lançamento aberto no Contábil diferente do pedido (' + json.dumps(v, ensure_ascii=False) + '): não mexi')
     passo('o lançamento já estava preenchido na tela: continuo dali')
     if not mensagens():
@@ -1120,7 +1120,7 @@ def inserir_lancamento(h):
     nome_cred = valor(caixa_em(f, 292, 334) or campos['credito'])
     memo = valor(caixa_em(f, 286, 402, 'TcxCustomInnerMemo') or campos['historico'])
     diag('na tela: ' + json.dumps(v, ensure_ascii=False) + ', débito "' + nome_deb + '", crédito "' + nome_cred + '", histórico "' + memo[:120] + '"')
-    if v.get('data') != data or v.get('valor') != vl or v.get('debito') != deb or v.get('credito') != cred:
+    if v.get('data') != data or sem_milhar(v.get('valor')) != sem_milhar(vl) or v.get('debito') != deb or v.get('credito') != cred:
         desistir('a tela não ficou com o que pedi')
     if not nome_deb or nome_deb.isdigit() or not nome_cred or nome_cred.isdigit():
         desistir('o Alterdata não mostrou o nome das contas')
@@ -1217,15 +1217,22 @@ def abrir_linha_que_bate(h, bate, oque, maximo=12):
     return None
 
 
+def sem_milhar(v):
+    """O valor como o robô compara: sem o ponto do milhar (03/12/2026: a tela mostra "6.500,97"; o pedido vem "6500,97")."""
+    return str(v or '').replace('.', '').strip()
+
+
 def _lido(f):
-    return {k: valor(caixa_em(f, *xy) or f) for k, xy in (('data', (196, 98)), ('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))}
+    r = {k: valor(caixa_em(f, *xy) or f) for k, xy in (('data', (196, 98)), ('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))}
+    r['valor'] = sem_milhar(r['valor'])
+    return r
 
 
 def editar_valor(h):
     """Troca o valor do pagamento da rescisão (03/12/2026, o Vitor: "se for caixa, pode alterar sim ... altera pelo líquido da
     rescisão"; "se for banco, não altera, não mexe em nada"). Duplo clique na primeira linha; só mexe se a tela tiver o valor antigo,
     o débito e o crédito pedidos e o nome da credora tiver o pedaço da trava ("caixa"); troca o valor, confere e grava."""
-    v_antes, v_novo, deb, cred = LANC.get('valor', ''), LANC.get('valorNovo', ''), LANC.get('debito', ''), LANC.get('credito', '')
+    v_antes, v_novo, deb, cred = sem_milhar(LANC.get('valor', '')), sem_milhar(LANC.get('valorNovo', '')), LANC.get('debito', ''), LANC.get('credito', '')
     f = abrir_linha_que_bate(h, lambda f: (lambda v: (v['valor'], v['debito'], v['credito']) == (v_antes, deb, cred))(_lido(f)), 'o pagamento de ' + v_antes)
     if not f:
         falhar('não achei na consulta o lançamento de ' + v_antes + ' (D ' + deb + ' / C ' + cred + ')')
@@ -1236,7 +1243,7 @@ def editar_valor(h):
         falhar(motivo + ' (fechei sem gravar)')
     if not win32gui.GetClassName(f).startswith('TfrmEdicaoLanc'):
         desistir('abriu a janela ' + descrever(f) + ', não a do lançamento')
-    lido = {k: valor(caixa_em(f, *xy) or f) for k, xy in (('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))}
+    lido = _lido(f)
     nome_cred = valor(caixa_em(f, 292, 334) or f)
     diag('o lançamento: ' + json.dumps(lido, ensure_ascii=False) + ', crédito "' + nome_cred + '"')
     if (lido['valor'], lido['debito'], lido['credito']) != (v_antes, deb, cred):
@@ -1250,7 +1257,7 @@ def editar_valor(h):
         t = texto_da_mensagem(m)
         responder_nao(m)
         desistir('o Contábil avisou ao trocar o valor: ' + t)
-    lido2 = {k: valor(caixa_em(f, *xy) or f) for k, xy in (('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))}
+    lido2 = _lido(f)
     if (lido2['valor'], lido2['debito'], lido2['credito']) != (v_novo, deb, cred):
         desistir('a tela não ficou como pedi (' + json.dumps(lido2, ensure_ascii=False) + ')')
     g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
@@ -1271,7 +1278,7 @@ def editar_debito(h):
     em hipótese alguma, você pode modificar ... no histórico, coloca o histórico 10 ... no ponto de interrogação ... a referência ...
     gravar, atualizar"). A consulta é a do banco (CONTA); só mexe no lançamento de valor, débito antigo e crédito = o banco pedidos;
     a credora (o banco) é conferida antes e depois e nunca muda; a devedora nova tem de ter o pedaço da trava do nome."""
-    vl, deb_antes, deb_novo = LANC.get('valor', ''), LANC.get('debitoAntes', ''), LANC.get('debito', '')
+    vl, deb_antes, deb_novo = sem_milhar(LANC.get('valor', '')), LANC.get('debitoAntes', ''), LANC.get('debito', '')
     cod_hist, ref = LANC.get('historicoCodigo', ''), LANC.get('referencia', '')
     f = abrir_linha_que_bate(h, lambda f: (lambda v: (v['valor'], v['debito'], v['credito']) == (vl, deb_antes, CONTA))(_lido(f)),
                              'o lançamento de ' + vl + ' (D ' + deb_antes + ' / C ' + CONTA + ')')
@@ -1342,7 +1349,7 @@ def editar_lancamento(h):
     rescisões a pagar"). Duplo clique na primeira linha da consulta; só mexe se a tela mostrar o valor, o débito (a conta consultada) e
     o crédito antigo pedidos; troca o crédito, confere o nome da conta nova (a trava do nome) e grava. Qualquer coisa fora disso:
     fecha sem gravar."""
-    valor_pedido, cred_novo, cred_antes = LANC.get('valor', ''), LANC.get('credito', ''), LANC.get('creditoAntes', '')
+    valor_pedido, cred_novo, cred_antes = sem_milhar(LANC.get('valor', '')), LANC.get('credito', ''), LANC.get('creditoAntes', '')
     f = abrir_linha_que_bate(h, lambda f: (lambda v: (v['valor'], v['debito'], v['credito']) == (valor_pedido, CONTA, cred_antes))(_lido(f)), 'o lançamento de ' + valor_pedido)
     if not f:
         falhar('não achei na consulta o lançamento de ' + valor_pedido + ' (D ' + CONTA + ' / C ' + cred_antes + ')')
@@ -1357,7 +1364,7 @@ def editar_lancamento(h):
     def caixas():
         return [e for e in itens(f) if classe(e) == 'TcxCustomInnerTextEdit']
     cx = caixas()
-    if not any(valor(e) == valor_pedido for e in cx):
+    if not any(sem_milhar(valor(e)) == valor_pedido for e in cx):
         desistir('a primeira linha não é o lançamento de ' + valor_pedido + ' (valores na tela: ' + ', '.join(valor(e) for e in cx if ',' in valor(e)) + ')')
     deb = next((e for e in cx if valor(e) == CONTA), None)
     if not deb:
@@ -1383,7 +1390,7 @@ def editar_lancamento(h):
         desistir('o Alterdata não mostrou o nome da conta ' + cred_novo)
     if NOME_TEM and norm(NOME_TEM) not in norm(nome_conta):
         desistir('a conta ' + cred_novo + ' é "' + nome_conta + '", sem "' + NOME_TEM + '" no nome')
-    if not any(valor(e) == valor_pedido for e in cx) or not any(valor(e) == CONTA for e in cx):
+    if not any(sem_milhar(valor(e)) == valor_pedido for e in cx) or not any(valor(e) == CONTA for e in cx):
         desistir('o valor ou o débito mudou na tela')
     g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
     if not g:
