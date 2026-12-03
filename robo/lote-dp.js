@@ -185,11 +185,12 @@ async function quemPode(db, uid) {
 // 2. a leitura
 async function lerLote(db, ref, lote, log) {
   if (!(await quemPode(db, lote.criadoPorUid))) throw new Error('só o DP e o administrador sobem lote do DP');
-  await ref.update({ status: 'lendo', lendoEm: new Date().toISOString() });
+  await ref.update({ status: 'lendo', lendoEm: new Date().toISOString(), erro: '' });
   const ctx = await contextoDoArquivador(db);
   const novo = require('./arquivador-novo');
   const docs = (await ref.collection('arquivos').get()).docs.slice(0, MAX_ARQUIVOS);
-  let lidos = 0;
+  // a leitura retomada (UHRKH7): os já lidos ficam e contam no andamento
+  let lidos = docs.filter(x => x.get('status') === 'lido' || x.get('status') === 'erro').length;
   for (const doc of docs) {
     const a = doc.data();
     if (a.status !== 'pendente') continue;
@@ -206,6 +207,8 @@ async function lerLote(db, ref, lote, log) {
     lidos++;
     if (lidos % 5 === 0) await ref.update({ lidos }).catch(() => {});
   }
+  // excluído na tela durante a leitura: continua cancelado, para o robô apagar
+  if ((await ref.get()).get('status') === 'cancelado') return;
   await ref.update({ status: 'lido', lidos, lidoEm: new Date().toISOString() });
   log('lote do DP:', lidos, 'arquivo(s) lido(s) (' + (lote.criadoPor || '?') + ')');
   painel.atividade('gmail', 'Leu o lote do DP (' + lidos + ' arquivos)', lote.criadoPor ? 'pedido de ' + lote.criadoPor : '');
@@ -310,6 +313,27 @@ async function dispararLote(db, ref, lote, deps) {
   painel.atividade('gmail', 'Disparou o lote do DP (' + enviados + ' clientes' + (erros ? ', ' + erros + ' com erro' : '') + ')', lote.disparadoPor ? 'pedido de ' + lote.disparadoPor : '');
 }
 
+/**
+ * O que fazer com o lote que ficou no meio quando o robô parou (03/12/2026, chamado UHRKH7: a fila só traz o que está
+ * 'pendente', então o 'lendo' interrompido ficava assim para sempre). A leitura volta para a fila (o que já foi lido fica);
+ * o disparo não é repetido às cegas, para ninguém receber duas vezes. null = nada a fazer. O do Fiscal usa o mesmo.
+ */
+function depoisDeReiniciar(status, agora, onde = 'em "Enviados"') {
+  if (status === 'lendo') return { status: 'pendente' };
+  if (status === 'disparando') return { status: 'erro', erro: 'o robô reiniciou no meio do disparo; confira ' + onde + ' quem já recebeu antes de mandar de novo', erroEm: agora };
+  return null;
+}
+
+async function recuperarInterrompidos(db, { colecao, nome, onde }, log) {
+  const presos = await db.collection(colecao).where('status', 'in', ['lendo', 'disparando']).get();
+  for (const d of presos.docs) {
+    const muda = depoisDeReiniciar(d.get('status'), new Date().toISOString(), onde);
+    if (!muda) continue;
+    await d.ref.update(muda);
+    log(nome, d.id, 'tinha ficado no meio:', muda.status === 'pendente' ? 'volta para a leitura' : 'disparo marcado com erro');
+  }
+}
+
 // deps: { enviar(dados), getDrive(), config() (a assinatura: config/cobranca), caixa, log }
 function iniciarLoteDp(db, deps) {
   const { log } = deps;
@@ -322,11 +346,13 @@ function iniciarLoteDp(db, deps) {
     try {
       do {
         deNovo = false;
-        const snap = await db.collection(COLECAO).where('status', 'in', ['pendente', 'disparar']).get();
+        const snap = await db.collection(COLECAO).where('status', 'in', ['pendente', 'disparar', 'cancelado']).get();
         for (const doc of snap.docs.sort((a, b) => String(a.get('criadoEm')).localeCompare(String(b.get('criadoEm'))))) {
           const lote = doc.data();
           try {
-            if (lote.status === 'pendente') await lerLote(db, doc.ref, lote, log);
+            // excluído na tela (UHRKH7): some do banco, com os arquivos e os pedaços
+            if (lote.status === 'cancelado') { await db.recursiveDelete(doc.ref); log('lote do DP', doc.id, 'excluído por', lote.canceladoPor || '?'); }
+            else if (lote.status === 'pendente') await lerLote(db, doc.ref, lote, log);
             else if (agendadoNoFuturo(lote)) continue;   // agendado: espera a hora (ficha E17)
             else await dispararLote(db, doc.ref, lote, deps);
           } catch (err) {
@@ -338,7 +364,10 @@ function iniciarLoteDp(db, deps) {
       } while (deNovo);
     } catch (err) { log('lote do DP: não li a fila:', err.message); } finally { ocupado = false; require('./ocupado').marcar('lote-dp', null); }
   }
-  ouvir('Lote do DP', () => db.collection(COLECAO).where('status', 'in', ['pendente', 'disparar']), () => { void atender(); }, log);
+  // primeiro o que ficou no meio; só depois a fila, para a recuperação não pegar o lote que esta partida já está atendendo
+  recuperarInterrompidos(db, { colecao: COLECAO, nome: 'lote do DP', onde: 'no histórico de envios do DP' }, log)
+    .catch(err => log('lote do DP: não recuperei os interrompidos:', err.message))
+    .then(() => ouvir('Lote do DP', () => db.collection(COLECAO).where('status', 'in', ['pendente', 'disparar', 'cancelado']), () => { void atender(); }, log));
   // o agendado não muda nada no banco na hora marcada: o robô olha a fila de novo de tempo em tempo (ficha E17)
   setInterval(() => { void atender(); }, OLHAR_AGENDADOS_MS);
   // o lote esquecido some, com os arquivos e os pedaços
@@ -354,6 +383,8 @@ function iniciarLoteDp(db, deps) {
 
 module.exports = {
   iniciarLoteDp,
+  // o lote que ficou no meio ao reiniciar (UHRKH7), também para o do Fiscal
+  depoisDeReiniciar, recuperarInterrompidos,
   // o lote do Fiscal (lote-fiscal.js, 03/11/2026) usa o mesmo cadastro do arquivador, os mesmos pedaços e a mesma checagem
   contextoDoArquivador, bufferDoArquivo, apagarPartes,
   // puras, pro teste

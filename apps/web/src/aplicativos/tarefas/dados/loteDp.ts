@@ -72,6 +72,8 @@ export interface LoteDp {
   disparadoPor: string;
   /** o envio agendado (ISO com o fuso de Brasília); '' = sai na hora (plano do Acessórias, 17/11/2026, ficha E17) */
   agendadoPara: string;
+  /** quando o disparo foi pedido; '' antes dele */
+  pedidoEm?: string;
   resultados: ResultadoDoLote[];
 }
 
@@ -93,6 +95,14 @@ export interface RepoLoteDp {
   disparar(lote: string, agendadoPara?: string): Promise<void>;
   /** desfaz o agendamento: o lote volta a esperar o Enviar (ficha E17) */
   cancelarAgendamento(lote: string): Promise<void>;
+  /** exclui o lote que travou antes do disparo (marca 'cancelado'; o robô apaga o lote, os arquivos e os pedaços) */
+  excluir(lote: string): Promise<void>;
+  /** esta página ainda está mandando os arquivos do lote ao banco */
+  enviandoAqui(lote: string): boolean;
+  /** o envio que parou no meio segue só com os arquivos que chegaram inteiros */
+  seguirComOsQueChegaram(lote: string): Promise<void>;
+  /** a leitura que deu erro volta para a fila do robô */
+  lerDeNovo(lote: string): Promise<void>;
   assinar(f: () => void): () => void;
   versao(): number;
 }
@@ -149,6 +159,15 @@ export function criarLoteDpMemoria(): RepoLoteDp {
     async escolher(id, a, escolha) { mudarArquivo(id, a, { escolha }); },
     async tirar(id, a, fora) { mudarArquivo(id, a, { fora }); },
     async cancelarAgendamento(id) { mudarLote(id, { status: 'lido', agendadoPara: '' }); },
+    async excluir(id) {
+      const k = lotes.findIndex(l => l.id === id);
+      if (k >= 0) lotes.splice(k, 1);
+      arquivos.delete(id);
+      mudou();
+    },
+    enviandoAqui: () => false,
+    async seguirComOsQueChegaram(id) { mudarLote(id, { status: 'lido' }); },
+    async lerDeNovo(id) { mudarLote(id, { status: 'lido', erro: '' }); },
     async disparar(id, agendadoPara) {
       // agendado: nos exemplos fica esperando (não há robô para disparar na hora)
       if (agendadoPara) { mudarLote(id, { status: 'disparar', agendadoPara, disparadoPor: 'exemplo' }); return; }
