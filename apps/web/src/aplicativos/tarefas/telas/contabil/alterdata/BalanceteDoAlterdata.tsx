@@ -1,7 +1,7 @@
 // O Balancete e o Razão do Alterdata lidos do backup, no módulo Alterdata (02/12/2026; SÓ no modo
 // desenvolvedor). O balancete com a hierarquia (sintéticas em negrito, recuadas pelo nível) e as quatro colunas; clicar numa
 // analítica abre o razão dela, com o saldo acumulado. Só as peças do catálogo, no desenho da página do SCI.
-import { Alerta, CampoArquivos, CampoEscolha, Icone, Segmentado, useCarregando, Vazio } from '@nads/ui';
+import { Alerta, BotaoAcao, CampoArquivos, CampoEscolha, Icone, Segmentado, useCarregando, Vazio } from '@nads/ui';
 import { tarefas as t } from '@nads/core';
 import { useEffect, useRef } from 'react';
 import { chaveDaConta, reduzidaNaTela, saldoNaTela, type ContaDoBalancete, type LadoDoLancamento } from '../../../dados/alterdataBalancete';
@@ -70,7 +70,10 @@ function RazaoPorConta({ vm }: { vm: Vm }) {
       <header className="fc-cartao-topo">
         <h3 className="fc-cartao-titulo">Razão</h3>
         {conta && <span className="fc-contagem">{razao.length === 1 ? '1 lançamento' : razao.length + ' lançamentos'}</span>}
-        <div className="fc-acoes"><CampoEscolha valor={conta ? chaveDaConta(conta) : ''} opcoes={opcoes} onMudar={vm.escolher} vazio="Escolha uma conta" rotulo="Conta do razão" /></div>
+        <div className="fc-acoes">
+          <CampoEscolha valor={conta ? chaveDaConta(conta) : ''} opcoes={opcoes} onMudar={vm.escolher} vazio="Escolha uma conta" rotulo="Conta do razão" />
+          {!!razao.length && <BotaoAcao className="btn btn-outline btn-sm" onClick={vm.baixarRazaoDaConta}><Icone nome="download" width={14} height={14} />Baixar esta conta</BotaoAcao>}
+        </div>
       </header>
       {!conta ? (
         <Vazio icone="list" titulo="Escolha uma conta" texto="Clique numa conta analítica do balancete, ou escolha aqui: saem os lançamentos dela com o saldo acumulado." />
@@ -123,6 +126,8 @@ export function BalanceteDoAlterdata(props: Parameters<typeof useBalanceteDoAlte
                 <Icone nome="search" width={16} height={16} />
                 <input type="text" placeholder="Classificação, código ou nome" aria-label="Buscar a conta" value={vm.busca} onChange={ev => vm.setBusca(ev.target.value)} />
               </label>
+              <BotaoAcao className="btn btn-outline btn-sm" onClick={vm.baixarBalancete} title="O balancete do mês em .xlsx, no formato do arquivo do programa"><Icone nome="download" width={14} height={14} />Baixar balancete</BotaoAcao>
+              <BotaoAcao className="btn btn-outline btn-sm" onClick={vm.baixarRazao} title="O razão de todas as contas em .csv"><Icone nome="download" width={14} height={14} />Baixar razão</BotaoAcao>
               {abrir}
             </div>
           )}

@@ -1,11 +1,13 @@
 // ViewModel do Balancete e Razão do módulo Alterdata (02/12/2026; só no modo desenvolvedor). Os dados chegam prontos: do
 // que o robô guardou no banco (rodando local com dados de exemplo, o balancete inventado) ou de um arquivo .json do backup
 // aberto na tela, que passa na frente (fica só na memória deste navegador; some ao recarregar).
-import { useRetorno } from '@nads/ui';
+import { baixarBytes, useRetorno } from '@nads/ui';
 import { useState } from 'react';
 import {
   chaveDaConta, dadosDaCompetencia, filtrarContas, lerArquivoDoBalancete, razaoDaConta, totaisDoBalancete, type DadosDoBalancete,
 } from '../../../dados/alterdataBalancete';
+import { emLatin1, nomeDoBalancete, nomeDoRazao, planilhaDoBalancete, textoDoRazao } from '../../../dados/alterdataExportar';
+import { tipoDoArquivo } from '../../../dados/alterdata';
 import { useAlterdata } from '../../../dados/repo';
 
 // o que já foi aberto nesta visita, por empresa: trocar de página e voltar não perde
@@ -29,6 +31,12 @@ export function useBalanceteDoAlterdata({ codigo, competencia, onCompetencia }: 
   const dados = aberto || noBanco.dados;
   const analiticas = dados ? dados.contas.filter(c => c.tipo === 1) : [];
   const conta = analiticas.find(c => chaveDaConta(c) === escolhida) || null;
+  // o Baixar: sempre o mês inteiro, sem a busca nem o filtro da tela
+  const baixar = (gerar: (d: DadosDoBalancete) => { nome: string; bytes: Uint8Array }) => {
+    if (!dados) return;
+    try { const a = gerar(dados); baixarBytes(a.bytes, a.nome, tipoDoArquivo(a.nome)); }
+    catch (e) { toast('Não consegui gerar o arquivo: ' + (e instanceof Error ? e.message : String(e))); }
+  };
 
   return {
     dados,
@@ -46,6 +54,9 @@ export function useBalanceteDoAlterdata({ codigo, competencia, onCompetencia }: 
     /** as contas que dá para escolher no razão: as analíticas com saldo ou movimento */
     opcoesDoRazao: filtrarContas(analiticas, { todas: false, busca: '' }),
     razao: dados && conta ? razaoDaConta(conta, dados.lancamentos) : [],
+    baixarBalancete: () => baixar(d => ({ nome: nomeDoBalancete(d), bytes: planilhaDoBalancete(d.contas) })),
+    baixarRazao: () => baixar(d => ({ nome: nomeDoRazao(d), bytes: emLatin1(textoDoRazao(d)) })),
+    baixarRazaoDaConta: () => baixar(d => ({ nome: nomeDoRazao(d, conta), bytes: emLatin1(textoDoRazao(d, conta)) })),
     async abrir(arquivo: File) {
       try {
         const novo = lerArquivoDoBalancete(await arquivo.text());
