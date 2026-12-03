@@ -8,16 +8,17 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 const c = tarefas.checklist;
 type Item = tarefas.checklist.ItemDoChecklist;
-const MAIOR_ITEM = 300;
+const MAIOR_ITEM = c.MAIOR_ITEM;
 
-/** o rótulo dos Detalhes com o progresso (2/5) e, para quem muda, o botão Checklist à direita */
-export function RotuloComChecklist({ rotulo, htmlFor, descricao, onMudar }: { rotulo: ReactNode; htmlFor?: string; descricao: string; onMudar?: (descricao: string) => void }) {
+/** o rótulo dos Detalhes com o progresso (2/5) e, para quem muda, o botão Checklist à direita (acoes: outros botões antes dele) */
+export function RotuloComChecklist({ rotulo, htmlFor, descricao, onMudar, acoes }: { rotulo: ReactNode; htmlFor?: string; descricao: string; onMudar?: (descricao: string) => void; acoes?: ReactNode }) {
   const { texto, itens } = c.separar(descricao);
   const { feitos, total } = c.progresso(itens);
   return (
     <div className="tdl-detalhe-rotulo">
       {htmlFor ? <label htmlFor={htmlFor}>{rotulo}</label> : <span className="field-rotulo">{rotulo}</span>}
       {total > 0 && <span className={'tdl-check-progresso num' + (feitos === total ? ' completo' : '')} title={feitos + ' de ' + total + ' feitos'}>{feitos}/{total}</span>}
+      {acoes}
       {onMudar && total === 0 && (
         <button type="button" className="btn btn-ghost btn-sm tdl-check-novo" title="Pôr uma lista de itens para marcar"
           onClick={() => { pedirFoco(0); onMudar(c.juntar(texto, [{ feito: false, texto: '' }])); }}>

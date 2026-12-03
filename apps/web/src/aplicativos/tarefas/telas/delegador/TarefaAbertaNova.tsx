@@ -12,6 +12,8 @@ import { Link } from 'react-router';
 import { Propriedade } from '../financeiro/partes/Propriedade';
 import { SeloDoStatus } from './partes/SelosDaTarefa';
 import { ChecklistDaTarefa, comTextoNovo, RotuloComChecklist, textoSemChecklist } from './partes/ChecklistDaTarefa';
+import { BotaoDoBalancete, PainelDoBalancete } from './partes/BalanceteNoChecklist';
+import { useBalanceteNoChecklist } from './partes/useBalanceteNoChecklist';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../../comum/novidades';
 import { lembrarAgora } from './useLembreteDoRecebimento';
@@ -279,6 +281,9 @@ function EntregaDoOfficeBoy({ vm }: { vm: Vm }) {
 
 function Descricao({ vm }: { vm: Vm }) {
   const id = useId();
+  // importar o balancete e pôr as contas no checklist (03/12/2026): só para quem é do Contábil
+  const balancete = useBalanceteNoChecklist(vm.rascunho.descricao, vm.setDescricao, vm.maiorDescricao);
+  const contabil = balancete.disponivel;
   // em branco e só para ler (a concluída, ou de quem não muda): some, como o prazo (13/11/2026: "so oculta ele... nao deixa exposto")
   if (!vm.podeMudarDetalhes && !vm.rascunho.descricao.trim()) return null;
   // só para ler, o texto sem a caixa (16/11/2026: "Detalhes depois das tarefas e documentos concluidas não pode ser editadas")
@@ -300,12 +305,14 @@ function Descricao({ vm }: { vm: Vm }) {
   };
   return (
     <div className="field">
-      <RotuloComChecklist rotulo="Detalhes" htmlFor={id} descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} />
+      <RotuloComChecklist rotulo="Detalhes" htmlFor={id} descricao={vm.rascunho.descricao} onMudar={vm.setDescricao}
+        acoes={contabil && <BotaoDoBalancete vm={balancete} />} />
       <textarea id={id} rows={4} className="ini-detalhe-caixa" value={textoSemChecklist(vm.rascunho.descricao)} onPaste={colar}
         maxLength={vm.maiorDescricao - (vm.rascunho.descricao.length - textoSemChecklist(vm.rascunho.descricao).length)}
         placeholder={'Os detalhes, o que já foi visto, onde estão os documentos' + (vm.podeColarPrint ? '. Cole um print com Ctrl+V' : '')}
         onChange={e => vm.setDescricao(comTextoNovo(vm.rascunho.descricao, e.target.value))} />
       <ChecklistDaTarefa descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} maior={vm.maiorDescricao} />
+      {contabil && <PainelDoBalancete vm={balancete} />}
       <PrintsColados vm={vm} />
     </div>
   );

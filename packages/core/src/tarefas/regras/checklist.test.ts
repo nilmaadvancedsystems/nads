@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { juntar, progresso, separar } from './checklist';
+import { itemDaConta, juntar, MAIOR_ITEM, progresso, separar } from './checklist';
 
 describe('o checklist nos Detalhes da tarefa', () => {
   it('sem itens, a descrição fica como está', () => {
@@ -20,11 +20,27 @@ describe('o checklist nos Detalhes da tarefa', () => {
   });
   it('lê os jeitos de escrever à mão, o item vazio e o x maiúsculo', () => {
     expect(separar('[ ] um\n* [X] dois\n- [ ]\n  - [x]   três  ').itens).toEqual([
-      { feito: false, texto: 'um' }, { feito: true, texto: 'dois' }, { feito: false, texto: '' }, { feito: true, texto: '  três' },
+      { feito: false, texto: 'um' }, { feito: true, texto: 'dois' }, { feito: false, texto: '' }, { feito: true, texto: '  três  ' },
     ]);
+  });
+  it('o espaço no fim do item (quem está digitando "Conferir ") volta igual', () => {
+    for (const texto of ['Conferir ', 'Conferir  o ', ' ']) {
+      const itens = [{ feito: false, texto }];
+      expect(separar(juntar('Detalhes', itens)).itens).toEqual(itens);
+    }
   });
   it('o item não quebra linha e o progresso conta os feitos', () => {
     expect(juntar('', [{ feito: false, texto: 'a\nb' }])).toBe('- [ ] a b');
     expect(progresso([{ feito: true, texto: 'a' }, { feito: false, texto: 'b' }])).toEqual({ feitos: 1, total: 2 });
+  });
+  it('a conta do balancete vira o item para revisar, com o saldo e a observação', () => {
+    const conta = { codigo: '21303', nome: 'Rescisões a pagar', valor: 483.29, dc: 'D' as const };
+    expect(itemDaConta(conta, ' não zera,\n conferir o TRCT ')).toBe('Revisar 21303 Rescisões a pagar (483,29 D): não zera, conferir o TRCT');
+    expect(itemDaConta({ ...conta, valor: 12345.6, dc: 'C' })).toBe('Revisar 21303 Rescisões a pagar (12.345,60 C)');
+    expect(itemDaConta({ ...conta, valor: 0 })).toBe('Revisar 21303 Rescisões a pagar (0,00)');
+    expect(itemDaConta(conta, 'x'.repeat(400)).length).toBe(MAIOR_ITEM);
+    // o item volta igual pelo texto da descrição
+    const texto = itemDaConta(conta, 'conferir');
+    expect(separar(juntar('', [{ feito: false, texto }])).itens[0].texto).toBe(texto);
   });
 });

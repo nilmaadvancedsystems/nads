@@ -2,6 +2,7 @@
 // ficam no próprio texto da descrição, uma linha cada, no jeito do Markdown ("- [ ] fazer" e "- [x] feito"): o banco, as
 // regras do Firestore, o histórico e o limite de tamanho não mudam, e quem lê o texto puro (o aviso, a lista dos
 // colaboradores) ainda entende. Aqui só separar o texto dos itens e juntar de volta; a tela é que desenha as caixinhas.
+import { DUAS_CASAS } from '../../formatos';
 
 export interface ItemDoChecklist { feito: boolean; texto: string }
 export interface DescricaoComChecklist { texto: string; itens: ItemDoChecklist[] }
@@ -15,7 +16,8 @@ export function separar(descricao: string): DescricaoComChecklist {
   const itens: ItemDoChecklist[] = [];
   for (const linha of (descricao || '').split('\n')) {
     const m = LINHA.exec(linha);
-    if (m) itens.push({ feito: m[1] !== ' ', texto: m[2].trimEnd() });
+    // o fim do item fica como está: cortar ali comia o espaço de quem está digitando (03/12/2026)
+    if (m) itens.push({ feito: m[1] !== ' ', texto: m[2] });
     else texto.push(linha);
   }
   // a linha em branco que separa o texto dos itens é do juntar, não do texto
@@ -33,4 +35,20 @@ export function juntar(texto: string, itens: readonly ItemDoChecklist[]): string
 /** quantos itens feitos de quantos (o "2/5" ao lado do rótulo) */
 export function progresso(itens: readonly ItemDoChecklist[]): { feitos: number; total: number } {
   return { feitos: itens.filter(i => i.feito).length, total: itens.length };
+}
+
+/** o maior item que a tela deixa escrever */
+export const MAIOR_ITEM = 300;
+
+/**
+ * A conta do balancete que quem recebe a tarefa vai revisar, como item do checklist (Vitor, 03/12/2026: o Contábil importa o
+ * balancete ao delegar, marca as contas e escreve a observação de cada uma): "Revisar 21303 Rescisões a pagar (483,29 D): não
+ * zera, conferir o TRCT". Sem observação, só a conta e o saldo; o que passar do tamanho do item é cortado no fim.
+ */
+export function itemDaConta(conta: { codigo: string; nome: string; valor: number; dc: 'D' | 'C' }, observacao = ''): string {
+  const saldo = DUAS_CASAS.format(Math.abs(conta.valor)) + (Math.abs(conta.valor) >= 0.005 ? ' ' + conta.dc : '');
+  const nome = conta.nome.replace(/\s+/g, ' ').trim();
+  const obs = observacao.replace(/\s+/g, ' ').trim();
+  const texto = 'Revisar ' + conta.codigo + (nome && nome !== conta.codigo ? ' ' + nome : '') + ' (' + saldo + ')' + (obs ? ': ' + obs : '');
+  return texto.slice(0, MAIOR_ITEM);
 }
