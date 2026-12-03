@@ -494,9 +494,22 @@ def exportar(prev):
     if not tipo_ok:
         falhar('não achei o tipo "XLS Dados Arquivo"')
     time.sleep(.6)
+    def texto_do_campo(c):
+        # o texto de um campo de outro programa só vem pelo WM_GETTEXT (o GetWindowText devolve vazio)
+        try:
+            return EditWrapper(c).text_block()
+        except Exception:
+            return ''
+
     def onde_do_arquivo():
-        cands = [c for c in filhos(d) if win32gui.IsWindowVisible(c) and ('edit' in classe(c).lower() or 'combo' in classe(c).lower())
-                 and ('\\' in texto(c) or texto(c).lower().endswith(('.xls', '.pdf', '.txt', '.csv')))]
+        # o "Onde": o TEdit logo abaixo do Tipo (o combo do XLS), no mesmo quadro
+        ty = win32gui.GetWindowRect(cx)[1]
+        cands = sorted([c for c in filhos(d) if classe(c) == 'TEdit' and win32gui.IsWindowVisible(c) and win32gui.GetWindowRect(c)[1] > ty],
+                       key=lambda c: win32gui.GetWindowRect(c)[1] - ty)
+        for c in cands:
+            t = texto_do_campo(c)
+            if '\\' in t or t.lower().endswith(('.xls', '.pdf', '.txt', '.csv')):
+                return c
         return cands[0] if cands else None
     onde = esperar(onde_do_arquivo, 5)
     if not onde:
@@ -509,7 +522,9 @@ def exportar(prev):
     except Exception:
         win32gui.SendMessage(onde, win32con.WM_SETTEXT, 0, DESTINO)
     time.sleep(.4)
-    diag('o arquivo: ' + texto(onde))
+    diag('o arquivo: ' + texto_do_campo(onde))
+    if os.path.basename(DESTINO).lower() not in texto_do_campo(onde).lower():
+        falhar('o "Onde" não ficou com o arquivo pedido (' + texto_do_campo(onde) + ')')
     ok = filho(d, 'TButton', 'OK')
     if not ok:
         falhar('não achei o OK do Imprimir')
