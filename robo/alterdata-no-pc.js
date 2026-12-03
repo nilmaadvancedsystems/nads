@@ -91,25 +91,55 @@ setInterval(() => { void subirEnsino(); }, 30 * 1000).unref();
 // interface?"): cria uma vez, se não existir (apagou, volta na próxima vez que o robô ligar)
 function atalhoDoGravador() {
   if (process.platform !== 'win32') return;
-  const alvo = path.join(__dirname, 'gravador.cmd').replace(/'/g, "''");
   const pasta = __dirname.replace(/'/g, "''");
-  const ps = "$a = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Gravador de rotinas.lnk'; if (-not (Test-Path $a)) { "
-    + "$l = (New-Object -ComObject WScript.Shell).CreateShortcut($a); $l.TargetPath = '" + alvo + "'; $l.WorkingDirectory = '" + pasta + "'; "
-    + "$l.WindowStyle = 7; $l.IconLocation = 'shell32.dll,138'; $l.Description = 'Gravar uma rotina para ensinar o robô'; $l.Save(); 'criado' }";
+  const ps = "$a = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Gravador de rotinas.lnk'; "
+    + "$l = (New-Object -ComObject WScript.Shell).CreateShortcut($a); $l.TargetPath = '" + pythonDoGravador().replace(/'/g, "''") + "'; $l.Arguments = '-I \"" + path.join(__dirname, 'gravador.py').replace(/'/g, "''") + "\"'; $l.WorkingDirectory = '" + pasta + "'; "
+    + "$l.IconLocation = '" + path.join(__dirname, 'gravador.ico').replace(/'/g, "''") + ",0'; $l.Description = 'Gravar uma rotina para ensinar o robô'; $l.Save(); 'criado'";
   execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true, timeout: 30 * 1000 },
     (err, out) => { if (err) log('atalho do Gravador: não criei:', err.message); else if (String(out).includes('criado')) log('atalho do Gravador de rotinas criado na área de trabalho'); });
 }
 setTimeout(atalhoDoGravador, 8 * 1000).unref();
-// e abre o Gravador uma vez (02/12/2026, Vitor: "consegue abrir ele pra mim"): a marca ensino\.gravador-aberto diz que já abriu
+// e no menu Iniciar (02/12/2026, Vitor: "fixa ele no menu inicar pra mim"): o atalho em Programas (aparece em Todos os apps e
+// na busca); o Windows não deixa programa nenhum fixar sozinho, o "Fixar em Iniciar" é um clique com o botão direito nele
+function atalhoNoIniciar() {
+  if (process.platform !== 'win32') return;
+  const exe = pythonDoGravador().replace(/'/g, "''");
+  const script = path.join(__dirname, 'gravador.py').replace(/'/g, "''");
+  const pasta = __dirname.replace(/'/g, "''");
+  const ps = "$a = Join-Path ([Environment]::GetFolderPath('Programs')) 'Gravador de rotinas.lnk'; "
+    + "$l = (New-Object -ComObject WScript.Shell).CreateShortcut($a); $l.TargetPath = '" + exe + "'; $l.Arguments = '-I \"" + script + "\"'; "
+    + "$l.WorkingDirectory = '" + pasta + "'; $l.IconLocation = '" + path.join(__dirname, 'gravador.ico').replace(/'/g, "''") + ",0'; $l.Description = 'Gravar uma rotina para ensinar o robô'; $l.Save(); 'ok'";
+  execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true, timeout: 30 * 1000 },
+    (err, out) => { if (err) log('atalho do Gravador no Iniciar: não criei:', err.message); else if (String(out).includes('ok')) log('atalho do Gravador de rotinas no menu Iniciar'); });
+}
+setTimeout(atalhoNoIniciar, 10 * 1000).unref();
+// o pythonw ao lado do Python do robô (sem console); sem ele, o python
+function pythonDoGravador() {
+  let py = process.env.PYTHON_EXE || ['D:\\Programas\\Python313\\python.exe'].find(p => fs.existsSync(p)) || '';
+  if (!py) {
+    try { py = String(require('child_process').execFileSync('where', ['python'], { windowsHide: true })).split(/\r?\n/).map(x => x.trim()).find(x => x && !/WindowsApps/i.test(x)) || 'python'; }
+    catch (e) { py = 'python'; }
+  }
+  const pyw = path.join(path.dirname(py), 'pythonw.exe');
+  return fs.existsSync(pyw) ? pyw : py;
+}
+// e abre o Gravador (02/12/2026, Vitor: "consegue abrir ele pra mim" / "nao, abre ele ai"): uma vez por marca (a ensino\.gravador-aberto-N);
+// pelo Python do robô (o pythonw ao lado do python.exe), direto, sem o cmd; o que o Python disser vai para ensino\gravador-abrir.log
+const MARCA_DO_GRAVADOR = '.gravador-aberto-3';   // cada "abre ele ai" do Vitor sobe o número
 function abrirGravadorUmaVez() {
   if (process.platform !== 'win32') return;
-  const marca = path.join(PASTA_ENSINO, '.gravador-aberto');
+  const marca = path.join(PASTA_ENSINO, MARCA_DO_GRAVADOR);
   if (fs.existsSync(marca)) return;
   try { fs.mkdirSync(PASTA_ENSINO, { recursive: true }); fs.writeFileSync(marca, new Date().toISOString()); } catch (e) { return; }
   const { spawn } = require('child_process');
+  const exe = pythonDoGravador();
   try {
-    spawn('cmd', ['/c', path.join(__dirname, 'gravador.cmd')], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-    log('abri o Gravador de rotinas');
+    const saida = fs.openSync(path.join(PASTA_ENSINO, 'gravador-abrir.log'), 'a');
+    const filho = spawn(exe, ['-I', path.join(__dirname, 'gravador.py')], { cwd: __dirname, detached: true, stdio: ['ignore', saida, saida] });
+    filho.on('error', err => log('não abri o Gravador (' + exe + '):', err.message));
+    filho.on('exit', c => { if (c) log('o Gravador fechou com erro ' + c + ' (veja ensino\\gravador-abrir.log e ensino\\gravador.log)'); });
+    filho.unref();
+    log('abri o Gravador de rotinas (' + exe + ')');
   } catch (err) { log('não abri o Gravador:', err.message); }
 }
 setTimeout(abrirGravadorUmaVez, 12 * 1000).unref();

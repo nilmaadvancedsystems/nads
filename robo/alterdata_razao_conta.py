@@ -29,7 +29,12 @@ import alterdata_processo as proc  # noqa: E402
 # o "só consultar" (Vitor, 02/12/2026, ensinando do zero: "ir em lançamentos, selecionar empresa, conta, período e pesquisar, faz
 # isso e para"): preenche, clica em Consultar e para com a tela aberta, sem exportar e sem fechar nada (nem no erro)
 SO_CONSULTAR = '--so-consultar' in sys.argv
-ARGS = [a for a in sys.argv[1:] if a != '--so-consultar']
+# a contrapartida em bloco (02/12/2026, o "Alterar contas em lote" que o Vitor gravou): consulta, marca todas as linhas, Ajustes em
+# bloco › Contrapartida, a conta nova, Gravar e Atualizar; a tela fica aberta
+CONTRAPARTIDA = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--contrapartida=')), '')
+# a trava do nome: só grava se o nome da conta nova no Alterdata tiver este pedaço ("deprecia"); sem ele, não grava
+NOME_TEM = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--nome-tem=')), '')
+ARGS = [a for a in sys.argv[1:] if a != '--so-consultar' and not a.startswith(('--contrapartida=', '--nome-tem='))]
 CODIGO = ARGS[0] if ARGS else ''
 CONTA = ARGS[1] if len(ARGS) > 1 else ''
 INICIO = ARGS[2] if len(ARGS) > 2 else ''
@@ -340,7 +345,7 @@ def falhar(motivo):
         motivo = alterdata_tela.resumo_do_erro(motivo, 'fiscal-' + RELATORIO)
     except Exception:
         pass
-    if not SO_CONSULTAR:   # no "só consultar", a tela fica onde parou
+    if not SO_CONSULTAR and not CONTRAPARTIDA:   # no "só consultar" e na contrapartida, a tela fica onde parou
         try:
             limpar()
         except Exception:
@@ -386,7 +391,30 @@ class _W:
         self.handle = h
 
 
+def consulta_aberta(principal):
+    """A Consulta de Movimentos que já está aberta neste Contábil (dentro da principal ou solta), ou None."""
+    pid = proc.pid_da_janela(principal)
+    for h in janelas_dentro(principal):
+        if win32gui.GetClassName(h) == 'TfrmConsultaMovimento':
+            return h
+    for h in topo_do_fiscal():
+        if win32gui.GetClassName(h) == 'TfrmConsultaMovimento' and proc.pid_da_janela(h) == pid and win32gui.IsWindowVisible(h):
+            return h
+    return None
+
+
 def abrir_a_consulta(principal):
+    # já na tela (02/12/2026, Vitor: "pede ele para ler se esta na tela e so prosseguir, ao inves de inciar tudo do zero"): sem a
+    # faixa de opções, a mesma janela
+    h = consulta_aberta(principal)
+    if h:
+        passo('a Consulta de Movimentos já estava aberta: continuo dali')
+        FORM['h'] = h
+        try:
+            win32gui.SetForegroundWindow(h)
+        except Exception:
+            pass
+        return h
     antes = set(topo_do_fiscal())
     import alterdata_faixa as fx
     passo('abrindo Consultas → Lançamentos')
@@ -463,11 +491,16 @@ def preencher(h):
     if not textos:
         falhar('não achei a caixa da empresa')
     emp = textos[0]
-    passo('empresa ' + CODIGO)
-    clicar(emp, 'campo Empresa: ' + str(int(CODIGO)))
-    keyboard.send_keys('^a{DEL}' + str(int(CODIGO)) + '{ENTER}', pause=0.04)
-    time.sleep(1.5)
-    mensagem_na_frente('ao escolher a empresa ' + CODIGO)
+    so_digitos = lambda v: ''.join(ch for ch in str(v or '') if ch.isdigit())
+    na_tela = so_digitos(valor(emp))
+    if na_tela and int(na_tela) == int(CODIGO):
+        passo('empresa ' + CODIGO + ' (já estava na tela)')
+    else:
+        passo('empresa ' + CODIGO)
+        clicar(emp, 'campo Empresa: ' + str(int(CODIGO)))
+        keyboard.send_keys('^a{DEL}' + str(int(CODIGO)) + '{ENTER}', pause=0.04)
+        time.sleep(1.5)
+        mensagem_na_frente('ao escolher a empresa ' + CODIGO)
     # a conta: a caixa estreita da mesma linha, depois da empresa (as largas são os nomes que o Alterdata mostra)
     textos = sorted([e for e in its if classe(e) == 'TcxTextEdit'], key=lambda e: (caixa(e)[1] // 20, caixa(e)[0]))
     linha = [e for e in textos if abs(caixa(e)[1] - caixa(emp)[1]) < 15 and caixa(e)[0] > caixa(emp)[0] + 5]
@@ -475,19 +508,25 @@ def preencher(h):
     conta = (estreitas or linha)[:1]
     if not conta:
         falhar('não achei a caixa da conta')
-    passo('conta ' + CONTA)
-    clicar(conta[0], 'campo Conta: ' + CONTA)
-    keyboard.send_keys('^a{DEL}' + CONTA + '{TAB}', pause=0.04)
-    time.sleep(1)
-    mensagem_na_frente('ao escolher a conta ' + CONTA)
-    passo('período ' + INICIO + ' a ' + FIM)
+    if so_digitos(valor(conta[0])) == so_digitos(CONTA):
+        passo('conta ' + CONTA + ' (já estava na tela)')
+    else:
+        passo('conta ' + CONTA)
+        clicar(conta[0], 'campo Conta: ' + CONTA)
+        keyboard.send_keys('^a{DEL}' + CONTA + '{TAB}', pause=0.04)
+        time.sleep(1)
+        mensagem_na_frente('ao escolher a conta ' + CONTA)
     mascaras = sorted([e for e in its if classe(e) == 'TcxMaskEdit'], key=lambda e: (caixa(e)[1] // 20, caixa(e)[0]))
     if len(mascaras) < 2:
         falhar('não achei as duas datas do período')
-    for c, d in zip(mascaras[:2], (INICIO, FIM)):
-        clicar(c, 'período ' + d)
-        keyboard.send_keys('{HOME}' + d.replace('/', '') + '{TAB}', pause=0.04)
-        time.sleep(.4)
+    if INICIO in valor(mascaras[0]) and FIM in valor(mascaras[1]):
+        passo('período ' + INICIO + ' a ' + FIM + ' (já estava na tela)')
+    else:
+        passo('período ' + INICIO + ' a ' + FIM)
+        for c, d in zip(mascaras[:2], (INICIO, FIM)):
+            clicar(c, 'período ' + d)
+            keyboard.send_keys('{HOME}' + d.replace('/', '') + '{TAB}', pause=0.04)
+            time.sleep(.4)
     lidos = [valor(c) for c in mascaras[:2]]
     diag('o período na tela: ' + ' a '.join(x or '(sem leitura)' for x in lidos))
     if all(lidos) and not (INICIO in lidos[0] and FIM in lidos[1]):
@@ -507,6 +546,108 @@ def preencher(h):
     while time.time() < limite:
         time.sleep(.5)
         checar_aviso('depois do Consultar')
+
+
+def alterar_contrapartida(h):
+    """Ajustes em bloco › Contrapartida em todas as linhas da consulta (o caminho gravado pelo Vitor em 02/12/2026): marca a caixa do
+    cabeçalho da grade, Ajustes em bloco, Contrapartida, a conta nova, Gravar e Atualizar. Só grava se o Alterdata mostrar o nome da
+    conta nova (conta que não existe não passa)."""
+    time.sleep(1.5)
+    its = itens(h)
+    x0, y0, _, _ = win32gui.GetWindowRect(h)
+    caixas = [e for e in its if tipo(e) == 'CheckBox' and not nome(e)]
+    diag('as caixinhas: ' + ' | '.join(classe(e) + '@' + str(caixa(e)[0] - x0) + ',' + str(caixa(e)[1] - y0) for e in caixas))
+    # a do cabeçalho: a de cima de tudo dentro da grade (a "Consolidado" tem nome e fica na linha da empresa)
+    caixas = sorted([e for e in caixas if caixa(e)[1] - y0 > 250], key=lambda e: (caixa(e)[1], caixa(e)[0]))
+    if not caixas:
+        falhar('não achei a caixinha de marcar todas as linhas (a consulta trouxe linhas?)')
+    passo('marcando todas as linhas')
+    clicar(caixas[0], 'marcar todas')
+    time.sleep(.6)
+    try:
+        if caixas[0].get_toggle_state() != 1:
+            clicar(caixas[0], 'marcar todas (de novo)')
+            time.sleep(.6)
+    except Exception:
+        pass
+    aj = next((e for e in its if norm(nome(e)) == 'ajustes em bloco'), None)
+    if not aj:
+        falhar('não achei o Ajustes em bloco')
+    passo('Ajustes em bloco › Contrapartida')
+    clicar(aj, 'Ajustes em bloco')
+
+    def menu():
+        for m in topo_do_fiscal():
+            if win32gui.GetClassName(m) == 'TdxBarSubMenuControl' and win32gui.IsWindowVisible(m):
+                c = next((e for e in itens(m) if norm(nome(e)) == 'contrapartida'), None)
+                if c:
+                    return c
+        return None
+    item = esperar(menu, 6)
+    if not item:
+        falhar('o menu do Ajustes em bloco não mostrou a Contrapartida')
+    clicar(item, 'Contrapartida')
+
+    def dialogo():
+        for d in topo_do_fiscal():
+            if win32gui.GetClassName(d) == 'TfrmAlteraContraPartida' and win32gui.IsWindowVisible(d):
+                return d
+        return None
+    d = esperar(dialogo, 10)
+    if not d:
+        mensagem_na_frente('depois da Contrapartida')
+        falhar('a janela Alteração em bloco não abriu')
+    dits = itens(d)
+    dx0, dy0, _, _ = win32gui.GetWindowRect(d)
+    edits = sorted([e for e in dits if classe(e) in ('TcxCustomInnerTextEdit', 'TcxButtonEdit') or tipo(e) == 'Edit'], key=lambda e: (caixa(e)[1] // 20, caixa(e)[0]))
+    if not edits:
+        falhar('não achei o campo da contrapartida')
+    passo('contrapartida ' + CONTRAPARTIDA)
+    clicar(edits[0], 'campo Contrapartida')
+    keyboard.send_keys('^a{DEL}' + CONTRAPARTIDA + '{ENTER}', pause=0.05)
+    time.sleep(1.2)
+    for m in mensagens():
+        falhar('o Alterdata não aceitou a conta ' + CONTRAPARTIDA + ': ' + texto_da_mensagem(m))
+    # o nome da conta na caixa larga ao lado: sem ele, a conta não existe e nada é gravado
+    ctop = caixa(edits[0])[1]
+    largas = [e for e in itens(d) if tipo(e) == 'Edit' and abs(caixa(e)[1] - ctop) < 15 and caixa(e)[0] > caixa(edits[0])[2] - 5]
+    nome_conta = next((valor(e) for e in largas if valor(e) and not valor(e).isdigit()), '')
+    diag('a conta ' + CONTRAPARTIDA + ' na tela: "' + nome_conta + '"')
+    if not nome_conta:
+        falhar('o Alterdata não mostrou o nome da conta ' + CONTRAPARTIDA + ' (não existe no plano?): não gravei')
+    if NOME_TEM and norm(NOME_TEM) not in norm(nome_conta):
+        falhar('a conta ' + CONTRAPARTIDA + ' é "' + nome_conta + '", sem "' + NOME_TEM + '" no nome: não gravei')
+    g = next((e for e in itens(d) if norm(nome(e)) == 'gravar' and tipo(e) == 'Button'), None)
+    if not g:
+        falhar('não achei o Gravar da Alteração em bloco')
+    passo('gravando (' + nome_conta + ')')
+    clique('Gravar')
+    mouse.click(coords=meio(g))   # o Gravar só aqui, na Alteração em bloco pedida (o clicar() barra o Gravar)
+
+    def fechou():
+        if mensagens():
+            return 'msg'
+        return 'ok' if not dialogo() else None
+    r = esperar(fechou, 60, .5)
+    for m in mensagens():
+        t = texto_da_mensagem(m)
+        diag('depois do Gravar, o Contábil disse: ' + t)
+        if any(p in norm(t) for p in ('sucesso', 'alterad', 'conclu', 'realizad')):
+            b = botao_win32(m, 'OK', 'Fechar')
+            if b:
+                x_0, y_0, x_1, y_1 = win32gui.GetWindowRect(b)
+                mouse.click(coords=((x_0 + x_1) // 2, (y_0 + y_1) // 2))
+            time.sleep(.5)
+        else:
+            falhar('depois do Gravar, o Contábil perguntou/avisou: ' + t)
+    if dialogo():
+        falhar('a Alteração em bloco continua aberta depois do Gravar' + (' (' + str(r) + ')' if r else ''))
+    a = next((e for e in itens(h) if norm(nome(e)) == 'atualizar' and tipo(e) == 'Button'), None)
+    if a:
+        passo('atualizando a consulta')
+        clicar(a, 'Atualizar')
+        time.sleep(1.5)
+    return nome_conta
 
 
 def checar_aviso(quando):
@@ -626,6 +767,10 @@ try:
         responder_nao(m)
     form = abrir_a_consulta(principal)
     preencher(form)
+    if CONTRAPARTIDA:
+        nome_conta = alterar_contrapartida(form)
+        passo('contrapartida trocada para ' + CONTRAPARTIDA + ': a tela fica aberta')
+        fim(ok=True, consultado=True, contrapartida=CONTRAPARTIDA, nomeConta=nome_conta)
     if SO_CONSULTAR:
         passo('consultado: a tela fica aberta')
         fim(ok=True, consultado=True)
