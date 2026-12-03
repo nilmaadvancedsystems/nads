@@ -424,14 +424,31 @@ def exportar(prev):
     cb = filho(d, 'TCheckBox', 'cbxPrintToFile') or next((c for c in filhos(d) if classe(c) == 'TCheckBox' and 'arquivo' in norm(texto(c))), None)
     if not cb:
         falhar('não achei o "Imprimir para arquivo"')
-    if not win32gui.SendMessage(cb, win32con.BM_GETCHECK, 0, 0):
-        clicar_janela(cb, 'Imprimir para arquivo')
-        time.sleep(.5)
     from pywinauto.controls.win32_controls import ComboBoxWrapper, EditWrapper
+
+    def combo_xls():
+        for c in filhos(d):
+            if classe(c) == 'TComboBox':
+                try:
+                    if 'XLS Dados Arquivo' in ComboBoxWrapper(c).item_texts():
+                        return c
+                except Exception:
+                    pass
+        return None
+    cx = combo_xls()
+    # marcar "Imprimir para arquivo" até o tipo ligar (o clique no quadradinho, à esquerda; 02/12/2026: o tipo ficou desligado)
+    for tentativa in range(4):
+        if cx and win32gui.IsWindowEnabled(cx):
+            break
+        x0, y0, x1, y1 = win32gui.GetWindowRect(cb)
+        print('CLIQUE: Imprimir para arquivo', flush=True)
+        mouse.click(coords=(x0 + 8, (y0 + y1) // 2))
+        time.sleep(.8)
+        cx = combo_xls()
+    if not cx or not win32gui.IsWindowEnabled(cx):
+        falhar('o "Imprimir para arquivo" não ligou o tipo do arquivo')
     tipo_ok = False
-    for c in filhos(d):
-        if classe(c) != 'TComboBox':
-            continue
+    for c in [cx]:
         try:
             w = ComboBoxWrapper(c)
             if any('XLS Dados Arquivo' == x for x in w.item_texts()):
