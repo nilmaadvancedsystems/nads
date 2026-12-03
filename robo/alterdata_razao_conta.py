@@ -338,6 +338,43 @@ def limpar():
             win32gui.PostMessage(FORM['h'], win32con.WM_CLOSE, 0, 0)   # é só consulta: nada a gravar
         except Exception:
             pass
+        # o aviso de fechar sem atualizar (03/12/2026, o Vitor: "quando der esse aviso ... você clica não, atualiza, depois você fecha")
+        for _ in range(8):
+            time.sleep(.5)
+            ms = mensagens()
+            if ms:
+                for m in ms:
+                    diag('ao fechar a consulta, o Contábil avisou: ' + texto_da_mensagem(m) + ' → Não, Atualizar e fecho')
+                    responder_nao(m)
+                time.sleep(.8)
+                atualizar_consulta(FORM['h'])
+                try:
+                    win32gui.PostMessage(FORM['h'], win32con.WM_CLOSE, 0, 0)
+                except Exception:
+                    pass
+                time.sleep(1.5)
+                for m in mensagens():
+                    diag('de novo ao fechar a consulta, o Contábil avisou: ' + texto_da_mensagem(m))
+                    responder_nao(m)
+                break
+            try:
+                if not win32gui.IsWindow(FORM['h']) or not win32gui.IsWindowVisible(FORM['h']):
+                    break
+            except Exception:
+                break
+
+
+def atualizar_consulta(h):
+    """O Atualizar (o botão de baixo) da Consulta de Movimentos."""
+    try:
+        a = next((e for e in itens(h) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None)
+    except Exception:
+        a = None
+    if a:
+        clicar(a, 'Atualizar')
+        time.sleep(2)
+        return True
+    return False
 
 
 def falhar(motivo):
@@ -422,6 +459,11 @@ def abrir_a_consulta(principal):
             win32gui.SetForegroundWindow(h)
         except Exception:
             pass
+        # um lançamento feito antes deixa a consulta por atualizar (03/12/2026): Atualizar antes de mexer nela
+        atualizar_consulta(h)
+        for m in mensagens():
+            diag('depois do Atualizar, o Contábil avisou: ' + texto_da_mensagem(m))
+            responder_nao(m)
         return h
     antes = set(topo_do_fiscal())
     import alterdata_faixa as fx
