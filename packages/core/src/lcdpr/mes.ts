@@ -47,7 +47,7 @@ export const mesVazio = (empresa: number, competencia: string): MesDoLcdpr => ({
 const texto = (v: unknown, max = 2000) => (typeof v === 'string' ? v.slice(0, max) : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
 const numero = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : Number(v) || 0);
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
-const REGRAS: readonly OrigemDaRegra[] = ['NCM', 'Padrão CT-e', 'Manual', 'Nenhuma'];
+const REGRAS: readonly OrigemDaRegra[] = ['NCM', 'Padrão CT-e', 'Fornecedor', 'Manual', 'Nenhuma'];
 
 /**
  * Mais de um mês aberto ao mesmo tempo (11/11/2026: "quero poder mexer em mais de um mes ao mesmo tempo"): o id do

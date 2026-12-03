@@ -49,7 +49,8 @@ export type ItemDaLista<L extends ListaDoLcdpr> = ConfigLcdpr[L][number];
 /** De onde veio: a nota, o CT-e ou o lançamento feito à mão (11/11/2026). */
 export type OrigemDoDocumento = 'NF' | 'CTe' | 'Manual';
 /** Como o lançamento foi classificado (a etiqueta da linha). */
-export type OrigemDaRegra = 'NCM' | 'Padrão CT-e' | 'Manual' | 'Nenhuma';
+/** Fornecedor (03/12/2026): a conta em que o fornecedor caiu nos anos anteriores (o movimento do LCDPR do Alterdata). */
+export type OrigemDaRegra = 'NCM' | 'Padrão CT-e' | 'Fornecedor' | 'Manual' | 'Nenhuma';
 
 /** Um lançamento montado de uma nota ou de um CT-e do SIEG. */
 export interface Lancamento {

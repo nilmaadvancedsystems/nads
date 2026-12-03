@@ -20,6 +20,9 @@ export {
   aplicarAutomatico, aplicarHistoricoPadrao, contasDaPesquisa, historicosDaPesquisa, imoveisDaPesquisa, lancamentoDoRascunho, mudarNoRascunho, nomeNaPesquisa, pesquisar,
   problemasDoRascunho, rascunhoDoLancamento, rascunhoNovo, type ContaDaEmpresa, type ItemDePesquisa, type RascunhoDoLancamento,
 } from './manual';
-export { cadastrosDoDocumento, cadastrosDoMovimento, cadastrosVazios, linhasDaPlanilhaDoMovimento, modeloDoHistorico, type CadastrosDoAlterdata, type ContaAprendida, type HistoricoAprendido } from './historicos';
+export {
+  FORNECEDOR_MIN_USOS, FORNECEDOR_PARCELA, cadastrosDoDocumento, cadastrosDoMovimento, cadastrosVazios, cnpjDoTexto, cnpjValido, comContaDosAnosAnteriores, fornecedorDosAnosAnteriores,
+  linhasDaPlanilhaDoMovimento, modeloDoHistorico, type CadastrosDoAlterdata, type ContaAprendida, type FornecedorAprendido, type HistoricoAprendido,
+} from './historicos';
 export { RESUMO_DO_LCDPR, lerDoSieg, notaDoLancamento, notaParaVer, resumoServeParaOLcdpr, type LeituraDoSieg, type NotaParaVer } from './sieg';
 export { NOME_DO_BACKUP, backupDaConfig, configDoBackup, configDoDocumento, documentoDaConfig } from './documento';

@@ -106,6 +106,12 @@ export function LancamentosLcdpr() {
               ]} />
             )}
             <span className="tarefas-barra-espaco" />
+            {vm.anosAnteriores.corrigir > 0 && (
+              <button type="button" className="btn btn-outline" onClick={vm.usarContaDosAnosAnteriores}
+                title={'Lançamentos de fornecedores que, nos anos anteriores, o escritório sempre lançou em outra conta (o movimento do Alterdata importado na Configuração). O que foi escolhido à mão fica.'}>
+                <Icone nome="girar" />Conta dos anos anteriores · {vm.anosAnteriores.corrigir}
+              </button>
+            )}
             <label className="busca-curta">
               <Icone nome="search" />
               <input type="text" placeholder="Fornecedor, documento, histórico" aria-label="Buscar por fornecedor, documento, histórico ou produto" value={vm.busca}

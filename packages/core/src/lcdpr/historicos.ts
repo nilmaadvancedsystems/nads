@@ -5,6 +5,9 @@
 // mais o número e o fornecedor) e a conta em que ele costuma cair; e as contas usadas, com o nome. Guardado por empresa
 // (lcdprEmpresas/{empresa}/cadastros/alterdata), vai para a lupa do histórico padrão e das contas da janela do lançamento.
 import * as XLSX from 'xlsx';
+import { aplicarModelo, categoriaDaConta, soDigitos } from './classificar';
+import { MODELOS } from './padrao';
+import type { Categoria, Lancamento } from './tipos';
 
 /** As linhas da primeira aba da planilha (.xls, .xlsx ou .csv), em texto. O .csv é lido como texto (UTF-8, ou o do Windows). */
 export function linhasDaPlanilhaDoMovimento(buf: ArrayBuffer): string[][] {
@@ -32,6 +35,13 @@ export interface HistoricoAprendido {
   usos: number;
 }
 
+/**
+ * Um fornecedor que, nos anos anteriores, caiu quase sempre na mesma conta (03/12/2026: "verifique o lcdpr que foi
+ * transmitido e resolva os problemas de leitura errada"): o CNPJ achado no texto do histórico, a conta e o código do
+ * histórico que o escritório usou, quantas vezes nessa conta e quantas ao todo.
+ */
+export interface FornecedorAprendido { cnpj: string; conta: string; codHist: string; usos: number; total: number }
+
 /** Uma conta usada no movimento. */
 export interface ContaAprendida { codigo: string; nome: string; usos: number }
 
@@ -39,6 +49,8 @@ export interface ContaAprendida { codigo: string; nome: string; usos: number }
 export interface CadastrosDoAlterdata {
   historicos: HistoricoAprendido[];
   contas: ContaAprendida[];
+  /** os fornecedores com conta certa nos anos anteriores (03/12/2026; o que foi importado antes não tem) */
+  fornecedores: FornecedorAprendido[];
   arquivo: string;
   em: string;
   /** quantos lançamentos a planilha tinha e de quando a quando (aaaa-mm) */
@@ -47,7 +59,7 @@ export interface CadastrosDoAlterdata {
   ate: string;
 }
 
-export const cadastrosVazios = (): CadastrosDoAlterdata => ({ historicos: [], contas: [], arquivo: '', em: '', lancamentos: 0, de: '', ate: '' });
+export const cadastrosVazios = (): CadastrosDoAlterdata => ({ historicos: [], contas: [], fornecedores: [], arquivo: '', em: '', lancamentos: 0, de: '', ate: '' });
 
 const limpa = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim();
 const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -81,6 +93,79 @@ export function modeloDoHistorico(textos: readonly string[]): string {
   return sobra ? base + ' {{doc}} - {{fornecedor}}' : base;
 }
 
+// ---------- o fornecedor pelos anos anteriores (03/12/2026) ----------
+
+/** Quantas vezes o fornecedor precisa ter aparecido, e em que parte delas na mesma conta, para a conta valer sozinha. */
+export const FORNECEDOR_MIN_USOS = 2;
+export const FORNECEDOR_PARCELA = 0.75;
+
+/** O CNPJ é válido? (14 dígitos, os dois verificadores certos, sem ser tudo o mesmo dígito) */
+export function cnpjValido(v: string): boolean {
+  const d = soDigitos(v);
+  if (d.length !== 14 || /^(\d)\1+$/.test(d)) return false;
+  const dv = (n: number) => {
+    const pesos = n === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    const r = pesos.reduce((t, p, i) => t + p * Number(d[i]), 0) % 11;
+    return r < 2 ? 0 : 11 - r;
+  };
+  return dv(12) === Number(d[12]) && dv(13) === Number(d[13]);
+}
+
+/**
+ * O CNPJ do fornecedor escrito no texto do histórico ("... TAIODIESEL LTDA 03.913.793/0001-28"), só os dígitos; '' sem.
+ * Só CNPJ: o CPF de quem é pessoa física não é guardado (LGPD).
+ */
+export function cnpjDoTexto(texto: string): string {
+  for (const m of String(texto || '').matchAll(/(?<!\d)(\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2})(?!\d)/g)) {
+    const d = soDigitos(m[1]);
+    if (cnpjValido(d)) return d;
+  }
+  return '';
+}
+
+/** Os fornecedores que caíram na mesma conta em ao menos 75% das vezes (e 2 vezes ou mais), com o histórico mais usado nela. */
+function fornecedoresDe(porCnpj: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>): FornecedorAprendido[] {
+  const lista: FornecedorAprendido[] = [];
+  for (const [cnpj, contas] of porCnpj) {
+    const total = [...contas.values()].reduce((t, cs) => t + cs.length, 0);
+    const [conta, codigos] = [...contas].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))[0];
+    if (codigos.length < FORNECEDOR_MIN_USOS || codigos.length < total * FORNECEDOR_PARCELA) continue;
+    const vezes = new Map<string, number>();
+    for (const c of codigos) if (c) vezes.set(c, (vezes.get(c) || 0) + 1);
+    const codHist = [...vezes].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] || '';
+    lista.push({ cnpj, conta, codHist, usos: codigos.length, total });
+  }
+  return lista.sort((a, b) => b.usos - a.usos || a.cnpj.localeCompare(b.cnpj));
+}
+
+/**
+ * A conta dos anos anteriores nos lançamentos das notas e dos CT-e (03/12/2026): o fornecedor que o escritório sempre
+ * lançou numa conta vai para ela, com o histórico daquela vez (o modelo aprendido do código; sem ele, o da categoria; sem
+ * ela, o genérico da NF), e sai de REVISAR. Fica como está o que foi feito ou classificado à mão e o que já está na mesma
+ * conta. Devolve a mesma lista quando nada muda (e o mesmo objeto em cada lançamento que não mudou).
+ */
+export function comContaDosAnosAnteriores(lancs: readonly Lancamento[], cad: Pick<CadastrosDoAlterdata, 'fornecedores' | 'historicos'>, categorias: readonly Categoria[]): Lancamento[] {
+  if (!cad.fornecedores.length) return lancs as Lancamento[];
+  const porCnpj = new Map(cad.fornecedores.map(f => [f.cnpj, f]));
+  let mudou = false;
+  const novos = lancs.map(l => {
+    if (l.origem === 'Manual' || l.origemRegra === 'Manual') return l;
+    const f = porCnpj.get(soDigitos(l.cnpj));
+    if (!f || (!l.revisar && l.contaDeved === f.conta)) return l;
+    const categoria = categoriaDaConta(categorias, f.conta, f.codHist);
+    const modelo = cad.historicos.find(h => h.codigo === f.codHist)?.modelo || categorias.find(c => c.nome === categoria)?.historico || MODELOS.generico;
+    mudou = true;
+    return { ...l, contaDeved: f.conta, codHist: f.codHist, categoria, historico: aplicarModelo(modelo, l), revisar: false, origemRegra: 'Fornecedor' as const };
+  });
+  return mudou ? novos : (lancs as Lancamento[]);
+}
+
+/** O fornecedor do lançamento nos anos anteriores (para a tela dizer "14 de 15 vezes na 875"), ou null. */
+export function fornecedorDosAnosAnteriores(l: Pick<Lancamento, 'cnpj'>, cad: Pick<CadastrosDoAlterdata, 'fornecedores'>): FornecedorAprendido | null {
+  const d = soDigitos(l.cnpj);
+  return (d && cad.fornecedores.find(f => f.cnpj === d)) || null;
+}
+
 const COLUNAS = { conta: 'contrapartida', nome: 'descricao', codigo: 'historico', texto: 'descricao historico', data: 'data' } as const;
 
 /** Os cadastros a partir das linhas da planilha (a primeira linha com as colunas do movimento é o cabeçalho). */
@@ -95,6 +180,8 @@ export function cadastrosDoMovimento(linhas: readonly (readonly unknown[])[], ar
   const [cConta, cNome, cCod, cTexto, cData] = [col(COLUNAS.conta), col(COLUNAS.nome), col(COLUNAS.codigo), col(COLUNAS.texto), col(COLUNAS.data)];
   const grupos = new Map<string, { textos: string[]; contas: Map<string, number> }>();
   const contas = new Map<string, ContaAprendida>();
+  /** CNPJ → conta → os códigos de histórico usados nela */
+  const porCnpj = new Map<string, Map<string, string[]>>();
   const meses: string[] = [];
   let lancamentos = 0;
   for (const l of linhas.slice(iCab + 1)) {
@@ -110,6 +197,12 @@ export function cadastrosDoMovimento(linhas: readonly (readonly unknown[])[], ar
       contas.set(conta, c);
     }
     const codigo = limpa(l[cCod]);
+    const cnpj = cnpjDoTexto(texto);
+    if (cnpj && conta) {
+      const doCnpj = porCnpj.get(cnpj) || new Map<string, string[]>();
+      doCnpj.set(conta, [...(doCnpj.get(conta) || []), codigo]);
+      porCnpj.set(cnpj, doCnpj);
+    }
     if (!codigo) continue;
     const g = grupos.get(codigo) || { textos: [], contas: new Map<string, number>() };
     if (texto) g.textos.push(texto);
@@ -122,7 +215,7 @@ export function cadastrosDoMovimento(linhas: readonly (readonly unknown[])[], ar
   }).filter(h => h.modelo).sort((a, b) => b.usos - a.usos || a.codigo.localeCompare(b.codigo));
   meses.sort();
   return {
-    historicos, contas: [...contas.values()].sort((a, b) => b.usos - a.usos || a.codigo.localeCompare(b.codigo, undefined, { numeric: true })),
+    historicos, fornecedores: fornecedoresDe(porCnpj), contas: [...contas.values()].sort((a, b) => b.usos - a.usos || a.codigo.localeCompare(b.codigo, undefined, { numeric: true })),
     arquivo, em, lancamentos, de: meses[0] || '', ate: meses[meses.length - 1] || '',
   };
 }
@@ -136,6 +229,8 @@ export function cadastrosDoDocumento(d: unknown): CadastrosDoAlterdata {
   return {
     historicos: lista(o.historicos).map(h => ({ codigo: texto(h.codigo, 20), modelo: texto(h.modelo), conta: texto(h.conta, 20), contaNome: texto(h.contaNome, 200), usos: numero(h.usos) })).filter(h => h.codigo && h.modelo),
     contas: lista(o.contas).map(c => ({ codigo: texto(c.codigo, 20), nome: texto(c.nome, 200), usos: numero(c.usos) })).filter(c => c.codigo),
+    fornecedores: lista(o.fornecedores).map(f => ({ cnpj: soDigitos(texto(f.cnpj, 20)), conta: texto(f.conta, 20), codHist: texto(f.codHist, 20), usos: numero(f.usos), total: numero(f.total) }))
+      .filter(f => f.cnpj.length === 14 && f.conta),
     arquivo: texto(o.arquivo, 200), em: texto(o.em, 40), lancamentos: numero(o.lancamentos), de: texto(o.de, 7), ate: texto(o.ate, 7),
   };
 }
