@@ -570,6 +570,8 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // como o "só consultar", sem planilha e com a tela aberta no fim
     const contrapartida = razaoConta && typeof p.contrapartida === 'string' && /^[0-9]{1,10}$/.test(p.contrapartida) ? p.contrapartida : '';
     const soConsultar = razaoConta && (p.soConsultar === true || !!contrapartida);
+    // a pesquisa na Localização avançada (02/12/2026, a rescisão: o nome do funcionário)
+    const pesquisa = razaoConta && typeof p.pesquisa === 'string' && /^[A-Za-zÀ-ú0-9 .'-]{1,60}$/.test(p.pesquisa) ? p.pesquisa : '';
     const nomeTem = contrapartida && typeof p.contrapartidaNome === 'string' && /^[A-Za-zÀ-ú ]{1,40}$/.test(p.contrapartidaNome) ? p.contrapartidaNome : '';
     const fim = razaoConta && !soConsultar ? periodo(mesSeguinte)[1] : fimDoPedido;
     const lote = ate !== p.competencia ? p.competencia + ' a ' + ate : p.competencia;
@@ -580,11 +582,11 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // o número da empresa na frente (17/11/2026, Vitor: "ele coloca o numero da empresa e o nome do arquivo")
     const nomeBase = codigo + ' ' + rotuloRel + ' ' + lote;
     const destino = path.join(pasta, nomeBase + '.xls');
-    let r = await comPrazo(balancete ? 'balancetePeriodo' : dinamico ? 'dinamicoPeriodo' : razaoConta ? 'razaoConta' : 'fiscal', { relatorio: rel, codigo, conta, inicio, fim, destino, soConsultar, contrapartida, nomeTem }, passo, clique, id);
+    let r = await comPrazo(balancete ? 'balancetePeriodo' : dinamico ? 'dinamicoPeriodo' : razaoConta ? 'razaoConta' : 'fiscal', { relatorio: rel, codigo, conta, inicio, fim, destino, soConsultar, contrapartida, nomeTem, pesquisa }, passo, clique, id);
     if (soConsultar) {
       // nada de planilha nem de limpar a tela: a consulta fica aberta para o próximo passo do Vitor
       try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ }
-      if (r.ok) await banco.atualizar(id, { status: 'pronto', erro: '', resultado: (contrapartida ? 'contrapartida trocada para ' + contrapartida + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 80) + ')' : '') + ' em ' : 'consultado ') + inicio + ' a ' + fim + '; a tela ficou aberta', andamento: andamentoFim('pronto'), fimEm: agora() });
+      if (r.ok) await banco.atualizar(id, { status: 'pronto', erro: '', resultado: (contrapartida ? 'contrapartida trocada para ' + contrapartida + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 80) + ')' : '') + ' em ' : 'consultado ' + (pesquisa ? '"' + pesquisa + '" ' : '')) + inicio + ' a ' + fim + '; a tela ficou aberta', andamento: andamentoFim('pronto'), fimEm: agora() });
       else await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'não deu').slice(0, 500), diag: Array.isArray(r.diag) ? r.diag.slice(0, 40) : [], andamento: andamentoFim('erro'), fimEm: agora() });
       log('Alterdata: só consultar', codigo, conta, inicio, fim, r.ok ? 'ok' : 'erro: ' + r.erro, id);
       return;

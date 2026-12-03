@@ -128,7 +128,7 @@ function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}) {
     : relatorio === 'razao' ? [String(a.codigo), a.inicio, a.fim, a.pasta, a.destino]
     : relatorio === 'importar' ? [String(a.codigo), a.lote, a.destino]
       : relatorio === 'fiscal' ? [a.relatorio, String(a.codigo), a.inicio, a.fim, a.destino]
-        : relatorio === 'razaoConta' ? [String(a.codigo), a.conta, a.inicio, a.fim, a.destino, ...(a.soConsultar ? ['--so-consultar'] : []), ...(a.contrapartida ? ['--contrapartida=' + a.contrapartida] : []), ...(a.contrapartida && a.nomeTem ? ['--nome-tem=' + a.nomeTem] : [])]
+        : relatorio === 'razaoConta' ? [String(a.codigo), a.conta, a.inicio, a.fim, a.destino, ...(a.soConsultar ? ['--so-consultar'] : []), ...(a.contrapartida ? ['--contrapartida=' + a.contrapartida] : []), ...(a.contrapartida && a.nomeTem ? ['--nome-tem=' + a.nomeTem] : []), ...(a.pesquisa ? ['--pesquisa=' + a.pesquisa] : [])]
           : relatorio === 'dinamicoPeriodo' ? [String(a.codigo), a.inicio, a.fim, a.destino]
       : [String(a.codigo), a.inicio, a.fim, a.destino];
   return new Promise(resolve => {
