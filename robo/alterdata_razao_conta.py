@@ -553,6 +553,36 @@ def limpar_e_digitar(e, texto, oque, fim='{TAB}'):
     keyboard.send_keys(texto + fim, pause=0.04)
 
 
+def tirar_outros_da_frente(principal):
+    """Minimiza as janelas dos outros programas do Alterdata (o DP, o Fiscal) que estejam abertas por cima do Contábil (03/12/2026:
+    o DP maximizado pela conferência da rescisão ficou na frente; os cliques nas caixas da consulta caíam nele e o que se digitava
+    ia todo para a caixa da empresa: "30112"). O mesmo que o roteiro do DP faz com o Contábil. As telas continuam abertas."""
+    import ctypes
+    meu = proc.pid_da_janela(principal)
+    feitas = set()
+
+    def ver(h, _):
+        try:
+            if not win32gui.IsWindowVisible(h) or win32gui.IsIconic(h):
+                return True
+            c = win32gui.GetClassName(h)
+            if not c.startswith('Tfrm') or c == 'TfrmPrincipalPhd' or proc.pid_da_janela(h) == meu:
+                return True
+            if '\\alterdata\\' not in proc.exe_da_janela(h):
+                return True
+            dona = ctypes.windll.user32.GetAncestor(h, 3) or h   # GA_ROOTOWNER
+            if dona not in feitas:
+                feitas.add(dona)
+                win32gui.ShowWindow(dona, win32con.SW_MINIMIZE)
+        except Exception:
+            pass
+        return True
+    win32gui.EnumWindows(ver, None)
+    if feitas:
+        print('TELA: minimizei ' + str(len(feitas)) + ' janela(s) de outro programa do Alterdata na frente do Contábil', flush=True)
+        time.sleep(.6)
+
+
 def para_frente(h):
     # a consulta na frente antes de digitar (02/12/2026: a visualização do DP aberta por cima pegava os cliques do período)
     try:
@@ -585,9 +615,17 @@ def preencher(h):
         passo('empresa ' + CODIGO + ' (já estava na tela)')
     else:
         passo('empresa ' + CODIGO)
-        limpar_e_digitar(emp, str(int(CODIGO)), 'campo Empresa: ' + str(int(CODIGO)), '{ENTER}')
-        time.sleep(1.5)
-        mensagem_na_frente('ao escolher a empresa ' + CODIGO)
+        # conferida logo depois de digitar (03/12/2026: o que se digitava foi parar noutra caixa e só se via no fim)
+        for vez in range(3):
+            para_frente(h)
+            limpar_e_digitar(emp, str(int(CODIGO)), 'campo Empresa: ' + str(int(CODIGO)), '{ENTER}')
+            time.sleep(1.5)
+            mensagem_na_frente('ao escolher a empresa ' + CODIGO)
+            v = so_digitos(valor_da_caixa(emp, itens(h)))
+            if v and int(v) == int(CODIGO):
+                break
+            diag('a empresa não ficou ' + CODIGO + ' (ficou "' + v + '"): de novo')
+            tirar_outros_da_frente(principal_do_contabil() or h)
     # a conta: a caixa estreita da mesma linha, depois da empresa (as largas são os nomes que o Alterdata mostra)
     textos = sorted([e for e in its if classe(e) == 'TcxTextEdit'], key=lambda e: (caixa(e)[1] // 20, caixa(e)[0]))
     linha = [e for e in textos if abs(caixa(e)[1] - caixa(emp)[1]) < 15 and caixa(e)[0] > caixa(emp)[0] + 5]
@@ -599,9 +637,16 @@ def preencher(h):
         passo('conta ' + CONTA + ' (já estava na tela)')
     else:
         passo('conta ' + CONTA)
-        limpar_e_digitar(conta[0], CONTA, 'campo Conta: ' + CONTA)
-        time.sleep(1)
-        mensagem_na_frente('ao escolher a conta ' + CONTA)
+        for vez in range(3):
+            para_frente(h)
+            limpar_e_digitar(conta[0], CONTA, 'campo Conta: ' + CONTA)
+            time.sleep(1)
+            mensagem_na_frente('ao escolher a conta ' + CONTA)
+            v = so_digitos(valor_da_caixa(conta[0], itens(h)))
+            if v == so_digitos(CONTA):
+                break
+            diag('a conta não ficou ' + CONTA + ' (ficou "' + v + '"): de novo')
+            tirar_outros_da_frente(principal_do_contabil() or h)
     mascaras = sorted([e for e in its if classe(e) == 'TcxMaskEdit'], key=lambda e: (caixa(e)[1] // 20, caixa(e)[0]))
     if len(mascaras) < 2:
         falhar('não achei as duas datas do período')
@@ -614,11 +659,15 @@ def preencher(h):
             clicar(c, 'período ' + d)
             keyboard.send_keys('{HOME}' + d.replace('/', '') + '{TAB}', pause=0.04)
             time.sleep(.4)
-            # não pegou (a data de antes ficou): seleciona tudo e digita de novo
-            if d not in valor_da_caixa(c, itens(h)):
+            # não pegou (a data de antes ficou, ou o clique não chegou na caixa): seleciona tudo e digita de novo, até 3 vezes
+            for vez in range(3):
+                if d in valor_da_caixa(c, itens(h)):
+                    break
+                diag('a data não ficou ' + d + ' (ficou "' + valor_da_caixa(c, itens(h)) + '"): de novo')
+                para_frente(h)
                 clicar(c, 'período ' + d + ' (de novo)')
-                keyboard.send_keys('{HOME}+{END}' + d.replace('/', '') + '{TAB}', pause=0.04)
-                time.sleep(.4)
+                keyboard.send_keys('{HOME}+{END}{DEL}' + d.replace('/', '') + '{TAB}', pause=0.04)
+                time.sleep(.5)
     # o que está na tela antes do Consultar: empresa, conta e período têm de ser os pedidos (02/12/2026: a conta errada não passa)
     its2 = itens(h)
     v_emp, v_conta = so_digitos(valor_da_caixa(emp, its2)), so_digitos(valor_da_caixa(conta[0], its2))
@@ -1424,6 +1473,7 @@ try:
     principal = principal_do_contabil()
     if not principal:
         fim(ok=False, erro='o Alterdata Contábil não está aberto')
+    tirar_outros_da_frente(principal)
     win32gui.ShowWindow(principal, win32con.SW_MAXIMIZE)
     try:
         win32gui.SetForegroundWindow(principal)
