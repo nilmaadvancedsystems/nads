@@ -1265,6 +1265,78 @@ def editar_valor(h):
     fim(ok=True, consultado=True, alterado=True, nomeConta=nome_cred)
 
 
+def editar_debito(h):
+    """Troca a conta DEVEDORA de um lançamento do banco (03/12/2026, o Vitor, o DAS pago pelo BB que entrou como D Caixa: "entrar
+    dentro do lançamento, clicando 2 vezes em cima do valor ... trocar lá para a conta débito, Simples Nacional a pagar ... o banco,
+    em hipótese alguma, você pode modificar ... no histórico, coloca o histórico 10 ... no ponto de interrogação ... a referência ...
+    gravar, atualizar"). A consulta é a do banco (CONTA); só mexe no lançamento de valor, débito antigo e crédito = o banco pedidos;
+    a credora (o banco) é conferida antes e depois e nunca muda; a devedora nova tem de ter o pedaço da trava do nome."""
+    vl, deb_antes, deb_novo = LANC.get('valor', ''), LANC.get('debitoAntes', ''), LANC.get('debito', '')
+    cod_hist, ref = LANC.get('historicoCodigo', ''), LANC.get('referencia', '')
+    f = abrir_linha_que_bate(h, lambda f: (lambda v: (v['valor'], v['debito'], v['credito']) == (vl, deb_antes, CONTA))(_lido(f)),
+                             'o lançamento de ' + vl + ' (D ' + deb_antes + ' / C ' + CONTA + ')')
+    if not f:
+        falhar('não achei na consulta o lançamento de ' + vl + ' (D ' + deb_antes + ' / C ' + CONTA + ')')
+
+    def desistir(motivo):
+        contar_tela(f, 'o lançamento quando desisti')
+        fechar_sem_gravar(f)
+        falhar(motivo + ' (fechei sem gravar)')
+    if not win32gui.GetClassName(f).startswith('TfrmEdicaoLanc'):
+        desistir('abriu a janela ' + descrever(f) + ', não a do lançamento')
+    passo('lançamento de ' + vl + ': débito ' + deb_antes + ' → ' + deb_novo + ' (o crédito ' + CONTA + ', o banco, fica)')
+    limpar_e_digitar(caixa_em(f, 28, 254), deb_novo, 'conta devedora')
+    time.sleep(1.5)
+    for m in mensagens():
+        t = texto_da_mensagem(m)
+        responder_nao(m)
+        desistir('o Contábil não aceitou a conta ' + deb_novo + ': ' + t)
+    nome_deb = valor(caixa_em(f, 292, 254) or f)
+    diag('a conta ' + deb_novo + ' na tela: "' + nome_deb + '"')
+    if not nome_deb or nome_deb.isdigit():
+        desistir('o Alterdata não mostrou o nome da conta ' + deb_novo)
+    if NOME_TEM and norm(NOME_TEM) not in norm(nome_deb):
+        desistir('a conta ' + deb_novo + ' é "' + nome_deb + '", sem "' + NOME_TEM + '" no nome')
+    # o histórico padrão e a referência no lugar do "?"
+    if cod_hist:
+        passo('histórico ' + cod_hist + (' com a referência ' + ref if ref else ''))
+        limpar_e_digitar(caixa_em(f, 28, 410), cod_hist, 'histórico')
+        time.sleep(1.2)
+        for m in mensagens():
+            t = texto_da_mensagem(m)
+            responder_nao(m)
+            desistir('o Contábil não aceitou o histórico ' + cod_hist + ': ' + t)
+        memo = caixa_em(f, 286, 402, 'TcxCustomInnerMemo')
+        texto = valor(memo) if memo else ''
+        diag('o histórico ' + cod_hist + ' na tela: "' + texto[:150] + '"')
+        if not texto.strip():
+            desistir('o histórico ' + cod_hist + ' não trouxe texto')
+        if ref:
+            novo = texto.replace('?', ref, 1) if '?' in texto else (texto.rstrip() + ' ' + ref)
+            clicar(memo, 'texto do histórico')
+            keyboard.send_keys('^a{DEL}', pause=0.02)
+            keyboard.send_keys(_teclas(novo), pause=0.015, with_spaces=True)
+            time.sleep(.8)
+            texto = valor(caixa_em(f, 286, 402, 'TcxCustomInnerMemo') or memo)
+            if ref not in texto:
+                desistir('a referência ' + ref + ' não ficou no histórico ("' + texto[:120] + '")')
+    lido = _lido(f)
+    diag('na tela: ' + json.dumps(lido, ensure_ascii=False) + ', histórico "' + texto[:120] + '"' if cod_hist else 'na tela: ' + json.dumps(lido, ensure_ascii=False))
+    # o banco (a credora) e o valor não mudaram; a devedora é a nova
+    if (lido['valor'], lido['debito'], lido['credito']) != (vl, deb_novo, CONTA):
+        desistir('a tela não ficou como pedi (' + json.dumps(lido, ensure_ascii=False) + ')')
+    g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
+    if not g:
+        desistir('não achei o Gravar do lançamento')
+    passo('gravando')
+    clique('Gravar')
+    mouse.click(coords=meio(g))   # o Gravar só aqui, no lançamento pedido (o clicar() barra o Gravar)
+    esperar_gravar(f)
+    atualizar_consulta(h)
+    passo('gravado: D ' + deb_novo + ' ' + nome_deb + ' / C ' + CONTA + ' ' + vl)
+    fim(ok=True, consultado=True, alterado=True, nomeConta=nome_deb)
+
+
 def editar_lancamento(h):
     """Troca a conta credora do lançamento (03/12/2026, o Vitor: "clica 2 vezes dentro do lançamento e altera a conta credora para
     rescisões a pagar"). Duplo clique na primeira linha da consulta; só mexe se a tela mostrar o valor, o débito (a conta consultada) e
@@ -1487,6 +1559,8 @@ try:
         editar_valor(form)
     if LANC.get('acao') == 'conciliar':
         conciliar(form)
+    if LANC.get('acao') == 'editarDebito':
+        editar_debito(form)
     if CONTRAPARTIDA:
         nome_conta = alterar_contrapartida(form)
         passo('contrapartida trocada para ' + CONTRAPARTIDA + ': a tela fica aberta')
