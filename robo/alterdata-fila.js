@@ -815,6 +815,12 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
    */
   async function pagamentosReceita(id, p, codigo) {
     const fimSt = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
+    // desligado (03/12/2026, Vitor: "esse robô de puxar DAS pode esquecer, não vai funcionar"): o login da Receita ficava em laço
+    // no "não sou um robô" e segurava a fila do Contábil. Sai na hora, sem abrir o Chrome.
+    if (!process.env.RECEITA_PAGAMENTOS_LIGADO) {
+      await banco.atualizar(id, { status: 'erro', erro: 'o robô do DAS (pagamentos da Receita) está desligado', andamento: fimSt('erro'), fimEm: agora() });
+      return;
+    }
     const ok = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
     const cnpj = String(p.cnpj || '').replace(/\D/g, '');
     if (!ok.test(p.competencia || '') || !ok.test(p.ate || '') || cnpj.length !== 14) {
