@@ -68,16 +68,24 @@ async function clicarTexto(page, re) {
 const temCaptcha = page => page.evaluate(() => [...document.querySelectorAll('iframe[src*="hcaptcha"], iframe[src*="recaptcha"]')]
   .some(f => { const r = f.getBoundingClientRect(); const s = getComputedStyle(f); return r.width > 250 && r.height > 60 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity || 1) > 0.1; })).catch(() => false);
 
-/** Logado no serviço: a página de pagamentos com a sessão (o pedido de sessão responde). */
+/** Logado no serviço: a página de pagamentos mostra no alto um CNPJ (o do escritório ou o representado) e não o "Entrar com
+ * gov.br" (03/12/2026: o pedido de sessão responde OK mesmo sem login). */
 async function logado(page) {
   if (!/servicos\.receitafederal\.gov\.br\/servico\/pagamentos/.test(page.url())) return false;
-  return page.evaluate(async () => { try { const r = await fetch('/servico/pagamentos/api/v1/sessao/completa', { credentials: 'include' }); return r.ok; } catch (_) { return false; } }).catch(() => false);
+  return page.evaluate(() => {
+    const entrar = [...document.querySelectorAll('button, a')].some(e => e.offsetParent !== null && /Entrar com gov\.?br/i.test(e.innerText || ''));
+    const conta = [...document.querySelectorAll('button')].some(e => e.offsetParent !== null && /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/.test(e.innerText || ''));
+    return conta && !entrar;
+  }).catch(() => false);
 }
 
 /** Entra com o certificado (o Chrome escolhe o da Nilma). Devolve '' (logado), 'captcha' ou 'login'. */
 async function garantirLogin(page, passo) {
   await page.goto(LOGIN, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
-  await dormir(2500);
+  for (let i = 0; i < 8 && !(await logado(page)); i++) {
+    if (/receitafederal\.gov\.br\/login/.test(page.url()) && /Entrar com gov/i.test(await texto(page))) break;
+    await dormir(1000);
+  }
   if (await logado(page)) return '';
   passo('entrando no gov.br com o certificado da Nilma');
   const ate = Date.now() + 90000;
@@ -87,7 +95,7 @@ async function garantirLogin(page, passo) {
     if (await logado(page)) return '';
     const url = page.url();
     if (/acesso\.gov\.br/.test(url) && !clicouCert) clicouCert = await clicarTexto(page, /^Seu certificado digital$/);
-    else if (/receitafederal\.gov\.br\/login/.test(url) && !clicouGov) clicouGov = await clicarTexto(page, /Entrar com gov\.?br/);
+    else if (/receitafederal\.gov\.br/.test(url) && !clicouGov) clicouGov = await clicarTexto(page, /Entrar com gov\.?br/);
     await dormir(2000);
   }
   return (await temCaptcha(page)) ? 'captcha' : 'login';
