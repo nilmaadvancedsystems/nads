@@ -494,12 +494,20 @@ def exportar(prev):
     if not tipo_ok:
         falhar('não achei o tipo "XLS Dados Arquivo"')
     time.sleep(.6)
-    onde = next((c for c in filhos(d) if classe(c) in ('TEdit', 'Edit') and win32gui.IsWindowVisible(c) and ('\\' in texto(c) or '.' in texto(c))), None)
+    def onde_do_arquivo():
+        cands = [c for c in filhos(d) if win32gui.IsWindowVisible(c) and ('edit' in classe(c).lower() or 'combo' in classe(c).lower())
+                 and ('\\' in texto(c) or texto(c).lower().endswith(('.xls', '.pdf', '.txt', '.csv')))]
+        return cands[0] if cands else None
+    onde = esperar(onde_do_arquivo, 5)
     if not onde:
+        diag('os campos do Imprimir: ' + ' | '.join(classe(c) + '="' + texto(c)[:50] + '"' for c in filhos(d) if win32gui.IsWindowVisible(c))[:1500])
         falhar('não achei o "Onde" do arquivo')
     if os.path.exists(DESTINO):
         os.remove(DESTINO)
-    EditWrapper(onde).set_edit_text(DESTINO)
+    try:
+        EditWrapper(onde).set_edit_text(DESTINO)
+    except Exception:
+        win32gui.SendMessage(onde, win32con.WM_SETTEXT, 0, DESTINO)
     time.sleep(.4)
     diag('o arquivo: ' + texto(onde))
     ok = filho(d, 'TButton', 'OK')
