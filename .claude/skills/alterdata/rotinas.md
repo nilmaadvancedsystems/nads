@@ -61,7 +61,7 @@ Se o Contábil pedir para digitar "Confirma" (uma conta exige centro de custo e 
 - A caixa da conta acumula lixo com Ctrl+A. Para limpar: `{END}+{HOME}{DEL}{END}{BACKSPACE 30}`.
 - A grade (cxGrid) não aparece no UI Automation. O robô acha a linha por posição (`linha_da_grade`) e confere abrindo o lançamento.
 - A posição segue o DPI (`escala`). A tela do PC é 2940×1846 a 200%, ou 1366×768 no acesso remoto.
-- A Localização avançada guarda o que se pesquisou da última vez e filtra a consulta seguinte. Em 03/12/2026, o "Verificar por conta" da 237 saiu vazio por isso. O robô **zera a caixa antes de toda consulta** e só depois digita a pesquisa pedida.
+- A Localização avançada guarda o que se pesquisou da última vez e filtra a consulta seguinte. Em 03/12/2026, o "Verificar por conta" da 237 saiu vazio por isso. O robô **zera a caixa antes de toda consulta** e só depois digita a pesquisa pedida. **E sempre a apaga no fim** de todo lançamento alterado, inserido ou conciliado (regra do Vitor, 03/12/2026). Em toda limpeza, ele confere que a caixa ficou vazia e tenta de três jeitos. Se não zerar antes da consulta, ele para.
 - Fechar a consulta depois de um lançamento sem Atualizar dá um aviso. Responda **Não**, Atualizar, e só então feche.
 - Depois de Gravar um lançamento de outro mês vem "Mês/Ano do lançamento diferente do Mês/Ano de Processamento atual. Deseja continuar?". Responda **Sim**.
 - **Valor com milhar:** a tela mostra "6.500,97" e o robô compara sem o ponto do milhar.

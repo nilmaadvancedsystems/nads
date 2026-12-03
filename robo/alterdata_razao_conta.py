@@ -75,6 +75,15 @@ def diag(t):
 
 
 def fim(**r):
+    # a regra do Vitor (03/12/2026): "sempre apagar essa pesquisa quando alterar o lançamento e finalizar a conciliação, sempre!"
+    if r.get('ok') and (r.get('alterado') or r.get('conciliado') or r.get('inserido')) and FORM.get('h'):
+        try:
+            if not limpar_pesquisa(FORM['h'], obrigatorio=False):
+                r['aviso'] = 'a pesquisa não zerou no fim'
+        except SystemExit:
+            raise
+        except Exception as e:
+            r['aviso'] = 'a pesquisa no fim: ' + str(e)[:100]
     print('RESULTADO: ' + json.dumps(r, ensure_ascii=False), flush=True)
     sys.exit(0 if r.get('ok') else 1)
 
@@ -791,21 +800,61 @@ def caixa_da_pesquisa(h, its=None):
     return cands[0] if cands else None
 
 
-def limpar_pesquisa(h):
-    """Zera a Localização avançada antes de consultar (03/12/2026, o Vitor: "ir lá no inputzinho da pesquisa e zerar também antes de
-    pesquisar"; a consulta reaproveitada ficou com "DIOGO JOSE DOS SANTOS" e o razão da 31001 da 237 saiu vazio)."""
-    its = itens(h)
-    cx = caixa_da_pesquisa(h, its)
-    if not cx:
-        return
-    if not valor_da_caixa(cx, its).strip():
-        return
-    passo('zerando a pesquisa que ficou na tela ("' + valor_da_caixa(cx, its)[:40] + '")')
-    clique('Localização avançada')
-    mouse.click(coords=meio(cx))
-    time.sleep(.2)
-    keyboard.send_keys('{END}+{HOME}{DEL}{END}{BACKSPACE 60}{ENTER}', pause=0.01)
-    time.sleep(1)
+def limpar_pesquisa(h, obrigatorio=True):
+    """Zera a Localização avançada (03/12/2026, o Vitor: "ir lá no inputzinho da pesquisa e zerar também antes de pesquisar"; e,
+    no mesmo dia: "sempre apagar essa pesquisa quando alterar o lançamento e finalizar a conciliação, sempre!"). Vale antes de toda
+    consulta e no fim de todo lançamento alterado, inserido ou conciliado (o fim() chama). Confere que a caixa ficou vazia: em
+    03/12/2026 o "2.790,86" ficou lá depois do "zerando", a grade veio filtrada e o Insert seguinte não abriu. Tenta três jeitos;
+    se não zerar, para (obrigatorio) ou só avisa (no fim, quando o lançamento já foi gravado)."""
+    def lido():
+        its = itens(h)
+        cx = caixa_da_pesquisa(h, its)
+        return cx, (valor_da_caixa(cx, its).strip() if cx else '')
+    cx, v = lido()
+    if not cx or not v:
+        return True
+    passo('zerando a pesquisa que ficou na tela ("' + v[:40] + '")')
+    try:
+        proc.trazer_para_frente(h)
+    except Exception:
+        pass
+    for jeito in range(3):
+        clique('Localização avançada' + (' (de novo)' if jeito else ''))
+        if jeito == 2:
+            mouse.double_click(coords=meio(cx))
+        else:
+            mouse.click(coords=meio(cx))
+        time.sleep(.3)
+        if jeito == 1:
+            # o texto direto na caixa de dentro (WM_SETTEXT), e a tecla para o Contábil perceber a mudança
+            its = itens(h)
+            for e in its:
+                if tipo(e) != 'Edit':
+                    continue
+                el, et, er, eb = caixa(e)
+                l, t, r, b = caixa(cx)
+                if el >= l - 2 and er <= r + 2 and et >= t - 2 and eb <= b + 2:
+                    try:
+                        hw = getattr(e, 'handle', None)
+                        if hw:
+                            win32gui.SendMessage(hw, win32con.WM_SETTEXT, 0, '')
+                    except Exception:
+                        pass
+            keyboard.send_keys('{END}{BACKSPACE 60}{ENTER}', pause=0.01)
+        elif jeito == 2:
+            keyboard.send_keys('^a{DEL}{END}{BACKSPACE 60}{ENTER}', pause=0.02)
+        else:
+            keyboard.send_keys('{END}+{HOME}{DEL}{END}{BACKSPACE 60}{ENTER}', pause=0.01)
+        time.sleep(1.2)
+        cx2, v = lido()
+        cx = cx2 or cx
+        if not v:
+            passo('pesquisa zerada')
+            return True
+        diag('a pesquisa não zerou (jeito ' + str(jeito + 1) + '): ainda "' + v[:40] + '"')
+    if obrigatorio:
+        falhar('não consegui zerar a pesquisa da Localização avançada (ficou "' + v[:40] + '")')
+    return False
 
 
 def pesquisar(h, texto):
