@@ -587,7 +587,8 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
           : L.acao === 'editarDebito' && contaOk(L.debito) && contaOk(L.debitoAntes) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
             && (L.historicoCodigo === undefined || (typeof L.historicoCodigo === 'string' && /^[0-9]{1,6}$/.test(L.historicoCodigo)))
             && (L.referencia === undefined || (typeof L.referencia === 'string' && /^[A-Za-zÀ-ú0-9 .,<>\/()-]{1,60}$/.test(L.referencia)))
-            ? { acao: 'editarDebito', valor: L.valor, debito: L.debito, debitoAntes: L.debitoAntes, historicoCodigo: L.historicoCodigo || '', referencia: L.referencia || '' }
+            && (L.data === undefined || (typeof L.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(L.data)))
+            ? { acao: 'editarDebito', valor: L.valor, debito: L.debito, debitoAntes: L.debitoAntes, historicoCodigo: L.historicoCodigo || '', referencia: L.referencia || '', data: L.data || '' }
           : L.acao === 'inserir' && contaOk(L.debito) && contaOk(L.credito) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
             && typeof L.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(L.data) && typeof L.historico === 'string' && /^[A-Za-zÀ-ú0-9 .,<>\/()º°-]{3,200}$/.test(L.historico)
             && (L.lote === undefined || (typeof L.lote === 'string' && /^[A-Za-zÀ-ú0-9 -]{1,40}$/.test(L.lote)))

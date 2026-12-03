@@ -1205,13 +1205,19 @@ def abrir_linha_que_bate(h, bate, oque, maximo=12):
         mouse.double_click(coords=(x, y))
         f = janela_nova(antes, 8)
         if not f:
+            avisos = [texto_da_mensagem(m) for m in mensagens()]
             for m in mensagens():
                 responder_nao(m)
+            diag('linha ' + str(n) + ': o duplo clique não abriu lançamento' + (' (o Contábil disse: ' + ' / '.join(avisos) + ')' if avisos else ''))
             break
         time.sleep(1.2)
         if win32gui.GetClassName(f).startswith('TfrmEdicaoLanc') and bate(f):
             passo(oque + ': linha ' + str(n))
             return f
+        try:
+            diag('linha ' + str(n) + ': ' + win32gui.GetClassName(f) + ' ' + json.dumps(_lido(f), ensure_ascii=False) + ' (não é o pedido)')
+        except Exception:
+            pass
         fechar_sem_gravar(f)
         time.sleep(.4)
     return None
@@ -1280,7 +1286,8 @@ def editar_debito(h):
     a credora (o banco) é conferida antes e depois e nunca muda; a devedora nova tem de ter o pedaço da trava do nome."""
     vl, deb_antes, deb_novo = sem_milhar(LANC.get('valor', '')), LANC.get('debitoAntes', ''), LANC.get('debito', '')
     cod_hist, ref = LANC.get('historicoCodigo', ''), LANC.get('referencia', '')
-    f = abrir_linha_que_bate(h, lambda f: (lambda v: (v['valor'], v['debito'], v['credito']) == (vl, deb_antes, CONTA))(_lido(f)),
+    data_pedida = LANC.get('data', '')
+    f = abrir_linha_que_bate(h, lambda f: (lambda v: (v['valor'], v['debito'], v['credito']) == (vl, deb_antes, CONTA) and (not data_pedida or v['data'] == data_pedida))(_lido(f)),
                              'o lançamento de ' + vl + ' (D ' + deb_antes + ' / C ' + CONTA + ')')
     if not f:
         falhar('não achei na consulta o lançamento de ' + vl + ' (D ' + deb_antes + ' / C ' + CONTA + ')')
