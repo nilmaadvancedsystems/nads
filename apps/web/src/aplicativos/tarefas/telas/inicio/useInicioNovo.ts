@@ -289,6 +289,15 @@ export function useInicioNovo() {
         cobranca: d.podeCobrar(t, uid) ? 'cobrar' as const : d.cobrancaAberta(t) ? 'esperando' as const : null,
         cobrar: () => repo.cobrar(t.id, '').then(() => toast('Cobrança enviada para ' + t.responsavel.nome + '.'))
           .catch((e: unknown) => toast('Não cobrei: ' + (e instanceof Error ? e.message : String(e)))),
+        /** o Pausar / Retomar de quem delegou, ao lado da pílula (Vitor, 03/12/2026): grava o status como o botão de quem faz */
+        pausa: (() => {
+          const a = d.pausaDeQuemDelegou(t, uid, relogio);
+          return a && {
+            id: a.id, rotulo: a.rotulo,
+            fazer: () => repo.salvar(t.id, { status: a.status }).then(() => toast(a.id === 'pausar' ? 'Tarefa pausada.' : 'Tarefa retomada.'))
+              .catch((e: unknown) => toast('Não gravei: ' + (e instanceof Error ? e.message : String(e)))),
+          };
+        })(),
       };
     }),
     /**

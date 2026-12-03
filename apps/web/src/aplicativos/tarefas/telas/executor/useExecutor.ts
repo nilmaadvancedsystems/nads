@@ -11,7 +11,8 @@ import { useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { extratorDaEmpresa, repoDoCadastro } from '../../dados/fonte';
-import { useCadastro, useCartaoEmpresarial, useCredLiquidacao, useVendeNoCartao, useExecucoesDoPeriodo, usePrestaServico, useRegimesDoEntregas, useRepo, useTarefasDelegadas } from '../../dados/repo';
+import { useAlterdata, useCadastro, useCartaoEmpresarial, useCredLiquidacao, useVendeNoCartao, useExecucoesDoPeriodo, usePrestaServico, useRegimesDoEntregas, useRepo, useTarefasDelegadas } from '../../dados/repo';
+import * as conf from '../../dados/conferenciaPorBalancete';
 import { useConcluirComPergunta } from '../delegador/useConcluirComPergunta';
 import { caminhoDaEmpresa, caminhoDoExecutor, BASE } from '../../casca/navegacao';
 import { useOperador, type Operador } from '../../casca/operador';
@@ -34,6 +35,8 @@ const CONFERIR_NO_PROXIMO = false;
 export function useExecutor(rotaEmpresa: string, periodo: string) {
   useRegimesDoEntregas(); // o regime do Entregas, quando chega
   const repo = useRepo();
+  // o balancete do Alterdata já gravado (balancetesAlterdata), ao vivo: a auto-conferência de saldos (só no modo desenvolvedor)
+  const alt = useAlterdata();
   const navegar = useNavigate();
   const { toast, modal, aviso: avisar } = useRetorno();
   const op = useOperador().operador as Operador;
@@ -284,6 +287,24 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
   const mesesDaEtapa = revista ? entrouEm : entrouEm.filter(c => !concluidaEm(vista!.id, c));
   const compV = mesesDaEtapa[0] || (revista ? meses[meses.length - 1] || competencia : competencia);
   const juntosV = varios || !!vista?.tela?.periodo;
+
+  // a auto-conferência de saldos pelo balancete do Alterdata já gravado (Vitor, 03/12/2026: "transforme a conferência manual
+  // em auto-conferência"): SÓ no modo desenvolvedor, como a tela nova. Para as etapas de saldo (Clientes, Fornecedores,
+  // Adiantamentos, Despesas e receitas), lê o balancete da empresa+competência e mostra ✅ ou ⚠️ com as contas fora do lugar.
+  // É só auxílio (não marca a etapa): quem conclui continua sendo o operador. Os meses são os que a etapa trabalha.
+  const conferindoBalancete = dev && !!empresa && empresa.codigo != null && !!vista && conf.ehEtapaConferida(vista.id);
+  const mesesDaConferencia = conferindoBalancete ? (mesesDaEtapa.length ? mesesDaEtapa : juntosV && varios ? [...meses] : [compV]).filter(Boolean) : [];
+  const balancetesDaConferencia = conferindoBalancete ? mesesDaConferencia.map(c => ({ competencia: c, b: alt.balancete(empresa!.codigo as number, c) })) : [];
+  const autoConferencia = !conferindoBalancete || !vista || !conf.ehEtapaConferida(vista.id) ? null : (() => {
+    const etapaId = vista.id;
+    const carregando = balancetesDaConferencia.some(x => !x.b.carregado);
+    const erro = balancetesDaConferencia.map(x => x.b.erro).find(Boolean) || '';
+    const comDados = balancetesDaConferencia.filter(x => !!x.b.dados);
+    const semDados = !carregando && !erro && comDados.length === 0;
+    const varia = mesesDaConferencia.length > 1;
+    const fora = comDados.flatMap(x => conf.conferirMes(x.b.dados!, etapaId).foraDoLugar.map(f => (varia ? { ...f, competencia: x.competencia } : f)));
+    return { etapa: etapaId, ...conf.REGRA_DA_ETAPA[etapaId], carregando, erro, semDados, varios: varia, meses: mesesDaConferencia, foraDoLugar: fora, ok: !carregando && !erro && !semDados && fora.length === 0 };
+  })();
 
   // a etapa em conjunto concluída em todos os meses: a tarefa de quem recebeu conclui junto (uma vez por tarefa nesta tela;
   // se o banco negar, não pede de novo sem parar)
@@ -573,6 +594,11 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
     })(),
     /** o modo desenvolvedor: só ver (o Avançar azul vai para a próxima etapa sem marcar nada) */
     dev,
+    /**
+     * a auto-conferência de saldos pelo balancete do Alterdata já gravado (só no modo desenvolvedor; null nas outras etapas):
+     * a regra da etapa, se está carregando/sem dados/erro, e as contas fora do lugar. É auxílio: não marca a etapa.
+     */
+    autoConferencia,
     /** o relatório (início e fim): o regime e as etapas que entram no mês, cada uma com a situação, quem e quando */
     relatorio: {
       regime: t.regimeDaEmpresa(empresa?.codigo ?? null),

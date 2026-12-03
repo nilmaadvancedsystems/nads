@@ -3,10 +3,13 @@
 //     criadoPorUid} (só essas chaves; o tipo 'balancete' é o da Conferência). O robô escreve o andamento (passos), os
 //     arquivos ({balancete|razao: {status, nome, tamanho, partes, erro}}) e, se o mesmo mês já saiu, mesmoQue;
 //   - os pedaços dos arquivos em pedidosAlterdata/{id}/partes/{relatorio}-{nnn} ({dados: base64});
+//   - balancetesAlterdata/{codigo}_{AAAA-MM} e .../partes: o balancete e o razão lidos do backup, gravados pelo robô
+//     noturno (aqui só leitura; o formato está em alterdataBalancete.ts);
 //   - robo/alterdata (só leitura): o Contábil de cada máquina do robô (maquinas.{servidor|pc}.contabil).
-import { addDoc as addDocBruto, collection, doc, getDocs, onSnapshot, query, updateDoc as updateDocBruto, where } from 'firebase/firestore';
+import { addDoc as addDocBruto, collection, doc, getDoc, getDocs, onSnapshot, query, updateDoc as updateDocBruto, where } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
+import { balanceteDosPedacos, COLECAO_DOS_BALANCETES, idDoBalancete, idsDasPartes, type BalanceteGuardado, type CabecaDoBalancete } from './alterdataBalancete';
 import { pedidoAndando, type ArquivoDoAlterdata, type ContabilDoRobo, type PedidoMensalDoAlterdata, type RelatorioDoAlterdata, type RepoAlterdata } from './alterdata';
 import { travarPedido } from '../../../comum/disjuntorDeGravacao';
 // o "Imitar…" do modo teste (30/11/2026): esta gravação passava por fora da trava; enquanto imita, nada grava (travaDoModoDev.ts)
@@ -62,8 +65,41 @@ export function criarAlterdataFirestore(quem: () => Quem): RepoAlterdata {
   let robo: ContabilDoRobo = { carregado: false, maquinas: [] };
   let ouvindoRobo = false;
 
+  // um documento de balancete, ao vivo: quando o robô grava de novo, os pedaços são lidos de novo
+  const guardados = new Map<string, BalanceteGuardado>();
+  const guardado = (codigo: number, competencia: string): BalanceteGuardado => {
+    const id = idDoBalancete(codigo, competencia);
+    const ja = guardados.get(id);
+    if (ja) return ja;
+    const por = (b: BalanceteGuardado) => { guardados.set(id, b); mudou(); };
+    const falhou = (e: unknown) => por({
+      carregado: true, dados: null,
+      erro: (e as { code?: string })?.code === 'permission-denied' ? 'sem acesso a esses dados no banco (a regra ainda não foi publicada?)' : e instanceof Error ? e.message : String(e),
+    });
+    const vazio: BalanceteGuardado = { carregado: false, dados: null, erro: '' };
+    guardados.set(id, vazio);
+    let vez = 0;
+    onSnapshot(doc(db, COLECAO_DOS_BALANCETES, id), s => {
+      const minha = ++vez;
+      const d = s.data();
+      if (!d) { por({ carregado: true, dados: null, erro: '' }); return; }
+      const partes = (d.partes || {}) as Record<string, unknown>;
+      const cabeca: CabecaDoBalancete = {
+        formato: texto(d.formato), codigo, empresa: texto(d.empresa), competencia, geradoEm: texto(d.geradoEm), origem: texto(d.origem),
+        alertaDados: texto(d.alertaDados), versao: texto(d.versao), partes: { contas: Number(partes.contas) || 0, lancamentos: Number(partes.lancamentos) || 0 },
+      };
+      const ler = async () => {
+        const pedacos = await Promise.all(idsDasPartes(cabeca).map(async parte => [parte, texto((await getDoc(doc(db, COLECAO_DOS_BALANCETES, id, 'partes', parte))).data()?.json)] as const));
+        return balanceteDosPedacos(cabeca, new Map(pedacos));
+      };
+      ler().then(dados => { if (minha === vez) por({ carregado: true, dados, erro: '' }); }, e => { if (minha === vez) falhou(e); });
+    }, falhou);
+    return vazio;
+  };
+
   return {
     exemplos: false,
+    balancete: guardado,
     pedidos(codigo) {
       if (!daEmpresa.has(codigo)) {
         daEmpresa.set(codigo, { carregados: false, lista: [] });

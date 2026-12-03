@@ -43,7 +43,23 @@ const semZeros = (t: string) => t.replace(/^0+/, '') || t;
  * real vem logo antes do CNPJ. Sem esse padrão, todo número de 3+ dígitos (serviço aceita até 15,
  * sem confundir com CPF/CNPJ). O grupo é limitado ({1,9}) pra regex não travar em texto comprido.
  */
+// o que já se leu de cada histórico (03/12/2026: as Vendas da 237, 23 mil linhas, liam o mesmo histórico 5 vezes com as mesmas
+// regex e o navegador travava). As funções são puras: a mesma entrada dá sempre a mesma saída. Limpa quando passa do tamanho.
+const LEMBRAR_ATE = 200000;
+const lidosNumeros = new Map<string, string[]>();
+const lidosPartes = new Map<string, { nota: string; doc: string; nome: string; contra: string; lanc: string }>();
+
 export function numerosDoHistorico(txt: string, serv: boolean): string[] {
+  const k = (serv ? '1' : '0') + txt;
+  const j = lidosNumeros.get(k);
+  if (j) return j.slice();
+  const r = numerosDoHistoricoSemLembrar(txt, serv);
+  if (lidosNumeros.size > LEMBRAR_ATE) lidosNumeros.clear();
+  lidosNumeros.set(k, r);
+  return r.slice();
+}
+
+function numerosDoHistoricoSemLembrar(txt: string, serv: boolean): string[] {
   // o código do histórico padrão (a coluna Histórico do relatório, "00014" antes do texto) não é nota (Vitor, 22/10/2026:
   // na 75001 da 289, todo "… 00014 Pelos Serviços Prestados conf. Nota Fiscal nº 186/186 -CNPJ -NOME" virava a NF 14, e
   // 60 lançamentos de clientes diferentes apareciam em "Duplicadas na conta", sem nada duplicado no razão)
@@ -78,6 +94,15 @@ function docDoHistorico(bruto: string): string {
 }
 
 export function partesDoHistorico(txt: string): { nota: string; doc: string; nome: string; contra: string; lanc: string } {
+  const j = lidosPartes.get(txt);
+  if (j) return { ...j };
+  const r = partesDoHistoricoSemLembrar(txt);
+  if (lidosPartes.size > LEMBRAR_ATE) lidosPartes.clear();
+  lidosPartes.set(txt, r);
+  return { ...r };
+}
+
+function partesDoHistoricoSemLembrar(txt: string): { nota: string; doc: string; nome: string; contra: string; lanc: string } {
   const t = String(txt || '').replace(/\s+/g, ' ').trim();
   const p = { nota: '', doc: '', nome: '', contra: '', lanc: '' };
   const m = t.match(NOTA_DOC_NOME);
@@ -395,13 +420,38 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
   // em ordem de data, depois número (e a linha por data e texto): com uma linha para duas notas de mesmo valor, a nota que ficava
   // "Faltando" mudava conforme a ordem do arquivo (10/11/2026)
   const linhasEmOrdem = semNumero.slice().sort((a, b) => dataOrdem(a.data) - dataOrdem(b.data) || a.txt.localeCompare(b.txt));
+  // as linhas por valor em centavos e, dentro do valor, em ordem de data (03/12/2026: as Vendas da 237, 25 mil notas contra 23 mil
+  // linhas, travavam o navegador; cada nota olhava todas as linhas). Cada nota olha só as do mesmo valor (e o centavo vizinho, pelo
+  // arredondamento) que caem nos DIAS_PELO_VALOR em volta, achadas por busca binária. Empate de distância: a linha que vem antes na
+  // ordem de antes (data, texto), como no laço original
+  const porCentavos = new Map<number, { dia: number; ordem: number; l: LinhaRazao }[]>();
+  linhasEmOrdem.forEach((l, i) => {
+    const dia = diaDe(l.data);
+    if (Number.isNaN(dia)) return;   // sem data legível, o laço original nunca casava a linha
+    const c = Math.round(l.valor * 100);
+    const it = { dia, ordem: i, l };
+    const g = porCentavos.get(c);
+    if (g) g.push(it); else porCentavos.set(c, [it]);
+  });
+  for (const g of porCentavos.values()) g.sort((p, q) => (p.dia - q.dia) || (p.ordem - q.ordem));
+  const primeiroDesde = (g: { dia: number }[], dia: number) => { let lo = 0, hi = g.length; while (lo < hi) { const m = (lo + hi) >> 1; if (g[m].dia < dia) lo = m + 1; else hi = m; } return lo; };
   const casadas = new Set<NotaAlvo>();
   for (const n of faltandoPeloNumero.slice().sort((a, b) => dataOrdem(a.data) - dataOrdem(b.data) || compararNumerico(a.numero, b.numero))) {
-    let melhor: LinhaRazao | null = null, dist = Infinity;
-    for (const l of linhasEmOrdem) {
-      if (usadas.has(l) || Math.abs(l.valor - Math.abs(n.valor)) >= IGUAL) continue;
-      const d = Math.abs(diaDe(l.data) - diaDe(n.data));
-      if (d <= DIAS_PELO_VALOR && d < dist) { dist = d; melhor = l; }
+    let melhor: LinhaRazao | null = null, dist = Infinity, ordemMelhor = Infinity;
+    const alvoValor = Math.abs(n.valor);
+    const c = Math.round(alvoValor * 100);
+    const diaNota = diaDe(n.data);
+    for (const cc of [c - 1, c, c + 1]) {
+      const g = porCentavos.get(cc);
+      if (!g) continue;
+      // sem data legível (NaN), o laço original nunca casava: aqui também não
+      if (Number.isNaN(diaNota)) continue;
+      for (let i = primeiroDesde(g, diaNota - DIAS_PELO_VALOR); i < g.length && g[i].dia <= diaNota + DIAS_PELO_VALOR; i++) {
+        const { l, ordem } = g[i];
+        if (usadas.has(l) || Math.abs(l.valor - alvoValor) >= IGUAL) continue;
+        const d = Math.abs(g[i].dia - diaNota);
+        if (d < dist || (d === dist && ordem < ordemMelhor)) { dist = d; melhor = l; ordemMelhor = ordem; }
+      }
     }
     if (!melhor) continue;
     usadas.add(melhor);

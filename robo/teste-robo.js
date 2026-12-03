@@ -1110,6 +1110,11 @@ igual('sem nome no assunto: não decide pelo nome', r.desempatarPorNome(fitos, '
 // ---------- Fiscal › Enviar guias (03/11/2026): a leitura da guia, a coluna do Relatório e a linha depois do envio ----------
 {
   const F = require('./lote-fiscal');
+  // o lote que o robô deixou no meio ao reiniciar (03/12/2026): a leitura volta à fila; o disparo não se repete sozinho
+  igual('DP: o disparo interrompido aponta o histórico do DP', require('./lote-dp').depoisDeReiniciar('disparando', 'x', 'no histórico de envios do DP').erro.includes('histórico de envios do DP'), true);
+  igual('Guias: a leitura interrompida volta para a fila', F.depoisDeReiniciar('lendo', 'x'), { status: 'pendente' });
+  igual('Guias: o disparo interrompido vira erro, sem repetir', [F.depoisDeReiniciar('disparando', 'x').status, /Enviados/.test(F.depoisDeReiniciar('disparando', 'x').erro)], ['erro', true]);
+  igual('Guias: o lote parado esperando a pessoa fica como está', ['enviando', 'lido', 'disparar', 'erro'].map(s => F.depoisDeReiniciar(s, 'x')), [null, null, null, null]);
   const R = require('./arquivador-regras');
   const darf = R.norm('DOCUMENTO DE ARRECADAÇÃO DE RECEITAS FEDERAIS\nPeríodo de Apuração 30/09/2026\nCódigo da Receita 8109\nData de Vencimento 24/10/2026\nValor Total do Documento 1.234,56');
   const g = F.camposDaGuiaFiscal('DARF', darf);

@@ -1,0 +1,82 @@
+# As rotinas do Alterdata que o robô já faz
+
+Todas rodam no robô do PC do Vitor (`status: 'pendentePc'`), uma por vez. O nome entre aspas é o que o Vitor usa.
+
+## Contábil: Consulta de Movimentos (Consultas › Lançamentos)
+
+Pedido `razaoConta`. Campos base: `codigo` (empresa), `empresa` (nome), `conta`, `competencia` e `ate` (AAAA-MM). Roteiro: `robo/alterdata_razao_conta.py`.
+
+Em todas as variações:
+- **Tela aberta:** se a Consulta já está aberta, o robô continua dali. Clica Atualizar antes de mexer e digita só o que mudou.
+- **Filtro pelo nome:** `pesquisa` põe o texto na "Localização avançada" (a caixa embaixo do período), e a grade fica só com as linhas dele, por exemplo o nome do funcionário.
+- **Período:** exportando, o robô vai até o fim do **mês seguinte** ao `ate`, porque o pagamento costuma cair lá. Com `soConsultar` ou `lancamento`, vale o período exato.
+
+| Rotina | Como pedir | O que faz |
+|---|---|---|
+| "consultar lançamentos" | `soConsultar: true` | Empresa, conta, período, Consultar; para com a tela aberta. |
+| Exportar o razão | sem `soConsultar` | Imprimir › Exportar para Excel; o xls volta em `partes/fiscal`. Com `manter: true` (só pela fila), não fecha a tela. |
+| "alterar lançamento em lote" (Ajustes em bloco) | `contrapartida: '32007'`, `contrapartidaNome: 'deprecia'` | Marca todas as linhas (a caixinha do cabeçalho), Ajustes em bloco › Contrapartida, a conta nova, Gravar, Atualizar. A trava do nome só grava se o nome da conta nova tiver o pedaço pedido. Usado na depreciação. |
+| Trocar a conta credora de um lançamento | `lancamento: { acao: 'editar', valor: '49,53', creditoAntes: '21301', credito: '21303' }`, `contrapartidaNome: 'rescis'` | Duplo clique nas linhas até achar a de valor/débito (a conta consultada)/crédito pedidos; troca a credora, confere o nome, Gravar. |
+| Trocar o valor de um lançamento (o pagamento pelo caixa) | `lancamento: { acao: 'editarValor', valor: '840,11', valorNovo: '406,35', debito: '21303', credito: '10101' }`, `contrapartidaNome: 'caixa'` | Acha a linha, troca o valor, Gravar, Sim, Atualizar. Pela trava, só mexe se a credora for caixa. |
+| Lançamento novo | `lancamento: { acao: 'inserir', data: '30/06/2026', valor: '49,53', debito: '21401', credito: '21303', historico: '…', lote: 'LANCAMENTOS DO NADS' }` | Insert numa linha › **Seleção de lote**: com o código, Abrir; com a descrição, **pesquisa primeiro** (Abrir › lupa › "Pesquisa de Seleção de lote" › a descrição › Selecionar) e só cria Novo se não achar. Regra do Vitor, 03/12/2026: antes, cada Novo fazia outro "LANCAMENTOS DO NADS" › data, valor, débito, crédito, histórico › confere tudo na tela › Gravar › Sim na Confirmação › Atualizar. Se ficar preenchido na tela de uma vez anterior, continua dali. |
+| Trocar a conta devedora de um lançamento do banco | `lancamento: { acao: 'editarDebito', valor: '6500,97', data: '21/10/2026', debitoAntes: '10101', debito: '21606', historico: 'Pago Simples Nacional referente 09/2026 conforme DARF quitado.' }`, `pesquisa: '6.500,97'`, `contrapartidaNome: 'simples'` | Consulta da conta do banco, pesquisando pelo valor. Duplo clique na coluna Descrição; confere data, valor e débito antigo, e o crédito tem de ser o banco. Troca **só a devedora** (o banco nunca muda), espera aparecer o nome da conta nova, deixa o histórico padrão vazio e escreve o texto; com `documento`, preenche o Documento (a caixa embaixo do histórico, **no máximo 13 caracteres**) e confere; depois Gravar, Sim e Atualizar. Com `debitoAntes` igual a `debito`, só acerta o histórico e o Documento. Se o que se digita for parar noutro campo (o Valor), fecha sem gravar. Se o lançamento já estiver aberto, continua dali. |
+| Conciliação manual ("F7") | `lancamento: { acao: 'conciliar' }` (com `pesquisa`) | Marca todas as linhas que a consulta mostra, F7, Sim em toda confirmação, Atualizar. Só pedir depois de conferir que a soma zera. |
+| Explorar uma tela nova | `lancamento: { acao: 'explorar' }` ou `'explorarInserir'` | Abre o lançamento (ou o Insert), descreve os campos no `diag` e fecha sem gravar. Use para aprender uma tela antes de escrever o passo. |
+
+## Contábil: Manutenção
+
+| Rotina | Como pedir | O que faz |
+|---|---|---|
+| "substituição de contas" (Manutenção › Ferramentas › Substitui Contas) | `{ tipo: 'substituirContas', codigo, empresa, de: '31001', para: '31106', competencia: '2026-01', ate: '2026-12', contrapartidaNome?: 'fretes', simular?: true }` | Troca **uma conta por outra em todo o movimento do período**: é o caso de a conta do ano inteiro estar errada. O caminho, em ordem: <ul><li>o assistente › Avançar;</li><li>a empresa;</li><li>"Substituir de" (a conta atual) e "Para" (a desejada), **digitadas direto**, sem a pesquisa;</li><li>o **Lote em branco**;</li><li>o Período de Apuração, com a caixa "Substituir todo Movimento a partir da última Data de Fechamento" desmarcada;</li><li>Concluir › Fechar, e volta para a tela inicial.</li></ul>Antes do Concluir, o robô confere os nomes das duas contas. Com `simular: true`, preenche, confere e cancela. Só o admin pede. Roteiro: `robo/alterdata_substituir_contas.py`. |
+
+⚠️ **Não confundir** com o "alterar lançamento em lote" (Ajustes em bloco da Consulta de Movimentos):
+- **Ajustes em bloco:** mexe só nas linhas filtradas e se desfaz depois.
+- **Substituição de contas:** é a troca em massa, pede cuidado e **não se desfaz**. Use quando o Vitor mandar trocar a conta inteira.
+
+Se o Contábil pedir para digitar "Confirma" (uma conta exige centro de custo e a outra não), o robô para e não digita.
+
+## DP
+
+| Rotina | Como pedir | O que faz |
+|---|---|---|
+| TRCT da rescisão | `{ tipo: 'rescisaoDp', codigo, empresa, competencia, ate }` | O caminho, em ordem: <ul><li>Rescisão › Relatórios de Rescisão › TRCT(Recibo)</li><li>empresa e período, **depois** Seleciona Todos</li><li>Avançar (de novo se não passar) › Visualizar</li><li>Imprimir para arquivo, no formato **"XLS Relatório Arquivo"**</li></ul>O "XLS Dados" sai vazio. O xls volta em `partes/rescisao`. Roteiro: `robo/alterdata_rescisao.py`. |
+
+## As rotinas de ponta a ponta
+
+| Rotina | Como pedir | O que faz |
+|---|---|---|
+| "conferir rescisões" | `{ tipo: 'conferirRescisao', codigo, empresa, competencia, ate, contas?: { rescisoes, salarios, inss }, corrigir?: false }` | Faz tudo numa passada: <ul><li>o TRCT;</li><li>para cada funcionário, a Rescisões a pagar com o nome na pesquisa;</li><li>verba por verba contra o TRCT;</li><li>as correções de `regras-contabeis.md`;</li><li>a conferência e o F7.</li></ul>O relatório por funcionário fica no campo `relatorio` do pedido. Na 363, já certa, levou 79 s. |
+
+## Outros
+
+| Rotina | Como pedir |
+|---|---|
+| Ver a tela | `{ tipo: 'olhar' }`: foto + árvore das janelas, sem clicar. |
+| Abrir um programa | `{ tipo: 'abrirPrograma', programa: 'dp' \| 'contabil' \| 'fiscal' }`. Se já estiver aberto, vai direto; se não, abre pelo botão do WPHD e responde "Ver depois" no Guia. Nunca digita senha. |
+| Balancete, mensal, fiscal, importar | Rotinas mais antigas da fila (`tipo: 'balancete' \| 'mensal' \| 'fiscal' \| 'importar' \| 'balanceteDinamico' \| 'balancetePeriodo'`). |
+
+## O que as telas fazem (e o robô já trata)
+
+**Consulta de Movimentos (Contábil):**
+- A caixa da conta acumula lixo com Ctrl+A. Para limpar: `{END}+{HOME}{DEL}{END}{BACKSPACE 30}`.
+- A grade (cxGrid) não aparece no UI Automation. O robô acha a linha por posição (`linha_da_grade`) e confere abrindo o lançamento.
+- A posição segue o DPI (`escala`). A tela do PC é 2940×1846 a 200%, ou 1366×768 no acesso remoto.
+- A Localização avançada guarda o que se pesquisou da última vez e filtra a consulta seguinte. Em 03/12/2026, o "Verificar por conta" da 237 saiu vazio por isso. O robô **zera a caixa antes de toda consulta** e só depois digita a pesquisa pedida. **E sempre a apaga no fim** de todo lançamento alterado, inserido ou conciliado (regra do Vitor, 03/12/2026). Em toda limpeza, ele confere que a caixa ficou vazia e tenta de três jeitos. Se não zerar antes da consulta, ele para.
+- Fechar a consulta depois de um lançamento sem Atualizar dá um aviso. Responda **Não**, Atualizar, e só então feche.
+- Depois de Gravar um lançamento de outro mês vem "Mês/Ano do lançamento diferente do Mês/Ano de Processamento atual. Deseja continuar?". Responda **Sim**.
+- **Valor com milhar:** a tela mostra "6.500,97" e o robô compara sem o ponto do milhar.
+- **Escala:** o Contábil não informa o DPI certo ao Windows. A escala vem do DPI do monitor (200% no PC).
+- **Foco:** a janela do lançamento põe o cursor no Valor um instante depois de abrir. O robô espera, clica e confere em que caixa o texto entrou.
+- **Botão Gravar:** a faixa de dicas F12/F9 aparece e empurra o Gravar para baixo. O robô acha o botão de novo na hora de clicar.
+- **Histórico 10:** com ele, o Alterdata enche o "?" com o texto antigo. Use o histórico escrito, com o padrão vazio.
+- O texto de um TMessageForm não se lê pelo UI Automation; só o título ("Confirmação"). Para ler a pergunta, peça um `olhar` e recorte a foto.
+
+**TRCT (DP):**
+- O DP pergunta "WDP - TRCT" uma vez por funcionário, também ao imprimir para arquivo. O robô responde OK em todas.
+- Há duas caixinhas cbxPrintToFile; vale a de baixo. O campo "Onde" só se lê com WM_GETTEXT.
+- O Seleciona Todos liga e desliga. O robô lê o estado antes e depois do clique.
+
+**Janelas e travamentos:**
+- Se o Contábil estiver na frente do DP, o roteiro do DP minimiza o Contábil, e a Consulta volta (restaura) quando o robô torna a ela.
+- O DP fica "Não está respondendo" (janela Ghost) às vezes. O robô espera até 4 min e não destrava sozinho. Peça ao Vitor para responder a Confirmação do WPHD ou reabrir o DP.
+- Se o Alterdata cair ("Desconectado."), só entrando de novo; o robô não digita senha.

@@ -370,3 +370,38 @@ describe('a nota do fornecedor da categoria com o CFOP de outra natureza (Vitor,
     expect(r.somaFiscal).toBeCloseTo(10);
   });
 });
+
+describe('conta grande (03/12/2026: as Vendas da 237, 25 mil notas contra 23 mil linhas, travavam o navegador)', () => {
+  it('casa pelo valor a linha mais perto na data, sem olhar todas as linhas para cada nota', () => {
+    const VENDA = 'Venda de mercadoria adquirida ou recebida de terceiros';
+    const entradas: never[] = [];
+    const saidas = [];
+    const linhas: LinhaRazao[] = [];
+    // 20 mil notas sem o número no histórico: tudo vai pelo valor; muitos valores repetidos (o posto vende 50,00 e 100,00)
+    for (let i = 0; i < 20000; i++) {
+      const dia = String(1 + (i % 28)).padStart(2, '0'), mes = String(1 + (i % 10)).padStart(2, '0');
+      const valor = [50, 100, 73.15, 12.4][i % 4] + (i % 97) / 100;
+      saidas.push(nota('5102', '1', valor, String(500000 + i), { data: dia + '/' + mes + '/2026', nome: 'CONSUMIDOR FINAL' }));
+      linhas.push({ txt: 'Pelas vendas de mercadorias a vista', data: dia + '/' + mes + '/2026', valor, sinal: 1, contra: '10101' });
+    }
+    const e = empresa({ contas: [conta('40101', 'Vendas de mercadorias', 0, 'Receita', 'C')], entradas, saidas, naturezaConta: { [VENDA]: ['40101'] } });
+    const t = Date.now();
+    const r = conferirConta({ empresa: e, contas: [e.contas[0]], razaoPorConta: { 40101: linhas }, cfopGrupo: VENDA, servTipo: null });
+    expect(Date.now() - t).toBeLessThan(10000);
+    expect(r.peloValor).toHaveLength(20000);
+    expect(r.faltando).toHaveLength(0);
+    expect(r.aMais).toHaveLength(0);
+    // cada nota casou com uma linha do mesmo dia e do mesmo valor
+    expect(r.peloValor.every(p => p.linha.data === p.nota.data && Math.abs(p.linha.valor - p.nota.valor) < 0.005)).toBe(true);
+  }, 60000);
+
+  it('com duas linhas de mesmo valor, a mais perto na data; empate fica com a que vem antes', () => {
+    const VENDA = 'Venda de mercadoria adquirida ou recebida de terceiros';
+    const e = empresa({ contas: [conta('40101', 'Vendas', 0, 'Receita', 'C')], saidas: [nota('5102', '1', 80, '9001', { data: '10/03/2026' })], naturezaConta: { [VENDA]: ['40101'] } });
+    const l = (data: string, txt = 'venda a vista'): LinhaRazao => ({ txt, data, valor: 80, sinal: 1, contra: '' });
+    const r = (ls: LinhaRazao[]) => conferirConta({ empresa: e, contas: [e.contas[0]], razaoPorConta: { 40101: ls }, cfopGrupo: VENDA, servTipo: null });
+    expect(r([l('14/03/2026'), l('11/03/2026'), l('20/03/2026')]).peloValor[0].linha.data).toBe('11/03/2026');
+    expect(r([l('12/03/2026', 'b'), l('08/03/2026', 'a')]).peloValor[0].linha.data).toBe('08/03/2026');
+    expect(r([l('16/03/2026')]).peloValor).toHaveLength(0);
+  });
+});

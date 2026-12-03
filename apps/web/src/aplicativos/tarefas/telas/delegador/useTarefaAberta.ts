@@ -274,8 +274,8 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     mudaStatus: !!tarefa && (tarefa.criadaPor.uid === uid || admin),
     /** quem criou a tarefa (ou a nova): só ela muda o prazo, a prioridade, os clientes e para quem (o Início novo; 13/11/2026) */
     criouEu: ehNova || (!!tarefa && tarefa.criadaPor.uid === uid),
-    /** Iniciar, Pausar, Retomar e Concluir: de quem vai fazer a tarefa */
-    acoes: tarefa && tarefa.responsavel.uid === uid ? d.acoesDaTarefa(tarefa, relogio) : [],
+    /** Iniciar, Pausar, Retomar e Concluir: de quem vai fazer a tarefa; quem delegou tem o Pausar e o Retomar (03/12/2026) */
+    acoes: !tarefa ? [] : tarefa.responsavel.uid === uid ? d.acoesDaTarefa(tarefa, relogio) : [d.pausaDeQuemDelegou(tarefa, uid, relogio)].filter(a => !!a),
     /** o pedido de documentos: o aviso no alto da janela */
     pedeDocumentos: pedido || (!!tarefa && d.pedeDocumentos(tarefa)),
     souQuemFaz: !!tarefa && tarefa.responsavel.uid === uid,

@@ -1,7 +1,7 @@
 // O 13º do DP na rota do Entregas (11/11/2026): quando a parcela está pronta e quem vai para a rota.
 import { describe, expect, it } from 'vitest';
 import { clienteDaRotaDoDocumento } from './documentos';
-import { competenciaDaFolhaAEntregar, decimoParaARota, documentoDaFolha, documentoDoDecimo, dpParaARota, entregaDoDecimo, entregaDoDp } from './decimoDoDp';
+import { competenciaDaFolhaAEntregar, competenciaSeguinte, competenciaSugeridaDosDocumentos, decimoParaARota, documentoDaFolha, documentoDoDecimo, dpParaARota, entregaDoDecimo, entregaDoDp, periodoDaCompetenciaSeguinte } from './decimoDoDp';
 import { execucaoNova, fazer } from '../tarefas/regras/execucao';
 import { etapasDaParcela, folhaProntaParaEntregar, parcelaDoDecimoPronta, parcelaDoMes, parcelaProntaParaEntregar } from '../tarefas/regras/decimoTerceiro';
 
@@ -96,5 +96,45 @@ describe('a folha que vai para a rota agora (30/11/2026)', () => {
     const l = dpParaARota({ documento: doc, empresas: [{ codigo: 10, nome: 'A', pronta: true }], clientes: [cliente('a', '10')],
       doMes: [{ clienteId: 'a', competencia: '2026-10', status: 'confirmada' as const, confirmadoEm: '2026-11-06T13:00:00Z', itens: [{ tipo: doc.tipo, valor: null }] }] });
     expect(l[0]).toMatchObject({ situacao: 'entregue', entregueEm: '2026-11-06T13:00:00Z' });
+  });
+});
+
+describe('a folha lançada na competência seguinte (03/12/2026: "já entreguei e tá marcando vai pra rota")', () => {
+  const doc = documentoDaFolha('2026-11');
+  const empresas = [{ codigo: 10, nome: 'A', pronta: true }];
+  const clientes = [cliente('a', '10')];
+  const entrega = (competencia: string, confirmadoEm: string, tipo = doc.tipo, status: 'confirmada' | 'pendente' = 'confirmada') =>
+    ({ clienteId: 'a', competencia, status, confirmadoEm, itens: [{ tipo, valor: null }] });
+  it('a folha de novembro entregue em dezembro, lançada em dezembro, conta como entregue', () => {
+    const l = dpParaARota({ documento: doc, empresas, clientes, doMes: [], doMesSeguinte: [entrega('2026-12', '2026-12-03T14:00:00Z')] });
+    expect(l[0]).toMatchObject({ situacao: 'entregue', entregueEm: '2026-12-03T14:00:00Z', lancadaEm: '2026-12' });
+  });
+  it('não conta: depois do dia 20, outro documento, outra competência ou não confirmada', () => {
+    for (const x of [entrega('2026-12', '2026-12-21T09:00:00Z'), entrega('2026-12', '2026-12-03T14:00:00Z', 'FGTS'),
+      entrega('2027-01', '2026-12-03T14:00:00Z'), entrega('2026-12', '2026-12-03T14:00:00Z', doc.tipo, 'pendente')]) {
+      expect(dpParaARota({ documento: doc, empresas, clientes, doMes: [], doMesSeguinte: [x] })[0].situacao).toBe('vai');
+    }
+  });
+  it('o período procurado: do dia 1 ao 20 da competência seguinte; dezembro vira janeiro', () => {
+    expect(periodoDaCompetenciaSeguinte('2026-11')).toEqual({ inicio: '2026-12-01', fim: '2026-12-21' });
+    expect(competenciaSeguinte('2026-12')).toBe('2027-01');
+  });
+});
+
+describe('a competência que a Nova entrega sugere (03/12/2026)', () => {
+  it('a folha (com ou sem prólabore): a folha a entregar', () => {
+    expect(competenciaSugeridaDosDocumentos(['folha_pagamento'], new Date(2026, 11, 3))).toBe('2026-11');
+    expect(competenciaSugeridaDosDocumentos(['folha_pagamento', 'prolabore'], new Date(2026, 11, 15))).toBe('2026-12');
+  });
+  it('uma parcela do 13º: a da parcela, do 13º da época', () => {
+    expect(competenciaSugeridaDosDocumentos(['decimo_terceiro_1'], new Date(2026, 11, 3))).toBe('2026-11');
+    expect(competenciaSugeridaDosDocumentos(['decimo_terceiro_2'], new Date(2027, 0, 8))).toBe('2026-12');
+  });
+  it('outros documentos ou a mistura: nada (fica a do mês)', () => {
+    expect(competenciaSugeridaDosDocumentos([], new Date(2026, 11, 3))).toBeNull();
+    expect(competenciaSugeridaDosDocumentos(['das'], new Date(2026, 11, 3))).toBeNull();
+    expect(competenciaSugeridaDosDocumentos(['folha_pagamento', 'fgts'], new Date(2026, 11, 3))).toBeNull();
+    expect(competenciaSugeridaDosDocumentos(['prolabore'], new Date(2026, 11, 3))).toBeNull();
+    expect(competenciaSugeridaDosDocumentos(['decimo_terceiro_1', 'decimo_terceiro_2'], new Date(2026, 11, 3))).toBeNull();
   });
 });

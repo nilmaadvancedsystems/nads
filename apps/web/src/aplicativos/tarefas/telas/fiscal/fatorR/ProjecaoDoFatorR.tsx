@@ -170,7 +170,7 @@ function Tabela({ vm }: { vm: VmProjecaoDoFatorR }) {
   return (
     <section className="frx-cartao">
       <header className="frx-cartao-topo">
-        <h3>Mês a mês<Dica texto="Em cada PA, a receita do mês e a folha que entra nele: a do mês anterior em 2026 e a de 2 meses antes de 2027 em diante (passe o mouse para ver a competência). O Fator R do PA é a folha dos meses da coluna Folha usada ÷ a receita dos 12 meses antes do PA. Passe o mouse na linha para ver a RBT12 e o FS12. O número do PGDAS-D do robô não se digita; os outros, sim: grava ao sair do campo, e apagar tira." /></h3>
+        <h3>Mês a mês<Dica texto="Em cada PA, a receita do mês e a folha que entra nele: a do mês anterior em 2026 e a de 2 meses antes de 2027 em diante (passe o mouse para ver a competência). O Fator R do PA é a folha dos meses da coluna Folha usada ÷ a receita dos 12 meses antes do PA. Passe o mouse na linha para ver a RBT12 e o FS12. Todo número se digita e grava ao sair do campo: apagar tira (no do PGDAS-D do robô, apagar volta ao dele)." /></h3>
         {vm.gravando && <span className="frx-gravando">Gravando…</span>}
       </header>
       <div className="frx-tabela-caixa">
@@ -194,7 +194,8 @@ function Tabela({ vm }: { vm: VmProjecaoDoFatorR }) {
                     <td className="num"><Valor vm={vm} competencia={l.competencia} campo="receita" valor={l.receita} /></td>
                     <td className="num">{l.folhaCompetencia
                       ? <Valor vm={vm} competencia={l.folhaCompetencia} campo="folha" valor={l.folha} sobre={'A folha de ' + vm.mesAno(l.folhaCompetencia) + ', que entra neste PA.'} />
-                      : <span className="frx-fraco" title="Na virada para 2027 nenhuma folha nova entra neste PA: a de 11/2026 entrou em 12/2026 e a de 12/2026 entra em 02/2027.">—</span>}</td>
+                      : (v => <Valor vm={vm} competencia={v.competencia} campo="folha" valor={v.valor}
+                          sobre={'A folha de ' + vm.mesAno(v.competencia) + ': na virada para ' + l.competencia.slice(0, 4) + ' nenhuma folha nova entra neste PA, e esta só entra no Fator R do PA seguinte (é o mesmo número da linha de baixo).'} />)(vm.folhaNaVirada(l.competencia))}</td>
                     <td className="frx-somada">{vm.mesAno(l.folhaDe)} a {vm.mesAno(l.folhaAte)}</td>
                     <td className={'num frx-fator' + (l.anexo ? ' frx-fator-' + l.anexo : '') + (incompleto ? ' frx-incompleto' : '')}>
                       {l.fator == null ? <span className="frx-fraco">—</span> : <span className="frx-fator-caixa">{pct(l.fator)}{l.anexo && <Selo anexo={l.anexo} curto />}</span>}
@@ -207,25 +208,24 @@ function Tabela({ vm }: { vm: VmProjecaoDoFatorR }) {
           </tbody>
         </table>
       </div>
-      <p className="frx-pe"><i className="frx-ponto-pgdas" /> do PGDAS-D do robô (não se digita). Folha do Fator R: salários, pró-labore, FGTS e CPP, pela competência. A folha usada vai até o mês antes do PA em 2026 e até 2 meses antes de 2027 em diante. O Fator R é truncado em duas casas (27,99% fica no Anexo V).</p>
+      <p className="frx-pe"><i className="frx-ponto-pgdas" /> do PGDAS-D do robô (dá para digitar por cima; apagar volta ao do robô) · <i className="frx-ponto-pgdas por-cima" /> digitado por cima do PGDAS-D. Folha do Fator R: salários, pró-labore, FGTS e CPP, pela competência. A folha usada vai até o mês antes do PA em 2026 e até 2 meses antes de 2027 em diante. O Fator R é truncado em duas casas (27,99% fica no Anexo V).</p>
     </section>
   );
 }
 
-/** o número do mês: o do PGDAS-D só se vê; os outros se digitam na célula (vazio tira) */
+/** o número do mês: todos se digitam na célula (vazio tira; no do PGDAS-D, volta ao do robô) */
 function Valor({ vm, competencia, campo, valor, sobre }: { vm: VmProjecaoDoFatorR; competencia: string; campo: CampoDoMes; valor: tarefas.fatorR.ValorDoMes | null; /** o começo da dica (a competência da folha) */ sobre?: string }) {
   const [rascunho, setRascunho] = useState<string | null>(null);
   const dica = (sobre ? sobre + ' ' : '') + vm.dicaDoValor(valor, campo);
-  if (!vm.editavel(valor)) {
-    return <span className="frx-valor frx-valor-pgdas" title={dica}><i className="frx-ponto-pgdas" aria-label="do PGDAS-D" />{num((valor as tarefas.fatorR.ValorDoMes).valor)}</span>;
-  }
   const noCampo = valor ? num(valor.valor) : '';
   const gravar = () => {
     if (rascunho !== null && rascunho.trim() !== noCampo) vm.mudar(competencia, campo, rascunho);
     setRascunho(null);
   };
   return (
-    <span className="frx-valor" title={dica}>
+    <span className={'frx-valor' + (vm.doPgdas(valor) ? ' frx-valor-pgdas' : '')} title={dica}>
+      {/* o do PGDAS-D do robô (ou o digitado por cima dele): a bolinha antes do campo, que agora se edita (03/12/2026) */}
+      {vm.doPgdas(valor) && <i className={'frx-ponto-pgdas' + (valor?.doPgdas != null ? ' por-cima' : '')} aria-label={valor?.doPgdas != null ? 'digitado por cima do PGDAS-D' : 'do PGDAS-D'} />}
       <input type="text" inputMode="decimal" className={'frx-campo num' + (valor ? '' : ' frx-campo-vazio')}
         aria-label={(campo === 'receita' ? 'Receita de ' : 'Folha de ') + vm.mesAno(competencia)}
         value={rascunho ?? noCampo} placeholder="—"
