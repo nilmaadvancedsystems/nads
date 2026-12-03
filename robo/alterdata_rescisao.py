@@ -213,6 +213,19 @@ class _W:
 
 # ---------------------------------------------------------------- o caminho
 
+def responder_trct():
+    """A pergunta "WDP - TRCT" ("0" termo de quitação, já vem 0): OK pelo próprio botão. True se respondeu uma."""
+    achou = []
+    win32gui.EnumWindows(lambda h, _: achou.append(h) if classe(h) == 'TForm' and 'trct' in norm(texto(h)) else None, None)
+    for q in achou:
+        ok = next((c for c in filhos(q) if classe(c) == 'TButton' and norm(texto(c)) == 'ok'), None)
+        if ok:
+            print('CLIQUE: OK (TRCT com termo de quitação)', flush=True)
+            win32gui.PostMessage(ok, win32con.BM_CLICK, 0, 0)
+            return True
+    return False
+
+
 def fechar_visualizacao(pv):
     """A visualização do ReportBuilder não fecha com WM_CLOSE (02/12/2026): o fechar do sistema, o Esc na frente e, por último, o WM_CLOSE."""
     for jeito in ('sistema', 'esc', 'close'):
@@ -239,37 +252,43 @@ def fechar_visualizacao(pv):
 
 def abrir_impressao(dp):
     """A "Impressão de Processos": a que já está aberta volta ao começo (Cancelar e abre de novo é mais certo que adivinhar a página)."""
-    # o que sobrou de uma vez anterior (02/12/2026: a visualização e a Impressão ficaram abertas e o TRCT(Recibo) não aparecia):
-    # fecha de fora para dentro: o Imprimir, a pergunta do TRCT, a visualização e a Impressão de Processos (só consulta: nada a salvar)
-    for _ in range(3):
+    # o que sobrou de uma vez anterior (02/12/2026: a visualização e a Impressão ficaram abertas e o TRCT(Recibo) não aparecia).
+    # A visualização só fecha depois de carregar, e ela espera as perguntas do TRCT: OK em cada uma, depois fecha tudo
+    limite = time.time() + 120
+    ultima_pergunta = 0
+    passou = False
+    while time.time() < limite:
         sobras = False
         d = janela('TAlterdataPpPrintDialogPatch')
         if d:
             sobras = True
             b = filho(d, 'TButton', 'Cancelar')
-            clicar_janela(b, 'Cancelar (Imprimir que sobrou)') if b else win32gui.PostMessage(d, win32con.WM_CLOSE, 0, 0)
+            win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0) if b else win32gui.PostMessage(d, win32con.WM_CLOSE, 0, 0)
             time.sleep(.8)
-        q = janela('TForm', 'TRCT')
-        if q:
+        if responder_trct():
             sobras = True
-            b = filho(q, 'TButton', 'Cancelar')
-            clicar_janela(b, 'Cancelar (pergunta do TRCT que sobrou)') if b else win32gui.PostMessage(q, win32con.WM_CLOSE, 0, 0)
-            time.sleep(.8)
+            ultima_pergunta = time.time()
+            time.sleep(.6)
+            continue
         pv = janela('TAlterdataTppPrintPreview')
         if pv:
             sobras = True
+            if time.time() - ultima_pergunta < 4:
+                time.sleep(.5)
+                continue
             fechar_visualizacao(pv)
         velha = janela('TfrmImpressao')
-        if velha:
+        if velha and not janela('TAlterdataTppPrintPreview'):
             sobras = True
             b = filho(velha, 'TcxButton', 'Cancelar')
             clicar_janela(b, 'Cancelar (a Impressão de Processos que estava aberta)') if b else win32gui.PostMessage(velha, win32con.WM_CLOSE, 0, 0)
-            if not esperar(lambda: not janela('TfrmImpressao'), 6):
-                win32gui.PostMessage(velha, win32con.WM_CLOSE, 0, 0)
-                esperar(lambda: not janela('TfrmImpressao'), 6)
+            esperar(lambda: not janela('TfrmImpressao'), 6)
         if not sobras:
             break
-        passo('fechei o que sobrou da vez anterior')
+        if not passou:
+            passo('fechando o que sobrou da vez anterior')
+            passou = True
+        time.sleep(.5)
     if janela('TfrmImpressao') or janela('TAlterdataTppPrintPreview'):
         falhar('a Impressão de Processos da vez anterior não fechou')
     import alterdata_faixa as fx
@@ -378,13 +397,9 @@ def avancar_e_visualizar(h):
     prev = None
     limite = time.time() + 120
     while time.time() < limite:
-        q = janela('TForm', 'TRCT')
-        if q:
-            ok = filho(q, 'TButton', 'OK')
-            if ok:
-                clicar_janela(ok, 'OK (TRCT com termo de quitação)')
-                time.sleep(.8)
-                continue
+        if responder_trct():
+            time.sleep(.8)
+            continue
         prev = janela('TAlterdataTppPrintPreview')
         if prev:
             break
@@ -396,14 +411,7 @@ def avancar_e_visualizar(h):
     sossego = time.time()
     limite = time.time() + 180
     while time.time() < limite and time.time() - sossego < 6:
-        q = janela('TForm', 'TRCT')
-        ok = filho(q, 'TButton', 'OK') if q else None
-        if ok:
-            try:
-                win32gui.SetForegroundWindow(q)
-            except Exception:
-                pass
-            clicar_janela(ok, 'OK (TRCT com termo de quitação)')
+        if responder_trct():
             sossego = time.time()
         time.sleep(.5)
     time.sleep(2)
