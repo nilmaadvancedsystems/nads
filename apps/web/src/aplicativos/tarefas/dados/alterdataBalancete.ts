@@ -1,9 +1,9 @@
 // O Balancete e o Razão do Alterdata lidos do backup do banco (02/12/2026; SÓ no modo desenvolvedor, para testar antes de
 // liberar). O "Balancete Dinâmico" do Alterdata é a soma do razão já gravado (wcont.mv<empresa>), sem recalcular nada: foi
 // reproduzido na 292. A tela recebe as duas listas PRONTAS e só desenha; o contrato de exibição é o mesmo da página do SCI.
-// Hoje os dados vêm de um arquivo .json gerado nesta máquina (scripts/alterdata-balancete.mjs, só leitura no Postgres do
-// backup restaurado), aberto na própria tela (o módulo Alterdata): nada sobe para banco nenhum. Depois, o robô do servidor grava este mesmo
-// formato por empresa e competência. O razão NÃO traz o texto do histórico nem complemento: pode ter nome de pessoa (LGPD).
+// A tela (o módulo Alterdata) lê o que o robô guardar no banco, por empresa e competência (o formato mais abaixo); enquanto
+// ele não grava, dá para abrir o .json gerado nesta máquina (scripts/alterdata-balancete.mjs, só leitura no Postgres do
+// backup restaurado). O razão NÃO traz o texto do histórico nem complemento: pode ter nome de pessoa (LGPD).
 //
 // Sinais (os do Alterdata): débito NEGATIVO, crédito POSITIVO, saldo atual = anterior + débito + crédito (devedor negativo).
 // No lançamento, o valor é sempre positivo: o lado (débito ou crédito) dá o sinal.
@@ -73,6 +73,9 @@ const semAcento = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '
 
 export interface LinhaDoRazao { l: LancamentoDoRazao; ehDebito: boolean; contrapartida: LadoDoLancamento | null; saldo: number }
 
+/** O que identifica a conta na tela: há contas diferentes com a mesma classificação (o plano padrão tem milhares). */
+export const chaveDaConta = (c: { classificador: string; reduzida: number }) => c.classificador + '#' + c.reduzida;
+
 /** O razão de uma conta analítica, na ordem das datas, com o saldo acumulado a partir do saldo anterior dela. */
 export function razaoDaConta(conta: ContaDoBalancete, lancamentos: readonly LancamentoDoRazao[]): LinhaDoRazao[] {
   let saldo = conta.saldoAnterior;
@@ -135,6 +138,32 @@ export function lerArquivoDoBalancete(conteudo: string): DadosDoBalancete {
     }),
   };
 }
+
+/** O que o robô guarda no banco para a tela ler (balancetesAlterdata/{codigo}-{competencia} e os pedaços em
+ *  .../partes/{nnn}): o documento diz quantos pedaços são; cada pedaço é {n (de 0 em diante), geradoEm, dados: base64 do
+ *  UTF-8 do MESMO .json que o scripts/alterdata-balancete.mjs gera}. O robô grava os pedaços e, por último, o documento. */
+export const COLECAO_DOS_BALANCETES = 'balancetesAlterdata';
+export const idDoBalancete = (codigo: number, competencia: string) => codigo + '-' + competencia;
+
+/** Junta os pedaços de uma geração (os de outra, que sobraram ou ainda estão subindo, ficam de fora) e lê o .json. */
+export function balanceteDosPedacos(
+  cabeca: { codigo: number; competencia: string; geradoEm: string; partes: number },
+  pedacos: readonly { n: number; geradoEm: string; dados: string }[],
+): DadosDoBalancete {
+  const meus = pedacos.filter(p => p.geradoEm === cabeca.geradoEm && p.n >= 0 && p.n < cabeca.partes).sort((a, b) => a.n - b.n);
+  if (!cabeca.partes || meus.length !== cabeca.partes || meus.some((p, i) => p.n !== i)) {
+    throw new Error('faltam pedaços do balancete (' + meus.length + ' de ' + cabeca.partes + '); o robô pode estar gravando');
+  }
+  const bin = atob(meus.map(p => p.dados).join('').replace(/\s+/g, ''));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const dados = lerArquivoDoBalancete(new TextDecoder().decode(bytes));
+  if (dados.codigo !== cabeca.codigo || dados.competencia !== cabeca.competencia) throw new Error('o balancete guardado é de outra empresa ou competência');
+  return dados;
+}
+
+/** Um balancete como está no banco: carregando, pronto (dados), sem nada (dados null) ou com erro. */
+export interface BalanceteGuardado { carregado: boolean; dados: DadosDoBalancete | null; erro: string }
 
 /** O balancete de exemplo (inventado), para ver a tela rodando local sem arquivo nenhum. */
 export function balanceteDeExemplo(codigo: number): DadosDoBalancete {

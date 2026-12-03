@@ -49,36 +49,54 @@ const plano = Number(consultar(`SELECT idplanodecontas FROM wcont.empcont WHERE 
 if (!plano) parar('A empresa ' + cod + ' não tem plano de contas no Contábil.');
 const nome = consultar(`SELECT nmempresa FROM wphd.empresa WHERE cdempresa::text IN ('${cod}', '${sufixo}') LIMIT 1;`);
 
-const contas = JSON.parse(consultar(`
+// o código reduzido: algum plano tem conta sem ele (vira 0)
+const REDUZIDA = "COALESCE(NULLIF(btrim(cdchamada::text), ''), '0')::bigint";
+
+if (Number(consultar(`SELECT count(*) FROM wcont.contas WHERE idplanodecontas = ${plano} AND btrim(cdchamada::text) !~ '^[0-9]*$';`))) {
+  parar('O plano de contas da empresa ' + cod + ' tem código reduzido com letra: este gerador ainda não lê.');
+}
+
+const doPlano = JSON.parse(consultar(`
 WITH mov AS (
   SELECT idconta,
     COALESCE(SUM(vllancamento) FILTER (WHERE dtlancamento < DATE '${ini}'), 0) AS ant,
     COALESCE(SUM(vllancamento) FILTER (WHERE dtlancamento >= DATE '${ini}' AND dtlancamento < DATE '${fim}' AND vllancamento < 0), 0) AS deb,
     COALESCE(SUM(vllancamento) FILTER (WHERE dtlancamento >= DATE '${ini}' AND dtlancamento < DATE '${fim}' AND vllancamento > 0), 0) AS cred
   FROM wcont.mv${sufixo} GROUP BY idconta
-), plano AS (
-  SELECT idconta, cdchamada, cdclassinterna, nmconta, tpconta FROM wcont.contas WHERE idplanodecontas = ${plano}
-), ana AS (
-  SELECT p.cdclassinterna, COALESCE(mov.ant, 0) AS ant, COALESCE(mov.deb, 0) AS deb, COALESCE(mov.cred, 0) AS cred
-  FROM plano p LEFT JOIN mov USING (idconta) WHERE p.tpconta = 'A'
-), soma AS (
-  SELECT p.cdchamada, p.cdclassinterna, p.nmconta, p.tpconta,
-    COALESCE(SUM(a.ant), 0) AS ant, COALESCE(SUM(a.deb), 0) AS deb, COALESCE(SUM(a.cred), 0) AS cred
-  FROM plano p LEFT JOIN ana a ON a.cdclassinterna = p.cdclassinterna OR (p.tpconta = 'S' AND a.cdclassinterna LIKE p.cdclassinterna || '.%')
-  GROUP BY p.idconta, p.cdchamada, p.cdclassinterna, p.nmconta, p.tpconta
 )
 SELECT COALESCE(json_agg(json_build_object(
-  'reduzida', cdchamada::bigint, 'classificador', cdclassinterna, 'descricao', btrim(nmconta),
-  'tipo', CASE WHEN tpconta = 'A' THEN 1 ELSE 0 END, 'nivel', array_length(string_to_array(cdclassinterna, '.'), 1), 'inverteSinal', 0,
-  'saldoAnterior', ROUND(ant::numeric, 2), 'debito', ROUND(deb::numeric, 2), 'credito', ROUND(cred::numeric, 2),
-  'saldoAtual', ROUND((ant + deb + cred)::numeric, 2)
-) ORDER BY cdclassinterna), '[]') FROM soma;`));
+  'reduzida', ${REDUZIDA}, 'classificador', cdclassinterna, 'descricao', btrim(nmconta), 'tpconta', tpconta,
+  'ant', ROUND(COALESCE(ant, 0)::numeric, 2), 'deb', ROUND(COALESCE(deb, 0)::numeric, 2), 'cred', ROUND(COALESCE(cred, 0)::numeric, 2)
+) ORDER BY cdclassinterna), '[]')
+FROM wcont.contas LEFT JOIN mov USING (idconta) WHERE idplanodecontas = ${plano};`));
+
+// a sintética é a soma das analíticas de baixo: cada analítica soma em todos os começos da classificação dela (em centavos).
+// Aqui e não no banco: no plano grande (13 mil analíticas) o cruzamento pelo prefixo não terminava
+const centavos = n => Math.round(n * 100);
+const somas = new Map();
+for (const c of doPlano.filter(x => x.tpconta === 'A')) {
+  const partes = c.classificador.split('.');
+  for (let i = 1; i < partes.length; i++) {
+    const k = partes.slice(0, i).join('.');
+    const x = somas.get(k) || [0, 0, 0];
+    x[0] += centavos(c.ant); x[1] += centavos(c.deb); x[2] += centavos(c.cred);
+    somas.set(k, x);
+  }
+}
+const contas = doPlano.map(c => {
+  const analitica = c.tpconta === 'A';
+  const [ant, deb, cred] = analitica ? [centavos(c.ant), centavos(c.deb), centavos(c.cred)] : somas.get(c.classificador) || [0, 0, 0];
+  return {
+    reduzida: c.reduzida, classificador: c.classificador, descricao: c.descricao, tipo: analitica ? 1 : 0, nivel: c.classificador.split('.').length, inverteSinal: 0,
+    saldoAnterior: ant / 100, debito: deb / 100, credito: cred / 100, saldoAtual: (ant + deb + cred) / 100,
+  };
+});
 
 const lancamentos = JSON.parse(consultar(`
 WITH periodo AS (
   SELECT * FROM wcont.mv${sufixo} WHERE dtlancamento >= DATE '${ini}' AND dtlancamento < DATE '${fim}'
 ), plano AS (
-  SELECT idconta, json_build_object('reduzida', cdchamada::bigint, 'classificador', cdclassinterna, 'descricao', btrim(nmconta)) AS lado
+  SELECT idconta, json_build_object('reduzida', ${REDUZIDA}, 'classificador', cdclassinterna, 'descricao', btrim(nmconta)) AS lado
   FROM wcont.contas WHERE idplanodecontas = ${plano}
 ), par AS (
   SELECT min(idmovimento) AS chave, dtlancamento, idlote,
@@ -100,12 +118,12 @@ LEFT JOIN plano c ON c.idconta = par.cred
 LEFT JOIN wcont.lt${sufixo} l ON l.idlote = par.idlote;`));
 
 // confere antes de gravar: a partida dobrada fecha e o razão soma o mesmo que o balancete, conta por conta
-const centavos = n => Math.round(n * 100);
 const doRazao = new Map();
-const somar = (lado, k, v) => { if (!lado) return; const x = doRazao.get(lado.classificador) || { debito: 0, credito: 0 }; x[k] += v; doRazao.set(lado.classificador, x); };
+// pelo código reduzido: no mesmo plano há contas diferentes com a mesma classificação
+const somar = (lado, k, v) => { if (!lado) return; const x = doRazao.get(lado.reduzida) || { debito: 0, credito: 0 }; x[k] += v; doRazao.set(lado.reduzida, x); };
 for (const l of lancamentos) { somar(l.debito, 'debito', -centavos(l.valor)); somar(l.credito, 'credito', centavos(l.valor)); }
 const analiticas = contas.filter(c => c.tipo === 1);
-const diferentes = analiticas.filter(c => { const x = doRazao.get(c.classificador) || { debito: 0, credito: 0 }; return x.debito !== centavos(c.debito) || x.credito !== centavos(c.credito); });
+const diferentes = analiticas.filter(c => { const x = doRazao.get(c.reduzida) || { debito: 0, credito: 0 }; return x.debito !== centavos(c.debito) || x.credito !== centavos(c.credito); });
 const total = analiticas.reduce((s, c) => s + centavos(c.debito) + centavos(c.credito), 0);
 
 mkdirSync(saida, { recursive: true });

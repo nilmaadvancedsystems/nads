@@ -17,7 +17,7 @@ export function ModuloAlterdata() {
       {vm.codigo == null ? (
         <div className="card fc-cartao"><Vazio icone="briefcase" titulo="Escolha a empresa" texto="Busque pelo código ou pelo nome: saem o balancete e o razão do mês escolhido." /></div>
       ) : (
-        <BalanceteDoAlterdata key={vm.codigo} codigo={vm.codigo} competencia={vm.competencia} onCompetencia={vm.setCompetencia} exemplos={vm.exemplos} />
+        <BalanceteDoAlterdata key={vm.codigo} codigo={vm.codigo} competencia={vm.competencia} onCompetencia={vm.setCompetencia} />
       )}
     </section>
   );

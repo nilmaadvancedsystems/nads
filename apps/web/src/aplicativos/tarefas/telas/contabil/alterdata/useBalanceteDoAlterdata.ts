@@ -1,35 +1,39 @@
 // ViewModel do Balancete e Razão do módulo Alterdata (02/12/2026; só no modo desenvolvedor). Os dados chegam prontos: do
-// arquivo .json do backup aberto na tela (fica só na memória deste navegador; some ao recarregar) ou, rodando local com
-// dados de exemplo, do balancete inventado.
+// que o robô guardou no banco (rodando local com dados de exemplo, o balancete inventado) ou de um arquivo .json do backup
+// aberto na tela, que passa na frente (fica só na memória deste navegador; some ao recarregar).
 import { useRetorno } from '@nads/ui';
 import { useState } from 'react';
 import {
-  balanceteDeExemplo, dadosDaCompetencia, filtrarContas, lerArquivoDoBalancete, razaoDaConta, totaisDoBalancete, type DadosDoBalancete,
+  chaveDaConta, dadosDaCompetencia, filtrarContas, lerArquivoDoBalancete, razaoDaConta, totaisDoBalancete, type DadosDoBalancete,
 } from '../../../dados/alterdataBalancete';
+import { useAlterdata } from '../../../dados/repo';
 
 // o que já foi aberto nesta visita, por empresa: trocar de página e voltar não perde
 const abertos = new Map<number, readonly DadosDoBalancete[]>();
 
-export function useBalanceteDoAlterdata({ codigo, competencia, exemplos, onCompetencia }: {
+export function useBalanceteDoAlterdata({ codigo, competencia, onCompetencia }: {
   codigo: number;
   competencia: string;
-  exemplos: boolean;
   onCompetencia: (c: string) => void;
 }) {
   const { toast } = useRetorno();
   const [, setVersao] = useState(0);
   const [todas, setTodas] = useState(false);
   const [busca, setBusca] = useState('');
-  // a conta do razão, pelo classificador (o código reduzido da sintética pode repetir o de uma analítica)
+  // a conta do razão (chaveDaConta)
   const [escolhida, setEscolhida] = useState('');
 
-  const lista = [...(abertos.get(codigo) || []), ...(exemplos ? [balanceteDeExemplo(codigo)] : [])];
-  const dados = dadosDaCompetencia(lista, competencia);
+  const repo = useAlterdata();
+  const aberto = dadosDaCompetencia(abertos.get(codigo) || [], competencia);
+  const noBanco = repo.balancete(codigo, competencia);
+  const dados = aberto || noBanco.dados;
   const analiticas = dados ? dados.contas.filter(c => c.tipo === 1) : [];
-  const conta = analiticas.find(c => c.classificador === escolhida) || null;
+  const conta = analiticas.find(c => chaveDaConta(c) === escolhida) || null;
 
   return {
     dados,
+    carregando: !dados && !noBanco.carregado,
+    erro: dados ? '' : noBanco.erro,
     competencia,
     contas: dados ? filtrarContas(dados.contas, { todas, busca }) : [],
     totais: totaisDoBalancete(dados?.contas || []),

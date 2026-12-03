@@ -1,10 +1,10 @@
 // O Balancete e o Razão do Alterdata lidos do backup, no módulo Alterdata (02/12/2026; SÓ no modo
 // desenvolvedor). O balancete com a hierarquia (sintéticas em negrito, recuadas pelo nível) e as quatro colunas; clicar numa
 // analítica abre o razão dela, com o saldo acumulado. Só as peças do catálogo, no desenho da página do SCI.
-import { Alerta, CampoArquivos, CampoEscolha, Icone, Segmentado, Vazio } from '@nads/ui';
+import { Alerta, CampoArquivos, CampoEscolha, Icone, Segmentado, useCarregando, Vazio } from '@nads/ui';
 import { tarefas as t } from '@nads/core';
 import { useEffect, useRef } from 'react';
-import { saldoNaTela, type ContaDoBalancete, type LadoDoLancamento } from '../../../dados/alterdataBalancete';
+import { chaveDaConta, saldoNaTela, type ContaDoBalancete, type LadoDoLancamento } from '../../../dados/alterdataBalancete';
 import { useBalanceteDoAlterdata } from './useBalanceteDoAlterdata';
 
 type Vm = ReturnType<typeof useBalanceteDoAlterdata>;
@@ -19,10 +19,10 @@ function TabelaBalancete({ vm }: { vm: Vm }) {
   const { totais } = vm;
   const linha = (c: ContaDoBalancete) => {
     const analitica = c.tipo === 1;
-    const marcada = vm.conta?.classificador === c.classificador;
-    const abrir = analitica ? () => vm.escolher(c.classificador) : undefined;
+    const marcada = !!vm.conta && chaveDaConta(vm.conta) === chaveDaConta(c);
+    const abrir = analitica ? () => vm.escolher(chaveDaConta(c)) : undefined;
     return (
-      <tr key={c.classificador + '-' + c.reduzida} className={marcada ? 'fc-marcada' : undefined} onClick={abrir} tabIndex={analitica ? 0 : undefined}
+      <tr key={chaveDaConta(c)} className={marcada ? 'fc-marcada' : undefined} onClick={abrir} tabIndex={analitica ? 0 : undefined}
         onKeyDown={abrir ? ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrir(); } } : undefined}
         title={analitica ? 'Ver o razão' : undefined}>
         <td>
@@ -63,14 +63,14 @@ function RazaoPorConta({ vm }: { vm: Vm }) {
   const { conta, razao } = vm;
   const topo = useRef<HTMLElement>(null);
   // escolhida no balancete, que é comprido: a tela vai até o razão
-  useEffect(() => { if (conta) topo.current?.scrollIntoView({ block: 'nearest' }); }, [conta?.classificador]); // eslint-disable-line react-hooks/exhaustive-deps
-  const opcoes = vm.opcoesDoRazao.map(c => ({ valor: c.classificador, rotulo: nomeConta(c) }));
+  useEffect(() => { if (conta) topo.current?.scrollIntoView({ block: 'nearest' }); }, [conta?.reduzida]); // eslint-disable-line react-hooks/exhaustive-deps
+  const opcoes = vm.opcoesDoRazao.map(c => ({ valor: chaveDaConta(c), rotulo: nomeConta(c) + ' (' + c.reduzida + ')' }));
   return (
     <section className="card fc-cartao" ref={topo}>
       <header className="fc-cartao-topo">
         <h3 className="fc-cartao-titulo">Razão</h3>
         {conta && <span className="fc-contagem">{razao.length === 1 ? '1 lançamento' : razao.length + ' lançamentos'}</span>}
-        <div className="fc-acoes"><CampoEscolha valor={conta?.classificador || ''} opcoes={opcoes} onMudar={vm.escolher} vazio="Escolha uma conta" rotulo="Conta do razão" /></div>
+        <div className="fc-acoes"><CampoEscolha valor={conta ? chaveDaConta(conta) : ''} opcoes={opcoes} onMudar={vm.escolher} vazio="Escolha uma conta" rotulo="Conta do razão" /></div>
       </header>
       {!conta ? (
         <Vazio icone="list" titulo="Escolha uma conta" texto="Clique numa conta analítica do balancete, ou escolha aqui: saem os lançamentos dela com o saldo acumulado." />
@@ -106,10 +106,11 @@ function RazaoPorConta({ vm }: { vm: Vm }) {
 export function BalanceteDoAlterdata(props: Parameters<typeof useBalanceteDoAlterdata>[0]) {
   const vm = useBalanceteDoAlterdata(props);
   const d = vm.dados;
+  useCarregando(vm.carregando);
   const abrir = <CampoArquivos id="alterdata-balancete" aceitar=".json,application/json" compacto={!!d} rotulo="Abrir os dados do backup (.json)" onEscolher={fs => void vm.abrir(fs[0])} />;
   return (
     <>
-      <Alerta naLinha titulo="Em testes (modo desenvolvedor)" texto="Balancete e razão lidos do backup do Alterdata, sem abrir o programa. Confira contra o balancete oficial antes de usar para valer. O arquivo aberto fica só neste navegador." />
+      <Alerta naLinha titulo="Em testes (modo desenvolvedor)" texto="Balancete e razão lidos do backup do Alterdata, sem abrir o programa. Confira contra o balancete oficial antes de usar para valer. Um arquivo aberto aqui fica só neste navegador." />
       <section className="card fc-cartao">
         <header className="fc-cartao-topo">
           <h3 className="fc-cartao-titulo">Balancete{d ? ' · ' + periodo(d.competencia) : ''}</h3>
@@ -125,8 +126,12 @@ export function BalanceteDoAlterdata(props: Parameters<typeof useBalanceteDoAlte
             </div>
           )}
         </header>
-        {!d ? (
-          <Vazio icone="fileText" titulo={'Sem dados do backup para ' + t.rotuloCompetencia(vm.competencia)} texto="Gere o arquivo nesta máquina (scripts/alterdata-balancete.mjs) e abra aqui.">{abrir}</Vazio>
+        {!d && vm.carregando ? (
+          <Vazio icone="fileText" titulo="Buscando o balancete" texto={t.rotuloCompetencia(vm.competencia)} />
+        ) : !d && vm.erro ? (
+          <Vazio icone="fileText" titulo="Não consegui ler o balancete" texto={vm.erro}>{abrir}</Vazio>
+        ) : !d ? (
+          <Vazio icone="fileText" titulo={'Sem dados do backup para ' + t.rotuloCompetencia(vm.competencia)} texto="O robô ainda não trouxe esta empresa neste mês. Para testar, dá para abrir um arquivo do backup.">{abrir}</Vazio>
         ) : !vm.contas.length ? (
           <Vazio icone="fileSearch" titulo="Nenhuma conta" texto={vm.busca ? 'Nada com essa busca.' : 'O balancete não trouxe conta com saldo ou movimento.'} />
         ) : (

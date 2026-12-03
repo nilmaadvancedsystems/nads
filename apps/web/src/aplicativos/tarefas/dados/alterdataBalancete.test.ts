@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  balanceteDeExemplo, dadosDaCompetencia, filtrarContas, FORMATO_DO_BALANCETE, lerArquivoDoBalancete, razaoDaConta, saldoNaTela, totaisDoBalancete,
+  balanceteDeExemplo, balanceteDosPedacos, dadosDaCompetencia, filtrarContas, FORMATO_DO_BALANCETE, lerArquivoDoBalancete, razaoDaConta, saldoNaTela, totaisDoBalancete,
 } from './alterdataBalancete';
 
 const ex = balanceteDeExemplo(292);
@@ -50,5 +50,20 @@ describe('balancete do Alterdata', () => {
     expect(() => lerArquivoDoBalancete('{"contas":[]}')).toThrow('não é um balancete');
     const furado = { formato: FORMATO_DO_BALANCETE, ...ex, contas: [{ ...ex.contas[0], debito: null }] };
     expect(() => lerArquivoDoBalancete(JSON.stringify(furado))).toThrow('número inválido');
+  });
+
+  it('junta os pedaços da geração do documento, fora de ordem, e recusa quando falta um', () => {
+    const json = JSON.stringify({ formato: FORMATO_DO_BALANCETE, ...ex });
+    const b64 = Buffer.from(json, 'utf8').toString('base64');
+    const meio = Math.floor(b64.length / 2);
+    const cabeca = { codigo: 292, competencia: ex.competencia, geradoEm: 'agora', partes: 2 };
+    const pedacos = [
+      { n: 1, geradoEm: 'agora', dados: b64.slice(meio) },
+      { n: 2, geradoEm: 'antes', dados: 'sobra' },
+      { n: 0, geradoEm: 'agora', dados: b64.slice(0, meio) },
+    ];
+    expect(balanceteDosPedacos(cabeca, pedacos).contas).toEqual(ex.contas);
+    expect(() => balanceteDosPedacos(cabeca, pedacos.slice(0, 2))).toThrow('faltam pedaços');
+    expect(() => balanceteDosPedacos({ ...cabeca, codigo: 1 }, pedacos)).toThrow('outra empresa');
   });
 });

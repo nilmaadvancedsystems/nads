@@ -4,12 +4,11 @@ import { empresas } from '@nads/core';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { competenciasDaTela } from '../../../casca/navegacao';
-import { useAlterdata, useRepo } from '../../../dados/repo';
+import { useRepo } from '../../../dados/repo';
 import { useEmpresasPermitidas } from '../../empresas/andamento';
 
 export function useModuloAlterdata() {
   const repo = useRepo();
-  const alt = useAlterdata();
   const permitidas = useEmpresasPermitidas();
   const [params, setParams] = useSearchParams();
   const [busca, setBusca] = useState('');
@@ -31,8 +30,6 @@ export function useModuloAlterdata() {
   return {
     carregando: !permitidas.carregada,
     codigo: empresa ? Number(empresa.codigo) : null,
-    /** rodando local, com os dados de exemplo */
-    exemplos: alt.exemplos,
     competencia,
     setCompetencia: (c: string) => { if (c) mudar('c', c); },
     // a empresa na barra (EmpresaDaBarra)
