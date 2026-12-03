@@ -107,16 +107,32 @@ async function clicarTexto(page, re, textoExato) {
 
 /** O desafio "não sou um robô" na tela (o site carrega um invisível sempre; só conta o que aparece de verdade, dentro da janela).
  * 03/12/2026: ele aparece também na página de login da Receita, depois do "Entrar com GovBR", e não só no gov.br. */
-const temCaptcha = page => page.evaluate(() => [...document.querySelectorAll('iframe[src*="hcaptcha"], iframe[src*="recaptcha"]')]
-  .some(f => {
+// O quadro do captcha fica dentro dos componentes da página (shadow DOM): a busca entra neles, e a visibilidade sobe pelos pais
+// atravessando os componentes.
+const captchaNaBusca = async page => !!(await avaliar(page, `return fundo('iframe').some(f => {
+    if (!/hcaptcha|recaptcha/i.test(f.src || '')) return false;
     const r = f.getBoundingClientRect();
     if (r.width < 250 || r.height < 60 || r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) return false;
-    for (let e = f; e && e.nodeType === 1; e = e.parentElement) {
+    for (let e = f; e && e.nodeType === 1; e = e.parentElement || (e.getRootNode && e.getRootNode().host) || null) {
       const s = getComputedStyle(e);
       if (s.visibility === 'hidden' || s.display === 'none' || Number(s.opacity || 1) < 0.1) return false;
     }
     return true;
-  })).catch(() => false);
+  });`));
+
+// a segunda olhada, pelos quadros que o Chrome conhece: o quadro do desafio, com caixa grande dentro da janela
+async function captchaNosQuadros(page) {
+  for (const fr of page.frames()) {
+    if (!/hcaptcha|recaptcha/i.test(fr.url()) || !/challenge|bframe/i.test(fr.url())) continue;
+    try {
+      const el = await fr.frameElement();
+      const caixa = el && await el.boundingBox();
+      if (caixa && caixa.width > 250 && caixa.height > 60 && caixa.y + caixa.height > 0 && await el.isIntersectingViewport()) return true;
+    } catch (_) { /* segue */ }
+  }
+  return false;
+}
+const temCaptcha = async page => (await captchaNaBusca(page)) || (await captchaNosQuadros(page));
 
 /** Logado no serviço: a página de pagamentos mostra no alto um CNPJ (o do escritório ou o representado) e não o "Entrar com
  * gov.br" (03/12/2026: o pedido de sessão responde OK mesmo sem login). */
