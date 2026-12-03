@@ -61,10 +61,15 @@ export function useVerificarConta() {
     if (!multi) { const nv = { ...vRef.current, razaoNome: { ...vRef.current.razaoNome, [codigo]: f.name } }; vRef.current = nv; s.setVerificar(nv); }
     const erro = (titulo: string, texto: string) => setInfo(i => ({ ...i, [codigo]: { tom: 'erro', titulo, texto } }));
     try {
-      const linhas = c.lerRazao(c.lerPlanilha(await f.arrayBuffer()));
+      const tabela = c.lerPlanilha(await f.arrayBuffer());
+      const linhas = c.lerRazao(tabela);
       if (!linhas.length) {
         if (reimportando.current) { reimportando.current = false; toast('Não achei lançamentos nesse arquivo.'); }
-        erro('Não achei lançamentos nesse arquivo', 'Confira se o relatório tem uma coluna de histórico ou de valor.');
+        // só o cabeçalho: o Alterdata não trouxe nada (03/12/2026: um filtro que ficou na consulta esvaziou o razão da 31001 da 237)
+        const preenchidas = tabela.filter(r => (r || []).some(x => String(x ?? '').trim() !== '')).length;
+        erro('Não achei lançamentos nesse arquivo', preenchidas <= 1
+          ? 'O razão veio vazio, só com o cabeçalho: o Alterdata não trouxe lançamentos dessa conta no período. Peça ao robô de novo; se continuar vazio, a conta não tem movimento no período.'
+          : 'Confira se o relatório tem uma coluna de histórico ou de valor.');
         return;
       }
       const atual = vRef.current;
