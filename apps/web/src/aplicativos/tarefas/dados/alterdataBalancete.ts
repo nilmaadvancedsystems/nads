@@ -38,6 +38,8 @@ export interface LancamentoDoRazao {
 }
 
 export interface DadosDoBalancete {
+  /** o aviso do robô sobre estes números (ex.: o saldo anterior não fecha na origem); sem aviso, não vem */
+  alertaDados?: string;
   codigo: number;
   empresa: string;
   /** AAAA-MM (um mês) ou AAAA (o ano inteiro) */
@@ -122,6 +124,7 @@ export function lerArquivoDoBalancete(conteudo: string): DadosDoBalancete {
   const competencia = texto(j.competencia);
   if (!/^\d{4}(-(0[1-9]|1[0-2]))?$/.test(competencia)) throw new Error('O arquivo está sem a competência.');
   return {
+    ...(texto(j.alertaDados).trim() ? { alertaDados: texto(j.alertaDados).trim() } : {}),
     codigo: numero(j.codigo, 'código da empresa'), empresa: texto(j.empresa), competencia, geradoEm: texto(j.geradoEm), origem: texto(j.origem),
     contas: j.contas.map((v: unknown) => {
       if (!objeto(v)) throw new Error('O arquivo tem uma conta inválida.');
@@ -144,14 +147,14 @@ export function lerArquivoDoBalancete(conteudo: string): DadosDoBalancete {
 
 /** O que o robô noturno guarda no banco para a tela ler (o contrato combinado com ele em 02/12/2026), um documento por mês
  *  (não há o do ano): balancetesAlterdata/{codigo}_{AAAA-MM} = {formato, codigo, empresa, competencia, geradoEm, origem,
- *  versao, partes: {contas: N, lancamentos: M}} e os pedaços em .../partes/{versao}-contas-000 e
+ *  versao, partes: {contas: N, lancamentos: M}, alertaDados} e os pedaços em .../partes/{versao}-contas-000 e
  *  {versao}-lancamentos-000 (três dígitos, de 000 a N-1) = {n, versao, json}, com json = o JSON de um pedaço da lista. */
 export const COLECAO_DOS_BALANCETES = 'balancetesAlterdata';
 export const idDoBalancete = (codigo: number, competencia: string) => codigo + '_' + competencia;
 
 export interface CabecaDoBalancete {
   formato: string; codigo: number; empresa: string; competencia: string; geradoEm: string; origem: string;
-  versao: string; partes: { contas: number; lancamentos: number };
+  versao: string; partes: { contas: number; lancamentos: number }; alertaDados?: string;
 }
 type Lista = 'contas' | 'lancamentos';
 const idDaParte = (versao: string, lista: Lista, n: number) => versao + '-' + lista + '-' + String(n).padStart(3, '0');
@@ -172,8 +175,8 @@ export function balanceteDosPedacos(cabeca: CabecaDoBalancete, pedacos: Readonly
     if (!Array.isArray(v)) throw new Error('o balancete guardado tem um pedaço que não é lista');
     return v;
   });
-  const { formato, codigo, empresa, competencia, geradoEm, origem } = cabeca;
-  return lerArquivoDoBalancete(JSON.stringify({ formato, codigo, empresa, competencia, geradoEm, origem, contas: juntar('contas'), lancamentos: juntar('lancamentos') }));
+  const { formato, codigo, empresa, competencia, geradoEm, origem, alertaDados } = cabeca;
+  return lerArquivoDoBalancete(JSON.stringify({ formato, codigo, empresa, competencia, geradoEm, origem, alertaDados, contas: juntar('contas'), lancamentos: juntar('lancamentos') }));
 }
 
 /** Um balancete como está no banco: carregando, pronto (dados), sem nada (dados null) ou com erro. */

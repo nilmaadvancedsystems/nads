@@ -86,7 +86,7 @@ export function criarAlterdataFirestore(quem: () => Quem): RepoAlterdata {
       const partes = (d.partes || {}) as Record<string, unknown>;
       const cabeca: CabecaDoBalancete = {
         formato: texto(d.formato), codigo, empresa: texto(d.empresa), competencia, geradoEm: texto(d.geradoEm), origem: texto(d.origem),
-        versao: texto(d.versao), partes: { contas: Number(partes.contas) || 0, lancamentos: Number(partes.lancamentos) || 0 },
+        alertaDados: texto(d.alertaDados), versao: texto(d.versao), partes: { contas: Number(partes.contas) || 0, lancamentos: Number(partes.lancamentos) || 0 },
       };
       const ler = async () => {
         const pedacos = await Promise.all(idsDasPartes(cabeca).map(async parte => [parte, texto((await getDoc(doc(db, COLECAO_DOS_BALANCETES, id, 'partes', parte))).data()?.json)] as const));

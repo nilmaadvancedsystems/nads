@@ -65,6 +65,8 @@ describe('balancete do Alterdata', () => {
       ['v1-contas-000', 'sobra'],
     ]);
     expect(balanceteDosPedacos(cabeca, pedacos)).toEqual(ex);
+    expect(balanceteDosPedacos({ ...cabeca, alertaDados: 'saldo anterior não fecha' }, pedacos).alertaDados).toBe('saldo anterior não fecha');
+    expect(balanceteDosPedacos({ ...cabeca, alertaDados: '' }, pedacos)).not.toHaveProperty('alertaDados');
     expect(() => balanceteDosPedacos({ ...cabeca, partes: { contas: 3, lancamentos: 1 } }, pedacos)).toThrow('faltam pedaços');
     expect(() => balanceteDosPedacos({ ...cabeca, versao: '' }, pedacos)).toThrow('sem a versão');
   });

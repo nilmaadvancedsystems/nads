@@ -111,6 +111,7 @@ export function BalanceteDoAlterdata(props: Parameters<typeof useBalanceteDoAlte
   return (
     <>
       <Alerta naLinha titulo="Em testes (modo desenvolvedor)" texto="Balancete e razão lidos do backup do Alterdata, sem abrir o programa. Confira contra o balancete oficial antes de usar para valer. Um arquivo aberto aqui fica só neste navegador." />
+      {d?.alertaDados && <Alerta naLinha titulo="Atenção com estes números" texto={d.alertaDados} />}
       <section className="card fc-cartao">
         <header className="fc-cartao-topo">
           <h3 className="fc-cartao-titulo">Balancete{d ? ' · ' + periodo(d.competencia) : ''}</h3>
