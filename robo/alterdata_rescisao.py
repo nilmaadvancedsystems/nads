@@ -357,8 +357,18 @@ def exportar(prev):
     if not bts:
         falhar('não achei o Imprimir na visualização')
     passo('Imprimir (para arquivo)')
-    mouse.click(coords=meio(bts[0]))
-    d = esperar(lambda: janela('TAlterdataPpPrintDialogPatch'), 10)
+    # o relatório pode ainda estar montando: espera e, sem a janela, clica de novo (até 3 vezes)
+    d = None
+    for tentativa in range(3):
+        try:
+            win32gui.SetForegroundWindow(prev)
+        except Exception:
+            pass
+        mouse.click(coords=meio(bts[0]))
+        d = esperar(lambda: janela('TAlterdataPpPrintDialogPatch'), 15)
+        if d:
+            break
+        diag('o Imprimir não abriu na tentativa ' + str(tentativa + 1) + '; janelas: ' + ' | '.join(classe(x) + ' "' + texto(x)[:30] + '"' for x in topo()[:12]))
     if not d:
         falhar('a janela Imprimir não abriu')
     time.sleep(.8)
