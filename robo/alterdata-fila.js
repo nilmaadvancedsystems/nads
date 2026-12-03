@@ -326,6 +326,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (tipo === 'rescisaoDp') return rescisaoDp(id, p, codigo);
     if (tipo === 'conferirRescisao') return conferirRescisao(id, p, codigo);
     if (tipo === 'substituirContas') return substituirContas(id, p, codigo);
+    if (tipo === 'pagamentosReceita') return pagamentosReceita(id, p, codigo);
     if (tipo !== 'balancete' && tipo !== 'mensal') { await banco.atualizar(id, { status: 'erro', erro: 'tipo de relatório desconhecido: ' + tipo, fimEm: agora() }); return; }
     if (!Number.isInteger(codigo) || codigo <= 0) { await banco.atualizar(id, { status: 'erro', erro: 'código da empresa inválido', fimEm: agora() }); return; }
     if (!competenciaValida(p.competencia)) { await banco.atualizar(id, { status: 'erro', erro: 'competência inválida', fimEm: agora() }); return; }
@@ -804,6 +805,39 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (!r.ok) { await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'não abriu').slice(0, 500), passos, andamento: fim('erro'), fimEm: agora() }); return; }
     await banco.atualizar(id, { status: 'pronto', erro: '', resultado: String(r.janela || 'aberto').slice(0, 200), passos, andamento: fim('pronto'), fimEm: agora() });
     log('Alterdata: abri o programa', programa, id);
+  }
+
+  /**
+   * Os pagamentos da Receita (DAS, DARF) de uma empresa (03/12/2026, a rotina "puxar guia do DAS" que o Vitor ensinou): o Chrome
+   * do robô entra com o certificado da Nilma, representa o CNPJ como procurador e lê Meus Pagamentos (receita-pagamentos.js). O
+   * período de ARRECADAÇÃO é um mês depois da competência (o Vitor: "o Simples é pago um mês depois"): competencia 2026-09 a
+   * ate 2026-10 lê de 01/10/2026 a 30/11/2026. A lista fica no pedido (pagamentos).
+   */
+  async function pagamentosReceita(id, p, codigo) {
+    const fimSt = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
+    const ok = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
+    const cnpj = String(p.cnpj || '').replace(/\D/g, '');
+    if (!ok.test(p.competencia || '') || !ok.test(p.ate || '') || cnpj.length !== 14) {
+      await banco.atualizar(id, { status: 'erro', erro: 'pedido inválido (período ou CNPJ)', andamento: fimSt('erro'), fimEm: agora() });
+      return;
+    }
+    const seguinte = c => { const [a, m] = c.split('-').map(Number); return m === 12 ? (a + 1) + '-01' : a + '-' + String(m + 1).padStart(2, '0'); };
+    const iso = br => br.split('/').reverse().join('-');
+    const ini = iso(periodo(seguinte(p.competencia))[0]), fim = iso(periodo(seguinte(p.ate))[1]);
+    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'pagamentos da Receita ' + codigo, clique: '', em: agora() } });
+    if (painel) painel.fazendo('alterdata', 'pagamentos da Receita ' + codigo);
+    const passos = [];
+    const passo = t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); };
+    const { puxarPagamentos } = require('./receita-pagamentos');
+    const r = await puxarPagamentos({ cnpj, ini, fim }, passo, log);
+    if (!r.ok) {
+      await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'não deu').slice(0, 500), passos, andamento: fimSt('erro'), fimEm: agora() });
+      return;
+    }
+    const das = r.pagamentos.filter(x => x.tipo === 'DAS' || x.codigo === '3333');
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: r.pagamentos.length + ' pagamento(s) com arrecadação de ' + ini.split('-').reverse().join('/') + ' a ' + fim.split('-').reverse().join('/') + ' (' + das.length + ' DAS)',
+      pagamentos: r.pagamentos.slice(0, 400), passos, andamento: fimSt('pronto'), fimEm: agora() });
+    log('Alterdata: pagamentos da Receita', codigo, r.pagamentos.length, id);
   }
 
   /**

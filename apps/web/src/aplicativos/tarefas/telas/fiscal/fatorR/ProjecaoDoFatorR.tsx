@@ -207,25 +207,24 @@ function Tabela({ vm }: { vm: VmProjecaoDoFatorR }) {
           </tbody>
         </table>
       </div>
-      <p className="frx-pe"><i className="frx-ponto-pgdas" /> do PGDAS-D do robô (não se digita). Folha do Fator R: salários, pró-labore, FGTS e CPP, pela competência. A folha usada vai até o mês antes do PA em 2026 e até 2 meses antes de 2027 em diante. O Fator R é truncado em duas casas (27,99% fica no Anexo V).</p>
+      <p className="frx-pe"><i className="frx-ponto-pgdas" /> do PGDAS-D do robô (dá para digitar por cima; apagar volta ao do robô) · <i className="frx-ponto-pgdas por-cima" /> digitado por cima do PGDAS-D. Folha do Fator R: salários, pró-labore, FGTS e CPP, pela competência. A folha usada vai até o mês antes do PA em 2026 e até 2 meses antes de 2027 em diante. O Fator R é truncado em duas casas (27,99% fica no Anexo V).</p>
     </section>
   );
 }
 
-/** o número do mês: o do PGDAS-D só se vê; os outros se digitam na célula (vazio tira) */
+/** o número do mês: todos se digitam na célula (vazio tira; no do PGDAS-D, volta ao do robô) */
 function Valor({ vm, competencia, campo, valor, sobre }: { vm: VmProjecaoDoFatorR; competencia: string; campo: CampoDoMes; valor: tarefas.fatorR.ValorDoMes | null; /** o começo da dica (a competência da folha) */ sobre?: string }) {
   const [rascunho, setRascunho] = useState<string | null>(null);
   const dica = (sobre ? sobre + ' ' : '') + vm.dicaDoValor(valor, campo);
-  if (!vm.editavel(valor)) {
-    return <span className="frx-valor frx-valor-pgdas" title={dica}><i className="frx-ponto-pgdas" aria-label="do PGDAS-D" />{num((valor as tarefas.fatorR.ValorDoMes).valor)}</span>;
-  }
   const noCampo = valor ? num(valor.valor) : '';
   const gravar = () => {
     if (rascunho !== null && rascunho.trim() !== noCampo) vm.mudar(competencia, campo, rascunho);
     setRascunho(null);
   };
   return (
-    <span className="frx-valor" title={dica}>
+    <span className={'frx-valor' + (vm.doPgdas(valor) ? ' frx-valor-pgdas' : '')} title={dica}>
+      {/* o do PGDAS-D do robô (ou o digitado por cima dele): a bolinha antes do campo, que agora se edita (03/12/2026) */}
+      {vm.doPgdas(valor) && <i className={'frx-ponto-pgdas' + (valor?.doPgdas != null ? ' por-cima' : '')} aria-label={valor?.doPgdas != null ? 'digitado por cima do PGDAS-D' : 'do PGDAS-D'} />}
       <input type="text" inputMode="decimal" className={'frx-campo num' + (valor ? '' : ' frx-campo-vazio')}
         aria-label={(campo === 'receita' ? 'Receita de ' : 'Folha de ') + vm.mesAno(competencia)}
         value={rascunho ?? noCampo} placeholder="—"
