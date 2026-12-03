@@ -91,11 +91,10 @@ setInterval(() => { void subirEnsino(); }, 30 * 1000).unref();
 // interface?"): cria uma vez, se não existir (apagou, volta na próxima vez que o robô ligar)
 function atalhoDoGravador() {
   if (process.platform !== 'win32') return;
-  const alvo = path.join(__dirname, 'gravador.cmd').replace(/'/g, "''");
   const pasta = __dirname.replace(/'/g, "''");
-  const ps = "$a = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Gravador de rotinas.lnk'; if (-not (Test-Path $a)) { "
-    + "$l = (New-Object -ComObject WScript.Shell).CreateShortcut($a); $l.TargetPath = '" + alvo + "'; $l.WorkingDirectory = '" + pasta + "'; "
-    + "$l.WindowStyle = 7; $l.IconLocation = 'shell32.dll,138'; $l.Description = 'Gravar uma rotina para ensinar o robô'; $l.Save(); 'criado' }";
+  const ps = "$a = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Gravador de rotinas.lnk'; "
+    + "$l = (New-Object -ComObject WScript.Shell).CreateShortcut($a); $l.TargetPath = '" + pythonDoGravador().replace(/'/g, "''") + "'; $l.Arguments = '-I \"" + path.join(__dirname, 'gravador.py').replace(/'/g, "''") + "\"'; $l.WorkingDirectory = '" + pasta + "'; "
+    + "$l.IconLocation = '" + path.join(__dirname, 'gravador.ico').replace(/'/g, "''") + ",0'; $l.Description = 'Gravar uma rotina para ensinar o robô'; $l.Save(); 'criado'";
   execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true, timeout: 30 * 1000 },
     (err, out) => { if (err) log('atalho do Gravador: não criei:', err.message); else if (String(out).includes('criado')) log('atalho do Gravador de rotinas criado na área de trabalho'); });
 }
@@ -109,7 +108,7 @@ function atalhoNoIniciar() {
   const pasta = __dirname.replace(/'/g, "''");
   const ps = "$a = Join-Path ([Environment]::GetFolderPath('Programs')) 'Gravador de rotinas.lnk'; "
     + "$l = (New-Object -ComObject WScript.Shell).CreateShortcut($a); $l.TargetPath = '" + exe + "'; $l.Arguments = '-I \"" + script + "\"'; "
-    + "$l.WorkingDirectory = '" + pasta + "'; $l.IconLocation = 'shell32.dll,138'; $l.Description = 'Gravar uma rotina para ensinar o robô'; $l.Save(); 'ok'";
+    + "$l.WorkingDirectory = '" + pasta + "'; $l.IconLocation = '" + path.join(__dirname, 'gravador.ico').replace(/'/g, "''") + ",0'; $l.Description = 'Gravar uma rotina para ensinar o robô'; $l.Save(); 'ok'";
   execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true, timeout: 30 * 1000 },
     (err, out) => { if (err) log('atalho do Gravador no Iniciar: não criei:', err.message); else if (String(out).includes('ok')) log('atalho do Gravador de rotinas no menu Iniciar'); });
 }
