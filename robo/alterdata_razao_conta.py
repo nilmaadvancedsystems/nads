@@ -414,6 +414,8 @@ def abrir_a_consulta(principal):
         passo('a Consulta de Movimentos já estava aberta: continuo dali')
         FORM['h'] = h
         try:
+            if win32gui.IsIconic(h):   # o roteiro do DP minimiza o Contábil que esteja na frente dele (03/12/2026)
+                win32gui.ShowWindow(h, win32con.SW_RESTORE)
             win32gui.SetForegroundWindow(h)
         except Exception:
             pass
@@ -507,7 +509,7 @@ def limpar_e_digitar(e, texto, oque, fim='{TAB}'):
 def para_frente(h):
     # a consulta na frente antes de digitar (02/12/2026: a visualização do DP aberta por cima pegava os cliques do período)
     try:
-        win32gui.ShowWindow(h, win32con.SW_SHOW)
+        win32gui.ShowWindow(h, win32con.SW_RESTORE if win32gui.IsIconic(h) else win32con.SW_SHOW)
         win32gui.BringWindowToTop(h)
         win32gui.SetForegroundWindow(h)
     except Exception:
