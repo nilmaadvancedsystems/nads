@@ -33,11 +33,34 @@ function chromeNoAr() {
   });
 }
 
+// o perfil do Chrome do Vitor (03/12/2026: o Chrome do robô começando do zero levava o "não sou um robô" do gov.br; com a cópia
+// do perfil de sempre, os cookies vêm juntos e o gov.br reconhece o navegador, como no robô do FGTS). O Chrome não deixa ligar a
+// porta de controle no perfil de sempre: o robô abre uma cópia, refeita a cada vez que o Chrome do robô abre. Sem os caches.
+const PERFIS = process.env.RECEITA_PERFIL_ORIGEM || path.join(process.env.LOCALAPPDATA || '', 'Google', 'Chrome', 'User Data');
+function perfilDoVitor() {
+  if (process.env.RECEITA_PERFIL_NOME) return process.env.RECEITA_PERFIL_NOME;
+  try {
+    const cache = JSON.parse(fs.readFileSync(path.join(PERFIS, 'Local State'), 'utf8')).profile.info_cache || {};
+    const achou = Object.entries(cache).find(([, v]) => /vitor\s*dias/i.test(String(v.name || '') + ' ' + String(v.gaia_name || '')));
+    if (achou) return achou[0];
+  } catch (_) { /* sem o Local State: o Default */ }
+  return 'Default';
+}
+function copiarPerfil(log) {
+  const nome = perfilDoVitor();
+  if (!fs.existsSync(path.join(PERFIS, nome))) { log('Receita: sem o perfil ' + nome + ' do Chrome; abrindo o perfil do robô'); return; }
+  try { fs.copyFileSync(path.join(PERFIS, 'Local State'), path.join(PERFIL, 'Local State')); } catch (err) { log('Receita: não copiei o Local State:', err.message); }
+  const r = require('child_process').spawnSync('robocopy', [path.join(PERFIS, nome), path.join(PERFIL, 'Default'), '/MIR', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP',
+    '/XD', 'Cache', 'Code Cache', 'GPUCache', 'DawnCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'CacheStorage', 'ScriptCache', 'Service Worker', 'File System', 'IndexedDB', 'blob_storage', 'Extensions'], { windowsHide: true, encoding: 'utf8' });
+  log('Receita: perfil ' + nome + ' do Chrome copiado' + (r.status >= 8 ? ' (com arquivos presos)' : ''));
+}
+
 /** Liga no Chrome do robô (abre se estiver fechado). Devolve { browser, page }. */
 async function ligarNoChrome(log = () => {}) {
   if (!fs.existsSync(CHROME)) throw new Error('falta o Chrome em ' + CHROME);
   fs.mkdirSync(PERFIL, { recursive: true });
   if (!(await chromeNoAr())) {
+    copiarPerfil(log);
     log('Receita: abrindo o Chrome do robô');
     spawn(CHROME, ['--remote-debugging-port=' + PORTA, '--user-data-dir=' + PERFIL, '--no-first-run', '--no-default-browser-check', '--lang=pt-BR', LOGIN],
       { detached: true, stdio: 'ignore', windowsHide: false }).unref();
@@ -181,11 +204,15 @@ async function lerPagamentos(page, ini, fim) {
  */
 async function puxarPagamentos({ cnpj, ini, fim }, passo = () => {}, log = () => {}) {
   if (digitos(cnpj).length !== 14) return { ok: false, erro: 'CNPJ inválido: ' + cnpj };
-  let page;
-  try { ({ page } = await ligarNoChrome(log)); } catch (err) { return { ok: false, erro: 'o Chrome do robô não abriu: ' + err.message }; }
+  let page, browser;
+  try { ({ page, browser } = await ligarNoChrome(log)); } catch (err) { return { ok: false, erro: 'o Chrome do robô não abriu: ' + err.message }; }
   try {
     const l = await garantirLogin(page, passo);
-    if (l === 'captcha') return { ok: false, erro: 'o gov.br pediu a verificação "não sou um robô": o robô não resolve; entre uma vez no Chrome do robô e peça de novo' };
+    if (l === 'captcha') {
+      // fecha o Chrome do robô: na próxima vez ele abre de novo com a cópia do perfil (os cookies novos)
+      try { await browser.close(); } catch (_) { /* segue */ }
+      return { ok: false, erro: 'o gov.br pediu a verificação "não sou um robô" (o robô não resolve). Fechei o Chrome do robô: peça de novo, ele abre com a cópia do seu perfil do Chrome' };
+    }
     if (l === 'login') return { ok: false, erro: 'não consegui entrar no gov.br com o certificado (o Chrome não escolheu o certificado da Nilma?)' };
     await representar(page, cnpj, passo);
     passo('pagamentos com arrecadação de ' + ini.split('-').reverse().join('/') + ' a ' + fim.split('-').reverse().join('/'));
