@@ -252,7 +252,12 @@ def fechar_visualizacao(pv):
 
 
 def abrir_impressao(dp):
-    """A "Impressão de Processos": a que já está aberta volta ao começo (Cancelar e abre de novo é mais certo que adivinhar a página)."""
+    """A "Impressão de Processos": já aberta na primeira página (o TRCT(Recibo) à mostra, sem visualização), continua dali; aberta em
+    outra página, fecha (Cancelar) e abre de novo."""
+    ja = janela('TfrmImpressao')
+    if ja and not janela('TAlterdataTppPrintPreview') and not janela('TAlterdataPpPrintDialogPatch') and filho(ja, 'TcxButton', 'TRCT(Recibo)'):
+        passo('a Impressão de Processos já estava aberta: continuo dali')
+        return ja
     # o que sobrou de uma vez anterior (02/12/2026: a visualização e a Impressão ficaram abertas e o TRCT(Recibo) não aparecia).
     # A visualização só fecha depois de carregar, e ela espera as perguntas do TRCT: OK em cada uma, depois fecha tudo
     limite = time.time() + 120
@@ -305,7 +310,7 @@ def abrir_impressao(dp):
         fx.botao(_W(dp), 'Relatórios de Rescisão')
     except Exception as e:
         falhar('não achei Rescisão › Relatórios de Rescisão: ' + str(e)[:200])
-    h = esperar(lambda: janela('TfrmImpressao'), 20)
+    h = esperar(lambda: janela('TfrmImpressao'), 60)
     if not h:
         falhar('cliquei em Relatórios de Rescisão e a Impressão de Processos não abriu')
     time.sleep(1)
