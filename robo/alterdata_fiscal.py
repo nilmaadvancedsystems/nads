@@ -646,10 +646,40 @@ def preencher(h):
         if not cx:
             falhar('não achei o campo da empresa')
         alvo = cx[0]
-    clicar(alvo, 'campo Empresa: ' + str(int(CODIGO)))
-    keyboard.send_keys('^a{DEL}' + str(int(CODIGO)) + '{ENTER}', pause=0.04)
-    time.sleep(1.5)
-    mensagem_na_frente('ao escolher a empresa ' + CODIGO)
+    # a empresa conferida depois de digitar (03/12/2026, o Vitor: "não está selecionando a empresa"): o código lido da caixa pelo
+    # Windows (WM_GETTEXT); não ficou, digita de novo (até 3 vezes); continua errada, para (não puxa a empresa errada)
+    def ler_caixa(e):
+        try:
+            hd = e.handle
+        except Exception:
+            hd = None
+        if not hd:
+            return valor(e)
+        try:
+            import ctypes
+            n = win32gui.SendMessage(hd, win32con.WM_GETTEXTLENGTH, 0, 0)
+            buf = ctypes.create_unicode_buffer(n + 1)
+            ctypes.windll.user32.SendMessageW(hd, win32con.WM_GETTEXT, n + 1, buf)
+            return (buf.value or '').strip() or valor(e)
+        except Exception:
+            return valor(e)
+    digitos = lambda t: ''.join(ch for ch in str(t or '') if ch.isdigit())
+    emp_lida = ''
+    for vez in range(3):
+        if vez:
+            proc.trazer_para_frente(JANELA['h'] or h)
+            diag('a empresa não ficou ' + CODIGO + ' (ficou "' + emp_lida + '"): de novo')
+        clicar(alvo, 'campo Empresa: ' + str(int(CODIGO)))
+        keyboard.send_keys('{END}+{HOME}{DEL}{END}{BACKSPACE 10}', pause=0.03)
+        keyboard.send_keys(str(int(CODIGO)) + '{ENTER}', pause=0.06)
+        time.sleep(1.5)
+        mensagem_na_frente('ao escolher a empresa ' + CODIGO)
+        emp_lida = ler_caixa(alvo)
+        if not digitos(emp_lida) or int(digitos(emp_lida)) == int(CODIGO):
+            break
+    diag('a empresa na tela: "' + emp_lida + '"')
+    if digitos(emp_lida) and int(digitos(emp_lida)) != int(CODIGO):
+        falhar('a empresa na tela (' + emp_lida + ') não é a pedida (' + CODIGO + '); não puxei')
     its = itens(h)
 
     # o tipo
