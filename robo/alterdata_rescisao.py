@@ -370,9 +370,24 @@ def selecionar(h):
     # marcar: "Seleciona Todos" (com o período, só os do período)
     t = next((e for e in its if norm(nome(e)).startswith('seleciona todos')), None)
     c = filho(h, None, 'Seleciona Todos') or filho(h, None, 'Seleciona &Todos')
+    def marcada(e):
+        try:
+            return e.get_toggle_state() == 1
+        except Exception:
+            return None
     if t:
         passo('marcando os funcionários do período (Seleciona Todos)')
+        # o Seleciona Todos liga e desliga (02/12/2026: na janela reaproveitada já estava marcado e o clique desmarcou):
+        # desmarcado, um clique; marcado, desmarca e marca de novo (para valer o período novo)
+        if marcada(t):
+            mouse.click(coords=meio(t))
+            time.sleep(.6)
         mouse.click(coords=meio(t))
+        time.sleep(.6)
+        if marcada(t) is False:
+            mouse.click(coords=meio(t))
+            time.sleep(.6)
+        diag('Seleciona Todos marcado: ' + str(marcada(t)))
     elif c:
         passo('marcando os funcionários do período (Seleciona Todos)')
         clicar_janela(c, 'Seleciona Todos')
