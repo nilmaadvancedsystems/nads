@@ -1070,6 +1070,58 @@ def inserir_lancamento(h):
     fim(ok=True, consultado=True, inserido=True, nomeConta=nome_cred, lote=titulo[:80])
 
 
+def editar_valor(h):
+    """Troca o valor do pagamento da rescisão (03/12/2026, o Vitor: "se for caixa, pode alterar sim ... altera pelo líquido da
+    rescisão"; "se for banco, não altera, não mexe em nada"). Duplo clique na primeira linha; só mexe se a tela tiver o valor antigo,
+    o débito e o crédito pedidos e o nome da credora tiver o pedaço da trava ("caixa"); troca o valor, confere e grava."""
+    v_antes, v_novo, deb, cred = LANC.get('valor', ''), LANC.get('valorNovo', ''), LANC.get('debito', ''), LANC.get('credito', '')
+    time.sleep(1.5)
+    antes = set(topo_do_fiscal())
+    x, y = linha_da_grade(h, 1)
+    passo('abrindo o lançamento da primeira linha (duplo clique)')
+    clique('primeira linha da grade')
+    mouse.double_click(coords=(x, y))
+    f = janela_nova(antes)
+    if not f:
+        avisos = ' / '.join(texto_da_mensagem(m) for m in mensagens())
+        falhar('o duplo clique na linha não abriu o lançamento' + (': ' + avisos if avisos else ''))
+    time.sleep(1.5)
+
+    def desistir(motivo):
+        contar_tela(f, 'o lançamento quando desisti')
+        fechar_sem_gravar(f)
+        falhar(motivo + ' (fechei sem gravar)')
+    if not win32gui.GetClassName(f).startswith('TfrmEdicaoLanc'):
+        desistir('abriu a janela ' + descrever(f) + ', não a do lançamento')
+    lido = {k: valor(caixa_em(f, *xy) or f) for k, xy in (('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))}
+    nome_cred = valor(caixa_em(f, 292, 334) or f)
+    diag('o lançamento: ' + json.dumps(lido, ensure_ascii=False) + ', crédito "' + nome_cred + '"')
+    if (lido['valor'], lido['debito'], lido['credito']) != (v_antes, deb, cred):
+        desistir('o lançamento da primeira linha não é o pedido (' + json.dumps(lido, ensure_ascii=False) + ')')
+    if not NOME_TEM or norm(NOME_TEM) not in norm(nome_cred):
+        desistir('a conta credora ' + cred + ' é "' + nome_cred + '", sem "' + (NOME_TEM or '?') + '" no nome: só altero pagamento pelo caixa')
+    passo('pagamento ' + v_antes + ' → ' + v_novo + ' (D ' + deb + ' / C ' + cred + ' ' + nome_cred + ')')
+    limpar_e_digitar(caixa_em(f, 668, 98), v_novo, 'valor')
+    time.sleep(1)
+    for m in mensagens():
+        t = texto_da_mensagem(m)
+        responder_nao(m)
+        desistir('o Contábil avisou ao trocar o valor: ' + t)
+    lido2 = {k: valor(caixa_em(f, *xy) or f) for k, xy in (('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))}
+    if (lido2['valor'], lido2['debito'], lido2['credito']) != (v_novo, deb, cred):
+        desistir('a tela não ficou como pedi (' + json.dumps(lido2, ensure_ascii=False) + ')')
+    g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
+    if not g:
+        desistir('não achei o Gravar do lançamento')
+    passo('gravando')
+    clique('Gravar')
+    mouse.click(coords=meio(g))   # o Gravar só aqui, no lançamento pedido (o clicar() barra o Gravar)
+    esperar_gravar(f)
+    atualizar_consulta(h)
+    passo('gravado: pagamento de ' + v_novo)
+    fim(ok=True, consultado=True, alterado=True, nomeConta=nome_cred)
+
+
 def editar_lancamento(h):
     """Troca a conta credora do lançamento (03/12/2026, o Vitor: "clica 2 vezes dentro do lançamento e altera a conta credora para
     rescisões a pagar"). Duplo clique na primeira linha da consulta; só mexe se a tela mostrar o valor, o débito (a conta consultada) e
@@ -1296,6 +1348,8 @@ try:
         editar_lancamento(form)
     if LANC.get('acao') == 'inserir':
         inserir_lancamento(form)
+    if LANC.get('acao') == 'editarValor':
+        editar_valor(form)
     if CONTRAPARTIDA:
         nome_conta = alterar_contrapartida(form)
         passo('contrapartida trocada para ' + CONTRAPARTIDA + ': a tela fica aberta')
