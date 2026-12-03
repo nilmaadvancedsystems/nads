@@ -823,6 +823,77 @@ def _teclas(t):
     return ''.join('{' + c + '}' if c in '+^%~(){}[]' else c for c in t)
 
 
+def caixa_em(f, dx, dy, cls='TcxCustomInnerTextEdit'):
+    """A caixa no lugar visto na tela do lançamento (03/12/2026), em relação à janela, com folga."""
+    fx0, fy0, _, _ = win32gui.GetWindowRect(f)
+    for e in itens(f):
+        if classe(e) == cls:
+            l, t, _, _ = caixa(e)
+            if abs(l - fx0 - dx) <= 20 and abs(t - fy0 - dy) <= 20:
+                return e
+    return None
+
+
+def esperar_gravar(f):
+    """Depois do Gravar: a "Confirmação" (03/12/2026: "Mês/Ano do lançamento diferente do Mês/Ano de Processamento atual. Deseja
+    continuar?"; o Vitor: "é só você clicar sim") leva Sim; um aviso de sucesso leva OK; outro aviso para. Gravou quando a tela
+    fecha ou limpa o valor para o próximo lançamento (aí fecha a tela em branco)."""
+    limite = time.time() + 40
+    while time.time() < limite:
+        time.sleep(.8)
+        for m in mensagens():
+            titulo_m = win32gui.GetWindowText(m) or ''
+            t = texto_da_mensagem(m)
+            if norm(titulo_m) == 'confirmacao' and botao_win32(m, 'Sim'):
+                diag('depois do Gravar, a Confirmação: Sim')
+                clique('Sim (Confirmação)')
+                win32gui.PostMessage(botao_win32(m, 'Sim'), win32con.BM_CLICK, 0, 0)
+                time.sleep(1)
+                continue
+            diag('depois do Gravar, o Contábil disse: ' + t)
+            if any(p in norm(t) for p in ('sucesso', 'incluid', 'gravad', 'conclu', 'realizad')):
+                bb = botao_win32(m, 'OK', 'Fechar')
+                if bb:
+                    win32gui.PostMessage(bb, win32con.BM_CLICK, 0, 0)
+                time.sleep(.5)
+            else:
+                falhar('depois do Gravar, o Contábil perguntou/avisou: ' + t + ' (não respondi; a tela ficou como está)')
+        if not win32gui.IsWindow(f) or not win32gui.IsWindowVisible(f):
+            return
+        if mensagens():
+            continue
+        e = caixa_em(f, 668, 98)
+        if e is not None and valor(e) in ('', '0,00'):
+            time.sleep(.5)
+            fechar_sem_gravar(f)
+            return
+    contar_tela(f, 'o lançamento depois do Gravar')
+    falhar('o lançamento continua preenchido depois do Gravar')
+
+
+def retomar_insert():
+    """O lançamento novo que ficou na tela de uma vez anterior (03/12/2026: parou na Confirmação): se a tela "Lançamentos
+    (Cadastramento)" estiver aberta com a mesma data, valor e contas do pedido, continua dali (Sim na Confirmação ou Gravar)."""
+    f = next((x for x in topo_do_fiscal() if win32gui.IsWindowVisible(x) and win32gui.GetClassName(x).startswith('TfrmEdicaoLanc')
+              and 'cadastramento' in norm(win32gui.GetWindowText(x) or '')), None)
+    if not f:
+        return False
+    v = {k: valor(caixa_em(f, *xy) or f) for k, xy in (('data', (196, 98)), ('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))}
+    diag('o lançamento que ficou aberto: ' + json.dumps(v, ensure_ascii=False))
+    if (v['data'], v['valor'], v['debito'], v['credito']) != (LANC.get('data'), LANC.get('valor'), LANC.get('debito'), LANC.get('credito')):
+        falhar('há um lançamento aberto no Contábil diferente do pedido (' + json.dumps(v, ensure_ascii=False) + '): não mexi')
+    passo('o lançamento já estava preenchido na tela: continuo dali')
+    if not mensagens():
+        g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
+        if not g:
+            falhar('não achei o Gravar do lançamento')
+        clique('Gravar')
+        mouse.click(coords=meio(g))
+    esperar_gravar(f)
+    passo('gravado: D ' + v['debito'] + ' / C ' + v['credito'] + ' ' + v['valor'] + ' em ' + v['data'])
+    fim(ok=True, consultado=True, inserido=True, lote=(win32gui.GetWindowText(f) or '')[:80] if win32gui.IsWindow(f) else '')
+
+
 def inserir_lancamento(h):
     """Um lançamento novo (03/12/2026, o Vitor: "clica em Insert"; o lote separado do NADS "para a gente ter controle do que você
     lançou"): Insert numa linha da consulta, a Seleção de lote (Novo com a descrição, ou Abrir com o código), e na tela do lançamento
@@ -896,18 +967,8 @@ def inserir_lancamento(h):
         contar_tela(f, 'o lançamento quando desisti')
         fechar_sem_gravar(f)
         falhar(motivo + ' (fechei sem gravar)')
-    fx0, fy0, _, _ = win32gui.GetWindowRect(f)
-
-    def caixa_em(dx, dy, cls='TcxCustomInnerTextEdit'):
-        """A caixa no lugar visto na tela do lançamento (03/12/2026), em relação à janela, com folga."""
-        for e in itens(f):
-            if classe(e) == cls:
-                l, t, _, _ = caixa(e)
-                if abs(l - fx0 - dx) <= 20 and abs(t - fy0 - dy) <= 20:
-                    return e
-        return None
-    campos = {'data': caixa_em(196, 98), 'valor': caixa_em(668, 98), 'debito': caixa_em(28, 254), 'credito': caixa_em(28, 334),
-              'historico': caixa_em(286, 402, 'TcxCustomInnerMemo')}
+    campos = {'data': caixa_em(f, 196, 98), 'valor': caixa_em(f, 668, 98), 'debito': caixa_em(f, 28, 254), 'credito': caixa_em(f, 28, 334),
+              'historico': caixa_em(f, 286, 402, 'TcxCustomInnerMemo')}
     falta = [k for k, v in campos.items() if not v]
     if falta:
         desistir('não achei na tela do lançamento: ' + ', '.join(falta))
@@ -933,10 +994,10 @@ def inserir_lancamento(h):
         responder_nao(m)
         desistir('o Contábil avisou ao preencher: ' + t)
     # a conferência na tela
-    v = {k: valor(e) for k, e in ((k, caixa_em(*xy)) for k, xy in (('data', (196, 98)), ('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))) if e}
-    nome_deb = valor(caixa_em(292, 254) or campos['debito'])
-    nome_cred = valor(caixa_em(292, 334) or campos['credito'])
-    memo = valor(caixa_em(286, 402, 'TcxCustomInnerMemo') or campos['historico'])
+    v = {k: valor(e) for k, e in ((k, caixa_em(f, *xy)) for k, xy in (('data', (196, 98)), ('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))) if e}
+    nome_deb = valor(caixa_em(f, 292, 254) or campos['debito'])
+    nome_cred = valor(caixa_em(f, 292, 334) or campos['credito'])
+    memo = valor(caixa_em(f, 286, 402, 'TcxCustomInnerMemo') or campos['historico'])
     diag('na tela: ' + json.dumps(v, ensure_ascii=False) + ', débito "' + nome_deb + '", crédito "' + nome_cred + '", histórico "' + memo[:120] + '"')
     if v.get('data') != data or v.get('valor') != vl or v.get('debito') != deb or v.get('credito') != cred:
         desistir('a tela não ficou com o que pedi')
@@ -952,34 +1013,7 @@ def inserir_lancamento(h):
     passo('gravando: D ' + deb + ' ' + nome_deb + ' / C ' + cred + ' ' + nome_cred + ' ' + vl)
     clique('Gravar')
     mouse.click(coords=meio(g))   # o Gravar só aqui, no lançamento pedido (o clicar() barra o Gravar)
-    gravou = False
-    limite = time.time() + 30
-    while time.time() < limite:
-        time.sleep(.8)
-        for m in mensagens():
-            t = texto_da_mensagem(m)
-            diag('depois do Gravar, o Contábil disse: ' + t)
-            if any(p in norm(t) for p in ('sucesso', 'incluid', 'gravad', 'conclu', 'realizad')):
-                bb = botao_win32(m, 'OK', 'Fechar')
-                if bb:
-                    x_0, y_0, x_1, y_1 = win32gui.GetWindowRect(bb)
-                    mouse.click(coords=((x_0 + x_1) // 2, (y_0 + y_1) // 2))
-                time.sleep(.5)
-            else:
-                falhar('depois do Gravar, o Contábil perguntou/avisou: ' + t + ' (não respondi; a tela ficou como está)')
-        if not win32gui.IsWindow(f) or not win32gui.IsWindowVisible(f):
-            gravou = True
-            break
-        e = caixa_em(668, 98)
-        if e is not None and valor(e) in ('', '0,00'):
-            # a tela limpou para o próximo lançamento: gravou; fecha a tela em branco
-            gravou = True
-            time.sleep(.5)
-            fechar_sem_gravar(f)
-            break
-    if not gravou:
-        contar_tela(f, 'o lançamento depois do Gravar')
-        falhar('o lançamento continua preenchido depois do Gravar')
+    esperar_gravar(f)
     a = next((e for e in itens(h) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None)
     if a:
         clicar(a, 'Atualizar')
@@ -1190,6 +1224,8 @@ try:
     except Exception:
         pass
     time.sleep(.6)
+    if LANC.get('acao') == 'inserir':
+        retomar_insert()
     for m in mensagens():
         responder_nao(m)
     # um menu que ficou aberto (o Ajustes em bloco de uma vez que parou no meio): o Esc fecha
