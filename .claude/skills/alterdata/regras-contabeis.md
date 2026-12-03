@@ -60,6 +60,16 @@ Ensinado em 03/12/2026, na 237, que não tinha depreciação em 2026. O Vitor pe
 - **Antes de repetir**, confira se o bem não passa do custo. Bem já todo depreciado (na 237, as máquinas desde 05/2023) não entra.
 - **Conta parada há anos** (na 237, Veículos desde 11/2021): não repita, pergunte ao Vitor.
 
+## Importação que entrou errada
+
+Ensinado em 03/12/2026, quando o dissídio da 237 entrou com o histórico em dobro. Não corrija lançamento por lançamento. Na Consulta de Movimentos:
+1. Filtre pela **hora da importação**: na seção "Informações do lançamento" aparecem a data e a hora da inclusão e "Importação modelo personalizado".
+2. **Exclua em bloco** os lançamentos daquela importação.
+3. **Importe a planilha corrigida.**
+4. Confira de novo.
+
+Corrigir um por um (`editarDebito`) só vale para poucos lançamentos soltos.
+
 ## Esperando o cliente
 
 **363, aplicação BB [11001] credora:** só há resgates. Espere os extratos das aplicações; depois o Vitor manda o layout do BB e ensina o lançamento (exportar para planilha e importar no Alterdata).
