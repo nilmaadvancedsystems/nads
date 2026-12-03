@@ -1168,10 +1168,19 @@ def inserir_lancamento(h):
         time.sleep(.5)
         for m in mensagens():
             t = texto_da_mensagem(m)
+            # a foto com o aviso na tela, antes de responder (03/12/2026: a "Informação" não se lê pelo texto; a fila manda a foto)
+            ft = ''
+            try:
+                import alterdata_tela
+                pasta_tela = os.environ.get('ALTERDATA_TELA', '')
+                if pasta_tela:
+                    ft = alterdata_tela.foto(pasta_tela, 'aviso-lote')[0]
+            except Exception:
+                pass
             responder_nao(m)
             if win32gui.IsWindow(sel):
                 fechar_sem_gravar(sel)
-            falhar('ao selecionar o lote, o Contábil disse: ' + t)
+            falhar('ao selecionar o lote, o Contábil disse: ' + t + (' (foto ' + ft + ')' if ft else ''))
         f = next((x for x in topo_do_fiscal() if x not in antes2 and win32gui.IsWindowVisible(x) and win32gui.GetClassName(x).startswith('TfrmEdicaoLanc')), None)
     if not f:
         if win32gui.IsWindow(sel) and win32gui.IsWindowVisible(sel):
