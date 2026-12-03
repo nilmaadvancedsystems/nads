@@ -83,17 +83,21 @@ async function ligarNoChrome(log = () => {}) {
   return { browser, page };
 }
 
+// a página da Receita monta os botões dentro de componentes com "shadow DOM" (03/12/2026: o querySelectorAll comum não achava o
+// "Entrar com GovBR" nem o botão da conta). Esta busca entra neles; vai como texto para dentro de cada page.evaluate.
+const FUNDO = `function fundo(sel) { const out = []; const ver = raiz => { raiz.querySelectorAll(sel).forEach(e => out.push(e)); raiz.querySelectorAll('*').forEach(e => { if (e.shadowRoot) ver(e.shadowRoot); }); }; ver(document); return out; }
+function visivel(e) { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; }
+function rotulo(e) { return ((e.innerText || e.textContent || e.value || e.getAttribute('aria-label') || '') + '').replace(/\\s+/g, ' ').trim(); }`;
+const avaliar = (page, corpo, ...args) => page.evaluate(new Function('args', FUNDO + '\n' + corpo), args).catch(() => null);
+
 const texto = page => page.evaluate(() => (document.body ? document.body.innerText : '')).catch(() => '');
 
 async function clicarTexto(page, re) {
-  return page.evaluate(fonte => {
-    const re = new RegExp(fonte, 'i');
-    const el = [...document.querySelectorAll('button, a, [role=button], input[type=submit]')]
-      .find(e => e.offsetParent !== null && re.test((e.innerText || e.value || e.getAttribute('aria-label') || '').trim()));
+  return !!(await avaliar(page, `const re = new RegExp(args[0], 'i');
+    const el = fundo('button, a, [role=button], input[type=submit]').find(e => visivel(e) && re.test(rotulo(e)));
     if (!el) return false;
     el.click();
-    return true;
-  }, re.source).catch(() => false);
+    return true;`, re.source));
 }
 
 /** O desafio "não sou um robô" na tela (o gov.br carrega um invisível sempre; só conta o que aparece de verdade). */
@@ -106,11 +110,11 @@ async function logado(page) {
   if (!/servicos\.receitafederal\.gov\.br\/servico\/pagamentos/.test(page.url())) return false;
   // o botão da conta com o CNPJ, no alto (03/12/2026: a página logada também tem um "Entrar com gov.br" escondido fora da tela;
   // ele não diz nada)
-  return page.evaluate(() => [...document.querySelectorAll('button')].some(e => {
-    if (e.offsetParent === null || !/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/.test(e.innerText || '')) return false;
+  return !!(await avaliar(page, `return fundo('button').some(e => {
+    if (!visivel(e) || !/\\d{2}\\.\\d{3}\\.\\d{3}\\/\\d{4}-\\d{2}/.test(rotulo(e))) return false;
     const r = e.getBoundingClientRect();
-    return r.top < 200 && r.bottom > 0 && r.width > 0;
-  })).catch(() => false);
+    return r.top < 200 && r.bottom > 0;
+  });`));
 }
 
 /** Entra com o certificado (o Chrome escolhe o da Nilma). Devolve '' (logado), 'captcha' ou 'login'. */
@@ -148,39 +152,39 @@ async function representar(page, cnpj, passo) {
   if (await representando(page, cnpj)) { passo('já representando ' + cnpjFormatado(cnpj)); return; }
   passo('representando ' + cnpjFormatado(cnpj) + ' como procurador');
   // o botão da conta, no alto (mostra o CNPJ do escritório ou da empresa representada)
-  const abriu = await page.evaluate(esc => {
-    const b = [...document.querySelectorAll('button')].find(e => e.offsetParent !== null && /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/.test(e.innerText || '') && (e.innerText.includes(esc) || /Procurador/i.test(e.innerText)));
+  const abriu = await avaliar(page, `const b = fundo('button').find(e => visivel(e) && /\\d{2}\\.\\d{3}\\.\\d{3}\\/\\d{4}-\\d{2}/.test(rotulo(e)) && e.getBoundingClientRect().top < 200);
     if (!b) return false;
     b.click();
-    return true;
-  }, ESCRITORIO).catch(() => false);
+    return true;`);
   if (!abriu) throw new Error('não achei o botão da conta no alto da página');
   await dormir(1500);
-  const campo = await page.waitForSelector('input[placeholder*="CPF ou CNPJ"]', { visible: true, timeout: 10000 }).catch(() => null);
-  if (!campo) throw new Error('não achei o campo do CNPJ para representar');
-  await campo.click({ clickCount: 3 });
-  await campo.type(digitos(cnpj), { delay: 40 });
-  const perfil = await page.waitForSelector('input[placeholder*="perfil de representa"]', { visible: true, timeout: 5000 }).catch(() => null);
-  if (!perfil) throw new Error('não achei o campo do perfil');
-  await perfil.click();
-  await dormir(800);
-  const escolheu = await page.evaluate(() => {
-    const op = [...document.querySelectorAll('li, [role=option], .br-item, div')].find(e => e.offsetParent !== null && e.children.length < 3 && (e.innerText || '').trim() === 'Procurador');
+  // o campo do CNPJ: o foco nele e as teclas pelo teclado da página (o campo está dentro do componente)
+  const focou = await avaliar(page, `const c = fundo('input').find(e => visivel(e) && /CPF ou CNPJ/i.test(e.placeholder || ''));
+    if (!c) return false;
+    c.focus(); c.select && c.select();
+    return true;`);
+  if (!focou) throw new Error('não achei o campo do CNPJ para representar');
+  await page.keyboard.type(digitos(cnpj), { delay: 40 });
+  const abriuPerfil = await avaliar(page, `const c = fundo('input').find(e => visivel(e) && /perfil de representa/i.test(e.placeholder || ''));
+    if (!c) return false;
+    c.focus(); c.click();
+    return true;`);
+  if (!abriuPerfil) throw new Error('não achei o campo do perfil');
+  await dormir(900);
+  const escolheu = await avaliar(page, `const op = fundo('li, [role=option], .br-item, div, span').find(e => visivel(e) && rotulo(e) === 'Procurador' && e.children.length < 3);
     if (!op) return false;
     op.click();
-    return true;
-  }).catch(() => false);
+    return true;`);
   if (!escolheu) throw new Error('não achei o perfil Procurador na lista');
-  await dormir(800);
-  // o Representar do formulário (o primeiro habilitado depois do campo do perfil; os de baixo são das representações recentes)
-  const clicou = await page.evaluate(() => {
-    const p = document.querySelector('input[placeholder*="perfil de representa"]');
-    const todos = [...document.querySelectorAll('button')].filter(b => b.offsetParent !== null && !b.disabled && /^Representar$/i.test((b.innerText || '').trim()));
-    const depois = todos.find(b => p && (p.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING));
-    if (!depois) return false;
-    depois.click();
-    return true;
-  }).catch(() => false);
+  await dormir(900);
+  // o Representar do formulário: o que fica logo abaixo do campo do perfil (os de baixo são das representações recentes)
+  const clicou = await avaliar(page, `const p = fundo('input').find(e => visivel(e) && /perfil de representa/i.test(e.placeholder || ''));
+    const py = p ? p.getBoundingClientRect().bottom : 0;
+    const bs = fundo('button').filter(b => visivel(b) && !b.disabled && /^Representar$/i.test(rotulo(b)) && b.getBoundingClientRect().top >= py - 5)
+      .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+    if (!bs.length) return false;
+    bs[0].click();
+    return true;`);
   if (!clicou) throw new Error('não achei o botão Representar');
   for (let i = 0; i < 15 && !(await representando(page, cnpj)); i++) {
     await dormir(1000);
