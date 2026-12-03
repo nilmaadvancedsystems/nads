@@ -265,6 +265,37 @@ def dp_respondendo(dp, segundos=240):
     return False
 
 
+def tirar_da_frente(dp):
+    """Minimiza as janelas do Alterdata de outros programas (03/12/2026: a Consulta de Movimentos do Contábil, maximizada, ficou na
+    frente do DP e o menu não foi clicado). Minimiza a dona de cada uma (a janela principal do programa), que leva junto as filhas;
+    as telas continuam abertas, só minimizadas."""
+    import ctypes
+    import win32process
+    try:
+        meu = win32process.GetWindowThreadProcessId(dp)[1]
+    except Exception:
+        return
+    feitas = set()
+    for h in abrir._topo():
+        try:
+            if win32process.GetWindowThreadProcessId(h)[1] == meu or not win32gui.GetClassName(h).startswith('Tfrm'):
+                continue
+            if win32gui.GetClassName(h) == 'TfrmPrincipalPhd':
+                continue
+            dona = ctypes.windll.user32.GetAncestor(h, 3) or h   # GA_ROOTOWNER
+            if dona in feitas:
+                continue
+            feitas.add(dona)
+            win32gui.ShowWindow(dona, win32con.SW_MINIMIZE)
+            if dona != h:
+                win32gui.ShowWindow(h, win32con.SW_MINIMIZE)
+        except Exception:
+            continue
+    if feitas:
+        passo('minimizei ' + str(len(feitas)) + ' janela(s) de outro programa do Alterdata que estava(m) na frente do DP')
+        time.sleep(.8)
+
+
 def abrir_impressao(dp):
     """A "Impressão de Processos": já aberta na primeira página (o TRCT(Recibo) à mostra, sem visualização), continua dali; aberta em
     outra página, fecha (Cancelar) e abre de novo."""
@@ -314,6 +345,7 @@ def abrir_impressao(dp):
     import alterdata_faixa as fx
     if not dp_respondendo(dp):
         falhar('o DP ficou "Não está respondendo" por 4 min')
+    tirar_da_frente(dp)
     win32gui.ShowWindow(dp, win32con.SW_MAXIMIZE)
     try:
         win32gui.SetForegroundWindow(dp)
