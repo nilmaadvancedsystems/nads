@@ -29,6 +29,7 @@ INICIO = ARGS[1] if len(ARGS) > 1 else ''
 FIM = ARGS[2] if len(ARGS) > 2 else ''
 DESTINO = ARGS[3] if len(ARGS) > 3 else ''
 uia = Desktop(backend='uia')
+FORMATO = {'tipo': ''}
 
 
 def passo(t):
@@ -462,7 +463,7 @@ def exportar(prev):
         for c in filhos(d):
             if classe(c) == 'TComboBox':
                 try:
-                    if 'XLS Dados Arquivo' in ComboBoxWrapper(c).item_texts():
+                    if any('arquivo' in norm(x) or 'file' in norm(x) for x in ComboBoxWrapper(c).item_texts()):
                         return c
                 except Exception:
                     pass
@@ -481,18 +482,28 @@ def exportar(prev):
         cx = combo_xls()
     if not cx or not win32gui.IsWindowEnabled(cx):
         falhar('o "Imprimir para arquivo" não ligou o tipo do arquivo')
+    # o formato (02/12/2026: o "XLS Dados Arquivo" sai vazio no TRCT): o XLS do relatório; sem ele, o PDF
+    itens_tipo = ComboBoxWrapper(cx).item_texts()
+    diag('os tipos do arquivo: ' + ' | '.join(itens_tipo))
+    pref = [x for x in itens_tipo if 'xls' in norm(x) and 'dados' not in norm(x) and 'data' not in norm(x)] + \
+        [x for x in itens_tipo if 'pdf' in norm(x)] + [x for x in itens_tipo if 'xls' in norm(x)]
+    if not pref:
+        falhar('nenhum tipo de arquivo que eu leia: ' + ' | '.join(itens_tipo))
+    FORMATO['tipo'] = pref[0]
+    global DESTINO
+    DESTINO = os.path.splitext(DESTINO)[0] + ('.pdf' if 'pdf' in norm(pref[0]) else '.xls')
     tipo_ok = False
     for c in [cx]:
         try:
             w = ComboBoxWrapper(c)
-            if any('XLS Dados Arquivo' == x for x in w.item_texts()):
-                w.select('XLS Dados Arquivo')
-                tipo_ok = True
-                break
+            w.select(FORMATO['tipo'])
+            tipo_ok = True
+            passo('formato ' + FORMATO['tipo'])
+            break
         except Exception as e:
             diag('o tipo: ' + type(e).__name__)
     if not tipo_ok:
-        falhar('não achei o tipo "XLS Dados Arquivo"')
+        falhar('não escolhi o tipo do arquivo')
     time.sleep(.6)
     def texto_do_campo(c):
         # o texto de um campo de outro programa só vem pelo WM_GETTEXT (o GetWindowText devolve vazio)
@@ -562,7 +573,7 @@ try:
     prev = avancar_e_visualizar(h)
     exportar(prev)
     passo('TRCT salvo')
-    fim(ok=True, arquivo=DESTINO, bytes=os.path.getsize(DESTINO), funcionarios=funcionarios[:30])
+    fim(ok=True, arquivo=DESTINO, formato=FORMATO['tipo'], bytes=os.path.getsize(DESTINO), funcionarios=funcionarios[:30])
 except SystemExit:
     raise
 except Exception as e:

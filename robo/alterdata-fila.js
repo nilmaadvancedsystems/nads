@@ -793,14 +793,15 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const destino = path.join(pasta, 'TRCT ' + codigo + ' ' + p.competencia + ' a ' + p.ate + '.xls');
     const passos = [];
     const r = await comPrazo('rescisaoDp', { codigo, inicio, fim: fimP, destino }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
-    if (!r.ok || !fs.existsSync(destino)) {
+    const arquivo = r.arquivo && fs.existsSync(r.arquivo) ? r.arquivo : destino;   // o roteiro pode trocar a extensão (o PDF)
+    if (!r.ok || !fs.existsSync(arquivo)) {
       await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'a planilha não saiu').slice(0, 500), diag: Array.isArray(r.diag) ? r.diag.slice(0, 40) : [], passos, andamento: fim('erro'), fimEm: agora() });
       return;
     }
-    const buf = fs.readFileSync(destino);
-    const g = await banco.gravarArquivo(id, 'rescisao', buf, path.basename(destino), 'rescisao');
+    const buf = fs.readFileSync(arquivo);
+    const g = await banco.gravarArquivo(id, 'rescisao', buf, path.basename(arquivo), 'rescisao');
     if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
-    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: 'TRCT ' + inicio + ' a ' + fimP + ': ' + (r.funcionarios || []).length + ' linha(s) na grade', funcionarios: (r.funcionarios || []).slice(0, 30), arquivos: { rescisao: { status: 'pronto', nome: path.basename(destino), tamanho: buf.length, partes: g.partes, erro: '' } }, passos, andamento: fim('pronto'), fimEm: agora() });
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: 'TRCT ' + inicio + ' a ' + fimP + ': ' + (r.funcionarios || []).length + ' linha(s) na grade', funcionarios: (r.funcionarios || []).slice(0, 30), formato: String(r.formato || '').slice(0, 60), arquivos: { rescisao: { status: 'pronto', nome: path.basename(arquivo), tamanho: buf.length, partes: g.partes, erro: '' } }, passos, andamento: fim('pronto'), fimEm: agora() });
     log('Alterdata: TRCT', codigo, inicio, fimP, id);
   }
 
