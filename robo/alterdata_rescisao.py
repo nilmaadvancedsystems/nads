@@ -215,14 +215,40 @@ class _W:
 
 def abrir_impressao(dp):
     """A "Impressão de Processos": a que já está aberta volta ao começo (Cancelar e abre de novo é mais certo que adivinhar a página)."""
-    velha = janela('TfrmImpressao')
-    if velha:
-        b = filho(velha, 'TcxButton', 'Cancelar')
-        if b:
-            clicar_janela(b, 'Cancelar (a Impressão de Processos que estava aberta)')
-        else:
-            win32gui.PostMessage(velha, win32con.WM_CLOSE, 0, 0)
-        esperar(lambda: not janela('TfrmImpressao'), 8)
+    # o que sobrou de uma vez anterior (02/12/2026: a visualização e a Impressão ficaram abertas e o TRCT(Recibo) não aparecia):
+    # fecha de fora para dentro: o Imprimir, a pergunta do TRCT, a visualização e a Impressão de Processos (só consulta: nada a salvar)
+    for _ in range(3):
+        sobras = False
+        d = janela('TAlterdataPpPrintDialogPatch')
+        if d:
+            sobras = True
+            b = filho(d, 'TButton', 'Cancelar')
+            clicar_janela(b, 'Cancelar (Imprimir que sobrou)') if b else win32gui.PostMessage(d, win32con.WM_CLOSE, 0, 0)
+            time.sleep(.8)
+        q = janela('TForm', 'TRCT')
+        if q:
+            sobras = True
+            b = filho(q, 'TButton', 'Cancelar')
+            clicar_janela(b, 'Cancelar (pergunta do TRCT que sobrou)') if b else win32gui.PostMessage(q, win32con.WM_CLOSE, 0, 0)
+            time.sleep(.8)
+        pv = janela('TAlterdataTppPrintPreview')
+        if pv:
+            sobras = True
+            win32gui.PostMessage(pv, win32con.WM_CLOSE, 0, 0)
+            esperar(lambda: not janela('TAlterdataTppPrintPreview'), 8)
+        velha = janela('TfrmImpressao')
+        if velha:
+            sobras = True
+            b = filho(velha, 'TcxButton', 'Cancelar')
+            clicar_janela(b, 'Cancelar (a Impressão de Processos que estava aberta)') if b else win32gui.PostMessage(velha, win32con.WM_CLOSE, 0, 0)
+            if not esperar(lambda: not janela('TfrmImpressao'), 6):
+                win32gui.PostMessage(velha, win32con.WM_CLOSE, 0, 0)
+                esperar(lambda: not janela('TfrmImpressao'), 6)
+        if not sobras:
+            break
+        passo('fechei o que sobrou da vez anterior')
+    if janela('TfrmImpressao') or janela('TAlterdataTppPrintPreview'):
+        falhar('a Impressão de Processos da vez anterior não fechou')
     import alterdata_faixa as fx
     win32gui.ShowWindow(dp, win32con.SW_MAXIMIZE)
     try:

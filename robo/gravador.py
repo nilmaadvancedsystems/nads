@@ -198,7 +198,8 @@ class Gravacao:
 
     def __init__(self, nome):
         self.nome = nome.strip()
-        self.base = 'ensino-' + nome_para_arquivo(self.nome) + '-' + time.strftime('%Y%m%d-%H%M%S')
+        # rascunho até o Enviar para o Drive (02/12/2026, Vitor: "quando tiver 100% eu envio para o Drive"): o robô só sobe ensino-*
+        self.base = 'rascunho-' + nome_para_arquivo(self.nome) + '-' + time.strftime('%Y%m%d-%H%M%S')
         self.pasta_fotos = os.path.join(PASTA, self.base + '-fotos')
         self.eventos = queue.Queue()
         self.novidades = queue.Queue()
@@ -381,7 +382,7 @@ class GravacaoDeMentira:
     def __init__(self, nome):
         self.nome, self.novidades, self.parar, self.pausada, self.cliques, self.erro = nome, queue.Queue(), threading.Event(), False, 0, ''
         self.inicio = time.time()
-        self.base = 'ensino-' + nome_para_arquivo(nome) + '-demo'
+        self.base = 'rascunho-' + nome_para_arquivo(nome) + '-demo'
 
     def comecar(self):
         def falso():
@@ -549,8 +550,22 @@ class App:
         self.passos.grid(row=0, column=0, sticky='nsew')
         sb.grid(row=0, column=1, sticky='ns')
 
+        ras = ttk.Frame(m)
+        ras.grid(row=9, column=0, sticky='ew', pady=(px(10), 0))
+        ras.columnconfigure(0, weight=1)
+        ttk.Label(ras, text='Gravações não enviadas', style='Fraco.TLabel').grid(row=0, column=0, sticky='w')
+        self.rascunhos = ttk.Treeview(ras, columns=('g',), show='', height=3, selectmode='browse')
+        self.rascunhos.column('g', stretch=True)
+        self.rascunhos.grid(row=1, column=0, sticky='ew', pady=(px(3), 0))
+        bts = ttk.Frame(ras)
+        bts.grid(row=1, column=1, sticky='n', padx=(px(6), 0), pady=(px(3), 0))
+        self.b_enviar = ttk.Button(bts, text='Enviar para o Drive', style='Grande.TButton', command=self.enviar)
+        self.b_enviar.pack(fill='x')
+        ttk.Button(bts, text='Apagar', command=self.apagar_rascunho).pack(fill='x', pady=(px(4), 0))
+        self.atualizar_rascunhos()
+
         pe = ttk.Frame(m)
-        pe.grid(row=9, column=0, sticky='ew', pady=(px(10), 0))
+        pe.grid(row=10, column=0, sticky='ew', pady=(px(10), 0))
         ttk.Label(pe, text='Não grava login nem senha.', style='Fraco.TLabel').pack(side='left')
         ttk.Button(pe, text='Abrir a pasta', command=self.abrir_pasta).pack(side='right')
 
@@ -670,7 +685,8 @@ class App:
         if g.erro:
             self.estado.configure(text=g.erro, foreground=VERMELHO)
         elif salvar and txt:
-            self.estado.configure(text='Salvo: ' + str(g.cliques) + ' cliques. Vai sozinho para o nads e para o Drive.', foreground=VERDE)
+            self.estado.configure(text='Salvo no PC: ' + str(g.cliques) + ' cliques. Quando estiver 100%, Enviar para o Drive.', foreground=VERDE)
+            self.atualizar_rascunhos()
             self.ponto.configure(fg=VERDE)
         else:
             self.estado.configure(text='Descartado. Nada foi salvo.', foreground=CINZA)
@@ -730,6 +746,54 @@ class App:
             self.r.after(5000, self.olhar_atualizacao)
             return
         self.r.destroy()
+
+    # --- os rascunhos: o Enviar para o Drive troca rascunho- por ensino- (o texto e a pasta das fotos); o robô do PC sobe em 30 s
+    def lista_rascunhos(self):
+        try:
+            return sorted([n[:-4] for n in os.listdir(PASTA) if n.startswith('rascunho-') and n.endswith('.txt')], reverse=True)
+        except OSError:
+            return []
+
+    def atualizar_rascunhos(self):
+        self.rascunhos.delete(*self.rascunhos.get_children())
+        for base in self.lista_rascunhos():
+            partes = base[len('rascunho-'):].rsplit('-', 2)
+            rotulo = partes[0].replace('-', ' ') + ('  ·  ' + partes[1][6:8] + '/' + partes[1][4:6] + ' ' + partes[2][:2] + ':' + partes[2][2:4] if len(partes) == 3 and len(partes[1]) == 8 else '')
+            self.rascunhos.insert('', 'end', iid=base, values=(rotulo,))
+        filhos = self.rascunhos.get_children()
+        if filhos:
+            self.rascunhos.selection_set(filhos[0])
+        self.b_enviar.state(['!disabled'] if filhos else ['disabled'])
+
+    def enviar(self):
+        sel = self.rascunhos.selection()
+        if not sel:
+            return
+        base = sel[0]
+        novo = 'ensino-' + base[len('rascunho-'):]
+        try:
+            fotos = os.path.join(PASTA, base + '-fotos')
+            if os.path.isdir(fotos):
+                os.rename(fotos, os.path.join(PASTA, novo + '-fotos'))
+            os.rename(os.path.join(PASTA, base + '.txt'), os.path.join(PASTA, novo + '.txt'))
+        except OSError as e:
+            messagebox.showerror('Gravador de rotinas', 'Não enviei: ' + str(e)[:200], parent=self.r)
+            return
+        self.estado.configure(text='Enviado: sobe para o nads em 30 s e chega no Drive em até 2 min.', foreground=VERDE)
+        self.atualizar_rascunhos()
+
+    def apagar_rascunho(self):
+        sel = self.rascunhos.selection()
+        if not sel or not messagebox.askyesno('Gravador de rotinas', 'Apagar esta gravação? Ela não foi enviada.', parent=self.r):
+            return
+        import shutil
+        base = sel[0]
+        shutil.rmtree(os.path.join(PASTA, base + '-fotos'), ignore_errors=True)
+        try:
+            os.remove(os.path.join(PASTA, base + '.txt'))
+        except OSError:
+            pass
+        self.atualizar_rascunhos()
 
     def abrir_pasta(self):
         os.makedirs(PASTA, exist_ok=True)
