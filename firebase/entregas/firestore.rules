@@ -1802,11 +1802,13 @@ service cloud.firestore {
         // o "só consultar" (02/12/2026, Vitor ensinando do zero): preenche a Consulta de Movimentos, Consultar e para com a tela aberta
         // a contrapartida em bloco (02/12/2026, o "Alterar contas em lote" que o Vitor gravou): consulta e troca a contrapartida de
         // todas as linhas da consulta para a conta pedida (só o código, só números)
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'conta', 'competencia', 'ate', 'soConsultar', 'contrapartida', 'contrapartidaNome', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'conta', 'competencia', 'ate', 'soConsultar', 'contrapartida', 'contrapartidaNome', 'pesquisa', 'criadoEm', 'criadoPor', 'criadoPorUid'])
         && (!('soConsultar' in request.resource.data) || request.resource.data.soConsultar is bool)
         && (!('contrapartida' in request.resource.data) || (request.resource.data.contrapartida is string && request.resource.data.contrapartida.matches('^[0-9]{1,10}$')))
         // e a trava do nome (o robô só grava se o nome da conta nova no Alterdata tiver este pedaço, ex.: "deprecia")
         && (!('contrapartidaNome' in request.resource.data) || (request.resource.data.contrapartidaNome is string && request.resource.data.contrapartidaNome.size() <= 40))
+        // e a pesquisa na Localização avançada (02/12/2026, a rescisão: o nome do funcionário filtra as linhas)
+        && (!('pesquisa' in request.resource.data) || (request.resource.data.pesquisa is string && request.resource.data.pesquisa.size() <= 60))
         && request.resource.data.codigo is int && request.resource.data.codigo > 0
         && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
         && request.resource.data.conta is string && request.resource.data.conta.matches('^[0-9.]{1,30}$')
