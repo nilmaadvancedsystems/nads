@@ -322,6 +322,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (tipo === 'sciLancamentos' || tipo === 'sciBalancete') return lancamentosDoSci(id, p, codigo, tipo);
     if (tipo === 'sciExcluir') return excluirNoSci(id, p, codigo);
     if (tipo === 'olhar') return olhar(id, p);
+    if (tipo === 'abrirPrograma') return abrirPrograma(id, p);
     if (tipo !== 'balancete' && tipo !== 'mensal') { await banco.atualizar(id, { status: 'erro', erro: 'tipo de relatório desconhecido: ' + tipo, fimEm: agora() }); return; }
     if (!Number.isInteger(codigo) || codigo <= 0) { await banco.atualizar(id, { status: 'erro', erro: 'código da empresa inválido', fimEm: agora() }); return; }
     if (!competenciaValida(p.competencia)) { await banco.atualizar(id, { status: 'erro', erro: 'competência inválida', fimEm: agora() }); return; }
@@ -759,6 +760,22 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     }
     await banco.atualizar(id, { status: 'pronto', erro: '', semFoto: String(r.semFoto || ''), arquivos, andamento: fim('pronto'), fimEm: agora() });
     log('Alterdata: olhei a tela', id, Object.keys(arquivos).join('+'));
+  }
+
+  /**
+   * Abrir um programa do Alterdata pelo WPHD (02/12/2026, o caminho que o Vitor gravou): o DP, o Contábil ou o Fiscal; já aberto,
+   * vai direto (alterdata_abrir.py). Não digita senha: na tela de login, para e diz.
+   */
+  async function abrirPrograma(id, p) {
+    const programa = ['dp', 'contabil', 'fiscal'].includes(p.programa) ? p.programa : '';
+    const fim = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
+    if (!programa) { await banco.atualizar(id, { status: 'erro', erro: 'programa desconhecido', andamento: fim('erro'), fimEm: agora() }); return; }
+    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'abrindo o ' + programa, clique: '', em: agora() } });
+    const passos = [];
+    const r = await comPrazo('abrirPrograma', { programa }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
+    if (!r.ok) { await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'não abriu').slice(0, 500), passos, andamento: fim('erro'), fimEm: agora() }); return; }
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: String(r.janela || 'aberto').slice(0, 200), passos, andamento: fim('pronto'), fimEm: agora() });
+    log('Alterdata: abri o programa', programa, id);
   }
 
   return {
