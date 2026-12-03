@@ -241,7 +241,9 @@ async function puxarPagamentos({ cnpj, ini, fim }, passo = () => {}, log = () =>
         const botoes = [...document.querySelectorAll('button')].filter(e => e.offsetParent !== null).slice(0, 8).map(e => { const r = e.getBoundingClientRect(); return (e.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 40) + '@' + Math.round(r.top); });
         return (document.body ? document.body.innerText : '').replace(/\s+/g, ' ').slice(0, 160) + ' | botões: ' + botoes.join(' ; ');
       }).catch(() => '');
-      return { ok: false, erro: 'não consegui entrar no gov.br com o certificado (na página ' + onde + ': ' + visto + ')' };
+      let foto = null;
+      try { foto = await page.screenshot({ type: 'png' }); } catch (_) { /* sem foto */ }
+      return { ok: false, foto, erro: 'não consegui entrar no gov.br com o certificado (na página ' + onde + ': ' + visto + ')' };
     }
     await representar(page, cnpj, passo);
     passo('pagamentos com arrecadação de ' + ini.split('-').reverse().join('/') + ' a ' + fim.split('-').reverse().join('/'));
