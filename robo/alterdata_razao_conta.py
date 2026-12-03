@@ -11,6 +11,7 @@
 # Escreve PASSO:/CLIQUE:/DIAG: e, no fim, RESULTADO: {"ok":true,"arquivo":…,"bytes":…} ou {"ok":false,"erro":"…"}.
 import glob
 import json
+import re
 import os
 import subprocess
 import sys
@@ -1436,6 +1437,24 @@ def editar_debito(h):
             texto = valor(caixa_em(f, 286, 402, 'TcxCustomInnerMemo') or memo)
             if ref not in texto:
                 desistir('a referência ' + ref + ' não ficou no histórico ("' + texto[:120] + '")')
+    # o Documento (03/12/2026, o Vitor, o ICMS antecipação: "no documento colocar o número do DAE"). Pela ajuda e pela tela, é a
+    # caixa sozinha embaixo do histórico (30,484); a de cima (30,172, com lupa e nome) é o Lanc. Automático
+    doc = LANC.get('documento', '')
+    if doc:
+        passo('documento: ' + doc)
+        cx_doc = caixa_em(f, 30, 484)
+        if not cx_doc:
+            desistir('não achei a caixa do Documento')
+        clicar(cx_doc, 'documento')
+        time.sleep(.4)
+        limpar_e_digitar(cx_doc, doc, 'documento')
+        time.sleep(.6)
+        lido_doc = valor(caixa_em(f, 30, 484) or cx_doc)
+        if re.sub(r'\W', '', lido_doc) != re.sub(r'\W', '', doc):
+            desistir('o Documento não ficou como pedi (ficou "' + lido_doc + '")')
+        if sem_milhar(valor(caixa_em(f, 668, 98) or f)) != vl:
+            desistir('o que se digitou mexeu no Valor (ficou ' + valor(caixa_em(f, 668, 98) or f) + ')')
+        diag('o Documento na tela: "' + lido_doc + '"')
     lido = _lido(f)
     diag('na tela: ' + json.dumps(lido, ensure_ascii=False) + ', histórico "' + texto[:120] + '"')
     # o banco (a credora) e o valor não mudaram; a devedora é a nova
