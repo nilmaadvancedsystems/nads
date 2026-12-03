@@ -130,15 +130,24 @@ function compararBalancete(doLeitor, oficial, opcoes = {}) {
   return { ok: divergentes.length === 0 && soNoOficial.length === 0, tol, batem, divergentes, soNoOficial, soNoLeitor, totais, nomesDuplicados };
 }
 
-/** Um relatório em texto da comparação (para o terminal no servidor). */
-function relatorio(r) {
+/**
+ * Um relatório em texto da comparação. Com { resumo:true } NÃO imprime valor nenhum (só contagens e nomes de conta): é o que
+ * pode ser colado numa mensagem/relato sem vazar número de cliente. Sem resumo, mostra os valores (para o terminal do servidor).
+ */
+function relatorio(r, opcoes = {}) {
+  const resumo = !!opcoes.resumo;
   const l = [];
   l.push('Conferência do balancete do SCI (tolerância ' + r.tol.toFixed(2) + ')');
-  l.push('Folhas que batem: ' + r.batem.length + ' · divergências: ' + r.divergentes.length + ' · só no oficial: ' + r.soNoOficial.length + ' · só no leitor: ' + r.soNoLeitor.length);
-  l.push('Totais (folhas) débito  — leitor ' + r.totais.meu.debito.toFixed(2) + ' / oficial ' + r.totais.oficial.debito.toFixed(2));
-  l.push('Totais (folhas) crédito — leitor ' + r.totais.meu.credito.toFixed(2) + ' / oficial ' + r.totais.oficial.credito.toFixed(2));
+  l.push('Folhas que batem: ' + r.batem.length + ' · divergências (contas): ' + new Set(r.divergentes.map(d => d.nome)).size + ' · só no oficial: ' + r.soNoOficial.length + ' · só no leitor: ' + r.soNoLeitor.length);
+  if (!resumo) {
+    l.push('Totais (folhas) débito  — leitor ' + r.totais.meu.debito.toFixed(2) + ' / oficial ' + r.totais.oficial.debito.toFixed(2));
+    l.push('Totais (folhas) crédito — leitor ' + r.totais.meu.credito.toFixed(2) + ' / oficial ' + r.totais.oficial.credito.toFixed(2));
+  }
   if (r.nomesDuplicados.length) l.push('ATENÇÃO nomes repetidos no leitor (cruzamento por nome fica ambíguo): ' + r.nomesDuplicados.slice(0, 20).join(', '));
-  if (r.divergentes.length) { l.push(''); l.push('Divergências (até 40):'); for (const d of r.divergentes.slice(0, 40)) l.push('  ' + d.nome + ' · ' + d.campo + ': leitor ' + d.meu.toFixed(2) + ' vs oficial ' + d.oficial.toFixed(2) + ' (dif ' + d.dif.toFixed(2) + ')'); }
+  if (r.divergentes.length) {
+    l.push(''); l.push('Divergências (até 40):');
+    for (const d of r.divergentes.slice(0, 40)) l.push(resumo ? ('  ' + d.nome + ' · ' + d.campo) : ('  ' + d.nome + ' · ' + d.campo + ': leitor ' + d.meu.toFixed(2) + ' vs oficial ' + d.oficial.toFixed(2) + ' (dif ' + d.dif.toFixed(2) + ')'));
+  }
   if (r.soNoOficial.length) { l.push(''); l.push('Folhas só no oficial (o leitor não trouxe — ver saldo de abertura sem lançamento): ' + r.soNoOficial.slice(0, 40).join(', ')); }
   if (r.soNoLeitor.length) { l.push(''); l.push('Contas só no leitor (não casaram por nome): ' + r.soNoLeitor.slice(0, 40).join(', ')); }
   l.push('');
@@ -156,6 +165,6 @@ if (require.main === module) {
   const doLeitor = JSON.parse(fs.readFileSync(meuArq, 'utf8'));
   const oficial = lerBalanceteOficial(fs.readFileSync(oficialArq));
   const r = compararBalancete(doLeitor, oficial);
-  console.log(relatorio(r));
+  console.log(relatorio(r, { resumo: process.argv.includes('--resumo') }));
   process.exit(r.ok ? 0 : 1);
 }

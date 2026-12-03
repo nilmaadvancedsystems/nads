@@ -96,6 +96,17 @@ igual('com usuário e senha (o banco por último)', s.argsDoIsql('x.sdb', 'NADS_
 certo('a senha só entra quando existe (nunca vazia nos argumentos)', !s.argsDoIsql('x.sdb', 'NADS_LEITOR', '').includes('-password'));
 certo('é só leitura (-b para na primeira falha)', s.argsDoIsql('x.sdb', '', '').includes('-b'));
 
+// ---------- a decisão de copiar a cópia do SCI ----------
+const fonte = { existe: true, tamanho: 2477948928, mtime: 1000 };
+certo('copia na primeira vez (nossa cópia não existe)', s.precisaCopiar({ existe: false, tamanho: 0, mtime: 0 }, fonte) === true);
+certo('copia quando a fonte é mais nova', s.precisaCopiar({ existe: true, tamanho: 2477948928, mtime: 500 }, fonte) === true);
+certo('copia quando o tamanho difere', s.precisaCopiar({ existe: true, tamanho: 10, mtime: 2000 }, fonte) === true);
+certo('NÃO copia quando a nossa cópia está em dia', s.precisaCopiar({ existe: true, tamanho: 2477948928, mtime: 1000 }, fonte) === false);
+certo('NÃO copia sem fonte', s.precisaCopiar({ existe: false }, { existe: false }) === false);
+certo('estável: dois retratos iguais', s.estavel(fonte, { existe: true, tamanho: 2477948928, mtime: 1000 }) === true);
+certo('instável: tamanho mudou (ainda restaurando)', s.estavel(fonte, { existe: true, tamanho: 2477000000, mtime: 1000 }) === false);
+certo('instável: vazio não conta', s.estavel({ existe: true, tamanho: 0, mtime: 1 }, { existe: true, tamanho: 0, mtime: 1 }) === false);
+
 // ---------- os pedaços ----------
 igual('texto curto: um pedaço', s.emPedacos('abc').length, 1);
 const grande = 'x'.repeat(700 * 1000 * 2 + 5);

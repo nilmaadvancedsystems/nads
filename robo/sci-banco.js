@@ -26,7 +26,12 @@ const { spawn } = require('child_process');
 // os caminhos do servidor (dá para trocar por variável de ambiente no teste/num PC)
 const ISQL = process.env.SCI_ISQL || 'C:\\Program Files\\Firebird\\Firebird_4_0\\isql.exe';
 const FIREBIRD_DIR = process.env.SCI_FIREBIRD || path.dirname(ISQL);
-const BANCO = process.env.SCI_BANCO || 'C:\\SCI\\banco\\VSCI.SDB_TESTERESTORE';
+const GFIX = process.env.SCI_GFIX || path.join(FIREBIRD_DIR, 'gfix.exe');
+// de onde copiamos: a cópia consistente que o SCI restaura toda madrugada (~04:45). NUNCA é aberta pelo Firebird, só copiada.
+const COPIA_DE = process.env.SCI_COPIA_DE || 'C:\\SCI\\banco\\VSCI.SDB_TESTERESTORE';
+// o que o leitor ABRE no Firebird: a NOSSA cópia (03/12/2026, decisão do Vitor — opção a). O robô copia COPIA_DE para cá
+// depois das 04:45, marca read_only e lê daqui. Assim o banco vivo e o TESTERESTORE nunca são abertos pelo Firebird.
+const BANCO = process.env.SCI_BANCO || 'D:\\nads-dados\\sci\\VSCI.leitura.SDB';
 const ONDE = process.env.SCI_ONDE || 'servidor';
 // usuário/senha do Firebird, opcionais. Vazios = embutido (sem servidor, sem senha): o jeito natural de ler uma CÓPIA que é
 // do robô. Se a cópia exigir usuário/senha, eles vêm SÓ das variáveis SCI_USER e SCI_SENHA (ou SCI_PASSWORD) — a senha NUNCA
@@ -105,6 +110,71 @@ function rodarSql(sql, limiteMs = LIMITE_MS) {
       fim({ ok: true, linhas: saida.split(/\r?\n/) });
     });
   });
+}
+
+// ---------- a cópia do robô (copiar o TESTERESTORE, marcar só-leitura, ler da cópia) ----------
+
+/** Um retrato do arquivo para decidir se a cópia terminou/precisa refazer: { existe, tamanho, mtime } (mtime em ms). */
+function retrato(caminho) {
+  try { const s = fs.statSync(caminho); return { existe: true, tamanho: s.size, mtime: s.mtimeMs }; }
+  catch (_) { return { existe: false, tamanho: 0, mtime: 0 }; }
+}
+
+/** Dois retratos são "estáveis" (a cópia-fonte parou de crescer): existe e com mesmo tamanho e mtime. */
+function estavel(a, b) { return !!(a && b && a.existe && b.existe && a.tamanho === b.tamanho && a.tamanho > 0 && a.mtime === b.mtime); }
+
+/** Precisa (re)copiar? Sim se a nossa cópia não existe, ou a fonte é mais nova, ou o tamanho difere. (puro, para o teste) */
+function precisaCopiar(destino, fonte) {
+  if (!fonte || !fonte.existe) return false;          // sem fonte não há o que copiar
+  if (!destino || !destino.existe) return true;       // primeira vez
+  return fonte.mtime > destino.mtime || fonte.tamanho !== destino.tamanho;
+}
+
+/** Roda o gfix (marcar read_only etc.). Só na NOSSA cópia. Devolve {ok} | {ok:false, erro}. */
+function rodarGfix(args, limiteMs = LIMITE_MS) {
+  return new Promise(resolve => {
+    let filho;
+    try { filho = spawn(GFIX, args, { cwd: FIREBIRD_DIR, windowsHide: true, env: { ...process.env, FIREBIRD: FIREBIRD_DIR } }); }
+    catch (e) { return resolve({ ok: false, erro: 'não consegui rodar o gfix: ' + e.message }); }
+    let erros = '', terminou = false;
+    const relogio = setTimeout(() => { try { filho.kill(); } catch (_) { /* já saiu */ } fim({ ok: false, erro: 'o gfix passou de ' + Math.round(limiteMs / 1000) + ' s' }); }, limiteMs);
+    const fim = r => { if (terminou) return; terminou = true; clearTimeout(relogio); resolve(r); };
+    filho.stderr.on('data', b => { erros += b.toString('utf8'); if (erros.length > 8000) erros = erros.slice(-8000); });
+    filho.on('error', err => fim({ ok: false, erro: 'não consegui rodar o gfix: ' + err.message }));
+    filho.on('close', code => fim(code === 0 ? { ok: true } : { ok: false, erro: ('o gfix recusou: ' + erros.trim()).slice(0, 500) }));
+  });
+}
+
+/**
+ * Prepara a cópia do robô: espera a cópia-fonte (COPIA_DE = TESTERESTORE) estabilizar, copia para BANCO (a NOSSA cópia) e
+ * marca a nossa cópia como read_only com o gfix. NUNCA abre o banco vivo nem o TESTERESTORE no Firebird — só copia o arquivo.
+ * Sem COPIA_DE no disco (ex.: máquina de dev), não faz nada. Devolve { ok, copiou, pulou, erro }.
+ */
+async function prepararCopia(log = () => {}) {
+  const fonte0 = retrato(COPIA_DE);
+  if (!fonte0.existe) return { ok: false, copiou: false, erro: 'a cópia-fonte do SCI não está no disco (' + COPIA_DE + ')' };
+  if (!precisaCopiar(retrato(BANCO), fonte0)) return { ok: true, copiou: false, pulou: true };
+  // espera a fonte parar de mudar (o SCI ainda pode estar restaurando): dois retratos iguais com ~5 s de intervalo
+  let ant = fonte0;
+  for (let i = 0; i < 24; i++) {
+    await new Promise(r => setTimeout(r, 5000));
+    const ag = retrato(COPIA_DE);
+    if (estavel(ant, ag)) break;
+    ant = ag;
+    if (i === 23) return { ok: false, copiou: false, erro: 'a cópia-fonte do SCI não estabilizou (ainda restaurando?)' };
+  }
+  try {
+    fs.mkdirSync(path.dirname(BANCO), { recursive: true });
+    const tmp = BANCO + '.parcial';
+    fs.copyFileSync(COPIA_DE, tmp);                 // copia para um temporário e só então troca (nunca lê um arquivo pela metade)
+    fs.rmSync(BANCO, { force: true });
+    fs.renameSync(tmp, BANCO);
+  } catch (e) { return { ok: false, copiou: false, erro: 'não consegui copiar a cópia do SCI: ' + e.message }; }
+  // marca a NOSSA cópia como só-leitura (garante que o isql não escreve nada, nem coleta de lixo)
+  const g = await rodarGfix([...(USUARIO ? ['-user', USUARIO] : []), ...(SENHA ? ['-password', SENHA] : []), '-mode', 'read_only', BANCO]);
+  if (!g.ok) log('SCI banco: a cópia foi feita, mas o gfix read_only falhou (' + g.erro + ') — vou ler assim mesmo');
+  log('SCI banco: cópia do SCI pronta (' + BANCO + ', só-leitura' + (g.ok ? '' : ' NÃO aplicado') + ')');
+  return { ok: true, copiou: true, gfix: g.ok };
 }
 
 // ---------- os SELECT (puros, para o teste conferir o SQL) ----------
@@ -251,15 +321,16 @@ function emPedacos(texto) {
 
 // ---------- o módulo ----------
 
-function disponivel() { return fs.existsSync(ISQL) && fs.existsSync(BANCO); }
+// ligado quando há o isql E (a nossa cópia já existe OU há a cópia-fonte para copiar). A nossa cópia é criada por prepararCopia.
+function disponivel() { return fs.existsSync(ISQL) && (fs.existsSync(BANCO) || fs.existsSync(COPIA_DE)); }
 
 function iniciarSciBanco(db, log) {
   const painel = require('./painel');
   if (!disponivel()) {
-    const falta = !fs.existsSync(ISQL) ? 'o isql (' + ISQL + ')' : 'o banco do SCI (' + BANCO + ')';
+    const falta = !fs.existsSync(ISQL) ? 'o isql (' + ISQL + ')' : 'a cópia do SCI (' + BANCO + ') nem a fonte (' + COPIA_DE + ')';
     log('SCI banco: desligado (falta ' + falta + ')');
     painel.modulo('sci-banco', 'SCI (balancete e razão)', false, 'falta ' + falta);
-    db.collection('robo').doc('sciBanco').set({ ligado: false, maquinas: { [ONDE]: { firebird: fs.existsSync(ISQL) ? 'ok' : 'faltando', banco: fs.existsSync(BANCO) ? 'ok' : 'faltando', em: agora() } }, atualizadoEm: agora() }, { merge: true }).catch(() => {});
+    db.collection('robo').doc('sciBanco').set({ ligado: false, maquinas: { [ONDE]: { firebird: fs.existsSync(ISQL) ? 'ok' : 'faltando', banco: fs.existsSync(BANCO) ? 'ok' : (fs.existsSync(COPIA_DE) ? 'a copiar' : 'faltando'), em: agora() } }, atualizadoEm: agora() }, { merge: true }).catch(() => {});
     return;
   }
   const pedidos = db.collection('pedidosSci');
@@ -279,6 +350,12 @@ function iniciarSciBanco(db, log) {
     naFila.add(id);
     correndo = correndo.then(() => atender(id)).catch(err => log('SCI banco: erro', id, err && err.message)).finally(() => naFila.delete(id));
   };
+
+  // preparar a cópia do robô entra NA MESMA fila (nunca copiar por cima do arquivo enquanto o isql lê). prepararCopia não faz
+  // nada quando a cópia já está em dia, então rodar de tempos em tempos só refaz depois que o SCI restaura (~04:45).
+  const prepararNaFila = () => { correndo = correndo.then(() => prepararCopia(log)).then(r => { if (r && r.erro) log('SCI banco: cópia —', r.erro); }).catch(e => log('SCI banco: cópia erro —', e && e.message)); return correndo; };
+  void prepararNaFila();
+  setInterval(() => void prepararNaFila(), 30 * 60 * 1000).unref();
 
   async function pegar(id) {
     const ref = pedidos.doc(id);
@@ -379,9 +456,11 @@ function iniciarSciBanco(db, log) {
 }
 
 module.exports = {
-  iniciarSciBanco, disponivel,
+  iniciarSciBanco, disponivel, prepararCopia,
+  // para o script de leitura única (roda uma query no banco já preparado)
+  rodarSql, BANCO, COPIA_DE,
   // puros, para o teste
-  diasDoMes, numero, celulas, emPedacos, argsDoIsql,
+  diasDoMes, numero, celulas, emPedacos, argsDoIsql, precisaCopiar, estavel,
   sqlEmpresaPorCnpj, sqlEmpresaPorCodigo, sqlBalancete, sqlBalancetePeriodo, sqlRazao,
   parseEmpresa, parseBalancete, parseRazao, SENT,
 };
