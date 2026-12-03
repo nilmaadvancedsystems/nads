@@ -40,7 +40,9 @@ PESQUISA = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--pes
 # o lançamento (03/12/2026, o Vitor ensinando a corrigir a rescisão): {"acao": "explorar"} abre o lançamento da primeira linha da
 # consulta (duplo clique), descreve a tela e fecha sem gravar; os outros jeitos vêm depois de ver a tela
 LANC = json.loads(next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--lancamento=')), '') or '{}')
-ARGS = [a for a in sys.argv[1:] if a != '--so-consultar' and not a.startswith(('--contrapartida=', '--nome-tem=', '--pesquisa=', '--lancamento='))]
+# exportar e deixar a consulta aberta (03/12/2026, a rotina única da rescisão: "não quero que você feche, abre de novo")
+MANTER = '--manter' in sys.argv
+ARGS = [a for a in sys.argv[1:] if a not in ('--so-consultar', '--manter') and not a.startswith(('--contrapartida=', '--nome-tem=', '--pesquisa=', '--lancamento='))]
 CODIGO = ARGS[0] if ARGS else ''
 CONTA = ARGS[1] if len(ARGS) > 1 else ''
 INICIO = ARGS[2] if len(ARGS) > 2 else ''
@@ -1136,22 +1138,41 @@ def conciliar(h):
     fim(ok=True, consultado=True, conciliado=True)
 
 
+def abrir_linha_que_bate(h, bate, oque, maximo=12):
+    """Duplo clique linha a linha (a grade não se lê): a tela do lançamento que bate com o pedido fica aberta; as outras fecham sem
+    gravar. Acabaram as linhas (o duplo clique não abre nada) ou passou do máximo: None."""
+    time.sleep(1.2)
+    for n in range(1, maximo + 1):
+        antes = set(topo_do_fiscal())
+        x, y = linha_da_grade(h, n)
+        clique('linha ' + str(n) + ' da grade')
+        mouse.double_click(coords=(x, y))
+        f = janela_nova(antes, 8)
+        if not f:
+            for m in mensagens():
+                responder_nao(m)
+            break
+        time.sleep(1.2)
+        if win32gui.GetClassName(f).startswith('TfrmEdicaoLanc') and bate(f):
+            passo(oque + ': linha ' + str(n))
+            return f
+        fechar_sem_gravar(f)
+        time.sleep(.4)
+    return None
+
+
+def _lido(f):
+    return {k: valor(caixa_em(f, *xy) or f) for k, xy in (('data', (196, 98)), ('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))}
+
+
 def editar_valor(h):
     """Troca o valor do pagamento da rescisão (03/12/2026, o Vitor: "se for caixa, pode alterar sim ... altera pelo líquido da
     rescisão"; "se for banco, não altera, não mexe em nada"). Duplo clique na primeira linha; só mexe se a tela tiver o valor antigo,
     o débito e o crédito pedidos e o nome da credora tiver o pedaço da trava ("caixa"); troca o valor, confere e grava."""
     v_antes, v_novo, deb, cred = LANC.get('valor', ''), LANC.get('valorNovo', ''), LANC.get('debito', ''), LANC.get('credito', '')
-    time.sleep(1.5)
-    antes = set(topo_do_fiscal())
-    x, y = linha_da_grade(h, 1)
-    passo('abrindo o lançamento da primeira linha (duplo clique)')
-    clique('primeira linha da grade')
-    mouse.double_click(coords=(x, y))
-    f = janela_nova(antes)
+    f = abrir_linha_que_bate(h, lambda f: (lambda v: (v['valor'], v['debito'], v['credito']) == (v_antes, deb, cred))(_lido(f)), 'o pagamento de ' + v_antes)
     if not f:
-        avisos = ' / '.join(texto_da_mensagem(m) for m in mensagens())
-        falhar('o duplo clique na linha não abriu o lançamento' + (': ' + avisos if avisos else ''))
-    time.sleep(1.5)
+        falhar('não achei na consulta o lançamento de ' + v_antes + ' (D ' + deb + ' / C ' + cred + ')')
 
     def desistir(motivo):
         contar_tela(f, 'o lançamento quando desisti')
@@ -1194,17 +1215,9 @@ def editar_lancamento(h):
     o crédito antigo pedidos; troca o crédito, confere o nome da conta nova (a trava do nome) e grava. Qualquer coisa fora disso:
     fecha sem gravar."""
     valor_pedido, cred_novo, cred_antes = LANC.get('valor', ''), LANC.get('credito', ''), LANC.get('creditoAntes', '')
-    time.sleep(1.5)
-    antes = set(topo_do_fiscal())
-    x, y = linha_da_grade(h, 1)
-    passo('abrindo o lançamento da primeira linha (duplo clique)')
-    clique('primeira linha da grade')
-    mouse.double_click(coords=(x, y))
-    f = janela_nova(antes)
+    f = abrir_linha_que_bate(h, lambda f: (lambda v: (v['valor'], v['debito'], v['credito']) == (valor_pedido, CONTA, cred_antes))(_lido(f)), 'o lançamento de ' + valor_pedido)
     if not f:
-        avisos = ' / '.join(texto_da_mensagem(m) for m in mensagens())
-        falhar('o duplo clique na linha não abriu o lançamento' + (': ' + avisos if avisos else ''))
-    time.sleep(1.5)
+        falhar('não achei na consulta o lançamento de ' + valor_pedido + ' (D ' + CONTA + ' / C ' + cred_antes + ')')
 
     def desistir(motivo):
         contar_tela(f, 'o lançamento quando desisti')
@@ -1426,8 +1439,9 @@ try:
         passo('consultado' + (' e filtrado por "' + PESQUISA + '"' if PESQUISA else '') + ': a tela fica aberta')
         fim(ok=True, consultado=True)
     arquivo = exportar(form)
-    passo('razão salvo')
-    limpar()
+    passo('razão salvo' + (': a tela fica aberta' if MANTER else ''))
+    if not MANTER:
+        limpar()
     fim(ok=True, arquivo=arquivo, bytes=os.path.getsize(arquivo))
 except SystemExit:
     raise
