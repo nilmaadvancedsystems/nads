@@ -251,6 +251,20 @@ def fechar_visualizacao(pv):
     return False
 
 
+def dp_respondendo(dp, segundos=240):
+    """Espera o DP sair do "Não está respondendo" (a janela Ghost do Windows) antes de clicar."""
+    import ctypes
+    limite = time.time() + segundos
+    while time.time() < limite:
+        try:
+            if not ctypes.windll.user32.IsHungAppWindow(dp):
+                return True
+        except Exception:
+            return True
+        time.sleep(2)
+    return False
+
+
 def abrir_impressao(dp):
     """A "Impressão de Processos": já aberta na primeira página (o TRCT(Recibo) à mostra, sem visualização), continua dali; aberta em
     outra página, fecha (Cancelar) e abre de novo."""
@@ -298,6 +312,8 @@ def abrir_impressao(dp):
     if janela('TfrmImpressao') or janela('TAlterdataTppPrintPreview'):
         falhar('a Impressão de Processos da vez anterior não fechou')
     import alterdata_faixa as fx
+    if not dp_respondendo(dp):
+        falhar('o DP ficou "Não está respondendo" por 4 min')
     win32gui.ShowWindow(dp, win32con.SW_MAXIMIZE)
     try:
         win32gui.SetForegroundWindow(dp)
@@ -310,7 +326,8 @@ def abrir_impressao(dp):
         fx.botao(_W(dp), 'Relatórios de Rescisão')
     except Exception as e:
         falhar('não achei Rescisão › Relatórios de Rescisão: ' + str(e)[:200])
-    h = esperar(lambda: janela('TfrmImpressao'), 60)
+    # o DP pode ficar "Não está respondendo" carregando (02/12/2026, com o SPED do Fiscal rodando junto): espera até 4 min
+    h = esperar(lambda: janela('TfrmImpressao'), 240, 1)
     if not h:
         falhar('cliquei em Relatórios de Rescisão e a Impressão de Processos não abriu')
     time.sleep(1)
