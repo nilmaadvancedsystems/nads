@@ -447,7 +447,10 @@ def exportar(prev):
     caixas = [c for c in filhos(d) if classe(c) == 'TCheckBox']
     diag('as caixinhas do Imprimir: ' + ' | '.join('"' + texto(c) + '"' + ('' if win32gui.IsWindowEnabled(c) else ' (desligada)') + '@' + ','.join(str(v) for v in win32gui.GetWindowRect(c)[:2]) for c in caixas))
     # a certa: "Imprimir para arquivo" (ou o nome interno cbxPrintToFile); nunca "Abrir arquivo" nem "Opções avançadas" (desligadas)
-    cb = next((c for c in caixas if norm(texto(c)) in ('imprimir para arquivo', 'cbxprinttofile')), None)
+    # duas caixinhas se chamam cbxPrintToFile (02/12/2026: a do Agrupar, em cima, e a do Imprimir para arquivo, embaixo): a mais
+    # de baixo, logo acima do Tipo
+    certas = sorted([c for c in caixas if norm(texto(c)) in ('imprimir para arquivo', 'cbxprinttofile')], key=lambda c: win32gui.GetWindowRect(c)[1])
+    cb = certas[-1] if certas else None
     if not cb:
         outras = [c for c in caixas if win32gui.IsWindowEnabled(c) and norm(texto(c)) not in ('agrupar', 'abrir arquivo', 'opcoes avancadas')]
         cb = outras[0] if len(outras) == 1 else None
