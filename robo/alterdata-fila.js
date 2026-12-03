@@ -831,7 +831,12 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const { puxarPagamentos } = require('./receita-pagamentos');
     const r = await puxarPagamentos({ cnpj, ini, fim }, passo, log);
     if (!r.ok) {
-      await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'não deu').slice(0, 500), passos, andamento: fimSt('erro'), fimEm: agora() });
+      // a foto da janela do Chrome do robô quando o login não passa (03/12/2026: para ver o que ele vê)
+      let arquivos = {};
+      if (r.foto) {
+        try { const g = await banco.gravarArquivo(id, 'foto', Buffer.from(r.foto), 'receita.png', 'olhar'); arquivos = { foto: { status: 'pronto', nome: 'receita.png', tamanho: r.foto.length, partes: g.partes, erro: '' } }; } catch (_) { /* segue */ }
+      }
+      await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'não deu').slice(0, 500), arquivos, passos, andamento: fimSt('erro'), fimEm: agora() });
       return;
     }
     const das = r.pagamentos.filter(x => x.tipo === 'DAS' || x.codigo === '3333');
