@@ -67,11 +67,14 @@ export function totaisDoBalancete(contas: readonly ContaDoBalancete[]) {
 
 export function filtrarContas(contas: readonly ContaDoBalancete[], { todas, busca }: { todas: boolean; busca: string }) {
   const q = semAcento(busca.trim());
-  return contas.filter(c => (todas || temValor(c)) && (!q || semAcento(c.classificador + ' ' + c.reduzida + ' ' + c.descricao).includes(q)));
+  return contas.filter(c => (todas || temValor(c)) && (!q || semAcento(c.classificador + ' ' + (c.reduzida < 0 ? '' : c.reduzida) + ' ' + c.descricao).includes(q)));
 }
 const semAcento = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
 export interface LinhaDoRazao { l: LancamentoDoRazao; ehDebito: boolean; contrapartida: LadoDoLancamento | null; saldo: number }
+
+/** O código reduzido para mostrar: negativo é a conta que não tem um (o robô põe um número só para identificar). */
+export const reduzidaNaTela = (reduzida: number) => (reduzida < 0 ? '—' : String(reduzida));
 
 /** O que identifica a conta na tela: há contas diferentes com a mesma classificação (o plano padrão tem milhares). */
 export const chaveDaConta = (c: { classificador: string; reduzida: number }) => c.classificador + '#' + c.reduzida;

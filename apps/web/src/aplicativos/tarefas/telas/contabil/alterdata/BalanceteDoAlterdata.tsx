@@ -4,7 +4,7 @@
 import { Alerta, CampoArquivos, CampoEscolha, Icone, Segmentado, useCarregando, Vazio } from '@nads/ui';
 import { tarefas as t } from '@nads/core';
 import { useEffect, useRef } from 'react';
-import { chaveDaConta, saldoNaTela, type ContaDoBalancete, type LadoDoLancamento } from '../../../dados/alterdataBalancete';
+import { chaveDaConta, reduzidaNaTela, saldoNaTela, type ContaDoBalancete, type LadoDoLancamento } from '../../../dados/alterdataBalancete';
 import { useBalanceteDoAlterdata } from './useBalanceteDoAlterdata';
 
 type Vm = ReturnType<typeof useBalanceteDoAlterdata>;
@@ -28,7 +28,7 @@ function TabelaBalancete({ vm }: { vm: Vm }) {
         <td>
           <div style={{ paddingLeft: Math.max(0, c.nivel - 1) * 14 }}>
             {analitica ? <span>{c.descricao}</span> : <b>{c.descricao}</b>}
-            <div className="fraco">{c.classificador} · {c.reduzida}</div>
+            <div className="fraco">{c.classificador} · {reduzidaNaTela(c.reduzida)}</div>
           </div>
         </td>
         <td className="num">{ouTraco(saldoNaTela(c, c.saldoAnterior))}</td>
@@ -64,7 +64,7 @@ function RazaoPorConta({ vm }: { vm: Vm }) {
   const topo = useRef<HTMLElement>(null);
   // escolhida no balancete, que é comprido: a tela vai até o razão
   useEffect(() => { if (conta) topo.current?.scrollIntoView({ block: 'nearest' }); }, [conta?.reduzida]); // eslint-disable-line react-hooks/exhaustive-deps
-  const opcoes = vm.opcoesDoRazao.map(c => ({ valor: chaveDaConta(c), rotulo: nomeConta(c) + ' (' + c.reduzida + ')' }));
+  const opcoes = vm.opcoesDoRazao.map(c => ({ valor: chaveDaConta(c), rotulo: nomeConta(c) + ' (' + reduzidaNaTela(c.reduzida) + ')' }));
   return (
     <section className="card fc-cartao" ref={topo}>
       <header className="fc-cartao-topo">

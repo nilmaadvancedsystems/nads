@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  balanceteDeExemplo, balanceteDosPedacos, dadosDaCompetencia, filtrarContas, FORMATO_DO_BALANCETE, idsDasPartes, lerArquivoDoBalancete, razaoDaConta, saldoNaTela, totaisDoBalancete,
+  balanceteDeExemplo, balanceteDosPedacos, dadosDaCompetencia, filtrarContas, FORMATO_DO_BALANCETE, idsDasPartes, lerArquivoDoBalancete, razaoDaConta, reduzidaNaTela, saldoNaTela, totaisDoBalancete,
 } from './alterdataBalancete';
 
 const ex = balanceteDeExemplo(292);
@@ -67,5 +67,12 @@ describe('balancete do Alterdata', () => {
     expect(balanceteDosPedacos(cabeca, pedacos)).toEqual(ex);
     expect(() => balanceteDosPedacos({ ...cabeca, partes: { contas: 3, lancamentos: 1 } }, pedacos)).toThrow('faltam pedaços');
     expect(() => balanceteDosPedacos({ ...cabeca, versao: '' }, pedacos)).toThrow('sem a versão');
+  });
+
+  it('a conta sem código reduzido (negativo) mostra traço e a busca por número não a pega', () => {
+    expect([reduzidaNaTela(-77), reduzidaNaTela(10101)]).toEqual(['—', '10101']);
+    const sem = { ...conta('1.1.1.01.001'), reduzida: -98765 };
+    expect(filtrarContas([sem], { todas: true, busca: '98765' })).toEqual([]);
+    expect(filtrarContas([sem], { todas: true, busca: 'caixa' })).toEqual([sem]);
   });
 });
