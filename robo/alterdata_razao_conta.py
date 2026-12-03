@@ -1092,14 +1092,20 @@ def inserir_lancamento(h):
     data, vl, deb, cred = LANC.get('data', ''), LANC.get('valor', ''), LANC.get('debito', ''), LANC.get('credito', '')
     hist, lote = LANC.get('historico', ''), LANC.get('lote', '') or 'LANCAMENTOS DO NADS'
     time.sleep(1.5)
-    antes = set(topo_do_fiscal())
-    x, y = linha_da_grade(h, 1)
-    passo('selecionando a primeira linha e Insert')
-    clique('primeira linha da grade')
-    mouse.click(coords=(x, y))
-    time.sleep(.6)
-    keyboard.send_keys('{INSERT}')
-    sel = janela_nova(antes, 12)
+    # a Seleção de lote que ficou aberta de uma vez anterior (03/12/2026: a descrição não entrou, o Selecionar não andou e a janela
+    # ficou na tela): continua por ela, sem outro Insert
+    sel = next((x for x in topo_do_fiscal() if win32gui.IsWindowVisible(x) and win32gui.GetClassName(x) == 'TfrmSelecionaFormaLancamentoNoLote'), None)
+    if sel:
+        passo('a Seleção de lote já estava aberta: continuo por ela')
+    else:
+        antes = set(topo_do_fiscal())
+        x, y = linha_da_grade(h, 1)
+        passo('selecionando a primeira linha e Insert')
+        clique('primeira linha da grade')
+        mouse.click(coords=(x, y))
+        time.sleep(.6)
+        keyboard.send_keys('{INSERT}')
+        sel = janela_nova(antes, 12)
     if not sel or win32gui.GetClassName(sel) != 'TfrmSelecionaFormaLancamentoNoLote':
         if sel:
             contar_tela(sel, 'abriu')
@@ -1122,12 +1128,32 @@ def inserir_lancamento(h):
         limpar_e_digitar(cod, lote, 'código do lote')
     else:
         passo('lote novo: ' + lote)
+        try:
+            proc.trazer_para_frente(sel)
+        except Exception:
+            pass
         r = radio['novo']
         mouse.click(coords=(caixa(r)[0] + 30, (caixa(r)[1] + caixa(r)[3]) // 2))
         time.sleep(.5)
-        clicar(caixas[0], 'descrição do lote')
-        keyboard.send_keys('{END}+{HOME}{DEL}', pause=0.02)
-        keyboard.send_keys(_teclas(lote), pause=0.03, with_spaces=True)
+        # a descrição conferida na caixa (03/12/2026: não entrou, e o Selecionar com ela vazia não fez nada)
+        for vez in range(3):
+            clicar(caixas[0], 'descrição do lote' + (' (de novo)' if vez else ''))
+            time.sleep(.3)
+            keyboard.send_keys('{END}+{HOME}{DEL}{END}{BACKSPACE 60}', pause=0.02)
+            keyboard.send_keys(_teclas(lote), pause=0.03, with_spaces=True)
+            time.sleep(.6)
+            caixas = sorted([e for e in itens(sel) if classe(e) == 'TcxCustomInnerTextEdit'], key=lambda e: (caixa(e)[1], caixa(e)[0]))
+            lido_lote = valor(caixas[0]) if caixas else ''
+            if norm(lido_lote) == norm(lote):
+                break
+            diag('a descrição do lote ficou "' + lido_lote + '": de novo')
+            try:
+                proc.trazer_para_frente(sel)
+            except Exception:
+                pass
+        else:
+            fechar_sem_gravar(sel)
+            falhar('a descrição do lote não entrou na caixa (fechei a Seleção de lote)')
     time.sleep(.8)
     b = next((e for e in itens(sel) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'selecionar'), None)
     if not b:
@@ -1148,7 +1174,10 @@ def inserir_lancamento(h):
             falhar('ao selecionar o lote, o Contábil disse: ' + t)
         f = next((x for x in topo_do_fiscal() if x not in antes2 and win32gui.IsWindowVisible(x) and win32gui.GetClassName(x).startswith('TfrmEdicaoLanc')), None)
     if not f:
-        falhar('a tela do lançamento não abriu depois do Selecionar')
+        if win32gui.IsWindow(sel) and win32gui.IsWindowVisible(sel):
+            contar_tela(sel, 'a Seleção de lote depois do Selecionar')
+            fechar_sem_gravar(sel)
+        falhar('a tela do lançamento não abriu depois do Selecionar (fechei a Seleção de lote)')
     titulo = win32gui.GetWindowText(f) or ''
     passo('tela do lançamento: ' + titulo[:80])
     time.sleep(1.5)
