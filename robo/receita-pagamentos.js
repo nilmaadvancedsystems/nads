@@ -147,21 +147,37 @@ async function logado(page) {
   });`));
 }
 
-/** Entra com o certificado (o Chrome escolhe o da Nilma). Devolve '' (logado), 'captcha' ou 'login'. */
+/** A aba do Chrome do robô que já está logada em Meus Pagamentos (03/12/2026: depois do "não sou um robô", o login terminou
+ * noutra aba, e a do robô ficou parada no /login/ em branco). */
+async function abaLogada(page) {
+  let abas = [];
+  try { abas = await page.browser().pages(); } catch (_) { return null; }
+  for (const aba of abas) if (await logado(aba)) return aba;
+  return null;
+}
+
+/** Entra com o certificado (o Chrome escolhe o da Nilma). Devolve { estado: '' (logado) | 'captcha' | 'login', page } (a aba logada). */
 async function garantirLogin(page, passo) {
-  if (await logado(page)) return '';
+  const r = await entrar(page, passo);
+  if (!r.estado) { try { await r.page.bringToFront(); } catch (_) { /* segue */ } }
+  return r;
+}
+async function entrar(page, passo) {
+  const pronto = async () => { const aba = await abaLogada(page); return aba ? { estado: '', page: aba } : null; };
+  let ok = await pronto();
+  if (ok) return ok;
   await page.goto(LOGIN, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
   for (let i = 0; i < 8 && !(await logado(page)); i++) {
     if (/receitafederal\.gov\.br\/login/.test(page.url()) && /Entrar com gov/i.test(await texto(page))) break;
     await dormir(1000);
   }
-  if (await logado(page)) return '';
+  if ((ok = await pronto())) return ok;
   passo('entrando no gov.br com o certificado da Nilma');
   // com o "não sou um robô" na tela, o robô não resolve: traz a janela para a frente e espera o Vitor resolver nela (até 4 min)
   const ESPERA_CAPTCHA = 4 * 60000;
   let ate = Date.now() + 90000, esperando = false, clicouGov = 0, clicouCert = 0;
   while (Date.now() < ate) {
-    if (await logado(page)) return '';
+    if ((ok = await pronto())) return ok;
     if (await temCaptcha(page)) {
       if (!esperando) {
         esperando = true;
@@ -179,7 +195,8 @@ async function garantirLogin(page, passo) {
     else if (/receitafederal\.gov\.br\/login/.test(url) && Date.now() - clicouGov > 20000) { if (await clicarTexto(page, /Entrar com gov\.?br/, 'Entrar com GovBR')) clicouGov = Date.now(); }
     await dormir(2000);
   }
-  return (await temCaptcha(page)) ? 'captcha' : 'login';
+  if ((ok = await pronto())) return ok;
+  return { estado: (await temCaptcha(page)) ? 'captcha' : 'login', page };
 }
 
 /** Já representa a empresa (o alto da página mostra o CNPJ dela e "Procurador")? */
@@ -264,7 +281,9 @@ async function puxarPagamentos({ cnpj, ini, fim }, passo = () => {}, log = () =>
   let page;
   try { ({ page } = await ligarNoChrome(log)); } catch (err) { return { ok: false, erro: 'o Chrome do robô não abriu: ' + err.message }; }
   try {
-    const l = await garantirLogin(page, passo);
+    const entrada = await garantirLogin(page, passo);
+    const l = entrada.estado;
+    page = entrada.page;
     if (l === 'captcha') {
       // a janela do Chrome do robô fica aberta na verificação (03/12/2026: o gov.br pede o "não sou um robô" no Chrome do robô
       // mesmo com a cópia do perfil): o Vitor resolve uma vez nela, e os pedidos seguintes usam a mesma sessão
