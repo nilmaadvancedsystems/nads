@@ -63,7 +63,7 @@ export interface RepoAlterdata {
   cancelar(id: string): Promise<void>;
   /** o arquivo montado dos pedaços (o do pedido igual, quando mesmoQue) */
   arquivo(p: PedidoMensalDoAlterdata, relatorio: RelatorioDoAlterdata): Promise<{ bytes: Uint8Array; nome: string } | null>;
-  /** o balancete e o razão que o robô guardou do backup (02/12/2026): o do mês ou, na falta, o do ano */
+  /** o balancete e o razão do mês que o robô guardou do backup (02/12/2026) */
   balancete(codigo: number, competencia: string): BalanceteGuardado;
   assinar(aoMudar: () => void): () => void;
   versao(): number;

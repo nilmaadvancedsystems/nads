@@ -139,27 +139,38 @@ export function lerArquivoDoBalancete(conteudo: string): DadosDoBalancete {
   };
 }
 
-/** O que o robô guarda no banco para a tela ler (balancetesAlterdata/{codigo}-{competencia} e os pedaços em
- *  .../partes/{nnn}): o documento diz quantos pedaços são; cada pedaço é {n (de 0 em diante), geradoEm, dados: base64 do
- *  UTF-8 do MESMO .json que o scripts/alterdata-balancete.mjs gera}. O robô grava os pedaços e, por último, o documento. */
+/** O que o robô noturno guarda no banco para a tela ler (o contrato combinado com ele em 02/12/2026), um documento por mês
+ *  (não há o do ano): balancetesAlterdata/{codigo}_{AAAA-MM} = {formato, codigo, empresa, competencia, geradoEm, origem,
+ *  versao, partes: {contas: N, lancamentos: M}} e os pedaços em .../partes/{versao}-contas-000 e
+ *  {versao}-lancamentos-000 (três dígitos, de 000 a N-1) = {n, versao, json}, com json = o JSON de um pedaço da lista. */
 export const COLECAO_DOS_BALANCETES = 'balancetesAlterdata';
-export const idDoBalancete = (codigo: number, competencia: string) => codigo + '-' + competencia;
+export const idDoBalancete = (codigo: number, competencia: string) => codigo + '_' + competencia;
 
-/** Junta os pedaços de uma geração (os de outra, que sobraram ou ainda estão subindo, ficam de fora) e lê o .json. */
-export function balanceteDosPedacos(
-  cabeca: { codigo: number; competencia: string; geradoEm: string; partes: number },
-  pedacos: readonly { n: number; geradoEm: string; dados: string }[],
-): DadosDoBalancete {
-  const meus = pedacos.filter(p => p.geradoEm === cabeca.geradoEm && p.n >= 0 && p.n < cabeca.partes).sort((a, b) => a.n - b.n);
-  if (!cabeca.partes || meus.length !== cabeca.partes || meus.some((p, i) => p.n !== i)) {
-    throw new Error('faltam pedaços do balancete (' + meus.length + ' de ' + cabeca.partes + '); o robô pode estar gravando');
-  }
-  const bin = atob(meus.map(p => p.dados).join('').replace(/\s+/g, ''));
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const dados = lerArquivoDoBalancete(new TextDecoder().decode(bytes));
-  if (dados.codigo !== cabeca.codigo || dados.competencia !== cabeca.competencia) throw new Error('o balancete guardado é de outra empresa ou competência');
-  return dados;
+export interface CabecaDoBalancete {
+  formato: string; codigo: number; empresa: string; competencia: string; geradoEm: string; origem: string;
+  versao: string; partes: { contas: number; lancamentos: number };
+}
+type Lista = 'contas' | 'lancamentos';
+const idDaParte = (versao: string, lista: Lista, n: number) => versao + '-' + lista + '-' + String(n).padStart(3, '0');
+
+/** Os pedaços que o documento pede, só os da versão dele (os de outra versão nem são lidos). */
+export function idsDasPartes({ versao, partes }: CabecaDoBalancete): string[] {
+  if (!versao || !(partes.contas > 0) || !(partes.lancamentos >= 0)) throw new Error('o balancete guardado está sem a versão ou os pedaços');
+  return (['contas', 'lancamentos'] as const).flatMap(l => Array.from({ length: partes[l] }, (_, n) => idDaParte(versao, l, n)));
+}
+
+/** Junta os pedaços (por id) na ordem e passa pela mesma leitura do arquivo, que só deixa o que é do contrato. */
+export function balanceteDosPedacos(cabeca: CabecaDoBalancete, pedacos: ReadonlyMap<string, string>): DadosDoBalancete {
+  const ids = idsDasPartes(cabeca);
+  const faltam = ids.filter(id => !pedacos.get(id)).length;
+  if (faltam) throw new Error('faltam pedaços do balancete (' + faltam + ' de ' + ids.length + '); o robô pode estar gravando');
+  const juntar = (lista: Lista) => ids.filter(id => id.startsWith(cabeca.versao + '-' + lista + '-')).flatMap(id => {
+    const v: unknown = JSON.parse(pedacos.get(id)!);
+    if (!Array.isArray(v)) throw new Error('o balancete guardado tem um pedaço que não é lista');
+    return v;
+  });
+  const { formato, codigo, empresa, competencia, geradoEm, origem } = cabeca;
+  return lerArquivoDoBalancete(JSON.stringify({ formato, codigo, empresa, competencia, geradoEm, origem, contas: juntar('contas'), lancamentos: juntar('lancamentos') }));
 }
 
 /** Um balancete como está no banco: carregando, pronto (dados), sem nada (dados null) ou com erro. */

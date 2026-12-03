@@ -1865,18 +1865,6 @@ service cloud.firestore {
       }
     }
 
-    // o balancete e o razão do Alterdata lidos do backup do banco (02/12/2026; a tela é só do modo desenvolvedor): um
-    // documento por empresa e competência ({codigo}-{AAAA-MM ou AAAA}) e o .json em pedaços em partes/{nnn}. São números da
-    // contabilidade do cliente: lê o admin e o Contábil; grava só o robô (conta de serviço, que não passa pela regra)
-    match /balancetesAlterdata/{id} {
-      allow read: if ehAdmin() || doSetor('contabil');
-      allow write: if false;
-      match /partes/{parte} {
-        allow read: if ehAdmin() || doSetor('contabil');
-        allow write: if false;
-      }
-    }
-
     match /pedidosFgts/{id} {
       allow read: if ehAdmin() || doSetor('dp') || podeVerRobos();
       allow create: if (ehAdmin() || doSetor('dp'))

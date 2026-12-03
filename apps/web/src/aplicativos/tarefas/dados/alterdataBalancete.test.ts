@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  balanceteDeExemplo, balanceteDosPedacos, dadosDaCompetencia, filtrarContas, FORMATO_DO_BALANCETE, lerArquivoDoBalancete, razaoDaConta, saldoNaTela, totaisDoBalancete,
+  balanceteDeExemplo, balanceteDosPedacos, dadosDaCompetencia, filtrarContas, FORMATO_DO_BALANCETE, idsDasPartes, lerArquivoDoBalancete, razaoDaConta, saldoNaTela, totaisDoBalancete,
 } from './alterdataBalancete';
 
 const ex = balanceteDeExemplo(292);
@@ -52,18 +52,20 @@ describe('balancete do Alterdata', () => {
     expect(() => lerArquivoDoBalancete(JSON.stringify(furado))).toThrow('número inválido');
   });
 
-  it('junta os pedaços da geração do documento, fora de ordem, e recusa quando falta um', () => {
-    const json = JSON.stringify({ formato: FORMATO_DO_BALANCETE, ...ex });
-    const b64 = Buffer.from(json, 'utf8').toString('base64');
-    const meio = Math.floor(b64.length / 2);
-    const cabeca = { codigo: 292, competencia: ex.competencia, geradoEm: 'agora', partes: 2 };
-    const pedacos = [
-      { n: 1, geradoEm: 'agora', dados: b64.slice(meio) },
-      { n: 2, geradoEm: 'antes', dados: 'sobra' },
-      { n: 0, geradoEm: 'agora', dados: b64.slice(0, meio) },
-    ];
-    expect(balanceteDosPedacos(cabeca, pedacos).contas).toEqual(ex.contas);
-    expect(() => balanceteDosPedacos(cabeca, pedacos.slice(0, 2))).toThrow('faltam pedaços');
-    expect(() => balanceteDosPedacos({ ...cabeca, codigo: 1 }, pedacos)).toThrow('outra empresa');
+  it('junta os pedaços da versão do documento na ordem e recusa quando falta um', () => {
+    const cabeca = {
+      formato: FORMATO_DO_BALANCETE, codigo: 292, empresa: ex.empresa, competencia: ex.competencia, geradoEm: ex.geradoEm, origem: ex.origem,
+      versao: 'v2', partes: { contas: 2, lancamentos: 1 },
+    };
+    expect(idsDasPartes(cabeca)).toEqual(['v2-contas-000', 'v2-contas-001', 'v2-lancamentos-000']);
+    const pedacos = new Map([
+      ['v2-lancamentos-000', JSON.stringify(ex.lancamentos)],
+      ['v2-contas-001', JSON.stringify(ex.contas.slice(5))],
+      ['v2-contas-000', JSON.stringify(ex.contas.slice(0, 5))],
+      ['v1-contas-000', 'sobra'],
+    ]);
+    expect(balanceteDosPedacos(cabeca, pedacos)).toEqual(ex);
+    expect(() => balanceteDosPedacos({ ...cabeca, partes: { contas: 3, lancamentos: 1 } }, pedacos)).toThrow('faltam pedaços');
+    expect(() => balanceteDosPedacos({ ...cabeca, versao: '' }, pedacos)).toThrow('sem a versão');
   });
 });
