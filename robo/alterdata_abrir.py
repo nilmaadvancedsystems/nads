@@ -137,7 +137,15 @@ def garantir(prog, prazo=90, log=print):
     time.sleep(.5)
     b = _botao(w, botao_nome)
     if not b:
-        raise Falha('não achei o botão "' + botao_nome + '" no WPHD (aba Sistemas)')
+        # o nome do botão pode ter mais palavras (ex.: "Escrita Fiscal"): vale o único botão visível que contém o nome (03/12/2026)
+        alvo = botao_nome.lower()
+        vis = [c for c in _filhos(w) if _classe(c) == 'TcxButton' and win32gui.IsWindowVisible(c) and _texto(c).replace('&', '').strip()]
+        parecidos = [c for c in vis if alvo in _texto(c).replace('&', '').lower()]
+        if len(parecidos) == 1:
+            b = parecidos[0]
+        else:
+            raise Falha('não achei o botão "' + botao_nome + '" no WPHD (aba Sistemas); os botões à mostra: '
+                        + ', '.join(sorted({_texto(c).replace('&', '').strip() for c in vis}))[:300])
     log('PASSO: abrindo o ' + botao_nome + ' pelo WPHD')
     _clicar_janela(b)
     limite = time.time() + prazo

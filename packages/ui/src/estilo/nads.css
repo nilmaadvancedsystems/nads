@@ -7355,6 +7355,49 @@ tr:hover .icon-btn.ini-sino-cobrar,.ini-linha:hover .icon-btn.ini-sino-cobrar{co
 .tdl-checklist li:hover .icon-btn,.tdl-checklist li:focus-within .icon-btn{opacity:1;}
 @media (hover:none){.tdl-checklist .icon-btn{opacity:1;}}
 .tdl-check-mais{margin-top:4px;gap:6px;color:var(--ink-muted);}
+/* importar o balancete ao delegar (só o Contábil; 03/12/2026): o botão antes do Checklist e a caixa das contas */
+.tdl-detalhe-rotulo .tdl-check-balancete{margin-left:auto;gap:6px;}
+.tdl-detalhe-rotulo .tdl-check-balancete svg{width:15px;height:15px;}
+.tdl-detalhe-rotulo .tdl-check-balancete ~ .tdl-check-novo{margin-left:0;}
+.tdl-detalhe-rotulo .tdl-check-balancete ~ .tdl-check-balancete{margin-left:0;}
+.tdl-detalhe-rotulo .btn-icone-alterdata svg{width:15px;height:15px;}
+.tdl-balancete-periodo{margin-top:8px;}
+.tdl-balancete-meses{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.tdl-balancete-meses .seletor-mes-atual{min-width:0;}
+/* dentro da janela (que já tem o vidro) o desfoque do popover não pega: o fundo sólido, para os meses não ficarem transparentes */
+.tdl-balancete-meses .seletor-mes-pop{left:0;top:auto;bottom:calc(100% + 4px);z-index:40;background:var(--surface-2);-webkit-backdrop-filter:none;backdrop-filter:none;border:1px solid var(--border);}
+.tdl-balancete-periodo{position:relative;z-index:2;}
+.tdl-balancete-obs{display:flex;align-items:center;gap:6px;margin:0 0 6px 26px;}
+.tdl-balancete-lista .tdl-balancete-obs input{flex:1;min-width:0;height:30px;min-height:30px;}
+.tdl-balancete-obs .btn svg{width:14px;height:14px;}
+.tdl-balancete-lista li.no-checklist .tdl-balancete-conta{cursor:default;}
+.tdl-balancete-lista li.no-checklist .tdl-balancete-nome,.tdl-balancete-lista li.no-checklist .tdl-balancete-valor{color:var(--ink-muted);}
+.tdl-balancete-ja{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:var(--fs-11,11px);font-weight:600;color:var(--success-fg, #1a7f37);}
+.tdl-balancete-ja svg{width:12px;height:12px;}
+.field .imp-robo-fiscal{margin-top:8px;}
+.tdl-balancete{margin-top:10px;border:1px solid var(--border);border-radius:10px;padding:10px 10px 8px;display:flex;flex-direction:column;gap:8px;}
+.tdl-balancete-topo{display:flex;align-items:center;gap:8px;min-width:0;}
+.tdl-balancete-topo > svg{width:16px;height:16px;flex:none;color:var(--ink-muted);}
+.tdl-balancete-origem{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-12,12px);}
+.tdl-balancete-filtros{display:flex;align-items:center;gap:12px;}
+.tdl-balancete-filtros input[type="search"]{flex:1;min-width:0;height:32px;}
+.tdl-balancete label.tdl-balancete-so{display:inline-flex;margin:0;align-items:center;gap:6px;white-space:nowrap;font-size:var(--fs-13,13px);cursor:pointer;}
+.tdl-balancete-so input,.tdl-balancete-conta input[type="checkbox"]{width:16px;height:16px;margin:0;flex:none;accent-color:var(--accent);cursor:pointer;}
+.tdl-balancete-lista{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:1px;}
+.tdl-balancete-lista li{border-radius:8px;padding:0 6px;}
+.tdl-balancete-lista li:hover,.tdl-balancete-lista li.marcada{background:var(--hover-bg);}
+.tdl-balancete label.tdl-balancete-conta{display:flex;align-items:center;gap:10px;min-height:32px;cursor:pointer;margin:0;font-weight:inherit;}
+.tdl-balancete-codigo{flex:none;min-width:52px;color:var(--ink-muted);font-size:var(--fs-12,12px);}
+.tdl-balancete-nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tdl-balancete-valor{flex:none;text-align:right;font-variant-numeric:tabular-nums;}
+.tdl-balancete-valor.credor{color:var(--ink-muted);}
+.tdl-balancete-vazio{margin:4px 2px;}
+.tdl-balancete-erro{display:flex;align-items:flex-start;gap:6px;margin:8px 0 0;color:var(--danger-fg, #cf222e);font-size:var(--fs-13,13px);}
+.tdl-balancete-erro svg{width:15px;height:15px;flex:none;margin-top:2px;}
+.tdl-balancete .tdl-balancete-erro{margin:0;}
+.tdl-balancete-pe{display:flex;align-items:center;gap:8px;}
+.tdl-balancete-pe > .fraco{flex:1;min-width:0;font-size:var(--fs-12,12px);}
+.tdl-balancete-pe .btn svg{width:15px;height:15px;}
 .ini-prazo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .ini-prazo .chip-row{margin:0;}
 .ini-delegar{display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap;}

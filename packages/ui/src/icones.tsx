@@ -46,6 +46,8 @@ const ICONS = {
   // o triângulo do GitHub (octicon triangle-down), o mesmo da seta dos <select> no nads.css
   caretDown: '<path transform="scale(1.5)" fill="currentColor" stroke="none" d="m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z"/>',
   play: '<path d="M7 4.5v15l12-7.5Z"/>',
+  // o pausar das delegadas por mim (03/12/2026), par do play
+  pause: '<rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/>',
   filtro: '<path d="M3 5.5h18"/><path d="M6.5 12h11"/><path d="M10 18.5h4"/>',
   // o funil (Vitor, 28/10/2026: "coloca outro ícone de filtro", nos filtros avançados do DP)
   funil: '<path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/>',

@@ -252,11 +252,17 @@ def entradas_ao_lado(its, rot, n=1):
     return r2[:n]
 
 
+JANELA = {'h': None}   # a janela principal do Contábil: os cliques só caem nela (alterdata_processo.garantir_ponto, 03/12/2026)
+
+
 def clicar(e, oque):
     clique(oque)
     if norm(nome(e)) in PROIBIDOS:
         falhar('ia clicar em "' + nome(e) + '", que não é permitido ao robô')
-    mouse.click(coords=meio(e))
+    x, y = meio(e)
+    if JANELA['h'] and not proc.garantir_ponto(JANELA['h'], x, y):
+        falhar('outra janela está na frente de "' + oque + '" e não saiu; não cliquei')
+    mouse.click(coords=(x, y))
     time.sleep(.3)
 
 
@@ -458,7 +464,7 @@ def abrir_a_consulta(principal):
         try:
             if win32gui.IsIconic(h):   # o roteiro do DP minimiza o Contábil que esteja na frente dele (03/12/2026)
                 win32gui.ShowWindow(h, win32con.SW_RESTORE)
-            win32gui.SetForegroundWindow(h)
+            proc.trazer_para_frente(h)
         except Exception:
             pass
         # um lançamento feito antes deixa a consulta por atualizar (03/12/2026): Atualizar antes de mexer nela
@@ -554,44 +560,18 @@ def limpar_e_digitar(e, texto, oque, fim='{TAB}'):
 
 
 def tirar_outros_da_frente(principal):
-    """Minimiza as janelas dos outros programas do Alterdata (o DP, o Fiscal) que estejam abertas por cima do Contábil (03/12/2026:
-    o DP maximizado pela conferência da rescisão ficou na frente; os cliques nas caixas da consulta caíam nele e o que se digitava
-    ia todo para a caixa da empresa: "30112"). O mesmo que o roteiro do DP faz com o Contábil. As telas continuam abertas."""
-    import ctypes
-    meu = proc.pid_da_janela(principal)
-    feitas = set()
-
-    def ver(h, _):
-        try:
-            if not win32gui.IsWindowVisible(h) or win32gui.IsIconic(h):
-                return True
-            c = win32gui.GetClassName(h)
-            if not c.startswith('Tfrm') or c == 'TfrmPrincipalPhd' or proc.pid_da_janela(h) == meu:
-                return True
-            if '\\alterdata\\' not in proc.exe_da_janela(h):
-                return True
-            dona = ctypes.windll.user32.GetAncestor(h, 3) or h   # GA_ROOTOWNER
-            if dona not in feitas:
-                feitas.add(dona)
-                win32gui.ShowWindow(dona, win32con.SW_MINIMIZE)
-        except Exception:
-            pass
-        return True
-    win32gui.EnumWindows(ver, None)
-    if feitas:
-        print('TELA: minimizei ' + str(len(feitas)) + ' janela(s) de outro programa do Alterdata na frente do Contábil', flush=True)
-        time.sleep(.6)
+    """Os outros programas do Alterdata (o DP, o Fiscal) saem da frente do Contábil: a regra comum de todos os robôs
+    (alterdata_processo.tirar_outros_da_frente, 03/12/2026)."""
+    proc.tirar_outros_da_frente(principal)
 
 
 def para_frente(h):
     # a consulta na frente antes de digitar (02/12/2026: a visualização do DP aberta por cima pegava os cliques do período)
     try:
         win32gui.ShowWindow(h, win32con.SW_RESTORE if win32gui.IsIconic(h) else win32con.SW_SHOW)
-        win32gui.BringWindowToTop(h)
-        win32gui.SetForegroundWindow(h)
     except Exception:
         pass
-    time.sleep(.3)
+    proc.trazer_para_frente(h)
 
 
 def preencher(h):
@@ -851,6 +831,16 @@ def pesquisar(h, texto):
 def escala(h):
     """As medidas foram tiradas na tela de 200% (03/12/2026, 2940x1846); a tela pode mudar (o acesso remoto em 1366x768, 100%):
     o fator pelo DPI da janela (192 = 200%)."""
+    # o DPI do monitor (03/12/2026: o Contábil não é "DPI aware" e o GetDpiForWindow dele responde 96 mesmo na tela de 200%;
+    # as caixas eram procuradas na metade da distância). Sem o do monitor, o da janela.
+    try:
+        import ctypes
+        mon = ctypes.windll.user32.MonitorFromWindow(h, 2)   # MONITOR_DEFAULTTONEAREST
+        dx, dy = ctypes.c_uint(), ctypes.c_uint()
+        if mon and ctypes.windll.shcore.GetDpiForMonitor(mon, 0, ctypes.byref(dx), ctypes.byref(dy)) == 0 and dx.value:
+            return dx.value / 192.0
+    except Exception:
+        pass
     try:
         import ctypes
         d = ctypes.windll.user32.GetDpiForWindow(h)
@@ -863,12 +853,19 @@ def escala(h):
 
 def linha_da_grade(h, n=1):
     """O meio da linha n da grade (pnlDados), contando do cabeçalho; sem ler a grade (o cxGrid não aparece no UI Automation)."""
-    pn = next((e for e in itens(h) if nome(e) == 'pnlDados'), None)
+    its = itens(h)
+    pn = next((e for e in its if nome(e) == 'pnlDados'), None)
     if not pn:
         falhar('não achei a grade da consulta (pnlDados)')
     l, t, r, b = caixa(pn)
     k = escala(h)
-    return (l + int(600 * k), t + int((58 + (n - 1) * 34) * k))
+    # a linha pela caixinha do cabeçalho (o fim dela é o fim do cabeçalho); o clique na coluna Descrição (03/12/2026: na coluna
+    # Data, o duplo clique abria o editor da data em vez do lançamento)
+    _, y0, _, _ = win32gui.GetWindowRect(h)
+    hdr = sorted([e for e in its if tipo(e) == 'CheckBox' and not nome(e) and caixa(e)[1] - y0 > 250 * k and caixa(e)[1] >= t - 5],
+                 key=lambda e: caixa(e)[1])
+    topo_linhas = caixa(hdr[0])[3] if hdr else t + int(40 * k)
+    return (l + int(1900 * k), topo_linhas + int((17 + (n - 1) * 34) * k))
 
 
 def janela_nova(antes, prazo=15):
@@ -960,7 +957,9 @@ def _teclas(t):
 def caixa_em(f, dx, dy, cls='TcxCustomInnerTextEdit'):
     """A caixa no lugar visto na tela do lançamento (03/12/2026), em relação à janela, com folga."""
     fx0, fy0, _, _ = win32gui.GetWindowRect(f)
-    k = escala(f)
+    # a escala da consulta (a principal do Contábil), não a da janela do lançamento: a do lançamento importado devolve outro DPI
+    # e as caixas eram procuradas na metade da distância (03/12/2026: tudo vinha vazio)
+    k = escala(FORM['h'] if FORM.get('h') and win32gui.IsWindow(FORM['h']) else (JANELA['h'] or f))
     for e in itens(f):
         if classe(e) == cls:
             l, t, _, _ = caixa(e)
@@ -1015,7 +1014,7 @@ def retomar_insert():
         return False
     v = {k: valor(caixa_em(f, *xy) or f) for k, xy in (('data', (196, 98)), ('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))}
     diag('o lançamento que ficou aberto: ' + json.dumps(v, ensure_ascii=False))
-    if (v['data'], v['valor'], v['debito'], v['credito']) != (LANC.get('data'), LANC.get('valor'), LANC.get('debito'), LANC.get('credito')):
+    if (v['data'], sem_milhar(v['valor']), v['debito'], v['credito']) != (LANC.get('data'), sem_milhar(LANC.get('valor')), LANC.get('debito'), LANC.get('credito')):
         falhar('há um lançamento aberto no Contábil diferente do pedido (' + json.dumps(v, ensure_ascii=False) + '): não mexi')
     passo('o lançamento já estava preenchido na tela: continuo dali')
     if not mensagens():
@@ -1140,7 +1139,7 @@ def inserir_lancamento(h):
     nome_cred = valor(caixa_em(f, 292, 334) or campos['credito'])
     memo = valor(caixa_em(f, 286, 402, 'TcxCustomInnerMemo') or campos['historico'])
     diag('na tela: ' + json.dumps(v, ensure_ascii=False) + ', débito "' + nome_deb + '", crédito "' + nome_cred + '", histórico "' + memo[:120] + '"')
-    if v.get('data') != data or v.get('valor') != vl or v.get('debito') != deb or v.get('credito') != cred:
+    if v.get('data') != data or sem_milhar(v.get('valor')) != sem_milhar(vl) or v.get('debito') != deb or v.get('credito') != cred:
         desistir('a tela não ficou com o que pedi')
     if not nome_deb or nome_deb.isdigit() or not nome_cred or nome_cred.isdigit():
         desistir('o Alterdata não mostrou o nome das contas')
@@ -1225,27 +1224,40 @@ def abrir_linha_que_bate(h, bate, oque, maximo=12):
         mouse.double_click(coords=(x, y))
         f = janela_nova(antes, 8)
         if not f:
+            avisos = [texto_da_mensagem(m) for m in mensagens()]
             for m in mensagens():
                 responder_nao(m)
+            diag('linha ' + str(n) + ': o duplo clique não abriu lançamento' + (' (o Contábil disse: ' + ' / '.join(avisos) + ')' if avisos else ''))
             break
         time.sleep(1.2)
         if win32gui.GetClassName(f).startswith('TfrmEdicaoLanc') and bate(f):
             passo(oque + ': linha ' + str(n))
             return f
+        try:
+            diag('linha ' + str(n) + ': ' + win32gui.GetClassName(f) + ' ' + json.dumps(_lido(f), ensure_ascii=False) + ' (não é o pedido)')
+        except Exception:
+            pass
         fechar_sem_gravar(f)
         time.sleep(.4)
     return None
 
 
+def sem_milhar(v):
+    """O valor como o robô compara: sem o ponto do milhar (03/12/2026: a tela mostra "6.500,97"; o pedido vem "6500,97")."""
+    return str(v or '').replace('.', '').strip()
+
+
 def _lido(f):
-    return {k: valor(caixa_em(f, *xy) or f) for k, xy in (('data', (196, 98)), ('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))}
+    r = {k: valor(caixa_em(f, *xy) or f) for k, xy in (('data', (196, 98)), ('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))}
+    r['valor'] = sem_milhar(r['valor'])
+    return r
 
 
 def editar_valor(h):
     """Troca o valor do pagamento da rescisão (03/12/2026, o Vitor: "se for caixa, pode alterar sim ... altera pelo líquido da
     rescisão"; "se for banco, não altera, não mexe em nada"). Duplo clique na primeira linha; só mexe se a tela tiver o valor antigo,
     o débito e o crédito pedidos e o nome da credora tiver o pedaço da trava ("caixa"); troca o valor, confere e grava."""
-    v_antes, v_novo, deb, cred = LANC.get('valor', ''), LANC.get('valorNovo', ''), LANC.get('debito', ''), LANC.get('credito', '')
+    v_antes, v_novo, deb, cred = sem_milhar(LANC.get('valor', '')), sem_milhar(LANC.get('valorNovo', '')), LANC.get('debito', ''), LANC.get('credito', '')
     f = abrir_linha_que_bate(h, lambda f: (lambda v: (v['valor'], v['debito'], v['credito']) == (v_antes, deb, cred))(_lido(f)), 'o pagamento de ' + v_antes)
     if not f:
         falhar('não achei na consulta o lançamento de ' + v_antes + ' (D ' + deb + ' / C ' + cred + ')')
@@ -1256,7 +1268,7 @@ def editar_valor(h):
         falhar(motivo + ' (fechei sem gravar)')
     if not win32gui.GetClassName(f).startswith('TfrmEdicaoLanc'):
         desistir('abriu a janela ' + descrever(f) + ', não a do lançamento')
-    lido = {k: valor(caixa_em(f, *xy) or f) for k, xy in (('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))}
+    lido = _lido(f)
     nome_cred = valor(caixa_em(f, 292, 334) or f)
     diag('o lançamento: ' + json.dumps(lido, ensure_ascii=False) + ', crédito "' + nome_cred + '"')
     if (lido['valor'], lido['debito'], lido['credito']) != (v_antes, deb, cred):
@@ -1270,7 +1282,7 @@ def editar_valor(h):
         t = texto_da_mensagem(m)
         responder_nao(m)
         desistir('o Contábil avisou ao trocar o valor: ' + t)
-    lido2 = {k: valor(caixa_em(f, *xy) or f) for k, xy in (('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))}
+    lido2 = _lido(f)
     if (lido2['valor'], lido2['debito'], lido2['credito']) != (v_novo, deb, cred):
         desistir('a tela não ficou como pedi (' + json.dumps(lido2, ensure_ascii=False) + ')')
     g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
@@ -1285,12 +1297,162 @@ def editar_valor(h):
     fim(ok=True, consultado=True, alterado=True, nomeConta=nome_cred)
 
 
+def gravar_agora(f, desistir):
+    """O Gravar achado na hora do clique (03/12/2026: a faixa de dicas F12/F9 aparece e empurra o botão para baixo; o clique caía
+    fora). Não fechou e não veio aviso em 6 s: acha de novo e clica outra vez (uma vez só)."""
+    for vez in range(2):
+        time.sleep(.8)
+        g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
+        if not g:
+            desistir('não achei o Gravar do lançamento')
+        passo('gravando' + (' (de novo)' if vez else ''))
+        clique('Gravar')
+        mouse.click(coords=meio(g))   # o Gravar só aqui, no lançamento pedido (o clicar() barra o Gravar)
+        limite = time.time() + 6
+        while time.time() < limite:
+            time.sleep(.5)
+            if mensagens() or not win32gui.IsWindow(f) or not win32gui.IsWindowVisible(f):
+                break
+        if mensagens() or not win32gui.IsWindow(f) or not win32gui.IsWindowVisible(f):
+            break
+    esperar_gravar(f)
+
+
+def editar_debito(h):
+    """Troca a conta DEVEDORA de um lançamento do banco (03/12/2026, o Vitor, o DAS pago pelo BB que entrou como D Caixa: "entrar
+    dentro do lançamento, clicando 2 vezes em cima do valor ... trocar lá para a conta débito, Simples Nacional a pagar ... o banco,
+    em hipótese alguma, você pode modificar ... no histórico, coloca o histórico 10 ... no ponto de interrogação ... a referência ...
+    gravar, atualizar"). A consulta é a do banco (CONTA); só mexe no lançamento de valor, débito antigo e crédito = o banco pedidos;
+    a credora (o banco) é conferida antes e depois e nunca muda; a devedora nova tem de ter o pedaço da trava do nome."""
+    vl, deb_antes, deb_novo = sem_milhar(LANC.get('valor', '')), LANC.get('debitoAntes', ''), LANC.get('debito', '')
+    cod_hist, ref = LANC.get('historicoCodigo', ''), LANC.get('referencia', '')
+    hist_texto = LANC.get('historico', '')
+    data_pedida = LANC.get('data', '')
+
+    def e_o_pedido(fx, debitos):
+        v = _lido(fx)
+        return v['valor'] == vl and v['credito'] == CONTA and v['debito'] in debitos and (not data_pedida or v['data'] == data_pedida)
+    # a janela do lançamento que ficou aberta de uma vez anterior (03/12/2026: parou no Gravar): continua dali
+    f = next((x for x in topo_do_fiscal() if win32gui.IsWindowVisible(x) and win32gui.GetClassName(x).startswith('TfrmEdicaoLanc')
+              and 'altera' in norm(win32gui.GetWindowText(x) or '') and e_o_pedido(x, (deb_antes, deb_novo))), None)
+    if f:
+        passo('o lançamento já estava aberto na tela: continuo dali')
+    else:
+        f = abrir_linha_que_bate(h, lambda fx: e_o_pedido(fx, (deb_antes,)), 'o lançamento de ' + vl + ' (D ' + deb_antes + ' / C ' + CONTA + ')')
+    if not f:
+        falhar('não achei na consulta o lançamento de ' + vl + ' (D ' + deb_antes + ' / C ' + CONTA + ')')
+
+    def desistir(motivo):
+        contar_tela(f, 'o lançamento quando desisti')
+        fechar_sem_gravar(f)
+        falhar(motivo + ' (fechei sem gravar)')
+    if not win32gui.GetClassName(f).startswith('TfrmEdicaoLanc'):
+        desistir('abriu a janela ' + descrever(f) + ', não a do lançamento')
+    passo('lançamento de ' + vl + ': débito ' + deb_antes + ' → ' + deb_novo + ' (o crédito ' + CONTA + ', o banco, fica)')
+    nome_antes = valor(caixa_em(f, 292, 254) or f)
+    # a janela põe o cursor no Valor um instante depois de abrir (03/12/2026: o 21606 foi parar no Valor, "21.606,00"): espera
+    # assentar, clica na caixa e confere que o texto entrou nela; o valor tem de continuar o mesmo
+    time.sleep(1.5)
+    for vez in range(2):
+        cx_deb = caixa_em(f, 28, 254)
+        clicar(cx_deb, 'conta devedora')
+        time.sleep(.4)
+        limpar_e_digitar(cx_deb, deb_novo, 'conta devedora')
+        time.sleep(.8)
+        if sem_milhar(valor(caixa_em(f, 668, 98) or f)) != vl:
+            desistir('o que se digitou foi parar no Valor (ficou ' + valor(caixa_em(f, 668, 98) or f) + ')')
+        if valor(caixa_em(f, 28, 254) or f) == deb_novo:
+            break
+        diag('a conta devedora não ficou ' + deb_novo + ' (ficou "' + valor(caixa_em(f, 28, 254) or f) + '"): de novo')
+    if valor(caixa_em(f, 28, 254) or f) != deb_novo:
+        desistir('a conta devedora não ficou ' + deb_novo)
+    time.sleep(1)
+    for m in mensagens():
+        t = texto_da_mensagem(m)
+        responder_nao(m)
+        desistir('o Contábil não aceitou a conta ' + deb_novo + ': ' + t)
+    # o nome da conta nova demora a aparecer (03/12/2026: logo depois ainda mostrava "Caixa"): espera mudar, até 6 s
+    nome_deb = nome_antes
+    limite_nome = time.time() + 6
+    while time.time() < limite_nome:
+        nome_deb = valor(caixa_em(f, 292, 254) or f)
+        if nome_deb and nome_deb != nome_antes:
+            break
+        time.sleep(.5)
+    diag('a conta ' + deb_novo + ' na tela: "' + nome_deb + '"')
+    if not nome_deb or nome_deb.isdigit():
+        desistir('o Alterdata não mostrou o nome da conta ' + deb_novo)
+    if NOME_TEM and norm(NOME_TEM) not in norm(nome_deb):
+        desistir('a conta ' + deb_novo + ' é "' + nome_deb + '", sem "' + NOME_TEM + '" no nome')
+    # o histórico padrão e a referência no lugar do "?"
+    texto = ''
+    if hist_texto:
+        # o histórico escrito, sem histórico padrão (03/12/2026, o Vitor: "deixa o histórico vazio e só cola ... fica melhor do que
+        # você colocar o 10, porque é meio bugado do Alterdata")
+        passo('histórico: "' + hist_texto + '"')
+        limpar_e_digitar(caixa_em(f, 28, 410), '', 'histórico padrão (vazio)')
+        time.sleep(.6)
+        for m in mensagens():
+            t = texto_da_mensagem(m)
+            responder_nao(m)
+            desistir('o Contábil avisou ao limpar o histórico padrão: ' + t)
+        memo = caixa_em(f, 286, 402, 'TcxCustomInnerMemo')
+        if not memo:
+            desistir('não achei o texto do histórico')
+        clicar(memo, 'texto do histórico')
+        keyboard.send_keys('^a{DEL}', pause=0.03)
+        keyboard.send_keys(_teclas(hist_texto), pause=0.015, with_spaces=True)
+        time.sleep(.8)
+        texto = valor(caixa_em(f, 286, 402, 'TcxCustomInnerMemo') or memo)
+        if ' '.join(texto.split()) != ' '.join(hist_texto.split()):
+            desistir('o histórico não ficou como pedi ("' + texto[:120] + '")')
+        if sem_milhar(valor(caixa_em(f, 668, 98) or f)) != vl:
+            desistir('o que se digitou mexeu no Valor (ficou ' + valor(caixa_em(f, 668, 98) or f) + ')')
+    elif cod_hist:
+        passo('histórico ' + cod_hist + (' com a referência ' + ref if ref else ''))
+        # o texto de antes sai primeiro (03/12/2026: com ele, o Alterdata enchia o "?" com um pedaço do texto do extrato)
+        memo0 = caixa_em(f, 286, 402, 'TcxCustomInnerMemo')
+        if memo0:
+            clicar(memo0, 'texto do histórico (limpar)')
+            keyboard.send_keys('^a{DEL}', pause=0.03)
+            time.sleep(.4)
+        limpar_e_digitar(caixa_em(f, 28, 410), cod_hist, 'histórico')
+        time.sleep(1.2)
+        for m in mensagens():
+            t = texto_da_mensagem(m)
+            responder_nao(m)
+            desistir('o Contábil não aceitou o histórico ' + cod_hist + ': ' + t)
+        memo = caixa_em(f, 286, 402, 'TcxCustomInnerMemo')
+        texto = valor(memo) if memo else ''
+        diag('o histórico ' + cod_hist + ' na tela: "' + texto[:150] + '"')
+        if not texto.strip():
+            desistir('o histórico ' + cod_hist + ' não trouxe texto')
+        if ref:
+            novo = texto.replace('?', ref, 1) if '?' in texto else (texto.rstrip() + ' ' + ref)
+            clicar(memo, 'texto do histórico')
+            keyboard.send_keys('^a{DEL}', pause=0.02)
+            keyboard.send_keys(_teclas(novo), pause=0.015, with_spaces=True)
+            time.sleep(.8)
+            texto = valor(caixa_em(f, 286, 402, 'TcxCustomInnerMemo') or memo)
+            if ref not in texto:
+                desistir('a referência ' + ref + ' não ficou no histórico ("' + texto[:120] + '")')
+    lido = _lido(f)
+    diag('na tela: ' + json.dumps(lido, ensure_ascii=False) + ', histórico "' + texto[:120] + '"')
+    # o banco (a credora) e o valor não mudaram; a devedora é a nova
+    if (lido['valor'], lido['debito'], lido['credito']) != (vl, deb_novo, CONTA):
+        desistir('a tela não ficou como pedi (' + json.dumps(lido, ensure_ascii=False) + ')')
+    gravar_agora(f, desistir)
+    atualizar_consulta(h)
+    passo('gravado: D ' + deb_novo + ' ' + nome_deb + ' / C ' + CONTA + ' ' + vl)
+    fim(ok=True, consultado=True, alterado=True, nomeConta=nome_deb)
+
+
 def editar_lancamento(h):
     """Troca a conta credora do lançamento (03/12/2026, o Vitor: "clica 2 vezes dentro do lançamento e altera a conta credora para
     rescisões a pagar"). Duplo clique na primeira linha da consulta; só mexe se a tela mostrar o valor, o débito (a conta consultada) e
     o crédito antigo pedidos; troca o crédito, confere o nome da conta nova (a trava do nome) e grava. Qualquer coisa fora disso:
     fecha sem gravar."""
-    valor_pedido, cred_novo, cred_antes = LANC.get('valor', ''), LANC.get('credito', ''), LANC.get('creditoAntes', '')
+    valor_pedido, cred_novo, cred_antes = sem_milhar(LANC.get('valor', '')), LANC.get('credito', ''), LANC.get('creditoAntes', '')
     f = abrir_linha_que_bate(h, lambda f: (lambda v: (v['valor'], v['debito'], v['credito']) == (valor_pedido, CONTA, cred_antes))(_lido(f)), 'o lançamento de ' + valor_pedido)
     if not f:
         falhar('não achei na consulta o lançamento de ' + valor_pedido + ' (D ' + CONTA + ' / C ' + cred_antes + ')')
@@ -1305,7 +1467,7 @@ def editar_lancamento(h):
     def caixas():
         return [e for e in itens(f) if classe(e) == 'TcxCustomInnerTextEdit']
     cx = caixas()
-    if not any(valor(e) == valor_pedido for e in cx):
+    if not any(sem_milhar(valor(e)) == valor_pedido for e in cx):
         desistir('a primeira linha não é o lançamento de ' + valor_pedido + ' (valores na tela: ' + ', '.join(valor(e) for e in cx if ',' in valor(e)) + ')')
     deb = next((e for e in cx if valor(e) == CONTA), None)
     if not deb:
@@ -1331,7 +1493,7 @@ def editar_lancamento(h):
         desistir('o Alterdata não mostrou o nome da conta ' + cred_novo)
     if NOME_TEM and norm(NOME_TEM) not in norm(nome_conta):
         desistir('a conta ' + cred_novo + ' é "' + nome_conta + '", sem "' + NOME_TEM + '" no nome')
-    if not any(valor(e) == valor_pedido for e in cx) or not any(valor(e) == CONTA for e in cx):
+    if not any(sem_milhar(valor(e)) == valor_pedido for e in cx) or not any(valor(e) == CONTA for e in cx):
         desistir('o valor ou o débito mudou na tela')
     g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
     if not g:
@@ -1473,12 +1635,10 @@ try:
     principal = principal_do_contabil()
     if not principal:
         fim(ok=False, erro='o Alterdata Contábil não está aberto')
+    JANELA['h'] = principal
     tirar_outros_da_frente(principal)
     win32gui.ShowWindow(principal, win32con.SW_MAXIMIZE)
-    try:
-        win32gui.SetForegroundWindow(principal)
-    except Exception:
-        pass
+    proc.trazer_para_frente(principal)
     time.sleep(.6)
     if LANC.get('acao') == 'inserir':
         retomar_insert()
@@ -1492,6 +1652,14 @@ try:
         time.sleep(.4)
     for m in mensagens():
         responder_nao(m)
+    # um lançamento ficou aberto (a janela de alteração, por cima da consulta): nada de mexer na consulta por trás (o que se
+    # digitasse iria para dentro do lançamento); o trocar a devedora continua dele (03/12/2026)
+    aberto = next((x for x in topo_do_fiscal() if win32gui.IsWindowVisible(x) and win32gui.GetClassName(x).startswith('TfrmEdicaoLanc')), None)
+    if aberto and LANC.get('acao') == 'editarDebito':
+        FORM['h'] = consulta_aberta(principal)
+        editar_debito(FORM['h'])
+    if aberto:
+        falhar('há um lançamento aberto no Contábil (' + (win32gui.GetWindowText(aberto) or '')[:60] + '): feche ou grave antes; não mexi')
     form = abrir_a_consulta(principal)
     limpar_pesquisa(form)   # sempre zerada antes de consultar: a pesquisa velha filtra a consulta nova
     preencher(form)
@@ -1509,6 +1677,8 @@ try:
         editar_valor(form)
     if LANC.get('acao') == 'conciliar':
         conciliar(form)
+    if LANC.get('acao') == 'editarDebito':
+        editar_debito(form)
     if CONTRAPARTIDA:
         nome_conta = alterar_contrapartida(form)
         passo('contrapartida trocada para ' + CONTRAPARTIDA + ': a tela fica aberta')

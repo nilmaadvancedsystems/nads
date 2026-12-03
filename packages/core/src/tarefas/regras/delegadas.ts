@@ -718,6 +718,17 @@ export function acoesDaTarefa(t: Pick<TarefaDelegada, 'status' | 'tipo' | 'anexo
   return podeConfirmarDocumentos(t) ? acoes.map(a => (a.id === 'concluir' ? { ...a, rotulo: 'Anexei tudo, concluir' } : a)) : acoes;
 }
 
+/**
+ * O Pausar e o Retomar de quem delegou (Vitor, 03/12/2026: "poder pausar as tarefas que eu deleguei"): os mesmos botões de
+ * quem faz, só os dois, na em andamento e na pausada; a gravação é a de sempre (o status e o "Pausou a tarefa" no histórico),
+ * então o cronômetro para e volta igual. Quem delegou é conferido pelo uid; a delegada para si mesma já tem os botões de quem
+ * faz; a de documentos tem o fluxo dela; na pausa do intervalo (o banco segue Em andamento) não tem o que pausar.
+ */
+export function pausaDeQuemDelegou(t: Pick<TarefaDelegada, 'status' | 'tipo' | 'criadaPor' | 'responsavel'>, uid: string, agora: Date | string): AcaoDaTarefa | null {
+  if (!uid || t.criadaPor.uid !== uid || t.responsavel.uid === uid || pedeDocumentos(t)) return null;
+  return acoesNoHorario(t, agora).find(a => a.id === 'pausar' || a.id === 'retomar') || null;
+}
+
 /** Quem recebeu abriu agora e ainda não estava marcada: gravar o visualizadaEm (quem delegou para si mesmo não conta). */
 export const marcaVisualizada = (t: Pick<TarefaDelegada, 'responsavel' | 'criadaPor' | 'visualizadaEm'>, uid: string): boolean =>
   !!uid && t.responsavel.uid === uid && t.criadaPor.uid !== uid && !t.visualizadaEm;

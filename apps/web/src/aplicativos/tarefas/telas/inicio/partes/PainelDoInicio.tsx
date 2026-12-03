@@ -200,7 +200,12 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
               {cobrarLigado && t.cobranca === 'cobrar' && <BotaoIcone pequeno className="ini-sino-cobrar" icone="sino" titulo={'Cobrar uma atualização de ' + t.responsavel.nome} onClick={() => { void t.cobrar(); }} />}
               {cobrarLigado && t.cobranca === 'esperando' && <span className="ini-sino" title="Você cobrou uma atualização: esperando a resposta"><Icone nome="sino" /></span>}
               <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 2 }}>
-                <SeloDoStatus rotulo={t.status.rotulo} tom={t.status.tom} />
+                <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  <SeloDoStatus rotulo={t.status.rotulo} tom={t.status.tom} />
+                  {/* o Pausar / Retomar de quem delegou, ao lado da pílula (03/12/2026) */}
+                  {t.pausa && <BotaoIcone pequeno icone={t.pausa.id === 'pausar' ? 'pause' : 'play'} titulo={(t.pausa.id === 'pausar' ? 'Pausar' : 'Retomar') + ' a tarefa de ' + t.responsavel.nome}
+                    onClick={() => { void t.pausa!.fazer(); }} />}
+                </span>
                 {t.minutos && <Cronometro minutos={t.minutos} andando={t.andando} />}
               </span>
             </div>
