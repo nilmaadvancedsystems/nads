@@ -1146,6 +1146,83 @@ def retomar_insert():
     fim(ok=True, consultado=True, inserido=True, lote=(win32gui.GetWindowText(f) or '')[:80] if win32gui.IsWindow(f) else '')
 
 
+def lote_existente(sel, radio, lote):
+    """Pesquisa o lote antes de criar (03/12/2026, o Vitor: "tem que avisar ele para pesquisar primeiro antes de sair criando"; cada
+    Novo fazia outro "LANCAMENTOS DO NADS"). Abrir, a lupa (a "Pesquisa de Seleção de lote"), a descrição na pesquisa, Enter, e com
+    algum registro encontrado, o Selecionar; confere que o código do lote veio para a caixa do Abrir. True = o lote existente está
+    escolhido; False = não achou (a pesquisa fica fechada e o caminho segue para o Novo)."""
+    try:
+        proc.trazer_para_frente(sel)
+    except Exception:
+        pass
+    r = radio['abrir']
+    mouse.click(coords=(caixa(r)[0] + 30, (caixa(r)[1] + caixa(r)[3]) // 2))
+    time.sleep(.6)
+    its = itens(sel)
+    caixas = sorted([e for e in its if classe(e) == 'TcxCustomInnerTextEdit'], key=lambda e: (caixa(e)[1], caixa(e)[0]))
+    if len(caixas) < 2:
+        return False
+    cod = min([e for e in caixas if caixa(e)[1] > caixa(caixas[0])[1] + 20], key=lambda e: caixa(e)[0])
+    l, t, r_, b = caixa(cod)
+    cands = [e for e in its if tipo(e) == 'Button' and not nome(e) and caixa(e)[0] >= r_ - 10 and abs((caixa(e)[1] + caixa(e)[3]) // 2 - (t + b) // 2) < 20]
+    if not cands:
+        diag('não achei a lupa do lote: sigo para o Novo')
+        return False
+    lupa = min(cands, key=lambda e: caixa(e)[0])
+    passo('pesquisando o lote "' + lote + '"')
+    antes = set(topo_do_fiscal())
+    clique('lupa do lote')
+    mouse.click(coords=meio(lupa))
+    pq = esperar(lambda: next((x for x in topo_do_fiscal() if x not in antes and win32gui.IsWindowVisible(x) and win32gui.GetClassName(x) == 'TPesquisaGeralView'), None), 10, .3)
+    if not pq:
+        diag('a lupa do lote não abriu a pesquisa: sigo para o Novo')
+        return False
+    time.sleep(1)
+
+    def fechar_pesquisa():
+        if win32gui.IsWindow(pq) and win32gui.IsWindowVisible(pq):
+            fechar_sem_gravar(pq)
+
+    def encontrados():
+        for e in itens(pq):
+            m = re.search(r'(\d+)\s+registros?\s+encontrad', nome(e) or '', re.I)
+            if m:
+                return int(m.group(1))
+        return None
+    cx = caixa_em(pq, 702, 88)
+    if not cx:
+        fechar_pesquisa()
+        diag('não achei a caixa da pesquisa do lote: sigo para o Novo')
+        return False
+    clicar(cx, 'pesquisa do lote')
+    keyboard.send_keys('{END}+{HOME}{DEL}{END}{BACKSPACE 60}', pause=0.01)
+    keyboard.send_keys(_teclas(lote), pause=0.03, with_spaces=True)
+    keyboard.send_keys('{ENTER}', pause=0.05)
+    time.sleep(2)
+    n = encontrados()
+    diag('a pesquisa do lote "' + lote + '": ' + str(n) + ' encontrado(s)')
+    if not n:
+        fechar_pesquisa()
+        passo('o lote "' + lote + '" ainda não existe')
+        return False
+    bt = next((e for e in itens(pq) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'selecionar'), None)
+    if not bt:
+        fechar_pesquisa()
+        falhar('não achei o Selecionar da pesquisa do lote')
+    clique('Selecionar (pesquisa do lote)')
+    mouse.click(coords=meio(bt))
+    esperar(lambda: not (win32gui.IsWindow(pq) and win32gui.IsWindowVisible(pq)), 8, .3)
+    time.sleep(.6)
+    caixas = sorted([e for e in itens(sel) if classe(e) == 'TcxCustomInnerTextEdit'], key=lambda e: (caixa(e)[1], caixa(e)[0]))
+    cod = min([e for e in caixas if caixa(e)[1] > caixa(caixas[0])[1] + 20], key=lambda e: caixa(e)[0]) if len(caixas) > 1 else None
+    codigo = valor(cod).strip() if cod else ''
+    if not codigo:
+        fechar_pesquisa()
+        falhar('escolhi o lote "' + lote + '" na pesquisa, mas o código não veio para a Seleção de lote')
+    passo('o lote "' + lote + '" já existe: abrir o ' + codigo)
+    return True
+
+
 def inserir_lancamento(h):
     """Um lançamento novo (03/12/2026, o Vitor: "clica em Insert"; o lote separado do NADS "para a gente ter controle do que você
     lançou"): Insert numa linha da consulta, a Seleção de lote (Novo com a descrição, ou Abrir com o código), e na tela do lançamento
@@ -1188,6 +1265,8 @@ def inserir_lancamento(h):
         time.sleep(.5)
         cod = min([e for e in caixas if caixa(e)[1] > caixa(caixas[0])[1] + 20], key=lambda e: caixa(e)[0])
         limpar_e_digitar(cod, lote, 'código do lote')
+    elif lote_existente(sel, radio, lote):
+        pass
     else:
         passo('lote novo: ' + lote)
         try:
