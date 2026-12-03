@@ -1740,6 +1740,17 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
+    // o Balancete e o Razão do Alterdata tirados do backup de madrugada (02/12/2026, robo/alterdata-noturno.js): um
+    // documento por empresa e mês, com as listas em partes. Por ora só o admin lê (a tela é do modo desenvolvedor);
+    // quem grava é só o robô, pelo Admin SDK
+    match /balancetesAlterdata/{id} {
+      allow read: if ehAdmin();
+      allow write: if false;
+      match /partes/{parte} {
+        allow read: if ehAdmin();
+        allow write: if false;
+      }
+    }
     match /pedidosAlterdata/{id} {
       allow read: if ehAdmin() || doSetor('contabil') || podeVerRobos()
         // o Importar no Alterdata (06/11/2026): quem pediu acompanha o próprio pedido (o DP e o fiscal também importam)
