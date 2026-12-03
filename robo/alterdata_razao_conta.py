@@ -770,13 +770,27 @@ def pesquisar(h, texto):
         diag('depois da pesquisa, o Contábil disse: ' + texto_da_mensagem(m))
 
 
+def escala(h):
+    """As medidas foram tiradas na tela de 200% (03/12/2026, 2940x1846); a tela pode mudar (o acesso remoto em 1366x768, 100%):
+    o fator pelo DPI da janela (192 = 200%)."""
+    try:
+        import ctypes
+        d = ctypes.windll.user32.GetDpiForWindow(h)
+        if d:
+            return d / 192.0
+    except Exception:
+        pass
+    return 1.0
+
+
 def linha_da_grade(h, n=1):
     """O meio da linha n da grade (pnlDados), contando do cabeçalho; sem ler a grade (o cxGrid não aparece no UI Automation)."""
     pn = next((e for e in itens(h) if nome(e) == 'pnlDados'), None)
     if not pn:
         falhar('não achei a grade da consulta (pnlDados)')
     l, t, r, b = caixa(pn)
-    return (l + 600, t + 58 + (n - 1) * 34)
+    k = escala(h)
+    return (l + int(600 * k), t + int((58 + (n - 1) * 34) * k))
 
 
 def janela_nova(antes, prazo=15):
@@ -868,10 +882,11 @@ def _teclas(t):
 def caixa_em(f, dx, dy, cls='TcxCustomInnerTextEdit'):
     """A caixa no lugar visto na tela do lançamento (03/12/2026), em relação à janela, com folga."""
     fx0, fy0, _, _ = win32gui.GetWindowRect(f)
+    k = escala(f)
     for e in itens(f):
         if classe(e) == cls:
             l, t, _, _ = caixa(e)
-            if abs(l - fx0 - dx) <= 20 and abs(t - fy0 - dy) <= 20:
+            if abs(l - fx0 - dx * k) <= 20 * k + 2 and abs(t - fy0 - dy * k) <= 20 * k + 2:
                 return e
     return None
 
