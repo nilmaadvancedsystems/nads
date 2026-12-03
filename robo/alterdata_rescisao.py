@@ -530,7 +530,11 @@ def exportar(prev):
         falhar('não achei o OK do Imprimir')
     passo('salvando a planilha')
     clicar_janela(ok, 'OK (salvar a planilha)')
-    pronto = esperar(lambda: os.path.exists(DESTINO) and os.path.getsize(DESTINO) > 0, 90, .7)
+    # imprimir para arquivo refaz o relatório e pergunta o TRCT de novo (02/12/2026): OK em cada pergunta enquanto espera o arquivo
+    def arquivo_pronto():
+        responder_trct()
+        return os.path.exists(DESTINO) and os.path.getsize(DESTINO) > 0
+    pronto = esperar(arquivo_pronto, 180, .7)
     if not pronto:
         falhar('a planilha não apareceu em ' + DESTINO)
     t0 = -1
