@@ -7361,7 +7361,19 @@ tr:hover .icon-btn.ini-sino-cobrar,.ini-linha:hover .icon-btn.ini-sino-cobrar{co
 .tdl-detalhe-rotulo .tdl-check-balancete ~ .tdl-check-novo{margin-left:0;}
 .tdl-detalhe-rotulo .tdl-check-balancete ~ .tdl-check-balancete{margin-left:0;}
 .tdl-detalhe-rotulo .btn-icone-alterdata svg{width:15px;height:15px;}
-.tdl-balancete-topo input.tdl-balancete-mes{flex:none;width:auto;height:28px;min-height:28px;padding:0 6px;font-size:var(--fs-12,12px);}
+.tdl-balancete-periodo{margin-top:8px;}
+.tdl-balancete-meses{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.tdl-balancete-meses .seletor-mes-atual{min-width:0;}
+/* dentro da janela (que já tem o vidro) o desfoque do popover não pega: o fundo sólido, para os meses não ficarem transparentes */
+.tdl-balancete-meses .seletor-mes-pop{left:0;top:auto;bottom:calc(100% + 4px);z-index:40;background:var(--surface-2);-webkit-backdrop-filter:none;backdrop-filter:none;border:1px solid var(--border);}
+.tdl-balancete-periodo{position:relative;z-index:2;}
+.tdl-balancete-obs{display:flex;align-items:center;gap:6px;margin:0 0 6px 26px;}
+.tdl-balancete-lista .tdl-balancete-obs input{flex:1;min-width:0;height:30px;min-height:30px;}
+.tdl-balancete-obs .btn svg{width:14px;height:14px;}
+.tdl-balancete-lista li.no-checklist .tdl-balancete-conta{cursor:default;}
+.tdl-balancete-lista li.no-checklist .tdl-balancete-nome,.tdl-balancete-lista li.no-checklist .tdl-balancete-valor{color:var(--ink-muted);}
+.tdl-balancete-ja{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:var(--fs-11,11px);font-weight:600;color:var(--success-fg, #1a7f37);}
+.tdl-balancete-ja svg{width:12px;height:12px;}
 .field .imp-robo-fiscal{margin-top:8px;}
 .tdl-balancete{margin-top:10px;border:1px solid var(--border);border-radius:10px;padding:10px 10px 8px;display:flex;flex-direction:column;gap:8px;}
 .tdl-balancete-topo{display:flex;align-items:center;gap:8px;min-width:0;}
@@ -7379,7 +7391,6 @@ tr:hover .icon-btn.ini-sino-cobrar,.ini-linha:hover .icon-btn.ini-sino-cobrar{co
 .tdl-balancete-nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .tdl-balancete-valor{flex:none;text-align:right;font-variant-numeric:tabular-nums;}
 .tdl-balancete-valor.credor{color:var(--ink-muted);}
-.tdl-balancete-lista input.tdl-balancete-obs{display:block;width:calc(100% - 26px);margin:0 0 6px 26px;height:30px;min-height:30px;}
 .tdl-balancete-vazio{margin:4px 2px;}
 .tdl-balancete-erro{display:flex;align-items:flex-start;gap:6px;margin:8px 0 0;color:var(--danger-fg, #cf222e);font-size:var(--fs-13,13px);}
 .tdl-balancete-erro svg{width:15px;height:15px;flex:none;margin-top:2px;}
