@@ -790,6 +790,95 @@ def explorar_lancamento(h):
     fim(ok=False, erro='explorei a tela do lançamento (nada gravado)' + ('' if fechou else '; ela ficou aberta'))
 
 
+def editar_lancamento(h):
+    """Troca a conta credora do lançamento (03/12/2026, o Vitor: "clica 2 vezes dentro do lançamento e altera a conta credora para
+    rescisões a pagar"). Duplo clique na primeira linha da consulta; só mexe se a tela mostrar o valor, o débito (a conta consultada) e
+    o crédito antigo pedidos; troca o crédito, confere o nome da conta nova (a trava do nome) e grava. Qualquer coisa fora disso:
+    fecha sem gravar."""
+    valor_pedido, cred_novo, cred_antes = LANC.get('valor', ''), LANC.get('credito', ''), LANC.get('creditoAntes', '')
+    time.sleep(1.5)
+    antes = set(topo_do_fiscal())
+    x, y = linha_da_grade(h, 1)
+    passo('abrindo o lançamento da primeira linha (duplo clique)')
+    clique('primeira linha da grade')
+    mouse.double_click(coords=(x, y))
+    f = janela_nova(antes)
+    if not f:
+        avisos = ' / '.join(texto_da_mensagem(m) for m in mensagens())
+        falhar('o duplo clique na linha não abriu o lançamento' + (': ' + avisos if avisos else ''))
+    time.sleep(1.5)
+
+    def desistir(motivo):
+        contar_tela(f, 'o lançamento quando desisti')
+        fechar_sem_gravar(f)
+        falhar(motivo + ' (fechei sem gravar)')
+    if not win32gui.GetClassName(f).startswith('TfrmEdicaoLanc'):
+        desistir('abriu a janela ' + descrever(f) + ', não a do lançamento')
+
+    def caixas():
+        return [e for e in itens(f) if classe(e) == 'TcxCustomInnerTextEdit']
+    cx = caixas()
+    if not any(valor(e) == valor_pedido for e in cx):
+        desistir('a primeira linha não é o lançamento de ' + valor_pedido + ' (valores na tela: ' + ', '.join(valor(e) for e in cx if ',' in valor(e)) + ')')
+    deb = next((e for e in cx if valor(e) == CONTA), None)
+    if not deb:
+        desistir('o débito do lançamento não é a conta ' + CONTA)
+    cred = next((e for e in cx if valor(e) == cred_antes and caixa(e)[1] > caixa(deb)[1] + 10 and abs(caixa(e)[0] - caixa(deb)[0]) < 15), None)
+    if not cred:
+        desistir('o crédito do lançamento não é a conta ' + cred_antes)
+    passo('lançamento de ' + valor_pedido + ': débito ' + CONTA + ', crédito ' + cred_antes + ' → ' + cred_novo)
+    pos = caixa(cred)
+    limpar_e_digitar(cred, cred_novo, 'conta credora')
+    time.sleep(1.5)
+    for m in mensagens():
+        t = texto_da_mensagem(m)
+        responder_nao(m)
+        desistir('o Contábil não aceitou a conta ' + cred_novo + ': ' + t)
+    cx = caixas()
+    novo = next((e for e in cx if abs(caixa(e)[0] - pos[0]) < 8 and abs(caixa(e)[1] - pos[1]) < 8), None)
+    if not novo or valor(novo) != cred_novo:
+        desistir('a conta credora não ficou ' + cred_novo + ' (ficou "' + (valor(novo) if novo else '?') + '")')
+    nome_conta = next((valor(e) for e in cx if abs(caixa(e)[1] - pos[1]) < 8 and caixa(e)[0] > pos[2] - 5 and valor(e)), '')
+    diag('a conta ' + cred_novo + ' na tela: "' + nome_conta + '"')
+    if not nome_conta or nome_conta.isdigit():
+        desistir('o Alterdata não mostrou o nome da conta ' + cred_novo)
+    if NOME_TEM and norm(NOME_TEM) not in norm(nome_conta):
+        desistir('a conta ' + cred_novo + ' é "' + nome_conta + '", sem "' + NOME_TEM + '" no nome')
+    if not any(valor(e) == valor_pedido for e in cx) or not any(valor(e) == CONTA for e in cx):
+        desistir('o valor ou o débito mudou na tela')
+    g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
+    if not g:
+        desistir('não achei o Gravar do lançamento')
+    passo('gravando (crédito ' + cred_novo + ' ' + nome_conta + ')')
+    clique('Gravar')
+    mouse.click(coords=meio(g))   # o Gravar só aqui, no lançamento pedido (o clicar() barra o Gravar)
+    limite = time.time() + 30
+    while time.time() < limite:
+        time.sleep(.6)
+        for m in mensagens():
+            t = texto_da_mensagem(m)
+            diag('depois do Gravar, o Contábil disse: ' + t)
+            if any(p in norm(t) for p in ('sucesso', 'alterad', 'gravad', 'conclu', 'realizad')):
+                b = botao_win32(m, 'OK', 'Fechar')
+                if b:
+                    x_0, y_0, x_1, y_1 = win32gui.GetWindowRect(b)
+                    mouse.click(coords=((x_0 + x_1) // 2, (y_0 + y_1) // 2))
+                time.sleep(.5)
+            else:
+                falhar('depois do Gravar, o Contábil perguntou/avisou: ' + t + ' (não respondi; a tela ficou como está)')
+        if not win32gui.IsWindow(f) or not win32gui.IsWindowVisible(f):
+            break
+    if win32gui.IsWindow(f) and win32gui.IsWindowVisible(f):
+        contar_tela(f, 'o lançamento depois do Gravar')
+        falhar('o lançamento continua aberto depois do Gravar')
+    a = next((e for e in itens(h) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None)
+    if a:
+        clicar(a, 'Atualizar')
+        time.sleep(1.5)
+    passo('gravado: crédito ' + cred_novo + ' (' + nome_conta + ')')
+    fim(ok=True, consultado=True, alterado=True, nomeConta=nome_conta)
+
+
 def checar_aviso(quando):
     """O aviso do Contábil na frente: sem movimento encerra ("Movimento mm/aaaa não importado"); outro leva OK/Não e segue."""
     for m in mensagens():
@@ -919,6 +1008,8 @@ try:
         pesquisar(form, PESQUISA)
     if LANC.get('acao') == 'explorar':
         explorar_lancamento(form)
+    if LANC.get('acao') == 'editar':
+        editar_lancamento(form)
     if CONTRAPARTIDA:
         nome_conta = alterar_contrapartida(form)
         passo('contrapartida trocada para ' + CONTRAPARTIDA + ': a tela fica aberta')
