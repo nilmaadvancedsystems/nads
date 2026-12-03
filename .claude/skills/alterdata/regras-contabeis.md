@@ -47,6 +47,19 @@ A provisão é D ICMS Antecipação (34013) / C 21614 no último dia do mês, co
 3. Para cada acumulada, faça o "alterar lançamento em lote": `contrapartida` = a do grupo 3, `contrapartidaNome: 'deprecia'`.
 4. Confira o balancete de novo.
 
+## Depreciação do ano que falta (sem a rotina do Alterdata)
+
+Ensinado em 03/12/2026, na 237, que não tinha depreciação em 2026. O Vitor pediu para repetir os lançamentos do ano anterior até dezembro, importar e conferir. Os passos:
+1. **Puxar os razões** das acumuladas (dá para pedir vários anos de uma vez) e ver, por bem, o valor do último mês. Os bens são as parcelas de cada mês.
+2. **Montar a planilha** no padrão de importação (10 colunas, data na coluna D), com:
+   - D despesa de depreciação (na 237, 31401) / C acumulada;
+   - o último dia de cada mês;
+   - o histórico "Pelo valor de depreciação <mm/aaaa>", sem código.
+3. **Importar** pelo pedido `importar`, no lote "IMPORTAÇÃO NADS".
+4. **Conferir:** razões de novo, com cada mês igual ao esperado, e a despesa com o total.
+- **Antes de repetir**, confira se o bem não passa do custo. Bem já todo depreciado (na 237, as máquinas desde 05/2023) não entra.
+- **Conta parada há anos** (na 237, Veículos desde 11/2021): não repita, pergunte ao Vitor.
+
 ## Esperando o cliente
 
 **363, aplicação BB [11001] credora:** só há resgates. Espere os extratos das aplicações; depois o Vitor manda o layout do BB e ensina o lançamento (exportar para planilha e importar no Alterdata).
