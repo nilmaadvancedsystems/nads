@@ -2,7 +2,7 @@
 // visual igual para não destoar do app"): o que era do lcdpr.html do Entregas, puro (sem tela e sem banco). Lê os
 // relatórios do SIEG, classifica pelas regras de NCM, guarda as regras no lcdpr/config e monta a planilha .xls. Desde 11/11/2026, mês a mês (os lançamentos guardados, com a conta de pagamento) e puxando do SIEG.
 export * from './tipos';
-export { EMPRESAS_COM_LCDPR, temLcdpr } from './empresas';
+export { EMPRESAS_COM_LCDPR, QUEM_VE_O_MODULO_LCDPR, temLcdpr, veOModuloLcdpr } from './empresas';
 export { MODELOS, configPadrao, itemEmBranco } from './padrao';
 export {
   HISTORICO_SEM_REGRA, aplicarCategoria, aplicarModelo, aplicarRegraNosPendentes, categoriaDaConta, classificarCte, classificarNota, cpfCnpjFormatado,

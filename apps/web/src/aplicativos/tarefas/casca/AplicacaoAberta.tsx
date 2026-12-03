@@ -27,6 +27,7 @@ const Inicio = pedaco(() => import('../telas/inicio/Inicio'), 'Inicio');
 const Administrativo = pedaco(() => import('../telas/administrativo/Administrativo'), 'Administrativo');
 const Insights = pedaco(() => import('../telas/insights/Insights'), 'Insights');
 const Lancatudo = pedaco(() => import('../telas/lancatudo/Lancatudo'), 'Lancatudo');
+const ModuloLcdpr = pedaco(() => import('../telas/empresa/lcdpr/ModuloLcdpr'), 'ModuloLcdpr');
 const ModuloAlterdata = pedaco(() => import('../telas/contabil/alterdata/ModuloAlterdata'), 'ModuloAlterdata');
 const ShadersCi = pedaco(() => import('../telas/shadersci/ShadersCi'), 'ShadersCi');
 const ControleDoContabil = pedaco(() => import('../telas/contabil/controle/ControleDoContabil'), 'ControleDoContabil');
@@ -110,6 +111,8 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     case 'lancatudo': return <Lancatudo pagina={pagina} />;
     // o Alterdata (02/12/2026, só no modo desenvolvedor): o balancete e o razão lidos do backup
     case 'alterdata': return <ModuloAlterdata />;
+    // o LCDPR (03/12/2026, só o Gustavo.S): as telas da etapa LCDPR fora da rotina
+    case 'lcdpr': return <ModuloLcdpr pagina={pagina} />;
     // o ShadersCI (23/11/2026): os lançamentos para o SCI
     case 'shadersci': return <ShadersCi />;
     // o Controle contábil (23/11/2026): o mês feito de cada empresa no ano
