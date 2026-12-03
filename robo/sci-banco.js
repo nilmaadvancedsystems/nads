@@ -139,6 +139,16 @@ function sqlEmpresaPorCodigo(bdcodemp) {
  */
 function sqlBalancete(bdcodemp, competencia) {
   const [ini, fim] = diasDoMes(competencia);
+  return sqlBalancetePeriodo(bdcodemp, ini, fim);
+}
+
+/**
+ * O balancete de um PERÍODO qualquer (de..ate, AAAA-MM-DD), para conferir com o balancete oficial do SCI, que é por período
+ * (ex.: "01/02/2026 A 31/10/2026"). Saldo anterior = tudo antes de `de`; débito/crédito = dentro do período; saldo atual =
+ * tudo até `ate`. Só contas analíticas COM movimento viram linha (as sintéticas o conferidor/tela somam pela hierarquia).
+ */
+function sqlBalancetePeriodo(bdcodemp, de, ate) {
+  const ini = String(de), fim = String(ate);
   const n = Number(bdcodemp) || 0;
   return CAB +
     "WITH mov AS (\n" +
@@ -372,6 +382,6 @@ module.exports = {
   iniciarSciBanco, disponivel,
   // puros, para o teste
   diasDoMes, numero, celulas, emPedacos, argsDoIsql,
-  sqlEmpresaPorCnpj, sqlEmpresaPorCodigo, sqlBalancete, sqlRazao,
+  sqlEmpresaPorCnpj, sqlEmpresaPorCodigo, sqlBalancete, sqlBalancetePeriodo, sqlRazao,
   parseEmpresa, parseBalancete, parseRazao, SENT,
 };

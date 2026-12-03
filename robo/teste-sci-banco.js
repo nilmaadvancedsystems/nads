@@ -73,6 +73,11 @@ certo('o balancete filtra a empresa', sqlBal.includes('m.BDCODEMP=66'));
 certo('o balancete lê os lançamentos e o plano', sqlBal.includes('VSUC_EMPRESAS_TLAN') && sqlBal.includes('PLANOS_TPLA'));
 certo('o balancete não escreve no banco', !/\b(INSERT|UPDATE|DELETE|DROP|CREATE|ALTER)\b/i.test(sqlBal));
 
+const sqlBalPer = s.sqlBalancetePeriodo(66, '2026-02-01', '2026-10-31');
+certo('o balancete de período usa o de..até dados', sqlBalPer.includes("DATE '2026-02-01'") && sqlBalPer.includes("DATE '2026-10-31'"));
+certo('o balancete de período filtra a empresa', sqlBalPer.includes('m.BDCODEMP=66'));
+certo('o balancete mensal é o período do mês', s.sqlBalancete(66, '2026-08') === s.sqlBalancetePeriodo(66, '2026-08-01', '2026-08-31'));
+
 const sqlRaz = s.sqlRazao(66, '2026-08');
 certo('o razão filtra a empresa e o período', sqlRaz.includes('t.BDCODEMP=66') && sqlRaz.includes("DATE '2026-08-01'"));
 certo('o razão NÃO traz BDCOMPL (LGPD)', !/BDCOMPL/i.test(sqlRaz));
