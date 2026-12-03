@@ -466,10 +466,19 @@ def avancar_e_visualizar(h):
     # o Visualizar: até 90 s com o DP lento (03/12/2026: em 10 s não apareceu); um aviso do DP no meio para e diz qual
     v = None
     limite = time.time() + 90
+    cliques, ultimo = 1, time.time()
     while time.time() < limite:
         v = filho(h, 'TcxButton', 'Visualizar')
         if v:
             break
+        # o Avançar que não passou: clica de novo (03/12/2026, o Vitor: "clica em avançar novamente"), até 3 vezes
+        if time.time() - ultimo > 8 and cliques < 3:
+            b2 = filho(h, 'TcxButton', 'Avançar') or filho(h, 'TcxButton', '&Avançar')
+            if b2 and dp_respondendo(h, 5):
+                cliques += 1
+                passo('Avançar de novo (' + str(cliques) + 'ª vez)')
+                clicar_janela(b2, 'Avançar')
+                ultimo = time.time()
         for m in [x for x in topo() if classe(x) in ('TMessageForm', '#32770') and x != h and proc.pid_da_janela(x) == pid_dp]:
             falhar('depois do Avançar, o DP avisou: ' + ' '.join(texto(c) for c in filhos(m) if texto(c))[:300])
         if not dp_respondendo(h):
