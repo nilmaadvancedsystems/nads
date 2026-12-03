@@ -947,7 +947,9 @@ def _teclas(t):
 def caixa_em(f, dx, dy, cls='TcxCustomInnerTextEdit'):
     """A caixa no lugar visto na tela do lançamento (03/12/2026), em relação à janela, com folga."""
     fx0, fy0, _, _ = win32gui.GetWindowRect(f)
-    k = escala(f)
+    # a escala da consulta (a principal do Contábil), não a da janela do lançamento: a do lançamento importado devolve outro DPI
+    # e as caixas eram procuradas na metade da distância (03/12/2026: tudo vinha vazio)
+    k = escala(FORM['h'] if FORM.get('h') and win32gui.IsWindow(FORM['h']) else (JANELA['h'] or f))
     for e in itens(f):
         if classe(e) == cls:
             l, t, _, _ = caixa(e)
