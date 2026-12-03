@@ -831,6 +831,16 @@ def pesquisar(h, texto):
 def escala(h):
     """As medidas foram tiradas na tela de 200% (03/12/2026, 2940x1846); a tela pode mudar (o acesso remoto em 1366x768, 100%):
     o fator pelo DPI da janela (192 = 200%)."""
+    # o DPI do monitor (03/12/2026: o Contábil não é "DPI aware" e o GetDpiForWindow dele responde 96 mesmo na tela de 200%;
+    # as caixas eram procuradas na metade da distância). Sem o do monitor, o da janela.
+    try:
+        import ctypes
+        mon = ctypes.windll.user32.MonitorFromWindow(h, 2)   # MONITOR_DEFAULTTONEAREST
+        dx, dy = ctypes.c_uint(), ctypes.c_uint()
+        if mon and ctypes.windll.shcore.GetDpiForMonitor(mon, 0, ctypes.byref(dx), ctypes.byref(dy)) == 0 and dx.value:
+            return dx.value / 192.0
+    except Exception:
+        pass
     try:
         import ctypes
         d = ctypes.windll.user32.GetDpiForWindow(h)
