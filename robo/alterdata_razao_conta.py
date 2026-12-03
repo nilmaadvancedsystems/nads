@@ -1297,6 +1297,27 @@ def editar_valor(h):
     fim(ok=True, consultado=True, alterado=True, nomeConta=nome_cred)
 
 
+def gravar_agora(f, desistir):
+    """O Gravar achado na hora do clique (03/12/2026: a faixa de dicas F12/F9 aparece e empurra o botão para baixo; o clique caía
+    fora). Não fechou e não veio aviso em 6 s: acha de novo e clica outra vez (uma vez só)."""
+    for vez in range(2):
+        time.sleep(.8)
+        g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
+        if not g:
+            desistir('não achei o Gravar do lançamento')
+        passo('gravando' + (' (de novo)' if vez else ''))
+        clique('Gravar')
+        mouse.click(coords=meio(g))   # o Gravar só aqui, no lançamento pedido (o clicar() barra o Gravar)
+        limite = time.time() + 6
+        while time.time() < limite:
+            time.sleep(.5)
+            if mensagens() or not win32gui.IsWindow(f) or not win32gui.IsWindowVisible(f):
+                break
+        if mensagens() or not win32gui.IsWindow(f) or not win32gui.IsWindowVisible(f):
+            break
+    esperar_gravar(f)
+
+
 def editar_debito(h):
     """Troca a conta DEVEDORA de um lançamento do banco (03/12/2026, o Vitor, o DAS pago pelo BB que entrou como D Caixa: "entrar
     dentro do lançamento, clicando 2 vezes em cima do valor ... trocar lá para a conta débito, Simples Nacional a pagar ... o banco,
@@ -1306,8 +1327,17 @@ def editar_debito(h):
     vl, deb_antes, deb_novo = sem_milhar(LANC.get('valor', '')), LANC.get('debitoAntes', ''), LANC.get('debito', '')
     cod_hist, ref = LANC.get('historicoCodigo', ''), LANC.get('referencia', '')
     data_pedida = LANC.get('data', '')
-    f = abrir_linha_que_bate(h, lambda f: (lambda v: (v['valor'], v['debito'], v['credito']) == (vl, deb_antes, CONTA) and (not data_pedida or v['data'] == data_pedida))(_lido(f)),
-                             'o lançamento de ' + vl + ' (D ' + deb_antes + ' / C ' + CONTA + ')')
+
+    def e_o_pedido(fx, debitos):
+        v = _lido(fx)
+        return v['valor'] == vl and v['credito'] == CONTA and v['debito'] in debitos and (not data_pedida or v['data'] == data_pedida)
+    # a janela do lançamento que ficou aberta de uma vez anterior (03/12/2026: parou no Gravar): continua dali
+    f = next((x for x in topo_do_fiscal() if win32gui.IsWindowVisible(x) and win32gui.GetClassName(x).startswith('TfrmEdicaoLanc')
+              and 'altera' in norm(win32gui.GetWindowText(x) or '') and e_o_pedido(x, (deb_antes, deb_novo))), None)
+    if f:
+        passo('o lançamento já estava aberto na tela: continuo dali')
+    else:
+        f = abrir_linha_que_bate(h, lambda fx: e_o_pedido(fx, (deb_antes,)), 'o lançamento de ' + vl + ' (D ' + deb_antes + ' / C ' + CONTA + ')')
     if not f:
         falhar('não achei na consulta o lançamento de ' + vl + ' (D ' + deb_antes + ' / C ' + CONTA + ')')
 
@@ -1356,6 +1386,12 @@ def editar_debito(h):
     # o histórico padrão e a referência no lugar do "?"
     if cod_hist:
         passo('histórico ' + cod_hist + (' com a referência ' + ref if ref else ''))
+        # o texto de antes sai primeiro (03/12/2026: com ele, o Alterdata enchia o "?" com um pedaço do texto do extrato)
+        memo0 = caixa_em(f, 286, 402, 'TcxCustomInnerMemo')
+        if memo0:
+            clicar(memo0, 'texto do histórico (limpar)')
+            keyboard.send_keys('^a{DEL}', pause=0.03)
+            time.sleep(.4)
         limpar_e_digitar(caixa_em(f, 28, 410), cod_hist, 'histórico')
         time.sleep(1.2)
         for m in mensagens():
@@ -1381,13 +1417,7 @@ def editar_debito(h):
     # o banco (a credora) e o valor não mudaram; a devedora é a nova
     if (lido['valor'], lido['debito'], lido['credito']) != (vl, deb_novo, CONTA):
         desistir('a tela não ficou como pedi (' + json.dumps(lido, ensure_ascii=False) + ')')
-    g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
-    if not g:
-        desistir('não achei o Gravar do lançamento')
-    passo('gravando')
-    clique('Gravar')
-    mouse.click(coords=meio(g))   # o Gravar só aqui, no lançamento pedido (o clicar() barra o Gravar)
-    esperar_gravar(f)
+    gravar_agora(f, desistir)
     atualizar_consulta(h)
     passo('gravado: D ' + deb_novo + ' ' + nome_deb + ' / C ' + CONTA + ' ' + vl)
     fim(ok=True, consultado=True, alterado=True, nomeConta=nome_deb)
