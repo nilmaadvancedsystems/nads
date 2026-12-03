@@ -115,6 +115,26 @@ export function gravarXls(razao, saida) {
   XLSX.writeFile(wb, saida, { bookType: saida.endsWith('.xlsx') ? 'xlsx' : 'biff8' });
 }
 
+// O padrão de importação do Alterdata (Importação Personalizada - Excel), o mesmo do Creditor e do INSS
+// (packages/core/src/extratudo/creditor/arquivos/gerar.ts): .xls sem cabeçalho, 4 linhas em branco e 10 colunas:
+// (vazia) · Débito · Crédito · Data (coluna D) · Valor · Cód. histórico · Complemento · (vazia) · (vazia) · Nota.
+// Do lado da Salários a pagar: valor positivo (verba) é D contrapartida / C 21301; negativo (INSS, pagamento) é D 21301 / C contrapartida.
+export function gravarImportacao(razao, saida, salarios = '21301') {
+  const aoa = [];
+  for (let b = 0; b < 4; b++) aoa.push(['', '', '', '', '', '', '', '', '', '']);
+  const serial = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000 + 25569;
+  for (const l of razao.linhas) {
+    const [debito, credito] = l.valor > 0 ? [l.conta.codigo, salarios] : [salarios, l.conta.codigo];
+    aoa.push(['', Number(debito), Number(credito), serial(l.data), Math.round(Math.abs(l.valor) * 100) / 100, Number(l.historico), l.texto, '', '', '']);
+  }
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  for (let r = 4; r < aoa.length; r++) { ws[XLSX.utils.encode_cell({ r, c: 3 })].z = 'dd/mm/yyyy'; ws[XLSX.utils.encode_cell({ r, c: 4 })].z = '#,##0.00'; }
+  ws['!cols'] = [{ wch: 6 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 10 }, { wch: 60 }, { wch: 6 }, { wch: 6 }, { wch: 12 }];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Importacao');
+  XLSX.writeFile(wb, saida, { bookType: 'biff8' });
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   // Vários PDFs (um por mês) saem juntos numa planilha só, em ordem de data.
   const args = process.argv.slice(2);
@@ -130,7 +150,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const nome = comps.length > 1 ? `${comps[0].replace('/', '-')} a ${comps[comps.length - 1].replace('/', '-')}` : comps[0].replace('/', '-');
   const saida = opt('--saida') || path.join(path.dirname(pdfs[0]), `RAZAO DISSIDIO ${codigos[0]} ${nome}.xls`);
   gravarXls({ linhas }, saida);
+  // Junto do razão, a planilha de importação do Alterdata (o padrão de 10 colunas, a data na coluna D).
+  const importacao = saida.replace(/RAZAO DISSIDIO/, 'IMPORTACAO DISSIDIO').replace(/(\.xlsx?)?$/, m => (saida.includes('RAZAO DISSIDIO') ? m : ' importacao' + m) || '.xls');
+  gravarImportacao({ linhas }, importacao);
   const soma = linhas.reduce((t, l) => t + centavos(l.valor), 0) / 100;
   console.log(JSON.stringify({ empresa: `${codigos[0]} ${meses[0].folha.empresa}`, competencias: comps, linhas: linhas.length, soma: br(soma),
-    conferencia: meses.flatMap(m => m.razao.conferencia.map(c => ({ competencia: m.razao.competencia, ...c }))), pendencias: meses.flatMap(m => m.razao.pendencias), saida }, null, 1));
+    conferencia: meses.flatMap(m => m.razao.conferencia.map(c => ({ competencia: m.razao.competencia, ...c }))), pendencias: meses.flatMap(m => m.razao.pendencias), saida, importacao }, null, 1));
 }
