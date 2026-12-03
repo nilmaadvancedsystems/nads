@@ -36,7 +36,7 @@ describe('o Baixar do balancete e do razão guardados', () => {
 
   it('o razão .csv de todas as contas entra no leitor do robô e o saldo fecha com o balancete', () => {
     const lido = doRobo.lerRazao(Buffer.from(emLatin1(textoDoRazao(dados))));
-    expect(lido.contas.map(c => c.conta).sort()).toEqual(['10101', '10503', '40001']);
+    expect(lido.contas.map(c => c.conta).sort()).toEqual(['10101', '10503', '11201', '21201', '31101', '40001', '41101', '41201']);
     for (const c of lido.contas) expect(c.anterior + c.debito - c.credito).toBeCloseTo(c.saldo, 2);
     expect(lido.contas.find(c => c.conta === '10101')).toMatchObject({ nome: 'Caixa Geral', completo: '11101001', anterior: 1000, debito: 500, credito: 300, saldo: 1200 });
     expect(lido.lancamentos[0]).toMatchObject({ historico: '' });
@@ -71,8 +71,8 @@ describe('o período de vários meses', () => {
   it('junta: anterior do primeiro, movimento somado, atual do último e os lançamentos dos dois', () => {
     const j = juntarMeses([dados, outubro]);
     expect(j.contas.find(c => c.reduzida === 10101)).toMatchObject({ saldoAnterior: -1000, debito: -1000, credito: 600, saldoAtual: -1400 });
-    expect(j.lancamentos).toHaveLength(6);
-    expect(new Set(j.lancamentos.map(l => l.chave)).size).toBe(6);
+    expect(j.lancamentos).toHaveLength(16);
+    expect(new Set(j.lancamentos.map(l => l.chave)).size).toBe(16);
     expect(j).toMatchObject({ desde: '2026-09', competencia: '2026-10', geradoEm: dados.geradoEm });
     expect(j.alertaDados).toBeUndefined();
     expect(nomeDoBalancete(j)).toBe('Balancete 292 2026-09 a 2026-10.xlsx');
