@@ -569,7 +569,9 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // a contrapartida em bloco (02/12/2026, o "Alterar contas em lote" do Vitor): consulta e troca a contrapartida de todas as linhas;
     // como o "só consultar", sem planilha e com a tela aberta no fim
     const contrapartida = razaoConta && typeof p.contrapartida === 'string' && /^[0-9]{1,10}$/.test(p.contrapartida) ? p.contrapartida : '';
-    const soConsultar = razaoConta && (p.soConsultar === true || !!contrapartida);
+    // o lançamento (03/12/2026, a correção da rescisão): por enquanto só "explorar" (abre o da primeira linha, descreve e fecha sem gravar)
+    const lancamento = razaoConta && p.lancamento && typeof p.lancamento === 'object' && ['explorar'].includes(p.lancamento.acao) ? { acao: p.lancamento.acao } : null;
+    const soConsultar = razaoConta && (p.soConsultar === true || !!contrapartida || !!lancamento);
     // a pesquisa na Localização avançada (02/12/2026, a rescisão: o nome do funcionário)
     const pesquisa = razaoConta && typeof p.pesquisa === 'string' && /^[A-Za-zÀ-ú0-9 .'-]{1,60}$/.test(p.pesquisa) ? p.pesquisa : '';
     const nomeTem = contrapartida && typeof p.contrapartidaNome === 'string' && /^[A-Za-zÀ-ú ]{1,40}$/.test(p.contrapartidaNome) ? p.contrapartidaNome : '';
@@ -582,7 +584,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // o número da empresa na frente (17/11/2026, Vitor: "ele coloca o numero da empresa e o nome do arquivo")
     const nomeBase = codigo + ' ' + rotuloRel + ' ' + lote;
     const destino = path.join(pasta, nomeBase + '.xls');
-    let r = await comPrazo(balancete ? 'balancetePeriodo' : dinamico ? 'dinamicoPeriodo' : razaoConta ? 'razaoConta' : 'fiscal', { relatorio: rel, codigo, conta, inicio, fim, destino, soConsultar, contrapartida, nomeTem, pesquisa }, passo, clique, id);
+    let r = await comPrazo(balancete ? 'balancetePeriodo' : dinamico ? 'dinamicoPeriodo' : razaoConta ? 'razaoConta' : 'fiscal', { relatorio: rel, codigo, conta, inicio, fim, destino, soConsultar, contrapartida, nomeTem, pesquisa, lancamento }, passo, clique, id);
     if (soConsultar) {
       // nada de planilha nem de limpar a tela: a consulta fica aberta para o próximo passo do Vitor
       try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ }

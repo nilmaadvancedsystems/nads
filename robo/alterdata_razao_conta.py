@@ -37,7 +37,10 @@ NOME_TEM = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--nom
 # a pesquisa (02/12/2026, a rescisão: "lá embaixo, no pesquisa, você vai colocar o nome do funcionário"): depois do Consultar, o
 # texto na "Localização avançada" filtra as linhas da consulta
 PESQUISA = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--pesquisa=')), '')
-ARGS = [a for a in sys.argv[1:] if a != '--so-consultar' and not a.startswith(('--contrapartida=', '--nome-tem=', '--pesquisa='))]
+# o lançamento (03/12/2026, o Vitor ensinando a corrigir a rescisão): {"acao": "explorar"} abre o lançamento da primeira linha da
+# consulta (duplo clique), descreve a tela e fecha sem gravar; os outros jeitos vêm depois de ver a tela
+LANC = json.loads(next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--lancamento=')), '') or '{}')
+ARGS = [a for a in sys.argv[1:] if a != '--so-consultar' and not a.startswith(('--contrapartida=', '--nome-tem=', '--pesquisa=', '--lancamento='))]
 CODIGO = ARGS[0] if ARGS else ''
 CONTA = ARGS[1] if len(ARGS) > 1 else ''
 INICIO = ARGS[2] if len(ARGS) > 2 else ''
@@ -348,7 +351,7 @@ def falhar(motivo):
         motivo = alterdata_tela.resumo_do_erro(motivo, 'fiscal-' + RELATORIO)
     except Exception:
         pass
-    if not SO_CONSULTAR and not CONTRAPARTIDA:   # no "só consultar" e na contrapartida, a tela fica onde parou
+    if not SO_CONSULTAR and not CONTRAPARTIDA and not LANC:   # no "só consultar" e na contrapartida, a tela fica onde parou
         try:
             limpar()
         except Exception:
@@ -725,6 +728,68 @@ def pesquisar(h, texto):
         diag('depois da pesquisa, o Contábil disse: ' + texto_da_mensagem(m))
 
 
+def linha_da_grade(h, n=1):
+    """O meio da linha n da grade (pnlDados), contando do cabeçalho; sem ler a grade (o cxGrid não aparece no UI Automation)."""
+    pn = next((e for e in itens(h) if nome(e) == 'pnlDados'), None)
+    if not pn:
+        falhar('não achei a grade da consulta (pnlDados)')
+    l, t, r, b = caixa(pn)
+    return (l + 600, t + 58 + (n - 1) * 34)
+
+
+def janela_nova(antes, prazo=15):
+    def nova():
+        for x in topo_do_fiscal():
+            try:
+                if x not in antes and win32gui.IsWindowVisible(x) and not win32gui.GetClassName(x).startswith(('TdxBar', 'tooltips')):
+                    return x
+            except Exception:
+                continue
+        return None
+    return esperar(nova, prazo, .3)
+
+
+def fechar_sem_gravar(f):
+    """Fecha o lançamento sem gravar: Cancelar/Fechar se houver, senão Esc; a pergunta de salvar leva Não; por fim WM_CLOSE."""
+    b = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') in ('cancelar', 'fechar', 'sair')), None)
+    if b:
+        clique(nome(b))
+        mouse.click(coords=meio(b))
+    else:
+        keyboard.send_keys('{ESC}')
+    for _ in range(10):
+        time.sleep(.6)
+        for m in mensagens():
+            diag('ao fechar o lançamento, o Contábil perguntou: ' + texto_da_mensagem(m))
+            responder_nao(m)
+        if not win32gui.IsWindow(f) or not win32gui.IsWindowVisible(f):
+            return True
+    win32gui.PostMessage(f, win32con.WM_CLOSE, 0, 0)
+    time.sleep(1)
+    for m in mensagens():
+        responder_nao(m)
+    return not win32gui.IsWindow(f) or not win32gui.IsWindowVisible(f)
+
+
+def explorar_lancamento(h):
+    """Duplo clique na primeira linha da consulta: descreve a tela do lançamento e fecha sem gravar."""
+    time.sleep(1.5)
+    antes = set(topo_do_fiscal())
+    x, y = linha_da_grade(h, 1)
+    passo('abrindo o lançamento da primeira linha (duplo clique)')
+    clique('primeira linha da grade')
+    mouse.double_click(coords=(x, y))
+    f = janela_nova(antes)
+    if not f:
+        avisos = ' / '.join(texto_da_mensagem(m) for m in mensagens())
+        falhar('o duplo clique na linha não abriu o lançamento' + (': ' + avisos if avisos else ''))
+    time.sleep(1.5)
+    contar_tela(f, 'o lançamento aberto')
+    fechou = fechar_sem_gravar(f)
+    passo('fechei o lançamento sem gravar' if fechou else 'o lançamento não fechou')
+    fim(ok=False, erro='explorei a tela do lançamento (nada gravado)' + ('' if fechou else '; ela ficou aberta'))
+
+
 def checar_aviso(quando):
     """O aviso do Contábil na frente: sem movimento encerra ("Movimento mm/aaaa não importado"); outro leva OK/Não e segue."""
     for m in mensagens():
@@ -852,6 +917,8 @@ try:
     preencher(form)
     if PESQUISA:
         pesquisar(form, PESQUISA)
+    if LANC.get('acao') == 'explorar':
+        explorar_lancamento(form)
     if CONTRAPARTIDA:
         nome_conta = alterar_contrapartida(form)
         passo('contrapartida trocada para ' + CONTRAPARTIDA + ': a tela fica aberta')
