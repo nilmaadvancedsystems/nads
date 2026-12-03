@@ -44,7 +44,7 @@ O caso que ensinou (363, 03/12/2026): o salário-família de 49,53 faltava e o p
 
 ## Dissídio na folha (razão da Salários a pagar 21301)
 
-Ensinado em 03/12/2026, com a 237, folha de dissídio 06/2026. A partir da **Folha de Pagamento Analítica** (PDF do DP), o razão da 21301 sai pronto com `node robo/razao-dissidio.mjs "<folha.pdf>"`. O gerador grava o .xls ao lado do PDF. Os lançamentos são, por funcionário:
+Ensinado em 03/12/2026, com a 237, folha de dissídio 06/2026. A partir da **Folha de Pagamento Analítica** (PDF do DP), o razão da 21301 sai pronto com `node robo/razao-dissidio.mjs "<folha.pdf>" ["<outra folha.pdf>" ...]`. Vários meses saem juntos numa planilha só, em ordem de data, gravada ao lado do PDF. Os lançamentos são, por funcionário:
 - **Verbas** (C 21301 / D Folha de Pagamento 30012), no último dia do mês da folha, somadas por tipo, com um histórico para cada:
   - salário base 93256;
   - 2a parcela do 13º 93257;

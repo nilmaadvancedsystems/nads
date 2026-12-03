@@ -116,13 +116,21 @@ export function gravarXls(razao, saida) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  // Vários PDFs (um por mês) saem juntos numa planilha só, em ordem de data.
   const args = process.argv.slice(2);
-  const pdf = args.find(a => !a.startsWith('--') && /\.pdf$/i.test(a));
-  if (!pdf) { console.error('Uso: node robo/razao-dissidio.mjs "<folha.pdf>" [--saida <arquivo.xls>] [--pagamento DD/MM/AAAA]'); process.exit(1); }
   const opt = n => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : undefined; };
-  const folha = await lerFolha(pdf);
-  const razao = montarRazao(folha, { pagamento: opt('--pagamento') });
-  const saida = opt('--saida') || path.join(path.dirname(pdf), `RAZAO DISSIDIO ${folha.codigo} ${razao.competencia.replace('/', '-')}.xls`);
-  gravarXls(razao, saida);
-  console.log(JSON.stringify({ empresa: `${folha.codigo} ${folha.empresa}`, competencia: razao.competencia, linhas: razao.linhas.length, conferencia: razao.conferencia, pendencias: razao.pendencias, saida }, null, 1));
+  const pdfs = args.filter(a => !a.startsWith('--') && /\.pdf$/i.test(a));
+  if (!pdfs.length) { console.error('Uso: node robo/razao-dissidio.mjs "<folha.pdf>" ["<outra folha.pdf>" ...] [--saida <arquivo.xls>] [--pagamento DD/MM/AAAA]'); process.exit(1); }
+  const meses = [];
+  for (const pdf of pdfs) { const folha = await lerFolha(pdf); meses.push({ folha, razao: montarRazao(folha, { pagamento: pdfs.length === 1 ? opt('--pagamento') : undefined }) }); }
+  const codigos = [...new Set(meses.map(m => m.folha.codigo))];
+  if (codigos.length > 1) { console.error('As folhas são de empresas diferentes: ' + codigos.join(', ')); process.exit(1); }
+  const linhas = meses.flatMap(m => m.razao.linhas).sort((a, b) => a.data - b.data || a.valor - b.valor);
+  const comps = meses.map(m => m.razao.competencia).sort((a, b) => a.slice(3).localeCompare(b.slice(3)) || a.localeCompare(b));
+  const nome = comps.length > 1 ? `${comps[0].replace('/', '-')} a ${comps[comps.length - 1].replace('/', '-')}` : comps[0].replace('/', '-');
+  const saida = opt('--saida') || path.join(path.dirname(pdfs[0]), `RAZAO DISSIDIO ${codigos[0]} ${nome}.xls`);
+  gravarXls({ linhas }, saida);
+  const soma = linhas.reduce((t, l) => t + centavos(l.valor), 0) / 100;
+  console.log(JSON.stringify({ empresa: `${codigos[0]} ${meses[0].folha.empresa}`, competencias: comps, linhas: linhas.length, soma: br(soma),
+    conferencia: meses.flatMap(m => m.razao.conferencia.map(c => ({ competencia: m.razao.competencia, ...c }))), pendencias: meses.flatMap(m => m.razao.pendencias), saida }, null, 1));
 }
