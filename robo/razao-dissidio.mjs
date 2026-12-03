@@ -125,7 +125,9 @@ export function gravarImportacao(razao, saida, salarios = '21301') {
   const serial = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000 + 25569;
   for (const l of razao.linhas) {
     const [debito, credito] = l.valor > 0 ? [l.conta.codigo, salarios] : [salarios, l.conta.codigo];
-    aoa.push(['', Number(debito), Number(credito), serial(l.data), Math.round(Math.abs(l.valor) * 100) / 100, Number(l.historico), l.texto, '', '', '']);
+    // o histórico vai escrito por inteiro e SEM o código (03/12/2026: com o código, o Alterdata juntou o texto padrão dele com o
+    // nosso e ficou "Pelo valor de Salário Base Horista ? Pelo valor de Salário DSR Horista <07/2026> ..." no dissídio da 237)
+    aoa.push(['', Number(debito), Number(credito), serial(l.data), Math.round(Math.abs(l.valor) * 100) / 100, '', l.texto, '', '', '']);
   }
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   for (let r = 4; r < aoa.length; r++) { ws[XLSX.utils.encode_cell({ r, c: 3 })].z = 'dd/mm/yyyy'; ws[XLSX.utils.encode_cell({ r, c: 4 })].z = '#,##0.00'; }
