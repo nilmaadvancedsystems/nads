@@ -125,7 +125,7 @@ function pythonDoGravador() {
 }
 // e abre o Gravador (02/12/2026, Vitor: "consegue abrir ele pra mim" / "nao, abre ele ai"): uma vez por marca (a ensino\.gravador-aberto-N);
 // pelo Python do robô (o pythonw ao lado do python.exe), direto, sem o cmd; o que o Python disser vai para ensino\gravador-abrir.log
-const MARCA_DO_GRAVADOR = '.gravador-aberto-2';
+const MARCA_DO_GRAVADOR = '.gravador-aberto-3';   // cada "abre ele ai" do Vitor sobe o número
 function abrirGravadorUmaVez() {
   if (process.platform !== 'win32') return;
   const marca = path.join(PASTA_ENSINO, MARCA_DO_GRAVADOR);
