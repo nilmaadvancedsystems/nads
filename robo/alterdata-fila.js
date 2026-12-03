@@ -323,6 +323,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (tipo === 'sciExcluir') return excluirNoSci(id, p, codigo);
     if (tipo === 'olhar') return olhar(id, p);
     if (tipo === 'abrirPrograma') return abrirPrograma(id, p);
+    if (tipo === 'rescisaoDp') return rescisaoDp(id, p, codigo);
     if (tipo !== 'balancete' && tipo !== 'mensal') { await banco.atualizar(id, { status: 'erro', erro: 'tipo de relatório desconhecido: ' + tipo, fimEm: agora() }); return; }
     if (!Number.isInteger(codigo) || codigo <= 0) { await banco.atualizar(id, { status: 'erro', erro: 'código da empresa inválido', fimEm: agora() }); return; }
     if (!competenciaValida(p.competencia)) { await banco.atualizar(id, { status: 'erro', erro: 'competência inválida', fimEm: agora() }); return; }
@@ -776,6 +777,29 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (!r.ok) { await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'não abriu').slice(0, 500), passos, andamento: fim('erro'), fimEm: agora() }); return; }
     await banco.atualizar(id, { status: 'pronto', erro: '', resultado: String(r.janela || 'aberto').slice(0, 200), passos, andamento: fim('pronto'), fimEm: agora() });
     log('Alterdata: abri o programa', programa, id);
+  }
+
+  /** O TRCT da rescisão do DP em planilha (02/12/2026): a empresa e o período (competencia até ate); a planilha volta em partes/rescisao-nnn. */
+  async function rescisaoDp(id, p, codigo) {
+    const fim = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
+    const ok = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
+    if (!ok.test(p.competencia || '') || !ok.test(p.ate || '')) { await banco.atualizar(id, { status: 'erro', erro: 'período inválido', andamento: fim('erro'), fimEm: agora() }); return; }
+    const inicio = periodo(p.competencia)[0];
+    const fimP = periodo(p.ate)[1];
+    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'TRCT ' + codigo, clique: '', em: agora() } });
+    const pasta = pastaVazia(pastaDoPedido(id));
+    const destino = path.join(pasta, 'TRCT ' + codigo + ' ' + p.competencia + ' a ' + p.ate + '.xls');
+    const passos = [];
+    const r = await comPrazo('rescisaoDp', { codigo, inicio, fim: fimP, destino }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
+    if (!r.ok || !fs.existsSync(destino)) {
+      await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'a planilha não saiu').slice(0, 500), diag: Array.isArray(r.diag) ? r.diag.slice(0, 40) : [], passos, andamento: fim('erro'), fimEm: agora() });
+      return;
+    }
+    const buf = fs.readFileSync(destino);
+    const g = await banco.gravarArquivo(id, 'rescisao', buf, path.basename(destino), 'rescisao');
+    if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: 'TRCT ' + inicio + ' a ' + fimP + ': ' + (r.funcionarios || []).length + ' linha(s) na grade', funcionarios: (r.funcionarios || []).slice(0, 30), arquivos: { rescisao: { status: 'pronto', nome: path.basename(destino), tamanho: buf.length, partes: g.partes, erro: '' } }, passos, andamento: fim('pronto'), fimEm: agora() });
+    log('Alterdata: TRCT', codigo, inicio, fimP, id);
   }
 
   return {

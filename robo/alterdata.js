@@ -42,7 +42,9 @@ const ROTEIROS_OPCIONAIS = { sciBalancete: path.join(__dirname, 'sci_balancete.p
   // olhar a tela de longe (02/12/2026): só a foto e a árvore das janelas do Alterdata, sem clicar (alterdata_olhar.py)
   olhar: path.join(__dirname, 'alterdata_olhar.py'),
   // abrir um programa do Alterdata pelo WPHD (02/12/2026, o caminho que o Vitor gravou): já aberto, vai direto
-  abrirPrograma: path.join(__dirname, 'alterdata_abrir.py') };
+  abrirPrograma: path.join(__dirname, 'alterdata_abrir.py'),
+  // o TRCT da rescisão do DP em planilha (02/12/2026, o caminho que o Vitor gravou)
+  rescisaoDp: path.join(__dirname, 'alterdata_rescisao.py') };
 const ROTEIRO_ESTADO = path.join(__dirname, 'alterdata_estado.py');
 // a sessão do Windows do robô (19/11/2026, o acesso remoto no meio dos pedidos): a de agora, para explicar um erro
 const ROTEIRO_SESSAO = path.join(__dirname, 'alterdata_sessao.py');
@@ -120,6 +122,7 @@ function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}) {
   if (ROTEIROS_OPCIONAIS[relatorio] && !fs.existsSync(roteiro)) return Promise.resolve({ ok: false, erro: 'falta o roteiro ' + path.basename(roteiro) + ' neste PC (o robô ainda não aprendeu esse caminho)' });
   const args = relatorio === 'olhar' ? [a.pasta]
     : relatorio === 'abrirPrograma' ? [a.programa]
+    : relatorio === 'rescisaoDp' ? [String(a.codigo), a.inicio, a.fim, a.destino]
     : relatorio === 'sciLancamentos' || relatorio === 'sciBalancete' ? [String(a.codigo), a.competenciaSci]
     : relatorio === 'sciExcluir' ? [...(a.chave ? [String(a.codigo), '--chave', a.chave] : [String(a.codigo), a.lote]), ...(a.ano ? ['--ano', a.ano] : [])]
     : relatorio === 'razao' ? [String(a.codigo), a.inicio, a.fim, a.pasta, a.destino]
@@ -384,7 +387,7 @@ function iniciarAlterdata(db, log) {
       // o robô de um PC sem dono no robosDePc.json não pega nada (ALTERDATA_SO_DONO, alterdata-no-pc.js)
       if (process.env.ALTERDATA_SO_DONO === '1' && !DONO_UID) return null;
       // o SCI (27/11/2026) só existe no PC: o servidor nunca pega
-      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'olhar', 'abrirPrograma'].includes(ped.data().tipo))))) return null;
+      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'olhar', 'abrirPrograma', 'rescisaoDp'].includes(ped.data().tipo))))) return null;
       let est = await verificar(true);
       // o login do robô no Contábil começou agora (ele abre o Contábil e digita na tela): nenhum pedido, nem o do SCI, roda junto
       // (02/12/2026, a fila dos dois sistemas). Espera o login terminar (até 6 min) e olha de novo; se ainda estiver entrando,
@@ -402,7 +405,7 @@ function iniciarAlterdata(db, log) {
       // está aberto e diz no erro)
       // olhar a tela (02/12/2026) também não depende do Contábil pronto: é justamente para ver o que está na tela
       // abrir um programa pelo WPHD (02/12/2026) também não: o Contábil pode nem estar aberto
-      const doSci = ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'olhar', 'abrirPrograma'].includes(ped.data().tipo);
+      const doSci = ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'olhar', 'abrirPrograma', 'rescisaoDp'].includes(ped.data().tipo);
       // o razão de uma conta usa o Contábil (o de sempre)
       if (!doSci && (doFiscal ? estadoFiscal !== 'ok' : est !== 'ok')) return null;   // fica para a máquina que estiver pronta
       // acabou de abrir: espera assentar e tenta de novo (o pedido continua pendente)

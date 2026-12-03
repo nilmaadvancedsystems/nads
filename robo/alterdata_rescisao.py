@@ -1,0 +1,426 @@
+# O TRCT (recibo de rescisão) do Departamento Pessoal do Alterdata em planilha (02/12/2026, o "Consultar e corrigir rescisões DP
+# e contábil" que o Vitor gravou). O caminho gravado:
+#   1. o DP (aberto, ou pelo WPHD: alterdata_abrir.py); a aba Rescisão › Relatórios de Rescisão (abre a "Impressão de Processos");
+#   2. TRCT(Recibo); a Empresa (Enter) e o PERÍODO antes de marcar ("coloca o periodo antes de marcar os funcionarios que estao
+#      naquele periodo"); marca os funcionários do período; Avançar;
+#   3. Visualizar; a pergunta "WDP - TRCT" ("0" termo de quitação, já vem 0): OK;
+#   4. na visualização, Imprimir: "Imprimir para arquivo", tipo "XLS Dados Arquivo", o arquivo no destino; OK.
+# Só gera o relatório: não grava nada no DP.
+#
+# Uso: python alterdata_rescisao.py <código> <início dd/mm/aaaa> <fim dd/mm/aaaa> <destino .xls>
+#   → RESULTADO: {"ok": true, "arquivo": "...", "bytes": n, "funcionarios": [...]}
+import json
+import os
+import sys
+import time
+import unicodedata
+
+import win32con
+import win32gui
+from pywinauto import Desktop, keyboard, mouse
+
+sys.stdout.reconfigure(encoding='utf-8')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # o -I tira a pasta do roteiro do caminho
+import alterdata_abrir as abrir  # noqa: E402
+
+ARGS = sys.argv[1:]
+CODIGO = ARGS[0] if ARGS else ''
+INICIO = ARGS[1] if len(ARGS) > 1 else ''
+FIM = ARGS[2] if len(ARGS) > 2 else ''
+DESTINO = ARGS[3] if len(ARGS) > 3 else ''
+uia = Desktop(backend='uia')
+
+
+def passo(t):
+    print('PASSO: ' + t, flush=True)
+
+
+def diag(t):
+    t = ' '.join(str(t).split())
+    while t:
+        print('DIAG: ' + t[:260], flush=True)
+        t = t[260:]
+
+
+def fim(**r):
+    print('RESULTADO: ' + json.dumps(r, ensure_ascii=False), flush=True)
+    sys.exit(0 if r.get('ok') else 1)
+
+
+def falhar(motivo):
+    try:
+        import alterdata_tela
+        caminho, _ = alterdata_tela.foto(os.environ.get('ALTERDATA_TELA') or os.path.dirname(DESTINO), 'rescisao')
+        if caminho:
+            motivo += ' (foto ' + caminho + ')'
+    except Exception:
+        pass
+    fim(ok=False, erro=motivo)
+
+
+def norm(t):
+    t = unicodedata.normalize('NFD', str(t or '')).encode('ascii', 'ignore').decode().lower()
+    return ' '.join(t.replace('&', '').replace(':', ' ').split())
+
+
+def esperar(teste, segundos, intervalo=0.4):
+    limite = time.time() + segundos
+    while time.time() < limite:
+        x = teste()
+        if x:
+            return x
+        time.sleep(intervalo)
+    return None
+
+
+def topo():
+    r = []
+    win32gui.EnumWindows(lambda h, _: r.append(h) if win32gui.IsWindowVisible(h) else None, None)
+    return r
+
+
+def classe(h):
+    try:
+        return win32gui.GetClassName(h)
+    except Exception:
+        return ''
+
+
+def texto(h):
+    try:
+        return win32gui.GetWindowText(h) or ''
+    except Exception:
+        return ''
+
+
+def janela(cls, titulo=None):
+    for h in topo():
+        if classe(h) == cls and (titulo is None or norm(titulo) in norm(texto(h))):
+            return h
+    return None
+
+
+def filhos(h):
+    r = []
+
+    def ver(c, _):
+        r.append(c)
+        return True
+    try:
+        win32gui.EnumChildWindows(h, ver, None)
+    except Exception:
+        pass
+    return r
+
+
+def filho(h, cls=None, txt=None):
+    for c in filhos(h):
+        try:
+            if not win32gui.IsWindowVisible(c):
+                continue
+        except Exception:
+            continue
+        if cls and classe(c) != cls:
+            continue
+        if txt is not None and norm(texto(c)) != norm(txt):
+            continue
+        return c
+    return None
+
+
+def clicar_janela(c, oque, duplo=False):
+    print('CLIQUE: ' + oque, flush=True)
+    x0, y0, x1, y1 = win32gui.GetWindowRect(c)
+    (mouse.double_click if duplo else mouse.click)(coords=((x0 + x1) // 2, (y0 + y1) // 2))
+    time.sleep(.4)
+
+
+def itens(h):
+    try:
+        todos = uia.window(handle=h).descendants()
+    except Exception:
+        return []
+    r = []
+    for e in todos:
+        try:
+            if e.is_visible():
+                rc = e.rectangle()
+                if rc.right > rc.left and rc.bottom > rc.top:
+                    r.append(e)
+        except Exception:
+            pass
+    return r
+
+
+def nome(e):
+    try:
+        return (e.element_info.name or '').strip()
+    except Exception:
+        return ''
+
+
+def tipo(e):
+    try:
+        return str(e.element_info.control_type or '')
+    except Exception:
+        return ''
+
+
+def cls_uia(e):
+    try:
+        return e.element_info.class_name or ''
+    except Exception:
+        return ''
+
+
+def caixa(e):
+    try:
+        r = e.rectangle()
+        return r.left, r.top, r.right, r.bottom
+    except Exception:
+        return 0, 0, 0, 0
+
+
+def meio(e):
+    l, t, r, b = caixa(e)
+    return (l + r) // 2, (t + b) // 2
+
+
+def valor(e):
+    try:
+        v = e.get_value() if hasattr(e, 'get_value') else ''
+        if v:
+            return str(v)
+    except Exception:
+        pass
+    try:
+        return (e.window_text() or '').strip()
+    except Exception:
+        return ''
+
+
+def limpar_e_digitar(e, txt, fim_='{TAB}'):
+    mouse.click(coords=meio(e))
+    time.sleep(.2)
+    keyboard.send_keys('{END}+{HOME}{DEL}{END}{BACKSPACE 30}', pause=0.01)
+    keyboard.send_keys(txt + fim_, pause=0.04)
+
+
+class _W:
+    def __init__(self, h):
+        self.handle = h
+
+
+# ---------------------------------------------------------------- o caminho
+
+def abrir_impressao(dp):
+    """A "Impressão de Processos": a que já está aberta volta ao começo (Cancelar e abre de novo é mais certo que adivinhar a página)."""
+    velha = janela('TfrmImpressao')
+    if velha:
+        b = filho(velha, 'TcxButton', 'Cancelar')
+        if b:
+            clicar_janela(b, 'Cancelar (a Impressão de Processos que estava aberta)')
+        else:
+            win32gui.PostMessage(velha, win32con.WM_CLOSE, 0, 0)
+        esperar(lambda: not janela('TfrmImpressao'), 8)
+    import alterdata_faixa as fx
+    win32gui.ShowWindow(dp, win32con.SW_MAXIMIZE)
+    try:
+        win32gui.SetForegroundWindow(dp)
+    except Exception:
+        pass
+    time.sleep(.6)
+    passo('Rescisão › Relatórios de Rescisão')
+    try:
+        fx.aba(_W(dp), 'Rescisão')
+        fx.botao(_W(dp), 'Relatórios de Rescisão')
+    except Exception as e:
+        falhar('não achei Rescisão › Relatórios de Rescisão: ' + str(e)[:200])
+    h = esperar(lambda: janela('TfrmImpressao'), 20)
+    if not h:
+        falhar('cliquei em Relatórios de Rescisão e a Impressão de Processos não abriu')
+    time.sleep(1)
+    return h
+
+
+def selecionar(h):
+    b = esperar(lambda: filho(h, 'TcxButton', 'TRCT(Recibo)'), 10)
+    if not b:
+        falhar('não achei o TRCT(Recibo)')
+    passo('TRCT (Recibo)')
+    clicar_janela(b, 'TRCT(Recibo)')
+    time.sleep(1.2)
+    its = itens(h)
+    x0, y0, _, _ = win32gui.GetWindowRect(h)
+    edits = sorted([e for e in its if tipo(e) == 'Edit'], key=lambda e: (caixa(e)[1] // 20, caixa(e)[0]))
+    diag('as caixas: ' + ' | '.join(cls_uia(e) + '@' + str(caixa(e)[0] - x0) + ',' + str(caixa(e)[1] - y0) + ' ' + str(caixa(e)[2] - caixa(e)[0]) + 'w=' + valor(e)[:20] for e in edits))
+    if not edits:
+        falhar('não achei a caixa da Empresa')
+    emp = edits[0]
+    passo('empresa ' + CODIGO)
+    limpar_e_digitar(emp, str(int(CODIGO)), '{ENTER}')
+    time.sleep(2)
+    # o período: as duas datas da linha de baixo da empresa (a terceira é a Homologação)
+    its = itens(h)
+    edits = sorted([e for e in its if tipo(e) == 'Edit'], key=lambda e: (caixa(e)[1] // 20, caixa(e)[0]))
+    ey = caixa(emp)[1]
+    abaixo = [e for e in edits if caixa(e)[1] > ey + 20]
+    if not abaixo:
+        falhar('não achei o período')
+    linha_y = caixa(abaixo[0])[1]
+    datas = sorted([e for e in abaixo if abs(caixa(e)[1] - linha_y) < 15], key=lambda e: caixa(e)[0])
+    # a caixa de fora e a de dentro no mesmo lugar: uma por posição
+    unicas, vistos = [], []
+    for e in datas:
+        if any(abs(caixa(e)[0] - v) < 10 for v in vistos):
+            continue
+        vistos.append(caixa(e)[0])
+        unicas.append(e)
+    if len(unicas) < 2:
+        falhar('não achei as duas datas do período (achei ' + str(len(unicas)) + ')')
+    passo('período ' + INICIO + ' a ' + FIM)
+    for e, d in zip(unicas[:2], (INICIO, FIM)):
+        mouse.click(coords=meio(e))
+        time.sleep(.2)
+        keyboard.send_keys('{HOME}' + d.replace('/', '') + '{TAB}', pause=0.04)
+        time.sleep(.5)
+    lidos = [valor(e) for e in unicas[:2]]
+    diag('o período na tela: ' + ' a '.join(x or '(sem leitura)' for x in lidos))
+    if all(lidos) and not (INICIO in lidos[0] and FIM in lidos[1]):
+        falhar('o período na tela (' + ' a '.join(lidos) + ') não é o pedido (' + INICIO + ' a ' + FIM + ')')
+    time.sleep(1.5)
+    # os funcionários do período: as linhas da grade (o nome e a demissão), para o resultado e o log
+    its = itens(h)
+    linhas = [nome(e) for e in its if tipo(e) in ('DataItem', 'ListItem', 'TreeItem') and nome(e)]
+    diag('a grade: ' + ' | '.join(linhas[:30]))
+    # marcar: "Seleciona Todos" (com o período, só os do período)
+    t = next((e for e in its if norm(nome(e)).startswith('seleciona todos')), None)
+    c = filho(h, None, 'Seleciona Todos') or filho(h, None, 'Seleciona &Todos')
+    if t:
+        passo('marcando os funcionários do período (Seleciona Todos)')
+        mouse.click(coords=meio(t))
+    elif c:
+        passo('marcando os funcionários do período (Seleciona Todos)')
+        clicar_janela(c, 'Seleciona Todos')
+    else:
+        falhar('não achei o Seleciona Todos')
+    time.sleep(.8)
+    return linhas
+
+
+def avancar_e_visualizar(h):
+    b = filho(h, 'TcxButton', 'Avançar') or filho(h, 'TcxButton', '&Avançar')
+    if not b:
+        falhar('não achei o Avançar')
+    passo('Avançar')
+    clicar_janela(b, 'Avançar')
+    time.sleep(1.5)
+    for m in [x for x in topo() if classe(x) in ('TMessageForm', '#32770') and x != h]:
+        falhar('depois do Avançar, o DP avisou: ' + ' '.join(texto(c) for c in filhos(m) if texto(c))[:300])
+    v = esperar(lambda: filho(h, 'TcxButton', 'Visualizar'), 10)
+    if not v:
+        falhar('não achei o Visualizar (o Avançar não passou: algum funcionário marcado?)')
+    passo('Visualizar')
+    clicar_janela(v, 'Visualizar')
+    # a pergunta do TRCT ("0" termo de quitação, já vem 0): OK; pode vir uma por funcionário
+    prev = None
+    limite = time.time() + 120
+    while time.time() < limite:
+        q = janela('TForm', 'TRCT')
+        if q:
+            ok = filho(q, 'TButton', 'OK')
+            if ok:
+                clicar_janela(ok, 'OK (TRCT com termo de quitação)')
+                time.sleep(.8)
+                continue
+        prev = janela('TAlterdataTppPrintPreview')
+        if prev:
+            break
+        time.sleep(.5)
+    if not prev:
+        falhar('a visualização do TRCT não abriu')
+    time.sleep(2)
+    return prev
+
+
+def exportar(prev):
+    win32gui.ShowWindow(prev, win32con.SW_MAXIMIZE)
+    time.sleep(1)
+    its = itens(prev)
+    bts = sorted([e for e in its if tipo(e) == 'Button' and any('TppToolbar' in str(x) for x in [cls_uia(e.parent())])], key=lambda e: caixa(e)[0])
+    if not bts:
+        bts = sorted([e for e in its if tipo(e) == 'Button' and caixa(e)[1] - win32gui.GetWindowRect(prev)[1] < 160], key=lambda e: caixa(e)[0])
+    diag('a barra da visualização: ' + ' | '.join((nome(e) or cls_uia(e)) + '@' + str(caixa(e)[0]) for e in bts[:10]))
+    if not bts:
+        falhar('não achei o Imprimir na visualização')
+    passo('Imprimir (para arquivo)')
+    mouse.click(coords=meio(bts[0]))
+    d = esperar(lambda: janela('TAlterdataPpPrintDialogPatch'), 10)
+    if not d:
+        falhar('a janela Imprimir não abriu')
+    time.sleep(.8)
+    cb = filho(d, 'TCheckBox', 'cbxPrintToFile') or next((c for c in filhos(d) if classe(c) == 'TCheckBox' and 'arquivo' in norm(texto(c))), None)
+    if not cb:
+        falhar('não achei o "Imprimir para arquivo"')
+    if not win32gui.SendMessage(cb, win32con.BM_GETCHECK, 0, 0):
+        clicar_janela(cb, 'Imprimir para arquivo')
+        time.sleep(.5)
+    from pywinauto.controls.win32_controls import ComboBoxWrapper, EditWrapper
+    tipo_ok = False
+    for c in filhos(d):
+        if classe(c) != 'TComboBox':
+            continue
+        try:
+            w = ComboBoxWrapper(c)
+            if any('XLS Dados Arquivo' == x for x in w.item_texts()):
+                w.select('XLS Dados Arquivo')
+                tipo_ok = True
+                break
+        except Exception as e:
+            diag('o tipo: ' + type(e).__name__)
+    if not tipo_ok:
+        falhar('não achei o tipo "XLS Dados Arquivo"')
+    time.sleep(.6)
+    onde = next((c for c in filhos(d) if classe(c) in ('TEdit', 'Edit') and win32gui.IsWindowVisible(c) and ('\\' in texto(c) or '.' in texto(c))), None)
+    if not onde:
+        falhar('não achei o "Onde" do arquivo')
+    if os.path.exists(DESTINO):
+        os.remove(DESTINO)
+    EditWrapper(onde).set_edit_text(DESTINO)
+    time.sleep(.4)
+    diag('o arquivo: ' + texto(onde))
+    ok = filho(d, 'TButton', 'OK')
+    if not ok:
+        falhar('não achei o OK do Imprimir')
+    passo('salvando a planilha')
+    clicar_janela(ok, 'OK (salvar a planilha)')
+    pronto = esperar(lambda: os.path.exists(DESTINO) and os.path.getsize(DESTINO) > 0, 90, .7)
+    if not pronto:
+        falhar('a planilha não apareceu em ' + DESTINO)
+    t0 = -1
+    while os.path.getsize(DESTINO) != t0:   # espera terminar de escrever
+        t0 = os.path.getsize(DESTINO)
+        time.sleep(1)
+    # fecha a visualização (a Impressão de Processos fica aberta)
+    win32gui.PostMessage(prev, win32con.WM_CLOSE, 0, 0)
+    time.sleep(.8)
+
+
+try:
+    if not CODIGO.isdigit() or not (INICIO and FIM and DESTINO):
+        fim(ok=False, erro='uso: alterdata_rescisao.py <código> <início> <fim> <destino>')
+    os.makedirs(os.path.dirname(DESTINO), exist_ok=True)
+    try:
+        dp = abrir.garantir('dp', log=lambda t: print(t, flush=True))
+    except abrir.Falha as e:
+        fim(ok=False, erro=str(e))
+    h = abrir_impressao(dp)
+    funcionarios = selecionar(h)
+    prev = avancar_e_visualizar(h)
+    exportar(prev)
+    passo('TRCT salvo')
+    fim(ok=True, arquivo=DESTINO, bytes=os.path.getsize(DESTINO), funcionarios=funcionarios[:30])
+except SystemExit:
+    raise
+except Exception as e:
+    falhar('o roteiro parou: ' + type(e).__name__ + ': ' + str(e)[:200])
