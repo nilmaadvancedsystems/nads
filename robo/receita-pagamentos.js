@@ -105,9 +105,18 @@ async function clicarTexto(page, re, textoExato) {
     return true;`, re.source));
 }
 
-/** O desafio "não sou um robô" na tela (o gov.br carrega um invisível sempre; só conta o que aparece de verdade). */
+/** O desafio "não sou um robô" na tela (o site carrega um invisível sempre; só conta o que aparece de verdade, dentro da janela).
+ * 03/12/2026: ele aparece também na página de login da Receita, depois do "Entrar com GovBR", e não só no gov.br. */
 const temCaptcha = page => page.evaluate(() => [...document.querySelectorAll('iframe[src*="hcaptcha"], iframe[src*="recaptcha"]')]
-  .some(f => { const r = f.getBoundingClientRect(); const s = getComputedStyle(f); return r.width > 250 && r.height > 60 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity || 1) > 0.1; })).catch(() => false);
+  .some(f => {
+    const r = f.getBoundingClientRect();
+    if (r.width < 250 || r.height < 60 || r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) return false;
+    for (let e = f; e && e.nodeType === 1; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      if (s.visibility === 'hidden' || s.display === 'none' || Number(s.opacity || 1) < 0.1) return false;
+    }
+    return true;
+  })).catch(() => false);
 
 /** Logado no serviço: a página de pagamentos mostra no alto um CNPJ (o do escritório ou o representado) e não o "Entrar com
  * gov.br" (03/12/2026: o pedido de sessão responde OK mesmo sem login). */
@@ -132,18 +141,29 @@ async function garantirLogin(page, passo) {
   }
   if (await logado(page)) return '';
   passo('entrando no gov.br com o certificado da Nilma');
-  const ate = Date.now() + 90000;
-  let clicouGov = false, clicouCert = false;
+  // com o "não sou um robô" na tela, o robô não resolve: traz a janela para a frente e espera o Vitor resolver nela (até 4 min)
+  const ESPERA_CAPTCHA = 4 * 60000;
+  let ate = Date.now() + 90000, esperando = false, clicouGov = 0, clicouCert = 0;
   while (Date.now() < ate) {
     if (await logado(page)) return '';
-    // a verificação só conta na página do gov.br (a da Receita carrega uma escondida, que não é pergunta)
-    if (/acesso\.gov\.br/.test(page.url()) && await temCaptcha(page)) return 'captcha';
+    if (await temCaptcha(page)) {
+      if (!esperando) {
+        esperando = true;
+        ate = Date.now() + ESPERA_CAPTCHA;
+        try { await page.bringToFront(); } catch (_) { /* segue */ }
+        passo('esperando a verificação "não sou um robô" ser resolvida na janela do Chrome do robô no PC (o robô não resolve)');
+      }
+      await dormir(2000);
+      continue;
+    }
+    if (esperando) { esperando = false; ate = Date.now() + 90000; passo('verificação resolvida; continuando a entrada'); }
     const url = page.url();
-    if (/acesso\.gov\.br/.test(url) && !clicouCert) clicouCert = await clicarTexto(page, /^Seu certificado digital$/, 'Seu certificado digital');
-    else if (/receitafederal\.gov\.br/.test(url) && !clicouGov) clicouGov = await clicarTexto(page, /Entrar com gov\.?br/, 'Entrar com GovBR');
+    // clica de novo se a página não mudou em 20 s
+    if (/acesso\.gov\.br/.test(url) && Date.now() - clicouCert > 20000) { if (await clicarTexto(page, /^Seu certificado digital$/, 'Seu certificado digital')) clicouCert = Date.now(); }
+    else if (/receitafederal\.gov\.br\/login/.test(url) && Date.now() - clicouGov > 20000) { if (await clicarTexto(page, /Entrar com gov\.?br/, 'Entrar com GovBR')) clicouGov = Date.now(); }
     await dormir(2000);
   }
-  return (/acesso\.gov\.br/.test(page.url()) && await temCaptcha(page)) ? 'captcha' : 'login';
+  return (await temCaptcha(page)) ? 'captcha' : 'login';
 }
 
 /** Já representa a empresa (o alto da página mostra o CNPJ dela e "Procurador")? */
@@ -233,7 +253,7 @@ async function puxarPagamentos({ cnpj, ini, fim }, passo = () => {}, log = () =>
       // a janela do Chrome do robô fica aberta na verificação (03/12/2026: o gov.br pede o "não sou um robô" no Chrome do robô
       // mesmo com a cópia do perfil): o Vitor resolve uma vez nela, e os pedidos seguintes usam a mesma sessão
       try { await page.bringToFront(); } catch (_) { /* segue */ }
-      return { ok: false, captcha: true, erro: 'o gov.br pediu a verificação "não sou um robô" (o robô não resolve). Resolva uma vez na janela do Chrome do robô no PC (ela ficou aberta) e peça de novo: a sessão vale para os próximos pedidos' };
+      return { ok: false, captcha: true, erro: 'a Receita pediu a verificação "não sou um robô" e ninguém resolveu em 4 min (o robô não resolve). Resolva na janela do Chrome do robô no PC (ela ficou aberta) e peça de novo: a sessão vale para os próximos pedidos' };
     }
     if (l === 'login') {
       const onde = page.url().replace(/[?#].*$/, '');
