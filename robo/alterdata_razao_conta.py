@@ -890,6 +890,12 @@ def retomar_insert():
         clique('Gravar')
         mouse.click(coords=meio(g))
     esperar_gravar(f)
+    # o Atualizar depois de todo lançamento novo (03/12/2026, o Vitor: "sempre que você fazer um lançamento novo, você clica em atualizar")
+    c = consulta_aberta(principal_do_contabil())
+    a = next((e for e in itens(c) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None) if c else None
+    if a:
+        clicar(a, 'Atualizar')
+        time.sleep(1.5)
     passo('gravado: D ' + v['debito'] + ' / C ' + v['credito'] + ' ' + v['valor'] + ' em ' + v['data'])
     fim(ok=True, consultado=True, inserido=True, lote=(win32gui.GetWindowText(f) or '')[:80] if win32gui.IsWindow(f) else '')
 
