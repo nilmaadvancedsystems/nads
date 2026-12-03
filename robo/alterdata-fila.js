@@ -595,7 +595,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
             ? { acao: 'inserir', data: L.data, valor: L.valor, debito: L.debito, credito: L.credito, historico: L.historico, lote: L.lote || '' } : null;
     const soConsultar = razaoConta && (p.soConsultar === true || !!contrapartida || !!lancamento);
     // a pesquisa na Localização avançada (02/12/2026, a rescisão: o nome do funcionário)
-    const pesquisa = razaoConta && typeof p.pesquisa === 'string' && /^[A-Za-zÀ-ú0-9 .'-]{1,60}$/.test(p.pesquisa) ? p.pesquisa : '';
+    const pesquisa = razaoConta && typeof p.pesquisa === 'string' && /^[A-Za-zÀ-ú0-9 .,'-]{1,60}$/.test(p.pesquisa) ? p.pesquisa : '';
     const nomeTem = (contrapartida || lancamento) && typeof p.contrapartidaNome === 'string' && /^[A-Za-zÀ-ú ]{1,40}$/.test(p.contrapartidaNome) ? p.contrapartidaNome : '';
     const fim = razaoConta && !soConsultar ? periodo(mesSeguinte)[1] : fimDoPedido;
     const lote = ate !== p.competencia ? p.competencia + ' a ' + ate : p.competencia;

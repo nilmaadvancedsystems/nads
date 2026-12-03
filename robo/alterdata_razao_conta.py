@@ -843,12 +843,19 @@ def escala(h):
 
 def linha_da_grade(h, n=1):
     """O meio da linha n da grade (pnlDados), contando do cabeçalho; sem ler a grade (o cxGrid não aparece no UI Automation)."""
-    pn = next((e for e in itens(h) if nome(e) == 'pnlDados'), None)
+    its = itens(h)
+    pn = next((e for e in its if nome(e) == 'pnlDados'), None)
     if not pn:
         falhar('não achei a grade da consulta (pnlDados)')
     l, t, r, b = caixa(pn)
     k = escala(h)
-    return (l + int(600 * k), t + int((58 + (n - 1) * 34) * k))
+    # a linha pela caixinha do cabeçalho (o fim dela é o fim do cabeçalho); o clique na coluna Descrição (03/12/2026: na coluna
+    # Data, o duplo clique abria o editor da data em vez do lançamento)
+    _, y0, _, _ = win32gui.GetWindowRect(h)
+    hdr = sorted([e for e in its if tipo(e) == 'CheckBox' and not nome(e) and caixa(e)[1] - y0 > 250 * k and caixa(e)[1] >= t - 5],
+                 key=lambda e: caixa(e)[1])
+    topo_linhas = caixa(hdr[0])[3] if hdr else t + int(40 * k)
+    return (l + int(1900 * k), topo_linhas + int((17 + (n - 1) * 34) * k))
 
 
 def janela_nova(antes, prazo=15):
