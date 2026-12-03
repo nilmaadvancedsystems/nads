@@ -37,7 +37,12 @@ NOME_TEM = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--nom
 # a pesquisa (02/12/2026, a rescisão: "lá embaixo, no pesquisa, você vai colocar o nome do funcionário"): depois do Consultar, o
 # texto na "Localização avançada" filtra as linhas da consulta
 PESQUISA = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--pesquisa=')), '')
-ARGS = [a for a in sys.argv[1:] if a != '--so-consultar' and not a.startswith(('--contrapartida=', '--nome-tem=', '--pesquisa='))]
+# o lançamento (03/12/2026, o Vitor ensinando a corrigir a rescisão): {"acao": "explorar"} abre o lançamento da primeira linha da
+# consulta (duplo clique), descreve a tela e fecha sem gravar; os outros jeitos vêm depois de ver a tela
+LANC = json.loads(next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--lancamento=')), '') or '{}')
+# exportar e deixar a consulta aberta (03/12/2026, a rotina única da rescisão: "não quero que você feche, abre de novo")
+MANTER = '--manter' in sys.argv
+ARGS = [a for a in sys.argv[1:] if a not in ('--so-consultar', '--manter') and not a.startswith(('--contrapartida=', '--nome-tem=', '--pesquisa=', '--lancamento='))]
 CODIGO = ARGS[0] if ARGS else ''
 CONTA = ARGS[1] if len(ARGS) > 1 else ''
 INICIO = ARGS[2] if len(ARGS) > 2 else ''
@@ -335,6 +340,43 @@ def limpar():
             win32gui.PostMessage(FORM['h'], win32con.WM_CLOSE, 0, 0)   # é só consulta: nada a gravar
         except Exception:
             pass
+        # o aviso de fechar sem atualizar (03/12/2026, o Vitor: "quando der esse aviso ... você clica não, atualiza, depois você fecha")
+        for _ in range(8):
+            time.sleep(.5)
+            ms = mensagens()
+            if ms:
+                for m in ms:
+                    diag('ao fechar a consulta, o Contábil avisou: ' + texto_da_mensagem(m) + ' → Não, Atualizar e fecho')
+                    responder_nao(m)
+                time.sleep(.8)
+                atualizar_consulta(FORM['h'])
+                try:
+                    win32gui.PostMessage(FORM['h'], win32con.WM_CLOSE, 0, 0)
+                except Exception:
+                    pass
+                time.sleep(1.5)
+                for m in mensagens():
+                    diag('de novo ao fechar a consulta, o Contábil avisou: ' + texto_da_mensagem(m))
+                    responder_nao(m)
+                break
+            try:
+                if not win32gui.IsWindow(FORM['h']) or not win32gui.IsWindowVisible(FORM['h']):
+                    break
+            except Exception:
+                break
+
+
+def atualizar_consulta(h):
+    """O Atualizar (o botão de baixo) da Consulta de Movimentos."""
+    try:
+        a = next((e for e in itens(h) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None)
+    except Exception:
+        a = None
+    if a:
+        clicar(a, 'Atualizar')
+        time.sleep(2)
+        return True
+    return False
 
 
 def falhar(motivo):
@@ -348,7 +390,7 @@ def falhar(motivo):
         motivo = alterdata_tela.resumo_do_erro(motivo, 'fiscal-' + RELATORIO)
     except Exception:
         pass
-    if not SO_CONSULTAR and not CONTRAPARTIDA:   # no "só consultar" e na contrapartida, a tela fica onde parou
+    if not SO_CONSULTAR and not CONTRAPARTIDA and not LANC:   # no "só consultar" e na contrapartida, a tela fica onde parou
         try:
             limpar()
         except Exception:
@@ -419,6 +461,11 @@ def abrir_a_consulta(principal):
             win32gui.SetForegroundWindow(h)
         except Exception:
             pass
+        # um lançamento feito antes deixa a consulta por atualizar (03/12/2026): Atualizar antes de mexer nela
+        atualizar_consulta(h)
+        for m in mensagens():
+            diag('depois do Atualizar, o Contábil avisou: ' + texto_da_mensagem(m))
+            responder_nao(m)
         return h
     antes = set(topo_do_fiscal())
     import alterdata_faixa as fx
@@ -506,6 +553,36 @@ def limpar_e_digitar(e, texto, oque, fim='{TAB}'):
     keyboard.send_keys(texto + fim, pause=0.04)
 
 
+def tirar_outros_da_frente(principal):
+    """Minimiza as janelas dos outros programas do Alterdata (o DP, o Fiscal) que estejam abertas por cima do Contábil (03/12/2026:
+    o DP maximizado pela conferência da rescisão ficou na frente; os cliques nas caixas da consulta caíam nele e o que se digitava
+    ia todo para a caixa da empresa: "30112"). O mesmo que o roteiro do DP faz com o Contábil. As telas continuam abertas."""
+    import ctypes
+    meu = proc.pid_da_janela(principal)
+    feitas = set()
+
+    def ver(h, _):
+        try:
+            if not win32gui.IsWindowVisible(h) or win32gui.IsIconic(h):
+                return True
+            c = win32gui.GetClassName(h)
+            if not c.startswith('Tfrm') or c == 'TfrmPrincipalPhd' or proc.pid_da_janela(h) == meu:
+                return True
+            if '\\alterdata\\' not in proc.exe_da_janela(h):
+                return True
+            dona = ctypes.windll.user32.GetAncestor(h, 3) or h   # GA_ROOTOWNER
+            if dona not in feitas:
+                feitas.add(dona)
+                win32gui.ShowWindow(dona, win32con.SW_MINIMIZE)
+        except Exception:
+            pass
+        return True
+    win32gui.EnumWindows(ver, None)
+    if feitas:
+        print('TELA: minimizei ' + str(len(feitas)) + ' janela(s) de outro programa do Alterdata na frente do Contábil', flush=True)
+        time.sleep(.6)
+
+
 def para_frente(h):
     # a consulta na frente antes de digitar (02/12/2026: a visualização do DP aberta por cima pegava os cliques do período)
     try:
@@ -538,9 +615,17 @@ def preencher(h):
         passo('empresa ' + CODIGO + ' (já estava na tela)')
     else:
         passo('empresa ' + CODIGO)
-        limpar_e_digitar(emp, str(int(CODIGO)), 'campo Empresa: ' + str(int(CODIGO)), '{ENTER}')
-        time.sleep(1.5)
-        mensagem_na_frente('ao escolher a empresa ' + CODIGO)
+        # conferida logo depois de digitar (03/12/2026: o que se digitava foi parar noutra caixa e só se via no fim)
+        for vez in range(3):
+            para_frente(h)
+            limpar_e_digitar(emp, str(int(CODIGO)), 'campo Empresa: ' + str(int(CODIGO)), '{ENTER}')
+            time.sleep(1.5)
+            mensagem_na_frente('ao escolher a empresa ' + CODIGO)
+            v = so_digitos(valor_da_caixa(emp, itens(h)))
+            if v and int(v) == int(CODIGO):
+                break
+            diag('a empresa não ficou ' + CODIGO + ' (ficou "' + v + '"): de novo')
+            tirar_outros_da_frente(principal_do_contabil() or h)
     # a conta: a caixa estreita da mesma linha, depois da empresa (as largas são os nomes que o Alterdata mostra)
     textos = sorted([e for e in its if classe(e) == 'TcxTextEdit'], key=lambda e: (caixa(e)[1] // 20, caixa(e)[0]))
     linha = [e for e in textos if abs(caixa(e)[1] - caixa(emp)[1]) < 15 and caixa(e)[0] > caixa(emp)[0] + 5]
@@ -552,9 +637,16 @@ def preencher(h):
         passo('conta ' + CONTA + ' (já estava na tela)')
     else:
         passo('conta ' + CONTA)
-        limpar_e_digitar(conta[0], CONTA, 'campo Conta: ' + CONTA)
-        time.sleep(1)
-        mensagem_na_frente('ao escolher a conta ' + CONTA)
+        for vez in range(3):
+            para_frente(h)
+            limpar_e_digitar(conta[0], CONTA, 'campo Conta: ' + CONTA)
+            time.sleep(1)
+            mensagem_na_frente('ao escolher a conta ' + CONTA)
+            v = so_digitos(valor_da_caixa(conta[0], itens(h)))
+            if v == so_digitos(CONTA):
+                break
+            diag('a conta não ficou ' + CONTA + ' (ficou "' + v + '"): de novo')
+            tirar_outros_da_frente(principal_do_contabil() or h)
     mascaras = sorted([e for e in its if classe(e) == 'TcxMaskEdit'], key=lambda e: (caixa(e)[1] // 20, caixa(e)[0]))
     if len(mascaras) < 2:
         falhar('não achei as duas datas do período')
@@ -567,11 +659,15 @@ def preencher(h):
             clicar(c, 'período ' + d)
             keyboard.send_keys('{HOME}' + d.replace('/', '') + '{TAB}', pause=0.04)
             time.sleep(.4)
-            # não pegou (a data de antes ficou): seleciona tudo e digita de novo
-            if d not in valor_da_caixa(c, itens(h)):
+            # não pegou (a data de antes ficou, ou o clique não chegou na caixa): seleciona tudo e digita de novo, até 3 vezes
+            for vez in range(3):
+                if d in valor_da_caixa(c, itens(h)):
+                    break
+                diag('a data não ficou ' + d + ' (ficou "' + valor_da_caixa(c, itens(h)) + '"): de novo')
+                para_frente(h)
                 clicar(c, 'período ' + d + ' (de novo)')
-                keyboard.send_keys('{HOME}+{END}' + d.replace('/', '') + '{TAB}', pause=0.04)
-                time.sleep(.4)
+                keyboard.send_keys('{HOME}+{END}{DEL}' + d.replace('/', '') + '{TAB}', pause=0.04)
+                time.sleep(.5)
     # o que está na tela antes do Consultar: empresa, conta e período têm de ser os pedidos (02/12/2026: a conta errada não passa)
     its2 = itens(h)
     v_emp, v_conta = so_digitos(valor_da_caixa(emp, its2)), so_digitos(valor_da_caixa(conta[0], its2))
@@ -703,16 +799,43 @@ def alterar_contrapartida(h):
     return nome_conta
 
 
+def caixa_da_pesquisa(h, its=None):
+    """A caixa da "Localização avançada" (embaixo do período), ou None."""
+    its = its or itens(h)
+    rot = next((e for e in its if norm(nome(e)).startswith('localizacao avancada')), None)
+    if not rot:
+        return None
+    l, t, r, b = caixa(rot)
+    cands = sorted([e for e in its if tipo(e) == 'Edit' and caixa(e)[0] >= r - 4 and abs((caixa(e)[1] + caixa(e)[3]) // 2 - (t + b) // 2) < 15], key=lambda e: caixa(e)[0])
+    return cands[0] if cands else None
+
+
+def limpar_pesquisa(h):
+    """Zera a Localização avançada antes de consultar (03/12/2026, o Vitor: "ir lá no inputzinho da pesquisa e zerar também antes de
+    pesquisar"; a consulta reaproveitada ficou com "DIOGO JOSE DOS SANTOS" e o razão da 31001 da 237 saiu vazio)."""
+    its = itens(h)
+    cx = caixa_da_pesquisa(h, its)
+    if not cx:
+        return
+    if not valor_da_caixa(cx, its).strip():
+        return
+    passo('zerando a pesquisa que ficou na tela ("' + valor_da_caixa(cx, its)[:40] + '")')
+    clique('Localização avançada')
+    mouse.click(coords=meio(cx))
+    time.sleep(.2)
+    keyboard.send_keys('{END}+{HOME}{DEL}{END}{BACKSPACE 60}{ENTER}', pause=0.01)
+    time.sleep(1)
+
+
 def pesquisar(h, texto):
     """A "Localização avançada" (a caixa de pesquisa embaixo do período): o texto e Enter; a grade fica só com as linhas dele."""
     its = itens(h)
-    rot = next((e for e in its if norm(nome(e)).startswith('localizacao avancada')), None)
-    if not rot:
+    if not any(norm(nome(e)).startswith('localizacao avancada') for e in its):
         falhar('não achei a Localização avançada')
-    l, t, r, b = caixa(rot)
-    cands = sorted([e for e in its if tipo(e) == 'Edit' and caixa(e)[0] >= r - 4 and abs((caixa(e)[1] + caixa(e)[3]) // 2 - (t + b) // 2) < 15], key=lambda e: caixa(e)[0])
-    if not cands:
+    cx = caixa_da_pesquisa(h, its)
+    if not cx:
         falhar('não achei a caixa da Localização avançada')
+    cands = [cx]
     passo('pesquisando "' + texto + '"')
     clique('Localização avançada')
     mouse.click(coords=meio(cands[0]))
@@ -723,6 +846,524 @@ def pesquisar(h, texto):
     time.sleep(2)
     for m in mensagens():
         diag('depois da pesquisa, o Contábil disse: ' + texto_da_mensagem(m))
+
+
+def escala(h):
+    """As medidas foram tiradas na tela de 200% (03/12/2026, 2940x1846); a tela pode mudar (o acesso remoto em 1366x768, 100%):
+    o fator pelo DPI da janela (192 = 200%)."""
+    try:
+        import ctypes
+        d = ctypes.windll.user32.GetDpiForWindow(h)
+        if d:
+            return d / 192.0
+    except Exception:
+        pass
+    return 1.0
+
+
+def linha_da_grade(h, n=1):
+    """O meio da linha n da grade (pnlDados), contando do cabeçalho; sem ler a grade (o cxGrid não aparece no UI Automation)."""
+    pn = next((e for e in itens(h) if nome(e) == 'pnlDados'), None)
+    if not pn:
+        falhar('não achei a grade da consulta (pnlDados)')
+    l, t, r, b = caixa(pn)
+    k = escala(h)
+    return (l + int(600 * k), t + int((58 + (n - 1) * 34) * k))
+
+
+def janela_nova(antes, prazo=15):
+    def nova():
+        for x in topo_do_fiscal():
+            try:
+                if x not in antes and win32gui.IsWindowVisible(x) and not win32gui.GetClassName(x).startswith(('TdxBar', 'tooltips')):
+                    return x
+            except Exception:
+                continue
+        return None
+    return esperar(nova, prazo, .3)
+
+
+def fechar_sem_gravar(f):
+    """Fecha o lançamento sem gravar: Cancelar/Fechar se houver, senão Esc; a pergunta de salvar leva Não; por fim WM_CLOSE."""
+    b = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') in ('cancelar', 'fechar', 'sair')), None)
+    if b:
+        clique(nome(b))
+        mouse.click(coords=meio(b))
+    else:
+        keyboard.send_keys('{ESC}')
+    for _ in range(10):
+        time.sleep(.6)
+        for m in mensagens():
+            diag('ao fechar o lançamento, o Contábil perguntou: ' + texto_da_mensagem(m))
+            responder_nao(m)
+        if not win32gui.IsWindow(f) or not win32gui.IsWindowVisible(f):
+            return True
+    win32gui.PostMessage(f, win32con.WM_CLOSE, 0, 0)
+    time.sleep(1)
+    for m in mensagens():
+        responder_nao(m)
+    return not win32gui.IsWindow(f) or not win32gui.IsWindowVisible(f)
+
+
+def explorar_lancamento(h):
+    """Duplo clique na primeira linha da consulta: descreve a tela do lançamento e fecha sem gravar."""
+    time.sleep(1.5)
+    antes = set(topo_do_fiscal())
+    x, y = linha_da_grade(h, 1)
+    passo('abrindo o lançamento da primeira linha (duplo clique)')
+    clique('primeira linha da grade')
+    mouse.double_click(coords=(x, y))
+    f = janela_nova(antes)
+    if not f:
+        avisos = ' / '.join(texto_da_mensagem(m) for m in mensagens())
+        falhar('o duplo clique na linha não abriu o lançamento' + (': ' + avisos if avisos else ''))
+    time.sleep(1.5)
+    contar_tela(f, 'o lançamento aberto')
+    fechou = fechar_sem_gravar(f)
+    passo('fechei o lançamento sem gravar' if fechou else 'o lançamento não fechou')
+    fim(ok=False, erro='explorei a tela do lançamento (nada gravado)' + ('' if fechou else '; ela ficou aberta'))
+
+
+def explorar_insert(h):
+    """O Insert numa linha da consulta (o caminho do Vitor para um lançamento novo): descreve cada janela que abrir (a do lote/
+    movimento e a do lançamento) e fecha tudo sem gravar."""
+    time.sleep(1.5)
+    antes = set(topo_do_fiscal())
+    x, y = linha_da_grade(h, 1)
+    passo('selecionando a primeira linha e Insert')
+    clique('primeira linha da grade')
+    mouse.click(coords=(x, y))
+    time.sleep(.6)
+    keyboard.send_keys('{INSERT}')
+    abertas = []
+    for _ in range(2):
+        f = janela_nova(antes | set(abertas), 12)
+        if not f:
+            break
+        time.sleep(1.5)
+        abertas.append(f)
+        contar_tela(f, 'a janela do Insert ' + str(len(abertas)))
+        for m in mensagens():
+            diag('o Contábil disse: ' + texto_da_mensagem(m))
+    if not abertas:
+        avisos = ' / '.join(texto_da_mensagem(m) for m in mensagens())
+        falhar('o Insert não abriu nada' + (': ' + avisos if avisos else ''))
+    ok = all(fechar_sem_gravar(f) for f in reversed(abertas))
+    passo('fechei sem gravar' if ok else 'alguma janela não fechou')
+    fim(ok=False, erro='explorei o Insert (nada gravado)' + ('' if ok else '; ficou janela aberta'))
+
+
+def _teclas(t):
+    return ''.join('{' + c + '}' if c in '+^%~(){}[]' else c for c in t)
+
+
+def caixa_em(f, dx, dy, cls='TcxCustomInnerTextEdit'):
+    """A caixa no lugar visto na tela do lançamento (03/12/2026), em relação à janela, com folga."""
+    fx0, fy0, _, _ = win32gui.GetWindowRect(f)
+    k = escala(f)
+    for e in itens(f):
+        if classe(e) == cls:
+            l, t, _, _ = caixa(e)
+            if abs(l - fx0 - dx * k) <= 20 * k + 2 and abs(t - fy0 - dy * k) <= 20 * k + 2:
+                return e
+    return None
+
+
+def esperar_gravar(f):
+    """Depois do Gravar: a "Confirmação" (03/12/2026: "Mês/Ano do lançamento diferente do Mês/Ano de Processamento atual. Deseja
+    continuar?"; o Vitor: "é só você clicar sim") leva Sim; um aviso de sucesso leva OK; outro aviso para. Gravou quando a tela
+    fecha ou limpa o valor para o próximo lançamento (aí fecha a tela em branco)."""
+    limite = time.time() + 40
+    while time.time() < limite:
+        time.sleep(.8)
+        for m in mensagens():
+            titulo_m = win32gui.GetWindowText(m) or ''
+            t = texto_da_mensagem(m)
+            if norm(titulo_m) == 'confirmacao' and botao_win32(m, 'Sim'):
+                diag('depois do Gravar, a Confirmação: Sim')
+                clique('Sim (Confirmação)')
+                win32gui.PostMessage(botao_win32(m, 'Sim'), win32con.BM_CLICK, 0, 0)
+                time.sleep(1)
+                continue
+            diag('depois do Gravar, o Contábil disse: ' + t)
+            if any(p in norm(t) for p in ('sucesso', 'incluid', 'gravad', 'conclu', 'realizad')):
+                bb = botao_win32(m, 'OK', 'Fechar')
+                if bb:
+                    win32gui.PostMessage(bb, win32con.BM_CLICK, 0, 0)
+                time.sleep(.5)
+            else:
+                falhar('depois do Gravar, o Contábil perguntou/avisou: ' + t + ' (não respondi; a tela ficou como está)')
+        if not win32gui.IsWindow(f) or not win32gui.IsWindowVisible(f):
+            return
+        if mensagens():
+            continue
+        e = caixa_em(f, 668, 98)
+        if e is not None and valor(e) in ('', '0,00'):
+            time.sleep(.5)
+            fechar_sem_gravar(f)
+            return
+    contar_tela(f, 'o lançamento depois do Gravar')
+    falhar('o lançamento continua preenchido depois do Gravar')
+
+
+def retomar_insert():
+    """O lançamento novo que ficou na tela de uma vez anterior (03/12/2026: parou na Confirmação): se a tela "Lançamentos
+    (Cadastramento)" estiver aberta com a mesma data, valor e contas do pedido, continua dali (Sim na Confirmação ou Gravar)."""
+    f = next((x for x in topo_do_fiscal() if win32gui.IsWindowVisible(x) and win32gui.GetClassName(x).startswith('TfrmEdicaoLanc')
+              and 'cadastramento' in norm(win32gui.GetWindowText(x) or '')), None)
+    if not f:
+        return False
+    v = {k: valor(caixa_em(f, *xy) or f) for k, xy in (('data', (196, 98)), ('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))}
+    diag('o lançamento que ficou aberto: ' + json.dumps(v, ensure_ascii=False))
+    if (v['data'], v['valor'], v['debito'], v['credito']) != (LANC.get('data'), LANC.get('valor'), LANC.get('debito'), LANC.get('credito')):
+        falhar('há um lançamento aberto no Contábil diferente do pedido (' + json.dumps(v, ensure_ascii=False) + '): não mexi')
+    passo('o lançamento já estava preenchido na tela: continuo dali')
+    if not mensagens():
+        g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
+        if not g:
+            falhar('não achei o Gravar do lançamento')
+        clique('Gravar')
+        mouse.click(coords=meio(g))
+    esperar_gravar(f)
+    # o Atualizar depois de todo lançamento novo (03/12/2026, o Vitor: "sempre que você fazer um lançamento novo, você clica em atualizar")
+    c = consulta_aberta(principal_do_contabil())
+    a = next((e for e in itens(c) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None) if c else None
+    if a:
+        clicar(a, 'Atualizar')
+        time.sleep(1.5)
+    passo('gravado: D ' + v['debito'] + ' / C ' + v['credito'] + ' ' + v['valor'] + ' em ' + v['data'])
+    fim(ok=True, consultado=True, inserido=True, lote=(win32gui.GetWindowText(f) or '')[:80] if win32gui.IsWindow(f) else '')
+
+
+def inserir_lancamento(h):
+    """Um lançamento novo (03/12/2026, o Vitor: "clica em Insert"; o lote separado do NADS "para a gente ter controle do que você
+    lançou"): Insert numa linha da consulta, a Seleção de lote (Novo com a descrição, ou Abrir com o código), e na tela do lançamento
+    a data, o valor, o débito, o crédito e o histórico. Confere tudo na tela (as contas com nome; a credora com a trava do nome) antes
+    do Gravar; qualquer coisa fora disso fecha sem gravar."""
+    data, vl, deb, cred = LANC.get('data', ''), LANC.get('valor', ''), LANC.get('debito', ''), LANC.get('credito', '')
+    hist, lote = LANC.get('historico', ''), LANC.get('lote', '') or 'LANCAMENTOS DO NADS'
+    time.sleep(1.5)
+    antes = set(topo_do_fiscal())
+    x, y = linha_da_grade(h, 1)
+    passo('selecionando a primeira linha e Insert')
+    clique('primeira linha da grade')
+    mouse.click(coords=(x, y))
+    time.sleep(.6)
+    keyboard.send_keys('{INSERT}')
+    sel = janela_nova(antes, 12)
+    if not sel or win32gui.GetClassName(sel) != 'TfrmSelecionaFormaLancamentoNoLote':
+        if sel:
+            contar_tela(sel, 'abriu')
+            fechar_sem_gravar(sel)
+        falhar('o Insert não abriu a Seleção de lote')
+    time.sleep(1)
+    its = itens(sel)
+    radio = {norm(nome(e)).replace('&', ''): e for e in its if tipo(e) == 'RadioButton'}
+    caixas = sorted([e for e in its if classe(e) == 'TcxCustomInnerTextEdit'], key=lambda e: (caixa(e)[1], caixa(e)[0]))
+    if 'novo' not in radio or 'abrir' not in radio or len(caixas) < 2:
+        contar_tela(sel, 'a Seleção de lote')
+        fechar_sem_gravar(sel)
+        falhar('a Seleção de lote não está como a conhecida (Novo/Abrir)')
+    if lote.isdigit():
+        passo('lote: abrir o ' + lote)
+        r = radio['abrir']
+        mouse.click(coords=(caixa(r)[0] + 30, (caixa(r)[1] + caixa(r)[3]) // 2))
+        time.sleep(.5)
+        cod = min([e for e in caixas if caixa(e)[1] > caixa(caixas[0])[1] + 20], key=lambda e: caixa(e)[0])
+        limpar_e_digitar(cod, lote, 'código do lote')
+    else:
+        passo('lote novo: ' + lote)
+        r = radio['novo']
+        mouse.click(coords=(caixa(r)[0] + 30, (caixa(r)[1] + caixa(r)[3]) // 2))
+        time.sleep(.5)
+        clicar(caixas[0], 'descrição do lote')
+        keyboard.send_keys('{END}+{HOME}{DEL}', pause=0.02)
+        keyboard.send_keys(_teclas(lote), pause=0.03, with_spaces=True)
+    time.sleep(.8)
+    b = next((e for e in itens(sel) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'selecionar'), None)
+    if not b:
+        fechar_sem_gravar(sel)
+        falhar('não achei o Selecionar da Seleção de lote')
+    antes2 = set(topo_do_fiscal())
+    clique('Selecionar')
+    mouse.click(coords=meio(b))
+    f = None
+    limite = time.time() + 20
+    while time.time() < limite and not f:
+        time.sleep(.5)
+        for m in mensagens():
+            t = texto_da_mensagem(m)
+            responder_nao(m)
+            if win32gui.IsWindow(sel):
+                fechar_sem_gravar(sel)
+            falhar('ao selecionar o lote, o Contábil disse: ' + t)
+        f = next((x for x in topo_do_fiscal() if x not in antes2 and win32gui.IsWindowVisible(x) and win32gui.GetClassName(x).startswith('TfrmEdicaoLanc')), None)
+    if not f:
+        falhar('a tela do lançamento não abriu depois do Selecionar')
+    titulo = win32gui.GetWindowText(f) or ''
+    passo('tela do lançamento: ' + titulo[:80])
+    time.sleep(1.5)
+
+    def desistir(motivo):
+        contar_tela(f, 'o lançamento quando desisti')
+        fechar_sem_gravar(f)
+        falhar(motivo + ' (fechei sem gravar)')
+    campos = {'data': caixa_em(f, 196, 98), 'valor': caixa_em(f, 668, 98), 'debito': caixa_em(f, 28, 254), 'credito': caixa_em(f, 28, 334),
+              'historico': caixa_em(f, 286, 402, 'TcxCustomInnerMemo')}
+    falta = [k for k, v in campos.items() if not v]
+    if falta:
+        desistir('não achei na tela do lançamento: ' + ', '.join(falta))
+    passo('data ' + data + ', valor ' + vl + ', débito ' + deb + ', crédito ' + cred)
+    limpar_e_digitar(campos['data'], data, 'data')
+    time.sleep(.4)
+    limpar_e_digitar(campos['valor'], vl, 'valor')
+    time.sleep(.4)
+    limpar_e_digitar(campos['debito'], deb, 'conta devedora')
+    time.sleep(1.2)
+    limpar_e_digitar(campos['credito'], cred, 'conta credora')
+    time.sleep(1.2)
+    for m in mensagens():
+        t = texto_da_mensagem(m)
+        responder_nao(m)
+        desistir('o Contábil avisou ao preencher: ' + t)
+    clicar(campos['historico'], 'histórico')
+    keyboard.send_keys('^a{DEL}', pause=0.02)
+    keyboard.send_keys(_teclas(hist), pause=0.02, with_spaces=True)
+    time.sleep(1)
+    for m in mensagens():
+        t = texto_da_mensagem(m)
+        responder_nao(m)
+        desistir('o Contábil avisou ao preencher: ' + t)
+    # a conferência na tela
+    v = {k: valor(e) for k, e in ((k, caixa_em(f, *xy)) for k, xy in (('data', (196, 98)), ('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))) if e}
+    nome_deb = valor(caixa_em(f, 292, 254) or campos['debito'])
+    nome_cred = valor(caixa_em(f, 292, 334) or campos['credito'])
+    memo = valor(caixa_em(f, 286, 402, 'TcxCustomInnerMemo') or campos['historico'])
+    diag('na tela: ' + json.dumps(v, ensure_ascii=False) + ', débito "' + nome_deb + '", crédito "' + nome_cred + '", histórico "' + memo[:120] + '"')
+    if v.get('data') != data or v.get('valor') != vl or v.get('debito') != deb or v.get('credito') != cred:
+        desistir('a tela não ficou com o que pedi')
+    if not nome_deb or nome_deb.isdigit() or not nome_cred or nome_cred.isdigit():
+        desistir('o Alterdata não mostrou o nome das contas')
+    if NOME_TEM and norm(NOME_TEM) not in norm(nome_cred):
+        desistir('a conta credora ' + cred + ' é "' + nome_cred + '", sem "' + NOME_TEM + '" no nome')
+    if norm(hist[:20]) not in norm(memo):
+        desistir('o histórico não ficou na tela')
+    g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
+    if not g:
+        desistir('não achei o Gravar do lançamento')
+    passo('gravando: D ' + deb + ' ' + nome_deb + ' / C ' + cred + ' ' + nome_cred + ' ' + vl)
+    clique('Gravar')
+    mouse.click(coords=meio(g))   # o Gravar só aqui, no lançamento pedido (o clicar() barra o Gravar)
+    esperar_gravar(f)
+    a = next((e for e in itens(h) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None)
+    if a:
+        clicar(a, 'Atualizar')
+        time.sleep(1.5)
+    passo('gravado no ' + titulo[:60])
+    fim(ok=True, consultado=True, inserido=True, nomeConta=nome_cred, lote=titulo[:80])
+
+
+def marcar_todas(h):
+    """A caixinha do cabeçalho da grade: marca todas as linhas que a consulta mostra."""
+    its = itens(h)
+    _, y0, _, _ = win32gui.GetWindowRect(h)
+    k = escala(h)
+    caixas = sorted([e for e in its if tipo(e) == 'CheckBox' and not nome(e) and caixa(e)[1] - y0 > 250 * k], key=lambda e: (caixa(e)[1], caixa(e)[0]))
+    if not caixas:
+        falhar('não achei a caixinha de marcar todas as linhas (a consulta trouxe linhas?)')
+    passo('marcando todas as linhas')
+    clicar(caixas[0], 'marcar todas')
+    time.sleep(.6)
+    try:
+        if caixas[0].get_toggle_state() != 1:
+            clicar(caixas[0], 'marcar todas (de novo)')
+            time.sleep(.6)
+    except Exception:
+        pass
+
+
+def conciliar(h):
+    """A conciliação manual (03/12/2026, o Vitor: "toda vez que você somar os lançamentos, eles forem zerados, você aperta F7 ...
+    sempre quando você aperta F7, você clica sim"): marca todas as linhas da consulta (a pesquisa deixa só as do funcionário), F7,
+    Sim em cada confirmação, e Atualizar. Quem pede confere antes que a soma zera."""
+    time.sleep(1.5)
+    marcar_todas(h)
+    para_frente(h)
+    passo('F7 (conciliação manual)')
+    clique('F7')
+    keyboard.send_keys('{F7}')
+    respondidas = 0
+    limite = time.time() + 25
+    quieto = time.time()
+    while time.time() < limite and time.time() - quieto < 5:
+        time.sleep(.6)
+        for m in mensagens():
+            quieto = time.time()
+            t = texto_da_mensagem(m)
+            sim = botao_win32(m, 'Sim')
+            ok = botao_win32(m, 'OK')
+            diag('depois do F7, o Contábil: ' + t + (' → Sim' if sim else ' → OK' if ok else ''))
+            b = sim or ok
+            if not b:
+                falhar('depois do F7 apareceu "' + t + '" sem Sim nem OK; não respondi')
+            win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
+            respondidas += 1
+            time.sleep(.8)
+    atualizar_consulta(h)
+    passo('conciliado' + (' (' + str(respondidas) + ' confirmação(ões): Sim)' if respondidas else ''))
+    fim(ok=True, consultado=True, conciliado=True)
+
+
+def abrir_linha_que_bate(h, bate, oque, maximo=12):
+    """Duplo clique linha a linha (a grade não se lê): a tela do lançamento que bate com o pedido fica aberta; as outras fecham sem
+    gravar. Acabaram as linhas (o duplo clique não abre nada) ou passou do máximo: None."""
+    time.sleep(1.2)
+    for n in range(1, maximo + 1):
+        antes = set(topo_do_fiscal())
+        x, y = linha_da_grade(h, n)
+        clique('linha ' + str(n) + ' da grade')
+        mouse.double_click(coords=(x, y))
+        f = janela_nova(antes, 8)
+        if not f:
+            for m in mensagens():
+                responder_nao(m)
+            break
+        time.sleep(1.2)
+        if win32gui.GetClassName(f).startswith('TfrmEdicaoLanc') and bate(f):
+            passo(oque + ': linha ' + str(n))
+            return f
+        fechar_sem_gravar(f)
+        time.sleep(.4)
+    return None
+
+
+def _lido(f):
+    return {k: valor(caixa_em(f, *xy) or f) for k, xy in (('data', (196, 98)), ('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))}
+
+
+def editar_valor(h):
+    """Troca o valor do pagamento da rescisão (03/12/2026, o Vitor: "se for caixa, pode alterar sim ... altera pelo líquido da
+    rescisão"; "se for banco, não altera, não mexe em nada"). Duplo clique na primeira linha; só mexe se a tela tiver o valor antigo,
+    o débito e o crédito pedidos e o nome da credora tiver o pedaço da trava ("caixa"); troca o valor, confere e grava."""
+    v_antes, v_novo, deb, cred = LANC.get('valor', ''), LANC.get('valorNovo', ''), LANC.get('debito', ''), LANC.get('credito', '')
+    f = abrir_linha_que_bate(h, lambda f: (lambda v: (v['valor'], v['debito'], v['credito']) == (v_antes, deb, cred))(_lido(f)), 'o pagamento de ' + v_antes)
+    if not f:
+        falhar('não achei na consulta o lançamento de ' + v_antes + ' (D ' + deb + ' / C ' + cred + ')')
+
+    def desistir(motivo):
+        contar_tela(f, 'o lançamento quando desisti')
+        fechar_sem_gravar(f)
+        falhar(motivo + ' (fechei sem gravar)')
+    if not win32gui.GetClassName(f).startswith('TfrmEdicaoLanc'):
+        desistir('abriu a janela ' + descrever(f) + ', não a do lançamento')
+    lido = {k: valor(caixa_em(f, *xy) or f) for k, xy in (('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))}
+    nome_cred = valor(caixa_em(f, 292, 334) or f)
+    diag('o lançamento: ' + json.dumps(lido, ensure_ascii=False) + ', crédito "' + nome_cred + '"')
+    if (lido['valor'], lido['debito'], lido['credito']) != (v_antes, deb, cred):
+        desistir('o lançamento da primeira linha não é o pedido (' + json.dumps(lido, ensure_ascii=False) + ')')
+    if not NOME_TEM or norm(NOME_TEM) not in norm(nome_cred):
+        desistir('a conta credora ' + cred + ' é "' + nome_cred + '", sem "' + (NOME_TEM or '?') + '" no nome: só altero pagamento pelo caixa')
+    passo('pagamento ' + v_antes + ' → ' + v_novo + ' (D ' + deb + ' / C ' + cred + ' ' + nome_cred + ')')
+    limpar_e_digitar(caixa_em(f, 668, 98), v_novo, 'valor')
+    time.sleep(1)
+    for m in mensagens():
+        t = texto_da_mensagem(m)
+        responder_nao(m)
+        desistir('o Contábil avisou ao trocar o valor: ' + t)
+    lido2 = {k: valor(caixa_em(f, *xy) or f) for k, xy in (('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))}
+    if (lido2['valor'], lido2['debito'], lido2['credito']) != (v_novo, deb, cred):
+        desistir('a tela não ficou como pedi (' + json.dumps(lido2, ensure_ascii=False) + ')')
+    g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
+    if not g:
+        desistir('não achei o Gravar do lançamento')
+    passo('gravando')
+    clique('Gravar')
+    mouse.click(coords=meio(g))   # o Gravar só aqui, no lançamento pedido (o clicar() barra o Gravar)
+    esperar_gravar(f)
+    atualizar_consulta(h)
+    passo('gravado: pagamento de ' + v_novo)
+    fim(ok=True, consultado=True, alterado=True, nomeConta=nome_cred)
+
+
+def editar_lancamento(h):
+    """Troca a conta credora do lançamento (03/12/2026, o Vitor: "clica 2 vezes dentro do lançamento e altera a conta credora para
+    rescisões a pagar"). Duplo clique na primeira linha da consulta; só mexe se a tela mostrar o valor, o débito (a conta consultada) e
+    o crédito antigo pedidos; troca o crédito, confere o nome da conta nova (a trava do nome) e grava. Qualquer coisa fora disso:
+    fecha sem gravar."""
+    valor_pedido, cred_novo, cred_antes = LANC.get('valor', ''), LANC.get('credito', ''), LANC.get('creditoAntes', '')
+    f = abrir_linha_que_bate(h, lambda f: (lambda v: (v['valor'], v['debito'], v['credito']) == (valor_pedido, CONTA, cred_antes))(_lido(f)), 'o lançamento de ' + valor_pedido)
+    if not f:
+        falhar('não achei na consulta o lançamento de ' + valor_pedido + ' (D ' + CONTA + ' / C ' + cred_antes + ')')
+
+    def desistir(motivo):
+        contar_tela(f, 'o lançamento quando desisti')
+        fechar_sem_gravar(f)
+        falhar(motivo + ' (fechei sem gravar)')
+    if not win32gui.GetClassName(f).startswith('TfrmEdicaoLanc'):
+        desistir('abriu a janela ' + descrever(f) + ', não a do lançamento')
+
+    def caixas():
+        return [e for e in itens(f) if classe(e) == 'TcxCustomInnerTextEdit']
+    cx = caixas()
+    if not any(valor(e) == valor_pedido for e in cx):
+        desistir('a primeira linha não é o lançamento de ' + valor_pedido + ' (valores na tela: ' + ', '.join(valor(e) for e in cx if ',' in valor(e)) + ')')
+    deb = next((e for e in cx if valor(e) == CONTA), None)
+    if not deb:
+        desistir('o débito do lançamento não é a conta ' + CONTA)
+    cred = next((e for e in cx if valor(e) == cred_antes and caixa(e)[1] > caixa(deb)[1] + 10 and abs(caixa(e)[0] - caixa(deb)[0]) < 15), None)
+    if not cred:
+        desistir('o crédito do lançamento não é a conta ' + cred_antes)
+    passo('lançamento de ' + valor_pedido + ': débito ' + CONTA + ', crédito ' + cred_antes + ' → ' + cred_novo)
+    pos = caixa(cred)
+    limpar_e_digitar(cred, cred_novo, 'conta credora')
+    time.sleep(1.5)
+    for m in mensagens():
+        t = texto_da_mensagem(m)
+        responder_nao(m)
+        desistir('o Contábil não aceitou a conta ' + cred_novo + ': ' + t)
+    cx = caixas()
+    novo = next((e for e in cx if abs(caixa(e)[0] - pos[0]) < 8 and abs(caixa(e)[1] - pos[1]) < 8), None)
+    if not novo or valor(novo) != cred_novo:
+        desistir('a conta credora não ficou ' + cred_novo + ' (ficou "' + (valor(novo) if novo else '?') + '")')
+    nome_conta = next((valor(e) for e in cx if abs(caixa(e)[1] - pos[1]) < 8 and caixa(e)[0] > pos[2] - 5 and valor(e)), '')
+    diag('a conta ' + cred_novo + ' na tela: "' + nome_conta + '"')
+    if not nome_conta or nome_conta.isdigit():
+        desistir('o Alterdata não mostrou o nome da conta ' + cred_novo)
+    if NOME_TEM and norm(NOME_TEM) not in norm(nome_conta):
+        desistir('a conta ' + cred_novo + ' é "' + nome_conta + '", sem "' + NOME_TEM + '" no nome')
+    if not any(valor(e) == valor_pedido for e in cx) or not any(valor(e) == CONTA for e in cx):
+        desistir('o valor ou o débito mudou na tela')
+    g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
+    if not g:
+        desistir('não achei o Gravar do lançamento')
+    passo('gravando (crédito ' + cred_novo + ' ' + nome_conta + ')')
+    clique('Gravar')
+    mouse.click(coords=meio(g))   # o Gravar só aqui, no lançamento pedido (o clicar() barra o Gravar)
+    limite = time.time() + 30
+    while time.time() < limite:
+        time.sleep(.6)
+        for m in mensagens():
+            t = texto_da_mensagem(m)
+            diag('depois do Gravar, o Contábil disse: ' + t)
+            if any(p in norm(t) for p in ('sucesso', 'alterad', 'gravad', 'conclu', 'realizad')):
+                b = botao_win32(m, 'OK', 'Fechar')
+                if b:
+                    x_0, y_0, x_1, y_1 = win32gui.GetWindowRect(b)
+                    mouse.click(coords=((x_0 + x_1) // 2, (y_0 + y_1) // 2))
+                time.sleep(.5)
+            else:
+                falhar('depois do Gravar, o Contábil perguntou/avisou: ' + t + ' (não respondi; a tela ficou como está)')
+        if not win32gui.IsWindow(f) or not win32gui.IsWindowVisible(f):
+            break
+    if win32gui.IsWindow(f) and win32gui.IsWindowVisible(f):
+        contar_tela(f, 'o lançamento depois do Gravar')
+        falhar('o lançamento continua aberto depois do Gravar')
+    a = next((e for e in itens(h) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None)
+    if a:
+        clicar(a, 'Atualizar')
+        time.sleep(1.5)
+    passo('gravado: crédito ' + cred_novo + ' (' + nome_conta + ')')
+    fim(ok=True, consultado=True, alterado=True, nomeConta=nome_conta)
 
 
 def checar_aviso(quando):
@@ -832,12 +1473,15 @@ try:
     principal = principal_do_contabil()
     if not principal:
         fim(ok=False, erro='o Alterdata Contábil não está aberto')
+    tirar_outros_da_frente(principal)
     win32gui.ShowWindow(principal, win32con.SW_MAXIMIZE)
     try:
         win32gui.SetForegroundWindow(principal)
     except Exception:
         pass
     time.sleep(.6)
+    if LANC.get('acao') == 'inserir':
+        retomar_insert()
     for m in mensagens():
         responder_nao(m)
     # um menu que ficou aberto (o Ajustes em bloco de uma vez que parou no meio): o Esc fecha
@@ -849,9 +1493,22 @@ try:
     for m in mensagens():
         responder_nao(m)
     form = abrir_a_consulta(principal)
+    limpar_pesquisa(form)   # sempre zerada antes de consultar: a pesquisa velha filtra a consulta nova
     preencher(form)
     if PESQUISA:
         pesquisar(form, PESQUISA)
+    if LANC.get('acao') == 'explorar':
+        explorar_lancamento(form)
+    if LANC.get('acao') == 'explorarInserir':
+        explorar_insert(form)
+    if LANC.get('acao') == 'editar':
+        editar_lancamento(form)
+    if LANC.get('acao') == 'inserir':
+        inserir_lancamento(form)
+    if LANC.get('acao') == 'editarValor':
+        editar_valor(form)
+    if LANC.get('acao') == 'conciliar':
+        conciliar(form)
     if CONTRAPARTIDA:
         nome_conta = alterar_contrapartida(form)
         passo('contrapartida trocada para ' + CONTRAPARTIDA + ': a tela fica aberta')
@@ -860,8 +1517,9 @@ try:
         passo('consultado' + (' e filtrado por "' + PESQUISA + '"' if PESQUISA else '') + ': a tela fica aberta')
         fim(ok=True, consultado=True)
     arquivo = exportar(form)
-    passo('razão salvo')
-    limpar()
+    passo('razão salvo' + (': a tela fica aberta' if MANTER else ''))
+    if not MANTER:
+        limpar()
     fim(ok=True, arquivo=arquivo, bytes=os.path.getsize(arquivo))
 except SystemExit:
     raise

@@ -1812,13 +1812,17 @@ service cloud.firestore {
         // o "só consultar" (02/12/2026, Vitor ensinando do zero): preenche a Consulta de Movimentos, Consultar e para com a tela aberta
         // a contrapartida em bloco (02/12/2026, o "Alterar contas em lote" que o Vitor gravou): consulta e troca a contrapartida de
         // todas as linhas da consulta para a conta pedida (só o código, só números)
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'conta', 'competencia', 'ate', 'soConsultar', 'contrapartida', 'contrapartidaNome', 'pesquisa', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'conta', 'competencia', 'ate', 'soConsultar', 'contrapartida', 'contrapartidaNome', 'pesquisa', 'lancamento', 'criadoEm', 'criadoPor', 'criadoPorUid'])
         && (!('soConsultar' in request.resource.data) || request.resource.data.soConsultar is bool)
         && (!('contrapartida' in request.resource.data) || (request.resource.data.contrapartida is string && request.resource.data.contrapartida.matches('^[0-9]{1,10}$')))
         // e a trava do nome (o robô só grava se o nome da conta nova no Alterdata tiver este pedaço, ex.: "deprecia")
         && (!('contrapartidaNome' in request.resource.data) || (request.resource.data.contrapartidaNome is string && request.resource.data.contrapartidaNome.size() <= 40))
         // e a pesquisa na Localização avançada (02/12/2026, a rescisão: o nome do funcionário filtra as linhas)
         && (!('pesquisa' in request.resource.data) || (request.resource.data.pesquisa is string && request.resource.data.pesquisa.size() <= 60))
+        // o lançamento (03/12/2026, a correção da rescisão que o Vitor ensinou): abrir o lançamento da consulta e trocar a conta
+        && (!('lancamento' in request.resource.data) || (request.resource.data.lancamento is map
+            && request.resource.data.lancamento.keys().hasOnly(['acao', 'valor', 'valorNovo', 'credito', 'creditoAntes', 'debito', 'data', 'historico', 'lote'])
+            && request.resource.data.lancamento.acao in ['explorar', 'explorarInserir', 'editar', 'editarValor', 'inserir', 'conciliar']))
         && request.resource.data.codigo is int && request.resource.data.codigo > 0
         && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
         && request.resource.data.conta is string && request.resource.data.conta.matches('^[0-9.]{1,30}$')
@@ -1839,6 +1843,42 @@ service cloud.firestore {
         && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
         && request.resource.data.ate is string && request.resource.data.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
         && request.resource.data.ate >= request.resource.data.competencia
+        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
+        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+      // substituir contas pela Manutenção do Contábil (03/12/2026, a rotina que o Vitor gravou): a troca em massa de uma conta por
+      // outra no período; só o admin, só no robô do PC; simular=true preenche, confere e cancela; contrapartidaNome é a trava do nome
+      allow create: if ehAdmin()
+        && request.resource.data.status == 'pendentePc'
+        && request.resource.data.tipo == 'substituirContas'
+        && request.resource.data.criadoPorUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'de', 'para', 'competencia', 'ate', 'simular', 'contrapartidaNome', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && request.resource.data.codigo is int && request.resource.data.codigo > 0
+        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
+        && request.resource.data.de is string && request.resource.data.de.matches('^[0-9]{1,10}$')
+        && request.resource.data.para is string && request.resource.data.para.matches('^[0-9]{1,10}$')
+        && request.resource.data.de != request.resource.data.para
+        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && request.resource.data.ate is string && request.resource.data.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && request.resource.data.ate >= request.resource.data.competencia
+        && (!('simular' in request.resource.data) || request.resource.data.simular is bool)
+        && (!('contrapartidaNome' in request.resource.data) || (request.resource.data.contrapartidaNome is string && request.resource.data.contrapartidaNome.size() <= 40))
+        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
+        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+      // a conferência da rescisão de ponta a ponta (03/12/2026, a rotina única que o Vitor pediu): o TRCT do DP, a Rescisões a pagar
+      // de cada funcionário, as correções das regras dele e a conciliação; só no robô do PC ('pendentePc'). contas: os códigos da
+      // Rescisões a pagar, da Salários a pagar e da INSS a recolher (sem elas, as da 363); corrigir=false só confere
+      allow create: if (ehAdmin() || doSetor('contabil') || doSetor('dp'))
+        && request.resource.data.status == 'pendentePc'
+        && request.resource.data.tipo == 'conferirRescisao'
+        && request.resource.data.criadoPorUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'competencia', 'ate', 'contas', 'corrigir', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && request.resource.data.codigo is int && request.resource.data.codigo > 0
+        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
+        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && request.resource.data.ate is string && request.resource.data.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && request.resource.data.ate >= request.resource.data.competencia
+        && (!('corrigir' in request.resource.data) || request.resource.data.corrigir is bool)
+        && (!('contas' in request.resource.data) || (request.resource.data.contas is map && request.resource.data.contas.keys().hasOnly(['rescisoes', 'salarios', 'inss'])))
         && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
         && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
       // olhar a tela e abrir um programa do Alterdata pelo WPHD (02/12/2026, Vitor ensinando o DP: "grava a rescisão aí, abre,

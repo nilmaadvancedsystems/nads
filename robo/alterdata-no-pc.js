@@ -157,6 +157,6 @@ async function olharAtualizacao() {
   log('chegou código novo do robô (' + mudou.split('\n').slice(0, 6).join(', ') + '): saio com calma para o iniciar.cmd atualizar');
   void ocupado.pedirParada('atualização do GitHub');
 }
-// a cada minuto (17/11/2026, Vitor: "corrija o mais rapido possivel esse robo": o git fetch é barato)
-if (!process.env.ALTERDATA_SEM_ATUALIZAR) setInterval(() => { void olharAtualizacao(); }, 60 * 1000).unref();
-setTimeout(() => { void olharAtualizacao(); }, 20 * 1000).unref();
+// a cada 15 s (03/12/2026, Vitor: "fazer em tempo real ... tira esse delay"; antes, a cada minuto): o git fetch é barato
+if (!process.env.ALTERDATA_SEM_ATUALIZAR) setInterval(() => { void olharAtualizacao(); }, 15 * 1000).unref();
+setTimeout(() => { void olharAtualizacao(); }, 8 * 1000).unref();
