@@ -12,6 +12,12 @@ type Vm = ReturnType<typeof useBalanceteDoAlterdata>;
 const real = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const ouTraco = (n: number) => (n ? real(n) : '—');
 const dia = (iso: string) => iso.split('-').reverse().join('/');
+/** quando o robô tirou estes números: " · lido em 03/12 às 03:10" (sem a data, nada) */
+const quando = (iso: string) => {
+  const em = new Date(iso);
+  if (!iso || Number.isNaN(em.getTime())) return '';
+  return ' · lido em ' + em.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ' + em.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+};
 const nomeConta = (c: LadoDoLancamento) => (c.classificador ? c.classificador + ' · ' : '') + c.descricao;
 const periodo = (competencia: string) => (competencia.length === 4 ? 'ano de ' + competencia : t.rotuloCompetencia(competencia));
 
@@ -118,7 +124,7 @@ export function BalanceteDoAlterdata(props: Parameters<typeof useBalanceteDoAlte
       <section className="card fc-cartao">
         <header className="fc-cartao-topo">
           <h3 className="fc-cartao-titulo">Balancete{d ? ' · ' + periodo(d.competencia) : ''}</h3>
-          {d && <span className="fc-contagem">{vm.contas.length === 1 ? '1 conta' : vm.contas.length + ' contas'} · {d.origem}</span>}
+          {d && <span className="fc-contagem">{vm.contas.length === 1 ? '1 conta' : vm.contas.length + ' contas'} · {d.origem}{quando(d.geradoEm)}</span>}
           {d && (
             <div className="fc-acoes">
               <Segmentado valor={vm.todas ? 'todas' : 'saldo'} onMudar={v => vm.setTodas(v === 'todas')} opcoes={[{ valor: 'saldo', rotulo: 'Com saldo ou movimento' }, { valor: 'todas', rotulo: 'Todas' }]} />
