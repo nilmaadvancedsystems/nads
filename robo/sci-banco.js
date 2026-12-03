@@ -3,10 +3,13 @@
 // no modo dev para testar com uma empresa de verdade). Espelha o módulo do Alterdata (alterdata.js), mas aqui NÃO se clica
 // em tela nenhuma: o robô lê o Firebird do SCI com o isql, só SELECT, e monta o balancete e o razão a partir dos lançamentos.
 //
-// ONDE: só no NILMA-SERVER, onde o Firebird 4 e o banco existem. Lê a CÓPIA restaurada de madrugada
-//   C:\SCI\banco\VSCI.SDB_TESTERESTORE (consistente; o banco vivo é VSCI.SDB), com o isql embutido de
-//   C:\Program Files\Firebird\Firebird_4_0 (sem servidor, sem senha). NUNCA escreve no banco. Em qualquer outra máquina o
-//   módulo liga do mesmo jeito mas fica desligado (falta o isql ou o banco) — como o Alterdata sem os roteiros.
+// ONDE: só no NILMA-SERVER, onde o Firebird 4 e o banco existem. NUNCA toca no banco VIVO (C:\SCI\banco\VSCI.SDB), nem pede
+//   acesso ao banco de produção (03/12/2026, Vitor não pode conceder isso). Lê sempre uma CÓPIA consistente, só SELECT:
+//   o próprio SCI restaura toda madrugada (~04:45) a cópia C:\SCI\banco\VSCI.SDB_TESTERESTORE. O modelo recomendado é o robô
+//   COPIAR essa cópia para um arquivo seu (ex.: D:\nads-dados\sci\VSCI.leitura.SDB), marcá-lo só-leitura (gfix -mode read_only)
+//   e ler a cópia do robô — assim nunca disputa o arquivo do SCI nem a janela das 04:45. Aponta-se o leitor pela variável
+//   SCI_BANCO. O isql embutido vem de C:\Program Files\Firebird\Firebird_4_0 (gbak/gfix/isql estão lá). Em qualquer outra
+//   máquina o módulo liga do mesmo jeito mas fica desligado (falta o isql ou o banco) — como o Alterdata sem os roteiros.
 //
 // FLUXO: os pedidos ficam em `pedidosSci` ({tipo:'mensal', codigo, empresa, cnpj, competencia}, só no modo dev por enquanto).
 //   O robô resolve a empresa do SCI pelo CNPJ (TEMPRESAS.BDCNPJEMP → BDCODEMP; o nads `codigo` não é o BDCODEMP), lê o
@@ -25,9 +28,10 @@ const ISQL = process.env.SCI_ISQL || 'C:\\Program Files\\Firebird\\Firebird_4_0\
 const FIREBIRD_DIR = process.env.SCI_FIREBIRD || path.dirname(ISQL);
 const BANCO = process.env.SCI_BANCO || 'C:\\SCI\\banco\\VSCI.SDB_TESTERESTORE';
 const ONDE = process.env.SCI_ONDE || 'servidor';
-// o usuário de leitura do SCI (02/12/2026: o servidor tem D:\nads-dados\sci\permissoes-leitor.sql, um GRANT SELECT para
-// NADS_LEITOR). Vazios = embutido como SYSDBA de confiança (sem senha). A senha NUNCA fica no git nem no log: só a variável
-// de ambiente SCI_SENHA (ou SCI_PASSWORD), ou o metadado/credencial da máquina que alguém definir fora do código.
+// usuário/senha do Firebird, opcionais. Vazios = embutido (sem servidor, sem senha): o jeito natural de ler uma CÓPIA que é
+// do robô. Se a cópia exigir usuário/senha, eles vêm SÓ das variáveis SCI_USER e SCI_SENHA (ou SCI_PASSWORD) — a senha NUNCA
+// fica no git nem no log. (O GRANT a NADS_LEITOR em D:\nads-dados\sci\permissoes-leitor.sql era para o banco vivo; não é mais
+// o caminho, porque não se acessa o banco de produção.)
 const USUARIO = process.env.SCI_USER || '';
 const SENHA = process.env.SCI_SENHA || process.env.SCI_PASSWORD || '';
 const PEDACO = 700 * 1000;            // caracteres por pedaço (o documento do Firestore vai até 1 MiB), como o Alterdata
