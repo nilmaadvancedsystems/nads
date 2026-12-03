@@ -1,11 +1,12 @@
 // O LCDPR transmitido, tirado do backup do Alterdata (03/12/2026: "puxa do backup os lancamentos de anos anteriores";
-// "verifique o lcdpr que foi transmitido e resolva os problemas de leitura errada"). Processo PRÓPRIO, de uma tarefa
-// agendada do NILMA-SERVER, no mesmo modelo do robô noturno do balancete (robo/alterdata-noturno.js): só lê o backup,
-// nunca o banco vivo do Alterdata.
+// "verifique o lcdpr que foi transmitido e resolva os problemas de leitura errada"). Processo PRÓPRIO, rodado À MÃO no
+// NILMA-SERVER quando se quer trazer o LCDPR (03/12/2026: "precisava fazer isso so uma vez"): uma vez para os anos já
+// transmitidos e, depois, só se pedirem (o ano que fechou). Não é agendado, e nada do robô de produção chama este arquivo.
+// O mesmo modelo do robô do balancete (robo/alterdata-noturno.js): só lê o backup, nunca o banco vivo do Alterdata.
 //
 // O LCDPR do Alterdata não guarda data, valor nem histórico: ele MARCA lançamentos do razão (estrutura levantada no
 // backup pela sessão do servidor em 03/12/2026). Então:
-//   1. pega o .bcir mais novo (o backup que o Alterdata faz de madrugada);
+//   1. pega o .bcir mais novo (o backup que o Alterdata faz toda madrugada);
 //   2. o pg_restore tira dele SÓ estas tabelas, direto para a memória (nada de cliente vai para o disco):
 //        wcont.livro_caixa_produtor_rural_movimento  o que entra no LCDPR: a empresa, o imóvel, o participante, o tipo
 //                                                    do documento e do lançamento e o iddocumento do razão

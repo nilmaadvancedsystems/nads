@@ -29,8 +29,8 @@ export function criarLcdprFirestore(quem: () => string): RepoLcdpr {
   const alterdata = new Map<number, AlterdataNoBanco>();
   return {
     exemplos: false,
-    // o LCDPR transmitido (03/12/2026): o robô grava um documento por ano em lcdprEmpresas/{empresa}/alterdata/{AAAA}, de
-    // madrugada; um ouvinte só na coleção (uma leitura por ano, e de novo só quando o robô regrava)
+    // o LCDPR transmitido (03/12/2026): o robô, rodado à mão no servidor, grava um documento por ano em
+    // lcdprEmpresas/{empresa}/alterdata/{AAAA}; um ouvinte só na coleção (uma leitura por ano, e de novo só quando o robô regrava)
     alterdata(empresa) {
       const ja = alterdata.get(empresa);
       if (ja) return ja;
