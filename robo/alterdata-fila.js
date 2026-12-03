@@ -322,6 +322,8 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (tipo === 'sciLancamentos' || tipo === 'sciBalancete') return lancamentosDoSci(id, p, codigo, tipo);
     if (tipo === 'sciExcluir') return excluirNoSci(id, p, codigo);
     if (tipo === 'olhar') return olhar(id, p);
+    if (tipo === 'abrirPrograma') return abrirPrograma(id, p);
+    if (tipo === 'rescisaoDp') return rescisaoDp(id, p, codigo);
     if (tipo !== 'balancete' && tipo !== 'mensal') { await banco.atualizar(id, { status: 'erro', erro: 'tipo de relatório desconhecido: ' + tipo, fimEm: agora() }); return; }
     if (!Number.isInteger(codigo) || codigo <= 0) { await banco.atualizar(id, { status: 'erro', erro: 'código da empresa inválido', fimEm: agora() }); return; }
     if (!competenciaValida(p.competencia)) { await banco.atualizar(id, { status: 'erro', erro: 'competência inválida', fimEm: agora() }); return; }
@@ -568,6 +570,8 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // como o "só consultar", sem planilha e com a tela aberta no fim
     const contrapartida = razaoConta && typeof p.contrapartida === 'string' && /^[0-9]{1,10}$/.test(p.contrapartida) ? p.contrapartida : '';
     const soConsultar = razaoConta && (p.soConsultar === true || !!contrapartida);
+    // a pesquisa na Localização avançada (02/12/2026, a rescisão: o nome do funcionário)
+    const pesquisa = razaoConta && typeof p.pesquisa === 'string' && /^[A-Za-zÀ-ú0-9 .'-]{1,60}$/.test(p.pesquisa) ? p.pesquisa : '';
     const nomeTem = contrapartida && typeof p.contrapartidaNome === 'string' && /^[A-Za-zÀ-ú ]{1,40}$/.test(p.contrapartidaNome) ? p.contrapartidaNome : '';
     const fim = razaoConta && !soConsultar ? periodo(mesSeguinte)[1] : fimDoPedido;
     const lote = ate !== p.competencia ? p.competencia + ' a ' + ate : p.competencia;
@@ -578,11 +582,11 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // o número da empresa na frente (17/11/2026, Vitor: "ele coloca o numero da empresa e o nome do arquivo")
     const nomeBase = codigo + ' ' + rotuloRel + ' ' + lote;
     const destino = path.join(pasta, nomeBase + '.xls');
-    let r = await comPrazo(balancete ? 'balancetePeriodo' : dinamico ? 'dinamicoPeriodo' : razaoConta ? 'razaoConta' : 'fiscal', { relatorio: rel, codigo, conta, inicio, fim, destino, soConsultar, contrapartida, nomeTem }, passo, clique, id);
+    let r = await comPrazo(balancete ? 'balancetePeriodo' : dinamico ? 'dinamicoPeriodo' : razaoConta ? 'razaoConta' : 'fiscal', { relatorio: rel, codigo, conta, inicio, fim, destino, soConsultar, contrapartida, nomeTem, pesquisa }, passo, clique, id);
     if (soConsultar) {
       // nada de planilha nem de limpar a tela: a consulta fica aberta para o próximo passo do Vitor
       try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ }
-      if (r.ok) await banco.atualizar(id, { status: 'pronto', erro: '', resultado: (contrapartida ? 'contrapartida trocada para ' + contrapartida + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 80) + ')' : '') + ' em ' : 'consultado ') + inicio + ' a ' + fim + '; a tela ficou aberta', andamento: andamentoFim('pronto'), fimEm: agora() });
+      if (r.ok) await banco.atualizar(id, { status: 'pronto', erro: '', resultado: (contrapartida ? 'contrapartida trocada para ' + contrapartida + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 80) + ')' : '') + ' em ' : 'consultado ' + (pesquisa ? '"' + pesquisa + '" ' : '')) + inicio + ' a ' + fim + '; a tela ficou aberta', andamento: andamentoFim('pronto'), fimEm: agora() });
       else await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'não deu').slice(0, 500), diag: Array.isArray(r.diag) ? r.diag.slice(0, 40) : [], andamento: andamentoFim('erro'), fimEm: agora() });
       log('Alterdata: só consultar', codigo, conta, inicio, fim, r.ok ? 'ok' : 'erro: ' + r.erro, id);
       return;
@@ -759,6 +763,46 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     }
     await banco.atualizar(id, { status: 'pronto', erro: '', semFoto: String(r.semFoto || ''), arquivos, andamento: fim('pronto'), fimEm: agora() });
     log('Alterdata: olhei a tela', id, Object.keys(arquivos).join('+'));
+  }
+
+  /**
+   * Abrir um programa do Alterdata pelo WPHD (02/12/2026, o caminho que o Vitor gravou): o DP, o Contábil ou o Fiscal; já aberto,
+   * vai direto (alterdata_abrir.py). Não digita senha: na tela de login, para e diz.
+   */
+  async function abrirPrograma(id, p) {
+    const programa = ['dp', 'contabil', 'fiscal'].includes(p.programa) ? p.programa : '';
+    const fim = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
+    if (!programa) { await banco.atualizar(id, { status: 'erro', erro: 'programa desconhecido', andamento: fim('erro'), fimEm: agora() }); return; }
+    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'abrindo o ' + programa, clique: '', em: agora() } });
+    const passos = [];
+    const r = await comPrazo('abrirPrograma', { programa }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
+    if (!r.ok) { await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'não abriu').slice(0, 500), passos, andamento: fim('erro'), fimEm: agora() }); return; }
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: String(r.janela || 'aberto').slice(0, 200), passos, andamento: fim('pronto'), fimEm: agora() });
+    log('Alterdata: abri o programa', programa, id);
+  }
+
+  /** O TRCT da rescisão do DP em planilha (02/12/2026): a empresa e o período (competencia até ate); a planilha volta em partes/rescisao-nnn. */
+  async function rescisaoDp(id, p, codigo) {
+    const fim = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
+    const ok = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
+    if (!ok.test(p.competencia || '') || !ok.test(p.ate || '')) { await banco.atualizar(id, { status: 'erro', erro: 'período inválido', andamento: fim('erro'), fimEm: agora() }); return; }
+    const inicio = periodo(p.competencia)[0];
+    const fimP = periodo(p.ate)[1];
+    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'TRCT ' + codigo, clique: '', em: agora() } });
+    const pasta = pastaVazia(pastaDoPedido(id));
+    const destino = path.join(pasta, 'TRCT ' + codigo + ' ' + p.competencia + ' a ' + p.ate + '.xls');
+    const passos = [];
+    const r = await comPrazo('rescisaoDp', { codigo, inicio, fim: fimP, destino }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
+    const arquivo = r.arquivo && fs.existsSync(r.arquivo) ? r.arquivo : destino;   // o roteiro pode trocar a extensão (o PDF)
+    if (!r.ok || !fs.existsSync(arquivo)) {
+      await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'a planilha não saiu').slice(0, 500), diag: Array.isArray(r.diag) ? r.diag.slice(0, 40) : [], passos, andamento: fim('erro'), fimEm: agora() });
+      return;
+    }
+    const buf = fs.readFileSync(arquivo);
+    const g = await banco.gravarArquivo(id, 'rescisao', buf, path.basename(arquivo), 'rescisao');
+    if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: 'TRCT ' + inicio + ' a ' + fimP + ': ' + (r.funcionarios || []).length + ' linha(s) na grade', funcionarios: (r.funcionarios || []).slice(0, 30), formato: String(r.formato || '').slice(0, 60), arquivos: { rescisao: { status: 'pronto', nome: path.basename(arquivo), tamanho: buf.length, partes: g.partes, erro: '' } }, passos, andamento: fim('pronto'), fimEm: agora() });
+    log('Alterdata: TRCT', codigo, inicio, fimP, id);
   }
 
   return {

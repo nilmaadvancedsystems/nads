@@ -1802,17 +1802,46 @@ service cloud.firestore {
         // o "só consultar" (02/12/2026, Vitor ensinando do zero): preenche a Consulta de Movimentos, Consultar e para com a tela aberta
         // a contrapartida em bloco (02/12/2026, o "Alterar contas em lote" que o Vitor gravou): consulta e troca a contrapartida de
         // todas as linhas da consulta para a conta pedida (só o código, só números)
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'conta', 'competencia', 'ate', 'soConsultar', 'contrapartida', 'contrapartidaNome', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'conta', 'competencia', 'ate', 'soConsultar', 'contrapartida', 'contrapartidaNome', 'pesquisa', 'criadoEm', 'criadoPor', 'criadoPorUid'])
         && (!('soConsultar' in request.resource.data) || request.resource.data.soConsultar is bool)
         && (!('contrapartida' in request.resource.data) || (request.resource.data.contrapartida is string && request.resource.data.contrapartida.matches('^[0-9]{1,10}$')))
         // e a trava do nome (o robô só grava se o nome da conta nova no Alterdata tiver este pedaço, ex.: "deprecia")
         && (!('contrapartidaNome' in request.resource.data) || (request.resource.data.contrapartidaNome is string && request.resource.data.contrapartidaNome.size() <= 40))
+        // e a pesquisa na Localização avançada (02/12/2026, a rescisão: o nome do funcionário filtra as linhas)
+        && (!('pesquisa' in request.resource.data) || (request.resource.data.pesquisa is string && request.resource.data.pesquisa.size() <= 60))
         && request.resource.data.codigo is int && request.resource.data.codigo > 0
         && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
         && request.resource.data.conta is string && request.resource.data.conta.matches('^[0-9.]{1,30}$')
         && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
         && request.resource.data.ate is string && request.resource.data.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
         && request.resource.data.ate >= request.resource.data.competencia
+        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
+        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+      // o TRCT da rescisão do DP em planilha (02/12/2026, o caminho que o Vitor gravou): a empresa e o período; só gera o
+      // relatório (não grava nada no DP); a planilha volta em partes/rescisao-nnn
+      allow create: if (ehAdmin() || doSetor('contabil') || doSetor('dp'))
+        && request.resource.data.status == 'pendentePc'
+        && request.resource.data.tipo == 'rescisaoDp'
+        && request.resource.data.criadoPorUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'competencia', 'ate', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && request.resource.data.codigo is int && request.resource.data.codigo > 0
+        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
+        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && request.resource.data.ate is string && request.resource.data.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && request.resource.data.ate >= request.resource.data.competencia
+        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
+        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+      // olhar a tela e abrir um programa do Alterdata pelo WPHD (02/12/2026, Vitor ensinando o DP: "grava a rescisão aí, abre,
+      // analisa"): só o admin, só no robô do PC dele ('pendentePc'). Olhar só tira a foto e a árvore das janelas (não clica);
+      // abrir clica no botão do programa no WPHD (o DP, o Contábil ou o Fiscal) e nunca digita senha
+      allow create: if ehAdmin()
+        && request.resource.data.status == 'pendentePc'
+        && request.resource.data.tipo in ['olhar', 'abrirPrograma']
+        && request.resource.data.criadoPorUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['status', 'tipo', 'programa', 'codigo', 'empresa', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && (request.resource.data.tipo == 'olhar' || request.resource.data.programa in ['dp', 'contabil', 'fiscal'])
+        && (!('codigo' in request.resource.data) || request.resource.data.codigo is int)
+        && (!('empresa' in request.resource.data) || (request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200))
         && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
         && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
       // o Balancete Dinâmico do período numa consulta só e o Balancete (Livros e Relatórios) do período (17/11/2026, os caminhos que

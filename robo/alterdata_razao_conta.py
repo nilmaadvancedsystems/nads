@@ -34,7 +34,10 @@ SO_CONSULTAR = '--so-consultar' in sys.argv
 CONTRAPARTIDA = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--contrapartida=')), '')
 # a trava do nome: só grava se o nome da conta nova no Alterdata tiver este pedaço ("deprecia"); sem ele, não grava
 NOME_TEM = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--nome-tem=')), '')
-ARGS = [a for a in sys.argv[1:] if a != '--so-consultar' and not a.startswith(('--contrapartida=', '--nome-tem='))]
+# a pesquisa (02/12/2026, a rescisão: "lá embaixo, no pesquisa, você vai colocar o nome do funcionário"): depois do Consultar, o
+# texto na "Localização avançada" filtra as linhas da consulta
+PESQUISA = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--pesquisa=')), '')
+ARGS = [a for a in sys.argv[1:] if a != '--so-consultar' and not a.startswith(('--contrapartida=', '--nome-tem=', '--pesquisa='))]
 CODIGO = ARGS[0] if ARGS else ''
 CONTA = ARGS[1] if len(ARGS) > 1 else ''
 INICIO = ARGS[2] if len(ARGS) > 2 else ''
@@ -411,6 +414,8 @@ def abrir_a_consulta(principal):
         passo('a Consulta de Movimentos já estava aberta: continuo dali')
         FORM['h'] = h
         try:
+            if win32gui.IsIconic(h):   # o roteiro do DP minimiza o Contábil que esteja na frente dele (03/12/2026)
+                win32gui.ShowWindow(h, win32con.SW_RESTORE)
             win32gui.SetForegroundWindow(h)
         except Exception:
             pass
@@ -501,7 +506,19 @@ def limpar_e_digitar(e, texto, oque, fim='{TAB}'):
     keyboard.send_keys(texto + fim, pause=0.04)
 
 
+def para_frente(h):
+    # a consulta na frente antes de digitar (02/12/2026: a visualização do DP aberta por cima pegava os cliques do período)
+    try:
+        win32gui.ShowWindow(h, win32con.SW_RESTORE if win32gui.IsIconic(h) else win32con.SW_SHOW)
+        win32gui.BringWindowToTop(h)
+        win32gui.SetForegroundWindow(h)
+    except Exception:
+        pass
+    time.sleep(.3)
+
+
 def preencher(h):
+    para_frente(h)
     # a tela é lida UMA vez, aqui, com a grade vazia (18/11/2026, Vitor: "ta com um delay antes de clicar em exportar": cada leitura
     # da tela inteira pelo UI Automation leva segundos; a descrição completa da tela só vai para o log quando dá erro, no falhar)
     x0, y0, _, _ = win32gui.GetWindowRect(h)
@@ -545,6 +562,7 @@ def preencher(h):
         passo('período ' + INICIO + ' a ' + FIM + ' (já estava na tela)')
     else:
         passo('período ' + INICIO + ' a ' + FIM)
+        para_frente(h)
         for c, d in zip(mascaras[:2], (INICIO, FIM)):
             clicar(c, 'período ' + d)
             keyboard.send_keys('{HOME}' + d.replace('/', '') + '{TAB}', pause=0.04)
@@ -685,6 +703,28 @@ def alterar_contrapartida(h):
     return nome_conta
 
 
+def pesquisar(h, texto):
+    """A "Localização avançada" (a caixa de pesquisa embaixo do período): o texto e Enter; a grade fica só com as linhas dele."""
+    its = itens(h)
+    rot = next((e for e in its if norm(nome(e)).startswith('localizacao avancada')), None)
+    if not rot:
+        falhar('não achei a Localização avançada')
+    l, t, r, b = caixa(rot)
+    cands = sorted([e for e in its if tipo(e) == 'Edit' and caixa(e)[0] >= r - 4 and abs((caixa(e)[1] + caixa(e)[3]) // 2 - (t + b) // 2) < 15], key=lambda e: caixa(e)[0])
+    if not cands:
+        falhar('não achei a caixa da Localização avançada')
+    passo('pesquisando "' + texto + '"')
+    clique('Localização avançada')
+    mouse.click(coords=meio(cands[0]))
+    time.sleep(.2)
+    keyboard.send_keys('{END}+{HOME}{DEL}{END}{BACKSPACE 60}', pause=0.01)
+    keyboard.send_keys(texto.replace('{', '').replace('}', '').replace('+', ' ').replace('^', ' ').replace('%', ' ').replace('~', ' '), pause=0.03, with_spaces=True)
+    keyboard.send_keys('{ENTER}', pause=0.05)
+    time.sleep(2)
+    for m in mensagens():
+        diag('depois da pesquisa, o Contábil disse: ' + texto_da_mensagem(m))
+
+
 def checar_aviso(quando):
     """O aviso do Contábil na frente: sem movimento encerra ("Movimento mm/aaaa não importado"); outro leva OK/Não e segue."""
     for m in mensagens():
@@ -810,12 +850,14 @@ try:
         responder_nao(m)
     form = abrir_a_consulta(principal)
     preencher(form)
+    if PESQUISA:
+        pesquisar(form, PESQUISA)
     if CONTRAPARTIDA:
         nome_conta = alterar_contrapartida(form)
         passo('contrapartida trocada para ' + CONTRAPARTIDA + ': a tela fica aberta')
         fim(ok=True, consultado=True, contrapartida=CONTRAPARTIDA, nomeConta=nome_conta)
     if SO_CONSULTAR:
-        passo('consultado: a tela fica aberta')
+        passo('consultado' + (' e filtrado por "' + PESQUISA + '"' if PESQUISA else '') + ': a tela fica aberta')
         fim(ok=True, consultado=True)
     arquivo = exportar(form)
     passo('razão salvo')
