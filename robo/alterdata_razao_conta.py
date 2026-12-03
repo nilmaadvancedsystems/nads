@@ -1319,7 +1319,22 @@ def editar_debito(h):
         desistir('abriu a janela ' + descrever(f) + ', não a do lançamento')
     passo('lançamento de ' + vl + ': débito ' + deb_antes + ' → ' + deb_novo + ' (o crédito ' + CONTA + ', o banco, fica)')
     nome_antes = valor(caixa_em(f, 292, 254) or f)
-    limpar_e_digitar(caixa_em(f, 28, 254), deb_novo, 'conta devedora')
+    # a janela põe o cursor no Valor um instante depois de abrir (03/12/2026: o 21606 foi parar no Valor, "21.606,00"): espera
+    # assentar, clica na caixa e confere que o texto entrou nela; o valor tem de continuar o mesmo
+    time.sleep(1.5)
+    for vez in range(2):
+        cx_deb = caixa_em(f, 28, 254)
+        clicar(cx_deb, 'conta devedora')
+        time.sleep(.4)
+        limpar_e_digitar(cx_deb, deb_novo, 'conta devedora')
+        time.sleep(.8)
+        if sem_milhar(valor(caixa_em(f, 668, 98) or f)) != vl:
+            desistir('o que se digitou foi parar no Valor (ficou ' + valor(caixa_em(f, 668, 98) or f) + ')')
+        if valor(caixa_em(f, 28, 254) or f) == deb_novo:
+            break
+        diag('a conta devedora não ficou ' + deb_novo + ' (ficou "' + valor(caixa_em(f, 28, 254) or f) + '"): de novo')
+    if valor(caixa_em(f, 28, 254) or f) != deb_novo:
+        desistir('a conta devedora não ficou ' + deb_novo)
     time.sleep(1)
     for m in mensagens():
         t = texto_da_mensagem(m)
