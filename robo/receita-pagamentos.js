@@ -59,6 +59,15 @@ function copiarPerfil(log) {
 async function ligarNoChrome(log = () => {}) {
   if (!fs.existsSync(CHROME)) throw new Error('falta o Chrome em ' + CHROME);
   fs.mkdirSync(PERFIL, { recursive: true });
+  // a regra do Chrome que escolhe o certificado da Nilma sozinho no gov.br (03/12/2026, o Vitor: "pode configurar"; sem ela, o
+  // Chrome do robô parava na janela de escolher o certificado). Só acrescenta; nunca apaga nem troca as outras regras.
+  let regra = '';
+  try { regra = require('./chrome-certificado').garantirRegra('https://[*.]acesso.gov.br', 'acesso.gov.br'); log('Receita:', regra); } catch (err) { log('Receita: a regra do certificado não foi gravada:', err.message); }
+  // a regra nova só vale com o Chrome aberto de novo
+  if (/gravada/.test(regra) && (await chromeNoAr())) {
+    try { const b = await require('puppeteer-core').connect({ browserURL: 'http://127.0.0.1:' + PORTA }); await b.close(); } catch (_) { /* segue */ }
+    for (let i = 0; i < 10 && (await chromeNoAr()); i++) await dormir(500);
+  }
   if (!(await chromeNoAr())) {
     copiarPerfil(log);
     log('Receita: abrindo o Chrome do robô');
