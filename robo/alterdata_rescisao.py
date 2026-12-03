@@ -444,7 +444,13 @@ def exportar(prev):
     if not d:
         falhar('a janela Imprimir não abriu')
     time.sleep(.8)
-    cb = filho(d, 'TCheckBox', 'cbxPrintToFile') or next((c for c in filhos(d) if classe(c) == 'TCheckBox' and 'arquivo' in norm(texto(c))), None)
+    caixas = [c for c in filhos(d) if classe(c) == 'TCheckBox']
+    diag('as caixinhas do Imprimir: ' + ' | '.join('"' + texto(c) + '"' + ('' if win32gui.IsWindowEnabled(c) else ' (desligada)') + '@' + ','.join(str(v) for v in win32gui.GetWindowRect(c)[:2]) for c in caixas))
+    # a certa: "Imprimir para arquivo" (ou o nome interno cbxPrintToFile); nunca "Abrir arquivo" nem "Opções avançadas" (desligadas)
+    cb = next((c for c in caixas if norm(texto(c)) in ('imprimir para arquivo', 'cbxprinttofile')), None)
+    if not cb:
+        outras = [c for c in caixas if win32gui.IsWindowEnabled(c) and norm(texto(c)) not in ('agrupar', 'abrir arquivo', 'opcoes avancadas')]
+        cb = outras[0] if len(outras) == 1 else None
     if not cb:
         falhar('não achei o "Imprimir para arquivo"')
     from pywinauto.controls.win32_controls import ComboBoxWrapper, EditWrapper
@@ -463,10 +469,12 @@ def exportar(prev):
     for tentativa in range(4):
         if cx and win32gui.IsWindowEnabled(cx):
             break
-        x0, y0, x1, y1 = win32gui.GetWindowRect(cb)
-        print('CLIQUE: Imprimir para arquivo', flush=True)
-        mouse.click(coords=(x0 + 8, (y0 + y1) // 2))
-        time.sleep(.8)
+        if win32gui.SendMessage(cb, win32con.BM_GETCHECK, 0, 0):
+            time.sleep(.6)
+        else:
+            print('CLIQUE: Imprimir para arquivo', flush=True)
+            win32gui.PostMessage(cb, win32con.BM_CLICK, 0, 0)
+            time.sleep(.8)
         cx = combo_xls()
     if not cx or not win32gui.IsWindowEnabled(cx):
         falhar('o "Imprimir para arquivo" não ligou o tipo do arquivo')
