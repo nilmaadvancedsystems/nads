@@ -9,6 +9,7 @@
 #
 # Uso: python alterdata_razao_conta.py <código> <conta contábil> <dd/mm/aaaa início> <dd/mm/aaaa fim> <caminho .xls>
 # Escreve PASSO:/CLIQUE:/DIAG: e, no fim, RESULTADO: {"ok":true,"arquivo":…,"bytes":…} ou {"ok":false,"erro":"…"}.
+import ctypes
 import glob
 import json
 import re
@@ -685,6 +686,8 @@ def preencher(h):
     while time.time() < limite:
         time.sleep(.5)
         checar_aviso('depois do Consultar')
+    # a grade de uma conta grande demora a carregar: só segue com o Contábil livre
+    esperar_contabil_livre('carregar a consulta')
 
 
 def alterar_contrapartida(h):
@@ -1775,6 +1778,44 @@ def editar_lancamento(h):
     fim(ok=True, consultado=True, alterado=True, nomeConta=nome_conta)
 
 
+def contabil_ocupado(segundos=2):
+    """O Contábil está trabalhando (a grade carregando, o Excel sendo gravado): a janela não responde a uma mensagem vazia em
+    alguns segundos, ou o Windows já a marca como travada."""
+    h = JANELA['h'] or FORM['h']
+    if not h or not win32gui.IsWindow(h):
+        return False
+    try:
+        if ctypes.windll.user32.IsHungAppWindow(h):
+            return True
+    except Exception:
+        pass
+    try:
+        win32gui.SendMessageTimeout(h, win32con.WM_NULL, 0, 0, win32con.SMTO_ABORTIFHUNG, segundos * 1000)
+        return False
+    except Exception:
+        return True
+
+
+def esperar_contabil_livre(oque, limite_s=240):
+    """Espera o Contábil voltar a responder (03/12/2026: as Vendas da 237, com uns 25 mil lançamentos, exportavam vazias porque o
+    Exportar vinha antes de a grade terminar de carregar). Duas respostas seguidas = livre."""
+    fim_t = time.time() + limite_s
+    livres, avisou = 0, False
+    while time.time() < fim_t:
+        if contabil_ocupado():
+            livres = 0
+            if not avisou:
+                passo('esperando o Contábil terminar de ' + oque)
+                avisou = True
+        else:
+            livres += 1
+            if livres >= 2:
+                return True
+        time.sleep(.7)
+    diag('o Contábil ainda ocupado depois de ' + str(limite_s) + ' s (' + oque + ')')
+    return False
+
+
 def checar_aviso(quando):
     """O aviso do Contábil na frente: sem movimento encerra ("Movimento mm/aaaa não importado"); outro leva OK/Não e segue."""
     for m in mensagens():
@@ -1847,9 +1888,20 @@ def exportar(h):
     clique('Salvar')
     win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
     novo, tamanhos = None, []
-    limite = time.time() + 120
+    # até 7 min (03/12/2026: as Vendas da 237 passavam dos 120 s); depois dos 2 min, só segue esperando se o Contábil estiver ocupado
+    # ou o arquivo crescendo
+    inicio_salvar = time.time()
+    limite = inicio_salvar + 420
+    avisou_demora = False
     while time.time() < limite:
         time.sleep(.5)
+        if time.time() - inicio_salvar > 120:
+            crescendo = len(tamanhos) >= 2 and tamanhos[-1] != tamanhos[-2]
+            if not contabil_ocupado() and not crescendo and not novo:
+                break
+            if not avisou_demora:
+                passo('a planilha é grande: esperando o Contábil terminar de gravar')
+                avisou_demora = True
         for m in mensagens():
             diag('depois do Salvar, o Contábil perguntou: ' + texto_da_mensagem(m))
             responder_nao(m)
@@ -1859,7 +1911,7 @@ def exportar(h):
             novo = max(novos, key=os.path.getmtime)
             t = os.path.getsize(novo)
             tamanhos.append(t)
-            if t > 0 and tamanhos[-2:] == [t, t]:
+            if t > 0 and tamanhos[-2:] == [t, t] and not contabil_ocupado(1):
                 break
     if not novo or os.path.getsize(novo) <= 0:
         falhar('a planilha não apareceu na pasta depois do Salvar')
