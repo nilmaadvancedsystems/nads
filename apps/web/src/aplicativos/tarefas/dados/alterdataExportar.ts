@@ -14,9 +14,10 @@ const comLado = (n: number) => valor(n) + (n < 0 ? 'D' : n > 0 ? 'C' : '');
 /** o código como o Alterdata mostra: cinco dígitos a partir de 100 ([1], [00101], [10101]); sem código (negativo), vazio */
 export const codigoNoArquivo = (reduzida: number) => (reduzida < 0 ? '' : reduzida < 100 ? String(reduzida) : String(reduzida).padStart(5, '0'));
 
-export const nomeDoBalancete = (d: Pick<DadosDoBalancete, 'codigo' | 'competencia'>) => 'Balancete ' + d.codigo + ' ' + d.competencia + '.xlsx';
-export const nomeDoRazao = (d: Pick<DadosDoBalancete, 'codigo' | 'competencia'>, conta?: Pick<ContaDoBalancete, 'reduzida'> | null) =>
-  'Razao ' + d.codigo + ' ' + d.competencia + (conta && conta.reduzida >= 0 ? ' conta ' + codigoNoArquivo(conta.reduzida) : '') + '.csv';
+const quando = (d: Pick<DadosDoBalancete, 'competencia' | 'desde'>) => (d.desde ? d.desde + ' a ' : '') + d.competencia;
+export const nomeDoBalancete = (d: Pick<DadosDoBalancete, 'codigo' | 'competencia' | 'desde'>) => 'Balancete ' + d.codigo + ' ' + quando(d) + '.xlsx';
+export const nomeDoRazao = (d: Pick<DadosDoBalancete, 'codigo' | 'competencia' | 'desde'>, conta?: Pick<ContaDoBalancete, 'reduzida'> | null) =>
+  'Razao ' + d.codigo + ' ' + quando(d) + (conta && conta.reduzida >= 0 ? ' conta ' + codigoNoArquivo(conta.reduzida) : '') + '.csv';
 
 /** As linhas do balancete: o título e as contas com saldo ou movimento, na ordem do plano. */
 export function linhasDoBalancete(contas: readonly ContaDoBalancete[]): string[][] {

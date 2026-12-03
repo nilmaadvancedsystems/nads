@@ -3,8 +3,8 @@ import { createRequire } from 'node:module';
 import * as XLSX from 'xlsx';
 import { describe, expect, it } from 'vitest';
 import { lerBalanceteDoArquivo, lerPlanilha } from '../../../../../../packages/core/src/conferencia/arquivos';
-import { balanceteDeExemplo } from './alterdataBalancete';
-import { codigoNoArquivo, emLatin1, linhasDoBalancete, nomeDoRazao, planilhaDoBalancete, textoDoRazao } from './alterdataExportar';
+import { balanceteDeExemplo, juntarMeses, mesesDoPeriodo } from './alterdataBalancete';
+import { codigoNoArquivo, emLatin1, linhasDoBalancete, nomeDoBalancete, nomeDoRazao, planilhaDoBalancete, textoDoRazao } from './alterdataExportar';
 
 const doRobo = createRequire(import.meta.url)('../../../../../../robo/alterdata-numeros.js') as {
   lerBalancete(b: unknown): { codigo: string; nome: string; anterior: number; anteriorDc: string; debito: number; credito: number; saldo: number; dc: string; sintetica: boolean }[];
@@ -51,5 +51,38 @@ describe('o Baixar do balancete e do razão guardados', () => {
 
   it('os acentos saem em ISO-8859-1 e o que não cabe não quebra a linha', () => {
     expect([...emLatin1('ã–€')]).toEqual([0xe3, 45, 63]);
+  });
+});
+
+describe('o período de vários meses', () => {
+  // o mês seguinte do exemplo: começa onde o outro terminou e repete o movimento
+  const outubro = {
+    ...dados, competencia: '2026-10', geradoEm: '2026-11-02T06:00:00.000Z',
+    contas: dados.contas.map(c => ({ ...c, saldoAnterior: c.saldoAtual, saldoAtual: Math.round((c.saldoAtual + c.debito + c.credito) * 100) / 100 })),
+  };
+
+  it('os meses do período terminam no mês escolhido', () => {
+    expect(mesesDoPeriodo('2026-09', 'mes')).toEqual(['2026-09']);
+    expect(mesesDoPeriodo('2026-09', 'trimestre')).toEqual(['2026-07', '2026-08', '2026-09']);
+    expect(mesesDoPeriodo('2026-10', 'trimestre')).toEqual(['2026-10']);
+    expect(mesesDoPeriodo('2026-03', 'ano')).toEqual(['2026-01', '2026-02', '2026-03']);
+  });
+
+  it('junta: anterior do primeiro, movimento somado, atual do último e os lançamentos dos dois', () => {
+    const j = juntarMeses([dados, outubro]);
+    expect(j.contas.find(c => c.reduzida === 10101)).toMatchObject({ saldoAnterior: -1000, debito: -1000, credito: 600, saldoAtual: -1400 });
+    expect(j.lancamentos).toHaveLength(6);
+    expect(new Set(j.lancamentos.map(l => l.chave)).size).toBe(6);
+    expect(j).toMatchObject({ desde: '2026-09', competencia: '2026-10', geradoEm: dados.geradoEm });
+    expect(j.alertaDados).toBeUndefined();
+    expect(nomeDoBalancete(j)).toBe('Balancete 292 2026-09 a 2026-10.xlsx');
+  });
+
+  it('avisa quando um mês não continua o outro; a conta ausente num mês vale zero', () => {
+    const torto = { ...outubro, contas: outubro.contas.filter(c => c.reduzida !== 10101) };
+    const j = juntarMeses([dados, torto]);
+    expect(j.alertaDados).toContain('Em 1 conta,');
+    expect(j.contas.find(c => c.reduzida === 10101)).toMatchObject({ saldoAnterior: -1000, debito: -500, saldoAtual: 0 });
+    expect(j.contas).toHaveLength(dados.contas.length);
   });
 });

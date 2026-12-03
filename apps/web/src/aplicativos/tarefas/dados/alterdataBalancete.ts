@@ -44,6 +44,8 @@ export interface DadosDoBalancete {
   empresa: string;
   /** AAAA-MM (um mês) ou AAAA (o ano inteiro) */
   competencia: string;
+  /** num período de vários meses juntados na tela: o primeiro mês (a competencia é o último) */
+  desde?: string;
   geradoEm: string;
   /** de onde saiu (o nome do backup, ou "exemplo") */
   origem: string;
@@ -99,6 +101,50 @@ export function razaoDaConta(conta: ContaDoBalancete, lancamentos: readonly Lanc
 /** Os dados que valem para o mês escolhido: os daquele mês; sem eles, os do ano inteiro. */
 export function dadosDaCompetencia(lista: readonly DadosDoBalancete[], competencia: string): DadosDoBalancete | null {
   return lista.find(d => d.competencia === competencia) || lista.find(d => d.competencia === competencia.slice(0, 4)) || null;
+}
+
+/** O período que se vê, sempre terminando no mês escolhido: só ele, o trimestre do calendário ou desde janeiro. */
+export type Periodo = 'mes' | 'trimestre' | 'ano';
+
+export function mesesDoPeriodo(competencia: string, periodo: Periodo): string[] {
+  const ano = competencia.slice(0, 4), mes = Number(competencia.slice(5, 7));
+  if (periodo === 'mes' || !mes) return [competencia];
+  const primeiro = periodo === 'ano' ? 1 : mes - ((mes - 1) % 3);
+  return Array.from({ length: mes - primeiro + 1 }, (_, i) => ano + '-' + String(primeiro + i).padStart(2, '0'));
+}
+
+/**
+ * Os meses (em ordem, sem buraco) num balancete só: o saldo anterior do primeiro, os débitos e créditos somados, o saldo
+ * atual do último e todos os lançamentos. A conta que um mês não traz está zerada nele (o plano grande vem sem as zeradas).
+ * Onde o saldo anterior de um mês não é o saldo atual do mês antes, o aviso diz em quantas contas.
+ */
+export function juntarMeses(meses: readonly DadosDoBalancete[]): DadosDoBalancete {
+  const ultimo = meses[meses.length - 1];
+  if (meses.length === 1) return ultimo;
+  const porMes = meses.map(m => new Map(m.contas.map(c => [chaveDaConta(c), c])));
+  const todas = new Map<string, ContaDoBalancete>();
+  for (const m of porMes) for (const [k, c] of m) todas.set(k, c);
+  let quebradas = 0;
+  const contas = [...todas].map(([k, c]) => {
+    const dela = porMes.map(m => m.get(k));
+    if (dela.some((x, i) => i > 0 && Math.abs((dela[i - 1]?.saldoAtual || 0) - (x?.saldoAnterior || 0)) > 0.005) && c.tipo === 1) quebradas++;
+    return {
+      ...c,
+      saldoAnterior: dela[0]?.saldoAnterior || 0,
+      debito: centavos(dela.reduce((t, x) => t + (x?.debito || 0), 0)),
+      credito: centavos(dela.reduce((t, x) => t + (x?.credito || 0), 0)),
+      saldoAtual: dela[dela.length - 1]?.saldoAtual || 0,
+    };
+  }).sort((a, b) => a.classificador.localeCompare(b.classificador) || a.reduzida - b.reduzida);
+  const avisos = [...new Set(meses.map(m => m.alertaDados || '').filter(Boolean))];
+  if (quebradas) avisos.push('Em ' + (quebradas === 1 ? '1 conta' : quebradas + ' contas') + ', o saldo anterior de um mês não é o saldo atual do mês antes: o saldo do período não fecha com o movimento.');
+  return {
+    codigo: ultimo.codigo, empresa: ultimo.empresa, competencia: ultimo.competencia, desde: meses[0].competencia,
+    // a leitura mais antiga: é até onde todos os meses valem
+    geradoEm: meses.map(m => m.geradoEm).sort()[0], origem: [...new Set(meses.map(m => m.origem))].join(' + '),
+    contas, lancamentos: meses.flatMap(m => m.lancamentos.map(l => ({ ...l, chave: m.competencia + ':' + l.chave }))),
+    ...(avisos.length ? { alertaDados: avisos.join(' ') } : {}),
+  };
 }
 
 const objeto = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);

@@ -14,8 +14,12 @@ export function useBalanceteNaEmpresa() {
   const { empresa: rota = '' } = useParams();
   const empresa = empresas.empresaPelaRota(repo.listarEmpresas(), rota);
   const [competencia, setCompetencia] = useState(() => competenciasDaTela(1)[0]);
+  // no modo desenvolvedor, os pedidos ao robô e os arquivos deles continuam à mão (03/12/2026: completa como substituta)
+  const [vista, setVista] = useState<'balancete' | 'pedidos'>('balancete');
   return {
     dev,
+    vista,
+    setVista,
     codigo: empresa?.codigo != null ? Number(empresa.codigo) : null,
     competencia,
     setCompetencia: (c: string) => { if (c) setCompetencia(c); },

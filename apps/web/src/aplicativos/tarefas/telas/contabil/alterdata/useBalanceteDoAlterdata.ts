@@ -4,7 +4,8 @@
 import { baixarBytes, useRetorno } from '@nads/ui';
 import { useState } from 'react';
 import {
-  chaveDaConta, dadosDaCompetencia, filtrarContas, lerArquivoDoBalancete, razaoDaConta, totaisDoBalancete, type DadosDoBalancete,
+  chaveDaConta, dadosDaCompetencia, filtrarContas, juntarMeses, lerArquivoDoBalancete, mesesDoPeriodo, razaoDaConta, totaisDoBalancete,
+  type DadosDoBalancete, type Periodo,
 } from '../../../dados/alterdataBalancete';
 import { emLatin1, nomeDoBalancete, nomeDoRazao, planilhaDoBalancete, textoDoRazao } from '../../../dados/alterdataExportar';
 import { tipoDoArquivo } from '../../../dados/alterdata';
@@ -25,10 +26,21 @@ export function useBalanceteDoAlterdata({ codigo, competencia, onCompetencia }: 
   // a conta do razão (chaveDaConta)
   const [escolhida, setEscolhida] = useState('');
 
+  const [periodo, setPeriodo] = useState<Periodo>('mes');
+
   const repo = useAlterdata();
-  const aberto = dadosDaCompetencia(abertos.get(codigo) || [], competencia);
-  const noBanco = repo.balancete(codigo, competencia);
-  const dados = aberto || noBanco.dados;
+  const meses = mesesDoPeriodo(competencia, periodo);
+  const lidos = meses.map(m => {
+    // num período, o arquivo do ano inteiro não entra (somaria o ano em cada mês): só o do próprio mês
+    const daqui = abertos.get(codigo) || [];
+    const aberto = meses.length === 1 ? dadosDaCompetencia(daqui, m) : daqui.find(d => d.competencia === m) || null;
+    const noBanco = repo.balancete(codigo, m);
+    return { mes: m, dados: aberto || noBanco.dados, carregado: !!aberto || noBanco.carregado, erro: aberto ? '' : noBanco.erro };
+  });
+  const completos = lidos.every(x => x.dados);
+  // faltando um mês, não se junta o resto: o período sairia errado
+  const dados = completos ? juntarMeses(lidos.map(x => x.dados!)) : null;
+  const carregando = !completos && lidos.some(x => !x.carregado);
   const analiticas = dados ? dados.contas.filter(c => c.tipo === 1) : [];
   const conta = analiticas.find(c => chaveDaConta(c) === escolhida) || null;
   // o Baixar: sempre o mês inteiro, sem a busca nem o filtro da tela
@@ -40,9 +52,14 @@ export function useBalanceteDoAlterdata({ codigo, competencia, onCompetencia }: 
 
   return {
     dados,
-    carregando: !dados && !noBanco.carregado,
-    erro: dados ? '' : noBanco.erro,
+    carregando,
+    erro: lidos.find(x => x.erro)?.erro || '',
     competencia,
+    periodo,
+    setPeriodo: (p: Periodo) => { setPeriodo(p); setEscolhida(''); },
+    meses,
+    /** os meses do período que o robô ainda não trouxe */
+    faltam: carregando ? [] : lidos.filter(x => !x.dados).map(x => x.mes),
     contas: dados ? filtrarContas(dados.contas, { todas, busca }) : [],
     totais: totaisDoBalancete(dados?.contas || []),
     todas,
