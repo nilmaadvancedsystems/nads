@@ -29,6 +29,15 @@ Isso vale para salários e férias também. O Vitor vai ensinar a férias.
 
 O caso que ensinou (363, 03/12/2026): o salário-família de 49,53 faltava e o pagamento estava 840,11 contra o líquido de 406,35. Depois das duas correções, a conta zerou e foi conciliada.
 
+## ICMS antecipação pago pelo banco
+
+Ensinado em 03/12/2026, na 363. O DAE pago no banco às vezes entrou como D Caixa / C banco ("DÉB.CONV.ORGÃOS GOV."). Na Consulta de Movimentos do banco, troque **só a devedora** para a ICMS Antecipação a pagar (na 363, 21614), com o `editarDebito`:
+- **Histórico:** "Pagamento de ICMS Antecipacao ref. mm/aaaa DAE <número do DAE>", com o padrão vazio.
+- **Documento:** o número do DAE. O campo aceita 13 caracteres, então vão só os dígitos, sem os "00" do começo (00.330817303-25 vira 33081730325), como o escritório já escreve na 21614.
+- **Onde achar o valor:** o DAE consolidado da SEF-MG (o Vitor manda o PDF) traz o número, o total e o vencimento. Procure o total nos razões dos bancos.
+
+A provisão é D ICMS Antecipação (34013) / C 21614 no último dia do mês, com o histórico "Pelo valor de ICMS antecipação à recolher <DAE>". Cada guia (provisão + pagamento) que zera recebe o F7, com o número do DAE na pesquisa.
+
 ## Depreciação faltando no balancete
 
 **Sinal:** as contas de **Depreciação Acumulada (-)** movimentam e a despesa de depreciação do grupo 3 não; as linhas estão sem contrapartida ou com uma que não fecha.
