@@ -1244,6 +1244,19 @@ tr.linha-excluida > td{color:var(--ink-muted);text-decoration:line-through;}
 /* a etapa sem ferramenta: o que conferir, item por item */
 .executor-conferir{max-width:620px;margin:8px auto 0;padding-left:20px;text-align:left;color:var(--ink);font-size:var(--fs-14);line-height:1.5;}
 .executor-conferir li+li{margin-top:6px;}
+/* a auto-conferência de saldos pelo balancete do Alterdata (só no modo desenvolvedor): a faixa acima da ferramenta */
+.auto-conferencia{margin-bottom:0;}
+.auto-conferencia .hint{margin:6px 0 0;}
+.auto-conferencia-topo{display:flex;align-items:center;gap:8px;font-size:var(--fs-15);}
+.auto-conferencia-topo > svg{width:18px;height:18px;flex:none;}
+.auto-conferencia-ok{border-color:var(--success);background:var(--success-soft);}
+.auto-conferencia-ok .auto-conferencia-topo{color:var(--success-ink);}
+.auto-conferencia-alerta{border-color:var(--warn);background:var(--warn-soft);}
+.auto-conferencia-alerta .auto-conferencia-topo > svg{color:var(--warn);}
+.auto-conferencia-tabela{width:100%;border-collapse:collapse;margin-top:10px;font-size:var(--fs-13);}
+.auto-conferencia-tabela th,.auto-conferencia-tabela td{padding:4px 8px;text-align:left;border-bottom:1px solid var(--border-muted);}
+.auto-conferencia-tabela th{color:var(--ink-muted);font-weight:600;}
+.auto-conferencia-tabela td.num,.auto-conferencia-tabela th.num{text-align:right;font-variant-numeric:tabular-nums;}
 .executor-ferramenta{display:flex;min-height:360px;position:relative;container-type:inline-size;}
 .executor-ferramenta > section{flex:1;min-width:0;}
 /* a tela própria da etapa: o resumo da linha de importação no meio só com lugar (a largura da etapa, como era no iframe) */

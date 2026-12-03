@@ -6,6 +6,7 @@
 // ? (o que falta) e o perfil. Sem a seta do Próximo (Vitor, 28/10/2026: "remova essa seta e dê um check"): tudo ok, a etapa
 // ganha o check na lateral e a próxima aparece liberada; o clique nela marca esta feita e segue.
 import { AberturaN, Alerta, Casca, destacarNaTela, Icone, MenuSuspenso, useCarregando, type NomeIcone } from '@nads/ui';
+import { AutoConferenciaDoBalancete } from './AutoConferencia';
 import { demo } from '@nads/core';
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useParams } from 'react-router';
@@ -400,6 +401,8 @@ export function Executor() {
         </div>
       ) : (
         <div className="executor-area">
+          {/* a auto-conferência de saldos pelo balancete do Alterdata (só no modo desenvolvedor): ✅ ou ⚠️ acima da ferramenta */}
+          {vm.autoConferencia && <AutoConferenciaDoBalancete c={vm.autoConferencia} />}
           {/* revendo uma etapa concluída, a tela fica livre: navegar entre as telas dela e editar, como voltando à etapa (Vitor,
               16/10/2026: "deixe o usuário, quando ver, ter a opção de navegar entre as telas e editar as coisas"); ela continua concluída */}
           <div className="executor-ferramenta">
