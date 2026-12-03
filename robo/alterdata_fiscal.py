@@ -708,15 +708,22 @@ def preencher(h):
     if len(datas) < 2:
         falhar('não achei as duas datas do período')
     datas = datas[:2]
-    for c, d in zip(datas, (INICIO, FIM)):
-        clicar(interna(c), 'período ' + d)
-        keyboard.send_keys('{HOME}' + d.replace('/', '') + '{TAB}', pause=0.04)
-        time.sleep(.5)
-    # a data do DevExpress não diz o valor ao UI Automation (17/11/2026: voltava vazio): lê o texto da janela da caixa e o da
-    # caixa de dentro pelo Windows
+
+    # a data do DevExpress não diz o valor ao UI Automation (17/11/2026: voltava vazio) e o GetWindowText não lê caixa de outro
+    # programa: o WM_GETTEXT na caixa e na de dentro (03/12/2026: sem ler, as Entradas da 237 saíram com o período velho)
+    def wm_texto(hd):
+        try:
+            import ctypes
+            n = win32gui.SendMessage(hd, win32con.WM_GETTEXTLENGTH, 0, 0)
+            buf = ctypes.create_unicode_buffer(n + 1)
+            ctypes.windll.user32.SendMessageW(hd, win32con.WM_GETTEXT, n + 1, buf)
+            return (buf.value or '').strip()
+        except Exception:
+            return ''
+
     def texto_da_data(c):
         v = valor(c)
-        if v:
+        if v and v.count('/') == 2:
             return v
         try:
             hd = c.handle
@@ -724,28 +731,53 @@ def preencher(h):
             hd = None
         if not hd:
             return ''
-        t = (win32gui.GetWindowText(hd) or '').strip()
-        if t:
+        t = wm_texto(hd)
+        if t.count('/') == 2:
             return t
         filhos_t = []
 
         def ver(x, _):
-            try:
-                tx = (win32gui.GetWindowText(x) or '').strip()
-                if tx:
-                    filhos_t.append(tx)
-            except Exception:
-                pass
+            tx = wm_texto(x)
+            if tx.count('/') == 2:
+                filhos_t.append(tx)
             return True
         try:
             win32gui.EnumChildWindows(hd, ver, None)
         except Exception:
             pass
         return filhos_t[0] if filhos_t else ''
-    lidos = [texto_da_data(c) for c in datas]
+
+    def aviso_com_ok(quando):
+        # o "Aviso" do Fiscal (o Vitor clica em OK, 03/12/2026): só OK; vai para o log e segue
+        for m in mensagens():
+            b = botao_win32(m, 'OK')
+            if b and not botao_win32(m, 'Sim') and not botao_win32(m, 'Não', 'Nao'):
+                diag(quando + ', o Fiscal avisou: ' + texto_da_mensagem(m) + ' (OK)')
+                clique('OK (aviso do Fiscal)')
+                win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
+                time.sleep(1)
+
+    # a de cima é o início, a de baixo o fim (o caminho gravado de novo pelo Vitor em 03/12/2026); cada uma conferida depois de
+    # digitar e digitada de novo se não pegou (até 3 vezes)
+    lidos = []
+    for c, d in zip(datas, (INICIO, FIM)):
+        lido = ''
+        for vez in range(3):
+            if vez:
+                proc.trazer_para_frente(JANELA['h'] or h)
+                diag('a data não ficou ' + d + ' (ficou "' + (lido or 'sem leitura') + '"): de novo')
+            clicar(interna(c), 'período ' + d)
+            keyboard.send_keys(('{HOME}' if not vez else '{HOME}+{END}') + d.replace('/', '') + '{TAB}', pause=0.04)
+            time.sleep(.6)
+            aviso_com_ok('ao digitar a data ' + d)
+            lido = texto_da_data(c)
+            if not lido or lido == d:
+                break
+        lidos.append(lido)
     diag('as datas na tela depois de digitar: ' + ' a '.join(x or '(sem leitura)' for x in lidos))
-    if all(lidos) and not (INICIO in lidos[0] and FIM in lidos[1]):
+    if all(lidos) and not (lidos[0] == INICIO and lidos[1] == FIM):
         falhar('o período na tela (' + ' a '.join(lidos) + ') não é o pedido (' + INICIO + ' a ' + FIM + ')')
+    aviso_com_ok('ao preencher o período')
     mensagem_na_frente('ao preencher o período')
 
     # Filtrar; o aviso que aparece depois (o Vitor clicou em OK) vai para o log e leva OK
