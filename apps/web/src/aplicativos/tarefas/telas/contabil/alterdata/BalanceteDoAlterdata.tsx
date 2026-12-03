@@ -19,7 +19,8 @@ const quando = (iso: string) => {
   return ' · lido em ' + em.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' às ' + em.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 };
 const nomeConta = (c: LadoDoLancamento) => (c.classificador ? c.classificador + ' · ' : '') + c.descricao;
-const periodo = (competencia: string) => (competencia.length === 4 ? 'ano de ' + competencia : t.rotuloCompetencia(competencia));
+const umMes = (competencia: string) => (competencia.length === 4 ? 'ano de ' + competencia : t.rotuloCompetencia(competencia));
+const periodo = (d: { competencia: string; desde?: string }) => (d.desde ? umMes(d.desde) + ' a ' : '') + umMes(d.competencia);
 
 function TabelaBalancete({ vm }: { vm: Vm }) {
   const { totais } = vm;
@@ -121,9 +122,10 @@ export function BalanceteDoAlterdata(props: Parameters<typeof useBalanceteDoAlte
     <>
       <Alerta naLinha titulo="Em testes (modo desenvolvedor)" texto="Balancete e razão lidos do backup do Alterdata, sem abrir o programa. Confira contra o balancete oficial antes de usar para valer. Um arquivo aberto aqui fica só neste navegador." />
       {d?.alertaDados && <Alerta naLinha titulo="Atenção com estes números" texto={d.alertaDados} />}
+      <Segmentado valor={vm.periodo} onMudar={vm.setPeriodo} opcoes={[{ valor: 'mes', rotulo: 'Mês' }, { valor: 'trimestre', rotulo: 'Trimestre até o mês' }, { valor: 'ano', rotulo: 'Ano até o mês' }]} />
       <section className="card fc-cartao">
         <header className="fc-cartao-topo">
-          <h3 className="fc-cartao-titulo">Balancete{d ? ' · ' + periodo(d.competencia) : ''}</h3>
+          <h3 className="fc-cartao-titulo">Balancete{d ? ' · ' + periodo(d) : ''}</h3>
           {d && <span className="fc-contagem">{vm.contas.length === 1 ? '1 conta' : vm.contas.length + ' contas'} · {d.origem}{quando(d.geradoEm)}</span>}
           {d && (
             <div className="fc-acoes">
@@ -143,7 +145,7 @@ export function BalanceteDoAlterdata(props: Parameters<typeof useBalanceteDoAlte
         ) : !d && vm.erro ? (
           <Vazio icone="fileText" titulo="Não consegui ler o balancete" texto={vm.erro}>{abrir}</Vazio>
         ) : !d ? (
-          <Vazio icone="fileText" titulo={'Sem dados do backup para ' + t.rotuloCompetencia(vm.competencia)} texto="O robô ainda não trouxe esta empresa neste mês. Para testar, dá para abrir um arquivo do backup.">{abrir}</Vazio>
+          <Vazio icone="fileText" titulo={'Sem dados do backup para ' + vm.faltam.map(m => t.rotuloCompetencia(m)).join(', ')} texto={vm.meses.length > 1 ? 'O período só sai com todos os meses. Escolha um período menor ou outro mês.' : 'O robô ainda não trouxe esta empresa neste mês. Para testar, dá para abrir um arquivo do backup.'}>{abrir}</Vazio>
         ) : !vm.contas.length ? (
           <Vazio icone="fileSearch" titulo="Nenhuma conta" texto={vm.busca ? 'Nada com essa busca.' : 'O balancete não trouxe conta com saldo ou movimento.'} />
         ) : (
