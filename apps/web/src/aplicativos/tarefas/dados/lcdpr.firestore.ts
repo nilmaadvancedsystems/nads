@@ -5,10 +5,10 @@
 // de pagamento lembrada de cada fornecedor em lcdprEmpresas/{empresa} ({ contas }). As mudanças seguidas no mês (classificar
 // linha a linha) vão juntas, de segundo em segundo: o disjuntor de gravação para o documento com mais de 400 em 15 min.
 import { lcdpr } from '@nads/core';
-import { doc, onSnapshot, setDoc as setDocBruto } from 'firebase/firestore';
+import { collection, doc, onSnapshot, setDoc as setDocBruto } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
-import type { CadastrosNoBanco, ConfigDoLcdpr, ContasNoBanco, MesNoBanco, RepoLcdpr } from './lcdpr';
+import type { AlterdataNoBanco, CadastrosNoBanco, ConfigDoLcdpr, ContasNoBanco, MesNoBanco, RepoLcdpr } from './lcdpr';
 
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;
 
@@ -26,8 +26,21 @@ export function criarLcdprFirestore(quem: () => string): RepoLcdpr {
   const meses = new Map<string, { estado: MesNoBanco; pendente: lcdpr.MesDoLcdpr | null; relogio: ReturnType<typeof setTimeout> | null }>();
   const contas = new Map<number, ContasNoBanco>();
   const cadastros = new Map<number, CadastrosNoBanco>();
+  const alterdata = new Map<number, AlterdataNoBanco>();
   return {
     exemplos: false,
+    // o LCDPR transmitido (03/12/2026): o robô grava um documento por ano em lcdprEmpresas/{empresa}/alterdata/{AAAA}, de
+    // madrugada; um ouvinte só na coleção (uma leitura por ano, e de novo só quando o robô regrava)
+    alterdata(empresa) {
+      const ja = alterdata.get(empresa);
+      if (ja) return ja;
+      const a: AlterdataNoBanco = { carregado: false, anos: [], erro: '' };
+      alterdata.set(empresa, a);
+      onSnapshot(collection(db, 'lcdprEmpresas', String(empresa), 'alterdata'),
+        s => { alterdata.set(empresa, { carregado: true, anos: s.docs.map(d => lcdpr.anoDoAlterdata(d.data(), d.id)).sort((x, y) => x.ano.localeCompare(y.ano)), erro: '' }); mudou(); },
+        err => { alterdata.set(empresa, { carregado: true, anos: [], erro: erroDe(err) }); mudou(); });
+      return a;
+    },
     config() {
       if (!ouvindo) {
         ouvindo = true;

@@ -21,8 +21,12 @@ export {
   problemasDoRascunho, rascunhoDoLancamento, rascunhoNovo, type ContaDaEmpresa, type ItemDePesquisa, type RascunhoDoLancamento,
 } from './manual';
 export {
-  FORNECEDOR_MIN_USOS, FORNECEDOR_PARCELA, cadastrosDoDocumento, cadastrosDoMovimento, cadastrosVazios, cnpjDoTexto, cnpjValido, comContaDosAnosAnteriores, fornecedorDosAnosAnteriores,
-  linhasDaPlanilhaDoMovimento, modeloDoHistorico, type CadastrosDoAlterdata, type ContaAprendida, type FornecedorAprendido, type HistoricoAprendido,
+  FORNECEDOR_MIN_USOS, FORNECEDOR_PARCELA, cadastrosDoDocumento, cadastrosDoMovimento, cadastrosVazios, cnpjDoTexto, cnpjValido, comContaDosAnosAnteriores, fornecedorDosAnosAnteriores, fornecedoresDasLinhas,
+  linhasDaPlanilhaDoMovimento, modeloDoHistorico, type CadastrosDoAlterdata, type ContaAprendida, type FornecedorAprendido, type HistoricoAprendido, type LinhaDoFornecedor,
 } from './historicos';
 export { RESUMO_DO_LCDPR, lerDoSieg, notaDoLancamento, notaParaVer, resumoServeParaOLcdpr, type LeituraDoSieg, type NotaParaVer } from './sieg';
 export { NOME_DO_BACKUP, backupDaConfig, configDoBackup, configDoDocumento, documentoDaConfig } from './documento';
+export {
+  anoDoAlterdata, conferirComOAlterdata, doMesNoAlterdata, fornecedoresDoAlterdata, numeroDaNota,
+  type AnoDoAlterdata, type ConferenciaComOAlterdata, type ItemDaConferencia, type LancamentoDoAlterdata, type ResultadoDaConferencia,
+} from './alterdata';

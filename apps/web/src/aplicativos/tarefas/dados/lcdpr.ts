@@ -31,6 +31,9 @@ export interface CadastrosNoBanco { carregados: boolean; cadastros: lcdpr.Cadast
 /** A conta de pagamento lembrada de cada fornecedor da empresa (lcdprEmpresas/{empresa}), ao vivo. */
 export interface ContasNoBanco { carregadas: boolean; contas: lcdpr.ContasDosFornecedores }
 
+/** O LCDPR que foi para o Alterdata, ano a ano, que o robô tira do backup (lcdprEmpresas/{empresa}/alterdata/{AAAA}; 03/12/2026). */
+export interface AlterdataNoBanco { carregado: boolean; anos: lcdpr.AnoDoAlterdata[]; erro: string }
+
 export interface RepoLcdpr {
   readonly exemplos: boolean;
   /** as regras e os cadastros, ao vivo (pedir já começa a ouvir) */
@@ -47,8 +50,39 @@ export interface RepoLcdpr {
   /** os históricos e as contas do Alterdata (11/11/2026) */
   cadastros(empresa: number): CadastrosNoBanco;
   salvarCadastros(empresa: number, c: lcdpr.CadastrosDoAlterdata): Promise<void>;
+  /** os anos do LCDPR transmitido (do backup do Alterdata), ao vivo; só leitura: quem grava é o robô */
+  alterdata(empresa: number): AlterdataNoBanco;
   assinar(aoMudar: () => void): () => void;
   versao(): number;
+}
+
+/**
+ * O LCDPR do Alterdata nos exemplos: o ano passado e este, mês a mês, com os fornecedores das notas de exemplo do SIEG
+ * (dados/sieg.ts). Para a conferência mostrar cada caso: o diesel e o adubo na mesma conta que o NCM dá; a lâmina de arado
+ * na 875 (o NCM manda para a 784); a loja de elétrica sempre na 812 (no nads fica em REVISAR); a segunda nota do posto
+ * não foi lançada; a energia elétrica só existe no Alterdata; o frete na 805.
+ */
+export function anosDoAlterdataDeExemplo(hoje = new Date()): lcdpr.AnoDoAlterdata[] {
+  const ate = hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0');
+  const meses = lcdpr.mesesAte(ate, 12 + hoje.getMonth() + 1);
+  const posto = '11222333000181', coop = '22333444000172', loja = '33444555000163', frete = '55666777000145';
+  const l = (mes: string, dia: number, conta: string, contaNome: string, valor: number, documento: string, cnpj: string, historico: string): lcdpr.LancamentoDoAlterdata =>
+    ({ data: mes + '-' + String(dia).padStart(2, '0'), conta, contaNome, contrapartida: '35', contrapartidaNome: 'Caixa', valor, historico, documento, imovel: '001', tipoLanc: '2', tipoDoc: '1', cnpj });
+  const porAno = new Map<string, lcdpr.LancamentoDoAlterdata[]>();
+  for (const mes of meses) {
+    const lista = [
+      l(mes, 3, '924', 'Combustiveis e Lubrificantes', 1850.4, 'T4101', posto, 'Pela compra de combustíveis/lubrificantes conf. nota fiscal T4101 - POSTO DO TREVO (TESTE)'),
+      l(mes, 8, '722', 'Adubos, Fertilizantes, Defensivos', 12400, 'T880', coop, 'Pela compra de adubos, defensivos e fertilizantes conf. nota fiscal T880 - COOPERATIVA AGRO (TESTE)'),
+      l(mes, 22, '875', 'Maquinas Equip. Conservacao e Reparos', 3150.75, '', coop, 'Pelo serviço/aquisiçao de peças conf nota fiscal nº T881 COOPERATIVA AGRO (TESTE)'),
+      l(mes, 10, '812', 'Uso e Consumo', 486.2, 'T55', loja, 'Pela compra de materiais para uso e consumo conforme nota fiscal T55 - LOJA DE ELETRICA (TESTE)'),
+      l(mes, 25, '812', 'Uso e Consumo', 129.9, 'T56', loja, 'Pela compra de materiais para uso e consumo conforme nota fiscal T56 - LOJA DE ELETRICA (TESTE)'),
+      l(mes, 2, '966', 'Energia Eletrica', 52.91, '', '', 'Pagamento de Energia Elétrica ref. ' + mes.slice(5) + mes.slice(0, 4)),
+      l(mes, 8, '805', 'Fretes e Carretos', 640, 'T310', frete, 'Pelo valor de fretes s/ CTe nº T310 - TRANSPORTES DO CAMPO (TESTE)'),
+    ];
+    const ano = mes.slice(0, 4);
+    porAno.set(ano, [...(porAno.get(ano) || []), ...lista]);
+  }
+  return [...porAno].map(([ano, lancamentos]) => ({ ano, origem: 'backup de exemplo', geradoEm: hoje.toISOString(), quantos: lancamentos.length, total: lancamentos.reduce((t, x) => t + x.valor, 0), lancamentos }));
 }
 
 /** Nos exemplos: os padrões da página antiga, com um CPF de produtor fictício; nada vai para o banco. */
@@ -62,6 +96,7 @@ export function criarLcdprMemoria(): RepoLcdpr {
   const meses = new Map<string, MesNoBanco>();
   const contas = new Map<number, ContasNoBanco>();
   const cadastros = new Map<number, CadastrosNoBanco>();
+  const alterdata = new Map<number, AlterdataNoBanco>();
   return {
     exemplos: true,
     cadastros(empresa) {
@@ -69,6 +104,11 @@ export function criarLcdprMemoria(): RepoLcdpr {
       return cadastros.get(empresa)!;
     },
     async salvarCadastros(empresa, c) { cadastros.set(empresa, { carregados: true, cadastros: c }); mudou(); },
+    // nos exemplos, só a empresa com LCDPR tem o que veio do backup
+    alterdata(empresa) {
+      if (!alterdata.has(empresa)) alterdata.set(empresa, { carregado: true, anos: lcdpr.temLcdpr(empresa) ? anosDoAlterdataDeExemplo() : [], erro: '' });
+      return alterdata.get(empresa)!;
+    },
     config: () => estado,
     async salvar(c) { estado = { ...estado, config: c }; mudou(); },
     // nos exemplos, o mês começa vazio (o "Puxar do SIEG" traz as notas de exemplo) e fica só na memória

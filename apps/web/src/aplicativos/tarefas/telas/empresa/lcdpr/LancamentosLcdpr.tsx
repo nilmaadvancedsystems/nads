@@ -108,8 +108,8 @@ export function LancamentosLcdpr() {
             <span className="tarefas-barra-espaco" />
             {vm.anosAnteriores.corrigir > 0 && (
               <button type="button" className="btn btn-outline" onClick={vm.usarContaDosAnosAnteriores}
-                title={'Lançamentos de fornecedores que, nos anos anteriores, o escritório sempre lançou em outra conta (o movimento do Alterdata importado na Configuração). O que foi escolhido à mão fica.'}>
-                <Icone nome="girar" />Conta dos anos anteriores · {vm.anosAnteriores.corrigir}
+                title={'Lançamentos de fornecedores que o escritório sempre lançou em outra conta no LCDPR do Alterdata (o backup). O que foi escolhido à mão fica.'}>
+                <Icone nome="girar" />Conta do Alterdata · {vm.anosAnteriores.corrigir}
               </button>
             )}
             <label className="busca-curta">
@@ -190,6 +190,50 @@ export function LancamentosLcdpr() {
           </div>
         </>
       )}
+
+      {/* o LCDPR que foi para o Alterdata (do backup, 03/12/2026), conferido com o do nads */}
+      {vm.alterdata.tem && (
+        <div className="card lcdpr-arquivos">
+          <div className="card-head">
+            <h3>LCDPR no Alterdata</h3>
+            <span className="badge badge-neutral">{vm.alterdata.noPeriodo}</span>
+            <span className="hint">do backup lido em {vm.alterdata.lidoEm}</span>
+            <span className="tarefas-barra-espaco" />
+            <Segmentado valor={vm.alterdata.verTudo ? 'tudo' : 'diferencas'} onMudar={v => { if ((v === 'tudo') !== vm.alterdata.verTudo) vm.alterdata.alternarVerTudo(); }}
+              opcoes={[{ valor: 'diferencas', rotulo: 'Só as diferenças' }, { valor: 'tudo', rotulo: 'Tudo' }]} />
+          </div>
+          <p className="hint">
+            <b className="num">{vm.alterdata.contagem.igual}</b> iguais · <b className="num">{vm.alterdata.contagem.conta}</b> em outra conta
+            · <b className="num">{vm.alterdata.contagem.valor}</b> com outro valor · <b className="num">{vm.alterdata.contagem.soNads}</b> só no nads
+            · <b className="num">{vm.alterdata.contagem.soAlterdata}</b> só no Alterdata
+          </p>
+          {vm.alterdata.linhas.length ? (
+            <div className="table-wrap">
+              <table className="cad-lista lcdpr-conferencia">
+                <colgroup><col className="c-situacao" /><col className="c-data" /><col /><col className="c-documento" /><col className="c-lados" /></colgroup>
+                <thead><tr><th>Situação</th><th>Data</th><th>Fornecedor ou histórico</th><th>Documento</th><th>nads × Alterdata</th></tr></thead>
+                <tbody>
+                  {vm.alterdata.linhas.map(l => (
+                    <tr key={l.chave} className={l.idNads != null ? 'linha-abre' : undefined} title={l.idNads != null ? 'Abrir o lançamento do nads' : undefined}
+                      onClick={l.idNads != null ? () => vm.abrir(l.idNads as number) : undefined}>
+                      <td><span className={l.classe}>{l.rotulo}</span></td>
+                      <td className="num fraco">{l.data}</td>
+                      <td><span className="lcdpr-corta" title={l.quem}>{l.quem}</span></td>
+                      <td className="num"><span className="lcdpr-corta" title={l.documento}>{l.documento}</span></td>
+                      <td>
+                        <span className="lcdpr-lado" title={l.noNads ? 'No nads: ' + l.noNads : 'Não está no nads'}><span className="fraco">nads </span>{l.noNads || '—'}</span>
+                        <span className="lcdpr-lado" title={l.noAlterdata ? 'No Alterdata: ' + l.noAlterdata : 'Não está no Alterdata'}><span className="fraco">Alterdata </span>{l.noAlterdata || '—'}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <Vazio compacto texto={vm.alterdata.noPeriodo ? 'Tudo igual ao Alterdata.' : 'O Alterdata não tem lançamento do LCDPR nestes meses.'} />}
+          {vm.alterdata.foraDaTela > 0 && <p className="hint">E mais {vm.alterdata.foraDaTela} que não cabem aqui: abra menos meses.</p>}
+        </div>
+      )}
+      {vm.alterdata.erro && <p className="registro-dica registro-dica-erro nf-exemplos"><Icone nome="alert" />{vm.alterdata.erro}</p>}
 
       {vm.importacoes.length > 0 && (
         <div className="card lcdpr-arquivos">

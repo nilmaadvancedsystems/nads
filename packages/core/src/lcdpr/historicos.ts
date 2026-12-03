@@ -37,10 +37,11 @@ export interface HistoricoAprendido {
 
 /**
  * Um fornecedor que, nos anos anteriores, caiu quase sempre na mesma conta (03/12/2026: "verifique o lcdpr que foi
- * transmitido e resolva os problemas de leitura errada"): o CNPJ achado no texto do histórico, a conta e o código do
- * histórico que o escritório usou, quantas vezes nessa conta e quantas ao todo.
+ * transmitido e resolva os problemas de leitura errada"): o CNPJ (o participante do LCDPR no backup, ou o achado no
+ * texto do histórico da planilha), a conta e o código do histórico que o escritório usou, quantas vezes nessa conta e
+ * quantas ao todo; e, quando os textos dele dão, o modelo do histórico ({{doc}} e {{fornecedor}} no que muda).
  */
-export interface FornecedorAprendido { cnpj: string; conta: string; codHist: string; usos: number; total: number }
+export interface FornecedorAprendido { cnpj: string; conta: string; codHist: string; usos: number; total: number; modelo?: string }
 
 /** Uma conta usada no movimento. */
 export interface ContaAprendida { codigo: string; nome: string; usos: number }
@@ -123,17 +124,35 @@ export function cnpjDoTexto(texto: string): string {
   return '';
 }
 
-/** Os fornecedores que caíram na mesma conta em ao menos 75% das vezes (e 2 vezes ou mais), com o histórico mais usado nela. */
-function fornecedoresDe(porCnpj: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>): FornecedorAprendido[] {
+/** Uma linha lançada antes: o CNPJ do fornecedor, a conta, o código do histórico (se houver) e o texto (se houver). */
+export interface LinhaDoFornecedor { cnpj: string; conta: string; codHist?: string; historico?: string }
+
+/**
+ * Os fornecedores que caíram na mesma conta em ao menos 75% das vezes (e 2 vezes ou mais), com o código de histórico mais
+ * usado nela e o modelo dos textos dela. Vale para as linhas do backup do LCDPR e para as da planilha do movimento.
+ */
+export function fornecedoresDasLinhas(linhas: readonly LinhaDoFornecedor[]): FornecedorAprendido[] {
+  const porCnpj = new Map<string, Map<string, { codigos: string[]; textos: string[] }>>();
+  for (const l of linhas) {
+    const cnpj = soDigitos(l.cnpj), conta = limpa(l.conta);
+    if (cnpj.length !== 14 || !conta) continue;
+    const contas = porCnpj.get(cnpj) || new Map<string, { codigos: string[]; textos: string[] }>();
+    const g = contas.get(conta) || { codigos: [], textos: [] };
+    g.codigos.push(limpa(l.codHist));
+    if (limpa(l.historico)) g.textos.push(limpa(l.historico));
+    contas.set(conta, g);
+    porCnpj.set(cnpj, contas);
+  }
   const lista: FornecedorAprendido[] = [];
   for (const [cnpj, contas] of porCnpj) {
-    const total = [...contas.values()].reduce((t, cs) => t + cs.length, 0);
-    const [conta, codigos] = [...contas].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))[0];
-    if (codigos.length < FORNECEDOR_MIN_USOS || codigos.length < total * FORNECEDOR_PARCELA) continue;
+    const total = [...contas.values()].reduce((t, g) => t + g.codigos.length, 0);
+    const [conta, g] = [...contas].sort((a, b) => b[1].codigos.length - a[1].codigos.length || a[0].localeCompare(b[0]))[0];
+    if (g.codigos.length < FORNECEDOR_MIN_USOS || g.codigos.length < total * FORNECEDOR_PARCELA) continue;
     const vezes = new Map<string, number>();
-    for (const c of codigos) if (c) vezes.set(c, (vezes.get(c) || 0) + 1);
+    for (const c of g.codigos) if (c) vezes.set(c, (vezes.get(c) || 0) + 1);
     const codHist = [...vezes].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] || '';
-    lista.push({ cnpj, conta, codHist, usos: codigos.length, total });
+    const modelo = modeloDoHistorico(g.textos);
+    lista.push({ cnpj, conta, codHist, usos: g.codigos.length, total, ...(modelo ? { modelo } : {}) });
   }
   return lista.sort((a, b) => b.usos - a.usos || a.cnpj.localeCompare(b.cnpj));
 }
@@ -144,7 +163,7 @@ function fornecedoresDe(porCnpj: ReadonlyMap<string, ReadonlyMap<string, readonl
  * ela, o genérico da NF), e sai de REVISAR. Fica como está o que foi feito ou classificado à mão e o que já está na mesma
  * conta. Devolve a mesma lista quando nada muda (e o mesmo objeto em cada lançamento que não mudou).
  */
-export function comContaDosAnosAnteriores(lancs: readonly Lancamento[], cad: Pick<CadastrosDoAlterdata, 'fornecedores' | 'historicos'>, categorias: readonly Categoria[]): Lancamento[] {
+export function comContaDosAnosAnteriores(lancs: readonly Lancamento[], cad: { fornecedores: readonly FornecedorAprendido[]; historicos?: readonly HistoricoAprendido[] }, categorias: readonly Categoria[]): Lancamento[] {
   if (!cad.fornecedores.length) return lancs as Lancamento[];
   const porCnpj = new Map(cad.fornecedores.map(f => [f.cnpj, f]));
   let mudou = false;
@@ -153,7 +172,8 @@ export function comContaDosAnosAnteriores(lancs: readonly Lancamento[], cad: Pic
     const f = porCnpj.get(soDigitos(l.cnpj));
     if (!f || (!l.revisar && l.contaDeved === f.conta)) return l;
     const categoria = categoriaDaConta(categorias, f.conta, f.codHist);
-    const modelo = cad.historicos.find(h => h.codigo === f.codHist)?.modelo || categorias.find(c => c.nome === categoria)?.historico || MODELOS.generico;
+    // o texto: o que esse fornecedor teve antes; sem ele, o do código do histórico; sem ele, o da categoria; sem ela, o da NF
+    const modelo = f.modelo || (f.codHist && cad.historicos?.find(h => h.codigo === f.codHist)?.modelo) || categorias.find(c => c.nome === categoria)?.historico || MODELOS.generico;
     mudou = true;
     return { ...l, contaDeved: f.conta, codHist: f.codHist, categoria, historico: aplicarModelo(modelo, l), revisar: false, origemRegra: 'Fornecedor' as const };
   });
@@ -161,7 +181,7 @@ export function comContaDosAnosAnteriores(lancs: readonly Lancamento[], cad: Pic
 }
 
 /** O fornecedor do lançamento nos anos anteriores (para a tela dizer "14 de 15 vezes na 875"), ou null. */
-export function fornecedorDosAnosAnteriores(l: Pick<Lancamento, 'cnpj'>, cad: Pick<CadastrosDoAlterdata, 'fornecedores'>): FornecedorAprendido | null {
+export function fornecedorDosAnosAnteriores(l: Pick<Lancamento, 'cnpj'>, cad: { fornecedores: readonly FornecedorAprendido[] }): FornecedorAprendido | null {
   const d = soDigitos(l.cnpj);
   return (d && cad.fornecedores.find(f => f.cnpj === d)) || null;
 }
@@ -180,8 +200,8 @@ export function cadastrosDoMovimento(linhas: readonly (readonly unknown[])[], ar
   const [cConta, cNome, cCod, cTexto, cData] = [col(COLUNAS.conta), col(COLUNAS.nome), col(COLUNAS.codigo), col(COLUNAS.texto), col(COLUNAS.data)];
   const grupos = new Map<string, { textos: string[]; contas: Map<string, number> }>();
   const contas = new Map<string, ContaAprendida>();
-  /** CNPJ → conta → os códigos de histórico usados nela */
-  const porCnpj = new Map<string, Map<string, string[]>>();
+  /** as linhas com o CNPJ do fornecedor no texto (a conta de cada fornecedor) */
+  const doFornecedor: LinhaDoFornecedor[] = [];
   const meses: string[] = [];
   let lancamentos = 0;
   for (const l of linhas.slice(iCab + 1)) {
@@ -198,11 +218,7 @@ export function cadastrosDoMovimento(linhas: readonly (readonly unknown[])[], ar
     }
     const codigo = limpa(l[cCod]);
     const cnpj = cnpjDoTexto(texto);
-    if (cnpj && conta) {
-      const doCnpj = porCnpj.get(cnpj) || new Map<string, string[]>();
-      doCnpj.set(conta, [...(doCnpj.get(conta) || []), codigo]);
-      porCnpj.set(cnpj, doCnpj);
-    }
+    if (cnpj && conta) doFornecedor.push({ cnpj, conta, codHist: codigo });
     if (!codigo) continue;
     const g = grupos.get(codigo) || { textos: [], contas: new Map<string, number>() };
     if (texto) g.textos.push(texto);
@@ -215,7 +231,7 @@ export function cadastrosDoMovimento(linhas: readonly (readonly unknown[])[], ar
   }).filter(h => h.modelo).sort((a, b) => b.usos - a.usos || a.codigo.localeCompare(b.codigo));
   meses.sort();
   return {
-    historicos, fornecedores: fornecedoresDe(porCnpj), contas: [...contas.values()].sort((a, b) => b.usos - a.usos || a.codigo.localeCompare(b.codigo, undefined, { numeric: true })),
+    historicos, fornecedores: fornecedoresDasLinhas(doFornecedor), contas: [...contas.values()].sort((a, b) => b.usos - a.usos || a.codigo.localeCompare(b.codigo, undefined, { numeric: true })),
     arquivo, em, lancamentos, de: meses[0] || '', ate: meses[meses.length - 1] || '',
   };
 }
@@ -229,7 +245,7 @@ export function cadastrosDoDocumento(d: unknown): CadastrosDoAlterdata {
   return {
     historicos: lista(o.historicos).map(h => ({ codigo: texto(h.codigo, 20), modelo: texto(h.modelo), conta: texto(h.conta, 20), contaNome: texto(h.contaNome, 200), usos: numero(h.usos) })).filter(h => h.codigo && h.modelo),
     contas: lista(o.contas).map(c => ({ codigo: texto(c.codigo, 20), nome: texto(c.nome, 200), usos: numero(c.usos) })).filter(c => c.codigo),
-    fornecedores: lista(o.fornecedores).map(f => ({ cnpj: soDigitos(texto(f.cnpj, 20)), conta: texto(f.conta, 20), codHist: texto(f.codHist, 20), usos: numero(f.usos), total: numero(f.total) }))
+    fornecedores: lista(o.fornecedores).map(f => ({ cnpj: soDigitos(texto(f.cnpj, 20)), conta: texto(f.conta, 20), codHist: texto(f.codHist, 20), usos: numero(f.usos), total: numero(f.total), ...(texto(f.modelo) ? { modelo: texto(f.modelo) } : {}) }))
       .filter(f => f.cnpj.length === 14 && f.conta),
     arquivo: texto(o.arquivo, 200), em: texto(o.em, 40), lancamentos: numero(o.lancamentos), de: texto(o.de, 7), ate: texto(o.ate, 7),
   };
