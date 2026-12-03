@@ -92,7 +92,12 @@ const avaliar = (page, corpo, ...args) => page.evaluate(new Function('args', FUN
 
 const texto = page => page.evaluate(() => (document.body ? document.body.innerText : '')).catch(() => '');
 
-async function clicarTexto(page, re) {
+async function clicarTexto(page, re, textoExato) {
+  // o seletor de texto do puppeteer, que atravessa os componentes da página (03/12/2026: o "Entrar com GovBR" da Receita não
+  // aparecia nem na busca pelos componentes)
+  if (textoExato) {
+    try { await page.locator('::-p-text(' + textoExato + ')').setTimeout(4000).click(); return true; } catch (_) { /* tenta pela busca */ }
+  }
   return !!(await avaliar(page, `const re = new RegExp(args[0], 'i');
     const el = fundo('button, a, [role=button], input[type=submit]').find(e => visivel(e) && re.test(rotulo(e)));
     if (!el) return false;
@@ -134,8 +139,8 @@ async function garantirLogin(page, passo) {
     // a verificação só conta na página do gov.br (a da Receita carrega uma escondida, que não é pergunta)
     if (/acesso\.gov\.br/.test(page.url()) && await temCaptcha(page)) return 'captcha';
     const url = page.url();
-    if (/acesso\.gov\.br/.test(url) && !clicouCert) clicouCert = await clicarTexto(page, /^Seu certificado digital$/);
-    else if (/receitafederal\.gov\.br/.test(url) && !clicouGov) clicouGov = await clicarTexto(page, /Entrar com gov\.?br/);
+    if (/acesso\.gov\.br/.test(url) && !clicouCert) clicouCert = await clicarTexto(page, /^Seu certificado digital$/, 'Seu certificado digital');
+    else if (/receitafederal\.gov\.br/.test(url) && !clicouGov) clicouGov = await clicarTexto(page, /Entrar com gov\.?br/, 'Entrar com GovBR');
     await dormir(2000);
   }
   return (/acesso\.gov\.br/.test(page.url()) && await temCaptcha(page)) ? 'captcha' : 'login';
