@@ -104,15 +104,18 @@ const temCaptcha = page => page.evaluate(() => [...document.querySelectorAll('if
  * gov.br" (03/12/2026: o pedido de sessão responde OK mesmo sem login). */
 async function logado(page) {
   if (!/servicos\.receitafederal\.gov\.br\/servico\/pagamentos/.test(page.url())) return false;
-  return page.evaluate(() => {
-    const entrar = [...document.querySelectorAll('button, a')].some(e => e.offsetParent !== null && /Entrar com gov\.?br/i.test(e.innerText || ''));
-    const conta = [...document.querySelectorAll('button')].some(e => e.offsetParent !== null && /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/.test(e.innerText || ''));
-    return conta && !entrar;
-  }).catch(() => false);
+  // o botão da conta com o CNPJ, no alto (03/12/2026: a página logada também tem um "Entrar com gov.br" escondido fora da tela;
+  // ele não diz nada)
+  return page.evaluate(() => [...document.querySelectorAll('button')].some(e => {
+    if (e.offsetParent === null || !/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/.test(e.innerText || '')) return false;
+    const r = e.getBoundingClientRect();
+    return r.top < 200 && r.bottom > 0 && r.width > 0;
+  })).catch(() => false);
 }
 
 /** Entra com o certificado (o Chrome escolhe o da Nilma). Devolve '' (logado), 'captcha' ou 'login'. */
 async function garantirLogin(page, passo) {
+  if (await logado(page)) return '';
   await page.goto(LOGIN, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
   for (let i = 0; i < 8 && !(await logado(page)); i++) {
     if (/receitafederal\.gov\.br\/login/.test(page.url()) && /Entrar com gov/i.test(await texto(page))) break;
@@ -123,14 +126,15 @@ async function garantirLogin(page, passo) {
   const ate = Date.now() + 90000;
   let clicouGov = false, clicouCert = false;
   while (Date.now() < ate) {
-    if (await temCaptcha(page)) return 'captcha';
     if (await logado(page)) return '';
+    // a verificação só conta na página do gov.br (a da Receita carrega uma escondida, que não é pergunta)
+    if (/acesso\.gov\.br/.test(page.url()) && await temCaptcha(page)) return 'captcha';
     const url = page.url();
     if (/acesso\.gov\.br/.test(url) && !clicouCert) clicouCert = await clicarTexto(page, /^Seu certificado digital$/);
     else if (/receitafederal\.gov\.br/.test(url) && !clicouGov) clicouGov = await clicarTexto(page, /Entrar com gov\.?br/);
     await dormir(2000);
   }
-  return (await temCaptcha(page)) ? 'captcha' : 'login';
+  return (/acesso\.gov\.br/.test(page.url()) && await temCaptcha(page)) ? 'captcha' : 'login';
 }
 
 /** Já representa a empresa (o alto da página mostra o CNPJ dela e "Procurador")? */
@@ -179,7 +183,6 @@ async function representar(page, cnpj, passo) {
   }).catch(() => false);
   if (!clicou) throw new Error('não achei o botão Representar');
   for (let i = 0; i < 15 && !(await representando(page, cnpj)); i++) {
-    if (await temCaptcha(page)) throw new Error('apareceu a verificação "não sou um robô" ao representar: o robô não resolve');
     await dormir(1000);
   }
   if (!(await representando(page, cnpj))) throw new Error('a representação de ' + cnpjFormatado(cnpj) + ' não entrou');
@@ -213,14 +216,15 @@ async function lerPagamentos(page, ini, fim) {
  */
 async function puxarPagamentos({ cnpj, ini, fim }, passo = () => {}, log = () => {}) {
   if (digitos(cnpj).length !== 14) return { ok: false, erro: 'CNPJ inválido: ' + cnpj };
-  let page, browser;
-  try { ({ page, browser } = await ligarNoChrome(log)); } catch (err) { return { ok: false, erro: 'o Chrome do robô não abriu: ' + err.message }; }
+  let page;
+  try { ({ page } = await ligarNoChrome(log)); } catch (err) { return { ok: false, erro: 'o Chrome do robô não abriu: ' + err.message }; }
   try {
     const l = await garantirLogin(page, passo);
     if (l === 'captcha') {
-      // fecha o Chrome do robô: na próxima vez ele abre de novo com a cópia do perfil (os cookies novos)
-      try { await browser.close(); } catch (_) { /* segue */ }
-      return { ok: false, erro: 'o gov.br pediu a verificação "não sou um robô" (o robô não resolve). Fechei o Chrome do robô: peça de novo, ele abre com a cópia do seu perfil do Chrome' };
+      // a janela do Chrome do robô fica aberta na verificação (03/12/2026: o gov.br pede o "não sou um robô" no Chrome do robô
+      // mesmo com a cópia do perfil): o Vitor resolve uma vez nela, e os pedidos seguintes usam a mesma sessão
+      try { await page.bringToFront(); } catch (_) { /* segue */ }
+      return { ok: false, captcha: true, erro: 'o gov.br pediu a verificação "não sou um robô" (o robô não resolve). Resolva uma vez na janela do Chrome do robô no PC (ela ficou aberta) e peça de novo: a sessão vale para os próximos pedidos' };
     }
     if (l === 'login') return { ok: false, erro: 'não consegui entrar no gov.br com o certificado (o Chrome não escolheu o certificado da Nilma?)' };
     await representar(page, cnpj, passo);
