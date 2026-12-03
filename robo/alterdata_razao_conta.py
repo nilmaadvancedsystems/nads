@@ -252,11 +252,17 @@ def entradas_ao_lado(its, rot, n=1):
     return r2[:n]
 
 
+JANELA = {'h': None}   # a janela principal do Contábil: os cliques só caem nela (alterdata_processo.garantir_ponto, 03/12/2026)
+
+
 def clicar(e, oque):
     clique(oque)
     if norm(nome(e)) in PROIBIDOS:
         falhar('ia clicar em "' + nome(e) + '", que não é permitido ao robô')
-    mouse.click(coords=meio(e))
+    x, y = meio(e)
+    if JANELA['h'] and not proc.garantir_ponto(JANELA['h'], x, y):
+        falhar('outra janela está na frente de "' + oque + '" e não saiu; não cliquei')
+    mouse.click(coords=(x, y))
     time.sleep(.3)
 
 
@@ -458,7 +464,7 @@ def abrir_a_consulta(principal):
         try:
             if win32gui.IsIconic(h):   # o roteiro do DP minimiza o Contábil que esteja na frente dele (03/12/2026)
                 win32gui.ShowWindow(h, win32con.SW_RESTORE)
-            win32gui.SetForegroundWindow(h)
+            proc.trazer_para_frente(h)
         except Exception:
             pass
         # um lançamento feito antes deixa a consulta por atualizar (03/12/2026): Atualizar antes de mexer nela
@@ -554,44 +560,18 @@ def limpar_e_digitar(e, texto, oque, fim='{TAB}'):
 
 
 def tirar_outros_da_frente(principal):
-    """Minimiza as janelas dos outros programas do Alterdata (o DP, o Fiscal) que estejam abertas por cima do Contábil (03/12/2026:
-    o DP maximizado pela conferência da rescisão ficou na frente; os cliques nas caixas da consulta caíam nele e o que se digitava
-    ia todo para a caixa da empresa: "30112"). O mesmo que o roteiro do DP faz com o Contábil. As telas continuam abertas."""
-    import ctypes
-    meu = proc.pid_da_janela(principal)
-    feitas = set()
-
-    def ver(h, _):
-        try:
-            if not win32gui.IsWindowVisible(h) or win32gui.IsIconic(h):
-                return True
-            c = win32gui.GetClassName(h)
-            if not c.startswith('Tfrm') or c == 'TfrmPrincipalPhd' or proc.pid_da_janela(h) == meu:
-                return True
-            if '\\alterdata\\' not in proc.exe_da_janela(h):
-                return True
-            dona = ctypes.windll.user32.GetAncestor(h, 3) or h   # GA_ROOTOWNER
-            if dona not in feitas:
-                feitas.add(dona)
-                win32gui.ShowWindow(dona, win32con.SW_MINIMIZE)
-        except Exception:
-            pass
-        return True
-    win32gui.EnumWindows(ver, None)
-    if feitas:
-        print('TELA: minimizei ' + str(len(feitas)) + ' janela(s) de outro programa do Alterdata na frente do Contábil', flush=True)
-        time.sleep(.6)
+    """Os outros programas do Alterdata (o DP, o Fiscal) saem da frente do Contábil: a regra comum de todos os robôs
+    (alterdata_processo.tirar_outros_da_frente, 03/12/2026)."""
+    proc.tirar_outros_da_frente(principal)
 
 
 def para_frente(h):
     # a consulta na frente antes de digitar (02/12/2026: a visualização do DP aberta por cima pegava os cliques do período)
     try:
         win32gui.ShowWindow(h, win32con.SW_RESTORE if win32gui.IsIconic(h) else win32con.SW_SHOW)
-        win32gui.BringWindowToTop(h)
-        win32gui.SetForegroundWindow(h)
     except Exception:
         pass
-    time.sleep(.3)
+    proc.trazer_para_frente(h)
 
 
 def preencher(h):
@@ -1473,12 +1453,10 @@ try:
     principal = principal_do_contabil()
     if not principal:
         fim(ok=False, erro='o Alterdata Contábil não está aberto')
+    JANELA['h'] = principal
     tirar_outros_da_frente(principal)
     win32gui.ShowWindow(principal, win32con.SW_MAXIMIZE)
-    try:
-        win32gui.SetForegroundWindow(principal)
-    except Exception:
-        pass
+    proc.trazer_para_frente(principal)
     time.sleep(.6)
     if LANC.get('acao') == 'inserir':
         retomar_insert()

@@ -67,3 +67,100 @@ def do_fiscal(h):
     if '\\alterdata\\' not in exe or os.path.basename(exe) == os.path.basename(CONTABIL).lower():
         return False
     return 'fisc' in exe.split('\\alterdata\\', 1)[1]
+
+
+# ---------------------------------------------------------------- a janela da frente (03/12/2026)
+# Os robôs do Contábil, do Fiscal e do DP dividem a mesma tela. Um programa do Alterdata por cima do outro fazia os cliques caírem
+# na janela errada e o que se digitava ir para outro lugar (o Contábil por cima do Fiscal: as datas das Entradas da 237 não
+# pegaram e as notas saíram só até 29/08; o DP por cima do Contábil: a empresa virou "30112"). Uma regra só, para todos os robôs:
+# antes de mexer, os outros programas do Alterdata saem da frente (minimizados, continuam abertos) e a janela vem para a frente
+# de um jeito que o Windows aceita; antes de cada clique, o ponto tem de ser do programa certo.
+
+def _raiz(h):
+    import ctypes
+    try:
+        return ctypes.windll.user32.GetAncestor(h, 2) or h   # GA_ROOT
+    except Exception:
+        return h
+
+
+def trazer_para_frente(h):
+    """Restaura (se minimizada) e põe a janela na frente. O SetForegroundWindow sozinho o Windows recusa quando outro programa
+    está na frente; ligado ao fio da janela da frente (AttachThreadInput), ele aceita. Devolve se ficou na frente."""
+    import ctypes
+    import time
+    import win32gui
+    u = ctypes.windll.user32
+    try:
+        if win32gui.IsIconic(h):
+            win32gui.ShowWindow(h, win32con.SW_RESTORE)
+        frente = u.GetForegroundWindow()
+        meu = ctypes.windll.kernel32.GetCurrentThreadId()
+        dele = u.GetWindowThreadProcessId(frente, None) if frente else 0
+        ligado = bool(dele and dele != meu and u.AttachThreadInput(meu, dele, True))
+        try:
+            u.BringWindowToTop(h)
+            u.SetForegroundWindow(h)
+        finally:
+            if ligado:
+                u.AttachThreadInput(meu, dele, False)
+    except Exception:
+        pass
+    time.sleep(.3)
+    try:
+        f = win32gui.GetForegroundWindow()
+        return bool(f) and pid_da_janela(f) == pid_da_janela(h)
+    except Exception:
+        return False
+
+
+def tirar_outros_da_frente(h, log=None):
+    """Minimiza as janelas dos OUTROS programas do Alterdata (Contábil, Fiscal, DP; o WPHD fica) que estejam à mostra. Devolve
+    quantas minimizou."""
+    import ctypes
+    import time
+    import win32gui
+    meu = pid_da_janela(h)
+    feitas = set()
+
+    def ver(w, _):
+        try:
+            if not win32gui.IsWindowVisible(w) or win32gui.IsIconic(w):
+                return True
+            c = win32gui.GetClassName(w)
+            if not c.startswith('Tfrm') or c == 'TfrmPrincipalPhd' or pid_da_janela(w) == meu:
+                return True
+            if '\\alterdata\\' not in exe_da_janela(w):
+                return True
+            dona = ctypes.windll.user32.GetAncestor(w, 3) or w   # GA_ROOTOWNER
+            if dona not in feitas:
+                feitas.add(dona)
+                win32gui.ShowWindow(dona, win32con.SW_MINIMIZE)
+        except Exception:
+            pass
+        return True
+    win32gui.EnumWindows(ver, None)
+    if feitas:
+        (log or (lambda t: print('TELA: ' + t, flush=True)))('minimizei ' + str(len(feitas)) + ' janela(s) de outro programa do Alterdata que estava(m) na frente')
+        time.sleep(.6)
+    return len(feitas)
+
+
+def ponto_e_do(h, x, y):
+    """O ponto (x, y) da tela é de uma janela do mesmo programa que h (o clique vai cair nele)."""
+    import win32gui
+    try:
+        w = win32gui.WindowFromPoint((int(x), int(y)))
+        return bool(w) and pid_da_janela(_raiz(w)) == pid_da_janela(h)
+    except Exception:
+        return True
+
+
+def garantir_ponto(h, x, y):
+    """Antes de clicar: o ponto tem de ser do programa de h. Não é: os outros programas saem da frente e h vem para a frente;
+    devolve se ficou livre (quem chama decide parar)."""
+    if ponto_e_do(h, x, y):
+        return True
+    tirar_outros_da_frente(h)
+    trazer_para_frente(h)
+    return ponto_e_do(h, x, y)

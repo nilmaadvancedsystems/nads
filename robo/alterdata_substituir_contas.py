@@ -177,25 +177,8 @@ def falhar(motivo, fechar=True):
 
 
 def tirar_outros_da_frente(principal):
-    """O DP ou o Fiscal por cima do Contábil (03/12/2026): minimiza (continuam abertos)."""
-    meu = proc.pid_da_janela(principal)
-    feitas = set()
-    for h in topo():
-        try:
-            c = classe(h)
-            if win32gui.IsIconic(h) or not c.startswith('Tfrm') or c == 'TfrmPrincipalPhd' or proc.pid_da_janela(h) == meu:
-                continue
-            if '\\alterdata\\' not in proc.exe_da_janela(h):
-                continue
-            dona = ctypes.windll.user32.GetAncestor(h, 3) or h
-            if dona not in feitas:
-                feitas.add(dona)
-                win32gui.ShowWindow(dona, win32con.SW_MINIMIZE)
-        except Exception:
-            continue
-    if feitas:
-        print('TELA: minimizei ' + str(len(feitas)) + ' janela(s) de outro programa do Alterdata', flush=True)
-        time.sleep(.6)
+    """A regra comum de todos os robôs (alterdata_processo.tirar_outros_da_frente, 03/12/2026)."""
+    proc.tirar_outros_da_frente(principal)
 
 
 def grupo(w, *pedacos):
@@ -213,6 +196,8 @@ def caixas_do(g, classes=('TEdit', 'TMaskEdit')):
 def digitar(c, txt, oque, fim_='{TAB}'):
     x0, y0, x1, y1 = caixa(c)
     clique(oque)
+    if PRINCIPAL['h'] and not proc.garantir_ponto(PRINCIPAL['h'], (x0 + x1) // 2, (y0 + y1) // 2):
+        falhar('outra janela está na frente de "' + oque + '" e não saiu; não cliquei')
     mouse.click(coords=((x0 + x1) // 2, (y0 + y1) // 2))
     time.sleep(.2)
     keyboard.send_keys('{END}+{HOME}{DEL}{END}{BACKSPACE 30}', pause=0.01)
@@ -225,10 +210,7 @@ def digitar_conferindo(w, c, txt, oque, ler=None, fim_='{TAB}'):
     ler = ler or (lambda: ''.join(ch for ch in texto(c) if ch.isdigit()))
     alvo = ''.join(ch for ch in txt if ch.isdigit())
     for vez in range(3):
-        try:
-            win32gui.SetForegroundWindow(w)
-        except Exception:
-            pass
+        proc.trazer_para_frente(w)
         digitar(c, txt, oque, fim_)
         for m in mensagens():
             t = texto_da_mensagem(m)
@@ -269,10 +251,7 @@ try:
     PRINCIPAL['h'] = principal
     tirar_outros_da_frente(principal)
     win32gui.ShowWindow(principal, win32con.SW_MAXIMIZE)
-    try:
-        win32gui.SetForegroundWindow(principal)
-    except Exception:
-        pass
+    proc.trazer_para_frente(principal)
     time.sleep(.6)
 
     # o assistente: já aberto, continua dali; senão, Manutenção › Substitui Contas
@@ -295,10 +274,7 @@ try:
         if not w:
             falhar('o assistente da Substituição de Contas não abriu', fechar=False)
         time.sleep(1)
-    try:
-        win32gui.SetForegroundWindow(w)
-    except Exception:
-        pass
+    proc.trazer_para_frente(w)
     # a primeira página (a apresentação): Avançar
     if not grupo(w, 'empresa') or not win32gui.IsWindowVisible(grupo(w, 'empresa')):
         b = botao(w, 'Avançar >', 'Avançar')

@@ -266,34 +266,12 @@ def dp_respondendo(dp, segundos=240):
 
 
 def tirar_da_frente(dp):
-    """Minimiza as janelas do Alterdata de outros programas (03/12/2026: a Consulta de Movimentos do Contábil, maximizada, ficou na
-    frente do DP e o menu não foi clicado). Minimiza a dona de cada uma (a janela principal do programa), que leva junto as filhas;
-    as telas continuam abertas, só minimizadas."""
-    import ctypes
-    import win32process
-    try:
-        meu = win32process.GetWindowThreadProcessId(dp)[1]
-    except Exception:
-        return
-    feitas = set()
-    for h in abrir._topo():
-        try:
-            if win32process.GetWindowThreadProcessId(h)[1] == meu or not win32gui.GetClassName(h).startswith('Tfrm'):
-                continue
-            if win32gui.GetClassName(h) == 'TfrmPrincipalPhd':
-                continue
-            dona = ctypes.windll.user32.GetAncestor(h, 3) or h   # GA_ROOTOWNER
-            if dona in feitas:
-                continue
-            feitas.add(dona)
-            win32gui.ShowWindow(dona, win32con.SW_MINIMIZE)
-            if dona != h:
-                win32gui.ShowWindow(h, win32con.SW_MINIMIZE)
-        except Exception:
-            continue
-    if feitas:
-        passo('minimizei ' + str(len(feitas)) + ' janela(s) de outro programa do Alterdata que estava(m) na frente do DP')
-        time.sleep(.8)
+    """Os outros programas do Alterdata (o Contábil, o Fiscal) saem da frente do DP: a regra comum de todos os robôs
+    (alterdata_processo.tirar_outros_da_frente, 03/12/2026)."""
+    import alterdata_processo as proc
+    n = proc.tirar_outros_da_frente(dp, log=lambda t: None)
+    if n:
+        passo('minimizei ' + str(n) + ' janela(s) de outro programa do Alterdata que estava(m) na frente do DP')
 
 
 def abrir_impressao(dp):
@@ -347,10 +325,8 @@ def abrir_impressao(dp):
         falhar('o DP ficou "Não está respondendo" por 4 min')
     tirar_da_frente(dp)
     win32gui.ShowWindow(dp, win32con.SW_MAXIMIZE)
-    try:
-        win32gui.SetForegroundWindow(dp)
-    except Exception:
-        pass
+    import alterdata_processo as proc
+    proc.trazer_para_frente(dp)
     time.sleep(.6)
     passo('Rescisão › Relatórios de Rescisão')
     try:

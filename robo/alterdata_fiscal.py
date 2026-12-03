@@ -317,11 +317,17 @@ def entradas_ao_lado(its, rot, n=1):
     return r2[:n]
 
 
+JANELA = {'h': None}   # a janela principal do Fiscal: os cliques só caem nela (alterdata_processo.garantir_ponto, 03/12/2026)
+
+
 def clicar(e, oque):
     clique(oque)
     if norm(nome(e)) in PROIBIDOS:
         falhar('ia clicar em "' + nome(e) + '", que não é permitido ao robô')
-    mouse.click(coords=meio(e))
+    x, y = meio(e)
+    if JANELA['h'] and not proc.garantir_ponto(JANELA['h'], x, y):
+        falhar('outra janela está na frente de "' + oque + '" e não saiu; não cliquei')
+    mouse.click(coords=(x, y))
     time.sleep(.3)
 
 
@@ -897,11 +903,12 @@ try:
     except Exception as e:
         print('TELA: não preparei a tela: ' + type(e).__name__, flush=True)
     principal = entrar_no_fiscal()
+    JANELA['h'] = principal
+    # os outros programas do Alterdata saem da frente e o Fiscal vem para a frente (03/12/2026: o Contábil por cima pegava os
+    # cliques nas datas e as Entradas da 237 saíram com o período velho)
+    proc.tirar_outros_da_frente(principal)
     win32gui.ShowWindow(principal, win32con.SW_MAXIMIZE)
-    try:
-        win32gui.SetForegroundWindow(principal)
-    except Exception:
-        pass
+    proc.trazer_para_frente(principal)
     time.sleep(.6)
     for m in mensagens():
         responder_nao(m)
