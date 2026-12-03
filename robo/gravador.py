@@ -77,10 +77,21 @@ def nome_para_arquivo(nome):
 
 # ---------------------------------------------------------------- de qual programa é a janela
 
+SHELL_DO_WINDOWS = ('explorer.exe', 'shellexperiencehost.exe', 'startmenuexperiencehost.exe', 'searchhost.exe', 'searchapp.exe',
+                    'searchui.exe', 'shellhost.exe')
+
+
 def sistema_da_janela(h):
-    """'alterdata', 'sci', 'excel' ou None (fora deles: não grava)."""
+    """'alterdata', 'sci', 'excel', 'windows' (a barra de tarefas, a área de trabalho e o Iniciar: é por lá que se abre o WPHD e os
+    programas, 02/12/2026) ou None (fora deles: não grava)."""
     try:
         if ens_alt.do_alterdata(h):
+            return 'alterdata'
+    except Exception:
+        pass
+    # o WPHD e os módulos rodando como administrador: o Windows não diz o programa; o título diz
+    try:
+        if 'alterdata' in (win32gui.GetWindowText(janela_de_cima(h)) or '').lower():
             return 'alterdata'
     except Exception:
         pass
@@ -90,16 +101,31 @@ def sistema_da_janela(h):
     except Exception:
         pass
     try:
-        if os.path.basename(proc.exe_da_janela(h)) == 'excel.exe':
+        exe = os.path.basename(proc.exe_da_janela(h))
+        if exe == 'excel.exe':
             return 'excel'
+        if exe in SHELL_DO_WINDOWS:
+            return 'windows'
     except Exception:
         pass
     return None
 
 
+def fora(h):
+    """Para o log do clique ignorado: só o programa e a classe da janela (nada do título)."""
+    try:
+        return (os.path.basename(proc.exe_da_janela(h)) or '(programa sem nome)') + ' · ' + win32gui.GetClassName(janela_de_cima(h))
+    except Exception:
+        return '?'
+
+
+
 def de_login(h, sistema):
     try:
-        return ens_sci.de_login(h) if sistema != 'alterdata' else (ens_alt.de_login(h) or ens_sci.de_login(h))
+        if sistema == 'windows':
+            return False
+        # no Alterdata, só a janela de login de verdade (a classe): o título do WPHD tem palavras que o do SCI usa
+        return ens_alt.de_login(h) if sistema == 'alterdata' else ens_sci.de_login(h)
     except Exception:
         return True   # na dúvida, não grava
 
@@ -234,8 +260,10 @@ class Gravacao:
         if not h:
             return None
         sistema = sistema_da_janela(h)
-        if not sistema or de_login(h, sistema):
-            return None
+        if not sistema:
+            return {'fora': fora(h)}
+        if de_login(h, sistema):
+            return {'fora': 'tela de login (não gravo)'}
         topo = janela_de_cima(h)
         d = {'sistema': sistema, 'janela': win32gui.GetClassName(topo), 'titulo': (win32gui.GetWindowText(topo) or '')[:60],
              'classe_win32': win32gui.GetClassName(h)}
@@ -280,6 +308,12 @@ class Gravacao:
                     soltar_teclas()
                     d = self.descrever(ev[1], ev[2])
                     if not d:
+                        continue
+                    if 'fora' in d:
+                        # o clique ignorado vai no log (o programa e a classe), para quem ensina saber o que ficou de fora
+                        self.linhas.append('   (clique ignorado: ' + d['fora'] + ')')
+                        self.saida.append({'evento': 'ignorado', 'onde': d['fora']})
+                        self.novidades.put('   (fora: ' + d['fora'] + ')')
                         continue
                     self.cliques += 1
                     n = self.cliques
