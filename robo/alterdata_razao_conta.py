@@ -790,6 +790,35 @@ def explorar_lancamento(h):
     fim(ok=False, erro='explorei a tela do lançamento (nada gravado)' + ('' if fechou else '; ela ficou aberta'))
 
 
+def explorar_insert(h):
+    """O Insert numa linha da consulta (o caminho do Vitor para um lançamento novo): descreve cada janela que abrir (a do lote/
+    movimento e a do lançamento) e fecha tudo sem gravar."""
+    time.sleep(1.5)
+    antes = set(topo_do_fiscal())
+    x, y = linha_da_grade(h, 1)
+    passo('selecionando a primeira linha e Insert')
+    clique('primeira linha da grade')
+    mouse.click(coords=(x, y))
+    time.sleep(.6)
+    keyboard.send_keys('{INSERT}')
+    abertas = []
+    for _ in range(2):
+        f = janela_nova(antes | set(abertas), 12)
+        if not f:
+            break
+        time.sleep(1.5)
+        abertas.append(f)
+        contar_tela(f, 'a janela do Insert ' + str(len(abertas)))
+        for m in mensagens():
+            diag('o Contábil disse: ' + texto_da_mensagem(m))
+    if not abertas:
+        avisos = ' / '.join(texto_da_mensagem(m) for m in mensagens())
+        falhar('o Insert não abriu nada' + (': ' + avisos if avisos else ''))
+    ok = all(fechar_sem_gravar(f) for f in reversed(abertas))
+    passo('fechei sem gravar' if ok else 'alguma janela não fechou')
+    fim(ok=False, erro='explorei o Insert (nada gravado)' + ('' if ok else '; ficou janela aberta'))
+
+
 def editar_lancamento(h):
     """Troca a conta credora do lançamento (03/12/2026, o Vitor: "clica 2 vezes dentro do lançamento e altera a conta credora para
     rescisões a pagar"). Duplo clique na primeira linha da consulta; só mexe se a tela mostrar o valor, o débito (a conta consultada) e
@@ -1008,6 +1037,8 @@ try:
         pesquisar(form, PESQUISA)
     if LANC.get('acao') == 'explorar':
         explorar_lancamento(form)
+    if LANC.get('acao') == 'explorarInserir':
+        explorar_insert(form)
     if LANC.get('acao') == 'editar':
         editar_lancamento(form)
     if CONTRAPARTIDA:

@@ -574,7 +574,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const L = p.lancamento && typeof p.lancamento === 'object' ? p.lancamento : {};
     const contaOk = v => typeof v === 'string' && /^[0-9]{1,10}$/.test(v);
     const lancamento = !razaoConta ? null
-      : L.acao === 'explorar' ? { acao: 'explorar' }
+      : ['explorar', 'explorarInserir'].includes(L.acao) ? { acao: L.acao }
         : L.acao === 'editar' && contaOk(L.credito) && contaOk(L.creditoAntes) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
           ? { acao: 'editar', credito: L.credito, creditoAntes: L.creditoAntes, valor: L.valor } : null;
     const soConsultar = razaoConta && (p.soConsultar === true || !!contrapartida || !!lancamento);
