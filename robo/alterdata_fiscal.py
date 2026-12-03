@@ -759,16 +759,41 @@ def preencher(h):
 
     # a de cima é o início, a de baixo o fim (o caminho gravado de novo pelo Vitor em 03/12/2026); cada uma conferida depois de
     # digitar e digitada de novo se não pegou (até 3 vezes)
+    def caixa_de_dentro_win32(c):
+        try:
+            hd = c.handle
+        except Exception:
+            return None
+        achou = []
+        try:
+            win32gui.EnumChildWindows(hd, lambda x, _: achou.append(x) or True, None)
+        except Exception:
+            pass
+        return achou[0] if achou else hd
+
+    # três jeitos, cada um conferido (03/12/2026: só os dois primeiros números entravam, o dia; o mês e o ano ficavam os de antes):
+    # 1) os números a partir do começo (o que sempre funcionou); 2) a caixa limpa e a data inteira com as barras, devagar;
+    # 3) o texto posto direto na caixa de dentro (WM_SETTEXT) e o Tab para o Fiscal aceitar
     lidos = []
     for c, d in zip(datas, (INICIO, FIM)):
         lido = ''
         for vez in range(3):
             if vez:
                 proc.trazer_para_frente(JANELA['h'] or h)
-                diag('a data não ficou ' + d + ' (ficou "' + (lido or 'sem leitura') + '"): de novo')
+                diag('a data não ficou ' + d + ' (ficou "' + (lido or 'sem leitura') + '"): de novo, jeito ' + str(vez + 1))
             clicar(interna(c), 'período ' + d)
-            keyboard.send_keys(('{HOME}' if not vez else '{HOME}+{END}') + d.replace('/', '') + '{TAB}', pause=0.04)
-            time.sleep(.6)
+            if vez == 0:
+                keyboard.send_keys('{HOME}' + d.replace('/', '') + '{TAB}', pause=0.05)
+            elif vez == 1:
+                keyboard.send_keys('{HOME}+{END}{DEL}', pause=0.05)
+                keyboard.send_keys(d + '{TAB}', pause=0.12)
+            else:
+                dentro = caixa_de_dentro_win32(c)
+                if dentro:
+                    win32gui.SendMessage(dentro, win32con.WM_SETTEXT, 0, d)
+                time.sleep(.2)
+                keyboard.send_keys('{END}{TAB}', pause=0.05)
+            time.sleep(.7)
             aviso_com_ok('ao digitar a data ' + d)
             lido = texto_da_data(c)
             if not lido or lido == d:
