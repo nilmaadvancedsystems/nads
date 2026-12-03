@@ -750,16 +750,43 @@ def alterar_contrapartida(h):
     return nome_conta
 
 
+def caixa_da_pesquisa(h, its=None):
+    """A caixa da "Localização avançada" (embaixo do período), ou None."""
+    its = its or itens(h)
+    rot = next((e for e in its if norm(nome(e)).startswith('localizacao avancada')), None)
+    if not rot:
+        return None
+    l, t, r, b = caixa(rot)
+    cands = sorted([e for e in its if tipo(e) == 'Edit' and caixa(e)[0] >= r - 4 and abs((caixa(e)[1] + caixa(e)[3]) // 2 - (t + b) // 2) < 15], key=lambda e: caixa(e)[0])
+    return cands[0] if cands else None
+
+
+def limpar_pesquisa(h):
+    """Zera a Localização avançada antes de consultar (03/12/2026, o Vitor: "ir lá no inputzinho da pesquisa e zerar também antes de
+    pesquisar"; a consulta reaproveitada ficou com "DIOGO JOSE DOS SANTOS" e o razão da 31001 da 237 saiu vazio)."""
+    its = itens(h)
+    cx = caixa_da_pesquisa(h, its)
+    if not cx:
+        return
+    if not valor_da_caixa(cx, its).strip():
+        return
+    passo('zerando a pesquisa que ficou na tela ("' + valor_da_caixa(cx, its)[:40] + '")')
+    clique('Localização avançada')
+    mouse.click(coords=meio(cx))
+    time.sleep(.2)
+    keyboard.send_keys('{END}+{HOME}{DEL}{END}{BACKSPACE 60}{ENTER}', pause=0.01)
+    time.sleep(1)
+
+
 def pesquisar(h, texto):
     """A "Localização avançada" (a caixa de pesquisa embaixo do período): o texto e Enter; a grade fica só com as linhas dele."""
     its = itens(h)
-    rot = next((e for e in its if norm(nome(e)).startswith('localizacao avancada')), None)
-    if not rot:
+    if not any(norm(nome(e)).startswith('localizacao avancada') for e in its):
         falhar('não achei a Localização avançada')
-    l, t, r, b = caixa(rot)
-    cands = sorted([e for e in its if tipo(e) == 'Edit' and caixa(e)[0] >= r - 4 and abs((caixa(e)[1] + caixa(e)[3]) // 2 - (t + b) // 2) < 15], key=lambda e: caixa(e)[0])
-    if not cands:
+    cx = caixa_da_pesquisa(h, its)
+    if not cx:
         falhar('não achei a caixa da Localização avançada')
+    cands = [cx]
     passo('pesquisando "' + texto + '"')
     clique('Localização avançada')
     mouse.click(coords=meio(cands[0]))
@@ -1416,6 +1443,7 @@ try:
     for m in mensagens():
         responder_nao(m)
     form = abrir_a_consulta(principal)
+    limpar_pesquisa(form)   # sempre zerada antes de consultar: a pesquisa velha filtra a consulta nova
     preencher(form)
     if PESQUISA:
         pesquisar(form, PESQUISA)
