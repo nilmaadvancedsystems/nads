@@ -1628,6 +1628,14 @@ try:
         time.sleep(.4)
     for m in mensagens():
         responder_nao(m)
+    # um lançamento ficou aberto (a janela de alteração, por cima da consulta): nada de mexer na consulta por trás (o que se
+    # digitasse iria para dentro do lançamento); o trocar a devedora continua dele (03/12/2026)
+    aberto = next((x for x in topo_do_fiscal() if win32gui.IsWindowVisible(x) and win32gui.GetClassName(x).startswith('TfrmEdicaoLanc')), None)
+    if aberto and LANC.get('acao') == 'editarDebito':
+        FORM['h'] = consulta_aberta(principal)
+        editar_debito(FORM['h'])
+    if aberto:
+        falhar('há um lançamento aberto no Contábil (' + (win32gui.GetWindowText(aberto) or '')[:60] + '): feche ou grave antes; não mexi')
     form = abrir_a_consulta(principal)
     limpar_pesquisa(form)   # sempre zerada antes de consultar: a pesquisa velha filtra a consulta nova
     preencher(form)
