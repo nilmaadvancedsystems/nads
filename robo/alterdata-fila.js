@@ -325,6 +325,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (tipo === 'abrirPrograma') return abrirPrograma(id, p);
     if (tipo === 'rescisaoDp') return rescisaoDp(id, p, codigo);
     if (tipo === 'conferirRescisao') return conferirRescisao(id, p, codigo);
+    if (tipo === 'substituirContas') return substituirContas(id, p, codigo);
     if (tipo !== 'balancete' && tipo !== 'mensal') { await banco.atualizar(id, { status: 'erro', erro: 'tipo de relatório desconhecido: ' + tipo, fimEm: agora() }); return; }
     if (!Number.isInteger(codigo) || codigo <= 0) { await banco.atualizar(id, { status: 'erro', erro: 'código da empresa inválido', fimEm: agora() }); return; }
     if (!competenciaValida(p.competencia)) { await banco.atualizar(id, { status: 'erro', erro: 'competência inválida', fimEm: agora() }); return; }
@@ -796,6 +797,34 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (!r.ok) { await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'não abriu').slice(0, 500), passos, andamento: fim('erro'), fimEm: agora() }); return; }
     await banco.atualizar(id, { status: 'pronto', erro: '', resultado: String(r.janela || 'aberto').slice(0, 200), passos, andamento: fim('pronto'), fimEm: agora() });
     log('Alterdata: abri o programa', programa, id);
+  }
+
+  /**
+   * Substituir contas pela Manutenção do Contábil (03/12/2026, o caminho que o Vitor gravou): a conta "de" vira a "para" em todo o
+   * movimento do período (o ano inteiro lançado na conta errada). Não é o "alterar lançamento em lote" da Consulta de Movimentos.
+   * simular=true preenche, confere e cancela sem concluir. contrapartidaNome: a trava do nome da conta "para".
+   */
+  async function substituirContas(id, p, codigo) {
+    const fimSt = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
+    const ok = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
+    const conta = v => typeof v === 'string' && /^[0-9]{1,10}$/.test(v);
+    if (!ok.test(p.competencia || '') || !ok.test(p.ate || '') || !conta(p.de) || !conta(p.para) || p.de === p.para) {
+      await banco.atualizar(id, { status: 'erro', erro: 'pedido inválido (período, conta de ou conta para)', andamento: fimSt('erro'), fimEm: agora() });
+      return;
+    }
+    const inicio = periodo(p.competencia)[0], fim = periodo(p.ate)[1];
+    const nomeTem = typeof p.contrapartidaNome === 'string' && /^[A-Za-zÀ-ú ]{1,40}$/.test(p.contrapartidaNome) ? p.contrapartidaNome : '';
+    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'substituir ' + p.de + ' por ' + p.para, clique: '', em: agora() } });
+    if (painel) painel.fazendo('alterdata', 'substituir contas ' + codigo + ': ' + p.de + ' → ' + p.para);
+    const passos = [];
+    const r = await comPrazo('substituirContas', { codigo, de: p.de, para: p.para, inicio, fim, nomeTem, simular: p.simular === true }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
+    if (!r.ok) {
+      await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'não deu').slice(0, 500), diag: Array.isArray(r.diag) ? r.diag.slice(0, 40) : [], passos, andamento: fimSt('erro'), fimEm: agora() });
+      return;
+    }
+    const txt = (r.simulado ? 'simulado (nada foi trocado): ' : 'substituída: ') + p.de + ' ' + String(r.nomeDe || '').slice(0, 60) + ' → ' + p.para + ' ' + String(r.nomePara || '').slice(0, 60) + ', ' + inicio + ' a ' + fim;
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: txt, log: String(r.log || '').slice(0, 3000), diag: Array.isArray(r.diag) ? r.diag.slice(0, 20) : [], passos, andamento: fimSt('pronto'), fimEm: agora() });
+    log('Alterdata: substituir contas', codigo, p.de, '→', p.para, r.simulado ? '(simulado)' : '', id);
   }
 
   /**

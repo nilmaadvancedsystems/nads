@@ -44,7 +44,9 @@ const ROTEIROS_OPCIONAIS = { sciBalancete: path.join(__dirname, 'sci_balancete.p
   // abrir um programa do Alterdata pelo WPHD (02/12/2026, o caminho que o Vitor gravou): já aberto, vai direto
   abrirPrograma: path.join(__dirname, 'alterdata_abrir.py'),
   // o TRCT da rescisão do DP em planilha (02/12/2026, o caminho que o Vitor gravou)
-  rescisaoDp: path.join(__dirname, 'alterdata_rescisao.py') };
+  rescisaoDp: path.join(__dirname, 'alterdata_rescisao.py'),
+  // substituir contas pela Manutenção do Contábil (03/12/2026, o caminho que o Vitor gravou): a troca em massa de uma conta
+  substituirContas: path.join(__dirname, 'alterdata_substituir_contas.py') };
 const ROTEIRO_ESTADO = path.join(__dirname, 'alterdata_estado.py');
 // a sessão do Windows do robô (19/11/2026, o acesso remoto no meio dos pedidos): a de agora, para explicar um erro
 const ROTEIRO_SESSAO = path.join(__dirname, 'alterdata_sessao.py');
@@ -123,6 +125,7 @@ function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}) {
   const args = relatorio === 'olhar' ? [a.pasta]
     : relatorio === 'abrirPrograma' ? [a.programa]
     : relatorio === 'rescisaoDp' ? [String(a.codigo), a.inicio, a.fim, a.destino]
+    : relatorio === 'substituirContas' ? [String(a.codigo), a.de, a.para, a.inicio, a.fim, ...(a.nomeTem ? ['--nome-tem=' + a.nomeTem] : []), ...(a.simular ? ['--simular'] : [])]
     : relatorio === 'sciLancamentos' || relatorio === 'sciBalancete' ? [String(a.codigo), a.competenciaSci]
     : relatorio === 'sciExcluir' ? [...(a.chave ? [String(a.codigo), '--chave', a.chave] : [String(a.codigo), a.lote]), ...(a.ano ? ['--ano', a.ano] : [])]
     : relatorio === 'razao' ? [String(a.codigo), a.inicio, a.fim, a.pasta, a.destino]
@@ -387,7 +390,7 @@ function iniciarAlterdata(db, log) {
       // o robô de um PC sem dono no robosDePc.json não pega nada (ALTERDATA_SO_DONO, alterdata-no-pc.js)
       if (process.env.ALTERDATA_SO_DONO === '1' && !DONO_UID) return null;
       // o SCI (27/11/2026) só existe no PC: o servidor nunca pega
-      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'olhar', 'abrirPrograma', 'rescisaoDp', 'conferirRescisao'].includes(ped.data().tipo))))) return null;
+      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'olhar', 'abrirPrograma', 'rescisaoDp', 'conferirRescisao', 'substituirContas'].includes(ped.data().tipo))))) return null;
       let est = await verificar(true);
       // o login do robô no Contábil começou agora (ele abre o Contábil e digita na tela): nenhum pedido, nem o do SCI, roda junto
       // (02/12/2026, a fila dos dois sistemas). Espera o login terminar (até 6 min) e olha de novo; se ainda estiver entrando,
