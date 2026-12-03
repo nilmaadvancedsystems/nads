@@ -477,6 +477,30 @@ def janelas_dentro(h):
 BOTOES = {}
 
 
+def valor_da_caixa(e, its):
+    """O texto da caixa: a de fora (TcxTextEdit/TcxMaskEdit) vem vazia no UI Automation; o texto está na de dentro, no mesmo lugar."""
+    v = valor(e)
+    if v:
+        return v
+    l, t, r, b = caixa(e)
+    for x in its:
+        if x is e or tipo(x) != 'Edit':
+            continue
+        xl, xt, xr, xb = caixa(x)
+        if xl >= l - 2 and xr <= r + 2 and xt >= t - 2 and xb <= b + 2:
+            v = valor(x)
+            if v:
+                return v
+    return ''
+
+
+def limpar_e_digitar(e, texto, oque, fim='{TAB}'):
+    # o Ctrl+A não limpa as caixas da Consulta (02/12/2026: a conta virou "31010120261700417004"): o fim e os Backspaces
+    clicar(e, oque)
+    keyboard.send_keys('{END}+{HOME}{DEL}{END}{BACKSPACE 30}', pause=0.01)
+    keyboard.send_keys(texto + fim, pause=0.04)
+
+
 def preencher(h):
     # a tela é lida UMA vez, aqui, com a grade vazia (18/11/2026, Vitor: "ta com um delay antes de clicar em exportar": cada leitura
     # da tela inteira pelo UI Automation leva segundos; a descrição completa da tela só vai para o log quando dá erro, no falhar)
@@ -492,13 +516,12 @@ def preencher(h):
         falhar('não achei a caixa da empresa')
     emp = textos[0]
     so_digitos = lambda v: ''.join(ch for ch in str(v or '') if ch.isdigit())
-    na_tela = so_digitos(valor(emp))
+    na_tela = so_digitos(valor_da_caixa(emp, its))
     if na_tela and int(na_tela) == int(CODIGO):
         passo('empresa ' + CODIGO + ' (já estava na tela)')
     else:
         passo('empresa ' + CODIGO)
-        clicar(emp, 'campo Empresa: ' + str(int(CODIGO)))
-        keyboard.send_keys('^a{DEL}' + str(int(CODIGO)) + '{ENTER}', pause=0.04)
+        limpar_e_digitar(emp, str(int(CODIGO)), 'campo Empresa: ' + str(int(CODIGO)), '{ENTER}')
         time.sleep(1.5)
         mensagem_na_frente('ao escolher a empresa ' + CODIGO)
     # a conta: a caixa estreita da mesma linha, depois da empresa (as largas são os nomes que o Alterdata mostra)
@@ -508,18 +531,17 @@ def preencher(h):
     conta = (estreitas or linha)[:1]
     if not conta:
         falhar('não achei a caixa da conta')
-    if so_digitos(valor(conta[0])) == so_digitos(CONTA):
+    if so_digitos(valor_da_caixa(conta[0], its)) == so_digitos(CONTA):
         passo('conta ' + CONTA + ' (já estava na tela)')
     else:
         passo('conta ' + CONTA)
-        clicar(conta[0], 'campo Conta: ' + CONTA)
-        keyboard.send_keys('^a{DEL}' + CONTA + '{TAB}', pause=0.04)
+        limpar_e_digitar(conta[0], CONTA, 'campo Conta: ' + CONTA)
         time.sleep(1)
         mensagem_na_frente('ao escolher a conta ' + CONTA)
     mascaras = sorted([e for e in its if classe(e) == 'TcxMaskEdit'], key=lambda e: (caixa(e)[1] // 20, caixa(e)[0]))
     if len(mascaras) < 2:
         falhar('não achei as duas datas do período')
-    if INICIO in valor(mascaras[0]) and FIM in valor(mascaras[1]):
+    if INICIO in valor_da_caixa(mascaras[0], its) and FIM in valor_da_caixa(mascaras[1], its):
         passo('período ' + INICIO + ' a ' + FIM + ' (já estava na tela)')
     else:
         passo('período ' + INICIO + ' a ' + FIM)
@@ -527,9 +549,22 @@ def preencher(h):
             clicar(c, 'período ' + d)
             keyboard.send_keys('{HOME}' + d.replace('/', '') + '{TAB}', pause=0.04)
             time.sleep(.4)
-    lidos = [valor(c) for c in mascaras[:2]]
+            # não pegou (a data de antes ficou): seleciona tudo e digita de novo
+            if d not in valor_da_caixa(c, itens(h)):
+                clicar(c, 'período ' + d + ' (de novo)')
+                keyboard.send_keys('{HOME}+{END}' + d.replace('/', '') + '{TAB}', pause=0.04)
+                time.sleep(.4)
+    # o que está na tela antes do Consultar: empresa, conta e período têm de ser os pedidos (02/12/2026: a conta errada não passa)
+    its2 = itens(h)
+    v_emp, v_conta = so_digitos(valor_da_caixa(emp, its2)), so_digitos(valor_da_caixa(conta[0], its2))
+    diag('na tela: empresa ' + v_emp + ', conta ' + v_conta)
+    if v_emp and int(v_emp) != int(CODIGO):
+        falhar('a empresa na tela (' + v_emp + ') não é a pedida (' + CODIGO + ')')
+    if v_conta != so_digitos(CONTA):
+        falhar('a conta na tela (' + (v_conta or 'vazia') + ') não é a pedida (' + CONTA + ')')
+    lidos = [valor_da_caixa(c, its2) for c in mascaras[:2]]
     diag('o período na tela: ' + ' a '.join(x or '(sem leitura)' for x in lidos))
-    if all(lidos) and not (INICIO in lidos[0] and FIM in lidos[1]):
+    if not (INICIO in lidos[0] and FIM in lidos[1]):
         falhar('o período na tela (' + ' a '.join(lidos) + ') não é o pedido (' + INICIO + ' a ' + FIM + ')')
     mensagem_na_frente('ao preencher o período')
     passo('consultando')
@@ -593,10 +628,10 @@ def alterar_contrapartida(h):
             if win32gui.GetClassName(d) == 'TfrmAlteraContraPartida' and win32gui.IsWindowVisible(d):
                 return d
         return None
-    d = esperar(dialogo, 10)
-    if not d:
-        mensagem_na_frente('depois da Contrapartida')
-        falhar('a janela Alteração em bloco não abriu')
+    d = esperar(lambda: dialogo() or (mensagens() and 'msg'), 10)
+    if d == 'msg' or not d:
+        avisos = ' / '.join(texto_da_mensagem(m) for m in mensagens())
+        falhar('a janela Alteração em bloco não abriu' + (': o Contábil disse "' + avisos + '"' if avisos else ''))
     dits = itens(d)
     dx0, dy0, _, _ = win32gui.GetWindowRect(d)
     edits = sorted([e for e in dits if classe(e) in ('TcxCustomInnerTextEdit', 'TcxButtonEdit') or tipo(e) == 'Edit'], key=lambda e: (caixa(e)[1] // 20, caixa(e)[0]))
@@ -763,6 +798,14 @@ try:
     except Exception:
         pass
     time.sleep(.6)
+    for m in mensagens():
+        responder_nao(m)
+    # um menu que ficou aberto (o Ajustes em bloco de uma vez que parou no meio): o Esc fecha
+    for _ in range(3):
+        if not any(win32gui.GetClassName(x) == 'TdxBarSubMenuControl' and win32gui.IsWindowVisible(x) for x in topo_do_fiscal()):
+            break
+        keyboard.send_keys('{ESC}')
+        time.sleep(.4)
     for m in mensagens():
         responder_nao(m)
     form = abrir_a_consulta(principal)
