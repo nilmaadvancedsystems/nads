@@ -631,7 +631,7 @@ service cloud.firestore {
       allow delete: if fatorRDoFiscal() && id.matches('^20[0-9]{2}_[0-9]{1,6}$');
       allow create, update: if fatorRDoFiscal()
         && id.matches('^20[0-9]{2}_[0-9]{1,6}$')
-        && request.resource.data.keys().hasOnly(['ano', 'codigo', 'receita', 'folha', 'doPdf', 'atualizadoEm', 'atualizadoPor'])
+        && request.resource.data.keys().hasOnly(['ano', 'codigo', 'receita', 'folha', 'doPdf', 'acimaDoPgdas', 'atualizadoEm', 'atualizadoPor'])
         && request.resource.data.ano is int && string(request.resource.data.ano) == id.split('_')[0]
         && request.resource.data.codigo is int && string(request.resource.data.codigo) == id.split('_')[1]
         && request.resource.data.receita is map && request.resource.data.receita.size() <= 12
@@ -639,6 +639,7 @@ service cloud.firestore {
         && request.resource.data.folha is map && request.resource.data.folha.size() <= 12
         && request.resource.data.folha.keys().hasOnly(['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'])
         && request.resource.data.doPdf is list && request.resource.data.doPdf.size() <= 24
+        && (!('acimaDoPgdas' in request.resource.data) || (request.resource.data.acimaDoPgdas is list && request.resource.data.acimaDoPgdas.size() <= 24))
         && request.resource.data.atualizadoEm is string && request.resource.data.atualizadoEm.size() <= 40
         && request.resource.data.atualizadoPor is string && request.resource.data.atualizadoPor.size() <= 100;
     }
