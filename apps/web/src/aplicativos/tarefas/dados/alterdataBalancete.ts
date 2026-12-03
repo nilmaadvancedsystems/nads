@@ -69,9 +69,17 @@ export function totaisDoBalancete(contas: readonly ContaDoBalancete[]) {
   return { debito: centavos(debito), credito: centavos(credito), diferenca: centavos(debito + credito) };
 }
 
-export function filtrarContas(contas: readonly ContaDoBalancete[], { todas, busca }: { todas: boolean; busca: string }) {
+/** A conta que teve débito ou crédito no período ("o que mexeu"). */
+export const mexeu = (c: ContaDoBalancete) => !!(c.debito || c.credito);
+
+/**
+ * soMovimento: só as que mexeram no período (03/12/2026); senão todas ou as com saldo ou movimento.
+ * ateNivel: só as contas até esse nível (como o "Nível" do balancete do Alterdata); sem ele, todos os níveis.
+ */
+export function filtrarContas(contas: readonly ContaDoBalancete[], { todas, busca, soMovimento, ateNivel }: { todas: boolean; busca: string; soMovimento?: boolean; ateNivel?: number }) {
   const q = semAcento(busca.trim());
-  return contas.filter(c => (todas || temValor(c)) && (!q || semAcento(c.classificador + ' ' + (c.reduzida < 0 ? '' : c.reduzida) + ' ' + c.descricao).includes(q)));
+  return contas.filter(c => (!ateNivel || c.nivel <= ateNivel) && (soMovimento ? mexeu(c) : todas || temValor(c))
+    && (!q || semAcento(c.classificador + ' ' + (c.reduzida < 0 ? '' : c.reduzida) + ' ' + c.descricao).includes(q)));
 }
 const semAcento = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
@@ -96,6 +104,28 @@ export function razaoDaConta(conta: ContaDoBalancete, lancamentos: readonly Lanc
     linhas.push({ l, ehDebito, contrapartida: ehDebito ? l.credito : l.debito, saldo });
   }
   return linhas;
+}
+
+/**
+ * O valor como nos relatórios dos sistemas contábeis (03/12/2026: "olha como sistemas contábeis fazem"): sem o sinal, com o
+ * lado. Pelos sinais do Alterdata, o negativo é devedor (D) e o positivo, credor (C); zero não tem lado.
+ */
+export function comLado(v: number): { valor: number; lado: 'D' | 'C' | '' } {
+  const c = centavos(v);
+  return { valor: Math.abs(c), lado: c < 0 ? 'D' : c > 0 ? 'C' : '' };
+}
+
+/** Os totais do razão de uma conta em cada mês (AAAA-MM), na ordem: os débitos e os créditos (sem sinal) e o saldo no fim do mês. */
+export function totaisDoRazaoPorMes(linhas: readonly LinhaDoRazao[]): { mes: string; debito: number; credito: number; saldo: number }[] {
+  const meses: { mes: string; debito: number; credito: number; saldo: number }[] = [];
+  for (const x of linhas) {
+    const mes = x.l.data.slice(0, 7);
+    let m = meses[meses.length - 1];
+    if (!m || m.mes !== mes) meses.push(m = { mes, debito: 0, credito: 0, saldo: 0 });
+    if (x.ehDebito) m.debito = centavos(m.debito + x.l.valor); else m.credito = centavos(m.credito + x.l.valor);
+    m.saldo = x.saldo;
+  }
+  return meses;
 }
 
 /** Os dados que valem para o mês escolhido: os daquele mês; sem eles, os do ano inteiro. */
@@ -228,38 +258,62 @@ export function balanceteDosPedacos(cabeca: CabecaDoBalancete, pedacos: Readonly
 /** Um balancete como está no banco: carregando, pronto (dados), sem nada (dados null) ou com erro. */
 export interface BalanceteGuardado { carregado: boolean; dados: DadosDoBalancete | null; erro: string }
 
-/** O balancete de exemplo (inventado), para ver a tela rodando local sem arquivo nenhum. */
+/** O balancete de exemplo (inventado), para ver a tela rodando local sem arquivo nenhum: as analíticas com o saldo anterior e
+ *  os lançamentos; o débito, o crédito e as sintéticas saem da soma (03/12/2026: com o PL e o resultado, para o resumo). */
 export function balanceteDeExemplo(codigo: number): DadosDoBalancete {
-  const conta = (reduzida: number, classificador: string, descricao: string, tipo: number, saldoAnterior: number, debito: number, credito: number): ContaDoBalancete => ({
-    reduzida, classificador, descricao, tipo, nivel: classificador.split('.').length, inverteSinal: 0,
-    saldoAnterior, debito, credito, saldoAtual: centavos(saldoAnterior + debito + credito),
-  });
-  const caixa = { reduzida: 10101, classificador: '1.1.1.01.001', descricao: 'Caixa Geral' };
-  const banco = { reduzida: 10503, classificador: '1.1.1.02.001', descricao: 'Banco Exemplo' };
-  const fornecedores = { reduzida: 40001, classificador: '2.1.1.01.001', descricao: 'Fornecedores Diversos' };
+  const lado = (reduzida: number, classificador: string, descricao: string): LadoDoLancamento => ({ reduzida, classificador, descricao });
+  const caixa = lado(10101, '1.1.1.01.001', 'Caixa Geral');
+  const banco = lado(10503, '1.1.1.02.001', 'Banco Exemplo');
+  const clientes = lado(11201, '1.1.2.01.001', 'Clientes Diversos');
+  const maquinas = lado(12301, '1.2.3.01.001', 'Máquinas e Equipamentos');
+  const fornecedores = lado(40001, '2.1.1.01.001', 'Fornecedores Diversos');
+  const semMovimento = lado(40002, '2.1.1.01.002', 'Fornecedor sem movimento');
+  const salariosAPagar = lado(21201, '2.1.2.01.001', 'Salários a Pagar');
+  const capital = lado(23101, '2.3.1.01.001', 'Capital Social');
+  const lucros = lado(23301, '2.3.3.01.001', 'Lucros Acumulados');
+  const vendas = lado(31101, '3.1.1.01.001', 'Venda de Mercadorias');
+  const salarios = lado(41101, '4.1.1.01.001', 'Salários e Ordenados');
+  const aluguel = lado(41201, '4.1.2.01.001', 'Aluguel');
+  const anterior = new Map([[caixa, -1000], [banco, -500], [clientes, -2000], [maquinas, -8000], [fornecedores, 1500], [semMovimento, 0], [salariosAPagar, 900], [capital, 9000], [lucros, 100], [vendas, 0], [salarios, 0], [aluguel, 0]]);
+  const sinteticas: [number, string, string][] = [
+    [1, '1', 'ATIVO'], [10, '1.1', 'CIRCULANTE'], [100, '1.1.1', 'DISPONIVEL'], [101, '1.1.1.01', 'CAIXA'], [105, '1.1.1.02', 'BANCOS CONTA MOVIMENTO'],
+    [110, '1.1.2', 'CREDITOS'], [112, '1.1.2.01', 'CLIENTES'], [12, '1.2', 'NAO CIRCULANTE'], [120, '1.2.3', 'IMOBILIZADO'], [123, '1.2.3.01', 'BENS EM OPERACAO'],
+    [2, '2', 'PASSIVO'], [20, '2.1', 'CIRCULANTE'], [200, '2.1.1', 'OBRIGACOES'], [400, '2.1.1.01', 'FORNECEDORES'], [210, '2.1.2', 'OBRIGACOES TRABALHISTAS'], [212, '2.1.2.01', 'SALARIOS'],
+    [23, '2.3', 'PATRIMONIO LIQUIDO'], [230, '2.3.1', 'CAPITAL SOCIAL'], [231, '2.3.1.01', 'CAPITAL SUBSCRITO'], [233, '2.3.3', 'LUCROS OU PREJUIZOS'], [234, '2.3.3.01', 'LUCROS'],
+    [3, '3', 'RECEITAS'], [30, '3.1', 'RECEITA BRUTA'], [310, '3.1.1', 'VENDAS'], [311, '3.1.1.01', 'VENDAS DE MERCADORIAS'],
+    [4, '4', 'CUSTOS E DESPESAS'], [40, '4.1', 'DESPESAS OPERACIONAIS'], [410, '4.1.1', 'DESPESAS COM PESSOAL'], [411, '4.1.1.01', 'SALARIOS'], [412, '4.1.2', 'DESPESAS GERAIS'], [413, '4.1.2.01', 'OCUPACAO'],
+  ];
   const lanc = (chave: string, data: string, debito: LadoDoLancamento, credito: LadoDoLancamento, valor: number, documento: string): LancamentoDoRazao =>
     ({ chave, data, debito, credito, valor, lote: '00001', documento, historico: 0 });
-  return {
-    codigo, empresa: 'Empresa de exemplo', competencia: '2026-09', geradoEm: '2026-10-02T06:00:00.000Z', origem: 'exemplo',
-    contas: [
-      conta(1, '1', 'ATIVO', 0, -1500, -800, 650),
-      conta(10, '1.1', 'CIRCULANTE', 0, -1500, -800, 650),
-      conta(100, '1.1.1', 'DISPONIVEL', 0, -1500, -800, 650),
-      conta(101, '1.1.1.01', 'CAIXA', 0, -1000, -500, 300),
-      conta(caixa.reduzida, caixa.classificador, caixa.descricao, 1, -1000, -500, 300),
-      conta(105, '1.1.1.02', 'BANCOS CONTA MOVIMENTO', 0, -500, -300, 350),
-      conta(banco.reduzida, banco.classificador, banco.descricao, 1, -500, -300, 350),
-      conta(2, '2', 'PASSIVO', 0, 1500, -350, 500),
-      conta(20, '2.1', 'CIRCULANTE', 0, 1500, -350, 500),
-      conta(200, '2.1.1', 'OBRIGACOES', 0, 1500, -350, 500),
-      conta(400, '2.1.1.01', 'FORNECEDORES', 0, 1500, -350, 500),
-      conta(fornecedores.reduzida, fornecedores.classificador, fornecedores.descricao, 1, 1500, -350, 500),
-      conta(40002, '2.1.1.01.002', 'Fornecedor sem movimento', 1, 0, 0, 0),
-    ],
-    lancamentos: [
-      lanc('ex1', '2026-09-03', caixa, fornecedores, 500, 'NF 101'),
-      lanc('ex2', '2026-09-10', banco, caixa, 300, 'DEP 7'),
-      lanc('ex3', '2026-09-20', fornecedores, banco, 350, 'NF 101'),
-    ],
-  };
+  const lancamentos = [
+    lanc('ex1', '2026-09-03', caixa, fornecedores, 500, 'NF 101'),
+    lanc('ex2', '2026-09-10', banco, caixa, 300, 'DEP 7'),
+    lanc('ex3', '2026-09-20', fornecedores, banco, 350, 'NF 101'),
+    lanc('ex4', '2026-09-05', clientes, vendas, 1800, 'NF 2051'),
+    lanc('ex5', '2026-09-15', banco, clientes, 1200, 'DUP 2051'),
+    lanc('ex6', '2026-09-30', salarios, salariosAPagar, 950, 'FOLHA 09'),
+    lanc('ex7', '2026-09-05', salariosAPagar, banco, 900, 'FOLHA 08'),
+    lanc('ex8', '2026-09-12', aluguel, banco, 200, 'ALUGUEL 09'),
+  ];
+  const analiticas = [...anterior].map(([l, saldoAnterior]) => {
+    const debito = -lancamentos.filter(x => x.debito === l).reduce((t, x) => t + x.valor, 0);
+    const credito = lancamentos.filter(x => x.credito === l).reduce((t, x) => t + x.valor, 0);
+    return { ...l, tipo: 1, nivel: l.classificador.split('.').length, inverteSinal: 0, saldoAnterior, debito: centavos(debito) || 0, credito, saldoAtual: centavos(saldoAnterior + debito + credito) };
+  });
+  const somar = (classificador: string, campo: 'saldoAnterior' | 'debito' | 'credito' | 'saldoAtual') =>
+    centavos(analiticas.filter(a => a.classificador.startsWith(classificador + '.')).reduce((t, a) => t + a[campo], 0));
+  const contas: ContaDoBalancete[] = [
+    ...analiticas,
+    ...sinteticas.map(([reduzida, classificador, descricao]) => ({
+      reduzida, classificador, descricao, tipo: 0, nivel: classificador.split('.').length, inverteSinal: 0,
+      saldoAnterior: somar(classificador, 'saldoAnterior'), debito: somar(classificador, 'debito'), credito: somar(classificador, 'credito'), saldoAtual: somar(classificador, 'saldoAtual'),
+    })),
+  ].sort((a, b) => ordemDoClassificador(a.classificador, b.classificador));
+  return { codigo, empresa: 'Empresa de exemplo', competencia: '2026-09', geradoEm: '2026-10-02T06:00:00.000Z', origem: 'exemplo', contas, lancamentos };
 }
+/** a ordem do plano: parte por parte, como número (o 1.10 vem depois do 1.9) */
+const ordemDoClassificador = (a: string, b: string) => {
+  const x = a.split('.'), y = b.split('.');
+  for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return Number(x[i]) - Number(y[i]) || x[i].localeCompare(y[i]);
+  return x.length - y.length;
+};

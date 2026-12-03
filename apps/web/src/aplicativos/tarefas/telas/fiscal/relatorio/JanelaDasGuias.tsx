@@ -237,7 +237,8 @@ export function JanelaDasGuias({ regime, competencia, fechar }: { regime: Regime
   const [loteNovo, setLoteNovo] = useState(false);
   const noLote = vm.podeAdicionar && !loteNovo;
   const lote = vm.atual;
-  const s = lote ? STATUS_DO_LOTE[lote.status] || { classe: 'badge badge-neutral', rotulo: lote.status } : null;
+  const s = !lote ? null : vm.parado ? { classe: 'badge badge-parada', rotulo: vm.parado.fase === 'envio' ? 'Envio parou' : vm.parado.fase === 'disparo' ? 'Disparo parado' : 'Parado' }
+    : STATUS_DO_LOTE[lote.status] || { classe: 'badge badge-neutral', rotulo: lote.status };
   // depois de disparado, ainda dá para corrigir quem deu erro e disparar de novo (o robô pula quem já recebeu)
   const mexe = !!lote && (lote.status === 'lido' || lote.status === 'disparado');
   const andando = !!lote && ['enviando', 'pendente', 'lendo', 'disparar', 'disparando'].includes(lote.status);
@@ -273,8 +274,9 @@ export function JanelaDasGuias({ regime, competencia, fechar }: { regime: Regime
       )}
     </div>
   );
-  const andamento = !lote ? '' : andando
-    ? (lote.status === 'disparar' || lote.status === 'disparando' ? 'O robô está mandando os e-mails e pondo os impressos na rota…' : 'O robô está lendo as guias (' + (lote.lidos || 0) + ' de ' + lote.total + ')…')
+  const andamento = !lote || vm.parado ? '' : andando
+    ? vm.envio || (lote.status === 'disparar' || lote.status === 'disparando' ? 'O robô está mandando os e-mails e pondo os impressos na rota…' : 'O robô está lendo as guias (' + (lote.lidos || 0) + ' de ' + lote.total + ')…')
+    : lote.status === 'erro' ? 'O robô não conseguiu terminar este lote.' + (vm.podeLerDeNovo ? ' Peça a leitura de novo, ou exclua e suba as guias outra vez.' : lote.disparadoPor ? ' Confira em "Enviados" quem já recebeu.' : ' Exclua o lote e suba as guias de novo.')
     : prontos.length + (prontos.length === 1 ? ' cliente pronto' : ' clientes prontos') + (vm.faltam.length ? ' · ' + vm.faltam.length + ' para você escolher' : '') + (fora ? ' · ' + fora + ' fora' : '') + '. Fica aqui por 3 dias até você disparar ou excluir.';
   return (
     <JanelaLateral rotulo="Enviar guias" topico={topico} mudar={setTopico} fechar={fechar} classe="fgts-janela guias-janela"
@@ -310,6 +312,12 @@ export function JanelaDasGuias({ regime, competencia, fechar }: { regime: Regime
                   {vm.podeExcluir && (
                     <button type="button" className="btn btn-outline btn-danger" onClick={() => void vm.excluirLote()}><Icone nome="lixeira" width={16} height={16} />Excluir lote</button>
                   )}
+                  {!!vm.parado?.chegaram && (
+                    <button type="button" className="btn btn-primary" onClick={() => void vm.seguirComAsQueChegaram()}>Seguir com as que chegaram · {vm.parado.chegaram}</button>
+                  )}
+                  {vm.podeLerDeNovo && (
+                    <button type="button" className="btn btn-primary" onClick={() => void vm.lerDeNovo()}>Ler de novo</button>
+                  )}
                   {mexe && (<>
                     <BotaoAcao carregando={vm.disparando} textoCarregando="Pedindo…" disabled={!vm.paraDisparar} onClick={() => void vm.disparar()}>
                       <Icone nome="aviao" width={16} height={16} />Disparar{vm.paraDisparar ? ' · ' + vm.paraDisparar + (vm.paraDisparar === 1 ? ' cliente' : ' clientes') : ''}
@@ -321,13 +329,14 @@ export function JanelaDasGuias({ regime, competencia, fechar }: { regime: Regime
                 {vm.agendado && (
                   <p className="hint"><span className="badge badge-info">Agendado</span> Sai {vm.agendado}, na primeira vez que o robô passar depois dessa hora. <button type="button" className="btn btn-ghost" onClick={() => void vm.cancelarAgendamento()}>Cancelar agendamento</button></p>
                 )}
-                {andando && !vm.agendado && (
+                {andando && !vm.agendado && !vm.parado && (
                   <span className="tarefas-barra fgts-barra dp-lote-barra" role="progressbar" aria-valuemin={0} aria-valuemax={lote.total} aria-valuenow={lote.lidos} aria-label="Guias lidas">
                     <span style={{ width: (lote.status === 'lendo' ? Math.max(5, (lote.lidos / Math.max(1, lote.total)) * 100) : lote.status === 'pendente' ? 3 : 100) + '%' }} />
                   </span>
                 )}
                 {lote.erro && <p className="fgts-pedido-erro dp-lote-texto">{lote.erro}</p>}
-                <p className="hint dp-lote-texto">{andamento}</p>
+                {vm.parado && <p className="fgts-pedido-erro dp-lote-texto" role="alert">{vm.parado.texto}</p>}
+                {andamento && <p className="hint dp-lote-texto">{andamento}</p>}
                 {!andando && prontos.length > 0 && <TabelaDosProntos vm={vm} grupos={prontos} mexe={mexe} />}
               </div>
 

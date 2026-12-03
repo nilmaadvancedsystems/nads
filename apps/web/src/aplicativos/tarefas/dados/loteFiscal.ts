@@ -151,6 +151,12 @@ export interface RepoLoteFiscal {
   cancelarAgendamento(lote: string): Promise<void>;
   /** exclui o lote ainda não enviado (marca 'cancelado'; o robô apaga o lote, as guias e os pedaços) */
   excluir(lote: string): Promise<void>;
+  /** esta página ainda está mandando as guias do lote ao banco */
+  enviandoAqui(lote: string): boolean;
+  /** o envio que parou no meio segue só com as guias que chegaram inteiras */
+  seguirComAsQueChegaram(lote: string): Promise<void>;
+  /** a leitura que deu erro volta para a fila do robô */
+  lerDeNovo(lote: string): Promise<void>;
   /** o PDF de uma guia do lote, pelos pedaços que a tela subiu (só existem até o e-mail sair: o robô apaga depois) */
   bytesDaGuia(lote: string, arquivo: string): Promise<Uint8Array>;
   /** os e-mails de guias já enviados na competência da apuração (os dois grupos), ao vivo; os lotes somem em 3 dias, estes ficam */
@@ -319,6 +325,9 @@ export function criarLoteFiscalMemoria(controle: () => RepoControleTributos): Re
       mudou();
     },
     async cancelarAgendamento(id) { mudarLote(id, { status: 'lido', agendadoPara: '' }); },
+    enviandoAqui: () => false,
+    async seguirComAsQueChegaram(id) { mudarLote(id, { status: 'lido' }); },
+    async lerDeNovo(id) { mudarLote(id, { status: 'lido', erro: '' }); },
     async disparar(id, agendadoPara) {
       // agendado: nos exemplos fica esperando (não há robô para disparar na hora)
       if (agendadoPara) { mudarLote(id, { status: 'disparar', agendadoPara, disparadoPor: 'exemplo' }); return; }

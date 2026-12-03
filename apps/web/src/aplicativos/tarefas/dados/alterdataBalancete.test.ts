@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  balanceteDeExemplo, balanceteDosPedacos, dadosDaCompetencia, filtrarContas, FORMATO_DO_BALANCETE, idsDasPartes, lerArquivoDoBalancete, razaoDaConta, reduzidaNaTela, saldoNaTela, totaisDoBalancete,
+  balanceteDeExemplo, balanceteDosPedacos, dadosDaCompetencia, filtrarContas, FORMATO_DO_BALANCETE, comLado, idsDasPartes, lerArquivoDoBalancete, razaoDaConta, totaisDoRazaoPorMes, reduzidaNaTela,
+  saldoNaTela, totaisDoBalancete,
 } from './alterdataBalancete';
 
 const ex = balanceteDeExemplo(292);
@@ -8,7 +9,7 @@ const conta = (classificador: string) => ex.contas.find(c => c.classificador ===
 
 describe('balancete do Alterdata', () => {
   it('soma os totais só das analíticas, e a partida dobrada fecha', () => {
-    expect(totaisDoBalancete(ex.contas)).toEqual({ debito: -1150, credito: 1150, diferenca: 0 });
+    expect(totaisDoBalancete(ex.contas)).toEqual({ debito: -6200, credito: 6200, diferenca: 0 });
   });
 
   it('o razão começa no saldo anterior e termina no saldo atual de cada analítica (débito negativo)', () => {
@@ -76,5 +77,47 @@ describe('balancete do Alterdata', () => {
     const sem = { ...conta('1.1.1.01.001'), reduzida: -98765 };
     expect(filtrarContas([sem], { todas: true, busca: '98765' })).toEqual([]);
     expect(filtrarContas([sem], { todas: true, busca: 'caixa' })).toEqual([sem]);
+  });
+
+  it('o exemplo fecha: cada grupo é a soma das de baixo e o saldo anterior e o atual somam zero', () => {
+    const analiticas = ex.contas.filter(c => c.tipo === 1);
+    for (const g of ex.contas.filter(c => c.tipo === 0)) {
+      const debaixo = analiticas.filter(a => a.classificador.startsWith(g.classificador + '.'));
+      expect(debaixo.reduce((t, a) => t + a.saldoAtual, 0)).toBeCloseTo(g.saldoAtual, 2);
+    }
+    expect(analiticas.reduce((t, a) => t + a.saldoAnterior, 0)).toBeCloseTo(0, 2);
+    expect(analiticas.reduce((t, a) => t + a.saldoAtual, 0)).toBeCloseTo(0, 2);
+    expect(ex.contas.map(c => c.classificador).indexOf('1.2')).toBeGreaterThan(ex.contas.map(c => c.classificador).indexOf('1.1.2.01.001'));
+  });
+
+  it('só o que mexeu: as contas com débito ou crédito no período', () => {
+    const mexeram = filtrarContas(ex.contas, { todas: false, busca: '', soMovimento: true });
+    expect(mexeram.map(c => c.classificador)).not.toContain('1.2.3.01.001'); // as máquinas só têm saldo
+    expect(mexeram.map(c => c.classificador)).toContain('1.1.1.01.001');
+    expect(filtrarContas(ex.contas, { todas: false, busca: 'aluguel', soMovimento: true }).map(c => c.reduzida)).toEqual([41201]);
+  });
+
+  it('até um nível: só as contas do nível escolhido para cima, como o balancete do Alterdata', () => {
+    const ate2 = filtrarContas(ex.contas, { todas: false, busca: '', ateNivel: 2 });
+    expect(ate2.map(c => c.classificador)).toEqual(['1', '1.1', '1.2', '2', '2.1', '2.3', '3', '3.1', '4', '4.1']);
+    expect(filtrarContas(ex.contas, { todas: false, busca: '' })).toHaveLength(filtrarContas(ex.contas, { todas: false, busca: '', ateNivel: 0 }).length);
+  });
+
+  it('o valor com o lado, como nos relatórios: negativo é devedor', () => {
+    expect(comLado(-1200)).toEqual({ valor: 1200, lado: 'D' });
+    expect(comLado(950)).toEqual({ valor: 950, lado: 'C' });
+    expect(comLado(0)).toEqual({ valor: 0, lado: '' });
+    expect(comLado(-0.001)).toEqual({ valor: 0, lado: '' });
+  });
+
+  it('os totais do razão por mês: débitos, créditos e o saldo no fim de cada mês', () => {
+    const caixa = conta('1.1.1.01.001');
+    const outubro = [{ ...ex.lancamentos[0], chave: 'out1', data: '2026-10-04' }];
+    const linhas = razaoDaConta(caixa, [...ex.lancamentos, ...outubro]);
+    expect(totaisDoRazaoPorMes(linhas)).toEqual([
+      { mes: '2026-09', debito: 500, credito: 300, saldo: -1200 },
+      { mes: '2026-10', debito: 500, credito: 0, saldo: -1700 },
+    ]);
+    expect(totaisDoRazaoPorMes([])).toEqual([]);
   });
 });
