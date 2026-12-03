@@ -26,7 +26,7 @@ const { spawn, execFileSync } = require('child_process');
 const FORMATO = 'nads-balancete-alterdata';
 const COLECAO = 'balancetesAlterdata';
 const PROJETO = 'entregas-2e5e2';
-const EMPRESAS_PADRAO = [292];
+const EMPRESAS_PADRAO = [292];   // o piloto de verdade vem do alterdata-noturno.json
 const MESES_PADRAO = 12;
 const PASTA_PADRAO = 'D:\\ESPELHO BACKUP ALTERDATA\\431197\\ALTERDATA_PACK';
 const NOME_DO_BACKUP = /^ALTERDATA_PACK\[(\d{4})\.(\d\d)\.(\d\d)\.(\d\d)\.(\d\d)\.(\d\d)\]\.postgres\.bcir$/i;
@@ -207,12 +207,25 @@ function mesesAte(dia, n) {
   return Array.from({ length: n }, (_, i) => new Date(Date.UTC(a, m - 1 - (n - 1 - i), 1)).toISOString().slice(0, 7));
 }
 
-/** O plano de contas da empresa: [{ id, reduzida, classificador, descricao, analitica }] na ordem da classificação. */
+/**
+ * O plano de contas da empresa: [{ id, reduzida, classificador, descricao, analitica }] na ordem da classificação. A tela
+ * identifica a conta pelo código reduzido; há plano com conta sem ele (ou com letra, ou repetido): essa sai com o id
+ * interno negativo, que não se repete, para o razão de uma não se misturar com o de outra.
+ */
 function planoDaEmpresa(contas, idPlano) {
+  const usados = new Set();
   return contas.filter(c => Number(c.idplanodecontas) === idPlano && c.cdclassinterna)
-    .map(c => ({ id: Number(c.idconta), reduzida: Number(c.cdchamada) || 0, classificador: c.cdclassinterna, descricao: semCpf(String(c.nmconta || '').trim()), analitica: c.tpconta === 'A' }))
-    .sort((a, b) => compara(a.classificador, b.classificador) || a.id - b.id);
+    .sort((a, b) => compara(a.cdclassinterna, b.cdclassinterna) || Number(a.idconta) - Number(b.idconta))
+    .map(c => {
+      const id = Number(c.idconta), codigo = String(c.cdchamada || '').trim();
+      const reduzida = /^\d+$/.test(codigo) && Number(codigo) > 0 && !usados.has(Number(codigo)) ? Number(codigo) : -id;
+      usados.add(reduzida);
+      return { id, reduzida, classificador: c.cdclassinterna, descricao: semCpf(String(c.nmconta || '').trim()), analitica: c.tpconta === 'A' };
+    });
 }
+
+const PLANO_GRANDE = 5000;   // acima disso (o plano comum a várias empresas tem 13 mil contas) as contas zeradas ficam de fora
+const temValor = c => !!(c.saldoAnterior || c.debito || c.credito || c.saldoAtual);
 
 /** O balancete de um mês. movimentos: as linhas do razão (uma por conta). */
 function balanceteDoMes(plano, movimentos, mes) {
@@ -247,7 +260,8 @@ function balanceteDoMes(plano, movimentos, mes) {
       saldoAnterior: centavos(ant), debito: centavos(deb), credito: centavos(cred), saldoAtual: centavos(ant + deb + cred),
     };
   });
-  return { contas, semConta: [...porConta.keys()].filter(id => !idsDoPlano.has(id)).length };
+  const semConta = [...porConta.keys()].filter(id => !idsDoPlano.has(id)).length;
+  return { contas: plano.length > PLANO_GRANDE ? contas.filter(temValor) : contas, semConta };
 }
 
 /** O razão do mês: as duas linhas de cada lançamento (uma por conta) viram uma, com o débito e o crédito. */
@@ -443,6 +457,6 @@ async function principal(argv) {
 if (require.main === module) principal(process.argv.slice(2)).then(c => { process.exitCode = c; setTimeout(() => process.exit(c), 5000).unref(); });
 
 module.exports = {
-  FORMATO, COLECAO, escolherBackup, selecionarDoIndice, leitorDoCopy, mesesAte, planoDaEmpresa, balanceteDoMes, razaoDoMes,
+  FORMATO, COLECAO, abrirBackup, lerEmpresa, escolherBackup, selecionarDoIndice, leitorDoCopy, mesesAte, planoDaEmpresa, balanceteDoMes, razaoDoMes,
   juntarRazao, conferir, gerarDaEmpresa, emPartes, montarDoc, gravarDoc, opcoes, rodar,
 };

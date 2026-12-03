@@ -5,7 +5,7 @@
 param(
   [string]$Servidor = 'NILMA-SERVER',
   [string]$PgBin = 'C:\nads-bancos\pg18\pgsql\bin',
-  [int[]]$Empresas = @(292),
+  [int[]]$Empresas = @(49, 66, 237, 252, 292, 299, 313),
   [string]$Hora = '03:30',
   [string]$Usuario = 'Administrador'
 )

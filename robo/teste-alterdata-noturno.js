@@ -90,6 +90,13 @@ teste('o razão antigo vira uma soma por conta, e o balancete não muda', () => 
   assert.deepStrictEqual(m.balanceteDoMes(plano, j.movimentos(), '2026-09'), m.balanceteDoMes(plano, d.mv.get(292), '2026-09'));
 });
 
+teste('conta sem código reduzido, com letra ou repetido sai com o id negativo; o plano grande perde as zeradas', () => {
+  const p = m.planoDaEmpresa([conta(10, '1.1', 5, 'A', 'A'), conta(11, '1.2', '', 'A', 'B'), conta(12, '1.3', 'X9', 'A', 'C'), conta(13, '1.4', 5, 'A', 'D'), conta(14, '1.5', 0, 'A', 'E')], 9);
+  assert.deepStrictEqual(p.map(c => c.reduzida), [5, -11, -12, -13, -14]);
+  const grande = m.planoDaEmpresa(Array.from({ length: 5001 }, (_, i) => conta(i + 1, '1.' + (10000 + i), i + 1, 'A', 'c')), 9);
+  assert.strictEqual(m.balanceteDoMes(grande, [{ idconta: '7', dtlancamento: '2026-09-01', vllancamento: '-1' }], '2026-09').contas.length, 1);
+});
+
 teste('os meses até o do backup, virando o ano', () => {
   assert.deepStrictEqual(m.mesesAte('2027-01-05', 3), ['2026-11', '2026-12', '2027-01']);
 });
