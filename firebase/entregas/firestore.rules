@@ -1815,6 +1815,19 @@ service cloud.firestore {
         && request.resource.data.ate >= request.resource.data.competencia
         && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
         && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+      // olhar a tela e abrir um programa do Alterdata pelo WPHD (02/12/2026, Vitor ensinando o DP: "grava a rescisão aí, abre,
+      // analisa"): só o admin, só no robô do PC dele ('pendentePc'). Olhar só tira a foto e a árvore das janelas (não clica);
+      // abrir clica no botão do programa no WPHD (o DP, o Contábil ou o Fiscal) e nunca digita senha
+      allow create: if ehAdmin()
+        && request.resource.data.status == 'pendentePc'
+        && request.resource.data.tipo in ['olhar', 'abrirPrograma']
+        && request.resource.data.criadoPorUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['status', 'tipo', 'programa', 'codigo', 'empresa', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && (request.resource.data.tipo == 'olhar' || request.resource.data.programa in ['dp', 'contabil', 'fiscal'])
+        && (!('codigo' in request.resource.data) || request.resource.data.codigo is int)
+        && (!('empresa' in request.resource.data) || (request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200))
+        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
+        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
       // o Balancete Dinâmico do período numa consulta só e o Balancete (Livros e Relatórios) do período (17/11/2026, os caminhos que
       // o Vitor gravou): a empresa e o período
       allow create: if (ehAdmin() || doSetor('contabil'))
