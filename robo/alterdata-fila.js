@@ -577,7 +577,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const L = p.lancamento && typeof p.lancamento === 'object' ? p.lancamento : {};
     const contaOk = v => typeof v === 'string' && /^[0-9]{1,10}$/.test(v);
     const lancamento = !razaoConta ? null
-      : ['explorar', 'explorarInserir', 'conciliar'].includes(L.acao) ? { acao: L.acao }
+      : ['explorar', 'explorarInserir', 'explorarLote', 'conciliar'].includes(L.acao) ? { acao: L.acao }
         : L.acao === 'editar' && contaOk(L.credito) && contaOk(L.creditoAntes) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
           ? { acao: 'editar', credito: L.credito, creditoAntes: L.creditoAntes, valor: L.valor }
           // e "inserir" (03/12/2026: um lançamento novo no lote do NADS: a data, o valor, as contas e o histórico)

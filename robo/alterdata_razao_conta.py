@@ -971,6 +971,68 @@ def explorar_lancamento(h):
     fim(ok=False, erro='explorei a tela do lançamento (nada gravado)' + ('' if fechou else '; ela ficou aberta'))
 
 
+def explorar_lote(h):
+    """A lupa do lote (03/12/2026, o Vitor: "tem que avisar ele para pesquisar primeiro antes de sair criando"): Insert, a Seleção de
+    lote, o Abrir e a lupa ao lado do código; descreve a lista que abrir e fecha tudo sem gravar. Para aprender a pesquisar o lote."""
+    time.sleep(1.5)
+    antes = set(topo_do_fiscal())
+    x, y = linha_da_grade(h, 1)
+    passo('selecionando a primeira linha e Insert')
+    clique('primeira linha da grade')
+    mouse.click(coords=(x, y))
+    time.sleep(.6)
+    keyboard.send_keys('{INSERT}')
+    sel = janela_nova(antes, 12)
+    if not sel or win32gui.GetClassName(sel) != 'TfrmSelecionaFormaLancamentoNoLote':
+        if sel:
+            fechar_sem_gravar(sel)
+        falhar('o Insert não abriu a Seleção de lote')
+    time.sleep(1)
+    try:
+        proc.trazer_para_frente(sel)
+    except Exception:
+        pass
+    its = itens(sel)
+    radio = {norm(nome(e)).replace('&', ''): e for e in its if tipo(e) == 'RadioButton'}
+    if 'abrir' in radio:
+        r = radio['abrir']
+        mouse.click(coords=(caixa(r)[0] + 30, (caixa(r)[1] + caixa(r)[3]) // 2))
+        time.sleep(.6)
+    contar_tela(sel, 'a Seleção de lote com o Abrir')
+    # a lupa: o botão sem nome logo à direita da caixa do código (a de baixo, mais à esquerda)
+    its = itens(sel)
+    caixas = sorted([e for e in its if classe(e) == 'TcxCustomInnerTextEdit'], key=lambda e: (caixa(e)[1], caixa(e)[0]))
+    cod = min([e for e in caixas if caixa(e)[1] > caixa(caixas[0])[1] + 20], key=lambda e: caixa(e)[0]) if len(caixas) > 1 else None
+    lupa = None
+    if cod:
+        l, t, r_, b = caixa(cod)
+        cands = [e for e in its if tipo(e) == 'Button' and not nome(e) and caixa(e)[0] >= r_ - 10 and abs((caixa(e)[1] + caixa(e)[3]) // 2 - (t + b) // 2) < 20]
+        lupa = min(cands, key=lambda e: caixa(e)[0]) if cands else None
+    if not lupa:
+        fechar_sem_gravar(sel)
+        falhar('não achei a lupa do lote')
+    antes2 = set(topo_do_fiscal())
+    clique('lupa do lote')
+    mouse.click(coords=meio(lupa))
+    time.sleep(2)
+    nova = janela_nova(antes2, 8)
+    if nova:
+        contar_tela(nova, 'o que a lupa abriu')
+    else:
+        diag('a lupa não abriu janela nova; as popups: ' + ', '.join(win32gui.GetClassName(x) for x in janelas('TcxPopupEditPopupWindow')) if 'janelas' in globals() else 'a lupa não abriu janela nova')
+        contar_tela(sel, 'a Seleção de lote depois da lupa')
+    for m in mensagens():
+        diag('o Contábil disse: ' + texto_da_mensagem(m))
+        responder_nao(m)
+    if nova and win32gui.IsWindow(nova):
+        fechar_sem_gravar(nova)
+    keyboard.send_keys('{ESC}')
+    time.sleep(.6)
+    ok = fechar_sem_gravar(sel) if win32gui.IsWindow(sel) and win32gui.IsWindowVisible(sel) else True
+    passo('fechei sem gravar' if ok else 'a Seleção de lote não fechou')
+    fim(ok=False, erro='explorei a lupa do lote (nada gravado)')
+
+
 def explorar_insert(h):
     """O Insert numa linha da consulta (o caminho do Vitor para um lançamento novo): descreve cada janela que abrir (a do lote/
     movimento e a do lançamento) e fecha tudo sem gravar."""
@@ -1775,6 +1837,8 @@ try:
         explorar_lancamento(form)
     if LANC.get('acao') == 'explorarInserir':
         explorar_insert(form)
+    if LANC.get('acao') == 'explorarLote':
+        explorar_lote(form)
     if LANC.get('acao') == 'editar':
         editar_lancamento(form)
     if LANC.get('acao') == 'inserir':
