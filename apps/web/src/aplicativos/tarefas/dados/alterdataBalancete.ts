@@ -72,20 +72,13 @@ export function totaisDoBalancete(contas: readonly ContaDoBalancete[]) {
 /** A conta que teve débito ou crédito no período ("o que mexeu"). */
 export const mexeu = (c: ContaDoBalancete) => !!(c.debito || c.credito);
 
-/** O grupo do balancete escolhido nos números do topo (03/12/2026): o ativo, o passivo e o PL, ou as contas de resultado. */
-export type GrupoDoBalancete = '' | 'ativo' | 'passivo' | 'resultado';
-export function noGrupo(c: Pick<ContaDoBalancete, 'classificador'>, grupo: GrupoDoBalancete) {
-  const p = Number(c.classificador.split('.')[0]);
-  return !grupo || (grupo === 'ativo' ? p === 1 : grupo === 'passivo' ? p === 2 : p >= 3);
-}
-
 /**
- * soMovimento: só as que mexeram no período (03/12/2026, a tela nova); senão todas ou as com saldo ou movimento.
- * grupo: só as do ativo, do passivo (com o PL) ou de resultado.
+ * soMovimento: só as que mexeram no período (03/12/2026); senão todas ou as com saldo ou movimento.
+ * ateNivel: só as contas até esse nível (como o "Nível" do balancete do Alterdata); sem ele, todos os níveis.
  */
-export function filtrarContas(contas: readonly ContaDoBalancete[], { todas, busca, soMovimento, grupo = '' }: { todas: boolean; busca: string; soMovimento?: boolean; grupo?: GrupoDoBalancete }) {
+export function filtrarContas(contas: readonly ContaDoBalancete[], { todas, busca, soMovimento, ateNivel }: { todas: boolean; busca: string; soMovimento?: boolean; ateNivel?: number }) {
   const q = semAcento(busca.trim());
-  return contas.filter(c => noGrupo(c, grupo) && (soMovimento ? mexeu(c) : todas || temValor(c))
+  return contas.filter(c => (!ateNivel || c.nivel <= ateNivel) && (soMovimento ? mexeu(c) : todas || temValor(c))
     && (!q || semAcento(c.classificador + ' ' + (c.reduzida < 0 ? '' : c.reduzida) + ' ' + c.descricao).includes(q)));
 }
 const semAcento = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -111,79 +104,6 @@ export function razaoDaConta(conta: ContaDoBalancete, lancamentos: readonly Lanc
     linhas.push({ l, ehDebito, contrapartida: ehDebito ? l.credito : l.debito, saldo });
   }
   return linhas;
-}
-
-/**
- * O balancete em árvore (03/12/2026: "deixar o mais dinâmico e bonito possível"): as contas na ordem que chegam (cada grupo
- * seguido das de baixo dele), cada uma com a profundidade na lista, se tem contas embaixo e se está aberta. A conta só
- * aparece com todos os grupos de cima abertos. A profundidade conta só o que está na lista (a busca pode tirar um grupo).
- */
-export interface LinhaDaArvore { conta: ContaDoBalancete; chave: string; fundo: number; temFilhos: boolean; aberta: boolean }
-
-export function arvoreDoBalancete(contas: readonly ContaDoBalancete[], aberta: (c: ContaDoBalancete) => boolean): LinhaDaArvore[] {
-  const linhas: LinhaDaArvore[] = [];
-  // os grupos de cima da conta da vez, e se o que está embaixo de cada um aparece
-  const acima: { classificador: string; mostra: boolean }[] = [];
-  contas.forEach((c, i) => {
-    while (acima.length && !c.classificador.startsWith(acima[acima.length - 1].classificador + '.')) acima.pop();
-    const aparece = acima.every(g => g.mostra);
-    const proxima = contas[i + 1];
-    const temFilhos = !!proxima && proxima.classificador.startsWith(c.classificador + '.');
-    const abre = temFilhos && aberta(c);
-    if (aparece) linhas.push({ conta: c, chave: chaveDaConta(c), fundo: acima.length, temFilhos, aberta: abre });
-    if (temFilhos) acima.push({ classificador: c.classificador, mostra: aparece && abre });
-  });
-  return linhas;
-}
-
-const primeiraParte = (c: Pick<ContaDoBalancete, 'classificador'>) => Number(c.classificador.split('.')[0]);
-
-/**
- * A variação do saldo no período, em % sobre o tamanho do saldo anterior (sem o lado: o saldo de 1.000 que vai a 1.100
- * subiu 10%, devedor ou credor). Subir é ruim no passivo (grupo 2) e na despesa (devedora fora do ativo). Sem saldo
- * anterior, ou sem mudar, null (a tela mostra um traço).
- */
-export function variacaoDaConta(c: ContaDoBalancete): { pct: number | null; subirEhRuim: boolean } {
-  const antes = Math.abs(c.saldoAnterior), agora = Math.abs(c.saldoAtual);
-  const grupo = primeiraParte(c);
-  const subirEhRuim = grupo === 2 || (grupo >= 3 && (c.saldoAtual || c.saldoAnterior) < 0);
-  if (!antes || antes === agora) return { pct: null, subirEhRuim };
-  return { pct: Math.round(((agora - antes) / antes) * 1000) / 10, subirEhRuim };
-}
-
-/** Um número do resumo: o saldo no começo e no fim do período, do tamanho (sem o lado). */
-export interface SaldoDoResumo { anterior: number; atual: number }
-
-/**
- * Os números do topo da tela (03/12/2026): o Ativo (grupo 1), o Passivo (grupo 2 sem o patrimônio líquido, quando o plano
- * tem um grupo "Patrimônio líquido" no 2), o Patrimônio líquido e o Resultado do período (o movimento das contas de
- * resultado, do grupo 3 em diante: crédito menos débito; positivo é lucro). Pelos sinais do Alterdata (devedor negativo),
- * nunca pelo inverteSinal, que é só de mostrar. O que o plano não tem sai null.
- */
-export interface ResumoDoBalancete {
-  ativo: SaldoDoResumo | null;
-  passivo: (SaldoDoResumo & { semPl: boolean }) | null;
-  pl: SaldoDoResumo | null;
-  resultado: { receitas: number; despesas: number; valor: number } | null;
-}
-
-export function resumoDoBalancete(contas: readonly ContaDoBalancete[]): ResumoDoBalancete {
-  const grupo = (classificador: string) => contas.find(c => c.tipo === 0 && c.classificador === classificador);
-  const tamanho = (c: ContaDoBalancete | undefined, lado: 1 | -1): SaldoDoResumo | null =>
-    c ? { anterior: centavos(lado * c.saldoAnterior), atual: centavos(lado * c.saldoAtual) } : null;
-  const ativo = tamanho(grupo('1'), -1);
-  const doPassivo = grupo('2');
-  const plConta = contas.find(c => c.tipo === 0 && c.nivel === 2 && c.classificador.startsWith('2.') && semAcento(c.descricao).includes('patrimonio'));
-  const pl = tamanho(plConta, 1);
-  const todoPassivo = tamanho(doPassivo, 1);
-  const passivo = todoPassivo && (pl
-    ? { anterior: centavos(todoPassivo.anterior - pl.anterior), atual: centavos(todoPassivo.atual - pl.atual), semPl: true }
-    : { ...todoPassivo, semPl: false });
-  const deResultado = contas.filter(c => c.tipo === 0 && !c.classificador.includes('.') && primeiraParte(c) >= 3);
-  let receitas = 0, despesas = 0;
-  for (const c of deResultado) { receitas += c.credito; despesas -= c.debito; }
-  const resultado = deResultado.length ? { receitas: centavos(receitas), despesas: centavos(despesas), valor: centavos(receitas - despesas) } : null;
-  return { ativo, passivo, pl, resultado };
 }
 
 /**

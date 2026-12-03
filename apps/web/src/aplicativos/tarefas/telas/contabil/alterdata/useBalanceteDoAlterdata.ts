@@ -1,13 +1,13 @@
 // ViewModel do Balancete e Razão do módulo Alterdata (02/12/2026; só no modo desenvolvedor). Os dados chegam prontos: do
 // que o robô guardou no banco (rodando local com dados de exemplo, o balancete inventado) ou de um arquivo .json do backup
 // aberto na tela, que passa na frente (fica só na memória deste navegador; some ao recarregar).
-// A tela nova (03/12/2026: "deixar o mais dinâmico e bonito possível"): o resumo no topo, o balancete em árvore que abre e
-// fecha (por grupo ou até um nível), o filtro do que mexeu no período e o razão numa janela por cima.
+// Como o balancete do Alterdata (03/12/2026: "igual ao alterdata, tabela simples sem cartões"): uma tabela só, com o filtro
+// de até que nível mostrar, o do que mexeu no período e a busca; o razão de uma conta numa janela por cima.
 import { baixarBytes, useRetorno } from '@nads/ui';
 import { useState } from 'react';
 import {
-  arvoreDoBalancete, chaveDaConta, dadosDaCompetencia, filtrarContas, juntarMeses, lerArquivoDoBalancete, mesesDoPeriodo, razaoDaConta,
-  resumoDoBalancete, totaisDoBalancete, type ContaDoBalancete, type DadosDoBalancete, type GrupoDoBalancete, type Periodo,
+  chaveDaConta, dadosDaCompetencia, filtrarContas, juntarMeses, lerArquivoDoBalancete, mesesDoPeriodo, razaoDaConta,
+  totaisDoBalancete, type DadosDoBalancete, type Periodo,
 } from '../../../dados/alterdataBalancete';
 import { emLatin1, nomeDoBalancete, nomeDoRazao, planilhaDoBalancete, textoDoRazao } from '../../../dados/alterdataExportar';
 import { tipoDoArquivo } from '../../../dados/alterdata';
@@ -18,10 +18,6 @@ const abertos = new Map<number, readonly DadosDoBalancete[]>();
 
 /** o que a tabela mostra: as contas com saldo ou movimento, só as que mexeram no período, ou todas */
 export type Mostrar = 'saldo' | 'movimento' | 'todas';
-/** "Tudo": todos os grupos abertos */
-const TUDO = 99;
-/** a árvore começa aberta até o nível 3 (03/12/2026: "tem empresa que tem muita coisa, então vai ficar uma lista infinita") */
-const NIVEL_INICIAL = 3;
 
 export function useBalanceteDoAlterdata({ codigo, competencia, onCompetencia }: {
   codigo: number;
@@ -38,11 +34,8 @@ export function useBalanceteDoAlterdata({ codigo, competencia, onCompetencia }: 
   // a busca da lista de contas da janela do razão (03/12/2026: "não tem como pesquisar uma conta")
   const [buscaDoRazao, setBuscaDoRazao] = useState('');
   const [destaqueNoRazao, setDestaqueNoRazao] = useState(0);
-  // a árvore: abre os grupos acima do nível escolhido; os grupos trocados à mão (chaveDaConta) ficam ao contrário
-  const [nivelEscolhido, setNivel] = useState(NIVEL_INICIAL);
-  // o grupo escolhido nos números do topo ('' = todos)
-  const [grupo, setGrupo] = useState<GrupoDoBalancete>('');
-  const [trocadas, setTrocadas] = useState<ReadonlySet<string>>(new Set());
+  // até que nível mostrar (0 = todos os níveis)
+  const [nivel, setNivel] = useState(0);
 
   const [periodo, setPeriodo] = useState<Periodo>('mes');
 
@@ -62,11 +55,8 @@ export function useBalanceteDoAlterdata({ codigo, competencia, onCompetencia }: 
   const analiticas = dados ? dados.contas.filter(c => c.tipo === 1) : [];
   const conta = analiticas.find(c => chaveDaConta(c) === escolhida) || null;
   const maisFundo = dados ? Math.max(1, ...dados.contas.map(c => c.nivel)) : 1;
-  // o nível que já abre tudo é o Tudo
-  const nivel = nivelEscolhido >= maisFundo ? TUDO : nivelEscolhido;
-  const contas = dados ? filtrarContas(dados.contas, { todas: mostrar === 'todas', soMovimento: mostrar === 'movimento', busca, grupo }) : [];
-  // buscando, tudo aberto: o que achou aparece
-  const aberta = (c: ContaDoBalancete) => !!busca.trim() || (c.nivel < nivel) !== trocadas.has(chaveDaConta(c));
+  // buscando, todos os níveis: o que achou aparece
+  const contas = dados ? filtrarContas(dados.contas, { todas: mostrar === 'todas', soMovimento: mostrar === 'movimento', busca, ateNivel: busca.trim() ? 0 : nivel }) : [];
   const opcoesDoRazao = filtrarContas(analiticas, { todas: false, busca: buscaDoRazao });
   // o Baixar: sempre o mês inteiro, sem a busca nem o filtro da tela
   const baixar = (gerar: (d: DadosDoBalancete) => { nome: string; bytes: Uint8Array }) => {
@@ -86,24 +76,15 @@ export function useBalanceteDoAlterdata({ codigo, competencia, onCompetencia }: 
     /** os meses do período que o robô ainda não trouxe */
     faltam: carregando ? [] : lidos.filter(x => !x.dados).map(x => x.mes),
     contas,
-    /** as linhas da tabela: a árvore com só o que está embaixo de grupos abertos */
-    linhas: arvoreDoBalancete(contas, aberta),
     totais: totaisDoBalancete(dados?.contas || []),
-    resumo: resumoDoBalancete(dados?.contas || []),
-    grupo,
-    /** escolher de novo o mesmo grupo mostra todos */
-    escolherGrupo: (g: GrupoDoBalancete) => setGrupo(atual => (atual === g ? '' : g)),
     mostrar,
     setMostrar,
     busca,
     setBusca,
-    /** até que nível os grupos ficam abertos (TUDO = todos), e as opções: do 1 ao mais fundo do plano, até o 5 */
-    nivel,
-    niveis: [...Array.from({ length: Math.min(maisFundo - 1, 5) }, (_, i) => i + 1), TUDO],
-    TUDO,
-    setNivel: (n: number) => { setNivel(n); setTrocadas(new Set()); },
-    /** abre ou fecha um grupo */
-    alternar: (chave: string) => setTrocadas(t => { const n = new Set(t); if (!n.delete(chave)) n.add(chave); return n; }),
+    /** até que nível mostrar (0 = todos), e as opções: do 1 ao penúltimo nível do plano (o último é o de todos) */
+    nivel: nivel >= maisFundo ? 0 : nivel,
+    niveis: Array.from({ length: maisFundo - 1 }, (_, i) => i + 1),
+    setNivel,
     conta,
     escolher: setEscolhida,
     razaoAberto,
