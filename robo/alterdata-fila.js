@@ -92,6 +92,18 @@ const RELATORIOS_FISCAIS = { entradas: 'Entradas', saidas: 'Saídas', tomados: '
 // o razão de uma conta do Contábil (17/11/2026, o caminho que o Vitor gravou): o mesmo jeito do Fiscal, outro roteiro
 const ROTULO_RAZAO_CONTA = 'Razão'; 
 const MAX_MESES_FISCAL = 12;
+
+/** Quantos lançamentos o razão exportado tem (as linhas com Valor); -1 se não deu para ler. */
+function linhasDoRazao(arquivo) {
+  try {
+    const XLSX = require('xlsx');
+    const wb = XLSX.readFile(arquivo);
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+    const i = (rows[0] || []).map(c => String(c).toLowerCase()).indexOf('valor');
+    if (i < 0) return -1;
+    return rows.slice(1).filter(r => r && r[i] !== undefined && r[i] !== null && r[i] !== '').length;
+  } catch (_) { return -1; }
+}
 const CLIQUE_MS = 700;
 
 // O Contábil que não responde (07/11/2026: 38 pedidos da 571 seguidos, todos "a janela não abriu", um por minuto depois de um
@@ -545,7 +557,9 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const ate = p.ate || p.competencia;
     if (!competenciaValida(p.competencia) || !competenciaValida(ate) || ate < p.competencia) return erro('período inválido');
     const [a0, m0] = p.competencia.split('-').map(Number), [a1, m1] = ate.split('-').map(Number);
-    if ((a1 - a0) * 12 + (m1 - m0) + 1 > MAX_MESES_FISCAL) return erro('o período passa de ' + MAX_MESES_FISCAL + ' meses');
+    // o razão de uma conta vai até 10 anos (03/12/2026, o Vitor: as depreciações acumuladas da 237 de 2020 a 2026); o resto, 12 meses
+    const maxMeses = razaoConta ? 120 : MAX_MESES_FISCAL;
+    if ((a1 - a0) * 12 + (m1 - m0) + 1 > maxMeses) return erro('o período passa de ' + maxMeses + ' meses');
     if (!doContabil && fiscalSemLogin) return erro('o login do robô no Alterdata Fiscal não deu (' + fiscalSemLogin + '); entre no Fiscal do servidor e reinicie o robô');
     const total = PASSOS_DO_ROTEIRO.fiscal + 1;
     const passos = [];
@@ -632,6 +646,20 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       if (limparTela) { try { await limparTela(); } catch (_) { /* segue */ } }
       r = await comPrazo('razaoConta', { relatorio: rel, codigo, conta, inicio, fim: fimDoPedido, destino }, passo, clique, id);
     }
+    // o razão que sai sem nenhum lançamento (03/12/2026: o 16702 da 237 veio vazio logo depois da importação, e o mesmo pedido de
+    // novo trouxe as 48 linhas): consulta e exporta mais uma vez; vazio de novo, vai com o aviso, para ninguém achar que não tem
+    if (razaoConta && r.ok && !r.cancelado) {
+      const arq1 = [r.arquivo, destino].find(x => x && fs.existsSync(x));
+      if (arq1 && linhasDoRazao(arq1) === 0) {
+        passo('o razão veio sem nenhum lançamento: consulto e exporto de novo');
+        log('Alterdata: razão vazio, de novo', codigo, conta, id);
+        try { fs.rmSync(arq1, { force: true }); } catch (_) { /* segue */ }
+        if (limparTela) { try { await limparTela(); } catch (_) { /* segue */ } }
+        r = await comPrazo('razaoConta', { relatorio: rel, codigo, conta, inicio, fim, destino }, passo, clique, id);
+        const arq2 = r.ok ? [r.arquivo, destino].find(x => x && fs.existsSync(x)) : '';
+        if (arq2 && linhasDoRazao(arq2) === 0) { r.vazio = true; passo('o razão veio vazio duas vezes'); }
+      }
+    }
     const fimP = await banco.ler(id);
     if (r.cancelado || (fimP && fimP.status === 'cancelado')) {
       // volta o Alterdata ao ponto de antes (fecha o que o roteiro abriu) e apaga a pasta do pedido
@@ -673,7 +701,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     }
     deuCerto();
     if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (err) { log('Alterdata: não apaguei a pasta', pasta, err.message); } }
-    await banco.atualizar(id, { status: 'pronto', erro: '', diag: Array.isArray(r.diag) ? r.diag : [], arquivos: { fiscal: { status: 'pronto', nome, tamanho: buf.length, partes: g.partes, erro: '' } }, andamento: andamentoFim('pronto'), fimEm: agora() });
+    await banco.atualizar(id, { status: 'pronto', erro: '', ...(r.vazio ? { aviso: 'o razão veio sem nenhum lançamento duas vezes (consultado e exportado de novo)' } : {}), diag: Array.isArray(r.diag) ? r.diag : [], arquivos: { fiscal: { status: 'pronto', nome, tamanho: buf.length, partes: g.partes, erro: '' } }, andamento: andamentoFim('pronto'), fimEm: agora() });
     if (painel) painel.atividade('alterdata', 'Puxou ' + rotuloRel.toLowerCase() + ' ' + codigo + ' ' + lote + (doContabil ? ' no Alterdata Contábil' : ' no Alterdata Fiscal'), p.criadoPor ? 'pedido de ' + p.criadoPor : '');
     log('Alterdata: fim do Fiscal', id, nome, buf.length, 'bytes');
   }

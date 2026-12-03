@@ -1757,7 +1757,9 @@ service cloud.firestore {
         || (logado() && resource.data.criadoPorUid == request.auth.uid)
         // as notas do Fiscal (16/11/2026): o fiscal vê os pedidos do Fiscal de todos (a mesma empresa na Importação)
         || (doSetor('fiscal') && resource.data.tipo == 'fiscal');
-      allow create: if (ehAdmin() || doSetor('contabil'))
+      // o tipo vem primeiro em cada create (03/12/2026): com tantos tipos, avaliar o ehAdmin/doSetor de todos passava do limite de
+      // expressões do Firestore e os do fim (o balancete) eram recusados; com o tipo na frente, só o bloco do tipo é avaliado
+      allow create: if request.resource.data.tipo in ['balancete', 'mensal'] && (ehAdmin() || doSetor('contabil'))
         && request.resource.data.status in ['pendente', 'pendentePc']
         && request.resource.data.criadoPorUid == request.auth.uid
         && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'competencia', 'criadoEm', 'criadoPor', 'criadoPorUid'])
@@ -1772,7 +1774,7 @@ service cloud.firestore {
       // 10 colunas que o nads gera (Creditor, Cartões, Bancos, Concilia aí, Honorários, FGTS, INSS, Adiantamento, Pró-labore)
       // vai em base64 no pedido; o robô do servidor importa num lote novo (Importação financeira › Importação Personalizada -
       // Excel) e escreve o resultado. Pedem o contábil, o DP, o fiscal e o admin.
-      allow create: if (ehAdmin() || doSetor('contabil') || doSetor('dp') || doSetor('fiscal'))
+      allow create: if request.resource.data.tipo == 'importar' && (ehAdmin() || doSetor('contabil') || doSetor('dp') || doSetor('fiscal'))
         // o dono do robô de PC importa no PC dele ('pendentePc', 18/11/2026)
         && request.resource.data.status in ['pendente', 'pendentePc']
         && request.resource.data.tipo == 'importar'
@@ -1790,7 +1792,7 @@ service cloud.firestore {
       // prestados da etapa de importacao"): o relatório, a empresa e o período (competencia até ate: um mês ou o lote da
       // Tarefa); o robô do servidor filtra e exporta no Fiscal e a planilha volta em partes/fiscal-nnn. Pedem e acompanham o
       // contábil, o fiscal e o admin (só gera um relatório: não muda dado nenhum).
-      allow create: if (ehAdmin() || doSetor('contabil') || doSetor('fiscal'))
+      allow create: if request.resource.data.tipo == 'fiscal' && (ehAdmin() || doSetor('contabil') || doSetor('fiscal'))
         && request.resource.data.status in ['pendente', 'pendentePc']
         && request.resource.data.tipo == 'fiscal'
         && request.resource.data.criadoPorUid == request.auth.uid
@@ -1805,7 +1807,7 @@ service cloud.firestore {
         && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
       // o razão de uma conta do Contábil (17/11/2026, o caminho que o Vitor gravou: Consultas › Lançamentos, Exportar para excel):
       // a empresa, a conta contábil do banco e o período; a planilha volta em partes/fiscal-nnn e entra na linha "Razão" do banco
-      allow create: if (ehAdmin() || doSetor('contabil'))
+      allow create: if request.resource.data.tipo == 'razaoConta' && (ehAdmin() || doSetor('contabil'))
         // 'pendentePc': a fila só do robô no PC do dono (17/11/2026: o servidor ainda no robô antigo pegava e errava)
         && request.resource.data.status in ['pendente', 'pendentePc']
         && request.resource.data.tipo == 'razaoConta'
@@ -1834,7 +1836,7 @@ service cloud.firestore {
         && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
       // o TRCT da rescisão do DP em planilha (02/12/2026, o caminho que o Vitor gravou): a empresa e o período; só gera o
       // relatório (não grava nada no DP); a planilha volta em partes/rescisao-nnn
-      allow create: if (ehAdmin() || doSetor('contabil') || doSetor('dp'))
+      allow create: if request.resource.data.tipo == 'rescisaoDp' && (ehAdmin() || doSetor('contabil') || doSetor('dp'))
         && request.resource.data.status == 'pendentePc'
         && request.resource.data.tipo == 'rescisaoDp'
         && request.resource.data.criadoPorUid == request.auth.uid
@@ -1848,7 +1850,7 @@ service cloud.firestore {
         && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
       // os pagamentos da Receita (DAS, DARF) de uma empresa (03/12/2026, o "puxar guia do DAS" que o Vitor ensinou): o Chrome do robô
       // do PC entra com o certificado da Nilma e lê Meus Pagamentos; só consulta, não grava nada
-      allow create: if (ehAdmin() || doSetor('contabil'))
+      allow create: if request.resource.data.tipo == 'pagamentosReceita' && (ehAdmin() || doSetor('contabil'))
         && request.resource.data.status == 'pendentePc'
         && request.resource.data.tipo == 'pagamentosReceita'
         && request.resource.data.criadoPorUid == request.auth.uid
@@ -1863,7 +1865,7 @@ service cloud.firestore {
         && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
       // substituir contas pela Manutenção do Contábil (03/12/2026, a rotina que o Vitor gravou): a troca em massa de uma conta por
       // outra no período; só o admin, só no robô do PC; simular=true preenche, confere e cancela; contrapartidaNome é a trava do nome
-      allow create: if ehAdmin()
+      allow create: if request.resource.data.tipo == 'substituirContas' && ehAdmin()
         && request.resource.data.status == 'pendentePc'
         && request.resource.data.tipo == 'substituirContas'
         && request.resource.data.criadoPorUid == request.auth.uid
@@ -1883,7 +1885,7 @@ service cloud.firestore {
       // a conferência da rescisão de ponta a ponta (03/12/2026, a rotina única que o Vitor pediu): o TRCT do DP, a Rescisões a pagar
       // de cada funcionário, as correções das regras dele e a conciliação; só no robô do PC ('pendentePc'). contas: os códigos da
       // Rescisões a pagar, da Salários a pagar e da INSS a recolher (sem elas, as da 363); corrigir=false só confere
-      allow create: if (ehAdmin() || doSetor('contabil') || doSetor('dp'))
+      allow create: if request.resource.data.tipo == 'conferirRescisao' && (ehAdmin() || doSetor('contabil') || doSetor('dp'))
         && request.resource.data.status == 'pendentePc'
         && request.resource.data.tipo == 'conferirRescisao'
         && request.resource.data.criadoPorUid == request.auth.uid
@@ -1900,7 +1902,7 @@ service cloud.firestore {
       // olhar a tela e abrir um programa do Alterdata pelo WPHD (02/12/2026, Vitor ensinando o DP: "grava a rescisão aí, abre,
       // analisa"): só o admin, só no robô do PC dele ('pendentePc'). Olhar só tira a foto e a árvore das janelas (não clica);
       // abrir clica no botão do programa no WPHD (o DP, o Contábil ou o Fiscal) e nunca digita senha
-      allow create: if ehAdmin()
+      allow create: if request.resource.data.tipo in ['olhar', 'abrirPrograma'] && ehAdmin()
         && request.resource.data.status == 'pendentePc'
         && request.resource.data.tipo in ['olhar', 'abrirPrograma']
         && request.resource.data.criadoPorUid == request.auth.uid
@@ -1912,7 +1914,7 @@ service cloud.firestore {
         && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
       // o Balancete Dinâmico do período numa consulta só e o Balancete (Livros e Relatórios) do período (17/11/2026, os caminhos que
       // o Vitor gravou): a empresa e o período
-      allow create: if (ehAdmin() || doSetor('contabil'))
+      allow create: if request.resource.data.tipo in ['balanceteDinamico', 'balancetePeriodo'] && (ehAdmin() || doSetor('contabil'))
         && request.resource.data.status in ['pendente', 'pendentePc']
         && request.resource.data.tipo in ['balanceteDinamico', 'balancetePeriodo']
         && request.resource.data.criadoPorUid == request.auth.uid
@@ -1927,7 +1929,7 @@ service cloud.firestore {
       // os lançamentos do SCI (27/11/2026, o caminho que o Vitor ensinou no SCI: Lançamentos › Contábeis, a lupa, Retirar filtro,
       // Impressão de campos da consulta, Excel): a empresa e a competência do SCI (MM/AAAA; 00 = o ano todo; 00/0000 = tudo). Só
       // o robô do PC do dono ('pendentePc': o SCI está lá); a planilha volta em partes/fiscal-nnn e entra na Contabilização do minimum
-      allow create: if (ehAdmin() || doSetor('contabil'))
+      allow create: if request.resource.data.tipo in ['sciLancamentos', 'sciBalancete'] && (ehAdmin() || doSetor('contabil'))
         && request.resource.data.status == 'pendentePc'
         // e o balancete (27/11/2026, Ctrl+B no SCI): os mesmos campos; a planilha volta igual, em partes/fiscal-nnn
         && request.resource.data.tipo in ['sciLancamentos', 'sciBalancete']
@@ -1941,7 +1943,7 @@ service cloud.firestore {
       // excluir no SCI pelo minimum (27/11/2026, o Vitor: excluir no nads exclui no SCI pela chave): um lançamento pela chave na
       // coluna Lote (M583EDT001: a lixeira verde, sem senha) ou o lote inteiro (M583EDT: a lixeira vermelha; a senha de segurança
       // quem digita é a pessoa, no SCI). Só o robô do PC do dono ('pendentePc'); nenhuma senha vai no pedido
-      allow create: if (ehAdmin() || doSetor('contabil'))
+      allow create: if request.resource.data.tipo == 'sciExcluir' && (ehAdmin() || doSetor('contabil'))
         && request.resource.data.status == 'pendentePc'
         && request.resource.data.tipo == 'sciExcluir'
         && request.resource.data.criadoPorUid == request.auth.uid
