@@ -315,7 +315,10 @@ def avancar_e_visualizar(h):
     passo('Avançar')
     clicar_janela(b, 'Avançar')
     time.sleep(1.5)
-    for m in [x for x in topo() if classe(x) in ('TMessageForm', '#32770') and x != h]:
+    import alterdata_processo as proc
+    pid_dp = proc.pid_da_janela(h)
+    # só os avisos do próprio DP (02/12/2026: uma janela de ajuste de hora de outro programa parecia aviso)
+    for m in [x for x in topo() if classe(x) in ('TMessageForm', '#32770') and x != h and proc.pid_da_janela(x) == pid_dp]:
         falhar('depois do Avançar, o DP avisou: ' + ' '.join(texto(c) for c in filhos(m) if texto(c))[:300])
     v = esperar(lambda: filho(h, 'TcxButton', 'Visualizar'), 10)
     if not v:
