@@ -390,7 +390,7 @@ function iniciarAlterdata(db, log) {
       // o robô de um PC sem dono no robosDePc.json não pega nada (ALTERDATA_SO_DONO, alterdata-no-pc.js)
       if (process.env.ALTERDATA_SO_DONO === '1' && !DONO_UID) return null;
       // o SCI (27/11/2026) só existe no PC: o servidor nunca pega
-      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'olhar', 'abrirPrograma', 'rescisaoDp', 'conferirRescisao', 'substituirContas'].includes(ped.data().tipo))))) return null;
+      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'olhar', 'abrirPrograma', 'rescisaoDp', 'conferirRescisao', 'substituirContas', 'pagamentosReceita'].includes(ped.data().tipo))))) return null;
       let est = await verificar(true);
       // o login do robô no Contábil começou agora (ele abre o Contábil e digita na tela): nenhum pedido, nem o do SCI, roda junto
       // (02/12/2026, a fila dos dois sistemas). Espera o login terminar (até 6 min) e olha de novo; se ainda estiver entrando,
@@ -408,7 +408,8 @@ function iniciarAlterdata(db, log) {
       // está aberto e diz no erro)
       // olhar a tela (02/12/2026) também não depende do Contábil pronto: é justamente para ver o que está na tela
       // abrir um programa pelo WPHD (02/12/2026) também não: o Contábil pode nem estar aberto
-      const doSci = ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'olhar', 'abrirPrograma', 'rescisaoDp'].includes(ped.data().tipo);
+      // os pagamentos da Receita (03/12/2026) são no Chrome do robô: também não dependem do Contábil
+      const doSci = ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'olhar', 'abrirPrograma', 'rescisaoDp', 'pagamentosReceita'].includes(ped.data().tipo);
       // o razão de uma conta usa o Contábil (o de sempre)
       if (!doSci && (doFiscal ? estadoFiscal !== 'ok' : est !== 'ok')) return null;   // fica para a máquina que estiver pronta
       // acabou de abrir: espera assentar e tenta de novo (o pedido continua pendente)

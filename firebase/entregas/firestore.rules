@@ -1845,6 +1845,21 @@ service cloud.firestore {
         && request.resource.data.ate >= request.resource.data.competencia
         && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
         && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+      // os pagamentos da Receita (DAS, DARF) de uma empresa (03/12/2026, o "puxar guia do DAS" que o Vitor ensinou): o Chrome do robô
+      // do PC entra com o certificado da Nilma e lê Meus Pagamentos; só consulta, não grava nada
+      allow create: if (ehAdmin() || doSetor('contabil'))
+        && request.resource.data.status == 'pendentePc'
+        && request.resource.data.tipo == 'pagamentosReceita'
+        && request.resource.data.criadoPorUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'cnpj', 'competencia', 'ate', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && request.resource.data.codigo is int && request.resource.data.codigo > 0
+        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
+        && request.resource.data.cnpj is string && request.resource.data.cnpj.matches('^[0-9./-]{14,18}$')
+        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && request.resource.data.ate is string && request.resource.data.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && request.resource.data.ate >= request.resource.data.competencia
+        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
+        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
       // substituir contas pela Manutenção do Contábil (03/12/2026, a rotina que o Vitor gravou): a troca em massa de uma conta por
       // outra no período; só o admin, só no robô do PC; simular=true preenche, confere e cancela; contrapartidaNome é a trava do nome
       allow create: if ehAdmin()
