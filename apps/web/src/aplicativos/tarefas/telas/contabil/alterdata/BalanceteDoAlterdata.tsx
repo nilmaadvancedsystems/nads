@@ -1,4 +1,4 @@
-// O Balancete e o Razão do Alterdata lidos do backup, na página Alterdata da empresa (02/12/2026; SÓ no modo
+// O Balancete e o Razão do Alterdata lidos do backup, no módulo Alterdata (02/12/2026; SÓ no modo
 // desenvolvedor). O balancete com a hierarquia (sintéticas em negrito, recuadas pelo nível) e as quatro colunas; clicar numa
 // analítica abre o razão dela, com o saldo acumulado. Só as peças do catálogo, no desenho da página do SCI.
 import { Alerta, CampoArquivos, CampoEscolha, Icone, Segmentado, Vazio } from '@nads/ui';

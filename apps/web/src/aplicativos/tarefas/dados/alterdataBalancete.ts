@@ -2,7 +2,7 @@
 // liberar). O "Balancete Dinâmico" do Alterdata é a soma do razão já gravado (wcont.mv<empresa>), sem recalcular nada: foi
 // reproduzido na 292. A tela recebe as duas listas PRONTAS e só desenha; o contrato de exibição é o mesmo da página do SCI.
 // Hoje os dados vêm de um arquivo .json gerado nesta máquina (scripts/alterdata-balancete.mjs, só leitura no Postgres do
-// backup restaurado), aberto na própria tela: nada sobe para banco nenhum. Depois, o robô do servidor grava este mesmo
+// backup restaurado), aberto na própria tela (o módulo Alterdata): nada sobe para banco nenhum. Depois, o robô do servidor grava este mesmo
 // formato por empresa e competência. O razão NÃO traz o texto do histórico nem complemento: pode ter nome de pessoa (LGPD).
 //
 // Sinais (os do Alterdata): débito NEGATIVO, crédito POSITIVO, saldo atual = anterior + débito + crédito (devedor negativo).

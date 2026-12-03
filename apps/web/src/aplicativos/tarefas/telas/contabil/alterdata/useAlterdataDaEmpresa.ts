@@ -53,9 +53,6 @@ export function useAlterdataDaEmpresa() {
 
   return {
     empresa,
-    codigo,
-    /** rodando local, com os dados de exemplo */
-    exemplos: alt.exemplos,
     carregando: !daEmpresa.carregados,
     competencia,
     setCompetencia,

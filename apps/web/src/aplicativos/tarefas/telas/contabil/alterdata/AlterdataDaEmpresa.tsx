@@ -4,13 +4,10 @@
 // peças do catálogo (SeletorMes, BotaoAcao, Alerta na linha, Tabela padrão, selos, Vazio, Esqueleto, Andamento do robô).
 // 05/11/2026 (Vitor: "quero que no nads tenha um feedback do que o robo ta fazendo, onde ele ta clicando com uma barra de
 // progresso"): enquanto o robô trabalha num pedido desta empresa, o Andamento do robô em cima da tabela.
-// 02/12/2026: no modo desenvolvedor, embaixo dos pedidos, o Balancete e o Razão lidos do backup (BalanceteDoAlterdata).
 import { Alerta, BotaoAcao, Esqueleto, Icone, SeletorMes, useCarregando, Vazio } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { tarefas as t } from '@nads/core';
 import { RELATORIOS_DO_ALTERDATA, type PedidoMensalDoAlterdata } from '../../../dados/alterdata';
-import { modoDesenvolvedor } from '../../../../../comum/modoDesenvolvedor';
-import { BalanceteDoAlterdata } from './BalanceteDoAlterdata';
 import { situacaoDo, useAlterdataDaEmpresa, type SituacaoDoPedido, type VmAlterdataDaEmpresa } from './useAlterdataDaEmpresa';
 
 // os selos como os do FGTS: verde pronto, laranja andando, vermelho parado, cinza o resto
@@ -160,10 +157,6 @@ export function AlterdataDaEmpresa() {
           </div>
         )}
       </section>
-      {/* o balancete e o razão lidos do backup (02/12/2026): só no modo desenvolvedor, como o Lançatudo */}
-      {modoDesenvolvedor() && vm.codigo != null && (
-        <BalanceteDoAlterdata key={vm.codigo} codigo={vm.codigo} competencia={vm.competencia} onCompetencia={vm.setCompetencia} exemplos={vm.exemplos} />
-      )}
     </section>
   );
 }

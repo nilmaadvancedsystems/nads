@@ -1,4 +1,4 @@
-// ViewModel do Balancete e Razão da página Alterdata (02/12/2026; só no modo desenvolvedor). Os dados chegam prontos: do
+// ViewModel do Balancete e Razão do módulo Alterdata (02/12/2026; só no modo desenvolvedor). Os dados chegam prontos: do
 // arquivo .json do backup aberto na tela (fica só na memória deste navegador; some ao recarregar) ou, rodando local com
 // dados de exemplo, do balancete inventado.
 import { useRetorno } from '@nads/ui';
