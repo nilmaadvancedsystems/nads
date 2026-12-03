@@ -412,6 +412,11 @@ def selecionar(h):
     if all(lidos) and not (INICIO in lidos[0] and FIM in lidos[1]):
         falhar('o período na tela (' + ' a '.join(lidos) + ') não é o pedido (' + INICIO + ' a ' + FIM + ')')
     time.sleep(1.5)
+    # a lista dos funcionários do período carrega depois da data (03/12/2026: o DP lento, recém-destravado, e o Seleciona Todos
+    # marcou a lista ainda vazia): espera o DP responder antes de marcar
+    if not dp_respondendo(h):
+        falhar('o DP ficou "Não está respondendo" por 4 min depois do período')
+    time.sleep(1)
     # os funcionários do período: as linhas da grade (o nome e a demissão), para o resultado e o log
     its = itens(h)
     linhas = [nome(e) for e in its if tipo(e) in ('DataItem', 'ListItem', 'TreeItem') and nome(e)]
@@ -458,9 +463,20 @@ def avancar_e_visualizar(h):
     # só os avisos do próprio DP (02/12/2026: uma janela de ajuste de hora de outro programa parecia aviso)
     for m in [x for x in topo() if classe(x) in ('TMessageForm', '#32770') and x != h and proc.pid_da_janela(x) == pid_dp]:
         falhar('depois do Avançar, o DP avisou: ' + ' '.join(texto(c) for c in filhos(m) if texto(c))[:300])
-    v = esperar(lambda: filho(h, 'TcxButton', 'Visualizar'), 10)
+    # o Visualizar: até 90 s com o DP lento (03/12/2026: em 10 s não apareceu); um aviso do DP no meio para e diz qual
+    v = None
+    limite = time.time() + 90
+    while time.time() < limite:
+        v = filho(h, 'TcxButton', 'Visualizar')
+        if v:
+            break
+        for m in [x for x in topo() if classe(x) in ('TMessageForm', '#32770') and x != h and proc.pid_da_janela(x) == pid_dp]:
+            falhar('depois do Avançar, o DP avisou: ' + ' '.join(texto(c) for c in filhos(m) if texto(c))[:300])
+        if not dp_respondendo(h):
+            falhar('o DP ficou "Não está respondendo" por 4 min depois do Avançar')
+        time.sleep(1)
     if not v:
-        falhar('não achei o Visualizar (o Avançar não passou: algum funcionário marcado?)')
+        falhar('não achei o Visualizar em 90 s (o Avançar não passou: algum funcionário marcado?)')
     passo('Visualizar')
     clicar_janela(v, 'Visualizar')
     # a pergunta do TRCT ("0" termo de quitação, já vem 0): OK; pode vir uma por funcionário
