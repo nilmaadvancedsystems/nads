@@ -800,6 +800,14 @@ try:
     time.sleep(.6)
     for m in mensagens():
         responder_nao(m)
+    # um menu que ficou aberto (o Ajustes em bloco de uma vez que parou no meio): o Esc fecha
+    for _ in range(3):
+        if not any(win32gui.GetClassName(x) == 'TdxBarSubMenuControl' and win32gui.IsWindowVisible(x) for x in topo_do_fiscal()):
+            break
+        keyboard.send_keys('{ESC}')
+        time.sleep(.4)
+    for m in mensagens():
+        responder_nao(m)
     form = abrir_a_consulta(principal)
     preencher(form)
     if CONTRAPARTIDA:
