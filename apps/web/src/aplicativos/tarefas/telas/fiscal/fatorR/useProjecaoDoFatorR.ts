@@ -125,6 +125,13 @@ export function useProjecaoDoFatorR() {
     daProjecao: (c: string) => c >= ano + '-01',
     ehMesAtual: (c: string) => c === atual,
     mesAno: f.mesAno,
+    /** o PA da virada (01/2027), em que nenhuma folha nova entra: a célula digita a folha do mês anterior (a de 12/2026,
+     *  que só entra no PA 02/2027), o mesmo número da linha de baixo (03/12/2026: "ainda não é clicável") */
+    folhaNaVirada(c: string): { competencia: string; valor: t.fatorR.ValorDoMes | null } {
+      const [a, m] = c.split('-').map(Number);
+      const anterior = m === 1 ? (a - 1) + '-12' : a + '-' + String(m - 1).padStart(2, '0');
+      return { competencia: anterior, valor: meses[anterior]?.folha ?? null };
+    },
     rotuloDaFonte: (v: t.fatorR.ValorDoMes | null) => (v ? f.ROTULO_DA_FONTE[v.fonte] : ''),
     /** o número do mês pode ser digitado? (o do PGDAS-D do robô não: é o declarado à Receita) */
     // todo valor se edita (03/12/2026: "o bug de campos não editáveis na planilha de fator"): o digitado por cima do PGDAS-D
