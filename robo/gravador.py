@@ -575,7 +575,7 @@ class App:
         h = max(px(460), min(px(680), int(sh * 0.68)))
         r.geometry('%dx%d+%d+%d' % (w, h, max(0, sw - w - px(24)), max(0, int(sh * 0.08))))
         r.minsize(px(340), px(400))
-        r.attributes('-topmost', True)
+        # a janela grande não fica por cima (02/12/2026: o robô digitou o período no nome da rotina); só a mini barra, gravando
         r.protocol('WM_DELETE_WINDOW', self.fechar)
         r.after(200, self.ciclo)
         r.after(5000, self.olhar_atualizacao)
@@ -592,7 +592,6 @@ class App:
             self.ponto.configure(fg=FRACO)
             self.r.deiconify()
             self.r.lift()
-            self.r.attributes('-topmost', True)
 
     # --- a mini barra suspensa: some a janela, fica só ela, por cima de tudo, arrastável
     def criar_mini(self):

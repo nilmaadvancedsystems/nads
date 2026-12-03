@@ -391,6 +391,21 @@ def avancar_e_visualizar(h):
         time.sleep(.5)
     if not prev:
         falhar('a visualização do TRCT não abriu')
+    # as outras perguntas do TRCT (uma por funcionário) vêm depois que a visualização abre; sem resposta, ela fica em "Acessando
+    # os dados..." (02/12/2026): responde até ficar 6 s sem pergunta
+    sossego = time.time()
+    limite = time.time() + 180
+    while time.time() < limite and time.time() - sossego < 6:
+        q = janela('TForm', 'TRCT')
+        ok = filho(q, 'TButton', 'OK') if q else None
+        if ok:
+            try:
+                win32gui.SetForegroundWindow(q)
+            except Exception:
+                pass
+            clicar_janela(ok, 'OK (TRCT com termo de quitação)')
+            sossego = time.time()
+        time.sleep(.5)
     time.sleep(2)
     return prev
 
