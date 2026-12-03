@@ -545,7 +545,9 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const ate = p.ate || p.competencia;
     if (!competenciaValida(p.competencia) || !competenciaValida(ate) || ate < p.competencia) return erro('período inválido');
     const [a0, m0] = p.competencia.split('-').map(Number), [a1, m1] = ate.split('-').map(Number);
-    if ((a1 - a0) * 12 + (m1 - m0) + 1 > MAX_MESES_FISCAL) return erro('o período passa de ' + MAX_MESES_FISCAL + ' meses');
+    // o razão de uma conta vai até 10 anos (03/12/2026, o Vitor: as depreciações acumuladas da 237 de 2020 a 2026); o resto, 12 meses
+    const maxMeses = razaoConta ? 120 : MAX_MESES_FISCAL;
+    if ((a1 - a0) * 12 + (m1 - m0) + 1 > maxMeses) return erro('o período passa de ' + maxMeses + ' meses');
     if (!doContabil && fiscalSemLogin) return erro('o login do robô no Alterdata Fiscal não deu (' + fiscalSemLogin + '); entre no Fiscal do servidor e reinicie o robô');
     const total = PASSOS_DO_ROTEIRO.fiscal + 1;
     const passos = [];
