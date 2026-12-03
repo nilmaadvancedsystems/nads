@@ -368,78 +368,151 @@ class GravacaoDeMentira:
 
 # ---------------------------------------------------------------- a janela
 
-COR = {'fundo': '#f6f7f9', 'texto': '#1d2430', 'fraco': '#6b7280', 'verde': '#16a34a', 'vermelho': '#dc2626', 'ambar': '#d97706', 'borda': '#d7dbe2'}
+# a janela com a cara do Windows (02/12/2026, Vitor: "uma interface clean que se adapta pelo display" e "parecendo que um app
+# nativo do windows"): os controles do próprio Windows (ttk no tema vista), a fonte Segoe UI, o tamanho pela tela e pelo zoom
+# do Windows (DPI), e reinicia sozinha quando o robô puxa o código novo (fora da gravação; gravando, espera salvar).
+from tkinter import ttk  # noqa: E402
+
+VERMELHO, AMBAR, VERDE, CINZA = '#c42b1c', '#9d5d00', '#0f7b0f', '#5f5f5f'
+ARQUIVOS_DO_APP = ['gravador.py', 'alterdata_ensinar.py', 'sci_ensinar.py', 'alterdata_tela.py', 'alterdata_processo.py']
+
+
+def versao_dos_arquivos():
+    v = []
+    for n in ARQUIVOS_DO_APP:
+        try:
+            v.append(os.path.getmtime(os.path.join(PASTA_DO_ROTEIRO, n)))
+        except OSError:
+            v.append(0)
+    return v
 
 
 class App:
     def __init__(self):
         self.r = tk.Tk()
-        self.r.title('Gravador de rotinas')
-        self.r.configure(bg=COR['fundo'])
-        self.r.attributes('-topmost', True)
-        self.r.minsize(420, 420)
+        r = self.r
+        r.title('Gravador de rotinas')
         self.g = None
-        f = ('Segoe UI', 10) if os.name == 'nt' else ('Helvetica', 13)
-        fb = (f[0], f[1], 'bold')
-        self.f, self.fb = f, fb
+        self.versao = versao_dos_arquivos()
+        self.reiniciar_depois = False
 
-        topo = tk.Frame(self.r, bg=COR['fundo'])
-        topo.pack(fill='x', padx=12, pady=(12, 6))
-        tk.Label(topo, text='Nome da rotina', bg=COR['fundo'], fg=COR['fraco'], font=f).pack(anchor='w')
-        self.nome = tk.Entry(topo, font=f, relief='solid', bd=1)
-        self.nome.pack(fill='x', pady=(2, 0), ipady=3)
+        # o zoom do Windows: 1.0 em 100%, 2.0 em 200%
+        try:
+            self.s = max(1.0, r.winfo_fpixels('1i') / 96)
+        except Exception:
+            self.s = 1.0
+        px = self.px = lambda n: int(round(n * self.s))
+
+        st = ttk.Style(r)
+        for tema in ('vista', 'winnative', 'aqua', 'clam'):
+            if tema in st.theme_names():
+                st.theme_use(tema)
+                break
+        fam = 'Segoe UI' if os.name == 'nt' else 'Helvetica'
+        base = 9 if os.name == 'nt' else 13
+        self.fonte = (fam, base)
+        st.configure('.', font=self.fonte)
+        st.configure('Titulo.TLabel', font=(fam + (' Semibold' if os.name == 'nt' else ''), base + 5))
+        st.configure('Fraco.TLabel', foreground=CINZA)
+        st.configure('Grande.TButton', font=(fam + (' Semibold' if os.name == 'nt' else ''), base + 1), padding=(px(12), px(6)))
+        st.configure('Treeview', rowheight=px(22))
+        try:
+            bg = st.lookup('TFrame', 'background') or r.cget('bg')
+        except Exception:
+            bg = r.cget('bg')
+        r.configure(bg=bg)
+
+        m = ttk.Frame(r, padding=(px(16), px(14), px(16), px(12)))
+        m.pack(fill='both', expand=True)
+        m.columnconfigure(0, weight=1)
+
+        topo = ttk.Frame(m)
+        topo.grid(row=0, column=0, sticky='ew')
+        ttk.Label(topo, text='Gravador de rotinas', style='Titulo.TLabel').pack(side='left')
+        self.ponto = tk.Label(topo, text='●', fg='#a0a0a0', bg=bg, font=(fam, base + 3))
+        self.ponto.pack(side='right')
+
+        ttk.Label(m, text='Nome da rotina').grid(row=1, column=0, sticky='w', pady=(px(12), px(3)))
+        self.nome = ttk.Entry(m)
+        self.nome.grid(row=2, column=0, sticky='ew', ipady=px(2))
+        self.nome.bind('<Return>', lambda e: self.alternar())
         self.nome.focus_set()
 
-        bot = tk.Frame(self.r, bg=COR['fundo'])
-        bot.pack(fill='x', padx=12, pady=6)
-        self.b_gravar = tk.Button(bot, text='●  Gravar', font=fb, fg='white', bg=COR['vermelho'], activebackground=COR['vermelho'],
-                                  activeforeground='white', relief='flat', padx=12, pady=4, command=self.gravar)
-        self.b_gravar.pack(side='left')
-        self.b_pausar = tk.Button(bot, text='❚❚  Pausar', font=f, relief='flat', padx=10, pady=4, state='disabled', command=self.pausar)
-        self.b_pausar.pack(side='left', padx=(6, 0))
-        self.b_parar = tk.Button(bot, text='■  Parar e salvar', font=fb, relief='flat', padx=10, pady=4, state='disabled', command=self.parar)
-        self.b_parar.pack(side='left', padx=(6, 0))
-        self.b_descartar = tk.Button(bot, text='Descartar', font=f, relief='flat', fg=COR['fraco'], padx=8, pady=4, state='disabled',
-                                     command=self.descartar)
-        self.b_descartar.pack(side='right')
+        acoes = ttk.Frame(m)
+        acoes.grid(row=3, column=0, sticky='ew', pady=(px(10), 0))
+        acoes.columnconfigure(0, weight=1)
+        self.b_principal = ttk.Button(acoes, text='Gravar', style='Grande.TButton', command=self.alternar)
+        self.b_principal.grid(row=0, column=0, sticky='ew')
+        self.b_pausar = ttk.Button(acoes, text='Pausar', command=self.pausar)
+        self.b_descartar = ttk.Button(acoes, text='Descartar', command=self.descartar)
 
-        self.estado = tk.Label(self.r, text='Pronto para gravar. O F12 também para e salva.', bg=COR['fundo'], fg=COR['fraco'], font=f,
-                               anchor='w', justify='left')
-        self.estado.pack(fill='x', padx=12)
+        self.estado = ttk.Label(m, text='Faça a rotina no Alterdata, no SCI ou no Excel. F12 para e salva.', style='Fraco.TLabel')
+        self.estado.grid(row=4, column=0, sticky='ew', pady=(px(8), 0))
 
-        nota = tk.Frame(self.r, bg=COR['fundo'])
-        nota.pack(fill='x', padx=12, pady=(8, 4))
-        self.nota = tk.Entry(nota, font=f, relief='solid', bd=1)
-        self.nota.pack(side='left', fill='x', expand=True, ipady=3)
+        ttk.Separator(m).grid(row=5, column=0, sticky='ew', pady=px(10))
+
+        nota = ttk.Frame(m)
+        nota.grid(row=6, column=0, sticky='ew')
+        nota.columnconfigure(0, weight=1)
+        self.nota = ttk.Entry(nota)
+        self.nota.grid(row=0, column=0, sticky='ew', ipady=px(2))
         self.nota.bind('<Return>', lambda e: self.anotar())
-        self.b_nota = tk.Button(nota, text='✎  Nota', font=f, relief='flat', padx=8, state='disabled', command=self.anotar)
-        self.b_nota.pack(side='left', padx=(6, 0))
-        tk.Label(self.r, text='A nota explica o passo ("aqui seleciono só as sem contrapartida") e entra na ordem da gravação.',
-                 bg=COR['fundo'], fg=COR['fraco'], font=(f[0], f[1] - 1), anchor='w', justify='left', wraplength=520).pack(fill='x', padx=12)
+        self.b_nota = ttk.Button(nota, text='Pôr nota', command=self.anotar, state='disabled')
+        self.b_nota.grid(row=0, column=1, padx=(px(6), 0))
+        ttk.Label(m, text='A nota explica o passo e entra na ordem da gravação.', style='Fraco.TLabel').grid(row=7, column=0, sticky='w', pady=(px(3), px(8)))
 
-        lista = tk.Frame(self.r, bg=COR['borda'], bd=0)
-        lista.pack(fill='both', expand=True, padx=12, pady=8)
-        self.passos = tk.Listbox(lista, font=f, relief='flat', bd=0, highlightthickness=0, activestyle='none')
-        sb = tk.Scrollbar(lista, command=self.passos.yview)
+        lista = ttk.Frame(m)
+        lista.grid(row=8, column=0, sticky='nsew')
+        m.rowconfigure(8, weight=1)
+        lista.columnconfigure(0, weight=1)
+        lista.rowconfigure(0, weight=1)
+        self.passos = ttk.Treeview(lista, columns=('passo',), show='headings', selectmode='none')
+        self.passos.heading('passo', text='Passos gravados')
+        self.passos.column('passo', stretch=True)
+        sb = ttk.Scrollbar(lista, orient='vertical', command=self.passos.yview)
         self.passos.configure(yscrollcommand=sb.set)
-        sb.pack(side='right', fill='y')
-        self.passos.pack(side='left', fill='both', expand=True, padx=1, pady=1)
+        self.passos.grid(row=0, column=0, sticky='nsew')
+        sb.grid(row=0, column=1, sticky='ns')
 
-        pe = tk.Frame(self.r, bg=COR['fundo'])
-        pe.pack(fill='x', padx=12, pady=(0, 10))
-        tk.Label(pe, text='Grava o Alterdata, o SCI e o Excel. Não grava login nem senha.', bg=COR['fundo'], fg=COR['fraco'],
-                 font=(f[0], f[1] - 1)).pack(side='left')
-        tk.Button(pe, text='Abrir a pasta', font=(f[0], f[1] - 1), relief='flat', fg=COR['fraco'], command=self.abrir_pasta).pack(side='right')
+        pe = ttk.Frame(m)
+        pe.grid(row=9, column=0, sticky='ew', pady=(px(10), 0))
+        ttk.Label(pe, text='Não grava login nem senha.', style='Fraco.TLabel').pack(side='left')
+        ttk.Button(pe, text='Abrir a pasta', command=self.abrir_pasta).pack(side='right')
 
-        self.r.protocol('WM_DELETE_WINDOW', self.fechar)
-        self.r.geometry('560x560')
-        self.r.after(150, self.ciclo)
+        # o tamanho pela tela: um terço da largura, dois terços da altura, no canto direito
+        sw, sh = r.winfo_screenwidth(), r.winfo_screenheight()
+        w = max(px(380), min(px(520), int(sw * 0.3)))
+        h = max(px(460), min(px(680), int(sh * 0.68)))
+        r.geometry('%dx%d+%d+%d' % (w, h, max(0, sw - w - px(24)), max(0, int(sh * 0.08))))
+        r.minsize(px(340), px(400))
+        r.attributes('-topmost', True)
+        r.protocol('WM_DELETE_WINDOW', self.fechar)
+        r.after(200, self.ciclo)
+        r.after(5000, self.olhar_atualizacao)
 
-    def botoes(self, gravando):
-        self.b_gravar.configure(state='disabled' if gravando else 'normal')
-        for b in (self.b_pausar, self.b_parar, self.b_descartar, self.b_nota):
-            b.configure(state='normal' if gravando else 'disabled')
-        self.nome.configure(state='disabled' if gravando else 'normal')
+    # --- os botões
+    def mostrar_gravando(self, gravando):
+        if gravando:
+            self.b_principal.configure(text='Parar e salvar')
+            self.b_pausar.configure(text='Pausar')
+            self.b_pausar.grid(row=0, column=1, padx=(self.px(6), 0), sticky='ns')
+            self.b_descartar.grid(row=0, column=2, padx=(self.px(6), 0), sticky='ns')
+            self.nome.state(['disabled'])
+            self.b_nota.state(['!disabled'])
+            self.nota.focus_set()
+        else:
+            self.b_principal.configure(text='Gravar')
+            self.b_pausar.grid_remove()
+            self.b_descartar.grid_remove()
+            self.nome.state(['!disabled'])
+            self.b_nota.state(['disabled'])
+            self.ponto.configure(fg='#a0a0a0')
+
+    def alternar(self):
+        if self.g:
+            self.parar()
+        else:
+            self.gravar()
 
     def gravar(self):
         nome = self.nome.get().strip()
@@ -447,17 +520,15 @@ class App:
             messagebox.showinfo('Gravador de rotinas', 'Dê um nome para a rotina (ex.: Depreciação 363).', parent=self.r)
             self.nome.focus_set()
             return
-        self.passos.delete(0, 'end')
+        self.passos.delete(*self.passos.get_children())
         self.g = (GravacaoDeMentira if DEMO else Gravacao)(nome)
         self.g.comecar()
-        self.botoes(True)
-        self.b_pausar.configure(text='❚❚  Pausar')
+        self.mostrar_gravando(True)
 
     def pausar(self):
-        if not self.g:
-            return
-        self.g.pausada = not self.g.pausada
-        self.b_pausar.configure(text='▶  Continuar' if self.g.pausada else '❚❚  Pausar')
+        if self.g:
+            self.g.pausada = not self.g.pausada
+            self.b_pausar.configure(text='Continuar' if self.g.pausada else 'Pausar')
 
     def anotar(self):
         t = self.nota.get().strip()
@@ -469,7 +540,7 @@ class App:
         g, self.g = self.g, None
         if not g:
             return
-        self.estado.configure(text='Salvando...', fg=COR['fraco'])
+        self.estado.configure(text='Salvando...', foreground=CINZA)
         self.r.update_idletasks()
         try:
             txt = g.terminar(salvar)
@@ -477,14 +548,16 @@ class App:
             txt = ''
             messagebox.showerror('Gravador de rotinas', 'Não salvou: ' + type(e).__name__ + ': ' + str(e)[:200], parent=self.r)
         self.esvaziar(g)
-        self.botoes(False)
+        self.mostrar_gravando(False)
         if g.erro:
-            self.estado.configure(text=g.erro, fg=COR['vermelho'])
+            self.estado.configure(text=g.erro, foreground=VERMELHO)
         elif salvar and txt:
-            self.estado.configure(text='Salvo: ' + str(g.cliques) + ' cliques em ' + os.path.basename(txt)
-                                  + '. Sobe sozinho para o nads em até 1 minuto.', fg=COR['verde'])
+            self.estado.configure(text='Salvo: ' + str(g.cliques) + ' cliques. Vai sozinho para o nads e para o Drive.', foreground=VERDE)
+            self.ponto.configure(fg=VERDE)
         else:
-            self.estado.configure(text='Descartado. Nada foi salvo.', fg=COR['fraco'])
+            self.estado.configure(text='Descartado. Nada foi salvo.', foreground=CINZA)
+        if self.reiniciar_depois:
+            self.r.after(1500, self.reiniciar)
 
     def descartar(self):
         if self.g and messagebox.askyesno('Gravador de rotinas', 'Jogar fora esta gravação?', parent=self.r):
@@ -495,13 +568,15 @@ class App:
                 shutil.rmtree(pasta_fotos, ignore_errors=True)
 
     def esvaziar(self, g):
+        ultimo = None
         while True:
             try:
                 t = g.novidades.get_nowait()
             except queue.Empty:
-                return
-            self.passos.insert('end', t)
-            self.passos.see('end')
+                break
+            ultimo = self.passos.insert('', 'end', values=(t.strip() if not t.startswith('      ') else '      ' + t.strip(),))
+        if ultimo:
+            self.passos.see(ultimo)
 
     def ciclo(self):
         g = self.g
@@ -511,10 +586,38 @@ class App:
                 self.parar()
             else:
                 s = int(time.time() - g.inicio)
-                self.estado.configure(text=('⏸ Pausado' if g.pausada else '● Gravando') + '  ·  ' + '%d:%02d' % (s // 60, s % 60)
-                                      + '  ·  ' + str(g.cliques) + ' cliques  ·  F12 para e salva',
-                                      fg=COR['ambar'] if g.pausada else COR['vermelho'])
+                cor = AMBAR if g.pausada else VERMELHO
+                self.estado.configure(text=('Pausado' if g.pausada else 'Gravando') + '  ·  %d:%02d  ·  %d cliques  ·  F12 para e salva'
+                                      % (s // 60, s % 60, g.cliques), foreground=cor)
+                # o ponto pisca enquanto grava
+                self.ponto.configure(fg=cor if (g.pausada or s % 2 == 0) else '#e8a29a')
         self.r.after(200, self.ciclo)
+
+    # --- a atualização: o robô puxou o código novo, a janela reabre com ele
+    def olhar_atualizacao(self):
+        if versao_dos_arquivos() != self.versao:
+            if self.g:
+                if not self.reiniciar_depois:
+                    self.reiniciar_depois = True
+                    self.estado.configure(text='Chegou uma versão nova: reabro depois de salvar.', foreground=AMBAR)
+            else:
+                self.reiniciar()
+                return
+        self.r.after(5000, self.olhar_atualizacao)
+
+    def reiniciar(self):
+        if self.g:
+            return
+        import subprocess
+        try:
+            time.sleep(1)   # o git pode estar no meio: espera o último arquivo
+            subprocess.Popen([sys.executable, '-I', os.path.abspath(__file__)], cwd=PASTA_DO_ROTEIRO,
+                             creationflags=getattr(subprocess, 'DETACHED_PROCESS', 0))
+        except Exception:
+            self.versao = versao_dos_arquivos()
+            self.r.after(5000, self.olhar_atualizacao)
+            return
+        self.r.destroy()
 
     def abrir_pasta(self):
         os.makedirs(PASTA, exist_ok=True)
