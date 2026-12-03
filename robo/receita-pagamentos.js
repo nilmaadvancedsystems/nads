@@ -1,0 +1,236 @@
+'use strict';
+// Os pagamentos da Receita Federal (DAS, DARF) pelo robô do PC, sem o Claude (03/12/2026, o Vitor: "o robô do DAS sem depender
+// do Claude ... pega o que você aprendeu, ensina para esse robô"). O caminho que ele ensinou (a gravação "PUXAR GUIA DO DAS"):
+// servicos.receitafederal.gov.br › Entrar com GovBR › Seu certificado digital (o certificado da NILMA CONTABILIDADE, que o Chrome
+// do PC escolhe sozinho) › o CNPJ da empresa e o perfil Procurador › Representar › Meus Pagamentos, com o período de ARRECADAÇÃO
+// um mês depois da competência (o Simples é pago no mês seguinte).
+//
+// A lista vem do mesmo pedido de dados que a página faz (api/v1/documento-arrecadacao), feito de dentro da página logada: a data
+// de arrecadação, o código (3333 Simples, 1410 DCTF-Web...), o período de apuração, o valor, o número do documento e o banco.
+// Um Chrome só do robô (o perfil NADS_LOCAL\robo\receita-chrome, com a porta de controle), como o do FGTS. Nunca digita senha nem
+// resolve "não sou um robô": com o desafio na tela, para e diz.
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const { spawn } = require('child_process');
+const { ROBO } = require('./pastas-locais');
+
+const CHROME = process.env.RECEITA_CHROME || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const PERFIL = path.join(ROBO, 'receita-chrome');
+const PORTA = Number(process.env.RECEITA_PORTA || 9336);
+const SERVICO = 'https://servicos.receitafederal.gov.br/servico/pagamentos';
+const LOGIN = 'https://servicos.receitafederal.gov.br/login/?redirectUrl=' + SERVICO;
+const ESCRITORIO = process.env.RECEITA_ESCRITORIO || '27.872.981/0001-13';   // a Nilma Contabilidade, o procurador
+const dormir = ms => new Promise(r => setTimeout(r, ms));
+const digitos = s => String(s || '').replace(/\D/g, '');
+const cnpjFormatado = c => { const d = digitos(c).padStart(14, '0'); return d.slice(0, 2) + '.' + d.slice(2, 5) + '.' + d.slice(5, 8) + '/' + d.slice(8, 12) + '-' + d.slice(12); };
+
+function chromeNoAr() {
+  return new Promise(resolve => {
+    const req = http.get({ host: '127.0.0.1', port: PORTA, path: '/json/version', timeout: 2000 }, r => { r.resume(); resolve(r.statusCode === 200); });
+    req.on('error', () => resolve(false));
+    req.on('timeout', () => { req.destroy(); resolve(false); });
+  });
+}
+
+// o perfil do Chrome do Vitor (03/12/2026: o Chrome do robô começando do zero levava o "não sou um robô" do gov.br; com a cópia
+// do perfil de sempre, os cookies vêm juntos e o gov.br reconhece o navegador, como no robô do FGTS). O Chrome não deixa ligar a
+// porta de controle no perfil de sempre: o robô abre uma cópia, refeita a cada vez que o Chrome do robô abre. Sem os caches.
+const PERFIS = process.env.RECEITA_PERFIL_ORIGEM || path.join(process.env.LOCALAPPDATA || '', 'Google', 'Chrome', 'User Data');
+function perfilDoVitor() {
+  if (process.env.RECEITA_PERFIL_NOME) return process.env.RECEITA_PERFIL_NOME;
+  try {
+    const cache = JSON.parse(fs.readFileSync(path.join(PERFIS, 'Local State'), 'utf8')).profile.info_cache || {};
+    const achou = Object.entries(cache).find(([, v]) => /vitor\s*dias/i.test(String(v.name || '') + ' ' + String(v.gaia_name || '')));
+    if (achou) return achou[0];
+  } catch (_) { /* sem o Local State: o Default */ }
+  return 'Default';
+}
+function copiarPerfil(log) {
+  const nome = perfilDoVitor();
+  if (!fs.existsSync(path.join(PERFIS, nome))) { log('Receita: sem o perfil ' + nome + ' do Chrome; abrindo o perfil do robô'); return; }
+  try { fs.copyFileSync(path.join(PERFIS, 'Local State'), path.join(PERFIL, 'Local State')); } catch (err) { log('Receita: não copiei o Local State:', err.message); }
+  const r = require('child_process').spawnSync('robocopy', [path.join(PERFIS, nome), path.join(PERFIL, 'Default'), '/MIR', '/R:1', '/W:1', '/NFL', '/NDL', '/NJH', '/NJS', '/NP',
+    '/XD', 'Cache', 'Code Cache', 'GPUCache', 'DawnCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'CacheStorage', 'ScriptCache', 'Service Worker', 'File System', 'IndexedDB', 'blob_storage', 'Extensions'], { windowsHide: true, encoding: 'utf8' });
+  log('Receita: perfil ' + nome + ' do Chrome copiado' + (r.status >= 8 ? ' (com arquivos presos)' : ''));
+}
+
+/** Liga no Chrome do robô (abre se estiver fechado). Devolve { browser, page }. */
+async function ligarNoChrome(log = () => {}) {
+  if (!fs.existsSync(CHROME)) throw new Error('falta o Chrome em ' + CHROME);
+  fs.mkdirSync(PERFIL, { recursive: true });
+  if (!(await chromeNoAr())) {
+    copiarPerfil(log);
+    log('Receita: abrindo o Chrome do robô');
+    spawn(CHROME, ['--remote-debugging-port=' + PORTA, '--user-data-dir=' + PERFIL, '--no-first-run', '--no-default-browser-check', '--lang=pt-BR', LOGIN],
+      { detached: true, stdio: 'ignore', windowsHide: false }).unref();
+    for (let i = 0; i < 30 && !(await chromeNoAr()); i++) await dormir(1000);
+    if (!(await chromeNoAr())) throw new Error('o Chrome do robô não abriu a porta de controle');
+  }
+  const puppeteer = require('puppeteer-core');
+  const browser = await puppeteer.connect({ browserURL: 'http://127.0.0.1:' + PORTA, defaultViewport: null });
+  const abas = await browser.pages();
+  const page = abas.find(p => /receitafederal|acesso\.gov\.br/.test(p.url())) || abas[0] || await browser.newPage();
+  return { browser, page };
+}
+
+const texto = page => page.evaluate(() => (document.body ? document.body.innerText : '')).catch(() => '');
+
+async function clicarTexto(page, re) {
+  return page.evaluate(fonte => {
+    const re = new RegExp(fonte, 'i');
+    const el = [...document.querySelectorAll('button, a, [role=button], input[type=submit]')]
+      .find(e => e.offsetParent !== null && re.test((e.innerText || e.value || e.getAttribute('aria-label') || '').trim()));
+    if (!el) return false;
+    el.click();
+    return true;
+  }, re.source).catch(() => false);
+}
+
+/** O desafio "não sou um robô" na tela (o gov.br carrega um invisível sempre; só conta o que aparece de verdade). */
+const temCaptcha = page => page.evaluate(() => [...document.querySelectorAll('iframe[src*="hcaptcha"], iframe[src*="recaptcha"]')]
+  .some(f => { const r = f.getBoundingClientRect(); const s = getComputedStyle(f); return r.width > 250 && r.height > 60 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity || 1) > 0.1; })).catch(() => false);
+
+/** Logado no serviço: a página de pagamentos mostra no alto um CNPJ (o do escritório ou o representado) e não o "Entrar com
+ * gov.br" (03/12/2026: o pedido de sessão responde OK mesmo sem login). */
+async function logado(page) {
+  if (!/servicos\.receitafederal\.gov\.br\/servico\/pagamentos/.test(page.url())) return false;
+  return page.evaluate(() => {
+    const entrar = [...document.querySelectorAll('button, a')].some(e => e.offsetParent !== null && /Entrar com gov\.?br/i.test(e.innerText || ''));
+    const conta = [...document.querySelectorAll('button')].some(e => e.offsetParent !== null && /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/.test(e.innerText || ''));
+    return conta && !entrar;
+  }).catch(() => false);
+}
+
+/** Entra com o certificado (o Chrome escolhe o da Nilma). Devolve '' (logado), 'captcha' ou 'login'. */
+async function garantirLogin(page, passo) {
+  await page.goto(LOGIN, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
+  for (let i = 0; i < 8 && !(await logado(page)); i++) {
+    if (/receitafederal\.gov\.br\/login/.test(page.url()) && /Entrar com gov/i.test(await texto(page))) break;
+    await dormir(1000);
+  }
+  if (await logado(page)) return '';
+  passo('entrando no gov.br com o certificado da Nilma');
+  const ate = Date.now() + 90000;
+  let clicouGov = false, clicouCert = false;
+  while (Date.now() < ate) {
+    if (await temCaptcha(page)) return 'captcha';
+    if (await logado(page)) return '';
+    const url = page.url();
+    if (/acesso\.gov\.br/.test(url) && !clicouCert) clicouCert = await clicarTexto(page, /^Seu certificado digital$/);
+    else if (/receitafederal\.gov\.br/.test(url) && !clicouGov) clicouGov = await clicarTexto(page, /Entrar com gov\.?br/);
+    await dormir(2000);
+  }
+  return (await temCaptcha(page)) ? 'captcha' : 'login';
+}
+
+/** Já representa a empresa (o alto da página mostra o CNPJ dela e "Procurador")? */
+async function representando(page, cnpj) {
+  const t = await texto(page);
+  return t.includes(cnpjFormatado(cnpj)) && /Procurador/i.test(t);
+}
+
+/** O CNPJ da empresa, o perfil Procurador e Representar (o caminho da gravação). */
+async function representar(page, cnpj, passo) {
+  if (await representando(page, cnpj)) { passo('já representando ' + cnpjFormatado(cnpj)); return; }
+  passo('representando ' + cnpjFormatado(cnpj) + ' como procurador');
+  // o botão da conta, no alto (mostra o CNPJ do escritório ou da empresa representada)
+  const abriu = await page.evaluate(esc => {
+    const b = [...document.querySelectorAll('button')].find(e => e.offsetParent !== null && /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/.test(e.innerText || '') && (e.innerText.includes(esc) || /Procurador/i.test(e.innerText)));
+    if (!b) return false;
+    b.click();
+    return true;
+  }, ESCRITORIO).catch(() => false);
+  if (!abriu) throw new Error('não achei o botão da conta no alto da página');
+  await dormir(1500);
+  const campo = await page.waitForSelector('input[placeholder*="CPF ou CNPJ"]', { visible: true, timeout: 10000 }).catch(() => null);
+  if (!campo) throw new Error('não achei o campo do CNPJ para representar');
+  await campo.click({ clickCount: 3 });
+  await campo.type(digitos(cnpj), { delay: 40 });
+  const perfil = await page.waitForSelector('input[placeholder*="perfil de representa"]', { visible: true, timeout: 5000 }).catch(() => null);
+  if (!perfil) throw new Error('não achei o campo do perfil');
+  await perfil.click();
+  await dormir(800);
+  const escolheu = await page.evaluate(() => {
+    const op = [...document.querySelectorAll('li, [role=option], .br-item, div')].find(e => e.offsetParent !== null && e.children.length < 3 && (e.innerText || '').trim() === 'Procurador');
+    if (!op) return false;
+    op.click();
+    return true;
+  }).catch(() => false);
+  if (!escolheu) throw new Error('não achei o perfil Procurador na lista');
+  await dormir(800);
+  // o Representar do formulário (o primeiro habilitado depois do campo do perfil; os de baixo são das representações recentes)
+  const clicou = await page.evaluate(() => {
+    const p = document.querySelector('input[placeholder*="perfil de representa"]');
+    const todos = [...document.querySelectorAll('button')].filter(b => b.offsetParent !== null && !b.disabled && /^Representar$/i.test((b.innerText || '').trim()));
+    const depois = todos.find(b => p && (p.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING));
+    if (!depois) return false;
+    depois.click();
+    return true;
+  }).catch(() => false);
+  if (!clicou) throw new Error('não achei o botão Representar');
+  for (let i = 0; i < 15 && !(await representando(page, cnpj)); i++) {
+    if (await temCaptcha(page)) throw new Error('apareceu a verificação "não sou um robô" ao representar: o robô não resolve');
+    await dormir(1000);
+  }
+  if (!(await representando(page, cnpj))) throw new Error('a representação de ' + cnpjFormatado(cnpj) + ' não entrou');
+  // fecha o painel da conta
+  await page.keyboard.press('Escape').catch(() => {});
+}
+
+/** Os pagamentos do período de arrecadação (aaaa-mm-dd), todas as páginas, pelo pedido de dados da própria página. */
+async function lerPagamentos(page, ini, fim) {
+  await page.goto(SERVICO + '/#/consulta', { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
+  await dormir(2000);
+  return page.evaluate(async (ini, fim) => {
+    const todos = [];
+    for (let p = 0; p < 50; p++) {
+      const u = '/servico/pagamentos/api/v1/documento-arrecadacao?tn=K9&intervaloDataArrecadacao.dataInicial=' + ini + '&intervaloDataArrecadacao.dataFinal=' + fim
+        + '&page=' + p + '&size=100&sort=pgtoDtArrecadacao%2Cdesc&sort=pgtoNr%2Casc';
+      const r = await fetch(u, { credentials: 'include', headers: { accept: 'application/json' } });
+      if (!r.ok) throw new Error('a Receita respondeu ' + r.status + ' à lista de pagamentos');
+      const j = await r.json();
+      todos.push(...(j.content || []));
+      if (j.last !== false || !(j.content || []).length) break;
+    }
+    return todos;
+  }, ini, fim);
+}
+
+/**
+ * Os pagamentos de uma empresa. cnpj; ini e fim do período de ARRECADAÇÃO (aaaa-mm-dd). Devolve { ok, pagamentos } ou
+ * { ok: false, erro }. Cada pagamento: dataArrecadacao, codigo, descricao, periodoApuracao, valorTotal (principal, multa,
+ * juros), numeroDocumento, tipo (DAS/DARF), banco.
+ */
+async function puxarPagamentos({ cnpj, ini, fim }, passo = () => {}, log = () => {}) {
+  if (digitos(cnpj).length !== 14) return { ok: false, erro: 'CNPJ inválido: ' + cnpj };
+  let page, browser;
+  try { ({ page, browser } = await ligarNoChrome(log)); } catch (err) { return { ok: false, erro: 'o Chrome do robô não abriu: ' + err.message }; }
+  try {
+    const l = await garantirLogin(page, passo);
+    if (l === 'captcha') {
+      // fecha o Chrome do robô: na próxima vez ele abre de novo com a cópia do perfil (os cookies novos)
+      try { await browser.close(); } catch (_) { /* segue */ }
+      return { ok: false, erro: 'o gov.br pediu a verificação "não sou um robô" (o robô não resolve). Fechei o Chrome do robô: peça de novo, ele abre com a cópia do seu perfil do Chrome' };
+    }
+    if (l === 'login') return { ok: false, erro: 'não consegui entrar no gov.br com o certificado (o Chrome não escolheu o certificado da Nilma?)' };
+    await representar(page, cnpj, passo);
+    passo('pagamentos com arrecadação de ' + ini.split('-').reverse().join('/') + ' a ' + fim.split('-').reverse().join('/'));
+    const brutos = await lerPagamentos(page, ini, fim);
+    // a trava: todos os pagamentos têm de ser da empresa pedida
+    const outro = brutos.find(b => digitos(b.contribuinteNi) !== digitos(cnpj));
+    if (outro) return { ok: false, erro: 'a lista veio com pagamento de outro contribuinte (' + outro.contribuinteNi + '): a representação não é a da empresa' };
+    const pagamentos = brutos.map(b => ({
+      dataArrecadacao: b.dataArrecadacao, dataVencimento: b.dataVencimento || '', periodoApuracao: b.periodoApuracao || '',
+      codigo: String((b.receitaPrincipal || {}).codigo || ''), descricao: String((b.receitaPrincipal || {}).descricao || ''),
+      tipo: b.tipoDocumento || '', numeroDocumento: String(b.numeroDocumento || ''), banco: String(b.nomeBanco || ''),
+      valorPrincipal: Number(b.valorPrincipal || 0), valorMulta: Number(b.valorMulta || 0), valorJuros: Number(b.valorJuros || 0), valorTotal: Number(b.valorTotal || 0),
+    }));
+    passo(pagamentos.length + ' pagamento(s)');
+    return { ok: true, pagamentos };
+  } catch (err) {
+    return { ok: false, erro: String(err.message || err).slice(0, 300) };
+  }
+}
+
+module.exports = { puxarPagamentos, ligarNoChrome, garantirLogin, representar, lerPagamentos, cnpjFormatado, PORTA, PERFIL };
