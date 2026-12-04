@@ -1445,6 +1445,9 @@ def conciliar(h):
     fim(ok=True, consultado=True, conciliado=True)
 
 
+ULTIMA_LINHA = {'n': 0}   # a linha da grade em que o abrir_linha_que_bate achou o lançamento (o excluir seleciona ela)
+
+
 def abrir_linha_que_bate(h, bate, oque, maximo=12):
     """Duplo clique linha a linha (a grade não se lê): a tela do lançamento que bate com o pedido fica aberta; as outras fecham sem
     gravar. Acabaram as linhas (o duplo clique não abre nada) ou passou do máximo: None."""
@@ -1481,6 +1484,7 @@ def abrir_linha_que_bate(h, bate, oque, maximo=12):
         time.sleep(1.2)
         if win32gui.GetClassName(f).startswith('TfrmEdicaoLanc') and bate(f):
             passo(oque + ': linha ' + str(n))
+            ULTIMA_LINHA['n'] = n
             return f
         try:
             diag('linha ' + str(n) + ': ' + win32gui.GetClassName(f) + ' ' + json.dumps(_lido(f), ensure_ascii=False) + ' (não é o pedido)')
@@ -1712,6 +1716,80 @@ def editar_debito(h):
     atualizar_consulta(h)
     passo('gravado: D ' + deb_novo + ' ' + nome_deb + ' / C ' + CONTA + ' ' + vl)
     fim(ok=True, consultado=True, alterado=True, nomeConta=nome_deb)
+
+
+def excluir_lancamento(h):
+    """Exclui um lançamento da consulta (04/12/2026, o Vitor: os pagamentos de energia da 237 lançados pelo Caixa em dobro com os da
+    CEF, "pode excluir"). Só o que bate na data, no valor, no débito e no crédito pedidos: abre (duplo clique) para conferir, fecha
+    sem gravar, seleciona a mesma linha, Excluir na barra da consulta, e a Confirmação. Com simular, responde Não e para com a foto
+    da pergunta. Depois confere que o lançamento sumiu da consulta."""
+    vl, deb, cred, data_pedida = sem_milhar(LANC.get('valor', '')), LANC.get('debito', ''), LANC.get('credito', ''), LANC.get('data', '')
+    simular = LANC.get('simular') is True
+
+    def bate(fx):
+        v = _lido(fx)
+        return (v['valor'], v['debito'], v['credito']) == (vl, deb, cred) and (not data_pedida or v['data'] == data_pedida)
+    rotulo = 'o lançamento de ' + vl + ' (D ' + deb + ' / C ' + cred + (', ' + data_pedida if data_pedida else '') + ')'
+    f = abrir_linha_que_bate(h, bate, rotulo)
+    if not f:
+        falhar('não achei na consulta ' + rotulo)
+    n = ULTIMA_LINHA['n']
+    fechar_sem_gravar(f)
+    time.sleep(.8)
+    x, y = linha_da_grade(h, n)
+    clique('linha ' + str(n) + ' da grade (selecionar)')
+    mouse.click(coords=(x, y))
+    time.sleep(.6)
+    b = next((e for e in itens(h) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'excluir'), None)
+    if not b:
+        falhar('não achei o Excluir na barra da consulta')
+    passo(('simulando: ' if simular else '') + 'excluir ' + rotulo)
+    antes = set(topo_do_fiscal())
+    clicar(b, 'Excluir')
+    perguntas = 0
+    limite = time.time() + 12
+    while time.time() < limite:
+        time.sleep(.5)
+        ms = mensagens()
+        if not ms:
+            if perguntas:
+                break
+            continue
+        m = ms[0]
+        titulo_m = win32gui.GetWindowText(m) or ''
+        texto = texto_da_mensagem(m)
+        ft = ''
+        try:
+            import alterdata_tela
+            pasta_tela = os.environ.get('ALTERDATA_TELA', '')
+            if pasta_tela:
+                ft = alterdata_tela.foto(pasta_tela, 'excluir')[0]
+        except Exception:
+            pass
+        diag('ao excluir, o Contábil perguntou ("' + titulo_m + '"): ' + texto)
+        sim = botao_win32(m, 'Sim')
+        if simular or not sim or perguntas >= 2:
+            responder_nao(m)
+            time.sleep(.6)
+            for m2 in mensagens():
+                responder_nao(m2)
+            motivo = 'simulei e respondi Não' if simular else ('a pergunta não tem Sim' if not sim else 'mais de duas perguntas')
+            falhar(motivo + ': "' + titulo_m + '" ' + texto[:150] + (' (foto ' + ft + ')' if ft else ''))
+        perguntas += 1
+        win32gui.PostMessage(sim, win32con.BM_CLICK, 0, 0)
+        limite = time.time() + 8
+    if not perguntas:
+        nova = janela_nova(antes, 2)
+        falhar('o Excluir não perguntou nada' + (' (abriu ' + descrever(nova) + ')' if nova else ''))
+    atualizar_consulta(h)
+    time.sleep(1)
+    # confere que sumiu: o mesmo lançamento não pode abrir de novo
+    ainda = abrir_linha_que_bate(h, bate, rotulo + ' (conferindo)')
+    if ainda:
+        fechar_sem_gravar(ainda)
+        falhar('respondi Sim, mas ' + rotulo + ' continua na consulta')
+    passo('excluído: ' + rotulo)
+    fim(ok=True, consultado=True, alterado=True, excluido=True)
 
 
 def editar_lancamento(h):
@@ -1997,6 +2075,8 @@ try:
         conciliar(form)
     if LANC.get('acao') == 'editarDebito':
         editar_debito(form)
+    if LANC.get('acao') == 'excluir':
+        excluir_lancamento(form)
     if CONTRAPARTIDA:
         nome_conta = alterar_contrapartida(form)
         passo('contrapartida trocada para ' + CONTRAPARTIDA + ': a tela fica aberta')
