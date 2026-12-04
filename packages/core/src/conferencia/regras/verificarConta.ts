@@ -64,7 +64,9 @@ function numerosDoHistoricoSemLembrar(txt: string, serv: boolean): string[] {
   // na 75001 da 289, todo "… 00014 Pelos Serviços Prestados conf. Nota Fiscal nº 186/186 -CNPJ -NOME" virava a NF 14, e
   // 60 lançamentos de clientes diferentes apareciam em "Duplicadas na conta", sem nada duplicado no razão)
   txt = txt.replace(/(^|\s)0\d{4}(?=\s+\p{L})/gu, '$1');
-  const m = txt.match(/(\d{1,9})-(\d{14})-/);
+  // o documento do consumidor final vem com 16 zeros ("nº 56-0000000000000000-CONSUMIDOR FINAL"; Vitor, 04/12/2026: as notas de 1 e 2
+  // dígitos da 237 apareciam "Faltando na conta" estando lá)
+  const m = txt.match(/(\d{1,9})-(\d{14}|0{15,16})-/);
   if (m) return [m[1]];
   // "nota - documento - nome" (o CNPJ com ou sem pontuação, o CPF): a nota é o número de antes do documento; os números do
   // documento e do nome não são nota (Vitor, 08/10/2026: na 309, o "/0001-" do CNPJ "08760011/0001-81" virava a NF 1 do
@@ -86,7 +88,7 @@ function numerosDoHistoricoSemLembrar(txt: string, serv: boolean): string[] {
  * "nota - documento - nome" no fim do histórico. O documento vem de vários jeitos:
  * 54540585000161, 7314935000191 (CNPJ sem o zero da frente), 07314935/0001-91, 12345678901 (CPF).
  */
-const NOTA_DOC_NOME = /(\d{1,15})\s*-\s*(\d{2}\.?\d{3}\.?\d{3}\/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11,14})\s*-\s*(.+)$/;
+const NOTA_DOC_NOME = /(\d{1,15})\s*-\s*(\d{2}\.?\d{3}\.?\d{3}\/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11,14}|0{15,16})\s*-\s*(.+)$/;
 
 function docDoHistorico(bruto: string): string {
   const d = bruto.replace(/\D/g, '');
