@@ -4,7 +4,7 @@
 # Baixar). Usa o Contábil JÁ ABERTO E LOGADO (nunca digita login nem senha).
 #
 # O caminho: aba Lançamentos → Importação financeira (texto ou planilha) → (se pedir o sistema: "Importação texto ou
-# planilha" → Avançar) → a empresa, "Criar novo Lote", a descrição do lote, o caminho da planilha, o layout
+# planilha" → Avançar) → a empresa, "Importar em Lote já existente" (o MOVIMENTO do ano; 04/12/2026), o caminho da planilha, o layout
 # "Importação Personalizada - Excel" → Concluir.
 #
 # O lote (Vitor, 18/11/2026, gravou o caminho): sempre o lote "IMPORTAÇÃO NADS". Existe: "Importar em Lote já
@@ -22,7 +22,7 @@
 #
 # Uso: python alterdata_importar.py <código> <descrição do lote> <caminho da planilha .xls>
 # Escreve PASSO: … / CLIQUE: … e, no fim, RESULTADO: {"ok":true,"mensagens":[…]} ou {"ok":false,"erro":"…","mensagens":[…]}.
-import json, os, sys, time
+import json, os, re, sys, time
 
 from pywinauto import Desktop, mouse
 
@@ -31,7 +31,10 @@ CODIGO, LOTE, PLANILHA = sys.argv[1], sys.argv[2], sys.argv[3]
 LAYOUT = 'Importação Personalizada - Excel'
 # o lote do nads no Contábil (18/11/2026, Vitor: "o nome do lote em caps lock IMPORTAÇÃO NADS"): um só; o nome vai COLADO (o
 # type_keys não digitava o Ç e o Ã nas caixas do Alterdata)
-LOTE_NADS = 'IMPORTAÇÃO NADS'
+# o lote (04/12/2026, Vitor: "ao invés de jogar no IMPORTAÇÃO NADS, colocar no lote MOVIMENTO [ANO]"; "marca importar em lote já
+# existente"; "não cria outro"): o MOVIMENTO do ano dos lançamentos, que a fila manda (o ano das datas da planilha). Só o já
+# existente: sem ele, o robô para e avisa
+LOTE_NADS = LOTE.strip() if re.match(r'^MOVIMENTO \d{4}$', LOTE.strip().upper()) else 'MOVIMENTO ' + time.strftime('%Y')
 d = Desktop(backend='win32')
 mensagens = []
 CLASSE = 'TfrmImportacaoLotes'   # a janela da importação (trocada pela que abrir de verdade)
@@ -417,10 +420,12 @@ try:
     if so_numeros(emp.window_text()) != int(CODIGO):
         falhar('o código na tela (' + emp.window_text() + ') não é o ' + CODIGO)
 
-    # ── o lote "IMPORTAÇÃO NADS": existe, seleciona; não existe, cria (18/11/2026)
+    # ── o lote MOVIMENTO [ano]: só o já existente (04/12/2026); sem ele, para (nunca cria outro)
     passo('lote "' + LOTE_NADS + '"')
     if LOTE.strip() and norm(LOTE) != norm(LOTE_NADS):
         print('DIAG: o pedido trouxe o lote "' + LOTE + '"; uso "' + LOTE_NADS + '"', flush=True)
+    if not filhos(imp, 'TcxRadioButton', 'Importar em Lote já existente'):
+        falhar('não achei "Importar em Lote já existente"')
     lote_ok = False
     existente = filhos(imp, 'TcxRadioButton', 'Importar em Lote já existente')
     if existente:
@@ -472,30 +477,10 @@ try:
         campos = textos_dos_campos(imp)
         print('DIAG: campos depois da pesquisa ' + str([t for _, t in campos][:20]), flush=True)
         lote_ok = any(norm(t) == norm(LOTE_NADS) for _, t in campos)
-    if lote_ok:
-        print('DIAG: o lote "' + LOTE_NADS + '" já existia: selecionado', flush=True)
-    else:
-        novo = filhos(imp, 'TcxRadioButton', 'Criar novo Lote')
-        if not novo:
-            falhar('não achei "Criar novo Lote"')
-        clique('Criar novo Lote')
-        novo[0].click_input()
-        time.sleep(.4)
-        # a descrição do lote (o TcxTextEdit logo abaixo do rótulo "Descrição do lote")
-        rot = filhos(imp, 'TcxLabel', 'Descrição do lote')
-        if not rot:
-            falhar('não achei o campo Descrição do lote')
-        rr = rot[0].rectangle()
-        desc = [c for c in filhos(imp, 'TcxTextEdit') if 0 <= c.rectangle().top - rr.bottom < 30]
-        if not desc:
-            falhar('não achei o campo Descrição do lote')
-        desc = desc[0]
-        clique('descrição do lote')
-        colar(desc, LOTE_NADS)
-        time.sleep(.3)
-        lote_ok = norm(desc.window_text()) == norm(LOTE_NADS)
-        if not lote_ok:
-            falhar('a descrição do lote na tela ficou "' + (desc.window_text() or '') + '", não "' + LOTE_NADS + '"')
+    if not lote_ok:
+        # nunca cria outro (04/12/2026, Vitor: "não cria outro"): sem o lote do ano no Alterdata, para e avisa
+        falhar('não achei o lote "' + LOTE_NADS + '" no Alterdata (Importar em Lote já existente); não criei outro')
+    print('DIAG: o lote "' + LOTE_NADS + '" já existia: selecionado', flush=True)
 
     # ── o arquivo
     passo('planilha')

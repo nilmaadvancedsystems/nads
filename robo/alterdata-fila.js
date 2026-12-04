@@ -93,6 +93,24 @@ const RELATORIOS_FISCAIS = { entradas: 'Entradas', saidas: 'Saídas', tomados: '
 const ROTULO_RAZAO_CONTA = 'Razão'; 
 const MAX_MESES_FISCAL = 12;
 
+/** "MOVIMENTO 2026": o ano que mais aparece nas datas da planilha de importação (a coluna D, data do Excel); sem data, o ano de hoje. */
+function loteDoAno(buf) {
+  const anos = {};
+  try {
+    const XLSX = require('xlsx');
+    const wb = XLSX.read(buf, { type: 'buffer' });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true });
+    for (const r of rows) {
+      const v = r && r[3];
+      if (typeof v !== 'number' || v < 30000 || v > 80000) continue;
+      const d = XLSX.SSF.parse_date_code(v);
+      if (d && d.y) anos[d.y] = (anos[d.y] || 0) + 1;
+    }
+  } catch (_) { /* segue com o ano de hoje */ }
+  const ano = Object.keys(anos).sort((a, b) => anos[b] - anos[a])[0] || String(new Date().getFullYear());
+  return 'MOVIMENTO ' + ano;
+}
+
 /** Quantos lançamentos o razão exportado tem (as linhas com Valor); -1 se não deu para ler. */
 function linhasDoRazao(arquivo) {
   try {
@@ -508,7 +526,9 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const pasta = pastaVazia(pastaDoPedido(id));
     const destino = path.join(pasta, 'lancamentos ' + codigo + '.xls');
     fs.writeFileSync(destino, buf);
-    const r = await comPrazo('importar', { codigo, lote, destino }, passo, clique);
+    // o lote MOVIMENTO [ano] (04/12/2026, Vitor: "ao invés de jogar no IMPORTAÇÃO NADS, colocar no lote MOVIMENTO [ANO]"): o
+    // ano que mais aparece nas datas da planilha (a coluna D); o roteiro só usa o lote já existente, nunca cria outro
+    const r = await comPrazo('importar', { codigo, lote: loteDoAno(buf), destino }, passo, clique);
     const msgs = Array.isArray(r.mensagens) ? r.mensagens.map(m => String(m).slice(0, 300)).slice(0, 10) : [];
     if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (err) { log('Alterdata: não apaguei a pasta', pasta, err.message); } }
     const fimP = await banco.ler(id);
