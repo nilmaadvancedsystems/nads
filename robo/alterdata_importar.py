@@ -124,6 +124,20 @@ def texto_da_mensagem(w):
     return ' '.join(partes)[:400]
 
 
+def escala_do_monitor(h):
+    """A escala do monitor da janela (1 = 100%, 2 = 200%): o Alterdata não informa o DPI certo ao Windows; vale o do monitor."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        mon = ctypes.windll.user32.MonitorFromWindow(h, 2)
+        x, y = wintypes.UINT(), wintypes.UINT()
+        if ctypes.windll.shcore.GetDpiForMonitor(mon, 0, ctypes.byref(x), ctypes.byref(y)) == 0 and x.value:
+            return x.value / 96
+    except Exception:
+        pass
+    return 1
+
+
 def botoes(w):
     return [(b, (b.window_text() or '').replace('&', '').strip()) for b in filhos(w) if b.class_name() in BOTOES]
 
@@ -434,14 +448,17 @@ try:
         time.sleep(.4)
         # a lupa do lote: o TcxButton sem texto mais perto de onde o Vitor clicou (239,147 na janela)
         ri = imp.rectangle()
-        alvo = (ri.left + 239, ri.top + 147)
+        # o lugar foi medido com a tela a 100%; o PC do Vitor está a 200% (04/12/2026: a lupa em 472,276 ficava "longe" de 239,147,
+        # o robô não clicava e caía no Criar novo Lote, um lote novo a cada importação): a escala do monitor
+        k = escala_do_monitor(imp.handle)
+        alvo = (ri.left + int(239 * k), ri.top + int(147 * k))
         lupas = [b for b in filhos(imp, 'TcxButton') if not (b.window_text() or '').strip()]
         def distancia(b):
             r = b.rectangle()
             return abs((r.left + r.right) // 2 - alvo[0]) + abs((r.top + r.bottom) // 2 - alvo[1])
         lupas.sort(key=distancia)
         print('DIAG: lupas do lote ' + str([(b.rectangle().left - ri.left, b.rectangle().top - ri.top) for b in lupas[:4]]), flush=True)
-        if lupas and distancia(lupas[0]) < 80:
+        if lupas and distancia(lupas[0]) < 80 * k:
             antes_pesq = {w.handle for w in janelas('TPesquisaGeralView')}
             clique('lupa do lote')
             lupas[0].click_input()
@@ -458,7 +475,7 @@ try:
                 if grade and sel:
                     rg = grade[0].rectangle()
                     clique('1ª linha da pesquisa')
-                    mouse.click(coords=(rg.left + 120, rg.top + 30))
+                    mouse.click(coords=(rg.left + int(120 * k), rg.top + int(30 * k)))
                     time.sleep(.4)
                     clique('Selecionar')
                     sel[0].click_input()
