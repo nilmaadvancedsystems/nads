@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { itemDaConta, juntar, MAIOR_ITEM, progresso, separar } from './checklist';
+import { contaDoItem, itemComObservacao, itemDaConta, juntar, MAIOR_ITEM, progresso, separar } from './checklist';
 
 describe('o checklist nos Detalhes da tarefa', () => {
   it('sem itens, a descrição fica como está', () => {
@@ -42,5 +42,25 @@ describe('o checklist nos Detalhes da tarefa', () => {
     // o item volta igual pelo texto da descrição
     const texto = itemDaConta(conta, 'conferir');
     expect(separar(juntar('', [{ feito: false, texto }])).itens[0].texto).toBe(texto);
+  });
+});
+
+describe('o item de conta do balancete separado (04/12/2026)', () => {
+  it('separa o código, a conta, o saldo, o D/C e a observação, e volta para o mesmo texto', () => {
+    const t = itemDaConta({ codigo: '10101', nome: 'Caixa', valor: 155264.37, dc: 'D' }, 'Observar se tem pagamentos de banco no caixa');
+    const c = contaDoItem(t);
+    expect(c).toEqual({ codigo: '10101', nome: 'Caixa', saldo: '155.264,37', dc: 'D', observacao: 'Observar se tem pagamentos de banco no caixa' });
+    expect(itemComObservacao(c!, c!.observacao)).toBe(t);
+    expect(itemComObservacao(c!, 'outra')).toBe('Revisar 10101 Caixa (155.264,37 D): outra');
+    expect(itemComObservacao(c!, '')).toBe('Revisar 10101 Caixa (155.264,37 D)');
+  });
+  it('conta com parênteses e dois-pontos no nome, saldo zero e sem observação', () => {
+    expect(contaDoItem('Revisar 21303 Rescisões a pagar (0,00)')).toEqual({ codigo: '21303', nome: 'Rescisões a pagar', saldo: '0,00', dc: '', observacao: '' });
+    expect(contaDoItem('Revisar 16602 (-)Depreciaçao Acumulada (30.000,00 C): parada')?.nome).toBe('(-)Depreciaçao Acumulada');
+    expect(contaDoItem('Revisar 21663 CONGREGAÇÃO CRISTÃ NO BRASIL (130,00 D): Ja pode zerar: veio o recibo')?.observacao).toBe('Ja pode zerar: veio o recibo');
+  });
+  it('item comum não é de conta', () => {
+    expect(contaDoItem('ligar para o cliente')).toBeNull();
+    expect(contaDoItem('Revisar o balancete')).toBeNull();
   });
 });
