@@ -11,6 +11,7 @@ import { useOperador } from '../../casca/operador';
 import { useAcesso, useCarteira, useInsumos as useRepoDosInsumos, useTesteDaCarteira, useTodosOsCadastros } from '../../dados/repo';
 import { dataBr, hoje, isoDaData, valorDigitado, valorNoCampo } from '../financeiro/formatosDaNota';
 import { abrirBytes, baixarDaCarteira, mensagem, useMes } from './comum';
+import { textoDoPdf } from '../financeiro/useJanelaDaContaAPagar';
 
 
 /** as contas ligadas à pessoa (a consulta já é só dela) como os pagamentos da Carteira */
@@ -369,7 +370,8 @@ export function useEnviarHolerites() {
   const m = useMes();
   const [enviando, setEnviando] = useState<{ uid: string; nome: string; tipo: carteira.TipoDeDocumento } | null>(null);
   const docs = repo.documentosDoMes(m.mes);
-  const pessoas = equipe.lista.filter(u => u.ativo || docs.lista.some(d => d.uid === u.uid)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  // só os ativos (Vitor, 04/12/2026: "usuários inativos ficam desabilitados no sistema… de resto eles somem totalmente")
+  const pessoas = equipe.lista.filter(u => u.ativo).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   return {
     m, exemplos: repo.exemplos, carregando: !docs.carregada || !equipe.carregada, erro: docs.erro, pessoas,
     comHolerite: pessoas.filter(u => docs.lista.some(d => d.uid === u.uid && d.tipo === 'holerite')).length,
@@ -417,4 +419,81 @@ export function useJanelaDoDocumento(para: { uid: string; nome: string; tipo: ca
 export function useDadosDeTesteDaCarteira() {
   const [dev] = useModoDesenvolvedor();
   return { dev, t: useTesteDaCarteira() };
+}
+
+/** a pessoa que já recebeu o holerite daquele CPF (lembrado neste navegador; o envio é sempre pelo uid) */
+const CHAVE_CPF = 'nads-holerite-cpf-uid';
+function pessoasPeloCpf(): Record<string, string> {
+  try { const v = JSON.parse(localStorage.getItem(CHAVE_CPF) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }
+}
+function lembrarCpf(cpf: string, uid: string) {
+  if (!cpf || !uid) return;
+  try { localStorage.setItem(CHAVE_CPF, JSON.stringify({ ...pessoasPeloCpf(), [cpf]: uid })); } catch { /* sem espaço: não lembra */ }
+}
+
+export interface HoleriteDoLote {
+  id: number;
+  arquivo: { nome: string; bytes: Uint8Array };
+  lido: carteira.HoleriteLido;
+  uid: string;
+  competencia: string;
+  /** '' = a enviar; 'enviado'; ou o erro */
+  situacao: string;
+}
+
+/**
+ * Enviar vários holerites (Vitor, 04/12/2026: "só upo um tanto de arquivo e ele já cai pra pessoa"): cada arquivo é lido (o nome,
+ * o CPF, o mês e o líquido), a pessoa vem sugerida (o CPF que já recebeu antes; senão o nome) e o Enviar todos manda cada um para
+ * a Carteira dela, como o Enviar de uma linha.
+ */
+export function useEnviarVariosHolerites(competenciaPadrao: string, fechar: () => void) {
+  const repo = useCarteira();
+  const equipe = useAcesso().equipe().lista.filter(u => u.ativo);
+  const { toast } = useRetorno();
+  const [itens, setItens] = useState<HoleriteDoLote[]>([]);
+  const [lendo, setLendo] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const proximo = useRef(1);
+  const mudar = (id: number, p: Partial<HoleriteDoLote>) => setItens(xs => xs.map(x => (x.id === id ? { ...x, ...p } : x)));
+  return {
+    itens, lendo, enviando,
+    equipe: equipe.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+    async escolher(fs: File[]) {
+      setLendo(true);
+      const cpfs = pessoasPeloCpf();
+      const novos: HoleriteDoLote[] = [];
+      for (const f of fs) {
+        if (!f.size || f.size > carteira.LIMITE_DO_DOCUMENTO) { toast(f.name + ': ' + (f.size ? 'passa de 10 MB' : 'está vazio') + '.'); continue; }
+        const bytes = new Uint8Array(await f.arrayBuffer());
+        const lido = carteira.lerHolerite(await textoDoPdf(bytes), f.name);
+        const peloCpf = lido.cpf && cpfs[lido.cpf] && equipe.some(u => u.uid === cpfs[lido.cpf]) ? cpfs[lido.cpf] : '';
+        const uid = peloCpf || carteira.pessoaDoHolerite(lido.nome, equipe) || '';
+        novos.push({ id: proximo.current++, arquivo: { nome: f.name, bytes }, lido, uid, competencia: lido.competencia || competenciaPadrao, situacao: '' });
+      }
+      setItens(xs => [...xs, ...novos]);
+      setLendo(false);
+    },
+    escolherPessoa: (id: number, uid: string) => mudar(id, { uid }),
+    tirar: (id: number) => setItens(xs => xs.filter(x => x.id !== id)),
+    prontos: itens.filter(x => !x.situacao || x.situacao !== 'enviado').filter(x => !!x.uid).length,
+    semPessoa: itens.filter(x => x.situacao !== 'enviado' && !x.uid).length,
+    async enviarTodos() {
+      setEnviando(true);
+      let ok = 0;
+      for (const x of itens) {
+        if (x.situacao === 'enviado' || !x.uid) continue;
+        const p = equipe.find(u => u.uid === x.uid);
+        if (!p) continue;
+        try {
+          await repo.enviarDocumento({ uid: p.uid, nome: p.nome, tipo: 'holerite', competencia: x.competencia, valor: x.lido.liquido }, x.arquivo);
+          lembrarCpf(x.lido.cpf, p.uid);
+          mudar(x.id, { situacao: 'enviado' });
+          ok++;
+        } catch (e) { mudar(x.id, { situacao: mensagem(e, 'Não consegui enviar.') }); }
+      }
+      setEnviando(false);
+      if (ok) toast(ok === 1 ? '1 holerite enviado.' : ok + ' holerites enviados.');
+      if (ok && itens.every(x => x.situacao === 'enviado' || (!!x.uid && !x.situacao))) fechar();
+    },
+  };
 }

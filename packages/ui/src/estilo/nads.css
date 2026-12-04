@@ -10072,3 +10072,13 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 .tdl-balancete-tirar svg{width:13px;height:13px;}
 .tdl-balancete-lista li:hover .tdl-balancete-tirar,.tdl-balancete-tirar:focus-visible{opacity:1;}
 .tdl-balancete-tirar:hover{color:var(--destructive);}
+/* Enviar vários holerites (04/12/2026) */
+.modal.registro-novo.cart-holerites-lote{max-width:860px;}
+.cart-holerites-tabela select{max-width:220px;}
+.cart-holerites-tabela td{vertical-align:middle;}
+.cart-lote-sem-pessoa td{background:var(--warning-soft, rgba(219,109,40,.08));}
+.cart-lote-enviado td{opacity:.7;}
+.cart-lote-ok,.cart-lote-erro{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-13);}
+.cart-lote-ok{color:var(--success);}
+.cart-lote-erro{color:var(--destructive);}
+.cart-lote-ok svg,.cart-lote-erro svg{width:14px;height:14px;}
