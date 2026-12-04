@@ -405,3 +405,12 @@ describe('conta grande (03/12/2026: as Vendas da 237, 25 mil notas contra 23 mil
     expect(r([l('16/03/2026')]).peloValor).toHaveLength(0);
   });
 });
+
+describe('o consumidor final com 16 zeros no documento (04/12/2026)', () => {
+  it('lê a nota de 1 e 2 dígitos', () => {
+    expect(numerosDoHistorico('Pelas vendas de mercadorias a vista conforme NF-e  nº  56-0000000000000000-CONSUMIDOR FINAL', false)).toEqual(['56']);
+    expect(numerosDoHistorico('Pelas vendas de mercadorias a vista conforme NF-e  nº  7-0000000000000000-CONSUMIDOR FINAL', false)).toEqual(['7']);
+    expect(numerosDoHistorico('Pelas vendas de mercadorias a vista conforme NF-e  nº  196471-0000000000000000-CONSUMIDOR FINAL', false)).toEqual(['196471']);
+    expect(partesDoHistorico('Pelas vendas de mercadorias a vista conforme NF-e  nº  56-0000000000000000-CONSUMIDOR FINAL').nota).toBe('56');
+  });
+});

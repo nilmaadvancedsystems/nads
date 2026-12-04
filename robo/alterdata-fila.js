@@ -93,6 +93,24 @@ const RELATORIOS_FISCAIS = { entradas: 'Entradas', saidas: 'Saídas', tomados: '
 const ROTULO_RAZAO_CONTA = 'Razão'; 
 const MAX_MESES_FISCAL = 12;
 
+/** "MOVIMENTO 2026": o ano que mais aparece nas datas da planilha de importação (a coluna D, data do Excel); sem data, o ano de hoje. */
+function loteDoAno(buf) {
+  const anos = {};
+  try {
+    const XLSX = require('xlsx');
+    const wb = XLSX.read(buf, { type: 'buffer' });
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true });
+    for (const r of rows) {
+      const v = r && r[3];
+      if (typeof v !== 'number' || v < 30000 || v > 80000) continue;
+      const d = XLSX.SSF.parse_date_code(v);
+      if (d && d.y) anos[d.y] = (anos[d.y] || 0) + 1;
+    }
+  } catch (_) { /* segue com o ano de hoje */ }
+  const ano = Object.keys(anos).sort((a, b) => anos[b] - anos[a])[0] || String(new Date().getFullYear());
+  return 'MOVIMENTO ' + ano;
+}
+
 /** Quantos lançamentos o razão exportado tem (as linhas com Valor); -1 se não deu para ler. */
 function linhasDoRazao(arquivo) {
   try {
@@ -508,7 +526,11 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const pasta = pastaVazia(pastaDoPedido(id));
     const destino = path.join(pasta, 'lancamentos ' + codigo + '.xls');
     fs.writeFileSync(destino, buf);
-    const r = await comPrazo('importar', { codigo, lote, destino }, passo, clique);
+    // o lote MOVIMENTO [ano] (04/12/2026, Vitor: "ao invés de jogar no IMPORTAÇÃO NADS, colocar no lote MOVIMENTO [ANO]"): o
+    // ano que mais aparece nas datas da planilha (a coluna D); o roteiro só usa o lote já existente, nunca cria outro
+    // os lotes da Vendas no cartão (04/12/2026, Vitor: "Cielo em CIELO 10/2026 e vendas sem cartão, SAIDAS/2026"): pedidos pelo nome
+    const loteDoPedido = /^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}\/\d{4}$|^SAIDAS\/\d{4}$/.test(lote.toUpperCase()) ? lote.toUpperCase() : '';
+    const r = await comPrazo('importar', { codigo, lote: loteDoPedido || loteDoAno(buf), destino }, passo, clique);
     const msgs = Array.isArray(r.mensagens) ? r.mensagens.map(m => String(m).slice(0, 300)).slice(0, 10) : [];
     if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (err) { log('Alterdata: não apaguei a pasta', pasta, err.message); } }
     const fimP = await banco.ler(id);
@@ -594,7 +616,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       : ['explorar', 'explorarInserir', 'explorarLote', 'conciliar'].includes(L.acao) ? { acao: L.acao }
         : L.acao === 'editar' && contaOk(L.credito) && contaOk(L.creditoAntes) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
           ? { acao: 'editar', credito: L.credito, creditoAntes: L.creditoAntes, valor: L.valor }
-          // e "inserir" (03/12/2026: um lançamento novo no lote do NADS: a data, o valor, as contas e o histórico)
+          // e "inserir" (03/12/2026: um lançamento novo no lote MOVIMENTO [ano] já existente, desde 04/12/2026: a data, o valor, as contas e o histórico)
           // e "editarValor" (03/12/2026: o pagamento da rescisão pelo caixa vira o líquido do TRCT; a trava do nome exige "caixa")
           : L.acao === 'editarValor' && contaOk(L.debito) && contaOk(L.credito) && [L.valor, L.valorNovo].every(v => typeof v === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(v))
             ? { acao: 'editarValor', valor: L.valor, valorNovo: L.valorNovo, debito: L.debito, credito: L.credito }
@@ -607,6 +629,18 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
             // o Documento (03/12/2026, o ICMS antecipação: "no documento colocar o número do DAE")
             && (L.documento === undefined || (typeof L.documento === 'string' && /^[A-Za-z0-9 .\/-]{1,30}$/.test(L.documento)))
             ? { acao: 'editarDebito', valor: L.valor, debito: L.debito, debitoAntes: L.debitoAntes, historicoCodigo: L.historicoCodigo || '', referencia: L.referencia || '', historico: L.historico || '', data: L.data || '', documento: L.documento || '' }
+          // e "excluir" (04/12/2026: os pagamentos de energia da 237 em dobro pelo Caixa): data, valor, débito e crédito conferidos
+          // no lançamento antes; com simular, responde Não à pergunta e devolve a foto
+          : L.acao === 'excluir' && contaOk(L.debito) && contaOk(L.credito) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
+            && typeof L.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(L.data) && (L.simular === undefined || typeof L.simular === 'boolean')
+            ? { acao: 'excluir', valor: L.valor, debito: L.debito, credito: L.credito, data: L.data, simular: L.simular === true }
+          // e "excluirVarios" (04/12/2026: as 249 vendas da 237 em dobro no Caixa): até 20 por pedido, cada um com data, valor, débito,
+          // crédito e a pesquisa (o número-documento da nota)
+          : L.acao === 'excluirVarios' && Array.isArray(L.itens) && L.itens.length >= 1 && L.itens.length <= 20
+            && L.itens.every(x => x && contaOk(x.debito) && contaOk(x.credito) && typeof x.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(x.valor)
+              && typeof x.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(x.data)
+              && (x.pesquisa === undefined || (typeof x.pesquisa === 'string' && /^[A-Za-z0-9 .,'-]{1,60}$/.test(x.pesquisa))))
+            ? { acao: 'excluirVarios', itens: L.itens.map(x => ({ data: x.data, valor: x.valor, debito: x.debito, credito: x.credito, pesquisa: x.pesquisa || '' })) }
           : L.acao === 'inserir' && contaOk(L.debito) && contaOk(L.credito) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
             && typeof L.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(L.data) && typeof L.historico === 'string' && /^[A-Za-zÀ-ú0-9 .,<>\/()º°-]{3,200}$/.test(L.historico)
             && (L.lote === undefined || (typeof L.lote === 'string' && /^[A-Za-zÀ-ú0-9 -]{1,40}$/.test(L.lote)))
@@ -628,7 +662,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (soConsultar) {
       // nada de planilha nem de limpar a tela: a consulta fica aberta para o próximo passo do Vitor
       try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ }
-      if (r.ok) await banco.atualizar(id, { status: 'pronto', erro: '', resultado: (lancamento && lancamento.acao === 'editarDebito' ? 'lançamento de ' + lancamento.valor + ': débito ' + lancamento.debitoAntes + ' → ' + lancamento.debito + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 60) + ')' : '') + ', o banco ficou; consulta de ' : lancamento && lancamento.acao === 'conciliar' ? 'conciliado (F7) ' + (pesquisa ? '"' + pesquisa + '" ' : '') + 'em ' : lancamento && lancamento.acao === 'editarValor' ? 'pagamento de ' + lancamento.valor + ' → ' + lancamento.valorNovo + ' (C ' + lancamento.credito + (r.nomeConta ? ' ' + String(r.nomeConta).slice(0, 60) : '') + '), consulta de ' : lancamento && lancamento.acao === 'inserir' ? 'lançamento novo ' + lancamento.data + ' de ' + lancamento.valor + ': D ' + lancamento.debito + ' / C ' + lancamento.credito + (r.lote ? ' (' + String(r.lote).slice(0, 80) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'editar' ? 'lançamento de ' + lancamento.valor + ': crédito ' + lancamento.creditoAntes + ' → ' + lancamento.credito + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 80) + ')' : '') + ' em ' : contrapartida ? 'contrapartida trocada para ' + contrapartida + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 80) + ')' : '') + ' em ' : 'consultado ' + (pesquisa ? '"' + pesquisa + '" ' : '')) + inicio + ' a ' + fim + '; a tela ficou aberta', andamento: andamentoFim('pronto'), fimEm: agora() });
+      if (r.ok) await banco.atualizar(id, { status: 'pronto', erro: '', resultado: (lancamento && lancamento.acao === 'excluirVarios' ? 'excluídos ' + (r.excluidos ?? '?') + ' de ' + lancamento.itens.length + (Array.isArray(r.falhas) && r.falhas.length ? ' (não foram: ' + r.falhas.slice(0, 5).join(' | ').slice(0, 400) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'excluir' ? 'excluído o lançamento de ' + lancamento.data + ' de ' + lancamento.valor + ' (D ' + lancamento.debito + ' / C ' + lancamento.credito + '), consulta de ' : lancamento && lancamento.acao === 'editarDebito' ? 'lançamento de ' + lancamento.valor + ': débito ' + lancamento.debitoAntes + ' → ' + lancamento.debito + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 60) + ')' : '') + ', o banco ficou; consulta de ' : lancamento && lancamento.acao === 'conciliar' ? 'conciliado (F7) ' + (pesquisa ? '"' + pesquisa + '" ' : '') + 'em ' : lancamento && lancamento.acao === 'editarValor' ? 'pagamento de ' + lancamento.valor + ' → ' + lancamento.valorNovo + ' (C ' + lancamento.credito + (r.nomeConta ? ' ' + String(r.nomeConta).slice(0, 60) : '') + '), consulta de ' : lancamento && lancamento.acao === 'inserir' ? 'lançamento novo ' + lancamento.data + ' de ' + lancamento.valor + ': D ' + lancamento.debito + ' / C ' + lancamento.credito + (r.lote ? ' (' + String(r.lote).slice(0, 80) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'editar' ? 'lançamento de ' + lancamento.valor + ': crédito ' + lancamento.creditoAntes + ' → ' + lancamento.credito + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 80) + ')' : '') + ' em ' : contrapartida ? 'contrapartida trocada para ' + contrapartida + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 80) + ')' : '') + ' em ' : 'consultado ' + (pesquisa ? '"' + pesquisa + '" ' : '')) + inicio + ' a ' + fim + '; a tela ficou aberta', andamento: andamentoFim('pronto'), fimEm: agora() });
       else {
         // a foto da tela quando parou (03/12/2026: a "Informação" do Contábil não se lê pelo texto; a foto fica no PC e vem junto)
         let arquivos = {};
@@ -1007,7 +1041,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
                 await razao(contas.inss, ii, ff, f.nome, { nomeTem: 'rescis', lancamento: { acao: 'editar', valor: cr.campo(c.valor), credito: contas.rescisoes, creditoAntes: contas.salarios } });
               } else {
                 passo(f.nome + ': ' + d.porque + ' → D ' + contas.inss + ' / C ' + contas.rescisoes + ' em ' + d.data);
-                await razao(contas.rescisoes, ii, ff, f.nome, { nomeTem: 'rescis', lancamento: { acao: 'inserir', data: d.data, valor: cr.campo(c.valor), debito: contas.inss, credito: contas.rescisoes, historico: 'Pelo valor do salário família em rescisão <' + d.mes + '> ' + f.nome, lote: 'LANCAMENTOS DO NADS' } });
+                await razao(contas.rescisoes, ii, ff, f.nome, { nomeTem: 'rescis', lancamento: { acao: 'inserir', data: d.data, valor: cr.campo(c.valor), debito: contas.inss, credito: contas.rescisoes, historico: 'Pelo valor do salário família em rescisão <' + d.mes + '> ' + f.nome } });
               }
               item.correcoes.push({ tipo: 'salarioFamilia', acao: d.acao, valor: c.valor, data: d.data, porque: d.porque });
             } else if (c.tipo === 'pagamentoCaixa') {

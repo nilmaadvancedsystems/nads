@@ -25,7 +25,7 @@ Isso vale para salários e férias também. O Vitor vai ensinar a férias.
 4. **O pagamento é o líquido do TRCT.**
    - Pelo **caixa** e diferente: altere o lançamento para o líquido.
    - Pelo **banco**: não mexa em nada, só relate.
-5. **Lançamento novo:** sempre no lote separado **"LANCAMENTOS DO NADS"**, para ter controle do que o robô lançou. Depois de gravar, Atualizar e conferir.
+5. **Lote (desde 04/12/2026):** tudo o que o robô lança ou importa vai no lote **"MOVIMENTO [ano]" já existente** (o ano da data do lançamento), pesquisado pela lupa do lote. Nunca criar lote: o "IMPORTAÇÃO NADS" e o "LANCAMENTOS DO NADS" saíram (criaram vários lotes). Sem o MOVIMENTO do ano, o robô para e avisa. Depois de gravar, Atualizar e conferir.
 
 O caso que ensinou (363, 03/12/2026): o salário-família de 49,53 faltava e o pagamento estava 840,11 contra o líquido de 406,35. Depois das duas correções, a conta zerou e foi conciliada.
 
@@ -55,10 +55,27 @@ Ensinado em 03/12/2026, na 237, que não tinha depreciação em 2026. O Vitor pe
    - D despesa de depreciação (na 237, 31401) / C acumulada;
    - o último dia de cada mês;
    - o histórico "Pelo valor de depreciação <mm/aaaa>", sem código.
-3. **Importar** pelo pedido `importar`, no lote "IMPORTAÇÃO NADS".
+3. **Importar** pelo pedido `importar`, no lote "MOVIMENTO [ano]" (o já existente; o robô nunca cria outro).
 4. **Conferir:** razões de novo, com cada mês igual ao esperado, e a despesa com o total.
 - **Antes de repetir**, confira se o bem não passa do custo. Bem já todo depreciado (na 237, as máquinas desde 05/2023) não entra.
 - **Conta parada há anos** (na 237, Veículos desde 11/2021): não repita, pergunte ao Vitor.
+
+## ICMS normal pelas guias (DAE) que o Vitor manda
+
+Ensinado em 04/12/2026, na 237: "vai na conta de ICMS e só replica com essas provisões do zip".
+1. **Provisão:** nos meses que têm guia e nada lançado na ICMS a Recolher, lance a provisão pelo valor da guia, sem multa: D (-) ICMS sobre vendas / C ICMS a Recolher, no último dia do mês, com o número do DAE no histórico e no Documento. Mês que já tem provisão não se mexe.
+2. **Pagamento:** procure o valor pago (com multa e juros) nos bancos. O de costume é "PG ORG GOV" ou "Impostos … SECRET. FAZENDA MG" lançado como D Caixa / C banco. Troque só a devedora para a conta do ICMS (`editarDebito`), com o histórico "Pago ICMS ref. <mm/aaaa> conforme DAE <número> quitado." e o DAE no Documento.
+3. **Multa e juros da guia:** D Multas e Juros (31305) / C conta do ICMS, na data do pagamento, para a guia zerar.
+4. **Conferir e F7:** confira e dê F7 em cada guia que zera, pesquisando o número do DAE.
+5. **Guia repetida no mesmo mês (o "recálculo"):** vale a que foi paga, que é a do valor que aparece no banco.
+
+## Conta de consumo paga pelo banco direto na despesa (energia, água, internet)
+
+Ensinado em 04/12/2026, na 237 (energia). A nota está provisionada na "… a pagar" (D despesa / C a pagar), e o pagamento do banco foi lançado direto na despesa (D despesa / C banco), duplicando a despesa. Correção:
+- Na Consulta do banco, troque **só a devedora** de despesa para a "… a pagar" (`editarDebito`). O banco fica.
+- **Histórico:** "Pagamento de energia elétrica ref. MM/AAAA fatura nº <título>", com o número do título no Documento.
+- **Como casar o pagamento com a fatura:** pelo valor. O mês de referência é o da provisão.
+- **Depois, confira a "a pagar".** Se a mesma fatura também tiver um pagamento pelo Caixa, ele está repetido; pergunte ao Vitor antes de mexer.
 
 ## Importação que entrou errada
 

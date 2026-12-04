@@ -15,6 +15,7 @@ import { bytesDoAnexo, encolherAnexo } from '../../dados/encolherAnexo';
 import { tamanhoDoArquivo, type ArquivoParaAnexar } from '../../dados/tarefasDelegadas';
 import { useEmpresasPermitidas } from '../empresas/andamento';
 import { useAgoraDoExpediente } from './useAgoraDoExpediente';
+import { ALVO_RASCUNHO, apagarRascunho, guardarRascunho, rascunhoGuardado } from './rascunhosDaTarefa';
 
 const d = tarefas.delegadas;
 type Rascunho = tarefas.delegadas.Rascunho;
@@ -63,7 +64,10 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   const todasAsEmpresas = useRepo().listarEmpresas();
   const permitidas = useEmpresasPermitidas().filtrar(todasAsEmpresas);
   const empresas = pedido ? todasAsEmpresas : permitidas;
-  const ehNova = alvo === 'nova' || pedido;
+  // o rascunho guardado (04/12/2026, "deixa um botão de salvar, que vira rascunho"): abre como a nova, com o que estava escrito
+  const rascunhoId = alvo.startsWith(ALVO_RASCUNHO) ? alvo.slice(ALVO_RASCUNHO.length) : '';
+  const [daRascunho] = useState(() => (rascunhoId ? rascunhoGuardado(uid, rascunhoId) : null));
+  const ehNova = alvo === 'nova' || pedido || !!rascunhoId;
   const { carregadas, tarefas: todas } = repo.lista();
   const tarefa = ehNova ? null : todas.find(t => t.id === alvo) || null;
   const relogio = useAgoraDoExpediente();
@@ -74,9 +78,9 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   }, [marcar, tarefa?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // o rascunho começa da tarefa (ou vazio); o prazo fica no texto do CampoData (dd/mm/aaaa) até salvar
-  const [inicial, setInicial] = useState<Rascunho>(() => (tarefa ? d.rascunhoDe(tarefa) : pedido ? { ...d.rascunhoVazio(null), titulo: d.TITULO_DO_PEDIDO, tipo: 'documentos' } : d.rascunhoVazio(null)));
+  const [inicial, setInicial] = useState<Rascunho>(() => (tarefa ? d.rascunhoDe(tarefa) : pedido ? { ...d.rascunhoVazio(null), titulo: d.TITULO_DO_PEDIDO, tipo: 'documentos' } : daRascunho ? daRascunho.r : d.rascunhoVazio(null)));
   const [r, setR] = useState<Rascunho>(inicial);
-  const [prazoTexto, setPrazoTexto] = useState(() => d.prazoParaTela(inicial.prazo));
+  const [prazoTexto, setPrazoTexto] = useState(() => daRascunho?.prazoTexto ?? d.prazoParaTela(inicial.prazo));
   const [aba, setAba] = useState<AbaDaTarefa>('tarefa');
   const [pendentes, setPendentes] = useState<ArquivoParaAnexar[]>([]);
   // o print colado nos Detalhes (a novidade 'colar-print', 16/11/2026): na nova, a miniatura embaixo do campo no lugar da
@@ -95,7 +99,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   // o toggle Delegar (09/11/2026: "caso esteja off, não é para a tarefa ser delegada, é para o próprio usuário"): enquanto a
   // pessoa não mexe, segue a tarefa (de outra pessoa = ligado; a nova e a dela mesma = desligado)
   // (o pedido de documentos já abre delegando: é para outra pessoa anexar)
-  const [delegarEscolhido, setDelegarEscolhido] = useState<boolean | null>(pedido ? true : null);
+  const [delegarEscolhido, setDelegarEscolhido] = useState<boolean | null>(pedido ? true : daRascunho ? daRascunho.delegar : null);
   // a tarefa recorrente (Vitor, 18/11/2026: "ao criar a tarefa, colocar ela recorrente, se cair em um dia nao util, colocar no
   // proximo dia util"): só na nova (para todos desde 18/11/2026)
   const dev = true;
@@ -519,6 +523,19 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
       if (!tarefa) return;
       try { await repo.tirarLink(tarefa.id, url); } catch (e) { toast('Não tirei: ' + (e instanceof Error ? e.message : String(e))); }
     },
+    /** o Salvar rascunho: só na nova (não no pedido de documentos) */
+    podeRascunho: ehNova && !pedido && !!uid,
+    deRascunho: !!rascunhoId,
+    salvarRascunho() {
+      guardarRascunho(uid, { id: rascunhoId || undefined, r, prazoTexto, delegar: delegarEscolhido });
+      toast('Rascunho salvo: fica no Início, em Rascunhos.' + (pendentes.length ? ' Os anexos não ficam no rascunho.' : ''));
+      voltar();
+    },
+    excluirRascunho() {
+      if (rascunhoId) apagarRascunho(uid, rascunhoId);
+      toast('Rascunho excluído.');
+      voltar();
+    },
     async salvar() {
       if (pedido && modoDocs) {
         if (prazo === null) { setErro('O prazo não é uma data válida (dd/mm/aaaa).'); return; }
@@ -556,6 +573,8 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
         if (ehNova) {
           const id = await repo.criar(final, pendentes);
           for (const u of linksPendentes) await repo.fixarLink(id, u);
+          // virou tarefa: o rascunho sai da lista
+          if (rascunhoId) apagarRascunho(uid, rascunhoId);
           const paraMim = final.responsavel?.uid === uid;
           if (emEntrega && tipoDaEntrega) {
             // a parada aponta a tarefa: confirmada na Rota (aqui ou no app do Entregas), o robô conclui a tarefa

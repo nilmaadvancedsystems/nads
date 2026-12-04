@@ -52,3 +52,26 @@ export function itemDaConta(conta: { codigo: string; nome: string; valor: number
   const texto = 'Revisar ' + conta.codigo + (nome && nome !== conta.codigo ? ' ' + nome : '') + ' (' + saldo + ')' + (obs ? ': ' + obs : '');
   return texto.slice(0, MAIOR_ITEM);
 }
+
+/** O item de conta do balancete, separado (a tela desenha o código, a conta, o saldo e a observação cada um no seu lugar). */
+export interface ContaDoItem { codigo: string; nome: string; saldo: string; dc: '' | 'D' | 'C'; observacao: string }
+
+const ITEM_DA_CONTA = /^Revisar (\d[\d.]*)(?: (.+?))? \((\d{1,3}(?:\.\d{3})*,\d{2})(?: ([DC]))?\)(?:: ?(.*))?$/;
+
+/**
+ * O item "Revisar 21303 Rescisões a pagar (483,29 D): não zera" separado (Vitor, 04/12/2026: "quando for balancete, tem como
+ * fazer algo mais bonito? … conta (tem que ter algo para copiar), conta, saldo e observação mais separados"). O texto gravado
+ * continua o mesmo; null quando o item não é de conta.
+ */
+export function contaDoItem(texto: string): ContaDoItem | null {
+  const m = ITEM_DA_CONTA.exec(texto || '');
+  if (!m) return null;
+  return { codigo: m[1], nome: (m[2] || '').trim(), saldo: m[3], dc: (m[4] as 'D' | 'C') || '', observacao: (m[5] || '').trim() };
+}
+
+/** O item de conta de volta para o texto, com a observação nova (a conta e o saldo ficam como estavam). */
+export function itemComObservacao(conta: ContaDoItem, observacao: string): string {
+  const obs = observacao.replace(/\s*\n\s*/g, ' ');
+  const texto = 'Revisar ' + conta.codigo + (conta.nome ? ' ' + conta.nome : '') + ' (' + conta.saldo + (conta.dc ? ' ' + conta.dc : '') + ')' + (obs.trim() ? ': ' + obs : '');
+  return texto.slice(0, MAIOR_ITEM);
+}

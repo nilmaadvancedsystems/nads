@@ -3,33 +3,37 @@
 // conta abre a observação embaixo dela; o OK (ou o Enter) leva a conta com a observação para o checklist da tarefa, em cima.
 // A regra fica em useBalanceteNoChecklist.
 import { formatos } from '@nads/core';
-import { BotaoAcao, BotaoIcone, Icone, SeletorMes } from '@nads/ui';
-import { useRef } from 'react';
+import { BotaoIcone, Icone, MenuSuspenso, SeletorMes, type ItemMenu } from '@nads/ui';
+import { useRef, useState } from 'react';
 import { MarcaAlterdata } from '../../../etapas/conferencia/telas/importacao/partes/MarcaAlterdata';
 import { RoboDoFiscal } from '../../../etapas/conferencia/telas/importacao/partes/RoboDoFiscal';
 import { ACEITAR_BALANCETE, type BalanceteNoChecklistVm } from './useBalanceteNoChecklist';
 
 const saldo = (valor: number, dc: 'D' | 'C') => formatos.DUAS_CASAS.format(Math.abs(valor)) + (Math.abs(valor) >= 0.005 ? ' ' + dc : '');
 
-/** os botões no rótulo do checklist: o Vitor (o robô do PC puxa o balancete do cliente) e o Balancete (escolhe o Excel) */
+/**
+ * O botão Importar no rótulo do checklist (Vitor, 04/12/2026: "isso tá meio feio, coloca em um botão importar"; antes eram dois
+ * botões soltos, o Vitor e o Balancete): o menu com o robô do PC (puxa o balancete do cliente, depois de perguntar o período) e o
+ * arquivo do Excel.
+ */
 export function BotaoDoBalancete({ vm }: { vm: BalanceteNoChecklistVm }) {
   const arquivo = useRef<HTMLInputElement>(null);
   const v = vm.vitor;
+  const puxando = !!v && (v.robo.pedindo || v.robo.andando || v.robo.lendo);
+  const itens: ItemMenu[] = [];
+  if (v) {
+    // a marca do Alterdata e o nome de quem tem o robô no PC, como na Importação (17/11/2026); escolher pergunta o período
+    itens.push({
+      rotulo: <span className="tdl-import-robo"><MarcaAlterdata tamanho={14} />Pelo robô de {v.rotulo}</span>,
+      ...(v.semCliente ? { dica: 'Escolha o cliente da tarefa' } : {}),
+      desabilitado: v.semCliente || vm.lendo || puxando, onClick: v.perguntar,
+    });
+  }
+  itens.push({ rotulo: 'Arquivo do Excel', icone: 'upload', desabilitado: vm.lendo, onClick: () => arquivo.current?.click() });
   return (
     <>
-      {v && (
-        // a marca do Alterdata e o nome de quem tem o robô no PC, como na Importação (17/11/2026); clicar pergunta o período
-        <BotaoAcao className="btn btn-ghost btn-sm btn-icone-alterdata tdl-check-balancete" carregando={v.robo.pedindo || v.robo.andando || v.robo.lendo}
-          textoCarregando={v.rotulo} disabled={v.semCliente || vm.lendo} onClick={v.perguntar}
-          title={v.semCliente ? 'Escolha o cliente da tarefa para o robô puxar o balancete dele' : 'Puxar o balancete de ' + v.empresa + ' do Alterdata, pelo robô do PC de ' + v.rotulo}
-          aria-label={'Puxar o balancete do Alterdata pelo robô de ' + v.rotulo}>
-          <MarcaAlterdata tamanho={15} />{v.rotulo}
-        </BotaoAcao>
-      )}
-      <button type="button" className="btn btn-ghost btn-sm tdl-check-balancete" disabled={vm.lendo}
-        title="Importar o balancete do Alterdata (o Excel, de qualquer período) e escolher as contas que a pessoa vai revisar" onClick={() => arquivo.current?.click()}>
-        <Icone nome="landmark" />{vm.lendo ? 'Lendo…' : 'Balancete'}
-      </button>
+      <MenuSuspenso rotulo={vm.lendo ? 'Lendo…' : puxando ? 'Puxando…' : vm.aberto ? 'Reimportar' : 'Importar'} icone="landmark" className="btn btn-ghost btn-sm tdl-check-balancete"
+        titulo="Importar o balancete" dica="Importar o balancete e escolher as contas que a pessoa vai revisar" direita largura={220} itens={itens} />
       <input ref={arquivo} type="file" accept={ACEITAR_BALANCETE} hidden aria-label="O Excel do balancete"
         onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void vm.abrir(f); }} />
     </>
@@ -69,6 +73,8 @@ function PeriodoDoVitor({ vm }: { vm: BalanceteNoChecklistVm }) {
 /** a caixa com as contas do balancete (aparece depois de escolher o arquivo ou de o robô trazer) */
 export function PainelDoBalancete({ vm }: { vm: BalanceteNoChecklistVm }) {
   const v = vm.vitor;
+  // a caixa do balancete em tela cheia (só ela, não a tarefa toda; Vitor, 04/12/2026)
+  const [cheio, setCheio] = useState(false);
   // o andamento do robô (a barra, a fila, o erro e o Cancelar), o mesmo da Importação
   const robo = v && v.robo.disponivel && <RoboDoFiscal r={v.robo} />;
   const erro = vm.erro && <p className="tdl-balancete-erro" role="alert"><Icone nome="alert" />{vm.erro}</p>;
@@ -76,12 +82,14 @@ export function PainelDoBalancete({ vm }: { vm: BalanceteNoChecklistVm }) {
   return (
     <>
       <PeriodoDoVitor vm={vm} />
-      <section className="tdl-balancete" aria-label="Contas do balancete">
+      <section className={'tdl-balancete' + (cheio ? ' tdl-balancete-cheio' : '')} aria-label="Contas do balancete">
         <header className="tdl-balancete-topo">
           <Icone nome="landmark" />
           <strong>Contas para revisar</strong>
-          <span className="fraco tdl-balancete-origem" title={vm.origem}>{vm.origem} · {vm.total} contas</span>
-          <BotaoIcone pequeno icone="x" titulo="Fechar o balancete (o checklist fica como está)" onClick={vm.fechar} />
+          {/* só o período (Vitor, 04/12/2026: "deixa só o período escrito"; a empresa e o total de contas saíram) */}
+          <span className="fraco tdl-balancete-origem" title={vm.origem}>{vm.origem}</span>
+          <BotaoIcone pequeno icone={cheio ? 'minimizar' : 'maximizar'} titulo={cheio ? 'Sair da tela cheia' : 'Ver o balancete em tela cheia'} onClick={() => setCheio(x => !x)} />
+          <BotaoIcone pequeno icone="x" titulo="Fechar o balancete (o checklist fica como está)" onClick={() => { setCheio(false); vm.fechar(); }} />
         </header>
         {robo}
         <div className="tdl-balancete-filtros">
@@ -102,6 +110,12 @@ export function PainelDoBalancete({ vm }: { vm: BalanceteNoChecklistVm }) {
                     <span className="tdl-balancete-nome" title={x.nome}>{x.nome}</span>
                     {ja && <span className="tdl-balancete-ja"><Icone nome="check" />No checklist</span>}
                     <span className={'num tdl-balancete-valor' + (x.dc === 'C' ? ' credor' : '')}>{saldo(x.valor, x.dc)}</span>
+                    {!marcada && !ja && (
+                      <button type="button" className="icon-btn icon-btn-sm tdl-balancete-tirar" title="Tirar a conta da lista" aria-label={'Tirar ' + x.codigo + ' da lista'}
+                        onClick={e => { e.preventDefault(); e.stopPropagation(); vm.remover(x.codigo); }}>
+                        <Icone nome="x" />
+                      </button>
+                    )}
                   </label>
                   {marcada && (
                     <div className="tdl-balancete-obs">
@@ -125,6 +139,11 @@ export function PainelDoBalancete({ vm }: { vm: BalanceteNoChecklistVm }) {
         {erro}
         <footer className="tdl-balancete-pe">
           <span className="fraco">{vm.quantasNoChecklist ? (vm.quantasNoChecklist === 1 ? '1 conta no checklist' : vm.quantasNoChecklist + ' contas no checklist') : 'Marque a conta, escreva a observação e dê OK'}</span>
+          {vm.removidas > 0 && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={vm.voltarRemovidas}>
+              {vm.removidas === 1 ? 'Voltar a conta tirada' : 'Voltar as ' + vm.removidas + ' tiradas'}
+            </button>
+          )}
           <button type="button" className="btn btn-outline btn-sm" onClick={vm.fechar}>Fechar</button>
         </footer>
       </section>

@@ -9,7 +9,7 @@
 // (robo/alterdata-fila.js): o "passar na frente" primeiro, depois o criadoEm. Os pedidos do dono com status 'pendente' (o
 // mensal e o balancete da Conferência) também entram: o robô do PC pega os do dono nos dois status.
 import { useSyncExternalStore } from 'react';
-import { assinarFilaDoPc, ativosDaFila, versaoDaFila, type Ativo } from './filaDoPc.firestore';
+import { assinarFilaDoPc, ativosDaFila, cancelarOsOutrosDaFila, versaoDaFila, type Ativo } from './filaDoPc.firestore';
 import { roboDePcDoUsuario, uidDoUsuario } from './notasDoFiscal.firestore';
 
 /**
@@ -36,3 +36,10 @@ export function useFilaDoPc(pedido: { id: string; status: string; criadoEm: stri
 }
 
 const semAssinar = () => () => undefined;
+
+/** Cancela os outros pedidos do robô do PC e este fica sendo o próximo (04/12/2026). Devolve quantos cancelou. */
+export async function priorizarNaFila(id: string): Promise<number> {
+  const doPc = roboDePcDoUsuario();
+  if (!doPc) return 0;
+  return cancelarOsOutrosDaFila(id, doPc.maquina, uidDoUsuario());
+}

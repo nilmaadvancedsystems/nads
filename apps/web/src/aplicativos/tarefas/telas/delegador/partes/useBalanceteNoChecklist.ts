@@ -55,6 +55,9 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
   const [marcadas, setMarcadas] = useState<Record<string, string>>({});
   const [busca, setBusca] = useState('');
   const [soComSaldo, setSoComSaldo] = useState(true);
+  // as contas que a pessoa tirou da lista (Vitor, 04/12/2026: "deixa eu remover também algumas coisas do balancete"): só some da
+  // caixa; reimportar ou fechar volta com todas
+  const [removidas, setRemovidas] = useState<ReadonlySet<string>>(() => new Set());
 
   async function abrir(f: File | null | undefined, rotulo?: string) {
     if (!f) return;
@@ -68,7 +71,7 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
         return;
       }
       const mes = lido.dinamico ? ', saldo de ' + lido.dinamico.mes.slice(5) + '/' + lido.dinamico.mes.slice(0, 4) : '';
-      setContas(lista); setOrigem((rotulo || f.name) + mes); setMarcadas({}); setBusca(''); setSoComSaldo(true);
+      setContas(lista); setOrigem(rotulo || f.name + mes); setMarcadas({}); setBusca(''); setSoComSaldo(true); setRemovidas(new Set());
     } catch (e) {
       setErro('Não deu para ler o arquivo' + (e instanceof Error && e.message ? ': ' + e.message : '.'));
     } finally {
@@ -85,7 +88,7 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
   const textoDoPeriodo = (p: readonly string[]) => (p[0] === p[1] ? mesNaTela(p[0]) : mesNaTela(p[0]) + ' a ' + mesNaTela(p[1]));
   const robo = useNotasDoRobo({
     tipo: 'balancete', codigo: temRobo && empresa ? empresa.codigo : null, empresa: empresa?.nome || '', meses: periodo,
-    importar: f => abrir(f, 'Alterdata, balancete de ' + textoDoPeriodo(periodo) + (empresa ? ' · ' + empresa.nome : '')),
+    importar: f => abrir(f, textoDoPeriodo(periodo)),
   });
   // o pedir do robô usa o período da tela: troca o período e pede quando a tela já está com ele
   const [pedirAgora, setPedirAgora] = useState(false);
@@ -110,8 +113,8 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
   const visiveis = useMemo(() => {
     if (!contas) return [];
     const q = semAcento(busca.trim());
-    return contas.filter(x => (x.codigo in marcadas) || ((!soComSaldo || Math.abs(x.valor) >= 0.005) && (!q || x.codigo.includes(q) || semAcento(x.nome).includes(q))));
-  }, [contas, busca, soComSaldo, marcadas]);
+    return contas.filter(x => (x.codigo in marcadas) || (!removidas.has(x.codigo) && (!soComSaldo || Math.abs(x.valor) >= 0.005) && (!q || x.codigo.includes(q) || semAcento(x.nome).includes(q))));
+  }, [contas, busca, soComSaldo, marcadas, removidas]);
 
   const alternar = (codigo: string) => setMarcadas(m => {
     const novo = { ...m };
@@ -119,7 +122,7 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
     return novo;
   });
   const setObservacao = (codigo: string, texto: string) => setMarcadas(m => ({ ...m, [codigo]: texto.slice(0, MAIOR_OBSERVACAO) }));
-  const fechar = () => { setContas(null); setMarcadas({}); setErro(''); setBusca(''); };
+  const fechar = () => { setContas(null); setMarcadas({}); setErro(''); setBusca(''); setRemovidas(new Set()); };
 
   /**
    * A conta marcada, com a observação, entra na hora no fim do checklist (Vitor, 03/12/2026: "dando um ok, ele lá em cima faz
@@ -145,6 +148,9 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
     disponivel,
     aberto: !!contas, lendo, erro, origem, total: contas?.length ?? 0, visiveis, marcadas, noChecklist,
     quantasNoChecklist: contas ? contas.filter(x => noChecklist.has(x.codigo)).length : 0,
+    removidas: removidas.size,
+    remover: (codigo: string) => setRemovidas(s => new Set(s).add(codigo)),
+    voltarRemovidas: () => setRemovidas(new Set()),
     busca, setBusca, soComSaldo, setSoComSaldo, abrir, alternar, setObservacao, fechar, confirmar, maiorObservacao: MAIOR_OBSERVACAO,
     /** o botão Vitor: aparece para quem tem o robô no PC; sem cliente com código, desligado com o porquê */
     vitor: temRobo ? {

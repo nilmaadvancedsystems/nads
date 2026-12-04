@@ -608,7 +608,8 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
   useJanela(janela, vm.cancelar);
   const so = !vm.podeMudar;
   // a tarefa nova começa pelo cliente (o passo 1); com o cliente escolhido (ou sem cliente), vai para o resto
-  const [passo, setPasso] = useState<'cliente' | 'tarefa'>('cliente');
+  // (o rascunho já passou do cliente: abre direto na tarefa)
+  const [passo, setPasso] = useState<'cliente' | 'tarefa'>(() => (vm.deRascunho ? 'tarefa' : 'cliente'));
   // os documentos no Início novo: a janela própria em dois passos (sem o título, o prazo e a prioridade)
   const docs = vm.ehNova && vm.pedeDocumentos;
   // a tarefa de documentos que já existe: o fluxo dela no lugar do Iniciar, Pausar e Concluir
@@ -641,8 +642,20 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
           <Icone nome="sino" />Cobrar atualização
         </BotaoAcao>
       )}
+      {/* o rascunho aberto de novo: o lixo tira ele da lista (a tarefa ainda não existe) */}
+      {vm.deRascunho && (
+        <button type="button" className="btn btn-so-icone btn-lixeira" title="Excluir o rascunho" aria-label="Excluir o rascunho" onClick={vm.excluirRascunho}>
+          <Icone nome="lixeira" />
+        </button>
+      )}
       <span className="tarefas-barra-espaco" />
       <button type="button" className="btn btn-outline" onClick={vm.cancelar}>Cancelar</button>
+      {/* o Salvar rascunho (Vitor, 04/12/2026: "deixa um botão de salvar, que vira rascunho"): guarda sem criar nem avisar ninguém */}
+      {vm.podeRascunho && (
+        <button type="button" className="btn btn-outline" title="Guardar sem criar a tarefa; ela fica no Início, em Rascunhos" onClick={vm.salvarRascunho}>
+          <Icone nome="arquivo" />Salvar rascunho
+        </button>
+      )}
       <BotaoAcao className="btn btn-primary" carregando={vm.salvando} textoCarregando="Salvando" onClick={() => { void vm.salvar(); }}>
         <Icone nome={vm.entrega.marcada ? 'caminhao' : 'check'} />{vm.ehNova ? (vm.entrega.marcada ? 'Delegar e pôr na Rota' : vm.delegar ? 'Criar e delegar' : 'Criar tarefa') : 'Salvar'}
       </BotaoAcao>

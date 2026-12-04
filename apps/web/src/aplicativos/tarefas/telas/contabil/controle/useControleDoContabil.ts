@@ -4,7 +4,7 @@
 // concluída no executor (os dois últimos meses esperados) vira sugestão do mês. As empresas entram pelo + Empresa, pelo
 // Trazer as minhas (o responsável do Contábil no Cadastro) ou pela planilha (.xlsx), com a
 // prévia antes de gravar. Grava o Contábil e o admin; o resto só vê. As regras são as de t.*Contabil (core).
-import { tarefas as t } from '@nads/core';
+import { empresas, tarefas as t } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useMemo, useRef, useState } from 'react';
 import { caminhoDaEmpresa } from '../../../casca/navegacao';
@@ -57,7 +57,16 @@ export function useControleDoContabil() {
   // as empresas do Cadastro (o regime do Cadastro, ou o da lista do escritório)
   const porCodigo = useMemo(() => new Map(lista.linhas.filter(l => l.codigo != null).map(l => [l.codigo as number, l])), [lista.linhas]);
   const responsavelDe = (codigo: number) => { const e = porCodigo.get(codigo); return e ? daPessoa.responsavel({ nome: e.nome, codigo }, 'contabil') : ''; };
-  const nomeDe = (codigo: number) => porCodigo.get(codigo)?.nomeNaTela || 'Empresa ' + codigo;
+  // o nome pela lista do escritório inteira quando a empresa não está entre as da pessoa (04/12/2026, Vitor: "tá empresa 411,
+  // empresa x, empresa Y, coloca o nome da empresa": a lista do Cadastro vem só com as empresas de quem abre o Controle, e as dos
+  // outros responsáveis ficavam "Empresa 411" em vez de MINAS FORESTRY ...)
+  const doEscritorio = useMemo(() => new Map(empresas.EMPRESAS.filter(e => e.codigo != null).map(e => [e.codigo as number, e])), []);
+  const nomeDe = (codigo: number) => {
+    const cad = porCodigo.get(codigo);
+    if (cad?.nomeNaTela) return cad.nomeNaTela;
+    const e = doEscritorio.get(codigo);
+    return e ? empresas.nomeParaMostrar(e) : 'Empresa ' + codigo;
+  };
 
   // o que acabou de ser gravado vale até o banco devolver (dois cliques seguidos não perdem o primeiro)
   const gravadas = useRef(new Map<string, t.LinhaDoControleContabil | null>());
@@ -95,7 +104,7 @@ export function useControleDoContabil() {
     const cad = porCodigo.get(codigo);
     const proximo = Math.min(Math.max(1, linha.feitaAte + 1), Math.max(1, esperado));
     return {
-      codigo, nome: nomeDe(codigo), noCadastro: !!cad, regime: cad?.regime || '', responsavel: responsavelDe(codigo),
+      codigo, nome: nomeDe(codigo), noCadastro: !!cad, regime: cad?.regime || doEscritorio.get(codigo)?.regime || '', responsavel: responsavelDe(codigo),
       linha, ...s, sugestao: linha.pausada ? null : t.sugestaoDoExecutor(ano, linha.feitaAte, concluidas.get(codigo) || []),
       /** a página da empresa no mês que falta (o executor do Contábil) */
       caminho: cad ? caminhoDaEmpresa(cad.rota, comp(ano, proximo)) : '',

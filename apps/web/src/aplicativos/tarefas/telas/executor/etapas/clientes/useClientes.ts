@@ -263,7 +263,8 @@ export function useClientes() {
     filtro, setFiltro, busca, setBusca,
     contagem: { todos: linhas.length, pendente: linhas.filter(l => l.situacao === 'pendente').length, ok: linhas.filter(l => l.situacao === 'ok').length, conferido: conferidos.length },
     /** todas as contas, sem filtro: as que dá para delegar */
-    todasAsContas: linhas.map(l => ({ codigo: l.codigo, nome: l.nome })),
+    // o saldo na janela do Delegar (04/12/2026, Vitor: "deixa listado, bonito, com os saldos pra eu saber"); cliente: positivo = devedor
+    todasAsContas: linhas.map(l => ({ codigo: l.codigo, nome: l.nome, saldo: Math.abs(l.saldo), dc: (l.saldo >= 0 ? 'D' : 'C') as 'D' | 'C' })),
     linhas: linhas
       .filter(l => filtro === 'todos' || l.situacao === filtro)
       .filter(l => !q || (l.codigo + ' ' + l.nome).toLowerCase().includes(q))
