@@ -68,8 +68,9 @@ function ItemDeConta({ conta, feito, onFeito, onObservacao, onTirar, campo, onEn
             {conta.codigo}<Icone nome="copiar" />
           </button>
           <span className="tdl-cc-nome" title={conta.nome}>{conta.nome || '—'}</span>
-          <span className={'tdl-cc-saldo num' + (conta.dc ? ' dc-' + conta.dc.toLowerCase() : '')} title="Saldo no balancete">
-            {conta.saldo}{conta.dc && <b>{conta.dc}</b>}
+          <span className={'tdl-cc-saldo num' + (conta.dc ? ' dc-' + conta.dc.toLowerCase() : '')}
+            title={'Saldo no balancete' + (conta.dc === 'D' ? ' (devedor)' : conta.dc === 'C' ? ' (credor)' : '')}>
+            R$ {conta.saldo}{conta.dc ? ' ' + conta.dc : ''}
           </span>
         </div>
         {onObservacao
