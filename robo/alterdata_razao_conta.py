@@ -1733,9 +1733,22 @@ def excluir_um(h, vl, deb, cred, data_pedida, simular=False, pesquisa=''):
         return (v['valor'], v['debito'], v['credito']) == (vl, deb, cred) and (not data_pedida or v['data'] == data_pedida)
     rotulo = 'o lançamento de ' + vl + ' (D ' + deb + ' / C ' + cred + (', ' + data_pedida if data_pedida else '') + ')'
     if pesquisa:
+        # depois da exclusão de antes, o Atualizar recarrega a grade: espera o Contábil livre antes de pesquisar (04/12/2026: o 2º e o
+        # 3º item da 237 vieram "não achei" em segundos, com a pesquisa digitada no meio da recarga)
+        esperar_contabil_livre('recarregar a consulta', 60)
         limpar_pesquisa(h)
         pesquisar(h, pesquisa)
+        esperar_contabil_livre('filtrar a pesquisa', 30)
     f = abrir_linha_que_bate(h, bate, rotulo)
+    if not f and pesquisa:
+        diag('não achei na 1ª pesquisa: atualizo a consulta e pesquiso de novo')
+        atualizar_consulta(h)
+        esperar_contabil_livre('recarregar a consulta', 60)
+        limpar_pesquisa(h)
+        pesquisar(h, pesquisa)
+        esperar_contabil_livre('filtrar a pesquisa', 30)
+        time.sleep(1)
+        f = abrir_linha_que_bate(h, bate, rotulo)
     if not f:
         raise NaoExcluiu('não achei na consulta ' + rotulo)
     n = ULTIMA_LINHA['n']
