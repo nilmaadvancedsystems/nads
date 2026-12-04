@@ -60,6 +60,15 @@ Ensinado em 03/12/2026, na 237, que não tinha depreciação em 2026. O Vitor pe
 - **Antes de repetir**, confira se o bem não passa do custo. Bem já todo depreciado (na 237, as máquinas desde 05/2023) não entra.
 - **Conta parada há anos** (na 237, Veículos desde 11/2021): não repita, pergunte ao Vitor.
 
+## ICMS normal pelas guias (DAE) que o Vitor manda
+
+Ensinado em 04/12/2026, na 237: "vai na conta de ICMS e só replica com essas provisões do zip".
+1. **Provisão:** nos meses que têm guia e nada lançado na ICMS a Recolher, lance a provisão pelo valor da guia, sem multa: D (-) ICMS sobre vendas / C ICMS a Recolher, no último dia do mês, com o número do DAE no histórico e no Documento. Mês que já tem provisão não se mexe.
+2. **Pagamento:** procure o valor pago (com multa e juros) nos bancos. O de costume é "PG ORG GOV" ou "Impostos … SECRET. FAZENDA MG" lançado como D Caixa / C banco. Troque só a devedora para a conta do ICMS (`editarDebito`), com o histórico "Pago ICMS ref. <mm/aaaa> conforme DAE <número> quitado." e o DAE no Documento.
+3. **Multa e juros da guia:** D Multas e Juros (31305) / C conta do ICMS, na data do pagamento, para a guia zerar.
+4. **Conferir e F7:** confira e dê F7 em cada guia que zera, pesquisando o número do DAE.
+5. **Guia repetida no mesmo mês (o "recálculo"):** vale a que foi paga, que é a do valor que aparece no banco.
+
 ## Importação que entrou errada
 
 Ensinado em 03/12/2026, quando o dissídio da 237 entrou com o histórico em dobro. Não corrija lançamento por lançamento. Na Consulta de Movimentos:
