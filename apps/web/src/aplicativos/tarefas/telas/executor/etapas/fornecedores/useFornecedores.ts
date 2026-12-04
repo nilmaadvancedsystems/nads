@@ -260,7 +260,8 @@ export function useFornecedores() {
     filtro, setFiltro, busca, setBusca,
     contagem: { todos: linhas.length, pendente: linhas.filter(l => l.situacao === 'pendente').length, ok: linhas.filter(l => l.situacao === 'ok').length, conferido: conferidos.length },
     /** todas as contas, sem filtro: as que dá para delegar */
-    todasAsContas: linhas.map(l => ({ codigo: l.codigo, nome: l.nome })),
+    // o saldo na janela do Delegar (04/12/2026); fornecedor: o sinal trocado, positivo = a empresa deve (credor)
+    todasAsContas: linhas.map(l => ({ codigo: l.codigo, nome: l.nome, saldo: Math.abs(l.saldo), dc: (l.saldo >= 0 ? 'C' : 'D') as 'D' | 'C' })),
     linhas: linhas
       .filter(l => filtro === 'todos' || l.situacao === filtro)
       .filter(l => !q || (l.codigo + ' ' + l.nome).toLowerCase().includes(q))

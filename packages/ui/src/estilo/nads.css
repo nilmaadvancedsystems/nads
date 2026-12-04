@@ -10049,3 +10049,16 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 .tdl-import-robo{display:inline-flex;align-items:center;gap:8px;}
 .tdl-detalhe-rotulo > .popover-wrap:has(.tdl-check-balancete){margin-left:auto;}
 .imp-robo-mini .imp-robo-priorizar{height:26px;padding:0 8px;font-size:var(--fs-12,12px);white-space:nowrap;}
+/* a lista do Delegar com o saldo (04/12/2026): uma linha por conta, o código, o nome inteiro e o saldo (devedor azul, credor vermelho) */
+.delegar-lista{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:10px;max-height:46vh;overflow:auto;}
+.delegar-linha{display:flex;align-items:center;gap:12px;padding:7px 12px;border-bottom:1px solid var(--border);cursor:pointer;min-width:0;}
+.delegar-linha:last-child{border-bottom:0;}
+.delegar-linha:hover{background:var(--hover-bg);}
+.delegar-lista.so-ver .delegar-linha{cursor:default;}
+.delegar-lista.so-ver .delegar-linha:hover{background:none;}
+.delegar-linha input[type="checkbox"]{flex:none;width:16px;height:16px;margin:0;accent-color:var(--accent);}
+.delegar-linha-codigo{flex:none;width:64px;color:var(--ink-muted);font-size:var(--fs-13,13px);font-variant-numeric:tabular-nums;}
+.delegar-linha-nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-14,14px);}
+.delegar-linha-saldo{flex:none;font-size:var(--fs-13,13px);font-variant-numeric:tabular-nums;color:var(--ink);}
+.delegar-linha-saldo.dc-d{color:#4f8ff7;}
+.delegar-linha-saldo.dc-c{color:#ef5350;}
