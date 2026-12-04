@@ -1790,6 +1790,42 @@ def excluir_lancamento(h):
     if not perguntas:
         nova = janela_nova(antes, 2)
         falhar('o Excluir não perguntou nada' + (' (abriu ' + descrever(nova) + ')' if nova else ''))
+    # "Deseja marcar esse lançamento para exclusão? Os lançamentos marcados serão excluídos após a liberação." (04/12/2026): a
+    # liberação é o Atualizar; a pergunta dele leva Sim (a Confirmação), e cada uma tem foto
+    atualizar_consulta(h)
+    limite = time.time() + 10
+    sims = 0
+    while time.time() < limite:
+        time.sleep(.5)
+        ms = mensagens()
+        if not ms:
+            if sims:
+                break
+            continue
+        m = ms[0]
+        titulo_m = win32gui.GetWindowText(m) or ''
+        try:
+            import alterdata_tela
+            pasta_tela = os.environ.get('ALTERDATA_TELA', '')
+            if pasta_tela:
+                diag('a foto da liberação: ' + alterdata_tela.foto(pasta_tela, 'liberar-exclusao')[0])
+        except Exception:
+            pass
+        diag('ao liberar a exclusão, o Contábil perguntou ("' + titulo_m + '"): ' + texto_da_mensagem(m))
+        sim = botao_win32(m, 'Sim')
+        if sim and norm(titulo_m) == 'confirmacao' and sims < 2:
+            win32gui.PostMessage(sim, win32con.BM_CLICK, 0, 0)
+            sims += 1
+            limite = time.time() + 8
+            continue
+        ok_b = botao_win32(m, 'OK')
+        if ok_b and not sim:
+            win32gui.PostMessage(ok_b, win32con.BM_CLICK, 0, 0)
+            sims += 1
+            continue
+        responder_nao(m)
+        falhar('na liberação da exclusão veio uma pergunta que não sei responder: "' + titulo_m + '"')
+    time.sleep(1.5)
     atualizar_consulta(h)
     time.sleep(1)
     # confere que sumiu: o mesmo lançamento não pode abrir de novo
