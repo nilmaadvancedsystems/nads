@@ -1232,7 +1232,13 @@ def inserir_lancamento(h):
     a data, o valor, o débito, o crédito e o histórico. Confere tudo na tela (as contas com nome; a credora com a trava do nome) antes
     do Gravar; qualquer coisa fora disso fecha sem gravar."""
     data, vl, deb, cred = LANC.get('data', ''), LANC.get('valor', ''), LANC.get('debito', ''), LANC.get('credito', '')
-    hist, lote = LANC.get('historico', ''), LANC.get('lote', '') or 'LANCAMENTOS DO NADS'
+    hist = LANC.get('historico', '')
+    # o lote (04/12/2026, Vitor: "não vai ser mais importação nads, vai ser em um lote existente MOVIMENTO [ANO], criou vários e vários
+    # lotes do nads"): sempre o MOVIMENTO do ano da data do lançamento, já existente, pela pesquisa; o "LANCAMENTOS DO NADS" saiu.
+    # Só o código do lote (números) abre direto; o Novo não é mais usado (não achou, fecha sem gravar)
+    pedido = str(LANC.get('lote', '') or '').strip()
+    ano = data[-4:] if re.match(r'^\d{2}/\d{2}/\d{4}$', data) else time.strftime('%Y')
+    lote = pedido if pedido.isdigit() else 'MOVIMENTO ' + ano
     time.sleep(1.5)
     # a Seleção de lote que ficou aberta de uma vez anterior (03/12/2026: a descrição não entrou, o Selecionar não andou e a janela
     # ficou na tela): continua por ela, sem outro Insert
@@ -1268,36 +1274,9 @@ def inserir_lancamento(h):
         time.sleep(.5)
         cod = min([e for e in caixas if caixa(e)[1] > caixa(caixas[0])[1] + 20], key=lambda e: caixa(e)[0])
         limpar_e_digitar(cod, lote, 'código do lote')
-    elif lote_existente(sel, radio, lote):
-        pass
-    else:
-        passo('lote novo: ' + lote)
-        try:
-            proc.trazer_para_frente(sel)
-        except Exception:
-            pass
-        r = radio['novo']
-        mouse.click(coords=(caixa(r)[0] + 30, (caixa(r)[1] + caixa(r)[3]) // 2))
-        time.sleep(.5)
-        # a descrição conferida na caixa (03/12/2026: não entrou, e o Selecionar com ela vazia não fez nada)
-        for vez in range(3):
-            clicar(caixas[0], 'descrição do lote' + (' (de novo)' if vez else ''))
-            time.sleep(.3)
-            keyboard.send_keys('{END}+{HOME}{DEL}{END}{BACKSPACE 60}', pause=0.02)
-            keyboard.send_keys(_teclas(lote), pause=0.03, with_spaces=True)
-            time.sleep(.6)
-            caixas = sorted([e for e in itens(sel) if classe(e) == 'TcxCustomInnerTextEdit'], key=lambda e: (caixa(e)[1], caixa(e)[0]))
-            lido_lote = valor(caixas[0]) if caixas else ''
-            if norm(lido_lote) == norm(lote):
-                break
-            diag('a descrição do lote ficou "' + lido_lote + '": de novo')
-            try:
-                proc.trazer_para_frente(sel)
-            except Exception:
-                pass
-        else:
-            fechar_sem_gravar(sel)
-            falhar('a descrição do lote não entrou na caixa (fechei a Seleção de lote)')
+    elif not lote_existente(sel, radio, lote):
+        fechar_sem_gravar(sel)
+        falhar('não achei o lote "' + lote + '" já existente no Alterdata; não criei outro (fechei a Seleção de lote)')
     time.sleep(.8)
     b = next((e for e in itens(sel) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'selecionar'), None)
     if not b:

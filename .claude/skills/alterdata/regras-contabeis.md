@@ -25,7 +25,7 @@ Isso vale para salários e férias também. O Vitor vai ensinar a férias.
 4. **O pagamento é o líquido do TRCT.**
    - Pelo **caixa** e diferente: altere o lançamento para o líquido.
    - Pelo **banco**: não mexa em nada, só relate.
-5. **Lançamento novo:** sempre no lote separado **"LANCAMENTOS DO NADS"**, para ter controle do que o robô lançou. Depois de gravar, Atualizar e conferir.
+5. **Lote (desde 04/12/2026):** tudo o que o robô lança ou importa vai no lote **"MOVIMENTO [ano]" já existente** (o ano da data do lançamento), pesquisado pela lupa do lote. Nunca criar lote: o "IMPORTAÇÃO NADS" e o "LANCAMENTOS DO NADS" saíram (criaram vários lotes). Sem o MOVIMENTO do ano, o robô para e avisa. Depois de gravar, Atualizar e conferir.
 
 O caso que ensinou (363, 03/12/2026): o salário-família de 49,53 faltava e o pagamento estava 840,11 contra o líquido de 406,35. Depois das duas correções, a conta zerou e foi conciliada.
 

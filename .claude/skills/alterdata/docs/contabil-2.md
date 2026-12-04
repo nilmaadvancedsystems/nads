@@ -310,7 +310,7 @@ Tudo em `Lançamentos › Conciliação Bancária` (selecionar empresa e filtrar
 - Regra a partir de uma linha: selecionar › **Novo** › histórico padrão › **Ok** › posições › Conciliar/Desprezar/Lançar › **Gravar**.
 - **Lançar na contabilidade:** selecionar o movimento › botão **lançar** › **Novo Lote** ou **Abrir Lote** (selecionar o lote) › **Ok** › **Gravar**.
 - Excluir movimento: selecionar › **Excluir** (lixeira) › confirmar.
-- **Robô:** lançando a partir do extrato, usar **Abrir Lote** no lote "LANCAMENTOS DO NADS" (regra da casa) em vez de criar lote a cada vez. É um caminho possível para a pendência da aplicação BB (sugestão; o Vitor ainda vai ensinar).
+- **Robô:** lançando a partir do extrato, usar **Abrir Lote** no lote "MOVIMENTO [ano]" já existente (regra da casa desde 04/12/2026) em vez de criar lote a cada vez. É um caminho possível para a pendência da aplicação BB (sugestão; o Vitor ainda vai ensinar).
 
 ### Movimento contábil dentro da conciliação
 [Lançar Movimento](https://ajuda.alterdata.com.br/wcont/criar-lancamentos-contabil/conciliar-movimentos-bancarios-contabil/lancar-movimento-contabil)

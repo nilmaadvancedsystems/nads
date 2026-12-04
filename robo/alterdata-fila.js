@@ -614,7 +614,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       : ['explorar', 'explorarInserir', 'explorarLote', 'conciliar'].includes(L.acao) ? { acao: L.acao }
         : L.acao === 'editar' && contaOk(L.credito) && contaOk(L.creditoAntes) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
           ? { acao: 'editar', credito: L.credito, creditoAntes: L.creditoAntes, valor: L.valor }
-          // e "inserir" (03/12/2026: um lançamento novo no lote do NADS: a data, o valor, as contas e o histórico)
+          // e "inserir" (03/12/2026: um lançamento novo no lote MOVIMENTO [ano] já existente, desde 04/12/2026: a data, o valor, as contas e o histórico)
           // e "editarValor" (03/12/2026: o pagamento da rescisão pelo caixa vira o líquido do TRCT; a trava do nome exige "caixa")
           : L.acao === 'editarValor' && contaOk(L.debito) && contaOk(L.credito) && [L.valor, L.valorNovo].every(v => typeof v === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(v))
             ? { acao: 'editarValor', valor: L.valor, valorNovo: L.valorNovo, debito: L.debito, credito: L.credito }
@@ -1039,7 +1039,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
                 await razao(contas.inss, ii, ff, f.nome, { nomeTem: 'rescis', lancamento: { acao: 'editar', valor: cr.campo(c.valor), credito: contas.rescisoes, creditoAntes: contas.salarios } });
               } else {
                 passo(f.nome + ': ' + d.porque + ' → D ' + contas.inss + ' / C ' + contas.rescisoes + ' em ' + d.data);
-                await razao(contas.rescisoes, ii, ff, f.nome, { nomeTem: 'rescis', lancamento: { acao: 'inserir', data: d.data, valor: cr.campo(c.valor), debito: contas.inss, credito: contas.rescisoes, historico: 'Pelo valor do salário família em rescisão <' + d.mes + '> ' + f.nome, lote: 'LANCAMENTOS DO NADS' } });
+                await razao(contas.rescisoes, ii, ff, f.nome, { nomeTem: 'rescis', lancamento: { acao: 'inserir', data: d.data, valor: cr.campo(c.valor), debito: contas.inss, credito: contas.rescisoes, historico: 'Pelo valor do salário família em rescisão <' + d.mes + '> ' + f.nome } });
               }
               item.correcoes.push({ tipo: 'salarioFamilia', acao: d.acao, valor: c.valor, data: d.data, porque: d.porque });
             } else if (c.tipo === 'pagamentoCaixa') {

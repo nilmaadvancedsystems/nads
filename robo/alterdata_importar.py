@@ -7,15 +7,16 @@
 # planilha" → Avançar) → a empresa, "Importar em Lote já existente" (o MOVIMENTO do ano; 04/12/2026), o caminho da planilha, o layout
 # "Importação Personalizada - Excel" → Concluir.
 #
-# O lote (Vitor, 18/11/2026, gravou o caminho): sempre o lote "IMPORTAÇÃO NADS". Existe: "Importar em Lote já
-# existente" → a lupa → a Pesquisa de Seleção de lote → pesquisa o nome → a 1ª linha → Selecionar. Não existe: "Criar novo
-# Lote" com esse nome. No erro, a tela fica onde parou (Vitor: "deixe onde ele parou, porque ai eu ajudo voces"); mensagem do
+# O lote (Vitor, 04/12/2026: "não vai ser mais importação nads, vai ser em um lote existente MOVIMENTO [ANO]"): sempre o
+# "MOVIMENTO <ano>" já existente: "Importar em Lote já existente" → a lupa → a Pesquisa de Seleção de lote → pesquisa o nome →
+# a 1ª linha → Selecionar. Não achou: para e avisa, nunca cria outro (o "IMPORTAÇÃO NADS" e o "Criar novo Lote" saíram).
+# No erro, a tela fica onde parou (Vitor: "deixe onde ele parou, porque ai eu ajudo voces"); mensagem do
 # Alterdata no meio da importação vira o erro do pedido, com o texto, e fica aberta (Vitor: "se apareceu outra mensagem, o robo
 # deve mandar o erro e aparecer no nads").
 #
 # Travas (só importa o que foi pedido):
 # - só clica em Concluir com a empresa, a descrição, o arquivo e o layout conferidos na tela;
-# - lote já existente só o "IMPORTAÇÃO NADS" (conferido na tela); nunca mexe no layout (Configurar Layout fica intocado);
+# - lote só o "MOVIMENTO <ano>" já existente (conferido na tela); nunca mexe no layout (Configurar Layout fica intocado);
 # - depois do Concluir: mensagem só com OK é lida e fechada; pergunta (Sim/Não) nunca leva Sim: o roteiro conta o que ela
 #   perguntava, responde Não e para;
 # - cada janela nova que aparecer vai para o log (DIAG:), para conferir o que o Alterdata mostrou.
@@ -29,8 +30,7 @@ from pywinauto import Desktop, mouse
 sys.stdout.reconfigure(encoding='utf-8')
 CODIGO, LOTE, PLANILHA = sys.argv[1], sys.argv[2], sys.argv[3]
 LAYOUT = 'Importação Personalizada - Excel'
-# o lote do nads no Contábil (18/11/2026, Vitor: "o nome do lote em caps lock IMPORTAÇÃO NADS"): um só; o nome vai COLADO (o
-# type_keys não digitava o Ç e o Ã nas caixas do Alterdata)
+# o nome do lote vai COLADO (o type_keys não digitava o Ç e o Ã nas caixas do Alterdata)
 # o lote (04/12/2026, Vitor: "ao invés de jogar no IMPORTAÇÃO NADS, colocar no lote MOVIMENTO [ANO]"; "marca importar em lote já
 # existente"; "não cria outro"): o MOVIMENTO do ano dos lançamentos, que a fila manda (o ano das datas da planilha). Só o já
 # existente: sem ele, o robô para e avisa

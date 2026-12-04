@@ -171,7 +171,7 @@ Aba **Consultas** ([índice](https://ajuda.alterdata.com.br/display/WCONT/Consul
 
 Campos: **Empresa**, **Período**, **Nº do Lançamento**, **Nº do Lote**, **Trecho da Descrição do Lote**, **Trecho do Histórico**, **Valor**, **Conta**, **Centro de Custo**, **Documento**, **Localização física** (se ligada); **Ordenar por** Data ou Lote.
 
-**Robô:** *sugestão* — é o caminho para achar um lançamento sem saber a conta (por valor, histórico ou documento) e para conferir tudo o que foi para o lote "LANCAMENTOS DO NADS" (trecho da descrição do lote).
+**Robô:** *sugestão* — é o caminho para achar um lançamento sem saber a conta (por valor, histórico ou documento) e para conferir tudo o que foi para o lote "MOVIMENTO [ano]" (trecho da descrição do lote).
 
 ### Balancete Dinâmico
 [Página](https://ajuda.alterdata.com.br/pages/viewpage.action?pageId=26511653) — `Consultas › Balancete Dinâmico` › Empresa › Período › modo › opções › **Consultar**
