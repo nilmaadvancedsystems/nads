@@ -3,7 +3,7 @@
 // conta abre a observação embaixo dela; o OK (ou o Enter) leva a conta com a observação para o checklist da tarefa, em cima.
 // A regra fica em useBalanceteNoChecklist.
 import { formatos } from '@nads/core';
-import { BotaoAcao, BotaoIcone, Icone, SeletorMes } from '@nads/ui';
+import { BotaoIcone, Icone, MenuSuspenso, SeletorMes, type ItemMenu } from '@nads/ui';
 import { useRef } from 'react';
 import { MarcaAlterdata } from '../../../etapas/conferencia/telas/importacao/partes/MarcaAlterdata';
 import { RoboDoFiscal } from '../../../etapas/conferencia/telas/importacao/partes/RoboDoFiscal';
@@ -11,25 +11,29 @@ import { ACEITAR_BALANCETE, type BalanceteNoChecklistVm } from './useBalanceteNo
 
 const saldo = (valor: number, dc: 'D' | 'C') => formatos.DUAS_CASAS.format(Math.abs(valor)) + (Math.abs(valor) >= 0.005 ? ' ' + dc : '');
 
-/** os botões no rótulo do checklist: o Vitor (o robô do PC puxa o balancete do cliente) e o Balancete (escolhe o Excel) */
+/**
+ * O botão Importar no rótulo do checklist (Vitor, 04/12/2026: "isso tá meio feio, coloca em um botão importar"; antes eram dois
+ * botões soltos, o Vitor e o Balancete): o menu com o robô do PC (puxa o balancete do cliente, depois de perguntar o período) e o
+ * arquivo do Excel.
+ */
 export function BotaoDoBalancete({ vm }: { vm: BalanceteNoChecklistVm }) {
   const arquivo = useRef<HTMLInputElement>(null);
   const v = vm.vitor;
+  const puxando = !!v && (v.robo.pedindo || v.robo.andando || v.robo.lendo);
+  const itens: ItemMenu[] = [];
+  if (v) {
+    // a marca do Alterdata e o nome de quem tem o robô no PC, como na Importação (17/11/2026); escolher pergunta o período
+    itens.push({
+      rotulo: <span className="tdl-import-robo"><MarcaAlterdata tamanho={14} />Pelo robô de {v.rotulo}</span>,
+      ...(v.semCliente ? { dica: 'Escolha o cliente da tarefa' } : {}),
+      desabilitado: v.semCliente || vm.lendo || puxando, onClick: v.perguntar,
+    });
+  }
+  itens.push({ rotulo: 'Arquivo do Excel', icone: 'upload', desabilitado: vm.lendo, onClick: () => arquivo.current?.click() });
   return (
     <>
-      {v && (
-        // a marca do Alterdata e o nome de quem tem o robô no PC, como na Importação (17/11/2026); clicar pergunta o período
-        <BotaoAcao className="btn btn-ghost btn-sm btn-icone-alterdata tdl-check-balancete" carregando={v.robo.pedindo || v.robo.andando || v.robo.lendo}
-          textoCarregando={v.rotulo} disabled={v.semCliente || vm.lendo} onClick={v.perguntar}
-          title={v.semCliente ? 'Escolha o cliente da tarefa para o robô puxar o balancete dele' : 'Puxar o balancete de ' + v.empresa + ' do Alterdata, pelo robô do PC de ' + v.rotulo}
-          aria-label={'Puxar o balancete do Alterdata pelo robô de ' + v.rotulo}>
-          <MarcaAlterdata tamanho={15} />{v.rotulo}
-        </BotaoAcao>
-      )}
-      <button type="button" className="btn btn-ghost btn-sm tdl-check-balancete" disabled={vm.lendo}
-        title="Importar o balancete do Alterdata (o Excel, de qualquer período) e escolher as contas que a pessoa vai revisar" onClick={() => arquivo.current?.click()}>
-        <Icone nome="landmark" />{vm.lendo ? 'Lendo…' : 'Balancete'}
-      </button>
+      <MenuSuspenso rotulo={vm.lendo ? 'Lendo…' : puxando ? 'Puxando…' : 'Importar'} icone="landmark" className="btn btn-ghost btn-sm tdl-check-balancete"
+        titulo="Importar o balancete" dica="Importar o balancete e escolher as contas que a pessoa vai revisar" direita largura={220} itens={itens} />
       <input ref={arquivo} type="file" accept={ACEITAR_BALANCETE} hidden aria-label="O Excel do balancete"
         onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void vm.abrir(f); }} />
     </>
