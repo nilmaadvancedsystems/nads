@@ -11,6 +11,7 @@ import { demo } from '@nads/core';
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { useAvisoDeBloqueio } from '../../../../comum/modoDesenvolvedor';
+import { useGuardado } from '../../../../comum/guardado';
 import { implantarNotasFiscaisDeTeste } from '../../etapas/conferencia/importadosNaEtapa';
 import { BASE } from '../../casca/navegacao';
 import { useCascaTarefas } from '../../casca/useCascaTarefas';
@@ -188,6 +189,19 @@ export function Executor() {
     vm.dispensarSemProlabore();
   }, [prolaboreDesnecessario, chaveDaTela, vm]);
   const requisitosConhecidos = temChecklist ? folha.faltam !== null : vm.tela ? !!requisitos : true;
+  // a etapa da frente vista com tudo ok fica com o check (Vitor, 04/12/2026: "zerou fica check, não?"; "deleguei… tbm fica check"):
+  // antes o check só valia com ela aberta, e ao abrir outra a caixinha voltava vazia. Guardado pela empresa e o período; aberta
+  // de novo com algo faltando, sai
+  const vistaComTela = !!vm.etapa && telaPronta && vm.soOlhando && requisitosConhecidos && !vm.conferindo;
+  const idDaVista = vm.etapa?.id || '';
+  const [vistasOk, setVistasOk] = useGuardado<string[]>(vm.empresa ? 'etapas-vistas-ok|' + String(vm.empresa.codigo ?? vm.empresa.nome) + '|' + (vm.meses.length ? vm.meses : [vm.competencia]).join(',') : null, []);
+  // só grava quando muda (gravar de novo o mesmo desenharia a tela outra vez)
+  const vistaOkAgora = vistaComTela && !faltam;
+  const precisaMudar = !!idDaVista && vistaComTela && vistaOkAgora !== vistasOk.includes(idDaVista);
+  useEffect(() => {
+    if (!precisaMudar) return;
+    setVistasOk(l => (vistaOkAgora ? (l.includes(idDaVista) ? l : [...l, idDaVista]) : l.filter(x => x !== idDaVista)));
+  }, [precisaMudar, vistaOkAgora, idDaVista, setVistasOk]);
   // sair da etapa por qualquer lugar do app só sai: o "Por que interromper?" saiu (Vitor, 12/11/2026: "Remove isso aqui, não quero mais")
   if (vm.esperandoEmpresa) return null;
   if (!vm.empresa || vm.semEtapaLiberada) return <Navigate to={BASE} replace />;
@@ -229,7 +243,7 @@ export function Executor() {
     // icone do aviaozinho de papel, para mostrar que aquela etapa esta delegada"); feita, o check de sempre. Na final desde 19/11/2026.
     caixa: e.situacao === 'feita' && e.laranja ? 'laranja' as const : e.situacao === 'feita' ? 'marcada' as const
       : !vm.soAsMinhas && !vm.delegada && vm.comQuem(e.id) ? 'delegada' as const
-      : (e.daVez && liberada) || (e.atual && vistaOk) ? 'marcada' as const : e.situacao === 'interrompida' ? 'parada' as const : 'vazia' as const,
+      : (e.daVez && liberada) || (e.atual && vistaOk) || (!e.daVez && !e.atual && vistasOk.includes(e.id)) ? 'marcada' as const : e.situacao === 'interrompida' ? 'parada' as const : 'vazia' as const,
     // as da frente que ainda não foram feitas: mais apagadas; a próxima, liberada, revelada
     apagada: !vm.diretorDeFora && !vm.delegada && !vm.soAsMinhas && !!vm.etapa && e.n > nDaVez && e.situacao !== 'feita' && e.id !== proxima?.id && !vm.livre(e.id),
   }));
