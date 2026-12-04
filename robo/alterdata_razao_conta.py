@@ -1718,21 +1718,26 @@ def editar_debito(h):
     fim(ok=True, consultado=True, alterado=True, nomeConta=nome_deb)
 
 
-def excluir_lancamento(h):
-    """Exclui um lançamento da consulta (04/12/2026, o Vitor: os pagamentos de energia da 237 lançados pelo Caixa em dobro com os da
-    CEF, "pode excluir"). Só o que bate na data, no valor, no débito e no crédito pedidos: abre (duplo clique) para conferir, fecha
-    sem gravar, seleciona a mesma linha, Excluir na barra da consulta, e a Confirmação. Com simular, responde Não e para com a foto
-    da pergunta. Depois confere que o lançamento sumiu da consulta."""
-    vl, deb, cred, data_pedida = sem_milhar(LANC.get('valor', '')), LANC.get('debito', ''), LANC.get('credito', ''), LANC.get('data', '')
-    simular = LANC.get('simular') is True
+class NaoExcluiu(Exception):
+    """Um item do excluir vários que não foi (não achado, pergunta estranha): o próximo segue."""
+
+
+def excluir_um(h, vl, deb, cred, data_pedida, simular=False, pesquisa=''):
+    """Exclui UM lançamento da consulta: o que bate na data, no valor, no débito e no crédito. Abre (duplo clique) para conferir,
+    fecha sem gravar, seleciona a mesma linha, Excluir na barra, a Confirmação ("Deseja marcar esse lançamento para exclusão?") e
+    a liberação (o Atualizar). Confere que sumiu. Levanta NaoExcluiu com o motivo (o excluir vários segue com o próximo)."""
+    vl = sem_milhar(vl)
 
     def bate(fx):
         v = _lido(fx)
         return (v['valor'], v['debito'], v['credito']) == (vl, deb, cred) and (not data_pedida or v['data'] == data_pedida)
     rotulo = 'o lançamento de ' + vl + ' (D ' + deb + ' / C ' + cred + (', ' + data_pedida if data_pedida else '') + ')'
+    if pesquisa:
+        limpar_pesquisa(h)
+        pesquisar(h, pesquisa)
     f = abrir_linha_que_bate(h, bate, rotulo)
     if not f:
-        falhar('não achei na consulta ' + rotulo)
+        raise NaoExcluiu('não achei na consulta ' + rotulo)
     n = ULTIMA_LINHA['n']
     fechar_sem_gravar(f)
     time.sleep(.8)
@@ -1742,7 +1747,7 @@ def excluir_lancamento(h):
     time.sleep(.6)
     b = next((e for e in itens(h) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'excluir'), None)
     if not b:
-        falhar('não achei o Excluir na barra da consulta')
+        raise NaoExcluiu('não achei o Excluir na barra da consulta')
     passo(('simulando: ' if simular else '') + 'excluir ' + rotulo)
     antes = set(topo_do_fiscal())
     # o Excluir é proibido pelo clicar (PROIBIDOS); aqui, e só aqui, ele vai direto, depois de conferir o lançamento aberto e de
@@ -1771,7 +1776,7 @@ def excluir_lancamento(h):
         try:
             import alterdata_tela
             pasta_tela = os.environ.get('ALTERDATA_TELA', '')
-            if pasta_tela:
+            if pasta_tela and (simular or perguntas):
                 ft = alterdata_tela.foto(pasta_tela, 'excluir')[0]
         except Exception:
             pass
@@ -1783,15 +1788,16 @@ def excluir_lancamento(h):
             for m2 in mensagens():
                 responder_nao(m2)
             motivo = 'simulei e respondi Não' if simular else ('a pergunta não tem Sim' if not sim else 'mais de duas perguntas')
-            falhar(motivo + ': "' + titulo_m + '" ' + texto[:150] + (' (foto ' + ft + ')' if ft else ''))
+            if simular:
+                falhar(motivo + ': "' + titulo_m + '" ' + texto[:150] + (' (foto ' + ft + ')' if ft else ''))
+            raise NaoExcluiu(motivo + ': "' + titulo_m + '"' + (' (foto ' + ft + ')' if ft else ''))
         perguntas += 1
         win32gui.PostMessage(sim, win32con.BM_CLICK, 0, 0)
         limite = time.time() + 8
     if not perguntas:
         nova = janela_nova(antes, 2)
-        falhar('o Excluir não perguntou nada' + (' (abriu ' + descrever(nova) + ')' if nova else ''))
-    # "Deseja marcar esse lançamento para exclusão? Os lançamentos marcados serão excluídos após a liberação." (04/12/2026): a
-    # liberação é o Atualizar; a pergunta dele leva Sim (a Confirmação), e cada uma tem foto
+        raise NaoExcluiu('o Excluir não perguntou nada' + (' (abriu ' + descrever(nova) + ')' if nova else ''))
+    # "Os lançamentos marcados serão excluídos após a liberação" (04/12/2026): a liberação é o Atualizar; a Confirmação leva Sim
     atualizar_consulta(h)
     limite = time.time() + 10
     sims = 0
@@ -1804,13 +1810,6 @@ def excluir_lancamento(h):
             continue
         m = ms[0]
         titulo_m = win32gui.GetWindowText(m) or ''
-        try:
-            import alterdata_tela
-            pasta_tela = os.environ.get('ALTERDATA_TELA', '')
-            if pasta_tela:
-                diag('a foto da liberação: ' + alterdata_tela.foto(pasta_tela, 'liberar-exclusao')[0])
-        except Exception:
-            pass
         diag('ao liberar a exclusão, o Contábil perguntou ("' + titulo_m + '"): ' + texto_da_mensagem(m))
         sim = botao_win32(m, 'Sim')
         if sim and norm(titulo_m) == 'confirmacao' and sims < 2:
@@ -1824,7 +1823,7 @@ def excluir_lancamento(h):
             sims += 1
             continue
         responder_nao(m)
-        falhar('na liberação da exclusão veio uma pergunta que não sei responder: "' + titulo_m + '"')
+        raise NaoExcluiu('na liberação da exclusão veio uma pergunta que não sei responder: "' + titulo_m + '"')
     time.sleep(1.5)
     atualizar_consulta(h)
     time.sleep(1)
@@ -1832,9 +1831,44 @@ def excluir_lancamento(h):
     ainda = abrir_linha_que_bate(h, bate, rotulo + ' (conferindo)')
     if ainda:
         fechar_sem_gravar(ainda)
-        falhar('respondi Sim, mas ' + rotulo + ' continua na consulta')
+        raise NaoExcluiu('respondi Sim, mas ' + rotulo + ' continua na consulta')
     passo('excluído: ' + rotulo)
+
+
+def excluir_lancamento(h):
+    """Exclui um lançamento da consulta (04/12/2026, o Vitor: os pagamentos de energia da 237 lançados pelo Caixa em dobro com os da
+    CEF, "pode excluir"). Com simular, responde Não e para com a foto da pergunta."""
+    try:
+        excluir_um(h, LANC.get('valor', ''), LANC.get('debito', ''), LANC.get('credito', ''), LANC.get('data', ''), LANC.get('simular') is True)
+    except NaoExcluiu as e:
+        falhar(str(e))
     fim(ok=True, consultado=True, alterado=True, excluido=True)
+
+
+def excluir_varios(h):
+    """Exclui vários lançamentos numa passada (04/12/2026, o Vitor: as 249 vendas da 237 lançadas no Caixa e na Cielo, "pode excluir"
+    as do Caixa): cada item com a pesquisa dele (o número-documento da nota), a conferência e a liberação do excluir um. O que não
+    for é contado e segue para o próximo."""
+    lista = LANC.get('itens') or []
+    feitos, falhas = 0, []
+    for i, it in enumerate(lista):
+        passo('item ' + str(i + 1) + ' de ' + str(len(lista)))
+        try:
+            excluir_um(h, it.get('valor', ''), it.get('debito', ''), it.get('credito', ''), it.get('data', ''), False, it.get('pesquisa', ''))
+            feitos += 1
+        except NaoExcluiu as e:
+            falhas.append((it.get('data', '') + ' ' + it.get('valor', '') + ': ' + str(e))[:200])
+            diag('não excluí ' + falhas[-1])
+            for m in mensagens():
+                responder_nao(m)
+    try:
+        limpar_pesquisa(h, obrigatorio=False)
+    except Exception:
+        pass
+    passo('excluídos ' + str(feitos) + ' de ' + str(len(lista)))
+    if falhas and not feitos:
+        falhar('não excluí nenhum: ' + ' | '.join(falhas[:3]))
+    fim(ok=True, consultado=True, alterado=True, excluido=True, excluidos=feitos, falhas=falhas)
 
 
 def editar_lancamento(h):
@@ -2122,6 +2156,8 @@ try:
         editar_debito(form)
     if LANC.get('acao') == 'excluir':
         excluir_lancamento(form)
+    if LANC.get('acao') == 'excluirVarios':
+        excluir_varios(form)
     if CONTRAPARTIDA:
         nome_conta = alterar_contrapartida(form)
         passo('contrapartida trocada para ' + CONTRAPARTIDA + ': a tela fica aberta')
