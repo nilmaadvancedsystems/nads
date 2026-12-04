@@ -3,7 +3,7 @@
 // quando a planilha volta, ela entra na linha "Razão" como se a pessoa tivesse subido. Só para o dono do robô (robosDePc).
 import { useEffect, useRef, useState } from 'react';
 import { useEsperaDoPc } from '../../../../dados/useEsperaDoPc';
-import { useFilaDoPc } from '../../../../dados/filaDoPc';
+import { priorizarNaFila, useFilaDoPc } from '../../../../dados/filaDoPc';
 import { marcarPedidoFeito, semConectar, useConexaoDoRobo } from '../../../../dados/useConexaoDoRobo';
 import { cancelarPedidoDoFiscal, ouvirRazoesDaConta, pedirRazaoDaConta, planilhaDoFiscal, roboDePcDoUsuario, type PedidoDoRazaoDaConta } from '../../../../dados/notasDoFiscal.firestore';
 
@@ -46,6 +46,8 @@ export function useRazaoDaContaPeloRobo(o: { codigo: number | null; empresa: str
   const conexao = useConexaoDoRobo(atual, espera);
   return {
     disponivel, rotulo: doPc?.rotulo || '', andando, pct: atual?.pct || 0, conectando: pedindo || semConectar(atual), fila,
+    // na fila: cancelar os outros e este é o próximo (04/12/2026, Vitor: "dá a opção de cancelar todos os robôs e priorizar ele")
+    priorizar: fila > 0 && atual ? () => priorizarNaFila(atual.id) : undefined,
     // o Cancelar (17/11/2026): o robô para na hora e volta o Alterdata ao ponto de antes
     cancelar: () => { if (atual && ANDANDO.includes(atual.status)) void cancelarPedidoDoFiscal(atual.id).catch((e: unknown) => setFalha(e instanceof Error ? e.message : String(e))); },
     // sem movimento na conta (o aviso do Alterdata): "Movimento 09/2026 não importado" (Vitor, 17/11/2026), do jeito que veio

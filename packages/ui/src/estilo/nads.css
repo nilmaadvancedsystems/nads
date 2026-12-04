@@ -10048,3 +10048,4 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 @media (max-width:520px){.tdl-cc-topo{flex-wrap:wrap;}.tdl-cc-nome{white-space:normal;flex-basis:100%;order:3;}}
 .tdl-import-robo{display:inline-flex;align-items:center;gap:8px;}
 .tdl-detalhe-rotulo > .popover-wrap:has(.tdl-check-balancete){margin-left:auto;}
+.imp-robo-mini .imp-robo-priorizar{height:26px;padding:0 8px;font-size:var(--fs-12,12px);white-space:nowrap;}
