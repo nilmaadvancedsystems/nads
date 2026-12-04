@@ -34,7 +34,13 @@ LAYOUT = 'Importação Personalizada - Excel'
 # o lote (04/12/2026, Vitor: "ao invés de jogar no IMPORTAÇÃO NADS, colocar no lote MOVIMENTO [ANO]"; "marca importar em lote já
 # existente"; "não cria outro"): o MOVIMENTO do ano dos lançamentos, que a fila manda (o ano das datas da planilha). Só o já
 # existente: sem ele, o robô para e avisa
-LOTE_NADS = LOTE.strip() if re.match(r'^MOVIMENTO \d{4}$', LOTE.strip().upper()) else 'MOVIMENTO ' + time.strftime('%Y')
+# os lotes da Vendas no cartão (04/12/2026, Vitor: "em lotes diferentes": "Cielo em CIELO 10/2026 e vendas sem cartão, SAIDAS/2026"):
+# o da bandeira por mês e o das saídas por ano. Esses o robô pesquisa primeiro e, sem eles, cria uma vez com o nome pedido (da
+# próxima vez a pesquisa acha). O MOVIMENTO nunca é criado
+LOTES_QUE_CRIA = re.compile(r'^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}/\d{4}$|^SAIDAS/\d{4}$')
+_PEDIDO = LOTE.strip().upper()
+LOTE_NADS = _PEDIDO if re.match(r'^MOVIMENTO \d{4}$', _PEDIDO) or LOTES_QUE_CRIA.match(_PEDIDO) else 'MOVIMENTO ' + time.strftime('%Y')
+PODE_CRIAR = bool(LOTES_QUE_CRIA.match(LOTE_NADS))
 d = Desktop(backend='win32')
 mensagens = []
 CLASSE = 'TfrmImportacaoLotes'   # a janela da importação (trocada pela que abrir de verdade)
@@ -434,7 +440,7 @@ try:
     if so_numeros(emp.window_text()) != int(CODIGO):
         falhar('o código na tela (' + emp.window_text() + ') não é o ' + CODIGO)
 
-    # ── o lote MOVIMENTO [ano]: só o já existente (04/12/2026); sem ele, para (nunca cria outro)
+    # ── o lote: MOVIMENTO [ano] só o já existente (04/12/2026; sem ele, para); o da bandeira e o das saídas, pesquisa e, sem ele, cria
     passo('lote "' + LOTE_NADS + '"')
     if LOTE.strip() and norm(LOTE) != norm(LOTE_NADS):
         print('DIAG: o pedido trouxe o lote "' + LOTE + '"; uso "' + LOTE_NADS + '"', flush=True)
@@ -494,10 +500,34 @@ try:
         campos = textos_dos_campos(imp)
         print('DIAG: campos depois da pesquisa ' + str([t for _, t in campos][:20]), flush=True)
         lote_ok = any(norm(t) == norm(LOTE_NADS) for _, t in campos)
-    if not lote_ok:
+    if not lote_ok and not PODE_CRIAR:
         # nunca cria outro (04/12/2026, Vitor: "não cria outro"): sem o lote do ano no Alterdata, para e avisa
         falhar('não achei o lote "' + LOTE_NADS + '" no Alterdata (Importar em Lote já existente); não criei outro')
-    print('DIAG: o lote "' + LOTE_NADS + '" já existia: selecionado', flush=True)
+    if lote_ok:
+        print('DIAG: o lote "' + LOTE_NADS + '" já existia: selecionado', flush=True)
+    else:
+        # o lote da bandeira ou das saídas que ainda não existe: Criar novo Lote com o nome pedido (a pesquisa achou nada)
+        novo = filhos(imp, 'TcxRadioButton', 'Criar novo Lote')
+        if not novo:
+            falhar('não achei "Criar novo Lote"')
+        clique('Criar novo Lote')
+        novo[0].click_input()
+        time.sleep(.4)
+        rot = filhos(imp, 'TcxLabel', 'Descrição do lote')
+        if not rot:
+            falhar('não achei o campo Descrição do lote')
+        rr = rot[0].rectangle()
+        desc = [c for c in filhos(imp, 'TcxTextEdit') if 0 <= c.rectangle().top - rr.bottom < 30 * escala_do_monitor(imp.handle)]
+        if not desc:
+            falhar('não achei o campo Descrição do lote')
+        desc = desc[0]
+        clique('descrição do lote')
+        colar(desc, LOTE_NADS)
+        time.sleep(.3)
+        lote_ok = norm(desc.window_text()) == norm(LOTE_NADS)
+        if not lote_ok:
+            falhar('a descrição do lote na tela ficou "' + (desc.window_text() or '') + '", não "' + LOTE_NADS + '"')
+        print('DIAG: o lote "' + LOTE_NADS + '" não existia: criado com esse nome', flush=True)
 
     # ── o arquivo
     passo('planilha')

@@ -528,7 +528,9 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     fs.writeFileSync(destino, buf);
     // o lote MOVIMENTO [ano] (04/12/2026, Vitor: "ao invés de jogar no IMPORTAÇÃO NADS, colocar no lote MOVIMENTO [ANO]"): o
     // ano que mais aparece nas datas da planilha (a coluna D); o roteiro só usa o lote já existente, nunca cria outro
-    const r = await comPrazo('importar', { codigo, lote: loteDoAno(buf), destino }, passo, clique);
+    // os lotes da Vendas no cartão (04/12/2026, Vitor: "Cielo em CIELO 10/2026 e vendas sem cartão, SAIDAS/2026"): pedidos pelo nome
+    const loteDoPedido = /^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}\/\d{4}$|^SAIDAS\/\d{4}$/.test(lote.toUpperCase()) ? lote.toUpperCase() : '';
+    const r = await comPrazo('importar', { codigo, lote: loteDoPedido || loteDoAno(buf), destino }, passo, clique);
     const msgs = Array.isArray(r.mensagens) ? r.mensagens.map(m => String(m).slice(0, 300)).slice(0, 10) : [];
     if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (err) { log('Alterdata: não apaguei a pasta', pasta, err.message); } }
     const fimP = await banco.ler(id);
