@@ -1866,6 +1866,17 @@ def excluir_varios(h):
     feitos, falhas = 0, []
     for i, it in enumerate(lista):
         passo('item ' + str(i + 1) + ' de ' + str(len(lista)))
+        if i > 0:
+            # a consulta de novo, do zero, como no começo do pedido (04/12/2026: depois de uma exclusão, a pesquisa seguinte não
+            # achava nada; o 1º item de cada pedido, com a consulta nova, sempre achava)
+            try:
+                esperar_contabil_livre('recarregar a consulta', 60)
+                limpar_pesquisa(h)
+                preencher(h)
+            except SystemExit:
+                raise
+            except Exception as e:
+                diag('não consegui consultar de novo: ' + type(e).__name__)
         try:
             excluir_um(h, it.get('valor', ''), it.get('debito', ''), it.get('credito', ''), it.get('data', ''), False, it.get('pesquisa', ''))
             feitos += 1
