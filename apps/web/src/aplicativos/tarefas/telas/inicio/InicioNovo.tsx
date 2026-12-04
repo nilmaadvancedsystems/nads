@@ -3,7 +3,7 @@
 // desenvolvedor ligado "até eu testar tudo". As abas (Painel, Minhas tarefas, Documentos e Notificações) e a saudação no
 // lugar do título ficam na casca (useCascaTarefas): as abas na barra logo abaixo do cabeçalho ("Menu superior abaixo do
 // cabeçalho!"). Aqui, a busca com as pílulas, o ⚡, o Delegar documentos e o Nova tarefa. A tarefa abre na janela de duas colunas (TarefaAbertaNova), por cima de qualquer aba.
-import { Icone, useCarregando } from '@nads/ui';
+import { Icone, MenuSuspenso, useCarregando } from '@nads/ui';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { AcoesDoTopo } from '../../../../comum/topo';
@@ -74,6 +74,15 @@ export function InicioNovo() {
             {/* o Delegar documentos no Painel e nos Documentos; nos Documentos, só ele (Vitor, 13/11/2026: "No documentos nova
                 tarefa? cade o botao de documentos, deixa so ele"); nas Tarefas, só o Nova tarefa */}
             {(vm.aba === 'painel' || vm.aba === 'documentos') && <button type="button" className={'btn ' + (vm.aba === 'documentos' ? 'btn-primary' : 'btn-outline')} onClick={vm.pedirDocumentos} title="Delegar a alguém do escritório: quem recebe anexa os documentos e confirma"><Icone nome="clipe" />Delegar documentos</button>}
+            {/* os rascunhos (o Salvar rascunho da tarefa nova; Vitor, 04/12/2026): só aparece com algum guardado */}
+            {vm.aba !== 'documentos' && vm.rascunhos.length > 0 && (
+              <MenuSuspenso rotulo={'Rascunhos (' + vm.rascunhos.length + ')'} icone="arquivo" className="btn btn-outline" titulo="Os rascunhos de tarefa" direita largura={300}
+                itens={vm.rascunhos.map(x => ({
+                  rotulo: (x.r.titulo.trim() || 'Sem título') + (x.r.clientes[0] ? ' · ' + x.r.clientes[0].nome : ''),
+                  dica: 'Salvo em ' + new Date(x.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
+                  onClick: () => vm.abrirRascunho(x.id),
+                }))} />
+            )}
             {vm.aba !== 'documentos' && <button type="button" className="btn btn-primary" onClick={vm.nova}><Icone nome="plus" />Nova tarefa</button>}
           </>
         )}
