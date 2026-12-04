@@ -69,6 +69,14 @@ Ensinado em 04/12/2026, na 237: "vai na conta de ICMS e só replica com essas pr
 4. **Conferir e F7:** confira e dê F7 em cada guia que zera, pesquisando o número do DAE.
 5. **Guia repetida no mesmo mês (o "recálculo"):** vale a que foi paga, que é a do valor que aparece no banco.
 
+## Conta de consumo paga pelo banco direto na despesa (energia, água, internet)
+
+Ensinado em 04/12/2026, na 237 (energia). A nota está provisionada na "… a pagar" (D despesa / C a pagar), e o pagamento do banco foi lançado direto na despesa (D despesa / C banco), duplicando a despesa. Correção:
+- Na Consulta do banco, troque **só a devedora** de despesa para a "… a pagar" (`editarDebito`). O banco fica.
+- **Histórico:** "Pagamento de energia elétrica ref. MM/AAAA fatura nº <título>", com o número do título no Documento.
+- **Como casar o pagamento com a fatura:** pelo valor. O mês de referência é o da provisão.
+- **Depois, confira a "a pagar".** Se a mesma fatura também tiver um pagamento pelo Caixa, ele está repetido; pergunte ao Vitor antes de mexer.
+
 ## Importação que entrou errada
 
 Ensinado em 03/12/2026, quando o dissídio da 237 entrou com o histórico em dobro. Não corrija lançamento por lançamento. Na Consulta de Movimentos:
