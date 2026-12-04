@@ -10062,3 +10062,13 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 .delegar-linha-saldo{flex:none;font-size:var(--fs-13,13px);font-variant-numeric:tabular-nums;color:var(--ink);}
 .delegar-linha-saldo.dc-d{color:#4f8ff7;}
 .delegar-linha-saldo.dc-c{color:#ef5350;}
+
+/* o balancete em tela cheia (Vitor, 04/12/2026: "deixa eu deixar de tela cheia"; "só a questão do balancete, uma visão mais macro,
+   não a tarefa toda"): a caixa das contas por cima de tudo, com a lista na altura da tela */
+.tdl-balancete.tdl-balancete-cheio{position:fixed;inset:16px;z-index:1200;margin:0;height:auto;max-height:none;background:var(--surface);box-shadow:var(--shadow-lg);padding:14px 16px 12px;}
+.tdl-balancete.tdl-balancete-cheio .tdl-balancete-lista{flex:1 1 auto;max-height:none;}
+/* o × de tirar a conta da lista do balancete: aparece com o mouse em cima da linha */
+.tdl-balancete-tirar{flex:none;opacity:0;width:24px;height:24px;}
+.tdl-balancete-tirar svg{width:13px;height:13px;}
+.tdl-balancete-lista li:hover .tdl-balancete-tirar,.tdl-balancete-tirar:focus-visible{opacity:1;}
+.tdl-balancete-tirar:hover{color:var(--destructive);}
