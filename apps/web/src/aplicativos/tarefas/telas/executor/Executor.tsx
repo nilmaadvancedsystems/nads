@@ -195,10 +195,11 @@ export function Executor() {
   // e a concluída em algum mês, aberta para rever (04/12/2026, na 237: "Adiantamento a fornecedores já foi concluída" e a caixinha vazia,
   // porque a feita conta só com todos os meses do período)
   const vistaComTela = !!vm.etapa && telaPronta && (vm.soOlhando || vm.revendo) && requisitosConhecidos && !vm.conferindo;
+  const semCheckAoVer = !!requisitos?.semCheckAoVer;
   const idDaVista = vm.etapa?.id || '';
   const [vistasOk, setVistasOk] = useGuardado<string[]>(vm.empresa ? 'etapas-vistas-ok|' + String(vm.empresa.codigo ?? vm.empresa.nome) + '|' + (vm.meses.length ? vm.meses : [vm.competencia]).join(',') : null, []);
   // só grava quando muda (gravar de novo o mesmo desenharia a tela outra vez)
-  const vistaOkAgora = vistaComTela && !faltam;
+  const vistaOkAgora = vistaComTela && !faltam && !semCheckAoVer;
   const precisaMudar = !!idDaVista && vistaComTela && vistaOkAgora !== vistasOk.includes(idDaVista);
   useEffect(() => {
     if (!precisaMudar) return;
@@ -218,7 +219,7 @@ export function Executor() {
   const liberada = !!botoesDaEtapa && !faltam && requisitosConhecidos && !vm.conferindo;
   // a etapa da frente aberta só para ver, com tudo ok (01/12/2026, Vitor, no Honorários: "se honorário tá zerando, tá certo uai, pode
   // dar check"): o mesmo check automático da da vez; quando ela chegar, segue como sempre
-  const vistaOk = !!vm.etapa && telaPronta && (vm.soOlhando || vm.revendo) && !faltam && requisitosConhecidos && !vm.conferindo;
+  const vistaOk = !!vm.etapa && telaPronta && (vm.soOlhando || vm.revendo) && !faltam && !semCheckAoVer && requisitosConhecidos && !vm.conferindo;
   // a etapa delegada: só ela na lateral, o resto da empresa fica bloqueado
   // a tarefa em conjunto: quem recebeu vê só as etapas dele (Vitor, 12/11/2026)
   const visiveis = vm.delegada ? vm.etapas.filter(e => e.atual)
