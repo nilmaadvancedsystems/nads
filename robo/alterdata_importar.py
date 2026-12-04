@@ -557,8 +557,39 @@ try:
     if not conc:
         falhar('não achei o Concluir')
     antes = {w.handle for w in todas_as_janelas()}
+    # a janela da importação na frente antes do clique (04/12/2026, Vitor: "pra importar precisa clicar em concluir lá no
+    # Alterdata, ensina o robô": o clique não pegou e o robô ficou 5 min esperando o resultado)
+    try:
+        import alterdata_processo
+        alterdata_processo.trazer_para_frente(imp.handle)
+        time.sleep(.4)
+    except Exception:
+        pass
     clique('Concluir (o Alterdata importa a planilha)')
     conc[0].click_input()
+    concluido_em = time.time()
+    recliques = 0
+
+    def alterdata_ocupado():
+        # importando (a janela não responde em 2 s): não é para clicar de novo, senão importa duas vezes
+        try:
+            import ctypes
+            from ctypes import wintypes
+            if ctypes.windll.user32.IsHungAppWindow(imp.handle):
+                return True
+            r = wintypes.DWORD()
+            ok = ctypes.windll.user32.SendMessageTimeoutW(imp.handle, 0, 0, 0, 0x0002, 2000, ctypes.byref(r))
+            return not ok
+        except Exception:
+            return True
+
+    def concluir_ainda_na_tela():
+        if alterdata_ocupado():
+            return []
+        try:
+            return [b for b, t in botoes(imp) if t == 'Concluir' and b.is_visible() and b.is_enabled()]
+        except Exception:
+            return []
 
     # ── o que o Alterdata responde (06/11/2026, visto na 292): a própria janela vira "Resultado da operação", um texto com
     # o que aconteceu (ex.: "Linhas do arquivo que apresentaram lançamentos com data menor ou igual a data de trava
@@ -597,6 +628,27 @@ try:
             break
         if not janelas(CLASSE):
             falhar('a janela da importação fechou sem mostrar o resultado')
+        # o Concluir que não pegou: 8 s sem resultado e o botão ainda lá, de novo (a janela na frente; a 2ª vez pelo próprio botão)
+        if recliques < 2 and time.time() - concluido_em > 8:
+            ainda = concluir_ainda_na_tela()
+            if ainda:
+                recliques += 1
+                print('DIAG: o Concluir não pegou em 8 s; clico de novo (' + str(recliques) + ')', flush=True)
+                try:
+                    import alterdata_processo
+                    alterdata_processo.trazer_para_frente(imp.handle)
+                    time.sleep(.4)
+                except Exception:
+                    pass
+                clique('Concluir de novo (' + str(recliques) + ')')
+                try:
+                    if recliques == 1:
+                        ainda[0].click_input()
+                    else:
+                        ainda[0].click()
+                except Exception as e:
+                    print('DIAG: o Concluir de novo deu ' + type(e).__name__, flush=True)
+                concluido_em = time.time()
     if not texto:
         falhar('a importação não terminou em 5 min')
     linhas = [l.strip() for l in texto.splitlines() if l.strip()]
