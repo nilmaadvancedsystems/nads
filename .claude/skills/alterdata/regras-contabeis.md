@@ -55,7 +55,7 @@ Ensinado em 03/12/2026, na 237, que não tinha depreciação em 2026. O Vitor pe
    - D despesa de depreciação (na 237, 31401) / C acumulada;
    - o último dia de cada mês;
    - o histórico "Pelo valor de depreciação <mm/aaaa>", sem código.
-3. **Importar** pelo pedido `importar`, no lote "IMPORTAÇÃO NADS".
+3. **Importar** pelo pedido `importar`, no lote "MOVIMENTO [ano]" (o já existente; o robô nunca cria outro).
 4. **Conferir:** razões de novo, com cada mês igual ao esperado, e a despesa com o total.
 - **Antes de repetir**, confira se o bem não passa do custo. Bem já todo depreciado (na 237, as máquinas desde 05/2023) não entra.
 - **Conta parada há anos** (na 237, Veículos desde 11/2021): não repita, pergunte ao Vitor.
