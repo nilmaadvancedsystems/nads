@@ -1745,7 +1745,16 @@ def excluir_lancamento(h):
         falhar('não achei o Excluir na barra da consulta')
     passo(('simulando: ' if simular else '') + 'excluir ' + rotulo)
     antes = set(topo_do_fiscal())
-    clicar(b, 'Excluir')
+    # o Excluir é proibido pelo clicar (PROIBIDOS); aqui, e só aqui, ele vai direto, depois de conferir o lançamento aberto e de
+    # selecionar a mesma linha (o pedido "excluir" é do admin, 04/12/2026)
+    clique('Excluir')
+    garantir = getattr(proc, 'garantir_ponto', None)
+    if garantir and JANELA['h']:
+        try:
+            garantir(JANELA['h'], *meio(b))
+        except Exception:
+            pass
+    mouse.click(coords=meio(b))
     perguntas = 0
     limite = time.time() + 12
     while time.time() < limite:
