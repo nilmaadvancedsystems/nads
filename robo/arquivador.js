@@ -743,7 +743,7 @@ async function iniciar() {
   if (SEPARADOS) {
     // o Alterdata também (04/11/2026: o balancete e o razão no Contábil deste servidor)
     log('SIEG, FGTS, Alterdata, PGDAS-D e certidões: cada um no seu processo (robo-modulo.js)');
-    require('./satelites').ligar(['sieg', 'fgts', 'alterdata', 'pgdas', 'certidoes'], log);
+    require('./satelites').ligar(['sieg', 'fgts', 'alterdata', 'pgdas', 'certidoes', 'sci-banco'], log);
   }
   if (SO_SERVIDOR) {
     log('Atendente de IA e suporte: ficam no PC do escritório (claude-do-pc.js)');

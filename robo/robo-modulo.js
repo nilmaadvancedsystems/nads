@@ -20,6 +20,8 @@ const MODULOS = {
   pgdas: (db, log) => require('./ecac-pgdas').iniciarPgdas(db, log),
   // as certidões pelos portais (27/11/2026; a municipal de Taiobeiras primeiro)
   certidoes: (db, log) => require('./certidoes').iniciarCertidoes(db, log),
+  // o balancete e o razão do SCI lendo o Firebird direto (02/12/2026; só o banco, sem abrir o programa SCI)
+  'sci-banco': (db, log) => require('./sci-banco').iniciarSciBanco(db, log),
   // só para o teste (teste-satelites.js): marca o tempo a cada 200 ms e fala com o painel; com ECO_OCUPADO_MS, fica
   // "trabalhando" esse tempo depois de ligar (teste-reinicio.js: o pai espera ele terminar antes de sair)
   eco: (db, log) => {
