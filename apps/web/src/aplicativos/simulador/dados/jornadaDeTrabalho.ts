@@ -202,6 +202,28 @@ export function conferirDia(h: Horarios, acordo: boolean): DiaConferido {
   return { total, intervalo, inicio, fim, descanso: total === 0, avisos };
 }
 
+// ——— o tipo do dia (04/12/2026: "possibilidade de ferias"; o dono escolheu "Marcar dia de férias") ———
+
+/**
+ * normal: com horários é dia de trabalho, em branco é folga. ferias e atestado: o dia não tem horário, não conta como
+ * folga e o limite da semana cai na proporção. feriado: em branco faz o mesmo; com horário, é feriado trabalhado.
+ */
+export type TipoDoDia = 'normal' | 'ferias' | 'feriado' | 'atestado';
+
+export const TIPOS_DO_DIA: readonly { valor: TipoDoDia; rotulo: string }[] = [
+  { valor: 'normal', rotulo: 'Dia normal' },
+  { valor: 'ferias', rotulo: 'Férias' },
+  { valor: 'feriado', rotulo: 'Feriado' },
+  { valor: 'atestado', rotulo: 'Atestado' },
+];
+
+export const SEMANA_NORMAL: readonly TipoDoDia[] = ['normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal'];
+
+/** os dias de trabalho da semana em cada fase (o limite do dia "médio": 44h em 6 dias, 42h e 40h em 5) */
+export function diasDeTrabalhoDaFase(fase: Fase): number {
+  return 7 - descansosExigidos(fase);
+}
+
 export interface ComparacaoDaFase {
   fase: Fase;
   /** o que sobra até o limite (negativo = passou) */
@@ -215,7 +237,13 @@ export interface SemanaConferida {
   fase: Fase;
   /** em minutos */
   total: number;
+  /** o limite da semana já com o desconto dos dias de férias, feriado e atestado */
   limite: number;
+  /** o limite cheio da fase e o que saiu dele pelos dias abonados */
+  limiteCheio: number;
+  descontoDoLimite: number;
+  /** os dias de férias, feriado (sem trabalho) e atestado */
+  abonados: number;
   saldo: number;
   descansos: number;
   descansosExigidos: number;
@@ -226,46 +254,124 @@ export interface SemanaConferida {
   porFase: ComparacaoDaFase[];
 }
 
-export function conferirSemana(semana: readonly Horarios[], fase: Fase, acordo: boolean): SemanaConferida {
-  const dias = semana.slice(0, 7).map(h => conferirDia(h, acordo));
-  while (dias.length < 7) dias.push(conferirDia(DIA_EM_BRANCO, acordo));
+const SEM_HORARIO = new Set<TipoDoDia>(['ferias', 'atestado']);
+
+export function conferirSemana(semana: readonly Horarios[], fase: Fase, acordo: boolean, tipos: readonly TipoDoDia[] = SEMANA_NORMAL): SemanaConferida {
+  const tipo = (i: number): TipoDoDia => tipos[i] || 'normal';
+  const dias = Array.from({ length: 7 }, (_, i) => conferirDia(SEM_HORARIO.has(tipo(i)) ? DIA_EM_BRANCO : semana[i] || DIA_EM_BRANCO, acordo));
+  // o dia abonado (férias, atestado, feriado sem trabalho): não é folga da semana
+  const abonado = dias.map((d, i) => SEM_HORARIO.has(tipo(i)) || (tipo(i) === 'feriado' && d.descanso));
+  abonado.forEach((a, i) => {
+    if (!a) return;
+    dias[i].descanso = false;
+    dias[i].avisos = [];
+  });
+  dias.forEach((d, i) => {
+    if (tipo(i) === 'feriado' && !d.descanso && !abonado[i]) {
+      d.avisos.push({ tom: 'warn', selo: 'Feriado trabalhado', texto: horas(d.total) + ' de trabalho no feriado.', porque: 'O trabalho no feriado é pago em dobro, a não ser que a empresa dê outra folga no lugar.', artigo: 'Lei 605/1949, art. 9º' });
+    }
+  });
 
   // o descanso entre uma jornada e a outra (art. 66); na 12x36, as 36h depois do plantão (art. 59-A)
   for (let i = 1; i < 7; i++) {
     const a = dias[i - 1];
     const b = dias[i];
-    if (a.descanso || b.descanso || a.fim == null || b.inicio == null) continue;
+    if (a.total === 0 || b.total === 0 || a.fim == null || b.inicio == null) continue;
     const descanso = 1440 - a.fim + b.inicio;
     if (a.total > 600) b.avisos.push({ tom: 'bad', selo: 'Sem as 36h', texto: 'Trabalho no dia seguinte a um plantão de ' + horas(a.total) + '.', porque: 'Na escala 12x36, depois das 12h de plantão vêm 36h seguidas de descanso.', artigo: 'CLT, art. 59-A' });
     else if (descanso < 660) b.avisos.push({ tom: 'bad', selo: 'Descanso curto', texto: 'Só ' + horas(Math.max(0, descanso)) + ' de descanso desde a saída do dia anterior.', porque: 'Entre o fim de um dia de trabalho e o começo do outro, a pessoa precisa de pelo menos 11h seguidas de descanso.', artigo: 'CLT, art. 66' });
   }
-  if (!dias[6].descanso) {
+  if (dias[6].total > 0) {
     dias[6].avisos.push({ tom: 'info', selo: 'Domingo', texto: 'Trabalho no domingo.', porque: fase === 44 ? 'O descanso semanal deve cair, de preferência, no domingo.' : 'Na nova regra, um dos 2 dias de descanso deve cair, de preferência, no domingo.', artigo: 'CLT, art. 67; EC 141' });
   }
 
   const total = dias.reduce((s, d) => s + d.total, 0);
-  const limite = fase * 60;
+  const abonados = abonado.filter(Boolean).length;
+  const limiteCheio = fase * 60;
+  // o limite cai na proporção dos dias abonados: 44h em 6 dias = 7h20 por dia; 42h em 5 = 8h24; 40h em 5 = 8h
+  const descontoDoLimite = Math.min(limiteCheio, Math.round((limiteCheio / diasDeTrabalhoDaFase(fase)) * abonados));
+  const limite = limiteCheio - descontoDoLimite;
   const descansos = dias.filter(d => d.descanso).length;
-  const exigidos = descansosExigidos(fase);
+  // a semana com férias ou atestado não precisa de mais folga do que os dias que sobram
+  const exigidos = Math.min(descansosExigidos(fase), Math.max(0, 7 - abonados - 1));
   const avisos: Aviso[] = [];
 
   if (total > limite) {
     const passa = horas(total - limite);
-    if (acordo) avisos.push({ tom: 'warn', selo: 'Acima de ' + fase + 'h', texto: 'A semana passa de ' + fase + 'h em ' + passa + '.', porque: 'Com banco de horas ou compensação no acordo, o excesso precisa ser compensado em outra semana. Se não for, é hora extra.', artigo: 'CLT, art. 59, § 2º' });
-    else avisos.push({ tom: 'bad', selo: 'Acima de ' + fase + 'h', texto: 'A semana passa de ' + fase + 'h em ' + passa + '.', porque: 'Tudo o que passa do limite da semana é hora extra e é pago com pelo menos 50% a mais.', artigo: 'CF, art. 7º, XIII e XVI; EC 141' });
+    const alvo = abonados ? horas(limite) + ' (' + fase + 'h menos os dias abonados)' : fase + 'h';
+    const selo = 'Acima de ' + (abonados ? horas(limite) : fase + 'h');
+    if (acordo) avisos.push({ tom: 'warn', selo, texto: 'A semana passa de ' + alvo + ' em ' + passa + '.', porque: 'Com banco de horas ou compensação no acordo, o excesso precisa ser compensado em outra semana. Se não for, é hora extra.', artigo: 'CLT, art. 59, § 2º' });
+    else avisos.push({ tom: 'bad', selo, texto: 'A semana passa de ' + alvo + ' em ' + passa + '.', porque: 'Tudo o que passa do limite da semana é hora extra e é pago com pelo menos 50% a mais.', artigo: 'CF, art. 7º, XIII e XVI; EC 141' });
   }
-  if (descansos === 0) {
+  if (exigidos > 0 && descansos === 0) {
     avisos.push({ tom: 'bad', selo: 'Sem descanso', texto: 'Nenhum dia de descanso na semana.', porque: 'Todo empregado tem direito a pelo menos um dia inteiro de descanso remunerado por semana.', artigo: 'CF, art. 7º, XV; CLT, art. 67' });
   } else if (descansos < exigidos) {
     avisos.push({ tom: acordo ? 'info' : 'warn', selo: 'Falta descanso', texto: 'Só ' + descansos + ' dia de descanso; a fase de ' + fase + 'h pede ' + exigidos + '.', porque: 'A EC 141 garante 2 dias de descanso por semana. Só dá para compensar com acordo ou convenção coletiva: média de 2 por semana no mês e pelo menos 1 a cada 7 dias.', artigo: 'EC 141' });
   }
   if (!avisos.length && total > 0) {
-    avisos.push({ tom: 'ok', selo: 'Dentro da regra', texto: 'A semana cabe nas ' + fase + 'h e tem os dias de descanso exigidos.', porque: 'Os avisos de cada dia, se houver, aparecem logo abaixo.' });
+    avisos.push({ tom: 'ok', selo: 'Dentro da regra', texto: 'A semana cabe nas ' + (abonados ? horas(limite) : fase + 'h') + ' e tem os dias de descanso exigidos.', porque: 'Os avisos de cada dia, se houver, aparecem logo abaixo.' });
   }
 
-  const porFase = FASES.map(f => ({ fase: f.horas, saldo: f.horas * 60 - total, descansosExigidos: f.descansos, descansosOk: descansos >= f.descansos }));
+  const porFase = FASES.map(f => {
+    const lim = f.horas * 60 - Math.min(f.horas * 60, Math.round((f.horas * 60 / diasDeTrabalhoDaFase(f.horas)) * abonados));
+    const exig = Math.min(f.descansos, Math.max(0, 7 - abonados - 1));
+    return { fase: f.horas, saldo: lim - total, descansosExigidos: exig, descansosOk: descansos >= exig };
+  });
 
-  return { dias, fase, total, limite, saldo: limite - total, descansos, descansosExigidos: exigidos, trabalhados: 7 - descansos, avisos, porFase };
+  return { dias, fase, total, limite, limiteCheio, descontoDoLimite, abonados, saldo: limite - total, descansos, descansosExigidos: exigidos, trabalhados: dias.filter(d => d.total > 0).length, avisos, porFase };
+}
+
+// ——— o custo das horas extras (04/12/2026: "Custo das horas extras") ———
+
+/** semanas por mês, na média do ano (52 ÷ 12) */
+export const SEMANAS_POR_MES = 52 / 12;
+
+/** o divisor do salário-hora de cada fase: as horas da semana × 5 (220 com 44h, 210 com 42h, 200 com 40h; TST, Súmula 431) */
+export function divisorDaFase(fase: Fase): number {
+  return fase * 5;
+}
+
+export interface CustoDaSemana {
+  /** o salário ÷ o divisor */
+  valorDaHora: number;
+  /** a hora extra, com 50% a mais */
+  valorDaHoraExtra: number;
+  /** os minutos extras da semana: o que passa do limite da semana ou, sem acordo, de 8h no dia (o maior dos dois) */
+  extrasNaSemana: number;
+  extrasNoMes: number;
+  /** o custo das horas extras no mês, sem os reflexos (DSR, férias, 13º e FGTS) */
+  custoNoMes: number;
+}
+
+export function custoDasExtras(semana: SemanaConferida, salario: number, acordo: boolean): CustoDaSemana {
+  const valorDaHora = salario > 0 ? salario / divisorDaFase(semana.fase) : 0;
+  const daSemana = Math.max(0, semana.total - semana.limite);
+  const doDia = acordo ? 0 : semana.dias.reduce((s, d) => s + Math.max(0, Math.min(d.total, 600) - 480), 0);
+  const extrasNaSemana = Math.max(daSemana, doDia);
+  const extrasNoMes = extrasNaSemana * SEMANAS_POR_MES;
+  return { valorDaHora, valorDaHoraExtra: valorDaHora * 1.5, extrasNaSemana, extrasNoMes, custoNoMes: (extrasNoMes / 60) * valorDaHora * 1.5 };
+}
+
+/** R$ 1.234,56 */
+export function reais(v: number): string {
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+// ——— antes e depois (04/12/2026: "Comparar antes e depois") ———
+
+/** o que mudar na escala para caber na fase: as horas a tirar e as folgas a dar (só a sugestão; a pessoa decide como) */
+export function oQueMudar(semana: SemanaConferida): string[] {
+  const mudar: string[] = [];
+  if (semana.saldo < 0) {
+    const tirar = -semana.saldo;
+    const porDia = semana.trabalhados ? Math.ceil(tirar / semana.trabalhados) : tirar;
+    mudar.push('Tirar ' + horas(tirar) + ' da semana' + (semana.trabalhados > 1 ? ' (cerca de ' + horas(porDia) + ' por dia trabalhado)' : '') + '.');
+  }
+  const faltam = semana.descansosExigidos - semana.descansos;
+  if (faltam > 0) mudar.push('Dar mais ' + faltam + (faltam === 1 ? ' dia' : ' dias') + ' de folga na semana.');
+  const longos = semana.dias.filter(d => d.total > 480).length;
+  if (longos && semana.fase !== 44) mudar.push(longos === 1 ? '1 dia passa de 8h: só com acordo ou convenção.' : longos + ' dias passam de 8h: só com acordo ou convenção.');
+  return mudar;
 }
 
 // ——— exemplos prontos ———

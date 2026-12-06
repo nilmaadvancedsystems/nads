@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrumarHora, conferirDia, conferirSemana, dataIso, EXEMPLOS, faseDaData, horas, minutos, segundaDaSemana, type Horarios } from './jornadaDeTrabalho';
+import { arrumarHora, conferirDia, conferirSemana, custoDasExtras, oQueMudar, type TipoDoDia, dataIso, EXEMPLOS, faseDaData, horas, minutos, segundaDaSemana, type Horarios } from './jornadaDeTrabalho';
 
 const FOLGA: Horarios = ['', '', '', ''];
 const selos = (avisos: { selo: string }[]) => avisos.map(a => a.selo);
@@ -130,5 +130,59 @@ describe('a semana', () => {
   });
   it('semana vazia não dá aviso', () => {
     expect(conferirSemana(Array.from({ length: 7 }, () => FOLGA), 42, false).avisos).toEqual([]);
+  });
+});
+
+describe('férias, feriado e atestado (04/12/2026)', () => {
+  const ex = EXEMPLOS.find(e => e.id === '6x1-44')!;
+  const tipos = (i: number, t: TipoDoDia): TipoDoDia[] => Array.from({ length: 7 }, (_, k) => (k === i ? t : 'normal'));
+  it('o dia de férias não tem horário, não é folga e tira 1/6 do limite na fase de 44h', () => {
+    const s = conferirSemana(ex.dias, 44, false, tipos(0, 'ferias'));
+    expect(s.total).toBe(36 * 60);
+    expect(s.descansos).toBe(1);
+    expect(s.abonados).toBe(1);
+    expect(s.limite).toBe(44 * 60 - 440);
+    expect(s.dias[0].avisos).toEqual([]);
+  });
+  it('na fase de 40h o dia abonado tira 8h', () => {
+    expect(conferirSemana(ex.dias, 40, false, tipos(2, 'atestado')).limite).toBe(32 * 60);
+  });
+  it('feriado em branco é abonado; trabalhado avisa que paga em dobro', () => {
+    const vazio = conferirSemana(ex.dias, 44, false, tipos(6, 'feriado'));
+    expect(vazio.descansos).toBe(0);
+    expect(vazio.abonados).toBe(1);
+    const trabalhado = conferirSemana(ex.dias, 44, false, tipos(0, 'feriado'));
+    expect(selos(trabalhado.dias[0].avisos)).toContain('Feriado trabalhado');
+  });
+  it('a semana inteira de férias não pede folga nem dá aviso', () => {
+    const s = conferirSemana(ex.dias, 42, false, Array.from({ length: 7 }, (): TipoDoDia => 'ferias'));
+    expect(s.total).toBe(0);
+    expect(s.avisos).toEqual([]);
+  });
+});
+
+describe('custo das horas extras e o que mudar (04/12/2026)', () => {
+  const ex = EXEMPLOS.find(e => e.id === '6x1-44')!;
+  it('o divisor de cada fase: 220, 210 e 200', () => {
+    expect(custoDasExtras(conferirSemana(ex.dias, 44, false), 2200, false).valorDaHora).toBe(10);
+    expect(custoDasExtras(conferirSemana(ex.dias, 42, false), 2100, false).valorDaHora).toBe(10);
+    expect(custoDasExtras(conferirSemana(ex.dias, 40, false), 2000, false).valorDaHora).toBe(10);
+  });
+  it('a 6x1 de 44h na fase de 40h: 4h extras por semana', () => {
+    const c = custoDasExtras(conferirSemana(ex.dias, 40, false), 2000, false);
+    expect(c.extrasNaSemana).toBe(240);
+    expect(c.custoNoMes).toBeCloseTo(4 * (52 / 12) * 15, 5);
+  });
+  it('conta a hora extra do dia quando passa de 8h, sem acordo', () => {
+    const dia: Horarios = ['08:00', '12:00', '13:00', '19:00'];
+    const s = conferirSemana([dia, FOLGA, FOLGA, FOLGA, FOLGA, FOLGA, FOLGA], 44, false);
+    expect(custoDasExtras(s, 2200, false).extrasNaSemana).toBe(120);
+    expect(custoDasExtras(s, 2200, true).extrasNaSemana).toBe(0);
+  });
+  it('sugere tirar horas e dar folga', () => {
+    const m = oQueMudar(conferirSemana(ex.dias, 40, false));
+    expect(m[0]).toMatch(/^Tirar 4h00 da semana/);
+    expect(m[1]).toBe('Dar mais 1 dia de folga na semana.');
+    expect(oQueMudar(conferirSemana(ex.dias, 44, false))).toEqual([]);
   });
 });
