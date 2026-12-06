@@ -2134,6 +2134,14 @@ try:
     if aberto and LANC.get('acao') == 'editarDebito':
         FORM['h'] = consulta_aberta(principal)
         editar_debito(FORM['h'])
+    # no excluir, o lançamento que ficou aberto é o da conferência do pedido anterior, cortado pelo prazo de 9 min (06/12/2026: o 1º
+    # pedido da 237 parou no meio e os outros 13 falharam com "há um lançamento aberto"): o excluir só abre para conferir, nunca
+    # altera nada, então fecha sem gravar e segue
+    if aberto and LANC.get('acao') in ('excluir', 'excluirVarios'):
+        diag('fechei sem gravar o lançamento que ficou aberto (' + (win32gui.GetWindowText(aberto) or '')[:60] + ')')
+        fechar_sem_gravar(aberto)
+        time.sleep(1)
+        aberto = next((x for x in topo_do_fiscal() if win32gui.IsWindowVisible(x) and win32gui.GetClassName(x).startswith('TfrmEdicaoLanc')), None)
     if aberto:
         falhar('há um lançamento aberto no Contábil (' + (win32gui.GetWindowText(aberto) or '')[:60] + '): feche ou grave antes; não mexi')
     form = abrir_a_consulta(principal)
