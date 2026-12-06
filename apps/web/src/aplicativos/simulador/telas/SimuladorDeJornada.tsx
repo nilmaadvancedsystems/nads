@@ -64,7 +64,7 @@ export function SimuladorDeJornada() {
   // a tela toda (02/12/2026: "aproveita o tamanho da tela"), uma etapa de cada vez
   const etapa = vm.etapa;
   return (
-    <div style={{ padding: estreita ? '12px 12px 48px' : '16px 32px 64px', maxWidth: 1400, margin: '0 auto' }}>
+    <div style={{ padding: estreita ? '12px 12px 48px' : '16px 32px 64px' }}>
       <header style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 0 16px', borderBottom: '1px solid var(--border)' }}>
         <span className="brand-mark" aria-hidden="true"><MarcaN /></span><b>Nilma Contabilidade</b>
         <span style={{ flex: 1 }} />
@@ -136,7 +136,7 @@ function EtapaFuncionario({ vm }: { vm: Vm }) {
     ...(vm.funcionarios.length > 1 ? [{ rotulo: 'Excluir este funcionário', icone: 'lixeira' as NomeIcone, perigo: true, onClick: () => vm.excluir(vm.funcionario.id) }] : []),
   ];
   return (
-    <section className="card sim-funcionario" style={{ margin: 0, maxWidth: 720 }}>
+    <section className="card sim-funcionario" style={{ margin: 0 }}>
       <div className="card-head">
         <h3>Quem você quer simular?</h3>
         <span style={{ flex: 1 }} />
@@ -164,7 +164,7 @@ function EtapaFuncionario({ vm }: { vm: Vm }) {
 /** Etapa 2: a regra, com as três fases à vista. */
 function EtapaRegra({ vm, estreita }: { vm: Vm; estreita: boolean }) {
   return (
-    <section className="card sim-regra" style={{ margin: 0, maxWidth: 720 }}>
+    <section className="card sim-regra" style={{ margin: 0 }}>
       <div className="card-head"><h3>Qual regra você quer simular?</h3></div>
       <Segmentado valor={String(vm.fase)} opcoes={OPCOES_DA_FASE.map(o => ({ ...o, rotulo: estreita ? o.rotulo.split(' · ')[0] : o.rotulo }))} onMudar={v => vm.setFase(Number(v) as Fase)} />
       <ul style={{ margin: '16px 0 0', paddingLeft: 20, display: 'grid', gap: 10 }}>
