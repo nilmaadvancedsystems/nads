@@ -33,6 +33,11 @@ export function roboDePcDoUsuario(): { maquina: string; rotulo: string } | null 
   return robos.roboDePcDaConta(getAuth(appDoEntregas()).currentUser?.uid);
 }
 
+/** A conta de quem está no nads ('' sem login): a fila do robô do PC conta os pedidos do dono (filaDoPc.ts, 02/12/2026). */
+export function uidDoUsuario(): string {
+  return getAuth(appDoEntregas()).currentUser?.uid || '';
+}
+
 export interface PedidoDoFiscal {
   id: string;
   relatorio: RelatorioDoFiscal;

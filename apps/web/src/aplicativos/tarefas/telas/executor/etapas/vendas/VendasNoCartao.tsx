@@ -31,8 +31,9 @@ function Tela() {
 function Pagina() {
   const vm = useCascaConciliador();
   useAbasDaEtapa(vm.abas, vm.onAba);
-  // como antes, a etapa não trava o Próximo: a pessoa confere e segue
-  useRequisitosDaEtapa({ pronto: true, faltam: [] });
+  const sessao = useSessao();
+  // como antes, a etapa não trava o Próximo: a pessoa confere e segue; o check de etapa vista só com a conciliação feita
+  useRequisitosDaEtapa({ pronto: true, faltam: [], semCheckAoVer: !sessao.estado.resultado });
   return (
     <section>
       <header className="topbar">

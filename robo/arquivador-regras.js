@@ -1059,7 +1059,9 @@ const REGRAS_PDF = [
     } },
   // (30/10/2026, 4ª rodada) o DAE da SEFAZ da Bahia (as fazendas da 453, 568 e 572 em Cândido Sales): sem o título, abre por "CÓDIGO DA RECEITA / DATA DE VENCIMENTO" e a
   // especificação da receita é ICMS (a taxa do INEMA, no mesmo modelo, fica de fora: não é ICMS)
-  { tipo: 'DAE', setor: 'FISCAL', re: /DOCUMENTO DE ARRECADACAO ESTADUAL|^[\s\S]{0,300}CODIGO DA RECEITA\s*\n?\s*\d{4}\s*\n?\s*DATA DE VENCIMENTO[\s\S]{0,400}ESPECIFICACAO DA RECEITA\s*\n?\s*ICMS\b/, fonte: '05d §4',
+  // (02/12/2026, feedback DKEWGG do Heverton: "Valor de ICMS não esta aparecendo!") o DUA da SEFAZ do Espírito Santo (a guia da Antecipação ICMS-ES das
+  // filiais do ES, "Documento Único de Arrecadação"): é o DAE de lá. Sem isso a guia ficava "PDF", sem valor, e o Relatório não recebia o ICMS
+  { tipo: 'DAE', setor: 'FISCAL', re: /DOCUMENTO DE ARRECADACAO ESTADUAL|^[\s\S]{0,300}CODIGO DA RECEITA\s*\n?\s*\d{4}\s*\n?\s*DATA DE VENCIMENTO[\s\S]{0,400}ESPECIFICACAO DA RECEITA\s*\n?\s*ICMS\b|^[\s\S]{0,300}DOCUMENTO UNICO DE ARRECADACAO\s*\n?\s*DUA\b/, fonte: '05d §4',
     campos: u => {
       const c = camposDaGuia(u);
       const trib = /TFAMG/.test(u) ? 'TFAMG' : /IPVA/.test(u) ? 'IPVA' : /TAXA/.test(u) && !/ICMS/.test(u) ? 'TAXA' : 'ICMS';
@@ -1099,7 +1101,13 @@ const REGRAS_PDF = [
       const parcelaAmbiental = ORGAO_AMBIENTAL.test(u) && /\bMULTAS?\b|AUTO DE INFRACAO/.test(u) && /\bDAE\s*:?\s*\d{1,3}\s*\/\s*\d{1,3}\b/.test(u);   // "DAE : 10/60" (Kopek) e "DAE 14/60" (Lavica)
       // a receita do DAE (04/11/2026: "preciso que coloque a opção econtador do alterdata como envio e tambem preciso que preencha dae e icms na planilha la, enviei 2 dae via impresso e não preencheu"): no Simples ela diz a coluna do ICMS do Relatório ("Receita: 0327-7 ICMS
       // REC.ANTECIPADO-INDUSTRIA" do SIARE; "Especificação da Receita" no DAE antigo)
-      const rec = /RECEITA:\s*(\d{3,4}-\d[^\n]*?)(?=\s+PERIODO\b|\n|$)/.exec(u) || /ESPECIFICACAO DA RECEITA\s*\n?\s*([^\n]{3,80})/.exec(u);
+      // (02/12/2026) no DUA do ES a receita é o "Serviço" ("ICMS - Antecipação Parcial"): a coluna Antec. do Simples
+      // e no DAE consolidado (várias notas) a receita fica em cada linha da tabela ("00337956766-65 0326-9 ICMS REC.ANTECIPADO-COMERCIO  01 a 30/11/2026 …"):
+      // vale quando todas as linhas têm a mesma (receitas diferentes podem ser colunas diferentes: a pessoa escolhe)
+      const linhasDoConsolidado = [...new Set([...u.matchAll(/\b\d{11}-\d{2}\s+(\d{4}-\d\s+\S[^\n]*?)\s+\d{2} A \d{2}\/\d{2}\/20\d{2}/g)].map(m => m[1].trim()))];
+      const rec = /RECEITA:\s*(\d{3,4}-\d[^\n]*?)(?=\s+PERIODO\b|\n|$)/.exec(u) || /ESPECIFICACAO DA RECEITA\s*\n?\s*([^\n]{3,80})/.exec(u)
+        || (/DOCUMENTO UNICO DE ARRECADACAO/.test(u) ? /(?:^|\n)SERVICO\s*\n\s*([^\n]{3,80})/.exec(u) : null)
+        || (linhasDoConsolidado.length === 1 ? [null, linhasDoConsolidado[0]] : null);
       return Object.assign(c, { receita: rec ? rec[1].trim() : '', tributo: trib, parcelaAmbiental, parcelamento: parcelaAmbiental || /PARCELAMENTO/.test(u.replace(/AUTUACAO,? DIVIDA ATIVA E PARCELAMENTO/g, " ")) })   /* "Nº Documento (autuação, dívida ativa e parcelamento)" é o rótulo do campo, em todo DAE do SIARE */;
     } },
   { tipo: 'DAM', setor: 'FISCAL', re: /DOCUMENTO DE ARRECADACAO MUNICIPAL|\bDAM\b.*PREFEITURA|PREFEITURA[\s\S]{0,300}\bDAM\b/, fonte: '05d §4',

@@ -6,6 +6,7 @@ import { Fragment } from 'react';
 import { createPortal } from 'react-dom';
 import { MenuDeFiltro } from '../../dp/MenuDeFiltro';
 import { SeloDaPrioridade, SeloDoStatus } from '../../delegador/partes/SelosDaTarefa';
+import { ChecklistDaTarefa, textoSemChecklist } from '../../delegador/partes/ChecklistDaTarefa';
 import type { PessoaComFoto } from '../useInicioNovo';
 import { useOutrosColaboradores, type SituacaoDosColaboradores } from '../useOutrosColaboradores';
 import { Foto } from './PainelDoInicio';
@@ -58,7 +59,8 @@ export function OutrosColaboradores({ busca, comFoto, lugarDosFiltros }: { busca
                     {vm.aberta === l.id && (
                       <tr className="ini-colab-detalhe">
                         <td colSpan={7}>
-                          <p className="ini-detalhe-texto">{l.descricao || <span className="fraco">Sem descrição.</span>}</p>
+                          {(textoSemChecklist(l.descricao).trim() || !l.descricao) && <p className="ini-detalhe-texto">{textoSemChecklist(l.descricao) || <span className="fraco">Sem descrição.</span>}</p>}
+                          <ChecklistDaTarefa descricao={l.descricao} />
                           {l.historico.length > 0 && (
                             <ul className="ini-colab-historico">
                               {l.historico.map((h, i) => <li key={i}><span className="fraco num">{h.quando}</span> <b>{h.por}</b> {h.texto}</li>)}

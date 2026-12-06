@@ -8,7 +8,7 @@
 import { useRetorno } from '@nads/ui';
 import { useEffect, useSyncExternalStore } from 'react';
 import { travar, travarLote, travarPedido } from './disjuntorDeGravacao';
-import { natalLigado } from './natal';
+import { aplicarNatal } from './natal';
 import { CHAVE_DO_MODO_DEV as CHAVE, EVENTO_BLOQUEADO, MENSAGEM_BLOQUEADO, modoDevLigado } from './travaDoModoDev';
 
 // a chave e a mensagem moram em travaDoModoDev.ts (sem imports, para a Área do Cliente usar sem levar o disjuntor)
@@ -32,14 +32,9 @@ export function modoDesenvolvedor(): boolean {
 // (nads.css, "O tema de Natal"; @nads/ui natal.tsx); no modo desenvolvedor, ela também troca o azul dele
 if (typeof document !== 'undefined') {
   document.documentElement.toggleAttribute('data-dev', modoDesenvolvedor());
-  document.documentElement.classList.toggle('natal', natalLigado());
-  // a fonte natalina do Feliz NADStal: só baixa com o tema ligado
-  if (natalLigado() && !document.getElementById('fonte-natalina')) {
-    const fonte = Object.assign(document.createElement('link'), {
-      id: 'fonte-natalina', rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@400;700&display=swap',
-    });
-    document.head.append(fonte);
-  }
+  // a classe natal e a fonte natalina do Feliz NADStal, só com o tema ligado (no período e sem a pessoa ter desligado em
+  // Minha conta › Preferências; comum/natal.ts)
+  aplicarNatal();
 }
 
 export function definirModoDesenvolvedor(ligado: boolean) {

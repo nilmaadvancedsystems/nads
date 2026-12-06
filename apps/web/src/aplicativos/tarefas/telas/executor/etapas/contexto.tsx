@@ -33,6 +33,9 @@ export interface RequisitosDaEtapa {
   precisaChequeEspecial?: boolean;
   /** o Pró-labore diz que a empresa não tem a conta de pró-labore (true: a Tarefa dispensa a etapa; 01/12/2026) */
   semProlabore?: boolean;
+  /** a tela não trava o Próximo, mas só abrir não é ter feito (04/12/2026, o Vendas no cartão com o check sem nada feito): a etapa
+   *  da frente vista não ganha o check automático enquanto for true */
+  semCheckAoVer?: boolean;
 }
 
 /** As abas da tela no cabeçalho (como as da Importação: Bancos, Balancete…) e o que fazer ao clicar numa. */

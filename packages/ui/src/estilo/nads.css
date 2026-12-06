@@ -1244,6 +1244,19 @@ tr.linha-excluida > td{color:var(--ink-muted);text-decoration:line-through;}
 /* a etapa sem ferramenta: o que conferir, item por item */
 .executor-conferir{max-width:620px;margin:8px auto 0;padding-left:20px;text-align:left;color:var(--ink);font-size:var(--fs-14);line-height:1.5;}
 .executor-conferir li+li{margin-top:6px;}
+/* a auto-conferência de saldos pelo balancete do Alterdata (só no modo desenvolvedor): a faixa acima da ferramenta */
+.auto-conferencia{margin-bottom:0;}
+.auto-conferencia .hint{margin:6px 0 0;}
+.auto-conferencia-topo{display:flex;align-items:center;gap:8px;font-size:var(--fs-15);}
+.auto-conferencia-topo > svg{width:18px;height:18px;flex:none;}
+.auto-conferencia-ok{border-color:var(--success);background:var(--success-soft);}
+.auto-conferencia-ok .auto-conferencia-topo{color:var(--success-ink);}
+.auto-conferencia-alerta{border-color:var(--warn);background:var(--warn-soft);}
+.auto-conferencia-alerta .auto-conferencia-topo > svg{color:var(--warn);}
+.auto-conferencia-tabela{width:100%;border-collapse:collapse;margin-top:10px;font-size:var(--fs-13);}
+.auto-conferencia-tabela th,.auto-conferencia-tabela td{padding:4px 8px;text-align:left;border-bottom:1px solid var(--border-muted);}
+.auto-conferencia-tabela th{color:var(--ink-muted);font-weight:600;}
+.auto-conferencia-tabela td.num,.auto-conferencia-tabela th.num{text-align:right;font-variant-numeric:tabular-nums;}
 .executor-ferramenta{display:flex;min-height:360px;position:relative;container-type:inline-size;}
 .executor-ferramenta > section{flex:1;min-width:0;}
 /* a tela própria da etapa: o resumo da linha de importação no meio só com lugar (a largura da etapa, como era no iframe) */
@@ -2315,6 +2328,16 @@ main.main:has(> .content > .explorador){padding:0;}
 .papeis-lista li + li{border-top:1px solid var(--border-muted,var(--border));}
 .papeis-item{display:grid;grid-template-columns:auto 44px 1fr auto;align-items:center;gap:8px;padding:5px 10px;font-size:var(--fs-13);cursor:pointer;}
 .papeis-nome{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* o módulo Relatórios (02/12/2026): cada papel do mês numa página, no lugar da janela do Cadastro */
+.relatorio-papel{display:flex;flex-direction:column;gap:16px;padding:20px;}
+.relatorio-topo{display:flex;align-items:center;gap:12px;}
+.relatorio-descricao{margin:0;color:var(--ink-muted);font-size:var(--fs-14,14px);}
+.relatorio-icone{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;background:var(--surface-muted,var(--canvas-subtle));color:var(--accent,var(--ink));flex:none;}
+.relatorio-icone svg{width:18px;height:18px;}
+.relatorio-corpo{display:flex;flex-direction:column;gap:16px;}
+.relatorio-empresas-topo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.relatorio-papel .papeis-lista{max-height:min(56vh,560px);}
+.relatorio-pe{display:flex;align-items:center;gap:8px;justify-content:flex-end;border-top:1px solid var(--border);padding-top:14px;}
 .envio-onde{display:flex;align-items:center;gap:8px;font-size:var(--fs-13) !important;padding:8px 10px !important;border-radius:6px;background:var(--surface-2);}
 
 /* ---------------------------------- Drive com a cara do GitHub (30/09/2026) ----------------------------------
@@ -4852,6 +4875,15 @@ html[data-animacoes=todas] tbody tr:hover{transition-duration:0s;}
 .lcdpr-lancamentos td,.lcdpr-lancamentos th{overflow:hidden;}
 .lcdpr-lancamentos select.select-compact.lanc-sel{width:100%;max-width:none;min-width:0;text-overflow:ellipsis;}
 .lcdpr-lancamentos .lcdpr-corta{max-width:100%;}
+/* a conferência com o LCDPR do Alterdata (03/12/2026): cabe na largura, sem rolar para o lado; o nads e o Alterdata um embaixo do outro */
+.lcdpr-conferencia{table-layout:fixed;width:100%;}
+.lcdpr-conferencia .c-situacao{width:132px;}
+.lcdpr-conferencia .c-data{width:92px;}
+.lcdpr-conferencia .c-documento{width:96px;}
+.lcdpr-conferencia .c-lados{width:34%;}
+.lcdpr-conferencia td,.lcdpr-conferencia th{overflow:hidden;}
+.lcdpr-conferencia .lcdpr-corta{max-width:100%;display:block;}
+.lcdpr-conferencia .lcdpr-lado{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .lcdpr-fornecedor{display:flex;flex-direction:column;gap:1px;min-width:0;max-width:100%;}
 .lcdpr-itens{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-12);color:var(--ink-muted);}
 .lcdpr-doc{display:inline-flex;align-items:center;justify-content:flex-end;gap:2px;max-width:100%;min-width:0;}
@@ -7318,6 +7350,76 @@ tr:hover .icon-btn.ini-sino-cobrar,.ini-linha:hover .icon-btn.ini-sino-cobrar{co
 /* os Detalhes da tarefa crescem com o texto (30/11/2026, o dono: "o tamanho disso ta muito ruim, tem que ficar rolando pra baixo"): a caixa
    acompanha o que está escrito até 60% da tela; só passando disso aparece a rolagem */
 .field textarea.ini-detalhe-caixa{field-sizing:content;min-height:96px;max-height:60vh;resize:vertical;}
+/* o checklist nos Detalhes da tarefa (Vitor, 02/12/2026: "coloque a opção check list"): o rótulo com o 2/5 e o botão
+   Checklist à direita; cada item com a caixinha, o texto sem borda (a borda só no foco) e o × que aparece ao passar o mouse;
+   o feito fica riscado e apagado */
+.tdl-detalhe-rotulo{display:flex;align-items:center;gap:8px;min-height:28px;margin-bottom:6px;}
+.field .tdl-detalhe-rotulo > label,.field .tdl-detalhe-rotulo > .field-rotulo{margin-bottom:0;}
+.tdl-check-progresso{font-size:var(--fs-12,12px);font-weight:600;color:var(--ink-muted);padding:1px 8px;border-radius:999px;background:var(--surface-2);}
+.tdl-check-progresso.completo{color:var(--success-fg, #1a7f37);background:color-mix(in srgb, var(--success-fg, #1a7f37) 14%, transparent);}
+.tdl-detalhe-rotulo .tdl-check-novo{margin-left:auto;gap:6px;}
+.tdl-detalhe-rotulo .tdl-check-novo svg,.tdl-check-mais svg{width:15px;height:15px;}
+.tdl-checklist-caixa{margin-top:8px;}
+.tdl-checklist{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:2px;}
+.field .ini-detalhe-texto + .tdl-checklist{margin-top:10px;}
+.tdl-checklist li{display:flex;align-items:center;gap:10px;min-height:32px;padding:0 4px 0 8px;border-radius:8px;}
+.tdl-checklist:not(.so-ler) li:hover,.tdl-checklist li:focus-within{background:var(--hover-bg);}
+.tdl-checklist input[type="checkbox"]{flex:none;width:16px;height:16px;margin:0;cursor:pointer;accent-color:var(--accent);}
+.tdl-checklist input[type="checkbox"]:disabled{cursor:default;opacity:1;}
+.tdl-checklist .tdl-check-texto{flex:1;min-width:0;}
+/* o item sem cara de caixa: passa por cima da regra dos campos das janelas (o :is(.modal …) input:not(…) do vidro) */
+.tdl-checklist input.tdl-check-texto{height:28px;min-height:28px !important;padding:0 6px;border:1px solid transparent !important;border-radius:6px;
+  background:transparent !important;color:inherit;font:inherit;box-shadow:none;}
+.tdl-checklist input.tdl-check-texto:focus{border-color:var(--border) !important;background:var(--input-bg) !important;outline:none;}
+.tdl-checklist.so-ler .tdl-check-texto{overflow-wrap:anywhere;padding:5px 0;}
+.tdl-checklist li.feito .tdl-check-texto{text-decoration:line-through;color:var(--ink-muted);}
+.tdl-checklist .icon-btn{opacity:0;}
+.tdl-checklist li:hover .icon-btn,.tdl-checklist li:focus-within .icon-btn{opacity:1;}
+@media (hover:none){.tdl-checklist .icon-btn{opacity:1;}}
+.tdl-check-mais{margin-top:4px;gap:6px;color:var(--ink-muted);}
+/* importar o balancete ao delegar (só o Contábil; 03/12/2026): o botão antes do Checklist e a caixa das contas */
+.tdl-detalhe-rotulo .tdl-check-balancete{margin-left:auto;gap:6px;}
+.tdl-detalhe-rotulo .tdl-check-balancete svg{width:15px;height:15px;}
+.tdl-detalhe-rotulo .tdl-check-balancete ~ .tdl-check-novo{margin-left:0;}
+.tdl-detalhe-rotulo .tdl-check-balancete ~ .tdl-check-balancete{margin-left:0;}
+.tdl-detalhe-rotulo .btn-icone-alterdata svg{width:15px;height:15px;}
+.tdl-balancete-periodo{margin-top:8px;}
+.tdl-balancete-meses{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.tdl-balancete-meses .seletor-mes-atual{min-width:0;}
+/* dentro da janela (que já tem o vidro) o desfoque do popover não pega: o fundo sólido, para os meses não ficarem transparentes */
+.tdl-balancete-meses .seletor-mes-pop{left:0;top:auto;bottom:calc(100% + 4px);z-index:40;background:var(--surface-2);-webkit-backdrop-filter:none;backdrop-filter:none;border:1px solid var(--border);}
+.tdl-balancete-periodo{position:relative;z-index:2;}
+.tdl-balancete-obs{display:flex;align-items:center;gap:6px;margin:0 0 6px 26px;}
+.tdl-balancete-lista .tdl-balancete-obs input{flex:1;min-width:0;height:30px;min-height:30px;}
+.tdl-balancete-obs .btn svg{width:14px;height:14px;}
+.tdl-balancete-lista li.no-checklist .tdl-balancete-conta{cursor:default;}
+.tdl-balancete-lista li.no-checklist .tdl-balancete-nome,.tdl-balancete-lista li.no-checklist .tdl-balancete-valor{color:var(--ink-muted);}
+.tdl-balancete-ja{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:var(--fs-11,11px);font-weight:600;color:var(--success-fg, #1a7f37);}
+.tdl-balancete-ja svg{width:12px;height:12px;}
+.field .imp-robo-fiscal{margin-top:8px;}
+.tdl-balancete{margin-top:10px;border:1px solid var(--border);border-radius:10px;padding:10px 10px 8px;display:flex;flex-direction:column;gap:8px;}
+.tdl-balancete-topo{display:flex;align-items:center;gap:8px;min-width:0;}
+.tdl-balancete-topo > svg{width:16px;height:16px;flex:none;color:var(--ink-muted);}
+.tdl-balancete-origem{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-12,12px);}
+.tdl-balancete-filtros{display:flex;align-items:center;gap:12px;}
+.tdl-balancete-filtros input[type="search"]{flex:1;min-width:0;height:32px;}
+.tdl-balancete label.tdl-balancete-so{display:inline-flex;margin:0;align-items:center;gap:6px;white-space:nowrap;font-size:var(--fs-13,13px);cursor:pointer;}
+.tdl-balancete-so input,.tdl-balancete-conta input[type="checkbox"]{width:16px;height:16px;margin:0;flex:none;accent-color:var(--accent);cursor:pointer;}
+.tdl-balancete-lista{list-style:none;margin:0;padding:0;max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:1px;}
+.tdl-balancete-lista li{border-radius:8px;padding:0 6px;}
+.tdl-balancete-lista li:hover,.tdl-balancete-lista li.marcada{background:var(--hover-bg);}
+.tdl-balancete label.tdl-balancete-conta{display:flex;align-items:center;gap:10px;min-height:32px;cursor:pointer;margin:0;font-weight:inherit;}
+.tdl-balancete-codigo{flex:none;min-width:52px;color:var(--ink-muted);font-size:var(--fs-12,12px);}
+.tdl-balancete-nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tdl-balancete-valor{flex:none;text-align:right;font-variant-numeric:tabular-nums;}
+.tdl-balancete-valor.credor{color:var(--ink-muted);}
+.tdl-balancete-vazio{margin:4px 2px;}
+.tdl-balancete-erro{display:flex;align-items:flex-start;gap:6px;margin:8px 0 0;color:var(--danger-fg, #cf222e);font-size:var(--fs-13,13px);}
+.tdl-balancete-erro svg{width:15px;height:15px;flex:none;margin-top:2px;}
+.tdl-balancete .tdl-balancete-erro{margin:0;}
+.tdl-balancete-pe{display:flex;align-items:center;gap:8px;}
+.tdl-balancete-pe > .fraco{flex:1;min-width:0;font-size:var(--fs-12,12px);}
+.tdl-balancete-pe .btn svg{width:15px;height:15px;}
 .ini-prazo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .ini-prazo .chip-row{margin:0;}
 .ini-delegar{display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap;}
@@ -9289,6 +9391,9 @@ html[data-visual="cristal"]{
     backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade)) url(#vidro-lente-grande);}
 }
 .mx-gaveta::before{background:var(--vidro-reflexo), var(--vidro-cheio);}
+/* o feedback aberto fica por cima da janela dos Feedbacks, cheia de texto (02/12/2026): o vidro encorpado dos modais, para a
+   lista de trás não aparecer no meio do texto */
+.feedback-janela::before{background:var(--vidro-reflexo), var(--vidro-regular);}
 /* o vidro surge dobrando a luz, não aparecendo aos poucos (Apple: "gradually modulating the light bending"): o desfoque e a
    cor crescem quando a janela abre */
 @media (prefers-reduced-motion:no-preference){
@@ -9587,7 +9692,6 @@ html.natal[data-visual="cristal"] .drawer{background:var(--vidro-reflexo), var(-
 :root.natal .drawer .drawer-item.active{background:#FFFFFF2E;color:#FFFFFF;}
 :root.natal .drawer .drawer-item:hover{background:#FFFFFF1F;}
 :root.natal .drawer .drawer-item svg{color:#FFFFFFD9;}
-:root.natal .natal-pisca.na-gaveta{border-image:repeating-linear-gradient(90deg, #FFFFFFCC 0 40px, #3FB868 40px 80px) 1;}
 
 /* as bolinhas penduradas nos cartões grandes (Vitor: "nas tabelas, deixa umas bolinhas de árvore de natal penduradas"): duas
    por cartão, num fio fino saindo da borda de cima, em alturas diferentes, entre o título (à esquerda) e as ações (à
@@ -9634,6 +9738,12 @@ html.natal[data-visual="cristal"] .drawer{background:var(--vidro-reflexo), var(-
    animação da Minha página (o !important, como o Interruptor), só não com "reduzir movimento" (aí as luzes ficam acesas) */
 /* o pisca-pisca colorido (02/12/2026, a Área do Cliente: "melhor do que o do Tarefas"): o fio verde-escuro, as lâmpadas em
    gota com o soquete, cada uma acendendo no seu tempo com o halo da própria cor (a cor vem no style, em color) */
+/* a empresa desativada no Cadastro (02/12/2026): a faixa no alto dos Dados da empresa, o botão Desativar embaixo da situação
+   e a linha apagada na lista do Cadastro */
+.cad-inativa{display:flex;align-items:center;gap:10px;margin-bottom:16px;}
+.cad-inativa > span{flex:1;min-width:0;}
+.cad-desativar{margin-top:8px;align-self:flex-start;}
+tr.cad-linha-inativa td{opacity:.6;}
 .natal-rajada{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1500;}
 .natal-rajada span{position:absolute;top:0;line-height:1;}
 .natal-rajada-ponto{border-radius:50%;background:light-dark(#BCCBE0, #FFFFFF);box-shadow:0 0 4px light-dark(#8FA6C7, #FFFFFFAA);}
@@ -9659,8 +9769,13 @@ html.natal[data-visual="cristal"] .drawer{background:var(--vidro-reflexo), var(-
 .natal-luz{animation:natal-cintila var(--d, 3s) ease-in-out var(--a, 0s) infinite !important;}
 @keyframes natal-cintila{0%,100%{opacity:1;}50%{opacity:.3;}}
 @keyframes natal-acende{0%,100%{opacity:.95;}50%{opacity:.22;}}
-/* o mesmo fio no alto da gaveta do ☰: curto, por dentro dos cantos arredondados, na luz branca quente sobre o vermelho */
-:root.natal .natal-pisca.na-gaveta{top:3px;bottom:auto;left:22px;right:22px;height:16px;}
+/* o mesmo fio no alto da gaveta do ☰: curto, por dentro dos cantos arredondados, na luz branca quente sobre o vermelho.
+   Três trechos que dividem a largura (antes eram trechos de 120 px e o último saía cortado na direita, colado na beira e
+   no "Boas festas!"; Vitor, 02/12/2026: "a neve superior tá meio bugada, refaça"): cada trecho encolhe sem distorcer as
+   lâmpadas, e o topo da gaveta desce um pouco para o fio não encostar no título */
+:root.natal .natal-pisca.na-gaveta{top:4px;bottom:auto;left:24px;right:24px;height:18px;}
+:root.natal .natal-pisca.na-gaveta .natal-fio{flex:1 1 0;min-width:0;width:auto;height:18px;}
+:root.natal .drawer-head{margin-top:6px;}
 :root.natal .natal-pisca.na-gaveta .natal-fio-linha{stroke:#FFFFFF;stroke-opacity:.45;}
 :root.natal .natal-pisca.na-gaveta .natal-luz-nucleo{fill:#FFF1CC;}
 :root.natal .natal-pisca.na-gaveta .natal-luz-brilho{fill:#FFE7A8;}
@@ -9700,6 +9815,10 @@ html.natal[data-visual="cristal"] .drawer{background:var(--vidro-reflexo), var(-
   background:radial-gradient(120% 90% at 50% 0%, #1B4D33 0%, #0E2A1C 55%, #07150E 100%);color:#FFFFFF;
   animation:feliz-nadstal-entra .45s ease-out both !important;}
 @keyframes feliz-nadstal-entra{from{opacity:0;}to{opacity:1;}}
+/* o toque na tela de Natal não pisca azul no celular (02/12/2026, o app da Área do Cliente: "quando eu clico na tela com a
+   questão do natal ela pisca azul"): sem o realce de toque do Android, sem o anel do foco (a tela recebe o foco para o teclado)
+   e sem selecionar o texto num toque demorado */
+.feliz-nadstal{-webkit-tap-highlight-color:transparent;outline:none;-webkit-user-select:none;user-select:none;}
 .feliz-nadstal-neve{position:absolute;inset:0;pointer-events:none;}
 .feliz-nadstal-neve i{position:absolute;top:0;left:var(--x);width:var(--tam);height:var(--tam);border-radius:50%;background:#FFFFFF;opacity:var(--op);
   translate:0 -12px;animation:natal-cai var(--dur) linear var(--atraso) infinite, natal-balanca var(--balanco) ease-in-out var(--atraso) infinite alternate !important;}
@@ -9884,10 +10003,11 @@ html.natal[data-visual="cristal"] .drawer{background:var(--vidro-reflexo), var(-
 /* a neve que se solta do alto da gaveta, 1 em 10 aberturas (natal.tsx NeveDaGaveta): a faixa de neve acumulada da beira de
    cima escorrega e some, e os flocos caem dela com um balanço de lado, em ~2 s; não pega o clique */
 .natal-neve-gaveta{position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none;border-radius:inherit;}
-.natal-neve-gaveta::before{content:"";position:absolute;left:0;right:0;top:0;height:9px;
+.natal-neve-gaveta::before{content:"";position:absolute;left:0;right:0;top:0;height:9px;transform-origin:50% 0;
   background:var(--natal-neve-a), var(--natal-neve-b);background-repeat:repeat-x;background-size:560px 9px, 389px 7px;background-position:-90px 0, -20px 0;
   animation:natal-gaveta-escorrega 1.3s cubic-bezier(.5,0,.75,0) .1s both !important;}
-@keyframes natal-gaveta-escorrega{from{transform:none;opacity:1;}70%{opacity:.9;}to{transform:translateY(22px);opacity:0;}}
+/* a faixa some no lugar (afinando para a borda de cima), sem descer por cima do pisca-pisca */
+@keyframes natal-gaveta-escorrega{from{transform:none;opacity:1;}55%{opacity:.9;}to{transform:scaleY(.35);opacity:0;}}
 .natal-neve-gaveta i{position:absolute;top:2px;left:var(--x);width:var(--tam);height:var(--tam);border-radius:50%;background:#FFFFFF;
   box-shadow:0 0 2px rgba(255,255,255,.7);opacity:0;animation:natal-gaveta-cai var(--dur) cubic-bezier(.45,0,.8,.6) var(--atraso) both !important;}
 @keyframes natal-gaveta-cai{0%{opacity:0;transform:none;}12%{opacity:.95;}100%{opacity:0;transform:translate(var(--deriva), var(--queda));}}
@@ -9906,3 +10026,59 @@ html.natal[data-visual="cristal"] .drawer{background:var(--vidro-reflexo), var(-
    --natal-neve) e mais presente, de 0,7 a 0,9 (no escuro, o branco continua com a opacidade sorteada) */
 @media (prefers-color-scheme:light){:root.natal:not([data-theme="dark"]) .natal-neve i{opacity:calc(.55 + var(--op) * .5);}}
 :root.natal[data-theme="light"] .natal-neve i{opacity:calc(.55 + var(--op) * .5);}
+/* o item de conta do balancete no checklist (04/12/2026): o código para copiar, a conta, o saldo e a observação separados; o Vitor, no
+   mesmo dia: sem a caixa no código (só o copiar), devedor azul e credor vermelho sem negrito com R$, o cartão menor */
+.tdl-checklist li.tdl-check-conta{position:relative;align-items:flex-start;gap:8px;padding:5px 10px 5px 8px;min-height:0;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);margin-bottom:4px;}
+.tdl-checklist li.tdl-check-conta > input[type="checkbox"]{margin-top:4px;}
+.tdl-checklist li.tdl-check-conta .icon-btn{position:absolute;right:4px;bottom:3px;margin:0;}
+.tdl-cc{flex:1;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:1px;}
+.tdl-cc-topo{display:flex;align-items:center;gap:8px;min-width:0;width:100%;line-height:1.35;}
+.tdl-cc-codigo{flex:none;display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:var(--fs-13,13px);padding:0;border:0;background:none;color:var(--ink);cursor:pointer;}
+.tdl-cc-codigo svg{width:13px;height:13px;color:var(--ink-muted);}
+.tdl-cc-codigo:hover svg{color:var(--accent);}
+.tdl-cc-nome{flex:1;min-width:0;font-weight:600;font-size:var(--fs-13,13px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tdl-cc-saldo{flex:none;font-weight:400;font-size:var(--fs-13,13px);font-variant-numeric:tabular-nums;color:var(--ink);}
+.tdl-cc-saldo.dc-d{color:#4f8ff7;}
+.tdl-cc-saldo.dc-c{color:#ef5350;}
+.tdl-cc-obs{margin:0;font-size:var(--fs-12,12px);line-height:1.4;color:var(--ink-muted);white-space:pre-wrap;overflow-wrap:anywhere;}
+textarea.tdl-cc-obs{width:100%;resize:none;overflow:hidden;min-height:22px !important;padding:2px 30px 2px 6px;margin-left:-6px;border:1px solid transparent !important;border-radius:6px;background:transparent !important;color:var(--ink-muted);font:inherit;font-size:var(--fs-12,12px);}
+textarea.tdl-cc-obs:hover{border-color:var(--border) !important;}
+textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(--input-bg) !important;color:var(--ink);outline:none;}
+.tdl-checklist li.tdl-check-conta.feito .tdl-cc-nome,.tdl-checklist li.tdl-check-conta.feito .tdl-cc-obs{text-decoration:line-through;color:var(--ink-muted);}
+@media (max-width:520px){.tdl-cc-topo{flex-wrap:wrap;}.tdl-cc-nome{white-space:normal;flex-basis:100%;order:3;}}
+.tdl-import-robo{display:inline-flex;align-items:center;gap:8px;}
+.tdl-detalhe-rotulo > .popover-wrap:has(.tdl-check-balancete){margin-left:auto;}
+.imp-robo-mini .imp-robo-priorizar{height:26px;padding:0 8px;font-size:var(--fs-12,12px);white-space:nowrap;}
+/* a lista do Delegar com o saldo (04/12/2026): uma linha por conta, o código, o nome inteiro e o saldo (devedor azul, credor vermelho) */
+.delegar-lista{display:flex;flex-direction:column;border:1px solid var(--border);border-radius:10px;max-height:46vh;overflow:auto;}
+.delegar-linha{display:flex;align-items:center;gap:12px;padding:7px 12px;border-bottom:1px solid var(--border);cursor:pointer;min-width:0;}
+.delegar-linha:last-child{border-bottom:0;}
+.delegar-linha:hover{background:var(--hover-bg);}
+.delegar-lista.so-ver .delegar-linha{cursor:default;}
+.delegar-lista.so-ver .delegar-linha:hover{background:none;}
+.delegar-linha input[type="checkbox"]{flex:none;width:16px;height:16px;margin:0;accent-color:var(--accent);}
+.delegar-linha-codigo{flex:none;width:64px;color:var(--ink-muted);font-size:var(--fs-13,13px);font-variant-numeric:tabular-nums;}
+.delegar-linha-nome{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-14,14px);}
+.delegar-linha-saldo{flex:none;font-size:var(--fs-13,13px);font-variant-numeric:tabular-nums;color:var(--ink);}
+.delegar-linha-saldo.dc-d{color:#4f8ff7;}
+.delegar-linha-saldo.dc-c{color:#ef5350;}
+
+/* o balancete em tela cheia (Vitor, 04/12/2026: "deixa eu deixar de tela cheia"; "só a questão do balancete, uma visão mais macro,
+   não a tarefa toda"): a caixa das contas por cima de tudo, com a lista na altura da tela */
+.tdl-balancete.tdl-balancete-cheio{position:fixed;inset:16px;z-index:1200;margin:0;height:auto;max-height:none;background:var(--surface);box-shadow:var(--shadow-lg);padding:14px 16px 12px;}
+.tdl-balancete.tdl-balancete-cheio .tdl-balancete-lista{flex:1 1 auto;max-height:none;}
+/* o × de tirar a conta da lista do balancete: aparece com o mouse em cima da linha */
+.tdl-balancete-tirar{flex:none;opacity:0;width:24px;height:24px;}
+.tdl-balancete-tirar svg{width:13px;height:13px;}
+.tdl-balancete-lista li:hover .tdl-balancete-tirar,.tdl-balancete-tirar:focus-visible{opacity:1;}
+.tdl-balancete-tirar:hover{color:var(--destructive);}
+/* Enviar vários holerites (04/12/2026) */
+.modal.registro-novo.cart-holerites-lote{max-width:860px;}
+.cart-holerites-tabela select{max-width:220px;}
+.cart-holerites-tabela td{vertical-align:middle;}
+.cart-lote-sem-pessoa td{background:var(--warning-soft, rgba(219,109,40,.08));}
+.cart-lote-enviado td{opacity:.7;}
+.cart-lote-ok,.cart-lote-erro{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-13);}
+.cart-lote-ok{color:var(--success);}
+.cart-lote-erro{color:var(--destructive);}
+.cart-lote-ok svg,.cart-lote-erro svg{width:14px;height:14px;}

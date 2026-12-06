@@ -36,6 +36,8 @@ export * from './guiaPaga';
 export * from './parcelamentos';
 export * from './sciReport';
 export * from './sciReportCliente';
+// o app Android da Área do Cliente (02/12/2026): o token no link colado e o caminho do link que abre o app
+export * from './appDoCliente';
 
 /** Quem o link mostra: as empresas, o contato do escritório e quando o robô atualizou. */
 export interface ResumoDoCliente {

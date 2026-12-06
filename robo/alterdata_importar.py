@@ -4,34 +4,43 @@
 # Baixar). Usa o Contábil JÁ ABERTO E LOGADO (nunca digita login nem senha).
 #
 # O caminho: aba Lançamentos → Importação financeira (texto ou planilha) → (se pedir o sistema: "Importação texto ou
-# planilha" → Avançar) → a empresa, "Criar novo Lote", a descrição do lote, o caminho da planilha, o layout
+# planilha" → Avançar) → a empresa, "Importar em Lote já existente" (o MOVIMENTO do ano; 04/12/2026), o caminho da planilha, o layout
 # "Importação Personalizada - Excel" → Concluir.
 #
-# O lote (Vitor, 18/11/2026, gravou o caminho): sempre o lote "IMPORTAÇÃO NADS". Existe: "Importar em Lote já
-# existente" → a lupa → a Pesquisa de Seleção de lote → pesquisa o nome → a 1ª linha → Selecionar. Não existe: "Criar novo
-# Lote" com esse nome. No erro, a tela fica onde parou (Vitor: "deixe onde ele parou, porque ai eu ajudo voces"); mensagem do
+# O lote (Vitor, 04/12/2026: "não vai ser mais importação nads, vai ser em um lote existente MOVIMENTO [ANO]"): sempre o
+# "MOVIMENTO <ano>" já existente: "Importar em Lote já existente" → a lupa → a Pesquisa de Seleção de lote → pesquisa o nome →
+# a 1ª linha → Selecionar. Não achou: para e avisa, nunca cria outro (o "IMPORTAÇÃO NADS" e o "Criar novo Lote" saíram).
+# No erro, a tela fica onde parou (Vitor: "deixe onde ele parou, porque ai eu ajudo voces"); mensagem do
 # Alterdata no meio da importação vira o erro do pedido, com o texto, e fica aberta (Vitor: "se apareceu outra mensagem, o robo
 # deve mandar o erro e aparecer no nads").
 #
 # Travas (só importa o que foi pedido):
 # - só clica em Concluir com a empresa, a descrição, o arquivo e o layout conferidos na tela;
-# - lote já existente só o "IMPORTAÇÃO NADS" (conferido na tela); nunca mexe no layout (Configurar Layout fica intocado);
+# - lote só o "MOVIMENTO <ano>" já existente (conferido na tela); nunca mexe no layout (Configurar Layout fica intocado);
 # - depois do Concluir: mensagem só com OK é lida e fechada; pergunta (Sim/Não) nunca leva Sim: o roteiro conta o que ela
 #   perguntava, responde Não e para;
 # - cada janela nova que aparecer vai para o log (DIAG:), para conferir o que o Alterdata mostrou.
 #
 # Uso: python alterdata_importar.py <código> <descrição do lote> <caminho da planilha .xls>
 # Escreve PASSO: … / CLIQUE: … e, no fim, RESULTADO: {"ok":true,"mensagens":[…]} ou {"ok":false,"erro":"…","mensagens":[…]}.
-import json, os, sys, time
+import json, os, re, sys, time
 
 from pywinauto import Desktop, mouse
 
 sys.stdout.reconfigure(encoding='utf-8')
 CODIGO, LOTE, PLANILHA = sys.argv[1], sys.argv[2], sys.argv[3]
 LAYOUT = 'Importação Personalizada - Excel'
-# o lote do nads no Contábil (18/11/2026, Vitor: "o nome do lote em caps lock IMPORTAÇÃO NADS"): um só; o nome vai COLADO (o
-# type_keys não digitava o Ç e o Ã nas caixas do Alterdata)
-LOTE_NADS = 'IMPORTAÇÃO NADS'
+# o nome do lote vai COLADO (o type_keys não digitava o Ç e o Ã nas caixas do Alterdata)
+# o lote (04/12/2026, Vitor: "ao invés de jogar no IMPORTAÇÃO NADS, colocar no lote MOVIMENTO [ANO]"; "marca importar em lote já
+# existente"; "não cria outro"): o MOVIMENTO do ano dos lançamentos, que a fila manda (o ano das datas da planilha). Só o já
+# existente: sem ele, o robô para e avisa
+# os lotes da Vendas no cartão (04/12/2026, Vitor: "em lotes diferentes": "Cielo em CIELO 10/2026 e vendas sem cartão, SAIDAS/2026"):
+# o da bandeira por mês e o das saídas por ano. Esses o robô pesquisa primeiro e, sem eles, cria uma vez com o nome pedido (da
+# próxima vez a pesquisa acha). O MOVIMENTO nunca é criado
+LOTES_QUE_CRIA = re.compile(r'^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}/\d{4}$|^SAIDAS/\d{4}$')
+_PEDIDO = LOTE.strip().upper()
+LOTE_NADS = _PEDIDO if re.match(r'^MOVIMENTO \d{4}$', _PEDIDO) or LOTES_QUE_CRIA.match(_PEDIDO) else 'MOVIMENTO ' + time.strftime('%Y')
+PODE_CRIAR = bool(LOTES_QUE_CRIA.match(LOTE_NADS))
 d = Desktop(backend='win32')
 mensagens = []
 CLASSE = 'TfrmImportacaoLotes'   # a janela da importação (trocada pela que abrir de verdade)
@@ -62,9 +71,20 @@ def so_contabil(ws):
     except Exception:
         return ws
 
+def todas_as_janelas():
+    """As janelas da área de trabalho. Uma janela que fecha no meio da lista (o "Aguarde" que o Contábil abre e fecha ao montar
+    o relatório) não derruba o roteiro: lista de novo (02/12/2026, o Balancete da 363: "Handle … is not a vaild window handle")."""
+    for _ in range(10):
+        try:
+            return d.windows()
+        except Exception:
+            time.sleep(.2)
+    return []
+
+
 def janelas(cls=None):
     r = []
-    for w in d.windows():
+    for w in todas_as_janelas():
         try:
             if w.is_visible() and (cls is None or w.class_name() == cls):
                 r.append(w)
@@ -110,6 +130,20 @@ def texto_da_mensagem(w):
     return ' '.join(partes)[:400]
 
 
+def escala_do_monitor(h):
+    """A escala do monitor da janela (1 = 100%, 2 = 200%): o Alterdata não informa o DPI certo ao Windows; vale o do monitor."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        mon = ctypes.windll.user32.MonitorFromWindow(h, 2)
+        x, y = wintypes.UINT(), wintypes.UINT()
+        if ctypes.windll.shcore.GetDpiForMonitor(mon, 0, ctypes.byref(x), ctypes.byref(y)) == 0 and x.value:
+            return x.value / 96
+    except Exception:
+        pass
+    return 1
+
+
 def botoes(w):
     return [(b, (b.window_text() or '').replace('&', '').strip()) for b in filhos(w) if b.class_name() in BOTOES]
 
@@ -149,7 +183,7 @@ def limpar():
         apertar(w, ('Não', 'Nao', 'No', 'Cancelar') + (() if ENSAIO else ('OK',)))
     for w in [x for x in janelas() if x.class_name() in ('TfrmImportacaoLotes', CLASSE)]:
         if apertar(w, ('Fechar', 'Cancelar')):
-            time.sleep(.8)
+            time.sleep(.5)
         try:
             if w.is_visible():   # o clique não pegou (outra janela na frente): fecha pela mensagem de fechar
                 w.close()
@@ -238,6 +272,58 @@ def com_tela(motivo, nome):
         return motivo
 
 
+def escolher_layout(imp, lay, tentativa):
+    """O layout pela lupa do campo (Vitor, 02/12/2026: "na lupa que dá pra selecionar"; o botão ao lado do campo é o lápis, que
+    abre o cadastro dos Leiautes): a lupa é o botão dentro do próprio campo e abre a lista com a pesquisa. A pesquisa filtra no
+    Enter; o duplo clique na linha escolhe ("seleciona dando double click")."""
+    from pywinauto import keyboard
+    rl = lay.rectangle()
+    pop = janelas('TcxPopupEditPopupWindow')
+    if not pop:
+        clique('lupa do layout' + (' (de novo)' if tentativa > 1 else ''))
+        mouse.click(coords=(rl.right - 12, (rl.top + rl.bottom) // 2))
+        pop = esperar(lambda: janelas('TcxPopupEditPopupWindow'), 5)
+    if not pop:
+        print('DIAG: a lista da lupa do layout não abriu (tentativa ' + str(tentativa) + ')', flush=True)
+        return
+    pop = pop[0]
+    time.sleep(.3)
+    busca = filhos(pop, 'TcxCustomInnerTextEdit')
+    grade = filhos(pop, 'TcxGridSite')
+    if not grade:
+        print('DIAG: a lista da lupa sem a grade', flush=True)
+        return
+    if busca:
+        rb = busca[0].rectangle()
+        clique('pesquisa da lupa: Personalizada - Excel')
+        mouse.click(coords=((rb.left + rb.right) // 2, (rb.top + rb.bottom) // 2))
+        time.sleep(.2)
+        # limpa pelo Backspace (o Ctrl+A não seleciona nessa caixa: a 2ª pesquisa virava "ExcelPersonalizada") e pesquisa o nome
+        # sem o acento ("Excel" só trazia o "excel teste" na frente)
+        keyboard.send_keys('{END}' + '{BACKSPACE 40}', pause=0.01)
+        keyboard.send_keys('Personalizada - Excel', pause=0.02, with_spaces=True)
+        keyboard.send_keys('{ENTER}', pause=0.05)   # filtra no Enter
+        time.sleep(.6)
+        try:
+            print('DIAG: a pesquisa da lupa ficou "' + (busca[0].window_text() or '') + '"', flush=True)
+        except Exception:
+            pass
+        if not janelas('TcxPopupEditPopupWindow'):
+            print('DIAG: layout na tela depois do Enter "' + (lay.window_text() or '') + '"', flush=True)
+            return
+    rg = grade[0].rectangle()
+    print('DIAG: a grade da lupa ' + str(rg.width()) + 'x' + str(rg.height()) + ' em ' + str(rg.left) + ',' + str(rg.top), flush=True)
+    # o duplo clique na 1ª linha (a altura dela depende do cabeçalho): começa onde ela costuma estar e tenta as outras alturas
+    for y in (28, 44, 12, 60):
+        clique('duplo clique na linha (' + str(y) + ' pontos abaixo do topo da grade)')
+        mouse.double_click(coords=(rg.left + 150, rg.top + y))
+        time.sleep(.6)
+        if not janelas('TcxPopupEditPopupWindow') or (lay.window_text() or '').strip() == LAYOUT:
+            print('DIAG: o duplo clique pegou a ' + str(y) + ' pontos do topo da grade', flush=True)
+            break
+    print('DIAG: layout na tela depois da tentativa ' + str(tentativa) + ' "' + (lay.window_text() or '') + '"', flush=True)
+
+
 def preparar_tela():
     """A tela acesa enquanto o roteiro roda (sem trocar a resolução): alterdata_tela.py (09/11/2026)."""
     try:
@@ -286,11 +372,11 @@ try:
     principal.set_focus()
     if not principal.is_maximized():
         principal.maximize()
-    time.sleep(.5)
+    time.sleep(.3)
     import win32gui
     if win32gui.GetForegroundWindow() != principal.handle:
         principal.set_focus()
-        time.sleep(.5)
+        time.sleep(.3)
     if win32gui.GetForegroundWindow() != principal.handle:
         fim(ok=False, erro='o Contábil não veio para a frente (outra janela por cima); não cliquei em nada')
 
@@ -329,10 +415,10 @@ try:
             falhar('não achei o Avançar')
         clique('Avançar')
         av[0].click_input()
-        time.sleep(1)
+        time.sleep(.6)
     if not esperar(lambda: filhos(imp, 'TcxLabel', 'Descrição do lote'), 10):
         falhar('a tela com a empresa, o lote e a planilha não apareceu')
-    time.sleep(.5)
+    time.sleep(.3)
 
     # ── a empresa (o campo pequeno de cima; o nome aparece ao lado)
     passo('empresa ' + CODIGO)
@@ -343,7 +429,7 @@ try:
     clique('campo Empresa: ' + str(int(CODIGO)))
     digitar(emp, str(int(CODIGO)))
     emp.type_keys('{TAB}', pause=0.05)
-    time.sleep(1.2)
+    time.sleep(.8)
     for w in mensagens_abertas():
         falhar('o Alterdata mostrou uma mensagem ao escolher a empresa ' + CODIGO + ': ' + texto_da_mensagem(w))
     ret = emp.rectangle()
@@ -354,26 +440,31 @@ try:
     if so_numeros(emp.window_text()) != int(CODIGO):
         falhar('o código na tela (' + emp.window_text() + ') não é o ' + CODIGO)
 
-    # ── o lote "IMPORTAÇÃO NADS": existe, seleciona; não existe, cria (18/11/2026)
+    # ── o lote: MOVIMENTO [ano] só o já existente (04/12/2026; sem ele, para); o da bandeira e o das saídas, pesquisa e, sem ele, cria
     passo('lote "' + LOTE_NADS + '"')
     if LOTE.strip() and norm(LOTE) != norm(LOTE_NADS):
         print('DIAG: o pedido trouxe o lote "' + LOTE + '"; uso "' + LOTE_NADS + '"', flush=True)
+    if not filhos(imp, 'TcxRadioButton', 'Importar em Lote já existente'):
+        falhar('não achei "Importar em Lote já existente"')
     lote_ok = False
     existente = filhos(imp, 'TcxRadioButton', 'Importar em Lote já existente')
     if existente:
         clique('Importar em Lote já existente')
         existente[0].click_input()
-        time.sleep(.6)
+        time.sleep(.4)
         # a lupa do lote: o TcxButton sem texto mais perto de onde o Vitor clicou (239,147 na janela)
         ri = imp.rectangle()
-        alvo = (ri.left + 239, ri.top + 147)
+        # o lugar foi medido com a tela a 100%; o PC do Vitor está a 200% (04/12/2026: a lupa em 472,276 ficava "longe" de 239,147,
+        # o robô não clicava e caía no Criar novo Lote, um lote novo a cada importação): a escala do monitor
+        k = escala_do_monitor(imp.handle)
+        alvo = (ri.left + int(239 * k), ri.top + int(147 * k))
         lupas = [b for b in filhos(imp, 'TcxButton') if not (b.window_text() or '').strip()]
         def distancia(b):
             r = b.rectangle()
             return abs((r.left + r.right) // 2 - alvo[0]) + abs((r.top + r.bottom) // 2 - alvo[1])
         lupas.sort(key=distancia)
         print('DIAG: lupas do lote ' + str([(b.rectangle().left - ri.left, b.rectangle().top - ri.top) for b in lupas[:4]]), flush=True)
-        if lupas and distancia(lupas[0]) < 80:
+        if lupas and distancia(lupas[0]) < 80 * k:
             antes_pesq = {w.handle for w in janelas('TPesquisaGeralView')}
             clique('lupa do lote')
             lupas[0].click_input()
@@ -390,7 +481,7 @@ try:
                 if grade and sel:
                     rg = grade[0].rectangle()
                     clique('1ª linha da pesquisa')
-                    mouse.click(coords=(rg.left + 120, rg.top + 30))
+                    mouse.click(coords=(rg.left + int(120 * k), rg.top + int(30 * k)))
                     time.sleep(.4)
                     clique('Selecionar')
                     sel[0].click_input()
@@ -409,21 +500,24 @@ try:
         campos = textos_dos_campos(imp)
         print('DIAG: campos depois da pesquisa ' + str([t for _, t in campos][:20]), flush=True)
         lote_ok = any(norm(t) == norm(LOTE_NADS) for _, t in campos)
+    if not lote_ok and not PODE_CRIAR:
+        # nunca cria outro (04/12/2026, Vitor: "não cria outro"): sem o lote do ano no Alterdata, para e avisa
+        falhar('não achei o lote "' + LOTE_NADS + '" no Alterdata (Importar em Lote já existente); não criei outro')
     if lote_ok:
         print('DIAG: o lote "' + LOTE_NADS + '" já existia: selecionado', flush=True)
     else:
+        # o lote da bandeira ou das saídas que ainda não existe: Criar novo Lote com o nome pedido (a pesquisa achou nada)
         novo = filhos(imp, 'TcxRadioButton', 'Criar novo Lote')
         if not novo:
             falhar('não achei "Criar novo Lote"')
         clique('Criar novo Lote')
         novo[0].click_input()
         time.sleep(.4)
-        # a descrição do lote (o TcxTextEdit logo abaixo do rótulo "Descrição do lote")
         rot = filhos(imp, 'TcxLabel', 'Descrição do lote')
         if not rot:
             falhar('não achei o campo Descrição do lote')
         rr = rot[0].rectangle()
-        desc = [c for c in filhos(imp, 'TcxTextEdit') if 0 <= c.rectangle().top - rr.bottom < 30]
+        desc = [c for c in filhos(imp, 'TcxTextEdit') if 0 <= c.rectangle().top - rr.bottom < 30 * escala_do_monitor(imp.handle)]
         if not desc:
             falhar('não achei o campo Descrição do lote')
         desc = desc[0]
@@ -433,6 +527,7 @@ try:
         lote_ok = norm(desc.window_text()) == norm(LOTE_NADS)
         if not lote_ok:
             falhar('a descrição do lote na tela ficou "' + (desc.window_text() or '') + '", não "' + LOTE_NADS + '"')
+        print('DIAG: o lote "' + LOTE_NADS + '" não existia: criado com esse nome', flush=True)
 
     # ── o arquivo
     passo('planilha')
@@ -440,33 +535,27 @@ try:
     digitar(arq, PLANILHA)
     time.sleep(.3)
 
-    # ── o layout LAYOUT MISTER (a lista com pesquisa; a 1ª linha depois de pesquisar é o nome exato)
+    # ── o layout (a lista com pesquisa; a 1ª linha depois de pesquisar é o nome exato). Vitor, 02/12/2026: com o "LAYOUT
+    # MISTER" escolhido na tela (o Alterdata lembra o último), o robô tinha de abrir a lista e travava ali, com um erro sem
+    # texto. Agora pela lupa do campo e o duplo clique na pesquisa (o caminho do Vitor), duas tentativas e o que a tela
+    # mostrou no DIAG.
     passo('layout ' + LAYOUT)
     lay = filhos(imp, 'TcxPopupEdit')
     if not lay:
         falhar('não achei o campo Layout de importação')
     lay = lay[0]
+    print('DIAG: layout na tela antes "' + (lay.window_text() or '') + '"', flush=True)
+    for tentativa in (1, 2):
+        if (lay.window_text() or '').strip() == LAYOUT:
+            break
+        escolher_layout(imp, lay, tentativa)
     if (lay.window_text() or '').strip() != LAYOUT:
-        rl = lay.rectangle()
-        clique('lista de layouts')
-        mouse.click(coords=(rl.right - 12, (rl.top + rl.bottom) // 2))
-        pop = esperar(lambda: janelas('TcxPopupEditPopupWindow'), 5)
-        if not pop:
-            falhar('a lista de layouts não abriu')
-        pop = pop[0]
-        busca = filhos(pop, 'TcxCustomInnerTextEdit')
-        grade = filhos(pop, 'TcxGridSite')
-        if not busca or not grade:
-            falhar('não achei a pesquisa da lista de layouts')
-        digitar(busca[0], 'Personalizada - Excel')   # sem acento: o type_keys não digita ç/ã nessa caixa
-        time.sleep(.8)
-        rg = grade[0].rectangle()
-        clique(LAYOUT)
-        # a 1ª linha da lista filtrada: duplo clique escolhe e fecha a lista
-        mouse.double_click(coords=(rg.left + 120, rg.top + 33))
-        time.sleep(.8)
-    if (lay.window_text() or '').strip() != LAYOUT:
-        falhar('o layout na tela é "' + (lay.window_text() or '') + '", não ' + LAYOUT)
+        for w in janelas('TcxPopupEditPopupWindow'):   # a lista que ficou aberta: fecha (o campo continua como estava)
+            try:
+                w.type_keys('{ESC}')
+            except Exception:
+                pass
+        falhar('não consegui escolher o layout "' + LAYOUT + '": na tela ficou "' + (lay.window_text() or '') + '"')
 
     # ── tudo conferido antes do Concluir
     confere = {
@@ -499,9 +588,40 @@ try:
     conc = [b for b, t in botoes(imp) if t == 'Concluir']
     if not conc:
         falhar('não achei o Concluir')
-    antes = {w.handle for w in d.windows()}
+    antes = {w.handle for w in todas_as_janelas()}
+    # a janela da importação na frente antes do clique (04/12/2026, Vitor: "pra importar precisa clicar em concluir lá no
+    # Alterdata, ensina o robô": o clique não pegou e o robô ficou 5 min esperando o resultado)
+    try:
+        import alterdata_processo
+        alterdata_processo.trazer_para_frente(imp.handle)
+        time.sleep(.4)
+    except Exception:
+        pass
     clique('Concluir (o Alterdata importa a planilha)')
     conc[0].click_input()
+    concluido_em = time.time()
+    recliques = 0
+
+    def alterdata_ocupado():
+        # importando (a janela não responde em 2 s): não é para clicar de novo, senão importa duas vezes
+        try:
+            import ctypes
+            from ctypes import wintypes
+            if ctypes.windll.user32.IsHungAppWindow(imp.handle):
+                return True
+            r = wintypes.DWORD()
+            ok = ctypes.windll.user32.SendMessageTimeoutW(imp.handle, 0, 0, 0, 0x0002, 2000, ctypes.byref(r))
+            return not ok
+        except Exception:
+            return True
+
+    def concluir_ainda_na_tela():
+        if alterdata_ocupado():
+            return []
+        try:
+            return [b for b, t in botoes(imp) if t == 'Concluir' and b.is_visible() and b.is_enabled()]
+        except Exception:
+            return []
 
     # ── o que o Alterdata responde (06/11/2026, visto na 292): a própria janela vira "Resultado da operação", um texto com
     # o que aconteceu (ex.: "Linhas do arquivo que apresentaram lançamentos com data menor ou igual a data de trava
@@ -540,6 +660,27 @@ try:
             break
         if not janelas(CLASSE):
             falhar('a janela da importação fechou sem mostrar o resultado')
+        # o Concluir que não pegou: 8 s sem resultado e o botão ainda lá, de novo (a janela na frente; a 2ª vez pelo próprio botão)
+        if recliques < 2 and time.time() - concluido_em > 8:
+            ainda = concluir_ainda_na_tela()
+            if ainda:
+                recliques += 1
+                print('DIAG: o Concluir não pegou em 8 s; clico de novo (' + str(recliques) + ')', flush=True)
+                try:
+                    import alterdata_processo
+                    alterdata_processo.trazer_para_frente(imp.handle)
+                    time.sleep(.4)
+                except Exception:
+                    pass
+                clique('Concluir de novo (' + str(recliques) + ')')
+                try:
+                    if recliques == 1:
+                        ainda[0].click_input()
+                    else:
+                        ainda[0].click()
+                except Exception as e:
+                    print('DIAG: o Concluir de novo deu ' + type(e).__name__, flush=True)
+                concluido_em = time.time()
     if not texto:
         falhar('a importação não terminou em 5 min')
     linhas = [l.strip() for l in texto.splitlines() if l.strip()]
@@ -552,4 +693,4 @@ try:
 except SystemExit:
     raise
 except Exception as e:
-    falhar('o roteiro parou: ' + str(e)[:200])
+    falhar('o roteiro parou: ' + (type(e).__name__ + (': ' + str(e) if str(e) else ''))[:200])

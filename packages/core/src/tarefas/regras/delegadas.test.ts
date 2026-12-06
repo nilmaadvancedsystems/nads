@@ -687,3 +687,33 @@ describe('delegar documentos no Início novo (13/11/2026)', () => {
     expect(d.lerTarefa('x', { tipo: 'outro', entrega: 'x' })).not.toHaveProperty('tipo');
   });
 });
+
+describe('o Pausar e o Retomar de quem delegou (03/12/2026)', () => {
+  const NO_INTERVALO = '2026-12-03T15:00:00.000Z'; // 12:00 em Brasília
+  const NO_EXPEDIENTE = '2026-12-03T17:00:00.000Z'; // 14:00 em Brasília
+  const ids = (t: TarefaDelegada, uid: string, agora = NO_EXPEDIENTE) => d.pausaDeQuemDelegou(t, uid, agora)?.id ?? null;
+  it('quem delegou (pelo uid) pausa a em andamento e retoma a pausada', () => {
+    expect(ids(tarefa({ status: 'andamento' }), VITOR.uid)).toBe('pausar');
+    expect(ids(tarefa({ status: 'pausada' }), VITOR.uid)).toBe('retomar');
+    expect(d.pausaDeQuemDelegou(tarefa({ status: 'andamento' }), VITOR.uid, NO_EXPEDIENTE)?.status).toBe('pausada');
+    expect(d.pausaDeQuemDelegou(tarefa({ status: 'pausada' }), VITOR.uid, NO_EXPEDIENTE)?.status).toBe('andamento');
+  });
+  it('não aparece para quem faz, para outra pessoa, na pendente, na encerrada, nos documentos nem no intervalo', () => {
+    expect(ids(tarefa({ status: 'andamento' }), NILMA.uid)).toBeNull();
+    expect(ids(tarefa({ status: 'andamento' }), CLARA.uid)).toBeNull();
+    expect(ids(tarefa({ status: 'andamento' }), '')).toBeNull();
+    expect(ids(tarefa({ status: 'andamento', criadaPor: { uid: VITOR.uid, nome: 'Outro nome' } }), VITOR.uid)).toBe('pausar');
+    expect(ids(tarefa({ status: 'andamento', responsavel: VITOR }), VITOR.uid)).toBeNull();
+    expect(ids(tarefa({ status: 'pendente' }), VITOR.uid)).toBeNull();
+    expect(ids(tarefa({ status: 'concluida' }), VITOR.uid)).toBeNull();
+    expect(ids(tarefa({ status: 'andamento', tipo: 'documentos' }), VITOR.uid)).toBeNull();
+    expect(ids(tarefa({ status: 'andamento' }), VITOR.uid, NO_INTERVALO)).toBeNull();
+  });
+  it('pausar para o cronômetro e retomar volta (o histórico de sempre)', () => {
+    const h = (texto: string, em: string) => ({ por: 'Vitor', em, texto });
+    const pausada = tarefa({ status: 'pausada', historico: [h('Iniciou a tarefa', '2026-12-03T10:00:00.000Z'), h('Pausou a tarefa', '2026-12-03T11:00:00.000Z')] });
+    expect(d.minutosTrabalhados(pausada, '2026-12-03T13:00:00.000Z')).toBe(60);
+    const retomada = { ...pausada, status: 'andamento' as Status, historico: [...pausada.historico, h('Retomou a tarefa', '2026-12-03T13:00:00.000Z')] };
+    expect(d.minutosTrabalhados(retomada, '2026-12-03T13:30:00.000Z')).toBe(90);
+  });
+});

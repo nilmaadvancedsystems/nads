@@ -44,6 +44,9 @@ export function useConfiguracaoLcdpr() {
     alterdata: aprendidos.historicos.length
       ? aprendidos.historicos.length + ' históricos e ' + aprendidos.contas.length + ' contas de ' + aprendidos.lancamentos.toLocaleString('pt-BR') + ' lançamentos'
         + (aprendidos.de ? ' (' + mesAno(aprendidos.de) + ' a ' + mesAno(aprendidos.ate) + ')' : '') + ' · ' + aprendidos.arquivo
+        // a conta de cada fornecedor (03/12/2026): o que foi importado antes dela não tem; importar de novo traz
+        + (aprendidos.fornecedores.length ? '. ' + aprendidos.fornecedores.length + ' fornecedores vão sozinhos para a conta de sempre.'
+          : '. Importe de novo para as notas de cada fornecedor irem para a conta dos anos anteriores.')
       : '',
     async importarAlterdata(f: File | null) {
       if (!f || s.empresa == null) return;
@@ -51,7 +54,7 @@ export function useConfiguracaoLcdpr() {
         const c = lcdpr.cadastrosDoMovimento(lcdpr.linhasDaPlanilhaDoMovimento(await f.arrayBuffer()), f.name, new Date().toISOString());
         if (!c.historicos.length) { aviso({ tom: 'erro', titulo: 'Nenhum histórico na planilha', texto: 'A coluna Histórico veio vazia em todas as linhas.' }); return; }
         await repo.salvarCadastros(s.empresa, c);
-        toast(c.historicos.length + ' históricos e ' + c.contas.length + ' contas importados do Alterdata.');
+        toast(c.historicos.length + ' históricos, ' + c.contas.length + ' contas e ' + c.fornecedores.length + ' fornecedores importados do Alterdata.');
       } catch (e) { aviso({ tom: 'erro', titulo: 'Não importou a planilha do Alterdata', texto: e instanceof Error ? e.message : String(e) }); }
     },
 

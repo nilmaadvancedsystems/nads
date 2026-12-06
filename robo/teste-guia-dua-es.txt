@@ -1,0 +1,109 @@
+Estado do Espírito Santo
+Secretaria da Fazenda
+Documento Único de Arrecadação
+DUA
+4000000001
+Órgão
+Secretaria de Estado da Fazenda
+Pagamento
+11/01/2027
+Área
+Receita de ICMS
+Vencimento
+10/01/2027
+Serviço
+ICMS - Antecipação Parcial
+Receita
+R$ 1.591,10
+Código de Receita
+322-0
+Município
+5605-7
+Nº Documento Débito
+**********
+Multa
+**********
+Data da Emissão
+01/12/2026
+Hora da Emissão
+16:52:32
+Referência
+11/2026
+Juros
+**********
+Pagar até 11/01/2027. Após esta data deverá ser emitido novo DUA.
+Código de  Barras  pagável somente  no Banestes, Banco do  Brasil, Bradesco,
+Bancoob/Sicoob, Caixa Econômica Federal, Itaú-Unibanco e Santander, exclusivamente
+nos canais de recebimento por eles disponibilizados, conforme previsto no art. 30 da Portaria nº
+005-R, de 09/01/2025.
+QR Code Pix pagável em qualquer instituição bancária.
+O recolhimento implica em confissão irretratável do crédito tributário e não exime da observância
+do art. 180, inciso I e II do CTN, podendo a SEFAZ cobrar o eventual saldo remanescente.
+Atualização
+**********
+Encargos Legais
+**********
+(-) Crédito
+**********
+Total
+R$ 1.591,10
+CPF/CNPJ
+36.462.778/0001-60
+Nome/Razão Social
+CLIENTE SEIS EXEMPLO LTDA
+85800000000-0 00000000000-0 00000000000-0 00000000000-0
+www.sefaz.es.gov.brAutenticação Mecânica
+---------------------------------------------------------------
+Estado do Espírito Santo
+Secretaria da Fazenda
+Documento Único de Arrecadação
+DUA
+4000000001
+Órgão
+Secretaria de Estado da Fazenda
+Pagamento
+11/01/2027
+Área
+Receita de ICMS
+Vencimento
+10/01/2027
+Serviço
+ICMS - Antecipação Parcial
+Receita
+R$ 1.591,10
+Código de Receita
+322-0
+Município
+5605-7
+Nº Documento Débito
+**********
+Multa
+**********
+Data da Emissão
+01/12/2026
+Hora da Emissão
+16:52:32
+Referência
+11/2026
+Juros
+**********
+Pagar até 11/01/2027. Após esta data deverá ser emitido novo DUA.
+Código de  Barras  pagável somente  no Banestes, Banco do  Brasil, Bradesco,
+Bancoob/Sicoob, Caixa Econômica Federal, Itaú-Unibanco e Santander, exclusivamente
+nos canais de recebimento por eles disponibilizados, conforme previsto no art. 30 da Portaria nº
+005-R, de 09/01/2025.
+QR Code Pix pagável em qualquer instituição bancária.
+Informações Adicionais: REF. NF 1001 / 1002 *** DUA IMPOSTO ***
+*** DUA IMPOSTO ***
+Atualização
+**********
+Encargos Legais
+**********
+(-) Crédito
+**********
+Total
+R$ 1.591,10
+CPF/CNPJ
+36.462.778/0001-60
+Nome/Razão Social
+CLIENTE SEIS EXEMPLO LTDA

@@ -1,0 +1,3 @@
+/* O app da Área do Cliente (02/12/2026): no Android, tocar em qualquer coisa clicável não pisca o realce azul do navegador
+   (o WebView mostra por padrão; num app não faz sentido). */
+html { -webkit-tap-highlight-color: transparent; }

@@ -317,11 +317,17 @@ def entradas_ao_lado(its, rot, n=1):
     return r2[:n]
 
 
+JANELA = {'h': None}   # a janela principal do Fiscal: os cliques só caem nela (alterdata_processo.garantir_ponto, 03/12/2026)
+
+
 def clicar(e, oque):
     clique(oque)
     if norm(nome(e)) in PROIBIDOS:
         falhar('ia clicar em "' + nome(e) + '", que não é permitido ao robô')
-    mouse.click(coords=meio(e))
+    x, y = meio(e)
+    if JANELA['h'] and not proc.garantir_ponto(JANELA['h'], x, y):
+        falhar('outra janela está na frente de "' + oque + '" e não saiu; não cliquei')
+    mouse.click(coords=(x, y))
     time.sleep(.3)
 
 
@@ -640,10 +646,40 @@ def preencher(h):
         if not cx:
             falhar('não achei o campo da empresa')
         alvo = cx[0]
-    clicar(alvo, 'campo Empresa: ' + str(int(CODIGO)))
-    keyboard.send_keys('^a{DEL}' + str(int(CODIGO)) + '{ENTER}', pause=0.04)
-    time.sleep(1.5)
-    mensagem_na_frente('ao escolher a empresa ' + CODIGO)
+    # a empresa conferida depois de digitar (03/12/2026, o Vitor: "não está selecionando a empresa"): o código lido da caixa pelo
+    # Windows (WM_GETTEXT); não ficou, digita de novo (até 3 vezes); continua errada, para (não puxa a empresa errada)
+    def ler_caixa(e):
+        try:
+            hd = e.handle
+        except Exception:
+            hd = None
+        if not hd:
+            return valor(e)
+        try:
+            import ctypes
+            n = win32gui.SendMessage(hd, win32con.WM_GETTEXTLENGTH, 0, 0)
+            buf = ctypes.create_unicode_buffer(n + 1)
+            ctypes.windll.user32.SendMessageW(hd, win32con.WM_GETTEXT, n + 1, buf)
+            return (buf.value or '').strip() or valor(e)
+        except Exception:
+            return valor(e)
+    digitos = lambda t: ''.join(ch for ch in str(t or '') if ch.isdigit())
+    emp_lida = ''
+    for vez in range(3):
+        if vez:
+            proc.trazer_para_frente(JANELA['h'] or h)
+            diag('a empresa não ficou ' + CODIGO + ' (ficou "' + emp_lida + '"): de novo')
+        clicar(alvo, 'campo Empresa: ' + str(int(CODIGO)))
+        keyboard.send_keys('{END}+{HOME}{DEL}{END}{BACKSPACE 10}', pause=0.03)
+        keyboard.send_keys(str(int(CODIGO)) + '{ENTER}', pause=0.06)
+        time.sleep(1.5)
+        mensagem_na_frente('ao escolher a empresa ' + CODIGO)
+        emp_lida = ler_caixa(alvo)
+        if not digitos(emp_lida) or int(digitos(emp_lida)) == int(CODIGO):
+            break
+    diag('a empresa na tela: "' + emp_lida + '"')
+    if digitos(emp_lida) and int(digitos(emp_lida)) != int(CODIGO):
+        falhar('a empresa na tela (' + emp_lida + ') não é a pedida (' + CODIGO + '); não puxei')
     its = itens(h)
 
     # o tipo
@@ -702,15 +738,22 @@ def preencher(h):
     if len(datas) < 2:
         falhar('não achei as duas datas do período')
     datas = datas[:2]
-    for c, d in zip(datas, (INICIO, FIM)):
-        clicar(interna(c), 'período ' + d)
-        keyboard.send_keys('{HOME}' + d.replace('/', '') + '{TAB}', pause=0.04)
-        time.sleep(.5)
-    # a data do DevExpress não diz o valor ao UI Automation (17/11/2026: voltava vazio): lê o texto da janela da caixa e o da
-    # caixa de dentro pelo Windows
+
+    # a data do DevExpress não diz o valor ao UI Automation (17/11/2026: voltava vazio) e o GetWindowText não lê caixa de outro
+    # programa: o WM_GETTEXT na caixa e na de dentro (03/12/2026: sem ler, as Entradas da 237 saíram com o período velho)
+    def wm_texto(hd):
+        try:
+            import ctypes
+            n = win32gui.SendMessage(hd, win32con.WM_GETTEXTLENGTH, 0, 0)
+            buf = ctypes.create_unicode_buffer(n + 1)
+            ctypes.windll.user32.SendMessageW(hd, win32con.WM_GETTEXT, n + 1, buf)
+            return (buf.value or '').strip()
+        except Exception:
+            return ''
+
     def texto_da_data(c):
         v = valor(c)
-        if v:
+        if v and v.count('/') == 2:
             return v
         try:
             hd = c.handle
@@ -718,28 +761,78 @@ def preencher(h):
             hd = None
         if not hd:
             return ''
-        t = (win32gui.GetWindowText(hd) or '').strip()
-        if t:
+        t = wm_texto(hd)
+        if t.count('/') == 2:
             return t
         filhos_t = []
 
         def ver(x, _):
-            try:
-                tx = (win32gui.GetWindowText(x) or '').strip()
-                if tx:
-                    filhos_t.append(tx)
-            except Exception:
-                pass
+            tx = wm_texto(x)
+            if tx.count('/') == 2:
+                filhos_t.append(tx)
             return True
         try:
             win32gui.EnumChildWindows(hd, ver, None)
         except Exception:
             pass
         return filhos_t[0] if filhos_t else ''
-    lidos = [texto_da_data(c) for c in datas]
+
+    def aviso_com_ok(quando):
+        # o "Aviso" do Fiscal (o Vitor clica em OK, 03/12/2026): só OK; vai para o log e segue
+        for m in mensagens():
+            b = botao_win32(m, 'OK')
+            if b and not botao_win32(m, 'Sim') and not botao_win32(m, 'Não', 'Nao'):
+                diag(quando + ', o Fiscal avisou: ' + texto_da_mensagem(m) + ' (OK)')
+                clique('OK (aviso do Fiscal)')
+                win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
+                time.sleep(1)
+
+    # a de cima é o início, a de baixo o fim (o caminho gravado de novo pelo Vitor em 03/12/2026); cada uma conferida depois de
+    # digitar e digitada de novo se não pegou (até 3 vezes)
+    def caixa_de_dentro_win32(c):
+        try:
+            hd = c.handle
+        except Exception:
+            return None
+        achou = []
+        try:
+            win32gui.EnumChildWindows(hd, lambda x, _: achou.append(x) or True, None)
+        except Exception:
+            pass
+        return achou[0] if achou else hd
+
+    # três jeitos, cada um conferido (03/12/2026: só os dois primeiros números entravam, o dia; o mês e o ano ficavam os de antes):
+    # 1) os números a partir do começo (o que sempre funcionou); 2) a caixa limpa e a data inteira com as barras, devagar;
+    # 3) o texto posto direto na caixa de dentro (WM_SETTEXT) e o Tab para o Fiscal aceitar
+    lidos = []
+    for c, d in zip(datas, (INICIO, FIM)):
+        lido = ''
+        for vez in range(3):
+            if vez:
+                proc.trazer_para_frente(JANELA['h'] or h)
+                diag('a data não ficou ' + d + ' (ficou "' + (lido or 'sem leitura') + '"): de novo, jeito ' + str(vez + 1))
+            clicar(interna(c), 'período ' + d)
+            if vez == 0:
+                keyboard.send_keys('{HOME}' + d.replace('/', '') + '{TAB}', pause=0.05)
+            elif vez == 1:
+                keyboard.send_keys('{HOME}+{END}{DEL}', pause=0.05)
+                keyboard.send_keys(d + '{TAB}', pause=0.12)
+            else:
+                dentro = caixa_de_dentro_win32(c)
+                if dentro:
+                    win32gui.SendMessage(dentro, win32con.WM_SETTEXT, 0, d)
+                time.sleep(.2)
+                keyboard.send_keys('{END}{TAB}', pause=0.05)
+            time.sleep(.7)
+            aviso_com_ok('ao digitar a data ' + d)
+            lido = texto_da_data(c)
+            if not lido or lido == d:
+                break
+        lidos.append(lido)
     diag('as datas na tela depois de digitar: ' + ' a '.join(x or '(sem leitura)' for x in lidos))
-    if all(lidos) and not (INICIO in lidos[0] and FIM in lidos[1]):
+    if all(lidos) and not (lidos[0] == INICIO and lidos[1] == FIM):
         falhar('o período na tela (' + ' a '.join(lidos) + ') não é o pedido (' + INICIO + ' a ' + FIM + ')')
+    aviso_com_ok('ao preencher o período')
     mensagem_na_frente('ao preencher o período')
 
     # Filtrar; o aviso que aparece depois (o Vitor clicou em OK) vai para o log e leva OK
@@ -897,11 +990,12 @@ try:
     except Exception as e:
         print('TELA: não preparei a tela: ' + type(e).__name__, flush=True)
     principal = entrar_no_fiscal()
+    JANELA['h'] = principal
+    # os outros programas do Alterdata saem da frente e o Fiscal vem para a frente (03/12/2026: o Contábil por cima pegava os
+    # cliques nas datas e as Entradas da 237 saíram com o período velho)
+    proc.tirar_outros_da_frente(principal)
     win32gui.ShowWindow(principal, win32con.SW_MAXIMIZE)
-    try:
-        win32gui.SetForegroundWindow(principal)
-    except Exception:
-        pass
+    proc.trazer_para_frente(principal)
     time.sleep(.6)
     for m in mensagens():
         responder_nao(m)

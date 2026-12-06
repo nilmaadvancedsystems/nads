@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  anoSugeridoDoBalanco, checklistDeHoje, checklistEmTexto, configDoChecklist, dadosDaCarta, dataPorExtenso, diaDoChecklist,
+  anoSugeridoDoBalanco, checklistDeHoje, checklistEmTexto, configDoChecklist, pedidoDoChecklist, dadosDaCarta, dataPorExtenso, diaDoChecklist,
   emailDaCarta, emailDoChecklist, idDoChecklist, juntar, nomeDoPdfDaCarta, pedidoDaCarta, podeMandarDeNovo, prazoDoChecklist,
   prazoPadraoDoBalanco, problemaDaCarta, situacaoPorCliente, textoDaCarta, textoDaDeclaracao, type RegistroDoEnvio,
 } from './index';
@@ -135,5 +135,18 @@ describe('o Checklist mensal', () => {
   it('a configuração: ligado sem nada escrito, os códigos de fora limpos', () => {
     expect(configDoChecklist(undefined)).toEqual({ ligado: true, fora: [] });
     expect(configDoChecklist({ ligado: false, fora: [58, ' 7 ', 'x', 58] })).toEqual({ ligado: false, fora: ['58', '7'] });
+  });
+
+  it('o pedido na hora: no registro do mês, pendente, com quem pediu; sem código ou com mês errado, não sai', () => {
+    const quem = { nome: 'Fulana', email: ' Fulana@Exemplo.com ', uid: 'u1' };
+    const agora = new Date('2026-12-02T12:00:00Z');
+    expect(pedidoDoChecklist({ codigo: 58, empresa: ' EMPRESA EXEMPLO LTDA ', competencia: '2026-12', quem, agora })).toEqual({
+      tipo: 'checklistMensal', status: 'pendente', departamento: 'fiscal', origem: 'nads', naHora: true, competencia: '2026-12',
+      codigo: '58', empresa: 'EMPRESA EXEMPLO LTDA', criadoEm: '2026-12-02T12:00:00.000Z', criadoPor: 'Fulana',
+      criadoPorEmail: 'fulana@exemplo.com', criadoPorUid: 'u1',
+    });
+    expect(idDoChecklist('2026-12', 58)).toBe('checklist_2026-12_58');
+    expect(() => pedidoDoChecklist({ codigo: '', empresa: 'X', competencia: '2026-12', quem, agora })).toThrow('sem código');
+    expect(() => pedidoDoChecklist({ codigo: 1, empresa: 'X', competencia: '2026-13', quem, agora })).toThrow('mês');
   });
 });

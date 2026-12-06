@@ -19,6 +19,7 @@ import { useRecorrentes } from './useRecorrentes';
 import { useConcluirComPergunta } from '../delegador/useConcluirComPergunta';
 import { useNovidade } from '../../../../comum/novidades';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
+import { ALVO_RASCUNHO, useRascunhosDaTarefa } from '../delegador/rascunhosDaTarefa';
 
 const d = tarefas.delegadas;
 const ag = tarefas.agenda;
@@ -91,6 +92,7 @@ export function useInicioNovo() {
   const comFoto = (p: tarefas.delegadas.Pessoa): PessoaComFoto => ({ uid: p.uid, nome: p.nome, foto: String(docs[p.uid]?.fotoPerfil || '') || null, iniciais: usuarios.iniciais(p.nome) });
   const eu = repo.eu();
   const uid = eu?.uid || '';
+  const rascunhos = useRascunhosDaTarefa(uid);
   const meuNome = eu?.nome || op.nome;
   const { carregadas, tarefas: todas } = repo.lista();
   const hoje = d.hojeIso();
@@ -206,6 +208,9 @@ export function useInicioNovo() {
       qtd: a.id === 'tarefas' ? minhas.filter(t => !d.pedeDocumentos(t)).length : a.id === 'documentos' ? abertas.filter(d.pedeDocumentos).length : a.id === 'notificacoes' ? mural.avisos.length + recebidas.filter(c => c.aberta).length : 0,
     })),
     // a tarefa aberta
+    /** os rascunhos de tarefa da pessoa (o Salvar rascunho da tarefa nova; 04/12/2026) */
+    rascunhos,
+    abrirRascunho: (id: string) => setAberta(ALVO_RASCUNHO + id),
     aberta, abrir: (id: string) => setAberta(id), nova: () => setAberta('nova'), pedirDocumentos: () => setAberta('documentos'), fechar: () => setAberta(null),
     criada: (paraMim: boolean) => { setAberta(null); mudarAba(paraMim ? 'tarefas' : 'painel'); },
 
@@ -289,6 +294,15 @@ export function useInicioNovo() {
         cobranca: d.podeCobrar(t, uid) ? 'cobrar' as const : d.cobrancaAberta(t) ? 'esperando' as const : null,
         cobrar: () => repo.cobrar(t.id, '').then(() => toast('Cobrança enviada para ' + t.responsavel.nome + '.'))
           .catch((e: unknown) => toast('Não cobrei: ' + (e instanceof Error ? e.message : String(e)))),
+        /** o Pausar / Retomar de quem delegou, ao lado da pílula (Vitor, 03/12/2026): grava o status como o botão de quem faz */
+        pausa: (() => {
+          const a = d.pausaDeQuemDelegou(t, uid, relogio);
+          return a && {
+            id: a.id, rotulo: a.rotulo,
+            fazer: () => repo.salvar(t.id, { status: a.status }).then(() => toast(a.id === 'pausar' ? 'Tarefa pausada.' : 'Tarefa retomada.'))
+              .catch((e: unknown) => toast('Não gravei: ' + (e instanceof Error ? e.message : String(e)))),
+          };
+        })(),
       };
     }),
     /**

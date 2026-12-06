@@ -5,6 +5,7 @@
 // mesmo tempo esperam a vez; o mesmo mês da mesma empresa já na fila não entra de novo (a tela mostra o que já está lá) e,
 // se entrar por duas pessoas ao mesmo tempo, o robô gera uma vez e o segundo pedido aponta para o primeiro (mesmoQue).
 // Interface + a versão de exemplo; a do banco é alterdata.firestore.ts.
+import { balanceteDeExemplo, dadosDaCompetencia, type BalanceteGuardado } from './alterdataBalancete';
 
 export type RelatorioDoAlterdata = 'balancete' | 'razao';
 export const RELATORIOS_DO_ALTERDATA: readonly { id: RelatorioDoAlterdata; rotulo: string }[] = [
@@ -62,6 +63,8 @@ export interface RepoAlterdata {
   cancelar(id: string): Promise<void>;
   /** o arquivo montado dos pedaços (o do pedido igual, quando mesmoQue) */
   arquivo(p: PedidoMensalDoAlterdata, relatorio: RelatorioDoAlterdata): Promise<{ bytes: Uint8Array; nome: string } | null>;
+  /** o balancete e o razão do mês que o robô guardou do backup (02/12/2026) */
+  balancete(codigo: number, competencia: string): BalanceteGuardado;
   assinar(aoMudar: () => void): () => void;
   versao(): number;
 }
@@ -139,6 +142,7 @@ export function criarAlterdataMemoria(): RepoAlterdata {
       if (!a || a.status !== 'pronto') return null;
       return { bytes: new TextEncoder().encode('exemplo;' + relatorio + ';' + p.competencia + '\n'), nome: a.nome.replace(/\.xlsx$/, '.csv') };
     },
+    balancete: (codigo, competencia) => ({ carregado: true, dados: dadosDaCompetencia([balanceteDeExemplo(codigo)], competencia), erro: '' }),
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
     versao: () => ver,
   };

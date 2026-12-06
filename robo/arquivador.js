@@ -743,13 +743,16 @@ async function iniciar() {
   if (SEPARADOS) {
     // o Alterdata também (04/11/2026: o balancete e o razão no Contábil deste servidor)
     log('SIEG, FGTS, Alterdata, PGDAS-D e certidões: cada um no seu processo (robo-modulo.js)');
-    require('./satelites').ligar(['sieg', 'fgts', 'alterdata', 'pgdas', 'certidoes'], log);
+    require('./satelites').ligar(['sieg', 'fgts', 'alterdata', 'pgdas', 'certidoes', 'sci-banco'], log);
   }
   if (SO_SERVIDOR) {
     log('Atendente de IA e suporte: ficam no PC do escritório (claude-do-pc.js)');
     // o pedido de reprocesso dos NÃO IDENTIFICADOS (05/11/2026): só esta sessão vê o G:
     try { require('./reprocesso-pedido').iniciar({ controle: require('./pastas-locais').CONTROLE, log }); }
     catch (err) { log('pedido de reprocesso não ligou:', err.message); }
+    // as gravações do Gravador de rotinas no Drive (02/12/2026): do banco (robosEnsino) para a pasta Claudio Secretario
+    try { require('./ensino-no-drive').iniciar({ db, log }); }
+    catch (err) { log('gravações no Drive não ligou:', err.message); }
     // o fiscal por mês nos já arquivados (11/11/2026: "o robô faz sozinho"): uma madrugada, entre 1h e 5h, o plano e o executor
     // de sempre em produção; o "ocupado" segura o contínuo e o botão enquanto ele move (arquivador-fiscal-por-mes.js)
     try {

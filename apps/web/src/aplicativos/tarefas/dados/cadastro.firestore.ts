@@ -10,7 +10,7 @@
 // aprende pelo Drive e pelos extratos). E o interruptor dessa leitura do robô: config/indiceDrive.contas (só o
 // admin grava, pela regra do Entregas; a gravação mexe só nesse campo).
 import { entregas, formatos, type empresas } from '@nads/core';
-import { Bytes, collection, deleteField, doc, getDoc, getDocs, onSnapshot, setDoc as setDocBruto, writeBatch as writeBatchBruto } from 'firebase/firestore';
+import { Bytes, collection, deleteField, doc, getDoc, getDocs, onSnapshot, query, setDoc as setDocBruto, where, writeBatch as writeBatchBruto } from 'firebase/firestore';
 import { estamosAtualizando } from '@nads/ui';
 import { criarCacheDaAtualizacao } from '../../../comum/cacheDaAtualizacao';
 import { bancoDoEntregas, contaDoEntregas } from './entregas.firestore';
@@ -114,6 +114,20 @@ export async function clientesNoEntregas(): Promise<Record<string, unknown>[]> {
   const docs = (await lerPeloEspelho(bancoDoEntregas(), 'clientes')).map(d => d.data());
   if (uid) cacheDosClientes.guardar(uid, docs);
   return docs;
+}
+
+/**
+ * Liga ou desliga a empresa no Entregas (clientes/{id}.ativo, pelo código do ERP; 02/12/2026, o Desativar do Cadastro): os
+ * robôs, a rota e as listas do Entregas respeitam o "ativo". Num lote só; devolve quantos clientes mudaram.
+ */
+export async function ativarNoEntregas(codigo: number, ativo: boolean): Promise<number> {
+  const db = bancoDoEntregas();
+  const docs = (await getDocs(query(collection(db, 'clientes'), where('codigoOrigem', '==', String(codigo))))).docs.filter(d => d.data().ativo !== ativo);
+  if (!docs.length) return 0;
+  const lote = guardarLote(writeBatchBruto(db));
+  for (const d of docs) lote.update(d.ref, { ativo });
+  await lote.commit();
+  return docs.length;
 }
 
 /** O robô lê a agência e a conta dos extratos? (config/indiceDrive.contas; sem o campo = ligado) */

@@ -359,7 +359,7 @@ async function lerLote(db, ref, lote, log, deps) {
   if (!(await quemPode(db, lote.criadoPorUid))) throw new Error('só o Fiscal e o administrador sobem lote de guias');
   const grupo = lote.grupo === 'lp' ? 'lp' : lote.grupo === 'sn' ? 'sn' : null;
   if (!grupo) throw new Error('o lote veio sem o grupo do Relatório (Simples ou Presumido)');
-  await ref.update({ status: 'lendo', lendoEm: new Date().toISOString() });
+  await ref.update({ status: 'lendo', lendoEm: new Date().toISOString(), erro: '' });
   const ctx = await L.contextoDoArquivador(db);
   const novo = require('./arquivador-novo');
   const docs = (await ref.collection('arquivos').get()).docs.slice(0, MAX_ARQUIVOS);
@@ -381,6 +381,8 @@ async function lerLote(db, ref, lote, log, deps) {
     lidos++;
     if (lidos % 5 === 0) await ref.update({ lidos }).catch(() => {});
   }
+  // excluído na tela durante a leitura (03/12/2026): continua cancelado, para o robô apagar
+  if ((await ref.get()).get('status') === 'cancelado') return;
   await ref.update({ status: 'lido', lidos, lidoEm: new Date().toISOString() });
   log('lote do Fiscal:', lidos, 'guia(s) lida(s) (' + (lote.criadoPor || '?') + ')');
   painel.atividade('gmail', 'Leu o lote de guias do Fiscal (' + lidos + ' arquivos)', lote.criadoPor ? 'pedido de ' + lote.criadoPor : '');
@@ -639,7 +641,10 @@ function iniciarLoteFiscal(db, deps) {
       } while (deNovo);
     } catch (err) { log('lote do Fiscal: não li a fila:', err.message); } finally { ocupado = false; require('./ocupado').marcar('lote-fiscal', null); }
   }
-  ouvir('Lote do Fiscal', () => db.collection(COLECAO).where('status', 'in', ['pendente', 'disparar', 'cancelado']), () => { void atender(); }, log);
+  // primeiro o que ficou no meio; só depois a fila, para a recuperação não pegar o lote que esta partida já está atendendo
+  L.recuperarInterrompidos(db, { colecao: COLECAO, nome: 'lote do Fiscal', onde: 'em "Enviados"' }, log)
+    .catch(err => log('lote do Fiscal: não recuperei os interrompidos:', err.message))
+    .then(() => ouvir('Lote do Fiscal', () => db.collection(COLECAO).where('status', 'in', ['pendente', 'disparar', 'cancelado']), () => { void atender(); }, log));
   // o agendado não muda nada no banco na hora marcada: o robô olha a fila de novo de tempo em tempo (ficha E17)
   setInterval(() => { void atender(); }, L.OLHAR_AGENDADOS_MS);
   // o lote esquecido some, com os arquivos e os pedaços
@@ -656,6 +661,7 @@ function iniciarLoteFiscal(db, deps) {
 module.exports = {
   iniciarLoteFiscal,
   // puras, pro teste
+  depoisDeReiniciar: L.depoisDeReiniciar,
   grupoDoRegime, grupoDoClientePeloCadastro, colunaDaGuia, colunaDoIcmsDoSimples, camposDaGuiaFiscal, leituraDaGuia, doGuia, gruposFiscais, valoresPorColuna, textoDoValor, diaEmBrasilia, linhaDepoisDoEnvio,
   diaIso, entregaDoImpresso, idsDosAnexos, jaNaRota, linhaComADataDaEntrega, dataDaEntregaDoImpresso,
   MODELO_PADRAO, COLUNAS, COLECAO,

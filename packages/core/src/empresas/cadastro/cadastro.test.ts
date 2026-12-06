@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   avisoDaConta, bancosDoCadastroNa, buscarNoPlano, cadastroDoDocumento, cadastroVazio, compararPlanos, confirmarPontoDePartida,
-  camposNulosQueORegraRecusa, comContasPadrao, foraDoBalancete, criarRepoCadastro, criarRepoCadastroMemoria, gravacaoDoCadastro, portaCadastroMemoria, definirCartao, definirContaPadrao, definirContato, definirDocumento, confirmarBancos, sugerirContaContabil, definirNotaDeHonorario, definirNoSci, definirSciDesde, definirDadosManuais, definirLembreteDeVencimento, definirPagamentoDoProLabore, definirPrestaServico, definirRegime, regimeDoCadastro, definirSocios, documentoDoCadastro, encerrarConta, excluirConta, lerPlanoDeContas,
+  camposNulosQueORegraRecusa, comContasPadrao, foraDoBalancete, criarRepoCadastro, criarRepoCadastroMemoria, gravacaoDoCadastro, portaCadastroMemoria, definirCartao, definirContaPadrao, definirContato, definirDocumento, confirmarBancos, sugerirContaContabil, definirNotaDeHonorario, definirNoSci, definirSciDesde, definirDadosManuais, definirLembreteDeVencimento, definirPagamentoDoProLabore, definirPrestaServico, definirInativa, empresaInativa, definirRegime, regimeDoCadastro, definirSocios, documentoDoCadastro, encerrarConta, excluirConta, lerPlanoDeContas,
   bancosDoEntregasDoDocumento, bancosDoEntregasPorCodigo, contatosDoEntregasPorCodigo, contasDoEntregas, juntarComEntregas, sugestoesDoEntregas,
   lerPlanilhaDoPlano, linhasDoTexto, registrarPlano, planoDoBalancete, planoDoDocumento, pontoDePartida, primeiroBancoDoCadastro, reabrirConta, salvarConta, textoDoArquivo,
   type PlanoDeContas,
@@ -352,6 +352,25 @@ describe('bancos que o Entregas já sabe', () => {
     const completo = salvarConta(c, 'sicoob', { marca: 'sicoob', agencia: '03144-5', conta: '0012345-6' }, [], 'V', AGORA).cadastro;
     expect(sugestoesDoEntregas(completo, e).map(s => s.conta.id)).toEqual(['banco-do-brasil', 'mercado-pago']);
     expect(sugestoesDoEntregas(completo, null)).toEqual([]);
+  });
+});
+
+describe('a empresa desativada (02/12/2026: "um botão para desativar uma empresa que já foi baixada")', () => {
+  it('desativa com o motivo, fica no histórico, vai e volta do documento, e reativa', () => {
+    const c0 = vazio();
+    expect(empresaInativa(c0)).toBe(false);
+    const off = definirInativa(c0, 'BAIXADA desde 05/11/2026', 'Vitor', AGORA);
+    expect(empresaInativa(off)).toBe(true);
+    expect(off.inativa).toEqual({ em: AGORA.toISOString(), por: 'Vitor', motivo: 'BAIXADA desde 05/11/2026' });
+    expect(off.historico[0]).toMatchObject({ acao: 'Empresa desativada', detalhe: 'BAIXADA desde 05/11/2026', por: 'Vitor' });
+    expect(definirInativa(off, 'outro', 'Vitor', AGORA)).toBe(off);
+    const doc = documentoDoCadastro(off);
+    expect(doc.inativa).toEqual(off.inativa);
+    expect(cadastroDoDocumento(off.nome, off.codigo, doc).inativa).toEqual(off.inativa);
+    const on = definirInativa(off, null, 'Vitor', AGORA);
+    expect(empresaInativa(on)).toBe(false);
+    expect(on.historico[0]).toMatchObject({ acao: 'Empresa reativada' });
+    expect('inativa' in documentoDoCadastro(on)).toBe(false);
   });
 });
 

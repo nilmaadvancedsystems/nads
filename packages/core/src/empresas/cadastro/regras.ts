@@ -10,7 +10,7 @@ import { BANCOS_CONHECIDOS, bancosDaEmpresa, idDaConta, rotuloDaConta, type Banc
 import {
   type BancoDoRelatorio, BANCOS_DO_RELATORIO, type CadastroDaEmpresa, type EmprestimoDaEmpresa, type CampoContaDoRazao, type CampoContaPadrao, type ContaBancaria, type ContaDoPlano, type ContaPadraoDoPlano, type ContasPadrao, type PlanoDeContas, type RegistroCadastro, type Socio, type TipoContaBancaria, type DepartamentoDoResponsavel, type ParametrosDoDp, type ParametrosDoDpDoMes, DEPARTAMENTOS_DO_RESPONSAVEL, type TransferenciaDeResponsavel, type ArquivoDoFiscal, type DocumentosDoFiscal, type PlanilhaDoFiscal, type AntecipacaoDoFiscal,
   type AjusteDaEtapa, type AjustesDasEtapas, type RegimeDesde, type SetorDoAjuste,
-  type DadosManuaisDaEmpresa, type LembreteDaEmpresa, type PlanoDoSci, type ParametrosDoFiscal, type SegmentoFiscal, MAX_TEXTO_DO_FISCAL, PARAMETROS_FISCAIS, SEGMENTOS_FISCAIS,
+  type DadosManuaisDaEmpresa, type InativacaoDaEmpresa, type LembreteDaEmpresa, type PlanoDoSci, type ParametrosDoFiscal, type SegmentoFiscal, MAX_TEXTO_DO_FISCAL, PARAMETROS_FISCAIS, SEGMENTOS_FISCAIS,
 } from './tipos';
 
 /** Quantos registros do histórico ficam guardados (os mais novos). */
@@ -298,6 +298,7 @@ export function cadastroDoDocumento(nome: string, codigo: number | null, doc: Re
     ...(typeof doc.cartaoEmpresarial === 'boolean' ? { cartaoEmpresarial: doc.cartaoEmpresarial } : {}),
     ...(typeof doc.vendeNoCartao === 'boolean' ? { vendeNoCartao: doc.vendeNoCartao } : {}),
     ...(typeof doc.credLiquidacao === 'boolean' ? { credLiquidacao: doc.credLiquidacao } : {}),
+    ...(inativacaoDoDocumento(doc.inativa) ? { inativa: inativacaoDoDocumento(doc.inativa) as InativacaoDaEmpresa } : {}),
     ...relatoriosDoDocumento(doc.relatoriosDeLiquidacao),
     ...(typeof doc.emiteNotaHonorario === 'boolean' ? { emiteNotaHonorario: doc.emiteNotaHonorario } : {}),
     ...(doc.noSci === true ? { noSci: true, ...(planoSciValido(doc.planoSci) ? { planoSci: doc.planoSci } : {}),
@@ -333,6 +334,7 @@ export function documentoDoCadastro(c: CadastroDaEmpresa): Record<string, unknow
     ...(typeof c.cartaoEmpresarial === 'boolean' ? { cartaoEmpresarial: c.cartaoEmpresarial } : {}),
     ...(typeof c.vendeNoCartao === 'boolean' ? { vendeNoCartao: c.vendeNoCartao } : {}),
     ...(typeof c.credLiquidacao === 'boolean' ? { credLiquidacao: c.credLiquidacao } : {}),
+    ...(c.inativa ? { inativa: c.inativa } : {}),
     ...(c.relatoriosDeLiquidacao ? { relatoriosDeLiquidacao: c.relatoriosDeLiquidacao } : {}),
     ...(typeof c.emiteNotaHonorario === 'boolean' ? { emiteNotaHonorario: c.emiteNotaHonorario } : {}),
     ...(c.noSci ? { noSci: true, ...(c.planoSci ? { planoSci: c.planoSci } : {}), ...(c.sciDesde ? { sciDesde: c.sciDesde } : {}) } : {}),
@@ -434,6 +436,29 @@ export function definirDocumento(c: CadastroDaEmpresa, documento: string, por: s
   delete resto.cnpj;
   return registrar(d ? { ...resto, cnpj: d } : resto, por, agora, 'Identificação', d ? (d.length === 11 ? 'CPF ' : 'CNPJ ') + cnpjFormatado(d) : 'Sem CNPJ/CPF');
 }
+
+function inativacaoDoDocumento(v: unknown): InativacaoDaEmpresa | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  return texto(o.em) ? { em: texto(o.em), por: texto(o.por), motivo: texto(o.motivo) } : null;
+}
+
+/**
+ * Desativa a empresa no nads (02/12/2026: "preciso de um botão para desativar uma empresa que já foi baixada") ou a reativa
+ * (motivo null). Fica no histórico; sem mudança, devolve o mesmo.
+ */
+export function definirInativa(c: CadastroDaEmpresa, motivo: string | null, por: string, agora: Date): CadastroDaEmpresa {
+  if (motivo == null && !c.inativa) return c;
+  if (motivo != null && c.inativa) return c;
+  const resto: CadastroDaEmpresa = { ...c };
+  delete resto.inativa;
+  if (motivo == null) return registrar(resto, por, agora, 'Empresa reativada', 'Volta às listas e às rotinas');
+  const m = motivo.trim();
+  return registrar({ ...resto, inativa: { em: agora.toISOString(), por, motivo: m } }, por, agora, 'Empresa desativada', m || 'Sai das listas e das rotinas');
+}
+
+/** A empresa está desativada no nads */
+export const empresaInativa = (c: Pick<CadastroDaEmpresa, 'inativa'> | null | undefined): boolean => !!c?.inativa;
 
 /** Presta serviços: sim, não, ou volta a "não informado" (null). Fica no histórico; sem mudança, devolve o mesmo. */
 export function definirPrestaServico(c: CadastroDaEmpresa, sim: boolean | null, por: string, agora: Date): CadastroDaEmpresa {

@@ -63,8 +63,22 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
   const escutas = escutasDoBanco.criarEscutas(mudou);
   const daEquipe = new Map<string, { carregadas: boolean; tarefas: TarefaDelegada[]; erro?: string }>();
   const daPessoa = (uid: string) => query(collection(db, COLECAO), where('pessoas', 'array-contains', uid), limit(500));
+  // a tarefa que a pessoa acabou de mudar vai para a tela na hora (Vitor, 03/12/2026: "cliquei em pausar, ele continua em
+  // andamento"): no modo desenvolvedor a gravação só finge, e a lista (que vem do banco) não mudava nunca. Lá, a mudança fica
+  // guardada aqui até recarregar, por cima do que o ouvinte trouxer; fora dele, o ouvinte confirma o que já está na tela
+  const fingidas = new Map<string, TarefaDelegada>();
+  const comAsFingidas = (lista: TarefaDelegada[]) => (fingidas.size ? lista.map(t => fingidas.get(t.id) || t) : lista);
+  function naTela(t: TarefaDelegada) {
+    if (modoDesenvolvedor()) fingidas.set(t.id, t);
+    if (!estado?.tarefas.some(x => x.id === t.id)) return;
+    estado = { ...estado, tarefas: estado.tarefas.map(x => (x.id === t.id ? t : x)) };
+    mudou();
+  }
   /** a tarefa como está no banco agora (sem o banco, a da lista) */
   async function noBanco(id: string): Promise<TarefaDelegada> {
+    // no modo desenvolvedor, a que a pessoa já mudou nesta sessão (senão o Retomar depois do Pausar não via mudança nenhuma)
+    const fingida = fingidas.get(id);
+    if (fingida) return fingida;
     try {
       const s = await getDocFromServer(doc(db, COLECAO, id));
       if (!s.exists()) throw new Error('a tarefa não existe mais');
@@ -92,7 +106,7 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
     // recém-liberado ainda não chegou ao banco, e a lista ficava vazia até recarregar
     parar = ouvirInsistindo(daPessoa(este.uid), s => {
       if (estado?.uid !== este.uid) return;
-      estado = { uid: este.uid, carregadas: true, tarefas: s.docs.map(x => d.lerTarefa(x.id, x.data())) };
+      estado = { uid: este.uid, carregadas: true, tarefas: comAsFingidas(s.docs.map(x => d.lerTarefa(x.id, x.data()))) };
       mudou();
     }, e => {
       if (estado?.uid !== este.uid) return;
@@ -188,6 +202,7 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       await updateDoc(doc(db, COLECAO, id), {
         ...campos, ...('responsavel' in campos ? { pessoas: d.pessoasDaTarefa(t) } : {}), atualizadaEm: em, historico: historicoNovo(antes, linhas),
       });
+      naTela({ ...t, ...('responsavel' in campos ? { pessoas: d.pessoasDaTarefa(t) } : {}) });
       await reler();
     },
     async marcarContaFeita(id, conta, feita) {

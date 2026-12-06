@@ -11,6 +11,9 @@ import { useEffect, useId, useMemo, useRef, useState, type ClipboardEvent, type 
 import { Link } from 'react-router';
 import { Propriedade } from '../financeiro/partes/Propriedade';
 import { SeloDoStatus } from './partes/SelosDaTarefa';
+import { ChecklistDaTarefa, comTextoNovo, RotuloComChecklist, textoSemChecklist } from './partes/ChecklistDaTarefa';
+import { BotaoDoBalancete, PainelDoBalancete } from './partes/BalanceteNoChecklist';
+import { useBalanceteNoChecklist } from './partes/useBalanceteNoChecklist';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../../comum/novidades';
 import { lembrarAgora } from './useLembreteDoRecebimento';
@@ -278,13 +281,17 @@ function EntregaDoOfficeBoy({ vm }: { vm: Vm }) {
 
 function Descricao({ vm }: { vm: Vm }) {
   const id = useId();
+  // importar o balancete e pôr as contas no checklist (03/12/2026): só o Contábil Sênior, Diretor ou Dono
+  const balancete = useBalanceteNoChecklist(vm.rascunho.descricao, vm.setDescricao, vm.maiorDescricao, vm.clientes.find(c => c.codigo != null) ?? null);
+  const contabil = balancete.disponivel;
   // em branco e só para ler (a concluída, ou de quem não muda): some, como o prazo (13/11/2026: "so oculta ele... nao deixa exposto")
   if (!vm.podeMudarDetalhes && !vm.rascunho.descricao.trim()) return null;
   // só para ler, o texto sem a caixa (16/11/2026: "Detalhes depois das tarefas e documentos concluidas não pode ser editadas")
   if (!vm.podeMudarDetalhes) return (
     <div className="field">
-      <span className="field-rotulo">Detalhes</span>
-      <p className="ini-detalhe-texto">{vm.rascunho.descricao}</p>
+      <RotuloComChecklist rotulo="Detalhes" descricao={vm.rascunho.descricao} />
+      {textoSemChecklist(vm.rascunho.descricao).trim() && <p className="ini-detalhe-texto">{textoSemChecklist(vm.rascunho.descricao)}</p>}
+      <ChecklistDaTarefa descricao={vm.rascunho.descricao} />
     </div>
   );
   // o print colado (a novidade 'colar-print'): a imagem da área de transferência vira anexo; o que vem com texto (o Excel
@@ -296,12 +303,19 @@ function Descricao({ vm }: { vm: Vm }) {
     e.preventDefault();
     void vm.anexar(vm.nomearPrints(imagens));
   };
+  // o Contábil com o balancete (Vitor, 03/12/2026: "você tira detalhes e coloca esses checklists"): no lugar dos Detalhes, o
+  // checklist; a caixa do texto livre só fica na tarefa que já tem texto, para ele não sumir
+  const soChecklist = contabil && !textoSemChecklist(vm.rascunho.descricao).trim();
   return (
     <div className="field">
-      <label htmlFor={id}>Detalhes</label>
-      <textarea id={id} rows={4} className="ini-detalhe-caixa" value={vm.rascunho.descricao} maxLength={vm.maiorDescricao} onPaste={colar}
+      <RotuloComChecklist rotulo={soChecklist ? 'Checklist' : 'Detalhes'} htmlFor={soChecklist ? undefined : id} descricao={vm.rascunho.descricao} onMudar={vm.setDescricao}
+        novoItem={soChecklist ? 'Item' : undefined} acoes={contabil && <BotaoDoBalancete vm={balancete} />} />
+      {!soChecklist && <textarea id={id} rows={4} className="ini-detalhe-caixa" value={textoSemChecklist(vm.rascunho.descricao)} onPaste={colar}
+        maxLength={vm.maiorDescricao - (vm.rascunho.descricao.length - textoSemChecklist(vm.rascunho.descricao).length)}
         placeholder={'Os detalhes, o que já foi visto, onde estão os documentos' + (vm.podeColarPrint ? '. Cole um print com Ctrl+V' : '')}
-        onChange={e => vm.setDescricao(e.target.value)} />
+        onChange={e => vm.setDescricao(comTextoNovo(vm.rascunho.descricao, e.target.value))} />}
+      <ChecklistDaTarefa descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} maior={vm.maiorDescricao} />
+      {contabil && <PainelDoBalancete vm={balancete} />}
       <PrintsColados vm={vm} />
     </div>
   );
@@ -594,7 +608,8 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
   useJanela(janela, vm.cancelar);
   const so = !vm.podeMudar;
   // a tarefa nova começa pelo cliente (o passo 1); com o cliente escolhido (ou sem cliente), vai para o resto
-  const [passo, setPasso] = useState<'cliente' | 'tarefa'>('cliente');
+  // (o rascunho já passou do cliente: abre direto na tarefa)
+  const [passo, setPasso] = useState<'cliente' | 'tarefa'>(() => (vm.deRascunho ? 'tarefa' : 'cliente'));
   // os documentos no Início novo: a janela própria em dois passos (sem o título, o prazo e a prioridade)
   const docs = vm.ehNova && vm.pedeDocumentos;
   // a tarefa de documentos que já existe: o fluxo dela no lugar do Iniciar, Pausar e Concluir
@@ -627,8 +642,20 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
           <Icone nome="sino" />Cobrar atualização
         </BotaoAcao>
       )}
+      {/* o rascunho aberto de novo: o lixo tira ele da lista (a tarefa ainda não existe) */}
+      {vm.deRascunho && (
+        <button type="button" className="btn btn-so-icone btn-lixeira" title="Excluir o rascunho" aria-label="Excluir o rascunho" onClick={vm.excluirRascunho}>
+          <Icone nome="lixeira" />
+        </button>
+      )}
       <span className="tarefas-barra-espaco" />
       <button type="button" className="btn btn-outline" onClick={vm.cancelar}>Cancelar</button>
+      {/* o Salvar rascunho (Vitor, 04/12/2026: "deixa um botão de salvar, que vira rascunho"): guarda sem criar nem avisar ninguém */}
+      {vm.podeRascunho && (
+        <button type="button" className="btn btn-outline" title="Guardar sem criar a tarefa; ela fica no Início, em Rascunhos" onClick={vm.salvarRascunho}>
+          <Icone nome="arquivo" />Salvar rascunho
+        </button>
+      )}
       <BotaoAcao className="btn btn-primary" carregando={vm.salvando} textoCarregando="Salvando" onClick={() => { void vm.salvar(); }}>
         <Icone nome={vm.entrega.marcada ? 'caminhao' : 'check'} />{vm.ehNova ? (vm.entrega.marcada ? 'Delegar e pôr na Rota' : vm.delegar ? 'Criar e delegar' : 'Criar tarefa') : 'Salvar'}
       </BotaoAcao>

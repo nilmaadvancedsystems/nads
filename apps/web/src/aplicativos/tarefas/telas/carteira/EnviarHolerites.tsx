@@ -6,11 +6,14 @@ import { BotaoIcone, Icone, useCarregando } from '@nads/ui';
 import { DadosDeTesteDaCarteira, SeletorDoMes } from './comum';
 import { JanelaDoDocumento } from './JanelaDoDocumento';
 import { useEnviarHolerites } from './useCarteiraDaPessoa';
+import { JanelaDosHolerites } from './JanelaDosHolerites';
+import { useState } from 'react';
 
 export function EnviarHolerites() {
   const vm = useEnviarHolerites();
   const { m, pessoas, comHolerite, enviando, setEnviando } = vm;
   useCarregando(vm.carregando);
+  const [lote, setLote] = useState(false);
 
   const celula = (uid: string, nome: string, tipo: carteira.TipoDeDocumento) => {
     const ds = vm.docsDe(uid, tipo);
@@ -31,11 +34,14 @@ export function EnviarHolerites() {
 
   return (
     <section className="dp-painel">
+      {lote && <JanelaDosHolerites competencia={m.mes} fechar={() => setLote(false)} />}
       {enviando && <JanelaDoDocumento para={enviando} competencia={m.mes} fechar={() => setEnviando(null)} />}
       <div className="tarefas-barra-topo dp-filtros-linha">
         <SeletorDoMes {...m} />
         <span className="fraco">{comHolerite} de {pessoas.length} com o holerite de {carteira.mesPorExtenso(m.mes)}</span>
         <span className="tarefas-barra-espaco" />
+        {/* vários de uma vez: cada holerite cai na pessoa dele (Vitor, 04/12/2026) */}
+        <button type="button" className="btn btn-primary" onClick={() => setLote(true)}><Icone nome="upload" />Enviar vários holerites</button>
         {vm.exemplos && <span className="badge badge-neutral">Exemplos</span>}
         <DadosDeTesteDaCarteira />
       </div>

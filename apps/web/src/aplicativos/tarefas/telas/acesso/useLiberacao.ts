@@ -47,14 +47,24 @@ export function useAvisosDeLiberacao(admin: boolean) {
   const repo = useAcesso();
   const { toast } = useRetorno();
   const [codigos, setCodigos] = useState<{ nome: string; computador: string; codigo: string }[]>([]);
+  // o pedido aprovado sai da lista na hora (03/12/2026, Vitor: "ao clicar em aprovar, já sai a pop-up de aprovação ... fica só a do
+  // número"), sem esperar o banco tirar o pedido de pendente
+  const [aprovados, setAprovados] = useState<string[]>([]);
   return {
-    pendentes: admin ? repo.pendentes() : [],
+    pendentes: admin ? repo.pendentes().filter(p => !aprovados.includes(p.id)) : [],
     codigos,
     async aprovar(p: usuarios.PedidoDeLiberacao) {
+      setAprovados(l => [...l, p.id]);
       try {
         const codigo = await repo.aprovar(p);
         setCodigos(l => [...l, { nome: p.nome, computador: p.computador, codigo }]);
-      } catch (err) { toast('Não consegui aprovar: ' + (err as Error).message); }
+      } catch (err) {
+        setAprovados(l => l.filter(id => id !== p.id));
+        toast('Não consegui aprovar: ' + (err as Error).message);
+      }
+    },
+    copiar(codigo: string) {
+      void navigator.clipboard?.writeText(codigo).then(() => toast('Código copiado.'), () => toast('Não consegui copiar.'));
     },
     async recusar(p: usuarios.PedidoDeLiberacao) {
       try { await repo.recusar(p); toast('Pedido de ' + p.nome + ' recusado.'); } catch (err) { toast('Não consegui recusar: ' + (err as Error).message); }

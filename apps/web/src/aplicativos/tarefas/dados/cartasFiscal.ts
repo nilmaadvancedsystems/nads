@@ -24,6 +24,11 @@ export interface RepoCartasFiscal {
   cartas(ano: number): Lista<cf.RegistroDoEnvio>;
   /** põe as cartas na fila do robô; devolve quantas */
   pedirCartas(p: PedidoDeCartas): Promise<number>;
+  /**
+   * o checklist do mês na hora (02/12/2026, o botão Mandar agora): um pedido por cliente no registro do mês; quem já
+   * recebeu ou está na fila fica de fora (o que deu erro vai de novo). Devolve quantos foram pedidos.
+   */
+  pedirChecklist(competencia: string, clientes: { codigo: number; empresa: string }[]): Promise<number>;
   /** os registros do checklist do mês (pedir já começa a ouvir) */
   checklist(competencia: string): Lista<cf.RegistroDoEnvio>;
   config(): { carregado: boolean } & cf.ConfigDoChecklist;
@@ -68,6 +73,22 @@ export function criarCartasFiscalMemoria(): RepoCartasFiscal {
       return lista.length;
     },
     checklist: competencia => ({ carregados: true, lista: registros.filter(r => r.tipo === 'checklistMensal' && r.competencia === competencia) }),
+    async pedirChecklist(competencia, clientes) {
+      const quem = { nome: 'Você', email: 'voce@exemplo.com.br', uid: 'exemplo' };
+      let n = 0;
+      for (const c of clientes) {
+        const id = cf.idDoChecklist(competencia, c.codigo);
+        const antes = registros.findIndex(r => r.id === id);
+        if (antes >= 0 && registros[antes].status !== 'erro') continue;
+        const pedido = cf.pedidoDoChecklist({ codigo: c.codigo, empresa: c.empresa, competencia, quem, agora: new Date() });
+        const r: cf.RegistroDoEnvio = { id, tipo: pedido.tipo, status: 'pendente', codigo: pedido.codigo, empresa: pedido.empresa, competencia, criadoEm: pedido.criadoEm };
+        if (antes >= 0) registros.splice(antes, 1, r); else registros.push(r);
+        setTimeout(() => { r.status = 'enviado'; r.enviadoEm = new Date().toISOString(); r.para = ['contato@exemplo.com.br']; mudou(); }, 1500);
+        n++;
+      }
+      mudou();
+      return n;
+    },
     config: () => ({ carregado: true, ...config }),
     async gravarConfig(c) { config = cf.configDoChecklist(c); mudou(); },
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },

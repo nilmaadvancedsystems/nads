@@ -11,6 +11,7 @@ import { useOperador, type Operador } from '../../casca/operador';
 import { useExecucoes, useGmailDoEntregas, useLoteDp, useRepo } from '../../dados/repo';
 import type { ArquivoDoLote, EscolhaDoArquivo } from '../../dados/loteDp';
 import { useClientesDoDp } from './useClientesDoDp';
+import { useLoteParado } from '../janela/useLoteParado';
 import { useSepararPorCliente } from '../ferramentas/useSepararPorCliente';
 
 /** os tipos que a pessoa escolhe para o arquivo que o leitor não reconheceu */
@@ -58,6 +59,8 @@ export function useLoteDoDp() {
   const lista = arquivos && arquivos.lote === idAtual ? arquivos.lista : [];
   const [subindo, setSubindo] = useState<{ feitos: number; total: number } | null>(null);
   const [disparando, setDisparando] = useState(false);
+  // o lote que parou no meio (UHRKH7): o envio, a fila, a leitura ou o disparo
+  const { parado, envio, podeLerDeNovo } = useLoteParado(atual, lista, !!atual && repo.enviandoAqui(atual.id), 'arquivos');
 
   // os clientes do DP para escolher e para mostrar (o nome e o e-mail: o do Cadastro do nads, senão o do Entregas)
   const emailsDoEntregas = new Map(gmail.clientes().lista.map(c => [c.codigo, [c.email, ...c.emails].filter(Boolean)]));
@@ -73,6 +76,8 @@ export function useLoteDoDp() {
   const tirados: ArquivoDoLote[] = [];
   const comErro: ArquivoDoLote[] = [];
   for (const a of lista) {
+    // o envio que seguiu só com os que chegaram: o que ficou pela metade aparece em "Fora do lote"
+    if (a.status === 'enviando' && atual && atual.status !== 'enviando') { comErro.push({ ...a, erro: 'não chegou inteiro ao banco: suba de novo' }); continue; }
     if (a.status === 'erro') { comErro.push(a); continue; }
     if (a.status !== 'lido') continue;
     if (a.fora) { tirados.push(a); continue; }
@@ -97,7 +102,7 @@ export function useLoteDoDp() {
   useExecucoes(grupos[0]?.competencia || atual?.resultados[0]?.competencia || '2026-01', 'dp');
   const gravados = useRef(new Set<string>());
   useEffect(() => {
-    if (!atual || atual.status !== 'disparado') return;
+    if (!atual || (atual.status !== 'disparado' && atual.status !== 'erro')) return;
     const deTodosOsLotes = lotes.lista.flatMap(l => l.resultados);
     for (const r of atual.resultados) {
       const marca = atual.id + ':' + r.chave;
@@ -143,6 +148,33 @@ export function useLoteDoDp() {
     competenciaDoLote,
     subindo,
     disparando,
+    parado,
+    envio,
+    podeLerDeNovo,
+    /** dá para excluir o lote que travou antes do disparo, ou que deu erro */
+    podeExcluir: !!atual && (atual.status === 'erro' || (!!parado && parado.fase !== 'disparo')),
+    async excluirLote() {
+      if (!atual) return;
+      const enviados = atual.resultados.filter(r => r.status === 'enviado').length;
+      const ok = await modal({
+        icone: 'lixeira', titulo: 'Excluir este lote?',
+        texto: 'O lote e os arquivos dele somem daqui e nada mais é enviado.' + (enviados ? ' Os ' + enviados + ' clientes que já receberam continuam no histórico de envios.' : ''),
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }],
+      });
+      if (!ok) return;
+      try { await repo.excluir(atual.id); setEscolhido(null); toast('Lote excluído.'); }
+      catch (e) { toast('Não consegui excluir: ' + (e instanceof Error ? e.message : String(e))); }
+    },
+    async seguirComOsQueChegaram() {
+      if (!atual) return;
+      try { await repo.seguirComOsQueChegaram(atual.id); toast('O robô vai ler os arquivos que chegaram.'); }
+      catch (e) { toast('Não consegui seguir: ' + (e instanceof Error ? e.message : String(e))); }
+    },
+    async lerDeNovo() {
+      if (!atual) return;
+      try { await repo.lerDeNovo(atual.id); toast('O lote voltou para a fila do robô.'); }
+      catch (e) { toast('Não consegui pedir de novo: ' + (e instanceof Error ? e.message : String(e))); }
+    },
     /** quantos clientes vão no disparo (os ainda não enviados) */
     paraDisparar: grupos.filter(g => g.resultado?.status !== 'enviado').length,
     /** sobe os arquivos escolhidos e entrega o lote ao robô */

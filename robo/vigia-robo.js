@@ -420,6 +420,25 @@ async function atenderCartaBalanco(p) {
   return r;
 }
 
+// O checklist do mês pedido na tela (02/12/2026, Fiscal › Cartas › Checklist do mês, o botão Mandar agora): pela caixa do
+// Fiscal, como a carta; a conferência em cartas-fiscal.js (atenderChecklistNaHora)
+async function atenderChecklistNaHora(p) {
+  const envio = await envioDoSetor('fiscal');
+  if (!dentroDoLimite(1, envio.caixa)) throw new Error('limite de ' + MAX_ENVIOS_POR_HORA + ' envios por hora atingido; tente mais tarde');
+  const cfg = await configDaCobranca('fiscal');
+  const r = await require('./cartas-fiscal').atenderChecklistNaHora(p, {
+    db, agora: () => Date.now(), de: envio.de, assinatura: cfg.assinatura || 'Nilma Contabilidade',
+    clientesAtivos: () => require('./clientes-cache').clientesAtivos(db, m => log(m)),
+    enviar: async dados => {
+      const id = await enviar(Object.assign({}, dados, envio.respostas ? { respostasPara: envio.respostas } : {}), envio.caixa);
+      enviosDa(envio.caixa).push(Date.now());
+      return id;
+    },
+  });
+  auditoria('checklist_mensal', r.empresa + ' (' + p.codigo + ') · ' + p.competencia + ' · para ' + r.para.join(', '), p);
+  return r;
+}
+
 async function atenderDisparo(p, ref) {
   // o arquivo não fica no banco, dando certo ou não
   try { return await dispararPara(p, ref); }
@@ -948,6 +967,7 @@ async function atenderFila() {
         'whatsapp-simulacao': 'Simulação do WhatsApp (nada é mandado)',
         'whatsapp-cobranca': 'Cobrança de documentos pelo WhatsApp' + (p.empresa ? ' para ' + p.empresa : ''),
         cartaBalanco: 'Carta de balanço ' + (p.teste ? '(teste) ' : '') + 'para ' + (p.empresa || 'o cliente ' + (p.codigo || '')),
+        checklistMensal: 'Checklist do mês para ' + (p.empresa || 'o cliente ' + (p.codigo || '')),
         rhnet: 'RH NET (' + (p.acao || '?') + ') da empresa ' + (p.codigo || '?'),
       }[p.tipo] || 'Pedido da tela';
       atendeuAlgum = true;
@@ -987,6 +1007,7 @@ async function atenderFila() {
         // cobrar os documentos pelo WhatsApp (30/11/2026): com um clique na Central, nunca sozinho
         else if (p.tipo === 'whatsapp-cobranca') resultado = await require('./whatsapp').atenderCobranca(p);
         else if (p.tipo === 'cartaBalanco') resultado = await atenderCartaBalanco(p);
+        else if (p.tipo === 'checklistMensal') resultado = await atenderChecklistNaHora(p);
         // o RH NET da SCI (25/11/2026, robo/rhnet.js; desligado em config/sci): os dados pessoais do pedido saem do banco também no erro
         else if (p.tipo === 'rhnet') resultado = await require('./rhnet').atenderPedido(db, p).catch(async err => { await doc.ref.update({ dados: null }).catch(() => {}); throw err; });
         else throw new Error('tipo de pedido desconhecido: ' + p.tipo);
@@ -1004,15 +1025,16 @@ async function atenderFila() {
           mandei: ['gmail', 'Mandou o link do Mandei ' + (p.numero || '') + ' para ' + (p.empresa || p.para || 'o cliente')],
           whatsapp: ['gmail', 'Mandou um WhatsApp para ' + (p.clienteNome || p.para || 'um cliente')],
           cartaBalanco: ['gmail', 'Mandou a carta de balanço ' + (p.teste ? '(teste) ' : '') + 'de ' + (p.empresa || 'o cliente ' + (p.codigo || ''))],
+          checklistMensal: ['gmail', 'Mandou o checklist do mês de ' + (p.empresa || 'o cliente ' + (p.codigo || ''))],
           rhnet: ['gmail', 'RH NET da empresa ' + (p.codigo || '?')],
         }[p.tipo];
         if (feito) painel.atividade(feito[0], feito[1], [p.criadoPor ? 'pedido de ' + p.criadoPor : '', resultado.resumo || ''].filter(Boolean).join(' · '));
       } catch (err) {
         const erro = traduzirErro(err);
         log('pedido', doc.id, 'falhou:', erro);
-        painel.erro(p.tipo === 'um' || p.tipo === 'lote' ? 'cobranca' : 'gmail', ({ um: 'A cobrança de ' + (p.clienteNome || p.para || 'um cliente'), lote: 'A cobrança em lote', verificar: 'A leitura do Gmail', salvar: 'Salvar o e-mail no Drive', disparo: 'O disparo', responder: 'A resposta de e-mail', desligar: 'Tirar o e-mail do cliente errado', envioDp: 'O envio dos documentos do DP', mandei: 'O e-mail do Mandei', cartaBalanco: 'A carta de balanço', whatsapp: 'O WhatsApp' + (p.clienteNome ? ' para ' + p.clienteNome : ''), 'whatsapp-conectar': 'Conectar o WhatsApp', 'whatsapp-desconectar': 'Desconectar o WhatsApp' }[p.tipo] || 'Um pedido') + ' deu erro', erro);
+        painel.erro(p.tipo === 'um' || p.tipo === 'lote' ? 'cobranca' : 'gmail', ({ um: 'A cobrança de ' + (p.clienteNome || p.para || 'um cliente'), lote: 'A cobrança em lote', verificar: 'A leitura do Gmail', salvar: 'Salvar o e-mail no Drive', disparo: 'O disparo', responder: 'A resposta de e-mail', desligar: 'Tirar o e-mail do cliente errado', envioDp: 'O envio dos documentos do DP', mandei: 'O e-mail do Mandei', cartaBalanco: 'A carta de balanço', checklistMensal: 'O checklist do mês', whatsapp: 'O WhatsApp' + (p.clienteNome ? ' para ' + p.clienteNome : ''), 'whatsapp-conectar': 'Conectar o WhatsApp', 'whatsapp-desconectar': 'Desconectar o WhatsApp' }[p.tipo] || 'Um pedido') + ' deu erro', erro);
         await doc.ref.update({ status: 'erro', erro, erroEm: agora() }).catch(() => {});
-        const oque = { um: 'a cobrança de ' + (p.clienteNome || p.para), lote: 'a cobrança em lote', verificar: 'a verificação do Gmail', salvar: 'salvar anexo no Drive', disparo: 'o disparo "' + (p.assunto || '') + '"', responder: 'a resposta de e-mail' + (p.para ? ' para ' + p.para : ''), desligar: 'tirar o e-mail do cliente errado', envioDp: 'o envio dos documentos do DP' + (p.empresa ? ' para ' + p.empresa : ''), mandei: 'o e-mail do Mandei ' + (p.numero || '') + (p.empresa ? ' para ' + p.empresa : ''), cartaBalanco: 'a carta de balanço' + (p.empresa ? ' para ' + p.empresa : ''), whatsapp: 'o WhatsApp' + (p.clienteNome ? ' para ' + p.clienteNome : ''), 'whatsapp-conectar': 'conectar o WhatsApp', 'whatsapp-desconectar': 'desconectar o WhatsApp' }[p.tipo] || 'um pedido';
+        const oque = { um: 'a cobrança de ' + (p.clienteNome || p.para), lote: 'a cobrança em lote', verificar: 'a verificação do Gmail', salvar: 'salvar anexo no Drive', disparo: 'o disparo "' + (p.assunto || '') + '"', responder: 'a resposta de e-mail' + (p.para ? ' para ' + p.para : ''), desligar: 'tirar o e-mail do cliente errado', envioDp: 'o envio dos documentos do DP' + (p.empresa ? ' para ' + p.empresa : ''), mandei: 'o e-mail do Mandei ' + (p.numero || '') + (p.empresa ? ' para ' + p.empresa : ''), cartaBalanco: 'a carta de balanço' + (p.empresa ? ' para ' + p.empresa : ''), checklistMensal: 'o checklist do mês' + (p.empresa ? ' para ' + p.empresa : ''), whatsapp: 'o WhatsApp' + (p.clienteNome ? ' para ' + p.clienteNome : ''), 'whatsapp-conectar': 'conectar o WhatsApp', 'whatsapp-desconectar': 'desconectar o WhatsApp' }[p.tipo] || 'um pedido';
         await alertar(oque + ' deu erro', 'Pedido de ' + (p.criadoPor || 'alguém') + ' em ' + new Date(p.criadoEm).toLocaleString('pt-BR') + ':\n' + erro);
       }
     }

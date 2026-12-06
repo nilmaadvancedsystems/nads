@@ -64,6 +64,8 @@ export * as auditoriaItens from './auditoriaItens';
 export * as painel from './painel';
 // o delegador de tarefas (28/10/2026, o "Minhas Tarefas" do Toriba): tarefas.delegadas.*
 export * as delegadas from './regras/delegadas';
+// o checklist nos Detalhes da tarefa (02/12/2026): tarefas.checklist.*
+export * as checklist from './regras/checklist';
 // o Início novo (13/11/2026): os grupos Hoje / Amanhã / Esta semana, o calendário, os comentários e as notificações
 export * as agenda from './regras/agenda';
 // os feriados e os pontos facultativos de Taiobeiras (o calendário do Início; 15/11/2026): tarefas.feriados.*

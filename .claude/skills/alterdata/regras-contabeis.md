@@ -1,0 +1,106 @@
+# As regras contábeis que o Vitor ensinou
+
+O que ele decidiu para cada caso. Se uma correção não estiver aqui, só relate ao Vitor e não lance.
+
+## Conta a pagar tem de zerar
+
+Toda conta **a pagar** (rescisões a pagar, salários a pagar, férias a pagar...) zera por pessoa e competência: o que se provisionou, se pagou. Como conferir:
+1. Na Consulta de Movimentos, a conta, o período e o **nome na pesquisa**.
+2. Exporte e some. A soma tem de dar 0,00.
+3. Se não zerar, diga **por quê**: o que falta, o que está a mais, ou o valor que não bate.
+4. **Se zerou: conciliação manual.** Marque todas, F7 e Sim em toda confirmação. Isso prova que está certo, e a coluna "Status conciliação" passa a mostrar "Conciliação manual".
+
+Isso vale para salários e férias também. O Vitor vai ensinar a férias.
+
+## Rescisão (TRCT x Rescisões a pagar)
+
+1. **Primeiro**, as verbas do TRCT que não estão na conta (com o valor). **Depois**, se a conta zera e, se não zera, por quê.
+2. **Como ler o razão:** valor positivo é crédito (verba a pagar); negativo é débito (desconto, pagamento). O saldo de salário pode estar bruto, com as faltas num débito à parte; isso conta como lançado.
+3. **Salário-família da rescisão faltando:**
+   1. Procure o valor na **INSS a recolher** (21401), com o nome do funcionário.
+   2. Se está lá contra a **Salários a pagar** (21301), olhe a Salários a pagar do funcionário no mês da rescisão (as linhas com a tag `<mm/aaaa>`).
+      - **Não zera**, e sobra justo esse valor: abra o lançamento (duplo clique) e **troque a credora** para Rescisões a pagar.
+      - **Zera** (ou o valor não está lá): **lançamento novo**, D INSS a recolher (em cima) / C Rescisões a pagar (embaixo), no **último dia do mês da rescisão**, com o histórico "Pelo valor do salário família em rescisão <mm/aaaa> NOME".
+   3. Se faltar salário-família na **folha** (não na rescisão): D INSS a recolher / C Salários a pagar.
+4. **O pagamento é o líquido do TRCT.**
+   - Pelo **caixa** e diferente: altere o lançamento para o líquido.
+   - Pelo **banco**: não mexa em nada, só relate.
+5. **Lote (desde 04/12/2026):** tudo o que o robô lança ou importa vai no lote **"MOVIMENTO [ano]" já existente** (o ano da data do lançamento), pesquisado pela lupa do lote. Nunca criar lote: o "IMPORTAÇÃO NADS" e o "LANCAMENTOS DO NADS" saíram (criaram vários lotes). Sem o MOVIMENTO do ano, o robô para e avisa. Depois de gravar, Atualizar e conferir.
+
+O caso que ensinou (363, 03/12/2026): o salário-família de 49,53 faltava e o pagamento estava 840,11 contra o líquido de 406,35. Depois das duas correções, a conta zerou e foi conciliada.
+
+## ICMS antecipação pago pelo banco
+
+Ensinado em 03/12/2026, na 363. O DAE pago no banco às vezes entrou como D Caixa / C banco ("DÉB.CONV.ORGÃOS GOV."). Na Consulta de Movimentos do banco, troque **só a devedora** para a ICMS Antecipação a pagar (na 363, 21614), com o `editarDebito`:
+- **Histórico:** "Pagamento de ICMS Antecipacao ref. mm/aaaa DAE <número do DAE>", com o padrão vazio.
+- **Documento:** o número do DAE. O campo aceita 13 caracteres, então vão só os dígitos, sem os "00" do começo (00.330817303-25 vira 33081730325), como o escritório já escreve na 21614.
+- **Onde achar o valor:** o DAE consolidado da SEF-MG (o Vitor manda o PDF) traz o número, o total e o vencimento. Procure o total nos razões dos bancos.
+
+A provisão é D ICMS Antecipação (34013) / C 21614 no último dia do mês, com o histórico "Pelo valor de ICMS antecipação à recolher <DAE>". Cada guia (provisão + pagamento) que zera recebe o F7, com o número do DAE na pesquisa.
+
+## Depreciação faltando no balancete
+
+**Sinal:** as contas de **Depreciação Acumulada (-)** movimentam e a despesa de depreciação do grupo 3 não; as linhas estão sem contrapartida ou com uma que não fecha.
+
+1. Pegue no balancete **todas** as contas acumuladas que movimentaram.
+2. Ache a conta de depreciação do **grupo 3** da empresa: na 363, 32007 "Depreciacao"; em outra, procure "deprecia" no grupo 3.
+3. Para cada acumulada, faça o "alterar lançamento em lote": `contrapartida` = a do grupo 3, `contrapartidaNome: 'deprecia'`.
+4. Confira o balancete de novo.
+
+## Depreciação do ano que falta (sem a rotina do Alterdata)
+
+Ensinado em 03/12/2026, na 237, que não tinha depreciação em 2026. O Vitor pediu para repetir os lançamentos do ano anterior até dezembro, importar e conferir. Os passos:
+1. **Puxar os razões** das acumuladas (dá para pedir vários anos de uma vez) e ver, por bem, o valor do último mês. Os bens são as parcelas de cada mês.
+2. **Montar a planilha** no padrão de importação (10 colunas, data na coluna D), com:
+   - D despesa de depreciação (na 237, 31401) / C acumulada;
+   - o último dia de cada mês;
+   - o histórico "Pelo valor de depreciação <mm/aaaa>", sem código.
+3. **Importar** pelo pedido `importar`, no lote "MOVIMENTO [ano]" (o já existente; o robô nunca cria outro).
+4. **Conferir:** razões de novo, com cada mês igual ao esperado, e a despesa com o total.
+- **Antes de repetir**, confira se o bem não passa do custo. Bem já todo depreciado (na 237, as máquinas desde 05/2023) não entra.
+- **Conta parada há anos** (na 237, Veículos desde 11/2021): não repita, pergunte ao Vitor.
+
+## ICMS normal pelas guias (DAE) que o Vitor manda
+
+Ensinado em 04/12/2026, na 237: "vai na conta de ICMS e só replica com essas provisões do zip".
+1. **Provisão:** nos meses que têm guia e nada lançado na ICMS a Recolher, lance a provisão pelo valor da guia, sem multa: D (-) ICMS sobre vendas / C ICMS a Recolher, no último dia do mês, com o número do DAE no histórico e no Documento. Mês que já tem provisão não se mexe.
+2. **Pagamento:** procure o valor pago (com multa e juros) nos bancos. O de costume é "PG ORG GOV" ou "Impostos … SECRET. FAZENDA MG" lançado como D Caixa / C banco. Troque só a devedora para a conta do ICMS (`editarDebito`), com o histórico "Pago ICMS ref. <mm/aaaa> conforme DAE <número> quitado." e o DAE no Documento.
+3. **Multa e juros da guia:** D Multas e Juros (31305) / C conta do ICMS, na data do pagamento, para a guia zerar.
+4. **Conferir e F7:** confira e dê F7 em cada guia que zera, pesquisando o número do DAE.
+5. **Guia repetida no mesmo mês (o "recálculo"):** vale a que foi paga, que é a do valor que aparece no banco.
+
+## Conta de consumo paga pelo banco direto na despesa (energia, água, internet)
+
+Ensinado em 04/12/2026, na 237 (energia). A nota está provisionada na "… a pagar" (D despesa / C a pagar), e o pagamento do banco foi lançado direto na despesa (D despesa / C banco), duplicando a despesa. Correção:
+- Na Consulta do banco, troque **só a devedora** de despesa para a "… a pagar" (`editarDebito`). O banco fica.
+- **Histórico:** "Pagamento de energia elétrica ref. MM/AAAA fatura nº <título>", com o número do título no Documento.
+- **Como casar o pagamento com a fatura:** pelo valor. O mês de referência é o da provisão.
+- **Depois, confira a "a pagar".** Se a mesma fatura também tiver um pagamento pelo Caixa, ele está repetido; pergunte ao Vitor antes de mexer.
+
+## Importação que entrou errada
+
+Ensinado em 03/12/2026, quando o dissídio da 237 entrou com o histórico em dobro. Não corrija lançamento por lançamento. Na Consulta de Movimentos:
+1. Filtre pela **hora da importação**: na seção "Informações do lançamento" aparecem a data e a hora da inclusão e "Importação modelo personalizado".
+2. **Exclua em bloco** os lançamentos daquela importação.
+3. **Importe a planilha corrigida.**
+4. Confira de novo.
+
+Corrigir um por um (`editarDebito`) só vale para poucos lançamentos soltos.
+
+## Esperando o cliente
+
+**363, aplicação BB [11001] credora:** só há resgates. Espere os extratos das aplicações; depois o Vitor manda o layout do BB e ensina o lançamento (exportar para planilha e importar no Alterdata).
+
+## Dissídio na folha (razão da Salários a pagar 21301)
+
+Ensinado em 03/12/2026, com a 237, folha de dissídio 06/2026. A partir da **Folha de Pagamento Analítica** (PDF do DP), o razão da 21301 sai pronto com `node robo/razao-dissidio.mjs "<folha.pdf>" ["<outra folha.pdf>" ...]`. Vários meses saem juntos numa planilha só, em ordem de data, gravada ao lado do PDF. Junto sai a **IMPORTACAO DISSIDIO** (com o histórico escrito por inteiro e **sem código**: com o código, o Alterdata junta o texto padrão com o nosso): o padrão de importação do Alterdata, a Importação Personalizada - Excel, com 4 linhas em branco, 10 colunas e a data na coluna D. Os lançamentos são, por funcionário:
+- **Verbas** (C 21301 / D Folha de Pagamento 30012), no último dia do mês da folha, somadas por tipo, com um histórico para cada:
+  - salário base 93256;
+  - 2a parcela do 13º 93257;
+  - periculosidade 10127;
+  - quebra de caixa 96311;
+  - salário base e DSR horista 91360;
+  - arredondamento 91927.
+- **INSS do dissídio** (eventos 925 e 926 somados): D 21301 / C INSS a recolher (91003), histórico 00120.
+- **Líquido pago:** D 21301 / C Caixa 10101, no dia 5 do mês seguinte (`--pagamento DD/MM/AAAA` muda a data), histórico 00033.
+- **Conferência:** verbas − INSS − líquido = 0 por funcionário. Uma verba que não esteja na tabela do gerador não entra: vai para as pendências, e o Vitor diz a conta.

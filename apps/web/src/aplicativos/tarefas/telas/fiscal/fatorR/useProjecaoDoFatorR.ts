@@ -125,12 +125,23 @@ export function useProjecaoDoFatorR() {
     daProjecao: (c: string) => c >= ano + '-01',
     ehMesAtual: (c: string) => c === atual,
     mesAno: f.mesAno,
+    /** o PA da virada (01/2027), em que nenhuma folha nova entra: a célula digita a folha do mês anterior (a de 12/2026,
+     *  que só entra no PA 02/2027), o mesmo número da linha de baixo (03/12/2026: "ainda não é clicável") */
+    folhaNaVirada(c: string): { competencia: string; valor: t.fatorR.ValorDoMes | null } {
+      const [a, m] = c.split('-').map(Number);
+      const anterior = m === 1 ? (a - 1) + '-12' : a + '-' + String(m - 1).padStart(2, '0');
+      return { competencia: anterior, valor: meses[anterior]?.folha ?? null };
+    },
     rotuloDaFonte: (v: t.fatorR.ValorDoMes | null) => (v ? f.ROTULO_DA_FONTE[v.fonte] : ''),
     /** o número do mês pode ser digitado? (o do PGDAS-D do robô não: é o declarado à Receita) */
-    editavel: (v: t.fatorR.ValorDoMes | null) => !v || v.fonte !== 'pgdas',
+    // todo valor se edita (03/12/2026: "o bug de campos não editáveis na planilha de fator"): o digitado por cima do PGDAS-D
+    // vale mais que o do robô, e apagar volta ao dele
+    /** o valor está por cima do PGDAS-D (o digitado) ou é o do robô: a bolinha do PGDAS-D na célula */
+    doPgdas: (v: t.fatorR.ValorDoMes | null) => !!v && (v.fonte === 'pgdas' || v.doPgdas != null),
     dicaDoValor(v: t.fatorR.ValorDoMes | null, campo: CampoDoMes): string {
       if (!v) return campo === 'receita' ? 'Digite a receita bruta do mês.' : 'Digite a folha do mês: salários, pró-labore, FGTS e CPP.';
-      if (v.fonte === 'pgdas') return (campo === 'receita' ? 'A receita declarada no PGDAS-D' : 'A folha declarada no PGDAS-D (item 2.3)') + ', que o robô do e-CAC baixou' + (dados?.pgdasConsultadoEm ? ' (' + t.pgdas.consultadoEmTexto(dados.pgdasConsultadoEm) + ')' : '') + '.';
+      if (v.fonte === 'pgdas') return (campo === 'receita' ? 'A receita declarada no PGDAS-D' : 'A folha declarada no PGDAS-D (item 2.3)') + ', que o robô do e-CAC baixou' + (dados?.pgdasConsultadoEm ? ' (' + t.pgdas.consultadoEmTexto(dados.pgdasConsultadoEm) + ')' : '') + '. Digite outro valor para trocar.';
+      if (v.doPgdas != null) return 'Digitado por cima do PGDAS-D, que diz ' + v.doPgdas.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) + '. Apague para voltar ao do robô.';
       if (v.fonte === 'pdf') return 'Lido do PDF do extrato do PGDAS-D subido aqui. Digite outro valor para trocar.';
       return 'Digitado. Apague para tirar.';
     },
@@ -143,7 +154,10 @@ export function useProjecaoDoFatorR() {
       const limpo = texto.trim();
       const valor = limpo ? formatos.numeroDigitado(limpo) : null;
       if (limpo && (valor == null || valor < 0)) { setErro('Valor não entendido: digite como 1.234,56.'); return; }
-      const novo = f.comValorDoMes(doc, competencia, campo, valor);
+      // por cima do PGDAS-D (03/12/2026): o mês que tem o valor do robô guarda a marca, para o digitado valer mais
+      const atual = meses[competencia]?.[campo];
+      const sobreOPgdas = valor != null && !!atual && (atual.fonte === 'pgdas' || atual.doPgdas != null);
+      const novo = f.comValorDoMes(doc, competencia, campo, valor, sobreOPgdas ? 'acima-do-pgdas' : 'digitado');
       if (novo === doc) { setErro('Valor não aceito.'); return; }
       void gravar([novo]);
     },

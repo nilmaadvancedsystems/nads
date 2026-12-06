@@ -45,6 +45,8 @@ export interface LinhaEmpresa {
   itens: ItemDoCadastro[];
   /** a empresa está no SCI (a linha fica levemente azul; 26/11/2026) */
   noSci: boolean;
+  /** desativada no Cadastro (02/12/2026): fora das listas e das rotinas; aqui, com a marca, para poder reativar */
+  inativa: boolean;
   completos: number;
 }
 
@@ -68,6 +70,7 @@ export function useListaDoCadastro() {
     const origem: LinhaEmpresa['origem'] = c?.bancos ? 'cadastro' : contas.length ? 'robo' : 'nenhum';
     return {
       noSci: c?.noSci === true,
+      inativa: cad.empresaInativa(c),
       chave: (x.codigo ?? '') + x.nome,
       rota: empresas.rotaDaEmpresa(x),
       codigo: x.codigo,

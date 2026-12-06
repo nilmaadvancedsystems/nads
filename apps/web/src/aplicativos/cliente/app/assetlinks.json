@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.nilmacontabilidade.cliente",
+      "sha256_cert_fingerprints": [
+        "BE:82:78:24:D4:B1:1F:C8:28:BE:61:6B:8E:5B:06:A8:3E:F6:0E:C8:D3:E3:A1:76:6A:F0:7A:CE:40:DB:67:23"
+      ]
+    }
+  }
+]

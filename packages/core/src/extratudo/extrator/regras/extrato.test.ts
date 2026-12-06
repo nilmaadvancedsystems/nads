@@ -499,7 +499,7 @@ describe('BB "Consultas": cada extrato só com o seu mês, sem repetir (empresa 
     [['Consultas - Extrato de conta corrente', 120]], [['Período do', 40], [mes + ' / 2026', 160]],
     [['Dt.', 40], ['Dt.', 100], ['Histórico', 200], ['Valor R$', 400], ['Saldo', 480]], [['balancete', 40], ['movimento', 100]],
   ];
-  it('janeiro não leva o 30/01 → 02/02 (vem no de fevereiro); o S A L D O do fim não é lançamento', () => {
+  it('o 30/01 → 02/02 fica em janeiro, na Dt. balancete (Vitor, 02/12/2026: "tudo dia 30"); o de fevereiro o leva pela Dt. movimento, com a Dt. balancete (a repetida sai na importação); o S A L D O do fim não é lançamento', () => {
     const jan = pagina([...cab('01'),
       [['31/12/2025', 40], ['000 Saldo Anterior', 200], ['24,28 D', 480]],
       [['05/01/2026', 40], ['05/01/2026', 100], ['624 Cobrança', 200], ['1.000,00 C', 400]],
@@ -511,8 +511,22 @@ describe('BB "Consultas": cada extrato só com o seu mês, sem repetir (empresa 
       [['30/01/2026', 40], ['02/02/2026', 100], ['610 Estorno de Débito', 200], ['608,25 C', 400]],
       [['03/02/2026', 40], ['03/02/2026', 100], ['624 Cobrança', 200], ['10,00 C', 400]],
     ]);
-    expect(lancamentosDoPdf([jan], 'banco', 2026).map(x => [x.data, x.valor])).toEqual([['2026-01-05', 100000]]);
-    expect(lancamentosDoPdf([fev], 'banco', 2026).map(x => [x.data, x.valor])).toEqual([['2026-02-02', 60825], ['2026-02-03', 1000]]);
+    expect(lancamentosDoPdf([jan], 'banco', 2026).map(x => [x.data, x.valor])).toEqual([['2026-01-05', 100000], ['2026-01-30', 60825]]);
+    expect(lancamentosDoPdf([fev], 'banco', 2026).map(x => [x.data, x.valor, x.balancete])).toEqual([['2026-02-02', 60825, '2026-01-30'], ['2026-02-03', 1000, undefined]]);
+  });
+});
+
+describe('BB "Consultas": a devolução de juros de balancete 30/04 e movimento 04/05 fica em 30/04 (Vitor, 02/12/2026)', () => {
+  const linhas = (mes: string): [string, number][][] => [
+    [['Consultas - Extrato de conta corrente', 120]], [['Período do', 40], [mes + ' / 2026', 160]],
+    [['Dt.', 40], ['Dt.', 100], ['Histórico', 200], ['Valor R$', 400], ['Saldo', 480]], [['balancete', 40], ['movimento', 100]],
+    [['30/04/2026', 40], ['13601 123 Cobrança de Juros', 200], ['30,95 D', 400]],
+    [['30/04/2026', 40], ['04/05/2026', 100], ['12378 619 Devolução Juros-Lim Esp', 200], ['30,95 C', 400]],
+    [['04/05/2026', 40], ['04/05/2026', 100], ['624 Cobrança', 200], ['10,00 C', 400]],
+  ];
+  it('no extrato de abril as duas ficam no dia 30; no de maio, a devolução vai pela Dt. movimento, com a Dt. balancete (para sair como repetida)', () => {
+    expect(lancamentosDoPdf([pagina(linhas('04'))], 'banco', 2026).map(x => [x.data, x.valor])).toEqual([['2026-04-30', -3095], ['2026-04-30', 3095]]);
+    expect(lancamentosDoPdf([pagina(linhas('05'))], 'banco', 2026).map(x => [x.data, x.valor, x.balancete])).toEqual([['2026-05-04', 3095, '2026-04-30'], ['2026-05-04', 1000, undefined]]);
   });
 });
 

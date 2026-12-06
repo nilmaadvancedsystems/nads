@@ -1,0 +1,33 @@
+/* A entrada do app da Área do Cliente (02/12/2026): o N, o título, o campo do link e as empresas do celular, no meio da tela.
+   As cores são as do nads (o tema da Área: claro, escuro ou OLED). */
+.appc-entrada { box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 24px; min-height: 100dvh; max-width: 440px; margin: 0 auto;
+  padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom)); color: var(--ink); font-family: system-ui, -apple-system, Roboto, 'Segoe UI', sans-serif; }
+.appc-marca { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.appc-n { display: inline-flex; width: 60px; height: 60px; margin-bottom: 6px; }
+.appc-n svg { width: 100%; height: 100%; }
+.appc-marca h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -.01em; }
+.appc-marca p { margin: 0; color: var(--ink-muted); font-size: 15px; }
+.appc-caixa { display: flex; flex-direction: column; gap: 10px; }
+.appc-caixa label { color: var(--ink-muted); font-size: 14px; font-weight: 500; }
+.appc-caixa textarea { box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid transparent; border-radius: 10px; background: light-dark(#F1F1F3, #1C1C20); color: var(--ink); font: inherit; font-size: 16px; resize: none; }
+.appc-caixa textarea:focus { outline: none; border-color: var(--accent); }
+.appc-botao { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border: 0; border-radius: 10px; background: light-dark(#B0262D, #E5484F); color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.appc-botao:disabled { opacity: .5; }
+.appc-botao.claro { border: 1px solid light-dark(#E3E3E7, #2A2A2F); background: transparent; color: var(--ink); font-weight: 500; }
+.appc-botao svg[data-icone] { width: 20px; height: 20px; }
+.appc-erro { display: flex; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; background: light-dark(#C4271F12, #F8514922); color: light-dark(#C4271F, #F85149); font-size: 14px; }
+.appc-erro svg[data-icone] { width: 18px; height: 18px; flex: none; }
+.appc-dica { margin: 0; color: var(--ink-muted); font-size: 13px; text-align: center; }
+.appc-leitor .appc-video { position: relative; overflow: hidden; aspect-ratio: 1; border-radius: 12px; background: #000; }
+.appc-leitor video { width: 100%; height: 100%; object-fit: cover; }
+.appc-mira { position: absolute; inset: 18%; border: 3px solid #fff; border-radius: 14px; box-shadow: 0 0 0 9999px #0000008C; }
+.appc-empresas h2 { margin: 0 0 8px; color: var(--ink-muted); font-size: 13px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+.appc-empresas ul { margin: 0; padding: 0; list-style: none; border: 1px solid light-dark(#E3E3E7, #2A2A2F); border-radius: 10px; }
+.appc-empresas li + li { border-top: 1px solid light-dark(#E3E3E7, #2A2A2F); }
+.appc-empresas button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.appc-empresas button > svg[data-icone] { width: 18px; height: 18px; color: var(--ink-muted); }
+.appc-avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; width: 40px; height: 40px; border-radius: 999px; background: light-dark(#F1F1F3, #1C1C20); font-size: 14px; font-weight: 600; }
+.appc-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.appc-empresa-txt { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.appc-empresa-txt b { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.appc-empresa-txt small { color: var(--ink-muted); font-size: 13px; }

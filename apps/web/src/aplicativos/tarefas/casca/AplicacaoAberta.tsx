@@ -9,7 +9,7 @@ import { NovaEntrega } from '../telas/entregas/NovaEntrega';
 import { PainelDeEntregas } from '../telas/entregas/PainelDeEntregas';
 import { RotaDeEntregas } from '../telas/entregas/RotaDeEntregas';
 import { CascaTarefas } from './CascaTarefas';
-import { aplicacao, aplicacoesDe, BASE, caminhoDaPagina, CARTEIRA_PARA_O_FINANCEIRO, type IdAplicacao } from './navegacao';
+import { aplicacao, aplicacoesDe, BASE, caminhoDaPagina, CARTEIRA_PARA_O_FINANCEIRO, RELATORIOS_DO_FISCAL, RELATORIOS_PARA_O_FISCAL, type IdAplicacao } from './navegacao';
 import { useOperador, type Operador } from './operador';
 import type { IdPaginaAdmin } from '../../admin/casca/navegacao';
 
@@ -27,6 +27,8 @@ const Inicio = pedaco(() => import('../telas/inicio/Inicio'), 'Inicio');
 const Administrativo = pedaco(() => import('../telas/administrativo/Administrativo'), 'Administrativo');
 const Insights = pedaco(() => import('../telas/insights/Insights'), 'Insights');
 const Lancatudo = pedaco(() => import('../telas/lancatudo/Lancatudo'), 'Lancatudo');
+const ModuloLcdpr = pedaco(() => import('../telas/empresa/lcdpr/ModuloLcdpr'), 'ModuloLcdpr');
+const ModuloAlterdata = pedaco(() => import('../telas/contabil/alterdata/ModuloAlterdata'), 'ModuloAlterdata');
 const ShadersCi = pedaco(() => import('../telas/shadersci/ShadersCi'), 'ShadersCi');
 const ControleDoContabil = pedaco(() => import('../telas/contabil/controle/ControleDoContabil'), 'ControleDoContabil');
 const OutrosSites = pedaco(() => import('../telas/desenvolvedor/OutrosSites'), 'OutrosSites');
@@ -71,6 +73,8 @@ const ContasAPagar = pedaco(() => import('../telas/financeiro/ContasAPagar'), 'C
 const Boletos = pedaco(() => import('../telas/financeiro/Boletos'), 'Boletos');
 const ArquivoFisico = pedaco(() => import('../telas/arquivo-fisico/ArquivoFisico'), 'ArquivoFisico');
 const Ferramentas = pedaco(() => import('../telas/ferramentas/Ferramentas'), 'Ferramentas');
+// os papéis do mês para imprimir, na aba Relatórios do Fiscal (02/12/2026)
+const Relatorios = pedaco(() => import('../telas/relatorios/Relatorios'), 'Relatorios');
 const Carteira = pedaco(() => import('../telas/carteira/Carteira'), 'Carteira');
 // o lado do Financeiro da Carteira, no Financeiro (12/11/2026)
 const ComissoesDaEquipe = pedaco(() => import('../telas/carteira/ComissoesDaEquipe'), 'ComissoesDaEquipe');
@@ -83,7 +87,7 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     case 'inicio': return <Inicio />;
     case 'minhas-empresas': return <MinhasEmpresas />;
     // as Empresas, o Painel, a Visão geral e as Paradas do Fiscal saíram (27/10/2026): ficam as ferramentas
-    case 'fiscal': return pagina === 'sintegra' ? <PaginaSintegra /> : pagina === 'faturamento' ? <FaturamentoDosClientes /> : pagina === 'simples' ? <CalculadoraDoSimples /> : pagina === 'rateio-frete' ? <RateioDeFrete /> : pagina === 'fator-r' ? <ProjecaoDoFatorR /> : pagina === 'sieg' ? <BaixarDoSieg /> : pagina === 'antecipacao-es' ? <AntecipacaoIcms /> : pagina === 'auditoria-itens' ? <AuditoriaDeItens /> : pagina === 'cartas' ? <CartasDoFiscal /> : pagina === 'tabelas-reforma' ? <TabelasDaReforma /> : pagina === 'relatorio-presumido' || pagina === 'particularidades-presumido' ? <RelatorioGeral regime="lp" /> : pagina === 'relatorio-simples' || pagina === 'relatorio' || pagina === 'controle-tributos' || pagina === 'particularidades-simples' ? <RelatorioGeral regime="sn" /> : <Reinf />;
+    case 'fiscal': return pagina === 'sintegra' ? <PaginaSintegra /> : pagina === 'faturamento' ? <FaturamentoDosClientes /> : pagina === 'simples' ? <CalculadoraDoSimples /> : pagina === 'rateio-frete' ? <RateioDeFrete /> : pagina === 'fator-r' ? <ProjecaoDoFatorR /> : pagina === 'sieg' ? <BaixarDoSieg /> : pagina === 'antecipacao-es' ? <AntecipacaoIcms /> : pagina === 'auditoria-itens' ? <AuditoriaDeItens /> : pagina === 'cartas' ? <CartasDoFiscal /> : pagina.startsWith('papel-') ? <Relatorios pagina={pagina.slice('papel-'.length)} /> : pagina === 'tabelas-reforma' ? <TabelasDaReforma /> : pagina === 'relatorio-presumido' || pagina === 'particularidades-presumido' ? <RelatorioGeral regime="lp" /> : pagina === 'relatorio-simples' || pagina === 'relatorio' || pagina === 'controle-tributos' || pagina === 'particularidades-simples' ? <RelatorioGeral regime="sn" /> : <Reinf />;
     case 'dp': return ABAS_DO_PAINEL.includes(pagina as AbaDoPainel) ? <PainelDoDp aba={pagina as AbaDoPainel} /> : pagina === 'configuracoes' ? <ConfiguracoesDoDp /> : pagina === 'fgts' ? <FgtsDoDp /> : pagina === 'envios' ? <EnviosDoDp /> : pagina === 'legislacao' ? <LegislacaoDoDp /> : <VisaoContabil pagina={pagina} dep="dp" />;
     case 'senhas': return pagina === 'acesso' ? <AcessoAoCofre /> : pagina === 'gov' ? <ContasGov /> : pagina === 'certificados' ? <Certificados /> : <SenhasDasEmpresas />;
     // as Configurações (28/10/2026): a Equipe e as páginas do admin (as Empresas têm rota própria, CadastroAberto)
@@ -105,6 +109,10 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     // a Tela de Insights (18/11/2026, ficha tela-de-insights): só Diretor e admin
     case 'insights': return <Insights pagina={pagina} />;
     case 'lancatudo': return <Lancatudo pagina={pagina} />;
+    // o Alterdata (02/12/2026, só no modo desenvolvedor): o balancete e o razão lidos do backup
+    case 'alterdata': return <ModuloAlterdata />;
+    // o LCDPR (03/12/2026, só o Gustavo.S): as telas da etapa LCDPR fora da rotina
+    case 'lcdpr': return <ModuloLcdpr pagina={pagina} />;
     // o ShadersCI (23/11/2026): os lançamentos para o SCI
     case 'shadersci': return <ShadersCi />;
     // o Controle contábil (23/11/2026): o mês feito de cada empresa no ano
@@ -137,6 +145,8 @@ export function AplicacaoAberta() {
   // a Área do Cliente refeita (26/11/2026): os endereços de antes levam para a seção nova; o Mandei voltou a ser aplicação
   if (app === 'area-cliente' && AREA_CLIENTE_ANTES[pagina]) return <Navigate to={AREA_CLIENTE_ANTES[pagina]} replace />;
   // o Mandei saiu (26/11/2026: "remove o madei"): o endereço dele leva para a Área do Cliente
+  // o módulo Relatórios virou a aba Relatórios do Fiscal (02/12/2026): os endereços dele levam para lá
+  if (app === 'relatorios') return <Navigate to={caminhoDaPagina('fiscal', RELATORIOS_PARA_O_FISCAL[pagina] || RELATORIOS_DO_FISCAL[0])} replace />;
   if (app === 'mandei') return <Navigate to={caminhoDaPagina('area-cliente', 'hoje')} replace />;
   // as Comissões da equipe e o Enviar holerites saíram da Carteira para o Financeiro (12/11/2026): os links antigos levam para lá
   if (app === 'carteira' && CARTEIRA_PARA_O_FINANCEIRO[pagina]) return <Navigate to={caminhoDaPagina('financeiro', CARTEIRA_PARA_O_FINANCEIRO[pagina])} replace />;
@@ -149,7 +159,7 @@ export function AplicacaoAberta() {
   if (!a.paginas.some(p => p.id === pagina && !p.emDesenvolvimento)) return <Navigate to={caminhoDaPagina(a.id, (a.paginas.find(p => !p.emDesenvolvimento) || a.paginas[0]).id)} replace />;
   return (
     <TopoProvider>
-      <CascaTarefas app={a.id} pagina={pagina} telaInteira={a.id === 'drive'} semLateral={(a.id === 'inicio' && !tarefasNoInicioNovo) || (a.id === 'carteira' && a.paginas.length <= 1) || a.id === 'minhas-empresas' || a.id === 'contato' || a.id === 'ferramentas' || a.id === 'desenvolvedor' || a.id === 'lancatudo' || a.id === 'shadersci' || a.id === 'controle-contabil'} larga>
+      <CascaTarefas app={a.id} pagina={pagina} telaInteira={a.id === 'drive'} semLateral={(a.id === 'inicio' && !tarefasNoInicioNovo) || (a.id === 'carteira' && a.paginas.length <= 1) || a.id === 'minhas-empresas' || a.id === 'contato' || a.id === 'ferramentas' || a.id === 'desenvolvedor' || a.id === 'lancatudo' || a.id === 'alterdata' || a.id === 'shadersci' || a.id === 'controle-contabil'} larga>
         <NaEspera><Tela app={a.id} pagina={pagina} /></NaEspera>
       </CascaTarefas>
     </TopoProvider>

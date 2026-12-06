@@ -67,3 +67,11 @@ apps/app-entregas/android/app/src/main/assets/public/
 apps/app-entregas/android/app/src/main/assets/capacitor.config.json
 apps/app-entregas/android/app/src/main/assets/capacitor.plugins.json
 apps/app-entregas/android/capacitor-cordova-android-plugins/
+
+# o app da Área do Cliente para Android (02/12/2026, apps/app-cliente): o site do app (gerado), o APK e as cópias do Capacitor
+apps/app-cliente/www/
+apps/app-cliente/saida/
+apps/app-cliente/android/app/src/main/assets/public/
+apps/app-cliente/android/app/src/main/assets/capacitor.config.json
+apps/app-cliente/android/app/src/main/assets/capacitor.plugins.json
+apps/app-cliente/android/capacitor-cordova-android-plugins/

@@ -30,9 +30,12 @@ import { dataBR } from './texto';
  * relatório de títulos do Sicoob (liquidação e baixa) com o título em desenho, reconhecido pelas colunas, não é extrato (entrou
  * como o extrato de 09/2026 da 292; 17/11/2026); 23 = esse relatório sai do Extrator na releitura (o 22 só dava o erro, e a releitura
  * mantinha os "lançamentos" dele: na 292, o "SICOOB 09" do Drive seguia como o extrato de 10/2026, todo entrada e sem histórico;
- * 18/11/2026: "tá puxando o cred liquidação ao invés do extrato").
+ * 18/11/2026: "tá puxando o cred liquidação ao invés do extrato"); 24 = no BB "Consultas", a linha com a Dt. movimento no
+ * mês seguinte fica na Dt. balancete (a devolução de juros de balancete 30/04 e movimento 04/05 fica em 30/04; 02/12/2026);
+ * 25 = só no extrato do mês do balancete: no do mês seguinte ela segue pela Dt. movimento (o 24 a tirava dele, e na 237 a
+ * devolução de 30/01 → 02/02, que o PDF de janeiro não traz, sumia; 02/12/2026).
  */
-export const VERSAO_DO_LEITOR = 23;
+export const VERSAO_DO_LEITOR = 25;
 
 export function empresaNova(nome: string): EmpresaExtrator {
   return { nome, arquivos: [], auditoria: [] };

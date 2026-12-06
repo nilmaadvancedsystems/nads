@@ -534,7 +534,9 @@ function colunaDoNumero(x2: number, col: Colunas): keyof Colunas | null {
 /**
  * O extrato do BB com as colunas Dt. balancete e Dt. movimento: o "Consultas - Extrato de conta corrente" (o do BB
  * Empresa) e o "Cliente - Conta atual" (o mesmo cabeçalho de colunas). Nele, a data certa do lançamento é a Dt. movimento
- * (Vitor, 09/10/2026; 04/11/2026, na 10: o "Movimento do Dia" de balancete 07/07 e movimento 08/07 saía como data errada).
+ * (Vitor, 09/10/2026; 04/11/2026, na 10: o "Movimento do Dia" de balancete 07/07 e movimento 08/07 saía como data errada),
+ * menos no extrato do mês da Dt. balancete, quando a Dt. movimento cai no mês seguinte: aí vale a Dt. balancete (Vitor,
+ * 02/12/2026: "tudo dia 30").
  */
 export function ehConsultasDoBB(texto: string): boolean {
   const t = normalizarTexto(texto);
@@ -1161,17 +1163,21 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
       else solta = null;
       soltaY = null;
       // o BB "Consultas": vale a Dt. movimento (a 2ª data), quando a linha tem (Vitor, 09/10/2026: "nesse layout, siga a
-      // Dt. movimento"); nos outros, o extrato de um mês só ("Período do extrato 02 / 2026"): a linha com a 1ª data fora do
-      // mês e a 2ª dentro é do mês do extrato
-      const dataDoLanc = segunda && pelaDtMovimento ? segunda
+      // Dt. movimento") — menos no extrato do mês da Dt. balancete, quando a Dt. movimento cai no mês seguinte: aí fica na
+      // Dt. balancete (Vitor, 02/12/2026, a "Devolução Juros-Lim Esp" de balancete 30/04 e movimento 04/05, que o razão traz em
+      // 30/04: "pode considerar tudo dia 30 no leitor"). No extrato do mês seguinte ela segue pela Dt. movimento, com a Dt.
+      // balancete guardada: quando o extrato do mês de antes também a traz, a repetida sai (tirarSobreposicaoDosExtratos);
+      // quando não traz (na 237, o PDF de janeiro sem a devolução de 30/01 → 02/02), fica (senão sumia dos dois); nos outros,
+      // o extrato de um mês só ("Período do extrato 02 / 2026"): a linha com a 1ª data fora do mês e a 2ª dentro é do mês do extrato
+      const noMesDoBalancete = !!segunda && segunda.slice(0, 7) !== dataAtual.slice(0, 7) && !!periodo && dataAtual.startsWith(periodo);
+      const dataDoLanc = segunda && pelaDtMovimento ? (noMesDoBalancete ? dataAtual : segunda)
         : periodo && segunda && !dataAtual.startsWith(periodo) && segunda.startsWith(periodo) ? segunda : dataAtual;
       if (caixaPorPeriodo) h = semHoraNemDocumentoDaCaixa(h);
       const novo: Lancamento = { data: dataDoLanc, valor: c, historico: h || '(sem histórico)', ...(dataDoLanc !== dataAtual ? { balancete: dataAtual } : {}) };
       ultimo = novo;
       if (ficouInseguro != null) inseguro = { l: novo, antes: ficouInseguro };
       ultimaY = l.y;
-      // a Dt. movimento no mês seguinte: o lançamento vem no extrato do outro mês (senão entraria duas vezes; o saldo
-      // anterior do extrato seguinte já é o de antes dele)
+      // a linha fora do mês do extrato: vem no extrato do outro mês (senão entraria duas vezes)
       if (pelaDtMovimento && periodo && !dataDoLanc.startsWith(periodo)) continue;
       saida.push(novo);
       saldoDeCada.push(saldoDaLinha);

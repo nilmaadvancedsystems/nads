@@ -10,9 +10,9 @@
 // Polida de 17/10/2026: a gaveta do celular leva o foco para o ✕ ao abrir e devolve ao ☰ ao fechar; o WhatsApp do cartão
 // de atendimento abre a conversa. "Melhora mais" de 17/10/2026: na Visão geral o envio fica no cartão dela, sem o botão do topo.
 import { FelizNadstal, Icone, JogoDeIcones, MarcaN, MenuSuspenso, NeveDeNatal, PiscaPiscaColorido, rajadaDeNeve, TrenoDoPapaiNoel, useRetorno } from '@nads/ui';
-import { felizNatalVisto, mostrarFelizNatal, RECADO_DE_NATAL } from '../dados/aparencia';
+import { RECADO_DE_NATAL } from '../dados/aparencia';
 import { fraseDeNatal } from '../../../comum/natal';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router';
 import { Aparencia } from '../partes/Aparencia';
@@ -65,9 +65,8 @@ function Area() {
     gavetaAbriu.current = vm.menuAberto;
   }, [vm.menuAberto]);
 
-  // o Feliz Natal ao abrir (02/12/2026: "uma mensagem no início tipo do Tarefas"), uma vez por ano neste navegador
-  const [felizNatal, setFelizNatal] = useState(mostrarFelizNatal);
-  const fecharFelizNatal = () => { felizNatalVisto(); setFelizNatal(false); };
+  // o Feliz Natal ao abrir (02/12/2026: "uma mensagem no início tipo do Tarefas"), uma vez por ano neste navegador; vem antes
+  // do tutorial (o useAreaCliente segura o tutorial até o cartão fechar)
 
   const abrirWhatsapp = () => {
     if (vm.exemplos) { toast('Na versão de exemplo o WhatsApp não abre.'); return; }
@@ -289,8 +288,8 @@ function Area() {
           )}
         </main>
       </div>
-      {felizNatal && valido && !vm.tutorial.modo && createPortal(
-        <FelizNadstal titulo="Feliz Natal" apelido={vm.empresa || undefined} recado={RECADO_DE_NATAL} onFechar={fecharFelizNatal} />, document.body,
+      {vm.felizNatal.aberto && valido && !vm.tutorial.modo && createPortal(
+        <FelizNadstal titulo="Feliz Natal" apelido={vm.empresa || undefined} recado={RECADO_DE_NATAL} onFechar={vm.felizNatal.fechar} />, document.body,
       )}
       {vm.tutorial.modo && valido && <Tutorial passos={vm.tutorial.passos} abaAtual={vm.aba} irPara={vm.tutorial.irPara} onFechar={vm.tutorial.fechar} />}
       {vm.busca.aberta && <BuscaGeral indice={vm.busca.indice} onEscolher={vm.busca.escolher} onFechar={vm.busca.fechar} />}

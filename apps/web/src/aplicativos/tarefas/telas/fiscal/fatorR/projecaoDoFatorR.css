@@ -114,7 +114,8 @@
 .frx-fraco{color:var(--ink-faint);}
 .frx-valor{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;}
 .frx-valor i:not(.frx-ponto-pgdas){font-style:normal;font-size:10px;font-weight:700;padding:0 5px;border-radius:4px;line-height:15px;color:var(--ink-faint);box-shadow:inset 0 0 0 1px var(--border);}
-.frx-valor-pgdas{padding:6px 9px 6px 0;}
+.frx-valor-pgdas{display:inline-flex;align-items:center;gap:6px;}
+.frx-ponto-pgdas.por-cima{background:var(--warn, #D4A72C);}
 .frx-ponto-pgdas{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ink-faint);vertical-align:middle;}
 .frx-valor input.frx-campo{flex:none;width:120px;height:30px;padding:0 9px;border:1px solid transparent;border-radius:7px;background:transparent;font:inherit;text-align:right;color:var(--ink);outline:none;}
 .frx-valor input.frx-campo:hover{border-color:var(--border);}

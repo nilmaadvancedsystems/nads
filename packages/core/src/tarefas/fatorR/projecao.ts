@@ -15,7 +15,8 @@ import { FATOR_R_MINIMO } from '../sieg/calculadora';
 
 /** de onde veio o número do mês: o PGDAS-D do robô, o PDF do extrato subido na tela ou digitado */
 export type FonteDoValor = 'pgdas' | 'pdf' | 'digitado';
-export interface ValorDoMes { valor: number; fonte: FonteDoValor }
+/** doPgdas: o valor do PGDAS-D do robô, quando o digitado está por cima dele (03/12/2026) */
+export interface ValorDoMes { valor: number; fonte: FonteDoValor; doPgdas?: number }
 /** o mês como a projeção usa: a receita bruta e a folha (salários, pró-labore, FGTS e CPP); null = sem o número */
 export interface MesDoFatorR { receita: ValorDoMes | null; folha: ValorDoMes | null }
 export type MesesDoFatorR = Readonly<Record<string, MesDoFatorR>>;

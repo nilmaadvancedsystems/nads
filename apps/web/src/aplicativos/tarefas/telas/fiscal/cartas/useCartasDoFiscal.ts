@@ -169,6 +169,38 @@ export function useTelaDasCartas() {
     } catch (e) { toast('Não consegui pedir: ' + (e instanceof Error ? e.message : String(e))); } finally { setPedindo(''); }
   }
 
+  /**
+   * as cartas dos marcados num PDF só, para imprimir (02/12/2026: "coloca um botao para imprimir a carta de balanco, pq tem
+   * empresas que sao entregues em maos impressos"): a Declaração e a Carta de cada um, sem a assinatura digital (no papel,
+   * quem assina é o escritório, à mão); abre numa aba nova, com a impressão do navegador
+   */
+  async function imprimirCartas() {
+    const lista = marcadosDaTela;
+    if (!lista.length || pedindo) return;
+    if (problema) { toast('Não dá: ' + problema + '.'); return; }
+    const aba = window.open('', '_blank');
+    setPedindo('imprimir');
+    try {
+      const { desenharCartaDeBalanco } = await import('./cartaDeBalancoPdf');
+      const { PDFDocument } = await import('pdf-lib');
+      const junto = await PDFDocument.create();
+      const hoje = new Date();
+      for (const l of lista) {
+        const uma = await PDFDocument.load(await desenharCartaDeBalanco(cf.dadosDaCarta({ empresa: l.nome, ano, prazo, hoje })));
+        for (const pagina of await junto.copyPages(uma, uma.getPageIndices())) junto.addPage(pagina);
+      }
+      junto.setTitle('Cartas de balanço ' + ano);
+      const bytes = await junto.save();
+      const url = URL.createObjectURL(new Blob([bytes.slice().buffer], { type: 'application/pdf' }));
+      if (aba && !aba.closed) aba.location.href = url; else window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
+      toast(lista.length + (lista.length === 1 ? ' carta pronta' : ' cartas prontas') + ' para imprimir: use a impressora na aba que abriu.');
+    } catch (e) {
+      try { aba?.close(); } catch { /* já fechou */ }
+      toast('Não consegui montar as cartas: ' + (e instanceof Error ? e.message : String(e)));
+    } finally { setPedindo(''); }
+  }
+
   /** abre o PDF da carta de um cliente numa aba nova (sem a assinatura digital: o robô assina no envio) */
   async function verCarta(l: { codigo: number; nome: string }) {
     if (problema) { toast('Não dá: ' + problema + '.'); return; }
@@ -186,6 +218,7 @@ export function useTelaDasCartas() {
   }
 
   // ── o Checklist do mês ──
+  const carregandoDaTela = !cadastros.carregada || !permitidas.carregada;
   const competencia = mesDeHoje();
   const registros = aba === 'checklist' ? repo.checklist(competencia) : VAZIO;
   const situacaoDoChecklist = useMemo(() => cf.situacaoPorCliente(registros.lista, 'checklistMensal', { competencia }), [registros.lista, competencia]);
@@ -209,7 +242,30 @@ export function useTelaDasCartas() {
     else if (l.situacao?.situacao === 'erro') numerosDoChecklist.naoDeu++;
   }
 
+  // só depois de ler o Recebe (config) e os registros do mês (02/12/2026: antes de chegar a config, a lista de fora estava
+  // vazia e o botão contava todos os clientes da tela: saíram 217 pedidos no lugar dos 37 da Adivania)
+  const prontoParaMandar = config.carregado && registros.carregados && !carregandoDaTela;
+  const paraMandarAgora = prontoParaMandar ? linhasDoChecklist.filter(l => !l.fora && !!l.email && cf.podeMandarDeNovo(l.situacao)) : [];
+  async function mandarAgora() {
+    const lista = paraMandarAgora;
+    if (!lista.length || pedindo) return;
+    const ok = await modal({
+      icone: 'envelope', titulo: 'Mandar o checklist de ' + cf.mesPorExtenso(competencia) + ' agora para ' + lista.length + (lista.length === 1 ? ' cliente?' : ' clientes?'),
+      texto: 'Cada cliente da tela com o Recebe ligado recebe agora, no e-mail do Cadastro (em todos, quando tem mais de um), o checklist com o PDF anexo e o prazo até ' +
+        cf.dataBr(cf.prazoDoChecklist(competencia)) + '. Quem já recebeu neste mês não recebe de novo.',
+      botoes: [{ rotulo: 'Mandar agora', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
+    });
+    if (!ok) return;
+    setPedindo('checklist');
+    try {
+      const n = await repo.pedirChecklist(competencia, lista.map(l => ({ codigo: l.codigo, empresa: l.nome })));
+      toast(n ? n + (n === 1 ? ' checklist pedido' : ' checklists pedidos') + ' ao robô.' : 'Nenhum pedido novo: esses clientes já receberam ou estão na fila.');
+    } catch (e) { toast('Não consegui pedir: ' + (e instanceof Error ? e.message : String(e))); } finally { setPedindo(''); }
+  }
+
   async function gravarConfig(c: cf.ConfigDoChecklist) {
+    // a lista de fora vai inteira: antes de ler a do banco, gravar apagaria a dos outros (02/12/2026)
+    if (!config.carregado) { toast('Espere a lista do Recebe carregar.'); return; }
     setPedindo('config');
     // sem aviso de "feito" (30/11/2026: o aviso de cada clique cobria as linhas da tabela): a chave da linha e o alerta de
     // pausado, dentro do cartão, já mostram; o erro avisa sempre
@@ -231,7 +287,9 @@ export function useTelaDasCartas() {
     ano, setAno, prazo, prazoTexto, setPrazoTexto, problema, linhas, carregandoCartas: !cartas.carregados, contagem,
     marcado: (codigo: number) => marcados.has(codigo), podeMarcar, alternar, marcarTodos,
     todosMarcados: linhas.some(podeMarcar) && linhas.filter(podeMarcar).every(l => marcados.has(l.codigo)),
-    quantosMarcados: marcadosDaTela.filter(podeMarcar).length, enviar, mandarTeste, verCarta,
+    quantosMarcados: marcadosDaTela.filter(podeMarcar).length, enviar, mandarTeste, verCarta, imprimirCartas,
+    // para imprimir vale qualquer marcado (a carta já enviada também: o cliente pode querer o papel)
+    quantosParaImprimir: marcadosDaTela.length,
     // o resumo do alto da carta (30/11/2026, como no checklist)
     numerosDaCarta, prazoDaCartaCurto: prazo ? diaEMes(prazo) : '—',
     // o checklist
@@ -240,6 +298,13 @@ export function useTelaDasCartas() {
     // o resumo do alto (30/11/2026: no lugar do parágrafo): o dia e o prazo curtos, e os números da tela
     saiHoje, diaCurto: diaEMes(diaIso), prazoCurto: diaEMes(cf.prazoDoChecklist(competencia)), numerosDoChecklist,
     pausar: (ligado: boolean) => gravarConfig({ ligado, fora: config.fora }),
+    // a pausa do mês inteiro é do admin; o Recebe de cada empresa, o Fiscal também (02/12/2026: "libera permissão para poder
+    // ativar ou desativar o envio para as empresas dela")
+    podePausar: !!op?.admin,
+    // o Mandar agora (02/12/2026: "libera para eles poderem disparar logo com algum botão"): os da tela com o Recebe ligado,
+    // com e-mail e que ainda não receberam neste mês (o que deu erro vai de novo)
+    paraMandarAgora: paraMandarAgora.length,
+    mandarAgora,
     // os sem e-mail que ainda estão com o "Recebe" ligado, dos filtros da tela (30/11/2026: "coloca um botao para desmarcar os sem gmail")
     semEmailLigados: linhasDoChecklist.filter(l => !l.email && !l.fora).length,
     desligarOsSemEmail: async () => {

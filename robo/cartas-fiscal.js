@@ -243,6 +243,33 @@ async function mandarChecklistDoMes(db, deps, comp, ja) {
 }
 
 /**
+ * O checklist pedido na tela (02/12/2026: "libera para eles poderem disparar logo com algum botão"): Fiscal › Cartas ›
+ * Checklist do mês grava o pedido no registro do mês (checklist_<AAAA-MM>_<código>, status 'pendente', naHora) e o vigia
+ * chama aqui. Sai mesmo com o automático travado (CHECKLIST_LIBERADO) ou pausado: é o pedido explícito de quem é do Fiscal.
+ * Não sai para o cliente com o Recebe desligado (config/checklistMensal.fora).
+ * deps: { db, clientesAtivos(), enviar(dados) -> gmailId, de, assinatura, agora(), pdf? }. Devolve o que o vigia grava.
+ */
+async function atenderChecklistNaHora(p, deps) {
+  const { db } = deps;
+  const C = cartas();
+  if (!(await podeNoFiscal(db, p.criadoPorUid))) throw new Error('só quem é do Fiscal (ou admin) pede o checklist');
+  if (!(deps.liberado ?? LIBERADO_PARA_CLIENTES)) throw new Error('o envio para os clientes ainda não foi liberado (robo/cartas-fiscal.js)');
+  const comp = String(p.competencia || '');
+  const codigo = String(p.codigo || '').trim();
+  if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(comp)) throw new Error('o mês do checklist não é válido');
+  if (!/^\d+$/.test(codigo)) throw new Error('o cliente está sem código');
+  const cfg = C.configDoChecklist((await db.collection('config').doc('checklistMensal').get()).data());
+  if (cfg.fora.includes(codigo)) throw new Error('o cliente está com o Recebe desligado');
+  const ativos = await deps.clientesAtivos();
+  const { cliente, para } = await require('./envios-do-dp').destinatarios(db, codigo, ativos);
+  const empresa = String(cliente.nome || p.empresa || '').trim();
+  const pdf = deps.pdf || fs.readFileSync(PDF_DO_CHECKLIST);
+  const e = emailDoChecklist({ competencia: comp, cliente: empresa, pdf, de: deps.de, assinatura: deps.assinatura });
+  const gmailId = await deps.enviar({ para: para.join(', '), assunto: e.assunto, corpo: e.corpo, html: e.html, imagens: e.imagens, anexos: e.anexos });
+  return { status: 'enviado', enviadoEm: new Date(deps.agora()).toISOString(), para, assunto: e.assunto, gmailId: String(gmailId || ''), empresa, resumo: empresa };
+}
+
+/**
  * O checklist automático. deps: { log, clientesAtivos(), envio() -> { de, assinatura, podeMais(), enviar(dados) -> gmailId },
  * agora?() }. Confere a cada 20 min; só lê o banco no dia do checklist.
  */
@@ -288,7 +315,7 @@ function iniciarChecklistMensal(db, deps) {
 }
 
 module.exports = {
-  atenderCartaBalanco, iniciarChecklistMensal, mandarChecklistDoMes,
+  atenderCartaBalanco, atenderChecklistNaHora, iniciarChecklistMensal, mandarChecklistDoMes,
   // puras, pro teste
   assinarPdf, motivoParaNaoMandarCarta, titularDoCertificado, agoraEmBrasilia, clientesDoChecklist, emailDoChecklist,
   LIBERADO_PARA_CLIENTES, CHECKLIST_LIBERADO, INTERNOS, PDF_DO_CHECKLIST,

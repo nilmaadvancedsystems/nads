@@ -21,6 +21,7 @@ import { indiceDaBusca, type ItemDaBusca } from '../dados/busca';
 import { passosDaTela, passosDoTutorial } from '../dados/tutorial';
 import { lerPrimeirosPassos, marcarTelaVista, marcarTourConcluido, ocultarPrimeirosPassos, primeirosPassos } from '../dados/primeirosPassos';
 import { jaViuOTutorial, marcarTutorialVisto } from '../dados/tutorialVisto';
+import { felizNatalVisto, mostrarFelizNatal } from '../dados/aparencia';
 import { useCopiar } from './useCopiar';
 import { usePolitica } from './usePolitica';
 
@@ -189,9 +190,12 @@ export function useAreaCliente() {
   // (24/11/2026: "eu abri no meu proprio navegador que ja tinha aceitado e nao foi") no exemplo, o ?politica mostra tudo de
   // novo para demonstrar: a política mesmo já aceita e o tutorial mesmo já visto
   const politicaPendente = usePolitica(token, area.carregado && area.valido && !area.pedeLogin && (!area.exemplos || verPolitica), verPolitica);
+  // o Feliz Natal ao abrir (02/12/2026), uma vez por ano neste aparelho; vem antes do tutorial (02/12/2026: "natal primeiro
+  // que o tutorial"): o tutorial também espera o cartão fechar
+  const [felizNatal, setFelizNatal] = useState(mostrarFelizNatal);
   useEffect(() => {
-    if (area.carregado && area.valido && token && !politicaPendente && (verPolitica || !jaViuOTutorial(token))) setTutorial(window.matchMedia('(max-width: 767px)').matches ? 'celular' : 'pc');
-  }, [area.carregado, area.valido, token, politicaPendente, verPolitica]);
+    if (area.carregado && area.valido && token && !politicaPendente && !felizNatal && (verPolitica || !jaViuOTutorial(token))) setTutorial(window.matchMedia('(max-width: 767px)').matches ? 'celular' : 'pc');
+  }, [area.carregado, area.valido, token, politicaPendente, felizNatal, verPolitica]);
 
   // o sino: o que pede atenção; "Marcar como lidas" esconde as que já estavam lá. Desde 17/11/2026 (ficha
   // aviso-de-resposta do plano do Acessórias) o lido fica guardado neste aparelho e não volta a cada visita (sinoLido.ts)
@@ -261,6 +265,8 @@ export function useAreaCliente() {
     /** abre outra empresa pelo link colado; devolve o erro em português, ou '' */
     abrirPeloLink: (texto: string) => { const t = tokenDoLink(texto); if (!t) return 'Não parece um link da Área do Cliente. Copie o link inteiro que o escritório mandou.'; trocarDeEmpresa(t); return ''; },
     copiarLink: () => copiar(window.location.origin + '/cliente/' + encodeURIComponent(token), 'Link da área'),
+    /** o cartão de Feliz Natal (antes do tutorial) */
+    felizNatal: { aberto: felizNatal, fechar: () => { felizNatalVisto(); setFelizNatal(false); } },
     tutorial: {
       modo: tutorial, abrir: abrirTutorial, daTela: temDaTela ? abrirDaTela : null,
       passos: passosDoTutorialMemo,

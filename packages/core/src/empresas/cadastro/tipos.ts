@@ -187,6 +187,9 @@ export interface AjusteDaEtapa {
 export type SetorDoAjuste = 'fiscal' | 'contabil';
 export type AjustesDasEtapas = Partial<Record<SetorDoAjuste, Record<string, AjusteDaEtapa>>>;
 
+/** Quando e por quem a empresa foi desativada, e o porquê (a situação na Receita, ex.: "BAIXADA desde 05/11/2026"). */
+export interface InativacaoDaEmpresa { em: string; por: string; motivo: string }
+
 export interface CadastroDaEmpresa {
   /** o nome de sempre: é a CHAVE da empresa (nunca muda). Para mostrar, vale a razão social (razaoSocialDoCadastro) */
   nome: string;
@@ -204,6 +207,11 @@ export interface CadastroDaEmpresa {
    * e os serviços prestados na Conferência. Sem = ainda não informado.
    */
   prestaServico?: boolean;
+  /**
+   * A empresa desativada no nads (02/12/2026: "preciso de um botão para desativar uma empresa que já foi baixada"): sai das
+   * listas e das rotinas do escritório; o cadastro e o histórico ficam. Sem = ativa.
+   */
+  inativa?: InativacaoDaEmpresa;
   /**
    * Os cartões da empresa (Vitor, 07/10/2026: "se a empresa tem cartão empresarial ou venda de cartão, vai ficar no
    * cadastro"): ligam a etapa Cartões na Tarefas. Sem = ainda não informado.

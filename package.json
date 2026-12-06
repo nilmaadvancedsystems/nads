@@ -26,6 +26,7 @@
     "sites": "node scripts/sites.mjs",
     "faq": "node scripts/faq-para-ia.mjs",
     "app:entregas": "node apps/app-entregas/montar.mjs",
+    "app:cliente": "node apps/app-cliente/montar.mjs",
     "regra:entregas": "node scripts/regra.mjs entregas",
     "regra:conferencia": "node scripts/regra.mjs conferencia",
     "funcoes:sci": "node scripts/funcoes-sci.mjs",

@@ -4,7 +4,7 @@
 import { Icone } from '@nads/ui';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ComRoboDoRazao, MenuDeImportar, type RoboDoImportar } from '../../../etapas/extrator/telas/tarefa/BotaoVitorDoRazao';
-import { roboDePcDoUsuario } from '../../../dados/notasDoFiscal.firestore';
+import { rotuloDoRoboDoPc } from './roboDoPc';
 import { usePeriodoDaTarefa } from '../etapas/contexto';
 
 export interface RoboDoRazaoDaTela { empresa: string; codigo: number | null; conta: string; meses: readonly string[]; /** só para o dono do robô de PC (o hook decide) */ informar?: (codigo: string) => void }
@@ -44,7 +44,7 @@ export function ImportarRazaoComRobo({ robo: roboDaTela, titulo, aceitar = '.xls
     if (!robo.informar) return <>{children}</>;
     const informar = robo.informar;
     if (informando) return <InformarConta titulo={semTitulo} cancelar={() => setInformando(false)} informar={cod => { setPuxarCom(cod); informar(cod); setInformando(false); }} />;
-    const semConta: RoboDoImportar = { rotulo: roboDePcDoUsuario()?.rotulo || 'Vitor', andando: false, pedir: () => setInformando(true), titulo: 'Informar a conta de ' + semTitulo + ' e puxar o razão do Alterdata' };
+    const semConta: RoboDoImportar = { rotulo: rotuloDoRoboDoPc(), andando: false, pedir: () => setInformando(true), titulo: 'Informar a conta de ' + semTitulo + ' e puxar o razão do Alterdata' };
     return <MenuDeImportar titulo={titulo} aceitar={aceitar} travado={travado} robo={semConta} onArquivos={fs => { if (fs[0]) void importar(fs[0]); }} />;
   }
   return (

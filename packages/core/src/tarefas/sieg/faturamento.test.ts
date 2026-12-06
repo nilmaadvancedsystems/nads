@@ -94,6 +94,16 @@ describe('o faturamento detalhado de um cliente (22/10/2026)', () => {
     expect(r.porCliente).toEqual([{ nome: 'ALFA', doc: '11', valor: 150, notas: 2 }, { nome: 'Consumidor (sem identificação)', doc: '', valor: 30, notas: 1 }]);
     expect(r.porCfop).toEqual([{ cfop: '5102', valor: 140 }, { cfop: '5405', valor: 40 }]);
   });
+  it('a NFS-e entra: o tomador é o comprador, e no Por CFOP fica em Serviços; o CT-e fica de fora (02/12/2026, a Zelo)', () => {
+    const nota = (tipo: 'NFS-e' | 'CT-e', numero: string, doc: string, nome: string, valor: number) => ({ tipo, chave: numero, numero, serie: '', data: '01/09/2026', emitente: { doc: '', nome: '' }, destinatario: { doc, nome }, valor });
+    const n: NotasSieg = { codigo: '602', competencia: '2026-09', em: '', pasta: '', arquivos: 0, novos: 0, recebidas: [], emitidas: [
+      nota('NFS-e', '25', '33', 'GAMA', 800), nota('NFS-e', '26', '33', 'GAMA', 200), nota('NFS-e', '27', '44', 'DELTA', 500), nota('CT-e', '9', '55', 'TRANSP', 70),
+    ] };
+    const r = resumoDasEmitidas(n);
+    expect(r).toMatchObject({ quantidade: 3, valor: 1500 });
+    expect(r.porCliente.map(c => [c.nome, c.valor, c.notas])).toEqual([['GAMA', 1000, 2], ['DELTA', 500, 1]]);
+    expect(r.porCfop).toEqual([{ cfop: 'Serviços (NFS-e)', valor: 1500 }]);
+  });
 });
 
 describe('a curva ABC dos compradores', () => {

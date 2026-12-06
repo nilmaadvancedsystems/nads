@@ -8,32 +8,24 @@
 //     Fiscal (29/10/2026: segmento, monofásico, ICMS-ST, antecipação, DIFAL, retenções, benefício, parcelamento…).
 // Cada opção numa linha solta (ConfigLinha): o nome, a descrição curta e o controle à direita.
 import { empresas } from '@nads/core';
-import { BotaoAcao, BotaoIcone, ConfigLinha, ConfigSecao, Icone, Interruptor, LogoSci, MenuSuspenso, SeletorMes, useCarregando, useRetorno } from '@nads/ui';
-import { useEffect, useState, type ReactNode } from 'react';
-import { bytesDoCcmei, ccmeiDaEmpresa, type CcmeiNoBanco } from '../../../dados/fonte';
-import { abrirBytes } from '../../carteira/comum';
+import { BotaoAcao, BotaoIcone, ConfigLinha, ConfigSecao, Icone, Interruptor, LogoSci, MenuSuspenso, SeletorMes, useCarregando } from '@nads/ui';
+import { useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { JanelaDaReceita } from './JanelaDaReceita';
-import { useDadosDaEmpresa } from './useDadosDaEmpresa';
+import { useCcmeiDaEmpresa, useDadosDaEmpresa } from './useDadosDaEmpresa';
 
 const dataBr = (iso: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : iso; };
 const Valor = ({ v }: { v: string }) => <span className={'cfg-valor' + (v ? '' : ' vazio')}>{v || '—'}</span>;
 
 /** O CCMEI guardado na Empresa nova (01/12/2026), com o Abrir; nada quando a empresa não tem. */
 function CcmeiDaEmpresa({ nome }: { nome: string }) {
-  const { toast } = useRetorno();
-  const [ccmei, setCcmei] = useState<CcmeiNoBanco | null>(null);
-  useEffect(() => {
-    let vale = true;
-    setCcmei(null);
-    if (nome) void ccmeiDaEmpresa(nome).then(c => { if (vale) setCcmei(c); }).catch(() => undefined);
-    return () => { vale = false; };
-  }, [nome]);
+  const { ccmei, abrir } = useCcmeiDaEmpresa(nome);
   if (!ccmei) return null;
   return (
     <Dado rotulo="CCMEI">
       <span className="cfg-razao">
         <span className="cfg-valor">{'Guardado em ' + dataBr(ccmei.enviadoEm) + (ccmei.enviadoPor ? ' por ' + ccmei.enviadoPor : '')}</span>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => { void abrirBytes(() => bytesDoCcmei(nome), ccmei.arquivo, toast); }}>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={abrir}>
           <Icone nome="fileText" />Abrir
         </button>
       </span>
@@ -177,8 +169,17 @@ export function DadosDaEmpresa({ rota }: { rota: string }) {
     : nr.simples?.optante ? 'Simples' + (nr.simples.desde ? ' desde ' + dataBr(nr.simples.desde) : '')
       : nr.simples?.optante === false ? 'Fora do Simples' + (nr.simples.exclusao ? ' (excluída em ' + dataBr(nr.simples.exclusao) + ')' : '') : '';
   const conferido = vm.conferidoNaReceita;
+  const d = vm.desativacao;
   return (
     <>
+      {/* a empresa desativada (02/12/2026): a faixa no alto, com quem e quando, e o Reativar (admin e diretor) */}
+      {d.inativa && (
+        <div className="alert alert-warn cad-inativa" role="status">
+          <Icone nome="alert" width={16} height={16} />
+          <span><b>Empresa desativada</b> em {dataBr(d.inativa.em.slice(0, 10))} por {d.inativa.por}{d.inativa.motivo ? ' · ' + d.inativa.motivo : ''}. Está fora das listas, das rotinas e dos robôs.</span>
+          {d.pode && <BotaoAcao className="btn btn-sm" onClick={() => { void d.reativar(); }}>Reativar</BotaoAcao>}
+        </div>
+      )}
       {/* a identificação com o que a Receita diz na mesma grade e o Consultar na Receita no topo (26/11/2026: "Coloca isso tudo
           dentro de identificacao"); o retrato é o do vigia do Entregas (toda semana) ou o gravado aqui (17/11/2026) */}
       <Identificacao vm={vm}
@@ -199,6 +200,10 @@ export function DadosDaEmpresa({ rota }: { rota: string }) {
                   <span className="cad-dado-linha"><span className={'badge ' + (ativa ? 'badge-ok' : 'badge-bad')}>{nr.situacao}</span>
                     {nr.situacaoDesde && <span className="cad-dado-nota">desde {dataBr(nr.situacaoDesde)}</span>}</span>
                   {!ativa && <span className="cad-dado-aviso">A empresa não está ativa na Receita.{nr.motivoSituacao ? ' ' + nr.motivoSituacao : ''}</span>}
+                  {/* o Desativar (02/12/2026: "um botão para desativar uma empresa que já foi baixada"): admin e diretor */}
+                  {!ativa && d.pode && !d.inativa && (
+                    <BotaoAcao className="btn btn-sm btn-danger cad-desativar" onClick={() => { void d.desativar(); }}><Icone nome="lixeira" />Desativar empresa</BotaoAcao>
+                  )}
                 </Dado>
                 <Dado rotulo="Simples / MEI" valor={simples} />
                 <Dado rotulo="Atividade principal" largo valor={nr.cnae ? nr.cnae.codigo + (nr.cnae.descricao ? ' · ' + nr.cnae.descricao : '') : ''} />
@@ -228,7 +233,9 @@ export function DadosDaEmpresa({ rota }: { rota: string }) {
         ))}
       </ConfigSecao>
 
-      {vm.consulta.aberta && <JanelaDaReceita consulta={vm.consulta} />}
+      {/* na raiz da página (04/12/2026: "ta comendo o canto"): dentro da tela, o cabeçalho e a lateral do Cadastro
+          passavam por cima da janela e cortavam o canto; fora dela, a janela fica por cima de tudo */}
+      {vm.consulta.aberta && createPortal(<JanelaDaReceita consulta={vm.consulta} />, document.body)}
 
       {/* os sócios, com o nome e o CPF (Vitor, 06/10/2026): o relatório da etapa Bancos mostra a transferência para eles */}
       <ConfigSecao titulo="Sócios" acao={(
