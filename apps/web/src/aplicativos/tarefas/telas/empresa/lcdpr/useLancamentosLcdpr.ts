@@ -36,6 +36,7 @@ const RESULTADO: Record<lcdpr.ResultadoDaConferencia, { rotulo: string; classe: 
   igual: { rotulo: 'Igual', classe: 'badge badge-ok' },
   conta: { rotulo: 'Outra conta', classe: 'badge badge-warn' },
   valor: { rotulo: 'Outro valor', classe: 'badge badge-bad' },
+  outroMes: { rotulo: 'Em outro mês', classe: 'badge badge-neutral' },
   soNads: { rotulo: 'Só no nads', classe: 'badge badge-neutral' },
   soAlterdata: { rotulo: 'Só no Alterdata', classe: 'badge badge-neutral' },
 };
@@ -44,18 +45,18 @@ const LINHAS_DA_CONFERENCIA = 300;
 
 /** As linhas da conferência para a tabela (as primeiras 300) e quantas ficaram de fora. */
 function linhasDaConferencia(itens: readonly lcdpr.ItemDaConferencia[]) {
-  const ordem = (i: lcdpr.ItemDaConferencia) => (i.nads?.data || i.alterdata?.data || '');
+  const ordem = (i: lcdpr.ItemDaConferencia) => ((!i.foraDoPeriodo && i.nads?.data) || i.alterdata?.data || '');
   const ordenados = [...itens].sort((a, b) => ordem(a).localeCompare(ordem(b)));
   return {
     linhas: ordenados.slice(0, LINHAS_DA_CONFERENCIA).map((i, k) => ({
       chave: (i.nads ? 'n' + i.nads.id : 'a') + '-' + k,
       ...RESULTADO[i.resultado],
-      idNads: i.nads?.id ?? null,
+      idNads: i.foraDoPeriodo ? null : i.nads?.id ?? null,
       data: lcdpr.dataBr(ordem(i)),
       quem: i.nads?.fornecedor || i.alterdata?.historico || '',
       documento: i.nads?.documento || i.alterdata?.documento || '',
-      noNads: i.nads ? (i.nads.contaDeved || 'sem conta') + ' · ' + formatos.brl(Number(i.nads.valor) || 0) : '',
-      noAlterdata: i.alterdata ? i.alterdata.conta + (i.alterdata.contaNome ? ' ' + i.alterdata.contaNome : '') + ' · ' + formatos.brl(i.alterdata.valor) : '',
+      noNads: i.nads ? (i.resultado === 'outroMes' ? lcdpr.dataBr(i.nads.data) + ' · ' : '') + (i.nads.contaDeved || 'sem conta') + ' · ' + formatos.brl(Number(i.nads.valor) || 0) : '',
+      noAlterdata: i.alterdata ? (i.resultado === 'outroMes' ? lcdpr.dataBr(i.alterdata.data) + ' · ' : '') + i.alterdata.conta + (i.alterdata.contaNome ? ' ' + i.alterdata.contaNome : '') + ' · ' + formatos.brl(i.alterdata.valor) : '',
     })),
     foraDaTela: Math.max(0, ordenados.length - LINHAS_DA_CONFERENCIA),
   };
@@ -84,6 +85,7 @@ export function useLancamentosLcdpr() {
   }, [anos, planilha]);
   const { modal, toast, aviso } = useRetorno();
   const [lendo, setLendo] = useState('');
+  const [bipando, setBipando] = useState(false);
   const [aberto, setAberto] = useState<number | 'novo' | null>(null);
   const [desfazer, setDesfazer] = useState<Desfazivel | null>(null);
   /** os meses à espera do robô no "Puxar do SIEG": o mês → o id do pedido de antes do clique (para não pegar o velho) */
@@ -112,7 +114,9 @@ export function useLancamentosLcdpr() {
   const doSieg = s.meses.map(mes => ({ mes, notas: codigo ? sieg.notas(codigo, mes).dados : null, pedido: codigo ? sieg.pedido(codigo, mes, 'xmls') : null }));
   const baixandoMeses = doSieg.filter(x => rodando(x.pedido) || x.mes in esperandoSieg);
   const baixando = baixandoMeses.length > 0;
-  const notasDoMes = (mes: string) => doSieg.find(x => x.mes === mes)?.notas || null;
+  // o mês da nota paga em outro mês pode não estar aberto
+  const notasDoMes = (mes: string) => (doSieg.find(x => x.mes === mes) || { notas: codigo ? sieg.notas(codigo, mes).dados : null }).notas;
+  const mesDaNota = (l: lcdpr.Lancamento) => lcdpr.mesDaNotaDoLancamento(l, mesDoLancamento(l.id));
   const servem = doSieg.filter(x => lcdpr.resumoServeParaOLcdpr(x.notas));
 
   /** a categoria em vários de uma vez, com o Desfazer (aplicar em lote reescrevia 200 linhas sem volta) */
@@ -142,8 +146,17 @@ export function useLancamentosLcdpr() {
   // a conferência dos meses abertos com o que foi para o LCDPR no Alterdata
   const [verTudoDoAlterdata, setVerTudoDoAlterdata] = useState(false);
   const meses = s.meses;
-  const conferencia = useMemo(() => lcdpr.conferirComOAlterdata(lancs, meses.flatMap(m => lcdpr.doMesNoAlterdata(anos, m))), [lancs, anos, meses]);
-  const doAlterdataNoPeriodo = conferencia.itens.filter(i => i.alterdata).length;
+  // os meses em volta: a nota de um mês paga no outro não é diferença (07/12/2026). No Alterdata, até 12 meses depois; no
+  // nads, as notas dos 3 meses antes e as que saíram dos abertos para o mês em que foram pagas
+  const emVoltaNoNads = meses.length ? [...new Set([...lcdpr.mesesAte(meses[0], 4), ...s.porMes.flatMap(m => (m.movidos || []).map(x => x.para))])].filter(m => !meses.includes(m)) : [];
+  const deFora = anos.length && s.empresa != null ? emVoltaNoNads.flatMap(m => repoLcdpr.mes(s.empresa as number, m).mes.lancamentos) : [];
+  const conferencia = (() => {
+    const de = meses[0] || '', fim = meses[meses.length - 1] || '';
+    const ate = fim ? Number(fim.slice(0, 4)) + 1 + fim.slice(4) : '';
+    const emVolta = anos.flatMap(a => a.lancamentos).filter(l => { const m = l.data.slice(0, 7); return m >= de && m <= ate && !meses.includes(m); });
+    return lcdpr.conferirComOAlterdata(lancs, meses.flatMap(m => lcdpr.doMesNoAlterdata(anos, m)), { alterdata: emVolta, nads: deFora });
+  })();
+  const doAlterdataNoPeriodo = meses.reduce((t, m) => t + lcdpr.doMesNoAlterdata(anos, m).length, 0);
   const maisNovo = [...anos].sort((a, b) => b.geradoEm.localeCompare(a.geradoEm))[0];
 
   /** depois de classificar à mão: oferece a regra do NCM (que vale já para o que está em REVISAR e para as próximas) */
@@ -175,7 +188,7 @@ export function useLancamentosLcdpr() {
         let proximo = lcdpr.proximoIdDoMes(m.lancamentos, mes);
         const comAConta = lcdpr.comContaDosAnosAnteriores(doMes, aprendidos, r.atual().categorias);
         const novos = lcdpr.comContaDosFornecedores(comAConta, contasLembradas()).map(l => ({ ...l, id: proximo++ }));
-        const j = lcdpr.juntarNoMes(m.lancamentos, novos);
+        const j = lcdpr.juntarNoMes(m.lancamentos, novos, m.movidos);
         entraram += j.entraram.length;
         repetidos += j.repetidos;
         const imp: lcdpr.ImportacaoDoMes = { id: novoId(), arquivo, bytes, em: new Date().toISOString(), quantos: j.entraram.length, repetidos: j.repetidos, erro: '', ids: j.entraram.map(l => l.id), desfeita: '', por: '' };
@@ -251,7 +264,9 @@ export function useLancamentosLcdpr() {
       /** a conta que não está mais entre as de pagamento aparece como está */
       contaFora: !!l.contaCred && !contas.some(c => c.codigo === l.contaCred),
       /** a nota está no resumo do SIEG do mês (dá para abrir a DANFE) */
-      temNota: !!lcdpr.notaDoLancamento(l, notasDoMes(mesDoLancamento(l.id))),
+      temNota: !!lcdpr.notaDoLancamento(l, notasDoMes(mesDaNota(l))),
+      /** o pagamento já foi marcado (a data é a de quando pagou) */
+      pago: l.emissao ? 'Pago em ' + lcdpr.dataBr(l.data) + ' · nota de ' + lcdpr.dataBr(l.emissao) : '',
       selecionado: s.selecionados.has(l.id),
     })),
     importacoes: s.importacoes.map(i => ({
@@ -424,7 +439,7 @@ export function useLancamentosLcdpr() {
     empresa: codigo,
     verNota: (id: number) => {
       const l = lerSessao().lancamentos.find(x => x.id === id);
-      const mes = mesDoLancamento(id);
+      const mes = l ? mesDaNota(l) : mesDoLancamento(id);
       const n = l ? lcdpr.notaDoLancamento(l, notasDoMes(mes)) : null;
       if (n) setVendo({ nota: n, competencia: mes });
     },
@@ -435,6 +450,9 @@ export function useLancamentosLcdpr() {
     abrir: (id: number) => setAberto(id),
     /** a janela do lançamento à mão */
     novoLancamento: () => setAberto('novo'),
+    /** a janela de marcar o pagamento, com a câmera no código de barras */
+    bipando, abrirBipar: () => setBipando(true), fecharBipar: () => setBipando(false),
+    pagos: lancs.filter(l => l.emissao).length,
     fechar: () => setAberto(null),
   };
 }

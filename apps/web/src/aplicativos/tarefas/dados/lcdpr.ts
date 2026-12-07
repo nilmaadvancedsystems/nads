@@ -34,6 +34,9 @@ export interface ContasNoBanco { carregadas: boolean; contas: lcdpr.ContasDosFor
 /** O LCDPR que foi para o Alterdata, ano a ano, que o robô tira do backup (lcdprEmpresas/{empresa}/alterdata/{AAAA}; 03/12/2026). */
 export interface AlterdataNoBanco { carregado: boolean; anos: lcdpr.AnoDoAlterdata[]; erro: string }
 
+/** a nota não está mais onde estava (outra pessoa mexeu) */
+export const NOTA_SUMIU = 'Essa nota mudou de lugar agora há pouco. Procure de novo.';
+
 export interface RepoLcdpr {
   readonly exemplos: boolean;
   /** as regras e os cadastros, ao vivo (pedir já começa a ouvir) */
@@ -44,6 +47,11 @@ export interface RepoLcdpr {
   mes(empresa: number, competencia: string): MesNoBanco;
   /** grava o mês (a tela já mostra na hora; o banco recebe a última versão de segundo em segundo). O erro chega em aoFalhar. */
   salvarMes(m: lcdpr.MesDoLcdpr, aoFalhar: (msg: string) => void): void;
+  /**
+   * Marca o dia e o banco em que a nota foi paga (07/12/2026); paga em outro mês, ela vai para ele. Os dois meses são
+   * gravados de uma vez (ou nenhum). Devolve o lançamento como ficou (o id muda com o mês).
+   */
+  pagar(empresa: number, id: number, p: lcdpr.PagamentoDaNota): Promise<lcdpr.Lancamento>;
   /** a conta lembrada de cada fornecedor */
   contas(empresa: number): ContasNoBanco;
   salvarContas(empresa: number, contas: lcdpr.ContasDosFornecedores): Promise<void>;
@@ -118,6 +126,14 @@ export function criarLcdprMemoria(): RepoLcdpr {
       return meses.get(k)!;
     },
     salvarMes(m) { meses.set(m.empresa + '_' + m.competencia, { carregado: true, mes: m, salvando: false, erro: '' }); mudou(); },
+    async pagar(empresa, id, p) {
+      const [de, para] = [lcdpr.mesDoId(id), p.data.slice(0, 7)].map(c => this.mes(empresa, c).mes);
+      const r = lcdpr.marcarPagamento(de, para, id, p);
+      if (!r) throw new Error(NOTA_SUMIU);
+      this.salvarMes(r.origem, () => undefined);
+      this.salvarMes(r.destino, () => undefined);
+      return r.lancamento;
+    },
     contas(empresa) {
       if (!contas.has(empresa)) contas.set(empresa, { carregadas: true, contas: {} });
       return contas.get(empresa)!;

@@ -78,7 +78,7 @@ export const fornecedoresDoAlterdata = (anos: readonly AnoDoAlterdata[]): Fornec
 
 // ---------- a conferência: o que o nads leu × o que foi para o LCDPR ----------
 
-export type ResultadoDaConferencia = 'igual' | 'conta' | 'valor' | 'soNads' | 'soAlterdata';
+export type ResultadoDaConferencia = 'igual' | 'conta' | 'valor' | 'outroMes' | 'soNads' | 'soAlterdata';
 
 export interface ItemDaConferencia {
   resultado: ResultadoDaConferencia;
@@ -86,6 +86,8 @@ export interface ItemDaConferencia {
   nads: Lancamento | null;
   /** o do Alterdata (não há em soNads) */
   alterdata: LancamentoDoAlterdata | null;
+  /** o lançamento do nads é de um mês que não está aberto */
+  foraDoPeriodo?: boolean;
 }
 
 export interface ConferenciaComOAlterdata {
@@ -102,34 +104,51 @@ export function numeroDaNota(documento: string): string {
 
 const mesmoValor = (a: number, b: number) => Math.abs(a - b) < 0.005;
 
-/** O número da nota aparece no texto do histórico do Alterdata ("conf nota fiscal nº 6490/4043 …")? */
-function notaNoHistorico(numero: string, historico: string): boolean {
-  if (!numero) return false;
-  return new RegExp('(?<!\\d)0*' + numero + '(?!\\d)').test(umaLinha(historico));
-}
-
 /**
- * Confere os lançamentos do nads com os do Alterdata do mesmo período. Cada lançamento do nads procura o seu no Alterdata,
- * nesta ordem: o mesmo fornecedor (CNPJ) e a mesma nota (o documento ou o número escrito no histórico); a mesma nota com
- * o mesmo valor (quando o Alterdata não tem o CNPJ); o mesmo fornecedor e o mesmo valor. Achado: "igual" quando a conta
- * e o valor batem, senão "conta" ou "valor". Sobrou de um lado: "soNads" ou "soAlterdata".
+ * Confere os lançamentos do nads com os do Alterdata do mesmo período. Cada um do nads procura o seu, nesta ordem: o mesmo
+ * fornecedor (CNPJ) e a mesma nota (o documento ou o número no histórico; quando o Alterdata não tem o CNPJ, a nota e o
+ * valor); a mesma nota em outro mês; e, por fim, o mesmo fornecedor e o mesmo valor. Achado no período: "igual" quando a
+ * conta e o valor batem, senão "conta" ou "valor". Em outro mês: "outroMes" (07/12/2026: o livro caixa vale pelo dia em
+ * que pagou, e a nota de um mês paga no outro não é erro). Sobrou de um lado: "soNads" ou "soAlterdata".
+ *   vizinhos  os dos meses em volta, fora do período: do Alterdata e do nads
  */
-export function conferirComOAlterdata(nads: readonly Lancamento[], alterdata: readonly LancamentoDoAlterdata[]): ConferenciaComOAlterdata {
-  const livres = new Set(alterdata.map((_, i) => i));
-  const acha = (f: (a: LancamentoDoAlterdata) => boolean) => { for (const i of livres) if (f(alterdata[i])) { livres.delete(i); return alterdata[i]; } return null; };
-  const itens: ItemDaConferencia[] = [];
-  for (const l of nads) {
+export function conferirComOAlterdata(nads: readonly Lancamento[], alterdata: readonly LancamentoDoAlterdata[],
+  vizinhos: { alterdata?: readonly LancamentoDoAlterdata[]; nads?: readonly Lancamento[] } = {}): ConferenciaComOAlterdata {
+  /** a mesma nota, com certeza: o CNPJ e o número, ou o número e o valor (o lado do Alterdata sem CNPJ) */
+  const mesmaNota = (l: Lancamento) => {
     const cnpj = soDigitos(l.cnpj), nota = numeroDaNota(l.documento);
-    const temNota = (a: LancamentoDoAlterdata) => !!nota && (numeroDaNota(a.documento) === nota || notaNoHistorico(nota, a.historico));
-    const a = acha(x => !!cnpj && x.cnpj === cnpj && temNota(x))
-      || acha(x => !x.cnpj && temNota(x) && mesmoValor(x.valor, l.valor))
-      || acha(x => !!cnpj && x.cnpj === cnpj && mesmoValor(x.valor, l.valor));
-    if (!a) { itens.push({ resultado: 'soNads', nads: l, alterdata: null }); continue; }
-    const resultado: ResultadoDaConferencia = !mesmoValor(a.valor, l.valor) ? 'valor' : String(a.conta) !== String(l.contaDeved || '') ? 'conta' : 'igual';
-    itens.push({ resultado, nads: l, alterdata: a });
+    const noTexto = nota ? new RegExp('(?<!\\d)0*' + nota + '(?!\\d)') : null;
+    return (a: LancamentoDoAlterdata) => !!noTexto && (a.cnpj ? a.cnpj === cnpj : mesmoValor(a.valor, l.valor))
+      && (numeroDaNota(a.documento) === nota || noTexto.test(umaLinha(a.historico)));
+  };
+  const tirarDe = (lista: readonly LancamentoDoAlterdata[]) => {
+    const livres = new Set(lista.keys());
+    return { livres, acha: (f: (a: LancamentoDoAlterdata) => boolean) => { for (const i of livres) if (f(lista[i])) { livres.delete(i); return lista[i]; } return null; } };
+  };
+  const periodo = tirarDe(alterdata), emVolta = tirarDe(vizinhos.alterdata || []);
+  const doPeriodo = (l: Lancamento, a: LancamentoDoAlterdata): ItemDaConferencia =>
+    ({ resultado: !mesmoValor(a.valor, l.valor) ? 'valor' : String(a.conta) !== String(l.contaDeved || '') ? 'conta' : 'igual', nads: l, alterdata: a });
+  // um passo de cada vez para todos: o palpite pelo valor não leva a nota certa de outro lançamento
+  const achados: (ItemDaConferencia | null)[] = nads.map(l => { const a = periodo.acha(mesmaNota(l)); return a && doPeriodo(l, a); });
+  nads.forEach((l, i) => {
+    if (achados[i]) return;
+    const a = emVolta.acha(mesmaNota(l));
+    if (a) achados[i] = { resultado: 'outroMes', nads: l, alterdata: a };
+  });
+  nads.forEach((l, i) => {
+    const cnpj = soDigitos(l.cnpj);
+    if (achados[i] || !cnpj) return;
+    const a = periodo.acha(x => x.cnpj === cnpj && mesmoValor(x.valor, l.valor));
+    if (a) achados[i] = doPeriodo(l, a);
+  });
+  const itens = nads.map((l, i): ItemDaConferencia => achados[i] || { resultado: 'soNads', nads: l, alterdata: null });
+  // o que o Alterdata tem no período e o nads tem em outro mês
+  for (const l of vizinhos.nads || []) {
+    const a = periodo.acha(mesmaNota(l));
+    if (a) itens.push({ resultado: 'outroMes', nads: l, alterdata: a, foraDoPeriodo: true });
   }
-  for (const i of livres) itens.push({ resultado: 'soAlterdata', nads: null, alterdata: alterdata[i] });
-  const contagem: Record<ResultadoDaConferencia, number> = { igual: 0, conta: 0, valor: 0, soNads: 0, soAlterdata: 0 };
+  for (const i of periodo.livres) itens.push({ resultado: 'soAlterdata', nads: null, alterdata: alterdata[i] });
+  const contagem: Record<ResultadoDaConferencia, number> = { igual: 0, conta: 0, valor: 0, outroMes: 0, soNads: 0, soAlterdata: 0 };
   for (const it of itens) contagem[it.resultado]++;
   return { itens, contagem };
 }

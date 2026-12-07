@@ -43,7 +43,8 @@ export function useJanelaDoLancamento(id: number | 'novo', fechar: () => void) {
 
   // a nota do lançamento: do resumo do SIEG do mês dele (a mesma escuta da lista; não lê o banco de novo)
   const sieg = useSieg();
-  const mesDaNota = existente ? mesDoLancamento(existente.id) : '';
+  // (a paga em outro mês continua no resumo do mês em que foi emitida)
+  const mesDaNota = existente ? lcdpr.mesDaNotaDoLancamento(existente, mesDoLancamento(existente.id)) : '';
   const notasDoMes = existente && s.empresa != null ? sieg.notas(String(s.empresa), mesDaNota) : null;
   const paraVer: lcdpr.NotaParaVer | null = existente
     ? (notasDoMes && !notasDoMes.carregadas ? { nota: null, motivo: 'Carregando as notas do mês…' } : lcdpr.notaParaVer(existente, notasDoMes?.dados, mesDaNota))

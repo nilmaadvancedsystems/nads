@@ -5,12 +5,13 @@
 // de pagamento lembrada de cada fornecedor em lcdprEmpresas/{empresa} ({ contas }). As mudanças seguidas no mês (classificar
 // linha a linha) vão juntas, de segundo em segundo: o disjuntor de gravação para o documento com mais de 400 em 15 min.
 import { lcdpr } from '@nads/core';
-import { collection, doc, onSnapshot, setDoc as setDocBruto } from 'firebase/firestore';
+import { collection, doc, onSnapshot, runTransaction as runTransactionBruto, setDoc as setDocBruto } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
-import type { AlterdataNoBanco, CadastrosNoBanco, ConfigDoLcdpr, ContasNoBanco, MesNoBanco, RepoLcdpr } from './lcdpr';
+import { NOTA_SUMIU, type AlterdataNoBanco, type CadastrosNoBanco, type ConfigDoLcdpr, type ContasNoBanco, type MesNoBanco, type RepoLcdpr } from './lcdpr';
 
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;
+const runTransaction = guardar(runTransactionBruto) as typeof runTransactionBruto;
 
 const erroDe = (err: Error) => (/permission|insufficient/i.test(err.message) ? 'A regra do banco só deixa o admin e o Fiscal lerem e gravarem o LCDPR.' : err.message);
 /** de quanto em quanto tempo a última versão do mês vai para o banco */
@@ -87,6 +88,45 @@ export function criarLcdprFirestore(quem: () => string): RepoLcdpr {
           .then(() => { if (m.pendente === vai) { m.pendente = null; m.estado = { ...m.estado, mes: vai }; mudou(); } })
           .catch((e: Error) => { if (m.pendente === vai) m.pendente = null; mudou(); aoFalhar(erroDe(e)); });
       }, JUNTAR_MS);
+    },
+    // a nota paga em outro mês sai de um documento e entra no outro: numa transação, que lê os dois do banco (não os da
+    // tela) e grava os dois ou nenhum. Antes, o que ainda esperava para ser gravado nesses meses vai para o banco
+    async pagar(empresa, id, p) {
+      const refDe = (c: string) => doc(db, 'lcdprEmpresas', String(empresa), 'meses', c);
+      const de = lcdpr.mesDoId(id), para = p.data.slice(0, 7);
+      try {
+        for (const c of new Set([de, para])) {
+          const m = meses.get(empresa + '_' + c);
+          const vai = m?.pendente;
+          if (!m || !vai) continue;
+          if (m.relogio) { clearTimeout(m.relogio); m.relogio = null; }
+          await setDoc(refDe(c), lcdpr.documentoDoMes(vai));
+          if (m.pendente === vai) { m.pendente = null; m.estado = { ...m.estado, mes: vai }; }
+        }
+        const por = { atualizadoEm: new Date().toISOString(), atualizadoPor: quem().slice(0, 100) };
+        const feito = await runTransaction(db, async t => {
+          const origem = lcdpr.mesDoDocumento((await t.get(refDe(de))).data(), empresa, de);
+          const destino = para === de ? origem : lcdpr.mesDoDocumento((await t.get(refDe(para))).data(), empresa, para);
+          const r = lcdpr.marcarPagamento(origem, destino, id, p);
+          if (!r) throw new Error(NOTA_SUMIU);
+          if (para !== de) t.set(refDe(de), lcdpr.documentoDoMes({ ...r.origem, ...por }));
+          t.set(refDe(para), lcdpr.documentoDoMes({ ...r.destino, ...por }));
+          return r;
+        }) as ReturnType<typeof lcdpr.marcarPagamento> | undefined;
+        if (feito) return feito.lancamento; // os ouvintes dos meses trazem a mudança
+        // no modo desenvolvedor nada foi para o banco: faz só na tela
+        const r = lcdpr.marcarPagamento(this.mes(empresa, de).mes, this.mes(empresa, para).mes, id, p);
+        if (!r) throw new Error(NOTA_SUMIU);
+        for (const x of [r.origem, r.destino]) {
+          const m = meses.get(empresa + '_' + x.competencia);
+          if (m) m.estado = { ...m.estado, mes: x };
+        }
+        mudou();
+        return r.lancamento;
+      } catch (e) {
+        const err = e as Error;
+        throw new Error(/offline|unavailable|network/i.test(err.message) ? 'Sem internet: a nota não foi gravada. Tente de novo.' : erroDe(err), { cause: e });
+      }
     },
     contas(empresa) {
       const ja = contas.get(empresa);

@@ -7,6 +7,7 @@
 // a lupa no documento abre a DANFE idêntica à original (o PDF desenhado do XML que o robô traz; o CT-e, no espelho).
 import { Alerta, CampoArquivos, Icone, MenuSuspenso, Segmentado, Vazio } from '@nads/ui';
 import { VerANota } from '../../fiscal/partes/VerANota';
+import { BiparNotas } from './BiparNotas';
 import { JanelaDoLancamento } from './JanelaDoLancamento';
 import { useLancamentosLcdpr } from './useLancamentosLcdpr';
 
@@ -18,6 +19,7 @@ export function LancamentosLcdpr() {
   return (
     <>
       {vm.aberto !== null && <JanelaDoLancamento key={vm.aberto} id={vm.aberto} fechar={vm.fechar} />}
+      {vm.bipando && <BiparNotas fechar={vm.fecharBipar} />}
       {vm.vendo && <VerANota nota={vm.vendo.nota} codigo={vm.empresa} competencia={vm.vendo.competencia} fechar={vm.fecharNota} />}
       {vm.desfazer && (
         <Alerta tom="ok" titulo={vm.desfazer.titulo} onFechar={vm.esquecerDesfazer}>
@@ -53,6 +55,7 @@ export function LancamentosLcdpr() {
             <Icone nome="fileDown" />Puxar do SIEG
           </button>
         )}
+        <button type="button" className="btn btn-outline" disabled={!vm.carregada || !!vm.erro} onClick={vm.abrirBipar} title="Com a nota na mão: leia o código de barras e marque o dia e o banco em que foi paga"><Icone nome="codigoBarras" />Bipar notas</button>
         <button type="button" className="btn btn-primary" disabled={!vm.carregada} onClick={vm.novoLancamento}><Icone nome="plus" />Novo lançamento</button>
       </div>
 
@@ -72,7 +75,7 @@ export function LancamentosLcdpr() {
             <div className="fgts-resumo-topo">
               <div className="fgts-resumo-titulo">
                 <h3>Lançamentos do LCDPR</h3>
-                <span className="hint"><b className="num">{vm.classificados}</b> de <b className="num">{vm.total}</b> classificados · {vm.valor}</span>
+                <span className="hint"><b className="num">{vm.classificados}</b> de <b className="num">{vm.total}</b> classificados · {vm.valor} · <b className="num">{vm.pagos}</b> com o pagamento marcado</span>
               </div>
               <span className="fgts-robo-linha">
                 <span className={'bolinha-sit ' + (vm.revisar ? 'parada' : 'concluida')} aria-hidden="true" />
@@ -163,7 +166,7 @@ export function LancamentosLcdpr() {
                       </select>
                     </td>
                     {vm.varios && <td className="fraco">{l.mes}</td>}
-                    <td className="num fraco">{l.data}</td>
+                    <td className={'num' + (l.pago ? '' : ' fraco')} title={l.pago || 'A data da nota: o pagamento ainda não foi marcado'}>{l.data}{l.pago && <div className="lcdpr-itens">pago</div>}</td>
                     <td>
                       <span className="lcdpr-fornecedor">
                         <span className="lcdpr-corta" title={l.fornecedor}>{l.fornecedor}</span>
@@ -204,7 +207,8 @@ export function LancamentosLcdpr() {
           </div>
           <p className="hint">
             <b className="num">{vm.alterdata.contagem.igual}</b> iguais · <b className="num">{vm.alterdata.contagem.conta}</b> em outra conta
-            · <b className="num">{vm.alterdata.contagem.valor}</b> com outro valor · <b className="num">{vm.alterdata.contagem.soNads}</b> só no nads
+            · <b className="num">{vm.alterdata.contagem.valor}</b> com outro valor · <b className="num">{vm.alterdata.contagem.outroMes}</b> em outro mês
+            · <b className="num">{vm.alterdata.contagem.soNads}</b> só no nads
             · <b className="num">{vm.alterdata.contagem.soAlterdata}</b> só no Alterdata
           </p>
           {vm.alterdata.linhas.length ? (

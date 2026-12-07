@@ -82,7 +82,7 @@ describe('a conferência do nads com o Alterdata', () => {
     ];
     const c = conferirComOAlterdata(doNads, doAlterdata);
     expect(c.itens.map(i => [i.nads?.id ?? null, i.resultado])).toEqual([[1, 'igual'], [2, 'conta'], [3, 'valor'], [4, 'soNads'], [null, 'soAlterdata']]);
-    expect(c.contagem).toEqual({ igual: 1, conta: 1, valor: 1, soNads: 1, soAlterdata: 1 });
+    expect(c.contagem).toEqual({ igual: 1, conta: 1, valor: 1, outroMes: 0, soNads: 1, soAlterdata: 1 });
   });
   it('sem o CNPJ no Alterdata, acha pela nota e pelo valor', () => {
     const c = conferirComOAlterdata([nads({ documento: '6490/4043', valor: 630 })], [alt({ cnpj: '', documento: '', valor: 630, historico: 'conf nota fiscal nº 6490/4043 TAIODIESEL LTDA' })]);
@@ -91,6 +91,19 @@ describe('a conferência do nads com o Alterdata', () => {
   it('o número da nota não casa dentro de outro número', () => {
     const c = conferirComOAlterdata([nads({ documento: '49', cnpj: '', valor: 10 })], [alt({ cnpj: '', documento: '', valor: 10, historico: 'NF 2049 e 4901' })]);
     expect(c.contagem).toMatchObject({ soNads: 1, soAlterdata: 1 });
+  });
+  it('a nota paga em outro mês não é erro, dos dois lados', () => {
+    const dez = alt({ data: '2026-12-05', documento: '10' });
+    const daPrimeira = conferirComOAlterdata([nads({})], [], { alterdata: [dez] });
+    expect(daPrimeira.contagem).toMatchObject({ outroMes: 1, soNads: 0 });
+    const daOutra = conferirComOAlterdata([], [dez], { nads: [nads({})] });
+    expect(daOutra.contagem).toMatchObject({ outroMes: 1, soAlterdata: 0 });
+    expect(daOutra.itens[0].foraDoPeriodo).toBe(true);
+  });
+  it('o palpite pelo valor não leva a nota certa de outro lançamento, nem vale em outro mês', () => {
+    const c = conferirComOAlterdata([nads({ id: 1, documento: '99' }), nads({ id: 2, documento: '10' })], [alt({})]);
+    expect(c.itens.map(i => i.resultado)).toEqual(['soNads', 'igual']);
+    expect(conferirComOAlterdata([nads({ documento: '99' })], [], { alterdata: [alt({})] }).contagem).toMatchObject({ outroMes: 0, soNads: 1 });
   });
   it('cada lançamento do Alterdata casa com um só do nads', () => {
     const c = conferirComOAlterdata([nads({ id: 1 }), nads({ id: 2 })], [alt({})]);

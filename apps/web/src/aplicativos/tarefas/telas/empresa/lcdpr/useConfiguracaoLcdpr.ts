@@ -73,11 +73,11 @@ export function useConfiguracaoLcdpr() {
     },
     async limparLancamentos() {
       const ok = await modal({
-        icone: 'alert', titulo: 'Remover todos os lançamentos de ' + s.meses.map(formatos.rot).join(', ') + '?', texto: 'Saem dos meses abertos. As regras, os cadastros e os outros meses continuam.',
+        icone: 'alert', titulo: 'Remover todos os lançamentos de ' + s.meses.map(formatos.rot).join(', ') + '?', texto: 'Saem dos meses abertos. As regras, os cadastros e os outros meses continuam. As notas de outros meses pagas nestes também ficam.',
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Remover tudo', valor: true, variante: 'btn-danger' }],
       });
       if (!ok) return;
-      mudarCadaMes(x => ({ ...x, lancamentos: [], importacoes: x.importacoes.map(i => ({ ...i, ids: [] })) }), msg => aviso({ tom: 'erro', titulo: 'Não gravou o mês do LCDPR', texto: msg }));
+      mudarCadaMes(x => ({ ...x, lancamentos: lcdpr.vieramDeOutroMes(x), importacoes: x.importacoes.map(i => ({ ...i, ids: [] })) }), msg => aviso({ tom: 'erro', titulo: 'Não gravou o mês do LCDPR', texto: msg }));
       mudarTela(x => ({ ...x, selecionados: new Set() }));
       toast('Lançamentos do mês removidos.');
     },
