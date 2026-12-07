@@ -319,10 +319,11 @@ def salvar_arquivo(pv, sem_extensao):
         falhar('não achei o "Imprimir para arquivo"')
 
     def combo():
+        # o Tipo do quadro de baixo ("PDF Arquivo", "XLS Arquivo"…); nunca a lista das impressoras (07/12/2026: tem "Microsoft Print to PDF")
         for c in filhos(d):
-            if classe(c) == 'TComboBox':
+            if classe(c) == 'TComboBox' and caixa(c)[1] > caixa(cbs[-1])[1]:
                 try:
-                    if any('pdf' in norm(x) or 'xls' in norm(x) for x in ComboBoxWrapper(c).item_texts()):
+                    if any(('arquivo' in norm(x) or 'file' in norm(x)) and ('pdf' in norm(x) or 'xls' in norm(x)) for x in ComboBoxWrapper(c).item_texts()):
                         return c
                 except Exception:
                     pass
