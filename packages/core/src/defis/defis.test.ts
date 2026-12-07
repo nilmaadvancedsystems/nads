@@ -103,10 +103,67 @@ describe('apuração da DEFIS pelo razão', () => {
     expect(a).toMatchObject({ caixaInicial: 1000, bancoInicial: 3000.50, estoqueInicial: 8000, estoqueFinal: 9100 });
   });
 
+  it('estoque sem lançamento no ano: o final fica em branco, com aviso', () => {
+    const r = apurarDefis(2026, [janeiro, mes('2026-12', [], [conta(estoque, -8000, -8000)])]);
+    expect(r.estoqueFinal).toBeNull();
+    expect(r.avisos.join(' ')).toContain('inventário');
+  });
+
   it('mês que falta é avisado e sem janeiro não há saldo inicial', () => {
     expect(a.mesesSemDados).toHaveLength(10);
     expect(apurarDefis(2026, [dezembro])).toMatchObject({ caixaInicial: null, bancoInicial: null });
     expect(apurarDefis(2026, [dezembro]).avisos.join(' ')).toContain('janeiro');
+  });
+});
+
+describe('as regras acertadas contra a planilha preenchida à mão', () => {
+  const outras: [string, string][] = [['1.1.4', 'ADIANTAMENTOS'], ['3', 'DESPESAS/CUSTOS'], ['3.1', 'DESPESAS OPERACIONAIS'], ['3.1.1', 'DESPESAS COM VENDAS'], ['3.1.2', 'DESPESAS ADMINISTRATIVAS'], ['3.2', 'CUSTOS'], ['3.2.1', 'CMV - CUSTOS DAS MERCADORIAS'], ['4', 'RECEITAS'], ['4.1', 'RECEITA BRUTA']];
+  const aguaAPagar = lado(40, '2.1.5.01.001', 'Água e Esgoto a Pagar');
+  const agua = lado(41, '3.1.2.01.001', 'Água e Esgoto');
+  const material = lado(42, '3.1.2.01.002', 'Materiais para Uso e Consumo');
+  const freteVendas = lado(43, '3.1.1.01.001', 'Fretes e Carretos');
+  const freteCusto = lado(44, '3.2.1.01.001', 'Fretes e Carretos');
+  const adiantamento = lado(45, '1.1.4.01.001', 'Adiantamento a Funcionários');
+  const ferias = lado(46, '2.1.2.01.003', 'Férias a Pagar');
+  const consignado = lado(47, '2.1.6.01.001', 'Crédito Consignado a Pagar');
+  const venda = lado(48, '4.1.1.01.001', 'Venda de Mercadorias');
+  const servico = lado(49, '4.1.1.01.002', 'Venda de Serviços');
+  const comPlano = (m: MesDoAlterdata): MesDoAlterdata => ({ ...m, contas: [...m.contas, ...outras.map(([classificador, descricao], i) => ({ reduzida: 800 + i, classificador, descricao, tipo: 0, saldoAnterior: 0, saldoAtual: 0 }))] });
+  const jan = comPlano(mes('2026-01', [
+    lanc('2026-01-03', agua, aguaAPagar, 180),
+    lanc('2026-01-04', consignado, fgts, 50),
+    lanc('2026-01-05', material, fornecedor, 700),
+    lanc('2026-01-06', material, caixa, 30),
+    lanc('2026-01-07', freteVendas, banco, 99),
+    lanc('2026-01-08', freteCusto, fornecedor, 250),
+    lanc('2026-01-09', adiantamento, caixa, 1000),
+    lanc('2026-01-10', ferias, adiantamento, 950),
+    lanc('2026-01-11', caixa, venda, 5000),
+    lanc('2026-01-12', clientes, servico, 400),
+  ]));
+  const fev = comPlano(mes('2026-02', [lanc('2026-02-05', aguaAPagar, banco, 180), lanc('2026-02-07', fgts, banco, 450)]));
+  const a = apurarDefis(2026, [jan, fev]);
+
+  it('a água vale pelo lançamento da conta, e o pagamento não conta de novo', () => {
+    expect(a.meses[0].agua).toBe(180);
+    expect(a.meses[1].agua).toBe(0);
+  });
+  it('as férias contam na baixa do adiantamento, e não quando o dinheiro sai', () => {
+    expect(a.meses[0].ferias).toBe(950);
+    expect(a.contas.find(c => c.reduzida === 45)).toMatchObject({ destino: 'fora', total: 1000 });
+  });
+  it('do FGTS sai o consignado do mês anterior', () => {
+    expect(a.meses[1].fgts).toBe(400);
+  });
+  it('o frete do custo é o CT-e; o da despesa com vendas fica sem coluna', () => {
+    expect(a.meses[0].dupFreteVista).toBe(250);
+    expect(a.contas.find(c => c.reduzida === 43)?.destino).toBeNull();
+  });
+  it('o quadro, as duplicatas estimadas e o faturamento saem do contábil', () => {
+    expect(a.contabil.entradas).toMatchObject({ usoConsumo: 730, cte: 250 });
+    expect(a.contabil.saidas).toMatchObject({ venda: 5000, servico: 400 });
+    expect(a.contabil.duplicatas[0]).toMatchObject({ dupUsoPrazo: 700, dupUsoVista: 30 });
+    expect(a.contabil.faturamento.comercio[0]).toBe(5000);
   });
 });
 
@@ -134,7 +191,7 @@ describe('preencher a planilha da DEFIS', () => {
     const dre = wb.getWorksheet('DRE')!;
     expect(dre.getCell('E3').value).toBe(1000.10);
     expect(dre.getCell('V3').value).toBeNull();
-    expect(dre.getCell('C2').value).toBeNull();
+    expect(dre.getCell('C2').value).toBe(0); // o 456 era da outra empresa; agora vale o contábil
     expect(dre.getCell('C9').formula).toBe('C2+C3');
     expect(dre.getCell('C9').result).toBeUndefined(); // o resultado guardado era da outra empresa
     expect(dre.getCell('C17').value).toBe(1000);
@@ -143,7 +200,14 @@ describe('preencher a planilha da DEFIS', () => {
     expect(wb.getWorksheet('DEFIS')!.getCell('G6').value).toBe('EMPRESA EXEMPLO');
     expect(wb.getWorksheet('Distribuição de Lucro')!.getCell('B36').value).toBe('Sócio 1');
     expect(wb.getWorksheet('Distribuição de Lucro')!.getCell('D36').value).toBe(0);
-    expect(wb.getWorksheet('Conferir')!.getCell('B3').value).toBe('Brindes e Mimos');
+    expect(wb.getWorksheet('Conferir')!.getColumn(2).values).toContain('Brindes e Mimos');
+  });
+
+  it('sendo o modelo da mesma empresa, os sócios ficam', async () => {
+    const saida = await preencherPlanilhaDaDefis(await modelo(), apurarDefis(2026, [janeiro]), { empresa: 'EMPRESA EXEMPLO', manterSocios: true });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(saida.buffer);
+    expect(wb.getWorksheet('Distribuição de Lucro')!.getCell('B36').value).toBe('FULANO ANTIGO');
   });
 
   it('com as notas do Fiscal, preenche o quadro e as duplicatas no mês do vencimento', async () => {

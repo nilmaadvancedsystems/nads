@@ -1,7 +1,8 @@
 // Preenche a planilha da DEFIS do escritório (o modelo .xlsx dele, com as abas DRE, Distribuição de Lucro e DEFIS) com a
 // apuração do razão, sem mexer nas fórmulas nem no desenho. TODA célula digitada é limpa antes de preencher, inclusive os
 // nomes e percentuais dos sócios: o modelo pode vir preenchido de outra empresa, e nada dela pode passar para esta. O que
-// não sai do razão (Fiscal, PGDAS-D, sócios) fica em branco. A aba "Conferir" mostra de onde cada número saiu.
+// não sai do razão (PGDAS-D, sócios) fica em branco. Sem as notas do Fiscal, o quadro de entradas e saídas e as
+// duplicatas saem do contábil; as duplicatas estimadas ficam em LARANJA. A aba "Conferir" mostra de onde cada número saiu.
 import type { Cell, Worksheet } from 'exceljs';
 import { COLUNAS_DA_DRE, type ApuracaoDaDefis, type DestinoDaConta } from './apurar';
 import { COLUNAS_DE_DUPLICATA, LINHAS_DAS_ENTRADAS, LINHAS_DAS_SAIDAS, type ApuracaoDoFiscal, type Entrada, type Saida } from './fiscal';
@@ -24,12 +25,15 @@ function nomeDoDestino(d: DestinoDaConta | null): string {
   if (!d) return 'SEM COLUNA';
   if (d === 'fornecedores') return 'Fornecedores (falta repartir)';
   if (d === 'emprestimo') return 'Parcela de empréstimo';
-  if (d === 'fora') return 'Fora da planilha';
+  if (d === 'fora') return 'Não soma aqui';
   return COLUNAS_DA_DRE.find(c => c.id === d)!.rotulo;
 }
 
-/** `fiscal`: a apuração das notas, quando houver; sem ela, o quadro de entradas e saídas e as duplicatas ficam em branco. */
-export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array, apuracao: ApuracaoDaDefis, dados: { empresa: string; cnpj?: string; fiscal?: ApuracaoDoFiscal }): Promise<Uint8Array<ArrayBuffer>> {
+/**
+ * `fiscal`: a apuração das notas, quando houver; sem ela vale o que o contábil sabe. `manterSocios`: o modelo é desta
+ * mesma empresa, então os nomes, os percentuais e o CNPJ dele ficam.
+ */
+export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array, apuracao: ApuracaoDaDefis, dados: { empresa: string; cnpj?: string; fiscal?: ApuracaoDoFiscal; manterSocios?: boolean }): Promise<Uint8Array<ArrayBuffer>> {
   const modulo = await import('exceljs');
   const ExcelJS = modulo.default ?? modulo;
   const wb = new ExcelJS.Workbook();
@@ -48,9 +52,11 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
   por(defis, 'C21', null);
   por(defis, 'F21', null);
   for (const l of linhas(16, 27)) for (const c of ['F', 'H', 'R', 'T']) por(lucro, c + l, null);
-  ['D36', 'H36', 'L36', 'P36', 'T36', 'X36'].forEach(c => por(lucro, c, 0));
-  ['B36', 'F36', 'J36', 'N36', 'R36', 'V36'].forEach((c, i) => por(lucro, c, 'Sócio ' + (i + 1)));
-  ['B39', 'N39', 'B46', 'N46', 'B53', 'N53'].forEach((c, i) => por(lucro, c, 'Sócio ' + (i + 1)));
+  if (!dados.manterSocios) {
+    ['D36', 'H36', 'L36', 'P36', 'T36', 'X36'].forEach(c => por(lucro, c, 0));
+    ['B36', 'F36', 'J36', 'N36', 'R36', 'V36'].forEach((c, i) => por(lucro, c, 'Sócio ' + (i + 1)));
+    ['B39', 'N39', 'B46', 'N46', 'B53', 'N53'].forEach((c, i) => por(lucro, c, 'Sócio ' + (i + 1)));
+  }
 
   // 2. os títulos e os meses do ano
   por(dre, 'D1', 'DRE - ' + dados.empresa + ' - JANEIRO A DEZEMBRO ' + ano);
@@ -58,7 +64,7 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
   por(defis, 'G6', dados.empresa);
   por(lucro, 'G1', 'DISTRIBUIÇÃO DE LUCROS SIMPLES NACIONAL - ' + ano);
   por(lucro, 'D8', 'EMPRESA: ' + dados.empresa);
-  por(lucro, 'D10', 'CNPJ: ' + (dados.cnpj ?? ''));
+  if (dados.cnpj || !dados.manterSocios) por(lucro, 'D10', 'CNPJ: ' + (dados.cnpj ?? ''));
   const dia = (a: number, mes: number) => new Date(Date.UTC(a, mes, 1));
   const porData = (aba: Worksheet | undefined, endereco: string, d: Date) => { if (aba?.getCell(endereco).value instanceof Date) por(aba, endereco, d); };
   linhas(0, 11).forEach(i => {
@@ -80,14 +86,28 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
   por(defis, 'C21', apuracao.estoqueInicial);
   por(defis, 'F21', apuracao.estoqueFinal);
   const { fiscal } = dados;
-  if (fiscal) {
-    for (const [tipo, l] of Object.entries(LINHAS_DAS_ENTRADAS)) por(dre, 'C' + l, fiscal.entradas[tipo as Entrada]);
-    for (const [tipo, l] of Object.entries(LINHAS_DAS_SAIDAS)) por(dre, 'C' + l, fiscal.saidas[tipo as Saida]);
-    if (fiscal.temDuplicata) {
-      fiscal.duplicatas.forEach((m, i) => {
-        for (const id of COLUNAS_DE_DUPLICATA) por(dre, COLUNAS_DA_DRE.find(c => c.id === id)!.letra + (3 + i), m[id]);
-      });
-    }
+  const quadro = fiscal ?? apuracao.contabil;
+  for (const [tipo, l] of Object.entries(LINHAS_DAS_ENTRADAS)) por(dre, 'C' + l, quadro.entradas[tipo as Entrada]);
+  for (const [tipo, l] of Object.entries(LINHAS_DAS_SAIDAS)) por(dre, 'C' + l, quadro.saidas[tipo as Saida]);
+  const letraDe = (id: string) => COLUNAS_DA_DRE.find(c => c.id === id)!.letra;
+  if (fiscal?.temDuplicata) {
+    fiscal.duplicatas.forEach((m, i) => { for (const id of COLUNAS_DE_DUPLICATA) por(dre, letraDe(id) + (3 + i), m[id]); });
+  } else {
+    apuracao.contabil.duplicatas.forEach((m, i) => {
+      for (const id of COLUNAS_DE_DUPLICATA) {
+        if (!m[id]) continue;
+        const celula = dre.getCell(letraDe(id) + (3 + i));
+        por(dre, letraDe(id) + (3 + i), m[id]);
+        // o estilo é copiado: as células do modelo dividem o mesmo objeto
+        celula.style = { ...celula.style, font: { ...celula.style.font, color: { argb: 'FFE26B0A' } } };
+      }
+    });
+  }
+  // o faturamento da distribuição de lucro, pela competência (a linha 16 é dezembro do ano anterior)
+  for (let i = 0; i < 11; i++) {
+    if (apuracao.mesesSemDados.includes(ano + '-' + String(i + 1).padStart(2, '0'))) continue;
+    por(lucro, 'F' + (17 + i), apuracao.contabil.faturamento.comercio[i]);
+    por(lucro, 'R' + (17 + i), apuracao.contabil.faturamento.servico[i]);
   }
 
   // 4. a conferência
@@ -100,10 +120,14 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
     const r = conf.addRow([...rotulo, ...meses.map(v => v || null), meses.reduce((s, v) => s + Math.round(v * 100), 0) / 100]);
     for (let c = 4; c <= 16; c++) r.getCell(c).numFmt = REAIS;
   };
-  titulo('Pagamentos por conta (o que saiu do caixa ou do banco)');
+  if (!fiscal) {
+    titulo('Sem as notas do Fiscal: o quadro de entradas e saídas veio do contábil; as duplicatas em LARANJA são estimativa (a prazo = lançado contra fornecedor; à vista = pago na hora; mês do lançamento, não do vencimento).');
+    conf.addRow([]);
+  }
+  titulo('De que conta veio cada valor');
   conf.addRow(['Código', 'Conta', 'Foi para', ...MESES, 'Total']).font = { bold: true };
   // as sem coluna primeiro: são as que pedem decisão
-  for (const c of [...apuracao.contas].sort((a, b) => Number(!!a.destino) - Number(!!b.destino))) linha([c.reduzida, c.descricao, nomeDoDestino(c.destino)], c.meses);
+  for (const c of [...apuracao.contas].sort((a, b) => Number(!!a.destino) - Number(!!b.destino))) linha([c.reduzida, c.descricao, nomeDoDestino(c.destino) + (c.base === 'lancado' ? ' (pelo lançamento)' : '')], c.meses);
   conf.addRow([]);
   titulo('Fora das colunas');
   linha(['', 'Pago a fornecedores (razão)', fiscal?.temDuplicata ? 'Comparar com as duplicatas' : 'Repartir nas duplicatas'], apuracao.fornecedores);

@@ -3,7 +3,12 @@
 // colunas da aba DRE da planilha do escritório, e os saldos do começo do ano. O que é do Fiscal (compras, vendas,
 // devoluções, transferências, a separação das duplicatas) e do PGDAS-D (o faturamento e o IRPJ do DAS) não sai daqui.
 //
-// As regras:
+// As regras (as colunas acertadas contra uma planilha preenchida à mão, 07/12/2026):
+//   - impostos, folha, pró-labore e juros: pelo que foi PAGO. Energia, água, telefone, internet, aluguel, honorários,
+//     serviços tomados e frete (CT-e): pelo que foi LANÇADO na despesa do mês (o pagamento dessas contas não conta);
+//   - o adiantamento (a funcionário ou fornecedor) conta quando é baixado contra a conta que ele pagou, não quando sai;
+//   - do FGTS sai o crédito consignado que a guia do mês anterior recolheu junto;
+//   - o quadro de entradas e saídas e o faturamento saem do contábil quando não há as notas do Fiscal;
 //   - pago = crédito numa conta do Disponível (caixa ou banco) contra o débito numa conta que não é do Disponível;
 //   - a coluna sai do nome da conta debitada. A conta de fornecedor nunca é julgada pelo nome (o nome é o do fornecedor);
 //   - o que não casa com coluna nenhuma NÃO vai para "Outros": fica na lista "sem coluna", para a pessoa decidir;
@@ -11,6 +16,8 @@
 //     quando todo o outro lado é caixa ou banco e os dois lados fecham.
 //
 // Sinais do Alterdata: débito negativo, crédito positivo (o saldo devedor é negativo). No lançamento o valor é positivo.
+
+import type { ColunaDeDuplicata, Entrada, Saida } from './fiscal';
 
 export interface ContaDaDefis {
   reduzida: number;
@@ -89,7 +96,9 @@ export interface ContaApurada {
   descricao: string;
   /** null = não casou com coluna nenhuma */
   destino: DestinoDaConta | null;
-  /** o pago em cada mês (jan a dez), já sem os estornos */
+  /** pelo que foi pago ou pelo que foi lançado na despesa */
+  base: 'pago' | 'lancado';
+  /** o valor em cada mês (jan a dez), já sem os estornos */
   meses: number[];
   total: number;
 }
@@ -115,7 +124,19 @@ export interface ApuracaoDaDefis {
   capitalRecebido: number;
   emprestimosRecebidos: number;
   avisos: string[];
+  /** o que o contábil sabe das notas: serve enquanto não há as do Fiscal */
+  contabil: {
+    entradas: Record<Entrada, number>;
+    saidas: Record<Saida, number>;
+    /** compras, uso e consumo e ativo: a prazo (lançado contra fornecedor) ou à vista (pago na hora), no mês do lançamento */
+    duplicatas: Record<ColunaDeDuplicata, number>[];
+    faturamento: { comercio: number[]; servico: number[] };
+  };
 }
+
+/** as colunas que valem pelo lançamento da despesa */
+const LANCADAS: ReadonlySet<string> = new Set<ColunaDaDre>(['dupFreteVista', 'servicosTomados', 'aluguel', 'internet', 'telefone', 'energia', 'agua', 'honorarios']);
+const resultado = (c: LadoDaDefis) => !/^[12]/.test(c.classificador);
 
 const normal = (s: string) => s.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/\s+/g, ' ').trim();
 
@@ -168,7 +189,11 @@ function planoDe(meses: readonly MesDoAlterdata[]) {
     return 'banco';
   };
   const doGrupo = (c: LadoDaDefis, re: RegExp) => [normal(c.descricao), ...acima(c.classificador)].some(n => re.test(n));
-  return { acima, ehDisponivel, tipoDoDisponivel, doGrupo };
+  const ehAdiantamento = (c: LadoDaDefis) => c.classificador.startsWith('1') && !ehDisponivel(c) && doGrupo(c, /ADIANTAMENTO/);
+  /** conta de custo (o grupo de cima, "DESPESAS/CUSTOS", não vale) */
+  const ehCusto = (c: LadoDaDefis) => resultado(c) && acima(c.classificador).slice(0, -1).some(n => /CUSTO|\bC[MPS][VP]\b/.test(n));
+  const ehFornecedor = (c: LadoDaDefis) => acima(c.classificador).some(n => /FORNECEDOR/.test(n)) && !ehAdiantamento(c);
+  return { acima, ehDisponivel, tipoDoDisponivel, doGrupo, ehAdiantamento, ehCusto, ehFornecedor };
 }
 
 const EMPRESTIMO = /EMPRESTIMO|FINANCIAMENTO/;
@@ -180,6 +205,8 @@ function destinoPeloNome(plano: ReturnType<typeof planoDe>, c: LadoDaDefis): Des
   // a conta de cliente tem o nome do cliente: não se julga pelo nome
   if (grupos.some(n => /\bCLIENTES?\b|DUPLICATAS A RECEBER/.test(n))) return null;
   if (c.classificador.startsWith('2') && plano.doGrupo(c, EMPRESTIMO)) return 'emprestimo';
+  // frete: o do custo é o CT-e das compras; o da despesa com vendas fica sem coluna
+  if (/FRETE|CARRETO/.test(nome)) return !resultado(c) || plano.ehCusto(c) ? 'dupFreteVista' : null;
   return REGRAS.find(([, re]) => re.test(nome))?.[0] ?? null;
 }
 
@@ -223,6 +250,7 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
         const d = plano.ehDisponivel(l.debito), c = plano.ehDisponivel(l.credito);
         if (c && !d) pagar(l.debito, mes, valor);
         else if (d && !c) entrar(l.credito, mes, valor);
+        else if (!d && !c && plano.ehAdiantamento(l.credito) && !plano.ehAdiantamento(l.debito)) pagar(l.debito, mes, valor);
         continue;
       }
       const chave = l.data + '|' + l.lote + '|' + l.documento;
@@ -248,16 +276,88 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
 
   const valores = competencias.map(() => Object.fromEntries(COLUNAS_DA_DRE.map(c => [c.id, 0])) as Record<ColunaDaDre, number>);
   const fornecedores = doze(), emprestimosPagos = doze();
-  const contas: ContaApurada[] = [...pagos.values()].map(p => {
-    const destino = ajustes[p.lado.reduzida] ?? destinoPeloNome(plano, p.lado);
+  // as despesas que valem pelo lançamento: o débito na conta de resultado, menos o que voltou
+  const lancados = new Map<number, { lado: LadoDaDefis; destino: ColunaDaDre; meses: number[] }>();
+  const consignado = doze();
+  const entradas = { compra: 0, usoConsumo: 0, cte: 0, servico: 0, ativo: 0, devolucaoVenda: 0, transferencia: 0 } as Record<Entrada, number>;
+  const saidas = { venda: 0, servico: 0, devolucaoCompra: 0, transferencia: 0 } as Record<Saida, number>;
+  const dup = Array.from({ length: 12 }, () => ({ dupComercioPrazo: 0, dupComercioVista: 0, dupUsoPrazo: 0, dupUsoVista: 0, dupFretePrazo: 0, dupFreteVista: 0, dupAtivoPrazo: 0, dupAtivoVista: 0 }) as Record<ColunaDeDuplicata, number>);
+  const faturamento = { comercio: doze(), servico: doze() };
+
+  const compraDe = (d: LadoDaDefis, c: LadoDaDefis | null): Entrada | null => {
+    const nome = normal(d.descricao);
+    if (resultado(d)) {
+      if (/DEVOLUC.*VENDA/.test(nome)) return 'devolucaoVenda';
+      if (/USO E CONSUMO|MATERIA(L|IS) (DE|PARA) (USO|CONSUMO)/.test(nome)) return 'usoConsumo';
+      if (/FRETE|CARRETO/.test(nome)) return plano.ehCusto(d) ? 'cte' : null;
+      if (/SERVICOS? (DE TERCEIROS|TOMADOS)/.test(nome)) return 'servico';
+      return /^COMPRAS?\b/.test(nome) ? 'compra' : null;
+    }
+    if (!c || !d.classificador.startsWith('1') || !(plano.ehFornecedor(c) || plano.ehDisponivel(c))) return null;
+    if (plano.doGrupo(d, /IMOBILIZADO/) && !/DEPRECIA/.test(nome)) return 'ativo';
+    return plano.doGrupo(d, /\bESTOQUES?\b/) && plano.ehFornecedor(c) ? 'compra' : null;
+  };
+  const DUPLICATA: Partial<Record<Entrada, [ColunaDeDuplicata, ColunaDeDuplicata]>> = {
+    compra: ['dupComercioPrazo', 'dupComercioVista'], usoConsumo: ['dupUsoPrazo', 'dupUsoVista'], ativo: ['dupAtivoPrazo', 'dupAtivoVista'],
+  };
+
+  porMes.forEach((m, mes) => {
+    for (const l of m?.lancamentos ?? []) {
+      const valor = emCentavos(l.valor);
+      const { debito: d, credito: c } = l;
+      if (d) {
+        const destino = resultado(d) ? destinoPeloNome(plano, d) : null;
+        if (destino && LANCADAS.has(destino)) {
+          let x = lancados.get(d.reduzida);
+          if (!x) lancados.set(d.reduzida, x = { lado: d, destino: destino as ColunaDaDre, meses: doze() });
+          x.meses[mes] += valor;
+        }
+        const tipo = compraDe(d, c);
+        if (tipo) {
+          entradas[tipo] += valor;
+          const colunas = DUPLICATA[tipo];
+          if (colunas) dup[mes][colunas[c && (plano.ehDisponivel(c) || plano.ehAdiantamento(c)) ? 1 : 0]] += valor;
+        }
+        if (c && /CONSIGNADO/.test(normal(d.descricao)) && destinoPeloNome(plano, c) === 'fgts') consignado[mes] += valor;
+      }
+      if (c && resultado(c)) {
+        const nome = normal(c.descricao);
+        if (/DEVOLUC.*COMPRA/.test(nome)) saidas.devolucaoCompra += valor;
+        else if (plano.doGrupo(c, /RECEITA BRUTA|RECEITAS? (DE|COM) VENDAS/) && !/DEVOLUC|DEDUC/.test(nome)) {
+          const servico = /SERVICO/.test(nome);
+          saidas[servico ? 'servico' : 'venda'] += valor;
+          faturamento[servico ? 'servico' : 'comercio'][mes] += valor;
+        }
+        // o que voltou de uma despesa lançada (dinheiro de volta ou a conta a pagar estornada)
+        const x = lancados.get(c.reduzida);
+        if (x && d && (plano.ehDisponivel(d) || plano.ehFornecedor(d) || destinoPeloNome(plano, d) === x.destino)) x.meses[mes] -= valor;
+      }
+    }
+  });
+
+  const somaDe = (meses: number[]) => emReais(meses.reduce((s, v) => s + v, 0));
+  const lancadas: ContaApurada[] = [...lancados.values()].map(x => {
+    const destino = ajustes[x.lado.reduzida] ?? x.destino;
+    x.meses.forEach((v, i) => { if (destino !== 'fornecedores' && destino !== 'emprestimo' && destino !== 'fora') valores[i][destino] += v; });
+    return { reduzida: x.lado.reduzida, classificador: x.lado.classificador, descricao: x.lado.descricao, destino, base: 'lancado', meses: x.meses.map(emReais), total: somaDe(x.meses) };
+  });
+
+  const pagas: ContaApurada[] = [...pagos.values()].filter(p => !lancados.has(p.lado.reduzida)).map(p => {
+    const peloNome = destinoPeloNome(plano, p.lado);
+    // o que já conta pelo lançamento, e o adiantamento (conta na baixa), não contam de novo no pagamento
+    // a compra paga na hora e a devolução de venda já estão no quadro (e, a compra, nas duplicatas)
+    const jaContado = (peloNome && LANCADAS.has(peloNome)) || plano.ehAdiantamento(p.lado) || (!peloNome && resultado(p.lado) && !!compraDe(p.lado, null));
+    const destino = ajustes[p.lado.reduzida] ?? (jaContado ? 'fora' : peloNome);
     p.meses.forEach((v, i) => {
       if (destino === 'fornecedores') fornecedores[i] += v;
       else if (destino === 'emprestimo') emprestimosPagos[i] += v;
       else if (destino && destino !== 'fora') valores[i][destino] += v;
     });
-    const total = p.meses.reduce((s, v) => s + v, 0);
-    return { reduzida: p.lado.reduzida, classificador: p.lado.classificador, descricao: p.lado.descricao, destino, meses: p.meses.map(emReais), total: emReais(total) };
-  }).sort((a, b) => a.classificador.localeCompare(b.classificador, 'pt-BR', { numeric: true }));
+    return { reduzida: p.lado.reduzida, classificador: p.lado.classificador, descricao: p.lado.descricao, destino, base: 'pago', meses: p.meses.map(emReais), total: somaDe(p.meses) };
+  });
+  const contas = [...pagas, ...lancadas].sort((a, b) => a.classificador.localeCompare(b.classificador, 'pt-BR', { numeric: true }));
+  // a guia do FGTS recolhe junto o consignado descontado no mês anterior
+  for (let i = 1; i < 12; i++) if (valores[i].fgts > 0) valores[i].fgts = Math.max(0, valores[i].fgts - consignado[i - 1]);
 
   const saldo = (m: MesDoAlterdata | null, campo: 'saldoAnterior' | 'saldoAtual', serve: (c: ContaDaDefis) => boolean) =>
     m && emReais(-m.contas.filter(c => c.tipo === 1 && serve(c)).reduce((s, c) => s + emCentavos(c[campo]), 0) || 0);
@@ -266,7 +366,16 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
 
   const mesesSemDados = competencias.filter((_, i) => !porMes[i]);
   const avisos = doAno.flatMap(m => (m.alertaDados ? [m.competencia + ': ' + m.alertaDados] : []));
+  if (consignado.some(Boolean) && valores[0].fgts) avisos.push('O FGTS de janeiro pode incluir o consignado descontado em dezembro (o balancete dele não está aqui).');
   if (!porMes[0]) avisos.push('Falta o balancete de janeiro: os saldos do começo do ano ficam em branco.');
+
+  const estoqueInicial = saldo(porMes[0], 'saldoAnterior', noEstoque);
+  let estoqueFinal = saldo(porMes[11], 'saldoAtual', noEstoque);
+  // saldo igual ao do começo do ano: ninguém lançou o inventário, e repetir o inicial daria um custo errado
+  if (estoqueFinal && estoqueFinal === estoqueInicial) {
+    estoqueFinal = null;
+    avisos.push('O estoque não teve lançamento no ano: o estoque final fica em branco, para informar o inventário.');
+  }
 
   return {
     ano,
@@ -278,10 +387,16 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
     contas,
     caixaInicial: saldo(porMes[0], 'saldoAnterior', noCaixa('caixa')),
     bancoInicial: saldo(porMes[0], 'saldoAnterior', noCaixa('banco')),
-    estoqueInicial: saldo(porMes[0], 'saldoAnterior', noEstoque),
-    estoqueFinal: saldo(porMes[11], 'saldoAtual', noEstoque),
+    estoqueInicial,
+    estoqueFinal,
     capitalRecebido: emReais(capital),
     emprestimosRecebidos: emReais(emprestimos),
     avisos,
+    contabil: {
+      entradas: Object.fromEntries(Object.entries(entradas).map(([k, v]) => [k, emReais(v)])) as Record<Entrada, number>,
+      saidas: Object.fromEntries(Object.entries(saidas).map(([k, v]) => [k, emReais(v)])) as Record<Saida, number>,
+      duplicatas: dup.map(m => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, emReais(v)])) as Record<ColunaDeDuplicata, number>),
+      faturamento: { comercio: faturamento.comercio.map(emReais), servico: faturamento.servico.map(emReais) },
+    },
   };
 }
