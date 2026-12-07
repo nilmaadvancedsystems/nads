@@ -152,7 +152,7 @@ function abaLucro(wb: Workbook, ano: number) {
   const socios = [['B', 'D'], ['F', 'H'], ['J', 'L'], ['N', 'P'], ['R', 'T'], ['V', 'X']];
   socios.forEach(([nome, pct], k) => {
     por(aba, nome + '36', 'Sócio ' + (k + 1), { negrito: true });
-    por(aba, pct + '36', 0, { formato: '0%', centro: true });
+    por(aba, pct + '36', 0, { formato: '0.##%', centro: true });
     // o quadro do sócio: dois por linha, seis meses em cada metade
     const base = 39 + 7 * Math.floor(k / 2);
     const cols = DE_DOIS_EM_DOIS.slice(k % 2 ? 6 : 0, k % 2 ? 12 : 6);

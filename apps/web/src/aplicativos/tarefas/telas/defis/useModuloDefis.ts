@@ -13,7 +13,7 @@ import { useModuloAlterdata } from '../contabil/alterdata/useModuloAlterdata';
 export function notaDaDefis(comProblema: readonly string[], comFiscal: boolean, empregados: { inicio: number; fim: number } | null = null): string {
   return (empregados ? 'Empregados: ' + empregados.inicio + ' no começo do ano, ' + empregados.fim + ' no fim. ' : '')
     + (comFiscal ? 'Compras, vendas e duplicatas pelo Fiscal; o resto pelo contábil do Alterdata.' : 'Pelo contábil do Alterdata.')
-    + ' Em laranja, o que não tem pagamento lançado (valor apurado ou estimado). IRPJ do DAS, sócios e estoque final, se faltar: preencha no Excel.'
+    + ' Em laranja, o que não tem pagamento lançado (valor apurado ou estimado). O que ficar em branco (IRPJ do DAS, sócios, estoque final), preencha no Excel.'
     + (comProblema.length ? ' Atenção: o Alterdata tem diferença em ' + comProblema.map(c => c.slice(5) + '/' + c.slice(0, 4)).join(', ') + '.' : '');
 }
 
@@ -46,7 +46,8 @@ export function useModuloDefis() {
     let valendo = true;
     (async () => {
       const contabil = defis.apurarDefis(ano, dados);
-      const apuracao = dp?.dados ? defis.comODp(contabil, dp.dados) : contabil;
+      const comFolha = dp?.dados ? defis.comODp(contabil, dp.dados) : contabil;
+      const apuracao = totais?.dados?.das ? defis.comODas(comFolha, totais.dados.das) : comFolha;
       const bytes = await defis.preencherPlanilhaDaDefis(await defis.modeloDaDefis(ano), apuracao, { empresa: nome, manterSocios: false, ...(totais?.dados ? defis.fiscalDosTotais(ano, totais.dados) : {}) });
       const { abas } = await entregas.lerPlanilhaNoNavegador('defis.xlsx', bytes);
       if (valendo) setAberta({ chave, bytes, abas, erro: '' });

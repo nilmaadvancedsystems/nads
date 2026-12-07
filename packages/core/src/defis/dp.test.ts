@@ -18,6 +18,11 @@ describe('a folha do DP na DEFIS', () => {
     expect(r.mesesSemDados).not.toContain('2026-01');
     expect(r.mesesSemDados).toContain('2026-03');
   });
+  it('o GPS do contábil, quando é maior no ano, fica', () => {
+    const folha = (v: number) => comODp(a, { folha: [['2026-03', 'gps', v]], empregados: null }).meses[2].gps;
+    expect(folha(83)).toBe(7);
+    expect(folha(85)).toBe(85);
+  });
   it('fora do formato, recusa', () => {
     expect(() => lerTotaisDoDp('{"folha":[["2026-01","nome",1]]}')).toThrow('DP');
   });

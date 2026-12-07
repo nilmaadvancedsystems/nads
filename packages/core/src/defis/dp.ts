@@ -28,6 +28,8 @@ export function lerTotaisDoDp(json: string): TotaisDoDp {
 export function comODp(a: ApuracaoDaDefis, dp: TotaisDoDp): ApuracaoDaDefis {
   const doAno = dp.folha.filter(([mes]) => mes.startsWith(a.ano + '-'));
   const tem = new Set<string>(doAno.filter(([, , v]) => v).map(([, tipo]) => tipo));
+  // o GPS do DP não tem a parte da empresa (Anexo IV e fora do Simples): se o contábil do ano é maior, vale o contábil
+  if (doAno.reduce((s, [, tipo, v]) => s + (tipo === 'gps' ? v : 0), 0) < a.meses.reduce((s, m) => s + m.gps, 0)) tem.delete('gps');
   if (!tem.size) return a;
   const meses = a.meses.map((m, i) => {
     const novo = { ...m };

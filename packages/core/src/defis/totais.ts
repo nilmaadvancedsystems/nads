@@ -1,6 +1,8 @@
 // Os totais do Fiscal que o robô da noite vai guardar (07/12/2026, o formato combinado com a sessão do servidor):
 // defisFiscal/{codigo}_{ano} = { formato, codigo, ano, geradoEm, origem, versao, json }, um documento por empresa e ano, só
-// com somas: sem nome, CPF/CNPJ nem número de nota. Daqui sai a mesma apuração das notas (apurarFiscal).
+// com somas: sem CPF/CNPJ nem número de nota; o único nome é o dos sócios (07/12/2026: "pode gravar o nome dos socios
+// tambem"), para a distribuição de lucro. Daqui sai a mesma apuração das notas (apurarFiscal).
+import { ANEXOS, irpjDoDas, type IrpjDaDefis, type LinhaDoDas } from './das';
 import { apurarFiscal, type ApuracaoDoFiscal, type NotaDoFiscal } from './fiscal';
 
 export const FORMATO_DOS_TOTAIS = 'nads-defis-fiscal';
@@ -16,6 +18,10 @@ export interface TotaisDoFiscal {
   servicos: [string, number][];
   /** inventários: a data e o valor */
   estoque: [string, number][];
+  /** o DAS apurado, uma linha por competência e anexo, desde dezembro do ano anterior (opcional) */
+  das?: LinhaDoDas[];
+  /** os sócios atuais e o percentual de cada um, só quando soma 100 (opcional) */
+  socios?: [string, number][];
 }
 
 const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -33,12 +39,16 @@ export function lerTotaisDoFiscal(json: string): TotaisDoFiscal {
   const texto = (v: unknown, re: RegExp) => typeof v === 'string' && re.test(v);
   const valor = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
   const sim = (v: unknown) => v === 0 || v === 1;
+  const socios = o.socios === undefined ? undefined : lista<[string, number]>('socios', l => l.length === 2 && typeof l[0] === 'string' && !!l[0].trim() && valor(l[1]));
+  if (socios && Math.abs(socios.reduce((s, x) => s + x[1], 0) - 100) > 0.05) throw new Error('os sócios não somam 100%');
   return {
     entradas: lista('entradas', l => l.length === 4 && texto(l[0], MES) && texto(l[1], CFOP) && sim(l[2]) && valor(l[3])),
     saidas: lista('saidas', l => l.length === 3 && texto(l[0], MES) && texto(l[1], CFOP) && valor(l[2])),
     duplicatas: lista('duplicatas', l => l.length === 4 && texto(l[0], MES) && texto(l[1], CFOP) && sim(l[2]) && valor(l[3])),
     servicos: lista('servicos', l => l.length === 2 && texto(l[0], MES) && valor(l[1])),
     estoque: lista('estoque', l => l.length === 2 && texto(l[0], DIA) && valor(l[1])),
+    ...(o.das === undefined ? {} : { das: lista<LinhaDoDas>('das', l => l.length === 5 && texto(l[0], MES) && valor(l[1]) && (l[2] === null || valor(l[2])) && ANEXOS.includes(l[3] as string) && valor(l[4])) }),
+    ...(socios ? { socios } : {}),
   };
 }
 
@@ -48,6 +58,8 @@ export interface FiscalDaDefis {
   dezembroAnterior: { comercio: number; servico: number };
   /** o inventário de 31/12 do ano anterior e o do ano; null = não há */
   estoque: { inicial: number | null; final: number | null };
+  irpj?: IrpjDaDefis;
+  socios?: [string, number][];
 }
 
 export function fiscalDosTotais(ano: number, t: TotaisDoFiscal): FiscalDaDefis {
@@ -62,9 +74,14 @@ export function fiscalDosTotais(ano: number, t: TotaisDoFiscal): FiscalDaDefis {
   ];
   const antes = apurarFiscal(ano - 1, notas).faturamento;
   const em = (dia: string) => t.estoque.find(([d]) => d === dia)?.[1] ?? null;
+  const fiscal = apurarFiscal(ano, notas);
+  const dezembroAnterior = { comercio: antes.comercio[11], servico: antes.servico[11] };
+  const porCompetencia = [dezembroAnterior, ...fiscal.faturamento.comercio.slice(0, 11).map((comercio, i) => ({ comercio, servico: fiscal.faturamento.servico[i] }))];
   return {
-    fiscal: apurarFiscal(ano, notas),
-    dezembroAnterior: { comercio: antes.comercio[11], servico: antes.servico[11] },
+    fiscal,
+    dezembroAnterior,
+    ...(t.das?.length ? { irpj: irpjDoDas(ano, t.das, porCompetencia) } : {}),
+    ...(t.socios?.length ? { socios: t.socios } : {}),
     estoque: { inicial: em(ano - 1 + '-12-31'), final: em(ano + '-12-31') },
   };
 }
