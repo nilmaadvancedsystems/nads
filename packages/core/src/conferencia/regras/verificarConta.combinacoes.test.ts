@@ -245,6 +245,20 @@ describe('Importação: mescla das notas', () => {
     expect(mesclarNotas([], [a, b], 'novas').notas.length).toBe(1);
     expect(mesclarNotas([a], [b], 'novas').notas.length).toBe(1);
   });
+  it('a nota quebrada em linhas iguais fica com todas, e reimportar não soma de novo (237, 07/12/2026)', () => {
+    for (const doc of ['00000000000000', '']) {
+      const a = nota('5656', '1', 50.03, '204140', { doc });
+      const lista = [a, { ...a }, nota('5656', '1', 10, '204141', { doc })];
+      for (const modo of ['novas', 'sobrepor'] as const) {
+        const um = mesclarNotas([], lista, modo);
+        expect(um.notas.length, modo).toBe(3);
+        expect(mesclarNotas(um.notas, lista, modo).notas, modo).toEqual(um.notas);
+      }
+      // a que entrou só uma vez (antes da correção) recebe a outra em "Importar apenas novas"
+      const r = mesclarNotas([a], lista, 'novas');
+      expect([r.notas.length, r.adicionadas, r.atualizadas]).toEqual([3, 2, 0]);
+    }
+  });
   it('NCM, CST e CEST que o relatório passou a trazer entram nas notas já guardadas (como a conta)', () => {
     const velha = nota('1102', '6', 100, '77');
     const r = mesclarNotas([velha], [{ ...velha, ncm: '21069090', cst: '102', cest: '0300700' }], 'novas');

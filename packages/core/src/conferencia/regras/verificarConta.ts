@@ -4,7 +4,7 @@
 // (~L3980-4108); vcNumerosDoHistorico/vcPartesHistorico/ehLinhaIcms (~L3754-3792),
 // vcLinhasDuplicadas/vcLinhasFaltando/vcLinhaRazao (~L3785-3806), vcComposicao (~L4110),
 // vcNotasServ (~L3735), vcBtCsv (~L4225). O relatório nunca é salvo: só memória.
-import { brl, compararNumerico, dataOrdem, nomeNorm } from '../../formatos';
+import { brl, compararNumerico, dataOrdem, docLimpo, nomeNorm } from '../../formatos';
 import { SV } from '../tabelas/servicos';
 import type { Conta, Empresa, FiltroMovimento, NotaComTipo, NotaServico, TipoServico } from '../tipos';
 import { agruparTotaisPorNatureza, chaveNaturezaNota, chaveNota, emCentavos } from './cfop';
@@ -63,6 +63,11 @@ function numerosDoHistoricoSemLembrar(txt: string, serv: boolean): string[] {
   // o código do histórico padrão (a coluna Histórico do relatório, "00014" antes do texto) não é nota (Vitor, 22/10/2026:
   // na 75001 da 289, todo "… 00014 Pelos Serviços Prestados conf. Nota Fiscal nº 186/186 -CNPJ -NOME" virava a NF 14, e
   // 60 lançamentos de clientes diferentes apareciam em "Duplicadas na conta", sem nada duplicado no razão)
+  // o nome da contrapartida vem antes desse código, e o código do cliente no nome não é nota (Vitor, 07/12/2026: na 237, o "135 JOAO
+  // MOURA ROCHA 00194 Pelas vendas … nº 2343-CPF-…" virava a NF 135, "Duplicadas na conta" sem nada duplicado). Só sai quando o resto
+  // do histórico traz a nota com o documento
+  const semContra = /^.*?\s0\d{4}\s+(?=\p{L})(.+)$/su.exec(txt);
+  if (semContra && NOTA_DOC_NOME.test(semContra[1])) txt = semContra[1];
   txt = txt.replace(/(^|\s)0\d{4}(?=\s+\p{L})/gu, '$1');
   // o documento do consumidor final vem com 16 zeros ("nº 56-0000000000000000-CONSUMIDOR FINAL"; Vitor, 04/12/2026: as notas de 1 e 2
   // dígitos da 237 apareciam "Faltando na conta" estando lá)
@@ -365,11 +370,19 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
   // nota com mais de um CFOP (ex.: NF 21112 = CFOP 1411 + CFOP 1201): a linha com o valor do item
   // do outro CFOP não é duplicada — pertence a outra conta; vai pra "A mais" com a dica
   const deOutroCfop: LinhaRazao[] = [];
+  // os itens da mesma nota (número, data, documento e operação) com o CFOP de outra conta
+  let itensDeOutroCfop: (numero: string) => NotaComTipo[] = () => [];
+  const dicaDoCfop = (f: NotaComTipo) => { const cs = contasDaNatureza(e, chaveNaturezaNota(f, f.tipo)); return 'é do CFOP ' + f.cfop + (cs.length ? ' (conta ' + cs.join(', ') + ')' : ' (sem conta vinculada)'); };
   if (!x.servTipo) {
     const chAlvo: Record<string, 1> = {};
     for (const n of alvo) chAlvo[chaveNota(n as NotaComTipo)] = 1;
     const porNum: Record<string, NotaComTipo[]> = {};
     for (const n of todas) { const k = String(n.numero || '').replace(/^0+/, '') || n.numero; if (k) (porNum[k] = porNum[k] || []).push(n); }
+    itensDeOutroCfop = numero => {
+      const ns = porNum[numero] || [];
+      const doAlvo = ns.filter(n => chAlvo[chaveNota(n)]);
+      return ns.filter(n => !chAlvo[chaveNota(n)] && doAlvo.some(a => a.tipo === n.tipo && a.data === n.data && docLimpo(a.doc) === docLimpo(n.doc)));
+    };
     linhasConf = linhasConf.filter(l => {
       for (const t of numerosDoHistorico(l.txt, false)) {
         const ns = porNum[semZeros(t)] || [];
@@ -377,8 +390,7 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
         if (!doAlvo.length || doAlvo.some(n => Math.abs(n.valor - l.valor) < IGUAL)) continue;
         const f = ns.find(n => !chAlvo[chaveNota(n)] && Math.abs(n.valor - l.valor) < IGUAL);
         if (f) {
-          const cs = contasDaNatureza(e, chaveNaturezaNota(f, f.tipo));
-          l.dica = 'é do CFOP ' + f.cfop + (cs.length ? ' (conta ' + cs.join(', ') + ')' : ' (sem conta vinculada)');
+          l.dica = dicaDoCfop(f);
           deOutroCfop.push(l);
           return false;
         }
@@ -396,22 +408,36 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
   // nota de valor zero não tem o que lançar: não entra em "Faltando na conta"
   const faltandoPeloNumero = alvo.filter(n => !!n.numero && Math.abs(n.valor) >= IGUAL && !vistos[n.numero.replace(/^0+/, '') || n.numero]);
 
-  const itensPorNumero: Record<string, number[]> = {};
+  const itensPorNumero: Record<string, NotaAlvo[]> = {};
   const linhasPorNumero: Record<string, LinhaRazao[]> = {};
-  for (const n of alvo) { if (!n.numero) continue; const k = n.numero.replace(/^0+/, '') || n.numero; (itensPorNumero[k] = itensPorNumero[k] || []).push(n.valor); }
+  for (const n of alvo) { if (!n.numero) continue; const k = n.numero.replace(/^0+/, '') || n.numero; (itensPorNumero[k] = itensPorNumero[k] || []).push(n); }
   linhasConf.forEach((l, i) => { for (const t of numerosPorLinha[i]) { const k = semZeros(t); const a = (linhasPorNumero[k] = linhasPorNumero[k] || []); if (a.indexOf(l) < 0) a.push(l); } });
+  // a nota com mais de um CFOP: o lançamento de cada CFOP tem a soma dos itens dele
+  const somaPorCfop = (its: readonly NotaAlvo[]) => { const m = new Map<string, number>(); for (const n of its) m.set(n.cfop || '', (m.get(n.cfop || '') || 0) + n.valor); return m; };
+  const repetidaDeOutroCfop: LinhaRazao[] = [];
   // duplicada é decidida pelo VALOR: só quando o lançado com o número da nota passa do valor dela
   const duplicada: Duplicada[] = Object.keys(linhasPorNumero).filter(k => numerosAlvo[k] && linhasPorNumero[k].length > 1).map(k => {
     const ls = linhasPorNumero[k];
     const its = itensPorNumero[k] || [];
-    const esperado = its.reduce((s, v) => s + v, 0);
+    const esperado = its.reduce((s, n) => s + n.valor, 0);
     const lancado = ls.reduce((s, l) => s + l.valor, 0);
-    const extra = lancado - esperado;
+    let extra = lancado - esperado;
     if (extra < IGUAL) return null; // bate com a nota (inteira ou item a item)
-    const resto = ls.slice().sort((a, b) => a.valor - b.valor);
-    const inteira = resto.findIndex(l => Math.abs(l.valor - esperado) < IGUAL);
-    if (inteira >= 0) resto.splice(inteira, 1);
-    else for (const v of its) { const i = resto.findIndex(l => Math.abs(l.valor - v) < IGUAL); if (i >= 0) resto.splice(i, 1); }
+    let resto = ls.slice().sort((a, b) => a.valor - b.valor);
+    const tirar = (v: number) => { const i = resto.findIndex(l => Math.abs(l.valor - v) < IGUAL); if (i >= 0) resto.splice(i, 1); return i >= 0; };
+    if (!tirar(esperado)) for (const [cfop, soma] of somaPorCfop(its)) if (!tirar(soma)) for (const n of its) if ((n.cfop || '') === cfop) tirar(n.valor);
+    // o que sobrou com o valor da mesma nota em outro CFOP não é a nota lançada de novo (Vitor, 07/12/2026: "fala que tá duplicado, mas
+    // às vezes é uma nota com CFOP diferente"): vai para "A mais" com a dica, como a linha de outro CFOP lá em cima
+    const outros = itensDeOutroCfop(k);
+    for (const [cfop, soma] of somaPorCfop(outros)) {
+      const l = resto.find(r => Math.abs(r.valor - soma) < IGUAL);
+      if (!l) continue;
+      l.dica = dicaDoCfop(outros.find(n => n.cfop === cfop)!);
+      repetidaDeOutroCfop.push(l);
+      resto = resto.filter(r => r !== l);
+      extra -= l.valor;
+    }
+    if (extra < IGUAL) return null;
     return { numero: k, vezes: ls.length, valor: extra, linhas: resto };
   }).filter((d): d is Duplicada => d !== null);
 
@@ -461,7 +487,9 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
     peloValor.push({ nota: n, linha: melhor });
   }
   const faltando = faltandoPeloNumero.filter(n => !casadas.has(n));
-  const sobra = semNumero.filter(l => !usadas.has(l)).concat(deOutroCfop);
+  // no caixa, as outras linhas que citam o número (o Pix com o CPF "014…" e a nota 14) não são a nota lançada de novo
+  const semDuplicadas = !x.servTipo && contaDeCaixa(x.contas);
+  const sobra = semNumero.filter(l => !usadas.has(l)).concat(deOutroCfop, semDuplicadas ? [] : repetidaDeOutroCfop);
   // a operação de cada linha (a coluna Operação) e a da conta: a linha que só é nota de outra operação sai do "A mais"
   const porNumero = notasPorNumero(e);
   const operacoesDaConta: Operacao[] = [];
@@ -478,8 +506,6 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
   const deOutraOperacao = (l: LinhaRazao) => { const ops = opsDe.get(l) || []; return ops.length > 0 && operacoesDaConta.length > 0 && ops.every(o => operacoesDaConta.indexOf(o) < 0); };
   // só as notas: o que sobrou na conta é de outro assunto (recebimentos, Pix, baixas do adiantamento), não pendência
   const soNotas = !x.servTipo && conferirSoAsNotas(uniaoCfops(gs), x.contas);
-  // no caixa, as outras linhas que citam o número (o Pix com o CPF "014…" e a nota 14) não são a nota lançada de novo
-  const semDuplicadas = !x.servTipo && contaDeCaixa(x.contas);
   // o honorário lançado sem nota (Vitor, 09/11/2026: a provisão do mês, "… a pagar 01/2026", está certa no razão e não tem
   // nota nos tomados): não é "A mais". A linha que cita um número de nota continua sendo conferida
   const contasDoHonorario = x.servTipo === 'tomados' ? contasDaNatureza(e, chaveContaCat('tomados', 'honorario')) : [];

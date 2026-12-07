@@ -121,6 +121,30 @@ describe('conferirConta', () => {
     expect(r.duplicada[0].valor).toBeCloseTo(120, 5);
     expect(r.duplicada[0].linhas.map(l => l.valor)).toEqual([120]);
   });
+  it('o código do cliente no nome da contrapartida não é nota (237, "135 JOAO MOURA ROCHA", 07/12/2026)', () => {
+    const t = '100 CLIENTE DA SILVA 00194 Pelas vendas de mercadorias a prazo conforme Nota Fiscal Eletronica nº 101-12345678901-100 CLIENTE DA SILVA';
+    expect(numerosDoHistorico(t, false)).toEqual(['101']);
+    const r = conferir([linha('100', 500), { txt: t, data: '05/07/2026', valor: 300, sinal: 1, contra: '' }, linha('200', 400)]);
+    expect(r.duplicada).toEqual([]);
+    expect(semPendencias(r)).toBe(true);
+  });
+  it('a mesma nota com dois CFOPs de mesmo valor, um de outra conta: não é duplicada, vai pra "a mais" com a dica (07/12/2026)', () => {
+    const base = empresa();
+    const n = (cfop: string, valor: number, numero: string, extra = {}) => nota(cfop, '6', valor, numero, extra);
+    const dois = (outra: ReturnType<typeof nota>) => {
+      const notas = [n('1102', 80, '900'), outra];
+      const e = { ...base, entradas: notas, saidas: [] };
+      const g = chaveNaturezaNota(notas[0], 'Entrada');
+      return conferirConta({ empresa: e, contas: [conta('65001', 'Compras')], razaoPorConta: { 65001: [linha('900', 80), linha('900', 80)] }, cfopGrupo: g, servTipo: null });
+    };
+    const r = dois(n('1556', 80, '900'));
+    expect(r.duplicada).toEqual([]);
+    expect(r.aMais.map(l => [l.valor, /CFOP 1556/.test(l.dica || '')])).toEqual([[80, true]]);
+    // a nota de mesmo número em outro dia é outra nota: aí é duplicada mesmo
+    const d = dois(n('1556', 80, '900', { data: '20/07/2026' }));
+    expect(d.duplicada.map(x => [x.numero, x.valor])).toEqual([['900', 80]]);
+    expect(d.aMais).toEqual([]);
+  });
   it('linha com o valor do item de outro CFOP da mesma NF: vai pra "a mais" com a dica', () => {
     const r = conferir([linha('100', 500), linha('101', 300), linha('200', 400), linha('200', 50)]);
     expect(r.duplicada).toEqual([]);
