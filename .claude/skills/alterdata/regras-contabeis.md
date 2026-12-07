@@ -117,4 +117,6 @@ Lida em 07/12/2026 no razão da Lucros a distribuir da 287 (22001), de 01 a 09/2
 - **Banco:** a transferência "LUCROS" do extrato fica em D Caixa / C Banco; não se mexe nela. O Caixa é que paga o sócio.
 - **Data:** em geral as duas no mesmo dia. Em 09/2026 a distribuição foi em 01 e 02/09 e o pagamento, somado, em 30/09.
 - **Conferência:** a Lucros a distribuir tem de zerar.
+- **Como lançar:** até 3 lançamentos, na mão (`inserir`, quase 1 min cada); de 4 em diante, planilha importada no lote MOVIMENTO [ano].
+- **Mês que ainda não está no REINF:** perguntar ao Vitor. Em 07/12/2026 ele mandou lançar outubro da 287 pelo extrato (01/10, 45.000,00 por sócio, lote 00381); conferir com a referência 01/2027 quando sair.
 - **Outras empresas:** as contas pelo nome no plano de cada uma. 175: 26501 e 21210. 237: 25902 e 21405 (Dividendos Propostos a Pagar). Nelas só o balancete foi visto; a conta que paga não foi conferida.
