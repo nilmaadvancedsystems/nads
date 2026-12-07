@@ -5,6 +5,7 @@
 // duplicatas saem do contábil; as duplicatas estimadas ficam em LARANJA.
 import type { Cell, Worksheet } from 'exceljs';
 import { calcularFormulas } from './calcular';
+import type { IrpjDaDefis } from './das';
 import { COLUNAS_DA_DRE, type ApuracaoDaDefis } from './apurar';
 import { COLUNAS_DE_DUPLICATA, LINHAS_DAS_ENTRADAS, LINHAS_DAS_SAIDAS, type ApuracaoDoFiscal, type Entrada, type Saida } from './fiscal';
 
@@ -23,7 +24,7 @@ const linhas = (de: number, ate: number) => Array.from({ length: ate - de + 1 },
  * `fiscal`: a apuração das notas, quando houver; sem ela vale o que o contábil sabe. `manterSocios`: o modelo é desta
  * mesma empresa, então os nomes, os percentuais e o CNPJ dele ficam; sem dizer, vale o nome escrito na aba DEFIS.
  */
-export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array, apuracao: ApuracaoDaDefis, dados: { empresa: string; cnpj?: string; fiscal?: ApuracaoDoFiscal; manterSocios?: boolean; dezembroAnterior?: { comercio: number; servico: number } }): Promise<Uint8Array<ArrayBuffer>> {
+export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array, apuracao: ApuracaoDaDefis, dados: { empresa: string; cnpj?: string; fiscal?: ApuracaoDoFiscal; manterSocios?: boolean; dezembroAnterior?: { comercio: number; servico: number }; estoque?: { inicial: number | null; final: number | null }; irpj?: IrpjDaDefis; socios?: readonly (readonly [string, number])[] }): Promise<Uint8Array<ArrayBuffer>> {
   const modulo = await import('exceljs');
   const ExcelJS = modulo.default ?? modulo;
   const wb = new ExcelJS.Workbook();
@@ -71,12 +72,16 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
     if (apuracao.mesesSemDados.includes(ano + '-' + String(i + 1).padStart(2, '0'))) return;
     for (const c of COLUNAS_DA_DRE) if (c.doRazao || m[c.id]) por(dre, c.letra + (3 + i), m[c.id]);
   });
+  // o que não é certo fica em laranja (o estilo é copiado: as células do modelo dividem o mesmo objeto)
+  const emLaranja = (endereco: string, aba: Worksheet | undefined = dre) => { if (!aba) return; const c = aba.getCell(endereco); c.style = { ...c.style, font: { ...c.style.font, color: { argb: 'FFE26B0A' } } }; };
+  for (const p of apuracao.previstos) { const [id, i] = p.split(':'); emLaranja(COLUNAS_DA_DRE.find(c => c.id === id)!.letra + (3 + Number(i))); }
   por(dre, 'C17', apuracao.caixaInicial);
   por(dre, 'C18', apuracao.capitalRecebido);
   por(dre, 'C19', apuracao.bancoInicial);
   por(dre, 'C20', apuracao.emprestimosRecebidos);
-  por(defis, 'C21', apuracao.estoqueInicial);
-  por(defis, 'F21', apuracao.estoqueFinal);
+  // o inventário do Fiscal, quando há, vale no lugar do saldo do contábil
+  por(defis, 'C21', dados.estoque?.inicial ?? apuracao.estoqueInicial);
+  por(defis, 'F21', dados.estoque?.final ?? apuracao.estoqueFinal);
   const { fiscal } = dados;
   // o serviço tomado costuma não estar no livro do Fiscal: aí vale o do contábil
   const quadro = fiscal ? { ...fiscal, entradas: { ...fiscal.entradas, servico: fiscal.entradas.servico || apuracao.contabil.entradas.servico } } : apuracao.contabil;
@@ -92,10 +97,8 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
     apuracao.contabil.duplicatas.forEach((m, i) => {
       for (const id of COLUNAS_DE_DUPLICATA) {
         if (!m[id]) continue;
-        const celula = dre.getCell(letraDe(id) + (3 + i));
         por(dre, letraDe(id) + (3 + i), juntos(m[id], parcelado(id, i)));
-        // o estilo é copiado: as células do modelo dividem o mesmo objeto
-        celula.style = { ...celula.style, font: { ...celula.style.font, color: { argb: 'FFE26B0A' } } };
+        emLaranja(letraDe(id) + (3 + i));
       }
     });
   }
@@ -106,6 +109,23 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
     if (!fiscal && apuracao.mesesSemDados.includes(ano + '-' + String(i + 1).padStart(2, '0'))) continue;
     por(lucro, 'F' + (17 + i), faturamento.comercio[i]);
     por(lucro, 'R' + (17 + i), faturamento.servico[i]);
+  }
+
+  // o IRPJ que vai no DAS: no lucro, por quadro; na DRE, a soma
+  dados.irpj?.meses.forEach((m, i) => {
+    if (!m) return;
+    por(lucro, 'H' + (16 + i), m.comercio);
+    por(lucro, 'T' + (16 + i), m.servico);
+    por(dre, 'P' + (3 + i), juntos(m.comercio, m.servico));
+    if (m.estimado) { emLaranja('P' + (3 + i)); emLaranja('H' + (16 + i), lucro); emLaranja('T' + (16 + i), lucro); }
+  });
+  // a planilha tem lugar para seis sócios; com mais que isso, ficam para preencher à mão
+  if (dados.socios && dados.socios.length <= 6) {
+    dados.socios.forEach(([nome, parte], k) => {
+      por(lucro, ['B36', 'F36', 'J36', 'N36', 'R36', 'V36'][k], nome);
+      por(lucro, ['B39', 'N39', 'B46', 'N46', 'B53', 'N53'][k], nome);
+      por(lucro, ['D36', 'H36', 'L36', 'P36', 'T36', 'X36'][k], Math.round(parte * 1e4) / 1e6);
+    });
   }
 
   // sem aba de conferência (07/12/2026: "nao quero que esse conferir exista"); a de um arquivo antigo sai

@@ -1771,6 +1771,18 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
+    // ---------- a DEFIS (07/12/2026) ----------
+    // Os totais que o robô da noite tira do backup do Alterdata, um documento por empresa e ano ({codigo}_{ano}), só com
+    // somas: sem nome, CPF ou número de nota. Quem grava é só o robô, pelo Admin SDK
+    match /defisFiscal/{id} {
+      allow read: if ehAdmin() || doSetor('contabil') || doSetor('fiscal');
+      allow write: if false;
+    }
+    // a soma da folha e das guias da empresa (o dono, 07/12/2026: leem o Fiscal, o DP e o admin)
+    match /defisDp/{id} {
+      allow read: if ehAdmin() || doSetor('fiscal') || doSetor('dp');
+      allow write: if false;
+    }
     // o Balancete e o Razão do Alterdata tirados do backup (02/12/2026): um documento por empresa e mês, com as listas
     // em partes. Leem o admin, o Contábil e, desde 07/12/2026, o Fiscal (o módulo DEFIS); quem grava é só o robô, pelo Admin SDK
     match /balancetesAlterdata/{id} {

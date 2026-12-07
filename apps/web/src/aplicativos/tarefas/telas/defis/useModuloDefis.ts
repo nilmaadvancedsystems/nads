@@ -10,8 +10,10 @@ import { useAlterdata, useRepo } from '../../dados/repo';
 import { useModuloAlterdata } from '../contabil/alterdata/useModuloAlterdata';
 
 /** o que a pessoa precisa saber antes de usar os números, numa linha só */
-export function notaDaDefis(comProblema: readonly string[]): string {
-  return 'Pelo contábil do Alterdata: duplicatas em laranja são estimativa; IRPJ do DAS, sócios e estoque final, preencha no Excel.'
+export function notaDaDefis(comProblema: readonly string[], comFiscal: boolean, empregados: { inicio: number; fim: number } | null = null): string {
+  return (empregados ? 'Empregados: ' + empregados.inicio + ' no começo do ano, ' + empregados.fim + ' no fim. ' : '')
+    + (comFiscal ? 'Compras, vendas e duplicatas pelo Fiscal; o resto pelo contábil do Alterdata.' : 'Pelo contábil do Alterdata.')
+    + ' Em laranja, o que não tem pagamento lançado (valor apurado ou estimado). O que ficar em branco (IRPJ do DAS, sócios, estoque final), preencha no Excel.'
     + (comProblema.length ? ' Atenção: o Alterdata tem diferença em ' + comProblema.map(c => c.slice(5) + '/' + c.slice(0, 4)).join(', ') + '.' : '');
 }
 
@@ -31,18 +33,22 @@ export function useModuloDefis() {
   const [aberta, setAberta] = useState<Aberta | null>(null);
 
   const lidos = base.codigo == null ? [] : MESES.map(m => alterdata.balancete(base.codigo!, ano + '-' + m));
-  const carregando = lidos.some(l => !l.carregado);
+  const totais = base.codigo == null ? null : alterdata.totaisDoFiscal(base.codigo, ano);
+  const dp = base.codigo == null ? null : alterdata.totaisDoDp(base.codigo, ano);
+  const carregando = lidos.some(l => !l.carregado) || (!!totais && !totais.carregado) || (!!dp && !dp.carregado);
   const dados = lidos.flatMap(l => (l.dados ? [l.dados] : []));
   const nome = base.codigo == null ? '' : repo.listarEmpresas().find(e => Number(e.codigo) === base.codigo)?.nome ?? '';
   // a planilha é montada de novo quando muda a empresa, o ano ou o que o robô gravou
-  const chave = !carregando && dados.length && nome ? [base.codigo, ano, nome, ...dados.map(d => d.competencia + d.geradoEm)].join('|') : '';
+  const chave = !carregando && (dados.length || totais?.dados || dp?.dados) && nome ? [base.codigo, ano, nome, totais?.versao, dp?.versao, ...dados.map(d => d.competencia + d.geradoEm)].join('|') : '';
 
   useEffect(() => {
     if (!chave) return;
     let valendo = true;
     (async () => {
-      const apuracao = defis.apurarDefis(ano, dados);
-      const bytes = await defis.preencherPlanilhaDaDefis(await defis.modeloDaDefis(ano), apuracao, { empresa: nome, manterSocios: false });
+      const contabil = defis.apurarDefis(ano, dados);
+      const comFolha = dp?.dados ? defis.comODp(contabil, dp.dados) : contabil;
+      const apuracao = totais?.dados?.das ? defis.comODas(comFolha, totais.dados.das) : comFolha;
+      const bytes = await defis.preencherPlanilhaDaDefis(await defis.modeloDaDefis(ano), apuracao, { empresa: nome, manterSocios: false, ...(totais?.dados ? defis.fiscalDosTotais(ano, totais.dados) : {}) });
       const { abas } = await entregas.lerPlanilhaNoNavegador('defis.xlsx', bytes);
       if (valendo) setAberta({ chave, bytes, abas, erro: '' });
     })().catch(e => { if (valendo) setAberta({ chave, bytes: null, abas: [], erro: e instanceof Error ? e.message : String(e) }); });
@@ -63,7 +69,7 @@ export function useModuloDefis() {
     abas: pronta?.abas ?? [],
     aba: pronta?.abas.find(a => a.nome === aba) ?? pronta?.abas[0] ?? null,
     setAba,
-    nota: notaDaDefis(dados.filter(d => d.alertaDados).map(d => d.competencia)),
+    nota: notaDaDefis(dados.filter(d => d.alertaDados).map(d => d.competencia), !!totais?.dados, dp?.dados?.empregados),
     cheia,
     alternarCheia: () => setCheia(x => !x),
     sairDaCheia: () => setCheia(false),

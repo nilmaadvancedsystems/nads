@@ -48,6 +48,9 @@ const SAIDAS = POR_FINAL<Saida>({
   transferencia: [151, 152, 153, 155, 156, 408, 409, 552, 557, 658, 659],
 });
 
+/** o frete cobrado (CT-e): serviço no quadro, e 8% no lucro presumido, como o comércio (07/12/2026: "Sim, 8%") */
+const TRANSPORTE = new Set([351, 352, 353, 354, 355, 356, 357, 359, 360, 932]);
+
 export function tipoDoCfop(cfop: number | string): { sentido: 'entrada'; tipo: Entrada | null } | { sentido: 'saida'; tipo: Saida | null } {
   const n = String(cfop).replace(/\D/g, '');
   const final = Number(n.slice(1));
@@ -98,7 +101,7 @@ export function apurarFiscal(ano: number, notas: readonly NotaDoFiscal[]): Apura
       const m = Number(nota.data.slice(5, 7)) - 1;
       if (c.sentido === 'saida' && c.tipo === 'venda') comercio[m] += valor;
       if (c.sentido === 'entrada' && c.tipo === 'devolucaoVenda') comercio[m] -= valor;
-      if (c.sentido === 'saida' && c.tipo === 'servico') servico[m] += valor;
+      if (c.sentido === 'saida' && c.tipo === 'servico') (TRANSPORTE.has(Number(String(item.cfop).replace(/\D/g, '').slice(1))) ? comercio : servico)[m] += valor;
     }
     if (!compras.size) continue;
     if (!nota.duplicatas.length) {

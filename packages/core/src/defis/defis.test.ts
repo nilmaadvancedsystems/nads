@@ -169,6 +169,28 @@ describe('as regras acertadas nas outras empresas', () => {
   it('a conta a pagar sem a despesa na coluna vale pelo pagamento', () => {
     expect(apurar(lanc(dia, lado(77, '2.1.7.01.005', 'Aluguel a Pagar'), banco, 700)).meses[0].aluguel).toBe(700);
   });
+  it('o imposto apurado sem pagamento conta no mês seguinte, em laranja; o pago não conta duas vezes', async () => {
+    const despesa = lado(82, '4.1.3.01.009', '(-) Simples Nacional');
+    const m = (n: string, ...l: LancamentoDaDefis[]) => mes('2026-' + n, l);
+    const a = apurarDefis(2026, [
+      m('01', lanc('2026-01-31', despesa, das, 100)),
+      m('02', lanc('2026-02-20', das, banco, 102), lanc('2026-02-28', despesa, das, 200)),
+      m('03', lanc('2026-03-31', despesa, das, 300)),
+    ]);
+    // fevereiro foi pago; março e abril são o apurado de fevereiro e de março, até o que ficou em aberto (498)
+    expect(a.meses.slice(0, 5).map(x => x.das)).toEqual([0, 102, 198, 300, 0]);
+    expect(a.previstos).toEqual(['das:3', 'das:2']);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await preencherPlanilhaDaDefis(await modelo(), a, { empresa: 'X' })).buffer);
+    expect(wb.getWorksheet('DRE')!.getCell('Q5').font.color?.argb).toBe('FFE26B0A');
+    expect(wb.getWorksheet('DRE')!.getCell('Q4').font?.color?.argb).not.toBe('FFE26B0A');
+  });
+  it('o transporte de carga é serviço no quadro e 8% no lucro; o de passageiros fica nos 32%', () => {
+    const a = apurar(lanc(dia, caixa, lado(80, '5.1.1.01.003', 'Prestação de Serviços de Transporte'), 400), lanc(dia, caixa, lado(81, '5.1.1.01.004', 'Prestação de Serviço de Transporte de Passageiros'), 70));
+    expect(a.contabil.saidas.servico).toBe(470);
+    expect(a.contabil.faturamento.comercio[0]).toBe(400);
+    expect(a.contabil.faturamento.servico[0]).toBe(70);
+  });
   it('a venda fora da receita bruta é achada pelo nome; a do imobilizado, não', () => {
     const a = apurar(lanc(dia, caixa, lado(78, '5.1.1.01.001', 'Vendas de Mercadorias'), 1000), lanc(dia, caixa, lado(79, '5.1.1.01.002', 'Vendas de Bens do Ativo Imobilizado'), 99));
     expect(a.contabil.saidas.venda).toBe(1000);
