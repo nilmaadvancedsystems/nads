@@ -46,7 +46,8 @@ const { getDb, credencialUsada } = require('./firestore-client');
 const db = getDb('entregas-2e5e2');
 log('banco: credencial ' + credencialUsada());
 require('./consumo').instalar(db, { log, tarefa: 'alterdata' });
-try { require('./alterdata').iniciarAlterdata(db, log); log('ligado neste PC como "' + process.env.ALTERDATA_ONDE + '"'); }
+let controle = null;
+try { controle = require('./alterdata').iniciarAlterdata(db, log); log('ligado neste PC como "' + process.env.ALTERDATA_ONDE + '"'); }
 catch (err) { log('Alterdata não ligou:', err.message); }
 
 // ---------- o que foi ensinado (17/11/2026, Vitor: "consegue entrar no diretorio do meu pc C:\\nads\\robo\\ensino e puxar
@@ -144,6 +145,11 @@ function abrirGravadorUmaVez() {
 }
 setTimeout(abrirGravadorUmaVez, 12 * 1000).unref();
 setTimeout(() => { void subirEnsino(); }, 5 * 1000).unref();
+
+// ---------- a barra suspensa (07/12/2026): o tempo, a fila, Pausar e Parar, em cima da barra de tarefas ----------
+if (controle && process.platform === 'win32') setTimeout(() => {
+  try { require('./painel-do-robo').ligarPainel({ python: pythonDoGravador(), controle, log }); } catch (err) { log('a barra do robô não abriu:', err.message); }
+}, 2000).unref();
 
 // ---------- o código novo do GitHub ----------
 const RAIZ = path.dirname(__dirname);

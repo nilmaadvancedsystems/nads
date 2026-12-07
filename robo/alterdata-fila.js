@@ -320,6 +320,9 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     setImmediate(proximo);
   }
 
+  // a barra suspensa do PC (07/12/2026): para na hora o roteiro que está rodando; null = nada, ou um que não pode parar no meio
+  let pararAgora = null;
+
   /** Roda um relatório com prazo: estourou, o sinal para o roteiro e volta o erro. */
   async function comPrazo(relatorio, args, passo, clique, idDoPedido) {
     const ctl = new AbortController();
@@ -331,13 +334,14 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // roteiro na hora (o sinal mata o Python); quem chamou limpa a tela
     const cancelou = new Promise(resolve => {
       if (!idDoPedido) return;
+      pararAgora = () => { ctl.abort(); resolve({ ok: false, cancelado: true, erro: 'cancelado' }); };
       vigia = setInterval(() => {
         void banco.ler(idDoPedido).then(p => { if (p && p.status === 'cancelado') { ctl.abort(); resolve({ ok: false, cancelado: true, erro: 'cancelado' }); } }).catch(() => {});
       }, cancelarVerificarMs);
     });
     try {
       return await Promise.race([rodar(relatorio, args, passo, ctl.signal, clique).catch(e => ({ ok: false, erro: e.message })), prazo, cancelou]);
-    } finally { clearTimeout(relogio); clearInterval(vigia); }
+    } finally { clearTimeout(relogio); clearInterval(vigia); pararAgora = null; }
   }
 
   async function atender(id) {
@@ -1254,6 +1258,16 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     /** o pedido que está com o robô agora (null = nenhum) */
     atual: () => atual,
     pausada: () => emPausa(),
+    /** dá para parar no meio o que está rodando? (a importação não: pode já ter gravado) */
+    podeParar: () => !!pararAgora,
+    /** para agora o que está rodando, como o Cancelar do nads, sem esperar a próxima leitura do banco */
+    async pararAtual() {
+      const id = atual, parar = pararAgora;
+      if (!id || !parar) return false;
+      await banco.atualizar(id, { status: 'cancelado', erro: 'parado no PC', fimEm: agora() }).catch(() => {});
+      if (pararAgora === parar) parar();
+      return true;
+    },
     /** se um pedido está com o robô agora (o diagnóstico da tela espera) */
     ocupado: () => ocupado,
     /** resolve quando a fila esvazia e nada está rodando (o teste usa) */

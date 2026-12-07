@@ -2064,7 +2064,8 @@ def exportar(h):
     pasta = os.path.dirname(DESTINO)
     antes = set(glob.glob(os.path.join(pasta, '*')))
     sv = None
-    limite = time.time() + 120
+    sem_menu = 0
+    limite = time.time() + 240
     while time.time() < limite and not sv:
         checar_aviso('antes do Exportar')
         imp = BOTOES.get('imprimir') or next((e for e in itens(h) if norm(nome(e)) == 'imprimir' and tipo(e) in ('Button', 'MenuItem', 'SplitButton')), None)
@@ -2084,7 +2085,19 @@ def exportar(h):
             if not item:
                 time.sleep(.3)
         if not item:
-            falhar('o Imprimir não mostrou o "Exportar para excel"')
+            # 07/12/2026 (o Caixa da 237 e o banco da 175, contas grandes): um aviso do Contábil estava na frente do menu. Espera ele
+            # ficar livre, responde o aviso e clica de novo, até 3 vezes
+            sem_menu += 1
+            if sem_menu >= 3:
+                falhar('o Imprimir não mostrou o "Exportar para excel"')
+            diag('o Imprimir não mostrou o menu (' + str(sem_menu) + 'ª vez): tento de novo')
+            # o texto do TMessageForm nem sempre se lê: aqui não se conclui "sem movimento" (a conta já estava na tela), só se responde
+            for m in mensagens():
+                diag('na frente do menu do Imprimir: ' + texto_da_mensagem(m))
+                responder_nao(m)
+                time.sleep(.5)
+            esperar_contabil_livre('carregar os lançamentos', 60)
+            continue
         clicar(item, nome(item))
         sv = esperar(salvar_como, 15, .2)
         if not sv:
