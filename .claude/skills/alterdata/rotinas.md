@@ -52,7 +52,8 @@ O Vitor chama de **"importar"** (o Contábil recebe as notas); no Fiscal, o bot�
 - **Antes do botão final**, o robô lê de volta a empresa, as datas, as caixinhas e o Liberar em Não. O que não consegue ler, não supõe: para sem fazer nada.
 - **O nome do lote (Vitor, 07/12/2026):** `ENTRADAS 10/2026`, o tipo e o mês/ano. Ele confirmou o das entradas; para os outros, seguir o mesmo jeito (`SAIDAS 10/2026`, `PRESTADOS 10/2026`, `TOMADOS 10/2026`) e dizer o nome a ele antes do primeiro.
 - ⚠️ **A ordem para reimportar (Vitor, 07/12/2026):** 1) apagar o lote antigo no Contábil, 2) desmarcar, 3) importar. Sem apagar, as notas podem dobrar. O robô ainda não apaga lote no Contábil: quem apaga é o Vitor, e só depois do "apaguei" dele vão os pedidos de desmarcar e importar (sempre dois pedidos).
-- **Situação (07/12/2026):** a simulação dos dois passou no PC do Vitor (287, Entradas de 10/2026, uns 35 s cada), até o botão final. ⚠️ O Exportar e o Desmarcar de verdade **ainda não foram apertados pelo robô**: no primeiro, conferir o resultado pela foto (`partes/foto`) e pelo `log`.
+- **Situação (07/12/2026):** os dois já rodaram de verdade na 287 (Entradas de 10/2026, menos de 1 min cada): "Movimento desmarcado com sucesso!" e o lote 00421 ENTRADAS 10/2026, aberto. Saídas, prestados e tomados ainda não rodaram.
+- **Conferir o lote no Contábil, sem gravar:** `razaoConta` com `soConsultar: true` e `lancamento: { acao: 'explorarLote', lote: 'ENTRADAS 10' }`. Volta como "erro" de propósito, com a foto da lista em `partes/foto`. Serve para ver se o lote antigo foi apagado e se o novo entrou uma vez só.
 
 ## DP
 
