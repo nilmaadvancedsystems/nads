@@ -190,7 +190,11 @@ class Painel:
             if t and u.GetWindowRect(ctypes.c_void_p(t), ret):
                 x0, y0, x1, y1 = ret
                 if x1 - x0 > larg * .8 and y0 > alt / 2 and alt - y0 >= self.px(24):
-                    return larg, y0 + self.px(2), alt - y0 - self.px(4), 0.005
+                    # o lugar de início é o espaço vazio antes do relógio: no canto esquerdo ela cobria o Iniciar e os ícones
+                    u.FindWindowExW.restype = ctypes.c_void_p
+                    rel = u.FindWindowExW(ctypes.c_void_p(t), None, 'TrayNotifyWnd', None)
+                    fim = ret[0] if rel and u.GetWindowRect(ctypes.c_void_p(rel), ret) and larg * .5 < ret[0] < larg else larg * .8
+                    return larg, y0 + self.px(2), alt - y0 - self.px(4), (fim - self.px(12) - self.barra.winfo_reqwidth()) / larg
             return larg, 0, self.px(28), 0.4
         return larg, alt - self.px(160), self.px(44), 0.005
 
