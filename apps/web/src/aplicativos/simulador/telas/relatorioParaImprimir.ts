@@ -2,7 +2,7 @@
 // Nilma, a regra escolhida, os horários da semana, o recado, o custo das horas extras e a mesma escala nas três fases.
 // Sai pela janela de impressão do navegador, que também salva em PDF.
 import { logoNilmaParaImprimir } from '@nads/ui';
-import { conferirSemana, custoDasExtras, DIAS_DA_SEMANA, FASES, horas, oQueMudar, reais, TIPOS_DO_DIA, type Fase } from '../dados/jornadaDeTrabalho';
+import { conferirSemana, custoDasExtras, DIAS_DA_SEMANA, FASES, horas, oQueMudar, reais, semHorario, TIPOS_DO_DIA, type Fase } from '../dados/jornadaDeTrabalho';
 import { lerSalario } from '../dados/compartilhar';
 import type { Funcionario } from './useSimuladorDeJornada';
 import { maisGrave } from './useSimuladorDeJornada';
@@ -17,7 +17,7 @@ function paginaDoFuncionario(f: Funcionario, fase: Fase): string {
   const linhas = DIAS_DA_SEMANA.map((nome, i) => {
     const d = s.dias[i];
     const tipo = f.tipos[i] !== 'normal' ? ' <span class="selo">' + esc(TIPOS_DO_DIA.find(t => t.valor === f.tipos[i])?.rotulo || '') + '</span>' : '';
-    const sem = f.tipos[i] === 'ferias' || f.tipos[i] === 'atestado';
+    const sem = semHorario(f.tipos[i]);
     const selo = maisGrave(d.avisos);
     return '<tr><td><b>' + nome + '</b>' + tipo + '</td>' + f.dias[i].map(h => '<td class="n">' + (sem ? '' : esc(h) || '—') + '</td>').join('') +
       '<td class="n"><b>' + (d.total ? horas(d.total) : '—') + '</b></td><td>' + (selo ? esc(selo.selo) : d.descanso ? 'Descanso' : sem ? '' : 'Ok') + '</td></tr>';

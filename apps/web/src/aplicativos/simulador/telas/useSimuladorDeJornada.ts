@@ -9,10 +9,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { codificar, decodificar, lerSalario, type EscalaCompartilhada } from '../dados/compartilhar';
 import {
-  conferirSemana, custoDasExtras, DIA_EM_BRANCO, EXEMPLOS, faseDaData, FASES, hojeIso, oQueMudar, SEMANA_NORMAL,
+  conferirSemana, custoDasExtras, DIA_EM_BRANCO, EXEMPLOS, faseDaData, FASES, hojeIso, oQueMudar, SEMANA_NORMAL, semHorario,
   type Aviso, type Fase, type Horarios, type TipoDoDia, type Tom,
 } from '../dados/jornadaDeTrabalho';
-import { conferirMes, montarDia } from '../dados/mes';
+import { conferirMes, montarDia, padraoDoMes } from '../dados/mes';
 
 const CHAVE = 'nads-simulador-jornada-v3';
 /** a chave de antes (uma escala só), lida uma vez para não perder o que a pessoa já tinha lançado */
@@ -59,7 +59,7 @@ function inicial(): Guardado {
         salario: typeof f.salario === 'string' ? f.salario : '',
         acordo: !!f.acordo,
         dias: limparDias(f.dias),
-        tipos: Array.from({ length: 7 }, (_, k): TipoDoDia => (Array.isArray(f.tipos) && ['ferias', 'feriado', 'atestado'].includes(f.tipos[k]) ? f.tipos[k] : 'normal')),
+        tipos: Array.from({ length: 7 }, (_, k): TipoDoDia => (Array.isArray(f.tipos) && ['folga', 'ferias', 'feriado', 'atestado'].includes(f.tipos[k]) ? f.tipos[k] : 'normal')),
         exemplo: typeof f.exemplo === 'string' ? f.exemplo : '',
         mudados: f.mudados && typeof f.mudados === 'object' ? f.mudados : {},
       }));
@@ -125,7 +125,7 @@ export function useSimuladorDeJornada() {
   }), [f.dias, f.tipos, f.acordo, salario]);
   // o mês: cada dia segue a semana padrão ou o mudado à mão
   const mudados = useMemo(() => f.mudados || {}, [f.mudados]);
-  const mes = useMemo(() => conferirMes(g.mes, f.dias, mudados, g.fase, f.acordo, salario), [g.mes, f.dias, mudados, g.fase, f.acordo, salario]);
+  const mes = useMemo(() => conferirMes(g.mes, padraoDoMes(f.dias, f.tipos), mudados, g.fase, f.acordo, salario), [g.mes, f.dias, f.tipos, mudados, g.fase, f.acordo, salario]);
   const mudadosNoMes = Object.keys(mudados).filter(d => d.startsWith(g.mes)).length;
   // todos os funcionários na fase escolhida
   const resumo = useMemo(() => g.funcionarios.map(x => {
@@ -135,9 +135,11 @@ export function useSimuladorDeJornada() {
 
   const mudarAtual = (m: (x: Funcionario) => Funcionario) => setG(s => ({ ...s, funcionarios: s.funcionarios.map(x => (x.id === s.atual ? m(x) : x)) }));
   /** muda um dia do mês (o primeiro toque copia o dia da semana padrão e já muda) */
-  const mudarDia = (data: string, m: (d: { h: Horarios; t: TipoDoDia }) => { h: Horarios; t: TipoDoDia }) => mudarAtual(x => {
-    const atual = montarDia(data, data.slice(0, 7), x.dias, x.mudados || {});
-    return { ...x, mudados: { ...(x.mudados || {}), [data]: m({ h: atual.h, t: atual.t }) } };
+  const mudarDia = (data: string, m: (d: { h: Horarios; t: TipoDoDia }, padrao: Horarios) => { h: Horarios; t: TipoDoDia }) => mudarAtual(x => {
+    const padrao = padraoDoMes(x.dias, x.tipos);
+    const atual = montarDia(data, data.slice(0, 7), padrao, x.mudados || {});
+    const dow = (new Date(data + 'T12:00:00').getDay() + 6) % 7;
+    return { ...x, mudados: { ...(x.mudados || {}), [data]: m({ h: atual.h, t: atual.t }, padrao[dow]) } };
   });
 
   return {
@@ -177,7 +179,10 @@ export function useSimuladorDeJornada() {
     diaAberto,
     abrirDia: setDiaAberto,
     mudarHorarioDoDia(data: string, campo: number, valor: string) { mudarDia(data, d => ({ ...d, h: d.h.map((x, k) => (k === campo ? valor : x)) as unknown as Horarios })); },
-    setTipoDoDia(data: string, t: TipoDoDia) { mudarDia(data, d => ({ h: t === 'ferias' || t === 'atestado' ? DIA_EM_BRANCO : d.h, t })); },
+    setTipoDoDia(data: string, t: TipoDoDia) {
+      // da folga (férias, atestado…) de volta ao dia normal, os horários da semana padrão voltam
+      mudarDia(data, (d, padrao) => ({ h: semHorario(t) ? DIA_EM_BRANCO : t === 'normal' && d.t !== 'normal' && d.h.every(x => !x) ? padrao : d.h, t }));
+    },
     /** o dia volta a seguir a semana padrão */
     voltarDia(data: string) { mudarAtual(x => { const m = { ...(x.mudados || {}) }; delete m[data]; return { ...x, mudados: m }; }); },
     /** todos os dias do mês aberto voltam à semana padrão */
@@ -193,7 +198,8 @@ export function useSimuladorDeJornada() {
     limpar() { mudarAtual(x => ({ ...x, exemplo: '', acordo: false, dias: semanaVazia(), tipos: SEMANA_NORMAL.slice() })); },
     carregarExemplo(id: string) {
       const e = EXEMPLOS.find(x => x.id === id);
-      if (e) mudarAtual(x => ({ ...x, dias: e.dias.slice(), acordo: e.acordo, exemplo: e.id }));
+      // as folgas vêm do exemplo: a marcada à mão sai (férias, feriado e atestado ficam)
+      if (e) mudarAtual(x => ({ ...x, tipos: x.tipos.map(t => (t === 'folga' ? 'normal' : t)), dias: e.dias.slice(), acordo: e.acordo, exemplo: e.id }));
     },
 
     // os funcionários

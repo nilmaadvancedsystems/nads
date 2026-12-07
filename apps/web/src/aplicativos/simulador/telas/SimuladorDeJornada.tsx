@@ -24,8 +24,8 @@ import { useEffect, useRef, useState } from 'react';
 // o tutorial da Área do Cliente (o desenho dele está no cliente.css)
 import { Tutorial } from '../../cliente/partes/Tutorial';
 import '../../cliente/cliente.css';
-import { PASSOS_DO_SIMULADOR } from '../dados/tutorial';
-import { arrumarHora, DIAS_DA_SEMANA, FASES, hojeIso, horas, reais, TIPOS_DO_DIA, type Fase, type TipoDoDia, type Tom } from '../dados/jornadaDeTrabalho';
+import { passosDoSimulador } from '../dados/tutorial';
+import { arrumarHora, DIAS_DA_SEMANA, FASES, hojeIso, horas, reais, semHorario, TIPOS_DO_DIA, type Fase, type TipoDoDia, type Tom } from '../dados/jornadaDeTrabalho';
 import { maisGrave, useSimuladorDeJornada } from './useSimuladorDeJornada';
 
 type Vm = ReturnType<typeof useSimuladorDeJornada>;
@@ -95,7 +95,7 @@ export function SimuladorDeJornada() {
       </div>
 
       {vm.diaAberto && <JanelaDoDia vm={vm} data={vm.diaAberto} />}
-      {vm.tutorialAberto && <Tutorial passos={PASSOS_DO_SIMULADOR} abaAtual={ETAPAS[etapa].id} irPara={id => vm.irParaEtapa(Math.max(0, ETAPAS.findIndex(e => e.id === id)))} onFechar={vm.fecharTutorial} />}
+      {vm.tutorialAberto && <Tutorial passos={passosDoSimulador(vm.modo)} abaAtual={ETAPAS[etapa].id} irPara={id => vm.irParaEtapa(Math.max(0, ETAPAS.findIndex(e => e.id === id)))} onFechar={vm.fecharTutorial} />}
     </div>
   );
 }
@@ -190,6 +190,14 @@ function EtapaHorarios({ vm, estreita }: { vm: Vm; estreita: boolean }) {
   return (
     <>
       <div className="tarefas-barra-topo">
+        {/* de quem são os horários (07/12/2026: "coloca para mostrar o funcionario selecionado"), e dá para trocar aqui */}
+        <MenuSuspenso icone="equipe" dica="De quem são estes horários: clique para trocar" titulo="Funcionário selecionado"
+          rotulo={<b style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{vm.funcionario.nome.trim() || 'Sem nome'}</b>}
+          itens={[
+            ...vm.funcionarios.map(x => ({ rotulo: x.nome.trim() || 'Sem nome', marcado: x.id === vm.funcionario.id, onClick: () => vm.escolher(x.id) })),
+            'separador',
+            { rotulo: 'Novo funcionário', icone: 'plus', onClick: vm.novo },
+          ]} />
         <span className="sim-modo"><Segmentado valor={vm.modo} opcoes={[{ valor: 'semana', rotulo: 'Uma semana' }, { valor: 'mes', rotulo: 'O mês inteiro' }]} onMudar={v => vm.setModo(v as Modo)} /></span>
         {vm.modo === 'mes' && <SeletorMes rotulo="Mês" valor={vm.mesEscolhido} onMudar={vm.setMes} />}
         <span className="tarefas-barra-espaco" />
@@ -331,7 +339,7 @@ function CartaoDaSemana({ vm, estreita }: { vm: Vm; estreita: boolean }) {
  * arruma na hora e pula para o próximo campo. Hora que não existe fica com a borda vermelha e não entra na conta.
  * O reloginho ao lado abre a lista das horas de meia em meia (02/12/2026: "coloca a opcao de selecionar e digitar tambem").
  */
-function CampoHora({ valor, onMudar, rotulo, desligado }: { valor: string; onMudar: (v: string) => void; rotulo: string; /** dia de férias ou atestado */ desligado?: boolean }) {
+function CampoHora({ valor, onMudar, rotulo, desligado }: { valor: string; onMudar: (v: string) => void; rotulo: string; /** dia de folga, férias ou atestado */ desligado?: boolean }) {
   const [texto, setTexto] = useState(valor);
   const [errada, setErrada] = useState(false);
   const editando = useRef(false);
@@ -400,7 +408,7 @@ function SeloDoDia({ vm, i }: { vm: Vm; i: number }) {
   const d = vm.semana.dias[i];
   const selo = maisGrave(d.avisos);
   const tipo = vm.tipos[i];
-  if (!selo && tipo !== 'normal' && d.total === 0) return <span className="badge badge-neutral" title="Não conta como folga; o limite da semana cai na proporção">Abonado</span>;
+  if (!selo && tipo !== 'normal' && tipo !== 'folga' && d.total === 0) return <span className="badge badge-neutral" title="Não conta como folga; o limite da semana cai na proporção">Abonado</span>;
   return selo ? <span className={CLASSE_DO_SELO[selo.tom]} title={selo.porque}>{selo.selo}</span>
     : d.descanso ? <span className="badge badge-neutral">Descanso</span> : <span className="badge badge-ok">Ok</span>;
 }
@@ -431,7 +439,6 @@ function DiasEmBlocos({ vm }: { vm: Vm }) {
   );
 }
 
-const semHorario = (t: TipoDoDia) => t === 'ferias' || t === 'atestado';
 
 /**
  * O tipo do dia (04/12/2026: "possibilidade de ferias"): Férias, Feriado ou Atestado num menu pequeno ao lado do nome. O
@@ -441,7 +448,7 @@ function TipoDoDiaMenu({ vm, i }: { vm: Vm; i: number }) {
   const atual = vm.tipos[i];
   const rotulo = TIPOS_DO_DIA.find(t => t.valor === atual)?.rotulo || '';
   return (
-    <MenuSuspenso rotulo={atual === 'normal' ? '' : rotulo} titulo={'Tipo do dia: ' + DIAS_DA_SEMANA[i]} dica="Marcar férias, feriado ou atestado" flutuante largura={180}
+    <MenuSuspenso rotulo={atual === 'normal' ? '' : rotulo} titulo={'Tipo do dia: ' + DIAS_DA_SEMANA[i]} dica="Marcar folga, férias, feriado ou atestado" flutuante largura={180}
       className={'btn btn-ghost' + (atual === 'normal' ? '' : ' ativo')} compacto
       itens={TIPOS_DO_DIA.map(t => ({ rotulo: t.rotulo, marcado: t.valor === atual, onClick: () => vm.setTipo(i, t.valor) }))} />
   );
@@ -586,7 +593,7 @@ function CalendarioDoMes({ vm, estreita }: { vm: Vm; estreita: boolean }) {
 function SeloDoDiaDoMes({ d, c }: { d: DiaMontado; c: DiaConferido }) {
   const selo = maisGrave(c.avisos);
   if (selo) return <span className={CLASSE_DO_SELO[selo.tom]} title={selo.porque}>{selo.selo}</span>;
-  if (d.t !== 'normal') return <span className="badge badge-neutral" title={d.feriado}>{TIPOS_DO_DIA.find(t => t.valor === d.t)?.rotulo}</span>;
+  if (d.t !== 'normal' && d.t !== 'folga') return <span className="badge badge-neutral" title={d.feriado}>{TIPOS_DO_DIA.find(t => t.valor === d.t)?.rotulo}</span>;
   return c.descanso ? <span className="fraco">Folga</span> : null;
 }
 
@@ -671,18 +678,18 @@ function JanelaDoDia({ vm, data }: { vm: Vm; data: string }) {
   if (!semana || i < 0) return null;
   const d = semana.dias[i];
   const c = semana.conferida.dias[i];
-  const sem = d.t === 'ferias' || d.t === 'atestado';
+  const sem = semHorario(d.t);
   const titulo = DIAS_DA_SEMANA[i] + ', ' + dataCurta(data) + '/' + data.slice(0, 4);
   return (
     <div className="modal-overlay" onMouseDown={e => { if (e.target === e.currentTarget) fechar(); }}>
       <div ref={janela} className="modal" role="dialog" aria-modal="true" aria-label={titulo} style={{ maxWidth: 560 }}>
         <button type="button" className="modal-x" aria-label="Fechar" onClick={fechar}><Icone nome="x" width={16} height={16} /></button>
         <h3>{titulo}</h3>
-        {d.feriado && <p className="hint" style={{ marginTop: 0 }}>Feriado nacional: {d.feriado}. Se a empresa abre, lance o horário (é pago em dobro, a não ser que dê outra folga).</p>}
-        <div style={{ margin: '8px 0 12px' }}>
+        {d.feriado && <p className="hint" style={{ margin: 0, paddingBottom: 0 }}>Feriado nacional: {d.feriado}. Se a empresa abre, lance o horário (é pago em dobro, a não ser que dê outra folga).</p>}
+        <div style={{ padding: '16px 16px 12px', overflowX: 'auto' }}>
           <Segmentado valor={d.t} opcoes={TIPOS_DO_DIA.map(t => ({ valor: t.valor, rotulo: t.rotulo }))} onMudar={t => vm.setTipoDoDia(data, t as TipoDoDia)} />
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, padding: '0 16px' }}>
           {CAMPOS.map((nome, k) => (
             <label key={nome} style={{ display: 'grid', gap: 2 }}>
               <span className="hint" style={{ margin: 0 }}>{nome}</span>
@@ -690,12 +697,12 @@ function JanelaDoDia({ vm, data }: { vm: Vm; data: string }) {
             </label>
           ))}
         </div>
-        <p style={{ margin: '12px 0 4px' }}>
-          <b>{c.total ? horas(c.total) + ' de trabalho' : sem ? 'Dia abonado: não conta como folga e o limite da semana cai' : 'Folga'}</b>
+        <p style={{ margin: 0 }}>
+          <b>{c.total ? horas(c.total) + ' de trabalho' : d.t === 'normal' || d.t === 'folga' ? 'Folga' : 'Dia abonado: não conta como folga e o limite da semana cai'}</b>
           {!d.mudado && <span className="hint"> · segue a semana padrão</span>}
         </p>
         {c.avisos.length > 0 && (
-          <ul style={{ margin: '4px 0 0', paddingLeft: 20, display: 'grid', gap: 4 }}>
+          <ul style={{ margin: 0, padding: '0 16px 16px 36px', display: 'grid', gap: 4 }}>
             {c.avisos.map(a => <li key={a.selo}><span className={CLASSE_DO_SELO[a.tom]}>{a.selo}</span> {a.porque}{a.artigo && <span className="fraco"> ({a.artigo})</span>}</li>)}
           </ul>
         )}

@@ -66,6 +66,9 @@ export interface DiaMontado {
   feriado?: string;
 }
 
+/** a semana padrão do mês: o dia marcado como folga na semana vem em branco (os horários dele ficam guardados na semana) */
+export const padraoDoMes = (dias: readonly Horarios[], tipos: readonly TipoDoDia[]): Horarios[] => dias.map((h, i) => (tipos[i] === 'folga' ? DIA_EM_BRANCO : h));
+
 /** o dia: o mudado à mão ou o da semana padrão (o feriado nacional já marcado) */
 export function montarDia(data: string, mes: string, padrao: readonly Horarios[], mudados: DiasMudados): DiaMontado {
   const dow = (new Date(Number(data.slice(0, 4)), Number(data.slice(5, 7)) - 1, Number(data.slice(8, 10))).getDay() + 6) % 7;

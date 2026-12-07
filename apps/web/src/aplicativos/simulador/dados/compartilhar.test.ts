@@ -4,7 +4,7 @@ import { EXEMPLOS, type TipoDoDia } from './jornadaDeTrabalho';
 
 describe('o link com as escalas', () => {
   it('vai e volta igual', () => {
-    const tipos: TipoDoDia[] = ['normal', 'ferias', 'feriado', 'atestado', 'normal', 'normal', 'normal'];
+    const tipos: TipoDoDia[] = ['normal', 'ferias', 'feriado', 'atestado', 'folga', 'normal', 'normal'];
     const c = { fase: 42 as const, escalas: [{ nome: 'Caixa — João', salario: '2.500,00', acordo: true, dias: EXEMPLOS[0].dias.slice(), tipos }] };
     const volta = decodificar('#' + codificar(c));
     expect(volta).toEqual(c);
