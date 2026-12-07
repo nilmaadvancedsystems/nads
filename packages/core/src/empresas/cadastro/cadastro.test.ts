@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   avisoDaConta, bancosDoCadastroNa, buscarNoPlano, cadastroDoDocumento, cadastroVazio, compararPlanos, confirmarPontoDePartida,
-  camposNulosQueORegraRecusa, comContasPadrao, foraDoBalancete, criarRepoCadastro, criarRepoCadastroMemoria, gravacaoDoCadastro, portaCadastroMemoria, definirCartao, definirContaPadrao, definirContato, definirDocumento, confirmarBancos, sugerirContaContabil, definirNotaDeHonorario, definirNoSci, definirSciDesde, definirDadosManuais, definirLembreteDeVencimento, definirPagamentoDoProLabore, definirPrestaServico, definirInativa, empresaInativa, definirRegime, regimeDoCadastro, definirSocios, documentoDoCadastro, encerrarConta, excluirConta, lerPlanoDeContas,
+  camposNulosQueORegraRecusa, comContasPadrao, foraDoBalancete, criarRepoCadastro, criarRepoCadastroMemoria, gravacaoDoCadastro, portaCadastroMemoria, definirCartao, definirContaPadrao, definirContato, definirDocumento, confirmarBancos, sugerirContaChequeEspecial, sugerirContaContabil, definirNotaDeHonorario, definirNoSci, definirSciDesde, definirDadosManuais, definirLembreteDeVencimento, definirPagamentoDoProLabore, definirPrestaServico, definirInativa, empresaInativa, definirRegime, regimeDoCadastro, definirSocios, documentoDoCadastro, encerrarConta, excluirConta, lerPlanoDeContas,
   bancosDoEntregasDoDocumento, bancosDoEntregasPorCodigo, contatosDoEntregasPorCodigo, contasDoEntregas, juntarComEntregas, sugestoesDoEntregas,
   lerPlanilhaDoPlano, linhasDoTexto, registrarPlano, planoDoBalancete, planoDoDocumento, pontoDePartida, primeiroBancoDoCadastro, reabrirConta, salvarConta, textoDoArquivo,
   type PlanoDeContas,
@@ -117,6 +117,19 @@ describe('confirmar os bancos na Importação (21/10/2026)', () => {
   });
   it('a conta contábil sugerida pelo nome no plano: só quando bate uma', () => {
     expect([sugerirContaContabil(plano, 'nubank'), sugerirContaContabil(plano, 'sicoob'), sugerirContaContabil(plano, 'caixa'), sugerirContaContabil(null, 'nubank')]).toEqual(['10504', '10501', '', '']);
+  });
+  it('a conta do cheque especial pelo nome no plano: só com certeza (07/12/2026)', () => {
+    const p = (...c: [string, string][]) => c.map(([codigo, nome]) => ({ codigo, nome }));
+    const varios = p(['20101', 'Cheque Especial - Caixa'], ['20102', 'CH. ESPECIAL SICOOB'], ['30201', 'Juros Cheque Especial Caixa'], ['101', 'Caixa']);
+    expect(sugerirContaChequeEspecial(varios, { marca: 'caixa' })).toBe('20101');
+    expect(sugerirContaChequeEspecial(varios, { marca: 'sicoob' })).toBe('20102');
+    expect(sugerirContaChequeEspecial(varios, { marca: 'itau' })).toBe('');
+    // a única do plano, sem nome de banco, serve; a de outro banco, não
+    expect(sugerirContaChequeEspecial(p(['20100', 'Cheque Especial']), { marca: 'itau' })).toBe('20100');
+    expect(sugerirContaChequeEspecial(p(['20102', 'Cheque Especial Sicoob']), { marca: 'itau' })).toBe('');
+    // duas contas do mesmo banco na empresa: só a que traz o número
+    expect(sugerirContaChequeEspecial(varios, { marca: 'caixa', conta: '1234-5' }, true)).toBe('');
+    expect(sugerirContaChequeEspecial(p(['1', 'Cheque especial Caixa 1234-5'], ['2', 'Cheque especial Caixa 9876-5']), { marca: 'caixa', conta: '1234-5' }, true)).toBe('1');
   });
 });
 

@@ -213,7 +213,7 @@ export function conferenciaDoBanco(e: EmpresaExtrator, banco: string, primeiro: 
 }
 
 /** O lançamento do cheque especial no razão: o histórico (ou o nome da contrapartida) diz "cheque especial", ou o código 92029. */
-function ehDoChequeEspecial(l: Pick<LancamentoDoArquivo, 'historico' | 'complemento'>): boolean {
+export function ehDoChequeEspecial(l: Pick<LancamentoDoArquivo, 'historico' | 'complemento'>): boolean {
   return /\bcheque especial\b/.test(normalizarTexto(l.historico + ' ' + (l.complemento || ''))) || /\b92029\b/.test(l.historico);
 }
 

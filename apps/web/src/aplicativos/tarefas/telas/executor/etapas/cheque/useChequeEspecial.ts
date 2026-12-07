@@ -11,6 +11,7 @@ import { useOperador } from '../../../../casca/operador';
 import { useEtapaAberta, useRequisitosDaEtapa } from '../contexto';
 import { useBancosDeTeste } from '../bancos/useBancosDeTeste';
 import { useModelosDeHistorico } from '../../../../dados/useModelosDeHistorico';
+import { usePlanoDaEmpresa } from '../../useContaDoTipo';
 import { nomeDoLote } from '../../../../../../comum/importarNoAlterdata';
 
 export function useChequeEspecial() {
@@ -30,6 +31,21 @@ export function useChequeEspecial() {
   // foi lançado" interrompe)
   useRequisitosDaEtapa({ pronto: true, faltam: [] });
 
+  // o plano para achar as contas pelo nome: o do Cadastro e o dos balancetes (07/12/2026)
+  const dosBalancetes = usePlanoDaEmpresa(nome, codigo);
+  const doCadastro = (vivo.carregada && vivo.plano?.contas.filter(k => !k.sintetica)) || [];
+  const contas = [...doCadastro, ...dosBalancetes.filter(k => !doCadastro.some(c => c.codigo === k.codigo)).map((k, i) => ({ ...k, ordem: doCadastro.length + i }))];
+  /** as contas do banco (Vitor, 07/12/2026: "da pra puxar automatico nao?"): a do Cadastro; senão, a que o razão já usou no cheque especial; senão, pelo nome no plano. Sem nenhuma, a tela pede */
+  function contasDo(b: (typeof bancos)[number], cad: empresas.cadastro.ContaBancaria | undefined) {
+    const marca = b.marca || b.id, repetido = bancos.filter(o => (o.marca || o.id) === marca).length > 1;
+    const contaBanco = cad?.contaContabil || (repetido ? '' : empresas.cadastro.sugerirContaContabil({ contas, origem: 'balancete', importadoEm: '' }, marca));
+    if (cad?.contaChequeEspecial) return { contaBanco, contaCheque: cad.contaChequeEspecial, origemDoCheque: '' };
+    const doRazao = x.contaDoChequeNoRazao(empresa, b.id, primeiro, contaBanco);
+    const contaCheque = doRazao || empresas.cadastro.sugerirContaChequeEspecial(contas, { marca, conta: b.conta }, repetido);
+    const daConta = contas.find(k => k.codigo === contaCheque)?.nome;
+    return { contaBanco, contaCheque, origemDoCheque: contaCheque && (doRazao ? 'Do cheque especial que o razão já tem' : 'Pelo nome no plano de contas') + (daConta ? ': ' + daConta : '') };
+  }
+
   // só os bancos que precisam (16/11/2026: "don't compute the cheque especial in banks with the balance right"): o que nunca fecha
   // negativo e o que já tem o cheque no razão ficam de fora
   const linhas = bancos.map(b => ({ b, ch: x.chequeEspecialDoBanco(empresa, b.id, primeiro, meses) })).filter(({ ch }) => ch.calcula).map(({ b, ch }) => {
@@ -37,7 +53,7 @@ export function useChequeEspecial() {
     return {
       id: b.id, nome: b.nome, marca: b.marca || b.id,
       conta: [b.agencia && 'Ag. ' + b.agencia, b.conta && 'C/C ' + b.conta].filter(Boolean).join(' · '),
-      contaBanco: cad?.contaContabil || '', contaCheque: cad?.contaChequeEspecial || '',
+      ...contasDo(b, cad),
       // a conta só fica gravada quando o banco está no Cadastro
       noCadastro: !!cad,
       negativos: ch.negativos.length,

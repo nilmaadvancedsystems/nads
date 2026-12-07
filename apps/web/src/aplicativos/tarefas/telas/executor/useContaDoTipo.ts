@@ -52,7 +52,7 @@ export function contasPeloNome(tipo: string, plano: readonly { codigo: string; n
 const campo = (tipo: string) => ('razao-' + tipo) as empresas.cadastro.CampoContaDoRazao;
 
 /** O plano da empresa (as analíticas): o balancete da Conferência e o dinâmico da tarefa. */
-function usePlanoDaEmpresa(empresa: string, codigo: number | null) {
+export function usePlanoDaEmpresa(empresa: string, codigo: number | null) {
   const contas = useContasDoBalancete(empresa);
   const linhas = useContabilDaEmpresa(empresa, codigo).dinamico?.d?.linhas || null;
   return useMemo(() => (empresa ? analiticas(contas, linhas) : []), [empresa, contas, linhas]);
