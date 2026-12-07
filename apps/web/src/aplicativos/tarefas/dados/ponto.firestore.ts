@@ -37,6 +37,18 @@ export function criarPontoFirestore(quem: () => { uid: string; nome: string } | 
   const refMes = (m: string) => doc(db, 'pontoMeses', m);
   const refCadastro = doc(db, 'ponto', 'cadastro'), refBanco = doc(db, 'ponto', 'banco');
 
+  // as regras consultam a pessoa a cada documento, e um lote aceita no máximo 20 consultas: vários meses vão de 2 em 2, antes
+  // do lote com o histórico (parou no meio, importar de novo grava os mesmos meses por cima)
+  async function gravarMeses(meses: Record<string, p.MesDoPonto>, texto: string, montar: (lote: WriteBatch) => void) {
+    if (!quem()) throw new Error('Entre com a conta do Entregas.');
+    const lista = Object.entries(meses), antes = lista.length > 1 ? lista.splice(0) : [];
+    while (antes.length) {
+      const lote = guardarLote(writeBatch(db));
+      for (const [m, v] of antes.splice(0, 2)) lote.set(refMes(m), v);
+      try { await lote.commit(); } catch (e) { throw new Error(erroDe(e as Error), { cause: e }); }
+    }
+    await gravar(texto, lote => { for (const [m, v] of lista) lote.set(refMes(m), v); montar(lote); });
+  }
   async function gravar(texto: string, montar: (lote: WriteBatch) => void) {
     const q = quem();
     if (!q) throw new Error('Entre com a conta do Entregas.');
@@ -68,12 +80,10 @@ export function criarPontoFirestore(quem: () => { uid: string; nome: string } | 
     salvarAjuste: (f, data, a, texto) => gravar(texto, lote => ajustar(lote, f, data, a)),
     salvarBanco: (novos, apagar, texto) => gravar(texto, lote => noBanco(lote, novos, apagar)),
     desfazerDia: (f, data, ids, texto) => gravar(texto, lote => { ajustar(lote, f, data, null); noBanco(lote, [], ids); }),
-    salvarMeses: (meses, parte, texto) => gravar(texto, lote => {
-      for (const [m, v] of Object.entries(meses)) lote.set(refMes(m), v);
+    salvarMeses: (meses, parte, texto) => gravarMeses(meses, texto, lote => {
       if (Object.keys(parte).length) lote.set(refCadastro, parte, { mergeFields: Object.keys(parte) });
     }),
-    trazerDoExpert: (d, texto) => gravar(texto, lote => {
-      for (const [m, v] of Object.entries(d.meses)) lote.set(refMes(m), v);
+    trazerDoExpert: (d, texto) => gravarMeses(d.meses, texto, lote => {
       lote.set(refCadastro, d.cadastro);
       lote.set(refBanco, { itens: Object.fromEntries(d.banco.map(l => [l.id, l])) });
     }),
