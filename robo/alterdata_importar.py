@@ -280,6 +280,13 @@ def escolher_layout(imp, lay, tentativa):
     rl = lay.rectangle()
     pop = janelas('TcxPopupEditPopupWindow')
     if not pop:
+        # a janela da importação na frente antes da lupa (07/12/2026: a lista fechou sozinha no meio e a 2ª lupa não abriu)
+        try:
+            import alterdata_processo
+            alterdata_processo.trazer_para_frente(imp.handle)
+        except Exception:
+            pass
+        time.sleep(.3 if tentativa == 1 else 1)
         clique('lupa do layout' + (' (de novo)' if tentativa > 1 else ''))
         mouse.click(coords=(rl.right - 12, (rl.top + rl.bottom) // 2))
         pop = esperar(lambda: janelas('TcxPopupEditPopupWindow'), 5)
@@ -298,6 +305,9 @@ def escolher_layout(imp, lay, tentativa):
         clique('pesquisa da lupa: Personalizada - Excel')
         mouse.click(coords=((rb.left + rb.right) // 2, (rb.top + rb.bottom) // 2))
         time.sleep(.2)
+        if not janelas('TcxPopupEditPopupWindow'):   # fechou com o clique: não digita em outra janela
+            print('DIAG: a lista da lupa fechou no clique da pesquisa (tentativa ' + str(tentativa) + ', pesquisa em ' + str((rb.left, rb.top, rb.right, rb.bottom)) + ')', flush=True)
+            return
         # limpa pelo Backspace (o Ctrl+A não seleciona nessa caixa: a 2ª pesquisa virava "ExcelPersonalizada") e pesquisa o nome
         # sem o acento ("Excel" só trazia o "excel teste" na frente)
         keyboard.send_keys('{END}' + '{BACKSPACE 40}', pause=0.01)
@@ -545,17 +555,18 @@ try:
         falhar('não achei o campo Layout de importação')
     lay = lay[0]
     print('DIAG: layout na tela antes "' + (lay.window_text() or '') + '"', flush=True)
-    for tentativa in (1, 2):
+    for tentativa in (1, 2, 3, 4):
         if (lay.window_text() or '').strip() == LAYOUT:
             break
         escolher_layout(imp, lay, tentativa)
     if (lay.window_text() or '').strip() != LAYOUT:
+        motivo = com_tela('não consegui escolher o layout "' + LAYOUT + '": na tela ficou "' + (lay.window_text() or '') + '"', 'layout')   # a foto antes de fechar a lista
         for w in janelas('TcxPopupEditPopupWindow'):   # a lista que ficou aberta: fecha (o campo continua como estava)
             try:
                 w.type_keys('{ESC}')
             except Exception:
                 pass
-        falhar('não consegui escolher o layout "' + LAYOUT + '": na tela ficou "' + (lay.window_text() or '') + '"')
+        falhar(motivo)
 
     # ── tudo conferido antes do Concluir
     confere = {
