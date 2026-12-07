@@ -38,6 +38,8 @@ import { criarCarteiraMemoria, type RepoCarteira } from './carteira';
 import { criarCarteiraFirestore } from './carteira.firestore';
 import { criarInsumosMemoria, type RepoInsumos } from './insumos';
 import { criarInsumosFirestore } from './insumos.firestore';
+import { criarPontoMemoria, type RepoPonto } from './ponto';
+import { criarPontoFirestore } from './ponto.firestore';
 import { criarContasPagarFirestore } from './contasPagar.firestore';
 import { criarNfseMemoria, type RepoNfse } from './nfse';
 import { criarNfseFirestore } from './nfse.firestore';
@@ -571,6 +573,14 @@ export function repoDaCarteira(): RepoCarteira {
   if (testeDaCarteira.repo) return testeDaCarteira.repo;
   if (!carteiraRepo) carteiraRepo = noBanco ? criarCarteiraFirestore(quemDasTarefas) : criarCarteiraMemoria(quemDasTarefas);
   return carteiraRepo;
+}
+
+let pontoRepo: RepoPonto | null = null;
+
+/** O Ponto do escritório (07/12/2026). */
+export function repoDoPonto(): RepoPonto {
+  if (!pontoRepo) pontoRepo = noBanco ? criarPontoFirestore(quemDasTarefas) : criarPontoMemoria(quemDasTarefas);
+  return pontoRepo;
 }
 
 let insumosRepo: RepoInsumos | null = null;

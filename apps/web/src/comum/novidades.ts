@@ -102,6 +102,9 @@ export const NOVIDADES = {
   /** o "Mostrar apenas as minhas" na barra de Minhas empresas (26/11/2026): para quem vê a coluna Responsável, esconde as empresas
    *  de outra pessoa; aprovada para todos no mesmo dia ("Liberar para todos") */
   'apenas-as-minhas': { desde: '26/11/2026', aprovada: true },
+  /** o Ponto do escritório (07/12/2026: "integre todas as funcoes [do Expert Ponto] no nads com um layout bonito"): a folha, o banco de
+   *  horas, os funcionários, a importação do relógio e as regras; só o Diretor e o Dono */
+  ponto: { desde: '07/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

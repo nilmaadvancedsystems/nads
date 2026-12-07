@@ -1,0 +1,100 @@
+/* O Ponto do escritório (07/12/2026): só o que as peças do nads ainda não têm. */
+.ponto-mais{color:var(--success-ink);}
+.ponto-menos{color:var(--destructive);}
+.ponto-rola.table-wrap{overflow-x:auto;}
+.ponto th.num,.ponto td.num{text-align:right;}
+.ponto td.num:first-child{text-align:left;}
+.ponto .ponto-texto{white-space:normal;min-width:180px;}
+
+/* a pessoa: as iniciais, o nome e o setor */
+.ponto-pessoa{display:inline-flex;align-items:center;gap:10px;min-width:0;text-align:left;}
+.ponto-pessoa b{display:block;font-weight:600;}
+.ponto-pessoa small{display:block;font-size:var(--fs-12);color:var(--ink-muted);font-weight:400;}
+.ponto-iniciais{flex:none;width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--surface-3);color:var(--ink-muted);font-size:var(--fs-12);font-weight:600;}
+.ponto-cabeca{display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap;}
+.ponto-cabeca .ponto-pessoa{margin-right:8px;}
+.ponto-cabeca .ponto-pessoa b{font-size:var(--fs-18);}
+.ponto-cabeca .ponto-iniciais{width:40px;height:40px;font-size:var(--fs-14);}
+
+/* a folha da pessoa */
+.ponto-colunas{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:16px;align-items:start;}
+.ponto-colunas.invertida{grid-template-columns:300px minmax(0,1fr);}
+.ponto-colunas > .card{margin:0;}
+.ponto-marca small{font-size:var(--fs-10);font-weight:600;}
+.ponto-marca.extra{color:var(--success-ink);}
+.ponto-marca.atraso{color:var(--warn);}
+.ponto-marca.falta{color:var(--destructive);}
+.ponto-marca.abonado{color:var(--info);}
+.ponto-intervalo{display:block;}
+.ponto-diferenca{display:inline-flex;gap:8px;}
+/* as tabelas no estilo do Crest UI: tudo à esquerda, linhas altas, a situação numa etiqueta suave */
+.ponto-abas.iniciar-abas{margin:0 0 16px;padding:0;gap:12px;}
+.ponto .ponto-tabela th,.ponto .ponto-tabela td{padding:12px 16px;font-variant-numeric:tabular-nums;}
+.ponto .ponto-tabela th{color:var(--ink);font-size:var(--fs-13);font-weight:600;}
+.ponto .ponto-tabela .badge{padding:2px 10px;font-size:var(--fs-12);font-weight:600;}
+.ponto .ponto-tabela .badge::before{display:none;}
+.ponto-abre-pessoa{padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;}
+.ponto-abre-pessoa:hover b{text-decoration:underline;}
+.ponto-cabeca .busca-curta{width:260px;}
+.ponto tr.ponto-descanso td{background:var(--surface-2);color:var(--ink-muted);}
+.ponto-resumo dl{margin:0;}
+.ponto-resumo dl > div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--border-muted);font-size:var(--fs-13);}
+.ponto-resumo dl > div:last-child{border-bottom:0;}
+.ponto-resumo dt{color:var(--ink-muted);}
+.ponto-resumo dd{margin:0;font-weight:600;text-align:right;}
+
+.ponto .ponto-futuros{width:100%;justify-content:center;border-radius:0;}
+
+/* os saldos do banco de horas */
+.ponto-saldos{list-style:none;margin:0;padding:0;}
+.ponto-saldos button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:10px 16px;border:0;border-bottom:1px solid var(--border-muted);background:none;font:inherit;color:inherit;cursor:pointer;}
+.ponto-saldos li:last-child button{border-bottom:0;}
+.ponto-saldos button:hover{background:var(--hover-bg);}
+.ponto-saldos button.ativo{background:var(--surface-2);box-shadow:inset 3px 0 0 var(--accent);}
+
+/* as janelas e os campos */
+.modal.ponto-janela.larga{max-width:680px;}
+.ponto-menu{display:flex;flex-direction:column;gap:8px;padding:10px 12px;font-size:var(--fs-13);}
+.ponto-menu output{font-size:var(--fs-20);font-weight:600;}
+.ponto-menu input[type=text]{width:100%;}
+.ponto-datas{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.ponto-menu .ponto-datas{flex-wrap:nowrap;}
+.ponto-datas .data-mask{width:112px;}
+.ponto input.ponto-hora,.ponto-janela input.ponto-hora,.ponto-menu input.ponto-hora{width:76px;height:32px;padding:0 8px;text-align:center;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--ink);font-size:var(--fs-14);}
+.ponto-hora:focus{outline:none;border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);}
+.ponto-janela input.ponto-hora.com-erro,.ponto-menu input.ponto-hora.com-erro{border-color:var(--destructive);}
+.ponto-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;}
+.ponto-campo.field{margin:0;min-width:0;}
+.ponto-campo.inteiro{grid-column:1/-1;}
+.ponto-campo .field-rotulo{font-size:var(--fs-12);color:var(--ink-muted);}
+.ponto-do-relogio{display:flex;flex-wrap:wrap;gap:8px 32px;margin:0;padding:10px 14px;border-radius:6px;background:var(--surface-2);font-size:var(--fs-12);color:var(--ink-muted);}
+.ponto-do-relogio b{display:block;font-size:var(--fs-14);color:var(--ink);white-space:pre-wrap;}
+.ponto-bloco{display:flex;flex-direction:column;gap:10px;padding-top:12px;}
+.ponto-bloco h4{font-size:var(--fs-13);}
+.ponto-bloco-topo{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.ponto-batidas{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;}
+.ponto-batidas label span{display:block;font-size:var(--fs-12);color:var(--ink-muted);margin-bottom:4px;}
+.ponto-itens{list-style:none;margin:0;padding:0;}
+.ponto-itens > li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--border-muted);font-size:var(--fs-13);}
+.ponto-itens > li:last-child{border-bottom:0;}
+.ponto .card > .ponto-itens{margin:12px 0;}
+.ponto .registro-dica{margin:8px 0;}
+.ponto-ultima{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:12px;font-size:var(--fs-13);}
+
+/* as Configurações: um cartão por assunto */
+.ponto-cartoes{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px;align-items:start;}
+.ponto-cartoes > .card{margin:0;}
+.ponto-cartoes .card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:0;}
+.ponto-cartoes ul{list-style:none;margin:0 -16px -16px;padding:0;max-height:300px;overflow:auto;}
+.ponto-cartoes li button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:9px 16px;border:0;border-bottom:1px solid var(--border-muted);background:none;font:inherit;font-size:var(--fs-13);color:inherit;text-align:left;cursor:pointer;}
+.ponto-cartoes li:last-child button{border-bottom:0;}
+.ponto-cartoes li button:hover{background:var(--hover-bg);}
+.ponto-cartoes li .fraco{text-align:right;}
+.ponto-dias{display:flex;flex-direction:column;gap:8px;}
+.ponto-dias > div{display:grid;grid-template-columns:90px minmax(0,1fr) 76px 32px;align-items:center;gap:10px;font-size:var(--fs-13);}
+
+@media (max-width:1340px){.ponto-colunas,.ponto-colunas.invertida{grid-template-columns:minmax(0,1fr);}}
+@media (max-width:640px){.ponto-cartoes{grid-template-columns:minmax(0,1fr);}.ponto-menu .ponto-datas{flex-wrap:wrap;}}
+.ponto .fraco,.ponto-janela .fraco,.ponto-menu .fraco{color:var(--ink-muted);font-weight:400;}
+.ponto td.ponto-mais .fraco,.ponto td.ponto-menos .fraco,.ponto td.num .fraco{opacity:.7;}
+.ponto > .alerta-na-linha,.ponto > [role="alert"],.ponto > [role="status"]{margin-bottom:16px;}

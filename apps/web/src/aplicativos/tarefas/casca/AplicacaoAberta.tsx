@@ -72,6 +72,7 @@ const ImportarExtrato = pedaco(() => import('../telas/financeiro/ImportarExtrato
 const ContasAPagar = pedaco(() => import('../telas/financeiro/ContasAPagar'), 'ContasAPagar');
 const Boletos = pedaco(() => import('../telas/financeiro/Boletos'), 'Boletos');
 const ArquivoFisico = pedaco(() => import('../telas/arquivo-fisico/ArquivoFisico'), 'ArquivoFisico');
+const Ponto = pedaco(() => import('../telas/ponto/Ponto'), 'Ponto');
 const Ferramentas = pedaco(() => import('../telas/ferramentas/Ferramentas'), 'Ferramentas');
 // os papéis do mês para imprimir, na aba Relatórios do Fiscal (02/12/2026)
 const Relatorios = pedaco(() => import('../telas/relatorios/Relatorios'), 'Relatorios');
@@ -108,6 +109,8 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     case 'administrativo': return <Administrativo pagina={pagina} />;
     // a Tela de Insights (18/11/2026, ficha tela-de-insights): só Diretor e admin
     case 'insights': return <Insights pagina={pagina} />;
+    // o Ponto do escritório (07/12/2026): a folha, o banco de horas e o relógio, no lugar do Expert Ponto
+    case 'ponto': return <Ponto pagina={pagina} />;
     case 'lancatudo': return <Lancatudo pagina={pagina} />;
     // o Alterdata (02/12/2026, só no modo desenvolvedor): o balancete e o razão lidos do backup
     case 'alterdata': return <ModuloAlterdata />;

@@ -684,6 +684,33 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // O Ponto do escritório no nads (07/12/2026, no lugar do Expert Ponto): só o Diretor e o Dono, pelo nível (tem atestado e falta
+    // de cada pessoa). O histórico só cresce: ninguém muda nem apaga.
+    function diretorDoPonto() {
+      return membroNoNads() && meuDoc().get('nivel', '') in ['dono', 'diretor'];
+    }
+    match /ponto/{id} {
+      allow read: if diretorDoPonto();
+      allow create, update: if diretorDoPonto() && id in ['cadastro', 'banco'];
+      allow delete: if false;
+    }
+    match /pontoMeses/{mes} {
+      allow read: if diretorDoPonto();
+      allow create, update: if diretorDoPonto() && mes.matches('^[0-9]{4}-[0-9]{2}$')
+        && request.resource.data.keys().hasOnly(['batidas', 'ajustes']);
+      allow delete: if false;
+    }
+    match /pontoHistorico/{id} {
+      allow read: if diretorDoPonto();
+      allow create: if diretorDoPonto()
+        && request.resource.data.keys().hasOnly(['em', 'por', 'uid', 'texto'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.em is string
+        && request.resource.data.por is string && request.resource.data.por.size() <= 100
+        && request.resource.data.texto is string && request.resource.data.texto.size() <= 500;
+      allow update, delete: if false;
+    }
+
     // ---------- honorários: exceção do mês ----------
     // Nem todo cliente tem honorário/boleto TODO mês (alguns são
     // bimestrais, sazonais, ou simplesmente não devem nada naquele mês).
