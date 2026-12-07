@@ -33,22 +33,24 @@ function estiloDe(c: e.CelulaDaPlanilha): CSSProperties {
   };
 }
 
-/** a aba desenhada com a cara do Excel (também a da DEFIS) */
-export const Folha = memo(function Folha({ aba }: { aba: e.AbaDaPlanilha }) {
-  const largura = LARGURA_DO_NUMERO + aba.colunas.reduce((t, c) => t + c.largura, 0);
+/** a aba desenhada com a cara do Excel; `semReguas` tira as letras das colunas e os números das linhas (a DEFIS) */
+export const Folha = memo(function Folha({ aba, semReguas }: { aba: e.AbaDaPlanilha; semReguas?: boolean }) {
+  const largura = (semReguas ? 0 : LARGURA_DO_NUMERO) + aba.colunas.reduce((t, c) => t + c.largura, 0);
   return (
     <table className="planilha-tabela" style={{ width: largura }}>
       <colgroup>
-        <col style={{ width: LARGURA_DO_NUMERO }} />
+        {!semReguas && <col style={{ width: LARGURA_DO_NUMERO }} />}
         {aba.colunas.map(c => <col key={c.letra} style={{ width: c.largura }} />)}
       </colgroup>
-      <thead>
-        <tr><th aria-label="Linha" />{aba.colunas.map(c => <th key={c.letra} scope="col">{c.letra}</th>)}</tr>
-      </thead>
+      {!semReguas && (
+        <thead>
+          <tr><th aria-label="Linha" />{aba.colunas.map(c => <th key={c.letra} scope="col">{c.letra}</th>)}</tr>
+        </thead>
+      )}
       <tbody>
         {aba.linhas.map(l => (
           <tr key={l.numero} style={{ height: l.altura }}>
-            <th scope="row">{l.numero}</th>
+            {!semReguas && <th scope="row">{l.numero}</th>}
             {l.celulas.map(c => (
               <td key={c.coluna} className={c.estilo?.quebra ? 'quebra' : undefined} colSpan={c.colunas > 1 ? c.colunas : undefined} rowSpan={c.linhas > 1 ? c.linhas : undefined} style={estiloDe(c)}>{c.texto}</td>
             ))}

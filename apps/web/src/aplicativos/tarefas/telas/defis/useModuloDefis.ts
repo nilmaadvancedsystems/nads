@@ -20,6 +20,8 @@ export function useModuloDefis() {
   const esteAno = new Date().getFullYear();
   const [ano, setAno] = useState(() => Number(base.competencia.slice(0, 4)));
   const [aba, setAba] = useState('DEFIS');
+  // a planilha por cima de tudo (07/12/2026: "coloca um botao de tela cheia")
+  const [cheia, setCheia] = useState(false);
   const [aberta, setAberta] = useState<Aberta | null>(null);
 
   const lidos = base.codigo == null ? [] : MESES.map(m => alterdata.balancete(base.codigo!, ano + '-' + m));
@@ -55,6 +57,9 @@ export function useModuloDefis() {
     abas: pronta?.abas ?? [],
     aba: pronta?.abas.find(a => a.nome === aba) ?? pronta?.abas[0] ?? null,
     setAba,
+    cheia,
+    alternarCheia: () => setCheia(x => !x),
+    sairDaCheia: () => setCheia(false),
     baixar() {
       if (!pronta?.bytes) return;
       const arquivo = 'DEFIS ' + ano + ' - ' + base.codigo + '.xlsx';

@@ -26,6 +26,9 @@ const MES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT
 /** as colunas dos meses nos blocos da aba de lucros */
 const DE_DOIS_EM_DOIS = ['B', 'D', 'F', 'H', 'J', 'L', 'N', 'P', 'R', 'T', 'V', 'X'];
 
+/** a largura como o Excel grava (os caracteres mais os 5 px da margem): quebrada de outro jeito, o leitor da tela erra o tamanho */
+const larguraDoExcel = (w: number) => Math.trunc(w) + 0.7109375;
+
 const fina = { style: 'thin' as const, color: { argb: LINHA } };
 const borda = { top: fina, left: fina, bottom: fina, right: fina };
 
@@ -50,7 +53,7 @@ const titulo = (aba: Worksheet, de: string, ate: string, texto: string, estilo: 
 
 function abaDre(wb: Workbook, ano: number) {
   const aba = wb.addWorksheet('DRE', { views: [{ state: 'frozen', xSplit: 4, ySplit: 2 }] });
-  LARGURAS_DA_DRE.forEach((w, i) => { aba.getColumn(i + 1).width = w; });
+  LARGURAS_DA_DRE.forEach((w, i) => { aba.getColumn(i + 1).width = larguraDoExcel(w); });
 
   const rotulo = (linha: number, texto: string, valor: Valor | null = null, negrito = false, cor?: string) => {
     const total = negrito ? { fundo: AMARELO } : {};
@@ -107,7 +110,7 @@ function abaDre(wb: Workbook, ano: number) {
 function abaLucro(wb: Workbook, ano: number) {
   const aba = wb.addWorksheet('Distribuição de Lucro');
   const larguras = [3.3, 17.7, 0.9, 17.7, 0.9, 19.7, 0.9, 17.7, 0.9, 17.7, 0.9, 17.7, 5.7, 17.7, 0.9, 17.7, 0.9, 17.7, 0.9, 17.7, 0.9, 17.7, 0.9, 17.7, 3.3];
-  larguras.forEach((w, i) => { aba.getColumn(i + 1).width = w; });
+  larguras.forEach((w, i) => { aba.getColumn(i + 1).width = larguraDoExcel(w); });
   titulo(aba, 'B1', 'F6', ESCRITORIO, { tamanho: 18 });
   titulo(aba, 'G1', 'X6', 'DISTRIBUIÇÃO DE LUCROS SIMPLES NACIONAL - ' + ano, { tamanho: 22 });
   por(aba, 'D8', 'EMPRESA: ', { negrito: true });
@@ -170,7 +173,7 @@ function abaLucro(wb: Workbook, ano: number) {
 
 function abaDefis(wb: Workbook, ano: number) {
   const aba = wb.addWorksheet('DEFIS');
-  [2, 29.1, 18.9, 3.7, 28, 18.9, 3.7, 26.6, 18.9, 3.7, 25.6, 18.9, 2].forEach((w, i) => { aba.getColumn(i + 1).width = w; });
+  [2, 29.1, 18.9, 3.7, 28, 18.9, 3.7, 26.6, 18.9, 3.7, 25.6, 18.9, 2].forEach((w, i) => { aba.getColumn(i + 1).width = larguraDoExcel(w); });
   aba.getRow(1).height = 37.5;
   for (const l of [14, 16, 18, 20, 22, 28, 30, 32, 34, 36, 38, 40, 42, 44, 46, 52]) aba.getRow(l).height = 10;
   titulo(aba, 'B2', 'F9', ESCRITORIO, { tamanho: 20 });
