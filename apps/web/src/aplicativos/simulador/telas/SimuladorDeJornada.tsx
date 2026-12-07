@@ -244,7 +244,7 @@ function EtapaResultado({ vm }: { vm: Vm }) {
       )}
       {vm.modo === 'semana' && <div className="sim-comparar" style={{ marginTop: 16 }}><AntesEDepois vm={vm} /></div>}
       {vm.funcionarios.length > 1 && <div style={{ marginTop: 16 }}><TodosOsFuncionarios vm={vm} /></div>}
-      <div className="sim-compartilhar" style={{ marginTop: 16 }}><MandarParaOEscritorio vm={vm} /></div>
+      <div className="sim-compartilhar" style={{ marginTop: 16 }}><Compartilhar vm={vm} /></div>
     </>
   );
 }
@@ -516,21 +516,16 @@ function TodosOsFuncionarios({ vm }: { vm: Vm }) {
   );
 }
 
-/** Mandar para o escritório (04/12/2026: "Compartilhar e imprimir"): copiar o link, o WhatsApp e o PDF, à vista no fim. */
-function MandarParaOEscritorio({ vm }: { vm: Vm }) {
+/** Compartilhar (04/12/2026: "Compartilhar e imprimir"): copiar o link e o PDF, à vista no fim. 07/12/2026: sem o WhatsApp. */
+function Compartilhar({ vm }: { vm: Vm }) {
   const { toast } = useRetorno();
   const copiar = async () => {
     try { await navigator.clipboard.writeText(vm.link()); toast('Link copiado: quem abrir vê as mesmas escalas.'); } catch { toast('Não deu para copiar o link neste navegador.'); }
   };
-  const whatsapp = () => {
-    const texto = 'Simulador de jornada (fim da escala 6x1) com as escalas da empresa: ' + vm.link();
-    window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener');
-  };
   return (
     <section className="card" style={{ margin: 0 }}>
-      <div className="card-head"><h3>Mandar para o escritório</h3></div>
+      <div className="card-head"><h3>Compartilhar ou imprimir</h3></div>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        <button type="button" className="btn btn-primary" onClick={whatsapp}><Icone nome="mensagem" width={16} height={16} />Mandar no WhatsApp</button>
         <button type="button" className="btn btn-outline" onClick={() => void copiar()}><Icone nome="copiar" width={16} height={16} />Copiar o link</button>
         <button type="button" className="btn btn-outline" onClick={() => imprimirHtml(relatorioParaImprimir(vm.funcionarios, vm.fase))}><Icone nome="printer" width={16} height={16} />Imprimir ou salvar em PDF</button>
       </div>
