@@ -567,18 +567,25 @@ try:
     ABRI['apertou'] = True
     marcar_janela(0)
     apertar(final, BOTAO_FINAL[ACAO])
-    terminou = False
+    # o texto dos avisos do Fiscal não se lê (só o título, 07/12/2026): o fim é a janela trocar o Cancelar pelo Fechar, como na gravação
+    terminou, avisos = False, 0
     while time.time() < desde + 8 * 60 and not terminou:
         time.sleep(1)
         for m in mensagens():
-            t, ok = texto_da_mensagem(m), botao(m, 'OK')
+            ok = botao(m, 'OK')
             if not ok or botao(m, 'Sim', 'Não'):
-                falhar('o Fiscal perguntou: ' + t + ' (não respondi; ensine a resposta)')
-            diag('o Fiscal disse: ' + t)
-            terminou = terminou or 'log' in norm(t)
+                falhar('o Fiscal perguntou alguma coisa (veja a foto): ' + texto_da_mensagem(m) + ' (não respondi; ensine a resposta)')
+            avisos += 1
+            diag('o Fiscal avisou: ' + texto_da_mensagem(m) + ' (foto ' + os.path.basename(foto('integracao-aviso-' + str(avisos))) + ')')
             apertar(ok, 'OK')
-            if not terminou:
-                falhar('o Fiscal avisou: ' + t)
+        if mensagens():
+            continue
+        w = janela()
+        bf, be = (botao(w, 'Fechar'), botao(w, BOTAO_FINAL[ACAO])) if w else (None, None)
+        # só depois do aviso dos logs: sem ele, a janela pode estar só escondida enquanto trabalha
+        terminou = avisos > 0 and (not w or bool(bf and win32gui.IsWindowEnabled(bf) and not (be and win32gui.IsWindowEnabled(be))))
+        if not terminou and avisos and be and win32gui.IsWindowEnabled(be):
+            falhar('o Fiscal avisou e não seguiu (veja a foto)')
     if not terminou:
         falhar('não terminou em 8 min')
     time.sleep(1)
