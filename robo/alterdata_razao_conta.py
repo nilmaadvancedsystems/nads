@@ -1605,7 +1605,14 @@ def editar_debito(h):
 
     def e_o_pedido(fx, debitos):
         v = _lido(fx)
-        return v['valor'] == vl and v['credito'] == CONTA and v['debito'] in debitos and (not data_pedida or v['data'] == data_pedida)
+        if not (v['valor'] == vl and v['credito'] == CONTA and v['debito'] in debitos and (not data_pedida or v['data'] == data_pedida)):
+            return False
+        # dois lançamentos iguais no valor, na data e nas contas (07/12/2026, os lucros da 287: a janela do Virgilio ficou aberta e o pedido
+        # da Eulália ia continuar nela): com um nome na pesquisa, ele tem de estar no histórico do lançamento
+        if re.search(r'[A-Za-z]', PESQUISA or ''):
+            memo_p = caixa_em(fx, 286, 402, 'TcxCustomInnerMemo')
+            return norm(PESQUISA) in norm(valor(memo_p) if memo_p else '')
+        return True
     # a janela do lançamento que ficou aberta de uma vez anterior (03/12/2026: parou no Gravar): continua dali
     f = next((x for x in topo_do_fiscal() if win32gui.IsWindowVisible(x) and win32gui.GetClassName(x).startswith('TfrmEdicaoLanc')
               and 'altera' in norm(win32gui.GetWindowText(x) or '') and e_o_pedido(x, (deb_antes, deb_novo))), None)
