@@ -35,15 +35,15 @@ export function Importacao({ tipo, naEtapa, meses, codigo }: { tipo: c.PaginaImp
         <div className="card">
           <h3><span className="import-card-ico"><Icone nome={vm.cfg.icone} /></span>{vm.cfg.titulo}</h3>
           <div className="import-box-row">
-            <CampoArquivo id={vm.cfg.idArquivo} arquivo={vm.arquivo} onEscolher={vm.setArquivo} aceitar={vm.cfg.aceitar} abrirAgora={vm.abrirArquivo} />
             {vm.robo.disponivel && (
               // a marca do Alterdata e o nome de quem tem o robô no PC (Vitor, 17/11/2026: "muda o nome do botao com o icone do
-              // alterdata e o nome vitor")
+              // alterdata e o nome vitor"); antes do arquivo desde 07/12/2026
               <BotaoAcao className="btn btn-outline btn-icone-alterdata" carregando={vm.robo.pedindo || vm.robo.andando} textoCarregando={vm.robo.rotulo} disabled={vm.carregando}
                 onClick={vm.robo.pedir} title={'Puxar ' + vm.nomeDoTipo + ' de ' + vm.periodo + ' do Alterdata, pelo robô do PC de ' + vm.robo.rotulo} aria-label={'Puxar ' + vm.nomeDoTipo + ' do Alterdata pelo robô de ' + vm.robo.rotulo}>
                 <MarcaAlterdata />{vm.robo.rotulo}
               </BotaoAcao>
             )}
+            <CampoArquivo id={vm.cfg.idArquivo} arquivo={vm.arquivo} onEscolher={vm.setArquivo} aceitar={vm.cfg.aceitar} abrirAgora={vm.abrirArquivo} />
             <BotaoAcao carregando={vm.carregando} textoCarregando="Importando…" disabled={!vm.arquivo} onClick={vm.importar}>Importar</BotaoAcao>
           </div>
           <p className="hint">{vm.cfg.dica}</p>
