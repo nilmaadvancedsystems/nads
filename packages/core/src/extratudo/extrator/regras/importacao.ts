@@ -33,9 +33,10 @@ import { dataBR } from './texto';
  * 18/11/2026: "tá puxando o cred liquidação ao invés do extrato"); 24 = no BB "Consultas", a linha com a Dt. movimento no
  * mês seguinte fica na Dt. balancete (a devolução de juros de balancete 30/04 e movimento 04/05 fica em 30/04; 02/12/2026);
  * 25 = só no extrato do mês do balancete: no do mês seguinte ela segue pela Dt. movimento (o 24 a tirava dele, e na 237 a
- * devolução de 30/01 → 02/02, que o PDF de janeiro não traz, sumia; 02/12/2026).
+ * devolução de 30/01 → 02/02, que o PDF de janeiro não traz, sumia; 02/12/2026); 26 = na Caixa por período escaneada, o valor que o
+ * OCR estragou volta pela diferença dos saldos, e o extrato do aplicativo da Caixa é lido (extratoCaixa.ts; 07/12/2026, na 175).
  */
-export const VERSAO_DO_LEITOR = 25;
+export const VERSAO_DO_LEITOR = 26;
 
 export function empresaNova(nome: string): EmpresaExtrator {
   return { nome, arquivos: [], auditoria: [] };

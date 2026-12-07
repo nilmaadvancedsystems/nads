@@ -8,7 +8,7 @@
 // e responder; "Não é deste cliente" e "É spam" ficam no pé, longe do fechar. No celular, as pastas viram abas e a gaveta
 // ocupa a tela.
 import type { entregas as e } from '@nads/core';
-import { Alerta, BotaoIcone, Esqueleto, Icone, NumeroQueConta, useCarregando, useJanela, type NomeIcone } from '@nads/ui';
+import { CancelarComProgresso, Alerta, BotaoIcone, Esqueleto, Icone, NumeroQueConta, useCarregando, useJanela, type NomeIcone } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { caminhoDaPagina } from '../../casca/navegacao';
@@ -360,10 +360,9 @@ export function CaixaDoRobo() {
               <span className="mx-andamento-icone" aria-hidden="true"><Icone nome="repeat" /></span>
               <div className="mx-andamento-txt">
                 <b>{a.tipo === 'salvar' ? 'Salvando no Drive' : a.tipo === 'disparo' ? 'Enviando e-mails' : 'Lendo o Gmail'}{a.total ? ' · ' + Math.round((a.feito / a.total) * 100) + '%' : ''}</b>
-                {a.total > 0 && <span className="tarefas-barra larga andando"><span style={{ width: Math.min(100, (a.feito / a.total) * 100) + '%' }} /></span>}
                 {a.recentes.length > 0 && <span className="fraco">{a.recentes[a.recentes.length - 1].texto}</span>}
               </div>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void vm.cancelar()}>Cancelar</button>
+              <CancelarComProgresso pct={a.total ? (a.feito / a.total) * 100 : 0} conectando={!a.total} onCancelar={() => void vm.cancelar()} titulo="Cancelar" />
             </div>
           )}
 

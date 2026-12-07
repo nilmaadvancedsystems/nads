@@ -5,7 +5,7 @@ import { conferencia as c, formatos } from '@nads/core';
 import { baixarBytes, Icone, Segmentado } from '@nads/ui';
 import { useEffect, useRef } from 'react';
 import { BotaoImportarNoAlterdata } from '../../../../../../../comum/BotaoImportarNoAlterdata';
-import { ComRoboDoRazao } from '../../../../extrator/telas/tarefa/BotaoVitorDoRazao';
+import { BarraDoRobo, ComRoboDoRazao } from '../../../../extrator/telas/tarefa/BotaoVitorDoRazao';
 import { MarcaAlterdata } from '../../importacao/partes/MarcaAlterdata';
 import type { useVerificarConta } from '../useVerificarConta';
 import { AlertaVerde, SecaoVc, TabelaFaltando, TabelaVc } from './Tabelas';
@@ -202,16 +202,13 @@ function Todas({ vm, r, t }: { vm: Vm; r: Res; t: NonNullable<Res['todas']> }) {
   );
 }
 
-/** O botão Vitor do reconferir: puxando, a barra e o Cancelar; o erro do robô ao lado (só para o dono do robô). */
+/** O botão Vitor do reconferir: puxando, o × com o andamento em volta; o erro do robô ao lado (só para o dono do robô). */
 function ReconferirPeloRobo({ vm, conta, varias, travado }: { vm: Vm; conta: string; varias: boolean; travado: boolean }) {
   const emp = vm.empresaDoRobo;
   return (
     <ComRoboDoRazao codigo={emp.codigo} empresa={emp.nome} conta={conta} meses={emp.meses} importar={f => vm.escolherRelatorio(conta, f as File)}>
       {robo => robo && (robo.andando ? (
-        <span className="imp-robo-mini" role="status" title={'O robô de ' + robo.rotulo + ' está puxando o razão da conta ' + conta + ' para reconferir'}>
-          <span className={'imp-robo-barra' + (robo.conectando ? ' conectando' : '')}><span style={robo.conectando ? undefined : { width: Math.max(6, robo.pct || 0) + '%' }} /></span>
-          {robo.cancelar && <button type="button" className="icon-btn icon-btn-sm imp-btn" onClick={robo.cancelar} title="Cancelar: o robô para e volta o Alterdata ao ponto de antes" aria-label="Cancelar o robô"><Icone nome="x" /></button>}
-        </span>
+        <BarraDoRobo robo={robo} titulo={'o razão da conta ' + conta + ' para reconferir'} />
       ) : (
         <button type="button" className="btn btn-outline btn-icone-alterdata" disabled={travado} onClick={() => vm.reconferirPeloRobo(robo.pedir)}
           title={'Puxar o razão da conta ' + conta + ' de novo do Alterdata e reconferir'} aria-label={'Reconferir a conta ' + conta + ' pelo robô de ' + robo.rotulo}>

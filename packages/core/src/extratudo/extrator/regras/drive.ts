@@ -5,6 +5,7 @@
 import { nomeNorm } from '../../../formatos';
 import type { ArquivoAchado, BuscaNoDrive, ItemDrive } from '../../creditor/regras/drive';
 import { falaDaCompetencia, filhosDoMapa } from '../../creditor/regras/drive';
+import type { ArquivoLido } from '../tipos';
 import { nomeDeOutroDocumento } from './preVerificacao';
 
 const EXTENSOES = /\.(pdf|ofx|xlsx?|csv|txt)$/i;
@@ -136,6 +137,34 @@ export function acharExtratoNoDrive(itens: readonly ItemDrive[], raizDoCliente: 
   if (bons.length === 1 || (bons.length > 1 && bons[0].nota > bons[1].nota)) return { situacao: 'achou', arquivo: semNota(bons[0]), candidatos };
   if (bons.length > 1) return { situacao: 'varios', arquivo: null, candidatos };
   return { situacao: 'nada', arquivo: null, candidatos };
+}
+
+/** Os meses que o arquivo lido tem dentro ('aaaa-mm', em ordem): os dos lançamentos ou, no sem movimento, os do período. */
+export function mesesDaLeitura(lido: ArquivoLido): string[] {
+  return [...new Set(lido.semMovimento?.length ? lido.semMovimento : lido.lancamentos.map(l => l.data.slice(0, 7)))].sort();
+}
+
+/**
+ * O arquivo lido não tem nada do mês procurado? (Vitor, 07/12/2026, na 175: "mês 05 tá puxando o extrato do mês de abril": na Caixa, o
+ * "04-2026.pdf" do Drive é o de maio e o "05-2026.pdf" é o de abril.) Quem diz o mês é o que está dentro, não o nome nem a pasta.
+ */
+export function leituraDeOutroMes(lido: ArquivoLido, mes: string): boolean {
+  const meses = mesesDaLeitura(lido);
+  return !lido.erro && meses.length > 0 && !meses.includes(mes);
+}
+
+/** Onde procurar o extrato do mês quando o arquivo com o nome dele é de outro: os dos meses vizinhos, os mais perto primeiro. */
+export function extratosVizinhosNoDrive(itens: readonly ItemDrive[], raizDoCliente: string | null, mes: string, conta: ContaProcurada, primeiro?: readonly string[]): ArquivoAchado[] {
+  const n = +mes.slice(0, 4) * 12 + +mes.slice(5) - 1;
+  const mesEm = (d: number) => Math.floor((n + d) / 12) + '-' + String(((n + d) % 12) + 1).padStart(2, '0');
+  // (trocados um pelo outro: o mês que está dentro do arquivo errado é o primeiro lugar a olhar)
+  const meses = [...new Set([...(primeiro || []), ...[-1, 1, -2, 2].map(mesEm)])].filter(m => m !== mes);
+  const out = new Map<string, ArquivoAchado>();
+  for (const m of meses) {
+    const r = acharExtratoNoDrive(itens, raizDoCliente, m, conta);
+    if (r.situacao === 'achou' && r.arquivo && !out.has(r.arquivo.id)) out.set(r.arquivo.id, r.arquivo);
+  }
+  return [...out.values()].slice(0, 5);
 }
 
 /** A frase da tela para cada situação da busca do extrato. */

@@ -11,7 +11,7 @@
 // Ao importar, um cartão por cima da tela com cada arquivo (lendo, a página do OCR, guardando) que vira o resultado no fim:
 // some sozinho quando deu tudo certo; com erro ou aviso, fica até fechar (16/11/2026).
 import { clientes as cl, creditor, demo, extrator as x, type conferencia, tarefas } from '@nads/core';
-import { Alerta, baixarArquivo, BotaoFechar, classeDaJanela, destacarNaTela, Icone, LogoBanco, LogoDrive, LogoGmail, MensagemFlutuante, MenuSuspenso, preCarregarLogosDosApps, urlDoLogoBanco, urlDoLogoNilma, SoltarArquivos, useCarregando, type AbaDaEtapa } from '@nads/ui';
+import { CancelarComProgresso, Alerta, baixarArquivo, BotaoFechar, classeDaJanela, destacarNaTela, Icone, LogoBanco, LogoDrive, LogoGmail, MensagemFlutuante, MenuSuspenso, preCarregarLogosDosApps, urlDoLogoBanco, urlDoLogoNilma, SoltarArquivos, useCarregando, type AbaDaEtapa } from '@nads/ui';
 import { useAbasDaEtapa } from '../../../../telas/executor/etapas/contexto';
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useDadosDeTesteNaTarefa, usePonteDaTarefa, useRequisitosParaATarefa, type OpcaoDeTeste } from '../../../../telas/executor/etapas/ponte';
@@ -831,8 +831,11 @@ export function TarefaExtratos() {
   const [importado, setImportado] = useState<{ titulo: string; linhas: x.Lancamento[]; semPdf: boolean; semMovimento: boolean } | null>(null);
   async function verImportado(b: (typeof vm.bancos)[number], lado: 'banco' | 'sistema', mes: string, semMovimento = false) {
     if (lado === 'banco') {
+      // a janela abre no clique (o arquivo é lido para conferir o mês, e depois disso o navegador já bloquearia)
+      const janela = d.entrou ? janelaDoDrive('o extrato') : null;
       const arq = await d.arquivoNoDrive(b, mes).catch(() => null);
-      if (arq) { visualizarDoDrive(arq); return; }
+      if (arq) { visualizarDoDrive(arq, janela); return; }
+      janela?.close();
       const aqui = puxadosDe(chaveDoExtrato(s.codigo, b.id), mes);
       if (aqui.length) { aqui.forEach(abrirPuxado); return; }
     }
@@ -840,10 +843,14 @@ export function TarefaExtratos() {
     setImportado({ titulo: (lado === 'banco' ? 'Extrato' : 'Razão') + ' do ' + b.nome + ' · ' + rotulo, linhas: vm.lancamentosImportados(b.id, lado, mes), semPdf: lado === 'banco', semMovimento });
   }
 
-  function visualizarDoDrive(arquivo: { id: string; nome: string }) {
-    if (!d.entrou) { d.pedirLogin(() => visualizarDoDrive(arquivo)); return; }
+  function janelaDoDrive(nome: string): Window | null {
     const janela = window.open('', '_blank');
-    janela?.document.write('<p style="font:14px sans-serif;padding:24px;color:#555">Buscando ' + arquivo.nome.replace(/</g, '') + ' no Drive…</p>');
+    janela?.document.write('<p style="font:14px sans-serif;padding:24px;color:#555">Buscando ' + nome.replace(/</g, '') + ' no Drive…</p>');
+    return janela;
+  }
+  function visualizarDoDrive(arquivo: { id: string; nome: string }, aberta?: Window | null) {
+    if (!d.entrou) { d.pedirLogin(() => visualizarDoDrive(arquivo)); return; }
+    const janela = aberta || janelaDoDrive(arquivo.nome);
     d.link(arquivo).then(url => { if (janela) janela.location.href = url; else window.open(url, '_blank'); },
       e => { janela?.close(); vm.avisarErro('Não consegui abrir do Drive', e instanceof Error ? e.message : String(e)); });
   }
@@ -1022,10 +1029,8 @@ export function TarefaExtratos() {
                       ) : (
                         // buscando no Drive: no lugar do ícone, o "Cancelar" (para depois do mês que está baixando)
                         buscando ? (
-                          <button type="button" className="btn btn-outline imp-todos imp-cancelar" disabled={d.cancelando}
-                            title="Cancelar: para depois do mês que está baixando (os meses que já vieram ficam)" onClick={() => d.cancelar()}>
-                            <span className="btn-spinner" />{d.cancelando ? 'Cancelando…' : 'Cancelar'}
-                          </button>
+                          <CancelarComProgresso conectando disabled={d.cancelando} onCancelar={() => d.cancelar()}
+                            titulo={d.cancelando ? 'Cancelando…' : 'Cancelar: para depois do mês que está baixando (os meses que já vieram ficam)'} rotulo="Cancelar a busca no Drive" />
                         ) : (
                           <ImportarExtratoTodos restantes={lote.comExtrato.length > 0} aceitar={cxExtrato.aceitar} travado={ocupadoGeral}
                             onArquivos={fs => importarExtrato(b, fs)} onDrive={() => d.buscarNoPeriodo(b, lote.faltamExtrato)}

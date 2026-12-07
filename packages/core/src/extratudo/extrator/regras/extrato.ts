@@ -4,6 +4,7 @@
 import { normalizarTexto } from '../../../formatos';
 import type { ConferenciaPeloSaldo, Lado, Lancamento } from '../tipos';
 import { centavos, lerData, temSinal } from './texto';
+import { consertarCaixaPeloSaldo, ehCaixaDoApp, lancamentosDaCaixaDoApp } from './extratoCaixa';
 import { ehExtratoDeConta } from './preVerificacao';
 
 /** Um pedaço de texto da página: x/y do canto de baixo à esquerda (y cresce para cima), w = largura. */
@@ -792,9 +793,13 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
   const unificado = lado === 'banco' && ehBradescoUnificado(textoDoPdf);
   const lidas = juntarValorDaVirada(completarAnoDaVirada((itauMensal ? paginas.map(semALegendaDoItau) : paginas).map(p => dataNaLinhaDoValor(juntarPedacosSoltos(montarLinhas(p))))));
   const todas = unificado ? soAContaDoUnificado(lidas) : lidas;
+  let conferenciaDaCaixa: ConferenciaPeloSaldo | null = null;
   if (lado === 'banco') {
     const texto = todas.map(p => p.map(l => l.texto).join('\n')).join('\n');
     if (ehExtratoDaCaixa(texto)) return lancamentosDaCaixa(todas, anoDoTexto(texto, anoPadrao));
+    if (ehCaixaDoApp(texto)) return lancamentosDaCaixaDoApp(todas, anoDoTexto(texto, anoPadrao));
+    // o valor que o OCR estragou volta pela diferença dos saldos, antes da leitura (07/12/2026)
+    if (ehCaixaPorPeriodo(texto)) conferenciaDaCaixa = consertarCaixaPeloSaldo(todas, anoDoTexto(texto, anoPadrao));
   }
   const paginaDe: number[] = [];
   // o período que o extrato diz (o Bradesco: "Entre 01/01/2026 e 31/01/2026"): o ano dele vale, e não o que mais aparece
@@ -1205,5 +1210,5 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
       if (s != null) { saldoAnteriorConferido = s - acumulado; break; }
     }
   }
-  return { lancamentos: saida, pagina: paginaDe, saldosDoDia, saldoAnteriorPelaLinha, saldoAnteriorConferido, conferenciaPeloSaldo: conferePeloSaldo && conferencia.conferidos ? conferencia : null };
+  return { lancamentos: saida, pagina: paginaDe, saldosDoDia, saldoAnteriorPelaLinha, saldoAnteriorConferido, conferenciaPeloSaldo: conferenciaDaCaixa ?? (conferePeloSaldo && conferencia.conferidos ? conferencia : null) };
 }
