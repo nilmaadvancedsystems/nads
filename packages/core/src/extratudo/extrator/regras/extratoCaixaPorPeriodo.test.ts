@@ -42,10 +42,15 @@ describe('o "Extrato por período" da Caixa escaneado (chamado 03CP5C, na 474)',
     expect(extratoDoPdf(paginas, 'banco', 2026).lancamentos.map(l => l.historico)).toEqual(['DEP DINHEIRO']);
   });
 
-  it('sem valor legível na coluna Valor, o saldo não entra no lugar: o lançamento fica de fora', () => {
+  it('sem valor legível na coluna Valor, o valor é a diferença dos saldos, e nunca o saldo da linha', () => {
     const r = extratoDoPdf([maio('5.3#7,A7D')], 'banco', 2026);
-    expect(valorDe(r.lancamentos, '2026-05-07')).toEqual([]);
+    expect(r.lancamentos.map(l => l.valor)).toEqual([540000, -537747, -37]);
+  });
+
+  it('o que o OCR leu não parece com a diferença dos saldos: o lançamento fica de fora, e a conferência avisa', () => {
+    const r = extratoDoPdf([maio('#x#D')], 'banco', 2026);
     expect(r.lancamentos.map(l => l.valor)).toEqual([540000, -37]);
+    expect(r.conferenciaPeloSaldo?.naoFecham).toBe(1);
   });
 
   it('o saldo do dia negativo do cheque especial sai certo', () => {
@@ -53,5 +58,73 @@ describe('o "Extrato por período" da Caixa escaneado (chamado 03CP5C, na 474)',
     const arquivo: ArquivoImportado = { id: 'a', lado: 'banco', nome: 'maio.pdf', importadoEm: '2026-11-09', modo: 'primeira', banco: 'caixa', saldoAnterior: 527, lancamentos };
     const empresa: EmpresaExtrator = { nome: 'T', auditoria: [], arquivos: [arquivo] };
     expect(diasNegativos(empresa, 'caixa', 'caixa', ['2026-05'])).toEqual([{ data: '2026-05-07', saldo: -537257 }]);
+  });
+});
+
+describe('o OCR da Caixa na 175 (Vitor, 07/12/2026: "tem o 1100,43, porém o sistema não leu")', () => {
+  const janeiro = [
+    ...cabecalho.filter(i => i.y !== 641),
+    ...linha(641, [['SALDO', 316], ['ANTERIOR', 339], ['R$', 489], ['14.242,23', 500], ['C', 533]]),
+    ...lanc(500, '02/01/2026', '15:11:35', 'AGUA VIVA', ['838,93', 443], ['D', 467], ['5.585,23', 489], ['C', 519]),
+    ...lanc(477, '02/01/2026', '15:09:53', 'FORTLEV', ['2.636,44', 443], ['D', 476], ['6.424,15', 489], ['C', 519]),
+    ...lanc(454, '02/01/2026', '15:08:57', 'ICASA', ['1.100,4A3D', 443.7], ['9.060,60', 489], ['C', 519]),
+    ...lanc(431, '02/01/2026', '15:07:50', 'HMT', ['2.553,60D', 443], ['10.161,03C', 489]),
+    ...lanc(408, '02/01/2026', '15:07:12', 'HANFER', ['1,527,60D', 443.7], ['—12.714,63C', 484]),
+  ];
+  it('o número a mais, a vírgula no lugar do ponto e o saldo com um dígito errado não tiram nem mudam lançamento', () => {
+    const r = extratoDoPdf([janeiro], 'banco', 2026);
+    expect(r.lancamentos.map(l => [l.historico, l.valor])).toEqual([['AGUA VIVA', -83893], ['FORTLEV', -263644], ['ICASA', -110043], ['HMT', -255360], ['HANFER', -152760]]);
+    expect(r.conferenciaPeloSaldo).toEqual({ conferidos: 5, naoFecham: 0, exemplos: [] });
+  });
+  it('o C lido como € ("12.115,00€C")', () => {
+    const r = extratoDoPdf([[...cabecalho, ...lanc(408, '26/05/2026', '11:27:03', 'DEP DINHEIRO', ['12.115,00€C', 443.7], ['12.120,27', 489], ['C', 523])]], 'banco', 2026);
+    expect(r.lancamentos.map(l => l.valor)).toEqual([1211500]);
+  });
+});
+
+describe('o "Extrato por Período" do aplicativo da Caixa (a 175, 10/2026)', () => {
+  it('cada lançamento no dia dele, com o primeiro, o sinal da saída e o nome de baixo', () => {
+    const pagina = [
+      ...linha(2052, [['Extrato por Período', 24]]), ...linha(1967, [['Ordenar', 313]]),
+      ...linha(1912, [['14 de Outubro de 2026, Quarta', 16], ['-', 226], ['feira', 229]]),
+      ...linha(1860, [['Recebimento Ted', 83]]), ...linha(1855, [['R$ 171,80', 290]]), ...linha(1833, [['Secretaria E Sedu', 83]]), ...linha(1827, [['14OUT', 318]]), ...linha(1811, [['Quota', 83]]),
+      ...linha(1782, [['Recebimento Ted', 83]]), ...linha(1777, [['R$ 578,55', 290]]), ...linha(1755, [['Pm Teste', 83]]), ...linha(1749, [['14OUT', 318]]),
+      ...linha(1700, [['Saldo do dia', 36], ['R$ 14.607,63', 250]]),
+      ...linha(508, [['02 de Outubro de 2026, Sexta', 16], ['-', 215], ['feira', 218]]),
+      ...linha(456, [['Deb Pix Chave', 83]]), ...linha(451, [['-', 269], ['R$ 4.193,00', 275]]), ...linha(429, [['Fulano de Tal', 83]]), ...linha(423, [['02OUT', 318]]),
+      ...linha(339, [['Saldo do dia', 36], ['R$ 13.857,28', 250]]), ...linha(274, [['Saldo Anterior', 36], ['R$ 18.050,28', 250]]),
+    ];
+    const r = extratoDoPdf([pagina], 'banco', 2026);
+    expect(r.lancamentos).toEqual([
+      { data: '2026-10-14', valor: 17180, historico: 'Recebimento Ted Secretaria E Sedu Quota' },
+      { data: '2026-10-14', valor: 57855, historico: 'Recebimento Ted Pm Teste' },
+      { data: '2026-10-02', valor: -419300, historico: 'Deb Pix Chave Fulano de Tal' },
+    ]);
+    expect(r.conferenciaPeloSaldo).toEqual({ conferidos: 2, naoFecham: 0, exemplos: [] });
+  });
+});
+
+describe('o extrato da Caixa com a Data Efetiva (a 287, 10/2026)', () => {
+  const bloco = (y: number, doc: string, linhas: string[], valor: string, saldo: string) => [
+    ...linha(y + 5, [['26/10/2026', 54]]), ...linha(y - 6, [['26/10 11:27', 54]]), ...linha(y, [[doc, 151], [valor, 545], [saldo, 717]]),
+    ...linhas.flatMap((t, i) => linha(y + 12.75 * ((linhas.length - 1) / 2 - i), [[t, 211]])),
+  ];
+  it('o tipo, o nome e o complemento ficam no lançamento deles, e o saldo do dia não é lançamento', () => {
+    const pagina = [
+      ...linha(445, [['Saldo anterior ao período solicitado', 54], ['R$ 1.000,00', 717], ['C', 781]]), ...linha(415, [['Extrato no período de 01/10/2026 à 31/10/2026', 49]]),
+      ...linha(390, [['Data', 54]]), ...linha(376, [['Data Efetiva', 54]]), ...linha(383, [['Documento', 151], ['Histórico', 211], ['Valor', 579], ['Saldo', 763]]),
+      ...bloco(345, '261127', ['DEB PIX CHAVE', 'DEPOSITO TESTE 00.000.000/0001-', '42', 'E00360305202610261426a4629ab748d'], '- R$ 200,00', 'R$ 800,00 C'),
+      ...bloco(294, '261520', ['PIX RECEBIDO DADOS CONTA', 'EDITORA TESTE', 'E6074694820261026182053396600668'], 'R$ 50,00', 'R$ 850,00 C'),
+      ...bloco(249, '262117', ['TAR PIX'], '- R$ 8,50', 'R$ 841,50 C'),
+      ...linha(217, [['26/10/2026', 54], ['SALDO DIA', 211], ['R$ 841,50 C', 717]]),
+    ];
+    const r = extratoDoPdf([pagina], 'banco', 2026);
+    expect(r.lancamentos).toEqual([
+      { data: '2026-10-26', valor: -20000, historico: '261127 DEB PIX CHAVE DEPOSITO TESTE 00.000.000/0001-42' },
+      { data: '2026-10-26', valor: 5000, historico: '261520 PIX RECEBIDO DADOS CONTA EDITORA TESTE' },
+      { data: '2026-10-26', valor: -850, historico: '262117 TAR PIX' },
+    ]);
+    expect(r.saldosDoDia).toEqual([{ data: '2026-10-26', saldo: 84150 }]);
+    expect(r.conferenciaPeloSaldo).toEqual({ conferidos: 3, naoFecham: 0, exemplos: [] });
   });
 });

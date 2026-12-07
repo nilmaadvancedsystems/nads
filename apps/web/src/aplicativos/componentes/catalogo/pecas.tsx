@@ -5,7 +5,7 @@ import {
   CalendarioDoMes, LogoFgts, LogoGovernoMinas, LogoInss, LogoReceitaFederal, LogoSimplesNacional, LogoWhatsApp, MarcaN, MenuSuspenso, Segmentado, SoltarArquivos, BlocosDeEscolha, SeletorMes, SeletorTema, Stat, type NomeIcone, type OpcoesModal,
 } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
-import { CampoAssinatura, FORMATOS_DE_ARQUIVO, IconeDeArquivo } from '@nads/ui';
+import { CampoAssinatura, CancelarComProgresso, FORMATOS_DE_ARQUIVO, IconeDeArquivo } from '@nads/ui';
 import { entregas, financeiro } from '@nads/core';
 import { CONCILIA, EXECUTOR, EXTRATUDO, TAREFAS, TODAS } from './telas';
 import type { Peca } from './tipos';
@@ -1189,6 +1189,8 @@ export const PECAS_BASE: Peca[] = [
   { id: 'correio-de-tarefas', tipo: 'botoes', nome: 'Correio das tarefas (pé do menu ☰)', descricao: 'Ao lado da engrenagem, para toda a equipe: o ícone da caixa de entrada (o envelope é dos Feedbacks do admin) com o número das tarefas em aberto da pessoa (pendente ou em andamento) no cantinho; sem nenhuma, só o ícone. O título diz "Minhas tarefas (N em aberto)". Abre a Central em Minhas tarefas', componente: 'CorreioDeTarefas', classes: ['drawer-icones', 'icon-btn', 'tdl-correio', 'tdl-correio-qtd'], telas: TAREFAS,
     uso: '<CorreioDeTarefas emAberto={3} titulo="Minhas tarefas (3 em aberto)" abrir={abrir} />',
     demo: () => <div className="drawer-icones"><CorreioDeTarefas emAberto={3} titulo="Minhas tarefas (3 em aberto)" abrir={nada} /><CorreioDeTarefas emAberto={0} titulo="Minhas tarefas (0 em aberto)" abrir={nada} /><BotaoIcone icone="settings" titulo="Configurações" /></div> },
+  { id: 'cancelar-com-progresso', tipo: 'botoes', nome: 'Cancelar com o carregamento em volta', descricao: 'O × de 28 px com o andamento na borda: verde com a porcentagem, um pedaço girando enquanto conecta e a volta toda amarela na fila; no lugar da barra com o Cancelar ao lado', componente: 'CancelarComProgresso', classes: ['x-progresso'], telas: ['e-importacao', 'c-verificar'],
+    demo: () => <><CancelarComProgresso pct={35} onCancelar={nada} titulo="35%" /><CancelarComProgresso pct={80} onCancelar={nada} titulo="80%" /><CancelarComProgresso conectando onCancelar={nada} titulo="Conectando" /><CancelarComProgresso fila onCancelar={nada} titulo="Na fila" /><CancelarComProgresso pct={60} titulo="Sem cancelar" /></> },
   { id: 'selo-da-tarefa', tipo: 'selos', nome: 'Status e prioridade da tarefa (Central de tarefas)', descricao: 'O status no selo suave com a bolinha na cor da legenda do Toriba — Pendente amarelo, Em andamento azul (badge-info, novo), Concluída verde, Cancelada cinza — e a prioridade: Urgente vermelho e Alta amarelo no selo; Normal e Baixa só no texto, para a lista não virar um mar de selos', componente: 'SeloDoStatus · SeloDaPrioridade', classes: ['badge badge-suave', 'badge-warn', 'badge-info', 'badge-ok', 'badge-neutral', 'badge-bad'], telas: ['t-central-tarefas'],
     demo: () => (
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>

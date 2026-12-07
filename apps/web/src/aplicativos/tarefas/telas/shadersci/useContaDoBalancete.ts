@@ -66,14 +66,16 @@ export function useContaDoBalancete(vm: VmShadersCi, b: sci.BalanceteSci, conta:
   }) : []), [provisoes, abertas, conta, caixa, banco, extrato, historico, juros]);
   const [gerando, setGerando] = useState(false);
 
+  /** os pagamentos desta conta, os da planilha e os do Importar no SCI (07/12/2026) */
+  const paraOSci = () => sci.lancamentosDoShaderParaOSci(lancamentosDos(previa), sci.planoComOBalancete(sci.planoDoSci(sci.planoDaConsulta(todos, vm.plano)), b), vm.cnpj);
+
   async function gerar() {
     if (!provisoes || !previa.length || codigo == null) return;
     if (!caixa) { aviso({ tom: 'info', titulo: 'Falta a conta do caixa', texto: 'Escolha o código da conta do caixa no SCI.' }); return; }
     if (!historico) { aviso({ tom: 'info', titulo: 'Falta o histórico', texto: 'Digite o número do histórico padrão do SCI do pagamento.' }); return; }
     setGerando(true);
     try {
-      const plano = sci.planoComOBalancete(sci.planoDoSci(sci.planoDaConsulta(todos, vm.plano)), b);
-      const lsci = sci.lancamentosDoShaderParaOSci(lancamentosDos(previa), plano, vm.cnpj);
+      const lsci = paraOSci();
       const lote = await loteParaAPlanilha({ codigo, empresa: vm.empresa?.nome || '', lancamentos: lsci, origem: 'pagamentos da conta ' + conta.codigo, aviso });
       if (lote == null) return;
       const bytes = sci.planilhaDoSci(lsci, lote);
@@ -94,7 +96,7 @@ export function useContaDoBalancete(vm: VmShadersCi, b: sci.BalanceteSci, conta:
     banco, setBanco: (v: string) => { setBanco(v); guardar({ banco: v }); }, nomeDoBanco: nomeDa(banco),
     historico, setHistorico: (v: string) => { setHistorico(v); guardar(lado === 'debito' ? { historicoRecebimento: v } : { historico: v }); },
     juros, setJuros: (v: string) => { setJuros(v); guardar({ juros: v }); }, nomeDosJuros: nomeDa(juros),
-    extrato, previa, gerando, gerar: () => { void gerar(); },
+    extrato, previa, gerando, gerar: () => { void gerar(); }, paraOSci,
     /** o nome da contrapartida (pelo balancete) */
     nomeDa,
   };
@@ -159,14 +161,16 @@ export function useFechamentoDoBalancete(vm: VmShadersCi, b: sci.BalanceteSci) {
   const caixaDepois = saldoDoCaixa != null && f ? saldoDoCaixa + f.movimentoNoCaixa : null;
   const [gerando, setGerando] = useState(false);
 
+  /** os lançamentos do fechamento, os da planilha e os do Importar no SCI (07/12/2026) */
+  const paraOSci = () => sci.lancamentosDoShaderParaOSci(f?.lancamentos || [], sci.planoComOBalancete(sci.planoDoSci(sci.planoDaConsulta(todos, vm.plano)), b), vm.cnpj);
+
   async function pagarTudo() {
     if (!f || !f.lancamentos.length || codigo == null) return;
     const faltaHistorico = f.lancamentos.some(l => !l.historico);
     if (faltaHistorico) { aviso({ tom: 'info', titulo: 'Falta o histórico', texto: 'Digite o número do histórico padrão do SCI do pagamento' + (f.pagamentos.some(p => p.provisao.debito === p.conta.codigo) ? ' e do recebimento.' : '.') }); return; }
     setGerando(true);
     try {
-      const plano = sci.planoComOBalancete(sci.planoDoSci(sci.planoDaConsulta(todos, vm.plano)), b);
-      const lsci = sci.lancamentosDoShaderParaOSci(f.lancamentos, plano, vm.cnpj);
+      const lsci = paraOSci();
       const lote = await loteParaAPlanilha({ codigo, empresa: vm.empresa?.nome || '', lancamentos: lsci, origem: 'fechamento ' + de + ' a ' + ate, aviso });
       if (lote == null) return;
       baixarBytes(sci.planilhaDoSci(lsci, lote), sci.nomeDaPlanilhaSci(vm.cnpj, ate, 'fechamento', lote), sci.TIPO_XLSX_SCI);
@@ -202,7 +206,7 @@ export function useFechamentoDoBalancete(vm: VmShadersCi, b: sci.BalanceteSci) {
     saldoDoBanco, bancoDepois, saldoDoCaixa, caixaDepois,
     /** a diferença entre o banco depois dos pagamentos e o saldo final do extrato (null = não dá para conferir) */
     diferencaNoBanco: bancoDepois != null && extrato?.saldoFinal != null ? bancoDepois - extrato.saldoFinal : null,
-    gerando, pagarTudo: () => { void pagarTudo(); },
+    gerando, pagarTudo: () => { void pagarTudo(); }, paraOSci,
   };
 }
 

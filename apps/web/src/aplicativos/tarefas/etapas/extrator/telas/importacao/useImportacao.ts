@@ -241,11 +241,11 @@ export function useImportacao() {
    * arquivo sem nada (sem lançamento e sem o "sem movimento") não grava nem avisa e volta 'vazio', para quem chama tentar o
    * próximo arquivo do mês (Vitor, 19/10/2026, na 450: o "MM-2026 (1).pdf" eram comprovantes e o nads dizia que trouxe).
    */
-  async function importarDoDrive(banco: string, arquivo: { id: string; nome: string }, conteudo: ArrayBuffer, mes?: string, tentativa = false, marca?: string): Promise<boolean | 'vazio'> {
+  async function importarDoDrive(banco: string, arquivo: { id: string; nome: string }, conteudo: ArrayBuffer | x.ArquivoLido, mes?: string, tentativa = false, marca?: string): Promise<boolean | 'vazio'> {
     setMensagemBruta(null);
     setLendoLinha(banco + '|banco');
     try {
-    let lido = await x.lerArquivo(arquivo.nome, new Uint8Array(conteudo), 'banco');
+    let lido = conteudo instanceof ArrayBuffer ? await x.lerArquivo(arquivo.nome, new Uint8Array(conteudo), 'banco') : conteudo;
     // o arquivo de outro banco na pasta desta conta não entra (Vitor, 12/11/2026, na 429: a InfinitePay no Santander)
     if (x.deOutroBanco(lido.bancoNoTexto, marca)) {
       const nomeDe = (id?: string) => empresas.BANCOS_CONHECIDOS.find(b => b.id === id)?.nome || id || '';
@@ -574,6 +574,8 @@ export function useImportacao() {
     /** os importados do computador lidos por um leitor mais velho: o useDriveDaLinha relê pelo PDF do mês no Drive (26/10/2026) */
     extratosParaRelerPeloDrive,
     relerExtrato: (arquivoId: string, lido: x.ArquivoLido) => s.aplicar(e => x.relerExtrato(e, arquivoId, lido, new Date())),
+    /** o extrato estava ligado ao arquivo de outro mês no Drive (07/12/2026): liga ao certo */
+    religarAoDrive: (arquivoId: string, drive: { id: string; nome: string }) => s.aplicar(e => x.definirDriveDoArquivo(e, arquivoId, drive, new Date())),
     /** quem marca o mês como sem movimento quando o extrato importado não teve movimento */
     aoSemMovimento: (fn: (banco: string, meses: string[]) => void) => { aoSemMovimento.current = fn; },
     gravarSaldoAnterior: (arquivoId: string, saldo: number) => s.aplicar(e => x.definirSaldoAnterior(e, arquivoId, saldo, new Date())),

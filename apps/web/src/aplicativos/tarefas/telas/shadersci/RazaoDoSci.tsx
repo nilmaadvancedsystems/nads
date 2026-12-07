@@ -3,7 +3,7 @@
 // campos da consulta" que o SCI exporta (.xls), lida e mostrada na tabela do minimum, com o nome das contas e dos históricos. Só para
 // ver: nada volta para o SCI nem para os Lançamentos. O arquivo fica guardado por empresa, só neste navegador.
 import { sci } from '@nads/core';
-import { BotaoAcao, CampoDataComCalendario, Icone, LogoSci, MenuSuspenso, SeletorMes, Vazio, useRetorno } from '@nads/ui';
+import { CancelarComProgresso, BotaoAcao, CampoDataComCalendario, Icone, LogoSci, MenuSuspenso, SeletorMes, Vazio, useRetorno } from '@nads/ui';
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { AcoesDoTopo } from '../../../../comum/topo';
@@ -503,9 +503,9 @@ export function SituacaoDoRobo({ robo }: { robo: RoboDoSci }) {
   if (!barra && !texto) return null;
   return (
     <div className={'imp-robo-fiscal sci-contab-robo' + (robo.erro ? ' ext-neg' : '')} role="status" aria-label={barra ? (naFila ? 'Na fila do robô' : 'Puxando do SCI') : undefined}>
-      {barra && <div className={'imp-robo-barra' + (robo.conectando && !robo.lendo ? ' conectando' : '') + (naFila ? ' fila' : '')}><span style={(robo.conectando && !robo.lendo) || naFila ? undefined : { width: (robo.lendo ? 100 : Math.max(4, robo.pct)) + '%' }} /></div>}
+      {barra && <CancelarComProgresso className="imp-robo-cancelar" pct={robo.lendo ? 100 : robo.pct} conectando={robo.conectando && !robo.lendo} fila={naFila} rotulo="Cancelar o robô"
+        onCancelar={robo.andando && !robo.conectando ? robo.cancelar : undefined} titulo={robo.andando && !robo.conectando ? 'Cancelar: o robô para e fecha as janelas do SCI' : undefined} />}
       {texto && <span className={naFila ? 'imp-robo-fila' : undefined}>{texto}</span>}
-      {robo.andando && !robo.conectando && <button type="button" className="btn btn-ghost btn-sm imp-robo-cancelar" onClick={robo.cancelar} title="O robô para e fecha as janelas do SCI">Cancelar</button>}
     </div>
   );
 }
@@ -520,9 +520,9 @@ function SituacaoDaExclusao({ exclusao }: { exclusao: ExcluirNoSci }) {
   if (!exclusao.andando && !texto) return null;
   return (
     <div className={'imp-robo-fiscal sci-contab-robo' + (exclusao.erro ? ' ext-neg' : '')} role="status" aria-label={exclusao.andando ? 'Excluindo no SCI' : undefined}>
-      {exclusao.andando && <div className={'imp-robo-barra' + (exclusao.conectando ? ' conectando' : '') + (naFila ? ' fila' : '')}><span style={exclusao.conectando || naFila ? undefined : { width: Math.max(4, exclusao.pct) + '%' }} /></div>}
+      {exclusao.andando && <CancelarComProgresso className="imp-robo-cancelar" pct={exclusao.pct} conectando={exclusao.conectando} fila={naFila} rotulo="Cancelar o robô"
+        onCancelar={exclusao.conectando ? undefined : exclusao.cancelar} titulo={exclusao.conectando ? undefined : 'Cancelar: o robô para (as janelas do SCI ficam como estão)'} />}
       {texto && <span className={naFila ? 'imp-robo-fila' : undefined}>{texto}</span>}
-      {exclusao.andando && !exclusao.conectando && <button type="button" className="btn btn-ghost btn-sm imp-robo-cancelar" onClick={exclusao.cancelar} title="O robô para (as janelas do SCI ficam como estão)">Cancelar</button>}
     </div>
   );
 }

@@ -16,12 +16,16 @@
 # A planilha: a coluna I (CNPJ da filial) vazia, nem cabeçalho; preenchida, o SCI diz "Arquivo não corresponde ao leiaute esperado".
 # As datas, o Plano de troca e as caixas de marcar ficam como o SCI abre.
 #
-# Uso:  python sci_importar_planilha.py <empresa> "<arquivo .xlsx>"
+# Com o nome da empresa (07/12/2026, o "Importar no SCI" do nads), antes do ✔ o robô confere que a janela mostra essa empresa: o
+# código do nads em outra empresa do SCI para ali, sem importar nada.
+#
+# Uso:  python sci_importar_planilha.py <empresa> "<arquivo .xlsx>" ["<nome da empresa>"]
 #   ex.: python sci_importar_planilha.py 583 "C:\Users\Vitor\Downloads\Lote M00583BR6W - 583 - teste de exclusao.xlsx"
 import os
 import re
 import sys
 import time
+import unicodedata
 
 import win32con
 import win32gui
@@ -145,6 +149,36 @@ def textos_da_janela(h):
     return nomes
 
 
+# as palavras que não dizem qual é a empresa (muitas têm)
+PALAVRAS_COMUNS = {'LTDA', 'EIRELI', 'EPP', 'MEI', 'CIA', 'COMERCIO', 'COMERCIAL', 'INDUSTRIA', 'SERVICOS', 'SERVICO', 'EMPRESA', 'SOCIEDADE',
+                   'ASSOCIACAO', 'PRODUTOS', 'TRANSPORTES', 'TRANSPORTE', 'CONSTRUTORA', 'CONSTRUCOES', 'RESTAURANTE', 'SUPERMERCADO', 'PADARIA', 'MATERIAIS', 'DISTRIBUIDORA',
+                   'REPRESENTACOES', 'PARTICIPACOES', 'EMPREENDIMENTOS', 'DOS', 'DAS', 'COM', 'PARA', 'IMPORTACAO', 'LANCAMENTOS', 'LAYOUT', 'MINIMUM'}
+
+
+def palavras(texto):
+    limpo = unicodedata.normalize('NFD', texto or '').encode('ascii', 'ignore').decode().upper()
+    return {p for p in re.split(r'[^A-Z0-9]+', limpo) if len(p) >= 3 and not p.isdigit()}
+
+
+def conferir_empresa(h, codigo, nome):
+    """A janela mostra o nome da empresa do código digitado: tem de ter alguma palavra do nome que veio do nads."""
+    esperadas = palavras(nome) - PALAVRAS_COMUNS or palavras(nome)
+    if not esperadas:
+        raise Parou('o pedido veio sem o nome da empresa para conferir')
+    vistos = []
+
+    def achou():
+        vistos[:] = textos_da_janela(h)
+        for e in uia.window(handle=h).descendants(control_type='Edit'):
+            v = valor(e)
+            if v and v not in vistos:
+                vistos.append(v)
+        return esperadas & set().union(*[palavras(t) for t in vistos])
+    if not esperar(achou, 8, 1):
+        raise Parou('não vi o nome da empresa ' + codigo + ' (' + nome + ') na Importação; não importei nada. Na tela: ' + ' · '.join(vistos)[:250])
+    print('empresa conferida: ' + codigo + ' ' + nome, flush=True)
+
+
 def abrir_importacao(principal):
     frente(principal)
     win32gui.PostMessage(principal, win32con.WM_COMMAND, MENU_DA_IMPORTACAO, 0)
@@ -168,7 +202,7 @@ def janelas_do_sci(pid, fora):
     return achadas
 
 
-def acompanhar(principal, h_imp, vistas, segundos=180):
+def acompanhar(principal, h_imp, vistas, segundos=360):
     """Depois do ✔: lê cada janela nova do SCI. Só OK: lê, fecha e segue. Outra pergunta: para e deixa na tela.
     vistas = as janelas de antes do clique (a Confirmação abre durante o clique, antes de começar a olhar)."""
     pid = win32process.GetWindowThreadProcessId(principal)[1]
@@ -247,6 +281,7 @@ def main():
     if not os.path.isfile(arquivo):
         print('não achei o arquivo: ' + arquivo)
         sys.exit(2)
+    nome = sys.argv[3].strip() if len(sys.argv) > 3 else ''
     principal = janela('TfrUnico')
     if not principal:
         print('o SCI (Novo Visual Contábil) não está aberto')
@@ -261,6 +296,8 @@ def main():
         if valor(e).lstrip('0') != codigo.lstrip('0'):
             raise Parou('a Empresa ficou "' + valor(e) + '", não a ' + codigo)
         print('empresa: ' + codigo, flush=True)
+        if nome:
+            conferir_empresa(h, codigo, nome)
         g = campo(h, CAMPO_GERADOR, 'Gerador')
         digitar(h, g, GERADOR)
         if valor(g) != GERADOR:

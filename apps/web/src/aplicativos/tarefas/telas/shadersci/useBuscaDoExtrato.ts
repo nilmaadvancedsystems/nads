@@ -59,8 +59,19 @@ export function useBuscaDoExtrato(o: { codigo: number | null; bancos: readonly B
     try {
       const pasta = await drive.pastaDoCliente(o.codigo);
       if (!pasta) { setErro('A empresa não tem pasta no Drive (pelo código ' + o.codigo + ').'); return; }
-      const r = x.acharExtratoNoDrive(pasta.itens, pasta.raiz, mes, banco ? { nome: banco.nome, marca: banco.marca, conta: banco.conta } : { nome: '' });
-      if (r.situacao === 'achou' && r.arquivo) { await usarDoDrive(r.arquivo); return; }
+      const conta = banco ? { nome: banco.nome, marca: banco.marca, conta: banco.conta } : { nome: '' };
+      const r = x.acharExtratoNoDrive(pasta.itens, pasta.raiz, mes, conta);
+      if (r.situacao === 'achou' && r.arquivo) {
+        // o arquivo com o nome do mês pode ser de outro (07/12/2026): vale o que tem o mês dentro, dele ou dos vizinhos
+        const ler = async (a: { id: string; nome: string }) => x.lerArquivo(a.nome, new Uint8Array(await drive.baixar(a.id, a.nome)), 'banco');
+        const lido = await ler(r.arquivo);
+        if (!x.leituraDeOutroMes(lido, mes)) { await usarDoDrive(r.arquivo); return; }
+        for (const a of x.extratosVizinhosNoDrive(pasta.itens, pasta.raiz, mes, conta, x.mesesDaLeitura(lido).slice(0, 2))) {
+          if (a.id !== r.arquivo.id && x.mesesDaLeitura(await ler(a)).includes(mes)) { await usarDoDrive(a); return; }
+        }
+        setErro('O arquivo ' + r.arquivo.nome + ' do Drive é de ' + x.mesesDaLeitura(lido).map(rotuloDoMes).join(', ') + ', e não de ' + rotuloDoMes(mes) + '.');
+        return;
+      }
       setCandidatos(r.candidatos);
       setErro(x.mensagemDaBuscaDoExtrato(r, rotuloDoMes(mes)));
     } catch (e) { setErro('Não consegui olhar o Drive: ' + mensagem(e)); } finally { setLendo(l => (l.startsWith('Procurando') ? '' : l)); }

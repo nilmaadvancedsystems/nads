@@ -37,7 +37,7 @@ LAYOUT = 'Importação Personalizada - Excel'
 # os lotes da Vendas no cartão (04/12/2026, Vitor: "em lotes diferentes": "Cielo em CIELO 10/2026 e vendas sem cartão, SAIDAS/2026"):
 # o da bandeira por mês e o das saídas por ano. Esses o robô pesquisa primeiro e, sem eles, cria uma vez com o nome pedido (da
 # próxima vez a pesquisa acha). O MOVIMENTO nunca é criado
-LOTES_QUE_CRIA = re.compile(r'^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}/\d{4}$|^SAIDAS/\d{4}$')
+LOTES_QUE_CRIA = re.compile(r'^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}/\d{4}$|^SAIDAS/\d{4}$|^BNB [A-Z]{3} A [A-Z]{3}$')   # o BNB da 581 (07/12/2026, Vitor: "em um novo lote chamado BNB JAN a OUT")
 _PEDIDO = LOTE.strip().upper()
 LOTE_NADS = _PEDIDO if re.match(r'^MOVIMENTO \d{4}$', _PEDIDO) or LOTES_QUE_CRIA.match(_PEDIDO) else 'MOVIMENTO ' + time.strftime('%Y')
 PODE_CRIAR = bool(LOTES_QUE_CRIA.match(LOTE_NADS))
@@ -280,6 +280,13 @@ def escolher_layout(imp, lay, tentativa):
     rl = lay.rectangle()
     pop = janelas('TcxPopupEditPopupWindow')
     if not pop:
+        # a janela da importação na frente antes da lupa (07/12/2026: a lista fechou sozinha no meio e a 2ª lupa não abriu)
+        try:
+            import alterdata_processo
+            alterdata_processo.trazer_para_frente(imp.handle)
+        except Exception:
+            pass
+        time.sleep(.3 if tentativa == 1 else 1)
         clique('lupa do layout' + (' (de novo)' if tentativa > 1 else ''))
         mouse.click(coords=(rl.right - 12, (rl.top + rl.bottom) // 2))
         pop = esperar(lambda: janelas('TcxPopupEditPopupWindow'), 5)
@@ -298,6 +305,9 @@ def escolher_layout(imp, lay, tentativa):
         clique('pesquisa da lupa: Personalizada - Excel')
         mouse.click(coords=((rb.left + rb.right) // 2, (rb.top + rb.bottom) // 2))
         time.sleep(.2)
+        if not janelas('TcxPopupEditPopupWindow'):   # fechou com o clique: não digita em outra janela
+            print('DIAG: a lista da lupa fechou no clique da pesquisa (tentativa ' + str(tentativa) + ', pesquisa em ' + str((rb.left, rb.top, rb.right, rb.bottom)) + ')', flush=True)
+            return
         # limpa pelo Backspace (o Ctrl+A não seleciona nessa caixa: a 2ª pesquisa virava "ExcelPersonalizada") e pesquisa o nome
         # sem o acento ("Excel" só trazia o "excel teste" na frente)
         keyboard.send_keys('{END}' + '{BACKSPACE 40}', pause=0.01)
@@ -475,22 +485,44 @@ try:
                 if busca:
                     clique('pesquisa do lote: ' + LOTE_NADS)
                     colar(busca[0], LOTE_NADS)
-                    time.sleep(1.2)
+                    try:
+                        busca[0].type_keys('{ENTER}')   # pesquisa no Enter, como a pesquisa do lançamento novo
+                        time.sleep(1.5)
+                        print('DIAG: a pesquisa do lote ficou "' + (busca[0].window_text() or '') + '"', flush=True)
+                    except Exception:   # a pesquisa fechou no Enter (escolheu a linha): o nome do lote é conferido depois
+                        pass
                 grade = sorted(filhos(pesq, 'TcxGridSite'), key=lambda c: c.rectangle().top)
                 sel = [b for b, t in botoes(pesq) if t == 'Selecionar']
-                if grade and sel:
+                # o duplo clique na linha escolhe o lote (07/12/2026, Vitor: "tem que dar duplo clique depois de pesquisar": o clique e
+                # o Selecionar deixavam a pesquisa aberta); a altura da 1ª linha depende do cabeçalho. O nome é conferido depois
+                def aberta():
+                    try:
+                        return pesq.is_visible()
+                    except Exception:
+                        return False
+                if grade and aberta():
                     rg = grade[0].rectangle()
-                    clique('1ª linha da pesquisa')
-                    mouse.click(coords=(rg.left + int(120 * k), rg.top + int(30 * k)))
-                    time.sleep(.4)
-                    clique('Selecionar')
-                    sel[0].click_input()
-                    time.sleep(1)
+                    print('DIAG: a grade da pesquisa do lote ' + str(rg.width()) + 'x' + str(rg.height()) + ' em ' + str(rg.left) + ',' + str(rg.top), flush=True)
+                    for y in (30, 42, 54):
+                        clique('duplo clique na 1ª linha da pesquisa (' + str(y) + ')')
+                        mouse.double_click(coords=(rg.left + int(120 * k), rg.top + int(y * k)))
+                        time.sleep(1)
+                        if not aberta():
+                            print('DIAG: o duplo clique escolheu o lote (' + str(y) + ' pontos do topo da grade)', flush=True)
+                            break
+                        if mensagens_abertas():
+                            break
+                    if sel and aberta() and not mensagens_abertas():
+                        clique('Selecionar')
+                        sel[0].click_input()
+                        time.sleep(1)
                 for w in mensagens_abertas():   # "nenhum registro selecionado" e afins: lê e fecha
                     print('DIAG: mensagem na pesquisa do lote "' + texto_da_mensagem(w) + '"', flush=True)
                     apertar(w, ('OK', 'Ok', 'Fechar'))
                     time.sleep(.4)
-                if pesq.is_visible():   # não selecionou (o lote não existe): fecha a pesquisa
+                if aberta():   # não selecionou (o lote não existe): fecha a pesquisa
+                    if not PODE_CRIAR:
+                        print('DIAG: ' + com_tela('a pesquisa do lote na tela', 'lote'), flush=True)
                     print('DIAG: a pesquisa do lote ficou aberta: o lote não existe', flush=True)
                     if not apertar(pesq, ('Fechar', 'Cancelar', 'Sair')):
                         pesq.type_keys('{ESC}')
@@ -545,17 +577,18 @@ try:
         falhar('não achei o campo Layout de importação')
     lay = lay[0]
     print('DIAG: layout na tela antes "' + (lay.window_text() or '') + '"', flush=True)
-    for tentativa in (1, 2):
+    for tentativa in (1, 2, 3, 4):
         if (lay.window_text() or '').strip() == LAYOUT:
             break
         escolher_layout(imp, lay, tentativa)
     if (lay.window_text() or '').strip() != LAYOUT:
+        motivo = com_tela('não consegui escolher o layout "' + LAYOUT + '": na tela ficou "' + (lay.window_text() or '') + '"', 'layout')   # a foto antes de fechar a lista
         for w in janelas('TcxPopupEditPopupWindow'):   # a lista que ficou aberta: fecha (o campo continua como estava)
             try:
                 w.type_keys('{ESC}')
             except Exception:
                 pass
-        falhar('não consegui escolher o layout "' + LAYOUT + '": na tela ficou "' + (lay.window_text() or '') + '"')
+        falhar(motivo)
 
     # ── tudo conferido antes do Concluir
     confere = {

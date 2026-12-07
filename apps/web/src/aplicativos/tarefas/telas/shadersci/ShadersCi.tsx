@@ -17,16 +17,22 @@ import { Paleta, type ItemDaPaleta } from './Paleta';
 import { BaixaNoCaixa } from './BaixaNoCaixa';
 import { ContabilizacaoDoSci } from './ContabilizacaoDoSci';
 import { ExtratoParaSci } from './ExtratoParaSci';
+import { BotaoImportarNoSci, JanelaImportarNoSci } from './ImportarNoSci';
 import { RazaoDoSci, temConsultaDoSci } from './RazaoDoSci';
+import { ContextoImportarNoSci, useImportarNoSci } from './useImportarNoSci';
 import { useShadersCi, type ColunaDosLancamentos, type Formulario, type VmShadersCi } from './useShadersCi';
 
 export function ShadersCi() {
   const vm = useShadersCi();
+  // o Importar no SCI (07/12/2026): um só para todas as telas do minimum, segue andando na troca de app
+  const importador = useImportarNoSci({ codigo: vm.empresa?.codigo ?? null, empresa: vm.empresa?.nome || '' });
   if (!vm.carregada) return null;
   // os Lançamentos do SCI e o Extratudo, dentro da empresa (25/11/2026); sem app aberto, a tela inicial com os dois
   const lancamentos = vm.app === 'lancamentos';
   return (
+    <ContextoImportarNoSci.Provider value={importador}>
     <section className="sci">
+      <JanelaImportarNoSci plano={vm.plano} />
       {/* o título da página é a empresa aberta, no lugar de "minimum" (24/11/2026: "troque o titulo minimum pelo nome da empresa numero e nome") */}
       {/* só o número e a setinha (30/11/2026: "pode colocar a empresa com apenas o numero e a setinha"); o nome na dica */}
       {/* na tela inicial (sem app aberto), o número e o nome inteiro (01/12/2026: "nessa tela inicial pode colocar o nome inteiro da empresa") */}
@@ -78,6 +84,7 @@ export function ShadersCi() {
             vai ser bom"): o central só aparece com a tela zerada, o olho sempre */}
         {lancamentos && <button type="button" className="btn btn-outline sci-btn-icone" onClick={() => vm.abrirApp('razao')} title="Visualizar lançamentos do SCI" aria-label="Visualizar lançamentos do SCI"><Icone nome="olho" /></button>}
         {lancamentos && <button type="button" className="btn btn-outline sci-btn-icone" disabled={!vm.podeExportar} onClick={vm.exportar} title="Planilha do SCI: a planilha para o gerador do SCI (linha inicial 2, descarta 0 no fim), pronta para importar" aria-label="Baixar a Planilha do SCI"><LogoExcel /></button>}
+        {lancamentos && <BotaoImportarNoSci soIcone desabilitado={!vm.podeExportar} origem="lançamentos" lancamentos={vm.paraOSci} />}
         {/* a busca na linha dos botões, para economizar espaço (25/11/2026: "Deixa na mesma linha da barra de pesquisa"), a última da
             fila, na extrema direita (25/11/2026: "Busca na extrema direita, perdao, o ultimo da fila") */}
         {lancamentos && <FiltroEBusca vm={vm} />}
@@ -87,6 +94,7 @@ export function ShadersCi() {
       {/* a Baixa no caixa (26/11/2026): as vendas da consulta do SCI viram a baixa D Caixa × C Clientes, na planilha do SCI */}
       {lancamentos ? <Tabela vm={vm} /> : vm.app === 'razao' ? <RazaoDoSci vm={vm} /> : vm.app === 'contabilizacao' ? <ContabilizacaoDoSci vm={vm} /> : vm.app === 'extrato' ? <ExtratoParaSci min={vm} /> : vm.app === 'baixa' ? <BaixaNoCaixa min={vm} /> : vm.app === 'extratudo' ? <NomeDoAppDasJanelas value="Extratudo"><Lancatudo pagina="lancamentos" minimum={vm.extratudo} /></NomeDoAppDasJanelas> : <TelaInicial vm={vm} />}
     </section>
+    </ContextoImportarNoSci.Provider>
   );
 }
 

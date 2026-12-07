@@ -1670,7 +1670,6 @@ td.imp-planilha-dica{color:var(--warn);font-size:var(--fs-12);}
 .imp-mov-pdf + .imp-mov-periodo{margin-left:-17px;border-top-left-radius:0;border-bottom-left-radius:0;}
 .imp-mov-topo .imp-mov-pdf:has(+ .imp-mov-periodo){border-top-right-radius:0;border-bottom-right-radius:0;}
 /* o Drive buscando vários meses vira "Cancelar"; o resto da tela fica travado até acabar */
-.imp-cancelar{border-color:var(--accent);}
 label.btn.is-locked{opacity:.5;pointer-events:none;}
 .imp-topo.travado .popover-wrap > .btn{opacity:.5;pointer-events:none;}
 .imp-mov-total{display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:var(--fs-13);color:var(--ink-muted);}
@@ -1738,7 +1737,6 @@ html.na-etapa .imp-aviso{top:calc(var(--vista-topo,0px) + 12px);}
 .imp-robo-diag{flex:1 0 100%;}
 /* a tela travada enquanto o robô puxa do Alterdata (17/11/2026): nada responde ao clique; a barra continua à mostra */
 .imp-robo-bloqueio{position:fixed;inset:0;z-index:60;cursor:progress;background:transparent;}
-.imp-robo-fiscal .imp-robo-barra{flex:1 1 200px;}
 /* o botão só com a marca do Alterdata (17/11/2026) */
 .btn-icone-alterdata{padding-inline:12px;min-width:44px;justify-content:center;gap:6px;}
 .imp-robo-diag pre{max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:11px;background:var(--surface-2);padding:8px;border-radius:6px;}
@@ -7661,13 +7659,11 @@ tr:hover .icon-btn.ini-sino-cobrar,.ini-linha:hover .icon-btn.ini-sino-cobrar{co
 .drive-nav-nome{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .drive-nav-info{flex:0 0 auto;font-size:12px;color:var(--ink-muted);display:inline-flex;align-items:center;}
 .drive-nav-vazio{padding:16px;margin:0;}
-/* o robô puxando no ⬆ (17/11/2026): a barra e o × no lugar do botão; o Cancelar fica acima da camada que trava a tela */
-.imp-robo-mini{display:inline-flex;align-items:center;gap:6px;min-width:96px;}
+/* o robô puxando no ⬆ (17/11/2026): o × com o andamento em volta no lugar do botão; o Cancelar fica acima da camada que trava a tela */
+.imp-robo-mini{display:inline-flex;align-items:center;gap:6px;}
 /* o Escolher arquivo do Verificar por conta com o botão Vitor ao lado (17/11/2026) */
 .vc-razao-linha{display:flex;align-items:stretch;gap:8px;}
 .vc-razao-linha .file-picker{flex:1 1 auto;min-width:0;}
-.vc-razao-linha .imp-robo-mini{min-width:140px;}
-.imp-robo-mini .imp-robo-barra{flex:1 1 60px;min-width:60px;}
 .imp-robo-cancelar{position:relative;z-index:61;}
 /* o Lançatudo (17/11/2026): o extrato em lançamentos para o Alterdata. A lista é a do LCDPR com a conta devedora e a credora,
    a janela da linha é o Lançamentos (Cadastramento) do Alterdata no desenho da do LCDPR, e o plano de contas abre em árvore,
@@ -8688,7 +8684,6 @@ section.card.cmc-lista > h3.cart-titulo{margin:0;padding:12px 16px;border-bottom
 .sci-puxar input.sci-puxar-ano{width:72px;text-align:center;font-variant-numeric:tabular-nums;}
 .sci-puxar-botao img{display:block;}
 .sci-contab-robo{max-width:720px;margin:0 auto 10px;}
-.sci-contab-robo .imp-robo-barra{flex:1 1 200px;}
 /* o "Quero visualizar lançamentos", centrado (25/11/2026): embaixo da tabela, ou no meio da área vazia */
 .sci-ver-razao{display:flex;justify-content:center;margin-top:18px;}
 /* sem lançamento, no centro exato da tela (o resto da tela continua clicável) */
@@ -9158,6 +9153,27 @@ tr.cad-linha-sci:hover > td{background:color-mix(in srgb,var(--info, #3b82f6) 20
 .bal-conta table{margin-bottom:12px;background:var(--surface);border:1px solid var(--border);}
 .bal-campos{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin:8px 0 12px;}
 .bal-campos .btn{margin-top:18px;}
+/* o Importar no SCI do minimum (07/12/2026): a janela com as linhas, a chave e a situação de cada uma */
+.modal.modal-centro.isci{max-width:min(1080px,96vw);max-height:92vh;display:flex;flex-direction:column;gap:10px;text-align:left;}
+.modal.modal-centro.isci.isci-antes{max-width:560px;}
+.isci .modal-actions{justify-content:flex-start !important;padding-top:4px !important;}
+.isci-linha{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:var(--fs-13);}
+.isci-linha select{max-width:420px;}
+.isci-so{display:inline-flex;align-items:center;gap:6px;cursor:pointer;}
+.modal.modal-centro.isci .isci-erro{color:var(--danger);}
+.modal.modal-centro.isci .isci-aviso{color:var(--warn);}
+.isci-tabela{overflow:auto;min-height:0;flex:0 1 auto;}
+.isci-tabela thead th{position:sticky;top:0;background:var(--surface);z-index:1;}
+.isci-chave{font-variant-numeric:tabular-nums;white-space:nowrap;}
+.isci-dif{font-size:12px;color:var(--danger);margin-top:2px;}
+.isci-acoes{white-space:nowrap;text-align:right;}
+.isci-acoes .icon-btn + .icon-btn{margin-left:4px;}
+.isci-editar{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;padding:8px 0;}
+.isci-campo{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink-muted);}
+.isci-campo input{width:100%;}
+.isci-campo small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.isci-editar-botoes{display:flex;gap:8px;margin-top:18px;}
+.isci-editar .isci-erro{flex-basis:100%;}
 .bal-campo{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-12);font-weight:600;color:var(--ink-muted);}
 .bal-campo input{width:120px;}
 .bal-campo small{font-weight:400;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
@@ -10082,3 +10098,15 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 .cart-lote-ok{color:var(--success);}
 .cart-lote-erro{color:var(--destructive);}
 .cart-lote-ok svg,.cart-lote-erro svg{width:14px;height:14px;}
+/* o × de cancelar com o carregamento em volta (07/12/2026): no lugar da barra com o botão ao lado */
+.x-progresso{position:relative;border-color:transparent;}
+.icon-btn.x-progresso > .x-progresso-volta{position:absolute;inset:-1px;width:28px;height:28px;pointer-events:none;}
+.x-progresso-volta path{stroke-width:2;}
+.x-progresso-volta .trilho{stroke:var(--btn-border);}
+.x-progresso-volta .feito{stroke:var(--success);transition:stroke-dasharray .4s ease;}
+.x-progresso.fila .feito{stroke:var(--warn);}
+.x-progresso.conectando .feito{stroke-dasharray:28 72;animation:xProgresso 1.1s linear infinite;}
+.x-progresso.so-volta{cursor:default;pointer-events:none;}
+.imp-robo-fiscal > .x-progresso{flex:none;}
+@keyframes xProgresso{to{stroke-dashoffset:-100;}}
+@media (prefers-reduced-motion:reduce){.x-progresso.conectando .feito{animation:none;stroke-dasharray:none;opacity:.5;}}

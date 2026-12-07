@@ -21,3 +21,10 @@ O instalador instala o Git, o Node e o Python se faltarem, baixa o código em `C
 - Atualiza sozinho: a cada 5 min olha o GitHub; com código novo do robô, termina o pedido do meio e reinicia com o código novo.
 - Registro: `C:\nads\robo\alterdata-no-pc.log`. Na Central dos robôs e no banco, o PC aparece como `pc-<nome do computador>` (`robo/alterdata.maquinas`).
 - Parar: feche o `node.exe` do `alterdata-no-pc.js` (Gerenciador de Tarefas) e tire o atalho `nads-alterdata` da pasta Inicializar.
+
+## Reiniciar de longe
+
+Este PC não está na Central dos robôs. Para reiniciar sem ir até ele: um commit que mude só este LEIAME no ramo
+`desenvolvimento`. O robô vê em uns 15 s, termina o pedido do meio e o `iniciar.cmd` liga de novo; o servidor não reinicia.
+
+- 07/12/2026: reinício pedido pelo Vitor (recebia os pedidos e não começava).

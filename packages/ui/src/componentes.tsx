@@ -869,3 +869,24 @@ export function CampoAssinatura({ valor, onMudar, rotulo = 'Assinatura', altura:
   // a tela cheia vai direto no body: dentro da janela (o fundo com desfoque e a animação) o "fixed" ficava preso na moldura
   return cheia ? createPortal(conteudo, document.body) : conteudo;
 }
+
+/**
+ * O × de cancelar com o carregamento em volta (Vitor, 07/12/2026: "só deixar o botão de X enquanto em volta desse botão tem o
+ * feedback do carregamento... iria economizar espaço"), no lugar da barra com o botão ao lado. pct de 0 a 100; conectando: um
+ * pedaço girando; fila: a volta toda amarela. Sem onCancelar (não dá para cancelar agora), só a volta.
+ */
+export function CancelarComProgresso({ pct = 0, conectando = false, fila = false, titulo, rotulo = 'Cancelar', onCancelar, disabled, className = '' }: {
+  pct?: number; conectando?: boolean; fila?: boolean; titulo?: string; rotulo?: string; onCancelar?: () => void; disabled?: boolean; className?: string;
+}) {
+  const feito = Math.max(4, Math.min(100, Math.round(pct)));
+  const classe = 'icon-btn icon-btn-sm x-progresso' + (conectando ? ' conectando' : fila ? ' fila' : '') + (className ? ' ' + className : '');
+  const volta = 'M14 1H21A6 6 0 0 1 27 7V21A6 6 0 0 1 21 27H7A6 6 0 0 1 1 21V7A6 6 0 0 1 7 1Z';
+  const anel = (
+    <svg className="x-progresso-volta" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <path className="trilho" d={volta} />
+      <path className="feito" d={volta} pathLength={100} style={conectando || fila ? undefined : { strokeDasharray: feito + ' 100' }} />
+    </svg>
+  );
+  if (!onCancelar) return <span className={classe + ' so-volta'} title={titulo}>{anel}</span>;
+  return <button type="button" className={classe} onClick={onCancelar} disabled={disabled} title={titulo} aria-label={rotulo}>{anel}<Icone nome="x" /></button>;
+}

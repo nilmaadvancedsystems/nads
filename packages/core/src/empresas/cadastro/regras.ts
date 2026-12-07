@@ -921,6 +921,33 @@ export function sugerirContaContabil(plano: PlanoDeContas | null, marca: string)
   return achadas.length === 1 ? achadas[0].codigo : '';
 }
 
+// o cheque especial no plano ("Cheque Especial - Sicoob", "CH ESPECIAL CEF"); os juros e encargos dele são despesa, não a conta
+const EH_CHEQUE_ESPECIAL = /\b(cheques?|cheq|chq|ch) esp(ec(ial|iais)?)?\b/;
+const NAO_E_O_CHEQUE = /\b(juros|encargos?|iof|tarifas?|taxas?|despesas?|desp)\b/;
+/** O nome da conta é do cheque especial (e não dos juros ou encargos dele). */
+export const nomeDeChequeEspecial = (nome: string): boolean => EH_CHEQUE_ESPECIAL.test(nomeNorm(nome)) && !NAO_E_O_CHEQUE.test(nomeNorm(nome));
+
+/**
+ * A conta do cheque especial do banco pelo nome no plano (Vitor, 07/12/2026: "da pra puxar automatico nao?"): a que diz o cheque
+ * especial e o banco, só quando bate uma; senão, a única conta de cheque especial do plano, se o nome não é de banco nenhum.
+ * Com duas contas do mesmo banco na empresa, só a que traz o número da conta. Sem certeza, nada (a etapa pede para informar).
+ */
+export function sugerirContaChequeEspecial(contas: readonly Pick<ContaDoPlano, 'codigo' | 'nome' | 'sintetica'>[], banco: { marca: string; conta?: string }, maisDeUmaDoBanco = false): string {
+  const cheques = contas.filter(k => !k.sintetica && k.codigo && nomeDeChequeEspecial(k.nome));
+  if (!cheques.length || !banco.marca || banco.marca === 'outro') return '';
+  // aqui "Caixa" é o banco: o caixa da empresa não tem cheque especial
+  const nomes = [...(NOMES_NO_PLANO[banco.marca] || []), nomeNorm(nomeDoBanco(banco.marca))];
+  const doBanco = cheques.filter(k => nomes.some(t => (' ' + nomeNorm(k.nome) + ' ').includes(' ' + t + ' ')));
+  if (maisDeUmaDoBanco) {
+    const numero = texto(banco.conta).replace(/\D/g, '').replace(/^0+/, '');
+    const comNumero = numero.length >= 4 ? doBanco.filter(k => k.nome.replace(/\D/g, '').includes(numero)) : [];
+    return comNumero.length === 1 ? comNumero[0].codigo : '';
+  }
+  if (doBanco.length) return doBanco.length === 1 ? doBanco[0].codigo : '';
+  const semBanco = nomeNorm(cheques[0].nome).replace(EH_CHEQUE_ESPECIAL, ' ').split(' ').every(p => /^(|a|de|do|dos|em|conta|contas|pagar|bancos?|bancarios?|saldo|utilizado|limite)$/.test(p));
+  return cheques.length === 1 && semBanco ? cheques[0].codigo : '';
+}
+
 // ─── o que o Extrator lê ────────────────────────────────────────────────────
 
 const comoBancoDaEmpresa = (b: ContaBancaria): BancoDaEmpresa => {

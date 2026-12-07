@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ArquivoImportado, EmpresaExtrator, Lancamento } from '../tipos';
-import { chequeEspecialDoBanco, lancamentosDoChequeEspecial } from './chequeEspecial';
+import { chequeEspecialDoBanco, contaDoChequeNoRazao, lancamentosDoChequeEspecial } from './chequeEspecial';
 
 const arq = (id: string, lado: 'banco' | 'sistema', lancamentos: Lancamento[], saldoAnterior?: number): ArquivoImportado =>
   ({ id, lado, nome: id, importadoEm: '2026-10-01T12:00:00Z', modo: 'primeira', lancamentos, ...(saldoAnterior != null ? { saldoAnterior } : {}) });
@@ -56,5 +56,20 @@ describe('o cheque especial do banco, direto do extrato (Vitor, 13/10/2026)', ()
       ['Ajuste', 3, '10506', '90503', 50, '92029'],
       ['Estorno', 4, '90503', '10506', 50, '92029'],
     ]);
+  });
+});
+
+describe('a conta do cheque especial que o razão já usou (Vitor, 07/12/2026)', () => {
+  const R = (data: string, valor: number, historico: string, conta: string, complemento = ''): Lancamento => ({ data, valor, historico, conta, complemento });
+  const com = (...l: Lancamento[]): EmpresaExtrator => ({ nome: 'X', auditoria: [], arquivos: [arq('r', 'sistema', l)] });
+  it('pelo nome da contrapartida, e a mais nova', () => {
+    expect(contaDoChequeNoRazao(com(R('2025-03-03', 5000, 'Cheque Especial CEF', '20101'), R('2026-03-03', 5000, 'Cheque Especial Caixa', '20102')), 'b', 'b')).toBe('20102');
+  });
+  it('pelo par que se anula, quando só o texto diz o cheque especial', () => {
+    expect(contaDoChequeNoRazao(com(R('2026-03-03', 5000, 'Banco conta limite', '20103', 'AJUSTE CHEQUE ESPECIAL'), R('2026-03-04', -5000, 'Banco conta limite', '20103', 'ESTORNO CHEQUE ESPECIAL')), 'b', 'b')).toBe('20103');
+  });
+  it('os juros do cheque especial não são a conta dele; sem o cheque no razão, nada', () => {
+    expect(contaDoChequeNoRazao(com(R('2026-03-03', -900, 'Juros passivos', '30201', 'JUROS CHEQUE ESPECIAL'), R('2026-03-04', -900, 'Juros de cheque especial', '30202')), 'b', 'b')).toBe('');
+    expect(contaDoChequeNoRazao(com(R('2026-03-03', -900, 'Fornecedor', '20001')), 'b', 'b')).toBe('');
   });
 });

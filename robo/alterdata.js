@@ -39,6 +39,8 @@ const ROTEIROS = { balancete: path.join(__dirname, 'alterdata_balancete.py'), ra
 // os roteiros que podem ainda não existir neste PC (o balancete do SCI, 27/11/2026: a sessão do robô ainda testa o caminho que o
 // Vitor ensinou): sem o arquivo, só aquele pedido dá erro; o módulo do Alterdata liga do mesmo jeito
 const ROTEIROS_OPCIONAIS = { sciBalancete: path.join(__dirname, 'sci_balancete.py'),
+  // importar no SCI a planilha que o nads manda (07/12/2026): o gerador 14, sempre
+  sciImportar: path.join(__dirname, 'sci_importar_planilha.py'),
   // olhar a tela de longe (02/12/2026): só a foto e a árvore das janelas do Alterdata, sem clicar (alterdata_olhar.py)
   olhar: path.join(__dirname, 'alterdata_olhar.py'),
   // abrir um programa do Alterdata pelo WPHD (02/12/2026, o caminho que o Vitor gravou): já aberto, vai direto
@@ -128,6 +130,7 @@ function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}) {
     : relatorio === 'substituirContas' ? [String(a.codigo), a.de, a.para, a.inicio, a.fim, ...(a.nomeTem ? ['--nome-tem=' + a.nomeTem] : []), ...(a.simular ? ['--simular'] : [])]
     : relatorio === 'sciLancamentos' || relatorio === 'sciBalancete' ? [String(a.codigo), a.competenciaSci]
     : relatorio === 'sciExcluir' ? [...(a.chave ? [String(a.codigo), '--chave', a.chave] : [String(a.codigo), a.lote]), ...(a.ano ? ['--ano', a.ano] : [])]
+    : relatorio === 'sciImportar' ? [String(a.codigo), a.destino, a.nomeDaEmpresa]
     : relatorio === 'razao' ? [String(a.codigo), a.inicio, a.fim, a.pasta, a.destino]
     : relatorio === 'importar' ? [String(a.codigo), a.lote, a.destino]
       : relatorio === 'fiscal' ? [a.relatorio, String(a.codigo), a.inicio, a.fim, a.destino]
@@ -152,12 +155,14 @@ function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}) {
       for (const l of linhas) {
         // o roteiro do SCI escreve em português simples (27/11/2026): cada linha é um passo; "pronto: <arquivo> (n bytes)" é o
         // fim que deu certo, "parei: …" e "o SCI … não está aberto" são o erro
-        if (relatorio === 'sciLancamentos' || relatorio === 'sciBalancete' || relatorio === 'sciExcluir') {
+        if (relatorio === 'sciLancamentos' || relatorio === 'sciBalancete' || relatorio === 'sciExcluir' || relatorio === 'sciImportar') {
           const t = l.trim();
-          const pronto = relatorio === 'sciExcluir' ? t.match(/^pronto:\s*(.+)$/) : t.match(/^pronto:\s*(.+?)(?:\s*\(\d+ bytes\))?$/);
+          // a exclusão e a importação dizem uma frase no fim, não um arquivo
+          const frase = relatorio === 'sciExcluir' || relatorio === 'sciImportar';
+          const pronto = frase ? t.match(/^pronto:\s*(.+)$/) : t.match(/^pronto:\s*(.+?)(?:\s*\(\d+ bytes\))?$/);
           // a exclusão: "pronto: lote M583EDT excluído da empresa 583" (depois ainda fecha as janelas: o fim é quando o roteiro sai)
-          if (pronto && relatorio === 'sciExcluir') { resultado = { ok: true, mensagem: pronto[1] }; void passo(t); }
-          else if (/^uso:/.test(t)) resultado = { ok: false, erro: 'o roteiro recusou o pedido: ' + t };
+          if (pronto && frase) { resultado = { ok: true, mensagem: pronto[1] }; void passo(t); }
+          else if (/^uso:|^não achei o arquivo/.test(t)) resultado = { ok: false, erro: 'o roteiro recusou o pedido: ' + t };
           else if (pronto) resultado = { ok: true, arquivo: pronto[1] };
           else if (/^parei:/.test(t)) resultado = { ok: false, erro: t.replace(/^parei:\s*/, '') };
           else if (/não está aberto/.test(t)) resultado = { ok: false, erro: t };
@@ -390,7 +395,7 @@ function iniciarAlterdata(db, log) {
       // o robô de um PC sem dono no robosDePc.json não pega nada (ALTERDATA_SO_DONO, alterdata-no-pc.js)
       if (process.env.ALTERDATA_SO_DONO === '1' && !DONO_UID) return null;
       // o SCI (27/11/2026) só existe no PC: o servidor nunca pega
-      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'olhar', 'abrirPrograma', 'rescisaoDp', 'conferirRescisao', 'substituirContas', 'pagamentosReceita'].includes(ped.data().tipo))))) return null;
+      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'conferirRescisao', 'substituirContas', 'pagamentosReceita'].includes(ped.data().tipo))))) return null;
       let est = await verificar(true);
       // o login do robô no Contábil começou agora (ele abre o Contábil e digita na tela): nenhum pedido, nem o do SCI, roda junto
       // (02/12/2026, a fila dos dois sistemas). Espera o login terminar (até 6 min) e olha de novo; se ainda estiver entrando,
@@ -409,7 +414,7 @@ function iniciarAlterdata(db, log) {
       // olhar a tela (02/12/2026) também não depende do Contábil pronto: é justamente para ver o que está na tela
       // abrir um programa pelo WPHD (02/12/2026) também não: o Contábil pode nem estar aberto
       // os pagamentos da Receita (03/12/2026) são no Chrome do robô: também não dependem do Contábil
-      const doSci = ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'olhar', 'abrirPrograma', 'rescisaoDp', 'pagamentosReceita'].includes(ped.data().tipo);
+      const doSci = ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'pagamentosReceita'].includes(ped.data().tipo);
       // o razão de uma conta usa o Contábil (o de sempre)
       if (!doSci && (doFiscal ? estadoFiscal !== 'ok' : est !== 'ok')) return null;   // fica para a máquina que estiver pronta
       // acabou de abrir: espera assentar e tenta de novo (o pedido continua pendente)
@@ -510,6 +515,9 @@ function iniciarAlterdata(db, log) {
 
   // o que ficou no meio, nesta máquina, quando o robô reiniciou volta para a fila uma vez
   pedidos.where('status', '==', 'trabalhando').get().then(s => Promise.all(s.docs.filter(d => (d.data().onde || 'pc') === ONDE).map(d => {
+    // a importação no SCI (07/12/2026) nunca volta sozinha: o SCI pode já ter gravado, e de novo duplicaria. O nads confere e só
+    // importa o que faltou
+    if (d.data().tipo === 'sciImportar') return d.ref.update({ status: 'erro', comecou: true, erro: 'o robô reiniciou no meio da importação; confira no SCI antes de importar de novo', fimEm: agora() });
     const t = Number(d.data().tentativas || 0);
     return t < 1 ? d.ref.update({ status: ONDE.startsWith('pc-') ? 'pendentePc' : 'pendente', tentativas: t + 1, passos: [] })
       : d.ref.update({ status: 'erro', erro: 'o robô reiniciou no meio duas vezes; peça de novo', fimEm: agora() });
