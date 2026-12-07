@@ -283,8 +283,11 @@ function iniciarAlterdata(db, log) {
   const rodarPy = (arquivo, args, ms) => new Promise(resolve => execFile(PYTHON, ['-I', arquivo, ...args], { cwd: __dirname, windowsHide: true, timeout: ms },
     (err, out) => resolve({ err, out: String(out || '') })));
   let credencialVistaEm = 0;
+  // sem a credencial nesta máquina (o PC do Vitor): até esta hora, não olha de novo. Sem isto, com o Contábil fechado, cada verificação
+  // religava o "entrando" e a fila nunca pegava pedido nenhum, nem o do Fiscal aberto (07/12/2026, Vitor: "pq ele ta cogestionado?")
+  let semCredencialAte = 0;
   async function entrarSozinho(como) {
-    if (entrando || loginParado) return;
+    if (entrando || loginParado || Date.now() < semCredencialAte) return;
     entrando = true;
     try {
       // a credencial: vista uma vez a cada 10 min (o Python leva uns segundos para abrir; antes era a cada vez)
@@ -293,7 +296,8 @@ function iniciarAlterdata(db, log) {
         const temCredencial = /TEM:\s*sim/.test(tem.out);
         // no banco (robo/alterdata.maquinas.{onde}.credencial), para quem olha saber se o robô achou a credencial
         await estadoDoc.set({ maquinas: { [ONDE]: { credencial: temCredencial ? 'sim' : /TEM:\s*nao/.test(tem.out) ? 'nao' : 'erro' } } }, { merge: true }).catch(() => {});
-        if (!temCredencial) return;   // sem a credencial: espera alguém entrar
+        // sem a credencial: espera alguém entrar (sem resposta do Python, olha de novo mais cedo)
+        if (!temCredencial) { semCredencialAte = Date.now() + (/TEM:\s*nao/.test(tem.out) ? 10 : 2) * 60 * 1000; return; }
         credencialVistaEm = Date.now();
       }
       if (como === 'fechado') {
@@ -333,7 +337,7 @@ function iniciarAlterdata(db, log) {
     log('Alterdata: fechando o Contábil deste ' + ONDE + ' para abrir de novo');
     await new Promise(resolve => execFile('taskkill', ['/im', 'wcont.exe', '/f', '/t'], { windowsHide: true, timeout: 30 * 1000 }, () => resolve()));
     await new Promise(r => setTimeout(r, 5000));
-    abertoEm = 0; loginParado = ''; okDesde = 0; avisouRodando = false;
+    abertoEm = 0; loginParado = ''; semCredencialAte = 0; okDesde = 0; avisouRodando = false;
     // o estado dele agora é "fechado": o mesmo caminho do robô abre e entra (espera a tela de login até 3 min)
     await entrarSozinho('fechado');
     const novo = await verificar(true);
