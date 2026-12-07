@@ -4873,15 +4873,23 @@ html[data-animacoes=todas] tbody tr:hover{transition-duration:0s;}
 .lcdpr-lancamentos td,.lcdpr-lancamentos th{overflow:hidden;}
 .lcdpr-lancamentos select.select-compact.lanc-sel{width:100%;max-width:none;min-width:0;text-overflow:ellipsis;}
 .lcdpr-lancamentos .lcdpr-corta{max-width:100%;}
-/* a conferência com o LCDPR do Alterdata (03/12/2026): cabe na largura, sem rolar para o lado; o nads e o Alterdata um embaixo do outro */
-.lcdpr-conferencia{table-layout:fixed;width:100%;}
-.lcdpr-conferencia .c-situacao{width:132px;}
-.lcdpr-conferencia .c-data{width:92px;}
-.lcdpr-conferencia .c-documento{width:96px;}
-.lcdpr-conferencia .c-lados{width:34%;}
-.lcdpr-conferencia td,.lcdpr-conferencia th{overflow:hidden;}
-.lcdpr-conferencia .lcdpr-corta{max-width:100%;display:block;}
-.lcdpr-conferencia .lcdpr-lado{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* o painel do ano do LCDPR (07/12/2026): um mês por linha, sem rolar para o lado */
+.lcdpr-ano{margin-bottom:16px;}
+.lcdpr-ano-espera{padding:12px 16px;}
+table.lcdpr-ano-tabela{display:table;table-layout:fixed;width:100%;min-width:0;}
+.card table.lcdpr-ano-tabela th{width:26%;}.card table.lcdpr-ano-tabela th:first-child{width:22%;}.card table.lcdpr-ano-tabela th:last-child{width:26%;}.card table.lcdpr-ano-tabela td:last-child{width:auto;text-align:left;white-space:normal;}
+.lcdpr-ano-mes{font-weight:600;text-transform:capitalize;}
+.lcdpr-ano-celula{display:inline-flex;align-items:center;gap:6px;}
+.lcdpr-ano-celula svg{width:15px;height:15px;flex:none;}
+.lcdpr-ano-celula.ok svg{color:var(--success);}
+.lcdpr-ano-celula.falta{color:var(--warn);}
+.lcdpr-ano-celula.nada{color:var(--ink-muted);}
+.lcdpr-ano-detalhe ul{list-style:none;margin:8px 0;padding:0;max-height:320px;overflow-y:auto;}
+.lcdpr-ano-detalhe li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--border);white-space:normal;overflow-wrap:anywhere;}
+.lcdpr-ano-detalhe li > .num{flex:none;max-width:50%;}
+.lcdpr-ano-detalhe summary{cursor:pointer;padding:6px 0;}
+.lcdpr-ano-detalhe > .btn{margin-top:6px;}
+@media (max-width:640px){.lcdpr-ano-tabela th,.lcdpr-ano-tabela td{padding-left:8px;padding-right:8px;white-space:normal;}.lcdpr-ano-celula{font-size:var(--fs-12);}.lcdpr-ano-celula svg{display:none;}.lcdpr-ano-celula.ok{color:var(--success);}}
 /* o Bipar notas (07/12/2026): feito para o celular, uma coluna, botões grandes */
 .modal.lcdpr-bipar{width:min(460px,100%);}
 .lcdpr-bipar [hidden]{display:none;}

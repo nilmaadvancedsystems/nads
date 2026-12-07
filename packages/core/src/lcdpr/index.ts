@@ -34,3 +34,4 @@ export {
   chaveDaNota, chaveValida, dataDaNota, dataDoPagamento, lancamentoDaChave, lancamentosDoNumero, marcarPagamento, mesDaNotaDoLancamento, mesParaOndeFoi, partesDaChave, vieramDeOutroMes,
   type NotaMovida, type PagamentoDaNota,
 } from './pagamento';
+export { FOLHA_E_GUIAS, anoDoLcdpr, type MesDoAno } from './ano';
