@@ -35,6 +35,26 @@ Em todas as variações:
 
 Se o Contábil pedir para digitar "Confirma" (uma conta exige centro de custo e a outra não), o robô para e não digita.
 
+## Fiscal: importar as notas no Contábil e desmarcar
+
+O Vitor chama de **"importar"** (o Contábil recebe as notas); no Fiscal, o botão é "Exportar para o Contábil".
+
+**A regra (Vitor, 07/12/2026):** ao importar, o Alterdata marca as notas como importadas, e nota importada **não importa de novo**. Para reimportar, primeiro **desmarcar**, depois importar.
+
+**Os tipos na tela (Vitor):** Entrada = entradas, Saída = saídas, **ISS = serviços prestados**, **ISS Tomador = serviços tomados**.
+
+| Rotina | Como pedir | O que faz |
+|---|---|---|
+| "importar" | `{ tipo: 'integracaoContabil', acao: 'importar', relatorio: 'entradas', lote: 'ENTRADAS 10/2026', codigo, empresa, competencia: '2026-10', ate: '2026-10', simular?: true }` | Fiscal › Contábil › Exportar para o Contábil › a empresa › Avançar › o período e o tipo › **Aglutinar os valores das notas desmembradas** (OK no aviso) e **Gerar Lote no Sistema Contábil Alterdata** › Avançar › Data Diária, partida simples Não, **Liberar lançamentos Não**, a descrição do lote › Exportar › OK no aviso dos logs › Fechar. |
+| "desmarcar" | `{ tipo: 'integracaoContabil', acao: 'desmarcar', relatorio: 'entradas', codigo, empresa, competencia, ate, simular?: true }` (sem `lote`) | Fiscal › Contábil › Desmarcar Exportação › a empresa › Avançar › o período e o tipo › Desmarcar › OK › Fechar. Nada importado no período: "Sem movimento para Desmarcar Exportação no período". |
+
+- `relatorio`: `entradas`, `saidas`, `prestados` ou `tomados`, um por pedido. Só o admin pede. Roteiro: `robo/alterdata_integracao_contabil.py`.
+- **Antes do botão final**, o robô lê de volta a empresa, as datas, as caixinhas e o Liberar em Não. O que não consegue ler, não supõe: para sem fazer nada.
+- **O nome do lote (Vitor, 07/12/2026):** `ENTRADAS 10/2026`, o tipo e o mês/ano. Ele confirmou o das entradas; para os outros, seguir o mesmo jeito (`SAIDAS 10/2026`, `PRESTADOS 10/2026`, `TOMADOS 10/2026`) e dizer o nome a ele antes do primeiro.
+- ⚠️ **A ordem para reimportar (Vitor, 07/12/2026):** 1) apagar o lote antigo no Contábil, 2) desmarcar, 3) importar. Sem apagar, as notas podem dobrar. O robô ainda não apaga lote no Contábil: quem apaga é o Vitor, e só depois do "apaguei" dele vão os pedidos de desmarcar e importar (sempre dois pedidos).
+- **Situação (07/12/2026):** os dois já rodaram de verdade na 287 (Entradas de 10/2026, menos de 1 min cada): "Movimento desmarcado com sucesso!" e o lote 00421 ENTRADAS 10/2026, aberto. Saídas, prestados e tomados ainda não rodaram.
+- **Conferir o lote no Contábil, sem gravar:** `razaoConta` com `soConsultar: true` e `lancamento: { acao: 'explorarLote', lote: 'ENTRADAS 10' }`. Volta como "erro" de propósito, com a foto da lista em `partes/foto`. Serve para ver se o lote antigo foi apagado e se o novo entrou uma vez só.
+
 ## DP
 
 | Rotina | Como pedir | O que faz |

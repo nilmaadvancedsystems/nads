@@ -3,7 +3,7 @@
 const assert = require('assert');
 const { itensDaFolha, montarDoc, conferirGuia } = require('./lcdpr-folha');
 
-const eventos = new Map([['1', 'Salário'], ['2', 'INSS'], ['3', 'FGTS em Folha'], ['4', 'FGTS em Férias'], ['5', 'Multa FGTS'], ['6', 'FGTS Mês da Rescisão'], ['7', 'FGTS 13º Salário (Adiantamento)'], ['9', 'FGTS Novo']]);
+const eventos = new Map([['1', 'Salário'], ['2', 'INSS'], ['3', 'FGTS em Folha'], ['4', 'FGTS em Férias'], ['5', 'Multa FGTS'], ['6', 'FGTS Mês da Rescisão'], ['7', 'FGTS 13º Salário (Adiantamento)'], ['8', 'FGTS 13º Salário'], ['9', 'FGTS Novo']]);
 const l = (tpprocesso, dtinicial, dtpagamento, idevento, vlevento, o = {}) => ({ tpprocesso, dtinicial: dtinicial + ' 00:00:00', dtpagamento, tpevento: 'A', stpagamento: 'A', idevento, vlevento: String(vlevento), ...o });
 const D = { tpevento: 'D' }, N = { stpagamento: 'N' };
 const folha = (c, pago, v) => [l('M', c + '-01', pago, '1', v), l('M', c + '-01', pago, '2', v / 10, D), l('M', c + '-01', pago, '3', v * 0.08, N)];
@@ -22,6 +22,11 @@ assert.ok(!r.itens.some(i => i.conferir));
 assert.deepStrictEqual(rodar(quatro('2025-12', '2026-01-05')).itens.map(i => i.tipo), ['folha', 'folha', 'folha', 'folha', 'fgts']);
 assert.deepStrictEqual(rodar(quatro('2026-12', '2027-01-05')).itens, []);
 assert.deepStrictEqual(rodar(quatro('2026-11', '2026-12-08')).itens.map(i => i.id), ['fgts-2026-11']);
+
+// o FGTS da 2ª parcela do 13º soma na guia de dezembro
+const dez = quatro('2025-12', '2026-01-05');
+dez[0][1].push(l('2', '2025-12-01', '2025-12-19', '1', 500), l('2', '2025-12-01', '2025-12-19', '8', 40, N));
+assert.deepStrictEqual(rodar(dez).itens.filter(i => i.tipo !== 'folha').map(i => [i.id, i.data, i.valor]), [['fgts-2025-12', '2026-01-20', 840]]);
 
 // as férias que atravessam o mês: um pagamento só
 const base = quatro('2026-08', '2026-09-04');

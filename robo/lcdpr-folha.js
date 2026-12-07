@@ -34,6 +34,8 @@ const semAcento = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').
 /** os eventos de FGTS conhecidos: 'guia' soma na do mês, 'multa' vai à parte, 'rescisao' só marca a guia para conferir */
 const EVENTOS_DO_FGTS = {
   'fgts em folha': 'guia', 'fgts em ferias': 'guia', 'fgts 13o salario (adiantamento)': 'guia',
+  // o da 2ª parcela (processo 2) vai na guia de dezembro, paga em janeiro
+  'fgts 13o salario': 'guia',
   'fgts mes da rescisao': 'rescisao', 'fgts 13o salario rescisorio': 'rescisao', 'multa fgts': 'multa',
 };
 

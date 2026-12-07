@@ -418,6 +418,21 @@ function novo(id, tipo, codigo, competencia) {
     assert.strictEqual(partes.get('ol1').foto.toString(), 'png');
   }
 
+  // ── as notas do Fiscal para o Contábil (07/12/2026): sem o nome do lote não importa; o desmarcar não leva lote; o resultado volta
+  {
+    const pedidosFeitos = [];
+    const f10 = criarFilaAlterdata({ banco, limiteMs: 5000, pastaDoPedido: id => path.join(BASE, 'integracao', id),
+      rodar: async (rel, a) => { pedidosFeitos.push([rel, a.acao, a.relatorio, a.inicio, a.fim, a.lote, a.simular]); return { ok: true, leu: true, semMovimento: a.acao === 'desmarcar', log: 'log' }; } });
+    const base10 = { status: 'pendente', tipo: 'integracaoContabil', codigo: 287, competencia: '2026-10', ate: '2026-10', criadoEm: new Date().toISOString() };
+    pedidos.set('ic1', { ...base10, acao: 'importar', relatorio: 'entradas' });
+    pedidos.set('ic2', { ...base10, acao: 'importar', relatorio: 'entradas', lote: 'ENTRADAS 10/2026' });
+    pedidos.set('ic3', { ...base10, acao: 'desmarcar', relatorio: 'tomados', lote: 'X Y Z' });
+    for (const id of ['ic1', 'ic2', 'ic3']) { f10.chegou(id); await espera(5); await f10.ocioso(); }
+    assert.strictEqual(st('ic1'), 'erro');
+    assert.deepStrictEqual(pedidosFeitos, [['integracaoContabil', 'importar', 'entradas', '01/10/2026', '31/10/2026', 'ENTRADAS 10/2026', false], ['integracaoContabil', 'desmarcar', 'tomados', '01/10/2026', '31/10/2026', '', false]]);
+    assert.ok(/^terminou/.test(pedidos.get('ic2').resultado) && /^sem movimento/.test(pedidos.get('ic3').resultado));
+  }
+
   fs.rmSync(BASE, { recursive: true, force: true });
   console.log('ok: ' + pedidos.size + ' pedidos, ' + chamadas.length + ' roteiros, no máximo ' + maximo + ' ao mesmo tempo; o travado virou erro e a fila seguiu; duas máquinas: ' + porMaquina.s.length / 2 + ' no servidor + ' + porMaquina.p.length / 2 + ' no PC, nenhum repetido');
 })().catch(err => { console.error('FALHOU:', err.message); process.exit(1); });

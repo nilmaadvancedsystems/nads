@@ -357,6 +357,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (tipo === 'rescisaoDp') return rescisaoDp(id, p, codigo);
     if (tipo === 'conferirRescisao') return conferirRescisao(id, p, codigo);
     if (tipo === 'substituirContas') return substituirContas(id, p, codigo);
+    if (tipo === 'integracaoContabil') return integracaoContabil(id, p, codigo);
     if (tipo === 'pagamentosReceita') return pagamentosReceita(id, p, codigo);
     if (tipo !== 'balancete' && tipo !== 'mensal') { await banco.atualizar(id, { status: 'erro', erro: 'tipo de relatório desconhecido: ' + tipo, fimEm: agora() }); return; }
     if (!Number.isInteger(codigo) || codigo <= 0) { await banco.atualizar(id, { status: 'erro', erro: 'código da empresa inválido', fimEm: agora() }); return; }
@@ -614,6 +615,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const L = p.lancamento && typeof p.lancamento === 'object' ? p.lancamento : {};
     const contaOk = v => typeof v === 'string' && /^[0-9]{1,10}$/.test(v);
     const lancamento = !razaoConta ? null
+      : L.acao === 'explorarLote' && typeof L.lote === 'string' && /^[A-Za-z0-9 /]{1,40}$/.test(L.lote) ? { acao: L.acao, lote: L.lote }   // a pesquisa pela descrição (07/12/2026): só olha
       : ['explorar', 'explorarInserir', 'explorarLote', 'conciliar'].includes(L.acao) ? { acao: L.acao }
         : L.acao === 'editar' && contaOk(L.credito) && contaOk(L.creditoAntes) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
           ? { acao: 'editar', credito: L.credito, creditoAntes: L.creditoAntes, valor: L.valor }
@@ -1000,6 +1002,46 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const txt = (r.simulado ? 'simulado (nada foi trocado): ' : 'substituída: ') + p.de + ' ' + String(r.nomeDe || '').slice(0, 60) + ' → ' + p.para + ' ' + String(r.nomePara || '').slice(0, 60) + ', ' + inicio + ' a ' + fim;
     await banco.atualizar(id, { status: 'pronto', erro: '', resultado: txt, log: String(r.log || '').slice(0, 3000), diag: Array.isArray(r.diag) ? r.diag.slice(0, 20) : [], passos, andamento: fimSt('pronto'), fimEm: agora() });
     log('Alterdata: substituir contas', codigo, p.de, '→', p.para, r.simulado ? '(simulado)' : '', id);
+  }
+
+  /**
+   * As notas do Fiscal para o Contábil (07/12/2026, as duas rotinas que o Vitor gravou). acao 'importar': Exportar para o Contábil, com o
+   * lote do nome pedido; 'desmarcar': Desmarcar Exportação. Nota importada fica marcada e não importa de novo: para reimportar, desmarca
+   * primeiro. São sempre dois pedidos: o desmarcar não apaga o lote antigo no Contábil, e os dois juntos dobrariam as notas. Um tipo por
+   * pedido (relatorio: entradas, saidas, prestados ou tomados); simular=true preenche, devolve a foto e cancela.
+   */
+  async function integracaoContabil(id, p, codigo) {
+    const fimSt = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
+    const ok = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
+    const lote = p.acao === 'importar' && typeof p.lote === 'string' && /^[A-Z0-9][A-Z0-9 /]{2,39}$/.test(p.lote) ? p.lote : '';
+    if (!['importar', 'desmarcar'].includes(p.acao) || !['entradas', 'saidas', 'prestados', 'tomados'].includes(p.relatorio) || !Number.isInteger(codigo) || codigo <= 0
+      || !ok.test(p.competencia || '') || !ok.test(p.ate || '') || p.ate < p.competencia || (p.acao === 'importar' && !lote)) {
+      await banco.atualizar(id, { status: 'erro', erro: 'pedido inválido (ação, notas, empresa, período ou nome do lote)', andamento: fimSt('erro'), fimEm: agora() });
+      return;
+    }
+    const inicio = periodo(p.competencia)[0], fim = periodo(p.ate)[1];
+    const oque = p.acao + ' ' + p.relatorio;
+    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: oque, clique: '', em: agora() } });
+    if (painel) painel.fazendo('alterdata', oque + ' ' + codigo);
+    const passos = [];
+    const pasta = pastaVazia(pastaDoPedido(id));
+    const r = await comPrazo('integracaoContabil', { acao: p.acao, relatorio: p.relatorio, codigo, inicio, fim, pasta, lote, simular: p.simular === true }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
+    const arquivos = {};
+    for (const [rel, arq] of [['foto', r.foto], ['fotoEmpresa', r.fotoEmpresa]]) {
+      if (!arq || !fs.existsSync(arq)) continue;
+      const buf = fs.readFileSync(arq);
+      const g = await banco.gravarArquivo(id, rel, buf, path.basename(arq), 'olhar');
+      arquivos[rel] = { status: 'pronto', nome: path.basename(arq), tamanho: buf.length, partes: g.partes, erro: '' };
+    }
+    if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
+    const diag = Array.isArray(r.diag) ? r.diag.slice(-60) : [];
+    if (!r.ok) {
+      await banco.atualizar(id, { status: r.cancelado ? 'cancelado' : 'erro', erro: String(r.erro || 'não deu').slice(0, 500), diag, arquivos, passos, andamento: fimSt('erro'), fimEm: agora() });
+      return;
+    }
+    const txt = (r.simulado ? 'simulado (nada foi feito): ' : r.semMovimento ? 'sem movimento: ' : !r.leu ? 'terminou, mas não li o resultado (veja a foto): ' : 'terminou (veja o log): ') + oque + ' da ' + codigo + ', ' + inicio + ' a ' + fim + (lote ? ', lote ' + lote : '');
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: txt, semMovimento: r.semMovimento === true, log: String(r.log || r.naTela || '').slice(0, 3000), diag, arquivos, passos, andamento: fimSt('pronto'), fimEm: agora() });
+    log('Alterdata:', txt, id);
   }
 
   /**

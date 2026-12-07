@@ -1019,8 +1019,21 @@ def explorar_lote(h):
     mouse.click(coords=meio(lupa))
     time.sleep(2)
     nova = janela_nova(antes2, 8)
+    foto_lotes = ''
     if nova:
+        # com lote (07/12/2026): pesquisa pela descrição e devolve a foto da lista (antes de reimportar, o lote antigo ainda está lá?)
+        cx = caixa_em(nova, 702, 88) if LANC.get('lote') else None
+        if cx:
+            passo('pesquisando o lote "' + LANC['lote'] + '"')
+            clicar(cx, 'pesquisa do lote')
+            keyboard.send_keys(_teclas(LANC['lote']) + '{ENTER}', pause=0.03, with_spaces=True)
+            time.sleep(2.5)
         contar_tela(nova, 'o que a lupa abriu')
+        try:
+            import alterdata_tela
+            foto_lotes = alterdata_tela.foto(os.environ.get('ALTERDATA_TELA', ''), 'lotes')[0] if os.environ.get('ALTERDATA_TELA') else ''
+        except Exception as e:
+            diag('a foto dos lotes não saiu: ' + str(e)[:120])
     else:
         diag('a lupa não abriu janela nova; as popups: ' + ', '.join(win32gui.GetClassName(x) for x in janelas('TcxPopupEditPopupWindow')) if 'janelas' in globals() else 'a lupa não abriu janela nova')
         contar_tela(sel, 'a Seleção de lote depois da lupa')
@@ -1033,7 +1046,7 @@ def explorar_lote(h):
     time.sleep(.6)
     ok = fechar_sem_gravar(sel) if win32gui.IsWindow(sel) and win32gui.IsWindowVisible(sel) else True
     passo('fechei sem gravar' if ok else 'a Seleção de lote não fechou')
-    fim(ok=False, erro='explorei a lupa do lote (nada gravado)')
+    fim(ok=False, erro='explorei a lupa do lote (nada gravado' + ('; foto ' + foto_lotes if foto_lotes else '') + ')')
 
 
 def explorar_insert(h):
@@ -1344,10 +1357,22 @@ def inserir_lancamento(h):
         t = texto_da_mensagem(m)
         responder_nao(m)
         desistir('o Contábil avisou ao preencher: ' + t)
-    clicar(campos['historico'], 'histórico')
-    keyboard.send_keys('^a{DEL}', pause=0.02)
-    keyboard.send_keys(_teclas(hist), pause=0.02, with_spaces=True)
-    time.sleep(1)
+    # o histórico padrão passa vazio antes do texto, como no editarDebito (07/12/2026, 287: o texto ficou vazio na tela); se o texto
+    # ainda assim não ficar, mais uma vez
+    for _ in range(2):
+        padrao = caixa_em(f, 28, 410)
+        if padrao is not None:
+            limpar_e_digitar(padrao, '', 'histórico padrão (vazio)')
+            time.sleep(.6)
+        if mensagens():
+            break
+        clicar(caixa_em(f, 286, 402, 'TcxCustomInnerMemo') or campos['historico'], 'histórico')
+        time.sleep(.3)
+        keyboard.send_keys('^a{DEL}', pause=0.03)
+        keyboard.send_keys(_teclas(hist), pause=0.02, with_spaces=True)
+        time.sleep(1)
+        if mensagens() or ' '.join(valor(caixa_em(f, 286, 402, 'TcxCustomInnerMemo') or campos['historico']).split()) == ' '.join(hist.split()):
+            break
     for m in mensagens():
         t = texto_da_mensagem(m)
         responder_nao(m)
@@ -1364,8 +1389,8 @@ def inserir_lancamento(h):
         desistir('o Alterdata não mostrou o nome das contas')
     if NOME_TEM and norm(NOME_TEM) not in norm(nome_cred):
         desistir('a conta credora ' + cred + ' é "' + nome_cred + '", sem "' + NOME_TEM + '" no nome')
-    if norm(hist[:20]) not in norm(memo):
-        desistir('o histórico não ficou na tela')
+    if ' '.join(memo.split()) != ' '.join(hist.split()):
+        desistir('o histórico não ficou como pedi ("' + memo[:120] + '")')
     g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
     if not g:
         desistir('não achei o Gravar do lançamento')
