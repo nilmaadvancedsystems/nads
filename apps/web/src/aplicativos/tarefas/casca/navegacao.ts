@@ -89,13 +89,13 @@ export const APLICACOES: readonly Aplicacao[] = [
     { id: 'regras', rotulo: 'Regras', icone: 'settings', titulo: 'Lançamentos do extrato' },
   ] },
   // o Alterdata (02/12/2026: "coloca a tela como um módulo próprio"): o balancete e o razão lidos do backup, escolhendo a empresa
-  // e o mês; o Contábil e o admin, só no modo desenvolvedor. Os Erros do balancete (07/12/2026): o que o supervisor corrige
+  // e o mês; o Contábil e o admin, só no modo desenvolvedor. A Correção geral (07/12/2026): o que o supervisor corrige
   // o LCDPR como módulo (03/12/2026: "deixa apenas para gustavo.s um modulo do lcdpr", depois que a 62 saiu do Contábil): as
   // mesmas telas da etapa LCDPR, com a lateral; a empresa e os meses no topo. Só quem está em lcdpr.QUEM_VE_O_MODULO_LCDPR
   { id: 'lcdpr', nome: 'LCDPR', icone: 'dinheiro', grupo: 'Rotinas', pronta: true, paginas: [...PAGINAS_DO_LCDPR] },
   { id: 'alterdata', nome: 'Alterdata', icone: 'fileDown', grupo: 'Rotinas', pronta: true, paginas: [
     { id: 'balancete', rotulo: 'Balancete e Razão', icone: 'fileDown', titulo: 'Balancete e Razão' },
-    { id: 'erros', rotulo: 'Erros do balancete', icone: 'alert', titulo: 'Erros do balancete' },
+    { id: 'erros', rotulo: 'Correção geral', icone: 'checklist', titulo: 'Correção geral' },
   ] },
   // o ShadersCI (23/11/2026: "Quero fazer uma aba de lançamento mais clean, a do meu sistema SCI é horrivel"): os lançamentos digitados
   // para o SCI, pelos planos padrão 90113 e 90011, e a planilha do gerador do SCI; uma tela só, sem a barra lateral. O Contábil e o
@@ -550,6 +550,8 @@ export function paginasDaEmpresa(dep: string): Pagina[] {
     // o balancete e o razão do SCI lidos do banco Firebird direto (02/12/2026, Vitor: "ler o SCI direto do banco"): só no
     // modo desenvolvedor, para testar com uma empresa de verdade antes de liberar (como o Lançatudo)
     ...(dep === 'contabil' && modoDesenvolvedor() ? [
+      // a Correção geral (07/12/2026: "uma aba de correção geral da empresa")
+      { id: 'correcao', rotulo: 'Correção geral', icone: 'alert', titulo: 'Correção geral' },
       { id: 'sci', rotulo: 'SCI (banco)', icone: 'fileSearch', titulo: 'Balancete e razão do SCI (banco)' },
     ] satisfies Pagina[] : []),
   ];

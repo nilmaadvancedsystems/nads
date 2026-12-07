@@ -1,10 +1,9 @@
-// ViewModel dos Erros do balancete (07/12/2026): o mês e a empresa aberta ficam no endereço (?c=2026-11&e=292). Lê o mês uma vez,
+// ViewModel da lista da Correção geral, no módulo Alterdata (07/12/2026): o mês e a empresa aberta ficam no endereço (?c=2026-11&e=292). Lê o mês uma vez,
 // ao abrir ou trocar o mês (o robô só grava de madrugada), e a empresa quando ela é aberta. Só as empresas que a pessoa pode abrir.
-import { useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { competenciasDaTela } from '../../../casca/navegacao';
-import { caminhoDaConta, empresasComErro, linhaDoTempo, naoFecha, problemasDe, resumoDaEmpresa, textoParaMandar, type EmpresaConferida } from '../../../dados/errosDoBalancete';
+import { empresasComErro, naoFecha, problemasDe, resumoDaEmpresa, type EmpresaConferida } from '../../../dados/errosDoBalancete';
 import { useAlterdata, useRepo } from '../../../dados/repo';
 import { useEmpresasDaPessoa, useEmpresasPermitidas } from '../../empresas/andamento';
 
@@ -66,9 +65,6 @@ export function useErrosDoBalancete() {
   const emOrdem = [...empresasComErro(daCarteira), ...daCarteira.filter(c => !c.total).sort((a, b) => a.codigo - b.codigo)] as EmpresaNaTela[];
   const q = semAcento(busca.trim());
   const lista = emOrdem.filter(c => NO_FILTRO[filtro](c) && (!q || semAcento(c.codigo + ' ' + c.empresa).includes(q)));
-  const naLista = lista.findIndex(c => String(c.codigo) === params.get('e'));
-  const posicao = Math.max(0, naLista);
-
   return {
     carregando: !pronto,
     erro: pronto?.erro || '',
@@ -83,53 +79,12 @@ export function useErrosDoBalancete() {
     setBusca,
     filtro,
     setFiltro: (f: Filtro) => setFiltro(f === filtro ? 'erro' : f),
-    /** o mês trocado dentro da empresa: ela continua aberta mesmo se lá não tiver erro */
-    verNoMes: (c: string, e: EmpresaNaTela) => { setFiltro('erro'); setBusca(''); mudar({ c, e: String(e.codigo) }); },
     quantas: (f: Filtro) => daCarteira.filter(NO_FILTRO[f]).length,
     noMes: todas.length,
     lista: lista.map(c => ({ ...c, resumo: c.erros ? resumoDaEmpresa(c.erros) || 'Nenhum erro' : 'Ainda não conferida', naoFecha: naoFecha(c), problemas: problemasDe(c.erros || []).length })),
-    // a do endereço abre mesmo fora do filtro (o mês sem erro, aberto pela linha do tempo)
-    empresa: (naLista < 0 && !q && filtro === 'erro' && emOrdem.find(c => String(c.codigo) === params.get('e'))) || lista[posicao] || null,
-    /** aberta pela pessoa (no celular, a lista dá lugar à empresa) */
-    aberta: !!params.get('e') && emOrdem.some(c => String(c.codigo) === params.get('e')),
-    posicao: naLista,
+    /** a empresa aberta, mesmo fora do filtro */
+    empresa: emOrdem.find(c => String(c.codigo) === params.get('e')) || null,
     abrir: (codigo: number) => mudar({ e: String(codigo) }),
     fechar: () => mudar({ e: '' }),
-    ir: (passo: number) => { const c = lista[naLista < 0 ? (passo > 0 ? Math.min(1, lista.length - 1) : 0) : naLista + passo]; if (c) mudar({ e: String(c.codigo) }); },
   };
 }
-
-/** A empresa aberta: o balancete do mês (o caminho de cada conta) e os meses de antes (desde quando). */
-export function useEmpresaComErro(empresa: EmpresaNaTela, competencia: string) {
-  const alterdata = useAlterdata();
-  const { toast } = useRetorno();
-  const { codigo } = empresa;
-  const [aberto, setAberto] = useState<string | null>(null);
-  const [historico, setHistorico] = useState<readonly EmpresaConferida[] | null>(null);
-  const temErro = empresa.total > 0;
-
-  useEffect(() => {
-    if (!temErro) return;
-    let vale = true;
-    // sem o histórico, a tela só não diz desde quando
-    alterdata.historicoDosErros(codigo, competencia).then(h => { if (vale) setHistorico(h); }, () => undefined);
-    return () => { vale = false; };
-  }, [alterdata, codigo, competencia, temErro]);
-
-  const balancete = temErro ? alterdata.balancete(codigo, competencia) : null;
-  const problemas = problemasDe(empresa.erros || []).map(p => ({
-    ...p,
-    tempo: historico && linhaDoTempo(p, historico, competencia),
-    caminho: balancete?.dados && p.erro.conta != null ? caminhoDaConta(p.erro, balancete.dados) : null,
-  }));
-  // o primeiro já vem aberto
-  const atual = aberto ?? problemas[0]?.id ?? '';
-  return {
-    problemas,
-    lendoBalancete: !!balancete && !balancete.carregado,
-    aberto: atual,
-    alternar: (id: string) => setAberto(atual === id ? '' : id),
-    copiar: () => { void navigator.clipboard.writeText(textoParaMandar(empresa)).then(() => toast('Correções copiadas.'), () => toast('Não consegui copiar.')); },
-  };
-}
-export type ProblemaNaTela = ReturnType<typeof useEmpresaComErro>['problemas'][number];

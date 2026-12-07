@@ -46,7 +46,7 @@ export const TELAS: Tela[] = [
   { id: 't-financeiro-conciliacao', app: 'Tarefas', nome: 'Financeiro › Importar extrato do banco' },
   { id: 't-insights', app: 'Tarefas', nome: 'Insights' },
   { id: 't-contabil', app: 'Tarefas', nome: 'Contábil' },
-  { id: 't-alterdata-erros', app: 'Tarefas', nome: 'Alterdata › Erros do balancete' },
+  { id: 't-alterdata-erros', app: 'Tarefas', nome: 'Alterdata › Correção geral' },
   { id: 't-empresa', app: 'Tarefas', nome: 'Página da empresa' },
   { id: 't-empresa-lcdpr', app: 'Tarefas', nome: 'Página da empresa › LCDPR' },
   { id: 't-exec-importacao', app: 'Tarefas', nome: 'Executor › Importação' },

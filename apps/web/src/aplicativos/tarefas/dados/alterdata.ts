@@ -6,6 +6,8 @@
 // se entrar por duas pessoas ao mesmo tempo, o robô gera uma vez e o segundo pedido aponta para o primeiro (mesmoQue).
 // Interface + a versão de exemplo; a do banco é alterdata.firestore.ts.
 import { balanceteDeExemplo, dadosDaCompetencia, type BalanceteGuardado } from './alterdataBalancete';
+import { SEM_CORRECAO, type CorrecaoGuardada } from './correcaoGeral';
+import { balanceteDaCorrecaoDeExemplo, historicoDaCorrecaoDeExemplo } from './correcaoGeral.exemplo';
 import { balanceteDosErrosDeExemplo, errosDeExemplo, historicoDeExemplo, type EmpresaConferida } from './errosDoBalancete';
 
 export type RelatorioDoAlterdata = 'balancete' | 'razao';
@@ -70,6 +72,11 @@ export interface RepoAlterdata {
   errosDoMes(competencia: string): Promise<readonly EmpresaConferida[]>;
   /** os meses guardados de uma empresa, para dizer desde quando o erro existe */
   historicoDosErros(codigo: number, ate: string): Promise<readonly EmpresaConferida[]>;
+  /** a Correção geral do mês (07/12/2026): o que a pessoa disse que está certo e quem concluiu */
+  correcao(codigo: number, competencia: string): Promise<CorrecaoGuardada>;
+  guardarCorrecao(codigo: number, competencia: string, c: CorrecaoGuardada): Promise<void>;
+  /** quem está usando, para assinar a decisão */
+  quem(): string;
   assinar(aoMudar: () => void): () => void;
   versao(): number;
 }
@@ -94,6 +101,7 @@ export function criarAlterdataMemoria(): RepoAlterdata {
   const ouvintes = new Set<() => void>();
   const mudou = () => { ver++; for (const f of ouvintes) f(); };
   const agora = () => new Date().toISOString();
+  const correcoes = new Map<string, CorrecaoGuardada>();
   const todos: PedidoMensalDoAlterdata[] = [{
     id: 'ex-1', codigo: 0, empresa: '', competencia: '2026-09', status: 'pronto', erro: '', mesmoQue: '',
     passos: [{ n: 1, nome: 'balancete pronto', quando: '2026-10-02T13:05:00.000Z' }],
@@ -148,8 +156,11 @@ export function criarAlterdataMemoria(): RepoAlterdata {
       return { bytes: new TextEncoder().encode('exemplo;' + relatorio + ';' + p.competencia + '\n'), nome: a.nome.replace(/\.xlsx$/, '.csv') };
     },
     errosDoMes: async competencia => errosDeExemplo(competencia),
-    historicoDosErros: async (codigo, ate) => historicoDeExemplo(codigo, ate),
-    balancete: (codigo, competencia) => ({ carregado: true, dados: balanceteDosErrosDeExemplo(codigo, competencia) || dadosDaCompetencia([balanceteDeExemplo(codigo)], competencia), erro: '' }),
+    historicoDosErros: async (codigo, ate) => (codigo > 9000 && codigo < 9007 && codigo !== 9002 ? historicoDeExemplo(codigo, ate) : historicoDaCorrecaoDeExemplo(codigo)),
+    correcao: async (codigo, competencia) => correcoes.get(codigo + '_' + competencia) || SEM_CORRECAO,
+    guardarCorrecao: async (codigo, competencia, c) => { correcoes.set(codigo + '_' + competencia, c); },
+    quem: () => 'Você',
+    balancete: (codigo, competencia) => ({ carregado: true, dados: (codigo === 9002 || codigo < 9000 ? balanceteDaCorrecaoDeExemplo(codigo, competencia) : null) || balanceteDosErrosDeExemplo(codigo, competencia) || dadosDaCompetencia([balanceteDeExemplo(codigo)], competencia), erro: '' }),
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
     versao: () => ver,
   };

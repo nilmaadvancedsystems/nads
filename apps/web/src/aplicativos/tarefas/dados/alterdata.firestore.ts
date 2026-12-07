@@ -5,17 +5,20 @@
 //   - os pedaços dos arquivos em pedidosAlterdata/{id}/partes/{relatorio}-{nnn} ({dados: base64});
 //   - balancetesAlterdata/{codigo}_{AAAA-MM} e .../partes: o balancete e o razão lidos do backup, gravados pelo robô
 //     noturno (aqui só leitura; o formato está em alterdataBalancete.ts);
+//   - nadsCorrecaoGeral/{codigo}_{AAAA-MM}: as decisões da Correção geral (a regra ainda não foi publicada);
 //   - robo/alterdata (só leitura): o Contábil de cada máquina do robô (maquinas.{servidor|pc}.contabil).
-import { addDoc as addDocBruto, collection, doc, getDoc, getDocs, onSnapshot, query, updateDoc as updateDocBruto, where } from 'firebase/firestore';
+import { addDoc as addDocBruto, collection, doc, getDoc, getDocs, onSnapshot, query, setDoc as setDocBruto, updateDoc as updateDocBruto, where } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
 import { balanceteDosPedacos, COLECAO_DOS_BALANCETES, idDoBalancete, idsDasPartes, type BalanceteGuardado, type CabecaDoBalancete } from './alterdataBalancete';
 import { pedidoAndando, type ArquivoDoAlterdata, type ContabilDoRobo, type PedidoMensalDoAlterdata, type RelatorioDoAlterdata, type RepoAlterdata } from './alterdata';
+import { SEM_CORRECAO, type CorrecaoGuardada } from './correcaoGeral';
 import { empresaConferida } from './errosDoBalancete';
 import { travarPedido } from '../../../comum/disjuntorDeGravacao';
 // o "Imitar…" do modo teste (30/11/2026): esta gravação passava por fora da trava; enquanto imita, nada grava (travaDoModoDev.ts)
 const addDoc = travarPedido(addDocBruto) as typeof addDocBruto;
 
+const setDoc = guardar(setDocBruto) as typeof setDocBruto;
 const updateDoc = guardar(updateDocBruto) as typeof updateDocBruto;
 
 type Quem = { nome: string; uid: string } | null;
@@ -107,6 +110,16 @@ export function criarAlterdataFirestore(quem: () => Quem): RepoAlterdata {
     async historicoDosErros(codigo) {
       return (await getDocs(query(collection(db, COLECAO_DOS_BALANCETES), where('codigo', '==', codigo)))).docs.map(x => empresaConferida(x.data()));
     },
+    async correcao(codigo, competencia) {
+      const d = (await getDoc(doc(db, 'nadsCorrecaoGeral', idDoBalancete(codigo, competencia)))).data();
+      return d ? { aceites: (d.aceites || {}) as CorrecaoGuardada['aceites'], concluida: (d.concluida || null) as CorrecaoGuardada['concluida'] } : SEM_CORRECAO;
+    },
+    async guardarCorrecao(codigo, competencia, c) {
+      const q = quem();
+      if (!q) throw new Error('Sem login.');
+      await setDoc(doc(db, 'nadsCorrecaoGeral', idDoBalancete(codigo, competencia)), { codigo, competencia, aceites: c.aceites, concluida: c.concluida, atualizadoEm: new Date().toISOString(), atualizadoPorUid: q.uid });
+    },
+    quem: () => quem()?.nome || '',
     pedidos(codigo) {
       if (!daEmpresa.has(codigo)) {
         daEmpresa.set(codigo, { carregados: false, lista: [] });
