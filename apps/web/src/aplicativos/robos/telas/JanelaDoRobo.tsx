@@ -1,7 +1,7 @@
 // A ficha de um robô (clicou no ícone): Visão geral, Fila (pedido a pedido, nos robôs que têm), Registros (o log ao vivo),
 // Ações e Configurações.
 import { entregas, robos as r } from '@nads/core';
-import { useEffect, useRef } from 'react';
+import { Fragment, useEffect, useRef } from 'react';
 import { atividadesDoRobo, comandosDoRobo, type Central, type useAcoes } from '../casca/useCentral';
 import { IconeDoRobo } from '../partes/IconeDoRobo';
 import { Janela } from '../partes/Janela';
@@ -55,7 +55,7 @@ export function JanelaDoRobo({ central, s, aba, irPara, aoFechar, acoes }: {
           </div>
         </div>
       }
-      abas={
+      abas={s.robo.soVer ? undefined :
         <div className="cr-abas" role="tablist" aria-label="Partes do robô">
           {ABAS.filter(a => a.id !== 'fila' || s.robo.itens).map(a => (
             <button key={a.id} type="button" role="tab" aria-selected={aba === a.id} className={'cr-aba' + (aba === a.id ? ' ativa' : '')} onClick={() => irPara(a.id)}>{a.nome}</button>
@@ -63,11 +63,11 @@ export function JanelaDoRobo({ central, s, aba, irPara, aoFechar, acoes }: {
         </div>
       }>
       <div role="tabpanel">
-        {aba === 'geral' && <VisaoGeral central={central} s={s} maquina={maquina} acoes={acoes} />}
+        {(aba === 'geral' || s.robo.soVer) && <VisaoGeral central={central} s={s} maquina={maquina} acoes={acoes} />}
         {aba === 'fila' && s.robo.itens && <FilaDoRobo central={central} s={s} maquina={maquina} acoes={acoes} />}
-        {aba === 'registros' && <Registros robo={s.robo} agora={central.agora} />}
-        {aba === 'acoes' && <Acoes central={central} s={s} maquina={maquina} acoes={acoes} />}
-        {aba === 'config' && <Configuracoes central={central} s={s} maquina={maquina} acoes={acoes} />}
+        {aba === 'registros' && !s.robo.soVer && <Registros robo={s.robo} agora={central.agora} />}
+        {aba === 'acoes' && !s.robo.soVer && <Acoes central={central} s={s} maquina={maquina} acoes={acoes} />}
+        {aba === 'config' && !s.robo.soVer && <Configuracoes central={central} s={s} maquina={maquina} acoes={acoes} />}
       </div>
     </Janela>
   );
@@ -79,7 +79,7 @@ function Numero({ valor, rotulo, ruim = false }: { valor: number | null; rotulo:
 }
 
 function VisaoGeral({ central, s, maquina, acoes }: { central: Central; s: r.SituacaoDoRoboNaCentral; maquina: r.SituacaoDaMaquina; acoes: Acoes }) {
-  const antes = atividadesDoRobo(central.atividades, s.robo).filter(a => a.id !== s.ultimo?.id && a.id !== s.ultimoErro?.id).slice(0, 5);
+  const antes = (s.noPc?.atividades || atividadesDoRobo(central.atividades, s.robo)).filter(a => a.id !== s.ultimo?.id && a.id !== s.ultimoErro?.id).slice(0, s.noPc ? 10 : 5);
   return (
     <div>
       {s.motivo && <p className={'cr-aviso ' + s.tom} style={{ marginBottom: 16 }}>{s.motivo}</p>}
@@ -93,6 +93,12 @@ function VisaoGeral({ central, s, maquina, acoes }: { central: Central; s: r.Sit
         {s.agora.length ? <ul className="cr-lista">{s.agora.map(t => <li key={t}>{t}</li>)}</ul> : <p className="cr-fraco">Nada em andamento.</p>}
         {s.fila && s.fila.espera && <p className="cr-fraco cr-pequeno">O pedido mais antigo da fila chegou {s.fila.espera}.</p>}
       </section>
+      {!!s.noPc?.naFila.length && (
+        <section className="cr-secao">
+          <h2>Na fila</h2>
+          <ul className="cr-lista">{s.noPc.naFila.map(p => <li key={p.id}>{p.texto}</li>)}</ul>
+        </section>
+      )}
       <section className="cr-secao">
         <h2>Último trabalho</h2>
         {s.ultimo ? <Linha a={s.ultimo} agora={central.agora} /> : <p className="cr-fraco">Nada registrado nos últimos dias.</p>}
@@ -110,6 +116,7 @@ function VisaoGeral({ central, s, maquina, acoes }: { central: Central; s: r.Sit
           <dt>Onde</dt><dd>{maquina.maquina.onde} ({maquina.host})</dd>
           <dt>Sinal</dt><dd><Estado tom={maquina.tom}>{maquina.rotulo}</Estado>, {maquina.sinal}</dd>
           {maquina.versao && <><dt>Versão</dt><dd className="num">{maquina.versao}</dd></>}
+          {s.noPc?.programas.map(p => <Fragment key={p.nome}><dt>{p.nome}</dt><dd>{p.estado}</dd></Fragment>)}
         </dl>
       </section>
     </div>

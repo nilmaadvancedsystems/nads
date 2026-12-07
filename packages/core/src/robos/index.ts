@@ -2,6 +2,7 @@
 export * from './central';
 export * from './ajustes';
 export * from './robosDePc';
+export * from './roboNoPc';
 export * from './whatsapp';
 export * from './whatsappAtendimento';
 export * from './whatsappVariar';

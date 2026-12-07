@@ -8,6 +8,7 @@
 //                                  pede o "ao vivo" (um comando 'assistir'), e o robô passa a mandar a cada 10 s
 //   a fila de cada robô            pedidosFgts, pedidosSieg, pedidosAlterdata...: só o que espera ou anda, e só enquanto a
 //                                  aba Fila está aberta (mexer num pedido também é um comando: quem toca a fila é o robô)
+//   robo/alterdata, pedidosAlterdata  o robô no PC de uma pessoa (core/robos/roboNoPc.ts): o sinal e os 40 pedidos mais novos
 //   clientes                       os ativos, uma vez só, para o campo "Pedir para um cliente"
 // A tela nunca escreve nada além do comando (status 'pendente'); quem responde é o robô.
 import { entregas as e, robos as r } from '@nads/core';
@@ -29,6 +30,7 @@ const updateDoc = guardarPedido(updateDocBruto) as typeof updateDocBruto;
 const QUANTAS_ATIVIDADES = 150;
 const QUANTOS_COMANDOS = 40;
 const ITENS_NA_FILA = 200;
+const PEDIDOS_DOS_PCS = 40;
 const FILA_VAZIA: FilaDaTela = { carregada: false, itens: [], erro: '' };
 /** o "ao vivo" vale 5 min no robô; a tela pede de novo a cada 4 min enquanto a aba está aberta */
 const ASSISTIR_A_CADA_MS = 4 * 60 * 1000;
@@ -37,7 +39,7 @@ export function criarCentralFirestore(): RepoCentral {
   const db = bancoDoEntregas();
   let docs: DocsDaCentral = {
     carregado: false, semPermissao: false, batimentos: { servidor: null, nuvem: null },
-    maquinas: { servidor: null, nuvem: null, escritorio: null }, atividades: [], comandos: [],
+    maquinas: { servidor: null, nuvem: null, escritorio: null }, atividades: [], comandos: [], pcs: r.SEM_PCS,
   };
   let ver = 0;
   let quantos = 0;
@@ -72,6 +74,10 @@ export function criarCentralFirestore(): RepoCentral {
         chegou.comandos = true;
         mudou({ comandos: s.docs.map(d => r.lerComando(d.id, d.data())).filter(c => c.acao !== 'assistir') });
       }, negado('comandos')),
+      // o robô no PC de uma pessoa: se o banco não deixar ler, ele só fica sem informação
+      onSnapshot(doc(db, 'robo', 'alterdata'), s => mudou({ pcs: { ...docs.pcs, sinais: r.lerSinaisDosPcs(s.data()) } }), () => undefined),
+      onSnapshot(query(collection(db, 'pedidosAlterdata'), orderBy('criadoEm', 'desc'), limit(PEDIDOS_DOS_PCS)),
+        s => mudou({ pcs: { ...docs.pcs, pedidos: s.docs.map(d => r.lerPedidoDoPc(d.id, d.data())) } }), () => undefined),
     ];
     return () => { for (const p of paradas) p(); };
   }

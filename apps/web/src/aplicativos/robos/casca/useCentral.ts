@@ -37,7 +37,10 @@ export function useCentral() {
     return r.situacaoDoRoboNaCentral(robo, m, b, d.maquinas[robo.maquina], d.atividades, agora);
   }), [maquinas, d.batimentos, d.maquinas, d.atividades, agora]);
 
-  const filas = useMemo(() => r.resumoDasFilas(situacoes), [situacoes]);
+  // os robôs nos PCs das pessoas (07/12/2026): aparecem junto, fora da pausa geral e dos erros de todos
+  const pcs = useMemo(() => r.robosNosPcs(d.pcs, agora), [d.pcs, agora]);
+  const todas = useMemo(() => [...situacoes, ...pcs.map(p => p.robo)], [situacoes, pcs]);
+  const filas = useMemo(() => r.resumoDasFilas(todas), [todas]);
   const erros = useMemo(() => r.errosDeHoje(d.atividades, agora), [d.atividades, agora]);
   const geral = useMemo(() => r.pausaGeral(situacoes), [situacoes]);
 
@@ -56,8 +59,8 @@ export function useCentral() {
     nome: operador?.nome || '',
     sair: () => escolher(null),
     rotuloSair: comLogin ? 'Sair da conta' : 'Trocar de pessoa',
-    maquinas,
-    situacoes,
+    maquinas: [...maquinas, ...pcs.map(p => p.maquina)],
+    situacoes: todas,
     filas,
     erros,
     geral,
@@ -72,7 +75,7 @@ export type Central = ReturnType<typeof useCentral>;
 /** A busca da tela inicial (os ícones que ficam). */
 export function useBusca(situacoes: readonly r.SituacaoDoRoboNaCentral[]) {
   const [termo, setTermo] = useState('');
-  const ids = useMemo(() => new Set(r.buscarRobos(termo).map(x => x.id)), [termo]);
+  const ids = useMemo(() => new Set(r.buscarRobos(termo, situacoes.map(s => s.robo)).map(x => x.id)), [termo, situacoes]);
   return { termo, setTermo, visiveis: situacoes.filter(s => ids.has(s.robo.id)) };
 }
 
