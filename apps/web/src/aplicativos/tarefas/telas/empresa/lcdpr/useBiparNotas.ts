@@ -120,7 +120,8 @@ export function useBiparNotas(video: RefObject<HTMLVideoElement | null>) {
       // a conta lembrada do fornecedor é só uma ajuda para a próxima nota: se não gravar, o pagamento continua valendo
       lembrarContasDe([novo], r.atual().config.contaCredoraPadrao).catch(() => undefined);
       setFeitas(x => [novo, ...x.filter(y => y.id !== l.id && y.id !== novo.id)]);
-      setAnterior({ data: p.data, conta: p.conta });
+      // o banco do combustível não passa para a próxima nota
+      setAnterior(x => ({ data: p.data, conta: lcdpr.ehCombustivel(l) ? x?.conta || '' : p.conta }));
       if (!l.emissao) setPilha(x => x && { ...x, quantas: x.quantas + 1 });
       setStatus('Gravado. Pode pôr a próxima nota.');
       setBusca(null);
@@ -168,6 +169,8 @@ export function useBiparNotas(video: RefObject<HTMLVideoElement | null>) {
     comecarPilha(p: lcdpr.PagamentoDaNota) { setPilha({ ...p, quantas: 0 }); setMontando(false); setStatus(''); },
     acabarPilha() { setPilha(null); setStatus(''); },
     anterior: pilha || anterior,
+    /** o banco que já vem marcado: o da pilha; o de costume (o combustível, no Banco do Brasil); o da nota anterior */
+    bancoPara: (l: lcdpr.Lancamento) => pilha?.conta || lcdpr.contaDeCostume(l, r.config) || anterior?.conta || '',
     baixado: (c: string) => baixados.includes(c) || baixado(c),
     contas: contas.map(c => ({ codigo: c.codigo, nome: c.nome, marca: lcdpr.marcaDaConta(c.nome) })),
     padrao: r.config.config.contaCredoraPadrao,
@@ -193,7 +196,7 @@ export function usePilha(vm: VmDeBipar) {
 
 /** A nota achada: o banco e o dia (os da nota anterior já vêm; na já marcada, os dela). */
 export function useNotaParaPagar(vm: VmDeBipar, l: lcdpr.Lancamento) {
-  const [conta, setConta] = useState(() => (l.emissao ? l.contaCred : vm.anterior?.conta || (l.contaCred !== vm.padrao ? l.contaCred : '')));
+  const [conta, setConta] = useState(() => (l.emissao ? l.contaCred : vm.bancoPara(l) || (l.contaCred !== vm.padrao ? l.contaCred : '')));
   const [texto, setTexto] = useState(() => lcdpr.dataBr(l.emissao ? l.data : vm.anterior?.data || ''));
   const [gravando, setGravando] = useState(false);
   const [erro, setErro] = useState(vm.erroDaPilha);

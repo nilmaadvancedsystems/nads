@@ -22,7 +22,7 @@ export function TelaDoLcdpr({ pagina, titulo, meses, subtitulo }: { pagina: stri
             ...meses.opcoes.map(m => ({ rotulo: m.rotulo, marcado: m.marcado, onClick: () => meses.alternar(m.valor) })),
           ]} />
       </header>
-      {pagina === 'lancamentos' ? <LancamentosLcdpr />
+      {pagina === 'lancamentos' ? <LancamentosLcdpr abrirMes={m => meses.abrirSo([m])} />
         : pagina === 'configuracao' ? <ConfiguracaoLcdpr />
           : <CadastrosLcdpr key={pagina} listas={LISTAS_DA_PAGINA[pagina] || LISTAS_DA_PAGINA.categorias} />}
     </section>

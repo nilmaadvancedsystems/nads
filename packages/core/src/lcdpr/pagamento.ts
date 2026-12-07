@@ -4,9 +4,9 @@
 // lançamento fica com a data do pagamento (a da nota fica guardada em `emissao`) e vai para o mês em que foi pago. Puro:
 // quem grava os dois meses de uma vez é o repositório (dados/lcdpr.firestore.ts).
 import { soDigitos } from './classificar';
-import { baseDoMes, chaveDoLancamento, proximoIdDoMes, type MesDoLcdpr } from './mes';
+import { baseDoMes, chaveDoLancamento, contasDePagamento, marcaDaConta, proximoIdDoMes, type MesDoLcdpr } from './mes';
 import { dataDaCelula, numeroDoDocumento } from './relatorios';
-import type { Lancamento } from './tipos';
+import type { ConfigLcdpr, Lancamento } from './tipos';
 
 // ---------- a chave do código de barras ----------
 
@@ -79,6 +79,29 @@ export function dataDoPagamento(digitado: string, emissao: string, hoje: string)
   const diasAntes = (x: string) => (Date.parse(emissao || hoje) - Date.parse(x)) / 864e5;
   return anos.find(x => !emissao || x >= emissao) || [em(base), em(base - 1)].find(x => passou(x) && diasAntes(x) <= 90) || '';
 }
+
+// ---------- o combustível ----------
+
+/** A conta "Combustíveis e Lubrificantes". */
+const CONTA_COMBUSTIVEL = '924';
+/** gasolina, diesel (e óleo combustível), etanol e biodiesel; o lubrificante (2710.19.3x) e a graxa (3403) não */
+const NCM_DE_COMBUSTIVEL = /^(271012|2710192|2207|3826)/;
+
+/** É compra de combustível? (a nota do posto só com óleo de motor ou peça, não) */
+export const ehCombustivel = (l: Pick<Lancamento, 'contaDeved' | 'ncm'>): boolean =>
+  l.contaDeved === CONTA_COMBUSTIVEL && String(l.ncm || '').split(/[^0-9]+/).some(n => NCM_DE_COMBUSTIVEL.test(n));
+
+/**
+ * O banco que costuma pagar a nota (07/12/2026: "unica coisa que tem base padrao e a questao do da compra de combustiveis
+ * (postos) apenas combustiveis, que normalmente sao pagos pelo banco do brasil"); '' quando não há costume.
+ */
+export function contaDeCostume(l: Pick<Lancamento, 'contaDeved' | 'ncm'>, c: Pick<ConfigLcdpr, 'planoContas' | 'config'>): string {
+  return ehCombustivel(l) ? contasDePagamento(c).find(x => marcaDaConta(x.nome) === 'banco-do-brasil')?.codigo || '' : '';
+}
+
+/** Os lançamentos novos com o banco de costume. */
+export const comContaDeCostume = (lancs: readonly Lancamento[], c: Pick<ConfigLcdpr, 'planoContas' | 'config'>): Lancamento[] =>
+  lancs.map(l => { const conta = contaDeCostume(l, c); return conta && conta !== l.contaCred ? { ...l, contaCred: conta } : l; });
 
 // ---------- marcar o pagamento ----------
 

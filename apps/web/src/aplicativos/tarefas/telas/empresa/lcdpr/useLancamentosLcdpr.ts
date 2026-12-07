@@ -31,37 +31,6 @@ const ROTULO_DA_REGRA: Record<lcdpr.OrigemDaRegra, { rotulo: string; classe: str
 
 const SITUACAO: Record<lcdpr.SituacaoDoMes, string> = { vazio: 'parada', revisar: 'parada', pronto: 'andamento', baixado: 'concluida' };
 
-/** como cada resultado da conferência com o Alterdata aparece */
-const RESULTADO: Record<lcdpr.ResultadoDaConferencia, { rotulo: string; classe: string }> = {
-  igual: { rotulo: 'Igual', classe: 'badge badge-ok' },
-  conta: { rotulo: 'Outra conta', classe: 'badge badge-warn' },
-  valor: { rotulo: 'Outro valor', classe: 'badge badge-bad' },
-  outroMes: { rotulo: 'Em outro mês', classe: 'badge badge-neutral' },
-  soNads: { rotulo: 'Só no nads', classe: 'badge badge-neutral' },
-  soAlterdata: { rotulo: 'Só no Alterdata', classe: 'badge badge-neutral' },
-};
-/** quantas linhas da conferência a tela desenha (um ano inteiro tem mais de mil) */
-const LINHAS_DA_CONFERENCIA = 300;
-
-/** As linhas da conferência para a tabela (as primeiras 300) e quantas ficaram de fora. */
-function linhasDaConferencia(itens: readonly lcdpr.ItemDaConferencia[]) {
-  const ordem = (i: lcdpr.ItemDaConferencia) => ((!i.foraDoPeriodo && i.nads?.data) || i.alterdata?.data || '');
-  const ordenados = [...itens].sort((a, b) => ordem(a).localeCompare(ordem(b)));
-  return {
-    linhas: ordenados.slice(0, LINHAS_DA_CONFERENCIA).map((i, k) => ({
-      chave: (i.nads ? 'n' + i.nads.id : 'a') + '-' + k,
-      ...RESULTADO[i.resultado],
-      idNads: i.foraDoPeriodo ? null : i.nads?.id ?? null,
-      data: lcdpr.dataBr(ordem(i)),
-      quem: i.nads?.fornecedor || i.alterdata?.historico || '',
-      documento: i.nads?.documento || i.alterdata?.documento || '',
-      noNads: i.nads ? (i.resultado === 'outroMes' ? lcdpr.dataBr(i.nads.data) + ' · ' : '') + (i.nads.contaDeved || 'sem conta') + ' · ' + formatos.brl(Number(i.nads.valor) || 0) : '',
-      noAlterdata: i.alterdata ? (i.resultado === 'outroMes' ? lcdpr.dataBr(i.alterdata.data) + ' · ' : '') + i.alterdata.conta + (i.alterdata.contaNome ? ' ' + i.alterdata.contaNome : '') + ' · ' + formatos.brl(i.alterdata.valor) : '',
-    })),
-    foraDaTela: Math.max(0, ordenados.length - LINHAS_DA_CONFERENCIA),
-  };
-}
-
 const dataHora = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '');
 const espera = () => new Promise(r => setTimeout(r, 0));
 const rodando = (p: PedidoSieg | null) => !!p && (p.status === 'pendente' || p.status === 'processando');
@@ -73,8 +42,8 @@ export function useLancamentosLcdpr() {
   const sieg = useSieg();
   const repoLcdpr = useLcdpr();
   // o LCDPR transmitido, que o robô tira do backup do Alterdata (03/12/2026: "puxa do backup os lancamentos de anos
-  // anteriores"; "verifique o lcdpr que foi transmitido e resolva os problemas de leitura errada"): a conferência dos meses
-  // abertos e a conta de cada fornecedor. A planilha do movimento (Configuração) só completa os fornecedores que o backup não tem.
+  // anteriores"; "verifique o lcdpr que foi transmitido e resolva os problemas de leitura errada"): a conta de
+  // cada fornecedor (o ano, mês a mês, está no painel AnoDoLcdpr). A planilha do movimento (Configuração) só completa os fornecedores que o backup não tem.
   const doAlterdata = s.empresa != null ? repoLcdpr.alterdata(s.empresa) : { carregado: true, anos: [], erro: '' };
   const planilha = s.empresa != null ? repoLcdpr.cadastros(s.empresa).cadastros : lcdpr.cadastrosVazios();
   const anos = doAlterdata.anos;
@@ -143,22 +112,6 @@ export function useLancamentosLcdpr() {
   const comAnosAnteriores = lcdpr.comContaDosAnosAnteriores(lancs, aprendidos, r.config.categorias);
   const paraCorrigir = comAnosAnteriores === lancs ? 0 : comAnosAnteriores.filter((l, i) => l !== lancs[i]).length;
 
-  // a conferência dos meses abertos com o que foi para o LCDPR no Alterdata
-  const [verTudoDoAlterdata, setVerTudoDoAlterdata] = useState(false);
-  const meses = s.meses;
-  // os meses em volta: a nota de um mês paga no outro não é diferença (07/12/2026). No Alterdata, até 12 meses depois; no
-  // nads, as notas dos 3 meses antes e as que saíram dos abertos para o mês em que foram pagas
-  const emVoltaNoNads = meses.length ? [...new Set([...lcdpr.mesesAte(meses[0], 4), ...s.porMes.flatMap(m => (m.movidos || []).map(x => x.para))])].filter(m => !meses.includes(m)) : [];
-  const deFora = anos.length && s.empresa != null ? emVoltaNoNads.flatMap(m => repoLcdpr.mes(s.empresa as number, m).mes.lancamentos) : [];
-  const conferencia = (() => {
-    const de = meses[0] || '', fim = meses[meses.length - 1] || '';
-    const ate = fim ? Number(fim.slice(0, 4)) + 1 + fim.slice(4) : '';
-    const emVolta = anos.flatMap(a => a.lancamentos).filter(l => { const m = l.data.slice(0, 7); return m >= de && m <= ate && !meses.includes(m); });
-    return lcdpr.conferirComOAlterdata(lancs, meses.flatMap(m => lcdpr.doMesNoAlterdata(anos, m)), { alterdata: emVolta, nads: deFora });
-  })();
-  const doAlterdataNoPeriodo = meses.reduce((t, m) => t + lcdpr.doMesNoAlterdata(anos, m).length, 0);
-  const maisNovo = [...anos].sort((a, b) => b.geradoEm.localeCompare(a.geradoEm))[0];
-
   /** depois de classificar à mão: oferece a regra do NCM (que vale já para o que está em REVISAR e para as próximas) */
   const talvezVirarRegra = async (l: lcdpr.Lancamento) => {
     const sug = lcdpr.regraSugerida(l, lerSessao().lancamentos, r.atual());
@@ -187,7 +140,8 @@ export function useLancamentosLcdpr() {
         // os ids são os do mês (o que veio do arquivo é renumerado depois dos guardados)
         let proximo = lcdpr.proximoIdDoMes(m.lancamentos, mes);
         const comAConta = lcdpr.comContaDosAnosAnteriores(doMes, aprendidos, r.atual().categorias);
-        const novos = lcdpr.comContaDosFornecedores(comAConta, contasLembradas()).map(l => ({ ...l, id: proximo++ }));
+        // o combustível, no Banco do Brasil (vale antes da conta lembrada do posto)
+        const novos = lcdpr.comContaDeCostume(lcdpr.comContaDosFornecedores(comAConta, contasLembradas()), r.atual()).map(l => ({ ...l, id: proximo++ }));
         const j = lcdpr.juntarNoMes(m.lancamentos, novos, m.movidos);
         entraram += j.entraram.length;
         repetidos += j.repetidos;
@@ -310,21 +264,8 @@ export function useLancamentosLcdpr() {
     /** a conta de cada fornecedor no Alterdata: quantos fornecedores têm conta certa e quantos lançamentos abertos estão fora dela */
     anosAnteriores: { fornecedores: aprendidos.fornecedores.length, corrigir: paraCorrigir },
 
-    /** o LCDPR que foi para o Alterdata nos meses abertos (do backup), conferido com o do nads */
-    alterdata: {
-      carregado: doAlterdata.carregado,
-      erro: doAlterdata.erro,
-      /** o robô já trouxe algum ano */
-      tem: anos.length > 0,
-      anos: anos.map(a => a.ano),
-      /** de quando é o backup lido */
-      lidoEm: maisNovo ? dataHora(maisNovo.geradoEm) : '',
-      noPeriodo: doAlterdataNoPeriodo,
-      contagem: conferencia.contagem,
-      verTudo: verTudoDoAlterdata,
-      alternarVerTudo: () => setVerTudoDoAlterdata(v => !v),
-      ...linhasDaConferencia(conferencia.itens.filter(i => verTudoDoAlterdata || i.resultado !== 'igual')),
-    },
+    /** o que veio do backup do Alterdata não carregou */
+    erroDoAlterdata: doAlterdata.erro,
     /** passa os lançamentos abertos para a conta dos anos anteriores (o feito ou escolhido à mão fica), com o Desfazer */
     usarContaDosAnosAnteriores() {
       const atuais = lerSessao().lancamentos;
@@ -387,6 +328,16 @@ export function useLancamentosLcdpr() {
     async baixar() {
       const todos = lerSessao().lancamentos;
       if (!todos.length) return;
+      // o mês que já está no Alterdata entraria em dobro (07/12/2026: janeiro a julho já estavam lançados)
+      const jaLancados = lerSessao().meses.filter(m => lcdpr.doMesNoAlterdata(anos, m).length && todos.some(l => mesDoLancamento(l.id) === m));
+      if (jaLancados.length) {
+        const ok = await modal({
+          icone: 'alert', titulo: 'Esses meses já estão no Alterdata',
+          texto: jaLancados.map(formatos.mesCurto).join(', ') + (jaLancados.length === 1 ? ' já tem lançamento' : ' já têm lançamentos') + ' lá. Importando esta planilha, as notas podem entrar em dobro. Abra só os meses que faltam.',
+          botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-primary' }, { rotulo: 'Baixar assim mesmo', valor: true, variante: 'btn-outline' }],
+        });
+        if (!ok) return;
+      }
       const pendentes = todos.filter(l => l.revisar);
       if (pendentes.length) {
         const soma = pendentes.reduce((t, l) => t + (Number(l.valor) || 0), 0);

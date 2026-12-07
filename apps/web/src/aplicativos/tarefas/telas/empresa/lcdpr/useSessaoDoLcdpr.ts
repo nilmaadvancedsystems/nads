@@ -124,7 +124,8 @@ export function contasLembradas(): lcdpr.ContasDosFornecedores {
 export async function lembrarContasDe(lancs: readonly lcdpr.Lancamento[], padrao: string): Promise<void> {
   if (tela.empresa == null) return;
   const atuais = contasLembradas();
-  const novas = lcdpr.lembrarContas(atuais, lancs, padrao);
+  // o combustível tem o banco de costume dele: não vira a conta do que mais o posto vender
+  const novas = lcdpr.lembrarContas(atuais, lancs.filter(l => !lcdpr.ehCombustivel(l)), padrao);
   if (novas !== atuais) await repoDoLcdpr().salvarContas(tela.empresa, novas);
 }
 
