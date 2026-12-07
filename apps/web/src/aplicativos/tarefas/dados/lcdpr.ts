@@ -34,6 +34,9 @@ export interface ContasNoBanco { carregadas: boolean; contas: lcdpr.ContasDosFor
 /** O LCDPR que foi para o Alterdata, ano a ano, que o robô tira do backup (lcdprEmpresas/{empresa}/alterdata/{AAAA}; 03/12/2026). */
 export interface AlterdataNoBanco { carregado: boolean; anos: lcdpr.AnoDoAlterdata[]; erro: string }
 
+export interface FolhaNoBanco { carregada: boolean; itens: lcdpr.ItemDaFolha[] }
+export const FOLHA_JA_LANCADA = 'Esse já foi lançado agora há pouco.';
+
 /** a nota não está mais onde estava (outra pessoa mexeu) */
 export const NOTA_SUMIU = 'Essa nota mudou de lugar agora há pouco. Procure de novo.';
 
@@ -60,6 +63,10 @@ export interface RepoLcdpr {
   salvarCadastros(empresa: number, c: lcdpr.CadastrosDoAlterdata): Promise<void>;
   /** os anos do LCDPR transmitido (do backup do Alterdata), ao vivo; só leitura: quem grava é o robô */
   alterdata(empresa: number): AlterdataNoBanco;
+  /** a folha e as guias do DP para marcar (lcdprEmpresas/{empresa}/folha/{AAAA}), ao vivo; quem grava é o robô */
+  folha(empresa: number): FolhaNoBanco;
+  /** cria o lançamento de um item do DP no mês em que foi pago (numa transação: não repete) */
+  lancarFolha(empresa: number, l: Omit<lcdpr.Lancamento, 'id'>): Promise<lcdpr.Lancamento>;
   assinar(aoMudar: () => void): () => void;
   versao(): number;
 }
@@ -93,6 +100,17 @@ export function anosDoAlterdataDeExemplo(hoje = new Date()): lcdpr.AnoDoAlterdat
   return [...porAno].map(([ano, lancamentos]) => ({ ano, origem: 'backup de exemplo', geradoEm: hoje.toISOString(), quantos: lancamentos.length, total: lancamentos.reduce((t, x) => t + x.valor, 0), lancamentos }));
 }
 
+function folhaDeExemplo(hoje = new Date()): lcdpr.ItemDaFolha[] {
+  const [atual, passado, antes] = lcdpr.mesesAte(hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0'), 3);
+  const i = (tipo: lcdpr.TipoDaFolha, imovel: string, competencia: string, data: string, valor: number, conferir = false): lcdpr.ItemDaFolha =>
+    ({ id: tipo + '-' + imovel + '-' + competencia, tipo, imovel, competencia, data, valor, ...(conferir ? { conferir } : {}) });
+  return [
+    i('folha', '001', antes, passado + '-05', 18250), i('folha', '002', antes, passado + '-05', 7410), i('folha', '001', passado, atual + '-01', 18500), i('folha', '002', passado, atual + '-01', 7300),
+    i('ferias', '001', passado, passado + '-12', 2933.33), i('rescisao', '003', passado, passado + '-22', 4120.5),
+    i('fgts', '001', antes, lcdpr.vencimentoDaGuia(antes), 2890.4), i('fgts', '001', passado, lcdpr.vencimentoDaGuia(passado), 3015.77, true),
+  ];
+}
+
 /** Nos exemplos: os padrões da página antiga, com um CPF de produtor fictício; nada vai para o banco. */
 export function criarLcdprMemoria(): RepoLcdpr {
   let ver = 0;
@@ -105,6 +123,7 @@ export function criarLcdprMemoria(): RepoLcdpr {
   const contas = new Map<number, ContasNoBanco>();
   const cadastros = new Map<number, CadastrosNoBanco>();
   const alterdata = new Map<number, AlterdataNoBanco>();
+  const folhas = new Map<number, FolhaNoBanco>();
   return {
     exemplos: true,
     cadastros(empresa) {
@@ -126,6 +145,17 @@ export function criarLcdprMemoria(): RepoLcdpr {
       return meses.get(k)!;
     },
     salvarMes(m) { meses.set(m.empresa + '_' + m.competencia, { carregado: true, mes: m, salvando: false, erro: '' }); mudou(); },
+    // nos exemplos: a folha de duas fazendas, as férias, uma rescisão e o FGTS dos dois últimos meses
+    folha(empresa) {
+      if (!folhas.has(empresa)) folhas.set(empresa, { carregada: true, itens: lcdpr.temLcdpr(empresa) ? folhaDeExemplo() : [] });
+      return folhas.get(empresa)!;
+    },
+    async lancarFolha(empresa, l) {
+      const r = lcdpr.juntarFolha(this.mes(empresa, l.data.slice(0, 7)).mes, l);
+      if (!r) throw new Error(FOLHA_JA_LANCADA);
+      this.salvarMes(r.mes, () => undefined);
+      return r.lancamento;
+    },
     async pagar(empresa, id, p) {
       const [de, para] = [lcdpr.mesDoId(id), p.data.slice(0, 7)].map(c => this.mes(empresa, c).mes);
       const r = lcdpr.marcarPagamento(de, para, id, p);

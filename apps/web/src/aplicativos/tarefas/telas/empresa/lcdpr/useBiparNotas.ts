@@ -9,6 +9,7 @@ import { formatos, lcdpr } from '@nads/core';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { leCodigoPelaCamera, useLeitorDeCodigo } from '../../../../../comum/leitorDeCodigo';
 import { useLcdpr } from '../../../dados/repo';
+import { hojeIso } from './useFolhaDoLcdpr';
 import { useRegrasDoLcdpr } from './useRegrasDoLcdpr';
 import { lembrarContasDe, useSessaoDoLcdpr } from './useSessaoDoLcdpr';
 
@@ -17,13 +18,10 @@ const FORMATOS = ['code_128', 'qr_code'];
 /** quantos meses para trás o número digitado procura (além dos abertos) */
 const MESES_DA_BUSCA = 6;
 
-function hojeIso(): string {
-  const d = new Date();
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-}
 const mesDe = (l: lcdpr.Lancamento) => lcdpr.mesDoId(l.id);
 
-export function useBiparNotas(video: RefObject<HTMLVideoElement | null>) {
+/** parada: a janela está na folha, e a câmera não lê */
+export function useBiparNotas(video: RefObject<HTMLVideoElement | null>, parada = false) {
   const s = useSessaoDoLcdpr();
   const repo = useLcdpr();
   const r = useRegrasDoLcdpr();
@@ -87,7 +85,7 @@ export function useBiparNotas(video: RefObject<HTMLVideoElement | null>) {
   };
 
   const camera = useLeitorDeCodigo(video, {
-    ligado: temCamera, ativo: !busca && !montando, formatos: FORMATOS,
+    ligado: temCamera, ativo: !busca && !montando && !parada, formatos: FORMATOS,
     achou(codigos) {
       const chave = codigos.map(lcdpr.chaveDaNota).find(Boolean);
       if (!chave) { setStatus('Li um código, mas não é o da nota. Aponte para o código de barras comprido da DANFE.'); return; }

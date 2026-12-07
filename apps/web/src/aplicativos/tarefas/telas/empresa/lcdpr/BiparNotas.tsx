@@ -2,42 +2,19 @@
 // achou a nota, o fornecedor e o valor, os bancos em botões grandes, o dia e o Gravar. Embaixo, as marcadas agora (tocar
 // corrige). No computador, sem câmera, o campo recebe o número ou o leitor USB. Em pilha, o banco e o dia uma vez só: as
 // notas passam na câmera e gravam sozinhas, com a contagem em cima.
-import { BotaoAcao, BotaoFechar, Icone, LogoBanco, useJanela } from '@nads/ui';
-import { useRef } from 'react';
+import { BotaoAcao, BotaoFechar, Icone, Segmentado, useJanela } from '@nads/ui';
+import { useRef, useState } from 'react';
+import { BancoEDia } from './BancoEDia';
+import { FolhaDoLcdpr } from './FolhaDoLcdpr';
 import { useBiparNotas, useNotaParaPagar, usePilha, type VmDeBipar } from './useBiparNotas';
-
-interface Pagamento { conta: string; setConta: (c: string) => void; texto: string; setTexto: (t: string) => void; dica: string; atencao: boolean }
-
-/** Os bancos em botões e o dia. */
-function BancoEDia({ vm, p }: { vm: VmDeBipar; p: Pagamento }) {
-  return (
-    <>
-      <div role="group" aria-label="Pago com">
-        <span className="lcdpr-rotulo">Pago com</span>
-        <div className="lcdpr-bipar-bancos">
-          {vm.contas.map(c => (
-            <button key={c.codigo} type="button" className={'lcdpr-pagar-opcao' + (c.codigo === p.conta ? ' atual' : '')} aria-pressed={c.codigo === p.conta} onClick={() => p.setConta(c.codigo)}>
-              <span className="lcdpr-pagar-logo">{c.marca ? <LogoBanco banco={c.marca} cor /> : <Icone nome="dinheiro" />}</span>
-              <span className="lcdpr-corta">{c.nome}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="field">
-        <label htmlFor="lcdpr-bipar-data">Dia do pagamento</label>
-        <input id="lcdpr-bipar-data" type="text" inputMode="numeric" autoComplete="off" placeholder="0512" value={p.texto} onFocus={e => e.target.select()} onChange={e => p.setTexto(e.target.value)} />
-        <p className={'hint' + (p.atencao ? ' lcdpr-bipar-atencao' : '')} role="status">{p.dica}</p>
-      </div>
-    </>
-  );
-}
+import { useFolhaDoLcdpr } from './useFolhaDoLcdpr';
 
 function MontarPilha({ vm }: { vm: VmDeBipar }) {
   const p = usePilha(vm);
   return (
     <form className="lcdpr-bipar-nota" onSubmit={e => { e.preventDefault(); p.comecar(); }}>
       <p className="hint">Separe as notas pagas no mesmo dia e pelo mesmo banco. Depois de começar, cada nota lida grava sozinha.</p>
-      <BancoEDia vm={vm} p={p} />
+      <BancoEDia contas={vm.contas} p={p} />
       <div className="lcdpr-bipar-acoes">
         <button type="button" className="btn btn-outline" onClick={vm.desistirDaPilha}>Voltar</button>
         <button type="submit" className="btn btn-primary" disabled={!p.pronto}>Começar a bipar</button>
@@ -56,7 +33,7 @@ function NotaParaPagar({ vm, nota }: { vm: VmDeBipar; nota: NonNullable<VmDeBipa
         <span className="hint">Nota {nota.documento || 'sem número'} de {nota.daNota}</span>
         {nota.pago && <span className="badge badge-ok">Já marcada: {nota.pago}</span>}
       </div>
-      <BancoEDia vm={vm} p={p} />
+      <BancoEDia contas={vm.contas} p={p} />
       {p.aviso && <p className="registro-dica"><Icone nome="alert" />{p.aviso}</p>}
       {p.erro && <p className="registro-dica registro-dica-erro" role="alert"><Icone nome="alert" />{p.erro}</p>}
       <div className="lcdpr-bipar-acoes">
@@ -84,7 +61,9 @@ function Lista({ titulo, itens, abrir }: { titulo: string; itens: VmDeBipar['fei
 export function BiparNotas({ fechar }: { fechar: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const janela = useRef<HTMLDivElement>(null);
-  const vm = useBiparNotas(video);
+  const [naFolha, setNaFolha] = useState(false);
+  const vm = useBiparNotas(video, naFolha);
+  const folha = useFolhaDoLcdpr();
   useJanela(janela, fechar);
   const { camera } = vm;
   return (
@@ -96,10 +75,14 @@ export function BiparNotas({ fechar }: { fechar: () => void }) {
         </header>
         {/* no celular o foco não entra sozinho no campo: o teclado taparia a câmera */}
         <div className="registro-corpo" {...(vm.temCamera ? { 'data-sem-foco-inicial': '' } : {})}>
+          {(folha.quantos > 0 || naFolha) && !vm.nota && !vm.montando && !folha.marcando && (
+            <Segmentado valor={naFolha ? 'folha' : 'notas'} onMudar={v => setNaFolha(v === 'folha')} opcoes={[{ valor: 'notas', rotulo: 'Notas' }, { valor: 'folha', rotulo: 'Folha e guias · ' + folha.quantos }]} />
+          )}
+          {naFolha && <FolhaDoLcdpr vm={folha} />}
           {vm.montando && <MontarPilha vm={vm} />}
           {vm.nota && <NotaParaPagar key={vm.nota.id} vm={vm} nota={vm.nota} />}
           {/* a câmera fica aberta enquanto a nota é marcada (a próxima lê na hora) */}
-          <div hidden={!!vm.nota || vm.montando} className="lcdpr-bipar-ler">
+          <div hidden={!!vm.nota || vm.montando || naFolha} className="lcdpr-bipar-ler">
             {vm.pilha ? (
               <div className="lcdpr-bipar-pilha">
                 <span><b>{vm.pilha.banco} · {vm.pilha.dia}</b><span className="hint">{vm.pilha.quantas === 1 ? '1 nota nesta pilha' : vm.pilha.quantas + ' notas nesta pilha'}</span></span>

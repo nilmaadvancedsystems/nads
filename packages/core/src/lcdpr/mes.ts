@@ -81,6 +81,7 @@ export function lancamentoGuardado(v: unknown, competencia = ''): Lancamento | n
     produto: semEntidades(texto(o.produto, 600)), ncm: texto(o.ncm, 300), revisar: o.revisar === true, origemRegra,
     ...(texto(o.chave, 60) ? { chave: texto(o.chave, 60) } : {}),
     ...(texto(o.emissao, 10) ? { emissao: texto(o.emissao, 10) } : {}),
+    ...(texto(o.folha, 60) ? { folha: texto(o.folha, 60) } : {}),
   };
 }
 
