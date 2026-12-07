@@ -260,9 +260,10 @@ export function useImportacao(tipo: TipoImp, mesesDaEtapa?: readonly string[], c
   }
 
   // ---------- Reimportar (no topo): traz a caixa de volta e já abre a escolha de arquivo ----------
+  // quem tem o robô no PC vê o botão dele primeiro, sem o seletor abrir por cima (Vitor, 07/12/2026)
   function alternarReimportar() {
     setReimportando(r => {
-      if (!r) setAbrirArquivo(x => x + 1);
+      if (!r && !robo.disponivel) setAbrirArquivo(x => x + 1);
       return !r;
     });
   }

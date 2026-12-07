@@ -146,6 +146,61 @@ def tirar_outros_da_frente(h, log=None):
     return len(feitas)
 
 
+# ---------------------------------------------------------------- o programa minimizado (07/12/2026)
+# O Contábil e o Fiscal minimizados (pela pessoa ou pelo tirar_outros_da_frente) escondem todas as janelas: só a TApplication fica,
+# recolhida. O robô não via a TfrmPrincipal e dizia "fechado" com o programa aberto, e o pedido ficava parado na fila.
+
+def minimizados(eh):
+    """As TApplication recolhidas dos programas que eh(janela) aceita, com a principal (escondida) e sem tela de login: [(app, pid)]."""
+    import win32gui
+    apps, classes = [], {}
+
+    def ver(w, _):
+        try:
+            c, pid = win32gui.GetClassName(w), pid_da_janela(w)
+            classes.setdefault(pid, set()).add(c)
+            if c == 'TApplication' and win32gui.IsWindowVisible(w) and win32gui.IsIconic(w) and eh(w):
+                apps.append((w, pid))
+        except Exception:
+            pass
+        return True
+    win32gui.EnumWindows(ver, None)
+    return [(w, pid) for w, pid in apps if 'TfrmPrincipal' in classes[pid] and not any(c.startswith('TfrmLogin') for c in classes[pid])]
+
+
+def _principal_a_mostra(eh):
+    import win32gui
+    r = []
+
+    def ver(w, _):
+        try:
+            if win32gui.GetClassName(w) == 'TfrmPrincipal' and win32gui.IsWindowVisible(w) and eh(w):
+                r.append(w)
+        except Exception:
+            pass
+        return True
+    win32gui.EnumWindows(ver, None)
+    return bool(r)
+
+
+def restaurar(eh):
+    """O programa está aberto, só que minimizado: traz de volta (o mesmo que clicar nele na barra do Windows). Devolve se trouxe."""
+    import time
+    import win32gui
+    if _principal_a_mostra(eh):
+        return False
+    for w, _ in minimizados(eh):
+        win32gui.PostMessage(w, win32con.WM_SYSCOMMAND, win32con.SC_RESTORE, 0)
+        limite = time.time() + 8
+        while time.time() < limite:
+            if _principal_a_mostra(eh):
+                time.sleep(.8)
+                print('TELA: o programa estava minimizado; trouxe de volta', flush=True)
+                return True
+            time.sleep(.2)
+    return False
+
+
 def ponto_e_do(h, x, y):
     """O ponto (x, y) da tela é de uma janela do mesmo programa que h (o clique vai cair nele)."""
     import win32gui

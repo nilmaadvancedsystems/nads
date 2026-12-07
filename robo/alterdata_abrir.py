@@ -121,6 +121,8 @@ def garantir(prog, prazo=90, log=print):
     if prog not in PROGRAMAS:
         raise Falha('programa desconhecido: ' + prog)
     botao_nome = PROGRAMAS[prog][0]
+    # aberto e minimizado não é fechado (07/12/2026): sem isto, abria outro pelo WPHD
+    proc.restaurar(lambda w: os.path.basename(proc.exe_da_janela(w)).startswith(PROGRAMAS[prog][1]))
     h = principal_do(prog)
     if h:
         _guia_ver_depois()
