@@ -279,16 +279,17 @@ def _pelo_uia(c):
         return None
 
 
-def pedaco_da_tela(x, y, lado):
-    """O brilho (0 a 255) de cada ponto de um quadrado da tela, numa cópia só (07/12/2026: ponto a ponto levava segundos por caixinha)."""
+def pedaco_da_tela(x, y, lado, alto=None):
+    """O brilho (0 a 255) de cada ponto de um pedaço da tela, numa cópia só (07/12/2026: ponto a ponto levava segundos por caixinha)."""
+    alto = alto or lado
     hdc = win32gui.GetDC(0)
     dc = win32ui.CreateDCFromHandle(hdc)
     mem = dc.CreateCompatibleDC()
     bmp = win32ui.CreateBitmap()
     try:
-        bmp.CreateCompatibleBitmap(dc, lado, lado)
+        bmp.CreateCompatibleBitmap(dc, lado, alto)
         mem.SelectObject(bmp)
-        mem.BitBlt((0, 0), (lado, lado), dc, (x, y), win32con.SRCCOPY)
+        mem.BitBlt((0, 0), (lado, alto), dc, (x, y), win32con.SRCCOPY)
         b = bmp.GetBitmapBits(True)
         return [sum(b[i:i + 3]) / 3 for i in range(0, len(b) - 3, 4)]
     except Exception:
@@ -380,13 +381,31 @@ def data_na_caixa(w, c, d):
     falhar('a data não ficou ' + d + ' (ficou "' + texto(c) + '")')
 
 
-def empresas_da_lista(w):
-    """Os códigos na lista da Seleção de empresas, pelo UI Automation; None se a lista não se lê."""
-    ts = uia_textos(w)
-    linhas = [t for k, t in ts if k in ('DataItem', 'ListItem', 'TreeItem', 'Custom', 'Text', 'Edit')]
-    diag('a lista de empresas: ' + ' | '.join(linhas)[:700])
-    cods = {str(int(t)) for k, t in ts if k in ('DataItem', 'ListItem', 'TreeItem', 'Custom', 'Text') and re.fullmatch(r'\d{1,6}', t)}
-    return cods or None
+def linhas_da_lista(w, ce):
+    """Quantas empresas a Seleção de empresas mostra: 0, 1, 2 (duas ou mais) ou None. A lista não se lê por texto (07/12/2026): vale a tinta
+    da coluna Código, nas medidas da tela dele (o cabeçalho 44, cada linha 50, com a caixa de texto de 30)."""
+    xc, yc, _, baixo = caixa(ce)
+    u = (baixo - yc) / 30
+    grades = [c for c in filhos(w) if 'grid' in norm(classe(c)) or 'treelist' in norm(classe(c))]
+    grades = [c for c in grades if caixa(c)[1] >= baixo and caixa(c)[3] - caixa(c)[1] > 300 * u]
+    if not grades:
+        diag('não achei a lista de empresas: ' + ', '.join(sorted({classe(c) for c in filhos(w)})))
+        return None
+    x, y = caixa(grades[0])[:2]
+    mouse.move(coords=(caixa(w)[0] + 20, caixa(w)[1] + 10))   # a dica da caixa do código sai da frente
+    time.sleep(.8)
+
+    def tinta(de, ate):
+        x0, y0, l, a = int(x + 13 * u), int(y + de * u), int(132 * u), int((ate - de) * u)
+        if not all(proc.ponto_e_do(PRINCIPAL['h'], px, py) for px in (x0, x0 + l) for py in (y0, y0 + a)):
+            return None
+        pts = pedaco_da_tela(x0, y0, l, a)
+        return sum(1 for p in pts if p < 130) if pts else None
+    primeira, resto = tinta(50, 92), tinta(98, 400)
+    diag('a lista de empresas (' + classe(grades[0]) + '): tinta ' + str(primeira) + ' na primeira linha e ' + str(resto) + ' abaixo')
+    if primeira is None or resto is None:
+        return None
+    return 2 if resto else 1 if primeira > 20 else 0
 
 
 def log_do_fiscal(desde):
@@ -455,13 +474,23 @@ try:
     if not ce:
         falhar('não achei a caixa do código da empresa')
     passo('empresa ' + CODIGO)
-    digitar(w, ce[0], str(int(CODIGO)) + '{ENTER}', 'código da empresa')
-    time.sleep(1)
+    # a certeza da empresa: a lista vazia, o código lido de volta na caixa, Enter, e a lista com uma linha só
+    todos = next((c for k, c in caixinhas(w).items() if k.startswith('seleciona todos')), None)
+    if todos:
+        deixar(w, todos, False)
+    antes = linhas_da_lista(w, ce[0])
+    if antes != 0:
+        falhar('a lista de empresas não estava vazia' if antes else 'não consegui ler a lista de empresas')
+    digitar(w, ce[0], '^a{DEL}' + str(int(CODIGO)), 'código da empresa')
+    if texto(ce[0]).strip() != str(int(CODIGO)):
+        falhar('o código da empresa não ficou ' + CODIGO + ' (ficou "' + texto(ce[0]) + '")')
+    keyboard.send_keys('{ENTER}')
+    time.sleep(1.2)
     avisos_no_meio('ao digitar a empresa')
-    na_lista = empresas_da_lista(w)
+    depois = linhas_da_lista(w, ce[0])
     foto_empresa = foto('integracao-empresa') if SIMULAR else ''
-    if na_lista != {str(int(CODIGO))} and not SIMULAR:
-        falhar('a lista não mostrou só a empresa ' + CODIGO + ' (li: ' + (', '.join(sorted(na_lista)) if na_lista else 'nada') + ')')
+    if depois != 1:
+        falhar('a lista não ficou só com a empresa ' + CODIGO + (' (a empresa não existe no Fiscal?)' if depois == 0 else ''))
 
     # 2) o período e o tipo
     alvo = norm(TIPOS[TIPO])
@@ -530,7 +559,7 @@ try:
         f = foto('integracao-simulada')
         passo('simulação: tudo preenchido; cancelei sem ' + BOTAO_FINAL[ACAO].lower())
         fechar_form()
-        fim(ok=True, simulado=True, foto=f, fotoEmpresa=foto_empresa, empresaLida=na_lista == {str(int(CODIGO))})
+        fim(ok=True, simulado=True, foto=f, fotoEmpresa=foto_empresa)
 
     # 4) o botão final, e o aviso dos logs no fim
     passo(BOTAO_FINAL[ACAO].lower() + ': ' + TIPOS[TIPO] + ' da ' + CODIGO + ', ' + INICIO + ' a ' + FIM)
