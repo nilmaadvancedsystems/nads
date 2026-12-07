@@ -51,7 +51,7 @@ O Vitor chama de **"importar"** (o Contábil recebe as notas); no Fiscal, o bot�
 - `relatorio`: `entradas`, `saidas`, `prestados` ou `tomados`, um por pedido. Só o admin pede. Roteiro: `robo/alterdata_integracao_contabil.py`.
 - **Antes do botão final**, o robô lê de volta a empresa, as datas, as caixinhas e o Liberar em Não. O que não consegue ler, não supõe: para sem fazer nada.
 - **O nome do lote (Vitor, 07/12/2026):** `ENTRADAS 10/2026`, o tipo e o mês/ano. Ele confirmou o das entradas; para os outros, seguir o mesmo jeito (`SAIDAS 10/2026`, `PRESTADOS 10/2026`, `TOMADOS 10/2026`) e dizer o nome a ele antes do primeiro.
-- ⚠️ **Desmarcar e importar são sempre dois pedidos.** Nada na ajuda nem na gravação mostra que desmarcar apaga o lote antigo no Contábil. Antes de reimportar, ver com o Vitor o que fazer com ele, para não dobrar as notas.
+- ⚠️ **A ordem para reimportar (Vitor, 07/12/2026):** 1) apagar o lote antigo no Contábil, 2) desmarcar, 3) importar. Sem apagar, as notas podem dobrar. O robô ainda não apaga lote no Contábil: quem apaga é o Vitor, e só depois do "apaguei" dele vão os pedidos de desmarcar e importar (sempre dois pedidos).
 - **Situação (07/12/2026):** a simulação dos dois passou no PC do Vitor (287, Entradas de 10/2026, uns 35 s cada), até o botão final. ⚠️ O Exportar e o Desmarcar de verdade **ainda não foram apertados pelo robô**: no primeiro, conferir o resultado pela foto (`partes/foto`) e pelo `log`.
 
 ## DP
