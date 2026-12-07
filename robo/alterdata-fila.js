@@ -65,7 +65,7 @@ function pastaVazia(base) {
  * @param {number} [o.limiteMs]  o prazo de cada relatório
  */
 // quantos PASSO: cada roteiro escreve (mais o "pronto" da fila), para a porcentagem da barra
-const PASSOS_DO_ROTEIRO = { balancete: 6, dinamico: 6, razao: 5, importar: 6, fiscal: 7, sciLancamentos: 5, sciBalancete: 7, sciExcluir: 6 };
+const PASSOS_DO_ROTEIRO = { balancete: 6, dinamico: 6, razao: 5, importar: 6, fiscal: 7, sciLancamentos: 5, sciBalancete: 7, sciExcluir: 6, sciImportar: 14 };
 // a competência do SCI (27/11/2026): MM/AAAA; o mês 00 é o ano todo e 00/0000 é tudo
 const competenciaDoSciValida = c => /^(0\d|1[0-2])\/\d{4}$/.test(String(c || ''));
 /**
@@ -351,6 +351,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (tipo === 'fiscal' || tipo === 'razaoConta' || tipo === 'balanceteDinamico' || tipo === 'balancetePeriodo') return fiscal(id, p, codigo);
     if (tipo === 'sciLancamentos' || tipo === 'sciBalancete') return lancamentosDoSci(id, p, codigo, tipo);
     if (tipo === 'sciExcluir') return excluirNoSci(id, p, codigo);
+    if (tipo === 'sciImportar') return importarNoSci(id, p, codigo);
     if (tipo === 'olhar') return olhar(id, p);
     if (tipo === 'abrirPrograma') return abrirPrograma(id, p);
     if (tipo === 'rescisaoDp') return rescisaoDp(id, p, codigo);
@@ -833,6 +834,56 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     await banco.atualizar(id, { status: 'pronto', erro: '', resultado: String(r.mensagem || '').slice(0, 300), andamento: andamentoFim('pronto'), fimEm: agora() });
     if (painel) painel.atividade('alterdata', 'Excluiu no SCI ' + codigo + ': ' + alvo, p.criadoPor ? 'pedido de ' + p.criadoPor : '');
     log('SCI: fim da exclusão', id, chave || lote);
+  }
+
+  /**
+   * Importar no SCI (07/12/2026, Vitor: "pode fazer o botao de importar"): a planilha do minimum vem em base64 no pedido e entra pelo
+   * gerador 14 (sci_importar_planilha.py). O id do pedido é a empresa + o ano + o lote: o mesmo lote nunca é pedido duas vezes.
+   * Começou, vai até o fim: não se cancela no meio (o SCI gravando pela metade é pior), e o que aconteceu sempre fica escrito.
+   */
+  async function importarNoSci(id, p, codigo) {
+    const andamentoFim = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
+    const erro = msg => banco.atualizar(id, { status: 'erro', erro: String(msg).slice(0, 500), comecou: false, fimEm: agora(), andamento: andamentoFim('erro') });
+    if (!Number.isInteger(codigo) || codigo <= 0) return erro('código da empresa inválido');
+    const lote = String(p.lote || '');
+    const ano = String(p.ano || '');
+    if (!/^M\d{6}$/.test(lote)) return erro('o lote "' + lote + '" não é um lote do minimum');
+    if (!/^\d{4}$/.test(ano)) return erro('o ano "' + ano + '" não é AAAA');
+    const nomeDaEmpresa = String(p.empresa || '').replace(/["\r\n]/g, ' ').trim();
+    if (!nomeDaEmpresa) return erro('o pedido veio sem o nome da empresa');
+    const buf = Buffer.from(String(p.planilha || ''), 'base64');
+    // o .xlsx é um zip: começa com PK
+    if (buf.length < 512 || buf[0] !== 0x50 || buf[1] !== 0x4b) return erro('a planilha veio vazia ou não é .xlsx');
+    const total = PASSOS_DO_ROTEIRO.sciImportar + 1;
+    const passos = [];
+    let etapa = 'começando';
+    // o ✔ clicado: daqui em diante o SCI pode ter gravado alguma coisa (o nads confere antes de importar de novo)
+    let comecou = false;
+    const pct = () => Math.min(99, Math.round(passos.length / total * 100));
+    const passo = nome => {
+      if (/^cliquei no ✔/.test(String(nome))) comecou = true;
+      passos.push({ n: passos.length + 1, nome: String(nome).slice(0, 200), quando: agora() });
+      etapa = String(nome).slice(0, 200);
+      return banco.atualizar(id, { passos, andamento: { pct: pct(), etapa, clique: '', em: agora() } }).catch(() => {});
+    };
+    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 0, etapa, clique: '', em: agora() } });
+    if (painel) painel.fazendo('alterdata', 'Importar no SCI ' + codigo + ': o lote ' + lote);
+    log('SCI: importar', codigo, lote, ano, id);
+    const pasta = pastaVazia(pastaDoPedido(id));
+    const destino = path.join(pasta, 'Lote ' + lote + ' - ' + codigo + '.xlsx');
+    fs.writeFileSync(destino, buf);
+    const r = await comPrazo('sciImportar', { codigo, destino, nomeDaEmpresa }, passo, () => {});
+    if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (err) { log('SCI: não apaguei a pasta', pasta, err.message); } }
+    if (!r.ok) {
+      const msg = String(r.erro || 'o roteiro parou sem dizer').slice(0, 500);
+      await banco.atualizar(id, { status: 'erro', erro: msg, comecou, andamento: andamentoFim('erro'), fimEm: agora() });
+      if (painel) painel.erro('alterdata', 'Importar no SCI ' + codigo + ': o lote ' + lote, msg, { pedido: id });
+      log('SCI: fim da importação', id, 'erro:', msg);
+      return;
+    }
+    await banco.atualizar(id, { status: 'pronto', erro: '', comecou: true, resultado: String(r.mensagem || '').slice(0, 300), andamento: andamentoFim('pronto'), fimEm: agora() });
+    if (painel) painel.atividade('alterdata', 'Importou no SCI ' + codigo + ': o lote ' + lote, p.criadoPor ? 'pedido de ' + p.criadoPor : '');
+    log('SCI: fim da importação', id, lote);
   }
 
   /**

@@ -321,6 +321,9 @@ export function useExtratoParaSci(min: VmShadersCi) {
 
     // ---- a planilha
     podeBaixar: prontos.length > 0,
+    /** os do Importar no SCI (07/12/2026): os mesmos da planilha */
+    paraOSci: lancamentos,
+    origemNoSci: 'extrato ' + nomeDoBanco,
     baixar: () => { void (async () => {
       // o lote da planilha, controlado pelo nads: empresa + lote + ano (27/11/2026)
       const loteDaPlanilha = await loteParaAPlanilha({ codigo: empresa?.codigo, empresa: empresa?.nome || '', lancamentos, origem: 'extrato ' + nomeDoBanco, aviso });

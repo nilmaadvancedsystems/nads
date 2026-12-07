@@ -10,6 +10,7 @@ import { Fragment, useMemo, useRef, useState } from 'react';
 import { AcoesDoTopo } from '../../../../comum/topo';
 import { PuxarDoSci, SituacaoDoRobo } from './RazaoDoSci';
 import { Paleta } from './Paleta';
+import { BotaoImportarNoSci } from './ImportarNoSci';
 import { useContaDoBalancete, useFechamentoDoBalancete } from './useContaDoBalancete';
 import { rotuloDaCompetenciaDoSci, useLancamentosDoSciPeloRobo } from './useLancamentosDoSciPeloRobo';
 import type { VmShadersCi } from './useShadersCi';
@@ -191,6 +192,7 @@ function Fechamento({ vm, b }: { vm: VmShadersCi; b: sci.BalanceteSci }) {
         {x && x.lancamentos.length > 0 && (
           <button type="button" className="btn btn-primary" disabled={f.gerando} onClick={f.pagarTudo}><Icone nome="download" />{f.gerando ? 'Gerando…' : 'Pagar tudo e baixar a planilha'}</button>
         )}
+        {x && x.lancamentos.length > 0 && <BotaoImportarNoSci origem={'fechamento ' + f.de + ' a ' + f.ate} lancamentos={f.paraOSci} desabilitado={f.gerando} />}
       </div>
       {f.semLancamentos ? (
         <p className="hint" style={{ margin: 0 }}>Traga os lançamentos do SCI na <b>Importação</b> (o botão Vitor, "Tudo"): o fechamento usa as provisões deles.</p>
@@ -340,6 +342,7 @@ export function ContaAberta({ vm, b, conta }: { vm: VmShadersCi; b: sci.Balancet
                 <button type="button" className="btn btn-primary" disabled={c.gerando || !c.previa.length} onClick={c.gerar}>
                   <Icone nome="download" />{c.gerando ? 'Gerando…' : 'Pagar esta conta (' + c.previa.length + ')'}
                 </button>
+                <BotaoImportarNoSci origem={'pagamentos da conta ' + conta.codigo} lancamentos={c.paraOSci} desabilitado={c.gerando || !c.previa.length} />
               </div>
               {c.previa.length > 0 && (
                 <table className="table-compact">

@@ -686,6 +686,8 @@ export function useShadersCi() {
     },
     // a planilha do SCI
     podeExportar: resumo.quantos > 0,
+    /** os lançamentos para o Importar no SCI (07/12/2026): os mesmos da planilha */
+    paraOSci: () => sci.lancamentosDoShaderParaOSci(guardado.lancamentos, plano, cnpj),
     exportar() { void (async () => {
       if (!entrada.empresa) return;
       const lsci = sci.lancamentosDoShaderParaOSci(guardado.lancamentos, plano, cnpj);

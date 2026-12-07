@@ -9153,6 +9153,27 @@ tr.cad-linha-sci:hover > td{background:color-mix(in srgb,var(--info, #3b82f6) 20
 .bal-conta table{margin-bottom:12px;background:var(--surface);border:1px solid var(--border);}
 .bal-campos{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin:8px 0 12px;}
 .bal-campos .btn{margin-top:18px;}
+/* o Importar no SCI do minimum (07/12/2026): a janela com as linhas, a chave e a situação de cada uma */
+.modal.modal-centro.isci{max-width:min(1080px,96vw);max-height:92vh;display:flex;flex-direction:column;gap:10px;text-align:left;}
+.modal.modal-centro.isci.isci-antes{max-width:560px;}
+.isci .modal-actions{justify-content:flex-start !important;padding-top:4px !important;}
+.isci-linha{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:var(--fs-13);}
+.isci-linha select{max-width:420px;}
+.isci-so{display:inline-flex;align-items:center;gap:6px;cursor:pointer;}
+.modal.modal-centro.isci .isci-erro{color:var(--danger);}
+.modal.modal-centro.isci .isci-aviso{color:var(--warn);}
+.isci-tabela{overflow:auto;min-height:0;flex:0 1 auto;}
+.isci-tabela thead th{position:sticky;top:0;background:var(--surface);z-index:1;}
+.isci-chave{font-variant-numeric:tabular-nums;white-space:nowrap;}
+.isci-dif{font-size:12px;color:var(--danger);margin-top:2px;}
+.isci-acoes{white-space:nowrap;text-align:right;}
+.isci-acoes .icon-btn + .icon-btn{margin-left:4px;}
+.isci-editar{display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;padding:8px 0;}
+.isci-campo{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink-muted);}
+.isci-campo input{width:100%;}
+.isci-campo small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.isci-editar-botoes{display:flex;gap:8px;margin-top:18px;}
+.isci-editar .isci-erro{flex-basis:100%;}
 .bal-campo{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-12);font-weight:600;color:var(--ink-muted);}
 .bal-campo input{width:120px;}
 .bal-campo small{font-weight:400;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}

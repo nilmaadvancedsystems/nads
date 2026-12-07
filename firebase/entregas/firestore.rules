@@ -1958,6 +1958,22 @@ service cloud.firestore {
         && request.resource.data.chave is string && request.resource.data.chave.matches('^(M[0-9A-Z]{6}[0-9]{3})?$')
         && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
         && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+      // importar no SCI pelo minimum (07/12/2026, o Vitor: "pode fazer o botao de importar"): a planilha do gerador 14 em base64. Só o
+      // robô do PC do dono ('pendentePc'). O id é a empresa + o ano + o lote: o mesmo lote nunca entra duas vezes
+      allow create: if request.resource.data.tipo == 'sciImportar' && (ehAdmin() || doSetor('contabil'))
+        && request.resource.data.status == 'pendentePc'
+        && request.resource.data.criadoPorUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'lote', 'ano', 'origem', 'planilha', 'linhas', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && request.resource.data.codigo is int && request.resource.data.codigo > 0
+        && request.resource.data.empresa is string && request.resource.data.empresa.size() > 0 && request.resource.data.empresa.size() <= 200
+        && request.resource.data.lote is string && request.resource.data.lote.matches('^M[0-9]{6}$')
+        && request.resource.data.ano is string && request.resource.data.ano.matches('^[0-9]{4}$')
+        && id == 'sci-' + string(request.resource.data.codigo) + '-' + request.resource.data.ano + '-' + request.resource.data.lote
+        && request.resource.data.origem is string && request.resource.data.origem.size() <= 40
+        && request.resource.data.planilha is string && request.resource.data.planilha.size() > 0 && request.resource.data.planilha.size() <= 900000
+        && request.resource.data.linhas is int && request.resource.data.linhas > 0 && request.resource.data.linhas <= 999
+        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
+        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
       allow update: if (ehAdmin() || doSetor('contabil') || (doSetor('fiscal') && resource.data.tipo == 'fiscal'))
         && resource.data.status in ['pendente', 'pendentePc', 'trabalhando']
         && request.resource.data.status == 'cancelado'

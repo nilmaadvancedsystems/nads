@@ -304,6 +304,45 @@ function novo(id, tipo, codigo, competencia) {
     assert.strictEqual(limpou, 0, 'o SCI não mexe na tela do Alterdata');
   }
 
+  // ── importar no SCI (07/12/2026): a planilha do pedido vira o .xlsx na pasta, o roteiro recebe o nome da empresa para conferir;
+  // o que não é lote do minimum, o ano torto e a planilha que não é .xlsx nem rodam; cancelado no meio, o resultado fica escrito
+  {
+    const recebidos = [];
+    const fi = criarFilaAlterdata({ banco, limiteMs: 5000, apagarPasta: true, pastaDoPedido: id => path.join(BASE, 'sciimp', id), limparTela: async () => {},
+      rodar: async (rel, a, passoI) => {
+        recebidos.push([rel, a.codigo, path.basename(a.destino), a.nomeDaEmpresa, fs.readFileSync(a.destino).length].join('|'));
+        if (a.codigo === 591) return { ok: false, erro: 'não vi o nome da empresa 591' };
+        await passoI('cliquei no ✔');
+        if (a.codigo === 592) return { ok: false, erro: 'o SCI listou inconsistências: linha 3' };
+        if (a.codigo === 593) pedidos.get('i4').status = 'cancelado';
+        return { ok: true, mensagem: 'Registros importados: 2' };
+      } });
+    const planilha = Buffer.concat([Buffer.from('PK'), Buffer.alloc(998)]).toString('base64');
+    const imp = (id, codigo, mais = {}) => { pedidos.set(id, { status: 'pendente', tipo: 'sciImportar', codigo, empresa: 'PADARIA "DO ZE"', lote: 'M000012', ano: '2026', planilha, linhas: 2, criadoEm: new Date().toISOString(), ...mais }); fi.chegou(id); };
+    imp('i1', 590);
+    imp('i2', 591);
+    imp('i3', 592);
+    imp('i4', 593);
+    imp('i5', 590, { lote: 'MOVIMENTO' });
+    imp('i6', 590, { ano: '26' });
+    imp('i7', 590, { planilha: Buffer.alloc(1000).toString('base64') });
+    imp('i8', 590, { empresa: '' });
+    await espera(5);
+    await fi.ocioso();
+    assert.deepStrictEqual(recebidos, [590, 591, 592, 593].map(c => 'sciImportar|' + c + '|Lote M000012 - ' + c + '.xlsx|PADARIA  DO ZE|1000'));
+    assert.strictEqual(st('i1'), 'pronto');
+    assert.match(pedidos.get('i1').resultado, /Registros importados: 2/);
+    assert.ok(!fs.existsSync(path.join(BASE, 'sciimp', 'i1')), 'a pasta da importação não foi apagada');
+    assert.strictEqual(st('i2'), 'erro');
+    assert.strictEqual(pedidos.get('i2').comecou, false);
+    assert.strictEqual(pedidos.get('i3').comecou, true);
+    assert.strictEqual(st('i4'), 'pronto', 'cancelar no meio não esconde o que foi importado');
+    assert.match(pedidos.get('i5').erro, /não é um lote do minimum/);
+    assert.match(pedidos.get('i6').erro, /não é AAAA/);
+    assert.match(pedidos.get('i7').erro, /não é \.xlsx/);
+    assert.match(pedidos.get('i8').erro, /sem o nome da empresa/);
+  }
+
   // ── a fila dos dois sistemas (02/12/2026, Vitor: "tem vez que vai puxar do minimum e tem vez que vai puxar do Tarefa"): os
   // pedidos do Alterdata (Tarefa) e do SCI (minimum) chegam embaralhados (o robô reiniciou: o ouvinte manda na ordem dos ids);
   // rodam um de cada vez, o "passar na frente" primeiro e depois pelo criadoEm; o pedido que não pôde começar (o Contábil
