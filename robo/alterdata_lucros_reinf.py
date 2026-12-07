@@ -28,7 +28,6 @@ import alterdata_tela as tela  # noqa: E402
 sys.stdout.reconfigure(encoding='utf-8')
 CODIGO, DE, ATE, PASTA = (sys.argv[1:] + [''] * 4)[:4]
 FORM = 'TfrmSpedReinfMovimentoPagamentoCreditoCadastro'
-TOUR = 'TfrmBaseTourExibicaoPontosEspecificos'
 PREVIA = 'TAlterdataTppPrintPreview'
 IMPRIMIR = 'TAlterdataPpPrintDialogPatch'
 PRINCIPAL = {'h': None}
@@ -181,8 +180,9 @@ def limpar():
     pv = janela(PREVIA)
     if pv:
         fechar_previa(pv)
-    w = janela(FORM)
-    if w and ABRI['sim']:
+    ver_depois()
+    w = esperar(lambda: janela(FORM), 3) if ABRI['sim'] else None
+    if w:
         b = botao(w, 'Fechar')
         apertar(b, 'Fechar') if b else win32gui.PostMessage(w, win32con.WM_CLOSE, 0, 0)
         esperar(lambda: not janela(FORM), 6)
@@ -199,13 +199,22 @@ def falhar(motivo):
 
 
 def ver_depois():
-    """A janela de novidades por cima da tela ("Ver depois", como na gravação)."""
-    t = janela(TOUR)
-    b = botao(t, 'Ver depois') if t else None
-    if b:
-        apertar(b, 'Ver depois')
-        esperar(lambda: not janela(TOUR), 5)
-    return bool(b)
+    """As novidades do Alterdata ("Ver depois"). Vêm ANTES de a tela do movimento abrir (07/12/2026, o Vitor: "tem que clicar em ver
+    depois"): enquanto não sair, a tela não abre. Primeiro o próprio botão; se não sair, o clique do mouse nele."""
+    fechou = False
+    for tentativa in range(4):
+        t = next((h for h in do_fiscal() if classe(h).startswith('TfrmBaseTour')), None)
+        b = botao(t, 'Ver depois') if t else None
+        if not b:
+            return fechou
+        if tentativa % 2 == 0:
+            apertar(b, 'Ver depois')
+        else:
+            x0, y0, x1, y1 = caixa(b)
+            clique('Ver depois (mouse)')
+            mouse.click(coords=((x0 + x1) // 2, (y0 + y1) // 2))
+        fechou = bool(esperar(lambda: not win32gui.IsWindow(t) or not win32gui.IsWindowVisible(t), 4)) or fechou
+    return fechou
 
 
 def tem_aba_reinf(w):
@@ -378,6 +387,9 @@ try:
     PRINCIPAL['h'] = principal
     if janela(IMPRIMIR) or janela(PREVIA) or mensagens():
         fim(ok=False, erro='o Fiscal está com uma impressão ou um aviso aberto: feche e peça de novo')
+    # as novidades que ficaram na tela de um pedido que parou: "Ver depois", e a tela do movimento abre em seguida
+    if ver_depois():
+        ABRI['sim'] = bool(esperar(lambda: janela(FORM), 10))
     w = janela(FORM)
     if not w and not win32gui.IsWindowEnabled(principal):
         fim(ok=False, erro='o Fiscal está com outra janela aberta na frente (' + ', '.join(classe(h) for h in do_fiscal()) + '): feche e peça de novo')
@@ -398,10 +410,10 @@ try:
         except Exception as e:
             falhar('não achei REINF › Movimento de pagamentos/créditos: ' + str(e)[:250])
         ABRI['sim'] = True
-        w = esperar(lambda: janela(FORM), 30)
+        w = esperar(lambda: None if ver_depois() else janela(FORM), 45)
         if not w:
             falhar('a tela Movimento de pagamentos/créditos não abriu')
-    esperar(lambda: janela(TOUR), 4)
+    time.sleep(1.5)
     ver_depois()
     if not win32gui.IsWindowEnabled(w):
         falhar('a tela Movimento de pagamentos/créditos está com outra janela na frente (' + ', '.join(classe(h) for h in do_fiscal()) + ')')
