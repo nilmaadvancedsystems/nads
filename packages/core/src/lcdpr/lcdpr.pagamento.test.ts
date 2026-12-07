@@ -1,7 +1,7 @@
 // O pagamento de cada nota do LCDPR (07/12/2026: o cliente escreve na nota o dia e o banco). Notas e CNPJs fictícios.
 import { describe, expect, it } from 'vitest';
 import {
-  baseDoMes, chaveDaNota, chaveValida, dataDoPagamento, juntarNoMes, lancamentoDaChave, lancamentosDoNumero, marcarPagamento, mesDoDocumento, documentoDoMes, mesParaOndeFoi, mesVazio,
+  baseDoMes, comContaDeCostume, configPadrao, contaDeCostume, chaveDaNota, chaveValida, dataDoPagamento, juntarNoMes, lancamentoDaChave, lancamentosDoNumero, marcarPagamento, mesDoDocumento, documentoDoMes, mesParaOndeFoi, mesVazio,
   mesDaNotaDoLancamento, partesDaChave, vieramDeOutroMes, type Lancamento, type MesDoLcdpr,
 } from '.';
 
@@ -62,6 +62,23 @@ describe('a data do pagamento', () => {
   });
   it('o dia que não chegou, não existe ou está pela metade fica sem data (não vira o ano passado)', () => {
     for (const t of ['2012', '20/12/2026', '3102', '05', '051', '05122', '', 'abc']) expect(ler(t)).toBe('');
+  });
+});
+
+describe('o combustível no Banco do Brasil', () => {
+  const c = configPadrao();
+  const conta = (contaDeved: string, ncm: string) => contaDeCostume({ contaDeved, ncm }, c);
+  it('diesel, gasolina e etanol, mesmo com graxa na mesma nota', () => {
+    for (const ncm of ['27101921', '27101259', '22071090', '34031900, 27101921']) expect(conta('924', ncm)).toBe('49');
+  });
+  it('só lubrificante, peça do posto ou nota de outra conta, não', () => {
+    for (const ncm of ['27101932', '34031900', '84212300', '']) expect(conta('924', ncm)).toBe('');
+    expect(conta('784', '27101921')).toBe('');
+  });
+  it('sem o Banco do Brasil no plano, fica como está', () => {
+    const l = lanc({ contaDeved: '924', ncm: '27101921' });
+    expect(comContaDeCostume([l], { ...c, planoContas: [] })[0]).toBe(l);
+    expect(comContaDeCostume([l], c)[0].contaCred).toBe('49');
   });
 });
 

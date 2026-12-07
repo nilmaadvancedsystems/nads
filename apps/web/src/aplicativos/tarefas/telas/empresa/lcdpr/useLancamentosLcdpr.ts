@@ -140,7 +140,8 @@ export function useLancamentosLcdpr() {
         // os ids são os do mês (o que veio do arquivo é renumerado depois dos guardados)
         let proximo = lcdpr.proximoIdDoMes(m.lancamentos, mes);
         const comAConta = lcdpr.comContaDosAnosAnteriores(doMes, aprendidos, r.atual().categorias);
-        const novos = lcdpr.comContaDosFornecedores(comAConta, contasLembradas()).map(l => ({ ...l, id: proximo++ }));
+        // o combustível, no Banco do Brasil (vale antes da conta lembrada do posto)
+        const novos = lcdpr.comContaDeCostume(lcdpr.comContaDosFornecedores(comAConta, contasLembradas()), r.atual()).map(l => ({ ...l, id: proximo++ }));
         const j = lcdpr.juntarNoMes(m.lancamentos, novos, m.movidos);
         entraram += j.entraram.length;
         repetidos += j.repetidos;
