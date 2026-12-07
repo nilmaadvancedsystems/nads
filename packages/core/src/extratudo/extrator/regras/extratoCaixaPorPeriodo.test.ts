@@ -103,3 +103,28 @@ describe('o "Extrato por Período" do aplicativo da Caixa (a 175, 10/2026)', () 
     expect(r.conferenciaPeloSaldo).toEqual({ conferidos: 2, naoFecham: 0, exemplos: [] });
   });
 });
+
+describe('o extrato da Caixa com a Data Efetiva (a 287, 10/2026)', () => {
+  const bloco = (y: number, doc: string, linhas: string[], valor: string, saldo: string) => [
+    ...linha(y + 5, [['26/10/2026', 54]]), ...linha(y - 6, [['26/10 11:27', 54]]), ...linha(y, [[doc, 151], [valor, 545], [saldo, 717]]),
+    ...linhas.flatMap((t, i) => linha(y + 12.75 * ((linhas.length - 1) / 2 - i), [[t, 211]])),
+  ];
+  it('o tipo, o nome e o complemento ficam no lançamento deles, e o saldo do dia não é lançamento', () => {
+    const pagina = [
+      ...linha(445, [['Saldo anterior ao período solicitado', 54], ['R$ 1.000,00', 717], ['C', 781]]), ...linha(415, [['Extrato no período de 01/10/2026 à 31/10/2026', 49]]),
+      ...linha(390, [['Data', 54]]), ...linha(376, [['Data Efetiva', 54]]), ...linha(383, [['Documento', 151], ['Histórico', 211], ['Valor', 579], ['Saldo', 763]]),
+      ...bloco(345, '261127', ['DEB PIX CHAVE', 'DEPOSITO TESTE 00.000.000/0001-', '42', 'E00360305202610261426a4629ab748d'], '- R$ 200,00', 'R$ 800,00 C'),
+      ...bloco(294, '261520', ['PIX RECEBIDO DADOS CONTA', 'EDITORA TESTE', 'E6074694820261026182053396600668'], 'R$ 50,00', 'R$ 850,00 C'),
+      ...bloco(249, '262117', ['TAR PIX'], '- R$ 8,50', 'R$ 841,50 C'),
+      ...linha(217, [['26/10/2026', 54], ['SALDO DIA', 211], ['R$ 841,50 C', 717]]),
+    ];
+    const r = extratoDoPdf([pagina], 'banco', 2026);
+    expect(r.lancamentos).toEqual([
+      { data: '2026-10-26', valor: -20000, historico: '261127 DEB PIX CHAVE DEPOSITO TESTE 00.000.000/0001-42' },
+      { data: '2026-10-26', valor: 5000, historico: '261520 PIX RECEBIDO DADOS CONTA EDITORA TESTE' },
+      { data: '2026-10-26', valor: -850, historico: '262117 TAR PIX' },
+    ]);
+    expect(r.saldosDoDia).toEqual([{ data: '2026-10-26', saldo: 84150 }]);
+    expect(r.conferenciaPeloSaldo).toEqual({ conferidos: 3, naoFecham: 0, exemplos: [] });
+  });
+});

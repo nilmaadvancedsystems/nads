@@ -1,6 +1,7 @@
-// Os dois extratos "por período" da Caixa que o leitor geral errava (Vitor, 07/12/2026, na 175: "Vai ter que melhorar esse leitor da
+// Os extratos "por período" da Caixa que o leitor geral errava (Vitor, 07/12/2026, na 175: "Vai ter que melhorar esse leitor da
 // Caixa, tem o 1100,43, porém o sistema não leu"):
 // - o escaneado, com o Saldo em toda linha: o valor que o OCR estragou volta pela diferença dos saldos (consertarCaixaPeloSaldo);
+// - o da conta PJ com a "Data Efetiva" (a 287, 07/12/2026): lancamentosDaCaixaDataEfetiva;
 // - o do aplicativo ("30 de Outubro de 2026, Sexta-feira", os lançamentos do dia e o "Saldo do dia"): lancamentosDaCaixaDoApp.
 import { normalizarTexto } from '../../../formatos';
 import type { ConferenciaPeloSaldo, Lancamento } from '../tipos';
@@ -174,6 +175,79 @@ export function lancamentosDaCaixaDoApp(todas: Linha[][], ano: number): { lancam
       if (calculado !== impresso) { conferencia.naoFecham++; if (conferencia.exemplos.length < 5) conferencia.exemplos.push({ data: d, impresso, calculado }); }
     }
     antes = impresso;
+  }
+  return { lancamentos, pagina, saldosDoDia, conferenciaPeloSaldo: conferencia.conferidos ? conferencia : null };
+}
+
+/** O extrato da Caixa com o saldo em toda linha e as colunas Data / Data Efetiva, Documento, Histórico, Valor e Saldo. */
+export function ehCaixaDataEfetiva(texto: string): boolean {
+  const t = normalizarTexto(texto);
+  return /\bsaldo anterior ao periodo solicitado\b/.test(t) && /\bdata efetiva\b/.test(t) && /\bextrato no periodo de\b/.test(t);
+}
+
+interface Item { texto: string; x: number; y: number }
+
+/**
+ * Cada lançamento é um bloco: o tipo ("DEB PIX CHAVE") em cima do valor, o nome na altura dele e o complemento embaixo. O leitor
+ * geral punha o tipo de um lançamento no anterior (Vitor, 07/12/2026, na 287: o PIX recebido saía como "DEB PIX QR COD EST"). As
+ * linhas do histórico coladas são um bloco só, e o bloco é do valor que está na altura dele.
+ */
+export function lancamentosDaCaixaDataEfetiva(paginas: readonly (readonly Item[])[], ano: number): { lancamentos: Lancamento[]; pagina: number[]; saldosDoDia: Map<string, number>; conferenciaPeloSaldo: ConferenciaPeloSaldo | null } {
+  const lancamentos: Lancamento[] = [], pagina: number[] = [];
+  const saldosDoDia = new Map<string, number>();
+  const conferencia: ConferenciaPeloSaldo = { conferidos: 0, naoFecham: 0, exemplos: [] };
+  const numero = (s: string) => { const m = s.match(/(\d[\d.]*,\d{2})/); return m ? centavos(m[1]) : null; };
+  const perto = (itens: readonly Item[], y: number, folga: number) => itens.filter(i => Math.abs(i.y - y) <= folga).sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y));
+  let antes: number | null = null, xDoc = 0, xHist = 0, xValor = 0, xSaldo = 0;
+  for (const [n, itens] of paginas.entries()) {
+    const abertura = itens.find(i => /^saldo anterior ao periodo/.test(normalizarTexto(i.texto)));
+    if (abertura) {
+      const daLinha = itens.filter(i => i.x >= abertura.x && Math.abs(i.y - abertura.y) < 4).map(i => i.texto).join(' ');
+      const c = numero(daLinha);
+      if (c != null) antes = /\bD\s*$/.test(daLinha) ? -c : c;
+    }
+    // as colunas pelo cabeçalho, que repete em cada página
+    const titulo = (nome: string) => itens.find(i => normalizarTexto(i.texto) === nome);
+    const cab = titulo('historico'), doc = titulo('documento'), val = titulo('valor'), sal = titulo('saldo');
+    if (cab && doc && val && sal) { xDoc = doc.x; xHist = cab.x; xValor = val.x; xSaldo = sal.x; }
+    if (!xHist) continue;
+    const topo = cab ? cab.y - 10 : Infinity;
+    const corpo = itens.filter(i => i.y < topo);
+    const datas = corpo.filter(i => i.x < xDoc - 5 && /^\d{2}\/\d{2}\/20\d{2}$/.test(i.texto.trim()));
+    const ehNumero = (i: Item) => /\d,\d{2}(\s*[CD])?\s*$/.test(i.texto) && /^[-–—+\s]*R\$/.test(i.texto.trim());
+    const meio = (xValor + xSaldo) / 2;
+    const numeros = corpo.filter(i => i.x > xHist + 100 && ehNumero(i));
+    const saldos = numeros.filter(i => i.x >= meio), valores = numeros.filter(i => i.x < meio);
+    const documentos = corpo.filter(i => Math.abs(i.x - xDoc) < 10 && /^\d+$/.test(i.texto.trim()));
+    // o histórico em blocos: as linhas a menos de 15 uma da outra
+    const blocos: Item[][] = [];
+    for (const i of corpo.filter(x => x.x >= xHist - 5 && x.x < xValor - 60 && !numeros.includes(x)).sort((a, b) => b.y - a.y || a.x - b.x)) {
+      const ultimo = blocos[blocos.length - 1];
+      if (ultimo && ultimo[ultimo.length - 1].y - i.y < 15) ultimo.push(i); else blocos.push([i]);
+    }
+    for (const s of saldos.sort((a, b) => b.y - a.y)) {
+      const dataEscrita = perto(datas, s.y, 9)[0];
+      const data = dataEscrita ? lerData(dataEscrita.texto.trim(), ano) : null;
+      const lido = numero(s.texto);
+      if (!data || lido == null) continue;
+      const sinalDoSaldo = /\bD\s*$/.test([s, ...itens.filter(i => i.x > s.x && Math.abs(i.y - s.y) < 2)].map(i => i.texto).join(' '));
+      const saldo = sinalDoSaldo ? -lido : lido;
+      const v = perto(valores, s.y, 4)[0];
+      if (!v) { saldosDoDia.set(data, saldo); continue; }
+      const c = numero(v.texto);
+      if (!c) continue;
+      const valor = /^[-–—]/.test(v.texto.trim()) || /D\s*$/.test(v.texto) ? -c : c;
+      const bloco = blocos.find(b => b[0].y + 4 >= s.y && b[b.length - 1].y - 4 <= s.y) || [];
+      // o número do PIX no Banco Central ("E00360305…") não diz nada de quem recebeu ou pagou
+      const partes = [perto(documentos, s.y, 4)[0]?.texto.trim() || '', ...bloco.map(i => i.texto.trim())].filter(t => t && !/^0+$/.test(t) && !/^[ED]\d{8}20\d{6}\w*$/.test(t));
+      lancamentos.push({ data, valor, historico: partes.join(' ').replace(/\s+/g, ' ').replace(/(\/\d{4}-) (\d{2})\b/, '$1$2') || '(sem histórico)' });
+      pagina.push(n);
+      if (antes != null) {
+        conferencia.conferidos++;
+        if (antes + valor !== saldo) { conferencia.naoFecham++; if (conferencia.exemplos.length < 5) conferencia.exemplos.push({ data, impresso: saldo, calculado: antes + valor }); }
+      }
+      antes = saldo;
+    }
   }
   return { lancamentos, pagina, saldosDoDia, conferenciaPeloSaldo: conferencia.conferidos ? conferencia : null };
 }

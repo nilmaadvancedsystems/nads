@@ -4,7 +4,7 @@
 import { normalizarTexto } from '../../../formatos';
 import type { ConferenciaPeloSaldo, Lado, Lancamento } from '../tipos';
 import { centavos, lerData, temSinal } from './texto';
-import { consertarCaixaPeloSaldo, ehCaixaDoApp, lancamentosDaCaixaDoApp } from './extratoCaixa';
+import { consertarCaixaPeloSaldo, ehCaixaDataEfetiva, ehCaixaDoApp, lancamentosDaCaixaDataEfetiva, lancamentosDaCaixaDoApp } from './extratoCaixa';
 import { ehExtratoDeConta } from './preVerificacao';
 
 /** Um pedaço de texto da página: x/y do canto de baixo à esquerda (y cresce para cima), w = largura. */
@@ -798,6 +798,7 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
     const texto = todas.map(p => p.map(l => l.texto).join('\n')).join('\n');
     if (ehExtratoDaCaixa(texto)) return lancamentosDaCaixa(todas, anoDoTexto(texto, anoPadrao));
     if (ehCaixaDoApp(texto)) return lancamentosDaCaixaDoApp(todas, anoDoTexto(texto, anoPadrao));
+    if (ehCaixaDataEfetiva(texto)) { const lido = lancamentosDaCaixaDataEfetiva(paginas, anoDoTexto(texto, anoPadrao)); if (lido.lancamentos.length) return lido; }
     // o valor que o OCR estragou volta pela diferença dos saldos, antes da leitura (07/12/2026)
     if (ehCaixaPorPeriodo(texto)) conferenciaDaCaixa = consertarCaixaPeloSaldo(todas, anoDoTexto(texto, anoPadrao));
   }
