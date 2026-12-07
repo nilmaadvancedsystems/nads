@@ -207,11 +207,13 @@ export function conferirDia(h: Horarios, acordo: boolean): DiaConferido {
 /**
  * normal: com horários é dia de trabalho, em branco é folga. ferias e atestado: o dia não tem horário, não conta como
  * folga e o limite da semana cai na proporção. feriado: em branco faz o mesmo; com horário, é feriado trabalhado.
+ * folga (07/12/2026: "faltou colocar dia de folga"): o dia de descanso, sem horário; conta como folga e não mexe no limite.
  */
-export type TipoDoDia = 'normal' | 'ferias' | 'feriado' | 'atestado';
+export type TipoDoDia = 'normal' | 'folga' | 'ferias' | 'feriado' | 'atestado';
 
 export const TIPOS_DO_DIA: readonly { valor: TipoDoDia; rotulo: string }[] = [
   { valor: 'normal', rotulo: 'Dia normal' },
+  { valor: 'folga', rotulo: 'Folga' },
   { valor: 'ferias', rotulo: 'Férias' },
   { valor: 'feriado', rotulo: 'Feriado' },
   { valor: 'atestado', rotulo: 'Atestado' },
@@ -254,13 +256,15 @@ export interface SemanaConferida {
   porFase: ComparacaoDaFase[];
 }
 
-const SEM_HORARIO = new Set<TipoDoDia>(['ferias', 'atestado']);
+const ABONADO = new Set<TipoDoDia>(['ferias', 'atestado']);
+/** o dia que não tem horário: folga, férias e atestado */
+export const semHorario = (t: TipoDoDia): boolean => t === 'folga' || ABONADO.has(t);
 
 export function conferirSemana(semana: readonly Horarios[], fase: Fase, acordo: boolean, tipos: readonly TipoDoDia[] = SEMANA_NORMAL): SemanaConferida {
   const tipo = (i: number): TipoDoDia => tipos[i] || 'normal';
-  const dias = Array.from({ length: 7 }, (_, i) => conferirDia(SEM_HORARIO.has(tipo(i)) ? DIA_EM_BRANCO : semana[i] || DIA_EM_BRANCO, acordo));
+  const dias = Array.from({ length: 7 }, (_, i) => conferirDia(semHorario(tipo(i)) ? DIA_EM_BRANCO : semana[i] || DIA_EM_BRANCO, acordo));
   // o dia abonado (férias, atestado, feriado sem trabalho): não é folga da semana
-  const abonado = dias.map((d, i) => SEM_HORARIO.has(tipo(i)) || (tipo(i) === 'feriado' && d.descanso));
+  const abonado = dias.map((d, i) => ABONADO.has(tipo(i)) || (tipo(i) === 'feriado' && d.descanso));
   abonado.forEach((a, i) => {
     if (!a) return;
     dias[i].descanso = false;

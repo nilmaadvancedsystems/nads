@@ -4,7 +4,7 @@
 // funcionários, do tipo do dia, do antes e depois e do compartilhar; cada passo abre a etapa dele (aba = a etapa).
 import type { PassoDoTutorial } from '../../cliente/dados/tutorial';
 
-export const PASSOS_DO_SIMULADOR: readonly PassoDoTutorial[] = [
+const PASSOS_DO_SIMULADOR: readonly PassoDoTutorial[] = [
   { id: 'oi', capitulo: 'Começo', icone: 'clock', titulo: 'Simulador de jornada',
     texto: 'São 4 etapas: o funcionário, a regra, os horários e o resultado. Veja rapidinho o que tem em cada uma.' },
   { id: 'funcionario', aba: 'funcionario', capitulo: 'Os funcionários', alvo: '.sim-funcionario', icone: 'equipe', titulo: 'Um funcionário de cada vez',
@@ -21,7 +21,7 @@ export const PASSOS_DO_SIMULADOR: readonly PassoDoTutorial[] = [
     texto: 'Entrada, almoço e saída de cada dia. Dia em branco conta como folga.',
     marcas: [
       { alvo: '.sim-exemplos', texto: 'Ou comece por um dos Exemplos e só ajuste' },
-      { alvo: '.sim-horarios', texto: 'No ▾ ao lado do dia, marque férias, feriado ou atestado' },
+      { alvo: '.sim-horarios', texto: 'No ▾ ao lado do dia, marque folga, férias, feriado ou atestado' },
     ] },
   { id: 'mes', aba: 'horarios', capitulo: 'O mês', alvo: '.sim-modo', icone: 'calendar', titulo: 'Semana ou mês',
     texto: 'Em Mês, o calendário inteiro: cada dia começa com a semana que você lançou e dá para mudar só ele (folga trocada, férias, feriado da cidade).' },
@@ -35,3 +35,7 @@ export const PASSOS_DO_SIMULADOR: readonly PassoDoTutorial[] = [
   { id: 'fim', capitulo: 'Fim', icone: 'check', titulo: 'Pronto!',
     texto: 'É uma simulação: na dúvida, fale com o escritório. O tutorial volta no botão Como usar.' },
 ];
+const PASSOS_DO_MES = PASSOS_DO_SIMULADOR.filter(p => p.id !== 'comparar');
+
+/** Os passos do que está na tela: no mês inteiro não há o antes e depois (07/12/2026: "ta bugado o tutorial do antes e depois"). */
+export const passosDoSimulador = (modo: 'semana' | 'mes'): readonly PassoDoTutorial[] => (modo === 'mes' ? PASSOS_DO_MES : PASSOS_DO_SIMULADOR);

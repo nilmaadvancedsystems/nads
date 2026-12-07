@@ -18,8 +18,8 @@ export interface EscalaCompartilhada {
 
 export interface Compartilhado { fase: Fase; escalas: EscalaCompartilhada[]; /** o mês aberto, 'aaaa-mm' (quando o link é do mês) */ mes?: string }
 
-const LETRA: Record<TipoDoDia, string> = { normal: 'n', ferias: 'f', feriado: 'h', atestado: 'a' };
-const TIPO: Record<string, TipoDoDia> = { n: 'normal', f: 'ferias', h: 'feriado', a: 'atestado' };
+const LETRA: Record<TipoDoDia, string> = { normal: 'n', folga: 'l', ferias: 'f', feriado: 'h', atestado: 'a' };
+const TIPO: Record<string, TipoDoDia> = { n: 'normal', l: 'folga', f: 'ferias', h: 'feriado', a: 'atestado' };
 const HORA = /^\d{2}:\d{2}$/;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 
