@@ -82,7 +82,7 @@ describe('o banco do arquivo pelo cabeçalho (12/11/2026)', () => {
     expect(bancoDoTexto('x '.repeat(400) + 'PIX recebido do Santander')).toBeNull();
   });
   it('o lançamento não diz o banco (01/12/2026, a 66: o Bradesco sem o nome no topo e a TED da PagSeguro no 1º dia)', () => {
-    const bradesco = 'Extrato Consolidado / Por Período EMPRESA EXEMPLO LTDA | CNPJ: 003.149.551/0001-00 Agência | Conta Total Disponível (R$) '
+    const bradesco = 'Extrato Consolidado / Por Período EMPRESA EXEMPLO LTDA | CNPJ: 090.909.177/0001-06 Agência | Conta Total Disponível (R$) '
       + '02557 | 0551042-2 Extrato de: Ag: 2557 | CC: 0551042-2 | Entre 01/01/2026 e 31/01/2026 Data Lançamento Dcto. Crédito (R$) Débito (R$) Saldo (R$) '
       + '29/01/2026 SALDO ANTERIOR 0,00 30/01/2026 TED-TRANSF ELET DISPON 6498031 1.700,05 REMET.PAGSEGURO INTERNET L';
     expect(bancoDoTexto(bradesco)).toBeNull();
