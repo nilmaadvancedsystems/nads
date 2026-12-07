@@ -373,5 +373,5 @@ async function principal(argv) {
 if (require.main === module) principal(process.argv.slice(2)).then(c => { process.exitCode = c; setTimeout(() => process.exit(c), 5000).unref(); });
 
 module.exports = {
-  FORMATO, T, escolherBackup, selecionarDoIndice, leitorDoCopy, lancamentosDoLcdpr, porAno, montarAno, gravarAno, abrirBackup, lerEmpresa, opcoes, rodar, semCpf,
+  FORMATO, PASTA_PADRAO, PROJETO, T, acharBackup, extrair, escolherBackup, selecionarDoIndice, leitorDoCopy, lancamentosDoLcdpr, porAno, montarAno, gravarAno, abrirBackup, lerEmpresa, opcoes, rodar, semCpf,
 };

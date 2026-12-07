@@ -4,6 +4,7 @@ import { formatos, lcdpr } from '@nads/core';
 import { useMemo, useState } from 'react';
 import { useGuardado } from '../../../../../comum/guardado';
 import { useLcdpr } from '../../../dados/repo';
+import { folhaQueFalta } from './useFolhaDoLcdpr';
 import { useSessaoDoLcdpr } from './useSessaoDoLcdpr';
 
 type Tom = 'ok' | 'falta' | 'nada';
@@ -25,7 +26,7 @@ export function useAnoDoLcdpr() {
     // com os 3 meses antes (a nota do fim de um ano paga no começo do outro)
     const doNads = [...lcdpr.mesesAte(ano + '-01', 4).slice(1), ...meses].map(m => [m, repo.mes(empresa, m)] as const);
     return {
-      meses: lcdpr.anoDoLcdpr(meses, new Map(doNads.map(([m, x]) => [m, x.mes.lancamentos])), repo.alterdata(empresa).anos),
+      meses: lcdpr.anoDoLcdpr(meses, new Map(doNads.map(([m, x]) => [m, x.mes.lancamentos])), repo.alterdata(empresa).anos, folhaQueFalta(repo, empresa).itens),
       carregando: !repo.alterdata(empresa).carregado || doNads.some(([, x]) => !x.carregado),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a versão muda quando qualquer mês ou o Alterdata muda
@@ -42,7 +43,7 @@ export function useAnoDoLcdpr() {
       const notas: CelulaDoAno = lancado
         ? (m.conferir.length ? { texto: m.conferir.length + ' para conferir', tom: 'falta' } : m.notas ? { texto: 'Tudo lançado', tom: 'ok' } : { texto: 'Não precisa', tom: 'nada' })
         : m.notas ? { texto: pagas + ' de ' + m.notas + ' pagas', tom: m.semPagamento.length ? 'falta' : 'ok' } : { texto: 'Puxar do SIEG', tom: 'falta' };
-      const folha: CelulaDoAno = m.faltaDaFolha.length ? { texto: m.faltaDaFolha.length === lcdpr.FOLHA_E_GUIAS.length ? 'Falta' : 'Falta ' + m.faltaDaFolha.join(' e '), tom: 'falta' } : { texto: 'Lançada', tom: 'ok' };
+      const folha: CelulaDoAno = m.folhaParaMarcar ? { texto: m.folhaParaMarcar + ' para marcar', tom: 'falta' } : m.faltaDaFolha.length ? { texto: m.faltaDaFolha.length === lcdpr.FOLHA_E_GUIAS.length ? 'Falta' : 'Falta ' + m.faltaDaFolha.join(' e '), tom: 'falta' } : { texto: 'Lançada', tom: 'ok' };
       return {
         mes: m.mes, nome: formatos.rot(m.mes).split(' ')[0], alterdata, notas, folha,
         aberta: aberto === m.mes,

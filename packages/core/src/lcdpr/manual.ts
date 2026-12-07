@@ -172,5 +172,6 @@ export function lancamentoDoRascunho(r: RascunhoDoLancamento, c: Pick<ConfigLcdp
     origemRegra: !contaDeved ? 'Nenhuma' : mudouAConta || !antes ? 'Manual' : antes.origemRegra,
     ...(antes?.chave ? { chave: antes.chave } : {}),
     ...(antes?.emissao ? { emissao: antes.emissao } : {}),
+    ...(antes?.folha ? { folha: antes.folha } : {}),
   };
 }

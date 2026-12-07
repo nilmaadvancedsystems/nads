@@ -8,7 +8,7 @@ import { lcdpr } from '@nads/core';
 import { collection, doc, onSnapshot, runTransaction as runTransactionBruto, setDoc as setDocBruto } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
-import { NOTA_SUMIU, type AlterdataNoBanco, type CadastrosNoBanco, type ConfigDoLcdpr, type ContasNoBanco, type MesNoBanco, type RepoLcdpr } from './lcdpr';
+import { FOLHA_JA_LANCADA, NOTA_SUMIU, type FolhaNoBanco, type AlterdataNoBanco, type CadastrosNoBanco, type ConfigDoLcdpr, type ContasNoBanco, type MesNoBanco, type RepoLcdpr } from './lcdpr';
 
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;
 const runTransaction = guardar(runTransactionBruto) as typeof runTransactionBruto;
@@ -28,8 +28,53 @@ export function criarLcdprFirestore(quem: () => string): RepoLcdpr {
   const contas = new Map<number, ContasNoBanco>();
   const cadastros = new Map<number, CadastrosNoBanco>();
   const alterdata = new Map<number, AlterdataNoBanco>();
+  const folhas = new Map<number, FolhaNoBanco>();
+  const refDoMes = (empresa: number, c: string) => doc(db, 'lcdprEmpresas', String(empresa), 'meses', c);
+  /** o que ainda esperava para ser gravado no mês vai agora (antes de uma transação nele) */
+  async function gravarPendente(empresa: number, c: string) {
+    const m = meses.get(empresa + '_' + c);
+    const vai = m?.pendente;
+    if (!m || !vai) return;
+    if (m.relogio) { clearTimeout(m.relogio); m.relogio = null; }
+    await setDoc(refDoMes(empresa, c), lcdpr.documentoDoMes(vai));
+    if (m.pendente === vai) { m.pendente = null; m.estado = { ...m.estado, mes: vai }; }
+  }
+  const erroAoMarcar = (e: unknown) => {
+    const err = e as Error;
+    return new Error(/offline|unavailable|network/i.test(err.message) ? 'Sem internet: não foi gravado. Tente de novo.' : erroDe(err), { cause: e });
+  };
   return {
     exemplos: false,
+    folha(empresa) {
+      const ja = folhas.get(empresa);
+      if (ja) return ja;
+      const f: FolhaNoBanco = { carregada: false, itens: [] };
+      folhas.set(empresa, f);
+      onSnapshot(collection(db, 'lcdprEmpresas', String(empresa), 'folha'),
+        s => { folhas.set(empresa, { carregada: true, itens: s.docs.flatMap(d => lcdpr.itensDaFolha(d.data())) }); mudou(); },
+        () => { folhas.set(empresa, { carregada: true, itens: [] }); mudou(); });
+      return f;
+    },
+    async lancarFolha(empresa, l) {
+      const c = l.data.slice(0, 7), ref = refDoMes(empresa, c);
+      try {
+        await gravarPendente(empresa, c);
+        const feito = await runTransaction(db, async t => {
+          const r = lcdpr.juntarFolha(lcdpr.mesDoDocumento((await t.get(ref)).data(), empresa, c), l);
+          if (!r) throw new Error(FOLHA_JA_LANCADA);
+          t.set(ref, lcdpr.documentoDoMes({ ...r.mes, atualizadoEm: new Date().toISOString(), atualizadoPor: quem().slice(0, 100) }));
+          return r.lancamento;
+        }) as lcdpr.Lancamento | undefined;
+        if (feito) return feito;
+        // no modo desenvolvedor, só na tela
+        const r = lcdpr.juntarFolha(this.mes(empresa, c).mes, l);
+        if (!r) throw new Error(FOLHA_JA_LANCADA);
+        const m = meses.get(empresa + '_' + c);
+        if (m) m.estado = { ...m.estado, mes: r.mes };
+        mudou();
+        return r.lancamento;
+      } catch (e) { throw erroAoMarcar(e); }
+    },
     // o LCDPR transmitido (03/12/2026): o robô, rodado à mão no servidor, grava um documento por ano em
     // lcdprEmpresas/{empresa}/alterdata/{AAAA}; um ouvinte só na coleção (uma leitura por ano, e de novo só quando o robô regrava)
     alterdata(empresa) {
@@ -92,16 +137,11 @@ export function criarLcdprFirestore(quem: () => string): RepoLcdpr {
     // a nota paga em outro mês sai de um documento e entra no outro: numa transação, que lê os dois do banco (não os da
     // tela) e grava os dois ou nenhum. Antes, o que ainda esperava para ser gravado nesses meses vai para o banco
     async pagar(empresa, id, p) {
-      const refDe = (c: string) => doc(db, 'lcdprEmpresas', String(empresa), 'meses', c);
+      const refDe = (c: string) => refDoMes(empresa, c);
       const de = lcdpr.mesDoId(id), para = p.data.slice(0, 7);
       try {
         for (const c of new Set([de, para])) {
-          const m = meses.get(empresa + '_' + c);
-          const vai = m?.pendente;
-          if (!m || !vai) continue;
-          if (m.relogio) { clearTimeout(m.relogio); m.relogio = null; }
-          await setDoc(refDe(c), lcdpr.documentoDoMes(vai));
-          if (m.pendente === vai) { m.pendente = null; m.estado = { ...m.estado, mes: vai }; }
+          await gravarPendente(empresa, c);
         }
         const por = { atualizadoEm: new Date().toISOString(), atualizadoPor: quem().slice(0, 100) };
         const feito = await runTransaction(db, async t => {
@@ -124,8 +164,7 @@ export function criarLcdprFirestore(quem: () => string): RepoLcdpr {
         mudou();
         return r.lancamento;
       } catch (e) {
-        const err = e as Error;
-        throw new Error(/offline|unavailable|network/i.test(err.message) ? 'Sem internet: a nota não foi gravada. Tente de novo.' : erroDe(err), { cause: e });
+        throw erroAoMarcar(e);
       }
     },
     contas(empresa) {

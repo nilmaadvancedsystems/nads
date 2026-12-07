@@ -35,3 +35,4 @@ export {
   type NotaMovida, type PagamentoDaNota,
 } from './pagamento';
 export { FOLHA_E_GUIAS, anoDoLcdpr, type MesDoAno } from './ano';
+export { TIPOS_DA_FOLHA, comInss, folhaParaMarcar, itensDaFolha, juntarFolha, lancamentoDaFolha, vencimentoDaGuia, type ItemDaFolha, type TipoDaFolha } from './folha';

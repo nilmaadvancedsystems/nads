@@ -4905,6 +4905,8 @@ table.lcdpr-ano-tabela{display:table;table-layout:fixed;width:100%;min-width:0;}
 .lcdpr-bipar-acoes{display:flex;gap:8px;}
 .lcdpr-bipar-pilha{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--accent);border-radius:10px;background:var(--accent-soft);}
 .lcdpr-bipar-pilha > span{display:flex;flex-direction:column;min-width:0;}
+.lcdpr-folha-item.marcado{background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent) inset;}
+.lcdpr-folha-pe{position:sticky;bottom:0;}
 .lcdpr-bipar-acoes .btn{min-height:48px;justify-content:center;}
 .lcdpr-bipar-acoes .btn-primary{flex:1;}
 .lcdpr-bipar-numero{display:flex;gap:8px;}

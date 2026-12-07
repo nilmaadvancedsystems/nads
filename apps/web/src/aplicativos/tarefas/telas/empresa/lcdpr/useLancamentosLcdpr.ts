@@ -326,17 +326,20 @@ export function useLancamentosLcdpr() {
 
     /** a planilha .xls; com lançamento sem classificar, pergunta antes (ele iria sem conta e com o aviso no histórico) */
     async baixar() {
-      const todos = lerSessao().lancamentos;
+      let todos: readonly lcdpr.Lancamento[] = lerSessao().lancamentos;
       if (!todos.length) return;
       // o mês que já está no Alterdata entraria em dobro (07/12/2026: janeiro a julho já estavam lançados)
       const jaLancados = lerSessao().meses.filter(m => lcdpr.doMesNoAlterdata(anos, m).length && todos.some(l => mesDoLancamento(l.id) === m));
       if (jaLancados.length) {
-        const ok = await modal({
+        // a folha e o feito à mão desses meses ainda precisam ir: dá para baixar sem as notas deles
+        const semAsNotas = todos.filter(l => !jaLancados.includes(mesDoLancamento(l.id)) || l.origem === 'Manual');
+        const ok = await modal<false | 'tudo' | 'semNotas'>({
           icone: 'alert', titulo: 'Esses meses já estão no Alterdata',
-          texto: jaLancados.map(formatos.mesCurto).join(', ') + (jaLancados.length === 1 ? ' já tem lançamento' : ' já têm lançamentos') + ' lá. Importando esta planilha, as notas podem entrar em dobro. Abra só os meses que faltam.',
-          botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-primary' }, { rotulo: 'Baixar assim mesmo', valor: true, variante: 'btn-outline' }],
+          texto: jaLancados.map(formatos.mesCurto).join(', ') + (jaLancados.length === 1 ? ' já tem lançamento' : ' já têm lançamentos') + ' lá. Importando esta planilha, as notas podem entrar em dobro.' + (semAsNotas.length ? ' Sem as notas deles, vão só a folha, as guias e o que foi feito à mão.' : ' Abra só os meses que faltam.'),
+          botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Baixar tudo', valor: 'tudo', variante: 'btn-outline' }, ...(semAsNotas.length ? [{ rotulo: 'Baixar sem as notas', valor: 'semNotas' as const, variante: 'btn-primary' as const }] : [])],
         });
         if (!ok) return;
+        if (ok === 'semNotas') todos = semAsNotas;
       }
       const pendentes = todos.filter(l => l.revisar);
       if (pendentes.length) {
