@@ -17,11 +17,13 @@ import json
 import os
 import re
 import sys
+import tempfile
 import time
 import unicodedata
 
 import win32con
 import win32gui
+import win32ui
 from pywinauto import Desktop, keyboard, mouse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # o -I tira a pasta do roteiro do caminho
@@ -43,6 +45,7 @@ AGLUTINAR = 'Aglutinar os valores das notas desmembradas'
 GERAR_LOTE = 'Gerar Lote no Sistema Contábil Alterdata'
 LOGS = os.path.join(os.path.dirname(os.path.dirname(proc.CONTABIL)), 'Fiscal', 'Log_Integracao_Contabil')
 PRINCIPAL = {'h': None}
+MARCA = os.path.join(tempfile.gettempdir(), 'nads-integracao-contabil.json')   # a janela que o robô abriu e ainda não apertou o botão final
 ABRI = {'sim': False, 'apertou': False}   # a janela é do robô; o botão final já foi apertado
 
 
@@ -200,6 +203,28 @@ def fechar_form():
         win32gui.PostMessage(janela(), win32con.WM_CLOSE, 0, 0)
 
 
+def marcar_janela(h):
+    try:
+        with open(MARCA, 'w', encoding='utf-8') as f:
+            json.dump({'h': h, 'pid': proc.pid_da_janela(h) if h else 0}, f)
+    except Exception:
+        pass
+
+
+def e_do_robo(h):
+    """A janela aberta é de um pedido do robô que parou no meio (o prazo, 07/12/2026), antes do botão final: pode cancelar."""
+    try:
+        with open(MARCA, encoding='utf-8') as f:
+            m = json.load(f)
+        if m.get('h') == h and m.get('pid') == proc.pid_da_janela(h):
+            return True
+    except Exception:
+        pass
+    # ou já está na página do lote, antes do Exportar, com o mesmo nome que este pedido vai digitar
+    b = botao(h, 'Exportar')
+    return bool(LOTE and b and win32gui.IsWindowEnabled(b) and any(texto(e) == LOTE for e in edits(h)))
+
+
 def falhar(motivo):
     f = foto('integracao-parou')
     # depois do botão final o Fiscal pode estar gravando: a janela fica como está
@@ -254,35 +279,55 @@ def _pelo_uia(c):
         return None
 
 
+def pedaco_da_tela(x, y, lado):
+    """O brilho (0 a 255) de cada ponto de um quadrado da tela, numa cópia só (07/12/2026: ponto a ponto levava segundos por caixinha)."""
+    hdc = win32gui.GetDC(0)
+    dc = win32ui.CreateDCFromHandle(hdc)
+    mem = dc.CreateCompatibleDC()
+    bmp = win32ui.CreateBitmap()
+    try:
+        bmp.CreateCompatibleBitmap(dc, lado, lado)
+        mem.SelectObject(bmp)
+        mem.BitBlt((0, 0), (lado, lado), dc, (x, y), win32con.SRCCOPY)
+        b = bmp.GetBitmapBits(True)
+        return [sum(b[i:i + 3]) / 3 for i in range(0, len(b) - 3, 4)]
+    except Exception:
+        return []
+    finally:
+        mem.DeleteDC()
+        win32gui.DeleteObject(bmp.GetHandle())
+        dc.DeleteDC()
+        win32gui.ReleaseDC(0, hdc)
+
+
 def _pelo_desenho(c):
     """O miolo do quadradinho (ou da bolinha) à esquerda do texto: escuro = marcado; None = outra janela na frente."""
     x0, y0, x1, y1 = caixa(c)
     alt = y1 - y0
+    if classe(c) != 'TcxCheckBox':   # a bolinha: o controle é mais alto que ela; a medida vem das caixas de texto da janela (30 = 38)
+        ref = next((e for e in filhos(janela()) if classe(e) == 'TcxCustomInnerTextEdit'), None) if janela() else None
+        alt = (caixa(ref)[3] - caixa(ref)[1]) * 38 // 30 if ref else 0
     if alt < 10:
         return None
     meio_y, lado = (y0 + y1) // 2, alt * 13 // 38   # na tela dele, 26 de lado num controle de 38
-    cx = x0 + lado + max(1, alt // 19)
+    cx = x0 + lado + (max(1, alt // 19) if classe(c) == 'TcxCheckBox' else 0)
     if not proc.ponto_e_do(PRINCIPAL['h'], cx, meio_y):
         return None
+    if classe(c) != 'TcxCheckBox':   # a bolinha marcada é cinza (161) e a vazia quase branca (250), medido na tela dele em 07/12/2026
+        pts = pedaco_da_tela(cx - 3, meio_y - 3, 7)
+        return sum(pts) / len(pts) < 205 if pts else None
     r = max(2, lado * 6 // 10)
-    dc = win32gui.GetDC(0)
-    try:
-        pts = [win32gui.GetPixel(dc, x, y) for x in range(cx - r, cx + r + 1) for y in range(meio_y - r, meio_y + r + 1)]
-    except Exception:
+    pts = pedaco_da_tela(cx - r, meio_y - r, 2 * r + 1)
+    if not pts:
         return None
-    finally:
-        win32gui.ReleaseDC(0, dc)
-    escuros = sum(1 for p in pts if ((p & 255) + (p >> 8 & 255) + (p >> 16 & 255)) / 3 < 130)
+    escuros = sum(1 for p in pts if p < 130)
     return escuros / max(1, len(pts)) > .06
 
 
 def estado(c):
-    """Marcado, desmarcado ou None (não deu para ler, ou as duas leituras discordam)."""
-    a, b = _pelo_uia(c), _pelo_desenho(c)
-    if a is not None and b is not None and a != b:
-        diag('"' + texto(c) + '": o UI Automation diz ' + str(a) + ' e o desenho diz ' + str(b))
-        return None
-    return b if a is None else a
+    """Marcado, desmarcado ou None (não deu para ler). Pelo desenho; o UI Automation do Fiscal é lento e só entra quando o desenho não dá."""
+    b = _pelo_desenho(c)
+    return _pelo_uia(c) if b is None else b
 
 
 def deixar(w, c, quero):
@@ -373,6 +418,11 @@ try:
     if not principal:
         fim(ok=False, erro='o Alterdata Fiscal não está aberto e logado: abra, entre e peça de novo')
     PRINCIPAL['h'] = principal
+    if janela() and not mensagens() and e_do_robo(janela()):
+        passo('cancelei a tela que o robô tinha deixado aberta')
+        fechar_form()
+        esperar(lambda: not janela(), 6)
+        time.sleep(.6)
     if janela():
         fim(ok=False, erro='a tela "' + win32gui.GetWindowText(janela()) + '" já está aberta no Fiscal: feche e peça de novo (nada foi feito)')
     if not win32gui.IsWindowEnabled(principal):
@@ -394,6 +444,7 @@ try:
     if not w:
         falhar('a tela de ' + BOTAO_DA_FAIXA[ACAO] + ' não abriu (a tela Nota Fiscal aberta no Fiscal pode deixar o botão desligado)')
     ABRI['sim'] = True
+    marcar_janela(w)
     time.sleep(1)
     titulo = norm(win32gui.GetWindowText(w))
     if titulo.startswith('desmarca') != (ACAO == 'desmarcar'):
@@ -426,6 +477,12 @@ try:
     mouse.move(coords=(caixa(w)[0] + 20, caixa(w)[1] + 10))
     time.sleep(.3)
     diag('as caixinhas: ' + ', '.join(texto(c).replace('&', '') + '=' + str(estado(c)) for c in cxs.values()))
+    if SIMULAR:
+        t0 = time.time()
+        a = _pelo_desenho(cxs[alvo])
+        t1 = time.time()
+        b = _pelo_uia(cxs[alvo])
+        diag('a leitura da caixinha: desenho ' + str(a) + ' em ' + format(t1 - t0, '.2f') + ' s; UI Automation ' + str(b) + ' em ' + format(time.time() - t1, '.2f') + ' s')
     opcoes = {norm(AGLUTINAR): True, norm(GERAR_LOTE): True} if ACAO == 'importar' else {}
     if any(k not in cxs for k in opcoes):
         falhar('não achei o Aglutinar ou o Gerar Lote na tela')
@@ -479,6 +536,7 @@ try:
     passo(BOTAO_FINAL[ACAO].lower() + ': ' + TIPOS[TIPO] + ' da ' + CODIGO + ', ' + INICIO + ' a ' + FIM)
     desde = time.time()
     ABRI['apertou'] = True
+    marcar_janela(0)
     apertar(final, BOTAO_FINAL[ACAO])
     terminou = False
     while time.time() < desde + 8 * 60 and not terminou:
