@@ -1,4 +1,4 @@
-// O módulo DEFIS (07/12/2026: "pode fazer no estilo normal da planilha da defis mesmo"; SÓ no modo desenvolvedor): a empresa,
+// O módulo DEFIS (07/12/2026: "pode fazer no estilo normal da planilha da defis mesmo"): a empresa,
 // o ano e as abas na barra; embaixo, a própria planilha que se baixa, como uma folha de papel: sem as réguas do Excel (as
 // letras e os números; "ficou meio estranho com as barras") e encaixada na largura da tela. Só as peças do catálogo.
 import { BotaoAcao, BotaoIcone, Icone, Segmentado, useCarregando, Vazio } from '@nads/ui';
@@ -64,6 +64,7 @@ export function ModuloDefis() {
         <Segmentado valor={String(vm.ano)} onMudar={vm.setAno} opcoes={vm.anos.map(a => ({ valor: a, rotulo: a }))} />
         {!cheia && controles}
       </div>
+      {vm.aba && <p className="hint defis-nota">{vm.nota}</p>}
       {vm.codigo == null ? (
         <div className="card fc-cartao"><Vazio icone="briefcase" titulo="Escolha a empresa" texto="Busque pelo código ou pelo nome: sai a planilha da DEFIS do ano escolhido." /></div>
       ) : vm.erro ? (

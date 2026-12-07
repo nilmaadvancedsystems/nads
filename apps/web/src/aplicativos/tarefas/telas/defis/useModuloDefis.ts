@@ -1,5 +1,5 @@
 // ViewModel do módulo DEFIS (07/12/2026: "coloca como modulo"; "a pessoa vai pesquisar a empresa e vai ter la a planilha no
-// formato nads e vai poder baixar em excel"; só no modo desenvolvedor): a empresa (a busca da barra) e o ano; os balancetes
+// formato nads e vai poder baixar em excel"): a empresa (a busca da barra) e o ano; os balancetes
 // e o razão que o robô guardou do backup do Alterdata viram a planilha. A tela mostra a própria planilha que se baixa.
 // Nada é gravado.
 import { defis, entregas } from '@nads/core';
@@ -8,6 +8,12 @@ import { useEffect, useState } from 'react';
 import { tipoDoArquivo } from '../../dados/alterdata';
 import { useAlterdata, useRepo } from '../../dados/repo';
 import { useModuloAlterdata } from '../contabil/alterdata/useModuloAlterdata';
+
+/** o que a pessoa precisa saber antes de usar os números, numa linha só */
+export function notaDaDefis(comProblema: readonly string[]): string {
+  return 'Pelo contábil do Alterdata: duplicatas em laranja são estimativa; IRPJ do DAS, sócios e estoque final, preencha no Excel.'
+    + (comProblema.length ? ' Atenção: o Alterdata tem diferença em ' + comProblema.map(c => c.slice(5) + '/' + c.slice(0, 4)).join(', ') + '.' : '');
+}
 
 const MESES = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
 
@@ -57,6 +63,7 @@ export function useModuloDefis() {
     abas: pronta?.abas ?? [],
     aba: pronta?.abas.find(a => a.nome === aba) ?? pronta?.abas[0] ?? null,
     setAba,
+    nota: notaDaDefis(dados.filter(d => d.alertaDados).map(d => d.competencia)),
     cheia,
     alternarCheia: () => setCheia(x => !x),
     sairDaCheia: () => setCheia(false),

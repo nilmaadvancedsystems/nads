@@ -115,7 +115,7 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     case 'lancatudo': return <Lancatudo pagina={pagina} />;
     // o Alterdata (02/12/2026, só no modo desenvolvedor): o balancete e o razão lidos do backup
     case 'alterdata': return <ModuloAlterdata />;
-    // a DEFIS (07/12/2026, só no modo desenvolvedor): a planilha preenchida pelo backup
+    // a DEFIS (07/12/2026): a planilha preenchida pelo backup
     case 'defis': return <ModuloDefis />;
     // o LCDPR (03/12/2026, só o Gustavo.S): as telas da etapa LCDPR fora da rotina
     case 'lcdpr': return <ModuloLcdpr pagina={pagina} />;

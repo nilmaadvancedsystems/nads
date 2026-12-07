@@ -94,7 +94,7 @@ export const APLICACOES: readonly Aplicacao[] = [
   // mesmas telas da etapa LCDPR, com a lateral; a empresa e os meses no topo. Só quem está em lcdpr.QUEM_VE_O_MODULO_LCDPR
   { id: 'lcdpr', nome: 'LCDPR', icone: 'dinheiro', grupo: 'Rotinas', pronta: true, paginas: [...PAGINAS_DO_LCDPR] },
   // a DEFIS (07/12/2026: "coloca como modulo"): a planilha da declaração anual do Simples preenchida pelo backup do Alterdata;
-  // o Contábil e o admin (quem a regra do banco deixa ler o balancete), só no modo desenvolvedor. Uma tela só
+  // o Fiscal e o admin; o Contábil, no modo desenvolvedor (quem vê está em aplicacoesDe). Uma tela só
   { id: 'defis', nome: 'DEFIS', icone: 'recibo', grupo: 'Rotinas', pronta: true, paginas: [
     { id: 'planilha', rotulo: 'Planilha', icone: 'recibo', titulo: 'DEFIS' },
   ] },
@@ -387,7 +387,9 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     // o LCDPR (03/12/2026): só o Gustavo.S (lcdpr.veOModuloLcdpr), nem o admin
     (a.id !== 'lcdpr' || lcdpr.veOModuloLcdpr(op.nome)) &&
     (a.id !== 'alterdata' || ((op.admin || op.departamento === 'contabil') && modoDesenvolvedor())) &&
-    (a.id !== 'defis' || ((op.admin || op.departamento === 'contabil') && modoDesenvolvedor())) &&
+    // a DEFIS na versão final para o Fiscal (07/12/2026: "libera pra todos do fiscal o modulo da defis") e o admin; o
+    // Contábil, só no modo desenvolvedor
+    (a.id !== 'defis' || op.admin || op.departamento === 'fiscal' || (op.departamento === 'contabil' && modoDesenvolvedor())) &&
     // o minimum na versão final para os diretores (27/11/2026: "Publica o minimum na final apenas para diretores, pode publicar
     // direto, irei precisar gravar algumas coisas no banco"); para o resto do Contábil, só no modo desenvolvedor
     (a.id !== 'shadersci' || ehDiretor(op) || ((op.admin || op.departamento === 'contabil') && novidadeLigada('shadersci'))) &&

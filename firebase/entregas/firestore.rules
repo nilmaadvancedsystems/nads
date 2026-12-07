@@ -1772,12 +1772,12 @@ service cloud.firestore {
       }
     }
     // o Balancete e o Razão do Alterdata tirados do backup (02/12/2026): um documento por empresa e mês, com as listas
-    // em partes. Leem o admin e o Contábil (a tela é do modo desenvolvedor); quem grava é só o robô, pelo Admin SDK
+    // em partes. Leem o admin, o Contábil e, desde 07/12/2026, o Fiscal (o módulo DEFIS); quem grava é só o robô, pelo Admin SDK
     match /balancetesAlterdata/{id} {
-      allow read: if ehAdmin() || doSetor('contabil');
+      allow read: if ehAdmin() || doSetor('contabil') || doSetor('fiscal');
       allow write: if false;
       match /partes/{parte} {
-        allow read: if ehAdmin() || doSetor('contabil');
+        allow read: if ehAdmin() || doSetor('contabil') || doSetor('fiscal');
         allow write: if false;
       }
     }
