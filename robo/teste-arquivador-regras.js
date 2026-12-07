@@ -24,7 +24,7 @@ const LINHAS = [
   { codigo: 380, razao: 'LEONARDO MENDES MARQUES', doc: '11.426.314/0001-77', regime: 'Presumido' },
   { codigo: 421, razao: 'DFARMA FARMACIA DE MANIPULACAO LTDA', doc: '11.536.337/0001-70', regime: 'Simples' },
   { codigo: 284, razao: 'NILMA CONTABILIDADE LTDA', doc: '27.872.981/0001-13', regime: 'Simples' },
-  { codigo: 66, razao: 'ADERLEI DOS SANTOS E CIA LTDA', doc: '03.149.551/0001-00', regime: 'Presumido' },
+  { codigo: 66, razao: 'ADERLEI DOS SANTOS E CIA LTDA', doc: '90.909.177/0001-06', regime: 'Presumido' },
   { codigo: 475, razao: 'ADERLEI DOS SANTOS', doc: '627.521.706-53', regime: 'Física' },
   { codigo: 500, razao: 'FULANO MEI', doc: '11.222.333/0001-81', regime: 'MEI' },
   { codigo: 600, razao: 'SEM PASTA COMERCIO LTDA', doc: '45.997.418/0001-53', regime: 'Real' },
@@ -427,7 +427,7 @@ d = d28({ nome: BOL_LUSO, rel: P415 + BOL_LUSO, texto: ['Boleto\nPagador LAVICA 
 igual('... o CNPJ da filial 416 no conteúdo: a 416', d.cliente, 416);
 
 // 13d. a NFS-e de honorários da Nilma em PDF (o layout da Prefeitura de Taiobeiras): na 284 E no tomador
-const NFSE_NILMA = '\nAlíquota\nPREFEITURA MUNICIPAL DE TAIOBEIRAS\nSECRETARIA MUNICIPAL DE RECEITAS E CADASTRO\nRazão Social: NILMA DIAS OLIVEIRA - ME\nEndereço: TRAVESSA MARTINHO REGO, 000030, SALA 101/105 - CENTRO\nInscrição Estadual: ..... - Inscrição Municipal: 250517/6308 -  CPF/CNPJ: 27.872.981/0001-13\nNOTA FISCAL DE SERVIÇOS ELETRÔNICA - NFSe\nNº da Nota Fiscal\n855\n TOMADOR DE SERVIÇOS\nAVENIDA AFONSO PENA\nEndereço\n39998-000\nCEP\nSECRETARIA MUNICIPAL DE RECEITAS E CADASTRO\n03.149.551/0001-00\nRazão Social\nADERLEI DOS SANTOS & CIA LTDA EPP\nValorValor ServiçoQuant.Un.Descrição do Serviço\nCPF/CNPJ\nData de Emissão\n17/02/2022\nNúmero RPS\ne28a41fcbbc6538a6313a4775af0accd\nNome Fantasia: NILMA CONTABILIDADE\nPRESTADOR DE SERVIÇO\nGerado em\n17/02/2022 09:59:42\nRECEBI(EMOS) DA EMPRESA: NILMA DIAS OLIVEIRA - ME A NOTA FISCAL Nº 855, EMITIDA EM 17/02/2022 NO VALOR R$ 1.237,00';
+const NFSE_NILMA = '\nAlíquota\nPREFEITURA MUNICIPAL DE TAIOBEIRAS\nSECRETARIA MUNICIPAL DE RECEITAS E CADASTRO\nRazão Social: NILMA DIAS OLIVEIRA - ME\nEndereço: TRAVESSA MARTINHO REGO, 000030, SALA 101/105 - CENTRO\nInscrição Estadual: ..... - Inscrição Municipal: 250517/6308 -  CPF/CNPJ: 27.872.981/0001-13\nNOTA FISCAL DE SERVIÇOS ELETRÔNICA - NFSe\nNº da Nota Fiscal\n855\n TOMADOR DE SERVIÇOS\nAVENIDA AFONSO PENA\nEndereço\n39998-000\nCEP\nSECRETARIA MUNICIPAL DE RECEITAS E CADASTRO\n90.909.177/0001-06\nRazão Social\nADERLEI DOS SANTOS & CIA LTDA EPP\nValorValor ServiçoQuant.Un.Descrição do Serviço\nCPF/CNPJ\nData de Emissão\n17/02/2022\nNúmero RPS\ne28a41fcbbc6538a6313a4775af0accd\nNome Fantasia: NILMA CONTABILIDADE\nPRESTADOR DE SERVIÇO\nGerado em\n17/02/2022 09:59:42\nRECEBI(EMOS) DA EMPRESA: NILMA DIAS OLIVEIRA - ME A NOTA FISCAL Nº 855, EMITIDA EM 17/02/2022 NO VALOR R$ 1.237,00';
 d = d28({ nome: 'ADERLEI DOS SANTOS & CIA LTDA.pdf', rel: 'FERNANDO\\NFSE NILMA CONTABILIDADE\\2022\\01-2022\\ADERLEI DOS SANTOS & CIA LTDA.pdf', texto: [NFSE_NILMA] });
 igual('NFS-e da Nilma (Taiobeiras, "Nº da Nota Fiscal"): na 284 (EMITIDOS) e uma cópia no tomador (RECEBIDOS)', [d.acao, d.destinoRelativo, d.nomeFinal, d.copias.map(c => c.destinoRelativo), d.anoRaiz], ['ARQUIVAR', '284 - NILMA CONTABILIDADE LTDA\\FISCAL\\SIMPLES NACIONAL\\03. DOCUMENTOS FISCAIS\\02\\EMITIDOS', '17-02-2022 - NFS-e 855 - NILMA CONTABILIDADE.pdf', ['66 - ADERLEI SANTOS E CIA\\FISCAL\\LUCRO PRESUMIDO\\03. DOCUMENTOS FISCAIS\\02\\RECEBIDOS\\NFS-e TOMADAS'], 2022]);
 
@@ -519,7 +519,7 @@ const cad16 = R.comAnosEMapa(R.montarCadastro([
   { codigo: 463, razao: 'CENTRO DE ODONTOLOGIA ESTETICA LTDA', doc: '45.430.981/0001-45', regime: 'Simples' },
   { codigo: 455, razao: 'CENTRO DE ODONTOLOGIA E SAUDE DE TAIOBEIRAS LTDA', doc: '43.999.386/0001-08', regime: 'Simples' },
   { codigo: 475, razao: 'ADERLEI DOS SANTOS', doc: '627.521.706-53', regime: 'Física' },
-  { codigo: 66, razao: 'ADERLEI DOS SANTOS & CIA LTDA', doc: '03.149.551/0001-00', regime: 'Presumido' },
+  { codigo: 66, razao: 'ADERLEI DOS SANTOS & CIA LTDA', doc: '90.909.177/0001-06', regime: 'Presumido' },
   { codigo: 777, razao: 'ALDINEI MIRANDA ARAUJO ME', doc: '11.222.333/0001-81', regime: 'Simples' },
   { codigo: 55, razao: 'TORRA TORRA LTDA', doc: '03.238.183/0001-76', regime: 'Simples' },
 ], ['49 - POSTO DE COMBUSTIVEIS ALTA FLORESTA LTDA - EPP', '413 - BRAZILIAN FORESTRY EMPREENDIMENTOS FLORESTAIS LTDA', '418 - BRAZILIAN FORESTRY FILIAL 03', '444 - GALPAO VEICULOS E LOCADORA LTDA', '506 - FAST EMPREENDIMENTOS AERONAUTICO LTDA', '572 - FREEDOM REFORESTING LTDA', '434 - CONSTRUNOVO LTDA', '429 - POSTO DE COMBUSTIVEIS ANDRIELE LIMITADA', '455 - CENTRO DE ODONTOLOGIA E SAUDE DE TAIOBEIRAS LTDA', '463 - CENTRO DE ODONTOLOGIA ESTETICA LTDA', '66 - ADERLEI SANTOS E CIA', '777 - ALDINEI MIRANDA ARAUJO', '55 - TORRA TORRA LTDA']),
@@ -1259,7 +1259,7 @@ igual('a agência e a conta no nome do arquivo ("Entradas_Saidas_ag3155cc990348_
     { codigo: 389, razao: 'LATORRES DISTRIBUIDORA LTDA', doc: '02.028.356/0001-69', regime: 'Presumido' },
     { codigo: 380, razao: 'LEONARDO MENDES MARQUES', doc: '11.426.314/0001-77', regime: 'Presumido' },
     { codigo: 291, razao: 'G.A.S SAUDE DE DIVISA ALEGRE LTDA', doc: '29.412.290/0001-62', regime: 'Simples' },
-    { codigo: 298, razao: 'TEOBALDO MENDES DE OLIVEIRA LTDA', doc: '03.149.551/0001-00', regime: 'Simples' },
+    { codigo: 298, razao: 'TEOBALDO MENDES DE OLIVEIRA LTDA', doc: '90.909.177/0001-06', regime: 'Simples' },
     { codigo: 86, razao: 'BIBOKA EMBALAGENS LTDA', doc: '11.222.333/0001-81', regime: 'Simples' },
     { codigo: 481, razao: 'B LIMA SERVICOS MEDICOS LTDA', doc: '45.997.418/0001-53', regime: 'Simples' },
   ], ['10 - DORNAS HAVANA LTDA - ME', '55 - TORRA TORRA LTDA', '49 - POSTO DE COMBUSTIVEIS ALTA FLORESTA LTDA - EPP', '237 - POSTO DE COMBUSTIVEIS BERIZAL LTDA', '600 - POSTO DE COMB SANTO ANTONIO LTDA', '506 - FAST EMPREENDIMENTOS AERONAUTICO', '441 - OURO PRETO REFLORESTAMENTO', '572 - FREEDOM REFORESTING LTDA', '279 - ALMEIDA & SOUZA PRODUTOS ALIMENTICIOS LTDA', '413 - BRAZILIAN FORESTRY EMPREENDIMENTOS FLORESTAIS LTDA', '389 - LATORRES DISTRIBUIDORA LTDA', '380 - LEONARDO MENDES MARQUES', '291 - G.A.S SAUDE DE DIVISA ALEGRE LTDA - ME', '298 - TEOBALDO MENDES DE OLIVEIRA LTDA - EPP', '86 - BIBOKA EMBALAGENS LTDA - ME', '481 - B LIMA SERVICOS MEDICOS LTDA - ME']);
@@ -1593,11 +1593,11 @@ igual('a agência e a conta no nome do arquivo ("Entradas_Saidas_ag3155cc990348_
   igual('o protocolo eletrônico do cartório (e-Protocolo, PROTOCOLO CRI.pdf, R$ 62,40): junto dos recibos, PAGAMENTOS DE FORNECEDORES\\2025\\08\\CARTORIO (decisão 4)', sem37(pdf37('protocoloCri', ctx32)), ['ARQUIVAR', 413, 'CONTÁBIL\\PAGAMENTOS DE FORNECEDORES\\2025\\08\\CARTORIO', 'PROTOCOLO CRI.pdf']);
 
   // (10, os óbvios) o "Livro Fiscal de Saída" do sistema do posto ("Exibindo: NFC-e | NF-e | Série-D | Reduções Z", período com as datas invertidas): FISCAL\<regime>\15. LIVROS FISCAIS\ANO, "MM-AAAA - REGISTRO DE SAIDAS.pdf"
-  const cad37l = R.montarCadastro(CAD19.juntar({ entregas: [{ codigoOrigem: '66', nome: 'ADERLEI DOS SANTOS & CIA LTDA - EPP', documento: '03149551000100', enquadramento: 'Presumido' }, { codigoOrigem: '429', nome: 'POSTO DE COMBUSTIVEIS ANDRIELE LIMITADA - EPP', documento: '40299450000141', enquadramento: 'Presumido' }], nads: [] }).linhas, ['66 - ADERLEI SANTOS E CIA', '429 - POSTO DE COMBUSTIVEIS ANDRIELE LIMITADA']);
+  const cad37l = R.montarCadastro(CAD19.juntar({ entregas: [{ codigoOrigem: '66', nome: 'ADERLEI DOS SANTOS & CIA LTDA - EPP', documento: '90909177000106', enquadramento: 'Presumido' }, { codigoOrigem: '429', nome: 'POSTO DE COMBUSTIVEIS ANDRIELE LIMITADA - EPP', documento: '40299450000141', enquadramento: 'Presumido' }], nads: [] }).linhas, ['66 - ADERLEI SANTOS E CIA', '429 - POSTO DE COMBUSTIVEIS ANDRIELE LIMITADA']);
   const ctx37l = { cadastro: cad37l, hoje: new Date(2026, 9, 29) };
   igual('Livro Fiscal de Saída do posto da 66 (28/02/2026 a 01/02/2026, datas invertidas): LIVROS FISCAIS\\2026, "02-2026 - REGISTRO DE SAIDAS.pdf"', sem37(pdf37('livroPosto66', ctx37l)), ['ARQUIVAR', 66, 'FISCAL\\LUCRO PRESUMIDO\\15. LIVROS FISCAIS\\2026', '02-2026 - REGISTRO DE SAIDAS.pdf']);
   igual('... o da 429 (setembro)', sem37(pdf37('livroPosto429', ctx37l)), ['ARQUIVAR', 429, 'FISCAL\\LUCRO PRESUMIDO\\15. LIVROS FISCAIS\\2026', '09-2026 - REGISTRO DE SAIDAS.pdf']);
-  igual('... o Livro Fiscal de ENTRADA, com a data na ordem normal, vira REGISTRO DE ENTRADAS', sem37(R.decidir({ nome: 'ADERLEI_DOS_SANTOS_E_CIA_LTDA_EPP_03149551000100_Livro_Fiscal_03.pdf', rel: 'IMPORTAÇÃO\\0066 - ADERLEI DOS SANTOS & CIA LTDA - EPP\\2026\\03\\x.pdf', texto: ['Exibindo: NFC-e |NF-e |Série-D\nLivro Fiscal de Entrada\nPOSTO CURRAL DE DENTRO\n01/03/2026\na \n31/03/2026\nPeríodo'] }, ctx37l)).slice(3), ['03-2026 - REGISTRO DE ENTRADAS.pdf']);
+  igual('... o Livro Fiscal de ENTRADA, com a data na ordem normal, vira REGISTRO DE ENTRADAS', sem37(R.decidir({ nome: 'ADERLEI_DOS_SANTOS_E_CIA_LTDA_EPP_90909177000106_Livro_Fiscal_03.pdf', rel: 'IMPORTAÇÃO\\0066 - ADERLEI DOS SANTOS & CIA LTDA - EPP\\2026\\03\\x.pdf', texto: ['Exibindo: NFC-e |NF-e |Série-D\nLivro Fiscal de Entrada\nPOSTO CURRAL DE DENTRO\n01/03/2026\na \n31/03/2026\nPeríodo'] }, ctx37l)).slice(3), ['03-2026 - REGISTRO DE ENTRADAS.pdf']);
   // ---------------------------------------------------------------------------------------------------------------------
   // 38. NÃO IDENTIFICADOS, terceira rodada (Vitor, 29/10/2026): cada decisão com o caso real (teste-arquivador-casos-32.json); o cadastro com os CNPJs, os regimes e
   // as contas de verdade dos clientes envolvidos
@@ -1703,8 +1703,8 @@ igual('a agência e a conta no nome do arquivo ("Entradas_Saidas_ag3155cc990348_
   // ---------------------------------------------------------------------------------------------------------------------
   const C33 = JSON.parse(fs.readFileSync(path.join(__dirname, 'teste-arquivador-casos-33.json'), 'utf8'));
   const E39 = E38.concat([
-    ['66', 'ADERLEI DOS SANTOS & CIA LTDA', '03149551000100', 'Presumido', [['bradesco', '2557', '1111']]], ['312', 'ADERLEI DOS SANTOS & CIA LTDA - FILIAL 02', '03149551000290', 'Presumido', []],
-    ['355', 'ADERLEI DOS SANTOS & CIA LTDA - FILIAL 03', '03149551000371', 'Presumido', []], ['380', 'LEONARDO MENDES MARQUES LTDA', '11426314000177', 'Presumido', [['bradesco', '2557', '9208']]],
+    ['66', 'ADERLEI DOS SANTOS & CIA LTDA', '90909177000106', 'Presumido', [['bradesco', '2557', '1111']]], ['312', 'ADERLEI DOS SANTOS & CIA LTDA - FILIAL 02', '90909177000289', 'Presumido', []],
+    ['355', 'ADERLEI DOS SANTOS & CIA LTDA - FILIAL 03', '90909177000360', 'Presumido', []], ['380', 'LEONARDO MENDES MARQUES LTDA', '11426314000177', 'Presumido', [['bradesco', '2557', '9208']]],
     ['408', 'OURO VERDE MINERACAO LTDA', '27119416000180', 'Presumido', [['bb', '2705', '2222']]], ['409', 'OURO VERDE MINERACAO LTDA - FILIAL 02', '27119416000260', 'Presumido', []],
     ['410', 'OURO VERDE MINERACAO LTDA - FILIAL 03', '27119416000422', 'Presumido', []], ['568', 'BRAZILIAN COFFEE LTDA', '61131250000155', 'Real', [['bnb', '60', '3333']]],
     ['582', 'FREEDOM REFORESTING LTDA', '57338982000224', 'Presumido', []], ['524', 'CARRETAO POSTO DE COMBUSTIVEIS LTDA', '53997059000162', 'Presumido', [['bradesco', '2557', '4444']]],
