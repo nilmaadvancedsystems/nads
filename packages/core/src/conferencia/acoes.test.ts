@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { conta, empresa, nota } from './__legado__/fixtures';
-import { aoSair, gravarLancVista, gravarVerificacao, importarNotas, marcarMesSemNotas, marcarNaoContabil, vincularConta } from './acoes';
+import { conta, empresa, nota, servico } from './__legado__/fixtures';
+import { adaptarServicos, aoSair, desvincularConta, tirarDaCategoria, gravarLancVista, gravarVerificacao, importarNotas, marcarMesSemNotas, marcarNaoContabil, vincularConta } from './acoes';
 import { naturezasSemConta } from './regras/empresa';
 import { verifChave } from './regras/conciliacao';
 import { FILTRO_MOVIMENTO_VAZIO } from './tipos';
@@ -105,5 +105,28 @@ describe('marcarMesSemNotas: o mês sem notas, marcado um a um', () => {
   it('mês que não é aaaa-mm não muda nada', () => {
     const e = empresa();
     expect(marcarMesSemNotas(e, 'saidas', '09/2026', true)).toBe(e);
+  });
+});
+
+describe('adaptarServicos: o Cadastro de serviços se arruma sozinho (a Locação de sistemas da 237)', () => {
+  const plano = [conta('31126', 'Locaçao de Sistemas', 0, 'Despesa'), conta('21409', 'Locaçao de Sistemas a pagar', 0, 'Passivo', 'C'), conta('31127', 'Despesas c/Serviços Terceiros (PJ)', 0, 'Despesa')];
+  const e = empresa({ contas: plano, servTomados: [servico('1', 'SEDDAK LTDA', 190, '503'), servico('2', 'FULANO LTDA', 50, '527'), servico('3', 'MISTO LTDA', 10, '503'), servico('4', 'MISTO LTDA', 10, '527')] });
+  it('o fornecedor do 503 entra no tipo e a única conta que serve é ligada; com lançamentos misturados, fica na geral', () => {
+    const { empresa: x, feitos } = adaptarServicos(e);
+    expect(x.naturezaConta).toMatchObject({ 'serv|tomados|cat:sistemas': ['31126'], 'serv|tomados|*': ['31127'] });
+    expect(Object.keys(x.servCat.tomados || {})).toEqual(['seddak ltda']);
+    expect(feitos).toHaveLength(3);
+    expect(adaptarServicos(x).empresa).toBe(x);
+  });
+  it('o que a pessoa tirou não volta', () => {
+    const x = tirarDaCategoria(desvincularConta(adaptarServicos(e).empresa, 'serv|tomados|*', '31127'), 'tomados', 'SEDDAK LTDA');
+    expect(adaptarServicos(x)).toEqual({ empresa: x, feitos: [] });
+  });
+  it('duas contas servem, ou sem balancete: não escolhe', () => {
+    const duas = { ...e, contas: [...plano, conta('31130', 'Software e Licenças', 0, 'Despesa')] };
+    expect(adaptarServicos({ ...duas, contas: duas.contas.filter(c => c.codigo !== '31126').concat(conta('31131', 'Manutenção de Sistemas', 0, 'Despesa')) }).empresa.naturezaConta['serv|tomados|cat:sistemas']).toBeUndefined();
+    expect(adaptarServicos(duas).empresa.naturezaConta['serv|tomados|cat:sistemas']).toEqual(['31126']);
+    const sem = { ...e, contas: [] };
+    expect(adaptarServicos(sem).empresa).toBe(sem);
   });
 });

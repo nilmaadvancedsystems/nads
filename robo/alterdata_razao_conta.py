@@ -699,7 +699,7 @@ def preencher(h):
             para_frente(h)
             por_na_caixa(emp, str(int(CODIGO)), 'campo Empresa: ' + str(int(CODIGO)), caminho, '{ENTER}')
             time.sleep(.5)
-            certo, v = esperar_valor(h, emp, lambda t: so_digitos(t) and int(so_digitos(t)) == int(CODIGO), 8, 'ao escolher a empresa ' + CODIGO)
+            certo, v = esperar_valor(h, emp, lambda t: so_digitos(t) and int(so_digitos(t)) == int(CODIGO), 4, 'ao escolher a empresa ' + CODIGO)
             if certo:
                 break
             diag('a empresa não ficou ' + CODIGO + ' (ficou "' + v + '") pelo caminho ' + str(caminho) + ': tento outro')

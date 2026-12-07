@@ -164,3 +164,18 @@ export function useSincronizarPrestaServico(valor: boolean | null | undefined) {
     if (typeof valor === 'boolean' && atual !== valor && podePedir(nome + '|' + valor)) aplicar(x => c.definirPrestaServico(x, valor));
   }, [valor, atual, aplicar, nome, podePedir]);
 }
+
+/**
+ * Cadastro › Tomados/Prestados: a conta do tipo e o fornecedor entram sozinhos quando não há dúvida (Vitor, 07/12/2026), com a
+ * mesma trava de repetição de cima. O aviso diz o que foi ligado; o que a pessoa tira no Cadastro não volta.
+ */
+export function useAdaptarServicos() {
+  const { empresa, aplicar } = useSessao();
+  const { toast } = useRetorno();
+  const [podePedir] = useState(() => criarTravaDeRepeticao());
+  useEffect(() => {
+    const { feitos } = c.adaptarServicos(empresa);
+    if (!feitos.length || !podePedir(empresa.nome + '|' + feitos.join('|'))) return;
+    if (aplicar(x => c.adaptarServicos(x).empresa)) toast('No Cadastro, sozinho: ' + (feitos.length > 3 ? feitos.slice(0, 3).join('; ') + ' e mais ' + (feitos.length - 3) : feitos.join('; ')) + '.');
+  }, [empresa, aplicar, toast, podePedir]);
+}
