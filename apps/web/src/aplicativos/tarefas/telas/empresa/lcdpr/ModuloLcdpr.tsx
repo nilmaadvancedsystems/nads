@@ -10,5 +10,5 @@ export function ModuloLcdpr({ pagina }: { pagina: string }) {
     ? <MenuSuspenso rotulo={vm.empresa} titulo="A empresa do LCDPR" className="btn btn-ghost" largura={320}
       itens={vm.outras.map(o => ({ rotulo: o.rotulo, marcado: o.marcado, onClick: () => vm.escolherEmpresa(o.codigo) }))} />
     : vm.empresa;
-  return <TelaDoLcdpr key={vm.empresa} pagina={vm.pagina} titulo={vm.titulo} meses={vm.meses} subtitulo={subtitulo} />;
+  return <TelaDoLcdpr key={vm.empresa} pagina={vm.pagina} meses={vm.meses} subtitulo={subtitulo} />;
 }

@@ -2,8 +2,11 @@
 // fiscais qual a data e banco"). Com a nota de papel na mão: a câmera do celular (Chrome no Android) lê o código de barras,
 // ou a pessoa digita o número (no computador, o leitor USB também serve: ele digita os 44 números). O nads acha a nota já
 // puxada do SIEG e a pessoa marca o banco e o dia; os da nota anterior já vêm. Gravou, volta para a câmera.
+// Em pilha ("isso nao vai dar um trabalho cavalar? ja que sao mais de 1000 notas num ano"): o banco e o dia uma vez só, e
+// cada nota lida grava sozinha. Para e pergunta só quando há o que conferir: a nota já marcada, o pagamento antes da data
+// da nota, ou a primeira de um mês que já foi para a planilha.
 import { formatos, lcdpr } from '@nads/core';
-import { useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { leCodigoPelaCamera, useLeitorDeCodigo } from '../../../../../comum/leitorDeCodigo';
 import { useLcdpr } from '../../../dados/repo';
 import { useRegrasDoLcdpr } from './useRegrasDoLcdpr';
@@ -32,6 +35,15 @@ export function useBiparNotas(video: RefObject<HTMLVideoElement | null>) {
   /** os meses que já tinham ido para a planilha quando esta janela mexeu neles (o aviso continua nas próximas notas) */
   const [baixados, setBaixados] = useState<readonly string[]>([]);
   const ultima = useRef('');
+  /** as chaves gravadas nesta janela: passar de novo na frente da câmera não abre */
+  const gravadas = useRef(new Set<string>());
+  /** a pilha: o pagamento de todas as notas lidas daqui em diante, e quantas já foram */
+  const [pilha, setPilha] = useState<(lcdpr.PagamentoDaNota & { quantas: number }) | null>(null);
+  const [montando, setMontando] = useState(false);
+  /** a nota que a pilha não conseguiu gravar, e por quê */
+  const [falhou, setFalhou] = useState<{ id: number; erro: string } | null>(null);
+  const gravandoSozinha = useRef(0);
+  const [emGravacao, setEmGravacao] = useState<lcdpr.Lancamento | null>(null);
   const temCamera = leCodigoPelaCamera();
   const empresa = s.empresa;
   const mes = (c: string) => (empresa != null && c ? repo.mes(empresa, c) : null);
@@ -55,9 +67,10 @@ export function useBiparNotas(video: RefObject<HTMLVideoElement | null>) {
     const l = lcdpr.lancamentoDaChave(busca.chave, [...doMes, ...(foi ? em([foi]) : [])]) || lcdpr.lancamentoDaChave(busca.chave, em(s.meses));
     achados = l ? [l] : [];
   }
-  const nota = achados.length === 1 && !carregando ? achados[0] : null;
+  // enquanto grava, fica a nota como estava: o banco avisa a mudança antes de a gravação terminar, e ela piscaria "já marcada"
+  const nota = emGravacao || (achados.length === 1 && !carregando ? achados[0] : null);
   const naoAchou = (() => {
-    if (!busca || carregando || achados.length) return '';
+    if (!busca || emGravacao || carregando || achados.length) return '';
     if (erro) return erro;
     if ('id' in busca) return 'Essa nota mudou de lugar. Procure de novo.';
     if ('numero' in busca) return 'Não achei a nota ' + busca.numero + ' nos últimos ' + MESES_DA_BUSCA + ' meses nem nos meses abertos.';
@@ -74,12 +87,12 @@ export function useBiparNotas(video: RefObject<HTMLVideoElement | null>) {
   };
 
   const camera = useLeitorDeCodigo(video, {
-    ligado: temCamera, ativo: !busca, formatos: FORMATOS,
+    ligado: temCamera, ativo: !busca && !montando, formatos: FORMATOS,
     achou(codigos) {
       const chave = codigos.map(lcdpr.chaveDaNota).find(Boolean);
       if (!chave) { setStatus('Li um código, mas não é o da nota. Aponte para o código de barras comprido da DANFE.'); return; }
       // a nota que acabou de ser gravada (ou pulada) ainda está na frente da câmera
-      if (chave === ultima.current) { setStatus('Essa já foi. Pode pôr a próxima.'); return; }
+      if (chave === ultima.current || gravadas.current.has(chave)) { setStatus('Essa já foi. Pode pôr a próxima.'); return; }
       try { navigator.vibrate?.(80); } catch { /* sem vibrar */ }
       procurar(chave);
     },
@@ -91,6 +104,42 @@ export function useBiparNotas(video: RefObject<HTMLVideoElement | null>) {
     id: l.id, fornecedor: l.fornecedor || 'Sem fornecedor', documento: l.documento, valor: formatos.reais(Number(l.valor) || 0), daNota: lcdpr.dataBr(lcdpr.dataDaNota(l)),
     pago: l.emissao ? lcdpr.dataBr(l.data) + ' · ' + nomeDaConta(l.contaCred) : '',
   });
+
+  const baixado = (c: string) => !!mes(c)?.mes.baixadaEm;
+
+  /** grava o pagamento; devolve o problema ('' = gravou) */
+  async function gravar(l: lcdpr.Lancamento, p: lcdpr.PagamentoDaNota): Promise<string> {
+    if (empresa == null) return 'Escolha a empresa.';
+    const estavam = [mesDe(l), p.data.slice(0, 7)].filter(baixado);
+    setEmGravacao(l);
+    try {
+      const novo = await repo.pagar(empresa, l.id, { data: p.data, conta: p.conta });
+      if (busca && 'chave' in busca) gravadas.current.add(busca.chave);
+      if (novo.chave) gravadas.current.add(novo.chave);
+      setBaixados(x => [...new Set([...x, ...estavam])]);
+      // a conta lembrada do fornecedor é só uma ajuda para a próxima nota: se não gravar, o pagamento continua valendo
+      lembrarContasDe([novo], r.atual().config.contaCredoraPadrao).catch(() => undefined);
+      setFeitas(x => [novo, ...x.filter(y => y.id !== l.id && y.id !== novo.id)]);
+      setAnterior({ data: p.data, conta: p.conta });
+      if (!l.emissao) setPilha(x => x && { ...x, quantas: x.quantas + 1 });
+      setStatus('Gravado. Pode pôr a próxima nota.');
+      setBusca(null);
+      return '';
+    } catch (e) { return e instanceof Error ? e.message : String(e); } finally { setEmGravacao(null); }
+  }
+
+  // na pilha, a nota sem nada para conferir grava sozinha
+  const sozinha = !!pilha && !!nota && !nota.emissao && falhou?.id !== nota.id && pilha.data >= nota.data
+    && ![mesDe(nota), pilha.data.slice(0, 7)].some(c => baixado(c) && !baixados.includes(c));
+  const paraConferir = !!pilha && !!nota && !sozinha;
+  useEffect(() => {
+    if (!sozinha || !nota || !pilha || gravandoSozinha.current === nota.id) return;
+    const id = nota.id;
+    gravandoSozinha.current = id;
+    void gravar(nota, pilha).then(erro => { if (erro) setFalhou({ id, erro }); gravandoSozinha.current = 0; });
+  });
+  // a pessoa está olhando para as notas: a que precisa dela vibra diferente
+  useEffect(() => { if (paraConferir) try { navigator.vibrate?.([200, 100, 200]); } catch { /* sem vibrar */ } }, [paraConferir]);
 
   return {
     temCamera, camera,
@@ -107,37 +156,47 @@ export function useBiparNotas(video: RefObject<HTMLVideoElement | null>) {
     /** a nota não estava no nads: pode ler a mesma outra vez */
     lerOutra() { ultima.current = ''; setStatus(''); setBusca(null); },
     feitas: feitas.map(linha),
-    nota: nota && { lancamento: nota, ...linha(nota) },
-    anterior,
-    baixado: (c: string) => baixados.includes(c) || !!mes(c)?.mes.baixadaEm,
+    /** a nota para marcar (a que a pilha grava sozinha não abre) */
+    nota: nota && !sozinha ? { lancamento: nota, ...linha(nota) } : null,
+    gravandoSozinha: sozinha,
+    erroDaPilha: nota && falhou?.id === nota.id ? falhou.erro : '',
+    /** a pilha andando */
+    pilha: pilha && { banco: nomeDaConta(pilha.conta), dia: lcdpr.dataBr(pilha.data), quantas: pilha.quantas },
+    montando,
+    montarPilha: () => setMontando(true),
+    desistirDaPilha: () => setMontando(false),
+    comecarPilha(p: lcdpr.PagamentoDaNota) { setPilha({ ...p, quantas: 0 }); setMontando(false); setStatus(''); },
+    acabarPilha() { setPilha(null); setStatus(''); },
+    anterior: pilha || anterior,
+    baixado: (c: string) => baixados.includes(c) || baixado(c),
     contas: contas.map(c => ({ codigo: c.codigo, nome: c.nome, marca: lcdpr.marcaDaConta(c.nome) })),
     padrao: r.config.config.contaCredoraPadrao,
-    /** grava o pagamento; devolve o problema ('' = gravou) */
-    async gravar(l: lcdpr.Lancamento, p: lcdpr.PagamentoDaNota): Promise<string> {
-      if (empresa == null) return 'Escolha a empresa.';
-      const estavam = [mesDe(l), p.data.slice(0, 7)].filter(c => !!mes(c)?.mes.baixadaEm);
-      try {
-        const novo = await repo.pagar(empresa, l.id, p);
-        setBaixados(x => [...new Set([...x, ...estavam])]);
-        // a conta lembrada do fornecedor é só uma ajuda para a próxima nota: se não gravar, o pagamento continua valendo
-        lembrarContasDe([novo], r.atual().config.contaCredoraPadrao).catch(() => undefined);
-        setFeitas(x => [novo, ...x.filter(y => y.id !== l.id && y.id !== novo.id)]);
-        setAnterior(p);
-        setStatus('Gravado. Pode pôr a próxima nota.');
-        setBusca(null);
-        return '';
-      } catch (e) { return e instanceof Error ? e.message : String(e); }
-    },
+    gravar,
   };
 }
 export type VmDeBipar = ReturnType<typeof useBiparNotas>;
+
+/** O banco e o dia da pilha. */
+export function usePilha(vm: VmDeBipar) {
+  const [conta, setConta] = useState('');
+  const [texto, setTexto] = useState('');
+  const data = lcdpr.dataDoPagamento(texto, '', hojeIso());
+  const completo = lcdpr.soDigitos(texto).length >= 4;
+  return {
+    conta, setConta, texto, setTexto,
+    pronto: !!data && !!conta,
+    dica: data ? lcdpr.dataBr(data) : completo ? 'Essa data não existe ou ainda não chegou.' : 'Só o dia e o mês: 0512 é 05/12.',
+    atencao: !data && completo,
+    comecar() { if (data && conta) vm.comecarPilha({ data, conta }); },
+  };
+}
 
 /** A nota achada: o banco e o dia (os da nota anterior já vêm; na já marcada, os dela). */
 export function useNotaParaPagar(vm: VmDeBipar, l: lcdpr.Lancamento) {
   const [conta, setConta] = useState(() => (l.emissao ? l.contaCred : vm.anterior?.conta || (l.contaCred !== vm.padrao ? l.contaCred : '')));
   const [texto, setTexto] = useState(() => lcdpr.dataBr(l.emissao ? l.data : vm.anterior?.data || ''));
   const [gravando, setGravando] = useState(false);
-  const [erro, setErro] = useState('');
+  const [erro, setErro] = useState(vm.erroDaPilha);
   const emissao = lcdpr.dataDaNota(l);
   const data = lcdpr.dataDoPagamento(texto, emissao, hojeIso());
   const completo = lcdpr.soDigitos(texto).length >= 4;
