@@ -107,4 +107,6 @@ Gravada pelo Vitor em 07/12/2026 ("CONSULTAR DISTRIBUICAO DE LUCROS"). Pedido: `
 
 - **Caminho:** a guia **DCTFWeb REINF/MIT** no meio da tela (é ela que faz aparecer a aba REINF) › **REINF** › **Movimento de pagamentos/créditos** › "Ver depois" nas novidades › empresa, Enter, mês (MMAAAA), Enter › **Relatório** › Imprimir › Imprimir para arquivo (**XLS**: "o arquivo exportado é melhor em xls", Vitor) › OK.
 - **Volta:** uma planilha por mês em `partes/relAAAAMM` e a foto da tela em `partes/fotoAAAAMM`.
-- **Estado:** ainda não rodou no PC.
+- **O "Ver depois" vem antes de a tela abrir;** sem ele, a tela não abre.
+- **Mês sem movimento:** o Relatório fica desligado e a tela diz "Não existem dados para visualizar"; o robô pula e avisa no resultado.
+- **Estado:** rodou na 287 em 07/12/2026, 10 meses em menos de 2 min. Tipo usado: "XLS Relatório Arquivo". O nome do beneficiário quebra em mais de uma linha na planilha.

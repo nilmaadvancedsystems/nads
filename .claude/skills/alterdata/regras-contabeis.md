@@ -112,7 +112,8 @@ Lida em 07/12/2026 no razão da Lucros a distribuir da 287 (22001), de 01 a 09/2
 1. **Distribuição:** D Lucros/Prejuízos Acumulados (26501) / C Lucros a distribuir (22001), histórico 92032, "Pelo valor de Lucros á distribuir <SÓCIO>".
 2. **Pagamento:** D Lucros a distribuir (22001) / C Caixa (10101), histórico 92033, "Pagamento de lucros distribuidos <SÓCIO>".
 
-- **De onde sai o valor (Vitor, 07/12/2026):** do **Fiscal › REINF › Movimento de pagamentos/créditos**, o relatório do mês (rotina `lucrosReinf`). Não tire a provisão do extrato: nem sempre os lucros aparecem lá. No relatório também vêm outros pagamentos (na 287, 01/2026, só o Aluguel, natureza 13002): vale só o que for lucro.
+- **De onde sai o valor (Vitor, 07/12/2026):** do **Fiscal › REINF › Movimento de pagamentos/créditos**, o relatório do mês (rotina `lucrosReinf`). Não tire a provisão do extrato: nem sempre os lucros aparecem lá. Vale só a natureza **12001, Lucros e dividendos**; a 13002 é aluguel.
+- **Na 287 o REINF vem por trimestre:** os lucros de 04 a 06/2026 estão na referência **07/2026** e os de 07 a 09 na **10/2026**. A data do lançamento é a do **Fato gerador**, não a da referência. Conferido em 07/12/2026: 75.200,00 + 168.000,00 = 243.200,00, igual à 22001, data por data.
 - **Banco:** a transferência "LUCROS" do extrato fica em D Caixa / C Banco; não se mexe nela. O Caixa é que paga o sócio.
 - **Data:** em geral as duas no mesmo dia. Em 09/2026 a distribuição foi em 01 e 02/09 e o pagamento, somado, em 30/09.
 - **Conferência:** a Lucros a distribuir tem de zerar.
