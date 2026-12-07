@@ -148,6 +148,13 @@ function classeDoErro(erros) {
   return l.every(e => RE_JANELA.test(e)) ? 'janela' : '';
 }
 
+/** O erro que vale uma segunda tentativa: a tela não fez o que o robô pediu. O que é resposta (sem movimento), decisão de alguém (cancelado),
+ * ambiente (sem tela, acesso remoto), login, banco fora ou lançamento da pessoa aberto não se resolve tentando de novo. */
+function podeTentarDeNovo(r) {
+  return !r.ok && !r.cancelado && !r.prazo && !r.semMovimento && !r.login && !['remoto', 'semTela'].includes(classeDoErro([r.erro]))
+    && !/não mexi|login|Falha na conexão|falta o roteiro|não está aberto|fechado/i.test(String(r.erro || ''));
+}
+
 /** A frase para quem pediu (o detalhe técnico vai junto, no fim). */
 function mensagemClara(classe, erros, extra) {
   const detalhe = [...new Set((erros || []).map(e => String(e).trim()).filter(Boolean))].join(' · ');
@@ -679,6 +686,16 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       log('Alterdata: só consultar', codigo, conta, inicio, fim, r.ok ? 'ok' : 'erro: ' + r.erro, id);
       return;
     }
+    // deu errado (07/12/2026, Vitor: "ao bugar, tenta outros caminhos"): fecha o que ficou aberto, abre a tela do zero e tenta mais uma
+    // vez, o razão já começando por outro jeito de preencher. Aqui só há consulta (o que grava volta no soConsultar, acima)
+    if (podeTentarDeNovo(r)) {
+      passo('não deu: limpo a tela e tento por outro caminho');
+      log('Alterdata: segunda tentativa', rel, codigo, conta, id, String(r.erro).slice(0, 160));
+      const antes = Array.isArray(r.diag) ? r.diag.slice(0, 12) : [];
+      if (limparTela) { try { await limparTela(); } catch (_) { /* segue */ } }
+      r = await comPrazo(balancete ? 'balancetePeriodo' : dinamico ? 'dinamicoPeriodo' : razaoConta ? 'razaoConta' : 'fiscal', { relatorio: rel, codigo, conta, inicio, fim, destino, pesquisa, caminho: 2 }, passo, clique, id);
+      r.diag = ['1ª tentativa:', ...antes, '2ª tentativa:', ...(Array.isArray(r.diag) ? r.diag : [])].slice(0, 40);
+    }
     if (razaoConta && fim !== fimDoPedido && !r.ok && !r.cancelado && r.semMovimento) {
       log('Alterdata: o mês seguinte não tem movimento; o razão de novo até', fimDoPedido, id);
       if (limparTela) { try { await limparTela(); } catch (_) { /* segue */ } }
@@ -712,7 +729,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const classe = arquivo ? '' : classeDoErro([r.erro]);
     // deu errado: o Alterdata volta ao ponto de antes (17/11/2026: a consulta e o aviso que ficavam abertos travavam o próximo);
     // com alguém usando a tela, nada é fechado debaixo da pessoa
-    if (!arquivo && !r.semMovimento && limparTela && classe !== 'remoto') { try { await limparTela(); } catch (err) { log('Alterdata: não limpei a tela depois do erro', err.message); } }
+    if (!arquivo && !r.semMovimento && limparTela && classe !== 'remoto' && !/não mexi/.test(String(r.erro || ''))) { try { await limparTela(); } catch (err) { log('Alterdata: não limpei a tela depois do erro', err.message); } }
     if ((classe === 'remoto' || classe === 'semTela') && aposFalhaDeAmbiente(classe, Number(p.esperas || 0)) === 'esperar') {
       try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ }
       await banco.atualizar(id, { status: p.status === 'pendentePc' ? 'pendentePc' : 'pendente', onde: '', esperas: Number(p.esperas || 0) + 1, ...camposEspera(), erro: '', fimEm: '' });
