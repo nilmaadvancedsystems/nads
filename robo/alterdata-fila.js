@@ -673,11 +673,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       if (r.ok) await banco.atualizar(id, { status: 'pronto', erro: '', resultado: (lancamento && lancamento.acao === 'excluirVarios' ? 'excluídos ' + (r.excluidos ?? '?') + ' de ' + lancamento.itens.length + (Array.isArray(r.falhas) && r.falhas.length ? ' (não foram: ' + r.falhas.slice(0, 5).join(' | ').slice(0, 400) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'excluir' ? 'excluído o lançamento de ' + lancamento.data + ' de ' + lancamento.valor + ' (D ' + lancamento.debito + ' / C ' + lancamento.credito + '), consulta de ' : lancamento && lancamento.acao === 'editarDebito' ? 'lançamento de ' + lancamento.valor + ': débito ' + lancamento.debitoAntes + ' → ' + lancamento.debito + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 60) + ')' : '') + ', o banco ficou; consulta de ' : lancamento && lancamento.acao === 'conciliar' ? 'conciliado (F7) ' + (pesquisa ? '"' + pesquisa + '" ' : '') + 'em ' : lancamento && lancamento.acao === 'editarValor' ? 'pagamento de ' + lancamento.valor + ' → ' + lancamento.valorNovo + ' (C ' + lancamento.credito + (r.nomeConta ? ' ' + String(r.nomeConta).slice(0, 60) : '') + '), consulta de ' : lancamento && lancamento.acao === 'inserir' ? 'lançamento novo ' + lancamento.data + ' de ' + lancamento.valor + ': D ' + lancamento.debito + ' / C ' + lancamento.credito + (r.lote ? ' (' + String(r.lote).slice(0, 80) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'editar' ? 'lançamento de ' + lancamento.valor + ': crédito ' + lancamento.creditoAntes + ' → ' + lancamento.credito + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 80) + ')' : '') + ' em ' : contrapartida ? 'contrapartida trocada para ' + contrapartida + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 80) + ')' : '') + ' em ' : 'consultado ' + (pesquisa ? '"' + pesquisa + '" ' : '')) + inicio + ' a ' + fim + '; a tela ficou aberta', andamento: andamentoFim('pronto'), fimEm: agora() });
       else {
         // a foto da tela quando parou (03/12/2026: a "Informação" do Contábil não se lê pelo texto; a foto fica no PC e vem junto)
-        let arquivos = {};
-        const m = String(r.erro || '').match(/foto ([A-Za-z]:\\[^)]+?\.png)/);
-        if (m && fs.existsSync(m[1])) {
-          try { const buf = fs.readFileSync(m[1]); const g = await banco.gravarArquivo(id, 'foto', buf, path.basename(m[1]), 'olhar'); arquivos = { foto: { status: 'pronto', nome: path.basename(m[1]), tamanho: buf.length, partes: g.partes, erro: '' } }; } catch (_) { /* segue */ }
-        }
+        const arquivos = await fotoDoErro(id, r.erro);
         await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'não deu').slice(0, 500), diag: Array.isArray(r.diag) ? r.diag.slice(0, 40) : [], arquivos, andamento: andamentoFim('erro'), fimEm: agora() });
       }
       log('Alterdata: só consultar', codigo, conta, inicio, fim, r.ok ? 'ok' : 'erro: ' + r.erro, id);
@@ -727,7 +723,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (!arquivo) {
       if (r.login) fiscalSemLogin = String(r.erro || 'recusado').slice(0, 200);
       const msg = (classe === 'remoto' ? mensagemClara(classe, [r.erro]) : String(r.erro || 'a planilha não apareceu')).slice(0, 500);
-      await banco.atualizar(id, { status: 'erro', erro: msg, semMovimento: !!r.semMovimento, diag: Array.isArray(r.diag) ? r.diag : [], arquivos: { fiscal: { status: 'erro', nome: '', tamanho: 0, partes: 0, erro: msg.slice(0, 300) } }, andamento: andamentoFim('erro'), fimEm: agora() });
+      await banco.atualizar(id, { status: 'erro', erro: msg, semMovimento: !!r.semMovimento, diag: Array.isArray(r.diag) ? r.diag : [], arquivos: { fiscal: { status: 'erro', nome: '', tamanho: 0, partes: 0, erro: msg.slice(0, 300) }, ...(razaoConta ? await fotoDoErro(id, r.erro) : {}) }, andamento: andamentoFim('erro'), fimEm: agora() });
       if (painel) painel.erro('alterdata', (doContabil ? 'Contábil ' : 'Fiscal ') + rotuloRel + ' ' + codigo + ' ' + lote, msg, { pedido: id });
       log('Alterdata: fim do Fiscal', id, 'erro:', msg);
       return;
@@ -893,6 +889,17 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     log('SCI: fim da importação', id, lote);
   }
 
+  /** A foto da tela que o roteiro tirou ao parar (o caminho vem no fim do erro): sobe junto com o pedido, em arquivos.foto. */
+  async function fotoDoErro(id, erro) {
+    const m = String(erro || '').match(/foto ([A-Za-z]:\\[^)]+?\.png)/);
+    if (!m || !fs.existsSync(m[1])) return {};
+    try {
+      const buf = fs.readFileSync(m[1]);
+      const g = await banco.gravarArquivo(id, 'foto', buf, path.basename(m[1]), 'olhar');
+      return { foto: { status: 'pronto', nome: path.basename(m[1]), tamanho: buf.length, partes: g.partes, erro: '' } };
+    } catch (_) { return {}; }
+  }
+
   /**
    * Olhar a tela (02/12/2026, Vitor ensinando a rotina contábil: "ja ta na tela aberta, pode olhar"): o roteiro só tira a foto
    * da tela e a árvore das janelas do Alterdata (alterdata_olhar.py), sem clicar. Os dois arquivos sobem em pedaços
@@ -906,7 +913,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const pasta = pastaVazia(pastaDoPedido(id));
     // programa 'teste' (07/12/2026, Vitor: "roda o robo por 10s sem fazer nada e para, so pra eu ver"): só conta 10 s, para ver a barra
     const teste = p.programa === 'teste';
-    const r = await comPrazo('olhar', { pasta, teste }, () => {}, () => {}, id);
+    const r = await comPrazo('olhar', { pasta, modo: teste || p.programa === 'ultimoErro' ? p.programa : '' }, () => {}, () => {}, id);
     if (r.cancelado || (teste && r.ok)) {
       if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
       const st = r.cancelado ? 'cancelado' : 'pronto';

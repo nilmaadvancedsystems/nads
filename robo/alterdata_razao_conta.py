@@ -585,6 +585,38 @@ def para_frente(h):
     proc.trazer_para_frente(h)
 
 
+def esperar_valor(h, e, serve, segundos, oque):
+    """Espera a caixa ficar com o valor pedido, em vez de ler uma vez só (07/12/2026, Vitor: "robô tá embolando todo em conferir
+    conta de novo": com o servidor lento, a caixa lida 1 s depois vinha vazia, e o robô apagava e digitava por cima do que o Contábil
+    ainda procurava). Devolve (serviu, o que está na caixa)."""
+    limite, v = time.time() + segundos, ''
+    while True:
+        if not contabil_ocupado(1):
+            mensagem_na_frente(oque)
+            v = valor_da_caixa(e, itens(h))
+            if serve(v):
+                return True, v
+        if time.time() > limite:
+            return False, v
+        time.sleep(.3)
+
+
+def esperar_empresa_carregar(h, mascaras, segundos=8):
+    """Escolhida a empresa, o Contábil ainda procura o último mês dela e troca o período sozinho (na 237 vem 02/2202; na 175, 08/5018).
+    Só se digita o resto com ele livre e o período parado em três leituras seguidas."""
+    limite, antes, iguais = time.time() + segundos, None, 0
+    while time.time() < limite and iguais < 2:
+        if contabil_ocupado(1):
+            antes, iguais = None, 0
+        else:
+            its = itens(h)
+            agora = [valor_da_caixa(m, its) for m in mascaras[:2]]
+            iguais = iguais + 1 if agora == antes else 0
+            antes = agora
+        time.sleep(.3)
+    diag('a empresa carregou com o período ' + ' a '.join(antes or ['(sem leitura)']))
+
+
 def preencher(h):
     para_frente(h)
     # a tela é lida UMA vez, aqui, com a grade vazia (18/11/2026, Vitor: "ta com um delay antes de clicar em exportar": cada leitura
@@ -610,13 +642,13 @@ def preencher(h):
         for vez in range(3):
             para_frente(h)
             limpar_e_digitar(emp, str(int(CODIGO)), 'campo Empresa: ' + str(int(CODIGO)), '{ENTER}')
-            time.sleep(1.5)
-            mensagem_na_frente('ao escolher a empresa ' + CODIGO)
-            v = so_digitos(valor_da_caixa(emp, itens(h)))
-            if v and int(v) == int(CODIGO):
+            time.sleep(.5)
+            certo, v = esperar_valor(h, emp, lambda t: so_digitos(t) and int(so_digitos(t)) == int(CODIGO), 8, 'ao escolher a empresa ' + CODIGO)
+            if certo:
                 break
             diag('a empresa não ficou ' + CODIGO + ' (ficou "' + v + '"): de novo')
             tirar_outros_da_frente(principal_do_contabil() or h)
+        esperar_empresa_carregar(h, mascaras)
     # a conta: a caixa estreita da mesma linha, depois da empresa (as largas são os nomes que o Alterdata mostra)
     textos = sorted([e for e in its if classe(e) == 'TcxTextEdit'], key=lambda e: (caixa(e)[1] // 20, caixa(e)[0]))
     linha = [e for e in textos if abs(caixa(e)[1] - caixa(emp)[1]) < 15 and caixa(e)[0] > caixa(emp)[0] + 5]
@@ -631,13 +663,15 @@ def preencher(h):
         for vez in range(3):
             para_frente(h)
             limpar_e_digitar(conta[0], CONTA, 'campo Conta: ' + CONTA)
-            time.sleep(1)
-            mensagem_na_frente('ao escolher a conta ' + CONTA)
-            v = so_digitos(valor_da_caixa(conta[0], itens(h)))
-            if v == so_digitos(CONTA):
+            time.sleep(.4)
+            certo, v = esperar_valor(h, conta[0], lambda t: so_digitos(t) == so_digitos(CONTA), 6, 'ao escolher a conta ' + CONTA)
+            if certo:
                 break
-            diag('a conta não ficou ' + CONTA + ' (ficou "' + v + '"): de novo')
+            diag('a conta não ficou ' + CONTA + ' (ficou "' + v + '"); a janela da frente: ' + descrever(win32gui.GetForegroundWindow()) + ': de novo')
             tirar_outros_da_frente(principal_do_contabil() or h)
+        else:
+            # a conta não entrou: para aqui, com a foto, em vez de seguir para o período e embolar mais
+            falhar('a conta ' + CONTA + ' não entrou na caixa da Conta (ficou "' + (v or 'vazia') + '")')
     mascaras = sorted([e for e in its if classe(e) == 'TcxMaskEdit'], key=lambda e: (caixa(e)[1] // 20, caixa(e)[0]))
     if len(mascaras) < 2:
         falhar('não achei as duas datas do período')

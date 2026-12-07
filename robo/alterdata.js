@@ -129,7 +129,7 @@ let registrarDiag = () => {};
 function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}) {
   const roteiro = ROTEIROS[relatorio] || ROTEIROS_OPCIONAIS[relatorio];
   if (ROTEIROS_OPCIONAIS[relatorio] && !fs.existsSync(roteiro)) return Promise.resolve({ ok: false, erro: 'falta o roteiro ' + path.basename(roteiro) + ' neste PC (o robô ainda não aprendeu esse caminho)' });
-  const args = relatorio === 'olhar' ? [a.pasta, ...(a.teste ? ['teste'] : [])]
+  const args = relatorio === 'olhar' ? [a.pasta, ...(a.modo ? [a.modo] : [])]
     : relatorio === 'abrirPrograma' ? [a.programa]
     : relatorio === 'rescisaoDp' ? [String(a.codigo), a.inicio, a.fim, a.destino]
     : relatorio === 'substituirContas' ? [String(a.codigo), a.de, a.para, a.inicio, a.fim, ...(a.nomeTem ? ['--nome-tem=' + a.nomeTem] : []), ...(a.simular ? ['--simular'] : [])]
