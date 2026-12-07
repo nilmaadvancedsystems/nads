@@ -217,23 +217,14 @@ describe('preencher a planilha da DEFIS', () => {
     expect(dre.getCell('V3').value).toBeNull();
     expect(dre.getCell('C2').value).toBe(0); // o 456 era da outra empresa; agora vale o contábil
     expect(dre.getCell('C9').formula).toBe('C2+C3');
-    expect(dre.getCell('C9').result).toBeUndefined(); // o resultado guardado era da outra empresa
+    expect(dre.getCell('C9').result).toBe(0); // o 987654 guardado era da outra empresa: recalculado
     expect(dre.getCell('C17').value).toBe(1000);
     expect(dre.getCell('E4').value).toBeNull(); // fevereiro sem balancete
     expect((dre.getCell('D3').value as Date).getUTCFullYear()).toBe(2026);
     expect(wb.getWorksheet('DEFIS')!.getCell('G6').value).toBe('EMPRESA EXEMPLO');
     expect(wb.getWorksheet('Distribuição de Lucro')!.getCell('B36').value).toBe('Sócio 1');
     expect(wb.getWorksheet('Distribuição de Lucro')!.getCell('D36').value).toBe(0);
-    expect(wb.getWorksheet('Conferir')!.getColumn(2).values).toContain('Brindes e Mimos');
-  });
-
-  it('na aba Conferir, os fornecedores vão numa linha só, sem o nome de cada um', async () => {
-    const saida = await preencherPlanilhaDaDefis(await modelo(), apurarDefis(2026, [janeiro]), { empresa: 'EMPRESA EXEMPLO' });
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(saida.buffer);
-    const contas = wb.getWorksheet('Conferir')!.getColumn(2).values;
-    expect(contas).toContain('Pago a fornecedores');
-    expect(contas).not.toContain('Comercial Agua Boa Ltda');
+    expect(wb.getWorksheet('Conferir')).toBeUndefined();
   });
 
   it('sendo o modelo da mesma empresa, os sócios ficam', async () => {

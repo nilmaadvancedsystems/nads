@@ -3,4 +3,3 @@ export * from './apurar';
 export * from './fiscal';
 export * from './planilha';
 export * from './modelo';
-export * from './quadro';

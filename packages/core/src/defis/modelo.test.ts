@@ -1,11 +1,11 @@
 // Tudo inventado. O Excel montado pelo nads: o formato, as fórmulas e se a tela mostra o mesmo que o arquivo.
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
-import { apurarDefis, COLUNAS_DA_DRE, type MesDoAlterdata } from './apurar';
+import { calcularFormulas } from './calcular';
+import { apurarDefis, type MesDoAlterdata } from './apurar';
 import { apurarFiscal } from './fiscal';
 import { modeloDaDefis } from './modelo';
 import { preencherPlanilhaDaDefis } from './planilha';
-import { quadroDaDefis } from './quadro';
 
 const banco = { reduzida: 2, classificador: '1.1.1.02.001', descricao: 'Banco Exemplo' };
 const salarios = { reduzida: 11, classificador: '2.1.2.01.001', descricao: 'Salários a Pagar' };
@@ -28,7 +28,7 @@ describe('o Excel da DEFIS montado pelo nads', () => {
     const saida = await preencherPlanilhaDaDefis(await modeloDaDefis(2026), apurarDefis(2026, [janeiro]), { empresa: 'EMPRESA EXEMPLO', cnpj: '11.222.333/0001-81', fiscal });
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(saida.buffer);
-    expect(wb.worksheets.map(w => w.name)).toEqual(['DRE', 'Distribuição de Lucro', 'DEFIS', 'Conferir']);
+    expect(wb.worksheets.map(w => w.name)).toEqual(['DRE', 'Distribuição de Lucro', 'DEFIS']);
     const dre = wb.getWorksheet('DRE')!;
     expect(dre.getCell('E3').value).toBe(1000);
     expect(dre.getCell('C19').value).toBe(5000);
@@ -41,15 +41,29 @@ describe('o Excel da DEFIS montado pelo nads', () => {
     expect(wb.getWorksheet('DEFIS')!.getCell('G6').value).toBe('EMPRESA EXEMPLO');
   });
 
-  it('a tela mostra os mesmos números das colunas do Excel', async () => {
-    const a = apurarDefis(2026, [janeiro]);
-    const q = quadroDaDefis(a, fiscal);
+  it('o arquivo sai com as fórmulas calculadas, como o Excel calcularia', async () => {
+    const saida = await preencherPlanilhaDaDefis(await modeloDaDefis(2026), apurarDefis(2026, [janeiro]), { empresa: 'X', fiscal });
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load((await preencherPlanilhaDaDefis(await modeloDaDefis(2026), a, { empresa: 'X', fiscal })).buffer);
-    const dre = wb.getWorksheet('DRE')!;
-    for (const col of COLUNAS_DA_DRE) expect(Number(dre.getCell(col.letra + '3').value ?? 0), col.id).toBe(q.linhas.find(l => l.id === col.id)!.meses[0]);
-    expect(q).toMatchObject({ bancoInicial: 5000, totalGeral: 1900, cmv: 900, lucroBruto: 9100, lucroDistribuido8: 800 });
+    await wb.xlsx.load(saida.buffer);
+    const resultado = (aba: string, c: string) => wb.getWorksheet(aba)!.getCell(c).result;
+    expect(resultado('DRE', 'AL3')).toBe(1900);
+    expect(resultado('DRE', 'C15')).toBe(10000);
+    expect(resultado('Distribuição de Lucro', 'L29')).toBe(800);
+    expect(resultado('DEFIS', 'F23')).toBe(900); // CMV
+    expect(resultado('DEFIS', 'C23')).toBe(9100); // lucro bruto
+    expect(resultado('DEFIS', 'F47')).toBe(1900); // total geral
     // 10000 de venda + 5000 do banco − 1900 pago − 800 distribuído
-    expect(q.caixa).toBe(12300);
+    expect(resultado('DEFIS', 'L51')).toBe(12300);
+  });
+
+  it('fórmula que não sei calcular fica sem resultado, e não com o velho', () => {
+    const wb = new ExcelJS.Workbook();
+    const aba = wb.addWorksheet('A');
+    aba.getCell('A1').value = 4;
+    aba.getCell('A2').value = { formula: 'VLOOKUP(A1,B:C,2)', result: 99 };
+    aba.getCell('A3').value = { formula: 'IF(A1=0,0,(A1+6)/2)', result: 99 };
+    calcularFormulas(wb);
+    expect(aba.getCell('A2').result).toBeUndefined();
+    expect(aba.getCell('A3').result).toBe(5);
   });
 });

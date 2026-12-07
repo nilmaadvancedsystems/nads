@@ -33,7 +33,8 @@ function estiloDe(c: e.CelulaDaPlanilha): CSSProperties {
   };
 }
 
-const Folha = memo(function Folha({ aba }: { aba: e.AbaDaPlanilha }) {
+/** a aba desenhada com a cara do Excel (também a da DEFIS) */
+export const Folha = memo(function Folha({ aba }: { aba: e.AbaDaPlanilha }) {
   const largura = LARGURA_DO_NUMERO + aba.colunas.reduce((t, c) => t + c.largura, 0);
   return (
     <table className="planilha-tabela" style={{ width: largura }}>

@@ -2,13 +2,12 @@
 // apuração do razão, sem mexer nas fórmulas nem no desenho. TODA célula digitada é limpa antes de preencher, inclusive os
 // nomes e percentuais dos sócios: o modelo pode vir preenchido de outra empresa, e nada dela pode passar para esta. O que
 // não sai do razão (PGDAS-D, sócios) fica em branco. Sem as notas do Fiscal, o quadro de entradas e saídas e as
-// duplicatas saem do contábil; as duplicatas estimadas ficam em LARANJA. A aba "Conferir" mostra de onde cada número saiu.
+// duplicatas saem do contábil; as duplicatas estimadas ficam em LARANJA.
 import type { Cell, Worksheet } from 'exceljs';
-import { COLUNAS_DA_DRE, type ApuracaoDaDefis, type DestinoDaConta } from './apurar';
+import { calcularFormulas } from './calcular';
+import { COLUNAS_DA_DRE, type ApuracaoDaDefis } from './apurar';
 import { COLUNAS_DE_DUPLICATA, LINHAS_DAS_ENTRADAS, LINHAS_DAS_SAIDAS, type ApuracaoDoFiscal, type Entrada, type Saida } from './fiscal';
 
-const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-const REAIS = '"R$" #,##0.00';
 const normal = (s: string) => s.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/\s+/g, ' ').trim();
 
 const temFormula = (c: Cell) => !!(c.formula || (c.value && typeof c.value === 'object' && ('formula' in c.value || 'sharedFormula' in c.value)));
@@ -20,14 +19,11 @@ function por(aba: Worksheet | undefined, endereco: string, valor: string | numbe
 }
 const linhas = (de: number, ate: number) => Array.from({ length: ate - de + 1 }, (_, i) => de + i);
 
-/** o nome da coluna, para a aba Conferir */
-const nomeDoDestino = (d: DestinoDaConta | null) => COLUNAS_DA_DRE.find(c => c.id === d)?.rotulo ?? '—';
-
 /**
  * `fiscal`: a apuração das notas, quando houver; sem ela vale o que o contábil sabe. `manterSocios`: o modelo é desta
  * mesma empresa, então os nomes, os percentuais e o CNPJ dele ficam; sem dizer, vale o nome escrito na aba DEFIS.
  */
-export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array, apuracao: ApuracaoDaDefis, dados: { empresa: string; cnpj?: string; fiscal?: ApuracaoDoFiscal; manterSocios?: boolean; observacoes?: readonly string[]; dezembroAnterior?: { comercio: number; servico: number } }): Promise<Uint8Array<ArrayBuffer>> {
+export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array, apuracao: ApuracaoDaDefis, dados: { empresa: string; cnpj?: string; fiscal?: ApuracaoDoFiscal; manterSocios?: boolean; dezembroAnterior?: { comercio: number; servico: number } }): Promise<Uint8Array<ArrayBuffer>> {
   const modulo = await import('exceljs');
   const ExcelJS = modulo.default ?? modulo;
   const wb = new ExcelJS.Workbook();
@@ -109,63 +105,12 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
     por(lucro, 'R' + (17 + i), faturamento.servico[i]);
   }
 
-  // 4. a conferência
+  // sem aba de conferência (07/12/2026: "nao quero que esse conferir exista"); a de um arquivo antigo sai
   const velha = wb.getWorksheet('Conferir');
   if (velha) wb.removeWorksheet(velha.id);
-  const conf = wb.addWorksheet('Conferir');
-  conf.columns = [{ width: 12 }, { width: 46 }, { width: 34 }, ...MESES.map(() => ({ width: 13 })), { width: 15 }];
-  const titulo = (t: string) => { conf.addRow([t]).font = { bold: true, size: 12 }; };
-  const cabeca = () => { conf.addRow(['Código', 'Conta', 'Coluna', ...MESES, 'Total']).eachCell(c => { c.font = { bold: true }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDDD9C4' } }; }); };
-  const linha = (rotulo: [string | number, string, string], meses: number[]) => {
-    const r = conf.addRow([...rotulo, ...meses.map(v => v || null), meses.reduce((s, v) => s + Math.round(v * 100), 0) / 100]);
-    for (let c = 4; c <= 16; c++) r.getCell(c).numFmt = REAIS;
-  };
-  const soma = (contas: readonly { meses: number[] }[]) => MESES.map((_, i) => contas.reduce((s, c) => s + Math.round(c.meses[i] * 100), 0) / 100);
-  if (!fiscal) {
-    conf.addRow(['Sem as notas do Fiscal: as compras e vendas vieram do contábil, e as duplicatas em laranja são estimativa (mês do lançamento, não do vencimento).']);
-    conf.addRow([]);
-  }
-  const semColuna = apuracao.contas.filter(c => !c.destino && c.total);
-  if (semColuna.length) {
-    titulo('1. Para decidir: pagamentos que não entraram em coluna nenhuma');
-    cabeca();
-    for (const c of semColuna) linha([c.reduzida, c.descricao, '—'], c.meses);
-    conf.addRow([]);
-  }
-  titulo('2. De onde veio cada coluna');
-  cabeca();
-  const ordem = (d: DestinoDaConta | null) => COLUNAS_DA_DRE.findIndex(x => x.id === d);
-  for (const c of apuracao.contas.filter(c => ordem(c.destino) >= 0 && c.total).sort((a, b) => ordem(a.destino) - ordem(b.destino))) {
-    linha([c.reduzida, c.descricao, nomeDoDestino(c.destino) + (c.base === 'lancado' ? ' (pela despesa)' : '')], c.meses);
-  }
-  conf.addRow([]);
-  titulo('3. Pagamentos que não somam em coluna (só para conferir)');
-  cabeca();
-  // os fornecedores numa linha só: as compras já estão nas duplicatas
-  linha(['', 'Pago a fornecedores', fiscal?.temColunas ? 'Já está nas duplicatas (Fiscal)' : 'Ver as duplicatas'], apuracao.fornecedores);
-  linha(['', 'Adiantamentos e contas já contadas pela despesa', 'Contam em outra linha'], soma(apuracao.contas.filter(c => c.destino === 'fora')));
-  linha(['', 'Parcelas de empréstimo', 'A planilha não tem coluna'], apuracao.emprestimosPagos);
-  linha(['', 'Partida múltipla não repartida', 'Conferir no razão'], apuracao.naoRepartido);
-  const noBalancete = apuracao.saldoNoBalancete;
-  if (noBalancete) {
-    conf.addRow([]);
-    titulo('4. Saldo no balancete de ' + noBalancete.competencia.slice(5) + '/' + noBalancete.competencia.slice(0, 4) + ' (para comparar com o CAIXA da aba DEFIS)');
-    for (const [rotulo, v] of [['Caixa', noBalancete.caixa], ['Bancos e aplicações', noBalancete.banco], ['Total', Math.round((noBalancete.caixa + noBalancete.banco) * 100) / 100]] as const) {
-      conf.addRow(['', rotulo, v]).getCell(3).numFmt = REAIS;
-    }
-  }
-  const reais = (v: number) => 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const avisos = [
-    ...apuracao.avisos,
-    ...(apuracao.mesesSemDados.length ? ['Meses sem balancete: ' + apuracao.mesesSemDados.join(', ')] : []),
-    ...(fiscal?.comprasSemDuplicata ? ['Compras sem duplicata no Fiscal (entraram como à vista, no mês da nota): ' + reais(fiscal.comprasSemDuplicata)] : []),
-    ...(fiscal?.foraDoQuadro.length ? ['CFOP fora do quadro: ' + fiscal.foraDoQuadro.map(f => f.cfop + ' (' + reais(f.valor) + ')').join(', ')] : []),
-    ...(dados.observacoes ?? []),
-  ];
-  if (avisos.length) { conf.addRow([]); titulo('Avisos'); avisos.forEach(a => conf.addRow(['', a])); }
 
-  // 5. a fórmula guarda o último resultado: apagar todos (são os números do modelo) e pedir o recálculo ao abrir
-  wb.eachSheet(aba => aba.eachRow(r => r.eachCell(c => { if (temFormula(c)) delete (c.model as { result?: unknown }).result; })));
+  // 4. a fórmula guarda o último resultado (do modelo): recalcular todos, e pedir o recálculo ao abrir
+  calcularFormulas(wb);
   wb.calcProperties.fullCalcOnLoad = true;
 
   return new Uint8Array(await wb.xlsx.writeBuffer() as ArrayBuffer);

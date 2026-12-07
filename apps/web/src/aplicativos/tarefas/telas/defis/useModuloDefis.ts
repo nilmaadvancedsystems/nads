@@ -1,55 +1,64 @@
 // ViewModel do módulo DEFIS (07/12/2026: "coloca como modulo"; "a pessoa vai pesquisar a empresa e vai ter la a planilha no
 // formato nads e vai poder baixar em excel"; só no modo desenvolvedor): a empresa (a busca da barra) e o ano; os balancetes
-// e o razão que o robô guardou do backup do Alterdata viram a planilha na tela e, no botão, o Excel. Nada é gravado.
-import { defis } from '@nads/core';
-import { baixarBytes, useRetorno } from '@nads/ui';
-import { useState } from 'react';
+// e o razão que o robô guardou do backup do Alterdata viram a planilha. A tela mostra a própria planilha que se baixa.
+// Nada é gravado.
+import { defis, entregas } from '@nads/core';
+import { baixarBytes } from '@nads/ui';
+import { useEffect, useState } from 'react';
 import { tipoDoArquivo } from '../../dados/alterdata';
 import { useAlterdata, useRepo } from '../../dados/repo';
 import { useModuloAlterdata } from '../contabil/alterdata/useModuloAlterdata';
 
-export const MESES_DA_DEFIS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-export type AbaDaDefis = 'resumo' | 'meses' | 'lucros' | 'conferir';
+const MESES = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+
+interface Aberta { chave: string; bytes: Uint8Array<ArrayBuffer> | null; abas: entregas.AbaDaPlanilha[]; erro: string }
 
 export function useModuloDefis() {
   const base = useModuloAlterdata();
   const repo = useRepo();
   const alterdata = useAlterdata();
-  const { toast } = useRetorno();
-  const [gerando, setGerando] = useState(false);
-  const [aba, setAba] = useState<AbaDaDefis>('resumo');
   const esteAno = new Date().getFullYear();
   const [ano, setAno] = useState(() => Number(base.competencia.slice(0, 4)));
+  const [aba, setAba] = useState('DEFIS');
+  const [aberta, setAberta] = useState<Aberta | null>(null);
 
-  const lidos = base.codigo == null ? [] : MESES_DA_DEFIS.map((_, i) => alterdata.balancete(base.codigo!, ano + '-' + String(i + 1).padStart(2, '0')));
+  const lidos = base.codigo == null ? [] : MESES.map(m => alterdata.balancete(base.codigo!, ano + '-' + m));
   const carregando = lidos.some(l => !l.carregado);
   const dados = lidos.flatMap(l => (l.dados ? [l.dados] : []));
-  const apuracao = !carregando && dados.length ? defis.apurarDefis(ano, dados) : null;
-  const cadastro = base.codigo == null ? null : repo.listarEmpresas().find(e => Number(e.codigo) === base.codigo) ?? null;
+  const nome = base.codigo == null ? '' : repo.listarEmpresas().find(e => Number(e.codigo) === base.codigo)?.nome ?? '';
+  // a planilha é montada de novo quando muda a empresa, o ano ou o que o robô gravou
+  const chave = !carregando && dados.length && nome ? [base.codigo, ano, nome, ...dados.map(d => d.competencia + d.geradoEm)].join('|') : '';
+
+  useEffect(() => {
+    if (!chave) return;
+    let valendo = true;
+    (async () => {
+      const apuracao = defis.apurarDefis(ano, dados);
+      const bytes = await defis.preencherPlanilhaDaDefis(await defis.modeloDaDefis(ano), apuracao, { empresa: nome, manterSocios: false });
+      const { abas } = await entregas.lerPlanilhaNoNavegador('defis.xlsx', bytes);
+      if (valendo) setAberta({ chave, bytes, abas, erro: '' });
+    })().catch(e => { if (valendo) setAberta({ chave, bytes: null, abas: [], erro: e instanceof Error ? e.message : String(e) }); });
+    return () => { valendo = false; };
+    // a chave resume o ano, o nome e os dados; eles mudam de objeto a cada desenho
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave]);
+
+  const pronta = aberta && aberta.chave === chave ? aberta : null;
 
   return {
     ...base,
-    carregando: base.carregando || carregando,
-    erro: lidos.find(l => l.erro)?.erro || '',
+    carregando: base.carregando || carregando || (!!chave && !pronta),
+    erro: lidos.find(l => l.erro)?.erro || pronta?.erro || '',
     ano,
     anos: [esteAno, esteAno - 1].map(String),
     setAno: (a: string) => setAno(Number(a)),
-    aba,
+    abas: pronta?.abas ?? [],
+    aba: pronta?.abas.find(a => a.nome === aba) ?? pronta?.abas[0] ?? null,
     setAba,
-    apuracao,
-    quadro: apuracao ? defis.quadroDaDefis(apuracao) : null,
-    semColuna: apuracao ? apuracao.contas.filter(c => !c.destino && c.total) : [],
-    gerando,
-    async baixar() {
-      if (!apuracao || !cadastro) return;
-      setGerando(true);
-      try {
-        const modelo = await defis.modeloDaDefis(ano);
-        const bytes = await defis.preencherPlanilhaDaDefis(modelo, apuracao, { empresa: cadastro.nome, manterSocios: false });
-        const nome = 'DEFIS ' + ano + ' - ' + base.codigo + '.xlsx';
-        baixarBytes(bytes, nome, tipoDoArquivo(nome));
-      } catch (e) { toast('Não consegui gerar o Excel: ' + (e instanceof Error ? e.message : String(e))); }
-      finally { setGerando(false); }
+    baixar() {
+      if (!pronta?.bytes) return;
+      const arquivo = 'DEFIS ' + ano + ' - ' + base.codigo + '.xlsx';
+      baixarBytes(pronta.bytes, arquivo, tipoDoArquivo(arquivo));
     },
   };
 }
