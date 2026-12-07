@@ -44,6 +44,7 @@ import { ListaDaSaude } from '../../tarefas/telas/cadastro/configuracoes/ListaDa
 import { resumoDeExemplo } from '../../admin/dados/saudeBanco';
 import '../../admin/admin.css';
 import '../../cliente/cliente.css';
+import '../../tarefas/telas/contabil/alterdata/errosDoBalancete.css';
 import { CorreioDeTarefas } from '../../tarefas/telas/delegador/partes/CorreioDeTarefas';
 import { SeloDaPrioridade, SeloDoStatus } from '../../tarefas/telas/delegador/partes/SelosDaTarefa';
 import { ListaDeTarefas, type LinhaDaListaDeTarefas } from '../../tarefas/telas/delegador/partes/ListaDeTarefas';
@@ -1253,4 +1254,9 @@ export const PECAS_BASE: Peca[] = [
         ))}
       </ol>
     ) },
+  // as peças dos Erros do balancete (07/12/2026)
+  { id: 'caminho-do-saldo', tipo: 'cartoes', nome: 'Caminho do saldo (a conta no mês)', descricao: 'O saldo anterior, os débitos, os créditos e o saldo final numa linha; o final errado em laranja, com o lado (D ou C)', classes: ['eb-caminho', 'eb-final', 'eb-lado'], telas: ['t-alterdata-erros'], largo: true,
+    demo: () => <dl className="eb-caminho" style={{ width: '100%' }}>{([['Saldo anterior', '2.150,00', 'D'], ['Débitos do mês', '1.650,00', ''], ['Créditos do mês', '5.050,00', ''], ['Saldo final', '1.250,00', 'C']] as const).map(([r, v, l]) => <div key={r} className={l === 'C' ? 'eb-final' : ''}><dt>{r}</dt><dd>{v}{l && <span className="eb-lado">{l}</span>}</dd></div>)}</dl> },
+  { id: 'desde-quando', tipo: 'graficos', nome: 'Desde quando (os 12 meses do erro)', descricao: 'Um botão por mês: laranja com o erro, verde sem ele, tracejado não conferido; o mês aberto com o contorno. Clicar abre o mês', classes: ['eb-meses', 'eb-mes', 'erro', 'certo', 'sem-dado'], telas: ['t-alterdata-erros'], largo: true,
+    demo: () => <div className="eb-meses" style={{ width: '100%' }}>{['dez', 'jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov'].map((m, i) => <button key={m} type="button" className={'eb-mes ' + (i < 2 ? 'sem-dado' : i < 8 ? 'certo' : 'erro')} aria-current={i === 11 || undefined}>{m}</button>)}</div> },
 ];

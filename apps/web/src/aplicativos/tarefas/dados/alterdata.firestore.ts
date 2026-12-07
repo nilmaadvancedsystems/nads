@@ -104,6 +104,9 @@ export function criarAlterdataFirestore(quem: () => Quem): RepoAlterdata {
     async errosDoMes(competencia) {
       return (await getDocs(query(collection(db, COLECAO_DOS_BALANCETES), where('competencia', '==', competencia)))).docs.map(x => empresaConferida(x.data()));
     },
+    async historicoDosErros(codigo) {
+      return (await getDocs(query(collection(db, COLECAO_DOS_BALANCETES), where('codigo', '==', codigo)))).docs.map(x => empresaConferida(x.data()));
+    },
     pedidos(codigo) {
       if (!daEmpresa.has(codigo)) {
         daEmpresa.set(codigo, { carregados: false, lista: [] });
