@@ -1,0 +1,108 @@
+// Preenche a planilha da DEFIS do escritório (o modelo .xlsx dele, com as abas DRE, Distribuição de Lucro e DEFIS) com a
+// apuração do razão, sem mexer nas fórmulas nem no desenho. TODA célula digitada é limpa antes de preencher, inclusive os
+// nomes e percentuais dos sócios: o modelo pode vir preenchido de outra empresa, e nada dela pode passar para esta. O que
+// não sai do razão (Fiscal, PGDAS-D, sócios) fica em branco. A aba "Conferir" mostra de onde cada número saiu.
+import type { Cell, Worksheet } from 'exceljs';
+import { COLUNAS_DA_DRE, type ApuracaoDaDefis, type DestinoDaConta } from './apurar';
+
+const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const REAIS = '"R$" #,##0.00';
+const normal = (s: string) => s.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/\s+/g, ' ').trim();
+
+const temFormula = (c: Cell) => !!(c.formula || (c.value && typeof c.value === 'object' && ('formula' in c.value || 'sharedFormula' in c.value)));
+/** só escreve onde não há fórmula */
+function por(aba: Worksheet | undefined, endereco: string, valor: string | number | Date | null) {
+  if (!aba) return;
+  const c = aba.getCell(endereco);
+  if (!temFormula(c)) c.value = valor;
+}
+const linhas = (de: number, ate: number) => Array.from({ length: ate - de + 1 }, (_, i) => de + i);
+
+/** o texto do destino de uma conta, para a aba Conferir */
+function nomeDoDestino(d: DestinoDaConta | null): string {
+  if (!d) return 'SEM COLUNA';
+  if (d === 'fornecedores') return 'Fornecedores (falta repartir)';
+  if (d === 'emprestimo') return 'Parcela de empréstimo';
+  if (d === 'fora') return 'Fora da planilha';
+  return COLUNAS_DA_DRE.find(c => c.id === d)!.rotulo;
+}
+
+export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array, apuracao: ApuracaoDaDefis, dados: { empresa: string; cnpj?: string }): Promise<Uint8Array<ArrayBuffer>> {
+  const modulo = await import('exceljs');
+  const ExcelJS = modulo.default ?? modulo;
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(modelo as ArrayBuffer);
+  const dre = wb.getWorksheet('DRE');
+  const defis = wb.getWorksheet('DEFIS');
+  const lucro = wb.getWorksheet('Distribuição de Lucro');
+  // o cabeçalho tem de ser o esperado, senão os números iriam para a coluna errada
+  const fora = dre ? COLUNAS_DA_DRE.filter(c => normal(String(dre.getCell(c.letra + '2').value ?? '')) !== normal(c.rotulo)) : [];
+  if (!dre || !defis || fora.length) throw new Error('Esta planilha não é o modelo da DEFIS' + (fora.length ? ': a coluna ' + fora[0].letra + ' devia ser ' + fora[0].rotulo : '.'));
+
+  const { ano } = apuracao;
+  // 1. limpar tudo o que é digitado
+  for (const l of [...linhas(2, 8), ...linhas(11, 14), ...linhas(17, 20)]) por(dre, 'C' + l, null);
+  for (const l of linhas(3, 14)) for (const c of COLUNAS_DA_DRE) por(dre, c.letra + l, null);
+  por(defis, 'C21', null);
+  por(defis, 'F21', null);
+  for (const l of linhas(16, 27)) for (const c of ['F', 'H', 'R', 'T']) por(lucro, c + l, null);
+  ['D36', 'H36', 'L36', 'P36', 'T36', 'X36'].forEach(c => por(lucro, c, 0));
+  ['B36', 'F36', 'J36', 'N36', 'R36', 'V36'].forEach((c, i) => por(lucro, c, 'Sócio ' + (i + 1)));
+  ['B39', 'N39', 'B46', 'N46', 'B53', 'N53'].forEach((c, i) => por(lucro, c, 'Sócio ' + (i + 1)));
+
+  // 2. os títulos e os meses do ano
+  por(dre, 'D1', 'DRE - ' + dados.empresa + ' - JANEIRO A DEZEMBRO ' + ano);
+  por(defis, 'G2', 'DEFIS / ' + ano);
+  por(defis, 'G6', dados.empresa);
+  por(lucro, 'G1', 'DISTRIBUIÇÃO DE LUCROS SIMPLES NACIONAL - ' + ano);
+  por(lucro, 'D8', 'EMPRESA: ' + dados.empresa);
+  por(lucro, 'D10', 'CNPJ: ' + (dados.cnpj ?? ''));
+  const dia = (a: number, mes: number) => new Date(Date.UTC(a, mes, 1));
+  const porData = (aba: Worksheet | undefined, endereco: string, d: Date) => { if (aba?.getCell(endereco).value instanceof Date) por(aba, endereco, d); };
+  linhas(0, 11).forEach(i => {
+    porData(dre, 'D' + (3 + i), dia(ano, i));
+    porData(dre, 'E' + (20 + i), dia(ano, i));
+    for (const c of ['B', 'N']) porData(lucro, c + (16 + i), dia(ano, i - 1));
+    for (const c of ['D', 'P']) porData(lucro, c + (16 + i), dia(ano, i));
+  });
+
+  // 3. preencher
+  apuracao.meses.forEach((m, i) => {
+    if (apuracao.mesesSemDados.includes(ano + '-' + String(i + 1).padStart(2, '0'))) return;
+    for (const c of COLUNAS_DA_DRE) if (c.doRazao || m[c.id]) por(dre, c.letra + (3 + i), m[c.id]);
+  });
+  por(dre, 'C17', apuracao.caixaInicial);
+  por(dre, 'C18', apuracao.capitalRecebido);
+  por(dre, 'C19', apuracao.bancoInicial);
+  por(dre, 'C20', apuracao.emprestimosRecebidos);
+  por(defis, 'C21', apuracao.estoqueInicial);
+  por(defis, 'F21', apuracao.estoqueFinal);
+
+  // 4. a conferência
+  const velha = wb.getWorksheet('Conferir');
+  if (velha) wb.removeWorksheet(velha.id);
+  const conf = wb.addWorksheet('Conferir');
+  conf.columns = [{ width: 12 }, { width: 44 }, { width: 30 }, ...MESES.map(() => ({ width: 13 })), { width: 15 }];
+  const titulo = (t: string) => { conf.addRow([t]).font = { bold: true }; };
+  const linha = (rotulo: [string | number, string, string], meses: number[]) => {
+    const r = conf.addRow([...rotulo, ...meses.map(v => v || null), meses.reduce((s, v) => s + Math.round(v * 100), 0) / 100]);
+    for (let c = 4; c <= 16; c++) r.getCell(c).numFmt = REAIS;
+  };
+  titulo('Pagamentos por conta (o que saiu do caixa ou do banco)');
+  conf.addRow(['Código', 'Conta', 'Foi para', ...MESES, 'Total']).font = { bold: true };
+  // as sem coluna primeiro: são as que pedem decisão
+  for (const c of [...apuracao.contas].sort((a, b) => Number(!!a.destino) - Number(!!b.destino))) linha([c.reduzida, c.descricao, nomeDoDestino(c.destino)], c.meses);
+  conf.addRow([]);
+  titulo('Fora das colunas');
+  linha(['', 'Pago a fornecedores', 'Repartir nas duplicatas'], apuracao.fornecedores);
+  linha(['', 'Parcelas de empréstimo', 'A planilha não tem coluna'], apuracao.emprestimosPagos);
+  linha(['', 'Partida múltipla não repartida', 'Conferir no razão'], apuracao.naoRepartido);
+  const avisos = [...apuracao.avisos, ...(apuracao.mesesSemDados.length ? ['Meses sem balancete: ' + apuracao.mesesSemDados.join(', ')] : [])];
+  if (avisos.length) { conf.addRow([]); titulo('Avisos'); avisos.forEach(a => conf.addRow(['', a])); }
+
+  // 5. a fórmula guarda o último resultado: apagar todos (são os números do modelo) e pedir o recálculo ao abrir
+  wb.eachSheet(aba => aba.eachRow(r => r.eachCell(c => { if (temFormula(c)) delete (c.model as { result?: unknown }).result; })));
+  wb.calcProperties.fullCalcOnLoad = true;
+
+  return new Uint8Array(await wb.xlsx.writeBuffer() as ArrayBuffer);
+}

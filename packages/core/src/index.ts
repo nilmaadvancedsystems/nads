@@ -37,3 +37,5 @@ export * as sci from './sci';
 export * as reforma from './reforma';
 // o Ponto do escritório (07/12/2026): as contas do Expert Ponto no nads
 export * as ponto from './ponto';
+// a planilha da DEFIS a partir do balancete e do razão do Alterdata (07/12/2026)
+export * as defis from './defis';
