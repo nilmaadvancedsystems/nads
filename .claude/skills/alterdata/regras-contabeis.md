@@ -107,12 +107,17 @@ Ensinado em 03/12/2026, com a 237, folha de dissídio 06/2026. A partir da **Fol
 
 ## Distribuição de lucros
 
-Lida em 07/12/2026 no razão da Lucros a distribuir da 287 (22001), de 01 a 09/2026: é como o escritório já lança. São dois lançamentos por sócio, com o nome do sócio no histórico:
+Lida em 07/12/2026 no razão da Lucros a distribuir da 287 (22001), de 01 a 09/2026: é como o escritório lançava. O pagamento mudou: veja "Lucro que está no extrato". São dois lançamentos por sócio, com o nome do sócio no histórico:
 
 1. **Distribuição:** D Lucros/Prejuízos Acumulados (26501) / C Lucros a distribuir (22001), histórico 92032, "Pelo valor de Lucros á distribuir <SÓCIO>".
 2. **Pagamento:** D Lucros a distribuir (22001) / C Caixa (10101), histórico 92033, "Pagamento de lucros distribuidos <SÓCIO>".
 
-- **Banco:** a transferência "LUCROS" do extrato fica em D Caixa / C Banco; não se mexe nela. O Caixa é que paga o sócio.
+- **De onde sai o valor (Vitor, 07/12/2026):** do **Fiscal › REINF › Movimento de pagamentos/créditos**, o relatório do mês (rotina `lucrosReinf`). Não tire a provisão do extrato: nem sempre os lucros aparecem lá. Vale só a natureza **12001, Lucros e dividendos**; a 13002 é aluguel.
+- **Na 287 o REINF vem por trimestre:** os lucros de 04 a 06/2026 estão na referência **07/2026** e os de 07 a 09 na **10/2026**. A data do lançamento é a do **Fato gerador**, não a da referência. Conferido em 07/12/2026: 75.200,00 + 168.000,00 = 243.200,00, igual à 22001, data por data.
+- **Lucro que está no extrato (Vitor, 07/12/2026: "se tiver no banco, você não lança caixa, você troca o lançamento do banco"):** não lance o pagamento pelo Caixa. No lançamento do banco, troque só a devedora, de Caixa (10101) para Lucros a distribuir (`editarDebito`); o banco não muda. Fica D Lucros a distribuir / C Banco, e a provisão (passo 1) continua igual. **O histórico também muda:** "Pagamento de lucros distribuidos ref. MM/AAAA NOME DO SOCIO" (Vitor), no lugar do texto do extrato. O pagamento pelo Caixa (passo 2) é só para o lucro que não está no banco. Antes de lançar, procure no extrato o valor e a data do REINF.
 - **Data:** em geral as duas no mesmo dia. Em 09/2026 a distribuição foi em 01 e 02/09 e o pagamento, somado, em 30/09.
 - **Conferência:** a Lucros a distribuir tem de zerar.
+- **Na 175:** Lucros a distribuir é a 21210 e, de março a setembro (menos junho), o pagamento está contra a 34140, Adiantamentos aos Sócios (lido em 07/12/2026, só consulta).
+- **Como lançar:** até 3 lançamentos, na mão (`inserir`, quase 1 min cada); de 4 em diante, planilha importada no lote MOVIMENTO [ano].
+- **Mês que ainda não está no REINF:** perguntar ao Vitor. Em 07/12/2026 ele mandou lançar outubro da 287 pelo extrato (01/10, 45.000,00 por sócio, lote 00381); conferir com a referência 01/2027 quando sair.
 - **Outras empresas:** as contas pelo nome no plano de cada uma. 175: 26501 e 21210. 237: 25902 e 21405 (Dividendos Propostos a Pagar). Nelas só o balancete foi visto; a conta que paga não foi conferida.

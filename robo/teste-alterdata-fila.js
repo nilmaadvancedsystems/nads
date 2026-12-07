@@ -433,6 +433,63 @@ function novo(id, tipo, codigo, competencia) {
     assert.ok(/^terminou/.test(pedidos.get('ic2').resultado) && /^sem movimento/.test(pedidos.get('ic3').resultado));
   }
 
+  // ── os lucros no REINF (07/12/2026): um PDF por mês volta no pedido; o período invertido não roda
+  {
+    const f11 = criarFilaAlterdata({ banco, limiteMs: 5000, pastaDoPedido: id => path.join(BASE, 'lucros', id),
+      rodar: async (rel, a) => { assert.strictEqual(rel, 'lucrosReinf'); const arq = path.join(a.pasta, 'x.pdf'); fs.writeFileSync(arq, 'pdf'); return { ok: true, meses: [{ mes: a.de, arquivo: arq, foto: '', aviso: '' }, { mes: a.ate, arquivo: '', foto: '', aviso: 'sem' }] }; } });
+    const base11 = { status: 'pendente', tipo: 'lucrosReinf', codigo: 287, criadoEm: new Date().toISOString() };
+    pedidos.set('lr1', { ...base11, competencia: '2026-09', ate: '2026-10' });
+    pedidos.set('lr2', { ...base11, competencia: '2026-10', ate: '2026-09' });
+    for (const id of ['lr1', 'lr2']) { f11.chegou(id); await espera(5); await f11.ocioso(); }
+    assert.strictEqual(st('lr1'), 'pronto', JSON.stringify(pedidos.get('lr1')));
+    assert.strictEqual(partes.get('lr1').rel202609.toString(), 'pdf');
+    assert.strictEqual(st('lr2'), 'erro');
+  }
+
+  // ── a barra suspensa do PC (07/12/2026): o Parar corta o roteiro na hora e segura a fila; a importação não para no meio
+  {
+    let pausada = false;
+    const f12 = criarFilaAlterdata({ banco, limiteMs: 5000, cancelarVerificarMs: 60000, pausado: () => pausada, pastaDoPedido: id => path.join(BASE, 'barra', id),
+      rodar: async (rel, a, passo, sinal) => {
+        if (a.codigo !== 71) return { ok: true, meses: [] };
+        await new Promise(r => sinal.addEventListener('abort', r)); return { ok: false, erro: 'parado' };
+      } });
+    const base12 = { status: 'pendente', tipo: 'lucrosReinf', competencia: '2026-10', ate: '2026-10', criadoEm: new Date().toISOString() };
+    pedidos.set('b1', { ...base12, codigo: 71 }); pedidos.set('b2', { ...base12, codigo: 72 });
+    assert.strictEqual(await f12.pararAtual(), false, 'nada rodando: não para nada');
+    f12.chegou('b1'); f12.chegou('b2');
+    await espera(80);
+    assert.ok(f12.podeParar() && f12.atual() === 'b1');
+    pausada = true;
+    const t0 = Date.now();
+    assert.strictEqual(await f12.pararAtual(), true);
+    await espera(80);
+    assert.ok(Date.now() - t0 < 1000);
+    assert.strictEqual(st('b1'), 'cancelado', JSON.stringify(pedidos.get('b1')));
+    assert.strictEqual(st('b2'), 'pendente', 'pausada: o próximo não começa');
+    assert.ok(!f12.podeParar());
+    pausada = false; f12.retomar();
+    await espera(80);
+    assert.notStrictEqual(st('b2'), 'pendente', 'continuar: a fila anda');
+
+    const { ligarPainel, nomeDoPedido, pausaEmDisco } = require('./painel-do-robo');
+    assert.strictEqual(nomeDoPedido({ tipo: 'razaoConta', conta: '21403', codigo: 175 }), 'Razão 21403 · 175');
+    assert.strictEqual(nomeDoPedido({ tipo: 'olhar' }), 'Olhar a tela');
+    const p12 = pausaEmDisco(path.join(BASE, 'x', 'pausado.txt'));
+    p12.gravar(true); assert.ok(p12.ler()); p12.gravar(false); assert.ok(!p12.ler());
+    // a conversa com a barra: o estado vai, o comando volta (o desconhecido é ignorado)
+    const { EventEmitter } = require('events');
+    const filho = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), stdin: Object.assign(new EventEmitter(), { escrito: [], write(t) { this.escrito.push(JSON.parse(t)); } }) });
+    const feitos = [];
+    const controle = { estado: () => ({ rodando: null, fila: ['a'], pausado: false }), marca: 7, parar() { feitos.push(this.marca); }, pausar() {}, continuar() {}, limpar() {} };
+    ligarPainel({ python: 'x', controle, log: () => {}, abrir: () => filho, cadaMs: 5 });
+    await espera(40);
+    assert.deepStrictEqual(filho.stdin.escrito, [{ rodando: null, fila: ['a'], pausado: false }], 'só manda quando muda');
+    filho.stdout.emit('data', Buffer.from('{"comando":"par')); filho.stdout.emit('data', Buffer.from('ar"}\n{"comando":"constructor"}\nlixo\n'));
+    await espera(5);
+    assert.deepStrictEqual(feitos, [7]);
+  }
+
   fs.rmSync(BASE, { recursive: true, force: true });
   console.log('ok: ' + pedidos.size + ' pedidos, ' + chamadas.length + ' roteiros, no máximo ' + maximo + ' ao mesmo tempo; o travado virou erro e a fila seguiu; duas máquinas: ' + porMaquina.s.length / 2 + ' no servidor + ' + porMaquina.p.length / 2 + ' no PC, nenhum repetido');
 })().catch(err => { console.error('FALHOU:', err.message); process.exit(1); });

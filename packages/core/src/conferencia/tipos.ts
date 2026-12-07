@@ -125,7 +125,8 @@ export interface CategoriaDoParticipante {
   nome: string;
 }
 
-export type EstadoVerificacao = 'ok' | 'conferido';
+/** 'direto' = o Conferido dado no formulário do Verificar, sem o relatório da conta: vale em qualquer conta (Vitor, 07/12/2026). */
+export type EstadoVerificacao = 'ok' | 'conferido' | 'direto';
 
 /** O documento inteiro de uma empresa. */
 export interface Empresa {

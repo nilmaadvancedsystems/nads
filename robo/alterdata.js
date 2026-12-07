@@ -18,6 +18,7 @@ const { spawn, execFile } = require('child_process');
 const { ouvir } = require('./ouvinte');
 const painel = require('./painel');
 const pausaLocal = require('./pausa-local');
+const { nomeDoPedido, pausaEmDisco } = require('./painel-do-robo');
 const { criarFilaAlterdata, periodo } = require('./alterdata-fila');
 const numeros = require('./alterdata-numeros');
 const { garantirTelaAtiva, minhaSessao, prepararSessao, explicarErro } = require('./sessao-no-console');
@@ -50,7 +51,9 @@ const ROTEIROS_OPCIONAIS = { sciBalancete: path.join(__dirname, 'sci_balancete.p
   // substituir contas pela Manutenção do Contábil (03/12/2026, o caminho que o Vitor gravou): a troca em massa de uma conta
   substituirContas: path.join(__dirname, 'alterdata_substituir_contas.py'),
   // as notas do Fiscal para o Contábil (07/12/2026, as gravações do Vitor): importar (exportar para o Contábil) e desmarcar
-  integracaoContabil: path.join(__dirname, 'alterdata_integracao_contabil.py') };
+  integracaoContabil: path.join(__dirname, 'alterdata_integracao_contabil.py'),
+  // a distribuição de lucros no REINF do Fiscal (07/12/2026, a gravação do Vitor): só consulta, um PDF por mês
+  lucrosReinf: path.join(__dirname, 'alterdata_lucros_reinf.py') };
 const ROTEIRO_ESTADO = path.join(__dirname, 'alterdata_estado.py');
 // a sessão do Windows do robô (19/11/2026, o acesso remoto no meio dos pedidos): a de agora, para explicar um erro
 const ROTEIRO_SESSAO = path.join(__dirname, 'alterdata_sessao.py');
@@ -126,10 +129,11 @@ let registrarDiag = () => {};
 function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}) {
   const roteiro = ROTEIROS[relatorio] || ROTEIROS_OPCIONAIS[relatorio];
   if (ROTEIROS_OPCIONAIS[relatorio] && !fs.existsSync(roteiro)) return Promise.resolve({ ok: false, erro: 'falta o roteiro ' + path.basename(roteiro) + ' neste PC (o robô ainda não aprendeu esse caminho)' });
-  const args = relatorio === 'olhar' ? [a.pasta]
+  const args = relatorio === 'olhar' ? [a.pasta, ...(a.modo ? [a.modo] : [])]
     : relatorio === 'abrirPrograma' ? [a.programa]
     : relatorio === 'rescisaoDp' ? [String(a.codigo), a.inicio, a.fim, a.destino]
     : relatorio === 'substituirContas' ? [String(a.codigo), a.de, a.para, a.inicio, a.fim, ...(a.nomeTem ? ['--nome-tem=' + a.nomeTem] : []), ...(a.simular ? ['--simular'] : [])]
+    : relatorio === 'lucrosReinf' ? [String(a.codigo), a.de, a.ate, a.pasta]
     : relatorio === 'integracaoContabil' ? [a.acao, a.relatorio, String(a.codigo), a.inicio, a.fim, a.pasta, ...(a.lote ? ['--lote=' + a.lote] : []), ...(a.simular ? ['--simular'] : [])]
     : relatorio === 'sciLancamentos' || relatorio === 'sciBalancete' ? [String(a.codigo), a.competenciaSci]
     : relatorio === 'sciExcluir' ? [...(a.chave ? [String(a.codigo), '--chave', a.chave] : [String(a.codigo), a.lote]), ...(a.ano ? ['--ano', a.ano] : [])]
@@ -402,7 +406,7 @@ function iniciarAlterdata(db, log) {
       // o robô de um PC sem dono no robosDePc.json não pega nada (ALTERDATA_SO_DONO, alterdata-no-pc.js)
       if (process.env.ALTERDATA_SO_DONO === '1' && !DONO_UID) return null;
       // o SCI (27/11/2026) só existe no PC: o servidor nunca pega
-      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'conferirRescisao', 'substituirContas', 'integracaoContabil', 'pagamentosReceita'].includes(ped.data().tipo))))) return null;
+      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'conferirRescisao', 'substituirContas', 'integracaoContabil', 'lucrosReinf', 'pagamentosReceita'].includes(ped.data().tipo))))) return null;
       let est = await verificar(true);
       // o login do robô no Contábil começou agora (ele abre o Contábil e digita na tela): nenhum pedido, nem o do SCI, roda junto
       // (02/12/2026, a fila dos dois sistemas). Espera o login terminar (até 6 min) e olha de novo; se ainda estiver entrando,
@@ -415,7 +419,7 @@ function iniciarAlterdata(db, log) {
       }
       // o pedido do Fiscal (16/11/2026) precisa do Fiscal aberto e logado, não do Contábil (no PC do Vitor, o Contábil
       // ficou com a janela oculta e o pedido do Fiscal esperou à toa)
-      const doFiscal = ped.exists && ['fiscal', 'integracaoContabil'].includes(ped.data().tipo);
+      const doFiscal = ped.exists && ['fiscal', 'integracaoContabil', 'lucrosReinf'].includes(ped.data().tipo);
       // os lançamentos do SCI não usam o Alterdata: nem o estado do Contábil, nem a espera de assentar (o roteiro vê se o SCI
       // está aberto e diz no erro)
       // olhar a tela (02/12/2026) também não depende do Contábil pronto: é justamente para ver o que está na tela
@@ -433,7 +437,7 @@ function iniciarAlterdata(db, log) {
         if (!s.exists || !ESPERANDO.includes(s.data().status)) return null;
         t.update(ref, { status: 'trabalhando', onde: ONDE, pegoEm: agora() });
         return s.data();
-      });
+      }).then(p => { if (p) { rodando = { id, nome: nomeDoPedido(p), desde: Date.now() }; etapaAgora = ''; } return p; });
     },
     atualizar: (id, campos) => pedidos.doc(id).update(campos),
     async gravarArquivo(id, rel, buf, nome, tipo) {
@@ -489,8 +493,11 @@ function iniciarAlterdata(db, log) {
   // fila, esperando). Depois de um erro: a sessão de agora (alterdata_sessao.py) contra a do começo; se alguém entrou ou
   // saiu, ou a tela mudou, o erro diz isso.
   let ultimaSessao = '';
+  // para a barra suspensa do PC (controle, no fim): o passo de agora, o pedido que roda e o nome de cada um
+  let etapaAgora = '';
+  let rodando = null;   // {id, nome, desde}
   async function rodarComSessao(relatorio, a, passo, sinal, clique) {
-    if (ONDE !== 'servidor') return rodarRoteiro(relatorio, a, passo, sinal, clique);
+    if (ONDE !== 'servidor') return rodarRoteiro(relatorio, a, nome => { etapaAgora = String(nome); return passo(nome); }, sinal, clique);
     const antes = await prepararSessao().catch(e => ({ ok: true, feito: 'não consegui ver a sessão: ' + e.message }));
     if (antes.feito) log('Alterdata: ' + antes.feito);
     if (!antes.ok) {
@@ -519,6 +526,9 @@ function iniciarAlterdata(db, log) {
       log('Alterdata: voltei a tela ao ponto de antes: ' + (m ? m[1] : 'sem resultado'));
     } });
   pausaLocal.quandoRetomar('alterdata', () => fila.retomar());
+  // pausado na barra do PC antes de reiniciar: continua pausado (só no PC, que tem a barra para tirar a pausa)
+  const pausa = pausaEmDisco(path.join(PASTA_TELA, '..', 'pausado.txt'));
+  if (DONO_UID && pausa.ler()) { pausaLocal.definir('alterdata', true); log('Alterdata: continuo pausado (a barra do PC)'); }
 
   // o que ficou no meio, nesta máquina, quando o robô reiniciou volta para a fila uma vez
   pedidos.where('status', '==', 'trabalhando').get().then(s => Promise.all(s.docs.filter(d => (d.data().onde || 'pc') === ONDE).map(d => {
@@ -545,7 +555,7 @@ function iniciarAlterdata(db, log) {
         if (DONO_UID && d.criadoPorUid === DONO_UID && !d.recebidoEm) pedidos.doc(ch.doc.id).update({ recebidoEm: agora(), recebidoPor: ONDE }).catch(() => {});
         // na ordem de chegada (o criadoEm), com o "passar na frente" da Central dos robôs (depois de reiniciar, vale de novo:
         // naFrenteEm fica no pedido)
-        const info = { criadoEm: String(d.criadoEm || ''), naFrente: !!d.naFrenteEm };
+        const info = { criadoEm: String(d.criadoEm || ''), naFrente: !!d.naFrenteEm, nome: nomeDoPedido(d), meu: !!DONO_UID && d.criadoPorUid === DONO_UID };
         pendentes.set(ch.doc.id, info); fila.chegou(ch.doc.id, info);
       }
     }
@@ -556,6 +566,27 @@ function iniciarAlterdata(db, log) {
     // os pedidos do SCI não dependem do Contábil: com algum pendente, a fila também anda
     if (await verificar() === 'ok' || estadoFiscal === 'ok' || pendentes.size) for (const [id, info] of pendentes) fila.chegou(id, info);
   }, VERIFICAR_MS).unref();
+
+  // a barra suspensa do PC (07/12/2026, painel-do-robo.js): só os pedidos do dono do PC contam na fila dela
+  const naFila = () => fila.emOrdem().filter(id => (pendentes.get(id) || {}).meu);
+  return {
+    estado() {
+      const r = rodando && fila.atual() === rodando.id ? rodando : null;
+      return {
+        rodando: r && { nome: r.nome, etapa: etapaAgora, seg: Math.round((Date.now() - r.desde) / 1000), podeParar: fila.podeParar() },
+        fila: naFila().map(id => pendentes.get(id).nome), pausado: pausaLocal.estaPausado('alterdata'),
+      };
+    },
+    pausar() { pausa.gravar(true); pausaLocal.definir('alterdata', true); },
+    continuar() { pausa.gravar(false); pausaLocal.definir('alterdata', false); },
+    // parar segura a fila também: sem isso, o próximo pedido começava na mesma hora
+    async parar() { this.pausar(); return fila.pararAtual(); },
+    // só o que ainda espera: o que outra máquina acabou de pegar fica como está
+    limpar: () => Promise.all(naFila().map(id => db.runTransaction(async t => {
+      const s = await t.get(pedidos.doc(id));
+      if (s.exists && ESPERANDO.includes(s.data().status)) t.update(s.ref, { status: 'cancelado', erro: 'tirado da fila no PC', fimEm: agora() });
+    }))),
+  };
 }
 
 module.exports = { iniciarAlterdata, periodo, estadoDoContabil };
