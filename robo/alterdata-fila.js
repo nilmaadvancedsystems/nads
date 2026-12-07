@@ -904,7 +904,15 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'olhando a tela', clique: '', em: agora() } });
     log('Alterdata: olhar a tela', id);
     const pasta = pastaVazia(pastaDoPedido(id));
-    const r = await comPrazo('olhar', { pasta }, () => {}, () => {}, id);
+    // programa 'teste' (07/12/2026, Vitor: "roda o robo por 10s sem fazer nada e para, so pra eu ver"): só conta 10 s, para ver a barra
+    const teste = p.programa === 'teste';
+    const r = await comPrazo('olhar', { pasta, teste }, () => {}, () => {}, id);
+    if (r.cancelado || (teste && r.ok)) {
+      if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
+      const st = r.cancelado ? 'cancelado' : 'pronto';
+      await banco.atualizar(id, { status: st, andamento: fim(st), fimEm: agora() });
+      return;
+    }
     const arquivos = {};
     for (const [rel, arq] of [['foto', r.foto], ['arvore', r.arvore]]) {
       if (!arq || !fs.existsSync(arq)) continue;

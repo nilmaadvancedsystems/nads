@@ -19,6 +19,7 @@ const NOMES = {
 function nomeDoPedido(p) {
   let n = NOMES[p.tipo || 'balancete'] || String(p.tipo);
   if (p.tipo === 'razaoConta') n = (p.contrapartida || p.lancamento ? 'Lançamento na ' : 'Razão ') + (p.conta || '');
+  if (p.tipo === 'olhar' && p.programa === 'teste') n = 'Teste do robô';
   if (p.tipo === 'fiscal' && p.relatorio) n = 'Fiscal: ' + p.relatorio;
   if (p.tipo === 'integracaoContabil') n = (p.acao === 'desmarcar' ? 'Desmarcar ' : 'Importar ') + (p.relatorio || 'notas');
   return n + (Number(p.codigo) > 0 ? ' · ' + p.codigo : '');

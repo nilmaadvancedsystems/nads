@@ -73,6 +73,11 @@ def arvore(h, nivel, saida, limite):
 
 
 def main():
+    if sys.argv[2:] == ['teste']:     # só para ver a barra do robô: 10 segundos sem tocar na tela, nem foto
+        print('PASSO: Só contando 10 segundos', flush=True)
+        time.sleep(10)
+        print('RESULTADO: {"ok": true}', flush=True)
+        return
     pasta = sys.argv[1]
     os.makedirs(pasta, exist_ok=True)
     caminho, porque = alterdata_tela.foto(pasta, 'olhar')
