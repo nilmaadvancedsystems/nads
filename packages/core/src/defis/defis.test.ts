@@ -2,6 +2,7 @@
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { apurarDefis, COLUNAS_DA_DRE, type ContaDaDefis, type LadoDaDefis, type LancamentoDaDefis, type MesDoAlterdata } from './apurar';
+import { apurarFiscal } from './fiscal';
 import { preencherPlanilhaDaDefis } from './planilha';
 
 const lado = (reduzida: number, classificador: string, descricao: string): LadoDaDefis => ({ reduzida, classificador, descricao });
@@ -143,6 +144,17 @@ describe('preencher a planilha da DEFIS', () => {
     expect(wb.getWorksheet('Distribuição de Lucro')!.getCell('B36').value).toBe('Sócio 1');
     expect(wb.getWorksheet('Distribuição de Lucro')!.getCell('D36').value).toBe(0);
     expect(wb.getWorksheet('Conferir')!.getCell('B3').value).toBe('Brindes e Mimos');
+  });
+
+  it('com as notas do Fiscal, preenche o quadro e as duplicatas no mês do vencimento', async () => {
+    const fiscal = apurarFiscal(2026, [{ data: '2026-01-10', itens: [{ cfop: 1102, valor: 900 }], duplicatas: [{ vencimento: '2026-02-10', valor: 900, aVista: false }] }]);
+    const saida = await preencherPlanilhaDaDefis(await modelo(), apurarDefis(2026, [janeiro]), { empresa: 'EMPRESA EXEMPLO', fiscal });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(saida.buffer);
+    const dre = wb.getWorksheet('DRE')!;
+    expect(dre.getCell('C2').value).toBe(900);
+    expect(dre.getCell('V4').value).toBe(900); // fevereiro, mesmo sem o balancete do mês
+    expect(dre.getCell('V3').value).toBe(0);
   });
 
   it('recusa uma planilha que não é o modelo', async () => {

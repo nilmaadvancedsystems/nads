@@ -4,6 +4,7 @@
 // não sai do razão (Fiscal, PGDAS-D, sócios) fica em branco. A aba "Conferir" mostra de onde cada número saiu.
 import type { Cell, Worksheet } from 'exceljs';
 import { COLUNAS_DA_DRE, type ApuracaoDaDefis, type DestinoDaConta } from './apurar';
+import { COLUNAS_DE_DUPLICATA, LINHAS_DAS_ENTRADAS, LINHAS_DAS_SAIDAS, type ApuracaoDoFiscal, type Entrada, type Saida } from './fiscal';
 
 const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const REAIS = '"R$" #,##0.00';
@@ -27,7 +28,8 @@ function nomeDoDestino(d: DestinoDaConta | null): string {
   return COLUNAS_DA_DRE.find(c => c.id === d)!.rotulo;
 }
 
-export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array, apuracao: ApuracaoDaDefis, dados: { empresa: string; cnpj?: string }): Promise<Uint8Array<ArrayBuffer>> {
+/** `fiscal`: a apuração das notas, quando houver; sem ela, o quadro de entradas e saídas e as duplicatas ficam em branco. */
+export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array, apuracao: ApuracaoDaDefis, dados: { empresa: string; cnpj?: string; fiscal?: ApuracaoDoFiscal }): Promise<Uint8Array<ArrayBuffer>> {
   const modulo = await import('exceljs');
   const ExcelJS = modulo.default ?? modulo;
   const wb = new ExcelJS.Workbook();
@@ -77,6 +79,16 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
   por(dre, 'C20', apuracao.emprestimosRecebidos);
   por(defis, 'C21', apuracao.estoqueInicial);
   por(defis, 'F21', apuracao.estoqueFinal);
+  const { fiscal } = dados;
+  if (fiscal) {
+    for (const [tipo, l] of Object.entries(LINHAS_DAS_ENTRADAS)) por(dre, 'C' + l, fiscal.entradas[tipo as Entrada]);
+    for (const [tipo, l] of Object.entries(LINHAS_DAS_SAIDAS)) por(dre, 'C' + l, fiscal.saidas[tipo as Saida]);
+    if (fiscal.temDuplicata) {
+      fiscal.duplicatas.forEach((m, i) => {
+        for (const id of COLUNAS_DE_DUPLICATA) por(dre, COLUNAS_DA_DRE.find(c => c.id === id)!.letra + (3 + i), m[id]);
+      });
+    }
+  }
 
   // 4. a conferência
   const velha = wb.getWorksheet('Conferir');
@@ -94,10 +106,16 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
   for (const c of [...apuracao.contas].sort((a, b) => Number(!!a.destino) - Number(!!b.destino))) linha([c.reduzida, c.descricao, nomeDoDestino(c.destino)], c.meses);
   conf.addRow([]);
   titulo('Fora das colunas');
-  linha(['', 'Pago a fornecedores', 'Repartir nas duplicatas'], apuracao.fornecedores);
+  linha(['', 'Pago a fornecedores (razão)', fiscal?.temDuplicata ? 'Comparar com as duplicatas' : 'Repartir nas duplicatas'], apuracao.fornecedores);
   linha(['', 'Parcelas de empréstimo', 'A planilha não tem coluna'], apuracao.emprestimosPagos);
   linha(['', 'Partida múltipla não repartida', 'Conferir no razão'], apuracao.naoRepartido);
-  const avisos = [...apuracao.avisos, ...(apuracao.mesesSemDados.length ? ['Meses sem balancete: ' + apuracao.mesesSemDados.join(', ')] : [])];
+  const reais = (v: number) => 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const avisos = [
+    ...apuracao.avisos,
+    ...(apuracao.mesesSemDados.length ? ['Meses sem balancete: ' + apuracao.mesesSemDados.join(', ')] : []),
+    ...(fiscal?.comprasSemDuplicata ? ['Compras sem duplicata no Fiscal (não entraram nas colunas): ' + reais(fiscal.comprasSemDuplicata)] : []),
+    ...(fiscal?.foraDoQuadro.length ? ['CFOP fora do quadro: ' + fiscal.foraDoQuadro.map(f => f.cfop + ' (' + reais(f.valor) + ')').join(', ')] : []),
+  ];
   if (avisos.length) { conf.addRow([]); titulo('Avisos'); avisos.forEach(a => conf.addRow(['', a])); }
 
   // 5. a fórmula guarda o último resultado: apagar todos (são os números do modelo) e pedir o recálculo ao abrir
