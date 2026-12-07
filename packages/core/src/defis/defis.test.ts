@@ -71,7 +71,7 @@ describe('apuração da DEFIS pelo razão', () => {
   const a = apurarDefis(2026, [janeiro, dezembro]);
 
   it('separa o que foi pago nas colunas pelo nome da conta, já sem o estorno', () => {
-    expect(a.meses[0]).toMatchObject({ salario: 1000.10, fgts: 80, das: 300, energia: 100, juros: 5, agua: 0 });
+    expect(a.meses[0]).toMatchObject({ salario: 1900.10, fgts: 80, das: 300, energia: 100, juros: 5, agua: 0 });
     expect(a.meses[11].decimo13).toBe(650);
   });
 
@@ -80,13 +80,17 @@ describe('apuração da DEFIS pelo razão', () => {
     expect(a.meses[0].agua).toBe(0);
   });
 
-  it('o que não casa fica sem coluna, e não em Outros', () => {
-    expect(a.meses[0].outros).toBe(0);
-    expect(a.contas.find(c => c.descricao === 'Brindes e Mimos')).toMatchObject({ destino: null, total: 33 });
+  it('a despesa sem coluna própria vai para Outros; a conta do passivo que ninguém conhece fica para decidir', () => {
+    expect(a.meses[0].outros).toBe(33);
+    expect(a.contas.find(c => c.descricao === 'Brindes e Mimos')).toMatchObject({ destino: 'outros', total: 33 });
+    const desconhecida = lado(60, '2.1.9.01.001', 'Valores a Repassar');
+    const r = apurarDefis(2026, [mes('2026-01', [lanc('2026-01-05', desconhecida, banco, 10)])]);
+    expect(r.contas[0].destino).toBeNull();
+    expect(r.meses[0].outros).toBe(0);
   });
 
   it('o ajuste à mão vale no lugar da regra', () => {
-    expect(apurarDefis(2026, [janeiro], { 23: 'outros' }).meses[0].outros).toBe(33);
+    expect(apurarDefis(2026, [janeiro], { 23: 'aluguel' }).meses[0]).toMatchObject({ aluguel: 33, outros: 0 });
   });
 
   it('empréstimo: o que entrou, o capital e a parcela paga ficam separados', () => {
@@ -95,8 +99,20 @@ describe('apuração da DEFIS pelo razão', () => {
     expect(a.capitalRecebido).toBe(700);
   });
 
-  it('a partida múltipla misturada não é repartida', () => {
-    expect(a.naoRepartido[0]).toBe(900);
+  it('a partida múltipla: reparte o que saiu do banco; a que não fecha fica de fora', () => {
+    // 900 saíram do banco para os salários (os outros 100 ficaram retidos)
+    expect(a.meses[0].salario).toBe(1900.10);
+    expect(a.naoRepartido[0]).toBe(0);
+    const r = apurarDefis(2026, [mes('2026-01', [
+      lanc('2026-01-05', juros, null, 10, 'T'), lanc('2026-01-05', caixa, null, 500, 'T'), lanc('2026-01-05', null, banco, 510, 'T'),
+      lanc('2026-01-06', juros, null, 7, 'X'), lanc('2026-01-06', null, banco, 90, 'X'),
+    ])]);
+    expect(r.meses[0].juros).toBe(10);
+    expect(r.naoRepartido[0]).toBe(90);
+  });
+
+  it('o saldo no balancete é o do último mês lido', () => {
+    expect(a.saldoNoBalancete).toEqual({ competencia: '2026-12', caixa: 0, banco: 0 });
   });
 
   it('os saldos do começo do ano: a Caixa Econômica é banco', () => {
@@ -155,9 +171,17 @@ describe('as regras acertadas contra a planilha preenchida à mão', () => {
   it('do FGTS sai o consignado do mês anterior', () => {
     expect(a.meses[1].fgts).toBe(400);
   });
-  it('o frete do custo é o CT-e; o da despesa com vendas fica sem coluna', () => {
+  it('o frete do custo é o CT-e; o da despesa com vendas vai para Outros', () => {
     expect(a.meses[0].dupFreteVista).toBe(250);
-    expect(a.contas.find(c => c.reduzida === 43)?.destino).toBeNull();
+    expect(a.contas.find(c => c.reduzida === 43)?.destino).toBe('outros');
+  });
+  it('o ICMS pago é o antecipado, e o combustível já está nas compras de uso e consumo', () => {
+    const icms = lado(61, '2.1.3.01.009', 'ICMS a Recolher');
+    const combustivel = lado(62, '3.1.2.01.007', 'Combustíveis');
+    const r = apurarDefis(2026, [comPlano(mes('2026-01', [lanc('2026-01-05', icms, banco, 22), lanc('2026-01-06', combustivel, caixa, 700)]))]);
+    expect(r.meses[0]).toMatchObject({ icmsAntecipado: 22, outros: 0 });
+    expect(r.contas.find(c => c.reduzida === 62)?.destino).toBe('fora');
+    expect(r.contabil.entradas.usoConsumo).toBe(700);
   });
   it('o quadro, as duplicatas estimadas e o faturamento saem do contábil', () => {
     expect(a.contabil.entradas).toMatchObject({ usoConsumo: 730, cte: 250 });
@@ -189,7 +213,7 @@ describe('preencher a planilha da DEFIS', () => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(saida.buffer);
     const dre = wb.getWorksheet('DRE')!;
-    expect(dre.getCell('E3').value).toBe(1000.10);
+    expect(dre.getCell('E3').value).toBe(1900.10);
     expect(dre.getCell('V3').value).toBeNull();
     expect(dre.getCell('C2').value).toBe(0); // o 456 era da outra empresa; agora vale o contábil
     expect(dre.getCell('C9').formula).toBe('C2+C3');
@@ -203,8 +227,24 @@ describe('preencher a planilha da DEFIS', () => {
     expect(wb.getWorksheet('Conferir')!.getColumn(2).values).toContain('Brindes e Mimos');
   });
 
+  it('na aba Conferir, os fornecedores vão numa linha só, sem o nome de cada um', async () => {
+    const saida = await preencherPlanilhaDaDefis(await modelo(), apurarDefis(2026, [janeiro]), { empresa: 'EMPRESA EXEMPLO' });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(saida.buffer);
+    const contas = wb.getWorksheet('Conferir')!.getColumn(2).values;
+    expect(contas).toContain('Pago a fornecedores');
+    expect(contas).not.toContain('Comercial Agua Boa Ltda');
+  });
+
   it('sendo o modelo da mesma empresa, os sócios ficam', async () => {
     const saida = await preencherPlanilhaDaDefis(await modelo(), apurarDefis(2026, [janeiro]), { empresa: 'EMPRESA EXEMPLO', manterSocios: true });
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(saida.buffer);
+    expect(wb.getWorksheet('Distribuição de Lucro')!.getCell('B36').value).toBe('FULANO ANTIGO');
+  });
+
+  it('reconhece o modelo da mesma empresa pelo nome, sem o LTDA', async () => {
+    const saida = await preencherPlanilhaDaDefis(await modelo(), apurarDefis(2026, [janeiro]), { empresa: 'Outra Empresa Ltda - ME' });
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(saida.buffer);
     expect(wb.getWorksheet('Distribuição de Lucro')!.getCell('B36').value).toBe('FULANO ANTIGO');

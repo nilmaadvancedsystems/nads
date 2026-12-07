@@ -28,7 +28,7 @@ export const RELATORIOS_DO_FISCAL: readonly string[] = ['cartas', 'papel-etiquet
 /** /tarefas/relatorios/<página> (o módulo de 02/12/2026) -> a página do Fiscal */
 export const RELATORIOS_PARA_O_FISCAL: Record<string, string> = { cartas: 'cartas', etiquetas: 'papel-etiquetas', protocolo: 'papel-protocolo', extratos: 'papel-extratos', reinf: 'papel-reinf' };
 
-export type IdAplicacao = 'inicio' | 'minhas-empresas' | 'lancatudo' | 'alterdata' | 'lcdpr' | 'shadersci' | 'controle-contabil' | 'contabil' | 'cadastro' | 'fiscal' | 'dp' | 'senhas' | 'drive' | 'contato' | 'mandei' | 'financeiro' | 'entregas' | 'area-cliente' | 'ferramentas' | 'arquivo-fisico' | 'carteira' | 'administrativo' | 'insights' | 'ponto' | 'desenvolvedor';
+export type IdAplicacao = 'inicio' | 'minhas-empresas' | 'lancatudo' | 'alterdata' | 'defis' | 'lcdpr' | 'shadersci' | 'controle-contabil' | 'contabil' | 'cadastro' | 'fiscal' | 'dp' | 'senhas' | 'drive' | 'contato' | 'mandei' | 'financeiro' | 'entregas' | 'area-cliente' | 'ferramentas' | 'arquivo-fisico' | 'carteira' | 'administrativo' | 'insights' | 'ponto' | 'desenvolvedor';
 
 export interface Pagina {
   id: string; rotulo: string; icone: NomeIcone; titulo: string; /** a logo da marca no lugar do ícone (fgts na lateral; as outras nas abas do Fiscal) */ marca?: 'fgts' | 'simples' | 'receita' | 'sped' | 'sieg';
@@ -93,6 +93,11 @@ export const APLICACOES: readonly Aplicacao[] = [
   // o LCDPR como módulo (03/12/2026: "deixa apenas para gustavo.s um modulo do lcdpr", depois que a 62 saiu do Contábil): as
   // mesmas telas da etapa LCDPR, com a lateral; a empresa e os meses no topo. Só quem está em lcdpr.QUEM_VE_O_MODULO_LCDPR
   { id: 'lcdpr', nome: 'LCDPR', icone: 'dinheiro', grupo: 'Rotinas', pronta: true, paginas: [...PAGINAS_DO_LCDPR] },
+  // a DEFIS (07/12/2026: "coloca como modulo"): a planilha da declaração anual do Simples preenchida pelo backup do Alterdata;
+  // o Contábil e o admin (quem a regra do banco deixa ler o balancete), só no modo desenvolvedor. Uma tela só
+  { id: 'defis', nome: 'DEFIS', icone: 'recibo', grupo: 'Rotinas', pronta: true, paginas: [
+    { id: 'planilha', rotulo: 'Planilha', icone: 'recibo', titulo: 'DEFIS' },
+  ] },
   { id: 'alterdata', nome: 'Alterdata', icone: 'fileDown', grupo: 'Rotinas', pronta: true, paginas: [
     { id: 'balancete', rotulo: 'Balancete e Razão', icone: 'fileDown', titulo: 'Balancete e Razão' },
   ] },
@@ -382,6 +387,7 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     // o LCDPR (03/12/2026): só o Gustavo.S (lcdpr.veOModuloLcdpr), nem o admin
     (a.id !== 'lcdpr' || lcdpr.veOModuloLcdpr(op.nome)) &&
     (a.id !== 'alterdata' || ((op.admin || op.departamento === 'contabil') && modoDesenvolvedor())) &&
+    (a.id !== 'defis' || ((op.admin || op.departamento === 'contabil') && modoDesenvolvedor())) &&
     // o minimum na versão final para os diretores (27/11/2026: "Publica o minimum na final apenas para diretores, pode publicar
     // direto, irei precisar gravar algumas coisas no banco"); para o resto do Contábil, só no modo desenvolvedor
     (a.id !== 'shadersci' || ehDiretor(op) || ((op.admin || op.departamento === 'contabil') && novidadeLigada('shadersci'))) &&

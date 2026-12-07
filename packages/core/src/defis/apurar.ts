@@ -11,9 +11,10 @@
 //   - o quadro de entradas e saídas e o faturamento saem do contábil quando não há as notas do Fiscal;
 //   - pago = crédito numa conta do Disponível (caixa ou banco) contra o débito numa conta que não é do Disponível;
 //   - a coluna sai do nome da conta debitada. A conta de fornecedor nunca é julgada pelo nome (o nome é o do fornecedor);
-//   - o que não casa com coluna nenhuma NÃO vai para "Outros": fica na lista "sem coluna", para a pessoa decidir;
-//   - a partida múltipla (uma linha só com débito ou só com crédito) é juntada pela data, lote e documento; só é repartida
-//     quando todo o outro lado é caixa ou banco e os dois lados fecham.
+//   - a DESPESA ou o CUSTO que não tem coluna própria vai para "Outros" (07/12/2026: "muita coisa, tem como resolver");
+//     só fica "sem coluna", para a pessoa decidir, o pagamento de conta do ativo ou do passivo que nenhuma regra conhece;
+//   - a partida múltipla (uma linha só com débito ou só com crédito) é juntada pela data, lote e documento; fechando os dois
+//     lados, o que saiu do caixa e do banco (menos o que só passou de um para o outro) é repartido entre os débitos;
 //
 // Sinais do Alterdata: débito negativo, crédito positivo (o saldo devedor é negativo). No lançamento o valor é positivo.
 
@@ -118,6 +119,8 @@ export interface ApuracaoDaDefis {
   /** null = falta o balancete de janeiro (o final do estoque: o de dezembro) */
   caixaInicial: number | null;
   bancoInicial: number | null;
+  /** o que o balancete diz que há em caixa e bancos no último mês lido: para comparar com o CAIXA calculado */
+  saldoNoBalancete: { competencia: string; caixa: number; banco: number } | null;
   estoqueInicial: number | null;
   estoqueFinal: number | null;
   /** dinheiro que entrou no caixa ou no banco no ano */
@@ -154,7 +157,7 @@ const REGRAS: readonly [ColunaDaDre, RegExp][] = [
   ['gps', /\bGPS\b|\bINSS\b|PREVIDENCIA SOCIAL/],
   ['difal', /\bDIFAL\b|DIFERENCIAL DE ALIQUOTA|\bDIF\.? ?(DE )?ALIQ/],
   ['icmsSt', /ICMS.*\bST\b|\bST\b.*ICMS|SUBSTITUICAO TRIBUTARIA/],
-  ['icmsAntecipado', /ICMS.*ANTECIP|ANTECIPAC.*ICMS/],
+  ['icmsAntecipado', /ICMS.*ANTECIP|ANTECIPAC.*ICMS|^ICMS( A RECOLHER| A PAGAR)?$/],
   ['das', /SIMPLES NACIONAL|^DAS\b|\bDAS A (RECOLHER|PAGAR)\b/],
   ['salario', /SALARIO|ORDENADO|FOLHA DE PAGAMENTO/],
   ['honorarios', /HONORARIOS? (CONTAB|A PAGAR)|^HONORARIOS?$|CONTABILIDADE|SERVICOS? CONTABEIS/],
@@ -218,7 +221,7 @@ const doze = () => Array<number>(12).fill(0);
  * Apura um ano. `meses`: os balancetes do Alterdata (um por mês, os que houver). `ajustes`: o destino escolhido à mão
  * para uma conta (pelo código reduzido), que vale no lugar da regra do nome.
  */
-export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajustes: Readonly<Record<number, DestinoDaConta>> = {}): ApuracaoDaDefis {
+export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajustes: Readonly<Record<number, DestinoDaConta>> = {}, antes: { consignadoDeDezembro?: number } = {}): ApuracaoDaDefis {
   const competencias = Array.from({ length: 12 }, (_, i) => ano + '-' + String(i + 1).padStart(2, '0'));
   const porMes = competencias.map(c => meses.find(m => m.competencia === c) ?? null);
   const doAno = porMes.filter((m): m is MesDoAlterdata => !!m);
@@ -260,14 +263,16 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
     for (const g of multiplas.values()) {
       const lados = (qual: 'debito' | 'credito') => g.flatMap(l => (l[qual] ? [{ lado: l[qual]!, valor: emCentavos(l.valor) }] : []));
       const deb = lados('debito'), cred = lados('credito');
-      const debNoDisponivel = deb.filter(x => plano.ehDisponivel(x.lado)), credNoDisponivel = cred.filter(x => plano.ehDisponivel(x.lado));
-      if (!debNoDisponivel.length && !credNoDisponivel.length) continue;
+      const foraDoDisponivel = (l: { lado: LadoDaDefis; valor: number }[]) => l.filter(x => !plano.ehDisponivel(x.lado));
       const soma = (l: { valor: number }[]) => l.reduce((s, x) => s + x.valor, 0);
-      const fecha = soma(deb) === soma(cred);
-      if (fecha && !debNoDisponivel.length && credNoDisponivel.length === cred.length) deb.forEach(x => pagar(x.lado, mes, x.valor));
-      else if (fecha && !credNoDisponivel.length && debNoDisponivel.length === deb.length) cred.forEach(x => entrar(x.lado, mes, x.valor));
-      // só entre caixa e banco: não é pagamento
-      else if (!(debNoDisponivel.length === deb.length && credNoDisponivel.length === cred.length)) naoRepartido[mes] += soma(credNoDisponivel);
+      const debFora = foraDoDisponivel(deb), credFora = foraDoDisponivel(cred);
+      const noDisponivel = soma(cred) - soma(credFora);
+      if (!noDisponivel && soma(deb) === soma(debFora)) continue;
+      if (soma(deb) !== soma(cred)) { naoRepartido[mes] += noDisponivel; continue; }
+      // o que saiu de verdade: o crédito no caixa e no banco menos o que entrou neles (transferência)
+      const saiu = noDisponivel - (soma(deb) - soma(debFora));
+      if (saiu > 0) debFora.forEach(x => pagar(x.lado, mes, Math.round(x.valor * saiu / soma(debFora))));
+      else if (saiu < 0) credFora.forEach(x => entrar(x.lado, mes, Math.round(x.valor * -saiu / soma(credFora))));
     }
   });
 
@@ -288,7 +293,7 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
     const nome = normal(d.descricao);
     if (resultado(d)) {
       if (/DEVOLUC.*VENDA/.test(nome)) return 'devolucaoVenda';
-      if (/USO E CONSUMO|MATERIA(L|IS) (DE|PARA) (USO|CONSUMO)/.test(nome)) return 'usoConsumo';
+      if (/USO E CONSUMO|MATERIA(L|IS) (DE|PARA) (USO|CONSUMO)|COMBUSTIVE/.test(nome)) return 'usoConsumo';
       if (/FRETE|CARRETO/.test(nome)) return plano.ehCusto(d) ? 'cte' : null;
       if (/SERVICOS? (DE TERCEIROS|TOMADOS)/.test(nome)) return 'servico';
       return /^COMPRAS?\b/.test(nome) ? 'compra' : null;
@@ -347,7 +352,7 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
     // o que já conta pelo lançamento, e o adiantamento (conta na baixa), não contam de novo no pagamento
     // a compra paga na hora e a devolução de venda já estão no quadro (e, a compra, nas duplicatas)
     const jaContado = (peloNome && LANCADAS.has(peloNome)) || plano.ehAdiantamento(p.lado) || (!peloNome && resultado(p.lado) && !!compraDe(p.lado, null));
-    const destino = ajustes[p.lado.reduzida] ?? (jaContado ? 'fora' : peloNome);
+    const destino = ajustes[p.lado.reduzida] ?? (jaContado ? 'fora' : peloNome ?? (resultado(p.lado) ? 'outros' : null));
     p.meses.forEach((v, i) => {
       if (destino === 'fornecedores') fornecedores[i] += v;
       else if (destino === 'emprestimo') emprestimosPagos[i] += v;
@@ -357,7 +362,8 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
   });
   const contas = [...pagas, ...lancadas].sort((a, b) => a.classificador.localeCompare(b.classificador, 'pt-BR', { numeric: true }));
   // a guia do FGTS recolhe junto o consignado descontado no mês anterior
-  for (let i = 1; i < 12; i++) if (valores[i].fgts > 0) valores[i].fgts = Math.max(0, valores[i].fgts - consignado[i - 1]);
+  const deDezembro = emCentavos(antes.consignadoDeDezembro ?? 0);
+  for (let i = 0; i < 12; i++) if (valores[i].fgts > 0) valores[i].fgts = Math.max(0, valores[i].fgts - (i ? consignado[i - 1] : deDezembro));
 
   const saldo = (m: MesDoAlterdata | null, campo: 'saldoAnterior' | 'saldoAtual', serve: (c: ContaDaDefis) => boolean) =>
     m && emReais(-m.contas.filter(c => c.tipo === 1 && serve(c)).reduce((s, c) => s + emCentavos(c[campo]), 0) || 0);
@@ -366,7 +372,7 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
 
   const mesesSemDados = competencias.filter((_, i) => !porMes[i]);
   const avisos = doAno.flatMap(m => (m.alertaDados ? [m.competencia + ': ' + m.alertaDados] : []));
-  if (consignado.some(Boolean) && valores[0].fgts) avisos.push('O FGTS de janeiro pode incluir o consignado descontado em dezembro (o balancete dele não está aqui).');
+  if (consignado.some(Boolean) && valores[0].fgts && antes.consignadoDeDezembro === undefined) avisos.push('O FGTS de janeiro pode incluir o consignado descontado em dezembro (o balancete dele não está aqui).');
   if (!porMes[0]) avisos.push('Falta o balancete de janeiro: os saldos do começo do ano ficam em branco.');
 
   const estoqueInicial = saldo(porMes[0], 'saldoAnterior', noEstoque);
@@ -385,6 +391,10 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
     emprestimosPagos: emprestimosPagos.map(emReais),
     naoRepartido: naoRepartido.map(emReais),
     contas,
+    saldoNoBalancete: (() => {
+      const ultimo = doAno[doAno.length - 1] ?? null;
+      return ultimo && { competencia: ultimo.competencia, caixa: saldo(ultimo, 'saldoAtual', noCaixa('caixa'))!, banco: saldo(ultimo, 'saldoAtual', noCaixa('banco'))! };
+    })(),
     caixaInicial: saldo(porMes[0], 'saldoAnterior', noCaixa('caixa')),
     bancoInicial: saldo(porMes[0], 'saldoAnterior', noCaixa('banco')),
     estoqueInicial,
