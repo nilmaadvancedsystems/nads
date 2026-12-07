@@ -37,7 +37,7 @@ LAYOUT = 'Importação Personalizada - Excel'
 # os lotes da Vendas no cartão (04/12/2026, Vitor: "em lotes diferentes": "Cielo em CIELO 10/2026 e vendas sem cartão, SAIDAS/2026"):
 # o da bandeira por mês e o das saídas por ano. Esses o robô pesquisa primeiro e, sem eles, cria uma vez com o nome pedido (da
 # próxima vez a pesquisa acha). O MOVIMENTO nunca é criado
-LOTES_QUE_CRIA = re.compile(r'^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}/\d{4}$|^SAIDAS/\d{4}$')
+LOTES_QUE_CRIA = re.compile(r'^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}/\d{4}$|^SAIDAS/\d{4}$|^BNB [A-Z]{3} A [A-Z]{3}$')   # o BNB da 581 (07/12/2026, Vitor: "em um novo lote chamado BNB JAN a OUT")
 _PEDIDO = LOTE.strip().upper()
 LOTE_NADS = _PEDIDO if re.match(r'^MOVIMENTO \d{4}$', _PEDIDO) or LOTES_QUE_CRIA.match(_PEDIDO) else 'MOVIMENTO ' + time.strftime('%Y')
 PODE_CRIAR = bool(LOTES_QUE_CRIA.match(LOTE_NADS))
