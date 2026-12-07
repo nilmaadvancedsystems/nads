@@ -1210,13 +1210,22 @@ def lote_existente(sel, radio, lote):
         fechar_pesquisa()
         diag('não achei a caixa da pesquisa do lote: sigo para o Novo')
         return False
-    clicar(cx, 'pesquisa do lote')
-    keyboard.send_keys('{END}+{HOME}{DEL}{END}{BACKSPACE 60}', pause=0.01)
-    keyboard.send_keys(_teclas(lote), pause=0.03, with_spaces=True)
-    keyboard.send_keys('{ENTER}', pause=0.05)
-    time.sleep(2)
-    n = encontrados()
-    diag('a pesquisa do lote "' + lote + '": ' + str(n) + ' encontrado(s)')
+    # só um lote achado serve (07/12/2026, 287: a pesquisa não filtrou, vieram 412, e o Selecionar pegou outro lote; o Alterdata recusou)
+    n = None
+    for _ in range(3):
+        clicar(cx, 'pesquisa do lote')
+        keyboard.send_keys('{END}+{HOME}{DEL}{END}{BACKSPACE 60}', pause=0.01)
+        keyboard.send_keys(_teclas(lote), pause=0.03, with_spaces=True)
+        keyboard.send_keys('{ENTER}', pause=0.05)
+        time.sleep(2)
+        n = esperar(lambda: encontrados() if encontrados() == 1 else None, 4, .5) or encontrados()
+        diag('a pesquisa do lote "' + lote + '": ' + str(n) + ' encontrado(s), na caixa "' + valor(cx) + '"')
+        if n == 1 or (n is not None and n < 1):
+            break
+    if n and n != 1:
+        fechar_pesquisa()
+        fechar_sem_gravar(sel)
+        falhar('a pesquisa do lote "' + lote + '" trouxe ' + str(n) + ' lotes, e não um só; não escolhi nenhum (peça pelo código do lote)')
     if not n:
         fechar_pesquisa()
         passo('o lote "' + lote + '" ainda não existe')
