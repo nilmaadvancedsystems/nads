@@ -12,6 +12,8 @@ export interface DocsDaCentral {
   maquinas: Record<r.IdMaquina, r.EstadoDaMaquina | null>;
   atividades: entregas.AtividadeDoRobo[];
   comandos: r.Comando[];
+  /** os robôs nos PCs das pessoas (só para ver) */
+  pcs: r.DocsDosPcs;
 }
 
 /** O que a tela pede (porNome: o nome de quem está na tela, para o histórico). */
@@ -116,6 +118,15 @@ export function docsDeExemplo(agora = Date.now()): DocsDaCentral {
       atividade('a10', 140, 'vm', 'cobranca', 'Cobrança enviada para 14 clientes'),
       atividade('a11', 200, 'pc', 'alterdata', 'Tirou o razão da 571 (01 a 10/2026)'),
     ],
+    pcs: {
+      sinais: r.lerSinaisDosPcs({ maquinas: { 'pc-vitor': { em: ha(2), contabil: 'ok', fiscal: 'fechado' } } }),
+      pedidos: [
+        { status: 'trabalhando', tipo: 'razaoConta', conta: '40101', codigo: 145, inicioEm: ha(1), andamento: { etapa: 'exportando para o Excel', pct: 88 } },
+        { status: 'pendentePc', tipo: 'fiscal', relatorio: 'entradas', codigo: 301 },
+        { status: 'pronto', tipo: 'balancetePeriodo', codigo: 205, fimEm: ha(12) },
+        { status: 'erro', tipo: 'razaoConta', conta: '10502', codigo: 77, fimEm: ha(50), erro: 'Movimento 10/2026 não importado' },
+      ].map((p, i) => r.lerPedidoDoPc('ex-pc' + i, { competencia: '2026-01', ate: '2026-10', criadoEm: ha(3 + i * 15), criadoPorUid: r.ROBOS_DE_PC[0]?.uid, ...p })),
+    },
     comandos: [
       { id: 'c1', maquina: 'servidor', robo: 'sieg', acao: 'limpar-fila', tarefa: '', por: 'uid-vitor', porNome: 'Vitor', em: ha(130), status: 'feito', mensagem: '2 pedidos travados viraram erro.', respondidoEm: ha(130) },
       { id: 'c2', maquina: 'escritorio', robo: 'ia', acao: 'pausar', tarefa: '', por: 'uid-vitor', porNome: 'Vitor', em: ha(48), status: 'feito', mensagem: 'Pausado.', respondidoEm: ha(48) },

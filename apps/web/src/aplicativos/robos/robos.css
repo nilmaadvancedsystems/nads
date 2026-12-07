@@ -278,6 +278,7 @@
 .cr-maquina-ficha-topo { display: flex; align-items: baseline; justify-content: space-between; gap: var(--e3); }
 .cr-maquina-ficha-topo h2 { font-size: var(--f-lg); font-weight: 600; }
 .cr-barras { display: flex; flex-direction: column; gap: var(--e2); margin: var(--e3) 0; }
+.cr-maquina-ficha > p + .cr-dl { margin-top: var(--e3); }
 .cr-barra { display: grid; grid-template-columns: 64px minmax(0, 1fr) 44px; align-items: center; gap: var(--e3); font-size: var(--f-sm); }
 .cr-barra-rotulo { color: var(--ink-muted); }
 .cr-barra-trilho { height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
