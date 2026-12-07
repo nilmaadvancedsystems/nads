@@ -70,7 +70,7 @@ export function useFolhaDoLcdpr() {
     /** as guias escolhidas: o valor para conferir ou digitar */
     guias: escolhidos.filter(i => lcdpr.TIPOS_DA_FOLHA[i.tipo].guia).map(i => ({
       id: i.id, nome: linha(i).nome, valor: valores[i.id] ?? (i.valor ? formatos.brl(i.valor) : ''),
-      dica: i.tipo === 'inss' ? 'O valor da DARF paga.' : i.conferir ? 'Teve rescisão nesse mês: confira na guia.' : 'Só o FGTS, sem o consignado que vem junto na guia.',
+      dica: i.tipo === 'inss' ? 'O valor da DARF paga.' : i.conferir ? 'Teve rescisão ou ajuste nesse mês: confira na guia.' : 'Só o FGTS, sem o consignado que vem junto na guia.',
     })),
     setValor: (id: string, v: string) => setValores(x => ({ ...x, [id]: v })),
     total: formatos.reais(escolhidos.reduce((t, i) => t + valorDe(i), 0)),

@@ -31,10 +31,14 @@ const FAZENDAS = { 62: '001', 228: '002', 226: '003', 555: '007' };
 const TIPO = { M: 'folha', F: 'ferias', R: 'rescisao', 1: 'decimo', 2: 'decimo' };
 
 const semAcento = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/º/g, 'o').replace(/\s+/g, ' ').trim().toLowerCase();
-/** os eventos de FGTS conhecidos: 'guia' soma na do mês, 'multa' vai à parte, 'rescisao' só marca a guia para conferir */
+/** os eventos de FGTS conhecidos: 'guia' soma na do mês, 'multa' vai à parte, 'rescisao' e 'conferir' só marcam a guia para conferir */
 const EVENTOS_DO_FGTS = {
   'fgts em folha': 'guia', 'fgts em ferias': 'guia', 'fgts 13o salario (adiantamento)': 'guia',
-  'fgts mes da rescisao': 'rescisao', 'fgts 13o salario rescisorio': 'rescisao', 'multa fgts': 'multa',
+  // o da 2ª parcela (processo 2) vai na guia de dezembro, paga em janeiro
+  'fgts 13o salario': 'guia',
+  'fgts mes da rescisao': 'rescisao', 'fgts 13o salario rescisorio': 'rescisao', 'fgts aviso previo indenizado': 'rescisao', 'multa fgts': 'multa',
+  // pequeno e sem base de cálculo (12/2025): não se sabe se entrou na guia
+  'ajuste fgts 13o (adiantamento)': 'conferir',
 };
 
 const cinco = c => String(c).padStart(5, '0');
@@ -52,7 +56,7 @@ const mesSeguinte = c => { const [a, m] = c.split('-').map(Number); return m ===
 function itensDaFolha({ linhas, eventos, ano, lidoEm }) {
   const soma = new Map();
   const somar = (id, base, valor) => { const i = soma.get(id) || { id, ...base, valor: 0 }; i.valor += valor; if (base.competencia < i.competencia) i.competencia = base.competencia; soma.set(id, i); };
-  const guias = new Map(), comFolha = new Map(), comRescisao = new Set();
+  const guias = new Map(), comFolha = new Map(), paraConferir = new Set();
   for (const [codigo, lista] of linhas) {
     const imovel = FAZENDAS[codigo];
     for (const l of lista) {
@@ -75,7 +79,7 @@ function itensDaFolha({ linhas, eventos, ano, lidoEm }) {
       const papel = EVENTOS_DO_FGTS[nome];
       if (!papel) throw new Error('evento de FGTS que o robô não conhece: "' + nome + '" (processo ' + l.tpprocesso + ')');
       if (papel === 'guia') guias.set(competencia, (guias.get(competencia) || 0) + valor);
-      else comRescisao.add(competencia);
+      else paraConferir.add(competencia);
       if (papel === 'multa') somar('multa-' + codigo + '-' + competencia, { tipo: 'multa', imovel, competencia, data: vence }, valor);
     }
   }
@@ -83,7 +87,7 @@ function itensDaFolha({ linhas, eventos, ano, lidoEm }) {
   for (const [competencia, valor] of guias) {
     // a guia junta as quatro fazendas: sem a folha de todas, a soma sairia menor
     if ((comFolha.get(competencia)?.size || 0) < linhas.size) { incompletas.push(competencia); continue; }
-    soma.set('fgts-' + competencia, { id: 'fgts-' + competencia, tipo: 'fgts', imovel: '001', competencia, data: mesSeguinte(competencia) + '-20', valor, ...(comRescisao.has(competencia) ? { conferir: true } : {}) });
+    soma.set('fgts-' + competencia, { id: 'fgts-' + competencia, tipo: 'fgts', imovel: '001', competencia, data: mesSeguinte(competencia) + '-20', valor, ...(paraConferir.has(competencia) ? { conferir: true } : {}) });
   }
   const todos = [...soma.values()].map(i => ({ ...i, valor: centavos(i.valor) }));
   const itens = todos.filter(i => i.valor > 0).sort((a, b) => a.data.localeCompare(b.data) || a.id.localeCompare(b.id));

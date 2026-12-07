@@ -18,7 +18,7 @@ function igual(nome, obtido, esperado) {
 
 const LINHAS = [
   { codigo: 10, razao: 'DORNAS HAVANA LTDA', doc: '36.462.778/0001-60', regime: 'Simples', bancos: ['bradesco', 'sicoob'] },   // os bancos do cadastro (a trava do banco, 28/10/2026)
-  { codigo: 66, razao: 'ADERLEI DOS SANTOS & CIA LTDA', doc: '03.149.551/0001-00', regime: 'Presumido' },
+  { codigo: 66, razao: 'ADERLEI DOS SANTOS & CIA LTDA', doc: '90.909.177/0001-06', regime: 'Presumido' },
   { codigo: 161, razao: 'FERNANDO EXEMPLO DA SILVA', doc: '11.426.314/0001-77', regime: 'Simples' },
   { codigo: 413, razao: 'BRAZILIAN FLORESTAL LTDA', doc: '11.536.337/0001-70', regime: 'Presumido' },
   { codigo: 3, razao: 'TRES COMERCIO LTDA', doc: '27.872.981/0001-13', regime: 'Simples' },
@@ -100,7 +100,7 @@ igual('retorno do lote: quarentena', d.acao, 'DESCARTAR');
 const inut = '<procInutNFe><inutNFe><infInut Id="ID3126"><tpAmb>1</tpAmb><xServ>INUTILIZAR</xServ><cUF>31</cUF><ano>26</ano><CNPJ>36462778000160</CNPJ><mod>65</mod><serie>1</serie><nNFIni>2130803</nNFIni><nNFFin>2130805</nNFFin><xJust>falha</xJust></infInut></inutNFe><retInutNFe><infInut><cStat>102</cStat><dhRecbto>2026-03-14T10:00:00-03:00</dhRecbto><nProt>131260000000001</nProt></infInut></retInutNFe></procInutNFe>';
 d = R.decidir({ nome: 'x-InutNFe.xml', rel: 'IMPORTAÇÃO\\x-InutNFe.xml', xml: inut }, ctx);
 igual('inutilização: XML\\NFC-e\\INUTILIZAÇÕES, o nome com a data e a faixa', [d.acao, d.cliente, d.destinoRelativo, d.nomeFinal], ['ARQUIVAR', 10, '10 - DORNAS HAVANA LTDA\\FISCAL\\SIMPLES NACIONAL\\12. XML\\NFC-e\\INUTILIZAÇÕES\\03', '14-03-2026 - INUTILIZACAO NFC-e 2130803 A 2130805 SERIE 1.xml']);
-d = decidirMig('0010 - DORNAS HAVANA LTDA - ME\\DEPARTAMENTO FISCAL\\DESTDA\\2024\\04-2024.pdf', 'recibo de entrega\nCNPJ 03.149.551/0001-00');
+d = decidirMig('0010 - DORNAS HAVANA LTDA - ME\\DEPARTAMENTO FISCAL\\DESTDA\\2024\\04-2024.pdf', 'recibo de entrega\nCNPJ 90.909.177/0001-06');
 igual('o conteúdo traz o CNPJ de outra empresa cliente: ele vence a pasta de origem (Vitor, 26/10/2026)', [d.acao, d.cliente], ['ARQUIVAR', 66]);
 d = decidirMig('0066 - ADERLEI DOS SANTOS & CIA LTDA - EPP\\DEPARTAMENTO FISCAL\\DESTDA\\2026\\02-2026.pdf', 'recibo de entrega sem titulo conhecido');
 igual('DESTDA num cliente do Presumido: a árvore do regime não tem a pasta', [d.acao, d.motivo], ['NAO_IDENTIFICADO', 'TIPO_INCOMPATIVEL_COM_REGIME']);
@@ -114,7 +114,7 @@ igual('DESTDA de 2021 de um cliente hoje do Presumido: na pasta do Simples (a De
   const d1 = R.decidir(e, ctx21);
   const d2 = MIG.decidir(e, ctx21, d1);
   igual('o cliente pela pasta conferida (o extrato sem CNPJ): arquiva na 10', [d1.acao === 'ARQUIVAR' || d1.motivo, d2 ? d2.acao : (d1.acao === 'ARQUIVAR' ? 'já arquivava' : null), (d2 || d1).cliente], [d1.acao === 'ARQUIVAR' ? true : d1.motivo, d1.acao === 'ARQUIVAR' ? 'já arquivava' : 'ARQUIVAR', 10]);
-  const e2 = Object.assign({}, e, { texto: [e.texto[0] + '\nCNPJ 03.149.551/0001-00'] });
+  const e2 = Object.assign({}, e, { texto: [e.texto[0] + '\nCNPJ 90.909.177/0001-06'] });
   const d3 = R.decidir(e2, ctx21);
   igual('o conteúdo com o CNPJ de outro cliente: a pasta não vale', d3.acao === 'NAO_IDENTIFICADO' ? !MIG.clientePelaPasta(e2, ctx21, d3) || MIG.clientePelaPasta(e2, ctx21, d3).cliente !== 10 : Number(d3.cliente) !== 10, true);
 }

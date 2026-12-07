@@ -3,7 +3,7 @@
 // Prepara a cópia do robô (copia o TESTERESTORE, gfix read_only) e lê o balancete de um período, salvando um JSON FORA do
 // repositório. Imprime só CONTAGENS — nenhum valor de cliente vai para a tela/log. Depois rode conferir-sci-oficial.js.
 //
-//   node ler-sci-uma-vez.js --empresa 03149551000100 --de 2026-02-01 --ate 2026-10-31 --saida D:\nads-dados\sci\bal66.json
+//   node ler-sci-uma-vez.js --empresa 11222333000181 --de 2026-02-01 --ate 2026-10-31 --saida D:\nads-dados\sci\bal66.json
 //   (--empresa aceita CNPJ (11/14 dígitos) ou o BDCODEMP; --sem-copia pula a cópia se você já copiou à mão)
 const fs = require('fs');
 const s = require('./sci-banco');
