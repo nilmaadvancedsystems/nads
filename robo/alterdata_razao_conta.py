@@ -1357,10 +1357,22 @@ def inserir_lancamento(h):
         t = texto_da_mensagem(m)
         responder_nao(m)
         desistir('o Contábil avisou ao preencher: ' + t)
-    clicar(campos['historico'], 'histórico')
-    keyboard.send_keys('^a{DEL}', pause=0.02)
-    keyboard.send_keys(_teclas(hist), pause=0.02, with_spaces=True)
-    time.sleep(1)
+    # o histórico padrão passa vazio antes do texto, como no editarDebito (07/12/2026, 287: o texto ficou vazio na tela); se o texto
+    # ainda assim não ficar, mais uma vez
+    for _ in range(2):
+        padrao = caixa_em(f, 28, 410)
+        if padrao is not None:
+            limpar_e_digitar(padrao, '', 'histórico padrão (vazio)')
+            time.sleep(.6)
+        if mensagens():
+            break
+        clicar(caixa_em(f, 286, 402, 'TcxCustomInnerMemo') or campos['historico'], 'histórico')
+        time.sleep(.3)
+        keyboard.send_keys('^a{DEL}', pause=0.03)
+        keyboard.send_keys(_teclas(hist), pause=0.02, with_spaces=True)
+        time.sleep(1)
+        if mensagens() or ' '.join(valor(caixa_em(f, 286, 402, 'TcxCustomInnerMemo') or campos['historico']).split()) == ' '.join(hist.split()):
+            break
     for m in mensagens():
         t = texto_da_mensagem(m)
         responder_nao(m)
@@ -1377,8 +1389,8 @@ def inserir_lancamento(h):
         desistir('o Alterdata não mostrou o nome das contas')
     if NOME_TEM and norm(NOME_TEM) not in norm(nome_cred):
         desistir('a conta credora ' + cred + ' é "' + nome_cred + '", sem "' + NOME_TEM + '" no nome')
-    if norm(hist[:20]) not in norm(memo):
-        desistir('o histórico não ficou na tela')
+    if ' '.join(memo.split()) != ' '.join(hist.split()):
+        desistir('o histórico não ficou como pedi ("' + memo[:120] + '")')
     g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
     if not g:
         desistir('não achei o Gravar do lançamento')
