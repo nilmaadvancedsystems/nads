@@ -80,13 +80,13 @@ describe('apuração da DEFIS pelo razão', () => {
     expect(a.meses[0].agua).toBe(0);
   });
 
-  it('a despesa sem coluna própria vai para Outros; a conta do passivo que ninguém conhece fica para decidir', () => {
+  it('a despesa sem coluna própria vai para Outros; a conta a pagar que ninguém conhece também', () => {
     expect(a.meses[0].outros).toBe(33);
     expect(a.contas.find(c => c.descricao === 'Brindes e Mimos')).toMatchObject({ destino: 'outros', total: 33 });
     const desconhecida = lado(60, '2.1.9.01.001', 'Valores a Repassar');
     const r = apurarDefis(2026, [mes('2026-01', [lanc('2026-01-05', desconhecida, banco, 10)])]);
-    expect(r.contas[0].destino).toBeNull();
-    expect(r.meses[0].outros).toBe(0);
+    expect(r.contas[0].destino).toBe('outros');
+    expect(r.meses[0].outros).toBe(10);
   });
 
   it('o ajuste à mão vale no lugar da regra', () => {
@@ -129,6 +129,49 @@ describe('apuração da DEFIS pelo razão', () => {
     expect(a.mesesSemDados).toHaveLength(10);
     expect(apurarDefis(2026, [dezembro])).toMatchObject({ caixaInicial: null, bancoInicial: null });
     expect(apurarDefis(2026, [dezembro]).avisos.join(' ')).toContain('janeiro');
+  });
+});
+
+describe('as regras acertadas nas outras empresas', () => {
+  const grupos: [string, string][] = [['1.1.5', 'OUTROS CREDITOS'], ['1.2', 'IMOBILIZADO'], ['2.1.7', 'OUTRAS OBRIGACOES'], ['4', 'DESPESAS'], ['4.1', 'DESPESAS ADMINISTRATIVAS'], ['5', 'RECEITAS'], ['5.1', 'RECEITAS NAO OPERACIONAIS']];
+  const apurar = (...l: LancamentoDaDefis[]) => {
+    const m = mes('2026-01', l);
+    return apurarDefis(2026, [{ ...m, contas: [...m.contas, ...grupos.map(([classificador, descricao], i) => ({ reduzida: 700 + i, classificador, descricao, tipo: 0, saldoAnterior: 0, saldoAtual: 0 }))] }]);
+  };
+  const dia = '2026-01-05';
+  const manutencao = lado(70, '4.1.3.01.001', 'Conservação e Manutenção');
+  const cartao = lado(71, '2.1.7.01.001', 'Cartão de Crédito a Pagar');
+
+  it('a despesa a prazo de fornecedor conta uma vez, no lançamento', () => {
+    const a = apurar(lanc(dia, manutencao, fornecedor, 80), lanc(dia, fornecedor, banco, 80));
+    expect(a.meses[0].outros).toBe(80);
+  });
+  it('o cartão de crédito é meio de pagamento: a fatura paga não conta de novo', () => {
+    const a = apurar(lanc(dia, manutencao, cartao, 60), lanc(dia, cartao, banco, 60));
+    expect(a.meses[0].outros).toBe(60);
+  });
+  it('maquininha e lucro distribuído não são despesa; imposto do Presumido é', () => {
+    const a = apurar(
+      lanc(dia, lado(72, '1.1.5.01.001', 'Maquininha Adm. Cartões'), banco, 500),
+      lanc(dia, lado(73, '2.1.7.01.002', 'Lucros a Distribuir'), banco, 900),
+      lanc(dia, lado(74, '2.1.7.01.003', 'Provisão Contribuição Social s/ Lucro Líquido'), banco, 40),
+    );
+    expect(a.meses[0].outros).toBe(40);
+  });
+  it('o terreno parcelado vai para o ativo a prazo, e o bem pago na hora conta uma vez', async () => {
+    const a = apurar(lanc(dia, lado(75, '2.1.7.01.004', 'Terreno a Pagar'), banco, 300), lanc(dia, lado(76, '1.2.1.01.001', 'Máquinas'), fornecedor, 100), lanc(dia, lado(76, '1.2.1.01.001', 'Máquinas'), banco, 50));
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await preencherPlanilhaDaDefis(await modelo(), a, { empresa: 'X' })).buffer);
+    expect(wb.getWorksheet('DRE')!.getCell('AB3').value).toBe(400);
+    expect(wb.getWorksheet('DRE')!.getCell('AC3').value).toBe(50);
+    expect(a.meses[0].outros).toBe(0);
+  });
+  it('a conta a pagar sem a despesa na coluna vale pelo pagamento', () => {
+    expect(apurar(lanc(dia, lado(77, '2.1.7.01.005', 'Aluguel a Pagar'), banco, 700)).meses[0].aluguel).toBe(700);
+  });
+  it('a venda fora da receita bruta é achada pelo nome; a do imobilizado, não', () => {
+    const a = apurar(lanc(dia, caixa, lado(78, '5.1.1.01.001', 'Vendas de Mercadorias'), 1000), lanc(dia, caixa, lado(79, '5.1.1.01.002', 'Vendas de Bens do Ativo Imobilizado'), 99));
+    expect(a.contabil.saidas.venda).toBe(1000);
   });
 });
 

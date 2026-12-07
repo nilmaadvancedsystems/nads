@@ -82,15 +82,18 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
   const quadro = fiscal ? { ...fiscal, entradas: { ...fiscal.entradas, servico: fiscal.entradas.servico || apuracao.contabil.entradas.servico } } : apuracao.contabil;
   for (const [tipo, l] of Object.entries(LINHAS_DAS_ENTRADAS)) por(dre, 'C' + l, quadro.entradas[tipo as Entrada]);
   for (const [tipo, l] of Object.entries(LINHAS_DAS_SAIDAS)) por(dre, 'C' + l, quadro.saidas[tipo as Saida]);
+  // o bem parcelado sem nota (terreno, consórcio) vem do razão e soma ao que as notas ou o contábil dão
+  const parcelado = (id: string, i: number) => (id === 'dupAtivoPrazo' ? apuracao.meses[i].dupAtivoPrazo : 0);
+  const juntos = (a: number, b: number) => Math.round((a + b) * 100) / 100;
   const letraDe = (id: string) => COLUNAS_DA_DRE.find(c => c.id === id)!.letra;
   if (fiscal?.temColunas) {
-    fiscal.duplicatas.forEach((m, i) => { for (const id of COLUNAS_DE_DUPLICATA) por(dre, letraDe(id) + (3 + i), m[id]); });
+    fiscal.duplicatas.forEach((m, i) => { for (const id of COLUNAS_DE_DUPLICATA) por(dre, letraDe(id) + (3 + i), juntos(m[id], parcelado(id, i))); });
   } else {
     apuracao.contabil.duplicatas.forEach((m, i) => {
       for (const id of COLUNAS_DE_DUPLICATA) {
         if (!m[id]) continue;
         const celula = dre.getCell(letraDe(id) + (3 + i));
-        por(dre, letraDe(id) + (3 + i), m[id]);
+        por(dre, letraDe(id) + (3 + i), juntos(m[id], parcelado(id, i)));
         // o estilo é copiado: as células do modelo dividem o mesmo objeto
         celula.style = { ...celula.style, font: { ...celula.style.font, color: { argb: 'FFE26B0A' } } };
       }
