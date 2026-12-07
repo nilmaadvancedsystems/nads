@@ -146,6 +146,30 @@ def tirar_outros_da_frente(h, log=None):
     return len(feitas)
 
 
+def texto_da_caixa(hd, serve):
+    """O texto de uma caixa do DevExpress (ou da de dentro) pelo WM_GETTEXT, que lê caixa de outro programa (o UI Automation e o
+    GetWindowText voltam vazios). serve(texto) diz se é o que se procura; '' sem leitura."""
+    import ctypes
+    import win32gui
+
+    def ler(h):
+        try:
+            n = win32gui.SendMessage(h, win32con.WM_GETTEXTLENGTH, 0, 0)
+            buf = ctypes.create_unicode_buffer(n + 1)
+            ctypes.windll.user32.SendMessageW(h, win32con.WM_GETTEXT, n + 1, buf)
+            return (buf.value or '').strip()
+        except Exception:
+            return ''
+    if not hd:
+        return ''
+    todos = [hd]
+    try:
+        win32gui.EnumChildWindows(hd, lambda x, _: todos.append(x) or True, None)
+    except Exception:
+        pass
+    return next((t for t in map(ler, todos) if serve(t)), '')
+
+
 # ---------------------------------------------------------------- o programa minimizado (07/12/2026)
 # O Contábil e o Fiscal minimizados (pela pessoa ou pelo tirar_outros_da_frente) escondem todas as janelas: só a TApplication fica,
 # recolhida. O robô não via a TfrmPrincipal e dizia "fechado" com o programa aberto, e o pedido ficava parado na fila.
