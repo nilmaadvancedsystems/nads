@@ -5,6 +5,7 @@
 // mesmo tempo esperam a vez; o mesmo mês da mesma empresa já na fila não entra de novo (a tela mostra o que já está lá) e,
 // se entrar por duas pessoas ao mesmo tempo, o robô gera uma vez e o segundo pedido aponta para o primeiro (mesmoQue).
 // Interface + a versão de exemplo; a do banco é alterdata.firestore.ts.
+import type { defis } from '@nads/core';
 import { balanceteDeExemplo, dadosDaCompetencia, type BalanceteGuardado } from './alterdataBalancete';
 
 export type RelatorioDoAlterdata = 'balancete' | 'razao';
@@ -51,6 +52,8 @@ export interface PedidoMensalDoAlterdata {
 /** O Contábil de cada máquina do robô (o servidor; o PC só quando ligado lá): ok | login | fechado | dois | erro. */
 export interface ContabilDoRobo { carregado: boolean; maquinas: readonly { onde: string; contabil: string; em: string }[] }
 
+export interface TotaisGuardados<T> { carregado: boolean; versao: string; dados: T | null }
+
 export interface RepoAlterdata {
   exemplos: boolean;
   /** os pedidos mensais da empresa (o mais novo primeiro) */
@@ -65,6 +68,10 @@ export interface RepoAlterdata {
   arquivo(p: PedidoMensalDoAlterdata, relatorio: RelatorioDoAlterdata): Promise<{ bytes: Uint8Array; nome: string } | null>;
   /** o balancete e o razão do mês que o robô guardou do backup (02/12/2026) */
   balancete(codigo: number, competencia: string): BalanceteGuardado;
+  /** os totais do Fiscal do ano para a DEFIS (defisFiscal); null = o robô não gravou (a planilha sai só pelo contábil) */
+  totaisDoFiscal(codigo: number, ano: number): TotaisGuardados<defis.TotaisDoFiscal>;
+  /** os totais do DP do ano para a DEFIS (defisDp), só a soma da empresa; null = o robô não gravou */
+  totaisDoDp(codigo: number, ano: number): TotaisGuardados<defis.TotaisDoDp>;
   assinar(aoMudar: () => void): () => void;
   versao(): number;
 }
@@ -84,6 +91,8 @@ export function tipoDoArquivo(nome: string): string {
 }
 
 /** Nos exemplos: um pedido anda sozinho (na fila → com o robô → pronto) em 4 s; o razão de exemplo sai com erro. */
+const SEM_TOTAIS: TotaisGuardados<never> = { carregado: true, versao: '', dados: null };
+
 export function criarAlterdataMemoria(): RepoAlterdata {
   let ver = 0;
   const ouvintes = new Set<() => void>();
@@ -143,6 +152,8 @@ export function criarAlterdataMemoria(): RepoAlterdata {
       return { bytes: new TextEncoder().encode('exemplo;' + relatorio + ';' + p.competencia + '\n'), nome: a.nome.replace(/\.xlsx$/, '.csv') };
     },
     balancete: (codigo, competencia) => ({ carregado: true, dados: dadosDaCompetencia([balanceteDeExemplo(codigo)], competencia), erro: '' }),
+    totaisDoFiscal: () => SEM_TOTAIS,
+    totaisDoDp: () => SEM_TOTAIS,
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
     versao: () => ver,
   };

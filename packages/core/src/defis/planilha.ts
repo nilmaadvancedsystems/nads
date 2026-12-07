@@ -23,7 +23,7 @@ const linhas = (de: number, ate: number) => Array.from({ length: ate - de + 1 },
  * `fiscal`: a apuração das notas, quando houver; sem ela vale o que o contábil sabe. `manterSocios`: o modelo é desta
  * mesma empresa, então os nomes, os percentuais e o CNPJ dele ficam; sem dizer, vale o nome escrito na aba DEFIS.
  */
-export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array, apuracao: ApuracaoDaDefis, dados: { empresa: string; cnpj?: string; fiscal?: ApuracaoDoFiscal; manterSocios?: boolean; dezembroAnterior?: { comercio: number; servico: number } }): Promise<Uint8Array<ArrayBuffer>> {
+export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array, apuracao: ApuracaoDaDefis, dados: { empresa: string; cnpj?: string; fiscal?: ApuracaoDoFiscal; manterSocios?: boolean; dezembroAnterior?: { comercio: number; servico: number }; estoque?: { inicial: number | null; final: number | null } }): Promise<Uint8Array<ArrayBuffer>> {
   const modulo = await import('exceljs');
   const ExcelJS = modulo.default ?? modulo;
   const wb = new ExcelJS.Workbook();
@@ -71,12 +71,16 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
     if (apuracao.mesesSemDados.includes(ano + '-' + String(i + 1).padStart(2, '0'))) return;
     for (const c of COLUNAS_DA_DRE) if (c.doRazao || m[c.id]) por(dre, c.letra + (3 + i), m[c.id]);
   });
+  // o que não é certo fica em laranja (o estilo é copiado: as células do modelo dividem o mesmo objeto)
+  const emLaranja = (endereco: string) => { const c = dre.getCell(endereco); c.style = { ...c.style, font: { ...c.style.font, color: { argb: 'FFE26B0A' } } }; };
+  for (const p of apuracao.previstos) { const [id, i] = p.split(':'); emLaranja(COLUNAS_DA_DRE.find(c => c.id === id)!.letra + (3 + Number(i))); }
   por(dre, 'C17', apuracao.caixaInicial);
   por(dre, 'C18', apuracao.capitalRecebido);
   por(dre, 'C19', apuracao.bancoInicial);
   por(dre, 'C20', apuracao.emprestimosRecebidos);
-  por(defis, 'C21', apuracao.estoqueInicial);
-  por(defis, 'F21', apuracao.estoqueFinal);
+  // o inventário do Fiscal, quando há, vale no lugar do saldo do contábil
+  por(defis, 'C21', dados.estoque?.inicial ?? apuracao.estoqueInicial);
+  por(defis, 'F21', dados.estoque?.final ?? apuracao.estoqueFinal);
   const { fiscal } = dados;
   // o serviço tomado costuma não estar no livro do Fiscal: aí vale o do contábil
   const quadro = fiscal ? { ...fiscal, entradas: { ...fiscal.entradas, servico: fiscal.entradas.servico || apuracao.contabil.entradas.servico } } : apuracao.contabil;
@@ -92,10 +96,8 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
     apuracao.contabil.duplicatas.forEach((m, i) => {
       for (const id of COLUNAS_DE_DUPLICATA) {
         if (!m[id]) continue;
-        const celula = dre.getCell(letraDe(id) + (3 + i));
         por(dre, letraDe(id) + (3 + i), juntos(m[id], parcelado(id, i)));
-        // o estilo é copiado: as células do modelo dividem o mesmo objeto
-        celula.style = { ...celula.style, font: { ...celula.style.font, color: { argb: 'FFE26B0A' } } };
+        emLaranja(letraDe(id) + (3 + i));
       }
     });
   }

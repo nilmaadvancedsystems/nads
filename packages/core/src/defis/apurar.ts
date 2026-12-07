@@ -7,6 +7,8 @@
 //   - impostos, folha, pró-labore e juros: pelo que foi PAGO. Energia, água, telefone, internet, aluguel, honorários,
 //     serviços tomados e frete (CT-e): pelo que foi LANÇADO na despesa do mês (o pagamento dessas contas não conta, a não
 //     ser que a despesa esteja em conta de outro nome e não apareça na coluna);
+//   - o imposto, a guia ou a folha APURADOS e sem o pagamento lançado contam no mês seguinte ao da apuração, até o que
+//     ficou em aberto na conta a pagar (são os "previstos": em laranja na planilha);
 //   - o adiantamento (a funcionário ou fornecedor) conta quando é baixado contra a conta que ele pagou, não quando sai;
 //   - do FGTS sai o crédito consignado que a guia do mês anterior recolheu junto;
 //   - o quadro de entradas e saídas e o faturamento saem do contábil quando não há as notas do Fiscal;
@@ -114,6 +116,8 @@ export interface ApuracaoDaDefis {
   /** jan a dez: o valor de cada coluna */
   meses: Record<ColunaDaDre, number>[];
   mesesSemDados: string[];
+  /** as células que são o valor apurado, porque o pagamento não foi lançado: "coluna:mês" (mês de 0 a 11) */
+  previstos: string[];
   /** pago a fornecedores, por mês (falta repartir nas colunas de duplicatas, com o Fiscal) */
   fornecedores: number[];
   emprestimosPagos: number[];
@@ -142,6 +146,8 @@ export interface ApuracaoDaDefis {
   };
 }
 
+/** as colunas em que o apurado serve quando falta o pagamento */
+const PREVISTAS: ReadonlySet<string> = new Set<ColunaDaDre>(['salario', 'decimo13', 'ferias', 'rescisao', 'prolabore', 'irrf', 'gps', 'fgts', 'das', 'icmsAntecipado', 'icmsSt', 'difal']);
 /** as colunas que valem pelo lançamento da despesa */
 const LANCADAS: ReadonlySet<string> = new Set<ColunaDaDre>(['dupFreteVista', 'servicosTomados', 'aluguel', 'internet', 'telefone', 'energia', 'agua', 'honorarios']);
 const resultado = (c: LadoDaDefis) => !/^[12]/.test(c.classificador);
@@ -373,7 +379,9 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
         else if ((plano.doGrupo(c, GRUPO_DE_VENDA) || (NOME_DE_VENDA.test(nome) && plano.doGrupo(c, /^RECEITAS?\b/))) && !NAO_E_VENDA.test(nome)) {
           const servico = /SERVICO/.test(nome);
           saidas[servico ? 'servico' : 'venda'] += valor;
-          faturamento[servico ? 'servico' : 'comercio'][mes] += valor;
+          // o transporte de carga é serviço no quadro, mas a presunção do lucro dele é 8% (07/12/2026: "Sim, 8%")
+          const carga = /TRANSPORTE|\bFRETES?\b/.test(nome) && !/PASSAGEIRO/.test(nome);
+          faturamento[servico && !carga ? 'servico' : 'comercio'][mes] += valor;
         }
         // o que voltou de uma despesa lançada (dinheiro de volta ou a conta a pagar estornada)
         const x = lancados.get(c.reduzida);
@@ -411,6 +419,41 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
     });
     return { reduzida: p.lado.reduzida, classificador: p.lado.classificador, descricao: p.lado.descricao, destino, base: 'pago', meses: p.meses.map(emReais), total: somaDe(p.meses) };
   });
+  // o apurado sem pagamento: em cada conta a pagar, o que entrou no mês (menos o que saiu sem ser pagamento) vence no outro
+  const apurado = new Map<number, { destino: ColunaDaDre; meses: number[] }>();
+  const mexer = (lado: LadoDaDefis | null, outro: LadoDaDefis | null, mes: number, valor: number) => {
+    if (!lado || !lado.classificador.startsWith('2') || (outro && (plano.ehDisponivel(outro) || plano.ehAdiantamento(outro)))) return;
+    const destino = ajustes[lado.reduzida] ?? destinoPeloNome(plano, lado);
+    if (!destino || !PREVISTAS.has(destino)) return;
+    let x = apurado.get(lado.reduzida);
+    if (!x) apurado.set(lado.reduzida, x = { destino: destino as ColunaDaDre, meses: doze() });
+    x.meses[mes] += valor;
+  };
+  porMes.forEach((m, mes) => {
+    for (const l of m?.lancamentos ?? []) {
+      // na partida múltipla só a apuração (o crédito): o débito dela é o pagamento
+      mexer(l.credito, l.debito, mes, emCentavos(l.valor));
+      if (l.credito) mexer(l.debito, l.credito, mes, -emCentavos(l.valor));
+    }
+  });
+  const previstos = new Set<string>();
+  // vence no mês seguinte: só até o mês depois do último com lançamento
+  const ultimoMes = porMes.reduce((u, m, i) => (m?.lancamentos.length ? i : u), -1);
+  for (const [reduzida, { destino, meses: entrou }] of apurado) {
+    const saiu = pagos.get(reduzida)?.meses ?? doze();
+    const ultimo = Math.min(11, ultimoMes + 1);
+    // o pago em janeiro é o que vinha do ano anterior: não abate o apurado deste ano
+    const doAnoAnterior = Math.min(saiu[0], Math.max(0, emCentavos(porMes[0]?.contas.find(c => c.tipo === 1 && c.reduzida === reduzida)?.saldoAnterior ?? 0)));
+    let aberto = entrou.slice(0, ultimo).reduce((s, v) => s + v, 0) - saiu.reduce((s, v) => s + v, 0) + doAnoAnterior;
+    for (let i = ultimo; i > 0 && aberto > 0; i--) {
+      if (saiu[i] || entrou[i - 1] <= 0) continue;
+      const v = Math.min(aberto, entrou[i - 1]);
+      valores[i][destino] += v;
+      aberto -= v;
+      previstos.add(destino + ':' + i);
+    }
+  }
+
   const contas = [...pagas, ...lancadas].sort((a, b) => a.classificador.localeCompare(b.classificador, 'pt-BR', { numeric: true }));
   // a guia do FGTS recolhe junto o consignado descontado no mês anterior
   const deDezembro = emCentavos(antes.consignadoDeDezembro ?? 0);
@@ -438,6 +481,7 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
     ano,
     meses: valores.map(v => Object.fromEntries(COLUNAS_DA_DRE.map(c => [c.id, emReais(v[c.id])])) as Record<ColunaDaDre, number>),
     mesesSemDados,
+    previstos: [...previstos],
     fornecedores: fornecedores.map(emReais),
     emprestimosPagos: emprestimosPagos.map(emReais),
     naoRepartido: naoRepartido.map(emReais),

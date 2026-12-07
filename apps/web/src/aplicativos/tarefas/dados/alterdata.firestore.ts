@@ -6,11 +6,12 @@
 //   - balancetesAlterdata/{codigo}_{AAAA-MM} e .../partes: o balancete e o razão lidos do backup, gravados pelo robô
 //     noturno (aqui só leitura; o formato está em alterdataBalancete.ts);
 //   - robo/alterdata (só leitura): o Contábil de cada máquina do robô (maquinas.{servidor|pc}.contabil).
+import { defis } from '@nads/core';
 import { addDoc as addDocBruto, collection, doc, getDoc, getDocs, onSnapshot, query, updateDoc as updateDocBruto, where } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
 import { balanceteDosPedacos, COLECAO_DOS_BALANCETES, idDoBalancete, idsDasPartes, type BalanceteGuardado, type CabecaDoBalancete } from './alterdataBalancete';
-import { pedidoAndando, type ArquivoDoAlterdata, type ContabilDoRobo, type PedidoMensalDoAlterdata, type RelatorioDoAlterdata, type RepoAlterdata } from './alterdata';
+import { pedidoAndando, type ArquivoDoAlterdata, type ContabilDoRobo, type PedidoMensalDoAlterdata, type RelatorioDoAlterdata, type RepoAlterdata, type TotaisGuardados } from './alterdata';
 import { travarPedido } from '../../../comum/disjuntorDeGravacao';
 // o "Imitar…" do modo teste (30/11/2026): esta gravação passava por fora da trava; enquanto imita, nada grava (travaDoModoDev.ts)
 const addDoc = travarPedido(addDocBruto) as typeof addDocBruto;
@@ -97,9 +98,29 @@ export function criarAlterdataFirestore(quem: () => Quem): RepoAlterdata {
     return vazio;
   };
 
+  // os totais do Fiscal e do DP (DEFIS): lidos uma vez por empresa e ano. Sem documento, sem a regra publicada ou fora do
+  // formato, a planilha sai só pelo contábil
+  const leitorDeTotais = <T>(colecao: string, formato: string, ler: (json: string) => T) => {
+    const lidos = new Map<string, TotaisGuardados<T>>();
+    return (codigo: number, ano: number): TotaisGuardados<T> => {
+      const id = codigo + '_' + ano;
+      const ja = lidos.get(id);
+      if (ja) return ja;
+      const vazio: TotaisGuardados<T> = { carregado: false, versao: '', dados: null };
+      lidos.set(id, vazio);
+      getDoc(doc(db, colecao, id)).then((s): TotaisGuardados<T> => {
+        const d = s.data();
+        return d && d.formato === formato ? { carregado: true, versao: texto(d.versao), dados: ler(texto(d.json)) } : { ...vazio, carregado: true };
+      }).catch((): TotaisGuardados<T> => ({ ...vazio, carregado: true })).then(x => { lidos.set(id, x); mudou(); });
+      return vazio;
+    };
+  };
+
   return {
     exemplos: false,
     balancete: guardado,
+    totaisDoFiscal: leitorDeTotais(defis.COLECAO_DOS_TOTAIS, defis.FORMATO_DOS_TOTAIS, defis.lerTotaisDoFiscal),
+    totaisDoDp: leitorDeTotais(defis.COLECAO_DO_DP, defis.FORMATO_DO_DP, defis.lerTotaisDoDp),
     pedidos(codigo) {
       if (!daEmpresa.has(codigo)) {
         daEmpresa.set(codigo, { carregados: false, lista: [] });
