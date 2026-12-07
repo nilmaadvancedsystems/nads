@@ -21,7 +21,6 @@ export function useModuloLcdpr(paginaDaRota: string) {
   const pagina = PAGINAS_DO_LCDPR.find(p => p.id === paginaDaRota) || PAGINAS_DO_LCDPR[0];
   return {
     pagina: pagina.id,
-    titulo: pagina.titulo || 'LCDPR',
     meses,
     empresa: codigo + ' · ' + nome,
     /** as outras empresas com LCDPR (vazio com uma só) */

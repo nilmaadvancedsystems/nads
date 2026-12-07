@@ -7,12 +7,12 @@ import { ConfiguracaoLcdpr } from './ConfiguracaoLcdpr';
 import { LancamentosLcdpr } from './LancamentosLcdpr';
 import { LISTAS_DA_PAGINA, type MesesDoLcdpr } from './useMesesDoLcdpr';
 
-export function TelaDoLcdpr({ pagina, titulo, meses, subtitulo }: { pagina: string; titulo: string; meses: MesesDoLcdpr; subtitulo?: ReactNode }) {
+export function TelaDoLcdpr({ pagina, titulo, meses, subtitulo }: { pagina: string; /** no módulo, quem mostra é a casca */ titulo?: string; meses: MesesDoLcdpr; subtitulo?: ReactNode }) {
   return (
     <section>
       <header className="topbar">
         <div>
-          <h2 className="page-title">{titulo}</h2>
+          {titulo && <h2 className="page-title">{titulo}</h2>}
           {subtitulo && <p className="hint">{subtitulo}</p>}
         </div>
         <MenuSuspenso rotulo={meses.rotulo} titulo="Os meses abertos (marque mais de um para mexer neles juntos)" className="btn btn-outline" direita largura={300}

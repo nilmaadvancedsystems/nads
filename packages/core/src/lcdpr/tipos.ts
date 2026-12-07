@@ -81,6 +81,8 @@ export interface Lancamento {
   origemRegra: OrigemDaRegra;
   /** a chave da NF-e/CT-e (os que vieram do SIEG; 11/11/2026: abrir a DANFE pela lista) */
   chave?: string;
+  /** a data da nota, quando o pagamento já foi marcado (07/12/2026): aí `data` é o dia em que pagou */
+  emissao?: string;
 }
 
 /** Os campos do lançamento que dá para corrigir à mão (a janela do lançamento). */

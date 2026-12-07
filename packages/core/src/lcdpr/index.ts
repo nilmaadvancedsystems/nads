@@ -30,3 +30,7 @@ export {
   anoDoAlterdata, conferirComOAlterdata, doMesNoAlterdata, fornecedoresDoAlterdata, numeroDaNota,
   type AnoDoAlterdata, type ConferenciaComOAlterdata, type ItemDaConferencia, type LancamentoDoAlterdata, type ResultadoDaConferencia,
 } from './alterdata';
+export {
+  chaveDaNota, chaveValida, dataDaNota, dataDoPagamento, lancamentoDaChave, lancamentosDoNumero, marcarPagamento, mesDaNotaDoLancamento, mesParaOndeFoi, partesDaChave, vieramDeOutroMes,
+  type NotaMovida, type PagamentoDaNota,
+} from './pagamento';

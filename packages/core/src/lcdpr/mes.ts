@@ -35,6 +35,8 @@ export interface MesDoLcdpr {
   baixadaPor: string;
   atualizadoEm: string;
   atualizadoPor: string;
+  /** as notas deste mês que foram para o mês em que foram pagas (07/12/2026): não voltam ao puxar do SIEG */
+  movidos?: { chave: string; para: string }[];
 }
 
 /** Quantos arquivos lidos ficam na lista do mês. */
@@ -78,6 +80,7 @@ export function lancamentoGuardado(v: unknown, competencia = ''): Lancamento | n
     historico: semEntidades(texto(o.historico, 600)), valor: numero(o.valor), imovel: texto(o.imovel, 30), tipoDoc: texto(o.tipoDoc, 30), tipoLanc: texto(o.tipoLanc, 30),
     produto: semEntidades(texto(o.produto, 600)), ncm: texto(o.ncm, 300), revisar: o.revisar === true, origemRegra,
     ...(texto(o.chave, 60) ? { chave: texto(o.chave, 60) } : {}),
+    ...(texto(o.emissao, 10) ? { emissao: texto(o.emissao, 10) } : {}),
   };
 }
 
@@ -93,9 +96,11 @@ export function mesDoDocumento(d: unknown, empresa: number, competencia: string)
       erro: texto(i.erro, 300), ids: (Array.isArray(i.ids) ? i.ids : []).map(numero).filter(Boolean).map(id => comBase(id, base)), desfeita: texto(i.desfeita, 40), por: texto(i.por, 100),
     };
   }).filter(i => i.id);
+  const movidos = (Array.isArray(o.movidos) ? o.movidos : []).map(v => ({ chave: texto(obj(v).chave, 200), para: texto(obj(v).para, 7) })).filter(x => x.chave && x.para);
   return {
     empresa, competencia, lancamentos, importacoes,
     baixadaEm: texto(o.baixadaEm, 40), baixadaPor: texto(o.baixadaPor, 100), atualizadoEm: texto(o.atualizadoEm, 40), atualizadoPor: texto(o.atualizadoPor, 100),
+    ...(movidos.length ? { movidos } : {}),
   };
 }
 
@@ -140,9 +145,9 @@ export function mesesAte(ate: string, quantos: number): string[] {
 /** O mesmo documento do mesmo fornecedor (a nota do relatório e a do SIEG são a mesma). */
 export const chaveDoLancamento = (l: Pick<Lancamento, 'origem' | 'documento' | 'cnpj'>) => l.origem + '|' + String(l.documento || '').trim() + '|' + soDigitos(l.cnpj);
 
-/** Os novos que ainda não estão no mês (nem repetidos entre si); os repetidos não entram. */
-export function juntarNoMes(atuais: readonly Lancamento[], novos: readonly Lancamento[]): { lancamentos: Lancamento[]; entraram: Lancamento[]; repetidos: number } {
-  const tem = new Set(atuais.map(chaveDoLancamento));
+/** Os novos que ainda não estão no mês (nem repetidos entre si); os repetidos e os que foram para o mês do pagamento não entram. */
+export function juntarNoMes(atuais: readonly Lancamento[], novos: readonly Lancamento[], movidos: MesDoLcdpr['movidos'] = []): { lancamentos: Lancamento[]; entraram: Lancamento[]; repetidos: number } {
+  const tem = new Set([...atuais.map(chaveDoLancamento), ...movidos.map(x => x.chave)]);
   const entraram: Lancamento[] = [];
   for (const l of novos) {
     const k = chaveDoLancamento(l);
