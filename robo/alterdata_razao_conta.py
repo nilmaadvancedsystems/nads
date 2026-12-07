@@ -1214,7 +1214,15 @@ def lote_existente(sel, radio, lote):
         falhar('não achei o Selecionar da pesquisa do lote')
     clique('Selecionar (pesquisa do lote)')
     mouse.click(coords=meio(bt))
-    esperar(lambda: not (win32gui.IsWindow(pq) and win32gui.IsWindowVisible(pq)), 8, .3)
+    fechada = lambda: not (win32gui.IsWindow(pq) and win32gui.IsWindowVisible(pq))
+    if not esperar(fechada, 4, .3):
+        # o Selecionar não pegou: o duplo clique na 1ª linha (07/12/2026, Vitor: "tem que dar duplo clique depois de pesquisar")
+        gr = min([e for e in itens(pq) if classe(e) == 'TcxGridSite'], key=lambda e: caixa(e)[1], default=None)
+        for y in (30, 42, 54) if gr else ():
+            clique('duplo clique na 1ª linha (pesquisa do lote)')
+            mouse.double_click(coords=(caixa(gr)[0] + int(120 * escala(pq) * 2), caixa(gr)[1] + int(y * escala(pq) * 2)))
+            if esperar(fechada, 2, .3):
+                break
     time.sleep(.6)
     caixas = sorted([e for e in itens(sel) if classe(e) == 'TcxCustomInnerTextEdit'], key=lambda e: (caixa(e)[1], caixa(e)[0]))
     cod = min([e for e in caixas if caixa(e)[1] > caixa(caixas[0])[1] + 20], key=lambda e: caixa(e)[0]) if len(caixas) > 1 else None

@@ -485,22 +485,44 @@ try:
                 if busca:
                     clique('pesquisa do lote: ' + LOTE_NADS)
                     colar(busca[0], LOTE_NADS)
-                    time.sleep(1.2)
+                    try:
+                        busca[0].type_keys('{ENTER}')   # pesquisa no Enter, como a pesquisa do lançamento novo
+                        time.sleep(1.5)
+                        print('DIAG: a pesquisa do lote ficou "' + (busca[0].window_text() or '') + '"', flush=True)
+                    except Exception:   # a pesquisa fechou no Enter (escolheu a linha): o nome do lote é conferido depois
+                        pass
                 grade = sorted(filhos(pesq, 'TcxGridSite'), key=lambda c: c.rectangle().top)
                 sel = [b for b, t in botoes(pesq) if t == 'Selecionar']
-                if grade and sel:
+                # o duplo clique na linha escolhe o lote (07/12/2026, Vitor: "tem que dar duplo clique depois de pesquisar": o clique e
+                # o Selecionar deixavam a pesquisa aberta); a altura da 1ª linha depende do cabeçalho. O nome é conferido depois
+                def aberta():
+                    try:
+                        return pesq.is_visible()
+                    except Exception:
+                        return False
+                if grade and aberta():
                     rg = grade[0].rectangle()
-                    clique('1ª linha da pesquisa')
-                    mouse.click(coords=(rg.left + int(120 * k), rg.top + int(30 * k)))
-                    time.sleep(.4)
-                    clique('Selecionar')
-                    sel[0].click_input()
-                    time.sleep(1)
+                    print('DIAG: a grade da pesquisa do lote ' + str(rg.width()) + 'x' + str(rg.height()) + ' em ' + str(rg.left) + ',' + str(rg.top), flush=True)
+                    for y in (30, 42, 54):
+                        clique('duplo clique na 1ª linha da pesquisa (' + str(y) + ')')
+                        mouse.double_click(coords=(rg.left + int(120 * k), rg.top + int(y * k)))
+                        time.sleep(1)
+                        if not aberta():
+                            print('DIAG: o duplo clique escolheu o lote (' + str(y) + ' pontos do topo da grade)', flush=True)
+                            break
+                        if mensagens_abertas():
+                            break
+                    if sel and aberta() and not mensagens_abertas():
+                        clique('Selecionar')
+                        sel[0].click_input()
+                        time.sleep(1)
                 for w in mensagens_abertas():   # "nenhum registro selecionado" e afins: lê e fecha
                     print('DIAG: mensagem na pesquisa do lote "' + texto_da_mensagem(w) + '"', flush=True)
                     apertar(w, ('OK', 'Ok', 'Fechar'))
                     time.sleep(.4)
-                if pesq.is_visible():   # não selecionou (o lote não existe): fecha a pesquisa
+                if aberta():   # não selecionou (o lote não existe): fecha a pesquisa
+                    if not PODE_CRIAR:
+                        print('DIAG: ' + com_tela('a pesquisa do lote na tela', 'lote'), flush=True)
                     print('DIAG: a pesquisa do lote ficou aberta: o lote não existe', flush=True)
                     if not apertar(pesq, ('Fechar', 'Cancelar', 'Sair')):
                         pesq.type_keys('{ESC}')
