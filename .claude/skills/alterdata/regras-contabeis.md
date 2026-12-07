@@ -104,3 +104,15 @@ Ensinado em 03/12/2026, com a 237, folha de dissídio 06/2026. A partir da **Fol
 - **INSS do dissídio** (eventos 925 e 926 somados): D 21301 / C INSS a recolher (91003), histórico 00120.
 - **Líquido pago:** D 21301 / C Caixa 10101, no dia 5 do mês seguinte (`--pagamento DD/MM/AAAA` muda a data), histórico 00033.
 - **Conferência:** verbas − INSS − líquido = 0 por funcionário. Uma verba que não esteja na tabela do gerador não entra: vai para as pendências, e o Vitor diz a conta.
+
+## Distribuição de lucros
+
+Lida em 07/12/2026 no razão da Lucros a distribuir da 287 (22001), de 01 a 09/2026: é como o escritório já lança. São dois lançamentos por sócio, com o nome do sócio no histórico:
+
+1. **Distribuição:** D Lucros/Prejuízos Acumulados (26501) / C Lucros a distribuir (22001), histórico 92032, "Pelo valor de Lucros á distribuir <SÓCIO>".
+2. **Pagamento:** D Lucros a distribuir (22001) / C Caixa (10101), histórico 92033, "Pagamento de lucros distribuidos <SÓCIO>".
+
+- **Banco:** a transferência "LUCROS" do extrato fica em D Caixa / C Banco; não se mexe nela. O Caixa é que paga o sócio.
+- **Data:** em geral as duas no mesmo dia. Em 09/2026 a distribuição foi em 01 e 02/09 e o pagamento, somado, em 30/09.
+- **Conferência:** a Lucros a distribuir tem de zerar.
+- **Outras empresas:** as contas pelo nome no plano de cada uma. 175: 26501 e 21210. 237: 25902 e 21405 (Dividendos Propostos a Pagar). Nelas só o balancete foi visto; a conta que paga não foi conferida.
