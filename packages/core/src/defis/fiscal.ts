@@ -2,8 +2,9 @@
 // oito colunas de duplicatas (comércio, uso e consumo, frete e ativo; a prazo e à vista).
 //
 // A duplicata entra no mês do VENCIMENTO (07/12/2026: "Vencimento"), mesmo que a nota seja de outro ano: quem lê as notas
-// deve mandar também as do ano anterior que vencem neste. Nota sem duplicata (a empresa não as lança no Fiscal) não é
-// adivinhada: o valor dela aparece à parte. CFOP que não é de compra, venda, serviço, devolução ou transferência
+// deve mandar também as do ano anterior que vencem neste. A compra SEM duplicata lançada é à vista, no mês da nota (é como
+// o escritório preenche; o total delas também aparece à parte, para conferir).
+// A venda para entrega futura conta no faturamento (5922/6922), e não de novo na entrega (5116/5117). CFOP que não é de compra, venda, serviço, devolução ou transferência
 // (remessa, bonificação, retorno…) fica de fora do quadro e é listado.
 
 export interface NotaDoFiscal {
@@ -33,7 +34,7 @@ export const COLUNAS_DE_DUPLICATA = Object.values(DUPLICATA).flat() as ColunaDeD
 const POR_FINAL = <T extends string>(mapa: Record<T, number[]>) => new Map((Object.entries(mapa) as [T, number[]][]).flatMap(([tipo, finais]) => finais.map(f => [f, tipo] as const)));
 const ENTRADAS = POR_FINAL<Entrada>({
   compra: [101, 102, 111, 113, 116, 117, 118, 120, 121, 122, 401, 403, 651, 652],
-  usoConsumo: [407, 556, 653],
+  usoConsumo: [128, 407, 556, 653],
   cte: [351, 352, 353, 354, 355, 356, 932],
   servico: [933],
   ativo: [406, 551],
@@ -41,7 +42,7 @@ const ENTRADAS = POR_FINAL<Entrada>({
   transferencia: [151, 152, 153, 154, 408, 409, 552, 557, 658, 659],
 });
 const SAIDAS = POR_FINAL<Saida>({
-  venda: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 122, 123, 401, 402, 403, 404, 405, 651, 652, 653, 654, 655, 656, 667],
+  venda: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 118, 119, 120, 122, 123, 922, 401, 402, 403, 404, 405, 651, 652, 653, 654, 655, 656, 667],
   servico: [301, 302, 303, 304, 305, 306, 307, 351, 352, 353, 354, 355, 356, 357, 359, 360, 932, 933],
   devolucaoCompra: [201, 202, 208, 209, 210, 410, 411, 412, 413, 553, 556, 660, 661, 662],
   transferencia: [151, 152, 153, 155, 156, 408, 409, 552, 557, 658, 659],
@@ -59,9 +60,11 @@ export interface ApuracaoDoFiscal {
   saidas: Record<Saida, number>;
   /** jan a dez, pelo vencimento */
   duplicatas: Record<ColunaDeDuplicata, number>[];
-  /** alguma compra do ano tem duplicata lançada (sem isso as oito colunas ficam em branco) */
-  temDuplicata: boolean;
-  /** compras do ano (comércio, uso, frete, ativo) sem duplicata nenhuma */
+  /** há compra ou duplicata no ano: as oito colunas são preenchidas (sem isso, ficam como o contábil as deixou) */
+  temColunas: boolean;
+  /** por mês da nota: as vendas menos as devoluções de venda, e os serviços */
+  faturamento: { comercio: number[]; servico: number[] };
+  /** compras do ano (comércio, uso, frete, ativo) sem duplicata: entraram como à vista */
   comprasSemDuplicata: number;
   /** os CFOP que ficaram fora do quadro */
   foraDoQuadro: { cfop: string; valor: number }[];
@@ -76,7 +79,8 @@ export function apurarFiscal(ano: number, notas: readonly NotaDoFiscal[]): Apura
   const saidas = zerado(Object.keys(LINHAS_DAS_SAIDAS) as Saida[]);
   const duplicatas = Array.from({ length: 12 }, () => zerado(COLUNAS_DE_DUPLICATA));
   const fora = new Map<string, number>();
-  let semDuplicata = 0, temDuplicata = false;
+  let semDuplicata = 0, temColunas = false;
+  const comercio = Array<number>(12).fill(0), servico = Array<number>(12).fill(0);
 
   for (const nota of notas) {
     /** o que desta nota é compra de cada tipo, para repartir as duplicatas */
@@ -91,15 +95,24 @@ export function apurarFiscal(ano: number, notas: readonly NotaDoFiscal[]): Apura
       if (!c.tipo) fora.set(String(item.cfop), (fora.get(String(item.cfop)) ?? 0) + valor);
       else if (c.sentido === 'entrada') entradas[c.tipo] += valor;
       else saidas[c.tipo] += valor;
+      const m = Number(nota.data.slice(5, 7)) - 1;
+      if (c.sentido === 'saida' && c.tipo === 'venda') comercio[m] += valor;
+      if (c.sentido === 'entrada' && c.tipo === 'devolucaoVenda') comercio[m] -= valor;
+      if (c.sentido === 'saida' && c.tipo === 'servico') servico[m] += valor;
     }
     if (!compras.size) continue;
     if (!nota.duplicatas.length) {
-      if (doAno(nota.data)) semDuplicata += [...compras.values()].reduce((s, v) => s + v, 0);
+      if (!doAno(nota.data)) continue;
+      temColunas = true;
+      for (const [tipo, v] of compras) {
+        duplicatas[Number(nota.data.slice(5, 7)) - 1][DUPLICATA[tipo]![1]] += v;
+        semDuplicata += v;
+      }
       continue;
     }
     for (const d of nota.duplicatas) {
       if (!doAno(d.vencimento)) continue;
-      temDuplicata = true;
+      temColunas = true;
       const mes = duplicatas[Number(d.vencimento.slice(5, 7)) - 1];
       const valor = emCentavos(d.valor);
       // nota com mais de um tipo: cada duplicata se reparte na proporção dos itens (a sobra do arredondamento vai no último)
@@ -118,7 +131,8 @@ export function apurarFiscal(ano: number, notas: readonly NotaDoFiscal[]): Apura
     entradas: reais(entradas),
     saidas: reais(saidas),
     duplicatas: duplicatas.map(reais),
-    temDuplicata,
+    temColunas,
+    faturamento: { comercio: comercio.map(v => v / 100), servico: servico.map(v => v / 100) },
     comprasSemDuplicata: semDuplicata / 100,
     foraDoQuadro: [...fora].map(([cfop, v]) => ({ cfop, valor: v / 100 })).sort((a, b) => a.cfop.localeCompare(b.cfop)),
   };

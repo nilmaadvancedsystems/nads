@@ -33,7 +33,7 @@ function nomeDoDestino(d: DestinoDaConta | null): string {
  * `fiscal`: a apuração das notas, quando houver; sem ela vale o que o contábil sabe. `manterSocios`: o modelo é desta
  * mesma empresa, então os nomes, os percentuais e o CNPJ dele ficam.
  */
-export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array, apuracao: ApuracaoDaDefis, dados: { empresa: string; cnpj?: string; fiscal?: ApuracaoDoFiscal; manterSocios?: boolean }): Promise<Uint8Array<ArrayBuffer>> {
+export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array, apuracao: ApuracaoDaDefis, dados: { empresa: string; cnpj?: string; fiscal?: ApuracaoDoFiscal; manterSocios?: boolean; observacoes?: readonly string[] }): Promise<Uint8Array<ArrayBuffer>> {
   const modulo = await import('exceljs');
   const ExcelJS = modulo.default ?? modulo;
   const wb = new ExcelJS.Workbook();
@@ -86,11 +86,12 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
   por(defis, 'C21', apuracao.estoqueInicial);
   por(defis, 'F21', apuracao.estoqueFinal);
   const { fiscal } = dados;
-  const quadro = fiscal ?? apuracao.contabil;
+  // o serviço tomado costuma não estar no livro do Fiscal: aí vale o do contábil
+  const quadro = fiscal ? { ...fiscal, entradas: { ...fiscal.entradas, servico: fiscal.entradas.servico || apuracao.contabil.entradas.servico } } : apuracao.contabil;
   for (const [tipo, l] of Object.entries(LINHAS_DAS_ENTRADAS)) por(dre, 'C' + l, quadro.entradas[tipo as Entrada]);
   for (const [tipo, l] of Object.entries(LINHAS_DAS_SAIDAS)) por(dre, 'C' + l, quadro.saidas[tipo as Saida]);
   const letraDe = (id: string) => COLUNAS_DA_DRE.find(c => c.id === id)!.letra;
-  if (fiscal?.temDuplicata) {
+  if (fiscal?.temColunas) {
     fiscal.duplicatas.forEach((m, i) => { for (const id of COLUNAS_DE_DUPLICATA) por(dre, letraDe(id) + (3 + i), m[id]); });
   } else {
     apuracao.contabil.duplicatas.forEach((m, i) => {
@@ -104,10 +105,11 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
     });
   }
   // o faturamento da distribuição de lucro, pela competência (a linha 16 é dezembro do ano anterior)
+  const faturamento = fiscal?.faturamento ?? apuracao.contabil.faturamento;
   for (let i = 0; i < 11; i++) {
-    if (apuracao.mesesSemDados.includes(ano + '-' + String(i + 1).padStart(2, '0'))) continue;
-    por(lucro, 'F' + (17 + i), apuracao.contabil.faturamento.comercio[i]);
-    por(lucro, 'R' + (17 + i), apuracao.contabil.faturamento.servico[i]);
+    if (!fiscal && apuracao.mesesSemDados.includes(ano + '-' + String(i + 1).padStart(2, '0'))) continue;
+    por(lucro, 'F' + (17 + i), faturamento.comercio[i]);
+    por(lucro, 'R' + (17 + i), faturamento.servico[i]);
   }
 
   // 4. a conferência
@@ -130,15 +132,16 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
   for (const c of [...apuracao.contas].sort((a, b) => Number(!!a.destino) - Number(!!b.destino))) linha([c.reduzida, c.descricao, nomeDoDestino(c.destino) + (c.base === 'lancado' ? ' (pelo lançamento)' : '')], c.meses);
   conf.addRow([]);
   titulo('Fora das colunas');
-  linha(['', 'Pago a fornecedores (razão)', fiscal?.temDuplicata ? 'Comparar com as duplicatas' : 'Repartir nas duplicatas'], apuracao.fornecedores);
+  linha(['', 'Pago a fornecedores (razão)', fiscal?.temColunas ? 'Comparar com as duplicatas' : 'Repartir nas duplicatas'], apuracao.fornecedores);
   linha(['', 'Parcelas de empréstimo', 'A planilha não tem coluna'], apuracao.emprestimosPagos);
   linha(['', 'Partida múltipla não repartida', 'Conferir no razão'], apuracao.naoRepartido);
   const reais = (v: number) => 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const avisos = [
     ...apuracao.avisos,
     ...(apuracao.mesesSemDados.length ? ['Meses sem balancete: ' + apuracao.mesesSemDados.join(', ')] : []),
-    ...(fiscal?.comprasSemDuplicata ? ['Compras sem duplicata no Fiscal (não entraram nas colunas): ' + reais(fiscal.comprasSemDuplicata)] : []),
+    ...(fiscal?.comprasSemDuplicata ? ['Compras sem duplicata no Fiscal (entraram como à vista, no mês da nota): ' + reais(fiscal.comprasSemDuplicata)] : []),
     ...(fiscal?.foraDoQuadro.length ? ['CFOP fora do quadro: ' + fiscal.foraDoQuadro.map(f => f.cfop + ' (' + reais(f.valor) + ')').join(', ')] : []),
+    ...(dados.observacoes ?? []),
   ];
   if (avisos.length) { conf.addRow([]); titulo('Avisos'); avisos.forEach(a => conf.addRow(['', a])); }
 

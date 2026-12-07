@@ -42,9 +42,18 @@ describe('apuração da DEFIS pelas notas do Fiscal', () => {
     expect(a.foraDoQuadro).toEqual([{ cfop: '5915', valor: 40 }]);
   });
 
-  it('compra sem duplicata aparece à parte, sem ser adivinhada', () => {
+  it('compra sem duplicata é à vista no mês da nota, e o total aparece à parte', () => {
+    expect(a.duplicatas[3].dupAtivoVista).toBe(1000);
     expect(a.comprasSemDuplicata).toBe(1000);
-    expect(apurarFiscal(2026, [nota('2026-04-02', 1102, 10)]).temDuplicata).toBe(false);
+    expect(apurarFiscal(2026, [nota('2026-05-02', 5102, 10)]).temColunas).toBe(false);
+  });
+
+  it('o faturamento é a venda menos a devolução; a entrega futura conta uma vez só', () => {
+    expect(a.faturamento.comercio[4]).toBe(4940);
+    expect(a.faturamento.servico[4]).toBe(700);
+    const r = apurarFiscal(2026, [nota('2026-02-01', 6922, 800), nota('2026-04-01', 6116, 800)]);
+    expect(r.saidas.venda).toBe(800);
+    expect(tipoDoCfop(1128).tipo).toBe('usoConsumo');
   });
 
   it('nota com dois tipos reparte a duplicata, sem perder centavo', () => {
