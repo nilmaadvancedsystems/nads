@@ -615,6 +615,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const L = p.lancamento && typeof p.lancamento === 'object' ? p.lancamento : {};
     const contaOk = v => typeof v === 'string' && /^[0-9]{1,10}$/.test(v);
     const lancamento = !razaoConta ? null
+      : L.acao === 'explorarLote' && typeof L.lote === 'string' && /^[A-Za-z0-9 /]{1,40}$/.test(L.lote) ? { acao: L.acao, lote: L.lote }   // a pesquisa pela descrição (07/12/2026): só olha
       : ['explorar', 'explorarInserir', 'explorarLote', 'conciliar'].includes(L.acao) ? { acao: L.acao }
         : L.acao === 'editar' && contaOk(L.credito) && contaOk(L.creditoAntes) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
           ? { acao: 'editar', credito: L.credito, creditoAntes: L.creditoAntes, valor: L.valor }
