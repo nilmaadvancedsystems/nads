@@ -11,6 +11,7 @@ import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
 import { balanceteDosPedacos, COLECAO_DOS_BALANCETES, idDoBalancete, idsDasPartes, type BalanceteGuardado, type CabecaDoBalancete } from './alterdataBalancete';
 import { pedidoAndando, type ArquivoDoAlterdata, type ContabilDoRobo, type PedidoMensalDoAlterdata, type RelatorioDoAlterdata, type RepoAlterdata } from './alterdata';
+import { empresaConferida } from './errosDoBalancete';
 import { travarPedido } from '../../../comum/disjuntorDeGravacao';
 // o "Imitar…" do modo teste (30/11/2026): esta gravação passava por fora da trava; enquanto imita, nada grava (travaDoModoDev.ts)
 const addDoc = travarPedido(addDocBruto) as typeof addDocBruto;
@@ -100,6 +101,9 @@ export function criarAlterdataFirestore(quem: () => Quem): RepoAlterdata {
   return {
     exemplos: false,
     balancete: guardado,
+    async errosDoMes(competencia) {
+      return (await getDocs(query(collection(db, COLECAO_DOS_BALANCETES), where('competencia', '==', competencia)))).docs.map(x => empresaConferida(x.data()));
+    },
     pedidos(codigo) {
       if (!daEmpresa.has(codigo)) {
         daEmpresa.set(codigo, { carregados: false, lista: [] });

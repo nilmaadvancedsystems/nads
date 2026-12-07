@@ -28,6 +28,7 @@ const Administrativo = pedaco(() => import('../telas/administrativo/Administrati
 const Insights = pedaco(() => import('../telas/insights/Insights'), 'Insights');
 const Lancatudo = pedaco(() => import('../telas/lancatudo/Lancatudo'), 'Lancatudo');
 const ModuloLcdpr = pedaco(() => import('../telas/empresa/lcdpr/ModuloLcdpr'), 'ModuloLcdpr');
+const ErrosDoBalancete = pedaco(() => import('../telas/contabil/alterdata/ErrosDoBalancete'), 'ErrosDoBalancete');
 const ModuloAlterdata = pedaco(() => import('../telas/contabil/alterdata/ModuloAlterdata'), 'ModuloAlterdata');
 const ShadersCi = pedaco(() => import('../telas/shadersci/ShadersCi'), 'ShadersCi');
 const ControleDoContabil = pedaco(() => import('../telas/contabil/controle/ControleDoContabil'), 'ControleDoContabil');
@@ -110,7 +111,7 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     case 'insights': return <Insights pagina={pagina} />;
     case 'lancatudo': return <Lancatudo pagina={pagina} />;
     // o Alterdata (02/12/2026, só no modo desenvolvedor): o balancete e o razão lidos do backup
-    case 'alterdata': return <ModuloAlterdata />;
+    case 'alterdata': return pagina === 'erros' ? <ErrosDoBalancete /> : <ModuloAlterdata />;
     // o LCDPR (03/12/2026, só o Gustavo.S): as telas da etapa LCDPR fora da rotina
     case 'lcdpr': return <ModuloLcdpr pagina={pagina} />;
     // o ShadersCI (23/11/2026): os lançamentos para o SCI
@@ -159,7 +160,7 @@ export function AplicacaoAberta() {
   if (!a.paginas.some(p => p.id === pagina && !p.emDesenvolvimento)) return <Navigate to={caminhoDaPagina(a.id, (a.paginas.find(p => !p.emDesenvolvimento) || a.paginas[0]).id)} replace />;
   return (
     <TopoProvider>
-      <CascaTarefas app={a.id} pagina={pagina} telaInteira={a.id === 'drive'} semLateral={(a.id === 'inicio' && !tarefasNoInicioNovo) || (a.id === 'carteira' && a.paginas.length <= 1) || a.id === 'minhas-empresas' || a.id === 'contato' || a.id === 'ferramentas' || a.id === 'desenvolvedor' || a.id === 'lancatudo' || a.id === 'alterdata' || a.id === 'shadersci' || a.id === 'controle-contabil'} larga>
+      <CascaTarefas app={a.id} pagina={pagina} telaInteira={a.id === 'drive'} semLateral={(a.id === 'inicio' && !tarefasNoInicioNovo) || (a.id === 'carteira' && a.paginas.length <= 1) || a.id === 'minhas-empresas' || a.id === 'contato' || a.id === 'ferramentas' || a.id === 'desenvolvedor' || a.id === 'lancatudo' || a.id === 'shadersci' || a.id === 'controle-contabil'} larga>
         <NaEspera><Tela app={a.id} pagina={pagina} /></NaEspera>
       </CascaTarefas>
     </TopoProvider>
