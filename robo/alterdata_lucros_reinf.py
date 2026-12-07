@@ -1,8 +1,8 @@
 # A distribuição de lucros do Fiscal (07/12/2026, a rotina "CONSULTAR DISTRIBUICAO DE LUCROS" que o Vitor gravou): é dali que sai a
 # provisão dos lucros, e não do extrato do banco.
 #   Fiscal › DCTFWeb REINF/MIT (a guia do meio da tela, que liga a aba REINF) › REINF › Movimento de pagamentos/créditos ›
-#   a empresa, Enter, o mês (MMAAAA), Enter › Relatório › Imprimir › Imprimir para arquivo (PDF) › OK
-# Só consulta: nunca toca em Novo, Editar, Excluir nem Importar Dados. Vários meses numa abertura só, um PDF por mês.
+#   a empresa, Enter, o mês (MMAAAA), Enter › Relatório › Imprimir › Imprimir para arquivo (XLS; o Vitor, 07/12/2026: "o arquivo exportado é melhor em xls") › OK
+# Só consulta: nunca toca em Novo, Editar, Excluir nem Importar Dados. Vários meses numa abertura só, uma planilha por mês.
 #
 # Uso: python alterdata_lucros_reinf.py <código> <AAAA-MM inicial> <AAAA-MM final> <pasta>
 # Escreve PASSO:/CLIQUE:/DIAG:/RESULTADO: (meses: [{mes, arquivo, foto, aviso}]).
@@ -271,7 +271,8 @@ def relatorio(w):
     return None, False
 
 
-def salvar_pdf(pv, destino):
+def salvar_arquivo(pv, sem_extensao):
+    """O relatório em XLS (sem ele, em PDF). O "XLS Dados" saiu vazio no TRCT (02/12/2026): vale o XLS do relatório. Devolve o arquivo."""
     win32gui.ShowWindow(pv, win32con.SW_MAXIMIZE)
     time.sleep(1)
     topo = caixa(pv)[1]
@@ -304,7 +305,7 @@ def salvar_pdf(pv, destino):
         for c in filhos(d):
             if classe(c) == 'TComboBox':
                 try:
-                    if any('pdf' in norm(x) for x in ComboBoxWrapper(c).item_texts()):
+                    if any('pdf' in norm(x) or 'xls' in norm(x) for x in ComboBoxWrapper(c).item_texts()):
                         return c
                 except Exception:
                     pass
@@ -321,8 +322,13 @@ def salvar_pdf(pv, destino):
     if not cx or not win32gui.IsWindowEnabled(cx):
         falhar('o "Imprimir para arquivo" não ligou')
     itens = ComboBoxWrapper(cx).item_texts()
-    ComboBoxWrapper(cx).select(next(x for x in itens if 'pdf' in norm(x)))
+    diag('os tipos do arquivo: ' + ' | '.join(itens))
+    pref = [x for x in itens if 'xls' in norm(x) and 'dados' not in norm(x) and 'data' not in norm(x)] + [x for x in itens if 'pdf' in norm(x)]
+    if not pref:
+        falhar('nenhum tipo de arquivo que eu leia: ' + ' | '.join(itens))
+    ComboBoxWrapper(cx).select(pref[0])
     time.sleep(.6)
+    destino = sem_extensao + ('.pdf' if 'pdf' in norm(pref[0]) else '.xlsx' if 'xlsx' in norm(pref[0]) else '.xls')
     ty = caixa(cx)[1]
     onde = next((c for c in sorted([c for c in filhos(d) if classe(c) == 'TEdit' and caixa(c)[1] > ty], key=lambda c: caixa(c)[1])), None)
     if not onde:
@@ -334,13 +340,14 @@ def salvar_pdf(pv, destino):
     ok = botao(d, 'OK')
     if not ok:
         falhar('não achei o OK do Imprimir')
-    apertar(ok, 'OK (salvar o PDF)')
+    apertar(ok, 'OK (salvar o arquivo)')
     if not esperar(lambda: os.path.exists(destino) and os.path.getsize(destino) > 0, 90, .7):
-        falhar('o PDF não saiu')
+        falhar('o arquivo não saiu')
     t0 = -1
     while os.path.getsize(destino) != t0:
         t0 = os.path.getsize(destino)
         time.sleep(.8)
+    return destino
 
 
 try:
@@ -438,9 +445,7 @@ try:
             continue
         if not pv:
             falhar('o relatório de ' + rot + ' não abriu')
-        destino = os.path.join(PASTA, 'Lucros REINF %s %04d-%02d.pdf' % (CODIGO, a, m))
-        salvar_pdf(pv, destino)
-        um['arquivo'] = destino
+        um['arquivo'] = salvar_arquivo(pv, os.path.join(PASTA, 'Lucros REINF %s %04d-%02d' % (CODIGO, a, m)))
         pv = janela(PREVIA)
         if pv and not fechar_previa(pv):
             falhar('a visualização de ' + rot + ' não fechou')

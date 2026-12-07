@@ -442,7 +442,7 @@ function novo(id, tipo, codigo, competencia) {
     pedidos.set('lr2', { ...base11, competencia: '2026-10', ate: '2026-09' });
     for (const id of ['lr1', 'lr2']) { f11.chegou(id); await espera(5); await f11.ocioso(); }
     assert.strictEqual(st('lr1'), 'pronto', JSON.stringify(pedidos.get('lr1')));
-    assert.strictEqual(partes.get('lr1').pdf202609.toString(), 'pdf');
+    assert.strictEqual(partes.get('lr1').rel202609.toString(), 'pdf');
     assert.strictEqual(st('lr2'), 'erro');
   }
 

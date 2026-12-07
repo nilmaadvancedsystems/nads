@@ -1047,7 +1047,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
 
   /**
    * A distribuição de lucros no REINF do Fiscal (07/12/2026, a rotina que o Vitor gravou): de onde sai a provisão dos lucros. Só consulta:
-   * o relatório do Movimento de pagamentos/créditos, um PDF por mês (até 12), em partes/pdfAAAAMM; a foto da tela em partes/fotoAAAAMM.
+   * o relatório do Movimento de pagamentos/créditos, uma planilha XLS por mês (até 12), em partes/relAAAAMM; a foto da tela em partes/fotoAAAAMM.
    */
   async function lucrosReinf(id, p, codigo) {
     const fimSt = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
@@ -1063,7 +1063,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const r = await comPrazo('lucrosReinf', { codigo, de: p.competencia, ate: p.ate, pasta }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
     const arquivos = {};
     const meses = (Array.isArray(r.meses) ? r.meses : []).filter(m => m && ok.test(m.mes || '')).slice(0, 12);
-    for (const [rel, arq] of [['foto', r.foto], ...meses.flatMap(m => [['pdf' + m.mes.replace('-', ''), m.arquivo], ['foto' + m.mes.replace('-', ''), m.foto]])]) {
+    for (const [rel, arq] of [['foto', r.foto], ...meses.flatMap(m => [['rel' + m.mes.replace('-', ''), m.arquivo], ['foto' + m.mes.replace('-', ''), m.foto]])]) {
       if (!arq || !fs.existsSync(arq)) continue;
       const buf = fs.readFileSync(arq);
       const g = await banco.gravarArquivo(id, rel, buf, path.basename(arq), 'olhar');

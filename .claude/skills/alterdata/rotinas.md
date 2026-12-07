@@ -105,6 +105,6 @@ O Vitor chama de **"importar"** (o Contábil recebe as notas); no Fiscal, o bot�
 
 Gravada pelo Vitor em 07/12/2026 ("CONSULTAR DISTRIBUICAO DE LUCROS"). Pedido: `{ tipo: 'lucrosReinf', codigo, empresa, competencia: '2026-10', ate: '2026-10' }` (até 12 meses por pedido), roteiro `robo/alterdata_lucros_reinf.py`. Só consulta.
 
-- **Caminho:** a guia **DCTFWeb REINF/MIT** no meio da tela (é ela que faz aparecer a aba REINF) › **REINF** › **Movimento de pagamentos/créditos** › "Ver depois" nas novidades › empresa, Enter, mês (MMAAAA), Enter › **Relatório** › Imprimir › Imprimir para arquivo (PDF) › OK.
-- **Volta:** um PDF por mês em `partes/pdfAAAAMM` e a foto da tela em `partes/fotoAAAAMM`.
+- **Caminho:** a guia **DCTFWeb REINF/MIT** no meio da tela (é ela que faz aparecer a aba REINF) › **REINF** › **Movimento de pagamentos/créditos** › "Ver depois" nas novidades › empresa, Enter, mês (MMAAAA), Enter › **Relatório** › Imprimir › Imprimir para arquivo (**XLS**: "o arquivo exportado é melhor em xls", Vitor) › OK.
+- **Volta:** uma planilha por mês em `partes/relAAAAMM` e a foto da tela em `partes/fotoAAAAMM`.
 - **Estado:** ainda não rodou no PC.
