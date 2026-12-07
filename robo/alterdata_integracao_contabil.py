@@ -1,0 +1,511 @@
+# As notas do Fiscal para o Contábil (07/12/2026, as duas rotinas que o Vitor gravou): "importar" (Fiscal › Contábil › Exportar para o
+# Contábil) e "desmarcar" (Fiscal › Contábil › Desmarcar Exportação). A regra dele: ao importar, o Alterdata marca a nota como importada,
+# e nota importada não importa de novo; para reimportar, primeiro desmarca. As duas usam a mesma janela (TfrmExportacaoContabil):
+#   Seleção de empresas (o código e Enter) › Avançar › Opções (o período e UM tipo)
+#   desmarcar: › Desmarcar
+#   importar: Aglutinar os valores das notas desmembradas e Gerar Lote no Sistema Contábil marcados › Avançar › a descrição do lote › Exportar
+#   no fim, o aviso dos logs (OK) e Fechar.
+#
+# Uso: python alterdata_integracao_contabil.py <importar|desmarcar> <entradas|saidas|prestados|tomados> <código> <início> <fim> <pasta>
+#      [--lote=ENTRADAS 10/2026] [--simular]
+#   --lote: o nome do lote (só no importar, obrigatório: o robô não inventa lote); --simular: preenche, tira a foto e cancela.
+# O robô só aperta o botão final com tudo lido de volta na tela: uma empresa só na lista, as duas datas, só o tipo pedido marcado e, no
+# importar, "Liberar lançamentos" em Não. O que não dá para ler, ele não supõe: para antes. Escreve PASSO:/CLIQUE:/DIAG:/RESULTADO:.
+import ctypes
+import glob
+import json
+import os
+import re
+import sys
+import time
+import unicodedata
+
+import win32con
+import win32gui
+from pywinauto import Desktop, keyboard, mouse
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # o -I tira a pasta do roteiro do caminho
+import alterdata_abrir as abrir  # noqa: E402
+import alterdata_faixa as fx  # noqa: E402
+import alterdata_processo as proc  # noqa: E402
+import alterdata_tela as tela  # noqa: E402
+
+sys.stdout.reconfigure(encoding='utf-8')
+LOTE = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--lote=')), '').strip()
+SIMULAR = '--simular' in sys.argv
+ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
+ACAO, TIPO, CODIGO, INICIO, FIM, PASTA = (ARGS + [''] * 6)[:6]
+FORM = 'TfrmExportacaoContabil'
+TIPOS = {'entradas': 'Entrada', 'saidas': 'Saída', 'prestados': 'ISS', 'tomados': 'ISS Tomador'}
+BOTAO_DA_FAIXA = {'importar': 'Exportar para o Contábil', 'desmarcar': 'Desmarcar Exportação'}
+BOTAO_FINAL = {'importar': 'Exportar', 'desmarcar': 'Desmarcar'}
+AGLUTINAR = 'Aglutinar os valores das notas desmembradas'
+GERAR_LOTE = 'Gerar Lote no Sistema Contábil Alterdata'
+LOGS = os.path.join(os.path.dirname(os.path.dirname(proc.CONTABIL)), 'Fiscal', 'Log_Integracao_Contabil')
+PRINCIPAL = {'h': None}
+ABRI = {'sim': False, 'apertou': False}   # a janela é do robô; o botão final já foi apertado
+
+
+def passo(t):
+    print('PASSO: ' + t, flush=True)
+
+
+def clique(t):
+    print('CLIQUE: ' + t, flush=True)
+
+
+def diag(t):
+    t = ' '.join(str(t).split())
+    while t:
+        print('DIAG: ' + t[:260], flush=True)
+        t = t[260:]
+
+
+def fim(**r):
+    print('RESULTADO: ' + json.dumps(r, ensure_ascii=False), flush=True)
+    sys.exit(0 if r.get('ok') else 1)
+
+
+def norm(t):
+    t = unicodedata.normalize('NFD', str(t or '').replace('&', ''))
+    return ' '.join(''.join(c for c in t if unicodedata.category(c) != 'Mn').lower().split())
+
+
+def classe(h):
+    try:
+        return win32gui.GetClassName(h) or ''
+    except Exception:
+        return ''
+
+
+def texto(h):
+    """O texto de uma caixa de outro programa: o GetWindowText não lê, o WM_GETTEXT lê."""
+    try:
+        n = win32gui.SendMessage(h, win32con.WM_GETTEXTLENGTH, 0, 0)
+        buf = ctypes.create_unicode_buffer(n + 1)
+        ctypes.windll.user32.SendMessageW(h, win32con.WM_GETTEXT, n + 1, buf)
+        return buf.value or ''
+    except Exception:
+        return ''
+
+
+def filhos(h):
+    """Os controles à mostra, de cima para baixo e da esquerda para a direita."""
+    r = []
+    try:
+        win32gui.EnumChildWindows(h, lambda c, _: r.append(c) or True, None)
+    except Exception:
+        pass
+    return sorted([c for c in r if win32gui.IsWindowVisible(c)], key=lambda c: (caixa(c)[1] // 12, caixa(c)[0]))
+
+
+def caixa(h):
+    try:
+        return win32gui.GetWindowRect(h)
+    except Exception:
+        return (0, 0, 0, 0)
+
+
+def do_fiscal_na_tela():
+    """As janelas de cima do mesmo Fiscal, menos a principal."""
+    pid = proc.pid_da_janela(PRINCIPAL['h'])
+    r = []
+
+    def ver(h, _):
+        if win32gui.IsWindowVisible(h) and h != PRINCIPAL['h'] and classe(h) != 'TApplication' and proc.pid_da_janela(h) == pid:
+            r.append(h)
+        return True
+    win32gui.EnumWindows(ver, None)
+    return r
+
+
+def janela():
+    return next((h for h in do_fiscal_na_tela() if classe(h) == FORM), None)
+
+
+def mensagens():
+    return [h for h in do_fiscal_na_tela() if classe(h) in ('TMessageForm', '#32770')]
+
+
+def esperar(teste, segundos, intervalo=.4):
+    limite = time.time() + segundos
+    while time.time() < limite:
+        r = teste()
+        if r:
+            return r
+        time.sleep(intervalo)
+    return None
+
+
+def botao(h, *nomes):
+    alvo = [norm(n) for n in nomes]
+    return next((c for c in filhos(h) if classe(c) in ('TBitBtn', 'TButton', 'TcxButton', 'Button') and norm(texto(c)) in alvo), None)
+
+
+def apertar(b, oque):
+    clique(oque)
+    win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
+    time.sleep(.8)
+
+
+def uia_textos(h):
+    """Os textos que a janela mostra ao UI Automation (a lista de empresas, o resultado, um aviso): [(tipo, texto)]."""
+    r = []
+    try:
+        for e in Desktop(backend='uia').window(handle=h).descendants():
+            t = (e.element_info.name or '').strip()
+            try:
+                t = t or str(e.iface_value.CurrentValue or '').strip()
+            except Exception:
+                pass
+            if t:
+                r.append((str(e.element_info.control_type), t))
+    except Exception as e:
+        diag('não li os textos da janela: ' + str(e)[:120])
+    return r
+
+
+def texto_da_mensagem(h):
+    return ' / '.join([win32gui.GetWindowText(h) or ''] + [t for k, t in uia_textos(h) if k in ('Text', 'Edit', 'Document')])
+
+
+def foto(nome):
+    try:
+        r = tela.foto(PASTA, nome)
+        return (r[0] if isinstance(r, tuple) else r) or ''
+    except Exception as e:
+        diag('a foto não saiu: ' + str(e)[:120])
+        return ''
+
+
+def fechar_form():
+    """Fecha a janela que o robô abriu: Não nas perguntas, Cancelar ou Fechar."""
+    for m in mensagens():
+        b = botao(m, 'Não', 'Cancelar') or botao(m, 'OK')
+        if b:
+            apertar(b, texto(b).replace('&', '') + ' no aviso')
+    w = janela()
+    if not w:
+        return
+    b = botao(w, 'Cancelar', 'Fechar')
+    if b and win32gui.IsWindowEnabled(b):
+        apertar(b, texto(b).replace('&', ''))
+    esperar(lambda: not janela() or mensagens(), 6)
+    for m in mensagens():   # "Deseja cancelar?" antes do botão final: nada foi feito, sim
+        b = None if ABRI['apertou'] else botao(m, 'Sim')
+        b = b or botao(m, 'OK', 'Não')
+        if b:
+            apertar(b, texto(b).replace('&', '') + ' (fechar a janela)')
+    if janela() and not mensagens():
+        win32gui.PostMessage(janela(), win32con.WM_CLOSE, 0, 0)
+
+
+def falhar(motivo):
+    f = foto('integracao-parou')
+    # depois do botão final o Fiscal pode estar gravando: a janela fica como está
+    if ABRI['sim'] and not ABRI['apertou']:
+        try:
+            fechar_form()
+        except Exception:
+            pass
+    fim(ok=False, apertou=ABRI['apertou'], foto=f,
+        erro=motivo + (' (o ' + BOTAO_FINAL.get(ACAO, 'botão final') + ' já tinha sido apertado: confira no Alterdata antes de pedir de novo)' if ABRI['apertou'] else ' (nada foi feito)'))
+
+
+def clicar_em(x, y, oque):
+    clique(oque)
+    if not proc.garantir_ponto(PRINCIPAL['h'], x, y):
+        falhar('outra janela está na frente de "' + oque + '" e não saiu; não cliquei')
+    mouse.click(coords=(x, y))
+    time.sleep(.4)
+
+
+def edits(h):
+    return [c for c in filhos(h) if classe(c).startswith('TcxCustomInner') and 'Edit' in classe(c) and win32gui.IsWindowEnabled(c)]
+
+
+def digitar(w, c, teclas, oque):
+    proc.trazer_para_frente(w)
+    x0, y0, x1, y1 = caixa(c)
+    clicar_em((x0 + x1) // 2, (y0 + y1) // 2, oque)
+    keyboard.send_keys(teclas, pause=0.04, with_spaces=True)
+    time.sleep(.6)
+
+
+def avisos_no_meio(quando):
+    for m in mensagens():
+        t = texto_da_mensagem(m)
+        falhar(quando + ', o Fiscal avisou: ' + t)
+
+
+# ---------- as caixinhas (TcxCheckBox) e as bolinhas: o estado pelo UI Automation e pelo desenho na tela ----------
+def _pelo_uia(c):
+    try:
+        e = Desktop(backend='uia').window(handle=c).wrapper_object()
+    except Exception:
+        return None
+    try:
+        return e.iface_toggle.CurrentToggleState == 1
+    except Exception:
+        pass
+    try:
+        return bool(e.iface_selection_item.CurrentIsSelected)
+    except Exception:
+        return None
+
+
+def _pelo_desenho(c):
+    """O miolo do quadradinho (ou da bolinha) à esquerda do texto: escuro = marcado; None = outra janela na frente."""
+    x0, y0, x1, y1 = caixa(c)
+    alt = y1 - y0
+    if alt < 10:
+        return None
+    meio_y, lado = (y0 + y1) // 2, alt * 13 // 38   # na tela dele, 26 de lado num controle de 38
+    cx = x0 + lado + max(1, alt // 19)
+    if not proc.ponto_e_do(PRINCIPAL['h'], cx, meio_y):
+        return None
+    r = max(2, lado * 6 // 10)
+    dc = win32gui.GetDC(0)
+    try:
+        pts = [win32gui.GetPixel(dc, x, y) for x in range(cx - r, cx + r + 1) for y in range(meio_y - r, meio_y + r + 1)]
+    except Exception:
+        return None
+    finally:
+        win32gui.ReleaseDC(0, dc)
+    escuros = sum(1 for p in pts if ((p & 255) + (p >> 8 & 255) + (p >> 16 & 255)) / 3 < 130)
+    return escuros / max(1, len(pts)) > .06
+
+
+def estado(c):
+    """Marcado, desmarcado ou None (não deu para ler, ou as duas leituras discordam)."""
+    a, b = _pelo_uia(c), _pelo_desenho(c)
+    if a is not None and b is not None and a != b:
+        diag('"' + texto(c) + '": o UI Automation diz ' + str(a) + ' e o desenho diz ' + str(b))
+        return None
+    return b if a is None else a
+
+
+def deixar(w, c, quero):
+    """A caixinha marcada ou desmarcada, lida antes e depois. Só clica sabendo como ela está."""
+    nome = texto(c).replace('&', '')
+    for _ in range(2):
+        proc.trazer_para_frente(w)
+        e = estado(c)
+        if e is None:
+            falhar('não consegui ler se "' + nome + '" está marcado')
+        if e == quero:
+            return
+        x0, y0, x1, y1 = caixa(c)
+        clicar_em(x0 + (y1 - y0) // 2, (y0 + y1) // 2, ('marcar ' if quero else 'desmarcar ') + nome)
+        # o Aglutinar avisa (o valor contábil não é exportado em empresas com outra configuração): só OK
+        for m in mensagens() or (esperar(mensagens, 2) if nome == AGLUTINAR and quero else None) or []:
+            t, ok = texto_da_mensagem(m), botao(m, 'OK')
+            if not ok or botao(m, 'Sim', 'Não') or nome != AGLUTINAR:
+                falhar('ao marcar "' + nome + '", o Fiscal avisou: ' + t)
+            diag('o aviso do Aglutinar: ' + t)
+            apertar(ok, 'OK')
+        mouse.move(coords=(caixa(w)[0] + 20, caixa(w)[1] + 10))
+        time.sleep(.4)
+    if estado(c) != quero:
+        falhar('"' + nome + '" não ficou ' + ('marcado' if quero else 'desmarcado'))
+
+
+def caixinhas(w):
+    return {norm(texto(c)): c for c in filhos(w) if classe(c) == 'TcxCheckBox'}
+
+
+def avancar(w, chegou, onde):
+    b = botao(w, 'Avançar')
+    if not b or not win32gui.IsWindowEnabled(b):
+        falhar('o Avançar não está ligado antes de ' + onde)
+    apertar(b, 'Avançar')
+    if not esperar(lambda: chegou() or mensagens(), 20):
+        falhar('o Avançar não chegou em ' + onde)
+    avisos_no_meio('ao avançar para ' + onde)
+    time.sleep(.6)
+
+
+def data_na_caixa(w, c, d):
+    for teclas in ('{HOME}' + d.replace('/', ''), '^a{DEL}' + d.replace('/', ''), '{HOME}' + d.replace('/', '')):
+        digitar(w, c, teclas + '{TAB}', 'período ' + d)
+        avisos_no_meio('ao digitar a data ' + d)
+        if texto(c) == d:
+            return
+        diag('a data não ficou ' + d + ' (ficou "' + texto(c) + '"): de novo')
+    falhar('a data não ficou ' + d + ' (ficou "' + texto(c) + '")')
+
+
+def empresas_da_lista(w):
+    """Os códigos na lista da Seleção de empresas, pelo UI Automation; None se a lista não se lê."""
+    ts = uia_textos(w)
+    linhas = [t for k, t in ts if k in ('DataItem', 'ListItem', 'TreeItem', 'Custom', 'Text', 'Edit')]
+    diag('a lista de empresas: ' + ' | '.join(linhas)[:700])
+    cods = {str(int(t)) for k, t in ts if k in ('DataItem', 'ListItem', 'TreeItem', 'Custom', 'Text') and re.fullmatch(r'\d{1,6}', t)}
+    return cods or None
+
+
+def log_do_fiscal(desde):
+    """O que o Fiscal escreveu nos logs da integração desde o botão final."""
+    partes = []
+    try:
+        novos = [a for a in glob.glob(os.path.join(LOGS, '**', '*'), recursive=True) if os.path.isfile(a) and os.path.getmtime(a) >= desde - 2]
+        for a in sorted(novos, key=os.path.getmtime)[-4:]:
+            with open(a, 'rb') as f:
+                cru = f.read(200000)
+            try:
+                t = cru.decode('utf-8-sig')
+            except UnicodeDecodeError:
+                t = cru.decode('cp1252', 'replace')
+            partes.append(os.path.basename(a) + ': ' + t.strip())
+    except Exception as e:
+        diag('não li o log da integração: ' + str(e)[:160])
+    return '\n'.join(partes)[-3000:]
+
+
+try:
+    if ACAO not in BOTAO_FINAL or TIPO not in TIPOS or not CODIGO.isdigit() or not (INICIO and FIM and PASTA):
+        fim(ok=False, erro='uso: alterdata_integracao_contabil.py <importar|desmarcar> <entradas|saidas|prestados|tomados> <código> <início> <fim> <pasta>')
+    if ACAO == 'importar' and not re.fullmatch(r'[A-Z0-9][A-Z0-9 /]{2,39}', LOTE):
+        fim(ok=False, erro='faltou o nome do lote (letras maiúsculas sem acento, números, espaço e barra)')
+    principal = abrir.principal_do('fiscal')
+    if not principal and proc.restaurar(proc.do_fiscal):
+        principal = abrir.principal_do('fiscal')
+    if not principal:
+        fim(ok=False, erro='o Alterdata Fiscal não está aberto e logado: abra, entre e peça de novo')
+    PRINCIPAL['h'] = principal
+    if janela():
+        fim(ok=False, erro='a tela "' + win32gui.GetWindowText(janela()) + '" já está aberta no Fiscal: feche e peça de novo (nada foi feito)')
+    if not win32gui.IsWindowEnabled(principal):
+        fim(ok=False, erro='o Fiscal está com outra janela aberta na frente (' + ', '.join(classe(h) for h in do_fiscal_na_tela()) + '): feche e peça de novo (nada foi feito)')
+    proc.tirar_outros_da_frente(principal)
+    win32gui.ShowWindow(principal, win32con.SW_MAXIMIZE)
+    proc.trazer_para_frente(principal)
+    time.sleep(.6)
+
+    class _W:
+        handle = principal
+    passo('Fiscal › Contábil › ' + BOTAO_DA_FAIXA[ACAO])
+    try:
+        fx.aba(_W, 'Contábil')
+        fx.botao(_W, BOTAO_DA_FAIXA[ACAO])
+    except Exception as e:
+        falhar('não achei Contábil › ' + BOTAO_DA_FAIXA[ACAO] + ': ' + str(e)[:250].replace('faixa de opções do Contábil', 'faixa de opções do Fiscal'))
+    w = esperar(janela, 30)
+    if not w:
+        falhar('a tela de ' + BOTAO_DA_FAIXA[ACAO] + ' não abriu (a tela Nota Fiscal aberta no Fiscal pode deixar o botão desligado)')
+    ABRI['sim'] = True
+    time.sleep(1)
+    titulo = norm(win32gui.GetWindowText(w))
+    if titulo.startswith('desmarca') != (ACAO == 'desmarcar'):
+        falhar('abriu a tela "' + win32gui.GetWindowText(w) + '", que não é a de ' + BOTAO_DA_FAIXA[ACAO])
+
+    # 1) a empresa
+    ce = edits(w)
+    if not ce:
+        falhar('não achei a caixa do código da empresa')
+    passo('empresa ' + CODIGO)
+    digitar(w, ce[0], str(int(CODIGO)) + '{ENTER}', 'código da empresa')
+    time.sleep(1)
+    avisos_no_meio('ao digitar a empresa')
+    na_lista = empresas_da_lista(w)
+    foto_empresa = foto('integracao-empresa') if SIMULAR else ''
+    if na_lista != {str(int(CODIGO))} and not SIMULAR:
+        falhar('a lista não mostrou só a empresa ' + CODIGO + ' (li: ' + (', '.join(sorted(na_lista)) if na_lista else 'nada') + ')')
+
+    # 2) o período e o tipo
+    alvo = norm(TIPOS[TIPO])
+    avancar(w, lambda: alvo in caixinhas(w), 'Opções')
+    datas = edits(w)
+    if len(datas) < 2:
+        falhar('não achei as duas datas da Referência')
+    passo('período ' + INICIO + ' a ' + FIM)
+    data_na_caixa(w, datas[0], INICIO)
+    data_na_caixa(w, datas[1], FIM)
+    passo('tipo: ' + TIPOS[TIPO])
+    cxs = caixinhas(w)
+    mouse.move(coords=(caixa(w)[0] + 20, caixa(w)[1] + 10))
+    time.sleep(.3)
+    diag('as caixinhas: ' + ', '.join(texto(c).replace('&', '') + '=' + str(estado(c)) for c in cxs.values()))
+    opcoes = {norm(AGLUTINAR): True, norm(GERAR_LOTE): True} if ACAO == 'importar' else {}
+    if any(k not in cxs for k in opcoes):
+        falhar('não achei o Aglutinar ou o Gerar Lote na tela')
+    for k, c in cxs.items():
+        if k != alvo and k not in opcoes:
+            deixar(w, c, False)
+    deixar(w, cxs[alvo], True)
+    for k in opcoes:
+        deixar(w, cxs[k], True)
+    # de novo, tudo junto, antes de seguir
+    marcadas = sorted(k for k, c in caixinhas(w).items() if estado(c) is not False)
+    if marcadas != sorted([alvo, *opcoes]):
+        falhar('as caixinhas marcadas não são as pedidas (' + ', '.join(marcadas) + ')')
+    if (texto(datas[0]), texto(datas[1])) != (INICIO, FIM):
+        falhar('o período mudou na tela (' + texto(datas[0]) + ' a ' + texto(datas[1]) + ')')
+
+    # 3) o lote (só no importar)
+    if ACAO == 'importar':
+        def grupo(pedaco):
+            return next((c for c in filhos(w) if classe(c) == 'TcxGroupBox' and pedaco in norm(texto(c))), None)
+        avancar(w, lambda: grupo('descricao do lote'), 'a página do lote')
+        cl = edits(grupo('descricao do lote'))
+        if not cl:
+            falhar('não achei a caixa da descrição do lote')
+        passo('lote ' + LOTE)
+        for _ in range(2):
+            digitar(w, cl[0], '^a{DEL}' + LOTE, 'descrição do lote')
+            if texto(cl[0]) == LOTE:
+                break
+        if texto(cl[0]) != LOTE:
+            falhar('a descrição do lote não ficou "' + LOTE + '" (ficou "' + texto(cl[0]) + '")')
+        # as bolinhas como na gravação: Diária, partida simples Não, Liberar lançamentos Não
+        for pedaco, opcao in (('data do lancamento', 'diaria'), ('partida simples', 'nao'), ('libera', 'nao')):
+            g = next((c for c in filhos(w) if pedaco in norm(texto(c)) and any(norm(texto(f)) == opcao for f in filhos(c))), None)
+            o = next((f for f in filhos(g) if norm(texto(f)) == opcao), None) if g else None
+            e = estado(o) if o else None
+            diag('a opção ' + pedaco + ' = ' + opcao + ': ' + str(e))
+            if e is not True and not SIMULAR:
+                falhar('não confirmei "' + pedaco + '" em "' + opcao + '"')
+
+    final = botao(w, BOTAO_FINAL[ACAO])
+    if not final or not win32gui.IsWindowEnabled(final):
+        falhar('o botão ' + BOTAO_FINAL[ACAO] + ' não está ligado')
+    if SIMULAR:
+        f = foto('integracao-simulada')
+        passo('simulação: tudo preenchido; cancelei sem ' + BOTAO_FINAL[ACAO].lower())
+        fechar_form()
+        fim(ok=True, simulado=True, foto=f, fotoEmpresa=foto_empresa, empresaLida=na_lista == {str(int(CODIGO))})
+
+    # 4) o botão final, e o aviso dos logs no fim
+    passo(BOTAO_FINAL[ACAO].lower() + ': ' + TIPOS[TIPO] + ' da ' + CODIGO + ', ' + INICIO + ' a ' + FIM)
+    desde = time.time()
+    ABRI['apertou'] = True
+    apertar(final, BOTAO_FINAL[ACAO])
+    terminou = False
+    while time.time() < desde + 8 * 60 and not terminou:
+        time.sleep(1)
+        for m in mensagens():
+            t, ok = texto_da_mensagem(m), botao(m, 'OK')
+            if not ok or botao(m, 'Sim', 'Não'):
+                falhar('o Fiscal perguntou: ' + t + ' (não respondi; ensine a resposta)')
+            diag('o Fiscal disse: ' + t)
+            terminou = terminou or 'log' in norm(t)
+            apertar(ok, 'OK')
+            if not terminou:
+                falhar('o Fiscal avisou: ' + t)
+    if not terminou:
+        falhar('não terminou em 8 min')
+    time.sleep(1)
+    na_tela = ' | '.join(t for k, t in uia_textos(janela()) if k not in ('Button', 'TitleBar', 'MenuItem')) if janela() else ''
+    f = foto('integracao-resultado')
+    log = log_do_fiscal(desde)
+    diag('o resultado na tela: ' + (na_tela[:900] or '(não li)'))
+    if janela():
+        b = botao(janela(), 'Fechar')
+        if b:
+            apertar(b, 'Fechar')
+        esperar(lambda: not janela(), 8)
+    fim(ok=True, semMovimento='sem movimento' in norm(na_tela + ' ' + log), leu=bool(na_tela or log), naTela=na_tela[:1500], log=log, foto=f)
+except SystemExit:
+    raise
+except Exception as e:
+    falhar('o roteiro parou: ' + type(e).__name__ + ': ' + str(e)[:200])

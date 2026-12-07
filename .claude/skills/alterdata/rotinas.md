@@ -35,6 +35,25 @@ Em todas as variações:
 
 Se o Contábil pedir para digitar "Confirma" (uma conta exige centro de custo e a outra não), o robô para e não digita.
 
+## Fiscal: importar as notas no Contábil e desmarcar
+
+O Vitor chama de **"importar"** (o Contábil recebe as notas); no Fiscal, o botão é "Exportar para o Contábil".
+
+**A regra (Vitor, 07/12/2026):** ao importar, o Alterdata marca as notas como importadas, e nota importada **não importa de novo**. Para reimportar, primeiro **desmarcar**, depois importar.
+
+**Os tipos na tela (Vitor):** Entrada = entradas, Saída = saídas, **ISS = serviços prestados**, **ISS Tomador = serviços tomados**.
+
+| Rotina | Como pedir | O que faz |
+|---|---|---|
+| "importar" | `{ tipo: 'integracaoContabil', acao: 'importar', relatorio: 'entradas', lote: 'ENTRADAS 10/2026', codigo, empresa, competencia: '2026-10', ate: '2026-10', simular?: true }` | Fiscal › Contábil › Exportar para o Contábil › a empresa › Avançar › o período e o tipo › **Aglutinar os valores das notas desmembradas** (OK no aviso) e **Gerar Lote no Sistema Contábil Alterdata** › Avançar › Data Diária, partida simples Não, **Liberar lançamentos Não**, a descrição do lote › Exportar › OK no aviso dos logs › Fechar. |
+| "desmarcar" | `{ tipo: 'integracaoContabil', acao: 'desmarcar', relatorio: 'entradas', codigo, empresa, competencia, ate, simular?: true }` (sem `lote`) | Fiscal › Contábil › Desmarcar Exportação › a empresa › Avançar › o período e o tipo › Desmarcar › OK › Fechar. Nada importado no período: "Sem movimento para Desmarcar Exportação no período". |
+
+- `relatorio`: `entradas`, `saidas`, `prestados` ou `tomados`, um por pedido. Só o admin pede. Roteiro: `robo/alterdata_integracao_contabil.py`.
+- **Antes do botão final**, o robô lê de volta a empresa, as datas, as caixinhas e o Liberar em Não. O que não consegue ler, não supõe: para sem fazer nada.
+- **O nome do lote vem do Vitor.** Na gravação, as teclas deram "ENTRADAS 102026", sem a barra; o padrão falta confirmar.
+- ⚠️ **Desmarcar e importar são sempre dois pedidos.** Nada na ajuda nem na gravação mostra que desmarcar apaga o lote antigo no Contábil. Antes de reimportar, ver com o Vitor o que fazer com ele, para não dobrar as notas.
+- ⚠️ **Ainda não rodou no PC** (07/12/2026) e a regra do banco do `integracaoContabil` espera o Vitor publicar. O primeiro pedido é com `simular: true` e o ok dele; a simulação devolve as fotos em `partes/foto` e `partes/fotoEmpresa`.
+
 ## DP
 
 | Rotina | Como pedir | O que faz |
