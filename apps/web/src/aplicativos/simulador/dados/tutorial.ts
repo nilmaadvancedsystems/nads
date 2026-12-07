@@ -30,8 +30,8 @@ export const PASSOS_DO_SIMULADOR: readonly PassoDoTutorial[] = [
     marcas: [{ alvo: '.sim-horarios', texto: 'O selo de cada dia diz se está tudo certo; se não, embaixo aparece o que ajustar' }] },
   { id: 'comparar', aba: 'resultado', capitulo: 'Antes e depois', alvo: '.sim-comparar', icone: 'barChart', titulo: 'Antes e depois',
     texto: 'A mesma escala na regra de hoje, na de 42h e na de 40h: se cabe, as horas extras, o custo e o que mudar.' },
-  { id: 'compartilhar', aba: 'resultado', capitulo: 'Compartilhar', alvo: '.sim-compartilhar', icone: 'link', titulo: 'Mande para o escritório',
-    texto: 'Copie o link, mande no WhatsApp ou imprima em PDF. O link leva as escalas junto.' },
+  { id: 'compartilhar', aba: 'resultado', capitulo: 'Compartilhar', alvo: '.sim-compartilhar', icone: 'link', titulo: 'Compartilhe ou imprima',
+    texto: 'Copie o link ou imprima em PDF. O link leva as escalas junto.' },
   { id: 'fim', capitulo: 'Fim', icone: 'check', titulo: 'Pronto!',
     texto: 'É uma simulação: na dúvida, fale com o escritório. O tutorial volta no botão Como usar.' },
 ];
