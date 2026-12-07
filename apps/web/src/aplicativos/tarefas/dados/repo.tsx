@@ -20,8 +20,9 @@ import type { RepoHonorarios } from './honorarios';
 import type { RepoBoletos } from './boletos';
 import type { RepoContasPagar } from './contasPagar';
 import type { RepoCarteira } from './carteira';
-import { repoDosInsumos } from './fonte';
+import { repoDosInsumos, repoDoPonto } from './fonte';
 import type { RepoInsumos } from './insumos';
+import type { RepoPonto } from './ponto';
 import type { RepoNfse } from './nfse';
 import { repoDeEntregasDeDocumentos } from './fonte';
 import type { RepoEntregasDeDocumentos } from './entregasDeDocumentos';
@@ -310,6 +311,13 @@ export function useCarteira(): RepoCarteira {
 export function useTesteDaCarteira() {
   useSyncExternalStore(assinarTesteDaCarteira, versaoDoTesteDaCarteira, versaoDoTesteDaCarteira);
   return { ...testeDaCarteiraLigado(), ligar: ligarTesteDaCarteira };
+}
+
+/** O Ponto do escritório (07/12/2026). */
+export function usePontoRepo(): RepoPonto {
+  const repo = repoDoPonto();
+  useSyncExternalStore(repo.assinar, repo.versao, repo.versao);
+  return repo;
 }
 
 /** Os Insumos da Carteira (12/11/2026). */

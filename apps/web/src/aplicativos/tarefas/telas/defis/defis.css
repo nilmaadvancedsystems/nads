@@ -1,0 +1,16 @@
+/* A planilha da DEFIS na tela como papel (07/12/2026: "no estilo normal da planilha da defis mesmo"): a folha branca, com as
+   cores dela mesmo no tema escuro, sem as réguas e a grade do Excel. */
+.defis-papel{display:flex;flex-direction:column;height:calc(100vh - 215px);min-height:420px;border-radius:12px;overflow:hidden;background:#fff;}
+.defis-papel.cheia{position:fixed;inset:0;z-index:1200;height:auto;min-height:0;border-radius:0;}
+.defis-barra{flex:none;margin:0;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--border);}
+.defis-mesa{color-scheme:light;background:#fff;padding:0;outline:none;scrollbar-width:thin;scrollbar-color:#c4c7cc transparent;}
+.defis-folha{width:max-content;margin:0 auto;padding:16px;}
+.defis-folha .planilha-tabela{background:#fff;color:#000;}
+/* só as bordas que a planilha tem: a grade clara e as linhas listradas saem */
+.defis-folha .planilha-tabela td{border-color:transparent;}
+.defis-folha .planilha-tabela tbody tr,.defis-folha .planilha-tabela tbody tr:hover{background:none !important;}
+.defis-folha .planilha-tabela tbody tr > td{background:none;}
+/* a barra de rolagem da página sai enquanto a planilha está aberta ("ranca essa barra"); a roda do mouse continua rolando */
+html:has(.defis-papel){scrollbar-width:none;}
+html:has(.defis-papel)::-webkit-scrollbar,body:has(.defis-papel)::-webkit-scrollbar{display:none;}
+.defis-nota{margin:0 0 8px;}

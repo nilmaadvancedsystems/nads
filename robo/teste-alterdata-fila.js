@@ -226,6 +226,22 @@ function novo(id, tipo, codigo, competencia) {
     assert.deepStrictEqual(fins, ['01/11/2026-31/12/2026', '01/11/2026-30/11/2026'], 'sem movimento no mês seguinte, não puxou de novo até o pedido: ' + fins.join(', '));
   }
 
+  // ── bugou, tenta outro caminho (07/12/2026): limpa a tela e roda mais uma vez; o que grava e o lançamento aberto da pessoa, não
+  {
+    const vezes = []; let limpas = 0, erro = 'a conta 31113 não entrou';
+    const f13 = criarFilaAlterdata({ banco, limiteMs: 5000, pastaDoPedido: id => path.join(BASE, 'caminho', id), limparTela: async () => { limpas++; },
+      rodar: async (rel, a) => { vezes.push(a.caminho || 1); if (!a.caminho) return { ok: false, erro, diag: ['x'] }; fs.writeFileSync(a.destino, 'x'); return { ok: true, arquivo: a.destino }; } });
+    const base13 = { status: 'pendente', tipo: 'razaoConta', codigo: 403, conta: '31113', competencia: '2026-01', ate: '2026-10', criadoEm: new Date().toISOString() };
+    const roda = async (id, mais) => { vezes.length = 0; limpas = 0; pedidos.set(id, { ...base13, ...mais }); f13.chegou(id); await f13.ocioso(); return vezes.join(); };
+    assert.strictEqual(await roda('cm1', {}), '1,2');
+    assert.strictEqual(pedidos.get('cm1').status, 'pronto');
+    assert.strictEqual(limpas, 1);
+    assert.strictEqual(await roda('cm2', { soConsultar: true }), '1', 'o que fica na tela ou grava não roda duas vezes');
+    erro = 'há um lançamento aberto no Contábil: feche ou grave antes; não mexi';
+    assert.strictEqual(await roda('cm3', {}), '1');
+    assert.strictEqual(limpas, 0, 'não fecha o lançamento que a pessoa deixou aberto');
+  }
+
   // ── os lançamentos do SCI (27/11/2026): a empresa e a competência do SCI (MM/AAAA) vão para o roteiro; a planilha sobe em
   // fiscal; a competência fora do jeito do SCI e o erro do roteiro viram erro, sem limpar a tela do Alterdata
   {
@@ -431,6 +447,63 @@ function novo(id, tipo, codigo, competencia) {
     assert.strictEqual(st('ic1'), 'erro');
     assert.deepStrictEqual(pedidosFeitos, [['integracaoContabil', 'importar', 'entradas', '01/10/2026', '31/10/2026', 'ENTRADAS 10/2026', false], ['integracaoContabil', 'desmarcar', 'tomados', '01/10/2026', '31/10/2026', '', false]]);
     assert.ok(/^terminou/.test(pedidos.get('ic2').resultado) && /^sem movimento/.test(pedidos.get('ic3').resultado));
+  }
+
+  // ── os lucros no REINF (07/12/2026): um PDF por mês volta no pedido; o período invertido não roda
+  {
+    const f11 = criarFilaAlterdata({ banco, limiteMs: 5000, pastaDoPedido: id => path.join(BASE, 'lucros', id),
+      rodar: async (rel, a) => { assert.strictEqual(rel, 'lucrosReinf'); const arq = path.join(a.pasta, 'x.pdf'); fs.writeFileSync(arq, 'pdf'); return { ok: true, meses: [{ mes: a.de, arquivo: arq, foto: '', aviso: '' }, { mes: a.ate, arquivo: '', foto: '', aviso: 'sem' }] }; } });
+    const base11 = { status: 'pendente', tipo: 'lucrosReinf', codigo: 287, criadoEm: new Date().toISOString() };
+    pedidos.set('lr1', { ...base11, competencia: '2026-09', ate: '2026-10' });
+    pedidos.set('lr2', { ...base11, competencia: '2026-10', ate: '2026-09' });
+    for (const id of ['lr1', 'lr2']) { f11.chegou(id); await espera(5); await f11.ocioso(); }
+    assert.strictEqual(st('lr1'), 'pronto', JSON.stringify(pedidos.get('lr1')));
+    assert.strictEqual(partes.get('lr1').rel202609.toString(), 'pdf');
+    assert.strictEqual(st('lr2'), 'erro');
+  }
+
+  // ── a barra suspensa do PC (07/12/2026): o Parar corta o roteiro na hora e segura a fila; a importação não para no meio
+  {
+    let pausada = false;
+    const f12 = criarFilaAlterdata({ banco, limiteMs: 5000, cancelarVerificarMs: 60000, pausado: () => pausada, pastaDoPedido: id => path.join(BASE, 'barra', id),
+      rodar: async (rel, a, passo, sinal) => {
+        if (a.codigo !== 71) return { ok: true, meses: [] };
+        await new Promise(r => sinal.addEventListener('abort', r)); return { ok: false, erro: 'parado' };
+      } });
+    const base12 = { status: 'pendente', tipo: 'lucrosReinf', competencia: '2026-10', ate: '2026-10', criadoEm: new Date().toISOString() };
+    pedidos.set('b1', { ...base12, codigo: 71 }); pedidos.set('b2', { ...base12, codigo: 72 });
+    assert.strictEqual(await f12.pararAtual(), false, 'nada rodando: não para nada');
+    f12.chegou('b1'); f12.chegou('b2');
+    await espera(80);
+    assert.ok(f12.podeParar() && f12.atual() === 'b1');
+    pausada = true;
+    const t0 = Date.now();
+    assert.strictEqual(await f12.pararAtual(), true);
+    await espera(80);
+    assert.ok(Date.now() - t0 < 1000);
+    assert.strictEqual(st('b1'), 'cancelado', JSON.stringify(pedidos.get('b1')));
+    assert.strictEqual(st('b2'), 'pendente', 'pausada: o próximo não começa');
+    assert.ok(!f12.podeParar());
+    pausada = false; f12.retomar();
+    await espera(80);
+    assert.notStrictEqual(st('b2'), 'pendente', 'continuar: a fila anda');
+
+    const { ligarPainel, nomeDoPedido, pausaEmDisco } = require('./painel-do-robo');
+    assert.strictEqual(nomeDoPedido({ tipo: 'razaoConta', conta: '21403', codigo: 175 }), 'Razão 21403 · 175');
+    assert.strictEqual(nomeDoPedido({ tipo: 'olhar' }), 'Olhar a tela');
+    const p12 = pausaEmDisco(path.join(BASE, 'x', 'pausado.txt'));
+    p12.gravar(true); assert.ok(p12.ler()); p12.gravar(false); assert.ok(!p12.ler());
+    // a conversa com a barra: o estado vai, o comando volta (o desconhecido é ignorado)
+    const { EventEmitter } = require('events');
+    const filho = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), stdin: Object.assign(new EventEmitter(), { escrito: [], write(t) { this.escrito.push(JSON.parse(t)); } }) });
+    const feitos = [];
+    const controle = { estado: () => ({ rodando: null, fila: ['a'], pausado: false }), marca: 7, parar() { feitos.push(this.marca); }, pausar() {}, continuar() {}, limpar() {} };
+    ligarPainel({ python: 'x', controle, log: () => {}, abrir: () => filho, cadaMs: 5 });
+    await espera(40);
+    assert.deepStrictEqual(filho.stdin.escrito, [{ rodando: null, fila: ['a'], pausado: false }], 'só manda quando muda');
+    filho.stdout.emit('data', Buffer.from('{"comando":"par')); filho.stdout.emit('data', Buffer.from('ar"}\n{"comando":"constructor"}\nlixo\n'));
+    await espera(5);
+    assert.deepStrictEqual(feitos, [7]);
   }
 
   fs.rmSync(BASE, { recursive: true, force: true });

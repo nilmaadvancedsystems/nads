@@ -5,7 +5,7 @@
 //   - os pedaços dos arquivos em pedidosAlterdata/{id}/partes/{relatorio}-{nnn} ({dados: base64});
 //   - balancetesAlterdata/{codigo}_{AAAA-MM} e .../partes: o balancete e o razão lidos do backup, gravados pelo robô
 //     noturno (aqui só leitura; o formato está em alterdataBalancete.ts);
-//   - nadsCorrecaoGeral/{codigo}_{AAAA-MM}: as decisões da Correção geral (a regra ainda não foi publicada);
+//   - nadsCorrecaoGeral/{codigo}_{AAAA-MM}: as decisões da Correção geral (grava só admin e contábil);
 //   - robo/alterdata (só leitura): o Contábil de cada máquina do robô (maquinas.{servidor|pc}.contabil).
 import { addDoc as addDocBruto, collection, doc, getDoc, getDocs, onSnapshot, query, setDoc as setDocBruto, updateDoc as updateDocBruto, where } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';

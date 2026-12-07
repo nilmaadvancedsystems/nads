@@ -2,14 +2,15 @@
 // No original cada ação mudava emp() no lugar, em ~40 lugares, e chamava save()
 // (que regravava o documento inteiro). Aqui cada ação é uma função pura:
 // recebe a empresa, devolve a empresa nova. Quem guarda é o repositório.
-import { nomeNorm } from '../formatos';
-import { SV } from './tabelas/servicos';
+import { lancN, nomeNorm } from '../formatos';
+import { SERV_CAT, SV } from './tabelas/servicos';
 import type { Conta, Empresa, TipoDeNotas, EstadoVerificacao, FiltroMovimento, Nota, NotaServico, RegistroImportacao, TipoNotaFiscal, TipoServico } from './tipos';
 import { registrarHist } from './regras/auditoria';
 import { verifChave } from './regras/conciliacao';
-import { chaveDoPeriodo, contasDaNatureza, empresaNuncaAberta } from './regras/empresa';
+import { chaveDoPeriodo, contasDaNatureza, empresaNuncaAberta, listaTipo } from './regras/empresa';
 import { assinaturaBalancete, type ModoImportacao } from './regras/importacao';
-import { catFixa } from './regras/servicos';
+import { catDoPart, catFixa, chaveContaCat, participantesDasNotas } from './regras/servicos';
+import { contaCertaDoServico } from './regras/sugestaoDeConta';
 import type { TipoVista } from './regras/vendaVista';
 
 type Periodo = Pick<FiltroMovimento, 'dataDe' | 'dataAte' | 'meses'>;
@@ -140,7 +141,8 @@ export function vincularConta(e: Empresa, k: string, codigo: string): Empresa {
 export function desvincularConta(e: Empresa, k: string, codigo: string): Empresa {
   return produzir(e, x => {
     const atuais = contasDaNatureza(x, k).filter(c => c !== codigo);
-    if (atuais.length) x.naturezaConta[k] = atuais; else delete x.naturezaConta[k];
+    // no serviço, a lista vazia guarda que a pessoa tirou a conta: o adaptarServicos não liga de novo
+    if (atuais.length || k.startsWith('serv|')) x.naturezaConta[k] = atuais; else delete x.naturezaConta[k];
   });
 }
 
@@ -188,7 +190,43 @@ export function colocarNaCategoria(e: Empresa, t: TipoServico, cat: string, nome
 }
 
 export function tirarDaCategoria(e: Empresa, t: TipoServico, nome: string): Empresa {
-  return produzir(e, x => { const m = x.servCat[t]; if (m) delete m[nomeNorm(nome)]; });
+  // fica guardado na geral (e não apagado): o adaptarServicos não põe de novo o que a pessoa tirou
+  return produzir(e, x => { const m = (x.servCat[t] = x.servCat[t] || {}); m[nomeNorm(nome)] = { cat: 'geral', nome }; });
+}
+
+/**
+ * O Cadastro › Tomados/Prestados se arruma sozinho (Vitor, 07/12/2026, a "Locação de sistemas" da 237 sem conta vinculada: "já adapta
+ * direto lá na config de cadastros, ao invés de eu adicionar manualmente"):
+ *   - o fornecedor novo com todas as notas no lançamento de um tipo (503 = Locação de sistemas) entra nesse tipo;
+ *   - o tipo com notas e sem conta ganha a conta do plano, quando só uma serve.
+ * O que a pessoa já escolheu ou tirou não muda. feitos: o que mudou, para o aviso; nada a fazer devolve a mesma empresa.
+ */
+export function adaptarServicos(e: Empresa): { empresa: Empresa; feitos: string[] } {
+  const feitos: string[] = [];
+  if (!e.contas.length) return { empresa: e, feitos };
+  let nova = e;
+  for (const t of ['tomados', 'prestados'] as const) {
+    const parts = participantesDasNotas(nova, t);
+    for (const k of Object.keys(parts)) {
+      const p = parts[k];
+      if (catFixa(t, p.nome) || Object.hasOwn((nova.servCat || {})[t] || {}, k)) continue;
+      const lancs = Object.keys(p.lancs);
+      const cats = lancs.length === 1 && lancs[0] !== SV[t].lancPadrao ? SERV_CAT[t].filter(x => x.lanc === lancs[0] && x.id !== 'geral' && !x.travado) : [];
+      if (cats.length !== 1 || listaTipo(nova, t).some(n => nomeNorm(n.nome) === k && !lancN(n.lanc))) continue;
+      nova = colocarNaCategoria(nova, t, cats[0].id, p.nome);
+      feitos.push(p.nome + ' → ' + cats[0].nome);
+    }
+    const usadas = new Set(Object.keys(parts).map(k => catDoPart(nova, t, parts[k].nome)));
+    for (const cat of SERV_CAT[t]) {
+      const chave = chaveContaCat(t, cat.id);
+      if (!usadas.has(cat.id) || nova.naturezaConta[chave] !== undefined) continue;
+      const conta = contaCertaDoServico(t, cat.id, nova.contas);
+      if (!conta) continue;
+      nova = vincularConta(nova, chave, conta.codigo);
+      feitos.push(cat.nome + ' → ' + conta.codigo + ' — ' + conta.nome);
+    }
+  }
+  return { empresa: nova, feitos };
 }
 
 /** O tipo opcional de serviço que a empresa tem (o "Adicionar tipo"; 01/12/2026). */

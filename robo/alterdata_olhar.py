@@ -73,8 +73,21 @@ def arvore(h, nivel, saida, limite):
 
 
 def main():
+    if sys.argv[2:] == ['teste']:     # só para ver a barra do robô: 10 segundos sem tocar na tela, nem foto
+        print('PASSO: Só contando 10 segundos', flush=True)
+        time.sleep(10)
+        print('RESULTADO: {"ok": true}', flush=True)
+        return
     pasta = sys.argv[1]
     os.makedirs(pasta, exist_ok=True)
+    if sys.argv[2:] == ['ultimoErro']:     # a última foto de erro guardada no PC, sem olhar a tela de agora (07/12/2026)
+        guardadas = os.environ.get('ALTERDATA_TELA', '')
+        fotos = sorted(f for f in (os.listdir(guardadas) if os.path.isdir(guardadas) else []) if f.endswith('.png'))
+        arq = os.path.join(pasta, 'fotos.txt')
+        with open(arq, 'w', encoding='utf-8') as f:
+            f.write('\n'.join(fotos[-30:]) or 'nenhuma foto')
+        print('RESULTADO: ' + json.dumps({'ok': True, 'foto': os.path.join(guardadas, fotos[-1]) if fotos else '', 'arvore': arq}, ensure_ascii=False), flush=True)
+        return
     caminho, porque = alterdata_tela.foto(pasta, 'olhar')
     topo = []
     win32gui.EnumWindows(lambda h, _: topo.append(h) if win32gui.IsWindowVisible(h) and do_alterdata(h) else None, None)

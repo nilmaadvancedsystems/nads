@@ -61,6 +61,9 @@ export function Formulario({ vm, oculto }: { vm: Vm; oculto: boolean }) {
       </div>
       <div className="btn-row" style={{ justifyContent: 'flex-end' }}>
         <button className="btn btn-danger" id="vcBtExcluir3" type="button" onClick={vm.limpar}>Limpar</button>
+        {vm.podeConferirDireto && (vm.conferidaDireto
+          ? <button type="button" className="btn vc-conferido-on" title="Marcada como conferida — clique para desfazer" onClick={vm.conferirDireto}><Icone nome="check" />Conferido</button>
+          : <button type="button" className="btn btn-outline" title="Marcar a conta como conferida sem o relatório e voltar para o Relatório" onClick={vm.conferirDireto}>Marcar como conferido</button>)}
         <button className="btn btn-primary" id="vcBtConferir" type="button" disabled={vm.comparando} onClick={vm.conferir}>{vm.comparando ? 'Comparando…' : 'Conferir'}</button>
       </div>
     </div>

@@ -28,7 +28,7 @@ export const RELATORIOS_DO_FISCAL: readonly string[] = ['cartas', 'papel-etiquet
 /** /tarefas/relatorios/<página> (o módulo de 02/12/2026) -> a página do Fiscal */
 export const RELATORIOS_PARA_O_FISCAL: Record<string, string> = { cartas: 'cartas', etiquetas: 'papel-etiquetas', protocolo: 'papel-protocolo', extratos: 'papel-extratos', reinf: 'papel-reinf' };
 
-export type IdAplicacao = 'inicio' | 'minhas-empresas' | 'lancatudo' | 'alterdata' | 'lcdpr' | 'shadersci' | 'controle-contabil' | 'contabil' | 'cadastro' | 'fiscal' | 'dp' | 'senhas' | 'drive' | 'contato' | 'mandei' | 'financeiro' | 'entregas' | 'area-cliente' | 'ferramentas' | 'arquivo-fisico' | 'carteira' | 'administrativo' | 'insights' | 'desenvolvedor';
+export type IdAplicacao = 'inicio' | 'minhas-empresas' | 'lancatudo' | 'alterdata' | 'defis' | 'lcdpr' | 'shadersci' | 'controle-contabil' | 'contabil' | 'cadastro' | 'fiscal' | 'dp' | 'senhas' | 'drive' | 'contato' | 'mandei' | 'financeiro' | 'entregas' | 'area-cliente' | 'ferramentas' | 'arquivo-fisico' | 'carteira' | 'administrativo' | 'insights' | 'ponto' | 'desenvolvedor';
 
 export interface Pagina {
   id: string; rotulo: string; icone: NomeIcone; titulo: string; /** a logo da marca no lugar do ícone (fgts na lateral; as outras nas abas do Fiscal) */ marca?: 'fgts' | 'simples' | 'receita' | 'sped' | 'sieg';
@@ -93,6 +93,11 @@ export const APLICACOES: readonly Aplicacao[] = [
   // o LCDPR como módulo (03/12/2026: "deixa apenas para gustavo.s um modulo do lcdpr", depois que a 62 saiu do Contábil): as
   // mesmas telas da etapa LCDPR, com a lateral; a empresa e os meses no topo. Só quem está em lcdpr.QUEM_VE_O_MODULO_LCDPR
   { id: 'lcdpr', nome: 'LCDPR', icone: 'dinheiro', grupo: 'Rotinas', pronta: true, paginas: [...PAGINAS_DO_LCDPR] },
+  // a DEFIS (07/12/2026: "coloca como modulo"): a planilha da declaração anual do Simples preenchida pelo backup do Alterdata;
+  // o Fiscal e o admin; o Contábil, no modo desenvolvedor (quem vê está em aplicacoesDe). Uma tela só
+  { id: 'defis', nome: 'DEFIS', icone: 'recibo', grupo: 'Rotinas', pronta: true, paginas: [
+    { id: 'planilha', rotulo: 'Planilha', icone: 'recibo', titulo: 'DEFIS' },
+  ] },
   { id: 'alterdata', nome: 'Alterdata', icone: 'fileDown', grupo: 'Rotinas', pronta: true, paginas: [
     { id: 'balancete', rotulo: 'Balancete e Razão', icone: 'fileDown', titulo: 'Balancete e Razão' },
     { id: 'erros', rotulo: 'Correção geral', icone: 'checklist', titulo: 'Correção geral' },
@@ -205,6 +210,16 @@ export const APLICACOES: readonly Aplicacao[] = [
     { id: 'retirados', rotulo: 'Retirados', icone: 'clock', titulo: 'Retirados' },
     // a volta para o cliente depois de 2 anos no escritório (19/11/2026; era o Descarte por prazo de guarda)
     { id: 'devolucao', rotulo: 'Devolução', icone: 'caminhao', titulo: 'Volta para o cliente' },
+  ] },
+  // o Ponto do escritório (07/12/2026: "integre todas as funcoes no nads com um layout bonito", o Expert Ponto): só o Diretor e o
+  // Dono, no modo desenvolvedor até ser aprovado (a novidade 'ponto')
+  { id: 'ponto', nome: 'Ponto', icone: 'clock', grupo: 'Escritório', pronta: true, paginas: [
+    { id: 'folha', rotulo: 'Folha de ponto', icone: 'clock', titulo: 'Folha de ponto' },
+    { id: 'banco', rotulo: 'Banco de horas', icone: 'scale', titulo: 'Banco de horas' },
+    { id: 'funcionarios', rotulo: 'Funcionários', icone: 'equipe', titulo: 'Funcionários' },
+    { id: 'importar', rotulo: 'Importar do relógio', icone: 'upload', titulo: 'Importar do relógio' },
+    { id: 'configuracoes', rotulo: 'Configurações', icone: 'settings', titulo: 'Configurações do ponto' },
+    { id: 'historico', rotulo: 'Histórico', icone: 'list', titulo: 'Histórico do ponto' },
   ] },
   // o financeiro do escritório (15/10/2026: "vamos criar um emissor de notas fiscais para o financeiro"): as NFS-e de
   // honorários da Nilma (Taiobeiras, E&L), emitidas pelo robô da nuvem; só o admin e o diretor
@@ -373,6 +388,9 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     // o LCDPR (03/12/2026): só o Gustavo.S (lcdpr.veOModuloLcdpr), nem o admin
     (a.id !== 'lcdpr' || lcdpr.veOModuloLcdpr(op.nome)) &&
     (a.id !== 'alterdata' || ((op.admin || op.departamento === 'contabil') && modoDesenvolvedor())) &&
+    // a DEFIS na versão final para o Fiscal (07/12/2026: "libera pra todos do fiscal o modulo da defis") e o admin; o
+    // Contábil, só no modo desenvolvedor
+    (a.id !== 'defis' || op.admin || op.departamento === 'fiscal' || (op.departamento === 'contabil' && modoDesenvolvedor())) &&
     // o minimum na versão final para os diretores (27/11/2026: "Publica o minimum na final apenas para diretores, pode publicar
     // direto, irei precisar gravar algumas coisas no banco"); para o resto do Contábil, só no modo desenvolvedor
     (a.id !== 'shadersci' || ehDiretor(op) || ((op.admin || op.departamento === 'contabil') && novidadeLigada('shadersci'))) &&
@@ -391,6 +409,8 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     (a.id !== 'administrativo' || (usuarios.nivelDeDiretor(op.nivel) && novidadeLigada('administrativo'))) &&
     // a Tela de Insights: só Diretor e admin (o dono, 18/11/2026: "esses paineis so vao ser vistos por diretor e admin")
     (a.id !== 'insights' || (ehDiretor(op) && novidadeLigada('insights'))) &&
+    // o Ponto: só o Diretor e o Dono (o nível, não o admin): tem atestado e falta de cada pessoa
+    (a.id !== 'ponto' || (usuarios.nivelDeDiretor(op.nivel) && novidadeLigada('ponto'))) &&
     // o Arquivo físico: todo o escritório, no modo desenvolvedor até ser aprovado (19/11/2026)
     (a.id !== 'arquivo-fisico' || novidadeLigada('arquivo-fisico')) &&
     // a Carteira só no modo desenvolvedor (Vitor, 18/11/2026: "remove o carteira, e apenas no desenvolvedor!!"): some da gaveta e o

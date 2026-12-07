@@ -35,3 +35,7 @@ export * as arquivoFisico from './arquivoFisico';
 export * as sci from './sci';
 // a Reforma Tributária (22/11/2026): as tabelas oficiais (o JSON fica fora: '@nads/core/reforma-tabelas') e o simulador do Simples
 export * as reforma from './reforma';
+// o Ponto do escritório (07/12/2026): as contas do Expert Ponto no nads
+export * as ponto from './ponto';
+// a planilha da DEFIS a partir do balancete e do razão do Alterdata (07/12/2026)
+export * as defis from './defis';

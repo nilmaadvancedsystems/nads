@@ -9,6 +9,7 @@ import { conferencia as c } from '@nads/core';
 import { useRetorno, type BotaoModal } from '@nads/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { nomeDoLote } from '../../../../../../comum/importarNoAlterdata';
+import { roboDePcDoUsuario } from '../../../../dados/notasDoFiscal.firestore';
 import { useSessao, VERIFICAR_VAZIO, type EstadoVerificar } from '../../casca/sessao';
 import { useMarcarForaDoPadrao } from '../relatorio/useMarcarForaDoPadrao';
 
@@ -185,10 +186,26 @@ export function useVerificarConta() {
   function alternarConferido() {
     if (!d.conta) return;
     const rot = (d.multi ? 'Contas ' : 'Conta ') + d.rotulo;
-    const on = c.verifEstado(e, s.filtro, d.conta.codigo) === 'conferido';
+    const on = ['conferido', 'direto'].includes(c.verifEstado(e, s.filtro, d.conta.codigo) || '');
     const agora = new Date();
     s.aplicar(x => d.codigos.reduce((y, cod) => c.gravarVerificacao(y, s.filtro, cod, on ? null : 'conferido', rot + (on ? ' · conferido desfeito' : ' · conferida com pendências'), agora), x));
     toast(on ? 'Desfeito — a conta volta a mostrar a diferença.' : 'Conta marcada como conferida.');
+  }
+
+  /**
+   * O Conferido direto do formulário, sem o relatório da conta (Vitor, 07/12/2026: "deixa eu dar conferido direto daqui", "quero dar
+   * check logo e ir para próxima etapa"): grava e volta para o Relatório. Já conferida, desfaz e fica na tela. Só na conta do dono do
+   * robô do PC, como o botão Vitor: para os outros, a conta continua pedindo o relatório.
+   */
+  const podeConferirDireto = !!d.conta && !!roboDePcDoUsuario();
+  const conferidaDireto = !!d.conta && c.verifEstado(e, s.filtro, d.conta.codigo) === 'direto';
+  function conferirDireto() {
+    if (!d.conta || !podeConferirDireto) return;
+    const rot = (d.multi ? 'Contas ' : 'Conta ') + d.rotulo;
+    const agora = new Date();
+    s.aplicar(x => d.codigos.reduce((y, cod) => c.gravarVerificacao(y, s.filtro, cod, conferidaDireto ? null : 'direto', rot + (conferidaDireto ? ' · conferido desfeito' : ' · conferida sem o relatório da conta'), agora), x));
+    toast(conferidaDireto ? 'Desfeito — a conta volta a mostrar a diferença.' : 'Conta marcada como conferida.');
+    if (!conferidaDireto) s.irPara('movimento/relatorio');
   }
 
   /** A planilha completa do resultado (Vitor, 22/10/2026): o resumo e uma aba para cada pendência. */
@@ -267,7 +284,7 @@ export function useVerificarConta() {
     foraDoPadrao, acoes,
     resultado: montarResultado(e, s.filtro, v, d),
     seqResultado,
-    escolherAba, reimportar, alternarConferido, planilha, lancamentosFaltando, importacaoFaltando, naoVaiParaOContabil,
+    escolherAba, reimportar, alternarConferido, podeConferirDireto, conferidaDireto, conferirDireto, planilha, lancamentosFaltando, importacaoFaltando, naoVaiParaOContabil,
   };
 }
 
@@ -325,7 +342,7 @@ function montarResultado(e: c.Empresa, p: c.FiltroMovimento, v: EstadoVerificar,
       honorarioSemNota: c.honorarioSemNotaDe(r).map(c.linhaDaTabela), somaHonorarioSemNota: t.honorarioSemNota,
       /** as notas marcadas "Não vai para o Contábil" (fora da soma das notas; Desfazer) */
       foraDoContabil: c.linhasForaDoContabil(r), somaForaDoContabil: (r.foraDoContabil || []).reduce((t2, n) => t2 + n.valor, 0),
-      conferido: !!d.conta && c.verifEstado(e, p, d.conta.codigo) === 'conferido',
+      conferido: !!d.conta && ['conferido', 'direto'].includes(c.verifEstado(e, p, d.conta.codigo) || ''),
       podeConferir: c.podeConferir(e, d.codigos, [r.fonte || '']),
     },
   };

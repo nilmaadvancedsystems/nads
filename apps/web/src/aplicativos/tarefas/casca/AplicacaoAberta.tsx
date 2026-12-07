@@ -29,6 +29,7 @@ const Insights = pedaco(() => import('../telas/insights/Insights'), 'Insights');
 const Lancatudo = pedaco(() => import('../telas/lancatudo/Lancatudo'), 'Lancatudo');
 const ModuloLcdpr = pedaco(() => import('../telas/empresa/lcdpr/ModuloLcdpr'), 'ModuloLcdpr');
 const ErrosDoBalancete = pedaco(() => import('../telas/contabil/alterdata/ErrosDoBalancete'), 'ErrosDoBalancete');
+const ModuloDefis = pedaco(() => import('../telas/defis/ModuloDefis'), 'ModuloDefis');
 const ModuloAlterdata = pedaco(() => import('../telas/contabil/alterdata/ModuloAlterdata'), 'ModuloAlterdata');
 const ShadersCi = pedaco(() => import('../telas/shadersci/ShadersCi'), 'ShadersCi');
 const ControleDoContabil = pedaco(() => import('../telas/contabil/controle/ControleDoContabil'), 'ControleDoContabil');
@@ -73,6 +74,7 @@ const ImportarExtrato = pedaco(() => import('../telas/financeiro/ImportarExtrato
 const ContasAPagar = pedaco(() => import('../telas/financeiro/ContasAPagar'), 'ContasAPagar');
 const Boletos = pedaco(() => import('../telas/financeiro/Boletos'), 'Boletos');
 const ArquivoFisico = pedaco(() => import('../telas/arquivo-fisico/ArquivoFisico'), 'ArquivoFisico');
+const Ponto = pedaco(() => import('../telas/ponto/Ponto'), 'Ponto');
 const Ferramentas = pedaco(() => import('../telas/ferramentas/Ferramentas'), 'Ferramentas');
 // os papéis do mês para imprimir, na aba Relatórios do Fiscal (02/12/2026)
 const Relatorios = pedaco(() => import('../telas/relatorios/Relatorios'), 'Relatorios');
@@ -109,9 +111,13 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     case 'administrativo': return <Administrativo pagina={pagina} />;
     // a Tela de Insights (18/11/2026, ficha tela-de-insights): só Diretor e admin
     case 'insights': return <Insights pagina={pagina} />;
+    // o Ponto do escritório (07/12/2026): a folha, o banco de horas e o relógio, no lugar do Expert Ponto
+    case 'ponto': return <Ponto pagina={pagina} />;
     case 'lancatudo': return <Lancatudo pagina={pagina} />;
     // o Alterdata (02/12/2026, só no modo desenvolvedor): o balancete e o razão lidos do backup
     case 'alterdata': return pagina === 'erros' ? <ErrosDoBalancete /> : <ModuloAlterdata />;
+    // a DEFIS (07/12/2026): a planilha preenchida pelo backup
+    case 'defis': return <ModuloDefis />;
     // o LCDPR (03/12/2026, só o Gustavo.S): as telas da etapa LCDPR fora da rotina
     case 'lcdpr': return <ModuloLcdpr pagina={pagina} />;
     // o ShadersCI (23/11/2026): os lançamentos para o SCI
@@ -160,7 +166,7 @@ export function AplicacaoAberta() {
   if (!a.paginas.some(p => p.id === pagina && !p.emDesenvolvimento)) return <Navigate to={caminhoDaPagina(a.id, (a.paginas.find(p => !p.emDesenvolvimento) || a.paginas[0]).id)} replace />;
   return (
     <TopoProvider>
-      <CascaTarefas app={a.id} pagina={pagina} telaInteira={a.id === 'drive'} semLateral={(a.id === 'inicio' && !tarefasNoInicioNovo) || (a.id === 'carteira' && a.paginas.length <= 1) || a.id === 'minhas-empresas' || a.id === 'contato' || a.id === 'ferramentas' || a.id === 'desenvolvedor' || a.id === 'lancatudo' || a.id === 'shadersci' || a.id === 'controle-contabil'} larga>
+      <CascaTarefas app={a.id} pagina={pagina} telaInteira={a.id === 'drive'} semLateral={(a.id === 'inicio' && !tarefasNoInicioNovo) || (a.id === 'carteira' && a.paginas.length <= 1) || a.id === 'minhas-empresas' || a.id === 'contato' || a.id === 'ferramentas' || a.id === 'desenvolvedor' || a.id === 'lancatudo' || a.id === 'defis' || a.id === 'shadersci' || a.id === 'controle-contabil'} larga>
         <NaEspera><Tela app={a.id} pagina={pagina} /></NaEspera>
       </CascaTarefas>
     </TopoProvider>

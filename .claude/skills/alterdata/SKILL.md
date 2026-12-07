@@ -36,6 +36,10 @@ window.__esperar = (id, ms = 38000) => new Promise(res => { let fim; const t = s
 - **Ver a tela:** o pedido `{ tipo: 'olhar' }` devolve a foto da tela e a árvore das janelas. A árvore mostra o "Não está respondendo" (janela Ghost) e as confirmações escondidas.
 - **Cancelar:** `fs.updateDoc(doc, { status: 'cancelado' })` para o roteiro na hora.
 
+- **A barra do robô no PC** (07/12/2026, `robo/painel_do_robo.py` e `robo/painel-do-robo.js`): em cima da barra de tarefas do Windows, só enquanto há trabalho, fila ou pausa. Mostra o tempo, a etapa e a fila. **Pausar** termina o atual e segura a fila; **Parar** corta o atual (`cancelado`) e segura a fila; **Continuar** solta. Se os pedidos ficam em `pendentePc` e nada anda, o Vitor pode ter pausado: pergunte, não mande de novo. A pausa continua depois de reiniciar. Para mostrar a barra sem tocar na tela: `{ tipo: 'olhar', programa: 'teste' }`, que só conta 10 s. A última foto de erro guardada no PC vem com `{ tipo: 'olhar', programa: 'ultimoErro' }`; o razão que dá erro já traz a foto em `partes/foto-nnn`.
+
+- **Quando buga, tenta outro caminho** (Vitor, 07/12/2026): na Consulta de Movimentos, a empresa e a conta entram por 3 jeitos (digitar, digitar devagar, escrever direto na caixa), e um aviso no meio é fotografado e respondido com Não. Se a consulta inteira falha, a fila limpa a tela e roda mais uma vez (`podeTentarDeNovo`). Só vale para consulta e relatório: o que grava nunca roda duas vezes, e o lançamento que a pessoa deixou aberto não é fechado.
+
 ## Publicar uma mudança no robô
 
 - **Código:** commit e push na `desenvolvimento`. O robô do PC olha o GitHub a cada 15 s e reinicia entre os pedidos; o primeiro pedido depois do push espera ~30–90 s.

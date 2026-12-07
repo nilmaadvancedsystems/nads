@@ -125,3 +125,13 @@ describe('o módulo Desenvolvedor', () => {
     expect(vê(op('pleno'))).toBe(false);
   });
 });
+
+describe('a DEFIS (07/12/2026: "libera pra todos do fiscal")', () => {
+  const vê = (o: Operador) => aplicacoesDe(o).some(a => a.id === 'defis');
+  it('o Fiscal inteiro e o admin veem; o Contábil, só no modo desenvolvedor; o DP, não', () => {
+    expect(vê({ ...op('junior'), departamento: 'fiscal' })).toBe(true);
+    expect(vê(op('pleno', true))).toBe(true);
+    expect(vê(op('pleno'))).toBe(false);
+    expect(vê({ ...op('pleno'), departamento: 'dp' })).toBe(false);
+  });
+});
