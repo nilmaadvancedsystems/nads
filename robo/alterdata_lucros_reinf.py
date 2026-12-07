@@ -145,6 +145,7 @@ def foto(nome):
 
 
 def clicar_em(x, y, oque):
+    ver_depois()   # as novidades podem aparecer no meio
     clique(oque)
     if not proc.garantir_ponto(PRINCIPAL['h'], x, y):
         falhar('outra janela está na frente de "' + oque + '" e não saiu; não cliquei')
@@ -182,7 +183,8 @@ def limpar():
         fechar_previa(pv)
     w = janela(FORM)
     if w and ABRI['sim']:
-        win32gui.PostMessage(w, win32con.WM_CLOSE, 0, 0)
+        b = botao(w, 'Fechar')
+        apertar(b, 'Fechar') if b else win32gui.PostMessage(w, win32con.WM_CLOSE, 0, 0)
         esperar(lambda: not janela(FORM), 6)
 
 
@@ -243,9 +245,15 @@ def ligar_reinf(w):
 
 def caixas_de_texto(w):
     """A caixa da empresa (a de cima, à esquerda) e a do mês (a que aceita MM/AAAA)."""
-    es = [c for c in filhos(w) if classe(c).startswith('TcxCustomInner') and 'Edit' in classe(c)]
+    # a Referência tem o calendário ao lado: é TcxCustomDropDownInnerEdit, não TcxCustomInner… (07/12/2026, 287: não achava o mês)
+    es = [c for c in filhos(w) if classe(c).startswith('Tcx') and 'Inner' in classe(c) and 'Edit' in classe(c)]
     ligadas = [c for c in es if win32gui.IsWindowEnabled(c) and win32gui.IsWindowEnabled(win32gui.GetParent(c))]
-    mes = next((c for c in ligadas if re.fullmatch(r'[\d_ ]{2}/[\d_ ]{4}', texto(c))), None)
+    mes = next((c for c in ligadas if re.fullmatch(r'[\d_ ]{0,2}/[\d_ ]{0,4}', texto(c))), None)
+    if not mes and ligadas:
+        # pelo lugar: na mesma altura da empresa, a ligada mais à direita
+        y = min(caixa(c)[1] for c in ligadas)
+        linha = [c for c in ligadas if abs(caixa(c)[1] - y) < 12]
+        mes = max(linha, key=lambda c: caixa(c)[0]) if len(linha) > 1 else None
     emp = next((c for c in sorted(ligadas, key=lambda c: caixa(c)[0]) if c != mes), None)
     return emp, mes, es
 
@@ -407,6 +415,8 @@ try:
     if not texto(emp).strip().isdigit() or int(texto(emp)) != int(CODIGO):
         falhar('a empresa não ficou ' + CODIGO + ' (ficou "' + texto(emp) + '")')
     _, mes, es = caixas_de_texto(w)
+    if not mes:
+        diag('as classes da tela: ' + ' | '.join(classe(c) + '="' + texto(c)[:20] + '"@' + ','.join(str(v) for v in caixa(c)) for c in filhos(w) if caixa(c)[1] < caixa(emp)[3] + 20))
     diag('as caixas da tela: ' + ' | '.join(classe(c) + '="' + texto(c)[:40] + '"@' + ','.join(str(v) for v in caixa(c)) for c in es))
     if not mes:
         falhar('não achei a caixa do mês')
