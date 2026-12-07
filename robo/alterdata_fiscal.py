@@ -409,6 +409,7 @@ def limpar():
     if FORM['h']:
         try:
             win32gui.PostMessage(FORM['h'], win32con.WM_CLOSE, 0, 0)   # é só consulta: nada a gravar
+            esperar(lambda: not win32gui.IsWindow(FORM['h']) or not win32gui.IsWindowVisible(FORM['h']), 6)   # o próximo pedido vem logo atrás
         except Exception:
             pass
 
@@ -503,7 +504,16 @@ def abrir_a_tela(principal):
             if h not in antes_dentro and not eh_aviso(h):
                 return h
         return None
-    h = esperar(nova, 40)
+    h = esperar(nova, 20)
+    if not h and not mensagens() and not nota_fiscal_aberta(principal):
+        # o clique não abriu a tela (07/12/2026, os Tomados da 287 logo depois dos Prestados, com a consulta anterior ainda fechando): de novo, uma vez
+        print('TELA: ' + TELA + ' não abriu em 20 s; cliquei de novo', flush=True)
+        try:
+            proc.trazer_para_frente(principal)
+            fx.botao(win32_da(principal), TELA, pedacos=PEDACOS_DA_TELA)
+        except Exception as e:
+            print('TELA: o segundo clique não deu: ' + str(e)[:200], flush=True)
+        h = esperar(nova, 30)
     if fechados:
         print('TELA: fechei o aviso do Alterdata (' + ', '.join(fechados) + ')', flush=True)
         diag('fechei os avisos do Alterdata: ' + ', '.join(fechados))
