@@ -23,6 +23,9 @@ describe('a folha do DP na DEFIS', () => {
     expect(folha(83)).toBe(7);
     expect(folha(85)).toBe(85);
   });
+  it('a guia negativa vira zero', () => {
+    expect(comODp(a, { folha: [['2026-01', 'fgts', -5], ['2026-02', 'fgts', 9]], empregados: null }).meses.slice(0, 2).map(m => m.fgts)).toEqual([0, 9]);
+  });
   it('fora do formato, recusa', () => {
     expect(() => lerTotaisDoDp('{"folha":[["2026-01","nome",1]]}')).toThrow('DP');
   });

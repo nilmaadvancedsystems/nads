@@ -34,7 +34,8 @@ export function comODp(a: ApuracaoDaDefis, dp: TotaisDoDp): ApuracaoDaDefis {
   const meses = a.meses.map((m, i) => {
     const novo = { ...m };
     for (const tipo of TIPOS) {
-      if (tem.has(tipo)) novo[tipo] = doAno.filter(([mes, t]) => t === tipo && Number(mes.slice(5)) === i + 1).reduce((s, [, , v]) => s + Math.round(v * 100), 0) / 100;
+      // a guia não fica negativa: o salário-família que passa do INSS vira crédito, não pagamento
+      if (tem.has(tipo)) novo[tipo] = Math.max(0, doAno.filter(([mes, t]) => t === tipo && Number(mes.slice(5)) === i + 1).reduce((s, [, , v]) => s + Math.round(v * 100), 0)) / 100;
     }
     return novo;
   });
