@@ -514,6 +514,38 @@ def abrir_a_tela(principal):
     return h
 
 
+CONSULTAS = ('consulta de movimento de iss', 'consulta de notas fiscais')
+
+
+def fechar_consultas_abertas(principal):
+    """A consulta de notas ou de ISS é um programa à parte. Uma que ficou aberta (minimizada, às vezes) deixa cinza os dois botões da
+    faixa, e o clique não abre nada (07/12/2026, a 287). É só consulta, nada a gravar: fecha antes de abrir a do pedido."""
+    meu = proc.pid_da_janela(principal)
+
+    def abertas():
+        r = []
+
+        def ver(w, _):
+            try:
+                if (win32gui.IsWindowVisible(w) and win32gui.GetClassName(w) == 'TApplication' and proc.pid_da_janela(w) != meu
+                        and '\\alterdata\\' in proc.exe_da_janela(w) and norm(win32gui.GetWindowText(w)).startswith(CONSULTAS)):
+                    r.append(w)
+            except Exception:
+                pass
+            return True
+        win32gui.EnumWindows(ver, None)
+        return r
+    hs = abertas()
+    if not hs:
+        return
+    for h in hs:
+        print('TELA: fechei a consulta que estava aberta: ' + (win32gui.GetWindowText(h) or '') + ' (' + os.path.basename(proc.exe_da_janela(h)) + ')', flush=True)
+        win32gui.PostMessage(h, win32con.WM_CLOSE, 0, 0)
+    if not esperar(lambda: not abertas(), 10):
+        falhar('uma consulta do Fiscal ficou aberta e não fechou (' + ', '.join(win32gui.GetWindowText(h) or '' for h in abertas()) + '): feche e peça de novo')
+    time.sleep(1.5)   # a faixa liga os botões de novo
+
+
 AVISOS = ('aviso', 'apresentacao', 'notificacao', 'novidade', 'tour', 'dica', 'propaganda', 'informativo')
 
 
@@ -991,6 +1023,7 @@ try:
         print('TELA: não preparei a tela: ' + type(e).__name__, flush=True)
     principal = entrar_no_fiscal()
     JANELA['h'] = principal
+    fechar_consultas_abertas(principal)
     # os outros programas do Alterdata saem da frente e o Fiscal vem para a frente (03/12/2026: o Contábil por cima pegava os
     # cliques nas datas e as Entradas da 237 saíram com o período velho)
     proc.tirar_outros_da_frente(principal)

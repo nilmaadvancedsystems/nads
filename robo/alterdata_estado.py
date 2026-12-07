@@ -49,9 +49,19 @@ except Exception:
     _fiscal = lambda pid: False    # noqa: E731
 do_fiscal = [j for j in janelas if _fiscal(j[3])]
 janelas = [j for j in janelas if _contabil(j[3])]
+
+
+def minimizado(eh):
+    # aberto e logado, só que minimizado (07/12/2026): as janelas somem e fica a TApplication recolhida; o roteiro traz de volta
+    try:
+        return bool(alterdata_processo.minimizados(lambda h: eh(win32process.GetWindowThreadProcessId(h)[1])))
+    except Exception:
+        return False
+
+
 if any(c.startswith('TfrmLogin') and v for c, v, _, _ in do_fiscal):
     print('FISCAL: login', flush=True)
-elif any(c == 'TfrmPrincipal' and v for c, v, _, _ in do_fiscal):
+elif any(c == 'TfrmPrincipal' and v for c, v, _, _ in do_fiscal) or minimizado(_fiscal):
     print('FISCAL: ok', flush=True)
 elif any(v for _, v, _, _ in do_fiscal):
     print('FISCAL: abrindo', flush=True)
@@ -72,7 +82,7 @@ elif any(c == 'TfrmEntradaFlash' and v for c, v, _, _ in janelas):
 else:
     n = len(visiveis('TfrmPrincipal'))
     # mais de um aberto não trava mais (19/11/2026): o roteiro usa um deles
-    estado = 'fechado' if n == 0 else 'ok'
+    estado = 'fechado' if n == 0 and not minimizado(lambda pid: alterdata_processo.exe_do_pid(pid) and _contabil(pid)) else 'ok'
     if n > 1:
         print('DOIS: ' + str(n) + ' Contábil abertos (o roteiro usa um deles)', flush=True)
 print('ESTADO: ' + estado, flush=True)

@@ -184,6 +184,16 @@ def preparar_tela():
             sys.exit(1)
         except Exception as e:
             print('TELA: não vi a sessão: ' + type(e).__name__ + ': ' + str(e)[:120], flush=True)
+    # o programa deste roteiro aberto e minimizado volta para a tela (07/12/2026)
+    try:
+        import alterdata_processo as proc
+        roteiro = os.path.basename(sys.argv[0])
+        if roteiro == 'alterdata_fiscal.py':
+            proc.restaurar(proc.do_fiscal)
+        elif roteiro.startswith(('alterdata_balancete', 'alterdata_dinamico', 'alterdata_importar', 'alterdata_razao')):
+            proc.restaurar(proc.do_contabil_certo)
+    except Exception as e:
+        print('TELA: não vi se o programa está minimizado: ' + type(e).__name__ + ': ' + str(e)[:120], flush=True)
     try:
         import ctypes
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000003)   # ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED
