@@ -214,17 +214,22 @@ const semPrazo = (nome: string) => nomeNorm(nome).replace(/\b(a )?(vista|prazo)\
  * ela, a gêmea à vista ou a prazo (Vitor, 05/11/2026: "coloca duas contas, porque às vezes tem a vista e a prazo").
  */
 function contasDaRegra(r: Regra, contas: readonly Conta[], centros: ReadonlyMap<string, CentroDeCusto>): Conta[] {
-  if (!r.nome) return [];
-  // com o plano dividido em centros, só as contas do centro da regra (o frete do CMV não serve ao frete industrial)
-  const peloCentro = r.centro && centros.size > 0;
-  const servem = contas.filter(c => !c.sintetica && (!r.grupos || r.grupos.includes(c.grupo))
-    && (!peloCentro || centros.get(c.codigo) === r.centro)
-    && r.nome!.test(nomeNorm(c.nome)) && !(r.semNome && r.semNome.test(nomeNorm(c.nome))) && !(r.tambem && !r.tambem.test(nomeNorm(c.nome))))
-    .sort((a, b) => a.nome.length - b.nome.length || a.codigo.localeCompare(b.codigo));
+  const servem = contasQueServem(r, contas, centros);
   if (!servem.length) return [];
   const base = semPrazo(servem[0].nome);
   const comPrazo = /\b(vista|prazo)\b/.test(nomeNorm(servem[0].nome));
   return comPrazo ? servem.filter(c => semPrazo(c.nome) === base) : [servem[0]];
+}
+
+/** Todas as contas do plano que servem à regra, a de nome mais curto primeiro. */
+function contasQueServem(r: Regra, contas: readonly Conta[], centros: ReadonlyMap<string, CentroDeCusto>): Conta[] {
+  if (!r.nome) return [];
+  // com o plano dividido em centros, só as contas do centro da regra (o frete do CMV não serve ao frete industrial)
+  const peloCentro = r.centro && centros.size > 0;
+  return contas.filter(c => !c.sintetica && (!r.grupos || r.grupos.includes(c.grupo))
+    && (!peloCentro || centros.get(c.codigo) === r.centro)
+    && r.nome!.test(nomeNorm(c.nome)) && !(r.semNome && r.semNome.test(nomeNorm(c.nome))) && !(r.tambem && !r.tambem.test(nomeNorm(c.nome))))
+    .sort((a, b) => a.nome.length - b.nome.length || a.codigo.localeCompare(b.codigo));
 }
 
 /**
@@ -256,7 +261,7 @@ const REGRAS_DOS_SERVICOS: Readonly<Record<TipoServico, Readonly<Record<string, 
     geral: { pede: 'Serviços de terceiros', grupos: ['Despesa'], nome: /servic.*(tomad|terceir)|terceiros/, semNome: /a pagar|honorar/,
       motivo: 'O serviço contratado de outra empresa ou pessoa: despesa com serviços de terceiros (no CSP, se for usado no serviço que a empresa vende).',
       base: DESPESA },
-    honorario: { pede: 'Honorários contábeis', grupos: ['Despesa'], nome: /honorar/, semNome: /a pagar/,
+    honorario: { pede: 'Honorários contábeis', grupos: ['Despesa'], nome: /honorar/, semNome: /a pagar|advoc|jurid/,
       motivo: 'O honorário do escritório de contabilidade: despesa administrativa.', base: DESPESA + ' · ' + ESCRITORIO },
     telefone: { pede: 'Telefone', grupos: ['Despesa'], nome: /telefon/, semNome: /a pagar/,
       motivo: 'O serviço de telefone: despesa administrativa (comunicação).', base: DESPESA },
@@ -270,8 +275,10 @@ const REGRAS_DOS_SERVICOS: Readonly<Record<TipoServico, Readonly<Record<string, 
       motivo: 'A comissão do representante: despesa com vendas.', base: DESPESA },
     viagem: { pede: 'Despesas de viagem', grupos: ['Despesa'], nome: /viage|hospedag|passage/, semNome: /a pagar/,
       motivo: 'Hospedagem, passagem e viagem a trabalho: despesa administrativa (ou com vendas, se for do vendedor).', base: DESPESA },
-    sistemas: { pede: 'Locação de sistemas', grupos: ['Despesa'], nome: /sistema|software|licenc/, semNome: /a pagar/,
+    sistemas: { pede: 'Locação de sistemas', grupos: ['Despesa'], nome: /sistema|software|licenc\w* de uso/, semNome: /a pagar/,
       motivo: 'A mensalidade do sistema (software): despesa administrativa.', base: DESPESA },
+    royalties: { pede: 'Royalties de franquia', grupos: ['Despesa'], nome: /royalt/, semNome: /a pagar/,
+      motivo: 'O royalty pago à franqueadora: despesa com vendas (ou administrativa, conforme o plano).', base: DESPESA },
   },
   prestados: {
     geral: { pede: 'Receita de prestação de serviços', grupos: ['Receita'], nome: /servic/, semNome: /devolu|cancel|tomad/,
@@ -288,4 +295,17 @@ export function sugestaoDoServico(tipo: TipoServico, categoria: string, contas: 
   return achadas.length
     ? { tipo: 'conta', contas: achadas.map(c => ({ codigo: c.codigo, nome: c.nome })), pede: r.pede, motivo: r.motivo, base: r.base }
     : { tipo: 'falta-conta', pede: r.pede, motivo: r.motivo + ' O plano desta empresa não tem essa conta: crie no Alterdata e importe o balancete de novo.', base: r.base };
+}
+
+/**
+ * A conta que se liga sozinha à categoria (Vitor, 07/12/2026: "já adapta direto lá na config de cadastros, ao invés de eu adicionar
+ * manualmente"): a única do plano que serve ou, com várias, a que tem o nome exato. Na dúvida, null: fica a sugestão para a pessoa.
+ */
+export function contaCertaDoServico(tipo: TipoServico, categoria: string, contas: readonly Conta[]): Conta | null {
+  const r = REGRAS_DOS_SERVICOS[tipo][categoria];
+  if (!r) return null;
+  const servem = contasQueServem({ ...r, finais: [], tipo: tipo === 'prestados' ? 'Saída' : 'Entrada' }, contas, centrosDoPlano(contas));
+  if (servem.length === 1) return servem[0];
+  const exatas = servem.filter(c => nomeNorm(c.nome) === nomeNorm(r.pede));
+  return exatas.length === 1 ? exatas[0] : null;
 }

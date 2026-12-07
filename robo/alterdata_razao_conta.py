@@ -44,7 +44,9 @@ PESQUISA = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--pes
 LANC = json.loads(next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--lancamento=')), '') or '{}')
 # exportar e deixar a consulta aberta (03/12/2026, a rotina única da rescisão: "não quero que você feche, abre de novo")
 MANTER = '--manter' in sys.argv
-ARGS = [a for a in sys.argv[1:] if a not in ('--so-consultar', '--manter') and not a.startswith(('--contrapartida=', '--nome-tem=', '--pesquisa=', '--lancamento='))]
+# o caminho por onde começar a preencher (07/12/2026, Vitor: "ao bugar, tenta outros caminhos"): a fila pede o 2 quando o 1 deu errado
+CAMINHO = int(next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--caminho=')), '1'))
+ARGS = [a for a in sys.argv[1:] if a not in ('--so-consultar', '--manter') and not a.startswith(('--caminho=', '--contrapartida=', '--nome-tem=', '--pesquisa=', '--lancamento='))]
 CODIGO = ARGS[0] if ARGS else ''
 CONTA = ARGS[1] if len(ARGS) > 1 else ''
 INICIO = ARGS[2] if len(ARGS) > 2 else ''
@@ -585,6 +587,60 @@ def para_frente(h):
     proc.trazer_para_frente(h)
 
 
+AVISO = {'texto': '', 'foto': ''}
+
+
+def responder_aviso(quando):
+    """Um aviso do Contábil no meio do preenchimento: tira a foto (o texto dele quase nunca se lê), responde Não/Cancelar/OK e diz que
+    havia um. Aqui ainda não se gravou nada: é só a consulta."""
+    ms = mensagens()
+    for m in ms:
+        AVISO['texto'] = texto_da_mensagem(m)
+        try:
+            import alterdata_tela
+            AVISO['foto'] = alterdata_tela.foto(os.environ.get('ALTERDATA_TELA', ''), 'aviso')[0] if os.environ.get('ALTERDATA_TELA') else ''
+        except Exception:
+            pass
+        diag(quando + ', o Contábil avisou: ' + AVISO['texto'] + ' (respondi e sigo por outro caminho)')
+        responder_nao(m)
+        time.sleep(.6)
+    return bool(ms)
+
+
+def do_aviso():
+    return (' (o Contábil avisou: ' + AVISO['texto'] + (', foto ' + AVISO['foto'] if AVISO['foto'] else '') + ')') if AVISO['texto'] else ''
+
+
+def por_na_caixa(e, texto, oque, caminho, fim_tecla):
+    """Os caminhos para pôr um código numa caixa da Consulta:
+    1 = clicar, limpar e digitar;  2 = digitar devagar e sair pela outra tecla;  3 = escrever direto na caixa, sem teclado."""
+    if caminho == 1:
+        return limpar_e_digitar(e, texto, oque, fim_tecla)
+    outra = '{TAB}' if fim_tecla == '{ENTER}' else '{ENTER}'
+    clicar(e, oque + ' (caminho ' + str(caminho) + ')')
+    if caminho == 2:
+        time.sleep(.5)
+        keyboard.send_keys('{END}{BACKSPACE 30}{DEL 5}', pause=0.015)
+        time.sleep(.3)
+        keyboard.send_keys(texto, pause=0.15)
+        time.sleep(.3)
+        keyboard.send_keys(outra)
+        return
+    # a caixa de dentro, com o foco (o clique acabou de pôr): o texto entra de uma vez
+    alvo = win32gui.WindowFromPoint(meio(e))
+    if not alvo or 'edit' not in win32gui.GetClassName(alvo).lower():
+        return limpar_e_digitar(e, texto, oque, fim_tecla)
+    win32gui.SendMessage(alvo, win32con.EM_SETSEL, 0, -1)
+    ctypes.windll.user32.SendMessageW(ctypes.c_void_p(alvo), 0x00C2, 1, ctypes.c_wchar_p(texto))   # EM_REPLACESEL
+    time.sleep(.3)
+    keyboard.send_keys(fim_tecla)
+
+
+def caminhos():
+    # o 2 primeiro (07/12/2026, à noite: em 2 das 3 consultas a empresa não entrou pelo 1 e entrou pelo 2)
+    return (2, 1, 3) if CAMINHO == 1 else (3, 2, 1)
+
+
 def esperar_valor(h, e, serve, segundos, oque):
     """Espera a caixa ficar com o valor pedido, em vez de ler uma vez só (07/12/2026, Vitor: "robô tá embolando todo em conferir
     conta de novo": com o servidor lento, a caixa lida 1 s depois vinha vazia, e o robô apagava e digitava por cima do que o Contábil
@@ -592,7 +648,8 @@ def esperar_valor(h, e, serve, segundos, oque):
     limite, v = time.time() + segundos, ''
     while True:
         if not contabil_ocupado(1):
-            mensagem_na_frente(oque)
+            if responder_aviso(oque):
+                return False, valor_da_caixa(e, itens(h))
             v = valor_da_caixa(e, itens(h))
             if serve(v):
                 return True, v
@@ -639,15 +696,17 @@ def preencher(h):
     else:
         passo('empresa ' + CODIGO)
         # conferida logo depois de digitar (03/12/2026: o que se digitava foi parar noutra caixa e só se via no fim)
-        for vez in range(3):
+        for caminho in caminhos():
             para_frente(h)
-            limpar_e_digitar(emp, str(int(CODIGO)), 'campo Empresa: ' + str(int(CODIGO)), '{ENTER}')
+            por_na_caixa(emp, str(int(CODIGO)), 'campo Empresa: ' + str(int(CODIGO)), caminho, '{ENTER}')
             time.sleep(.5)
-            certo, v = esperar_valor(h, emp, lambda t: so_digitos(t) and int(so_digitos(t)) == int(CODIGO), 8, 'ao escolher a empresa ' + CODIGO)
+            certo, v = esperar_valor(h, emp, lambda t: so_digitos(t) and int(so_digitos(t)) == int(CODIGO), 4, 'ao escolher a empresa ' + CODIGO)
             if certo:
                 break
-            diag('a empresa não ficou ' + CODIGO + ' (ficou "' + v + '"): de novo')
+            diag('a empresa não ficou ' + CODIGO + ' (ficou "' + v + '") pelo caminho ' + str(caminho) + ': tento outro')
             tirar_outros_da_frente(principal_do_contabil() or h)
+        else:
+            falhar('a empresa ' + CODIGO + ' não entrou na caixa da Empresa por nenhum dos 3 caminhos (ficou "' + (v or 'vazia') + '")' + do_aviso())
         esperar_empresa_carregar(h, mascaras)
     # a conta: a caixa estreita da mesma linha, depois da empresa (as largas são os nomes que o Alterdata mostra)
     textos = sorted([e for e in its if classe(e) == 'TcxTextEdit'], key=lambda e: (caixa(e)[1] // 20, caixa(e)[0]))
@@ -660,18 +719,20 @@ def preencher(h):
         passo('conta ' + CONTA + ' (já estava na tela)')
     else:
         passo('conta ' + CONTA)
-        for vez in range(3):
+        # a caixa larga ao lado mostra o nome da conta: só aparece depois que o Contábil achou a conta de verdade
+        nome_conta = next((e for e in linha if caixa(e)[0] > caixa(conta[0])[0] + 5 and caixa(e)[2] - caixa(e)[0] >= 250), None)
+        for caminho in caminhos():
             para_frente(h)
-            limpar_e_digitar(conta[0], CONTA, 'campo Conta: ' + CONTA)
+            por_na_caixa(conta[0], CONTA, 'campo Conta: ' + CONTA, caminho, '{TAB}')
             time.sleep(.4)
-            certo, v = esperar_valor(h, conta[0], lambda t: so_digitos(t) == so_digitos(CONTA), 6, 'ao escolher a conta ' + CONTA)
+            certo, v = esperar_valor(h, conta[0], lambda t: so_digitos(t) == so_digitos(CONTA) and (caminho != 3 or bool(nome_conta and valor_da_caixa(nome_conta, itens(h)))), 6, 'ao escolher a conta ' + CONTA)
             if certo:
                 break
-            diag('a conta não ficou ' + CONTA + ' (ficou "' + v + '"); a janela da frente: ' + descrever(win32gui.GetForegroundWindow()) + ': de novo')
+            diag('a conta não ficou ' + CONTA + ' (ficou "' + v + '"); a janela da frente: ' + descrever(win32gui.GetForegroundWindow()) + ', pelo caminho ' + str(caminho) + ': tento outro')
             tirar_outros_da_frente(principal_do_contabil() or h)
         else:
             # a conta não entrou: para aqui, com a foto, em vez de seguir para o período e embolar mais
-            falhar('a conta ' + CONTA + ' não entrou na caixa da Conta (ficou "' + (v or 'vazia') + '")')
+            falhar('a conta ' + CONTA + ' não entrou na caixa da Conta por nenhum dos 3 caminhos (ficou "' + (v or 'vazia') + '")' + do_aviso())
     mascaras = sorted([e for e in its if classe(e) == 'TcxMaskEdit'], key=lambda e: (caixa(e)[1] // 20, caixa(e)[0]))
     if len(mascaras) < 2:
         falhar('não achei as duas datas do período')
@@ -691,7 +752,7 @@ def preencher(h):
                 diag('a data não ficou ' + d + ' (ficou "' + valor_da_caixa(c, itens(h)) + '"): de novo')
                 para_frente(h)
                 clicar(c, 'período ' + d + ' (de novo)')
-                keyboard.send_keys('{HOME}+{END}{DEL}' + d.replace('/', '') + '{TAB}', pause=0.04)
+                keyboard.send_keys('{HOME}+{END}{DEL}' + d.replace('/', '') + '{TAB}', pause=0.04 + .06 * vez)   # cada vez mais devagar
                 time.sleep(.5)
     # o que está na tela antes do Consultar: empresa, conta e período têm de ser os pedidos (02/12/2026: a conta errada não passa)
     its2 = itens(h)

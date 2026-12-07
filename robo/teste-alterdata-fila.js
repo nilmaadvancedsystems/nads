@@ -226,6 +226,22 @@ function novo(id, tipo, codigo, competencia) {
     assert.deepStrictEqual(fins, ['01/11/2026-31/12/2026', '01/11/2026-30/11/2026'], 'sem movimento no mês seguinte, não puxou de novo até o pedido: ' + fins.join(', '));
   }
 
+  // ── bugou, tenta outro caminho (07/12/2026): limpa a tela e roda mais uma vez; o que grava e o lançamento aberto da pessoa, não
+  {
+    const vezes = []; let limpas = 0, erro = 'a conta 31113 não entrou';
+    const f13 = criarFilaAlterdata({ banco, limiteMs: 5000, pastaDoPedido: id => path.join(BASE, 'caminho', id), limparTela: async () => { limpas++; },
+      rodar: async (rel, a) => { vezes.push(a.caminho || 1); if (!a.caminho) return { ok: false, erro, diag: ['x'] }; fs.writeFileSync(a.destino, 'x'); return { ok: true, arquivo: a.destino }; } });
+    const base13 = { status: 'pendente', tipo: 'razaoConta', codigo: 403, conta: '31113', competencia: '2026-01', ate: '2026-10', criadoEm: new Date().toISOString() };
+    const roda = async (id, mais) => { vezes.length = 0; limpas = 0; pedidos.set(id, { ...base13, ...mais }); f13.chegou(id); await f13.ocioso(); return vezes.join(); };
+    assert.strictEqual(await roda('cm1', {}), '1,2');
+    assert.strictEqual(pedidos.get('cm1').status, 'pronto');
+    assert.strictEqual(limpas, 1);
+    assert.strictEqual(await roda('cm2', { soConsultar: true }), '1', 'o que fica na tela ou grava não roda duas vezes');
+    erro = 'há um lançamento aberto no Contábil: feche ou grave antes; não mexi';
+    assert.strictEqual(await roda('cm3', {}), '1');
+    assert.strictEqual(limpas, 0, 'não fecha o lançamento que a pessoa deixou aberto');
+  }
+
   // ── os lançamentos do SCI (27/11/2026): a empresa e a competência do SCI (MM/AAAA) vão para o roteiro; a planilha sobe em
   // fiscal; a competência fora do jeito do SCI e o erro do roteiro viram erro, sem limpar a tela do Alterdata
   {
