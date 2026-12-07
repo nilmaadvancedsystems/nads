@@ -100,3 +100,11 @@ O Vitor chama de **"importar"** (o Contábil recebe as notas); no Fiscal, o bot�
 - Se o Contábil estiver na frente do DP, o roteiro do DP minimiza o Contábil, e a Consulta volta (restaura) quando o robô torna a ela.
 - O DP fica "Não está respondendo" (janela Ghost) às vezes. O robô espera até 4 min e não destrava sozinho. Peça ao Vitor para responder a Confirmação do WPHD ou reabrir o DP.
 - Se o Alterdata cair ("Desconectado."), só entrando de novo; o robô não digita senha.
+
+## Fiscal: consultar a distribuição de lucros (REINF)
+
+Gravada pelo Vitor em 07/12/2026 ("CONSULTAR DISTRIBUICAO DE LUCROS"). Pedido: `{ tipo: 'lucrosReinf', codigo, empresa, competencia: '2026-10', ate: '2026-10' }` (até 12 meses por pedido), roteiro `robo/alterdata_lucros_reinf.py`. Só consulta.
+
+- **Caminho:** a guia **DCTFWeb REINF/MIT** no meio da tela (é ela que faz aparecer a aba REINF) › **REINF** › **Movimento de pagamentos/créditos** › "Ver depois" nas novidades › empresa, Enter, mês (MMAAAA), Enter › **Relatório** › Imprimir › Imprimir para arquivo (PDF) › OK.
+- **Volta:** um PDF por mês em `partes/pdfAAAAMM` e a foto da tela em `partes/fotoAAAAMM`.
+- **Estado:** ainda não rodou no PC.

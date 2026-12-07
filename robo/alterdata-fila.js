@@ -358,6 +358,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (tipo === 'conferirRescisao') return conferirRescisao(id, p, codigo);
     if (tipo === 'substituirContas') return substituirContas(id, p, codigo);
     if (tipo === 'integracaoContabil') return integracaoContabil(id, p, codigo);
+    if (tipo === 'lucrosReinf') return lucrosReinf(id, p, codigo);
     if (tipo === 'pagamentosReceita') return pagamentosReceita(id, p, codigo);
     if (tipo !== 'balancete' && tipo !== 'mensal') { await banco.atualizar(id, { status: 'erro', erro: 'tipo de relatório desconhecido: ' + tipo, fimEm: agora() }); return; }
     if (!Number.isInteger(codigo) || codigo <= 0) { await banco.atualizar(id, { status: 'erro', erro: 'código da empresa inválido', fimEm: agora() }); return; }
@@ -1041,6 +1042,42 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     }
     const txt = (r.simulado ? 'simulado (nada foi feito): ' : r.semMovimento ? 'sem movimento: ' : !r.leu ? 'terminou, mas não li o resultado (veja a foto): ' : 'terminou (veja o log): ') + oque + ' da ' + codigo + ', ' + inicio + ' a ' + fim + (lote ? ', lote ' + lote : '');
     await banco.atualizar(id, { status: 'pronto', erro: '', resultado: txt, semMovimento: r.semMovimento === true, log: String(r.log || r.naTela || '').slice(0, 3000), diag, arquivos, passos, andamento: fimSt('pronto'), fimEm: agora() });
+    log('Alterdata:', txt, id);
+  }
+
+  /**
+   * A distribuição de lucros no REINF do Fiscal (07/12/2026, a rotina que o Vitor gravou): de onde sai a provisão dos lucros. Só consulta:
+   * o relatório do Movimento de pagamentos/créditos, um PDF por mês (até 12), em partes/pdfAAAAMM; a foto da tela em partes/fotoAAAAMM.
+   */
+  async function lucrosReinf(id, p, codigo) {
+    const fimSt = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
+    const ok = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
+    if (!Number.isInteger(codigo) || codigo <= 0 || !ok.test(p.competencia || '') || !ok.test(p.ate || '') || p.ate < p.competencia) {
+      await banco.atualizar(id, { status: 'erro', erro: 'pedido inválido (empresa ou período)', andamento: fimSt('erro'), fimEm: agora() });
+      return;
+    }
+    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'lucros no REINF', clique: '', em: agora() } });
+    if (painel) painel.fazendo('alterdata', 'lucros no REINF ' + codigo);
+    const passos = [];
+    const pasta = pastaVazia(pastaDoPedido(id));
+    const r = await comPrazo('lucrosReinf', { codigo, de: p.competencia, ate: p.ate, pasta }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
+    const arquivos = {};
+    const meses = (Array.isArray(r.meses) ? r.meses : []).filter(m => m && ok.test(m.mes || '')).slice(0, 12);
+    for (const [rel, arq] of [['foto', r.foto], ...meses.flatMap(m => [['pdf' + m.mes.replace('-', ''), m.arquivo], ['foto' + m.mes.replace('-', ''), m.foto]])]) {
+      if (!arq || !fs.existsSync(arq)) continue;
+      const buf = fs.readFileSync(arq);
+      const g = await banco.gravarArquivo(id, rel, buf, path.basename(arq), 'olhar');
+      arquivos[rel] = { status: 'pronto', nome: path.basename(arq), tamanho: buf.length, partes: g.partes, erro: '' };
+    }
+    if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
+    const diag = Array.isArray(r.diag) ? r.diag.slice(-60) : [];
+    const avisos = meses.filter(m => m.aviso).map(m => m.mes + ': ' + String(m.aviso).slice(0, 120));
+    if (!r.ok) {
+      await banco.atualizar(id, { status: r.cancelado ? 'cancelado' : 'erro', erro: String(r.erro || 'não deu').slice(0, 500), diag, arquivos, passos, andamento: fimSt('erro'), fimEm: agora() });
+      return;
+    }
+    const txt = 'lucros no REINF da ' + codigo + ', ' + p.competencia + ' a ' + p.ate + ': ' + meses.filter(m => m.arquivo).length + ' relatório(s)' + (avisos.length ? '; ' + avisos.join('; ') : '');
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: txt.slice(0, 1500), diag, arquivos, passos, andamento: fimSt('pronto'), fimEm: agora() });
     log('Alterdata:', txt, id);
   }
 

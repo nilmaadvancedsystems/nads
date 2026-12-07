@@ -433,6 +433,19 @@ function novo(id, tipo, codigo, competencia) {
     assert.ok(/^terminou/.test(pedidos.get('ic2').resultado) && /^sem movimento/.test(pedidos.get('ic3').resultado));
   }
 
+  // ── os lucros no REINF (07/12/2026): um PDF por mês volta no pedido; o período invertido não roda
+  {
+    const f11 = criarFilaAlterdata({ banco, limiteMs: 5000, pastaDoPedido: id => path.join(BASE, 'lucros', id),
+      rodar: async (rel, a) => { assert.strictEqual(rel, 'lucrosReinf'); const arq = path.join(a.pasta, 'x.pdf'); fs.writeFileSync(arq, 'pdf'); return { ok: true, meses: [{ mes: a.de, arquivo: arq, foto: '', aviso: '' }, { mes: a.ate, arquivo: '', foto: '', aviso: 'sem' }] }; } });
+    const base11 = { status: 'pendente', tipo: 'lucrosReinf', codigo: 287, criadoEm: new Date().toISOString() };
+    pedidos.set('lr1', { ...base11, competencia: '2026-09', ate: '2026-10' });
+    pedidos.set('lr2', { ...base11, competencia: '2026-10', ate: '2026-09' });
+    for (const id of ['lr1', 'lr2']) { f11.chegou(id); await espera(5); await f11.ocioso(); }
+    assert.strictEqual(st('lr1'), 'pronto', JSON.stringify(pedidos.get('lr1')));
+    assert.strictEqual(partes.get('lr1').pdf202609.toString(), 'pdf');
+    assert.strictEqual(st('lr2'), 'erro');
+  }
+
   fs.rmSync(BASE, { recursive: true, force: true });
   console.log('ok: ' + pedidos.size + ' pedidos, ' + chamadas.length + ' roteiros, no máximo ' + maximo + ' ao mesmo tempo; o travado virou erro e a fila seguiu; duas máquinas: ' + porMaquina.s.length / 2 + ' no servidor + ' + porMaquina.p.length / 2 + ' no PC, nenhum repetido');
 })().catch(err => { console.error('FALHOU:', err.message); process.exit(1); });
