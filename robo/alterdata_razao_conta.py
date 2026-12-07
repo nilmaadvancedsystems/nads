@@ -620,7 +620,7 @@ def por_na_caixa(e, texto, oque, caminho, fim_tecla):
     clicar(e, oque + ' (caminho ' + str(caminho) + ')')
     if caminho == 2:
         time.sleep(.5)
-        keyboard.send_keys('{END}{BACKSPACE 30}{DEL 30}', pause=0.03)
+        keyboard.send_keys('{END}{BACKSPACE 30}{DEL 5}', pause=0.015)
         time.sleep(.3)
         keyboard.send_keys(texto, pause=0.15)
         time.sleep(.3)
@@ -637,7 +637,8 @@ def por_na_caixa(e, texto, oque, caminho, fim_tecla):
 
 
 def caminhos():
-    return (1, 2, 3) if CAMINHO == 1 else (2, 3, 1)
+    # o 2 primeiro (07/12/2026, à noite: em 2 das 3 consultas a empresa não entrou pelo 1 e entrou pelo 2)
+    return (2, 1, 3) if CAMINHO == 1 else (3, 2, 1)
 
 
 def esperar_valor(h, e, serve, segundos, oque):
