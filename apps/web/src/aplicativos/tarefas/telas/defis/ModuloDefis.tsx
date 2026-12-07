@@ -66,7 +66,7 @@ export function ModuloDefis() {
       </div>
       {vm.aba && <p className="hint defis-nota">{vm.nota}</p>}
       {vm.codigo == null ? (
-        <div className="card fc-cartao"><Vazio icone="briefcase" titulo="Escolha a empresa" texto="Busque pelo código ou pelo nome: sai a planilha da DEFIS do ano escolhido." /></div>
+        <div className="card fc-cartao"><Vazio icone="briefcase" titulo="Escolha a empresa" texto="Busque pelo código ou pelo nome: sai a planilha da DEFIS do ano escolhido. Aparecem só as empresas do Simples." /></div>
       ) : vm.erro ? (
         <div className="card fc-cartao"><Vazio icone="fileSearch" titulo="Não deu para montar a planilha" texto={vm.erro} /></div>
       ) : !vm.aba ? (

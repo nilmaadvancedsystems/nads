@@ -2,11 +2,11 @@
 // formato nads e vai poder baixar em excel"): a empresa (a busca da barra) e o ano; os balancetes
 // e o razão que o robô guardou do backup do Alterdata viram a planilha. A tela mostra a própria planilha que se baixa.
 // Nada é gravado.
-import { defis, entregas } from '@nads/core';
+import { defis, entregas, tarefas } from '@nads/core';
 import { baixarBytes } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { tipoDoArquivo } from '../../dados/alterdata';
-import { useAlterdata, useRepo } from '../../dados/repo';
+import { useAlterdata, useRegimesDoEntregas, useRepo } from '../../dados/repo';
 import { useModuloAlterdata } from '../contabil/alterdata/useModuloAlterdata';
 
 /** o que a pessoa precisa saber antes de usar os números, numa linha só */
@@ -21,8 +21,12 @@ const MESES = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'
 
 interface Aberta { chave: string; bytes: Uint8Array<ArrayBuffer> | null; abas: entregas.AbaDaPlanilha[]; erro: string }
 
+/** a empresa que entrega a DEFIS (07/12/2026: "Sim, só Simples"); sem regime no cadastro, aparece, para não sumir por engano */
+export const entregaDefis = (regime: string) => !regime || regime === 'Simples';
+
 export function useModuloDefis() {
-  const base = useModuloAlterdata();
+  useRegimesDoEntregas(); // o regime do Entregas, quando chega
+  const base = useModuloAlterdata(e => entregaDefis(tarefas.regimeDaEmpresa(e.codigo) || e.regime));
   const repo = useRepo();
   const alterdata = useAlterdata();
   const esteAno = new Date().getFullYear();

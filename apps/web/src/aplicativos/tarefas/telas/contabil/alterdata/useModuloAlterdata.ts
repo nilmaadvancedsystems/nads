@@ -7,14 +7,15 @@ import { competenciasDaTela } from '../../../casca/navegacao';
 import { useRepo } from '../../../dados/repo';
 import { useEmpresasPermitidas } from '../../empresas/andamento';
 
-export function useModuloAlterdata() {
+/** `serve`: quais empresas a busca mostra (a DEFIS, só as do Simples); sem ele, todas as que a pessoa pode abrir */
+export function useModuloAlterdata(serve: (e: { codigo: number | null; regime: string }) => boolean = () => true) {
   const repo = useRepo();
   const permitidas = useEmpresasPermitidas();
   const [params, setParams] = useSearchParams();
   const [busca, setBusca] = useState('');
   const [ativo, setAtivo] = useState(0);
 
-  const lista = permitidas.carregada ? repo.listarEmpresas().filter(e => e.codigo != null && permitidas.pode(e)) : [];
+  const lista = permitidas.carregada ? repo.listarEmpresas().filter(e => e.codigo != null && permitidas.pode(e) && serve(e)) : [];
   const q = busca.trim();
   const achadas = q ? empresas.buscarEmpresas(lista, q).slice(0, 8) : [];
   const empresa = lista.find(e => String(e.codigo) === params.get('e')) || null;
