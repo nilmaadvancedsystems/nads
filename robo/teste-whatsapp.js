@@ -560,6 +560,10 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const antes = (minutos, t, fromMe, numero) => Object.assign(chega(numero || '553899991234', { conversation: t }, { fromMe: !!fromMe }), { messageTimestamp: Math.floor(Date.now() / 1000) - minutos * 60 });
     const historico = [antes(50, 'Já vi, obrigada'), antes(60, 'Segue a guia', true), antes(40, '*Vitor · Nilma Contabilidade*\n\nPor nada!', true), antes(30, 'oi', false, '5511900001111'),
       Object.assign(antes(55, 'de grupo'), { key: { remoteJid: '123@g.us', id: 'G' } })];
+    const semTrava = cenario({ conversas: true });
+    await Z.trazerHistorico({ messages: historico });
+    verdade('com a trava fechada também traz (nada sai)', !!semTrava.db._docs.get('solicitacoesEmail/' + id) && !semTrava.sock.mandadas.length);
+    Z.prepararParaOTeste({ db, sockFalso: sock, driveFalso, chavesDoTeste: { autoatendimento: true, conversas: true, liberado: true }, pasta });
     await Z.trazerHistorico({ messages: historico });
     igual('as conversas antigas entram em ordem, só dos clientes, sem esperar ninguém', [c().mensagens.map(m => [m.de, m.texto, m.por]), c().pessoas, c().espera, pendentes(db).length, [...db._docs.keys()].filter(k => k.includes('whatsapp-conversa')).length],
       [[['equipe', 'Segue a guia', 'Celular'], ['cliente', 'Já vi, obrigada', undefined], ['equipe', 'Por nada!', 'Vitor']], ['u1'], false, 0, 1]);

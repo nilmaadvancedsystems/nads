@@ -644,7 +644,8 @@ async function guardarDoCelular(m) {
 
 /** As conversas do celular com os clientes do cadastro (grupo e quem não é cliente ficam de fora), só o texto. */
 async function trazerHistorico(h) {
-  if (!st || !chaves.conversas || !chaves.liberado) return;
+  // a trava (liberado) é do que sai: guardar o que já estava no celular não manda nada a ninguém
+  if (!st || !chaves.conversas) return;
   const donos = new Map((h.lidPnMappings || []).map(x => [String(x.lid), String(x.pn)]));
   const porConversa = new Map();
   for (const m of h.messages || []) {
@@ -669,7 +670,7 @@ async function trazerHistorico(h) {
     filaDaConversa = vai.catch(err => { if (st) st.log('whatsapp: não trouxe uma conversa antiga:', err.message); });
     await filaDaConversa;
   }
-  if (trouxe) st.log('whatsapp: trouxe ' + trouxe + ' conversa(s) que estavam no celular');
+  if ((h.messages || []).length) st.log('whatsapp: trouxe ' + trouxe + ' conversa(s) de clientes do celular (' + h.messages.length + ' mensagens e ' + porConversa.size + ' números lidos)');
 }
 
 /**

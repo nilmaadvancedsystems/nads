@@ -13,7 +13,7 @@
 //   solicitacoesEmail      o simulador (30/11/2026): um pedido tipo 'whatsapp-simulacao' por mensagem; o robô (só admin)
 //                          responde no próprio pedido (saidas), ouvido só até ele responder (até 90 s)
 import { robos as r } from '@nads/core';
-import { addDoc as addDocBruto, collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc as setDocBruto, updateDoc as updateDocBruto, where, type DocumentReference } from 'firebase/firestore';
+import { addDoc as addDocBruto, collection, deleteDoc as deleteDocBruto, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc as setDocBruto, updateDoc as updateDocBruto, where, type DocumentReference } from 'firebase/firestore';
 import { guardarPedido } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas, contaDoEntregas } from '../../tarefas/dados/entregas.firestore';
 import type { RepoWhatsapp } from './whatsapp';
@@ -21,6 +21,7 @@ import type { RepoWhatsapp } from './whatsapp';
 const addDoc = guardarPedido(addDocBruto) as typeof addDocBruto;
 const setDoc = guardarPedido(setDocBruto) as typeof setDocBruto;
 const updateDoc = guardarPedido(updateDocBruto) as typeof updateDocBruto;
+const deleteDoc = guardarPedido(deleteDocBruto) as typeof deleteDocBruto;
 const MAX_RESPOSTAS = 30;
 const MAX_CONVERSAS = 40;
 // a lista do balão e do módulo WhatsApp, com as conversas que vieram do celular (08/12/2026)
@@ -109,6 +110,10 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
     ouvirRecentes(todas, aoMudar, aoErrar) {
       const uid = contaDoEntregas()?.uid || '';
       return this.ouvirConversas(lista => aoMudar(todas ? lista : lista.filter(c => c.pessoas.includes(uid))), aoErrar, MAX_RECENTES);
+    },
+    async excluirConversa(id) {
+      if (!id.startsWith('whatsapp-conversa-')) throw new Error('não é uma conversa');
+      await deleteDoc(doc(db, 'solicitacoesEmail', id));
     },
     passarParaAIa: (id, por) => pedir({ tipo: r.TIPO_DA_IA, conversa: id }, por, ESPERA_DA_SIMULACAO_MS),
     async dispensar(id) {
