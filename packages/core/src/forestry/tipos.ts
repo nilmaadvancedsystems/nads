@@ -27,6 +27,9 @@ export interface BaseDoAlterdata {
   /** empresa, CNPJ, tipo, conta de débito, quantidade, total, última nota */ historico: [number, string, TipoDaNota, string, number, number, string][];
   /** plano, CNPJ, conta de crédito, quantidade */ fornecedores: [string, string, string, number][];
   /** CNPJ, razão social (só pessoa jurídica) */ nomes: [string, string][];
+  /** os históricos padrão, um cadastro só para todas as empresas: (vazio), código com os zeros, descrição */ historicos?: [string, string, string][];
+  /** empresa, tipo, conta de débito, código do histórico, quantidade */ usoHistorico?: [number, TipoDaNota, string, string, number][];
+  /** empresa, CNPJ, tipo, código do histórico, quantidade */ histFornecedor?: [number, string, TipoDaNota, string, number][];
 }
 
 /** Uma linha de compra da planilha do Aegro (a folha, os impostos e os bancos não entram). */
@@ -46,6 +49,7 @@ export interface LinhaDoAegro {
   unidade: string;
   local: string;
   item: string;
+  /** as placas de veículo escritas na descrição */ placas?: string[];
 }
 
 export type Certeza = 'alta' | 'boa' | 'conferir';
@@ -54,6 +58,10 @@ export type Certeza = 'alta' | 'boa' | 'conferir';
 export interface DecisaoDaNota {
   /** conta de débito escolhida */ d?: string;
   /** conta de crédito escolhida */ c?: string;
+  /** código do histórico padrão escolhido; '' = nenhum */ h?: string;
+  /** o texto do histórico digitado */ x?: string;
+  /** o documento digitado */ n?: string;
+  /** a data digitada (AAAA-MM-DD) */ dt?: string;
   /** conferida por ele */ ok?: boolean;
   /** quando saiu na planilha de importação (ISO) */ saiu?: string;
   por?: string;

@@ -50,6 +50,9 @@ function numerosDe(documento: string, descricao: string): string[] {
   return [...new Set((doc + ' ' + dep).match(/\d{2,15}/g)?.map(x => x.replace(/^0+/, '')).filter(x => x.length >= 2) || [])];
 }
 
+/** As placas na descrição ("REFERENTE ABASTECIMENTO ABC1D23"): a antiga e a do Mercosul. */
+const placasDe = (descricao: string) => [...new Set([...semAcento(descricao).matchAll(/(?:^|[^A-Z0-9])([A-Z]{3})[- ]?(\d[A-J0-9]\d{2})(?![A-Z0-9])/g)].map(m => m[1] + m[2]))];
+
 export interface PlanilhaDoAegro {
   linhas: LinhaDoAegro[];
   /** a competência que mais aparece nas contas (AAAA-MM) */ competencia: string;
@@ -97,10 +100,11 @@ export function lerPlanilhaDoAegro(bytes: ArrayBuffer | Uint8Array): PlanilhaDoA
       const doc = base === 'extrato' ? digitos(l[cnpjDoExtrato]) : '';
       const agr = limpo(l[c.agr]);
       const documento = limpo(l[c.nota]).slice(0, 60);
+      const placas = placasDe(String(l[c.desc] ?? ''));
       linhas.push({
         id: base[0] + i, base, fornecedor, cnpjs: doc.length === 14 ? [doc] : base === 'conta' ? [...(cnpjs.get(fornecedor) || [])] : [],
         nota: numeroDaNota(l[c.nota]), documento, numeros: numerosDe(documento, limpo(l[c.desc])), valor, data: dataIso(l[c.data]), categorias,
-        empresa: agrupador(agr, 'EM'), centro: agrupador(agr, 'CC'), unidade: agrupador(agr, 'BU'), local: agrupador(agr, 'LC'), item: limpo(l[c.item]).slice(0, 120),
+        empresa: agrupador(agr, 'EM'), centro: agrupador(agr, 'CC'), unidade: agrupador(agr, 'BU'), local: agrupador(agr, 'LC'), item: limpo(l[c.item]).slice(0, 120), ...(placas.length ? { placas } : {}),
       });
     });
   };

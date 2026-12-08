@@ -1,6 +1,7 @@
 // ViewModel das compras Forestry (08/12/2026): o mês, a planilha do Aegro, a lista com a conta de cada nota (a escolhida ou a
 // sugerida), o conferir (uma, as marcadas ou as seguras de uma vez) e a planilha de importação de cada empresa. Só a nota
-// conferida sai na planilha, e ela não sai duas vezes; a empresa da integração do Fiscal nunca sai.
+// conferida sai na planilha; a que já saiu fica no Baixar de novo (08/12/2026: "quando exporto uma planilha nao tem como exportar
+// dnv"), por empresa inteira ou por arquivo; a empresa da integração do Fiscal nunca sai.
 import { creditor, empresas as emp, forestry as f } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useMemo, useState } from 'react';
@@ -10,6 +11,7 @@ import { useForestry } from '../../../dados/repo';
 export type FiltroForestry = 'revisar' | 'segura' | 'conferida' | 'todas' | 'planilha';
 const reais = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const diaMes = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+const diaHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const rotuloDoMes = (c: string) => c.slice(5) + '/' + c.slice(0, 4);
 const soma = (cs: readonly f.CompraForestry[]) => cs.reduce((s, c) => s + c.nota.v, 0);
 const procurar = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -60,6 +62,8 @@ export function useComprasForestry() {
   const contasDoPlano = (e: number) => (dados.base?.contas || []).filter(c => c[0] === dados.base!.planos[e]);
 
   // a planilha de importação: por empresa, só as conferidas que ainda não saíram
+  const jaSairam = f.jaExportadas(compras);
+  const arquivo = (e: number, cs: readonly f.CompraForestry[], fim = '') => ({ bytes: creditor.planilhaDeImportacao(f.lancamentosDe(cs)), nome: 'Forestry ' + e + ' ' + competencia + fim + '.xls' });
   const importacoes = [...new Set(compras.map(c => c.nota.e))].sort((a, b) => a - b).map(e => ({ empresa: e, nome: nomeDaEmpresa(e), compras: f.paraImportar(compras, e) })).filter(x => x.compras.length);
 
   return {
@@ -107,6 +111,8 @@ export function useComprasForestry() {
     marcar: (id: string) => setMarcadas(m => { const n = new Set(m); if (!n.delete(id)) n.add(id); return n; }),
     marcarTodas: (sim: boolean) => setMarcadas(new Set(sim ? visiveis.filter(mexivel).map(c => c.id) : [])),
     conferirMarcadas: () => void conferir(escolhidas),
+    desmarcarMarcadas: () => void decidir(todasCom(escolhidas.filter(c => c.situacao === 'conferida'), () => ({ ok: null }))).then(() => setMarcadas(new Set())),
+    conferidasMarcadas: escolhidas.filter(c => c.situacao === 'conferida').length,
     conferirSeguras: () => void conferir(daEmpresa.filter(c => c.situacao === 'segura')),
     alternarConferida: (id: string) => { const c = compras.find(x => x.id === id); if (c) void (c.situacao === 'conferida' ? decidir({ [id]: { ok: null } }) : conferir([c])); },
     /** escolher a conta na própria linha já confere a nota, como a categoria do LCDPR (sem a conta do fornecedor, fica para revisar) */
@@ -117,7 +123,12 @@ export function useComprasForestry() {
     historico: (c: f.CompraForestry) => mes?.memoria.historico(c.nota.e, c.nota.f, c.nota.t) || [],
     /** as outras do mesmo fornecedor na empresa que ainda não foram conferidas */
     irmas: (c: f.CompraForestry) => compras.filter(x => x.id !== c.id && x.nota.e === c.nota.e && x.nota.f === c.nota.f && x.nota.t === c.nota.t && c.nota.f !== 'PF' && (x.situacao === 'revisar' || x.situacao === 'segura')),
-    gravar: (cs: readonly f.CompraForestry[], d: string, c: string, ok: boolean) => decidir(todasCom(cs, () => ({ d, c, ok: ok && d && c ? true : null }))),
+    /** grava a nota da janela e, se pedido, as mesmas contas nas outras do fornecedor (o histórico, a data e o documento são só dela) */
+    gravar: (compra: f.CompraForestry, m: MudancaDaNota & { d: string; c: string }, outras: readonly f.CompraForestry[]) =>
+      decidir({ ...todasCom(outras, () => ({ d: m.d, c: m.c, ok: true })), [compra.id]: { ...m, ok: true } }),
+    historicos: (e: number) => mes?.memoria.historicos(e) || [],
+    historicoDe: (c: f.CompraForestry, conta: string) => mes?.memoria.historicoDe(c.nota.e, c.nota.f, c.nota.t, conta) || '',
+    textoDoHistorico: (codigo: string) => mes?.memoria.textoDoHistorico(codigo) || '',
     /** a nota volta para as conferidas (a planilha se perdeu ou não foi importada) */
     devolver: (id: string) => decidir({ [id]: { saiu: null } }),
     importacoes: importacoes.map(x => ({ empresa: x.empresa, rotulo: x.empresa + ' · ' + x.nome, quantas: x.compras.length, valor: reais(soma(x.compras)) })),
@@ -131,7 +142,20 @@ export function useComprasForestry() {
       const saiu = new Date().toISOString();
       // primeiro a marca: sem ela gravada, a mesma nota poderia sair em duas planilhas
       if (!await decidir(todasCom(x.compras, () => ({ saiu })))) return null;
-      return { bytes: creditor.planilhaDeImportacao(f.lancamentosDe(x.compras)), nome: 'Forestry ' + e + ' ' + competencia + '.xls' };
+      return arquivo(e, x.compras);
+    },
+    /** o que já saiu: a empresa inteira e, com mais de um arquivo, cada um pela hora */
+    deNovo: jaSairam.flatMap(x => [{ chave: String(x.empresa), empresa: x.empresa, saiu: '', rotulo: x.empresa + ' · ' + nomeDaEmpresa(x.empresa) + ' (' + x.compras.length + ' · R$ ' + reais(soma(x.compras)) + ')' },
+      ...(x.lotes.length > 1 ? x.lotes.map(l => ({ chave: x.empresa + l.saiu, empresa: x.empresa, saiu: l.saiu, rotulo: x.empresa + ' · só o arquivo de ' + diaHora(l.saiu) + ' (' + l.compras.length + ')' })) : [])]),
+    async baixarDeNovo(e: number, saiu: string): Promise<{ bytes: Uint8Array; nome: string } | null> {
+      const x = jaSairam.find(i => i.empresa === e);
+      const cs = saiu ? x?.lotes.find(l => l.saiu === saiu)?.compras : x?.compras;
+      if (!cs?.length || !await modal<boolean>({
+        icone: 'alert', titulo: 'Baixar de novo a ' + e + '?',
+        texto: cs.length + ' nota(s), R$ ' + reais(soma(cs)) + ', que já saíram em ' + (saiu ? diaHora(saiu) : x!.lotes.map(l => diaHora(l.saiu)).join(' e ')) + '. Se algum desses arquivos já foi importado no Alterdata, importar este lança as notas em dobro.',
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Baixar de novo', valor: true, variante: 'btn-primary' }],
+      })) return null;
+      return arquivo(e, cs, ' (de novo)');
     },
   };
 }
