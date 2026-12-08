@@ -2,6 +2,8 @@
 // Importar (primeira vez, apenas novas ou sobrepor), excluir um arquivo e o que as telas leem.
 import { normalizarTexto } from '../../../formatos';
 import type { ArquivoImportado, ArquivoLido, EmpresaExtrator, Lado, LancamentoDoArquivo, Lancamento, ModoImportacao, RegistroAuditoria } from '../tipos';
+import { falaDaCompetencia } from '../../creditor/regras/drive';
+import { semNumeroDaCopia } from './drive';
 import { dataBR } from './texto';
 
 /**
@@ -271,7 +273,19 @@ function mesImpossivel(a: ArquivoImportado, mes: string): boolean {
  */
 export function releituraPerderiaMes(a: ArquivoImportado, lido: ArquivoLido): boolean {
   if (lido.faturaDeCartao || lido.erro || !lido.lancamentos.length || !a.lancamentos.length) return false;
-  return !leituraCobreOArquivo(a, lido);
+  return !leituraCobreOArquivo(a, lido) && !leituraAcertaOAno(a, lido);
+}
+
+/**
+ * A leitura guardada errou o ano e nunca teve o mês do nome do arquivo, e a nova é toda desse mês? Então a nova é a certa
+ * (Vitor, 08/12/2026, na 49: o "01-2026.pdf" do Bradesco estava guardado com 12/2025, 12/2027 e 01/2028; a trava de não perder
+ * o 12/2025 segurava a leitura boa, e o janeiro aparecia sem extrato).
+ */
+function leituraAcertaOAno(a: ArquivoImportado, lido: ArquivoLido): boolean {
+  const mes = lido.lancamentos[0]?.data.slice(0, 7);
+  const guardados = a.lancamentos.map(l => l.data.slice(0, 7));
+  return !!mes && lido.lancamentos.every(l => l.data.startsWith(mes)) && falaDaCompetencia(semNumeroDaCopia(a.nome || ''), mes)
+    && !guardados.includes(mes) && guardados.some(m => mesImpossivel(a, m));
 }
 
 /**
