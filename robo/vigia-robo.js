@@ -964,6 +964,7 @@ async function atenderFila() {
         whatsapp: 'WhatsApp para ' + (p.clienteNome || p.para || 'um cliente'),
         'whatsapp-conectar': 'Conectando o WhatsApp',
         'whatsapp-desconectar': 'Desconectando o WhatsApp',
+        'whatsapp-ia': 'A IA responde um cliente no WhatsApp',
         'whatsapp-simulacao': 'Simulação do WhatsApp (nada é mandado)',
         'whatsapp-cobranca': 'Cobrança de documentos pelo WhatsApp' + (p.empresa ? ' para ' + p.empresa : ''),
         cartaBalanco: 'Carta de balanço ' + (p.teste ? '(teste) ' : '') + 'para ' + (p.empresa || 'o cliente ' + (p.codigo || '')),
@@ -1004,6 +1005,8 @@ async function atenderFila() {
         else if (p.tipo === 'whatsapp-conectar' || p.tipo === 'whatsapp-desconectar') resultado = await require('./whatsapp').atenderComando(p);
         // o simulador da Central (30/11/2026): o autoatendimento de verdade, sem mandar nada; a resposta volta no pedido
         else if (p.tipo === 'whatsapp-simulacao') resultado = await require('./whatsapp').atenderSimulacao(p, doc.ref);
+        // a pessoa passou a pergunta do cliente para a IA, no balão do nads (08/12/2026)
+        else if (p.tipo === 'whatsapp-ia') resultado = await require('./whatsapp').atenderComAIa(p);
         // cobrar os documentos pelo WhatsApp (30/11/2026): com um clique na Central, nunca sozinho
         else if (p.tipo === 'whatsapp-cobranca') resultado = await require('./whatsapp').atenderCobranca(p);
         else if (p.tipo === 'cartaBalanco') resultado = await atenderCartaBalanco(p);

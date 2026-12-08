@@ -7,3 +7,4 @@ export * from './totais';
 export * from './dp';
 export * from './das';
 export * from './tomados';
+export * from './digitado';

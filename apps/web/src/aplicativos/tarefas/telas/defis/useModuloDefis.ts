@@ -1,7 +1,7 @@
 // ViewModel do módulo DEFIS (07/12/2026: "coloca como modulo"; "a pessoa vai pesquisar a empresa e vai ter la a planilha no
 // formato nads e vai poder baixar em excel"): a empresa (a busca da barra) e o ano; os balancetes
 // e o razão que o robô guardou do backup do Alterdata viram a planilha. A tela mostra a própria planilha que se baixa.
-// Nada é gravado.
+// Só o aluguel e o parcelamento se digitam aqui, e ficam gravados (useJanelaDoDigitado.ts).
 import { defis, entregas, tarefas } from '@nads/core';
 import { baixarBytes } from '@nads/ui';
 import { useEffect, useState } from 'react';
@@ -13,13 +13,15 @@ import { useModuloAlterdata } from '../contabil/alterdata/useModuloAlterdata';
 export function notaDaDefis(comProblema: readonly string[], comFiscal: boolean, empregados: { inicio: number; fim: number } | null = null): string {
   return (empregados ? 'Empregados: ' + empregados.inicio + ' no começo do ano, ' + empregados.fim + ' no fim. ' : '')
     + (comFiscal ? 'Compras, vendas e duplicatas pelo Fiscal; o resto pelo contábil do Alterdata.' : 'Pelo contábil do Alterdata.')
-    + ' Em laranja, o que não tem pagamento lançado (valor apurado ou estimado). O que ficar em branco (IRPJ do DAS, sócios, estoque final), preencha no Excel.'
+    + ' Em laranja, o que não tem pagamento lançado (valor apurado ou estimado). O aluguel e o parcelamento, digite aqui; o que mais ficar em branco (IRPJ do DAS, sócios, estoque final), preencha no Excel.'
     + (comProblema.length ? ' Atenção: o Alterdata tem diferença em ' + comProblema.map(c => c.slice(5) + '/' + c.slice(0, 4)).join(', ') + '.' : '');
 }
 
 const MESES = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
 
-interface Aberta { chave: string; bytes: Uint8Array<ArrayBuffer> | null; abas: entregas.AbaDaPlanilha[]; erro: string }
+interface Aberta { chave: string; bytes: Uint8Array<ArrayBuffer> | null; abas: entregas.AbaDaPlanilha[]; erro: string; doAlterdata: Record<defis.ColunaDigitada, number[]> }
+
+const SEM_VALORES: Aberta['doAlterdata'] = { aluguel: [], parcelamento: [] };
 
 /** a empresa que entrega a DEFIS (07/12/2026: "Sim, só Simples"); sem regime no cadastro, aparece, para não sumir por engano */
 export const entregaDefis = (regime: string) => !regime || regime === 'Simples';
@@ -34,16 +36,18 @@ export function useModuloDefis() {
   const [aba, setAba] = useState('DEFIS');
   // a planilha por cima de tudo (07/12/2026: "coloca um botao de tela cheia")
   const [cheia, setCheia] = useState(false);
+  const [digitando, setDigitando] = useState(false);
   const [aberta, setAberta] = useState<Aberta | null>(null);
 
   const lidos = base.codigo == null ? [] : MESES.map(m => alterdata.balancete(base.codigo!, ano + '-' + m));
   const totais = base.codigo == null ? null : alterdata.totaisDoFiscal(base.codigo, ano);
   const dp = base.codigo == null ? null : alterdata.totaisDoDp(base.codigo, ano);
-  const carregando = lidos.some(l => !l.carregado) || (!!totais && !totais.carregado) || (!!dp && !dp.carregado);
+  const digitado = base.codigo == null ? null : alterdata.digitadoDaDefis(base.codigo, ano);
+  const carregando = lidos.some(l => !l.carregado) || (!!digitado && !digitado.carregado) || (!!totais && !totais.carregado) || (!!dp && !dp.carregado);
   const dados = lidos.flatMap(l => (l.dados ? [l.dados] : []));
   const nome = base.codigo == null ? '' : repo.listarEmpresas().find(e => Number(e.codigo) === base.codigo)?.nome ?? '';
   // a planilha é montada de novo quando muda a empresa, o ano ou o que o robô gravou
-  const chave = !carregando && (dados.length || totais?.dados || dp?.dados) && nome ? [base.codigo, ano, nome, totais?.versao, dp?.versao, ...dados.map(d => d.competencia + d.geradoEm)].join('|') : '';
+  const chave = !carregando && (dados.length || totais?.dados || dp?.dados) && nome ? [base.codigo, ano, nome, totais?.versao, dp?.versao, digitado?.versao, ...dados.map(d => d.competencia + d.geradoEm)].join('|') : '';
 
   useEffect(() => {
     if (!chave) return;
@@ -52,11 +56,12 @@ export function useModuloDefis() {
       const contabil = defis.apurarDefis(ano, dados);
       const comFolha = dp?.dados ? defis.comODp(contabil, dp.dados) : contabil;
       const comServicos = totais?.dados?.tomados ? defis.comOsTomados(comFolha, totais.dados.tomados) : comFolha;
-      const apuracao = totais?.dados?.das ? defis.comODas(comServicos, totais.dados.das) : comServicos;
+      const comDas = totais?.dados?.das ? defis.comODas(comServicos, totais.dados.das) : comServicos;
+      const apuracao = digitado ? defis.comODigitado(comDas, digitado.dados) : comDas;
       const bytes = await defis.preencherPlanilhaDaDefis(await defis.modeloDaDefis(ano), apuracao, { empresa: nome, manterSocios: false, ...(totais?.dados ? defis.fiscalDosTotais(ano, totais.dados) : {}) });
       const { abas } = await entregas.lerPlanilhaNoNavegador('defis.xlsx', bytes);
-      if (valendo) setAberta({ chave, bytes, abas, erro: '' });
-    })().catch(e => { if (valendo) setAberta({ chave, bytes: null, abas: [], erro: e instanceof Error ? e.message : String(e) }); });
+      if (valendo) setAberta({ chave, bytes, abas, erro: '', doAlterdata: { aluguel: comDas.meses.map(m => m.aluguel), parcelamento: comDas.meses.map(m => m.parcelamento) } });
+    })().catch(e => { if (valendo) setAberta({ chave, bytes: null, abas: [], erro: e instanceof Error ? e.message : String(e), doAlterdata: SEM_VALORES }); });
     return () => { valendo = false; };
     // a chave resume o ano, o nome e os dados; eles mudam de objeto a cada desenho
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -75,6 +80,12 @@ export function useModuloDefis() {
     aba: pronta?.abas.find(a => a.nome === aba) ?? pronta?.abas[0] ?? null,
     setAba,
     nota: notaDaDefis(dados.filter(d => d.alertaDados).map(d => d.competencia), !!totais?.dados, dp?.dados?.empregados),
+    nomeDaEmpresa: nome,
+    /** o que o Alterdata tem de aluguel e parcelamento, por mês: aparece apagado na janela de digitar */
+    doAlterdata: pronta?.doAlterdata ?? SEM_VALORES,
+    digitando,
+    abrirDigitar: () => setDigitando(true),
+    fecharDigitar: () => setDigitando(false),
     cheia,
     alternarCheia: () => setCheia(x => !x),
     sairDaCheia: () => setCheia(false),

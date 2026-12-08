@@ -40,9 +40,9 @@ function esperarASimulacao(ref: DocumentReference): Promise<r.ResultadoDaSimulac
 }
 
 /** Espera o robô responder no próprio pedido (feito, erro com o motivo, ou 'na-fila' depois de 1 minuto). */
-function esperarORobo(ref: DocumentReference): Promise<'feito' | 'na-fila'> {
+function esperarORobo(ref: DocumentReference, espera = ESPERA_MS): Promise<'feito' | 'na-fila'> {
   return new Promise((ok, falha) => {
-    const fim = setTimeout(() => { parar(); ok('na-fila'); }, ESPERA_MS);
+    const fim = setTimeout(() => { parar(); ok('na-fila'); }, espera);
     const parar = onSnapshot(ref, d => {
       const s = d.data() || {};
       if (s.status === 'enviado' || s.status === 'concluido') { clearTimeout(fim); parar(); ok('feito'); }
@@ -60,13 +60,13 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
   const ouvintes = new Set<() => void>();
   const mudou = () => { ver++; for (const f of ouvintes) f(); };
 
-  async function pedir(dados: Record<string, unknown>, por: string) {
+  async function pedir(dados: Record<string, unknown>, por: string, espera?: number) {
     const conta = contaDoEntregas();
     if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');
     const ref = await addDoc(collection(db, 'solicitacoesEmail'), {
       ...dados, status: 'pendente', criadoEm: serverTimestamp(), criadoPor: por || 'Central dos robôs', criadoPorEmail: conta.email, criadoPorUid: conta.uid, origem: 'nads',
     });
-    return esperarORobo(ref);
+    return esperarORobo(ref, espera);
   }
 
   return {
@@ -97,9 +97,11 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
       return onSnapshot(q, snap => aoMudar(snap.docs.filter(d => d.get('tipo') === 'whatsapp-conversa').map(d => r.lerConversa(d.id, d.data()))),
         e => aoErrar(/permission|insufficient/i.test(e.message) ? 'Sem acesso às conversas.' : e.message));
     },
-    ouvirMinhas(aoMudar) {
+    ouvirMinhas(deTodos, aoMudar) {
       const conta = contaDoEntregas();
       if (!conta) return () => {};
+      // quem responde todos ouve as últimas conversas e fica com as que esperam alguém
+      if (deTodos) return this.ouvirConversas(lista => aoMudar(lista.filter(c => c.esperaDe.length)), () => aoMudar([]));
       // só as que esperam esta pessoa: quase sempre nenhuma (uma leitura ao abrir o nads)
       return onSnapshot(query(collection(db, 'solicitacoesEmail'), where('esperaDe', 'array-contains', conta.uid), limit(MAX_CONVERSAS)),
         snap => aoMudar(snap.docs.map(d => r.lerConversa(d.id, d.data())).sort((a, b) => b.ultimaEm.localeCompare(a.ultimaEm))), () => aoMudar([]));
@@ -108,6 +110,7 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
       const uid = contaDoEntregas()?.uid || '';
       return this.ouvirConversas(lista => aoMudar(todas ? lista : lista.filter(c => c.pessoas.includes(uid))), aoErrar);
     },
+    passarParaAIa: (id, por) => pedir({ tipo: r.TIPO_DA_IA, conversa: id }, por, ESPERA_DA_SIMULACAO_MS),
     async dispensar(id) {
       await updateDoc(doc(db, 'solicitacoesEmail', id), { esperaDe: [] });
     },

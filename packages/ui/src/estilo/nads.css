@@ -6872,6 +6872,8 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 .zap-voltar:hover,.zap-clipe:hover{background:color-mix(in srgb,var(--zap-tinta) 10%,transparent);}
 .zap-voltar svg,.zap-clipe svg,.zap-enviar svg{width:20px;height:20px;}
 .zap-dispensar{flex:none;padding:5px 10px;border:1px solid color-mix(in srgb,var(--zap-tinta) 22%,transparent);border-radius:999px;background:none;color:inherit;font:inherit;font-size:var(--fs-12);cursor:pointer;}
+.zap-acoes{flex:none;display:flex;gap:6px;padding:8px 10px 0;background:var(--zap-barra);}
+.zap-dispensar:disabled{opacity:.5;cursor:default;}
 .zap-papel{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:12px;background:radial-gradient(color-mix(in srgb,var(--zap-tinta) 7%,transparent) 1px,transparent 1.5px) 0 0/18px 18px var(--zap-papel);}
 .zap-linha{flex:none;display:flex;flex-direction:column;}
 .zap-dia{align-self:center;margin:4px 0 8px;padding:4px 10px;border-radius:8px;background:var(--zap-dele);color:var(--zap-fraca);font-size:var(--fs-12);}

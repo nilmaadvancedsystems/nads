@@ -1829,8 +1829,9 @@ service cloud.firestore {
     // ---------- a DEFIS (07/12/2026) ----------
     // Os totais que o robô da noite tira do backup do Alterdata, um documento por empresa e ano ({codigo}_{ano}), só com
     // somas: sem nome, CPF ou número de nota. Quem grava é só o robô, pelo Admin SDK
+    function veADefis() { return ehAdmin() || doSetor('contabil') || doSetor('fiscal'); }
     match /defisFiscal/{id} {
-      allow read: if ehAdmin() || doSetor('contabil') || doSetor('fiscal');
+      allow read: if veADefis();
       allow write: if false;
     }
     // a soma da folha e das guias da empresa (o dono, 07/12/2026: leem o Fiscal, o DP e o admin)
@@ -1838,13 +1839,23 @@ service cloud.firestore {
       allow read: if ehAdmin() || doSetor('fiscal') || doSetor('dp');
       allow write: if false;
     }
+    // o aluguel e o parcelamento digitados na tela da DEFIS (08/12/2026), um documento por empresa e ano, com um valor por mês;
+    // quem vê a planilha digita, a gravação leva quem gravou e ninguém apaga
+    // curta de propósito: a regra compilada está no limite de 256.000 bytes do Firebase
+    match /defisDigitado/{id} {
+      allow read: if veADefis();
+      allow create, update: if veADefis()
+        && request.resource.data.keys().hasOnly(['codigo', 'ano', 'aluguel', 'parcelamento', 'atualizadoEm', 'atualizadoPor', 'atualizadoPorUid'])
+        && request.resource.data.aluguel.size() <= 12 && request.resource.data.parcelamento.size() <= 12
+        && request.resource.data.atualizadoPorUid == request.auth.uid;
+    }
     // o Balancete e o Razão do Alterdata tirados do backup (02/12/2026): um documento por empresa e mês, com as listas
     // em partes. Leem o admin, o Contábil e, desde 07/12/2026, o Fiscal (o módulo DEFIS); quem grava é só o robô, pelo Admin SDK
     match /balancetesAlterdata/{id} {
-      allow read: if ehAdmin() || doSetor('contabil') || doSetor('fiscal');
+      allow read: if veADefis();
       allow write: if false;
       match /partes/{parte} {
-        allow read: if ehAdmin() || doSetor('contabil') || doSetor('fiscal');
+        allow read: if veADefis();
         allow write: if false;
       }
     }

@@ -31,14 +31,51 @@ export function quemResponde(equipe: readonly PessoaDaEquipe[], setor: SetorQueR
 /** quanto tempo a conversa fica com a pessoa depois da última resposta dela */
 export const FICA_COM_A_PESSOA_MS = 4 * 3600000;
 
+/** O cliente pediu o menu: a conversa volta para o robô. */
+export const pediuOMenu = (recebido: string): boolean => chave(recebido) === 'menu';
+
 /** O uid de quem está conversando com o cliente agora ('' = ninguém, ou o cliente pediu o menu). */
 export function falandoComAPessoa(guardada: { pessoa?: { uid: string; em: number } } | null | undefined, recebido: string, agora: number): string {
   const p = guardada?.pessoa;
-  return p && p.uid && agora - p.em < FICA_COM_A_PESSOA_MS && chave(recebido) !== 'menu' ? p.uid : '';
+  return p && p.uid && agora - p.em < FICA_COM_A_PESSOA_MS && !pediuOMenu(recebido) ? p.uid : '';
 }
+
+/** A mensagem escrita pela pessoa sai com o nome dela (08/12/2026: "coloca o nome da pessoa"), não com o do autoatendimento. */
+export function comNomeDaPessoa(t: string, por: string): string {
+  const nome = por.trim().split(/[\s.]+/)[0].replace(/[*_~]/g, '') || 'Equipe';
+  return '*' + nome + ' · Nilma Contabilidade*\n\n' + t.trim();
+}
+
+// ---------- passar para a IA (08/12/2026: "coisas que o robo poderia responder, ter a opcao de encaminhar pra IA") ----------
+
+export const TIPO_DA_IA = 'whatsapp-ia';
+
+interface FalaGuardada { de: string; texto: string }
+/** O que a IA responde: as últimas mensagens seguidas do cliente (mesmo que a equipe já tenha falado depois), e o que veio antes. */
+export function paraAIa(mensagens: readonly FalaGuardada[]): { pergunta: string; antes: { de: 'cliente' | 'robo'; texto: string }[] } {
+  let fim = mensagens.length;
+  while (fim > 0 && mensagens[fim - 1].de !== 'cliente') fim--;
+  let inicio = fim;
+  while (inicio > 0 && mensagens[inicio - 1].de === 'cliente') inicio--;
+  return {
+    pergunta: mensagens.slice(inicio, fim).map(m => m.texto.replace(/^\(áudio, transcrito\) /, '').trim()).filter(Boolean).join('\n'),
+    antes: mensagens.slice(0, inicio).map(m => ({ de: m.de === 'cliente' ? 'cliente' as const : 'robo' as const, texto: m.texto })),
+  };
+}
+
+/** A linha que libera a orientação geral, só quando alguém da equipe passou a pergunta (vai antes da mensagem do cliente). */
+export const A_EQUIPE_PEDIU = 'A EQUIPE LEU ESTA PERGUNTA E PEDIU QUE VOCÊ RESPONDA: nesta resposta você pode dar orientação geral de contabilidade, fiscal e departamento pessoal (ex.: os documentos para registrar um funcionário), em até 12 linhas curtas. Não invente valores, alíquotas, datas nem prazos. Respondida a dúvida, deixe "equipe": [] e "chamado": null.';
+
 
 /** Quem a conversa espera depois de mais uma mensagem: a resposta da equipe tira a espera. */
 export const esperaDepoisDe = (de: string, atual: unknown): string[] => (de === 'equipe' || !Array.isArray(atual) ? [] : atual.map(String));
+
+/**
+ * Quem vê e responde os clientes de todos (08/12/2026: "quero que libere para gustavo.s como admin ver e poder responde
+ * tudo"): recebe o aviso no balão de qualquer conversa que espera alguém. Mais alguém: é só pôr o nome do login aqui.
+ */
+export const QUEM_RESPONDE_TODOS: readonly string[] = ['Gustavo.S'];
+export const respondeTodos = (nome: string | null | undefined): boolean => !!chave(nome) && QUEM_RESPONDE_TODOS.some(n => chave(n) === chave(nome));
 
 /** Quem já esteve na conversa (vê ela na aba WhatsApp do balão), com os de agora. */
 export const pessoasDaConversa = (atual: unknown, agora: readonly string[] = []): string[] => [...new Set([...(Array.isArray(atual) ? atual.map(String) : []), ...agora])];

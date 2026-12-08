@@ -14,3 +14,11 @@
 html:has(.defis-papel){scrollbar-width:none;}
 html:has(.defis-papel)::-webkit-scrollbar,body:has(.defis-papel)::-webkit-scrollbar{display:none;}
 .defis-nota{margin:0 0 8px;}
+/* a janela de digitar o aluguel e o parcelamento: por cima da tela cheia */
+.modal-overlay.defis-digitar{z-index:1300;}
+.defis-digitar .modal.registro-novo.cart-servicos-janela{max-width:640px;}
+.defis-digitar .cart-servicos-tabela td.defis-digitar-mes{padding:8px 10px;}
+.defis-digitar .cart-servicos-tabela td.defis-digitar-total{padding:8px 10px;text-align:right;font-variant-numeric:tabular-nums;}
+.defis-digitar-titulo{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+/* o contorno do foco é o do campo inteiro (o R$ junto), não outro por dentro */
+.defis-digitar .cart-servicos-tabela td .campo-reais input[type="text"]:focus{outline:none !important;}

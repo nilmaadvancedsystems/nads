@@ -6,6 +6,7 @@ import type { entregas } from '@nads/core';
 import { useEffect, useRef, useState } from 'react';
 import { Folha } from '../drive/VisualizadorDePlanilha';
 import { EmpresaDaBarra } from '../fiscal/partes/EmpresaDaBarra';
+import { JanelaDoDigitado } from './JanelaDoDigitado';
 import { useModuloDefis } from './useModuloDefis';
 import './defis.css';
 
@@ -36,23 +37,25 @@ export function ModuloDefis() {
   const vm = useModuloDefis();
   useCarregando(vm.carregando);
   // na tela cheia: Esc sai e a página de trás não rola
-  const { cheia, sairDaCheia } = vm;
+  const { cheia, sairDaCheia, digitando } = vm;
   useEffect(() => {
     if (!cheia) return;
-    const tecla = (ev: KeyboardEvent) => { if (ev.key === 'Escape') sairDaCheia(); };
+    // com a janela de digitar aberta, o Esc é dela
+    const tecla = (ev: KeyboardEvent) => { if (ev.key === 'Escape' && !digitando) sairDaCheia(); };
     window.addEventListener('keydown', tecla);
     const antes = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { window.removeEventListener('keydown', tecla); document.body.style.overflow = antes; };
     // sairDaCheia muda a cada desenho, mas faz sempre o mesmo
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cheia]);
+  }, [cheia, digitando]);
 
   // as abas e os botões: na barra da página e, na tela cheia, no alto da folha
   const controles = vm.aba && (
     <>
       <Segmentado valor={vm.aba.nome} onMudar={vm.setAba} opcoes={vm.abas.map(a => ({ valor: a.nome, rotulo: a.nome }))} />
       <span className="tarefas-barra-espaco" />
+      <button type="button" className="btn btn-outline" onClick={vm.abrirDigitar}><Icone nome="lapis" width={14} height={14} />Aluguel e parcelamento</button>
       <BotaoIcone icone={cheia ? 'minimizar' : 'maximizar'} titulo={cheia ? 'Sair da tela cheia (Esc)' : 'Ver a planilha em tela cheia'} onClick={vm.alternarCheia} />
       <BotaoAcao onClick={vm.baixar}><Icone nome="download" width={14} height={14} />Baixar em Excel</BotaoAcao>
     </>
@@ -77,6 +80,7 @@ export function ModuloDefis() {
           <Papel key={vm.aba.nome} aba={vm.aba} />
         </div>
       )}
+      {vm.digitando && vm.codigo != null && <JanelaDoDigitado key={vm.codigo + '_' + vm.ano} codigo={vm.codigo} ano={vm.ano} empresa={vm.nomeDaEmpresa} doAlterdata={vm.doAlterdata} fechar={vm.fecharDigitar} />}
     </section>
   );
 }
