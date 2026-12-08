@@ -70,7 +70,8 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
     && !((dep === 'fiscal' || dep === 'contabil') && (mesesAbertos.length ? mesesAbertos : [undefined]).every(m => daPessoa.minha(empresa, dep, m)));
   const navegaLivre = dev || diretorDeFora;
   // a da empresa (16/10/2026): no Contábil, a 62 (com o LCDPR) tem só a etapa LCDPR
-  const rotina = t.rotinaDaEmpresa(dep, empresa?.codigo) || t.ROTINA_CONTABIL;
+  // e só as etapas do regime dela no período (08/12/2026): a Presumido e a Real não têm o Simples Nacional a recolher
+  const rotina = t.rotinaPeloRegime(t.rotinaDaEmpresa(dep, empresa?.codigo) || t.ROTINA_CONTABIL, empresa?.codigo, mesesAbertos);
   // as seções da rotina, na ordem (Preparação, Ativo, Passivo, Resultado, Fechamento)
   const secoes = [...new Set(rotina.etapas.map(e => e.secao || ''))];
   // só mexe nas etapas que a rotina tem (a do LCDPR não tem Cartões, Creditor nem os adiantamentos)

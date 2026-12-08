@@ -20,6 +20,17 @@ function temPeloRegime(e: Etapa, codigo: number | null, departamento: Departamen
   return !e.regimes || !regime || e.regimes.includes(regime);
 }
 
+/**
+ * A rotina do Contábil só com as etapas do regime da empresa no período (Vitor, 08/12/2026: "todas que são presumidas e real
+ * tire essa etapa", o Simples Nacional a recolher): a etapa some da tela. Fica quando algum mês do período tem o regime
+ * dela, quando o regime não é conhecido ou quando o Cadastro › Obrigações liga a etapa na empresa.
+ */
+export function rotinaPeloRegime(rotina: Rotina, codigo: number | null | undefined, competencias: readonly string[]): Rotina {
+  if (rotina.departamento !== 'contabil' || codigo == null || !competencias.length) return rotina;
+  const etapas = rotina.etapas.filter(e => !e.regimes || competencias.some(c => temPeloRegime(e, codigo, rotina.departamento, c)));
+  return etapas.length === rotina.etapas.length ? rotina : { ...rotina, etapas };
+}
+
 export function resumoPorEtapa(execucoes: readonly Execucao[], rotina: Rotina, totalEmpresas: number, codigos?: readonly (number | null)[], competencia?: string): ResumoDaEtapa[] {
   const tem = (e: Etapa, codigo: number | null) => temPeloRegime(e, codigo, rotina.departamento, competencia);
   return rotina.etapas.map(e => {
