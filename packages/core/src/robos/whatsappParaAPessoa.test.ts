@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { esperaDepoisDe, falandoComAPessoa, FICA_COM_A_PESSOA_MS, quemResponde, setorQueResponde } from './whatsappParaAPessoa';
+import { esperaDepoisDe, falandoComAPessoa, FICA_COM_A_PESSOA_MS, pessoasDaConversa, quemResponde, setorQueResponde, tipoDoArquivoDaConversa } from './whatsappParaAPessoa';
 
 const EQUIPE = [
   { uid: 'd', nome: 'Diretora', nivel: 'diretor', roles: ['admin'] },
@@ -29,6 +29,12 @@ describe('WhatsApp: quem responde o cliente pelo nads (08/12/2026)', () => {
     expect(falandoComAPessoa(g, 'Menu', 2000)).toBe('');
     expect(falandoComAPessoa(g, 'oi', 1000 + FICA_COM_A_PESSOA_MS)).toBe('');
     expect(falandoComAPessoa(null, 'oi', 2000)).toBe('');
+  });
+  it('guarda quem já esteve na conversa, sem repetir', () => {
+    expect([pessoasDaConversa(['a'], ['a', 'b']), pessoasDaConversa(undefined)]).toEqual([['a', 'b'], []]);
+  });
+  it('os arquivos que a conversa manda, pela extensão', () => {
+    expect(['Guia.PDF', 'foto.jpg', 'x.exe', 'semextensao'].map(tipoDoArquivoDaConversa)).toEqual(['application/pdf', 'image/jpeg', '', '']);
   });
   it('a resposta da equipe tira a espera; a do robô e a do cliente não', () => {
     expect([esperaDepoisDe('equipe', ['c']), esperaDepoisDe('robo', ['c']), esperaDepoisDe('cliente', ['c']), esperaDepoisDe('cliente', undefined)]).toEqual([[], ['c'], ['c'], []]);

@@ -9,7 +9,7 @@
 //   - o AUTOATENDIMENTO: um menu simples, sem IA ("1 – Guias do mês, 2 – Boleto..."), que reconhece a empresa pelo número
 //     do cadastro e só manda o que o escritório já enviou (as guias do Fiscal, o boleto e os documentos do DP).
 import { mesmoNumero } from './whatsapp';
-import { esperaDepoisDe } from './whatsappParaAPessoa';
+import { esperaDepoisDe, pessoasDaConversa, tipoDoArquivoDaConversa } from './whatsappParaAPessoa';
 import { aberturaCom, talvezEmoji, umaDas } from './whatsappVariar';
 import { nova, type Pessoa, type TarefaDelegada } from '../tarefas/regras/delegadas';
 
@@ -1492,13 +1492,15 @@ export function conversaComMensagem(
   return {
     tipo: 'whatsapp-conversa', status: 'conversa', numero: texto(a.numero) || numero,
     empresa: empresa ? empresa.nome : texto(a.empresa), codigo: empresa ? empresa.codigo : texto(a.codigo), clienteId: empresa ? empresa.clienteId : texto(a.clienteId),
-    ultimaEm: m.em, ultimaDe: m.de, ultimaTexto: nova.texto.slice(0, 200), mensagens, esperaDe: esperaDepoisDe(m.de, a.esperaDe),
+    ultimaEm: m.em, ultimaDe: m.de, ultimaTexto: nova.texto.slice(0, 200), mensagens, esperaDe: esperaDepoisDe(m.de, a.esperaDe), pessoas: pessoasDaConversa(a.pessoas),
   };
 }
 
 export interface ConversaNaTela {
   id: string; numero: string; numeroFormatado: string; empresa: string; codigo: string; clienteId: string;
   ultimaEm: string; ultimaDe: QuemFala; ultimaTexto: string; mensagens: MensagemDaConversa[];
+  /** os uids de quem deve responder agora, e de quem já esteve na conversa (08/12/2026, o balão do nads) */
+  esperaDe: string[]; pessoas: string[];
 }
 
 /** O documento da conversa → o que a tela mostra. */
@@ -1510,12 +1512,17 @@ export function lerConversa(id: string, bruto: unknown): ConversaNaTela {
   return {
     id, numero: texto(d.numero), numeroFormatado: numeroFormatado(d.numero), empresa: texto(d.empresa) || 'Sem empresa no cadastro',
     codigo: texto(d.codigo), clienteId: texto(d.clienteId), ultimaEm: texto(d.ultimaEm), ultimaDe: quem(d.ultimaDe), ultimaTexto: texto(d.ultimaTexto), mensagens,
+    esperaDe: pessoasDaConversa(d.esperaDe), pessoas: pessoasDaConversa(d.pessoas),
   };
 }
 
-/** A resposta da equipe pela tela: o pedido para a fila do robô (o robô põe o nome NADS na frente). Erro = o motivo. */
-export function pedidoDaEquipe(c: ConversaNaTela, mensagem: string, por: { nome: string; email: string; uid: string }): Record<string, unknown> {
-  const t = mensagem.trim();
+/**
+ * A resposta da equipe pela tela: o pedido para a fila do robô (o robô põe o nome NADS na frente). Erro = o motivo. Com o
+ * arquivo (08/12/2026), a mensagem é a legenda; sem ela, vai o nome do arquivo.
+ */
+export function pedidoDaEquipe(c: ConversaNaTela, mensagem: string, por: { nome: string; email: string; uid: string }, arquivo = ''): Record<string, unknown> {
+  if (arquivo && !tipoDoArquivoDaConversa(arquivo)) throw new Error('Esse tipo de arquivo não vai. Mande PDF, foto, Word ou Excel.');
+  const t = mensagem.trim() || arquivo;
   if (!t) throw new Error('Escreva a mensagem.');
   if (t.length > 3000) throw new Error('A mensagem passa de 3000 letras.');
   if (!numeroDoWhatsapp(c.numero)) throw new Error('A conversa não tem um número válido.');

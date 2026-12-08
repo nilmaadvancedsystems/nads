@@ -4,12 +4,12 @@
 // nome, "digita" antes de cada fala, as respostas da pessoa ficam à direita, as cápsulas são respostas rápidas (nas
 // perguntas de várias respostas, marca e toca em Continuar) e o envio do arquivo fica no pé. As peças são as do app: o
 // botão, a cápsula (badge), o fechar e o ícone.
-import { Icone } from '@nads/ui';
+import { Icone, LogoWhatsApp, Segmentado } from '@nads/ui';
 import { useEffect, useId, useRef, useState } from 'react';
 import { suporte } from '@nads/core';
 import { useBalaoDoSuporte } from './useBalaoDoSuporte';
 import { JanelaDaConversa } from './JanelaDaConversa';
-import { AvisoDoCliente, JanelaDoCliente, ListaDeClientes } from './ClientesNoWhatsapp';
+import { AbaDoWhatsapp, AvisoDoCliente } from './ClientesNoWhatsapp';
 import { useClientesNoWhatsapp } from './useClientesNoWhatsapp';
 
 /** O tempo do "digitando" antes de cada fala do suporte. */
@@ -73,9 +73,11 @@ function Digitando() {
 
 export function BalaoDoSuporte() {
   const vm = useBalaoDoSuporte();
-  // os clientes do WhatsApp que esperam esta pessoa (08/12/2026)
-  const zap = useClientesNoWhatsapp();
-  const noBotao = vm.emAberto + zap.itens.length;
+  // as duas abas (08/12/2026, "coloca uma opcao de suporte ou de whatsapp"): com cliente esperando, abre no WhatsApp
+  const [aba, setAba] = useState<'suporte' | 'whatsapp'>('suporte');
+  const zap = useClientesNoWhatsapp(vm.aberto && aba === 'whatsapp');
+  const noBotao = vm.emAberto + zap.quantos;
+  const abrirCliente = (id: string) => { zap.abrir(id); setAba('whatsapp'); vm.abrir(); };
   const idArquivo = useId();
   const corpo = useRef<HTMLDivElement>(null);
   // a cada resposta (e ao abrir), o suporte "digita" um instante antes de falar
@@ -88,9 +90,10 @@ export function BalaoDoSuporte() {
     return () => clearTimeout(t);
   }, [tamanho, vm.aberto]);
   // a última fala sempre à vista, como num chat
-  useEffect(() => { const c = corpo.current; if (c) c.scrollTop = c.scrollHeight; }, [tamanho, vm.aberto, digitando]);
+  useEffect(() => { const c = corpo.current; if (c) c.scrollTop = c.scrollHeight; }, [tamanho, vm.aberto, digitando, aba]);
   // o Ctrl+V do print em qualquer ponto da página; o que vem com texto (o Excel manda texto e imagem) cola como texto
-  const { podeColar, colarImagens } = vm;
+  const { colarImagens } = vm;
+  const podeColar = vm.podeColar && aba === 'suporte';
   useEffect(() => {
     if (!podeColar) return;
     const colou = (ev: ClipboardEvent) => {
@@ -109,24 +112,26 @@ export function BalaoDoSuporte() {
   // acima dele. Com ticket em aberto ele só oculta, com a setinha (09/11/2026: "até o feedback for resolvido")
   const fecha = vm.emAberto > 0 ? 'Ocultar o suporte' : 'Fechar o suporte';
   // a janela grande da conversa, por cima de tudo, com o balão aberto ou fechado
-  const janelaDaConversa = vm.conversaAberta ? <JanelaDaConversa key={vm.conversaAberta.id} c={vm.conversaAberta} fechar={vm.fecharConversa} />
-    : zap.aberta && <JanelaDoCliente key={zap.aberta} id={zap.aberta} fechar={zap.fechar} />;
+  const janelaDaConversa = vm.conversaAberta && <JanelaDaConversa key={vm.conversaAberta.id} c={vm.conversaAberta} fechar={vm.fecharConversa} />;
   const botao = (
     <button type="button" className="btn btn-primary suporte-botao" aria-expanded={vm.aberto}
-      title={vm.aberto ? fecha : zap.itens.length ? 'Tem cliente esperando resposta no WhatsApp' : vm.paraResponder ? 'Suporte: tem pergunta para você responder' : vm.paraTestar ? 'Suporte: tem pedido para você testar' : 'Suporte: arquivo lido errado ou que travou'} aria-label={vm.aberto ? fecha : 'Abrir o suporte'}
-      onClick={vm.aberto ? vm.fechar : vm.abrir}>
+      title={vm.aberto ? fecha : zap.quantos ? 'Tem cliente esperando resposta no WhatsApp' : vm.paraResponder ? 'Suporte: tem pergunta para você responder' : vm.paraTestar ? 'Suporte: tem pedido para você testar' : 'Suporte: arquivo lido errado ou que travou'} aria-label={vm.aberto ? fecha : 'Abrir o suporte'}
+      onClick={vm.aberto ? vm.fechar : () => { if (zap.quantos) setAba('whatsapp'); vm.abrir(); }}>
       <Icone nome={vm.aberto ? (vm.emAberto > 0 ? 'chevronDown' : 'x') : 'mensagem'} />
-      {!vm.aberto && noBotao > 0 && <span className={'suporte-botao-qtd' + (vm.paraResponder || zap.itens.length ? ' responder' : vm.paraTestar ? ' testar' : '')} aria-hidden="true">{noBotao}</span>}
+      {!vm.aberto && noBotao > 0 && <span className={'suporte-botao-qtd' + (vm.paraResponder || zap.quantos ? ' responder' : vm.paraTestar ? ' testar' : '')} aria-hidden="true">{noBotao}</span>}
     </button>
   );
-  if (!vm.aberto) return <>{botao}<AvisoDoCliente vm={zap} />{janelaDaConversa}</>;
+  if (!vm.aberto) return <>{botao}<AvisoDoCliente vm={zap} abrir={abrirCliente} />{janelaDaConversa}</>;
   const p = vm.passo;
   return (
     <>
       {botao}
       {janelaDaConversa}
-      <section className="card suporte-balao" role="dialog" aria-label="Suporte">
-        <ListaDeClientes vm={zap} />
+      <section className={'card suporte-balao' + (aba === 'whatsapp' ? ' no-whatsapp' : '')} role="dialog" aria-label={aba === 'whatsapp' ? 'WhatsApp dos clientes' : 'Suporte'}>
+        <div className="suporte-abas">
+          <Segmentado valor={aba} onMudar={setAba} opcoes={[{ valor: 'suporte', rotulo: 'Suporte', icone: <Icone nome="mensagem" /> }, { valor: 'whatsapp', rotulo: 'WhatsApp' + (zap.quantos ? ' (' + zap.quantos + ')' : ''), icone: <LogoWhatsApp /> }]} />
+        </div>
+        {aba === 'whatsapp' ? <AbaDoWhatsapp vm={zap} /> : (<>
         {/* sem o "Suporte / digitando…" (Vitor, 09/11/2026): a barra de cima só existe na conversa, com as ações dela */}
         {vm.conversando && (
           <div className="suporte-topo">
@@ -215,6 +220,7 @@ export function BalaoDoSuporte() {
             </div>
           </div>
         )}
+        </>)}
       </section>
     </>
   );

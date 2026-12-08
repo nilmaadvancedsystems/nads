@@ -6,6 +6,9 @@ import { robos as r } from '@nads/core';
 
 export type ComandoDoWhatsapp = 'conectar' | 'desconectar';
 
+/** o arquivo que vai junto da resposta */
+export interface ArquivoDaConversa { nome: string; bytes: Uint8Array }
+
 export interface RepoWhatsapp {
   readonly exemplos: boolean;
   /** a situação (ao vivo enquanto `acompanhar`) */
@@ -25,12 +28,12 @@ export interface RepoWhatsapp {
   ouvirConversas(aoMudar: (lista: r.ConversaNaTela[]) => void, aoErrar: (mensagem: string) => void): () => void;
   /** as conversas que esperam a resposta de quem está no nads (08/12/2026, o balão do canto), ao vivo; devolve o parar */
   ouvirMinhas(aoMudar: (lista: r.ConversaNaTela[]) => void): () => void;
-  /** uma conversa, ao vivo enquanto a janela dela está aberta; devolve o parar */
-  ouvirConversa(id: string, aoMudar: (c: r.ConversaNaTela | null) => void, aoErrar: (mensagem: string) => void): () => void;
+  /** as conversas dos últimos 30 dias em que esta pessoa já esteve (todas = o admin vê todas), ao vivo com a aba aberta */
+  ouvirRecentes(todas: boolean, aoMudar: (lista: r.ConversaNaTela[]) => void, aoErrar: (mensagem: string) => void): () => void;
   /** tira a espera sem responder (a próxima mensagem do cliente traz de volta) */
   dispensar(id: string): Promise<void>;
   /** a resposta da equipe: vai pela fila do robô (sai pelo chip); espera o robô mandar */
-  responder(c: r.ConversaNaTela, texto: string, por: string): Promise<'feito' | 'na-fila'>;
+  responder(c: r.ConversaNaTela, texto: string, por: string, arquivo?: ArquivoDaConversa): Promise<'feito' | 'na-fila'>;
   /**
    * o simulador (30/11/2026): o texto vai ao autoatendimento do robô da nuvem como se fosse de um cliente da empresa; nada
    * sai pelo WhatsApp. Devolve o que o robô mandaria, ou 'na-fila' se ele não pegou em 90 s; erro = o motivo dele
@@ -105,12 +108,13 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       return () => { ouvintesDasConversas.delete(f); };
     },
     ouvirMinhas: aoMudar => ouvir(() => aoMudar(conversas.filter(c => esperando.includes(c.id)))),
-    ouvirConversa: (id, aoMudar) => ouvir(() => aoMudar(conversas.find(c => c.id === id) || null)),
+    ouvirRecentes: (_todas, aoMudar) => ouvir(() => aoMudar(conversas)),
     async dispensar(id) { tirarEspera(id); for (const g of ouvintesDasConversas) g(); },
-    async responder(c, texto, por) {
-      r.pedidoDaEquipe(c, texto, { nome: por, email: '', uid: 'exemplo' });
+    async responder(c, texto, por, arquivo) {
+      const p = r.pedidoDaEquipe(c, texto, { nome: por, email: '', uid: 'exemplo' }, arquivo?.nome);
+      const dito = arquivo ? '📎 ' + arquivo.nome + (texto.trim() ? '\n' + texto.trim() : '') : String(p.texto);
       await esperar(700);
-      conversas = conversas.map(x => (x.id === c.id ? r.lerConversa(x.id, r.conversaComMensagem({ ...x }, x.numero, { de: 'equipe', texto: texto.trim(), em: new Date().toISOString(), por }, null)) : x));
+      conversas = conversas.map(x => (x.id === c.id ? r.lerConversa(x.id, r.conversaComMensagem({ ...x }, x.numero, { de: 'equipe', texto: dito, em: new Date().toISOString(), por }, null)) : x));
       tirarEspera(c.id);
       for (const g of ouvintesDasConversas) g();
       return 'feito';

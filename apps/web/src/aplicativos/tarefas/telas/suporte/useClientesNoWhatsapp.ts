@@ -1,69 +1,104 @@
-// ViewModel dos clientes do WhatsApp no balão do canto (08/12/2026: "o responsavel pela empresa vai responder ... direto pelo
-// robo" e "esse chatzinho"): as conversas que esperam a resposta desta pessoa, o aviso da mensagem nova e a conversa aberta
-// na janela grande. A resposta sai pelo chip do robô; quem responde é do core (robos/whatsappParaAPessoa.ts).
-import type { robos } from '@nads/core';
+// ViewModel da aba WhatsApp do balão do canto (08/12/2026: "o responsavel pela empresa vai responder ... direto pelo robo",
+// "esse chatzinho" e "deixa mais whatsapp"): as conversas que esperam esta pessoa (sempre ao vivo, para o aviso), as recentes
+// (só com a aba aberta) e a conversa aberta, com o texto e o arquivo. A resposta sai pelo chip do robô; quem responde é do
+// core (robos/whatsappParaAPessoa.ts).
+import { robos } from '@nads/core';
 import { useEffect, useState } from 'react';
 import { conversasDoWhatsapp } from '../../../robos/dados/repo';
 import { useOperador } from '../../casca/operador';
-import type { ConversaDoFeedbackVM } from '../feedback/useConversaDoFeedback';
 
+const MAX_BYTES = 5 * 1024 * 1024;
 const mensagemDe = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const hora = (iso: string) => (Number.isFinite(Date.parse(iso)) ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
+const valida = (iso: string) => Number.isFinite(Date.parse(iso));
+const hora = (iso: string) => (valida(iso) ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
+/** Hoje, Ontem ou a data, como no WhatsApp */
+function dia(iso: string): string {
+  if (!valida(iso)) return '';
+  const d = new Date(iso), ontem = new Date();
+  ontem.setDate(ontem.getDate() - 1);
+  return d.toDateString() === new Date().toDateString() ? 'Hoje' : d.toDateString() === ontem.toDateString() ? 'Ontem' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+}
 /** o que o cliente escreveu por último (depois dele o robô pode ter falado) */
 const ultimaDoCliente = (c: robos.ConversaNaTela) => [...c.mensagens].reverse().find(m => m.de === 'cliente');
+const inicial = (nome: string) => (/[\p{L}\p{N}]/u.exec(nome)?.[0] || '?').toUpperCase();
 
-export function useClientesNoWhatsapp() {
-  const repo = conversasDoWhatsapp();
-  const nome = useOperador().operador?.nome || '';
-  const [lista, setLista] = useState<robos.ConversaNaTela[]>([]);
-  const [avisados, setAvisados] = useState<readonly string[]>([]);
-  const [aberta, setAberta] = useState('');
-  const [erro, setErro] = useState('');
-  useEffect(() => (nome ? repo.ouvirMinhas(setLista) : undefined), [repo, nome]);
-  const itens = lista.map(c => {
-    const m = ultimaDoCliente(c);
-    return { id: c.id, empresa: c.empresa, texto: m?.texto || c.ultimaTexto, quando: hora(m?.em || c.ultimaEm), marca: c.id + '|' + (m?.em || '') };
-  });
-  const novo = itens.find(i => !avisados.includes(i.marca)) || null;
-  const avisar = (marcas: string[]) => setAvisados(a => [...a, ...marcas].slice(-200));
-  return {
-    itens, erro, aberta,
-    /** a mensagem nova, no aviso em cima do botão (null = nenhuma, ou já vista) */
-    aviso: aberta ? null : novo,
-    fecharAviso: () => avisar(itens.map(i => i.marca)),
-    abrir: (id: string) => { avisar(itens.filter(i => i.id === id).map(i => i.marca)); setErro(''); setAberta(id); },
-    fechar: () => { avisar(itens.filter(i => i.id === aberta).map(i => i.marca)); setAberta(''); },
-    dispensar: (id: string) => { setErro(''); repo.dispensar(id).catch(e => setErro('Não consegui tirar: ' + mensagemDe(e))); },
-  };
-}
+/** uma mensagem que ainda está saindo */
+interface Saindo { conversa: string; texto: string; arquivo: string }
 
-/** A conversa aberta, no formato da peça da conversa (ConversaDoFeedback): a equipe e o robô à direita. */
-export function useConversaDoCliente(id: string) {
+/** ligada = a aba WhatsApp está à vista (as recentes só são lidas com ela) */
+export function useClientesNoWhatsapp(ligada: boolean) {
   const repo = conversasDoWhatsapp();
-  const nome = useOperador().operador?.nome || '';
-  const [c, setC] = useState<robos.ConversaNaTela | null>(null);
-  const [carregando, setCarregando] = useState(true);
-  const [erroAoLer, setErroAoLer] = useState('');
+  const operador = useOperador().operador;
+  const nome = operador?.nome || '';
+  const admin = !!operador?.admin;
+  const [esperando, setEsperando] = useState<robos.ConversaNaTela[]>([]);
+  const [recentes, setRecentes] = useState<robos.ConversaNaTela[] | null>(null);
+  const [vistos, setVistos] = useState<readonly string[]>([]);
+  const [idAberta, setIdAberta] = useState('');
   const [texto, setTexto] = useState('');
-  const [enviando, setEnviando] = useState(false);
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const [saindo, setSaindo] = useState<Saindo | null>(null);
   const [erro, setErro] = useState('');
-  useEffect(() => repo.ouvirConversa(id, x => { setC(x); setCarregando(false); }, e => { setErroAoLer('Não consegui ler a conversa: ' + e); setCarregando(false); }), [repo, id]);
-  async function enviar() {
-    if (!c || enviando || !texto.trim()) return;
-    setEnviando(true);
+  useEffect(() => (nome ? repo.ouvirMinhas(setEsperando) : undefined), [repo, nome]);
+  useEffect(() => (ligada && nome ? repo.ouvirRecentes(admin, setRecentes, e => { setRecentes([]); setErro(e); }) : undefined), [repo, ligada, nome, admin]);
+
+  const meEsperam = new Set(esperando.map(c => c.id));
+  const todas = [...esperando, ...(recentes || []).filter(c => !meEsperam.has(c.id))];
+  const aberta = todas.find(c => c.id === idAberta) || null;
+  const marca = (c: robos.ConversaNaTela) => c.id + '|' + (ultimaDoCliente(c)?.em || '');
+  const novo = esperando.find(c => !vistos.includes(marca(c)));
+  const ver = (lista: robos.ConversaNaTela[]) => setVistos(v => [...v, ...lista.map(marca)].slice(-200));
+  const limpar = () => { setTexto(''); setArquivo(null); setErro(''); };
+
+  function anexar(f: File | undefined) {
+    if (!f) return;
+    if (!robos.tipoDoArquivoDaConversa(f.name)) { setErro('Esse tipo de arquivo não vai. Mande PDF, foto, Word ou Excel.'); return; }
+    if (f.size > MAX_BYTES) { setErro('O arquivo passa de 5 MB.'); return; }
     setErro('');
-    try {
-      const r = await repo.responder(c, texto, nome);
-      setTexto('');
-      if (r === 'na-fila') setErro('Está na fila: o robô ainda não mandou.');
-    } catch (e) { setErro('Não foi: ' + mensagemDe(e)); } finally { setEnviando(false); }
+    setArquivo(f);
   }
-  const vm: ConversaDoFeedbackVM = {
-    carregando, erroAoLer,
-    mensagens: (c?.mensagens || []).map((m, i) => ({ id: m.em + '-' + i, minha: m.de !== 'cliente', nome: m.de === 'cliente' ? 'Cliente' : m.de === 'equipe' ? m.por || 'Equipe' : 'Robô', texto: m.texto, quando: hora(m.em) })),
-    texto, setTexto: t => { setTexto(t); if (erro) setErro(''); },
-    enviando, erro, podeEscrever: !!c, fechada: false, limite: 3000,
+  async function enviar() {
+    if (!aberta || saindo || (!texto.trim() && !arquivo)) return;
+    const meu = { texto, arquivo };
+    setSaindo({ conversa: aberta.id, texto: texto.trim(), arquivo: arquivo?.name || '' });
+    limpar();
+    try {
+      const r = await repo.responder(aberta, meu.texto, nome, meu.arquivo ? { nome: meu.arquivo.name, bytes: new Uint8Array(await meu.arquivo.arrayBuffer()) } : undefined);
+      if (r === 'na-fila') setErro('Está na fila: o robô ainda não mandou.');
+    } catch (e) {
+      // volta para o campo, para tentar de novo (se a pessoa não começou outra)
+      setTexto(t => t || meu.texto);
+      setArquivo(a => a || meu.arquivo);
+      setErro('Não foi: ' + mensagemDe(e));
+    } finally { setSaindo(null); }
+  }
+
+  return {
+    quantos: esperando.length,
+    carregando: recentes === null && !esperando.length,
+    lista: todas.map(c => ({
+      id: c.id, empresa: c.empresa, inicial: inicial(c.empresa), espera: meEsperam.has(c.id),
+      texto: (meEsperam.has(c.id) && ultimaDoCliente(c)?.texto) || c.ultimaTexto, quando: dia(c.ultimaEm) === 'Hoje' ? hora(c.ultimaEm) : dia(c.ultimaEm),
+    })),
+    /** a mensagem nova, no aviso em cima do botão (null = nenhuma, ou já vista) */
+    aviso: novo ? { id: novo.id, empresa: novo.empresa, texto: ultimaDoCliente(novo)?.texto || novo.ultimaTexto } : null,
+    fecharAviso: () => ver(esperando),
+    abrir: (id: string) => { ver(esperando.filter(c => c.id === id)); if (id !== idAberta) limpar(); setIdAberta(id); },
+    voltar: () => { if (aberta) ver([aberta]); limpar(); setIdAberta(''); },
+    aberta: aberta && {
+      id: aberta.id, empresa: aberta.empresa, inicial: inicial(aberta.empresa), numero: aberta.numeroFormatado, espera: meEsperam.has(aberta.id),
+      mensagens: aberta.mensagens.map((m, i, l) => ({
+        id: m.em + '-' + i, minha: m.de !== 'cliente', quem: m.de === 'cliente' ? '' : m.de === 'equipe' ? m.por || 'Equipe' : 'Robô', texto: m.texto, hora: hora(m.em),
+        dia: !i || dia(l[i - 1].em) !== dia(m.em) ? dia(m.em) : '',
+      })),
+      saindo: saindo?.conversa === aberta.id ? (saindo.arquivo ? '📎 ' + saindo.arquivo + (saindo.texto ? '\n' : '') : '') + saindo.texto : '',
+    },
+    /** tira a espera sem responder */
+    dispensar: () => { if (aberta) repo.dispensar(aberta.id).catch(e => setErro('Não consegui tirar: ' + mensagemDe(e))); },
+    texto, setTexto, arquivo: arquivo?.name || '', anexar, tirarArquivo: () => setArquivo(null),
+    aceita: robos.ARQUIVOS_DA_CONVERSA,
+    erro, podeEnviar: !saindo && (!!texto.trim() || !!arquivo),
     enviar: () => { void enviar(); },
   };
-  return { vm, empresa: c?.empresa || '', numero: c?.numeroFormatado || '' };
 }
+export type VmDosClientes = ReturnType<typeof useClientesNoWhatsapp>;

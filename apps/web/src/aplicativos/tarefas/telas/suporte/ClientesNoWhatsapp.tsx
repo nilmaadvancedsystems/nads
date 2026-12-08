@@ -1,63 +1,85 @@
-// Os clientes do WhatsApp no balão do canto (08/12/2026, "esse chatzinho"): a lista de quem espera resposta, em cima do chat;
-// o aviso da mensagem nova, em cima do botão; e a janela grande com a conversa, para responder pelo chip do robô.
-import { BotaoFechar, Icone, LogoWhatsApp, useJanela } from '@nads/ui';
-import { useRef } from 'react';
-import { ConversaDoFeedback } from '../feedback/ConversaDoFeedback';
-import { useConversaDoCliente, type useClientesNoWhatsapp } from './useClientesNoWhatsapp';
+// A aba WhatsApp do balão do canto (08/12/2026, "esse chatzinho" e "deixa mais whatsapp das ideias"): a lista das conversas e
+// a conversa, com a cara do WhatsApp (o papel de parede, as bolhas verdes, o clipe e o botão redondo). Enter envia e
+// Shift+Enter pula a linha; o arquivo também entra colado. E o aviso da mensagem nova, em cima do botão.
+import { BotaoFechar, Esqueleto, Icone, LogoWhatsApp } from '@nads/ui';
+import { useEffect, useId, useRef } from 'react';
+import type { VmDosClientes } from './useClientesNoWhatsapp';
 
-type Vm = ReturnType<typeof useClientesNoWhatsapp>;
-
-export function ListaDeClientes({ vm }: { vm: Vm }) {
-  if (!vm.itens.length && !vm.erro) return null;
-  return (
-    <div className="suporte-clientes">
-      <span className="suporte-clientes-titulo"><LogoWhatsApp />Clientes esperando resposta</span>
-      {vm.itens.map(i => (
-        <div key={i.id} className="suporte-conversa esperando">
-          <span className="suporte-conversa-quem">{i.empresa} · {i.quando}</span>
-          <span className="suporte-conversa-texto suporte-clientes-texto">{i.texto}</span>
-          <div className="suporte-capsulas">
-            <button type="button" className="badge badge-ok" onClick={() => vm.abrir(i.id)}><Icone nome="mensagem" />Responder</button>
-            <button type="button" className="badge badge-neutral" title="Tira daqui sem responder" onClick={() => vm.dispensar(i.id)}>Não precisa</button>
-          </div>
-        </div>
-      ))}
-      {vm.erro && <p className="hint ext-neg" role="alert">{vm.erro}</p>}
-    </div>
-  );
-}
-
-export function AvisoDoCliente({ vm }: { vm: Vm }) {
+export function AvisoDoCliente({ vm, abrir }: { vm: VmDosClientes; abrir: (id: string) => void }) {
   const a = vm.aviso;
   if (!a) return null;
   return (
     <div className="card suporte-aviso" role="status">
-      <button type="button" className="suporte-aviso-abrir" onClick={() => vm.abrir(a.id)}>
-        <span className="suporte-conversa-quem"><LogoWhatsApp />{a.empresa}</span>
-        <span className="suporte-clientes-texto">{a.texto}</span>
+      <button type="button" className="suporte-aviso-abrir" onClick={() => abrir(a.id)}>
+        <span className="suporte-aviso-quem"><LogoWhatsApp />{a.empresa}</span>
+        <span className="suporte-aviso-texto">{a.texto}</span>
       </button>
       <BotaoFechar onClick={vm.fecharAviso} />
     </div>
   );
 }
 
-export function JanelaDoCliente({ id, fechar }: { id: string; fechar: () => void }) {
-  const c = useConversaDoCliente(id);
-  const janela = useRef<HTMLDivElement>(null);
-  useJanela(janela, fechar);
+function Lista({ vm }: { vm: VmDosClientes }) {
+  if (vm.carregando) return <Esqueleto linhas={4} />;
   return (
-    <div className="modal-overlay pessoal-fundo" onMouseDown={e => { if (e.target === e.currentTarget) fechar(); }}>
-      <div ref={janela} className="pessoal-janela conversa-janela" role="dialog" aria-modal="true" aria-label="Conversa com o cliente">
-        <header className="pessoal-topo">
-          <h2>{c.empresa || 'Cliente'}</h2>
-          <span className="fraco">{c.numero}</span>
-          <span className="tarefas-barra-espaco" />
-          <BotaoFechar onClick={fechar} />
-        </header>
-        <div className="conversa-janela-corpo">
-          <ConversaDoFeedback vm={c.vm} grande focar rotulo="Responder" campo="Escreva para o cliente (vai pelo WhatsApp do robô)" vazia="Ainda sem mensagens." fechada="Não achei essa conversa." />
-        </div>
-      </div>
+    <div className="zap-lista">
+      {vm.erro && <p className="zap-erro" role="alert">{vm.erro}</p>}
+      {!vm.lista.length && <p className="zap-vazio">Nenhuma conversa ainda. Quando um cliente seu responder, ela aparece aqui.</p>}
+      {vm.lista.map(c => (
+        <button key={c.id} type="button" className={'zap-item' + (c.espera ? ' espera' : '')} onClick={() => vm.abrir(c.id)}>
+          <span className="zap-foto" aria-hidden="true">{c.inicial}</span>
+          <span className="zap-item-nome">{c.empresa}</span>
+          <span className="zap-item-hora">{c.quando}</span>
+          <span className="zap-item-texto">{c.texto}</span>
+          {c.espera && <span className="zap-item-novo" title="Esperando a sua resposta" aria-label="Esperando a sua resposta" />}
+        </button>
+      ))}
     </div>
   );
+}
+
+function Conversa({ vm, c }: { vm: VmDosClientes; c: NonNullable<VmDosClientes['aberta']> }) {
+  const idArquivo = useId();
+  const papel = useRef<HTMLDivElement>(null);
+  const campo = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { const p = papel.current; if (p) p.scrollTop = p.scrollHeight; }, [c.mensagens.length, c.saindo]);
+  useEffect(() => { campo.current?.focus(); }, [c.id]);
+  return (
+    <>
+      <header className="zap-topo">
+        <button type="button" className="zap-voltar" title="Voltar às conversas" aria-label="Voltar às conversas" onClick={vm.voltar}><Icone nome="chevronLeft" /></button>
+        <span className="zap-foto" aria-hidden="true">{c.inicial}</span>
+        <span className="zap-topo-nome"><b>{c.empresa}</b><span>{c.numero}</span></span>
+        {c.espera && <button type="button" className="zap-dispensar" title="Tira da espera sem responder" onClick={vm.dispensar}>Não precisa</button>}
+      </header>
+      <div className="zap-papel" ref={papel} aria-live="polite">
+        {c.mensagens.map(m => (
+          <div key={m.id} className="zap-linha">
+            {m.dia && <span className="zap-dia">{m.dia}</span>}
+            <div className={'zap-bolha' + (m.minha ? ' minha' : '')}>
+              {m.quem && <b className="zap-quem">{m.quem}</b>}
+              {m.texto}<span className="zap-hora">{m.hora}{m.minha && <Icone nome="check" />}</span>
+            </div>
+          </div>
+        ))}
+        {c.saindo && <div className="zap-linha"><div className="zap-bolha minha saindo">{c.saindo}<span className="zap-hora">enviando<Icone nome="clock" /></span></div></div>}
+      </div>
+      {vm.erro && <p className="zap-erro" role="alert">{vm.erro}</p>}
+      {vm.arquivo && (
+        <div className="zap-anexo"><Icone nome="clipe" /><span>{vm.arquivo}</span><BotaoFechar onClick={vm.tirarArquivo} /></div>
+      )}
+      <form className="zap-envio" onSubmit={e => { e.preventDefault(); vm.enviar(); }}>
+        <label htmlFor={idArquivo} className="zap-clipe" title="Mandar arquivo (PDF, foto, Word ou Excel)"><Icone nome="clipe" /><span className="sr-only">Mandar arquivo</span></label>
+        <input id={idArquivo} type="file" accept={vm.aceita} className="sr-only" onChange={e => { vm.anexar(e.target.files?.[0]); e.target.value = ''; }} />
+        <textarea ref={campo} rows={1} placeholder="Mensagem" aria-label="Mensagem para o cliente" maxLength={3000} value={vm.texto} onChange={e => vm.setTexto(e.target.value)}
+          onPaste={e => { const f = e.clipboardData.files[0]; if (f && !e.clipboardData.getData('text/plain').trim()) { e.preventDefault(); vm.anexar(f); } }}
+          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); vm.enviar(); } }} />
+        <button type="submit" className="zap-enviar" disabled={!vm.podeEnviar} title="Enviar" aria-label="Enviar"><Icone nome="aviao" /></button>
+      </form>
+    </>
+  );
+}
+
+export function AbaDoWhatsapp({ vm }: { vm: VmDosClientes }) {
+  return <div className="zap">{vm.aberta ? <Conversa vm={vm} c={vm.aberta} /> : <Lista vm={vm} />}</div>;
 }

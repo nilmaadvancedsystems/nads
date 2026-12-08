@@ -93,10 +93,11 @@ function esperaAntesDeMandar(ultimo, agora, sorteio) {
 }
 
 /** O anexo que pode ir pelo WhatsApp (17/11/2026): por enquanto só o PDF da solicitação. '' = pode. */
-function motivoDoAnexo(anexo) {
+function motivoDoAnexo(anexo, daConversa) {
   if (!anexo) return '';
-  if (anexo.mime !== 'application/pdf') return 'pelo WhatsApp só vai anexo em PDF';
-  if (!anexo.buffer || !anexo.buffer.length) return 'o PDF chegou vazio';
+  // na conversa da equipe (08/12/2026) vai também foto, Word e Excel (os tipos que o vigia aceita)
+  if (anexo.mime !== 'application/pdf' && !daConversa) return 'pelo WhatsApp só vai anexo em PDF';
+  if (!anexo.buffer || !anexo.buffer.length) return 'o arquivo chegou vazio';
   return '';
 }
 

@@ -104,17 +104,28 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
       return onSnapshot(query(collection(db, 'solicitacoesEmail'), where('esperaDe', 'array-contains', conta.uid), limit(MAX_CONVERSAS)),
         snap => aoMudar(snap.docs.map(d => r.lerConversa(d.id, d.data())).sort((a, b) => b.ultimaEm.localeCompare(a.ultimaEm))), () => aoMudar([]));
     },
-    ouvirConversa(id, aoMudar, aoErrar) {
-      return onSnapshot(doc(db, 'solicitacoesEmail', id), d => aoMudar(d.exists() ? r.lerConversa(d.id, d.data()) : null), e => aoErrar(e.message));
+    ouvirRecentes(todas, aoMudar, aoErrar) {
+      const uid = contaDoEntregas()?.uid || '';
+      return this.ouvirConversas(lista => aoMudar(todas ? lista : lista.filter(c => c.pessoas.includes(uid))), aoErrar);
     },
     async dispensar(id) {
       await updateDoc(doc(db, 'solicitacoesEmail', id), { esperaDe: [] });
     },
-    async responder(c, texto, por) {
+    async responder(c, texto, por, arquivo) {
       const conta = contaDoEntregas();
       if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');
-      const p = r.pedidoDaEquipe(c, texto, { nome: por || 'Equipe', email: conta.email || '', uid: conta.uid });
-      const ref = await addDoc(collection(db, 'solicitacoesEmail'), { ...p, criadoEm: serverTimestamp() });
+      const p = r.pedidoDaEquipe(c, texto, { nome: por || 'Equipe', email: conta.email || '', uid: conta.uid }, arquivo?.nome);
+      // o arquivo em pedaços, como o PDF do Pedir extratos: o pedido nasce "subindo" e só vira pendente com ele inteiro
+      const pedacos = arquivo ? r.pedacosDoAnexo(arquivo.bytes) : [];
+      if (arquivo && !pedacos.length) throw new Error('O arquivo está vazio.');
+      const ref = await addDoc(collection(db, 'solicitacoesEmail'), {
+        ...p, criadoEm: serverTimestamp(),
+        ...(arquivo ? { status: 'subindo', anexo: { nome: arquivo.nome.slice(-120), mime: r.tipoDoArquivoDaConversa(arquivo.nome), partes: pedacos.length } } : {}),
+      });
+      if (arquivo) {
+        for (let i = 0; i < pedacos.length; i++) await setDoc(doc(ref, 'partes', String(i)), { dados: pedacos[i] });
+        await updateDoc(ref, { status: 'pendente' });
+      }
       return esperarORobo(ref);
     },
     async cobrar(d, por) {

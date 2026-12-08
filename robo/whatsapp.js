@@ -419,7 +419,10 @@ async function enviar(numero, conteudo, responder, quem) {
   // na conversa do número (chave conversas): o que o robô (ou a equipe, pela tela) mandou
   if (chaves.conversas) {
     const t = comNome.text || comNome.caption || (comNome.fileName ? '(arquivo ' + comNome.fileName + ')' : '');
-    if (t) registrarNaConversa(numero, { de: quem && quem.de === 'equipe' ? 'equipe' : 'robo', texto: semONome(String(t)), em: agoraIso(), ...(quem && quem.por ? { por: quem.por } : {}) });
+    // o arquivo da equipe aparece pelo nome, com a legenda embaixo
+    const dito = semONome(String(t));
+    const naTela = quem && quem.arquivo ? '📎 ' + quem.arquivo + (dito && dito !== quem.arquivo ? '\n' + dito : '') : dito;
+    if (t) registrarNaConversa(numero, { de: quem && quem.de === 'equipe' ? 'equipe' : 'robo', texto: naTela, em: agoraIso(), ...(quem && quem.por ? { por: quem.por } : {}) });
   }
   return (msg && msg.key && msg.key.id) || '';
 }
@@ -476,7 +479,7 @@ async function atenderPedido(p, ref, anexo) {
   // o PDF do Drive (30/11/2026, os documentos do DP): baixado agora, com o nome do pedido
   const arquivo = p.boleto ? await anexoDoBoleto(p) : p.anexo && anexo ? await anexo.ler()
     : p.arquivoDrive && p.arquivoDrive.id ? Object.assign(await doDrive(String(p.arquivoDrive.id)), { nome: String(p.arquivoDrive.nome || 'documento.pdf') }) : null;
-  const motivoDoArquivo = R.motivoDoAnexo(arquivo);
+  const motivoDoArquivo = R.motivoDoAnexo(arquivo, p.origem === 'conversa');
   if (motivoDoArquivo) throw new Error(motivoDoArquivo);
   const numero = R.numeroDoWhatsApp(p.para);
   const texto = String(p.texto).trim();
@@ -485,9 +488,9 @@ async function atenderPedido(p, ref, anexo) {
   const daEquipe = p.origem === 'conversa' || p.origem === 'tarefa';
   let idDaMensagem;
   try {
-    idDaMensagem = await emOrdem(() => enviar(numero, arquivo
+    idDaMensagem = await emOrdem(() => enviar(numero, arquivo && /^image\//.test(arquivo.mime) ? { image: arquivo.buffer, mimetype: arquivo.mime, caption: texto } : arquivo
       ? { document: arquivo.buffer, mimetype: arquivo.mime, fileName: arquivo.nome, caption: texto }
-      : { text: texto }, daEquipe, daEquipe ? { de: 'equipe', por: String(p.criadoPor || '') } : null));
+      : { text: texto }, daEquipe, daEquipe ? { de: 'equipe', por: String(p.criadoPor || ''), arquivo: arquivo ? arquivo.nome : '' } : null));
   } catch (err) {
     // no limite do chip, o pedido que pode esperar volta para a fila (30/11/2026, os documentos do DP): o vigia tenta de
     // novo depois de ESPERA_NO_FREIO_MS, em vez de dar erro
@@ -616,7 +619,7 @@ function esperarResposta(r, motivo, opcoes = {}) {
       uids = W.quemResponde(await equipeDoNads(), setor, cad ? ((cad.data() || {}).responsaveis || {})[setor] : '');
     }
     if (!uids.length) { st.log('whatsapp: ninguém para responder', c.empresa); return; }
-    await ref.update({ esperaDe: uids });
+    await ref.update({ esperaDe: uids, pessoas: W.pessoasDaConversa(c.pessoas, uids) });
     if (!opcoes.semAviso) for (const uid of uids) avisarNoCelular(uid, { nome: c.empresa }, { motivo: motivo || c.ultimaTexto || 'mandou mensagem' }, false);
   });
   filaDaConversa = vai.catch(err => { if (st) st.log('whatsapp: não marquei quem responde:', err.message); });

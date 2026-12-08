@@ -34,6 +34,19 @@ function falandoComAPessoa(guardada, recebido, agora) {
 	return p && p.uid && agora - p.em < 144e5 && chave(recebido) !== "menu" ? p.uid : "";
 }
 const esperaDepoisDe = (de, atual) => de === "equipe" || !Array.isArray(atual) ? [] : atual.map(String);
+const pessoasDaConversa = (atual, agora = []) => [.../* @__PURE__ */ new Set([...Array.isArray(atual) ? atual.map(String) : [], ...agora])];
+const TIPO_DO_ARQUIVO = {
+	pdf: "application/pdf",
+	jpg: "image/jpeg",
+	jpeg: "image/jpeg",
+	png: "image/png",
+	doc: "application/msword",
+	xls: "application/vnd.ms-excel",
+	docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+	xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+};
+const ARQUIVOS_DA_CONVERSA = Object.keys(TIPO_DO_ARQUIVO).map((x) => "." + x).join(",");
+const tipoDoArquivoDaConversa = (nome) => TIPO_DO_ARQUIVO[/\.([a-z]+)$/i.exec(nome)?.[1].toLowerCase() || ""] || "";
 
 //#endregion
 //#region packages/core/src/robos/whatsappVariar.ts
@@ -1812,7 +1825,8 @@ function conversaComMensagem(atual, numero, m, empresa) {
 		ultimaDe: m.de,
 		ultimaTexto: nova.texto.slice(0, 200),
 		mensagens,
-		esperaDe: esperaDepoisDe(m.de, a.esperaDe)
+		esperaDe: esperaDepoisDe(m.de, a.esperaDe),
+		pessoas: pessoasDaConversa(a.pessoas)
 	};
 }
 function lerConversa(id, bruto) {
@@ -1834,11 +1848,14 @@ function lerConversa(id, bruto) {
 		ultimaEm: texto(d.ultimaEm),
 		ultimaDe: quem(d.ultimaDe),
 		ultimaTexto: texto(d.ultimaTexto),
-		mensagens
+		mensagens,
+		esperaDe: pessoasDaConversa(d.esperaDe),
+		pessoas: pessoasDaConversa(d.pessoas)
 	};
 }
-function pedidoDaEquipe(c, mensagem, por) {
-	const t = mensagem.trim();
+function pedidoDaEquipe(c, mensagem, por, arquivo = "") {
+	if (arquivo && !tipoDoArquivoDaConversa(arquivo)) throw new Error("Esse tipo de arquivo não vai. Mande PDF, foto, Word ou Excel.");
+	const t = mensagem.trim() || arquivo;
 	if (!t) throw new Error("Escreva a mensagem.");
 	if (t.length > 3e3) throw new Error("A mensagem passa de 3000 letras.");
 	if (!numeroDoWhatsapp(c.numero)) throw new Error("A conversa não tem um número válido.");
@@ -7045,6 +7062,7 @@ function chaveDoNome(nome) {
 }
 
 //#endregion
+exports.ARQUIVOS_DA_CONVERSA = ARQUIVOS_DA_CONVERSA;
 exports.ASSINATURAS_LEMBRADAS = ASSINATURAS_LEMBRADAS;
 exports.AUDIO_DO_SIMULADOR_MAX_S = AUDIO_DO_SIMULADOR_MAX_S;
 exports.AUDIO_MAX_SEGUNDOS = AUDIO_MAX_SEGUNDOS;
@@ -7196,6 +7214,7 @@ exports.pedidoParaCliente = pedidoParaCliente;
 exports.pedidoRespondido = pedidoRespondido;
 exports.perguntaAoClaude = perguntaAoClaude;
 exports.perguntaDaAvaliacao = perguntaDaAvaliacao;
+exports.pessoasDaConversa = pessoasDaConversa;
 exports.pessoasDaTarefa = pessoasDaTarefa;
 exports.quandoAEquipeVolta = quandoAEquipeVolta;
 exports.quemResponde = quemResponde;
@@ -7223,6 +7242,7 @@ exports.textoDoMenu = textoDoMenu;
 exports.textoDoResumo = textoDoResumo;
 exports.textoDosDocumentos = textoDosDocumentos;
 exports.textoNaoEntendiEquipe = textoNaoEntendiEquipe;
+exports.tipoDoArquivoDaConversa = tipoDoArquivoDaConversa;
 exports.transcricaoLimpa = transcricaoLimpa;
 exports.umaDas = umaDas;
 exports.vaiAoClaude = vaiAoClaude;

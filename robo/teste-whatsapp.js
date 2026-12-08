@@ -508,6 +508,12 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('a resposta da equipe sai pelo chip, com o nome NADS', [sock.mandadas[sock.mandadas.length - 1].text, sock.mandadas[sock.mandadas.length - 1].comNome], ['Bom dia! Já vou verificar.', true]);
     // quem responde (08/12/2026): o 4 marcou o responsável do Contábil, e a resposta da equipe tirou a espera
     igual('o pedido espera o responsável da empresa; respondido, não espera mais', [c.esperaDe, depois.esperaDe], [['u1'], []]);
+    // o arquivo da conversa (08/12/2026): a foto vai como imagem, e a conversa mostra o nome dela
+    const foto = W.pedidoDaEquipe(W.lerConversa(id, c), '', { nome: 'Vitor', email: 'v@x', uid: 'u1' }, 'recibo.jpg');
+    const comFoto = Object.assign({}, foto, { anexo: { nome: 'recibo.jpg', mime: 'image/jpeg', partes: 1 } });
+    await Z.atenderPedido(comFoto, await db.collection('solicitacoesEmail').add(comFoto), { ler: async () => ({ nome: 'recibo.jpg', mime: 'image/jpeg', buffer: Buffer.from('foto') }), apagar: async () => {} });
+    await new Promise(ok => setTimeout(ok, 20));
+    igual('a foto da equipe sai como imagem', [!!sock.mandadas[sock.mandadas.length - 1].image, db._docs.get('solicitacoesEmail/' + id).mensagens.slice(-1)[0].texto], [true, '📎 recibo.jpg']);
     const antes = sock.mandadas.length;
     await Z.receber(texto(CELULAR_DO_TESTE, 'pode ser amanhã cedo'));
     await new Promise(ok => setTimeout(ok, 20));

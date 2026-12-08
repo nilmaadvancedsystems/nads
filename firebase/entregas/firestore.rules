@@ -901,7 +901,8 @@ service cloud.firestore {
         ((!(resource.data.get('tipo', '') in ['disparo', 'responder', 'envioDp', 'envioFiscal']) && !(request.resource.data.get('tipo', '') in ['disparo', 'responder', 'envioDp', 'envioFiscal'])) || ehAdmin());
       allow delete: if ehAdmin();
       match /partes/{n} {
-        allow create: if (ehAdmin() || doSetor('contabil') || doSetor('fiscal')) && n.matches('^([0-9]|1[01])$')
+        // o DP também, desde 08/12/2026: o arquivo na conversa do WhatsApp (o balão do nads)
+        allow create: if (ehAdmin() || doSetor('contabil') || doSetor('fiscal') || doSetor('dp')) && n.matches('^([0-9]|1[01])$')
           && request.resource.data.keys().hasOnly(['dados'])
           && request.resource.data.dados is string && request.resource.data.dados.size() <= 900000;
         allow read, delete: if ehAdmin();

@@ -39,3 +39,15 @@ export function falandoComAPessoa(guardada: { pessoa?: { uid: string; em: number
 
 /** Quem a conversa espera depois de mais uma mensagem: a resposta da equipe tira a espera. */
 export const esperaDepoisDe = (de: string, atual: unknown): string[] => (de === 'equipe' || !Array.isArray(atual) ? [] : atual.map(String));
+
+/** Quem já esteve na conversa (vê ela na aba WhatsApp do balão), com os de agora. */
+export const pessoasDaConversa = (atual: unknown, agora: readonly string[] = []): string[] => [...new Set([...(Array.isArray(atual) ? atual.map(String) : []), ...agora])];
+
+const TIPO_DO_ARQUIVO: Record<string, string> = {
+  pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', doc: 'application/msword', xls: 'application/vnd.ms-excel',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+};
+/** as extensões que a conversa manda, para o campo de escolher o arquivo */
+export const ARQUIVOS_DA_CONVERSA = Object.keys(TIPO_DO_ARQUIVO).map(x => '.' + x).join(',');
+/** O tipo do arquivo pela extensão ('' = a conversa não manda esse). */
+export const tipoDoArquivoDaConversa = (nome: string): string => TIPO_DO_ARQUIVO[/\.([a-z]+)$/i.exec(nome)?.[1].toLowerCase() || ''] || '';
