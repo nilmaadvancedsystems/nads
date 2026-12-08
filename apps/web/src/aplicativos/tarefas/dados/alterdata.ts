@@ -5,7 +5,7 @@
 // mesmo tempo esperam a vez; o mesmo mês da mesma empresa já na fila não entra de novo (a tela mostra o que já está lá) e,
 // se entrar por duas pessoas ao mesmo tempo, o robô gera uma vez e o segundo pedido aponta para o primeiro (mesmoQue).
 // Interface + a versão de exemplo; a do banco é alterdata.firestore.ts.
-import type { defis } from '@nads/core';
+import { defis } from '@nads/core';
 import { balanceteDeExemplo, dadosDaCompetencia, type BalanceteGuardado } from './alterdataBalancete';
 import { SEM_CORRECAO, type CorrecaoGuardada } from './correcaoGeral';
 import { balanceteDaCorrecaoDeExemplo, historicoDaCorrecaoDeExemplo } from './correcaoGeral.exemplo';
@@ -56,6 +56,8 @@ export interface PedidoMensalDoAlterdata {
 export interface ContabilDoRobo { carregado: boolean; maquinas: readonly { onde: string; contabil: string; em: string }[] }
 
 export interface TotaisGuardados<T> { carregado: boolean; versao: string; dados: T | null }
+/** com erro (não deu para ler), a tela não deixa gravar por cima */
+export interface DigitadoGuardado { carregado: boolean; versao: string; dados: defis.DigitadoDaDefis; por: string; erro: string }
 
 export interface RepoAlterdata {
   exemplos: boolean;
@@ -84,6 +86,9 @@ export interface RepoAlterdata {
   totaisDoFiscal(codigo: number, ano: number): TotaisGuardados<defis.TotaisDoFiscal>;
   /** os totais do DP do ano para a DEFIS (defisDp), só a soma da empresa; null = o robô não gravou */
   totaisDoDp(codigo: number, ano: number): TotaisGuardados<defis.TotaisDoDp>;
+  /** o aluguel e o parcelamento digitados na DEFIS (defisDigitado), ao vivo */
+  digitadoDaDefis(codigo: number, ano: number): DigitadoGuardado;
+  guardarDigitado(codigo: number, ano: number, d: defis.DigitadoDaDefis): Promise<void>;
   assinar(aoMudar: () => void): () => void;
   versao(): number;
 }
@@ -111,6 +116,7 @@ export function criarAlterdataMemoria(): RepoAlterdata {
   const mudou = () => { ver++; for (const f of ouvintes) f(); };
   const agora = () => new Date().toISOString();
   const correcoes = new Map<string, CorrecaoGuardada>();
+  const digitados = new Map<string, DigitadoGuardado>();
   const todos: PedidoMensalDoAlterdata[] = [{
     id: 'ex-1', codigo: 0, empresa: '', competencia: '2026-09', status: 'pronto', erro: '', mesmoQue: '',
     passos: [{ n: 1, nome: 'balancete pronto', quando: '2026-10-02T13:05:00.000Z' }],
@@ -172,6 +178,8 @@ export function criarAlterdataMemoria(): RepoAlterdata {
     balancete: (codigo, competencia) => ({ carregado: true, dados: (codigo === 9002 || codigo < 9000 ? balanceteDaCorrecaoDeExemplo(codigo, competencia) : null) || balanceteDosErrosDeExemplo(codigo, competencia) || dadosDaCompetencia([balanceteDeExemplo(codigo)], competencia), erro: '' }),
     totaisDoFiscal: () => SEM_TOTAIS,
     totaisDoDp: () => SEM_TOTAIS,
+    digitadoDaDefis: (codigo, ano) => digitados.get(codigo + '_' + ano) ?? { carregado: true, versao: '', dados: defis.lerDigitado(null), por: '', erro: '' },
+    guardarDigitado: async (codigo, ano, dados) => { digitados.set(codigo + '_' + ano, { carregado: true, versao: agora(), dados, por: 'Você', erro: '' }); mudou(); },
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
     versao: () => ver,
   };

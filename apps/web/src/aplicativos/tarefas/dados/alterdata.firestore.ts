@@ -6,13 +6,14 @@
 //   - balancetesAlterdata/{codigo}_{AAAA-MM} e .../partes: o balancete e o razão lidos do backup, gravados pelo robô
 //     noturno (aqui só leitura; o formato está em alterdataBalancete.ts);
 //   - nadsCorrecaoGeral/{codigo}_{AAAA-MM}: as decisões da Correção geral (grava só admin e contábil);
+//   - defisDigitado/{codigo}_{ano}: o aluguel e o parcelamento digitados na DEFIS (grava quem vê a planilha);
 //   - robo/alterdata (só leitura): o Contábil de cada máquina do robô (maquinas.{servidor|pc}.contabil).
 import { defis } from '@nads/core';
 import { addDoc as addDocBruto, collection, doc, getDoc, getDocs, onSnapshot, query, setDoc as setDocBruto, updateDoc as updateDocBruto, where } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
 import { balanceteDosPedacos, COLECAO_DOS_BALANCETES, idDoBalancete, idsDasPartes, type BalanceteGuardado, type CabecaDoBalancete } from './alterdataBalancete';
-import { pedidoAndando, type ArquivoDoAlterdata, type ContabilDoRobo, type PedidoMensalDoAlterdata, type RelatorioDoAlterdata, type RepoAlterdata, type TotaisGuardados } from './alterdata';
+import { pedidoAndando, type ArquivoDoAlterdata, type ContabilDoRobo, type DigitadoGuardado, type PedidoMensalDoAlterdata, type RelatorioDoAlterdata, type RepoAlterdata, type TotaisGuardados } from './alterdata';
 import { SEM_CORRECAO, type CorrecaoGuardada } from './correcaoGeral';
 import { empresaConferida } from './errosDoBalancete';
 import { travarPedido } from '../../../comum/disjuntorDeGravacao';
@@ -120,6 +121,8 @@ export function criarAlterdataFirestore(quem: () => Quem): RepoAlterdata {
     };
   };
 
+  const digitados = new Map<string, DigitadoGuardado>();
+
   return {
     exemplos: false,
     balancete: guardado,
@@ -141,6 +144,24 @@ export function criarAlterdataFirestore(quem: () => Quem): RepoAlterdata {
     quem: () => quem()?.nome || '',
     totaisDoFiscal: leitorDeTotais(defis.COLECAO_DOS_TOTAIS, defis.FORMATO_DOS_TOTAIS, defis.lerTotaisDoFiscal),
     totaisDoDp: leitorDeTotais(defis.COLECAO_DO_DP, defis.FORMATO_DO_DP, defis.lerTotaisDoDp),
+    digitadoDaDefis(codigo, ano) {
+      const id = codigo + '_' + ano;
+      const ja = digitados.get(id);
+      if (ja) return ja;
+      const vazio: DigitadoGuardado = { carregado: false, versao: '', dados: defis.lerDigitado(null), por: '', erro: '' };
+      digitados.set(id, vazio);
+      onSnapshot(doc(db, defis.COLECAO_DO_DIGITADO, id), s => {
+        const d = s.data();
+        digitados.set(id, { carregado: true, versao: texto(d?.atualizadoEm), dados: defis.lerDigitado(d), por: texto(d?.atualizadoPor), erro: '' });
+        mudou();
+      }, () => { digitados.set(id, { ...vazio, carregado: true, erro: 'Não deu para ler o que já foi digitado. Recarregue a página.' }); mudou(); });
+      return vazio;
+    },
+    async guardarDigitado(codigo, ano, d) {
+      const q = quem();
+      if (!q) throw new Error('Sem login.');
+      await setDoc(doc(db, defis.COLECAO_DO_DIGITADO, codigo + '_' + ano), { codigo, ano, aluguel: d.aluguel, parcelamento: d.parcelamento, atualizadoEm: new Date().toISOString(), atualizadoPor: q.nome.slice(0, 200), atualizadoPorUid: q.uid });
+    },
     pedidos(codigo) {
       if (!daEmpresa.has(codigo)) {
         daEmpresa.set(codigo, { carregados: false, lista: [] });

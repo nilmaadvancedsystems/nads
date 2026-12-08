@@ -1838,6 +1838,21 @@ service cloud.firestore {
       allow read: if ehAdmin() || doSetor('fiscal') || doSetor('dp');
       allow write: if false;
     }
+    // o aluguel e o parcelamento digitados na tela da DEFIS (08/12/2026), um documento por empresa e ano, com um valor por mês;
+    // quem vê a planilha digita, a gravação leva quem gravou e ninguém apaga
+    match /defisDigitado/{id} {
+      allow read: if ehAdmin() || doSetor('contabil') || doSetor('fiscal');
+      allow create, update: if (ehAdmin() || doSetor('contabil') || doSetor('fiscal'))
+        && request.resource.data.keys().hasOnly(['codigo', 'ano', 'aluguel', 'parcelamento', 'atualizadoEm', 'atualizadoPor', 'atualizadoPorUid'])
+        && request.resource.data.codigo is int && request.resource.data.ano is int
+        && id == string(request.resource.data.codigo) + '_' + string(request.resource.data.ano)
+        && request.resource.data.aluguel is map && request.resource.data.aluguel.size() <= 12
+        && request.resource.data.parcelamento is map && request.resource.data.parcelamento.size() <= 12
+        && request.resource.data.atualizadoEm is string
+        && request.resource.data.atualizadoPor is string && request.resource.data.atualizadoPor.size() <= 200
+        && request.resource.data.atualizadoPorUid == request.auth.uid;
+      allow delete: if false;
+    }
     // o Balancete e o Razão do Alterdata tirados do backup (02/12/2026): um documento por empresa e mês, com as listas
     // em partes. Leem o admin, o Contábil e, desde 07/12/2026, o Fiscal (o módulo DEFIS); quem grava é só o robô, pelo Admin SDK
     match /balancetesAlterdata/{id} {
