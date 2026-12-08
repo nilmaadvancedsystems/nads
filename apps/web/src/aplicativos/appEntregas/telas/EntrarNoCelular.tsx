@@ -22,14 +22,14 @@ export function EntrarNoCelular({ sessao }: { sessao: Sessao }) {
         </div>
       ) : (
         <form className="appx-entrar-caixa" onSubmit={e => { e.preventDefault(); void vm.entrar(); }}>
-          <label className="appx-rotulo" htmlFor="appx-login">{vm.porEmail ? 'E-mail' : 'Nome ou e-mail'}</label>
-          <input id="appx-login" className="appx-campo" type={vm.porEmail ? 'email' : 'text'} inputMode={vm.porEmail ? 'email' : undefined} autoComplete="username" autoCapitalize="none"
-            placeholder={vm.porEmail ? 'seu e-mail principal' : 'o mesmo do nads'} value={vm.login} onChange={e => vm.setLogin(e.target.value)} />
+          <label className="appx-rotulo" htmlFor="appx-login">Nome ou e-mail</label>
+          <input id="appx-login" className="appx-campo" type="text" inputMode={vm.porEmail ? 'email' : undefined} autoComplete="username" autoCapitalize="none"
+            placeholder="o mesmo do nads" value={vm.login} onChange={e => vm.setLogin(e.target.value)} />
           <label className="appx-rotulo" htmlFor="appx-senha">Senha</label>
           <input id="appx-senha" className="appx-campo" type="password" autoComplete="current-password" value={vm.senha} onChange={e => vm.setSenha(e.target.value)} />
           {vm.erro && <p className="appx-erro" role="alert">{vm.erro}</p>}
           <button className="appx-botao-grande" type="submit" disabled={!vm.podeEntrar}>{vm.entrando ? 'Entrando…' : 'Entrar'}</button>
-          <p className="appx-rodape">{vm.porEmail ? 'Entre com o seu e-mail principal e a senha de sempre.' : 'Use o mesmo nome e a mesma senha do nads.'}</p>
+          <p className="appx-rodape">Primeiro acesso? Entre com o nome ou com o e-mail que você cadastrou.</p>
         </form>
       )}
       <p className="appx-rodape">versão {VERSAO_SISTEMA}</p>

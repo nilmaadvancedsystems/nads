@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  chaveDoNome, conferirNovaConta, nomeCompleto, departamentoDaConta, mesmoNome, ehContaReservada, docDaContaNova, emailDoLogin, emailDoNome, EQUIPE_EXEMPLO, iniciais, lerUsuario, mensagemDeErroDeLogin,
+  chavesDoLoginPeloNome,  chaveDoNome, conferirNovaConta, nomeCompleto, departamentoDaConta, mesmoNome, ehContaReservada, docDaContaNova, emailDoLogin, emailDoNome, EQUIPE_EXEMPLO, iniciais, lerUsuario, mensagemDeErroDeLogin,
   mudancaDeCargo, nivelPeloMenos, papeisAoMudarCargo, precisaDoEmailPrincipal, problemaDoEmailPrincipal, papeisDaContaNova, papeisDoDoc, papeisFaltando, pode, podeAlgum, recursosDe, rotuloDoCargo,
 } from '.';
 
@@ -205,5 +205,23 @@ describe('o e-mail principal (16/11/2026)', () => {
   it('o lerUsuario traz quando foi confirmado', () => {
     expect(lerUsuario('u1', { nome: 'Fulana', email: 'fulana@exemplo.com', roles: ['staff'], emailPrincipalEm: '2026-11-16T10:00:00.000Z' }).emailPrincipalEm).toBe('2026-11-16T10:00:00.000Z');
     expect(lerUsuario('u1', { nome: 'Fulana', email: 'fulana@nilma.local', roles: ['staff'] }).emailPrincipalEm).toBeNull();
+  });
+});
+
+describe('o e-mail no cadastro da conta nova e a entrada pelo nome (08/12/2026, o Matheus)', () => {
+  const c = { nome: 'Ana', sobrenome: 'Lima', senha: '123456', departamento: 'fiscal' as const, nivel: 'junior' as const };
+  it('com o e-mail, ele vira o login; em branco, o do nome', () => {
+    expect(docDaContaNova({ ...c, email: ' Ana@Gmail.com ' }, new Date()).email).toBe('ana@gmail.com');
+    expect(docDaContaNova({ ...c, email: ' ' }, new Date()).email).toBe('ana@nilma.local');
+  });
+  it('o e-mail errado, o do nome e o repetido não passam', () => {
+    expect(conferirNovaConta({ ...c, email: 'ana@' }, [])).toHaveLength(1);
+    expect(conferirNovaConta({ ...c, email: 'ana@nilma.local' }, [])).toHaveLength(1);
+    expect(conferirNovaConta({ ...c, email: 'ANA@gmail.com' }, ['ana@gmail.com'])).toEqual(['Já existe um acesso com esse e-mail.']);
+    expect(conferirNovaConta({ ...c, email: 'ana@gmail.com' }, [])).toEqual([]);
+  });
+  it('o nome completo também acha a conta, pela primeira palavra', () => {
+    expect(chavesDoLoginPeloNome('Matheus de Oliveira Dias')).toEqual(['matheus.de.oliveira.dias', 'matheus']);
+    expect(chavesDoLoginPeloNome(' Matheus ')).toEqual(['matheus']);
   });
 });

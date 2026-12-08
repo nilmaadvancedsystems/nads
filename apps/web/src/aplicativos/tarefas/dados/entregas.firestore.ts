@@ -86,7 +86,7 @@ export async function criarLoginNoEntregas(email: string, senha: string): Promis
     return cred.user.uid;
   } catch (e) {
     const c = String((e as { code?: string })?.code || '');
-    throw new Error(c === 'auth/email-already-in-use' ? 'Já existe um acesso com esse nome.' : c === 'auth/weak-password' ? 'A senha é fraca demais.' : 'Não consegui criar o login (' + (c || String(e)) + ').', { cause: e });
+    throw new Error(c === 'auth/email-already-in-use' ? 'Já existe um acesso com esse ' + (usuarios.ehEmailDoNome(email) ? 'nome.' : 'e-mail.') : c === 'auth/weak-password' ? 'A senha é fraca demais.' : 'Não consegui criar o login (' + (c || String(e)) + ').', { cause: e });
   } finally {
     await deleteApp(app).catch(() => undefined);
   }
@@ -116,8 +116,7 @@ export function criarSessaoEntregas(): SessaoEntregas {
    */
   async function emailParaEntrar(login: string): Promise<string> {
     if (login.indexOf('@') !== -1) return login.trim();
-    const chave = usuarios.chaveDoNome(login);
-    if (chave) {
+    for (const chave of usuarios.chavesDoLoginPeloNome(login)) {
       try {
         const d = await getDoc(doc(db, 'loginPorNome', chave));
         const email = String(d.data()?.email || '');

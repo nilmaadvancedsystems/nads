@@ -51,16 +51,17 @@ export async function lerConvite(codigo: string): Promise<ConviteDoNads | null> 
 
 const mensagemDoAuth = (e: unknown) => {
   const c = String((e as { code?: string })?.code || '');
-  return c === 'auth/email-already-in-use' ? 'Já existe um acesso com esse nome. Escolha outro (por exemplo, com o sobrenome).'
+  return c === 'auth/email-already-in-use' ? 'Esse e-mail já tem uma conta. Use outro.'
     : c === 'auth/weak-password' ? 'A senha é fraca demais.'
       : c === 'auth/network-request-failed' ? 'Sem internet. Tente de novo.'
         : 'Não deu certo (' + (c || String((e as Error)?.message || e)) + ').';
 };
 
-/** O convite 'novo': cria o login e o cadastro da pessoa e queima o convite. Devolve o login (e-mail). */
-export async function aceitarCadastro(c: ConviteDoNads, nome: string, sobrenome: string, senha: string): Promise<string> {
+/** O convite 'novo': cria o login e o cadastro da pessoa e queima o convite. Devolve o nome com que ela entra.
+ *  O login já nasce com o e-mail pessoal (08/12/2026); o nome também entra, pelo índice loginPorNome. */
+export async function aceitarCadastro(c: ConviteDoNads, nome: string, sobrenome: string, emailPessoal: string, senha: string): Promise<string> {
   const limpo = nome.trim().replace(/\s+/g, ' ');
-  const email = usuarios.emailDoNome(limpo);
+  const email = emailPessoal.trim().toLowerCase();
   return comAppAParte(async app => {
     const auth = getAuth(app);
     const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
@@ -77,7 +78,7 @@ export async function aceitarCadastro(c: ConviteDoNads, nome: string, sobrenome:
     });
     await updateDoc(doc(db, 'convites', c.codigo), { usado: true, usadoEm: agora, nome: limpo }).catch(() => undefined);
     await signOut(auth).catch(() => undefined);
-    return email;
+    return usuarios.chaveDoNome(limpo);
   });
 }
 

@@ -210,7 +210,7 @@ export function JanelaNovoUsuario({ fechar }: { fechar: () => void }) {
   const vm = useNovoUsuario(fechar);
   const [topico, setTopico] = useState<TopicoDoNovo>('dados');
   // o que falta (depois de tentar criar) acende o tópico onde está
-  const faltaDados = vm.erros.some(e => /nome|senha|acesso com esse nome/i.test(e));
+  const faltaDados = vm.erros.some(e => /nome|senha|e-mail/i.test(e));
   const faltaCargo = vm.erros.some(e => /departamento|nível/i.test(e));
   const topicos: TopicoDaJanela<TopicoDoNovo>[] = [
     { id: 'dados', rotulo: 'Dados', icone: 'usuario', alerta: faltaDados },
@@ -234,7 +234,7 @@ export function JanelaNovoUsuario({ fechar }: { fechar: () => void }) {
           <button type="button" className="btn btn-outline" onClick={fechar}>Cancelar</button>
           {topico !== 'papeis' && <button type="button" className="btn btn-outline" onClick={() => setTopico(topico === 'dados' ? 'cargo' : 'papeis')}>Próximo<Icone nome="chevronRight" /></button>}
           <button type="button" className="btn btn-outline" disabled={vm.gerandoLink || !vm.podeGerarLink} onClick={() => void vm.gerarLink()}
-            title={vm.podeGerarLink ? 'A pessoa abre o link e escolhe o nome e a senha' : 'Escolha o departamento e o nível primeiro'}>
+            title={vm.podeGerarLink ? 'A pessoa abre o link e escolhe o nome, o e-mail e a senha' : 'Escolha o departamento e o nível primeiro'}>
             {vm.gerandoLink ? <span className="btn-spinner" aria-hidden="true" /> : <Icone nome="link" />}Link de cadastro
           </button>
           <button type="button" className="btn btn-primary" disabled={vm.criando} onClick={() => void vm.criar()}>
@@ -251,11 +251,14 @@ export function JanelaNovoUsuario({ fechar }: { fechar: () => void }) {
       )}
       {topico === 'dados' && (
         <Cartao titulo="Dados">
-          <Linha rotulo="Nome" dica="É o login: a pessoa entra com ele. Não pode repetir o de outra pessoa.">
+          <Linha rotulo="Nome" dica="A pessoa entra com ele ou com o e-mail. Não pode repetir o de outra pessoa.">
             <input className="usuario-campo" type="text" aria-label="Nome" value={vm.nome} onChange={ev => vm.setNome(ev.target.value)} placeholder="Ex.: Maria" autoComplete="off" autoFocus />
           </Linha>
           <Linha rotulo="Sobrenome">
             <input className="usuario-campo" type="text" aria-label="Sobrenome" value={vm.sobrenome} onChange={ev => vm.setSobrenome(ev.target.value)} placeholder="Ex.: Souza" autoComplete="off" />
+          </Linha>
+          <Linha rotulo="E-mail" dica="O e-mail pessoal. Em branco, o nads pede no primeiro acesso.">
+            <input className="usuario-campo" type="email" aria-label="E-mail" value={vm.email} onChange={ev => vm.setEmail(ev.target.value)} placeholder="nome@gmail.com" autoComplete="off" />
           </Linha>
           <Linha rotulo="Senha" dica="Pelo menos 6 caracteres.">
             <input className="usuario-campo" type="password" aria-label="Senha" value={vm.senha} onChange={ev => vm.setSenha(ev.target.value)} autoComplete="new-password"

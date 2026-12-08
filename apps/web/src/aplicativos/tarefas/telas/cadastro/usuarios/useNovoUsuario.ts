@@ -16,6 +16,7 @@ export function useNovoUsuario(aoCriar: () => void = () => {}) {
   const admin = !!useOperador().operador?.admin;
   const [nome, setNome] = useState('');
   const [sobrenome, setSobrenome] = useState('');
+  const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [departamento, setDepartamento] = useState<usuarios.Departamento | ''>('');
   const [nivel, setNivel] = useState<usuarios.Nivel | ''>('');
@@ -25,7 +26,7 @@ export function useNovoUsuario(aoCriar: () => void = () => {}) {
   const [link, setLink] = useState('');
   const [gerandoLink, setGerandoLink] = useState(false);
 
-  const conta: usuarios.NovaConta = { nome, sobrenome, senha, departamento, nivel, extras };
+  const conta: usuarios.NovaConta = { nome, sobrenome, email, senha, departamento, nivel, extras };
   const emails = repo.equipe().lista.map(p => p.email);
   const erros = usuarios.conferirNovaConta(conta, emails, repo.equipe().lista.map(p => p.nome));
   const limpo = nome.trim().replace(/\s+/g, ' ');
@@ -35,8 +36,8 @@ export function useNovoUsuario(aoCriar: () => void = () => {}) {
   return {
     exemplos: repo.exemplos,
     admin,
-    nome, setNome, sobrenome, setSobrenome, senha, setSenha, departamento, setDepartamento, nivel, setNivel,
-    login: limpo.length >= 2 ? usuarios.emailDoNome(limpo) : '',
+    nome, setNome, sobrenome, setSobrenome, email, setEmail, senha, setSenha, departamento, setDepartamento, nivel, setNivel,
+    login: email.trim().toLowerCase() || (limpo.length >= 2 ? usuarios.emailDoNome(limpo) : ''),
     departamentos: usuarios.DEPARTAMENTOS,
     niveis: usuarios.NIVEIS_ESCOLHIVEIS,
     extras: usuarios.PAPEIS.filter(p => EXTRAS.includes(p.id)).map(p => ({ ...p, on: extras.includes(p.id) })),
@@ -67,8 +68,8 @@ export function useNovoUsuario(aoCriar: () => void = () => {}) {
       if (erros.length || criando) return;
       setCriando(true);
       try {
-        const login = await repo.criarConta(conta);
-        toast('Acesso criado para ' + limpo + ' (entra como ' + login + ').');
+        await repo.criarConta(conta);
+        toast('Acesso criado para ' + limpo + ': entra com o nome (' + usuarios.chaveDoNome(limpo) + ')' + (email.trim() ? ' ou com o e-mail.' : '.'));
         aoCriar();
       } catch (err) {
         toast(err instanceof Error ? err.message : String(err));

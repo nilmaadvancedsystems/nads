@@ -24,6 +24,16 @@ export function chaveDoNome(nome: string): string {
     .replace(/^\.+|\.+$/g, '');
 }
 
+/**
+ * As chaves para procurar o login pelo nome digitado (08/12/2026: "Quando for primeiro login, logue pelo nome"): a do que
+ * foi digitado e, com mais de uma palavra, a da primeira (o Matheus digitando "Matheus de Oliveira Dias").
+ */
+export function chavesDoLoginPeloNome(digitado: string): string[] {
+  const toda = chaveDoNome(digitado);
+  const primeira = chaveDoNome(digitado.trim().split(/\s+/)[0] || '');
+  return [...new Set([toda, primeira])].filter(Boolean);
+}
+
 /** O que foi digitado no campo Nome: com "@" é um e-mail (contas antigas); senão, vira o e-mail do nome. */
 export function emailDoLogin(digitado: string): string {
   const t = digitado.trim();
@@ -56,6 +66,13 @@ export function mensagemDeErroDeLogin(codigo: string, digitado = ''): string {
 /** O e-mail de entrada que dá para pôr numa conta (a troca do e-mail, 12/11/2026): algo@algo.algo, sem espaço. */
 export function ehEmailDeLogin(email: string): boolean {
   return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
+}
+
+/** O que há de errado no e-mail pessoal da conta nova ('' = serve; 08/12/2026, o cadastro já pede o e-mail). */
+export function problemaDoEmailDaContaNova(email: string): string {
+  const e = email.trim().toLowerCase();
+  if (!e) return 'Escreva o e-mail.';
+  return !ehEmailDeLogin(e) || ehEmailDoNome(e) ? 'Escreva um e-mail válido (por exemplo, nome@gmail.com).' : '';
 }
 
 /** O login feito do nome (nome@nilma.local): não é um e-mail de verdade, ninguém recebe nada nele. */

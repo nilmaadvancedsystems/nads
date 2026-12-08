@@ -1,5 +1,5 @@
 // A página do convite (/tarefas/convite/<código>, sem login; 15/10/2026): o mesmo desenho da entrada (Entrar.tsx). O de
-// cadastro pede o nome e a senha; o de nova senha, só a senha. No fim, o botão leva para entrar no nads.
+// cadastro pede o nome, o e-mail e a senha; o de nova senha, só a senha. No fim, o botão leva para entrar no nads.
 import { AberturaN, MarcaN } from '@nads/ui';
 import { Link, useParams } from 'react-router';
 import { BASE } from '../../casca/navegacao';
@@ -24,7 +24,7 @@ export function ConviteDoNads() {
             <h1 className="auth-title">{novo ? 'Conta criada' : 'Senha trocada'}</h1>
             <div className="auth-box">
               <p style={{ margin: 0 }}>
-                {novo ? <>Pronto. Para entrar, use o nome <b>{vm.pronto.login}</b> e a senha que você escolheu.</> : <>Pronto, {vm.pronto.login}. Entre com a senha nova.</>}
+                {novo ? <>Pronto. Entre com o nome <b>{vm.pronto.login}</b> ou com o e-mail <b>{vm.email.trim().toLowerCase()}</b> e a senha que você escolheu.</> : <>Pronto, {vm.pronto.login}. Entre com a senha nova.</>}
               </p>
               <Link className="btn btn-primary" to={BASE} style={{ width: '100%', marginTop: 16 }}>Entrar no nads</Link>
             </div>
@@ -35,20 +35,25 @@ export function ConviteDoNads() {
             <form className="auth-box" onSubmit={e => { e.preventDefault(); void vm.enviar(); }}>
               <p className="hint" style={{ marginTop: 0 }}>
                 {novo
-                  ? <>Convite para a equipe{vm.cargo ? <> · <b>{vm.cargo}</b></> : null}. O seu nome vira o login do nads e do Entregas.</>
+                  ? <>Convite para a equipe{vm.cargo ? <> · <b>{vm.cargo}</b></> : null}. Você entra no nads com o nome ou com o e-mail.</>
                   : <>Para <b>{vm.paraQuem}</b>. Depois, entre com ela no nads e no Entregas.</>}
               </p>
               {novo && (
                 <div className="field">
                   <label htmlFor="cNome">Nome</label>
                   <input id="cNome" type="text" autoComplete="username" autoFocus value={vm.nome} onChange={e => vm.setNome(e.target.value)} placeholder="Ex.: Maria" />
-                  {vm.login && <span className="hint">Você vai entrar como <b>{vm.login}</b></span>}
                 </div>
               )}
               {novo && (
                 <div className="field" style={{ marginTop: 12 }}>
                   <label htmlFor="cSobrenome">Sobrenome</label>
                   <input id="cSobrenome" type="text" autoComplete="family-name" value={vm.sobrenome} onChange={e => vm.setSobrenome(e.target.value)} placeholder="Ex.: Souza" />
+                </div>
+              )}
+              {novo && (
+                <div className="field" style={{ marginTop: 12 }}>
+                  <label htmlFor="cEmail">E-mail</label>
+                  <input id="cEmail" type="text" inputMode="email" autoCapitalize="none" autoComplete="email" value={vm.email} onChange={e => vm.setEmail(e.target.value)} placeholder="nome@gmail.com" />
                 </div>
               )}
               <div className="field" style={{ marginTop: novo ? 12 : 0 }}>
