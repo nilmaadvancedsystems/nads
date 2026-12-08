@@ -56,6 +56,8 @@ import { criarControleTributosMemoria, type RepoControleTributos } from './contr
 import { criarControleTributosFirestore } from './controleTributos.firestore';
 import { criarControleContabilMemoria, type RepoControleContabil } from './controleContabil';
 import { criarControleContabilFirestore } from './controleContabil.firestore';
+import { criarForestryMemoria, type RepoForestry } from './forestry';
+import { criarForestryFirestore } from './forestry.firestore';
 import { criarFatorRMemoria, exemploDoFatorR, type RepoFatorR } from './fatorR';
 import { criarFatorRFirestore } from './fatorR.firestore';
 import { criarCategoriasDpFirestore } from './categoriasDp.firestore';
@@ -786,6 +788,14 @@ let controleTributos: RepoControleTributos | null = null;
 export function repoDoControleTributos(): RepoControleTributos {
   if (!controleTributos) controleTributos = noBanco ? criarControleTributosFirestore(() => quemPede()?.nome || '') : criarControleTributosMemoria();
   return controleTributos;
+}
+
+let forestryCompras: RepoForestry | null = null;
+
+/** As compras Forestry (08/12/2026): no banco, forestryCompras (o robô) e forestryDestinos (o Fernando); nos exemplos, na memória. */
+export function repoDaForestry(): RepoForestry {
+  if (!forestryCompras) forestryCompras = noBanco ? criarForestryFirestore(() => quemPede()?.nome || '') : criarForestryMemoria();
+  return forestryCompras;
 }
 
 let controleContabil: RepoControleContabil | null = null;

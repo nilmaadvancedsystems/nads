@@ -39,3 +39,18 @@ const PASSOS_DO_MES = PASSOS_DO_SIMULADOR.filter(p => p.id !== 'comparar');
 
 /** Os passos do que está na tela: no mês inteiro não há o antes e depois (07/12/2026: "ta bugado o tutorial do antes e depois"). */
 export const passosDoSimulador = (modo: 'semana' | 'mes'): readonly PassoDoTutorial[] => (modo === 'mes' ? PASSOS_DO_MES : PASSOS_DO_SIMULADOR);
+
+/** A Escala da equipe (08/12/2026): as 3 etapas dela. */
+export const PASSOS_DA_EQUIPE: readonly PassoDoTutorial[] = [
+  { id: 'eq-oi', capitulo: 'Começo', icone: 'equipe', titulo: 'Escala da equipe',
+    texto: 'São 3 etapas: os horários, a equipe e a escala do mês, que sai pronta para imprimir.' },
+  { id: 'eq-horarios', aba: 'horarios', capitulo: 'Os horários', alvo: '.eq-horarios', icone: 'clock', titulo: 'Cadastre os horários',
+    texto: 'Cada horário uma vez só: o de segunda a sexta, o do sábado, o do domingo.' },
+  { id: 'eq-equipe', aba: 'equipe', capitulo: 'A equipe', alvo: '.eq-equipe', icone: 'equipe', titulo: 'Cadastre a equipe',
+    texto: 'Diga o horário e a folga de cada pessoa, e se ela trabalha aos domingos.',
+    marcas: [{ alvo: '.eq-trazer', texto: 'Já tem a planilha preenchida? Abra no botão Trazer' }] },
+  { id: 'eq-escala', aba: 'escala', capitulo: 'A escala', alvo: '.eq-escala', icone: 'calendar', titulo: 'A escala do mês',
+    texto: 'As folgas já vêm distribuídas. Clique num dia para trocar a folga ou lançar férias.' },
+  { id: 'eq-fim', capitulo: 'Fim', icone: 'check', titulo: 'Pronto!',
+    texto: 'Imprima a folha ou copie o link. Tudo fica só neste navegador.' },
+];

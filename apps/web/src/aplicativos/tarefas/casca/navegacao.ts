@@ -116,6 +116,8 @@ export const APLICACOES: readonly Aplicacao[] = [
   // o nome (25/11/2026: "O nome da aplicacao será Controle Forestry"); o id e o banco continuam controle-contabil
   { id: 'controle-contabil', nome: 'Controle Forestry', icone: 'checklist', grupo: 'Rotinas', pronta: true, paginas: [
     { id: 'empresas', rotulo: 'Empresas', icone: 'list', titulo: 'Controle Forestry' },
+    // a destinação das compras (08/12/2026): a planilha do Aegro com as notas do backup do Alterdata, conferida como o LCDPR
+    { id: 'compras', rotulo: 'Compras', icone: 'recibo', titulo: 'Compras Forestry' },
   ] },
   // o Contábil saiu da gaveta (27/10/2026): a Visão geral foi removida e as Paradas e as Configurações foram para
   // Minhas empresas; os links antigos (/tarefas/contabil/...) caem lá
