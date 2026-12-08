@@ -2022,7 +2022,7 @@ def excluir_todos(h):
     """Exclui de uma vez TODOS os lançamentos da consulta (08/12/2026, o Vitor, na 49: outubro do Bradesco importado em dobro no mesmo
     lote e no mesmo segundo: "filtra só de 01 de out até 31 de out, deleta tudo e importa apenas um"). A empresa, a conta e o mês são
     conferidos na tela; a quantidade ("Registros: 1/226") é desenhada e não se lê: quem pede simula antes e confere na foto. Marca
-    todas, Excluir, Sim, Atualizar. Com simular, tira a foto da pergunta e responde Não."""
+    todas, Ajustes em bloco › Exclusão, Sim, Atualizar. Com simular, tira a foto da pergunta e responde Não."""
     simular = LANC.get('simular') is True
     n = int(LANC.get('registros') or 0)
     esperar_contabil_livre('carregar a consulta', 60)
@@ -2031,17 +2031,26 @@ def excluir_todos(h):
     if not any(tipo(e) == 'Edit' and re.fullmatch(r'0*' + str(int(CODIGO)), (valor(e) or '').strip()) for e in itens(h)):
         falhar('não consegui ler a empresa ' + CODIGO + ' na consulta; não excluí nada')
     marcar_todas(h)
-    b = next((e for e in itens(h) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'excluir'), None)
-    if not b:
-        falhar('não achei o Excluir na barra da consulta')
-    passo(('simulando: ' if simular else '') + 'excluir os ' + str(n) + ' lançamentos da consulta')
-    # o Contábil tem de estar na frente no ponto do clique (08/12/2026: com o Chrome do Vitor por cima, o clique caiu fora)
-    para_frente(h)
-    time.sleep(.4)
-    if JANELA['h'] and not proc.garantir_ponto(JANELA['h'], *meio(b)):
-        falhar('outra janela está na frente do Excluir e não saiu; não cliquei e nada foi excluído')
-    clique('Excluir')
-    mouse.click(coords=meio(b))
+    # Ajustes em bloco › Exclusão (08/12/2026: o Excluir da barra apaga só a linha em foco, mesmo com todas marcadas)
+    aj = next((e for e in itens(h) if norm(nome(e)) == 'ajustes em bloco'), None)
+    if not aj:
+        falhar('não achei o Ajustes em bloco')
+    passo(('simulando: ' if simular else '') + 'Ajustes em bloco › Exclusão (' + str(n) + ' lançamentos)')
+    clicar(aj, 'Ajustes em bloco')
+
+    def menu():
+        for m in topo_do_fiscal():
+            if win32gui.GetClassName(m) == 'TdxBarSubMenuControl' and win32gui.IsWindowVisible(m):
+                nomes = [nome(e) for e in itens(m) if nome(e)]
+                c = next((e for e in itens(m) if norm(nome(e)).replace('&', '') == 'exclusao'), None)
+                if c:
+                    return c
+                diag('o menu do Ajustes em bloco: ' + ' | '.join(nomes))
+        return None
+    item = esperar(menu, 6)
+    if not item:
+        falhar('o menu do Ajustes em bloco não mostrou a Exclusão; nada foi excluído')
+    clicar(item, 'Exclusão')
 
     def responder(quando, prazo, maximo):
         feitas, limite = 0, time.time() + prazo
@@ -2073,13 +2082,13 @@ def excluir_todos(h):
             limite = time.time() + prazo
         return feitas
     if not responder('ao excluir', 20, 2):
-        falhar('o Excluir não perguntou nada; confira a tela antes de pedir de novo')
+        falhar('a Exclusão em bloco não perguntou nada; confira a tela antes de pedir de novo')
     esperar_contabil_livre('marcar os lançamentos para exclusão', 120)
     passo('liberando a exclusão (Atualizar)')
     atualizar_consulta(h)
     responder('ao liberar a exclusão', 20, 2)
     esperar_contabil_livre('excluir os lançamentos', 240)
-    passo('excluí os lançamentos da consulta (' + str(n) + ' no pedido)')
+    passo('mandei excluir os lançamentos da consulta (' + str(n) + ' no pedido): confira consultando de novo')
     fim(ok=True, consultado=True, alterado=True, excluido=True, excluidos=n)
 
 
