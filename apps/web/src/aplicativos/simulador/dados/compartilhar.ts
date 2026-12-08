@@ -23,13 +23,13 @@ const TIPO: Record<string, TipoDoDia> = { n: 'normal', l: 'folga', f: 'ferias', 
 const HORA = /^\d{2}:\d{2}$/;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 
-function paraBase64Url(texto: string): string {
+export function paraBase64Url(texto: string): string {
   const bytes = new TextEncoder().encode(texto);
   let bin = '';
   bytes.forEach(b => { bin += String.fromCharCode(b); });
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-function deBase64Url(b64: string): string {
+export function deBase64Url(b64: string): string {
   const bin = atob(b64.replace(/-/g, '+').replace(/_/g, '/'));
   return new TextDecoder().decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
 }
