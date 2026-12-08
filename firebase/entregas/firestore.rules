@@ -199,6 +199,18 @@ service cloud.firestore {
       }
     }
 
+    // O ponto do online do nads (17/11/2026, consumo do banco; sumiu da regra em 18/11 e voltou em 08/12/2026): fica fora de
+    // usuarios, que todo o nads, o Entregas e o robô escutam inteira. Cada pessoa grava o seu; só a tela de Usuários escuta.
+    // Sem este bloco, o nads volta a gravar o ponto em usuarios. apps/web/src/aplicativos/tarefas/dados/acesso.firestore.ts.
+    match /nadsPresenca/{uid} {
+      allow read: if membro();
+      allow create, update: if membro() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['vistoEm', 'onde'])
+        && request.resource.data.vistoEm is string && request.resource.data.vistoEm.size() <= 40
+        && request.resource.data.get('onde', {}) is map;
+      allow delete: if ehDiretorAdmin();
+    }
+
     function conviteValido(codigo) {
       let c = get(/databases/$(database)/documents/convites/$(codigo)).data;
       // expiraEm é Timestamp de verdade (não texto): testado isoladamente
