@@ -470,6 +470,27 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
     return proximo(semCheque, faltava.join(' · '));
   }
 
+  /**
+   * O diretor na empresa de outra pessoa, com todas as etapas que faltam já verdes na tela (Vitor, 08/12/2026, na 237: "ta tudo
+   * verde e concluido e vc nao colocou como 100%"): o verde de ver não gravava nada. Marca todas feitas, em cada mês, no nome dele.
+   */
+  function concluirVerdes(ids: readonly string[]) {
+    if (!diretorDeFora || conferindo) return;
+    for (const c of meses) {
+      let exc = exDe[c];
+      if (!exc) continue;
+      for (const id of ids) {
+        if (t.concluida(t.situacaoDa(exc, id))) continue;
+        const ev = t.fazer(exc, id, op.nome, new Date());
+        repo.gravar(ev.execucao, ev.evento, exc);
+        exc = ev.execucao;
+      }
+    }
+    setVendo(null);
+    setAviso(null);
+    toast((empresa?.nome || 'Empresa') + ' concluída.');
+  }
+
   async function naoSeAplica(objecao: t.Objecao) {
     if (!ex || !etapa) return;
     const ok = await modal<boolean>({
@@ -662,7 +683,7 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
     } : null,
     /** os meses que a etapa ainda precisa (no período) */
     pendentes: pendentes.map(rotuloCurto),
-    aviso, conferindo, proximo, seguirMesmoAssim,
+    aviso, conferindo, proximo, seguirMesmoAssim, concluirVerdes,
     abrirEtapa,
     /** a etapa pendente do grupo que abre fora da ordem */
     livre: (id: string) => !dev && !!pendenteLivre(id),

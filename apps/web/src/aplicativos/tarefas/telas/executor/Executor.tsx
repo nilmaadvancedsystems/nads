@@ -194,7 +194,8 @@ export function Executor() {
   // de novo com algo faltando, sai
   // e a concluída em algum mês, aberta para rever (04/12/2026, na 237: "Adiantamento a fornecedores já foi concluída" e a caixinha vazia,
   // porque a feita conta só com todos os meses do período)
-  const vistaComTela = !!vm.etapa && telaPronta && (vm.soOlhando || vm.revendo) && requisitosConhecidos && !vm.conferindo;
+  // (o diretor na empresa de outra pessoa: a da vez também, para o Concluir saber que está tudo verde; 08/12/2026)
+  const vistaComTela = !!vm.etapa && telaPronta && (vm.soOlhando || vm.revendo || vm.diretorDeFora) && requisitosConhecidos && !vm.conferindo;
   const semCheckAoVer = !!requisitos?.semCheckAoVer;
   const idDaVista = vm.etapa?.id || '';
   const [vistasOk, setVistasOk] = useGuardado<string[]>(vm.empresa ? 'etapas-vistas-ok|' + String(vm.empresa.codigo ?? vm.empresa.nome) + '|' + (vm.meses.length ? vm.meses : [vm.competencia]).join(',') : null, []);
@@ -225,6 +226,10 @@ export function Executor() {
   const visiveis = vm.delegada ? vm.etapas.filter(e => e.atual)
     : vm.etapas.filter(e => !e.oculta && !(semCheque && e.id === 'cheque-especial') && (!vm.soAsMinhas || vm.ehMinha(e.id)));
   const daVez = vm.etapas.find(x => x.daVez);
+  // o diretor na empresa de outra pessoa, com tudo o que falta verde (08/12/2026): a faixa com o Concluir a empresa
+  const queFaltam = vm.etapas.filter(e => !e.oculta && e.situacao !== 'feita');
+  const tudoVerde = vm.diretorDeFora && !vm.delegada && !vm.soAsMinhas && !vm.conferindo && queFaltam.length > 0
+    && queFaltam.every(e => (e.atual ? vistaOkAgora : vistasOk.includes(e.id)));
   const nDaVez = daVez?.n ?? 0;
   // a que falta no grupo vem antes do grupo seguinte (com as etapas do grupo livres, ela pode estar antes da da vez)
   const proxima = liberada ? visiveis.find(e => !e.daVez && e.situacao !== 'feita' && e.secao === daVez?.secao) || visiveis.find(e => e.n > nDaVez && e.situacao !== 'feita') || null : null;
@@ -246,7 +251,7 @@ export function Executor() {
     // icone do aviaozinho de papel, para mostrar que aquela etapa esta delegada"); feita, o check de sempre. Na final desde 19/11/2026.
     caixa: e.situacao === 'feita' && e.laranja ? 'laranja' as const : e.situacao === 'feita' ? 'marcada' as const
       : !vm.soAsMinhas && !vm.delegada && vm.comQuem(e.id) ? 'delegada' as const
-      : (e.daVez && liberada) || (e.atual && vistaOk) || (!e.daVez && !e.atual && vistasOk.includes(e.id)) ? 'marcada' as const : e.situacao === 'interrompida' ? 'parada' as const : 'vazia' as const,
+      : (e.daVez && liberada) || (e.atual && vistaOk) || ((!e.daVez || vm.diretorDeFora) && !e.atual && vistasOk.includes(e.id)) ? 'marcada' as const : e.situacao === 'interrompida' ? 'parada' as const : 'vazia' as const,
     // as da frente que ainda não foram feitas: mais apagadas; a próxima, liberada, revelada
     apagada: !vm.diretorDeFora && !vm.delegada && !vm.soAsMinhas && !!vm.etapa && e.n > nDaVez && e.situacao !== 'feita' && e.id !== proxima?.id && !vm.livre(e.id),
   }));
@@ -352,6 +357,12 @@ export function Executor() {
   const avisosDoExecutor = vm.carregando || !vm.etapa ? null : vm.dev && !vm.revendo ? (
     <div className="alerta-linha faixa-dev">
       <Alerta naLinha titulo="Modo desenvolvedor" texto="Os dados de verdade, mas o que você fizer fica só nesta tela: nada vai para o banco." />
+    </div>
+  ) : tudoVerde ? (
+    <div className="alerta-linha">
+      <Alerta naLinha tom="ok" titulo={'Tudo verde em ' + vm.rotuloCompetencia}>
+        <div className="btn-row"><button type="button" className="btn btn-primary" onClick={() => vm.concluirVerdes(queFaltam.map(e => e.id))}>Concluir a empresa</button></div>
+      </Alerta>
     </div>
   ) : vm.soOlhando ? (
     // o diretor numa etapa da frente da empresa de outra pessoa: só ver (o Próximo concluiria a da vez, não esta)
