@@ -41,6 +41,13 @@ const com = (lista: readonly string[], id: string) => (lista.includes(id) ? list
 /** o nome do arquivo que foi na mensagem, quando só ficou o nome (as de antes do botão Baixar) */
 const semMidia = (m: robos.MensagemDaConversa) => (m.midia || m.apagada || m.especial ? '' : /^(?:📎 ([^\n]+\.\w{3,4})$|\(arquivo ([^\n]+)\)$|mandou um[a]? [^:(\n]+\(([^)\n]+\.\w{3,4})\))/m.exec(m.texto)?.slice(1).find(Boolean) || '');
 
+/** os papéis de parede das Configurações (a cor fica no CSS, .papel-<id>) */
+export const PAPEIS = [{ id: 'padrao', nome: 'padrão' }, { id: 'verde', nome: 'verde' }, { id: 'azul', nome: 'azul' }, { id: 'roxo', nome: 'roxo' }, { id: 'vinho', nome: 'vinho' }, { id: 'terra', nome: 'terra' }] as const;
+export interface PrefsDoZap { papel: typeof PAPEIS[number]['id']; desenhos: boolean; /** o Liquid Glass */ vidro: boolean; letra: 'pequena' | 'media' | 'grande'; enter: boolean; avisos: boolean; previa: boolean; som: boolean }
+/** as classes da aparência escolhida, na caixa de fora */
+export const classesDoZap = (p: PrefsDoZap): string => ' papel-' + p.papel + ' letra-' + p.letra + (p.vidro ? ' vidro' : '') + (p.desenhos ? '' : ' liso');
+const PREFS: PrefsDoZap = { papel: 'padrao', desenhos: true, vidro: false, letra: 'media', enter: true, avisos: true, previa: true, som: false };
+
 /** uma mensagem que ainda está saindo */
 interface Saindo { conversa: string; texto: string }
 /** O arquivo de uma mensagem: buscando, o link (a foto, o áudio e o vídeo abrem na conversa) ou o erro. */
@@ -82,6 +89,8 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   const [silenciadas, setSilenciadas] = useGuardado<string[]>('zap-silenciadas', []);
   /** marcadas como não lidas à mão, até abrir */
   const [marcadas, setMarcadas] = useGuardado<string[]>('zap-marcadas', []);
+  const [guardadas, setPrefs] = useGuardado<Partial<PrefsDoZap>>('zap-prefs', {});
+  const prefs: PrefsDoZap = { ...PREFS, ...guardadas };
   const [pix, setPix] = useGuardado<robos.PixDaConversa | null>('zap-pix', null);
   const [estrelas, setEstrelas] = useGuardado<string[]>('zap-estrelas', []);
   const [painel, setPainel] = useState<PainelDaConversa>('');
@@ -235,7 +244,8 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     /** pode haver conversa mais antiga no banco */
     temMais: !!recentes && quantas < 1000 && recentes.length >= (admin ? quantas : 1), verMais: () => setQuantas(q => q + POR_VEZ),
     /** a mensagem nova, no aviso em cima do botão (null = nenhuma, ou já vista) */
-    aviso: novo && disponivel ? { id: novo.id, empresa: novo.empresa, texto: ultimaDoCliente(novo)?.texto || novo.ultimaTexto } : null,
+    aviso: novo && disponivel && prefs.avisos ? { id: novo.id, chave: marca(novo), empresa: novo.empresa, texto: prefs.previa ? ultimaDoCliente(novo)?.texto || novo.ultimaTexto : 'Mensagem nova' } : null,
+    nome, prefs, mudarPrefs: (p: Partial<PrefsDoZap>) => setPrefs(x => ({ ...x, ...p })),
     fecharAviso: () => ver(esperando),
     abrir: (id: string) => { ver(esperando.filter(c => c.id === id)); if (id !== idAberta) limpar(); setIdAberta(id); if (marcadas.includes(id)) setMarcadas(x => x.filter(y => y !== id)); },
     voltar: () => { if (aberta) ver([aberta]); limpar(); setIdAberta(''); },

@@ -6,9 +6,9 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { BotaoAnexar, CaixaDeCriar, Emojis, EspecialDaBolha, IconeDoArquivo, PreviaDosAnexos, type CriarNoZap } from './AnexosDoZap';
 import { AudioDoZap } from './AudioDoZap';
 import { BotaoDoZap, FotoDoCliente, ItemDoMenu, MenuDoZap, MenuNoPonteiro, type Ponto } from './BasicosDoZap';
-import { useGravador } from './gravador';
+import { tocarAviso, useGravador } from './gravador';
 import { IconeDoZap, Tiques } from './IconeDoZap';
-import { REACOES, type VmDosClientes } from './useClientesNoWhatsapp';
+import { classesDoZap, REACOES, type VmDosClientes } from './useClientesNoWhatsapp';
 
 type Aberta = NonNullable<VmDosClientes['aberta']>;
 type Mensagem = Aberta['mensagens'][number];
@@ -22,7 +22,8 @@ function irAte(ancora: string) {
 }
 
 export function AvisoDoCliente({ vm, abrir }: { vm: VmDosClientes; abrir: (id: string) => void }) {
-  const a = vm.aviso;
+  const a = vm.aviso, toque = vm.prefs.som ? a?.chave : '';
+  useEffect(() => { if (toque) tocarAviso(); }, [toque]);
   if (!a) return null;
   return (
     <div className="card suporte-aviso" role="status">
@@ -286,7 +287,7 @@ function Escrever({ vm, criar }: { vm: VmDosClientes; criar: (c: CriarNoZap) => 
         <BotaoDoZap icone="sorriso" rotulo="Emojis" onClick={() => setEmojis(x => !x)} />
         <textarea ref={campo} rows={1} placeholder="Digite uma mensagem" aria-label="Digite uma mensagem" maxLength={3000} value={vm.texto} onChange={e => vm.setTexto(e.target.value)}
           onPaste={e => { const f = Array.from(e.clipboardData.files); if (f.length && !e.clipboardData.getData('text/plain').trim()) { e.preventDefault(); vm.anexar(f); } }}
-          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); setEmojis(false); vm.enviar(); } }} />
+          onKeyDown={e => { if (e.key === 'Enter' && vm.prefs.enter && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); setEmojis(false); vm.enviar(); } }} />
         {vm.podeEnviar ? <button type="submit" className="zap-botao verde" title="Enviar" aria-label="Enviar"><IconeDoZap nome="enviar" /></button>
           : som.pode && !vm.aberta?.saindo && <BotaoDoZap icone="microfone" rotulo="Gravar áudio" onClick={som.comecar} />}
       </form>
@@ -364,5 +365,5 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
 
 /** a aba do balão: uma coisa de cada vez */
 export function AbaDoWhatsapp({ vm }: { vm: VmDosClientes }) {
-  return <div className="zap">{vm.contato || (vm.aberta && vm.painel) ? <PainelDoZap vm={vm} /> : vm.aberta ? <ConversaDoZap vm={vm} c={vm.aberta} /> : <ListaDeConversas vm={vm} />}</div>;
+  return <div className={'zap' + classesDoZap(vm.prefs)}>{vm.contato || (vm.aberta && vm.painel) ? <PainelDoZap vm={vm} /> : vm.aberta ? <ConversaDoZap vm={vm} c={vm.aberta} /> : <ListaDeConversas vm={vm} />}</div>;
 }

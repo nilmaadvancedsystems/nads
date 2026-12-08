@@ -2,7 +2,7 @@
 // de criar enquete, evento, contato, Pix e a câmera.
 import { robos } from '@nads/core';
 import { Interruptor } from '@nads/ui';
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { BotaoDoZap, EMOJIS, FotoDoCliente, ItemDoMenu, MenuDoZap } from './BasicosDoZap';
 import { IconeDoZap } from './IconeDoZap';
 import type { VmDosClientes } from './useClientesNoWhatsapp';
@@ -97,20 +97,21 @@ export function Emojis({ por }: { por: (emoji: string) => void }) {
 }
 
 /** a caixa por cima da conversa, com o X e o botão redondo de enviar */
-function Caixa({ titulo, fechar, botao, pronto, enviar, children }: { titulo: string; fechar: () => void; /** com o nome, Cancelar e ele no lugar do botão redondo */ botao?: string; pronto?: boolean; enviar?: () => void; children: ReactNode }) {
+function Caixa({ titulo, fechar, botao, pronto, solta, enviar, children }: { /** o conteúdo já é um formulário */ solta?: boolean; titulo: string; fechar: () => void; /** com o nome, Cancelar e ele no lugar do botão redondo */ botao?: string; pronto?: boolean; enviar?: () => void; children: ReactNode }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') fechar(); };
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
   }, [fechar]);
+  const Tag = solta ? 'div' : 'form';
   return (
     <div className="zap-veu" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) fechar(); }}>
-      <form className="zap-criar" role="dialog" aria-label={titulo} onSubmit={e => { e.preventDefault(); if (pronto) enviar?.(); }}>
+      <Tag className="zap-criar" role="dialog" aria-label={titulo} onSubmit={solta ? undefined : (e: FormEvent) => { e.preventDefault(); if (pronto) enviar?.(); }}>
         <header><BotaoDoZap icone="fechar" rotulo="Fechar" onClick={fechar} /><span>{titulo}</span></header>
         <div className="zap-criar-corpo">{children}</div>
         {enviar && botao && <footer><button type="button" className="zap-cancelar" onClick={fechar}>Cancelar</button><button type="submit" className="zap-salvar" disabled={!pronto}>{botao}</button></footer>}
         {enviar && !botao && <button type="submit" className="zap-botao verde zap-mandar" title="Enviar" aria-label="Enviar" disabled={!pronto}><IconeDoZap nome="enviar" cheio /></button>}
-      </form>
+      </Tag>
     </div>
   );
 }
@@ -163,27 +164,30 @@ function MandarContato({ vm, fechar }: { vm: VmDosClientes; fechar: () => void }
   );
 }
 
-/** a chave fica guardada com a pessoa: na primeira vez ela cadastra, depois só confirma */
-function MandarPix({ vm, fechar }: { vm: VmDosClientes; fechar: () => void }) {
+/** cadastrar a chave Pix, no clipe e nas Configurações; ela fica guardada com a pessoa */
+export function FormDoPix({ vm, cancelar }: { vm: VmDosClientes; cancelar?: () => void }) {
   const id = useId();
-  const [d, setD] = useState<robos.PixDaConversa>(vm.pix || { tipo: 'pix', forma: 'celular', chave: '', nome: '' });
-  const p = vm.pix;
-  if (p) {
-    return (
-      <Caixa titulo="Enviar chave Pix" fechar={fechar} botao="Enviar" pronto enviar={() => { if (vm.mandarEspecial(p)) fechar(); }}>
-        <p className="zap-pix-dica">{vm.aberta?.grupo ? 'Todas as pessoas no grupo poderão copiar sua chave Pix a partir da conversa.' : 'O cliente poderá copiar sua chave Pix a partir da conversa.'}</p>
-        <div className="zap-pix"><span className="zap-pix-selo"><IconeDoZap nome="pix" cheio /></span><span><b>{p.nome}</b><small>{robos.FORMAS_DO_PIX[p.forma]} {p.chave}</small></span><BotaoDoZap icone="lapis" rotulo="Trocar a chave" onClick={vm.largarPix} /></div>
-      </Caixa>
-    );
-  }
+  const [d, setD] = useState<robos.PixDaConversa>({ tipo: 'pix', forma: 'celular', chave: '', nome: '' });
   return (
-    <Caixa titulo="Chave Pix" fechar={fechar} botao="Salvar" pronto={!!d.chave.trim() && !!d.nome.trim()} enviar={() => vm.guardarPix(d)}>
+    <form className="zap-pix-form" onSubmit={e => { e.preventDefault(); e.stopPropagation(); vm.guardarPix(d); }}>
       <span className="zap-pix-selo grande"><IconeDoZap nome="pix" cheio /></span>
       <b className="zap-pix-titulo">Adicione sua chave Pix para que ela possa ser compartilhada e copiada com facilidade</b>
       <label htmlFor={id} className="zap-caixinha"><small>Tipo</small><select id={id} value={d.forma} onChange={e => setD({ ...d, forma: e.target.value as robos.FormaDoPix })}>{Object.entries(robos.FORMAS_DO_PIX).map(([v, r]) => <option key={v} value={v}>{r}</option>)}</select></label>
       <label htmlFor={id + 'c'} className="zap-caixinha"><small>Chave Pix</small><input id={id + 'c'} type="text" autoFocus autoComplete="off" maxLength={120} value={d.chave} onChange={e => setD({ ...d, chave: e.target.value })} /></label>
       <label htmlFor={id + 'n'} className="zap-caixinha"><small>Nome completo na conta</small><input id={id + 'n'} type="text" autoComplete="off" maxLength={56} value={d.nome} onChange={e => setD({ ...d, nome: e.target.value })} /></label>
       <small className="zap-pix-conta">{d.nome.length}/56</small>
+      <footer>{cancelar && <button type="button" className="zap-cancelar" onClick={cancelar}>Cancelar</button>}<button type="submit" className="zap-salvar" disabled={!d.chave.trim() || !d.nome.trim()}>Salvar</button></footer>
+    </form>
+  );
+}
+/** na primeira vez a pessoa cadastra a chave; depois só confirma */
+function MandarPix({ vm, fechar }: { vm: VmDosClientes; fechar: () => void }) {
+  const p = vm.pix;
+  if (!p) return <Caixa titulo="Chave Pix" fechar={fechar} solta><FormDoPix vm={vm} cancelar={fechar} /></Caixa>;
+  return (
+    <Caixa titulo="Enviar chave Pix" fechar={fechar} botao="Enviar" pronto enviar={() => { if (vm.mandarEspecial(p)) fechar(); }}>
+      <p className="zap-pix-dica">{vm.aberta?.grupo ? 'Todas as pessoas no grupo poderão copiar sua chave Pix a partir da conversa.' : 'O cliente poderá copiar sua chave Pix a partir da conversa.'}</p>
+      <div className="zap-pix"><span className="zap-pix-selo"><IconeDoZap nome="pix" cheio /></span><span><b>{p.nome}</b><small>{robos.FORMAS_DO_PIX[p.forma]} {p.chave}</small></span><BotaoDoZap icone="lapis" rotulo="Trocar a chave" onClick={vm.largarPix} /></div>
     </Caixa>
   );
 }
