@@ -9,7 +9,7 @@ import { NovaEntrega } from '../telas/entregas/NovaEntrega';
 import { PainelDeEntregas } from '../telas/entregas/PainelDeEntregas';
 import { RotaDeEntregas } from '../telas/entregas/RotaDeEntregas';
 import { CascaTarefas } from './CascaTarefas';
-import { aplicacao, aplicacoesDe, BASE, caminhoDaPagina, CARTEIRA_PARA_O_FINANCEIRO, RELATORIOS_DO_FISCAL, RELATORIOS_PARA_O_FISCAL, type IdAplicacao } from './navegacao';
+import { aplicacao, aplicacoesDe, BASE, caminhoDaPagina, CARTEIRA_PARA_O_FINANCEIRO, ehDoPonto, RELATORIOS_DO_FISCAL, RELATORIOS_PARA_O_FISCAL, type IdAplicacao } from './navegacao';
 import { useOperador, type Operador } from './operador';
 import type { IdPaginaAdmin } from '../../admin/casca/navegacao';
 
@@ -91,7 +91,8 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     case 'minhas-empresas': return <MinhasEmpresas />;
     // as Empresas, o Painel, a Visão geral e as Paradas do Fiscal saíram (27/10/2026): ficam as ferramentas
     case 'fiscal': return pagina === 'sintegra' ? <PaginaSintegra /> : pagina === 'faturamento' ? <FaturamentoDosClientes /> : pagina === 'simples' ? <CalculadoraDoSimples /> : pagina === 'rateio-frete' ? <RateioDeFrete /> : pagina === 'fator-r' ? <ProjecaoDoFatorR /> : pagina === 'sieg' ? <BaixarDoSieg /> : pagina === 'antecipacao-es' ? <AntecipacaoIcms /> : pagina === 'auditoria-itens' ? <AuditoriaDeItens /> : pagina === 'cartas' ? <CartasDoFiscal /> : pagina.startsWith('papel-') ? <Relatorios pagina={pagina.slice('papel-'.length)} /> : pagina === 'tabelas-reforma' ? <TabelasDaReforma /> : pagina === 'relatorio-presumido' || pagina === 'particularidades-presumido' ? <RelatorioGeral regime="lp" /> : pagina === 'relatorio-simples' || pagina === 'relatorio' || pagina === 'controle-tributos' || pagina === 'particularidades-simples' ? <RelatorioGeral regime="sn" /> : <Reinf />;
-    case 'dp': return ABAS_DO_PAINEL.includes(pagina as AbaDoPainel) ? <PainelDoDp aba={pagina as AbaDoPainel} /> : pagina === 'configuracoes' ? <ConfiguracoesDoDp /> : pagina === 'fgts' ? <FgtsDoDp /> : pagina === 'envios' ? <EnviosDoDp /> : pagina === 'legislacao' ? <LegislacaoDoDp /> : <VisaoContabil pagina={pagina} dep="dp" />;
+    // o Ponto do escritório (07/12/2026, no lugar do Expert Ponto) é uma aba do DP desde 08/12/2026
+    case 'dp': return ehDoPonto(pagina) ? <Ponto pagina={pagina.slice('ponto-'.length)} /> : ABAS_DO_PAINEL.includes(pagina as AbaDoPainel) ? <PainelDoDp aba={pagina as AbaDoPainel} /> : pagina === 'configuracoes' ? <ConfiguracoesDoDp /> : pagina === 'fgts' ? <FgtsDoDp /> : pagina === 'envios' ? <EnviosDoDp /> : pagina === 'legislacao' ? <LegislacaoDoDp /> : <VisaoContabil pagina={pagina} dep="dp" />;
     case 'senhas': return pagina === 'acesso' ? <AcessoAoCofre /> : pagina === 'gov' ? <ContasGov /> : pagina === 'certificados' ? <Certificados /> : <SenhasDasEmpresas />;
     // as Configurações (28/10/2026): a Equipe e as páginas do admin (as Empresas têm rota própria, CadastroAberto)
     case 'cadastro': return pagina === 'usuarios' ? <UsuariosDoNads /> : pagina === 'releitura' ? <ReleituraDosExtratos /> : <TelaDoAdmin pagina={pagina as IdPaginaAdmin} />;
@@ -111,8 +112,6 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     case 'administrativo': return <Administrativo pagina={pagina} />;
     // a Tela de Insights (18/11/2026, ficha tela-de-insights): só Diretor e admin
     case 'insights': return <Insights pagina={pagina} />;
-    // o Ponto do escritório (07/12/2026): a folha, o banco de horas e o relógio, no lugar do Expert Ponto
-    case 'ponto': return <Ponto pagina={pagina} />;
     case 'lancatudo': return <Lancatudo pagina={pagina} />;
     // o Alterdata (02/12/2026, só no modo desenvolvedor): o balancete e o razão lidos do backup
     case 'alterdata': return pagina === 'erros' ? <ErrosDoBalancete /> : <ModuloAlterdata />;
@@ -154,6 +153,8 @@ export function AplicacaoAberta() {
   // o Mandei saiu (26/11/2026: "remove o madei"): o endereço dele leva para a Área do Cliente
   // o módulo Relatórios virou a aba Relatórios do Fiscal (02/12/2026): os endereços dele levam para lá
   if (app === 'relatorios') return <Navigate to={caminhoDaPagina('fiscal', RELATORIOS_PARA_O_FISCAL[pagina] || RELATORIOS_DO_FISCAL[0])} replace />;
+  // o módulo Ponto virou a aba Ponto do DP (08/12/2026)
+  if (app === 'ponto') return <Navigate to={caminhoDaPagina('dp', 'ponto-' + (pagina || 'folha'))} replace />;
   if (app === 'mandei') return <Navigate to={caminhoDaPagina('area-cliente', 'hoje')} replace />;
   // as Comissões da equipe e o Enviar holerites saíram da Carteira para o Financeiro (12/11/2026): os links antigos levam para lá
   if (app === 'carteira' && CARTEIRA_PARA_O_FINANCEIRO[pagina]) return <Navigate to={caminhoDaPagina('financeiro', CARTEIRA_PARA_O_FINANCEIRO[pagina])} replace />;

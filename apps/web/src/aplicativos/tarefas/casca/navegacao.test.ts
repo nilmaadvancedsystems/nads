@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { aplicacoesDe, ehDiretor, podeMexerNoCadastro, podeTrocarRazaoSocial, podeVerOFinanceiro } from './navegacao';
+import { aplicacoesDe, ehDiretor, ehDoPonto, podeMexerNoCadastro, podeTrocarRazaoSocial, podeVerOFinanceiro } from './navegacao';
 import type { Operador } from './operador';
 
 const op = (nivel: Operador['nivel'], admin = false): Operador => ({ nome: 'X', departamento: 'contabil', nivel, admin, desenvolvedor: false });
@@ -133,5 +133,22 @@ describe('a DEFIS (07/12/2026: "libera pra todos do fiscal")', () => {
     expect(vê(op('pleno', true))).toBe(true);
     expect(vê(op('pleno'))).toBe(false);
     expect(vê({ ...op('pleno'), departamento: 'dp' })).toBe(false);
+  });
+});
+
+describe('o Ponto dentro do DP (08/12/2026: "coloca o ponto dentro do dp")', () => {
+  const paginas = (o: Operador) => aplicacoesDe(o).find(a => a.id === 'dp')?.paginas.map(p => p.id) ?? [];
+  const doPonto = (o: Operador) => paginas(o).filter(ehDoPonto).length;
+  it('só o Diretor e o Dono veem o Ponto; o DP e o admin sem esse nível, só o resto do DP', () => {
+    expect(doPonto({ ...op('senior'), departamento: 'dp' })).toBe(0);
+    expect(doPonto(op('senior', true))).toBe(0);
+    expect(paginas({ ...op('senior'), departamento: 'dp' })).toContain('obrigacoes');
+    expect(doPonto(op('dono', true))).toBe(6);
+    expect(paginas(op('dono', true))).toContain('obrigacoes');
+  });
+  it('o Diretor de outro setor, sem ser admin, entra no DP só pelo Ponto; os outros setores não veem o DP', () => {
+    expect(paginas(op('diretor')).every(ehDoPonto)).toBe(true);
+    expect(doPonto(op('diretor'))).toBe(6);
+    expect(paginas(op('pleno'))).toEqual([]);
   });
 });
