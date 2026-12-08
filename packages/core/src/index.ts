@@ -39,3 +39,5 @@ export * as reforma from './reforma';
 export * as ponto from './ponto';
 // a planilha da DEFIS a partir do balancete e do razão do Alterdata (07/12/2026)
 export * as defis from './defis';
+// as compras das empresas Forestry: a planilha do Aegro com as notas do backup do Alterdata (08/12/2026)
+export * as forestry from './forestry';
