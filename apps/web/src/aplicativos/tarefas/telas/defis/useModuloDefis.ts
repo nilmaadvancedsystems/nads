@@ -51,7 +51,8 @@ export function useModuloDefis() {
     (async () => {
       const contabil = defis.apurarDefis(ano, dados);
       const comFolha = dp?.dados ? defis.comODp(contabil, dp.dados) : contabil;
-      const apuracao = totais?.dados?.das ? defis.comODas(comFolha, totais.dados.das) : comFolha;
+      const comServicos = totais?.dados?.tomados ? defis.comOsTomados(comFolha, totais.dados.tomados) : comFolha;
+      const apuracao = totais?.dados?.das ? defis.comODas(comServicos, totais.dados.das) : comServicos;
       const bytes = await defis.preencherPlanilhaDaDefis(await defis.modeloDaDefis(ano), apuracao, { empresa: nome, manterSocios: false, ...(totais?.dados ? defis.fiscalDosTotais(ano, totais.dados) : {}) });
       const { abas } = await entregas.lerPlanilhaNoNavegador('defis.xlsx', bytes);
       if (valendo) setAberta({ chave, bytes, abas, erro: '' });

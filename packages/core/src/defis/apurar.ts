@@ -8,7 +8,9 @@
 //     serviços tomados e frete (CT-e): pelo que foi LANÇADO na despesa do mês (o pagamento dessas contas não conta, a não
 //     ser que a despesa esteja em conta de outro nome e não apareça na coluna);
 //   - o imposto, a guia ou a folha APURADOS e sem o pagamento lançado contam no mês seguinte ao da apuração, até o que
-//     ficou em aberto na conta a pagar (são os "previstos": em laranja na planilha);
+//     ficou em aberto na conta a pagar (são os "previstos": em laranja na planilha). O ICMS antecipado e a diferença de
+//     alíquota vencem dois meses depois, e o ICMS-ST, três (08/12/2026; é o que os pagamentos lançados mostram);
+//   - o honorário do escritório lançado na conta de serviços tomados vai para a coluna Honorário (08/12/2026);
 //   - o adiantamento (a funcionário ou fornecedor) conta quando é baixado contra a conta que ele pagou, não quando sai;
 //   - do FGTS sai o crédito consignado que a guia do mês anterior recolheu junto;
 //   - o quadro de entradas e saídas e o faturamento saem do contábil quando não há as notas do Fiscal;
@@ -148,13 +150,15 @@ export interface ApuracaoDaDefis {
 
 /** as colunas em que o apurado serve quando falta o pagamento */
 const PREVISTAS: ReadonlySet<string> = new Set<ColunaDaDre>(['salario', 'decimo13', 'ferias', 'rescisao', 'prolabore', 'irrf', 'gps', 'fgts', 'das', 'icmsAntecipado', 'icmsSt', 'difal']);
+/** quantos meses depois de apurado se paga; as outras colunas, um */
+const MESES_ATE_PAGAR: Partial<Record<ColunaDaDre, number>> = { icmsAntecipado: 2, difal: 2, icmsSt: 3 };
 /** as colunas que valem pelo lançamento da despesa */
 const LANCADAS: ReadonlySet<string> = new Set<ColunaDaDre>(['dupFreteVista', 'servicosTomados', 'aluguel', 'internet', 'telefone', 'energia', 'agua', 'honorarios']);
 const resultado = (c: LadoDaDefis) => !/^[12]/.test(c.classificador);
 
 const normal = (s: string) => s.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toUpperCase().replace(/\s+/g, ' ').trim();
 
-const SERVICO_TOMADO = /SERVICOS? (PRESTADOS? )?((DE|POR) )?TERCEIROS|SERVICOS? TOMADOS|SERVICOS? PRESTADOS? (PJ|PF)\b/;
+const SERVICO_TOMADO = /SERVICOS? (PRESTADOS? )?((DE|POR) )?TERCEIROS?\b|SERVICOS? (DE )?TOMADOS|SERVICOS? PRESTADOS? (PJ|PF)\b/;
 /** o que se compra para usar: no Fiscal é nota de uso e consumo */
 const PARA_USAR = /USO E CONSUMO|MATERIA(L|IS) (DE|PARA) (USO|CONSUMO|ESCRITORIO|EXPEDIENTE|LIMPEZA|CONSTRUCAO)|COMBUSTIVE|\bPECAS\b|GENEROS ALIMENTICIOS/;
 /** a conta de venda, pelo grupo ou pelo nome (há plano com a venda fora da receita bruta) */
@@ -252,6 +256,9 @@ function destinoPeloNome(plano: ReturnType<typeof planoDe>, c: LadoDaDefis): Des
   return REGRAS.find(([, re]) => re.test(nome))?.[0] ?? null;
 }
 
+/** a conta a pagar ao escritório de contabilidade (o próprio) ou a de honorários */
+const ehDoEscritorio = (c: LadoDaDefis | null) => !!c && c.classificador.startsWith('2') && /^NILMA DIAS\b|^HONORARIOS? (CONTAB|A PAGAR)/.test(normal(c.descricao));
+
 const emCentavos = (n: number) => Math.round(n * 100);
 const emReais = (c: number) => c / 100;
 const doze = () => Array<number>(12).fill(0);
@@ -342,7 +349,8 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
 
   const valores = competencias.map(() => Object.fromEntries(COLUNAS_DA_DRE.map(c => [c.id, 0])) as Record<ColunaDaDre, number>);
   const fornecedores = doze(), emprestimosPagos = doze();
-  // as despesas que valem pelo lançamento: o débito na conta de resultado, menos o que voltou
+  // as despesas que valem pelo lançamento: o débito na conta de resultado, menos o que voltou. O honorário que está na
+  // conta de serviços tomados fica à parte, com o código reduzido negativo
   const lancados = new Map<number, { lado: LadoDaDefis; destino: ColunaDaDre; meses: number[] }>();
   const consignado = doze();
   const entradas = { compra: 0, usoConsumo: 0, cte: 0, servico: 0, ativo: 0, devolucaoVenda: 0, transferencia: 0 } as Record<Entrada, number>;
@@ -360,13 +368,15 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
       const { debito: d, credito: c } = l;
       if (d) {
         const destino = resultado(d) ? destinoPeloNome(plano, d) : null;
+        const honorario = destino === 'servicosTomados' && ehDoEscritorio(c);
         if (destino && LANCADAS.has(destino)) {
-          let x = lancados.get(d.reduzida);
-          if (!x) lancados.set(d.reduzida, x = { lado: d, destino: destino as ColunaDaDre, meses: doze() });
+          const chave = honorario ? -d.reduzida : d.reduzida;
+          let x = lancados.get(chave);
+          if (!x) lancados.set(chave, x = { lado: d, destino: honorario ? 'honorarios' : destino as ColunaDaDre, meses: doze() });
           x.meses[mes] += valor;
         }
         const tipo = compraDe(d, c);
-        if (tipo) {
+        if (tipo && !honorario) {
           entradas[tipo] += valor;
           const colunas = DUPLICATA[tipo];
           if (colunas) dup[mes][colunas[c && (plano.ehDisponivel(c) || plano.ehAdiantamento(c)) ? 1 : 0]] += valor;
@@ -384,7 +394,7 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
           faturamento[servico && !carga ? 'servico' : 'comercio'][mes] += valor;
         }
         // o que voltou de uma despesa lançada (dinheiro de volta ou a conta a pagar estornada)
-        const x = lancados.get(c.reduzida);
+        const x = lancados.get(ehDoEscritorio(d) && lancados.has(-c.reduzida) ? -c.reduzida : c.reduzida);
         if (x && d && (plano.ehDisponivel(d) || plano.ehFornecedor(d) || destinoPeloNome(plano, d) === x.destino)) x.meses[mes] -= valor;
       }
     }
@@ -419,7 +429,7 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
     });
     return { reduzida: p.lado.reduzida, classificador: p.lado.classificador, descricao: p.lado.descricao, destino, base: 'pago', meses: p.meses.map(emReais), total: somaDe(p.meses) };
   });
-  // o apurado sem pagamento: em cada conta a pagar, o que entrou no mês (menos o que saiu sem ser pagamento) vence no outro
+  // o apurado sem pagamento: em cada conta a pagar, o que entrou no mês (menos o que saiu sem ser pagamento) vence depois
   const apurado = new Map<number, { destino: ColunaDaDre; meses: number[] }>();
   const mexer = (lado: LadoDaDefis | null, outro: LadoDaDefis | null, mes: number, valor: number) => {
     if (!lado || !lado.classificador.startsWith('2') || (outro && (plano.ehDisponivel(outro) || plano.ehAdiantamento(outro)))) return;
@@ -437,17 +447,18 @@ export function apurarDefis(ano: number, meses: readonly MesDoAlterdata[], ajust
     }
   });
   const previstos = new Set<string>();
-  // vence no mês seguinte: só até o mês depois do último com lançamento
   const ultimoMes = porMes.reduce((u, m, i) => (m?.lancamentos.length ? i : u), -1);
   for (const [reduzida, { destino, meses: entrou }] of apurado) {
     const saiu = pagos.get(reduzida)?.meses ?? doze();
-    const ultimo = Math.min(11, ultimoMes + 1);
-    // o pago em janeiro é o que vinha do ano anterior: não abate o apurado deste ano
-    const doAnoAnterior = Math.min(saiu[0], Math.max(0, emCentavos(porMes[0]?.contas.find(c => c.tipo === 1 && c.reduzida === reduzida)?.saldoAnterior ?? 0)));
-    let aberto = entrou.slice(0, ultimo).reduce((s, v) => s + v, 0) - saiu.reduce((s, v) => s + v, 0) + doAnoAnterior;
-    for (let i = ultimo; i > 0 && aberto > 0; i--) {
-      if (saiu[i] || entrou[i - 1] <= 0) continue;
-      const v = Math.min(aberto, entrou[i - 1]);
+    const prazo = MESES_ATE_PAGAR[destino] ?? 1;
+    // só até vencer o último mês com lançamento
+    const ultimo = Math.min(11, ultimoMes + prazo);
+    // o pago antes de vencer o de janeiro é o que vinha do ano anterior: não abate o apurado deste ano
+    const doAnoAnterior = Math.min(saiu.slice(0, prazo).reduce((s, v) => s + v, 0), Math.max(0, emCentavos(porMes[0]?.contas.find(c => c.tipo === 1 && c.reduzida === reduzida)?.saldoAnterior ?? 0)));
+    let aberto = entrou.slice(0, Math.max(0, ultimo - prazo + 1)).reduce((s, v) => s + v, 0) - saiu.reduce((s, v) => s + v, 0) + doAnoAnterior;
+    for (let i = ultimo; i >= prazo && aberto > 0; i--) {
+      if (saiu[i] || entrou[i - prazo] <= 0) continue;
+      const v = Math.min(aberto, entrou[i - prazo]);
       valores[i][destino] += v;
       aberto -= v;
       previstos.add(destino + ':' + i);

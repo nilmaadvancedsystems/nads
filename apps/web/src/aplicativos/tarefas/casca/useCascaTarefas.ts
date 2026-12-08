@@ -5,7 +5,7 @@ import { useRetorno, type NomeIcone } from '@nads/ui';
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { VERSAO_SISTEMA } from '../../../versao';
-import { aplicacao, aplicacoesDe, BASE, caminhoDaPagina, FERRAMENTAS_DO_FISCAL, RELATORIOS_DO_FISCAL, type IdAplicacao } from './navegacao';
+import { aplicacao, aplicacoesDe, BASE, caminhoDaPagina, ehDoPonto, FERRAMENTAS_DO_FISCAL, RELATORIOS_DO_FISCAL, type IdAplicacao } from './navegacao';
 import { useOperador, type Operador } from './operador';
 import { useAcesso, useTarefasDelegadas } from '../dados/repo';
 import { usePessoal } from '../telas/pessoal/contexto';
@@ -31,7 +31,7 @@ export function useCascaTarefas(app: IdAplicacao, pagina: string) {
   const inicioNovo = useNovidade('inicio-novo') && app === 'inicio';
   const comAbas = inicioNovo || app === 'administrativo' || app === 'fiscal' || app === 'financeiro' || app === 'dp' || (app === 'carteira' && (a?.paginas.length ?? 0) > 1);
   // dentro das abas Ferramentas e Relatórios do Fiscal (02/12/2026), as páginas delas ficam na barra lateral
-  const grupoDa = (id: string): 'ferramentas' | 'relatorios' | null => (app !== 'fiscal' ? null : FERRAMENTAS_DO_FISCAL.includes(id) ? 'ferramentas' : RELATORIOS_DO_FISCAL.includes(id) ? 'relatorios' : null);
+  const grupoDa = (id: string): 'ferramentas' | 'relatorios' | 'ponto' | null => (app === 'dp' && ehDoPonto(id) ? 'ponto' : app !== 'fiscal' ? null : FERRAMENTAS_DO_FISCAL.includes(id) ? 'ferramentas' : RELATORIOS_DO_FISCAL.includes(id) ? 'relatorios' : null);
   const grupoAberto = comAbas ? grupoDa(pagina) : null;
   const emFerramentas = grupoAberto != null;
   const pessoal = usePessoal();
@@ -92,9 +92,11 @@ export function useCascaTarefas(app: IdAplicacao, pagina: string) {
       ...(app === 'fiscal' ? [{ id: 'ferramentas', rotulo: 'Ferramentas', icone: 'wrench' as NomeIcone, ativa: grupoAberto === 'ferramentas' },
         // a aba Relatórios, ao lado da Ferramentas (02/12/2026): as cartas e os papéis para imprimir
         { id: 'relatorios', rotulo: 'Relatórios', icone: 'printer' as NomeIcone, ativa: grupoAberto === 'relatorios' }] : []),
+      // a aba Ponto do DP (08/12/2026), com as páginas dele na barra lateral
+      ...(app === 'dp' && a?.paginas.some(p => ehDoPonto(p.id)) ? [{ id: 'ponto', rotulo: 'Ponto', icone: 'clock' as NomeIcone, ativa: grupoAberto === 'ponto' }] : []),
     ] : [],
     /** a aba do alto (o Cadastro): a página, mantendo a competência */
-    onPagina: (id: string) => inicioNovo ? navegar(BASE + '/inicio?aba=' + id, { replace: true }) : navegar(caminhoDaPagina(app, id === 'ferramentas' ? FERRAMENTAS_DO_FISCAL[0] : id === 'relatorios' ? RELATORIOS_DO_FISCAL[0] : id) + search),
+    onPagina: (id: string) => inicioNovo ? navegar(BASE + '/inicio?aba=' + id, { replace: true }) : navegar(caminhoDaPagina(app, id === 'ferramentas' ? FERRAMENTAS_DO_FISCAL[0] : id === 'relatorios' ? RELATORIOS_DO_FISCAL[0] : id === 'ponto' ? 'ponto-folha' : id) + search),
     // o Início já tem o item dele no alto da gaveta
     // as Configurações saem da lista: ficam no pé da gaveta, só com o ícone da engrenagem (Vitor, 28/10/2026)
     // o Lançatudo sai da gaveta (25/11/2026: "remove o lanca tudo do menu lateral"): ele mora no minimum, como o Extratudo; o link

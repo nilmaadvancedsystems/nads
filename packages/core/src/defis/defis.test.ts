@@ -185,6 +185,29 @@ describe('as regras acertadas nas outras empresas', () => {
     expect(wb.getWorksheet('DRE')!.getCell('Q5').font.color?.argb).toBe('FFE26B0A');
     expect(wb.getWorksheet('DRE')!.getCell('Q4').font?.color?.argb).not.toBe('FFE26B0A');
   });
+  it('o ICMS antecipado e a diferença de alíquota vencem dois meses depois, e o ICMS-ST, três', () => {
+    const despesa = lado(82, '4.1.3.01.009', 'ICMS');
+    const antecipado = lado(83, '2.1.3.01.002', 'ICMS Antecipação a Recolher'), difal = lado(84, '2.1.3.01.003', 'ICMS Diferença de Alíquota a Recolher'), st = lado(85, '2.1.3.01.004', 'ICMS ST a Recolher');
+    const a = apurarDefis(2026, [
+      mes('2026-01', [antecipado, difal, st].map(c => lanc('2026-01-31', despesa, c, 100)).concat(lanc('2026-01-15', antecipado, banco, 70)), [conta(antecipado, 90)]),
+      // o pago em fevereiro ainda é do ano anterior (havia 90 em aberto): não abate o de janeiro
+      mes('2026-02', [lanc('2026-02-15', antecipado, banco, 20), lanc('2026-02-28', despesa, antecipado, 40)]),
+      mes('2026-03', [lanc('2026-03-15', antecipado, banco, 100)]),
+      mes('2026-11', [lanc('2026-11-30', despesa, st, 500)]),
+    ]);
+    const coluna = (id: 'icmsAntecipado' | 'difal' | 'icmsSt') => a.meses.map(m => m[id]);
+    expect(coluna('icmsAntecipado')).toEqual([70, 20, 100, 40, 0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(coluna('difal')).toEqual([0, 0, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    // o de novembro vence no outro ano
+    expect(coluna('icmsSt')).toEqual([0, 0, 0, 100, 0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+  it('o honorário do escritório na conta de serviços tomados vai para a coluna Honorário', () => {
+    const tomados = lado(86, '4.1.2.01.020', 'Despesas com Serviços Tomados'), escritorio = lado(87, '2.1.1.01.050', 'Nilma Dias Oliveira - ME');
+    const a = apurar(lanc(dia, tomados, escritorio, 300), lanc(dia, tomados, fornecedor, 80), lanc(dia, escritorio, banco, 300), lanc(dia, escritorio, tomados, 50));
+    expect(a.meses[0].honorarios).toBe(250);
+    expect(a.meses[0].servicosTomados).toBe(80);
+    expect(a.contabil.entradas.servico).toBe(80);
+  });
   it('o transporte de carga é serviço no quadro e 8% no lucro; o de passageiros fica nos 32%', () => {
     const a = apurar(lanc(dia, caixa, lado(80, '5.1.1.01.003', 'Prestação de Serviços de Transporte'), 400), lanc(dia, caixa, lado(81, '5.1.1.01.004', 'Prestação de Serviço de Transporte de Passageiros'), 70));
     expect(a.contabil.saidas.servico).toBe(470);

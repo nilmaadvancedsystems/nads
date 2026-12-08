@@ -28,7 +28,7 @@ export const RELATORIOS_DO_FISCAL: readonly string[] = ['cartas', 'papel-etiquet
 /** /tarefas/relatorios/<página> (o módulo de 02/12/2026) -> a página do Fiscal */
 export const RELATORIOS_PARA_O_FISCAL: Record<string, string> = { cartas: 'cartas', etiquetas: 'papel-etiquetas', protocolo: 'papel-protocolo', extratos: 'papel-extratos', reinf: 'papel-reinf' };
 
-export type IdAplicacao = 'inicio' | 'minhas-empresas' | 'lancatudo' | 'alterdata' | 'defis' | 'lcdpr' | 'shadersci' | 'controle-contabil' | 'contabil' | 'cadastro' | 'fiscal' | 'dp' | 'senhas' | 'drive' | 'contato' | 'mandei' | 'financeiro' | 'entregas' | 'area-cliente' | 'ferramentas' | 'arquivo-fisico' | 'carteira' | 'administrativo' | 'insights' | 'ponto' | 'desenvolvedor';
+export type IdAplicacao = 'inicio' | 'minhas-empresas' | 'lancatudo' | 'alterdata' | 'defis' | 'lcdpr' | 'shadersci' | 'controle-contabil' | 'contabil' | 'cadastro' | 'fiscal' | 'dp' | 'senhas' | 'drive' | 'contato' | 'mandei' | 'financeiro' | 'entregas' | 'area-cliente' | 'ferramentas' | 'arquivo-fisico' | 'carteira' | 'administrativo' | 'insights' | 'desenvolvedor';
 
 export interface Pagina {
   id: string; rotulo: string; icone: NomeIcone; titulo: string; /** a logo da marca no lugar do ícone (fgts na lateral; as outras nas abas do Fiscal) */ marca?: 'fgts' | 'simples' | 'receita' | 'sped' | 'sieg';
@@ -178,6 +178,14 @@ export const APLICACOES: readonly Aplicacao[] = [
     // os textos de consulta que vieram do Toriba (Vitor, 14/10/2026: "importa as legislações em uma aba no DP")
     { id: 'legislacao', rotulo: 'Legislação', icone: 'scale', titulo: 'Legislação' },
     { id: 'configuracoes', rotulo: 'Configurações', icone: 'settings', titulo: 'Configurações' },
+    // o Ponto do escritório (no lugar do Expert Ponto), numa aba do DP desde 08/12/2026 ("coloca o ponto dentro do dp"): as páginas
+    // dele ficam na barra lateral, como as Ferramentas do Fiscal; só o Diretor e o Dono (aplicacoesDe)
+    { id: 'ponto-folha', rotulo: 'Folha de ponto', icone: 'clock', titulo: 'Folha de ponto', secao: 'Ponto' },
+    { id: 'ponto-banco', rotulo: 'Banco de horas', icone: 'scale', titulo: 'Banco de horas', secao: 'Ponto' },
+    { id: 'ponto-funcionarios', rotulo: 'Funcionários', icone: 'equipe', titulo: 'Funcionários', secao: 'Ponto' },
+    { id: 'ponto-importar', rotulo: 'Importar do relógio', icone: 'upload', titulo: 'Importar do relógio', secao: 'Ponto' },
+    { id: 'ponto-configuracoes', rotulo: 'Configurações', icone: 'settings', titulo: 'Configurações do ponto', secao: 'Ponto' },
+    { id: 'ponto-historico', rotulo: 'Histórico', icone: 'list', titulo: 'Histórico do ponto', secao: 'Ponto' },
   ] },
   // a entrega de documentos aos clientes, trazida do Entregas (16/10/2026: "quero integrar no app … o entregas"; "quero só a
   // parte de entregas"): a Rota (as paradas, Nova entrega, confirmar com a assinatura ou a foto) e o Painel do mês; todo o
@@ -210,16 +218,6 @@ export const APLICACOES: readonly Aplicacao[] = [
     { id: 'retirados', rotulo: 'Retirados', icone: 'clock', titulo: 'Retirados' },
     // a volta para o cliente depois de 2 anos no escritório (19/11/2026; era o Descarte por prazo de guarda)
     { id: 'devolucao', rotulo: 'Devolução', icone: 'caminhao', titulo: 'Volta para o cliente' },
-  ] },
-  // o Ponto do escritório (07/12/2026: "integre todas as funcoes no nads com um layout bonito", o Expert Ponto): só o Diretor e o
-  // Dono, no modo desenvolvedor até ser aprovado (a novidade 'ponto')
-  { id: 'ponto', nome: 'Ponto', icone: 'clock', grupo: 'Escritório', pronta: true, paginas: [
-    { id: 'folha', rotulo: 'Folha de ponto', icone: 'clock', titulo: 'Folha de ponto' },
-    { id: 'banco', rotulo: 'Banco de horas', icone: 'scale', titulo: 'Banco de horas' },
-    { id: 'funcionarios', rotulo: 'Funcionários', icone: 'equipe', titulo: 'Funcionários' },
-    { id: 'importar', rotulo: 'Importar do relógio', icone: 'upload', titulo: 'Importar do relógio' },
-    { id: 'configuracoes', rotulo: 'Configurações', icone: 'settings', titulo: 'Configurações do ponto' },
-    { id: 'historico', rotulo: 'Histórico', icone: 'list', titulo: 'Histórico do ponto' },
   ] },
   // o financeiro do escritório (15/10/2026: "vamos criar um emissor de notas fiscais para o financeiro"): as NFS-e de
   // honorários da Nilma (Taiobeiras, E&L), emitidas pelo robô da nuvem; só o admin e o diretor
@@ -375,13 +373,20 @@ export const abasDoCadastroDe = (op: Operador | null) =>
     // o Plano de contas da empresa desligado por enquanto (26/11/2026: "Plano de contas por enquanto desabilita isso aqui")
     && a.id !== 'plano');
 
+const veODp = (op: Operador) => op.admin || op.departamento === 'dp';
+/** O Ponto: só o Diretor e o Dono (o nível, não o admin): tem atestado e falta de cada pessoa. */
+const veOPonto = (op: Operador) => usuarios.nivelDeDiretor(op.nivel) && novidadeLigada('ponto');
+/** as páginas do Ponto, dentro do DP (08/12/2026) */
+export const ehDoPonto = (pagina: string) => pagina.startsWith('ponto-');
+
 /** As aplicações que a pessoa vê: Fiscal só para o Fiscal; Contábil só para o Contábil; Drive para todos; Gmail para os dois (admin vê tudo). */
 export function aplicacoesDe(op: Operador): Aplicacao[] {
   return APLICACOES.filter(a =>
     // o Início voltou para todos (Vitor, 06/11/2026, à tarde: "eles também não têm acesso à aba Início, resolva"; de manhã
     // tinha saído): todo o escritório vê o mural de avisos
     (a.id !== 'fiscal' || op.admin || op.departamento === 'fiscal') &&
-    (a.id !== 'dp' || op.admin || op.departamento === 'dp') &&
+    // o Diretor de outro setor entra no DP só pelo Ponto (as outras páginas saem abaixo)
+    (a.id !== 'dp' || veODp(op) || veOPonto(op)) &&
     (a.id !== 'contabil' || op.admin || op.departamento === 'contabil') &&
     (a.id !== 'lancatudo' || ((op.admin || op.departamento === 'contabil') && novidadeLigada('lancatudo'))) &&
     // o Alterdata (o balancete e o razão do backup, em teste): o Contábil e o admin, só com o modo desenvolvedor ligado
@@ -409,8 +414,6 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     (a.id !== 'administrativo' || (usuarios.nivelDeDiretor(op.nivel) && novidadeLigada('administrativo'))) &&
     // a Tela de Insights: só Diretor e admin (o dono, 18/11/2026: "esses paineis so vao ser vistos por diretor e admin")
     (a.id !== 'insights' || (ehDiretor(op) && novidadeLigada('insights'))) &&
-    // o Ponto: só o Diretor e o Dono (o nível, não o admin): tem atestado e falta de cada pessoa
-    (a.id !== 'ponto' || (usuarios.nivelDeDiretor(op.nivel) && novidadeLigada('ponto'))) &&
     // o Arquivo físico: todo o escritório, no modo desenvolvedor até ser aprovado (19/11/2026)
     (a.id !== 'arquivo-fisico' || novidadeLigada('arquivo-fisico')) &&
     // a Carteira só no modo desenvolvedor (Vitor, 18/11/2026: "remove o carteira, e apenas no desenvolvedor!!"): some da gaveta e o
@@ -422,6 +425,7 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     (a.id !== 'desenvolvedor' || (op.desenvolvedor && modoDesenvolvedor())))
     // as páginas só do admin (as do Admin, nas Configurações) ficam de fora para os outros
     .map(a => (op.admin || !a.paginas.some(p => p.soAdmin) ? a : { ...a, paginas: a.paginas.filter(p => !p.soAdmin) }))
+    .map(a => (a.id === 'dp' ? { ...a, paginas: a.paginas.filter(p => (ehDoPonto(p.id) ? veOPonto(op) : veODp(op))) } : a))
     // a Carteira: quem ainda não tem, só a página de abertura (a tela "em desenvolvimento"); e, no Financeiro, as páginas da
     // Carteira (Comissões da equipe e Enviar holerites) só para quem já tem a Carteira, como antes
     // quem tem a Carteira vê os Insumos na janela Impressões e materiais do Financeiro dela (19/11/2026): a aba some

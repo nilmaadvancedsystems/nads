@@ -4,6 +4,7 @@
 // tambem"), para a distribuição de lucro. Daqui sai a mesma apuração das notas (apurarFiscal).
 import { ANEXOS, irpjDoDas, type IrpjDaDefis, type LinhaDoDas } from './das';
 import { apurarFiscal, type ApuracaoDoFiscal, type NotaDoFiscal } from './fiscal';
+import type { LinhaDoTomado } from './tomados';
 
 export const FORMATO_DOS_TOTAIS = 'nads-defis-fiscal';
 export const COLECAO_DOS_TOTAIS = 'defisFiscal';
@@ -22,6 +23,8 @@ export interface TotaisDoFiscal {
   das?: LinhaDoDas[];
   /** os sócios atuais e o percentual de cada um, só quando soma 100 (opcional) */
   socios?: [string, number][];
+  /** os serviços tomados, pelo mês da escrituração; 1 = nota do próprio escritório (opcional) */
+  tomados?: LinhaDoTomado[];
 }
 
 const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -49,6 +52,7 @@ export function lerTotaisDoFiscal(json: string): TotaisDoFiscal {
     estoque: lista('estoque', l => l.length === 2 && texto(l[0], DIA) && valor(l[1])),
     ...(o.das === undefined ? {} : { das: lista<LinhaDoDas>('das', l => l.length === 5 && texto(l[0], MES) && valor(l[1]) && (l[2] === null || valor(l[2])) && ANEXOS.includes(l[3] as string) && valor(l[4])) }),
     ...(socios ? { socios } : {}),
+    ...(o.tomados === undefined ? {} : { tomados: lista<LinhaDoTomado>('tomados', l => l.length === 3 && texto(l[0], MES) && valor(l[1]) && sim(l[2])) }),
   };
 }
 
