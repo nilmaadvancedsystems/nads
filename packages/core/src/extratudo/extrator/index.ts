@@ -32,7 +32,7 @@ export { requisitosDaImportacao, requisitosDasNotas, requisitosDoChequeEspecial,
 export { correcoesDoRazao, ROTULO_CORRECAO, type CorrecaoDoRazao, type TipoCorrecao } from './regras/correcoes';
 export { chequeEspecialDoBanco, contaDoChequeNoRazao, lancamentosDoChequeEspecial, type ChequeEspecialDoBanco } from './regras/chequeEspecial';
 export { lancamentosParaOSistema, sugestoesPorPendente, lancamentosDoQueFaltaNoRazao, type PendenteDoBanco, type SugestaoDeLancamento } from './regras/lancamentosParaOSistema';
-export { acharExtratoNoDrive, arquivosDoMesNoDrive, caminhoAtePasta, conteudoDaPasta, extratosVizinhosNoDrive, leituraDeOutroMes, mensagemDaBuscaDoExtrato, mesesDaLeitura, pastaInicialDoMes, type ContaProcurada } from './regras/drive';
+export { acharExtratoNoDrive, arquivosDoMesNoDrive, caminhoAtePasta, conteudoDaPasta, extratosVizinhosNoDrive, leituraDeOutroMes, mensagemDaBuscaDoExtrato, mesesDaLeitura, noPeriodoDoNome, pastaInicialDoMes, type ContaProcurada } from './regras/drive';
 export { bancoDoTexto, deOutroBanco, preVerificarExtrato, type NaoEExtrato, type OutroDocumento } from './regras/preVerificacao';
 export { comprovantesDoBanco, comprovantesNoDrive, mesDoComprovante, nomeDoComprovante, nomeDoComprovanteDoMes, type ComprovanteNoDrive } from './regras/comprovantes';
 export { linhaDoRecebido, type ExtratoRecebido, type LinhaParaRecebido } from './regras/recebidos';

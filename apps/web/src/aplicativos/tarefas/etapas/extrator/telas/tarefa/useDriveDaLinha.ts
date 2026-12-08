@@ -306,6 +306,7 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
     const faltam: string[] = [];
     const vazios: string[] = [];
     const trocados: string[] = [];
+    const jaVieram = new Set<string>();
     const rotuloDe = (m: string) => m.slice(5) + '/' + m.slice(0, 4);
     setLote({ banco: linha.nome, meses: meses.map(rotuloDe), feitos: [], atual: rotuloDe(meses[0]), inicio: Date.now(), pronto: false });
     const passou = (mes: string, ok: boolean, proximo?: string) => setLote(l => (l ? { ...l, feitos: [...l.feitos, { mes, ok }], atual: proximo || '' } : l));
@@ -319,6 +320,8 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
           return;
         }
         setMesAtual(mes);
+        // já veio no PDF de um período ("09-2026 A 10-2026.pdf", 08/12/2026, na 49): não pergunta como importar o mesmo mês de novo
+        if (jaVieram.has(mes)) { achados.push(rotuloDe(mes)); passou(rotuloDe(mes), true, seguinte); continue; }
         const r = await soOExtrato(x.acharExtratoNoDrive(pasta?.itens || [], pasta?.raiz || null, mes, contaDa(linha)), mes, linha.marca);
         const rotulo = mes.slice(5) + '/' + mes.slice(0, 4);
         if (r.situacao !== 'achou' || !r.arquivo) { faltam.push(rotulo); passou(rotulo, false, seguinte); continue; }
@@ -326,7 +329,11 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
         const ok = await trazer(linha, doMes(r), mes);
         if (ok === 'vazio') vazios.push(rotulo);
         else if (ok === 'outro-mes') trocados.push(rotulo + ' (' + deQueMes(r.arquivo) + ')');
-        else if (ok) achados.push(rotulo);
+        else if (ok) {
+          achados.push(rotulo);
+          const arq = r.arquivo, lido = lidosDoDrive.current.get(arq.id)?.lido;
+          if (lido && x.mesesDaLeitura(lido).includes(mes)) for (const m of x.mesesDaLeitura(lido)) if (x.noPeriodoDoNome(arq.nome, m)) jaVieram.add(m);
+        }
         else faltam.push(rotulo);
         passou(rotulo, ok === true, seguinte);
       }
@@ -402,7 +409,8 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
           // tinha algum extrato no Drive)
           const doNome = r.situacao === 'achou' && r.arquivo && (!meses || meses.includes(p.mes)) ? r.arquivo : null;
           // o arquivo com o nome do mês que é de outro mês não é substituído (é o extrato do outro): o importado sobe ao lado dele
-          const trocado = !!doNome && x.leituraDeOutroMes(await lerDoDrive(doNome), p.mes);
+          // (nem o PDF de um período, que tem os outros meses dentro; 08/12/2026)
+          const trocado = !!doNome && (x.noPeriodoDoNome(doNome.nome, p.mes) === true || x.leituraDeOutroMes(await lerDoDrive(doNome), p.mes));
           const substituir = doNome && !trocado ? doNome.id : undefined;
           if (!substituir && !trocado && (r.situacao === 'achou' || r.situacao === 'varios' || r.candidatos.some(c => c.daCompetencia))) continue;
           const envio = await drive.enviarAoDrive({ nome: p.nome, bytes: p.bytes }, { competencia: p.mes, codigo, cliente, ...(substituir ? { substituir } : {}) });
