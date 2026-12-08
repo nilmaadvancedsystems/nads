@@ -2035,6 +2035,12 @@ def excluir_todos(h):
     if not b:
         falhar('não achei o Excluir na barra da consulta')
     passo(('simulando: ' if simular else '') + 'excluir os ' + str(n) + ' lançamentos da consulta')
+    # o Contábil tem de estar na frente no ponto do clique (08/12/2026: com o Chrome do Vitor por cima, o clique caiu fora)
+    para_frente(h)
+    time.sleep(.4)
+    garantir = getattr(proc, 'garantir_ponto', None)
+    if garantir and JANELA['h']:
+        garantir(JANELA['h'], *meio(b))
     clique('Excluir')
     mouse.click(coords=meio(b))
 
