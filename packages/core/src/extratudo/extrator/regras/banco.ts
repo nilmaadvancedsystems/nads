@@ -21,13 +21,23 @@ export interface Gravacao {
 
 const igual = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
-export function gravacao(antes: EmpresaExtrator | null, depois: EmpresaExtrator): Gravacao {
+/**
+ * `noBanco`: todos os arquivos guardados, com as cópias idênticas que a tela não mostra (semCopiasIdenticas). O arquivo que
+ * sai ou muda leva junto as cópias dele (08/12/2026, a 49: excluir o razão de 10/2026 tirava só a cópia que aparecia; a
+ * outra voltava, com outubro inteiro e setembro em dobro).
+ */
+export function gravacao(antes: EmpresaExtrator | null, depois: EmpresaExtrator, noBanco: readonly ArquivoImportado[] = []): Gravacao {
   const docDepois: DocEmpresaExtrator = { nome: depois.nome, auditoria: depois.auditoria, ...(depois.bancos ? { bancos: depois.bancos } : {}), ...(depois.pedidos ? { pedidos: depois.pedidos } : {}) };
   const empresa = !antes || antes.nome !== depois.nome || !igual(antes.auditoria, depois.auditoria) || !igual(antes.bancos || [], depois.bancos || []) || !igual(antes.pedidos || [], depois.pedidos || []) ? docDepois : null;
   const porId = new Map((antes?.arquivos || []).map(a => [a.id, a]));
   const arquivos = depois.arquivos.filter(a => !porId.has(a.id) || !igual(porId.get(a.id), a));
   const ficam = new Set(depois.arquivos.map(a => a.id));
   const apagar = (antes?.arquivos || []).filter(a => !ficam.has(a.id)).map(a => a.id);
+  const mexidos = [...apagar, ...arquivos.map(a => a.id)].map(id => porId.get(id)).filter((a): a is ArquivoImportado => !!a);
+  if (mexidos.length && noBanco.length) {
+    const chaves = new Set(mexidos.map(chaveDaCopia));
+    for (const a of noBanco) if (!porId.has(a.id) && !ficam.has(a.id) && chaves.has(chaveDaCopia(a))) apagar.push(a.id);
+  }
   return { empresa, arquivos, apagar };
 }
 
@@ -73,6 +83,10 @@ export function empresaDoBanco(nome: string, doc: Partial<DocEmpresaExtrator> | 
   return normalizarEmpresa({ nome, arquivos: ordenados, auditoria: doc?.auditoria || [], bancos: doc?.bancos, pedidos: doc?.pedidos });
 }
 
+/** O que faz de dois arquivos guardados a mesma importação: lado, banco, nome e os mesmos lançamentos. */
+const chaveDaCopia = (a: ArquivoImportado) => a.lado + '|' + (a.banco || '') + '|' + a.nome + '|' + a.lancamentos.length + '|'
+  + a.lancamentos.map(l => l.data + ';' + l.valor + ';' + l.historico).join('¦');
+
 /**
  * Sem as cópias idênticas (30/11/2026, a 581: o mesmo "581 Razão 10507 2026-01 a 2026-10.xls" guardado duas vezes, com 1.985
  * lançamentos cada, e as 1.726 pendências "Lançado duas vezes no razão: exclua um" sem nada lançado duas vezes): o arquivo do
@@ -81,8 +95,7 @@ export function empresaDoBanco(nome: string, doc: Partial<DocEmpresaExtrator> | 
 export function semCopiasIdenticas(arquivos: readonly ArquivoImportado[]): ArquivoImportado[] {
   const vistos = new Set<string>();
   return arquivos.filter(a => {
-    const chave = a.lado + '|' + (a.banco || '') + '|' + a.nome + '|' + a.lancamentos.length + '|'
-      + a.lancamentos.map(l => l.data + ';' + l.valor + ';' + l.historico).join('¦');
+    const chave = chaveDaCopia(a);
     if (vistos.has(chave)) return false;
     vistos.add(chave);
     return true;
