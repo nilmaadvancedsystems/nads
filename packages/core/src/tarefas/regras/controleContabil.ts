@@ -12,12 +12,15 @@ import * as XLSX from 'xlsx';
  * "Controle forestry somente para fernando, depois peco para liberar para algum usuario"). Para liberar, o nome entra aqui.
  */
 export const CONTROLE_CONTABIL_LIBERADO_PARA: readonly string[] = ['fernando'];
+/** Quem entra só pelo login inteiro, porque há outra pessoa com o mesmo primeiro nome (08/12/2026, o dono: "libera o modulo pra
+ *  mim ver tambem, gustavo.s"). */
+const LIBERADO_PELO_LOGIN: readonly string[] = ['gustavo.s'];
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
 export function controleContabilLiberadoPara(nome: string | null | undefined): boolean {
   const primeiro = semAcento(String(nome || '')).split(/[\s.]+/)[0] || '';
-  return CONTROLE_CONTABIL_LIBERADO_PARA.includes(primeiro);
+  return CONTROLE_CONTABIL_LIBERADO_PARA.includes(primeiro) || LIBERADO_PELO_LOGIN.includes(semAcento(String(nome || '')));
 }
 
 /** Uma linha guardada (controleContabil/{ano}_{código}) */
