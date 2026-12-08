@@ -2038,9 +2038,8 @@ def excluir_todos(h):
     # o Contábil tem de estar na frente no ponto do clique (08/12/2026: com o Chrome do Vitor por cima, o clique caiu fora)
     para_frente(h)
     time.sleep(.4)
-    garantir = getattr(proc, 'garantir_ponto', None)
-    if garantir and JANELA['h']:
-        garantir(JANELA['h'], *meio(b))
+    if JANELA['h'] and not proc.garantir_ponto(JANELA['h'], *meio(b)):
+        falhar('outra janela está na frente do Excluir e não saiu; não cliquei e nada foi excluído')
     clique('Excluir')
     mouse.click(coords=meio(b))
 
