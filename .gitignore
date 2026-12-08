@@ -75,3 +75,4 @@ apps/app-cliente/android/app/src/main/assets/public/
 apps/app-cliente/android/app/src/main/assets/capacitor.config.json
 apps/app-cliente/android/app/src/main/assets/capacitor.plugins.json
 apps/app-cliente/android/capacitor-cordova-android-plugins/
+firebase-debug.log

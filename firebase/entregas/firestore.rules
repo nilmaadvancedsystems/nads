@@ -145,27 +145,28 @@ service cloud.firestore {
       // exatamente os papéis do convite. Até 25/09/2026 qualquer conta se
       // cadastrava sozinha como 'staff', o que, somado a qualquer um poder
       // criar conta no Firebase, abria o banco inteiro pra estranhos.
-      allow create: if logado()
-        && request.resource.data.roles is list
-        && request.resource.data.get('nivel', '') != 'dono'
+      function cria1(d) { return logado()
+        && d.roles is list
+        && d.get('nivel', '') != 'dono'
         && (
           ehDiretorAdmin()
           || (
             request.auth.uid == uid
-            && request.resource.data.get('codigoConvite', '') != ''
-            && exists(/databases/$(database)/documents/convites/$(request.resource.data.codigoConvite))
-            && conviteValido(request.resource.data.codigoConvite)
-            && request.resource.data.roles ==
-               get(/databases/$(database)/documents/convites/$(request.resource.data.codigoConvite)).data.roles
+            && d.get('codigoConvite', '') != ''
+            && exists(/databases/$(database)/documents/convites/$(d.codigoConvite))
+            && conviteValido(d.codigoConvite)
+            && d.roles ==
+               get(/databases/$(database)/documents/convites/$(d.codigoConvite)).data.roles
             // o departamento e o nível do nads, se vierem, são os do convite (06/11/2026): sem isso, quem entra pelo
             // convite podia se criar como diretor, e o diretor lê o financeiro e escreve no mural. Sem eles (a página
             // do Entregas não grava), o admin põe depois na tela Usuários
-            && (!('departamento' in request.resource.data) || request.resource.data.departamento ==
-               get(/databases/$(database)/documents/convites/$(request.resource.data.codigoConvite)).data.get('departamento', null))
-            && (!('nivel' in request.resource.data) || request.resource.data.nivel ==
-               get(/databases/$(database)/documents/convites/$(request.resource.data.codigoConvite)).data.get('nivel', null))
+            && (!('departamento' in d) || d.departamento ==
+               get(/databases/$(database)/documents/convites/$(d.codigoConvite)).data.get('departamento', null))
+            && (!('nivel' in d) || d.nivel ==
+               get(/databases/$(database)/documents/convites/$(d.codigoConvite)).data.get('nivel', null))
           )
-        );
+        ); }
+      allow create: if cria1(request.resource.data);
 
       // O dono mexe nas próprias preferências — tema, paleta, nome, foto,
       // token de notificação. Em `roles`, não: nem no próprio, nem no dos
@@ -189,13 +190,14 @@ service cloud.firestore {
       // As finanças pessoais da Carteira do nads (12/11/2026): como as Anotações, só a dona vê (nem o admin)
       match /carteiraLancamentos/{lancamento} {
         allow read, delete: if membro() && request.auth.uid == uid;
-        allow create, update: if membro() && request.auth.uid == uid
-          && request.resource.data.keys().hasOnly(['tipo', 'data', 'descricao', 'categoria', 'valor'])
-          && request.resource.data.tipo in ['entrada', 'saida']
-          && request.resource.data.data is string && request.resource.data.data.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-          && request.resource.data.descricao is string && request.resource.data.descricao.size() > 0 && request.resource.data.descricao.size() <= 200
-          && request.resource.data.categoria is string && request.resource.data.categoria.size() <= 40
-          && request.resource.data.valor is number && request.resource.data.valor > 0;
+        function grava1(d) { return membro() && request.auth.uid == uid
+          && d.keys().hasOnly(['tipo', 'data', 'descricao', 'categoria', 'valor'])
+          && d.tipo in ['entrada', 'saida']
+          && d.data is string && d.data.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && d.descricao is string && d.descricao.size() > 0 && d.descricao.size() <= 200
+          && d.categoria is string && d.categoria.size() <= 40
+          && d.valor is number && d.valor > 0; }
+        allow create, update: if grava1(request.resource.data);
       }
     }
 
@@ -245,16 +247,17 @@ service cloud.firestore {
 
     match /pedidosConta/{id} {
       allow read: if ehDiretorAdmin() || (membro() && resource.data.pedidoPor.uid == request.auth.uid);
-      allow create: if (ehDiretorAdmin() || (membro() && request.resource.data.uidAlvo == request.auth.uid))
-        && request.resource.data.keys().hasOnly(['acao', 'uidAlvo', 'emailNovo', 'pedidoPor', 'em', 'status'])
-        && request.resource.data.acao == 'trocarEmail'
-        && request.resource.data.status == 'fila'
-        && request.resource.data.uidAlvo is string && request.resource.data.uidAlvo.size() > 0 && request.resource.data.uidAlvo.size() <= 128
-        && request.resource.data.emailNovo is string && request.resource.data.emailNovo.size() <= 200
-        && request.resource.data.emailNovo.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
-        && request.resource.data.pedidoPor is map && request.resource.data.pedidoPor.keys().hasOnly(['uid', 'nome'])
-        && request.resource.data.pedidoPor.uid == request.auth.uid
-        && request.resource.data.em is string && request.resource.data.em.size() <= 40;
+      function cria1(d) { return (ehDiretorAdmin() || (membro() && d.uidAlvo == request.auth.uid))
+        && d.keys().hasOnly(['acao', 'uidAlvo', 'emailNovo', 'pedidoPor', 'em', 'status'])
+        && d.acao == 'trocarEmail'
+        && d.status == 'fila'
+        && d.uidAlvo is string && d.uidAlvo.size() > 0 && d.uidAlvo.size() <= 128
+        && d.emailNovo is string && d.emailNovo.size() <= 200
+        && d.emailNovo.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
+        && d.pedidoPor is map && d.pedidoPor.keys().hasOnly(['uid', 'nome'])
+        && d.pedidoPor.uid == request.auth.uid
+        && d.em is string && d.em.size() <= 40; }
+      allow create: if cria1(request.resource.data);
       allow update, delete: if false;
     }
 
@@ -483,17 +486,18 @@ service cloud.firestore {
     // PC do robô guarda no Drive, marca o mês como recebido e APAGA o envio.
     // Só cria quem tem um link que existe; ninguém lê nem lista pelo app.
     match /enviosDoPortal/{id} {
-      allow create: if request.resource.data.token is string
-        && request.resource.data.token.matches('^[A-Za-z0-9_-]{20,64}$')
-        && exists(/databases/$(database)/documents/portais/$(request.resource.data.token))
-        && request.resource.data.keys().hasOnly(['token', 'competencia', 'tipo', 'nome', 'mime', 'tamanho', 'dados', 'criadoEm', 'empresa'])
-        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$')
-        && request.resource.data.tipo in ['extrato', 'comprovante', 'aplicacao']
-        && request.resource.data.nome is string && request.resource.data.nome.size() <= 120
-        && request.resource.data.mime in ['application/pdf', 'image/jpeg', 'image/png']
-        && request.resource.data.dados is string && request.resource.data.dados.size() <= 960000
-        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
-        && (!('empresa' in request.resource.data) || (request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200));
+      function cria1(d) { return d.token is string
+        && d.token.matches('^[A-Za-z0-9_-]{20,64}$')
+        && exists(/databases/$(database)/documents/portais/$(d.token))
+        && d.keys().hasOnly(['token', 'competencia', 'tipo', 'nome', 'mime', 'tamanho', 'dados', 'criadoEm', 'empresa'])
+        && d.competencia is string && d.competencia.matches('^20[0-9]{2}-(0[1-9]|1[0-2])$')
+        && d.tipo in ['extrato', 'comprovante', 'aplicacao']
+        && d.nome is string && d.nome.size() <= 120
+        && d.mime in ['application/pdf', 'image/jpeg', 'image/png']
+        && d.dados is string && d.dados.size() <= 960000
+        && d.criadoEm is string && d.criadoEm.size() <= 40
+        && (!('empresa' in d) || (d.empresa is string && d.empresa.size() <= 200)); }
+      allow create: if cria1(request.resource.data);
       allow read, delete: if ehAdmin();
       allow update: if false;
     }
@@ -591,18 +595,19 @@ service cloud.firestore {
     }
     match /controleTributos/{id} {
       allow read: if membroNoNads();
-      allow create, update: if gravaControleTributos()
+      function grava1(d) { return gravaControleTributos()
         && id.matches('^20[0-9]{2}-(0[1-9]|1[0-2])_[0-9]{1,6}$')
-        && request.resource.data.keys().hasOnly(['competencia', 'codigo', 'grupo', 'valores', 'data', 'marcas', 'entregue', 'atualizadoEm', 'atualizadoPor'])
-        && request.resource.data.competencia == id.split('_')[0]
-        && request.resource.data.codigo is int && string(request.resource.data.codigo) == id.split('_')[1]
-        && request.resource.data.grupo in ['sn', 'lp']
-        && request.resource.data.valores is map && request.resource.data.valores.size() <= 12
-        && request.resource.data.marcas is map && request.resource.data.marcas.size() <= 8
-        && request.resource.data.data is string && request.resource.data.data.size() <= 10
-        && request.resource.data.entregue in ['', 'impresso', 'zap', 'email', 'econtador', 'scireport', 'nao']
-        && request.resource.data.atualizadoEm is string && request.resource.data.atualizadoEm.size() <= 40
-        && request.resource.data.atualizadoPor is string && request.resource.data.atualizadoPor.size() <= 100;
+        && d.keys().hasOnly(['competencia', 'codigo', 'grupo', 'valores', 'data', 'marcas', 'entregue', 'atualizadoEm', 'atualizadoPor'])
+        && d.competencia == id.split('_')[0]
+        && d.codigo is int && string(d.codigo) == id.split('_')[1]
+        && d.grupo in ['sn', 'lp']
+        && d.valores is map && d.valores.size() <= 12
+        && d.marcas is map && d.marcas.size() <= 8
+        && d.data is string && d.data.size() <= 10
+        && d.entregue in ['', 'impresso', 'zap', 'email', 'econtador', 'scireport', 'nao']
+        && d.atualizadoEm is string && d.atualizadoEm.size() <= 40
+        && d.atualizadoPor is string && d.atualizadoPor.size() <= 100; }
+      allow create, update: if grava1(request.resource.data);
     }
     match /controleTributosFolha/{id} {
       allow read: if membroNoNads();
@@ -621,16 +626,17 @@ service cloud.firestore {
     match /controleContabil/{id} {
       allow read: if membroNoNads();
       allow delete: if gravaControleContabil() && id.matches('^20[0-9]{2}_[0-9]{1,6}$');
-      allow create, update: if gravaControleContabil()
+      function grava1(d) { return gravaControleContabil()
         && id.matches('^20[0-9]{2}_[0-9]{1,6}$')
-        && request.resource.data.keys().hasOnly(['ano', 'codigo', 'feitaAte', 'observacao', 'pausada', 'atualizadoEm', 'atualizadoPor'])
-        && request.resource.data.ano is int && string(request.resource.data.ano) == id.split('_')[0]
-        && request.resource.data.codigo is int && string(request.resource.data.codigo) == id.split('_')[1]
-        && request.resource.data.feitaAte is int && request.resource.data.feitaAte >= 0 && request.resource.data.feitaAte <= 12
-        && request.resource.data.observacao is string && request.resource.data.observacao.size() <= 500
-        && request.resource.data.pausada is string && request.resource.data.pausada.size() <= 120
-        && request.resource.data.atualizadoEm is string && request.resource.data.atualizadoEm.size() <= 40
-        && request.resource.data.atualizadoPor is string && request.resource.data.atualizadoPor.size() <= 100;
+        && d.keys().hasOnly(['ano', 'codigo', 'feitaAte', 'observacao', 'pausada', 'atualizadoEm', 'atualizadoPor'])
+        && d.ano is int && string(d.ano) == id.split('_')[0]
+        && d.codigo is int && string(d.codigo) == id.split('_')[1]
+        && d.feitaAte is int && d.feitaAte >= 0 && d.feitaAte <= 12
+        && d.observacao is string && d.observacao.size() <= 500
+        && d.pausada is string && d.pausada.size() <= 120
+        && d.atualizadoEm is string && d.atualizadoEm.size() <= 40
+        && d.atualizadoPor is string && d.atualizadoPor.size() <= 100; }
+      allow create, update: if grava1(request.resource.data);
     }
 
     // as compras das empresas Forestry (08/12/2026, o módulo do Fernando). forestryCompras: as notas, o plano e o histórico do
@@ -646,17 +652,18 @@ service cloud.firestore {
     match /forestryDestinos/{id} {
       allow read: if forestryDoContabil();
       allow delete: if false;
-      allow create, update: if forestryDoContabil()
+      function grava1(d) { return forestryDoContabil()
         && ((id.matches('^20[0-9]{2}-[0-9]{2}_planilha$')
-            && request.resource.data.keys().hasOnly(['competencia', 'arquivo', 'json', 'lidaEm', 'lidaPor'])
-            && request.resource.data.json is string && request.resource.data.json.size() <= 900000
-            && request.resource.data.arquivo is string && request.resource.data.arquivo.size() <= 200
-            && request.resource.data.lidaEm is string && request.resource.data.lidaEm.size() <= 40
-            && request.resource.data.lidaPor is string && request.resource.data.lidaPor.size() <= 100)
+            && d.keys().hasOnly(['competencia', 'arquivo', 'json', 'lidaEm', 'lidaPor'])
+            && d.json is string && d.json.size() <= 900000
+            && d.arquivo is string && d.arquivo.size() <= 200
+            && d.lidaEm is string && d.lidaEm.size() <= 40
+            && d.lidaPor is string && d.lidaPor.size() <= 100)
           || (id.matches('^20[0-9]{2}-[0-9]{2}_decisoes$')
-            && request.resource.data.keys().hasOnly(['competencia', 'notas'])
-            && request.resource.data.notas is map && request.resource.data.notas.size() <= 3000))
-        && request.resource.data.competencia == id.split('_')[0];
+            && d.keys().hasOnly(['competencia', 'notas'])
+            && d.notas is map && d.notas.size() <= 3000))
+        && d.competencia == id.split('_')[0]; }
+      allow create, update: if grava1(request.resource.data);
     }
 
     // a Projeção do Fator R (26/11/2026): uma linha por empresa e ano, com a receita e a folha digitadas (ou do PDF do
@@ -667,28 +674,30 @@ service cloud.firestore {
     match /fatorR/{id} {
       allow read: if fatorRDoFiscal();
       allow delete: if fatorRDoFiscal() && id.matches('^20[0-9]{2}_[0-9]{1,6}$');
-      allow create, update: if fatorRDoFiscal()
+      function grava1(d) { return fatorRDoFiscal()
         && id.matches('^20[0-9]{2}_[0-9]{1,6}$')
-        && request.resource.data.keys().hasOnly(['ano', 'codigo', 'receita', 'folha', 'doPdf', 'acimaDoPgdas', 'atualizadoEm', 'atualizadoPor'])
-        && request.resource.data.ano is int && string(request.resource.data.ano) == id.split('_')[0]
-        && request.resource.data.codigo is int && string(request.resource.data.codigo) == id.split('_')[1]
-        && request.resource.data.receita is map && request.resource.data.receita.size() <= 12
-        && request.resource.data.receita.keys().hasOnly(['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'])
-        && request.resource.data.folha is map && request.resource.data.folha.size() <= 12
-        && request.resource.data.folha.keys().hasOnly(['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'])
-        && request.resource.data.doPdf is list && request.resource.data.doPdf.size() <= 24
-        && (!('acimaDoPgdas' in request.resource.data) || (request.resource.data.acimaDoPgdas is list && request.resource.data.acimaDoPgdas.size() <= 24))
-        && request.resource.data.atualizadoEm is string && request.resource.data.atualizadoEm.size() <= 40
-        && request.resource.data.atualizadoPor is string && request.resource.data.atualizadoPor.size() <= 100;
+        && d.keys().hasOnly(['ano', 'codigo', 'receita', 'folha', 'doPdf', 'acimaDoPgdas', 'atualizadoEm', 'atualizadoPor'])
+        && d.ano is int && string(d.ano) == id.split('_')[0]
+        && d.codigo is int && string(d.codigo) == id.split('_')[1]
+        && d.receita is map && d.receita.size() <= 12
+        && d.receita.keys().hasOnly(['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'])
+        && d.folha is map && d.folha.size() <= 12
+        && d.folha.keys().hasOnly(['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'])
+        && d.doPdf is list && d.doPdf.size() <= 24
+        && (!('acimaDoPgdas' in d) || (d.acimaDoPgdas is list && d.acimaDoPgdas.size() <= 24))
+        && d.atualizadoEm is string && d.atualizadoEm.size() <= 40
+        && d.atualizadoPor is string && d.atualizadoPor.size() <= 100; }
+      allow create, update: if grava1(request.resource.data);
     }
     match /legislacaoDp/{id} {
       allow read: if membro();
-      allow create, update: if (ehAdmin() || doSetor('dp'))
-        && request.resource.data.keys().hasOnly(['assunto', 'texto', 'observacoes', 'data', 'atualizadoEm', 'atualizadoPor'])
-        && request.resource.data.assunto is string && request.resource.data.assunto.size() > 0 && request.resource.data.assunto.size() <= 200
-        && request.resource.data.texto is string && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 200000
-        && request.resource.data.observacoes is string && request.resource.data.observacoes.size() <= 20000
-        && request.resource.data.data is string && request.resource.data.data.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+      function grava1(d) { return (ehAdmin() || doSetor('dp'))
+        && d.keys().hasOnly(['assunto', 'texto', 'observacoes', 'data', 'atualizadoEm', 'atualizadoPor'])
+        && d.assunto is string && d.assunto.size() > 0 && d.assunto.size() <= 200
+        && d.texto is string && d.texto.size() > 0 && d.texto.size() <= 200000
+        && d.observacoes is string && d.observacoes.size() <= 20000
+        && d.data is string && d.data.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+      allow create, update: if grava1(request.resource.data);
       allow delete: if false;
     }
 
@@ -697,17 +706,18 @@ service cloud.firestore {
     // (descartadaEm) só o admin; apagar, só a caixa sem envelopes (a criada por engano)
     match /arquivoFisico/{id} {
       allow read: if membro();
-      allow create, update: if membro()
+      function grava1(d) { return membro()
         && id.matches('^[0-9]+-[0-9]{4}-[FCP]-[0-9]{3}$')
-        && request.resource.data.keys().hasOnly(['codigo', 'nome', 'tipo', 'departamento', 'ano', 'numero', 'arquivadaEm', 'local', 'observacoes', 'envelopes', 'retiradas', 'descartadaEm', 'descartadaPor', 'devolvidaEm', 'devolvidaPor', 'devolvidaPara', 'atualizadaEm', 'atualizadaPor'])
-        && request.resource.data.codigo is int && request.resource.data.ano is int && request.resource.data.numero is int
-        && request.resource.data.departamento in ['Fiscal', 'Contábil', 'Pessoal']
-        && request.resource.data.nome is string && request.resource.data.nome.size() <= 200
-        && request.resource.data.local is string && request.resource.data.local.size() <= 200
-        && request.resource.data.observacoes is string && request.resource.data.observacoes.size() <= 2000
-        && request.resource.data.envelopes is list && request.resource.data.envelopes.size() <= 400
-        && request.resource.data.retiradas is list && request.resource.data.retiradas.size() <= 400
-        && (ehAdmin() || request.resource.data.descartadaEm == (resource == null ? '' : resource.data.descartadaEm));
+        && d.keys().hasOnly(['codigo', 'nome', 'tipo', 'departamento', 'ano', 'numero', 'arquivadaEm', 'local', 'observacoes', 'envelopes', 'retiradas', 'descartadaEm', 'descartadaPor', 'devolvidaEm', 'devolvidaPor', 'devolvidaPara', 'atualizadaEm', 'atualizadaPor'])
+        && d.codigo is int && d.ano is int && d.numero is int
+        && d.departamento in ['Fiscal', 'Contábil', 'Pessoal']
+        && d.nome is string && d.nome.size() <= 200
+        && d.local is string && d.local.size() <= 200
+        && d.observacoes is string && d.observacoes.size() <= 2000
+        && d.envelopes is list && d.envelopes.size() <= 400
+        && d.retiradas is list && d.retiradas.size() <= 400
+        && (ehAdmin() || d.descartadaEm == (resource == null ? '' : resource.data.descartadaEm)); }
+      allow create, update: if grava1(request.resource.data);
       allow delete: if membro() && resource.data.envelopes.size() == 0;
     }
     // os envelopes impressos esperando quem arquive (19/11/2026: "o responsável imprime, coloca o envelope, e outra pessoa
@@ -826,14 +836,15 @@ service cloud.firestore {
       //    mandar o lembrete de vencimento.
       // Nada disso dá acesso a mais dado nenhum, e o tamanho é travado pra o
       // campo não virar depósito.
-      allow update: if so(['visto'])
-        && request.resource.data.visto is map
-        && request.resource.data.visto.keys().hasOnly(['primeira', 'ultima', 'vezes', 'copiou', 'guia'])
-        && request.resource.data.visto.primeira is string && request.resource.data.visto.primeira.size() <= 30
-        && request.resource.data.visto.ultima is string && request.resource.data.visto.ultima.size() <= 30
-        && request.resource.data.visto.copiou is string && request.resource.data.visto.copiou.size() <= 30
-        && request.resource.data.visto.guia is string && request.resource.data.visto.guia.size() <= 30
-        && request.resource.data.visto.vezes is int && request.resource.data.visto.vezes <= 9999;
+      function muda1(d) { return so(['visto'])
+        && d.visto is map
+        && d.visto.keys().hasOnly(['primeira', 'ultima', 'vezes', 'copiou', 'guia'])
+        && d.visto.primeira is string && d.visto.primeira.size() <= 30
+        && d.visto.ultima is string && d.visto.ultima.size() <= 30
+        && d.visto.copiou is string && d.visto.copiou.size() <= 30
+        && d.visto.guia is string && d.visto.guia.size() <= 30
+        && d.visto.vezes is int && d.visto.vezes <= 9999; }
+      allow update: if muda1(request.resource.data);
       //  - recebido: o toque em "Recebi" de uma guia entregue pelo link
       //    (entregaId -> "data|nome"). Não confirma nada sozinho: quem vira a
       //    entrega pra confirmada é o PC do robô, conferindo que ela estava no link.
@@ -855,14 +866,15 @@ service cloud.firestore {
         && request.resource.data.pago.diff(resource.data.get('pago', {})).removedKeys().size() == 0
         && request.resource.data.pago.diff(resource.data.get('pago', {})).changedKeys().size() == 0;
 
-      allow update: if so(['avisar'])
-        && request.resource.data.avisar is list
-        && request.resource.data.avisar.size() <= 5
-        && (request.resource.data.avisar.size() <= 0 || (request.resource.data.avisar[0] is string && request.resource.data.avisar[0].size() <= 400))
-        && (request.resource.data.avisar.size() <= 1 || (request.resource.data.avisar[1] is string && request.resource.data.avisar[1].size() <= 400))
-        && (request.resource.data.avisar.size() <= 2 || (request.resource.data.avisar[2] is string && request.resource.data.avisar[2].size() <= 400))
-        && (request.resource.data.avisar.size() <= 3 || (request.resource.data.avisar[3] is string && request.resource.data.avisar[3].size() <= 400))
-        && (request.resource.data.avisar.size() <= 4 || (request.resource.data.avisar[4] is string && request.resource.data.avisar[4].size() <= 400));
+      function muda2(d) { return so(['avisar'])
+        && d.avisar is list
+        && d.avisar.size() <= 5
+        && (d.avisar.size() <= 0 || (d.avisar[0] is string && d.avisar[0].size() <= 400))
+        && (d.avisar.size() <= 1 || (d.avisar[1] is string && d.avisar[1].size() <= 400))
+        && (d.avisar.size() <= 2 || (d.avisar[2] is string && d.avisar[2].size() <= 400))
+        && (d.avisar.size() <= 3 || (d.avisar[3] is string && d.avisar[3].size() <= 400))
+        && (d.avisar.size() <= 4 || (d.avisar[4] is string && d.avisar[4].size() <= 400)); }
+      allow update: if muda2(request.resource.data);
 
       allow delete: if ehAdmin();
 
@@ -924,17 +936,18 @@ service cloud.firestore {
     match /solicitacoesEmail/{id} {
       allow read: if membro();
       // disparo: só admin; responder e-mail: admin ou contábil (quem vê o texto do e-mail)
-      allow create: if membro() &&
-        (request.resource.data.get('tipo', '') != 'disparo' ||
-         (ehAdmin() && request.resource.data.get('criadoPorUid', '') == request.auth.uid)) &&
-        (request.resource.data.get('tipo', '') != 'responder' ||
-         (usaCaixa(request.resource.data.get('caixa', 'robo')) && request.resource.data.get('criadoPorUid', '') == request.auth.uid)) &&
+      function cria1(d) { return membro() &&
+        (d.get('tipo', '') != 'disparo' ||
+         (ehAdmin() && d.get('criadoPorUid', '') == request.auth.uid)) &&
+        (d.get('tipo', '') != 'responder' ||
+         (usaCaixa(d.get('caixa', 'robo')) && d.get('criadoPorUid', '') == request.auth.uid)) &&
         // os documentos do DP do mês para o cliente (nads › DP › Envios, 27/10/2026): o DP e o admin, em nome próprio, só com estas chaves
-        (request.resource.data.get('tipo', '') != 'envioDp' ||
-         ((ehAdmin() || doSetor('dp')) && request.resource.data.get('criadoPorUid', '') == request.auth.uid
-          && request.resource.data.status == 'pendente'
-          && request.resource.data.keys().hasOnly(['tipo', 'status', 'competencia', 'codigo', 'empresa', 'arquivos', 'criadoEm', 'criadoPor', 'criadoPorEmail', 'criadoPorUid'])
-          && request.resource.data.arquivos is list && request.resource.data.arquivos.size() <= 80));
+        (d.get('tipo', '') != 'envioDp' ||
+         ((ehAdmin() || doSetor('dp')) && d.get('criadoPorUid', '') == request.auth.uid
+          && d.status == 'pendente'
+          && d.keys().hasOnly(['tipo', 'status', 'competencia', 'codigo', 'empresa', 'arquivos', 'criadoEm', 'criadoPor', 'criadoPorEmail', 'criadoPorUid'])
+          && d.arquivos is list && d.arquivos.size() <= 80)); }
+      allow create: if cria1(request.resource.data);
       allow update: if membro() &&
         ((!(resource.data.get('tipo', '') in ['disparo', 'responder', 'envioDp', 'envioFiscal']) && !(request.resource.data.get('tipo', '') in ['disparo', 'responder', 'envioDp', 'envioFiscal'])) || ehAdmin());
       allow delete: if ehAdmin();
@@ -996,12 +1009,13 @@ service cloud.firestore {
     // documento, por isso cada um leva o uid de quem subiu.
     match /anexosTarefas/{id} {
       allow read: if membro();
-      allow create: if membro()
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.tarefaId is string
-        && request.resource.data.nome is string && request.resource.data.nome.size() > 0 && request.resource.data.nome.size() <= 200
-        && request.resource.data.tamanho is int && request.resource.data.tamanho <= 5242880
-        && request.resource.data.partes is int && request.resource.data.partes >= 1 && request.resource.data.partes <= 10;
+      function cria1(d) { return membro()
+        && d.criadoPorUid == request.auth.uid
+        && d.tarefaId is string
+        && d.nome is string && d.nome.size() > 0 && d.nome.size() <= 200
+        && d.tamanho is int && d.tamanho <= 5242880
+        && d.partes is int && d.partes >= 1 && d.partes <= 10; }
+      allow create: if cria1(request.resource.data);
       allow update: if false;
       allow delete: if ehAdmin() || (membro() && resource.data.criadoPorUid == request.auth.uid);
       match /partes/{n} {
@@ -1277,22 +1291,23 @@ service cloud.firestore {
     }
     match /feedbacks/{id} {
       allow read: if ehAdmin() || (membro() && resource.data.uid == request.auth.uid);
-      allow create: if membroNoNads()
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.status == 'novo'
-        && request.resource.data.texto is string && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 4000
-        && request.resource.data.imagem is string && request.resource.data.imagem.size() <= 900000
+      function cria1(d) { return membroNoNads()
+        && d.uid == request.auth.uid
+        && d.status == 'novo'
+        && d.texto is string && d.texto.size() > 0 && d.texto.size() <= 4000
+        && d.imagem is string && d.imagem.size() <= 900000
         // a prioridade que quem manda escolhe (19/10/2026, pedido do Vitor); sem ela, o nads antigo ainda aberto continua mandando
-        && (!('prioridade' in request.resource.data) || request.resource.data.prioridade in ['baixa', 'media', 'alta'])
+        && (!('prioridade' in d) || d.prioridade in ['baixa', 'media', 'alta'])
         // o bug do suporte de leitura (20/10/2026, pedido do Vitor): o balão manda tipo 'bug', a conversa (caminho), o
         // contexto (empresa, tela, meses), o arquivo (nome, tamanho, pedaços) e analise 'pendente'; o robô do PC do
         // escritório (Admin SDK) investiga e escreve o report
-        && (!('tipo' in request.resource.data) || request.resource.data.tipo == 'bug')
-        && (!('caminho' in request.resource.data) || (request.resource.data.caminho is string && request.resource.data.caminho.size() <= 500))
-        && (!('contexto' in request.resource.data) || request.resource.data.contexto is map)
-        && (!('arquivo' in request.resource.data) || request.resource.data.arquivo is map)
-        && (!('analise' in request.resource.data) || request.resource.data.analise == 'pendente')
-        && request.resource.data.keys().hasOnly(['uid', 'nome', 'email', 'texto', 'imagem', 'tela', 'versao', 'criadoEm', 'status', 'prioridade', 'tipo', 'caminho', 'contexto', 'arquivo', 'analise']);
+        && (!('tipo' in d) || d.tipo == 'bug')
+        && (!('caminho' in d) || (d.caminho is string && d.caminho.size() <= 500))
+        && (!('contexto' in d) || d.contexto is map)
+        && (!('arquivo' in d) || d.arquivo is map)
+        && (!('analise' in d) || d.analise == 'pendente')
+        && d.keys().hasOnly(['uid', 'nome', 'email', 'texto', 'imagem', 'tela', 'versao', 'criadoEm', 'status', 'prioridade', 'tipo', 'caminho', 'contexto', 'arquivo', 'analise']); }
+      allow create: if cria1(request.resource.data);
       // o admin muda a situação (resolvido leva a data: o ticket sai do chat às 18:00); quem mandou responde o teste, só em
       // Testando (09/11/2026): funcionou (feito) ou ainda com problema (volta a resolvendo). O admin também delega a
       // solicitação a quem tem a função de desenvolvedor (16/11/2026): o mapa delegacao { uid, nome, por, em }
@@ -1354,18 +1369,19 @@ service cloud.firestore {
     match /nadsSessoes/{id} {
       // a própria pessoa lê e apaga as sessões dela ("Meus acessos" e "Não fui eu"; 22/11/2026, ficha E21)
       allow read: if membro() && (ehAdmin() || id == loginNads() || resource.data.uid == request.auth.uid);
-      allow create: if membro()
+      function cria1(d) { return membro()
         && id == loginNads()
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.pedidoId is string
-        && exists(/databases/$(database)/documents/nadsPedidos/$(request.resource.data.pedidoId))
-        && get(/databases/$(database)/documents/nadsPedidos/$(request.resource.data.pedidoId)).data.uid == request.auth.uid
-        && get(/databases/$(database)/documents/nadsPedidos/$(request.resource.data.pedidoId)).data.status == 'aprovado'
-        && get(/databases/$(database)/documents/nadsPedidos/$(request.resource.data.pedidoId)).data.authTime == string(request.auth.token.auth_time)
+        && d.uid == request.auth.uid
+        && d.pedidoId is string
+        && exists(/databases/$(database)/documents/nadsPedidos/$(d.pedidoId))
+        && get(/databases/$(database)/documents/nadsPedidos/$(d.pedidoId)).data.uid == request.auth.uid
+        && get(/databases/$(database)/documents/nadsPedidos/$(d.pedidoId)).data.status == 'aprovado'
+        && get(/databases/$(database)/documents/nadsPedidos/$(d.pedidoId)).data.authTime == string(request.auth.token.auth_time)
         // o código vence (validoAte, posto na aprovação); revogar passa o pedido para 'revogado' e apaga o código
-        && get(/databases/$(database)/documents/nadsPedidos/$(request.resource.data.pedidoId)).data.get('validoAte', null) is timestamp
-        && request.time < get(/databases/$(database)/documents/nadsPedidos/$(request.resource.data.pedidoId)).data.validoAte
-        && get(/databases/$(database)/documents/nadsPedidos/$(request.resource.data.pedidoId)/codigo/atual).data.codigo == request.resource.data.codigo;
+        && get(/databases/$(database)/documents/nadsPedidos/$(d.pedidoId)).data.get('validoAte', null) is timestamp
+        && request.time < get(/databases/$(database)/documents/nadsPedidos/$(d.pedidoId)).data.validoAte
+        && get(/databases/$(database)/documents/nadsPedidos/$(d.pedidoId)/codigo/atual).data.codigo == d.codigo; }
+      allow create: if cria1(request.resource.data);
       allow update: if false;
       allow delete: if ehAdmin() || (membro() && (id == loginNads() || resource.data.uid == request.auth.uid));
     }
@@ -1373,14 +1389,15 @@ service cloud.firestore {
     // o "Não fui eu" (22/11/2026, ficha E21; o dono: "pode fazer tudo"): a pessoa só cria o alerta dela; o admin lê; o robô avisa
     match /nadsAlertas/{id} {
       allow read: if ehAdmin();
-      allow create: if membro()
-        && request.resource.data.keys().hasOnly(['tipo', 'uid', 'nome', 'sessao', 'computador', 'em'])
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.tipo == 'nao-fui-eu'
-        && request.resource.data.nome is string && request.resource.data.nome.size() <= 80
-        && request.resource.data.sessao is string && request.resource.data.sessao.size() <= 120
-        && request.resource.data.computador is string && request.resource.data.computador.size() <= 120
-        && request.resource.data.em is string && request.resource.data.em.size() <= 40;
+      function cria1(d) { return membro()
+        && d.keys().hasOnly(['tipo', 'uid', 'nome', 'sessao', 'computador', 'em'])
+        && d.uid == request.auth.uid
+        && d.tipo == 'nao-fui-eu'
+        && d.nome is string && d.nome.size() <= 80
+        && d.sessao is string && d.sessao.size() <= 120
+        && d.computador is string && d.computador.size() <= 120
+        && d.em is string && d.em.size() <= 40; }
+      allow create: if cria1(request.resource.data);
       allow update, delete: if false;
     }
 
@@ -1420,15 +1437,16 @@ service cloud.firestore {
     // pedaços (o campo parte); apps/web/src/aplicativos/tarefas/dados/guardado.firestore.ts.
     match /nadsGuardado/{empresa}/itens/{id} {
       allow read: if membroNoNads();
-      allow create, update: if membroNoNads()
+      function grava1(d) { return membroNoNads()
         && empresa.matches('^[a-z0-9-]{1,120}$') && id.matches('^g[a-z0-9]{1,20}(~[0-9]{1,2})?$')
-        && request.resource.data.keys().hasOnly(['chave', 'em', 'v', 'por', 'partes', 'parte'])
-        && request.resource.data.chave is string && request.resource.data.chave.size() > 0 && request.resource.data.chave.size() <= 1000
-        && request.resource.data.em is int
-        && request.resource.data.v is string && request.resource.data.v.size() <= 400000
-        && request.resource.data.por is string && request.resource.data.por.size() <= 120
-        && request.resource.data.get('partes', 1) is int && request.resource.data.get('partes', 1) <= 40
-        && request.resource.data.get('parte', 1) is int && request.resource.data.get('parte', 1) <= 40;
+        && d.keys().hasOnly(['chave', 'em', 'v', 'por', 'partes', 'parte'])
+        && d.chave is string && d.chave.size() > 0 && d.chave.size() <= 1000
+        && d.em is int
+        && d.v is string && d.v.size() <= 400000
+        && d.por is string && d.por.size() <= 120
+        && d.get('partes', 1) is int && d.get('partes', 1) <= 40
+        && d.get('parte', 1) is int && d.get('parte', 1) <= 40; }
+      allow create, update: if grava1(request.resource.data);
       allow delete: if membroNoNads();
     }
     // Excluir usuário (Vitor, 16/11/2026): antes de apagar um inativo, o nads confere se a pessoa fez alguma etapa, procurando o
@@ -1479,13 +1497,14 @@ service cloud.firestore {
       // empresa guarda, a equipe lê; o PDF em pedaços de 900 KB (até 5 MB), o documento só depois dos pedaços
       match /documentos/{documento} {
         allow read: if membroNoNads();
-        allow create, update: if membroNoNads() && documento == 'ccmei'
-          && request.resource.data.keys().hasOnly(['arquivo', 'tamanho', 'partes', 'cnpj', 'enviadoEm', 'enviadoPor'])
-          && request.resource.data.arquivo is string && request.resource.data.arquivo.size() <= 200
-          && request.resource.data.tamanho is int && request.resource.data.tamanho <= 5242880
-          && request.resource.data.partes is int && request.resource.data.partes >= 1 && request.resource.data.partes <= 6
-          && request.resource.data.cnpj is string && request.resource.data.cnpj.size() <= 14
-          && request.resource.data.enviadoPor is string && request.resource.data.enviadoPor.size() <= 100;
+        function grava1(d) { return membroNoNads() && documento == 'ccmei'
+          && d.keys().hasOnly(['arquivo', 'tamanho', 'partes', 'cnpj', 'enviadoEm', 'enviadoPor'])
+          && d.arquivo is string && d.arquivo.size() <= 200
+          && d.tamanho is int && d.tamanho <= 5242880
+          && d.partes is int && d.partes >= 1 && d.partes <= 6
+          && d.cnpj is string && d.cnpj.size() <= 14
+          && d.enviadoPor is string && d.enviadoPor.size() <= 100; }
+        allow create, update: if grava1(request.resource.data);
         allow delete: if ehAdmin();
         match /partes/{n} {
           allow read: if membroNoNads();
@@ -1524,12 +1543,13 @@ service cloud.firestore {
 
     match /anexosIA/{id} {
       allow read: if membro() && resource.data.criadoPorUid == request.auth.uid;
-      allow create: if membro()
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.nome is string && request.resource.data.nome.size() > 0 && request.resource.data.nome.size() <= 200
-        && request.resource.data.mime is string
-        && request.resource.data.tamanho is int && request.resource.data.tamanho <= 5242880
-        && request.resource.data.partes is int && request.resource.data.partes >= 1 && request.resource.data.partes <= 10;
+      function cria1(d) { return membro()
+        && d.criadoPorUid == request.auth.uid
+        && d.nome is string && d.nome.size() > 0 && d.nome.size() <= 200
+        && d.mime is string
+        && d.tamanho is int && d.tamanho <= 5242880
+        && d.partes is int && d.partes >= 1 && d.partes <= 10; }
+      allow create: if cria1(request.resource.data);
       allow update: if false;
       allow delete: if ehAdmin() || (membro() && resource.data.criadoPorUid == request.auth.uid);
       match /partes/{n} {
@@ -1550,14 +1570,15 @@ service cloud.firestore {
     // quem cadastrou ou o admin. 'aberto' (ativo) é o que a tela escuta.
     match /parcelamentos/{id} {
       allow read: if membro();
-      allow create: if membro()
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.clienteId is string && request.resource.data.clienteId.size() > 0
-        && request.resource.data.orgao in ['pgfn', 'simples', 'receita', 'estadual', 'municipal', 'outro']
-        && request.resource.data.parcelas is int && request.resource.data.parcelas >= 1 && request.resource.data.parcelas <= 600
-        && request.resource.data.primeira is string && request.resource.data.primeira.matches('^[0-9]{4}-[0-9]{2}$')
-        && request.resource.data.aberto is bool
-        && request.resource.data.pagas is map;
+      function cria1(d) { return membro()
+        && d.criadoPorUid == request.auth.uid
+        && d.clienteId is string && d.clienteId.size() > 0
+        && d.orgao in ['pgfn', 'simples', 'receita', 'estadual', 'municipal', 'outro']
+        && d.parcelas is int && d.parcelas >= 1 && d.parcelas <= 600
+        && d.primeira is string && d.primeira.matches('^[0-9]{4}-[0-9]{2}$')
+        && d.aberto is bool
+        && d.pagas is map; }
+      allow create: if cria1(request.resource.data);
       allow update: if membro()
         && request.resource.data.criadoPorUid == resource.data.criadoPorUid
         && request.resource.data.clienteId == resource.data.clienteId
@@ -1658,23 +1679,24 @@ service cloud.firestore {
     // de 30 dias é o robô, pelo Admin SDK, e ele confere tudo de novo (comando velho, repetido, quem pediu, robô e tarefa).
     match /robosComandos/{id} {
       allow read: if podeVerRobos();
-      allow create: if podeCriarComando(request.resource.data.acao, request.resource.data.robo)
-        && request.resource.data.keys().hasOnly(['maquina', 'robo', 'acao', 'tarefa', 'por', 'porNome', 'em', 'status', 'expiraEm', 'item', 'cliente', 'competencia', 'ate', 'rotulo'])
-        && request.resource.data.keys().hasAll(['maquina', 'robo', 'acao', 'tarefa', 'por', 'porNome', 'em', 'status', 'expiraEm'])
-        && request.resource.data.status == 'pendente'
-        && request.resource.data.por == request.auth.uid
-        && request.resource.data.maquina in ['servidor', 'nuvem', 'escritorio']
-        && request.resource.data.acao in ['pausar', 'retomar', 'rodar-agora', 'limpar-fila', 'reiniciar', 'atualizar', 'assistir', 'refazer', 'cancelar-item', 'na-frente', 'pedir-cliente', 'parar-tudo', 'retomar-tudo']
-        && request.resource.data.robo is string && request.resource.data.robo.size() <= 40
-        && request.resource.data.tarefa is string && request.resource.data.tarefa.size() <= 40
-        && request.resource.data.porNome is string && request.resource.data.porNome.size() <= 80
-        && request.resource.data.em is string && request.resource.data.em.size() <= 40
-        && request.resource.data.expiraEm is timestamp
-        && request.resource.data.get('item', '') is string && request.resource.data.get('item', '').size() <= 128
-        && request.resource.data.get('cliente', '') is string && request.resource.data.get('cliente', '').size() <= 9
-        && request.resource.data.get('competencia', '') is string && request.resource.data.get('competencia', '').size() <= 7
-        && request.resource.data.get('ate', '') is string && request.resource.data.get('ate', '').size() <= 40
-        && request.resource.data.get('rotulo', '') is string && request.resource.data.get('rotulo', '').size() <= 120;
+      function cria1(d) { return podeCriarComando(d.acao, d.robo)
+        && d.keys().hasOnly(['maquina', 'robo', 'acao', 'tarefa', 'por', 'porNome', 'em', 'status', 'expiraEm', 'item', 'cliente', 'competencia', 'ate', 'rotulo'])
+        && d.keys().hasAll(['maquina', 'robo', 'acao', 'tarefa', 'por', 'porNome', 'em', 'status', 'expiraEm'])
+        && d.status == 'pendente'
+        && d.por == request.auth.uid
+        && d.maquina in ['servidor', 'nuvem', 'escritorio']
+        && d.acao in ['pausar', 'retomar', 'rodar-agora', 'limpar-fila', 'reiniciar', 'atualizar', 'assistir', 'refazer', 'cancelar-item', 'na-frente', 'pedir-cliente', 'parar-tudo', 'retomar-tudo']
+        && d.robo is string && d.robo.size() <= 40
+        && d.tarefa is string && d.tarefa.size() <= 40
+        && d.porNome is string && d.porNome.size() <= 80
+        && d.em is string && d.em.size() <= 40
+        && d.expiraEm is timestamp
+        && d.get('item', '') is string && d.get('item', '').size() <= 128
+        && d.get('cliente', '') is string && d.get('cliente', '').size() <= 9
+        && d.get('competencia', '') is string && d.get('competencia', '').size() <= 7
+        && d.get('ate', '') is string && d.get('ate', '').size() <= 40
+        && d.get('rotulo', '') is string && d.get('rotulo', '').size() <= 120; }
+      allow create: if cria1(request.resource.data);
       allow update, delete: if false;
     }
     // Quem pode o quê na Central (10/11/2026): só o admin muda; cada um lê o próprio
@@ -1723,13 +1745,14 @@ service cloud.firestore {
       }
       // o clique da pessoa na tela ao vivo (o "não sou um robô"); o robô repete e apaga
       match /cliques/{clique} {
-        allow create: if (ehAdmin() || temPapel('fiscal') || podeVerRobos())
-          && request.resource.data.keys().hasOnly(['x', 'y', 'em', 'por'])
-          && request.resource.data.x is number && request.resource.data.y is number
-          && request.resource.data.x >= 0 && request.resource.data.x <= 1280
-          && request.resource.data.y >= 0 && request.resource.data.y <= 900
-          && request.resource.data.em is string && request.resource.data.em.size() <= 40
-          && request.resource.data.por is string && request.resource.data.por.size() <= 80;
+        function cria1(d) { return (ehAdmin() || temPapel('fiscal') || podeVerRobos())
+          && d.keys().hasOnly(['x', 'y', 'em', 'por'])
+          && d.x is number && d.y is number
+          && d.x >= 0 && d.x <= 1280
+          && d.y >= 0 && d.y <= 900
+          && d.em is string && d.em.size() <= 40
+          && d.por is string && d.por.size() <= 80; }
+        allow create: if cria1(request.resource.data);
       }
     }
 
@@ -1800,29 +1823,31 @@ service cloud.firestore {
     // só anda de 1 em 1 e cada lote fica registrado uma vez, sem apagar nem mudar depois.
     match /lotesDoMinimum/{id} {
       allow read: if ehAdmin() || doSetor('contabil');
-      allow create, update: if (ehAdmin() || doSetor('contabil'))
-        && request.resource.data.keys().hasOnly(['codigo', 'ano', 'ultimo', 'em', 'por', 'porUid'])
-        && request.resource.data.codigo is int && request.resource.data.codigo > 0
-        && request.resource.data.ano is int && request.resource.data.ano >= 2000 && request.resource.data.ano <= 2100
-        && id == string(request.resource.data.codigo) + '-' + string(request.resource.data.ano)
-        && request.resource.data.ultimo is int && request.resource.data.ultimo <= 999999
-        && request.resource.data.ultimo == (resource == null ? 1 : resource.data.ultimo + 1)
-        && request.resource.data.porUid == request.auth.uid
-        && request.resource.data.em is string && request.resource.data.em.size() <= 40
-        && request.resource.data.por is string && request.resource.data.por.size() <= 200;
+      function grava1(d) { return (ehAdmin() || doSetor('contabil'))
+        && d.keys().hasOnly(['codigo', 'ano', 'ultimo', 'em', 'por', 'porUid'])
+        && d.codigo is int && d.codigo > 0
+        && d.ano is int && d.ano >= 2000 && d.ano <= 2100
+        && id == string(d.codigo) + '-' + string(d.ano)
+        && d.ultimo is int && d.ultimo <= 999999
+        && d.ultimo == (resource == null ? 1 : resource.data.ultimo + 1)
+        && d.porUid == request.auth.uid
+        && d.em is string && d.em.size() <= 40
+        && d.por is string && d.por.size() <= 200; }
+      allow create, update: if grava1(request.resource.data);
       allow delete: if false;
       match /lotes/{lote} {
         allow read: if ehAdmin() || doSetor('contabil');
-        allow create: if (ehAdmin() || doSetor('contabil'))
-          && lote.matches('^M[0-9]{6}$') && request.resource.data.lote == lote
-          && request.resource.data.keys().hasOnly(['lote', 'codigo', 'empresa', 'ano', 'lancamentos', 'origem', 'em', 'por', 'porUid'])
-          && id == string(request.resource.data.codigo) + '-' + string(request.resource.data.ano)
-          && request.resource.data.lancamentos is int && request.resource.data.lancamentos >= 0
-          && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
-          && request.resource.data.origem is string && request.resource.data.origem.size() <= 120
-          && request.resource.data.porUid == request.auth.uid
-          && request.resource.data.em is string && request.resource.data.em.size() <= 40
-          && request.resource.data.por is string && request.resource.data.por.size() <= 200;
+        function cria1(d) { return (ehAdmin() || doSetor('contabil'))
+          && lote.matches('^M[0-9]{6}$') && d.lote == lote
+          && d.keys().hasOnly(['lote', 'codigo', 'empresa', 'ano', 'lancamentos', 'origem', 'em', 'por', 'porUid'])
+          && id == string(d.codigo) + '-' + string(d.ano)
+          && d.lancamentos is int && d.lancamentos >= 0
+          && d.empresa is string && d.empresa.size() <= 200
+          && d.origem is string && d.origem.size() <= 120
+          && d.porUid == request.auth.uid
+          && d.em is string && d.em.size() <= 40
+          && d.por is string && d.por.size() <= 200; }
+        allow create: if cria1(request.resource.data);
         allow update, delete: if false;
       }
     }
@@ -1841,7 +1866,7 @@ service cloud.firestore {
     }
     // o aluguel e o parcelamento digitados na tela da DEFIS (08/12/2026), um documento por empresa e ano, com um valor por mês;
     // quem vê a planilha digita, a gravação leva quem gravou e ninguém apaga
-    // curta de propósito: a regra compilada está no limite de 256.000 bytes do Firebase
+    // curta de propósito: a regra compilada tem o limite de 256.000 bytes do Firebase
     match /defisDigitado/{id} {
       allow read: if veADefis();
       allow create, update: if veADefis()
@@ -1863,15 +1888,16 @@ service cloud.firestore {
     // se concluiu). Só admin e contábil; a gravação leva quem gravou; ninguém apaga.
     match /nadsCorrecaoGeral/{id} {
       allow read: if ehAdmin() || doSetor('contabil');
-      allow create, update: if (ehAdmin() || doSetor('contabil'))
-        && request.resource.data.keys().hasOnly(['codigo', 'competencia', 'aceites', 'concluida', 'atualizadoEm', 'atualizadoPorUid'])
-        && request.resource.data.codigo is int
-        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-[0-9]{2}$')
-        && id == string(request.resource.data.codigo) + '_' + request.resource.data.competencia
-        && request.resource.data.aceites is map && request.resource.data.aceites.size() <= 500
-        && (request.resource.data.concluida == null || request.resource.data.concluida is map)
-        && request.resource.data.atualizadoEm is string
-        && request.resource.data.atualizadoPorUid == request.auth.uid;
+      function grava1(d) { return (ehAdmin() || doSetor('contabil'))
+        && d.keys().hasOnly(['codigo', 'competencia', 'aceites', 'concluida', 'atualizadoEm', 'atualizadoPorUid'])
+        && d.codigo is int
+        && d.competencia is string && d.competencia.matches('^[0-9]{4}-[0-9]{2}$')
+        && id == string(d.codigo) + '_' + d.competencia
+        && d.aceites is map && d.aceites.size() <= 500
+        && (d.concluida == null || d.concluida is map)
+        && d.atualizadoEm is string
+        && d.atualizadoPorUid == request.auth.uid; }
+      allow create, update: if grava1(request.resource.data);
       allow delete: if false;
     }
     match /pedidosAlterdata/{id} {
@@ -1882,248 +1908,263 @@ service cloud.firestore {
         || (doSetor('fiscal') && resource.data.tipo == 'fiscal');
       // o tipo vem primeiro em cada create (03/12/2026): com tantos tipos, avaliar o ehAdmin/doSetor de todos passava do limite de
       // expressões do Firestore e os do fim (o balancete) eram recusados; com o tipo na frente, só o bloco do tipo é avaliado
-      allow create: if request.resource.data.tipo in ['balancete', 'mensal'] && (ehAdmin() || doSetor('contabil'))
-        && request.resource.data.status in ['pendente', 'pendentePc']
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'competencia', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+      function cria1(d) { return d.tipo in ['balancete', 'mensal'] && (ehAdmin() || doSetor('contabil'))
+        && d.status in ['pendente', 'pendentePc']
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'competencia', 'criadoEm', 'criadoPor', 'criadoPorUid'])
         // balancete: o da Conferência; mensal: o balancete e o razão de todas as contas do mês, pedidos na página
         // Alterdata da empresa aberta no nads › Tarefas (04/11/2026: "quero criar um robo que puxa balancete e planilha
         // de conta e upa no nads"); os arquivos voltam em pedaços em pedidosAlterdata/{id}/partes (só leitura, abaixo)
-        && request.resource.data.tipo in ['balancete', 'mensal']
-        && request.resource.data.codigo is int && request.resource.data.codigo > 0
-        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
-        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+        && d.tipo in ['balancete', 'mensal']
+        && d.codigo is int && d.codigo > 0
+        && d.empresa is string && d.empresa.size() <= 200
+        && d.competencia is string && d.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$'); }
+      allow create: if cria1(request.resource.data);
       // importar lançamentos no Contábil (06/11/2026, Vitor: "importar os lancamentos direto no alterdata"): a planilha de
       // 10 colunas que o nads gera (Creditor, Cartões, Bancos, Concilia aí, Honorários, FGTS, INSS, Adiantamento, Pró-labore)
       // vai em base64 no pedido; o robô do servidor importa num lote novo (Importação financeira › Importação Personalizada -
       // Excel) e escreve o resultado. Pedem o contábil, o DP, o fiscal e o admin.
-      allow create: if request.resource.data.tipo == 'importar' && (ehAdmin() || doSetor('contabil') || doSetor('dp') || doSetor('fiscal'))
+      function cria2(d) { return d.tipo == 'importar' && (ehAdmin() || doSetor('contabil') || doSetor('dp') || doSetor('fiscal'))
         // o dono do robô de PC importa no PC dele ('pendentePc', 18/11/2026)
-        && request.resource.data.status in ['pendente', 'pendentePc']
-        && request.resource.data.tipo == 'importar'
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'lote', 'origem', 'planilha', 'linhas', 'criadoEm', 'criadoPor', 'criadoPorUid'])
-        && request.resource.data.codigo is int && request.resource.data.codigo > 0
-        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
-        && request.resource.data.lote is string && request.resource.data.lote.size() > 0 && request.resource.data.lote.size() <= 60
-        && request.resource.data.origem is string && request.resource.data.origem.size() <= 40
-        && request.resource.data.planilha is string && request.resource.data.planilha.size() > 0 && request.resource.data.planilha.size() <= 900000
-        && request.resource.data.linhas is int && request.resource.data.linhas > 0
-        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
-        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+        && d.status in ['pendente', 'pendentePc']
+        && d.tipo == 'importar'
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'lote', 'origem', 'planilha', 'linhas', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && d.codigo is int && d.codigo > 0
+        && d.empresa is string && d.empresa.size() <= 200
+        && d.lote is string && d.lote.size() > 0 && d.lote.size() <= 60
+        && d.origem is string && d.origem.size() <= 40
+        && d.planilha is string && d.planilha.size() > 0 && d.planilha.size() <= 900000
+        && d.linhas is int && d.linhas > 0
+        && d.criadoEm is string && d.criadoEm.size() <= 40
+        && d.criadoPor is string && d.criadoPor.size() <= 200; }
+      allow create: if cria2(request.resource.data);
       // as notas do Alterdata Fiscal (16/11/2026, Vitor: "ensinar o robo do servidor a pegar entradas, saidas e tomados e
       // prestados da etapa de importacao"): o relatório, a empresa e o período (competencia até ate: um mês ou o lote da
       // Tarefa); o robô do servidor filtra e exporta no Fiscal e a planilha volta em partes/fiscal-nnn. Pedem e acompanham o
       // contábil, o fiscal e o admin (só gera um relatório: não muda dado nenhum).
-      allow create: if request.resource.data.tipo == 'fiscal' && (ehAdmin() || doSetor('contabil') || doSetor('fiscal'))
-        && request.resource.data.status in ['pendente', 'pendentePc']
-        && request.resource.data.tipo == 'fiscal'
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'relatorio', 'codigo', 'empresa', 'competencia', 'ate', 'criadoEm', 'criadoPor', 'criadoPorUid'])
-        && request.resource.data.relatorio in ['entradas', 'saidas', 'tomados', 'prestados']
-        && request.resource.data.codigo is int && request.resource.data.codigo > 0
-        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
-        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.ate is string && request.resource.data.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.ate >= request.resource.data.competencia
-        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
-        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+      function cria3(d) { return d.tipo == 'fiscal' && (ehAdmin() || doSetor('contabil') || doSetor('fiscal'))
+        && d.status in ['pendente', 'pendentePc']
+        && d.tipo == 'fiscal'
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'tipo', 'relatorio', 'codigo', 'empresa', 'competencia', 'ate', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && d.relatorio in ['entradas', 'saidas', 'tomados', 'prestados']
+        && d.codigo is int && d.codigo > 0
+        && d.empresa is string && d.empresa.size() <= 200
+        && d.competencia is string && d.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.ate is string && d.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.ate >= d.competencia
+        && d.criadoEm is string && d.criadoEm.size() <= 40
+        && d.criadoPor is string && d.criadoPor.size() <= 200; }
+      allow create: if cria3(request.resource.data);
       // o razão de uma conta do Contábil (17/11/2026, o caminho que o Vitor gravou: Consultas › Lançamentos, Exportar para excel):
       // a empresa, a conta contábil do banco e o período; a planilha volta em partes/fiscal-nnn e entra na linha "Razão" do banco
-      allow create: if request.resource.data.tipo == 'razaoConta' && (ehAdmin() || doSetor('contabil'))
+      function cria4(d) { return d.tipo == 'razaoConta' && (ehAdmin() || doSetor('contabil'))
         // 'pendentePc': a fila só do robô no PC do dono (17/11/2026: o servidor ainda no robô antigo pegava e errava)
-        && request.resource.data.status in ['pendente', 'pendentePc']
-        && request.resource.data.tipo == 'razaoConta'
-        && request.resource.data.criadoPorUid == request.auth.uid
+        && d.status in ['pendente', 'pendentePc']
+        && d.tipo == 'razaoConta'
+        && d.criadoPorUid == request.auth.uid
         // o "só consultar" (02/12/2026, Vitor ensinando do zero): preenche a Consulta de Movimentos, Consultar e para com a tela aberta
         // a contrapartida em bloco (02/12/2026, o "Alterar contas em lote" que o Vitor gravou): consulta e troca a contrapartida de
         // todas as linhas da consulta para a conta pedida (só o código, só números)
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'conta', 'competencia', 'ate', 'soConsultar', 'contrapartida', 'contrapartidaNome', 'pesquisa', 'lancamento', 'criadoEm', 'criadoPor', 'criadoPorUid'])
-        && (!('soConsultar' in request.resource.data) || request.resource.data.soConsultar is bool)
-        && (!('contrapartida' in request.resource.data) || (request.resource.data.contrapartida is string && request.resource.data.contrapartida.matches('^[0-9]{1,10}$')))
+        && d.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'conta', 'competencia', 'ate', 'soConsultar', 'contrapartida', 'contrapartidaNome', 'pesquisa', 'lancamento', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && (!('soConsultar' in d) || d.soConsultar is bool)
+        && (!('contrapartida' in d) || (d.contrapartida is string && d.contrapartida.matches('^[0-9]{1,10}$')))
         // e a trava do nome (o robô só grava se o nome da conta nova no Alterdata tiver este pedaço, ex.: "deprecia")
-        && (!('contrapartidaNome' in request.resource.data) || (request.resource.data.contrapartidaNome is string && request.resource.data.contrapartidaNome.size() <= 40))
+        && (!('contrapartidaNome' in d) || (d.contrapartidaNome is string && d.contrapartidaNome.size() <= 40))
         // e a pesquisa na Localização avançada (02/12/2026, a rescisão: o nome do funcionário filtra as linhas)
-        && (!('pesquisa' in request.resource.data) || (request.resource.data.pesquisa is string && request.resource.data.pesquisa.size() <= 60))
+        && (!('pesquisa' in d) || (d.pesquisa is string && d.pesquisa.size() <= 60))
         // o lançamento (03/12/2026, a correção da rescisão que o Vitor ensinou): abrir o lançamento da consulta e trocar a conta
-        && (!('lancamento' in request.resource.data) || (request.resource.data.lancamento is map
-            && request.resource.data.lancamento.keys().hasOnly(['acao', 'valor', 'valorNovo', 'credito', 'creditoAntes', 'debito', 'debitoAntes', 'historicoCodigo', 'referencia', 'data', 'historico', 'lote', 'documento', 'simular', 'itens'])
-            && request.resource.data.lancamento.acao in ['explorar', 'explorarInserir', 'explorarLote', 'editar', 'editarValor', 'editarDebito', 'inserir', 'conciliar', 'excluir', 'excluirVarios']))
-        && request.resource.data.codigo is int && request.resource.data.codigo > 0
-        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
-        && request.resource.data.conta is string && request.resource.data.conta.matches('^[0-9.]{1,30}$')
-        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.ate is string && request.resource.data.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.ate >= request.resource.data.competencia
-        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
-        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+        && (!('lancamento' in d) || (d.lancamento is map
+            && d.lancamento.keys().hasOnly(['acao', 'valor', 'valorNovo', 'credito', 'creditoAntes', 'debito', 'debitoAntes', 'historicoCodigo', 'referencia', 'data', 'historico', 'lote', 'documento', 'simular', 'itens'])
+            && d.lancamento.acao in ['explorar', 'explorarInserir', 'explorarLote', 'editar', 'editarValor', 'editarDebito', 'inserir', 'conciliar', 'excluir', 'excluirVarios']))
+        && d.codigo is int && d.codigo > 0
+        && d.empresa is string && d.empresa.size() <= 200
+        && d.conta is string && d.conta.matches('^[0-9.]{1,30}$')
+        && d.competencia is string && d.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.ate is string && d.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.ate >= d.competencia
+        && d.criadoEm is string && d.criadoEm.size() <= 40
+        && d.criadoPor is string && d.criadoPor.size() <= 200; }
+      allow create: if cria4(request.resource.data);
       // o TRCT da rescisão do DP em planilha (02/12/2026, o caminho que o Vitor gravou): a empresa e o período; só gera o
       // relatório (não grava nada no DP); a planilha volta em partes/rescisao-nnn
-      allow create: if request.resource.data.tipo == 'rescisaoDp' && (ehAdmin() || doSetor('contabil') || doSetor('dp'))
-        && request.resource.data.status == 'pendentePc'
-        && request.resource.data.tipo == 'rescisaoDp'
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'competencia', 'ate', 'criadoEm', 'criadoPor', 'criadoPorUid'])
-        && request.resource.data.codigo is int && request.resource.data.codigo > 0
-        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
-        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.ate is string && request.resource.data.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.ate >= request.resource.data.competencia
-        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
-        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+      function cria5(d) { return d.tipo == 'rescisaoDp' && (ehAdmin() || doSetor('contabil') || doSetor('dp'))
+        && d.status == 'pendentePc'
+        && d.tipo == 'rescisaoDp'
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'competencia', 'ate', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && d.codigo is int && d.codigo > 0
+        && d.empresa is string && d.empresa.size() <= 200
+        && d.competencia is string && d.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.ate is string && d.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.ate >= d.competencia
+        && d.criadoEm is string && d.criadoEm.size() <= 40
+        && d.criadoPor is string && d.criadoPor.size() <= 200; }
+      allow create: if cria5(request.resource.data);
       // os pagamentos da Receita (DAS, DARF) de uma empresa (03/12/2026, o "puxar guia do DAS" que o Vitor ensinou): o Chrome do robô
       // do PC entra com o certificado da Nilma e lê Meus Pagamentos; só consulta, não grava nada
-      allow create: if request.resource.data.tipo == 'pagamentosReceita' && (ehAdmin() || doSetor('contabil'))
-        && request.resource.data.status == 'pendentePc'
-        && request.resource.data.tipo == 'pagamentosReceita'
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'cnpj', 'competencia', 'ate', 'criadoEm', 'criadoPor', 'criadoPorUid'])
-        && request.resource.data.codigo is int && request.resource.data.codigo > 0
-        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
-        && request.resource.data.cnpj is string && request.resource.data.cnpj.matches('^[0-9./-]{14,18}$')
-        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.ate is string && request.resource.data.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.ate >= request.resource.data.competencia
-        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
-        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+      function cria6(d) { return d.tipo == 'pagamentosReceita' && (ehAdmin() || doSetor('contabil'))
+        && d.status == 'pendentePc'
+        && d.tipo == 'pagamentosReceita'
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'cnpj', 'competencia', 'ate', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && d.codigo is int && d.codigo > 0
+        && d.empresa is string && d.empresa.size() <= 200
+        && d.cnpj is string && d.cnpj.matches('^[0-9./-]{14,18}$')
+        && d.competencia is string && d.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.ate is string && d.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.ate >= d.competencia
+        && d.criadoEm is string && d.criadoEm.size() <= 40
+        && d.criadoPor is string && d.criadoPor.size() <= 200; }
+      allow create: if cria6(request.resource.data);
       // substituir contas pela Manutenção do Contábil (03/12/2026, a rotina que o Vitor gravou): a troca em massa de uma conta por
       // outra no período; só o admin, só no robô do PC; simular=true preenche, confere e cancela; contrapartidaNome é a trava do nome
-      allow create: if request.resource.data.tipo == 'substituirContas' && ehAdmin()
-        && request.resource.data.status == 'pendentePc'
-        && request.resource.data.tipo == 'substituirContas'
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'de', 'para', 'competencia', 'ate', 'simular', 'contrapartidaNome', 'criadoEm', 'criadoPor', 'criadoPorUid'])
-        && request.resource.data.codigo is int && request.resource.data.codigo > 0
-        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
-        && request.resource.data.de is string && request.resource.data.de.matches('^[0-9]{1,10}$')
-        && request.resource.data.para is string && request.resource.data.para.matches('^[0-9]{1,10}$')
-        && request.resource.data.de != request.resource.data.para
-        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.ate is string && request.resource.data.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.ate >= request.resource.data.competencia
-        && (!('simular' in request.resource.data) || request.resource.data.simular is bool)
-        && (!('contrapartidaNome' in request.resource.data) || (request.resource.data.contrapartidaNome is string && request.resource.data.contrapartidaNome.size() <= 40))
-        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
-        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+      function cria7(d) { return d.tipo == 'substituirContas' && ehAdmin()
+        && d.status == 'pendentePc'
+        && d.tipo == 'substituirContas'
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'de', 'para', 'competencia', 'ate', 'simular', 'contrapartidaNome', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && d.codigo is int && d.codigo > 0
+        && d.empresa is string && d.empresa.size() <= 200
+        && d.de is string && d.de.matches('^[0-9]{1,10}$')
+        && d.para is string && d.para.matches('^[0-9]{1,10}$')
+        && d.de != d.para
+        && d.competencia is string && d.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.ate is string && d.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.ate >= d.competencia
+        && (!('simular' in d) || d.simular is bool)
+        && (!('contrapartidaNome' in d) || (d.contrapartidaNome is string && d.contrapartidaNome.size() <= 40))
+        && d.criadoEm is string && d.criadoEm.size() <= 40
+        && d.criadoPor is string && d.criadoPor.size() <= 200; }
+      allow create: if cria7(request.resource.data);
       // as notas do Fiscal para o Contábil (07/12/2026, as rotinas que o Vitor gravou): importar (com o nome do lote) ou desmarcar, um tipo
       // de nota por pedido; só o admin, só no robô do PC; simular=true preenche, devolve a foto e cancela
-      allow create: if request.resource.data.tipo == 'integracaoContabil' && ehAdmin()
-        && request.resource.data.status == 'pendentePc'
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'acao', 'relatorio', 'lote', 'codigo', 'empresa', 'competencia', 'ate', 'simular', 'criadoEm', 'criadoPor', 'criadoPorUid'])
-        && request.resource.data.acao in ['importar', 'desmarcar']
-        && request.resource.data.relatorio in ['entradas', 'saidas', 'prestados', 'tomados']
-        && (request.resource.data.acao == 'importar' ? (request.resource.data.lote is string && request.resource.data.lote.matches('^[A-Z0-9][A-Z0-9 /]{2,39}$')) : !('lote' in request.resource.data))
-        && request.resource.data.codigo is int && request.resource.data.codigo > 0
-        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
-        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.ate is string && request.resource.data.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.ate >= request.resource.data.competencia
-        && (!('simular' in request.resource.data) || request.resource.data.simular is bool)
-        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
-        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+      function cria8(d) { return d.tipo == 'integracaoContabil' && ehAdmin()
+        && d.status == 'pendentePc'
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'tipo', 'acao', 'relatorio', 'lote', 'codigo', 'empresa', 'competencia', 'ate', 'simular', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && d.acao in ['importar', 'desmarcar']
+        && d.relatorio in ['entradas', 'saidas', 'prestados', 'tomados']
+        && (d.acao == 'importar' ? (d.lote is string && d.lote.matches('^[A-Z0-9][A-Z0-9 /]{2,39}$')) : !('lote' in d))
+        && d.codigo is int && d.codigo > 0
+        && d.empresa is string && d.empresa.size() <= 200
+        && d.competencia is string && d.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.ate is string && d.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.ate >= d.competencia
+        && (!('simular' in d) || d.simular is bool)
+        && d.criadoEm is string && d.criadoEm.size() <= 40
+        && d.criadoPor is string && d.criadoPor.size() <= 200; }
+      allow create: if cria8(request.resource.data);
       // a distribuição de lucros no REINF do Fiscal (07/12/2026, a rotina que o Vitor gravou): só consulta, um PDF por mês; só o admin, só
       // no robô do PC
-      allow create: if request.resource.data.tipo == 'lucrosReinf' && ehAdmin()
-        && request.resource.data.status == 'pendentePc'
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'competencia', 'ate', 'criadoEm', 'criadoPor', 'criadoPorUid'])
-        && request.resource.data.codigo is int && request.resource.data.codigo > 0
-        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
-        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.ate is string && request.resource.data.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.ate >= request.resource.data.competencia
-        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
-        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+      function cria9(d) { return d.tipo == 'lucrosReinf' && ehAdmin()
+        && d.status == 'pendentePc'
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'competencia', 'ate', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && d.codigo is int && d.codigo > 0
+        && d.empresa is string && d.empresa.size() <= 200
+        && d.competencia is string && d.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.ate is string && d.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.ate >= d.competencia
+        && d.criadoEm is string && d.criadoEm.size() <= 40
+        && d.criadoPor is string && d.criadoPor.size() <= 200; }
+      allow create: if cria9(request.resource.data);
       // a conferência da rescisão de ponta a ponta (03/12/2026, a rotina única que o Vitor pediu): o TRCT do DP, a Rescisões a pagar
       // de cada funcionário, as correções das regras dele e a conciliação; só no robô do PC ('pendentePc'). contas: os códigos da
       // Rescisões a pagar, da Salários a pagar e da INSS a recolher (sem elas, as da 363); corrigir=false só confere
-      allow create: if request.resource.data.tipo == 'conferirRescisao' && (ehAdmin() || doSetor('contabil') || doSetor('dp'))
-        && request.resource.data.status == 'pendentePc'
-        && request.resource.data.tipo == 'conferirRescisao'
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'competencia', 'ate', 'contas', 'corrigir', 'criadoEm', 'criadoPor', 'criadoPorUid'])
-        && request.resource.data.codigo is int && request.resource.data.codigo > 0
-        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
-        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.ate is string && request.resource.data.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.ate >= request.resource.data.competencia
-        && (!('corrigir' in request.resource.data) || request.resource.data.corrigir is bool)
-        && (!('contas' in request.resource.data) || (request.resource.data.contas is map && request.resource.data.contas.keys().hasOnly(['rescisoes', 'salarios', 'inss'])))
-        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
-        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+      function cria10(d) { return d.tipo == 'conferirRescisao' && (ehAdmin() || doSetor('contabil') || doSetor('dp'))
+        && d.status == 'pendentePc'
+        && d.tipo == 'conferirRescisao'
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'competencia', 'ate', 'contas', 'corrigir', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && d.codigo is int && d.codigo > 0
+        && d.empresa is string && d.empresa.size() <= 200
+        && d.competencia is string && d.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.ate is string && d.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.ate >= d.competencia
+        && (!('corrigir' in d) || d.corrigir is bool)
+        && (!('contas' in d) || (d.contas is map && d.contas.keys().hasOnly(['rescisoes', 'salarios', 'inss'])))
+        && d.criadoEm is string && d.criadoEm.size() <= 40
+        && d.criadoPor is string && d.criadoPor.size() <= 200; }
+      allow create: if cria10(request.resource.data);
       // olhar a tela e abrir um programa do Alterdata pelo WPHD (02/12/2026, Vitor ensinando o DP: "grava a rescisão aí, abre,
       // analisa"): só o admin, só no robô do PC dele ('pendentePc'). Olhar só tira a foto e a árvore das janelas (não clica);
       // abrir clica no botão do programa no WPHD (o DP, o Contábil ou o Fiscal) e nunca digita senha
-      allow create: if request.resource.data.tipo in ['olhar', 'abrirPrograma'] && ehAdmin()
-        && request.resource.data.status == 'pendentePc'
-        && request.resource.data.tipo in ['olhar', 'abrirPrograma']
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'programa', 'codigo', 'empresa', 'criadoEm', 'criadoPor', 'criadoPorUid'])
-        && (request.resource.data.tipo == 'olhar' || request.resource.data.programa in ['dp', 'contabil', 'fiscal'])
-        && (!('codigo' in request.resource.data) || request.resource.data.codigo is int)
-        && (!('empresa' in request.resource.data) || (request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200))
-        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
-        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+      function cria11(d) { return d.tipo in ['olhar', 'abrirPrograma'] && ehAdmin()
+        && d.status == 'pendentePc'
+        && d.tipo in ['olhar', 'abrirPrograma']
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'tipo', 'programa', 'codigo', 'empresa', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && (d.tipo == 'olhar' || d.programa in ['dp', 'contabil', 'fiscal'])
+        && (!('codigo' in d) || d.codigo is int)
+        && (!('empresa' in d) || (d.empresa is string && d.empresa.size() <= 200))
+        && d.criadoEm is string && d.criadoEm.size() <= 40
+        && d.criadoPor is string && d.criadoPor.size() <= 200; }
+      allow create: if cria11(request.resource.data);
       // o Balancete Dinâmico do período numa consulta só e o Balancete (Livros e Relatórios) do período (17/11/2026, os caminhos que
       // o Vitor gravou): a empresa e o período
-      allow create: if request.resource.data.tipo in ['balanceteDinamico', 'balancetePeriodo'] && (ehAdmin() || doSetor('contabil'))
-        && request.resource.data.status in ['pendente', 'pendentePc']
-        && request.resource.data.tipo in ['balanceteDinamico', 'balancetePeriodo']
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'competencia', 'ate', 'criadoEm', 'criadoPor', 'criadoPorUid'])
-        && request.resource.data.codigo is int && request.resource.data.codigo > 0
-        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
-        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.ate is string && request.resource.data.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.ate >= request.resource.data.competencia
-        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
-        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+      function cria12(d) { return d.tipo in ['balanceteDinamico', 'balancetePeriodo'] && (ehAdmin() || doSetor('contabil'))
+        && d.status in ['pendente', 'pendentePc']
+        && d.tipo in ['balanceteDinamico', 'balancetePeriodo']
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'competencia', 'ate', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && d.codigo is int && d.codigo > 0
+        && d.empresa is string && d.empresa.size() <= 200
+        && d.competencia is string && d.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.ate is string && d.ate.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.ate >= d.competencia
+        && d.criadoEm is string && d.criadoEm.size() <= 40
+        && d.criadoPor is string && d.criadoPor.size() <= 200; }
+      allow create: if cria12(request.resource.data);
       // os lançamentos do SCI (27/11/2026, o caminho que o Vitor ensinou no SCI: Lançamentos › Contábeis, a lupa, Retirar filtro,
       // Impressão de campos da consulta, Excel): a empresa e a competência do SCI (MM/AAAA; 00 = o ano todo; 00/0000 = tudo). Só
       // o robô do PC do dono ('pendentePc': o SCI está lá); a planilha volta em partes/fiscal-nnn e entra na Contabilização do minimum
-      allow create: if request.resource.data.tipo in ['sciLancamentos', 'sciBalancete'] && (ehAdmin() || doSetor('contabil'))
-        && request.resource.data.status == 'pendentePc'
+      function cria13(d) { return d.tipo in ['sciLancamentos', 'sciBalancete'] && (ehAdmin() || doSetor('contabil'))
+        && d.status == 'pendentePc'
         // e o balancete (27/11/2026, Ctrl+B no SCI): os mesmos campos; a planilha volta igual, em partes/fiscal-nnn
-        && request.resource.data.tipo in ['sciLancamentos', 'sciBalancete']
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'competencia', 'criadoEm', 'criadoPor', 'criadoPorUid'])
-        && request.resource.data.codigo is int && request.resource.data.codigo > 0
-        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
-        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^(0[0-9]|1[0-2])/[0-9]{4}$')
-        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
-        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+        && d.tipo in ['sciLancamentos', 'sciBalancete']
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'competencia', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && d.codigo is int && d.codigo > 0
+        && d.empresa is string && d.empresa.size() <= 200
+        && d.competencia is string && d.competencia.matches('^(0[0-9]|1[0-2])/[0-9]{4}$')
+        && d.criadoEm is string && d.criadoEm.size() <= 40
+        && d.criadoPor is string && d.criadoPor.size() <= 200; }
+      allow create: if cria13(request.resource.data);
       // excluir no SCI pelo minimum (27/11/2026, o Vitor: excluir no nads exclui no SCI pela chave): um lançamento pela chave na
       // coluna Lote (M583EDT001: a lixeira verde, sem senha) ou o lote inteiro (M583EDT: a lixeira vermelha; a senha de segurança
       // quem digita é a pessoa, no SCI). Só o robô do PC do dono ('pendentePc'); nenhuma senha vai no pedido
-      allow create: if request.resource.data.tipo == 'sciExcluir' && (ehAdmin() || doSetor('contabil'))
-        && request.resource.data.status == 'pendentePc'
-        && request.resource.data.tipo == 'sciExcluir'
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'lote', 'chave', 'ano', 'criadoEm', 'criadoPor', 'criadoPorUid'])
-        && (!('ano' in request.resource.data) || (request.resource.data.ano is string && request.resource.data.ano.matches('^([0-9]{4})?$')))
-        && request.resource.data.codigo is int && request.resource.data.codigo > 0
-        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
-        && request.resource.data.lote is string && request.resource.data.lote.matches('^M[0-9A-Z]{6,9}$')
-        && request.resource.data.chave is string && request.resource.data.chave.matches('^(M[0-9A-Z]{6}[0-9]{3})?$')
-        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
-        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+      function cria14(d) { return d.tipo == 'sciExcluir' && (ehAdmin() || doSetor('contabil'))
+        && d.status == 'pendentePc'
+        && d.tipo == 'sciExcluir'
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'lote', 'chave', 'ano', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && (!('ano' in d) || (d.ano is string && d.ano.matches('^([0-9]{4})?$')))
+        && d.codigo is int && d.codigo > 0
+        && d.empresa is string && d.empresa.size() <= 200
+        && d.lote is string && d.lote.matches('^M[0-9A-Z]{6,9}$')
+        && d.chave is string && d.chave.matches('^(M[0-9A-Z]{6}[0-9]{3})?$')
+        && d.criadoEm is string && d.criadoEm.size() <= 40
+        && d.criadoPor is string && d.criadoPor.size() <= 200; }
+      allow create: if cria14(request.resource.data);
       // importar no SCI pelo minimum (07/12/2026, o Vitor: "pode fazer o botao de importar"): a planilha do gerador 14 em base64. Só o
       // robô do PC do dono ('pendentePc'). O id é a empresa + o ano + o lote: o mesmo lote nunca entra duas vezes
-      allow create: if request.resource.data.tipo == 'sciImportar' && (ehAdmin() || doSetor('contabil'))
-        && request.resource.data.status == 'pendentePc'
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'lote', 'ano', 'origem', 'planilha', 'linhas', 'criadoEm', 'criadoPor', 'criadoPorUid'])
-        && request.resource.data.codigo is int && request.resource.data.codigo > 0
-        && request.resource.data.empresa is string && request.resource.data.empresa.size() > 0 && request.resource.data.empresa.size() <= 200
-        && request.resource.data.lote is string && request.resource.data.lote.matches('^M[0-9]{6}$')
-        && request.resource.data.ano is string && request.resource.data.ano.matches('^[0-9]{4}$')
-        && id == 'sci-' + string(request.resource.data.codigo) + '-' + request.resource.data.ano + '-' + request.resource.data.lote
-        && request.resource.data.origem is string && request.resource.data.origem.size() <= 40
-        && request.resource.data.planilha is string && request.resource.data.planilha.size() > 0 && request.resource.data.planilha.size() <= 900000
-        && request.resource.data.linhas is int && request.resource.data.linhas > 0 && request.resource.data.linhas <= 999
-        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
-        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+      function cria15(d) { return d.tipo == 'sciImportar' && (ehAdmin() || doSetor('contabil'))
+        && d.status == 'pendentePc'
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'lote', 'ano', 'origem', 'planilha', 'linhas', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && d.codigo is int && d.codigo > 0
+        && d.empresa is string && d.empresa.size() > 0 && d.empresa.size() <= 200
+        && d.lote is string && d.lote.matches('^M[0-9]{6}$')
+        && d.ano is string && d.ano.matches('^[0-9]{4}$')
+        && id == 'sci-' + string(d.codigo) + '-' + d.ano + '-' + d.lote
+        && d.origem is string && d.origem.size() <= 40
+        && d.planilha is string && d.planilha.size() > 0 && d.planilha.size() <= 900000
+        && d.linhas is int && d.linhas > 0 && d.linhas <= 999
+        && d.criadoEm is string && d.criadoEm.size() <= 40
+        && d.criadoPor is string && d.criadoPor.size() <= 200; }
+      allow create: if cria15(request.resource.data);
       allow update: if (ehAdmin() || doSetor('contabil') || (doSetor('fiscal') && resource.data.tipo == 'fiscal'))
         && resource.data.status in ['pendente', 'pendentePc', 'trabalhando']
         && request.resource.data.status == 'cancelado'
@@ -2144,18 +2185,19 @@ service cloud.firestore {
     match /pedidosSci/{id} {
       allow read: if ehAdmin() || doSetor('contabil') || podeVerRobos()
         || (logado() && resource.data.criadoPorUid == request.auth.uid);
-      allow create: if (ehAdmin() || doSetor('contabil'))
-        && request.resource.data.status == 'pendente'
-        && request.resource.data.tipo == 'mensal'
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'cnpj', 'competencia', 'criadoEm', 'criadoPor', 'criadoPorUid'])
-        && request.resource.data.codigo is int && request.resource.data.codigo > 0
-        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
+      function cria1(d) { return (ehAdmin() || doSetor('contabil'))
+        && d.status == 'pendente'
+        && d.tipo == 'mensal'
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'cnpj', 'competencia', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && d.codigo is int && d.codigo > 0
+        && d.empresa is string && d.empresa.size() <= 200
         // o CNPJ (ou o CPF do produtor rural etc.) só com dígitos; pode vir vazio (o robô cai para o código)
-        && request.resource.data.cnpj is string && request.resource.data.cnpj.matches('^([0-9]{11}|[0-9]{14})?$')
-        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.criadoEm is string && request.resource.data.criadoEm.size() <= 40
-        && request.resource.data.criadoPor is string && request.resource.data.criadoPor.size() <= 200;
+        && d.cnpj is string && d.cnpj.matches('^([0-9]{11}|[0-9]{14})?$')
+        && d.competencia is string && d.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.criadoEm is string && d.criadoEm.size() <= 40
+        && d.criadoPor is string && d.criadoPor.size() <= 200; }
+      allow create: if cria1(request.resource.data);
       allow update: if (ehAdmin() || doSetor('contabil'))
         && resource.data.status in ['pendente', 'trabalhando']
         && request.resource.data.status == 'cancelado'
@@ -2169,17 +2211,18 @@ service cloud.firestore {
 
     match /pedidosFgts/{id} {
       allow read: if ehAdmin() || doSetor('dp') || podeVerRobos();
-      allow create: if (ehAdmin() || doSetor('dp'))
-        && request.resource.data.status == 'pendente'
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['status', 'modo', 'cnpj', 'codigo', 'empresa', 'competencia', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+      function cria1(d) { return (ehAdmin() || doSetor('dp'))
+        && d.status == 'pendente'
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'modo', 'cnpj', 'codigo', 'empresa', 'competencia', 'criadoEm', 'criadoPor', 'criadoPorUid'])
         // o nome vai no texto do Claude do FGTS (auditoria de segurança, 24/11/2026): texto curto, sem quebra de linha
-        && (!('empresa' in request.resource.data) || (request.resource.data.empresa is string && request.resource.data.empresa.size() <= 150
-          && !request.resource.data.empresa.matches('(?s).*[\n\r].*')))
-        && request.resource.data.modo in ['ensaio', 'emitir']
+        && (!('empresa' in d) || (d.empresa is string && d.empresa.size() <= 150
+          && !d.empresa.matches('(?s).*[\n\r].*')))
+        && d.modo in ['ensaio', 'emitir']
         // o CNPJ, ou o CPF do empregador pessoa física (produtor rural etc., 13/10/2026)
-        && request.resource.data.cnpj is string && request.resource.data.cnpj.matches('^([0-9]{11}|[0-9]{14})$')
-        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$');
+        && d.cnpj is string && d.cnpj.matches('^([0-9]{11}|[0-9]{14})$')
+        && d.competencia is string && d.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$'); }
+      allow create: if cria1(request.resource.data);
       // cancelar o pedido (09/10/2026): o DP ou o admin, enquanto está na fila ou com o robô; só o status e quem/quando
       allow update: if (ehAdmin() || doSetor('dp'))
         && resource.data.status in ['pendente', 'trabalhando', 'verificacao']
@@ -2244,27 +2287,28 @@ service cloud.firestore {
     // e apaga (pelo Admin SDK) depois de 30 min. As partes (o conteúdo do arquivo aberto) só o admin lê.
     match /pedidosArquivador/{id} {
       allow read: if ehAdmin();
-      allow create: if ehAdmin()
-        && request.resource.data.keys().hasOnly(['tipo', 'rel', 'hash', 'nome', 'codigo', 'tipoDoc', 'competencia', 'lembrar', 'pedidoPor', 'pedidoPorUid', 'criadoEm', 'status'])
-        && request.resource.data.keys().hasAll(['tipo', 'rel', 'hash', 'pedidoPorUid', 'criadoEm', 'status'])
+      function cria1(d) { return ehAdmin()
+        && d.keys().hasOnly(['tipo', 'rel', 'hash', 'nome', 'codigo', 'tipoDoc', 'competencia', 'lembrar', 'pedidoPor', 'pedidoPorUid', 'criadoEm', 'status'])
+        && d.keys().hasAll(['tipo', 'rel', 'hash', 'pedidoPorUid', 'criadoEm', 'status'])
         // grupoPrevia / grupo (23/10/2026, a migração): Para resolver em grupos pela causa e pela pasta de origem; rel = a
         // pasta do grupo, hash = o id do grupo; o mesmo cliente e tipo para o grupo inteiro; lembrar (só no grupo) = a
         // decisão vira regra do mapa da migração no PC do robô
-        && request.resource.data.tipo in ['abrir', 'previa', 'arquivar', 'descartar', 'grupoPrevia', 'grupo']
-        && (!('lembrar' in request.resource.data) || (request.resource.data.lembrar is bool && request.resource.data.tipo == 'grupo'))
-        && (!(request.resource.data.tipo in ['grupoPrevia', 'grupo']) || ('codigo' in request.resource.data && 'tipoDoc' in request.resource.data))
-        && request.resource.data.status == 'pendente'
-        && request.resource.data.pedidoPorUid == request.auth.uid
-        && request.resource.data.criadoEm == request.time
-        && request.resource.data.rel is string && request.resource.data.rel.size() > 0 && request.resource.data.rel.size() <= 400
-        && request.resource.data.hash is string && request.resource.data.hash.size() > 0 && request.resource.data.hash.size() <= 80
-        && (!('nome' in request.resource.data) || (request.resource.data.nome is string && request.resource.data.nome.size() <= 200))
-        && (!('pedidoPor' in request.resource.data) || (request.resource.data.pedidoPor is string && request.resource.data.pedidoPor.size() <= 80))
-        && (!('codigo' in request.resource.data) || (request.resource.data.codigo is int && request.resource.data.codigo > 0 && request.resource.data.codigo < 100000))
-        && (!('tipoDoc' in request.resource.data) || (request.resource.data.tipoDoc is string && request.resource.data.tipoDoc.matches('^[A-Z_]{2,30}$')))
-        && (!('competencia' in request.resource.data) || (request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}(-[0-9]{2})?$')))
-        && (request.resource.data.tipo != 'arquivar' || ('codigo' in request.resource.data && 'tipoDoc' in request.resource.data))
-        && (request.resource.data.tipo != 'previa' || ('codigo' in request.resource.data && 'tipoDoc' in request.resource.data));
+        && d.tipo in ['abrir', 'previa', 'arquivar', 'descartar', 'grupoPrevia', 'grupo']
+        && (!('lembrar' in d) || (d.lembrar is bool && d.tipo == 'grupo'))
+        && (!(d.tipo in ['grupoPrevia', 'grupo']) || ('codigo' in d && 'tipoDoc' in d))
+        && d.status == 'pendente'
+        && d.pedidoPorUid == request.auth.uid
+        && d.criadoEm == request.time
+        && d.rel is string && d.rel.size() > 0 && d.rel.size() <= 400
+        && d.hash is string && d.hash.size() > 0 && d.hash.size() <= 80
+        && (!('nome' in d) || (d.nome is string && d.nome.size() <= 200))
+        && (!('pedidoPor' in d) || (d.pedidoPor is string && d.pedidoPor.size() <= 80))
+        && (!('codigo' in d) || (d.codigo is int && d.codigo > 0 && d.codigo < 100000))
+        && (!('tipoDoc' in d) || (d.tipoDoc is string && d.tipoDoc.matches('^[A-Z_]{2,30}$')))
+        && (!('competencia' in d) || (d.competencia is string && d.competencia.matches('^[0-9]{4}(-[0-9]{2})?$')))
+        && (d.tipo != 'arquivar' || ('codigo' in d && 'tipoDoc' in d))
+        && (d.tipo != 'previa' || ('codigo' in d && 'tipoDoc' in d)); }
+      allow create: if cria1(request.resource.data);
       allow update, delete: if false;
       match /partes/{n} {
         allow read: if ehAdmin();
@@ -2302,20 +2346,21 @@ service cloud.firestore {
         && request.resource.data.status == 'enviando'
         && request.resource.data.keys().hasOnly(['status', 'criadoEm', 'criadoPor', 'criadoPorUid', 'total'])
         && request.resource.data.total is int && request.resource.data.total > 0 && request.resource.data.total <= 150;
-      allow update: if fazLoteDp() && (
-        (resource.data.status == 'enviando' && request.resource.data.status == 'pendente'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']))
-        || (resource.data.status in ['lido', 'disparado'] && request.resource.data.status == 'disparar'
-          && request.resource.data.disparadoPorUid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'disparadoPor', 'disparadoPorUid', 'pedidoEm']))
+      function muda1(d) { return fazLoteDp() && (
+        (resource.data.status == 'enviando' && d.status == 'pendente'
+          && d.diff(resource.data).affectedKeys().hasOnly(['status']))
+        || (resource.data.status in ['lido', 'disparado'] && d.status == 'disparar'
+          && d.disparadoPorUid == request.auth.uid
+          && d.diff(resource.data).affectedKeys().hasOnly(['status', 'disparadoPor', 'disparadoPorUid', 'pedidoEm']))
         // excluir o que travou antes do disparo ou deu erro (03/12/2026, chamado UHRKH7): vira cancelado e o robô apaga tudo
         // desde 08/12/2026 também o lido e o disparado, como no lote do Fiscal ("coloca o botao de remover que nem do fiscal")
-        || (resource.data.status in ['lido', 'disparado', 'erro', 'enviando', 'pendente', 'lendo'] && request.resource.data.status == 'cancelado'
-          && request.resource.data.canceladoPorUid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'canceladoPor', 'canceladoPorUid', 'canceladoEm']))
+        || (resource.data.status in ['lido', 'disparado', 'erro', 'enviando', 'pendente', 'lendo'] && d.status == 'cancelado'
+          && d.canceladoPorUid == request.auth.uid
+          && d.diff(resource.data).affectedKeys().hasOnly(['status', 'canceladoPor', 'canceladoPorUid', 'canceladoEm']))
         // ler de novo o lote cuja leitura deu erro; depois de um disparo, não
-        || (resource.data.status == 'erro' && request.resource.data.status == 'pendente' && !('disparadoPor' in resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])));
+        || (resource.data.status == 'erro' && d.status == 'pendente' && !('disparadoPor' in resource.data)
+          && d.diff(resource.data).affectedKeys().hasOnly(['status']))); }
+      allow update: if muda1(request.resource.data);
       allow delete: if false;
       match /arquivos/{k} {
         allow read: if fazLoteDp();
@@ -2349,29 +2394,30 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['status', 'grupo', 'criadoEm', 'criadoPor', 'criadoPorUid', 'total'])
         && request.resource.data.grupo in ['sn', 'lp']
         && request.resource.data.total is int && request.resource.data.total > 0 && request.resource.data.total <= 150;
-      allow update: if fazLoteFiscal() && (
-        (resource.data.status == 'enviando' && request.resource.data.status == 'pendente'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']))
+      function muda1(d) { return fazLoteFiscal() && (
+        (resource.data.status == 'enviando' && d.status == 'pendente'
+          && d.diff(resource.data).affectedKeys().hasOnly(['status']))
         // mais guias no mesmo lote (05/11/2026): o lido, ainda não disparado, volta a enviando com o total maior
-        || (resource.data.status == 'lido' && request.resource.data.status == 'enviando'
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'total'])
-          && request.resource.data.total is int && request.resource.data.total > resource.data.total
-          && request.resource.data.total <= 150)
-        || (resource.data.status in ['lido', 'disparado'] && request.resource.data.status == 'disparar'
-          && request.resource.data.disparadoPorUid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'disparadoPor', 'disparadoPorUid', 'pedidoEm']))
+        || (resource.data.status == 'lido' && d.status == 'enviando'
+          && d.diff(resource.data).affectedKeys().hasOnly(['status', 'total'])
+          && d.total is int && d.total > resource.data.total
+          && d.total <= 150)
+        || (resource.data.status in ['lido', 'disparado'] && d.status == 'disparar'
+          && d.disparadoPorUid == request.auth.uid
+          && d.diff(resource.data).affectedKeys().hasOnly(['status', 'disparadoPor', 'disparadoPorUid', 'pedidoEm']))
         // ler de novo o lote cuja leitura deu erro (03/12/2026, chamado UHRKH7); depois de um disparo, não
-        || (resource.data.status == 'erro' && request.resource.data.status == 'pendente' && !('disparadoPor' in resource.data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']))
+        || (resource.data.status == 'erro' && d.status == 'pendente' && !('disparadoPor' in resource.data)
+          && d.diff(resource.data).affectedKeys().hasOnly(['status']))
         // excluir o lote parado (04/11/2026): vira cancelado e o robô apaga tudo
         // desde 03/12/2026 (UHRKH7) também se exclui o que travou antes do disparo: o envio pela metade, a fila e a leitura sem resposta
-        || (resource.data.status in ['lido', 'disparado', 'erro', 'enviando', 'pendente', 'lendo'] && request.resource.data.status == 'cancelado'
-          && request.resource.data.canceladoPorUid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'canceladoPor', 'canceladoPorUid', 'canceladoEm']))
+        || (resource.data.status in ['lido', 'disparado', 'erro', 'enviando', 'pendente', 'lendo'] && d.status == 'cancelado'
+          && d.canceladoPorUid == request.auth.uid
+          && d.diff(resource.data).affectedKeys().hasOnly(['status', 'canceladoPor', 'canceladoPorUid', 'canceladoEm']))
         // a via de cada cliente (04/11/2026: Gmail ou Impresso; o impresso vira entrega na rota do Entregas): só as vias, com o lote parado
-        || (resource.data.status in ['lido', 'disparado'] && request.resource.data.status == resource.data.status
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vias'])
-          && request.resource.data.vias is map && request.resource.data.vias.size() <= 150));
+        || (resource.data.status in ['lido', 'disparado'] && d.status == resource.data.status
+          && d.diff(resource.data).affectedKeys().hasOnly(['vias'])
+          && d.vias is map && d.vias.size() <= 150)); }
+      allow update: if muda1(request.resource.data);
       allow delete: if false;
       match /arquivos/{k} {
         allow read: if fazLoteFiscal();
@@ -2452,18 +2498,19 @@ service cloud.firestore {
     // Cada um só lê o próprio pedido: a resposta traz o link do arquivo.
     match /aberturasDrive/{id} {
       allow read: if membroNoNads() && resource.data.criadoPorUid == request.auth.uid;
-      allow create: if membroNoNads()
-        && request.resource.data.status == 'pendente'
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.fileId is string
-        && request.resource.data.keys().hasOnly(['status', 'fileId', 'nome', 'criadoEm', 'criadoPor', 'criadoPorUid', 'modo', 'fileIds', 'pastaId', 'nomeZip'])
+      function cria1(d) { return membroNoNads()
+        && d.status == 'pendente'
+        && d.criadoPorUid == request.auth.uid
+        && d.fileId is string
+        && d.keys().hasOnly(['status', 'fileId', 'nome', 'criadoEm', 'criadoPor', 'criadoPorUid', 'modo', 'fileIds', 'pastaId', 'nomeZip'])
         // modo: abrir no navegador (padrão), baixar (PDF abre no leitor do
         // computador), zip (vários arquivos, ou uma pasta inteira) ou ler (o
         // Creditor recebe o conteúdo em partes/, pelo banco).
-        && request.resource.data.get('modo', 'abrir') in ['abrir', 'baixar', 'zip', 'ler']
-        && (!('fileIds' in request.resource.data) || (request.resource.data.fileIds is list && request.resource.data.fileIds.size() <= 500))
-        && (!('pastaId' in request.resource.data) || request.resource.data.pastaId is string)
-        && (!('nomeZip' in request.resource.data) || (request.resource.data.nomeZip is string && request.resource.data.nomeZip.size() <= 200));
+        && d.get('modo', 'abrir') in ['abrir', 'baixar', 'zip', 'ler']
+        && (!('fileIds' in d) || (d.fileIds is list && d.fileIds.size() <= 500))
+        && (!('pastaId' in d) || d.pastaId is string)
+        && (!('nomeZip' in d) || (d.nomeZip is string && d.nomeZip.size() <= 200)); }
+      allow create: if cria1(request.resource.data);
       allow update, delete: if false;
       // o conteúdo do modo 'ler', que o robô grava: só quem pediu lê
       match /partes/{n} {
@@ -2502,28 +2549,29 @@ service cloud.firestore {
       function doEnvio() { return membroNoNads(); }
       function meu() { return get(/databases/$(database)/documents/enviosSecretario/$(id)).data.criadoPorUid == request.auth.uid; }
       allow read: if doEnvio() && resource.data.criadoPorUid == request.auth.uid;
-      allow create: if doEnvio()
-        && request.resource.data.status == 'enviando'
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['status', 'nome', 'tamanho', 'partes', 'competencia', 'cliente', 'codigo', 'criadoEm', 'criadoPor', 'criadoPorUid',
+      function cria1(d) { return doEnvio()
+        && d.status == 'enviando'
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'nome', 'tamanho', 'partes', 'competencia', 'cliente', 'codigo', 'criadoEm', 'criadoPor', 'criadoPorUid',
              'guia', 'vencimento', 'valor', 'substituir'])
-        && request.resource.data.nome is string && request.resource.data.nome.size() <= 200
-        && request.resource.data.tamanho is int && request.resource.data.tamanho > 0 && request.resource.data.tamanho <= 26214400
-        && request.resource.data.partes is int && request.resource.data.partes >= 1 && request.resource.data.partes <= 30
-        && request.resource.data.competencia is string && request.resource.data.competencia.matches('20[0-9]{2}-(0[1-9]|1[0-2])')
-        && request.resource.data.cliente is string && request.resource.data.cliente.size() <= 150
-        && request.resource.data.codigo is string && request.resource.data.codigo.size() <= 20
+        && d.nome is string && d.nome.size() <= 200
+        && d.tamanho is int && d.tamanho > 0 && d.tamanho <= 26214400
+        && d.partes is int && d.partes >= 1 && d.partes <= 30
+        && d.competencia is string && d.competencia.matches('20[0-9]{2}-(0[1-9]|1[0-2])')
+        && d.cliente is string && d.cliente.size() <= 150
+        && d.codigo is string && d.codigo.size() <= 20
         // a guia que vai para a Área do Cliente (16/10/2026), opcional: qual (DAS ou DAE), o vencimento (dd/mm/aaaa) e o
         // valor como está na guia (texto). Só no envio da equipe; o do cliente pelo Mandei, logo abaixo, não leva.
-        && (!('guia' in request.resource.data) || request.resource.data.guia in ['DAS', 'DAE'])
-        && (!('vencimento' in request.resource.data) || (request.resource.data.vencimento is string
-          && request.resource.data.vencimento.matches('^(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])/20[0-9]{2}$')))
-        && (!('valor' in request.resource.data) || (request.resource.data.valor is string
-          && request.resource.data.valor.size() > 0 && request.resource.data.valor.size() <= 30))
+        && (!('guia' in d) || d.guia in ['DAS', 'DAE'])
+        && (!('vencimento' in d) || (d.vencimento is string
+          && d.vencimento.matches('^(0[1-9]|[12][0-9]|3[01])/(0[1-9]|1[0-2])/20[0-9]{2}$')))
+        && (!('valor' in d) || (d.valor is string
+          && d.valor.size() > 0 && d.valor.size() <= 30))
         // o extrato do mês que já está no Drive e que este troca (06/11/2026), opcional: o id do arquivo; o robô só move
         // para SUBSTITUÍDOS um arquivo da pasta da própria empresa (pelo mapa), nunca apaga
-        && (!('substituir' in request.resource.data) || (request.resource.data.substituir is string
-          && request.resource.data.substituir.matches('^[A-Za-z0-9_-]{10,100}$')));
+        && (!('substituir' in d) || (d.substituir is string
+          && d.substituir.matches('^[A-Za-z0-9_-]{10,100}$'))); }
+      allow create: if cria1(request.resource.data);
       // só o "subi tudo": enviando -> pendente
       allow update: if doEnvio() && resource.data.criadoPorUid == request.auth.uid
         && resource.data.status == 'enviando' && request.resource.data.status == 'pendente'
@@ -2539,21 +2587,22 @@ service cloud.firestore {
         return get(/databases/$(database)/documents/enviosSecretario/$(id)).data.get('ticket', '');
       }
       allow read: if membroNoNads() && resource.data.get('ticket', '') != '';
-      allow create: if request.resource.data.get('ticket', '') is string && request.resource.data.get('ticket', '') != ''
-        && linkVale(request.resource.data.ticket)
-        && request.resource.data.status == 'enviando'
-        && request.resource.data.criadoPorUid == 'mandei'
-        && request.resource.data.keys().hasOnly(['status', 'nome', 'tamanho', 'partes', 'competencia', 'cliente', 'codigo', 'criadoEm', 'criadoPor', 'criadoPorUid', 'ticket'])
+      function cria2(d) { return d.get('ticket', '') is string && d.get('ticket', '') != ''
+        && linkVale(d.ticket)
+        && d.status == 'enviando'
+        && d.criadoPorUid == 'mandei'
+        && d.keys().hasOnly(['status', 'nome', 'tamanho', 'partes', 'competencia', 'cliente', 'codigo', 'criadoEm', 'criadoPor', 'criadoPorUid', 'ticket'])
         // auditoria de segurança (24/11/2026): sem isto, quem tinha um link mandava o arquivo para a pasta de outra empresa
-        && request.resource.data.codigo == get(/databases/$(database)/documents/ticketsLinks/$(request.resource.data.ticket)).data.envio.codigo
-        && request.resource.data.cliente == get(/databases/$(database)/documents/ticketsLinks/$(request.resource.data.ticket)).data.envio.cliente
-        && request.resource.data.competencia == get(/databases/$(database)/documents/ticketsLinks/$(request.resource.data.ticket)).data.envio.competencia
-        && request.resource.data.nome is string && request.resource.data.nome.size() <= 200
-        && request.resource.data.tamanho is int && request.resource.data.tamanho > 0 && request.resource.data.tamanho <= 26214400
-        && request.resource.data.partes is int && request.resource.data.partes >= 1 && request.resource.data.partes <= 30
-        && request.resource.data.competencia is string && request.resource.data.competencia.matches('20[0-9]{2}-(0[1-9]|1[0-2])')
-        && request.resource.data.cliente is string && request.resource.data.cliente.size() <= 150
-        && request.resource.data.codigo is string && request.resource.data.codigo.size() <= 20;
+        && d.codigo == get(/databases/$(database)/documents/ticketsLinks/$(d.ticket)).data.envio.codigo
+        && d.cliente == get(/databases/$(database)/documents/ticketsLinks/$(d.ticket)).data.envio.cliente
+        && d.competencia == get(/databases/$(database)/documents/ticketsLinks/$(d.ticket)).data.envio.competencia
+        && d.nome is string && d.nome.size() <= 200
+        && d.tamanho is int && d.tamanho > 0 && d.tamanho <= 26214400
+        && d.partes is int && d.partes >= 1 && d.partes <= 30
+        && d.competencia is string && d.competencia.matches('20[0-9]{2}-(0[1-9]|1[0-2])')
+        && d.cliente is string && d.cliente.size() <= 150
+        && d.codigo is string && d.codigo.size() <= 20; }
+      allow create: if cria2(request.resource.data);
       allow update: if resource.data.get('ticket', '') != '' && linkVale(resource.data.ticket)
         && resource.data.status == 'enviando' && request.resource.data.status == 'pendente'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
@@ -2721,22 +2770,23 @@ service cloud.firestore {
     }
     match /carteiraComissoes/{id} {
       allow read: if membroNoNads() && (resource.data.uid == request.auth.uid || podeNoFinanceiroNads());
-      allow create: if (membroNoNads()
-          && request.resource.data.keys().hasOnly(['uid', 'nome', 'competencia', 'data', 'cliente', 'descricao', 'valor', 'situacao', 'criadoEm',
+      function cria1(d) { return (membroNoNads()
+          && d.keys().hasOnly(['uid', 'nome', 'competencia', 'data', 'cliente', 'descricao', 'valor', 'situacao', 'criadoEm',
             'clienteCodigo', 'porte', 'servico', 'valorServico', 'percentual'])
-          && request.resource.data.uid == request.auth.uid
-          && request.resource.data.nome is string && request.resource.data.nome.size() <= 100
-          && request.resource.data.situacao == 'lancada'
-          && request.resource.data.competencia > mesDeHojeNoBrasil()
-          && comissaoOk(request.resource.data) && valorDaComissaoOk(request.resource.data))
+          && d.uid == request.auth.uid
+          && d.nome is string && d.nome.size() <= 100
+          && d.situacao == 'lancada'
+          && d.competencia > mesDeHojeNoBrasil()
+          && comissaoOk(d) && valorDaComissaoOk(d))
         // o Financeiro registra a de qualquer pessoa, em qualquer mês, já aprovada
         || (podeNoFinanceiroNads()
-          && request.resource.data.keys().hasOnly(['uid', 'nome', 'competencia', 'data', 'cliente', 'descricao', 'valor', 'situacao', 'criadoEm',
+          && d.keys().hasOnly(['uid', 'nome', 'competencia', 'data', 'cliente', 'descricao', 'valor', 'situacao', 'criadoEm',
             'clienteCodigo', 'porte', 'servico', 'valorServico', 'percentual', 'decididoPor', 'decididoEm'])
-          && request.resource.data.uid is string && request.resource.data.uid.size() > 0 && request.resource.data.uid.size() <= 128
-          && request.resource.data.nome is string && request.resource.data.nome.size() <= 100
-          && request.resource.data.situacao == 'aprovada'
-          && comissaoOk(request.resource.data));
+          && d.uid is string && d.uid.size() > 0 && d.uid.size() <= 128
+          && d.nome is string && d.nome.size() <= 100
+          && d.situacao == 'aprovada'
+          && comissaoOk(d)); }
+      allow create: if cria1(request.resource.data);
       // a pessoa mexe enquanto está lançada, sem trocar o mês do pagamento
       // virou o mês (o do pagamento chegou), a da pessoa trava: só o Financeiro mexe (Vitor, 19/11/2026: "Virou o mes, a comissao e bloqueada")
       // o Diretor e o Dono, sem a trava do mês na dele (01/12/2026, Vitor: "diretores deixa tudo livre")
@@ -2756,18 +2806,19 @@ service cloud.firestore {
       // os insumos (carteiraConfig/insumos; 15/11/2026: "o preço do insumo é o financeiro que decide, e quais insumos são"): todos
       // no nads leem (a janela de registrar), só o Financeiro grava, até 30 insumos
       allow read: if ((id == 'servicos' || id == 'insumos') && membroNoNads()) || (id == 'porPessoa' && membroNoNads() && meuDoc().get('nivel', '') in ['dono', 'diretor']);
-      allow create, update: if (id == 'porPessoa' && membroNoNads() && meuDoc().get('nivel', '') in ['dono', 'diretor']
-        && request.resource.data.keys().hasOnly(['lista', 'atualizadoEm', 'atualizadoPor'])
-        && request.resource.data.lista is list && request.resource.data.lista.size() <= 50
-        && request.resource.data.atualizadoPor is string && request.resource.data.atualizadoPor.size() <= 100)
+      function grava1(d) { return (id == 'porPessoa' && membroNoNads() && meuDoc().get('nivel', '') in ['dono', 'diretor']
+        && d.keys().hasOnly(['lista', 'atualizadoEm', 'atualizadoPor'])
+        && d.lista is list && d.lista.size() <= 50
+        && d.atualizadoPor is string && d.atualizadoPor.size() <= 100)
         || podeNoFinanceiroNads() && id == 'servicos'
-        && request.resource.data.keys().hasOnly(['lista', 'atualizadoEm', 'atualizadoPor'])
-        && request.resource.data.lista is list && request.resource.data.lista.size() <= 100
-        && request.resource.data.atualizadoPor is string && request.resource.data.atualizadoPor.size() <= 100
+        && d.keys().hasOnly(['lista', 'atualizadoEm', 'atualizadoPor'])
+        && d.lista is list && d.lista.size() <= 100
+        && d.atualizadoPor is string && d.atualizadoPor.size() <= 100
         || podeNoFinanceiroNads() && id == 'insumos'
-        && request.resource.data.keys().hasOnly(['lista', 'atualizadoEm', 'atualizadoPor'])
-        && request.resource.data.lista is list && request.resource.data.lista.size() > 0 && request.resource.data.lista.size() <= 30
-        && request.resource.data.atualizadoPor is string && request.resource.data.atualizadoPor.size() <= 100;
+        && d.keys().hasOnly(['lista', 'atualizadoEm', 'atualizadoPor'])
+        && d.lista is list && d.lista.size() > 0 && d.lista.size() <= 30
+        && d.atualizadoPor is string && d.atualizadoPor.size() <= 100; }
+      allow create, update: if grava1(request.resource.data);
     }
     // carteiraInsumos (12/11/2026: "um menu de Insumos, onde a pessoa registra impressões, pastas, envelopes e caixas
     // criadas"): a pessoa lê os dela, cria em nome dela e muda e apaga os dela (sem trocar o dono); o Diretor, o Dono e o
@@ -2800,12 +2851,13 @@ service cloud.firestore {
     // pessoa só lê os dela
     match /carteiraDocumentos/{id} {
       allow read: if membroNoNads() && (resource.data.uid == request.auth.uid || podeNoFinanceiroNads());
-      allow create, update: if podeNoFinanceiroNads()
-        && request.resource.data.keys().hasOnly(['uid', 'nome', 'tipo', 'competencia', 'valor', 'arquivo', 'tamanho', 'partes', 'enviadoEm', 'enviadoPor'])
-        && request.resource.data.uid is string && request.resource.data.tipo in ['holerite', 'comprovante']
-        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.tamanho is int && request.resource.data.tamanho <= 10485760
-        && request.resource.data.partes is int && request.resource.data.partes >= 1 && request.resource.data.partes <= 20;
+      function grava1(d) { return podeNoFinanceiroNads()
+        && d.keys().hasOnly(['uid', 'nome', 'tipo', 'competencia', 'valor', 'arquivo', 'tamanho', 'partes', 'enviadoEm', 'enviadoPor'])
+        && d.uid is string && d.tipo in ['holerite', 'comprovante']
+        && d.competencia is string && d.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.tamanho is int && d.tamanho <= 10485760
+        && d.partes is int && d.partes >= 1 && d.partes <= 20; }
+      allow create, update: if grava1(request.resource.data);
       allow delete: if podeNoFinanceiroNads();
       match /partes/{n} {
         // pelo documento do holerite (a leitura dos pedaços é uma lista, sem filtro pelo dono)
@@ -2841,17 +2893,18 @@ service cloud.firestore {
     }
     match /financeiroBoletos/{id} {
       allow read: if podeNoFinanceiroNads();
-      allow create: if podeNoFinanceiroNads()
-        && request.resource.data.criadoPorUid == request.auth.uid
-        && request.resource.data.keys().hasOnly(['competencia', 'arquivo', 'contratoId', 'achadoPor', 'linha', 'valor', 'vencimento', 'destinatarios', 'tamanho', 'partes', 'criadoEm', 'criadoPor', 'criadoPorUid'])
-        && request.resource.data.competencia is string && request.resource.data.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
-        && request.resource.data.arquivo is string && request.resource.data.arquivo.size() >= 1 && request.resource.data.arquivo.size() <= 200
-        && request.resource.data.linha is string && request.resource.data.linha.matches('^([0-9]{47,48})?$')
-        && (request.resource.data.valor == null || (request.resource.data.valor is number && request.resource.data.valor > 0 && request.resource.data.valor < 10000000))
-        && (request.resource.data.vencimento == null || (request.resource.data.vencimento is string && request.resource.data.vencimento.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
-        && request.resource.data.tamanho is int && request.resource.data.tamanho > 0 && request.resource.data.tamanho <= 26214400
-        && request.resource.data.partes is int && request.resource.data.partes >= 1 && request.resource.data.partes <= 30
-        && revisaoDoBoletoOk(request.resource.data);
+      function cria1(d) { return podeNoFinanceiroNads()
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['competencia', 'arquivo', 'contratoId', 'achadoPor', 'linha', 'valor', 'vencimento', 'destinatarios', 'tamanho', 'partes', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && d.competencia is string && d.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
+        && d.arquivo is string && d.arquivo.size() >= 1 && d.arquivo.size() <= 200
+        && d.linha is string && d.linha.matches('^([0-9]{47,48})?$')
+        && (d.valor == null || (d.valor is number && d.valor > 0 && d.valor < 10000000))
+        && (d.vencimento == null || (d.vencimento is string && d.vencimento.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
+        && d.tamanho is int && d.tamanho > 0 && d.tamanho <= 26214400
+        && d.partes is int && d.partes >= 1 && d.partes <= 30
+        && revisaoDoBoletoOk(d); }
+      allow create: if cria1(request.resource.data);
       // o Enviar de novo (10/11/2026: "reenviar o gmail pro mesmo cliente quantas vezes forem necessarias"): a revisão continua
       // travada no que saiu; o disparo do Diretor aceita também o já enviado (só não o que o robô está mandando)
       allow update: if podeNoFinanceiroNads() && (
@@ -2902,20 +2955,21 @@ service cloud.firestore {
         && request.resource.data.pedidoPorUid == request.auth.uid
         && request.resource.data.keys().hasOnly(['status', 'ambiente', 'tomador', 'servico', 'empresaCodigo', 'pedidoPor', 'pedidoPorUid', 'pedidoEm'])
         && pedidoDeNotaOk(request.resource.data);
-      allow update: if podeNoFinanceiroNads() && (
+      function muda1(d) { return podeNoFinanceiroNads() && (
         // a recusada volta para a fila, com as correções (o robô reenvia com o mesmo número de DPS)
-        (resource.data.status == 'erro' && request.resource.data.status == 'pedida'
-          && so(['status', 'erros', 'atualizadoEm', 'tomador', 'servico']) && pedidoDeNotaOk(request.resource.data))
+        (resource.data.status == 'erro' && d.status == 'pedida'
+          && so(['status', 'erros', 'atualizadoEm', 'tomador', 'servico']) && pedidoDeNotaOk(d))
         // mandar a nota autorizada por e-mail (de novo ou para outro endereço): só o pedido; o robô envia e apaga (15/10/2026)
         || (resource.data.status == 'autorizada' && so(['envioEmail'])
-          && request.resource.data.envioEmail.keys().hasOnly(['para', 'pedidoPor', 'pedidoEm'])
-          && request.resource.data.envioEmail.para is string && request.resource.data.envioEmail.para.size() <= 150
-          && request.resource.data.envioEmail.para.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$'))
+          && d.envioEmail.keys().hasOnly(['para', 'pedidoPor', 'pedidoEm'])
+          && d.envioEmail.para is string && d.envioEmail.para.size() <= 150
+          && d.envioEmail.para.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$'))
         // o cancelamento da autorizada (ou de novo, se a prefeitura recusou o pedido de cancelamento)
-        || (resource.data.status in ['autorizada', 'erro-cancelamento'] && request.resource.data.status == 'cancelamento-pedido'
+        || (resource.data.status in ['autorizada', 'erro-cancelamento'] && d.status == 'cancelamento-pedido'
           && so(['status', 'cancelamento'])
-          && request.resource.data.cancelamento.cMotivo in ['1', '2', '9']
-          && request.resource.data.cancelamento.motivo is string && request.resource.data.cancelamento.motivo.size() >= 15 && request.resource.data.cancelamento.motivo.size() <= 255));
+          && d.cancelamento.cMotivo in ['1', '2', '9']
+          && d.cancelamento.motivo is string && d.cancelamento.motivo.size() >= 15 && d.cancelamento.motivo.size() <= 255)); }
+      allow update: if muda1(request.resource.data);
       allow delete: if false;
     }
     // o token da prefeitura: o admin grava e ninguém lê pelo app (só o robô, pelo Admin SDK)
@@ -3119,16 +3173,17 @@ service cloud.firestore {
     }
 
     match /areaClienteChamados/{id} {
-      allow create: if tokenDaArea(request.resource.data.get('token', null))
-        && request.resource.data.keys().hasAll(['token', 'tipo', 'texto', 'criadoEm'])
-        && request.resource.data.keys().hasOnly(['token', 'chamadoId', 'tipo', 'titulo', 'texto', 'criadoEm'])
-        && request.resource.data.tipo in ['admissao', 'ferias', 'demissao', 'duvida', 'documento', 'outro']
-        && request.resource.data.texto is string && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 4000
-        && (!('titulo' in request.resource.data) || (request.resource.data.titulo is string && request.resource.data.titulo.size() <= 120))
-        && (!('chamadoId' in request.resource.data) || (request.resource.data.chamadoId is string
-          && request.resource.data.chamadoId.matches('^[A-Za-z0-9_-]{1,64}$')
-          && exists(/databases/$(database)/documents/areasCliente/$(request.resource.data.token)/chamados/$(request.resource.data.chamadoId))))
-        && horaDoCliente(request.resource.data.criadoEm);
+      function cria1(d) { return tokenDaArea(d.get('token', null))
+        && d.keys().hasAll(['token', 'tipo', 'texto', 'criadoEm'])
+        && d.keys().hasOnly(['token', 'chamadoId', 'tipo', 'titulo', 'texto', 'criadoEm'])
+        && d.tipo in ['admissao', 'ferias', 'demissao', 'duvida', 'documento', 'outro']
+        && d.texto is string && d.texto.size() > 0 && d.texto.size() <= 4000
+        && (!('titulo' in d) || (d.titulo is string && d.titulo.size() <= 120))
+        && (!('chamadoId' in d) || (d.chamadoId is string
+          && d.chamadoId.matches('^[A-Za-z0-9_-]{1,64}$')
+          && exists(/databases/$(database)/documents/areasCliente/$(d.token)/chamados/$(d.chamadoId))))
+        && horaDoCliente(d.criadoEm); }
+      allow create: if cria1(request.resource.data);
       allow read, update, delete: if false;
     }
 
@@ -3136,17 +3191,18 @@ service cloud.firestore {
     // ~956 mil letras em base64, por isso o teto do texto é 960 mil (o documento não passa de 1 MB). Só cria; o robô
     // guarda no Drive do cliente, registra em areaClienteRecebidos, devolve o recibo no espelho e apaga daqui.
     match /areaClienteEnvios/{id} {
-      allow create: if tokenDaArea(request.resource.data.get('token', null))
-        && request.resource.data.keys().hasAll(['token', 'nome', 'tipo', 'mime', 'tamanho', 'base64', 'criadoEm'])
-        && request.resource.data.keys().hasOnly(['token', 'nome', 'tipo', 'mime', 'tamanho', 'base64', 'criadoEm'])
-        && request.resource.data.nome is string && request.resource.data.nome.size() > 0 && request.resource.data.nome.size() <= 200
-        && request.resource.data.tipo in ['extrato', 'nota', 'comprovante', 'outro']
+      function cria1(d) { return tokenDaArea(d.get('token', null))
+        && d.keys().hasAll(['token', 'nome', 'tipo', 'mime', 'tamanho', 'base64', 'criadoEm'])
+        && d.keys().hasOnly(['token', 'nome', 'tipo', 'mime', 'tamanho', 'base64', 'criadoEm'])
+        && d.nome is string && d.nome.size() > 0 && d.nome.size() <= 200
+        && d.tipo in ['extrato', 'nota', 'comprovante', 'outro']
         // PDF, JPG, PNG, XML e ZIP (os que a tela aceita); a tela manda o tipo pela extensão
-        && request.resource.data.mime in ['application/pdf', 'image/jpeg', 'image/png', 'application/xml', 'text/xml',
+        && d.mime in ['application/pdf', 'image/jpeg', 'image/png', 'application/xml', 'text/xml',
              'application/zip', 'application/x-zip-compressed']
-        && request.resource.data.tamanho is int && request.resource.data.tamanho > 0 && request.resource.data.tamanho <= 716800
-        && request.resource.data.base64 is string && request.resource.data.base64.size() > 0 && request.resource.data.base64.size() <= 960000
-        && horaDoCliente(request.resource.data.criadoEm);
+        && d.tamanho is int && d.tamanho > 0 && d.tamanho <= 716800
+        && d.base64 is string && d.base64.size() > 0 && d.base64.size() <= 960000
+        && horaDoCliente(d.criadoEm); }
+      allow create: if cria1(request.resource.data);
       allow read, update, delete: if false;
     }
 
@@ -3174,15 +3230,16 @@ service cloud.firestore {
     // a equipe recusa um recebido com o motivo que o cliente vê (um recebido, uma recusa); o robô do PC trata (Admin SDK).
     match /areaClienteRecusas/{id} {
       allow read: if membroNoNads();
-      allow create: if membroNoNads()
-        && request.resource.data.keys().hasOnly(['motivo', 'por', 'porUid', 'em', 'tratada'])
-        && request.resource.data.keys().hasAll(['motivo', 'por', 'porUid', 'em', 'tratada'])
-        && request.resource.data.motivo is string && request.resource.data.motivo.size() >= 3 && request.resource.data.motivo.size() <= 300
-        && request.resource.data.por is string && request.resource.data.por.size() <= 80
-        && request.resource.data.porUid == request.auth.uid
-        && request.resource.data.em is string && request.resource.data.em.size() <= 40
-        && request.resource.data.tratada == false
-        && exists(/databases/$(database)/documents/areaClienteRecebidos/$(id));
+      function cria1(d) { return membroNoNads()
+        && d.keys().hasOnly(['motivo', 'por', 'porUid', 'em', 'tratada'])
+        && d.keys().hasAll(['motivo', 'por', 'porUid', 'em', 'tratada'])
+        && d.motivo is string && d.motivo.size() >= 3 && d.motivo.size() <= 300
+        && d.por is string && d.por.size() <= 80
+        && d.porUid == request.auth.uid
+        && d.em is string && d.em.size() <= 40
+        && d.tratada == false
+        && exists(/databases/$(database)/documents/areaClienteRecebidos/$(id)); }
+      allow create: if cria1(request.resource.data);
       allow update, delete: if false;
     }
 
@@ -3204,15 +3261,16 @@ service cloud.firestore {
     // os comunicados do escritório aos clientes (22/11/2026, ficha comunicados): a equipe lê; o admin e os diretores publicam; o robô do PC espelha por link
     match /areaClienteComunicados/{id} {
       allow read: if membroNoNads();
-      allow create, update: if ehDiretorNads()
-        && request.resource.data.keys().hasOnly(['titulo', 'texto', 'alvo', 'publicarEm', 'ate', 'por', 'atualizadoEm'])
-        && request.resource.data.titulo is string && request.resource.data.titulo.size() > 0 && request.resource.data.titulo.size() <= 80
-        && request.resource.data.texto is string && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 600
-        && request.resource.data.alvo is map
-        && request.resource.data.publicarEm is string && request.resource.data.publicarEm.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-        && request.resource.data.ate is string && request.resource.data.ate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-        && request.resource.data.por is string && request.resource.data.por.size() <= 120
-        && request.resource.data.atualizadoEm is string && request.resource.data.atualizadoEm.size() <= 40;
+      function grava1(d) { return ehDiretorNads()
+        && d.keys().hasOnly(['titulo', 'texto', 'alvo', 'publicarEm', 'ate', 'por', 'atualizadoEm'])
+        && d.titulo is string && d.titulo.size() > 0 && d.titulo.size() <= 80
+        && d.texto is string && d.texto.size() > 0 && d.texto.size() <= 600
+        && d.alvo is map
+        && d.publicarEm is string && d.publicarEm.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.ate is string && d.ate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && d.por is string && d.por.size() <= 120
+        && d.atualizadoEm is string && d.atualizadoEm.size() <= 40; }
+      allow create, update: if grava1(request.resource.data);
       allow delete: if ehDiretorNads();
     }
 
