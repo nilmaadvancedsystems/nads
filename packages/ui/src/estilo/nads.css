@@ -7369,6 +7369,34 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 @media (prefers-reduced-motion: reduce){.tdl-repetir-periodo{animation:none;}}
 /* as caixinhas Delegar e Colocar prazo, ao lado do valor, sem o negrito do "Já estava fazendo" */
 .registro-props .tdl-ja-fazendo{font-weight:400;font-size:var(--fs-13);color:var(--ink-muted);white-space:nowrap;}
+/* a Tarefa em conjunto (08/12/2026: "Coloca uma box especial para isso"): a box destacada na seção de delegar; ligada, a equipe em
+   cápsulas com a foto (quem criou e quem faz, presos). O selo nas listas e o título no cartão do Painel */
+.tdl-conjunto{margin:8px 0 4px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);transition:border-color .16s ease-out,background-color .16s ease-out;}
+.tdl-conjunto.ligada{border-color:color-mix(in srgb,var(--info) 45%,var(--border));background:color-mix(in srgb,var(--info-soft) 45%,var(--surface));}
+.tdl-conjunto-topo{display:flex;align-items:center;gap:12px;padding:10px 12px;}
+label.tdl-conjunto-topo{cursor:pointer;}
+.tdl-conjunto-icone{flex:none;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:8px;background:var(--info-soft);color:var(--info);}
+.tdl-conjunto-icone svg{width:18px;height:18px;}
+.tdl-conjunto-texto{flex:1;min-width:0;display:flex;flex-direction:column;font-size:var(--fs-12);color:var(--ink-muted);}
+.tdl-conjunto-texto b{font-size:var(--fs-14);font-weight:600;color:var(--ink);}
+.tdl-conjunto-topo input{flex:none;margin:0;}
+.tdl-conjunto-pessoas{display:flex;flex-wrap:wrap;gap:6px;padding:2px 12px 10px;max-height:216px;overflow-y:auto;}
+.tdl-conjunto-pessoa{display:inline-flex;align-items:center;gap:6px;min-height:32px;max-width:100%;padding:2px 10px 2px 4px;border:1px solid var(--border);border-radius:999px;
+  background:var(--surface);color:var(--ink);font:inherit;font-size:var(--fs-13);text-align:left;}
+button.tdl-conjunto-pessoa{cursor:pointer;}
+button.tdl-conjunto-pessoa:hover{border-color:var(--info);}
+button.tdl-conjunto-pessoa:focus-visible{outline:2px solid var(--info);outline-offset:1px;}
+.tdl-conjunto-pessoa > span:nth-child(2){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tdl-conjunto-pessoa.marcada{border-color:var(--info);background:var(--info-soft);}
+.tdl-conjunto-pessoa.fixa{border-style:dashed;}
+.tdl-conjunto-pessoa > svg{width:14px;height:14px;flex:none;color:var(--info);}
+.modal.registro-novo p.tdl-conjunto-dica{margin:0;padding:0 12px 10px;font-size:var(--fs-12);color:var(--ink-muted);}
+.tdl-selo-conjunto{display:inline-flex;align-items:center;gap:4px;margin-top:2px;padding:0 8px;border-radius:999px;background:var(--info-soft);color:var(--info);
+  font-size:var(--fs-12);line-height:18px;white-space:nowrap;vertical-align:middle;}
+.tdl-selo-conjunto svg,.ini-conjunto-titulo svg{width:13px;height:13px;flex:none;}
+.tdl-so-ve{display:inline-flex;color:var(--ink-faint);}
+.tdl-so-ve svg{width:16px;height:16px;}
+.ini-conjunto-titulo{display:flex;align-items:center;gap:6px;margin:10px 0 2px;font-size:var(--fs-12);font-weight:600;color:var(--info);}
 /* o Voltar no canto superior esquerdo da janela, antes do título */
 .pedir-titulo .registro-voltar{margin-left:-8px;padding-left:4px;padding-right:8px;flex:none;}
 .executor-fim-voltar{margin:16px 0 0 16px;align-self:flex-start;}

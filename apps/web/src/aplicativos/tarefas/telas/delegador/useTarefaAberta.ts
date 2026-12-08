@@ -118,6 +118,14 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   const repoDasEntregas = useEntregasDeDocumentos();
   const [tipoDaEntrega, setTipoDaEntrega] = useState<TipoDaEntrega | null>(null);
 
+  // a Tarefa em conjunto (a novidade 'tarefa-em-conjunto', 08/12/2026): quem criou marca quem mais vê a tarefa. Enquanto não mexe
+  // na caixinha, segue a tarefa; desmarcar e marcar de novo não perde as escolhas. Fora dela, os documentos (têm o fluxo deles) e
+  // a etapa delegada (lá "em conjunto" é dividir as etapas da empresa)
+  const conjuntoLigado = useNovidade('tarefa-em-conjunto');
+  const podeConjunto = conjuntoLigado && !pedido && !(tarefa && (d.pedeDocumentos(tarefa) || tarefa.etapaDelegada));
+  const [conjuntoEscolhido, setConjuntoEscolhido] = useState<boolean | null>(null);
+  const emConjunto = podeConjunto && (conjuntoEscolhido ?? !!r.participantes?.length);
+
   // a tarefa que chega do banco depois de aberta (a lista ainda carregava, ou outra pessoa mudou; 29/10/2026: "não salva
   // nada"): o formulário acompanha o banco nos campos que a pessoa não mexeu, e o que ela mudou fica por cima (30/10/2026:
   // antes ele parava de acompanhar no primeiro toque e o Salvar regravava tudo, desfazendo o status e o responsável que
@@ -145,7 +153,11 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     // a nova que vai para outra pessoa nasce pendente: quem recebe é que inicia
     status: ehNova && delegar ? 'pendente' : r.status,
     ...(recorrencia ? { recorrencia } : {}),
+    participantes: podeConjunto ? (emConjunto ? r.participantes || [] : []) : ehNova ? undefined : r.participantes,
   };
+  const criador = tarefa?.criadaPor ?? eu;
+  // quem conta como marcado (além de quem criou e de quem faz, que já veem)
+  const marcados = d.participantesLimpos(final.participantes || [], criador?.uid || '', final.responsavel?.uid || '');
   // a Entrega só aparece na nova (não a de documentos) delegada a quem é office boy; marcada, o Criar põe também a parada na Rota
   const papeisDe = (u: string) => acesso.equipe().lista.find(x => x.uid === u)?.papeis || [];
   const podeEntrega = entregaLigada && ehNova && !pedido && delegar && !!r.responsavel && entregas.ehOfficeBoy(papeisDe(r.responsavel.uid));
@@ -154,7 +166,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   // o que a pessoa mudou desde que abriu: é só isso que o Salvar grava
   const mudancas = ehNova ? {} : d.mudancasDoRascunho(inicial, final);
   const mudou = ehNova
-    ? !!(r.titulo.trim() !== inicial.titulo || r.descricao.trim() || r.clientes.length || r.responsavel || prazoTexto || r.prazoHora || pendentes.length || r.prioridade !== 'normal' || r.status !== 'pendente' || linksPendentes.length || !!modoDocs || pessoasDocs.length)
+    ? !!(r.titulo.trim() !== inicial.titulo || r.descricao.trim() || r.clientes.length || r.responsavel || emConjunto || prazoTexto || r.prazoHora || pendentes.length || r.prioridade !== 'normal' || r.status !== 'pendente' || linksPendentes.length || !!modoDocs || pessoasDocs.length)
     : !!tarefa && (Object.keys(mudancas).length > 0 || prazo === null);
   const podeMudar = ehNova || (!!tarefa && d.podeMudar(tarefa, uid));
   // os Detalhes da concluída ficam só para ler, para todos (16/11/2026)
@@ -361,6 +373,26 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     },
     equipe,
     delegar,
+    /** a Tarefa em conjunto (08/12/2026): quem criou e quem faz vêm marcados e presos; os outros, quem criou marca e desmarca */
+    conjunto: {
+      pode: podeConjunto,
+      ligado: emConjunto,
+      quantos: marcados.length,
+      alternar: () => { setConjuntoEscolhido(!emConjunto); setErro(''); },
+      pessoas: (() => {
+        const fixas = [criador, final.responsavel].filter((p): p is tarefas.delegadas.Pessoa => !!p?.uid);
+        // quem já estava marcado fica, mesmo desativado depois
+        const todas = [...fixas, ...marcados, ...equipe];
+        return todas.filter((p, i) => todas.findIndex(x => x.uid === p.uid) === i).map(p => ({
+          ...pessoa(p), papel: p.uid === criador?.uid ? 'criou' as const : p.uid === final.responsavel?.uid ? 'faz' as const : null,
+          marcada: fixas.some(x => x.uid === p.uid) || marcados.some(x => x.uid === p.uid),
+        }));
+      })(),
+      alternarPessoa(p: { uid: string; nome: string }) {
+        const l = r.participantes || [];
+        mudar({ participantes: l.some(x => x.uid === p.uid) ? l.filter(x => x.uid !== p.uid) : [...l, { uid: p.uid, nome: p.nome }] });
+      },
+    },
     /** a Entrega ao office boy (a novidade 'entrega-do-office-boy'): pode = a caixinha aparece; tipo = null, desmarcada */
     entrega: {
       pode: podeEntrega,
@@ -388,7 +420,8 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     adicionarCliente: (e: { codigo: number | null; nome: string }) => { if (r.clientes.length < d.MAIS_CLIENTES) mudar({ clientes: [...r.clientes, { codigo: e.codigo, nome: e.nome }] }); },
     tirarCliente: (i: number) => mudar({ clientes: r.clientes.filter((_, n) => n !== i) }),
     // a cobrança (o sino; 13/11/2026): a aberta, a última resposta, quem cobra e quem responde
-    cobranca: tarefa ? (() => {
+    // quem só foi marcado para ver (a tarefa em conjunto) não entra na cobrança
+    cobranca: tarefa && !d.soVe(tarefa, uid) ? (() => {
       const aberta = d.cobrancaAberta(tarefa);
       const respondida = d.ultimaResposta(tarefa);
       return {
@@ -527,7 +560,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     podeRascunho: ehNova && !pedido && !!uid,
     deRascunho: !!rascunhoId,
     salvarRascunho() {
-      guardarRascunho(uid, { id: rascunhoId || undefined, r, prazoTexto, delegar: delegarEscolhido });
+      guardarRascunho(uid, { id: rascunhoId || undefined, r: { ...r, participantes: final.participantes }, prazoTexto, delegar: delegarEscolhido });
       toast('Rascunho salvo: fica no Início, em Rascunhos.' + (pendentes.length ? ' Os anexos não ficam no rascunho.' : ''));
       voltar();
     },
@@ -563,6 +596,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
       if (dev && ehNova && !pedido && repete && vezes && !(Number(vezes) >= 1 && Number(vezes) <= tarefas.recorrencia.MAIS_VEZES)) { setErro('Repetir: de 1 a ' + tarefas.recorrencia.MAIS_VEZES + ' vezes.'); return; }
       const problema = d.problemaDaTarefa(final);
       if (problema) { setErro(problema); setAba('tarefa'); return; }
+      if (emConjunto && conjuntoEscolhido && !marcados.length) { setErro('Marque quem mais vai ver a tarefa em conjunto, ou desmarque a Tarefa em conjunto.'); return; }
       // a Entrega (30/11/2026: a Solicitação saiu do Entregas): a tarefa é criada como as outras e, junto, a parada na Rota
       if (emEntrega && tipoDaEntrega) {
         const problemaDaEntrega = entregas.problemaDaEntregaDaTarefa(tarefaParaEntrega);

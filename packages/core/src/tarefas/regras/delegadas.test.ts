@@ -717,3 +717,70 @@ describe('o Pausar e o Retomar de quem delegou (03/12/2026)', () => {
     expect(d.minutosTrabalhados(retomada, '2026-12-03T13:30:00.000Z')).toBe(90);
   });
 });
+
+describe('a tarefa em conjunto: quem criou marca outras pessoas para ver (08/12/2026)', () => {
+  const SAVIO = { uid: 'u4', nome: 'Sávio' };
+  const o = { id: 'n', numero: 9, por: VITOR, em: EM };
+  const emConjunto = (p: Partial<TarefaDelegada> = {}) => tarefa({ participantes: [CLARA], ...p });
+
+  it('nova: guarda os marcados pelo uid, sem quem criou, sem o responsável e sem repetir, e conta no histórico', () => {
+    const t = d.novaComParticipantes(rascunho({ participantes: [VITOR, NILMA, CLARA, { uid: CLARA.uid, nome: 'Outro nome' }, SAVIO] }), o);
+    expect(t.participantes).toEqual([CLARA, SAVIO]);
+    expect(t.historico.map(h => h.texto)).toEqual(['Criou a tarefa', 'Delegou para Nilma', 'Tarefa em conjunto com Clara, Sávio']);
+    expect(d.quemVe(t)).toEqual([VITOR.uid, NILMA.uid, CLARA.uid, SAVIO.uid]);
+  });
+  it('sem ninguém marcado, é a tarefa de sempre (sem o campo)', () => {
+    expect(d.novaComParticipantes(rascunho(), o)).toEqual(nova(rascunho(), o));
+    expect('participantes' in d.novaComParticipantes(rascunho({ participantes: [] }), o)).toBe(false);
+    expect(d.quemVe(tarefa())).toEqual(pessoasDaTarefa(tarefa()));
+  });
+  it('quem foi marcado só vê: não muda, não exclui, e a em aberto não entra nas minhas', () => {
+    expect([CLARA, VITOR, NILMA, SAVIO].map(p => d.soVe(emConjunto(), p.uid))).toEqual([true, false, false, false]);
+    expect(d.soVe(emConjunto(), '')).toBe(false);
+    expect(podeMudar(emConjunto(), CLARA.uid)).toBe(false);
+    expect(podeExcluir(emConjunto(), CLARA.uid)).toBe(false);
+    expect(contarAbas([emConjunto()], CLARA.uid)).toEqual({ minhas: 0, delegadas: 0, concluidas: 0 });
+    expect(contarAbas([emConjunto({ status: 'concluida' })], CLARA.uid)).toEqual({ minhas: 0, delegadas: 0, concluidas: 1 });
+    expect(contarAbas([emConjunto({ status: 'concluida' })], SAVIO.uid).concluidas).toBe(0);
+  });
+  it('marcado que depois virou o responsável faz a tarefa, e não aparece duas vezes', () => {
+    const t = emConjunto({ responsavel: CLARA });
+    expect(d.soVe(t, CLARA.uid)).toBe(false);
+    expect(d.quemVe(t)).toEqual([VITOR.uid, CLARA.uid]);
+    expect(d.dicaDoConjunto(t)).toBe('Tarefa em conjunto: Vitor, Clara');
+  });
+  it('quem criou marca e tira, com uma linha no histórico para cada pessoa', () => {
+    const g = gravacaoDasMudancas(emConjunto(), { participantes: [SAVIO] }, VITOR, EM);
+    expect(g.campos).toEqual({ participantes: [SAVIO] });
+    expect(g.linhas.map(l => l.texto)).toEqual(['Tirou Clara da tarefa em conjunto', 'Marcou Sávio na tarefa em conjunto']);
+    expect(gravacaoDasMudancas(emConjunto(), { participantes: [] }, VITOR, EM).tarefa.participantes).toEqual([]);
+  });
+  it('outra pessoa não muda os marcados, nem o responsável; a mudança dela no resto vale', () => {
+    const g = gravacaoDasMudancas(emConjunto(), { participantes: [], status: 'andamento' }, NILMA, EM);
+    expect(g.campos).toEqual({ status: 'andamento' });
+    expect(g.tarefa.participantes).toEqual([CLARA]);
+  });
+  it('o Salvar só leva os marcados quando mudaram, em qualquer ordem', () => {
+    const r = rascunhoDe(emConjunto({ participantes: [CLARA, SAVIO] }));
+    expect(mudancasDoRascunho(r, { ...r, participantes: [SAVIO, CLARA] })).toEqual({});
+    expect(mudancasDoRascunho(rascunhoDe(tarefa()), { ...rascunhoDe(tarefa()), participantes: [] })).toEqual({});
+    expect(mudancasDoRascunho(r, { ...r, participantes: [CLARA] })).toEqual({ participantes: [CLARA] });
+    expect(gravacaoDasMudancas(emConjunto(), { status: 'andamento' }, VITOR, EM).campos).toEqual({ status: 'andamento' });
+  });
+  it('lê do banco, e o que veio torto fica de fora', () => {
+    const { id, ...doc } = emConjunto();
+    expect(d.lerTarefa(id, doc as unknown as Record<string, unknown>).participantes).toEqual([CLARA]);
+    expect(d.lerTarefa(id, { ...doc, participantes: [null, {}, 'x', CLARA, CLARA] }).participantes).toEqual([CLARA]);
+    expect('participantes' in d.lerTarefa(id, { ...doc, participantes: 'x' })).toBe(false);
+  });
+  it('a próxima da recorrente continua com os mesmos', () => {
+    const recorrencia = { repete: 'mensal' as const, ancora: '2026-12-10', dia: 10 };
+    expect(d.rascunhoDaProxima(emConjunto({ status: 'concluida', recorrencia }))?.participantes).toEqual([CLARA]);
+    expect('participantes' in d.rascunhoDaProxima(tarefa({ status: 'concluida', recorrencia }))!).toBe(false);
+  });
+  it('tem limite de pessoas', () => {
+    const muitas = Array.from({ length: d.MAIS_PARTICIPANTES + 1 }, (_, i) => ({ uid: 'p' + i, nome: 'P' + i }));
+    expect(problemaDaTarefa(rascunho({ participantes: muitas }))).toContain('até 30 pessoas');
+    expect(problemaDaTarefa(rascunho({ participantes: muitas.slice(1) }))).toBe('');
+  });
+});
