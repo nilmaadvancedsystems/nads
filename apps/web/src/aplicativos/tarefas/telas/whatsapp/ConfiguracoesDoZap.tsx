@@ -9,13 +9,13 @@ import { IconeDoZap, type NomeDoIconeDoZap } from '../suporte/IconeDoZap';
 import { PAPEIS, type VmDosClientes } from '../suporte/useClientesNoWhatsapp';
 
 type Parte = 'aparencia' | 'conversas' | 'notificacoes' | 'pagamentos' | 'atalhos' | 'ajuda';
-const PARTES: readonly { parte: Parte; icone: NomeDoIconeDoZap; cor: string; nome: string; detalhe: string }[] = [
-  { parte: 'aparencia', icone: 'pincel', cor: '#8b5cf6', nome: 'Aparência', detalhe: 'Liquid Glass, papel de parede, letra' },
-  { parte: 'conversas', icone: 'conversa', cor: '#1fa855', nome: 'Conversas', detalhe: 'Tecla Enter' },
-  { parte: 'notificacoes', icone: 'sino', cor: '#e5484d', nome: 'Notificações', detalhe: 'Avisos de mensagem, som' },
-  { parte: 'pagamentos', icone: 'pix', cor: '#0d9488', nome: 'Pagamentos', detalhe: 'Sua chave Pix' },
-  { parte: 'atalhos', icone: 'teclado', cor: '#64748b', nome: 'Atalhos do teclado', detalhe: 'Ações rápidas' },
-  { parte: 'ajuda', icone: 'ajuda', cor: '#2b7fff', nome: 'Ajuda', detalhe: 'Como funciona no nads' },
+const PARTES: readonly { parte: Parte; icone: NomeDoIconeDoZap; nome: string; detalhe: string }[] = [
+  { parte: 'aparencia', icone: 'pincel', nome: 'Aparência', detalhe: 'Papel de parede, letra' },
+  { parte: 'conversas', icone: 'conversa', nome: 'Conversas', detalhe: 'Tecla Enter' },
+  { parte: 'notificacoes', icone: 'sino', nome: 'Notificações', detalhe: 'Avisos de mensagem, som' },
+  { parte: 'pagamentos', icone: 'pix', nome: 'Pagamentos', detalhe: 'Sua chave Pix' },
+  { parte: 'atalhos', icone: 'teclado', nome: 'Atalhos do teclado', detalhe: 'Ações rápidas' },
+  { parte: 'ajuda', icone: 'ajuda', nome: 'Ajuda', detalhe: 'Como funciona no nads' },
 ];
 const LETRAS = [{ valor: 'pequena', rotulo: 'Pequena' }, { valor: 'media', rotulo: 'Média' }, { valor: 'grande', rotulo: 'Grande' }] as const;
 const ATALHOS: readonly (readonly [string, string])[] = [
@@ -32,14 +32,6 @@ function Conteudo({ parte, vm }: { parte: Parte; vm: VmDosClientes }): ReactNode
   if (parte === 'aparencia') {
     return (
       <>
-        <small className="zap-config-titulo">Estilo</small>
-        <div className="zap-estilos">
-          {[false, true].map(v => (
-            <button key={String(v)} type="button" className="zap-estilo" aria-pressed={prefs.vidro === v} onClick={() => mudarPrefs({ vidro: v })}>
-              <span className={'zap-amostra papel-' + prefs.papel + (v ? ' vidro' : '')} aria-hidden="true"><i /><i /><i /></span>{v ? 'Liquid Glass' : 'Padrão'}
-            </button>
-          ))}
-        </div>
         <small className="zap-config-titulo">Papel de parede</small>
         <div className="zap-cartao">
           <div className="zap-papeis">{PAPEIS.map(p => <button key={p.id} type="button" className={'zap-cor papel-' + p.id} title={p.nome} aria-label={'Papel de parede ' + p.nome} aria-pressed={prefs.papel === p.id} onClick={() => mudarPrefs({ papel: p.id })}>{prefs.papel === p.id && <IconeDoZap nome="tique" />}</button>)}</div>
@@ -88,7 +80,7 @@ export function ConfiguracoesDoZap({ vm, fechar }: { vm: VmDosClientes; fechar: 
           <>
             <div className="zap-cartao zap-config-eu"><FotoDoCliente foto="" /><span><b>{vm.nome}</b><small>O cliente vê este nome nas suas mensagens</small></span></div>
             {[PARTES.slice(0, 4), PARTES.slice(4)].map((g, i) => (
-              <div key={i} className="zap-cartao">{g.map(p => <button key={p.parte} type="button" className="zap-opcao zap-config-item" onClick={() => setParte(p.parte)}><span className="zap-config-icone" style={{ background: p.cor }}><IconeDoZap nome={p.icone} /></span><span>{p.nome}<small>{p.detalhe}</small></span><IconeDoZap nome="avancar" /></button>)}</div>
+              <div key={i} className="zap-cartao">{g.map(p => <button key={p.parte} type="button" className="zap-opcao zap-config-item" onClick={() => setParte(p.parte)}><span className="zap-config-icone"><IconeDoZap nome={p.icone} /></span><span>{p.nome}<small>{p.detalhe}</small></span><IconeDoZap nome="avancar" /></button>)}</div>
             ))}
           </>
         )}

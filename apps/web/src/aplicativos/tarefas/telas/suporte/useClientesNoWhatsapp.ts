@@ -43,10 +43,10 @@ const semMidia = (m: robos.MensagemDaConversa) => (m.midia || m.apagada || m.esp
 
 /** os papéis de parede das Configurações (a cor fica no CSS, .papel-<id>) */
 export const PAPEIS = [{ id: 'padrao', nome: 'padrão' }, { id: 'verde', nome: 'verde' }, { id: 'azul', nome: 'azul' }, { id: 'roxo', nome: 'roxo' }, { id: 'vinho', nome: 'vinho' }, { id: 'terra', nome: 'terra' }] as const;
-export interface PrefsDoZap { papel: typeof PAPEIS[number]['id']; desenhos: boolean; /** o Liquid Glass */ vidro: boolean; letra: 'pequena' | 'media' | 'grande'; enter: boolean; avisos: boolean; previa: boolean; som: boolean }
+export interface PrefsDoZap { papel: typeof PAPEIS[number]['id']; desenhos: boolean; letra: 'pequena' | 'media' | 'grande'; enter: boolean; avisos: boolean; previa: boolean; som: boolean }
 /** as classes da aparência escolhida, na caixa de fora */
-export const classesDoZap = (p: PrefsDoZap): string => ' papel-' + p.papel + ' letra-' + p.letra + (p.vidro ? ' vidro' : '') + (p.desenhos ? '' : ' liso');
-const PREFS: PrefsDoZap = { papel: 'padrao', desenhos: true, vidro: false, letra: 'media', enter: true, avisos: true, previa: true, som: false };
+export const classesDoZap = (p: PrefsDoZap): string => ' papel-' + p.papel + ' letra-' + p.letra + (p.desenhos ? '' : ' liso');
+const PREFS: PrefsDoZap = { papel: 'padrao', desenhos: true, letra: 'media', enter: true, avisos: true, previa: true, som: false };
 
 /** uma mensagem que ainda está saindo */
 interface Saindo { conversa: string; texto: string }
