@@ -1,0 +1,49 @@
+// O que a conversa do WhatsApp usa do navegador (08/12/2026): salvar um link como arquivo e gravar o áudio do microfone. O
+// áudio sai em m4a (AAC), que o WhatsApp toca em qualquer celular; navegador que não grava assim fica sem o botão.
+import { useEffect, useRef, useState } from 'react';
+
+export function salvarLink(url: string, nome: string): void {
+  const a = document.createElement('a');
+  a.href = url; a.download = nome; a.rel = 'noopener';
+  a.click();
+}
+
+const TIPO = 'audio/mp4;codecs=mp4a.40.2';
+const podeGravar = () => typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices && MediaRecorder.isTypeSupported(TIPO);
+
+export function useGravador(pronto: (f: File) => void, aoErrar: (motivo: string) => void) {
+  const gravador = useRef<MediaRecorder | null>(null);
+  const vale = useRef(false);
+  const [segundos, setSegundos] = useState<number | null>(null);
+  const gravando = segundos !== null;
+  useEffect(() => {
+    if (!gravando) return;
+    const t = setInterval(() => setSegundos(s => (s === null ? null : s + 1)), 1000);
+    return () => clearInterval(t);
+  }, [gravando]);
+  // saiu da conversa no meio: solta o microfone sem mandar
+  useEffect(() => () => { vale.current = false; if (gravador.current?.state === 'recording') gravador.current.stop(); }, []);
+
+  async function comecar() {
+    try {
+      const som = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const g = new MediaRecorder(som, { mimeType: TIPO });
+      const partes: Blob[] = [];
+      g.ondataavailable = e => { if (e.data.size) partes.push(e.data); };
+      g.onstop = () => {
+        for (const t of som.getTracks()) t.stop();
+        setSegundos(null);
+        if (vale.current && partes.length) pronto(new File(partes, 'audio.m4a', { type: 'audio/mp4' }));
+      };
+      gravador.current = g;
+      vale.current = true;
+      g.start();
+      setSegundos(0);
+    } catch { aoErrar('O navegador não liberou o microfone.'); }
+  }
+  const parar = (mandar: boolean) => { vale.current = mandar; if (gravador.current?.state === 'recording') gravador.current.stop(); };
+  return {
+    pode: podeGravar(), gravando, tempo: gravando ? Math.floor(segundos / 60) + ':' + String(segundos % 60).padStart(2, '0') : '',
+    comecar: () => { void comecar(); }, mandar: () => parar(true), cancelar: () => parar(false),
+  };
+}

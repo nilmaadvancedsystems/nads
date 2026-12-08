@@ -57,7 +57,7 @@ function numeroFormatado(numero) {
  * documento do cliente no Entregas (null = não achou). O número de teste passa sem cliente; o de cliente só com a
  * trava aberta e se for o telefone do cadastro.
  */
-function motivoParaNaoMandar(p, cliente, { liberado = LIBERADO_PARA_CLIENTES, teste = NUMEROS_DE_TESTE } = {}) {
+function motivoParaNaoMandar(p, cliente, { liberado = LIBERADO_PARA_CLIENTES, teste = NUMEROS_DE_TESTE, conhecido = false } = {}) {
   const para = numeroDoWhatsApp(p && p.para);
   if (!para) return 'número de WhatsApp inválido: ' + (texto(p && p.para) || 'vazio');
   const msg = texto(p && p.texto).trim();
@@ -65,6 +65,8 @@ function motivoParaNaoMandar(p, cliente, { liberado = LIBERADO_PARA_CLIENTES, te
   if (msg.length > MAX_LETRAS) return 'mensagem longa demais (' + msg.length + ' letras; o máximo é ' + MAX_LETRAS + ')';
   if (teste.some(t => variantesDoNumero(t).includes(para))) return '';
   if (!liberado) return 'o WhatsApp do robô ainda não foi liberado para clientes: por enquanto só sai para os números de teste';
+  // a resposta da equipe a quem já conversa com este número, ou a um contato registrado (08/12/2026)
+  if (conhecido) return '';
   if (!cliente) return 'cliente não encontrado';
   // com e sem o 9 da frente é o mesmo celular: o WhatsApp de muita gente do DDD 38 é sem ele (08/12/2026)
   if (!variantesDoNumero(numeroDoWhatsApp(cliente.telefone)).includes(para)) return numeroFormatado(para) + ' não é o telefone do cadastro deste cliente';

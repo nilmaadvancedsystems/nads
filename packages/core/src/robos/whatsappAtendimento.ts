@@ -8,7 +8,7 @@
 //     próprio pedido que ele respondeu (sem coleção nova no banco);
 //   - o AUTOATENDIMENTO: um menu simples, sem IA ("1 – Guias do mês, 2 – Boleto..."), que reconhece a empresa pelo número
 //     do cadastro e só manda o que o escritório já enviou (as guias do Fiscal, o boleto e os documentos do DP).
-import { mesmoNumero } from './whatsapp';
+import { mesmoNumero, paraBase64 } from './whatsapp';
 import { A_EQUIPE_PEDIU, comNomeDaPessoa, esperaDepoisDe, pessoasDaConversa, tipoDoArquivoDaConversa } from './whatsappParaAPessoa';
 import { aberturaCom, talvezEmoji, umaDas } from './whatsappVariar';
 import { nova, type Pessoa, type TarefaDelegada } from '../tarefas/regras/delegadas';
@@ -362,6 +362,108 @@ function numeroDoJid(jid: unknown): string {
   return j.split('@')[0].split(':')[0].replace(/\D/g, '');
 }
 
+/** A figurinha, a localização, o contato e a enquete, em palavras ('' = o que não dá para mostrar). */
+function textoDoResto(c: Solto): string {
+  if (obj(c.stickerMessage)) return 'Figurinha';
+  const l = obj(c.locationMessage) || obj(c.liveLocationMessage);
+  if (l) return '📍 ' + [texto(l.name), 'https://maps.google.com/?q=' + Number(l.degreesLatitude) + ',' + Number(l.degreesLongitude)].filter(Boolean).join(' ');
+  const contato = obj(c.contactMessage);
+  if (contato) return '👤 ' + texto(contato.displayName) + ' ' + (/waid=(\d+)/.exec(texto(contato.vcard))?.[1] || '');
+  const enquete = obj(c.pollCreationMessage) || obj(c.pollCreationMessageV2) || obj(c.pollCreationMessageV3);
+  return enquete ? '📊 ' + texto(enquete.name) : '';
+}
+
+/** O texto da mensagem na conversa do nads ('' = nada a mostrar). */
+export const textoNaConversa = (r: MensagemRecebida): string => (r.tipo === 'outro' ? r.texto : textoDaResposta(respostaParaGravar(r, r.em))).trim();
+
+/** A chave de mentira para ler só o conteúdo de uma mensagem (a citada, a editada, a do grupo). */
+const SO_O_CONTEUDO = { remoteJid: '5500000000000@s.whatsapp.net', id: 'x' };
+
+/** O que a mensagem cita, se for uma resposta a outra. */
+export function citacaoDa(m: unknown): MensagemDaConversa['cita'] {
+  const msg = obj(m), c = msg && conteudoDaMensagem(msg);
+  const info = c && Object.values(c).map(v => obj(obj(v)?.contextInfo)).find(x => x && obj(x.quotedMessage));
+  if (!info) return undefined;
+  const r = lerMensagemRecebida({ key: SO_O_CONTEUDO, message: info.quotedMessage });
+  const t = r ? textoNaConversa(r) : '';
+  return t ? { texto: t.replace(/^\*[^*\n]+\*\s*/, '').slice(0, 160), quem: '' } : undefined;
+}
+
+/** A reação, o "apagar para todos" e a edição chegam como mensagens à parte, sobre outra (alvo). */
+export interface EventoDaMensagem { jid: string; alvo: string; minha: boolean; quem: string; mudar: { reacao?: string; apagada?: boolean; texto?: string } }
+export function eventoDaMensagem(m: unknown): EventoDaMensagem | null {
+  const msg = obj(m), key = obj(msg?.key), c = msg && conteudoDaMensagem(msg);
+  if (!msg || !c || !key) return null;
+  const jid = texto(key.remoteJid);
+  const base = { jid: ehGrupo(jid) ? jid : texto(key.remoteJidAlt) || jid, minha: key.fromMe === true, quem: texto(msg.pushName) || 'cliente' };
+  const reacao = obj(c.reactionMessage);
+  if (reacao) return { ...base, alvo: texto(obj(reacao.key)?.id), mudar: { reacao: texto(reacao.text) } };
+  const p = obj(c.protocolMessage) || obj(obj(obj(c.editedMessage)?.message)?.protocolMessage);
+  const alvo = texto(obj(p?.key)?.id);
+  if (!p || !alvo) return null;
+  const editada = obj(p.editedMessage);
+  if (editada) {
+    const r = lerMensagemRecebida({ key: SO_O_CONTEUDO, message: editada });
+    return r?.texto ? { ...base, alvo, mudar: { texto: r.texto.replace(/^\*[^*\n]+ · [^*\n]+\*\s*/, '') } } : null;
+  }
+  return p.type == null || Number(p.type) === 0 || p.type === 'REVOKE' ? { ...base, alvo, mudar: { apagada: true } } : null;
+}
+
+/** A lista com a mudança na mensagem alvo (null = ela não está na conversa). Apagada, o texto e o arquivo saem. */
+export function comEvento(mensagens: readonly MensagemDaConversa[], e: Pick<EventoDaMensagem, 'alvo' | 'minha' | 'quem' | 'mudar'>): MensagemDaConversa[] | null {
+  if (!e.alvo || !mensagens.some(m => m.wid === e.alvo)) return null;
+  const quem = e.minha ? 'equipe' : e.quem.slice(0, 40);
+  return mensagens.map(m => {
+    if (m.wid !== e.alvo) return m;
+    if (e.mudar.apagada) return { de: m.de, em: m.em, texto: 'Mensagem apagada', wid: m.wid, apagada: true, ...(m.por ? { por: m.por } : {}) };
+    if (e.mudar.texto) return { ...m, texto: e.mudar.texto.slice(0, MAX_LETRAS_DA_MENSAGEM), editada: true };
+    const outras = Object.fromEntries(Object.entries(m.reacoes || {}).filter(([k]) => k !== quem));
+    return { ...m, reacoes: e.mudar.reacao ? { ...outras, [quem]: e.mudar.reacao } : outras };
+  });
+}
+
+/** Reagir, apagar, editar e marcar como lida, pela conversa do nads (08/12/2026, "todas as funcoes que tem no whatsapp"). */
+export const TIPO_DA_ACAO = 'whatsapp-acao';
+export type AcaoNaConversa = { acao: 'reagir'; mensagem: string; emoji: string } | { acao: 'apagar'; mensagem: string } | { acao: 'editar'; mensagem: string; texto: string } | { acao: 'lidas' };
+/** o WhatsApp deixa editar por 15 minutos */
+export const EDITAR_ATE_MS = 15 * 60000;
+
+/** O conteúdo, sem as "embalagens" (temporária, visualização única, documento com legenda). */
+function conteudoDaMensagem(msg: Solto): Solto | null {
+  let c = obj(msg.message);
+  for (const casca of ['ephemeralMessage', 'viewOnceMessage', 'viewOnceMessageV2', 'documentWithCaptionMessage']) {
+    const dentro = obj(obj(c?.[casca])?.message);
+    if (dentro) c = dentro;
+  }
+  return c;
+}
+
+/**
+ * O arquivo de uma mensagem (08/12/2026: "coloca botao de baixar item que enviar e baixar item que eu receber"): o que o robô
+ * precisa para buscá-lo no WhatsApp quando a pessoa clicar em Baixar. O arquivo em si não fica guardado.
+ */
+export interface MidiaDaMensagem { id: string; jid: string; minha: boolean; tipo: 'document' | 'image' | 'audio' | 'video' | 'sticker'; nome: string; mime: string; tamanho: number; caminho: string; chave: string; hash: string }
+const EXTENSAO_DA_MIDIA: Record<MidiaDaMensagem['tipo'], [string, string]> = { document: ['arquivo', ''], image: ['foto', '.jpg'], audio: ['audio', '.ogg'], video: ['video', '.mp4'], sticker: ['figurinha', '.webp'] };
+
+export function midiaDaMensagem(m: unknown): MidiaDaMensagem | undefined {
+  const msg = obj(m), key = obj(msg?.key), c = msg && conteudoDaMensagem(msg);
+  if (!c || !key) return undefined;
+  const base64 = (v: unknown) => (typeof v === 'string' ? v : v instanceof Uint8Array ? paraBase64(v) : '');
+  for (const tipo of ['document', 'image', 'audio', 'video', 'sticker'] as const) {
+    const d = obj(c[tipo + 'Message']);
+    if (!d) continue;
+    const caminho = texto(d.directPath), chave = base64(d.mediaKey), id = texto(key.id);
+    if (!caminho || !chave || !id) return undefined;
+    const [nome, extensao] = EXTENSAO_DA_MIDIA[tipo];
+    const tamanho = Number(typeof d.fileLength === 'object' && d.fileLength ? (d.fileLength as { low?: number }).low : d.fileLength) || 0;
+    return { id, jid: texto(key.remoteJid), minha: key.fromMe === true, tipo, nome: (texto(d.fileName) || nome + extensao).slice(0, 120), mime: texto(d.mimetype), tamanho, caminho, chave, hash: base64(d.fileEncSha256) };
+  }
+  return undefined;
+}
+
+/** A pessoa clicou em Baixar: o robô busca o arquivo da mensagem e devolve um link que dura meia hora. */
+export const TIPO_DO_ARQUIVO_DA_CONVERSA = 'whatsapp-arquivo';
+
 /**
  * Uma mensagem do messages.upsert da Baileys → o que o robô usa (null = não é de um cliente: mandada por nós, grupo,
  * status, lista de transmissão ou sem conteúdo). Os contatos novos do WhatsApp chegam com o jid em LID: aí o número de
@@ -375,12 +477,7 @@ export function lerMensagemRecebida(m: unknown): MensagemRecebida | null {
   if (!remoto || remoto.endsWith('@g.us') || remoto.endsWith('@broadcast') || remoto === 'status@broadcast' || remoto.endsWith('@newsletter')) return null;
   const numero = numeroDoJid(remoto) || numeroDoJid(key.remoteJidAlt) || numeroDoJid(key.senderPn);
   if (!numero) return null;
-  let c = obj(msg.message);
-  // as mensagens "embrulhadas" (temporária, visualização única, editada)
-  for (const casca of ['ephemeralMessage', 'viewOnceMessage', 'viewOnceMessageV2', 'documentWithCaptionMessage']) {
-    const dentro = obj(obj(c?.[casca])?.message);
-    if (dentro) c = dentro;
-  }
+  const c = conteudoDaMensagem(msg);
   if (!c) return null;
   const segundos = Number(typeof msg.messageTimestamp === 'object' && msg.messageTimestamp ? (msg.messageTimestamp as { low?: number }).low : msg.messageTimestamp);
   const em = Number.isFinite(segundos) && segundos > 0 ? new Date(segundos * 1000).toISOString() : '';
@@ -399,7 +496,7 @@ export function lerMensagemRecebida(m: unknown): MensagemRecebida | null {
   if (obj(c.videoMessage)) return { ...base, tipo: 'video', texto: texto(obj(c.videoMessage)?.caption), arquivo: '' };
   // tique, reação, apagada, enquete...: não é resposta
   if (c.reactionMessage || c.protocolMessage || c.senderKeyDistributionMessage || c.pollUpdateMessage) return null;
-  return { ...base, tipo: 'outro', texto: '', arquivo: '' };
+  return { ...base, tipo: 'outro', texto: textoDoResto(c), arquivo: '' };
 }
 
 /** Quanto tempo depois do envio a resposta ainda conta como resposta àquele pedido. */
@@ -1473,14 +1570,27 @@ const MAX_LETRAS_DA_MENSAGEM = 1500;
 
 export type QuemFala = 'cliente' | 'robo' | 'equipe';
 
-export interface MensagemDaConversa { de: QuemFala; texto: string; em: string; por?: string }
+export interface MensagemDaConversa { de: QuemFala; texto: string; em: string; por?: string; midia?: MidiaDaMensagem; /** o id da mensagem mandada, e até onde ela chegou (os tiques) */ wid?: string; tique?: 'entregue' | 'lida'; /** a mensagem citada */ cita?: { texto: string; quem: string };
+  /** as reações: 'equipe' ou quem reagiu → o emoji */ reacoes?: Record<string, string>; apagada?: boolean; editada?: boolean; /** no grupo, quem escreveu (o jid) */ participante?: string }
 
-/** O id da conversa do número (o celular com e sem o 9 é a mesma conversa). */
+/** o que a mensagem leva além do texto, quando tem */
+const EXTRAS = ['midia', 'wid', 'tique', 'cita', 'reacoes', 'apagada', 'editada', 'participante'] as const;
+const extrasDe = (m: object): Partial<MensagemDaConversa> => Object.fromEntries(EXTRAS.map(k => [k, (m as Solto)[k]]).filter(([, v]) => !!v));
+
+export const ehGrupo = (numero: string): boolean => numero.endsWith('@g.us');
+
+/** O id da conversa do número (o celular com e sem o 9 é a mesma conversa) ou do grupo. */
 export function idDaConversa(numero: string): string {
+  if (ehGrupo(numero)) return 'whatsapp-conversa-g' + numero.replace(/\D/g, '');
   const d = numero.replace(/\D/g, '');
   const sem9 = /^55\d{2}9[6-9]\d{7}$/.test(d) ? d.slice(0, 4) + d.slice(5) : d;
   return 'whatsapp-conversa-' + sem9;
 }
+
+/** A foto do perfil do cliente (08/12/2026: "quero a foto da pessoa") e quando o robô olhou; ela fica na conversa. */
+const fotoDe = (a: Solto) => ({ ...(a.fotoEm ? { foto: texto(a.foto), fotoEm: texto(a.fotoEm) } : {}), ...(a.jid ? { jid: texto(a.jid) } : {}) });
+/** Está na hora de olhar a foto (nunca olhou, ou faz uma semana)? */
+export const fotoVelha = (a: unknown, agora: number): boolean => !(agora - Date.parse(texto(obj(a)?.fotoEm)) < 7 * 864e5);
 
 /** Quem deve responder, e a marca que a busca de "todos que esperam" usa. */
 export const espera = (uids: string[]): { esperaDe: string[]; espera: boolean } => ({ esperaDe: uids, espera: uids.length > 0 });
@@ -1499,48 +1609,65 @@ const NOME_NA_FRENTE = new RegExp('^\\*([^*\\n]+)' + comNomeDaPessoa('', 'x').sl
 export function mensagemDoHistorico(m: unknown): { numero: string; mensagem: MensagemDaConversa } | null {
   const mandada = lerMensagemMandada(m);
   const r = mandada || lerMensagemRecebida(m);
-  if (!r || !r.em || r.tipo === 'outro') return null;
-  const t = textoDaResposta(respostaParaGravar(r, r.em)).trim();
+  if (!r || !r.em) return null;
+  const t = textoNaConversa(r);
   if (!t) return null;
-  if (!mandada) return { numero: r.numero, mensagem: { de: 'cliente', texto: t, em: r.em } };
-  if (t.startsWith(TITULO)) return { numero: r.numero, mensagem: { de: 'robo', texto: t.slice(TITULO.length).trim() || t, em: r.em } };
+  const midia = midiaDaMensagem(m), cita = citacaoDa(m);
+  const status = Number(obj(m)?.status) || 0;
+  const base = { em: r.em, ...(midia ? { midia } : {}), ...(cita ? { cita } : {}), wid: r.id, ...(mandada ? (status >= 4 ? { tique: 'lida' as const } : status === 3 ? { tique: 'entregue' as const } : {}) : {}) };
+  if (!mandada) return { numero: r.numero, mensagem: { de: 'cliente', texto: t, ...base } };
+  if (t.startsWith(TITULO)) return { numero: r.numero, mensagem: { de: 'robo', texto: t.slice(TITULO.length).trim() || t, ...base } };
   const nome = NOME_NA_FRENTE.exec(t);
-  return { numero: r.numero, mensagem: { de: 'equipe', texto: nome ? t.slice(nome[0].length) : t, em: r.em, por: nome ? nome[1].trim() : 'Celular' } };
+  return { numero: r.numero, mensagem: { de: 'equipe', texto: nome ? t.slice(nome[0].length) : t, ...base, por: nome ? nome[1].trim() : 'Celular' } };
+}
+
+/** Uma mensagem de grupo → a da conversa, com quem escreveu (null = sem conteúdo). */
+export function mensagemDoGrupo(m: unknown): { jid: string; mensagem: MensagemDaConversa } | null {
+  const msg = obj(m), key = obj(msg?.key), jid = texto(key?.remoteJid);
+  if (!msg || !key || !ehGrupo(jid)) return null;
+  const x = mensagemDoHistorico({ ...msg, key: { ...SO_O_CONTEUDO, id: key.id, fromMe: key.fromMe } });
+  if (!x) return null;
+  const quem = texto(key.participantAlt) || texto(key.participant) || texto(msg.participant);
+  const midia = midiaDaMensagem(m);
+  return { jid, mensagem: { ...x.mensagem, ...(midia ? { midia } : {}), ...(x.mensagem.de === 'cliente' ? { por: texto(msg.pushName) || numeroFormatado(quem.split('@')[0]), participante: texto(key.participant) || texto(msg.participant) } : {}) } };
 }
 
 /** As mensagens antigas entram na conversa, em ordem e sem repetir o que o robô já tinha guardado; a espera não muda. */
-export function comHistorico(atual: unknown, numero: string, antigas: readonly MensagemDaConversa[], empresa: EmpresaDoAtendimento, pessoas: readonly string[]): Record<string, unknown> {
+export function comHistorico(atual: unknown, numero: string, antigas: readonly MensagemDaConversa[], empresa: EmpresaDoAtendimento | null, pessoas: readonly string[], nome = ''): Record<string, unknown> {
   const a = obj(atual) || {};
   const guardadas = lerConversa('', a).mensagens;
   const todas = [...guardadas];
   for (const m of antigas) {
     const texto = m.texto.slice(0, MAX_LETRAS_DA_MENSAGEM);
     // a mesma fala, nos dois minutos em volta; a comprida vale também por dentro da outra (o robô guarda o nome do arquivo junto)
-    const repetida = guardadas.some(x => (x.de === 'cliente') === (m.de === 'cliente') && Math.abs(Date.parse(x.em) - Date.parse(m.em)) < 120000
+    const repetida = guardadas.find(x => (x.de === 'cliente') === (m.de === 'cliente') && Math.abs(Date.parse(x.em) - Date.parse(m.em)) < 120000
       && (x.texto === texto || (texto.length > 20 && x.texto.includes(texto)) || (x.texto.length > 20 && texto.includes(x.texto))));
     if (!repetida) todas.push({ ...m, texto });
+    else for (const k of EXTRAS) if (m[k] && !repetida[k]) Object.assign(repetida, { [k]: m[k] });
   }
   const mensagens = todas.sort((x, y) => x.em.localeCompare(y.em)).slice(-MAX_MENSAGENS_DA_CONVERSA);
   const ultima = mensagens[mensagens.length - 1];
   return {
-    tipo: 'whatsapp-conversa', status: 'conversa', numero: texto(a.numero) || numero, empresa: texto(a.empresa) || empresa.nome, codigo: texto(a.codigo) || empresa.codigo, clienteId: texto(a.clienteId) || empresa.clienteId,
+    tipo: 'whatsapp-conversa', status: 'conversa', numero: texto(a.numero) || numero, empresa: texto(a.empresa) || empresa?.nome || '', codigo: texto(a.codigo) || empresa?.codigo || '', clienteId: texto(a.clienteId) || empresa?.clienteId || '', nome: (nome || texto(a.nome)).slice(0, 80),
     ultimaEm: ultima.em, ultimaDe: ultima.de, ultimaTexto: ultima.texto.slice(0, 200), mensagens,
-    ...espera(pessoasDaConversa(a.esperaDe)), pessoas: pessoasDaConversa(a.pessoas, pessoas),
+    ...espera(pessoasDaConversa(a.esperaDe)), pessoas: pessoasDaConversa(a.pessoas, pessoas), ...fotoDe(a), naoLidas: Number(a.naoLidas) || 0,
   };
 }
 
 /** O documento da conversa com mais uma mensagem (as últimas MAX_MENSAGENS_DA_CONVERSA ficam). */
 export function conversaComMensagem(
-  atual: unknown, numero: string, m: MensagemDaConversa, empresa?: EmpresaDoAtendimento | null,
+  atual: unknown, numero: string, m: MensagemDaConversa, empresa?: EmpresaDoAtendimento | null, nome = '',
 ): Record<string, unknown> {
   const a = obj(atual) || {};
   const antigas = Array.isArray(a.mensagens) ? (a.mensagens as unknown[]).map(obj).filter((x): x is Solto => !!x) : [];
-  const nova = { de: m.de, texto: m.texto.trim().slice(0, MAX_LETRAS_DA_MENSAGEM), em: m.em, ...(m.por ? { por: m.por.slice(0, 80) } : {}) };
+  const nova = { de: m.de, texto: m.texto.trim().slice(0, MAX_LETRAS_DA_MENSAGEM), em: m.em, ...(m.por ? { por: m.por.slice(0, 80) } : {}), ...extrasDe(m) };
   const mensagens = [...antigas, nova].slice(-MAX_MENSAGENS_DA_CONVERSA);
   return {
     tipo: 'whatsapp-conversa', status: 'conversa', numero: texto(a.numero) || numero,
     empresa: empresa ? empresa.nome : texto(a.empresa), codigo: empresa ? empresa.codigo : texto(a.codigo), clienteId: empresa ? empresa.clienteId : texto(a.clienteId),
-    ultimaEm: m.em, ultimaDe: m.de, ultimaTexto: nova.texto.slice(0, 200), mensagens, ...espera(esperaDepoisDe(m.de, a.esperaDe)), pessoas: pessoasDaConversa(a.pessoas),
+    nome: (nome || texto(a.nome)).slice(0, 80),
+    ultimaEm: m.em, ultimaDe: m.de, ultimaTexto: nova.texto.slice(0, 200), mensagens, ...espera(esperaDepoisDe(m.de, a.esperaDe)), pessoas: pessoasDaConversa(a.pessoas), ...fotoDe(a),
+    naoLidas: m.de === 'cliente' ? (Number(a.naoLidas) || 0) + 1 : m.de === 'equipe' ? 0 : Number(a.naoLidas) || 0,
   };
 }
 
@@ -1549,6 +1676,12 @@ export interface ConversaNaTela {
   ultimaEm: string; ultimaDe: QuemFala; ultimaTexto: string; mensagens: MensagemDaConversa[];
   /** os uids de quem deve responder agora, e de quem já esteve na conversa (08/12/2026, o balão do nads) */
   esperaDe: string[]; pessoas: string[];
+  /** o nome do contato (o registrado no nads, o da agenda do celular ou o do perfil); sem empresa no cadastro, o codigo é '' */
+  nome: string;
+  /** as que chegaram e ninguém abriu; grupo = o numero é o endereço do grupo */
+  naoLidas: number; grupo: boolean;
+  /** a foto do perfil (data:image), '' = sem foto */
+  foto: string;
 }
 
 /** O documento da conversa → o que a tela mostra. */
@@ -1556,11 +1689,12 @@ export function lerConversa(id: string, bruto: unknown): ConversaNaTela {
   const d = obj(bruto) || {};
   const quem = (v: unknown): QuemFala => (v === 'cliente' || v === 'equipe' ? v : 'robo');
   const mensagens = (Array.isArray(d.mensagens) ? d.mensagens : []).map(obj).filter((x): x is Solto => !!x)
-    .map(x => ({ de: quem(x.de), texto: texto(x.texto), em: texto(x.em), ...(texto(x.por) ? { por: texto(x.por) } : {}) }));
+    .map(x => ({ de: quem(x.de), texto: texto(x.texto), em: texto(x.em), ...(texto(x.por) ? { por: texto(x.por) } : {}), ...extrasDe(x) }));
   return {
-    id, numero: texto(d.numero), numeroFormatado: numeroFormatado(d.numero), empresa: texto(d.empresa) || 'Sem empresa no cadastro',
+    id, numero: texto(d.numero), numeroFormatado: ehGrupo(texto(d.numero)) ? 'Grupo' : numeroFormatado(d.numero), empresa: texto(d.empresa) || texto(d.nome) || (ehGrupo(texto(d.numero)) ? 'Grupo' : numeroFormatado(d.numero)), nome: texto(d.nome),
     codigo: texto(d.codigo), clienteId: texto(d.clienteId), ultimaEm: texto(d.ultimaEm), ultimaDe: quem(d.ultimaDe), ultimaTexto: texto(d.ultimaTexto), mensagens,
-    esperaDe: pessoasDaConversa(d.esperaDe), pessoas: pessoasDaConversa(d.pessoas),
+    naoLidas: Number(d.naoLidas) || 0, grupo: ehGrupo(texto(d.numero)),
+    esperaDe: pessoasDaConversa(d.esperaDe), pessoas: pessoasDaConversa(d.pessoas), foto: /^data:image\//.test(texto(d.foto)) ? texto(d.foto) : '',
   };
 }
 
@@ -1569,20 +1703,41 @@ export function lerConversa(id: string, bruto: unknown): ConversaNaTela {
  * arquivo (08/12/2026), a mensagem é a legenda; sem ela, vai o nome do arquivo.
  */
 export function pedidoDaEquipe(c: ConversaNaTela, mensagem: string, por: { nome: string; email: string; uid: string }, arquivo = ''): Record<string, unknown> {
-  if (arquivo && !tipoDoArquivoDaConversa(arquivo)) throw new Error('Esse tipo de arquivo não vai. Mande PDF, foto, Word ou Excel.');
+  if (arquivo && !tipoDoArquivoDaConversa(arquivo)) throw new Error('Esse tipo de arquivo não vai. Mande PDF, foto, áudio, Word ou Excel.');
   const t = mensagem.trim() || arquivo;
   if (!t) throw new Error('Escreva a mensagem.');
   if (t.length > 3000) throw new Error('A mensagem passa de 3000 letras.');
-  if (!numeroDoWhatsapp(c.numero)) throw new Error('A conversa não tem um número válido.');
+  if (!c.grupo && !numeroDoWhatsapp(c.numero)) throw new Error('A conversa não tem um número válido.');
   return {
     tipo: 'whatsapp', status: 'pendente', origem: 'conversa', para: c.numero, texto: t, clienteNome: c.empresa,
     ...(c.clienteId ? { clienteId: c.clienteId } : {}), codigo: c.codigo, conversa: c.id, ...(c.mensagens.length ? {} : { nova: true }), criadoPor: por.nome, criadoPorEmail: por.email, criadoPorUid: por.uid,
   };
 }
 
+// ---------- os contatos (08/12/2026: "que tenha a opcao de registrar tipo no 'contato' como no whatsapp") ----------
+// Um documento por número em solicitacoesEmail (tipo whatsapp-contato), que a regra do banco já deixa a equipe gravar. Com a
+// empresa, o número vale como o do cadastro: o autoatendimento responde a ele. Sem a empresa, só dá o nome.
+
+export const TIPO_DO_CONTATO = 'whatsapp-contato';
+export interface ContatoDoWhatsapp { numero: string; nome: string; codigo: string; empresa: string }
+export const idDoContato = (numero: string): string => idDaConversa(numero).replace('whatsapp-conversa-', TIPO_DO_CONTATO + '-');
+
+export function lerContato(bruto: unknown): ContatoDoWhatsapp {
+  const d = obj(bruto) || {};
+  return { numero: numeroDoWhatsapp(d.numero), nome: texto(d.nome), codigo: texto(d.codigo), empresa: texto(d.empresa) };
+}
+
+/** O contato para gravar; erro = o que falta. */
+export function contatoParaGravar(c: ContatoDoWhatsapp, por: { nome: string; uid: string }, agora: string): Record<string, unknown> {
+  const numero = numeroDoWhatsapp(c.numero);
+  if (!c.nome.trim()) throw new Error('Escreva o nome.');
+  if (!numero) throw new Error('Escreva o número com o DDD.');
+  return { tipo: TIPO_DO_CONTATO, status: 'contato', numero, nome: c.nome.trim().slice(0, 80), codigo: c.codigo, empresa: c.codigo ? c.empresa.slice(0, 120) : '', atualizadoEm: agora, criadoPor: por.nome, criadoPorUid: por.uid };
+}
+
 /** A conversa que ainda não existe (08/12/2026, o módulo WhatsApp: "Nova conversa"): nasce no banco quando o robô mandar. */
-export function conversaNova(d: { numero: string; empresa: string; codigo: string }): ConversaNaTela {
-  return { ...lerConversa(idDaConversa(d.numero), { numero: d.numero, empresa: d.empresa, codigo: d.codigo }) };
+export function conversaNova(d: { numero: string; empresa: string; codigo: string; nome?: string }): ConversaNaTela {
+  return lerConversa(idDaConversa(d.numero), { numero: d.numero, empresa: d.empresa, codigo: d.codigo, nome: d.nome });
 }
 
 /** A partir de quando a tela lê as conversas (ISO). */

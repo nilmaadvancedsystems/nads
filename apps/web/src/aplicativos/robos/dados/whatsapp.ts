@@ -9,6 +9,9 @@ export type ComandoDoWhatsapp = 'conectar' | 'desconectar';
 /** o arquivo que vai junto da resposta */
 export interface ArquivoDaConversa { nome: string; bytes: Uint8Array }
 
+/** a mensagem que a resposta cita, ou a que ela encaminha */
+export interface MaisDaResposta { citar?: string; encaminhar?: { conversa: string; mensagem: string } }
+
 export interface RepoWhatsapp {
   readonly exemplos: boolean;
   /** a situação (ao vivo enquanto `acompanhar`) */
@@ -29,15 +32,23 @@ export interface RepoWhatsapp {
   /** as conversas que esperam a resposta de quem está no nads (08/12/2026, o balão do canto; deTodos = as que esperam qualquer pessoa), ao vivo; devolve o parar */
   ouvirMinhas(deTodos: boolean, aoMudar: (lista: r.ConversaNaTela[]) => void): () => void;
   /** as conversas dos últimos 30 dias em que esta pessoa já esteve (todas = o admin vê todas), ao vivo com a aba aberta */
-  ouvirRecentes(todas: boolean, aoMudar: (lista: r.ConversaNaTela[]) => void, aoErrar: (mensagem: string) => void): () => void;
+  ouvirRecentes(todas: boolean, quantas: number, aoMudar: (lista: r.ConversaNaTela[]) => void, aoErrar: (mensagem: string) => void): () => void;
   /** tira a espera sem responder (a próxima mensagem do cliente traz de volta) */
   dispensar(id: string): Promise<void>;
+  /** busca o arquivo de uma mensagem no WhatsApp; devolve um link que dura meia hora */
+  baixarArquivo(conversa: string, mensagem: string, por: string): Promise<string>;
   /** apaga a conversa guardada no nads (só o admin, pela regra do banco); no celular ela continua */
   excluirConversa(id: string): Promise<void>;
   /** passa a pergunta do cliente para a IA do escritório, que responde pelo chip; erro = o motivo */
   passarParaAIa(id: string, por: string): Promise<'feito' | 'na-fila'>;
   /** a resposta da equipe: vai pela fila do robô (sai pelo chip); espera o robô mandar */
-  responder(c: r.ConversaNaTela, texto: string, por: string, arquivo?: ArquivoDaConversa): Promise<'feito' | 'na-fila'>;
+  responder(c: r.ConversaNaTela, texto: string, por: string, arquivo?: ArquivoDaConversa, mais?: MaisDaResposta): Promise<'feito' | 'na-fila'>;
+  /** reagir, apagar, editar e marcar como lida */
+  agir(conversa: string, acao: r.AcaoNaConversa, por: string): Promise<void>;
+  /** registra o contato; conversa = a que já existe com esse número ('' = nenhuma) */
+  salvarContato(c: r.ContatoDoWhatsapp, conversa: string, por: string): Promise<void>;
+  /** os contatos registrados no nads */
+  contatos(): Promise<r.ContatoDoWhatsapp[]>;
   /**
    * o simulador (30/11/2026): o texto vai ao autoatendimento do robô da nuvem como se fosse de um cliente da empresa; nada
    * sai pelo WhatsApp. Devolve o que o robô mandaria, ou 'na-fila' se ele não pegou em 90 s; erro = o motivo dele
@@ -77,7 +88,7 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
     r.lerConversa('whatsapp-conversa-553899990000', [
       { de: 'cliente' as const, texto: 'Bom dia, me manda o DAS de outubro?' }, { de: 'robo' as const, texto: 'Bom dia! Segue o DAS de outubro de 2026.' },
       { de: 'cliente' as const, texto: 'O valor está alto, pode verificar?' }, { de: 'robo' as const, texto: 'Avisamos a equipe do escritório, que vai te responder.' },
-    ].reduce<Record<string, unknown> | null>((c, m, i) => r.conversaComMensagem(c, '5538999990000', { ...m, em: new Date(agora - (4 - i) * 60000).toISOString() }, PADARIA), null)),
+    ].reduce<Record<string, unknown> | null>((c, m, i) => r.conversaComMensagem(c, '5538999990000', { ...m, wid: 'ex' + i, ...(m.de === 'robo' ? { tique: 'lida' as const } : {}), em: new Date(agora - (4 - i) * 60000).toISOString() }, PADARIA), null)),
   ];
   let esperando = conversas.map(c => c.id);
   const ouvir = (f: () => void) => { f(); ouvintesDasConversas.add(f); return () => { ouvintesDasConversas.delete(f); }; };
@@ -112,7 +123,24 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       return () => { ouvintesDasConversas.delete(f); };
     },
     ouvirMinhas: (_deTodos, aoMudar) => ouvir(() => aoMudar(conversas.filter(c => esperando.includes(c.id)))),
-    ouvirRecentes: (_todas, aoMudar) => ouvir(() => aoMudar(conversas)),
+    ouvirRecentes: (_todas, _quantas, aoMudar) => ouvir(() => aoMudar(conversas)),
+    async baixarArquivo() { await esperar(900); return 'data:text/plain,exemplo'; },
+    async agir(id, a) {
+      await esperar(300);
+      conversas = conversas.map(c => {
+        if (c.id !== id) return c;
+        if (a.acao === 'lidas') return { ...c, naoLidas: 0 };
+        const mudar = a.acao === 'reagir' ? { reacao: a.emoji } : a.acao === 'apagar' ? { apagada: true } : { texto: a.texto };
+        return { ...c, mensagens: r.comEvento(c.mensagens, { alvo: a.mensagem, minha: true, quem: 'equipe', mudar }) || c.mensagens };
+      });
+      for (const g of ouvintesDasConversas) g();
+    },
+    async salvarContato(c, id) {
+      r.contatoParaGravar(c, { nome: 'exemplo', uid: 'exemplo' }, '');
+      conversas = conversas.map(x => (x.id === id ? { ...x, nome: c.nome, codigo: c.codigo, empresa: c.empresa || c.nome } : x));
+      for (const g of ouvintesDasConversas) g();
+    },
+    contatos: () => Promise.resolve([]),
     async excluirConversa(id) { conversas = conversas.filter(c => c.id !== id); tirarEspera(id); for (const g of ouvintesDasConversas) g(); },
     async passarParaAIa(id) {
       await esperar(1500);
@@ -122,11 +150,12 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       return 'feito';
     },
     async dispensar(id) { tirarEspera(id); for (const g of ouvintesDasConversas) g(); },
-    async responder(c, texto, por, arquivo) {
+    async responder(c, texto, por, arquivo, mais) {
+      const citada = c.mensagens.find(m => m.wid && m.wid === mais?.citar);
       const p = r.pedidoDaEquipe(c, texto, { nome: por, email: '', uid: 'exemplo' }, arquivo?.nome);
       const dito = arquivo ? '📎 ' + arquivo.nome + (texto.trim() ? '\n' + texto.trim() : '') : String(p.texto);
       await esperar(700);
-      conversas = conversas.map(x => (x.id === c.id ? r.lerConversa(x.id, r.conversaComMensagem({ ...x }, x.numero, { de: 'equipe', texto: dito, em: new Date().toISOString(), por }, null)) : x));
+      conversas = conversas.map(x => (x.id === c.id ? r.lerConversa(x.id, r.conversaComMensagem({ ...x }, x.numero, { de: 'equipe', texto: dito, em: new Date().toISOString(), por, wid: 'ex' + Date.now(), ...(citada ? { cita: { texto: citada.texto, quem: '' } } : {}) }, null)) : x));
       tirarEspera(c.id);
       for (const g of ouvintesDasConversas) g();
       return 'feito';
