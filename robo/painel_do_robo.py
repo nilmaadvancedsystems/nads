@@ -2,7 +2,7 @@
 # ou de parar ele? com os segundos que ele ta rodando ... onde eu vejo a fila la no pc"; e "deixa interface windows, bem windows
 # 11"). Só aparece com o robô trabalhando, com pedido na fila ou pausado.
 #
-#   Pausar     termina o que está fazendo e segura a fila;
+#   Pausar     para na hora, no campo em que está, e segura a fila; o Continuar volta ao mesmo campo da mesma tela (com_pausa.py);
 #   Parar      para agora o que está fazendo e segura a fila (o que não pode parar no meio, uma importação, termina);
 #   Continuar  a fila volta a andar;  Limpar fila  cancela os que esperam (pede um segundo clique).
 #
@@ -174,6 +174,8 @@ class Painel:
             u.GetAncestor.restype = ctypes.c_void_p
             j.h = u.GetAncestor(ctypes.c_void_p(j.winfo_id()), 2)
             # sem foco (NOACTIVATE), fora do Alt+Tab (TOOLWINDOW); a lista também deixa o clique passar (TRANSPARENT)
+            if not passa:
+                u.SetWindowTextW(ctypes.c_void_p(j.h), 'nads-barra-do-robo')     # o com_pausa.py acha a barra por este nome
             est = u.GetWindowLongW(ctypes.c_void_p(j.h), -20) | 0x08000000 | 0x80 | (0x80020 if passa else 0)
             u.SetWindowLongW(ctypes.c_void_p(j.h), -20, est)
         self.vestir(j)
@@ -245,7 +247,11 @@ class Painel:
 
     def apertou(self, e):
         self.devolver_foco()
+        # vale ao apertar, não ao soltar (08/12/2026): o robô puxava o mouse entre um e outro, e o Pausar não pegava
         self.apertado = self.zona(e)
+        if self.apertado:
+            self.zonas[self.apertado][2]()
+            self.desenhar()
         self.arraste = None if self.apertado else e.x_root - self.barra.winfo_x() - self.barra.winfo_width()
 
     def arrastar(self, e):
@@ -254,12 +260,8 @@ class Painel:
             self.desenhar()
 
     def soltou(self, e):
-        z, era = self.zona(e), self.apertado
         self.apertado = None
-        if era and z == era:
-            self.zonas[z][2]()
-            self.desenhar()
-        elif self.arraste is not None and self.direita is not None:
+        if self.arraste is not None and self.direita is not None:
             try:
                 os.makedirs(os.path.dirname(GUARDADO), exist_ok=True)
                 with open(GUARDADO, 'w', encoding='utf-8') as a:
@@ -340,8 +342,11 @@ class Painel:
         larg, y, alt, fim = self.lugar()
         relogio = ''
         if rodando:
-            relogio = tempo(rodando.get('seg', 0) + agora - self.recebido)
-            nome, etapa = rodando.get('nome'), 'Pausa depois deste' if pausado else rodando.get('etapa') or 'Começando'
+            parado = rodando.get('parado')
+            relogio = tempo(rodando.get('seg', 0) + (0 if parado else agora - self.recebido))
+            nome, etapa = rodando.get('nome'), rodando.get('etapa') or 'Começando'
+            if pausado:
+                nome, etapa = rodando.get('volte') or nome, 'Depois, Continuar' if rodando.get('volte') else 'Pausado aqui' if parado else 'Pausando'
             if agora < self.aviso_ate:
                 etapa = 'Este não para no meio'
         elif pausado:
@@ -351,7 +356,7 @@ class Painel:
         else:
             nome, etapa = 'Robô terminou', 'O PC está livre'
         etapa = str(etapa)[:1].upper() + str(etapa)[1:]
-        sinal = 'pausa' if pausado and not rodando else 'anel' if rodando or fila else 'certo'
+        sinal = 'pausa' if pausado and (not rodando or rodando.get('parado')) else 'anel' if rodando or fila else 'certo'
         if rodando:
             segundo = (PARA, 'Parar', 'normal' if rodando.get('podeParar') else 'apagado')
         elif pausado and fila:
@@ -377,7 +382,7 @@ class Painel:
                 lr = f_rel.measure('0' * len(relogio.replace(':', '')) + ':' * relogio.count(':'))
                 t.create_text(x, meio, text=relogio, font=f_rel, fill=c['texto'], anchor='w')
                 x += lr + px(12)
-            lt = px(170)
+            lt = px(330 if pausado and rodando and rodando.get('volte') else 170)     # o recado da volta é mais comprido
             if uma:
                 t.create_text(x, meio, text=self.caber(nome, f_nome, lt), font=f_nome, fill=c['texto'], anchor='w')
             else:

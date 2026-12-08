@@ -171,7 +171,7 @@ function mensagemClara(classe, erros, extra) {
 }
 
 function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, painel = null, limiteMs = 9 * 60 * 1000, apagarPasta = true,
-  reabrirContabil = null, pausaMs = 30 * 60 * 1000, pausaSemTelaMs = 5 * 60 * 1000, pausaRemotoMs = 5 * 60 * 1000, pausado = () => false, copiarPara = '',
+  reabrirContabil = null, pausaMs = 30 * 60 * 1000, pausaSemTelaMs = 5 * 60 * 1000, pausaRemotoMs = 5 * 60 * 1000, pausado = () => false, parado = () => false, copiarPara = '',
   limparTela = null, cancelarVerificarMs = 2000 }) {
   const fila = [];
   let ocupado = false;
@@ -335,7 +335,16 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const ctl = new AbortController();
     let relogio, vigia;
     const prazo = new Promise(resolve => {
-      relogio = setTimeout(() => { ctl.abort(); resolve({ ok: false, prazo: true, erro: 'passou de ' + Math.round(limiteMs / 60000) + ' min sem terminar; o robô parou e seguiu a fila' }); }, limiteMs);
+      // parado pelo Pausar da barra (08/12/2026), o tempo não conta
+      let falta = limiteMs, antes = Date.now();
+      const olhar = () => {
+        if (!parado()) falta -= Date.now() - antes;
+        antes = Date.now();
+        if (falta > 0) { relogio = setTimeout(olhar, Math.min(falta, 1000)); return; }
+        ctl.abort();
+        resolve({ ok: false, prazo: true, erro: 'passou de ' + Math.round(limiteMs / 60000) + ' min sem terminar; o robô parou e seguiu a fila' });
+      };
+      relogio = setTimeout(olhar, Math.min(falta, 1000));
     });
     // o Cancelar do nads (17/11/2026, Vitor: "o robô para tudo e volta pro ponto inicial"): o pedido cancelado no meio para o
     // roteiro na hora (o sinal mata o Python); quem chamou limpa a tela

@@ -157,6 +157,9 @@ const GIT = process.env.GIT_EXE || 'git';
 const git = args => new Promise(resolve => execFile(GIT, ['-C', RAIZ, ...args], { windowsHide: true, timeout: 120 * 1000 }, (err, out) => resolve(err ? null : String(out || '').trim())));
 async function olharAtualizacao() {
   if (ocupado.parando()) return;
+  // pausado no meio de um pedido: a atualização espera (senão, em 10 min o robô sairia e largaria a tela no meio)
+  const e = controle && controle.estado();
+  if (e && e.pausado && e.rodando) return;
   if (await git(['fetch', '-q', 'origin', 'desenvolvimento']) === null) return;
   const mudou = await git(['diff', '--name-only', 'HEAD', 'origin/desenvolvimento', '--', 'robo', 'packages/core/src/robos']);
   if (!mudou) return;

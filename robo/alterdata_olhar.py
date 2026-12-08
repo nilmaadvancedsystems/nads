@@ -75,7 +75,11 @@ def arvore(h, nivel, saida, limite):
 def main():
     if sys.argv[2:] == ['teste']:     # só para ver a barra do robô: 10 segundos sem tocar na tela, nem foto
         print('PASSO: Só contando 10 segundos', flush=True)
-        time.sleep(10)
+        pausa = getattr(sys.modules.get('com_pausa'), 'PAUSA', None)     # o Pausar vale aqui também (com_pausa.py)
+        for _ in range(100):
+            if pausa:
+                pausa.portao()
+            time.sleep(0.1)
         print('RESULTADO: {"ok": true}', flush=True)
         return
     pasta = sys.argv[1]

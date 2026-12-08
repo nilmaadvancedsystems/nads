@@ -488,6 +488,18 @@ function novo(id, tipo, codigo, competencia) {
     await espera(80);
     assert.notStrictEqual(st('b2'), 'pendente', 'continuar: a fila anda');
 
+    // parado pelo Pausar no meio (08/12/2026): o prazo não conta; voltou a andar, conta de novo
+    let parado = true;
+    const f13 = criarFilaAlterdata({ banco, limiteMs: 60, parado: () => parado, pastaDoPedido: id => path.join(BASE, 'parado', id),
+      rodar: async (rel, a, passo, sinal) => { await new Promise(r => sinal.addEventListener('abort', r)); return { ok: false, erro: 'prazo' }; } });
+    pedidos.set('b3', { ...base12, codigo: 73 });
+    f13.chegou('b3');
+    await espera(300);
+    assert.strictEqual(st('b3'), 'trabalhando', 'parado: o prazo não vence');
+    parado = false;
+    await espera(300);
+    assert.strictEqual(st('b3'), 'erro', 'andando: o prazo vence');
+
     const { ligarPainel, nomeDoPedido, pausaEmDisco } = require('./painel-do-robo');
     assert.strictEqual(nomeDoPedido({ tipo: 'razaoConta', conta: '21403', codigo: 175 }), 'Razão 21403 · 175');
     assert.strictEqual(nomeDoPedido({ tipo: 'olhar' }), 'Olhar a tela');

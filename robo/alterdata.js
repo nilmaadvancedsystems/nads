@@ -62,6 +62,9 @@ const ROTEIRO_SESSAO = path.join(__dirname, 'alterdata_sessao.py');
 // "foto", "abas" e/ou "uia"), o robô tira o diagnóstico com a fila parada; a saída fica na pasta tela
 const ROTEIRO_TELA = path.join(__dirname, 'alterdata_tela.py');
 const PASTA_TELA = process.env.ALTERDATA_TELA || path.join(path.dirname(PASTA_PEDIDOS), 'tela');
+// a pausa da barra do PC: o arquivo existe = pausado (o com_pausa.py olha antes de cada clique)
+const ARQUIVO_PAUSA = path.join(PASTA_TELA, '..', 'pausado.txt');
+const ROTEIRO_PAUSA = path.join(__dirname, 'com_pausa.py');
 const PEDIDO_TELA = path.join(path.dirname(PASTA_PEDIDOS), 'tela.pedido');
 // a tela de atualizações do Alterdata ao abrir: o robô clica em "Ver depois" (05/11/2026)
 const ROTEIRO_AVISOS = path.join(__dirname, 'alterdata_avisos.py');
@@ -124,6 +127,8 @@ function matar(filho) {
 // o que o roteiro fez com a tela (TELA: …, de alterdata_tela.preparar_tela) vai para o log, sem repetir a mesma frase
 let registrarTela = () => {};
 let registrarDiag = () => {};
+// o Pausar no meio do roteiro (com_pausa.py): 'parado', 'segue', ou o que a pessoa precisa fazer para continuar
+let registrarPausa = () => {};
 
 /** Roda um roteiro; PASSO: … vira passo; RESULTADO: {…} é o fim; o sinal (o prazo da fila) mata o roteiro. */
 function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}) {
@@ -146,7 +151,8 @@ function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}) {
       : [String(a.codigo), a.inicio, a.fim, a.destino];
   return new Promise(resolve => {
     // ALTERDATA_SERVIDOR: no servidor, o roteiro não clica com alguém conectado por acesso remoto (alterdata_sessao.py)
-    const filho = spawn(PYTHON, ['-I', roteiro, ...args], { cwd: __dirname, windowsHide: true, env: { ...process.env, ALTERDATA_TELA: PASTA_TELA, ALTERDATA_SERVIDOR: ONDE === 'servidor' ? '1' : '' } });
+    // no PC com a barra do robô, o roteiro roda pelo com_pausa.py: o Pausar para na hora (08/12/2026)
+    const filho = spawn(PYTHON, ['-I', ...(DONO_UID && process.platform === 'win32' ? [ROTEIRO_PAUSA, ARQUIVO_PAUSA] : []), roteiro, ...args], { cwd: __dirname, windowsHide: true, env: { ...process.env, ALTERDATA_TELA: PASTA_TELA, ALTERDATA_SERVIDOR: ONDE === 'servidor' ? '1' : '' } });
     let resto = '', erros = '', resultado = null, prazoDoFim = null, terminou = false, sessao = null;
     const diags = [];
     const terminar = () => {
@@ -160,6 +166,8 @@ function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}) {
       const linhas = resto.split(/\r?\n/);
       resto = linhas.pop();
       for (const l of linhas) {
+        const ps = l.match(/^PAUSA:\s*(.+)$/);
+        if (ps) { registrarPausa(ps[1].trim()); continue; }
         // o roteiro do SCI escreve em português simples (27/11/2026): cada linha é um passo; "pronto: <arquivo> (n bytes)" é o
         // fim que deu certo, "parei: …" e "o SCI … não está aberto" são o erro
         if (relatorio === 'sciLancamentos' || relatorio === 'sciBalancete' || relatorio === 'sciExcluir' || relatorio === 'sciImportar') {
@@ -437,7 +445,7 @@ function iniciarAlterdata(db, log) {
         if (!s.exists || !ESPERANDO.includes(s.data().status)) return null;
         t.update(ref, { status: 'trabalhando', onde: ONDE, pegoEm: agora() });
         return s.data();
-      }).then(p => { if (p) { rodando = { id, nome: nomeDoPedido(p), desde: Date.now() }; etapaAgora = ''; } return p; });
+      }).then(p => { if (p) { rodando = { id, nome: nomeDoPedido(p), desde: Date.now() }; etapaAgora = ''; andou(); paradoMs = 0; } return p; });
     },
     atualizar: (id, campos) => pedidos.doc(id).update(campos),
     async gravarArquivo(id, rel, buf, nome, tipo) {
@@ -496,8 +504,11 @@ function iniciarAlterdata(db, log) {
   // para a barra suspensa do PC (controle, no fim): o passo de agora, o pedido que roda e o nome de cada um
   let etapaAgora = '';
   let rodando = null;   // {id, nome, desde}
+  // parado no meio pelo Pausar da barra: desde quando, quanto já ficou parado neste pedido e o que falta para continuar
+  let paradoDesde = 0, paradoMs = 0, volte = '';
+  const andou = () => { if (paradoDesde) paradoMs += Date.now() - paradoDesde; paradoDesde = 0; volte = ''; };
   async function rodarComSessao(relatorio, a, passo, sinal, clique) {
-    if (ONDE !== 'servidor') return rodarRoteiro(relatorio, a, nome => { etapaAgora = String(nome); return passo(nome); }, sinal, clique);
+    if (ONDE !== 'servidor') return rodarRoteiro(relatorio, a, nome => { etapaAgora = String(nome); return passo(nome); }, sinal, clique).finally(andou);
     const antes = await prepararSessao().catch(e => ({ ok: true, feito: 'não consegui ver a sessão: ' + e.message }));
     if (antes.feito) log('Alterdata: ' + antes.feito);
     if (!antes.ok) {
@@ -516,7 +527,7 @@ function iniciarAlterdata(db, log) {
     return { ...r, erro };
   }
 
-  const fila = criarFilaAlterdata({ banco, rodar: rodarComSessao, pastaDoPedido: id => path.join(PASTA_PEDIDOS, id), log, painel, limiteMs: LIMITE_MS, reabrirContabil, pausado: () => pausaLocal.estaPausado('alterdata'),
+  const fila = criarFilaAlterdata({ banco, rodar: rodarComSessao, pastaDoPedido: id => path.join(PASTA_PEDIDOS, id), log, painel, limiteMs: LIMITE_MS, reabrirContabil, pausado: () => pausaLocal.estaPausado('alterdata'), parado: () => !!paradoDesde,
     // ALTERDATA_COPIA: a pasta onde fica uma cópia de cada planilha do Fiscal (alterdata-no-pc.js: Downloads\robo)
     copiarPara: process.env.ALTERDATA_COPIA || '',
     // o Cancelar do nads (17/11/2026): fecha o que o roteiro deixou aberto no Alterdata
@@ -527,7 +538,16 @@ function iniciarAlterdata(db, log) {
     } });
   pausaLocal.quandoRetomar('alterdata', () => fila.retomar());
   // pausado na barra do PC antes de reiniciar: continua pausado (só no PC, que tem a barra para tirar a pausa)
-  const pausa = pausaEmDisco(path.join(PASTA_TELA, '..', 'pausado.txt'));
+  const pausa = pausaEmDisco(ARQUIVO_PAUSA);
+  registrarPausa = t => {
+    log('Alterdata: pausa: ' + t);
+    if (t === 'segue') { andou(); return; }
+    if (!paradoDesde) paradoDesde = Date.now();
+    if (t === 'parado') return;
+    // não deu para voltar sozinho à mesma tela: continua pausado e a barra diz o que fazer
+    volte = t.replace(/^CONFIRA:\s*/, '').replace(/^(VOLTE|CONFIRA)/, x => x[0] + x.slice(1).toLowerCase()).replace(/^./, x => x.toUpperCase());
+    pausa.gravar(true); pausaLocal.definir('alterdata', true);
+  };
   if (DONO_UID && pausa.ler()) { pausaLocal.definir('alterdata', true); log('Alterdata: continuo pausado (a barra do PC)'); }
 
   // o que ficou no meio, nesta máquina, quando o robô reiniciou volta para a fila uma vez
@@ -573,12 +593,12 @@ function iniciarAlterdata(db, log) {
     estado() {
       const r = rodando && fila.atual() === rodando.id ? rodando : null;
       return {
-        rodando: r && { nome: r.nome, etapa: etapaAgora, seg: Math.round((Date.now() - r.desde) / 1000), podeParar: fila.podeParar() },
+        rodando: r && { nome: r.nome, etapa: etapaAgora, seg: Math.round(((paradoDesde || Date.now()) - r.desde - paradoMs) / 1000), parado: !!paradoDesde, volte, podeParar: fila.podeParar() },
         fila: naFila().map(id => pendentes.get(id).nome), pausado: pausaLocal.estaPausado('alterdata'),
       };
     },
     pausar() { pausa.gravar(true); pausaLocal.definir('alterdata', true); },
-    continuar() { pausa.gravar(false); pausaLocal.definir('alterdata', false); },
+    continuar() { volte = ''; pausa.gravar(false); pausaLocal.definir('alterdata', false); },
     // parar segura a fila também: sem isso, o próximo pedido começava na mesma hora
     async parar() { this.pausar(); return fila.pararAtual(); },
     // só o que ainda espera: o que outra máquina acabou de pegar fica como está

@@ -36,7 +36,7 @@ window.__esperar = (id, ms = 38000) => new Promise(res => { let fim; const t = s
 - **Ver a tela:** o pedido `{ tipo: 'olhar' }` devolve a foto da tela e a árvore das janelas. A árvore mostra o "Não está respondendo" (janela Ghost) e as confirmações escondidas.
 - **Cancelar:** `fs.updateDoc(doc, { status: 'cancelado' })` para o roteiro na hora.
 
-- **A barra do robô no PC** (07/12/2026, `robo/painel_do_robo.py` e `robo/painel-do-robo.js`): em cima da barra de tarefas do Windows, só enquanto há trabalho, fila ou pausa. Mostra o tempo, a etapa e a fila. **Pausar** termina o atual e segura a fila; **Parar** corta o atual (`cancelado`) e segura a fila; **Continuar** solta. Se os pedidos ficam em `pendentePc` e nada anda, o Vitor pode ter pausado: pergunte, não mande de novo. A pausa continua depois de reiniciar. Para mostrar a barra sem tocar na tela: `{ tipo: 'olhar', programa: 'teste' }`, que só conta 10 s. A última foto de erro guardada no PC vem com `{ tipo: 'olhar', programa: 'ultimoErro' }`; o razão que dá erro já traz a foto em `partes/foto-nnn`.
+- **A barra do robô no PC** (07/12/2026, `robo/painel_do_robo.py` e `robo/painel-do-robo.js`): em cima da barra de tarefas do Windows, só enquanto há trabalho, fila ou pausa. Mostra o tempo, a etapa e a fila. **Pausar** para na hora, no campo em que o robô está (08/12/2026, `robo/com_pausa.py`), e segura a fila; **Parar** corta o atual (`cancelado`) e segura a fila; **Continuar** volta à mesma tela e ao mesmo campo e segue; se não der, continua pausado e a barra diz para qual tela voltar (regra do Vitor: pausou, tem de voltar ao mesmo campo da mesma tela). Se os pedidos ficam em `pendentePc` e nada anda, o Vitor pode ter pausado: pergunte, não mande de novo. A pausa continua depois de reiniciar. Para mostrar a barra sem tocar na tela: `{ tipo: 'olhar', programa: 'teste' }`, que só conta 10 s. A última foto de erro guardada no PC vem com `{ tipo: 'olhar', programa: 'ultimoErro' }`; o razão que dá erro já traz a foto em `partes/foto-nnn`.
 
 - **Quando buga, tenta outro caminho** (Vitor, 07/12/2026): na Consulta de Movimentos, a empresa e a conta entram por 3 jeitos (digitar, digitar devagar, escrever direto na caixa), e um aviso no meio é fotografado e respondido com Não. Se a consulta inteira falha, a fila limpa a tela e roda mais uma vez (`podeTentarDeNovo`). Só vale para consulta e relatório: o que grava nunca roda duas vezes, e o lançamento que a pessoa deixou aberto não é fechado.
 
@@ -44,7 +44,7 @@ window.__esperar = (id, ms = 38000) => new Promise(res => { let fim; const t = s
 
 - **Código:** commit e push na `desenvolvimento`. O robô do PC olha o GitHub a cada 15 s e reinicia entre os pedidos; o primeiro pedido depois do push espera ~30–90 s.
 - **Regra do banco** (um tipo ou campo novo no pedido): edite `firebase/entregas/firestore.rules` e publique com `source ~/Downloads/nads-dev/env.sh; export PATH="$HOME/google-cloud-sdk/bin:$PATH" CLOUDSDK_PYTHON=$HOME/.local/python312/bin/python3.12; npm run -s regra:entregas -- --publicar`. Depois faça commit de `firebase/entregas/`.
-- **Testes:** `node robo/teste-conferir-rescisao.js`, `node robo/teste-conferir-rescisao-fila.js` e `node robo/teste-alterdata-fila.js`.
+- **Testes:** `node robo/teste-conferir-rescisao.js`, `node robo/teste-conferir-rescisao-fila.js` `node robo/teste-alterdata-fila.js` e `python3 robo/teste-com-pausa.py`.
 
 ## Onde está o código
 
