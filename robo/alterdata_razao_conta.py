@@ -1841,6 +1841,71 @@ def editar_debito(h):
     fim(ok=True, consultado=True, alterado=True, nomeConta=nome_deb)
 
 
+def editar_data(h):
+    """Troca SÓ a data de lançamentos (08/12/2026, o Vitor, na 66: "corrige no alterdata alterando as datas dos lançamentos para a do
+    banco"). Cada item tem a pesquisa (o nome no histórico), a data de hoje no razão, o valor, o débito, o crédito e a data nova. Só mexe
+    no lançamento em que tudo isso bate; troca a data, confere que o resto não mudou e grava. O que não achar fica para o relatório e o
+    próximo segue (nada foi mexido nele); qualquer outra coisa estranha fecha sem gravar e para. Com simular, fecha sem gravar."""
+    lista, simular = LANC.get('itens') or [], LANC.get('simular') is True
+    feitos, falhas = 0, []
+    for i, it in enumerate(lista):
+        vl, deb, cred, antes, nova, quem = sem_milhar(it['valor']), it['debito'], it['credito'], it['data'], it['dataNova'], it['pesquisa']
+        oque = quem + ' ' + vl + ' de ' + antes
+        passo('item ' + str(i + 1) + ' de ' + str(len(lista)) + ': ' + oque + ' → ' + nova)
+        if i > 0:
+            # a consulta do zero em cada item, como no excluir vários
+            esperar_contabil_livre('recarregar a consulta', 60)
+            limpar_pesquisa(h)
+            preencher(h)
+        pesquisar(h, quem)
+
+        def historico(fx):
+            m = caixa_em(fx, 286, 402, 'TcxCustomInnerMemo')
+            return ' '.join(valor(m).split()) if m else ''
+
+        def serve(fx, data):
+            v = _lido(fx)
+            return (v['data'], v['valor'], v['debito'], v['credito']) == (data, vl, deb, cred) and norm(quem) in norm(historico(fx))
+        f = abrir_linha_que_bate(h, lambda fx: serve(fx, antes), oque)
+        if not f:
+            falhas.append(oque + ': não achei')
+            diag(falhas[-1])
+            continue
+
+        def desistir(motivo):
+            contar_tela(f, 'o lançamento quando desisti')
+            fechar_sem_gravar(f)
+            falhar(oque + ': ' + motivo + ' (fechei sem gravar; antes deste, ' + str(feitos) + ' gravados)')
+        hist = historico(f)
+        # a janela põe o cursor no Valor um instante depois de abrir: espera assentar, clica e confere
+        time.sleep(1.5)
+        cx = caixa_em(f, 196, 98)
+        clicar(cx, 'data')
+        time.sleep(.4)
+        limpar_e_digitar(cx, nova, 'data')
+        time.sleep(1)
+        for m in mensagens():
+            t = texto_da_mensagem(m)
+            responder_nao(m)
+            desistir('o Contábil avisou ao trocar a data: ' + t)
+        diag('na tela: ' + json.dumps(_lido(f), ensure_ascii=False) + ', histórico "' + historico(f)[:120] + '"')
+        if not serve(f, nova) or historico(f) != hist:
+            desistir('a tela não ficou como pedi (' + json.dumps(_lido(f), ensure_ascii=False) + ')')
+        if simular:
+            if not fechar_sem_gravar(f):
+                falhar(oque + ': simulei, mas o lançamento não fechou; feche sem gravar')
+            feitos += 1
+            continue
+        gravar_agora(f, desistir)
+        atualizar_consulta(h)
+        feitos += 1
+        passo('gravado: ' + quem + ' ' + vl + ' em ' + nova)
+    limpar_pesquisa(h, obrigatorio=False)
+    if not feitos:
+        falhar('não troquei nenhuma data: ' + ' | '.join(falhas[:5]))
+    fim(ok=True, consultado=True, alterado=not simular, datas=feitos, falhas=falhas)
+
+
 class NaoExcluiu(Exception):
     """Um item do excluir vários que não foi (não achado, pergunta estranha): o próximo segue."""
 
@@ -2388,6 +2453,8 @@ try:
         explorar_lote(form)
     if LANC.get('acao') == 'editar':
         editar_lancamento(form)
+    if LANC.get('acao') == 'editarData':
+        editar_data(form)
     if LANC.get('acao') == 'inserir':
         inserir_lancamento(form)
     if LANC.get('acao') == 'editarValor':
