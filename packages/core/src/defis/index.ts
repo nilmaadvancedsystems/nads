@@ -6,3 +6,4 @@ export * from './modelo';
 export * from './totais';
 export * from './dp';
 export * from './das';
+export * from './tomados';
