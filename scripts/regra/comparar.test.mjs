@@ -1,10 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { acharBase, listarLinhas, novoControle, separarDiferencas, sha256, situacao } from './comparar.mjs';
+import { acharBase, fraseDoTamanho, listarLinhas, motivoDaFalha, novoControle, separarDiferencas, sha256, situacao } from './comparar.mjs';
 
 const BASE = "rules_version = '2';\nmatch /a/{id} { allow read: if true; }\n";
 const DE_OUTRA_SESSAO = BASE + 'match /nadsPresenca/{uid} { allow read: if true; }\n';
 const MINHA = BASE + 'match /fatorR/{id} { allow read: if true; }\n';
 const controleDe = (conteudo, ruleset = 'projects/p/rulesets/base') => ({ ruleset, sha256: sha256(conteudo) });
+
+describe('o tamanho da regra compilada', () => {
+  it('diz a folga e avisa perto do limite', () => {
+    expect(fraseDoTamanho(230_000)).toBe('a compilada no ar tem 230.000 de 256.000 bytes (folga de 26.000).');
+    expect(fraseDoTamanho(255_538)).toContain('ATENÇÃO');
+  });
+  it('acha o motivo de verdade, que o 409 esconde, e não passa o resto da saída', () => {
+    const saida = 'Bearer segredo\nPATCH {"error":{"code":400,"message":"Total size of compiled executables must be smaller","status":"X"}}\nPOST {"error":{"code":409,"message":"Release x already exists.","status":"Y"}}';
+    expect(motivoDaFalha(saida)).toBe('Total size of compiled executables must be smaller');
+    expect(motivoDaFalha('POST {"error":{"code":409,"message":"Release x already exists."}}')).toBe('Release x already exists.');
+    expect(motivoDaFalha('nada')).toBe('');
+  });
+});
 
 describe('situacao', () => {
   it('pode publicar quando o ar é o que o repositório conhece e a regra mudou', () => {

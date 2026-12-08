@@ -120,3 +120,28 @@ describe('conferido pelo total do dia (cobrança em lote)', () => {
     expect(r2.contagem).toMatchObject({ ok: 0, faltando: 1, amais: 2 });
   });
 });
+
+describe('a data errada num dia que já tem outro do mesmo valor (Vitor, 08/12/2026, a 66)', () => {
+  const R = (d: number, v: number, complemento: string) => ({ ...S(d, -v, 'Caixa'), conta: '10101', complemento });
+  const pendentes = (r: ReturnType<typeof conferir>) => r.linhas.filter(x => x.situacao !== 'ok').map(x => [x.situacao, x.extrato?.historico || '', x.sistema?.complemento || '', x.motivo]);
+
+  it('um Pix lançado um dia depois é uma pendência só, "data errada", e não "falta lançar" mais "lançado duas vezes"', () => {
+    const r = conferir([
+      B(1, 5000, 'PIX RECEBIDO 1222008 REM: ANA'), B(1, 5000, 'REM: BRUNO 1224180'), B(1, 5000, 'PIX RECEBIDO 1703245 REM: CARLA'), B(2, 5000, 'PIX RECEBIDO 2000001 REM: DAVI'),
+    ], [
+      R(1, 5000, 'PIX RECEBIDO REM: ANA 1222008'), R(1, 5000, 'PIX RECEBIDO REM: CARLA 1703245'), R(2, 5000, 'PIX RECEBIDO REM: DAVI 2000001'), R(2, 5000, '812310 - OUTRO NOME'),
+    ]);
+    // e o que aparece é o Pix certo (o do documento que não está no dia), não o último do dia
+    expect(pendentes(r)).toEqual([['diferente', 'REM: BRUNO 1224180', '812310 - OUTRO NOME', 'Data diferente: 1 dia']]);
+  });
+  it('o repetido no extrato que está no razão do dia seguinte também é só a data', () => {
+    const r = conferir([B(22, 3000, 'PIX RECEBIDO EVA'), B(22, 3000, 'PIX RECEBIDO EVA')], [R(22, 3000, 'a'), R(23, 3000, 'b')]);
+    expect(pendentes(r).map(x => [x[0], x[3]])).toEqual([['diferente', 'Data diferente: 1 dia']]);
+  });
+  it('lançado duas vezes de verdade continua: sem sobra no banco, com sobra longe, ou com mais cópias que sobras', () => {
+    const copia = { ok: 1, duplicado: 1 };
+    expect(conferir([B(2, 5000, 'PIX X')], [R(2, 5000, 'a'), R(2, 5000, 'b')]).contagem).toMatchObject(copia);
+    expect(conferir([B(2, 5000, 'PIX X'), B(12, 5000, 'PIX Y')], [R(2, 5000, 'a'), R(2, 5000, 'b')]).contagem).toMatchObject({ ...copia, faltando: 1 });
+    expect(conferir([B(1, 5000, 'PIX Y'), B(2, 5000, 'PIX X')], [R(2, 5000, 'a'), R(2, 5000, 'b'), R(2, 5000, 'c')]).contagem).toMatchObject({ ...copia, diferente: 1, faltando: 0, amais: 0 });
+  });
+});

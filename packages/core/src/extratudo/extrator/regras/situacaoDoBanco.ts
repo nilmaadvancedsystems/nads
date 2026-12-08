@@ -162,7 +162,10 @@ export function conferenciaDoBanco(e: EmpresaExtrator, banco: string, primeiro: 
     // sem o saldo de abertura do extrato, não dá para saber se bate: fica como pendência
     if (mov.abertura == null) continue;
     const saldoAntes = mov.saldoAnterior + mov.linhas.filter(x => x.data < l.data).reduce((t, x) => t + x.valor, 0);
-    if (Math.abs(l.valor) === Math.abs(saldoAntes)) ajustes.add(l);
+    if (Math.abs(l.valor) === Math.abs(saldoAntes)) { ajustes.add(l); continue; }
+    // o que zera no razão o saldo que a conta trazia do ano anterior (Vitor, 08/12/2026, na 66: a conta vinha de 2025 com 1,00
+    // no Alterdata, e o extrato abre zerado em 29/01): em janeiro, com o banco em zero e nenhum movimento do ano até aquele dia
+    if (l.data.slice(5, 7) === '01' && saldoAntes === 0 && !mov.linhas.some(x => x.data <= l.data)) ajustes.add(l);
   }
   // o par de cheque especial que se anula no razão (o ajuste e o estorno do mesmo valor, até 7 dias depois) sem um dia
   // negativo do mesmo valor no banco: não mexe no saldo, conta como certo (Vitor, 27/10/2026: na 237, o de 25.716,57 em
