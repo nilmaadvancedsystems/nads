@@ -1376,6 +1376,22 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
+    // O "onde parou" e o que a pessoa importou nas etapas (o balancete dinâmico, os razões), por empresa (Vitor, 08/12/2026: "Sim,
+    // prepara"): sem esta regra ficava só no navegador de quem importou. Quem mexe nas rotinas lê e grava. O valor grande vai em
+    // pedaços (o campo parte); apps/web/src/aplicativos/tarefas/dados/guardado.firestore.ts.
+    match /nadsGuardado/{empresa}/itens/{id} {
+      allow read: if membroNoNads();
+      allow create, update: if membroNoNads()
+        && empresa.matches('^[a-z0-9-]{1,120}$') && id.matches('^g[a-z0-9]{1,20}(~[0-9]{1,2})?$')
+        && request.resource.data.keys().hasOnly(['chave', 'em', 'v', 'por', 'partes', 'parte'])
+        && request.resource.data.chave is string && request.resource.data.chave.size() > 0 && request.resource.data.chave.size() <= 1000
+        && request.resource.data.em is int
+        && request.resource.data.v is string && request.resource.data.v.size() <= 400000
+        && request.resource.data.por is string && request.resource.data.por.size() <= 120
+        && request.resource.data.get('partes', 1) is int && request.resource.data.get('partes', 1) <= 40
+        && request.resource.data.get('parte', 1) is int && request.resource.data.get('parte', 1) <= 40;
+      allow delete: if membroNoNads();
+    }
     // Excluir usuário (Vitor, 16/11/2026): antes de apagar um inativo, o nads confere se a pessoa fez alguma etapa, procurando o
     // nome dela em todos os eventos das rotinas de uma vez (collectionGroup 'eventos', limit 1). Só o Diretor e o Dono, que são
     // os que excluem; ler um evento pelo caminho continua na regra de cima. Só a rotinas tem a subcoleção eventos.

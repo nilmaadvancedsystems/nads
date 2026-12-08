@@ -11,7 +11,9 @@ import { releitura } from '@nads/core';
 import { useCallback, useEffect, useState, useSyncExternalStore, type SetStateAction } from 'react';
 
 const PREFIXO = 'nads-onde-parou-v1|';
-const DURA_DIAS = 60;
+/** a marca de que o guardado da empresa neste navegador já foi para o banco (uma vez) */
+const JA_MANDOU = 'nads-guardado-no-banco|';
+export const DURA_DIAS = 60;
 
 interface Guardado { em: number; v: unknown }
 
@@ -186,6 +188,24 @@ function mandarAoRemoto(chave: string, v: unknown, em: number) {
 }
 
 /**
+ * O que este navegador já tinha da empresa antes de o banco aceitar (a regra nadsGuardado, 08/12/2026) vai para lá uma vez por
+ * empresa; o do banco mais novo fica. Só uma vez: senão o que outra pessoa apagou voltaria daqui.
+ */
+function mandarOQueJaTinha(id: string, doBanco: readonly EntradaGuardada[]) {
+  try {
+    if (localStorage.getItem(JA_MANDOU + id)) return;
+    const noBanco = new Map(doBanco.map(e => [e.chave, e.em]));
+    for (const g of guardadas()) {
+      const chave = g.chave.slice(PREFIXO.length);
+      if (!daAberta(chave) || Date.now() - g.em > DURA_DIAS * 864e5 || (noBanco.get(chave) ?? 0) >= g.em) continue;
+      const v = (JSON.parse(localStorage.getItem(g.chave) || 'null') as Guardado | null)?.v;
+      if (v != null) mandarAoRemoto(chave, v, g.em);
+    }
+    localStorage.setItem(JA_MANDOU + id, '1');
+  } catch { /* sem localStorage, ou sem espaço para a marca */ }
+}
+
+/**
  * Abre a empresa no guardado (o Executor e a Importação da Tarefa): o que for dela vai também para o banco e, ao abrir,
  * o mais novo do banco volta para este navegador. id: a pasta (o nome em slug); marcas: o código e o nome.
  */
@@ -208,6 +228,7 @@ export function useEscopoDoGuardado(id: string | null, marcas: readonly (string 
           mudou.push(e.chave);
         }
         if (mudou.length) mudouDeFora(mudou);
+        mandarOQueJaTinha(id, entradas);
       }).catch(() => { /* sem o banco: fica o deste navegador */ });
     }
     return () => { vivo = false; descarregar(); if (aberta?.id === id) aberta = null; };
