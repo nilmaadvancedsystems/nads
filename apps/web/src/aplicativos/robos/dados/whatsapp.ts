@@ -32,6 +32,8 @@ export interface RepoWhatsapp {
   ouvirRecentes(todas: boolean, aoMudar: (lista: r.ConversaNaTela[]) => void, aoErrar: (mensagem: string) => void): () => void;
   /** tira a espera sem responder (a próxima mensagem do cliente traz de volta) */
   dispensar(id: string): Promise<void>;
+  /** apaga a conversa guardada no nads (só o admin, pela regra do banco); no celular ela continua */
+  excluirConversa(id: string): Promise<void>;
   /** passa a pergunta do cliente para a IA do escritório, que responde pelo chip; erro = o motivo */
   passarParaAIa(id: string, por: string): Promise<'feito' | 'na-fila'>;
   /** a resposta da equipe: vai pela fila do robô (sai pelo chip); espera o robô mandar */
@@ -111,6 +113,7 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
     },
     ouvirMinhas: (_deTodos, aoMudar) => ouvir(() => aoMudar(conversas.filter(c => esperando.includes(c.id)))),
     ouvirRecentes: (_todas, aoMudar) => ouvir(() => aoMudar(conversas)),
+    async excluirConversa(id) { conversas = conversas.filter(c => c.id !== id); tirarEspera(id); for (const g of ouvintesDasConversas) g(); },
     async passarParaAIa(id) {
       await esperar(1500);
       conversas = conversas.map(x => (x.id === id ? r.lerConversa(x.id, r.conversaComMensagem({ ...x }, x.numero, { de: 'robo', texto: 'Resposta da IA (exemplo).', em: new Date().toISOString() }, null)) : x));

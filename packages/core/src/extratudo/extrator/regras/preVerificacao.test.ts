@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bancoDoTexto, deOutroBanco, nomeDeOutroDocumento, preVerificarExtrato, preVerificarOfx } from './preVerificacao';
+import { bancoDoTexto, contasDoTexto, deOutraConta, deOutroBanco, nomeDeOutroDocumento, preVerificarExtrato, preVerificarOfx } from './preVerificacao';
 import type { Lancamento } from '../tipos';
 
 const lanc = (...historicos: string[]) => historicos.map((historico, i) => ({ data: '2026-03-0' + (i + 1), historico, valor: i % 2 ? -10 : 10 })) as Lancamento[];
@@ -95,5 +95,25 @@ describe('o banco do arquivo pelo cabeçalho (12/11/2026)', () => {
     expect(deOutroBanco('santander', 'santander')).toBe(false);
     expect(deOutroBanco(undefined, 'santander')).toBe(false);
     expect(deOutroBanco('santander', 'banco')).toBe(false);
+  });
+});
+
+describe('o extrato de outra conta', () => {
+  const bradesco = 'Extrato de: Ag: | CC: 01/07/2026 31/07/2026 2557 0551042-2 Entre e Agência Conta Total Disponível (R$) Total (R$) 02557 0551042-2 279.451,65 279.451,65 Data Lançamento Dcto. Crédito (R$) 01/07/2026 PIX 11111-1 200,00';
+  it('lê a conta do cabeçalho, sem CNPJ, CPF, CEP, telefone, data, valor nem o que vem nos lançamentos', () => {
+    expect(contasDoTexto(bradesco)).toEqual(['0551042-2']);
+    expect(contasDoTexto('EMPRESA LTDA CNPJ 03.149.551/0001-00 CPF 123.456.789-01 CEP 39400-000 Tel 3821-1234 em 01-07-2026 Agência 1234-5 Conta 12.345-X Saldo 1.234,56 Saldo anterior 99999-9')).toEqual(['1234-5', '12.345-X']);
+  });
+  it('avisa só quando nenhum número é o da conta do cadastro', () => {
+    expect(deOutraConta(['0551042-2'], '0003671-4')).toBe('0551042-2');
+    expect(deOutraConta(['0003671-4'], '3671-4')).toBeNull();
+    expect(deOutraConta(['0003671-4'], '3671')).toBeNull();
+    expect(deOutraConta(['1234-5', '12.345-X'], '12345-x')).toBeNull();
+    // a operação ou a agência na frente da conta
+    expect(deOutraConta(['003.00001234-5'], '1234-5')).toBeNull();
+    // só a agência com dígito, ou sem conta no cadastro: não dá para dizer
+    expect(deOutraConta(['1234-5'], '98765-4')).toBeNull();
+    expect(deOutraConta(['0551042-2'], '')).toBeNull();
+    expect(deOutraConta(undefined, '0003671-4')).toBeNull();
   });
 });

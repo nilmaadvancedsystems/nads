@@ -3,7 +3,7 @@
 import * as XLSX from 'xlsx';
 import { ehFaturaDeCartao, ehRelatorioDeTitulos, extratoDoPdf, mesesDoExtratoVazio, mesesSemMovimento, saldoAnteriorDoPdf } from '../regras/extrato';
 import { ehOfx, lancamentosDoOfx, mesesDoOfxVazio, saldoAnteriorDoOfx } from '../regras/ofx';
-import { bancoDoTexto, preVerificarExtrato, preVerificarOfx } from '../regras/preVerificacao';
+import { bancoDoTexto, contasDoTexto, preVerificarExtrato, preVerificarOfx } from '../regras/preVerificacao';
 import { lancamentosDaPlanilha, type Celula } from '../regras/planilha';
 import type { ArquivoLido, Lado } from '../tipos';
 import type { ItemDeTexto } from '../regras/extrato';
@@ -70,7 +70,9 @@ export async function lerArquivo(nome: string, bytes: Uint8Array, lado: Lado, an
     if (outro) return { nome, lancamentos: [], erro: outro.motivo, naoEExtrato: true, ...marca };
     // de qual banco é (o cabeçalho): quem traz do Drive para uma conta não aceita o de outro banco
     const doBanco = lado === 'banco' ? bancoDoTexto(paginas.map(p => p.map(i => i.texto).join(' ')).join('\n')) : null;
-    const comBanco = doBanco ? { bancoNoTexto: doBanco } : {};
+    // a conta impressa (o OCR erra dígito: lá não vale)
+    const contas = lado === 'banco' && !porOcr ? contasDoTexto((paginas[0] || []).map(i => i.texto).join(' ')) : [];
+    const comBanco = { ...(doBanco ? { bancoNoTexto: doBanco } : {}), ...(contas.length ? { contasNoTexto: contas } : {}) };
     // o extrato que diz que não teve movimento, ou o da conta sem nenhum lançamento (16/11/2026): o mês fica marcado como sem
     // movimento e o arquivo é guardado (não é erro de leitura)
     const textoTodo = paginas.map(p => p.map(i => i.texto).join(' ')).join('\n');

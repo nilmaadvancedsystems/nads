@@ -135,6 +135,8 @@ export interface ArquivoLido {
   naoEExtrato?: boolean;
   /** de qual banco é o arquivo, pelo nome no cabeçalho (preVerificacao.bancoDoTexto); sem = não deu para dizer */
   bancoNoTexto?: string;
+  /** as contas impressas no cabeçalho ('0551042-2'), para avisar quando o extrato é de outra conta (preVerificacao.contasDoTexto) */
+  contasNoTexto?: string[];
   /** lido pelo OCR (o PDF escaneado ou a imagem): a tela avisa para conferir (Vitor, 13/10/2026) */
   ocr?: boolean;
   /** o extrato conferido pelo saldo impresso, quando ele tem: o que não fecha é leitura a conferir */

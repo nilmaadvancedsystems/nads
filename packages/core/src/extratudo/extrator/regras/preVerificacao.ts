@@ -119,6 +119,34 @@ export function deOutroBanco(bancoDoArquivo: string | null | undefined, marcaDaC
   return !!bancoDoArquivo && !!marcaDaConta && marcaDaConta in BANCO_NO_TOPO && bancoDoArquivo !== marcaDaConta;
 }
 
+/**
+ * As contas impressas no cabeçalho do extrato ("0551042-2", "12.345-6"): o número com um dígito depois do traço, antes de os
+ * lançamentos começarem. O CNPJ, o CPF, o CEP, o telefone, as datas e os valores ficam de fora.
+ */
+export function contasDoTexto(texto: string): string[] {
+  const tudo = texto.slice(0, 1500);
+  const m = /saldo\s+anterior|\bdata\s+(?:lan[cç]amento|hist[oó]rico|descri[cç][aã]o|movimenta[cç][aã]o|documento)/i.exec(tudo);
+  const topo = (m ? tudo.slice(0, m.index) : tudo)
+    .replace(/\d{2,3}\.?\d{3}\.?\d{3}\s?\/\s?\d{4}\s?-\s?\d{2}/g, ' ').replace(/\d{3}\.?\d{3}\.?\d{3}\s?-\s?\d{2}(?!\d)/g, ' ')
+    .replace(/\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/g, ' ').replace(/\d[\d.]*,\d{2}(?!\d)/g, ' ');
+  return [...new Set([...topo.matchAll(/(?<![\d.,/-])(\d[\d.]{2,14}-[\dxX])(?![\d./-]|\s?-)/g)].map(a => a[1]))];
+}
+
+/**
+ * O extrato é de outra conta? Devolve a conta que está nele, ou null (Vitor, 08/12/2026: os extratos da 66 entraram na 49, no
+ * mesmo banco e na mesma agência). Só quando dá para ter certeza: nenhum número do cabeçalho é o da conta do cadastro (com ou
+ * sem o dígito e os zeros, e com a agência ou a operação na frente) e sobra um que é conta. O "1234-5" sozinho pode ser a agência.
+ */
+export function deOutraConta(contasNoArquivo: readonly string[] | null | undefined, numeroDaConta: string | null | undefined): string | null {
+  const so = (v: string) => v.replace(/[xX]$/, '0').replace(/\D/g, '').replace(/^0+/, '');
+  const minha = so(numeroDaConta || '');
+  if (minha.length < 4 || !contasNoArquivo?.length) return null;
+  const igual = (c: string) => c === minha || c.slice(0, -1) === minha || minha.slice(0, -1) === c
+    || (c.length >= 4 && (c.endsWith(minha) || minha.endsWith(c) || c.slice(0, -1).endsWith(minha) || minha.slice(0, -1).endsWith(c)));
+  if (contasNoArquivo.some(c => igual(so(c)))) return null;
+  return contasNoArquivo.find(c => so(c).length >= 6) ?? null;
+}
+
 export function nomeDeOutroDocumento(nome: string): boolean {
   return /\b(?:faturas?|cartao|cartoes|aplicac\w*|aplic|investimentos?|comprovantes?|boletos?|recibos?|danfe|contrato|emprestimos?|financiamentos?|consorcio|cdb|rdc|lci|lca|fundos?)\b/.test(normalizarTexto(nome));
 }

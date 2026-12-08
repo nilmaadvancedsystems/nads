@@ -3,6 +3,7 @@
 // (só com a aba aberta) e a conversa aberta, com o texto e o arquivo. A resposta sai pelo chip do robô; quem responde é do
 // core (robos/whatsappParaAPessoa.ts).
 import { robos } from '@nads/core';
+import { useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { conversasDoWhatsapp } from '../../../robos/dados/repo';
 import { useOperador } from '../../casca/operador';
@@ -29,6 +30,7 @@ interface Saindo { conversa: string; texto: string; arquivo: string }
 export function useClientesNoWhatsapp(ligada: boolean) {
   const repo = conversasDoWhatsapp();
   const operador = useOperador().operador;
+  const { modal, toast } = useRetorno();
   const nome = operador?.nome || '';
   const deTodos = robos.respondeTodos(nome);
   const admin = !!operador?.admin || deTodos;
@@ -77,6 +79,17 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     } finally { setSaindo(null); }
   }
 
+  async function excluir() {
+    if (!aberta) return;
+    const ok = await modal({
+      icone: 'lixeira', titulo: 'Excluir esta conversa?',
+      texto: 'A conversa com ' + aberta.empresa + ' some do nads para todo mundo, e não dá para desfazer. No celular ela continua.',
+      botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Excluir', valor: true, variante: 'btn-danger' }],
+    });
+    if (!ok) return;
+    try { await repo.excluirConversa(aberta.id); limpar(); setIdAberta(''); toast('Conversa excluída.'); }
+    catch (e) { setErro('Não consegui excluir: ' + mensagemDe(e)); }
+  }
   async function passarParaAIa() {
     if (!aberta || comAIa) return;
     setComAIa(aberta.id);
@@ -109,6 +122,8 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     conversarCom: (d: { numero: string; empresa: string; codigo: string }) => { const c = robos.conversaNova(d); if (c.id !== idAberta) limpar(); setNova(c); setIdAberta(c.id); },
     /** a IA do escritório responde as últimas mensagens do cliente, e a conversa volta para o robô */
     passarParaAIa: () => { void passarParaAIa(); }, iaEscrevendo: !!aberta && comAIa === aberta.id, iaOcupada: !!comAIa,
+    /** só o admin apaga */
+    podeExcluir: !!operador?.admin, excluir: () => { void excluir(); },
     /** tira a espera sem responder */
     dispensar: () => { if (aberta) repo.dispensar(aberta.id).catch(e => setErro('Não consegui tirar: ' + mensagemDe(e))); },
     texto, setTexto, arquivo: arquivo?.name || '', anexar, tirarArquivo: () => setArquivo(null),

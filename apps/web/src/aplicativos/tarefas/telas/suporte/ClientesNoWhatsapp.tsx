@@ -72,6 +72,7 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: NonNullable<VmD
       {!c.nova && <div className="zap-acoes">
         <button type="button" className="zap-dispensar" disabled={vm.iaOcupada} title="A IA responde a última pergunta do cliente, e a conversa volta para o robô" onClick={vm.passarParaAIa}>Passar para a IA</button>
         {c.espera && <button type="button" className="zap-dispensar" title="Tira da espera sem responder" onClick={vm.dispensar}>Não precisa</button>}
+        {vm.podeExcluir && <button type="button" className="zap-dispensar zap-excluir" title="Apaga a conversa do nads" onClick={vm.excluir}>Excluir</button>}
       </div>}
       {vm.arquivo && (
         <div className="zap-anexo"><Icone nome="clipe" /><span>{vm.arquivo}</span><BotaoFechar onClick={vm.tirarArquivo} /></div>
