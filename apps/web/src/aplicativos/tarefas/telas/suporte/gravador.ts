@@ -8,6 +8,13 @@ export function salvarLink(url: string, nome: string): void {
   a.click();
 }
 
+/** a conversa exportada, num arquivo de texto */
+export function salvarTexto(texto: string, nome: string): void {
+  const url = URL.createObjectURL(new Blob([texto], { type: 'text/plain;charset=utf-8' }));
+  salvarLink(url, nome);
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
 const TIPO = 'audio/mp4;codecs=mp4a.40.2';
 const podeGravar = () => typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices && MediaRecorder.isTypeSupported(TIPO);
 
