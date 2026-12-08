@@ -18,7 +18,12 @@ export interface CompraForestry {
   id: string;
   nota: NotaDoAlterdata;
   documento: string;
+  /** a data do lançamento (AAAA-MM-DD): a entrada da nota, ou a digitada */ data: string;
+  /** o código do histórico padrão; '' = só o texto */ codHistorico: string;
+  /** o texto que vai no complemento do histórico */ historico: string;
   fornecedor: string;
+  /** a razão social do Alterdata (sem ela, o nome do Aegro) */ razao: string;
+  /** a placa do veículo, quando a planilha traz uma só */ placa: string;
   debito: string;
   credito: string;
   /** a conta foi trocada à mão */ alterada: boolean;
@@ -31,6 +36,18 @@ export interface CompraForestry {
   situacao: SituacaoDaCompra;
   decisao: DecisaoDaNota;
 }
+
+const cnpjFormatado = (c: string) => c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+/**
+ * O texto automático do histórico, como o escritório lança: o número, o CNPJ, a razão social e a placa do veículo. Com o
+ * histórico padrão, é só isto que vai na planilha: o Alterdata põe o texto do padrão na frente (repetir sairia em dobro).
+ */
+export function textoAutomatico(c: Pick<CompraForestry, 'nota' | 'razao' | 'placa'>, documento: string, comPadrao: boolean): string {
+  const resto = [documento, c.nota.f.length === 14 ? cnpjFormatado(c.nota.f) : '', c.nota.f === 'PF' ? '' : c.razao.slice(0, 80)].filter(Boolean).join('-') + (c.placa ? ' ' + c.placa : '');
+  return comPadrao ? resto : (c.nota.t === 'NF' ? 'Pela compra conf. nota fiscal nº ' : 'Pelo valor de serviços tomados conf. NF nº ') + resto;
+}
+/** O histórico como fica no Contábil: o padrão mais o complemento. */
+export const historicoInteiro = (padrao: string, texto: string) => [padrao.trim(), texto.trim()].filter(Boolean).join(' ');
 
 const reais = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -73,8 +90,13 @@ export function montarMes(x: {
     if (/(?:^|\+)[12](?:922|949|915|916|554)(?:\+|$)/.test(n.cf)) motivos.push('O CFOP ' + n.cf + ' não é compra comum');
     const situacao: SituacaoDaCompra = n.d ? 'lancada' : decisao.saiu ? 'saiu' : decisao.ok && debito && credito ? 'conferida' : motivos.length ? 'revisar' : 'segura';
     const numeros = numerosDaNota(n.n);
+    const documento = decisao.n || numeros.find(d => linhas.some(l => l.nota === d)) || numeros[0];
+    const fornecedor = linhas[0]?.fornecedor || razao.get(n.f) || (n.f === 'PF' ? 'Pessoa física' : n.f);
+    const codHistorico = decisao.h ?? memoria.historicoDe(n.e, n.f, n.t, debito);
+    const placas = [...new Set(linhas.flatMap(l => l.placas || []))];
+    const quem = { nota: n, razao: razao.get(n.f) || (fornecedor === n.f ? '' : fornecedor), placa: placas.length === 1 ? placas[0] : '' };
     return {
-      id, nota: n, documento: numeros.find(d => linhas.some(l => l.nota === d)) || numeros[0], fornecedor: linhas[0]?.fornecedor || razao.get(n.f) || (n.f === 'PF' ? 'Pessoa física' : n.f),
+      id, ...quem, documento, fornecedor, data: decisao.dt || n.en, codHistorico, historico: decisao.x ?? textoAutomatico(quem, documento, !!memoria.textoDoHistorico(codHistorico)),
       debito, credito, alterada, sugestao, como, linhas, categorias, motivos, integracao: entraPelaIntegracao(n), situacao, decisao,
     };
   });
@@ -92,8 +114,19 @@ export function montarMes(x: {
 /** As notas que vão na planilha de importação da empresa: conferidas, fora da integração do Fiscal e ainda não enviadas. */
 export const paraImportar = (cs: readonly CompraForestry[], empresa: number) => cs.filter(c => c.nota.e === empresa && c.situacao === 'conferida' && !c.integracao);
 
+/** As planilhas que já saíram, para baixar de novo: as notas de cada empresa pela hora em que saíram, a mais nova primeiro. */
+export function jaExportadas(cs: readonly CompraForestry[]): { empresa: number; compras: CompraForestry[]; lotes: { saiu: string; compras: CompraForestry[] }[] }[] {
+  const r = new Map<number, Map<string, CompraForestry[]>>();
+  for (const c of cs) {
+    const saiu = c.decisao.saiu;
+    if (!saiu || c.integracao) continue;
+    const e = r.get(c.nota.e) || r.set(c.nota.e, new Map()).get(c.nota.e)!;
+    (e.get(saiu) || e.set(saiu, []).get(saiu)!).push(c);
+  }
+  return [...r].sort((a, b) => a[0] - b[0]).map(([empresa, lotes]) => ({ empresa, compras: [...lotes.values()].flat(), lotes: [...lotes].sort((a, b) => b[0].localeCompare(a[0])).map(([saiu, compras]) => ({ saiu, compras })) }));
+}
+
 /** Os lançamentos no padrão de 10 colunas do Alterdata (planilhaDeImportacao). */
 export const lancamentosDe = (cs: readonly CompraForestry[]) => cs.map(c => ({
-  automatico: '', data: c.nota.en.split('-').reverse().join('/'), debito: c.debito, credito: c.credito, codHistorico: '', valor: c.nota.v, documento: c.documento,
-  historico: (c.nota.t === 'NF' ? 'Compra NF ' : 'Serviço NFS ') + c.documento + ' ' + c.fornecedor.slice(0, 60),
+  automatico: '', data: c.data.split('-').reverse().join('/'), debito: c.debito, credito: c.credito, codHistorico: c.codHistorico, valor: c.nota.v, documento: c.documento, historico: c.historico,
 }));

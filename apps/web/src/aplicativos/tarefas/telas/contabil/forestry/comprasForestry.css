@@ -1,4 +1,4 @@
-/* As compras Forestry: a lista e a janela são as do LCDPR (nads.css); aqui, só as colunas e a pesquisa de conta */
+/* As compras Forestry: a lista e a janela são as do LCDPR (nads.css); aqui, só as colunas e os detalhes da janela */
 .forestry-lista .c-emp{width:56px;}
 .forestry-lista .c-data{width:64px;}
 .forestry-lista .c-nota{width:92px;}
@@ -6,10 +6,10 @@
 .forestry-lista .c-sit{width:150px;}
 .forestry-lista .c-valor{width:100px;}
 .forestry-lista .c-ok{width:44px;}
-.forestry-form{display:flex;flex-direction:column;gap:14px;}
-.forestry-busca{width:100%;margin:6px 0;}
-.forestry-contas{max-height:230px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;}
 .forestry-aegro{list-style:none;margin:0;padding:0;max-height:130px;overflow-y:auto;font-size:var(--fs-13);}
 .forestry-aegro li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;border-bottom:1px solid var(--border);}
+.lcdpr-form .forestry-cod{border-radius:8px;}
+.forestry-historico-topo{display:flex;align-items:center;justify-content:space-between;min-height:24px;}
+.forestry-historico-topo .btn{min-height:0;height:24px;padding:0 8px;font-size:var(--fs-12);}
 .forestry-irmas{display:flex;align-items:center;gap:8px;font-size:var(--fs-13);}
 @media (max-width:900px){.forestry-lista{min-width:980px;}}

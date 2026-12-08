@@ -36,6 +36,9 @@ export interface Memoria {
   contaDoFornecedor(empresa: number, cnpj: string): { conta: string; duvida: boolean };
   historico(empresa: number, cnpj: string, tipo: TipoDaNota): { conta: string; vezes: number }[];
   /** as contas em que a empresa mais lança nota deste tipo */ contasDaEmpresa(empresa: number, tipo: TipoDaNota): string[];
+  /** o histórico padrão de costume: o do fornecedor naquela conta; sem ele, o da conta; '' = nenhum */ historicoDe(empresa: number, cnpj: string, tipo: TipoDaNota, conta: string): string;
+  /** os históricos padrão da empresa, os mais usados primeiro */ historicos(empresa: number): { codigo: string; nome: string; vezes: number }[];
+  textoDoHistorico(codigo: string): string;
   sugerir(n: Pick<NotaDoAlterdata, 'e' | 'f' | 't'>, categoria: string): Sugestao;
 }
 
@@ -46,6 +49,15 @@ export function criarMemoria(base: BaseDoAlterdata, anteriores: readonly NotaDoA
   const porFornecedor = new Map<string, Conta>(), porEmpresa = new Map<string, Conta>(), porCategoria = new Map<string, Conta>(), credito = new Map<string, Conta>();
   for (const [e, f, t, conta, q] of base.historico) if (/^\d+$/.test(conta)) { somar(porFornecedor, e + '|' + f + '|' + t, conta, q); somar(porEmpresa, e + '|' + t, conta, q); }
   for (const [plano, f, conta, q] of base.fornecedores) somar(credito, plano + '|' + f, conta, q);
+  // os históricos padrão; o de 6 dígitos fica de fora, porque na planilha o código vai como número e viraria outro
+  const padroes = (base.historicos || []).filter(h => h[1].length <= 5);
+  const textos = new Map(padroes.map(h => [semZero(h[1]), h[2]]));
+  const textoDoHistorico = (codigo: string) => textos.get(semZero(codigo)) || '';
+  // não se sugere o que tem lacuna para preencher ("?", "<>") nem o de pagamento e adiantamento: numa nota, foi erro de lançamento
+  const sugerivel = (codigo: string) => { const x = textoDoHistorico(codigo); return !!x && !/[?<>]/.test(x) && !/PAGAMENTO|\bPAGO\b|ADIANTAMENTO/.test(semAcento(x)) && !['251', '252'].includes(codigo); };
+  const histDaConta = new Map<string, Conta>(), histDoFornecedor = new Map<string, Conta>(), histDaEmpresa = new Map<string, Conta>();
+  for (const [e, t, conta, h, q] of base.usoHistorico || []) if (h) { somar(histDaConta, e + '|' + t + '|' + semZero(conta), semZero(h), q); somar(histDaEmpresa, String(e), semZero(h), q); }
+  for (const [e, f, t, h, q] of base.histFornecedor || []) if (h) somar(histDoFornecedor, e + '|' + f + '|' + t, semZero(h), q);
   const lancadas = anteriores.filter(n => /^\d+$/.test(n.d) && !/aproximado|parcial/.test(n.k));
   const cruzadas = cruzar(lancadas, planilha);
   for (const n of lancadas) {
@@ -61,6 +73,19 @@ export function criarMemoria(base: BaseDoAlterdata, anteriores: readonly NotaDoA
     },
     historico: (e, f, t) => [...(porFornecedor.get(e + '|' + f + '|' + t) || [])].map(([conta, vezes]) => ({ conta, vezes })).sort((a, b) => b.vezes - a.vezes),
     contasDaEmpresa: (e, t) => [...(porEmpresa.get(e + '|' + t) || [])].sort((a, b) => b[1] - a[1]).map(c => c[0]),
+    textoDoHistorico,
+    historicoDe(e, f, t, conta) {
+      const daConta = histDaConta.get(e + '|' + t + '|' + semZero(conta));
+      const doFornecedor = f === 'PF' ? undefined : histDoFornecedor.get(e + '|' + f + '|' + t);
+      // o do fornecedor só vale se a conta também o usa: trocar peças por obra troca o histórico
+      const [h] = maior(new Map([...(doFornecedor || [])].filter(([x]) => daConta?.has(x) && sugerivel(x))));
+      return h || maior(new Map([...(daConta || [])].filter(([x]) => sugerivel(x))))[0];
+    },
+    historicos(e) {
+      const usos = histDaEmpresa.get(String(e));
+      return padroes.map(h => ({ codigo: semZero(h[1]), nome: h[2], vezes: usos?.get(semZero(h[1])) || 0 }))
+        .sort((a, b) => b.vezes - a.vezes || a.nome.localeCompare(b.nome, 'pt-BR'));
+    },
     sugerir({ e, f, t }, categoria) {
       const hf = f === 'PF' ? undefined : porFornecedor.get(e + '|' + f + '|' + t);
       const [a, qa] = maior(hf);

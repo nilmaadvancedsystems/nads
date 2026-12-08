@@ -19,7 +19,7 @@ export interface MesDoForestry {
 export const MES_VAZIO: MesDoForestry = { carregada: false, falhou: false, notas: [], anteriores: [], base: null, planilha: null, decisoes: {} };
 
 /** O que muda numa nota; null tira o campo (a conta volta à sugerida, a nota deixa de estar conferida). */
-export type MudancaDaNota = { d?: string | null; c?: string | null; ok?: true | null; saiu?: string | null };
+export type MudancaDaNota = { d?: string | null; c?: string | null; h?: string | null; x?: string | null; n?: string | null; dt?: string | null; ok?: true | null; saiu?: string | null };
 
 export interface RepoForestry {
   exemplos: boolean;
@@ -52,6 +52,9 @@ export const EXEMPLO_FORESTRY: { notas: f.NotaDoAlterdata[]; anteriores: f.NotaD
     contas: [['413', '4501', '4.2.3.1.008.03', 'Pecas e acessorios', 1], ['413', '4734', '4.2.3.1.025.01', 'Combustível e lubrificantes', 1], ['413', '5012', '4.3.1.1.003.01', 'Honorarios Contabeis', 1], ['413', '743', '1.2.1.4.001.02', 'Floresta em Formação', 1], ['413', '1295', '1.2.3.2.011.05', 'Implementos agricolas diversos', 0]],
     historico: [[413, '11111111000111', 'NF', '4501', 8, 4100, ''], [413, '22222222000122', 'NF', '743', 2, 9000, ''], [413, '22222222000122', 'NF', '4501', 1, 300, ''], [413, '33333333000133', 'SERV', '5012', 10, 23200, ''], [418, '44444444000144', 'NF', '4734', 30, 9100, ''], [417, '44444444000144', 'NF', '4734', 12, 2100, '']],
     fornecedores: [['413', '11111111000111', '9001', 8], ['413', '22222222000122', '9002', 3], ['413', '33333333000133', '9003', 10], ['413', '44444444000144', '9004', 42]],
+    historicos: [['', '00066', 'Pela aquisição de peças conf nota fiscal nº'], ['', '00061', 'Pela compra de combustíveis conf nota fiscal'], ['', '00215', 'Pelo valor de Serviços Tomados conf. NF nº'], ['', '00121', 'Pelo valor de honorários contábeis a pagar']],
+    usoHistorico: [[413, 'NF', '4501', '00066', 40], [413, 'SERV', '5012', '00121', 10], [418, 'NF', '4734', '00061', 30], [417, 'NF', '4734', '00061', 12]],
+    histFornecedor: [[413, '11111111000111', 'NF', '00066', 8]],
     nomes: [['11111111000111', 'EXEMPLO PECAS LTDA'], ['22222222000122', 'EXEMPLO AGRICOLA LTDA'], ['33333333000133', 'EXEMPLO CONTABILIDADE LTDA'], ['44444444000144', 'POSTO EXEMPLO LTDA'], ['55555555000155', 'LOJA NOVA EXEMPLO LTDA']],
   },
 };

@@ -14,6 +14,7 @@ export function ComprasForestry() {
   const vm = useComprasForestry();
   useCarregando(vm.carregando);
   const baixar = async (e: number) => { const x = await vm.baixar(e); if (x) baixarBytes(x.bytes, x.nome, creditor.TIPO_XLS); };
+  const deNovo = async (e: number, saiu: string) => { const x = await vm.baixarDeNovo(e, saiu); if (x) baixarBytes(x.bytes, x.nome, creditor.TIPO_XLS); };
   return (
     <section className="forestry">
       {vm.aberta && <JanelaDaCompra key={vm.aberta.id} compra={vm.aberta} vm={vm} />}
@@ -42,6 +43,10 @@ export function ComprasForestry() {
                   <Icone nome="check" />Conferir as {vm.quantas.segura} seguras
                 </button>
               )}
+              {vm.deNovo.length > 0 && (
+                <MenuSuspenso rotulo="Baixar de novo" titulo="As planilhas que já saíram" className="btn btn-outline" largura={420} direita
+                  itens={vm.deNovo.map(i => ({ rotulo: i.rotulo, icone: i.saiu ? 'clock' as const : 'girar' as const, onClick: () => void deNovo(i.empresa, i.saiu) }))} />
+              )}
               <MenuSuspenso rotulo="Baixar importação" titulo="Só as conferidas, uma planilha por empresa" className="btn btn-primary" largura={420} direita
                 itens={vm.importacoes.length ? vm.importacoes.map(i => ({ rotulo: i.rotulo + ' (' + i.quantas + ' · R$ ' + i.valor + ')', icone: 'download' as const, onClick: () => void baixar(i.empresa) }))
                   : [{ rotulo: 'Nenhuma nota conferida para importar', onClick: () => {} }]} />
@@ -55,6 +60,7 @@ export function ComprasForestry() {
               { valor: 'todas', rotulo: 'Todas · ' + vm.quantas.todas }, { valor: 'planilha', rotulo: 'Só na planilha · ' + vm.quantas.planilha },
             ]} />
             {vm.selecionadas > 0 && <button type="button" className="btn btn-primary" onClick={vm.conferirMarcadas}><Icone nome="check" />Conferir {vm.selecionadas}</button>}
+            {vm.conferidasMarcadas > 0 && <button type="button" className="btn btn-outline" onClick={vm.desmarcarMarcadas}>Desmarcar {vm.conferidasMarcadas}</button>}
             <span className="tarefas-barra-espaco" />
             {vm.filtro !== 'planilha' && <MenuDeFiltro rotulo="Empresa" valor={vm.empresa} mudar={vm.setEmpresa} opcoes={vm.empresas} todos="Todas" />}
             <label className="busca-curta">

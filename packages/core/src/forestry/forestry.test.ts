@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
-import { cruzar, idDaNota, lancamentosDe, lerPlanilhaDoAegro, montarMes, numeroDaNota, numerosDaNota, paraImportar, type BaseDoAlterdata, type DecisaoDaNota, type NotaDoAlterdata } from '.';
+import { cruzar, historicoInteiro, idDaNota, jaExportadas, lancamentosDe, lerPlanilhaDoAegro, montarMes, numeroDaNota, numerosDaNota, paraImportar, type BaseDoAlterdata, type DecisaoDaNota, type NotaDoAlterdata } from '.';
 
 // tudo fictício: o repositório é público
 const A = '11111111000111', B = '22222222000122', C = '33333333000133';
@@ -84,7 +84,7 @@ describe('o mês', () => {
     expect(paraImportar(mes([n], uma).compras, 413)).toHaveLength(0);
     const ok = mes([n], uma, { [id]: { d: '4487', ok: true } }).compras;
     expect(ok[0].alterada).toBe(true);
-    expect(lancamentosDe(paraImportar(ok, 413))).toEqual([{ automatico: '', data: '05/11/2026', debito: '4487', credito: '900', codHistorico: '', valor: 100, documento: '10', historico: 'Compra NF 10 LOJA A' }]);
+    expect(lancamentosDe(paraImportar(ok, 413))).toEqual([{ automatico: '', data: '05/11/2026', debito: '4487', credito: '900', codHistorico: '', valor: 100, documento: '10', historico: 'Pela compra conf. nota fiscal nº 10-11.111.111/0001-11-LOJA A' }]);
     expect(paraImportar(mes([n], uma, { [id]: { ok: true, saiu: '2026-12-08T10:00:00Z' } }).compras, 413)).toHaveLength(0);
   });
   it('a nota já lançada e a empresa da integração nunca entram na importação', () => {
@@ -96,6 +96,26 @@ describe('o mês', () => {
   it('sem conta, o ok não basta; a conferida sem conta continua para revisar', () => {
     const n = nota({ f: C, n: '7' });
     expect(mes([n], uma, { [idDaNota(n)]: { ok: true } }).compras[0].situacao).toBe('revisar');
+  });
+  it('o histórico: o padrão da conta, só o complemento no texto, a placa e o que foi digitado', () => {
+    const comHist: BaseDoAlterdata = { ...base,
+      historicos: [['', '00066', 'Pelas peças conf nota fiscal nº'], ['', '00061', 'Pelo combustível conf nota fiscal'], ['', '00044', 'Conf. nota ? de'], ['', '00122', 'Pagamento de honorários'], ['', '000458', 'Outro']],
+      usoHistorico: [[413, 'NF', '4501', '00044', 90], [413, 'NF', '4501', '00122', 80], [413, 'NF', '4501', '00066', 5], [413, 'NF', '4487', '00061', 9]], histFornecedor: [[413, A, 'NF', '00066', 5]] };
+    const p = lerPlanilhaDoAegro(planilha([['LOJA A', '10', PECAS, 100, AG, 'REFERENTE ABASTECIMENTO ABC1D23']], [['LOJA A', '10', PECAS, 100, '', '', A]])).linhas;
+    const n = nota({}), id = idDaNota(n);
+    const com = (d: DecisaoDaNota) => montarMes({ notas: [n], anteriores: [], base: comHist, planilha: p, decisoes: { [id]: d } });
+    const c = com({}).compras[0];
+    expect([c.codHistorico, c.historico]).toEqual(['66', '10-11.111.111/0001-11-LOJA A ABC1D23']);
+    expect(historicoInteiro(com({}).memoria.textoDoHistorico(c.codHistorico), c.historico)).toBe('Pelas peças conf nota fiscal nº 10-11.111.111/0001-11-LOJA A ABC1D23');
+    expect(com({ d: '4487' }).compras[0].codHistorico).toBe('61');
+    const [x] = lancamentosDe(com({ h: '', x: 'Texto meu', n: '99', dt: '2026-11-30', ok: true }).compras);
+    expect([x.codHistorico, x.historico, x.documento, x.data]).toEqual(['', 'Texto meu', '99', '30/11/2026']);
+    expect(com({}).memoria.historicos(413).map(h => h.codigo)).not.toContain('458');
+  });
+  it('a que já saiu se baixa de novo: a empresa inteira ou um arquivo só', () => {
+    const a = nota({}), b = nota({ f: B, n: '20', v: 7 });
+    const r = jaExportadas(mes([a, b], uma, { [idDaNota(a)]: { d: '4501', c: '900', ok: true, saiu: '2026-12-08T18:04:00Z' }, [idDaNota(b)]: { d: '4501', c: '901', ok: true, saiu: '2026-12-08T18:20:00Z' } }).compras);
+    expect(r.map(e => [e.empresa, e.compras.length, e.lotes.map(l => l.compras[0].documento)])).toEqual([[413, 2, ['20', '10']]]);
   });
   it('mostra o que só está na planilha', () => {
     const p = planilha([['LOJA A', '10', PECAS, 100], ['LOJA B', '20', PECAS, 5], ['LOJA B', 'BOLETO', PECAS, 6], ['LOJA B', '21', PECAS, 7, 'EM - Zelo Agroindustrias Ltda']], [['LOJA A', '10', PECAS, 100, '', '', A]]);
