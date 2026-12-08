@@ -53,12 +53,12 @@ describe('o número e a trava', () => {
 });
 
 describe('as mensagens', () => {
-  it('guias: com o menu ligado, ensina a pedir; sem ele, avisa que não lê', () => {
+  it('guias: com o menu ligado, ensina a pedir; sem ele, convida a responder', () => {
     const com = mensagemDasGuias({ cliente: 'Padaria Boa', competencia: '2026-10', link: 'https://x/guias' }, true);
     expect(com).toContain('Padaria Boa');
     expect(com).toMatch(/guias de outubro de 2026 .*Área do Cliente: https:\/\/x\/guias/);
     expect(com).toContain('MENU');
-    expect(mensagemDasGuias({ cliente: '', competencia: '', link: '' }, false)).toMatch(/não lê respostas|não são lidas/);
+    expect(mensagemDasGuias({ cliente: '', competencia: '', link: '' }, false)).toMatch(/por aqui|responda|responder/i);
   });
   it('boleto: mês, valor e vencimento', () => {
     const m = mensagemDoBoleto({ cliente: 'Padaria Boa', competencia: '2026-11', valor: 850.5, vencimento: '2026-12-10' }, false);
@@ -927,7 +927,7 @@ describe('as mensagens variadas (30/11/2026, "nao mandar msg sempre iguais")', (
     guias.forEach((g, i) => expect([g.includes(clientes[i]), g.includes('outubro de 2026'), g.includes('https://x/g'), g.includes('MENU')]).toEqual([true, true, true, true]));
     const dp = clientes.map(c => mensagemDoDp({ cliente: c, competencia: '2026-10', quantos: 2 }, false));
     expect(new Set(dp.map((t, i) => t.replace(clientes[i], 'N'))).size).toBeGreaterThan(2);
-    dp.forEach(t => expect(t).toMatch(/não lê respostas|não são lidas/));
+    dp.forEach(t => expect(t).toMatch(/por aqui|responda|responder/i));
   });
   it('o mesmo pedido sai sempre igual (o sorteio é pela semente)', () => {
     const d = { cliente: 'Padaria Boa', competencia: '2026-10', valor: 100, vencimento: '2026-11-10' };

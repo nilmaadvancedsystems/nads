@@ -460,7 +460,7 @@ async function enviar(numero, conteudo, responder, quem) {
     const naTela = comNome.audio ? '🎤 Áudio' : quem && quem.arquivo ? '📎 ' + quem.arquivo + (dito && dito !== quem.arquivo ? '\n' + dito : '') : dito;
     const midia = W.midiaDaMensagem(msg);
     const wid = (msg && msg.key && msg.key.id) || '';
-    if (t) registrarNaConversa(numero, { de: quem && quem.de === 'equipe' ? 'equipe' : 'robo', texto: naTela, em: agoraIso(), ...(wid ? { wid } : {}), ...(midia ? { midia } : {}), ...(quem && quem.cita ? { cita: quem.cita } : {}), ...(quem && quem.por ? { por: quem.por } : {}) }, quem && quem.empresa, quem && quem.uid);
+    if (t) registrarNaConversa(numero, { de: quem && quem.de === 'equipe' ? 'equipe' : 'robo', texto: naTela, em: agoraIso(), ...(wid ? { wid } : {}), ...(midia ? { midia } : {}), ...(quem && quem.cita ? { cita: quem.cita } : {}), ...(quem && quem.por ? { por: quem.por } : {}) }, quem && quem.empresa, quem && quem.uid, quem && quem.nome);
   }
   return (msg && msg.key && msg.key.id) || '';
 }
@@ -542,7 +542,7 @@ async function atenderPedido(p, ref, anexo) {
     idDaMensagem = await emOrdem(() => enviar(numero, arquivo && /^audio\//.test(arquivo.mime) ? { audio: arquivo.buffer, mimetype: arquivo.mime } : arquivo && /^image\//.test(arquivo.mime) ? { image: arquivo.buffer, mimetype: arquivo.mime, caption: texto } : arquivo
       ? { document: arquivo.buffer, mimetype: arquivo.mime, fileName: arquivo.nome, caption: texto }
       // a conversa nova não é resposta: vai no ritmo dos envios (o intervalo maior e o limite do chip)
-      : { text: texto }, daEquipe && !p.nova, daEquipe ? { de: 'equipe', por: String(p.criadoPor || ''), comNome: p.origem === 'conversa', ...(grupo ? { jid: grupo } : {}), ...(alvo ? { citada: { key: chaveDaMensagem(daConversa, alvo), message: { conversation: alvo.texto } }, cita: { texto: String(alvo.texto).slice(0, 160), quem: alvo.por || (alvo.de === 'cliente' ? '' : 'Robô') } } : {}), uid: p.origem === 'conversa' ? String(p.criadoPorUid || '') : '', empresa: p.origem === 'conversa' && p.codigo ? { codigo: String(p.codigo), nome: String(p.clienteNome || ''), clienteId: String(p.clienteId || (cliente && cliente.id) || '') } : null, arquivo: arquivo ? arquivo.nome : '' } : null));
+      : { text: texto }, daEquipe && !p.nova, daEquipe ? { de: 'equipe', por: String(p.criadoPor || ''), comNome: p.origem === 'conversa', ...(grupo ? { jid: grupo } : {}), ...(alvo ? { citada: { key: chaveDaMensagem(daConversa, alvo), message: { conversation: alvo.texto } }, cita: { texto: String(alvo.texto).slice(0, 160), quem: alvo.por || (alvo.de === 'cliente' ? '' : 'Robô') } } : {}), uid: p.origem === 'conversa' ? String(p.criadoPorUid || '') : '', empresa: p.origem === 'conversa' && p.codigo ? { codigo: String(p.codigo), nome: String(p.clienteNome || ''), clienteId: String(p.clienteId || (cliente && cliente.id) || '') } : null, arquivo: arquivo ? arquivo.nome : '' } : { nome: p.clienteId ? String(p.clienteNome || '') : '' }));
   } catch (err) {
     // no limite do chip, o pedido que pode esperar volta para a fila (30/11/2026, os documentos do DP): o vigia tenta de
     // novo depois de ESPERA_NO_FREIO_MS, em vez de dar erro
@@ -642,7 +642,9 @@ function registrarNaConversa(numero, mensagem, empresa, uid, nome, jid) {
     const ref = st.db.collection('solicitacoesEmail').doc(W.idDaConversa(numero));
     const atual = (await ref.get()).data() || null;
     const contato = contatoDe(numero);
-    const nova = W.conversaComMensagem(atual, numero, mensagem, empresa, (contato && contato.nome) || (atual && atual.nome ? '' : nome) || '');
+    // a conversa que tinha ficado com a empresa de teste volta a ser do número de verdade
+    if (atual && atual.codigo && atual.codigo === chaves.empresaDeTeste && numerosDeTeste().some(t => W.mesmoNumero(t, numero)) && !(await empresasDaConversa(numero)).some(e => e.codigo === atual.codigo)) Object.assign(atual, { empresa: '', codigo: '', clienteId: '', outras: [] });
+    const nova = W.conversaComMensagem(atual, numero, mensagem, empresa, (contato && contato.nome) || (ehOEscritorio(numero) ? 'Escritório' : '') || (atual && atual.nome ? '' : nome) || '');
     nova.pessoas = W.pessoasDaConversa(nova.pessoas, (uid ? [uid] : []).concat(nova.codigo ? [] : W.quemCuidaDosSemCadastro(await equipeDoNads())));
     if (jid) nova.jid = jid;
     nova.outras = await outrasEmpresas(numero, nova.codigo);
@@ -817,10 +819,17 @@ async function atenderAcao(p) {
   return feito;
 }
 
+/**
+ * A empresa de verdade do número, para a conversa (08/12/2026: "pq ta com o nome torra torra?"): a empresa de teste só vale no
+ * autoatendimento, não no nome de quem conversa.
+ */
+const empresasDaConversa = numero => empresasDoNumero(numero, false);
+const ehOEscritorio = numero => W.mesmoNumero(W.NUMERO_DO_ESCRITORIO, String(numero));
+
 /** As outras empresas do mesmo número, além da que está na conversa. */
 async function outrasEmpresas(numero, codigo) {
   if (!codigo || W.ehGrupo(String(numero))) return [];
-  return (await empresasDoNumero(numero, numerosDeTeste().some(t => W.mesmoNumero(t, numero)))).filter(e => e.codigo !== codigo).map(e => ({ codigo: e.codigo, nome: e.nome }));
+  return (await empresasDaConversa(numero)).filter(e => e.codigo !== codigo).map(e => ({ codigo: e.codigo, nome: e.nome }));
 }
 
 /** Quem responde a empresa no setor (os uids). */
@@ -837,7 +846,7 @@ async function responsaveisDe(codigo, setor) {
 async function guardarDoCelular(m) {
   const r = st && chaves.conversas ? W.lerMensagemMandada(m) : null;
   if (!r || r.tipo === 'outro') return;
-  const empresas = await empresasDoNumero(r.numero, numerosDeTeste().some(t => W.mesmoNumero(t, r.numero)));
+  const empresas = await empresasDaConversa(r.numero);
   const { mensagem } = W.mensagemDoHistorico(m) || {};
   if (!mensagem) return;
   gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, atendimentos[r.numero] || {}, { pessoa: { uid: W.PELO_CELULAR, em: Date.now() } }));
@@ -909,7 +918,7 @@ function esperarResposta(r, motivo, opcoes = {}) {
     const caminho = W.pedidoRespondido(conversas, r.numero, Date.now());
     const ultimo = caminho ? (await st.db.doc(caminho).get()).data() || {} : {};
     let uids = [opcoes.pessoa || (ultimo.origem === 'conversa' ? String(ultimo.criadoPorUid || '') : '')].filter(Boolean);
-    if (!uids.length && !c.codigo && !opcoes.codigo) { uids = W.quemCuidaDosSemCadastro(await equipeDoNads()); opcoes.semAviso = true; }
+    if (!uids.length && !c.codigo && !opcoes.codigo && W.setorQueResponde(ultimo.origem) === 'contabil') { uids = W.quemCuidaDosSemCadastro(await equipeDoNads()); opcoes.semAviso = true; }
     if (!uids.length) {
       const setor = W.setorQueResponde(ultimo.origem);
       uids = await responsaveisDe(opcoes.codigo || c.codigo, setor);
@@ -924,7 +933,7 @@ function esperarResposta(r, motivo, opcoes = {}) {
 
 /** A mensagem que chegou, na conversa do número (com ou sem cadastro; guardar não manda nada, então a trava não conta). */
 async function guardarNaConversa(r, agora, m) {
-  const empresas = await empresasDoNumero(r.numero, numerosDeTeste().some(t => W.mesmoNumero(t, r.numero)));
+  const empresas = await empresasDaConversa(r.numero);
   const conversa = atendimentos[r.numero] || null;
   const empresa = (conversa && conversa.empresa && empresas.find(e => e.codigo === conversa.empresa.codigo)) || empresas[0] || null;
   const t = W.textoNaConversa(r);

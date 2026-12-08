@@ -497,7 +497,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const id = W.idDaConversa(CELULAR_DO_TESTE);
     await new Promise(ok => setTimeout(ok, 20));
     const c = db._docs.get('solicitacoesEmail/' + id);
-    igual('a conversa guarda o cliente e o robô, em ordem, com a empresa', c && [c.tipo, c.status, c.empresa, c.mensagens.map(x => x.de).join(',')], ['whatsapp-conversa', 'conversa', 'Padaria Boa', 'cliente,robo,cliente,robo']);
+    igual('a conversa guarda o cliente e o robô, em ordem (o número de teste não leva o nome da empresa de teste)', c && [c.tipo, c.status, c.empresa, c.mensagens.map(x => x.de).join(',')], ['whatsapp-conversa', 'conversa', '', 'cliente,robo,cliente,robo']);
     verdade('sem o nome NADS na conversa guardada', !!c && !c.mensagens.some(x => x.texto.startsWith('*NADS')));
     // a equipe responde pela tela: o pedido da fila, com o freio de resposta e marcado como da equipe
     const p = W.pedidoDaEquipe(W.lerConversa(id, c), 'Bom dia! Já vou verificar.', { nome: 'Vitor', email: 'v@x', uid: 'u1' });

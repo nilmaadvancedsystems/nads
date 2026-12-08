@@ -627,13 +627,13 @@ function rodapeDasMensagens(atende, semente = "") {
 		"Mande MENU para ver as opções do atendimento. Para falar com a equipe, o número é " + zap + ".",
 		"Qualquer coisa, responda MENU. Se preferir falar com alguém da equipe: " + zap + "."
 	]) : umaDas(semente + "|rodape", [
-		"Este número só envia avisos e não lê respostas. Qualquer dúvida, fale com o escritório pelo WhatsApp " + zap + ".",
-		"Por aqui só saem avisos (este número não lê respostas). Dúvidas: WhatsApp do escritório, " + zap + ".",
-		"Este número não lê respostas; para falar com a equipe, chame o " + zap + ".",
-		"Atenção: este número não lê respostas. Para qualquer dúvida, o WhatsApp do escritório é " + zap + ".",
-		"As mensagens daqui são só avisos e o número não lê respostas. Fale com a equipe no " + zap + ".",
-		"Este número não lê respostas, tá? Para falar com a gente, use o " + zap + ".",
-		"Respostas aqui não são lidas; a equipe atende no " + zap + "."
+		"Qualquer dúvida, é só responder por aqui.",
+		"Ficou com alguma dúvida? Responda esta mensagem que a equipe te atende.",
+		"Se precisar de algo, pode responder por aqui mesmo.",
+		"Dúvidas? É só responder esta mensagem.",
+		"Se quiser falar com a gente, responda por aqui.",
+		"Precisando, é só chamar por aqui.",
+		"Qualquer coisa, responda aqui que alguém da equipe te retorna."
 	]);
 }
 function mensagemDasGuias(d, atende) {
