@@ -80,6 +80,14 @@ describe('conferirConta', () => {
     const ate8 = r({ dataDe: '01/01/2026', dataAte: '31/08/2026', meses: [] });
     expect([ate8.faltando.length, ate8.somaFiscal]).toEqual([0, 1200]);
   });
+  it('o razão até o mês seguinte (08/12/2026, a 49): o que sobra depois do período não é "A mais"; a nota do período lançada lá é achada', () => {
+    const depois = (numero: string, valor: number): LinhaRazao => ({ ...linha(numero, valor), data: '06/08/2026' });
+    const r = (linhas: LinhaRazao[]) => conferirConta({ empresa: e, contas: [e.contas[0]], razaoPorConta: { 66005: linhas }, cfopGrupo: COMPRA, servTipo: null, periodo: { dataDe: '01/01/2026', dataAte: '31/07/2026', meses: [] } });
+    const a = r([linha('100', 500), linha('101', 300), depois('200', 400), depois('5998', 47880)]);
+    expect([semPendencias(a), a.somaRazao, a.somaFiscal, a.linhas.length]).toEqual([true, 1200, 1200, 3]);
+    const b = r([linha('100', 500), linha('101', 300), linha('200', 400), linha('5998', 47880)]);
+    expect(b.aMais.map(l => l.valor)).toEqual([47880]);
+  });
   it('tudo lançado: sem pendências', () => {
     const r = conferir([linha('100', 500), linha('101', 300), linha('200', 400)]);
     expect(semPendencias(r)).toBe(true);
