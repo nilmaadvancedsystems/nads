@@ -68,7 +68,10 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   const [esperando, setEsperando] = useState<robos.ConversaNaTela[]>([]);
   const [recentes, setRecentes] = useState<robos.ConversaNaTela[] | null>(null);
   const [quantas, setQuantas] = useState(POR_VEZ);
-  const [vistos, setVistos] = useState<readonly string[]>([]);
+  // a última mensagem que a pessoa já viu em cada conversa; guardado, para o módulo, o balão e a página recarregada concordarem
+  const [vistos, setVistos] = useGuardado<string[]>('zap-vistos', []);
+  // o aviso fechado no X: some, mas a conversa continua como não vista
+  const [fechados, setFechados] = useGuardado<string[]>('zap-avisos-fechados', []);
   const [idAberta, setIdAberta] = useState('');
   // a conversa que ainda não existe (o "Nova conversa" do módulo): some quando a de verdade chega do banco
   const [nova, setNova] = useState<robos.ConversaNaTela | null>(null);
@@ -103,8 +106,13 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   const todas = [...esperando, ...(recentes || []).filter(c => !meEsperam.has(c.id))];
   const aberta = todas.find(c => c.id === idAberta) || (nova?.id === idAberta ? nova : null);
   const marca = (c: robos.ConversaNaTela) => c.id + '|' + (ultimaDoCliente(c)?.em || '');
-  const novo = esperando.find(c => !vistos.includes(marca(c)) && !silenciadas.includes(c.id));
-  const ver = (lista: robos.ConversaNaTela[]) => setVistos(v => [...v, ...lista.map(marca)].slice(-200));
+  const visto = (c: robos.ConversaNaTela) => vistos.includes(marca(c));
+  const porVer = esperando.filter(c => !visto(c) && !silenciadas.includes(c.id));
+  const novo = porVer.find(c => !fechados.includes(marca(c)));
+  const ver = (lista: robos.ConversaNaTela[]) => setVistos(v => [...new Set([...v, ...lista.map(marca)])].slice(-500));
+  // com a conversa na tela, a mensagem que chega já foi vista
+  const vendo = ligada && aberta && !visto(aberta) ? marca(aberta) : '';
+  useEffect(() => { if (vendo) setVistos(v => [...v, vendo].slice(-500)); }, [vendo, setVistos]);
   const limpar = () => { setTexto(''); setAnexos([]); setCitada(''); setEditando(''); setEncaminhando([]); setBuscaNaConversa(''); setSelecao(null); setErro(''); };
   const naoConsegui = (oque: string) => (e: unknown) => setErro('Não consegui ' + oque + ': ' + mensagemDe(e));
   // a conversa aberta com mensagem nova: marca como lida (os tiques azuis do cliente), como no WhatsApp
@@ -219,8 +227,10 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     } catch (e) { setContato({ ...contato, gravando: false, erro: mensagemDe(e) }); }
   }
 
+  /** tem mensagem que a pessoa ainda não viu (ou ela marcou como não lida) */
+  const naoVista = (c: robos.ConversaNaTela) => marcadas.includes(c.id) || (!visto(c) && (c.naoLidas > 0 || meEsperam.has(c.id)));
   const naLista = (c: robos.ConversaNaTela) => ({
-    id: c.id, empresa: c.empresa, inicial: inicial(c.empresa), foto: c.foto, espera: meEsperam.has(c.id), naoLidas: c.naoLidas, fixada: fixadas.includes(c.id), favorita: favoritas.includes(c.id), silenciada: silenciadas.includes(c.id), arquivada: arquivadas.includes(c.id), marcada: marcadas.includes(c.id), grupo: c.grupo,
+    id: c.id, empresa: c.empresa, inicial: inicial(c.empresa), foto: c.foto, espera: meEsperam.has(c.id), naoLidas: visto(c) ? 0 : c.naoLidas, nova: naoVista(c), fixada: fixadas.includes(c.id), favorita: favoritas.includes(c.id), silenciada: silenciadas.includes(c.id), arquivada: arquivadas.includes(c.id), marcada: marcadas.includes(c.id), grupo: c.grupo,
     /** a última é nossa: os tiques antes do texto */
     nossa: c.ultimaDe !== 'cliente' && !meEsperam.has(c.id), tique: c.mensagens[c.mensagens.length - 1]?.tique || '',
     /** o que a busca da lista olha */
@@ -228,7 +238,7 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     texto: (meEsperam.has(c.id) && ultimaDoCliente(c)?.texto) || c.ultimaTexto, quando: dia(c.ultimaEm) === 'Hoje' ? hora(c.ultimaEm) : dia(c.ultimaEm),
   });
   const noFiltro = (c: robos.ConversaNaTela) => (filtro === 'arquivadas' ? arquivadas.includes(c.id) : (!arquivadas.includes(c.id) || meEsperam.has(c.id))
-    && (filtro === 'todas' || (filtro === 'grupos' ? c.grupo : filtro === 'favoritas' ? favoritas.includes(c.id) : c.naoLidas > 0 || meEsperam.has(c.id) || marcadas.includes(c.id))));
+    && (filtro === 'todas' || (filtro === 'grupos' ? c.grupo : filtro === 'favoritas' ? favoritas.includes(c.id) : naoVista(c))));
   /** o arquivo de antes do Baixar: o robô pede ao celular quando a pessoa clica */
   const antigo = (m: robos.MensagemDaConversa) => {
     const a = robos.arquivoAntigo(m);
@@ -239,16 +249,16 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   const qe = contato?.busca.trim().toLowerCase() || '';
   return {
     disponivel,
-    quantos: disponivel ? esperando.length : 0,
+    quantos: disponivel ? porVer.length : 0,
     carregando: recentes === null && !esperando.length,
-    filtro, setFiltro, quantasNaoLidas: todas.filter(c => c.naoLidas || meEsperam.has(c.id) || marcadas.includes(c.id)).length, quantasArquivadas: todas.filter(c => arquivadas.includes(c.id)).length,
+    filtro, setFiltro, quantasNaoLidas: todas.filter(naoVista).length, quantasArquivadas: todas.filter(c => arquivadas.includes(c.id)).length,
     lista: todas.filter(noFiltro).map(naLista).sort((a, b) => Number(b.fixada) - Number(a.fixada)),
     /** pode haver conversa mais antiga no banco */
     temMais: !!recentes && quantas < 1000 && recentes.length >= (admin ? quantas : 1), verMais: () => setQuantas(q => q + POR_VEZ),
     /** a mensagem nova, no aviso em cima do botão (null = nenhuma, ou já vista) */
     aviso: novo && disponivel && prefs.avisos ? { id: novo.id, chave: marca(novo), empresa: novo.empresa, texto: prefs.previa ? ultimaDoCliente(novo)?.texto || novo.ultimaTexto : 'Mensagem nova' } : null,
     nome, prefs, mudarPrefs: (p: Partial<PrefsDoZap>) => setPrefs(x => ({ ...x, ...p })),
-    fecharAviso: () => ver(esperando),
+    fecharAviso: () => setFechados(v => [...v, ...porVer.map(marca)].slice(-200)),
     abrir: (id: string) => { ver(esperando.filter(c => c.id === id)); if (id !== idAberta) limpar(); setIdAberta(id); if (marcadas.includes(id)) setMarcadas(x => x.filter(y => y !== id)); },
     voltar: () => { if (aberta) ver([aberta]); limpar(); setIdAberta(''); },
     aberta: aberta && {

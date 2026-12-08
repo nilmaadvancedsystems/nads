@@ -67,12 +67,12 @@ export function ListaDeConversas({ vm, busca = '', escolher }: { vm: VmDosClient
       {vm.filtro === 'arquivadas' && <button type="button" className="zap-arquivadas" onClick={() => vm.setFiltro('todas')}><IconeDoZap nome="voltar" /><span>Arquivadas</span></button>}
       {!lista.length && <p className="zap-vazio">{q || vm.filtro !== 'todas' ? 'Nenhuma conversa aqui.' : 'Nenhuma conversa ainda. Quando alguém escrever, ela aparece aqui.'}</p>}
       {lista.map(c => (
-        <button key={c.id} data-conversa={c.id} type="button" aria-current={!escolher && vm.aberta?.id === c.id ? 'true' : undefined} className={'zap-item' + (c.espera || c.naoLidas || c.marcada ? ' nova' : '')} onClick={() => (escolher || vm.abrir)(c.id)} onContextMenu={e => { if (!escolher) { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, id: c.id }); } }}>
+        <button key={c.id} data-conversa={c.id} type="button" aria-current={!escolher && vm.aberta?.id === c.id ? 'true' : undefined} className={'zap-item' + (c.nova ? ' nova' : '')} onClick={() => (escolher || vm.abrir)(c.id)} onContextMenu={e => { if (!escolher) { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, id: c.id }); } }}>
           <FotoDoCliente foto={c.foto} grupo={c.grupo} />
           <span className="zap-item-nome">{c.empresa}</span>
           <span className="zap-item-hora">{c.quando}</span>
           <span className="zap-item-texto">{c.nossa && <Tiques tique={c.tique} />}<span>{c.texto}</span></span>
-          <span className="zap-item-sinais">{c.silenciada && <IconeDoZap nome="mudo" />}{c.fixada && <IconeDoZap nome="fixar" />}{(c.espera || c.naoLidas > 0 || c.marcada) && <b key={c.naoLidas} title={c.espera ? 'Esperando resposta' : 'Não lidas'}>{c.naoLidas || ''}</b>}</span>
+          <span className="zap-item-sinais">{c.silenciada && <IconeDoZap nome="mudo" />}{c.fixada && <IconeDoZap nome="fixar" />}{c.nova && <b key={c.naoLidas} title={c.espera ? 'Esperando resposta' : 'Não lidas'}>{c.naoLidas || ''}</b>}</span>
         </button>
       ))}
       {menu && doMenu && (
@@ -80,7 +80,7 @@ export function ListaDeConversas({ vm, busca = '', escolher }: { vm: VmDosClient
           <ItemDoMenu icone="arquivar" onClick={fazer(() => vm.arquivar(menu.id))}>{doMenu.arquivada ? 'Desarquivar conversa' : 'Arquivar conversa'}</ItemDoMenu>
           <ItemDoMenu icone={doMenu.silenciada ? 'sino' : 'mudo'} onClick={fazer(() => vm.silenciar(menu.id))}>{doMenu.silenciada ? 'Ativar notificações' : 'Silenciar notificações'}</ItemDoMenu>
           <ItemDoMenu icone="fixar" onClick={fazer(() => vm.fixar(menu.id))}>{doMenu.fixada ? 'Desafixar conversa' : 'Fixar conversa'}</ItemDoMenu>
-          {doMenu.naoLidas || doMenu.espera || doMenu.marcada ? <ItemDoMenu icone="tique" onClick={fazer(() => vm.abrir(menu.id))}>Abrir e marcar como lida</ItemDoMenu> : <ItemDoMenu icone="naoLida" onClick={fazer(() => vm.marcarNaoLida(menu.id))}>Marcar como não lida</ItemDoMenu>}
+          {doMenu.nova ? <ItemDoMenu icone="tique" onClick={fazer(() => vm.abrir(menu.id))}>Abrir e marcar como lida</ItemDoMenu> : <ItemDoMenu icone="naoLida" onClick={fazer(() => vm.marcarNaoLida(menu.id))}>Marcar como não lida</ItemDoMenu>}
           <ItemDoMenu icone="coracao" onClick={fazer(() => vm.favoritar(menu.id))}>{doMenu.favorita ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}</ItemDoMenu>
           {vm.podeExcluir && <><hr /><ItemDoMenu icone="lixeira" onClick={fazer(() => vm.excluir(menu.id))}>Apagar conversa</ItemDoMenu></>}
         </>)}</MenuNoPonteiro>
