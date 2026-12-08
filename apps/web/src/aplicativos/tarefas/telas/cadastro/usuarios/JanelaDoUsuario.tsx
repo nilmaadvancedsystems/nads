@@ -14,11 +14,17 @@ import { EmpresasDaPessoa } from '../responsaveis/EmpresasDaPessoa';
 import type { VmUsuarios } from './useUsuariosDoNads';
 
 /** O link do convite (cadastro ou nova senha), para copiar e mandar à pessoa (15/10/2026). */
-function LinkDoConvite({ link, copiar }: { link: string; copiar: () => void }) {
+function LinkDoConvite({ link, copiar, novo }: { link: string; copiar: () => void; novo?: { gerar: () => void; gerando: boolean } }) {
   return (
-    <span className="convite-link">
+    <span className={'convite-link' + (novo ? ' com-novo' : '')}>
       <input className="usuario-campo" type="text" readOnly value={link} aria-label="Link" onFocus={ev => ev.currentTarget.select()} />
       <button type="button" className="btn btn-outline" onClick={copiar}><Icone nome="copiar" />Copiar</button>
+      {/* 08/12/2026: "Coloca pra eu gerar um novo link": o link usado uma vez não serve mais */}
+      {novo && (
+        <button type="button" className="btn btn-outline" disabled={novo.gerando} onClick={novo.gerar}>
+          {novo.gerando ? <span className="btn-spinner" aria-hidden="true" /> : <Icone nome="link" />}Gerar novo
+        </button>
+      )}
     </span>
   );
 }
@@ -168,7 +174,7 @@ export function JanelaDoUsuario({ vm }: { vm: VmUsuarios }) {
             <Cartao titulo="Senha">
               <Linha rotulo="Nova senha" dica="Vale 24 horas e uma vez só.">
                 {vm.linkDeSenha(p.uid)
-                  ? <LinkDoConvite link={vm.linkDeSenha(p.uid)} copiar={() => vm.copiar(vm.linkDeSenha(p.uid))} />
+                  ? <LinkDoConvite link={vm.linkDeSenha(p.uid)} copiar={() => vm.copiar(vm.linkDeSenha(p.uid))} novo={{ gerar: () => void vm.gerarLinkDeSenha(p), gerando: vm.gerandoSenha }} />
                   : <button type="button" className="btn btn-outline" disabled={vm.gerandoSenha} onClick={() => void vm.gerarLinkDeSenha(p)}>
                     {vm.gerandoSenha ? <span className="btn-spinner" aria-hidden="true" /> : <Icone nome="link" />}Gerar link de nova senha
                   </button>}

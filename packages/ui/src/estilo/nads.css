@@ -4774,6 +4774,8 @@ html[data-animacoes=nenhuma] .toggle-knob,html[data-animacoes=nenhuma] .toggle-t
 @media (max-width:640px){.nf-corta{max-width:160px;}.nf-dado{flex-direction:column;gap:2px;}.nf-entrada,.nf-entrada.largo{width:100%;}}
 /* o link do convite (cadastro ou nova senha) na janela do usuário (15/10/2026) */
 .convite-link{display:flex;align-items:center;gap:8px;min-width:0;width:min(440px,100%);}
+.convite-link.com-novo{flex-wrap:wrap;justify-content:flex-end;}
+.convite-link.com-novo input{flex:1 1 190px;}
 .convite-link input{flex:1;min-width:0;font-family:var(--font-num);font-size:var(--fs-12);}
 .convite-link svg{width:14px;height:14px;}
 /* O "Não tem motivo pra usar tanta animação" (Vitor, 15/10/2026: "anime tudo do app [...] o mais bonito e fluido

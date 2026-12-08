@@ -5,7 +5,8 @@
 import { usuarios } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
-import { BASE, temNivelDiretor } from '../../../casca/navegacao';
+import { temNivelDiretor } from '../../../casca/navegacao';
+import { linkDoConvite } from './linkDoConvite';
 import { useOperador } from '../../../casca/operador';
 import { useAcesso } from '../../../dados/repo';
 
@@ -181,7 +182,7 @@ export function useUsuariosDoNads() {
       setGerandoSenha(true);
       try {
         const codigo = await repo.criarConviteDeSenha(p.uid);
-        setLinkDeSenha({ uid: p.uid, link: location.origin + BASE + '/convite/' + codigo });
+        setLinkDeSenha({ uid: p.uid, link: linkDoConvite(codigo) });
         toast('Link de nova senha de ' + p.nome + ' criado: vale 24 horas.');
       } catch (err) { toast('Não consegui gerar o link: ' + (err as Error).message); } finally { setGerandoSenha(false); }
     },

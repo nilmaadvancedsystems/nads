@@ -3,7 +3,7 @@
 import { usuarios } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useState } from 'react';
-import { BASE } from '../../../casca/navegacao';
+import { linkDoConvite } from './linkDoConvite';
 import { useOperador } from '../../../casca/operador';
 import { useAcesso } from '../../../dados/repo';
 
@@ -56,7 +56,7 @@ export function useNovoUsuario(aoCriar: () => void = () => {}) {
       setGerandoLink(true);
       try {
         const codigo = await repo.criarConviteDeCadastro({ departamento, nivel, extras });
-        setLink(location.origin + BASE + '/convite/' + codigo);
+        setLink(linkDoConvite(codigo));
         toast('Link de cadastro criado: vale 24 horas e uma vez só.');
       } catch (err) { toast('Não consegui gerar o link: ' + (err as Error).message); } finally { setGerandoLink(false); }
     },
