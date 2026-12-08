@@ -122,7 +122,7 @@ export function criarRepoExtratorFirestore(lista: readonly empresas.EmpresaDoEsc
     salvar(e) {
       const c = carregar(e.nome);
       if (!carregada(c)) return; // antes de a empresa chegar do banco, nunca grava
-      const g = x.gravacao(c.empresa, e);
+      const g = x.gravacao(c.empresa, e, c.arquivos);
       if (x.semMudanca(g)) return;
       c.empresa = e; // a tela já vê a mudança; o banco confirma pelo onSnapshot
       avisarTodos();

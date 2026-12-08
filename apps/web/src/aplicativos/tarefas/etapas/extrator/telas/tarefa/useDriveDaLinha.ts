@@ -463,6 +463,10 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
   // uma vez, por até 15 minutos)
   const conferindo = useRef(false);
   const releuOMapaEm = useRef(0);
+  // os bancos de agora (08/12/2026, na 49: a página recarregou no meio do envio, a conferência começou antes de os bancos
+  // chegarem e ficou com a lista vazia: o arquivo já no Drive e o ícone girando 15 minutos)
+  const bancosDeAgora = useRef(vm.bancos);
+  useEffect(() => { bancosDeAgora.current = vm.bancos; }, [vm.bancos]);
   useEffect(() => {
     if (!chavesSubindo || !drive.situacaoDosEnvios || !acesso.entrou) return;
     let vivo = true;
@@ -477,8 +481,9 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
       const prontos = lista.filter(([, v]) => sit[v.envio]?.status === 'pronto');
       const sair: string[] = lista.filter(([, v]) => sit[v.envio]?.status === 'erro' || Date.now() - v.em > 15 * 60e3).map(([k]) => k);
       // o fim de cada envio vira aviso (Vitor, 19/10/2026: "bota algo pra eu saber se está arquivado no Drive")
-      const rotuloDe = (k: string) => { const [banco, mes] = k.split('|'); return (vm.bancos.find(b => b.id === banco)?.nome || banco) + ' ' + mes.slice(5) + '/' + mes.slice(0, 4); };
-      const falharam = [...sair];
+      const rotuloDe = (k: string) => { const [banco, mes] = k.split('|'); return (bancosDeAgora.current.find(b => b.id === banco)?.nome || banco) + ' ' + mes.slice(5) + '/' + mes.slice(0, 4); };
+      // (o que o robô já gravou e só não apareceu no mapa está no Drive: sai calado)
+      const falharam = sair.filter(k => sit[subindo[k].envio]?.status !== 'pronto');
       const arquivados: string[] = [];
       if (prontos.length) {
         const antes = await drive.pastaDoCliente(codigo);
@@ -489,7 +494,7 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
         const pasta = await drive.pastaDoCliente(codigo);
         for (const [k] of prontos) {
           const [banco, mes] = k.split('|');
-          const linha = vm.bancos.find(b => b.id === banco);
+          const linha = bancosDeAgora.current.find(b => b.id === banco);
           const conta = { nome: linha?.nome || banco, marca: linha?.marca, conta: linha?.numeroConta };
           const r = x.acharExtratoNoDrive(pasta?.itens || [], pasta?.raiz || null, mes, conta);
           // (com mais de um no mês, ou o do nome sendo de outro mês, liga no que tem o mês dentro)
