@@ -506,7 +506,32 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await new Promise(ok => setTimeout(ok, 20));
     const depois = db._docs.get('solicitacoesEmail/' + id);
     igual('a resposta da equipe sai pelo chip, com o nome NADS', [sock.mandadas[sock.mandadas.length - 1].text, sock.mandadas[sock.mandadas.length - 1].comNome], ['Bom dia! Já vou verificar.', true]);
+    // quem responde (08/12/2026): o 4 marcou o responsável do Contábil, e a resposta da equipe tirou a espera
+    igual('o pedido espera o responsável da empresa; respondido, não espera mais', [c.esperaDe, depois.esperaDe], [['u1'], []]);
+    const antes = sock.mandadas.length;
+    await Z.receber(texto(CELULAR_DO_TESTE, 'pode ser amanhã cedo'));
+    await new Promise(ok => setTimeout(ok, 20));
+    igual('com a pessoa na conversa, o robô não responde e a mensagem espera por ela', [sock.mandadas.length - antes, db._docs.get('solicitacoesEmail/' + id).esperaDe], [0, ['u1']]);
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    verdade('o "menu" devolve a conversa ao robô', sock.mandadas.length > antes);
     igual('e fica na conversa como da equipe, com quem respondeu', depois && depois.mensagens.slice(-1)[0], { de: 'equipe', texto: 'Bom dia! Já vou verificar.', em: depois.mensagens.slice(-1)[0].em, por: 'Vitor' });
+  }
+
+  // ---------- 6j2. o cliente responde ao documento do DP: quem recebe é o DP (08/12/2026) ----------
+  for (const autoatendimento of [true, false]) {
+    const { db, sock } = cenario({ autoatendimento, conversas: true, documentosDp: true, empresaDeTeste: '123' });
+    db._docs.set('usuarios/u9', { nome: 'Beto', departamento: 'dp', roles: ['dp'] });
+    const p = { tipo: 'whatsapp', origem: 'lote-dp', para: CELULAR_DO_TESTE, texto: 'Os documentos do DP de outubro.' };
+    const ref = await db.collection('solicitacoesEmail').add(p);
+    await Z.atenderPedido(p, ref, null);
+    const antes = sock.mandadas.length;
+    const espera = () => (db._docs.get('solicitacoesEmail/' + W.idDaConversa(CELULAR_DO_TESTE)) || {}).esperaDe;
+    await Z.receber(texto(CELULAR_DO_TESTE, 'obrigado'));
+    await new Promise(ok => setTimeout(ok, 20));
+    igual('o obrigado não espera ninguém (autoatendimento ' + autoatendimento + ')', espera(), []);
+    await Z.receber(texto(CELULAR_DO_TESTE, 'faltou o holerite do João'));
+    await new Promise(ok => setTimeout(ok, 20));
+    igual('a resposta ao documento do DP espera o DP, e o robô fica quieto (autoatendimento ' + autoatendimento + ')', [espera(), sock.mandadas.length - antes], [['u9'], 0]);
   }
 
   // ---------- 6k. o chamado na Área do Cliente (chave chamados, 28/11/2026) ----------

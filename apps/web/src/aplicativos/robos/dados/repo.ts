@@ -60,6 +60,9 @@ export function useRegistrosDoRobo(robo: string, ligado: boolean): robos.Registr
   return repo.registros(robo);
 }
 
+/** O WhatsApp do robô sem acompanhar o chip (o balão do canto do nads: as conversas e a resposta). */
+export const conversasDoWhatsapp = repoDoWhatsapp;
+
 /** O WhatsApp do robô (ver dados/whatsapp.ts), ao vivo enquanto a aba WhatsApp está aberta. */
 export function useWhatsappDoRobo(): { situacao: robos.WhatsappDoRobo; repo: RepoWhatsapp } {
   const repo = repoDoWhatsapp();

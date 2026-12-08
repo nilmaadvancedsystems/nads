@@ -12,6 +12,30 @@ function mesmoNumero(a, b) {
 }
 
 //#endregion
+//#region packages/core/src/robos/whatsappParaAPessoa.ts
+function setorQueResponde(origem) {
+	if (origem === "envio-dp" || origem === "lote-dp") return "dp";
+	return origem === "lote-fiscal" || origem === "avisoGuias" ? "fiscal" : "contabil";
+}
+const chave = (v) => String(v ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
+const doSetor = (p, s) => p.departamento === s || Array.isArray(p.roles) && p.roles.includes(s);
+function quemResponde(equipe, setor, responsavel) {
+	const ativos = equipe.filter((p) => p.ativo !== false && p.nome);
+	const r = chave(responsavel) ? ativos.find((p) => chave(p.nome) === chave(responsavel) && doSetor(p, setor)) : void 0;
+	if (r) return [r.uid];
+	const dp = setor === "dp" ? ativos.filter((p) => p.departamento === "dp") : [];
+	if (dp.length) return dp.map((p) => p.uid);
+	const diretor = ativos.find((p) => p.nivel === "diretor" || p.nivel === "dono");
+	return diretor ? [diretor.uid] : [];
+}
+const FICA_COM_A_PESSOA_MS = 144e5;
+function falandoComAPessoa(guardada, recebido, agora) {
+	const p = guardada?.pessoa;
+	return p && p.uid && agora - p.em < 144e5 && chave(recebido) !== "menu" ? p.uid : "";
+}
+const esperaDepoisDe = (de, atual) => de === "equipe" || !Array.isArray(atual) ? [] : atual.map(String);
+
+//#endregion
 //#region packages/core/src/robos/whatsappVariar.ts
 function escolhaPor(semente, n) {
 	if (n <= 1) return 0;
@@ -400,7 +424,7 @@ const CHAVES_DO_WHATSAPP = [
 	{
 		chave: "conversas",
 		rotulo: "Guardar as conversas",
-		explica: "O que o cliente escreve e o que o robô responde fica guardado por número; a equipe lê e responde em Central dos robôs › Conversas, e a resposta sai pelo chip."
+		explica: "O que o cliente escreve e o que o robô responde fica guardado por número; a equipe lê e responde em Central dos robôs › Conversas, e a resposta sai pelo chip. O cliente que espera uma pessoa aparece no balão do canto do nads, para o responsável responder."
 	},
 	{
 		chave: "chamados",
@@ -1787,7 +1811,8 @@ function conversaComMensagem(atual, numero, m, empresa) {
 		ultimaEm: m.em,
 		ultimaDe: m.de,
 		ultimaTexto: nova.texto.slice(0, 200),
-		mensagens
+		mensagens,
+		esperaDe: esperaDepoisDe(m.de, a.esperaDe)
 	};
 }
 function lerConversa(id, bruto) {
@@ -7035,6 +7060,7 @@ exports.DIAS_DAS_CONVERSAS = DIAS_DAS_CONVERSAS;
 exports.DIAS_DAS_RESPOSTAS = DIAS_DAS_RESPOSTAS;
 exports.ESPERA_DO_CLAUDE_MS = ESPERA_DO_CLAUDE_MS;
 exports.ESPERA_NO_FREIO_MS = ESPERA_NO_FREIO_MS;
+exports.FICA_COM_A_PESSOA_MS = FICA_COM_A_PESSOA_MS;
 exports.GRUPOS_DAS_CHAVES = GRUPOS_DAS_CHAVES;
 exports.HORARIO_DA_EQUIPE = HORARIO_DA_EQUIPE;
 exports.HORA_DOS_AVISOS = HORA_DOS_AVISOS;
@@ -7121,7 +7147,9 @@ exports.envioDoArquivoRecebido = envioDoArquivoRecebido;
 exports.envioMaisRecente = envioMaisRecente;
 exports.escolhaPor = escolhaPor;
 exports.especieDaGuia = especieDaGuia;
+exports.esperaDepoisDe = esperaDepoisDe;
 exports.esperaParaResponder = esperaParaResponder;
+exports.falandoComAPessoa = falandoComAPessoa;
 exports.historicoCom = historicoCom;
 exports.idDaConversa = idDaConversa;
 exports.idDaTarefaDoWhatsapp = idDaTarefaDoWhatsapp;
@@ -7170,6 +7198,7 @@ exports.perguntaAoClaude = perguntaAoClaude;
 exports.perguntaDaAvaliacao = perguntaDaAvaliacao;
 exports.pessoasDaTarefa = pessoasDaTarefa;
 exports.quandoAEquipeVolta = quandoAEquipeVolta;
+exports.quemResponde = quemResponde;
 exports.registrosDaPasta = registrosDaPasta;
 exports.respostaAoClienteDaTarefa = respostaAoClienteDaTarefa;
 exports.respostaDoEscritor = respostaDoEscritor;
@@ -7180,6 +7209,7 @@ exports.saidaDoConteudo = saidaDoConteudo;
 exports.saudacaoDoAtendimento = saudacaoDoAtendimento;
 exports.semEquipeAoCliente = semEquipeAoCliente;
 exports.semFalarDaEquipe = semFalarDaEquipe;
+exports.setorQueResponde = setorQueResponde;
 exports.talvezEmoji = talvezEmoji;
 exports.tarefaDoWhatsapp = tarefaDoWhatsapp;
 exports.tempoDigitando = tempoDigitando;

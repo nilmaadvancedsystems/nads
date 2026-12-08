@@ -97,6 +97,19 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
       return onSnapshot(q, snap => aoMudar(snap.docs.filter(d => d.get('tipo') === 'whatsapp-conversa').map(d => r.lerConversa(d.id, d.data()))),
         e => aoErrar(/permission|insufficient/i.test(e.message) ? 'Sem acesso às conversas.' : e.message));
     },
+    ouvirMinhas(aoMudar) {
+      const conta = contaDoEntregas();
+      if (!conta) return () => {};
+      // só as que esperam esta pessoa: quase sempre nenhuma (uma leitura ao abrir o nads)
+      return onSnapshot(query(collection(db, 'solicitacoesEmail'), where('esperaDe', 'array-contains', conta.uid), limit(MAX_CONVERSAS)),
+        snap => aoMudar(snap.docs.map(d => r.lerConversa(d.id, d.data())).sort((a, b) => b.ultimaEm.localeCompare(a.ultimaEm))), () => aoMudar([]));
+    },
+    ouvirConversa(id, aoMudar, aoErrar) {
+      return onSnapshot(doc(db, 'solicitacoesEmail', id), d => aoMudar(d.exists() ? r.lerConversa(d.id, d.data()) : null), e => aoErrar(e.message));
+    },
+    async dispensar(id) {
+      await updateDoc(doc(db, 'solicitacoesEmail', id), { esperaDe: [] });
+    },
     async responder(c, texto, por) {
       const conta = contaDoEntregas();
       if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');

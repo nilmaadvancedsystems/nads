@@ -9,6 +9,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { suporte } from '@nads/core';
 import { useBalaoDoSuporte } from './useBalaoDoSuporte';
 import { JanelaDaConversa } from './JanelaDaConversa';
+import { AvisoDoCliente, JanelaDoCliente, ListaDeClientes } from './ClientesNoWhatsapp';
+import { useClientesNoWhatsapp } from './useClientesNoWhatsapp';
 
 /** O tempo do "digitando" antes de cada fala do suporte. */
 const DIGITANDO_MS = 650;
@@ -71,6 +73,9 @@ function Digitando() {
 
 export function BalaoDoSuporte() {
   const vm = useBalaoDoSuporte();
+  // os clientes do WhatsApp que esperam esta pessoa (08/12/2026)
+  const zap = useClientesNoWhatsapp();
+  const noBotao = vm.emAberto + zap.itens.length;
   const idArquivo = useId();
   const corpo = useRef<HTMLDivElement>(null);
   // a cada resposta (e ao abrir), o suporte "digita" um instante antes de falar
@@ -104,22 +109,24 @@ export function BalaoDoSuporte() {
   // acima dele. Com ticket em aberto ele só oculta, com a setinha (09/11/2026: "até o feedback for resolvido")
   const fecha = vm.emAberto > 0 ? 'Ocultar o suporte' : 'Fechar o suporte';
   // a janela grande da conversa, por cima de tudo, com o balão aberto ou fechado
-  const janelaDaConversa = vm.conversaAberta && <JanelaDaConversa key={vm.conversaAberta.id} c={vm.conversaAberta} fechar={vm.fecharConversa} />;
+  const janelaDaConversa = vm.conversaAberta ? <JanelaDaConversa key={vm.conversaAberta.id} c={vm.conversaAberta} fechar={vm.fecharConversa} />
+    : zap.aberta && <JanelaDoCliente key={zap.aberta} id={zap.aberta} fechar={zap.fechar} />;
   const botao = (
     <button type="button" className="btn btn-primary suporte-botao" aria-expanded={vm.aberto}
-      title={vm.aberto ? fecha : vm.paraResponder ? 'Suporte: tem pergunta para você responder' : vm.paraTestar ? 'Suporte: tem pedido para você testar' : 'Suporte: arquivo lido errado ou que travou'} aria-label={vm.aberto ? fecha : 'Abrir o suporte'}
+      title={vm.aberto ? fecha : zap.itens.length ? 'Tem cliente esperando resposta no WhatsApp' : vm.paraResponder ? 'Suporte: tem pergunta para você responder' : vm.paraTestar ? 'Suporte: tem pedido para você testar' : 'Suporte: arquivo lido errado ou que travou'} aria-label={vm.aberto ? fecha : 'Abrir o suporte'}
       onClick={vm.aberto ? vm.fechar : vm.abrir}>
       <Icone nome={vm.aberto ? (vm.emAberto > 0 ? 'chevronDown' : 'x') : 'mensagem'} />
-      {!vm.aberto && vm.emAberto > 0 && <span className={'suporte-botao-qtd' + (vm.paraResponder ? ' responder' : vm.paraTestar ? ' testar' : '')} aria-hidden="true">{vm.emAberto}</span>}
+      {!vm.aberto && noBotao > 0 && <span className={'suporte-botao-qtd' + (vm.paraResponder || zap.itens.length ? ' responder' : vm.paraTestar ? ' testar' : '')} aria-hidden="true">{noBotao}</span>}
     </button>
   );
-  if (!vm.aberto) return <>{botao}{janelaDaConversa}</>;
+  if (!vm.aberto) return <>{botao}<AvisoDoCliente vm={zap} />{janelaDaConversa}</>;
   const p = vm.passo;
   return (
     <>
       {botao}
       {janelaDaConversa}
       <section className="card suporte-balao" role="dialog" aria-label="Suporte">
+        <ListaDeClientes vm={zap} />
         {/* sem o "Suporte / digitando…" (Vitor, 09/11/2026): a barra de cima só existe na conversa, com as ações dela */}
         {vm.conversando && (
           <div className="suporte-topo">

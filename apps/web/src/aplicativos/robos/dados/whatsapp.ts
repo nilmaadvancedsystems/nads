@@ -23,6 +23,12 @@ export interface RepoWhatsapp {
   respostas(): Promise<r.RespostaRecebida[]>;
   /** as conversas dos últimos 30 dias, ao vivo enquanto a aba está aberta (28/11/2026); devolve o parar */
   ouvirConversas(aoMudar: (lista: r.ConversaNaTela[]) => void, aoErrar: (mensagem: string) => void): () => void;
+  /** as conversas que esperam a resposta de quem está no nads (08/12/2026, o balão do canto), ao vivo; devolve o parar */
+  ouvirMinhas(aoMudar: (lista: r.ConversaNaTela[]) => void): () => void;
+  /** uma conversa, ao vivo enquanto a janela dela está aberta; devolve o parar */
+  ouvirConversa(id: string, aoMudar: (c: r.ConversaNaTela | null) => void, aoErrar: (mensagem: string) => void): () => void;
+  /** tira a espera sem responder (a próxima mensagem do cliente traz de volta) */
+  dispensar(id: string): Promise<void>;
   /** a resposta da equipe: vai pela fila do robô (sai pelo chip); espera o robô mandar */
   responder(c: r.ConversaNaTela, texto: string, por: string): Promise<'feito' | 'na-fila'>;
   /**
@@ -66,6 +72,9 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       { de: 'cliente' as const, texto: 'O valor está alto, pode verificar?' }, { de: 'robo' as const, texto: 'Avisamos a equipe do escritório, que vai te responder.' },
     ].reduce<Record<string, unknown> | null>((c, m, i) => r.conversaComMensagem(c, '5538999990000', { ...m, em: new Date(agora - (4 - i) * 60000).toISOString() }, PADARIA), null)),
   ];
+  let esperando = conversas.map(c => c.id);
+  const ouvir = (f: () => void) => { f(); ouvintesDasConversas.add(f); return () => { ouvintesDasConversas.delete(f); }; };
+  const tirarEspera = (id: string) => { esperando = esperando.filter(x => x !== id); };
   return {
     exemplos: true,
     situacao: () => w,
@@ -95,10 +104,14 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       ouvintesDasConversas.add(f);
       return () => { ouvintesDasConversas.delete(f); };
     },
+    ouvirMinhas: aoMudar => ouvir(() => aoMudar(conversas.filter(c => esperando.includes(c.id)))),
+    ouvirConversa: (id, aoMudar) => ouvir(() => aoMudar(conversas.find(c => c.id === id) || null)),
+    async dispensar(id) { tirarEspera(id); for (const g of ouvintesDasConversas) g(); },
     async responder(c, texto, por) {
       r.pedidoDaEquipe(c, texto, { nome: por, email: '', uid: 'exemplo' });
       await esperar(700);
       conversas = conversas.map(x => (x.id === c.id ? r.lerConversa(x.id, r.conversaComMensagem({ ...x }, x.numero, { de: 'equipe', texto: texto.trim(), em: new Date().toISOString(), por }, null)) : x));
+      tirarEspera(c.id);
       for (const g of ouvintesDasConversas) g();
       return 'feito';
     },

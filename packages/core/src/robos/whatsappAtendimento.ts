@@ -9,6 +9,7 @@
 //   - o AUTOATENDIMENTO: um menu simples, sem IA ("1 – Guias do mês, 2 – Boleto..."), que reconhece a empresa pelo número
 //     do cadastro e só manda o que o escritório já enviou (as guias do Fiscal, o boleto e os documentos do DP).
 import { mesmoNumero } from './whatsapp';
+import { esperaDepoisDe } from './whatsappParaAPessoa';
 import { aberturaCom, talvezEmoji, umaDas } from './whatsappVariar';
 import { nova, type Pessoa, type TarefaDelegada } from '../tarefas/regras/delegadas';
 
@@ -120,7 +121,7 @@ export const CHAVES_DO_WHATSAPP: { chave: ChaveDoWhatsapp; rotulo: string; expli
   { chave: 'avisoCertificado', rotulo: 'Aviso de certificado digital', explica: 'A 15, 5 e 1 dia do vencimento do certificado do Cofre, o robô avisa a empresa (só a quem já conversou com ele).' },
   { chave: 'avisoBoleto', rotulo: 'Aviso de boleto vencido', explica: 'No dia seguinte ao vencimento do boleto de honorários do Efí ainda em aberto, o robô manda a 2ª via (só a quem já conversou com ele).' },
   { chave: 'audio', rotulo: 'Entender áudio', explica: 'O áudio que o cliente manda é transcrito pelo Gemini (o áudio passa pelo Google) e tratado como se ele tivesse escrito: o menu ou o Claude respondem.' },
-  { chave: 'conversas', rotulo: 'Guardar as conversas', explica: 'O que o cliente escreve e o que o robô responde fica guardado por número; a equipe lê e responde em Central dos robôs › Conversas, e a resposta sai pelo chip.' },
+  { chave: 'conversas', rotulo: 'Guardar as conversas', explica: 'O que o cliente escreve e o que o robô responde fica guardado por número; a equipe lê e responde em Central dos robôs › Conversas, e a resposta sai pelo chip. O cliente que espera uma pessoa aparece no balão do canto do nads, para o responsável responder.' },
   { chave: 'chamados', rotulo: 'Abrir chamados na Área do Cliente', explica: 'O que a equipe precisa fazer (férias, contratar, demitir, uma dúvida, um documento que não está na lista) vira chamado na Área do Cliente da empresa, com o que o cliente escreveu; sem Área do Cliente, vira tarefa.' },
   { chave: 'equipe', rotulo: 'Passar para a equipe', explica: 'Quando o cliente pede ajuda (o 4 do menu, o "não entendi" duas vezes ou o Claude chamando), vira registro em Respostas e tarefa no Início do responsável, com o aviso no celular; o cliente recebe a lista do que foi passado. Desligada, ninguém é avisado e o robô manda o cliente chamar no WhatsApp do escritório.' },
   { chave: 'documentosDp', rotulo: 'Documentos do DP', explica: 'Os clientes com Entrega = WhatsApp nas Configurações do DP recebem os PDFs do DP (Envios e o Lote) pelo WhatsApp do cadastro, no lugar do e-mail. Cada arquivo conta no limite do chip (30 por hora, 150 por dia): passou, o envio espera na fila e sai depois. Os outros clientes seguem por e-mail.' },
@@ -456,6 +457,8 @@ export interface ConversaDoAtendimento {
   invalidas?: number;
   /** as últimas falas (para o Claude que escreve; fica só no disco do robô) */
   historico?: { de: 'cliente' | 'robo'; texto: string }[];
+  /** quem da equipe respondeu pelo nads por último, e quando (08/12/2026, whatsappParaAPessoa.ts) */
+  pessoa?: { uid: string; em: number };
 }
 
 export const CONVERSA_NOVA: ConversaDoAtendimento = { etapa: '', empresas: [], empresa: null, menuEm: 0, avisoEm: 0, aguardando: false, invalidas: 0 };
@@ -1489,7 +1492,7 @@ export function conversaComMensagem(
   return {
     tipo: 'whatsapp-conversa', status: 'conversa', numero: texto(a.numero) || numero,
     empresa: empresa ? empresa.nome : texto(a.empresa), codigo: empresa ? empresa.codigo : texto(a.codigo), clienteId: empresa ? empresa.clienteId : texto(a.clienteId),
-    ultimaEm: m.em, ultimaDe: m.de, ultimaTexto: nova.texto.slice(0, 200), mensagens,
+    ultimaEm: m.em, ultimaDe: m.de, ultimaTexto: nova.texto.slice(0, 200), mensagens, esperaDe: esperaDepoisDe(m.de, a.esperaDe),
   };
 }
 

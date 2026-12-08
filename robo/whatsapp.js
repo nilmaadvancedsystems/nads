@@ -498,6 +498,8 @@ async function atenderPedido(p, ref, anexo) {
   }
   if (idDaMensagem && ref && ref.path) { rastreio[idDaMensagem] = { caminho: ref.path, em: Date.now() }; guardarRastreio(); }
   if (ref && ref.path) registrarConversa(numero, ref.path);
+  // respondido pelo nads: a conversa fica com esta pessoa (o robô não se mete)
+  if (p.origem === 'conversa' && p.criadoPorUid) gravarAtendimento(numero, Object.assign({}, W.CONVERSA_NOVA, atendimentos[numero] || {}, { pessoa: { uid: String(p.criadoPorUid), em: Date.now() } }));
   if (arquivo && anexo && !p.boleto) await anexo.apagar().catch(() => {});
   st.log('whatsapp: mandou para', p.clienteNome || R.numeroFormatado(numero));
   return { status: 'enviado', enviadoEm: agoraIso(), whatsappId: idDaMensagem, de: estado.numero, ...(arquivo ? { anexoEnviado: arquivo.nome } : {}) };
@@ -561,9 +563,14 @@ async function receber(m) {
   if (chaves.respostas) await guardarResposta(r, agora);
   // a nota da pesquisa de satisfação (28/11/2026): o número sozinho, logo depois da pergunta, é a nota (não a opção do menu)
   if (chaves.avaliacao && r.tipo === 'texto' && await emOrdem(() => receberANota(r, agora))) return;
-  if (chaves.audio && chaves.autoatendimento && r.tipo === 'audio') await emOrdem(() => atenderAudio(m, r, agora));
+  // a conversa que está com uma pessoa da equipe (08/12/2026): o robô não responde, e ela vê a mensagem no balão do nads
+  const pessoa = chaves.conversas ? W.falandoComAPessoa(atendimentos[r.numero], r.texto, agora) : '';
+  const semRobo = (r.tipo === 'texto' && !chaves.autoatendimento) || (r.tipo === 'audio' && !(chaves.audio && chaves.autoatendimento))
+    || (W.TIPOS_DE_ARQUIVO_RECEBIDO.includes(r.tipo) && !chaves.arquivos) || r.tipo === 'video';
+  if (pessoa || semRobo) await esperarResposta(r, '', { pessoa });
+  if (chaves.audio && chaves.autoatendimento && r.tipo === 'audio') await emOrdem(() => atenderAudio(m, r, agora, !!pessoa));
   if (chaves.arquivos && W.TIPOS_DE_ARQUIVO_RECEBIDO.includes(r.tipo)) await emOrdem(() => guardarArquivo(m, r, agora));
-  if (chaves.autoatendimento && r.tipo === 'texto') await emOrdem(() => atender(r, agora));
+  if (chaves.autoatendimento && r.tipo === 'texto' && !pessoa) await emOrdem(() => atender(r, agora));
 }
 
 // a conversa de cada número (28/11/2026): uma gravação de cada vez (lê, junta a mensagem e grava)
@@ -575,6 +582,44 @@ function registrarNaConversa(numero, mensagem, empresa) {
     await ref.set(W.conversaComMensagem(atual, numero, mensagem, empresa));
   });
   filaDaConversa = vai.catch(err => { if (st) st.log('whatsapp: não guardei na conversa:', err.message); });
+  return filaDaConversa;
+}
+
+// a equipe (para achar quem responde), guardada 10 min
+let equipeLida = { em: 0, lista: [] };
+async function equipeDoNads() {
+  if (!equipeLida.lista.length || Date.now() - equipeLida.em > 10 * 60000) {
+    equipeLida = { em: Date.now(), lista: (await st.db.collection('usuarios').get()).docs.map(d => Object.assign({}, d.data(), { uid: d.id })) };
+  }
+  return equipeLida.lista;
+}
+
+/**
+ * O cliente espera uma pessoa (08/12/2026, "o responsavel pela empresa vai responder"): marca na conversa quem deve responder
+ * (esperaDe), e ela aparece no balão do nads dessa pessoa. opcoes: pessoa (o uid de quem já está conversando), codigo (a
+ * empresa do pedido) e semAviso (a tarefa já avisa no celular). Só o primeiro pedido avisa; o "ok" e o "obrigado" não contam.
+ */
+function esperarResposta(r, motivo, opcoes = {}) {
+  if (!chaves.conversas || simulacao.getStore() || (r.tipo === 'texto' && !motivo && W.ehOkOuObrigado(r.texto))) return Promise.resolve();
+  const vai = filaDaConversa.then(async () => {
+    const ref = st.db.collection('solicitacoesEmail').doc(W.idDaConversa(r.numero));
+    const c = (await ref.get()).data();
+    if (!c || (Array.isArray(c.esperaDe) && c.esperaDe.length)) return;
+    // a última coisa que foi a este número diz o setor; se foi uma resposta da equipe, continua com quem respondeu
+    const caminho = W.pedidoRespondido(conversas, r.numero, Date.now());
+    const ultimo = caminho ? (await st.db.doc(caminho).get()).data() || {} : {};
+    let uids = [opcoes.pessoa || (ultimo.origem === 'conversa' ? String(ultimo.criadoPorUid || '') : '')].filter(Boolean);
+    if (!uids.length) {
+      const setor = W.setorQueResponde(ultimo.origem);
+      const codigo = Number(opcoes.codigo || c.codigo);
+      const cad = Number.isFinite(codigo) ? (await st.db.collection('cadastro').where('codigo', '==', codigo).limit(1).get()).docs[0] : null;
+      uids = W.quemResponde(await equipeDoNads(), setor, cad ? ((cad.data() || {}).responsaveis || {})[setor] : '');
+    }
+    if (!uids.length) { st.log('whatsapp: ninguém para responder', c.empresa); return; }
+    await ref.update({ esperaDe: uids });
+    if (!opcoes.semAviso) for (const uid of uids) avisarNoCelular(uid, { nome: c.empresa }, { motivo: motivo || c.ultimaTexto || 'mandou mensagem' }, false);
+  });
+  filaDaConversa = vai.catch(err => { if (st) st.log('whatsapp: não marquei quem responde:', err.message); });
   return filaDaConversa;
 }
 
@@ -616,7 +661,7 @@ let transcrever = async (buffer, mime) => {
   }
   throw ultimo || new Error('nenhum modelo de transcrição disponível');
 };
-async function atenderAudio(m, r, agora) {
+async function atenderAudio(m, r, agora, comPessoa) {
   const teste = numerosDeTeste().some(t => W.mesmoNumero(t, r.numero));
   if (!chaves.liberado && !teste) return;
   // só de número de cliente (30/11/2026): o áudio de quem não está no cadastro nem é baixado
@@ -644,7 +689,8 @@ async function atenderAudio(m, r, agora) {
   if (!t) return;
   st.log('whatsapp: áudio de', R.numeroFormatado(r.numero), 'transcrito (' + t.length + ' letras)');
   if (chaves.conversas) registrarNaConversa(r.numero, { de: 'cliente', texto: '(áudio, transcrito) ' + t, em: new Date(agora).toISOString() });
-  await atender(Object.assign({}, r, { tipo: 'texto', texto: t }), agora);
+  // com uma pessoa na conversa, ela lê a transcrição e responde
+  if (!comPessoa) await atender(Object.assign({}, r, { tipo: 'texto', texto: t }), agora);
 }
 
 /** A mídia da mensagem (o PDF, a foto) em bytes, pela Baileys. O teste troca por uma de mentira. */
@@ -765,6 +811,7 @@ async function avisarAEquipe(e, r, oque, itens = []) {
   });
   st.log('whatsapp: ' + e.nome + ' pediu para falar com o escritório');
   contar({ tipo: 'pedido', empresa: e.nome, motivo: String(oque) });
+  await esperarResposta(r, resumo, { codigo: e.codigo, semAviso: !!chaves.tarefaDaEquipe });
   // a tarefa só com a chave (30/11/2026); sem ela, fica o registro em Respostas
   if (chaves.tarefaDaEquipe) await criarTarefaDaEquipe(e, r, oque, itens).catch(err => st.log('whatsapp: não criei a tarefa da equipe de', e.nome, '-', err.message));
 }
@@ -1003,6 +1050,8 @@ async function atender(r, agora) {
   gravarAtendimento(r.numero, Object.assign({}, passo.conversa, { empresas: [], historico: h }));
   if (passo.responder) await enviar(r.numero, { text: passo.responder }, true);
   if (passo.acao) await fazer(passo.acao, r);
+  // o texto solto de quem responde a um envio: o robô fica quieto, e a pessoa responde pelo nads
+  if (!passo.responder && !passo.acao && empresas.length) await esperarResposta(r, '');
 }
 
 let drive = () => require('./drive-indice').getDrive();   // o teste troca por um de mentira
@@ -1258,6 +1307,7 @@ async function atenderComando(p) {
  * temporária e sem a espera entre as mensagens. Nunca chamado pelo vigia.
  */
 function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, log, esperarFalso, claudeFalso, leitorFalso, midiaFalsa, transcreverFalso }) {
+  equipeLida = { em: 0, lista: [] };
   if (midiaFalsa) baixarMidia = midiaFalsa;
   if (transcreverFalso) transcrever = transcreverFalso;
   filaDaConversa = Promise.resolve();

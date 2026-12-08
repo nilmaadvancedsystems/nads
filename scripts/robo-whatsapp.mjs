@@ -18,6 +18,8 @@ const caminho = rel => JSON.stringify(path.join(raiz, rel).split(path.sep).join(
 
 const codigo = [
   'export * from ' + caminho('packages/core/src/robos/whatsappAtendimento.ts') + ';',
+  // quem responde o cliente pelo nads (08/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappParaAPessoa.ts') + ';',
   // as mensagens variadas e as pausas (30/11/2026, o anti-ban)
   'export * from ' + caminho('packages/core/src/robos/whatsappVariar.ts') + ';',
   'export { mesmoNumero } from ' + caminho('packages/core/src/robos/whatsapp.ts') + ';',
