@@ -510,7 +510,8 @@ hr{border:0;border-top:1px solid var(--border);margin:24px 0;}
 /* ---------------------------------- Dialog / Toast ---------------------------------- */
 /* com uma janela aberta, a página de trás não rola nem mostra a barra de rolagem (Vitor, 05/10/2026: "remove esse scroll
    vertical da página") */
-html:has(.modal-overlay){overflow:hidden;}
+/* (a janela que ficou aberta numa aba escondida do nads não conta; 08/12/2026) */
+html:has(.modal-overlay:not([style*="display: none"],[data-aba-escondida] *)){overflow:hidden;}
 .modal-overlay{position:fixed;inset:0;background:var(--fundo-janela);display:flex;align-items:center;justify-content:center;padding:16px;
   z-index:70;-webkit-backdrop-filter:blur(var(--fundo-janela-desfoque));backdrop-filter:blur(var(--fundo-janela-desfoque));}
 .modal{background:var(--surface);border-radius:12px;box-shadow:var(--shadow-lg);max-width:448px;width:100%;padding:0;overflow:hidden;
@@ -10196,3 +10197,20 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 .imp-robo-fiscal > .x-progresso{flex:none;}
 @keyframes xProgresso{to{stroke-dashoffset:-100;}}
 @media (prefers-reduced-motion:reduce){.x-progresso.conectando .feito{animation:none;stroke-dasharray:none;opacity:.5;}}
+
+/* ---------------------------------- as abas do nads (08/12/2026) ----------------------------------
+   as telas abertas pelo menu ☰, no alto do cabeçalho (abasDaCasca.tsx); com uma só, a faixa não aparece */
+.abas-abertas{display:flex;align-items:center;gap:4px;padding:8px 16px 0;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;}
+.abas-abertas::-webkit-scrollbar{display:none;}
+.aba-aberta{display:flex;align-items:center;flex:0 1 auto;min-width:112px;max-width:220px;height:32px;border-radius:var(--canto-controle);color:var(--ink-muted);}
+.aba-aberta:hover{background:var(--hover-bg);}
+.aba-aberta.active{background:var(--btn-bg);color:var(--ink);box-shadow:inset 0 0 0 1px var(--btn-border);}
+.aba-aberta-ir{display:flex;align-items:center;gap:8px;flex:1;min-width:0;height:100%;padding:0 4px 0 10px;border:none;border-radius:inherit;background:none;color:inherit;font-size:var(--fs-12);cursor:pointer;}
+.aba-aberta.active .aba-aberta-ir{font-weight:600;}
+.aba-aberta-ir > span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.aba-aberta-ir > :is(svg,img){width:14px;height:14px;flex:none;object-fit:contain;}
+.aba-aberta-m{flex:none;font-size:15px;line-height:1;}
+.aba-aberta-x{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;margin-right:4px;padding:0;border:none;border-radius:6px;background:none;color:var(--ink-muted);cursor:pointer;}
+.aba-aberta-x:hover{background:var(--hover-bg);color:var(--ink);}
+.aba-aberta-x svg{width:12px;height:12px;}
+@media (max-width:768px){.abas-abertas{padding:8px 12px 0;}.aba-aberta{flex:none;height:36px;}.aba-aberta-x{width:28px;height:28px;}}

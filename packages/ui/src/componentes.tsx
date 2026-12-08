@@ -2,6 +2,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type DragEvent, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { animate, cleanInlineStyles, spring, stagger } from 'animejs';
+import { emAbaEscondida } from './abasDaCasca';
 import { animacoesPedidas, useIndicador, useNumeroAnimado } from './animacao';
 import { Icone, type NomeIcone } from './icones';
 
@@ -14,7 +15,7 @@ export const TEMPO_DO_ALERTA = 3000;
  */
 function faixaDosAlertas(): HTMLElement {
   const profundidade = (el: Element) => { let n = 0; for (let p = el.parentElement; p; p = p.parentElement) n++; return n; };
-  const daCasca = Array.from(document.querySelectorAll<HTMLElement>('.alertas-topo')).filter(el => !el.classList.contains('alertas-soltos'))
+  const daCasca = Array.from(document.querySelectorAll<HTMLElement>('.alertas-topo')).filter(el => !el.classList.contains('alertas-soltos') && !emAbaEscondida(el))
     .sort((a, b) => profundidade(a) - profundidade(b))[0];
   if (daCasca) return daCasca;
   let solta = document.getElementById('alertas-soltos');

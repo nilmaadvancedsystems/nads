@@ -64,3 +64,21 @@ describe('o que este navegador já tinha vai para o banco (a regra nadsGuardado)
     expect(await abrir([])).toEqual([]);
   });
 });
+
+it('o que terminou de entrar com a empresa numa aba escondida do nads vai ao banco na volta a ela (08/12/2026)', async () => {
+  localStorage.clear();
+  const gravadas: string[] = [];
+  ligarGuardadoRemoto({ carregar: async () => [], gravar: (_, e) => { gravadas.push(e.chave); } });
+  const escopo = () => renderHook(() => useEscopoDoGuardado('mel', [7301, 'MEL']));
+  const primeira = escopo();
+  await act(async () => { await Promise.resolve(); });
+  primeira.unmount();
+  const t = renderHook(() => [useGuardado('razao|7301', 0), useGuardado('razao|7302', 0)] as const);
+  act(() => { t.result.current[0][1](1); t.result.current[1][1](1); });
+  expect(gravadas).toEqual([]);
+  const volta = escopo();
+  await act(async () => { await new Promise(ok => setTimeout(ok, 0)); });
+  volta.unmount();
+  expect(gravadas).toEqual(['razao|7301']);
+  ligarGuardadoRemoto(null);
+});

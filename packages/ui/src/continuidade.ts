@@ -3,6 +3,8 @@
 // do mesmo endereço) guarda os campos que estão na tela — texto, número, data, seleção, caixinhas — e a rolagem, no
 // sessionStorage da aba, pelo endereço dela. Ao voltar (o mesmo endereço), põe tudo de volta assim que os campos aparecem
 // (o React recebe como se a pessoa tivesse digitado). Senha e arquivo não são guardados.
+import { emAbaEscondida } from './abasDaCasca';
+
 const FLAG = 'nads-atualizando';
 const PREFIXO = 'nads-campos:';
 type Campo = { k: string; v: string | boolean };
@@ -27,7 +29,7 @@ function chaveDe(el: Element): string {
   return partes.join('>');
 }
 
-const camposDaTela = () => Array.from(document.querySelectorAll('input, textarea, select')).filter(el => !ignorar(el)) as (HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement)[];
+const camposDaTela = () => Array.from(document.querySelectorAll('input, textarea, select')).filter(el => !ignorar(el) && !emAbaEscondida(el)) as (HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement)[];
 const chaveDaPagina = () => PREFIXO + location.pathname + location.search;
 
 function fotografar() {
