@@ -73,7 +73,7 @@ export type Porte = 'MEI' | 'ME' | 'EPP' | 'Demais' | 'Pessoa física';
 export const PORTES: readonly Porte[] = ['Pessoa física', 'MEI', 'ME', 'EPP', 'Demais'];
 
 /**
- * O que a pessoa registra: o cliente (do cadastro, ou avulso com o porte), o serviço comissionado e quanto o cliente pagou
+ * O que a pessoa registra: o cliente (do cadastro, ou avulso, com o porte se souber), o serviço comissionado e quanto o cliente pagou
  * por ele; a comissão sai sozinha pela % que o Financeiro definiu para o serviço (Vitor, 12/11/2026: "Sim, sobre o valor do
  * serviço"). A descrição gravada é o nome do serviço.
  */
@@ -202,7 +202,7 @@ export function conferirComissao(c: ComissaoParaSalvar): string[] {
   if (!COMPETENCIA.test(c.competencia)) erros.push('Escolha o mês do pagamento.');
   if (!DATA.test(c.data)) erros.push('Informe a data.');
   if (!c.cliente.trim()) erros.push(c.clienteCodigo == null ? 'Escreva o nome do cliente avulso.' : 'Escolha o cliente.');
-  if (c.clienteCodigo == null && !c.porte) erros.push('Escolha o porte do cliente avulso.');
+  // o porte do avulso é opcional (08/12/2026, o dono: "resolve o bug de nao conseguir gravar"): sem ele, a comissão não gravava
   if (!c.servico.trim()) erros.push('Escolha o serviço.');
   else if (!c.oculta && !(c.percentual > 0)) erros.push('O Financeiro ainda não definiu a % de ' + c.servico + '.');
   if (!(c.valorServico > 0)) erros.push('Informe quanto o cliente pagou pelo serviço.');

@@ -277,6 +277,28 @@ export function useImportacao() {
   /** `arquivos`: os do cartão do andamento (o resultado mostra cada um, no lugar do "ficou de fora" junto no texto). */
   async function gravarLidos(lado: x.Lado, lidos: x.ArquivoLido[], banco?: string, doDrive?: { id: string; nome: string }, modoFixo?: x.ModoImportacao, mesesDaBusca?: string[], arquivos?: ArquivoNoAndamento[]): Promise<boolean> {
     const comArquivos = arquivos && (arquivos.length > 1 || arquivos.some(a => a.situacao !== 'ok')) ? { arquivos } : {};
+    // o extrato de outra conta (Vitor, 08/12/2026: os da 66 entraram na 49, no mesmo banco e na mesma agência): pergunta antes.
+    // O que entra sozinho (modoFixo, do e-mail) não pergunta: fica de fora, e a pessoa importa se quiser
+    const daConta = lado === 'banco' && banco ? bancos.find(b => b.id === banco) : undefined;
+    const deOutra = daConta ? lidos.filter(l => l.semMovimento || (!l.erro && l.lancamentos.length)).flatMap(l => { const c = x.deOutraConta(l.contasNoTexto, daConta.conta); return c ? [{ nome: l.nome, conta: c }] : []; }) : [];
+    if (daConta && deOutra.length) {
+      const quais = deOutra.map(o => o.nome + ': conta ' + o.conta);
+      let seguir = false;
+      if (!modoFixo) {
+        setAndamento(a => a && { ...a, etapa: 'perguntando' });
+        seguir = !!(await modal<boolean>({
+          icone: 'alert', titulo: deOutra.length === 1 ? 'Este extrato é de outra conta' : 'Estes extratos são de outra conta',
+          html: quais.map(escapar).join('<br>') + '<br><br>A conta do ' + escapar(daConta.nome) + ' desta empresa é <b>' + escapar(daConta.conta || '') + '</b>. Confira se o arquivo não é de outro cliente.',
+          botoes: [{ rotulo: 'Importar mesmo assim', valor: true, variante: 'btn-outline' }, { rotulo: 'Não importar', valor: false, variante: 'btn-primary' }],
+        }));
+      }
+      if (!seguir) {
+        setLendo(null);
+        setMensagem({ tom: modoFixo ? 'erro' : 'info', titulo: 'Nada foi importado', textos: quais.map(q => ({ texto: q + ', e a desta empresa é ' + daConta.conta + '.' })) });
+        return false;
+      }
+      setAndamento(a => a && { ...a, etapa: 'gravando' });
+    }
     // o extrato que diz que não teve movimento ("Nenhuma movimentação encontrada"): marca o mês como sem movimento e avisa
     // (Vitor, 13/10/2026), em vez de "Nada para importar"
     const semMov = lado === 'banco' && banco ? lidos.filter(l => l.semMovimento) : [];

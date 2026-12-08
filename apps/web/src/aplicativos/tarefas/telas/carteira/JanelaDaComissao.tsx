@@ -42,7 +42,7 @@ function EscolherCliente({ clientes, semCodigo = [], codigo, avulso, rotulo, tra
           <div className="menu-busca-lista">
             <button type="button" className="popover-item" role="menuitemcheckbox" aria-checked={avulso} onClick={() => escolher(fechar, onAvulso)}>
               <span className="popover-marca">{avulso && <Icone nome="check" />}</span>
-              <span className="popover-texto"><b>Cliente avulso</b><br /><span className="hint">Não está no cadastro: escreva o nome e o porte</span></span>
+              <span className="popover-texto"><b>Cliente avulso</b><br /><span className="hint">Não está no cadastro: escreva o nome</span></span>
             </button>
             {achados.map(c => (
               <button key={c.codigo} type="button" className="popover-item" role="menuitemcheckbox" aria-checked={!avulso && c.codigo === codigo} onClick={() => escolher(fechar, () => onCliente(c.codigo))}>
@@ -131,7 +131,7 @@ export function JanelaDaComissao({ comissao, fechar, doFinanceiro = false }: { c
                 os meis registrados"): com MEI, a lista de clientes traz só as empresas do regime MEI */}
             <Propriedade icone="briefcase" rotulo="Porte">
               {travada ? <span>{vm.porte || '—'}</span> : (
-                <MenuSuspenso rotulo={vm.porte || 'Escolher o porte'} className={ESCOLHA + (vm.porte ? '' : ' vazio')} titulo="O porte do cliente" flutuante largura={200}
+                <MenuSuspenso rotulo={vm.porte || 'Escolher o porte (opcional)'} className={ESCOLHA + (vm.porte ? '' : ' vazio')} titulo="O porte do cliente" flutuante largura={200}
                   itens={carteira.PORTES.map(p => ({ rotulo: p, marcado: p === vm.porte, onClick: () => vm.setPorte(p) }))} />
               )}
             </Propriedade>
