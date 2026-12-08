@@ -264,8 +264,14 @@ async function conectar(pedirQr) {
     for (const u of lista || []) { try { marcarEntrega(u.key, u.update); } catch (e) { /* um tique a menos */ } }
   });
   // o que chega no chip (27/11/2026): a resposta ao pedido e o autoatendimento, só com as chaves ligadas
+  // as conversas que já estavam no celular (08/12/2026): chegam uma vez, quando o QR code é lido
+  s.ev.on('messaging-history.set', h => {
+    if (sock !== s || !h) return;
+    trazerHistorico(h).catch(err => st.log('whatsapp: não trouxe as conversas antigas:', err.message));
+  });
   s.ev.on('messages.upsert', ev => {
     if (sock !== s || !ev || ev.type !== 'notify') return;
+    for (const m of ev.messages || []) if (m && m.key && m.key.fromMe) guardarDoCelular(m).catch(err => st.log('whatsapp: não guardei o que saiu pelo celular:', err.message));
     for (const m of ev.messages || []) receber(m).catch(err => st.log('whatsapp: não tratei a mensagem que chegou:', err.message));
   });
   s.ev.on('connection.update', u => {
@@ -583,7 +589,7 @@ async function receber(m) {
   const pessoa = chaves.conversas ? W.falandoComAPessoa(atendimentos[r.numero], r.texto, agora) : '';
   const semRobo = (r.tipo === 'texto' && !chaves.autoatendimento) || (r.tipo === 'audio' && !(chaves.audio && chaves.autoatendimento))
     || (W.TIPOS_DE_ARQUIVO_RECEBIDO.includes(r.tipo) && !chaves.arquivos) || r.tipo === 'video';
-  if (pessoa || semRobo) await esperarResposta(r, '', { pessoa });
+  if (pessoa || semRobo) await esperarResposta(r, '', { pessoa: pessoa === W.PELO_CELULAR ? '' : pessoa });
   if (chaves.audio && chaves.autoatendimento && r.tipo === 'audio') await emOrdem(() => atenderAudio(m, r, agora, !!pessoa));
   if (chaves.arquivos && W.TIPOS_DE_ARQUIVO_RECEBIDO.includes(r.tipo)) await emOrdem(() => guardarArquivo(m, r, agora));
   if (chaves.autoatendimento && r.tipo === 'texto' && !pessoa) await emOrdem(() => atender(r, agora));
@@ -611,6 +617,61 @@ async function equipeDoNads() {
   return equipeLida.lista;
 }
 
+/** Quem responde a empresa no setor (os uids). */
+async function responsaveisDe(codigo, setor) {
+  const n = Number(codigo);
+  const cad = Number.isFinite(n) ? (await st.db.collection('cadastro').where('codigo', '==', n).limit(1).get()).docs[0] : null;
+  return W.quemResponde(await equipeDoNads(), setor, cad ? ((cad.data() || {}).responsaveis || {})[setor] : '');
+}
+
+/**
+ * A resposta que saiu pelo celular ou pelo WhatsApp Web (08/12/2026): entra na conversa, tira a espera do balão, e o robô fica
+ * quieto com esse cliente como se ela tivesse saído pelo nads. Só de número do cadastro (ou de teste), como a que chega.
+ */
+async function guardarDoCelular(m) {
+  const r = st && chaves.conversas ? W.lerMensagemMandada(m) : null;
+  if (!r || r.tipo === 'outro') return;
+  const teste = numerosDeTeste().some(t => W.mesmoNumero(t, r.numero));
+  if (!chaves.liberado && !teste) return;
+  const empresas = await empresasDoNumero(r.numero, teste);
+  if (!empresas.length) return;
+  const { mensagem } = W.mensagemDoHistorico(m) || {};
+  if (!mensagem) return;
+  gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, atendimentos[r.numero] || {}, { pessoa: { uid: W.PELO_CELULAR, em: Date.now() } }));
+  const atual = (await st.db.collection('solicitacoesEmail').doc(W.idDaConversa(r.numero)).get()).data();
+  await registrarNaConversa(r.numero, mensagem, atual && atual.codigo ? null : empresas[0]);
+}
+
+/** As conversas do celular com os clientes do cadastro (grupo e quem não é cliente ficam de fora), só o texto. */
+async function trazerHistorico(h) {
+  if (!st || !chaves.conversas || !chaves.liberado) return;
+  const donos = new Map((h.lidPnMappings || []).map(x => [String(x.lid), String(x.pn)]));
+  const porConversa = new Map();
+  for (const m of h.messages || []) {
+    const jid = String((m && m.key && m.key.remoteJid) || '');
+    const x = W.mensagemDoHistorico(donos.has(jid) ? Object.assign({}, m, { key: Object.assign({}, m.key, { remoteJidAlt: donos.get(jid) }) }) : m);
+    if (!x) continue;
+    const id = W.idDaConversa(x.numero);
+    if (!porConversa.has(id)) porConversa.set(id, { numero: x.numero, mensagens: [] });
+    porConversa.get(id).mensagens.push(x.mensagem);
+  }
+  let trouxe = 0;
+  for (const [id, c] of porConversa) {
+    const empresa = (await empresasDoNumero(c.numero, false))[0];
+    if (!empresa) continue;
+    const vai = filaDaConversa.then(async () => {
+      const ref = st.db.collection('solicitacoesEmail').doc(id);
+      const atual = (await ref.get()).data() || null;
+      const pessoas = atual && Array.isArray(atual.pessoas) && atual.pessoas.length ? [] : await responsaveisDe(empresa.codigo, 'contabil');
+      await ref.set(W.comHistorico(atual, c.numero, c.mensagens, empresa, pessoas));
+      trouxe++;
+    });
+    filaDaConversa = vai.catch(err => { if (st) st.log('whatsapp: não trouxe uma conversa antiga:', err.message); });
+    await filaDaConversa;
+  }
+  if (trouxe) st.log('whatsapp: trouxe ' + trouxe + ' conversa(s) que estavam no celular');
+}
+
 /**
  * O cliente espera uma pessoa (08/12/2026, "o responsavel pela empresa vai responder"): marca na conversa quem deve responder
  * (esperaDe), e ela aparece no balão do nads dessa pessoa. opcoes: pessoa (o uid de quem já está conversando), codigo (a
@@ -628,12 +689,10 @@ function esperarResposta(r, motivo, opcoes = {}) {
     let uids = [opcoes.pessoa || (ultimo.origem === 'conversa' ? String(ultimo.criadoPorUid || '') : '')].filter(Boolean);
     if (!uids.length) {
       const setor = W.setorQueResponde(ultimo.origem);
-      const codigo = Number(opcoes.codigo || c.codigo);
-      const cad = Number.isFinite(codigo) ? (await st.db.collection('cadastro').where('codigo', '==', codigo).limit(1).get()).docs[0] : null;
-      uids = W.quemResponde(await equipeDoNads(), setor, cad ? ((cad.data() || {}).responsaveis || {})[setor] : '');
+      uids = await responsaveisDe(opcoes.codigo || c.codigo, setor);
     }
     if (!uids.length) { st.log('whatsapp: ninguém para responder', c.empresa); return; }
-    await ref.update({ esperaDe: uids, pessoas: W.pessoasDaConversa(c.pessoas, uids) });
+    await ref.update({ ...W.espera(uids), pessoas: W.pessoasDaConversa(c.pessoas, uids) });
     if (!opcoes.semAviso) for (const uid of uids) avisarNoCelular(uid, { nome: c.empresa }, { motivo: motivo || c.ultimaTexto || 'mandou mensagem' }, false);
   });
   filaDaConversa = vai.catch(err => { if (st) st.log('whatsapp: não marquei quem responde:', err.message); });
@@ -1061,7 +1120,7 @@ async function atenderComAIa(p) {
   const { pergunta, antes } = W.paraAIa(c.mensagens || []);
   if (!pergunta) throw new Error('o cliente ainda não escreveu nada');
   const espera = Array.isArray(c.esperaDe) ? c.esperaDe : [];
-  await ref.update({ esperaDe: [] });
+  await ref.update(W.espera([]));
   try {
     const foi = await emOrdem(() => {
       const guardada = Object.assign({}, W.CONVERSA_NOVA, atendimentos[c.numero] || {}, { historico: antes.reduce((h, f) => W.historicoCom(h, f), []) });
@@ -1070,7 +1129,7 @@ async function atenderComAIa(p) {
     });
     if (!foi) throw new Error('a IA não respondeu (o Claude do PC do escritório está ligado?)');
   } catch (err) {
-    await ref.update({ esperaDe: espera }).catch(() => {});
+    await ref.update(W.espera(espera)).catch(() => {});
     throw err;
   }
   return { status: 'concluido', concluidoEm: agoraIso() };
@@ -1588,4 +1647,4 @@ async function rodarResumo(agora) {
   return true;
 }
 
-module.exports = { atenderComAIa, atenderCobranca, rodarRespostasDasTarefas, prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, atenderComando, atenderSimulacao, pedirPeloWhatsapp, chavesDoWhatsapp, receber };
+module.exports = { atenderComAIa, atenderCobranca, rodarRespostasDasTarefas, prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, guardarDoCelular, trazerHistorico, atenderComando, atenderSimulacao, pedirPeloWhatsapp, chavesDoWhatsapp, receber };

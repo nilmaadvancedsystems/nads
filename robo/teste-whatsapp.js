@@ -551,6 +551,31 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     verdade('um número que não é do cadastro continua recusado', /não é o telefone do cadastro/.test(erro));
   }
 
+  // ---------- 6j0b. o que sai pelo celular e as conversas antigas (08/12/2026) ----------
+  {
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, liberado: true });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    const id = W.idDaConversa(CLIENTE_FONE);
+    const c = () => db._docs.get('solicitacoesEmail/' + id);
+    const antes = (minutos, t, fromMe, numero) => Object.assign(chega(numero || '553899991234', { conversation: t }, { fromMe: !!fromMe }), { messageTimestamp: Math.floor(Date.now() / 1000) - minutos * 60 });
+    const historico = [antes(50, 'Já vi, obrigada'), antes(60, 'Segue a guia', true), antes(40, '*Vitor · Nilma Contabilidade*\n\nPor nada!', true), antes(30, 'oi', false, '5511900001111'),
+      Object.assign(antes(55, 'de grupo'), { key: { remoteJid: '123@g.us', id: 'G' } })];
+    await Z.trazerHistorico({ messages: historico });
+    igual('as conversas antigas entram em ordem, só dos clientes, sem esperar ninguém', [c().mensagens.map(m => [m.de, m.texto, m.por]), c().pessoas, c().espera, pendentes(db).length, [...db._docs.keys()].filter(k => k.includes('whatsapp-conversa')).length],
+      [[['equipe', 'Segue a guia', 'Celular'], ['cliente', 'Já vi, obrigada', undefined], ['equipe', 'Por nada!', 'Vitor']], ['u1'], false, 0, 1]);
+    await Z.trazerHistorico({ messages: historico });
+    igual('trazer de novo não repete', c().mensagens.length, 3);
+    const lid = Object.assign(antes(20, 'pelo lid'), { key: { remoteJid: '999@lid', id: 'L', fromMe: false } });
+    await Z.trazerHistorico({ messages: [lid], lidPnMappings: [{ lid: '999@lid', pn: '553899991234@s.whatsapp.net' }] });
+    igual('o contato novo (LID) é achado pelo número', c().mensagens.length, 4);
+    await db.doc('solicitacoesEmail/' + id).update(W.espera(['u1']));
+    await Z.guardarDoCelular(antes(0, 'Respondi pelo celular', true));
+    igual('a resposta pelo celular entra na conversa e tira a espera', [c().mensagens.slice(-1)[0].texto, c().esperaDe, c().espera], ['Respondi pelo celular', [], false]);
+    await Z.receber(texto('553899991234', 'e o prazo?'));
+    await new Promise(ok => setTimeout(ok, 20));
+    igual('o robô não se mete, e quem cuida da empresa é avisado', [sock.mandadas.length, c().esperaDe, c().espera], [0, ['u1'], true]);
+  }
+
   // ---------- 6j1. a pessoa passa a pergunta para a IA (08/12/2026) ----------
   for (const responde of [true, false]) {
     const { db, sock } = cenario({ autoatendimento: true, conversas: true, ia: true, empresaDeTeste: '123' });

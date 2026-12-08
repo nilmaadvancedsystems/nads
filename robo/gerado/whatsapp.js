@@ -30,6 +30,7 @@ function quemResponde(equipe, setor, responsavel) {
 }
 const FICA_COM_A_PESSOA_MS = 144e5;
 const pediuOMenu = (recebido) => chave(recebido) === "menu";
+const PELO_CELULAR = "celular";
 function falandoComAPessoa(guardada, recebido, agora) {
 	const p = guardada?.pessoa;
 	return p && p.uid && agora - p.em < 144e5 && !pediuOMenu(recebido) ? p.uid : "";
@@ -1826,6 +1827,82 @@ function idDaConversa(numero) {
 	const d = numero.replace(/\D/g, "");
 	return "whatsapp-conversa-" + (/^55\d{2}9[6-9]\d{7}$/.test(d) ? d.slice(0, 4) + d.slice(5) : d);
 }
+const espera = (uids) => ({
+	esperaDe: uids,
+	espera: uids.length > 0
+});
+function lerMensagemMandada(m) {
+	const msg = obj(m), key = obj(msg?.key);
+	return msg && key?.fromMe === true ? lerMensagemRecebida({
+		...msg,
+		key: {
+			...key,
+			fromMe: false
+		}
+	}) : null;
+}
+const NOME_NA_FRENTE = new RegExp("^\\*([^*\\n]+)" + comNomeDaPessoa("", "x").slice(2).split("*")[0] + "\\*\\s*");
+function mensagemDoHistorico(m) {
+	const mandada = lerMensagemMandada(m);
+	const r = mandada || lerMensagemRecebida(m);
+	if (!r || !r.em || r.tipo === "outro") return null;
+	const t = textoDaResposta(respostaParaGravar(r, r.em)).trim();
+	if (!t) return null;
+	if (!mandada) return {
+		numero: r.numero,
+		mensagem: {
+			de: "cliente",
+			texto: t,
+			em: r.em
+		}
+	};
+	if (t.startsWith(TITULO)) return {
+		numero: r.numero,
+		mensagem: {
+			de: "robo",
+			texto: t.slice(44).trim() || t,
+			em: r.em
+		}
+	};
+	const nome = NOME_NA_FRENTE.exec(t);
+	return {
+		numero: r.numero,
+		mensagem: {
+			de: "equipe",
+			texto: nome ? t.slice(nome[0].length) : t,
+			em: r.em,
+			por: nome ? nome[1].trim() : "Celular"
+		}
+	};
+}
+function comHistorico(atual, numero, antigas, empresa, pessoas) {
+	const a = obj(atual) || {};
+	const guardadas = lerConversa("", a).mensagens;
+	const todas = [...guardadas];
+	for (const m of antigas) {
+		const texto = m.texto.slice(0, MAX_LETRAS_DA_MENSAGEM);
+		if (!guardadas.some((x) => x.de === "cliente" === (m.de === "cliente") && Math.abs(Date.parse(x.em) - Date.parse(m.em)) < 12e4 && (x.texto === texto || texto.length > 20 && x.texto.includes(texto) || x.texto.length > 20 && texto.includes(x.texto)))) todas.push({
+			...m,
+			texto
+		});
+	}
+	const mensagens = todas.sort((x, y) => x.em.localeCompare(y.em)).slice(-100);
+	const ultima = mensagens[mensagens.length - 1];
+	return {
+		tipo: "whatsapp-conversa",
+		status: "conversa",
+		numero: texto(a.numero) || numero,
+		empresa: texto(a.empresa) || empresa.nome,
+		codigo: texto(a.codigo) || empresa.codigo,
+		clienteId: texto(a.clienteId) || empresa.clienteId,
+		ultimaEm: ultima.em,
+		ultimaDe: ultima.de,
+		ultimaTexto: ultima.texto.slice(0, 200),
+		mensagens,
+		...espera(pessoasDaConversa(a.esperaDe)),
+		pessoas: pessoasDaConversa(a.pessoas, pessoas)
+	};
+}
 function conversaComMensagem(atual, numero, m, empresa) {
 	const a = obj(atual) || {};
 	const antigas = Array.isArray(a.mensagens) ? a.mensagens.map(obj).filter((x) => !!x) : [];
@@ -1847,7 +1924,7 @@ function conversaComMensagem(atual, numero, m, empresa) {
 		ultimaDe: m.de,
 		ultimaTexto: nova.texto.slice(0, 200),
 		mensagens,
-		esperaDe: esperaDepoisDe(m.de, a.esperaDe),
+		...espera(esperaDepoisDe(m.de, a.esperaDe)),
 		pessoas: pessoasDaConversa(a.pessoas)
 	};
 }
@@ -7141,6 +7218,7 @@ exports.PAUSA_LONGA_DEPOIS_DE = PAUSA_LONGA_DEPOIS_DE;
 exports.PAUSA_LONGA_MS = PAUSA_LONGA_MS;
 exports.PEDACO_DO_ARQUIVO_RECEBIDO = PEDACO_DO_ARQUIVO_RECEBIDO;
 exports.PEDIDO_DE_TRANSCRICAO = PEDIDO_DE_TRANSCRICAO;
+exports.PELO_CELULAR = PELO_CELULAR;
 exports.PREFIXO_DA_RESPOSTA_AO_CLIENTE = PREFIXO_DA_RESPOSTA_AO_CLIENTE;
 exports.QUEM_RESPONDE_TODOS = QUEM_RESPONDE_TODOS;
 exports.RECOMECAR_A_SIMULACAO_MS = RECOMECAR_A_SIMULACAO_MS;
@@ -7181,6 +7259,7 @@ exports.chaveAparece = chaveAparece;
 exports.chaveDoNome = chaveDoNome;
 exports.chavesParaGravar = chavesParaGravar;
 exports.comCabecalho = comCabecalho;
+exports.comHistorico = comHistorico;
 exports.comNomeDaPessoa = comNomeDaPessoa;
 exports.contagemDeHoje = contagemDeHoje;
 exports.contarAudio = contarAudio;
@@ -7201,6 +7280,7 @@ exports.envioDoArquivoRecebido = envioDoArquivoRecebido;
 exports.envioMaisRecente = envioMaisRecente;
 exports.escolhaPor = escolhaPor;
 exports.especieDaGuia = especieDaGuia;
+exports.espera = espera;
 exports.esperaDepoisDe = esperaDepoisDe;
 exports.esperaParaResponder = esperaParaResponder;
 exports.falandoComAPessoa = falandoComAPessoa;
@@ -7211,6 +7291,7 @@ exports.informacoesDaEmpresa = informacoesDaEmpresa;
 exports.legendaDoArquivoDoDp = legendaDoArquivoDoDp;
 exports.lerChaves = lerChaves;
 exports.lerConversa = lerConversa;
+exports.lerMensagemMandada = lerMensagemMandada;
 exports.lerMensagemRecebida = lerMensagemRecebida;
 exports.lerRespostaRecebida = lerRespostaRecebida;
 exports.lerResultadoDaSimulacao = lerResultadoDaSimulacao;
@@ -7218,6 +7299,7 @@ exports.linhaComChaves = linhaComChaves;
 exports.mensagemDasGuias = mensagemDasGuias;
 exports.mensagemDoBoleto = mensagemDoBoleto;
 exports.mensagemDoDp = mensagemDoDp;
+exports.mensagemDoHistorico = mensagemDoHistorico;
 exports.mensagemDoMandei = mensagemDoMandei;
 exports.mesPorExtenso = mesPorExtenso;
 exports.mesesCitados = mesesCitados;

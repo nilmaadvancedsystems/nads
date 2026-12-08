@@ -9,7 +9,7 @@
 //   - o AUTOATENDIMENTO: um menu simples, sem IA ("1 – Guias do mês, 2 – Boleto..."), que reconhece a empresa pelo número
 //     do cadastro e só manda o que o escritório já enviou (as guias do Fiscal, o boleto e os documentos do DP).
 import { mesmoNumero } from './whatsapp';
-import { A_EQUIPE_PEDIU, esperaDepoisDe, pessoasDaConversa, tipoDoArquivoDaConversa } from './whatsappParaAPessoa';
+import { A_EQUIPE_PEDIU, comNomeDaPessoa, esperaDepoisDe, pessoasDaConversa, tipoDoArquivoDaConversa } from './whatsappParaAPessoa';
 import { aberturaCom, talvezEmoji, umaDas } from './whatsappVariar';
 import { nova, type Pessoa, type TarefaDelegada } from '../tarefas/regras/delegadas';
 
@@ -1482,6 +1482,53 @@ export function idDaConversa(numero: string): string {
   return 'whatsapp-conversa-' + sem9;
 }
 
+/** Quem deve responder, e a marca que a busca de "todos que esperam" usa. */
+export const espera = (uids: string[]): { esperaDe: string[]; espera: boolean } => ({ esperaDe: uids, espera: uids.length > 0 });
+
+// ---------- o que saiu pelo celular e as conversas antigas (08/12/2026: "tem como sincronizar as conversas do contabil") ----------
+
+/** A mensagem que saiu deste número (pelo celular ou pelo WhatsApp Web), lida como a recebida; numero = para quem foi. */
+export function lerMensagemMandada(m: unknown): MensagemRecebida | null {
+  const msg = obj(m), key = obj(msg?.key);
+  return msg && key?.fromMe === true ? lerMensagemRecebida({ ...msg, key: { ...key, fromMe: false } }) : null;
+}
+
+const NOME_NA_FRENTE = new RegExp('^\\*([^*\\n]+)' + comNomeDaPessoa('', 'x').slice(2).split('*')[0] + '\\*\\s*');
+
+/** Uma mensagem do histórico do celular → a da conversa, com o número (null = grupo, sem conteúdo ou sem data). */
+export function mensagemDoHistorico(m: unknown): { numero: string; mensagem: MensagemDaConversa } | null {
+  const mandada = lerMensagemMandada(m);
+  const r = mandada || lerMensagemRecebida(m);
+  if (!r || !r.em || r.tipo === 'outro') return null;
+  const t = textoDaResposta(respostaParaGravar(r, r.em)).trim();
+  if (!t) return null;
+  if (!mandada) return { numero: r.numero, mensagem: { de: 'cliente', texto: t, em: r.em } };
+  if (t.startsWith(TITULO)) return { numero: r.numero, mensagem: { de: 'robo', texto: t.slice(TITULO.length).trim() || t, em: r.em } };
+  const nome = NOME_NA_FRENTE.exec(t);
+  return { numero: r.numero, mensagem: { de: 'equipe', texto: nome ? t.slice(nome[0].length) : t, em: r.em, por: nome ? nome[1].trim() : 'Celular' } };
+}
+
+/** As mensagens antigas entram na conversa, em ordem e sem repetir o que o robô já tinha guardado; a espera não muda. */
+export function comHistorico(atual: unknown, numero: string, antigas: readonly MensagemDaConversa[], empresa: EmpresaDoAtendimento, pessoas: readonly string[]): Record<string, unknown> {
+  const a = obj(atual) || {};
+  const guardadas = lerConversa('', a).mensagens;
+  const todas = [...guardadas];
+  for (const m of antigas) {
+    const texto = m.texto.slice(0, MAX_LETRAS_DA_MENSAGEM);
+    // a mesma fala, nos dois minutos em volta; a comprida vale também por dentro da outra (o robô guarda o nome do arquivo junto)
+    const repetida = guardadas.some(x => (x.de === 'cliente') === (m.de === 'cliente') && Math.abs(Date.parse(x.em) - Date.parse(m.em)) < 120000
+      && (x.texto === texto || (texto.length > 20 && x.texto.includes(texto)) || (x.texto.length > 20 && texto.includes(x.texto))));
+    if (!repetida) todas.push({ ...m, texto });
+  }
+  const mensagens = todas.sort((x, y) => x.em.localeCompare(y.em)).slice(-MAX_MENSAGENS_DA_CONVERSA);
+  const ultima = mensagens[mensagens.length - 1];
+  return {
+    tipo: 'whatsapp-conversa', status: 'conversa', numero: texto(a.numero) || numero, empresa: texto(a.empresa) || empresa.nome, codigo: texto(a.codigo) || empresa.codigo, clienteId: texto(a.clienteId) || empresa.clienteId,
+    ultimaEm: ultima.em, ultimaDe: ultima.de, ultimaTexto: ultima.texto.slice(0, 200), mensagens,
+    ...espera(pessoasDaConversa(a.esperaDe)), pessoas: pessoasDaConversa(a.pessoas, pessoas),
+  };
+}
+
 /** O documento da conversa com mais uma mensagem (as últimas MAX_MENSAGENS_DA_CONVERSA ficam). */
 export function conversaComMensagem(
   atual: unknown, numero: string, m: MensagemDaConversa, empresa?: EmpresaDoAtendimento | null,
@@ -1493,7 +1540,7 @@ export function conversaComMensagem(
   return {
     tipo: 'whatsapp-conversa', status: 'conversa', numero: texto(a.numero) || numero,
     empresa: empresa ? empresa.nome : texto(a.empresa), codigo: empresa ? empresa.codigo : texto(a.codigo), clienteId: empresa ? empresa.clienteId : texto(a.clienteId),
-    ultimaEm: m.em, ultimaDe: m.de, ultimaTexto: nova.texto.slice(0, 200), mensagens, esperaDe: esperaDepoisDe(m.de, a.esperaDe), pessoas: pessoasDaConversa(a.pessoas),
+    ultimaEm: m.em, ultimaDe: m.de, ultimaTexto: nova.texto.slice(0, 200), mensagens, ...espera(esperaDepoisDe(m.de, a.esperaDe)), pessoas: pessoasDaConversa(a.pessoas),
   };
 }
 

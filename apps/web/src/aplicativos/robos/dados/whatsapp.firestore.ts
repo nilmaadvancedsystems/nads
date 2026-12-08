@@ -23,6 +23,8 @@ const setDoc = guardarPedido(setDocBruto) as typeof setDocBruto;
 const updateDoc = guardarPedido(updateDocBruto) as typeof updateDocBruto;
 const MAX_RESPOSTAS = 30;
 const MAX_CONVERSAS = 40;
+// a lista do balão e do módulo WhatsApp, com as conversas que vieram do celular (08/12/2026)
+const MAX_RECENTES = 150;
 const ESPERA_MS = 60000;
 // o simulador espera mais: o Claude do escritório pode levar uns 30 s, e a fila pode ter outro pedido na frente
 const ESPERA_DA_SIMULACAO_MS = 90000;
@@ -92,27 +94,25 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
     async gravarChaves(c, por) {
       await setDoc(doc(db, 'config', 'whatsapp'), r.chavesParaGravar(c, por || 'Central dos robôs', new Date().toISOString()));
     },
-    ouvirConversas(aoMudar, aoErrar) {
-      const q = query(collection(db, 'solicitacoesEmail'), where('ultimaEm', '>=', r.desdeDasConversas(new Date())), orderBy('ultimaEm', 'desc'), limit(MAX_CONVERSAS));
+    ouvirConversas(aoMudar, aoErrar, quantas = MAX_CONVERSAS) {
+      const q = query(collection(db, 'solicitacoesEmail'), where('ultimaEm', '>=', r.desdeDasConversas(new Date())), orderBy('ultimaEm', 'desc'), limit(quantas));
       return onSnapshot(q, snap => aoMudar(snap.docs.filter(d => d.get('tipo') === 'whatsapp-conversa').map(d => r.lerConversa(d.id, d.data()))),
         e => aoErrar(/permission|insufficient/i.test(e.message) ? 'Sem acesso às conversas.' : e.message));
     },
     ouvirMinhas(deTodos, aoMudar) {
       const conta = contaDoEntregas();
       if (!conta) return () => {};
-      // quem responde todos ouve as últimas conversas e fica com as que esperam alguém
-      if (deTodos) return this.ouvirConversas(lista => aoMudar(lista.filter(c => c.esperaDe.length)), () => aoMudar([]));
-      // só as que esperam esta pessoa: quase sempre nenhuma (uma leitura ao abrir o nads)
-      return onSnapshot(query(collection(db, 'solicitacoesEmail'), where('esperaDe', 'array-contains', conta.uid), limit(MAX_CONVERSAS)),
+      // só as que esperam esta pessoa (quem responde todos: as que esperam alguém)
+      return onSnapshot(query(collection(db, 'solicitacoesEmail'), deTodos ? where('espera', '==', true) : where('esperaDe', 'array-contains', conta.uid), limit(MAX_CONVERSAS)),
         snap => aoMudar(snap.docs.map(d => r.lerConversa(d.id, d.data())).sort((a, b) => b.ultimaEm.localeCompare(a.ultimaEm))), () => aoMudar([]));
     },
     ouvirRecentes(todas, aoMudar, aoErrar) {
       const uid = contaDoEntregas()?.uid || '';
-      return this.ouvirConversas(lista => aoMudar(todas ? lista : lista.filter(c => c.pessoas.includes(uid))), aoErrar);
+      return this.ouvirConversas(lista => aoMudar(todas ? lista : lista.filter(c => c.pessoas.includes(uid))), aoErrar, MAX_RECENTES);
     },
     passarParaAIa: (id, por) => pedir({ tipo: r.TIPO_DA_IA, conversa: id }, por, ESPERA_DA_SIMULACAO_MS),
     async dispensar(id) {
-      await updateDoc(doc(db, 'solicitacoesEmail', id), { esperaDe: [] });
+      await updateDoc(doc(db, 'solicitacoesEmail', id), r.espera([]));
     },
     async responder(c, texto, por, arquivo) {
       const conta = contaDoEntregas();

@@ -34,6 +34,9 @@ export const FICA_COM_A_PESSOA_MS = 4 * 3600000;
 /** O cliente pediu o menu: a conversa volta para o robô. */
 export const pediuOMenu = (recebido: string): boolean => chave(recebido) === 'menu';
 
+/** quem respondeu pelo celular, fora do nads: o robô fica quieto do mesmo jeito, mas a conversa não é de ninguém do nads */
+export const PELO_CELULAR = 'celular';
+
 /** O uid de quem está conversando com o cliente agora ('' = ninguém, ou o cliente pediu o menu). */
 export function falandoComAPessoa(guardada: { pessoa?: { uid: string; em: number } } | null | undefined, recebido: string, agora: number): string {
   const p = guardada?.pessoa;

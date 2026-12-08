@@ -25,7 +25,7 @@ export interface RepoWhatsapp {
   /** as respostas dos últimos 7 dias, da mais nova para a mais velha (uma leitura, quando a pessoa pede) */
   respostas(): Promise<r.RespostaRecebida[]>;
   /** as conversas dos últimos 30 dias, ao vivo enquanto a aba está aberta (28/11/2026); devolve o parar */
-  ouvirConversas(aoMudar: (lista: r.ConversaNaTela[]) => void, aoErrar: (mensagem: string) => void): () => void;
+  ouvirConversas(aoMudar: (lista: r.ConversaNaTela[]) => void, aoErrar: (mensagem: string) => void, quantas?: number): () => void;
   /** as conversas que esperam a resposta de quem está no nads (08/12/2026, o balão do canto; deTodos = as que esperam qualquer pessoa), ao vivo; devolve o parar */
   ouvirMinhas(deTodos: boolean, aoMudar: (lista: r.ConversaNaTela[]) => void): () => void;
   /** as conversas dos últimos 30 dias em que esta pessoa já esteve (todas = o admin vê todas), ao vivo com a aba aberta */
