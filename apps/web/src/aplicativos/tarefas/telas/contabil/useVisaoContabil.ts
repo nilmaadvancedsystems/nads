@@ -18,8 +18,8 @@ export function useVisaoContabil(dep: 'contabil' | 'fiscal' | 'dp' = 'contabil')
   const permitidas = useEmpresasPermitidas();
   const doMes = useExecucoes(competencia, dep);
   const carregada = doMes.carregada && permitidas.carregada;
-  const execucoes = doMes.execucoes.filter(ex => permitidas.pode({ nome: ex.empresa, codigo: ex.codigo }));
-  const daRotina = permitidas.filtrar(t.empresasDaRotina(dep, repo.listarEmpresas()));
+  const execucoes = doMes.execucoes.filter(ex => permitidas.doMes({ nome: ex.empresa, codigo: ex.codigo }, competencia));
+  const daRotina = t.empresasDaRotina(dep, repo.listarEmpresas()).filter(e => permitidas.doMes(e, competencia));
   const totalEmpresas = daRotina.length;
   // a rotina de cada empresa (16/10/2026): no Contábil, a 62 (com o LCDPR) só tem a etapa LCDPR
   const rotinaDe = (codigo: number | null) => t.rotinaDaEmpresa(dep, codigo) || rotina;

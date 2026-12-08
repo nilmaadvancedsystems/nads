@@ -12,6 +12,8 @@ import { situacaoGeral, estadoDa, progresso, proximaEtapa } from './execucao';
 import { prazoMaisUrgenteDoDp } from './prazosDoDp';
 import { atrasada } from './delegadas';
 import { EMPRESAS } from '../../empresas/lista';
+import { responsavelAntigo } from '../../empresas/cadastro/regras';
+import type { CadastroDaEmpresa } from '../../empresas/cadastro/tipos';
 
 /** uma empresa da pessoa no mês (a visão da pessoa; 18/11/2026: "quer que quando eu clique abra uma visao do que a pessoa ta fazendo") */
 export interface EmpresaDaPessoa { nome: string; situacao: 'concluida' | 'em-andamento' | 'parada' | 'nao-iniciada'; etapa: string; feitas: number; total: number }
@@ -115,7 +117,7 @@ export function fiscalPorPessoa(
 }
 
 /** A ficha do Cadastro como o robô a recebe (só o que o Insights usa). */
-export interface CadastroNoInsight { nome?: unknown; codigo?: unknown; regime?: unknown; nova?: { regime?: unknown } | null; responsaveis?: { fiscal?: unknown; contabil?: unknown } | null }
+export interface CadastroNoInsight { nome?: unknown; codigo?: unknown; regime?: unknown; nova?: { regime?: unknown } | null; responsaveis?: { fiscal?: unknown; contabil?: unknown } | null; responsaveisAntes?: CadastroDaEmpresa['responsaveisAntes'] }
 
 /**
  * As empresas do escritório com o responsável de cada setor, pela mesma regra de Cadastro › Empresas por responsável e de
@@ -123,12 +125,14 @@ export interface CadastroNoInsight { nome?: unknown; codigo?: unknown; regime?: 
  *   - a ficha do Cadastro pelo código ou, sem ele na ficha, pelo nome (o id da ficha é o nome em slug);
  *   - o escolhido no Cadastro vale só se é da equipe daquele setor;
  *   - no Fiscal, sem escolhido que valha, vale o responsável da planilha (a coluna do Fiscal na tabela do DP).
+ * competencia (08/12/2026): quem cuidava da empresa naquele mês, quando a troca de responsável vale só de um mês em diante.
  * equipe vazia (a lista de usuários não abriu): vale o escolhido, como antes.
  */
 export function empresasDoInsight(
   porCodigo: ReadonlyMap<number, CadastroNoInsight | null>,
   porSlug: ReadonlyMap<string, CadastroNoInsight | null>,
   equipe: readonly { nome: string; setor: SetorDaPessoa }[],
+  competencia?: string,
 ): { codigo: number; nome: string; regime: string; fiscal: string; contabil: string }[] {
   const txt = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
   const daLista = new Map(EMPRESAS.filter(e => e.codigo != null).map(e => [e.codigo as number, e]));
@@ -140,7 +144,8 @@ export function empresasDoInsight(
   return [...codigos].map(codigo => {
     const lista = daLista.get(codigo);
     const cad = porCodigo.get(codigo) || (lista ? porSlug.get(slug(lista.nome)) : null) || null;
-    const escolhido = { fiscal: txt(cad?.responsaveis?.fiscal), contabil: txt(cad?.responsaveis?.contabil) };
+    const doMes = (dep: 'fiscal' | 'contabil') => { const a = responsavelAntigo(cad, dep, competencia); return vale(dep, a) ? a : txt(cad?.responsaveis?.[dep]); };
+    const escolhido = { fiscal: doMes('fiscal'), contabil: doMes('contabil') };
     return {
       codigo,
       nome: txt(cad?.nome) || lista?.nome || '',

@@ -8,7 +8,7 @@ import { razaoSocialDoDocumento } from './razaoSocial';
 import { receitaDoDocumento } from './receitaNoCadastro';
 import { BANCOS_CONHECIDOS, bancosDaEmpresa, idDaConta, rotuloDaConta, type BancoDaEmpresa } from '../bancos';
 import {
-  type BancoDoRelatorio, BANCOS_DO_RELATORIO, type CadastroDaEmpresa, type EmprestimoDaEmpresa, type CampoContaDoRazao, type CampoContaPadrao, type ContaBancaria, type ContaDoPlano, type ContaPadraoDoPlano, type ContasPadrao, type PlanoDeContas, type RegistroCadastro, type Socio, type TipoContaBancaria, type DepartamentoDoResponsavel, type ParametrosDoDp, type ParametrosDoDpDoMes, DEPARTAMENTOS_DO_RESPONSAVEL, type TransferenciaDeResponsavel, type ArquivoDoFiscal, type DocumentosDoFiscal, type PlanilhaDoFiscal, type AntecipacaoDoFiscal,
+  type BancoDoRelatorio, BANCOS_DO_RELATORIO, type CadastroDaEmpresa, type EmprestimoDaEmpresa, type CampoContaDoRazao, type CampoContaPadrao, type ContaBancaria, type ContaDoPlano, type ContaPadraoDoPlano, type ContasPadrao, type PlanoDeContas, type RegistroCadastro, type Socio, type TipoContaBancaria, type DepartamentoDoResponsavel, type ParametrosDoDp, type ParametrosDoDpDoMes, DEPARTAMENTOS_DO_RESPONSAVEL, type TransferenciaDeResponsavel, type ResponsavelAte, type ArquivoDoFiscal, type DocumentosDoFiscal, type PlanilhaDoFiscal, type AntecipacaoDoFiscal,
   type AjusteDaEtapa, type AjustesDasEtapas, type RegimeDesde, type SetorDoAjuste,
   type DadosManuaisDaEmpresa, type InativacaoDaEmpresa, type LembreteDaEmpresa, type PlanoDoSci, type ParametrosDoFiscal, type SegmentoFiscal, MAX_TEXTO_DO_FISCAL, PARAMETROS_FISCAIS, SEGMENTOS_FISCAIS,
 } from './tipos';
@@ -77,6 +77,19 @@ function responsaveisDoDocumento(v: unknown): { responsaveis?: Partial<Record<De
   const r: Partial<Record<DepartamentoDoResponsavel, string>> = {};
   for (const d of DEPARTAMENTOS_DO_RESPONSAVEL) if (texto(o[d.id])) r[d.id] = texto(o[d.id]);
   return Object.keys(r).length ? { responsaveis: r } : {};
+}
+
+function responsaveisAntesDoDocumento(v: unknown): { responsaveisAntes?: Partial<Record<DepartamentoDoResponsavel, ResponsavelAte[]>> } {
+  if (!v || typeof v !== 'object') return {};
+  const o = v as Record<string, unknown>;
+  const r: Partial<Record<DepartamentoDoResponsavel, ResponsavelAte[]>> = {};
+  for (const d of DEPARTAMENTOS_DO_RESPONSAVEL) {
+    const l = (Array.isArray(o[d.id]) ? o[d.id] as Record<string, unknown>[] : [])
+      .map(x => ({ nome: texto(x?.nome), ate: texto(x?.ate) })).filter(x => x.nome && COMPETENCIA.test(x.ate))
+      .sort((a, b) => a.ate.localeCompare(b.ate));
+    if (l.length) r[d.id] = l;
+  }
+  return Object.keys(r).length ? { responsaveisAntes: r } : {};
 }
 
 function transferenciasDoDocumento(v: unknown): { transferencias?: Partial<Record<DepartamentoDoResponsavel, TransferenciaDeResponsavel>> } {
@@ -313,7 +326,7 @@ export function cadastroDoDocumento(nome: string, codigo: number | null, doc: Re
     ...contatoDoDocumento(doc.contato),
     ...(Array.isArray(doc.emprestimos) ? { emprestimos: (doc.emprestimos as Record<string, unknown>[]).map(e => ({ numero: texto(e?.numero), banco: texto(e?.banco), desde: texto(e?.desde), ...(texto(e?.ate) ? { ate: texto(e?.ate) } : {}) })).filter(e => e.numero && e.banco) } : {}),
     ...(Array.isArray(doc.socios) ? { socios: (doc.socios as Record<string, unknown>[]).map(s => ({ nome: texto(s?.nome), cpf: texto(s?.cpf) })).filter(s => s.nome || s.cpf) } : {}), atualizadoEm: opcional(doc.atualizadoEm),
-    ...responsaveisDoDocumento(doc.responsaveis), ...dpDoDocumento(doc.dp), ...fiscalDoDocumento(doc.fiscal), ...transferenciasDoDocumento(doc.transferencias),
+    ...responsaveisDoDocumento(doc.responsaveis), ...responsaveisAntesDoDocumento(doc.responsaveisAntes), ...dpDoDocumento(doc.dp), ...fiscalDoDocumento(doc.fiscal), ...transferenciasDoDocumento(doc.transferencias),
     ...documentosFiscaisDoDocumento(doc.documentosFiscais),
     ...antecipacaoDoDocumento(doc.antecipacaoIcmsEs),
     ...razaoSocialDoDocumento(doc.razaoSocial),
@@ -349,6 +362,7 @@ export function documentoDoCadastro(c: CadastroDaEmpresa): Record<string, unknow
     ...(c.socios?.length ? { socios: c.socios } : {}),
     ...(c.emprestimos?.length ? { emprestimos: c.emprestimos } : {}),
     ...(c.responsaveis && Object.keys(c.responsaveis).length ? { responsaveis: c.responsaveis } : {}),
+    ...(c.responsaveisAntes && Object.keys(c.responsaveisAntes).length ? { responsaveisAntes: c.responsaveisAntes } : {}),
     ...(c.dp && Object.keys(c.dp).length ? { dp: c.dp } : {}),
     ...(c.fiscal && Object.keys(c.fiscal).length ? { fiscal: c.fiscal } : {}),
     ...(c.transferencias && Object.keys(c.transferencias).length ? { transferencias: c.transferencias } : {}),
@@ -507,6 +521,47 @@ export function definirResponsavel(c: CadastroDaEmpresa, dep: DepartamentoDoResp
   return registrar({ ...c, responsaveis }, por, agora, 'Responsável', rotulo + ': ' + (novo || 'ninguém'));
 }
 
+const mesAntes = (competencia: string) => competenciaDoMes(new Date(Number(competencia.slice(0, 4)), Number(competencia.slice(5, 7)) - 2, 1));
+
+/** A competência em trabalho numa data: o mês anterior (em dezembro se faz novembro). */
+export function competenciaEmTrabalho(agora: Date): string {
+  return mesAntes(competenciaDoMes(agora));
+}
+
+/** Quem cuidava da empresa naquela competência, se não era o de hoje ('' = o de hoje já valia, ou sem competência). */
+export function responsavelAntigo(c: Pick<CadastroDaEmpresa, 'responsaveisAntes'> | null | undefined, dep: DepartamentoDoResponsavel, competencia?: string): string {
+  return (competencia && c?.responsaveisAntes?.[dep]?.find(x => competencia <= x.ate)?.nome) || '';
+}
+
+/**
+ * Troca quem cuida da empresa a partir de uma competência (Vitor, 08/12/2026): os meses antes dela ficam com quem cuidava.
+ * desde '' = em todos os meses (o que havia antes some). anterior: quem valia até agora quando não está no cadastro (no
+ * Fiscal, o da planilha). O novo passa a ser o de hoje na hora.
+ */
+export function responsavelAPartirDe(c: CadastroDaEmpresa, dep: DepartamentoDoResponsavel, nome: string, desde: string, anterior: string, por: string, agora: Date): CadastroDaEmpresa {
+  if (desde && !COMPETENCIA.test(desde)) throw new Error('A competência "' + desde + '" está fora do formato aaaa-mm.');
+  const novo = texto(nome);
+  const antigos = c.responsaveisAntes?.[dep] || [];
+  let lista: ResponsavelAte[] = [];
+  if (desde) {
+    const ate = mesAntes(desde);
+    const quem = responsavelAntigo(c, dep, ate) || c.responsaveis?.[dep] || texto(anterior);
+    lista = [...antigos.filter(x => x.ate < ate), ...(quem ? [{ nome: quem, ate }] : [])];
+    // dois seguidos da mesma pessoa viram um só; o último igual ao novo não muda nada
+    lista = lista.filter((x, i) => !nomeIgual(x.nome, i + 1 < lista.length ? lista[i + 1].nome : novo));
+  }
+  const mesmos = JSON.stringify(lista) === JSON.stringify(antigos);
+  if ((c.responsaveis?.[dep] || '') === novo && mesmos) return c;
+  const responsaveis = { ...(c.responsaveis || {}) };
+  if (novo) responsaveis[dep] = novo; else delete responsaveis[dep];
+  const r: CadastroDaEmpresa = { ...c, responsaveis };
+  const antes = { ...(c.responsaveisAntes || {}) };
+  if (lista.length) antes[dep] = lista; else delete antes[dep];
+  if (Object.keys(antes).length) r.responsaveisAntes = antes; else delete r.responsaveisAntes;
+  return registrar(r, por, agora, 'Responsável', rotuloDoDep(dep) + ': ' + (novo || 'ninguém')
+    + (lista.length && desde ? ', a partir de ' + competenciaLegivel(desde) : antigos.length ? ', em todos os meses' : ''));
+}
+
 /** Muda parâmetros do DP (os que vierem); null tira o parâmetro (volta o da planilha do DP). */
 const mesAno = (comp: string) => comp.slice(5, 7) + '/' + comp.slice(0, 4);
 
@@ -631,8 +686,11 @@ export function responderTransferencia(c: CadastroDaEmpresa, dep: DepartamentoDo
   const em = agora.toISOString();
   const novo: TransferenciaDeResponsavel = { ...t, ...(ehDe ? { aceiteDe: em } : {}), ...(ehPara ? { aceitePara: em } : {}) };
   if (novo.aceiteDe && novo.aceitePara) {
-    return registrar({ ...c, responsaveis: { ...(c.responsaveis || {}), [dep]: t.para }, transferencias: semTransferencia(c, dep) },
-      quem, agora, 'Transferida', detalhe + ' (os dois aceitaram)');
+    // os meses já fechados ficam com quem cuidava; da competência em trabalho em diante, com quem recebeu (08/12/2026)
+    const desde = competenciaEmTrabalho(agora);
+    const trocado = responsavelAPartirDe(c, dep, t.para, desde, t.de, quem, agora);
+    return registrar({ ...trocado, historico: c.historico, transferencias: semTransferencia(c, dep) },
+      quem, agora, 'Transferida', detalhe + ', a partir de ' + competenciaLegivel(desde) + ' (os dois aceitaram)');
   }
   return registrar({ ...c, transferencias: { ...(c.transferencias || {}), [dep]: novo } }, quem, agora, 'Aceitou a transferência', detalhe);
 }
@@ -648,11 +706,12 @@ export function cancelarTransferencia(c: CadastroDaEmpresa, dep: DepartamentoDoR
  * O Diretor troca quem cuida da empresa direto, pelo Cadastro › Dados da empresa (Vitor, 17/11/2026: "a função de eu alterar o
  * responsável fiscal e contábil aqui"): sem pedir o aceite, como o definirResponsavel; a transferência que estava pedida
  * no departamento cai, porque a troca direta passa por cima dela. Fica no histórico. Vazio tira o responsável.
+ * desde e anterior: os do responsavelAPartirDe (sem desde = em todos os meses).
  */
-export function trocarResponsavelDireto(c: CadastroDaEmpresa, dep: DepartamentoDoResponsavel, nome: string, por: string, agora: Date): CadastroDaEmpresa {
+export function trocarResponsavelDireto(c: CadastroDaEmpresa, dep: DepartamentoDoResponsavel, nome: string, por: string, agora: Date, desde = '', anterior = ''): CadastroDaEmpresa {
   const pedida = c.transferencias?.[dep];
   const semPedido = pedida ? registrar({ ...c, transferencias: semTransferencia(c, dep) }, por, agora, 'Cancelou a transferência', rotuloDoDep(dep) + ': de ' + pedida.de + ' para ' + pedida.para + ' (trocado direto)') : c;
-  return definirResponsavel(semPedido, dep, nome, por, agora);
+  return responsavelAPartirDe(semPedido, dep, nome, desde, anterior, por, agora);
 }
 
 /**

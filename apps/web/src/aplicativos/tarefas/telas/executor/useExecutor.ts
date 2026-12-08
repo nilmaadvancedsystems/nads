@@ -48,6 +48,7 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
   // Cadastro chegar (de onde vem o responsável), nenhuma: a tela espera, sem mostrar
   const permitidas = useEmpresasPermitidas();
   const achada = empresas.empresaPelaRota(repo.listarEmpresas(), rotaEmpresa);
+  const mesesAbertos = t.competenciasDoPeriodo(periodo);
   // as tarefas delegadas: a etapa aberta pela tarefa (?delegada=) e a tarefa em conjunto
   const [paramsDaUrl] = useSearchParams();
   const idDelegada = paramsDaUrl.get('delegada');
@@ -59,14 +60,14 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
   // (?delegada=, só aquela etapa, o resto bloqueado) ou pelas etapas dela numa tarefa em conjunto deste período (só as dela)
   const recebeuAqui = !!euNaDelegacao && listaDelegadas.tarefas.some(x => !!x.etapaDelegada && x.etapaDelegada.rota === rotaEmpresa
     && x.responsavel.uid === euNaDelegacao && x.status !== 'cancelada' && (x.id === idDelegada || (!!x.etapaDelegada.conjunto && x.etapaDelegada.periodo === periodo)));
-  const pelaDelegacao = !!achada && permitidas.carregada && !permitidas.pode(achada) && recebeuAqui;
-  const empresa = achada && permitidas.carregada && (permitidas.pode(achada) || recebeuAqui) ? achada : null;
+  const pelaDelegacao = !!achada && permitidas.carregada && !permitidas.pode(achada, mesesAbertos) && recebeuAqui;
+  const empresa = achada && permitidas.carregada && (permitidas.pode(achada, mesesAbertos) || recebeuAqui) ? achada : null;
   // o diretor na empresa de outra pessoa navega por todas as etapas, livre (30/11/2026: "Libera pro diretor, navegar entre as
   // etapas livremente de outra pessoa que nao seja ele"): só para ver; a da frente aberta fica sem os botões de concluir.
   // Na dele, a ordem de sempre. O modo desenvolvedor, como antes, em todas.
   const daPessoa = useEmpresasDoOperador(op);
   const diretorDeFora = !dev && !!empresa && usuarios.nivelDeDiretor(op.nivel)
-    && !((dep === 'fiscal' || dep === 'contabil') && daPessoa.minha(empresa, dep));
+    && !((dep === 'fiscal' || dep === 'contabil') && (mesesAbertos.length ? mesesAbertos : [undefined]).every(m => daPessoa.minha(empresa, dep, m)));
   const navegaLivre = dev || diretorDeFora;
   // a da empresa (16/10/2026): no Contábil, a 62 (com o LCDPR) tem só a etapa LCDPR
   const rotina = t.rotinaDaEmpresa(dep, empresa?.codigo) || t.ROTINA_CONTABIL;
@@ -85,7 +86,7 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
   const credLiquidacao = useCredLiquidacao(empresa?.nome ?? null, empresa?.codigo ?? null);
   // e se vende no cartão: a etapa Vendas no cartão (o Conciliadorzinho) entra ou sai (Vitor, 16/10/2026)
   const vendeNoCartao = useVendeNoCartao(empresa?.nome ?? null, empresa?.codigo ?? null);
-  const meses = t.competenciasDoPeriodo(periodo);
+  const meses = mesesAbertos;
   // os bancos da empresa, do Cadastro (o nome de cada conta): para o balão do suporte perguntar "Qual banco?" (20/10/2026)
   const cadastroDaEmpresa = useCadastro(empresa?.nome || '', empresa?.codigo ?? null).cadastro;
   const bancosDaEmpresa = (cadastroDaEmpresa?.bancos || []).map(b => b.nome).filter((n, i, l) => !!n && l.indexOf(n) === i);
@@ -514,7 +515,7 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
   return {
     /** o Cadastro ainda não chegou: não dá para saber se a empresa é da pessoa */
     // e, sem ser a responsável, as tarefas delegadas ainda não chegaram (a etapa delegada a ela abre quando chegarem)
-    esperandoEmpresa: !permitidas.carregada || (!!achada && !permitidas.pode(achada) && !listaDelegadas.carregadas),
+    esperandoEmpresa: !permitidas.carregada || (!!achada && !permitidas.pode(achada, mesesAbertos) && !listaDelegadas.carregadas),
     /** entrou só pela delegação, mas a etapa dela não está na rotina: não abre a empresa inteira */
     semEtapaLiberada: pelaDelegacao && !carregando && !etapaDelegada && !soAsMinhas,
     bancosDaEmpresa,

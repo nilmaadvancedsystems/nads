@@ -22,6 +22,8 @@ export function useDadosDaEmpresa(rota: string) {
   const regimeComData = useNovidade('obrigacoes-por-empresa');
   const hoje = competenciaDeHoje();
   const [regimeDesde, setRegimeDesde] = useState(hoje);
+  // a troca de responsável vale da competência em trabalho em diante, se não escolher outra (08/12/2026)
+  const [responsavelDesde, setResponsavelDesde] = useState(() => empresas.cadastro.competenciaEmTrabalho(new Date()));
   useRegimesDoEntregas();
   const codigo = c.empresa?.codigo ?? null;
   const { modal, toast } = useRetorno();
@@ -62,6 +64,8 @@ export function useDadosDaEmpresa(rota: string) {
       foraDaEquipe: !valeNaEquipe ? escolhido : '',
       /** no Fiscal, o da planilha (o que volta a valer se tirar o escolhido) */
       daPlanilha: d.id === 'fiscal' ? daPlanilha : '',
+      /** quem cuidava antes e até quando (08/12/2026) */
+      antes: (c.cadastro.responsaveisAntes?.[d.id] || []).map(a => a.nome + ' até ' + rotuloCompetencia(a.ate)),
       /** a transferência pedida (a troca daqui passa por cima dela) */
       transferencia: t ? { de: t.de, para: t.para, faltam: empresas.cadastro.faltamAceitar(t) } : null,
     };
@@ -168,15 +172,19 @@ export function useDadosDaEmpresa(rota: string) {
     responsaveis,
     /** só o Diretor (o admin) troca, como em Empresas por responsável */
     podeTrocarResponsavel,
+    /** a competência em que a troca passa a valer ('' = em todos os meses) */
+    responsavelDesde,
+    setResponsavelDesde,
+    opcoesResponsavelDesde: [...Array.from({ length: 13 }, (_, i) => somarMeses(hoje, -i)).map(v => ({ valor: v, rotulo: rotuloCompetencia(v) })), { valor: '', rotulo: 'Todos os meses' }],
     /** troca direto, sem pedir o aceite; a transferência pedida no departamento cai (fica no histórico) */
     trocarResponsavel(dep: empresas.cadastro.DepartamentoDoResponsavel, nome: string) {
       if (c.carregando || !podeTrocarResponsavel) return;
-      const novo = empresas.cadastro.trocarResponsavelDireto(c.cadastro, dep, nome, c.por, new Date());
+      const novo = empresas.cadastro.trocarResponsavelDireto(c.cadastro, dep, nome, c.por, new Date(), responsavelDesde, responsaveis.find(x => x.dep === dep)?.atual || '');
       if (novo === c.cadastro) return;
       c.salvar(novo);
       // no Registro de alterações (ficha M02 com a E20)
       const rotulo = empresas.cadastro.DEPARTAMENTOS_DO_RESPONSAVEL.find(d => d.id === dep)?.rotulo || dep;
-      acesso.registrarAlteracao('responsavel-trocado', rotulo + ' · ' + c.empresa.nome + ': ' + (c.cadastro.responsaveis?.[dep] || 'sem responsável') + ' → ' + nome);
+      acesso.registrarAlteracao('responsavel-trocado', rotulo + ' · ' + c.empresa.nome + ': ' + (c.cadastro.responsaveis?.[dep] || 'sem responsável') + ' → ' + nome + (responsavelDesde ? ', a partir de ' + rotuloCompetencia(responsavelDesde) : ''));
     },
     /** o regime (13/10/2026): o escolhido no cadastro (null = vale o da lista do escritório) e o da lista */
     regime: (c.cadastro.regime as empresas.cadastro.Regime | undefined) ?? null,

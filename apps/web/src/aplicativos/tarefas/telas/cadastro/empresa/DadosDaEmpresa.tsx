@@ -141,6 +141,7 @@ function descricaoDoResponsavel(x: ReturnType<typeof useDadosDaEmpresa>['respons
   const partes = [
     x.origem === 'planilha' ? 'Da planilha do Checklist Folha' : '',
     x.origem === 'fora' ? x.foraDaEquipe + ' não está mais na equipe' : '',
+    x.antes.length ? 'Antes: ' + x.antes.join(', ') : '',
     x.transferencia ? 'Transferência pedida para ' + x.transferencia.para + (x.transferencia.faltam.length ? ' (falta o aceite de ' + x.transferencia.faltam.join(' e ') + ')' : '') : '',
   ].filter(Boolean);
   return partes.length ? partes.join(' · ') : undefined;
@@ -231,6 +232,13 @@ export function DadosDaEmpresa({ rota }: { rota: string }) {
               : <Valor v={x.atual} />}
           </ConfigLinha>
         ))}
+        {/* 08/12/2026: "empresa 66 competencia 11, passar para heverton a partir dai" */}
+        {vm.podeTrocarResponsavel && (
+          <ConfigLinha titulo="A troca vale a partir de" descricao="Escolha o mês antes de trocar. Os meses anteriores ficam com quem cuidava.">
+            <MenuSuspenso rotulo={vm.opcoesResponsavelDesde.find(o => o.valor === vm.responsavelDesde)?.rotulo || vm.responsavelDesde} className="btn btn-ghost" titulo="A partir de qual competência" direita largura={200}
+              itens={vm.opcoesResponsavelDesde.map(o => ({ rotulo: o.rotulo, marcado: o.valor === vm.responsavelDesde, onClick: () => vm.setResponsavelDesde(o.valor) }))} />
+          </ConfigLinha>
+        )}
       </ConfigSecao>
 
       {/* na raiz da página (04/12/2026: "ta comendo o canto"): dentro da tela, o cabeçalho e a lateral do Cadastro

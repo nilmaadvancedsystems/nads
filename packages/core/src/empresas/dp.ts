@@ -323,13 +323,14 @@ export function parametrosDoDpNaCompetencia(dp: ParametrosDoDp | undefined, comp
     .reduce<ParametrosDoDpDoMes>((v, k) => ({ ...v, ...porCompetencia[k] }), sempre);
 }
 
-export function clienteDoDpNoCadastro(base: ClienteDoDp, cad: { responsaveis?: { fiscal?: string }; dp?: ParametrosDoDp } | null | undefined, competencia?: string): ClienteDoDp {
+export function clienteDoDpNoCadastro(base: ClienteDoDp, cad: { responsaveis?: { fiscal?: string }; responsaveisAntes?: { fiscal?: { nome: string; ate: string }[] }; dp?: ParametrosDoDp } | null | undefined, competencia?: string): ClienteDoDp {
   if (!cad) return base;
   const d = parametrosDoDpNaCompetencia(cad.dp, competencia);
   const obrigacoes = d.obrigacoes;
   return {
     ...base,
-    responsavel: cad.responsaveis?.fiscal ?? base.responsavel,
+    // o do mês (08/12/2026): antes da troca, quem cuidava
+    responsavel: (competencia && cad.responsaveisAntes?.fiscal?.find(x => competencia <= x.ate)?.nome) || (cad.responsaveis?.fiscal ?? base.responsavel),
     movimento: (d.movimento as MovimentoDp | undefined) ?? base.movimento,
     // as da planilha na ordem dela e, depois, as categorias criadas no nads (Vitor, 07/10/2026)
     obrigacoes: obrigacoes ? [...OBRIGACOES_DP.filter(o => obrigacoes.includes(o.id)).map(o => o.id as string), ...obrigacoes.filter(ehCategoriaDoDp)] : base.obrigacoes,

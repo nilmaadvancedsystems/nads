@@ -305,6 +305,11 @@ export interface CadastroDaEmpresa {
    * da equipe. Sem = ninguém escolhido (no Fiscal, vale o da planilha do Checklist Folha, que é do Fiscal).
    */
   responsaveis?: Partial<Record<DepartamentoDoResponsavel, string>>;
+  /**
+   * quem cuidava da empresa antes, com a última competência de cada um, em ordem (Vitor, 08/12/2026: "empresa 66 competencia
+   * 11, passar para heverton a partir dai"). O de hoje fica sempre em `responsaveis`. Sem = o de hoje vale em todos os meses.
+   */
+  responsaveisAntes?: Partial<Record<DepartamentoDoResponsavel, ResponsavelAte[]>>;
   /** as transferências de responsável pedidas e ainda não aceitas pelos dois (uma por departamento) */
   transferencias?: Partial<Record<DepartamentoDoResponsavel, TransferenciaDeResponsavel>>;
   /** os parâmetros do DP mudados nas Configurações do DP (o que não está aqui vale o da planilha do DP) */
@@ -322,6 +327,9 @@ export interface CadastroDaEmpresa {
   plano?: { contas: number; importadoEm: string };
   atualizadoEm?: string;
 }
+
+/** Quem cuidava da empresa e até qual competência ('aaaa-mm'). */
+export interface ResponsavelAte { nome: string; ate: string }
 
 /** Os departamentos que têm responsável por empresa (Vitor, 06/10/2026: os responsáveis da planilha são do Fiscal; o DP não tem). */
 export type DepartamentoDoResponsavel = 'fiscal' | 'contabil';
