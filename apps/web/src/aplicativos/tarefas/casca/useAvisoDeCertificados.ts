@@ -14,6 +14,8 @@ export function useAvisoDeCertificados(ligado: boolean) {
   const [fechado, setFechado] = useState(fechadoHoje);
   // o admin desligou os avisos em Senhas › Certificados (19/10/2026)
   const [avisos, setAvisos] = useState(true);
+  // a pessoa fechou em outra aba do nads: a volta a esta relê (08/12/2026)
+  useEffect(() => { setFechado(fechadoHoje()); }, []);
   useEffect(() => (ligado ? ouvirAvisoDeCertificadosLigado(setAvisos) : undefined), [ligado]);
   useEffect(() => {
     if (!ligado || fechado) return;

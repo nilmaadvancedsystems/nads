@@ -5,9 +5,9 @@
 import { usuarios } from '@nads/core';
 import { aplicarTabelasCompactas, useRetorno } from '@nads/ui';
 import { useEffect, type ReactNode } from 'react';
-import { Outlet } from 'react-router';
 import { ColetaDeUso } from './casca/ColetaDeUso';
 import { MapaNaTela } from './casca/MapaNaTela';
+import { TelasAbertas } from './casca/TelasAbertas';
 import { useCofreSozinho } from './casca/useCofreSozinho';
 import { OperadorProvider, operadorDaConta, useOperador } from './casca/operador';
 import { avisarErrosDoBanco, repoDaTarefas, repoDeAcesso, repoDosPlanosSci } from './dados/fonte';
@@ -81,7 +81,7 @@ export function AppTarefas() {
       <OperadorProvider daConta={sessao && operador ? { operador, sair: sessao.sair } : undefined}>
         <PrecisaDeOperador>
           <PessoalProvider>
-            <Outlet />
+            <TelasAbertas />
             <AvisosDeLiberacao admin={admin} />
             {/* o suporte de leitura (20/10/2026): o balão no canto de baixo, à direita, em toda tela */}
             <BalaoDoSuporte />

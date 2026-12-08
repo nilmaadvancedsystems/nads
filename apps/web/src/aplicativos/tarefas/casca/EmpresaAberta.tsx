@@ -6,6 +6,7 @@ import { Navigate, useLocation, useParams } from 'react-router';
 import { NaEspera, pedaco } from '../../../comum/pedaco';
 import { TopoProvider } from '../../../comum/topo';
 import { EmpresaTarefas } from '../telas/empresa/EmpresaTarefas';
+import { useNomeDaAba } from './abasAbertas';
 import { CascaTarefas } from './CascaTarefas';
 import { BASE } from './navegacao';
 import { useEmpresaAberta } from './useEmpresaAberta';
@@ -41,6 +42,8 @@ export function EmpresaAberta() {
   const { empresa: rota = '', pagina = 'visao', lcdpr } = useParams();
   const { search } = useLocation();
   const vm = useEmpresaAberta(rota, pagina);
+  // na faixa das abas, a empresa (a lista é que é "Minhas empresas")
+  useNomeDaAba(vm.empresa ? [vm.empresa.codigo, vm.empresa.nome].filter(x => x != null && x !== '').join(' · ') : '');
   if (lcdpr != null) return <Navigate to={BASE + '/minhas-empresas/empresa/' + rota + search} replace />;
   if (vm.esperando) return null;
   if (!vm.casca) return <Navigate to={BASE} replace />;

@@ -8,6 +8,7 @@
 // só baixam quando a pessoa abre (comum/pedaco.tsx). As telas das aplicações viram pedaços na AplicacaoAberta.
 import { Navigate, type RouteObject } from 'react-router';
 import { NaEspera, pedaco } from '../../comum/pedaco';
+import { ErroDaTela } from '../../comum/ErroDaTela';
 import { AppTarefas } from './AppTarefas';
 import { AplicacaoAberta } from './casca/AplicacaoAberta';
 import { BASE, caminhoDoInicio } from './casca/navegacao';
@@ -39,7 +40,8 @@ export const rotasTarefas: RouteObject[] = [
   {
     path: BASE,
     element: <AppTarefas />,
-    children: [
+    // a tela que quebra mostra o erro só na aba dela (08/12/2026): as outras abas não se perdem
+    children: ([
       // onde a Tarefas abre: a pessoa escolhe na Minha página › Aparência e telas (padrão: o Início, 27/10/2026)
       { index: true, element: <Inicio /> },
       { path: 'executar/:empresa/:competencia', element: <NaEspera inteira><Executor /></NaEspera> },
@@ -56,6 +58,6 @@ export const rotasTarefas: RouteObject[] = [
       { path: 'cadastro/:empresa/:aba', element: <NaEspera inteira><CadastroAntigo /></NaEspera> },
       { path: ':app/:pagina', element: <AplicacaoAberta /> },
       { path: ':app', element: <AplicacaoAberta /> },
-    ],
+    ] satisfies RouteObject[]).map(r => ({ ...r, errorElement: <ErroDaTela /> })),
   },
 ];

@@ -44,6 +44,7 @@ import { TelaDaEtapa } from './etapas/TelaDaEtapa';
 import { PeriodoDaTarefa } from './partes/PeriodoDaTarefa';
 import { SeletorDoPeriodo } from './partes/SeletorDoPeriodo';
 import { publicarOndeEsta } from '../suporte/contextoDoSuporte';
+import { useNomeDaAba } from '../../casca/abasAbertas';
 import { JanelaDaCobranca } from '../../casca/JanelaDaCobranca';
 import { JanelaDoEmailPrincipal } from '../../casca/JanelaDoEmailPrincipal';
 
@@ -170,6 +171,8 @@ export function Executor() {
     document.title = tituloDaAba;
     return () => { document.title = antes; };
   }, [tituloDaAba]);
+  // e o da aba dentro do nads (08/12/2026)
+  useNomeDaAba(tituloDaAba.replace(' — NADS', ''), tituloDaAba && vm.empresa ? tituloDaAba.replace(' — NADS', '') + ' · ' + vm.nomeNaTela + ' · ' + vm.rotuloCompetencia : '');
   // os botões da etapa só com a tela pronta; o avançar, se a tela tem requisitos, só depois que ela disser o que falta
   const telaPronta = !vm.carregando;
   // o Cheque especial já aberto sem nenhum dia negativo (a ferramenta conferiu todos os bancos): dispensa e segue

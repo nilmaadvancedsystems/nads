@@ -4,6 +4,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { cleanInlineStyles } from 'animejs';
 import { animar, digitarTitulo, ENTRAR, entrar, revelarTitulo, sairComo, useIndicador } from './animacao';
+import { FaixaDasAbas } from './abasDaCasca';
 import { useAbasParaAEtapa, useAlturaNaEtapa } from './etapa';
 import { Icone, MarcaN, type NomeIcone } from './icones';
 import { LogoDrive, LogoFgts, LogoGmail, LogoReceitaFederal, LogoSieg, LogoSimplesDaAba, LogoSped } from './logos';
@@ -303,6 +304,7 @@ export function Casca(p: {
       <TrenoDoPapaiNoel />
       <header className="gh-header" ref={cabecalho} hidden={abasSobem}>
         <PiscaPisca />
+        {!noOutro && <FaixaDasAbas />}
         <div className="gh-header-top" hidden={naEtapa}>
           {!noOutro && (
             <>

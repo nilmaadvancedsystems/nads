@@ -3,6 +3,7 @@
 // voltando), escreve a frase, fica uns segundos e volta ao título do mesmo jeito. O texto de verdade do h2 não muda (a aba
 // do navegador e quem lê a tela continuam com o título): o que se vê é o data-natal-titulo, desenhado por cima pelo CSS
 // (nads.css, "a brincadeira no título"). Com "reduzir movimento", a troca é um fade.
+import { emAbaEscondida } from './abasDaCasca';
 
 /** Anima a frase no título da página (h2.page-title) e devolve o que para tudo e devolve o título (para o useEffect). */
 export function brincarNoTitulo(frase: string, { espera = 900, fica = 3500 } = {}): () => void {
@@ -10,7 +11,7 @@ export function brincarNoTitulo(frase: string, { espera = 900, fica = 3500 } = {
   const timers: number[] = [];
   let parado = false;
   const depois = (ms: number, f: () => void) => { timers.push(window.setTimeout(() => { if (!parado) f(); }, ms)); };
-  const titulo = () => document.querySelector<HTMLElement>('.topbar h2.page-title');
+  const titulo = () => Array.from(document.querySelectorAll<HTMLElement>('.topbar h2.page-title')).find(h => !emAbaEscondida(h));
   const mostrar = (texto: string | null) => {
     const h = titulo();
     if (!h) return;

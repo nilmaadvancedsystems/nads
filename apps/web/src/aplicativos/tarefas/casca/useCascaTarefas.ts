@@ -5,7 +5,8 @@ import { useRetorno, type NomeIcone } from '@nads/ui';
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { VERSAO_SISTEMA } from '../../../versao';
-import { aplicacao, aplicacoesDe, BASE, caminhoDaPagina, ehDoPonto, FERRAMENTAS_DO_FISCAL, RELATORIOS_DO_FISCAL, type IdAplicacao } from './navegacao';
+import { aplicacao, aplicacoesDe, BASE, caminhoDaPagina, caminhoDoInicio, ehDoPonto, FERRAMENTAS_DO_FISCAL, RELATORIOS_DO_FISCAL, type IdAplicacao } from './navegacao';
+import { useMenuComAbas } from './abasAbertas';
 import { useOperador, type Operador } from './operador';
 import { useAcesso, useTarefasDelegadas } from '../dados/repo';
 import { usePessoal } from '../telas/pessoal/contexto';
@@ -18,6 +19,8 @@ import { aplicarSimulacao, useSaudacaoSimulada } from '../telas/inicio/saudacaoS
 
 export function useCascaTarefas(app: IdAplicacao, pagina: string) {
   const navegar = useNavigate();
+  // o menu ☰ abre cada app numa aba (08/12/2026); as páginas do app continuam na aba dele
+  const menu = useMenuComAbas();
   const { search } = useLocation();
   const { escolher, comLogin, eu } = useOperador();
   const op = useOperador().operador as Operador;
@@ -114,12 +117,12 @@ export function useCascaTarefas(app: IdAplicacao, pagina: string) {
     configuracoes: aplicacoesDe(op).some(x => x.id === 'cadastro') ? { ativa: app === 'cadastro' } : null,
     /** o botão das Ferramentas, ao lado da engrenagem no pé da gaveta (para todos) */
     ferramentas: { ativa: app === 'ferramentas' },
-    onAplicacao: (id: string) => { const x = aplicacao(id); if (x) navegar(caminhoDaPagina(x.id, x.paginas[0].id)); },
-    inicio: () => navegar(BASE),
+    onAplicacao: (id: string) => { const x = aplicacao(id); if (x) menu.abrir(caminhoDaPagina(x.id, (aplicacoesDe(op).find(y => y.id === id) ?? x).paginas[0].id)); },
+    inicio: () => menu.abrir(caminhoDoInicio(op)),
     /** o Início da gaveta ☰ abre o Início (o mural), seja qual for a tela em que a pessoa escolheu abrir (06/11/2026) */
-    abrirInicio: () => navegar(BASE + '/inicio'),
+    abrirInicio: () => menu.abrir(BASE + '/inicio'),
     /** "Minhas tarefas" no menu do avatar: a página, agora dentro do Início (09/11/2026) */
-    abrirTarefas: () => navegar(caminhoDaPagina('inicio', 'minhas')),
+    abrirTarefas: () => menu.ir(caminhoDaPagina('inicio', 'minhas')),
     trocarPessoa: () => escolher(null),
     /** o perfil no canto do cabeçalho (como o do GitHub): as iniciais, o nome e trocar de pessoa / sair */
     perfil: { nome: op.nome, iniciais: usuarios.iniciais(op.nome), foto: acesso.minhaFoto(), sair: comLogin ? 'Sair da conta' : 'Trocar de pessoa' },
