@@ -30,7 +30,8 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   const repo = conversasDoWhatsapp();
   const operador = useOperador().operador;
   const nome = operador?.nome || '';
-  const admin = !!operador?.admin;
+  const deTodos = robos.respondeTodos(nome);
+  const admin = !!operador?.admin || deTodos;
   const [esperando, setEsperando] = useState<robos.ConversaNaTela[]>([]);
   const [recentes, setRecentes] = useState<robos.ConversaNaTela[] | null>(null);
   const [vistos, setVistos] = useState<readonly string[]>([]);
@@ -39,7 +40,7 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [saindo, setSaindo] = useState<Saindo | null>(null);
   const [erro, setErro] = useState('');
-  useEffect(() => (nome ? repo.ouvirMinhas(setEsperando) : undefined), [repo, nome]);
+  useEffect(() => (nome ? repo.ouvirMinhas(deTodos, setEsperando) : undefined), [repo, nome, deTodos]);
   useEffect(() => (ligada && nome ? repo.ouvirRecentes(admin, setRecentes, e => { setRecentes([]); setErro(e); }) : undefined), [repo, ligada, nome, admin]);
 
   const meEsperam = new Set(esperando.map(c => c.id));

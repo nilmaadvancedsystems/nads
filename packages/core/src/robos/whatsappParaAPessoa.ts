@@ -40,6 +40,13 @@ export function falandoComAPessoa(guardada: { pessoa?: { uid: string; em: number
 /** Quem a conversa espera depois de mais uma mensagem: a resposta da equipe tira a espera. */
 export const esperaDepoisDe = (de: string, atual: unknown): string[] => (de === 'equipe' || !Array.isArray(atual) ? [] : atual.map(String));
 
+/**
+ * Quem vê e responde os clientes de todos (08/12/2026: "quero que libere para gustavo.s como admin ver e poder responde
+ * tudo"): recebe o aviso no balão de qualquer conversa que espera alguém. Mais alguém: é só pôr o nome do login aqui.
+ */
+export const QUEM_RESPONDE_TODOS: readonly string[] = ['Gustavo.S'];
+export const respondeTodos = (nome: string | null | undefined): boolean => !!chave(nome) && QUEM_RESPONDE_TODOS.some(n => chave(n) === chave(nome));
+
 /** Quem já esteve na conversa (vê ela na aba WhatsApp do balão), com os de agora. */
 export const pessoasDaConversa = (atual: unknown, agora: readonly string[] = []): string[] => [...new Set([...(Array.isArray(atual) ? atual.map(String) : []), ...agora])];
 

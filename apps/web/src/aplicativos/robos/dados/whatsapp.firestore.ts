@@ -97,9 +97,11 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
       return onSnapshot(q, snap => aoMudar(snap.docs.filter(d => d.get('tipo') === 'whatsapp-conversa').map(d => r.lerConversa(d.id, d.data()))),
         e => aoErrar(/permission|insufficient/i.test(e.message) ? 'Sem acesso às conversas.' : e.message));
     },
-    ouvirMinhas(aoMudar) {
+    ouvirMinhas(deTodos, aoMudar) {
       const conta = contaDoEntregas();
       if (!conta) return () => {};
+      // quem responde todos ouve as últimas conversas e fica com as que esperam alguém
+      if (deTodos) return this.ouvirConversas(lista => aoMudar(lista.filter(c => c.esperaDe.length)), () => aoMudar([]));
       // só as que esperam esta pessoa: quase sempre nenhuma (uma leitura ao abrir o nads)
       return onSnapshot(query(collection(db, 'solicitacoesEmail'), where('esperaDe', 'array-contains', conta.uid), limit(MAX_CONVERSAS)),
         snap => aoMudar(snap.docs.map(d => r.lerConversa(d.id, d.data())).sort((a, b) => b.ultimaEm.localeCompare(a.ultimaEm))), () => aoMudar([]));

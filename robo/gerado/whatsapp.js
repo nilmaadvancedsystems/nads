@@ -34,6 +34,8 @@ function falandoComAPessoa(guardada, recebido, agora) {
 	return p && p.uid && agora - p.em < 144e5 && chave(recebido) !== "menu" ? p.uid : "";
 }
 const esperaDepoisDe = (de, atual) => de === "equipe" || !Array.isArray(atual) ? [] : atual.map(String);
+const QUEM_RESPONDE_TODOS = ["Gustavo.S"];
+const respondeTodos = (nome) => !!chave(nome) && QUEM_RESPONDE_TODOS.some((n) => chave(n) === chave(nome));
 const pessoasDaConversa = (atual, agora = []) => [.../* @__PURE__ */ new Set([...Array.isArray(atual) ? atual.map(String) : [], ...agora])];
 const TIPO_DO_ARQUIVO = {
 	pdf: "application/pdf",
@@ -7110,6 +7112,7 @@ exports.PAUSA_LONGA_MS = PAUSA_LONGA_MS;
 exports.PEDACO_DO_ARQUIVO_RECEBIDO = PEDACO_DO_ARQUIVO_RECEBIDO;
 exports.PEDIDO_DE_TRANSCRICAO = PEDIDO_DE_TRANSCRICAO;
 exports.PREFIXO_DA_RESPOSTA_AO_CLIENTE = PREFIXO_DA_RESPOSTA_AO_CLIENTE;
+exports.QUEM_RESPONDE_TODOS = QUEM_RESPONDE_TODOS;
 exports.RECOMECAR_A_SIMULACAO_MS = RECOMECAR_A_SIMULACAO_MS;
 exports.RESPONDENDO_MS = RESPONDENDO_MS;
 exports.RESPOSTAS_POR_DIA = RESPOSTAS_POR_DIA;
@@ -7219,6 +7222,7 @@ exports.pessoasDaTarefa = pessoasDaTarefa;
 exports.quandoAEquipeVolta = quandoAEquipeVolta;
 exports.quemResponde = quemResponde;
 exports.registrosDaPasta = registrosDaPasta;
+exports.respondeTodos = respondeTodos;
 exports.respostaAoClienteDaTarefa = respostaAoClienteDaTarefa;
 exports.respostaDoEscritor = respostaDoEscritor;
 exports.respostaParaGravar = respostaParaGravar;

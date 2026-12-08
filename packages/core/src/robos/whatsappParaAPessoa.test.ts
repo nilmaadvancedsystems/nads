@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { esperaDepoisDe, falandoComAPessoa, FICA_COM_A_PESSOA_MS, pessoasDaConversa, quemResponde, setorQueResponde, tipoDoArquivoDaConversa } from './whatsappParaAPessoa';
+import { esperaDepoisDe, falandoComAPessoa, FICA_COM_A_PESSOA_MS, pessoasDaConversa, quemResponde, respondeTodos, setorQueResponde, tipoDoArquivoDaConversa } from './whatsappParaAPessoa';
 
 const EQUIPE = [
   { uid: 'd', nome: 'Diretora', nivel: 'diretor', roles: ['admin'] },
@@ -29,6 +29,9 @@ describe('WhatsApp: quem responde o cliente pelo nads (08/12/2026)', () => {
     expect(falandoComAPessoa(g, 'Menu', 2000)).toBe('');
     expect(falandoComAPessoa(g, 'oi', 1000 + FICA_COM_A_PESSOA_MS)).toBe('');
     expect(falandoComAPessoa(null, 'oi', 2000)).toBe('');
+  });
+  it('Gustavo.S vê e responde os clientes de todos', () => {
+    expect(['Gustavo.S', 'gustavo.s', 'Ana.S', '', null].map(respondeTodos)).toEqual([true, true, false, false, false]);
   });
   it('guarda quem já esteve na conversa, sem repetir', () => {
     expect([pessoasDaConversa(['a'], ['a', 'b']), pessoasDaConversa(undefined)]).toEqual([['a', 'b'], []]);
