@@ -2018,6 +2018,66 @@ def excluir_varios(h):
     fim(ok=True, consultado=True, alterado=True, excluido=True, excluidos=feitos, falhas=falhas)
 
 
+def excluir_todos(h):
+    """Exclui de uma vez TODOS os lançamentos da consulta (08/12/2026, o Vitor, na 49: outubro do Bradesco importado em dobro no mesmo
+    lote e no mesmo segundo: "filtra só de 01 de out até 31 de out, deleta tudo e importa apenas um"). A empresa, a conta e o mês são
+    conferidos na tela; a quantidade ("Registros: 1/226") é desenhada e não se lê: quem pede simula antes e confere na foto. Marca
+    todas, Excluir, Sim, Atualizar. Com simular, tira a foto da pergunta e responde Não."""
+    simular = LANC.get('simular') is True
+    n = int(LANC.get('registros') or 0)
+    esperar_contabil_livre('carregar a consulta', 60)
+    time.sleep(1.5)
+    # o preencher já parou se a conta ou o período não fossem os pedidos; aqui a empresa tem de estar legível também
+    if not any(tipo(e) == 'Edit' and re.fullmatch(r'0*' + str(int(CODIGO)), (valor(e) or '').strip()) for e in itens(h)):
+        falhar('não consegui ler a empresa ' + CODIGO + ' na consulta; não excluí nada')
+    marcar_todas(h)
+    b = next((e for e in itens(h) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'excluir'), None)
+    if not b:
+        falhar('não achei o Excluir na barra da consulta')
+    passo(('simulando: ' if simular else '') + 'excluir os ' + str(n) + ' lançamentos da consulta')
+    clique('Excluir')
+    mouse.click(coords=meio(b))
+
+    def responder(quando, prazo, maximo):
+        feitas, limite = 0, time.time() + prazo
+        while time.time() < limite:
+            time.sleep(.5)
+            ms = mensagens()
+            if not ms:
+                if feitas and time.time() > limite - prazo + 4:
+                    break
+                continue
+            m = ms[0]
+            texto = (win32gui.GetWindowText(m) or '') + ': ' + texto_da_mensagem(m)
+            diag(quando + ', o Contábil perguntou: ' + texto)
+            sim, ok = botao_win32(m, 'Sim'), botao_win32(m, 'OK')
+            if simular:
+                motivo = 'simulei, nada excluído: ' + texto[:200]
+                try:
+                    import alterdata_tela
+                    motivo = alterdata_tela.resumo_do_erro(motivo, 'fiscal-' + RELATORIO)
+                except Exception:
+                    pass
+                responder_nao(m)
+                fim(ok=False, erro=motivo)
+            if feitas >= maximo or not (sim or ok):
+                falhar(quando + ' veio uma pergunta que não sei responder: ' + texto[:200])
+            win32gui.PostMessage(sim or ok, win32con.BM_CLICK, 0, 0)
+            feitas += 1
+            prazo = 8
+            limite = time.time() + prazo
+        return feitas
+    if not responder('ao excluir', 20, 2):
+        falhar('o Excluir não perguntou nada; confira a tela antes de pedir de novo')
+    esperar_contabil_livre('marcar os lançamentos para exclusão', 120)
+    passo('liberando a exclusão (Atualizar)')
+    atualizar_consulta(h)
+    responder('ao liberar a exclusão', 20, 2)
+    esperar_contabil_livre('excluir os lançamentos', 240)
+    passo('excluí os lançamentos da consulta (' + str(n) + ' no pedido)')
+    fim(ok=True, consultado=True, alterado=True, excluido=True, excluidos=n)
+
+
 def editar_lancamento(h):
     """Troca a conta credora do lançamento (03/12/2026, o Vitor: "clica 2 vezes dentro do lançamento e altera a conta credora para
     rescisões a pagar"). Duplo clique na primeira linha da consulta; só mexe se a tela mostrar o valor, o débito (a conta consultada) e
@@ -2294,7 +2354,7 @@ try:
     # no excluir, o lançamento que ficou aberto é o da conferência do pedido anterior, cortado pelo prazo de 9 min (06/12/2026: o 1º
     # pedido da 237 parou no meio e os outros 13 falharam com "há um lançamento aberto"): o excluir só abre para conferir, nunca
     # altera nada, então fecha sem gravar e segue
-    if aberto and LANC.get('acao') in ('excluir', 'excluirVarios'):
+    if aberto and LANC.get('acao') in ('excluir', 'excluirVarios', 'excluirTodos'):
         diag('fechei sem gravar o lançamento que ficou aberto (' + (win32gui.GetWindowText(aberto) or '')[:60] + ')')
         fechar_sem_gravar(aberto)
         time.sleep(1)
@@ -2326,6 +2386,8 @@ try:
         excluir_lancamento(form)
     if LANC.get('acao') == 'excluirVarios':
         excluir_varios(form)
+    if LANC.get('acao') == 'excluirTodos':
+        excluir_todos(form)
     if CONTRAPARTIDA:
         nome_conta = alterar_contrapartida(form)
         passo('contrapartida trocada para ' + CONTRAPARTIDA + ': a tela fica aberta')
