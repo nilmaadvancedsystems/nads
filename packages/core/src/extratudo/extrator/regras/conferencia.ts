@@ -4,9 +4,10 @@
 // Ordem das passadas (cada lançamento entra em uma linha só):
 //  0. se o sistema veio com todos os sinais trocados (o razão exportado ao contrário), inverte; o razão da conciliação do
 //     Alterdata vem sempre assim (o crédito positivo) e inverte sempre;
-//  1. conferido: mesma data e mesmo valor (entre vários, o de histórico mais parecido);
+//  1. conferido: mesma data e mesmo valor (entre vários, primeiro o do mesmo documento, depois o de histórico mais parecido);
 //  2. duplicado: o que sobrou e é igual (data, valor e histórico parecido) a um já conferido do
-//     mesmo lado — lançado duas vezes no sistema, ou repetido no extrato;
+//     mesmo lado — lançado duas vezes no sistema, ou repetido no extrato. Se o outro lado tem uma sobra do mesmo valor
+//     num dia próximo, não é cópia: é o lançamento daquele dia com a data errada, e espera o passo 3;
 //  2b. conferido pelo total do dia: a cobrança em lote (o banco credita num lançamento só, o razão lança
 //     cliente por cliente) — no mesmo dia, o que sobrou dos dois lados soma igual, no centavo;
 //  2c. depois do passo 3, o total do dia de novo e, no que ainda não fecha, lote a lote (os do sistema que somam
@@ -26,6 +27,9 @@ export const PARECIDO_OUTRO_DIA = 0.5;
 export const PARECIDO_DUPLICADO = 0.5;
 
 interface Item extends LancamentoDoArquivo { dia: number }
+
+/** Os números de documento do lançamento (5 algarismos ou mais), no histórico ou no texto do banco que o razão guarda. */
+const documentos = (x: LancamentoDoArquivo) => (x.historico + ' ' + (x.complemento || '')).match(/\b\d{5,}\b/g) as string[] | null ?? [];
 
 // no mesmo dia: o conferido e logo a cópia dele (duplicado), depois as outras pendências
 const ORDEM: Record<Situacao, number> = { ok: 0, duplicado: 1, diferente: 2, faltando: 3, amais: 4 };
@@ -53,38 +57,56 @@ export function conferir(extrato: LancamentoDoArquivo[], sistema: LancamentoDoAr
   const porDataValor = new Map<string, Item[]>();
   for (const c of C) { const k = c.data + '|' + c.valor; const l = porDataValor.get(k); if (l) l.push(c); else porDataValor.set(k, [c]); }
   const conferidosB = new Map<string, Item[]>(), conferidosC = new Map<string, Item[]>();
-  for (const b of B) {
+  const conferido = (b: Item, c: Item) => {
     const k = b.data + '|' + b.valor;
+    usadoB.add(b.id); usadoC.add(c.id);
+    linha({ situacao: 'ok', extrato: b, sistema: c, motivo: '' });
+    (conferidosB.get(k) || conferidosB.set(k, []).get(k)!).push(b);
+    (conferidosC.get(k) || conferidosC.set(k, []).get(k)!).push(c);
+  };
+  // 1a. o mesmo documento primeiro (Vitor, 08/12/2026, na 66: com vários Pix de 50,00 no dia e o histórico "Caixa" no razão,
+  // o que sobrava como "falta lançar" era o Pix de outra pessoa, que estava no razão)
+  for (const b of B) {
+    const iguaisNoDia = porDataValor.get(b.data + '|' + b.valor);
+    if (!iguaisNoDia) continue;
+    const docs = documentos(b);
+    const c = docs.length ? iguaisNoDia.find(x => !usadoC.has(x.id) && documentos(x).some(d => docs.includes(d))) : undefined;
+    if (c) conferido(b, c);
+  }
+  for (const b of B) {
+    if (usadoB.has(b.id)) continue;
     let melhor: Item | null = null, nota = -1;
-    for (const c of porDataValor.get(k) || []) {
+    for (const c of porDataValor.get(b.data + '|' + b.valor) || []) {
       if (usadoC.has(c.id)) continue;
       const p = parecido(b.historico, c.historico);
       if (p > nota) { nota = p; melhor = c; }
     }
-    if (!melhor) continue;
-    usadoB.add(b.id); usadoC.add(melhor.id);
-    linha({ situacao: 'ok', extrato: b, sistema: melhor, motivo: '' });
-    (conferidosB.get(k) || conferidosB.set(k, []).get(k)!).push(b);
-    (conferidosC.get(k) || conferidosC.set(k, []).get(k)!).push(melhor);
+    if (melhor) conferido(b, melhor);
   }
 
-  // 2. duplicados
-  for (const c of C) {
-    if (usadoC.has(c.id)) continue;
-    const g = conferidosC.get(c.data + '|' + c.valor);
-    if (g && g.some(o => parecido(o.historico, c.historico) >= PARECIDO_DUPLICADO)) {
+  // 2. duplicados. O que tem uma sobra do mesmo valor do outro lado, num dia próximo, espera o passo 3 (Vitor, 08/12/2026, na
+  // 66: "ta dando pendencia que nao existe" — o Pix de 01/06 lançado em 02/06, dia que já tinha outro de 50,00, saía como
+  // "falta lançar" num dia e "lançado duas vezes: exclua um" no outro; era um lançamento só, com a data errada)
+  const esperando = new Set<string>();
+  const duplicados = (esperar: boolean) => {
+    const livresB = B.filter(b => !usadoB.has(b.id)), livresC = C.filter(c => !usadoC.has(c.id));
+    const temVizinho = (x: Item, outros: Item[]) => esperar && outros.some(o => o.valor === x.valor && Math.abs(o.dia - x.dia) <= tolerancia);
+    const ehCopia = (x: Item, conferidos: Map<string, Item[]>) =>
+      (conferidos.get(x.data + '|' + x.valor) || []).some(o => parecido(o.historico, x.historico) >= PARECIDO_DUPLICADO);
+    for (const c of livresC) {
+      if (!ehCopia(c, conferidosC)) continue;
+      if (temVizinho(c, livresB)) { esperando.add(c.id); continue; }
       usadoC.add(c.id);
       linha({ situacao: 'duplicado', extrato: null, sistema: c, ladoDuplicado: 'sistema', motivo: 'Lançado mais de uma vez no sistema' });
     }
-  }
-  for (const b of B) {
-    if (usadoB.has(b.id)) continue;
-    const g = conferidosB.get(b.data + '|' + b.valor);
-    if (g && g.some(o => parecido(o.historico, b.historico) >= PARECIDO_DUPLICADO)) {
+    for (const b of livresB) {
+      if (!ehCopia(b, conferidosB)) continue;
+      if (temVizinho(b, livresC)) { esperando.add(b.id); continue; }
       usadoB.add(b.id);
       linha({ situacao: 'duplicado', extrato: b, sistema: null, ladoDuplicado: 'banco', motivo: 'Aparece repetido no extrato e só uma vez no sistema' });
     }
-  }
+  };
+  duplicados(true);
 
   // 2b. pelo total do dia (Vitor, 01/10/2026; a 292 no Sicoob): "CRÉD.LIQ.COBRANÇA DOC.: 1820477" 5.852,54 no extrato
   // e, no razão, os clientes daquele lote (com descontos e juros dentro). No mesmo dia, se o que sobrou do extrato soma
@@ -92,8 +114,8 @@ export function conferir(extrato: LancamentoDoArquivo[], sistema: LancamentoDoAr
   const soma = (l: Item[]) => l.reduce((t, x) => t + x.valor, 0);
   const sobrasPorDia = () => {
     const sb = new Map<number, Item[]>(), sc = new Map<number, Item[]>();
-    for (const b of B) if (!usadoB.has(b.id)) (sb.get(b.dia) || sb.set(b.dia, []).get(b.dia)!).push(b);
-    for (const c of C) if (!usadoC.has(c.id)) (sc.get(c.dia) || sc.set(c.dia, []).get(c.dia)!).push(c);
+    for (const b of B) if (!usadoB.has(b.id) && !esperando.has(b.id)) (sb.get(b.dia) || sb.set(b.dia, []).get(b.dia)!).push(b);
+    for (const c of C) if (!usadoC.has(c.id) && !esperando.has(c.id)) (sc.get(c.dia) || sc.set(c.dia, []).get(c.dia)!).push(c);
     return { sb, sc };
   };
   const conferirGrupo = (bs: Item[], cs: Item[], motivo: string) => {
@@ -136,6 +158,10 @@ export function conferir(extrato: LancamentoDoArquivo[], sistema: LancamentoDoAr
       if (melhor) casar(b, melhor, { tipoDiferenca: 'data', motivo: 'Data diferente: ' + dist + (dist === 1 ? ' dia' : ' dias') });
     }
   }
+
+  // a cópia que esperava e não achou par no passo 3 é duplicada mesmo
+  esperando.clear();
+  duplicados(false);
 
   // 3b. tirado o que só mudou de data, o resto do dia pode fechar; o que ainda não fecha, lote a lote: os
   // lançamentos do sistema do mesmo dia que somam exatamente cada lote do extrato (assim só o que está errado sobra)
