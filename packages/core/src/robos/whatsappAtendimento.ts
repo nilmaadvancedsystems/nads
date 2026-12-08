@@ -1639,6 +1639,20 @@ export function mensagemDoGrupo(m: unknown): { jid: string; mensagem: MensagemDa
   return { jid, mensagem: { ...x.mensagem, ...(midia ? { midia } : {}), ...(x.mensagem.de === 'cliente' ? { por: texto(msg.pushName) || numeroFormatado(quem.split('@')[0]), participante: texto(key.participant) || texto(msg.participant) } : {}) } };
 }
 
+/**
+ * O arquivo que ficou na conversa só pelo nome (as mensagens de antes do Baixar, 08/12/2026); null = não é arquivo, ou já dá
+ * para baixar. O id é o que o Baixar manda: o robô pede a mensagem ao celular do escritório e baixa.
+ */
+export function arquivoAntigo(m: MensagemDaConversa): { id: string; nome: string; tipo: MidiaDaMensagem['tipo'] } | null {
+  if (m.midia || m.apagada || m.especial) return null;
+  const id = 'antiga|' + m.em + '|' + m.texto.slice(0, 200);
+  const nome = /^(?:📎 ([^\n]+\.\w{3,4})$|\(arquivo ([^\n]+)\)$|mandou uma? [^:(\n]+\(([^)\n]+\.\w{3,4})\))/m.exec(m.texto)?.slice(1).find(Boolean);
+  if (nome) return { id, nome, tipo: 'document' };
+  const solta = /^(?:mandou uma? (foto|áudio|vídeo)(?=$|:)|(🎤) Áudio$|(Figurinha)$)/.exec(m.texto);
+  if (!solta) return null;
+  return solta[1] === 'foto' ? { id, nome: 'foto.jpg', tipo: 'image' } : solta[1] === 'vídeo' ? { id, nome: 'video.mp4', tipo: 'video' } : solta[3] ? { id, nome: 'figurinha.webp', tipo: 'sticker' } : { id, nome: 'audio.ogg', tipo: 'audio' };
+}
+
 /** As mensagens antigas entram na conversa, em ordem e sem repetir o que o robô já tinha guardado; a espera não muda. */
 export function comHistorico(atual: unknown, numero: string, antigas: readonly MensagemDaConversa[], empresa: EmpresaDoAtendimento | null, pessoas: readonly string[], nome = ''): Record<string, unknown> {
   const a = obj(atual) || {};

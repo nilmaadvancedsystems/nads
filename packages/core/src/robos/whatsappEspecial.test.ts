@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { arquivoAntigo } from './whatsappAtendimento';
 import { conteudoDoEspecial, lerEspecial, pixParaCopiar, textoDoEspecial, type PixDaConversa } from './whatsappEspecial';
 
 describe('a enquete, o evento e o contato da conversa', () => {
@@ -29,5 +30,14 @@ describe('a enquete, o evento e o contato da conversa', () => {
     expect(JSON.stringify(conteudoDoEspecial(e))).toContain('FN:João da Padaria\\nTEL;type=CELL;type=VOICE;waid=5538999990000:+5538999990000');
     expect(() => lerEspecial({ tipo: 'contato', nome: 'x', numero: '1' })).toThrow('número');
     expect(() => lerEspecial(null)).toThrow('não existe');
+  });
+});
+
+describe('o arquivo que ficou na conversa só pelo nome', () => {
+  it('o documento, a foto e o áudio dão para pedir; o texto e o que já tem o arquivo, não', () => {
+    const de = (texto: string, mais = {}) => arquivoAntigo({ de: 'cliente', em: '2026-11-16T19:34:00.000Z', texto, ...mais });
+    expect(de('mandou um PDF (Extrato.pdf)')).toEqual({ id: 'antiga|2026-11-16T19:34:00.000Z|mandou um PDF (Extrato.pdf)', nome: 'Extrato.pdf', tipo: 'document' });
+    expect(['mandou uma foto: olha', 'mandou um áudio', 'mandou um vídeo', '🎤 Áudio', 'Figurinha', '📎 nota.xlsx\nsegue'].map(x => de(x)?.tipo)).toEqual(['image', 'audio', 'video', 'audio', 'sticker', 'document']);
+    expect([de('Segue o extrato'), de('mandou uma fotografia'), de('mandou um PDF (a.pdf)', { apagada: true })]).toEqual([null, null, null]);
   });
 });

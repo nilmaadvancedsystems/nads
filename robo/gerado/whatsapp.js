@@ -2094,6 +2094,35 @@ function mensagemDoGrupo(m) {
 		}
 	};
 }
+function arquivoAntigo(m) {
+	if (m.midia || m.apagada || m.especial) return null;
+	const id = "antiga|" + m.em + "|" + m.texto.slice(0, 200);
+	const nome = /^(?:📎 ([^\n]+\.\w{3,4})$|\(arquivo ([^\n]+)\)$|mandou uma? [^:(\n]+\(([^)\n]+\.\w{3,4})\))/m.exec(m.texto)?.slice(1).find(Boolean);
+	if (nome) return {
+		id,
+		nome,
+		tipo: "document"
+	};
+	const solta = /^(?:mandou uma? (foto|áudio|vídeo)(?=$|:)|(🎤) Áudio$|(Figurinha)$)/.exec(m.texto);
+	if (!solta) return null;
+	return solta[1] === "foto" ? {
+		id,
+		nome: "foto.jpg",
+		tipo: "image"
+	} : solta[1] === "vídeo" ? {
+		id,
+		nome: "video.mp4",
+		tipo: "video"
+	} : solta[3] ? {
+		id,
+		nome: "figurinha.webp",
+		tipo: "sticker"
+	} : {
+		id,
+		nome: "audio.ogg",
+		tipo: "audio"
+	};
+}
 function comHistorico(atual, numero, antigas, empresa, pessoas, nome = "") {
 	const a = obj(atual) || {};
 	const guardadas = lerConversa("", a).mensagens;
@@ -7653,6 +7682,7 @@ exports.TIPO_DO_CONTATO = TIPO_DO_CONTATO;
 exports.aberturaCom = aberturaCom;
 exports.acrescimoNaTarefa = acrescimoNaTarefa;
 exports.aindaEspera = aindaEspera;
+exports.arquivoAntigo = arquivoAntigo;
 exports.assinaturaDaMensagem = assinaturaDaMensagem;
 exports.avisarDoAudio = avisarDoAudio;
 exports.avisoDaEquipeAoCliente = avisoDaEquipeAoCliente;

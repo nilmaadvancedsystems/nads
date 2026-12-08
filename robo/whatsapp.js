@@ -717,10 +717,43 @@ const MAX_BAIXAR_BYTES = 25 * 1024 * 1024;
 /** O Baixar da conversa (tipo W.TIPO_DO_ARQUIVO_DA_CONVERSA, 08/12/2026): só para quem vê a conversa. */
 async function atenderArquivo(p) {
   const c = await conversaDeQuemPede(p, p.conversa);
-  const m = (c.mensagens || []).map(x => x.midia).find(x => x && x.id === p.mensagem);
+  const m = String(p.mensagem).startsWith('antiga|') ? await midiaAntiga(c, p) : (c.mensagens || []).map(x => x.midia).find(x => x && x.id === p.mensagem);
   if (!m) throw new Error('não achei o arquivo na conversa');
   const buffer = await arquivoDaMensagem(m);
   return { status: 'concluido', concluidoEm: agoraIso(), url: await guardarPorMeiaHora(m.nome, m.mime, buffer) };
+}
+
+/**
+ * O arquivo de uma mensagem antiga, que está na conversa só pelo nome (08/12/2026: "nao consigo relogar pois estou em casa"):
+ * pede as mensagens daquela época ao celular do escritório (ele precisa estar com internet; o cliente não recebe nada). Elas
+ * chegam pelo messaging-history.set e o comHistorico completa a que já estava guardada. O pedido parte da mensagem seguinte
+ * que tem id; sem nenhuma, tenta só pela hora.
+ */
+const donosPedidos = new Map();
+let esperaDoCelular = 1000;
+async function midiaAntiga(c, p) {
+  const alvo = (c.mensagens || []).find(x => { const a = W.arquivoAntigo(x); return a && a.id === p.mensagem; });
+  if (!alvo) throw new Error('não achei o arquivo na conversa');
+  if (estado.situacao !== 'conectado' || !sock || typeof sock.fetchMessageHistory !== 'function') throw new Error('o WhatsApp do robô não está conectado');
+  const grupo = W.ehGrupo(String(c.numero));
+  const pelo = R.jidDe(c.numero);
+  const lid = grupo || !sock.signalRepository || !sock.signalRepository.lidMapping ? '' : await sock.signalRepository.lidMapping.getLIDForPN(pelo).catch(() => '');
+  if (lid) donosPedidos.set(String(lid), pelo);
+  if (c.jid && /@lid$/.test(String(c.jid))) donosPedidos.set(String(c.jid), pelo);
+  const jids = grupo ? [String(c.numero)] : [...new Set([c.jid, lid, pelo].filter(Boolean).map(String))].slice(0, 2);
+  const depois = (c.mensagens || []).filter(x => x.wid && x.em > alvo.em).sort((a, b) => a.em.localeCompare(b.em))[0];
+  for (const jid of jids) {
+    const key = depois ? Object.assign(chaveDaMensagem(c, depois), { remoteJid: jid }) : { id: '3EB0' + require('crypto').randomBytes(9).toString('hex').toUpperCase(), remoteJid: jid, fromMe: false };
+    await sock.fetchMessageHistory(50, key, Date.parse(depois ? depois.em : alvo.em) + (depois ? 0 : 60000));
+    for (let i = 0; i < 10; i++) {
+      await esperar(esperaDoCelular);
+      const agora = (await st.db.collection('solicitacoesEmail').doc(String(p.conversa)).get()).data() || {};
+      const veio = (agora.mensagens || []).find(x => x.midia && x.em === alvo.em && x.texto === alvo.texto);
+      if (veio) { st.log('whatsapp: o celular mandou um arquivo antigo'); return veio.midia; }
+    }
+  }
+  st.log('whatsapp: o celular não mandou o arquivo antigo (' + (depois ? 'com' : 'sem') + ' mensagem de referência, ' + jids.length + ' tentativa(s))');
+  throw new Error('o celular do escritório não mandou esse arquivo antigo. Veja se ele está com internet, ou leia o QR code de novo');
 }
 
 /** Quem pede vê esta conversa? Devolve a conversa; senão, erro com o motivo. */
@@ -860,7 +893,7 @@ async function guardarDoCelular(m) {
 async function trazerHistorico(h) {
   // a trava (liberado) é do que sai: guardar o que já estava no celular não manda nada a ninguém
   if (!st || !chaves.conversas) return;
-  const donos = new Map((h.lidPnMappings || []).map(x => [String(x.lid), String(x.pn)]));
+  const donos = new Map([...donosPedidos, ...(h.lidPnMappings || []).map(x => [String(x.lid), String(x.pn)])]);
   // o nome de cada um na agenda do celular (ou no perfil)
   const nomes = new Map();
   for (const c of h.contacts || []) {
@@ -1661,6 +1694,7 @@ function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, l
   if (fotoFalsa) baixarFoto = fotoFalsa;
   if (guardarFalso) guardarPorMeiaHora = guardarFalso;
   equipeLida = { em: 0, lista: [] };
+  esperaDoCelular = 1;
   if (midiaFalsa) baixarMidia = midiaFalsa;
   if (transcreverFalso) transcrever = transcreverFalso;
   filaDaConversa = Promise.resolve();

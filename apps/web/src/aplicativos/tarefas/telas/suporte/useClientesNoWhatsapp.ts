@@ -38,9 +38,6 @@ const ultimaDoCliente = (c: robos.ConversaNaTela) => [...c.mensagens].reverse().
 const inicial = (nome: string) => (/[\p{L}\p{N}]/u.exec(nome)?.[0] || '?').toUpperCase();
 const com = (lista: readonly string[], id: string) => (lista.includes(id) ? lista.filter(x => x !== id) : [...lista, id]);
 
-/** o nome do arquivo que foi na mensagem, quando só ficou o nome (as de antes do botão Baixar) */
-const semMidia = (m: robos.MensagemDaConversa) => (m.midia || m.apagada || m.especial ? '' : /^(?:📎 ([^\n]+\.\w{3,4})$|\(arquivo ([^\n]+)\)$|mandou um[a]? [^:(\n]+\(([^)\n]+\.\w{3,4})\))/m.exec(m.texto)?.slice(1).find(Boolean) || '');
-
 /** os papéis de parede das Configurações (a cor fica no CSS, .papel-<id>) */
 export const PAPEIS = [{ id: 'padrao', nome: 'padrão' }, { id: 'verde', nome: 'verde' }, { id: 'azul', nome: 'azul' }, { id: 'roxo', nome: 'roxo' }, { id: 'vinho', nome: 'vinho' }, { id: 'terra', nome: 'terra' }] as const;
 export interface PrefsDoZap { papel: typeof PAPEIS[number]['id']; desenhos: boolean; letra: 'pequena' | 'media' | 'grande'; enter: boolean; avisos: boolean; previa: boolean; som: boolean }
@@ -52,7 +49,7 @@ const PREFS: PrefsDoZap = { papel: 'padrao', desenhos: true, letra: 'media', ent
 interface Saindo { conversa: string; texto: string }
 /** O arquivo de uma mensagem: buscando, o link (a foto, o áudio e o vídeo abrem na conversa) ou o erro. */
 interface ArquivoBuscado { buscando?: boolean; url?: string; erro?: string; em: number }
-/** O arquivo da mensagem na tela (sem id = só ficou o nome, não dá para baixar) */
+/** O arquivo da mensagem na tela */
 export interface ArquivoNaTela extends Partial<ArquivoBuscado> { id: string; nome: string; tipo: robos.MidiaDaMensagem['tipo']; detalhe: string; segundos?: number; voz?: boolean }
 /** O contato em edição; fixo = o número é o da conversa */
 export interface ContatoEmEdicao extends robos.ContatoDoWhatsapp { fixo: boolean; busca: string; gravando: boolean; erro: string }
@@ -232,6 +229,11 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   });
   const noFiltro = (c: robos.ConversaNaTela) => (filtro === 'arquivadas' ? arquivadas.includes(c.id) : (!arquivadas.includes(c.id) || meEsperam.has(c.id))
     && (filtro === 'todas' || (filtro === 'grupos' ? c.grupo : filtro === 'favoritas' ? favoritas.includes(c.id) : c.naoLidas > 0 || meEsperam.has(c.id) || marcadas.includes(c.id))));
+  /** o arquivo de antes do Baixar: o robô pede ao celular quando a pessoa clica */
+  const antigo = (m: robos.MensagemDaConversa) => {
+    const a = robos.arquivoAntigo(m);
+    return a && { ...a, detalhe: (/\.([a-z0-9]+)$/i.exec(a.nome)?.[1] || '').toUpperCase(), ...(arquivos[a.id] || {}) };
+  };
   const qc = buscaNaConversa.trim().toLowerCase();
   const daCitada = aberta?.mensagens.find(m => m.wid === (citada || editando));
   const qe = contato?.busca.trim().toLowerCase() || '';
@@ -261,10 +263,10 @@ export function useClientesNoWhatsapp(ligada: boolean) {
       numero: aberta.numeroFormatado,
       mensagens: aberta.mensagens.map((m, i, l) => ({
         id: m.em + '-' + i, ancora: m.em + '|' + (m.wid || ''), primeira: !i || (l[i - 1].de === 'cliente') !== (m.de === 'cliente') || dia(l[i - 1].em) !== dia(m.em), estrela: !!m.wid && estrelas.includes(aberta.id + '|' + m.wid), wid: m.wid || '', minha: m.de !== 'cliente', quem: m.de === 'cliente' ? (aberta.grupo ? m.por || '' : '') : m.de === 'equipe' ? m.por || 'Equipe' : 'Robô',
-        texto: m.midia || semMidia(m) ? m.texto.replace(/^(\(arquivo [^\n]+\)|mandou um[a]? [^:(]+(\([^)]*\))?(: )?|📎 [^\n]+\n?|🎤 Áudio|Figurinha)/, '') : m.texto, hora: hora(m.em), tique: m.tique || '', apagada: !!m.apagada, editada: !!m.editada, cita: m.cita || null, reacoes: Object.values(m.reacoes || {}).join(' '),
+        texto: m.midia || robos.arquivoAntigo(m) ? m.texto.replace(/^(\(arquivo [^\n]+\)|mandou um[a]? [^:(]+(\([^)]*\))?(: )?|📎 [^\n]+\n?|🎤 Áudio|Figurinha)/, '') : m.texto, hora: hora(m.em), tique: m.tique || '', apagada: !!m.apagada, editada: !!m.editada, cita: m.cita || null, reacoes: Object.values(m.reacoes || {}).join(' '),
         especial: m.especial || null, encaminhada: !!m.encaminhada,
-        podeEditar: m.de === 'equipe' && !m.midia && !m.especial && !semMidia(m) && !m.apagada && Date.now() - Date.parse(m.em) < robos.EDITAR_ATE_MS,
-        arquivo: (m.midia ? { id: m.midia.id, nome: m.midia.nome, tipo: m.midia.tipo, segundos: m.midia.segundos, voz: m.midia.voz, detalhe: [(/\.([a-z0-9]+)$/i.exec(m.midia.nome)?.[1] || 'arquivo').toUpperCase(), m.midia.tamanho && (m.midia.tamanho > 1048576 ? Math.round(m.midia.tamanho / 1048576) + ' MB' : Math.max(1, Math.round(m.midia.tamanho / 1024)) + ' KB')].filter(Boolean).join(' • '), ...(arquivos[m.midia.id] || {}) } : semMidia(m) ? { id: '', nome: semMidia(m), tipo: 'document', detalhe: (/\.([a-z0-9]+)$/i.exec(semMidia(m))?.[1] || '').toUpperCase() } : null) as ArquivoNaTela | null,
+        podeEditar: m.de === 'equipe' && !m.midia && !m.especial && !robos.arquivoAntigo(m) && !m.apagada && Date.now() - Date.parse(m.em) < robos.EDITAR_ATE_MS,
+        arquivo: (m.midia ? { id: m.midia.id, nome: m.midia.nome, tipo: m.midia.tipo, segundos: m.midia.segundos, voz: m.midia.voz, detalhe: [(/\.([a-z0-9]+)$/i.exec(m.midia.nome)?.[1] || 'arquivo').toUpperCase(), m.midia.tamanho && (m.midia.tamanho > 1048576 ? Math.round(m.midia.tamanho / 1048576) + ' MB' : Math.max(1, Math.round(m.midia.tamanho / 1024)) + ' KB')].filter(Boolean).join(' • '), ...(arquivos[m.midia.id] || {}) } : antigo(m)) as ArquivoNaTela | null,
         dia: !i || dia(l[i - 1].em) !== dia(m.em) ? dia(m.em) : '',
       })),
       saindo: saindo?.conversa === aberta.id ? saindo.texto : '',

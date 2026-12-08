@@ -95,10 +95,10 @@ function ArquivoDaMensagem({ a, vm }: { a: Arquivo; vm: VmDosClientes }) {
   return (
     <span className="zap-arquivo">
       {a.url && (a.tipo === 'image' || a.tipo === 'sticker') ? <img src={a.url} alt={a.nome} />
-        : a.id && a.tipo === 'audio' ? <AudioDoZap a={a} vm={vm} />
+        : a.tipo === 'audio' ? <AudioDoZap a={a} vm={vm} />
           : a.url && a.tipo === 'video' ? <video src={a.url} controls /> : (
-            <button type="button" className="zap-documento" disabled={a.buscando || !a.id} title={!a.id ? a.nome : ABRIR[a.tipo] || 'Baixar ' + a.nome} onClick={() => (ABRIR[a.tipo] ? vm.ver(a) : vm.baixar(a))}>
-              {ABRIR[a.tipo] ? <IconeDoZap nome="midia" /> : <IconeDoArquivo nome={a.nome} />}<span><b>{ABRIR[a.tipo] || a.nome}</b><small>{a.buscando ? 'Buscando…' : a.detalhe}</small></span>{a.id && <IconeDoZap nome={ABRIR[a.tipo] ? 'seta' : 'baixar'} />}
+            <button type="button" className="zap-documento" disabled={a.buscando} title={ABRIR[a.tipo] || 'Baixar ' + a.nome} onClick={() => (ABRIR[a.tipo] ? vm.ver(a) : vm.baixar(a))}>
+              {ABRIR[a.tipo] ? <IconeDoZap nome="midia" /> : <IconeDoArquivo nome={a.nome} />}<span><b>{ABRIR[a.tipo] || a.nome}</b><small>{a.buscando ? 'Buscando…' : a.detalhe}</small></span><IconeDoZap nome={ABRIR[a.tipo] ? 'seta' : 'baixar'} />
             </button>
           )}
       {a.erro && <span className="zap-arquivo-erro" role="alert">{a.erro}</span>}
@@ -119,7 +119,7 @@ function ItensDaMensagem({ m, vm, fazer }: { m: Mensagem; vm: VmDosClientes; faz
       <span className="zap-reagir">{REACOES.map(e => <button key={e} type="button" aria-label={'Reagir com ' + e} onClick={fazer(() => vm.reagir(m.wid, e))}>{e}</button>)}</span>
       <ItemDoMenu icone="responder" onClick={fazer(() => vm.citar(m.wid))}>Responder</ItemDoMenu>
       {m.texto && <ItemDoMenu icone="copiar" onClick={fazer(() => vm.copiar(m.texto))}>Copiar</ItemDoMenu>}
-      {m.arquivo?.id && <ItemDoMenu icone="baixar" onClick={fazer(() => { if (m.arquivo) vm.baixar(m.arquivo); })}>Baixar</ItemDoMenu>}
+      {m.arquivo && <ItemDoMenu icone="baixar" onClick={fazer(() => { if (m.arquivo) vm.baixar(m.arquivo); })}>Baixar</ItemDoMenu>}
       <ItemDoMenu icone="encaminhar" onClick={fazer(() => vm.encaminhar(m.wid))}>Encaminhar</ItemDoMenu>
       <ItemDoMenu icone="estrela" onClick={fazer(() => vm.estrelar(m.wid))}>{m.estrela ? 'Desfavoritar' : 'Favoritar'}</ItemDoMenu>
       {m.podeEditar && <ItemDoMenu icone="lapis" onClick={fazer(() => vm.editar(m.wid, m.texto))}>Editar</ItemDoMenu>}

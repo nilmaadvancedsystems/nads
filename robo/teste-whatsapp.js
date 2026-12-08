@@ -680,6 +680,22 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('a enquete sai como enquete e fica na conversa', [brutas[brutas.length - 1].conteudo.poll.values, c(g).mensagens[2].texto, c(g).mensagens[2].especial.tipo], [['Seg', 'Ter'], '📊 Qual dia?\n○ Seg\n○ Ter', 'enquete']);
   }
 
+  // ---------- 6j0f. o arquivo antigo, que está só pelo nome: o robô pede ao celular (08/12/2026) ----------
+  for (const responde of [true, false]) {
+    const { db, sock } = cenario({ conversas: true });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'admin'] });
+    const id = W.idDaConversa(CLIENTE_FONE);
+    const chegou = chega(CLIENTE_FONE, { documentMessage: { fileName: 'Extrato.pdf', mimetype: 'application/pdf', directPath: '/v/x', mediaKey: Buffer.from('chave'), fileLength: 4 } });
+    const { mensagem } = W.mensagemDoHistorico(chegou);
+    const soONome = { de: 'cliente', texto: mensagem.texto, em: mensagem.em };
+    db._docs.set('solicitacoesEmail/' + id, W.conversaComMensagem(null, CLIENTE_FONE, soONome, null));
+    const pedidos = [];
+    sock.fetchMessageHistory = async (n, key) => { pedidos.push(key.remoteJid); if (responde) await Z.trazerHistorico({ messages: [chegou] }); };
+    let r = null, erro = '';
+    await Z.atenderArquivo({ conversa: id, mensagem: W.arquivoAntigo(soONome).id, criadoPorUid: 'u1' }).then(x => { r = x; }, e => { erro = e.message; });
+    igual('o arquivo antigo ' + (responde ? 'vem do celular' : 'não veio: diz o que fazer'), [!!(r && r.url), /celular do escritório não mandou/.test(erro), pedidos.length, sock.mandadas.length], responde ? [true, false, 1, 0] : [false, true, 1, 0]);
+  }
+
   // ---------- 6j1. a pessoa passa a pergunta para a IA (08/12/2026) ----------
   for (const responde of [true, false]) {
     const { db, sock } = cenario({ autoatendimento: true, conversas: true, ia: true, empresaDeTeste: '123' });
