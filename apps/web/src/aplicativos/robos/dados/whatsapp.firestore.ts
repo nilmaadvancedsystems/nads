@@ -127,7 +127,7 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
       const d = r.contatoParaGravar(c, { nome: por, uid: conta.uid }, new Date().toISOString());
       await setDoc(doc(db, 'solicitacoesEmail', r.idDoContato(String(d.numero))), d);
       // a conversa já aberta muda na hora; as próximas mensagens o robô grava com o contato
-      if (conversa) await updateDoc(doc(db, 'solicitacoesEmail', conversa), { nome: d.nome, codigo: d.codigo, empresa: d.empresa, clienteId: '' });
+      if (conversa) await updateDoc(doc(db, 'solicitacoesEmail', conversa), { nome: d.nome, codigo: c.empresas[0]?.codigo || '', empresa: c.empresas[0]?.nome || '', outras: c.empresas.slice(1), clienteId: '' });
     },
     async contatos() {
       return (await getDocs(query(collection(db, 'solicitacoesEmail'), where('tipo', '==', r.TIPO_DO_CONTATO)))).docs.map(d => r.lerContato(d.data())).filter(c => c.numero);

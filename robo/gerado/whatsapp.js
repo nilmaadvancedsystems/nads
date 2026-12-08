@@ -1994,7 +1994,8 @@ const fotoDe = (a) => ({
 		foto: texto(a.foto),
 		fotoEm: texto(a.fotoEm)
 	} : {},
-	...a.jid ? { jid: texto(a.jid) } : {}
+	...a.jid ? { jid: texto(a.jid) } : {},
+	...Array.isArray(a.outras) && a.outras.length ? { outras: empresasDe(a.outras) } : {}
 });
 const fotoVelha = (a, agora) => !(agora - Date.parse(texto(obj(a)?.fotoEm)) < 6048e5);
 const espera = (uids) => ({
@@ -2156,7 +2157,8 @@ function lerConversa(id, bruto) {
 		id,
 		numero: texto(d.numero),
 		numeroFormatado: ehGrupo(texto(d.numero)) ? "Grupo" : numeroFormatado(d.numero),
-		empresa: texto(d.empresa) || texto(d.nome) || (ehGrupo(texto(d.numero)) ? "Grupo" : numeroFormatado(d.numero)),
+		outras: empresasDe(d.outras),
+		empresa: empresasDe(d.outras).length && texto(d.nome) || texto(d.empresa) || texto(d.nome) || (ehGrupo(texto(d.numero)) ? "Grupo" : numeroFormatado(d.numero)),
 		nome: texto(d.nome),
 		codigo: texto(d.codigo),
 		clienteId: texto(d.clienteId),
@@ -2164,6 +2166,7 @@ function lerConversa(id, bruto) {
 		ultimaDe: quem(d.ultimaDe),
 		ultimaTexto: texto(d.ultimaTexto),
 		mensagens,
+		razao: texto(d.empresa),
 		naoLidas: Number(d.naoLidas) || 0,
 		grupo: ehGrupo(texto(d.numero)),
 		esperaDe: pessoasDaConversa(d.esperaDe),
@@ -2194,14 +2197,17 @@ function pedidoDaEquipe(c, mensagem, por, arquivo = "") {
 	};
 }
 const TIPO_DO_CONTATO = "whatsapp-contato";
+const empresasDe = (v) => (Array.isArray(v) ? v : []).map(obj).filter((x) => !!x).map((x) => ({
+	codigo: texto(x.codigo),
+	nome: texto(x.nome)
+})).filter((x) => x.codigo);
 const idDoContato = (numero) => idDaConversa(numero).replace("whatsapp-conversa-", "whatsapp-contato-");
 function lerContato(bruto) {
 	const d = obj(bruto) || {};
 	return {
 		numero: numeroDoWhatsapp(d.numero),
 		nome: texto(d.nome),
-		codigo: texto(d.codigo),
-		empresa: texto(d.empresa)
+		empresas: empresasDe(d.empresas)
 	};
 }
 function contatoParaGravar(c, por, agora) {
@@ -2213,8 +2219,10 @@ function contatoParaGravar(c, por, agora) {
 		status: "contato",
 		numero,
 		nome: c.nome.trim().slice(0, 80),
-		codigo: c.codigo,
-		empresa: c.codigo ? c.empresa.slice(0, 120) : "",
+		empresas: c.empresas.slice(0, 9).map((e) => ({
+			codigo: e.codigo,
+			nome: e.nome.slice(0, 120)
+		})),
 		atualizadoEm: agora,
 		criadoPor: por.nome,
 		criadoPorUid: por.uid

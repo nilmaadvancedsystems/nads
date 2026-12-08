@@ -20,9 +20,9 @@ export function useModuloWhatsapp() {
   const [registrados, setRegistrados] = useState<robos.ContatoDoWhatsapp[]>([]);
   useEffect(() => { if (escolhendo) conversasDoWhatsapp().contatos().then(setRegistrados, () => setRegistrados([])); }, [escolhendo]);
   const clientes = empresas.filter(e => e.codigo != null)
-    .map(e => ({ codigo: String(e.codigo), nome: e.nome, numero: robos.numeroDoWhatsapp(contatos.get(e.codigo as number)?.whatsapp), contato: '' }))
+    .map(e => ({ codigo: String(e.codigo), nome: e.nome, numero: robos.numeroDoWhatsapp(contatos.get(e.codigo as number)?.whatsapp), contato: '', razao: '' }))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-  const com = [...registrados.map(c => ({ codigo: c.codigo, nome: c.nome, numero: c.numero, contato: c.empresa || 'Contato' })), ...clientes.filter(c => c.numero)], sem = clientes.filter(c => !c.numero);
+  const com = [...registrados.map(c => ({ codigo: c.empresas[0]?.codigo || '', nome: c.nome, numero: c.numero, contato: c.empresas.map(e => e.nome).join(', ') || 'Contato', razao: c.empresas[0]?.nome || '' })), ...clientes.filter(c => c.numero)], sem = clientes.filter(c => !c.numero);
   const q = busca.trim().toLowerCase();
   return {
     zap, escolhendo, busca, setBusca, filtro, setFiltro,
@@ -30,9 +30,9 @@ export function useModuloWhatsapp() {
     clientes: (filtro === 'com' ? com : sem).filter(c => !q || (c.codigo + ' ' + c.nome).toLowerCase().includes(q)).map(c => ({ ...c, formatado: robos.numeroFormatado(c.numero) })),
     novaConversa: () => { setBusca(''); setFiltro('com'); setEscolhendo(true); },
     voltar: () => { setBusca(''); setEscolhendo(false); },
-    conversarCom(c: { codigo: string; nome: string; numero: string; contato: string }) {
+    conversarCom(c: { codigo: string; nome: string; numero: string; contato: string; razao: string }) {
       if (!c.numero) return;
-      zap.conversarCom({ numero: c.numero, codigo: c.codigo, empresa: c.contato ? (c.codigo ? c.contato : '') : c.nome, nome: c.contato ? c.nome : '' });
+      zap.conversarCom({ numero: c.numero, codigo: c.codigo, empresa: c.contato ? c.razao : c.nome, nome: c.contato ? c.nome : '' });
       setBusca('');
       setEscolhendo(false);
     },

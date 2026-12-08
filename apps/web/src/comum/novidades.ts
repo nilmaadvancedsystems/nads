@@ -6,6 +6,9 @@ import { imitacaoAtual, useImitacao } from './imitacao';
 import { modoDesenvolvedor, useModoDesenvolvedor } from './modoDesenvolvedor';
 
 export const NOVIDADES = {
+  /** o WhatsApp dos clientes (08/12/2026: "muda pra dev isso o mais rapido possivel"): o módulo, a aba do balão e o aviso; ficou
+   *  para todos por umas horas, e voltou a ser só do modo desenvolvedor */
+  whatsapp: { desde: '08/12/2026', aprovada: false },
   /** o Início repaginado (13/11/2026: só no modo desenvolvedor "até eu testar tudo"; aprovado no mesmo dia, para todos: "pode tirar
    *  do modo desenvolvedor e publicar para todos os usuarios, a nova versao do inicio!") */
   'inicio-novo': { desde: '13/11/2026', aprovada: true },

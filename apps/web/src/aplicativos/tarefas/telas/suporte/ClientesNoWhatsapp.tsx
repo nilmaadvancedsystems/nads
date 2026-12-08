@@ -2,8 +2,8 @@
 // ideias" e "procura todas as funcoes que tem no whatsapp"): a lista das conversas e a conversa, com a cara do WhatsApp. Cada
 // mensagem tem o ⌄ com reagir, responder, copiar, encaminhar, editar e apagar. Enter envia e Shift+Enter pula a linha; o
 // arquivo também entra colado. E o aviso da mensagem nova, em cima do botão.
-import { BotaoFechar, Esqueleto, Icone, LogoWhatsApp, MenuSuspenso } from '@nads/ui';
-import { useEffect, useId, useRef, useState } from 'react';
+import { BotaoFechar, Esqueleto, Icone, LogoWhatsApp, type NomeIcone } from '@nads/ui';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useGravador } from './gravador';
 import { REACOES, type VmDosClientes } from './useClientesNoWhatsapp';
 
@@ -27,9 +27,9 @@ export function AvisoDoCliente({ vm, abrir }: { vm: VmDosClientes; abrir: (id: s
   );
 }
 
-/** a foto do perfil no WhatsApp; sem ela, a inicial */
-export function FotoDoCliente({ foto, inicial }: { foto: string; inicial: string }) {
-  return <span className="zap-foto" aria-hidden="true">{foto ? <img src={foto} alt="" /> : inicial}</span>;
+/** a foto do perfil no WhatsApp; sem ela, a silhueta cinza de lá */
+export function FotoDoCliente({ foto, grupo }: { foto: string; grupo?: boolean }) {
+  return <span className="zap-foto" aria-hidden="true">{foto ? <img src={foto} alt="" /> : <Icone nome={grupo ? 'equipe' : 'usuario'} />}</span>;
 }
 
 /** busca: só as que têm o texto no nome, no código ou no número; escolher: para quem encaminhar */
@@ -43,7 +43,7 @@ export function ListaDeConversas({ vm, busca = '', escolher }: { vm: VmDosClient
       {!lista.length && <p className="zap-vazio">{q || vm.filtro !== 'todas' ? 'Nenhuma conversa aqui.' : 'Nenhuma conversa ainda. Quando alguém escrever, ela aparece aqui.'}</p>}
       {lista.map(c => (
         <button key={c.id} type="button" aria-current={!escolher && vm.aberta?.id === c.id ? 'true' : undefined} className={'zap-item' + (c.espera || c.naoLidas ? ' espera' : '')} onClick={() => (escolher || vm.abrir)(c.id)}>
-          <FotoDoCliente foto={c.foto} inicial={c.inicial} />
+          <FotoDoCliente foto={c.foto} grupo={c.grupo} />
           <span className="zap-item-nome">{c.empresa}</span>
           <span className="zap-item-hora">{c.fixada && '📌 '}{c.quando}</span>
           <span className="zap-item-texto">{c.texto}</span>
@@ -76,14 +76,49 @@ function TextoComLinks({ texto }: { texto: string }) {
   return <>{texto.split(/(https?:\/\/[^\s]+)/).map((p, i) => (i % 2 ? <a key={i} href={p} target="_blank" rel="noopener noreferrer">{p}</a> : p))}</>;
 }
 
+/** O menu que abre embaixo do botão (ou em cima, se não couber), como no WhatsApp; fecha fora dele e no Esc. */
+function MenuDoZap({ classe, rotulo, icone, direita, children }: { classe: string; rotulo: string; icone: ReactNode; direita?: boolean; children: (fazer: (f: () => void) => () => void) => ReactNode }) {
+  const [aberto, setAberto] = useState<'' | 'baixo' | 'cima'>('');
+  const lugar = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: MouseEvent) => { if (!lugar.current?.contains(e.target as Node)) setAberto(''); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAberto(''); };
+    document.addEventListener('mousedown', fora);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', esc); };
+  }, [aberto]);
+  const abrir = () => {
+    const b = lugar.current?.getBoundingClientRect(), area = lugar.current?.closest('.zap')?.getBoundingClientRect();
+    setAberto(aberto ? '' : b && area && b.bottom > area.top + area.height * 0.55 ? 'cima' : 'baixo');
+  };
+  return (
+    <span ref={lugar} className={'zap-menu' + (aberto ? ' aberto' : '')}>
+      <button type="button" className={classe} aria-haspopup="menu" aria-expanded={!!aberto} title={rotulo} aria-label={rotulo} onClick={abrir}>{icone}</button>
+      {aberto && <span className={'zap-menu-caixa ' + aberto + (direita ? ' direita' : '')} role="menu">{children(g => () => { setAberto(''); g(); })}</span>}
+    </span>
+  );
+}
+function ItemDoMenu({ icone, perigo, onClick, children }: { icone?: NomeIcone; perigo?: boolean; onClick: () => void; children: ReactNode }) {
+  return <button type="button" role="menuitem" className={'zap-menu-item' + (perigo ? ' zap-perigo' : '')} onClick={onClick}>{icone && <Icone nome={icone} />}{children}</button>;
+}
+
 function Bolha({ m, vm }: { m: Mensagem; vm: VmDosClientes }) {
-  const [menu, setMenu] = useState(false);
-  const fazer = (f: () => void) => () => { setMenu(false); f(); };
   return (
     <div className="zap-linha">
       {m.dia && <span className="zap-dia">{m.dia}</span>}
       <div className={'zap-bolha' + (m.minha ? ' minha' : '') + (m.apagada ? ' apagada' : '')}>
-        {m.wid && !m.apagada && <button type="button" className="zap-seta" aria-expanded={menu} title="Opções da mensagem" aria-label="Opções da mensagem" onClick={() => setMenu(x => !x)}><Icone nome="chevronDown" /></button>}
+        {m.wid && !m.apagada && (
+          <MenuDoZap classe="zap-seta" rotulo="Opções da mensagem" icone={<Icone nome="chevronDown" />} direita={m.minha}>{fazer => (<>
+            <span className="zap-opcoes-reacoes">{REACOES.map(e => <button key={e} type="button" aria-label={'Reagir com ' + e} onClick={fazer(() => vm.reagir(m.wid, e))}>{e}</button>)}</span>
+            <ItemDoMenu icone="seta" onClick={fazer(() => vm.citar(m.wid))}>Responder</ItemDoMenu>
+            <ItemDoMenu icone="copiar" onClick={fazer(() => vm.copiar(m.texto))}>Copiar</ItemDoMenu>
+            <ItemDoMenu icone="aviao" onClick={fazer(() => vm.encaminhar(m.wid))}>Encaminhar</ItemDoMenu>
+            {m.arquivo && <ItemDoMenu icone="download" onClick={fazer(() => { if (m.arquivo) vm.baixar(m.arquivo); })}>Baixar</ItemDoMenu>}
+            {m.podeEditar && <ItemDoMenu icone="lapis" onClick={fazer(() => vm.editar(m.wid, m.texto))}>Editar</ItemDoMenu>}
+            {m.minha && <ItemDoMenu icone="lixeira" perigo onClick={fazer(() => vm.apagar(m.wid))}>Apagar</ItemDoMenu>}
+          </>)}</MenuDoZap>
+        )}
         {m.quem && <b className="zap-quem">{m.quem}</b>}
         {m.cita && <span className="zap-cita">{m.cita.quem && <b>{m.cita.quem}</b>}{m.cita.texto}</span>}
         <TextoComLinks texto={m.texto} />{m.arquivo && <ArquivoDaMensagem a={m.arquivo} vm={vm} />}
@@ -92,41 +127,43 @@ function Bolha({ m, vm }: { m: Mensagem; vm: VmDosClientes }) {
         </span>
       </div>
       {m.reacoes && <span className={'zap-reacoes' + (m.minha ? ' minha' : '')}>{m.reacoes}</span>}
-      {menu && (
-        <div className={'zap-opcoes' + (m.minha ? ' minha' : '')}>
-          <span className="zap-opcoes-reacoes">{REACOES.map(e => <button key={e} type="button" aria-label={'Reagir com ' + e} onClick={fazer(() => vm.reagir(m.wid, e))}>{e}</button>)}</span>
-          <button type="button" className="zap-dispensar" onClick={fazer(() => vm.citar(m.wid))}>Responder</button>
-          <button type="button" className="zap-dispensar" onClick={fazer(() => vm.copiar(m.texto))}>Copiar</button>
-          <button type="button" className="zap-dispensar" onClick={fazer(() => vm.encaminhar(m.wid))}>Encaminhar</button>
-          {m.podeEditar && <button type="button" className="zap-dispensar" onClick={fazer(() => vm.editar(m.wid, m.texto))}>Editar</button>}
-          {m.minha && <button type="button" className="zap-dispensar zap-perigo" onClick={fazer(() => vm.apagar(m.wid))}>Apagar</button>}
-        </div>
-      )}
     </div>
   );
 }
 
-/** registrar o contato: o nome, o número e, se for de um cliente, a empresa */
+/** registrar o contato, como os dados do contato no WhatsApp: a foto, o nome e o número em cima; os campos em cartões */
 export function FormDoContato({ vm }: { vm: VmDosClientes }) {
   const id = useId();
   const c = vm.contato;
   if (!c) return null;
+  const titulo = c.nome.trim() || c.empresas[0]?.nome || (c.fixo ? 'Sem nome' : 'Novo contato');
   return (
     <form className="zap-contato" onSubmit={e => { e.preventDefault(); vm.salvarContato(); }}>
-      <header className="zap-topo"><button type="button" className="zap-voltar zap-fica" title="Voltar" aria-label="Voltar" onClick={vm.fecharContato}><Icone nome="chevronLeft" /></button><b>{c.fixo ? 'Contato' : 'Novo contato'}</b></header>
+      <header className="zap-topo"><button type="button" className="zap-voltar zap-fica" title="Voltar" aria-label="Voltar" onClick={vm.fecharContato}><Icone nome="chevronLeft" /></button><b>{c.fixo ? 'Dados do contato' : 'Novo contato'}</b></header>
       <div className="zap-contato-corpo">
-        <div className="field"><label htmlFor={id + 'n'}>Nome</label><input id={id + 'n'} type="text" autoFocus maxLength={80} value={c.nome} onChange={e => vm.mudarContato({ nome: e.target.value })} /></div>
-        <div className="field"><label htmlFor={id + 't'}>WhatsApp, com o DDD</label>
-          <input id={id + 't'} type="tel" autoComplete="off" disabled={c.fixo} value={c.fixo ? c.formatado : c.numero} onChange={e => vm.mudarContato({ numero: e.target.value })} /></div>
-        <div className="field"><label htmlFor={id + 'e'}>Empresa (se for cliente)</label>
-          {c.codigo
-            ? <span className="zap-contato-empresa">{c.codigo} · {c.empresa}<BotaoFechar onClick={() => vm.mudarContato({ codigo: '', empresa: '', busca: '' })} /></span>
-            : <input id={id + 'e'} type="text" autoComplete="off" placeholder="Buscar pelo nome ou código" value={c.busca} onChange={e => vm.mudarContato({ busca: e.target.value })} />}
-          {c.empresas.map(e => <button key={e.codigo} type="button" className="zap-contato-opcao" onClick={() => vm.mudarContato({ codigo: e.codigo, empresa: e.nome })}>{e.codigo} · {e.nome}</button>)}
+        <div className="zap-contato-quem">
+          <FotoDoCliente foto={c.fixo ? vm.aberta?.foto || '' : ''} />
+          <b>{titulo}</b>
+          <span>{c.formatado || 'Número com o DDD'}</span>
         </div>
-        {c.codigo && <p className="zap-dica">Com a empresa, o autoatendimento pode mandar os documentos dela para este número.</p>}
+        <div className="zap-contato-cartao">
+          <label htmlFor={id + 'n'} className="zap-campo"><Icone nome="usuario" /><span><small>Nome</small>
+            <input id={id + 'n'} type="text" autoFocus maxLength={80} placeholder="Como você quer chamar" value={c.nome} onChange={e => vm.mudarContato({ nome: e.target.value })} /></span></label>
+          <label htmlFor={id + 't'} className="zap-campo"><LogoWhatsApp /><span><small>WhatsApp</small>
+            <input id={id + 't'} type="tel" autoComplete="off" disabled={c.fixo} placeholder="(38) 9 0000-0000" value={c.fixo ? c.formatado : c.numero} onChange={e => vm.mudarContato({ numero: e.target.value })} /></span></label>
+        </div>
+        <div className="zap-contato-cartao">
+          {c.empresas.map(x => (
+            <div key={x.codigo} className="zap-campo"><Icone nome="briefcase" /><span><small>Empresa · {x.codigo}</small><b>{x.nome}</b></span>
+              <button type="button" className="zap-voltar" title={'Tirar ' + x.nome} aria-label={'Tirar ' + x.nome} onClick={() => vm.mudarContato({ empresas: c.empresas.filter(y => y.codigo !== x.codigo) })}><Icone nome="x" /></button></div>
+          ))}
+          <label htmlFor={id + 'e'} className="zap-campo"><Icone nome="plus" /><span><small>{c.empresas.length ? 'Outra empresa do mesmo número' : 'Empresa (se for cliente)'}</small>
+            <input id={id + 'e'} type="text" autoComplete="off" placeholder="Buscar pelo nome ou código" value={c.busca} onChange={e => vm.mudarContato({ busca: e.target.value })} /></span></label>
+          {c.achadas.map(e => <button key={e.codigo} type="button" className="zap-contato-opcao" onClick={() => vm.mudarContato({ empresas: [...c.empresas, e], busca: '' })}><span>{e.nome}</span><small>{e.codigo}</small></button>)}
+        </div>
+        {c.empresas.length > 0 && <p className="zap-contato-aviso"><Icone nome="alert" />{c.empresas.length > 1 ? 'O autoatendimento pergunta de qual empresa é e pode mandar os documentos dela para este número.' : 'O autoatendimento pode mandar os documentos desta empresa para este número.'}</p>}
         {c.erro && <p className="zap-arquivo-erro" role="alert">{c.erro}</p>}
-        <button type="submit" className="zap-nova" disabled={c.gravando}>{c.gravando ? 'Salvando…' : 'Salvar contato'}</button>
+        <button type="submit" className="zap-nova zap-contato-salvar" disabled={c.gravando}><Icone nome="check" />{c.gravando ? 'Salvando…' : 'Salvar contato'}</button>
       </div>
     </form>
   );
@@ -169,6 +206,9 @@ function Escrever({ vm }: { vm: VmDosClientes }) {
 export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
   const papel = useRef<HTMLDivElement>(null);
   const buscando = vm.buscaNaConversa !== null;
+  // longe do fim, o botãozinho que desce, como no WhatsApp
+  const [longe, setLonge] = useState(false);
+  const descer = () => papel.current?.scrollTo({ top: papel.current.scrollHeight, behavior: 'smooth' });
   useEffect(() => { const p = papel.current; if (p) p.scrollTop = p.scrollHeight; }, [c.id, c.mensagens.length, c.saindo, vm.iaEscrevendo]);
   if (vm.encaminhando) {
     return (<><header className="zap-topo"><button type="button" className="zap-voltar zap-fica" title="Voltar" aria-label="Voltar" onClick={() => vm.encaminhar('')}><Icone nome="chevronLeft" /></button><b>Encaminhar para</b></header>
@@ -179,26 +219,29 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
       <header className="zap-topo">
         <button type="button" className="zap-voltar" title="Voltar às conversas" aria-label="Voltar às conversas" onClick={vm.voltar}><Icone nome="chevronLeft" /></button>
         <button type="button" className="zap-topo-contato" disabled={c.grupo} title={c.grupo ? undefined : 'Ver o contato'} onClick={vm.abrirContato}>
-          <FotoDoCliente foto={c.foto} inicial={c.inicial} />
+          <FotoDoCliente foto={c.foto} grupo={c.grupo} />
           <span className="zap-topo-nome"><b>{c.empresa}</b><span>{c.detalhe}</span></span>
         </button>
-        <MenuSuspenso rotulo="Opções" className="zap-dispensar" titulo="Conversa" direita itens={[
-          { rotulo: 'Buscar na conversa', onClick: () => vm.setBuscaNaConversa('') },
-          ...(c.grupo ? [] : [{ rotulo: c.registrada ? 'Ver contato' : 'Registrar contato', onClick: vm.abrirContato }]),
-          { rotulo: c.fixada ? 'Desafixar' : 'Fixar no topo', onClick: vm.fixar },
-          { rotulo: c.arquivada ? 'Desarquivar' : 'Arquivar', onClick: vm.arquivar },
-          ...(vm.podeExcluir && !c.nova ? [{ rotulo: 'Excluir do nads', onClick: vm.excluir }] : []),
-        ]} />
+        <button type="button" className="zap-voltar zap-fica" title="Buscar na conversa" aria-label="Buscar na conversa" onClick={() => vm.setBuscaNaConversa(buscando ? null : '')}><Icone nome="search" /></button>
+        <MenuDoZap classe="zap-voltar zap-fica" rotulo="Mais opções" icone={<span className="zap-pontos" />} direita>{fazer => (<>
+          {!c.grupo && <ItemDoMenu onClick={fazer(vm.abrirContato)}>{c.registrada ? 'Dados do contato' : 'Registrar contato'}</ItemDoMenu>}
+          {c.registrada && !c.nova && <ItemDoMenu onClick={fazer(vm.passarParaAIa)}>Passar para a IA</ItemDoMenu>}
+          <ItemDoMenu onClick={fazer(vm.fixar)}>{c.fixada ? 'Desafixar conversa' : 'Fixar conversa'}</ItemDoMenu>
+          <ItemDoMenu onClick={fazer(vm.arquivar)}>{c.arquivada ? 'Desarquivar conversa' : 'Arquivar conversa'}</ItemDoMenu>
+          {vm.podeExcluir && !c.nova && <ItemDoMenu perigo onClick={fazer(vm.excluir)}>Excluir do nads</ItemDoMenu>}
+        </>)}</MenuDoZap>
       </header>
       {buscando && <label className="zap-busca zap-busca-dentro"><Icone nome="search" /><input type="text" autoFocus placeholder="Buscar nesta conversa" aria-label="Buscar nesta conversa" value={vm.buscaNaConversa || ''} onChange={e => vm.setBuscaNaConversa(e.target.value)} /><BotaoFechar onClick={() => vm.setBuscaNaConversa(null)} /></label>}
-      <div className="zap-papel" ref={papel} aria-live="polite">
+      <div className="zap-papel-caixa"><div className="zap-papel" ref={papel} aria-live="polite" onScroll={e => setLonge(e.currentTarget.scrollHeight - e.currentTarget.scrollTop - e.currentTarget.clientHeight > 160)}>
         {c.nova && !c.saindo && <span className="zap-dia">Escreva a primeira mensagem. Ela sai pelo número do escritório.</span>}
         {c.mensagens.map(m => <Bolha key={m.id} m={m} vm={vm} />)}
         {vm.iaEscrevendo && <div className="zap-linha"><div className="zap-bolha minha saindo"><b className="zap-quem">IA</b>escrevendo…</div></div>}
         {c.saindo && <div className="zap-linha"><div className="zap-bolha minha saindo">{c.saindo}<span className="zap-hora">enviando<Icone nome="clock" /></span></div></div>}
       </div>
+        {longe && <button type="button" className="zap-descer" title="Ir para o fim" aria-label="Ir para o fim" onClick={descer}><Icone nome="chevronDown" /></button>}
+      </div>
       {vm.erro && <p className="zap-erro" role="alert">{vm.erro}</p>}
-      {!c.nova && !c.grupo && <div className="zap-acoes">
+      {!c.nova && !c.grupo && (c.espera || !c.registrada) && <div className="zap-acoes">
         {c.registrada
           ? <button type="button" className="zap-dispensar" disabled={vm.iaOcupada} title="A IA responde a última pergunta do cliente, e a conversa volta para o robô" onClick={vm.passarParaAIa}>Passar para a IA</button>
           : <button type="button" className="zap-dispensar" onClick={vm.abrirContato}>Registrar contato</button>}

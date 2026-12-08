@@ -137,7 +137,7 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
     },
     async salvarContato(c, id) {
       r.contatoParaGravar(c, { nome: 'exemplo', uid: 'exemplo' }, '');
-      conversas = conversas.map(x => (x.id === id ? { ...x, nome: c.nome, codigo: c.codigo, empresa: c.empresa || c.nome } : x));
+      conversas = conversas.map(x => (x.id === id ? { ...x, nome: c.nome, codigo: c.empresas[0]?.codigo || '', razao: c.empresas[0]?.nome || '', outras: c.empresas.slice(1), empresa: c.empresas.length > 1 ? c.nome : c.empresas[0]?.nome || c.nome } : x));
       for (const g of ouvintesDasConversas) g();
     },
     contatos: () => Promise.resolve([]),

@@ -1588,7 +1588,7 @@ export function idDaConversa(numero: string): string {
 }
 
 /** A foto do perfil do cliente (08/12/2026: "quero a foto da pessoa") e quando o robô olhou; ela fica na conversa. */
-const fotoDe = (a: Solto) => ({ ...(a.fotoEm ? { foto: texto(a.foto), fotoEm: texto(a.fotoEm) } : {}), ...(a.jid ? { jid: texto(a.jid) } : {}) });
+const fotoDe = (a: Solto) => ({ ...(a.fotoEm ? { foto: texto(a.foto), fotoEm: texto(a.fotoEm) } : {}), ...(a.jid ? { jid: texto(a.jid) } : {}), ...(Array.isArray(a.outras) && a.outras.length ? { outras: empresasDe(a.outras) } : {}) });
 /** Está na hora de olhar a foto (nunca olhou, ou faz uma semana)? */
 export const fotoVelha = (a: unknown, agora: number): boolean => !(agora - Date.parse(texto(obj(a)?.fotoEm)) < 7 * 864e5);
 
@@ -1678,6 +1678,8 @@ export interface ConversaNaTela {
   esperaDe: string[]; pessoas: string[];
   /** o nome do contato (o registrado no nads, o da agenda do celular ou o do perfil); sem empresa no cadastro, o codigo é '' */
   nome: string;
+  /** as outras empresas do mesmo número (com elas, o título é o nome da pessoa) */
+  outras: EmpresaDoContato[]; razao: string;
   /** as que chegaram e ninguém abriu; grupo = o numero é o endereço do grupo */
   naoLidas: number; grupo: boolean;
   /** a foto do perfil (data:image), '' = sem foto */
@@ -1691,9 +1693,10 @@ export function lerConversa(id: string, bruto: unknown): ConversaNaTela {
   const mensagens = (Array.isArray(d.mensagens) ? d.mensagens : []).map(obj).filter((x): x is Solto => !!x)
     .map(x => ({ de: quem(x.de), texto: texto(x.texto), em: texto(x.em), ...(texto(x.por) ? { por: texto(x.por) } : {}), ...extrasDe(x) }));
   return {
-    id, numero: texto(d.numero), numeroFormatado: ehGrupo(texto(d.numero)) ? 'Grupo' : numeroFormatado(d.numero), empresa: texto(d.empresa) || texto(d.nome) || (ehGrupo(texto(d.numero)) ? 'Grupo' : numeroFormatado(d.numero)), nome: texto(d.nome),
+    id, numero: texto(d.numero), numeroFormatado: ehGrupo(texto(d.numero)) ? 'Grupo' : numeroFormatado(d.numero), outras: empresasDe(d.outras),
+    empresa: (empresasDe(d.outras).length && texto(d.nome)) || texto(d.empresa) || texto(d.nome) || (ehGrupo(texto(d.numero)) ? 'Grupo' : numeroFormatado(d.numero)), nome: texto(d.nome),
     codigo: texto(d.codigo), clienteId: texto(d.clienteId), ultimaEm: texto(d.ultimaEm), ultimaDe: quem(d.ultimaDe), ultimaTexto: texto(d.ultimaTexto), mensagens,
-    naoLidas: Number(d.naoLidas) || 0, grupo: ehGrupo(texto(d.numero)),
+    razao: texto(d.empresa), naoLidas: Number(d.naoLidas) || 0, grupo: ehGrupo(texto(d.numero)),
     esperaDe: pessoasDaConversa(d.esperaDe), pessoas: pessoasDaConversa(d.pessoas), foto: /^data:image\//.test(texto(d.foto)) ? texto(d.foto) : '',
   };
 }
@@ -1719,12 +1722,15 @@ export function pedidoDaEquipe(c: ConversaNaTela, mensagem: string, por: { nome:
 // empresa, o número vale como o do cadastro: o autoatendimento responde a ele. Sem a empresa, só dá o nome.
 
 export const TIPO_DO_CONTATO = 'whatsapp-contato';
-export interface ContatoDoWhatsapp { numero: string; nome: string; codigo: string; empresa: string }
+export interface EmpresaDoContato { codigo: string; nome: string }
+/** empresas: nenhuma, uma ou várias (08/12/2026: "tem gente que tem mais de uma empresa no mesmo numero") */
+export interface ContatoDoWhatsapp { numero: string; nome: string; empresas: EmpresaDoContato[] }
+const empresasDe = (v: unknown): EmpresaDoContato[] => (Array.isArray(v) ? v : []).map(obj).filter((x): x is Solto => !!x).map(x => ({ codigo: texto(x.codigo), nome: texto(x.nome) })).filter(x => x.codigo);
 export const idDoContato = (numero: string): string => idDaConversa(numero).replace('whatsapp-conversa-', TIPO_DO_CONTATO + '-');
 
 export function lerContato(bruto: unknown): ContatoDoWhatsapp {
   const d = obj(bruto) || {};
-  return { numero: numeroDoWhatsapp(d.numero), nome: texto(d.nome), codigo: texto(d.codigo), empresa: texto(d.empresa) };
+  return { numero: numeroDoWhatsapp(d.numero), nome: texto(d.nome), empresas: empresasDe(d.empresas) };
 }
 
 /** O contato para gravar; erro = o que falta. */
@@ -1732,7 +1738,7 @@ export function contatoParaGravar(c: ContatoDoWhatsapp, por: { nome: string; uid
   const numero = numeroDoWhatsapp(c.numero);
   if (!c.nome.trim()) throw new Error('Escreva o nome.');
   if (!numero) throw new Error('Escreva o número com o DDD.');
-  return { tipo: TIPO_DO_CONTATO, status: 'contato', numero, nome: c.nome.trim().slice(0, 80), codigo: c.codigo, empresa: c.codigo ? c.empresa.slice(0, 120) : '', atualizadoEm: agora, criadoPor: por.nome, criadoPorUid: por.uid };
+  return { tipo: TIPO_DO_CONTATO, status: 'contato', numero, nome: c.nome.trim().slice(0, 80), empresas: c.empresas.slice(0, 9).map(e => ({ codigo: e.codigo, nome: e.nome.slice(0, 120) })), atualizadoEm: agora, criadoPor: por.nome, criadoPorUid: por.uid };
 }
 
 /** A conversa que ainda não existe (08/12/2026, o módulo WhatsApp: "Nova conversa"): nasce no banco quando o robô mandar. */

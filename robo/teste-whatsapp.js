@@ -626,11 +626,17 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     verdade('quem nunca escreveu e não é contato continua recusado', !!erro);
     // registrado com a empresa: vale como o telefone do cadastro
     const outro = cenario({ autoatendimento: true, conversas: true, liberado: true });
-    Z.prepararParaOTeste({ db: outro.db, sockFalso: outro.sock, driveFalso, chavesDoTeste: { autoatendimento: true, conversas: true, liberado: true, equipe: true }, pasta, contatosDoTeste: [{ numero: DE_FORA, nome: 'João da Padaria', codigo: '123', empresa: 'Padaria Boa' }] });
+    Z.prepararParaOTeste({ db: outro.db, sockFalso: outro.sock, driveFalso, chavesDoTeste: { autoatendimento: true, conversas: true, liberado: true, equipe: true }, pasta, contatosDoTeste: [{ numero: DE_FORA, nome: 'João da Padaria', empresas: [{ codigo: '123', nome: 'Padaria Boa' }] }] });
     await Z.receber(texto(DE_FORA, 'menu'));
     await new Promise(ok => setTimeout(ok, 20));
     const k = outro.db._docs.get('solicitacoesEmail/' + id);
     igual('o contato registrado recebe o autoatendimento da empresa dele', [outro.sock.mandadas.length, /Padaria Boa/.test((outro.sock.mandadas[0] || {}).text), k.codigo, k.nome], [1, true, '123', 'João da Padaria']);
+    Z.prepararParaOTeste({ db: outro.db, sockFalso: outro.sock, driveFalso, chavesDoTeste: { autoatendimento: true, conversas: true, liberado: true, equipe: true }, pasta, contatosDoTeste: [{ numero: DE_FORA, nome: 'João', empresas: [{ codigo: '123', nome: 'Padaria Boa' }, { codigo: '456', nome: 'Mercado Bom' }] }] });
+    outro.db._docs.delete('solicitacoesEmail/' + id);
+    await Z.receber(texto(DE_FORA, 'menu'));
+    await new Promise(ok => setTimeout(ok, 20));
+    const duas = W.lerConversa(id, outro.db._docs.get('solicitacoesEmail/' + id));
+    igual('com duas empresas no número, o robô pergunta qual, e a conversa leva o nome da pessoa', [/Padaria Boa[^]*Mercado Bom/.test(outro.sock.mandadas[outro.sock.mandadas.length - 1].text), duas.empresa, duas.outras.map(e => e.codigo)], [true, 'João', ['456']]);
   }
 
   // ---------- 6j0e. citar, reagir, apagar, editar, encaminhar, lidas e grupos (08/12/2026) ----------

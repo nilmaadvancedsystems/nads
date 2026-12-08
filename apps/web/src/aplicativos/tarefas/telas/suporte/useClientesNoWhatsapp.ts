@@ -7,6 +7,7 @@ import { robos } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { useGuardado } from '../../../../comum/guardado';
+import { useNovidade } from '../../../../comum/novidades';
 import { conversasDoWhatsapp } from '../../../robos/dados/repo';
 import { useOperador } from '../../casca/operador';
 import { useRepo } from '../../dados/repo';
@@ -48,7 +49,9 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   const empresas = useRepo().listarEmpresas();
   const operador = useOperador().operador;
   const { modal, toast } = useRetorno();
-  const nome = operador?.nome || '';
+  // só no modo desenvolvedor: fora dele, nada é lido
+  const disponivel = useNovidade('whatsapp');
+  const nome = disponivel ? operador?.nome || '' : '';
   const deTodos = robos.respondeTodos(nome);
   const admin = !!operador?.admin || deTodos;
   const [esperando, setEsperando] = useState<robos.ConversaNaTela[]>([]);
@@ -166,20 +169,20 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   }
   async function salvarContato() {
     if (!contato || contato.gravando) return;
-    const { numero, nome: quem, codigo, empresa } = contato;
+    const { numero, nome: quem, empresas: dele } = contato;
     setContato({ ...contato, gravando: true, erro: '' });
     try {
-      await repo.salvarContato({ numero, nome: quem, codigo, empresa }, contato.fixo && aberta?.mensagens.length ? aberta.id : '', nome);
+      await repo.salvarContato({ numero, nome: quem, empresas: dele }, contato.fixo && aberta?.mensagens.length ? aberta.id : '', nome);
       setContato(null);
       toast('Contato salvo.');
-      if (!contato.fixo) conversarCom({ numero: robos.numeroDoWhatsapp(numero), empresa, codigo, nome: quem });
+      if (!contato.fixo) conversarCom({ numero: robos.numeroDoWhatsapp(numero), empresa: dele[0]?.nome || '', codigo: dele[0]?.codigo || '', nome: quem });
     } catch (e) { setContato({ ...contato, gravando: false, erro: mensagemDe(e) }); }
   }
 
   const naLista = (c: robos.ConversaNaTela) => ({
     id: c.id, empresa: c.empresa, inicial: inicial(c.empresa), foto: c.foto, espera: meEsperam.has(c.id), naoLidas: c.naoLidas, fixada: fixadas.includes(c.id), grupo: c.grupo,
     /** o que a busca da lista olha */
-    procura: [c.empresa, c.nome, c.codigo, c.numeroFormatado].join(' ').toLowerCase(),
+    procura: [c.empresa, c.nome, c.razao, ...c.outras.map(e => e.codigo + ' ' + e.nome), c.codigo, c.numeroFormatado].join(' ').toLowerCase(),
     texto: (meEsperam.has(c.id) && ultimaDoCliente(c)?.texto) || c.ultimaTexto, quando: dia(c.ultimaEm) === 'Hoje' ? hora(c.ultimaEm) : dia(c.ultimaEm),
   });
   const noFiltro = (c: robos.ConversaNaTela) => (filtro === 'arquivadas' ? arquivadas.includes(c.id) : (!arquivadas.includes(c.id) || meEsperam.has(c.id))
@@ -188,20 +191,21 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   const daCitada = aberta?.mensagens.find(m => m.wid === (citada || editando));
   const qe = contato?.busca.trim().toLowerCase() || '';
   return {
-    quantos: esperando.length,
+    disponivel,
+    quantos: disponivel ? esperando.length : 0,
     carregando: recentes === null && !esperando.length,
     filtro, setFiltro,
     lista: todas.filter(noFiltro).map(naLista).sort((a, b) => Number(b.fixada) - Number(a.fixada)),
     /** pode haver conversa mais antiga no banco */
     temMais: !!recentes && quantas < 1000 && recentes.length >= (admin ? quantas : 1), verMais: () => setQuantas(q => q + POR_VEZ),
     /** a mensagem nova, no aviso em cima do botão (null = nenhuma, ou já vista) */
-    aviso: novo ? { id: novo.id, empresa: novo.empresa, texto: ultimaDoCliente(novo)?.texto || novo.ultimaTexto } : null,
+    aviso: novo && disponivel ? { id: novo.id, empresa: novo.empresa, texto: ultimaDoCliente(novo)?.texto || novo.ultimaTexto } : null,
     fecharAviso: () => ver(esperando),
     abrir: (id: string) => { ver(esperando.filter(c => c.id === id)); if (id !== idAberta) limpar(); setIdAberta(id); },
     voltar: () => { if (aberta) ver([aberta]); limpar(); setIdAberta(''); },
     aberta: aberta && {
       ...naLista(aberta), nova: !aberta.mensagens.length, registrada: !!aberta.codigo, arquivada: arquivadas.includes(aberta.id),
-      detalhe: [aberta.numeroFormatado, aberta.nome !== aberta.empresa && aberta.nome].filter(Boolean).join(' · '),
+      detalhe: [aberta.numeroFormatado, aberta.outras.length ? [aberta.razao, ...aberta.outras.map(e => e.nome)].join(', ') : aberta.nome !== aberta.empresa && aberta.nome].filter(Boolean).join(' · '),
       mensagens: aberta.mensagens.filter(m => !qc || m.texto.toLowerCase().includes(qc)).map((m, i, l) => ({
         id: m.em + '-' + i, wid: m.wid || '', minha: m.de !== 'cliente', quem: m.de === 'cliente' ? (aberta.grupo ? m.por || '' : '') : m.de === 'equipe' ? m.por || 'Equipe' : 'Robô',
         texto: m.texto, hora: hora(m.em), tique: m.tique || '', apagada: !!m.apagada, editada: !!m.editada, cita: m.cita || null, reacoes: Object.values(m.reacoes || {}).join(' '),
@@ -238,11 +242,11 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     // o contato
     contato: contato && {
       ...contato, formatado: robos.numeroFormatado(contato.numero),
-      empresas: contato.codigo || !qe ? [] : empresas.filter(e => e.codigo != null && (e.codigo + ' ' + e.nome).toLowerCase().includes(qe)).slice(0, 6).map(e => ({ codigo: String(e.codigo), nome: e.nome })),
+      achadas: !qe ? [] : empresas.filter(e => e.codigo != null && !contato.empresas.some(x => x.codigo === String(e.codigo)) && (e.codigo + ' ' + e.nome).toLowerCase().includes(qe)).slice(0, 6).map(e => ({ codigo: String(e.codigo), nome: e.nome })),
     },
-    abrirContato: () => { if (aberta && !aberta.grupo) setContato({ numero: aberta.numero, nome: aberta.nome, codigo: aberta.codigo, empresa: aberta.codigo ? aberta.empresa : '', fixo: true, busca: '', gravando: false, erro: '' }); },
-    novoContato: () => setContato({ numero: '', nome: '', codigo: '', empresa: '', fixo: false, busca: '', gravando: false, erro: '' }),
-    mudarContato: (m: Partial<Pick<ContatoEmEdicao, 'numero' | 'nome' | 'codigo' | 'empresa' | 'busca'>>) => setContato(c => c && { ...c, ...m, erro: '' }),
+    abrirContato: () => { if (aberta && !aberta.grupo) setContato({ numero: aberta.numero, nome: aberta.nome, empresas: aberta.codigo ? [{ codigo: aberta.codigo, nome: aberta.razao || aberta.empresa }, ...aberta.outras] : [], fixo: true, busca: '', gravando: false, erro: '' }); },
+    novoContato: () => setContato({ numero: '', nome: '', empresas: [], fixo: false, busca: '', gravando: false, erro: '' }),
+    mudarContato: (m: Partial<Pick<ContatoEmEdicao, 'numero' | 'nome' | 'empresas' | 'busca'>>) => setContato(c => c && { ...c, ...m, erro: '' }),
     salvarContato: () => { void salvarContato(); }, fecharContato: () => setContato(null),
     // o campo de escrever
     texto, setTexto, anexos: anexos.map(f => f.name), anexar, tirarAnexo: (i: number) => setAnexos(a => a.filter((_, k) => k !== i)),

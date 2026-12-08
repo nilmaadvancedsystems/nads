@@ -645,6 +645,7 @@ function registrarNaConversa(numero, mensagem, empresa, uid, nome, jid) {
     const nova = W.conversaComMensagem(atual, numero, mensagem, empresa, (contato && contato.nome) || (atual && atual.nome ? '' : nome) || '');
     nova.pessoas = W.pessoasDaConversa(nova.pessoas, (uid ? [uid] : []).concat(nova.codigo ? [] : W.quemCuidaDosSemCadastro(await equipeDoNads())));
     if (jid) nova.jid = jid;
+    nova.outras = await outrasEmpresas(numero, nova.codigo);
     if (mensagem.wid && mensagem.de !== 'cliente') esperarTique(mensagem.wid, ref);
     await ref.set(nova);
     pedirFoto(ref, nova);
@@ -816,6 +817,12 @@ async function atenderAcao(p) {
   return feito;
 }
 
+/** As outras empresas do mesmo número, além da que está na conversa. */
+async function outrasEmpresas(numero, codigo) {
+  if (!codigo || W.ehGrupo(String(numero))) return [];
+  return (await empresasDoNumero(numero, numerosDeTeste().some(t => W.mesmoNumero(t, numero)))).filter(e => e.codigo !== codigo).map(e => ({ codigo: e.codigo, nome: e.nome }));
+}
+
 /** Quem responde a empresa no setor (os uids). */
 async function responsaveisDe(codigo, setor) {
   const n = Number(codigo);
@@ -876,6 +883,7 @@ async function trazerHistorico(h) {
       const atual = (await ref.get()).data() || null;
       const pessoas = atual && Array.isArray(atual.pessoas) && atual.pessoas.length ? [] : empresa ? await responsaveisDe(empresa.codigo, 'contabil') : semCadastro;
       const nova = W.comHistorico(atual, c.numero, c.mensagens, empresa, pessoas, (contato && contato.nome) || nomes.get(id) || '');
+      nova.outras = await outrasEmpresas(c.numero, nova.codigo);
       await ref.set(nova);
       pedirFoto(ref, nova);
       trouxe++;
@@ -1062,10 +1070,10 @@ async function empresasDoNumero(numero, teste) {
   });
   // o contato registrado com a empresa vale como o telefone do cadastro, e a empresa dele vem na frente
   const contato = teste ? null : contatoDe(numero);
-  if (contato && contato.codigo) {
-    const ja = lista.findIndex(e => e.codigo === contato.codigo);
+  for (const x of ((contato && contato.empresas) || []).slice().reverse()) {
+    const ja = lista.findIndex(e => e.codigo === x.codigo);
     if (ja >= 0) lista.unshift(lista.splice(ja, 1)[0]);
-    else snap.forEach(d => { const c = d.data() || {}; if (String(c.codigoOrigem || '').trim() === contato.codigo) lista.unshift({ codigo: contato.codigo, nome: String(c.nome || '').trim() || contato.empresa, clienteId: d.id }); });
+    else snap.forEach(d => { const c = d.data() || {}; if (String(c.codigoOrigem || '').trim() === x.codigo) lista.unshift({ codigo: x.codigo, nome: String(c.nome || '').trim() || x.nome, clienteId: d.id }); });
   }
   return lista.slice(0, 9);
 }
