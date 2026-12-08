@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { conteudoDoEspecial, lerEspecial, pixParaCopiar, textoDoEspecial, type PixDaConversa } from './whatsappEspecial';
+
+describe('a enquete, o evento e o contato da conversa', () => {
+  it('a enquete: tira as opções vazias e pede duas', () => {
+    const e = lerEspecial({ tipo: 'enquete', pergunta: ' Qual dia? ', opcoes: ['Seg', '', 'Ter '], varias: false });
+    expect(conteudoDoEspecial(e)).toEqual({ poll: { name: 'Qual dia?', values: ['Seg', 'Ter'], selectableCount: 1 } });
+    expect(textoDoEspecial(e)).toBe('📊 Qual dia?\n○ Seg\n○ Ter');
+    expect(() => lerEspecial({ tipo: 'enquete', pergunta: 'x', opcoes: ['a', 'a'] })).toThrow('iguais');
+    expect(() => lerEspecial({ tipo: 'enquete', pergunta: 'x', opcoes: ['a'] })).toThrow('duas opções');
+    expect(() => lerEspecial({ tipo: 'enquete', opcoes: ['a', 'b'] })).toThrow('pergunta');
+  });
+  it('o evento: a hora é a de Brasília e o fim vem depois do começo', () => {
+    const e = lerEspecial({ tipo: 'evento', nome: 'Reunião', inicio: '2026-12-09T21:00:00.000Z', fim: '2026-12-09T22:00:00.000Z', local: 'Escritório', ligacao: true });
+    expect(textoDoEspecial(e)).toBe('📅 Reunião\n09/12/2026, 18:00 a 19:00\nEscritório');
+    expect(conteudoDoEspecial(e)).toMatchObject({ event: { name: 'Reunião', startDate: new Date('2026-12-09T21:00:00.000Z'), call: 'video', location: { name: 'Escritório' } } });
+    expect(() => lerEspecial({ tipo: 'evento', nome: 'x', inicio: '' })).toThrow('data');
+    expect(() => lerEspecial({ tipo: 'evento', nome: 'x', inicio: '2026-12-09T21:00:00Z', fim: '2026-12-09T20:00:00Z' })).toThrow('antes');
+  });
+  it('o Pix: a chave confere com o tipo, e copia do jeito que o banco aceita', () => {
+    const pix = (forma: string, chave: string) => lerEspecial({ tipo: 'pix', forma, chave, nome: 'Maria Exemplo' }) as PixDaConversa;
+    expect(conteudoDoEspecial(pix('celular', '+55 (38) 99999-0000'))).toEqual({ text: '*Chave Pix*\nMaria Exemplo\nCelular: 38 99999-0000' });
+    expect([pix('celular', '38999990000'), pix('cpf', '111.444.777-35'), pix('cnpj', '11222333000181'), pix('email', 'a@b.com')].map(pixParaCopiar)).toEqual(['+5538999990000', '11144477735', '11222333000181', 'a@b.com']);
+    for (const [f, c] of [['celular', '3899'], ['cpf', '123'], ['cnpj', '1'], ['email', 'x'], ['aleatoria', 'abc']]) expect(() => pix(f, c)).toThrow('não confere');
+    expect(() => pix('outra', '1')).toThrow('tipo');
+  });
+  it('o contato: o cartão com o número', () => {
+    const e = lerEspecial({ tipo: 'contato', nome: 'João\nda Padaria', numero: '(38) 99999-0000' });
+    expect(JSON.stringify(conteudoDoEspecial(e))).toContain('FN:João da Padaria\\nTEL;type=CELL;type=VOICE;waid=5538999990000:+5538999990000');
+    expect(() => lerEspecial({ tipo: 'contato', nome: 'x', numero: '1' })).toThrow('número');
+    expect(() => lerEspecial(null)).toThrow('não existe');
+  });
+});

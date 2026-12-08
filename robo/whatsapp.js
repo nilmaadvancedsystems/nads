@@ -445,7 +445,7 @@ async function enviar(numero, conteudo, responder, quem) {
   await digitando(achado.jid, String(conteudo.text || conteudo.caption || ''), responder);
   // toda mensagem com o nome "NADS (Autoatendimento Nilma Contabilidade)" na frente (27/11/2026): o texto e a legenda do
   // primeiro arquivo; o arquivo sozinho (sem legenda) vai como está
-  const comNome = Object.assign({}, conteudo);
+  const comNome = Object.assign({}, conteudo, quem && quem.encaminhada ? { contextInfo: { isForwarded: true, forwardingScore: 1 } } : {});
   // a resposta da pessoa, pela conversa do nads, sai com o nome dela (08/12/2026)
   const titulo = t => (quem && quem.comNome ? W.comNomeDaPessoa(t, quem.por) : W.comCabecalho(t));
   if (typeof comNome.text === 'string') comNome.text = titulo(comNome.text);
@@ -454,13 +454,13 @@ async function enviar(numero, conteudo, responder, quem) {
   if (responder) { guardarRespostaEnviada(Date.now()); contar({ tipo: 'resposta' }); } else guardarEnvio(Date.now());
   // na conversa do número (chave conversas): o que o robô (ou a equipe, pela tela) mandou
   if (chaves.conversas) {
-    const t = comNome.text || comNome.caption || (comNome.audio ? '(áudio)' : '') || (comNome.fileName ? '(arquivo ' + comNome.fileName + ')' : '');
+    const t = comNome.text || comNome.caption || (comNome.audio ? '(áudio)' : '') || (comNome.video ? '(vídeo)' : '') || (quem && quem.especial ? W.textoDoEspecial(quem.especial) : '') || (comNome.fileName ? '(arquivo ' + comNome.fileName + ')' : '');
     // o arquivo da equipe aparece pelo nome, com a legenda embaixo
     const dito = quem && quem.comNome ? String(conteudo.text || conteudo.caption || '').trim() : semONome(String(t));
-    const naTela = comNome.audio ? '🎤 Áudio' : quem && quem.arquivo ? '📎 ' + quem.arquivo + (dito && dito !== quem.arquivo ? '\n' + dito : '') : dito;
+    const naTela = comNome.audio ? '🎤 Áudio' : quem && quem.especial ? W.textoDoEspecial(quem.especial) : quem && quem.arquivo ? '📎 ' + quem.arquivo + (dito && dito !== quem.arquivo ? '\n' + dito : '') : dito;
     const midia = W.midiaDaMensagem(msg);
     const wid = (msg && msg.key && msg.key.id) || '';
-    if (t) registrarNaConversa(numero, { de: quem && quem.de === 'equipe' ? 'equipe' : 'robo', texto: naTela, em: agoraIso(), ...(wid ? { wid } : {}), ...(midia ? { midia } : {}), ...(quem && quem.cita ? { cita: quem.cita } : {}), ...(quem && quem.por ? { por: quem.por } : {}) }, quem && quem.empresa, quem && quem.uid, quem && quem.nome);
+    if (t) registrarNaConversa(numero, { de: quem && quem.de === 'equipe' ? 'equipe' : 'robo', texto: naTela, em: agoraIso(), ...(wid ? { wid } : {}), ...(midia ? { midia } : {}), ...(quem && quem.especial ? { especial: quem.especial } : {}), ...(quem && quem.encaminhada ? { encaminhada: true } : {}), ...(quem && quem.cita ? { cita: quem.cita } : {}), ...(quem && quem.por ? { por: quem.por } : {}) }, quem && quem.empresa, quem && quem.uid, quem && quem.nome);
   }
   return (msg && msg.key && msg.key.id) || '';
 }
@@ -532,6 +532,8 @@ async function atenderPedido(p, ref, anexo) {
   if (motivoDoArquivo) throw new Error(motivoDoArquivo);
   const numero = grupo || R.numeroDoWhatsApp(p.para);
   const texto = encaminhada && !encaminhada.arquivo ? encaminhada.texto : String(p.texto).trim();
+  // a enquete, o evento ou o contato do menu do clipe (08/12/2026)
+  const especial = p.origem === 'conversa' && p.especial ? W.lerEspecial(p.especial) : null;
   // a mensagem citada (08/12/2026)
   const alvo = p.citar && daConversa ? (daConversa.mensagens || []).find(x => x.wid === p.citar) : null;
   // com o PDF, a mensagem vai de legenda dele (uma mensagem só, como o Acessórias)
@@ -539,10 +541,10 @@ async function atenderPedido(p, ref, anexo) {
   const daEquipe = p.origem === 'conversa' || p.origem === 'tarefa';
   let idDaMensagem;
   try {
-    idDaMensagem = await emOrdem(() => enviar(numero, arquivo && /^audio\//.test(arquivo.mime) ? { audio: arquivo.buffer, mimetype: arquivo.mime } : arquivo && /^image\//.test(arquivo.mime) ? { image: arquivo.buffer, mimetype: arquivo.mime, caption: texto } : arquivo
+    idDaMensagem = await emOrdem(() => enviar(numero, especial ? W.conteudoDoEspecial(especial) : arquivo && arquivo.mime === 'video/mp4' ? { video: arquivo.buffer, mimetype: arquivo.mime, caption: texto } : arquivo && /^audio\//.test(arquivo.mime) ? { audio: arquivo.buffer, mimetype: arquivo.mime } : arquivo && /^image\//.test(arquivo.mime) ? { image: arquivo.buffer, mimetype: arquivo.mime, caption: texto } : arquivo
       ? { document: arquivo.buffer, mimetype: arquivo.mime, fileName: arquivo.nome, caption: texto }
       // a conversa nova não é resposta: vai no ritmo dos envios (o intervalo maior e o limite do chip)
-      : { text: texto }, daEquipe && !p.nova, daEquipe ? { de: 'equipe', por: String(p.criadoPor || ''), comNome: p.origem === 'conversa', ...(grupo ? { jid: grupo } : {}), ...(alvo ? { citada: { key: chaveDaMensagem(daConversa, alvo), message: { conversation: alvo.texto } }, cita: { texto: String(alvo.texto).slice(0, 160), quem: alvo.por || (alvo.de === 'cliente' ? '' : 'Robô') } } : {}), uid: p.origem === 'conversa' ? String(p.criadoPorUid || '') : '', empresa: p.origem === 'conversa' && p.codigo ? { codigo: String(p.codigo), nome: String(p.clienteNome || ''), clienteId: String(p.clienteId || (cliente && cliente.id) || '') } : null, arquivo: arquivo ? arquivo.nome : '' } : { nome: p.clienteId ? String(p.clienteNome || '') : '' }));
+      : { text: texto }, daEquipe && !p.nova, daEquipe ? { de: 'equipe', por: String(p.criadoPor || ''), comNome: p.origem === 'conversa', ...(especial ? { especial } : {}), ...(encaminhada ? { encaminhada: true } : {}), ...(grupo ? { jid: grupo } : {}), ...(alvo ? { citada: { key: chaveDaMensagem(daConversa, alvo), message: { conversation: alvo.texto } }, cita: { texto: String(alvo.texto).slice(0, 160), quem: alvo.por || (alvo.de === 'cliente' ? '' : 'Robô') } } : {}), uid: p.origem === 'conversa' ? String(p.criadoPorUid || '') : '', empresa: p.origem === 'conversa' && p.codigo ? { codigo: String(p.codigo), nome: String(p.clienteNome || ''), clienteId: String(p.clienteId || (cliente && cliente.id) || '') } : null, arquivo: arquivo ? arquivo.nome : '' } : { nome: p.clienteId ? String(p.clienteNome || '') : '' }));
   } catch (err) {
     // no limite do chip, o pedido que pode esperar volta para a fila (30/11/2026, os documentos do DP): o vigia tenta de
     // novo depois de ESPERA_NO_FREIO_MS, em vez de dar erro
@@ -937,8 +939,8 @@ async function guardarNaConversa(r, agora, m) {
   const conversa = atendimentos[r.numero] || null;
   const empresa = (conversa && conversa.empresa && empresas.find(e => e.codigo === conversa.empresa.codigo)) || empresas[0] || null;
   const t = W.textoNaConversa(r);
-  const midia = W.midiaDaMensagem(m), cita = W.citacaoDa(m);
-  await registrarNaConversa(r.numero, { de: 'cliente', texto: t || '(mensagem)', em: r.em || new Date(agora).toISOString(), wid: r.id, ...(midia ? { midia } : {}), ...(cita ? { cita } : {}) }, empresa, '', String((m && m.pushName) || ''), String((m && m.key && m.key.remoteJid) || ''));
+  const midia = W.midiaDaMensagem(m), cita = W.citacaoDa(m), encaminhada = W.foiEncaminhada(m);
+  await registrarNaConversa(r.numero, { de: 'cliente', texto: t || '(mensagem)', em: r.em || new Date(agora).toISOString(), wid: r.id, ...(midia ? { midia } : {}), ...(cita ? { cita } : {}), ...(encaminhada ? { encaminhada } : {}) }, empresa, '', String((m && m.pushName) || ''), String((m && m.key && m.key.remoteJid) || ''));
 }
 
 /**

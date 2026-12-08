@@ -33,6 +33,15 @@ const TRACOS = {
   seta: 'M6 9.500l6 6 6-6',
   tique: 'M5 12.500l4.500 4.500L19 7.500',
   relogio: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.500l3 1.500',
+  camera: 'M4 7.5h4l1.5-2.5h5L16 7.5h4V19H4zM12 10a3.200 3.200 0 1 0 0 6.400 3.200 3.200 0 0 0 0-6.400z',
+  fone: 'M4 18v-5a8 8 0 0 1 16 0v5M4 14h3v6H4zM17 14h3v6h-3z',
+  enquete: 'M4 6h9M4 12h16M4 18h6',
+  pix: 'M12 2.200l4 4-4 4-4-4zM12 13.800l4 4-4 4-4-4zM6.200 8l4 4-4 4-4-4zM17.800 8l4 4-4 4-4-4z',
+  calendario: 'M4 6h16v14H4zM4 10h16M8 3.500V7M16 3.500V7M8 14h.01M12 14h.01M16 14h.01',
+  naoLida: 'M15 5H4v12h4v3.500L11.500 17H20v-6M19 4.500v.01M8 9.500h6M8 13h8',
+  tocar: 'M8 5v14l11-7z',
+  pausar: 'M8.500 5v14M15.500 5v14',
+  mais: 'M12 5v14M5 12h14',
   ia: 'M12 4l1.800 5.200L19 11l-5.200 1.800L12 18l-1.800-5.200L5 11l5.200-1.800zM18.500 16v4M16.500 18h4',
 } as const;
 export type NomeDoIconeDoZap = keyof typeof TRACOS;

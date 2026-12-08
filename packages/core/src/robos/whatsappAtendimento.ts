@@ -9,6 +9,7 @@
 //   - o AUTOATENDIMENTO: um menu simples, sem IA ("1 – Guias do mês, 2 – Boleto..."), que reconhece a empresa pelo número
 //     do cadastro e só manda o que o escritório já enviou (as guias do Fiscal, o boleto e os documentos do DP).
 import { mesmoNumero, paraBase64 } from './whatsapp';
+import type { EspecialDaConversa } from './whatsappEspecial';
 import { A_EQUIPE_PEDIU, comNomeDaPessoa, esperaDepoisDe, pessoasDaConversa, tipoDoArquivoDaConversa } from './whatsappParaAPessoa';
 import { aberturaCom, talvezEmoji, umaDas } from './whatsappVariar';
 import { nova, type Pessoa, type TarefaDelegada } from '../tarefas/regras/delegadas';
@@ -389,6 +390,12 @@ export function citacaoDa(m: unknown): MensagemDaConversa['cita'] {
   return t ? { texto: t.replace(/^\*[^*\n]+\*\s*/, '').slice(0, 160), quem: '' } : undefined;
 }
 
+/** Tem o "Encaminhada" em cima? */
+export function foiEncaminhada(m: unknown): boolean {
+  const msg = obj(m), c = msg && conteudoDaMensagem(msg);
+  return !!c && Object.values(c).some(v => obj(obj(v)?.contextInfo)?.isForwarded === true);
+}
+
 /** A reação, o "apagar para todos" e a edição chegam como mensagens à parte, sobre outra (alvo). */
 export interface EventoDaMensagem { jid: string; alvo: string; minha: boolean; quem: string; mudar: { reacao?: string; apagada?: boolean; texto?: string } }
 export function eventoDaMensagem(m: unknown): EventoDaMensagem | null {
@@ -442,7 +449,7 @@ function conteudoDaMensagem(msg: Solto): Solto | null {
  * O arquivo de uma mensagem (08/12/2026: "coloca botao de baixar item que enviar e baixar item que eu receber"): o que o robô
  * precisa para buscá-lo no WhatsApp quando a pessoa clicar em Baixar. O arquivo em si não fica guardado.
  */
-export interface MidiaDaMensagem { id: string; jid: string; minha: boolean; tipo: 'document' | 'image' | 'audio' | 'video' | 'sticker'; nome: string; mime: string; tamanho: number; caminho: string; chave: string; hash: string }
+export interface MidiaDaMensagem { id: string; jid: string; minha: boolean; tipo: 'document' | 'image' | 'audio' | 'video' | 'sticker'; nome: string; mime: string; tamanho: number; caminho: string; chave: string; hash: string; /** o áudio: a duração, e se foi gravado na hora */ segundos?: number; voz?: boolean }
 const EXTENSAO_DA_MIDIA: Record<MidiaDaMensagem['tipo'], [string, string]> = { document: ['arquivo', ''], image: ['foto', '.jpg'], audio: ['audio', '.ogg'], video: ['video', '.mp4'], sticker: ['figurinha', '.webp'] };
 
 export function midiaDaMensagem(m: unknown): MidiaDaMensagem | undefined {
@@ -456,7 +463,7 @@ export function midiaDaMensagem(m: unknown): MidiaDaMensagem | undefined {
     if (!caminho || !chave || !id) return undefined;
     const [nome, extensao] = EXTENSAO_DA_MIDIA[tipo];
     const tamanho = Number(typeof d.fileLength === 'object' && d.fileLength ? (d.fileLength as { low?: number }).low : d.fileLength) || 0;
-    return { id, jid: texto(key.remoteJid), minha: key.fromMe === true, tipo, nome: (texto(d.fileName) || nome + extensao).slice(0, 120), mime: texto(d.mimetype), tamanho, caminho, chave, hash: base64(d.fileEncSha256) };
+    return { id, jid: texto(key.remoteJid), minha: key.fromMe === true, tipo, nome: (texto(d.fileName) || nome + extensao).slice(0, 120), mime: texto(d.mimetype), tamanho, caminho, chave, hash: base64(d.fileEncSha256), ...(tipo === 'audio' ? { segundos: Number(d.seconds) || 0, voz: d.ptt === true } : {}) };
   }
   return undefined;
 }
@@ -1571,10 +1578,10 @@ const MAX_LETRAS_DA_MENSAGEM = 1500;
 export type QuemFala = 'cliente' | 'robo' | 'equipe';
 
 export interface MensagemDaConversa { de: QuemFala; texto: string; em: string; por?: string; midia?: MidiaDaMensagem; /** o id da mensagem mandada, e até onde ela chegou (os tiques) */ wid?: string; tique?: 'entregue' | 'lida'; /** a mensagem citada */ cita?: { texto: string; quem: string };
-  /** as reações: 'equipe' ou quem reagiu → o emoji */ reacoes?: Record<string, string>; apagada?: boolean; editada?: boolean; /** no grupo, quem escreveu (o jid) */ participante?: string }
+  /** as reações: 'equipe' ou quem reagiu → o emoji */ reacoes?: Record<string, string>; apagada?: boolean; editada?: boolean; /** a enquete, o evento ou o contato que a equipe mandou */ especial?: EspecialDaConversa; encaminhada?: boolean; /** no grupo, quem escreveu (o jid) */ participante?: string }
 
 /** o que a mensagem leva além do texto, quando tem */
-const EXTRAS = ['midia', 'wid', 'tique', 'cita', 'reacoes', 'apagada', 'editada', 'participante'] as const;
+const EXTRAS = ['midia', 'wid', 'tique', 'cita', 'reacoes', 'apagada', 'editada', 'participante', 'especial', 'encaminhada'] as const;
 const extrasDe = (m: object): Partial<MensagemDaConversa> => Object.fromEntries(EXTRAS.map(k => [k, (m as Solto)[k]]).filter(([, v]) => !!v));
 
 export const ehGrupo = (numero: string): boolean => numero.endsWith('@g.us');
@@ -1614,7 +1621,7 @@ export function mensagemDoHistorico(m: unknown): { numero: string; mensagem: Men
   if (!t) return null;
   const midia = midiaDaMensagem(m), cita = citacaoDa(m);
   const status = Number(obj(m)?.status) || 0;
-  const base = { em: r.em, ...(midia ? { midia } : {}), ...(cita ? { cita } : {}), wid: r.id, ...(mandada ? (status >= 4 ? { tique: 'lida' as const } : status === 3 ? { tique: 'entregue' as const } : {}) : {}) };
+  const base = { em: r.em, ...(midia ? { midia } : {}), ...(cita ? { cita } : {}), ...(foiEncaminhada(m) ? { encaminhada: true } : {}), wid: r.id, ...(mandada ? (status >= 4 ? { tique: 'lida' as const } : status === 3 ? { tique: 'entregue' as const } : {}) : {}) };
   if (!mandada) return { numero: r.numero, mensagem: { de: 'cliente', texto: t, ...base } };
   if (t.startsWith(TITULO)) return { numero: r.numero, mensagem: { de: 'robo', texto: t.slice(TITULO.length).trim() || t, ...base } };
   const nome = NOME_NA_FRENTE.exec(t);
@@ -1706,7 +1713,7 @@ export function lerConversa(id: string, bruto: unknown): ConversaNaTela {
  * arquivo (08/12/2026), a mensagem é a legenda; sem ela, vai o nome do arquivo.
  */
 export function pedidoDaEquipe(c: ConversaNaTela, mensagem: string, por: { nome: string; email: string; uid: string }, arquivo = ''): Record<string, unknown> {
-  if (arquivo && !tipoDoArquivoDaConversa(arquivo)) throw new Error('Esse tipo de arquivo não vai. Mande PDF, foto, áudio, Word ou Excel.');
+  if (arquivo && !tipoDoArquivoDaConversa(arquivo)) throw new Error('Esse tipo de arquivo não vai. Mande PDF, foto, vídeo, áudio, Word ou Excel.');
   const t = mensagem.trim() || arquivo;
   if (!t) throw new Error('Escreva a mensagem.');
   if (t.length > 3000) throw new Error('A mensagem passa de 3000 letras.');

@@ -676,6 +676,8 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('marcar como lida', [sock.lidas.map(k => [k.id, k.participant]), c(g).naoLidas], [[[doGrupo.key.id, '5538988880000@s.whatsapp.net']], 0]);
     await pedir(g, 'x', { encaminhar: { conversa: g, mensagem: doGrupo.key.id } });
     igual('encaminhar, e escrever no grupo', [brutas[brutas.length - 1].jid, c(g).mensagens[1].texto], ['123-456@g.us', 'bom dia, grupo']);
+    await pedir(g, 'x', { especial: { tipo: 'enquete', pergunta: 'Qual dia?', opcoes: ['Seg', 'Ter'], varias: false } });
+    igual('a enquete sai como enquete e fica na conversa', [brutas[brutas.length - 1].conteudo.poll.values, c(g).mensagens[2].texto, c(g).mensagens[2].especial.tipo], [['Seg', 'Ter'], '📊 Qual dia?\n○ Seg\n○ Ter', 'enquete']);
   }
 
   // ---------- 6j1. a pessoa passa a pergunta para a IA (08/12/2026) ----------

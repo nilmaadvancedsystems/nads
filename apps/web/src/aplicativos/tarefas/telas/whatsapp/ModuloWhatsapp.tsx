@@ -1,7 +1,8 @@
 // O módulo WhatsApp (08/12/2026), no desenho do WhatsApp Web: a lista à esquerda (a busca, os filtros e a nova conversa), a
 // conversa no meio e, quando aberto, o painel da direita (os dados do contato e a pesquisa). No celular, uma coluna de cada vez.
 import { LogoWhatsApp } from '@nads/ui';
-import { BotaoDoZap, ConversaDoZap, FotoDoCliente, ItemDoMenu, ListaDeConversas, MenuDoZap, PainelDoZap } from '../suporte/ClientesNoWhatsapp';
+import { BotaoDoZap, FotoDoCliente, ItemDoMenu, MenuDoZap } from '../suporte/BasicosDoZap';
+import { ConversaDoZap, ListaDeConversas, PainelDoZap } from '../suporte/ClientesNoWhatsapp';
 import { IconeDoZap } from '../suporte/IconeDoZap';
 import { useModuloWhatsapp } from './useModuloWhatsapp';
 
@@ -39,7 +40,7 @@ export function ModuloWhatsapp() {
             <button type="button" className="zap-chip" aria-pressed={vm.filtro === 'com'} onClick={() => vm.setFiltro('com')}>Com número {vm.com}</button>
             <button type="button" className="zap-chip" aria-pressed={vm.filtro === 'sem'} onClick={() => vm.setFiltro('sem')}>Sem número {vm.sem}</button>
           </div>
-          <div className="zap-lista">
+          <div className="zap-lista zap-lista-nova">
             <button type="button" className="zap-arquivadas zap-novo-contato" onClick={zap.novoContato}><span className="zap-foto"><IconeDoZap nome="novoContato" /></span><span>Novo contato</span></button>
             {vm.filtro === 'sem' && <p className="zap-dica">Para conversar, ponha o telefone com DDD no cliente, no Entregas, ou registre um contato.</p>}
             {!vm.clientes.length && <p className="zap-vazio">Nenhum cliente aqui.</p>}
@@ -59,7 +60,7 @@ export function ModuloWhatsapp() {
           <div className="zap-inicio"><LogoWhatsApp /><b>WhatsApp dos clientes</b><span>Escolha uma conversa ou comece uma nova.</span></div>
         )}
       </div>
-      {comPainel && <PainelDoZap vm={zap} />}
+      <div className="zap-gaveta">{comPainel && <PainelDoZap vm={zap} />}</div>
     </section>
   );
 }

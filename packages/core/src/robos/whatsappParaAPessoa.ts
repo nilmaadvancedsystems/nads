@@ -87,10 +87,10 @@ export const respondeTodos = (nome: string | null | undefined): boolean => !!cha
 export const pessoasDaConversa = (atual: unknown, agora: readonly string[] = []): string[] => [...new Set([...(Array.isArray(atual) ? atual.map(String) : []), ...agora])];
 
 const TIPO_DO_ARQUIVO: Record<string, string> = {
-  m4a: 'audio/mp4', pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', doc: 'application/msword', xls: 'application/vnd.ms-excel',
+  m4a: 'audio/mp4', mp3: 'audio/mpeg', mp4: 'video/mp4', pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', doc: 'application/msword', xls: 'application/vnd.ms-excel',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 };
 /** as extensões que a conversa manda, para o campo de escolher o arquivo */
 export const ARQUIVOS_DA_CONVERSA = Object.keys(TIPO_DO_ARQUIVO).map(x => '.' + x).join(',');
 /** O tipo do arquivo pela extensão ('' = a conversa não manda esse). */
-export const tipoDoArquivoDaConversa = (nome: string): string => TIPO_DO_ARQUIVO[/\.([a-z]+)$/i.exec(nome)?.[1].toLowerCase() || ''] || '';
+export const tipoDoArquivoDaConversa = (nome: string): string => TIPO_DO_ARQUIVO[/\.([a-z0-9]+)$/i.exec(nome)?.[1].toLowerCase() || ''] || '';
