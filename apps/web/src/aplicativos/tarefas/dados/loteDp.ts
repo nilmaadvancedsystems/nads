@@ -3,7 +3,7 @@
 // sobe os arquivos (lotesDp), o robô da nuvem lê cada um com o leitor do arquivador (robo/lote-dp.js), a pessoa revisa e
 // dispara; o robô manda um e-mail por cliente, grava no Drive e responde no próprio lote. Interface + a versão de exemplo;
 // a do banco é loteDp.firestore.ts.
-import { empresas } from '@nads/core';
+import { empresas, type tarefas } from '@nads/core';
 
 /** o que o leitor do arquivador achou no arquivo */
 export interface LeituraDoArquivo {
@@ -29,7 +29,7 @@ export interface LeituraDoArquivo {
   semTexto: boolean;
 }
 
-export interface EscolhaDoArquivo { cliente: number; tipo: string; competencia: string }
+export interface EscolhaDoArquivo { cliente: number; tipo: string; competencia: string; via?: tarefas.ViaDoLote | '' }
 
 export interface ArquivoDoLote {
   id: string;
@@ -43,6 +43,8 @@ export interface ArquivoDoLote {
   escolha: EscolhaDoArquivo | null;
   /** tirado do lote */
   fora: boolean;
+  /** e-mail ou WhatsApp, escolhido na revisão do lote do DP ('' = vale a Entrega do cliente) */
+  via?: tarefas.ViaDoLote | '';
 }
 
 export interface ResultadoDoLote {
@@ -58,6 +60,10 @@ export interface ResultadoDoLote {
   salvos: { nome: string; pasta: string; jaEstava: boolean; erro: string }[];
   /** os valores do mês para o sistema: fgts, darf (do INSS) e folha */
   valores: Record<string, number>;
+  /** 'whatsapp' ou 'econtador' ('' = e-mail) */
+  via?: string;
+  /** o número que recebe pelo WhatsApp; teste = com a trava fechada, foi ao número de teste */
+  whatsapp?: { para: string; teste: boolean };
 }
 
 export interface LoteDp {
@@ -87,6 +93,8 @@ export interface RepoLoteDp {
   subir(arquivos: readonly { nome: string; bytes: Uint8Array }[], andamento: (feitos: number, total: number) => void): Promise<string>;
   /** a escolha da revisão (null tira a escolha e volta ao que o leitor achou) */
   escolher(lote: string, arquivo: string, escolha: EscolhaDoArquivo | null): Promise<void>;
+  /** por onde o cliente recebe: grava nos arquivos dele */
+  enviarPor(lote: string, arquivos: readonly string[], via: tarefas.ViaDoLote): Promise<void>;
   /** tira do lote ou põe de volta */
   tirar(lote: string, arquivo: string, fora: boolean): Promise<void>;
   /**
@@ -156,7 +164,8 @@ export function criarLoteDpMemoria(): RepoLoteDp {
       }, 1800);
       return id;
     },
-    async escolher(id, a, escolha) { mudarArquivo(id, a, { escolha }); },
+    async escolher(id, a, escolha) { mudarArquivo(id, a, { escolha, via: escolha?.via || '' }); },
+    async enviarPor(id, lista, via) { for (const a of lista) mudarArquivo(id, a, { via }); },
     async tirar(id, a, fora) { mudarArquivo(id, a, { fora }); },
     async cancelarAgendamento(id) { mudarLote(id, { status: 'lido', agendadoPara: '' }); },
     async excluir(id) {
@@ -189,9 +198,11 @@ export function criarLoteDpMemoria(): RepoLoteDp {
             if (v && i.leitura?.tipo === 'FGTS') valores.fgts = (valores.fgts || 0) + v;
             if (v && i.leitura?.tipo === 'DARF') valores.darf = (valores.darf || 0) + v;
           }
+          const zap = itens.some(i => i.via === 'whatsapp');
           return {
+            ...(zap ? { via: 'whatsapp', whatsapp: { para: '5511999990000', teste: false } } : {}),
             chave, codigo: Number(cod), competencia: comp, status: Number(cod) % 9 === 0 ? 'erro' : 'enviado', erro: Number(cod) % 9 === 0 ? 'o cliente não tem e-mail no cadastro' : '',
-            para: ['financeiro@exemplo.com.br'], enviadoEm: agora(), arquivos: itens.map(i => i.nome),
+            para: zap ? [] : ['financeiro@exemplo.com.br'], enviadoEm: agora(), arquivos: itens.map(i => i.nome),
             salvos: itens.map(i => ({ nome: i.nome, pasta: (i.leitura?.destino || []).join('/'), jaEstava: false, erro: '' })), valores,
           };
         });

@@ -43,6 +43,7 @@ export * from './regras/inicio';
 export * from './regras/enviosDoDp';
 // o envio agendado dos lotes do DP e do Fiscal (plano do Acessórias, 17/11/2026, ficha E17)
 export * from './regras/agendamento';
+export * from './regras/viaDoLote';
 export * from './regras/configuracoesDoDp';
 // o 13º salário do DP (as parcelas e quando estão prontas; a tabela do DP e o botão da Rota do Entregas)
 export * from './regras/decimoTerceiro';

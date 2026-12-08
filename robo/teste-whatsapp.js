@@ -792,6 +792,10 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const { db } = cenario({});
     const r = await DP.avisarDpPeloWhatsapp(db, { codigo: '123', competencia: '2026-10', empresa: 'Padaria Boa', clienteId: 'c1', arquivos: [{ id: 'a', nome: 'a.pdf' }] });
     igual('chave desligada: nada', [r.semEnvio, pendentes(db).length], ['a chave Documentos do DP está desligada', 0]);
+    verdade('o lote do DP sabe antes: a chave desligada', /desligado/.test(await DP.motivoSemWhatsapp(db, 'c1')));
+    const ligada = cenario({ documentosDp: true }).db;
+    ligada._docs.set('clientes/semfone', { ativo: true, codigoOrigem: '9', nome: 'Sem Fone' });
+    igual('e o telefone que falta', [await DP.motivoSemWhatsapp(ligada, 'c1'), /sem telefone/.test(await DP.motivoSemWhatsapp(ligada, 'semfone')), /sem telefone/.test(await DP.motivoSemWhatsapp(ligada, ''))], ['', true, true]);
   }
 
   // ---------- 6t. o digitando e a pausa longa (30/11/2026) ----------

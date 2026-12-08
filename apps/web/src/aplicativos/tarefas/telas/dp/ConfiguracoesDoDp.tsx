@@ -46,7 +46,7 @@ export function ConfiguracoesDoDp() {
       </div>
       {/* o envio dos documentos (30/11/2026): os PDFs também pelo WhatsApp; só o admin muda (a mesma chave dos Ajustes da Central) */}
       <Cartao titulo="Envio dos documentos">
-        <Linha rotulo="Envio pelo WhatsApp" dica="Os clientes com Entrega = WhatsApp recebem os PDFs do DP pelo WhatsApp do cadastro, no lugar do e-mail. Vale para Envios e para o Lote; os outros seguem por e-mail.">
+        <Linha rotulo="Envio pelo WhatsApp" dica="Os clientes com Entrega = WhatsApp recebem os PDFs do DP pelo WhatsApp do cadastro, no lugar do e-mail. Vale para Envios e para o Lote; os outros seguem por e-mail. No Lote dá para mudar na hora.">
           {vm.whatsapp.podeMudar
             ? <Interruptor ligado={vm.whatsapp.ligado} onMudar={vm.whatsapp.alternar} rotulo="Mandar os documentos do DP pelo WhatsApp a quem tem Entrega = WhatsApp" />
             : <span className={'badge ' + (vm.whatsapp.ligado ? 'badge-ok' : 'badge-neutral')} title="Só o administrador muda">{vm.whatsapp.ligado ? 'Ligado' : 'Desligado'}</span>}

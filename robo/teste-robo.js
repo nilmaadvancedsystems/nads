@@ -1104,6 +1104,10 @@ igual('sem nome no assunto: não decide pelo nome', r.desempatarPorNome(fitos, '
   const gL = L.grupos(lote, pastaL);
   igual('lote: um grupo por cliente e competência; o fora e o não identificado ficam de fora', [[...gL.porChave.keys()], gL.fora.map(a => a.nome)], [['191_2026-10'], ['x.pdf', 'sem.pdf']]);
   igual('lote: o escolhido à mão vai para a pasta do DP do mês, com o nome original', gL.porChave.get('191_2026-10')[2].vai.destino.join('/'), '2026/191 - PEDRO/DEPARTAMENTO PESSOAL/10/FOLHA');
+  // a via escolhida na revisão (08/12/2026): não muda o arquivo, e escolhas diferentes vão por e-mail
+  const soVia = { nome: 'p.pdf', leitura: { cliente: 191, tipo: '', competencia: '2026-10', nomeFinal: 'n.pdf', destino: ['2026', 'x'] }, escolha: { via: 'whatsapp' } };
+  igual('lote: a escolha só da via não muda o arquivo', L.doArquivo(soVia, pastaL), L.doArquivo(Object.assign({}, soVia, { escolha: null }), pastaL));
+  igual('lote: a via do cliente', [[soVia, {}], [soVia, { escolha: { via: 'email' } }], [{}, { escolha: null }]].map(L.viaDoGrupo), ['whatsapp', 'email', '']);
   igual('lote: os valores do mês (FGTS e DARF do INSS)', L.valoresDoGrupo(gL.porChave.get('191_2026-10')), { fgts: 129.68, darf: 165.33 });
 }
 

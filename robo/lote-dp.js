@@ -96,7 +96,8 @@ function leituraDe(d, guia, entrada) {
 function doArquivo(a, pastaDoCliente) {
   if (!a || a.fora) return null;
   const l = a.leitura || {};
-  const e = a.escolha || null;
+  // a escolha só com a via (e-mail ou WhatsApp) não muda o arquivo
+  const e = a.escolha && (a.escolha.cliente || a.escolha.tipo || a.escolha.competencia) ? a.escolha : null;
   // cliente 0 = ainda não escolhido na revisão
   const codigo = e && Number.isInteger(e.cliente) && e.cliente > 0 ? e.cliente : l.cliente;
   const competencia = (e && e.competencia) || l.competencia;
@@ -126,6 +127,15 @@ function grupos(arquivos, pastaDoCliente) {
     porChave.get(chave).push(Object.assign({}, a, { vai: x }));
   }
   return { porChave, fora };
+}
+
+/**
+ * A via que a pessoa escolheu para o cliente na revisão (08/12/2026: "cade a opcao de whatsapp no dp?"): 'email', 'whatsapp'
+ * ou '' (não escolheu: vale a Entrega dele). Escolhas diferentes: e-mail. A mesma conta do core (tarefas/regras/viaDoLote.ts).
+ */
+function viaDoGrupo(itens) {
+  const vias = itens.map(i => (i.escolha || {}).via);
+  return ['email', 'whatsapp'].find(v => vias.includes(v)) || '';
 }
 
 /** Os valores do mês que o grupo traz para o sistema: o FGTS e a DARF do INSS (somados, se vier mais de uma guia). */
@@ -236,17 +246,23 @@ async function dispararLote(db, ref, lote, deps) {
     try {
       // o cliente que recebe pelo eContador (07/11/2026, econtador.js): com a pasta ligada, as guias vão também para a pasta
       // do UpDocs; com semEmail, só para ela (o e-mail não sai). Desligado (o padrão), nada muda.
-      const ec = await EC.decisaoDoDp(db, codigo, competencia);
+      const ec = Object.assign({}, await EC.decisaoDoDp(db, codigo, competencia));
+      // a via escolhida na revisão vale sobre a Entrega do cliente
+      const via = viaDoGrupo(itens);
+      if (via) ec.semEmail = false;
       let para = [];
       let nome = '';
       let soWhatsapp = false;
       if (ec.semEmail) {
         nome = EC.nomeDoAtivo(ativos, codigo);
         if (!nome) throw new Error('o cliente ' + codigo + ' não está no cadastro (ou está inativo)');
-      } else if (require('./whatsapp').chavesDoWhatsapp().documentosDp && /whats/i.test(await EC.entregaDoDp(db, codigo, competencia))) {
+      } else if (via === 'whatsapp' || (!via && require('./whatsapp').chavesDoWhatsapp().documentosDp && /whats/i.test(await EC.entregaDoDp(db, codigo, competencia)))) {
         // a Entrega do DP = WhatsApp (30/11/2026): os PDFs vão só pelo WhatsApp, no lugar do e-mail
         soWhatsapp = true;
         nome = EC.nomeDoAtivo(ativos, codigo) || '';
+        // antes de gravar qualquer coisa: se não dá, os arquivos ficam e a pessoa pode mudar para e-mail
+        const motivo = await dp.motivoSemWhatsapp(db, dp.idDoAtivo(ativos, codigo));
+        if (motivo) throw new Error('não foi pelo WhatsApp: ' + motivo);
       } else {
         const d = await dp.destinatarios(db, codigo, ativos);
         para = d.para;
@@ -286,7 +302,12 @@ async function dispararLote(db, ref, lote, deps) {
       if (soWhatsapp) {
         resultado.via = 'whatsapp';
         resultado.whatsapp = await dp.avisarDpPeloWhatsapp(db, { codigo, competencia, empresa: nome, clienteId: dp.idDoAtivo(ativos, codigo), arquivos: salvos.filter(x => x.id).map(x => ({ id: x.id, nome: x.nome })), criadoPor: lote.disparadoPor, criadoPorUid: lote.disparadoPorUid, origem: 'lote-dp', semEmail: true });
-        if (!resultado.whatsapp.pedidos) Object.assign(resultado, { status: 'erro', erro: 'a Entrega é WhatsApp e não foi pelo WhatsApp: ' + (resultado.whatsapp.semEnvio || resultado.whatsapp.erro || 'sem motivo') });
+        if (!resultado.whatsapp.pedidos) {
+          // não entrou na fila: o registro não fica como enviado, e os pedaços ficam para disparar de novo
+          const erro = 'não foi pelo WhatsApp: ' + (resultado.whatsapp.semEnvio || resultado.whatsapp.erro || 'sem motivo');
+          await registro.update({ status: 'erro', erro });
+          throw new Error(erro);
+        }
       }
       if (ec.pasta) {
         const arquivos = salvos.map((s, k) => ({ driveId: s.id || '', nome: s.nome, tipo: itens[k].vai.tipo, tributo: itens[k].vai.tributo, pasta: (itens[k].vai.destino || []).join('/') }));
@@ -390,5 +411,5 @@ module.exports = {
   // puras, pro teste
   // o envio agendado (ficha E17), também para o lote do Fiscal
   agendadoNoFuturo, OLHAR_AGENDADOS_MS,
-  competenciaIso, valorNumero, tributoDoNome, leituraDe, doArquivo, grupos, valoresDoGrupo, PASTA_DO_TIPO, COLECAO,
+  competenciaIso, valorNumero, tributoDoNome, leituraDe, doArquivo, grupos, viaDoGrupo, valoresDoGrupo, PASTA_DO_TIPO, COLECAO,
 };

@@ -2259,7 +2259,8 @@ service cloud.firestore {
           && request.resource.data.disparadoPorUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'disparadoPor', 'disparadoPorUid', 'pedidoEm']))
         // excluir o que travou antes do disparo ou deu erro (03/12/2026, chamado UHRKH7): vira cancelado e o robô apaga tudo
-        || (resource.data.status in ['enviando', 'pendente', 'lendo', 'erro'] && request.resource.data.status == 'cancelado'
+        // desde 08/12/2026 também o lido e o disparado, como no lote do Fiscal ("coloca o botao de remover que nem do fiscal")
+        || (resource.data.status in ['lido', 'disparado', 'erro', 'enviando', 'pendente', 'lendo'] && request.resource.data.status == 'cancelado'
           && request.resource.data.canceladoPorUid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'canceladoPor', 'canceladoPorUid', 'canceladoEm']))
         // ler de novo o lote cuja leitura deu erro; depois de um disparo, não

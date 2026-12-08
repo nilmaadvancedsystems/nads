@@ -3,12 +3,13 @@
 // fgts etc"): subir os arquivos, acompanhar a leitura do robô, revisar (os arquivos por cliente; o que o leitor não
 // reconheceu, a pessoa escolhe o cliente, o tipo e a competência, ou tira do lote) e disparar. Depois do disparo, os
 // valores de cada cliente enviado (o FGTS e a DARF do INSS) vão para a execução do DP do mês, ao lado do total da folha.
-import { tarefas as t } from '@nads/core';
+import { empresas, tarefas as t } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
+import { useGuardado } from '../../../../comum/guardado';
 import { competenciasDoDp } from '../../casca/navegacao';
 import { useOperador, type Operador } from '../../casca/operador';
-import { useExecucoes, useGmailDoEntregas, useLoteDp, useRepo } from '../../dados/repo';
+import { useEnviosDp, useExecucoes, useGmailDoEntregas, useLoteDp, useRepo } from '../../dados/repo';
 import type { ArquivoDoLote, EscolhaDoArquivo } from '../../dados/loteDp';
 import { useClientesDoDp } from './useClientesDoDp';
 import { useLoteParado } from '../janela/useLoteParado';
@@ -62,6 +63,10 @@ export function useLoteDoDp() {
   // o lote que parou no meio (UHRKH7): o envio, a fila, a leitura ou o disparo
   const { parado, envio, podeLerDeNovo } = useLoteParado(atual, lista, !!atual && repo.enviandoAqui(atual.id), 'arquivos');
 
+  // o Excluir do que está fora do lote, como no Fiscal (08/12/2026: "coloca o botao de remover que nem do fiscal"): some da
+  // lista neste navegador; já não vai no disparo, e o robô apaga o lote inteiro em 3 dias
+  const [escondidos, setEscondidos] = useGuardado<string[]>(idAtual ? 'dp-lote-escondidos|' + idAtual : null, []);
+
   // os clientes do DP para escolher e para mostrar (o nome e o e-mail: o do Cadastro do nads, senão o do Entregas)
   const emailsDoEntregas = new Map(gmail.clientes().lista.map(c => [c.codigo, [c.email, ...c.emails].filter(Boolean)]));
   const clientes = doDp.clientes.map(c => ({
@@ -69,6 +74,10 @@ export function useLoteDoDp() {
     email: (c.cadastro?.contato?.email || '').trim().toLowerCase() || (emailsDoEntregas.get(String(c.codigo)) || [])[0] || (repo.exemplos ? 'financeiro@exemplo.com.br' : ''),
   }));
   const doCodigo = new Map(clientes.map(c => [c.codigo, c]));
+  // por onde vai cada cliente (08/12/2026: "cade a opcao de whatsapp no dp?"): a escolha da revisão ou, sem ela, a Entrega
+  // dele na competência do lote
+  const whatsappLigado = useEnviosDp().whatsappDoDp().ligado;
+  const entregaDe = (codigo: number, competencia: string) => { const c = doDp.clientes.find(x => x.codigo === codigo); return c ? empresas.clienteDoDpNoCadastro(c.base, c.cadastro, competencia).entrega || '' : ''; };
 
   // a revisão: os lidos por cliente e competência; os que faltam escolher; os tirados; os que deram erro
   const porChave = new Map<string, { codigo: number; competencia: string; arquivos: ArquivoDoLote[] }>();
@@ -76,6 +85,7 @@ export function useLoteDoDp() {
   const tirados: ArquivoDoLote[] = [];
   const comErro: ArquivoDoLote[] = [];
   for (const a of lista) {
+    if (escondidos.includes(a.id) && (a.fora || a.status !== 'lido')) continue;
     // o envio que seguiu só com os que chegaram: o que ficou pela metade aparece em "Fora do lote"
     if (a.status === 'enviando' && atual && atual.status !== 'enviando') { comErro.push({ ...a, erro: 'não chegou inteiro ao banco: suba de novo' }); continue; }
     if (a.status === 'erro') { comErro.push(a); continue; }
@@ -93,8 +103,11 @@ export function useLoteDoDp() {
   const competenciaDoLote = [...contagem.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || competenciasDoDp(12).padrao;
   const resultadoDe = new Map((atual?.resultados || []).map(r => [r.chave, r]));
   const grupos = [...porChave.entries()].map(([chave, g]) => ({
-    chave, ...g, nome: doCodigo.get(g.codigo)?.nome || '', email: doCodigo.get(g.codigo)?.email || '', resultado: resultadoDe.get(chave) || null,
+    chave, ...g, nome: doCodigo.get(g.codigo)?.nome || '', email: doCodigo.get(g.codigo)?.email || '',
+    via: t.viaDoLote(g.arquivos.map(a => a.via), entregaDe(g.codigo, g.competencia), whatsappLigado), resultado: resultadoDe.get(chave) || null,
   })).sort((a, b) => a.codigo - b.codigo || a.competencia.localeCompare(b.competencia));
+
+  const paraEnviar = grupos.filter(g => g.resultado?.status !== 'enviado');
 
   // os valores de cada cliente enviado vão para a execução do DP do mês (uma vez por lote e cliente; o valor que já está
   // igual não grava de novo). Abrir um lote antigo não regrava o valor de um lote mais novo nem o corrigido à mão
@@ -151,8 +164,9 @@ export function useLoteDoDp() {
     parado,
     envio,
     podeLerDeNovo,
-    /** dá para excluir o lote que travou antes do disparo, ou que deu erro */
-    podeExcluir: !!atual && (atual.status === 'erro' || (!!parado && parado.fase !== 'disparo')),
+    excluirDeFora: (a: ArquivoDoLote) => setEscondidos(x => (x.includes(a.id) ? x : [...x, a.id])),
+    /** dá para excluir o lote parado (lido, disparado ou com erro) e o que travou antes do disparo, como no Fiscal */
+    podeExcluir: !!atual && (['lido', 'disparado', 'erro'].includes(atual.status) || (!!parado && parado.fase !== 'disparo')),
     async excluirLote() {
       if (!atual) return;
       const enviados = atual.resultados.filter(r => r.status === 'enviado').length;
@@ -176,7 +190,14 @@ export function useLoteDoDp() {
       catch (e) { toast('Não consegui pedir de novo: ' + (e instanceof Error ? e.message : String(e))); }
     },
     /** quantos clientes vão no disparo (os ainda não enviados) */
-    paraDisparar: grupos.filter(g => g.resultado?.status !== 'enviado').length,
+    paraDisparar: paraEnviar.length,
+    /** muda a via (e-mail ou WhatsApp) de um cliente do lote ou, sem ele, de todos os que ainda não receberam */
+    async enviarPor(via: t.ViaDoLote, chave?: string) {
+      if (!atual) return;
+      if (via === 'whatsapp' && !whatsappLigado) { toast('O WhatsApp do DP está desligado. Ligue em DP › Configurações › Envio pelo WhatsApp.'); return; }
+      const ids = paraEnviar.filter(g => !chave || g.chave === chave).flatMap(g => g.arquivos.map(a => a.id));
+      try { await repo.enviarPor(atual.id, ids, via); } catch (e) { toast('Não consegui mudar: ' + (e instanceof Error ? e.message : String(e))); }
+    },
     /** sobe os arquivos escolhidos e entrega o lote ao robô */
     async subir(escolhidos: FileList | File[]) {
       const lista = Array.from(escolhidos);
@@ -207,6 +228,8 @@ export function useLoteDoDp() {
         tipo: mudar.tipo ?? (x.tipo || 'OUTRO'),
         competencia: mudar.competencia ?? (x.competencia || competenciaDoLote),
       };
+      // a via é do cliente no mês: mudou só o tipo, ela fica
+      if (arquivo.via && escolha.cliente === x.codigo && escolha.competencia === x.competencia) escolha.via = arquivo.via;
       try { await repo.escolher(atual.id, arquivo.id, escolha); }
       catch (e) { toast('Não consegui gravar: ' + (e instanceof Error ? e.message : String(e))); }
     },
@@ -232,12 +255,16 @@ export function useLoteDoDp() {
       const venceAntes = agendadoPara ? t.venceAntesDoEnvio(agendadoPara, (arquivos?.lista || []).map(a => a.leitura?.vencimento || '')) : null;
       const quando = agendadoPara ? 'Sai ' + t.rotuloDoAgendamento(agendadoPara) + ' (na primeira vez que o robô passar depois dessa hora). '
         + (venceAntes ? 'Atenção: tem guia que vence em ' + venceAntes + ', antes do envio. ' : '') : '';
-      const n = grupos.filter(g => g.resultado?.status !== 'enviado').length;
+      const n = paraEnviar.length;
       if (!n) return;
-      const semEmail = grupos.filter(g => g.resultado?.status !== 'enviado' && !g.email).length;
+      const noZap = paraEnviar.filter(g => g.via === 'whatsapp').length;
+      const semEmail = paraEnviar.filter(g => g.via === 'email' && !g.email).length;
+      const como = !noZap ? 'Cada cliente recebe os arquivos dele no e-mail do cadastro'
+        : noZap === n ? 'Os arquivos vão só pelo WhatsApp do cadastro, sem o e-mail'
+          : noZap + (noZap === 1 ? ' cliente recebe' : ' clientes recebem') + ' só pelo WhatsApp do cadastro, e ' + (n - noZap) + ' por e-mail';
       const ok = await modal({
         icone: 'envelope', titulo: (agendadoPara ? 'Agendar para ' : 'Disparar para ') + n + (n === 1 ? ' cliente?' : ' clientes?'),
-        texto: quando + 'Cada cliente recebe os arquivos dele no e-mail do cadastro; depois o robô grava cada arquivo na pasta do cliente no Drive.' +
+        texto: quando + como + '; o robô também grava cada arquivo na pasta do cliente no Drive.' +
           (semEmail ? ' ' + semEmail + (semEmail === 1 ? ' cliente está' : ' clientes estão') + ' sem e-mail e vai dar erro.' : '') +
           (faltam.length ? ' ' + faltam.length + (faltam.length === 1 ? ' arquivo sem cliente fica' : ' arquivos sem cliente ficam') + ' de fora.' : ''),
         botoes: [{ rotulo: agendadoPara ? 'Agendar' : 'Disparar', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],

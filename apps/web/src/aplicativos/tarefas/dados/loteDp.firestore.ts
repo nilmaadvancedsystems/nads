@@ -3,9 +3,10 @@
 //     disparadoPor/disparadoPorUid) → disparando → disparado (o robô), criadoEm, criadoPor, criadoPorUid, total, lidos,
 //     resultados.<código>_<AAAA-MM> };
 //   - lotesDp/{lote}/arquivos/{k}: { nome, tamanho, partes, status: 'enviando' → 'pendente' }, com os pedaços em
-//     .../partes/{n} { dados: Bytes } (como o enviosSecretario); o robô grava a leitura (ou o erro); a tela, a escolha e o fora.
+//     .../partes/{n} { dados: Bytes } (como o enviosSecretario); o robô grava a leitura (ou o erro); a tela, a escolha (com a
+//     via: e-mail ou WhatsApp) e o fora.
 import { Bytes, collection, deleteField, doc, onSnapshot, query, setDoc as setDocBruto, updateDoc as updateDocBruto, where } from 'firebase/firestore';
-import { entregas as e } from '@nads/core';
+import { entregas as e, tarefas as t } from '@nads/core';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
 import { estaMandando, mandandoOLote } from './loteParado';
@@ -32,12 +33,17 @@ export function arquivoDoBanco(id: string, d: Record<string, unknown>): ArquivoD
   return {
     id, nome: texto(d.nome), tamanho: Number(d.tamanho) || 0, status: texto(d.status), erro: texto(d.erro), leitura: leituraDoBanco(d.leitura),
     escolha: es && numero(es.cliente) != null ? { cliente: numero(es.cliente) as number, tipo: texto(es.tipo), competencia: texto(es.competencia) } : null,
-    fora: d.fora === true,
+    fora: d.fora === true, via: t.viaEscolhida(es?.via),
   };
+}
+function zapDoBanco(v: unknown): Pick<ResultadoDoLote, 'whatsapp'> {
+  const z = (v || {}) as Record<string, unknown>;
+  return z.para ? { whatsapp: { para: texto(z.para), teste: z.teste === true } } : {};
 }
 export function loteDoBanco(id: string, d: Record<string, unknown>): LoteDp {
   const r = (d.resultados || {}) as Record<string, Record<string, unknown>>;
   const resultados: ResultadoDoLote[] = Object.entries(r).map(([chave, x]) => ({
+    via: texto(x.via), ...zapDoBanco(x.whatsapp),
     chave, codigo: Number(x.codigo) || 0, competencia: texto(x.competencia), status: texto(x.status), erro: texto(x.erro), para: textos(x.para),
     enviadoEm: texto(x.enviadoEm), arquivos: textos(x.arquivos),
     salvos: (Array.isArray(x.salvos) ? x.salvos : []).map(s => { const o = (s || {}) as Record<string, unknown>; return { nome: texto(o.nome), pasta: texto(o.pasta), jaEstava: o.jaEstava === true, erro: texto(o.erro) }; }),
@@ -97,7 +103,11 @@ export function criarLoteDpFirestore(quem: () => e.Quem | null): RepoLoteDp {
       });
     },
     async escolher(lote, arquivo, escolha) {
-      await updateDoc(doc(db, 'lotesDp', lote, 'arquivos', arquivo), { escolha: escolha ? { cliente: escolha.cliente, tipo: escolha.tipo, competencia: escolha.competencia } : null });
+      await updateDoc(doc(db, 'lotesDp', lote, 'arquivos', arquivo), { escolha: escolha ? { cliente: escolha.cliente, tipo: escolha.tipo, competencia: escolha.competencia, ...(escolha.via ? { via: escolha.via } : {}) } : null });
+    },
+    async enviarPor(lote, arquivos, via) {
+      // dentro da escolha, que a regra já deixa a pessoa gravar; só este campo (o cliente, o tipo e o mês ficam como estão)
+      await Promise.all(arquivos.map(a => updateDoc(doc(db, 'lotesDp', lote, 'arquivos', a), { 'escolha.via': via })));
     },
     async tirar(lote, arquivo, fora) {
       await updateDoc(doc(db, 'lotesDp', lote, 'arquivos', arquivo), { fora });

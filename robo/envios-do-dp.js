@@ -193,6 +193,7 @@ async function avisarDpPeloWhatsapp(db, d) {
     const W = require('./gerado/whatsapp');
     const pedidos = [];
     let para = '';
+    let teste = false;
     for (let k = 0; k < pdfs.length; k++) {
       const r = await Z.pedirPeloWhatsapp(db, 'documentosDp', {
         clienteId: d.clienteId, cliente: d.empresa,
@@ -204,9 +205,17 @@ async function avisarDpPeloWhatsapp(db, d) {
       if (!r.pedido) return r;   // sem WhatsApp no cadastro: o primeiro já diz
       pedidos.push(r.pedido);
       para = r.para;
+      teste = !!r.teste;
     }
-    return { pedidos, para };
+    return { pedidos, para, teste };
   } catch (err) { return { erro: String(err.message || err).slice(0, 200) }; }
+}
+
+/** Por que o cliente não pode receber pelo WhatsApp agora ('' = pode): a chave desligada ou o telefone que falta. */
+async function motivoSemWhatsapp(db, clienteId) {
+  if (!require('./whatsapp').chavesDoWhatsapp().documentosDp) return 'o Envio pelo WhatsApp está desligado em DP › Configurações';
+  const c = clienteId ? (await db.collection('clientes').doc(String(clienteId)).get()).data() : null;
+  return require('./gerado/whatsapp').numeroDoWhatsapp(c && c.telefone) ? '' : 'o cliente está sem telefone com DDD no cadastro do Entregas';
 }
 
 /** O id do cliente do Entregas (ativo) pelo código (para o telefone do aviso pelo WhatsApp). */
@@ -372,5 +381,5 @@ async function mandarEmailDoDp(db, { comp, nome, para, anexos }, ctx) {
 module.exports = {
   gravarArquivosDoDp, atenderEnvioDp, destinatarios, mandarEmailDoDp, mimeDe, MAX_BYTES,
   // puras, pro teste
-  competenciaDoDp, arquivosDoDpNaPasta, nomesNoEmail, documentoDoAnexo, escolhidos, doSetorDoDp, tirarOsDeFora, paraQuem, mesPorExtenso, mesesRecentes, mesAnterior, mensagemDoEnvio, MODELO_PADRAO, COLECAO, avisarDpPeloWhatsapp, idDoAtivo,
+  competenciaDoDp, arquivosDoDpNaPasta, nomesNoEmail, documentoDoAnexo, escolhidos, doSetorDoDp, tirarOsDeFora, paraQuem, mesPorExtenso, mesesRecentes, mesAnterior, mensagemDoEnvio, MODELO_PADRAO, COLECAO, avisarDpPeloWhatsapp, motivoSemWhatsapp, idDoAtivo,
 };
