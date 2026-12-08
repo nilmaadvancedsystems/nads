@@ -21,8 +21,8 @@ describe('Carteira', () => {
   it('confere a comissão e o lançamento antes de salvar', () => {
     const c = { competencia: '2026-12', data: '2026-11-05', cliente: 'A', clienteCodigo: 10, porte: null, servico: 'Emissão de NFE', valorServico: 200, percentual: 10 };
     expect(conferirComissao(c)).toEqual([]);
-    // o avulso sem o porte; o serviço sem a % do Financeiro
-    expect(conferirComissao({ ...c, clienteCodigo: null })).toEqual(['Escolha o porte do cliente avulso.']);
+    // o avulso grava com ou sem o porte; o serviço sem a % do Financeiro, não
+    expect(conferirComissao({ ...c, clienteCodigo: null })).toEqual([]);
     expect(conferirComissao({ ...c, clienteCodigo: null, porte: 'ME' })).toEqual([]);
     expect(conferirComissao({ ...c, percentual: 0 })).toEqual(['O Financeiro ainda não definiu a % de Emissão de NFE.']);
     expect(conferirComissao({ competencia: '2026-13', data: '', cliente: ' ', clienteCodigo: 1, porte: null, servico: '', valorServico: 0, percentual: 0 })).toHaveLength(5);
