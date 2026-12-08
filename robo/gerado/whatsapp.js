@@ -10,6 +10,16 @@ function mesmoNumero(a, b) {
 	};
 	return !!a && !!b && sem9(a) === sem9(b);
 }
+const LETRAS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+function paraBase64(bytes) {
+	let s = "";
+	for (let i = 0; i < bytes.length; i += 3) {
+		const a = bytes[i], b = bytes[i + 1], c = bytes[i + 2];
+		const n = a << 16 | (b ?? 0) << 8 | (c ?? 0);
+		s += LETRAS[n >> 18 & 63] + LETRAS[n >> 12 & 63] + (b === void 0 ? "=" : LETRAS[n >> 6 & 63]) + (c === void 0 ? "=" : LETRAS[n & 63]);
+	}
+	return s;
+}
 
 //#endregion
 //#region packages/core/src/robos/whatsappParaAPessoa.ts
@@ -28,6 +38,7 @@ function quemResponde(equipe, setor, responsavel) {
 	const diretor = ativos.find((p) => p.nivel === "diretor" || p.nivel === "dono");
 	return diretor ? [diretor.uid] : [];
 }
+const quemCuidaDosSemCadastro = (equipe) => equipe.filter((p) => p.ativo !== false && p.departamento === "contabil").map((p) => p.uid);
 const FICA_COM_A_PESSOA_MS = 144e5;
 const pediuOMenu = (recebido) => chave(recebido) === "menu";
 const PELO_CELULAR = "celular";
@@ -58,6 +69,7 @@ const QUEM_RESPONDE_TODOS = ["Gustavo.S"];
 const respondeTodos = (nome) => !!chave(nome) && QUEM_RESPONDE_TODOS.some((n) => chave(n) === chave(nome));
 const pessoasDaConversa = (atual, agora = []) => [.../* @__PURE__ */ new Set([...Array.isArray(atual) ? atual.map(String) : [], ...agora])];
 const TIPO_DO_ARQUIVO = {
+	m4a: "audio/mp4",
 	pdf: "application/pdf",
 	jpg: "image/jpeg",
 	jpeg: "image/jpeg",
@@ -760,14 +772,101 @@ function numeroDoJid(jid) {
 	if (!j.endsWith("@s.whatsapp.net")) return "";
 	return j.split("@")[0].split(":")[0].replace(/\D/g, "");
 }
-function lerMensagemRecebida(m) {
-	const msg = obj(m);
-	const key = obj(msg?.key);
-	if (!msg || !key || key.fromMe === true) return null;
-	const remoto = texto(key.remoteJid);
-	if (!remoto || remoto.endsWith("@g.us") || remoto.endsWith("@broadcast") || remoto === "status@broadcast" || remoto.endsWith("@newsletter")) return null;
-	const numero = numeroDoJid(remoto) || numeroDoJid(key.remoteJidAlt) || numeroDoJid(key.senderPn);
-	if (!numero) return null;
+function textoDoResto(c) {
+	if (obj(c.stickerMessage)) return "Figurinha";
+	const l = obj(c.locationMessage) || obj(c.liveLocationMessage);
+	if (l) return "📍 " + [texto(l.name), "https://maps.google.com/?q=" + Number(l.degreesLatitude) + "," + Number(l.degreesLongitude)].filter(Boolean).join(" ");
+	const contato = obj(c.contactMessage);
+	if (contato) return "👤 " + texto(contato.displayName) + " " + (/waid=(\d+)/.exec(texto(contato.vcard))?.[1] || "");
+	const enquete = obj(c.pollCreationMessage) || obj(c.pollCreationMessageV2) || obj(c.pollCreationMessageV3);
+	return enquete ? "📊 " + texto(enquete.name) : "";
+}
+const textoNaConversa = (r) => (r.tipo === "outro" ? r.texto : textoDaResposta(respostaParaGravar(r, r.em))).trim();
+const SO_O_CONTEUDO = {
+	remoteJid: "5500000000000@s.whatsapp.net",
+	id: "x"
+};
+function citacaoDa(m) {
+	const msg = obj(m), c = msg && conteudoDaMensagem(msg);
+	const info = c && Object.values(c).map((v) => obj(obj(v)?.contextInfo)).find((x) => x && obj(x.quotedMessage));
+	if (!info) return void 0;
+	const r = lerMensagemRecebida({
+		key: SO_O_CONTEUDO,
+		message: info.quotedMessage
+	});
+	const t = r ? textoNaConversa(r) : "";
+	return t ? {
+		texto: t.replace(/^\*[^*\n]+\*\s*/, "").slice(0, 160),
+		quem: ""
+	} : void 0;
+}
+function eventoDaMensagem(m) {
+	const msg = obj(m), key = obj(msg?.key), c = msg && conteudoDaMensagem(msg);
+	if (!msg || !c || !key) return null;
+	const jid = texto(key.remoteJid);
+	const base = {
+		jid: ehGrupo(jid) ? jid : texto(key.remoteJidAlt) || jid,
+		minha: key.fromMe === true,
+		quem: texto(msg.pushName) || "cliente"
+	};
+	const reacao = obj(c.reactionMessage);
+	if (reacao) return {
+		...base,
+		alvo: texto(obj(reacao.key)?.id),
+		mudar: { reacao: texto(reacao.text) }
+	};
+	const p = obj(c.protocolMessage) || obj(obj(obj(c.editedMessage)?.message)?.protocolMessage);
+	const alvo = texto(obj(p?.key)?.id);
+	if (!p || !alvo) return null;
+	const editada = obj(p.editedMessage);
+	if (editada) {
+		const r = lerMensagemRecebida({
+			key: SO_O_CONTEUDO,
+			message: editada
+		});
+		return r?.texto ? {
+			...base,
+			alvo,
+			mudar: { texto: r.texto.replace(/^\*[^*\n]+ · [^*\n]+\*\s*/, "") }
+		} : null;
+	}
+	return p.type == null || Number(p.type) === 0 || p.type === "REVOKE" ? {
+		...base,
+		alvo,
+		mudar: { apagada: true }
+	} : null;
+}
+function comEvento(mensagens, e) {
+	if (!e.alvo || !mensagens.some((m) => m.wid === e.alvo)) return null;
+	const quem = e.minha ? "equipe" : e.quem.slice(0, 40);
+	return mensagens.map((m) => {
+		if (m.wid !== e.alvo) return m;
+		if (e.mudar.apagada) return {
+			de: m.de,
+			em: m.em,
+			texto: "Mensagem apagada",
+			wid: m.wid,
+			apagada: true,
+			...m.por ? { por: m.por } : {}
+		};
+		if (e.mudar.texto) return {
+			...m,
+			texto: e.mudar.texto.slice(0, MAX_LETRAS_DA_MENSAGEM),
+			editada: true
+		};
+		const outras = Object.fromEntries(Object.entries(m.reacoes || {}).filter(([k]) => k !== quem));
+		return {
+			...m,
+			reacoes: e.mudar.reacao ? {
+				...outras,
+				[quem]: e.mudar.reacao
+			} : outras
+		};
+	});
+}
+const TIPO_DA_ACAO = "whatsapp-acao";
+const EDITAR_ATE_MS = 9e5;
+function conteudoDaMensagem(msg) {
 	let c = obj(msg.message);
 	for (const casca of [
 		"ephemeralMessage",
@@ -778,6 +877,56 @@ function lerMensagemRecebida(m) {
 		const dentro = obj(obj(c?.[casca])?.message);
 		if (dentro) c = dentro;
 	}
+	return c;
+}
+const EXTENSAO_DA_MIDIA = {
+	document: ["arquivo", ""],
+	image: ["foto", ".jpg"],
+	audio: ["audio", ".ogg"],
+	video: ["video", ".mp4"],
+	sticker: ["figurinha", ".webp"]
+};
+function midiaDaMensagem(m) {
+	const msg = obj(m), key = obj(msg?.key), c = msg && conteudoDaMensagem(msg);
+	if (!c || !key) return void 0;
+	const base64 = (v) => typeof v === "string" ? v : v instanceof Uint8Array ? paraBase64(v) : "";
+	for (const tipo of [
+		"document",
+		"image",
+		"audio",
+		"video",
+		"sticker"
+	]) {
+		const d = obj(c[tipo + "Message"]);
+		if (!d) continue;
+		const caminho = texto(d.directPath), chave = base64(d.mediaKey), id = texto(key.id);
+		if (!caminho || !chave || !id) return void 0;
+		const [nome, extensao] = EXTENSAO_DA_MIDIA[tipo];
+		const tamanho = Number(typeof d.fileLength === "object" && d.fileLength ? d.fileLength.low : d.fileLength) || 0;
+		return {
+			id,
+			jid: texto(key.remoteJid),
+			minha: key.fromMe === true,
+			tipo,
+			nome: (texto(d.fileName) || nome + extensao).slice(0, 120),
+			mime: texto(d.mimetype),
+			tamanho,
+			caminho,
+			chave,
+			hash: base64(d.fileEncSha256)
+		};
+	}
+}
+const TIPO_DO_ARQUIVO_DA_CONVERSA = "whatsapp-arquivo";
+function lerMensagemRecebida(m) {
+	const msg = obj(m);
+	const key = obj(msg?.key);
+	if (!msg || !key || key.fromMe === true) return null;
+	const remoto = texto(key.remoteJid);
+	if (!remoto || remoto.endsWith("@g.us") || remoto.endsWith("@broadcast") || remoto === "status@broadcast" || remoto.endsWith("@newsletter")) return null;
+	const numero = numeroDoJid(remoto) || numeroDoJid(key.remoteJidAlt) || numeroDoJid(key.senderPn);
+	if (!numero) return null;
+	const c = conteudoDaMensagem(msg);
 	if (!c) return null;
 	const segundos = Number(typeof msg.messageTimestamp === "object" && msg.messageTimestamp ? msg.messageTimestamp.low : msg.messageTimestamp);
 	const em = Number.isFinite(segundos) && segundos > 0 ? (/* @__PURE__ */ new Date(segundos * 1e3)).toISOString() : "";
@@ -836,7 +985,7 @@ function lerMensagemRecebida(m) {
 	return {
 		...base,
 		tipo: "outro",
-		texto: "",
+		texto: textoDoResto(c),
 		arquivo: ""
 	};
 }
@@ -1823,10 +1972,32 @@ function transcricaoLimpa(t) {
 const MAX_MENSAGENS_DA_CONVERSA = 100;
 const DIAS_DAS_CONVERSAS = 30;
 const MAX_LETRAS_DA_MENSAGEM = 1500;
+const EXTRAS = [
+	"midia",
+	"wid",
+	"tique",
+	"cita",
+	"reacoes",
+	"apagada",
+	"editada",
+	"participante"
+];
+const extrasDe = (m) => Object.fromEntries(EXTRAS.map((k) => [k, m[k]]).filter(([, v]) => !!v));
+const ehGrupo = (numero) => numero.endsWith("@g.us");
 function idDaConversa(numero) {
+	if (ehGrupo(numero)) return "whatsapp-conversa-g" + numero.replace(/\D/g, "");
 	const d = numero.replace(/\D/g, "");
 	return "whatsapp-conversa-" + (/^55\d{2}9[6-9]\d{7}$/.test(d) ? d.slice(0, 4) + d.slice(5) : d);
 }
+const fotoDe = (a) => ({
+	...a.fotoEm ? {
+		foto: texto(a.foto),
+		fotoEm: texto(a.fotoEm)
+	} : {},
+	...a.jid ? { jid: texto(a.jid) } : {},
+	...Array.isArray(a.outras) && a.outras.length ? { outras: empresasDe(a.outras) } : {}
+});
+const fotoVelha = (a, agora) => !(agora - Date.parse(texto(obj(a)?.fotoEm)) < 6048e5);
 const espera = (uids) => ({
 	esperaDe: uids,
 	espera: uids.length > 0
@@ -1845,15 +2016,24 @@ const NOME_NA_FRENTE = new RegExp("^\\*([^*\\n]+)" + comNomeDaPessoa("", "x").sl
 function mensagemDoHistorico(m) {
 	const mandada = lerMensagemMandada(m);
 	const r = mandada || lerMensagemRecebida(m);
-	if (!r || !r.em || r.tipo === "outro") return null;
-	const t = textoDaResposta(respostaParaGravar(r, r.em)).trim();
+	if (!r || !r.em) return null;
+	const t = textoNaConversa(r);
 	if (!t) return null;
+	const midia = midiaDaMensagem(m), cita = citacaoDa(m);
+	const status = Number(obj(m)?.status) || 0;
+	const base = {
+		em: r.em,
+		...midia ? { midia } : {},
+		...cita ? { cita } : {},
+		wid: r.id,
+		...mandada ? status >= 4 ? { tique: "lida" } : status === 3 ? { tique: "entregue" } : {} : {}
+	};
 	if (!mandada) return {
 		numero: r.numero,
 		mensagem: {
 			de: "cliente",
 			texto: t,
-			em: r.em
+			...base
 		}
 	};
 	if (t.startsWith(TITULO)) return {
@@ -1861,7 +2041,7 @@ function mensagemDoHistorico(m) {
 		mensagem: {
 			de: "robo",
 			texto: t.slice(44).trim() || t,
-			em: r.em
+			...base
 		}
 	};
 	const nome = NOME_NA_FRENTE.exec(t);
@@ -1870,21 +2050,49 @@ function mensagemDoHistorico(m) {
 		mensagem: {
 			de: "equipe",
 			texto: nome ? t.slice(nome[0].length) : t,
-			em: r.em,
+			...base,
 			por: nome ? nome[1].trim() : "Celular"
 		}
 	};
 }
-function comHistorico(atual, numero, antigas, empresa, pessoas) {
+function mensagemDoGrupo(m) {
+	const msg = obj(m), key = obj(msg?.key), jid = texto(key?.remoteJid);
+	if (!msg || !key || !ehGrupo(jid)) return null;
+	const x = mensagemDoHistorico({
+		...msg,
+		key: {
+			...SO_O_CONTEUDO,
+			id: key.id,
+			fromMe: key.fromMe
+		}
+	});
+	if (!x) return null;
+	const quem = texto(key.participantAlt) || texto(key.participant) || texto(msg.participant);
+	const midia = midiaDaMensagem(m);
+	return {
+		jid,
+		mensagem: {
+			...x.mensagem,
+			...midia ? { midia } : {},
+			...x.mensagem.de === "cliente" ? {
+				por: texto(msg.pushName) || numeroFormatado(quem.split("@")[0]),
+				participante: texto(key.participant) || texto(msg.participant)
+			} : {}
+		}
+	};
+}
+function comHistorico(atual, numero, antigas, empresa, pessoas, nome = "") {
 	const a = obj(atual) || {};
 	const guardadas = lerConversa("", a).mensagens;
 	const todas = [...guardadas];
 	for (const m of antigas) {
 		const texto = m.texto.slice(0, MAX_LETRAS_DA_MENSAGEM);
-		if (!guardadas.some((x) => x.de === "cliente" === (m.de === "cliente") && Math.abs(Date.parse(x.em) - Date.parse(m.em)) < 12e4 && (x.texto === texto || texto.length > 20 && x.texto.includes(texto) || x.texto.length > 20 && texto.includes(x.texto)))) todas.push({
+		const repetida = guardadas.find((x) => x.de === "cliente" === (m.de === "cliente") && Math.abs(Date.parse(x.em) - Date.parse(m.em)) < 12e4 && (x.texto === texto || texto.length > 20 && x.texto.includes(texto) || x.texto.length > 20 && texto.includes(x.texto)));
+		if (!repetida) todas.push({
 			...m,
 			texto
 		});
+		else for (const k of EXTRAS) if (m[k] && !repetida[k]) Object.assign(repetida, { [k]: m[k] });
 	}
 	const mensagens = todas.sort((x, y) => x.em.localeCompare(y.em)).slice(-100);
 	const ultima = mensagens[mensagens.length - 1];
@@ -1892,25 +2100,29 @@ function comHistorico(atual, numero, antigas, empresa, pessoas) {
 		tipo: "whatsapp-conversa",
 		status: "conversa",
 		numero: texto(a.numero) || numero,
-		empresa: texto(a.empresa) || empresa.nome,
-		codigo: texto(a.codigo) || empresa.codigo,
-		clienteId: texto(a.clienteId) || empresa.clienteId,
+		empresa: texto(a.empresa) || empresa?.nome || "",
+		codigo: texto(a.codigo) || empresa?.codigo || "",
+		clienteId: texto(a.clienteId) || empresa?.clienteId || "",
+		nome: (nome || texto(a.nome)).slice(0, 80),
 		ultimaEm: ultima.em,
 		ultimaDe: ultima.de,
 		ultimaTexto: ultima.texto.slice(0, 200),
 		mensagens,
 		...espera(pessoasDaConversa(a.esperaDe)),
-		pessoas: pessoasDaConversa(a.pessoas, pessoas)
+		pessoas: pessoasDaConversa(a.pessoas, pessoas),
+		...fotoDe(a),
+		naoLidas: Number(a.naoLidas) || 0
 	};
 }
-function conversaComMensagem(atual, numero, m, empresa) {
+function conversaComMensagem(atual, numero, m, empresa, nome = "") {
 	const a = obj(atual) || {};
 	const antigas = Array.isArray(a.mensagens) ? a.mensagens.map(obj).filter((x) => !!x) : [];
 	const nova = {
 		de: m.de,
 		texto: m.texto.trim().slice(0, MAX_LETRAS_DA_MENSAGEM),
 		em: m.em,
-		...m.por ? { por: m.por.slice(0, 80) } : {}
+		...m.por ? { por: m.por.slice(0, 80) } : {},
+		...extrasDe(m)
 	};
 	const mensagens = [...antigas, nova].slice(-100);
 	return {
@@ -1920,12 +2132,15 @@ function conversaComMensagem(atual, numero, m, empresa) {
 		empresa: empresa ? empresa.nome : texto(a.empresa),
 		codigo: empresa ? empresa.codigo : texto(a.codigo),
 		clienteId: empresa ? empresa.clienteId : texto(a.clienteId),
+		nome: (nome || texto(a.nome)).slice(0, 80),
 		ultimaEm: m.em,
 		ultimaDe: m.de,
 		ultimaTexto: nova.texto.slice(0, 200),
 		mensagens,
 		...espera(esperaDepoisDe(m.de, a.esperaDe)),
-		pessoas: pessoasDaConversa(a.pessoas)
+		pessoas: pessoasDaConversa(a.pessoas),
+		...fotoDe(a),
+		naoLidas: m.de === "cliente" ? (Number(a.naoLidas) || 0) + 1 : m.de === "equipe" ? 0 : Number(a.naoLidas) || 0
 	};
 }
 function lerConversa(id, bruto) {
@@ -1935,29 +2150,36 @@ function lerConversa(id, bruto) {
 		de: quem(x.de),
 		texto: texto(x.texto),
 		em: texto(x.em),
-		...texto(x.por) ? { por: texto(x.por) } : {}
+		...texto(x.por) ? { por: texto(x.por) } : {},
+		...extrasDe(x)
 	}));
 	return {
 		id,
 		numero: texto(d.numero),
-		numeroFormatado: numeroFormatado(d.numero),
-		empresa: texto(d.empresa) || "Sem empresa no cadastro",
+		numeroFormatado: ehGrupo(texto(d.numero)) ? "Grupo" : numeroFormatado(d.numero),
+		outras: empresasDe(d.outras),
+		empresa: empresasDe(d.outras).length && texto(d.nome) || texto(d.empresa) || texto(d.nome) || (ehGrupo(texto(d.numero)) ? "Grupo" : numeroFormatado(d.numero)),
+		nome: texto(d.nome),
 		codigo: texto(d.codigo),
 		clienteId: texto(d.clienteId),
 		ultimaEm: texto(d.ultimaEm),
 		ultimaDe: quem(d.ultimaDe),
 		ultimaTexto: texto(d.ultimaTexto),
 		mensagens,
+		razao: texto(d.empresa),
+		naoLidas: Number(d.naoLidas) || 0,
+		grupo: ehGrupo(texto(d.numero)),
 		esperaDe: pessoasDaConversa(d.esperaDe),
-		pessoas: pessoasDaConversa(d.pessoas)
+		pessoas: pessoasDaConversa(d.pessoas),
+		foto: /^data:image\//.test(texto(d.foto)) ? texto(d.foto) : ""
 	};
 }
 function pedidoDaEquipe(c, mensagem, por, arquivo = "") {
-	if (arquivo && !tipoDoArquivoDaConversa(arquivo)) throw new Error("Esse tipo de arquivo não vai. Mande PDF, foto, Word ou Excel.");
+	if (arquivo && !tipoDoArquivoDaConversa(arquivo)) throw new Error("Esse tipo de arquivo não vai. Mande PDF, foto, áudio, Word ou Excel.");
 	const t = mensagem.trim() || arquivo;
 	if (!t) throw new Error("Escreva a mensagem.");
 	if (t.length > 3e3) throw new Error("A mensagem passa de 3000 letras.");
-	if (!numeroDoWhatsapp(c.numero)) throw new Error("A conversa não tem um número válido.");
+	if (!c.grupo && !numeroDoWhatsapp(c.numero)) throw new Error("A conversa não tem um número válido.");
 	return {
 		tipo: "whatsapp",
 		status: "pendente",
@@ -1974,12 +2196,45 @@ function pedidoDaEquipe(c, mensagem, por, arquivo = "") {
 		criadoPorUid: por.uid
 	};
 }
+const TIPO_DO_CONTATO = "whatsapp-contato";
+const empresasDe = (v) => (Array.isArray(v) ? v : []).map(obj).filter((x) => !!x).map((x) => ({
+	codigo: texto(x.codigo),
+	nome: texto(x.nome)
+})).filter((x) => x.codigo);
+const idDoContato = (numero) => idDaConversa(numero).replace("whatsapp-conversa-", "whatsapp-contato-");
+function lerContato(bruto) {
+	const d = obj(bruto) || {};
+	return {
+		numero: numeroDoWhatsapp(d.numero),
+		nome: texto(d.nome),
+		empresas: empresasDe(d.empresas)
+	};
+}
+function contatoParaGravar(c, por, agora) {
+	const numero = numeroDoWhatsapp(c.numero);
+	if (!c.nome.trim()) throw new Error("Escreva o nome.");
+	if (!numero) throw new Error("Escreva o número com o DDD.");
+	return {
+		tipo: TIPO_DO_CONTATO,
+		status: "contato",
+		numero,
+		nome: c.nome.trim().slice(0, 80),
+		empresas: c.empresas.slice(0, 9).map((e) => ({
+			codigo: e.codigo,
+			nome: e.nome.slice(0, 120)
+		})),
+		atualizadoEm: agora,
+		criadoPor: por.nome,
+		criadoPorUid: por.uid
+	};
+}
 function conversaNova(d) {
-	return { ...lerConversa(idDaConversa(d.numero), {
+	return lerConversa(idDaConversa(d.numero), {
 		numero: d.numero,
 		empresa: d.empresa,
-		codigo: d.codigo
-	}) };
+		codigo: d.codigo,
+		nome: d.nome
+	});
 }
 function desdeDasConversas(agora) {
 	return (/* @__PURE__ */ new Date(agora.getTime() - 30 * 864e5)).toISOString();
@@ -7185,6 +7440,7 @@ exports.CONVERSA_NOVA = CONVERSA_NOVA;
 exports.CURTO_DA_CHAVE = CURTO_DA_CHAVE;
 exports.DIAS_DAS_CONVERSAS = DIAS_DAS_CONVERSAS;
 exports.DIAS_DAS_RESPOSTAS = DIAS_DAS_RESPOSTAS;
+exports.EDITAR_ATE_MS = EDITAR_ATE_MS;
 exports.ESPERA_DO_CLAUDE_MS = ESPERA_DO_CLAUDE_MS;
 exports.ESPERA_NO_FREIO_MS = ESPERA_NO_FREIO_MS;
 exports.FICA_COM_A_PESSOA_MS = FICA_COM_A_PESSOA_MS;
@@ -7243,9 +7499,12 @@ exports.TEXTO_NAO_ENTENDI_EQUIPE = TEXTO_NAO_ENTENDI_EQUIPE;
 exports.TEXTO_NAO_ENTENDI_SEM_AVISO = TEXTO_NAO_ENTENDI_SEM_AVISO;
 exports.TIPOS_DE_ARQUIVO_RECEBIDO = TIPOS_DE_ARQUIVO_RECEBIDO;
 exports.TIPOS_DE_CHAMADO = TIPOS_DE_CHAMADO;
+exports.TIPO_DA_ACAO = TIPO_DA_ACAO;
 exports.TIPO_DA_COBRANCA = TIPO_DA_COBRANCA;
 exports.TIPO_DA_IA = TIPO_DA_IA;
 exports.TIPO_DA_SIMULACAO = TIPO_DA_SIMULACAO;
+exports.TIPO_DO_ARQUIVO_DA_CONVERSA = TIPO_DO_ARQUIVO_DA_CONVERSA;
+exports.TIPO_DO_CONTATO = TIPO_DO_CONTATO;
 exports.aberturaCom = aberturaCom;
 exports.acrescimoNaTarefa = acrescimoNaTarefa;
 exports.aindaEspera = aindaEspera;
@@ -7258,12 +7517,15 @@ exports.avisosDoDia = avisosDoDia;
 exports.chaveAparece = chaveAparece;
 exports.chaveDoNome = chaveDoNome;
 exports.chavesParaGravar = chavesParaGravar;
+exports.citacaoDa = citacaoDa;
 exports.comCabecalho = comCabecalho;
+exports.comEvento = comEvento;
 exports.comHistorico = comHistorico;
 exports.comNomeDaPessoa = comNomeDaPessoa;
 exports.contagemDeHoje = contagemDeHoje;
 exports.contarAudio = contarAudio;
 exports.contarNoDia = contarNoDia;
+exports.contatoParaGravar = contatoParaGravar;
 exports.conversaComMensagem = conversaComMensagem;
 exports.conversaNova = conversaNova;
 exports.conversaParaOClaude = conversaParaOClaude;
@@ -7274,6 +7536,7 @@ exports.desdeDasConversas = desdeDasConversas;
 exports.desdeDasRespostas = desdeDasRespostas;
 exports.documentosParaOClaude = documentosParaOClaude;
 exports.ehFreioDoChip = ehFreioDoChip;
+exports.ehGrupo = ehGrupo;
 exports.ehOkOuObrigado = ehOkOuObrigado;
 exports.ehTarefaDoWhatsapp = ehTarefaDoWhatsapp;
 exports.envioDoArquivoRecebido = envioDoArquivoRecebido;
@@ -7283,13 +7546,17 @@ exports.especieDaGuia = especieDaGuia;
 exports.espera = espera;
 exports.esperaDepoisDe = esperaDepoisDe;
 exports.esperaParaResponder = esperaParaResponder;
+exports.eventoDaMensagem = eventoDaMensagem;
 exports.falandoComAPessoa = falandoComAPessoa;
+exports.fotoVelha = fotoVelha;
 exports.historicoCom = historicoCom;
 exports.idDaConversa = idDaConversa;
 exports.idDaTarefaDoWhatsapp = idDaTarefaDoWhatsapp;
+exports.idDoContato = idDoContato;
 exports.informacoesDaEmpresa = informacoesDaEmpresa;
 exports.legendaDoArquivoDoDp = legendaDoArquivoDoDp;
 exports.lerChaves = lerChaves;
+exports.lerContato = lerContato;
 exports.lerConversa = lerConversa;
 exports.lerMensagemMandada = lerMensagemMandada;
 exports.lerMensagemRecebida = lerMensagemRecebida;
@@ -7299,12 +7566,14 @@ exports.linhaComChaves = linhaComChaves;
 exports.mensagemDasGuias = mensagemDasGuias;
 exports.mensagemDoBoleto = mensagemDoBoleto;
 exports.mensagemDoDp = mensagemDoDp;
+exports.mensagemDoGrupo = mensagemDoGrupo;
 exports.mensagemDoHistorico = mensagemDoHistorico;
 exports.mensagemDoMandei = mensagemDoMandei;
 exports.mesPorExtenso = mesPorExtenso;
 exports.mesesCitados = mesesCitados;
 exports.mesesParaProcurar = mesesParaProcurar;
 exports.mesmoNumero = mesmoNumero;
+exports.midiaDaMensagem = midiaDaMensagem;
 exports.modeloIndisponivel = modeloIndisponivel;
 exports.motivoDoFreioDaResposta = motivoDoFreioDaResposta;
 exports.motivoParaNaoGuardar = motivoParaNaoGuardar;
@@ -7337,6 +7606,7 @@ exports.perguntaDaAvaliacao = perguntaDaAvaliacao;
 exports.pessoasDaConversa = pessoasDaConversa;
 exports.pessoasDaTarefa = pessoasDaTarefa;
 exports.quandoAEquipeVolta = quandoAEquipeVolta;
+exports.quemCuidaDosSemCadastro = quemCuidaDosSemCadastro;
 exports.quemResponde = quemResponde;
 exports.registrosDaPasta = registrosDaPasta;
 exports.respondeTodos = respondeTodos;
@@ -7362,6 +7632,7 @@ exports.textoDoEscritorio = textoDoEscritorio;
 exports.textoDoMenu = textoDoMenu;
 exports.textoDoResumo = textoDoResumo;
 exports.textoDosDocumentos = textoDosDocumentos;
+exports.textoNaConversa = textoNaConversa;
 exports.textoNaoEntendiEquipe = textoNaoEntendiEquipe;
 exports.tipoDoArquivoDaConversa = tipoDoArquivoDaConversa;
 exports.transcricaoLimpa = transcricaoLimpa;

@@ -28,6 +28,9 @@ export function quemResponde(equipe: readonly PessoaDaEquipe[], setor: SetorQueR
   return diretor ? [diretor.uid] : [];
 }
 
+/** Quem cuida de número sem empresa no cadastro (08/12/2026, "libera todas as conversas do contabil"): o Contábil inteiro. */
+export const quemCuidaDosSemCadastro = (equipe: readonly PessoaDaEquipe[]): string[] => equipe.filter(p => p.ativo !== false && p.departamento === 'contabil').map(p => p.uid);
+
 /** quanto tempo a conversa fica com a pessoa depois da última resposta dela */
 export const FICA_COM_A_PESSOA_MS = 4 * 3600000;
 
@@ -84,7 +87,7 @@ export const respondeTodos = (nome: string | null | undefined): boolean => !!cha
 export const pessoasDaConversa = (atual: unknown, agora: readonly string[] = []): string[] => [...new Set([...(Array.isArray(atual) ? atual.map(String) : []), ...agora])];
 
 const TIPO_DO_ARQUIVO: Record<string, string> = {
-  pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', doc: 'application/msword', xls: 'application/vnd.ms-excel',
+  m4a: 'audio/mp4', pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', doc: 'application/msword', xls: 'application/vnd.ms-excel',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 };
 /** as extensões que a conversa manda, para o campo de escolher o arquivo */

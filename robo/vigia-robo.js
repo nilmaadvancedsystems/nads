@@ -330,7 +330,7 @@ async function atenderLote(p) {
 // o e-mail do outro), em grupos de MAX_CCO. Só admin pede (regras do banco);
 // aqui confere de novo pelo cadastro de quem pediu. O arquivo chega em
 // pedaços base64 em solicitacoesEmail/{id}/partes/{n} e é apagado depois.
-const TIPOS_DE_ANEXO = /^(application\/pdf|image\/(jpeg|png)|application\/(msword|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet))|application\/vnd\.ms-excel|text\/(plain|csv))$/;
+const TIPOS_DE_ANEXO = /^(application\/pdf|image\/(jpeg|png)|application\/(msword|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet))|application\/vnd\.ms-excel|text\/(plain|csv)|audio\/mp4)$/;
 const MAX_ANEXO = 5 * 1024 * 1024;
 // o arquivo que a tela subiu em pedaços (solicitacoesEmail/{id}/partes/{n})
 async function lerAnexoDasPartes(p, ref) {
@@ -964,6 +964,8 @@ async function atenderFila() {
         whatsapp: 'WhatsApp para ' + (p.clienteNome || p.para || 'um cliente'),
         'whatsapp-conectar': 'Conectando o WhatsApp',
         'whatsapp-desconectar': 'Desconectando o WhatsApp',
+        'whatsapp-acao': 'Uma ação na conversa do WhatsApp',
+        'whatsapp-arquivo': 'Um arquivo da conversa do WhatsApp',
         'whatsapp-ia': 'A IA responde um cliente no WhatsApp',
         'whatsapp-simulacao': 'Simulação do WhatsApp (nada é mandado)',
         'whatsapp-cobranca': 'Cobrança de documentos pelo WhatsApp' + (p.empresa ? ' para ' + p.empresa : ''),
@@ -1005,6 +1007,9 @@ async function atenderFila() {
         else if (p.tipo === 'whatsapp-conectar' || p.tipo === 'whatsapp-desconectar') resultado = await require('./whatsapp').atenderComando(p);
         // o simulador da Central (30/11/2026): o autoatendimento de verdade, sem mandar nada; a resposta volta no pedido
         else if (p.tipo === 'whatsapp-simulacao') resultado = await require('./whatsapp').atenderSimulacao(p, doc.ref);
+        else if (p.tipo === 'whatsapp-acao') resultado = await require('./whatsapp').atenderAcao(p);
+        // o Baixar da conversa (08/12/2026)
+        else if (p.tipo === 'whatsapp-arquivo') resultado = await require('./whatsapp').atenderArquivo(p);
         // a pessoa passou a pergunta do cliente para a IA, no balão do nads (08/12/2026)
         else if (p.tipo === 'whatsapp-ia') resultado = await require('./whatsapp').atenderComAIa(p);
         // cobrar os documentos pelo WhatsApp (30/11/2026): com um clique na Central, nunca sozinho

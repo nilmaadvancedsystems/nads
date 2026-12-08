@@ -24,8 +24,6 @@ const updateDoc = guardarPedido(updateDocBruto) as typeof updateDocBruto;
 const deleteDoc = guardarPedido(deleteDocBruto) as typeof deleteDocBruto;
 const MAX_RESPOSTAS = 30;
 const MAX_CONVERSAS = 40;
-// a lista do balão e do módulo WhatsApp, com as conversas que vieram do celular (08/12/2026)
-const MAX_RECENTES = 150;
 const ESPERA_MS = 60000;
 // o simulador espera mais: o Claude do escritório pode levar uns 30 s, e a fila pode ter outro pedido na frente
 const ESPERA_DA_SIMULACAO_MS = 90000;
@@ -107,9 +105,32 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
       return onSnapshot(query(collection(db, 'solicitacoesEmail'), deTodos ? where('espera', '==', true) : where('esperaDe', 'array-contains', conta.uid), limit(MAX_CONVERSAS)),
         snap => aoMudar(snap.docs.map(d => r.lerConversa(d.id, d.data())).sort((a, b) => b.ultimaEm.localeCompare(a.ultimaEm))), () => aoMudar([]));
     },
-    ouvirRecentes(todas, aoMudar, aoErrar) {
+    ouvirRecentes(todas, quantas, aoMudar, aoErrar) {
       const uid = contaDoEntregas()?.uid || '';
-      return this.ouvirConversas(lista => aoMudar(todas ? lista : lista.filter(c => c.pessoas.includes(uid))), aoErrar, MAX_RECENTES);
+      return this.ouvirConversas(lista => aoMudar(todas ? lista : lista.filter(c => c.pessoas.includes(uid))), aoErrar, quantas);
+    },
+    async baixarArquivo(conversa, mensagem, por) {
+      const conta = contaDoEntregas();
+      if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');
+      const ref = await addDoc(collection(db, 'solicitacoesEmail'), {
+        tipo: r.TIPO_DO_ARQUIVO_DA_CONVERSA, status: 'pendente', conversa, mensagem, criadoEm: serverTimestamp(), criadoPor: por, criadoPorEmail: conta.email, criadoPorUid: conta.uid, origem: 'nads',
+      });
+      if (await esperarORobo(ref, ESPERA_DA_SIMULACAO_MS) === 'na-fila') throw new Error('o robô está ocupado, tente de novo daqui a pouco');
+      const url = String((await getDoc(ref)).get('url') || '');
+      if (!url.startsWith('https://')) throw new Error('o robô não devolveu o arquivo');
+      return url;
+    },
+    async agir(conversa, acao, por) { await pedir({ tipo: r.TIPO_DA_ACAO, conversa, ...acao }, por); },
+    async salvarContato(c, conversa, por) {
+      const conta = contaDoEntregas();
+      if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');
+      const d = r.contatoParaGravar(c, { nome: por, uid: conta.uid }, new Date().toISOString());
+      await setDoc(doc(db, 'solicitacoesEmail', r.idDoContato(String(d.numero))), d);
+      // a conversa já aberta muda na hora; as próximas mensagens o robô grava com o contato
+      if (conversa) await updateDoc(doc(db, 'solicitacoesEmail', conversa), { nome: d.nome, codigo: c.empresas[0]?.codigo || '', empresa: c.empresas[0]?.nome || '', outras: c.empresas.slice(1), clienteId: '' });
+    },
+    async contatos() {
+      return (await getDocs(query(collection(db, 'solicitacoesEmail'), where('tipo', '==', r.TIPO_DO_CONTATO)))).docs.map(d => r.lerContato(d.data())).filter(c => c.numero);
     },
     async excluirConversa(id) {
       if (!id.startsWith('whatsapp-conversa-')) throw new Error('não é uma conversa');
@@ -119,7 +140,7 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
     async dispensar(id) {
       await updateDoc(doc(db, 'solicitacoesEmail', id), r.espera([]));
     },
-    async responder(c, texto, por, arquivo) {
+    async responder(c, texto, por, arquivo, mais) {
       const conta = contaDoEntregas();
       if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');
       const p = r.pedidoDaEquipe(c, texto, { nome: por || 'Equipe', email: conta.email || '', uid: conta.uid }, arquivo?.nome);
@@ -127,7 +148,7 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
       const pedacos = arquivo ? r.pedacosDoAnexo(arquivo.bytes) : [];
       if (arquivo && !pedacos.length) throw new Error('O arquivo está vazio.');
       const ref = await addDoc(collection(db, 'solicitacoesEmail'), {
-        ...p, criadoEm: serverTimestamp(),
+        ...p, ...(mais || {}), criadoEm: serverTimestamp(),
         ...(arquivo ? { status: 'subindo', anexo: { nome: arquivo.nome.slice(-120), mime: r.tipoDoArquivoDaConversa(arquivo.nome), partes: pedacos.length } } : {}),
       });
       if (arquivo) {

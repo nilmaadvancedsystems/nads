@@ -75,8 +75,9 @@ function Digitando() {
 export function BalaoDoSuporte() {
   const vm = useBalaoDoSuporte();
   // as duas abas (08/12/2026, "coloca uma opcao de suporte ou de whatsapp"): com cliente esperando, abre no WhatsApp
-  const [aba, setAba] = useState<'suporte' | 'whatsapp'>('suporte');
-  const zap = useClientesNoWhatsapp(vm.aberto && aba === 'whatsapp');
+  const [escolhida, setAba] = useState<'suporte' | 'whatsapp'>('suporte');
+  const zap = useClientesNoWhatsapp(vm.aberto && escolhida === 'whatsapp');
+  const aba = zap.disponivel ? escolhida : 'suporte';
   const noBotao = vm.emAberto + zap.quantos;
   // no módulo WhatsApp a mensagem nova já aparece na lista: sem o aviso em cima do campo
   const noModulo = useLocation().pathname.startsWith('/tarefas/whatsapp');
@@ -131,9 +132,9 @@ export function BalaoDoSuporte() {
       {botao}
       {janelaDaConversa}
       <section className={'card suporte-balao' + (aba === 'whatsapp' ? ' no-whatsapp' : '')} role="dialog" aria-label={aba === 'whatsapp' ? 'WhatsApp dos clientes' : 'Suporte'}>
-        <div className="suporte-abas">
+        {zap.disponivel && <div className="suporte-abas">
           <Segmentado valor={aba} onMudar={setAba} opcoes={[{ valor: 'suporte', rotulo: 'Suporte', icone: <Icone nome="mensagem" /> }, { valor: 'whatsapp', rotulo: 'WhatsApp' + (zap.quantos ? ' (' + zap.quantos + ')' : ''), icone: <LogoWhatsApp /> }]} />
-        </div>
+        </div>}
         {aba === 'whatsapp' ? <AbaDoWhatsapp vm={zap} /> : (<>
         {/* sem o "Suporte / digitando…" (Vitor, 09/11/2026): a barra de cima só existe na conversa, com as ações dela */}
         {vm.conversando && (
