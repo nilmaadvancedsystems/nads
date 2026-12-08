@@ -412,15 +412,17 @@ async function enviar(numero, conteudo, responder, quem) {
   // toda mensagem com o nome "NADS (Autoatendimento Nilma Contabilidade)" na frente (27/11/2026): o texto e a legenda do
   // primeiro arquivo; o arquivo sozinho (sem legenda) vai como está
   const comNome = Object.assign({}, conteudo);
-  if (typeof comNome.text === 'string') comNome.text = W.comCabecalho(comNome.text);
-  if (typeof comNome.caption === 'string' && comNome.caption.trim()) comNome.caption = W.comCabecalho(comNome.caption);
+  // a resposta da pessoa, pela conversa do nads, sai com o nome dela (08/12/2026)
+  const titulo = t => (quem && quem.comNome ? W.comNomeDaPessoa(t, quem.por) : W.comCabecalho(t));
+  if (typeof comNome.text === 'string') comNome.text = titulo(comNome.text);
+  if (typeof comNome.caption === 'string' && comNome.caption.trim()) comNome.caption = titulo(comNome.caption);
   const msg = await sock.sendMessage(achado.jid, comNome);
   if (responder) { guardarRespostaEnviada(Date.now()); contar({ tipo: 'resposta' }); } else guardarEnvio(Date.now());
   // na conversa do número (chave conversas): o que o robô (ou a equipe, pela tela) mandou
   if (chaves.conversas) {
     const t = comNome.text || comNome.caption || (comNome.fileName ? '(arquivo ' + comNome.fileName + ')' : '');
     // o arquivo da equipe aparece pelo nome, com a legenda embaixo
-    const dito = semONome(String(t));
+    const dito = quem && quem.comNome ? String(conteudo.text || conteudo.caption || '').trim() : semONome(String(t));
     const naTela = quem && quem.arquivo ? '📎 ' + quem.arquivo + (dito && dito !== quem.arquivo ? '\n' + dito : '') : dito;
     if (t) registrarNaConversa(numero, { de: quem && quem.de === 'equipe' ? 'equipe' : 'robo', texto: naTela, em: agoraIso(), ...(quem && quem.por ? { por: quem.por } : {}) });
   }
@@ -490,7 +492,7 @@ async function atenderPedido(p, ref, anexo) {
   try {
     idDaMensagem = await emOrdem(() => enviar(numero, arquivo && /^image\//.test(arquivo.mime) ? { image: arquivo.buffer, mimetype: arquivo.mime, caption: texto } : arquivo
       ? { document: arquivo.buffer, mimetype: arquivo.mime, fileName: arquivo.nome, caption: texto }
-      : { text: texto }, daEquipe, daEquipe ? { de: 'equipe', por: String(p.criadoPor || ''), arquivo: arquivo ? arquivo.nome : '' } : null));
+      : { text: texto }, daEquipe, daEquipe ? { de: 'equipe', por: String(p.criadoPor || ''), comNome: p.origem === 'conversa', arquivo: arquivo ? arquivo.nome : '' } : null));
   } catch (err) {
     // no limite do chip, o pedido que pode esperar volta para a fila (30/11/2026, os documentos do DP): o vigia tenta de
     // novo depois de ESPERA_NO_FREIO_MS, em vez de dar erro
@@ -567,6 +569,7 @@ async function receber(m) {
   // a nota da pesquisa de satisfação (28/11/2026): o número sozinho, logo depois da pergunta, é a nota (não a opção do menu)
   if (chaves.avaliacao && r.tipo === 'texto' && await emOrdem(() => receberANota(r, agora))) return;
   // a conversa que está com uma pessoa da equipe (08/12/2026): o robô não responde, e ela vê a mensagem no balão do nads
+  if (W.pediuOMenu(r.texto)) delete atendimentos[r.numero].pessoa;   // daqui em diante é com o robô de novo
   const pessoa = chaves.conversas ? W.falandoComAPessoa(atendimentos[r.numero], r.texto, agora) : '';
   const semRobo = (r.tipo === 'texto' && !chaves.autoatendimento) || (r.tipo === 'audio' && !(chaves.audio && chaves.autoatendimento))
     || (W.TIPOS_DE_ARQUIVO_RECEBIDO.includes(r.tipo) && !chaves.arquivos) || r.tipo === 'video';
@@ -978,7 +981,7 @@ async function extrasDaEmpresa(e) {
  * enviado e a pasta do Drive), manda ao Claude com as últimas falas, confere a resposta (só códigos da lista) e manda o
  * texto e os arquivos. false = o Claude não respondeu direito: quem chamou segue com o menu.
  */
-async function escreverComOClaude(r, empresa, guardada, agora) {
+async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
   const citados = W.mesesCitados(r.texto, agora);
   const achados = {};
   const grupos = [];
@@ -999,7 +1002,7 @@ async function escreverComOClaude(r, empresa, guardada, agora) {
     }));
   }
   const historico = (guardada && guardada.historico) || [];
-  const saida = await perguntarAoClaude(W.conversaParaOClaude({ empresa: empresa.nome, agora, documentos, historico, recebido: r.texto, informacoes: extras ? extras.informacoes : [] })).catch(() => null);
+  const saida = await perguntarAoClaude(W.conversaParaOClaude({ empresa: empresa.nome, agora, documentos, historico, recebido: r.texto, informacoes: extras ? extras.informacoes : [], daEquipe: !!daEquipe })).catch(() => null);
   const resp = W.respostaDoEscritor(saida, documentos);
   if (!resp) return false;
   // o pedido que a equipe precisa fazer (28/11/2026, item 6): com a chave chamados, vira chamado na Área do Cliente; sem a
@@ -1026,6 +1029,40 @@ async function escreverComOClaude(r, empresa, guardada, agora) {
   }
   st.log('whatsapp: o Claude respondeu a ' + empresa.nome + (simulacao.getStore() ? ' na simulação' : '') + ' (' + mandou + ' arquivo(s)' + (chamado === 'aberto' ? ', abriu um chamado' : resp.equipe || resp.chamado ? ', chamou a equipe' : '') + ')');
   return true;
+}
+
+/**
+ * A pessoa passou a pergunta do cliente para a IA (tipo W.TIPO_DA_IA, 08/12/2026, o balão do nads): o Claude responde as
+ * últimas mensagens dele, com os documentos, e a conversa volta para o robô. Se ele não responder, a espera fica como estava.
+ */
+async function atenderComAIa(p) {
+  if (!st) throw naoLigado();
+  if (!chaves.ia) throw new Error('a chave Entender com o Claude do escritório está desligada (Ajustes › WhatsApp)');
+  const u = p.criadoPorUid ? (await st.db.collection('usuarios').doc(String(p.criadoPorUid)).get()).data() : null;
+  if (!u || u.ativo === false || !Array.isArray(u.roles) || !u.roles.includes('staff')) throw new Error('só a equipe passa a conversa para a IA');
+  const ref = st.db.collection('solicitacoesEmail').doc(String(p.conversa || '-'));
+  const c = (await ref.get()).data();
+  if (!c || c.tipo !== 'whatsapp-conversa') throw new Error('não achei a conversa');
+  const teste = numerosDeTeste().some(t => W.mesmoNumero(t, c.numero));
+  if (!chaves.liberado && !teste) throw new Error('o WhatsApp do robô ainda não foi liberado para clientes');
+  const empresa = (await empresasDoNumero(c.numero, teste)).find(e => e.codigo === c.codigo);
+  if (!empresa) throw new Error('esse número não está mais no cadastro da empresa');
+  const { pergunta, antes } = W.paraAIa(c.mensagens || []);
+  if (!pergunta) throw new Error('o cliente ainda não escreveu nada');
+  const espera = Array.isArray(c.esperaDe) ? c.esperaDe : [];
+  await ref.update({ esperaDe: [] });
+  try {
+    const foi = await emOrdem(() => {
+      const guardada = Object.assign({}, W.CONVERSA_NOVA, atendimentos[c.numero] || {}, { historico: antes.reduce((h, f) => W.historicoCom(h, f), []) });
+      delete guardada.pessoa;
+      return escreverComOClaude({ numero: c.numero, tipo: 'texto', texto: pergunta }, empresa, guardada, Date.now(), true);
+    });
+    if (!foi) throw new Error('a IA não respondeu (o Claude do PC do escritório está ligado?)');
+  } catch (err) {
+    await ref.update({ esperaDe: espera }).catch(() => {});
+    throw err;
+  }
+  return { status: 'concluido', concluidoEm: agoraIso() };
 }
 
 /** O autoatendimento: a regra (core) diz o que responder e o que buscar; aqui só busca e manda. */
@@ -1540,4 +1577,4 @@ async function rodarResumo(agora) {
   return true;
 }
 
-module.exports = { atenderCobranca, rodarRespostasDasTarefas, prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, atenderComando, atenderSimulacao, pedirPeloWhatsapp, chavesDoWhatsapp, receber };
+module.exports = { atenderComAIa, atenderCobranca, rodarRespostasDasTarefas, prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, atenderComando, atenderSimulacao, pedirPeloWhatsapp, chavesDoWhatsapp, receber };

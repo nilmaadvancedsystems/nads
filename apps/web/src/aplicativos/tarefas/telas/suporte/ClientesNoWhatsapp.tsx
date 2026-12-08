@@ -42,7 +42,7 @@ function Conversa({ vm, c }: { vm: VmDosClientes; c: NonNullable<VmDosClientes['
   const idArquivo = useId();
   const papel = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { const p = papel.current; if (p) p.scrollTop = p.scrollHeight; }, [c.mensagens.length, c.saindo]);
+  useEffect(() => { const p = papel.current; if (p) p.scrollTop = p.scrollHeight; }, [c.mensagens.length, c.saindo, vm.iaEscrevendo]);
   useEffect(() => { campo.current?.focus(); }, [c.id]);
   return (
     <>
@@ -50,7 +50,6 @@ function Conversa({ vm, c }: { vm: VmDosClientes; c: NonNullable<VmDosClientes['
         <button type="button" className="zap-voltar" title="Voltar às conversas" aria-label="Voltar às conversas" onClick={vm.voltar}><Icone nome="chevronLeft" /></button>
         <span className="zap-foto" aria-hidden="true">{c.inicial}</span>
         <span className="zap-topo-nome"><b>{c.empresa}</b><span>{c.numero}</span></span>
-        {c.espera && <button type="button" className="zap-dispensar" title="Tira da espera sem responder" onClick={vm.dispensar}>Não precisa</button>}
       </header>
       <div className="zap-papel" ref={papel} aria-live="polite">
         {c.mensagens.map(m => (
@@ -62,9 +61,14 @@ function Conversa({ vm, c }: { vm: VmDosClientes; c: NonNullable<VmDosClientes['
             </div>
           </div>
         ))}
+        {vm.iaEscrevendo && <div className="zap-linha"><div className="zap-bolha minha saindo"><b className="zap-quem">IA</b>escrevendo…</div></div>}
         {c.saindo && <div className="zap-linha"><div className="zap-bolha minha saindo">{c.saindo}<span className="zap-hora">enviando<Icone nome="clock" /></span></div></div>}
       </div>
       {vm.erro && <p className="zap-erro" role="alert">{vm.erro}</p>}
+      <div className="zap-acoes">
+        <button type="button" className="zap-dispensar" disabled={vm.iaOcupada} title="A IA responde a última pergunta do cliente, e a conversa volta para o robô" onClick={vm.passarParaAIa}>Passar para a IA</button>
+        {c.espera && <button type="button" className="zap-dispensar" title="Tira da espera sem responder" onClick={vm.dispensar}>Não precisa</button>}
+      </div>
       {vm.arquivo && (
         <div className="zap-anexo"><Icone nome="clipe" /><span>{vm.arquivo}</span><BotaoFechar onClick={vm.tirarArquivo} /></div>
       )}

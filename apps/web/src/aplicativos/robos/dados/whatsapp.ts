@@ -32,6 +32,8 @@ export interface RepoWhatsapp {
   ouvirRecentes(todas: boolean, aoMudar: (lista: r.ConversaNaTela[]) => void, aoErrar: (mensagem: string) => void): () => void;
   /** tira a espera sem responder (a próxima mensagem do cliente traz de volta) */
   dispensar(id: string): Promise<void>;
+  /** passa a pergunta do cliente para a IA do escritório, que responde pelo chip; erro = o motivo */
+  passarParaAIa(id: string, por: string): Promise<'feito' | 'na-fila'>;
   /** a resposta da equipe: vai pela fila do robô (sai pelo chip); espera o robô mandar */
   responder(c: r.ConversaNaTela, texto: string, por: string, arquivo?: ArquivoDaConversa): Promise<'feito' | 'na-fila'>;
   /**
@@ -109,6 +111,13 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
     },
     ouvirMinhas: (_deTodos, aoMudar) => ouvir(() => aoMudar(conversas.filter(c => esperando.includes(c.id)))),
     ouvirRecentes: (_todas, aoMudar) => ouvir(() => aoMudar(conversas)),
+    async passarParaAIa(id) {
+      await esperar(1500);
+      conversas = conversas.map(x => (x.id === id ? r.lerConversa(x.id, r.conversaComMensagem({ ...x }, x.numero, { de: 'robo', texto: 'Resposta da IA (exemplo).', em: new Date().toISOString() }, null)) : x));
+      tirarEspera(id);
+      for (const g of ouvintesDasConversas) g();
+      return 'feito';
+    },
     async dispensar(id) { tirarEspera(id); for (const g of ouvintesDasConversas) g(); },
     async responder(c, texto, por, arquivo) {
       const p = r.pedidoDaEquipe(c, texto, { nome: por, email: '', uid: 'exemplo' }, arquivo?.nome);

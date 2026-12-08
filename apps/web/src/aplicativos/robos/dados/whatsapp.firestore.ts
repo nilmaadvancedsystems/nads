@@ -40,9 +40,9 @@ function esperarASimulacao(ref: DocumentReference): Promise<r.ResultadoDaSimulac
 }
 
 /** Espera o robô responder no próprio pedido (feito, erro com o motivo, ou 'na-fila' depois de 1 minuto). */
-function esperarORobo(ref: DocumentReference): Promise<'feito' | 'na-fila'> {
+function esperarORobo(ref: DocumentReference, espera = ESPERA_MS): Promise<'feito' | 'na-fila'> {
   return new Promise((ok, falha) => {
-    const fim = setTimeout(() => { parar(); ok('na-fila'); }, ESPERA_MS);
+    const fim = setTimeout(() => { parar(); ok('na-fila'); }, espera);
     const parar = onSnapshot(ref, d => {
       const s = d.data() || {};
       if (s.status === 'enviado' || s.status === 'concluido') { clearTimeout(fim); parar(); ok('feito'); }
@@ -60,13 +60,13 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
   const ouvintes = new Set<() => void>();
   const mudou = () => { ver++; for (const f of ouvintes) f(); };
 
-  async function pedir(dados: Record<string, unknown>, por: string) {
+  async function pedir(dados: Record<string, unknown>, por: string, espera?: number) {
     const conta = contaDoEntregas();
     if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');
     const ref = await addDoc(collection(db, 'solicitacoesEmail'), {
       ...dados, status: 'pendente', criadoEm: serverTimestamp(), criadoPor: por || 'Central dos robôs', criadoPorEmail: conta.email, criadoPorUid: conta.uid, origem: 'nads',
     });
-    return esperarORobo(ref);
+    return esperarORobo(ref, espera);
   }
 
   return {
@@ -110,6 +110,7 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
       const uid = contaDoEntregas()?.uid || '';
       return this.ouvirConversas(lista => aoMudar(todas ? lista : lista.filter(c => c.pessoas.includes(uid))), aoErrar);
     },
+    passarParaAIa: (id, por) => pedir({ tipo: r.TIPO_DA_IA, conversa: id }, por, ESPERA_DA_SIMULACAO_MS),
     async dispensar(id) {
       await updateDoc(doc(db, 'solicitacoesEmail', id), { esperaDe: [] });
     },

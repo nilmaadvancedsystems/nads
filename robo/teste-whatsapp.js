@@ -505,7 +505,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await Z.atenderPedido(p, ref, null);
     await new Promise(ok => setTimeout(ok, 20));
     const depois = db._docs.get('solicitacoesEmail/' + id);
-    igual('a resposta da equipe sai pelo chip, com o nome NADS', [sock.mandadas[sock.mandadas.length - 1].text, sock.mandadas[sock.mandadas.length - 1].comNome], ['Bom dia! Já vou verificar.', true]);
+    igual('a resposta da equipe sai pelo chip, com o nome da pessoa', [sock.mandadas[sock.mandadas.length - 1].text, sock.mandadas[sock.mandadas.length - 1].comNome], ['*Vitor · Nilma Contabilidade*\n\nBom dia! Já vou verificar.', false]);
     // quem responde (08/12/2026): o 4 marcou o responsável do Contábil, e a resposta da equipe tirou a espera
     igual('o pedido espera o responsável da empresa; respondido, não espera mais', [c.esperaDe, depois.esperaDe], [['u1'], []]);
     // o arquivo da conversa (08/12/2026): a foto vai como imagem, e a conversa mostra o nome dela
@@ -520,7 +520,26 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('com a pessoa na conversa, o robô não responde e a mensagem espera por ela', [sock.mandadas.length - antes, db._docs.get('solicitacoesEmail/' + id).esperaDe], [0, ['u1']]);
     await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
     verdade('o "menu" devolve a conversa ao robô', sock.mandadas.length > antes);
+    const depoisDoMenu = sock.mandadas.length;
+    await Z.receber(texto(CELULAR_DO_TESTE, '3'));
+    verdade('e o que vem depois do "menu" também é com o robô', sock.mandadas.length > depoisDoMenu);
     igual('e fica na conversa como da equipe, com quem respondeu', depois && depois.mensagens.slice(-1)[0], { de: 'equipe', texto: 'Bom dia! Já vou verificar.', em: depois.mensagens.slice(-1)[0].em, por: 'Vitor' });
+  }
+
+  // ---------- 6j1. a pessoa passa a pergunta para a IA (08/12/2026) ----------
+  for (const responde of [true, false]) {
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, ia: true, empresaDeTeste: '123' });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    const id = W.idDaConversa(CELULAR_DO_TESTE);
+    const PADARIA = { codigo: '123', nome: 'Padaria Boa', clienteId: 'c1' };
+    db._docs.set('solicitacoesEmail/' + id, Object.assign(W.conversaComMensagem(null, CELULAR_DO_TESTE, { de: 'cliente', texto: 'quais documentos para registrar um funcionário?', em: '2026-12-08T18:00:00.000Z' }, PADARIA), { esperaDe: ['u1'] }));
+    saidaDoClaude = () => (responde ? '{"resposta": "RG, CPF e carteira de trabalho.", "documentos": [], "equipe": [], "chamado": null}' : null);
+    let erro = '';
+    await Z.atenderComAIa({ conversa: id, criadoPorUid: 'u1' }).catch(e => { erro = e.message; });
+    await new Promise(ok => setTimeout(ok, 20));
+    igual('a IA ' + (responde ? 'responde o cliente e tira a espera' : 'não respondeu: a espera continua'), [sock.mandadas.map(m => m.text), db._docs.get('solicitacoesEmail/' + id).esperaDe, /não respondeu/.test(erro)],
+      responde ? [['RG, CPF e carteira de trabalho.'], [], false] : [[], ['u1'], true]);
+    if (responde) verdade('a pergunta vai com a liberação da equipe', JSON.stringify(perguntasAoClaude).includes('A EQUIPE LEU ESTA PERGUNTA'));
   }
 
   // ---------- 6j2. o cliente responde ao documento do DP: quem recebe é o DP (08/12/2026) ----------

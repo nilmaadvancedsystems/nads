@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { esperaDepoisDe, falandoComAPessoa, FICA_COM_A_PESSOA_MS, pessoasDaConversa, quemResponde, respondeTodos, setorQueResponde, tipoDoArquivoDaConversa } from './whatsappParaAPessoa';
+import { comNomeDaPessoa, esperaDepoisDe, falandoComAPessoa, FICA_COM_A_PESSOA_MS, paraAIa, pessoasDaConversa, quemResponde, respondeTodos, setorQueResponde, tipoDoArquivoDaConversa } from './whatsappParaAPessoa';
 
 const EQUIPE = [
   { uid: 'd', nome: 'Diretora', nivel: 'diretor', roles: ['admin'] },
@@ -32,6 +32,15 @@ describe('WhatsApp: quem responde o cliente pelo nads (08/12/2026)', () => {
   });
   it('Gustavo.S vê e responde os clientes de todos', () => {
     expect(['Gustavo.S', 'gustavo.s', 'Ana.S', '', null].map(respondeTodos)).toEqual([true, true, false, false, false]);
+  });
+  it('a mensagem da pessoa sai com o primeiro nome dela', () => {
+    expect([comNomeDaPessoa(' opa ', 'Gustavo.S'), comNomeDaPessoa('oi', 'Ana Souza'), comNomeDaPessoa('oi', '')]).toEqual(['*Gustavo · Nilma Contabilidade*\n\nopa', '*Ana · Nilma Contabilidade*\n\noi', '*Equipe · Nilma Contabilidade*\n\noi']);
+  });
+  it('a IA recebe as últimas mensagens seguidas do cliente, mesmo com a equipe falando depois', () => {
+    const m = (de: string, texto: string) => ({ de, texto });
+    expect(paraAIa([m('equipe', 'tudo bem?'), m('cliente', 'Tudo'), m('cliente', '(áudio, transcrito) quais documentos?'), m('equipe', 'não sei')]))
+      .toEqual({ pergunta: 'Tudo\nquais documentos?', antes: [{ de: 'robo', texto: 'tudo bem?' }] });
+    expect(paraAIa([m('robo', 'oi')]).pergunta).toBe('');
   });
   it('guarda quem já esteve na conversa, sem repetir', () => {
     expect([pessoasDaConversa(['a'], ['a', 'b']), pessoasDaConversa(undefined)]).toEqual([['a', 'b'], []]);

@@ -39,6 +39,7 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   const [texto, setTexto] = useState('');
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [saindo, setSaindo] = useState<Saindo | null>(null);
+  const [comAIa, setComAIa] = useState('');
   const [erro, setErro] = useState('');
   useEffect(() => (nome ? repo.ouvirMinhas(deTodos, setEsperando) : undefined), [repo, nome, deTodos]);
   useEffect(() => (ligada && nome ? repo.ouvirRecentes(admin, setRecentes, e => { setRecentes([]); setErro(e); }) : undefined), [repo, ligada, nome, admin]);
@@ -74,6 +75,14 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     } finally { setSaindo(null); }
   }
 
+  async function passarParaAIa() {
+    if (!aberta || comAIa) return;
+    setComAIa(aberta.id);
+    setErro('');
+    try { if (await repo.passarParaAIa(aberta.id, nome) === 'na-fila') setErro('A IA ainda está escrevendo: a resposta aparece aqui quando sair.'); }
+    catch (e) { setErro('A IA não respondeu: ' + mensagemDe(e)); } finally { setComAIa(''); }
+  }
+
   return {
     quantos: esperando.length,
     carregando: recentes === null && !esperando.length,
@@ -94,6 +103,8 @@ export function useClientesNoWhatsapp(ligada: boolean) {
       })),
       saindo: saindo?.conversa === aberta.id ? (saindo.arquivo ? '📎 ' + saindo.arquivo + (saindo.texto ? '\n' : '') : '') + saindo.texto : '',
     },
+    /** a IA do escritório responde as últimas mensagens do cliente, e a conversa volta para o robô */
+    passarParaAIa: () => { void passarParaAIa(); }, iaEscrevendo: !!aberta && comAIa === aberta.id, iaOcupada: !!comAIa,
     /** tira a espera sem responder */
     dispensar: () => { if (aberta) repo.dispensar(aberta.id).catch(e => setErro('Não consegui tirar: ' + mensagemDe(e))); },
     texto, setTexto, arquivo: arquivo?.name || '', anexar, tirarArquivo: () => setArquivo(null),
