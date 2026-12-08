@@ -1889,11 +1889,20 @@ function pedidoDaEquipe(c, mensagem, por, arquivo = "") {
 		texto: t,
 		clienteNome: c.empresa,
 		...c.clienteId ? { clienteId: c.clienteId } : {},
+		codigo: c.codigo,
 		conversa: c.id,
+		...c.mensagens.length ? {} : { nova: true },
 		criadoPor: por.nome,
 		criadoPorEmail: por.email,
 		criadoPorUid: por.uid
 	};
+}
+function conversaNova(d) {
+	return { ...lerConversa(idDaConversa(d.numero), {
+		numero: d.numero,
+		empresa: d.empresa,
+		codigo: d.codigo
+	}) };
 }
 function desdeDasConversas(agora) {
 	return (/* @__PURE__ */ new Date(agora.getTime() - 30 * 864e5)).toISOString();
@@ -7177,6 +7186,7 @@ exports.contagemDeHoje = contagemDeHoje;
 exports.contarAudio = contarAudio;
 exports.contarNoDia = contarNoDia;
 exports.conversaComMensagem = conversaComMensagem;
+exports.conversaNova = conversaNova;
 exports.conversaParaOClaude = conversaParaOClaude;
 exports.conversouHaPouco = conversouHaPouco;
 exports.dataIso = dataIso;

@@ -2,9 +2,9 @@
 // com o ×. Quem diz quais são é o aplicativo (a Tarefas: casca/TelasAbertas.tsx), pelo AbasDaCasca. Com uma só, não aparece.
 import { createContext, useContext, useLayoutEffect, useRef } from 'react';
 import { Icone, type NomeIcone } from './icones';
-import { LogoDrive, LogoGmail } from './logos';
+import { LogoDrive, LogoGmail, LogoWhatsApp } from './logos';
 
-export interface AbaDaCasca { id: number; nome: string; dica: string; icone: NomeIcone; marca?: 'drive' | 'gmail' | 'minimum'; ativa: boolean }
+export interface AbaDaCasca { id: number; nome: string; dica: string; icone: NomeIcone; marca?: 'drive' | 'gmail' | 'minimum' | 'whatsapp'; ativa: boolean }
 export const AbasDaCasca = createContext<{ abas: readonly AbaDaCasca[]; abrir: (id: number) => void; fechar: (id: number) => void } | null>(null);
 
 /** O elemento é de uma aba escondida (a tela dela continua na página, sem aparecer)? */
@@ -31,7 +31,7 @@ export function FaixaDasAbas() {
         // o botão do meio do mouse fecha, como no navegador
         <div key={a.id} className={'aba-aberta' + (a.ativa ? ' active' : '')} onAuxClick={e => { if (e.button === 1) { e.preventDefault(); vm.fechar(a.id); } }}>
           <button type="button" className="aba-aberta-ir" title={a.dica} aria-current={a.ativa ? 'page' : undefined} onClick={() => vm.abrir(a.id)}>
-            {a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'minimum' ? <span className="logo-minimum aba-aberta-m" aria-hidden="true">m</span> : <Icone nome={a.icone} />}
+            {a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <span className="logo-minimum aba-aberta-m" aria-hidden="true">m</span> : <Icone nome={a.icone} />}
             <span>{a.nome}</span>
           </button>
           <button type="button" className="aba-aberta-x" title="Fechar a aba" aria-label={'Fechar a aba ' + a.nome} onClick={() => vm.fechar(a.id)}><Icone nome="x" /></button>

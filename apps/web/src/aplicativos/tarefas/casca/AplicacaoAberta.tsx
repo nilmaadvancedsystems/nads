@@ -27,6 +27,7 @@ const Inicio = pedaco(() => import('../telas/inicio/Inicio'), 'Inicio');
 const Administrativo = pedaco(() => import('../telas/administrativo/Administrativo'), 'Administrativo');
 const Insights = pedaco(() => import('../telas/insights/Insights'), 'Insights');
 const Lancatudo = pedaco(() => import('../telas/lancatudo/Lancatudo'), 'Lancatudo');
+const ModuloWhatsapp = pedaco(() => import('../telas/whatsapp/ModuloWhatsapp'), 'ModuloWhatsapp');
 const ModuloLcdpr = pedaco(() => import('../telas/empresa/lcdpr/ModuloLcdpr'), 'ModuloLcdpr');
 const ErrosDoBalancete = pedaco(() => import('../telas/contabil/alterdata/ErrosDoBalancete'), 'ErrosDoBalancete');
 const ModuloDefis = pedaco(() => import('../telas/defis/ModuloDefis'), 'ModuloDefis');
@@ -119,6 +120,7 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     // a DEFIS (07/12/2026): a planilha preenchida pelo backup
     case 'defis': return <ModuloDefis />;
     // o LCDPR (03/12/2026, só o Gustavo.S): as telas da etapa LCDPR fora da rotina
+    case 'whatsapp': return <ModuloWhatsapp />;
     case 'lcdpr': return <ModuloLcdpr pagina={pagina} />;
     // o ShadersCI (23/11/2026): os lançamentos para o SCI
     case 'shadersci': return <ShadersCi />;
@@ -168,7 +170,7 @@ export function AplicacaoAberta() {
   if (!a.paginas.some(p => p.id === pagina && !p.emDesenvolvimento)) return <Navigate to={caminhoDaPagina(a.id, (a.paginas.find(p => !p.emDesenvolvimento) || a.paginas[0]).id)} replace />;
   return (
     <TopoProvider>
-      <CascaTarefas app={a.id} pagina={pagina} telaInteira={a.id === 'drive'} semLateral={(a.id === 'inicio' && !tarefasNoInicioNovo) || (a.id === 'carteira' && a.paginas.length <= 1) || a.id === 'minhas-empresas' || a.id === 'contato' || a.id === 'ferramentas' || a.id === 'desenvolvedor' || a.id === 'lancatudo' || a.id === 'defis' || a.id === 'shadersci'} larga>
+      <CascaTarefas app={a.id} pagina={pagina} telaInteira={a.id === 'drive' || a.id === 'whatsapp'} semLateral={(a.id === 'inicio' && !tarefasNoInicioNovo) || (a.id === 'carteira' && a.paginas.length <= 1) || a.id === 'minhas-empresas' || a.id === 'contato' || a.id === 'ferramentas' || a.id === 'desenvolvedor' || a.id === 'lancatudo' || a.id === 'defis' || a.id === 'shadersci'} larga>
         <NaEspera><Tela app={a.id} pagina={pagina} /></NaEspera>
       </CascaTarefas>
     </TopoProvider>

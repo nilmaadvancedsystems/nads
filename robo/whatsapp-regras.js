@@ -66,7 +66,8 @@ function motivoParaNaoMandar(p, cliente, { liberado = LIBERADO_PARA_CLIENTES, te
   if (teste.some(t => variantesDoNumero(t).includes(para))) return '';
   if (!liberado) return 'o WhatsApp do robô ainda não foi liberado para clientes: por enquanto só sai para os números de teste';
   if (!cliente) return 'cliente não encontrado';
-  if (numeroDoWhatsApp(cliente.telefone) !== para) return numeroFormatado(para) + ' não é o telefone do cadastro deste cliente';
+  // com e sem o 9 da frente é o mesmo celular: o WhatsApp de muita gente do DDD 38 é sem ele (08/12/2026)
+  if (!variantesDoNumero(numeroDoWhatsApp(cliente.telefone)).includes(para)) return numeroFormatado(para) + ' não é o telefone do cadastro deste cliente';
   return '';
 }
 

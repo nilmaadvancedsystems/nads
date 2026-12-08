@@ -1529,8 +1529,13 @@ export function pedidoDaEquipe(c: ConversaNaTela, mensagem: string, por: { nome:
   if (!numeroDoWhatsapp(c.numero)) throw new Error('A conversa não tem um número válido.');
   return {
     tipo: 'whatsapp', status: 'pendente', origem: 'conversa', para: c.numero, texto: t, clienteNome: c.empresa,
-    ...(c.clienteId ? { clienteId: c.clienteId } : {}), conversa: c.id, criadoPor: por.nome, criadoPorEmail: por.email, criadoPorUid: por.uid,
+    ...(c.clienteId ? { clienteId: c.clienteId } : {}), codigo: c.codigo, conversa: c.id, ...(c.mensagens.length ? {} : { nova: true }), criadoPor: por.nome, criadoPorEmail: por.email, criadoPorUid: por.uid,
   };
+}
+
+/** A conversa que ainda não existe (08/12/2026, o módulo WhatsApp: "Nova conversa"): nasce no banco quando o robô mandar. */
+export function conversaNova(d: { numero: string; empresa: string; codigo: string }): ConversaNaTela {
+  return { ...lerConversa(idDaConversa(d.numero), { numero: d.numero, empresa: d.empresa, codigo: d.codigo }) };
 }
 
 /** A partir de quando a tela lê as conversas (ISO). */

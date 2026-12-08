@@ -7,7 +7,7 @@ import { animar, digitarTitulo, ENTRAR, entrar, revelarTitulo, sairComo, useIndi
 import { FaixaDasAbas } from './abasDaCasca';
 import { useAbasParaAEtapa, useAlturaNaEtapa } from './etapa';
 import { Icone, MarcaN, type NomeIcone } from './icones';
-import { LogoDrive, LogoFgts, LogoGmail, LogoReceitaFederal, LogoSieg, LogoSimplesDaAba, LogoSped } from './logos';
+import { LogoDrive, LogoFgts, LogoGmail, LogoWhatsApp, LogoReceitaFederal, LogoSieg, LogoSimplesDaAba, LogoSped } from './logos';
 import { SeletorTema } from './tema';
 import { atualizarVersao, useVersaoNova } from './versaoNova';
 import { useMotivoParaEsperar } from './carregamento';
@@ -108,7 +108,7 @@ export function Casca(p: {
   aplicativos?: {
     id: string; nome: string; icone: NomeIcone; ativo?: boolean; contador?: string;
     /** a logo da marca no lugar do ícone (14/10/2026: "no Drive, coloca a logo do Drive") */
-    marca?: 'drive' | 'gmail' | 'minimum';
+    marca?: 'drive' | 'gmail' | 'minimum' | 'whatsapp';
     /** o nome do grupo na gaveta (Rotinas, Comunicação, Escritório), quando muda */
     grupo?: string;
   }[];
@@ -381,7 +381,7 @@ export function Casca(p: {
                     onClick={() => { fecharGaveta(); p.onAplicativo?.(a.id); }}>
                     {/* o minimum com o m da logo dele, na serifada pesada (25/11/2026: "Coloca o m de minimum, na logo do menu lateral") */}
                     <span className={'drawer-app-icone' + (a.marca === 'minimum' ? ' minimum' : a.marca ? ' marca' : '')} aria-hidden="true">
-                      {a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'minimum' ? <span className="logo-minimum drawer-app-m">m</span> : <Icone nome={a.icone} />}
+                      {a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <span className="logo-minimum drawer-app-m">m</span> : <Icone nome={a.icone} />}
                     </span>
                     {a.nome}{a.contador && <span className="menu-contador drawer-contador">{a.contador}</span>}
                   </button>

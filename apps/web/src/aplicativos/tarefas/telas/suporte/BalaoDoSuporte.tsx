@@ -6,6 +6,7 @@
 // botão, a cápsula (badge), o fechar e o ícone.
 import { Icone, LogoWhatsApp, Segmentado } from '@nads/ui';
 import { useEffect, useId, useRef, useState } from 'react';
+import { useLocation } from 'react-router';
 import { suporte } from '@nads/core';
 import { useBalaoDoSuporte } from './useBalaoDoSuporte';
 import { JanelaDaConversa } from './JanelaDaConversa';
@@ -77,6 +78,8 @@ export function BalaoDoSuporte() {
   const [aba, setAba] = useState<'suporte' | 'whatsapp'>('suporte');
   const zap = useClientesNoWhatsapp(vm.aberto && aba === 'whatsapp');
   const noBotao = vm.emAberto + zap.quantos;
+  // no módulo WhatsApp a mensagem nova já aparece na lista: sem o aviso em cima do campo
+  const noModulo = useLocation().pathname.startsWith('/tarefas/whatsapp');
   const abrirCliente = (id: string) => { zap.abrir(id); setAba('whatsapp'); vm.abrir(); };
   const idArquivo = useId();
   const corpo = useRef<HTMLDivElement>(null);
@@ -121,7 +124,7 @@ export function BalaoDoSuporte() {
       {!vm.aberto && noBotao > 0 && <span className={'suporte-botao-qtd' + (vm.paraResponder || zap.quantos ? ' responder' : vm.paraTestar ? ' testar' : '')} aria-hidden="true">{noBotao}</span>}
     </button>
   );
-  if (!vm.aberto) return <>{botao}<AvisoDoCliente vm={zap} abrir={abrirCliente} />{janelaDaConversa}</>;
+  if (!vm.aberto) return <>{botao}{!noModulo && <AvisoDoCliente vm={zap} abrir={abrirCliente} />}{janelaDaConversa}</>;
   const p = vm.passo;
   return (
     <>

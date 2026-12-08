@@ -274,7 +274,7 @@ const CLIENTES_EXEMPLO: Record<string, unknown>[] = [
       abertura: '2015-03-02', endereco: 'Rua Exemplo, 100, Centro, Montes Claros/MG', socios: ['FULANO DE TAL', 'BELTRANA DA SILVA'], conferidoEm: '2026-10-01T10:00:00Z' },
     bancos: ['sicoob', 'bb'], contasBancarias: [{ banco: 'sicoob', agencia: '3144-5', conta: '12.345-6' }] },
   { codigoOrigem: '14', bancos: ['itau'], contasBancarias: [{ banco: 'itau', agencia: '0412', conta: '99887-7' }] },
-  { codigoOrigem: '58', bancos: ['sicoob', 'nubank'] },
+  { codigoOrigem: '58', bancos: ['sicoob', 'nubank'], telefone: '(11) 99999-0000' },
 ];
 
 let docsDoEntregas: Promise<Record<string, unknown>[]> | null = null;

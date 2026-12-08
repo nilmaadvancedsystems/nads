@@ -526,6 +526,31 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('e fica na conversa como da equipe, com quem respondeu', depois && depois.mensagens.slice(-1)[0], { de: 'equipe', texto: 'Bom dia! Já vou verificar.', em: depois.mensagens.slice(-1)[0].em, por: 'Vitor' });
   }
 
+  // ---------- 6j0. a conversa nova e o número com e sem o 9 (08/12/2026) ----------
+  {
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, liberado: true });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    const p = W.pedidoDaEquipe(W.conversaNova({ numero: '5538999991234', empresa: 'Padaria Boa', codigo: '123' }), 'Bom dia!', { nome: 'Vitor', email: '', uid: 'u1' });
+    await Z.atenderPedido(p, await db.collection('solicitacoesEmail').add(p), null);
+    await new Promise(ok => setTimeout(ok, 20));
+    const id = W.idDaConversa('5538999991234');
+    const c = () => db._docs.get('solicitacoesEmail/' + id);
+    igual('a conversa nova sai para o cliente do código e fica com a pessoa', [sock.mandadas.length, c() && [c().empresa, c().codigo, c().clienteId, c().pessoas]], [1, ['Padaria Boa', '123', 'c1', ['u1']]]);
+    await Z.receber(texto('553899991234', 'oi, pode falar'));
+    await new Promise(ok => setTimeout(ok, 20));
+    igual('o cliente responde sem o 9: é a mesma conversa, com a pessoa', [sock.mandadas.length, c().esperaDe, c().mensagens.length], [1, ['u1'], 2]);
+    const r = W.pedidoDaEquipe(Object.assign(W.lerConversa(id, c()), { numero: '553899991234' }), 'Tudo certo.', { nome: 'Vitor', email: '', uid: 'u1' });
+    await Z.atenderPedido(r, await db.collection('solicitacoesEmail').add(r), null);
+    igual('a resposta ao número sem o 9 sai (o cadastro tem com o 9)', sock.mandadas.length, 2);
+    esperas = [];
+    await Z.atenderPedido(p, await db.collection('solicitacoesEmail').add(p), null);
+    verdade('a conversa nova vai no ritmo dos envios (espera mais que a resposta)', esperas.some(ms => ms >= 15000));
+    let erro = '';
+    const outro = Object.assign({}, p, { para: '5538988887777' });
+    await Z.atenderPedido(outro, await db.collection('solicitacoesEmail').add(outro), null).catch(e => { erro = e.message; });
+    verdade('um número que não é do cadastro continua recusado', /não é o telefone do cadastro/.test(erro));
+  }
+
   // ---------- 6j1. a pessoa passa a pergunta para a IA (08/12/2026) ----------
   for (const responde of [true, false]) {
     const { db, sock } = cenario({ autoatendimento: true, conversas: true, ia: true, empresaDeTeste: '123' });

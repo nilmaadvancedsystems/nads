@@ -1,4 +1,4 @@
-// ViewModel da aba WhatsApp do balão do canto (08/12/2026: "o responsavel pela empresa vai responder ... direto pelo robo",
+// ViewModel da aba WhatsApp do balão do canto e do módulo WhatsApp (08/12/2026: "o responsavel pela empresa vai responder ... direto pelo robo",
 // "esse chatzinho" e "deixa mais whatsapp"): as conversas que esperam esta pessoa (sempre ao vivo, para o aviso), as recentes
 // (só com a aba aberta) e a conversa aberta, com o texto e o arquivo. A resposta sai pelo chip do robô; quem responde é do
 // core (robos/whatsappParaAPessoa.ts).
@@ -36,6 +36,8 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   const [recentes, setRecentes] = useState<robos.ConversaNaTela[] | null>(null);
   const [vistos, setVistos] = useState<readonly string[]>([]);
   const [idAberta, setIdAberta] = useState('');
+  // a conversa que ainda não existe (o "Nova conversa" do módulo): some quando a de verdade chega do banco
+  const [nova, setNova] = useState<robos.ConversaNaTela | null>(null);
   const [texto, setTexto] = useState('');
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [saindo, setSaindo] = useState<Saindo | null>(null);
@@ -46,7 +48,7 @@ export function useClientesNoWhatsapp(ligada: boolean) {
 
   const meEsperam = new Set(esperando.map(c => c.id));
   const todas = [...esperando, ...(recentes || []).filter(c => !meEsperam.has(c.id))];
-  const aberta = todas.find(c => c.id === idAberta) || null;
+  const aberta = todas.find(c => c.id === idAberta) || (nova?.id === idAberta ? nova : null);
   const marca = (c: robos.ConversaNaTela) => c.id + '|' + (ultimaDoCliente(c)?.em || '');
   const novo = esperando.find(c => !vistos.includes(marca(c)));
   const ver = (lista: robos.ConversaNaTela[]) => setVistos(v => [...v, ...lista.map(marca)].slice(-200));
@@ -96,13 +98,15 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     abrir: (id: string) => { ver(esperando.filter(c => c.id === id)); if (id !== idAberta) limpar(); setIdAberta(id); },
     voltar: () => { if (aberta) ver([aberta]); limpar(); setIdAberta(''); },
     aberta: aberta && {
-      id: aberta.id, empresa: aberta.empresa, inicial: inicial(aberta.empresa), numero: aberta.numeroFormatado, espera: meEsperam.has(aberta.id),
+      id: aberta.id, empresa: aberta.empresa, inicial: inicial(aberta.empresa), nova: !aberta.mensagens.length, numero: aberta.numeroFormatado, espera: meEsperam.has(aberta.id),
       mensagens: aberta.mensagens.map((m, i, l) => ({
         id: m.em + '-' + i, minha: m.de !== 'cliente', quem: m.de === 'cliente' ? '' : m.de === 'equipe' ? m.por || 'Equipe' : 'Robô', texto: m.texto, hora: hora(m.em),
         dia: !i || dia(l[i - 1].em) !== dia(m.em) ? dia(m.em) : '',
       })),
       saindo: saindo?.conversa === aberta.id ? (saindo.arquivo ? '📎 ' + saindo.arquivo + (saindo.texto ? '\n' : '') : '') + saindo.texto : '',
     },
+    /** começa (ou abre, se já existe) a conversa com o cliente */
+    conversarCom: (d: { numero: string; empresa: string; codigo: string }) => { const c = robos.conversaNova(d); if (c.id !== idAberta) limpar(); setNova(c); setIdAberta(c.id); },
     /** a IA do escritório responde as últimas mensagens do cliente, e a conversa volta para o robô */
     passarParaAIa: () => { void passarParaAIa(); }, iaEscrevendo: !!aberta && comAIa === aberta.id, iaOcupada: !!comAIa,
     /** tira a espera sem responder */

@@ -19,14 +19,17 @@ export function AvisoDoCliente({ vm, abrir }: { vm: VmDosClientes; abrir: (id: s
   );
 }
 
-function Lista({ vm }: { vm: VmDosClientes }) {
+/** busca: só as que têm o texto no nome (o módulo WhatsApp) */
+export function ListaDeConversas({ vm, busca = '' }: { vm: VmDosClientes; busca?: string }) {
   if (vm.carregando) return <Esqueleto linhas={4} />;
+  const q = busca.trim().toLowerCase();
+  const lista = q ? vm.lista.filter(c => c.empresa.toLowerCase().includes(q)) : vm.lista;
   return (
     <div className="zap-lista">
       {vm.erro && <p className="zap-erro" role="alert">{vm.erro}</p>}
-      {!vm.lista.length && <p className="zap-vazio">Nenhuma conversa ainda. Quando um cliente seu responder, ela aparece aqui.</p>}
-      {vm.lista.map(c => (
-        <button key={c.id} type="button" className={'zap-item' + (c.espera ? ' espera' : '')} onClick={() => vm.abrir(c.id)}>
+      {!lista.length && <p className="zap-vazio">{q ? 'Nenhuma conversa com essa busca.' : 'Nenhuma conversa ainda. Quando um cliente seu responder, ela aparece aqui.'}</p>}
+      {lista.map(c => (
+        <button key={c.id} type="button" aria-current={vm.aberta?.id === c.id ? 'true' : undefined} className={'zap-item' + (c.espera ? ' espera' : '')} onClick={() => vm.abrir(c.id)}>
           <span className="zap-foto" aria-hidden="true">{c.inicial}</span>
           <span className="zap-item-nome">{c.empresa}</span>
           <span className="zap-item-hora">{c.quando}</span>
@@ -38,7 +41,7 @@ function Lista({ vm }: { vm: VmDosClientes }) {
   );
 }
 
-function Conversa({ vm, c }: { vm: VmDosClientes; c: NonNullable<VmDosClientes['aberta']> }) {
+export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: NonNullable<VmDosClientes['aberta']> }) {
   const idArquivo = useId();
   const papel = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
@@ -52,6 +55,7 @@ function Conversa({ vm, c }: { vm: VmDosClientes; c: NonNullable<VmDosClientes['
         <span className="zap-topo-nome"><b>{c.empresa}</b><span>{c.numero}</span></span>
       </header>
       <div className="zap-papel" ref={papel} aria-live="polite">
+        {c.nova && !c.saindo && <span className="zap-dia">Escreva a primeira mensagem. Ela sai pelo número do escritório.</span>}
         {c.mensagens.map(m => (
           <div key={m.id} className="zap-linha">
             {m.dia && <span className="zap-dia">{m.dia}</span>}
@@ -65,10 +69,10 @@ function Conversa({ vm, c }: { vm: VmDosClientes; c: NonNullable<VmDosClientes['
         {c.saindo && <div className="zap-linha"><div className="zap-bolha minha saindo">{c.saindo}<span className="zap-hora">enviando<Icone nome="clock" /></span></div></div>}
       </div>
       {vm.erro && <p className="zap-erro" role="alert">{vm.erro}</p>}
-      <div className="zap-acoes">
+      {!c.nova && <div className="zap-acoes">
         <button type="button" className="zap-dispensar" disabled={vm.iaOcupada} title="A IA responde a última pergunta do cliente, e a conversa volta para o robô" onClick={vm.passarParaAIa}>Passar para a IA</button>
         {c.espera && <button type="button" className="zap-dispensar" title="Tira da espera sem responder" onClick={vm.dispensar}>Não precisa</button>}
-      </div>
+      </div>}
       {vm.arquivo && (
         <div className="zap-anexo"><Icone nome="clipe" /><span>{vm.arquivo}</span><BotaoFechar onClick={vm.tirarArquivo} /></div>
       )}
@@ -85,5 +89,5 @@ function Conversa({ vm, c }: { vm: VmDosClientes; c: NonNullable<VmDosClientes['
 }
 
 export function AbaDoWhatsapp({ vm }: { vm: VmDosClientes }) {
-  return <div className="zap">{vm.aberta ? <Conversa vm={vm} c={vm.aberta} /> : <Lista vm={vm} />}</div>;
+  return <div className="zap">{vm.aberta ? <ConversaDoZap vm={vm} c={vm.aberta} /> : <ListaDeConversas vm={vm} />}</div>;
 }

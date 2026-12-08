@@ -6891,6 +6891,38 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 .zap-envio textarea{flex:1;min-width:0;min-height:38px;max-height:120px;field-sizing:content;resize:none;padding:8px 14px;border:0;border-radius:20px;background:var(--zap-campo);color:var(--zap-tinta);font:inherit;line-height:1.5;}
 .zap-enviar{width:40px;height:40px;flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:50%;background:var(--zap-verde);color:#fff;cursor:pointer;}
 .zap-enviar:disabled{opacity:.5;cursor:default;}
+/* o módulo WhatsApp (08/12/2026), como o WhatsApp Web: as conversas à esquerda e a conversa à direita */
+.zap-modulo{flex:none;flex-direction:row;height:max(460px,calc(100dvh - 175px));border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;}
+.zap-lado{width:min(380px,38%);flex:none;min-width:0;display:flex;flex-direction:column;border-right:1px solid color-mix(in srgb,var(--zap-tinta) 12%,transparent);}
+.zap-lado-topo{flex:none;display:flex;align-items:center;gap:8px;min-height:56px;padding:8px 14px;}
+.zap-lado-topo h2{flex:1;margin:0;font-size:var(--fs-18);}
+.zap-nova{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:0;border-radius:999px;background:var(--zap-verde);color:#fff;font:inherit;font-size:var(--fs-13);font-weight:600;cursor:pointer;}
+.zap-nova svg{width:14px;height:14px;}
+.zap-busca{flex:none;display:flex;align-items:center;gap:10px;margin:0 12px 8px;padding:0 14px;border-radius:20px;background:var(--zap-barra);color:var(--zap-fraca);}
+.zap-busca svg{width:16px;height:16px;flex:none;}
+.zap-busca input{flex:1;min-width:0;height:36px;padding:0;border:0;background:none;box-shadow:none;outline:0;color:var(--zap-tinta);font:inherit;}
+.zap-busca:focus-within{box-shadow:0 0 0 2px var(--zap-verde);}
+.zap-filtro{flex:none;padding:0 12px 8px;}
+.zap-filtro .steps{display:flex;margin:0;flex-wrap:nowrap;}
+.zap-filtro .step-pill{flex:1;justify-content:center;padding-inline:8px;font-size:var(--fs-13);white-space:nowrap;}
+.zap-dica{flex:none;margin:0;padding:0 14px 8px;font-size:var(--fs-12);color:var(--zap-fraca);}
+.zap-item[aria-current]{background:var(--zap-barra);}
+.zap-item:disabled{cursor:default;background:none;}
+.zap-item:disabled .zap-foto{background:var(--zap-fraca);}
+.zap-direita{flex:1;min-width:0;display:flex;flex-direction:column;}
+/* o balão do suporte fica no canto: o botão de enviar para antes dele */
+.zap-modulo .zap-envio{padding-right:68px;}
+.zap-modulo .zap-topo{min-height:56px;padding-left:14px;}
+@media (min-width:761px){.zap-modulo .zap-topo .zap-voltar{display:none;}}
+.zap-modulo .zap-papel{padding:16px clamp(12px,6%,64px);}
+.zap-modulo .zap-bolha{max-width:min(75%,560px);}
+.zap-inicio{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;text-align:center;background:var(--zap-barra);color:var(--zap-fraca);}
+.zap-inicio svg{width:56px;height:56px;}
+.zap-inicio b{font-size:var(--fs-18);color:var(--zap-tinta);}
+@media (max-width:760px){
+  .zap-lado{width:100%;border-right:0;}
+  .zap-modulo:not(.com-conversa) .zap-direita,.zap-modulo.com-conversa .zap-lado{display:none;}
+}
 .card.suporte-aviso{position:fixed;right:16px;bottom:74px;z-index:64;width:min(320px,calc(100vw - 32px));display:flex;align-items:flex-start;gap:6px;margin:0;padding:8px;border-color:#00a884;box-shadow:var(--shadow-floating);}
 .suporte-aviso-abrir{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;padding:4px 6px;border:0;background:none;color:var(--ink);font:inherit;font-size:var(--fs-13);text-align:left;cursor:pointer;}
 .suporte-aviso-quem{display:flex;align-items:center;gap:6px;font-weight:600;}
