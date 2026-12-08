@@ -188,6 +188,18 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
               <span className={'hint' + (t.atrasada ? ' tdl-atrasada' : '')}>{t.prazo}</span>
             </div>
           )) : vm.proximas.reunioes.length ? null : <Vazio compacto icone="checkCircle" titulo={c.dia ? 'Nada com prazo neste dia' : 'Tudo em dia'} />}
+          {/* a tarefa em conjunto (08/12/2026): as que marcaram a pessoa só para ver */}
+          {vm.emConjunto.length > 0 && <p className="ini-conjunto-titulo"><Icone nome="equipe" />Em conjunto</p>}
+          {vm.emConjunto.map(t => (
+            <div key={t.id} className="ini-linha" title={t.dica}>
+              <span className="ini-marca"><Foto p={t.de} /></span>
+              <span className="ini-linha-texto">
+                <button type="button" className="ini-abrir" onClick={() => vm.abrir(t.id)}>{t.cliente ? <span className="ini-empresa">{t.cliente}</span> : t.titulo}</button>
+                {t.cliente && <><br /><span className="hint">{t.titulo}</span></>}
+              </span>
+              <span className={'hint' + (t.atrasada ? ' tdl-atrasada' : '')}>{t.prazo}</span>
+            </div>
+          ))}
         </Cartao>
         <Cartao titulo="Delegadas por mim">
           {vm.delegadasPorMim.length ? vm.delegadasPorMim.map(t => (

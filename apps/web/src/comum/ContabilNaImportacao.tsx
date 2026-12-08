@@ -5,7 +5,7 @@
 import { clientes as cl, tarefas as t } from '@nads/core';
 import { BotaoIcone, CampoArquivo, Icone, useRetorno } from '@nads/ui';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { roboNasEtapas, useContabilDaEmpresa } from './contabilDaEmpresa';
+import { ROBO_NAS_ETAPAS, roboNasEtapas, useContabilDaEmpresa } from './contabilDaEmpresa';
 import { BotaoDiario } from './BotaoDiario';
 import { ComRoboDoDinamico, MenuDeImportar } from '../aplicativos/tarefas/etapas/extrator/telas/tarefa/BotaoVitorDoRazao';
 import { useRazoesPeloRobo } from '../aplicativos/tarefas/etapas/extrator/telas/tarefa/useRazoesPeloRobo';
@@ -154,8 +154,9 @@ export function ContabilNaImportacao({ nome, codigo, meses = [], soDiario = fals
         </div>
       )}
 
-      {/* sem o robô nas etapas, os razões voltam a ser importados aqui */}
-      {(!soDiario || !roboNasEtapas()) && <div className={'imp-bloco' + (pedidos.length ? (faltam || incompletos ? '' : ' imp-ok') : razoes.length && !incompletos ? ' imp-ok' : '')}>
+      {/* sem o robô geral nas etapas, os razões voltam a ser importados aqui, também para quem tem o robô no PC (Vitor, 08/12/2026,
+          a 66: "upa o resto dos razões" e o bloco não aparecia antes de concluir a Importação) */}
+      {(!soDiario || !ROBO_NAS_ETAPAS) && <div className={'imp-bloco' + (pedidos.length ? (faltam || incompletos ? '' : ' imp-ok') : razoes.length && !incompletos ? ' imp-ok' : '')}>
         <div className="imp-linha">
           <span className="imp-ico"><Icone nome="arquivo" /></span>
           <div className="imp-txt">

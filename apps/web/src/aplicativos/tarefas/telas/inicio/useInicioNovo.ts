@@ -270,6 +270,11 @@ export function useInicioNovo() {
         dicaDaCobranca: dicaDoCobrada(t),
       })),
     },
+    /** a tarefa em conjunto (08/12/2026): as em aberto em que a pessoa só foi marcada para ver, embaixo das minhas (sem dia escolhido) */
+    emConjunto: dia ? [] : d.ordenar(todas.filter(t => d.emAberto(t) && d.soVe(t, uid)), hoje, agora).slice(0, 4).map(t => ({
+      id: t.id, titulo: t.titulo, de: comFoto(t.criadaPor), dica: d.dicaDoConjunto(t), prazo: ag.prazoCurto(t.prazo, hoje) || 'Sem prazo', atrasada: d.atrasada(t, hoje, agora),
+      cliente: t.clientes[0] ? (t.clientes[0].codigo != null ? t.clientes[0].codigo + ' – ' : '') + t.clientes[0].nome + (t.clientes.length > 1 ? ' +' + (t.clientes.length - 1) : '') : '',
+    })),
     /**
      * As delegadas por mim (Vitor, 13/11/2026): a foto de quem faz, "código – cliente" e, embaixo, a tarefa. A cápsula: Pendente
      * em cinza, Visualizada em amarelo, Em andamento como sempre, com o cronômetro (horas e minutos trabalhados) embaixo.

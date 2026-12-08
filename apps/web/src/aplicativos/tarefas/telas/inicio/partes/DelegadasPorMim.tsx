@@ -7,7 +7,7 @@ import { BotaoIcone, Icone, LogoExcel, MenuSuspenso, Segmentado, Vazio } from '@
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { MenuDeFiltro } from '../../dp/MenuDeFiltro';
-import { SeloDaPrioridade, SeloDoStatus } from '../../delegador/partes/SelosDaTarefa';
+import { SeloDaPrioridade, SeloDoStatus, SeloEmConjunto } from '../../delegador/partes/SelosDaTarefa';
 import type { useCentralDeTarefas } from '../../delegador/useCentralDeTarefas';
 import { useDelegadasPorPessoa } from '../../delegador/useDelegadasPorPessoa';
 import type { PessoaComFoto } from '../useInicioNovo';
@@ -25,6 +25,7 @@ export function TituloDaLinha({ l, abrir }: { l: Linha; abrir: (id: string) => v
   return <>
     <button type="button" className="ini-abrir" title={l.titulo} onClick={e => { e.stopPropagation(); abrir(l.id); }}>{l.partes.titulo}</button>
     {l.partes.periodo && <><br /><span className="hint">{l.partes.periodo}</span></>}
+    {l.conjunto && <><br /><SeloEmConjunto dica={l.conjunto} /></>}
   </>;
 }
 
