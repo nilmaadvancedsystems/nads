@@ -71,7 +71,7 @@ const HORA_DO_RESUMO = 18;              // o resumo do dia sai a partir das 18h
 const DIAS_NA_FILA = 30;                // pedido terminado some da fila depois disso
 const ALERTA_A_CADA_H = 6;              // no máximo um alerta de erro a cada 6h
 // os e-mails do vigia para o escritório (09/12/2026, o dono: "quero que o robo pare de mandar relatorio no gmail"): o resumo do
-// dia e os alertas de erro não saem mais; o erro continua na tela do Robô do Gmail. Para voltar, troque para true.
+// dia, o da semana e os alertas de erro não saem mais; o erro continua na tela do Robô do Gmail. Para voltar, troque para true.
 const AVISOS_POR_EMAIL = false;
 
 const agora = () => new Date().toISOString();
@@ -1107,7 +1107,8 @@ async function iniciar() {
   catch (err) { log('espelhos dos clientes e do cadastro desligados:', err.message); }
   try { require('./entrega-pelo-link').iniciarEntregaPeloLink(db, log); }
   catch (err) { log('entrega pelo link desligada:', err.message); }
-  try { require('./resumo-semanal').iniciarResumoSemanal({ db, log, enviar, destino: destinoDosAvisos }); }
+  // o resumo da semana também era e-mail para o escritório: desligado junto (09/12/2026)
+  if (AVISOS_POR_EMAIL) try { require('./resumo-semanal').iniciarResumoSemanal({ db, log, enviar, destino: destinoDosAvisos }); }
   catch (err) { log('resumo da semana desligado:', err.message); }
   try { require('./papeis-vencendo').iniciarPapeisVencendo({ db, log, avisos, core: () => require('./gerado/danfse') }); }
   catch (err) { log('aviso de documento vencendo desligado:', err.message); }
