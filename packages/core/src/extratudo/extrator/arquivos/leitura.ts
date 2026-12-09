@@ -56,6 +56,17 @@ export function problemaDoArquivoParaImportar(nome: string, tamanho: number, lad
   return '';
 }
 
+/**
+ * O extrato do Bradesco com o Invest Fácil (Vitor, 09/12/2026, na 49): o consolidado traz cada "APLIC.INVEST FACIL" e "RESGATE
+ * INVEST FACIL"; o normal só o "RENTAB.INVEST FACIL", e as aplicações e os resgates do razão ficam sem par. O cabeçalho é o
+ * mesmo nos dois (o "Extrato de: Ag | CC … Entre"): quem diz é o movimento. Sem o Invest Fácil no extrato, nada a dizer.
+ */
+export function modeloDoBradesco(l: readonly { historico: string }[]): { modeloDoBradesco?: 'consolidado' | 'simples' } {
+  const investFacil = l.filter(x => /invest\W*f[aá]cil/i.test(x.historico));
+  if (!investFacil.length) return {};
+  return { modeloDoBradesco: investFacil.some(x => /\b(aplic\w*|resgate)\W*invest\W*f[aá]cil/i.test(x.historico)) ? 'consolidado' : 'simples' };
+}
+
 export async function lerArquivo(nome: string, bytes: Uint8Array, lado: Lado, anoPadrao = new Date().getFullYear()): Promise<ArquivoLido> {
   const ext = extensao(nome);
   const letrasDe = (ps: ItemDeTexto[][]) => ps.reduce((s, p) => s + p.reduce((t, i) => t + i.texto.length, 0), 0);
@@ -72,7 +83,9 @@ export async function lerArquivo(nome: string, bytes: Uint8Array, lado: Lado, an
     const doBanco = lado === 'banco' ? bancoDoTexto(paginas.map(p => p.map(i => i.texto).join(' ')).join('\n')) : null;
     // a conta impressa (o OCR erra dígito: lá não vale)
     const contas = lado === 'banco' && !porOcr ? contasDoTexto((paginas[0] || []).map(i => i.texto).join(' ')) : [];
-    const comBanco = { ...(doBanco ? { bancoNoTexto: doBanco } : {}), ...(contas.length ? { contasNoTexto: contas } : {}) };
+    // o Bradesco com o Invest Fácil: o consolidado traz as aplicações e os resgates; o normal, só o rendimento (Vitor, 09/12/2026)
+    const modelo = lado === 'banco' ? modeloDoBradesco(l) : {};
+    const comBanco = { ...(doBanco ? { bancoNoTexto: doBanco } : {}), ...(contas.length ? { contasNoTexto: contas } : {}), ...modelo };
     // o extrato que diz que não teve movimento, ou o da conta sem nenhum lançamento (16/11/2026): o mês fica marcado como sem
     // movimento e o arquivo é guardado (não é erro de leitura)
     const textoTodo = paginas.map(p => p.map(i => i.texto).join(' ')).join('\n');

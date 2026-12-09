@@ -38,9 +38,11 @@ import { dataBR } from './texto';
  * devolução de 30/01 → 02/02, que o PDF de janeiro não traz, sumia; 02/12/2026); 26 = na Caixa por período escaneada, o valor que o
  * OCR estragou volta pela diferença dos saldos, e o extrato do aplicativo da Caixa é lido (extratoCaixa.ts; 07/12/2026, na 175); 27 = no da
  * Caixa com a Data Efetiva, o tipo do lançamento fica no lançamento dele, e não no anterior (07/12/2026, na 287); 28 = no
- * InfinitePay, o "Saldo final do período" grande do quadro do topo não vira lançamento sem histórico no dia 1º (09/12/2026, na 49).
+ * InfinitePay, o "Saldo final do período" grande do quadro do topo não vira lançamento sem histórico no dia 1º (09/12/2026, na 49); 29 e 30 = o
+ * extrato do Bradesco com o Invest Fácil guarda se traz as aplicações e os resgates (o consolidado) ou não, para o mês sem elas ficar
+ * laranja; o 29 olhava o cabeçalho, que é o mesmo nos dois, e o 30 olha o movimento (09/12/2026, na 49).
  */
-export const VERSAO_DO_LEITOR = 28;
+export const VERSAO_DO_LEITOR = 30;
 
 export function empresaNova(nome: string): EmpresaExtrator {
   return { nome, arquivos: [], auditoria: [] };
@@ -161,7 +163,7 @@ export function importar(e: EmpresaExtrator, lado: Lado, lidos: ArquivoLido[], m
       lanc = nv;
     }
     if (!lanc.length) continue;
-    const a: ArquivoImportado = { id: ids(), lado, nome: l.nome, importadoEm: agora.toISOString(), modo, lancamentos: lanc, leitor: VERSAO_DO_LEITOR, ...(l.saldoAnterior != null ? { saldoAnterior: l.saldoAnterior } : {}), ...(l.saldosDoDia?.length ? { saldosDoDia: l.saldosDoDia } : {}), ...(l.conferenciaPeloSaldo ? { conferenciaPeloSaldo: l.conferenciaPeloSaldo } : {}) };
+    const a: ArquivoImportado = { id: ids(), lado, nome: l.nome, importadoEm: agora.toISOString(), modo, lancamentos: lanc, leitor: VERSAO_DO_LEITOR, ...(l.saldoAnterior != null ? { saldoAnterior: l.saldoAnterior } : {}), ...(l.saldosDoDia?.length ? { saldosDoDia: l.saldosDoDia } : {}), ...(l.conferenciaPeloSaldo ? { conferenciaPeloSaldo: l.conferenciaPeloSaldo } : {}), ...(l.modeloDoBradesco ? { modeloDoBradesco: l.modeloDoBradesco } : {}) };
     arquivos.push(...caberNoBanco(a));
     gravados += lanc.length;
     novosArquivos++;
@@ -315,6 +317,22 @@ export function releituraPioraOSaldo(a: ArquivoImportado, lido: ArquivoLido): bo
 }
 
 /**
+ * O mês do Bradesco só com o extrato simples (sem as aplicações e os resgates do Invest Fácil): a célula fica laranja, para pedir
+ * o consolidado (Vitor, 09/12/2026). Com o consolidado também no mês, não.
+ */
+export function semOConsolidadoNoMes(arquivos: readonly ArquivoImportado[], mes: string): boolean {
+  const doMes = arquivos.filter(a => a.lado === 'banco' && a.lancamentos.some(l => l.data.startsWith(mes)));
+  return doMes.some(a => a.modeloDoBradesco === 'simples') && !doMes.some(a => a.modeloDoBradesco === 'consolidado');
+}
+
+/** O modelo do extrato do Bradesco da leitura nova (o consolidado ou o simples), no arquivo guardado. */
+function comOModelo(a: ArquivoImportado, lido: ArquivoLido): ArquivoImportado {
+  if (lido.modeloDoBradesco) a.modeloDoBradesco = lido.modeloDoBradesco;
+  else delete a.modeloDoBradesco;
+  return a;
+}
+
+/**
  * Troca os lançamentos do arquivo pelos da leitura nova (o mesmo arquivo, os mesmos meses dele; o que outro arquivo do
  * lado já tem não entra de novo) e marca a versão do leitor. Fica no histórico. Sem lançamentos na leitura nova, só marca.
  * Com mês impossível (o OCR leu 2026 como 2028; na 571, pedaços de 2028-01, 2068-02, 2086-01), "os meses dele" não servem
@@ -347,7 +365,7 @@ export function relerExtrato(e: EmpresaExtrator, arquivoId: string, lido: Arquiv
     const saiu: RegistroAuditoria = { ts: agora.toISOString(), acao: 'Releu o extrato', detalhe: a.nome + ' · ' + a.lancamentos.length + ' lançamento(s) com o ano errado: o movimento já está em outro extrato', tom: 'ok' };
     return { ...e, arquivos: e.arquivos.filter(x => x.id !== arquivoId), auditoria: [saiu, ...e.auditoria] };
   }
-  if (!novos.length) return { ...e, arquivos: e.arquivos.map(x => (x.id === arquivoId ? { ...x, leitor: VERSAO_DO_LEITOR } : x)) };
+  if (!novos.length) return { ...e, arquivos: e.arquivos.map(x => (x.id === arquivoId ? comOModelo({ ...x, leitor: VERSAO_DO_LEITOR }, lido) : x)) };
   // o pedaço de um arquivo cortado por mês (excluirMesesDoArquivo): o saldo anterior é o do PDF mais os meses de antes dele
   const primeiro = anoErrado ? undefined : [...meses].sort()[0];
   const antes = primeiro ? lido.lancamentos.filter(l => l.data < primeiro).reduce((t, l) => t + l.valor, 0) : 0;
@@ -359,6 +377,7 @@ export function relerExtrato(e: EmpresaExtrator, arquivoId: string, lido: Arquiv
   // a conferência pelo saldo é a da leitura nova (a de antes não vale mais)
   if (lido.conferenciaPeloSaldo) novo.conferenciaPeloSaldo = lido.conferenciaPeloSaldo;
   else delete novo.conferenciaPeloSaldo;
+  comOModelo(novo, lido);
   const reg: RegistroAuditoria = { ts: agora.toISOString(), acao: 'Releu o extrato', detalhe: a.nome + ' · ' + a.lancamentos.length + ' → ' + novos.length + ' lançamento(s), com o leitor novo', tom: 'ok' };
   return { ...e, arquivos: e.arquivos.map(x => (x.id === arquivoId ? novo : x)), auditoria: [reg, ...e.auditoria] };
 }

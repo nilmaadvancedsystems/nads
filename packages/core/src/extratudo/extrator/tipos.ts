@@ -60,6 +60,12 @@ export interface ArquivoImportado {
   conferenciaPeloSaldo?: ConferenciaPeloSaldo;
   /** a versão do leitor que leu o arquivo (VERSAO_DO_LEITOR); sem = antes de 14/10/2026. O que veio do Drive é relido sozinho quando o leitor muda */
   leitor?: number;
+  /**
+   * O extrato do Bradesco com o Invest Fácil: 'consolidado' = traz as aplicações e os resgates (o saldo costuma ficar em 1,00);
+   * 'simples' = o extrato normal, só com o rendimento. O mês só com o simples fica laranja na Importação (Vitor, 09/12/2026, na
+   * 49: o junho veio no normal e as 39 pendências eram o Invest Fácil). Sem o Invest Fácil no extrato, fica sem
+   */
+  modeloDoBradesco?: 'consolidado' | 'simples';
 }
 
 /**
@@ -141,6 +147,12 @@ export interface ArquivoLido {
   ocr?: boolean;
   /** o extrato conferido pelo saldo impresso, quando ele tem: o que não fecha é leitura a conferir */
   conferenciaPeloSaldo?: ConferenciaPeloSaldo;
+  /**
+   * O extrato do Bradesco com o Invest Fácil: 'consolidado' = traz as aplicações e os resgates (o saldo costuma ficar em 1,00);
+   * 'simples' = o extrato normal, só com o rendimento. O mês só com o simples fica laranja na Importação (Vitor, 09/12/2026, na
+   * 49: o junho veio no normal e as 39 pendências eram o Invest Fácil). Sem o Invest Fácil no extrato, fica sem
+   */
+  modeloDoBradesco?: 'consolidado' | 'simples';
   /** preenchido quando não deu para aproveitar o arquivo */
   erro: string | null;
 }

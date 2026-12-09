@@ -53,6 +53,8 @@ type Lado = { qtdArquivos: number; qtdLancamentos: number; lendo: boolean };
 /** A dica do razão que ainda não pode subir: o extrato do mês vem antes (Vitor, 04/11/2026: "enquanto o PDF não for upado do mês,
  * não libera o botão de upar o razão"). */
 const DICA_SEM_EXTRATO = 'Suba antes o extrato do mês';
+/** O Bradesco no extrato normal, sem as aplicações e os resgates do Invest Fácil (Vitor, 09/12/2026): a célula fica laranja. */
+const DICA_SEM_CONSOLIDADO = 'Extrato do Bradesco sem o consolidado: não traz as aplicações e os resgates (Invest Fácil). Puxe o Extrato Unificado do mês';
 
 /** Botão só de ícone de um lado (extrato ou razão): importar → check verde → (mouse em cima) × para excluir.
  *  semExtrato = o motivo de não poder importar ainda (o botão fica ofuscado, com essa dica); o check e o excluir seguem. */
@@ -415,7 +417,8 @@ function MesesDoBanco({ meses, competencia, soltar, buscandoMes, travado, aceita
         </thead>
         <tbody>
           <tr><th scope="row">Extrato</th>{meses.map((m, n) => (
-            <td key={m.mes} className={m.mes === competencia ? 'atual' : undefined}>
+            <td key={m.mes} className={[m.mes === competencia ? 'atual' : '', m.semConsolidado && !m.semMovimento ? 'imp-mes-sem-consolidado' : ''].filter(Boolean).join(' ') || undefined}
+              title={m.semConsolidado && !m.semMovimento ? DICA_SEM_CONSOLIDADO : undefined}>
               {/* o mês sem movimento não recebe: desmarca primeiro */}
               {soltar && !travado && !m.semMovimento
                 ? <SoltarArquivos multiplo aceitar={aceitarExtrato} className="imp-mes-soltar" onArquivos={fs => onArquivos('banco', fs, m.mes)}>{celula(m, 'banco', n)}</SoltarArquivos>
@@ -1057,7 +1060,8 @@ export function TarefaExtratos() {
                   </div>
                 ) : (
                   <div className="imp-grupos">
-                    <div className="imp-grupo" aria-label="Extrato do banco">
+                    <div className={'imp-grupo' + (vm.semConsolidado(b.id, vm.competencia) ? ' imp-mes-sem-consolidado' : '')} aria-label="Extrato do banco"
+                      title={vm.semConsolidado(b.id, vm.competencia) ? DICA_SEM_CONSOLIDADO : undefined}>
                       <span className="imp-rotulo">Extrato</span>
                       {buscando || b.extrato.lendo ? (
                         <span className="icon-btn icon-btn-sm imp-btn" title="Trazendo o extrato…"><span className="btn-spinner" /></span>
