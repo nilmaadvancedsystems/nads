@@ -504,7 +504,11 @@ async function cadastroDoPedido(p) {
   }
   if (!p.clienteId) return null;
   const snap = await st.db.collection('clientes').doc(String(p.clienteId)).get();
-  return snap.exists ? snap.data() : null;
+  if (!snap.exists) return null;
+  const c = snap.data() || {};
+  // o WhatsApp de Empresas › Contato também é do cadastro (09/12/2026, a RDS: o pedido ia para ele e a trava recusava)
+  const w = await telefoneDoCliente(st.db, null, p.codigo || c.codigoOrigem).catch(() => '');
+  return w ? Object.assign({}, c, { whatsappDoContato: w }) : c;
 }
 
 /**

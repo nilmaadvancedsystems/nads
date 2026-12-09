@@ -195,6 +195,9 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('sem WhatsApp no Contato, o telefone do Entregas', await Z.telefoneDoCliente(db, 'c1'), '(38) 99999-1234');
     const w = await Z.pedirPeloWhatsapp(db, 'documentosDp', { cliente: 'Mercado Bom', clienteId: 'c2', codigo: '456', mensagem: () => 'os PDFs' });
     igual('o pedido vai para o WhatsApp do Contato', [w.para, !!w.pedido], ['5538988887777', true]);
+    const [caminho, p] = pendentes(db).find(([k]) => k.endsWith('/' + w.pedido));
+    await Z.atenderPedido(p, db.doc(caminho), null);
+    igual('e sai: o WhatsApp do Contato é do cadastro (a trava aceita)', sock.mandadas.map(m => m.para), ['5538988887777']);
     const antes = pendentes(db).length;
     const n = await Z.pedirPeloWhatsapp(db, 'documentosDp', { cliente: 'Padaria Boa', clienteId: 'c1', mensagem: () => 'os PDFs' });
     verdade('número sem WhatsApp: não entra na fila e diz o porquê', !n.pedido && /não tem WhatsApp/.test(n.semEnvio));
