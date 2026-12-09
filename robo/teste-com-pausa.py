@@ -111,7 +111,14 @@ t0 = time.monotonic()
 p.portao()
 assert time.monotonic() - t0 < .5
 
-# a pessoa mexendo (09/12/2026): espera parado até ficar sem mexer, com o relógio parado, e volta ao lugar de antes
+# desligado (o padrão desde 09/12/2026): a pessoa mexendo não segura o robô
+t, d, p = novo()
+t.mexeu_em = time.monotonic()
+t0 = time.monotonic()
+p.portao()
+assert time.monotonic() - t0 < .2 and d == [], d
+
+# ligado: a pessoa mexendo (09/12/2026): espera parado até ficar sem mexer, com o relógio parado, e volta ao lugar de antes
 t, d, p = novo()
 p.sem_mexer_s = .3
 p.portao()     # o robô na consulta

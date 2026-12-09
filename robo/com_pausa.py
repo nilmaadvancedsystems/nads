@@ -16,7 +16,8 @@
 # A pessoa mexendo no PC (09/12/2026, Vitor: "quando eu estiver mexendo, esperar 10s de inatividade para continuar operando, quando
 # eu clicar no botao windows barra de tarefas, ele pausar automaticamente"):
 #   - o mouse ou o teclado de verdade (não o do robô: o Windows marca o que é injetado) nos últimos 10 s: o roteiro espera parado,
-#     com o relógio parado, até 10 s sem ninguém mexer; depois volta à tela e ao campo de antes e segue (ESPERANDO);
+#     com o relógio parado, até 10 s sem ninguém mexer; depois volta à tela e ao campo de antes e segue (ESPERANDO). DESLIGADO no
+#     mesmo dia (SEM_MEXER_S = 0: "desativa isso volta como antes"); o código fica para ligar de novo;
 #   - o menu Iniciar aberto (o botão Windows da barra de tarefas ou a tecla): pausa de verdade, até o Continuar da barra.
 # Os cliques na própria barra do robô não contam como mexer.
 import ctypes
@@ -28,7 +29,9 @@ import threading
 import time
 
 BARRA = 'nads-barra-do-robo'
-SEM_MEXER_S = 10     # quanto tempo sem a pessoa mexer para o robô continuar
+# quanto tempo sem a pessoa mexer para o robô continuar; 0 = não espera (Vitor, 09/12/2026, no mesmo dia: o robô ficou 26 min
+# parado num passo enquanto ele usava o PC; "desativa isso volta como antes"). O menu Iniciar continua pausando.
+SEM_MEXER_S = 0
 INICIAR = 'PAUSA: Pausado pelo menu Iniciar'
 ABERTOS = re.compile(r'^#32768$|ComboLBox|Popup|DropDown', re.I)
 CAMPOS = re.compile(r'edit|memo|combo', re.I)
@@ -96,7 +99,7 @@ class Pausa:
 
     def esperar_quem_mexe(self):
         """A pessoa mexeu nos últimos 10 s: espera parado até 10 s sem mexer e volta ao lugar de antes. True: virou pausa."""
-        if self.api.sem_mexer() >= self.sem_mexer_s:
+        if self.sem_mexer_s <= 0 or self.api.sem_mexer() >= self.sem_mexer_s:
             return False
         f, nela = self.onde, False
         with self.trava:
@@ -494,7 +497,8 @@ def main():
         win = Windows()
         p = Pausa(arquivo, win, lambda t: print(t, file=saida, flush=True))
         instalar(p)
-        win.vigiar_entrada()
+        if SEM_MEXER_S > 0:     # os ganchos do mouse e do teclado só para a espera
+            win.vigiar_entrada()
         sys.modules['com_pausa'] = sys.modules['__main__']
         globals()['PAUSA'] = p
 
