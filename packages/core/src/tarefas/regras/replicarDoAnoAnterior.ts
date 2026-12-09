@@ -54,6 +54,8 @@ export interface LancamentoReplicado {
   valor: number | null;
   /** de onde veio o valor */
   origem: 'documento' | '';
+  /** o número do documento (o DAE, a guia) para a coluna Documento da planilha; '' = sem (o Vitor preenche na prévia) */
+  documento: string;
   /** o mesmo mês no ano anterior */
   anterior: { data: string; valor: number; historico: string };
   banco: boolean;
@@ -198,7 +200,7 @@ export function replicarDoAnoAnterior(o: OpcoesDaReplicacao): Replicacao {
       faltam.push({
         chave: p.id + '|' + mes, padrao: p.id, mes, data: dois(dia) + '/' + dois(m) + '/' + ano,
         debito: p.lado === 'D' ? o.conta : p.contrapartida, credito: p.lado === 'C' ? o.conta : p.contrapartida,
-        contrapartida: p.contrapartida, nomeContrapartida: p.nomeContrapartida, lado: p.lado, historico, competencia, valor, origem: valor != null ? 'documento' : '',
+        contrapartida: p.contrapartida, nomeContrapartida: p.nomeContrapartida, lado: p.lado, historico, competencia, valor, origem: valor != null ? 'documento' : '', documento: '',
         anterior: { data: ant.data, valor: centavos(Math.abs(ant.valor)), historico: ant.historico }, banco: p.banco,
       });
     }
@@ -221,11 +223,11 @@ export function valorDigitado(v: string): number | null {
 
 /**
  * As linhas da planilha de importação do Alterdata (a de 10 colunas, creditor.planilhaDeImportacao): só as com valor, sem o
- * código do histórico (com o código, o Alterdata junta o texto padrão com o nosso) e sem o documento.
+ * código do histórico (com o código, o Alterdata junta o texto padrão com o nosso); o documento só com os números.
  */
 export function linhasDaReplicacao(ls: readonly LancamentoReplicado[]): { automatico: string; data: string; debito: string; credito: string; codHistorico: string; historico: string; valor: number; documento: string }[] {
   return ls.filter(l => l.valor != null && l.valor > 0)
-    .map(l => ({ automatico: '', data: l.data, debito: l.debito, credito: l.credito, codHistorico: '', historico: l.historico.slice(0, 200), valor: l.valor as number, documento: '' }));
+    .map(l => ({ automatico: '', data: l.data, debito: l.debito, credito: l.credito, codHistorico: '', historico: l.historico.slice(0, 200), valor: l.valor as number, documento: l.documento.replace(/\D/g, '').slice(0, 20) }));
 }
 
 /**

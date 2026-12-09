@@ -119,6 +119,11 @@ describe('Replicar do ano anterior: o que falta no ano atual', () => {
     expect(ls[0]).toEqual({ automatico: '', data: '10/08/2026', debito: '21601', credito: '10502', codHistorico: '', historico: 'Pago ICMS ref. <07/2026> conforme DAE quitado.', valor: 70, documento: '' });
   });
 
+  it('o documento digitado vai na coluna Documento, só os números', () => {
+    const r = replicarDoAnoAnterior({ conta: '21601', anterior: razao(icms2025()), atual: null, meses: ['2026-01'] });
+    expect(linhasDaReplicacao([{ ...r.faltam[1], valor: 10, documento: '00.330451575-64' }])[0].documento).toBe('0033045157564');
+  });
+
   it('depois de importar: bateu quando cada mandado aparece no razão; o que não apareceu volta', () => {
     const r = replicarDoAnoAnterior({ conta: '21601', anterior: razao(icms2025()), atual: razao(icms2026()), meses, valorDoMes: c => guias[c] });
     const mandados = r.faltam.filter(l => l.valor != null);

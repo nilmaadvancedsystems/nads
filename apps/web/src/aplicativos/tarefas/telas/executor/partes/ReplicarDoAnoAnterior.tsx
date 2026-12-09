@@ -70,7 +70,7 @@ export function ReplicarDoAnoAnterior({ vm }: { vm: Vm }) {
               <div className="imp-mov">
                 <table className="table-compact">
                   <thead>
-                    <tr><th /><th>Data</th><th>Débito</th><th>Crédito</th><th>Histórico</th><th className="num">Valor</th><th className="num">Em {vm.anoAnterior}</th></tr>
+                    <tr><th /><th>Data</th><th>Débito</th><th>Crédito</th><th style={{ minWidth: '18em' }}>Histórico</th><th className="num">Valor</th><th>Documento</th><th>Veio de {vm.anoAnterior}</th></tr>
                   </thead>
                   <tbody>
                     {vm.linhas.map(l => (
@@ -86,7 +86,12 @@ export function ReplicarDoAnoAnterior({ vm }: { vm: Vm }) {
                             onChange={e => vm.digitar(l.chave, e.target.value)} aria-label={'O valor de ' + l.data} />
                           {l.origem === 'documento' && <span className="badge badge-success" title={'A guia de ' + l.competencia.slice(5) + '/' + l.competencia.slice(0, 4) + ' no Controle de tributos'}>guia</span>}
                         </td>
-                        <td className="num" title={l.anterior.historico}>
+                        <td>
+                          <input type="text" value={l.documento} placeholder="—" disabled={vm.ocupado} style={{ width: '8em' }}
+                            onChange={e => vm.documentar(l.chave, e.target.value)} aria-label={'O documento de ' + l.data} title="O número do DAE ou da guia (vai na coluna Documento)" />
+                        </td>
+                        <td style={{ whiteSpace: 'nowrap' }} title={'O lançamento de ' + l.anterior.data.split('-').reverse().join('/') + ': ' + l.anterior.historico}>
+                          <span>{l.anterior.data.split('-').reverse().join('/')} · </span>
                           <button type="button" className="btn btn-ghost btn-sm" disabled={vm.ocupado} title="Usar o mesmo valor" onClick={() => vm.digitar(l.chave, l.anterior.valor.toFixed(2).replace('.', ','))}>
                             {l.anterior.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
                           </button>
@@ -99,9 +104,10 @@ export function ReplicarDoAnoAnterior({ vm }: { vm: Vm }) {
             )}
             {r.faltam.length > 0 && (
               <div className="btn-row" style={{ marginTop: 0, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-start' }}>
-                <button type="button" className="btn btn-primary" disabled={vm.ocupado || !vm.escolhidas} onClick={vm.importar}><Icone nome="robo" />Importar no Alterdata ({vm.escolhidas})</button>
+                <button type="button" className="btn btn-primary" disabled={vm.ocupado || !vm.podeImportar} onClick={vm.importar}
+                  title={vm.semValor ? 'Preencha o valor ou desmarque as linhas sem valor' : undefined}><Icone nome="robo" />Importar no Alterdata ({vm.escolhidas})</button>
                 <button type="button" className="btn btn-outline" disabled={!vm.escolhidas} onClick={vm.baixar}><Icone nome="download" />Baixar a planilha</button>
-                <span className="hint">{vm.escolhidas} lançamento{vm.escolhidas === 1 ? '' : 's'} · {vm.totalEscolhido}{vm.semValor > 0 && <> · {vm.semValor} sem valor fica{vm.semValor === 1 ? '' : 'm'} de fora</>}</span>
+                <span className="hint">{vm.escolhidas} lançamento{vm.escolhidas === 1 ? '' : 's'} · {vm.totalEscolhido}{vm.semValor > 0 && <> · <b>{vm.semValor} marcada{vm.semValor === 1 ? '' : 's'} sem valor: preencha ou desmarque para importar</b></>}</span>
               </div>
             )}
           </>

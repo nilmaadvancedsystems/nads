@@ -53,6 +53,7 @@ export function useReplicarDoAnoAnterior(o: { empresa: string; codigo: number | 
   // a escolha de cada linha (marcada ou não) e o valor digitado, pela chave da linha
   const [marcas, setMarcas] = useGuardado<Record<string, boolean>>('replicar-marcas|' + o.codigo + '|' + conta + '|' + ano, {});
   const [digitados, setDigitados] = useGuardado<Record<string, string>>('replicar-valores|' + o.codigo + '|' + conta + '|' + ano, {});
+  const [documentos, setDocumentos] = useGuardado<Record<string, string>>('replicar-documentos|' + o.codigo + '|' + conta + '|' + ano, {});
   const [doBanco, setDoBanco] = useState<PedidoDoRazaoDaConta[]>([]);
   const [importacao, setImportacao] = useState<ImportacaoNoAlterdata | null>(null);
   const [falha, setFalha] = useState('');
@@ -60,9 +61,9 @@ export function useReplicarDoAnoAnterior(o: { empresa: string; codigo: number | 
   const controle = useControleTributos();
 
   useEffect(() => {
-    if (!disponivel || !o.codigo) return;
+    if (!disponivel || !o.codigo || exemplo) return;
     return ouvirRazoesDaConta(o.codigo, setDoBanco, e => setFalha(e.message));
-  }, [disponivel, o.codigo]);
+  }, [disponivel, o.codigo, exemplo]);
   const pedido = (r: { id: string } | null) => (r ? doBanco.find(x => x.id === r.id) || null : null);
 
   // o razão que voltou do robô: lido uma vez e guardado (sem movimento = o razão vazio)
@@ -131,8 +132,10 @@ export function useReplicarDoAnoAnterior(o: { empresa: string; codigo: number | 
   const linhas = (replicacao?.faltam || []).map(l => {
     const digitado = digitados[l.chave];
     const valor = digitado != null && digitado.trim() ? t.valorDigitado(digitado) : l.valor;
-    return { ...l, valor, digitado: digitado ?? (l.valor != null ? t.valorDoLancamento(l.valor) : ''), marcada: marcas[l.chave] ?? !l.banco };
+    return { ...l, valor, documento: documentos[l.chave] ?? l.documento, digitado: digitado ?? (l.valor != null ? t.valorDoLancamento(l.valor) : ''), marcada: marcas[l.chave] ?? !l.banco };
   });
+  // o pré-controle (Vitor, 09/12/2026: "um pre controle do usuario evitaria erros"): só vai o que está marcado, e nada vai ao robô
+  // enquanto uma linha marcada estiver sem valor (preencha ou desmarque)
   const escolhidas = linhas.filter(l => l.marcada && l.valor != null);
   const semValor = linhas.filter(l => l.marcada && l.valor == null).length;
   const planilha = () => creditor.planilhaDeImportacao(t.linhasDaReplicacao(escolhidas));
@@ -156,15 +159,15 @@ export function useReplicarDoAnoAnterior(o: { empresa: string; codigo: number | 
 
   async function importar() {
     if (!disponivel || !o.codigo || ocupado || !escolhidas.length) return;
+    if (semValor) { setFalha('Preencha o valor ou desmarque ' + (semValor === 1 ? 'a linha sem valor' : 'as ' + semValor + ' linhas sem valor') + ' antes de importar.'); return; }
     const total = escolhidas.reduce((n, l) => n + (l.valor || 0), 0);
     const ok = await modal<boolean>({
       icone: 'robo', titulo: 'Importar no Alterdata?',
       html: [
         '<b>Empresa</b> ' + esc(o.codigo + ' · ' + o.empresa), '<b>Conta</b> ' + esc(conta + (nomeDaConta(conta) ? ' · ' + nomeDaConta(conta) : '')),
         '<b>Lançamentos</b> ' + escolhidas.length + ' · ' + esc(reais(total)),
-        ...escolhidas.slice(0, 12).map(l => esc(l.data + ' · D ' + l.debito + ' / C ' + l.credito + ' · ' + reais(l.valor || 0) + ' · ' + l.historico)),
+        ...escolhidas.slice(0, 12).map(l => esc(l.data + ' · D ' + l.debito + ' / C ' + l.credito + ' · ' + reais(l.valor || 0) + ' · ' + l.historico + (l.documento ? ' · doc. ' + l.documento : ''))),
         ...(escolhidas.length > 12 ? ['… e mais ' + (escolhidas.length - 12)] : []),
-        ...(semValor ? ['', esc(semValor + ' linha' + (semValor > 1 ? 's' : '') + ' sem valor fica' + (semValor > 1 ? 'm' : '') + ' de fora.')] : []),
         '', esc('O robô do PC' + (doPc?.rotulo ? ' (' + doPc.rotulo + ')' : '') + ' importa a planilha no lote MOVIMENTO ' + ano + ' que já existe e depois puxa o razão de novo para conferir.'),
       ].join('<br>'),
       botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Importar', valor: true, variante: 'btn-primary' }],
@@ -193,6 +196,9 @@ export function useReplicarDoAnoAnterior(o: { empresa: string; codigo: number | 
     saldoAtual: ultimoAtual ? t.valorComLado(ultimoAtual.saldo) : '',
     marcar: (chave: string, v: boolean) => setMarcas(m => ({ ...m, [chave]: v })),
     digitar: (chave: string, v: string) => setDigitados(d => ({ ...d, [chave]: v.replace(/[^\d.,]/g, '').slice(0, 15) })),
+    documentar: (chave: string, v: string) => setDocumentos(d => ({ ...d, [chave]: v.replace(/[^\d.\-/]/g, '').slice(0, 25) })),
+    /** pode importar: alguma marcada e nenhuma marcada sem valor */
+    podeImportar: escolhidas.length > 0 && !semValor,
     baixar: () => { if (escolhidas.length) baixarBytes(planilha(), 'replicar-' + o.codigo + '-' + conta + '-' + ano + '.xls', creditor.TIPO_XLS); },
     /** a importação e a conferência depois dela */
     importacao: estado.importacao ? {
