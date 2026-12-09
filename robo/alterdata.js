@@ -530,9 +530,9 @@ function iniciarAlterdata(db, log) {
 
   // alguém mexendo no PC (09/12/2026, o Vitor: "quando eu tiver mexendo, nao inicie o robo, ta baguncando tudo"): só no PC de uma
   // pessoa. O Windows guarda o último toque no mouse ou no teclado, o do robô também; conta só o toque depois do fim do último
-  // pedido do robô (mais 3 s de folga), e o pedido seguinte espera 1 min sem ninguém mexer
+  // pedido do robô (mais 3 s de folga), e o pedido seguinte espera 30 s sem ninguém mexer
   let fimDoRobo = 0;
-  const SEM_MEXER_MS = 60 * 1000;
+  const SEM_MEXER_MS = 30 * 1000;     // Vitor: "precisa ser minuto nao, 30s"
   const genteNoPc = DONO_UID && process.platform === 'win32' ? async () => {
     const r = await rodarPy(path.join(__dirname, 'ocioso.py'), [], 15 * 1000);
     const m = String(r.out || '').match(/OCIOSO:\s*(\d+)/);
