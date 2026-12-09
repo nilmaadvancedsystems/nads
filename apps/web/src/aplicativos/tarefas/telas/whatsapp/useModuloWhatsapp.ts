@@ -14,6 +14,7 @@ export function useModuloWhatsapp() {
   const empresas = useRepo().listarEmpresas();
   const contatos = useContatosDoEntregas();
   const [escolhendo, setEscolhendo] = useState(false);
+  const [configurando, setConfigurando] = useState(false);
   const [busca, setBusca] = useState('');
   const [filtro, setFiltro] = useState<FiltroDeClientes>('com');
   // os contatos registrados no nads entram na lista dos com número
@@ -25,10 +26,10 @@ export function useModuloWhatsapp() {
   const com = [...registrados.map(c => ({ codigo: c.empresas[0]?.codigo || '', nome: c.nome, numero: c.numero, contato: c.empresas.map(e => e.nome).join(', ') || 'Contato', razao: c.empresas[0]?.nome || '' })), ...clientes.filter(c => c.numero)], sem = clientes.filter(c => !c.numero);
   const q = busca.trim().toLowerCase();
   return {
-    zap, escolhendo, busca, setBusca, filtro, setFiltro,
+    zap, configurando, setConfigurando, escolhendo, busca, setBusca, filtro, setFiltro,
     com: com.length, sem: sem.length,
     clientes: (filtro === 'com' ? com : sem).filter(c => !q || (c.codigo + ' ' + c.nome).toLowerCase().includes(q)).map(c => ({ ...c, formatado: robos.numeroFormatado(c.numero) })),
-    novaConversa: () => { setBusca(''); setFiltro('com'); setEscolhendo(true); },
+    novaConversa: () => { setBusca(''); setFiltro('com'); setConfigurando(false); setEscolhendo(true); },
     voltar: () => { setBusca(''); setEscolhendo(false); },
     conversarCom(c: { codigo: string; nome: string; numero: string; contato: string; razao: string }) {
       if (!c.numero) return;

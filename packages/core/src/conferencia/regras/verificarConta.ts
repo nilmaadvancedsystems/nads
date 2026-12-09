@@ -364,7 +364,11 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
       && razao.some(l => Math.abs(l.valor - n.valor) < IGUAL && numerosDoHistorico(l.txt, true).some(t => semZeros(t) === semZeros(n.numero)))));
   }
 
-  const icmsLinhas = razao.filter(ehLinhaIcms);
+  // o razão do robô vem até o fim do mês seguinte (18/11/2026: o pagamento pode estar lá): o lançamento depois do período serve para
+  // achar a nota, mas o que sobrar dele não é "A mais" nem soma na conta (08/12/2026, a 49: a compra de 06/11 na conferência de 01 a 10)
+  const fimDoPeriodo = periodo?.dataAte?.length === 10 ? dataOrdem(periodo.dataAte) : 0;
+  const depoisDoPeriodo = (l: LinhaRazao) => fimDoPeriodo > 0 && dataOrdem(l.data) > fimDoPeriodo;
+  const icmsLinhas = razao.filter(l => ehLinhaIcms(l) && !depoisDoPeriodo(l));
   let linhasConf = razao.filter(l => !ehLinhaIcms(l));
 
   // nota com mais de um CFOP (ex.: NF 21112 = CFOP 1411 + CFOP 1201): a linha com o valor do item
@@ -489,7 +493,10 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
   const faltando = faltandoPeloNumero.filter(n => !casadas.has(n));
   // no caixa, as outras linhas que citam o número (o Pix com o CPF "014…" e a nota 14) não são a nota lançada de novo
   const semDuplicadas = !x.servTipo && contaDeCaixa(x.contas);
-  const sobra = semNumero.filter(l => !usadas.has(l)).concat(deOutroCfop, semDuplicadas ? [] : repetidaDeOutroCfop);
+  const sobrou = semNumero.filter(l => !usadas.has(l)).concat(deOutroCfop, semDuplicadas ? [] : repetidaDeOutroCfop);
+  const doMesSeguinte = new Set(sobrou.filter(depoisDoPeriodo));
+  const sobra = sobrou.filter(l => !doMesSeguinte.has(l));
+  const daConta = linhasConf.concat(deOutroCfop).filter(l => !doMesSeguinte.has(l));
   // a operação de cada linha (a coluna Operação) e a da conta: a linha que só é nota de outra operação sai do "A mais"
   const porNumero = notasPorNumero(e);
   const operacoesDaConta: Operacao[] = [];
@@ -513,7 +520,7 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
   const restante = sobra.filter(l => honorarioSemNota.indexOf(l) < 0);
   const operacaoIncorreta = soNotas ? [] : restante.filter(deOutraOperacao);
   const aMais = soNotas ? [] : restante.filter(l => !deOutraOperacao(l));
-  const somaSemIcms = emCentavos(linhasConf.concat(deOutroCfop).reduce((s, l) => s + l.valor, 0));
+  const somaSemIcms = emCentavos(daConta.reduce((s, l) => s + l.valor, 0));
   const neg = linhasConf.filter(l => l.sinal < 0).length;
   const sinalConta = neg > linhasConf.length / 2 ? -1 : 1;
   const icmsSub = icmsLinhas.reduce((s, l) => s + (l.sinal === sinalConta ? -l.valor : l.valor), 0);
@@ -537,7 +544,7 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
     faltando, duplicada: semDuplicadas ? [] : duplicada, aMais, operacaoIncorreta, operacoesDaConta, peloValor, foraDoContabil, icms: icmsLinhas, honorarioSemNota, somaRazao, somaSemIcms, icmsSub, somaFiscal,
     serv: x.servTipo, conta,
     contas: comRel.length > 1 ? comRel.map(a => ({ codigo: a.codigo, nome: a.nome })) : null,
-    fonte, linhas: razao,
+    fonte, linhas: razao.filter(l => !doMesSeguinte.has(l) && !(ehLinhaIcms(l) && depoisDoPeriodo(l))),
     ...(soNotas ? { soNotas: { encontradas: alvoComValor(alvo).length - faltando.length, total: alvoComValor(alvo).length, outros: sobra.length } } : {}),
   };
 }

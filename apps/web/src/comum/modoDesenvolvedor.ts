@@ -22,6 +22,9 @@ const EVENTO = 'nads-modo-desenvolvedor';
 // desenvolvedor; as regras, as contas aprendidas e as escolhas de cada mês ficam guardadas de verdade (só ela usa esse lugar)
 const LIVRES = [/^aberturasDrive(\/|$)/, /^pedidosMapaDrive(\/|$)/, /^nadsSessoes(\/|$)/, /^extrator\/[^/]+\/lancatudo(\/|$)/];
 
+// o Baixar da conversa do WhatsApp (08/12/2026): o robô só busca o arquivo, e nada vai ao cliente; o resto do WhatsApp continua parado
+const pedidoLivre = (a: readonly unknown[]) => caminhoDe(a[0]) === 'solicitacoesEmail' && (a[1] as { tipo?: unknown } | undefined)?.tipo === 'whatsapp-arquivo';
+
 export function modoDesenvolvedor(): boolean {
   return modoDevLigado();
 }
@@ -81,7 +84,7 @@ export function guardar<A extends unknown[], R>(gravar: (...a: A) => Promise<R>)
 export function guardarPedido<A extends unknown[], R>(gravar: (...a: A) => Promise<R>): (...a: A) => Promise<R> {
   const comDisjuntor = travarPedido(gravar);
   return (...a: A) => {
-    if (gravaDeVerdade(caminhoDe(a[0]))) return comDisjuntor(...a);
+    if (gravaDeVerdade(caminhoDe(a[0])) || pedidoLivre(a)) return comDisjuntor(...a);
     window.dispatchEvent(new CustomEvent(EVENTO_BLOQUEADO));
     return Promise.reject(new Error(MENSAGEM_BLOQUEADO));
   };

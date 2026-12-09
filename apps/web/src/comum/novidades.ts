@@ -105,6 +105,10 @@ export const NOVIDADES = {
   /** o "Mostrar apenas as minhas" na barra de Minhas empresas (26/11/2026): para quem vê a coluna Responsável, esconde as empresas
    *  de outra pessoa; aprovada para todos no mesmo dia ("Liberar para todos") */
   'apenas-as-minhas': { desde: '26/11/2026', aprovada: true },
+  /** a Tarefa em conjunto (08/12/2026: "na secao de delegar tem essa opcao, onde vem com o criador marcado e ele marca outras pessoas
+   *  para ver aquela tarefa"; "publica modo dev primeiro"): quem criou marca quem mais vê a tarefa; os marcados só veem. Antes de
+   *  aprovar para todos, publicar a regra do banco (nadsTarefasDelegadas aceitar o campo participantes) */
+  'tarefa-em-conjunto': { desde: '08/12/2026', aprovada: false },
   /** o Ponto do escritório (07/12/2026: "integre todas as funcoes [do Expert Ponto] no nads com um layout bonito"): a folha, o banco de
    *  horas, os funcionários, a importação do relógio e as regras; só o Diretor e o Dono; aprovada no mesmo dia ("Pode colocar") */
   ponto: { desde: '07/12/2026', aprovada: true },

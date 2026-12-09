@@ -10,7 +10,7 @@ export type ComandoDoWhatsapp = 'conectar' | 'desconectar';
 export interface ArquivoDaConversa { nome: string; bytes: Uint8Array }
 
 /** a mensagem que a resposta cita, ou a que ela encaminha */
-export interface MaisDaResposta { citar?: string; encaminhar?: { conversa: string; mensagem: string } }
+export interface MaisDaResposta { citar?: string; encaminhar?: { conversa: string; mensagem: string }; /** a enquete, o evento ou o contato do menu do clipe */ especial?: r.EspecialDaConversa }
 
 export interface RepoWhatsapp {
   readonly exemplos: boolean;
@@ -62,6 +62,16 @@ export interface RepoWhatsapp {
 
 const SEGUNDO = 1000;
 
+/** três segundos de um apito, para o áudio do exemplo tocar */
+function somDeExemplo(): string {
+  const n = 24000, b = new DataView(new ArrayBuffer(44 + n));
+  const t = (p: number, s: string) => { for (let i = 0; i < s.length; i++) b.setUint8(p + i, s.charCodeAt(i)); };
+  t(0, 'RIFF'); b.setUint32(4, 36 + n, true); t(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+  b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); t(36, 'data'); b.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) b.setUint8(44 + i, 128 + Math.round(12 * Math.sin(i / 4)));
+  return 'data:audio/wav;base64,' + btoa(Array.from(new Uint8Array(b.buffer), x => String.fromCharCode(x)).join(''));
+}
+
 export function criarWhatsappMemoria(): RepoWhatsapp {
   let w: r.WhatsappDoRobo = { ...r.WHATSAPP_DESLIGADO, situacao: 'desconectado', motivo: 'ainda não conectado: peça o QR code', teste: ['553899197340', '553891383638'] };
   let ver = 0;
@@ -86,7 +96,7 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
   const simuladas = new Map<string, r.ConversaDoAtendimento>();
   let conversas: r.ConversaNaTela[] = [
     r.lerConversa('whatsapp-conversa-553899990000', [
-      { de: 'cliente' as const, texto: 'Bom dia, me manda o DAS de outubro?' }, { de: 'robo' as const, texto: 'Bom dia! Segue o DAS de outubro de 2026.' },
+      { de: 'cliente' as const, texto: 'Bom dia, me manda o DAS de outubro?', encaminhada: true, midia: { id: 'som', jid: '', minha: false, tipo: 'audio' as const, nome: 'audio.mp3', mime: 'audio/mpeg', tamanho: 24044, caminho: 'x', chave: 'x', hash: '', segundos: 3 } }, { de: 'robo' as const, texto: 'Bom dia! Segue o DAS de outubro de 2026.' },
       { de: 'cliente' as const, texto: 'O valor está alto, pode verificar?' }, { de: 'robo' as const, texto: 'Avisamos a equipe do escritório, que vai te responder.' },
     ].reduce<Record<string, unknown> | null>((c, m, i) => r.conversaComMensagem(c, '5538999990000', { ...m, wid: 'ex' + i, ...(m.de === 'robo' ? { tique: 'lida' as const } : {}), em: new Date(agora - (4 - i) * 60000).toISOString() }, PADARIA), null)),
   ];
@@ -124,7 +134,7 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
     },
     ouvirMinhas: (_deTodos, aoMudar) => ouvir(() => aoMudar(conversas.filter(c => esperando.includes(c.id)))),
     ouvirRecentes: (_todas, _quantas, aoMudar) => ouvir(() => aoMudar(conversas)),
-    async baixarArquivo() { await esperar(900); return 'data:text/plain,exemplo'; },
+    async baixarArquivo(_c, m) { await esperar(900); return m === 'som' ? somDeExemplo() : 'data:text/plain,exemplo'; },
     async agir(id, a) {
       await esperar(300);
       conversas = conversas.map(c => {
@@ -155,7 +165,7 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       const p = r.pedidoDaEquipe(c, texto, { nome: por, email: '', uid: 'exemplo' }, arquivo?.nome);
       const dito = arquivo ? '📎 ' + arquivo.nome + (texto.trim() ? '\n' + texto.trim() : '') : String(p.texto);
       await esperar(700);
-      conversas = conversas.map(x => (x.id === c.id ? r.lerConversa(x.id, r.conversaComMensagem({ ...x }, x.numero, { de: 'equipe', texto: dito, em: new Date().toISOString(), por, wid: 'ex' + Date.now(), ...(citada ? { cita: { texto: citada.texto, quem: '' } } : {}) }, null)) : x));
+      conversas = conversas.map(x => (x.id === c.id ? r.lerConversa(x.id, r.conversaComMensagem({ ...x }, x.numero, { de: 'equipe', texto: dito, em: new Date().toISOString(), por, wid: 'ex' + Date.now(), ...(mais?.especial ? { especial: mais.especial } : {}), ...(citada ? { cita: { texto: citada.texto, quem: '' } } : {}) }, null)) : x));
       tirarEspera(c.id);
       for (const g of ouvintesDasConversas) g();
       return 'feito';

@@ -6,4 +6,5 @@ export * from './roboNoPc';
 export * from './whatsapp';
 export * from './whatsappAtendimento';
 export * from './whatsappParaAPessoa';
+export * from './whatsappEspecial';
 export * from './whatsappVariar';

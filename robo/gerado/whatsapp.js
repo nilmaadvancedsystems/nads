@@ -70,6 +70,8 @@ const respondeTodos = (nome) => !!chave(nome) && QUEM_RESPONDE_TODOS.some((n) =>
 const pessoasDaConversa = (atual, agora = []) => [.../* @__PURE__ */ new Set([...Array.isArray(atual) ? atual.map(String) : [], ...agora])];
 const TIPO_DO_ARQUIVO = {
 	m4a: "audio/mp4",
+	mp3: "audio/mpeg",
+	mp4: "video/mp4",
 	pdf: "application/pdf",
 	jpg: "image/jpeg",
 	jpeg: "image/jpeg",
@@ -80,7 +82,7 @@ const TIPO_DO_ARQUIVO = {
 	xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 };
 const ARQUIVOS_DA_CONVERSA = Object.keys(TIPO_DO_ARQUIVO).map((x) => "." + x).join(",");
-const tipoDoArquivoDaConversa = (nome) => TIPO_DO_ARQUIVO[/\.([a-z]+)$/i.exec(nome)?.[1].toLowerCase() || ""] || "";
+const tipoDoArquivoDaConversa = (nome) => TIPO_DO_ARQUIVO[/\.([a-z0-9]+)$/i.exec(nome)?.[1].toLowerCase() || ""] || "";
 
 //#endregion
 //#region packages/core/src/robos/whatsappVariar.ts
@@ -627,13 +629,13 @@ function rodapeDasMensagens(atende, semente = "") {
 		"Mande MENU para ver as opções do atendimento. Para falar com a equipe, o número é " + zap + ".",
 		"Qualquer coisa, responda MENU. Se preferir falar com alguém da equipe: " + zap + "."
 	]) : umaDas(semente + "|rodape", [
-		"Este número só envia avisos e não lê respostas. Qualquer dúvida, fale com o escritório pelo WhatsApp " + zap + ".",
-		"Por aqui só saem avisos (este número não lê respostas). Dúvidas: WhatsApp do escritório, " + zap + ".",
-		"Este número não lê respostas; para falar com a equipe, chame o " + zap + ".",
-		"Atenção: este número não lê respostas. Para qualquer dúvida, o WhatsApp do escritório é " + zap + ".",
-		"As mensagens daqui são só avisos e o número não lê respostas. Fale com a equipe no " + zap + ".",
-		"Este número não lê respostas, tá? Para falar com a gente, use o " + zap + ".",
-		"Respostas aqui não são lidas; a equipe atende no " + zap + "."
+		"Qualquer dúvida, é só responder por aqui.",
+		"Ficou com alguma dúvida? Responda esta mensagem que a equipe te atende.",
+		"Se precisar de algo, pode responder por aqui mesmo.",
+		"Dúvidas? É só responder esta mensagem.",
+		"Se quiser falar com a gente, responda por aqui.",
+		"Precisando, é só chamar por aqui.",
+		"Qualquer coisa, responda aqui que alguém da equipe te retorna."
 	]);
 }
 function mensagemDasGuias(d, atende) {
@@ -800,6 +802,10 @@ function citacaoDa(m) {
 		quem: ""
 	} : void 0;
 }
+function foiEncaminhada(m) {
+	const msg = obj(m), c = msg && conteudoDaMensagem(msg);
+	return !!c && Object.values(c).some((v) => obj(obj(v)?.contextInfo)?.isForwarded === true);
+}
 function eventoDaMensagem(m) {
 	const msg = obj(m), key = obj(msg?.key), c = msg && conteudoDaMensagem(msg);
 	if (!msg || !c || !key) return null;
@@ -913,7 +919,11 @@ function midiaDaMensagem(m) {
 			tamanho,
 			caminho,
 			chave,
-			hash: base64(d.fileEncSha256)
+			hash: base64(d.fileEncSha256),
+			...tipo === "audio" ? {
+				segundos: Number(d.seconds) || 0,
+				voz: d.ptt === true
+			} : {}
 		};
 	}
 }
@@ -1980,7 +1990,9 @@ const EXTRAS = [
 	"reacoes",
 	"apagada",
 	"editada",
-	"participante"
+	"participante",
+	"especial",
+	"encaminhada"
 ];
 const extrasDe = (m) => Object.fromEntries(EXTRAS.map((k) => [k, m[k]]).filter(([, v]) => !!v));
 const ehGrupo = (numero) => numero.endsWith("@g.us");
@@ -2025,6 +2037,7 @@ function mensagemDoHistorico(m) {
 		em: r.em,
 		...midia ? { midia } : {},
 		...cita ? { cita } : {},
+		...foiEncaminhada(m) ? { encaminhada: true } : {},
 		wid: r.id,
 		...mandada ? status >= 4 ? { tique: "lida" } : status === 3 ? { tique: "entregue" } : {} : {}
 	};
@@ -2079,6 +2092,35 @@ function mensagemDoGrupo(m) {
 				participante: texto(key.participant) || texto(msg.participant)
 			} : {}
 		}
+	};
+}
+function arquivoAntigo(m) {
+	if (m.midia || m.apagada || m.especial) return null;
+	const id = "antiga|" + m.em + "|" + m.texto.slice(0, 200);
+	const nome = /^(?:📎 ([^\n]+\.\w{3,4})$|\(arquivo ([^\n]+)\)$|mandou uma? [^:(\n]+\(([^)\n]+\.\w{3,4})\))/m.exec(m.texto)?.slice(1).find(Boolean);
+	if (nome) return {
+		id,
+		nome,
+		tipo: "document"
+	};
+	const solta = /^(?:mandou uma? (foto|áudio|vídeo)(?=$|:)|(🎤) Áudio$|(Figurinha)$)/.exec(m.texto);
+	if (!solta) return null;
+	return solta[1] === "foto" ? {
+		id,
+		nome: "foto.jpg",
+		tipo: "image"
+	} : solta[1] === "vídeo" ? {
+		id,
+		nome: "video.mp4",
+		tipo: "video"
+	} : solta[3] ? {
+		id,
+		nome: "figurinha.webp",
+		tipo: "sticker"
+	} : {
+		id,
+		nome: "audio.ogg",
+		tipo: "audio"
 	};
 }
 function comHistorico(atual, numero, antigas, empresa, pessoas, nome = "") {
@@ -2175,7 +2217,7 @@ function lerConversa(id, bruto) {
 	};
 }
 function pedidoDaEquipe(c, mensagem, por, arquivo = "") {
-	if (arquivo && !tipoDoArquivoDaConversa(arquivo)) throw new Error("Esse tipo de arquivo não vai. Mande PDF, foto, áudio, Word ou Excel.");
+	if (arquivo && !tipoDoArquivoDaConversa(arquivo)) throw new Error("Esse tipo de arquivo não vai. Mande PDF, foto, vídeo, áudio, Word ou Excel.");
 	const t = mensagem.trim() || arquivo;
 	if (!t) throw new Error("Escreva a mensagem.");
 	if (t.length > 3e3) throw new Error("A mensagem passa de 3000 letras.");
@@ -2736,6 +2778,136 @@ function ehFreioDoChip(mensagem) {
 function aindaEspera(p, agora) {
 	const t = Date.parse(String(p.esperarAte || ""));
 	return Number.isFinite(t) && t > agora;
+}
+
+//#endregion
+//#region packages/core/src/robos/whatsappEspecial.ts
+const FORMAS_DO_PIX = {
+	celular: "Celular",
+	cpf: "CPF",
+	cnpj: "CNPJ",
+	email: "E-mail",
+	aleatoria: "Chave aleatória"
+};
+function chaveDoPix(forma, chave) {
+	const n = chave.replace(/\D/g, "").replace(/^55(?=\d{11}$)/, ""), c = chave.replace(/[^0-9a-z]/gi, "").toUpperCase();
+	if (forma === "celular") return n.replace(/^(\d{2})(9\d{4})(\d{4})$/, "$1 $2-$3").replace(/^\d+$/, "");
+	if (forma === "cpf") return n.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, "$1.$2.$3-$4").replace(/^\d+$/, "");
+	if (forma === "cnpj") return /^[0-9A-Z]{12}\d{2}$/.test(c) ? c.replace(/^(..)(...)(...)(....)(..)$/, "$1.$2.$3/$4-$5") : "";
+	if (forma === "email") return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(chave) ? chave : "";
+	return /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(chave) ? chave.toLowerCase() : "";
+}
+const pixParaCopiar = (p) => p.forma === "celular" ? "+55" + p.chave.replace(/\D/g, "") : p.forma === "cpf" || p.forma === "cnpj" ? p.chave.replace(/[^0-9A-Z]/g, "") : p.chave;
+const MAX_OPCOES_DA_ENQUETE = 12;
+const t = (v, max) => typeof v === "string" ? v.trim().slice(0, max) : "";
+function lerEspecial(bruto) {
+	const d = bruto && typeof bruto === "object" ? bruto : {};
+	if (d.tipo === "enquete") {
+		const pergunta = t(d.pergunta, 255), opcoes = (Array.isArray(d.opcoes) ? d.opcoes : []).map((x) => t(x, 100)).filter(Boolean);
+		if (!pergunta) throw new Error("Escreva a pergunta da enquete.");
+		if (new Set(opcoes).size !== opcoes.length) throw new Error("A enquete tem duas opções iguais.");
+		if (opcoes.length < 2) throw new Error("A enquete precisa de pelo menos duas opções.");
+		return {
+			tipo: "enquete",
+			pergunta,
+			opcoes: opcoes.slice(0, 12),
+			varias: d.varias === true
+		};
+	}
+	if (d.tipo === "evento") {
+		const nome = t(d.nome, 100), inicio = t(d.inicio, 40), fim = t(d.fim, 40);
+		if (!nome) throw new Error("Escreva o nome do evento.");
+		if (!Number.isFinite(Date.parse(inicio))) throw new Error("Escolha a data e a hora do evento.");
+		if (fim && !(Date.parse(fim) > Date.parse(inicio))) throw new Error("O evento termina antes de começar.");
+		return {
+			tipo: "evento",
+			nome,
+			descricao: t(d.descricao, 1e3),
+			inicio,
+			fim,
+			local: t(d.local, 200),
+			ligacao: d.ligacao === true
+		};
+	}
+	if (d.tipo === "contato") {
+		const numero = numeroDoWhatsapp(typeof d.numero === "string" ? d.numero : ""), nome = t(d.nome, 80).replace(/[\r\n;:]+/g, " ");
+		if (!numero) throw new Error("O contato está sem um número válido.");
+		return {
+			tipo: "contato",
+			nome: nome || "+" + numero,
+			numero
+		};
+	}
+	if (d.tipo === "pix") {
+		const forma = t(d.forma, 20), nome = t(d.nome, 56);
+		if (!Object.hasOwn(FORMAS_DO_PIX, forma)) throw new Error("Escolha o tipo da chave Pix.");
+		const chave = chaveDoPix(forma, t(d.chave, 120));
+		if (!chave) throw new Error("A chave Pix não confere com o tipo " + FORMAS_DO_PIX[forma] + ".");
+		if (!nome) throw new Error("Escreva o nome completo na conta.");
+		return {
+			tipo: "pix",
+			forma,
+			chave,
+			nome
+		};
+	}
+	throw new Error("Esse tipo de mensagem não existe.");
+}
+const quando = (iso, soHora = false) => new Date(iso).toLocaleString("pt-BR", {
+	timeZone: "America/Sao_Paulo",
+	...soHora ? {} : {
+		day: "2-digit",
+		month: "2-digit",
+		year: "numeric"
+	},
+	hour: "2-digit",
+	minute: "2-digit"
+});
+const quandoDoEvento = (e) => quando(e.inicio) + (e.fim ? " a " + quando(e.fim, quando(e.fim).slice(0, 10) === quando(e.inicio).slice(0, 10)) : "");
+function textoDoEspecial(e) {
+	if (e.tipo === "enquete") return ["📊 " + e.pergunta, ...e.opcoes.map((o) => "○ " + o)].join("\n");
+	if (e.tipo === "evento") return [
+		"📅 " + e.nome,
+		quandoDoEvento(e),
+		e.local,
+		e.descricao
+	].filter(Boolean).join("\n");
+	if (e.tipo === "pix") return [
+		"Chave Pix",
+		e.nome,
+		FORMAS_DO_PIX[e.forma] + ": " + e.chave
+	].join("\n");
+	return "👤 " + e.nome + " " + e.numero;
+}
+function conteudoDoEspecial(e) {
+	if (e.tipo === "enquete") return { poll: {
+		name: e.pergunta,
+		values: e.opcoes,
+		selectableCount: e.varias ? 0 : 1
+	} };
+	if (e.tipo === "evento") return { event: {
+		name: e.nome,
+		...e.descricao ? { description: e.descricao } : {},
+		startDate: new Date(e.inicio),
+		...e.fim ? { endDate: new Date(e.fim) } : {},
+		...e.local ? { location: { name: e.local } } : {},
+		...e.ligacao ? { call: "video" } : {}
+	} };
+	if (e.tipo === "pix") return { text: textoDoEspecial(e).replace("Chave Pix", "*Chave Pix*") };
+	const vcard = [
+		"BEGIN:VCARD",
+		"VERSION:3.0",
+		"FN:" + e.nome,
+		"TEL;type=CELL;type=VOICE;waid=" + e.numero + ":+" + e.numero,
+		"END:VCARD"
+	].join("\n");
+	return { contacts: {
+		displayName: e.nome,
+		contacts: [{
+			displayName: e.nome,
+			vcard
+		}]
+	} };
 }
 
 //#endregion
@@ -7444,6 +7616,7 @@ exports.EDITAR_ATE_MS = EDITAR_ATE_MS;
 exports.ESPERA_DO_CLAUDE_MS = ESPERA_DO_CLAUDE_MS;
 exports.ESPERA_NO_FREIO_MS = ESPERA_NO_FREIO_MS;
 exports.FICA_COM_A_PESSOA_MS = FICA_COM_A_PESSOA_MS;
+exports.FORMAS_DO_PIX = FORMAS_DO_PIX;
 exports.GRUPOS_DAS_CHAVES = GRUPOS_DAS_CHAVES;
 exports.HORARIO_DA_EQUIPE = HORARIO_DA_EQUIPE;
 exports.HORA_DOS_AVISOS = HORA_DOS_AVISOS;
@@ -7459,6 +7632,7 @@ exports.MAX_ITENS_PARA_A_EQUIPE = MAX_ITENS_PARA_A_EQUIPE;
 exports.MAX_MENSAGENS_DA_CONVERSA = MAX_MENSAGENS_DA_CONVERSA;
 exports.MAX_NAO_ENTENDI = MAX_NAO_ENTENDI;
 exports.MAX_NUMEROS_DE_TESTE = MAX_NUMEROS_DE_TESTE;
+exports.MAX_OPCOES_DA_ENQUETE = MAX_OPCOES_DA_ENQUETE;
 exports.MAX_RESPOSTAS_POR_PEDIDO = MAX_RESPOSTAS_POR_PEDIDO;
 exports.MAX_SAIDAS_DA_SIMULACAO = MAX_SAIDAS_DA_SIMULACAO;
 exports.MAX_TEXTO_DA_SIMULACAO = MAX_TEXTO_DA_SIMULACAO;
@@ -7508,6 +7682,7 @@ exports.TIPO_DO_CONTATO = TIPO_DO_CONTATO;
 exports.aberturaCom = aberturaCom;
 exports.acrescimoNaTarefa = acrescimoNaTarefa;
 exports.aindaEspera = aindaEspera;
+exports.arquivoAntigo = arquivoAntigo;
 exports.assinaturaDaMensagem = assinaturaDaMensagem;
 exports.avisarDoAudio = avisarDoAudio;
 exports.avisoDaEquipeAoCliente = avisoDaEquipeAoCliente;
@@ -7526,6 +7701,7 @@ exports.contagemDeHoje = contagemDeHoje;
 exports.contarAudio = contarAudio;
 exports.contarNoDia = contarNoDia;
 exports.contatoParaGravar = contatoParaGravar;
+exports.conteudoDoEspecial = conteudoDoEspecial;
 exports.conversaComMensagem = conversaComMensagem;
 exports.conversaNova = conversaNova;
 exports.conversaParaOClaude = conversaParaOClaude;
@@ -7548,6 +7724,7 @@ exports.esperaDepoisDe = esperaDepoisDe;
 exports.esperaParaResponder = esperaParaResponder;
 exports.eventoDaMensagem = eventoDaMensagem;
 exports.falandoComAPessoa = falandoComAPessoa;
+exports.foiEncaminhada = foiEncaminhada;
 exports.fotoVelha = fotoVelha;
 exports.historicoCom = historicoCom;
 exports.idDaConversa = idDaConversa;
@@ -7558,6 +7735,7 @@ exports.legendaDoArquivoDoDp = legendaDoArquivoDoDp;
 exports.lerChaves = lerChaves;
 exports.lerContato = lerContato;
 exports.lerConversa = lerConversa;
+exports.lerEspecial = lerEspecial;
 exports.lerMensagemMandada = lerMensagemMandada;
 exports.lerMensagemRecebida = lerMensagemRecebida;
 exports.lerRespostaRecebida = lerRespostaRecebida;
@@ -7605,7 +7783,9 @@ exports.perguntaAoClaude = perguntaAoClaude;
 exports.perguntaDaAvaliacao = perguntaDaAvaliacao;
 exports.pessoasDaConversa = pessoasDaConversa;
 exports.pessoasDaTarefa = pessoasDaTarefa;
+exports.pixParaCopiar = pixParaCopiar;
 exports.quandoAEquipeVolta = quandoAEquipeVolta;
+exports.quandoDoEvento = quandoDoEvento;
 exports.quemCuidaDosSemCadastro = quemCuidaDosSemCadastro;
 exports.quemResponde = quemResponde;
 exports.registrosDaPasta = registrosDaPasta;
@@ -7629,6 +7809,7 @@ exports.textoDaRespostaDaTarefa = textoDaRespostaDaTarefa;
 exports.textoDasEmpresas = textoDasEmpresas;
 exports.textoDoArquivoRecebido = textoDoArquivoRecebido;
 exports.textoDoEscritorio = textoDoEscritorio;
+exports.textoDoEspecial = textoDoEspecial;
 exports.textoDoMenu = textoDoMenu;
 exports.textoDoResumo = textoDoResumo;
 exports.textoDosDocumentos = textoDosDocumentos;

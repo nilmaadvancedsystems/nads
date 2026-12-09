@@ -1,6 +1,7 @@
 // O delegador de tarefas no banco do Entregas (28/10/2026; regra em firestore.rules, bloco nadsTarefasDelegadas): quem
 // está no nads lê; quem cria é o criadaPor (o próprio login); mudam o criador e o responsável; apagam o criador e o
-// admin. Cada pessoa ouve só as dela (o campo pessoas: o uid de quem criou e o do responsável). Os anexos vão em pedaços
+// admin. Cada pessoa ouve só as dela (o campo pessoas: o uid de quem criou, o do responsável e os dos marcados na tarefa em
+// conjunto, que só veem; 08/12/2026: a regra no ar ainda não aceita o campo participantes). Os anexos vão em pedaços
 // de até 900 KB em nadsTarefasDelegadas/{id}/partes/{anexo}-{n} (como os dos feedbacks), sem Storage; a lista deles fica
 // no documento; o arquivo já chega encolhido (a imagem em WebP, o resto em gzip: encolherAnexo.ts). O número da tarefa
 // é o maior que existe + 1 (duas criadas no mesmo segundo podem repetir o número: é só o rótulo, o id é o do documento).
@@ -176,9 +177,9 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       const numero = (Number(ultima.docs[0]?.data().numero) || 0) + 1;
       const ref = doc(collection(db, COLECAO));
       const em = new Date().toISOString();
-      const t = d.nova(r, { id: ref.id, numero, por, em });
+      const t = d.novaComParticipantes(r, { id: ref.id, numero, por, em });
       // o id é o do documento: não vai dentro dele
-      const campos: Record<string, unknown> = { ...t, pessoas: d.pessoasDaTarefa(t) };
+      const campos: Record<string, unknown> = { ...t, pessoas: d.quemVe(t) };
       delete campos.id;
       await criarDoc(ref, campos);
       // os anexos depois do documento (a regra dos pedaços confere quem é da tarefa); a lista só entra com todos no banco
@@ -200,9 +201,10 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       const { campos, linhas, tarefa: t } = d.gravacaoDasMudancas(antes, mudancas, por, em);
       if (!linhas.length) return;
       await updateDoc(doc(db, COLECAO, id), {
-        ...campos, ...('responsavel' in campos ? { pessoas: d.pessoasDaTarefa(t) } : {}), atualizadaEm: em, historico: historicoNovo(antes, linhas),
+        // pessoas: quem criou, o responsável e os marcados da tarefa em conjunto (a lista de cada um busca por ele)
+        ...campos, ...('responsavel' in campos || 'participantes' in campos ? { pessoas: d.quemVe(t) } : {}), atualizadaEm: em, historico: historicoNovo(antes, linhas),
       });
-      naTela({ ...t, ...('responsavel' in campos ? { pessoas: d.pessoasDaTarefa(t) } : {}) });
+      naTela(t);
       await reler();
     },
     async marcarContaFeita(id, conta, feita) {

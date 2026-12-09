@@ -100,6 +100,12 @@ export interface TarefaDelegada {
   visualizadaEm?: string;
   /** a tarefa recorrente (18/11/2026): concluída, nasce a próxima (recorrencia.ts) */
   recorrencia?: Recorrencia;
+  /**
+   * a tarefa em conjunto (Vitor, 08/12/2026: "vem com o criador marcado e ele marca outras pessoas para ver aquela tarefa"): quem,
+   * além de quem criou e do responsável, vê a tarefa. Só vê: não inicia, não conclui e não muda. Não é a etapaDelegada.conjunto
+   * (aquela divide as etapas de uma empresa)
+   */
+  participantes?: Pessoa[];
 }
 
 /** O que a pessoa preenche no cadastro da tarefa (a nova e a aberta). */
@@ -120,6 +126,8 @@ export interface Rascunho {
   entrega?: Entrega;
   /** só ao criar: a recorrência (o prazo vai para o próximo dia útil) */
   recorrencia?: Recorrencia;
+  /** a tarefa em conjunto: quem mais vê (sem o campo, não mexe; vazio, ninguém). Só quem criou muda */
+  participantes?: Pessoa[];
 }
 
 /** Os documentos (13/11/2026): 'documentos' = requerer (quem recebe anexa e envia); 'envio' = quem delega manda os arquivos. */
@@ -155,6 +163,8 @@ export const rotuloDoStatus = (s: Status): string => STATUS.find(x => x.valor ==
 export const tomDoStatus = (s: Status) => STATUS.find(x => x.valor === s)?.tom || 'neutral';
 
 export const MAIS_CLIENTES = 20;
+/** quantas pessoas dá para marcar na tarefa em conjunto (além de quem criou e do responsável); a regra do banco confere */
+export const MAIS_PARTICIPANTES = 30;
 export const MAIOR_TITULO = 200;
 export const MAIOR_DESCRICAO = 5000;
 export const MAIOR_PARECER = 2000;
@@ -233,6 +243,7 @@ export function problemaDaTarefa(r: Rascunho): string {
   if (!horaValida(r.prazoHora)) return 'A hora do prazo não é válida.';
   if (r.prazoHora && !r.prazo) return 'Escolha a data do prazo.';
   if (r.clientes.some(c => !limparTexto(c.nome))) return 'O cliente vinculado está sem nome.';
+  if ((r.participantes?.length || 0) > MAIS_PARTICIPANTES) return 'A tarefa em conjunto aceita até ' + MAIS_PARTICIPANTES + ' pessoas.';
   return '';
 }
 
@@ -377,20 +388,22 @@ export const ABAS: readonly { valor: Aba; rotulo: string }[] = [
 ];
 
 /** A tarefa é da aba, para quem tem este uid? */
-export function naAba(t: Pick<TarefaDelegada, 'status' | 'criadaPor' | 'responsavel'>, aba: Aba, uid: string): boolean {
+export function naAba(t: Pick<TarefaDelegada, 'status' | 'criadaPor' | 'responsavel' | 'participantes'>, aba: Aba, uid: string): boolean {
   const minha = t.responsavel.uid === uid;
   const criei = t.criadaPor.uid === uid;
   if (aba === 'minhas') return minha && emAberto(t);
   if (aba === 'delegadas') return criei && !minha && emAberto(t);
-  return (minha || criei) && !emAberto(t);
+  // a encerrada em que a pessoa só foi marcada (a tarefa em conjunto) também fica nas Concluídas; a em aberto, não entra nas
+  // minhas (não é dela para fazer): a lista mostra à parte (soVe)
+  return (minha || criei || soVe(t, uid)) && !emAberto(t);
 }
 
-export function daAba<T extends Pick<TarefaDelegada, 'status' | 'criadaPor' | 'responsavel'>>(lista: readonly T[], aba: Aba, uid: string): T[] {
+export function daAba<T extends Pick<TarefaDelegada, 'status' | 'criadaPor' | 'responsavel' | 'participantes'>>(lista: readonly T[], aba: Aba, uid: string): T[] {
   return lista.filter(t => naAba(t, aba, uid));
 }
 
 /** Quantas tem em cada aba (os contadores da lateral; o das minhas é o número do correio). */
-export function contarAbas(lista: readonly Pick<TarefaDelegada, 'status' | 'criadaPor' | 'responsavel'>[], uid: string): Record<Aba, number> {
+export function contarAbas(lista: readonly Pick<TarefaDelegada, 'status' | 'criadaPor' | 'responsavel' | 'participantes'>[], uid: string): Record<Aba, number> {
   return { minhas: daAba(lista, 'minhas', uid).length, delegadas: daAba(lista, 'delegadas', uid).length, concluidas: daAba(lista, 'concluidas', uid).length };
 }
 
@@ -808,6 +821,11 @@ export function historicoDaMudanca(antes: TarefaDelegada, r: Rascunho, por: stri
     else if (!r.prazo) linhas.push('Tirou o prazo ' + prazoComHora(antes));
     else linhas.push('Mudou o prazo de ' + prazoComHora(antes) + ' para ' + prazoComHora(r));
   }
+  if (r.participantes) {
+    const eram = antes.participantes || [], ficam = participantesLimpos(r.participantes, antes.criadaPor.uid);
+    for (const p of eram) if (!ficam.some(x => x.uid === p.uid)) linhas.push('Tirou ' + p.nome + ' da tarefa em conjunto');
+    for (const p of ficam) if (!eram.some(x => x.uid === p.uid)) linhas.push('Marcou ' + p.nome + ' na tarefa em conjunto');
+  }
   return linhas.map(texto => ({ por, em, texto }));
 }
 
@@ -1026,7 +1044,8 @@ export function rascunhoVazio(responsavel: Pessoa | null): Rascunho {
 }
 
 export function rascunhoDe(t: TarefaDelegada): Rascunho {
-  return { titulo: t.titulo, descricao: t.descricao, clientes: t.clientes, prioridade: t.prioridade, prazo: t.prazo, prazoHora: t.prazoHora, status: t.status, responsavel: t.responsavel };
+  return { titulo: t.titulo, descricao: t.descricao, clientes: t.clientes, prioridade: t.prioridade, prazo: t.prazo, prazoHora: t.prazoHora, status: t.status, responsavel: t.responsavel,
+    ...(t.participantes?.length ? { participantes: t.participantes } : {}) };
 }
 
 /** O rascunho mudou alguma coisa da tarefa? */
@@ -1092,6 +1111,7 @@ export function mudar(antes: TarefaDelegada, r: Rascunho, por: Pessoa, em: strin
     prioridade: r.prioridade, prazo: r.prazo, prazoHora: r.prazoHora, status: r.status, responsavel: r.responsavel || antes.responsavel,
     concluidaEm, atualizadaEm: em, historico: noHistorico(antes.historico, linhas),
     ...(r.entrega !== undefined && r.entrega !== (antes.entrega ?? '') ? { entrega: r.entrega } : {}),
+    ...(r.participantes && !mesmasPessoas(r.participantes, antes.participantes) ? { participantes: participantesLimpos(r.participantes, antes.criadaPor.uid) } : {}),
   };
 }
 
@@ -1110,13 +1130,14 @@ export function mudancasDoRascunho(inicial: Rascunho, r: Rascunho): Partial<Rasc
   if (r.prazoHora !== inicial.prazoHora) m.prazoHora = r.prazoHora;
   if (r.status !== inicial.status) m.status = r.status;
   if ((r.responsavel?.uid || '') !== (inicial.responsavel?.uid || '')) m.responsavel = r.responsavel;
+  if (!mesmasPessoas(r.participantes, inicial.participantes)) m.participantes = r.participantes || [];
   return m;
 }
 
 /** O rascunho da tarefa como está agora com as mudanças da pessoa por cima (o resto fica como está no banco). */
 export const comMudancas = (t: TarefaDelegada, m: Partial<Rascunho>): Rascunho => ({ ...rascunhoDe(t), ...m });
 
-const CAMPOS_DA_MUDANCA = ['titulo', 'descricao', 'cliente', 'clientes', 'prioridade', 'prazo', 'prazoHora', 'status', 'responsavel', 'concluidaEm', 'entrega'] as const;
+const CAMPOS_DA_MUDANCA = ['titulo', 'descricao', 'cliente', 'clientes', 'prioridade', 'prazo', 'prazoHora', 'status', 'responsavel', 'concluidaEm', 'entrega', 'participantes'] as const;
 export type CampoDaMudanca = typeof CAMPOS_DA_MUDANCA[number];
 
 /**
@@ -1128,6 +1149,8 @@ export function gravacaoDasMudancas(antes: TarefaDelegada, m: Partial<Rascunho>,
   campos: Partial<Pick<TarefaDelegada, CampoDaMudanca>>; linhas: Nota[]; tarefa: TarefaDelegada;
 } {
   const r = comMudancas(antes, m);
+  // quem está na tarefa em conjunto, só quem criou muda (a regra do banco também confere)
+  if (por.uid !== antes.criadaPor.uid) delete r.participantes;
   const linhas = historicoDaMudanca(antes, r, por.nome, em);
   const tarefa = mudar(antes, r, por, em);
   const campos: Record<string, unknown> = {};
@@ -1200,6 +1223,41 @@ export function semAnexo(t: TarefaDelegada, anexoId: string, por: string, em: st
 export const pessoasDaTarefa = (t: Pick<TarefaDelegada, 'criadaPor' | 'responsavel'>): string[] => [...new Set([t.criadaPor.uid, t.responsavel.uid])];
 
 // ---------------------------------------------------------------------------------------------------------------------
+// a tarefa em conjunto (08/12/2026): quem criou marca outras pessoas para ver
+// ---------------------------------------------------------------------------------------------------------------------
+// ao lado da nova e da pessoasDaTarefa, sem mexer nelas: os robôs usam as duas (robo/gerado) e nunca criam tarefa em conjunto
+
+const mesmasPessoas = (a: readonly Pessoa[] = [], b: readonly Pessoa[] = []): boolean => a.length === b.length && a.every(p => b.some(x => x.uid === p.uid));
+
+/** Os marcados para gravar: pelo uid, sem repetir, sem quem criou (já vê) e sem os que vierem em tirar. */
+export function participantesLimpos(lista: readonly Pessoa[], ...tirar: string[]): Pessoa[] {
+  return lista.filter((p, i) => !!p.uid && !tirar.includes(p.uid) && lista.findIndex(x => x.uid === p.uid) === i).map(p => ({ uid: p.uid, nome: p.nome }));
+}
+
+/** A pessoa só vê a tarefa (foi marcada, e não é quem criou nem o responsável)? */
+export const soVe = (t: Pick<TarefaDelegada, 'criadaPor' | 'responsavel' | 'participantes'>, uid: string): boolean =>
+  !!uid && t.criadaPor.uid !== uid && t.responsavel.uid !== uid && !!t.participantes?.some(p => p.uid === uid);
+
+/** Todos os que veem a tarefa (quem criou, o responsável e os marcados): o campo pessoas do banco. */
+export const quemVe = (t: Pick<TarefaDelegada, 'criadaPor' | 'responsavel' | 'participantes'>): string[] =>
+  [...new Set([...pessoasDaTarefa(t), ...(t.participantes || []).map(p => p.uid)])];
+
+/** A tarefa nova com os marcados da tarefa em conjunto (sem ninguém marcado, a tarefa de sempre). */
+export function novaComParticipantes(r: Rascunho, o: { id: string; numero: number; por: Pessoa; em: string }): TarefaDelegada {
+  const t = nova(r, o);
+  const participantes = participantesLimpos(r.participantes || [], t.criadaPor.uid, t.responsavel.uid);
+  if (!participantes.length) return t;
+  return { ...t, participantes, historico: [...t.historico, { por: o.por.nome, em: o.em, texto: 'Tarefa em conjunto com ' + participantes.map(p => p.nome).join(', ') }] };
+}
+
+/** O selo Em conjunto da lista, ao passar o mouse: todos os que veem ('' = não é em conjunto). */
+export function dicaDoConjunto(t: Pick<TarefaDelegada, 'criadaPor' | 'responsavel' | 'participantes'>): string {
+  if (!t.participantes?.length) return '';
+  const todos = [t.criadaPor, t.responsavel, ...t.participantes];
+  return 'Tarefa em conjunto: ' + todos.filter((p, i) => todos.findIndex(x => x.uid === p.uid) === i).map(p => p.nome).join(', ');
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // ler do banco
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -1233,6 +1291,7 @@ export function lerTarefa(id: string, x: Record<string, unknown>): TarefaDelegad
   // a tarefa de antes só tem o campo cliente
   const clientes = Array.isArray(x.clientes) && x.clientes.length ? x.clientes.map(lerCliente).filter((c): c is ClienteVinculado => !!c) : cliente ? [cliente] : [];
   const anexos = Array.isArray(x.anexos) ? x.anexos.map(obj).filter((a): a is Record<string, unknown> => !!a) : [];
+  const participantes = Array.isArray(x.participantes) ? participantesLimpos(x.participantes.map(lerPessoa)) : [];
   const ed = obj(x.etapaDelegada);
   const lerContas = (v: unknown): ContaDelegada[] => (Array.isArray(v) ? v.map(obj).filter((c): c is Record<string, unknown> => !!c).map(c => ({ codigo: texto(c.codigo), nome: texto(c.nome) })) : []);
   const conjunto = ed?.conjunto === true;
@@ -1258,6 +1317,7 @@ export function lerTarefa(id: string, x: Record<string, unknown>): TarefaDelegad
     ...(texto(x.visualizadaEm) ? { visualizadaEm: texto(x.visualizadaEm) } : {}),
     // a recorrência (18/11/2026)
     ...(lerRecorrencia(x.recorrencia) ? { recorrencia: lerRecorrencia(x.recorrencia)! } : {}),
+    ...(participantes.length ? { participantes } : {}),
   };
 }
 
@@ -1295,6 +1355,8 @@ export function rascunhoDaProxima(t: TarefaDelegada): Rascunho | null {
   return {
     titulo: t.titulo, descricao: t.descricao, clientes: t.clientes, prioridade: t.prioridade, prazo: p.prazo, prazoHora: t.prazoHora,
     status: 'pendente', responsavel: t.responsavel, recorrencia: p.recorrencia,
+    // a próxima continua em conjunto com os mesmos
+    ...(t.participantes?.length ? { participantes: t.participantes } : {}),
   };
 }
 

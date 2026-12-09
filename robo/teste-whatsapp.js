@@ -497,7 +497,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const id = W.idDaConversa(CELULAR_DO_TESTE);
     await new Promise(ok => setTimeout(ok, 20));
     const c = db._docs.get('solicitacoesEmail/' + id);
-    igual('a conversa guarda o cliente e o robô, em ordem, com a empresa', c && [c.tipo, c.status, c.empresa, c.mensagens.map(x => x.de).join(',')], ['whatsapp-conversa', 'conversa', 'Padaria Boa', 'cliente,robo,cliente,robo']);
+    igual('a conversa guarda o cliente e o robô, em ordem (o número de teste não leva o nome da empresa de teste)', c && [c.tipo, c.status, c.empresa, c.mensagens.map(x => x.de).join(',')], ['whatsapp-conversa', 'conversa', '', 'cliente,robo,cliente,robo']);
     verdade('sem o nome NADS na conversa guardada', !!c && !c.mensagens.some(x => x.texto.startsWith('*NADS')));
     // a equipe responde pela tela: o pedido da fila, com o freio de resposta e marcado como da equipe
     const p = W.pedidoDaEquipe(W.lerConversa(id, c), 'Bom dia! Já vou verificar.', { nome: 'Vitor', email: 'v@x', uid: 'u1' });
@@ -676,6 +676,24 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('marcar como lida', [sock.lidas.map(k => [k.id, k.participant]), c(g).naoLidas], [[[doGrupo.key.id, '5538988880000@s.whatsapp.net']], 0]);
     await pedir(g, 'x', { encaminhar: { conversa: g, mensagem: doGrupo.key.id } });
     igual('encaminhar, e escrever no grupo', [brutas[brutas.length - 1].jid, c(g).mensagens[1].texto], ['123-456@g.us', 'bom dia, grupo']);
+    await pedir(g, 'x', { especial: { tipo: 'enquete', pergunta: 'Qual dia?', opcoes: ['Seg', 'Ter'], varias: false } });
+    igual('a enquete sai como enquete e fica na conversa', [brutas[brutas.length - 1].conteudo.poll.values, c(g).mensagens[2].texto, c(g).mensagens[2].especial.tipo], [['Seg', 'Ter'], '📊 Qual dia?\n○ Seg\n○ Ter', 'enquete']);
+  }
+
+  // ---------- 6j0f. o arquivo antigo, que está só pelo nome: o robô pede ao celular (08/12/2026) ----------
+  for (const responde of [true, false]) {
+    const { db, sock } = cenario({ conversas: true });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'admin'] });
+    const id = W.idDaConversa(CLIENTE_FONE);
+    const chegou = chega(CLIENTE_FONE, { documentMessage: { fileName: 'Extrato.pdf', mimetype: 'application/pdf', directPath: '/v/x', mediaKey: Buffer.from('chave'), fileLength: 4 } });
+    const { mensagem } = W.mensagemDoHistorico(chegou);
+    const soONome = { de: 'cliente', texto: mensagem.texto, em: mensagem.em };
+    db._docs.set('solicitacoesEmail/' + id, W.conversaComMensagem(null, CLIENTE_FONE, soONome, null));
+    const pedidos = [];
+    sock.fetchMessageHistory = async (n, key) => { pedidos.push(key.remoteJid); if (responde) await Z.trazerHistorico({ messages: [chegou] }); };
+    let r = null, erro = '';
+    await Z.atenderArquivo({ conversa: id, mensagem: W.arquivoAntigo(soONome).id, criadoPorUid: 'u1' }).then(x => { r = x; }, e => { erro = e.message; });
+    igual('o arquivo antigo ' + (responde ? 'vem do celular' : 'não veio: diz o que fazer'), [!!(r && r.url), /celular do escritório não mandou/.test(erro), pedidos.length, sock.mandadas.length], responde ? [true, false, 1, 0] : [false, true, 1, 0]);
   }
 
   // ---------- 6j1. a pessoa passa a pergunta para a IA (08/12/2026) ----------

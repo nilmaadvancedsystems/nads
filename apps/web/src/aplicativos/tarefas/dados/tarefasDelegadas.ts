@@ -29,7 +29,7 @@ export interface RepoTarefasDelegadas {
   /** quem está usando (o uid do login e o nome); null = ninguém entrou */
   eu(): Pessoa | null;
   /**
-   * as tarefas de quem está usando (o responsável ou quem criou), ao vivo; pedir já começa a ouvir. erro: o banco recusou
+   * as tarefas de quem está usando (o responsável, quem criou ou quem foi marcado na tarefa em conjunto), ao vivo; pedir já começa a ouvir. erro: o banco recusou
    * (a regra ainda não está no ar, ou caiu a conexão)
    */
   lista(): { carregadas: boolean; tarefas: TarefaDelegada[]; erro?: string };
@@ -243,6 +243,14 @@ function delegadasPorPessoaDeExemplo(agora: Date, eu: Pessoa): TarefaDelegada[] 
       pareceres: [{ por: eu.nome, em: ha(100), texto: d.TEXTO_DA_COBRANCA, tipo: 'cobranca' }, { por: carla.nome, em: ha(99), texto: 'Já pego.', tipo: 'adiamento', minutos: 5 }],
       historico: [...criada(carla, 120), mov(carla, 110, 'Iniciou a tarefa'), mov(carla, 70, 'Concluiu a tarefa')] }),
     t(37, { titulo: 'Revisar o contrato de prestação de serviços', clientes: [], prioridade: 'normal', prazo: '', status: 'pendente', responsavel: carla, criadaEm: ha(2), atualizadaEm: ha(2), historico: criada(carla, 2) }),
+    // a tarefa em conjunto (08/12/2026): uma que eu criei e marquei a Carla; e duas em que só me marcaram para ver (aberta e concluída)
+    t(50, { titulo: 'Preparar a reunião de fechamento do ano', clientes: [sigma], prioridade: 'alta', prazo: dia(3), status: 'pendente', responsavel: bruno, participantes: [carla], criadaEm: ha(3), atualizadaEm: ha(3),
+      historico: [...criada(bruno, 3), { por: eu.nome, em: ha(3), texto: 'Tarefa em conjunto com ' + carla.nome }] }),
+    t(51, { titulo: 'Levantar os documentos da fiscalização', descricao: 'O fiscal pediu os livros de 2025 e as notas do segundo semestre.', clientes: [omega], prioridade: 'urgente', prazo: dia(1), status: 'andamento',
+      criadaPor: ana, responsavel: bruno, participantes: [eu, carla], criadaEm: ha(7), visualizadaEm: ha(6), atualizadaEm: ha(5),
+      historico: [{ por: ana.nome, em: ha(7), texto: 'Criou a tarefa' }, { por: ana.nome, em: ha(7), texto: 'Delegou para ' + bruno.nome }, { por: ana.nome, em: ha(7), texto: 'Tarefa em conjunto com ' + eu.nome + ', ' + carla.nome }, mov(bruno, 5, 'Iniciou a tarefa')] }),
+    t(52, { titulo: 'Combinar o recesso com os clientes', clientes: [], prioridade: 'normal', prazo: dia(-1), status: 'concluida', criadaPor: ana, responsavel: carla, participantes: [eu], criadaEm: ha(60), concluidaEm: ha(26), atualizadaEm: ha(26),
+      historico: [{ por: ana.nome, em: ha(60), texto: 'Criou a tarefa' }, { por: ana.nome, em: ha(60), texto: 'Delegou para ' + carla.nome }, mov(carla, 26, 'Concluiu a tarefa')] }),
     ...etapasDelegadasDeExemplo(agora, eu, { bruno, carla }),
   ];
 }
@@ -299,7 +307,7 @@ export function criarTarefasDelegadasMemoria(quem: () => Pessoa | null, paraQuem
     lista: () => {
       const uid = quem()?.uid || '';
       if (!cache || cache.ver !== ver || cache.uid !== uid) {
-        cache = { ver, uid, estado: { carregadas: true, tarefas: uid ? lista.filter(t => t.criadaPor.uid === uid || t.responsavel.uid === uid) : [] } };
+        cache = { ver, uid, estado: { carregadas: true, tarefas: uid ? lista.filter(t => d.quemVe(t).includes(uid)) : [] } };
       }
       return cache.estado;
     },
@@ -310,7 +318,7 @@ export function criarTarefasDelegadasMemoria(quem: () => Pessoa | null, paraQuem
       conferirAnexos(null, anexos);
       const em = new Date().toISOString();
       const numero = lista.reduce((m, t) => Math.max(m, t.numero), 0) + 1;
-      const t = d.comAnexos(d.nova(r, { id: 'td-' + idNovo(), numero, por, em }), subir(anexos, por.nome, em), por.nome, em);
+      const t = d.comAnexos(d.novaComParticipantes(r, { id: 'td-' + idNovo(), numero, por, em }), subir(anexos, por.nome, em), por.nome, em);
       lista = [...lista, t];
       mudou();
       return t.id;

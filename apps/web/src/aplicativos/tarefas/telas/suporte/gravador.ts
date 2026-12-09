@@ -8,6 +8,23 @@ export function salvarLink(url: string, nome: string): void {
   a.click();
 }
 
+/** o toque curto da mensagem nova; o navegador só deixa depois do primeiro clique na página */
+export function tocarAviso(): void {
+  const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(), t = c.currentTime;
+  o.frequency.setValueAtTime(880, t); o.frequency.setValueAtTime(1175, t + 0.11);
+  g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+  o.connect(g).connect(c.destination);
+  o.onended = () => { void c.close(); };
+  o.start(t); o.stop(t + 0.36);
+}
+
+/** a conversa exportada, num arquivo de texto */
+export function salvarTexto(texto: string, nome: string): void {
+  const url = URL.createObjectURL(new Blob([texto], { type: 'text/plain;charset=utf-8' }));
+  salvarLink(url, nome);
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
 const TIPO = 'audio/mp4;codecs=mp4a.40.2';
 const podeGravar = () => typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices && MediaRecorder.isTypeSupported(TIPO);
 

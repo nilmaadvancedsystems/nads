@@ -330,7 +330,7 @@ async function atenderLote(p) {
 // o e-mail do outro), em grupos de MAX_CCO. Só admin pede (regras do banco);
 // aqui confere de novo pelo cadastro de quem pediu. O arquivo chega em
 // pedaços base64 em solicitacoesEmail/{id}/partes/{n} e é apagado depois.
-const TIPOS_DE_ANEXO = /^(application\/pdf|image\/(jpeg|png)|application\/(msword|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet))|application\/vnd\.ms-excel|text\/(plain|csv)|audio\/mp4)$/;
+const TIPOS_DE_ANEXO = /^(application\/pdf|image\/(jpeg|png)|application\/(msword|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet))|application\/vnd\.ms-excel|text\/(plain|csv)|audio\/(mp4|mpeg)|video\/mp4)$/;
 const MAX_ANEXO = 5 * 1024 * 1024;
 // o arquivo que a tela subiu em pedaços (solicitacoesEmail/{id}/partes/{n})
 async function lerAnexoDasPartes(p, ref) {

@@ -253,7 +253,43 @@ function Propriedades({ vm }: { vm: Vm }) {
         <label className="tdl-ja-fazendo"><input type="checkbox" checked={vm.jaFazendo} onChange={e => vm.setJaFazendo(e.target.checked)} />Já estava fazendo</label>
       )}
       {!travado && <EntregaDoOfficeBoy vm={vm} />}
+      <TarefaEmConjunto vm={vm} so={travado} />
     </div>
+  );
+}
+
+/**
+ * a Tarefa em conjunto (a novidade 'tarefa-em-conjunto'; Vitor, 08/12/2026: "na secao de delegar tem essa opcao, onde vem com o
+ * criador marcado e ele marca outras pessoas para ver aquela tarefa"; "Coloca uma box especial para isso"): a box destacada com a
+ * caixinha; ligada, a equipe com a foto. Quem criou e quem faz vêm marcados e não desmarcam. Só para ler (quem foi marcado, quem
+ * faz, a concluída), mostra só quem está na tarefa.
+ */
+function TarefaEmConjunto({ vm, so }: { vm: Vm; so: boolean }) {
+  const c = vm.conjunto;
+  if (!c.pode || (so && !c.ligado)) return null;
+  const pessoas = so ? c.pessoas.filter(p => p.marcada) : c.pessoas;
+  const texto = <span className="tdl-conjunto-texto"><b>Tarefa em conjunto</b><span>{so ? 'Quem vê esta tarefa' : 'Marque quem mais vai ver esta tarefa'}</span></span>;
+  return (
+    <section className={'tdl-conjunto' + (c.ligado ? ' ligada' : '')} aria-label="Tarefa em conjunto">
+      {so ? <div className="tdl-conjunto-topo"><span className="tdl-conjunto-icone"><Icone nome="equipe" /></span>{texto}</div> : (
+        <label className="tdl-conjunto-topo">
+          <span className="tdl-conjunto-icone"><Icone nome="equipe" /></span>{texto}
+          <input type="checkbox" checked={c.ligado} onChange={c.alternar} aria-label="Tarefa em conjunto" />
+        </label>
+      )}
+      {c.ligado && (
+        <div className="tdl-conjunto-pessoas" role="group" aria-label="Quem vê a tarefa">
+          {pessoas.map(p => {
+            const papel = p.papel === 'criou' ? 'criou' : p.papel === 'faz' ? 'faz a tarefa' : '';
+            const dentro = <><FotoDaPessoa p={p} /><span>{p.nome}{papel && <span className="fraco"> · {papel}</span>}</span>{p.marcada && !so && <Icone nome="check" />}</>;
+            return so || p.papel
+              ? <span key={p.uid} className="tdl-conjunto-pessoa marcada fixa">{dentro}</span>
+              : <button key={p.uid} type="button" className={'tdl-conjunto-pessoa' + (p.marcada ? ' marcada' : '')} aria-pressed={p.marcada} onClick={() => c.alternarPessoa(p)}>{dentro}</button>;
+          })}
+        </div>
+      )}
+      {c.ligado && !so && <p className="tdl-conjunto-dica">Quem for marcado só vê: não inicia, não conclui e não muda a tarefa.</p>}
+    </section>
   );
 }
 
@@ -749,7 +785,7 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
               <DatasDaTarefa datas={vm.datas} envio={vm.documentos.ehEnvio} />
               {/* sem a frase da concluída (Vitor, 13/11/2026: "Tarefa concluída: fica só para consulta. remove essa frase") */}
               {concluida ? null
-                : so ? <p className="hint">Só quem criou a tarefa e o responsável mudam esta tarefa.</p>
+                : so ? <p className="hint">{vm.conjunto.ligado ? 'Marcaram você para ver. ' : ''}Só quem criou a tarefa e o responsável mudam esta tarefa.</p>
                 : !vm.criouEu && <p className="hint">O prazo, a prioridade, os clientes e para quem só quem criou a tarefa muda.</p>}
               {vm.erro && <Alerta naLinha titulo={vm.erro} />}
             </div>
