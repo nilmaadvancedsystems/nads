@@ -131,7 +131,7 @@ let registrarDiag = () => {};
 let registrarPausa = () => {};
 
 /** Roda um roteiro; PASSO: … vira passo; RESULTADO: {…} é o fim; o sinal (o prazo da fila) mata o roteiro. */
-function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}) {
+function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}, extra = {}) {
   const roteiro = ROTEIROS[relatorio] || ROTEIROS_OPCIONAIS[relatorio];
   if (ROTEIROS_OPCIONAIS[relatorio] && !fs.existsSync(roteiro)) return Promise.resolve({ ok: false, erro: 'falta o roteiro ' + path.basename(roteiro) + ' neste PC (o robô ainda não aprendeu esse caminho)' });
   const args = relatorio === 'olhar' ? [a.pasta, ...(a.modo ? [a.modo] : [])]
@@ -168,6 +168,10 @@ function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}) {
       for (const l of linhas) {
         const ps = l.match(/^PAUSA:\s*(.+)$/);
         if (ps) { registrarPausa(ps[1].trim()); continue; }
+        // o roteiro esperando o Contábil trabalhar (o razão grande, 09/12/2026): vivo, e o teto maior que ele pede
+        if (/^VIVO:/.test(l)) { if (extra.vivo) extra.vivo(); continue; }
+        const pz = l.match(/^PRAZO:\s*(\d+)/);
+        if (pz) { if (extra.prazo) extra.prazo(Number(pz[1])); continue; }
         // o roteiro do SCI escreve em português simples (27/11/2026): cada linha é um passo; "pronto: <arquivo> (n bytes)" é o
         // fim que deu certo, "parei: …" e "o SCI … não está aberto" são o erro
         if (relatorio === 'sciLancamentos' || relatorio === 'sciBalancete' || relatorio === 'sciExcluir' || relatorio === 'sciImportar') {
@@ -280,7 +284,7 @@ function iniciarAlterdata(db, log) {
     // pronto desde quando: logo depois de abrir (o login, o Guia) o Contábil ainda carrega e não responde (05/11/2026: o
     // pedido feito na hora deu "Window is not responding"); o pedido só é pego com ASSENTAR_MS de Contábil pronto
     if (estado !== 'ok') okDesde = 0; else if (!okDesde) okDesde = acabouDeLigar ? Date.now() - ASSENTAR_MS : Date.now();
-    if (estado === 'ok') loginParado = '';   // alguém (ou o robô) entrou: se o login tinha falhado, vale tentar de novo depois
+    if (estado === 'ok') { loginParado = ''; if (avisoContabil) { avisoContabil = null; log('Alterdata: o Contábil está aberto e logado; tirei o aviso da barra'); } }   // alguém (ou o robô) entrou
     // só quando o estado ou o login mudam ou, sem mudança, a cada 5 min (batimento.js; 10/11/2026, consumo do banco: era a
     // cada verificação, 1 por minuto; a página Alterdata da empresa dá o sinal por velho depois de 12 min)
     if (r.fiscal && r.fiscal !== estadoFiscal) { log('Alterdata: o Fiscal deste ' + ONDE + ' está ' + (ESTADOS[r.fiscal] || r.fiscal)); estadoFiscal = r.fiscal; }
@@ -345,6 +349,35 @@ function iniciarAlterdata(db, log) {
       painel.modulo('alterdata', 'Alterdata', false, 'o login do robô não deu: ' + loginParado);
       await estadoDoc.set({ maquinas: { [ONDE]: { login: loginParado, em: agora() } } }, { merge: true }).catch(() => {});
     } finally { entrando = false; }
+  }
+
+  // O Contábil fechado no PC de uma pessoa (09/12/2026): o mesmo caminho do "Abrir alguma aplicação" que o Vitor gravou
+  // (alterdata_abrir.py: o botão Contábil do WPHD, que entra com a sessão do WPHD, sem senha; o "Ver depois" do Guia). No máximo
+  // uma vez a cada 3 min. Abriu na tela de login: não digita nada, a barra avisa e o pedido espera alguém entrar.
+  let avisoContabil = null, abriuPeloWphdEm = 0;
+  async function abrirPeloWphd(est) {
+    if (est === 'login') {
+      if (!avisoContabil) log('Alterdata: o Contábil está na tela de login; o robô não digita senha: espero você entrar');
+      avisoContabil = ['O Contábil pede login', 'Entre nele; o robô não digita senha'];
+      return est;
+    }
+    if (Date.now() - abriuPeloWphdEm < 3 * 60 * 1000) return est;
+    abriuPeloWphdEm = Date.now();
+    // já tem um Contábil rodando (abrindo, ou minimizado sem janela à mostra): o abrir só traz de volta, não abre outro
+    log('Alterdata: o Contábil deste ' + ONDE + ' está fechado; abrindo pelo WPHD (sem senha)');
+    painel.modulo('alterdata', 'Alterdata', false, 'abrindo o Contábil pelo WPHD');
+    const r = await rodarPy(ROTEIROS_OPCIONAIS.abrirPrograma, ['contabil'], 150 * 1000).finally(() => { fimDoRobo = Date.now(); });
+    let res = { ok: false, erro: 'o roteiro de abrir parou sem resultado' };
+    try { const m = r.out.match(/RESULTADO:\s*(\{.*\})/); if (m) res = JSON.parse(m[1]); } catch (_) { /* mal escrito */ }
+    if (!res.ok) {
+      log('Alterdata: não abri o Contábil pelo WPHD: ' + res.erro);
+      avisoContabil = /login/i.test(String(res.erro)) ? ['O Contábil pede login', 'Entre nele; o robô não digita senha']
+        : ['Não abri o Contábil', String(res.erro || '').slice(0, 60)];
+      return /login/i.test(String(res.erro)) ? 'login' : est;
+    }
+    log('Alterdata: abri o Contábil pelo WPHD (' + res.janela + ')');
+    // recém-aberto: espera assentar (o pedido volta à vez depois do ASSENTAR_MS)
+    return verificar(true);
   }
 
   // Três pedidos seguidos sem a janela abrir (a fila pede): fecha o Contábil (wcont.exe) e abre de novo pelo mesmo caminho do
@@ -436,6 +469,9 @@ function iniciarAlterdata(db, log) {
       // abrir um programa pelo WPHD (02/12/2026) também não: o Contábil pode nem estar aberto
       // os pagamentos da Receita (03/12/2026) são no Chrome do robô: também não dependem do Contábil
       const doSci = ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'pagamentosReceita'].includes(ped.data().tipo);
+      // o Contábil fechado no PC (09/12/2026, o Vitor: "sempre deixo o Alterdata aberto"; se não estiver, o robô abre outro Contábil e
+      // entra na empresa, sem digitar senha): abre pelo WPHD, como o Vitor faz; pedindo login, para e avisa na barra
+      if (DONO_UID && !doSci && !doFiscal && (est === 'fechado' || est === 'login')) est = await abrirPeloWphd(est);
       // o razão de uma conta usa o Contábil (o de sempre)
       if (!doSci && (doFiscal ? estadoFiscal !== 'ok' : est !== 'ok')) return null;   // fica para a máquina que estiver pronta
       // acabou de abrir: espera assentar e tenta de novo (o pedido continua pendente)
@@ -510,8 +546,8 @@ function iniciarAlterdata(db, log) {
   // esperando: a pessoa está mexendo no PC e o roteiro espera 10 s sem ela mexer para seguir (com_pausa.py, 09/12/2026)
   let paradoDesde = 0, paradoMs = 0, volte = '', esperando = false;
   const andou = () => { if (paradoDesde) paradoMs += Date.now() - paradoDesde; paradoDesde = 0; volte = ''; esperando = false; };
-  async function rodarComSessao(relatorio, a, passo, sinal, clique) {
-    if (ONDE !== 'servidor') return rodarRoteiro(relatorio, a, nome => { etapaAgora = String(nome); return passo(nome); }, sinal, clique).finally(andou);
+  async function rodarComSessao(relatorio, a, passo, sinal, clique, extra) {
+    if (ONDE !== 'servidor') return rodarRoteiro(relatorio, a, nome => { etapaAgora = String(nome); return passo(nome); }, sinal, clique, extra).finally(andou);
     const antes = await prepararSessao().catch(e => ({ ok: true, feito: 'não consegui ver a sessão: ' + e.message }));
     if (antes.feito) log('Alterdata: ' + antes.feito);
     if (!antes.ok) {
@@ -520,7 +556,7 @@ function iniciarAlterdata(db, log) {
       return { ok: false, erro: antes.erro };
     }
     ultimaSessao = '';
-    const r = await rodarRoteiro(relatorio, a, passo, sinal, clique);
+    const r = await rodarRoteiro(relatorio, a, passo, sinal, clique, extra);
     if (r.ok || (sinal && sinal.aborted)) return r;
     const p = await rodarPy(ROTEIRO_SESSAO, [], 60 * 1000);
     let depois = null;
@@ -649,7 +685,7 @@ function iniciarAlterdata(db, log) {
       return {
         rodando: r && { nome: r.nome, etapa: esperando ? 'Esperando 10 s sem você mexer' : etapaAgora, seg: Math.round(((paradoDesde || Date.now()) - r.desde - paradoMs) / 1000), parado: !!paradoDesde, volte, podeParar: fila.podeParar() },
         fila: naFila().map(id => pendentes.get(id).nome), pausado: pausaLocal.estaPausado('alterdata'),
-        aviso: pausaPorGente ? ['Esperando você', 'Começo com 15 s sem mexer'] : null,
+        aviso: avisoContabil || (pausaPorGente ? ['Esperando você', 'Começo com 15 s sem mexer'] : null),
       };
     },
     // o Pausar dele vale mais que a espera de quem mexe: fica pausado até ele continuar

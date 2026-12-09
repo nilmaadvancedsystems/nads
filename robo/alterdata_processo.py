@@ -243,3 +243,115 @@ def garantir_ponto(h, x, y):
     tirar_outros_da_frente(h)
     trazer_para_frente(h)
     return ponto_e_do(h, x, y)
+
+
+# ---------------------------------------------------------------- o ESC e o fechar só onde pode (09/12/2026)
+# O que aconteceu (09/12/2026, das 15:03 às 15:19 de Brasília): a limpeza depois de um erro (alterdata_limpar.py) mandava fechar
+# (WM_CLOSE) toda janela do Alterdata que não fosse exatamente a TfrmPrincipal, e o WPHD é a TfrmPrincipalPhd: o WPHD recebia o
+# "fechar" quatro vezes seguidas, perguntava se era para sair (TMessageForm) e ficava na frente do Contábil; todo pedido seguinte
+# parava com "a janela TfrmPrincipalPhd está na frente" e, no fim, o Contábil fechou. O Vitor: "de alguma maneira o robô tá
+# querendo fechar o Alterdata, pode ser muitos ESCs ou algo do tipo". A regra, para todos os robôs:
+#   - ESC e fechar só numa janela do Contábil ou do Fiscal (pelo .exe), e nunca numa janela principal (TfrmPrincipal*, o WPHD
+#     inclusive), nem na de login, nem na TApplication;
+#   - o ESC pelo teclado só sai com a janela certa na frente; se ela não vier para a frente, não sai ESC nenhum;
+#   - a pergunta leva Não/Cancelar/Fechar, nessa ordem; OK só no aviso que não tem Sim.
+
+def _classe(h):
+    import win32gui
+    try:
+        return win32gui.GetClassName(h) or ''
+    except Exception:
+        return ''
+
+
+def principal_ou_login(h):
+    """A janela não pode levar ESC nem fechar: a principal de qualquer programa do Alterdata (o WPHD é a TfrmPrincipalPhd), a de
+    login e a TApplication."""
+    c = _classe(h)
+    return c.startswith('TfrmPrincipal') or c.startswith('TfrmLogin') or c == 'TApplication'
+
+
+def do_contabil_ou_fiscal(h):
+    """A janela é do Contábil (wcont.exe) ou do Fiscal, com certeza (o .exe lido). O WPHD, o DP e outro programa não são."""
+    return do_contabil_certo(h) or do_fiscal(h)
+
+
+def pode_fechar(h):
+    """ESC ou WM_CLOSE nesta janela não fecha o Alterdata: é do Contábil/Fiscal e não é principal, login nem TApplication."""
+    import win32gui
+    try:
+        return bool(h) and win32gui.IsWindow(h) and not principal_ou_login(h) and do_contabil_ou_fiscal(h)
+    except Exception:
+        return False
+
+
+def botao_na_ordem(h, rotulos):
+    """O primeiro botão visível da janela na ordem dos rótulos (a ordem vale: Não antes de Cancelar antes de OK), ou None."""
+    import win32gui
+    achou = {}
+
+    def ver(c, _):
+        try:
+            if win32gui.IsWindowVisible(c):
+                t = (win32gui.GetWindowText(c) or '').replace('&', '').strip().lower()
+                achou.setdefault(t, c)
+        except Exception:
+            pass
+        return True
+    try:
+        win32gui.EnumChildWindows(h, ver, None)
+    except Exception:
+        pass
+    for r in rotulos:
+        c = achou.get(r.replace('&', '').strip().lower())
+        if c:
+            return c
+    return None
+
+
+def botao_para_nao(h):
+    """Na pergunta do Contábil: Não, Cancelar ou Fechar; OK só no aviso sem Sim (um "Deseja sair? OK/Cancelar" leva Cancelar)."""
+    b = botao_na_ordem(h, ('Não', 'Nao', 'No', 'Cancelar', 'Cancel', 'Fechar'))
+    if b:
+        return b
+    if botao_na_ordem(h, ('Sim', 'Yes')):
+        return None
+    return botao_na_ordem(h, ('OK', 'Ok'))
+
+
+def esc_seguro(h, log=None):
+    """Um ESC só na janela h: ela tem de poder fechar (pode_fechar) e estar na frente. Devolve se mandou."""
+    import time
+    import win32gui
+    from pywinauto import keyboard
+    diz = log or (lambda t: print('TELA: ' + t, flush=True))
+    if not pode_fechar(h):
+        diz('não mandei ESC: a janela ' + _classe(h) + ' não é uma janela do Contábil que se fecha')
+        return False
+    trazer_para_frente(h)
+    time.sleep(.2)
+    f = win32gui.GetForegroundWindow()
+    if f != h and _raiz(f) != h:
+        diz('não mandei ESC: a janela da frente é ' + _classe(f) + ', não a ' + _classe(h))
+        return False
+    keyboard.send_keys('{ESC}')
+    return True
+
+
+def esc_no_menu(menu, log=None):
+    """O menu aberto da faixa (TdxBarSubMenuControl) fecha com ESC; só manda com o menu ainda à mostra e a janela da frente do
+    Contábil (o menu fica com o teclado). Devolve se mandou."""
+    import win32gui
+    from pywinauto import keyboard
+    diz = log or (lambda t: print('TELA: ' + t, flush=True))
+    try:
+        if not (win32gui.IsWindow(menu) and win32gui.IsWindowVisible(menu)) or not do_contabil_ou_fiscal(menu):
+            return False
+        f = win32gui.GetForegroundWindow()
+        if not do_contabil_ou_fiscal(f):
+            diz('não mandei ESC no menu: a janela da frente é ' + _classe(f) + ', de outro programa')
+            return False
+    except Exception:
+        return False
+    keyboard.send_keys('{ESC}')
+    return True

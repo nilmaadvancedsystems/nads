@@ -123,6 +123,8 @@ function linhasDoRazao(arquivo) {
   } catch (_) { return -1; }
 }
 const CLIQUE_MS = 700;
+// o teto que um roteiro pode pedir para o pedido inteiro (o razão grande, 09/12/2026): 60 min
+const MAX_PRAZO_MIN = 60;
 
 // O Contábil que não responde (07/11/2026: 38 pedidos da 571 seguidos, todos "a janela não abriu", um por minuto depois de um
 // reinício): três falhas de ambiente seguidas fecham e reabrem o Contábil uma vez (reabrirContabil); se continuar, a fila
@@ -353,8 +355,21 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // o prazo conta desde o último passo (09/12/2026): a exclusão de 5 lançamentos anda, mas o Contábil às vezes leva 4 a 5 min
     // para filtrar uma pesquisa, e os 9 min do pedido inteiro paravam no meio um pedido que estava andando. Agora para o que fica
     // limiteMs sem andar nenhum passo, e nenhum passa de 3 vezes o limiteMs no total
-    let falta = limiteMs, total = 3 * limiteMs, antes = Date.now(), ultimoPasso = Date.now();
+    let falta = limiteMs, total = 3 * limiteMs, antes = Date.now(), ultimoPasso = Date.now(), teto = 3 * limiteMs;
+    const comeco = Date.now();
     const andouUmPasso = (...a) => { ultimoPasso = Date.now(); return passo(...a); };
+    // o razão grande (09/12/2026, o Caixa da 66 com 39 mil lançamentos: a consulta e o Excel levam muitos minutos, e não há relatório
+    // mais leve): o roteiro diz que está vivo enquanto o Contábil trabalha (VIVO:, vale como passo, sem ir para a lista de passos) e,
+    // quando vê que é grande, pede um teto maior (PRAZO: <min>, até MAX_PRAZO_MIN). O que fica parado de verdade para do mesmo jeito
+    const extra = {
+      vivo: () => { ultimoPasso = Date.now(); },
+      prazo: min => {
+        const novo = Math.min(Math.max(Number(min) || 0, 0), MAX_PRAZO_MIN) * 60 * 1000;
+        if (novo <= teto) return;
+        total += novo - teto; teto = novo;
+        log('Alterdata: o roteiro pediu mais tempo: até ' + Math.round(novo / 60000) + ' min no total (' + Math.round((Date.now() - comeco) / 60000) + ' min até agora)');
+      },
+    };
     const prazo = new Promise(resolve => {
       // parado pelo Pausar da barra (08/12/2026), o tempo não conta
       const olhar = () => {
@@ -366,7 +381,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
         ctl.abort();
         resolve({ ok: false, prazo: true, erro: total > 0
           ? 'passou de ' + Math.round(limiteMs / 60000) + ' min sem andar; o robô parou e seguiu a fila'
-          : 'passou de ' + Math.round(3 * limiteMs / 60000) + ' min sem terminar; o robô parou e seguiu a fila' });
+          : 'passou de ' + Math.round(teto / 60000) + ' min sem terminar; o robô parou e seguiu a fila' });
       };
       relogio = setTimeout(olhar, Math.min(falta, 1000));
     });
@@ -380,7 +395,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       }, cancelarVerificarMs);
     });
     try {
-      return await Promise.race([rodar(relatorio, args, typeof passo === 'function' ? andouUmPasso : passo, ctl.signal, clique).catch(e => ({ ok: false, erro: e.message })), prazo, cancelou]);
+      return await Promise.race([rodar(relatorio, args, typeof passo === 'function' ? andouUmPasso : passo, ctl.signal, clique, extra).catch(e => ({ ok: false, erro: e.message })), prazo, cancelou]);
     } finally { clearTimeout(relogio); clearInterval(vigia); pararAgora = null; }
   }
 
@@ -659,6 +674,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // e "editar" (troca a conta credora do lançamento da primeira linha, só se o valor e o crédito antigo baterem)
     const L = p.lancamento && typeof p.lancamento === 'object' ? p.lancamento : {};
     const contaOk = v => typeof v === 'string' && /^[0-9]{1,10}$/.test(v);
+    const valorTotalOk = v => v === undefined || (typeof v === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(v));
     const lancamento = !razaoConta ? null
       : L.acao === 'explorarLote' && typeof L.lote === 'string' && /^[A-Za-z0-9 /]{1,40}$/.test(L.lote) ? { acao: L.acao, lote: L.lote }   // a pesquisa pela descrição (07/12/2026): só olha
       : ['explorar', 'explorarInserir', 'explorarLote', 'conciliar'].includes(L.acao) ? { acao: L.acao }
@@ -676,7 +692,8 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
           // e "inserir" (03/12/2026: um lançamento novo no lote MOVIMENTO [ano] já existente, desde 04/12/2026: a data, o valor, as contas e o histórico)
           // e "editarValor" (03/12/2026: o pagamento da rescisão pelo caixa vira o líquido do TRCT; a trava do nome exige "caixa")
           : L.acao === 'editarValor' && contaOk(L.debito) && contaOk(L.credito) && [L.valor, L.valorNovo].every(v => typeof v === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(v))
-            ? { acao: 'editarValor', valor: L.valor, valorNovo: L.valorNovo, debito: L.debito, credito: L.credito }
+            && valorTotalOk(L.valorTotal)
+            ? { acao: 'editarValor', valor: L.valor, valorNovo: L.valorNovo, debito: L.debito, credito: L.credito, ...(L.valorTotal ? { valorTotal: L.valorTotal } : {}) }
           // e "editarDebito" (03/12/2026: o pagamento do banco lançado com a devedora errada; o banco, a credora, nunca muda)
           : L.acao === 'editarDebito' && contaOk(L.debito) && contaOk(L.debitoAntes) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
             && (L.historicoCodigo === undefined || (typeof L.historicoCodigo === 'string' && /^[0-9]{1,6}$/.test(L.historicoCodigo)))
@@ -685,7 +702,10 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
             && (L.historico === undefined || (typeof L.historico === 'string' && /^[A-Za-zÀ-ú0-9 .,<>\/()º°-]{3,200}$/.test(L.historico)))
             // o Documento (03/12/2026, o ICMS antecipação: "no documento colocar o número do DAE")
             && (L.documento === undefined || (typeof L.documento === 'string' && /^[A-Za-z0-9 .\/-]{1,30}$/.test(L.documento)))
-            ? { acao: 'editarDebito', valor: L.valor, debito: L.debito, debitoAntes: L.debitoAntes, historicoCodigo: L.historicoCodigo || '', referencia: L.referencia || '', historico: L.historico || '', data: L.data || '', documento: L.documento || '' }
+            // o lançamento múltiplo (09/12/2026, a 66: o PIX de 5.928,18 com a partida de 154,20 no 10101): o valor é o da partida e o
+            // valorTotal, o do lançamento (o que a linha do banco mostra e a pesquisa procura); só a partida troca
+            && valorTotalOk(L.valorTotal)
+            ? { acao: 'editarDebito', valor: L.valor, debito: L.debito, debitoAntes: L.debitoAntes, historicoCodigo: L.historicoCodigo || '', referencia: L.referencia || '', historico: L.historico || '', data: L.data || '', documento: L.documento || '', ...(L.valorTotal ? { valorTotal: L.valorTotal } : {}) }
           // e "excluir" (04/12/2026: os pagamentos de energia da 237 em dobro pelo Caixa): data, valor, débito e crédito conferidos
           // no lançamento antes; com simular, responde Não à pergunta e devolve a foto
           : L.acao === 'excluir' && contaOk(L.debito) && contaOk(L.credito) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
@@ -1176,6 +1196,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const ok = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
     if (!ok.test(p.competencia || '') || !ok.test(p.ate || '')) { await banco.atualizar(id, { status: 'erro', erro: 'período inválido', andamento: fimSt('erro'), fimEm: agora() }); return; }
     const contaOk = v => typeof v === 'string' && /^[0-9]{1,10}$/.test(v);
+    const valorTotalOk = v => v === undefined || (typeof v === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(v));
     const pc = p.contas && typeof p.contas === 'object' ? p.contas : {};
     const contas = { rescisoes: contaOk(pc.rescisoes) ? pc.rescisoes : '21303', salarios: contaOk(pc.salarios) ? pc.salarios : '21301', inss: contaOk(pc.inss) ? pc.inss : '21401' };
     const corrigir = p.corrigir !== false;

@@ -234,13 +234,15 @@ def fechar_visualizacao(pv):
             if jeito == 'sistema':
                 win32gui.PostMessage(pv, win32con.WM_SYSCOMMAND, win32con.SC_CLOSE, 0)
             elif jeito == 'esc':
-                try:
-                    win32gui.ShowWindow(pv, win32con.SW_SHOW)
-                    win32gui.SetForegroundWindow(pv)
-                except Exception:
-                    pass
-                time.sleep(.3)
-                keyboard.send_keys('{ESC}')
+                # 09/12/2026: o ESC só com a visualização na frente (se ela não vier, o ESC ia para a janela que estivesse lá)
+                # (a visualização é do DP: o esc_seguro, que é do Contábil e do Fiscal, não vale; a mesma conferência aqui)
+                import alterdata_processo as _p
+                win32gui.ShowWindow(pv, win32con.SW_SHOW)
+                if not _p.principal_ou_login(pv):
+                    _p.trazer_para_frente(pv)
+                    time.sleep(.3)
+                    if win32gui.GetForegroundWindow() == pv:
+                        keyboard.send_keys('{ESC}')
             else:
                 win32gui.PostMessage(pv, win32con.WM_CLOSE, 0, 0)
         except Exception:

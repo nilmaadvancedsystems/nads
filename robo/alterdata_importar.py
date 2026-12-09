@@ -379,16 +379,26 @@ try:
         print('TELA: não liberei o Contábil: ' + str(e)[:200], flush=True)
         if 'alterdata_faixa' not in sys.modules:
             fim(ok=False, erro='não carreguei o alterdata_faixa.py: ' + str(e)[:200])
-    principal.set_focus()
+    import win32gui
+    import alterdata_processo as _proc
+
+    def para_frente(w):
+        # o set_focus do pywinauto levanta erro quando o Windows recusa (09/12/2026, com o WPHD perguntando na frente: "(2,
+        # 'SetForegroundWindow', 'O sistema não pode encontrar o arquivo especificado.')" e o roteiro parava sem dizer o porquê)
+        try:
+            w.set_focus()
+        except Exception:
+            _proc.trazer_para_frente(w.handle)
+    para_frente(principal)
     if not principal.is_maximized():
         principal.maximize()
     time.sleep(.3)
-    import win32gui
     if win32gui.GetForegroundWindow() != principal.handle:
-        principal.set_focus()
+        para_frente(principal)
         time.sleep(.3)
     if win32gui.GetForegroundWindow() != principal.handle:
-        fim(ok=False, erro='o Contábil não veio para a frente (outra janela por cima); não cliquei em nada')
+        frente = win32gui.GetForegroundWindow()
+        fim(ok=False, erro='o Contábil não veio para a frente (na frente: ' + (win32gui.GetClassName(frente) if frente else '?') + ' "' + (win32gui.GetWindowText(frente) or '')[:40] + '"); não cliquei em nada')
 
     # ── aba Lançamentos → Importação financeira, pelo nome (09/11/2026: pela posição medida no PC, no console de 1024x768
     # do servidor o clique caía noutro botão)
@@ -411,7 +421,7 @@ try:
     print('DIAG: janela ' + imp[0].class_name() + ' "' + (imp[0].window_text() or '') + '"', flush=True)
     CLASSE = imp[0].class_name()
     imp = imp[0]
-    imp.set_focus()
+    para_frente(imp)
     time.sleep(.4)
 
     # ── se a janela pedir o sistema: Importação texto ou planilha (Personalizado) → Avançar
