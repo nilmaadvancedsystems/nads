@@ -597,12 +597,23 @@ async function pedirPeloWhatsapp(db, origem, d) {
 async function telefoneDoCliente(db, clienteId, codigo) {
   const c = clienteId ? ((await db.collection('clientes').doc(String(clienteId)).get()).data() || null) : null;
   const cod = Number(String(codigo || (c && c.codigoOrigem) || '').replace(/\D/g, ''));
-  if (cod) {
-    const s = await db.collection('cadastro').where('codigo', '==', cod).limit(3).get().catch(() => null);
-    const w = s ? s.docs.map(x => (x.data() || {}).contato || {}).map(x => x.whatsapp).find(x => W.numeroDoWhatsapp(x)) : '';
-    if (w) return String(w);
-  }
+  const w = (await cadastrosDoCodigo(db, cod, 3)).map(x => (x.contato || {}).whatsapp).find(x => W.numeroDoWhatsapp(x));
+  if (w) return String(w);
   return c ? String(c.telefone || '') : '';
+}
+
+/**
+ * Os documentos do cadastro do código (09/12/2026, "o robo do whats ta lendo cadastro"): da cópia que a Área do Cliente já
+ * escuta no mesmo robô, sem ler o banco; sem ela (outra máquina, ou antes da primeira leitura), do banco.
+ */
+async function cadastrosDoCodigo(db, codigo, limite) {
+  const n = Number(codigo);
+  if (!Number.isFinite(n) || !n) return [];
+  let m;
+  try { m = require('./area-cliente').cadastroDoCodigo(n); } catch (e) { m = undefined; }
+  if (m !== undefined) return m ? [m] : [];
+  const s = await db.collection('cadastro').where('codigo', '==', n).limit(limite || 1).get().catch(() => null);
+  return s ? s.docs.map(d => d.data() || {}) : [];
 }
 
 /**
@@ -942,9 +953,8 @@ async function outrasEmpresas(numero, codigo) {
 
 /** Quem responde a empresa no setor (os uids). */
 async function responsaveisDe(codigo, setor) {
-  const n = Number(codigo);
-  const cad = Number.isFinite(n) ? (await st.db.collection('cadastro').where('codigo', '==', n).limit(1).get()).docs[0] : null;
-  return W.quemResponde(await equipeDoNads(), setor, cad ? ((cad.data() || {}).responsaveis || {})[setor] : '');
+  const [cad] = await cadastrosDoCodigo(st.db, codigo, 1);
+  return W.quemResponde(await equipeDoNads(), setor, cad ? (cad.responsaveis || {})[setor] : '');
 }
 
 /**
@@ -1281,8 +1291,8 @@ async function criarTarefaDaEquipe(e, r, oque, itens = []) {
   const codigo = Number(e.codigo);
   let nomeResp = '';
   if (Number.isFinite(codigo)) {
-    const cad = await db.collection('cadastro').where('codigo', '==', codigo).limit(1).get().catch(() => null);
-    nomeResp = cad && !cad.empty ? String(((cad.docs[0].data() || {}).responsaveis || {}).contabil || '') : '';
+    const [cad] = await cadastrosDoCodigo(db, codigo, 1);
+    nomeResp = cad ? String((cad.responsaveis || {}).contabil || '') : '';
   }
   const u = (nomeResp && equipe.find(x => W.chaveDoNome(x.nome) === W.chaveDoNome(nomeResp) && (x.departamento === 'contabil' || (x.roles || []).includes('contabil')))) || diretor;
   if (!u) { st.log('whatsapp: ninguém para receber a tarefa de', e.nome); return false; }
