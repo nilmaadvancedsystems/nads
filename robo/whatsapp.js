@@ -1062,6 +1062,9 @@ let baixarMidia = async m => baileys.downloadMediaMessage(m, 'buffer', {}, { log
 async function guardarArquivo(m, r, agora) {
   const teste = numerosDeTeste().some(t => W.mesmoNumero(t, r.numero));
   if (!chaves.liberado && !teste) return;
+  // o número do próprio escritório não é cliente (09/12/2026: a foto que a equipe encaminhou foi para a pasta da empresa de
+  // teste, "nao faz sentido"); o celular de teste continua guardando na empresa de teste
+  if (ehOEscritorio(r.numero)) return;
   const empresas = await empresasDoNumero(r.numero, teste);
   const conversa = atendimentos[r.numero] || null;
   const empresa = (conversa && conversa.empresa && empresas.find(e => e.codigo === conversa.empresa.codigo)) || (empresas.length === 1 ? empresas[0] : null);

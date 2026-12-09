@@ -433,6 +433,9 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('a 2ª em seguida não recebe outra confirmação', sock.mandadas.length, 1);
     await Z.receber(chega(CLIENTE_FONE, { documentMessage: { fileName: 'x.pdf', mimetype: 'application/pdf' } }, { id: 'ARQ3' }));
     igual('trava fechada: número de cliente que não é de teste não guarda', [...db._docs.keys()].filter(k => k.startsWith('enviosSecretario/') && !k.includes('/partes/')).length, 2);
+    const antes = sock.mandadas.length;
+    await Z.receber(chega(ESCRITORIO, { imageMessage: { caption: 'print do sistema' } }, { id: 'ARQ9' }));
+    igual('o número do escritório não é cliente: não guarda nem responde', [[...db._docs.keys()].filter(k => k.startsWith('enviosSecretario/') && !k.includes('/partes/')).length, sock.mandadas.length - antes], [2, 0]);
   }
   {
     // a resposta a um Mandei: o arquivo entra no ticket
