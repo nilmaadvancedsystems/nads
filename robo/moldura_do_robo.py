@@ -1,15 +1,23 @@
 # A moldura azul do robô no PC (09/12/2026, Vitor: "podia colocar nesse robo ao redor da tela piscando, em azul, para saber que
-# ele ta mexendo"). Uma borda fina em volta da tela principal, piscando, só enquanto o robô trabalha.
+# ele ta mexendo"; "se puder piscar mais forte, tipo a do claude cowork"). Um brilho azul em volta da tela principal, forte na
+# beirada e sumindo para dentro, pulsando suave, só enquanto o robô trabalha. O degradê são camadas finas, cada uma mais apagada.
 #
-# Não atrapalha o robô: são quatro faixas finas nas beiradas, sempre por cima, que nunca pegam o foco (o robô digita na janela da
-# frente) e deixam o clique passar (WS_EX_TRANSPARENT). Não aparecem na barra de tarefas nem no Alt+Tab.
+# E o cursor do mouse fica azul enquanto ele trabalha ("coloca um cursor azul bonitinho"); volta ao do Windows quando ele para,
+# quando esta janela fecha e, por garantia, toda vez que ela abre.
+#
+# Não atrapalha o robô: as faixas ficam nas beiradas, sempre por cima, nunca pegam o foco (o robô digita na janela da frente) e
+# deixam o clique passar (WS_EX_TRANSPARENT). Não aparecem na barra de tarefas nem no Alt+Tab, nem na leitura de pontos da tela
+# (alterdata_integracao_contabil.pedaco_da_tela): o BitBlt sem CAPTUREBLT não pega janela em camadas.
 #
 # Quem manda é o painel-do-robo.js (ligarMoldura): cada linha que chega é "1" (mostrar) ou "0" (esconder). Fechou a entrada, fecha.
 import ctypes
+import math
 import os
 import queue
+import struct
 import sys
 import threading
+import time
 
 WIN = os.name == 'nt'
 if WIN:
@@ -20,11 +28,11 @@ if WIN:
 
 import tkinter as tk  # noqa: E402
 
-AZUL = '#0078D4'        # o azul do Windows
-# mais grossa e piscando forte, de apagada a acesa (Vitor, no mesmo dia: "se puder piscar mais forte")
-GROSSURA = 12           # pixels
-PISCA_MS = 450
-FORTE, FRACO = 255, 0   # a transparência ao piscar (0 a 255): acesa e apagada
+AZUL = '#1E90FF'        # azul vivo
+CAMADAS, FINA = 10, 3   # o brilho: 10 camadas de 3 pixels, da beirada para dentro (30 pixels)
+QUADRO_MS = 40          # o pulso anda a cada 40 ms
+PULSO_S = 1.6           # uma ida e volta do pulso
+MINIMO = 0.35           # o mais apagado do pulso (1 = aceso)
 
 GWL_EXSTYLE = -20
 WS_EX_LAYERED, WS_EX_TRANSPARENT, WS_EX_TOPMOST = 0x80000, 0x20, 0x8
@@ -45,30 +53,118 @@ def deixar_passar(janela):
     return ctypes.c_void_p(h)
 
 
+# ---------- o cursor azul ----------
+OCR_NORMAL, SPI_SETCURSORS, SM_CXCURSOR = 32512, 0x57, 13
+SETA = [(0, 0), (0, 17), (4.6, 12.6), (12, 12)]     # a ponta arredondada, sem o cabo, numa grade de 32
+CURSOR = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'nads-alterdata', 'cursor-azul-2.cur')
+
+
+def _dentro(px, py, pol):
+    d = False
+    for i in range(len(pol)):
+        (x1, y1), (x2, y2) = pol[i], pol[i - 1]
+        if (y1 > py) != (y2 > py) and px < (x2 - x1) * (py - y1) / (y2 - y1) + x1:
+            d = not d
+    return d
+
+
+def _perto(px, py, pol, raio):
+    for i in range(len(pol)):
+        (x1, y1), (x2, y2) = pol[i], pol[i - 1]
+        dx, dy = x2 - x1, y2 - y1
+        t = max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / ((dx * dx + dy * dy) or 1)))
+        if (px - x1 - t * dx) ** 2 + (py - y1 - t * dy) ** 2 <= raio * raio:
+            return True
+    return False
+
+
+def cursor_azul(lado):
+    """O arquivo .cur da ponta azul arredondada, com contorno branco e sombra suave, do tamanho do cursor do PC (4x4 por ponto)."""
+    esc = lado / 32.0
+    canto, borda = 1.6 * esc, 1.5 * esc            # o arredondado da ponta e a grossura do contorno branco
+    ox = oy = 5.5 * esc
+    pol = [(ox + x * esc, oy + y * esc) for x, y in SETA]
+    sombra = [(x + .8 * esc, y + 1.4 * esc) for x, y in pol]
+    azul = (0x1E, 0x90, 0xFF)
+    linhas = []
+    for y in range(lado - 1, -1, -1):                 # o bitmap do .cur vai de baixo para cima
+        linha = bytearray()
+        for x in range(lado):
+            a = r = g = b = 0.0
+            for sy in range(4):
+                for sx in range(4):
+                    px, py = x + (sx + .5) / 4, y + (sy + .5) / 4
+                    if _dentro(px, py, pol) or _perto(px, py, pol, canto):
+                        cor, peso = azul, 1.0
+                    elif _perto(px, py, pol, canto + borda):
+                        cor, peso = (255, 255, 255), 1.0
+                    elif _dentro(px, py, sombra) or _perto(px, py, sombra, canto + borda + .8 * esc):
+                        cor, peso = (0, 0, 0), .28
+                    else:
+                        continue
+                    a += peso
+                    r, g, b = r + cor[0] * peso, g + cor[1] * peso, b + cor[2] * peso
+            linha += bytes((int(b / a), int(g / a), int(r / a), int(a * 255 / 16)) if a else (0, 0, 0, 0))
+        linhas.append(bytes(linha))
+    imagem = b''.join(linhas)
+    mascara = bytes(((lado + 31) // 32) * 4 * lado)
+    cabeca = struct.pack('<IiiHHIIiiII', 40, lado, lado * 2, 1, 32, 0, len(imagem) + len(mascara), 0, 0, 0, 0)
+    dados = cabeca + imagem + mascara
+    quente = int(round(ox - canto * .5))
+    return struct.pack('<HHH', 0, 2, 1) + struct.pack('<BBBBHHII', lado % 256, lado % 256, 0, 0, quente, quente, len(dados), 22) + dados
+
+
+def trocar_cursor(azul):
+    """azul: a seta do Windows vira a azul; senão, volta o cursor do Windows (o que estiver escolhido no PC)."""
+    if not WIN:
+        return
+    u = ctypes.windll.user32
+    try:
+        if not azul:
+            u.SystemParametersInfoW(SPI_SETCURSORS, 0, None, 0)
+            return
+        if not os.path.exists(CURSOR):
+            os.makedirs(os.path.dirname(CURSOR), exist_ok=True)
+            with open(CURSOR, 'wb') as f:
+                f.write(cursor_azul(max(32, min(128, u.GetSystemMetrics(SM_CXCURSOR) or 32))))
+        u.LoadCursorFromFileW.restype = ctypes.c_void_p
+        h = u.LoadCursorFromFileW(CURSOR)
+        if h:
+            u.SetSystemCursor(ctypes.c_void_p(h), OCR_NORMAL)     # o Windows fica com o h (não precisa apagar)
+    except Exception:
+        pass
+
+
 SW_HIDE, SW_SHOWNOACTIVATE = 0, 4
 HWND_TOPMOST = -1
 SWP_NOSIZE, SWP_NOMOVE, SWP_NOACTIVATE = 0x1, 0x2, 0x10
 
 
 def main():
+    trocar_cursor(False)     # se a anterior caiu com o cursor azul, volta ao do Windows
     raiz = tk.Tk()
     raiz.withdraw()
     largura, altura = raiz.winfo_screenwidth(), raiz.winfo_screenheight()
-    lados = [(0, 0, largura, GROSSURA), (0, altura - GROSSURA, largura, GROSSURA),
-             (0, 0, GROSSURA, altura), (largura - GROSSURA, 0, GROSSURA, altura)]
-    faixas = []
+    faixas = []     # (janela, força da camada de 0 a 1)
     # criadas uma vez só, invisíveis (alfa 0), na partida do robô; depois só o Windows mostra e esconde, sem ativar a janela
-    for x, y, w, h in lados:
-        f = tk.Toplevel(raiz, bg=AZUL)
-        f.overrideredirect(True)
-        f.attributes('-alpha', 0.0)
-        f.attributes('-topmost', True)
-        f.geometry('%dx%d+%d+%d' % (w, h, x, y))
-        tk.Frame(f, bg=AZUL).pack(fill='both', expand=True)
-        faixas.append(deixar_passar(f))
+    for k in range(CAMADAS):
+        d = k * FINA
+        forca = (1 - k / CAMADAS) ** 2       # forte na beirada, sumindo para dentro
+        lados = [(d, d, largura - 2 * d, FINA), (d, altura - d - FINA, largura - 2 * d, FINA),
+                 (d, d + FINA, FINA, altura - 2 * d - 2 * FINA), (largura - d - FINA, d + FINA, FINA, altura - 2 * d - 2 * FINA)]
+        for x, y, w, h in lados:
+            if w <= 0 or h <= 0:
+                continue
+            f = tk.Toplevel(raiz, bg=AZUL)
+            f.overrideredirect(True)
+            f.attributes('-alpha', 0.0)
+            f.attributes('-topmost', True)
+            f.geometry('%dx%d+%d+%d' % (w, h, x, y))
+            tk.Frame(f, bg=AZUL).pack(fill='both', expand=True)
+            faixas.append((deixar_passar(f), forca))
     u = ctypes.windll.user32 if WIN else None
     if u:
-        for h in faixas:
+        for h, _ in faixas:
             u.ShowWindow(h, SW_HIDE)
 
     pedidos = queue.Queue()
@@ -79,21 +175,22 @@ def main():
         pedidos.put(None)
     threading.Thread(target=ler, daemon=True).start()
 
-    estado = {'ligada': False, 'forte': True}
+    estado = {'ligada': False, 'desde': 0.0, 'topo': 0.0}
 
-    def alfa(valor):
+    def brilho(nivel):
         if u:
-            for h in faixas:
-                u.SetLayeredWindowAttributes(h, 0, valor, LWA_ALPHA)
+            for h, forca in faixas:
+                u.SetLayeredWindowAttributes(h, 0, int(255 * forca * nivel), LWA_ALPHA)
 
     def mostrar(sim):
         if sim == estado['ligada'] or not u:
             return
         estado['ligada'] = sim
+        trocar_cursor(sim)
         if sim:
-            estado['forte'] = True
-            alfa(FORTE)
-        for h in faixas:
+            estado['desde'] = time.monotonic()
+            brilho(1)
+        for h, _ in faixas:
             if sim:
                 u.ShowWindow(h, SW_SHOWNOACTIVATE)
                 u.SetWindowPos(h, ctypes.c_void_p(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE)
@@ -111,15 +208,20 @@ def main():
         except queue.Empty:
             pass
         if estado['ligada']:
-            estado['forte'] = not estado['forte']
-            alfa(FORTE if estado['forte'] else FRACO)
-            # outra janela "sempre por cima" pode ter passado na frente
-            for h in faixas:
-                u.SetWindowPos(h, ctypes.c_void_p(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE)
-        raiz.after(PISCA_MS, tique)
+            t = (time.monotonic() - estado['desde']) / PULSO_S
+            brilho(MINIMO + (1 - MINIMO) * (0.5 + 0.5 * math.cos(2 * math.pi * t)))
+            # outra janela "sempre por cima" pode ter passado na frente: de segundo em segundo, volta para cima
+            if time.monotonic() - estado['topo'] > 1:
+                estado['topo'] = time.monotonic()
+                for h, _ in faixas:
+                    u.SetWindowPos(h, ctypes.c_void_p(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE)
+        raiz.after(QUADRO_MS, tique)
 
     raiz.after(100, tique)
-    raiz.mainloop()
+    try:
+        raiz.mainloop()
+    finally:
+        trocar_cursor(False)
 
 
 if __name__ == '__main__':
