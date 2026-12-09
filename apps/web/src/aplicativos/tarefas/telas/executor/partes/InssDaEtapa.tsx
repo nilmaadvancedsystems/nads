@@ -36,6 +36,51 @@ function Importado({ titulo, onExcluir }: { titulo: string; onExcluir: () => voi
   );
 }
 
+/**
+ * A competência trocada no histórico (09/12/2026, Vitor, na 287: "corrigindo da check no nads"): os lançamentos que a guia do mês
+ * seguinte pagou com a competência do mês anterior no histórico; cada um com o botão que pede ao robô só o texto novo, um por vez.
+ */
+function CompetenciaNoHistorico({ h }: { h: Inss['historicos'] }) {
+  return (
+    <FaixaQueAbre titulo="Competência no histórico" qtd={h.itens.length} aviso={!h.todosFeitos}>
+      <div className="imp-mov-caixa">
+        <p className="hint">
+          {h.todosFeitos
+            ? 'O robô corrigiu o histórico no Alterdata: puxe o razão de novo para a grade conferir.'
+            : 'A guia do mês seguinte pagou estes lançamentos, mas o histórico tem a competência do mês anterior. Só o texto do histórico muda: o valor e as contas ficam.'}
+        </p>
+        <div className="imp-mov">
+          <table className="table-compact">
+            <thead><tr><th>Data</th><th>Débito</th><th className="num">Valor</th><th>Histórico</th><th><span className="sr-only">Corrigir</span></th></tr></thead>
+            <tbody>
+              {h.itens.map(i => (
+                <tr key={i.chave}>
+                  <td>{i.data}</td>
+                  <td title={i.nomeDaDevedora}>{i.devedora}</td>
+                  <td className="num">{i.valor}</td>
+                  <td className="wrap">{i.historico}<span className="hint" style={{ display: 'block', marginTop: 2 }}>{i.de} → {i.para}</span></td>
+                  <td>
+                    {i.situacao === 'feito' ? <span title="Corrigido no Alterdata"><Icone nome="check" /> Corrigido</span>
+                      : i.situacao === 'andando' ? <span className="hint"><span className="btn-spinner" /> {h.rotulo} corrigindo…</span>
+                        : h.disponivel && i.aceito ? (
+                          <button type="button" className="btn btn-outline btn-sm" disabled={h.ocupado} onClick={() => { void i.pedir(); }}
+                            title={h.ocupado ? 'Espere o pedido que está no robô' : 'Pedir ao robô: o histórico fica "' + i.historicoNovo + '"'}>
+                            Corrigir a competência no histórico
+                          </button>
+                        ) : <span className="hint">{h.disponivel ? 'O robô não aceita este histórico' : 'Corrija no Alterdata'}</span>}
+                    {i.erro && <span className="ext-neg" style={{ display: 'block' }} title={i.erro}>{i.erro}</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {h.erro && <p className="ext-neg">{h.erro}</p>}
+      </div>
+    </FaixaQueAbre>
+  );
+}
+
 export function InssDaEtapa({ inss, conferir, teste = [], folha, so, conferenciaFgts }: {
   /** só uma parte (as abas Salários / INSS / FGTS da tela; Vitor, 07/10/2026); sem isso, tudo junto */
   so?: 'salarios' | 'inss' | 'fgts';
@@ -137,6 +182,7 @@ export function InssDaEtapa({ inss, conferir, teste = [], folha, so, conferencia
                   </tbody>
                 </table>
               </div>
+              {inss.historicos.itens.length > 0 && <CompetenciaNoHistorico h={inss.historicos} />}
               <FaixaQueAbre titulo="Lançamentos sugeridos" qtd={inss.sugestoes.length} aviso={inss.sugestoes.length > 0}>
                 <div className="imp-mov-caixa">
                   {/* numa linha só (Vitor, 08/10/2026): o período, a conta do INSS a recolher (o mesmo menu de conta da tabela;

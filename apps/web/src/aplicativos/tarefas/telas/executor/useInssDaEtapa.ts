@@ -11,6 +11,7 @@ import { useGuardado } from '../../../../comum/guardado';
 import { rotuloDaImportacao, useContabilDaEmpresa } from '../../../../comum/contabilDaEmpresa';
 import { useContaDoTipo } from './useContaDoTipo';
 import { useModelosDeHistorico } from '../../dados/useModelosDeHistorico';
+import { useHistoricoPeloRobo } from './useHistoricoPeloRobo';
 
 extrator.definirWorkerDoPdf(workerDoPdf);
 
@@ -58,6 +59,11 @@ export function useInssDaEtapa(chave: string, meses: readonly string[], balancet
   const [naoPagas, setNaoPagas] = useGuardado<string[]>('inss-nao-pagas|' + chave, []);
   // só as verbas exatas nos lançamentos sugeridos (Vitor, 19/11/2026; na final)
   const c = r && g ? t.conferirInss(r.razao, g.guias, meses, modelos, naoPagas, { soExatas: true }) : null;
+  // a competência trocada no histórico (09/12/2026, a 287): o robô corrige o texto, lançamento a lançamento
+  const historicos = useHistoricoPeloRobo({
+    chave, codigo: codigoDaEmpresa, empresa, conta: contaInss.trim() || contaDoRobo.conta,
+    trocadas: r && g ? t.competenciasTrocadasNoHistorico(r.razao, g.guias, meses, naoPagas) : [],
+  });
 
   async function importarRazao(f: File | null) {
     if (!f) return;
@@ -110,6 +116,8 @@ export function useInssDaEtapa(chave: string, meses: readonly string[], balancet
 
   return {
     importarRazao, importarGuias, lendo,
+    /** os lançamentos com a competência do histórico trocada e o pedido ao robô de cada um */
+    historicos,
     /** o botão Vitor do razão do INSS (19/11/2026): a conta do balancete (ou a digitada), senão a do dinâmico */
     robo: empresa ? { empresa, codigo: codigoDaEmpresa, conta: (contaInss.trim() || contaDoRobo.conta), informar: contaDoRobo.informar, meses } : null,
     temRazao: !!r, temGuias: !!g, pronto: !!c,
