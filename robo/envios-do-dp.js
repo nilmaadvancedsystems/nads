@@ -196,7 +196,7 @@ async function avisarDpPeloWhatsapp(db, d) {
     let teste = false;
     for (let k = 0; k < pdfs.length; k++) {
       const r = await Z.pedirPeloWhatsapp(db, 'documentosDp', {
-        clienteId: d.clienteId, cliente: d.empresa,
+        clienteId: d.clienteId, codigo: d.codigo, cliente: d.empresa,
         mensagem: (atende, sal) => (k === 0 ? W.mensagemDoDp({ cliente: d.empresa, competencia: d.competencia, quantos: pdfs.length, sal, semEmail: !!d.semEmail }, atende) : W.legendaDoArquivoDoDp(pdfs[k].nome, d.empresa, sal)),
         extra: { origem: d.origem || 'envio-dp', codigo: String(d.codigo), competencia: d.competencia, arquivoDrive: { id: String(pdfs[k].id), nome: String(pdfs[k].nome) }, esperarNoFreio: true, ordem: k },
         criadoPor: d.criadoPor || 'robô', criadoPorUid: d.criadoPorUid || '',
@@ -211,11 +211,15 @@ async function avisarDpPeloWhatsapp(db, d) {
   } catch (err) { return { erro: String(err.message || err).slice(0, 200) }; }
 }
 
-/** Por que o cliente não pode receber pelo WhatsApp agora ('' = pode): a chave desligada ou o telefone que falta. */
-async function motivoSemWhatsapp(db, clienteId) {
-  if (!require('./whatsapp').chavesDoWhatsapp().documentosDp) return 'o Envio pelo WhatsApp está desligado em DP › Configurações';
-  const c = clienteId ? (await db.collection('clientes').doc(String(clienteId)).get()).data() : null;
-  return require('./gerado/whatsapp').numeroDoWhatsapp(c && c.telefone) ? '' : 'o cliente está sem telefone com DDD no cadastro do Entregas';
+/**
+ * Por que o cliente não pode receber pelo WhatsApp agora ('' = pode): a chave desligada ou o WhatsApp que falta (o do Contato
+ * da empresa no nads; sem ele, o telefone do Entregas: robo/whatsapp.js › telefoneDoCliente).
+ */
+async function motivoSemWhatsapp(db, clienteId, codigo) {
+  const Z = require('./whatsapp');
+  if (!Z.chavesDoWhatsapp().documentosDp) return 'o Envio pelo WhatsApp está desligado em DP › Configurações';
+  const tel = await Z.telefoneDoCliente(db, clienteId, codigo);
+  return require('./gerado/whatsapp').numeroDoWhatsapp(tel) ? '' : 'o cliente está sem WhatsApp com DDD (em Empresas › Contato ou no Entregas)';
 }
 
 /** O id do cliente do Entregas (ativo) pelo código (para o telefone do aviso pelo WhatsApp). */

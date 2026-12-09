@@ -261,7 +261,7 @@ async function dispararLote(db, ref, lote, deps) {
         soWhatsapp = true;
         nome = EC.nomeDoAtivo(ativos, codigo) || '';
         // antes de gravar qualquer coisa: se não dá, os arquivos ficam e a pessoa pode mudar para e-mail
-        const motivo = await dp.motivoSemWhatsapp(db, dp.idDoAtivo(ativos, codigo));
+        const motivo = await dp.motivoSemWhatsapp(db, dp.idDoAtivo(ativos, codigo), codigo);
         if (motivo) throw new Error('não foi pelo WhatsApp: ' + motivo);
       } else {
         const d = await dp.destinatarios(db, codigo, ativos);

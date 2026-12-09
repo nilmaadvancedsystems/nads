@@ -69,7 +69,9 @@ function motivoParaNaoMandar(p, cliente, { liberado = LIBERADO_PARA_CLIENTES, te
   if (conhecido) return '';
   if (!cliente) return 'cliente não encontrado';
   // com e sem o 9 da frente é o mesmo celular: o WhatsApp de muita gente do DDD 38 é sem ele (08/12/2026)
-  if (!variantesDoNumero(numeroDoWhatsApp(cliente.telefone)).includes(para)) return numeroFormatado(para) + ' não é o telefone do cadastro deste cliente';
+  // o WhatsApp de Empresas › Contato (whatsappDoContato, 09/12/2026) vale tanto quanto o telefone do Entregas
+  const doCadastro = [cliente.telefone, cliente.whatsappDoContato].flatMap(t => variantesDoNumero(numeroDoWhatsApp(t)));
+  if (!doCadastro.includes(para)) return numeroFormatado(para) + ' não é o telefone do cadastro deste cliente';
   return '';
 }
 

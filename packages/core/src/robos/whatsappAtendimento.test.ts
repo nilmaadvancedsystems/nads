@@ -40,6 +40,9 @@ describe('o número e a trava', () => {
   it('55 + DDD + número', () => {
     expect(numeroDoWhatsapp('(38) 99999-1234')).toBe('5538999991234');
     expect(numeroDoWhatsapp('123')).toBe('');
+    // o 0 da operadora na frente sai (09/12/2026)
+    expect(numeroDoWhatsapp('011 4140-7108')).toBe('551141407108');
+    expect(numeroDoWhatsapp('0 38 99999-1234')).toBe('5538999991234');
     expect(numeroFormatado(NUMERO_DO_ESCRITORIO)).toBe('(38) 9138-3638');
   });
   it('trava fechada: vai ao escritório como TESTE, dizendo para quem iria', () => {

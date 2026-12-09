@@ -436,11 +436,7 @@ async function enviar(numero, conteudo, responder, quem) {
   const longa = responder ? 0 : W.pausaDoLote(enviados, Date.now(), [Math.random(), Math.random()]);
   if (espera || longa) await esperar(Math.max(espera, longa));
   if (!sock || estado.situacao !== 'conectado') throw new Error('o WhatsApp desconectou antes de mandar');
-  let achado = quem && quem.jid ? { jid: quem.jid } : null;
-  for (const n of achado ? [] : R.variantesDoNumero(numero)) {
-    const [a] = await sock.onWhatsApp(R.jidDe(n));
-    if (a && a.exists) { achado = a; break; }
-  }
+  const achado = quem && quem.jid ? { jid: quem.jid } : await acharNoWhatsapp(numero);
   if (!achado) throw new Error(R.numeroFormatado(numero) + ' não tem WhatsApp');
   // o "digitando…" antes de mandar (30/11/2026): pelo tamanho do texto, como quem escreve; na resposta, no máximo 4 s
   await digitando(achado.jid, String(conteudo.text || conteudo.caption || ''), responder);
@@ -508,7 +504,11 @@ async function cadastroDoPedido(p) {
   }
   if (!p.clienteId) return null;
   const snap = await st.db.collection('clientes').doc(String(p.clienteId)).get();
-  return snap.exists ? snap.data() : null;
+  if (!snap.exists) return null;
+  const c = snap.data() || {};
+  // o WhatsApp de Empresas › Contato também é do cadastro (09/12/2026, a RDS: o pedido ia para ele e a trava recusava)
+  const w = await telefoneDoCliente(st.db, null, p.codigo || c.codigoOrigem).catch(() => '');
+  return w ? Object.assign({}, c, { whatsappDoContato: w }) : c;
 }
 
 /**
@@ -571,21 +571,58 @@ async function atenderPedido(p, ref, anexo) {
 async function pedirPeloWhatsapp(db, origem, d) {
   if (!st || !chaves[origem]) return null;
   let telefone = d.telefone;
-  if (telefone === undefined && d.clienteId) {
-    const c = (await db.collection('clientes').doc(String(d.clienteId)).get()).data();
-    telefone = c ? c.telefone : '';
-  }
+  if (telefone === undefined && (d.clienteId || d.codigo)) telefone = await telefoneDoCliente(db, d.clienteId, d.codigo);
   // nunca a mesma cara (30/11/2026, "num lote de 40 clientes todos recebem mensagens diferentes"): outra versão (o sal)
   // enquanto a sorteada já tiver saído nos últimos dias
   const texto = textoSemRepetir(d.mensagem, String(d.cliente || ''));
   const pedido = W.pedidoParaCliente({ telefone, cliente: String(d.cliente || ''), texto }, chaves.liberado, numerosDeTeste());
   if (!pedido) return { semEnvio: 'sem o WhatsApp no cadastro' };
+  // o número tem WhatsApp? antes de entrar na fila (09/12/2026, a RDS: o envio ficava "Enviado" e o robô recusava depois)
+  if ((await acharNoWhatsapp(pedido.para).catch(() => undefined)) === null) {
+    return { semEnvio: R.numeroFormatado(pedido.para) + ' não tem WhatsApp: corrija o WhatsApp no Contato da empresa (Empresas › Contato)' };
+  }
   const agora = agoraIso();
   const w = await db.collection('solicitacoesEmail').add(Object.assign({
     tipo: 'whatsapp', status: 'pendente', para: pedido.para, texto: pedido.texto, clienteNome: String(d.cliente || ''), teste: pedido.teste,
     criadoEm: agora, criadoPor: d.criadoPor || 'robô', criadoPorUid: d.criadoPorUid || '',
   }, d.clienteId ? { clienteId: String(d.clienteId) } : {}, d.extra || {}));
   return { pedido: w.id, para: pedido.para, teste: pedido.teste };
+}
+
+/**
+ * O WhatsApp do cliente (09/12/2026, a RDS: o número certo estava em Empresas › Contato e o robô lia só o telefone do
+ * Entregas): o WhatsApp do Cadastro do nads (cadastro.contato.whatsapp, pelo código) vem na frente, como o e-mail do DP;
+ * sem ele, o telefone do cliente do Entregas.
+ */
+async function telefoneDoCliente(db, clienteId, codigo) {
+  const c = clienteId ? ((await db.collection('clientes').doc(String(clienteId)).get()).data() || null) : null;
+  const cod = Number(String(codigo || (c && c.codigoOrigem) || '').replace(/\D/g, ''));
+  if (cod) {
+    const s = await db.collection('cadastro').where('codigo', '==', cod).limit(3).get().catch(() => null);
+    const w = s ? s.docs.map(x => (x.data() || {}).contato || {}).map(x => x.whatsapp).find(x => W.numeroDoWhatsapp(x)) : '';
+    if (w) return String(w);
+  }
+  return c ? String(c.telefone || '') : '';
+}
+
+/**
+ * Onde o número está no WhatsApp (com e sem o 9): o { jid } achado, null se não tem WhatsApp, undefined se não deu para saber
+ * (desconectado). A resposta fica 10 min guardada (o lote do DP pergunta uma vez por PDF).
+ */
+const ACHADOS = new Map();
+async function acharNoWhatsapp(numero) {
+  const k = String(numero || '');
+  const g = ACHADOS.get(k);
+  // a resposta vale para a conexão em que foi dada (reconectou: pergunta de novo)
+  if (g && g.s === sock && Date.now() - g.em < 10 * 60000) return g.a;
+  if (!sock || estado.situacao !== 'conectado') return undefined;
+  let a = null;
+  for (const n of R.variantesDoNumero(numero)) {
+    const [x] = await sock.onWhatsApp(R.jidDe(n));
+    if (x && x.exists) { a = x; break; }
+  }
+  ACHADOS.set(k, { a, em: Date.now(), s: sock });
+  return a;
 }
 
 /** O texto da mensagem com uma cara que não saiu nos últimos dias (guarda a cara nova). mensagem(atende, sal). */
@@ -1971,4 +2008,4 @@ async function rodarResumo(agora) {
   return true;
 }
 
-module.exports = { atenderAcao, aplicarEvento, guardarDoGrupo, atenderArquivo, atenderComAIa, atenderCobranca, rodarRespostasDasTarefas, prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, marcarEntrega, guardarDoCelular, trazerHistorico, atenderComando, atenderSimulacao, pedirPeloWhatsapp, chavesDoWhatsapp, receber };
+module.exports = { atenderAcao, aplicarEvento, guardarDoGrupo, atenderArquivo, atenderComAIa, atenderCobranca, rodarRespostasDasTarefas, prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, marcarEntrega, guardarDoCelular, trazerHistorico, atenderComando, atenderSimulacao, pedirPeloWhatsapp, telefoneDoCliente, chavesDoWhatsapp, receber };

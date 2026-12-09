@@ -495,7 +495,7 @@ async function econtador(db, ref, lote, { codigo, competencia, itens, ativos, gr
       const W = require('./gerado/whatsapp');
       resultado.whatsapp = link
         ? (await Z.pedirPeloWhatsapp(db, 'guias', {
-          telefone: doc.data().telefone || '', cliente: nome, clienteId: doc.id,
+          cliente: nome, clienteId: doc.id, codigo,
           mensagem: (atende, sal) => W.mensagemDasGuias({ cliente: nome, competencia, link, sal }, atende),
           extra: { origem: 'lote-fiscal', lote: ref.id, competencia }, criadoPor: lote.disparadoPor || 'robô', criadoPorUid: lote.disparadoPorUid || '',
         })) || { semEnvio: 'a chave das guias pelo WhatsApp está desligada' }

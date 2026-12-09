@@ -185,6 +185,25 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('mensagem de grupo: ignorada', Object.keys(db._docs.get(caminho).respostas).length, 2);
   }
 
+  // ---------- 2b. o WhatsApp do Contato da empresa vem na frente; sem WhatsApp, nem entra na fila (09/12/2026, a RDS) ----------
+  {
+    const { db, sock } = cenario({ documentosDp: true, liberado: true });
+    db._docs.set('cadastro/k2', { codigo: 456, contato: { whatsapp: '38988887777' } });
+    sock.onWhatsApp = async jid => [{ exists: jid.split('@')[0] === '5538988887777', jid }];
+    igual('o WhatsApp do Contato vem antes do telefone do Entregas', await Z.telefoneDoCliente(db, 'c2', '456'), '38988887777');
+    igual('sem o código, acha pelo cliente do Entregas', await Z.telefoneDoCliente(db, 'c2'), '38988887777');
+    igual('sem WhatsApp no Contato, o telefone do Entregas', await Z.telefoneDoCliente(db, 'c1'), '(38) 99999-1234');
+    const w = await Z.pedirPeloWhatsapp(db, 'documentosDp', { cliente: 'Mercado Bom', clienteId: 'c2', codigo: '456', mensagem: () => 'os PDFs' });
+    igual('o pedido vai para o WhatsApp do Contato', [w.para, !!w.pedido], ['5538988887777', true]);
+    const [caminho, p] = pendentes(db).find(([k]) => k.endsWith('/' + w.pedido));
+    await Z.atenderPedido(p, db.doc(caminho), null);
+    igual('e sai: o WhatsApp do Contato é do cadastro (a trava aceita)', sock.mandadas.map(m => m.para), ['5538988887777']);
+    const antes = pendentes(db).length;
+    const n = await Z.pedirPeloWhatsapp(db, 'documentosDp', { cliente: 'Padaria Boa', clienteId: 'c1', mensagem: () => 'os PDFs' });
+    verdade('número sem WhatsApp: não entra na fila e diz o porquê', !n.pedido && /não tem WhatsApp/.test(n.semEnvio));
+    igual('nenhum pedido a mais na fila', pendentes(db).length, antes);
+  }
+
   // ---------- 3. o boleto de outro cliente não vai ----------
   {
     const { db } = cenario({ boletos: true });
@@ -1044,7 +1063,10 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     verdade('o lote do DP sabe antes: a chave desligada', /desligado/.test(await DP.motivoSemWhatsapp(db, 'c1')));
     const ligada = cenario({ documentosDp: true }).db;
     ligada._docs.set('clientes/semfone', { ativo: true, codigoOrigem: '9', nome: 'Sem Fone' });
-    igual('e o telefone que falta', [await DP.motivoSemWhatsapp(ligada, 'c1'), /sem telefone/.test(await DP.motivoSemWhatsapp(ligada, 'semfone')), /sem telefone/.test(await DP.motivoSemWhatsapp(ligada, ''))], ['', true, true]);
+    igual('e o telefone que falta', [await DP.motivoSemWhatsapp(ligada, 'c1'), /sem WhatsApp/.test(await DP.motivoSemWhatsapp(ligada, 'semfone')), /sem WhatsApp/.test(await DP.motivoSemWhatsapp(ligada, ''))], ['', true, true]);
+    // o WhatsApp do Contato da empresa vale para o lote do DP (09/12/2026)
+    ligada._docs.set('cadastro/k9', { codigo: 9, contato: { whatsapp: '38988887777' } });
+    igual('o lote do DP vê o WhatsApp do Contato', await DP.motivoSemWhatsapp(ligada, 'semfone', '9'), '');
   }
 
   // ---------- 6t. o digitando e a pausa longa (30/11/2026) ----------
