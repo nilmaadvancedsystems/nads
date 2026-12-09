@@ -614,10 +614,14 @@ async function receber(m) {
   const r = W.lerMensagemRecebida(m);
   if (!r) return;
   const agora = Date.now();
+  if (chaves.conversas) await guardarNaConversa(r, agora, m).catch(err => st.log('whatsapp: não guardei na conversa:', err.message));
+  // o número do próprio escritório é a equipe, não cliente (09/12/2026, "resolve todos os bugs nesse estilo"): fica só na
+  // conversa. Nada de guardar arquivo, esperar resposta, avisar no celular, transcrever, autoatendimento, avaliação ou aviso
+  // do dia. Com a trava fechada os pedidos de teste vão a ele, e aí a resposta dele vale como a do cliente (o teste da trava).
+  if (ehOEscritorio(r.numero)) { if (chaves.respostas && !chaves.liberado) await guardarResposta(r, agora); return; }
   // quem falou com o robô (os avisos do dia só vão a quem conversou nos últimos 60 dias)
   atendimentos[r.numero] = Object.assign({}, W.CONVERSA_NOVA, atendimentos[r.numero] || {}, { vistoEm: agora });
   contar({ tipo: 'mensagem', numero: r.numero });
-  if (chaves.conversas) await guardarNaConversa(r, agora, m).catch(err => st.log('whatsapp: não guardei na conversa:', err.message));
   if (chaves.respostas) await guardarResposta(r, agora);
   // a nota da pesquisa de satisfação (28/11/2026): o número sozinho, logo depois da pergunta, é a nota (não a opção do menu)
   if (chaves.avaliacao && r.tipo === 'texto' && await emOrdem(() => receberANota(r, agora))) return;
