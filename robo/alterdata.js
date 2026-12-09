@@ -247,7 +247,9 @@ function iniciarAlterdata(db, log) {
    * Contábil no meio de um roteiro do SCI tirava a janela dele da frente).
    */
   async function verificar(daFila = false) {
-    const podeMexer = daFila || !fila.ocupado();
+    // pausado (pela Central dos robôs, pela barra ou com alguém mexendo no PC): só olha. 09/12/2026, o dono: "o robo do contabil
+    // fica abrindo isso infinito" (o do servidor, pausado o dia todo, abria o Contábil quando a conexão remota caía)
+    const podeMexer = (daFila || !fila.ocupado()) && !pausaLocal.estaPausado('alterdata');
     // no servidor: a sessão do robô desconectada (o RDP fechado) vai para o console, senão nenhum clique funciona
     // com alguém conectado por acesso remoto (19/11/2026), o robô não clica nem digita nada: nem o "Ver depois", nem o login
     let comAlguem = false;
