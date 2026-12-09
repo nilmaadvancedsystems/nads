@@ -161,6 +161,24 @@ export async function pedirRazaoDaConta(o: { codigo: number; empresa: string; co
   return r.id;
 }
 
+/**
+ * Corrigir só o histórico de um lançamento (09/12/2026, Vitor, na 287: as férias de 09 lançadas em 02/10 com "<09/2026>" que a
+ * guia de 10 pagou). É o "editarDebito" do robô com a mesma devedora: a consulta da conta (a credora, que nunca muda) no mês da
+ * data, a pesquisa pelo nome, e o lançamento de data, valor e contas iguais; só o texto do histórico muda. A trava do nome
+ * (contrapartidaNome) confere que a devedora continua a mesma conta.
+ */
+export async function pedirHistoricoNovo(o: { codigo: number; empresa: string; conta: string; mes: string; data: string; valor: string; debito: string; historico: string; pesquisa: string; nomeDaDevedora: string }): Promise<string> {
+  const u = getAuth(appDoEntregas()).currentUser;
+  if (!u) throw new Error('Entre com a conta do escritório para pedir ao robô.');
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.conta.slice(0, 30), competencia: o.mes, ate: o.mes,
+    ...(o.pesquisa ? { pesquisa: o.pesquisa.slice(0, 60) } : {}), ...(o.nomeDaDevedora ? { contrapartidaNome: o.nomeDaDevedora.slice(0, 40) } : {}),
+    lancamento: { acao: 'editarDebito', valor: o.valor, data: o.data, debito: o.debito, debitoAntes: o.debito, historico: o.historico.slice(0, 200) },
+    criadoEm: new Date().toISOString(), criadoPor: (u.displayName || (u.email || '').split('@')[0] || 'nads').slice(0, 120), criadoPorUid: u.uid,
+  });
+  return r.id;
+}
+
 // ---------- o Balancete Dinâmico do período (17/11/2026, o caminho que o Vitor gravou: Consultas › Balancete Dinâmico, a empresa,
 // o período inteiro numa consulta, Saldo por mês, Ocultar contas sem movimento, Exportar › Gravar › Salvar) ----------
 // {status, tipo: 'balanceteDinamico', codigo, empresa, competencia, ate, criadoEm, criadoPor, criadoPorUid}: a planilha volta em

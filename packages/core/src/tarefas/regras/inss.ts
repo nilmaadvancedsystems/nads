@@ -398,6 +398,48 @@ export function conferirInss(razaoDoArquivo: RazaoDaConta, guias: readonly GuiaD
   };
 }
 
+// ─── a competência trocada no histórico (09/12/2026, Vitor, na 287: "corrigindo da check no nads") ───────────────────
+
+/** Um lançamento com a competência do histórico ("<09/2026>") de um mês, que a guia do mês seguinte pagou. */
+export interface CompetenciaTrocada {
+  lancamento: LancamentoDoRazao;
+  /** a competência no histórico hoje e a certa ('aaaa-mm'): a do mês da data, a da guia que o pagou */
+  de: string;
+  para: string;
+  /** o histórico com a competência certa (o resto do texto igual) */
+  historicoNovo: string;
+  /** o que vem depois da competência (o nome do funcionário), para achar o lançamento na consulta */
+  nome: string;
+}
+
+const COMPETENCIA_NO_HISTORICO = /<(\d{2})\/(\d{4})>/;
+
+/**
+ * As férias de 09/2026 lançadas em 02/10 com "<09/2026>" que a guia de 10 pagou (a 287): a grade dá −14,56 em 09 e +14,56 em 10,
+ * mas o saldo está certo. É a competência do histórico que está errada: os lançamentos de um mês que tem a competência de um mês
+ * anterior, quando levá-los para o mês da data zera a diferença dos dois meses (e só assim). Os pagamentos não entram.
+ */
+export function competenciasTrocadasNoHistorico(razao: RazaoDaConta, guias: readonly GuiaDoInss[], meses: readonly string[], naoPagas: readonly string[] = []): CompetenciaTrocada[] {
+  const c = conferirInss(razao, guias, meses, undefined, naoPagas, { soExatas: true });
+  const diferenca = new Map(c.meses.filter(m => m.guia && !m.foraDoRazao).map(m => [m.mes, m.diferenca]));
+  const grupos = new Map<string, CompetenciaTrocada[]>();
+  for (const l of razao.lancamentos) {
+    const m = COMPETENCIA_NO_HISTORICO.exec(l.historico);
+    if (!m || ehPagamento(l)) continue;
+    const de = m[2] + '-' + m[1], para = l.data.slice(0, 7);
+    if (para <= de || !diferenca.has(de) || !diferenca.has(para)) continue;
+    const item: CompetenciaTrocada = {
+      lancamento: l, de, para, historicoNovo: l.historico.replace(COMPETENCIA_NO_HISTORICO, '<' + rotuloMes(para) + '>'),
+      nome: l.historico.slice(m.index + m[0].length).trim(),
+    };
+    grupos.set(de + '|' + para, [...(grupos.get(de + '|' + para) || []), item]);
+  }
+  return [...grupos.values()].filter(g => {
+    const soma = centavos(g.reduce((s, x) => s + x.lancamento.valor, 0));
+    return Math.abs(centavos(diferenca.get(g[0].de)! + soma)) < 0.01 && Math.abs(centavos(diferenca.get(g[0].para)! - soma)) < 0.01;
+  }).flat();
+}
+
 // ─── a exportação para o Alterdata (Vitor, 07/10/2026) ───────────────────────────────────────────────────────────────
 
 /** A conta do INSS a recolher nas sugestões (o lado que não é a contrapartida). */
