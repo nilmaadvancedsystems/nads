@@ -9,7 +9,7 @@ import { releitura, tarefas as t } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { useGuardado } from '../../../../comum/guardado';
-import { ouvirRazoesDaConta, pedirExclusao, pedirLancamentoNovo, pedirRazaoDaConta, pedirTrocaDaDevedora, pedirValorNovo, planilhaDoFiscal, roboDePcDoUsuario, type PedidoDoRazaoDaConta } from '../../dados/notasDoFiscal.firestore';
+import { ouvirRazoesDaConta, pedirDivisao, pedirExclusao, pedirLancamentoNovo, pedirRazaoDaConta, pedirTrocaDaDevedora, pedirValorNovo, planilhaDoFiscal, roboDePcDoUsuario, type PedidoDoRazaoDaConta } from '../../dados/notasDoFiscal.firestore';
 
 const ANDANDO = ['pendente', 'pendentePc', 'trabalhando'];
 // o que o robô aceita (robo/alterdata-fila.js): fora disso ele recusa, então o botão nem manda
@@ -22,6 +22,7 @@ export interface LancamentoNovo { data: string; debito: string; credito: string;
 export interface TrocaDaDevedora { banco: string; data: string; valor: string; debitoAntes: string; debito: string }
 export interface ValorNovo { banco: string; data: string; debito: string; valor: string; valorNovo: string }
 export interface Exclusao { data: string; debito: string; credito: string; valor: string }
+export interface Divisao { banco: string; data: string; valor: string; debitoAntes: string; partes: { debito: string; valor: string }[] }
 
 /** o que falta para o robô aceitar o lançamento ('' = pode mandar) */
 export function problemaDoLancamento(l: LancamentoNovo): string {
@@ -54,6 +55,32 @@ export function problemaDoValorNovo(x: ValorNovo): string {
   return '';
 }
 
+const centavos = (v: string) => Number(v.replace(/\./g, '').replace(',', ''));
+
+/** as partes preenchidas da divisão (as linhas vazias não contam) */
+export const partesDaDivisao = (x: Divisao) => x.partes.map(p => ({ debito: p.debito.trim(), valor: p.valor.trim() })).filter(p => p.debito || p.valor);
+
+/** a soma das partes, em reais ('' se alguma parte não tiver um valor) */
+export function somaDaDivisao(x: Divisao): string {
+  const ps = partesDaDivisao(x);
+  if (!ps.length || ps.some(p => !VALOR_OK.test(p.valor))) return '';
+  return (ps.reduce((t, p) => t + centavos(p.valor), 0) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+export function problemaDaDivisao(x: Divisao): string {
+  if (!CONTA_OK.test(x.banco)) return 'o banco (a credora; só o código)';
+  if (!DATA_OK.test(x.data)) return 'a data em dd/mm/aaaa';
+  if (!temValor(x.valor)) return 'o total do pagamento (ex.: 374,25)';
+  if (!CONTA_OK.test(x.debitoAntes) || x.debitoAntes === x.banco) return 'a devedora de agora (só o código; não o banco)';
+  const ps = partesDaDivisao(x);
+  if (ps.length < 2 || ps.length > 8) return 'de 2 a 8 partes (a devedora e o valor de cada uma)';
+  if (ps.some(p => !CONTA_OK.test(p.debito) || p.debito === x.banco || !temValor(p.valor))) return 'a devedora (só o código; não o banco) e o valor de cada parte';
+  if (new Set(ps.map(p => p.debito)).size !== ps.length) return 'uma devedora em cada parte (sem repetir)';
+  if (ps.filter(p => p.debito === x.debitoAntes).length !== 1) return 'uma das partes com a devedora de agora (' + x.debitoAntes + ')';
+  if (ps.reduce((t, p) => t + centavos(p.valor), 0) !== centavos(x.valor)) return 'as partes somando o total (' + x.valor + '; hoje somam ' + somaDaDivisao(x) + ')';
+  return '';
+}
+
 export function problemaDaExclusao(x: Exclusao): string {
   if (!DATA_OK.test(x.data)) return 'a data em dd/mm/aaaa';
   if (!CONTA_OK.test(x.debito) || !CONTA_OK.test(x.credito) || x.debito === x.credito) return 'o débito e o crédito (só o código)';
@@ -70,7 +97,7 @@ export function mesDoRazao(v: string): string {
 const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const linhas = (l: string[]) => l.join('<br>');
 
-interface Enviado { id: string; tipo: 'lancar' | 'trocar' | 'alterar' | 'excluir'; resumo: string; em: string }
+interface Enviado { id: string; tipo: 'lancar' | 'trocar' | 'alterar' | 'excluir' | 'dividir'; resumo: string; em: string }
 
 export function useCorrecoesPeloRobo(o: { chave: string; codigo: number | null; empresa: string; nomeDaConta: (codigo: string) => string }) {
   const { modal } = useRetorno();
@@ -171,6 +198,25 @@ export function useCorrecoesPeloRobo(o: { chave: string; codigo: number | null; 
       });
       if (!ok) return false;
       await mandar('alterar', resumo, () => pedirValorNovo({ codigo: o.codigo as number, empresa: o.empresa, nomeDoBanco, ...x }));
+      return true;
+    },
+    /** o "Dividir o pagamento": mostra o lançamento de hoje e o múltiplo, pede o ok e manda (o banco não muda) */
+    dividir: async (x: Divisao): Promise<boolean> => {
+      const falta = problemaDaDivisao(x);
+      if (falta) { setFalha('Confira ' + falta + '.'); return false; }
+      if (!disponivel || !o.codigo || ocupado) return false;
+      const ps = partesDaDivisao(x);
+      const resumo = x.data + ' · C ' + x.banco + ' R$ ' + x.valor + ' · ' + ps.map(p => 'D ' + p.debito + ' ' + p.valor).join(' + ');
+      const ok = await modal<boolean>({
+        icone: 'lapis', titulo: 'Dividir o pagamento em ' + ps.length + ' devedoras?',
+        html: linhas(['<b>Hoje</b> ' + esc(x.data) + ': D ' + esc(conta(x.debitoAntes)) + ' / C ' + esc(conta(x.banco)) + ' R$ ' + esc(x.valor), '',
+          '<b>Fica</b> (um lançamento múltiplo):', 'C ' + esc(conta(x.banco)) + ' R$ ' + esc(x.valor) + ' (o banco não muda)',
+          ...ps.map(p => 'D ' + esc(conta(p.debito)) + ' R$ ' + esc(p.valor)), '',
+          esc('O robô abre o lançamento, faz o múltiplo e só grava se a soma fechar.')]),
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Dividir', valor: true, variante: 'btn-primary' }],
+      });
+      if (!ok) return false;
+      await mandar('dividir', resumo, () => pedirDivisao({ codigo: o.codigo as number, empresa: o.empresa, banco: x.banco, data: x.data, valor: x.valor, debitoAntes: x.debitoAntes, partes: ps }));
       return true;
     },
     /** o "Excluir" de um lançamento: mostra, pede o ok (não se desfaz) e manda o "excluir" */

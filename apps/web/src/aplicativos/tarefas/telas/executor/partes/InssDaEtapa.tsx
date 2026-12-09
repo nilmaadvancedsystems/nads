@@ -15,7 +15,7 @@ import { ImportarRazaoComRobo } from './ImportarRazaoComRobo';
 import { FgtsDaEtapa } from './FgtsDaEtapa';
 import type { FgtsDaEtapa as VmFgts } from '../useFgtsDaEtapa';
 import { MenuDeConta } from '../../../etapas/creditor/partes/MenuDeConta';
-import { mesDoRazao, problemaDaExclusao, problemaDaTroca, problemaDoLancamento, problemaDoValorNovo, type CorrecoesPeloRobo, type Exclusao, type LancamentoNovo, type TrocaDaDevedora, type ValorNovo } from '../useCorrecoesPeloRobo';
+import { mesDoRazao, problemaDaDivisao, problemaDaExclusao, somaDaDivisao, type Divisao, problemaDaTroca, problemaDoLancamento, problemaDoValorNovo, type CorrecoesPeloRobo, type Exclusao, type LancamentoNovo, type TrocaDaDevedora, type ValorNovo } from '../useCorrecoesPeloRobo';
 
 const BAIXA: Record<Inss['meses'][number]['baixa'], string> = { ok: '✓', falta: 'Falta', 'nao-pago': 'Não pago', depois: 'Depois', fora: '—', 'sem-guia': '—', 'em-aberto': 'Em aberto' };
 
@@ -83,7 +83,7 @@ function CompetenciaNoHistorico({ h }: { h: Inss['historicos'] }) {
 }
 
 const SITUACAO = { andando: 'no robô…', feito: 'Feito no Alterdata', erro: 'Erro', cancelado: 'Cancelado' } as const;
-const TIPO = { lancar: 'Lançar', trocar: 'Trocar a devedora', alterar: 'Alterar o valor', excluir: 'Excluir' } as const;
+const TIPO = { lancar: 'Lançar', trocar: 'Trocar a devedora', alterar: 'Alterar o valor', excluir: 'Excluir', dividir: 'Dividir o pagamento' } as const;
 const brl = (n: number) => Math.abs(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const saldoBR = (n: number) => brl(n) + (Math.abs(n) < 0.005 ? '' : n < 0 ? ' D' : ' C');
 const dataBR = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
@@ -98,6 +98,10 @@ function CorrigirPeloRobo({ c, contaInss }: { c: CorrecoesPeloRobo; contaInss: s
   const [x, setX] = useState<TrocaDaDevedora>({ banco: '', data: '', valor: '', debitoAntes: '', debito: contaInss });
   const [v, setV] = useState<ValorNovo>({ banco: '', data: '', debito: contaInss, valor: '', valorNovo: '' });
   const [ex, setEx] = useState<Exclusao>({ data: '', debito: '', credito: '', valor: '' });
+  const divisaoVazia = (): Divisao => ({ banco: '', data: '', valor: '', debitoAntes: '', partes: [{ debito: '', valor: '' }, { debito: '', valor: '' }, { debito: '', valor: '' }] });
+  const [dv, setDv] = useState<Divisao>(divisaoVazia);
+  const faltaDv = problemaDaDivisao(dv);
+  const parte = (i: number, mudar: Partial<Divisao['partes'][number]>) => setDv({ ...dv, partes: dv.partes.map((p, j) => (j === i ? { ...p, ...mudar } : p)) });
   const [rz, setRz] = useState({ conta: '', mes: '', ate: '' });
   const faltaV = problemaDoValorNovo(v);
   const faltaEx = problemaDaExclusao(ex);
@@ -157,6 +161,31 @@ function CorrigirPeloRobo({ c, contaInss }: { c: CorrecoesPeloRobo; contaInss: s
               <button type="button" className="btn btn-primary btn-sm" disabled={!!faltaV || c.ocupado} title={espera || (faltaV ? 'Falta ' + faltaV : 'Mostra a alteração e pede o ok')}
                 onClick={() => { void c.alterarValor(v).then(ok => { if (ok) setV({ banco: '', data: '', debito: contaInss, valor: '', valorNovo: '' }); }); }}>
                 <Icone nome="lapis" />Alterar o valor
+              </button>
+            </div>
+            <p className="hint" style={{ marginTop: 12 }}>Dividir o pagamento: o lançamento do banco com uma devedora vira um múltiplo com várias (PIS e COFINS na mesma guia; principal e multa). Uma das partes é a devedora de agora; as partes somam o total. O banco (o crédito) não muda.</p>
+            <div className="btn-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              {campo('Banco (crédito)', dv.banco, b => setDv({ ...dv, banco: b }), 110)}
+              {campo('Data', dv.data, b => setDv({ ...dv, data: b }), 100, 'dd/mm/aaaa')}
+              {campo('Total', dv.valor, b => setDv({ ...dv, valor: b }), 100, '0,00')}
+              {campo('Devedora de agora', dv.debitoAntes, b => setDv({ ...dv, debitoAntes: b }), 120)}
+            </div>
+            <div className="btn-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              {dv.partes.map((p, i) => (
+                <span key={i} style={{ display: 'inline-flex', gap: 6, alignItems: 'flex-end' }}>
+                  {campo('Devedora ' + (i + 1), p.debito, b => parte(i, { debito: b }), 90)}
+                  {campo('Valor ' + (i + 1), p.valor, b => parte(i, { valor: b }), 100, '0,00')}
+                </span>
+              ))}
+              {dv.partes.length < 8 && (
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setDv({ ...dv, partes: [...dv.partes, { debito: '', valor: '' }] })}>
+                  <Icone nome="plus" />Parte
+                </button>
+              )}
+              <span className="hint">Soma {somaDaDivisao(dv) || '—'}</span>
+              <button type="button" className="btn btn-primary btn-sm" disabled={!!faltaDv || c.ocupado} title={espera || (faltaDv ? 'Falta ' + faltaDv : 'Mostra a divisão e pede o ok')}
+                onClick={() => { void c.dividir(dv).then(ok => { if (ok) setDv(divisaoVazia()); }); }}>
+                <Icone nome="lapis" />Dividir o pagamento
               </button>
             </div>
             <p className="hint" style={{ marginTop: 12 }}>Excluir um lançamento (não se desfaz): o que bate na data, no valor, no débito e no crédito.</p>

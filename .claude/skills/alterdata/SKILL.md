@@ -48,6 +48,8 @@ window.__esperar = (id, ms = 38000) => new Promise(res => { let fim; const t = s
   - digita só com o cursor na caixa certa;
   - no razão grande, espera até 60 min se o Contábil estiver trabalhando;
   - no lote em uso, não clica OK e diz "mande por planilha".
+  - o Gravar que não grava e a Seleção de lote que ficou aberta: cancela sem gravar, fecha só aquela janela e diz "lote em uso, mande por planilha";
+  - para dividir um pagamento (PIS e COFINS na mesma guia; principal e multa), o robô abre o lançamento e o faz múltiplo (o "Dividir o pagamento").
 
 ## Publicar uma mudança no robô
 

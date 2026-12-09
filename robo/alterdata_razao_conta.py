@@ -52,7 +52,7 @@ def com_milhar(v):
     return v if '.' in v or not re.match(r'^\d+,\d{2}$', v) else re.sub(r'\B(?=(\d{3})+,)', '.', v)
 
 
-if not PESQUISA and LANC.get('acao') in ('editarDebito', 'editarValor', 'excluir') and (LANC.get('valorTotal') or LANC.get('valor')):
+if not PESQUISA and LANC.get('acao') in ('editarDebito', 'editarValor', 'excluir', 'dividirPartida') and (LANC.get('valorTotal') or LANC.get('valor')):
     PESQUISA = com_milhar(LANC.get('valorTotal') or LANC.get('valor'))
 # exportar e deixar a consulta aberta (03/12/2026, a rotina única da rescisão: "não quero que você feche, abre de novo")
 MANTER = '--manter' in sys.argv
@@ -1046,12 +1046,23 @@ def janela_nova(antes, prazo=15):
     return esperar(nova, prazo, .3)
 
 
+SELECAO_DE_LOTE = 'TfrmSelecionaFormaLancamentoNoLote'
+
+
+def selecao_de_lote_aberta():
+    return next((x for x in topo_do_fiscal() if win32gui.IsWindowVisible(x) and win32gui.GetClassName(x) == SELECAO_DE_LOTE), None)
+
+
 def fechar_sem_gravar(f):
     """Fecha o lançamento sem gravar: Cancelar/Fechar se houver, senão Esc; a pergunta de salvar leva Não; por fim WM_CLOSE."""
     b = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') in ('cancelar', 'fechar', 'sair')), None)
+    selecao = win32gui.GetClassName(f) == SELECAO_DE_LOTE
     if b:
         clique(nome(b))
         mouse.click(coords=meio(b))
+    elif selecao:
+        # a Seleção de lote (09/12/2026, a 66 às 19:13 UTC: ela aberta e depois o Contábil fechou): nunca ESC; o fechar só nela
+        win32gui.PostMessage(f, win32con.WM_CLOSE, 0, 0)
     else:
         proc.esc_seguro(f)   # 09/12/2026: o ESC só com o lançamento na frente (antes ia para a janela que estivesse na frente)
     for _ in range(10):
@@ -1211,6 +1222,18 @@ def caixa_em(f, dx, dy, cls='TcxCustomInnerTextEdit'):
     return None
 
 
+def cancelar_e_falhar(f, motivo):
+    """O lançamento que não gravou nunca fica aberto para o próximo pedido (09/12/2026, a 49: o PIS de 66,65 ficou em "Lançamentos
+    (Cadastramento)" depois do Gravar, o pedido seguinte continuou dele e o razão da 66 parou com "há um lançamento aberto"): Cancelar
+    sem gravar (a pergunta de salvar leva Não) e para com o motivo."""
+    try:
+        contar_tela(f, 'o lançamento que não gravou')
+    except Exception:
+        pass
+    fechou = fechar_sem_gravar(f) if win32gui.IsWindow(f) else True
+    falhar(motivo + (' (cancelei sem gravar)' if fechou else ' (não consegui cancelar: o lançamento ficou aberto)'))
+
+
 def esperar_gravar(f):
     """Depois do Gravar: a "Confirmação" (03/12/2026: "Mês/Ano do lançamento diferente do Mês/Ano de Processamento atual. Deseja
     continuar?"; o Vitor: "é só você clicar sim") leva Sim; um aviso de sucesso leva OK; outro aviso para. Gravou quando a tela
@@ -1234,7 +1257,13 @@ def esperar_gravar(f):
                     win32gui.PostMessage(bb, win32con.BM_CLICK, 0, 0)
                 time.sleep(.5)
             else:
-                falhar('depois do Gravar, o Contábil perguntou/avisou: ' + t + ' (não respondi; a tela ficou como está)')
+                # o aviso depois do Gravar (o lote em uso, 09/12/2026): nunca o OK; o Não/Cancelar, se tiver, e o lançamento cancelado
+                b_nao = proc.botao_na_ordem(m, ('Não', 'Nao', 'No', 'Cancelar', 'Cancel'))
+                if not b_nao:
+                    falhar(motivo_sem_gravar() + ' (depois do Gravar, o Contábil avisou: ' + t + '; não cliquei em OK, o aviso e o lançamento ficaram na tela)')
+                win32gui.PostMessage(b_nao, win32con.BM_CLICK, 0, 0)
+                time.sleep(1)
+                cancelar_e_falhar(f, motivo_sem_gravar() + ' (depois do Gravar, o Contábil avisou: ' + t + ')')
         if not win32gui.IsWindow(f) or not win32gui.IsWindowVisible(f):
             return
         if mensagens():
@@ -1244,13 +1273,17 @@ def esperar_gravar(f):
             time.sleep(.5)
             fechar_sem_gravar(f)
             return
-    contar_tela(f, 'o lançamento depois do Gravar')
-    falhar('o lançamento continua preenchido depois do Gravar')
+    cancelar_e_falhar(f, motivo_sem_gravar() + ' (o Gravar não gravou: o lançamento continuou preenchido)')
+
+
+def motivo_sem_gravar():
+    """O lançamento novo que não grava é o lote em uso (09/12/2026, o Vitor: lançamento novo é por planilha importada)."""
+    return 'lote em uso, mande por planilha' if LANC.get('acao') == 'inserir' else 'o lançamento não gravou'
 
 
 def retomar_insert():
     """O lançamento novo que ficou na tela de uma vez anterior (03/12/2026: parou na Confirmação): se a tela "Lançamentos
-    (Cadastramento)" estiver aberta com a mesma data, valor e contas do pedido, continua dali (Sim na Confirmação ou Gravar)."""
+    (Cadastramento)" estiver aberta com a mesma data, valor e contas do pedido, cancela sem gravar (09/12/2026) e o inserir começa do zero."""
     f = next((x for x in topo_do_fiscal() if win32gui.IsWindowVisible(x) and win32gui.GetClassName(x).startswith('TfrmEdicaoLanc')
               and 'cadastramento' in norm(win32gui.GetWindowText(x) or '')), None)
     if not f:
@@ -1259,22 +1292,12 @@ def retomar_insert():
     diag('o lançamento que ficou aberto: ' + json.dumps(v, ensure_ascii=False))
     if (v['data'], sem_milhar(v['valor']), v['debito'], v['credito']) != (LANC.get('data'), sem_milhar(LANC.get('valor')), LANC.get('debito'), LANC.get('credito')):
         falhar('há um lançamento aberto no Contábil diferente do pedido (' + json.dumps(v, ensure_ascii=False) + '): não mexi')
-    passo('o lançamento já estava preenchido na tela: continuo dali')
-    if not mensagens():
-        g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
-        if not g:
-            falhar('não achei o Gravar do lançamento')
-        clique('Gravar')
-        mouse.click(coords=meio(g))
-    esperar_gravar(f)
-    # o Atualizar depois de todo lançamento novo (03/12/2026, o Vitor: "sempre que você fazer um lançamento novo, você clica em atualizar")
-    c = consulta_aberta(principal_do_contabil())
-    a = next((e for e in itens(c) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None) if c else None
-    if a:
-        clicar(a, 'Atualizar')
-        time.sleep(1.5)
-    passo('gravado: D ' + v['debito'] + ' / C ' + v['credito'] + ' ' + v['valor'] + ' em ' + v['data'])
-    fim(ok=True, consultado=True, inserido=True, lote=(win32gui.GetWindowText(f) or '')[:80] if win32gui.IsWindow(f) else '')
+    # 09/12/2026: o que ficou preenchido é de um Gravar que não gravou (o lote em uso): não continua dali (gravava de novo no mesmo lote
+    # em uso e ficava aberto outra vez); cancela sem gravar e o inserir segue do zero
+    passo('o lançamento de uma vez anterior estava preenchido na tela: cancelo sem gravar e começo do zero')
+    if not fechar_sem_gravar(f):
+        falhar('o lançamento de uma vez anterior está aberto e não cancelou: feche no Contábil')
+    return False
 
 
 def lote_existente(sel, radio, lote):
@@ -1387,9 +1410,13 @@ def inserir_lancamento(h):
     time.sleep(1.5)
     # a Seleção de lote que ficou aberta de uma vez anterior (03/12/2026: a descrição não entrou, o Selecionar não andou e a janela
     # ficou na tela): continua por ela, sem outro Insert
-    sel = next((x for x in topo_do_fiscal() if win32gui.IsWindowVisible(x) and win32gui.GetClassName(x) == 'TfrmSelecionaFormaLancamentoNoLote'), None)
+    sel = selecao_de_lote_aberta()
     if sel:
-        passo('a Seleção de lote já estava aberta: continuo por ela')
+        # 09/12/2026: a Seleção de lote que ficou aberta é de um inserir que parou nela (o lote em uso); fecha só ela e para
+        contar_tela(sel, 'a Seleção de lote que ficou aberta')
+        fechou = fechar_sem_gravar(sel)
+        falhar('lote em uso, mande por planilha (a Seleção de lote estava aberta de uma vez anterior: '
+               + ('fechei só ela, nada gravado' if fechou else 'não fechou, feche no Contábil') + ')')
     else:
         antes = set(topo_do_fiscal())
         x, y = linha_da_grade(h, 1)
@@ -1461,7 +1488,7 @@ def inserir_lancamento(h):
         if win32gui.IsWindow(sel) and win32gui.IsWindowVisible(sel):
             contar_tela(sel, 'a Seleção de lote depois do Selecionar')
             fechar_sem_gravar(sel)
-        falhar('a tela do lançamento não abriu depois do Selecionar (fechei a Seleção de lote)')
+        falhar('lote em uso, mande por planilha (a tela do lançamento não abriu depois do Selecionar; fechei só a Seleção de lote)')
     titulo = win32gui.GetWindowText(f) or ''
     passo('tela do lançamento: ' + titulo[:80])
     time.sleep(1.5)
@@ -1966,6 +1993,146 @@ def editar_valor(h):
     atualizar_consulta(h)
     passo('gravado: pagamento de ' + v_novo)
     fim(ok=True, consultado=True, alterado=True, nomeConta=nome_cred)
+
+
+def centavos(v):
+    try:
+        return int(sem_milhar(v).replace(',', ''))
+    except Exception:
+        return -1
+
+
+def foto_da_tela(nome_foto):
+    try:
+        import alterdata_tela
+        return alterdata_tela.foto(os.environ.get('ALTERDATA_TELA', ''), nome_foto)[0] if os.environ.get('ALTERDATA_TELA') else ''
+    except Exception:
+        return ''
+
+
+def dividir_partida(h):
+    """Divide a devedora de um pagamento do banco em várias (09/12/2026, o Vitor: "duplo clique no lançamento e altere"; a 49, o DARF
+    de 374,25 pelo Bradesco 10502 com PIS e COFINS juntos: D 21602 374,25 / C 10502 vira C 10502 374,25, D 21602 307,60 e D 21603
+    66,65). Na consulta do banco, acha o lançamento simples (data, total, D debitoAntes, C banco) e dá duplo clique; na tela de
+    alteração, o botão Múltiplos, o Total Geral = o total, a partida da devedora antiga com o valor dela e as partidas novas no fim da
+    lista. O banco nunca muda. Antes do Gravar lê tudo de novo: o banco com o total, as devedoras pedidas, nada a mais, o Total Geral
+    igual e o Gravar habilitado (débitos = créditos = Total Geral). Fora disso, fecha sem gravar, com a descrição e a foto da tela.
+    É alteração, não inclusão: o aviso de lote em uso não vem aqui."""
+    total, deb0, banco, data = sem_milhar(LANC.get('valor', '')), LANC.get('debitoAntes', ''), LANC.get('credito', ''), LANC.get('data', '')
+    itens_ = [{'debito': x['debito'], 'valor': sem_milhar(x['valor'])} for x in (LANC.get('itens') or [])]
+    if len(itens_) < 2 or sum(centavos(x['valor']) for x in itens_) != centavos(total) or [x['debito'] for x in itens_].count(deb0) != 1:
+        falhar('o pedido de dividir não fecha: a soma das partidas tem de ser ' + total + ' e uma delas a ' + deb0)
+    v0 = next(x['valor'] for x in itens_ if x['debito'] == deb0)
+    novas = [x for x in itens_ if x['debito'] != deb0]
+    plano = 'C ' + banco + ' ' + total + '; ' + '; '.join('D ' + x['debito'] + ' ' + x['valor'] for x in itens_)
+
+    def bate(fx):
+        if eh_multiplo(fx):
+            return False   # já é múltiplo (dividido antes, ou outro lançamento): não é o pedido
+        v = _lido(fx)
+        return (v['valor'], v['debito'], v['credito']) == (total, deb0, banco) and (not data or v['data'] == data)
+    f = abrir_linha_que_bate(h, bate, 'o lançamento de ' + total + ' (D ' + deb0 + ' / C ' + banco + ')')
+    if not f:
+        falhar('não achei na consulta o lançamento simples de ' + total + ' em ' + (data or '?') + ' (D ' + deb0 + ' / C ' + banco
+               + '); se ele já foi dividido, confira na consulta')
+
+    def desistir(motivo):
+        contar_tela(f, 'o lançamento quando desisti')
+        ft = foto_da_tela('dividir')
+        fechou = fechar_sem_gravar(f)
+        falhar(motivo + (' (fechei sem gravar)' if fechou else ' (não consegui fechar: o lançamento ficou aberto)') + (' · foto ' + ft if ft else ''))
+    if not win32gui.GetClassName(f).startswith('TfrmEdicaoLanc') or 'altera' not in norm(win32gui.GetWindowText(f) or ''):
+        desistir('abriu a janela ' + descrever(f) + ', não a de alteração do lançamento')
+    passo('dividir: ' + plano)
+    esperar_foco_assentar()
+    # 1. o botão Múltiplos (a ajuda: Novo › Múltiplos; na alteração, o mesmo botão no alto à esquerda)
+    b = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') in ('multiplos', 'multiplo')), None)
+    if not b:
+        desistir('não achei o botão Múltiplos na tela do lançamento')
+    clique('Múltiplos')
+    mouse.click(coords=meio(b))
+    time.sleep(1.5)
+    for m in mensagens():
+        t = texto_da_mensagem(m)
+        responder_nao(m)
+        desistir('o Contábil avisou no Múltiplos: ' + t)
+    limite = time.time() + 6
+    while time.time() < limite and not eh_multiplo(f):
+        time.sleep(.5)
+    if not eh_multiplo(f):
+        desistir('o botão Múltiplos não virou a tela em múltiplo (sem o "Total Geral")')
+    contar_tela(f, 'o lançamento depois do Múltiplos')
+    # 2. o Total Geral = o total do lançamento (o Gravar só habilita com ele)
+    its = itens(f)
+    rot = rotulo_achado(its, 'Total Geral')
+    cx_t = entradas_ao_lado(its, rot, 1) if rot else []
+    if not cx_t:
+        desistir('não achei a caixa do Total Geral')
+    cx_v = caixa_em(f, 668, 98)
+    if not cx_v or caixa(cx_v) == caixa(cx_t[0]) or janela_da_caixa(cx_v) == janela_da_caixa(cx_t[0]):
+        desistir('no múltiplo, não achei a caixa do valor da partida separada da do Total Geral')
+    if total_geral(f) != total:
+        erro = digitar_na_caixa(f, cx_t[0], com_milhar(total), 'Total Geral')
+        if erro or total_geral(f) != total:
+            desistir('o Total Geral não ficou ' + total + ' (' + (erro or 'ficou ' + (total_geral(f) or 'vazio')) + ')')
+    # 3. as partidas que o Múltiplos fez do lançamento simples: a devedora antiga e o banco, as duas com o total
+    if lista_de_partidas(f) is None:
+        desistir('no múltiplo, não achei a lista das partidas')
+    antes = ler_partidas(f)
+    diag('as partidas depois do Múltiplos: ' + json.dumps(antes, ensure_ascii=False)[:600])
+    chave = lambda ps: sorted((p['lado'], p['conta'], sem_milhar(p['valor'])) for p in (ps or []))
+    if chave(antes) != sorted([('C', banco, total), ('D', deb0, total)]):
+        desistir('depois do Múltiplos, as partidas não são D ' + deb0 + ' ' + total + ' e C ' + banco + ' ' + total + ' ('
+                 + '; '.join(p['lado'] + ' ' + p['conta'] + ' ' + p['valor'] for p in (antes or []))[:300] + ')')
+    # 4. a partida da devedora antiga fica com o valor dela (o banco não é tocado)
+    trocar_partida(f, deb0, total, valor_novo=com_milhar(v0), desistir=desistir)
+    # 5. as partidas novas, cada uma no fim da lista (a seta para baixo na última abre uma partida em branco): a devedora e o valor
+    feitas = [dict(p) for p in antes]
+    for p in feitas:
+        if p['lado'] == 'D' and p['conta'] == deb0:
+            p['valor'] = v0
+    for x in novas:
+        ir_para_partida(f, len(feitas) - 1)
+        keyboard.send_keys('{DOWN}')
+        time.sleep(.6)
+        pb = partida_atual(f)
+        if pb['conta'] != '/' or sem_milhar(pb['valor']).strip('0,'):
+            desistir('a seta para baixo no fim da lista não abriu uma partida em branco (veio ' + json.dumps(pb, ensure_ascii=False) + ')')
+        passo('partida nova: D ' + x['debito'] + ' ' + x['valor'])
+        cx_d = caixa_em(f, 28, 254)
+        erro = digitar_na_caixa(f, cx_d, x['debito'], 'conta devedora') if cx_d else 'não achei a caixa da conta devedora'
+        if not erro:
+            time.sleep(.8)
+            cx_v = caixa_em(f, 668, 98)
+            erro = digitar_na_caixa(f, cx_v, com_milhar(x['valor']), 'valor') if cx_v else 'não achei a caixa do valor'
+        if erro:
+            desistir('na partida nova D ' + x['debito'] + ': ' + erro)
+        time.sleep(.8)
+        pn = partida_atual(f)
+        if (pn['lado'], pn['conta'], sem_milhar(pn['valor'])) != ('D', x['debito'], x['valor']):
+            desistir('a partida nova não ficou D ' + x['debito'] + ' ' + x['valor'] + ' (ficou ' + json.dumps(pn, ensure_ascii=False) + ')')
+        feitas.append({'lado': 'D', 'conta': x['debito'], 'valor': x['valor']})
+    # 6. a conferência de tudo antes do Gravar
+    depois = ler_partidas(f)
+    diag('as partidas antes do Gravar: ' + json.dumps(depois, ensure_ascii=False)[:600])
+    esperado = [('C', banco, total)] + [('D', x['debito'], x['valor']) for x in itens_]
+    if chave(depois) != sorted(esperado):
+        desistir('as partidas não ficaram como pedi (' + '; '.join(p['lado'] + ' ' + p['conta'] + ' ' + p['valor'] for p in (depois or []))[:300] + ')')
+    soma = lambda lado: sum(centavos(p['valor']) for p in depois if p['lado'] == lado)
+    if soma('D') != centavos(total) or soma('C') != centavos(total):
+        desistir('a soma não fecha: débitos ' + str(soma('D')) + ', créditos ' + str(soma('C')) + ' centavos; o total é ' + total)
+    if total_geral(f) != total:
+        desistir('o Total Geral mudou para ' + (total_geral(f) or 'vazio') + ' (o total é ' + total + ')')
+    if _lido(f).get('data') and data and _lido(f)['data'] != data:
+        desistir('a data do lançamento mudou para ' + _lido(f)['data'])
+    g = next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == 'gravar'), None)
+    if not g or not g.is_enabled():
+        desistir('o Gravar não habilitou (débitos, créditos e Total Geral não batem na tela)')
+    nome_banco = ''
+    gravar_agora(f, desistir)
+    atualizar_consulta(h)
+    passo('gravado: ' + plano)
+    fim(ok=True, consultado=True, alterado=True, nomeConta=nome_banco)
 
 
 def gravar_agora(f, desistir):
@@ -2541,7 +2708,13 @@ def editar_lancamento(h):
                     mouse.click(coords=((x_0 + x_1) // 2, (y_0 + y_1) // 2))
                 time.sleep(.5)
             else:
-                falhar('depois do Gravar, o Contábil perguntou/avisou: ' + t + ' (não respondi; a tela ficou como está)')
+                # o aviso depois do Gravar (o lote em uso, 09/12/2026): nunca o OK; o Não/Cancelar, se tiver, e o lançamento cancelado
+                b_nao = proc.botao_na_ordem(m, ('Não', 'Nao', 'No', 'Cancelar', 'Cancel'))
+                if not b_nao:
+                    falhar(motivo_sem_gravar() + ' (depois do Gravar, o Contábil avisou: ' + t + '; não cliquei em OK, o aviso e o lançamento ficaram na tela)')
+                win32gui.PostMessage(b_nao, win32con.BM_CLICK, 0, 0)
+                time.sleep(1)
+                cancelar_e_falhar(f, motivo_sem_gravar() + ' (depois do Gravar, o Contábil avisou: ' + t + ')')
         if not win32gui.IsWindow(f) or not win32gui.IsWindowVisible(f):
             break
     if win32gui.IsWindow(f) and win32gui.IsWindowVisible(f):
@@ -2767,6 +2940,13 @@ try:
         time.sleep(.4)
     for m in mensagens():
         responder_nao(m)
+    sel = selecao_de_lote_aberta()
+    if sel:
+        # 09/12/2026: a Seleção de lote de um inserir que parou (o lote em uso) fecha só ela, pelo botão dela ou WM_CLOSE nela, nunca ESC
+        diag('a Seleção de lote ficou aberta de um pedido anterior: fecho só ela')
+        if not fechar_sem_gravar(sel):
+            falhar('lote em uso, mande por planilha (a Seleção de lote de um pedido anterior está aberta e não fechou)')
+        time.sleep(1)
     # um lançamento ficou aberto (a janela de alteração, por cima da consulta): nada de mexer na consulta por trás (o que se
     # digitasse iria para dentro do lançamento); o trocar a devedora continua dele (03/12/2026)
     aberto = next((x for x in topo_do_fiscal() if win32gui.IsWindowVisible(x) and win32gui.GetClassName(x).startswith('TfrmEdicaoLanc')), None)
@@ -2802,6 +2982,8 @@ try:
         inserir_lancamento(form)
     if LANC.get('acao') == 'editarValor':
         editar_valor(form)
+    if LANC.get('acao') == 'dividirPartida':
+        dividir_partida(form)
     if LANC.get('acao') == 'conciliar':
         conciliar(form)
     if LANC.get('acao') == 'editarDebito':
