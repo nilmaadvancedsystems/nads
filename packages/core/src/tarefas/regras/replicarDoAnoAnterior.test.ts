@@ -217,5 +217,15 @@ describe('Replicar do ano anterior: o pagamento em outro mês (PIS da 49)', () =
     const r = replicarDoAnoAnterior({ conta: '21603', anterior: razao(pis2025()), atual: razao(atual), meses });
     expect(r.faltam.map(l => l.competencia)).toEqual(['2026-04', '2026-07', '2026-10']);
   });
+
+  it('a competência digitada errada num mês de 2025 não faz faltar o mês de 2026 (setembro com <08/2025>)', () => {
+    const anterior = pis2025().map((l): L => l[0] === '30/09/2025' ? [l[0], l[1], l[2], l[3], l[4], PROV + '<08/2025>'] : l);
+    const r = replicarDoAnoAnterior({ conta: '21603', anterior: razao(anterior), atual: razao(pis2026()), meses });
+    expect(r.faltam.map(l => [l.data, l.competencia])).toEqual([['23/08/2026', '2026-07'], ['31/10/2026', '2026-10']]);
+    // e, se setembro faltasse, o histórico sairia com a competência certa
+    const semSetembro = pis2026().filter(l => l[0] !== '30/09/2026');
+    const s = replicarDoAnoAnterior({ conta: '21603', anterior: razao(anterior), atual: razao(semSetembro), meses });
+    expect(s.faltam.find(l => l.mes === '2026-09')?.historico).toBe(PROV + '<09/2026>');
+  });
 });
 

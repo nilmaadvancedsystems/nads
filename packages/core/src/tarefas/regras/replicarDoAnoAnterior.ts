@@ -28,6 +28,8 @@ export interface PadraoDoRazao {
   meses: number[];
   /** o lançamento de cada mês do ano anterior (o primeiro do mês, se tiver mais de um) */
   porMes: Record<number, LancamentoDoRazao>;
+  /** quantos meses a competência do histórico fica atrás do lançamento (a provisão 0, o pagamento 1); null = sem competência */
+  defasagem: number | null;
   /** a contrapartida é o Caixa ou um banco: o pagamento costuma entrar pelo extrato */
   banco: boolean;
   /** quantos lançamentos do ano anterior */
@@ -115,6 +117,10 @@ export function competenciaDoHistorico(h: string): string {
   return m[2] + '-' + dois(+m[1]);
 }
 
+/** 'aaaa-mm' → meses desde o ano 0 (para contar a distância entre competências) e de volta */
+const mesesDe = (c: string) => +c.slice(0, 4) * 12 + +c.slice(5, 7) - 1;
+const competenciaDe = (n: number) => Math.floor(n / 12) + '-' + dois((n % 12) + 1);
+
 const ladoDe = (l: LancamentoDoRazao): Lado => (l.valor < 0 ? 'D' : 'C');
 const chaveDoPadrao = (l: LancamentoDoRazao) => l.contrapartida + '|' + ladoDe(l) + '|' + modeloDoHistorico(l.historico);
 
@@ -141,9 +147,16 @@ export function padroesDoRazao(razao: RazaoDaConta): { padroes: PadraoDoRazao[];
     const porMes: Record<number, LancamentoDoRazao> = {};
     for (const l of ls) { const m = +l.data.slice(5, 7); if (!porMes[m]) porMes[m] = l; }
     const ultimo = ls[ls.length - 1];
+    // a defasagem mais comum entre o mês do lançamento e a competência do histórico (um erro de digitação num mês não manda)
+    const defs = new Map<number, number>();
+    for (const l of ls) {
+      const c = competenciaDoHistorico(l.historico);
+      if (c) { const d = mesesDe(l.data.slice(0, 7)) - mesesDe(c); defs.set(d, (defs.get(d) || 0) + 1); }
+    }
+    const defasagem = defs.size ? [...defs].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0] : null;
     padroes.push({
       id, contrapartida: ultimo.contrapartida, nomeContrapartida: ultimo.nomeContrapartida, lado: ladoDe(ultimo), codigoHistorico: ultimo.codigoHistorico,
-      exemplo: ultimo.historico, dia: ultimos ? 'ultimo' : maisComum, meses, porMes, banco: ehBancoOuCaixa(ultimo.nomeContrapartida), vezes: ls.length,
+      exemplo: ultimo.historico, dia: ultimos ? 'ultimo' : maisComum, meses, porMes, defasagem, banco: ehBancoOuCaixa(ultimo.nomeContrapartida), vezes: ls.length,
     });
   }
   // na ordem do ano: primeiro o que aparece mais cedo, o crédito (a provisão) antes do débito (o pagamento)
@@ -190,8 +203,14 @@ export function replicarDoAnoAnterior(o: OpcoesDaReplicacao): Replicacao {
       if (!ant) return [];
       const anos = ano - +ant.data.slice(0, 4);
       if (anos < 1) return [];
-      const historico = historicoDoAno(ant.historico, anos);
-      const escrita = competenciaDoHistorico(historico);
+      // a competência pela defasagem do padrão (setembro de 2025 com "<08/2025>" por engano não faz setembro de 2026 ser agosto)
+      let historico = historicoDoAno(ant.historico, anos);
+      const doTexto = competenciaDoHistorico(historico);
+      const escrita = p.defasagem != null && doTexto ? competenciaDe(mesesDe(mes) - p.defasagem) : doTexto;
+      if (doTexto && escrita !== doTexto) {
+        const [a, mm] = doTexto.split('-');
+        historico = historico.replace(new RegExp('\\b0?' + +mm + '(\\s*\\/\\s*)' + a + '\\b'), escrita.slice(5) + '$1' + escrita.slice(0, 4));
+      }
       const competencia = escrita || mes;
       const doc = sozinho(p, m) && o.valorDoMes ? o.valorDoMes(competencia, p) : null;
       const guia = doc != null && doc > 0 ? centavos(doc) : null;
