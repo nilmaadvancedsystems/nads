@@ -52,7 +52,7 @@ export function DarF7NosZerados({ codigo, empresa, conta, razao }: { codigo: num
     const novos: Mandado[] = [];
     try {
       for (const g of grupos) {
-        const id = await pedirF7({ codigo, empresa, conta, de: g.de, ate: g.ate, pesquisa: g.pesquisa, ...(g.linhaALinha ? { itens: t.itensDoF7(g.linhas) } : {}) });
+        const id = await pedirF7({ codigo, empresa, conta, de: g.de, ate: g.ate, pesquisa: g.pesquisa, ...(g.linhaALinha ? { itens: t.itensDoF7(g.linhas, razao as t.RazaoDaConta, g.de, g.ate) || [] } : {}) });
         novos.push({ id, competencia: g.competencia, pesquisa: g.linhaALinha ? 'linha a linha' : g.pesquisa });
       }
     } catch (e) { setFalha(e instanceof Error ? e.message : String(e)); } finally { setMandados(novos); setPedindo(false); }

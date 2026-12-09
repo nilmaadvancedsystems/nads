@@ -1647,37 +1647,31 @@ def f7_na_linha(h, n, rotulo):
 
 def conciliar_linhas(h):
     """O F7 linha a linha (09/12/2026, o Vitor: "pesquisa valor por valor, seleciona o lançamento, aperta F7, depois seleciona o
-    pagamento, dá F7 ... não precisa ser em lote, só precisa fechar credor e devedor exatos"). Para cada item {data, valor, lado}:
-    pesquisa o valor, abre as linhas até a que bate (a data, o valor e a conta consultada no lado pedido), fecha sem gravar, seleciona
-    a mesma linha e F7. O nads conferiu antes que os créditos e os débitos da lista fecham exatos. O que não achar fica na lista de
-    falhas; os outros seguem."""
+    pagamento, dá F7"; "não é para entrar no lançamento, só clicar em cima", "um clique só"). Para cada item {data, valor, lado,
+    linha}: pesquisa o valor, UM clique na linha (a posição dela entre as que a pesquisa mostra, que o nads contou no razão: a grade
+    não se lê) e F7, Sim em cada pergunta. Nada de duplo clique nem de abrir o lançamento. O nads conferiu antes que os créditos e
+    os débitos da lista fecham exatos."""
     feitos, falhas = 0, []
     for it in LANC.get('itens') or []:
         vl, data, lado = sem_milhar(it.get('valor', '')), it.get('data', ''), it.get('lado', '')
-        rotulo = data + ' ' + lado + ' ' + vl
-
-        def bate(fx, vl=vl, data=data, lado=lado):
-            if eh_multiplo(fx):
-                return False
-            v = _lido(fx)
-            return v['valor'] == vl and v['data'] == data and v['debito' if lado == 'D' else 'credito'] == CONTA
+        n = int(it.get('linha') or 1)
+        rotulo = data + ' ' + lado + ' ' + vl + (' (linha ' + str(n) + ' da pesquisa)' if n > 1 else '')
         esperar_contabil_livre('recarregar a consulta', 60)
         limpar_pesquisa(h)
         pesquisar(h, com_milhar(vl))
         esperar_contabil_livre('filtrar a pesquisa', 30)
-        f = abrir_linha_que_bate(h, bate, rotulo)
-        if not f:
-            falhas.append(rotulo + ': não achei')
-            diag('F7: não achei ' + rotulo)
+        time.sleep(1)
+        avisos = [texto_da_mensagem(m) for m in mensagens()]
+        if avisos:
+            for m in mensagens():
+                responder_nao(m)
+            falhas.append(rotulo + ': o Contábil avisou na pesquisa (' + ' / '.join(avisos)[:120] + ')')
             continue
-        n = ULTIMA_LINHA['n']
-        fechar_sem_gravar(f)
-        time.sleep(.8)
         f7_na_linha(h, n, rotulo)
         feitos += 1
-        atualizar_consulta(h)
-        time.sleep(1)
-    limpar_pesquisa(h)
+        time.sleep(.8)
+    atualizar_consulta(h)
+    time.sleep(1)
     passo('F7 em ' + str(feitos) + ' de ' + str(len(LANC.get('itens') or [])) + (' (não foram: ' + '; '.join(falhas) + ')' if falhas else ''))
     if not feitos:
         falhar('não dei F7 em nenhuma linha (' + '; '.join(falhas)[:300] + ')')

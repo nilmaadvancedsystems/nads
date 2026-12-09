@@ -268,7 +268,7 @@ export async function pedirDivisao(o: { codigo: number; empresa: string; banco: 
  * O F7 de um grupo que zera (09/12/2026, Vitor: "ao finalizar a conta, voltar dando F7 nos zerados"): a consulta da conta nos meses
  * do grupo, com a pesquisa que deixa só as linhas dele (o nads conferiu no razão), e o "conciliar" do robô (marca todas, F7, Sim).
  */
-export async function pedirF7(o: { codigo: number; empresa: string; conta: string; de: string; ate: string; pesquisa: string; itens?: { data: string; valor: string; lado: 'D' | 'C' }[] }): Promise<string> {
+export async function pedirF7(o: { codigo: number; empresa: string; conta: string; de: string; ate: string; pesquisa: string; itens?: { data: string; valor: string; lado: 'D' | 'C'; linha: number }[] }): Promise<string> {
   const quem = quemPede();
   // com itens, o F7 linha a linha (09/12/2026, o Vitor: "pesquisa valor por valor, seleciona o lançamento, aperta F7"): sem a pesquisa do grupo
   const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {

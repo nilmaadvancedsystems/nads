@@ -26,8 +26,21 @@ export interface GrupoZerado {
   linhaALinha?: boolean;
 }
 
-/** As linhas do F7 linha a linha, como o robô recebe: a data (dd/mm/aaaa), o valor e o lado da conta. */
-export const itensDoF7 = (ls: readonly LancamentoDoRazao[]) => ls.map(l => ({ data: dataBR(l.data), valor: valorDoLancamento(Math.abs(l.valor)), lado: (l.valor < 0 ? 'D' : 'C') as 'D' | 'C' }));
+export interface ItemDoF7 { data: string; valor: string; lado: 'D' | 'C'; linha: number }
+
+/** As linhas do F7 linha a linha, como o robô recebe: a data (dd/mm/aaaa), o valor, o lado da conta e a posição da linha entre as que
+ * a pesquisa pelo valor mostra na consulta de..ate (o robô dá UM clique nela, sem abrir: "um clique só", o Vitor, 09/12/2026). A
+ * ordem da grade é a do razão (o razão sai da mesma consulta). Null se alguma linha passar da 12ª (o robô só clica até ela). */
+export function itensDoF7(ls: readonly LancamentoDoRazao[], razao: RazaoDaConta, de: string, ate: string): ItemDoF7[] | null {
+  const r: ItemDoF7[] = [];
+  for (const l of ls) {
+    const valor = valorDoLancamento(Math.abs(l.valor));
+    const linha = linhasDaConsulta(razao, de, ate, valor).indexOf(l) + 1;
+    if (linha < 1 || linha > 12) return null;
+    r.push({ data: dataBR(l.data), valor, lado: l.valor < 0 ? 'D' : 'C', linha });
+  }
+  return r;
+}
 
 export interface F7NosZerados {
   /** os grupos que zeram e que a consulta isola: vão ao robô */
@@ -118,8 +131,8 @@ export function f7NosZerados(razao: RazaoDaConta): F7NosZerados {
     g.pesquisa = pesquisaQueIsola(linhas, razao);
     if (g.pesquisa) grupos.push(g);
     // nenhuma pesquisa isola: o F7 linha a linha (09/12/2026, o Vitor: "pesquisa valor por valor, seleciona o lançamento, aperta F7")
-    else if (linhas.length <= 40) grupos.push({ ...g, linhaALinha: true });
-    else fora.push({ ...g, motivo: 'mais de 40 lançamentos e nenhuma pesquisa mostra só eles' });
+    else if (linhas.length <= 40 && itensDoF7(linhas, razao, g.de, g.ate)) grupos.push({ ...g, linhaALinha: true });
+    else fora.push({ ...g, motivo: 'nenhuma pesquisa mostra só estes lançamentos, e linha a linha passa de 40 ou da 12ª linha da pesquisa' });
   }
   // o mês inteiro que zera (09/12/2026, a 49, a 21601 de 02 e 03: as vendas do dia não têm "ref.", só a compensação do fim do mês tem
   // "<02/2026>"): as linhas não conciliadas do mês somam exatamente zero; vai o período do mês, sem pesquisa (a consulta mostra o mês

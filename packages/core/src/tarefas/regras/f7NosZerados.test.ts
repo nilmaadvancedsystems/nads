@@ -60,7 +60,8 @@ describe('f7NosZerados', () => {
     ]);
     const f = f7NosZerados(r);
     // 02: nenhuma pesquisa isola (o "Pago em dobro" de 30,00 aparece com o valor e "02/2026" está na data): vai linha a linha
-    expect(f.grupos.map(g => [g.competencia, g.linhaALinha, itensDoF7(g.linhas)])).toEqual([['2026-02', true, [{ data: '28/02/2026', valor: '30,00', lado: 'C' }, { data: '10/03/2026', valor: '30,00', lado: 'D' }]]]);
+    // o 30,00 de 10/03 é a 2ª linha da pesquisa "30,00" em 02 a 03 (a 1ª é a provisão de 28/02); o "Pago em dobro" seria a 3ª
+    expect(f.grupos.map(g => [g.competencia, g.linhaALinha, itensDoF7(g.linhas, r, g.de, g.ate)])).toEqual([['2026-02', true, [{ data: '28/02/2026', valor: '30,00', lado: 'C', linha: 1 }, { data: '10/03/2026', valor: '30,00', lado: 'D', linha: 2 }]]]);
     expect(f.fora.map(x => [x.competencia, x.motivo])).toEqual([['2026-01', 'já conciliado']]);
   });
 

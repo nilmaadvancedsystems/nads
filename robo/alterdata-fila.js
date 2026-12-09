@@ -681,11 +681,12 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       // o F7 linha a linha (09/12/2026, o Vitor: "pesquisa valor por valor, seleciona o lançamento, aperta F7"): até 40 linhas, cada uma
       // com a data, o valor e o lado da conta consultada; os créditos e os débitos têm de fechar exatos
       : L.acao === 'conciliar' && Array.isArray(L.itens) && L.itens.length >= 2 && L.itens.length <= 40
-        && L.itens.every(x => x && Object.keys(x).every(k => ['data', 'valor', 'lado'].includes(k)) && ['D', 'C'].includes(x.lado)
+        && L.itens.every(x => x && Object.keys(x).every(k => ['data', 'valor', 'lado', 'linha'].includes(k)) && ['D', 'C'].includes(x.lado)
+          && (x.linha === undefined || (Number.isInteger(x.linha) && x.linha >= 1 && x.linha <= 12))
           && typeof x.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(x.valor) && centavos(x.valor) > 0
           && typeof x.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(x.data))
         && L.itens.reduce((t, x) => t + (x.lado === 'D' ? -1 : 1) * centavos(x.valor), 0) === 0
-        ? { acao: 'conciliar', itens: L.itens.map(x => ({ data: x.data, valor: x.valor, lado: x.lado })) }
+        ? { acao: 'conciliar', itens: L.itens.map(x => ({ data: x.data, valor: x.valor, lado: x.lado, linha: x.linha || 1 })) }
       : ['explorar', 'explorarInserir', 'explorarLote', 'conciliar'].includes(L.acao) && L.itens === undefined ? { acao: L.acao }
         : L.acao === 'editar' && contaOk(L.credito) && contaOk(L.creditoAntes) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
           ? { acao: 'editar', credito: L.credito, creditoAntes: L.creditoAntes, valor: L.valor }
