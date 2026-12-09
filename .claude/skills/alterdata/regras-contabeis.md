@@ -8,6 +8,7 @@ O Vitor, em 09/12/2026: "Multas e juros é sempre D: Multa e Juros, C: Banco (al
 - O pagamento da guia fica pelo **principal**: D conta do imposto (ICMS, INSS, IRRF…) / C banco.
 - A multa e os juros são um lançamento à parte: **D Multas e Juros / C o mesmo banco** (ou **C Caixa**, se a guia foi paga pelo Caixa), na data do pagamento.
 - Se o banco tem um lançamento só pelo valor cheio da guia, altere o valor dele para o principal e lance a diferença em Multas e Juros contra o banco: a soma dos dois tem de dar o valor do extrato, e o saldo do banco não muda.
+- **A ordem (o Vitor, 09/12):** primeiro lance a multa e os juros (D Multas e Juros / C banco); depois altere o lançamento principal do banco para o valor sem a multa e os juros (a diferença). Se já existir multa lançada contra a conta do imposto, exclua por último.
 - Nunca lance multa e juros contra a conta do imposto (D Multas / C ICMS a recolher, por exemplo).
 
 ## Conta a pagar tem de zerar
