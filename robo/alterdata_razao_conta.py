@@ -1616,11 +1616,16 @@ def conciliar(h):
 
 
 def f7_na_linha(h, n, rotulo):
-    """Seleciona a linha n da consulta e aperta F7; Sim (ou OK) em cada pergunta. Devolve as perguntas respondidas."""
-    x, y = linha_da_grade(h, n)
-    clique('linha ' + str(n) + ' da grade (selecionar)')
+    """Seleciona a linha n da consulta e aperta F7; Sim (ou OK) em cada pergunta. Devolve as perguntas respondidas. A linha n: um
+    clique na 1ª e a seta para baixo n-1 vezes (09/12/2026, a 49, a 21309: o clique na 2ª linha caiu na 1ª, e o F7 foi duas vezes
+    no mesmo 202,56)."""
+    x, y = linha_da_grade(h, 1)
+    clique('linha 1 da grade (selecionar)')
     mouse.click(coords=(x, y))
     time.sleep(.6)
+    if n > 1:
+        keyboard.send_keys('{DOWN ' + str(n - 1) + '}', pause=0.15)
+        time.sleep(.6)
     para_frente(h)
     passo('F7 em ' + rotulo)
     clique('F7')
@@ -1655,10 +1660,12 @@ def conciliar_linhas(h):
     for it in LANC.get('itens') or []:
         vl, data, lado = sem_milhar(it.get('valor', '')), it.get('data', ''), it.get('lado', '')
         n = int(it.get('linha') or 1)
-        rotulo = data + ' ' + lado + ' ' + vl + (' (linha ' + str(n) + ' da pesquisa)' if n > 1 else '')
+        # a pesquisa da linha: o valor ou, com o valor repetido no período, o pedaço do histórico que só ela tem (o nome)
+        busca = it.get('pesquisa') or com_milhar(vl)
+        rotulo = data + ' ' + lado + ' ' + vl + (' ("' + busca + '")' if it.get('pesquisa') else '') + (' (linha ' + str(n) + ' da pesquisa)' if n > 1 else '')
         esperar_contabil_livre('recarregar a consulta', 60)
         limpar_pesquisa(h)
-        pesquisar(h, com_milhar(vl))
+        pesquisar(h, busca)
         esperar_contabil_livre('filtrar a pesquisa', 30)
         time.sleep(1)
         avisos = [texto_da_mensagem(m) for m in mensagens()]
