@@ -8,6 +8,8 @@ O Vitor, em 09/12/2026: "ao invés de fazer o lançamento no lote MOVIMENTO 2026
 
 A tela de Lançamentos do Alterdata serve só para consultar, alterar e excluir; nada de incluir lançamento por ela.
 
+**Repetir os lançamentos do ano anterior** (lucros, ICMS, PIS/COFINS, depreciação…): não monte a planilha à mão. Na Tarefa, em qualquer etapa do Passivo ou do Resultado, a faixa **Replicar do ano anterior** (09/12/2026): escolha a conta, "Puxar os razões" (o robô puxa o ano anterior e o atual), confira a prévia (o valor vem da guia do Controle de tributos do Fiscal; sem guia, preencha), "Importar no Alterdata" e ela diz se bateu. O pagamento pelo banco vem desmarcado (costuma entrar pelo extrato). O código está em `packages/core/src/tarefas/regras/replicarDoAnoAnterior.ts`.
+
 O fluxo: junte todos os lançamentos novos da empresa numa planilha só (um input) → enquanto monta a planilha, resolva as outras pendências → volte, importe a planilha → faça as alterações e exclusões → confira e termine.
 
 ## Multa e juros de guia paga (qualquer imposto)

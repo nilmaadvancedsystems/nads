@@ -56,6 +56,8 @@ export interface PedidoDoFiscal {
   diag: string[];
   /** a planilha no banco (pronto) */
   arquivo: { nome: string; partes: number } | null;
+  /** o erro foi "sem movimento" (o razão da conta sem nenhum lançamento no período) */
+  semMovimento?: boolean;
 }
 
 const texto = (v: unknown) => (v == null ? '' : String(v));
@@ -72,6 +74,7 @@ function doBanco(id: string, d: Record<string, unknown>): PedidoDoFiscal {
     erro: texto(d.erro), pct: Math.max(0, Math.min(100, Number(and.pct) || 0)), etapa: texto(and.etapa), clique: texto(and.clique), criadoEm: texto(d.criadoEm), recebido: !!d.recebidoEm,
     diag: Array.isArray(d.diag) ? (d.diag as unknown[]).map(texto) : [],
     arquivo: a && a.status === 'pronto' && Number(a.partes) > 0 ? { nome: texto(a.nome), partes: Number(a.partes) } : null,
+    semMovimento: d.semMovimento === true,
   };
 }
 

@@ -36,6 +36,8 @@ import { RazaoDaEtapa } from './partes/RazaoDaEtapa';
 import { ChecklistDisfarcado } from './partes/ChecklistDisfarcado';
 import { animarPronto } from './partes/animarPainel';
 import { useInssDaEtapa } from './useInssDaEtapa';
+import { ReplicarDoAnoAnterior } from './partes/ReplicarDoAnoAnterior';
+import { useReplicarDoAnoAnterior } from './useReplicarDoAnoAnterior';
 import { useRazaoDaEtapa } from './useRazaoDaEtapa';
 import type { ItemDeTeste } from '../../../../comum/BotaoDeTeste';
 import { EtapaProvider, type AbasDaEtapa, type RequisitosDaEtapa } from './etapas/contexto';
@@ -80,6 +82,9 @@ export function Executor() {
     vm.empresa ? { nome: vm.empresa.nome, codigo: vm.empresa.codigo, caixa: vm.etapa?.razao?.conta === 'caixa' } : null);
   // a conferência do INSS (a etapa da folha): o razão do INSS a recolher × o PDF das guias pagas
   const inss = useInssDaEtapa(rota + '|' + (vm.etapa?.id || '') + '|' + periodo, vm.meses.length ? vm.meses : [vm.competencia], [], vm.empresa?.nome || '', vm.empresa?.codigo ?? null);
+  // o Replicar do ano anterior (09/12/2026): nas etapas do Passivo e do Resultado do Contábil, para o dono do robô de PC
+  const comReplicar = vm.departamento === 'contabil' && !!vm.etapa && ['Passivo', 'Resultado'].includes(vm.etapa.secao || '');
+  const replicar = useReplicarDoAnoAnterior({ empresa: comReplicar ? vm.empresa?.nome || '' : '', codigo: vm.empresa?.codigo ?? null, meses: vm.meses.length ? vm.meses : [vm.competencia], etapa: vm.etapa?.id || '' });
   // a tela da etapa (as ferramentas viraram telas da Tarefa, sem iframe): diz o que falta e oferece os dados de teste pelo
   // contexto (etapas/contexto.tsx); a ponte (etapas/ponte.tsx) leva os bancos sem movimento, o período e o Resolver
   const chaveDaTela = vm.tela ? rota + '|' + vm.tela.id + '|' + vm.tela.etapa.meses.join(',') : '';
@@ -511,6 +516,7 @@ export function Executor() {
               </div>
             )}
           </div>
+          {comReplicar && <ReplicarDoAnoAnterior vm={replicar} />}
           {vm.aviso && <Alerta titulo="Ainda não dá para seguir" texto={vm.aviso} />}
         </div>
       )}
