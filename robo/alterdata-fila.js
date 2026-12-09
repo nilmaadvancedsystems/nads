@@ -171,7 +171,7 @@ function mensagemClara(classe, erros, extra) {
 }
 
 function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, painel = null, limiteMs = 9 * 60 * 1000, apagarPasta = true,
-  reabrirContabil = null, pausaMs = 30 * 60 * 1000, pausaSemTelaMs = 5 * 60 * 1000, pausaRemotoMs = 5 * 60 * 1000, pausado = () => false, parado = () => false, copiarPara = '',
+  reabrirContabil = null, pausaMs = 30 * 60 * 1000, pausaSemTelaMs = 5 * 60 * 1000, pausaRemotoMs = 5 * 60 * 1000, pausado = () => false, parado = () => false, genteNoPc = null, genteNoPcMs = 5000, copiarPara = '',
   limparTela = null, cancelarVerificarMs = 2000 }) {
   const fila = [];
   let ocupado = false;
@@ -294,11 +294,27 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     ordenar();
   }
 
+  let avisouGente = false, relogioGente = null;
   async function proximo() {
     if (ocupado) return;
     if (!fila.length) { while (esperando.length) esperando.shift()(); return; }
     // pausado pela Central dos robôs: ninguém novo começa; retomar() põe a fila para andar de novo
     if (pausado()) { while (esperando.length) esperando.shift()(); return; }
+    // alguém mexendo no PC (09/12/2026, o Vitor: "quando eu tiver mexendo, nao inicie o robo, ta baguncando tudo"): nenhum
+    // pedido novo começa; olha de novo a cada genteNoPcMs. O que já está rodando segue (para esse, a barra tem o Pausar)
+    if (genteNoPc) {
+      ocupado = true;
+      let mexendo = false;
+      try { mexendo = !!(await genteNoPc()); } catch (_) { mexendo = false; }
+      ocupado = false;
+      if (mexendo) {
+        if (!avisouGente) { avisouGente = true; log('Alterdata: tem alguém mexendo no PC; o próximo pedido só começa com 1 min sem mexer'); }
+        clearTimeout(relogioGente);
+        relogioGente = setTimeout(proximo, genteNoPcMs);
+        return;
+      }
+      if (avisouGente) { avisouGente = false; log('Alterdata: ninguém mexe no PC há 1 min; sigo a fila'); }
+    }
     if (emPausa()) {
       // pausada: ninguém roda; os pedidos que esperam ficam marcados (uma vez) como "esperando o Contábil"
       ocupado = true;

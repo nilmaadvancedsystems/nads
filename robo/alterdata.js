@@ -528,12 +528,26 @@ function iniciarAlterdata(db, log) {
     return { ...r, erro };
   }
 
-  const fila = criarFilaAlterdata({ banco, rodar: rodarComSessao, pastaDoPedido: id => path.join(PASTA_PEDIDOS, id), log, painel, limiteMs: LIMITE_MS, reabrirContabil, pausado: () => pausaLocal.estaPausado('alterdata'), parado: () => !!paradoDesde,
+  // alguém mexendo no PC (09/12/2026, o Vitor: "quando eu tiver mexendo, nao inicie o robo, ta baguncando tudo"): só no PC de uma
+  // pessoa. O Windows guarda o último toque no mouse ou no teclado, o do robô também; conta só o toque depois do fim do último
+  // pedido do robô (mais 3 s de folga), e o pedido seguinte espera 1 min sem ninguém mexer
+  let fimDoRobo = 0;
+  const SEM_MEXER_MS = 60 * 1000;
+  const genteNoPc = DONO_UID && process.platform === 'win32' ? async () => {
+    const r = await rodarPy(path.join(__dirname, 'ocioso.py'), [], 15 * 1000);
+    const m = String(r.out || '').match(/OCIOSO:\s*(\d+)/);
+    if (!m) return false;
+    const toque = Date.now() - Number(m[1]);
+    return toque > fimDoRobo + 3000 && Date.now() - toque < SEM_MEXER_MS;
+  } : null;
+  const rodarMarcandoOFim = (...a) => rodarComSessao(...a).finally(() => { fimDoRobo = Date.now(); });
+
+  const fila = criarFilaAlterdata({ banco, rodar: rodarMarcandoOFim, genteNoPc, pastaDoPedido: id => path.join(PASTA_PEDIDOS, id), log, painel, limiteMs: LIMITE_MS, reabrirContabil, pausado: () => pausaLocal.estaPausado('alterdata'), parado: () => !!paradoDesde,
     // ALTERDATA_COPIA: a pasta onde fica uma cópia de cada planilha do Fiscal (alterdata-no-pc.js: Downloads\robo)
     copiarPara: process.env.ALTERDATA_COPIA || '',
     // o Cancelar do nads (17/11/2026): fecha o que o roteiro deixou aberto no Alterdata
     limparTela: async () => {
-      const r = await rodarPy(path.join(__dirname, 'alterdata_limpar.py'), [], 30 * 1000);
+      const r = await rodarPy(path.join(__dirname, 'alterdata_limpar.py'), [], 30 * 1000).finally(() => { fimDoRobo = Date.now(); });
       const m = r.out.match(/RESULTADO:\s*(\{.*\})/);
       log('Alterdata: voltei a tela ao ponto de antes: ' + (m ? m[1] : 'sem resultado'));
     } });

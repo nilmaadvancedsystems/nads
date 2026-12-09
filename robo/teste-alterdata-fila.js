@@ -218,6 +218,21 @@ function novo(id, tipo, codigo, competencia) {
     assert.strictEqual(pedidos.get('fc').status, 'cancelado');
   }
 
+  // ── alguém mexendo no PC (09/12/2026): o pedido só começa quando ninguém mexe
+  {
+    let olhadas = 0, comecou = 0;
+    const fg = criarFilaAlterdata({ banco, limiteMs: 5000, genteNoPcMs: 20, pastaDoPedido: id => path.join(BASE, 'gente', id), limparTela: async () => {},
+      genteNoPc: async () => ++olhadas <= 3,
+      rodar: async (rel, ag) => { comecou = olhadas; fs.writeFileSync(ag.destino, 'x'); return { ok: true, arquivo: ag.destino }; } });
+    pedidos.set('gente1', { status: 'pendente', tipo: 'razaoConta', codigo: 403, conta: '21304', competencia: '2026-09', ate: '2026-09', criadoEm: new Date().toISOString() });
+    fg.chegou('gente1');
+    await espera(30);
+    assert.strictEqual(comecou, 0, 'o pedido começou com alguém mexendo no PC');
+    await fg.ocioso();
+    assert.strictEqual(pedidos.get('gente1').status, 'pronto', 'o pedido não andou depois que pararam de mexer: ' + JSON.stringify(pedidos.get('gente1')));
+    assert.ok(comecou >= 4, 'começou antes de pararem de mexer (' + comecou + ')');
+  }
+
   // ── o razão da conta até o último dia do mês seguinte (18/11/2026); sem movimento nele, de novo só até o mês pedido
   {
     const fins = [];
