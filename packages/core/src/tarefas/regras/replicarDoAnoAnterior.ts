@@ -318,6 +318,16 @@ export function colunaDoControleDaConta(nome: string): string {
 }
 
 /**
+ * A coluna do Controle de tributos pelos históricos do razão, quando o nome da conta ainda não chegou (o plano da empresa
+ * carrega depois; teste da 49, 09/12/2026): a das provisões (os créditos que se repetem, fora banco e Caixa), se todas dizem
+ * o mesmo tributo; '' se não dizem ou se dizem mais de um.
+ */
+export function colunaPeloRazao(razao: RazaoDaConta): string {
+  const cols = new Set(padroesDoRazao(razao).padroes.filter(p => p.lado === 'C' && !p.banco).map(p => colunaDoControleDaConta(p.exemplo)));
+  return cols.size === 1 ? [...cols][0] : '';
+}
+
+/**
  * Os razões de teste (os exemplos do nads, sem banco): o ICMS a recolher com a provisão no último dia contra o (-) ICMS sobre
  * vendas e o pagamento no dia 10 pelo banco; no ano atual, lançado até o mês 7.
  */

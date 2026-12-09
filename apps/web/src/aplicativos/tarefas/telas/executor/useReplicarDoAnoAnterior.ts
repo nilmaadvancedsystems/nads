@@ -117,7 +117,10 @@ export function useReplicarDoAnoAnterior(o: { empresa: string; codigo: number | 
   const ocupado = pedindo || anterior?.tom === 'andando' || atual?.tom === 'andando' || importando || conferindo?.tom === 'andando';
 
   // o valor da guia: a coluna do Controle de tributos pelo nome da conta (PIS, COFINS, ICMS…); os lucros não têm
-  const coluna = t.colunaDoControleDaConta(nomeDaConta(conta));
+  // (sem o nome ainda, o plano carregando: pelos históricos das provisões do razão do ano anterior)
+  const nome = nomeDaConta(conta);
+  const pelosHistoricos = useMemo(() => (estado.anterior?.razao ? t.colunaPeloRazao(estado.anterior.razao) : ''), [estado.anterior?.razao]);
+  const coluna = nome ? t.colunaDoControleDaConta(nome) : pelosHistoricos;
   const valorDoMes = (competencia: string): number | null => {
     if (!coluna || !o.codigo) return null;
     return formatos.numeroDigitado(controle.doMes(competencia).linhas.get(o.codigo)?.valores[coluna] || '');
@@ -127,7 +130,7 @@ export function useReplicarDoAnoAnterior(o: { empresa: string; codigo: number | 
     if (!prontos || !periodos || !estado.anterior?.razao) return null;
     const meses = t.competenciasDoAno(Number(ano)).filter(m => m <= periodos.atual.ate);
     return t.replicarDoAnoAnterior({ conta, anterior: estado.anterior.razao, atual: estado.atual?.razao || null, meses, valorDoMes });
-  }, [prontos, estado.anterior, estado.atual, conta, ano, periodos?.atual.ate, controle.versao()]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [prontos, estado.anterior, estado.atual, conta, ano, periodos?.atual.ate, controle.versao(), coluna]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const linhas = (replicacao?.faltam || []).map(l => {
     const digitado = digitados[l.chave];

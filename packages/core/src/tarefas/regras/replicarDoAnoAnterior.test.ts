@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { lerRazao } from './razao';
 import {
-  colunaDoControleDaConta, competenciaDoHistorico, historicoDoAno, linhasDaReplicacao, modeloDoHistorico, naoApareceram, padroesDoRazao, periodosDaReplicacao,
+  colunaDoControleDaConta, colunaPeloRazao, competenciaDoHistorico, historicoDoAno, linhasDaReplicacao, modeloDoHistorico, naoApareceram, padroesDoRazao, periodosDaReplicacao,
   replicarDoAnoAnterior, valorDigitado,
 } from './replicarDoAnoAnterior';
 
@@ -226,6 +226,11 @@ describe('Replicar do ano anterior: o pagamento em outro mês (PIS da 49)', () =
     const semSetembro = pis2026().filter(l => l[0] !== '30/09/2026');
     const s = replicarDoAnoAnterior({ conta: '21603', anterior: razao(anterior), atual: razao(semSetembro), meses });
     expect(s.faltam.find(l => l.mes === '2026-09')?.historico).toBe(PROV + '<09/2026>');
+  });
+
+  it('a coluna da guia pelos históricos, quando o nome da conta ainda não chegou', () => {
+    expect(colunaPeloRazao(razao(pis2025()))).toBe('pis');
+    expect(colunaPeloRazao(razao(icms2025()))).toBe('icms');
   });
 });
 
