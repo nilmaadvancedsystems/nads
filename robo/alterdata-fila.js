@@ -676,19 +676,30 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const contaOk = v => typeof v === 'string' && /^[0-9]{1,10}$/.test(v);
     const valorTotalOk = v => v === undefined || (typeof v === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(v));
     const centavos = v => Number(String(v).replace(/\./g, '').replace(',', ''));
+    const abertaParaF7 = x => typeof x.status === 'string' && /^(n[aã]o conciliado|pendente)$/i.test(x.status.trim());
     const lancamento = !razaoConta ? null
       : L.acao === 'explorarLote' && typeof L.lote === 'string' && /^[A-Za-z0-9 /]{1,40}$/.test(L.lote) ? { acao: L.acao, lote: L.lote }   // a pesquisa pela descrição (07/12/2026): só olha
       // o F7 linha a linha (09/12/2026, o Vitor: "pesquisa valor por valor, seleciona o lançamento, aperta F7"): até 40 linhas, cada uma
       // com a data, o valor e o lado da conta consultada; os créditos e os débitos têm de fechar exatos
+      // nenhum F7 numa linha já conciliada (09/12/2026, depois que o Vitor corrigiu à mão a 21309 da 49): cada linha vem com o status
+      // do razão, e só "Não conciliado" ou "Pendente" passa
       : L.acao === 'conciliar' && Array.isArray(L.itens) && L.itens.length >= 2 && L.itens.length <= 40
-        && L.itens.every(x => x && Object.keys(x).every(k => ['data', 'valor', 'lado', 'linha', 'pesquisa'].includes(k))
+        && L.itens.every(x => x && Object.keys(x).every(k => ['data', 'valor', 'lado', 'linha', 'pesquisa', 'status'].includes(k)) && abertaParaF7(x)
           && (x.pesquisa === undefined || (typeof x.pesquisa === 'string' && /^[A-Za-zÀ-ú0-9 .,'\/<>-]{1,60}$/.test(x.pesquisa))) && ['D', 'C'].includes(x.lado)
-          && (x.linha === undefined || (Number.isInteger(x.linha) && x.linha >= 1 && x.linha <= 12))
+          && Number.isInteger(x.linha) && x.linha >= 1 && x.linha <= 12
           && typeof x.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(x.valor) && centavos(x.valor) > 0
           && typeof x.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(x.data))
         && L.itens.reduce((t, x) => t + (x.lado === 'D' ? -1 : 1) * centavos(x.valor), 0) === 0
         ? { acao: 'conciliar', itens: L.itens.map(x => ({ data: x.data, valor: x.valor, lado: x.lado, linha: x.linha || 1, ...(x.pesquisa ? { pesquisa: x.pesquisa } : {}) })) }
-      : ['explorar', 'explorarInserir', 'explorarLote', 'conciliar'].includes(L.acao) && L.itens === undefined ? { acao: L.acao }
+      // o F7 com a pesquisa (marca todas as linhas da consulta): os itens são todas as linhas que a consulta mostra, sem a "linha",
+      // cada uma com o status do razão; uma já conciliada recusa o pedido inteiro, e a soma tem de fechar
+      : L.acao === 'conciliar' && Array.isArray(L.itens) && L.itens.length >= 2 && L.itens.length <= 200
+        && L.itens.every(x => x && Object.keys(x).every(k => ['data', 'valor', 'lado', 'status'].includes(k)) && abertaParaF7(x) && ['D', 'C'].includes(x.lado)
+          && typeof x.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(x.valor) && centavos(x.valor) > 0
+          && typeof x.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(x.data))
+        && L.itens.reduce((t, x) => t + (x.lado === 'D' ? -1 : 1) * centavos(x.valor), 0) === 0
+        ? { acao: 'conciliar' }
+      : ['explorar', 'explorarInserir', 'explorarLote'].includes(L.acao) && L.itens === undefined ? { acao: L.acao }
         : L.acao === 'editar' && contaOk(L.credito) && contaOk(L.creditoAntes) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
           ? { acao: 'editar', credito: L.credito, creditoAntes: L.creditoAntes, valor: L.valor }
           // o "editar" com itens (08/12/2026, Vitor, na 66: "alterando as datas dos lançamentos para a do banco"): troca só a data, até 10
@@ -749,6 +760,10 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
             && typeof L.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(L.data) && typeof L.historico === 'string' && /^[A-Za-zÀ-ú0-9 .,<>\/()º°-]{3,200}$/.test(L.historico)
             && (L.lote === undefined || (typeof L.lote === 'string' && /^[A-Za-zÀ-ú0-9 -]{1,40}$/.test(L.lote)))
             ? { acao: 'inserir', data: L.data, valor: L.valor, debito: L.debito, credito: L.credito, historico: L.historico, lote: L.lote || '' } : null;
+    // o lançamento que não passou na conferência (um F7 com linha já conciliada, por exemplo) recusa o pedido, em vez de virar só o razão
+    if (razaoConta && p.lancamento && !lancamento) {
+      return erro(L.acao === 'conciliar' ? 'F7 recusado: alguma linha já está conciliada, sem o status do razão ou não fecha' : 'pedido inválido (lançamento)');
+    }
     const soConsultar = razaoConta && (p.soConsultar === true || !!contrapartida || !!lancamento);
     // a pesquisa na Localização avançada (02/12/2026, a rescisão: o nome do funcionário)
     // a competência do histórico ("<03/2026>", "ref. 03/2026") também (09/12/2026: o F7 nos zerados isola o grupo por ela)

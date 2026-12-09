@@ -26,7 +26,18 @@ export interface GrupoZerado {
   linhaALinha?: boolean;
 }
 
-export interface ItemDoF7 { data: string; valor: string; lado: 'D' | 'C'; linha: number; pesquisa?: string }
+export interface ItemDoF7 { data: string; valor: string; lado: 'D' | 'C'; linha: number; pesquisa?: string; status: string }
+
+/** A linha que pode levar o F7: o razão diz "Não conciliado" ou "Pendente" (09/12/2026: nenhum F7 numa linha já conciliada; sem a
+ * coluna "Status conciliação" no razão, não se sabe, e não vai). */
+export const abertaParaF7 = (l: LancamentoDoRazao) => !!l.conciliacao && !jaConciliada(l);
+
+/** As linhas que a consulta com pesquisa mostra, como a fila confere antes de marcar todas e dar F7: cada uma com o status do razão.
+ * Null se alguma já está conciliada (ou sem status). */
+export function resumoDoF7(ls: readonly LancamentoDoRazao[]): { data: string; valor: string; lado: 'D' | 'C'; status: string }[] | null {
+  if (!ls.length || !ls.every(abertaParaF7)) return null;
+  return ls.map(l => ({ data: dataBR(l.data), valor: valorDoLancamento(Math.abs(l.valor)), lado: (l.valor < 0 ? 'D' : 'C') as 'D' | 'C', status: l.conciliacao as string }));
+}
 
 /** Os pedaços do histórico (2 a 5 palavras seguidas, os nomes) que podem ser pesquisados, do mais curto ao mais longo. */
 function pedacosDoHistorico(h: string): string[] {
@@ -48,8 +59,9 @@ function pedacosDoHistorico(h: string): string[] {
 export function itensDoF7(ls: readonly LancamentoDoRazao[], razao: RazaoDaConta, de: string, ate: string): ItemDoF7[] | null {
   const r: ItemDoF7[] = [];
   for (const l of ls) {
+    if (!abertaParaF7(l)) return null;
     const valor = valorDoLancamento(Math.abs(l.valor));
-    const base = { data: dataBR(l.data), valor, lado: (l.valor < 0 ? 'D' : 'C') as 'D' | 'C' };
+    const base = { data: dataBR(l.data), valor, lado: (l.valor < 0 ? 'D' : 'C') as 'D' | 'C', status: l.conciliacao as string };
     const doValor = linhasDaConsulta(razao, de, ate, valor);
     if (doValor.length === 1 && doValor[0] === l) { r.push({ ...base, linha: 1 }); continue; }
     const so = pedacosDoHistorico(l.historico).find(p => { const a = linhasDaConsulta(razao, de, ate, p); return a.length === 1 && a[0] === l; });
@@ -158,10 +170,19 @@ export function f7NosZerados(razao: RazaoDaConta): F7NosZerados {
   const grupos: GrupoZerado[] = [];
   const fora: F7NosZerados['fora'] = [];
   for (const z of zerados) {
-    const linhas = [...z.linhas].sort((a, b) => a.data.localeCompare(b.data));
-    const g: GrupoZerado = { ...z, linhas, pesquisa: '', de: mes(linhas[0].data), ate: mes(linhas[linhas.length - 1].data) };
-    if (linhas.every(jaConciliada)) { fora.push({ ...g, motivo: 'já conciliado' }); continue; }
-    g.pesquisa = pesquisaQueIsola(linhas, razao);
+    const todas = [...z.linhas].sort((a, b) => a.data.localeCompare(b.data));
+    const g0: GrupoZerado = { ...z, linhas: todas, pesquisa: '', de: mes(todas[0].data), ate: mes(todas[todas.length - 1].data) };
+    if (todas.every(jaConciliada)) { fora.push({ ...g0, motivo: 'já conciliado' }); continue; }
+    // nenhum F7 numa linha já conciliada (09/12/2026, depois que o Vitor corrigiu à mão a 21309 da 49): vão só as abertas, e elas têm de
+    // fechar sozinhas
+    const linhas = todas.filter(abertaParaF7);
+    if (linhas.length < todas.length && (linhas.length < 2 || somaEmCentavos(linhas) !== 0 || linhas.length + todas.filter(jaConciliada).length < todas.length)) {
+      fora.push({ ...g0, motivo: linhas.length + todas.filter(jaConciliada).length < todas.length ? 'o razão não diz o status da conciliação' : 'parte já está conciliada e o resto não fecha sozinho' });
+      continue;
+    }
+    const g: GrupoZerado = { ...g0, linhas };
+    const pq = pesquisaQueIsola(linhas, razao);
+    g.pesquisa = pq && resumoDoF7(linhasDaConsulta(razao, g.de, g.ate, pq)) ? pq : '';
     if (g.pesquisa) grupos.push(g);
     // nenhuma pesquisa isola: o F7 linha a linha (09/12/2026, o Vitor: "pesquisa valor por valor, seleciona o lançamento, aperta F7")
     else if (linhas.length <= 40 && itensDoF7(linhas, razao, g.de, g.ate)) grupos.push({ ...g, linhaALinha: true });
@@ -169,7 +190,7 @@ export function f7NosZerados(razao: RazaoDaConta): F7NosZerados {
   }
   // o mês inteiro que zera (09/12/2026, a 49, a 21601 de 02 e 03: as vendas do dia não têm "ref.", só a compensação do fim do mês tem
   // "<02/2026>"): as linhas não conciliadas do mês somam exatamente zero; vai o período do mês, sem pesquisa (a consulta mostra o mês
-  // todo; as já conciliadas recebem o F7 de novo, o que não muda nada). Os grupos de dentro do mês saem: o do mês cobre.
+  // todo, então só quando nenhuma linha do mês está conciliada). Os grupos de dentro do mês saem: o do mês cobre.
   const meses = [...new Set(razao.lancamentos.map(l => mes(l.data)))].sort();
   // As linhas de um grupo que passa do mês (a provisão de 09 com o pagamento de 20/10) não entram no mês (09/12/2026, a 49, a 21309: o
   // "10/2026 o mês inteiro" reusava o pagamento de 20/10, que é do grupo 09, contra as provisões de 10 ainda não pagas). Com uma
@@ -179,7 +200,8 @@ export function f7NosZerados(razao: RazaoDaConta): F7NosZerados {
     const doMes = razao.lancamentos.filter(l => mes(l.data) === m);
     const abertas = doMes.filter(l => !jaConciliada(l) && !deOutroMes.has(l));
     if (abertas.length < 2 || abertas.reduce((t, l) => t + cent(l.valor), 0) !== 0) continue;
-    const temDeOutro = doMes.some(l => deOutroMes.has(l));
+    // o mês sem pesquisa marca todas as linhas: só se nenhuma está conciliada (nem é de outro grupo); senão, as abertas linha a linha
+    const temDeOutro = doMes.some(l => deOutroMes.has(l) || !abertaParaF7(l));
     if (temDeOutro && (abertas.length > 40 || !itensDoF7(abertas, razao, m, m))) continue;
     for (let i = grupos.length - 1; i >= 0; i--) if (grupos[i].de === m && grupos[i].ate === m) grupos.splice(i, 1);
     grupos.push(temDeOutro ? { competencia: m, linhas: abertas, pesquisa: '', de: m, ate: m, linhaALinha: true } : { competencia: m, linhas: doMes, pesquisa: '', de: m, ate: m });
