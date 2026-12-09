@@ -217,6 +217,46 @@ export async function pedirTrocaDaDevedora(o: { codigo: number; empresa: string;
   return r.id;
 }
 
+/** o valor com o ponto do milhar, como a Localização avançada do Alterdata mostra ("5062,64" → "5.062,64") */
+const comMilhar = (v: string) => (v.includes('.') ? v : v.replace(/\B(?=(\d{3})+,)/g, '.'));
+
+/** os campos de todo pedido do robô (quem pediu e quando) */
+function quemPede() {
+  const u = getAuth(appDoEntregas()).currentUser;
+  if (!u) throw new Error('Entre com a conta do escritório para pedir ao robô.');
+  return { criadoEm: new Date().toISOString(), criadoPor: (u.displayName || (u.email || '').split('@')[0] || 'nads').slice(0, 120), criadoPorUid: u.uid };
+}
+
+/**
+ * O "Alterar o valor" do pagamento do banco (09/12/2026, Vitor, a regra da multa e juros: "D: Multa e Juros, C: Banco (alterando a
+ * diferença no lançamento pro saldo bater)"): o lançamento D imposto / C banco passa ao valor da guia sem a multa e os juros; a soma com
+ * o lançamento novo da multa dá o extrato, e o saldo do banco não muda. O robô só grava se a credora tiver o pedaço do nome pedido.
+ */
+export async function pedirValorNovo(o: { codigo: number; empresa: string; banco: string; data: string; valor: string; valorNovo: string; debito: string; nomeDoBanco: string }): Promise<string> {
+  const quem = quemPede();
+  const mes = o.data.slice(6, 10) + '-' + o.data.slice(3, 5);
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.banco.slice(0, 30), competencia: mes, ate: mes,
+    contrapartidaNome: o.nomeDoBanco.slice(0, 40), pesquisa: comMilhar(o.valor).slice(0, 60),
+    lancamento: { acao: 'editarValor', valor: o.valor, valorNovo: o.valorNovo, debito: o.debito, credito: o.banco },
+    ...quem,
+  });
+  return r.id;
+}
+
+/** O "Excluir" de um lançamento (09/12/2026, Vitor: "corrige tudo"): o que bate na data, no valor, no débito e no crédito. */
+export async function pedirExclusao(o: { codigo: number; empresa: string; data: string; valor: string; debito: string; credito: string }): Promise<string> {
+  const quem = quemPede();
+  const mes = o.data.slice(6, 10) + '-' + o.data.slice(3, 5);
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.credito.slice(0, 30), competencia: mes, ate: mes,
+    pesquisa: comMilhar(o.valor).slice(0, 60),
+    lancamento: { acao: 'excluir', data: o.data, valor: o.valor, debito: o.debito, credito: o.credito },
+    ...quem,
+  });
+  return r.id;
+}
+
 // ---------- o Balancete Dinâmico do período (17/11/2026, o caminho que o Vitor gravou: Consultas › Balancete Dinâmico, a empresa,
 // o período inteiro numa consulta, Saldo por mês, Ocultar contas sem movimento, Exportar › Gravar › Salvar) ----------
 // {status, tipo: 'balanceteDinamico', codigo, empresa, competencia, ate, criadoEm, criadoPor, criadoPorUid}: a planilha volta em
