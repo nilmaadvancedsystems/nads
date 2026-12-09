@@ -174,3 +174,48 @@ describe('Replicar do ano anterior: a guia no Controle de tributos', () => {
     expect(colunaDoControleDaConta('Lucros a distribuir')).toBe('');
   });
 });
+
+// O PIS a recolher (21603) da 49 (teste de 09/12/2026): em 2025 o PIS de abril foi pago em 23/05 e o de julho em 26/08, pelo
+// Caixa; em 2026 o de abril saiu em 24/07 pela InfinitePay e o de julho ainda não foi pago. Casar pela competência do
+// histórico, em qualquer data do ano, e não pelo mês do lançamento.
+describe('Replicar do ano anterior: o pagamento em outro mês (PIS da 49)', () => {
+  const PROV = 'Pelo valor do PIS a recollher s/vendas de mercadorias ';
+  function pis2025(): L[] {
+    const ls: L[] = [];
+    for (let m = 1; m <= 12; m++) ls.push([fim(2025, m), '40208', '(-) PIS s/ vendas', 50 + m, '00140', PROV + '<' + mm(m) + '/2025>']);
+    ls.push(['23/05/2025', '10101', 'Caixa', -60.42, '00031', 'Pago PIS ref 04/2025 conforme DARF quitado.']);
+    ls.push(['26/08/2025', '10101', 'Caixa', -77.86, '00031', 'Pago PIS ref 07/2025 conforme DARF quitado.']);
+    return ls.sort((a, b) => a[0].split('/').reverse().join().localeCompare(b[0].split('/').reverse().join()));
+  }
+  function pis2026(): L[] {
+    const ls: L[] = [];
+    for (let m = 1; m <= 9; m++) ls.push([fim(2026, m), '40208', '(-) PIS s/ vendas', 70 + m, '00140', PROV + '<' + mm(m) + '/2026>']);
+    ls.push(['24/07/2026', '10115', 'InfinitePay', -82.54, '00031', 'Pago PIS ref 04/2026 conforme DARF quitado.']);
+    return ls.sort((a, b) => a[0].split('/').reverse().join().localeCompare(b[0].split('/').reverse().join()));
+  }
+  const meses = Array.from({ length: 10 }, (_, i) => '2026-' + mm(i + 1));
+
+  it('o PIS de abril pago em julho por outro banco já está lançado; falta só o de julho e a provisão de outubro', () => {
+    const r = replicarDoAnoAnterior({ conta: '21603', anterior: razao(pis2025()), atual: razao(pis2026()), meses });
+    expect(r.faltam.map(l => [l.data, l.debito, l.credito, l.competencia])).toEqual([
+      ['23/08/2026', '21603', '10101', '2026-07'],
+      ['31/10/2026', '40208', '21603', '2026-10'],
+    ]);
+    expect(r.jaLancados).toBe(10);
+  });
+
+  it('sem a competência no histórico, casa pelo valor da guia em qualquer data', () => {
+    const atual = pis2026().map((l): L => l[2] === 'InfinitePay' ? [l[0], l[1], l[2], l[3], l[4], 'Pago PIS conforme DARF'] : l);
+    const guia: Record<string, number> = { '2026-04': 82.54, '2026-07': 90 };
+    const r = replicarDoAnoAnterior({ conta: '21603', anterior: razao(pis2025()), atual: razao(atual), meses, valorDoMes: c => guia[c] });
+    expect(r.faltam.map(l => [l.data, l.competencia, l.valor])).toEqual([['23/08/2026', '2026-07', 90], ['31/10/2026', '2026-10', null]]);
+  });
+
+  it('um pagamento de outra competência no mesmo mês não conta como o deste mês', () => {
+    // em 2026 o pagamento de 05/2026 tem "ref 03/2026": não é o de abril (o de 2025 em maio era ref 04)
+    const atual: L[] = [...pis2026().filter(l => l[2] !== 'InfinitePay'), ['25/05/2026', '10101', 'Caixa', -70, '00031', 'Pago PIS ref 03/2026 conforme DARF quitado.']];
+    const r = replicarDoAnoAnterior({ conta: '21603', anterior: razao(pis2025()), atual: razao(atual), meses });
+    expect(r.faltam.map(l => l.competencia)).toEqual(['2026-04', '2026-07', '2026-10']);
+  });
+});
+

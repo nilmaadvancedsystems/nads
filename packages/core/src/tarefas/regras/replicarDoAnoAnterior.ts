@@ -164,10 +164,14 @@ export interface OpcoesDaReplicacao {
 }
 
 /**
- * Os lançamentos do ano atual que faltam, mês a mês, pelos padrões do ano anterior. Já lançado = no razão do ano atual, no
- * mesmo mês e do mesmo lado, com a mesma contrapartida e o mesmo histórico (sem as datas); no pagamento pelo banco ou Caixa,
- * qualquer banco ou o Caixa (o pagamento pode ter saído de outro banco), e no padrão único do lado no mês, a mesma
- * contrapartida com outro histórico também conta.
+ * Os lançamentos do ano atual que faltam, mês a mês, pelos padrões do ano anterior. Já lançado, nesta ordem:
+ * 1. em qualquer data do ano, do mesmo lado, com a mesma competência no histórico ("ref 04/2026", "<04/2026>") e a mesma
+ *    contrapartida (no pagamento pelo banco ou Caixa, qualquer banco ou o Caixa): o PIS de abril pago em julho pela InfinitePay
+ *    (teste da 49, 09/12/2026) já está lançado, mesmo não estando em maio como em 2025;
+ * 2. em qualquer data do ano, do mesmo lado, pelo valor da guia da competência, com a mesma contrapartida (ou banco/Caixa);
+ * 3. no mesmo mês e do mesmo lado, com a mesma contrapartida e o mesmo histórico (sem as datas); no pagamento pelo banco ou
+ *    Caixa, qualquer banco ou o Caixa, e no padrão único do lado no mês, a mesma contrapartida com outro histórico também conta.
+ * Um lançamento com outra competência escrita no histórico nunca conta como o deste mês.
  */
 export function replicarDoAnoAnterior(o: OpcoesDaReplicacao): Replicacao {
   const { padroes, avulsos } = padroesDoRazao(o.anterior);
@@ -177,33 +181,57 @@ export function replicarDoAnoAnterior(o: OpcoesDaReplicacao): Replicacao {
   let jaLancados = 0;
   // o padrão sozinho no lado do mês (um só crédito, um só débito): o valor da guia é dele, e outro histórico também vale
   const sozinho = (p: PadraoDoRazao, m: number) => padroes.filter(x => x.lado === p.lado && x.porMes[m]).length === 1;
-  const ordem = [...o.meses].sort();
-  for (const mes of ordem) {
+  // os candidatos: cada padrão em cada mês do período, com o histórico e a competência já no ano atual
+  const candidatos = [...o.meses].sort().flatMap(mes => {
     const ano = +mes.slice(0, 4);
     const m = +mes.slice(5, 7);
-    const doMes = atuais.filter(l => l.data.slice(0, 7) === mes);
-    for (const p of padroes) {
+    return padroes.flatMap(p => {
       const ant = p.porMes[m];
-      if (!ant) continue;
+      if (!ant) return [];
       const anos = ano - +ant.data.slice(0, 4);
-      if (anos < 1) continue;
-      const iguais = (l: LancamentoDoRazao) => ladoDe(l) === p.lado && !usados.has(l);
-      const achado = doMes.find(l => iguais(l) && l.contrapartida === p.contrapartida && modeloDoHistorico(l.historico) === modeloDoHistorico(p.exemplo))
-        || doMes.find(l => iguais(l) && p.banco && ehBancoOuCaixa(l.nomeContrapartida) && sozinho(p, m))
-        || doMes.find(l => iguais(l) && l.contrapartida === p.contrapartida && sozinho(p, m));
-      if (achado) { usados.add(achado); jaLancados++; continue; }
-      const dia = p.dia === 'ultimo' ? diasDoMes(ano, m) : Math.min(p.dia, diasDoMes(ano, m));
+      if (anos < 1) return [];
       const historico = historicoDoAno(ant.historico, anos);
-      const competencia = competenciaDoHistorico(historico) || mes;
+      const escrita = competenciaDoHistorico(historico);
+      const competencia = escrita || mes;
       const doc = sozinho(p, m) && o.valorDoMes ? o.valorDoMes(competencia, p) : null;
-      const valor = doc != null && doc > 0 ? centavos(doc) : null;
-      faltam.push({
-        chave: p.id + '|' + mes, padrao: p.id, mes, data: dois(dia) + '/' + dois(m) + '/' + ano,
-        debito: p.lado === 'D' ? o.conta : p.contrapartida, credito: p.lado === 'C' ? o.conta : p.contrapartida,
-        contrapartida: p.contrapartida, nomeContrapartida: p.nomeContrapartida, lado: p.lado, historico, competencia, valor, origem: valor != null ? 'documento' : '', documento: '',
-        anterior: { data: ant.data, valor: centavos(Math.abs(ant.valor)), historico: ant.historico }, banco: p.banco,
-      });
+      const guia = doc != null && doc > 0 ? centavos(doc) : null;
+      return [{ p, mes, ano, m, ant, anos, historico, escrita, competencia, guia, achado: false }];
+    });
+  });
+  type Candidato = (typeof candidatos)[number];
+  const livre = (c: Candidato, l: LancamentoDoRazao) => ladoDe(l) === c.p.lado && !usados.has(l);
+  const mesmaConta = (c: Candidato, l: LancamentoDoRazao) => l.contrapartida === c.p.contrapartida || (c.p.banco && ehBancoOuCaixa(l.nomeContrapartida));
+  // a competência escrita no lançamento, quando há, tem de ser a do candidato
+  const competenciaBate = (c: Candidato, l: LancamentoDoRazao) => { const e = competenciaDoHistorico(l.historico); return !e || !c.escrita || e === c.escrita; };
+  const casar = (achar: (c: Candidato) => LancamentoDoRazao | undefined) => {
+    for (const c of candidatos) {
+      if (c.achado) continue;
+      const l = achar(c);
+      if (l) { usados.add(l); c.achado = true; jaLancados++; }
     }
+  };
+  // 1. pela competência do histórico, em qualquer data do ano
+  casar(c => c.escrita ? atuais.find(l => livre(c, l) && mesmaConta(c, l) && competenciaDoHistorico(l.historico) === c.escrita) : undefined);
+  // 2. pelo valor da guia, em qualquer data do ano
+  casar(c => c.guia != null ? atuais.find(l => livre(c, l) && mesmaConta(c, l) && competenciaBate(c, l) && centavos(Math.abs(l.valor)) === c.guia) : undefined);
+  // 3. no mesmo mês
+  casar(c => {
+    const { p, mes, m } = c;
+    const doMes = atuais.filter(l => l.data.slice(0, 7) === mes && livre(c, l) && competenciaBate(c, l));
+    return doMes.find(l => l.contrapartida === p.contrapartida && modeloDoHistorico(l.historico) === modeloDoHistorico(p.exemplo))
+      || doMes.find(l => p.banco && ehBancoOuCaixa(l.nomeContrapartida) && sozinho(p, m))
+      || doMes.find(l => l.contrapartida === p.contrapartida && sozinho(p, m));
+  });
+  for (const c of candidatos) {
+    if (c.achado) continue;
+    const { p, mes, ano, m, ant, historico, competencia, guia: valor } = c;
+    const dia = p.dia === 'ultimo' ? diasDoMes(ano, m) : Math.min(p.dia, diasDoMes(ano, m));
+    faltam.push({
+      chave: p.id + '|' + mes, padrao: p.id, mes, data: dois(dia) + '/' + dois(m) + '/' + ano,
+      debito: p.lado === 'D' ? o.conta : p.contrapartida, credito: p.lado === 'C' ? o.conta : p.contrapartida,
+      contrapartida: p.contrapartida, nomeContrapartida: p.nomeContrapartida, lado: p.lado, historico, competencia, valor, origem: valor != null ? 'documento' : '', documento: '',
+      anterior: { data: ant.data, valor: centavos(Math.abs(ant.valor)), historico: ant.historico }, banco: p.banco,
+    });
   }
   // mês a mês, na ordem das datas; no mesmo dia, o crédito (a provisão) antes do débito (o pagamento)
   faltam.sort((a, b) => a.mes.localeCompare(b.mes) || a.data.slice(0, 2).localeCompare(b.data.slice(0, 2)) || (a.lado === b.lado ? 0 : a.lado === 'C' ? -1 : 1));
