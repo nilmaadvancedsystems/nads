@@ -2,7 +2,7 @@
 // CNPJs e CPFs fictícios.
 import { describe, expect, it } from 'vitest';
 import {
-  baseDoMes, chaveValida, chavesDoTexto, confrontarPapeis, documentosDoTexto, lerPagina, linhaDoBoleto, numeroCurto, vencimentoDoFator, type Lancamento, type PaginaLida,
+  baseDoMes, chaveValida, chavesDoTexto, confrontarPapeis, documentosDoTexto, lerPagina, linhaDoBoleto, numeroCurto, referenciaDoTexto, ultimoDiaDoMes, vencimentoDoFator, type Lancamento, type PaginaLida,
 } from '.';
 
 function chave(semDv: string) { for (let d = 0; d < 10; d++) if (chaveValida(semDv + d)) return semDv + d; throw new Error('sem dígito'); }
@@ -217,6 +217,31 @@ DESTINATÁRIO ${DESTINATARIO.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$
   });
   it('um algarismo só não é o número da nota (é a série ou o "1 - SAÍDA")', () => {
     expect(ler('DANFE 0 - ENTRADA N 1 - SAÍDA 11.222.333/0001-81').numero).toBe('');
+  });
+  it('a conta de luz (NF3-e da Cemig): a chave do modelo 66, o valor pelo código de arrecadação, o vencimento; nunca "puxar o mês"', () => {
+    const NF3E = chave('31' + '2610' + OUTRO + '66' + '001' + '012345678' + '1' + '12345678');
+    // o código de arrecadação: 8 (arrecadação), 3 (energia), 6 (valor em reais), o dígito, o valor 00000123456 (R$ 1.234,56)
+    const conta = ler(`CEMIG DISTRIBUIÇÃO S.A. CNPJ 11.444.777/0001-61
+DOCUMENTO AUXILIAR DA NOTA FISCAL DE ENERGIA ELÉTRICA ELETRÔNICA
+CHAVE DE ACESSO ${emGrupos(NF3E)}
+VENCIMENTO 20/10/2026 TOTAL A PAGAR R$ 1.234,56
+83640000012-1 34560048000-2 10000000000-3 12345678901-4`, 1);
+    expect(conta).toMatchObject({ tipo: 'Conta', chave: NF3E, documentos: [OUTRO], valor: 1234.56, vencimento: '2026-10-20' });
+    expect(confrontarPapeis([conta], [], [])).toMatchObject({ documentos: [{ situacao: 'soNoPapel', vencimento: '2026-10-20', valor: 1234.56 }], mesesParaPuxar: [] });
+    // sem a chave lida: a Cemig pelo nome, o valor pelo rótulo
+    expect(ler('CEMIG CONTA DE ENERGIA VENCIMENTO 20/10/2026 TOTAL A PAGAR 1.234,56')).toMatchObject({ tipo: 'Conta', valor: 1234.56, vencimento: '2026-10-20', emitente: 'CEMIG DISTRIBUICAO S.A.' });
+  });
+  it('o mês de referência da conta (a data do lançamento é o último dia dele) e a conta já lançada à mão', () => {
+    expect(referenciaDoTexto('REFERENTE A: OUT/2026')).toBe('2026-10');
+    expect(referenciaDoTexto('Mês/Ano 09/2026 Vencimento 20/10/2026')).toBe('2026-09');
+    expect(referenciaDoTexto('REF. SETEMBRO/26')).toBe('2026-09');
+    expect(referenciaDoTexto('VENCIMENTO 20/10/2026')).toBe('');
+    expect(ultimoDiaDoMes('2026-09')).toBe('2026-09-30');
+    expect(ultimoDiaDoMes('2028-02')).toBe('2028-02-29');
+    const conta = ler('CEMIG 11.444.777/0001-61 REFERENTE A: SET/2026 VENCIMENTO 20/10/2026 TOTAL A PAGAR 1.234,56');
+    expect(conta.referencia).toBe('2026-09');
+    const lancada = lanc({ id: baseDoMes('2026-09') + 1, origem: 'Manual', data: '2026-09-30', documento: '', cnpj: OUTRO, chave: undefined, valor: 1234.56 });
+    expect(confrontarPapeis([conta], [lancada], ['2026-09']).documentos[0]).toMatchObject({ situacao: 'marcada' });
   });
   it('a página em branco é para passar de novo', () => {
     const branca: PaginaLida = ler('RECIBO DO PAGADOR', 9);

@@ -36,7 +36,7 @@ export {
 } from './pagamento';
 export { FOLHA_E_GUIAS, anoDoLcdpr, type MesDoAno } from './ano';
 export {
-  chavesDoTexto, confrontarPapeis, documentosDoTexto, lerPagina, linhaDoBoleto, numeroCurto, vencimentoDoFator,
+  chavesDoTexto, confrontarPapeis, documentosDoTexto, lerPagina, linhaDaConta, linhaDoBoleto, numeroCurto, referenciaDoTexto, ultimoDiaDoMes, vencimentoDoFator,
   type ConfrontoDosPapeis, type DocumentoDoPapel, type PaginaLida, type SituacaoDoPapel, type TipoDoPapel,
 } from './papel';
 export { TIPOS_DA_FOLHA, comInss, folhaParaMarcar, itensDaFolha, juntarFolha, lancamentoDaFolha, vencimentoDaGuia, type ItemDaFolha, type TipoDaFolha } from './folha';

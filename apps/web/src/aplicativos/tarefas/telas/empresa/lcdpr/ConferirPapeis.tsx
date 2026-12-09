@@ -2,8 +2,10 @@
 // as notas do SIEG. À esquerda, os documentos achados no papel, pelo que falta fazer; no meio, as páginas do escolhido (a
 // nota e o boleto dela: o "PG Sicoob 05/10" escrito à mão está num ou no outro); à direita, o banco e o dia para marcar
 // (o mesmo formulário do "Bipar notas"), ou o "Lançar à mão" do que só está no papel.
+import { lcdpr } from '@nads/core';
 import { BotaoFechar, CampoArquivos, Icone, useJanela } from '@nads/ui';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
+import { BancoEDia } from './BancoEDia';
 import { NotaParaPagar } from './BiparNotas';
 import { JanelaDoLancamento } from './JanelaDoLancamento';
 import { ACEITA_PAPEIS, useConferirPapeis, type VmDosPapeis } from './useConferirPapeis';
@@ -31,6 +33,25 @@ function AcharPeloNumero({ vm }: { vm: VmDosPapeis }) {
         </div>
       )}
     </>
+  );
+}
+
+/** A conta de consumo (a luz da Cemig): o banco anotado nela e o dia (o último do mês de referência), e Lançar. */
+function LancarConta({ vm, d }: { vm: VmDosPapeis; d: NonNullable<VmDosPapeis['escolhido']> }) {
+  const [conta, setConta] = useState('');
+  const [texto, setTexto] = useState(lcdpr.dataBr(d.diaDaConta));
+  const [erro, setErro] = useState('');
+  const data = lcdpr.dataDaCelula(texto);
+  const p = { conta, setConta, texto, setTexto, dica: data ? 'Lança em ' + lcdpr.dataBr(data) + (d.referencia ? ' (referente a ' + d.referencia + ')' : '') : 'A data inteira: 31/10/2026.', atencao: !data };
+  return (
+    <form className="lcdpr-bipar-nota" onSubmit={e => { e.preventDefault(); if (data && conta) setErro(vm.lancarConta(conta, data)); }}>
+      <BancoEDia contas={vm.bipar.contas} p={p} />
+      {erro && <p className="registro-dica registro-dica-erro" role="alert"><Icone nome="alert" />{erro}</p>}
+      <div className="lcdpr-bipar-acoes">
+        <button type="submit" className="btn btn-primary" disabled={!data || !conta}><Icone nome="check" />Lançar</button>
+        <button type="button" className="btn btn-outline" onClick={vm.lancarAMao}>Abrir o lançamento</button>
+      </div>
+    </form>
   );
 }
 
@@ -74,11 +95,12 @@ function Acao({ vm }: { vm: VmDosPapeis }) {
         ? <p className="registro-dica"><Icone nome="alert" />A nota é de {d.mesDaNota}, que ainda não foi puxado do SIEG. Feche, abra {d.mesDaNota} no botão Meses, toque em Puxar do SIEG e leia o PDF de novo.</p>
         : <p className="registro-dica"><Icone nome="alert" />O nads não achou esta nota nos meses puxados do SIEG. Confira o mês dela no papel, puxe o mês do SIEG e leia o PDF de novo, ou digite o número abaixo.</p>)}
       {d.situacao === 'foraDoSieg' && !d.mesDaNota && <AcharPeloNumero vm={vm} />}
-      {d.situacao === 'soNoPapel' && <p className="hint">Não está no SIEG (o SIEG traz NF-e e CT-e). Confira o valor, o dia e o banco escritos no papel e lance à mão.</p>}
+      {d.situacao === 'soNoPapel' && d.ehConta && <LancarConta key={d.id} vm={vm} d={d} />}
+      {d.situacao === 'soNoPapel' && !d.ehConta && <p className="hint">Não está no SIEG (o SIEG traz NF-e e CT-e). Confira o valor, o dia e o banco escritos no papel e lance à mão.</p>}
       {d.situacao === 'semLeitura' && <p className="hint">O nads não reconheceu esta página. Se for uma nota, digite o número dela; se saiu em branco, passe a folha de novo pelo vidro da impressora.</p>}
-      {d.situacao !== 'foraDoSieg' && <AcharPeloNumero vm={vm} />}
+      {d.situacao !== 'foraDoSieg' && !d.ehConta && <AcharPeloNumero vm={vm} />}
       <div className="lcdpr-bipar-acoes">
-        {d.situacao !== 'semLeitura' && <button type="button" className="btn btn-primary" onClick={vm.lancarAMao}><Icone nome="plus" />Lançar à mão</button>}
+        {d.situacao !== 'semLeitura' && !d.ehConta && <button type="button" className="btn btn-primary" onClick={vm.lancarAMao}><Icone nome="plus" />Lançar à mão</button>}
         <button type="button" className="btn btn-outline" onClick={vm.proxima}>Próximo</button>
       </div>
       {vm.foraDaLista

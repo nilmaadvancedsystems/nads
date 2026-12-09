@@ -12,8 +12,11 @@ import { chaveValida, dataDaNota, lancamentoDaChave, partesDaChave } from './pag
 import { dataDaCelula, numeroDaCelula } from './relatorios';
 import type { Lancamento } from './tipos';
 
-/** o MDF-e (o manifesto da viagem) não é nota: vai junto do CT-e que ele cita */
-export type TipoDoPapel = 'NF-e' | 'CT-e' | 'MDF-e' | 'NFS-e' | 'Boleto' | 'Outro';
+/**
+ * o MDF-e (o manifesto da viagem) não é nota: vai junto do CT-e que ele cita. A Conta é a de consumo (a luz da Cemig, a
+ * NF3-e; o telefone, a NFCom; a água): não vem no SIEG, é lançada à mão.
+ */
+export type TipoDoPapel = 'NF-e' | 'CT-e' | 'MDF-e' | 'NFS-e' | 'Conta' | 'Boleto' | 'Outro';
 
 /** O que foi lido de uma página digitalizada. */
 export interface PaginaLida {
@@ -37,6 +40,34 @@ export interface PaginaLida {
   vencimento: string;
   /** a linha digitável do boleto, só os dígitos ('' sem): o mesmo boleto em duas páginas é um só */
   linha: string;
+  /** o mês de referência da conta de consumo, aaaa-mm ('' sem): a data do lançamento dela (o dono, 09/12/2026) */
+  referencia: string;
+  /** o nome de quem emitiu, quando o nads sabe (a Cemig) */
+  emitente: string;
+}
+
+const MESES_ABREVIADOS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+
+/** O mês de referência da conta ("REFERENTE A: OUT/2026", "MÊS/ANO 10/2026", "REF. OUT/26"), aaaa-mm; '' sem. */
+export function referenciaDoTexto(texto: string): string {
+  const t = normal(texto);
+  for (const r of ['REFERENTE A', 'MES DE REFERENCIA', 'MES REFERENCIA', 'REFERENCIA', 'MES/ANO', 'REF.', 'REF:']) {
+    for (let i = t.indexOf(r); i >= 0; i = t.indexOf(r, i + 1)) {
+      const resto = t.slice(i + r.length, i + r.length + 40);
+      const nome = /\b(JAN|FEV|MAR|ABR|MAI|JUN|JUL|AGO|SET|OUT|NOV|DEZ)[A-Z]*\.?\s*[/\-.]?\s*(\d{4}|\d{2})(?!\d)/.exec(resto);
+      if (nome) return (nome[2].length === 2 ? '20' + nome[2] : nome[2]) + '-' + String(MESES_ABREVIADOS.indexOf(nome[1]) + 1).padStart(2, '0');
+      const num = /(?<![\d/])(0[1-9]|1[0-2])\s*\/\s*(20\d{2})(?![\d/])/.exec(resto);
+      if (num) return num[2] + '-' + num[1];
+    }
+  }
+  return '';
+}
+
+/** O último dia do mês (aaaa-mm → aaaa-mm-dd): a data do lançamento da conta de consumo. */
+export function ultimoDiaDoMes(mes: string): string {
+  const m = /^(\d{4})-(\d{2})$/.exec(mes || '');
+  if (!m) return '';
+  return mes + '-' + String(new Date(Date.UTC(+m[1], +m[2], 0)).getUTCDate()).padStart(2, '0');
 }
 
 // ---------- o texto ----------
@@ -135,7 +166,8 @@ const UF_DA_CHAVE = /^(1[1-7]|2[1-9]|3[1-35]|4[1-3]|5[0-3])$/;
 
 /**
  * As chaves de NF-e/CT-e escritas no texto (a DANFE imprime os 44 números em grupos de 4 embaixo do código de barras; o
- * OCR põe espaço onde quer). Só a que tem o dígito certo, a UF, o mês e o modelo (55, 57, 65, 67 e o 58 do MDF-e).
+ * OCR põe espaço onde quer). Só a que tem o dígito certo, a UF, o mês e o modelo (55, 57, 65, 67, o 58 do MDF-e, o 66 da
+ * conta de luz e o 62 da de telefone).
  */
 export function chavesDoTexto(texto: string): string[] {
   const saida: string[] = [];
@@ -143,7 +175,7 @@ export function chavesDoTexto(texto: string): string[] {
     for (let i = 0; i + 44 <= d.length; i++) {
       const k = d.slice(i, i + 44);
       const mes = Number(k.slice(4, 6));
-      if (UF_DA_CHAVE.test(k.slice(0, 2)) && mes >= 1 && mes <= 12 && ['55', '57', '58', '65', '67'].includes(k.slice(20, 22)) && chaveValida(k) && !saida.includes(k)) saida.push(k);
+      if (UF_DA_CHAVE.test(k.slice(0, 2)) && mes >= 1 && mes <= 12 && ['55', '57', '58', '62', '65', '66', '67'].includes(k.slice(20, 22)) && chaveValida(k) && !saida.includes(k)) saida.push(k);
     }
   };
   // há DANFE que escreve a chave com os traços e a barra do CNPJ ("31-2610-64.382.120/0001-83-55-001-000.196.187-…")
@@ -172,13 +204,25 @@ export function linhaDoBoleto(texto: string): { linha: string; vencimento: strin
   return { linha: m.slice(1).join(''), vencimento: vencimentoDoFator(Number(m[8])), valor: Number(m[9]) / 100 };
 }
 
+/**
+ * A linha da conta de consumo (o código de arrecadação: 48 números em 4 blocos de 11 + o dígito, começa com 8): o valor
+ * (quando o 3º número diz que é em reais: 6 ou 8). null sem.
+ */
+export function linhaDaConta(texto: string): { linha: string; valor: number } | null {
+  const m = /(?<!d)(8d{10})[s-]*ds+(d{11})[s-]*ds+(d{11})[s-]*ds+(d{11})[s-]*d(?!d)/.exec(String(texto || ''));
+  if (!m) return null;
+  const codigo = m[1] + m[2] + m[3] + m[4];
+  return { linha: codigo, valor: ['6', '8'].includes(codigo[2]) ? Number(codigo.slice(4, 15)) / 100 : 0 };
+}
+
 const ROTULOS_DO_VALOR: Record<TipoDoPapel, readonly string[]> = {
   'NF-e': ['VALOR TOTAL DA NOTA', 'VR.TOTAL DA NOTA', 'VR. TOTAL DA NOTA', 'V. TOTAL DA NOTA', 'VALOR TOTAL'],
   'CT-e': ['VALOR TOTAL DO SERVICO', 'VALOR A RECEBER', 'VALOR TOTAL DA PRESTACAO'],
   'MDF-e': [],
+  Conta: ['TOTAL A PAGAR', 'VALOR A PAGAR', 'VALOR TOTAL', 'TOTAL'],
   'NFS-e': ['VALOR LIQUIDO DA NFS-E', 'VALOR LIQUIDO', 'VALOR TOTAL DA NFS-E', 'VALOR DO SERVICO', 'VALOR SERVICO', 'VALOR DOS SERVICOS', 'VALOR TOTAL'],
   Boleto: ['VALOR DO DOCUMENTO', 'VALOR DOCUMENTO', 'VALOR COBRADO', 'VALOR'],
-  Outro: ['VALOR TOTAL', 'VALOR PAGO', 'TOTAL', 'VALOR'],
+  Outro: ['VALOR TOTAL', 'TOTAL A PAGAR', 'VALOR PAGO', 'TOTAL', 'VALOR'],
 };
 
 /**
@@ -196,12 +240,14 @@ export function lerPagina(texto: string, o: { arquivo: string; pagina: number; p
   const produtor = soDigitos(o.produtor || '');
   const documentos = documentosDoTexto(texto).filter(d => d !== produtor);
   const boleto = linhaDoBoleto(texto);
+  const conta = linhaDaConta(texto);
   const ehServico = /NFS-?E|NOTA FISCAL DE SERVICO|NOTA FISCAL AVULSA|DANFSE/.test(t);
-  const tipo: TipoDoPapel = chave ? (modelo(chave) === '58' ? 'MDF-e' : partesDaChave(chave).cte ? 'CT-e' : 'NF-e')
+  const tipo: TipoDoPapel = chave ? (modelo(chave) === '58' ? 'MDF-e' : ['62', '66'].includes(modelo(chave)) ? 'Conta' : partesDaChave(chave).cte ? 'CT-e' : 'NF-e')
     // o título do DACTE às vezes sai ilegível no OCR: o "Conhecimento" sozinho basta (a NFS-e de transporte não tem)
     : /\bDACTE\b|CONHECIMENTO/.test(t) && !ehServico ? 'CT-e'
     : /\bDANFE\b|NOTA FISCAL ELETRONICA/.test(t) && !ehServico ? 'NF-e'
     : ehServico ? 'NFS-e'
+    : conta || /\bCEMIG\b|ENERGIA ELETRICA|\bNF3-?E\b|\bNFCOM\b|COPASA|CONTA DE (LUZ|ENERGIA|AGUA)/.test(t) ? 'Conta'
     : boleto || /LOCAL DE PAGAMENTO|NOSSO NUMERO|FICHA DE COMPENSACAO|LINHA DIGITAVEL/.test(t) ? 'Boleto'
     : 'Outro';
   const fornecedor = chave ? partesDaChave(chave).cnpj : '';
@@ -215,10 +261,12 @@ export function lerPagina(texto: string, o: { arquivo: string; pagina: number; p
     arquivo: o.arquivo, pagina: o.pagina, tipo, chave, referencias,
     documentos: fornecedor ? [fornecedor, ...documentos.filter(d => d !== fornecedor)] : documentos,
     numero,
-    valor: boleto?.valor || valorDepois(t, ROTULOS_DO_VALOR[tipo]),
+    valor: boleto?.valor || conta?.valor || valorDepois(t, ROTULOS_DO_VALOR[tipo]),
     emissao: dataDepois(t, ['DATA DE EMISSAO', 'DATA DA EMISSAO', 'DATA E HORA DA EMISSAO DA NFS-E', 'DATA E HORA DE EMISSAO', 'EMITIDO EM', 'DATA DOCUMENTO', 'EMISSAO']),
-    vencimento: boleto?.vencimento || (tipo === 'Boleto' ? dataDepois(t, ['VENCIMENTO']) : ''),
-    linha: boleto?.linha || '',
+    vencimento: boleto?.vencimento || (tipo === 'Boleto' || tipo === 'Conta' ? dataDepois(t, ['VENCIMENTO']) : ''),
+    linha: boleto?.linha || conta?.linha || '',
+    referencia: tipo === 'Conta' ? referenciaDoTexto(texto) : '',
+    emitente: /\bCEMIG\b/.test(t) ? 'CEMIG DISTRIBUICAO S.A.' : '',
   };
 }
 
@@ -294,7 +342,7 @@ const situacaoDe = (l: Lancamento | null, semEle: SituacaoDoPapel): SituacaoDoPa
 export function confrontarPapeis(paginas: readonly PaginaLida[], lancs: readonly Lancamento[], mesesAbertos: readonly string[] = []): ConfrontoDosPapeis {
   const docs: DocumentoDoPapel[] = [];
   const novo = (p: PaginaLida, id: string): DocumentoDoPapel => {
-    const d: DocumentoDoPapel = { id, tipo: p.tipo, chave: p.chave, documento: p.documentos[0] || '', numero: p.numero, valor: p.valor, emissao: p.emissao, vencimento: '', paginas: [p], boletos: [], lancamento: null, situacao: 'soNoPapel' };
+    const d: DocumentoDoPapel = { id, tipo: p.tipo, chave: p.chave, documento: p.documentos[0] || '', numero: p.numero, valor: p.valor, emissao: p.emissao, vencimento: p.tipo === 'Conta' ? p.vencimento : '', paginas: [p], boletos: [], lancamento: null, situacao: 'soNoPapel' };
     docs.push(d);
     return d;
   };
@@ -348,7 +396,7 @@ export function confrontarPapeis(paginas: readonly PaginaLida[], lancs: readonly
 
   // o lançamento de cada documento
   for (const d of docs) {
-    if (d.chave) {
+    if (d.chave && d.tipo !== 'Conta') {
       d.lancamento = lancamentoDaChave(d.chave, lancs);
       // não achou: o mês fechado é "puxar do SIEG"; no mês aberto, o SIEG não trouxe (a nota avulsa, por exemplo)
       d.situacao = situacaoDe(d.lancamento, mesesAbertos.includes(partesDaChave(d.chave).mes) ? 'soNoPapel' : 'foraDoSieg');
@@ -361,8 +409,13 @@ export function confrontarPapeis(paginas: readonly PaginaLida[], lancs: readonly
         const mesmos = lancs.filter(l => cnpjs.includes(soDigitos(l.cnpj)) && mesmoValor(l.valor, d.valor));
         if (mesmos.length === 1) d.lancamento = mesmos[0];
       }
+      // a conta de consumo já lançada: o CNPJ, o valor e o mês de referência (o lançamento vai no último dia dele)
+      if (!d.lancamento && d.tipo === 'Conta' && cnpjs.length && d.valor) {
+        const ref = d.paginas.map(p => p.referencia).find(Boolean) || '';
+        d.lancamento = lancs.find(l => cnpjs.includes(soDigitos(l.cnpj)) && mesmoValor(l.valor, d.valor) && (!ref || (l.data || '').startsWith(ref))) || null;
+      }
       // o emitente é o do lançamento achado (o primeiro CNPJ da folha pode ser o do destinatário)
-      if (d.lancamento) d.documento = soDigitos(d.lancamento.cnpj);
+      if (d.lancamento && soDigitos(d.lancamento.cnpj)) d.documento = soDigitos(d.lancamento.cnpj);
       // a NF-e/CT-e sem a chave, de um mês que não foi puxado (ou sem a data lida): puxar o mês. A NF-e e o CT-e vêm do SIEG
       const mes = (d.emissao || '').slice(0, 7);
       d.situacao = situacaoDe(d.lancamento, ehNota && (!mes || !mesesAbertos.includes(mes)) ? 'foraDoSieg' : 'soNoPapel');

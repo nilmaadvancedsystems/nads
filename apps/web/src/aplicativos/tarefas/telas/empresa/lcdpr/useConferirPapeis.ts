@@ -56,7 +56,9 @@ export function useConferirPapeis() {
   // ---------- as notas dos meses ----------
   const empresa = s.empresa;
   const dasChaves = paginas.map(p => (p.chave ? lcdpr.partesDaChave(p.chave).mes : '')).filter(Boolean);
-  const meses = [...new Set([...s.meses, ...lcdpr.mesesAte(hojeIso().slice(0, 7), MESES_DA_BUSCA), ...dasChaves])].sort();
+  // o mês de referência das contas de consumo: é onde o lançamento delas vai
+  const dasContas = paginas.map(p => p.referencia).filter(Boolean);
+  const meses = [...new Set([...s.meses, ...lcdpr.mesesAte(hojeIso().slice(0, 7), MESES_DA_BUSCA), ...dasChaves, ...dasContas])].sort();
   let carregando = false;
   const doMes = meses.map(c => {
     const m = empresa != null ? repo.mes(empresa, c) : null;
@@ -113,7 +115,27 @@ export function useConferirPapeis() {
     if (!fechado.current) setLendo(null);
   }
 
-  const nomeDoDoc = (d: lcdpr.DocumentoDoPapel) => d.lancamento?.fornecedor || (d.documento ? lcdpr.cpfCnpjFormatado(d.documento) : d.tipo === 'Outro' ? 'Página sem leitura' : d.tipo);
+  // ---------- o lançamento à mão do que só está no papel ----------
+  const referenciaDe = (d: lcdpr.DocumentoDoPapel) => d.paginas.map(p => p.referencia).find(Boolean) || '';
+  const emitenteDe = (d: lcdpr.DocumentoDoPapel) => d.paginas.map(p => p.emitente).find(Boolean) || '';
+  /** a data da conta de consumo: o último dia do mês de referência (sem ele, o vencimento) */
+  const dataDaConta = (d: lcdpr.DocumentoDoPapel) => lcdpr.ultimoDiaDoMes(referenciaDe(d)) || d.vencimento || d.emissao;
+  /** a categoria da conta de luz (a que tem "energia" no nome, na Configuração do LCDPR) */
+  const categoriaDeEnergia = r.config.categorias.find(c => /energia/i.test(c.nome))?.nome || '';
+  function rascunhoDo(d: lcdpr.DocumentoDoPapel, contaCred = ''): lcdpr.RascunhoDoLancamento {
+    const base: lcdpr.RascunhoDoLancamento = {
+      ...lcdpr.rascunhoNovo(r.config),
+      data: lcdpr.dataBr(d.tipo === 'Conta' ? dataDaConta(d) : d.vencimento || d.emissao),
+      valor: valorEmTexto(d.valor),
+      documento: d.chave ? lcdpr.partesDaChave(d.chave).documento : lcdpr.numeroCurto(d.numero),
+      cnpj: d.documento,
+      fornecedor: emitenteDe(d),
+      ...(contaCred ? { contaCred } : {}),
+    };
+    return d.tipo === 'Conta' && categoriaDeEnergia ? lcdpr.aplicarAutomatico(base, categoriaDeEnergia, r.config) : base;
+  }
+
+  const nomeDoDoc = (d: lcdpr.DocumentoDoPapel) => d.lancamento?.fornecedor || emitenteDe(d) || (d.documento ? lcdpr.cpfCnpjFormatado(d.documento) : d.tipo === 'Outro' ? 'Página sem leitura' : d.tipo);
   const linha = (d: lcdpr.DocumentoDoPapel) => ({
     id: d.id,
     nome: nomeDoDoc(d),
@@ -151,7 +173,11 @@ export function useConferirPapeis() {
       imagens: [...doc.paginas, ...doc.boletos].map(p => ({ src: (p as PaginaComImagem).imagem, titulo: p.tipo + ' · ' + p.arquivo + ', página ' + p.pagina })),
       vencimento: doc.vencimento,
       lancamento: doc.lancamento,
-      mesDaNota: doc.chave ? formatos.rot(lcdpr.partesDaChave(doc.chave).mes) : '',
+      mesDaNota: doc.chave && doc.tipo !== 'Conta' ? formatos.rot(lcdpr.partesDaChave(doc.chave).mes) : '',
+      /** a conta de consumo: lança com um toque, no último dia do mês de referência */
+      ehConta: doc.tipo === 'Conta',
+      referencia: referenciaDe(doc) ? formatos.rot(referenciaDe(doc)) : '',
+      diaDaConta: dataDaConta(doc),
     },
     escolher,
     proxima() {
@@ -162,14 +188,22 @@ export function useConferirPapeis() {
     bipar,
     /** o lançamento à mão já preenchido com o que foi lido */
     manual,
-    lancarAMao() {
-      if (!doc) return;
-      setManual({
-        data: lcdpr.dataBr(doc.vencimento || doc.emissao),
-        valor: valorEmTexto(doc.valor),
-        documento: doc.chave ? lcdpr.partesDaChave(doc.chave).documento : lcdpr.numeroCurto(doc.numero),
-        cnpj: doc.documento,
-      });
+    lancarAMao() { if (doc) setManual(rascunhoDo(doc)); },
+    /**
+     * A conta de consumo (a luz da Cemig) lançada com um toque (o dono, 09/12/2026: o banco é o escrito na conta; a data, o
+     * mês de referência): a categoria de energia, o valor, o número e o CNPJ lidos. Faltando alguma coisa (a categoria
+     * não existe), abre o lançamento à mão já preenchido. Devolve o problema ('' = lançou ou abriu a janela).
+     */
+    lancarConta(conta: string, dataIso: string): string {
+      if (!doc || empresa == null) return 'Escolha a conta.';
+      const rasc = { ...rascunhoDo(doc, conta), data: lcdpr.dataBr(dataIso) };
+      if (lcdpr.problemasDoRascunho(rasc, []).length) { setManual(rasc); return ''; }
+      const mes = dataIso.slice(0, 7);
+      const m = repo.mes(empresa, mes);
+      if (!m.carregado) return 'Ainda carregando ' + formatos.rot(mes) + '. Tente de novo em um instante.';
+      const novo = lcdpr.lancamentoDoRascunho(rasc, r.config, { id: lcdpr.proximoIdDoMes(m.mes.lancamentos, mes) });
+      repo.salvarMes({ ...m.mes, lancamentos: [...m.mes.lancamentos, novo], baixadaEm: '', baixadaPor: '' }, msg => setErro('Não gravou o lançamento da conta: ' + msg));
+      return '';
     },
     fecharManual: () => setManual(null),
     /** tira o escolhido da lista (não é do LCDPR) e vai para o próximo */
