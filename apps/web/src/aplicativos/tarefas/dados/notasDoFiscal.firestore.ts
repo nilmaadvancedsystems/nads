@@ -179,6 +179,44 @@ export async function pedirHistoricoNovo(o: { codigo: number; empresa: string; c
   return r.id;
 }
 
+/**
+ * Um lançamento novo pelo robô (09/12/2026, Vitor, na 66: "corrige a 66, pode corrigir"; o GILRAT que faltou na provisão e o IRRF
+ * e os encargos do DARF). É o "inserir" do robô: a consulta da conta (uma das duas do lançamento) no mês da data e o lançamento novo
+ * sempre no lote MOVIMENTO [ano] que já existe (o robô procura o lote; nunca cria).
+ */
+export async function pedirLancamentoNovo(o: { codigo: number; empresa: string; conta: string; data: string; valor: string; debito: string; credito: string; historico: string }): Promise<string> {
+  const u = getAuth(appDoEntregas()).currentUser;
+  if (!u) throw new Error('Entre com a conta do escritório para pedir ao robô.');
+  const mes = o.data.slice(6, 10) + '-' + o.data.slice(3, 5);
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.conta.slice(0, 30), competencia: mes, ate: mes,
+    lancamento: { acao: 'inserir', data: o.data, valor: o.valor, debito: o.debito, credito: o.credito, historico: o.historico.slice(0, 200) },
+    criadoEm: new Date().toISOString(), criadoPor: (u.displayName || (u.email || '').split('@')[0] || 'nads').slice(0, 120), criadoPorUid: u.uid,
+  });
+  return r.id;
+}
+
+/**
+ * Trocar a devedora de um pagamento do banco (09/12/2026, Vitor, na 66: o DARF de 31/03 lançado a débito do Caixa). É o
+ * "editarDebito" do robô: a consulta do banco (a credora, que nunca muda) no mês da data e o lançamento de data, valor, devedora
+ * antiga e o banco; só a devedora troca. A trava do nome (contrapartidaNome): a devedora nova no Alterdata tem de ter este pedaço.
+ */
+export async function pedirTrocaDaDevedora(o: { codigo: number; empresa: string; banco: string; data: string; valor: string; debitoAntes: string; debito: string; nomeDaDevedora: string }): Promise<string> {
+  const u = getAuth(appDoEntregas()).currentUser;
+  if (!u) throw new Error('Entre com a conta do escritório para pedir ao robô.');
+  const mes = o.data.slice(6, 10) + '-' + o.data.slice(3, 5);
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.banco.slice(0, 30), competencia: mes, ate: mes,
+    ...(o.nomeDaDevedora ? { contrapartidaNome: o.nomeDaDevedora.slice(0, 40) } : {}),
+    // a pesquisa pelo valor (como na rotina do DAS): sem ela, o robô só abre as 12 primeiras linhas do mês do banco (09/12/2026, a 66:
+    // o PIX de 31/03 ficou de fora e veio "não achei na consulta o lançamento")
+    pesquisa: (o.valor.includes('.') ? o.valor : o.valor.replace(/\B(?=(\d{3})+,)/g, '.')).slice(0, 60),
+    lancamento: { acao: 'editarDebito', valor: o.valor, data: o.data, debito: o.debito, debitoAntes: o.debitoAntes },
+    criadoEm: new Date().toISOString(), criadoPor: (u.displayName || (u.email || '').split('@')[0] || 'nads').slice(0, 120), criadoPorUid: u.uid,
+  });
+  return r.id;
+}
+
 // ---------- o Balancete Dinâmico do período (17/11/2026, o caminho que o Vitor gravou: Consultas › Balancete Dinâmico, a empresa,
 // o período inteiro numa consulta, Saldo por mês, Ocultar contas sem movimento, Exportar › Gravar › Salvar) ----------
 // {status, tipo: 'balanceteDinamico', codigo, empresa, competencia, ate, criadoEm, criadoPor, criadoPorUid}: a planilha volta em
