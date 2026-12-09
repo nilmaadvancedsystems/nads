@@ -55,6 +55,8 @@ export function useLancamentosLcdpr() {
   const { modal, toast, aviso } = useRetorno();
   const [lendo, setLendo] = useState('');
   const [bipando, setBipando] = useState(false);
+  /** o "Conferir papéis" (09/12/2026): o PDF digitalizado confrontado com o SIEG */
+  const [conferindoPapeis, setConferindoPapeis] = useState(false);
   const [aberto, setAberto] = useState<number | 'novo' | null>(null);
   const [desfazer, setDesfazer] = useState<Desfazivel | null>(null);
   /** os meses à espera do robô no "Puxar do SIEG": o mês → o id do pedido de antes do clique (para não pegar o velho) */
@@ -406,6 +408,7 @@ export function useLancamentosLcdpr() {
     novoLancamento: () => setAberto('novo'),
     /** a janela de marcar o pagamento, com a câmera no código de barras */
     bipando, abrirBipar: () => setBipando(true), fecharBipar: () => setBipando(false),
+    conferindoPapeis, abrirPapeis: () => setConferindoPapeis(true), fecharPapeis: () => setConferindoPapeis(false),
     pagos: lancs.filter(l => l.emissao).length,
     fechar: () => setAberto(null),
   };

@@ -29,13 +29,14 @@ const NA_PESQUISA = 300;
 
 const opcoes = (lista: readonly lcdpr.CodigoDescricao[]) => lista.map(t => ({ valor: t.codigo, rotulo: t.codigo + ' - ' + t.descricao }));
 
-export function useJanelaDoLancamento(id: number | 'novo', fechar: () => void) {
+/** inicial: o que já vem preenchido no novo (o papel lido no "Conferir papéis": o valor, o número, o CNPJ e o dia) */
+export function useJanelaDoLancamento(id: number | 'novo', fechar: () => void, inicial?: Partial<lcdpr.RascunhoDoLancamento>) {
   const r = useRegrasDoLcdpr();
   const s = useSessaoDoLcdpr();
   const { modal, toast, aviso } = useRetorno();
   const falhou = (msg: string) => aviso({ tom: 'erro', titulo: 'Não gravou o mês do LCDPR', texto: msg });
   const existente = id === 'novo' ? null : s.lancamentos.find(x => x.id === id) || null;
-  const [rascunho, setRascunho] = useState<lcdpr.RascunhoDoLancamento>(() => (existente ? lcdpr.rascunhoDoLancamento(existente) : lcdpr.rascunhoNovo(r.config)));
+  const [rascunho, setRascunho] = useState<lcdpr.RascunhoDoLancamento>(() => (existente ? lcdpr.rascunhoDoLancamento(existente) : { ...lcdpr.rascunhoNovo(r.config), ...inicial }));
   const [pesquisa, setPesquisa] = useState<{ campo: CampoDaPesquisa; termo: string } | null>(null);
   const [tentou, setTentou] = useState(false);
   /** a nota aberta por cima da janela (a DANFE) */
