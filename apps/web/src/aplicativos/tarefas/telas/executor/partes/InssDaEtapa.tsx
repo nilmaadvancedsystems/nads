@@ -456,6 +456,9 @@ export function InssDaEtapa({ inss, conferir, teste = [], folha, so, conferencia
               )}
             </>
           )}
+          {/* sem o razão e as guias do INSS, o cartão não abre; o Corrigir pelo robô (o Ver o razão de qualquer conta e o Dar F7) fica
+              aqui fora (09/12/2026: a 49, o F7 da 21601) */}
+          {!inss.pronto && <CorrigirPeloRobo c={inss.correcoes} contaInss={inss.contaInss.trim()} />}
         </div>}
         {fgts && (!so || so === 'fgts') && <RazaoDaFolha vm={fgts} dev={dev} />}
         {conferenciaFgts && (!so || so === 'fgts') && <FgtsDaEtapa vm={conferenciaFgts} />}
