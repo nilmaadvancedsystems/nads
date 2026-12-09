@@ -85,4 +85,18 @@ describe('f7NosZerados', () => {
     expect(linhasDaConsulta(r, '2026-01', '2026-02', '66,65').length).toBe(3);
     expect(linhasDaConsulta(r, '2026-01', '2026-01').length).toBe(1);
   });
+
+  it('o mês inteiro que zera: as vendas do dia sem "ref." e a compensação do fim do mês vão juntas, sem pesquisa', () => {
+    const r = razao([
+      ['10/02/2026', '10502', -50, 'Pago ICMS ref. <01/2026>', 'Conciliação manual'],
+      ['31/01/2026', '40207', 50, 'ICMS ref. <01/2026>', 'Conciliação manual'],
+      ['05/02/2026', '40207', 40, 'ICMS sobre vendas'],
+      ['18/02/2026', '40207', 56.79, 'ICMS sobre vendas'],
+      ['28/02/2026', '33001', -96.79, 'Compensação ICMS <02/2026>'],
+      ['05/03/2026', '40207', 10, 'ICMS sobre vendas'],
+    ]);
+    const f = f7NosZerados(r);
+    expect(f.grupos.map(g => [g.competencia, g.pesquisa, g.de, g.ate, g.linhas.length])).toEqual([['2026-02', '', '2026-02', '2026-02', 4]]);
+    expect(f.abertos).toBe(1);
+  });
 });

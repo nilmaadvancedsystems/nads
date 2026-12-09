@@ -39,7 +39,8 @@ Isso vale para salários e férias também. O Vitor vai ensinar a férias.
 - **Como o robô faz:** ele não lê a grade, então marca todas as linhas que a consulta mostra. Por isso cada grupo vai com o período dos seus meses e uma pesquisa que deixa só as linhas dele: o valor, a competência como está no histórico ou o número do DAE/DARF. O nads confere a pesquisa no razão antes de mandar. O grupo sem uma pesquisa que o isole fica de fora, com o motivo.
 - **No nads:** o botão **Dar F7 nos zerados** aparece no fim do Replicar do ano anterior e embaixo do "Ver o razão" do "Corrigir no Alterdata pelo robô". Ele mostra a prévia dos grupos e pede o ok. Depois, puxe o razão de novo para conferir a coluna "Status conciliação".
 - O código: `packages/core/src/tarefas/regras/f7NosZerados.ts`; o pedido é o `conciliar` de cada grupo.
-- ⚠️ **Ainda não rodou de verdade.** Em 09/12/2026 o Vitor deu o F7 à mão nas contas da 49, 66 e 287 ("eu dou F7 aqui agora, mas você faz da próxima"). O primeiro teste é na próxima empresa que fechar uma conta, com o ok dele.
+- **O mês inteiro que zera** (a 49, a 21601 de 02 e 03): as vendas do dia não têm "ref.", só a compensação do fim do mês tem "<02/2026>". Se as linhas não conciliadas de um mês somam exatamente zero, o grupo é o mês inteiro: vai o período do mês, **sem pesquisa**. O nads confere antes, no razão, que o período inteiro zera. Os grupos de dentro do mês saem, porque o do mês cobre. As linhas já conciliadas do mês levam o F7 de novo, o que não muda nada.
+- **Primeiro F7 real (09/12/2026):** a 21601 da 49, ref. 06 (69,72), pelo botão "Dar F7" do "Ver o razão". O razão mostrou "Conciliação manual". O "Dar F7" manual aceita a pesquisa vazia: ele mostra as linhas do período inteiro e só manda com a soma exatamente zero.
 
 ## Rescisão (TRCT x Rescisões a pagar)
 

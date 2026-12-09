@@ -17,7 +17,7 @@ export interface GrupoZerado {
   /** 'aaaa-mm' da competência do histórico */
   competencia: string;
   linhas: LancamentoDoRazao[];
-  /** o texto da Localização avançada que deixa só as linhas do grupo ('' = não achou) */
+  /** o texto da Localização avançada que deixa só as linhas do grupo ('' = o mês inteiro, sem pesquisa) */
   pesquisa: string;
   /** os meses da consulta ('aaaa-mm'): do primeiro ao último lançamento do grupo */
   de: string;
@@ -114,6 +114,18 @@ export function f7NosZerados(razao: RazaoDaConta): F7NosZerados {
     if (g.pesquisa) grupos.push(g);
     else fora.push({ ...g, motivo: 'nenhuma pesquisa mostra só estas linhas na consulta (o valor, a competência e o documento aparecem em outras)' });
   }
+  // o mês inteiro que zera (09/12/2026, a 49, a 21601 de 02 e 03: as vendas do dia não têm "ref.", só a compensação do fim do mês tem
+  // "<02/2026>"): as linhas não conciliadas do mês somam exatamente zero; vai o período do mês, sem pesquisa (a consulta mostra o mês
+  // todo; as já conciliadas recebem o F7 de novo, o que não muda nada). Os grupos de dentro do mês saem: o do mês cobre.
+  const meses = [...new Set(razao.lancamentos.map(l => mes(l.data)))].sort();
+  for (const m of meses) {
+    const doMes = razao.lancamentos.filter(l => mes(l.data) === m);
+    const abertas = doMes.filter(l => !jaConciliada(l));
+    if (abertas.length < 2 || abertas.reduce((t, l) => t + cent(l.valor), 0) !== 0) continue;
+    for (let i = grupos.length - 1; i >= 0; i--) if (grupos[i].de === m && grupos[i].ate === m) grupos.splice(i, 1);
+    grupos.push({ competencia: m, linhas: doMes, pesquisa: '', de: m, ate: m });
+  }
+  grupos.sort((a, b) => a.de.localeCompare(b.de) || a.competencia.localeCompare(b.competencia));
   const noF7 = new Set(grupos.flatMap(g => g.linhas));
   const conciliadas = new Set(fora.filter(f => f.motivo === 'já conciliado').flatMap(f => f.linhas));
   return { grupos, fora, abertos: razao.lancamentos.filter(l => !noF7.has(l) && !conciliadas.has(l)).length };
