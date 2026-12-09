@@ -2,13 +2,17 @@
 
 O que ele decidiu para cada caso. Se uma correção não estiver aqui, só relate ao Vitor e não lance.
 
+## Lançamento novo é sempre por planilha importada
+
+O Vitor, em 09/12/2026: "ao invés de fazer o lançamento no lote MOVIMENTO 2026, gera uma planilha e importa lá, às vezes o lote fica ocupado e você clica ok". Todo lançamento novo (provisão, multa e juros, PIS/COFINS separado, etc.) vai numa planilha no padrão de importação do Alterdata, pelo pedido `importar`, e nunca pelo `inserir` na tela de Lançamentos. Alterar e excluir lançamento que já existe continuam pelos botões (editarDebito, editarValor, excluir), depois da importação.
+
 ## Multa e juros de guia paga (qualquer imposto)
 
 O Vitor, em 09/12/2026: "Multas e juros é sempre D: Multa e Juros, C: Banco (alterando a diferença no lançamento pro saldo bater) ou Caixa, se o pagamento for caixa".
 - O pagamento da guia fica pelo **principal**: D conta do imposto (ICMS, INSS, IRRF…) / C banco.
 - A multa e os juros são um lançamento à parte: **D Multas e Juros / C o mesmo banco** (ou **C Caixa**, se a guia foi paga pelo Caixa), na data do pagamento.
 - Se o banco tem um lançamento só pelo valor cheio da guia, altere o valor dele para o principal e lance a diferença em Multas e Juros contra o banco: a soma dos dois tem de dar o valor do extrato, e o saldo do banco não muda.
-- **A ordem (o Vitor, 09/12):** primeiro lance a multa e os juros (D Multas e Juros / C banco); depois altere o lançamento principal do banco para o valor sem a multa e os juros (a diferença). Se já existir multa lançada contra a conta do imposto, exclua por último.
+- **A ordem (o Vitor, 09/12):** primeiro importe a multa e os juros (D Multas e Juros / C banco), por planilha; depois altere o lançamento principal do banco para o valor sem a multa e os juros (a diferença). Se já existir multa lançada contra a conta do imposto, exclua por último.
 - Nunca lance multa e juros contra a conta do imposto (D Multas / C ICMS a recolher, por exemplo).
 
 ## Conta a pagar tem de zerar
