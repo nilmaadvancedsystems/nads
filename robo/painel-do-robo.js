@@ -81,4 +81,37 @@ function ligarPainel({ python, controle, log, abrir = spawn, cadaMs = 500 }) {
   iniciar();
 }
 
-module.exports = { ligarPainel, nomeDoPedido, pausaEmDisco };
+/** A moldura azul piscando em volta da tela (09/12/2026, Vitor: "podia colocar nesse robo ao redor da tela piscando, em azul, para
+ *  saber que ele ta mexendo"): só com um pedido andando; parado, pausado ou sem pedido, some. */
+const molduraLigada = e => !!(e && e.rodando && !e.rodando.parado && !e.pausado);
+function ligarMoldura({ python, controle, log, abrir = spawn, cadaMs = 500 }) {
+  let quedas = 0;
+  function iniciar() {
+    const filho = abrir(python, ['-I', path.join(__dirname, 'moldura_do_robo.py')], { cwd: __dirname, stdio: ['pipe', 'ignore', 'pipe'] });
+    const desde = Date.now();
+    let antes = null, mandadoEm = 0, erros = '', saiu = false;
+    const relogio = setInterval(() => {
+      let sim = false;
+      try { sim = molduraLigada(controle.estado()); } catch (e) { /* esconde */ }
+      if (sim === antes && Date.now() - mandadoEm < 5000) return;
+      antes = sim; mandadoEm = Date.now();
+      filho.stdin.write((sim ? '1' : '0') + '\n');
+    }, cadaMs);
+    if (relogio.unref) relogio.unref();
+    filho.stdin.on('error', () => {});
+    filho.stderr.on('data', b => { erros = (erros + b.toString('utf8')).slice(-600); });
+    const fim = motivo => {
+      if (saiu) return;
+      saiu = true;
+      clearInterval(relogio);
+      quedas = Date.now() - desde > 60000 ? 1 : quedas + 1;
+      log('a moldura do robô fechou (' + motivo + ')' + (erros ? ': ' + erros.trim().split('\n').pop() : ''));
+      if (quedas < 3) setTimeout(iniciar, 5000).unref();     // três quedas seguidas: o robô segue sem ela
+    };
+    filho.on('error', err => fim(err.message));
+    filho.on('exit', c => fim('saída ' + c));
+  }
+  iniciar();
+}
+
+module.exports = { ligarPainel, ligarMoldura, molduraLigada, nomeDoPedido, pausaEmDisco };

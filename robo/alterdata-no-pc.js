@@ -149,6 +149,8 @@ setTimeout(() => { void subirEnsino(); }, 5 * 1000).unref();
 // ---------- a barra suspensa (07/12/2026): o tempo, a fila, Pausar e Parar, em cima da barra de tarefas ----------
 if (controle && process.platform === 'win32') setTimeout(() => {
   try { require('./painel-do-robo').ligarPainel({ python: pythonDoGravador(), controle, log }); } catch (err) { log('a barra do robô não abriu:', err.message); }
+  // a moldura azul piscando enquanto o robô mexe (09/12/2026)
+  try { require('./painel-do-robo').ligarMoldura({ python: pythonDoGravador(), controle, log }); } catch (err) { log('a moldura do robô não abriu:', err.message); }
 }, 2000).unref();
 
 // ---------- o código novo do GitHub ----------
