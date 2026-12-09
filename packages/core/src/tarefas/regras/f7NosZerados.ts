@@ -22,7 +22,12 @@ export interface GrupoZerado {
   /** os meses da consulta ('aaaa-mm'): do primeiro ao último lançamento do grupo */
   de: string;
   ate: string;
+  /** sem uma pesquisa que isole o grupo: o F7 linha a linha (o robô pesquisa cada valor, abre até a linha da data e do lado, F7) */
+  linhaALinha?: boolean;
 }
+
+/** As linhas do F7 linha a linha, como o robô recebe: a data (dd/mm/aaaa), o valor e o lado da conta. */
+export const itensDoF7 = (ls: readonly LancamentoDoRazao[]) => ls.map(l => ({ data: dataBR(l.data), valor: valorDoLancamento(Math.abs(l.valor)), lado: (l.valor < 0 ? 'D' : 'C') as 'D' | 'C' }));
 
 export interface F7NosZerados {
   /** os grupos que zeram e que a consulta isola: vão ao robô */
@@ -112,7 +117,9 @@ export function f7NosZerados(razao: RazaoDaConta): F7NosZerados {
     if (linhas.every(jaConciliada)) { fora.push({ ...g, motivo: 'já conciliado' }); continue; }
     g.pesquisa = pesquisaQueIsola(linhas, razao);
     if (g.pesquisa) grupos.push(g);
-    else fora.push({ ...g, motivo: 'nenhuma pesquisa mostra só estas linhas na consulta (o valor, a competência e o documento aparecem em outras)' });
+    // nenhuma pesquisa isola: o F7 linha a linha (09/12/2026, o Vitor: "pesquisa valor por valor, seleciona o lançamento, aperta F7")
+    else if (linhas.length <= 40) grupos.push({ ...g, linhaALinha: true });
+    else fora.push({ ...g, motivo: 'mais de 40 lançamentos e nenhuma pesquisa mostra só eles' });
   }
   // o mês inteiro que zera (09/12/2026, a 49, a 21601 de 02 e 03: as vendas do dia não têm "ref.", só a compensação do fim do mês tem
   // "<02/2026>"): as linhas não conciliadas do mês somam exatamente zero; vai o período do mês, sem pesquisa (a consulta mostra o mês

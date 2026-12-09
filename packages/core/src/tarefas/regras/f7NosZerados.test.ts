@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lerRazao } from './razao';
-import { f7NosZerados, linhasDaConsulta, pesquisaQueIsola, somaEmCentavos } from './f7NosZerados';
+import { f7NosZerados, itensDoF7, linhasDaConsulta, pesquisaQueIsola, somaEmCentavos } from './f7NosZerados';
 
 // O razão como o robô devolve (o XLS da conciliação do Alterdata). A 21601 (ICMS a recolher) da 49: a provisão no último dia, o
 // pagamento no dia 10 do mês seguinte, uma multa que entra no mesmo grupo e um mês em aberto.
@@ -50,7 +50,7 @@ describe('f7NosZerados', () => {
     expect(pesquisaQueIsola([r.lancamentos[2]], r)).toBe('166,65');
   });
 
-  it('o grupo já conciliado fica de fora; o que nenhuma pesquisa isola também, com o motivo', () => {
+  it('o grupo já conciliado fica de fora; o que nenhuma pesquisa isola vai linha a linha', () => {
     const r = razao([
       ['31/01/2026', '40207', 50, 'Provisão 01/2026', 'Conciliação manual'],
       ['10/02/2026', '10502', -50, 'Pago 01/2026', 'Conciliação manual'],
@@ -59,8 +59,9 @@ describe('f7NosZerados', () => {
       ['10/03/2026', '10502', -30, 'Pago em dobro'],
     ]);
     const f = f7NosZerados(r);
-    expect(f.grupos).toEqual([]);
-    expect(f.fora.map(x => [x.competencia, x.motivo.slice(0, 15)])).toEqual([['2026-01', 'já conciliado'], ['2026-02', 'nenhuma pesquis']]);
+    // 02: nenhuma pesquisa isola (o "Pago em dobro" de 30,00 aparece com o valor e "02/2026" está na data): vai linha a linha
+    expect(f.grupos.map(g => [g.competencia, g.linhaALinha, itensDoF7(g.linhas)])).toEqual([['2026-02', true, [{ data: '28/02/2026', valor: '30,00', lado: 'C' }, { data: '10/03/2026', valor: '30,00', lado: 'D' }]]]);
+    expect(f.fora.map(x => [x.competencia, x.motivo])).toEqual([['2026-01', 'já conciliado']]);
   });
 
   it('a competência que não zera ainda dá o par provisão/pagamento do mesmo valor', () => {

@@ -37,11 +37,11 @@ export function DarF7NosZerados({ codigo, empresa, conta, razao }: { codigo: num
 
   async function dar() {
     if (!f || !grupos.length || !codigo) return;
-    const linha = (g: t.GrupoZerado) => '<b>' + mesBR(g.competencia) + '</b> · ' + g.linhas.length + ' lançamentos · ' + (g.pesquisa ? 'pesquisa "' + esc(g.pesquisa) + '" de ' : 'o mês inteiro, sem pesquisa: ') + mesBR(g.de)
+    const linha = (g: t.GrupoZerado) => '<b>' + mesBR(g.competencia) + '</b> · ' + g.linhas.length + ' lançamentos · ' + (g.linhaALinha ? 'linha a linha (cada valor pesquisado), em ' : g.pesquisa ? 'pesquisa "' + esc(g.pesquisa) + '" de ' : 'o mês inteiro, sem pesquisa: ') + mesBR(g.de)
       + (g.ate !== g.de ? ' a ' + mesBR(g.ate) : '') + '<br><span class="hint">' + g.linhas.map(l => dataBR(l.data) + ' ' + (l.valor < 0 ? 'D' : 'C') + ' ' + brl(l.valor)).join(' · ') + '</span>';
     const ok = await modal<boolean>({
       icone: 'robo', titulo: 'Dar F7 em ' + grupos.length + ' grupo' + (grupos.length === 1 ? '' : 's') + ' que zera' + (grupos.length === 1 ? '' : 'm') + '?',
-      html: ['Conta <b>' + esc(conta) + '</b>: cada grupo soma exatamente zero. O robô consulta os meses do grupo com a pesquisa, que deixa só as linhas dele (ou o mês inteiro, quando ele todo zera), marca todas e dá F7.', '',
+      html: ['Conta <b>' + esc(conta) + '</b>: cada grupo soma exatamente zero. O robô consulta os meses do grupo com a pesquisa, que deixa só as linhas dele (ou o mês inteiro, quando ele todo zera), marca todas e dá F7; sem uma pesquisa assim, dá F7 linha a linha, pesquisando cada valor.', '',
         ...grupos.map(linha), '',
         ...(f.fora.length ? [esc(f.fora.length + ' grupo(s) ficam de fora: ' + f.fora.map(x => mesBR(x.competencia) + ' (' + x.motivo + ')').join('; ')), ''] : []),
         esc(f.abertos + ' lançamento(s) em aberto ficam sem F7.')].join('<br>'),
@@ -52,8 +52,8 @@ export function DarF7NosZerados({ codigo, empresa, conta, razao }: { codigo: num
     const novos: Mandado[] = [];
     try {
       for (const g of grupos) {
-        const id = await pedirF7({ codigo, empresa, conta, de: g.de, ate: g.ate, pesquisa: g.pesquisa });
-        novos.push({ id, competencia: g.competencia, pesquisa: g.pesquisa });
+        const id = await pedirF7({ codigo, empresa, conta, de: g.de, ate: g.ate, pesquisa: g.pesquisa, ...(g.linhaALinha ? { itens: t.itensDoF7(g.linhas) } : {}) });
+        novos.push({ id, competencia: g.competencia, pesquisa: g.linhaALinha ? 'linha a linha' : g.pesquisa });
       }
     } catch (e) { setFalha(e instanceof Error ? e.message : String(e)); } finally { setMandados(novos); setPedindo(false); }
   }

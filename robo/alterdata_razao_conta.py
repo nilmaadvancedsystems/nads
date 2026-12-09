@@ -1615,6 +1615,75 @@ def conciliar(h):
     fim(ok=True, consultado=True, conciliado=True)
 
 
+def f7_na_linha(h, n, rotulo):
+    """Seleciona a linha n da consulta e aperta F7; Sim (ou OK) em cada pergunta. Devolve as perguntas respondidas."""
+    x, y = linha_da_grade(h, n)
+    clique('linha ' + str(n) + ' da grade (selecionar)')
+    mouse.click(coords=(x, y))
+    time.sleep(.6)
+    para_frente(h)
+    passo('F7 em ' + rotulo)
+    clique('F7')
+    keyboard.send_keys('{F7}')
+    respondidas = 0
+    limite = time.time() + 15
+    quieto = time.time()
+    while time.time() < limite and time.time() - quieto < 4:
+        time.sleep(.6)
+        for m in mensagens():
+            quieto = time.time()
+            t = texto_da_mensagem(m)
+            sim = botao_win32(m, 'Sim')
+            ok = botao_win32(m, 'OK')
+            diag('depois do F7 em ' + rotulo + ', o Contábil: ' + t + (' → Sim' if sim else ' → OK' if ok else ''))
+            b = sim or ok
+            if not b:
+                falhar('depois do F7 apareceu "' + t + '" sem Sim nem OK; não respondi')
+            win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
+            respondidas += 1
+            time.sleep(.8)
+    return respondidas
+
+
+def conciliar_linhas(h):
+    """O F7 linha a linha (09/12/2026, o Vitor: "pesquisa valor por valor, seleciona o lançamento, aperta F7, depois seleciona o
+    pagamento, dá F7 ... não precisa ser em lote, só precisa fechar credor e devedor exatos"). Para cada item {data, valor, lado}:
+    pesquisa o valor, abre as linhas até a que bate (a data, o valor e a conta consultada no lado pedido), fecha sem gravar, seleciona
+    a mesma linha e F7. O nads conferiu antes que os créditos e os débitos da lista fecham exatos. O que não achar fica na lista de
+    falhas; os outros seguem."""
+    feitos, falhas = 0, []
+    for it in LANC.get('itens') or []:
+        vl, data, lado = sem_milhar(it.get('valor', '')), it.get('data', ''), it.get('lado', '')
+        rotulo = data + ' ' + lado + ' ' + vl
+
+        def bate(fx, vl=vl, data=data, lado=lado):
+            if eh_multiplo(fx):
+                return False
+            v = _lido(fx)
+            return v['valor'] == vl and v['data'] == data and v['debito' if lado == 'D' else 'credito'] == CONTA
+        esperar_contabil_livre('recarregar a consulta', 60)
+        limpar_pesquisa(h)
+        pesquisar(h, com_milhar(vl))
+        esperar_contabil_livre('filtrar a pesquisa', 30)
+        f = abrir_linha_que_bate(h, bate, rotulo)
+        if not f:
+            falhas.append(rotulo + ': não achei')
+            diag('F7: não achei ' + rotulo)
+            continue
+        n = ULTIMA_LINHA['n']
+        fechar_sem_gravar(f)
+        time.sleep(.8)
+        f7_na_linha(h, n, rotulo)
+        feitos += 1
+        atualizar_consulta(h)
+        time.sleep(1)
+    limpar_pesquisa(h)
+    passo('F7 em ' + str(feitos) + ' de ' + str(len(LANC.get('itens') or [])) + (' (não foram: ' + '; '.join(falhas) + ')' if falhas else ''))
+    if not feitos:
+        falhar('não dei F7 em nenhuma linha (' + '; '.join(falhas)[:300] + ')')
+    fim(ok=True, consultado=True, conciliado=True, conciliados=feitos, falhas=falhas)
+
+
 ULTIMA_LINHA = {'n': 0}   # a linha da grade em que o abrir_linha_que_bate achou o lançamento (o excluir seleciona ela)
 
 
@@ -2984,6 +3053,8 @@ try:
         editar_valor(form)
     if LANC.get('acao') == 'dividirPartida':
         dividir_partida(form)
+    if LANC.get('acao') == 'conciliar' and LANC.get('itens'):
+        conciliar_linhas(form)
     if LANC.get('acao') == 'conciliar':
         conciliar(form)
     if LANC.get('acao') == 'editarDebito':
