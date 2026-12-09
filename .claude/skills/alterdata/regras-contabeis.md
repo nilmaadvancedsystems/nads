@@ -39,6 +39,7 @@ Isso vale para salários e férias também. O Vitor vai ensinar a férias.
 - **Como o robô faz:** ele não lê a grade, então marca todas as linhas que a consulta mostra. Por isso cada grupo vai com o período dos seus meses e uma pesquisa que deixa só as linhas dele: o valor, a competência como está no histórico ou o número do DAE/DARF. O nads confere a pesquisa no razão antes de mandar. O grupo sem uma pesquisa que o isole fica de fora, com o motivo.
 - **No nads:** o botão **Dar F7 nos zerados** aparece no fim do Replicar do ano anterior e embaixo do "Ver o razão" do "Corrigir no Alterdata pelo robô". Ele mostra a prévia dos grupos e pede o ok. Depois, puxe o razão de novo para conferir a coluna "Status conciliação".
 - O código: `packages/core/src/tarefas/regras/f7NosZerados.ts`; o pedido é o `conciliar` de cada grupo.
+- ⚠️ **Ainda não rodou de verdade.** Em 09/12/2026 o Vitor deu o F7 à mão nas contas da 49, 66 e 287 ("eu dou F7 aqui agora, mas você faz da próxima"). O primeiro teste é na próxima empresa que fechar uma conta, com o ok dele.
 
 ## Rescisão (TRCT x Rescisões a pagar)
 
