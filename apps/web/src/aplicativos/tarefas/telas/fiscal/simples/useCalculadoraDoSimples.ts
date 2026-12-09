@@ -64,6 +64,8 @@ export function useCalculadoraDoSimples() {
   const achadas = q ? [...emp.buscarEmpresas(empresas, q)].sort((a, b) => Number(!DO_SIMPLES.includes(regimeDe(a))) - Number(!DO_SIMPLES.includes(regimeDe(b)))).slice(0, 8)
     .map(e => ({ ...e, regime: regimeDe(e) })) : [];
   const cod = codigo != null ? String(codigo) : '';
+  // todas, as do Simples primeiro (a ListaDasEmpresas)
+  const paraEscolher = [...empresas].sort((a, b) => Number(!DO_SIMPLES.includes(regimeDe(a))) - Number(!DO_SIMPLES.includes(regimeDe(b))) || Number(a.codigo) - Number(b.codigo)).map(e => ({ ...e, regime: regimeDe(e) }));
   const regime = empresa ? regimeDe(empresa) : '';
 
   // os 12 meses antes da competência: o RBT12 e a folha do Fator R
@@ -140,7 +142,7 @@ export function useCalculadoraDoSimples() {
     comprasDoSieg,
     carregando: !!empresa && (saidas.some(x => !x.mes.carregado) || !!(xml && !xml.carregadas) || !dp.carregada || !fiscal.carregada),
     // a empresa
-    empresa, busca, achadas, ativo, setAtivo, regime,
+    empresa, busca, achadas, paraEscolher, ativo, setAtivo, regime,
     /** a empresa não é do Simples no cadastro: a conta é só simulação */
     foraDoSimples: !!regime && !DO_SIMPLES.includes(regime),
     setBusca(v: string) { setBusca(v); setAtivo(0); },

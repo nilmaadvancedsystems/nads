@@ -60,6 +60,8 @@ export function useProjecaoDoFatorR() {
   const q = busca.trim();
   const achadas = q ? [...emp.buscarEmpresas(empresas, q)].sort((a, b) => Number(!DO_SIMPLES.includes(regimeDe(a))) - Number(!DO_SIMPLES.includes(regimeDe(b)))).slice(0, 8)
     .map(e => ({ ...e, regime: regimeDe(e) })) : [];
+  // todas, as do Simples primeiro (a ListaDasEmpresas)
+  const paraEscolher = [...empresas].sort((a, b) => Number(!DO_SIMPLES.includes(regimeDe(a))) - Number(!DO_SIMPLES.includes(regimeDe(b))) || Number(a.codigo) - Number(b.codigo)).map(e => ({ ...e, regime: regimeDe(e) }));
   const regime = empresa ? regimeDe(empresa) : '';
   const doEntregas = useDadosDaEmpresaNoEntregas(codigo);
   const cnpj = (doEntregas.dados?.documento || '').replace(/\D/g, '');
@@ -93,6 +95,7 @@ export function useProjecaoDoFatorR() {
     empresa: empresa ? { codigo: empresa.codigo as number, nome: empresa.nome } : null,
     regime,
     foraDoSimples: !!empresa && !!regime && !DO_SIMPLES.includes(regime),
+    paraEscolher,
     busca, setBusca: (v: string) => { setBusca(v); setAtivo(0); }, achadas, ativo, setAtivo,
     mover(d: number) { setAtivo(i => Math.max(0, Math.min(achadas.length - 1, i + d))); },
     escolher(e: { codigo: number | null }) { setCodigo(e.codigo); setBusca(''); setErro(''); },

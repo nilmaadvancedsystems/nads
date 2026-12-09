@@ -10,6 +10,7 @@ import { documentoFormatado } from '../../financeiro/formatosDaNota';
 import { SiegDaEtapa } from '../../executor/partes/SiegDaEtapa';
 import { AbaIbsCbs, divergentesIbsCbs } from '../partes/ConferenciaIbsCbs';
 import { EmpresaDaBarra } from '../partes/EmpresaDaBarra';
+import { ListaDasEmpresas } from '../partes/ListaDasEmpresas';
 import { VerANota } from '../partes/VerANota';
 import { useBaixarDoSieg, type AbaDaTela, type VmBaixarDoSieg } from './useBaixarDoSieg';
 
@@ -39,11 +40,11 @@ export function BaixarDoSieg() {
     <section className="fc">
       {vm.vendo && <VerANota nota={vm.vendo} codigo={vm.empresa?.codigo} competencia={vm.competencia} fechar={vm.fecharNota} />}
       <div className="tarefas-barra-topo fc-topo">
-        <EmpresaDaBarra vm={vm} id="sieg-empresas" />
+        <EmpresaDaBarra vm={vm} id="sieg-empresas" comLista />
         <SeletorMes valor={vm.competencia} onMudar={vm.setCompetencia} rotulo="Competência" />
       </div>
       {!vm.empresa
-        ? <div className="card fc-cartao"><Vazio icone="download" titulo="Escolha a empresa" texto="Depois o mês: tudo que o SIEG traz, as notas e o Baixar XMLs." /></div>
+        ? <ListaDasEmpresas empresas={vm.paraEscolher} busca={vm.busca} escolher={vm.escolher} dica="clique para ver as notas do SIEG" />
         : (
           <>
             <SiegDaEtapa key={'c' + codigo + vm.competencia} tipo="contagem" codigo={codigo} competencia={vm.competencia} />

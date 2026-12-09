@@ -6,6 +6,7 @@ import type { entregas } from '@nads/core';
 import { useEffect, useRef, useState } from 'react';
 import { Folha } from '../drive/VisualizadorDePlanilha';
 import { EmpresaDaBarra } from '../fiscal/partes/EmpresaDaBarra';
+import { ListaDasEmpresas } from '../fiscal/partes/ListaDasEmpresas';
 import { JanelaDoDigitado } from './JanelaDoDigitado';
 import { useModuloDefis } from './useModuloDefis';
 import './defis.css';
@@ -63,13 +64,13 @@ export function ModuloDefis() {
   return (
     <section className="fc">
       <div className="tarefas-barra-topo fc-topo">
-        <EmpresaDaBarra vm={vm} id="defis-empresas" />
+        <EmpresaDaBarra vm={vm} id="defis-empresas" comLista />
         <Segmentado valor={String(vm.ano)} onMudar={vm.setAno} opcoes={vm.anos.map(a => ({ valor: a, rotulo: a }))} />
         {!cheia && controles}
       </div>
       {vm.aba && <p className="hint defis-nota">{vm.nota}</p>}
       {vm.codigo == null ? (
-        <div className="card fc-cartao"><Vazio icone="briefcase" titulo="Escolha a empresa" texto="Busque pelo código ou pelo nome: sai a planilha da DEFIS do ano escolhido. Aparecem só as empresas do Simples." /></div>
+        <ListaDasEmpresas empresas={vm.paraEscolher} busca={vm.busca} escolher={vm.escolher} titulo="Empresas do Simples" dica={'clique para abrir a DEFIS de ' + vm.ano} />
       ) : vm.erro ? (
         <div className="card fc-cartao"><Vazio icone="fileSearch" titulo="Não deu para montar a planilha" texto={vm.erro} /></div>
       ) : !vm.aba ? (

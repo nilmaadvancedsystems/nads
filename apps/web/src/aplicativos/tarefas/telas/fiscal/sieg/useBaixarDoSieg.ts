@@ -56,6 +56,8 @@ export function useBaixarDoSieg() {
     // a empresa e o mês
     empresa: empresa ? { codigo: empresa.codigo as number, nome: empresa.nome } : null,
     busca, setBusca: (v: string) => { setBusca(v); setAtivo(0); }, achadas, ativo, setAtivo,
+    /** todas as que a pessoa pode abrir (a ListaDasEmpresas) */
+    paraEscolher: empresas,
     mover(d: number) { setAtivo(i => Math.max(0, Math.min(achadas.length - 1, i + d))); },
     escolher,
     escolherDestacado() { const e = achadas[ativo]; if (e) escolher(e); },
