@@ -2,11 +2,12 @@
 // conversa no meio e, quando aberto, o painel da direita (os dados do contato e a pesquisa). No celular, uma coluna de cada vez.
 import { LogoWhatsApp } from '@nads/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BotaoDoZap, FotoDoCliente, ItemDoMenu, MenuDoZap } from '../suporte/BasicosDoZap';
+import { BotaoDoZap, FotoDoCliente, ItemDoMenu, MenuDoZap, MenuNoPonteiro, type Ponto } from '../suporte/BasicosDoZap';
 import { ConversaDoZap, ListaDeConversas, PainelDoZap } from '../suporte/ClientesNoWhatsapp';
 import { IconeDoZap } from '../suporte/IconeDoZap';
 import { classesDoZap } from '../suporte/useClientesNoWhatsapp';
 import { ConfiguracoesDoZap } from './ConfiguracoesDoZap';
+import { ListaDoZap } from './ListaDoZap';
 import { MidiaDoZap } from './MidiaDoZap';
 import { useModuloWhatsapp } from './useModuloWhatsapp';
 
@@ -15,11 +16,20 @@ const FILTROS = [{ valor: 'todas', rotulo: 'Tudo' }, { valor: 'nao-lidas', rotul
 type Vm = ReturnType<typeof useModuloWhatsapp>;
 /** os atalhos do WhatsApp Web (a lista está nas Configurações); o AltGr do teclado brasileiro não conta */
 function atalho(e: KeyboardEvent, vm: Vm, buscar: () => void): (() => void) | undefined {
-  if (!e.ctrlKey || !e.altKey || e.getModifierState('AltGraph')) return undefined;
+  if (e.getModifierState('AltGraph')) return undefined;
   const { zap } = vm, id = zap.aberta?.id;
-  if (e.shiftKey) return id ? { KeyF: () => zap.setPainel('pesquisa'), KeyP: () => zap.fixar(id), KeyM: () => zap.silenciar(id), KeyU: () => zap.marcarNaoLida(id) }[e.code] : undefined;
-  if (e.key === '/') return buscar;
-  return { KeyN: vm.novaConversa, Comma: () => vm.setConfigurando(true), ...(id ? { KeyE: () => zap.arquivar(id), KeyI: () => zap.setPainel('dados') } : {}) }[e.code];
+  const ir = (passo: number) => () => { const i = zap.lista.findIndex(c => c.id === id), c = zap.lista[i < 0 ? 0 : i + passo]; if (c) zap.abrir(c.id); };
+  const doCliente = (f: (wid: string) => void) => () => { const w = zap.ultimaDoCliente(); if (w) f(w); };
+  if (e.ctrlKey && e.altKey && e.shiftKey) return ({ BracketRight: ir(1), BracketLeft: ir(-1), ...(id ? { KeyE: () => zap.arquivar(id), KeyP: () => zap.fixar(id), KeyM: () => zap.silenciar(id), KeyU: () => zap.marcarNaoLida(id) } : {}) } as Record<string, () => void>)[e.code];
+  if (e.ctrlKey && e.altKey) {
+    if (e.key === '/') return buscar;
+    return ({ KeyN: vm.novaConversa, Comma: () => vm.setConfigurando(true), KeyP: () => vm.setConfigurando(true), ...(id ? { KeyD: doCliente(zap.encaminhar) } : {}) } as Record<string, () => void>)[e.code];
+  }
+  if (e.ctrlKey && e.shiftKey && e.code === 'KeyF' && id) return () => zap.setPainel('pesquisa');
+  if (e.altKey && !e.ctrlKey && !e.shiftKey && id) return ({ KeyI: () => zap.setPainel('dados'), KeyR: doCliente(zap.citar), Digit8: doCliente(zap.estrelar) } as Record<string, () => void>)[e.code];
+  // Esc fecha o que estiver aberto por cima; sem nada, fecha a conversa
+  if (e.key === 'Escape' && id && !zap.visor && !document.querySelector('.zap-menu.aberto, .zap-veu, .zap-ponteiro')) return () => (zap.painel || zap.contato ? zap.setPainel('') : zap.voltar());
+  return undefined;
 }
 
 export function ModuloWhatsapp() {
@@ -28,6 +38,11 @@ export function ModuloWhatsapp() {
   const busca = useRef<HTMLInputElement>(null);
   const [midia, setMidia] = useState(false);
   const fecharMidia = useCallback(() => setMidia(false), []);
+  // a lista aberta para criar ('') ou editar (o id); null = fechada
+  const [lista, setLista] = useState<string | null>(null);
+  const fecharLista = useCallback(() => setLista(null), []);
+  const [menuDaLista, setMenuDaLista] = useState<(Ponto & { id: string }) | null>(null);
+  const fecharMenuDaLista = useCallback(() => setMenuDaLista(null), []);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { const f = atalho(e, vm, () => busca.current?.focus()); if (f) { e.preventDefault(); f(); } };
     document.addEventListener('keydown', tecla);
@@ -59,6 +74,8 @@ export function ModuloWhatsapp() {
         {!vm.escolhendo ? (<>
           <div className="zap-filtro">
             {FILTROS.map(f => <button key={f.valor} type="button" className="zap-chip" aria-pressed={zap.filtro === f.valor} onClick={() => zap.setFiltro(f.valor)}>{f.rotulo}{f.valor === 'nao-lidas' && zap.quantasNaoLidas > 0 && ' ' + zap.quantasNaoLidas}</button>)}
+            {zap.listas.map(l => <button key={l.id} type="button" className="zap-chip" aria-pressed={zap.filtro === 'lista:' + l.id} onClick={() => zap.setFiltro(`lista:${l.id}`)} onContextMenu={e => { e.preventDefault(); setMenuDaLista({ x: e.clientX, y: e.clientY, id: l.id }); }}>{l.nome}</button>)}
+            <button type="button" className="zap-chip zap-chip-mais" title="Nova lista" aria-label="Nova lista" onClick={() => setLista('')}><IconeDoZap nome="mais" /></button>
           </div>
           <ListaDeConversas vm={zap} busca={vm.busca} />
         </>) : (<>
@@ -88,6 +105,11 @@ export function ModuloWhatsapp() {
         )}
       </div>
       {midia && <MidiaDoZap vm={zap} fechar={fecharMidia} />}
+      {lista !== null && <ListaDoZap vm={zap} id={lista} fechar={fecharLista} />}
+      {menuDaLista && <MenuNoPonteiro ponto={menuDaLista} fechar={fecharMenuDaLista}>{fazer => (<>
+        <ItemDoMenu icone="lapis" onClick={fazer(() => setLista(menuDaLista.id))}>Editar lista</ItemDoMenu>
+        <ItemDoMenu icone="lixeira" onClick={fazer(() => zap.apagarLista(menuDaLista.id))}>Apagar lista</ItemDoMenu>
+      </>)}</MenuNoPonteiro>}
       <div className="zap-gaveta">{comPainel && <PainelDoZap vm={zap} />}</div>
     </section>
   );

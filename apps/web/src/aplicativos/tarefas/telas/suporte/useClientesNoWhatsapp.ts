@@ -19,7 +19,11 @@ const MAX_ARQUIVOS = 10;
 const POR_VEZ = 100;
 const LINK_VALE_MS = 25 * 60 * 1000;
 export const REACOES = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
-export type FiltroDasConversas = 'todas' | 'nao-lidas' | 'favoritas' | 'grupos' | 'arquivadas';
+export type FiltroDasConversas = 'todas' | 'nao-lidas' | 'favoritas' | 'grupos' | 'arquivadas' | `lista:${string}`;
+/** uma lista de conversas da pessoa (o "+" dos filtros) */
+export interface ListaDeConversas { id: string; nome: string; conversas: string[] }
+/** as cores do balão das minhas mensagens (a cor fica no CSS, .balao-<id>) */
+export const BALOES = [{ id: 'verde', nome: 'verde' }, { id: 'azul', nome: 'azul' }, { id: 'cinza', nome: 'cinza' }, { id: 'roxo', nome: 'roxo' }, { id: 'rosa', nome: 'rosa' }, { id: 'laranja', nome: 'laranja' }] as const;
 /** o painel da direita, como no WhatsApp Web */
 export type PainelDaConversa = '' | 'dados' | 'pesquisa' | 'mensagem';
 
@@ -40,10 +44,10 @@ const com = (lista: readonly string[], id: string) => (lista.includes(id) ? list
 
 /** os papéis de parede das Configurações (a cor fica no CSS, .papel-<id>) */
 export const PAPEIS = [{ id: 'padrao', nome: 'padrão' }, { id: 'verde', nome: 'verde' }, { id: 'azul', nome: 'azul' }, { id: 'roxo', nome: 'roxo' }, { id: 'vinho', nome: 'vinho' }, { id: 'terra', nome: 'terra' }] as const;
-export interface PrefsDoZap { papel: typeof PAPEIS[number]['id']; desenhos: boolean; letra: 'pequena' | 'media' | 'grande'; enter: boolean; avisos: boolean; previa: boolean; som: boolean }
+export interface PrefsDoZap { papel: typeof PAPEIS[number]['id']; desenhos: boolean; balao: typeof BALOES[number]['id']; letra: 'pequena' | 'media' | 'grande'; enter: boolean; avisos: boolean; previa: boolean; som: boolean }
 /** as classes da aparência escolhida, na caixa de fora */
-export const classesDoZap = (p: PrefsDoZap): string => ' papel-' + p.papel + ' letra-' + p.letra + (p.desenhos ? '' : ' liso');
-const PREFS: PrefsDoZap = { papel: 'padrao', desenhos: true, letra: 'media', enter: true, avisos: true, previa: true, som: false };
+export const classesDoZap = (p: PrefsDoZap): string => ' papel-' + p.papel + ' balao-' + p.balao + ' letra-' + p.letra + (p.desenhos ? '' : ' liso');
+const PREFS: PrefsDoZap = { papel: 'padrao', desenhos: true, balao: 'verde', letra: 'media', enter: true, avisos: true, previa: true, som: false };
 
 /** quem escreveu no grupo: o código interno do WhatsApp (o LID, 15 dígitos) não é telefone, e não aparece */
 /** a data e a hora dos Dados da mensagem ('' = não se sabe) */
@@ -55,7 +59,7 @@ interface Saindo { conversa: string; texto: string }
 /** O arquivo de uma mensagem: buscando, o link (a foto, o áudio e o vídeo abrem na conversa) ou o erro. */
 interface ArquivoBuscado { buscando?: boolean; url?: string; erro?: string; em: number }
 /** O arquivo da mensagem na tela */
-export interface ArquivoNaTela extends Partial<ArquivoBuscado> { id: string; nome: string; tipo: robos.MidiaDaMensagem['tipo']; detalhe: string; segundos?: number; voz?: boolean }
+export interface ArquivoNaTela extends Partial<ArquivoBuscado> { miniatura?: string; id: string; nome: string; tipo: robos.MidiaDaMensagem['tipo']; detalhe: string; segundos?: number; voz?: boolean }
 /** O contato em edição; fixo = o número é o da conversa */
 export interface ContatoEmEdicao extends robos.ContatoDoWhatsapp { fixo: boolean; busca: string; gravando: boolean; erro: string }
 
@@ -96,6 +100,7 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   const [marcadas, setMarcadas] = useGuardado<string[]>('zap-marcadas', []);
   const [guardadas, setPrefs] = useGuardado<Partial<PrefsDoZap>>('zap-prefs', {});
   const prefs: PrefsDoZap = { ...PREFS, ...guardadas };
+  const [listas, setListas] = useGuardado<ListaDeConversas[]>('zap-listas', []);
   const [pix, setPix] = useGuardado<robos.PixDaConversa | null>('zap-pix', null);
   const [estrelas, setEstrelas] = useGuardado<string[]>('zap-estrelas', []);
   const [painel, setPainel] = useState<PainelDaConversa>('');
@@ -249,7 +254,7 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     texto: (meEsperam.has(c.id) && ultimaDoCliente(c)?.texto) || c.ultimaTexto, quando: dia(c.ultimaEm) === 'Hoje' ? hora(c.ultimaEm) : dia(c.ultimaEm),
   });
   const noFiltro = (c: robos.ConversaNaTela) => (filtro === 'arquivadas' ? arquivadas.includes(c.id) : (!arquivadas.includes(c.id) || meEsperam.has(c.id))
-    && (filtro === 'todas' || (filtro === 'grupos' ? c.grupo : filtro === 'favoritas' ? favoritas.includes(c.id) : naoVista(c))));
+    && (filtro === 'todas' || (filtro === 'grupos' ? c.grupo : filtro === 'favoritas' ? favoritas.includes(c.id) : filtro.startsWith('lista:') ? !!listas.find(l => 'lista:' + l.id === filtro)?.conversas.includes(c.id) : naoVista(c))));
   /** o arquivo de antes do Baixar: o robô pede ao celular quando a pessoa clica */
   const antigo = (m: robos.MensagemDaConversa) => {
     const a = robos.arquivoAntigo(m);
@@ -268,6 +273,23 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     temMais: !!recentes && quantas < 1000 && recentes.length >= (admin ? quantas : 1), verMais: () => setQuantas(q => q + POR_VEZ),
     /** a mensagem nova, no aviso em cima do botão (null = nenhuma, ou já vista) */
     aviso: novo && disponivel && prefs.avisos ? { id: novo.id, chave: marca(novo), empresa: novo.empresa, texto: prefs.previa ? ultimaDoCliente(novo)?.texto || novo.ultimaTexto : 'Mensagem nova' } : null,
+    /** as listas de conversas; salvar: false = falta o nome (o motivo aparece) */
+    listas,
+    salvarLista: (l: ListaDeConversas): boolean => {
+      const nomeDela = l.nome.trim().slice(0, 30);
+      if (!nomeDela) { toast('Dê um nome à lista.'); return false; }
+      const id = l.id || Date.now().toString(36);
+      setListas(x => [...x.filter(y => y.id !== id), { id, nome: nomeDela, conversas: [...l.conversas] }]);
+      return true;
+    },
+    apagarLista: (id: string) => { setListas(x => x.filter(y => y.id !== id)); if (filtro === 'lista:' + id) setFiltro('todas'); },
+    naLista: (lista: string, conversa: string) => setListas(x => x.map(l => (l.id === lista ? { ...l, conversas: com(l.conversas, conversa) } : l))),
+    /** fixar no alto da conversa (para os dois lados) */
+    fixarMensagem: (wid: string, fixa: boolean) => { if (aberta) void repo.agir(aberta.id, { acao: fixa ? 'fixar' : 'desafixar', mensagem: wid }, nome).catch(naoConsegui(fixa ? 'fixar' : 'desafixar')); },
+    /** a minha última mensagem que ainda dá para editar (Ctrl+↑) */
+    editarUltima: () => { const m = aberta && [...aberta.mensagens].reverse().find(x => x.de === 'equipe' && x.wid && !x.midia && !x.apagada && !x.especial && Date.now() - Date.parse(x.em) < robos.EDITAR_ATE_MS); if (m?.wid) { setCitada(''); setAnexos([]); setEditando(m.wid); setTexto(m.texto); } },
+    /** a última mensagem do cliente (Alt+R responde; Alt+8 favorita; Ctrl+Alt+D encaminha) */
+    ultimaDoCliente: () => (aberta ? [...aberta.mensagens].reverse().find(x => x.de === 'cliente' && x.wid && !x.apagada)?.wid || '' : ''),
     nome, prefs, mudarPrefs: (p: Partial<PrefsDoZap>) => setPrefs(x => ({ ...x, ...p })),
     fecharAviso: () => setFechados(v => [...v, ...porVer.map(marca)].slice(-200)),
     abrir: (id: string) => { ver(esperando.filter(c => c.id === id)); if (id !== idAberta) limpar(); setIdAberta(id); if (marcadas.includes(id)) setMarcadas(x => x.filter(y => y !== id)); },
@@ -283,11 +305,11 @@ export function useClientesNoWhatsapp(ligada: boolean) {
       empresas: aberta.codigo ? [{ codigo: aberta.codigo, nome: aberta.razao || aberta.empresa }, ...aberta.outras] : [],
       numero: aberta.numeroFormatado,
       mensagens: aberta.mensagens.map((m, i, l) => ({
-        id: m.em + '-' + i, ancora: m.em + '|' + (m.wid || ''), primeira: !i || (l[i - 1].de === 'cliente') !== (m.de === 'cliente') || dia(l[i - 1].em) !== dia(m.em), estrela: !!m.wid && estrelas.includes(aberta.id + '|' + m.wid), wid: m.wid || '', minha: m.de !== 'cliente', quem: m.de === 'cliente' ? (aberta.grupo ? quemNoGrupo(m.por) : '') : m.de === 'equipe' ? m.por || 'Equipe' : 'Robô',
+        id: m.em + '-' + i, ancora: m.em + '|' + (m.wid || ''), primeira: !i || (l[i - 1].de === 'cliente') !== (m.de === 'cliente') || dia(l[i - 1].em) !== dia(m.em), estrela: !!m.wid && estrelas.includes(aberta.id + '|' + m.wid), wid: m.wid || '', minha: m.de !== 'cliente', quem: !i || l[i - 1].de !== m.de || l[i - 1].por !== m.por || dia(l[i - 1].em) !== dia(m.em) ? m.de === 'cliente' ? (aberta.grupo ? quemNoGrupo(m.por) : '') : m.de === 'equipe' ? m.por || 'Equipe' : 'Robô' : '',
         texto: m.midia || robos.arquivoAntigo(m) ? m.texto.replace(/^(\(arquivo [^\n]+\)|mandou um[a]? [^:(]+(\([^)]*\))?(: )?|📎 [^\n]+\n?|🎤 Áudio|Figurinha)/, '') : m.texto, hora: hora(m.em), tique: m.tique || '', apagada: !!m.apagada, editada: !!m.editada, cita: m.cita || null, reacoes: Object.values(m.reacoes || {}).join(' '),
-        especial: m.especial || null, encaminhada: !!m.encaminhada, link: m.link || null, entregueEm: quando(m.entregueEm), lidaEm: quando(m.lidaEm),
+        fixada: !!m.fixadaAte && Date.parse(m.fixadaAte) > Date.now(), especial: m.especial || null, encaminhada: !!m.encaminhada, link: m.link || null, entregueEm: quando(m.entregueEm), lidaEm: quando(m.lidaEm),
         podeEditar: m.de === 'equipe' && !m.midia && !m.especial && !robos.arquivoAntigo(m) && !m.apagada && Date.now() - Date.parse(m.em) < robos.EDITAR_ATE_MS,
-        arquivo: (m.midia ? { id: m.midia.id, nome: m.midia.nome, tipo: m.midia.tipo, segundos: m.midia.segundos, voz: m.midia.voz, detalhe: [(/\.([a-z0-9]+)$/i.exec(m.midia.nome)?.[1] || 'arquivo').toUpperCase(), m.midia.tamanho && (m.midia.tamanho > 1048576 ? Math.round(m.midia.tamanho / 1048576) + ' MB' : Math.max(1, Math.round(m.midia.tamanho / 1024)) + ' KB')].filter(Boolean).join(' • '), ...(arquivos[m.midia.id] || {}) } : antigo(m)) as ArquivoNaTela | null,
+        arquivo: (m.midia ? { id: m.midia.id, nome: m.midia.nome, tipo: m.midia.tipo, miniatura: m.midia.miniatura || '', segundos: m.midia.segundos, voz: m.midia.voz, detalhe: [(/\.([a-z0-9]+)$/i.exec(m.midia.nome)?.[1] || 'arquivo').toUpperCase(), m.midia.tamanho && (m.midia.tamanho > 1048576 ? Math.round(m.midia.tamanho / 1048576) + ' MB' : Math.max(1, Math.round(m.midia.tamanho / 1024)) + ' KB')].filter(Boolean).join(' • '), ...(arquivos[m.midia.id] || {}) } : antigo(m)) as ArquivoNaTela | null,
         dia: !i || dia(l[i - 1].em) !== dia(m.em) ? dia(m.em) : '', diaInteiro: dia(m.em),
       })),
       saindo: saindo?.conversa === aberta.id ? saindo.texto : '',
@@ -315,8 +337,8 @@ export function useClientesNoWhatsapp(ligada: boolean) {
       const a = m.midia ? { ...m.midia, ...(arquivos[m.midia.id] || {}) } : null;
       const links = [...new Set([m.link?.url, ...(m.texto.match(/https?:\/\/\S+/g) || [])].filter((x): x is string => !!x))];
       return [
-        ...(a && !m.apagada ? [{ ...base, chave: c.id + a.id, aba: a.tipo === 'document' || a.tipo === 'audio' ? 'documentos' as const : 'midias' as const, nome: a.nome, tipo: a.tipo, url: a.url || '' }] : []),
-        ...links.map(u => ({ ...base, chave: c.id + base.ancora + u, aba: 'links' as const, nome: m.link?.url === u ? m.link.titulo : u, tipo: 'link', url: u })),
+        ...(a && !m.apagada ? [{ ...base, miniatura: a.miniatura || '', chave: c.id + a.id, aba: a.tipo === 'document' || a.tipo === 'audio' ? 'documentos' as const : 'midias' as const, nome: a.nome, tipo: a.tipo, url: a.url || '' }] : []),
+        ...links.map(u => ({ ...base, miniatura: '', chave: c.id + base.ancora + u, aba: 'links' as const, nome: m.link?.url === u ? m.link.titulo : u, tipo: 'link', url: u })),
       ];
     })).sort((x, y) => y.em.localeCompare(x.em)),
     painel, setPainel: (p: PainelDaConversa) => { setContato(null); setBuscaNaConversa(''); setPainel(p); },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arquivoAntigo, previaDoLink } from './whatsappAtendimento';
+import { arquivoAntigo, conversaComMensagem, midiaDaMensagem, previaDoLink } from './whatsappAtendimento';
 import { conteudoDoEspecial, lerEspecial, pixParaCopiar, textoDoEspecial, type PixDaConversa } from './whatsappEspecial';
 
 describe('a enquete, o evento e o contato da conversa', () => {
@@ -30,6 +30,19 @@ describe('a enquete, o evento e o contato da conversa', () => {
     expect(JSON.stringify(conteudoDoEspecial(e))).toContain('FN:João da Padaria\\nTEL;type=CELL;type=VOICE;waid=5538999990000:+5538999990000');
     expect(() => lerEspecial({ tipo: 'contato', nome: 'x', numero: '1' })).toThrow('número');
     expect(() => lerEspecial(null)).toThrow('não existe');
+  });
+});
+
+describe('a miniatura da mídia', () => {
+  it('a leve entra; a conversa grande demais perde as miniaturas das mais velhas', () => {
+    const foto = (b: string) => midiaDaMensagem({ key: { id: 'F1', remoteJid: '5538999990000@s.whatsapp.net' }, message: { imageMessage: { directPath: '/v/x', mediaKey: 'QQ==', mimetype: 'image/jpeg', jpegThumbnail: b } } });
+    expect(foto('QUJD')?.miniatura).toBe('data:image/jpeg;base64,QUJD');
+    expect(foto('A'.repeat(10000))?.miniatura).toBeUndefined();
+    const m = (i: number) => ({ de: 'cliente' as const, texto: 'foto', em: '2026-12-09T10:' + String(i).padStart(2, '0') + ':00.000Z', midia: { ...foto('QUJD')!, id: 'F' + i, miniatura: 'data:image/jpeg;base64,' + 'A'.repeat(8990) } });
+    const c = Array.from({ length: 99 }, (_, i) => m(i)).reduce<Record<string, unknown> | null>((x, y) => conversaComMensagem(x, '5538999990000', y), null);
+    const lista = (c?.mensagens || []) as { midia?: { miniatura?: string } }[];
+    expect(JSON.stringify(lista).length).toBeLessThan(820000);
+    expect([lista[0].midia?.miniatura, lista[98].midia?.miniatura?.length]).toEqual([undefined, 8990 + 23]);
   });
 });
 

@@ -6,11 +6,11 @@ import { useState, type ReactNode } from 'react';
 import { FormDoPix } from '../suporte/AnexosDoZap';
 import { BotaoDoZap, FotoDoCliente } from '../suporte/BasicosDoZap';
 import { IconeDoZap, type NomeDoIconeDoZap } from '../suporte/IconeDoZap';
-import { PAPEIS, type VmDosClientes } from '../suporte/useClientesNoWhatsapp';
+import { BALOES, classesDoZap, PAPEIS, type VmDosClientes } from '../suporte/useClientesNoWhatsapp';
 
 type Parte = 'aparencia' | 'conversas' | 'notificacoes' | 'pagamentos' | 'atalhos' | 'ajuda';
 const PARTES: readonly { parte: Parte; icone: NomeDoIconeDoZap; nome: string; detalhe: string }[] = [
-  { parte: 'aparencia', icone: 'pincel', nome: 'Aparência', detalhe: 'Papel de parede, letra' },
+  { parte: 'aparencia', icone: 'pincel', nome: 'Aparência', detalhe: 'Balão, papel de parede, letra' },
   { parte: 'conversas', icone: 'conversa', nome: 'Conversas', detalhe: 'Tecla Enter' },
   { parte: 'notificacoes', icone: 'sino', nome: 'Notificações', detalhe: 'Avisos de mensagem, som' },
   { parte: 'pagamentos', icone: 'pix', nome: 'Pagamentos', detalhe: 'Sua chave Pix' },
@@ -19,8 +19,10 @@ const PARTES: readonly { parte: Parte; icone: NomeDoIconeDoZap; nome: string; de
 ];
 const LETRAS = [{ valor: 'pequena', rotulo: 'Pequena' }, { valor: 'media', rotulo: 'Média' }, { valor: 'grande', rotulo: 'Grande' }] as const;
 const ATALHOS: readonly (readonly [string, string])[] = [
-  ['Nova conversa', 'Ctrl Alt N'], ['Pesquisar conversa', 'Ctrl Alt /'], ['Pesquisar na conversa', 'Ctrl Alt Shift F'], ['Dados do contato', 'Ctrl Alt I'], ['Arquivar conversa', 'Ctrl Alt E'],
-  ['Fixar conversa', 'Ctrl Alt Shift P'], ['Silenciar conversa', 'Ctrl Alt Shift M'], ['Marcar como não lida', 'Ctrl Alt Shift U'], ['Configurações', 'Ctrl Alt ,'], ['Pular linha', 'Shift Enter'],
+  ['Nova conversa', 'Ctrl Alt N'], ['Pesquisar conversa', 'Ctrl Alt /'], ['Pesquisar na conversa', 'Ctrl Shift F'], ['Próxima conversa', 'Ctrl Alt Shift ]'], ['Conversa anterior', 'Ctrl Alt Shift ['],
+  ['Fechar conversa', 'Esc'], ['Marcar como não lida', 'Ctrl Alt Shift U'], ['Silenciar', 'Ctrl Alt Shift M'], ['Arquivar conversa', 'Ctrl Alt Shift E'], ['Fixar conversa', 'Ctrl Alt Shift P'],
+  ['Abrir os dados da conversa', 'Alt I'], ['Responder à última do cliente', 'Alt R'], ['Encaminhar a última do cliente', 'Ctrl Alt D'], ['Favoritar a última do cliente', 'Alt 8'],
+  ['Painel de emojis', 'Ctrl Alt E'], ['Abrir o menu de anexos', 'Alt A'], ['Editar a última mensagem', 'Ctrl ↑'], ['Pular linha', 'Shift Enter'], ['Configurações', 'Ctrl Alt ,'],
 ];
 
 function Chave({ nome, detalhe, ligado, mudar }: { nome: string; detalhe?: string; ligado: boolean; mudar: () => void }) {
@@ -32,6 +34,14 @@ function Conteudo({ parte, vm }: { parte: Parte; vm: VmDosClientes }): ReactNode
   if (parte === 'aparencia') {
     return (
       <>
+        <div className={'zap-amostra-conversa' + classesDoZap(prefs)} aria-hidden="true">
+          <div className="zap-papel-caixa"><div className="zap-papel">
+            <div className="zap-linha primeira"><div className="zap-bolha">Bom dia! Me manda o DAS?<span className="zap-hora">09:30</span></div></div>
+            <div className="zap-linha primeira"><div className="zap-bolha minha">Bom dia! Segue o DAS de novembro.<span className="zap-hora">09:31</span></div></div>
+          </div></div>
+        </div>
+        <small className="zap-config-titulo">Balão das suas mensagens</small>
+        <div className="zap-cartao"><div className="zap-papeis">{BALOES.map(b => <button key={b.id} type="button" className={'zap-cor zap-cor-balao balao-' + b.id} title={b.nome} aria-label={'Balão ' + b.nome} aria-pressed={prefs.balao === b.id} onClick={() => mudarPrefs({ balao: b.id })}>{prefs.balao === b.id && <IconeDoZap nome="tique" />}</button>)}</div></div>
         <small className="zap-config-titulo">Papel de parede</small>
         <div className="zap-cartao">
           <div className="zap-papeis">{PAPEIS.map(p => <button key={p.id} type="button" className={'zap-cor papel-' + p.id} title={p.nome} aria-label={'Papel de parede ' + p.nome} aria-pressed={prefs.papel === p.id} onClick={() => mudarPrefs({ papel: p.id })}>{prefs.papel === p.id && <IconeDoZap nome="tique" />}</button>)}</div>

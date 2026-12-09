@@ -408,7 +408,7 @@ export function foiEncaminhada(m: unknown): boolean {
 }
 
 /** A reação, o "apagar para todos" e a edição chegam como mensagens à parte, sobre outra (alvo). */
-export interface EventoDaMensagem { jid: string; alvo: string; minha: boolean; quem: string; mudar: { reacao?: string; apagada?: boolean; texto?: string } }
+export interface EventoDaMensagem { jid: string; alvo: string; minha: boolean; quem: string; mudar: { reacao?: string; apagada?: boolean; texto?: string; /** fixada no alto até (ISO; '' = desafixar) */ fixadaAte?: string } }
 export function eventoDaMensagem(m: unknown): EventoDaMensagem | null {
   const msg = obj(m), key = obj(msg?.key), c = msg && conteudoDaMensagem(msg);
   if (!msg || !c || !key) return null;
@@ -435,6 +435,7 @@ export function comEvento(mensagens: readonly MensagemDaConversa[], e: Pick<Even
     if (m.wid !== e.alvo) return m;
     if (e.mudar.apagada) return { de: m.de, em: m.em, texto: 'Mensagem apagada', wid: m.wid, apagada: true, ...(m.por ? { por: m.por } : {}) };
     if (e.mudar.texto) return { ...m, texto: e.mudar.texto.slice(0, MAX_LETRAS_DA_MENSAGEM), editada: true };
+    if (e.mudar.fixadaAte !== undefined) { const resto = { ...m }; delete resto.fixadaAte; return e.mudar.fixadaAte ? { ...resto, fixadaAte: e.mudar.fixadaAte } : resto; }
     const outras = Object.fromEntries(Object.entries(m.reacoes || {}).filter(([k]) => k !== quem));
     return { ...m, reacoes: e.mudar.reacao ? { ...outras, [quem]: e.mudar.reacao } : outras };
   });
@@ -442,7 +443,9 @@ export function comEvento(mensagens: readonly MensagemDaConversa[], e: Pick<Even
 
 /** Reagir, apagar, editar e marcar como lida, pela conversa do nads (08/12/2026, "todas as funcoes que tem no whatsapp"). */
 export const TIPO_DA_ACAO = 'whatsapp-acao';
-export type AcaoNaConversa = { acao: 'reagir'; mensagem: string; emoji: string } | { acao: 'apagar'; mensagem: string } | { acao: 'editar'; mensagem: string; texto: string } | { acao: 'lidas' };
+export type AcaoNaConversa = { acao: 'reagir'; mensagem: string; emoji: string } | { acao: 'apagar'; mensagem: string } | { acao: 'editar'; mensagem: string; texto: string } | { acao: 'fixar' | 'desafixar'; mensagem: string } | { acao: 'lidas' };
+/** a mensagem fixada no alto da conversa fica 7 dias, como o padrão do WhatsApp */
+export const FIXAR_POR_S = 7 * 86400;
 /** o WhatsApp deixa editar por 15 minutos */
 export const EDITAR_ATE_MS = 15 * 60000;
 
@@ -460,7 +463,7 @@ function conteudoDaMensagem(msg: Solto): Solto | null {
  * O arquivo de uma mensagem (08/12/2026: "coloca botao de baixar item que enviar e baixar item que eu receber"): o que o robô
  * precisa para buscá-lo no WhatsApp quando a pessoa clicar em Baixar. O arquivo em si não fica guardado.
  */
-export interface MidiaDaMensagem { id: string; jid: string; minha: boolean; tipo: 'document' | 'image' | 'audio' | 'video' | 'sticker'; nome: string; mime: string; tamanho: number; caminho: string; chave: string; hash: string; /** o áudio: a duração, e se foi gravado na hora */ segundos?: number; voz?: boolean }
+export interface MidiaDaMensagem { id: string; jid: string; minha: boolean; tipo: 'document' | 'image' | 'audio' | 'video' | 'sticker'; nome: string; mime: string; tamanho: number; caminho: string; chave: string; hash: string; /** a miniatura (data URL) */ miniatura?: string; /** o áudio: a duração, e se foi gravado na hora */ segundos?: number; voz?: boolean }
 const EXTENSAO_DA_MIDIA: Record<MidiaDaMensagem['tipo'], [string, string]> = { document: ['arquivo', ''], image: ['foto', '.jpg'], audio: ['audio', '.ogg'], video: ['video', '.mp4'], sticker: ['figurinha', '.webp'] };
 
 export function midiaDaMensagem(m: unknown): MidiaDaMensagem | undefined {
@@ -474,9 +477,24 @@ export function midiaDaMensagem(m: unknown): MidiaDaMensagem | undefined {
     if (!caminho || !chave || !id) return undefined;
     const [nome, extensao] = EXTENSAO_DA_MIDIA[tipo];
     const tamanho = Number(typeof d.fileLength === 'object' && d.fileLength ? (d.fileLength as { low?: number }).low : d.fileLength) || 0;
-    return { id, jid: texto(key.remoteJid), minha: key.fromMe === true, tipo, nome: (texto(d.fileName) || nome + extensao).slice(0, 120), mime: texto(d.mimetype), tamanho, caminho, chave, hash: base64(d.fileEncSha256), ...(tipo === 'audio' ? { segundos: Number(d.seconds) || 0, voz: d.ptt === true } : {}) };
+    return { id, jid: texto(key.remoteJid), minha: key.fromMe === true, tipo, nome: (texto(d.fileName) || nome + extensao).slice(0, 120), mime: texto(d.mimetype), tamanho, caminho, chave, hash: base64(d.fileEncSha256), ...(tipo === 'audio' ? { segundos: Number(d.seconds) || 0, voz: d.ptt === true } : {}), ...miniaturaDe(base64(d.jpegThumbnail)) };
   }
   return undefined;
+}
+
+/** a miniatura que o WhatsApp manda junto (a foto borrada, a 1ª página do PDF); só a leve, para a conversa caber no banco */
+const MAX_MINIATURA = 9000;
+const miniaturaDe = (b: string) => (b && b.length <= MAX_MINIATURA ? { miniatura: 'data:image/jpeg;base64,' + b } : {});
+/** a conversa no banco tem limite (1 MB): passando de ~800 KB, as miniaturas das mais velhas saem */
+function cabeNoBanco<T extends { midia?: MidiaDaMensagem; link?: { foto?: string } }>(mensagens: T[]): T[] {
+  let tamanho = JSON.stringify(mensagens).length;
+  return mensagens.map(m => {
+    if (tamanho <= 800000 || !(m.midia?.miniatura || m.link?.foto)) return m;
+    tamanho -= (m.midia?.miniatura?.length || 0) + (m.link?.foto?.length || 0);
+    const midia = { ...(m.midia || ({} as MidiaDaMensagem)) };
+    delete midia.miniatura;
+    return { ...m, ...(m.midia ? { midia } : {}), ...(m.link ? { link: { ...m.link, foto: undefined } } : {}) };
+  }).map(m => (m.link && !m.link.foto ? { ...m, link: Object.fromEntries(Object.entries(m.link).filter(([, v]) => v !== undefined)) as T['link'] } : m));
 }
 
 /** A pessoa clicou em Baixar: o robô busca o arquivo da mensagem e devolve um link que dura meia hora. */
@@ -1590,10 +1608,10 @@ export type QuemFala = 'cliente' | 'robo' | 'equipe';
 
 export interface MensagemDaConversa { de: QuemFala; texto: string; em: string; por?: string; midia?: MidiaDaMensagem; /** o id da mensagem mandada, e até onde ela chegou (os tiques) */ wid?: string; tique?: 'entregue' | 'lida'; /** a mensagem citada */ cita?: { texto: string; quem: string };
   /** as reações: 'equipe' ou quem reagiu → o emoji */ reacoes?: Record<string, string>; apagada?: boolean; editada?: boolean; /** a enquete, o evento ou o contato que a equipe mandou */ especial?: EspecialDaConversa; encaminhada?: boolean;
-  /** a prévia do link */ link?: { url: string; titulo: string; descricao?: string; foto?: string }; /** quando chegou ao cliente e quando ele leu (os Dados da mensagem) */ entregueEm?: string; lidaEm?: string; /** no grupo, quem escreveu (o jid) */ participante?: string }
+  /** a prévia do link */ link?: { url: string; titulo: string; descricao?: string; foto?: string }; /** quando chegou ao cliente e quando ele leu (os Dados da mensagem) */ entregueEm?: string; lidaEm?: string; /** fixada no alto da conversa até */ fixadaAte?: string; /** no grupo, quem escreveu (o jid) */ participante?: string }
 
 /** o que a mensagem leva além do texto, quando tem */
-const EXTRAS = ['midia', 'wid', 'tique', 'cita', 'reacoes', 'apagada', 'editada', 'participante', 'especial', 'encaminhada', 'link', 'entregueEm', 'lidaEm'] as const;
+const EXTRAS = ['midia', 'wid', 'tique', 'cita', 'reacoes', 'apagada', 'editada', 'participante', 'especial', 'encaminhada', 'link', 'entregueEm', 'lidaEm', 'fixadaAte'] as const;
 const extrasDe = (m: object): Partial<MensagemDaConversa> => Object.fromEntries(EXTRAS.map(k => [k, (m as Solto)[k]]).filter(([, v]) => !!v));
 
 export const ehGrupo = (numero: string): boolean => numero.endsWith('@g.us');
@@ -1678,7 +1696,7 @@ export function comHistorico(atual: unknown, numero: string, antigas: readonly M
     if (!repetida) todas.push({ ...m, texto });
     else for (const k of EXTRAS) if (m[k] && !repetida[k]) Object.assign(repetida, { [k]: m[k] });
   }
-  const mensagens = todas.sort((x, y) => x.em.localeCompare(y.em)).slice(-MAX_MENSAGENS_DA_CONVERSA);
+  const mensagens = cabeNoBanco(todas.sort((x, y) => x.em.localeCompare(y.em)).slice(-MAX_MENSAGENS_DA_CONVERSA));
   const ultima = mensagens[mensagens.length - 1];
   return {
     tipo: 'whatsapp-conversa', status: 'conversa', numero: texto(a.numero) || numero, empresa: texto(a.empresa) || empresa?.nome || '', codigo: texto(a.codigo) || empresa?.codigo || '', clienteId: texto(a.clienteId) || empresa?.clienteId || '', nome: (nome || texto(a.nome)).slice(0, 80),
@@ -1694,7 +1712,7 @@ export function conversaComMensagem(
   const a = obj(atual) || {};
   const antigas = Array.isArray(a.mensagens) ? (a.mensagens as unknown[]).map(obj).filter((x): x is Solto => !!x) : [];
   const nova = { de: m.de, texto: m.texto.trim().slice(0, MAX_LETRAS_DA_MENSAGEM), em: m.em, ...(m.por ? { por: m.por.slice(0, 80) } : {}), ...extrasDe(m) };
-  const mensagens = [...antigas, nova].slice(-MAX_MENSAGENS_DA_CONVERSA);
+  const mensagens = cabeNoBanco([...antigas, nova].slice(-MAX_MENSAGENS_DA_CONVERSA) as Solto[] as { midia?: MidiaDaMensagem }[]);
   return {
     tipo: 'whatsapp-conversa', status: 'conversa', numero: texto(a.numero) || numero,
     empresa: empresa ? empresa.nome : texto(a.empresa), codigo: empresa ? empresa.codigo : texto(a.codigo), clienteId: empresa ? empresa.clienteId : texto(a.clienteId),

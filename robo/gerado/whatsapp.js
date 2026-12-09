@@ -874,6 +874,14 @@ function comEvento(mensagens, e) {
 			texto: e.mudar.texto.slice(0, MAX_LETRAS_DA_MENSAGEM),
 			editada: true
 		};
+		if (e.mudar.fixadaAte !== void 0) {
+			const resto = { ...m };
+			delete resto.fixadaAte;
+			return e.mudar.fixadaAte ? {
+				...resto,
+				fixadaAte: e.mudar.fixadaAte
+			} : resto;
+		}
 		const outras = Object.fromEntries(Object.entries(m.reacoes || {}).filter(([k]) => k !== quem));
 		return {
 			...m,
@@ -885,6 +893,7 @@ function comEvento(mensagens, e) {
 	});
 }
 const TIPO_DA_ACAO = "whatsapp-acao";
+const FIXAR_POR_S = 604800;
 const EDITAR_ATE_MS = 9e5;
 function conteudoDaMensagem(msg) {
 	let c = obj(msg.message);
@@ -937,9 +946,32 @@ function midiaDaMensagem(m) {
 			...tipo === "audio" ? {
 				segundos: Number(d.seconds) || 0,
 				voz: d.ptt === true
-			} : {}
+			} : {},
+			...miniaturaDe(base64(d.jpegThumbnail))
 		};
 	}
+}
+const MAX_MINIATURA = 9e3;
+const miniaturaDe = (b) => b && b.length <= MAX_MINIATURA ? { miniatura: "data:image/jpeg;base64," + b } : {};
+function cabeNoBanco(mensagens) {
+	let tamanho = JSON.stringify(mensagens).length;
+	return mensagens.map((m) => {
+		if (tamanho <= 8e5 || !(m.midia?.miniatura || m.link?.foto)) return m;
+		tamanho -= (m.midia?.miniatura?.length || 0) + (m.link?.foto?.length || 0);
+		const midia = { ...m.midia || {} };
+		delete midia.miniatura;
+		return {
+			...m,
+			...m.midia ? { midia } : {},
+			...m.link ? { link: {
+				...m.link,
+				foto: void 0
+			} } : {}
+		};
+	}).map((m) => m.link && !m.link.foto ? {
+		...m,
+		link: Object.fromEntries(Object.entries(m.link).filter(([, v]) => v !== void 0))
+	} : m);
 }
 const TIPO_DO_ARQUIVO_DA_CONVERSA = "whatsapp-arquivo";
 function lerMensagemRecebida(m) {
@@ -2009,7 +2041,8 @@ const EXTRAS = [
 	"encaminhada",
 	"link",
 	"entregueEm",
-	"lidaEm"
+	"lidaEm",
+	"fixadaAte"
 ];
 const extrasDe = (m) => Object.fromEntries(EXTRAS.map((k) => [k, m[k]]).filter(([, v]) => !!v));
 const ehGrupo = (numero) => numero.endsWith("@g.us");
@@ -2154,7 +2187,7 @@ function comHistorico(atual, numero, antigas, empresa, pessoas, nome = "") {
 		});
 		else for (const k of EXTRAS) if (m[k] && !repetida[k]) Object.assign(repetida, { [k]: m[k] });
 	}
-	const mensagens = todas.sort((x, y) => x.em.localeCompare(y.em)).slice(-100);
+	const mensagens = cabeNoBanco(todas.sort((x, y) => x.em.localeCompare(y.em)).slice(-100));
 	const ultima = mensagens[mensagens.length - 1];
 	return {
 		tipo: "whatsapp-conversa",
@@ -2184,7 +2217,7 @@ function conversaComMensagem(atual, numero, m, empresa, nome = "") {
 		...m.por ? { por: m.por.slice(0, 80) } : {},
 		...extrasDe(m)
 	};
-	const mensagens = [...antigas, nova].slice(-100);
+	const mensagens = cabeNoBanco([...antigas, nova].slice(-100));
 	return {
 		tipo: "whatsapp-conversa",
 		status: "conversa",
@@ -7634,6 +7667,7 @@ exports.EDITAR_ATE_MS = EDITAR_ATE_MS;
 exports.ESPERA_DO_CLAUDE_MS = ESPERA_DO_CLAUDE_MS;
 exports.ESPERA_NO_FREIO_MS = ESPERA_NO_FREIO_MS;
 exports.FICA_COM_A_PESSOA_MS = FICA_COM_A_PESSOA_MS;
+exports.FIXAR_POR_S = FIXAR_POR_S;
 exports.FORMAS_DO_PIX = FORMAS_DO_PIX;
 exports.GRUPOS_DAS_CHAVES = GRUPOS_DAS_CHAVES;
 exports.HORARIO_DA_EQUIPE = HORARIO_DA_EQUIPE;

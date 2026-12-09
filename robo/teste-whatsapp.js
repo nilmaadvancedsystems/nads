@@ -664,6 +664,10 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('reagir e editar', [c().mensagens[0].reacoes, c().mensagens[1].texto, c().mensagens[1].editada, brutas[1].conteudo.react.text, brutas[2].conteudo.edit.id], [{ equipe: '👍' }, 'Dia 21', true, '👍', minha.wid]);
     await Z.aplicarEvento(chega('553899991234', { reactionMessage: { key: { id: minha.wid }, text: '❤️' } }));
     igual('a reação do cliente aparece', c().mensagens[1].reacoes, { cliente: '❤️' });
+    await acao({ acao: 'fixar', mensagem: pergunta.key.id });
+    const fixada = c().mensagens[0].fixadaAte;
+    await acao({ acao: 'desafixar', mensagem: pergunta.key.id });
+    igual('fixar e desafixar no alto da conversa', [brutas[3].conteudo.pin.id, brutas[3].conteudo.type, Date.parse(fixada) > Date.now(), brutas[4].conteudo.type, 'fixadaAte' in c().mensagens[0]], [pergunta.key.id, 1, true, 2, false]);
     await acao({ acao: 'apagar', mensagem: minha.wid });
     await Z.aplicarEvento(chega('553899991234', { protocolMessage: { type: 0, key: { id: pergunta.key.id } } }));
     igual('apagar, dos dois lados', c().mensagens.map(m => [m.apagada, m.texto]), [[true, 'Mensagem apagada'], [true, 'Mensagem apagada']]);

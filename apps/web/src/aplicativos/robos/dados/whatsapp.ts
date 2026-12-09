@@ -144,7 +144,7 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       conversas = conversas.map(c => {
         if (c.id !== id) return c;
         if (a.acao === 'lidas') return { ...c, naoLidas: 0 };
-        const mudar = a.acao === 'reagir' ? { reacao: a.emoji } : a.acao === 'apagar' ? { apagada: true } : { texto: a.texto };
+        const mudar = a.acao === 'reagir' ? { reacao: a.emoji } : a.acao === 'apagar' ? { apagada: true } : a.acao === 'editar' ? { texto: a.texto } : { fixadaAte: a.acao === 'fixar' ? new Date(Date.now() + r.FIXAR_POR_S * 1000).toISOString() : '' };
         return { ...c, mensagens: r.comEvento(c.mensagens, { alvo: a.mensagem, minha: true, quem: 'equipe', mudar }) || c.mensagens };
       });
       for (const g of ouvintesDasConversas) g();

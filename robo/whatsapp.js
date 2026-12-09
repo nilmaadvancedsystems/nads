@@ -858,6 +858,11 @@ async function atenderAcao(p) {
     if (Date.now() - Date.parse(m.em) > W.EDITAR_ATE_MS) throw new Error('o WhatsApp só deixa editar por 15 minutos');
     evento.mudar.texto = texto;
     await sock.sendMessage(jid, { text: m.por === 'Celular' ? texto : W.comNomeDaPessoa(texto, m.por || ''), edit: key });
+  } else if (p.acao === 'fixar' || p.acao === 'desafixar') {
+    // fixar no alto da conversa (09/12/2026), para os dois lados, por 7 dias
+    const fixa = p.acao === 'fixar';
+    await sock.sendMessage(jid, fixa ? { pin: key, type: 1, time: W.FIXAR_POR_S } : { pin: key, type: 2 });
+    evento.mudar.fixadaAte = fixa ? new Date(Date.now() + W.FIXAR_POR_S * 1000).toISOString() : '';
   } else throw new Error('ação desconhecida');
   await mudarConversa(String(p.conversa), comMudanca(evento));
   return feito;

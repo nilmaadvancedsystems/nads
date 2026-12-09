@@ -51,7 +51,7 @@ export function VisorDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
         {i > 0 && <BotaoDoZap icone="voltar" rotulo="Anterior" classe="zap-visor-seta antes" onClick={() => ir(i - 1)} />}
         <div key={m.ancora} className={'zap-visor-foto' + (perto ? ' perto' : '')}>
           {a.url ? (a.tipo === 'video' ? <video src={a.url} controls autoPlay /> : <img src={a.url} alt={a.nome} onClick={() => setPerto(x => !x)} />)
-            : <span className="zap-visor-espera" role="status">{a.erro || 'Buscando…'}</span>}
+            : a.miniatura ? <img className="zap-visor-borrada" src={a.miniatura} alt={a.nome} /> : <span className="zap-visor-espera" role="status">{a.erro || 'Buscando…'}</span>}
         </div>
         {i < lista.length - 1 && <BotaoDoZap icone="avancar" rotulo="Próxima" classe="zap-visor-seta depois" onClick={() => ir(i + 1)} />}
       </div>
@@ -59,7 +59,7 @@ export function VisorDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
       <footer className="zap-visor-tira">
         {lista.map((x, k) => (
           <button key={x.ancora} type="button" className="zap-visor-mini" aria-current={k === i ? 'true' : undefined} aria-label={'Ver a de ' + x.hora} onClick={() => ir(k)}>
-            {x.arquivo?.url && x.arquivo.tipo !== 'video' ? <img src={x.arquivo.url} alt="" /> : <IconeDoZap nome={x.arquivo?.tipo === 'video' ? 'tocar' : 'midia'} />}
+            {(x.arquivo?.url && x.arquivo.tipo !== 'video') || x.arquivo?.miniatura ? <img src={x.arquivo.url && x.arquivo.tipo !== 'video' ? x.arquivo.url : x.arquivo.miniatura} alt="" /> : <IconeDoZap nome={x.arquivo?.tipo === 'video' ? 'tocar' : 'midia'} />}
           </button>
         ))}
       </footer>

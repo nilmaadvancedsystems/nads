@@ -35,7 +35,7 @@ export function MidiaDoZap({ vm, fechar }: { vm: VmDosClientes; fechar: () => vo
             <a key={x.chave} className="zap-opcao" href={x.url} target="_blank" rel="noopener noreferrer"><IconeDoZap nome="encaminhar" /><span>{x.nome}<small>{x.empresa} · {x.dia}</small></span></a>
           ) : (
             <button key={x.chave} type="button" className={aba === 'midias' ? 'zap-galeria-foto' : 'zap-opcao'} title={x.nome} onClick={() => ir(x)}>
-              {aba === 'midias' ? (x.url ? <img src={x.url} alt={x.nome} /> : <IconeDoZap nome={x.tipo === 'video' ? 'tocar' : 'midia'} />) : <IconeDoArquivo nome={x.nome} />}
+              {aba === 'midias' ? (x.url || x.miniatura ? <img src={x.tipo !== 'video' && x.url ? x.url : x.miniatura} alt={x.nome} /> : <IconeDoZap nome={x.tipo === 'video' ? 'tocar' : 'midia'} />) : <IconeDoArquivo nome={x.nome} />}
               {aba === 'midias' ? <small>{x.empresa}</small> : <span>{x.nome}<small>{x.empresa} · {x.dia}</small></span>}
             </button>
           ))}
