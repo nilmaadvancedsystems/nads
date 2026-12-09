@@ -308,12 +308,12 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       try { mexendo = !!(await genteNoPc()); } catch (_) { mexendo = false; }
       ocupado = false;
       if (mexendo) {
-        if (!avisouGente) { avisouGente = true; log('Alterdata: tem alguém mexendo no PC; o próximo pedido só começa com 30 s sem mexer'); }
+        if (!avisouGente) { avisouGente = true; log('Alterdata: tem alguém mexendo no PC; o próximo pedido espera'); }
         clearTimeout(relogioGente);
         relogioGente = setTimeout(proximo, genteNoPcMs);
         return;
       }
-      if (avisouGente) { avisouGente = false; log('Alterdata: ninguém mexe no PC há 30 s; sigo a fila'); }
+      if (avisouGente) { avisouGente = false; log('Alterdata: ninguém mexe no PC; sigo a fila'); }
     }
     if (emPausa()) {
       // pausada: ninguém roda; os pedidos que esperam ficam marcados (uma vez) como "esperando o Contábil"

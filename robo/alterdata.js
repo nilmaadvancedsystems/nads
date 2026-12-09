@@ -528,18 +528,45 @@ function iniciarAlterdata(db, log) {
     return { ...r, erro };
   }
 
-  // alguém mexendo no PC (09/12/2026, o Vitor: "quando eu tiver mexendo, nao inicie o robo, ta baguncando tudo"): só no PC de uma
-  // pessoa. O Windows guarda o último toque no mouse ou no teclado, o do robô também; conta só o toque depois do fim do último
-  // pedido do robô (mais 3 s de folga), e o pedido seguinte espera 30 s sem ninguém mexer
-  let fimDoRobo = 0;
-  const SEM_MEXER_MS = 30 * 1000;     // Vitor: "precisa ser minuto nao, 30s"
-  const genteNoPc = DONO_UID && process.platform === 'win32' ? async () => {
+  // alguém mexendo no PC (09/12/2026, o Vitor: "quando eu tiver mexendo, nao inicie o robo, ta baguncando tudo"; "robo quando
+  // tiver 15s sem mexer, ja pode comecar, se eu estiver mexendo no pc, deixa la embaixo, a tarefa que ele vai fazer pausada, eu
+  // terminando dou play e ele mexe no meu pc"): só no PC de uma pessoa. O Windows guarda o último toque no mouse ou no teclado,
+  // o do robô também; conta só o toque depois do fim do último pedido do robô (mais 3 s de folga). Com alguém mexendo, o pedido
+  // seguinte fica pausado na barra; começa sozinho com 15 s sem ninguém mexer, ou na hora com o Continuar da barra
+  let fimDoRobo = 0, pausaPorGente = false, liberadoAte = 0;
+  const SEM_MEXER_MS = 15 * 1000;
+  const msSemGente = async () => {
     const r = await rodarPy(path.join(__dirname, 'ocioso.py'), [], 15 * 1000);
     const m = String(r.out || '').match(/OCIOSO:\s*(\d+)/);
-    if (!m) return false;
+    if (!m) return Infinity;
     const toque = Date.now() - Number(m[1]);
-    return toque > fimDoRobo + 3000 && Date.now() - toque < SEM_MEXER_MS;
+    return toque > fimDoRobo + 3000 ? Date.now() - toque : Infinity;
+  };
+  const genteNoPc = DONO_UID && process.platform === 'win32' ? async () => {
+    if (Date.now() < liberadoAte) return false;     // o Continuar da barra: começa agora, mesmo com o clique dele
+    if (await msSemGente() >= SEM_MEXER_MS) return false;
+    if (!pausaPorGente && !pausaLocal.estaPausado('alterdata')) {
+      pausaPorGente = true;
+      pausaLocal.definir('alterdata', true);
+      log('Alterdata: você está mexendo no PC; o pedido ficou pausado na barra (começa com 15 s sem mexer ou no Continuar)');
+    }
+    return true;
   } : null;
+  if (genteNoPc) {
+    let olhando = false;
+    setInterval(async () => {
+      if (!pausaPorGente || olhando) return;
+      olhando = true;
+      try {
+        if (await msSemGente() >= SEM_MEXER_MS && pausaPorGente) {
+          pausaPorGente = false;
+          liberadoAte = Date.now() + 10 * 1000;
+          log('Alterdata: 15 s sem ninguém mexer no PC; sigo a fila');
+          pausaLocal.definir('alterdata', false);
+        }
+      } finally { olhando = false; }
+    }, 3000).unref();
+  }
   const rodarMarcandoOFim = (...a) => rodarComSessao(...a).finally(() => { fimDoRobo = Date.now(); });
 
   const fila = criarFilaAlterdata({ banco, rodar: rodarMarcandoOFim, genteNoPc, pastaDoPedido: id => path.join(PASTA_PEDIDOS, id), log, painel, limiteMs: LIMITE_MS, reabrirContabil, pausado: () => pausaLocal.estaPausado('alterdata'), parado: () => !!paradoDesde,
@@ -620,10 +647,13 @@ function iniciarAlterdata(db, log) {
       return {
         rodando: r && { nome: r.nome, etapa: esperando ? 'Esperando 10 s sem você mexer' : etapaAgora, seg: Math.round(((paradoDesde || Date.now()) - r.desde - paradoMs) / 1000), parado: !!paradoDesde, volte, podeParar: fila.podeParar() },
         fila: naFila().map(id => pendentes.get(id).nome), pausado: pausaLocal.estaPausado('alterdata'),
+        aviso: pausaPorGente ? ['Esperando você', 'Começo com 15 s sem mexer'] : null,
       };
     },
-    pausar() { pausa.gravar(true); pausaLocal.definir('alterdata', true); },
-    continuar() { volte = ''; pausa.gravar(false); pausaLocal.definir('alterdata', false); },
+    // o Pausar dele vale mais que a espera de quem mexe: fica pausado até ele continuar
+    pausar() { pausaPorGente = false; pausa.gravar(true); pausaLocal.definir('alterdata', true); },
+    // o Continuar (o play) começa na hora, mesmo com ele no PC: o clique dele não segura o pedido
+    continuar() { volte = ''; pausaPorGente = false; liberadoAte = Date.now() + 2 * 60 * 1000; pausa.gravar(false); pausaLocal.definir('alterdata', false); },
     // parar segura a fila também: sem isso, o próximo pedido começava na mesma hora
     async parar() { this.pausar(); return fila.pararAtual(); },
     // só o que ainda espera: o que outra máquina acabou de pegar fica como está
