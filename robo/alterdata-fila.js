@@ -334,15 +334,23 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
   async function comPrazo(relatorio, args, passo, clique, idDoPedido) {
     const ctl = new AbortController();
     let relogio, vigia;
+    // o prazo conta desde o último passo (09/12/2026): a exclusão de 5 lançamentos anda, mas o Contábil às vezes leva 4 a 5 min
+    // para filtrar uma pesquisa, e os 9 min do pedido inteiro paravam no meio um pedido que estava andando. Agora para o que fica
+    // limiteMs sem andar nenhum passo, e nenhum passa de 3 vezes o limiteMs no total
+    let falta = limiteMs, total = 3 * limiteMs, antes = Date.now(), ultimoPasso = Date.now();
+    const andouUmPasso = (...a) => { ultimoPasso = Date.now(); return passo(...a); };
     const prazo = new Promise(resolve => {
       // parado pelo Pausar da barra (08/12/2026), o tempo não conta
-      let falta = limiteMs, antes = Date.now();
       const olhar = () => {
-        if (!parado()) falta -= Date.now() - antes;
-        antes = Date.now();
-        if (falta > 0) { relogio = setTimeout(olhar, Math.min(falta, 1000)); return; }
+        const agora = Date.now();
+        if (ultimoPasso > antes) { falta = limiteMs - (agora - ultimoPasso); total -= agora - antes; }
+        else if (!parado()) { falta -= agora - antes; total -= agora - antes; }
+        antes = agora;
+        if (falta > 0 && total > 0) { relogio = setTimeout(olhar, Math.min(falta, total, 1000)); return; }
         ctl.abort();
-        resolve({ ok: false, prazo: true, erro: 'passou de ' + Math.round(limiteMs / 60000) + ' min sem terminar; o robô parou e seguiu a fila' });
+        resolve({ ok: false, prazo: true, erro: total > 0
+          ? 'passou de ' + Math.round(limiteMs / 60000) + ' min sem andar; o robô parou e seguiu a fila'
+          : 'passou de ' + Math.round(3 * limiteMs / 60000) + ' min sem terminar; o robô parou e seguiu a fila' });
       };
       relogio = setTimeout(olhar, Math.min(falta, 1000));
     });
@@ -356,7 +364,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       }, cancelarVerificarMs);
     });
     try {
-      return await Promise.race([rodar(relatorio, args, passo, ctl.signal, clique).catch(e => ({ ok: false, erro: e.message })), prazo, cancelou]);
+      return await Promise.race([rodar(relatorio, args, typeof passo === 'function' ? andouUmPasso : passo, ctl.signal, clique).catch(e => ({ ok: false, erro: e.message })), prazo, cancelou]);
     } finally { clearTimeout(relogio); clearInterval(vigia); pararAgora = null; }
   }
 

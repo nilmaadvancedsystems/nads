@@ -43,6 +43,12 @@ async function rodar(rel, a, passo, sinal) {
   chamadas.push(rel + ' ' + a.codigo + ' ' + a.inicio);
   try {
     await passo('abrindo ' + rel);
+    if (a.codigo === 998) {     // anda devagar, mas anda: passa do limite no total e não é parado (09/12/2026)
+      for (let i = 0; i < 7; i++) {
+        if (sinal.aborted) return { ok: false, erro: 'parado' };
+        await espera(100); await passo('andando ' + i);
+      }
+    }
     if (a.codigo === 999) {
       await new Promise(resolve => sinal.addEventListener('abort', resolve));
       return { ok: false, erro: 'parado' };
@@ -65,6 +71,7 @@ function novo(id, tipo, codigo, competencia) {
   novo('a', 'mensal', 101, '2026-09');
   novo('b', 'mensal', 102, '2026-09');
   novo('trava', 'mensal', 999, '2026-09');
+  novo('anda', 'mensal', 998, '2026-09');
   novo('c', 'mensal', 101, '2026-08');
   novo('dup1', 'mensal', 103, '2026-09');
   novo('dup2', 'mensal', 103, '2026-09');      // o mesmo mês da 103, por outra pessoa
@@ -72,7 +79,7 @@ function novo(id, tipo, codigo, competencia) {
   novo('conf', 'balancete', 105, '2026-09');   // o da Conferência
   novo('d', 'mensal', 106, '2026-02');
   novo('ruim', 'mensal', 107, '2026-13');      // competência inválida
-  for (const id of ['a', 'b', 'trava', 'c', 'dup1', 'dup2', 'cancela', 'conf', 'd', 'ruim']) fila.chegou(id);
+  for (const id of ['a', 'b', 'trava', 'anda', 'c', 'dup1', 'dup2', 'cancela', 'conf', 'd', 'ruim']) fila.chegou(id);
   fila.chegou('a'); fila.chegou('b');           // avisado de novo (o ouvinte do banco repete): não entra duas vezes
   pedidos.set('cancela', { ...pedidos.get('cancela'), status: 'cancelado' });   // cancelado antes da vez
   await espera(5);
@@ -97,7 +104,8 @@ function novo(id, tipo, codigo, competencia) {
   assert.strictEqual(chamadas.filter(c => c.startsWith('dinamico 103 ')).length, 1, 'o mês repetido rodou duas vezes');
   // 4. o travado virou erro com o motivo, e a fila seguiu (os de depois dele ficaram prontos, acima)
   assert.strictEqual(st('trava'), 'erro');
-  assert.match(pedidos.get('trava').erro, /passou de .* min sem terminar/);
+  assert.strictEqual(st('anda'), 'pronto', 'o pedido que anda devagar foi parado: ' + JSON.stringify(pedidos.get('anda')));
+  assert.match(pedidos.get('trava').erro, /passou de .* min sem (terminar|andar)/);
   // 5. o cancelado não rodou; o avisado duas vezes rodou uma vez; a competência inválida virou erro
   assert.strictEqual(st('cancela'), 'cancelado');
   assert.ok(!chamadas.some(c => c.includes(' 104 ')), 'o cancelado rodou');
