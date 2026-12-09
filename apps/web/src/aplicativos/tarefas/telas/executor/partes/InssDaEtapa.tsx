@@ -15,6 +15,7 @@ import { ImportarRazaoComRobo } from './ImportarRazaoComRobo';
 import { FgtsDaEtapa } from './FgtsDaEtapa';
 import type { FgtsDaEtapa as VmFgts } from '../useFgtsDaEtapa';
 import { MenuDeConta } from '../../../etapas/creditor/partes/MenuDeConta';
+import { tarefas as t } from '@nads/core';
 import { DarF7NosZerados } from './DarF7NosZerados';
 import { mesDoRazao, problemaDaDivisao, problemaDaExclusao, somaDaDivisao, type Divisao, problemaDaTroca, problemaDoLancamento, problemaDoValorNovo, type CorrecoesPeloRobo, type Exclusao, type LancamentoNovo, type TrocaDaDevedora, type ValorNovo } from '../useCorrecoesPeloRobo';
 
@@ -84,7 +85,7 @@ function CompetenciaNoHistorico({ h }: { h: Inss['historicos'] }) {
 }
 
 const SITUACAO = { andando: 'no robô…', feito: 'Feito no Alterdata', erro: 'Erro', cancelado: 'Cancelado' } as const;
-const TIPO = { lancar: 'Lançar', trocar: 'Trocar a devedora', alterar: 'Alterar o valor', excluir: 'Excluir', dividir: 'Dividir o pagamento' } as const;
+const TIPO = { lancar: 'Lançar', trocar: 'Trocar a devedora', alterar: 'Alterar o valor', excluir: 'Excluir', dividir: 'Dividir o pagamento', f7: 'Dar F7' } as const;
 const brl = (n: number) => Math.abs(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const saldoBR = (n: number) => brl(n) + (Math.abs(n) < 0.005 ? '' : n < 0 ? ' D' : ' C');
 const dataBR = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
@@ -104,6 +105,7 @@ function CorrigirPeloRobo({ c, contaInss }: { c: CorrecoesPeloRobo; contaInss: s
   const faltaDv = problemaDaDivisao(dv);
   const parte = (i: number, mudar: Partial<Divisao['partes'][number]>) => setDv({ ...dv, partes: dv.partes.map((p, j) => (j === i ? { ...p, ...mudar } : p)) });
   const [rz, setRz] = useState({ conta: '', mes: '', ate: '' });
+  const [pesquisaF7, setPesquisaF7] = useState('');
   const faltaV = problemaDoValorNovo(v);
   const faltaEx = problemaDaExclusao(ex);
   const faltaRz = /^[0-9]{1,10}$/.test(rz.conta) && mesDoRazao(rz.mes) && (!rz.ate.trim() || mesDoRazao(rz.ate) >= mesDoRazao(rz.mes)) ? '' : 'a conta e o mês (MM/AAAA)';
@@ -228,6 +230,23 @@ function CorrigirPeloRobo({ c, contaInss }: { c: CorrecoesPeloRobo; contaInss: s
                     ))}
                   </tbody>
                 </table>
+                {/* o Dar F7 nas linhas do período com a pesquisa, só se a soma zerar (09/12/2026, Vitor: "dá F7 no que dá aí") */}
+                {(() => {
+                  const rm = c.razaoDoMes;
+                  const ls = t.linhasDaConsulta(rm.razao, rm.mes, rm.ate, pesquisaF7);
+                  const soma = t.somaEmCentavos(ls);
+                  const falta = !ls.length ? 'nenhuma linha no período com essa pesquisa' : soma !== 0 ? 'a soma não zera' : pesquisaF7.trim() && !t.PESQUISA_DO_F7.test(pesquisaF7.trim()) ? 'a pesquisa com símbolos que o robô não aceita' : '';
+                  return (
+                    <div className="btn-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 8 }}>
+                      {campo('Pesquisa (opcional)', pesquisaF7, setPesquisaF7, 200, 'ex.: ref. 03/2026, o valor, o DAE')}
+                      <span className="hint">{ls.length} linha{ls.length === 1 ? '' : 's'} de {rm.mes.slice(5, 7)}/{rm.mes.slice(0, 4)}{rm.ate !== rm.mes ? ' a ' + rm.ate.slice(5, 7) + '/' + rm.ate.slice(0, 4) : ''}{pesquisaF7.trim() ? ' com a pesquisa' : ''} · soma <b className={soma !== 0 ? 'ext-neg' : undefined}>{saldoBR(soma / 100)}</b></span>
+                      <button type="button" className="btn btn-primary btn-sm" disabled={!!falta || c.ocupado} title={espera || (falta ? 'Não dá: ' + falta : 'Mostra as linhas e pede o ok')}
+                        onClick={() => { void c.darF7(pesquisaF7); }}>
+                        <Icone nome="robo" />Dar F7
+                      </button>
+                    </div>
+                  );
+                })()}
                 {/* a conta conferida: o F7 nos grupos que zeram (09/12/2026, Vitor) */}
                 {!c.ocupado && <DarF7NosZerados codigo={c.codigo} empresa={c.empresa} conta={c.razaoDoMes.conta} razao={c.razaoDoMes.razao} />}
               </div>

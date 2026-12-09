@@ -61,6 +61,16 @@ function candidatas(g: LancamentoDoRazao[]): string[] {
   return [...new Set(r)].filter(p => PESQUISA_DO_F7.test(p));
 }
 
+/** As linhas que a consulta mostra com a pesquisa nos meses de..ate ('aaaa-mm'; sem pesquisa, todas do período): o que o "conciliar"
+ * do robô marca e concilia. */
+export function linhasDaConsulta(razao: RazaoDaConta, de: string, ate: string, pesquisa = ''): LancamentoDoRazao[] {
+  const q = baixo(pesquisa.trim());
+  return razao.lancamentos.filter(l => mes(l.data) >= de && mes(l.data) <= ate && (!q || textoDaLinha(l).includes(q)));
+}
+
+/** A soma em centavos (0 = zera). */
+export const somaEmCentavos = (ls: readonly LancamentoDoRazao[]) => ls.reduce((t, l) => t + cent(l.valor), 0);
+
 /** A pesquisa que, no período do grupo, mostra só as linhas dele ('' se nenhuma). */
 export function pesquisaQueIsola(grupo: readonly LancamentoDoRazao[], razao: RazaoDaConta): string {
   const de = grupo.reduce((a, l) => (mes(l.data) < a ? mes(l.data) : a), mes(grupo[0].data));

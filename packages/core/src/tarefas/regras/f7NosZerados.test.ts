@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lerRazao } from './razao';
-import { f7NosZerados, pesquisaQueIsola } from './f7NosZerados';
+import { f7NosZerados, linhasDaConsulta, pesquisaQueIsola, somaEmCentavos } from './f7NosZerados';
 
 // O razão como o robô devolve (o XLS da conciliação do Alterdata). A 21601 (ICMS a recolher) da 49: a provisão no último dia, o
 // pagamento no dia 10 do mês seguinte, uma multa que entra no mesmo grupo e um mês em aberto.
@@ -72,5 +72,17 @@ describe('f7NosZerados', () => {
     const f = f7NosZerados(r);
     expect(f.grupos.map(g => [g.pesquisa, g.linhas.length])).toEqual([['200,00', 2]]);
     expect(f.abertos).toBe(1);
+  });
+
+  it('as linhas da consulta: o período e a pesquisa, como o conciliar do robô marca', () => {
+    const r = razao([
+      ['31/01/2026', '40207', 66.65, 'PIS ref. 01/2026'],
+      ['10/02/2026', '10502', -66.65, 'Pago PIS ref. 01/2026'],
+      ['28/02/2026', '40207', 166.65, 'PIS ref. 02/2026'],
+    ]);
+    expect(linhasDaConsulta(r, '2026-01', '2026-02').length).toBe(3);
+    expect(somaEmCentavos(linhasDaConsulta(r, '2026-01', '2026-02', 'ref. 01/2026'))).toBe(0);
+    expect(linhasDaConsulta(r, '2026-01', '2026-02', '66,65').length).toBe(3);
+    expect(linhasDaConsulta(r, '2026-01', '2026-01').length).toBe(1);
   });
 });

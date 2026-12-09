@@ -9,7 +9,7 @@ import { releitura, tarefas as t } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { useGuardado } from '../../../../comum/guardado';
-import { ouvirRazoesDaConta, pedirDivisao, pedirExclusao, pedirLancamentoNovo, pedirRazaoDaConta, pedirTrocaDaDevedora, pedirValorNovo, planilhaDoFiscal, roboDePcDoUsuario, type PedidoDoRazaoDaConta } from '../../dados/notasDoFiscal.firestore';
+import { ouvirRazoesDaConta, pedirDivisao, pedirExclusao, pedirF7, pedirLancamentoNovo, pedirRazaoDaConta, pedirTrocaDaDevedora, pedirValorNovo, planilhaDoFiscal, roboDePcDoUsuario, type PedidoDoRazaoDaConta } from '../../dados/notasDoFiscal.firestore';
 
 const ANDANDO = ['pendente', 'pendentePc', 'trabalhando'];
 // o que o robô aceita (robo/alterdata-fila.js): fora disso ele recusa, então o botão nem manda
@@ -97,7 +97,7 @@ export function mesDoRazao(v: string): string {
 const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const linhas = (l: string[]) => l.join('<br>');
 
-interface Enviado { id: string; tipo: 'lancar' | 'trocar' | 'alterar' | 'excluir' | 'dividir'; resumo: string; em: string }
+interface Enviado { id: string; tipo: 'lancar' | 'trocar' | 'alterar' | 'excluir' | 'dividir' | 'f7'; resumo: string; em: string }
 
 export function useCorrecoesPeloRobo(o: { chave: string; codigo: number | null; empresa: string; nomeDaConta: (codigo: string) => string }) {
   const { modal } = useRetorno();
@@ -217,6 +217,31 @@ export function useCorrecoesPeloRobo(o: { chave: string; codigo: number | null; 
       });
       if (!ok) return false;
       await mandar('dividir', resumo, () => pedirDivisao({ codigo: o.codigo as number, empresa: o.empresa, banco: x.banco, data: x.data, valor: x.valor, debitoAntes: x.debitoAntes, partes: ps }));
+      return true;
+    },
+    /** o "Dar F7" (09/12/2026, Vitor: "dá F7 no que dá aí"): no razão puxado pelo Ver o razão, as linhas que a consulta mostra no
+     * período com a pesquisa; só manda o "conciliar" se a soma for exatamente zero, depois de mostrar as linhas e pedir o ok */
+    darF7: async (pesquisa: string): Promise<boolean> => {
+      const r = razaoDoMes;
+      if (!r || !disponivel || !o.codigo || ocupado) return false;
+      const p = pesquisa.trim();
+      if (p && !t.PESQUISA_DO_F7.test(p)) { setFalha('A pesquisa aceita letras, números, espaço e . , \' / < > -'); return false; }
+      const ls = t.linhasDaConsulta(r.razao, r.mes, r.ate, p);
+      const soma = t.somaEmCentavos(ls);
+      if (!ls.length || soma !== 0) { setFalha(!ls.length ? 'Nenhuma linha no período com essa pesquisa.' : 'A soma das linhas não zera: nada a conciliar.'); return false; }
+      const mesBR = (am: string) => am.slice(5, 7) + '/' + am.slice(0, 4);
+      const periodo = mesBR(r.mes) + (r.ate !== r.mes ? ' a ' + mesBR(r.ate) : '');
+      const valorBR = (n: number) => Math.abs(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const ok = await modal<boolean>({
+        icone: 'robo', titulo: 'Dar F7 em ' + ls.length + ' lançamento' + (ls.length === 1 ? '' : 's') + '?',
+        html: linhas(['<b>Conta</b> ' + esc(conta(r.conta)) + ' · ' + esc(periodo) + (p ? ' · pesquisa "' + esc(p) + '"' : ' · sem pesquisa (todas as linhas do período)'), '',
+          ...ls.map(l => esc(l.data.slice(8, 10) + '/' + l.data.slice(5, 7) + '/' + l.data.slice(0, 4) + ' ' + (l.valor < 0 ? 'D' : 'C') + ' ' + valorBR(l.valor) + ' · ' + l.historico.slice(0, 70))), '',
+          '<b>Soma: 0,00</b>', esc('O robô consulta o período com a pesquisa, marca todas as linhas e dá F7 (conciliação manual).')]),
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Dar F7', valor: true, variante: 'btn-primary' }],
+      });
+      if (!ok) return false;
+      await mandar('f7', r.conta + ' · ' + periodo + (p ? ' · "' + p + '"' : '') + ' · ' + ls.length + ' lançamentos somando 0,00',
+        () => pedirF7({ codigo: o.codigo as number, empresa: o.empresa, conta: r.conta, de: r.mes, ate: r.ate, pesquisa: p }));
       return true;
     },
     /** o "Excluir" de um lançamento: mostra, pede o ok (não se desfaz) e manda o "excluir" */
