@@ -36,6 +36,8 @@ export interface Pagina {
   emDesenvolvimento?: boolean;
   /** só o admin vê (as páginas do Admin nas Configurações; 28/10/2026) */
   soAdmin?: boolean;
+  /** só quem tem o papel Desenvolvedor vê (a Central dos robôs nas Configurações; 09/12/2026) */
+  soDesenvolvedor?: boolean;
   /** o nome do bloco na barra lateral, em cima da primeira página dele (Cadastro, Admin) */
   secao?: string;
 }
@@ -293,6 +295,9 @@ export const APLICACOES: readonly Aplicacao[] = [
     // a Visão geral, o Robô, a Saúde dos robôs, o Uso do sistema, o Sistema e agentes e a Releitura dos extratos saíram do menu
     // (25/11/2026: "remove isso"); as telas continuam no código
     ...PAGINAS_NO_MENU.map(p => ({ id: p.id, rotulo: p.rotulo, icone: p.icone, titulo: p.titulo, secao: 'Admin', soAdmin: true })),
+    // a Central dos robôs (Vitor, 09/12/2026: "a página central de robôs, deixa disponível apenas para desenvolvedores, em
+    // configurações"): saiu do módulo Desenvolvedor; abre /robos dentro do nads (rotasDoModoDev.tsx)
+    { id: 'robos', rotulo: 'Central dos robôs', icone: 'robo', titulo: 'Central dos robôs', secao: 'Desenvolvedor', soDesenvolvedor: true },
   ] },
   // as Ferramentas (30/10/2026: "um botão de Ferramentas ao lado da engrenagem"): utilitários de documentos que rodam no
   // navegador (PDF: separar, juntar, girar, tirar páginas, virar imagem ou texto; planilhas). Sem entrada na gaveta: o botão
@@ -434,6 +439,7 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     (a.id !== 'desenvolvedor' || (op.desenvolvedor && modoDesenvolvedor())))
     // as páginas só do admin (as do Admin, nas Configurações) ficam de fora para os outros
     .map(a => (op.admin || !a.paginas.some(p => p.soAdmin) ? a : { ...a, paginas: a.paginas.filter(p => !p.soAdmin) }))
+    .map(a => (op.desenvolvedor || !a.paginas.some(p => p.soDesenvolvedor) ? a : { ...a, paginas: a.paginas.filter(p => !p.soDesenvolvedor) }))
     .map(a => (a.id === 'dp' ? { ...a, paginas: a.paginas.filter(p => (ehDoPonto(p.id) ? veOPonto(op) : veODp(op))) } : a))
     // a Carteira: quem ainda não tem, só a página de abertura (a tela "em desenvolvimento"); e, no Financeiro, as páginas da
     // Carteira (Comissões da equipe e Enviar holerites) só para quem já tem a Carteira, como antes

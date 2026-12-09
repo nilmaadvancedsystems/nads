@@ -36,6 +36,7 @@ const ShadersCi = pedaco(() => import('../telas/shadersci/ShadersCi'), 'ShadersC
 const ComprasForestry = pedaco(() => import('../telas/contabil/forestry/ComprasForestry'), 'ComprasForestry');
 const ControleDoContabil = pedaco(() => import('../telas/contabil/controle/ControleDoContabil'), 'ControleDoContabil');
 const OutrosSites = pedaco(() => import('../telas/desenvolvedor/OutrosSites'), 'OutrosSites');
+const CentralDosRobos = pedaco(() => import('../telas/configuracoes/CentralDosRobos'), 'CentralDosRobos');
 const EmDesenvolvimento = pedaco(() => import('../telas/em-desenvolvimento/EmDesenvolvimento'), 'EmDesenvolvimento');
 const Reinf = pedaco(() => import('../telas/fiscal/reinf/Reinf'), 'Reinf');
 const PainelDoDp = pedaco(() => import('../telas/dp/PainelDoDp'), 'PainelDoDp');
@@ -97,7 +98,7 @@ function Tela({ app, pagina }: { app: IdAplicacao; pagina: string }) {
     case 'dp': return ehDoPonto(pagina) ? <Ponto pagina={pagina.slice('ponto-'.length)} /> : ABAS_DO_PAINEL.includes(pagina as AbaDoPainel) ? <PainelDoDp aba={pagina as AbaDoPainel} /> : pagina === 'configuracoes' ? <ConfiguracoesDoDp /> : pagina === 'fgts' ? <FgtsDoDp /> : pagina === 'envios' ? <EnviosDoDp /> : pagina === 'legislacao' ? <LegislacaoDoDp /> : <VisaoContabil pagina={pagina} dep="dp" />;
     case 'senhas': return pagina === 'acesso' ? <AcessoAoCofre /> : pagina === 'gov' ? <ContasGov /> : pagina === 'certificados' ? <Certificados /> : <SenhasDasEmpresas />;
     // as Configurações (28/10/2026): a Equipe e as páginas do admin (as Empresas têm rota própria, CadastroAberto)
-    case 'cadastro': return pagina === 'usuarios' ? <UsuariosDoNads /> : pagina === 'releitura' ? <ReleituraDosExtratos /> : <TelaDoAdmin pagina={pagina as IdPaginaAdmin} />;
+    case 'cadastro': return pagina === 'usuarios' ? <UsuariosDoNads /> : pagina === 'robos' ? <CentralDosRobos /> : pagina === 'releitura' ? <ReleituraDosExtratos /> : <TelaDoAdmin pagina={pagina as IdPaginaAdmin} />;
     // a Área do Cliente refeita (26/11/2026): Hoje, Solicitações, Documentos, Comunicados e Clientes; o Mandei saiu (26/11/2026)
     case 'area-cliente': return pagina === 'solicitacoes' ? <SolicitacoesDaArea /> : pagina === 'documentos' ? <DocumentosDaArea /> : pagina === 'comunicados' ? <ComunicadosAosClientes /> : pagina === 'clientes' ? <ClientesDaArea /> : <HojeDaArea />;
     case 'financeiro': return <LoginLiberadoNoFinanceiro>{pagina === 'painel' ? <PainelFinanceiro /> : pagina === 'devedores' ? <Devedores /> : pagina === 'resultado' ? <PainelFinanceiro comResultado /> : pagina === 'extrato' || pagina === 'conciliacao' ? <ImportarExtrato /> : pagina === 'configuracoes' ? <ConfiguracoesDoFinanceiro /> : pagina === 'caixa' ? <Caixa /> : pagina === 'honorarios' ? <Honorarios /> : pagina === 'pagar' ? <ContasAPagar /> : pagina === 'comissoes-equipe' ? <ComissoesDaEquipe /> : pagina === 'holerites-equipe' ? <EnviarHolerites /> : pagina === 'insumos-equipe' ? <Insumos /> : pagina === 'equipe' ? <EquipeDoFinanceiro /> : pagina === 'boletos' ? <Boletos /> : pagina === 'plano' ? <PlanoDeContas /> : <NotasFiscais />}</LoginLiberadoNoFinanceiro>;
