@@ -5,6 +5,9 @@
 //   - cada tela fica numa aba só: ir para uma que já está aberta leva à aba dela;
 //   - sair da empresa para uma tela que já tem aba fecha a aba da empresa;
 //   - voltar e avançar do navegador passam pelas abas.
+// (09/12/2026: "segurar e organizar elas, juntamente se for abas do mesmo app, fazer um grupo automatico") a pessoa arrasta
+// as abas para mudar a ordem; as do mesmo app ficam juntas num grupo (as empresas com a Minhas empresas), que recolhe e
+// arrasta inteiro. A aba nova entra no fim do grupo dela.
 // A aba escondida fica montada (TelasAbertas.tsx) até MAX_MONTADAS; a mais antiga continua na faixa e, no clique, abre de
 // novo pelo endereço. Depois de recarregar a página também.
 import { BASE } from './navegacao';
@@ -30,6 +33,8 @@ export interface EstadoDasAbas {
   local: string;
   /** de que aba é cada entrada do histórico (o voltar do navegador) */
   donos: [entrada: string, aba: number][];
+  /** os grupos recolhidos (grupoDaTela) */
+  recolhidos?: string[];
 }
 export interface Navegacao { local: string; url: string; acao: 'PUSH' | 'REPLACE' | 'POP'; /** pelo menu ☰ ou pela faixa das abas */ pelasAbas: boolean }
 
@@ -51,6 +56,49 @@ export function telaDoEndereco(url: string): string {
   return app;
 }
 export const ehDeEmpresa = (tela: string) => tela.startsWith('executar/') || tela.startsWith('empresa/');
+/** O grupo da aba: o aplicativo dela (a empresa aberta é da Minhas empresas). */
+export const grupoDaTela = (tela: string) => (ehDeEmpresa(tela) ? 'minhas-empresas' : tela);
+
+/** As do mesmo grupo juntas, no lugar da primeira delas. */
+export function juntarGrupos(abas: Aba[]): Aba[] {
+  const grupos = new Map<string, Aba[]>();
+  for (const a of abas) {
+    const g = grupoDaTela(a.tela);
+    const doGrupo = grupos.get(g);
+    if (doGrupo) doGrupo.push(a); else grupos.set(g, [a]);
+  }
+  const juntas = [...grupos.values()].flat();
+  return juntas.every((a, i) => a === abas[i]) ? abas : juntas;
+}
+
+/** Arrastou a aba para antes de outra (null = para o fim). Dentro do grupo ela muda de lugar; o grupo continua junto. */
+export function moverAba(e: EstadoDasAbas, id: number, antesDe: number | null): EstadoDasAbas {
+  const aba = e.abas.find(a => a.id === id);
+  if (!aba || antesDe === id) return e;
+  return comOrdem(e, inserir(e.abas.filter(a => a.id !== id), [aba], antesDe));
+}
+
+/** Arrastou o grupo inteiro para antes de uma aba (null = para o fim). */
+export function moverGrupo(e: EstadoDasAbas, grupo: string, antesDe: number | null): EstadoDasAbas {
+  const dele = e.abas.filter(a => grupoDaTela(a.tela) === grupo);
+  if (!dele.length || dele.some(a => a.id === antesDe)) return e;
+  return comOrdem(e, inserir(e.abas.filter(a => grupoDaTela(a.tela) !== grupo), dele, antesDe));
+}
+
+function inserir(abas: Aba[], estas: Aba[], antesDe: number | null): Aba[] {
+  const i = antesDe == null ? -1 : abas.findIndex(a => a.id === antesDe);
+  return i < 0 ? [...abas, ...estas] : [...abas.slice(0, i), ...estas, ...abas.slice(i)];
+}
+const comOrdem = (e: EstadoDasAbas, abas: Aba[]): EstadoDasAbas => {
+  const juntas = juntarGrupos(abas);
+  return juntas.every((a, i) => a === e.abas[i]) ? e : { ...e, abas: juntas };
+};
+
+/** Recolhe ou abre o grupo (a faixa mostra só o nome dele e, se for o caso, a aba da tela). */
+export function alternarGrupo(e: EstadoDasAbas, grupo: string): EstadoDasAbas {
+  const recolhidos = e.recolhidos ?? [];
+  return { ...e, recolhidos: recolhidos.includes(grupo) ? recolhidos.filter(g => g !== grupo) : [...recolhidos, grupo] };
+}
 
 /** O endereço mudou: a aba que mostra ele e as que ficam. */
 export function navegou(e: EstadoDasAbas, n: Navegacao): EstadoDasAbas {
@@ -66,8 +114,10 @@ export function navegou(e: EstadoDasAbas, n: Navegacao): EstadoDasAbas {
   // a de onde a pessoa saiu de vez: o redirecionamento, ou a empresa que ela fechou
   const saiu = atual && atual.id !== id && (n.acao === 'REPLACE' || !atual.tela || (n.acao === 'PUSH' && !n.pelasAbas && ehDeEmpresa(atual.tela) && !ehDeEmpresa(tela)));
   const abas = (alvo ? e.abas.map(a => (a.id === id ? nova : a)) : [...e.abas, nova]).filter(a => !(saiu && a.id === atual.id));
+  // a aba de um grupo recolhido que vai para a tela abre o grupo
+  const recolhidos = (e.recolhidos ?? []).filter(g => g !== grupoDaTela(tela));
   return {
-    abas: comLimites(abas, id), ativa: id, proxima: Math.max(e.proxima, id + 1), local: n.local,
+    abas: juntarGrupos(comLimites(abas, id)), ativa: id, proxima: Math.max(e.proxima, id + 1), local: n.local, recolhidos,
     donos: [...e.donos.filter(d => d[0] !== n.local), [n.local, id] as [string, number]].slice(-MAX_DONOS),
   };
 }

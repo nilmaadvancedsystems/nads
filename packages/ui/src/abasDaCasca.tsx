@@ -1,20 +1,47 @@
 // A faixa das abas do nads (Vitor, 08/12/2026), no alto do cabeçalho da Casca: as telas que a pessoa deixou abertas, uma por aba,
 // com o ×. Quem diz quais são é o aplicativo (a Tarefas: casca/TelasAbertas.tsx), pelo AbasDaCasca. Com uma só, não aparece.
-import { createContext, useContext, useLayoutEffect, useRef } from 'react';
+// (09/12/2026: "segurar e organizar elas, juntamente se for abas do mesmo app, fazer um grupo automatico") segurar e arrastar
+// muda a ordem (no celular, segurar um pouco antes de arrastar); as do mesmo app ficam num grupo com a cor dele, que recolhe
+// no clique no nome e arrasta inteiro pelo nome. Pelo teclado: Alt+Shift+← e → na aba.
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as EventoDeTecla, type PointerEvent as EventoDoPonteiro } from 'react';
 import { Icone, type NomeIcone } from './icones';
 import { LogoDrive, LogoGmail, LogoWhatsApp } from './logos';
 
-export interface AbaDaCasca { id: number; nome: string; dica: string; icone: NomeIcone; marca?: 'drive' | 'gmail' | 'minimum' | 'whatsapp'; ativa: boolean }
-export const AbasDaCasca = createContext<{ abas: readonly AbaDaCasca[]; abrir: (id: number) => void; fechar: (id: number) => void } | null>(null);
+export interface AbaDaCasca { id: number; nome: string; dica: string; icone: NomeIcone; marca?: 'drive' | 'gmail' | 'minimum' | 'whatsapp'; ativa: boolean; grupo?: string }
+/** o grupo das abas do mesmo app (só com duas ou mais); cor: uma cor do CSS */
+export interface GrupoDaCasca { id: string; nome: string; cor: string; recolhido: boolean }
+export const AbasDaCasca = createContext<{
+  abas: readonly AbaDaCasca[]; grupos?: readonly GrupoDaCasca[];
+  abrir: (id: number) => void; fechar: (id: number) => void;
+  /** antesDe: a aba que fica depois dela (null = no fim) */
+  mover?: (id: number, antesDe: number | null) => void;
+  moverGrupo?: (grupo: string, antesDe: number | null) => void;
+  alternarGrupo?: (grupo: string) => void;
+} | null>(null);
 
 /** O elemento é de uma aba escondida (a tela dela continua na página, sem aparecer)? */
 export const emAbaEscondida = (el: Element): boolean => !!el.closest('[data-aba-escondida]');
+
+/** no celular, segurar este tempo antes de arrastar (antes disso, o dedo rola a faixa) */
+const SEGURAR_NO_TOQUE = 350;
+
+interface Arrasto {
+  tipo: 'aba' | 'grupo'; id: number | string; x0: number; y0: number; toque: boolean; ativo: boolean; relogio?: number; antesDe?: number | null;
+  /** os ouvintes da janela deste arrasto (os mesmos para tirar, mesmo que a faixa redesenhe) */
+  ouvintes?: { moveu: (e: PointerEvent) => void; soltou: () => void; cancelou: () => void };
+}
 
 export function FaixaDasAbas() {
   const vm = useContext(AbasDaCasca);
   const faixa = useRef<HTMLElement>(null);
   const ativa = vm?.abas.find(a => a.ativa)?.id;
   const quantas = vm?.abas.length ?? 0;
+  const arrasto = useRef<Arrasto | null>(null);
+  // o arrasto termina depois de a faixa redesenhar: vale o que ela recebeu por último
+  const atual = useRef(vm);
+  atual.current = vm;
+  const engolirClique = useRef(false);
+  const [puxando, setPuxando] = useState<{ tipo: 'aba' | 'grupo'; id: number | string; dx: number; marca: number | null } | null>(null);
   // com muitas abas a faixa rola para o lado: a da tela fica à vista
   useLayoutEffect(() => {
     const f = faixa.current;
@@ -24,19 +51,162 @@ export function FaixaDasAbas() {
     if (r.left < dela.left + 16) f.scrollLeft += r.left - dela.left - 16;
     else if (r.right > dela.right - 16) f.scrollLeft += r.right - dela.right + 16;
   }, [ativa, quantas]);
+  // arrastando no celular, o dedo não rola a faixa nem a página
+  const temFaixa = !!vm && quantas >= 2;
+  useEffect(() => {
+    const f = faixa.current;
+    if (!f) return;
+    const segurar = (e: TouchEvent) => { if (arrasto.current?.ativo) e.preventDefault(); };
+    f.addEventListener('touchmove', segurar, { passive: false });
+    return () => f.removeEventListener('touchmove', segurar);
+  }, [temFaixa]);
+  // a faixa sai no meio do arrasto (ficou uma aba só): os ouvintes da janela saem junto
+  useEffect(() => () => {
+    const a = arrasto.current;
+    if (!a) return;
+    window.clearTimeout(a.relogio);
+    if (a.ouvintes) { window.removeEventListener('pointermove', a.ouvintes.moveu); window.removeEventListener('pointerup', a.ouvintes.soltou); window.removeEventListener('pointercancel', a.ouvintes.cancelou); }
+  }, []);
   if (!vm || quantas < 2) return null;
+  const { mover, moverGrupo, alternarGrupo } = vm;
+
+  /** onde solta: antes da primeira (aba ou grupo) cujo meio está depois do ponteiro */
+  function alvo(a: Arrasto, x: number): { antesDe: number | null; marca: number | null } {
+    const f = faixa.current;
+    if (!f) return { antesDe: null, marca: null };
+    // a aba vai entre as do grupo dela; os outros grupos contam inteiros (ela não entra no grupo de outro app)
+    const meuGrupo = a.tipo === 'grupo' ? String(a.id) : f.querySelector<HTMLElement>('[data-antes="' + a.id + '"]')?.closest<HTMLElement>('[data-grupo]')?.dataset.grupo;
+    const lugares = [...f.querySelectorAll<HTMLElement>('[data-segmento]')].flatMap(el => {
+      if (meuGrupo && el.dataset.grupo === meuGrupo) return a.tipo === 'grupo' ? [] : [...el.querySelectorAll<HTMLElement>('[data-antes]')];
+      return [el];
+    }).filter(el => Number(el.dataset.antes) !== a.id || el.matches('.aba-grupo-nome'));
+    const base = f.getBoundingClientRect().left - f.scrollLeft;
+    for (const el of lugares) {
+      const r = el.getBoundingClientRect();
+      if (x < r.left + r.width / 2) return { antesDe: Number(el.dataset.antes ?? el.dataset.segmento), marca: r.left - base - 3 };
+    }
+    const ultimo = lugares.at(-1)?.getBoundingClientRect();
+    return { antesDe: null, marca: ultimo ? ultimo.right - base + 1 : null };
+  }
+
+  function terminar(soltou: boolean) {
+    const a = arrasto.current;
+    arrasto.current = null;
+    window.clearTimeout(a?.relogio);
+    if (a?.ouvintes) {
+      window.removeEventListener('pointermove', a.ouvintes.moveu);
+      window.removeEventListener('pointerup', a.ouvintes.soltou);
+      window.removeEventListener('pointercancel', a.ouvintes.cancelou);
+    }
+    setPuxando(null);
+    if (!a?.ativo) return;
+    // o clique que vem depois de soltar não abre a aba nem recolhe o grupo
+    engolirClique.current = true;
+    window.setTimeout(() => { engolirClique.current = false; }, 0);
+    if (!soltou || a.antesDe === undefined) return;
+    if (a.tipo === 'grupo') atual.current?.moverGrupo?.(String(a.id), a.antesDe);
+    else atual.current?.mover?.(Number(a.id), a.antesDe);
+  }
+  function moveu(e: PointerEvent) {
+    const a = arrasto.current;
+    if (!a) return;
+    const dx = e.clientX - a.x0, dy = e.clientY - a.y0;
+    if (!a.ativo) {
+      // no celular, mexer antes da hora é rolar a faixa; com o mouse, arrastar começa depois de 5 px
+      if (a.toque) { if (Math.hypot(dx, dy) > 8) terminar(false); return; }
+      if (Math.hypot(dx, dy) < 5) return;
+      a.ativo = true;
+    }
+    e.preventDefault();
+    const f = faixa.current;
+    if (f) {
+      const r = f.getBoundingClientRect();
+      if (e.clientX < r.left + 32) f.scrollLeft -= 8; else if (e.clientX > r.right - 32) f.scrollLeft += 8;
+    }
+    const onde = alvo(a, e.clientX);
+    a.antesDe = onde.antesDe;
+    setPuxando({ tipo: a.tipo, id: a.id, dx, marca: onde.marca });
+  }
+
+  function segurou(e: EventoDoPonteiro, tipo: 'aba' | 'grupo', id: number | string) {
+    if (e.button !== 0 || (tipo === 'aba' ? !mover : !moverGrupo) || (e.target as Element).closest('.aba-aberta-x')) return;
+    if (arrasto.current) terminar(false);
+    const a: Arrasto = { tipo, id, x0: e.clientX, y0: e.clientY, toque: e.pointerType !== 'mouse', ativo: false };
+    if (a.toque) a.relogio = window.setTimeout(() => {
+      a.ativo = true;
+      navigator.vibrate?.(10);
+      setPuxando({ tipo, id, dx: 0, marca: null });
+    }, SEGURAR_NO_TOQUE);
+    a.ouvintes = { moveu, soltou: () => terminar(true), cancelou: () => terminar(false) };
+    arrasto.current = a;
+    window.addEventListener('pointermove', a.ouvintes.moveu, { passive: false });
+    window.addEventListener('pointerup', a.ouvintes.soltou);
+    window.addEventListener('pointercancel', a.ouvintes.cancelou);
+  }
+
+  /** Alt+Shift+← e → mudam a aba de lugar */
+  function teclou(e: EventoDeTecla, id: number) {
+    if (!mover || !e.altKey || !e.shiftKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    e.preventDefault();
+    const i = vm!.abas.findIndex(a => a.id === id);
+    if (e.key === 'ArrowLeft') { if (i > 0) mover(id, vm!.abas[i - 1].id); }
+    else if (i < vm!.abas.length - 1) mover(id, vm!.abas[i + 2]?.id ?? null);
+    window.setTimeout(() => faixa.current?.querySelector<HTMLElement>('[data-antes="' + id + '"] .aba-aberta-ir')?.focus(), 0);
+  }
+
+  const puxado = (tipo: 'aba' | 'grupo', id: number | string): CSSProperties | undefined =>
+    (puxando && puxando.tipo === tipo && puxando.id === id ? { transform: 'translateX(' + puxando.dx + 'px)' } : undefined);
+
+  const grupos = new Map((vm.grupos ?? []).map(g => [g.id, g]));
+  type Pedaco = { aba: AbaDaCasca } | { grupo: GrupoDaCasca; abas: AbaDaCasca[] };
+  const pedacos: Pedaco[] = [];
+  for (const a of vm.abas) {
+    const g = a.grupo ? grupos.get(a.grupo) : undefined;
+    const ultimo = pedacos.at(-1);
+    if (g && ultimo && 'grupo' in ultimo && ultimo.grupo.id === g.id) ultimo.abas.push(a);
+    else pedacos.push(g ? { grupo: g, abas: [a] } : { aba: a });
+  }
+
+  const umaAba = (a: AbaDaCasca, sozinha: boolean) => (
+    // o botão do meio do mouse fecha, como no navegador
+    <div key={a.id} data-antes={a.id} data-segmento={sozinha ? a.id : undefined} style={puxado('aba', a.id)}
+      className={'aba-aberta' + (a.ativa ? ' active' : '') + (puxando?.tipo === 'aba' && puxando.id === a.id ? ' arrastando' : '')}
+      onPointerDown={e => segurou(e, 'aba', a.id)} onContextMenu={e => { if (arrasto.current?.toque) e.preventDefault(); }}
+      onAuxClick={e => { if (e.button === 1) { e.preventDefault(); vm.fechar(a.id); } }}>
+      <button type="button" className="aba-aberta-ir" title={a.dica} aria-current={a.ativa ? 'page' : undefined}
+        onClick={() => { if (!engolirClique.current) vm.abrir(a.id); }} onKeyDown={e => teclou(e, a.id)}>
+        {a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <span className="logo-minimum aba-aberta-m" aria-hidden="true">m</span> : <Icone nome={a.icone} />}
+        <span>{a.nome}</span>
+      </button>
+      <button type="button" className="aba-aberta-x" title="Fechar a aba" aria-label={'Fechar a aba ' + a.nome} onClick={() => vm.fechar(a.id)}><Icone nome="x" /></button>
+    </div>
+  );
+
   return (
-    <nav ref={faixa} className="abas-abertas" aria-label="Abas abertas">
-      {vm.abas.map(a => (
-        // o botão do meio do mouse fecha, como no navegador
-        <div key={a.id} className={'aba-aberta' + (a.ativa ? ' active' : '')} onAuxClick={e => { if (e.button === 1) { e.preventDefault(); vm.fechar(a.id); } }}>
-          <button type="button" className="aba-aberta-ir" title={a.dica} aria-current={a.ativa ? 'page' : undefined} onClick={() => vm.abrir(a.id)}>
-            {a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <span className="logo-minimum aba-aberta-m" aria-hidden="true">m</span> : <Icone nome={a.icone} />}
-            <span>{a.nome}</span>
-          </button>
-          <button type="button" className="aba-aberta-x" title="Fechar a aba" aria-label={'Fechar a aba ' + a.nome} onClick={() => vm.fechar(a.id)}><Icone nome="x" /></button>
-        </div>
-      ))}
+    <nav ref={faixa} className={'abas-abertas' + (puxando ? ' arrastando-aba' : '')} aria-label="Abas abertas">
+      {pedacos.map(p => {
+        if ('aba' in p) return umaAba(p.aba, true);
+        const { grupo: g, abas } = p;
+        return (
+          <div key={'g:' + g.id} role="group" aria-label={'Grupo ' + g.nome} data-segmento={abas[0].id} data-grupo={g.id}
+            className={'aba-grupo' + (g.recolhido ? ' recolhido' : '') + (puxando?.tipo === 'grupo' && puxando.id === g.id ? ' arrastando' : '')}
+            style={{ '--cor-grupo': g.cor, ...puxado('grupo', g.id) } as CSSProperties}
+            // o grupo pega pelo nome e pelo espaço entre as abas dele (a aba arrasta sozinha)
+            onPointerDown={e => { if (!(e.target as Element).closest('.aba-aberta')) segurou(e, 'grupo', g.id); }}
+            onContextMenu={e => { if (arrasto.current?.toque) e.preventDefault(); }}>
+            <button type="button" className="aba-grupo-nome" data-antes={abas[0].id} aria-expanded={!g.recolhido}
+              title={(g.recolhido ? 'Mostrar' : 'Recolher') + ' as abas de ' + g.nome + ' (segure e arraste para mudar o grupo de lugar)'}
+              onClick={() => { if (!engolirClique.current) alternarGrupo?.(g.id); }}>
+              <Icone nome={g.recolhido ? 'chevronRight' : 'chevronDown'} />
+              <span>{g.nome}</span>
+              {g.recolhido && <span className="aba-grupo-conta">{abas.length}</span>}
+            </button>
+            {/* recolhido, fica à vista só a aba da tela */}
+            {(g.recolhido ? abas.filter(a => a.ativa) : abas).map(a => umaAba(a, false))}
+          </div>
+        );
+      })}
+      {puxando?.marca != null && <span className="abas-soltar" style={{ left: puxando.marca }} aria-hidden="true" />}
     </nav>
   );
 }

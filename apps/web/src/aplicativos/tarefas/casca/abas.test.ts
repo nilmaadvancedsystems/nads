@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { comNome, guardarAbas, lerAbas, MAX_ABAS, MAX_MONTADAS, navegou, semAAba, SEM_ABAS, telaDoEndereco, vizinha, type EstadoDasAbas, type Navegacao } from './abas';
+import { alternarGrupo, comNome, guardarAbas, moverAba, moverGrupo, lerAbas, MAX_ABAS, MAX_MONTADAS, navegou, semAAba, SEM_ABAS, telaDoEndereco, vizinha, type EstadoDasAbas, type Navegacao } from './abas';
 
 let n = 0;
 const ir = (e: EstadoDasAbas, url: string, mais: Partial<Navegacao> = {}) => navegou(e, { local: 'k' + ++n, url: '/tarefas' + url, acao: 'PUSH', pelasAbas: false, ...mais });
@@ -27,7 +27,8 @@ describe('as abas do nads (08/12/2026)', () => {
     e = menu(e, '/drive/pastas');
     expect(telas(e)).toEqual(['executar/49/', '*drive']);
     e = menu(e, LISTA);
-    expect(telas(e)).toEqual(['executar/49/', 'drive', '*minhas-empresas']);
+    // a lista entra no grupo das empresas (09/12/2026)
+    expect(telas(e)).toEqual(['executar/49/', '*minhas-empresas', 'drive']);
   });
 
   it('a tela que já tem aba volta para ela, com o endereço novo; as páginas do app ficam na aba dele', () => {
@@ -103,5 +104,38 @@ describe('as abas do nads (08/12/2026)', () => {
     // o endereço digitado na mesma guia abre outra aba
     expect(telas(ir(lidas, '/inicio', { local: 'default', acao: 'POP' }))).toEqual(['executar/49/', 'drive', '*inicio']);
     expect(lerAbas('b@x')).toBe(SEM_ABAS);
+  });
+
+  it('as abas do mesmo app ficam juntas: a empresa nova entra no fim do grupo das empresas (09/12/2026)', () => {
+    let e = menu(menu(menu(SEM_ABAS, LISTA), '/drive/pastas'), '/fiscal/reinf');
+    e = menu(e, '/executar/49/2026-10');
+    e = menu(e, '/executar/62/2026-10');
+    expect(telas(e)).toEqual(['minhas-empresas', 'executar/49/', '*executar/62/', 'drive', 'fiscal']);
+  });
+
+  it('arrastar: a aba muda de lugar; a do grupo só dentro dele; o grupo arrasta inteiro', () => {
+    let e = menu(menu(menu(SEM_ABAS, LISTA), '/drive/pastas'), '/fiscal/reinf');
+    e = menu(menu(e, '/executar/49/2026-10'), '/executar/62/2026-10');
+    const id = (tela: string) => e.abas.find(a => a.tela === tela)!.id;
+    expect(telas(moverAba(e, id('fiscal'), id('minhas-empresas')))).toEqual(['fiscal', 'minhas-empresas', 'executar/49/', '*executar/62/', 'drive']);
+    expect(telas(moverAba(e, id('drive'), null))).toEqual(['minhas-empresas', 'executar/49/', '*executar/62/', 'fiscal', 'drive']);
+    expect(telas(moverAba(e, id('executar/62/'), id('minhas-empresas')))).toEqual(['*executar/62/', 'minhas-empresas', 'executar/49/', 'drive', 'fiscal']);
+    // a do grupo solta no meio de outras volta para junto do grupo dela
+    expect(telas(moverAba(e, id('executar/49/'), id('fiscal')))).toEqual(['minhas-empresas', '*executar/62/', 'executar/49/', 'drive', 'fiscal']);
+    expect(telas(moverGrupo(e, 'minhas-empresas', null))).toEqual(['drive', 'fiscal', 'minhas-empresas', 'executar/49/', '*executar/62/']);
+    expect(moverGrupo(e, 'minhas-empresas', id('executar/49/'))).toBe(e);
+    expect(moverAba(e, id('drive'), id('fiscal'))).toBe(e);
+  });
+
+  it('recolher o grupo; ir para uma aba dele abre de novo; a ordem e os grupos recolhidos continuam depois de recarregar', () => {
+    let e = menu(menu(menu(SEM_ABAS, LISTA), '/executar/49/2026-10'), '/drive/pastas');
+    e = alternarGrupo(e, 'minhas-empresas');
+    expect(e.recolhidos).toEqual(['minhas-empresas']);
+    e = moverAba(e, e.abas.find(a => a.tela === 'drive')!.id, 1);
+    guardarAbas('a@x', e);
+    expect(telas(lerAbas('a@x'))).toEqual(['*drive', 'minhas-empresas', 'executar/49/']);
+    expect(lerAbas('a@x').recolhidos).toEqual(['minhas-empresas']);
+    expect(menu(e, '/fiscal/reinf').recolhidos).toEqual(['minhas-empresas']);
+    expect(menu(e, LISTA).recolhidos).toEqual([]);
   });
 });
