@@ -145,6 +145,22 @@ export function mesesDoRazao(razao: RazaoDaConta, meses: readonly string[]): Mes
   });
 }
 
+/**
+ * Os meses de uma conta pelo balancete dinâmico, sem o razão (Vitor, 09/12/2026, no Pró-labore da 49: "pq tá me pedindo pró-labore?
+ * puxa do balancete"): o saldo do fim de cada mês, no sinal do razão (o dinâmico vem devedor positivo). Sem os lançamentos.
+ * Null quando o balancete não tem todos os meses.
+ */
+export function mesesDoBalancete(saldoAnterior: number, saldos: Readonly<Record<string, number>>, meses: readonly string[]): MesDoRazao[] | null {
+  if (!meses.length || meses.some(m => !(m in saldos))) return null;
+  const doBalancete = Object.keys(saldos).sort();
+  const fimDe = (m: string) => -(saldos[m] || 0) || 0;
+  return meses.map(mes => {
+    const antes = doBalancete.filter(x => x < mes);
+    const saldoInicial = antes.length ? fimDe(antes[antes.length - 1]) : -(saldoAnterior || 0) || 0;
+    return { mes, lancamentos: [], saldoInicial: centavos(saldoInicial), saldoFinal: centavos(fimDe(mes)), diasCredor: [] };
+  });
+}
+
 /** Um mês em que o razão não bate com o balancete: os dois saldos do fim do mês, no sinal do razão (credor = positivo). */
 export interface DiferencaDoRazao { mes: string; razao: number; balancete: number }
 
