@@ -208,6 +208,9 @@ export async function pedirTrocaDaDevedora(o: { codigo: number; empresa: string;
   const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
     status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.banco.slice(0, 30), competencia: mes, ate: mes,
     ...(o.nomeDaDevedora ? { contrapartidaNome: o.nomeDaDevedora.slice(0, 40) } : {}),
+    // a pesquisa pelo valor (como na rotina do DAS): sem ela, o robô só abre as 12 primeiras linhas do mês do banco (09/12/2026, a 66:
+    // o PIX de 31/03 ficou de fora e veio "não achei na consulta o lançamento")
+    pesquisa: (o.valor.includes('.') ? o.valor : o.valor.replace(/\B(?=(\d{3})+,)/g, '.')).slice(0, 60),
     lancamento: { acao: 'editarDebito', valor: o.valor, data: o.data, debito: o.debito, debitoAntes: o.debitoAntes },
     criadoEm: new Date().toISOString(), criadoPor: (u.displayName || (u.email || '').split('@')[0] || 'nads').slice(0, 120), criadoPorUid: u.uid,
   });
