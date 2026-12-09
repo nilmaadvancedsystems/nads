@@ -229,6 +229,9 @@ export function useCorrecoesPeloRobo(o: { chave: string; codigo: number | null; 
       const ls = t.linhasDaConsulta(r.razao, r.mes, r.ate, p);
       const soma = t.somaEmCentavos(ls);
       if (!ls.length || soma !== 0) { setFalha(!ls.length ? 'Nenhuma linha no período com essa pesquisa.' : 'A soma das linhas não zera: nada a conciliar.'); return false; }
+      // linha a linha (09/12/2026, o Vitor: "a linha selecionada e F7", "um clique só"): cada linha pela pesquisa do valor e a posição
+      // dela, contada no razão; sem isso (mais de 40 linhas, ou uma linha depois da 12ª da pesquisa), o filtro do período inteiro
+      const itens = ls.length >= 2 && ls.length <= 40 ? t.itensDoF7(ls, r.razao, r.mes, r.ate) : null;
       const mesBR = (am: string) => am.slice(5, 7) + '/' + am.slice(0, 4);
       const periodo = mesBR(r.mes) + (r.ate !== r.mes ? ' a ' + mesBR(r.ate) : '');
       const valorBR = (n: number) => Math.abs(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -236,12 +239,12 @@ export function useCorrecoesPeloRobo(o: { chave: string; codigo: number | null; 
         icone: 'robo', titulo: 'Dar F7 em ' + ls.length + ' lançamento' + (ls.length === 1 ? '' : 's') + '?',
         html: linhas(['<b>Conta</b> ' + esc(conta(r.conta)) + ' · ' + esc(periodo) + (p ? ' · pesquisa "' + esc(p) + '"' : ' · sem pesquisa (todas as linhas do período)'), '',
           ...ls.map(l => esc(l.data.slice(8, 10) + '/' + l.data.slice(5, 7) + '/' + l.data.slice(0, 4) + ' ' + (l.valor < 0 ? 'D' : 'C') + ' ' + valorBR(l.valor) + ' · ' + l.historico.slice(0, 70))), '',
-          '<b>Soma: 0,00</b>', esc('O robô consulta o período com a pesquisa, marca todas as linhas e dá F7 (conciliação manual).')]),
+          '<b>Soma: 0,00</b>', esc(itens ? 'O robô consulta o período, pesquisa o valor de cada linha, dá um clique nela e F7 (sem abrir o lançamento).' : 'O robô consulta o período com a pesquisa, marca todas as linhas e dá F7 (conciliação manual).')]),
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Dar F7', valor: true, variante: 'btn-primary' }],
       });
       if (!ok) return false;
       await mandar('f7', r.conta + ' · ' + periodo + (p ? ' · "' + p + '"' : '') + ' · ' + ls.length + ' lançamentos somando 0,00',
-        () => pedirF7({ codigo: o.codigo as number, empresa: o.empresa, conta: r.conta, de: r.mes, ate: r.ate, pesquisa: p }));
+        () => pedirF7({ codigo: o.codigo as number, empresa: o.empresa, conta: r.conta, de: r.mes, ate: r.ate, pesquisa: p, ...(itens ? { itens } : {}) }));
       return true;
     },
     /** o "Excluir" de um lançamento: mostra, pede o ok (não se desfaz) e manda o "excluir" */
