@@ -22,7 +22,7 @@ function encaixar(caixa: HTMLSpanElement | null) {
 }
 
 /** O menu que abre embaixo do botão (ou em cima, se não couber), como no WhatsApp; fecha fora dele e no Esc. */
-export function MenuDoZap({ classe, rotulo, icone, direita, children }: { classe: string; rotulo: string; icone: NomeDoIconeDoZap; direita?: boolean; children: (fazer: (f: () => void) => () => void) => ReactNode }) {
+export function MenuDoZap({ classe, rotulo, icone, direita, lugar: extra = '', children }: { /** a classe da caixinha de fora */ lugar?: string; classe: string; rotulo: string; icone: NomeDoIconeDoZap; direita?: boolean; children: (fazer: (f: () => void) => () => void) => ReactNode }) {
   const [aberto, setAberto] = useState<'' | 'baixo' | 'cima'>('');
   const lugar = useRef<HTMLSpanElement>(null);
   useEffect(() => {
@@ -38,7 +38,7 @@ export function MenuDoZap({ classe, rotulo, icone, direita, children }: { classe
     setAberto(aberto ? '' : b && area && b.bottom > area.top + area.height * 0.5 ? 'cima' : 'baixo');
   };
   return (
-    <span ref={lugar} className={'zap-menu' + (aberto ? ' aberto' : '')}>
+    <span ref={lugar} className={'zap-menu' + (extra ? ' ' + extra : '') + (aberto ? ' aberto' : '')}>
       <button type="button" className={classe} aria-haspopup="menu" aria-expanded={!!aberto} title={rotulo} aria-label={rotulo} onClick={abrir}><IconeDoZap nome={icone} /></button>
       {aberto && <span ref={encaixar} className={'zap-menu-caixa ' + aberto + (direita ? ' direita' : '')} role="menu">{children(g => () => { setAberto(''); g(); })}</span>}
     </span>

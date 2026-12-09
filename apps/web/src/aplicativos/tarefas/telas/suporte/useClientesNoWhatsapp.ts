@@ -5,7 +5,7 @@
 // do core (robos/whatsappParaAPessoa.ts). Fixar e arquivar são de cada um, neste navegador.
 import { robos } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useGuardado } from '../../../../comum/guardado';
 import { useNovidade } from '../../../../comum/novidades';
 import { conversasDoWhatsapp } from '../../../robos/dados/repo';
@@ -21,7 +21,7 @@ const LINK_VALE_MS = 25 * 60 * 1000;
 export const REACOES = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 export type FiltroDasConversas = 'todas' | 'nao-lidas' | 'favoritas' | 'grupos' | 'arquivadas';
 /** o painel da direita, como no WhatsApp Web */
-export type PainelDaConversa = '' | 'dados' | 'pesquisa';
+export type PainelDaConversa = '' | 'dados' | 'pesquisa' | 'mensagem';
 
 const mensagemDe = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const valida = (iso: string) => Number.isFinite(Date.parse(iso));
@@ -46,6 +46,8 @@ export const classesDoZap = (p: PrefsDoZap): string => ' papel-' + p.papel + ' l
 const PREFS: PrefsDoZap = { papel: 'padrao', desenhos: true, letra: 'media', enter: true, avisos: true, previa: true, som: false };
 
 /** quem escreveu no grupo: o código interno do WhatsApp (o LID, 15 dígitos) não é telefone, e não aparece */
+/** a data e a hora dos Dados da mensagem ('' = não se sabe) */
+const quando = (iso?: string) => (iso && valida(iso) ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 const quemNoGrupo = (por = '') => (/^\d{14,}$/.test(por.replace(/\D/g, '')) && !/[a-z]/i.test(por) ? 'Participante' : por);
 
 /** uma mensagem que ainda está saindo */
@@ -99,6 +101,10 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   const [painel, setPainel] = useState<PainelDaConversa>('');
   /** a foto aberta em tela cheia (a âncora da mensagem; '' = fechado) */
   const [visor, setVisor] = useState('');
+  /** a mensagem dos Dados da mensagem (a âncora) */
+  const [daMensagem, setDaMensagem] = useState('');
+  const [destaque, setDestaque] = useState('');
+  const limparDestaque = useCallback(() => setDestaque(''), []);
   const [selecao, setSelecao] = useState<readonly string[] | null>(null);
   const [saindo, setSaindo] = useState<Saindo | null>(null);
   const [comAIa, setComAIa] = useState('');
@@ -279,7 +285,7 @@ export function useClientesNoWhatsapp(ligada: boolean) {
       mensagens: aberta.mensagens.map((m, i, l) => ({
         id: m.em + '-' + i, ancora: m.em + '|' + (m.wid || ''), primeira: !i || (l[i - 1].de === 'cliente') !== (m.de === 'cliente') || dia(l[i - 1].em) !== dia(m.em), estrela: !!m.wid && estrelas.includes(aberta.id + '|' + m.wid), wid: m.wid || '', minha: m.de !== 'cliente', quem: m.de === 'cliente' ? (aberta.grupo ? quemNoGrupo(m.por) : '') : m.de === 'equipe' ? m.por || 'Equipe' : 'Robô',
         texto: m.midia || robos.arquivoAntigo(m) ? m.texto.replace(/^(\(arquivo [^\n]+\)|mandou um[a]? [^:(]+(\([^)]*\))?(: )?|📎 [^\n]+\n?|🎤 Áudio|Figurinha)/, '') : m.texto, hora: hora(m.em), tique: m.tique || '', apagada: !!m.apagada, editada: !!m.editada, cita: m.cita || null, reacoes: Object.values(m.reacoes || {}).join(' '),
-        especial: m.especial || null, encaminhada: !!m.encaminhada,
+        especial: m.especial || null, encaminhada: !!m.encaminhada, link: m.link || null, entregueEm: quando(m.entregueEm), lidaEm: quando(m.lidaEm),
         podeEditar: m.de === 'equipe' && !m.midia && !m.especial && !robos.arquivoAntigo(m) && !m.apagada && Date.now() - Date.parse(m.em) < robos.EDITAR_ATE_MS,
         arquivo: (m.midia ? { id: m.midia.id, nome: m.midia.nome, tipo: m.midia.tipo, segundos: m.midia.segundos, voz: m.midia.voz, detalhe: [(/\.([a-z0-9]+)$/i.exec(m.midia.nome)?.[1] || 'arquivo').toUpperCase(), m.midia.tamanho && (m.midia.tamanho > 1048576 ? Math.round(m.midia.tamanho / 1048576) + ' MB' : Math.max(1, Math.round(m.midia.tamanho / 1024)) + ' KB')].filter(Boolean).join(' • '), ...(arquivos[m.midia.id] || {}) } : antigo(m)) as ArquivoNaTela | null,
         dia: !i || dia(l[i - 1].em) !== dia(m.em) ? dia(m.em) : '', diaInteiro: dia(m.em),
@@ -297,6 +303,22 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     estrelar: (wid: string) => { if (aberta) setEstrelas(x => com(x, aberta.id + '|' + wid).slice(-500)); },
     exportar,
     visor, abrirVisor: setVisor, fecharVisor: () => setVisor(''),
+    /** os Dados da mensagem, no painel da direita */
+    daMensagem, verDados: (ancora: string) => { setContato(null); setDaMensagem(ancora); setPainel('mensagem'); },
+    /** abre a conversa e vai à mensagem (a foto, em tela cheia) */
+    irPara: (id: string, ancora: string, foto: boolean) => { if (id !== idAberta) limpar(); setIdAberta(id); if (foto) setVisor(ancora); else setDestaque(ancora); },
+    /** a mensagem para a conversa rolar até ela e piscar (a View faz e limpa) */
+    destaque, limparDestaque,
+    /** a Mídia de todas as conversas carregadas (calculada só quando a tela abre) */
+    midiaGeral: () => todas.flatMap(c => c.mensagens.flatMap(m => {
+      const base = { conversa: c.id, empresa: c.empresa, ancora: m.em + '|' + (m.wid || ''), em: m.em, dia: dia(m.em), texto: m.texto };
+      const a = m.midia ? { ...m.midia, ...(arquivos[m.midia.id] || {}) } : null;
+      const links = [...new Set([m.link?.url, ...(m.texto.match(/https?:\/\/\S+/g) || [])].filter((x): x is string => !!x))];
+      return [
+        ...(a && !m.apagada ? [{ ...base, chave: c.id + a.id, aba: a.tipo === 'document' || a.tipo === 'audio' ? 'documentos' as const : 'midias' as const, nome: a.nome, tipo: a.tipo, url: a.url || '' }] : []),
+        ...links.map(u => ({ ...base, chave: c.id + base.ancora + u, aba: 'links' as const, nome: m.link?.url === u ? m.link.titulo : u, tipo: 'link', url: u })),
+      ];
+    })).sort((x, y) => y.em.localeCompare(x.em)),
     painel, setPainel: (p: PainelDaConversa) => { setContato(null); setBuscaNaConversa(''); setPainel(p); },
     /** escolher várias mensagens (null = não está escolhendo) */
     selecao, selecionar: () => setSelecao([]), largarSelecao: () => setSelecao(null), marcar: (wid: string) => setSelecao(x => (x ? com(x, wid) : x)),

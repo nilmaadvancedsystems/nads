@@ -390,6 +390,17 @@ export function citacaoDa(m: unknown): MensagemDaConversa['cita'] {
   return t ? { texto: t.replace(/^\*[^*\n]+\*\s*/, '').slice(0, 160), quem: '' } : undefined;
 }
 
+/** A prévia do link que o WhatsApp montou (o título, o texto e a foto pequena); a foto só se for leve. */
+export function previaDoLink(m: unknown): MensagemDaConversa['link'] {
+  const msg = obj(m), c = msg && conteudoDaMensagem(msg), ext = c && obj(c.extendedTextMessage);
+  if (!ext) return undefined;
+  const url = texto(ext.matchedText) || texto(ext.canonicalUrl);
+  const titulo = texto(ext.title).slice(0, 120);
+  if (!/^https?:\/\//.test(url) || !titulo) return undefined;
+  const t = ext.jpegThumbnail, b = typeof t === 'string' ? t : t instanceof Uint8Array ? paraBase64(t) : '';
+  return { url: url.slice(0, 500), titulo, ...(texto(ext.description) ? { descricao: texto(ext.description).slice(0, 160) } : {}), ...(b && b.length <= 16000 ? { foto: 'data:image/jpeg;base64,' + b } : {}) };
+}
+
 /** Tem o "Encaminhada" em cima? */
 export function foiEncaminhada(m: unknown): boolean {
   const msg = obj(m), c = msg && conteudoDaMensagem(msg);
@@ -1578,10 +1589,11 @@ const MAX_LETRAS_DA_MENSAGEM = 1500;
 export type QuemFala = 'cliente' | 'robo' | 'equipe';
 
 export interface MensagemDaConversa { de: QuemFala; texto: string; em: string; por?: string; midia?: MidiaDaMensagem; /** o id da mensagem mandada, e até onde ela chegou (os tiques) */ wid?: string; tique?: 'entregue' | 'lida'; /** a mensagem citada */ cita?: { texto: string; quem: string };
-  /** as reações: 'equipe' ou quem reagiu → o emoji */ reacoes?: Record<string, string>; apagada?: boolean; editada?: boolean; /** a enquete, o evento ou o contato que a equipe mandou */ especial?: EspecialDaConversa; encaminhada?: boolean; /** no grupo, quem escreveu (o jid) */ participante?: string }
+  /** as reações: 'equipe' ou quem reagiu → o emoji */ reacoes?: Record<string, string>; apagada?: boolean; editada?: boolean; /** a enquete, o evento ou o contato que a equipe mandou */ especial?: EspecialDaConversa; encaminhada?: boolean;
+  /** a prévia do link */ link?: { url: string; titulo: string; descricao?: string; foto?: string }; /** quando chegou ao cliente e quando ele leu (os Dados da mensagem) */ entregueEm?: string; lidaEm?: string; /** no grupo, quem escreveu (o jid) */ participante?: string }
 
 /** o que a mensagem leva além do texto, quando tem */
-const EXTRAS = ['midia', 'wid', 'tique', 'cita', 'reacoes', 'apagada', 'editada', 'participante', 'especial', 'encaminhada'] as const;
+const EXTRAS = ['midia', 'wid', 'tique', 'cita', 'reacoes', 'apagada', 'editada', 'participante', 'especial', 'encaminhada', 'link', 'entregueEm', 'lidaEm'] as const;
 const extrasDe = (m: object): Partial<MensagemDaConversa> => Object.fromEntries(EXTRAS.map(k => [k, (m as Solto)[k]]).filter(([, v]) => !!v));
 
 export const ehGrupo = (numero: string): boolean => numero.endsWith('@g.us');
@@ -1621,7 +1633,7 @@ export function mensagemDoHistorico(m: unknown): { numero: string; mensagem: Men
   if (!t) return null;
   const midia = midiaDaMensagem(m), cita = citacaoDa(m);
   const status = Number(obj(m)?.status) || 0;
-  const base = { em: r.em, ...(midia ? { midia } : {}), ...(cita ? { cita } : {}), ...(foiEncaminhada(m) ? { encaminhada: true } : {}), wid: r.id, ...(mandada ? (status >= 4 ? { tique: 'lida' as const } : status === 3 ? { tique: 'entregue' as const } : {}) : {}) };
+  const base = { em: r.em, ...(midia ? { midia } : {}), ...(cita ? { cita } : {}), ...(foiEncaminhada(m) ? { encaminhada: true } : {}), ...(previaDoLink(m) ? { link: previaDoLink(m) } : {}), wid: r.id, ...(mandada ? (status >= 4 ? { tique: 'lida' as const } : status === 3 ? { tique: 'entregue' as const } : {}) : {}) };
   if (!mandada) return { numero: r.numero, mensagem: { de: 'cliente', texto: t, ...base } };
   if (t.startsWith(TITULO)) return { numero: r.numero, mensagem: { de: 'robo', texto: t.slice(TITULO.length).trim() || t, ...base } };
   const nome = NOME_NA_FRENTE.exec(t);

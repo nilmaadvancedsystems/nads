@@ -802,6 +802,20 @@ function citacaoDa(m) {
 		quem: ""
 	} : void 0;
 }
+function previaDoLink(m) {
+	const msg = obj(m), c = msg && conteudoDaMensagem(msg), ext = c && obj(c.extendedTextMessage);
+	if (!ext) return void 0;
+	const url = texto(ext.matchedText) || texto(ext.canonicalUrl);
+	const titulo = texto(ext.title).slice(0, 120);
+	if (!/^https?:\/\//.test(url) || !titulo) return void 0;
+	const t = ext.jpegThumbnail, b = typeof t === "string" ? t : t instanceof Uint8Array ? paraBase64(t) : "";
+	return {
+		url: url.slice(0, 500),
+		titulo,
+		...texto(ext.description) ? { descricao: texto(ext.description).slice(0, 160) } : {},
+		...b && b.length <= 16e3 ? { foto: "data:image/jpeg;base64," + b } : {}
+	};
+}
 function foiEncaminhada(m) {
 	const msg = obj(m), c = msg && conteudoDaMensagem(msg);
 	return !!c && Object.values(c).some((v) => obj(obj(v)?.contextInfo)?.isForwarded === true);
@@ -1992,7 +2006,10 @@ const EXTRAS = [
 	"editada",
 	"participante",
 	"especial",
-	"encaminhada"
+	"encaminhada",
+	"link",
+	"entregueEm",
+	"lidaEm"
 ];
 const extrasDe = (m) => Object.fromEntries(EXTRAS.map((k) => [k, m[k]]).filter(([, v]) => !!v));
 const ehGrupo = (numero) => numero.endsWith("@g.us");
@@ -2038,6 +2055,7 @@ function mensagemDoHistorico(m) {
 		...midia ? { midia } : {},
 		...cita ? { cita } : {},
 		...foiEncaminhada(m) ? { encaminhada: true } : {},
+		...previaDoLink(m) ? { link: previaDoLink(m) } : {},
 		wid: r.id,
 		...mandada ? status >= 4 ? { tique: "lida" } : status === 3 ? { tique: "entregue" } : {} : {}
 	};
@@ -7784,6 +7802,7 @@ exports.perguntaDaAvaliacao = perguntaDaAvaliacao;
 exports.pessoasDaConversa = pessoasDaConversa;
 exports.pessoasDaTarefa = pessoasDaTarefa;
 exports.pixParaCopiar = pixParaCopiar;
+exports.previaDoLink = previaDoLink;
 exports.quandoAEquipeVolta = quandoAEquipeVolta;
 exports.quandoDoEvento = quandoDoEvento;
 exports.quemCuidaDosSemCadastro = quemCuidaDosSemCadastro;

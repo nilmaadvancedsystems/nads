@@ -176,6 +176,7 @@ function tiqueNaConversa(wid, status) {
     const m = mensagens.find(x => x.wid === wid);
     if (!m || m.tique === tique || m.tique === 'lida') return;
     m.tique = tique;
+    m[tique === 'lida' ? 'lidaEm' : 'entregueEm'] = agoraIso();
     await ref.update({ mensagens });
   }).catch(err => { if (st) st.log('whatsapp: não gravei o tique na conversa:', err.message); });
 }
@@ -983,8 +984,8 @@ async function guardarNaConversa(r, agora, m) {
   const conversa = atendimentos[r.numero] || null;
   const empresa = (conversa && conversa.empresa && empresas.find(e => e.codigo === conversa.empresa.codigo)) || empresas[0] || null;
   const t = W.textoNaConversa(r);
-  const midia = W.midiaDaMensagem(m), cita = W.citacaoDa(m), encaminhada = W.foiEncaminhada(m);
-  await registrarNaConversa(r.numero, { de: 'cliente', texto: t || '(mensagem)', em: r.em || new Date(agora).toISOString(), wid: r.id, ...(midia ? { midia } : {}), ...(cita ? { cita } : {}), ...(encaminhada ? { encaminhada } : {}) }, empresa, '', String((m && m.pushName) || ''), String((m && m.key && m.key.remoteJid) || ''));
+  const midia = W.midiaDaMensagem(m), cita = W.citacaoDa(m), encaminhada = W.foiEncaminhada(m), link = W.previaDoLink(m);
+  await registrarNaConversa(r.numero, { de: 'cliente', texto: t || '(mensagem)', em: r.em || new Date(agora).toISOString(), wid: r.id, ...(midia ? { midia } : {}), ...(cita ? { cita } : {}), ...(encaminhada ? { encaminhada } : {}), ...(link ? { link } : {}) }, empresa, '', String((m && m.pushName) || ''), String((m && m.key && m.key.remoteJid) || ''));
 }
 
 /**

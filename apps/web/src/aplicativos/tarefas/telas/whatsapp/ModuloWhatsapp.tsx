@@ -1,12 +1,13 @@
 // O módulo WhatsApp (08/12/2026), no desenho do WhatsApp Web: a lista à esquerda (a busca, os filtros e a nova conversa), a
 // conversa no meio e, quando aberto, o painel da direita (os dados do contato e a pesquisa). No celular, uma coluna de cada vez.
 import { LogoWhatsApp } from '@nads/ui';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BotaoDoZap, FotoDoCliente, ItemDoMenu, MenuDoZap } from '../suporte/BasicosDoZap';
 import { ConversaDoZap, ListaDeConversas, PainelDoZap } from '../suporte/ClientesNoWhatsapp';
 import { IconeDoZap } from '../suporte/IconeDoZap';
 import { classesDoZap } from '../suporte/useClientesNoWhatsapp';
 import { ConfiguracoesDoZap } from './ConfiguracoesDoZap';
+import { MidiaDoZap } from './MidiaDoZap';
 import { useModuloWhatsapp } from './useModuloWhatsapp';
 
 const FILTROS = [{ valor: 'todas', rotulo: 'Tudo' }, { valor: 'nao-lidas', rotulo: 'Não lidas' }, { valor: 'favoritas', rotulo: 'Favoritas' }, { valor: 'grupos', rotulo: 'Grupos' }] as const;
@@ -25,6 +26,8 @@ export function ModuloWhatsapp() {
   const vm = useModuloWhatsapp();
   const { zap } = vm;
   const busca = useRef<HTMLInputElement>(null);
+  const [midia, setMidia] = useState(false);
+  const fecharMidia = useCallback(() => setMidia(false), []);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { const f = atalho(e, vm, () => busca.current?.focus()); if (f) { e.preventDefault(); f(); } };
     document.addEventListener('keydown', tecla);
@@ -39,9 +42,11 @@ export function ModuloWhatsapp() {
           {vm.escolhendo && <BotaoDoZap icone="voltar" rotulo="Voltar às conversas" onClick={vm.voltar} />}
           <h2 className={vm.escolhendo ? 'menor' : ''}>{vm.escolhendo ? 'Nova conversa' : 'WhatsApp'}</h2>
           {!vm.escolhendo && <>
+            <BotaoDoZap icone="midia" rotulo="Mídia de todas as conversas" onClick={() => setMidia(true)} />
             <BotaoDoZap icone="engrenagem" rotulo="Configurações" onClick={() => vm.setConfigurando(true)} />
             <MenuDoZap classe="zap-botao" rotulo="Mais opções" icone="pontos" direita>{fazer => (<>
               <ItemDoMenu icone="novoContato" onClick={fazer(zap.novoContato)}>Novo contato</ItemDoMenu>
+              <ItemDoMenu icone="midia" onClick={fazer(() => setMidia(true))}>Mídia de todas as conversas</ItemDoMenu>
               <ItemDoMenu icone="arquivar" onClick={fazer(() => zap.setFiltro('arquivadas'))}>Arquivadas</ItemDoMenu>
             </>)}</MenuDoZap>
             <BotaoDoZap icone="novaConversa" rotulo="Nova conversa" classe="verde" onClick={vm.novaConversa} />
@@ -82,6 +87,7 @@ export function ModuloWhatsapp() {
           <div className="zap-inicio"><LogoWhatsApp /><b>WhatsApp dos clientes</b><span>Escolha uma conversa ou comece uma nova.</span></div>
         )}
       </div>
+      {midia && <MidiaDoZap vm={zap} fechar={fecharMidia} />}
       <div className="zap-gaveta">{comPainel && <PainelDoZap vm={zap} />}</div>
     </section>
   );

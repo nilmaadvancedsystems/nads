@@ -118,6 +118,7 @@ function ItensDaMensagem({ m, vm, fazer }: { m: Mensagem; vm: VmDosClientes; faz
   return (
     <>
       <span className="zap-reagir">{REACOES.map(e => <button key={e} type="button" aria-label={'Reagir com ' + e} onClick={fazer(() => vm.reagir(m.wid, e))}>{e}</button>)}</span>
+      {m.minha && <ItemDoMenu icone="info" onClick={fazer(() => vm.verDados(m.ancora))}>Dados da mensagem</ItemDoMenu>}
       <ItemDoMenu icone="responder" onClick={fazer(() => vm.citar(m.wid))}>Responder</ItemDoMenu>
       {m.texto && <ItemDoMenu icone="copiar" onClick={fazer(() => vm.copiar(m.texto))}>Copiar</ItemDoMenu>}
       {m.arquivo && <ItemDoMenu icone="baixar" onClick={fazer(() => { if (m.arquivo) vm.baixar(m.arquivo); })}>Baixar</ItemDoMenu>}
@@ -147,10 +148,16 @@ function Bolha({ m, vm }: { m: Mensagem; vm: VmDosClientes }) {
             <ItensDaMensagem m={m} vm={vm} fazer={fazer} />
           </>)}</MenuDoZap>
         )}
+        {comMenu && (
+          <MenuDoZap lugar="zap-rapido" classe="zap-botao" rotulo="Reagir" icone="sorriso" direita={!m.minha}>{fazer => (
+            <span className="zap-reagir">{REACOES.map(e => <button key={e} type="button" aria-label={'Reagir com ' + e} onClick={fazer(() => vm.reagir(m.wid, e))}>{e}</button>)}</span>
+          )}</MenuDoZap>
+        )}
         {m.quem && <b className="zap-quem">{m.quem}</b>}
         {m.encaminhada && <span className="zap-encaminhada"><IconeDoZap nome="encaminhar" />Encaminhada</span>}
         {m.cita && <span className="zap-cita">{m.cita.quem && <b>{m.cita.quem}</b>}{m.cita.texto}</span>}
-        {m.arquivo && <ArquivoDaMensagem a={m.arquivo} vm={vm} ancora={m.ancora} />}{m.especial ? <EspecialDaBolha e={m.especial} copiar={vm.copiar} /> : <TextoComLinks texto={m.texto} />}
+        {m.arquivo && <ArquivoDaMensagem a={m.arquivo} vm={vm} ancora={m.ancora} />}{m.link && <a className="zap-link" href={m.link.url} target="_blank" rel="noopener noreferrer">{m.link.foto && <img src={m.link.foto} alt="" />}<span><b>{m.link.titulo}</b>{m.link.descricao && <small>{m.link.descricao}</small>}<small className="zap-link-site">{(/^https?:\/\/([^/]+)/.exec(m.link.url)?.[1] || '').replace(/^www\./, '')}</small></span></a>}
+        {m.especial ? <EspecialDaBolha e={m.especial} copiar={vm.copiar} /> : <TextoComLinks texto={m.texto} />}
         <span className="zap-hora" title={m.minha ? (m.tique === 'lida' ? 'Lida' : m.tique === 'entregue' ? 'Entregue' : 'Enviada') : undefined}>
           {m.estrela && <IconeDoZap nome="estrela" cheio />}{m.editada && 'Editada '}{m.hora}{m.minha && !m.apagada && <Tiques tique={m.tique} />}
         </span>
@@ -254,10 +261,28 @@ function PesquisaNaConversa({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
   );
 }
 
+/** os Dados da mensagem: quando chegou ao cliente e quando ele leu */
+function DadosDaMensagem({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
+  const m = c.mensagens.find(x => x.ancora === vm.daMensagem);
+  return (
+    <div className="zap-painel">
+      <header className="zap-topo"><BotaoDoZap icone="fechar" rotulo="Fechar" onClick={() => vm.setPainel('')} /><span className="zap-painel-titulo">Dados da mensagem</span></header>
+      {m ? (
+        <div className="zap-painel-corpo zap-dados-msg">
+          <div className="zap-papel-caixa"><div className="zap-linha primeira"><div className="zap-bolha minha">{m.arquivo ? m.arquivo.nome : m.texto}<span className="zap-hora">{m.hora}<Tiques tique={m.tique} /></span></div></div></div>
+          <div className="zap-opcao"><Tiques tique="lida" /><span>Lida<small>{m.lidaEm || (m.tique === 'lida' ? 'Lida (sem a hora: antes de 09/12)' : '—')}</small></span></div>
+          <div className="zap-opcao"><Tiques tique="entregue" /><span>Entregue<small>{m.entregueEm || (m.tique ? 'Entregue (sem a hora: antes de 09/12)' : '—')}</small></span></div>
+        </div>
+      ) : <p className="zap-vazio">A mensagem não está mais na conversa.</p>}
+    </div>
+  );
+}
+
 /** o painel da direita aberto (null = fechado) */
 export function PainelDoZap({ vm }: { vm: VmDosClientes }) {
   if (vm.contato) return <FormDoContato vm={vm} />;
   if (!vm.aberta || !vm.painel) return null;
+  if (vm.painel === 'mensagem') return <DadosDaMensagem vm={vm} c={vm.aberta} />;
   return vm.painel === 'pesquisa' ? <PesquisaNaConversa vm={vm} c={vm.aberta} /> : <DadosDoContato key={vm.aberta.id} vm={vm} c={vm.aberta} />;
 }
 
@@ -324,6 +349,9 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
   const [menu, setMenu] = useState<Ponto | null>(null);
   const fecharMenu = useCallback(() => setMenu(null), []);
   const comPrevia = vm.anexos.length > 0;
+  // veio da Mídia de todas as conversas: rola até a mensagem e pisca
+  const { destaque, limparDestaque } = vm;
+  useEffect(() => { if (!destaque) return; const t = setTimeout(() => { irAte(destaque); limparDestaque(); }, 350); return () => clearTimeout(t); }, [destaque, limparDestaque]);
   // longe do fim, o botãozinho que desce, como no WhatsApp
   const [longe, setLonge] = useState(false);
   const descer = () => papel.current?.scrollTo({ top: papel.current.scrollHeight, behavior: 'smooth' });

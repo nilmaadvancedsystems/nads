@@ -99,7 +99,7 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
   const simuladas = new Map<string, r.ConversaDoAtendimento>();
   let conversas: r.ConversaNaTela[] = [
     r.lerConversa('whatsapp-conversa-553899990000', [
-      { de: 'cliente' as const, texto: 'Bom dia, me manda o DAS de outubro?', encaminhada: true, midia: { id: 'som', jid: '', minha: false, tipo: 'audio' as const, nome: 'audio.mp3', mime: 'audio/mpeg', tamanho: 24044, caminho: 'x', chave: 'x', hash: '', segundos: 3 } }, { de: 'robo' as const, texto: 'Bom dia! Segue o DAS de outubro de 2026.' },
+      { de: 'cliente' as const, texto: 'Bom dia, me manda o DAS de outubro?', encaminhada: true, midia: { id: 'som', jid: '', minha: false, tipo: 'audio' as const, nome: 'audio.mp3', mime: 'audio/mpeg', tamanho: 24044, caminho: 'x', chave: 'x', hash: '', segundos: 3 } }, { de: 'robo' as const, texto: 'Bom dia! Segue o DAS de outubro de 2026. Pode pagar pelo app: https://www.gov.br/receitafederal', link: { url: 'https://www.gov.br/receitafederal', titulo: 'Receita Federal', descricao: 'Serviços e informações da Receita Federal do Brasil' } },
       { de: 'cliente' as const, texto: 'mandou uma foto: a guia que chegou', midia: { id: 'foto', jid: '', minha: false, tipo: 'image' as const, nome: 'foto.jpg', mime: 'image/svg+xml', tamanho: 900, caminho: 'x', chave: 'x', hash: '' } },
       { de: 'cliente' as const, texto: 'O valor está alto, pode verificar?' }, { de: 'robo' as const, texto: 'Avisamos a equipe do escritório, que vai te responder.' },
     ].reduce<Record<string, unknown> | null>((c, m, i) => r.conversaComMensagem(c, '5538999990000', { ...m, wid: 'ex' + i, ...(m.de === 'robo' ? { tique: 'lida' as const } : {}), em: new Date(agora - (5 - i) * 60000).toISOString() }, PADARIA), null)),

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arquivoAntigo } from './whatsappAtendimento';
+import { arquivoAntigo, previaDoLink } from './whatsappAtendimento';
 import { conteudoDoEspecial, lerEspecial, pixParaCopiar, textoDoEspecial, type PixDaConversa } from './whatsappEspecial';
 
 describe('a enquete, o evento e o contato da conversa', () => {
@@ -30,6 +30,15 @@ describe('a enquete, o evento e o contato da conversa', () => {
     expect(JSON.stringify(conteudoDoEspecial(e))).toContain('FN:João da Padaria\\nTEL;type=CELL;type=VOICE;waid=5538999990000:+5538999990000');
     expect(() => lerEspecial({ tipo: 'contato', nome: 'x', numero: '1' })).toThrow('número');
     expect(() => lerEspecial(null)).toThrow('não existe');
+  });
+});
+
+describe('a prévia do link', () => {
+  it('vem com o título, o texto e a foto pequena; sem título, não', () => {
+    const m = (ext: object) => ({ key: { id: 'x', remoteJid: '5538999990000@s.whatsapp.net' }, message: { extendedTextMessage: { text: 'olha https://a.com/x', ...ext } } });
+    expect(previaDoLink(m({ matchedText: 'https://a.com/x', title: 'Título', description: 'Texto', jpegThumbnail: 'QUJD' }))).toEqual({ url: 'https://a.com/x', titulo: 'Título', descricao: 'Texto', foto: 'data:image/jpeg;base64,QUJD' });
+    expect(previaDoLink(m({ matchedText: 'https://a.com/x' }))).toBeUndefined();
+    expect(previaDoLink(m({ matchedText: 'https://a.com/x', title: 'T', jpegThumbnail: 'A'.repeat(20000) }))?.foto).toBeUndefined();
   });
 });
 
