@@ -40,6 +40,17 @@ window.__esperar = (id, ms = 38000) => new Promise(res => { let fim; const t = s
 
 - **Quando buga, tenta outro caminho** (Vitor, 07/12/2026): na Consulta de Movimentos, a empresa e a conta entram por 3 jeitos (digitar, digitar devagar, escrever direto na caixa), e um aviso no meio é fotografado e respondido com Não. Se a consulta inteira falha, a fila limpa a tela e roda mais uma vez (`podeTentarDeNovo`). Só vale para consulta e relatório: o que grava nunca roda duas vezes, e o lançamento que a pessoa deixou aberto não é fechado.
 
+- **O que o Vitor respondeu em 09/12/2026** (os detalhes estão em `rotinas.md`, em "O que as telas fazem"):
+  - o robô nunca manda ESC nem fecha o WPHD ou a janela principal;
+  - com o Contábil fechado, o robô o abre pelo WPHD sem senha, e se pedir login, para e avisa na barra;
+  - no lançamento múltiplo, troca só a partida pedida;
+  - pesquisa sempre pelo valor;
+  - digita só com o cursor na caixa certa;
+  - no razão grande, espera até 60 min se o Contábil estiver trabalhando;
+  - no lote em uso, não clica OK e diz "mande por planilha".
+  - o Gravar que não grava e a Seleção de lote que ficou aberta: cancela sem gravar, fecha só aquela janela e diz "lote em uso, mande por planilha";
+  - para dividir um pagamento (PIS e COFINS na mesma guia; principal e multa), o robô abre o lançamento e o faz múltiplo (o "Dividir o pagamento").
+
 ## Publicar uma mudança no robô
 
 - **Código:** commit e push na `desenvolvimento`. O robô do PC olha o GitHub a cada 15 s e reinicia entre os pedidos; o primeiro pedido depois do push espera ~30–90 s.

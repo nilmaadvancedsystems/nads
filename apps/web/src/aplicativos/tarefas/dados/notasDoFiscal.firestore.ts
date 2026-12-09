@@ -56,6 +56,8 @@ export interface PedidoDoFiscal {
   diag: string[];
   /** a planilha no banco (pronto) */
   arquivo: { nome: string; partes: number } | null;
+  /** o erro foi "sem movimento" (o razão da conta sem nenhum lançamento no período) */
+  semMovimento?: boolean;
 }
 
 const texto = (v: unknown) => (v == null ? '' : String(v));
@@ -72,6 +74,7 @@ function doBanco(id: string, d: Record<string, unknown>): PedidoDoFiscal {
     erro: texto(d.erro), pct: Math.max(0, Math.min(100, Number(and.pct) || 0)), etapa: texto(and.etapa), clique: texto(and.clique), criadoEm: texto(d.criadoEm), recebido: !!d.recebidoEm,
     diag: Array.isArray(d.diag) ? (d.diag as unknown[]).map(texto) : [],
     arquivo: a && a.status === 'pronto' && Number(a.partes) > 0 ? { nome: texto(a.nome), partes: Number(a.partes) } : null,
+    semMovimento: d.semMovimento === true,
   };
 }
 
@@ -213,6 +216,78 @@ export async function pedirTrocaDaDevedora(o: { codigo: number; empresa: string;
     pesquisa: (o.valor.includes('.') ? o.valor : o.valor.replace(/\B(?=(\d{3})+,)/g, '.')).slice(0, 60),
     lancamento: { acao: 'editarDebito', valor: o.valor, data: o.data, debito: o.debito, debitoAntes: o.debitoAntes },
     criadoEm: new Date().toISOString(), criadoPor: (u.displayName || (u.email || '').split('@')[0] || 'nads').slice(0, 120), criadoPorUid: u.uid,
+  });
+  return r.id;
+}
+
+/** o valor com o ponto do milhar, como a Localização avançada do Alterdata mostra ("5062,64" → "5.062,64") */
+const comMilhar = (v: string) => (v.includes('.') ? v : v.replace(/\B(?=(\d{3})+,)/g, '.'));
+
+/** os campos de todo pedido do robô (quem pediu e quando) */
+function quemPede() {
+  const u = getAuth(appDoEntregas()).currentUser;
+  if (!u) throw new Error('Entre com a conta do escritório para pedir ao robô.');
+  return { criadoEm: new Date().toISOString(), criadoPor: (u.displayName || (u.email || '').split('@')[0] || 'nads').slice(0, 120), criadoPorUid: u.uid };
+}
+
+/**
+ * O "Alterar o valor" do pagamento do banco (09/12/2026, Vitor, a regra da multa e juros: "D: Multa e Juros, C: Banco (alterando a
+ * diferença no lançamento pro saldo bater)"): o lançamento D imposto / C banco passa ao valor da guia sem a multa e os juros; a soma com
+ * o lançamento novo da multa dá o extrato, e o saldo do banco não muda. O robô só grava se a credora tiver o pedaço do nome pedido.
+ */
+export async function pedirValorNovo(o: { codigo: number; empresa: string; banco: string; data: string; valor: string; valorNovo: string; debito: string; nomeDoBanco: string }): Promise<string> {
+  const quem = quemPede();
+  const mes = o.data.slice(6, 10) + '-' + o.data.slice(3, 5);
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.banco.slice(0, 30), competencia: mes, ate: mes,
+    contrapartidaNome: o.nomeDoBanco.slice(0, 40), pesquisa: comMilhar(o.valor).slice(0, 60),
+    lancamento: { acao: 'editarValor', valor: o.valor, valorNovo: o.valorNovo, debito: o.debito, credito: o.banco },
+    ...quem,
+  });
+  return r.id;
+}
+
+/**
+ * O "Dividir o pagamento" (09/12/2026, o Vitor: "duplo clique no lançamento e altere"; a 49, o DARF de 374,25 com PIS e COFINS na
+ * mesma guia): o lançamento D devedora / C banco vira um múltiplo com o banco igual e as devedoras pedidas, que somam o total. Vai como
+ * "editarDebito" com itens (a regra do banco já aceita); o robô do PC faz o "dividirPartida" e só grava se a soma fechar.
+ */
+export async function pedirDivisao(o: { codigo: number; empresa: string; banco: string; data: string; valor: string; debitoAntes: string; partes: { debito: string; valor: string }[] }): Promise<string> {
+  const quem = quemPede();
+  const mes = o.data.slice(6, 10) + '-' + o.data.slice(3, 5);
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.banco.slice(0, 30), competencia: mes, ate: mes,
+    pesquisa: comMilhar(o.valor).slice(0, 60),
+    lancamento: { acao: 'editarDebito', valor: o.valor, data: o.data, debitoAntes: o.debitoAntes, itens: o.partes.map(x => ({ debito: x.debito, valor: x.valor })) },
+    ...quem,
+  });
+  return r.id;
+}
+
+/**
+ * O F7 de um grupo que zera (09/12/2026, Vitor: "ao finalizar a conta, voltar dando F7 nos zerados"): a consulta da conta nos meses
+ * do grupo, com a pesquisa que deixa só as linhas dele (o nads conferiu no razão), e o "conciliar" do robô (marca todas, F7, Sim).
+ */
+export async function pedirF7(o: { codigo: number; empresa: string; conta: string; de: string; ate: string; pesquisa: string; itens?: { data: string; valor: string; lado: 'D' | 'C'; linha: number }[] }): Promise<string> {
+  const quem = quemPede();
+  // com itens, o F7 linha a linha (09/12/2026, o Vitor: "pesquisa valor por valor, seleciona o lançamento, aperta F7"): sem a pesquisa do grupo
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.conta.slice(0, 30), competencia: o.de, ate: o.ate,
+    ...(o.itens ? { lancamento: { acao: 'conciliar', itens: o.itens } } : { pesquisa: o.pesquisa.slice(0, 60), lancamento: { acao: 'conciliar' } }),
+    ...quem,
+  });
+  return r.id;
+}
+
+/** O "Excluir" de um lançamento (09/12/2026, Vitor: "corrige tudo"): o que bate na data, no valor, no débito e no crédito. */
+export async function pedirExclusao(o: { codigo: number; empresa: string; data: string; valor: string; debito: string; credito: string }): Promise<string> {
+  const quem = quemPede();
+  const mes = o.data.slice(6, 10) + '-' + o.data.slice(3, 5);
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.credito.slice(0, 30), competencia: mes, ate: mes,
+    pesquisa: comMilhar(o.valor).slice(0, 60),
+    lancamento: { acao: 'excluir', data: o.data, valor: o.valor, debito: o.debito, credito: o.credito },
+    ...quem,
   });
   return r.id;
 }

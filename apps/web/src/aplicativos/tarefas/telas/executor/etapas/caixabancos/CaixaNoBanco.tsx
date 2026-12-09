@@ -1,5 +1,6 @@
 // O que saiu do caixa e também saiu do banco, na etapa final (Vitor, 10/11/2026; antes, no Caixa): cada pagamento do caixa com
 // o lançamento do banco logo abaixo (o logo, a data, a descrição, o valor e quantos dias de diferença) e o check de conferido.
+// O par que não é o mesmo pagamento tem o "Desfazer o par" (Vitor, 09/12/2026).
 // Um par em cada fundo, preto e cinza, para separar um do outro (Vitor, 10/11/2026: com a cor do banco, "embolou tudo"; o cinza bem suave).
 import { LogoBanco } from '@nads/ui';
 import { Fragment } from 'react';
@@ -10,11 +11,18 @@ const estiloDoPar = (k: number, conferido: boolean) => ({ background: k % 2 ? 'c
 export function TabelaCaixaNoBanco({ vm }: { vm: CaixaNoBancoDoRazao }) {
   if (!vm.temRazao) return <p className="hint">Sem o razão do caixa: importe na etapa Caixa.</p>;
   if (!vm.temExtrato) return <p className="hint">Nenhum extrato de banco importado na Importação: não tem onde procurar.</p>;
-  if (!vm.itens.length) return <p className="hint">Nenhum pagamento do caixa com o mesmo valor saindo do banco.</p>;
+  const desfeitos = vm.desfeitos > 0 && (
+    <p className="hint">
+      {vm.desfeitos === 1 ? '1 par desfeito' : vm.desfeitos + ' pares desfeitos'} (não são o mesmo pagamento).{' '}
+      <button type="button" className="btn btn-outline btn-sm" onClick={vm.mostrarDesfeitos}>Mostrar de novo</button>
+    </p>
+  );
+  if (!vm.itens.length) return <><p className="hint">Nenhum pagamento do caixa com o mesmo valor saindo do banco.</p>{desfeitos}</>;
   return (
+    <>
     <div className="table-wrap" style={{ maxHeight: 'none' }}>
       <table className="table-compact">
-        <thead><tr><th aria-label="Conferido" /><th>Data</th><th>Saiu do caixa</th><th>Contrapartida</th><th className="num">Valor</th><th>Saiu do banco</th></tr></thead>
+        <thead><tr><th aria-label="Conferido" /><th>Data</th><th>Saiu do caixa</th><th>Contrapartida</th><th className="num">Valor</th><th>Saiu do banco</th><th aria-label="Desfazer o par" /></tr></thead>
         <tbody>
           {vm.itens.map((i, k) => (
             <Fragment key={i.id}>
@@ -26,9 +34,13 @@ export function TabelaCaixaNoBanco({ vm }: { vm: CaixaNoBancoDoRazao }) {
                 <td className="wrap hint">{i.contrapartida || '—'}</td>
                 <td className="num" style={{ whiteSpace: 'nowrap' }}>{i.valor}</td>
                 <td className="hint">{i.noBanco.length === 1 ? '1 lançamento' : i.noBanco.length + ' lançamentos'}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => vm.desfazerPar(i.chave)}
+                    title="Não é o mesmo pagamento: tira o par da lista (não mexe no Alterdata)">Desfazer o par</button>
+                </td>
               </tr>
               <tr style={estiloDoPar(k, i.conferido)}>
-                <td colSpan={6} style={{ padding: 0 }}>
+                <td colSpan={7} style={{ padding: 0 }}>
                   <table className="table-compact" aria-label={'No banco: ' + i.historico}>
                     <tbody>
                       {i.noBanco.map((b, j) => (
@@ -49,6 +61,8 @@ export function TabelaCaixaNoBanco({ vm }: { vm: CaixaNoBancoDoRazao }) {
         </tbody>
       </table>
     </div>
+    {desfeitos}
+    </>
   );
 }
 

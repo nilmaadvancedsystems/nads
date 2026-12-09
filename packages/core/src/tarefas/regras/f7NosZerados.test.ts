@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import { lerRazao } from './razao';
+import { f7NosZerados, itensDoF7, linhasDaConsulta, pesquisaQueIsola, somaEmCentavos } from './f7NosZerados';
+
+// O razão como o robô devolve (o XLS da conciliação do Alterdata). A 21601 (ICMS a recolher) da 49: a provisão no último dia, o
+// pagamento no dia 10 do mês seguinte, uma multa que entra no mesmo grupo e um mês em aberto.
+const CAB = ['', 'Status conciliação', 'Data', 'Lançamento automático', 'Contrapartida', 'Descrição', 'Valor', 'Histórico', 'Descrição histórico', 'Saldo'];
+type L = [data: string, contra: string, valor: number, hist: string, status?: string];
+function razao(ls: L[]) {
+  let s = 0;
+  return lerRazao([CAB, ...ls.map(([d, c, v, t, st]) => { s = Math.round((s + v) * 100) / 100; return [true, st || 'Não conciliado', d, '', c, 'Conta ' + c, v, '00130', t, s]; })]);
+}
+
+describe('f7NosZerados', () => {
+  it('a provisão e o pagamento da mesma competência zeram; o pagamento com multa também; o mês em aberto fica', () => {
+    const r = razao([
+      ['31/01/2026', '40207', 120.5, 'Pelo valor de ICMS a recolher ref. <01/2026> conforme DAE 00.331451575-64'],
+      ['10/02/2026', '10502', -120.5, 'Pago ICMS ref. <01/2026> conforme DAE 00.331451575-64 quitado.'],
+      ['28/02/2026', '40207', 98.1, 'Pelo valor de ICMS a recolher ref. <02/2026> conforme DAE 00.332451575-64'],
+      ['10/03/2026', '10502', -100, 'Pago ICMS ref. <02/2026> conforme DAE 00.332451575-64 quitado.'],
+      ['10/03/2026', '35001', 1.9, 'Multa e juros ICMS ref. <02/2026>'],
+      ['31/03/2026', '40207', 77.4, 'Pelo valor de ICMS a recolher ref. <03/2026> conforme DAE 00.333451575-64'],
+    ]);
+    const f = f7NosZerados(r);
+    expect(f.grupos.map(g => [g.competencia, g.pesquisa, g.de, g.ate, g.linhas.length])).toEqual([
+      ['2026-01', '120,50', '2026-01', '2026-02', 2],
+      ['2026-02', '<02/2026>', '2026-02', '2026-03', 3],
+    ]);
+    expect(f.fora).toEqual([]);
+    expect(f.abertos).toBe(1);
+  });
+
+  it('não dá F7 no que não soma exatamente zero', () => {
+    const r = razao([
+      ['31/01/2026', '40207', 120.5, 'ICMS ref. <01/2026>'],
+      ['10/02/2026', '10502', -120.49, 'Pago ICMS ref. <01/2026>'],
+    ]);
+    expect(f7NosZerados(r).grupos).toEqual([]);
+  });
+
+  it('a pesquisa tem de mostrar só as linhas do grupo: o valor que aparece em outra linha do período não serve', () => {
+    const r = razao([
+      ['31/01/2026', '40207', 66.65, 'PIS ref. 01/2026'],
+      ['10/02/2026', '10502', -66.65, 'Pago PIS ref. 01/2026'],
+      ['28/02/2026', '40207', 166.65, 'PIS ref. 02/2026'],
+    ]);
+    const f = f7NosZerados(r);
+    // "66,65" também acha o 166,65 de 02; "ref. 01/2026" isola
+    expect(f.grupos.map(g => g.pesquisa)).toEqual(['ref. 01/2026']);
+    expect(pesquisaQueIsola([r.lancamentos[2]], r)).toBe('166,65');
+  });
+
+  it('o grupo já conciliado fica de fora; o que nenhuma pesquisa isola vai linha a linha', () => {
+    const r = razao([
+      ['31/01/2026', '40207', 50, 'Provisão 01/2026', 'Conciliação manual'],
+      ['10/02/2026', '10502', -50, 'Pago 01/2026', 'Conciliação manual'],
+      ['28/02/2026', '40207', 30, 'Provisão 02/2026'],
+      ['10/03/2026', '10502', -30, 'Pago 02/2026'],
+      ['10/03/2026', '10502', -30, 'Pago em dobro'],
+    ]);
+    const f = f7NosZerados(r);
+    // 02: nenhuma pesquisa isola (o "Pago em dobro" de 30,00 aparece com o valor e "02/2026" está na data): vai linha a linha
+    // o 30,00 de 10/03 é a 2ª linha da pesquisa "30,00" em 02 a 03 (a 1ª é a provisão de 28/02); o "Pago em dobro" seria a 3ª
+    expect(f.grupos.map(g => [g.competencia, g.linhaALinha, itensDoF7(g.linhas, r, g.de, g.ate)])).toEqual([['2026-02', true, [{ data: '28/02/2026', valor: '30,00', lado: 'C', linha: 1 }, { data: '10/03/2026', valor: '30,00', lado: 'D', linha: 2 }]]]);
+    expect(f.fora.map(x => [x.competencia, x.motivo])).toEqual([['2026-01', 'já conciliado']]);
+  });
+
+  it('a competência que não zera ainda dá o par provisão/pagamento do mesmo valor', () => {
+    const r = razao([
+      ['30/04/2026', '40207', 200, 'COFINS ref. <04/2026> DARF 12345678'],
+      ['20/05/2026', '10502', -200, 'Pago COFINS ref. <04/2026> DARF 12345678'],
+      ['25/05/2026', '10502', -15, 'Pago COFINS ref. <04/2026> complemento'],
+    ]);
+    const f = f7NosZerados(r);
+    expect(f.grupos.map(g => [g.pesquisa, g.linhas.length])).toEqual([['200,00', 2]]);
+    expect(f.abertos).toBe(1);
+  });
+
+  it('as linhas da consulta: o período e a pesquisa, como o conciliar do robô marca', () => {
+    const r = razao([
+      ['31/01/2026', '40207', 66.65, 'PIS ref. 01/2026'],
+      ['10/02/2026', '10502', -66.65, 'Pago PIS ref. 01/2026'],
+      ['28/02/2026', '40207', 166.65, 'PIS ref. 02/2026'],
+    ]);
+    expect(linhasDaConsulta(r, '2026-01', '2026-02').length).toBe(3);
+    expect(somaEmCentavos(linhasDaConsulta(r, '2026-01', '2026-02', 'ref. 01/2026'))).toBe(0);
+    expect(linhasDaConsulta(r, '2026-01', '2026-02', '66,65').length).toBe(3);
+    expect(linhasDaConsulta(r, '2026-01', '2026-01').length).toBe(1);
+  });
+
+  it('o mês inteiro que zera: as vendas do dia sem "ref." e a compensação do fim do mês vão juntas, sem pesquisa', () => {
+    const r = razao([
+      ['10/02/2026', '10502', -50, 'Pago ICMS ref. <01/2026>', 'Conciliação manual'],
+      ['31/01/2026', '40207', 50, 'ICMS ref. <01/2026>', 'Conciliação manual'],
+      ['05/02/2026', '40207', 40, 'ICMS sobre vendas'],
+      ['18/02/2026', '40207', 56.79, 'ICMS sobre vendas'],
+      ['28/02/2026', '33001', -96.79, 'Compensação ICMS <02/2026>'],
+      ['05/03/2026', '40207', 10, 'ICMS sobre vendas'],
+    ]);
+    const f = f7NosZerados(r);
+    expect(f.grupos.map(g => [g.competencia, g.pesquisa, g.de, g.ate, g.linhas.length])).toEqual([['2026-02', '', '2026-02', '2026-02', 4]]);
+    expect(f.abertos).toBe(1);
+  });
+});

@@ -2,6 +2,25 @@
 
 O que ele decidiu para cada caso. Se uma correção não estiver aqui, só relate ao Vitor e não lance.
 
+## Lançamento novo é sempre por planilha importada
+
+O Vitor, em 09/12/2026: "ao invés de fazer o lançamento no lote MOVIMENTO 2026, gera uma planilha e importa lá, às vezes o lote fica ocupado e você clica ok". Todo lançamento novo (provisão, multa e juros, PIS/COFINS separado, etc.) vai numa planilha no padrão de importação do Alterdata, pelo pedido `importar`, e nunca pelo `inserir` na tela de Lançamentos. Alterar e excluir lançamento que já existe continuam pelos botões (editarDebito, editarValor, excluir), depois da importação.
+
+A tela de Lançamentos do Alterdata serve só para consultar, alterar e excluir; nada de incluir lançamento por ela.
+
+**Repetir os lançamentos do ano anterior** (lucros, ICMS, PIS/COFINS, depreciação…): não monte a planilha à mão. Na Tarefa, em qualquer etapa do Passivo ou do Resultado, a faixa **Replicar do ano anterior** (09/12/2026): escolha a conta, "Puxar os razões" (o robô puxa o ano anterior e o atual), confira a prévia (o valor vem da guia do Controle de tributos do Fiscal; sem guia, preencha), "Importar no Alterdata" e ela diz se bateu. O pagamento pelo banco vem desmarcado (costuma entrar pelo extrato). O código está em `packages/core/src/tarefas/regras/replicarDoAnoAnterior.ts`.
+
+O fluxo: junte todos os lançamentos novos da empresa numa planilha só (um input) → enquanto monta a planilha, resolva as outras pendências → volte, importe a planilha → faça as alterações e exclusões → confira e termine.
+
+## Multa e juros de guia paga (qualquer imposto)
+
+O Vitor, em 09/12/2026: "Multas e juros é sempre D: Multa e Juros, C: Banco (alterando a diferença no lançamento pro saldo bater) ou Caixa, se o pagamento for caixa".
+- O pagamento da guia fica pelo **principal**: D conta do imposto (ICMS, INSS, IRRF…) / C banco.
+- A multa e os juros são um lançamento à parte: **D Multas e Juros / C o mesmo banco** (ou **C Caixa**, se a guia foi paga pelo Caixa), na data do pagamento.
+- Se o banco tem um lançamento só pelo valor cheio da guia, altere o valor dele para o principal e lance a diferença em Multas e Juros contra o banco: a soma dos dois tem de dar o valor do extrato, e o saldo do banco não muda.
+- **A ordem (o Vitor, 09/12):** primeiro importe a multa e os juros (D Multas e Juros / C banco), por planilha; depois altere o lançamento principal do banco para o valor sem a multa e os juros (a diferença). Se já existir multa lançada contra a conta do imposto, exclua por último.
+- Nunca lance multa e juros contra a conta do imposto (D Multas / C ICMS a recolher, por exemplo).
+
 ## Conta a pagar tem de zerar
 
 Toda conta **a pagar** (rescisões a pagar, salários a pagar, férias a pagar...) zera por pessoa e competência: o que se provisionou, se pagou. Como conferir:
@@ -11,6 +30,19 @@ Toda conta **a pagar** (rescisões a pagar, salários a pagar, férias a pagar..
 4. **Se zerou: conciliação manual.** Marque todas, F7 e Sim em toda confirmação. Isso prova que está certo, e a coluna "Status conciliação" passa a mostrar "Conciliação manual".
 
 Isso vale para salários e férias também. O Vitor vai ensinar a férias.
+
+### F7 nos zerados ao fechar a conta (Vitor, 09/12/2026)
+
+"Ao fazer o lançamento e finalizar a conta, voltar dando F7 nos zerados." Vale para as contas de imposto e de obrigação a pagar: ICMS a Recolher, PIS, COFINS, INSS, FGTS, Honorários a pagar, Lucros a distribuir e afins.
+- **O grupo:** os lançamentos de uma competência (a provisão, o pagamento, a multa ou o ajuste). A competência vem do histórico ("ref. 03/2026", "<03/2026>"), a mesma regra do Replicar do ano anterior. Uma competência que não zera ainda pode ter um par provisão/pagamento do mesmo valor.
+- **Só F7 num grupo que soma exatamente zero.** O que está em aberto fica sem F7. O grupo já conciliado não vai de novo.
+- **Como o robô faz:** ele não lê a grade, então marca todas as linhas que a consulta mostra. Por isso cada grupo vai com o período dos seus meses e uma pesquisa que deixa só as linhas dele: o valor, a competência como está no histórico ou o número do DAE/DARF. O nads confere a pesquisa no razão antes de mandar. O grupo sem uma pesquisa que o isole fica de fora, com o motivo.
+- **No nads:** o botão **Dar F7 nos zerados** aparece no fim do Replicar do ano anterior e embaixo do "Ver o razão" do "Corrigir no Alterdata pelo robô". Ele mostra a prévia dos grupos e pede o ok. Depois, puxe o razão de novo para conferir a coluna "Status conciliação".
+- O código: `packages/core/src/tarefas/regras/f7NosZerados.ts`; o pedido é o `conciliar` de cada grupo.
+- **O F7 linha a linha** (o Vitor, 09/12/2026: "pesquisa valor por valor, seleciona o lançamento, aperta F7, depois seleciona o pagamento, dá F7"; "não é para entrar no lançamento, só clicar em cima", "um clique só"). Quando nenhuma pesquisa isola o grupo, ele vai como `conciliar` com `itens: [{ data, valor, lado, linha }]` (até 40; a fila só aceita se os créditos e os débitos fecham exatos). Para cada item, o robô pesquisa o valor, dá **um clique** na linha e aperta F7, com Sim em cada pergunta. **Nunca abre o lançamento.** O cxGrid não se lê pelo UI Automation, então a `linha` é a posição entre as linhas que a pesquisa do valor mostra no período. O nads a conta no razão, que sai da mesma consulta e na mesma ordem, e só manda se for até a 12ª. **O F7 concilia a linha selecionada** (o Vitor: "a linha selecionada e F7"): não precisa da caixinha. ⚠️ Ainda não rodou num par real: o primeiro só quando avisarem.
+- **F7 de 02 e 03 da 21601 da 49 (09/12/2026):** foi pelo "Dar F7 nos zerados", mês inteiro sem pesquisa (39 e 45 linhas). O razão mostrou "Conciliação manual" nas 84.
+- **O mês inteiro que zera** (a 49, a 21601 de 02 e 03): as vendas do dia não têm "ref.", só a compensação do fim do mês tem "<02/2026>". Se as linhas não conciliadas de um mês somam exatamente zero, o grupo é o mês inteiro: vai o período do mês, **sem pesquisa**. O nads confere antes, no razão, que o período inteiro zera. Os grupos de dentro do mês saem, porque o do mês cobre. As linhas já conciliadas do mês levam o F7 de novo, o que não muda nada.
+- **Primeiro F7 real (09/12/2026):** a 21601 da 49, ref. 06 (69,72), pelo botão "Dar F7" do "Ver o razão". O razão mostrou "Conciliação manual". O "Dar F7" manual aceita a pesquisa vazia: ele mostra as linhas do período inteiro e só manda com a soma exatamente zero.
 
 ## Rescisão (TRCT x Rescisões a pagar)
 
@@ -65,7 +97,7 @@ Ensinado em 03/12/2026, na 237, que não tinha depreciação em 2026. O Vitor pe
 Ensinado em 04/12/2026, na 237: "vai na conta de ICMS e só replica com essas provisões do zip".
 1. **Provisão:** nos meses que têm guia e nada lançado na ICMS a Recolher, lance a provisão pelo valor da guia, sem multa: D (-) ICMS sobre vendas / C ICMS a Recolher, no último dia do mês, com o número do DAE no histórico e no Documento. Mês que já tem provisão não se mexe.
 2. **Pagamento:** procure o valor pago (com multa e juros) nos bancos. O de costume é "PG ORG GOV" ou "Impostos … SECRET. FAZENDA MG" lançado como D Caixa / C banco. Troque só a devedora para a conta do ICMS (`editarDebito`), com o histórico "Pago ICMS ref. <mm/aaaa> conforme DAE <número> quitado." e o DAE no Documento.
-3. **Multa e juros da guia:** D Multas e Juros (31305) / C conta do ICMS, na data do pagamento, para a guia zerar.
+3. **Multa e juros da guia:** veja "Multa e juros de guia paga", no começo deste arquivo (09/12/2026): nunca contra a conta do imposto.
 4. **Conferir e F7:** confira e dê F7 em cada guia que zera, pesquisando o número do DAE.
 5. **Guia repetida no mesmo mês (o "recálculo"):** vale a que foi paga, que é a do valor que aparece no banco.
 
