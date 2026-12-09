@@ -30,7 +30,16 @@ export function RazaoDaFolha({ vm, dev }: { vm: Vm; dev: boolean }) {
         <div className="imp-grupos">
           <div className="imp-grupo" aria-label={'Razão de ' + vm.nome}>
             <span className="imp-rotulo">Razão</span>
-            {vm.temRazao ? (
+            {vm.doBalancete ? (
+              // pelo balancete dinâmico (09/12/2026): o check fica, e o ⬆ ao lado importa o razão por cima (com os lançamentos)
+              <>
+                <span className="icon-btn icon-btn-sm imp-btn imp-feito" title={'Os saldos de ' + vm.nome + ' vieram do balancete dinâmico. Para ver os lançamentos, importe o razão.'}><Icone nome="check" className="imp-feito-ok" /></span>
+                <ImportarRazaoComRobo robo={vm.robo} titulo={'o razão de ' + vm.nome} importar={f => vm.importar(f)}>
+                  <label htmlFor={id} className="icon-btn icon-btn-sm imp-btn" title={'Importar o razão de ' + vm.nome + ' (XLS da conciliação do Alterdata), com os lançamentos'} aria-label={'Importar o razão de ' + vm.nome}><Icone nome="upload" /></label>
+                  <CampoArquivo semCaixa id={id} aceitar=".xls,.xlsx,.ods" onEscolher={f => { void vm.importar(f); }} />
+                </ImportarRazaoComRobo>
+              </>
+            ) : vm.temRazao ? (
               <button type="button" className="icon-btn icon-btn-sm imp-btn imp-feito" onClick={vm.remover} title={'O razão de ' + vm.nome + ': importado. Clique para tirar.'} aria-label={'Tirar o razão de ' + vm.nome}>
                 <Icone nome="check" className="imp-feito-ok" /><Icone nome="x" className="imp-feito-x" />
               </button>

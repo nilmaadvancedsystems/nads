@@ -8,6 +8,7 @@
 // Cancelar e Gravar (Ctrl+Enter). O selo da origem ("Nota fiscal", "CT-e") é um botão: abre a nota por cima da janela (a
 // DANFE idêntica à original, com abrir numa aba nova e baixar o PDF), sem perder o que foi digitado; sem o XML, um balão
 // diz o porquê (22/11/2026: "abrir a nota fiscal ali mesmo, sem sair da janela").
+import type { lcdpr } from '@nads/core';
 import { BotaoFechar, Icone, LogoBanco, useJanela } from '@nads/ui';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { VerANota } from '../../fiscal/partes/VerANota';
@@ -33,8 +34,8 @@ function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
   );
 }
 
-export function JanelaDoLancamento({ id, fechar }: { id: number | 'novo'; fechar: () => void }) {
-  const vm = useJanelaDoLancamento(id, fechar);
+export function JanelaDoLancamento({ id, fechar, inicial }: { id: number | 'novo'; fechar: () => void; inicial?: Partial<lcdpr.RascunhoDoLancamento> }) {
+  const vm = useJanelaDoLancamento(id, fechar, inicial);
   const janela = useRef<HTMLDivElement>(null);
   // o Esc da pesquisa volta para o lançamento (o da janela fecha)
   useJanela(janela, vm.pesquisa ? vm.fecharPesquisa : fechar);

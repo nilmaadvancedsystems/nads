@@ -56,6 +56,8 @@ export interface PedidoDoFiscal {
   diag: string[];
   /** a planilha no banco (pronto) */
   arquivo: { nome: string; partes: number } | null;
+  /** o erro foi "sem movimento" (o razão da conta sem nenhum lançamento no período) */
+  semMovimento?: boolean;
 }
 
 const texto = (v: unknown) => (v == null ? '' : String(v));
@@ -72,6 +74,7 @@ function doBanco(id: string, d: Record<string, unknown>): PedidoDoFiscal {
     erro: texto(d.erro), pct: Math.max(0, Math.min(100, Number(and.pct) || 0)), etapa: texto(and.etapa), clique: texto(and.clique), criadoEm: texto(d.criadoEm), recebido: !!d.recebidoEm,
     diag: Array.isArray(d.diag) ? (d.diag as unknown[]).map(texto) : [],
     arquivo: a && a.status === 'pronto' && Number(a.partes) > 0 ? { nome: texto(a.nome), partes: Number(a.partes) } : null,
+    semMovimento: d.semMovimento === true,
   };
 }
 
@@ -157,6 +160,136 @@ export async function pedirRazaoDaConta(o: { codigo: number; empresa: string; co
   const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
     status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.conta.slice(0, 30), competencia: o.competencia, ate: o.ate,
     criadoEm: new Date().toISOString(), criadoPor: (u.displayName || (u.email || '').split('@')[0] || 'nads').slice(0, 120), criadoPorUid: u.uid,
+  });
+  return r.id;
+}
+
+/**
+ * Corrigir só o histórico de um lançamento (09/12/2026, Vitor, na 287: as férias de 09 lançadas em 02/10 com "<09/2026>" que a
+ * guia de 10 pagou). É o "editarDebito" do robô com a mesma devedora: a consulta da conta (a credora, que nunca muda) no mês da
+ * data, a pesquisa pelo nome, e o lançamento de data, valor e contas iguais; só o texto do histórico muda. A trava do nome
+ * (contrapartidaNome) confere que a devedora continua a mesma conta.
+ */
+export async function pedirHistoricoNovo(o: { codigo: number; empresa: string; conta: string; mes: string; data: string; valor: string; debito: string; historico: string; pesquisa: string; nomeDaDevedora: string }): Promise<string> {
+  const u = getAuth(appDoEntregas()).currentUser;
+  if (!u) throw new Error('Entre com a conta do escritório para pedir ao robô.');
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.conta.slice(0, 30), competencia: o.mes, ate: o.mes,
+    ...(o.pesquisa ? { pesquisa: o.pesquisa.slice(0, 60) } : {}), ...(o.nomeDaDevedora ? { contrapartidaNome: o.nomeDaDevedora.slice(0, 40) } : {}),
+    lancamento: { acao: 'editarDebito', valor: o.valor, data: o.data, debito: o.debito, debitoAntes: o.debito, historico: o.historico.slice(0, 200) },
+    criadoEm: new Date().toISOString(), criadoPor: (u.displayName || (u.email || '').split('@')[0] || 'nads').slice(0, 120), criadoPorUid: u.uid,
+  });
+  return r.id;
+}
+
+/**
+ * Um lançamento novo pelo robô (09/12/2026, Vitor, na 66: "corrige a 66, pode corrigir"; o GILRAT que faltou na provisão e o IRRF
+ * e os encargos do DARF). É o "inserir" do robô: a consulta da conta (uma das duas do lançamento) no mês da data e o lançamento novo
+ * sempre no lote MOVIMENTO [ano] que já existe (o robô procura o lote; nunca cria).
+ */
+export async function pedirLancamentoNovo(o: { codigo: number; empresa: string; conta: string; data: string; valor: string; debito: string; credito: string; historico: string }): Promise<string> {
+  const u = getAuth(appDoEntregas()).currentUser;
+  if (!u) throw new Error('Entre com a conta do escritório para pedir ao robô.');
+  const mes = o.data.slice(6, 10) + '-' + o.data.slice(3, 5);
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.conta.slice(0, 30), competencia: mes, ate: mes,
+    lancamento: { acao: 'inserir', data: o.data, valor: o.valor, debito: o.debito, credito: o.credito, historico: o.historico.slice(0, 200) },
+    criadoEm: new Date().toISOString(), criadoPor: (u.displayName || (u.email || '').split('@')[0] || 'nads').slice(0, 120), criadoPorUid: u.uid,
+  });
+  return r.id;
+}
+
+/**
+ * Trocar a devedora de um pagamento do banco (09/12/2026, Vitor, na 66: o DARF de 31/03 lançado a débito do Caixa). É o
+ * "editarDebito" do robô: a consulta do banco (a credora, que nunca muda) no mês da data e o lançamento de data, valor, devedora
+ * antiga e o banco; só a devedora troca. A trava do nome (contrapartidaNome): a devedora nova no Alterdata tem de ter este pedaço.
+ */
+export async function pedirTrocaDaDevedora(o: { codigo: number; empresa: string; banco: string; data: string; valor: string; debitoAntes: string; debito: string; nomeDaDevedora: string }): Promise<string> {
+  const u = getAuth(appDoEntregas()).currentUser;
+  if (!u) throw new Error('Entre com a conta do escritório para pedir ao robô.');
+  const mes = o.data.slice(6, 10) + '-' + o.data.slice(3, 5);
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.banco.slice(0, 30), competencia: mes, ate: mes,
+    ...(o.nomeDaDevedora ? { contrapartidaNome: o.nomeDaDevedora.slice(0, 40) } : {}),
+    // a pesquisa pelo valor (como na rotina do DAS): sem ela, o robô só abre as 12 primeiras linhas do mês do banco (09/12/2026, a 66:
+    // o PIX de 31/03 ficou de fora e veio "não achei na consulta o lançamento")
+    pesquisa: (o.valor.includes('.') ? o.valor : o.valor.replace(/\B(?=(\d{3})+,)/g, '.')).slice(0, 60),
+    lancamento: { acao: 'editarDebito', valor: o.valor, data: o.data, debito: o.debito, debitoAntes: o.debitoAntes },
+    criadoEm: new Date().toISOString(), criadoPor: (u.displayName || (u.email || '').split('@')[0] || 'nads').slice(0, 120), criadoPorUid: u.uid,
+  });
+  return r.id;
+}
+
+/** o valor com o ponto do milhar, como a Localização avançada do Alterdata mostra ("5062,64" → "5.062,64") */
+const comMilhar = (v: string) => (v.includes('.') ? v : v.replace(/\B(?=(\d{3})+,)/g, '.'));
+
+/** os campos de todo pedido do robô (quem pediu e quando) */
+function quemPede() {
+  const u = getAuth(appDoEntregas()).currentUser;
+  if (!u) throw new Error('Entre com a conta do escritório para pedir ao robô.');
+  return { criadoEm: new Date().toISOString(), criadoPor: (u.displayName || (u.email || '').split('@')[0] || 'nads').slice(0, 120), criadoPorUid: u.uid };
+}
+
+/**
+ * O "Alterar o valor" do pagamento do banco (09/12/2026, Vitor, a regra da multa e juros: "D: Multa e Juros, C: Banco (alterando a
+ * diferença no lançamento pro saldo bater)"): o lançamento D imposto / C banco passa ao valor da guia sem a multa e os juros; a soma com
+ * o lançamento novo da multa dá o extrato, e o saldo do banco não muda. O robô só grava se a credora tiver o pedaço do nome pedido.
+ */
+export async function pedirValorNovo(o: { codigo: number; empresa: string; banco: string; data: string; valor: string; valorNovo: string; debito: string; nomeDoBanco: string }): Promise<string> {
+  const quem = quemPede();
+  const mes = o.data.slice(6, 10) + '-' + o.data.slice(3, 5);
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.banco.slice(0, 30), competencia: mes, ate: mes,
+    contrapartidaNome: o.nomeDoBanco.slice(0, 40), pesquisa: comMilhar(o.valor).slice(0, 60),
+    lancamento: { acao: 'editarValor', valor: o.valor, valorNovo: o.valorNovo, debito: o.debito, credito: o.banco },
+    ...quem,
+  });
+  return r.id;
+}
+
+/**
+ * O "Dividir o pagamento" (09/12/2026, o Vitor: "duplo clique no lançamento e altere"; a 49, o DARF de 374,25 com PIS e COFINS na
+ * mesma guia): o lançamento D devedora / C banco vira um múltiplo com o banco igual e as devedoras pedidas, que somam o total. Vai como
+ * "editarDebito" com itens (a regra do banco já aceita); o robô do PC faz o "dividirPartida" e só grava se a soma fechar.
+ */
+export async function pedirDivisao(o: { codigo: number; empresa: string; banco: string; data: string; valor: string; debitoAntes: string; partes: { debito: string; valor: string }[] }): Promise<string> {
+  const quem = quemPede();
+  const mes = o.data.slice(6, 10) + '-' + o.data.slice(3, 5);
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.banco.slice(0, 30), competencia: mes, ate: mes,
+    pesquisa: comMilhar(o.valor).slice(0, 60),
+    lancamento: { acao: 'editarDebito', valor: o.valor, data: o.data, debitoAntes: o.debitoAntes, itens: o.partes.map(x => ({ debito: x.debito, valor: x.valor })) },
+    ...quem,
+  });
+  return r.id;
+}
+
+/**
+ * O F7 de um grupo que zera (09/12/2026, Vitor: "ao finalizar a conta, voltar dando F7 nos zerados"): a consulta da conta nos meses
+ * do grupo, com a pesquisa que deixa só as linhas dele (o nads conferiu no razão), e o "conciliar" do robô (marca todas, F7, Sim).
+ */
+export async function pedirF7(o: { codigo: number; empresa: string; conta: string; de: string; ate: string; pesquisa: string; itens?: { data: string; valor: string; lado: 'D' | 'C'; linha: number; pesquisa?: string; status: string }[]; todas?: { data: string; valor: string; lado: 'D' | 'C'; status: string }[] }): Promise<string> {
+  const quem = quemPede();
+  // sem itens, vão todas as linhas que a consulta mostra, com o status do razão: a fila recusa se alguma já está conciliada (09/12/2026)
+  if (!o.itens && !(o.todas && o.todas.length)) throw new Error('Sem o status da conciliação das linhas: puxe o razão de novo antes do F7.');
+  // com itens, o F7 linha a linha (09/12/2026, o Vitor: "pesquisa valor por valor, seleciona o lançamento, aperta F7"): sem a pesquisa do grupo
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.conta.slice(0, 30), competencia: o.de, ate: o.ate,
+    ...(o.itens ? { lancamento: { acao: 'conciliar', itens: o.itens } } : { pesquisa: o.pesquisa.slice(0, 60), lancamento: { acao: 'conciliar', itens: o.todas } }),
+    ...quem,
+  });
+  return r.id;
+}
+
+/** O "Excluir" de um lançamento (09/12/2026, Vitor: "corrige tudo"): o que bate na data, no valor, no débito e no crédito. */
+export async function pedirExclusao(o: { codigo: number; empresa: string; data: string; valor: string; debito: string; credito: string }): Promise<string> {
+  const quem = quemPede();
+  const mes = o.data.slice(6, 10) + '-' + o.data.slice(3, 5);
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.credito.slice(0, 30), competencia: mes, ate: mes,
+    pesquisa: comMilhar(o.valor).slice(0, 60),
+    lancamento: { acao: 'excluir', data: o.data, valor: o.valor, debito: o.debito, credito: o.credito },
+    ...quem,
   });
   return r.id;
 }

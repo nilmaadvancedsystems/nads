@@ -15,6 +15,8 @@ export interface LancamentoDoRazao {
   historico: string;
   /** negativo = devedor */
   saldo: number;
+  /** a coluna "Status conciliação" ("Não conciliado", "Conciliação manual"...), quando veio (09/12/2026: o F7 nos zerados pula o que já está conciliado) */
+  conciliacao?: string;
 }
 
 export interface RazaoDaConta {
@@ -29,11 +31,11 @@ export interface RazaoDaConta {
   conta?: string;
 }
 
-type Campo = 'data' | 'contrapartida' | 'nomeContrapartida' | 'valor' | 'codigoHistorico' | 'historico' | 'saldo';
+type Campo = 'data' | 'contrapartida' | 'nomeContrapartida' | 'valor' | 'codigoHistorico' | 'historico' | 'saldo' | 'conciliacao';
 
 const CAMPOS: Record<string, Campo> = {
   data: 'data', contrapartida: 'contrapartida', descricao: 'nomeContrapartida', valor: 'valor',
-  historico: 'codigoHistorico', 'descricao historico': 'historico', saldo: 'saldo',
+  historico: 'codigoHistorico', 'descricao historico': 'historico', saldo: 'saldo', 'status conciliacao': 'conciliacao',
 };
 
 const centavos = (n: number) => Math.round(n * 100) / 100;
@@ -73,6 +75,7 @@ export function lerRazao(linhas: unknown[][]): RazaoDaConta {
       data, valor: centavos(valor), saldo: centavos(saldo),
       contrapartida: texto(l, 'contrapartida'), nomeContrapartida: texto(l, 'nomeContrapartida'),
       codigoHistorico: texto(l, 'codigoHistorico'), historico: texto(l, 'historico'),
+      ...(texto(l, 'conciliacao') ? { conciliacao: texto(l, 'conciliacao') } : {}),
     });
   }
   if (!lancamentos.length) throw new Error('O razão não tem nenhum lançamento.');
@@ -142,6 +145,22 @@ export function mesesDoRazao(razao: RazaoDaConta, meses: readonly string[]): Mes
     for (const l of lancamentos) fimDoDia.set(l.data, l.saldo);
     const diasCredor = [...fimDoDia].filter(([, s]) => s > 0).map(([d]) => d);
     return { mes, lancamentos, saldoInicial, saldoFinal: lancamentos.length ? lancamentos[lancamentos.length - 1].saldo : saldoInicial, diasCredor };
+  });
+}
+
+/**
+ * Os meses de uma conta pelo balancete dinâmico, sem o razão (Vitor, 09/12/2026, no Pró-labore da 49: "pq tá me pedindo pró-labore?
+ * puxa do balancete"): o saldo do fim de cada mês, no sinal do razão (o dinâmico vem devedor positivo). Sem os lançamentos.
+ * Null quando o balancete não tem todos os meses.
+ */
+export function mesesDoBalancete(saldoAnterior: number, saldos: Readonly<Record<string, number>>, meses: readonly string[]): MesDoRazao[] | null {
+  if (!meses.length || meses.some(m => !(m in saldos))) return null;
+  const doBalancete = Object.keys(saldos).sort();
+  const fimDe = (m: string) => -(saldos[m] || 0) || 0;
+  return meses.map(mes => {
+    const antes = doBalancete.filter(x => x < mes);
+    const saldoInicial = antes.length ? fimDe(antes[antes.length - 1]) : -(saldoAnterior || 0) || 0;
+    return { mes, lancamentos: [], saldoInicial: centavos(saldoInicial), saldoFinal: centavos(fimDe(mes)), diasCredor: [] };
   });
 }
 

@@ -20,7 +20,8 @@ export interface VmDaEmpresaDaBarra<E extends EmpresaAchada> {
   trocarEmpresa: () => void;
 }
 
-export function EmpresaDaBarra<E extends EmpresaAchada>({ vm, id }: { vm: VmDaEmpresaDaBarra<E>; id: string }) {
+/** comLista: a tela mostra a ListaDasEmpresas embaixo; a busca filtra a lista, sem o menu (Enter abre a primeira) */
+export function EmpresaDaBarra<E extends EmpresaAchada>({ vm, id, comLista = false }: { vm: VmDaEmpresaDaBarra<E>; id: string; comLista?: boolean }) {
   if (vm.empresa) {
     return (
       <button type="button" className="btn btn-outline empresa-da-barra" title="Trocar a empresa" onClick={vm.trocarEmpresa}>
@@ -30,7 +31,7 @@ export function EmpresaDaBarra<E extends EmpresaAchada>({ vm, id }: { vm: VmDaEm
       </button>
     );
   }
-  const aberta = vm.achadas.length > 0;
+  const aberta = !comLista && vm.achadas.length > 0;
   return (
     <div className="empresa-da-barra-busca">
       <label className="busca-curta empresa-da-barra">
@@ -38,6 +39,8 @@ export function EmpresaDaBarra<E extends EmpresaAchada>({ vm, id }: { vm: VmDaEm
         <input type="text" value={vm.busca} onChange={e => vm.setBusca(e.target.value)} placeholder="Empresa: código ou nome" aria-label="Buscar a empresa por código ou nome" autoComplete="off"
           role="combobox" aria-expanded={aberta} aria-controls={id}
           onKeyDown={e => {
+            if (comLista && e.key === 'Enter') { e.preventDefault(); vm.escolherDestacado(); return; }
+            if (comLista && e.key === 'Escape') { vm.setBusca(''); return; }
             if (!aberta) return;
             if (e.key === 'ArrowDown') { e.preventDefault(); vm.mover(1); }
             else if (e.key === 'ArrowUp') { e.preventDefault(); vm.mover(-1); }

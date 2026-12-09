@@ -20,18 +20,35 @@ function por(aba: Worksheet | undefined, endereco: string, valor: string | numbe
 }
 const linhas = (de: number, ate: number) => Array.from({ length: ate - de + 1 }, (_, i) => de + i);
 
+export const ABA_DO_LUCRO = 'Distribuição de Lucro';
+const NOMES_DOS_SOCIOS = ['B36', 'F36', 'J36', 'N36', 'R36', 'V36'];
+const PARTES_DOS_SOCIOS = ['D36', 'H36', 'L36', 'P36', 'T36', 'X36'];
+/** as células que se digitam: as que o preenchimento limpa (as outras são título ou fórmula), "aba!endereço" */
+export const CELULAS_DIGITAVEIS: ReadonlySet<string> = new Set([
+  ...[...linhas(2, 8), ...linhas(11, 14), ...linhas(17, 20)].map(l => 'DRE!C' + l),
+  ...linhas(3, 14).flatMap(l => COLUNAS_DA_DRE.map(c => 'DRE!' + c.letra + l)),
+  'DEFIS!C21', 'DEFIS!F21',
+  ...linhas(16, 27).flatMap(l => ['F', 'H', 'R', 'T'].map(c => ABA_DO_LUCRO + '!' + c + l)),
+  ...[...NOMES_DOS_SOCIOS, ...PARTES_DOS_SOCIOS].map(c => ABA_DO_LUCRO + '!' + c),
+]);
+/** o que a célula guarda: o nome do sócio é texto; a parte dele, percentual */
+export const tipoDaCelula = (celula: string): 'texto' | 'percentual' | 'numero' =>
+  !celula.startsWith(ABA_DO_LUCRO + '!') ? 'numero' : NOMES_DOS_SOCIOS.includes(celula.split('!')[1]) ? 'texto' : PARTES_DOS_SOCIOS.includes(celula.split('!')[1]) ? 'percentual' : 'numero';
+/** a cor do que foi digitado à mão na tela (o azul de "valor digitado" das planilhas) */
+const AZUL = 'FF1F4E9E';
+
 /**
  * `fiscal`: a apuração das notas, quando houver; sem ela vale o que o contábil sabe. `manterSocios`: o modelo é desta
  * mesma empresa, então os nomes, os percentuais e o CNPJ dele ficam; sem dizer, vale o nome escrito na aba DEFIS.
  */
-export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array, apuracao: ApuracaoDaDefis, dados: { empresa: string; cnpj?: string; fiscal?: ApuracaoDoFiscal; manterSocios?: boolean; dezembroAnterior?: { comercio: number; servico: number }; estoque?: { inicial: number | null; final: number | null }; irpj?: IrpjDaDefis; socios?: readonly (readonly [string, number])[] }): Promise<Uint8Array<ArrayBuffer>> {
+export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array, apuracao: ApuracaoDaDefis, dados: { empresa: string; cnpj?: string; fiscal?: ApuracaoDoFiscal; manterSocios?: boolean; dezembroAnterior?: { comercio: number; servico: number }; estoque?: { inicial: number | null; final: number | null }; irpj?: IrpjDaDefis; socios?: readonly (readonly [string, number])[]; celulas?: Readonly<Record<string, number | string>> }): Promise<Uint8Array<ArrayBuffer>> {
   const modulo = await import('exceljs');
   const ExcelJS = modulo.default ?? modulo;
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(modelo as ArrayBuffer);
   const dre = wb.getWorksheet('DRE');
   const defis = wb.getWorksheet('DEFIS');
-  const lucro = wb.getWorksheet('Distribuição de Lucro');
+  const lucro = wb.getWorksheet(ABA_DO_LUCRO);
   // o cabeçalho tem de ser o esperado, senão os números iriam para a coluna errada
   const fora = dre ? COLUNAS_DA_DRE.filter(c => normal(String(dre.getCell(c.letra + '2').value ?? '')) !== normal(c.rotulo)) : [];
   if (!dre || !defis || fora.length) throw new Error('Esta planilha não é o modelo da DEFIS' + (fora.length ? ': a coluna ' + fora[0].letra + ' devia ser ' + fora[0].rotulo : '.'));
@@ -46,8 +63,8 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
   por(defis, 'F21', null);
   for (const l of linhas(16, 27)) for (const c of ['F', 'H', 'R', 'T']) por(lucro, c + l, null);
   if (!manterSocios) {
-    ['D36', 'H36', 'L36', 'P36', 'T36', 'X36'].forEach(c => por(lucro, c, 0));
-    ['B36', 'F36', 'J36', 'N36', 'R36', 'V36'].forEach((c, i) => por(lucro, c, 'Sócio ' + (i + 1)));
+    PARTES_DOS_SOCIOS.forEach(c => por(lucro, c, 0));
+    NOMES_DOS_SOCIOS.forEach((c, i) => por(lucro, c, 'Sócio ' + (i + 1)));
     ['B39', 'N39', 'B46', 'N46', 'B53', 'N53'].forEach((c, i) => por(lucro, c, 'Sócio ' + (i + 1)));
   }
 
@@ -122,10 +139,23 @@ export async function preencherPlanilhaDaDefis(modelo: ArrayBuffer | Uint8Array,
   // a planilha tem lugar para seis sócios; com mais que isso, ficam para preencher à mão
   if (dados.socios && dados.socios.length <= 6) {
     dados.socios.forEach(([nome, parte], k) => {
-      por(lucro, ['B36', 'F36', 'J36', 'N36', 'R36', 'V36'][k], nome);
+      por(lucro, NOMES_DOS_SOCIOS[k], nome);
       por(lucro, ['B39', 'N39', 'B46', 'N46', 'B53', 'N53'][k], nome);
-      por(lucro, ['D36', 'H36', 'L36', 'P36', 'T36', 'X36'][k], Math.round(parte * 1e4) / 1e6);
+      por(lucro, PARTES_DOS_SOCIOS[k], Math.round(parte * 1e4) / 1e6);
     });
+  }
+
+  // o digitado direto na planilha da tela (09/12/2026) vale por cima de tudo, em azul
+  for (const [celula, valor] of Object.entries(dados.celulas ?? {})) {
+    if (!CELULAS_DIGITAVEIS.has(celula)) continue;
+    const [nomeDaAba, endereco] = celula.split('!');
+    const aba = wb.getWorksheet(nomeDaAba);
+    por(aba, endereco, valor);
+    // o nome do sócio é repetido nos quadros de baixo
+    const k = NOMES_DOS_SOCIOS.indexOf(endereco);
+    if (nomeDaAba === ABA_DO_LUCRO && k >= 0) por(lucro, ['B39', 'N39', 'B46', 'N46', 'B53', 'N53'][k], valor);
+    const c = aba?.getCell(endereco);
+    if (c) c.style = { ...c.style, font: { ...c.style.font, color: { argb: AZUL } } };
   }
 
   // sem aba de conferência (07/12/2026: "nao quero que esse conferir exista"); a de um arquivo antigo sai

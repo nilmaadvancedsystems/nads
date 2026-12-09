@@ -3,23 +3,36 @@
 // e o razão que o robô guardou do backup do Alterdata viram a planilha. A tela mostra a própria planilha que se baixa.
 // Só o aluguel e o parcelamento se digitam aqui, e ficam gravados (useJanelaDoDigitado.ts).
 import { defis, entregas, tarefas } from '@nads/core';
+import { useRetorno } from '@nads/ui';
 import { baixarBytes } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { tipoDoArquivo } from '../../dados/alterdata';
 import { useAlterdata, useRegimesDoEntregas, useRepo } from '../../dados/repo';
 import { useModuloAlterdata } from '../contabil/alterdata/useModuloAlterdata';
+import { valorDigitado } from '../financeiro/formatosDaNota';
 
 /** o que a pessoa precisa saber antes de usar os números, numa linha só */
 export function notaDaDefis(comProblema: readonly string[], comFiscal: boolean, empregados: { inicio: number; fim: number } | null = null): string {
   return (empregados ? 'Empregados: ' + empregados.inicio + ' no começo do ano, ' + empregados.fim + ' no fim. ' : '')
     + (comFiscal ? 'Compras, vendas e duplicatas pelo Fiscal; o resto pelo contábil do Alterdata.' : 'Pelo contábil do Alterdata.')
-    + ' Em laranja, o que não tem pagamento lançado (valor apurado ou estimado). O aluguel e o parcelamento, digite aqui; o que mais ficar em branco (IRPJ do DAS, sócios, estoque final), preencha no Excel.'
+    + ' Em laranja, o que não tem pagamento lançado (valor apurado ou estimado). Para preencher ou corrigir, clique na célula e digite; o que for digitado fica em azul, e apagar volta o valor calculado.'
     + (comProblema.length ? ' Atenção: o Alterdata tem diferença em ' + comProblema.map(c => c.slice(5) + '/' + c.slice(0, 4)).join(', ') + '.' : '');
 }
 
 const MESES = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
 
 interface Aberta { chave: string; bytes: Uint8Array<ArrayBuffer> | null; abas: entregas.AbaDaPlanilha[]; erro: string; doAlterdata: Record<defis.ColunaDigitada, number[]> }
+
+/** O que a pessoa digitou numa célula, como a planilha guarda; null = apagou (volta o valor calculado). */
+export function valorDaCelula(celula: string, texto: string): number | string | null {
+  const t = texto.trim();
+  if (!t) return null;
+  const tipo = defis.tipoDaCelula(celula);
+  if (tipo === 'texto') return t.slice(0, 120);
+  // "50" ou "50%" é 50%; "0,5" também vale como 50%
+  if (tipo === 'percentual') { const n = valorDigitado(t); return n > 1 ? Math.round(n * 1e4) / 1e6 : n; }
+  return (t.startsWith('-') || t.startsWith('(') ? -1 : 1) * valorDigitado(t);
+}
 
 const SEM_VALORES: Aberta['doAlterdata'] = { aluguel: [], parcelamento: [] };
 
@@ -30,6 +43,7 @@ export function useModuloDefis() {
   useRegimesDoEntregas(); // o regime do Entregas, quando chega
   const base = useModuloAlterdata(e => entregaDefis(tarefas.regimeDaEmpresa(e.codigo) || e.regime));
   const repo = useRepo();
+  const { aviso } = useRetorno();
   const alterdata = useAlterdata();
   const esteAno = new Date().getFullYear();
   const [ano, setAno] = useState(() => Number(base.competencia.slice(0, 4)));
@@ -58,7 +72,7 @@ export function useModuloDefis() {
       const comServicos = totais?.dados?.tomados ? defis.comOsTomados(comFolha, totais.dados.tomados) : comFolha;
       const comDas = totais?.dados?.das ? defis.comODas(comServicos, totais.dados.das) : comServicos;
       const apuracao = digitado ? defis.comODigitado(comDas, digitado.dados) : comDas;
-      const bytes = await defis.preencherPlanilhaDaDefis(await defis.modeloDaDefis(ano), apuracao, { empresa: nome, manterSocios: false, ...(totais?.dados ? defis.fiscalDosTotais(ano, totais.dados) : {}) });
+      const bytes = await defis.preencherPlanilhaDaDefis(await defis.modeloDaDefis(ano), apuracao, { empresa: nome, manterSocios: false, celulas: digitado?.dados.celulas, ...(totais?.dados ? defis.fiscalDosTotais(ano, totais.dados) : {}) });
       const { abas } = await entregas.lerPlanilhaNoNavegador('defis.xlsx', bytes);
       if (valendo) setAberta({ chave, bytes, abas, erro: '', doAlterdata: { aluguel: comDas.meses.map(m => m.aluguel), parcelamento: comDas.meses.map(m => m.parcelamento) } });
     })().catch(e => { if (valendo) setAberta({ chave, bytes: null, abas: [], erro: e instanceof Error ? e.message : String(e), doAlterdata: SEM_VALORES }); });
@@ -81,6 +95,18 @@ export function useModuloDefis() {
     setAba,
     nota: notaDaDefis(dados.filter(d => d.alertaDados).map(d => d.competencia), !!totais?.dados, dp?.dados?.empregados),
     nomeDaEmpresa: nome,
+    /** a célula se digita: a regra do banco deixa e a gravação já foi lida (sem isso, gravaria por cima do que não leu) */
+    digitavel: (aba: string, endereco: string) => !!digitado?.carregado && !digitado.erro && defis.CELULAS_DIGITAVEIS.has(aba + '!' + endereco),
+    async editarCelula(aba: string, endereco: string, texto: string) {
+      if (base.codigo == null || !digitado) return;
+      const celula = aba + '!' + endereco;
+      const valor = valorDaCelula(celula, texto);
+      const celulas = { ...digitado.dados.celulas };
+      if (valor == null) delete celulas[celula]; else celulas[celula] = valor;
+      if (Object.keys(celulas).length > defis.MAXIMO_DE_CELULAS) { aviso({ titulo: 'Não gravou', texto: 'Já há células demais digitadas nesta empresa.', tom: 'erro' }); return; }
+      try { await alterdata.guardarDigitado(base.codigo, ano, { ...digitado.dados, celulas }); }
+      catch (e) { aviso({ titulo: 'Não gravou', texto: e instanceof Error ? e.message : String(e), tom: 'erro' }); }
+    },
     /** o que o Alterdata tem de aluguel e parcelamento, por mês: aparece apagado na janela de digitar */
     doAlterdata: pronta?.doAlterdata ?? SEM_VALORES,
     digitando,

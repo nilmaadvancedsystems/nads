@@ -6,6 +6,7 @@ import type { entregas } from '@nads/core';
 import { useEffect, useRef, useState } from 'react';
 import { Folha } from '../drive/VisualizadorDePlanilha';
 import { EmpresaDaBarra } from '../fiscal/partes/EmpresaDaBarra';
+import { ListaDasEmpresas } from '../fiscal/partes/ListaDasEmpresas';
 import { JanelaDoDigitado } from './JanelaDoDigitado';
 import { useModuloDefis } from './useModuloDefis';
 import './defis.css';
@@ -15,7 +16,7 @@ const MENOR_ZOOM = 0.55;
 /** em volta da folha, dos dois lados */
 const MARGEM = 32;
 
-function Papel({ aba }: { aba: entregas.AbaDaPlanilha }) {
+function Papel({ aba, editavel, aoEditar }: { aba: entregas.AbaDaPlanilha; editavel: (endereco: string) => boolean; aoEditar: (endereco: string, texto: string) => void }) {
   const caixa = useRef<HTMLDivElement>(null);
   const [largura, setLargura] = useState(0);
   useEffect(() => {
@@ -28,7 +29,7 @@ function Papel({ aba }: { aba: entregas.AbaDaPlanilha }) {
   const zoom = cabe < MENOR_ZOOM ? 1 : Math.min(1.25, cabe);
   return (
     <div ref={caixa} className="planilha-folha defis-mesa" tabIndex={0} aria-label={'Planilha: ' + aba.nome}>
-      <div className="defis-folha" style={{ zoom }}><Folha aba={aba} semReguas /></div>
+      <div className="defis-folha" style={{ zoom }}><Folha aba={aba} semReguas editavel={editavel} aoEditar={aoEditar} /></div>
     </div>
   );
 }
@@ -63,13 +64,13 @@ export function ModuloDefis() {
   return (
     <section className="fc">
       <div className="tarefas-barra-topo fc-topo">
-        <EmpresaDaBarra vm={vm} id="defis-empresas" />
+        <EmpresaDaBarra vm={vm} id="defis-empresas" comLista />
         <Segmentado valor={String(vm.ano)} onMudar={vm.setAno} opcoes={vm.anos.map(a => ({ valor: a, rotulo: a }))} />
         {!cheia && controles}
       </div>
       {vm.aba && <p className="hint defis-nota">{vm.nota}</p>}
       {vm.codigo == null ? (
-        <div className="card fc-cartao"><Vazio icone="briefcase" titulo="Escolha a empresa" texto="Busque pelo código ou pelo nome: sai a planilha da DEFIS do ano escolhido. Aparecem só as empresas do Simples." /></div>
+        <ListaDasEmpresas empresas={vm.paraEscolher} busca={vm.busca} escolher={vm.escolher} titulo="Empresas do Simples" dica={'clique para abrir a DEFIS de ' + vm.ano} />
       ) : vm.erro ? (
         <div className="card fc-cartao"><Vazio icone="fileSearch" titulo="Não deu para montar a planilha" texto={vm.erro} /></div>
       ) : !vm.aba ? (
@@ -77,7 +78,7 @@ export function ModuloDefis() {
       ) : (
         <div className={'defis-papel' + (cheia ? ' cheia' : '')}>
           {cheia && <div className="tarefas-barra-topo defis-barra">{controles}</div>}
-          <Papel key={vm.aba.nome} aba={vm.aba} />
+          <Papel key={vm.aba.nome} aba={vm.aba} editavel={endereco => vm.digitavel(vm.aba!.nome, endereco)} aoEditar={(endereco, texto) => void vm.editarCelula(vm.aba!.nome, endereco, texto)} />
         </div>
       )}
       {vm.digitando && vm.codigo != null && <JanelaDoDigitado key={vm.codigo + '_' + vm.ano} codigo={vm.codigo} ano={vm.ano} empresa={vm.nomeDaEmpresa} doAlterdata={vm.doAlterdata} fechar={vm.fecharDigitar} />}

@@ -21,7 +21,7 @@ describe('razão da conciliação do Alterdata', () => {
     expect(r.lancamentos).toHaveLength(3);
     expect(r.lancamentos[1]).toEqual({
       data: '2026-01-05', contrapartida: '36006', nomeContrapartida: 'Pro Labore a Pagar', valor: 1351.02,
-      codigoHistorico: '00124', historico: 'Pagamento de retirada pró-labore <12/2025> MARCOS DE OLIVEIRA ROCHA', saldo: -103601.53,
+      codigoHistorico: '00124', historico: 'Pagamento de retirada pró-labore <12/2025> MARCOS DE OLIVEIRA ROCHA', saldo: -103601.53, conciliacao: 'Não conciliado',
     });
     expect(r.saldoInicial).toBe(-104937.05);
     expect(r.saldoFinal).toBe(-109249.03);

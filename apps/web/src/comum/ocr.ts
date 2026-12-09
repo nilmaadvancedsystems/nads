@@ -4,6 +4,7 @@
 // cada linha que o OCR acha vira os pedaços com a posição, no mesmo formato do texto de um PDF, e o leitor de extrato
 // do core faz o resto. Tudo só carrega na primeira vez que precisa (o motor tem uns 4 MB).
 import type { extrator } from '@nads/core';
+import workerDoPdf from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 
 type Item = extrator.ItemDeTexto;
 /** a escala do desenho do PDF: 3 = ~216 dpi (Vitor, 14/10/2026: a 2 o BNB escaneado perdia linhas e trocava letras) */
@@ -104,6 +105,108 @@ export async function ocrDoArquivo(bytes: Uint8Array, tipo: 'pdf' | 'imagem', ao
       paginas.push(await itensDaImagem(canvas, canvas.height, ESCALA));
       aoAndar?.(n, doc.numPages);
       canvas.width = canvas.height = 0;
+    }
+    return paginas;
+  } finally {
+    await tarefa.destroy();
+  }
+}
+
+/** Uma página para ler (o "Conferir papéis" do LCDPR): o texto, os códigos de barras que o navegador achou e a imagem para mostrar. */
+export interface PaginaParaLer { texto: string; codigos: string[]; imagem: Blob }
+
+/** largura da imagem que a tela mostra (o bastante para ler o "PG Sicoob 05/10" escrito à mão) */
+const LARGURA_DA_IMAGEM = 1100;
+/**
+ * a escala do desenho dos papéis: 2,5 = ~180 dpi. A 3 (a do extrato) cada página levava minutos no OCR; a 2 (144 dpi) o
+ * OCR perdia dígito da chave e do valor ("2.454,48" virava "454,48").
+ */
+const ESCALA_DOS_PAPEIS = 2.5;
+
+interface Detector { detect(fonte: unknown): Promise<{ rawValue: string }[]> }
+
+/** As palavras do OCR em linhas: a mesma altura vira uma linha, da esquerda para a direita. */
+function linhasDosItens(itens: readonly Item[]): string {
+  const ordem = [...itens].sort((a, b) => b.y - a.y || a.x - b.x);
+  const linhas: Item[][] = [];
+  for (const i of ordem) {
+    const ultima = linhas[linhas.length - 1];
+    if (ultima && Math.abs(ultima[0].y - i.y) < 4) ultima.push(i); else linhas.push([i]);
+  }
+  return linhas.map(l => l.sort((a, b) => a.x - b.x).map(i => i.texto).join(' ')).join('\n');
+}
+
+/**
+ * Cada página do PDF digitalizado (ou a foto) desenhada uma vez: a imagem para a tela, os códigos de barras (o
+ * BarcodeDetector, quando o navegador tem; o do Windows não tem) e o texto (o do PDF, quando ele tem; senão, o OCR).
+ * aoAndar: as páginas já lidas. parar: a pessoa fechou a janela.
+ */
+export async function lerPaginas(bytes: Uint8Array, tipo: 'pdf' | 'imagem', aoAndar?: (feitas: number, total: number) => void, parar?: () => boolean, aoLer?: (pagina: PaginaParaLer, indice: number) => void): Promise<PaginaParaLer[]> {
+  const Construtor = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector }).BarcodeDetector;
+  const detector = Construtor ? new Construtor({ formats: ['code_128', 'qr_code', 'itf'] }) : null;
+  const imagemDe = (canvas: HTMLCanvasElement) => {
+    const f = Math.min(1, LARGURA_DA_IMAGEM / canvas.width);
+    const menor = document.createElement('canvas');
+    menor.width = Math.round(canvas.width * f); menor.height = Math.round(canvas.height * f);
+    menor.getContext('2d')?.drawImage(canvas, 0, 0, menor.width, menor.height);
+    return new Promise<Blob>((ok, falha) => menor.toBlob(b => { menor.width = menor.height = 0; if (b) ok(b); else falha(new Error('o navegador não gerou a imagem da página')); }, 'image/jpeg', 0.82));
+  };
+  const codigosDe = async (canvas: HTMLCanvasElement) => (detector ? (await detector.detect(canvas).catch(() => [])).map(c => c.rawValue) : []);
+  const lerCanvas = async (canvas: HTMLCanvasElement, escala: number, textoDoPdf: string): Promise<PaginaParaLer> => {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('o navegador não desenhou a página');
+    const imagem = await imagemDe(canvas);
+    const codigos = await codigosDe(canvas);
+    let texto = textoDoPdf;
+    // o PDF digitalizado não tem texto (ou só tem o carimbo da impressora): o OCR lê
+    if (texto.replace(/\s/g, '').length < 80) {
+      pretoEBranco(ctx, canvas.width, canvas.height);
+      texto = linhasDosItens(await itensDaImagem(canvas, canvas.height, escala));
+    }
+    return { texto, codigos, imagem };
+  };
+
+  if (tipo === 'imagem') {
+    aoAndar?.(0, 1);
+    const bmp = await createImageBitmap(new Blob([bytes.slice()]));
+    const canvas = document.createElement('canvas');
+    const f = Math.min(1, (LARGURA_A4 * ESCALA_DOS_PAPEIS) / bmp.width);
+    canvas.width = Math.round(bmp.width * f); canvas.height = Math.round(bmp.height * f);
+    canvas.getContext('2d')?.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close();
+    const pagina = await lerCanvas(canvas, canvas.width / LARGURA_A4, '');
+    canvas.width = canvas.height = 0;
+    aoLer?.(pagina, 0);
+    aoAndar?.(1, 1);
+    return [pagina];
+  }
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  if (!pdfjs.GlobalWorkerOptions.workerSrc) pdfjs.GlobalWorkerOptions.workerSrc = workerDoPdf;
+  const tarefa = pdfjs.getDocument({ data: bytes.slice() });
+  const doc = await tarefa.promise;
+  try {
+    const paginas: PaginaParaLer[] = [];
+    aoAndar?.(0, doc.numPages);
+    for (let n = 1; n <= doc.numPages; n++) {
+      if (parar?.()) break;
+      const pagina = await doc.getPage(n);
+      const conteudo = await pagina.getTextContent();
+      const textoDoPdf = conteudo.items.map(i => ('str' in i ? i.str + (i.hasEOL ? '\n' : ' ') : '')).join('');
+      const vista = pagina.getViewport({ scale: ESCALA_DOS_PAPEIS });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.ceil(vista.width);
+      canvas.height = Math.ceil(vista.height);
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('o navegador não desenhou a página');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await pagina.render({ canvas, canvasContext: ctx, viewport: vista, intent: 'print' }).promise;
+      const lida = await lerCanvas(canvas, ESCALA_DOS_PAPEIS, textoDoPdf);
+      paginas.push(lida);
+      aoLer?.(lida, n - 1);
+      canvas.width = canvas.height = 0;
+      pagina.cleanup();
+      aoAndar?.(n, doc.numPages);
     }
     return paginas;
   } finally {

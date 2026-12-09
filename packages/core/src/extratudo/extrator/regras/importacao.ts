@@ -38,9 +38,11 @@ import { dataBR } from './texto';
  * devolução de 30/01 → 02/02, que o PDF de janeiro não traz, sumia; 02/12/2026); 26 = na Caixa por período escaneada, o valor que o
  * OCR estragou volta pela diferença dos saldos, e o extrato do aplicativo da Caixa é lido (extratoCaixa.ts; 07/12/2026, na 175); 27 = no da
  * Caixa com a Data Efetiva, o tipo do lançamento fica no lançamento dele, e não no anterior (07/12/2026, na 287); 28 = no
- * InfinitePay, o "Saldo final do período" grande do quadro do topo não vira lançamento sem histórico no dia 1º (09/12/2026, na 49).
+ * InfinitePay, o "Saldo final do período" grande do quadro do topo não vira lançamento sem histórico no dia 1º (09/12/2026, na 49); 29 e 30 = o
+ * extrato do Bradesco com o Invest Fácil guarda se traz as aplicações e os resgates (o consolidado) ou não, para o mês sem elas ficar
+ * laranja; o 29 olhava o cabeçalho, que é o mesmo nos dois, e o 30 olha o movimento (09/12/2026, na 49).
  */
-export const VERSAO_DO_LEITOR = 28;
+export const VERSAO_DO_LEITOR = 30;
 
 export function empresaNova(nome: string): EmpresaExtrator {
   return { nome, arquivos: [], auditoria: [] };
@@ -107,16 +109,28 @@ const chaveSemHistorico = (x: Lancamento) => x.data + '|' + x.valor;
  * `semHistorico`: no extrato, a mesma data e o mesmo valor bastam — os PDFs de meses vizinhos levam a página da virada
  * nos dois, e o histórico do mesmo lançamento sai diferente em cada um (o nome do Pix vai para outro lançamento perto da
  * quebra de página). Vitor, 26/10/2026: o Stone da 183 tinha os lançamentos de 31/01 "duas vezes no extrato".
+ * Sem histórico, os iguais de verdade (mesmo histórico) casam primeiro e só depois os de mesma data e valor: o que sobra
+ * para entrar é o que não está guardado, e não os primeiros da lista (Vitor, 09/12/2026, na 49: o mesmo PDF do InfinitePay
+ * com "Importar apenas novas" duas vezes gravou de novo dez Pix iguaizinhos, com o nome e a hora, "duas vezes no extrato").
  */
 export function soNovos(velhos: Lancamento[], novos: Lancamento[], semHistorico = false): Lancamento[] {
-  const chave = semHistorico ? chaveSemHistorico : chaveComHistorico;
-  const conta = new Map<string, number>();
-  for (const x of velhos) conta.set(chave(x), (conta.get(chave(x)) || 0) + 1);
-  return novos.filter(x => {
-    const n = conta.get(chave(x)) || 0;
-    if (n) { conta.set(chave(x), n - 1); return false; }
-    return true;
-  });
+  const contar = (chave: (x: Lancamento) => string, ls: Lancamento[]) => {
+    const conta = new Map<string, number>();
+    for (const x of ls) conta.set(chave(x), (conta.get(chave(x)) || 0) + 1);
+    return conta;
+  };
+  const tirar = (conta: Map<string, number>, k: string) => {
+    const n = conta.get(k) || 0;
+    if (n) conta.set(k, n - 1);
+    return n > 0;
+  };
+  const exatos = contar(chaveComHistorico, velhos);
+  if (!semHistorico) return novos.filter(x => !tirar(exatos, chaveComHistorico(x)));
+  // 1) o igual de verdade; 2) dos velhos que sobraram, o de mesma data e valor
+  const casouExato = novos.map(x => tirar(exatos, chaveComHistorico(x)));
+  const sobraram = contar(chaveSemHistorico, velhos);
+  novos.forEach((x, i) => { if (casouExato[i]) tirar(sobraram, chaveSemHistorico(x)); });
+  return novos.filter((x, i) => !casouExato[i] && !tirar(sobraram, chaveSemHistorico(x)));
 }
 
 export interface ResultadoImportacao {
@@ -161,7 +175,7 @@ export function importar(e: EmpresaExtrator, lado: Lado, lidos: ArquivoLido[], m
       lanc = nv;
     }
     if (!lanc.length) continue;
-    const a: ArquivoImportado = { id: ids(), lado, nome: l.nome, importadoEm: agora.toISOString(), modo, lancamentos: lanc, leitor: VERSAO_DO_LEITOR, ...(l.saldoAnterior != null ? { saldoAnterior: l.saldoAnterior } : {}), ...(l.saldosDoDia?.length ? { saldosDoDia: l.saldosDoDia } : {}), ...(l.conferenciaPeloSaldo ? { conferenciaPeloSaldo: l.conferenciaPeloSaldo } : {}) };
+    const a: ArquivoImportado = { id: ids(), lado, nome: l.nome, importadoEm: agora.toISOString(), modo, lancamentos: lanc, leitor: VERSAO_DO_LEITOR, ...(l.saldoAnterior != null ? { saldoAnterior: l.saldoAnterior } : {}), ...(l.saldosDoDia?.length ? { saldosDoDia: l.saldosDoDia } : {}), ...(l.conferenciaPeloSaldo ? { conferenciaPeloSaldo: l.conferenciaPeloSaldo } : {}), ...(l.modeloDoBradesco ? { modeloDoBradesco: l.modeloDoBradesco } : {}) };
     arquivos.push(...caberNoBanco(a));
     gravados += lanc.length;
     novosArquivos++;
@@ -222,6 +236,31 @@ export function tirarSobreposicaoDosExtratos(e: EmpresaExtrator, bancoDe: (a: Ar
       if (!s?.size) continue;
       novos.set(a.id, a.lancamentos.filter((_, i) => !s.has(i)));
       tirados += s.size;
+    }
+  }
+  // o importado com "Importar apenas novas" que repete, igualzinho, um lançamento de outro extrato do mesmo banco (a mesma
+  // data, o mesmo valor e o mesmo histórico com a hora, como o Pix do InfinitePay): é o mesmo, e sai dele (Vitor, 09/12/2026,
+  // na 49: o mesmo PDF com "apenas novas" duas vezes deixou dez Pix de 31/03 e 01/05 "duas vezes no extrato"). Só com a hora
+  // no histórico: sem ela, dois iguais no mesmo dia podem ser dois de verdade
+  const comHora = (l: Lancamento) => /\b\d{1,2}:\d{2}\b/.test(l.historico);
+  const doBanco = new Map<string, ArquivoImportado[]>();
+  for (const a of e.arquivos) if (a.lado === 'banco') doBanco.set(bancoDe(a), [...(doBanco.get(bancoDe(a)) || []), a]);
+  for (const arqs of doBanco.values()) {
+    const vistos = new Map<string, number>();
+    const ordem = arqs.slice().sort((a, b) => (a.modo === 'novas' ? 1 : 0) - (b.modo === 'novas' ? 1 : 0) || (a.importadoEm || '').localeCompare(b.importadoEm || ''));
+    for (const a of ordem) {
+      const atuais = novos.get(a.id) || a.lancamentos;
+      if (a.modo !== 'novas') { for (const l of atuais) if (comHora(l)) vistos.set(chaveComHistorico(l), (vistos.get(chaveComHistorico(l)) || 0) + 1); continue; }
+      // cada um que já está nos outros cancela um deste (e continua lá: o próximo "apenas novas" também não repete)
+      const resta = new Map(vistos);
+      const fica = atuais.filter(l => {
+        if (!comHora(l)) return true;
+        const k = chaveComHistorico(l), n = resta.get(k) || 0;
+        if (n) { resta.set(k, n - 1); return false; }
+        return true;
+      });
+      for (const l of fica) if (comHora(l)) vistos.set(chaveComHistorico(l), (vistos.get(chaveComHistorico(l)) || 0) + 1);
+      if (fica.length !== atuais.length) { novos.set(a.id, fica); tirados += atuais.length - fica.length; }
     }
   }
   // o lançamento do BB "Consultas" que foi pela Dt. movimento e que outro extrato do mesmo banco já traz na Dt. balancete
@@ -315,6 +354,22 @@ export function releituraPioraOSaldo(a: ArquivoImportado, lido: ArquivoLido): bo
 }
 
 /**
+ * O mês do Bradesco só com o extrato simples (sem as aplicações e os resgates do Invest Fácil): a célula fica laranja, para pedir
+ * o consolidado (Vitor, 09/12/2026). Com o consolidado também no mês, não.
+ */
+export function semOConsolidadoNoMes(arquivos: readonly ArquivoImportado[], mes: string): boolean {
+  const doMes = arquivos.filter(a => a.lado === 'banco' && a.lancamentos.some(l => l.data.startsWith(mes)));
+  return doMes.some(a => a.modeloDoBradesco === 'simples') && !doMes.some(a => a.modeloDoBradesco === 'consolidado');
+}
+
+/** O modelo do extrato do Bradesco da leitura nova (o consolidado ou o simples), no arquivo guardado. */
+function comOModelo(a: ArquivoImportado, lido: ArquivoLido): ArquivoImportado {
+  if (lido.modeloDoBradesco) a.modeloDoBradesco = lido.modeloDoBradesco;
+  else delete a.modeloDoBradesco;
+  return a;
+}
+
+/**
  * Troca os lançamentos do arquivo pelos da leitura nova (o mesmo arquivo, os mesmos meses dele; o que outro arquivo do
  * lado já tem não entra de novo) e marca a versão do leitor. Fica no histórico. Sem lançamentos na leitura nova, só marca.
  * Com mês impossível (o OCR leu 2026 como 2028; na 571, pedaços de 2028-01, 2068-02, 2086-01), "os meses dele" não servem
@@ -347,7 +402,7 @@ export function relerExtrato(e: EmpresaExtrator, arquivoId: string, lido: Arquiv
     const saiu: RegistroAuditoria = { ts: agora.toISOString(), acao: 'Releu o extrato', detalhe: a.nome + ' · ' + a.lancamentos.length + ' lançamento(s) com o ano errado: o movimento já está em outro extrato', tom: 'ok' };
     return { ...e, arquivos: e.arquivos.filter(x => x.id !== arquivoId), auditoria: [saiu, ...e.auditoria] };
   }
-  if (!novos.length) return { ...e, arquivos: e.arquivos.map(x => (x.id === arquivoId ? { ...x, leitor: VERSAO_DO_LEITOR } : x)) };
+  if (!novos.length) return { ...e, arquivos: e.arquivos.map(x => (x.id === arquivoId ? comOModelo({ ...x, leitor: VERSAO_DO_LEITOR }, lido) : x)) };
   // o pedaço de um arquivo cortado por mês (excluirMesesDoArquivo): o saldo anterior é o do PDF mais os meses de antes dele
   const primeiro = anoErrado ? undefined : [...meses].sort()[0];
   const antes = primeiro ? lido.lancamentos.filter(l => l.data < primeiro).reduce((t, l) => t + l.valor, 0) : 0;
@@ -359,6 +414,7 @@ export function relerExtrato(e: EmpresaExtrator, arquivoId: string, lido: Arquiv
   // a conferência pelo saldo é a da leitura nova (a de antes não vale mais)
   if (lido.conferenciaPeloSaldo) novo.conferenciaPeloSaldo = lido.conferenciaPeloSaldo;
   else delete novo.conferenciaPeloSaldo;
+  comOModelo(novo, lido);
   const reg: RegistroAuditoria = { ts: agora.toISOString(), acao: 'Releu o extrato', detalhe: a.nome + ' · ' + a.lancamentos.length + ' → ' + novos.length + ' lançamento(s), com o leitor novo', tom: 'ok' };
   return { ...e, arquivos: e.arquivos.map(x => (x.id === arquivoId ? novo : x)), auditoria: [reg, ...e.auditoria] };
 }

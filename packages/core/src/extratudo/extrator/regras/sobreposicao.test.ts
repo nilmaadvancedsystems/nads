@@ -44,3 +44,25 @@ describe('o importado com "Importar apenas novas" não perde nada na sobreposiç
     expect(r.empresa.arquivos.flatMap(a => a.lancamentos).filter(x => x.valor === 3000)).toHaveLength(2);
   });
 });
+
+describe('o "Importar apenas novas" que repete igualzinho um Pix de outro extrato sai (09/12/2026, a 49: dez Pix de 31/03 e 01/05)', () => {
+  const pix = (data: string, valor: number, hora: string, nome: string) => l(data, valor, hora + ' Pix Pix ' + nome + ' Recebido');
+  const marco = arq('marco', 'infinitepay', [pix('2026-03-31', 3000, '08:28', 'Julio'), pix('2026-03-31', 3000, '10:40', 'Luiz')]);
+  const novas1: ArquivoImportado = { ...arq('novas1', 'infinitepay', [pix('2026-03-31', 3000, '15:11', 'Maria'), pix('2026-05-01', 5000, '17:19', 'Luiz Henrique')]), modo: 'novas', importadoEm: '2026-12-09T12:58:50Z' };
+  const novas2: ArquivoImportado = { ...arq('novas2', 'infinitepay', [pix('2026-03-31', 3000, '15:11', 'Maria'), pix('2026-05-01', 5000, '17:19', 'Luiz Henrique')]), modo: 'novas', importadoEm: '2026-12-09T13:00:43Z' };
+  it('o segundo "apenas novas" com os mesmos Pix (nome e hora) sai inteiro; o primeiro e o de março ficam', () => {
+    const r = tirarSobreposicaoDosExtratos({ nome: 'T', auditoria: [], arquivos: [marco, novas1, novas2] }, bancoDe, agora);
+    expect(r.tirados).toBe(2);
+    expect(r.empresa.arquivos.map(a => a.id)).toEqual(['marco', 'novas1']);
+    expect(tirarSobreposicaoDosExtratos(r.empresa, bancoDe, agora).tirados).toBe(0);
+  });
+  it('o Pix de outra hora ou outro nome, com o mesmo valor, fica (é outro Pix)', () => {
+    const outro: ArquivoImportado = { ...arq('outro', 'infinitepay', [pix('2026-03-31', 3000, '16:06', 'Jonas')]), modo: 'novas' };
+    expect(tirarSobreposicaoDosExtratos({ nome: 'T', auditoria: [], arquivos: [marco, novas1, outro] }, bancoDe, agora).tirados).toBe(0);
+  });
+  it('sem a hora no histórico, dois iguais no "apenas novas" ficam (podem ser dois de verdade)', () => {
+    const a = arq('a', 'stone', [l('2026-03-31', 1, 'Rendimento')]);
+    const b: ArquivoImportado = { ...arq('b', 'stone', [l('2026-03-31', 1, 'Rendimento')]), modo: 'novas' };
+    expect(tirarSobreposicaoDosExtratos({ nome: 'T', auditoria: [], arquivos: [a, b] }, bancoDe, agora).tirados).toBe(0);
+  });
+});

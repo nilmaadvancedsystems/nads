@@ -7,6 +7,7 @@
 // Fiscal inteiro, como o Gmail): a empresa numa linha só (num cartão), os números nos cartões da REINF, e a tabela num
 // .card com os filtros no topo dele.
 import { Alerta, BotaoIcone, Esqueleto, Icone, Segmentado, SeletorMes, useCarregando, Vazio } from '@nads/ui';
+import { ListaDasEmpresas } from '../partes/ListaDasEmpresas';
 import { ValorEditavel } from '../../financeiro/partes/ValorEditavel';
 import { useAntecipacaoIcms } from './useAntecipacaoIcms';
 
@@ -25,7 +26,8 @@ function BuscaDaEmpresa({ vm }: { vm: Vm }) {
       </div>
     );
   }
-  const aberta = vm.achados.length > 0;
+  // a lista das empresas fica embaixo (09/12/2026): a busca só filtra, e o Enter abre a primeira
+  const aberta = false;
   return (
     <div className="fxr-empresa-busca">
       <div className="registro-busca">
@@ -33,6 +35,7 @@ function BuscaDaEmpresa({ vm }: { vm: Vm }) {
         <input type="text" value={vm.busca} onChange={e => vm.setBusca(e.target.value)} placeholder="Empresa: código do ERP ou nome" autoFocus
           aria-label="Buscar a empresa por código ou nome" autoComplete="off" role="combobox" aria-expanded={aberta} aria-controls="antecipacao-achados"
           onKeyDown={e => {
+            if (e.key === 'Enter') { e.preventDefault(); vm.escolherDestacado(); return; }
             if (!aberta) return;
             if (e.key === 'ArrowDown') { e.preventDefault(); vm.mover(1); }
             else if (e.key === 'ArrowUp') { e.preventDefault(); vm.mover(-1); }
@@ -114,7 +117,7 @@ export function AntecipacaoIcms() {
       </div>
       {vm.exemplos && <p className="hint fxr-exemplos"><Icone nome="ajuda" width={14} height={14} />Dados de exemplo: as notas de entrada do SIEG são inventadas (TESTE) e o que se marca fica só neste navegador.</p>}
       {!vm.empresa ? (
-        <section className="card fxr-cartao"><Vazio icone="briefcase" titulo="Escolha a empresa" texto="Digite o código do ERP ou parte do nome, na busca de cima." /></section>
+        <ListaDasEmpresas empresas={vm.paraEscolher} busca={vm.busca} escolher={vm.escolher} dica="clique para ver as notas de fora do estado" />
       ) : vm.carregando ? <Esqueleto linhas={8} numeros={3} /> : (
         <>
           {vm.semXml.length > 0 && (

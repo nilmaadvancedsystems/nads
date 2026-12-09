@@ -5,7 +5,7 @@
 //   2. se há a do gov.br (no HKLM ou no HKCU), copia o filtro dela e grava a nova no mesmo lugar, com o próximo número;
 //   3. senão (27/11/2026: no servidor a do gov.br não está no registro), monta o filtro pelo certificado e-CNPJ do escritório
 //      instalado no Windows (o titular "NOME:CNPJ" com a chave privada, o que vence por último) e grava no HKCU.
-// Nunca apaga nem troca as outras regras. O Chrome lê a regra nova quando abre de novo (ou na releitura dele das regras).
+// Nunca apaga nem troca as outras regras; só ocupa um valor vazio (09/12/2026). O Chrome lê a regra nova quando abre de novo (ou na releitura dele das regras).
 'use strict';
 const { execFileSync } = require('child_process');
 
@@ -17,13 +17,17 @@ const CHAVES = [HKLM, HKCU];
 function lerSaidaDoReg(saida) {
   const out = [];
   for (const linha of String(saida || '').split(/\r?\n/)) {
-    const m = /^\s+(\S+)\s+REG_SZ\s+(.*)$/.exec(linha);
-    if (m) out.push({ nome: m[1], valor: m[2].trim() });
+    const m = /^\s+(\S+)\s+REG_SZ(?:\s+(.*))?$/.exec(linha);
+    if (m) out.push({ nome: m[1], valor: (m[2] || '').trim() });
   }
   return out;
 }
 
+// o número da regra nova: o de um valor vazio (09/12/2026: no servidor, a regra 1 do HKLM estava vazia, e um item inválido na
+// lista pode estragar as outras), senão o próximo
 const proximoNumero = existentes => {
+  const vazio = existentes.find(e => !String(e.valor || '').trim() && /^\d+$/.test(e.nome));
+  if (vazio) return vazio.nome;
   const numeros = existentes.map(e => Number(e.nome)).filter(n => Number.isInteger(n) && n > 0);
   return String((numeros.length ? Math.max(...numeros) : 0) + 1);
 };

@@ -10,6 +10,7 @@ import { Alerta, Dica, Esqueleto, Icone, LogoExcel, LogoSimplesNacional, useCarr
 import type { tarefas } from '@nads/core';
 import { Fragment, useState } from 'react';
 import { EmpresaDaBarra } from '../partes/EmpresaDaBarra';
+import { ListaDasEmpresas } from '../partes/ListaDasEmpresas';
 import { useProjecaoDoFatorR, type CampoDoMes, type VmProjecaoDoFatorR } from './useProjecaoDoFatorR';
 import './projecaoDoFatorR.css';
 
@@ -26,7 +27,7 @@ export function ProjecaoDoFatorR() {
   return (
     <section className="frx">
       <header className="frx-topo">
-        <EmpresaDaBarra vm={vm} id="fator-r-empresas" />
+        <EmpresaDaBarra vm={vm} id="fator-r-empresas" comLista />
         <div className="frx-anos" role="group" aria-label="Ano da projeção">
           <button type="button" className="frx-ano-seta" onClick={vm.anoAnterior} aria-label="Ano anterior"><Icone nome="chevronLeft" width={16} height={16} /></button>
           <span className="frx-ano"><small>Projeção</small><b>{vm.ano}</b></span>
@@ -46,7 +47,7 @@ export function ProjecaoDoFatorR() {
       {vm.exemplos && <p className="frx-exemplo"><Icone nome="ajuda" width={14} height={14} />Dados de exemplo: números inventados; o ano corrente como se o robô do e-CAC já tivesse baixado o PGDAS-D.</p>}
       {vm.erro && <Alerta naLinha titulo={vm.erro} onFechar={vm.fecharErro} />}
 
-      {!vm.empresa ? <Inicio />
+      {!vm.empresa ? <ListaDasEmpresas empresas={vm.paraEscolher} busca={vm.busca} escolher={vm.escolher} dica="as do Simples primeiro; clique para abrir a projeção" />
         : vm.carregando ? <Esqueleto linhas={10} />
         : vm.falhou ? <div className="frx-cartao frx-vazio"><Vazio icone="alert" titulo="Não deu para ler a projeção" texto="Sem permissão ou sem internet. Recarregue a página." /></div>
         : (
@@ -60,25 +61,6 @@ export function ProjecaoDoFatorR() {
   );
 }
 
-/** sem empresa: o que a ferramenta faz, em três passos */
-function Inicio() {
-  const passos: [string, string][] = [
-    ['Escolha a empresa', 'pelo código ou pelo nome, na barra de cima'],
-    ['Confira os meses', 'a receita vem do PGDAS-D do robô; o que faltar se digita ou sai do PDF do extrato'],
-    ['Projete o ano', 'digite a receita e a folha esperadas e veja em que mês o Fator R passa ou cai dos 28%'],
-  ];
-  return (
-    <div className="frx-cartao frx-inicio">
-      <div className="frx-inicio-titulo">
-        <span className="frx-inicio-icone"><Icone nome="barChart" width={22} height={22} /></span>
-        <div><h2>Projeção do Fator R</h2><p>A folha dos 12 meses ÷ a receita dos 12 meses: de 28% para cima, Anexo III; abaixo, Anexo V.</p></div>
-      </div>
-      <ol className="frx-passos">
-        {passos.map(([t, d], i) => <li key={t}><b>{i + 1}</b><span><strong>{t}</strong>{d}</span></li>)}
-      </ol>
-    </div>
-  );
-}
 
 /** o Anexo com cor, ícone e texto (a cor nunca sozinha) */
 function Selo({ anexo, curto }: { anexo: 'III' | 'V'; curto?: boolean }) {

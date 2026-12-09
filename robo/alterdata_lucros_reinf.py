@@ -158,9 +158,7 @@ def fechar_previa(pv):
         if jeito == 'sistema':
             win32gui.PostMessage(pv, win32con.WM_SYSCOMMAND, win32con.SC_CLOSE, 0)
         else:
-            proc.trazer_para_frente(pv)
-            time.sleep(.3)
-            keyboard.send_keys('{ESC}')
+            proc.esc_seguro(pv)   # 09/12/2026: só com a visualização na frente
         if esperar(lambda: not win32gui.IsWindow(pv) or not win32gui.IsWindowVisible(pv), 5):
             return True
     return False

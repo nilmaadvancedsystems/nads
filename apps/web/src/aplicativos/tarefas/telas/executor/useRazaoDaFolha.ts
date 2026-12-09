@@ -33,17 +33,31 @@ export function useRazaoDaFolha(conta: t.ContaDaFolha, chave: string, meses: rea
     }
   }
 
-  const doPeriodo = r ? t.mesesDoRazao(r.razao, meses) : [];
+  // sem o razão, o saldo do fim de cada mês pelo balancete dinâmico (Vitor, 09/12/2026, no Pró-labore da 49: "pq tá me pedindo
+  // pró-labore? puxa do balancete"); o razão importado, quando tem, vale mais (traz os lançamentos)
+  // (o Simples não: a conferência do DAS precisa dos lançamentos do razão)
+  const codigoNoDinamico = empresa ? (contaDoRobo.conta || contabil.contaDoTipo(conta)) : '';
+  const linhaDoDinamico = !r && conta !== 'simples' && codigoNoDinamico && contabil.dinamico ? contabil.dinamico.d.linhas.find(l => l.codigo === codigoNoDinamico) : undefined;
+  // a conta que não está no dinâmico do período todo ficou zerada nele (o dinâmico só traz as contas com saldo)
+  const dinamicoCobre = !!contabil.dinamico && meses.length > 0 && meses.every(m => contabil.dinamico!.d.meses.includes(m));
+  const zerada = !r && conta !== 'simples' && !!codigoNoDinamico && !linhaDoDinamico && dinamicoCobre;
+  const doBalancete = linhaDoDinamico ? t.mesesDoBalancete(linhaDoDinamico.saldoAnterior, linhaDoDinamico.saldos, meses)
+    : zerada ? t.mesesDoBalancete(0, Object.fromEntries(meses.map(m => [m, 0])), meses) : null;
+  const doPeriodo = r ? t.mesesDoRazao(r.razao, meses) : doBalancete || [];
+  const temSaldos = !!r || !!doBalancete;
   // o passivo fica credor ou zera: o errado é o devedor (a mesma regra do Adiantamento de clientes)
   const devedores = t.mesesErrados(doPeriodo, 'clientes');
   // Salários tem que zerar (Vitor, 07/10/2026): a folha de antes paga no mês; a sobra trava
   // no Simples, o DAS pago com atraso ou em parcelas dentro do período não é sobra (01/12/2026, a 581: "no razão está tudo zeradinho")
-  const sobras = t.CONTAS_QUE_ZERAM.includes(conta) && !soImportar ? (conta === 'simples' ? t.sobrasNaoQuitadas(doPeriodo) : t.sobrasDaFolha(doPeriodo)) : [];
+  // (pelo balancete não dá para ver a sobra: sem os lançamentos, não se sabe quanto entrou a crédito no mês)
+  const sobras = r && t.CONTAS_QUE_ZERAM.includes(conta) && !soImportar ? (conta === 'simples' ? t.sobrasNaoQuitadas(doPeriodo) : t.sobrasDaFolha(doPeriodo)) : [];
   return {
     conta, nome: NOME[conta],
     /** o botão Vitor do razão (19/11/2026): a conta pelo dinâmico */
     robo: empresa ? { empresa, codigo: codigoDaEmpresa(empresa), conta: contaDoRobo.conta, informar: contaDoRobo.informar, meses } : null,
-    temRazao: !!r, arquivo: r?.arquivo || '',
+    temRazao: temSaldos, arquivo: r?.arquivo || (doBalancete ? 'Pelo balancete dinâmico (conta ' + codigoNoDinamico + ')' : ''),
+    /** os saldos vieram do balancete dinâmico, sem o razão (09/12/2026): o check não tira nada, e dá para importar o razão por cima */
+    doBalancete: !r && !!doBalancete,
     /**
      * a empresa não tem a conta (01/12/2026, Vitor, no Pró-labore da 581: "Sim, dispensa"): com o dinâmico, o Cadastro e o
      * balancete carregados, nenhuma conta do tipo (nem a informada, nem pelo dinâmico, nem pelo nome) e nenhum razão importado
@@ -60,13 +74,13 @@ export function useRazaoDaFolha(conta: t.ContaDaFolha, chave: string, meses: rea
       { rotulo: NOME[conta] + ' de teste (com mês devedor)', onClick: () => setRazao({ chave, arquivo: 'TESTE razão de ' + NOME[conta] + '.xls', razao: t.razaoDaFolhaDeTeste(meses, conta, 'devedor') }) },
       ...(t.CONTAS_QUE_ZERAM.includes(conta) ? [{ rotulo: NOME[conta] + ' de teste (não zerou)', onClick: () => setRazao({ chave, arquivo: 'TESTE razão de ' + NOME[conta] + '.xls', razao: t.razaoDaFolhaDeTeste(meses, conta, 'sobra') }) }] : []),
     ],
-    resumo: r ? [
-      doPeriodo.reduce((n, m) => n + m.lancamentos.length, 0) + ' lançamentos',
+    resumo: temSaldos ? [
+      r ? doPeriodo.reduce((n, m) => n + m.lancamentos.length, 0) + ' lançamentos' : 'Saldos do balancete',
       ...(devedores.length ? ['Devedor em ' + devedores.map(t.rotuloNumericoCompetencia).join(', ')] : []),
       ...(sobras.length ? ['Não zerou em ' + sobras.map(x => t.rotuloNumericoCompetencia(x.mes)).join(', ')] : []),
       ...(!devedores.length && !sobras.length ? ['Ok'] : []),
     ] : [],
-    ok: !!r && (soImportar || (!devedores.length && !sobras.length)),
+    ok: temSaldos && (soImportar || (!devedores.length && !sobras.length)),
     /** o razão é obrigatório (Salários) */
     obrigatorio: t.CONTAS_QUE_ZERAM.includes(conta),
     devedores: devedores.map(t.rotuloNumericoCompetencia),

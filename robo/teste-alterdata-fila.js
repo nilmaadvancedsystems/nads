@@ -38,11 +38,28 @@ const banco = {
 // ── o roteiro de mentira: conta quantos rodam juntos; escreve quem pediu no arquivo; a empresa 999 trava até o sinal
 let rodando = 0, maximo = 0;
 const chamadas = [];
-async function rodar(rel, a, passo, sinal) {
+async function rodar(rel, a, passo, sinal, clique, extra = {}) {
   rodando++; maximo = Math.max(maximo, rodando);
   chamadas.push(rel + ' ' + a.codigo + ' ' + a.inicio);
   try {
     await passo('abrindo ' + rel);
+    if (a.codigo === 998) {     // anda devagar, mas anda: passa do limite no total e não é parado (09/12/2026)
+      for (let i = 0; i < 7; i++) {
+        if (sinal.aborted) return { ok: false, erro: 'parado' };
+        await espera(100); await passo('andando ' + i);
+      }
+    }
+    // o razão grande (09/12/2026): sem passo nenhum, só "vivo" (o Contábil trabalhando); passa do teto de 3 × limiteMs. O 997 pede
+    // mais tempo (PRAZO:) e termina; o 996 não pede e é parado no teto
+    if (a.codigo === 997 || a.codigo === 996) {
+      if (a.codigo === 997 && extra.prazo) extra.prazo(1);
+      for (let i = 0; i < 12; i++) {
+        // o sinal para na hora (no robô, ele mata o Python)
+        await Promise.race([espera(100), new Promise(r => sinal.addEventListener('abort', r))]);
+        if (sinal.aborted) return { ok: false, erro: 'parado' };
+        if (extra.vivo) extra.vivo();
+      }
+    }
     if (a.codigo === 999) {
       await new Promise(resolve => sinal.addEventListener('abort', resolve));
       return { ok: false, erro: 'parado' };
@@ -65,6 +82,9 @@ function novo(id, tipo, codigo, competencia) {
   novo('a', 'mensal', 101, '2026-09');
   novo('b', 'mensal', 102, '2026-09');
   novo('trava', 'mensal', 999, '2026-09');
+  novo('anda', 'mensal', 998, '2026-09');
+  novo('grande', 'mensal', 997, '2026-09');
+  novo('grandeSemPrazo', 'mensal', 996, '2026-09');
   novo('c', 'mensal', 101, '2026-08');
   novo('dup1', 'mensal', 103, '2026-09');
   novo('dup2', 'mensal', 103, '2026-09');      // o mesmo mês da 103, por outra pessoa
@@ -72,7 +92,7 @@ function novo(id, tipo, codigo, competencia) {
   novo('conf', 'balancete', 105, '2026-09');   // o da Conferência
   novo('d', 'mensal', 106, '2026-02');
   novo('ruim', 'mensal', 107, '2026-13');      // competência inválida
-  for (const id of ['a', 'b', 'trava', 'c', 'dup1', 'dup2', 'cancela', 'conf', 'd', 'ruim']) fila.chegou(id);
+  for (const id of ['a', 'b', 'trava', 'anda', 'grande', 'grandeSemPrazo', 'c', 'dup1', 'dup2', 'cancela', 'conf', 'd', 'ruim']) fila.chegou(id);
   fila.chegou('a'); fila.chegou('b');           // avisado de novo (o ouvinte do banco repete): não entra duas vezes
   pedidos.set('cancela', { ...pedidos.get('cancela'), status: 'cancelado' });   // cancelado antes da vez
   await espera(5);
@@ -97,7 +117,12 @@ function novo(id, tipo, codigo, competencia) {
   assert.strictEqual(chamadas.filter(c => c.startsWith('dinamico 103 ')).length, 1, 'o mês repetido rodou duas vezes');
   // 4. o travado virou erro com o motivo, e a fila seguiu (os de depois dele ficaram prontos, acima)
   assert.strictEqual(st('trava'), 'erro');
-  assert.match(pedidos.get('trava').erro, /passou de .* min sem terminar/);
+  assert.strictEqual(st('anda'), 'pronto', 'o pedido que anda devagar foi parado: ' + JSON.stringify(pedidos.get('anda')));
+  assert.match(pedidos.get('trava').erro, /passou de .* min sem (terminar|andar)/);
+  // o razão grande: vivo e com o prazo maior, termina; vivo sem pedir prazo, para no teto (e não no "sem andar")
+  assert.strictEqual(st('grande'), 'pronto', 'o razão grande foi parado: ' + JSON.stringify(pedidos.get('grande')));
+  assert.strictEqual(st('grandeSemPrazo'), 'erro');
+  assert.match(JSON.stringify(pedidos.get('grandeSemPrazo')), /sem terminar/);
   // 5. o cancelado não rodou; o avisado duas vezes rodou uma vez; a competência inválida virou erro
   assert.strictEqual(st('cancela'), 'cancelado');
   assert.ok(!chamadas.some(c => c.includes(' 104 ')), 'o cancelado rodou');
@@ -208,6 +233,21 @@ function novo(id, tipo, codigo, competencia) {
     assert.ok(parou, 'o roteiro não parou com o cancelar');
     assert.strictEqual(limpou, 1, 'a tela não foi limpa depois de cancelar');
     assert.strictEqual(pedidos.get('fc').status, 'cancelado');
+  }
+
+  // ── alguém mexendo no PC (09/12/2026): o pedido só começa quando ninguém mexe
+  {
+    let olhadas = 0, comecou = 0;
+    const fg = criarFilaAlterdata({ banco, limiteMs: 5000, genteNoPcMs: 20, pastaDoPedido: id => path.join(BASE, 'gente', id), limparTela: async () => {},
+      genteNoPc: async () => ++olhadas <= 3,
+      rodar: async (rel, ag) => { comecou = olhadas; fs.writeFileSync(ag.destino, 'x'); return { ok: true, arquivo: ag.destino }; } });
+    pedidos.set('gente1', { status: 'pendente', tipo: 'razaoConta', codigo: 403, conta: '21304', competencia: '2026-09', ate: '2026-09', criadoEm: new Date().toISOString() });
+    fg.chegou('gente1');
+    await espera(30);
+    assert.strictEqual(comecou, 0, 'o pedido começou com alguém mexendo no PC');
+    await fg.ocioso();
+    assert.strictEqual(pedidos.get('gente1').status, 'pronto', 'o pedido não andou depois que pararam de mexer: ' + JSON.stringify(pedidos.get('gente1')));
+    assert.ok(comecou >= 4, 'começou antes de pararem de mexer (' + comecou + ')');
   }
 
   // ── o razão da conta até o último dia do mês seguinte (18/11/2026); sem movimento nele, de novo só até o mês pedido

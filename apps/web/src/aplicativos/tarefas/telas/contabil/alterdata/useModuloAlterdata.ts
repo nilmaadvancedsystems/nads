@@ -38,6 +38,8 @@ export function useModuloAlterdata(serve: (e: { codigo: number | null; regime: s
     busca,
     setBusca: (v: string) => { setBusca(v); setAtivo(0); },
     achadas,
+    /** todas as que a pessoa pode abrir (a ListaDasEmpresas) */
+    paraEscolher: lista,
     ativo,
     setAtivo,
     mover: (d: number) => setAtivo(i => Math.max(0, Math.min(achadas.length - 1, i + d))),

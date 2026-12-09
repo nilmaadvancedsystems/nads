@@ -163,6 +163,11 @@ function contexto(pedidos, emitir) {
     igual('lê as duas chaves e grava uma vez', feitos, ['query', 'query', 'add']);
     const jaTem = (cmd, args) => (args[0] === 'query' && /^HKLM/.test(args[1]) ? saida + '    3    REG_SZ    {"pattern":"https://[*.]fazenda.mg.gov.br","filter":{}}\r\n' : (() => { throw new Error('x'); })());
     verdade('a regra que já existe não é mexida', /já existe/.test(C.garantirRegra('https://[*.]fazenda.mg.gov.br', 'fazenda.mg.gov.br', jaTem)));
+    // 09/12/2026: no servidor, a regra 1 do HKLM vazia; a nova ocupa o lugar dela, com o filtro (ISSUER e SUBJECT) da da fazenda.mg
+    const comVazia = ['HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome\\AutoSelectCertificateForUrls', '    1    REG_SZ', '    2    REG_SZ    {"pattern":"https://[*.]fazenda.mg.gov.br","filter":{"ISSUER":{"CN":"AC FICTICIA"},"SUBJECT":{"CN":"ESCRITORIO:99888777000166"}}}', ''].join('\r\n');
+    igual('lê o valor vazio', C.lerSaidaDoReg(comVazia), [{ nome: '1', valor: '' }, { nome: '2', valor: '{"pattern":"https://[*.]fazenda.mg.gov.br","filter":{"ISSUER":{"CN":"AC FICTICIA"},"SUBJECT":{"CN":"ESCRITORIO:99888777000166"}}}' }]);
+    igual('a regra do gov.br ocupa o valor vazio', C.regraNova(C.lerSaidaDoReg(comVazia), 'https://[*.]acesso.gov.br', 'acesso.gov.br'),
+      { nome: '1', valor: '{"pattern":"https://[*.]acesso.gov.br","filter":{"ISSUER":{"CN":"AC FICTICIA"},"SUBJECT":{"CN":"ESCRITORIO:99888777000166"}}}' });
     verdade('sem a do gov.br para copiar, avisa', /não achei a regra/.test(C.garantirRegra('p', 'fazenda.mg.gov.br', () => { throw new Error('nada'); })));
     // 27/11/2026: no servidor a do gov.br não está no registro; a regra sai pelo certificado e-CNPJ instalado
     const certs = ['CN=PESSOA FISICA:12345678901, OU=x|CN=AC QUALQUER, O=ICP-Brasil|2027-05-01',

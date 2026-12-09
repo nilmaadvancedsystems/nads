@@ -61,6 +61,8 @@ export function useFaturamentoDosClientes() {
     empresa: aberto == null ? null : (() => { const e = todas.find(l => l.codigo === aberto); return e ? { codigo: e.codigo, nome: e.nome } : null; })(),
     busca, setBusca: (v: string) => { setBusca(v); setAtivo(0); },
     achadas, ativo, setAtivo,
+    /** todas as que a pessoa pode abrir (a ListaDasEmpresas) */
+    paraEscolher: empresas,
     mover: (d: number) => setAtivo(i => Math.max(0, Math.min(achadas.length - 1, i + d))),
     escolher: escolherEmpresa,
     escolherDestacado: () => { const e = achadas[ativo]; if (e) escolherEmpresa(e); },

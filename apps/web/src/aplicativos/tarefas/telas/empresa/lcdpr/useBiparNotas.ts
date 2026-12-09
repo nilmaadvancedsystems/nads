@@ -20,8 +20,8 @@ const MESES_DA_BUSCA = 6;
 
 const mesDe = (l: lcdpr.Lancamento) => lcdpr.mesDoId(l.id);
 
-/** parada: a janela está na folha, e a câmera não lê */
-export function useBiparNotas(video: RefObject<HTMLVideoElement | null>, parada = false) {
+/** parada: a janela está na folha, e a câmera não lê; semCamera: quem usa não tem câmera (o "Conferir papéis", com o PDF) */
+export function useBiparNotas(video: RefObject<HTMLVideoElement | null>, parada = false, semCamera = false) {
   const s = useSessaoDoLcdpr();
   const repo = useLcdpr();
   const r = useRegrasDoLcdpr();
@@ -42,7 +42,7 @@ export function useBiparNotas(video: RefObject<HTMLVideoElement | null>, parada 
   const [falhou, setFalhou] = useState<{ id: number; erro: string } | null>(null);
   const gravandoSozinha = useRef(0);
   const [emGravacao, setEmGravacao] = useState<lcdpr.Lancamento | null>(null);
-  const temCamera = leCodigoPelaCamera();
+  const temCamera = !semCamera && leCodigoPelaCamera();
   const empresa = s.empresa;
   const mes = (c: string) => (empresa != null && c ? repo.mes(empresa, c) : null);
   const deBusca = [...new Set([...s.meses, ...lcdpr.mesesAte(hojeIso().slice(0, 7), MESES_DA_BUSCA)])];
@@ -192,10 +192,13 @@ export function usePilha(vm: VmDeBipar) {
   };
 }
 
-/** A nota achada: o banco e o dia (os da nota anterior já vêm; na já marcada, os dela). */
-export function useNotaParaPagar(vm: VmDeBipar, l: lcdpr.Lancamento) {
+/**
+ * A nota achada: o banco e o dia (os da nota anterior já vêm; na já marcada, os dela). diaSugerido: o vencimento do boleto
+ * que veio junto no papel (o "Conferir papéis"), quando o papel não diz o dia.
+ */
+export function useNotaParaPagar(vm: VmDeBipar, l: lcdpr.Lancamento, diaSugerido = '') {
   const [conta, setConta] = useState(() => (l.emissao ? l.contaCred : vm.bancoPara(l) || (l.contaCred !== vm.padrao ? l.contaCred : '')));
-  const [texto, setTexto] = useState(() => lcdpr.dataBr(l.emissao ? l.data : vm.anterior?.data || ''));
+  const [texto, setTexto] = useState(() => lcdpr.dataBr(l.emissao ? l.data : diaSugerido || vm.anterior?.data || ''));
   const [gravando, setGravando] = useState(false);
   const [erro, setErro] = useState(vm.erroDaPilha);
   const emissao = lcdpr.dataDaNota(l);

@@ -2759,6 +2759,9 @@ html:not([data-animacoes=todas]) .modal-ok-barra{display:none;}
 @container (max-width:92px){.grade-moeda{display:none;}}
 @container (max-width:72px){.grade-num{font-size:var(--fs-12);}}
 .imp-meses td.atual{background:color-mix(in srgb, var(--hover-bg) 55%, transparent);}
+/* o Bradesco sem o consolidado (o extrato normal, sem o Invest Fácil): o mês laranja (Vitor, 09/12/2026) */
+.imp-meses td.imp-mes-sem-consolidado{background:color-mix(in srgb,var(--warn) 24%,transparent);box-shadow:inset 0 0 0 2px var(--warn);}
+.imp-grupo.imp-mes-sem-consolidado{background:color-mix(in srgb,var(--warn) 24%,transparent);box-shadow:inset 0 0 0 2px var(--warn);border-radius:8px;padding:2px 6px;}
 .imp-meses thead th.atual{box-shadow:inset 0 -2px 0 var(--tab-active);}
 /* a célula inteira do mês é o botão (Vitor, 02/10/2026: clicar no cabeçalho, não só no nome) */
 .imp-meses thead th:not(:first-child){padding:0;}
@@ -4916,6 +4919,20 @@ table.lcdpr-ano-tabela{display:table;table-layout:fixed;width:100%;min-width:0;}
 .lcdpr-bipar-numero input{flex:1;min-width:0;font-size:16px;}
 .lcdpr-bipar-lista{display:flex;flex-direction:column;gap:2px;}
 .lcdpr-bipar-lista .popover-item{display:flex;justify-content:space-between;gap:10px;min-height:44px;}
+/* o "Conferir papéis" (09/12/2026): a lista dos documentos, as páginas do escolhido e o banco e o dia */
+.modal.lcdpr-papeis{max-width:none;width:min(1360px,100%);height:calc(100dvh - 32px);display:flex;flex-direction:column;}
+.lcdpr-papeis .registro-topo{flex:none;}
+.lcdpr-papeis-resumo{margin-left:auto;}
+.lcdpr-papeis-aviso{margin:10px 18px 0;}
+.lcdpr-papeis-corpo{flex:1;min-height:0;display:grid;grid-template-columns:320px minmax(0,1fr) 340px;gap:0;border-top:1px solid var(--border);margin-top:12px;}
+.lcdpr-papeis-lista{overflow:auto;display:flex;flex-direction:column;gap:14px;padding:14px 12px;border-right:1px solid var(--border);}
+.lcdpr-papeis-lista .popover-item.ativo{background:var(--accent-soft);}
+.lcdpr-papeis-sieg{cursor:default;}
+.lcdpr-papeis-paginas{overflow:auto;display:flex;flex-direction:column;gap:16px;padding:14px 16px;background:var(--hover-bg);}
+.lcdpr-papeis-paginas figure{margin:0;display:flex;flex-direction:column;gap:4px;}
+.lcdpr-papeis-paginas img{width:100%;height:auto;border:1px solid var(--border);border-radius:4px;background:#fff;}
+.lcdpr-papeis-acao{overflow:auto;padding:14px 16px;border-left:1px solid var(--border);}
+@media (max-width:900px){.lcdpr-papeis-corpo{grid-template-columns:1fr;overflow:auto;}.lcdpr-papeis-lista,.lcdpr-papeis-acao{border:0;}}
 .lcdpr-fornecedor{display:flex;flex-direction:column;gap:1px;min-width:0;max-width:100%;}
 .lcdpr-itens{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-12);color:var(--ink-muted);}
 .lcdpr-doc{display:inline-flex;align-items:center;justify-content:flex-end;gap:2px;max-width:100%;min-width:0;}
@@ -10670,3 +10687,11 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 .abas-abertas.arrastando-aba{cursor:grabbing;}
 .abas-soltar{position:absolute;top:8px;bottom:0;width:3px;border-radius:2px;background:var(--tab-active);pointer-events:none;}
 @media (max-width:768px){.aba-grupo-nome{height:30px;}}
+/* a lista das empresas das ferramentas do Fiscal (09/12/2026: "coloque todos os layouts do fiscal em listas") */
+.lista-empresas .fr-cartao-topo{gap:10px;}
+.lista-empresas-tabela{width:100%;table-layout:fixed;}
+.lista-empresas-tabela .le-cod{width:72px;}
+.lista-empresas-tabela .le-regime{width:140px;}
+.lista-empresas-tabela .le-abrir{width:36px;}
+.lista-empresas-nome{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lista-empresas-tabela td .icone,.lista-empresas-tabela td svg{color:var(--ink-faint);}

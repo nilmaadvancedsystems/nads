@@ -557,8 +557,11 @@ export function useImportacao() {
           extrato: extrato.qtdArquivos > 0 && (!x.soAPontaDoMes(arquivosDe(banco, 'banco', mes), arquivosDe(banco, 'sistema', mes), mes)
             || !!x.pontaFechadaPeloSaldo(s.empresa, banco, primeiro, mes)), razao: razao.qtdArquivos > 0, ladoExtrato: extrato, ladoRazao: razao,
           semMovimento: (semMovimentoPorMes[mes] || []).includes(banco),
+          semConsolidado: x.semOConsolidadoNoMes(arquivosDe(banco, 'banco', mes), mes),
         };
       }),
+    /** O mês do Bradesco só com o extrato simples, sem as aplicações (Vitor, 09/12/2026): a célula fica laranja. */
+    semConsolidado: (banco: string, mes: string) => x.semOConsolidadoNoMes(arquivosDe(banco, 'banco', mes), mes),
     prontoNoMes: (competencia: string, semMovimento: string[]) => {
       const bs = x.bancosDaEmpresaNa(s.empresa, cad.cadastro, s.codigo, competencia).bancos;
       return bs.length > 0 && bs.every(b => semMovimento.includes(b.id) ||

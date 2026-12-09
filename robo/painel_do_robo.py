@@ -350,9 +350,11 @@ class Painel:
             if agora < self.aviso_ate:
                 etapa = 'Este não para no meio'
         elif pausado:
-            nome, etapa = 'Robô pausado', 'Nada roda até continuar'
+            # pausado porque o Vitor está mexendo no PC (09/12/2026): começa sozinho com 15 s sem mexer, ou no Continuar
+            nome, etapa = (list(e.get('aviso') or []) + ['', ''])[:2] if e.get('aviso') else ('Robô pausado', 'Nada roda até continuar')
         elif fila:
-            nome, etapa = 'Robô', 'Esperando para começar'
+            # o Contábil pedindo login (09/12/2026): o robô não digita senha; a barra diz e o pedido espera alguém entrar
+            nome, etapa = (list(e.get('aviso') or []) + ['', ''])[:2] if e.get('aviso') else ('Robô', 'Esperando para começar')
         else:
             nome, etapa = 'Robô terminou', 'O PC está livre'
         etapa = str(etapa)[:1].upper() + str(etapa)[1:]

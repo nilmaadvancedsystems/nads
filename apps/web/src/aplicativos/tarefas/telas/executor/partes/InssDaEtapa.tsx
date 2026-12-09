@@ -2,7 +2,7 @@
 // com o Razão (XLS) e as Guias (PDF dos comprovantes) à direita, a grade dos meses (provisão, guia, diferença, baixa; clicar
 // abre o mês) e a faixa Lançamentos sugeridos (o Grupo a grupo saiu: Vitor, 07/10/2026); embaixo, o fechamento do saldo.
 import { CampoArquivo, Icone, LogoBanco, LogoInss } from '@nads/ui';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { BotaoImportarNoAlterdata } from '../../../../../comum/BotaoImportarNoAlterdata';
 import { FaixaQueAbre } from '../../../../../comum/FaixaQueAbre';
 import type { InssDaEtapa as Inss } from '../useInssDaEtapa';
@@ -15,6 +15,9 @@ import { ImportarRazaoComRobo } from './ImportarRazaoComRobo';
 import { FgtsDaEtapa } from './FgtsDaEtapa';
 import type { FgtsDaEtapa as VmFgts } from '../useFgtsDaEtapa';
 import { MenuDeConta } from '../../../etapas/creditor/partes/MenuDeConta';
+import { tarefas as t } from '@nads/core';
+import { DarF7NosZerados } from './DarF7NosZerados';
+import { mesDoRazao, problemaDaDivisao, problemaDaExclusao, somaDaDivisao, type Divisao, problemaDaTroca, problemaDoLancamento, problemaDoValorNovo, type CorrecoesPeloRobo, type Exclusao, type LancamentoNovo, type TrocaDaDevedora, type ValorNovo } from '../useCorrecoesPeloRobo';
 
 const BAIXA: Record<Inss['meses'][number]['baixa'], string> = { ok: '✓', falta: 'Falta', 'nao-pago': 'Não pago', depois: 'Depois', fora: '—', 'sem-guia': '—', 'em-aberto': 'Em aberto' };
 
@@ -33,6 +36,247 @@ function Importado({ titulo, onExcluir }: { titulo: string; onExcluir: () => voi
     <button type="button" className="icon-btn icon-btn-sm imp-btn imp-feito" onClick={onExcluir} title={titulo + ': importado. Clique para tirar.'} aria-label={'Tirar ' + titulo}>
       <Icone nome="check" className="imp-feito-ok" /><Icone nome="x" className="imp-feito-x" />
     </button>
+  );
+}
+
+/**
+ * A competência trocada no histórico (09/12/2026, Vitor, na 287: "corrigindo da check no nads"): os lançamentos que a guia do mês
+ * seguinte pagou com a competência do mês anterior no histórico; cada um com o botão que pede ao robô só o texto novo, um por vez.
+ */
+function CompetenciaNoHistorico({ h }: { h: Inss['historicos'] }) {
+  return (
+    <FaixaQueAbre titulo="Competência no histórico" qtd={h.itens.length} aviso={!h.todosFeitos}>
+      <div className="imp-mov-caixa">
+        <p className="hint">
+          {h.todosFeitos
+            ? 'O robô corrigiu o histórico no Alterdata: puxe o razão de novo para a grade conferir.'
+            : 'A guia do mês seguinte pagou estes lançamentos, mas o histórico tem a competência do mês anterior. Só o texto do histórico muda: o valor e as contas ficam.'}
+        </p>
+        <div className="imp-mov">
+          <table className="table-compact">
+            <thead><tr><th>Data</th><th>Débito</th><th className="num">Valor</th><th>Histórico</th><th><span className="sr-only">Corrigir</span></th></tr></thead>
+            <tbody>
+              {h.itens.map(i => (
+                <tr key={i.chave}>
+                  <td>{i.data}</td>
+                  <td title={i.nomeDaDevedora}>{i.devedora}</td>
+                  <td className="num">{i.valor}</td>
+                  <td className="wrap">{i.historico}<span className="hint" style={{ display: 'block', marginTop: 2 }}>{i.de} → {i.para}</span></td>
+                  <td>
+                    {i.situacao === 'feito' ? <span title="Corrigido no Alterdata" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}><Icone nome="check" width={14} height={14} />Corrigido</span>
+                      : i.situacao === 'andando' ? <span className="hint"><span className="btn-spinner" /> {h.rotulo} corrigindo…</span>
+                        : h.disponivel && i.aceito ? (
+                          <button type="button" className="btn btn-outline btn-sm" disabled={h.ocupado} onClick={() => { void i.pedir(); }}
+                            title={h.ocupado ? 'Espere o pedido que está no robô' : 'Pedir ao robô: o histórico fica "' + i.historicoNovo + '"'}>
+                            Corrigir a competência no histórico
+                          </button>
+                        ) : <span className="hint">{h.disponivel ? 'O robô não aceita este histórico' : 'Corrija no Alterdata'}</span>}
+                    {i.erro && <span className="ext-neg" style={{ display: 'block' }} title={i.erro}>{i.erro}</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {h.erro && <p className="ext-neg">{h.erro}</p>}
+      </div>
+    </FaixaQueAbre>
+  );
+}
+
+const SITUACAO = { andando: 'no robô…', feito: 'Feito no Alterdata', erro: 'Erro', cancelado: 'Cancelado' } as const;
+const TIPO = { lancar: 'Lançar', trocar: 'Trocar a devedora', alterar: 'Alterar o valor', excluir: 'Excluir', dividir: 'Dividir o pagamento', f7: 'Dar F7' } as const;
+const brl = (n: number) => Math.abs(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const saldoBR = (n: number) => brl(n) + (Math.abs(n) < 0.005 ? '' : n < 0 ? ' D' : ' C');
+const dataBR = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
+
+/**
+ * Corrigir no Alterdata pelo robô (09/12/2026, Vitor, na 66: "corrige a 66, pode corrigir"): o Lançar (um lançamento novo, no lote
+ * MOVIMENTO do ano que já existe) e o Trocar a devedora do pagamento (o banco, a credora, nunca muda). Cada botão mostra o
+ * lançamento e pede o ok; um pedido de cada vez; embaixo, os pedidos e como ficaram.
+ */
+function CorrigirPeloRobo({ c, contaInss }: { c: CorrecoesPeloRobo; contaInss: string }) {
+  const [l, setL] = useState<LancamentoNovo>({ data: '', debito: '', credito: contaInss, valor: '', historico: '' });
+  const [x, setX] = useState<TrocaDaDevedora>({ banco: '', data: '', valor: '', debitoAntes: '', debito: contaInss });
+  const [v, setV] = useState<ValorNovo>({ banco: '', data: '', debito: contaInss, valor: '', valorNovo: '' });
+  const [ex, setEx] = useState<Exclusao>({ data: '', debito: '', credito: '', valor: '' });
+  const divisaoVazia = (): Divisao => ({ banco: '', data: '', valor: '', debitoAntes: '', partes: [{ debito: '', valor: '' }, { debito: '', valor: '' }, { debito: '', valor: '' }] });
+  const [dv, setDv] = useState<Divisao>(divisaoVazia);
+  const faltaDv = problemaDaDivisao(dv);
+  const parte = (i: number, mudar: Partial<Divisao['partes'][number]>) => setDv({ ...dv, partes: dv.partes.map((p, j) => (j === i ? { ...p, ...mudar } : p)) });
+  const [rz, setRz] = useState({ conta: '', mes: '', ate: '' });
+  const [pesquisaF7, setPesquisaF7] = useState('');
+  const faltaV = problemaDoValorNovo(v);
+  const faltaEx = problemaDaExclusao(ex);
+  const faltaRz = /^[0-9]{1,10}$/.test(rz.conta) && mesDoRazao(rz.mes) && (!rz.ate.trim() || mesDoRazao(rz.ate) >= mesDoRazao(rz.mes)) ? '' : 'a conta e o mês (MM/AAAA)';
+  // a conta do INSS a recolher chega depois (o balancete carrega): entra no Crédito e na Devedora nova enquanto estão vazios
+  useEffect(() => {
+    if (!contaInss) return;
+    setL(a => (a.credito ? a : { ...a, credito: contaInss }));
+    setX(a => (a.debito ? a : { ...a, debito: contaInss }));
+    setV(a => (a.debito ? a : { ...a, debito: contaInss }));
+  }, [contaInss]);
+  const faltaL = problemaDoLancamento(l);
+  const faltaX = problemaDaTroca(x);
+  const campo = (rotulo: string, valor: string, mudar: (v: string) => void, largura: number, dica?: string) => (
+    <label className="hint" style={{ display: 'inline-flex', flexDirection: 'column', gap: 2 }}>
+      {rotulo}
+      <input className="input input-sm" style={{ width: largura }} value={valor} placeholder={dica} onChange={e => { c.limparErro(); mudar(e.target.value); }} />
+    </label>
+  );
+  const espera = c.ocupado ? 'Espere o pedido que está no robô' : '';
+  return (
+    <FaixaQueAbre titulo="Corrigir no Alterdata pelo robô" qtd={c.itens.length} aviso={c.itens.some(i => i.situacao === 'erro')}>
+      <div className="imp-mov-caixa">
+        {!c.disponivel ? <p className="hint">O robô do PC não está ligado para a sua conta: corrija no Alterdata.</p> : (
+          <>
+            <p className="hint">Lançar: um lançamento novo no lote MOVIMENTO do ano, que já existe.</p>
+            <div className="btn-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              {campo('Data', l.data, v => setL({ ...l, data: v }), 100, 'dd/mm/aaaa')}
+              {campo('Débito', l.debito, v => setL({ ...l, debito: v }), 80)}
+              {campo('Crédito', l.credito, v => setL({ ...l, credito: v }), 80)}
+              {campo('Valor', l.valor, v => setL({ ...l, valor: v }), 100, '0,00')}
+              {campo('Histórico', l.historico, v => setL({ ...l, historico: v }), 320)}
+              <button type="button" className="btn btn-primary btn-sm" disabled={!!faltaL || c.ocupado} title={espera || (faltaL ? 'Falta ' + faltaL : 'Mostra o lançamento e pede o ok')}
+                onClick={() => { void c.lancar(l).then(ok => { if (ok) setL({ data: '', debito: '', credito: contaInss, valor: '', historico: '' }); }); }}>
+                <Icone nome="robo" />Lançar
+              </button>
+            </div>
+            <p className="hint" style={{ marginTop: 12 }}>Trocar a devedora do pagamento: o pagamento do banco lançado com a devedora errada. O banco (o crédito) não muda.</p>
+            <div className="btn-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              {campo('Banco (crédito)', x.banco, v => setX({ ...x, banco: v }), 110)}
+              {campo('Data', x.data, v => setX({ ...x, data: v }), 100, 'dd/mm/aaaa')}
+              {campo('Valor', x.valor, v => setX({ ...x, valor: v }), 100, '0,00')}
+              {campo('Devedora de agora', x.debitoAntes, v => setX({ ...x, debitoAntes: v }), 120)}
+              {campo('Devedora nova', x.debito, v => setX({ ...x, debito: v }), 110)}
+              <button type="button" className="btn btn-primary btn-sm" disabled={!!faltaX || c.ocupado} title={espera || (faltaX ? 'Falta ' + faltaX : 'Mostra a troca e pede o ok')}
+                onClick={() => { void c.trocar(x).then(ok => { if (ok) setX({ banco: '', data: '', valor: '', debitoAntes: '', debito: contaInss }); }); }}>
+                <Icone nome="trocar" />Trocar a devedora do pagamento
+              </button>
+            </div>
+            <p className="hint" style={{ marginTop: 12 }}>Alterar o valor do pagamento: o lançamento do banco passa ao valor da guia sem a multa e os juros. Lance antes a multa e os juros contra o banco; o saldo do banco não muda.</p>
+            <div className="btn-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              {campo('Banco (crédito)', v.banco, b => setV({ ...v, banco: b }), 110)}
+              {campo('Data', v.data, b => setV({ ...v, data: b }), 100, 'dd/mm/aaaa')}
+              {campo('Devedora', v.debito, b => setV({ ...v, debito: b }), 90)}
+              {campo('Valor de agora', v.valor, b => setV({ ...v, valor: b }), 110, '0,00')}
+              {campo('Valor novo', v.valorNovo, b => setV({ ...v, valorNovo: b }), 110, '0,00')}
+              <button type="button" className="btn btn-primary btn-sm" disabled={!!faltaV || c.ocupado} title={espera || (faltaV ? 'Falta ' + faltaV : 'Mostra a alteração e pede o ok')}
+                onClick={() => { void c.alterarValor(v).then(ok => { if (ok) setV({ banco: '', data: '', debito: contaInss, valor: '', valorNovo: '' }); }); }}>
+                <Icone nome="lapis" />Alterar o valor
+              </button>
+            </div>
+            <p className="hint" style={{ marginTop: 12 }}>Dividir o pagamento: o lançamento do banco com uma devedora vira um múltiplo com várias (PIS e COFINS na mesma guia; principal e multa). Uma das partes é a devedora de agora; as partes somam o total. O banco (o crédito) não muda.</p>
+            <div className="btn-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              {campo('Banco (crédito)', dv.banco, b => setDv({ ...dv, banco: b }), 110)}
+              {campo('Data', dv.data, b => setDv({ ...dv, data: b }), 100, 'dd/mm/aaaa')}
+              {campo('Total', dv.valor, b => setDv({ ...dv, valor: b }), 100, '0,00')}
+              {campo('Devedora de agora', dv.debitoAntes, b => setDv({ ...dv, debitoAntes: b }), 120)}
+            </div>
+            <div className="btn-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              {dv.partes.map((p, i) => (
+                <span key={i} style={{ display: 'inline-flex', gap: 6, alignItems: 'flex-end' }}>
+                  {campo('Devedora ' + (i + 1), p.debito, b => parte(i, { debito: b }), 90)}
+                  {campo('Valor ' + (i + 1), p.valor, b => parte(i, { valor: b }), 100, '0,00')}
+                </span>
+              ))}
+              {dv.partes.length < 8 && (
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setDv({ ...dv, partes: [...dv.partes, { debito: '', valor: '' }] })}>
+                  <Icone nome="plus" />Parte
+                </button>
+              )}
+              <span className="hint">Soma {somaDaDivisao(dv) || '—'}</span>
+              <button type="button" className="btn btn-primary btn-sm" disabled={!!faltaDv || c.ocupado} title={espera || (faltaDv ? 'Falta ' + faltaDv : 'Mostra a divisão e pede o ok')}
+                onClick={() => { void c.dividir(dv).then(ok => { if (ok) setDv(divisaoVazia()); }); }}>
+                <Icone nome="lapis" />Dividir o pagamento
+              </button>
+            </div>
+            <p className="hint" style={{ marginTop: 12 }}>Excluir um lançamento (não se desfaz): o que bate na data, no valor, no débito e no crédito.</p>
+            <div className="btn-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              {campo('Data', ex.data, b => setEx({ ...ex, data: b }), 100, 'dd/mm/aaaa')}
+              {campo('Débito', ex.debito, b => setEx({ ...ex, debito: b }), 80)}
+              {campo('Crédito', ex.credito, b => setEx({ ...ex, credito: b }), 80)}
+              {campo('Valor', ex.valor, b => setEx({ ...ex, valor: b }), 100, '0,00')}
+              <button type="button" className="btn btn-outline btn-sm" disabled={!!faltaEx || c.ocupado} title={espera || (faltaEx ? 'Falta ' + faltaEx : 'Mostra o lançamento e pede o ok')}
+                onClick={() => { void c.excluir(ex).then(ok => { if (ok) setEx({ data: '', debito: '', credito: '', valor: '' }); }); }}>
+                <Icone nome="lixeira" />Excluir
+              </button>
+            </div>
+            <p className="hint" style={{ marginTop: 12 }}>Ver o razão de uma conta num mês ou de um mês a outro (o banco, a multa e os juros), sem mexer na grade.</p>
+            <div className="btn-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
+              {campo('Conta', rz.conta, b => setRz({ ...rz, conta: b }), 90)}
+              {campo('Mês', rz.mes, b => setRz({ ...rz, mes: b }), 90, 'MM/AAAA')}
+              {campo('Até (opcional)', rz.ate, b => setRz({ ...rz, ate: b }), 100, 'MM/AAAA')}
+              <button type="button" className="btn btn-outline btn-sm" disabled={!!faltaRz || c.ocupado} title={espera || (faltaRz ? 'Falta ' + faltaRz : 'Puxa o razão do mês pelo robô')}
+                onClick={() => { void c.verRazaoDoMes(rz.conta.trim(), rz.mes.trim(), rz.ate.trim()); }}>
+                {c.consultando ? <span className="btn-spinner" /> : <Icone nome="fileSearch" />}Ver o razão
+              </button>
+            </div>
+            {c.razaoDoMes && (
+              <div className="imp-mov" style={{ marginTop: 8 }}>
+                <p className="hint">Razão da conta {c.razaoDoMes.conta}{c.nomeDaConta(c.razaoDoMes.conta) ? ' · ' + c.nomeDaConta(c.razaoDoMes.conta) : ''}, {c.razaoDoMes.mes.slice(5, 7)}/{c.razaoDoMes.mes.slice(0, 4)}{c.razaoDoMes.ate !== c.razaoDoMes.mes ? ' a ' + c.razaoDoMes.ate.slice(5, 7) + '/' + c.razaoDoMes.ate.slice(0, 4) : ''}: saldo anterior {saldoBR(c.razaoDoMes.razao.saldoInicial)}, saldo final {saldoBR(c.razaoDoMes.razao.saldoFinal)}, {c.razaoDoMes.razao.lancamentos.length} lançamentos.</p>
+                <table className="table-compact">
+                  <thead><tr><th>Data</th><th>Contrapartida</th><th>Histórico</th><th className="num">Débito</th><th className="num">Crédito</th><th className="num">Saldo</th></tr></thead>
+                  <tbody>
+                    {c.razaoDoMes.razao.lancamentos.map((l, i) => (
+                      <tr key={i}>
+                        <td>{dataBR(l.data)}</td>
+                        <td className="wrap">{l.contrapartida}{l.nomeContrapartida ? ' · ' + l.nomeContrapartida : ''}</td>
+                        <td className="wrap">{l.historico}</td>
+                        <td className="num">{l.valor < 0 ? brl(l.valor) : ''}</td>
+                        <td className="num">{l.valor > 0 ? brl(l.valor) : ''}</td>
+                        <td className="num">{saldoBR(l.saldo)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {/* o Dar F7 nas linhas do período com a pesquisa, só se a soma zerar (09/12/2026, Vitor: "dá F7 no que dá aí") */}
+                {(() => {
+                  const rm = c.razaoDoMes;
+                  const ls = t.linhasDaConsulta(rm.razao, rm.mes, rm.ate, pesquisaF7);
+                  const soma = t.somaEmCentavos(ls);
+                  const falta = !ls.length ? 'nenhuma linha no período com essa pesquisa' : soma !== 0 ? 'a soma não zera' : pesquisaF7.trim() && !t.PESQUISA_DO_F7.test(pesquisaF7.trim()) ? 'a pesquisa com símbolos que o robô não aceita' : '';
+                  return (
+                    <div className="btn-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap', marginTop: 8 }}>
+                      {campo('Pesquisa (opcional)', pesquisaF7, setPesquisaF7, 200, 'ex.: ref. 03/2026, o valor, o DAE')}
+                      <span className="hint">{ls.length} linha{ls.length === 1 ? '' : 's'} de {rm.mes.slice(5, 7)}/{rm.mes.slice(0, 4)}{rm.ate !== rm.mes ? ' a ' + rm.ate.slice(5, 7) + '/' + rm.ate.slice(0, 4) : ''}{pesquisaF7.trim() ? ' com a pesquisa' : ''} · soma <b className={soma !== 0 ? 'ext-neg' : undefined}>{saldoBR(soma / 100)}</b></span>
+                      <button type="button" className="btn btn-primary btn-sm" disabled={!!falta || c.ocupado} title={espera || (falta ? 'Não dá: ' + falta : 'Mostra as linhas e pede o ok')}
+                        onClick={() => { void c.darF7(pesquisaF7); }}>
+                        <Icone nome="robo" />Dar F7
+                      </button>
+                    </div>
+                  );
+                })()}
+                {/* a conta conferida: o F7 nos grupos que zeram (09/12/2026, Vitor) */}
+                {!c.ocupado && <DarF7NosZerados codigo={c.codigo} empresa={c.empresa} conta={c.razaoDoMes.conta} razao={c.razaoDoMes.razao} />}
+              </div>
+            )}
+          </>
+        )}
+        {c.erro && <p className="ext-neg">{c.erro}</p>}
+        {c.itens.length > 0 && (
+          <div className="imp-mov" style={{ marginTop: 12 }}>
+            <table className="table-compact">
+              <thead><tr><th>Pedido</th><th>O quê</th><th>Situação</th></tr></thead>
+              <tbody>
+                {c.itens.map(i => (
+                  <tr key={i.id}>
+                    <td>{TIPO[i.tipo]}</td>
+                    <td className="wrap">{i.resumo}</td>
+                    <td>
+                      {i.situacao === 'andando' ? <span className="hint"><span className="btn-spinner" /> {c.rotulo} {SITUACAO.andando}</span>
+                        : i.situacao === 'feito' ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icone nome="check" width={14} height={14} />{SITUACAO.feito}</span>
+                          : <span className="ext-neg" title={i.erro}>{SITUACAO[i.situacao]}{i.erro ? ': ' + i.erro : ''}</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {c.itens.every(i => i.situacao !== 'andando') && <p className="hint">Depois de corrigir, puxe o razão de novo para a grade conferir.</p>}
+          </div>
+        )}
+      </div>
+    </FaixaQueAbre>
   );
 }
 
@@ -137,6 +381,8 @@ export function InssDaEtapa({ inss, conferir, teste = [], folha, so, conferencia
                   </tbody>
                 </table>
               </div>
+              {inss.historicos.itens.length > 0 && <CompetenciaNoHistorico h={inss.historicos} />}
+              <CorrigirPeloRobo c={inss.correcoes} contaInss={inss.contaInss.trim()} />
               <FaixaQueAbre titulo="Lançamentos sugeridos" qtd={inss.sugestoes.length} aviso={inss.sugestoes.length > 0}>
                 <div className="imp-mov-caixa">
                   {/* numa linha só (Vitor, 08/10/2026): o período, a conta do INSS a recolher (o mesmo menu de conta da tabela;
@@ -161,7 +407,7 @@ export function InssDaEtapa({ inss, conferir, teste = [], folha, so, conferencia
                   {!inss.sugestoes.length ? <p className="hint">Nada a lançar: o razão bate com as guias.</p> : (
                     <div className="imp-mov">
                       <table className="table-compact">
-                        <thead><tr><th>Mês</th><th>Débito</th><th className="num">Valor</th><th>Histórico</th></tr></thead>
+                        <thead><tr><th>Mês</th><th>Débito</th><th className="num">Valor</th><th>Histórico</th><th><span className="sr-only">Lançar</span></th></tr></thead>
                         <tbody>
                           {inss.sugestoes.map(s => (
                             <tr key={s.id}>
@@ -174,9 +420,18 @@ export function InssDaEtapa({ inss, conferir, teste = [], folha, so, conferencia
                               </td>
                               <td className="num">{s.valor}</td>
                               <td className="wrap">{s.historico}</td>
+                              <td>
+                                {inss.correcoes.disponivel && (
+                                  <button type="button" className="btn btn-outline btn-sm" disabled={inss.correcoes.ocupado || !!problemaDoLancamento(s.paraLancar)}
+                                    title={inss.correcoes.ocupado ? 'Espere o pedido que está no robô' : problemaDoLancamento(s.paraLancar) ? 'Falta ' + problemaDoLancamento(s.paraLancar) : 'Mostra o lançamento e pede o ok'}
+                                    onClick={() => { void inss.correcoes.lancar(s.paraLancar); }}>
+                                    Lançar
+                                  </button>
+                                )}
+                              </td>
                             </tr>
                           ))}
-                          <tr className="imp-mov-anterior"><td colSpan={2}>Total</td><td className="num">{inss.totalSugerido}</td><td /></tr>
+                          <tr className="imp-mov-anterior"><td colSpan={2}>Total</td><td className="num">{inss.totalSugerido}</td><td /><td /></tr>
                         </tbody>
                       </table>
                     </div>
@@ -201,6 +456,9 @@ export function InssDaEtapa({ inss, conferir, teste = [], folha, so, conferencia
               )}
             </>
           )}
+          {/* sem o razão e as guias do INSS, o cartão não abre; o Corrigir pelo robô (o Ver o razão de qualquer conta e o Dar F7) fica
+              aqui fora (09/12/2026: a 49, o F7 da 21601) */}
+          {!inss.pronto && <CorrigirPeloRobo c={inss.correcoes} contaInss={inss.contaInss.trim()} />}
         </div>}
         {fgts && (!so || so === 'fgts') && <RazaoDaFolha vm={fgts} dev={dev} />}
         {conferenciaFgts && (!so || so === 'fgts') && <FgtsDaEtapa vm={conferenciaFgts} />}

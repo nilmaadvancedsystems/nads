@@ -9,6 +9,7 @@ import { Alerta, CampoArquivos, Icone, MenuSuspenso, Segmentado, Vazio } from '@
 import { VerANota } from '../../fiscal/partes/VerANota';
 import { AnoDoLcdpr } from './AnoDoLcdpr';
 import { BiparNotas } from './BiparNotas';
+import { ConferirPapeis } from './ConferirPapeis';
 import { JanelaDoLancamento } from './JanelaDoLancamento';
 import { useLancamentosLcdpr } from './useLancamentosLcdpr';
 
@@ -21,6 +22,7 @@ export function LancamentosLcdpr({ abrirMes }: { abrirMes: (mes: string) => void
     <>
       {vm.aberto !== null && <JanelaDoLancamento key={vm.aberto} id={vm.aberto} fechar={vm.fechar} />}
       {vm.bipando && <BiparNotas fechar={vm.fecharBipar} />}
+      {vm.conferindoPapeis && <ConferirPapeis fechar={vm.fecharPapeis} />}
       {vm.vendo && <VerANota nota={vm.vendo.nota} codigo={vm.empresa} competencia={vm.vendo.competencia} fechar={vm.fecharNota} />}
       {vm.desfazer && (
         <Alerta tom="ok" titulo={vm.desfazer.titulo} onFechar={vm.esquecerDesfazer}>
@@ -57,6 +59,7 @@ export function LancamentosLcdpr({ abrirMes }: { abrirMes: (mes: string) => void
           </button>
         )}
         <button type="button" className="btn btn-outline" disabled={!vm.carregada || !!vm.erro} onClick={vm.abrirBipar} title="Com a nota na mão: leia o código de barras e marque o dia e o banco em que foi paga"><Icone nome="codigoBarras" />Bipar notas</button>
+        <button type="button" className="btn btn-outline" disabled={!vm.carregada || !!vm.erro} onClick={vm.abrirPapeis} title="O PDF que a impressora digitalizou: o nads lê cada página, confronta com as notas do SIEG e mostra a página para marcar o dia e o banco"><Icone nome="fileSearch" />Conferir papéis</button>
         <button type="button" className="btn btn-primary" disabled={!vm.carregada} onClick={vm.novoLancamento}><Icone nome="plus" />Novo lançamento</button>
       </div>
 

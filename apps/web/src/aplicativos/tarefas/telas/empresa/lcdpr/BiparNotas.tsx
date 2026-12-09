@@ -23,8 +23,9 @@ function MontarPilha({ vm }: { vm: VmDeBipar }) {
   );
 }
 
-function NotaParaPagar({ vm, nota }: { vm: VmDeBipar; nota: NonNullable<VmDeBipar['nota']> }) {
-  const p = useNotaParaPagar(vm, nota.lancamento);
+/** A nota para marcar o dia e o banco (também no "Conferir papéis", com o vencimento do boleto como dia sugerido). */
+export function NotaParaPagar({ vm, nota, diaSugerido }: { vm: VmDeBipar; nota: NonNullable<VmDeBipar['nota']>; diaSugerido?: string }) {
+  const p = useNotaParaPagar(vm, nota.lancamento, diaSugerido);
   return (
     <form className="lcdpr-bipar-nota" onSubmit={e => { e.preventDefault(); void p.gravar(); }}>
       <div className="lcdpr-bipar-quem">

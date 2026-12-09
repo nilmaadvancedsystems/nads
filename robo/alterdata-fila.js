@@ -123,6 +123,8 @@ function linhasDoRazao(arquivo) {
   } catch (_) { return -1; }
 }
 const CLIQUE_MS = 700;
+// o teto que um roteiro pode pedir para o pedido inteiro (o razão grande, 09/12/2026): 60 min
+const MAX_PRAZO_MIN = 60;
 
 // O Contábil que não responde (07/11/2026: 38 pedidos da 571 seguidos, todos "a janela não abriu", um por minuto depois de um
 // reinício): três falhas de ambiente seguidas fecham e reabrem o Contábil uma vez (reabrirContabil); se continuar, a fila
@@ -171,7 +173,7 @@ function mensagemClara(classe, erros, extra) {
 }
 
 function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, painel = null, limiteMs = 9 * 60 * 1000, apagarPasta = true,
-  reabrirContabil = null, pausaMs = 30 * 60 * 1000, pausaSemTelaMs = 5 * 60 * 1000, pausaRemotoMs = 5 * 60 * 1000, pausado = () => false, parado = () => false, copiarPara = '',
+  reabrirContabil = null, pausaMs = 30 * 60 * 1000, pausaSemTelaMs = 5 * 60 * 1000, pausaRemotoMs = 5 * 60 * 1000, pausado = () => false, parado = () => false, genteNoPc = null, genteNoPcMs = 5000, copiarPara = '',
   limparTela = null, cancelarVerificarMs = 2000 }) {
   const fila = [];
   let ocupado = false;
@@ -294,11 +296,27 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     ordenar();
   }
 
+  let avisouGente = false, relogioGente = null;
   async function proximo() {
     if (ocupado) return;
     if (!fila.length) { while (esperando.length) esperando.shift()(); return; }
     // pausado pela Central dos robôs: ninguém novo começa; retomar() põe a fila para andar de novo
     if (pausado()) { while (esperando.length) esperando.shift()(); return; }
+    // alguém mexendo no PC (09/12/2026, o Vitor: "quando eu tiver mexendo, nao inicie o robo, ta baguncando tudo"): nenhum
+    // pedido novo começa; olha de novo a cada genteNoPcMs. O que já está rodando segue (para esse, a barra tem o Pausar)
+    if (genteNoPc) {
+      ocupado = true;
+      let mexendo = false;
+      try { mexendo = !!(await genteNoPc()); } catch (_) { mexendo = false; }
+      ocupado = false;
+      if (mexendo) {
+        if (!avisouGente) { avisouGente = true; log('Alterdata: tem alguém mexendo no PC; o próximo pedido espera'); }
+        clearTimeout(relogioGente);
+        relogioGente = setTimeout(proximo, genteNoPcMs);
+        return;
+      }
+      if (avisouGente) { avisouGente = false; log('Alterdata: ninguém mexe no PC; sigo a fila'); }
+    }
     if (emPausa()) {
       // pausada: ninguém roda; os pedidos que esperam ficam marcados (uma vez) como "esperando o Contábil"
       ocupado = true;
@@ -334,15 +352,36 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
   async function comPrazo(relatorio, args, passo, clique, idDoPedido) {
     const ctl = new AbortController();
     let relogio, vigia;
+    // o prazo conta desde o último passo (09/12/2026): a exclusão de 5 lançamentos anda, mas o Contábil às vezes leva 4 a 5 min
+    // para filtrar uma pesquisa, e os 9 min do pedido inteiro paravam no meio um pedido que estava andando. Agora para o que fica
+    // limiteMs sem andar nenhum passo, e nenhum passa de 3 vezes o limiteMs no total
+    let falta = limiteMs, total = 3 * limiteMs, antes = Date.now(), ultimoPasso = Date.now(), teto = 3 * limiteMs;
+    const comeco = Date.now();
+    const andouUmPasso = (...a) => { ultimoPasso = Date.now(); return passo(...a); };
+    // o razão grande (09/12/2026, o Caixa da 66 com 39 mil lançamentos: a consulta e o Excel levam muitos minutos, e não há relatório
+    // mais leve): o roteiro diz que está vivo enquanto o Contábil trabalha (VIVO:, vale como passo, sem ir para a lista de passos) e,
+    // quando vê que é grande, pede um teto maior (PRAZO: <min>, até MAX_PRAZO_MIN). O que fica parado de verdade para do mesmo jeito
+    const extra = {
+      vivo: () => { ultimoPasso = Date.now(); },
+      prazo: min => {
+        const novo = Math.min(Math.max(Number(min) || 0, 0), MAX_PRAZO_MIN) * 60 * 1000;
+        if (novo <= teto) return;
+        total += novo - teto; teto = novo;
+        log('Alterdata: o roteiro pediu mais tempo: até ' + Math.round(novo / 60000) + ' min no total (' + Math.round((Date.now() - comeco) / 60000) + ' min até agora)');
+      },
+    };
     const prazo = new Promise(resolve => {
       // parado pelo Pausar da barra (08/12/2026), o tempo não conta
-      let falta = limiteMs, antes = Date.now();
       const olhar = () => {
-        if (!parado()) falta -= Date.now() - antes;
-        antes = Date.now();
-        if (falta > 0) { relogio = setTimeout(olhar, Math.min(falta, 1000)); return; }
+        const agora = Date.now();
+        if (ultimoPasso > antes) { falta = limiteMs - (agora - ultimoPasso); total -= agora - antes; }
+        else if (!parado()) { falta -= agora - antes; total -= agora - antes; }
+        antes = agora;
+        if (falta > 0 && total > 0) { relogio = setTimeout(olhar, Math.min(falta, total, 1000)); return; }
         ctl.abort();
-        resolve({ ok: false, prazo: true, erro: 'passou de ' + Math.round(limiteMs / 60000) + ' min sem terminar; o robô parou e seguiu a fila' });
+        resolve({ ok: false, prazo: true, erro: total > 0
+          ? 'passou de ' + Math.round(limiteMs / 60000) + ' min sem andar; o robô parou e seguiu a fila'
+          : 'passou de ' + Math.round(teto / 60000) + ' min sem terminar; o robô parou e seguiu a fila' });
       };
       relogio = setTimeout(olhar, Math.min(falta, 1000));
     });
@@ -356,7 +395,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       }, cancelarVerificarMs);
     });
     try {
-      return await Promise.race([rodar(relatorio, args, passo, ctl.signal, clique).catch(e => ({ ok: false, erro: e.message })), prazo, cancelou]);
+      return await Promise.race([rodar(relatorio, args, typeof passo === 'function' ? andouUmPasso : passo, ctl.signal, clique, extra).catch(e => ({ ok: false, erro: e.message })), prazo, cancelou]);
     } finally { clearTimeout(relogio); clearInterval(vigia); pararAgora = null; }
   }
 
@@ -635,9 +674,32 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // e "editar" (troca a conta credora do lançamento da primeira linha, só se o valor e o crédito antigo baterem)
     const L = p.lancamento && typeof p.lancamento === 'object' ? p.lancamento : {};
     const contaOk = v => typeof v === 'string' && /^[0-9]{1,10}$/.test(v);
+    const valorTotalOk = v => v === undefined || (typeof v === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(v));
+    const centavos = v => Number(String(v).replace(/\./g, '').replace(',', ''));
+    const abertaParaF7 = x => typeof x.status === 'string' && /^(n[aã]o conciliado|pendente)$/i.test(x.status.trim());
     const lancamento = !razaoConta ? null
       : L.acao === 'explorarLote' && typeof L.lote === 'string' && /^[A-Za-z0-9 /]{1,40}$/.test(L.lote) ? { acao: L.acao, lote: L.lote }   // a pesquisa pela descrição (07/12/2026): só olha
-      : ['explorar', 'explorarInserir', 'explorarLote', 'conciliar'].includes(L.acao) ? { acao: L.acao }
+      // o F7 linha a linha (09/12/2026, o Vitor: "pesquisa valor por valor, seleciona o lançamento, aperta F7"): até 40 linhas, cada uma
+      // com a data, o valor e o lado da conta consultada; os créditos e os débitos têm de fechar exatos
+      // nenhum F7 numa linha já conciliada (09/12/2026, depois que o Vitor corrigiu à mão a 21309 da 49): cada linha vem com o status
+      // do razão, e só "Não conciliado" ou "Pendente" passa
+      : L.acao === 'conciliar' && Array.isArray(L.itens) && L.itens.length >= 2 && L.itens.length <= 40
+        && L.itens.every(x => x && Object.keys(x).every(k => ['data', 'valor', 'lado', 'linha', 'pesquisa', 'status'].includes(k)) && abertaParaF7(x)
+          && (x.pesquisa === undefined || (typeof x.pesquisa === 'string' && /^[A-Za-zÀ-ú0-9 .,'\/<>-]{1,60}$/.test(x.pesquisa))) && ['D', 'C'].includes(x.lado)
+          && Number.isInteger(x.linha) && x.linha >= 1 && x.linha <= 12
+          && typeof x.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(x.valor) && centavos(x.valor) > 0
+          && typeof x.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(x.data))
+        && L.itens.reduce((t, x) => t + (x.lado === 'D' ? -1 : 1) * centavos(x.valor), 0) === 0
+        ? { acao: 'conciliar', itens: L.itens.map(x => ({ data: x.data, valor: x.valor, lado: x.lado, linha: x.linha || 1, ...(x.pesquisa ? { pesquisa: x.pesquisa } : {}) })) }
+      // o F7 com a pesquisa (marca todas as linhas da consulta): os itens são todas as linhas que a consulta mostra, sem a "linha",
+      // cada uma com o status do razão; uma já conciliada recusa o pedido inteiro, e a soma tem de fechar
+      : L.acao === 'conciliar' && Array.isArray(L.itens) && L.itens.length >= 2 && L.itens.length <= 200
+        && L.itens.every(x => x && Object.keys(x).every(k => ['data', 'valor', 'lado', 'status'].includes(k)) && abertaParaF7(x) && ['D', 'C'].includes(x.lado)
+          && typeof x.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(x.valor) && centavos(x.valor) > 0
+          && typeof x.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(x.data))
+        && L.itens.reduce((t, x) => t + (x.lado === 'D' ? -1 : 1) * centavos(x.valor), 0) === 0
+        ? { acao: 'conciliar' }
+      : ['explorar', 'explorarInserir', 'explorarLote'].includes(L.acao) && L.itens === undefined ? { acao: L.acao }
         : L.acao === 'editar' && contaOk(L.credito) && contaOk(L.creditoAntes) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
           ? { acao: 'editar', credito: L.credito, creditoAntes: L.creditoAntes, valor: L.valor }
           // o "editar" com itens (08/12/2026, Vitor, na 66: "alterando as datas dos lançamentos para a do banco"): troca só a data, até 10
@@ -652,7 +714,19 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
           // e "inserir" (03/12/2026: um lançamento novo no lote MOVIMENTO [ano] já existente, desde 04/12/2026: a data, o valor, as contas e o histórico)
           // e "editarValor" (03/12/2026: o pagamento da rescisão pelo caixa vira o líquido do TRCT; a trava do nome exige "caixa")
           : L.acao === 'editarValor' && contaOk(L.debito) && contaOk(L.credito) && [L.valor, L.valorNovo].every(v => typeof v === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(v))
-            ? { acao: 'editarValor', valor: L.valor, valorNovo: L.valorNovo, debito: L.debito, credito: L.credito }
+            && valorTotalOk(L.valorTotal)
+            ? { acao: 'editarValor', valor: L.valor, valorNovo: L.valorNovo, debito: L.debito, credito: L.credito, ...(L.valorTotal ? { valorTotal: L.valorTotal } : {}) }
+          // o "dividirPartida" (09/12/2026, o Vitor: "duplo clique no lançamento e altere"; a 49, o DARF de 374,25 com PIS e COFINS juntos):
+          // vem como "editarDebito" com itens (a regra do banco já aceita): o valor é o total do lançamento, o debitoAntes a devedora de
+          // hoje e os itens as devedoras novas (2 a 8), uma delas a debitoAntes; a soma dos itens é o total. O banco (a conta) não muda
+          : L.acao === 'editarDebito' && L.debito === undefined && Array.isArray(L.itens) && L.itens.length >= 2 && L.itens.length <= 8
+            && contaOk(L.debitoAntes) && L.debitoAntes !== conta && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
+            && typeof L.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(L.data)
+            && L.itens.every(x => x && Object.keys(x).every(k => k === 'debito' || k === 'valor') && contaOk(x.debito) && x.debito !== conta
+              && typeof x.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(x.valor) && centavos(x.valor) > 0)
+            && L.itens.filter(x => x.debito === L.debitoAntes).length === 1 && new Set(L.itens.map(x => x.debito)).size === L.itens.length
+            && L.itens.reduce((t, x) => t + centavos(x.valor), 0) === centavos(L.valor)
+            ? { acao: 'dividirPartida', valor: L.valor, debitoAntes: L.debitoAntes, credito: conta, data: L.data, itens: L.itens.map(x => ({ debito: x.debito, valor: x.valor })) }
           // e "editarDebito" (03/12/2026: o pagamento do banco lançado com a devedora errada; o banco, a credora, nunca muda)
           : L.acao === 'editarDebito' && contaOk(L.debito) && contaOk(L.debitoAntes) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
             && (L.historicoCodigo === undefined || (typeof L.historicoCodigo === 'string' && /^[0-9]{1,6}$/.test(L.historicoCodigo)))
@@ -661,7 +735,10 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
             && (L.historico === undefined || (typeof L.historico === 'string' && /^[A-Za-zÀ-ú0-9 .,<>\/()º°-]{3,200}$/.test(L.historico)))
             // o Documento (03/12/2026, o ICMS antecipação: "no documento colocar o número do DAE")
             && (L.documento === undefined || (typeof L.documento === 'string' && /^[A-Za-z0-9 .\/-]{1,30}$/.test(L.documento)))
-            ? { acao: 'editarDebito', valor: L.valor, debito: L.debito, debitoAntes: L.debitoAntes, historicoCodigo: L.historicoCodigo || '', referencia: L.referencia || '', historico: L.historico || '', data: L.data || '', documento: L.documento || '' }
+            // o lançamento múltiplo (09/12/2026, a 66: o PIX de 5.928,18 com a partida de 154,20 no 10101): o valor é o da partida e o
+            // valorTotal, o do lançamento (o que a linha do banco mostra e a pesquisa procura); só a partida troca
+            && valorTotalOk(L.valorTotal)
+            ? { acao: 'editarDebito', valor: L.valor, debito: L.debito, debitoAntes: L.debitoAntes, historicoCodigo: L.historicoCodigo || '', referencia: L.referencia || '', historico: L.historico || '', data: L.data || '', documento: L.documento || '', ...(L.valorTotal ? { valorTotal: L.valorTotal } : {}) }
           // e "excluir" (04/12/2026: os pagamentos de energia da 237 em dobro pelo Caixa): data, valor, débito e crédito conferidos
           // no lançamento antes; com simular, responde Não à pergunta e devolve a foto
           : L.acao === 'excluir' && contaOk(L.debito) && contaOk(L.credito) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
@@ -683,9 +760,14 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
             && typeof L.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(L.data) && typeof L.historico === 'string' && /^[A-Za-zÀ-ú0-9 .,<>\/()º°-]{3,200}$/.test(L.historico)
             && (L.lote === undefined || (typeof L.lote === 'string' && /^[A-Za-zÀ-ú0-9 -]{1,40}$/.test(L.lote)))
             ? { acao: 'inserir', data: L.data, valor: L.valor, debito: L.debito, credito: L.credito, historico: L.historico, lote: L.lote || '' } : null;
+    // o lançamento que não passou na conferência (um F7 com linha já conciliada, por exemplo) recusa o pedido, em vez de virar só o razão
+    if (razaoConta && p.lancamento && !lancamento) {
+      return erro(L.acao === 'conciliar' ? 'F7 recusado: alguma linha já está conciliada, sem o status do razão ou não fecha' : 'pedido inválido (lançamento)');
+    }
     const soConsultar = razaoConta && (p.soConsultar === true || !!contrapartida || !!lancamento);
     // a pesquisa na Localização avançada (02/12/2026, a rescisão: o nome do funcionário)
-    const pesquisa = razaoConta && typeof p.pesquisa === 'string' && /^[A-Za-zÀ-ú0-9 .,'-]{1,60}$/.test(p.pesquisa) ? p.pesquisa : '';
+    // a competência do histórico ("<03/2026>", "ref. 03/2026") também (09/12/2026: o F7 nos zerados isola o grupo por ela)
+    const pesquisa = razaoConta && typeof p.pesquisa === 'string' && /^[A-Za-zÀ-ú0-9 .,'\/<>-]{1,60}$/.test(p.pesquisa) ? p.pesquisa : '';
     const nomeTem = (contrapartida || lancamento) && typeof p.contrapartidaNome === 'string' && /^[A-Za-zÀ-ú ]{1,40}$/.test(p.contrapartidaNome) ? p.contrapartidaNome : '';
     const fim = razaoConta && !soConsultar ? periodo(mesSeguinte)[1] : fimDoPedido;
     const lote = ate !== p.competencia ? p.competencia + ' a ' + ate : p.competencia;
@@ -700,7 +782,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (soConsultar) {
       // nada de planilha nem de limpar a tela: a consulta fica aberta para o próximo passo do Vitor
       try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ }
-      if (r.ok) await banco.atualizar(id, { status: 'pronto', erro: '', resultado: (lancamento && lancamento.acao === 'editarData' ? (lancamento.simular ? 'simulei (nada gravado) ' : 'data trocada em ') + (r.datas ?? '?') + ' de ' + lancamento.itens.length + (Array.isArray(r.falhas) && r.falhas.length ? ' (não foram: ' + r.falhas.slice(0, 10).join(' | ').slice(0, 400) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'excluirTodos' ? 'mandei excluir os ' + r.excluidos + ' lançamentos (confira consultando de novo), consulta de ' : lancamento && lancamento.acao === 'excluirVarios' ? 'excluídos ' + (r.excluidos ?? '?') + ' de ' + lancamento.itens.length + (Array.isArray(r.falhas) && r.falhas.length ? ' (não foram: ' + r.falhas.slice(0, 5).join(' | ').slice(0, 400) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'excluir' ? 'excluído o lançamento de ' + lancamento.data + ' de ' + lancamento.valor + ' (D ' + lancamento.debito + ' / C ' + lancamento.credito + '), consulta de ' : lancamento && lancamento.acao === 'editarDebito' ? 'lançamento de ' + lancamento.valor + ': débito ' + lancamento.debitoAntes + ' → ' + lancamento.debito + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 60) + ')' : '') + ', o banco ficou; consulta de ' : lancamento && lancamento.acao === 'conciliar' ? 'conciliado (F7) ' + (pesquisa ? '"' + pesquisa + '" ' : '') + 'em ' : lancamento && lancamento.acao === 'editarValor' ? 'pagamento de ' + lancamento.valor + ' → ' + lancamento.valorNovo + ' (C ' + lancamento.credito + (r.nomeConta ? ' ' + String(r.nomeConta).slice(0, 60) : '') + '), consulta de ' : lancamento && lancamento.acao === 'inserir' ? 'lançamento novo ' + lancamento.data + ' de ' + lancamento.valor + ': D ' + lancamento.debito + ' / C ' + lancamento.credito + (r.lote ? ' (' + String(r.lote).slice(0, 80) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'editar' ? 'lançamento de ' + lancamento.valor + ': crédito ' + lancamento.creditoAntes + ' → ' + lancamento.credito + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 80) + ')' : '') + ' em ' : contrapartida ? 'contrapartida trocada para ' + contrapartida + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 80) + ')' : '') + ' em ' : 'consultado ' + (pesquisa ? '"' + pesquisa + '" ' : '')) + inicio + ' a ' + fim + '; a tela ficou aberta', andamento: andamentoFim('pronto'), fimEm: agora() });
+      if (r.ok) await banco.atualizar(id, { status: 'pronto', erro: '', resultado: (lancamento && lancamento.acao === 'editarData' ? (lancamento.simular ? 'simulei (nada gravado) ' : 'data trocada em ') + (r.datas ?? '?') + ' de ' + lancamento.itens.length + (Array.isArray(r.falhas) && r.falhas.length ? ' (não foram: ' + r.falhas.slice(0, 10).join(' | ').slice(0, 400) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'excluirTodos' ? 'mandei excluir os ' + r.excluidos + ' lançamentos (confira consultando de novo), consulta de ' : lancamento && lancamento.acao === 'excluirVarios' ? 'excluídos ' + (r.excluidos ?? '?') + ' de ' + lancamento.itens.length + (Array.isArray(r.falhas) && r.falhas.length ? ' (não foram: ' + r.falhas.slice(0, 5).join(' | ').slice(0, 400) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'excluir' ? 'excluído o lançamento de ' + lancamento.data + ' de ' + lancamento.valor + ' (D ' + lancamento.debito + ' / C ' + lancamento.credito + '), consulta de ' : lancamento && lancamento.acao === 'editarDebito' ? 'lançamento de ' + lancamento.valor + ': débito ' + lancamento.debitoAntes + ' → ' + lancamento.debito + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 60) + ')' : '') + ', o banco ficou; consulta de ' : lancamento && lancamento.acao === 'conciliar' && lancamento.itens ? 'F7 em ' + (r.conciliados ?? '?') + ' de ' + lancamento.itens.length + ' linhas' + (Array.isArray(r.falhas) && r.falhas.length ? ' (não foram: ' + r.falhas.slice(0, 10).join(' | ').slice(0, 400) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'conciliar' ? 'conciliado (F7) ' + (pesquisa ? '"' + pesquisa + '" ' : '') + 'em ' : lancamento && lancamento.acao === 'dividirPartida' ? 'lançamento de ' + lancamento.valor + ' dividido: ' + lancamento.itens.map(x => 'D ' + x.debito + ' ' + x.valor).join(' + ') + ' / C ' + lancamento.credito + ', consulta de ' : lancamento && lancamento.acao === 'editarValor' ? 'pagamento de ' + lancamento.valor + ' → ' + lancamento.valorNovo + ' (C ' + lancamento.credito + (r.nomeConta ? ' ' + String(r.nomeConta).slice(0, 60) : '') + '), consulta de ' : lancamento && lancamento.acao === 'inserir' ? 'lançamento novo ' + lancamento.data + ' de ' + lancamento.valor + ': D ' + lancamento.debito + ' / C ' + lancamento.credito + (r.lote ? ' (' + String(r.lote).slice(0, 80) + ')' : '') + ', consulta de ' : lancamento && lancamento.acao === 'editar' ? 'lançamento de ' + lancamento.valor + ': crédito ' + lancamento.creditoAntes + ' → ' + lancamento.credito + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 80) + ')' : '') + ' em ' : contrapartida ? 'contrapartida trocada para ' + contrapartida + (r.nomeConta ? ' (' + String(r.nomeConta).slice(0, 80) + ')' : '') + ' em ' : 'consultado ' + (pesquisa ? '"' + pesquisa + '" ' : '')) + inicio + ' a ' + fim + '; a tela ficou aberta', andamento: andamentoFim('pronto'), fimEm: agora() });
       else {
         // a foto da tela quando parou (03/12/2026: a "Informação" do Contábil não se lê pelo texto; a foto fica no PC e vem junto)
         const arquivos = await fotoDoErro(id, r.erro);
@@ -1152,6 +1234,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const ok = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
     if (!ok.test(p.competencia || '') || !ok.test(p.ate || '')) { await banco.atualizar(id, { status: 'erro', erro: 'período inválido', andamento: fimSt('erro'), fimEm: agora() }); return; }
     const contaOk = v => typeof v === 'string' && /^[0-9]{1,10}$/.test(v);
+    const valorTotalOk = v => v === undefined || (typeof v === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(v));
     const pc = p.contas && typeof p.contas === 'object' ? p.contas : {};
     const contas = { rescisoes: contaOk(pc.rescisoes) ? pc.rescisoes : '21303', salarios: contaOk(pc.salarios) ? pc.salarios : '21301', inss: contaOk(pc.inss) ? pc.inss : '21401' };
     const corrigir = p.corrigir !== false;

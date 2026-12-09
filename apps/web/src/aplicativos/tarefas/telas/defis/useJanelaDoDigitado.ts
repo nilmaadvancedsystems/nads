@@ -41,7 +41,7 @@ export function useJanelaDoDigitado(codigo: number, ano: number, doAlterdata: Re
       setErro('');
       try {
         const coluna = (c: defis.ColunaDigitada) => Object.fromEntries(campos[c].map((v, i) => [defis.mesDaDefis(i), valorDigitado(v)]));
-        await alterdata.guardarDigitado(codigo, ano, defis.lerDigitado({ aluguel: coluna('aluguel'), parcelamento: coluna('parcelamento') }));
+        await alterdata.guardarDigitado(codigo, ano, defis.lerDigitado({ ...guardado.dados, aluguel: coluna('aluguel'), parcelamento: coluna('parcelamento') }));
         toast('Aluguel e parcelamento gravados');
         fechar();
       } catch (e) {

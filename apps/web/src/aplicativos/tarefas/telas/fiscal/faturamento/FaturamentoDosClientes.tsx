@@ -7,6 +7,7 @@
 // Esqueleto).
 import { baixarBytes, Dica, Esqueleto, Icone, MenuSuspenso, SeletorMes, useCarregando } from '@nads/ui';
 import { EmpresaDaBarra } from '../partes/EmpresaDaBarra';
+import { ListaDasEmpresas } from '../partes/ListaDasEmpresas';
 import { PainelDaEmpresa } from './PainelDaEmpresa';
 import { useFaturamentoDosClientes } from './useFaturamentoDosClientes';
 
@@ -16,7 +17,7 @@ export function FaturamentoDosClientes() {
   return (
     <section className="faturamento">
       <div className="tarefas-barra-topo">
-        <EmpresaDaBarra vm={vm} id="faturamento-empresas" />
+        <EmpresaDaBarra vm={vm} id="faturamento-empresas" comLista />
         <SeletorMes valor={vm.competencia} onMudar={vm.setCompetencia} rotulo="Competência" />
         <span className="tarefas-barra-espaco" />
         {/* a fonte numa dica (23/10/2026: sem o parágrafo de explicação) */}
@@ -31,27 +32,8 @@ export function FaturamentoDosClientes() {
       {vm.aberto ? (
         // a chave com o mês: trocar o mês volta o destaque para ele
         <PainelDaEmpresa key={vm.aberto.codigo + '|' + vm.competencia} cliente={vm.aberto} competencias={vm.competenciasDoPeriodo} rotuloDoPeriodo={vm.rotuloDoPeriodo} mesEscolhido={vm.competencia} />
-      ) : vm.carregando ? <Esqueleto linhas={6} numeros={3} /> : <Inicio />}
+      ) : vm.carregando ? <Esqueleto linhas={6} numeros={3} /> : <ListaDasEmpresas empresas={vm.paraEscolher} busca={vm.busca} escolher={vm.escolher} dica="clique para ver o faturamento" />}
     </section>
   );
 }
 
-/** sem empresa: o que a tela faz e os passos (o mesmo cartão da Projeção do Fator R) */
-function Inicio() {
-  const passos: [string, string][] = [
-    ['Escolha a empresa', 'pelo código ou pelo nome, na barra de cima'],
-    ['Escolha o mês', 'o gráfico mostra os 12 meses até ele, com o mês em destaque e as notas dele'],
-    ['Veja outro mês', 'clique num mês do gráfico para ver as notas dele, por comprador ou por CFOP'],
-  ];
-  return (
-    <div className="fsf-inicio">
-      <div className="fsf-inicio-titulo">
-        <span className="fsf-inicio-icone"><Icone nome="dinheiro" width={22} height={22} /></span>
-        <div><h2>Faturamento da empresa</h2><p>O faturado mês a mês, as notas emitidas, a receita declarada no PGDAS-D e as despesas do mês, como o cliente vê na Área do Cliente.</p></div>
-      </div>
-      <ol className="fsf-passos">
-        {passos.map(([t, d], i) => <li key={t}><b>{i + 1}</b><span><strong>{t}</strong>{d}</span></li>)}
-      </ol>
-    </div>
-  );
-}

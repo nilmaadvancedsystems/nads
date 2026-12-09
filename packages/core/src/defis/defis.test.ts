@@ -340,6 +340,14 @@ describe('preencher a planilha da DEFIS', () => {
     expect(dre.getCell('V3').value).toBe(0);
   });
 
+  it('o digitado na tela vale por cima, em azul, e o nome do sócio desce para os quadros', async () => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load((await preencherPlanilhaDaDefis(await modelo(), apurarDefis(2026, [janeiro]), { empresa: 'X', celulas: { 'DRE!AF3': 1234.5, 'Distribuição de Lucro!B36': 'Ana', 'DRE!A1': 9 } })).buffer);
+    expect(wb.getWorksheet('DRE')!.getCell('AF3').value).toBe(1234.5);
+    expect(wb.getWorksheet('DRE')!.getCell('AF3').font.color?.argb).toBe('FF1F4E9E');
+    expect(wb.getWorksheet('Distribuição de Lucro')!.getCell('B39').value).toBe('Ana');
+    expect(wb.getWorksheet('DRE')!.getCell('A1').value).not.toBe(9);
+  });
   it('recusa uma planilha que não é o modelo', async () => {
     const wb = new ExcelJS.Workbook();
     wb.addWorksheet('DRE').getCell('E2').value = 'OUTRA COISA';
