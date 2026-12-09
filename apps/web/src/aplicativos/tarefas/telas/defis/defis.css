@@ -22,3 +22,8 @@ html:has(.defis-papel)::-webkit-scrollbar,body:has(.defis-papel)::-webkit-scroll
 .defis-digitar-titulo{display:flex;align-items:center;justify-content:space-between;gap:8px;}
 /* o contorno do foco é o do campo inteiro (o R$ junto), não outro por dentro */
 .defis-digitar .cart-servicos-tabela td .campo-reais input[type="text"]:focus{outline:none !important;}
+/* a célula de digitar (09/12/2026): a mão e um contorno leve ao passar; o campo ocupa a célula inteira */
+.defis-folha .planilha-tabela td.editavel{cursor:text;}
+.defis-folha .planilha-tabela td.editavel:hover{box-shadow:inset 0 0 0 1px #8ab4f8;}
+.defis-folha .planilha-tabela td:has(> .planilha-campo){padding:0;box-shadow:inset 0 0 0 2px #1a73e8;}
+.defis-folha .planilha-campo{width:100%;height:100%;min-height:18px;box-sizing:border-box;border:0;outline:none;padding:1px 3px;font:inherit;color:#1f4e9e;background:#fff;text-align:inherit;}

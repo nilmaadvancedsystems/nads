@@ -1864,14 +1864,15 @@ service cloud.firestore {
       allow read: if ehAdmin() || doSetor('fiscal') || doSetor('dp');
       allow write: if false;
     }
-    // o aluguel e o parcelamento digitados na tela da DEFIS (08/12/2026), um documento por empresa e ano, com um valor por mês;
+    // o aluguel e o parcelamento digitados na tela da DEFIS (08/12/2026) e, desde 09/12, as células digitadas direto na planilha, um documento por empresa e ano, com um valor por mês;
     // quem vê a planilha digita, a gravação leva quem gravou e ninguém apaga
     // curta de propósito: a regra compilada tem o limite de 256.000 bytes do Firebase
     match /defisDigitado/{id} {
       allow read: if veADefis();
       allow create, update: if veADefis()
-        && request.resource.data.keys().hasOnly(['codigo', 'ano', 'aluguel', 'parcelamento', 'atualizadoEm', 'atualizadoPor', 'atualizadoPorUid'])
+        && request.resource.data.keys().hasOnly(['codigo', 'ano', 'aluguel', 'parcelamento', 'celulas', 'atualizadoEm', 'atualizadoPor', 'atualizadoPorUid'])
         && request.resource.data.aluguel.size() <= 12 && request.resource.data.parcelamento.size() <= 12
+        && request.resource.data.get('celulas', {}).size() <= 400
         && request.resource.data.atualizadoPorUid == request.auth.uid;
     }
     // o Balancete e o Razão do Alterdata tirados do backup (02/12/2026): um documento por empresa e mês, com as listas

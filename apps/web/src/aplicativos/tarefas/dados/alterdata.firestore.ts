@@ -160,7 +160,7 @@ export function criarAlterdataFirestore(quem: () => Quem): RepoAlterdata {
     async guardarDigitado(codigo, ano, d) {
       const q = quem();
       if (!q) throw new Error('Sem login.');
-      await setDoc(doc(db, defis.COLECAO_DO_DIGITADO, codigo + '_' + ano), { codigo, ano, aluguel: d.aluguel, parcelamento: d.parcelamento, atualizadoEm: new Date().toISOString(), atualizadoPor: q.nome.slice(0, 200), atualizadoPorUid: q.uid });
+      await setDoc(doc(db, defis.COLECAO_DO_DIGITADO, codigo + '_' + ano), { codigo, ano, aluguel: d.aluguel, parcelamento: d.parcelamento, celulas: d.celulas, atualizadoEm: new Date().toISOString(), atualizadoPor: q.nome.slice(0, 200), atualizadoPorUid: q.uid });
     },
     pedidos(codigo) {
       if (!daEmpresa.has(codigo)) {

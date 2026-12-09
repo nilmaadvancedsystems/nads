@@ -3,7 +3,7 @@
 // (lerPlanilhaNoNavegador); aqui só se desenha.
 import { entregas as e } from '@nads/core';
 import { BotaoFechar, Icone, useJanela } from '@nads/ui';
-import { memo, useRef, useState, type CSSProperties } from 'react';
+import { memo, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 
 const LARGURA_DO_NUMERO = 44;
 
@@ -33,8 +33,26 @@ function estiloDe(c: e.CelulaDaPlanilha): CSSProperties {
   };
 }
 
-/** a aba desenhada com a cara do Excel; `semReguas` tira as letras das colunas e os números das linhas (a DEFIS) */
-export const Folha = memo(function Folha({ aba, semReguas }: { aba: e.AbaDaPlanilha; semReguas?: boolean }) {
+/** a letra da coluna do Excel (0 = A) */
+export function letraDaColuna(n: number): string {
+  let s = '';
+  for (let x = n + 1; x > 0; x = Math.floor((x - 1) / 26)) s = String.fromCharCode(65 + ((x - 1) % 26)) + s;
+  return s;
+}
+
+/** o texto da célula no campo: sem o R$, sem o % e sem o traço do zero */
+const paraEditar = (texto: string) => texto.replace(/^R\$\s*/, '').replace(/%$/, '').replace(/^[-–]$/, '').trim();
+
+/**
+ * A aba desenhada com a cara do Excel; `semReguas` tira as letras das colunas e os números das linhas (a DEFIS). Com
+ * `editavel` e `aoEditar` (a DEFIS, 09/12/2026), a célula de digitar vira campo no clique: Enter ou sair grava, Esc desiste.
+ */
+export const Folha = memo(function Folha({ aba, semReguas, editavel, aoEditar }: { aba: e.AbaDaPlanilha; semReguas?: boolean; editavel?: (endereco: string) => boolean; aoEditar?: (endereco: string, texto: string) => void }) {
+  const [editando, setEditando] = useState('');
+  const terminar = (endereco: string, texto: string | null, antes: string) => {
+    setEditando('');
+    if (texto != null && texto.trim() !== antes) aoEditar?.(endereco, texto);
+  };
   const largura = (semReguas ? 0 : LARGURA_DO_NUMERO) + aba.colunas.reduce((t, c) => t + c.largura, 0);
   return (
     <table className="planilha-tabela" style={{ width: largura }}>
@@ -51,9 +69,23 @@ export const Folha = memo(function Folha({ aba, semReguas }: { aba: e.AbaDaPlani
         {aba.linhas.map(l => (
           <tr key={l.numero} style={{ height: l.altura }}>
             {!semReguas && <th scope="row">{l.numero}</th>}
-            {l.celulas.map(c => (
-              <td key={c.coluna} className={c.estilo?.quebra ? 'quebra' : undefined} colSpan={c.colunas > 1 ? c.colunas : undefined} rowSpan={c.linhas > 1 ? c.linhas : undefined} style={estiloDe(c)}>{c.texto}</td>
-            ))}
+            {l.celulas.map(c => {
+              const endereco = letraDaColuna(c.coluna) + l.numero;
+              const pode = !!aoEditar && !!editavel?.(endereco);
+              const antes = paraEditar(c.texto);
+              const tecla = (ev: KeyboardEvent<HTMLInputElement>) => {
+                if (ev.key === 'Enter') terminar(endereco, ev.currentTarget.value, antes);
+                if (ev.key === 'Escape') { ev.stopPropagation(); terminar(endereco, null, antes); }
+              };
+              return (
+                <td key={c.coluna} className={[c.estilo?.quebra && 'quebra', pode && 'editavel'].filter(Boolean).join(' ') || undefined} colSpan={c.colunas > 1 ? c.colunas : undefined} rowSpan={c.linhas > 1 ? c.linhas : undefined} style={estiloDe(c)}
+                  title={pode ? 'Clique para digitar' : undefined} onClick={pode && editando !== endereco ? () => setEditando(endereco) : undefined}>
+                  {editando === endereco
+                    ? <input className="planilha-campo" defaultValue={antes} autoFocus aria-label={'Célula ' + endereco} onKeyDown={tecla} onBlur={ev => terminar(endereco, ev.currentTarget.value, antes)} onFocus={ev => ev.currentTarget.select()} />
+                    : c.texto}
+                </td>
+              );
+            })}
           </tr>
         ))}
       </tbody>
