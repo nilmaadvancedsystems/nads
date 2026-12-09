@@ -82,8 +82,9 @@ export function Executor() {
     vm.empresa ? { nome: vm.empresa.nome, codigo: vm.empresa.codigo, caixa: vm.etapa?.razao?.conta === 'caixa' } : null);
   // a conferência do INSS (a etapa da folha): o razão do INSS a recolher × o PDF das guias pagas
   const inss = useInssDaEtapa(rota + '|' + (vm.etapa?.id || '') + '|' + periodo, vm.meses.length ? vm.meses : [vm.competencia], [], vm.empresa?.nome || '', vm.empresa?.codigo ?? null);
-  // o Replicar do ano anterior (09/12/2026): nas etapas do Passivo e do Resultado do Contábil, para o dono do robô de PC
-  const comReplicar = vm.departamento === 'contabil' && !!vm.etapa && ['Passivo', 'Resultado'].includes(vm.etapa.secao || '');
+  // o Replicar do ano anterior (09/12/2026): nas etapas do Passivo e do Resultado do Contábil e na Conferência fiscal (o PIS, a
+  // COFINS e o ICMS vêm do Fiscal; e o Passivo fica travado até a Preparação acabar), para o dono do robô de PC
+  const comReplicar = vm.departamento === 'contabil' && !!vm.etapa && (['Passivo', 'Resultado'].includes(vm.etapa.secao || '') || vm.etapa.id === 'fiscal');
   const replicar = useReplicarDoAnoAnterior({ empresa: comReplicar ? vm.empresa?.nome || '' : '', codigo: vm.empresa?.codigo ?? null, meses: vm.meses.length ? vm.meses : [vm.competencia], etapa: vm.etapa?.id || '' });
   // a tela da etapa (as ferramentas viraram telas da Tarefa, sem iframe): diz o que falta e oferece os dados de teste pelo
   // contexto (etapas/contexto.tsx); a ponte (etapas/ponte.tsx) leva os bancos sem movimento, o período e o Resolver
