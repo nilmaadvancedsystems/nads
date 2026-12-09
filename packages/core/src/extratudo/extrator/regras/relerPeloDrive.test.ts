@@ -29,4 +29,11 @@ describe('o importado do computador relido pelo PDF do Drive (Vitor, 26/10/2026)
     expect(leituraCobreOArquivo(junho, lido([]))).toBe(false);
     expect(leituraCobreOArquivo(junho, { ...lido(tres('2026-06')), erro: 'falhou' })).toBe(false);
   });
+  it('não troca pelo PDF do Drive que tem só uma parte do mês (09/12/2026, a 49: o abril do InfinitePay só até o dia 16)', () => {
+    const dia = (d: string) => [l(d, 1), l(d, 2), l(d, 3)];
+    const abril = arq('a', [...dia('2026-04-01'), ...dia('2026-04-16'), ...dia('2026-04-17'), ...dia('2026-04-30')]);
+    expect(leituraCobreOArquivo(abril, lido([...dia('2026-04-01'), ...dia('2026-04-16')]))).toBe(false);
+    // a leitura nova que só tira o lançamento falso (o dia segue lá) troca
+    expect(leituraCobreOArquivo(abril, lido([...dia('2026-04-01'), ...dia('2026-04-16'), ...dia('2026-04-17'), l('2026-04-30', 1), l('2026-04-30', 2)]))).toBe(true);
+  });
 });

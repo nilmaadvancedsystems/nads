@@ -37,9 +37,10 @@ import { dataBR } from './texto';
  * 25 = só no extrato do mês do balancete: no do mês seguinte ela segue pela Dt. movimento (o 24 a tirava dele, e na 237 a
  * devolução de 30/01 → 02/02, que o PDF de janeiro não traz, sumia; 02/12/2026); 26 = na Caixa por período escaneada, o valor que o
  * OCR estragou volta pela diferença dos saldos, e o extrato do aplicativo da Caixa é lido (extratoCaixa.ts; 07/12/2026, na 175); 27 = no da
- * Caixa com a Data Efetiva, o tipo do lançamento fica no lançamento dele, e não no anterior (07/12/2026, na 287).
+ * Caixa com a Data Efetiva, o tipo do lançamento fica no lançamento dele, e não no anterior (07/12/2026, na 287); 28 = no
+ * InfinitePay, o "Saldo final do período" grande do quadro do topo não vira lançamento sem histórico no dia 1º (09/12/2026, na 49).
  */
-export const VERSAO_DO_LEITOR = 27;
+export const VERSAO_DO_LEITOR = 28;
 
 export function empresaNova(nome: string): EmpresaExtrator {
   return { nome, arquivos: [], auditoria: [] };
@@ -187,7 +188,10 @@ export function extratosParaReler(e: EmpresaExtrator): ArquivoImportado[] {
  */
 export function tirarSobreposicaoDosExtratos(e: EmpresaExtrator, bancoDe: (a: ArquivoImportado) => string, agora: Date): { empresa: EmpresaExtrator; tirados: number } {
   const porBanco = new Map<string, ArquivoImportado[]>();
-  for (const a of e.arquivos) if (a.lado === 'banco') porBanco.set(bancoDe(a), [...(porBanco.get(bancoDe(a)) || []), a]);
+  // o importado com "Importar apenas novas" já saiu sem o que os outros tinham (mesma data e valor, contando as repetições): o
+  // que ficou nele é a mais de verdade, e não a página repetida (Vitor, 09/12/2026, na 49: os dois Pix de R$ 30,00 do mesmo
+  // dia, um no PDF de abril e o outro só no de maio, perdiam um)
+  for (const a of e.arquivos) if (a.lado === 'banco' && a.modo !== 'novas') porBanco.set(bancoDe(a), [...(porBanco.get(bancoDe(a)) || []), a]);
   const novos = new Map<string, Lancamento[]>();
   let tirados = 0;
   for (const arqs of porBanco.values()) {
@@ -258,7 +262,20 @@ export function leituraCobreOArquivo(a: ArquivoImportado, lido: ArquivoLido): bo
   const porMes = new Map<string, number>();
   for (const l of a.lancamentos) if (!mesImpossivel(a, l.data.slice(0, 7))) porMes.set(l.data.slice(0, 7), (porMes.get(l.data.slice(0, 7)) || 0) + 1);
   if (!porMes.size) return true;
-  return [...porMes].every(([m, n]) => n < 3 || lidos.has(m)) && [...porMes.keys()].some(m => lidos.has(m));
+  return [...porMes].every(([m, n]) => n < 3 || lidos.has(m)) && [...porMes.keys()].some(m => lidos.has(m)) && !perdeDias(a, lido);
+}
+
+/**
+ * A leitura nova tem menos lançamentos e deixa de fora dias inteiros que a guardada tinha (3 ou mais lançamentos no dia)? Então
+ * o PDF do Drive é outro, menor (Vitor, 09/12/2026, na 49: o "04-2026.pdf" do InfinitePay do Drive só ia até 16/04, e o completo
+ * estava ao lado como "04-2026 (1).pdf"; a releitura trocou os 1.075 lançamentos de abril por 529 e a segunda quinzena sumiu).
+ */
+function perdeDias(a: ArquivoImportado, lido: ArquivoLido): boolean {
+  if (lido.lancamentos.length >= a.lancamentos.length) return false;
+  const lidos = new Set(lido.lancamentos.map(l => l.data));
+  const porDia = new Map<string, number>();
+  for (const l of a.lancamentos) if (!mesImpossivel(a, l.data.slice(0, 7))) porDia.set(l.data, (porDia.get(l.data) || 0) + 1);
+  return [...porDia].some(([d, n]) => n >= 3 && !lidos.has(d));
 }
 
 /** O mês depois do mês em que o arquivo foi importado: o extrato não podia ter esse movimento (o ano foi lido errado). */

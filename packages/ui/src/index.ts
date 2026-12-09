@@ -11,7 +11,7 @@ export { useJanela } from './janela';
 export { FelizNadstal, NeveDeNatal, PiscaPisca, PiscaPiscaColorido, rajadaDeNeve, TrenoDoPapaiNoel } from './natal';
 export { forcarNeveDaGaveta } from './natalGaveta';
 export { brincarNoTitulo } from './natalTitulo';
-export { AbasDaCasca, emAbaEscondida, type AbaDaCasca } from './abasDaCasca';
+export { AbasDaCasca, emAbaEscondida, type AbaDaCasca, type GrupoDaCasca } from './abasDaCasca';
 export { Casca, abrirBytesNaAba, baixarArquivo, baixarBytes, type SecaoCasca, type PaginaCasca } from './casca';
 export { EscolherEmpresa, type EmpresaNaLista, type PropsEscolherEmpresa } from './escolherEmpresa';
 export { LOGOS_BANDEIRAS } from './logosBandeiras';

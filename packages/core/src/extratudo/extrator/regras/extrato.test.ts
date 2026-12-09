@@ -131,6 +131,26 @@ describe('extrato em PDF', () => {
     expect(lancamentosDoPdf([p], 'banco', 2026).map(l => [l.data, l.valor])).toEqual([['2026-03-01', 10000], ['2026-03-01', -5000], ['2026-03-02', 2000]]);
   });
 
+  it('o InfinitePay: o "Saldo final do período" grande do quadro do topo não vira lançamento do dia 1º (09/12/2026, a 49)', () => {
+    const p = pagina([
+      [['Relatório', 16], ['de', 78], ['movimentações', 97]],
+      [['CLOUDWALK', 693], ['-0001', 741]],
+      [['01', 16], ['Ago,', 33], ['2026', 61], ['-31', 89], ['Ago,', 118], ['2026', 146], ['Valor', 760], ['em', 796], ['R$', 814]],
+      [['Saldo', 16], ['final', 41], ['do', 64], ['período', 77], ['Saldo', 421], ['inicial', 448], ['+', 778], ['1.524,03', 787]],
+      [['52.109,57', 16]],
+      [['Total', 421], ['de', 451], ['entradas', 466], ['+', 769], ['239.178,26', 778]],
+      [['Total', 421], ['de', 450], ['saídas', 464], ['-188.592,72', 770]],
+      [['Saldo', 421], ['final', 451], ['do', 479], ['período', 494], ['+', 773], ['52.109,57', 782]],
+      [['Data', 13], ['Hora', 97], ['Tipo', 164], ['de', 187], ['transação', 200], ['Nome', 299], ['Detalhe', 568], ['Valor', 788], ['(R$)', 813]],
+      [['01', 13], ['Ago,', 26], ['2026', 49], ['07:54', 97], ['Pix', 164], ['FULANO', 299], ['Recebido', 568], ['+30,00', 801]],
+      [['08:09', 97], ['Pix', 164], ['CICLANO', 299], ['Enviado', 568], ['-10,00', 801]],
+      [['Saldo', 97], ['do', 127], ['dia', 142], ['+', 790], ['1.544,03', 801]],
+    ]);
+    const r = extratoDoPdf([p], 'banco', 2026);
+    expect(r.lancamentos.map(l => [l.data, l.valor])).toEqual([['2026-08-01', 3000], ['2026-08-01', -1000]]);
+    expect(r.conferenciaPeloSaldo?.naoFecham ?? 0).toBe(0);
+  });
+
   it('o Nubank pelo OCR: o dia lido com letra ("O8FEV2026") e o ano em pedaço separado não viram lançamento (20/10/2026)', () => {
     const p = pagina([
       [['01', 57], ['DE', 70], ['FEVEREIRO', 84], ['DE', 137], ['2026', 151], ['VALORES', 469], ['EM', 513], ['R$', 528]],

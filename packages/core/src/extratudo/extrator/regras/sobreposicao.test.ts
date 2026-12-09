@@ -34,3 +34,13 @@ describe('o mesmo lançamento em dois extratos do mesmo banco (Vitor, 26/10/2026
     expect(r.empresa.arquivos.map(a => a.id)).toEqual(['a', 'b', 'r1', 'r2']);
   });
 });
+
+describe('o importado com "Importar apenas novas" não perde nada na sobreposição (09/12/2026, a 49)', () => {
+  it('o que ele tem é a mais de verdade: o segundo R$ 30,00 do dia continua', () => {
+    const abril = arq('abril', 'infinitepay', [l('2026-03-31', 3000), l('2026-03-31', 4800), l('2026-03-31', 3200)]);
+    const novas: ArquivoImportado = { ...arq('novas', 'infinitepay', [l('2026-03-31', 3000)]), modo: 'novas' };
+    const r = tirarSobreposicaoDosExtratos({ nome: 'T', auditoria: [], arquivos: [abril, novas] }, bancoDe, agora);
+    expect(r.tirados).toBe(0);
+    expect(r.empresa.arquivos.flatMap(a => a.lancamentos).filter(x => x.valor === 3000)).toHaveLength(2);
+  });
+});

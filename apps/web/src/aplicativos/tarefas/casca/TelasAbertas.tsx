@@ -3,10 +3,10 @@
 // teclado, os relógios) e voltam no clique. O que o robô trouxe enquanto a Importação estava escondida entra quando a pessoa
 // volta, uma vez só (useNotasDoRobo e os outros já sabem o que importaram).
 // A faixa das abas é da Casca (@nads/ui), que a recebe pelo AbasDaCasca; com uma aba só, ela não aparece.
-import { AbasDaCasca, type AbaDaCasca } from '@nads/ui';
+import { AbasDaCasca, type AbaDaCasca, type GrupoDaCasca } from '@nads/ui';
 import { Activity, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ContextType, type ReactNode } from 'react';
 import { UNSAFE_LocationContext as LocalCtx, useLocation, useNavigate, useNavigationType, useOutlet } from 'react-router';
-import { comNome, ehDeEmpresa, guardarAbas, lerAbas, navegou, semAAba, vizinha, type Aba, type Navegacao } from './abas';
+import { alternarGrupo, comNome, grupoDaTela, guardarAbas, lerAbas, moverAba, moverGrupo, navegou, semAAba, vizinha, type Aba, type Navegacao } from './abas';
 import { AbasCtx, NomearCtx, type EstadoDaNavegacao } from './abasAbertas';
 import { aplicacoesDe } from './navegacao';
 import { useOperador, type Operador } from './operador';
@@ -19,10 +19,25 @@ const TelaDaAba = memo(function TelaDaAba({ id, rota, local, nomear }: { id: num
 
 /** A aba na faixa; null = a pessoa não tem (mais) o aplicativo. */
 function naFaixa(a: Aba, ativa: boolean, apps: ReturnType<typeof aplicacoesDe>): AbaDaCasca | null {
-  const app = apps.find(x => x.id === (ehDeEmpresa(a.tela) ? 'minhas-empresas' : a.tela));
+  const app = apps.find(x => x.id === grupoDaTela(a.tela));
   if (!app) return null;
   const nome = a.nome || app.nome;
-  return { id: a.id, nome, dica: a.dica || nome, icone: app.icone, marca: app.marca, ativa };
+  return { id: a.id, nome, dica: a.dica || nome, icone: app.icone, marca: app.marca, ativa, grupo: app.id };
+}
+
+/** a cor do grupo de cada app (09/12/2026), pela ordem dele no menu: sempre a mesma para o mesmo app */
+const CORES_DOS_GRUPOS = ['var(--info)', 'var(--success)', 'var(--roxo)', 'var(--warn)', 'var(--ciano)', 'var(--danger)', 'var(--tab-active)'];
+
+const NENHUM: readonly string[] = [];
+
+/** Os grupos da faixa: os apps com duas abas ou mais. */
+function gruposDaFaixa(abas: readonly AbaDaCasca[], apps: ReturnType<typeof aplicacoesDe>, recolhidos: readonly string[]): GrupoDaCasca[] {
+  const quantas = new Map<string, number>();
+  for (const a of abas) if (a.grupo) quantas.set(a.grupo, (quantas.get(a.grupo) ?? 0) + 1);
+  return [...quantas].filter(([, n]) => n > 1).map(([id]) => {
+    const i = apps.findIndex(x => x.id === id);
+    return { id, nome: apps[i].nome, cor: CORES_DOS_GRUPOS[i % CORES_DOS_GRUPOS.length], recolhido: recolhidos.includes(id) };
+  });
 }
 
 function Telas({ quem }: { quem: string }) {
@@ -38,6 +53,7 @@ function Telas({ quem }: { quem: string }) {
   let estado = guardado;
   if (estado.local !== agora.local) { estado = navegou(estado, agora); setEstado(estado); }
   const { abas, ativa } = estado;
+  const recolhidos = estado.recolhidos ?? NENHUM;
   useEffect(() => { guardarAbas(quem, estado); }, [quem, estado]);
   const nomear = useCallback((id: number, nome: string, dica: string) => setEstado(e => comNome(e, id, nome, dica)), []);
 
@@ -62,6 +78,10 @@ function Telas({ quem }: { quem: string }) {
     const irPara = (a: Aba, replace: boolean) => { void navegar(a.url, { replace, state: { pelasAbas: true, pronta: a.montada } satisfies EstadoDaNavegacao }); };
     return {
       abas: visiveis,
+      grupos: gruposDaFaixa(visiveis, apps, recolhidos),
+      mover: (id: number, antesDe: number | null) => setEstado(e => moverAba(e, id, antesDe)),
+      moverGrupo: (grupo: string, antesDe: number | null) => setEstado(e => moverGrupo(e, grupo, antesDe)),
+      alternarGrupo: (grupo: string) => setEstado(e => alternarGrupo(e, grupo)),
       abrir: (id: number) => { const a = abas.find(x => x.id === id); if (a && id !== ativa) irPara(a, false); },
       fechar: (id: number) => {
         if (id !== ativa) { setEstado(e => semAAba(e, id)); return; }
@@ -70,7 +90,7 @@ function Telas({ quem }: { quem: string }) {
         if (v) irPara(v, true);
       },
     };
-  }, [abas, ativa, op, navegar]);
+  }, [abas, ativa, recolhidos, op, navegar]);
 
   return (
     <AbasCtx.Provider value={ctx}>

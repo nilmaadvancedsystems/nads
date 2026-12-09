@@ -551,7 +551,15 @@ function iniciarAlterdata(db, log) {
     volte = t.replace(/^CONFIRA:\s*/, '').replace(/^(VOLTE|CONFIRA)/, x => x[0] + x.slice(1).toLowerCase()).replace(/^./, x => x.toUpperCase());
     pausa.gravar(true); pausaLocal.definir('alterdata', true);
   };
-  if (DONO_UID && pausa.ler()) { pausaLocal.definir('alterdata', true); log('Alterdata: continuo pausado (a barra do PC)'); }
+  // a pausa que a espera de 10 s deixou (09/12/2026, desligada no mesmo dia) prendeu o robô, e a barra não abria para tirar:
+  // a pausa gravada antes desta correção não segura mais o robô ao reiniciar
+  const SOLTAR_PAUSA_ANTES = Date.parse('2026-12-09T12:55:00Z');
+  if (DONO_UID && pausa.ler()) {
+    let em = Date.now();
+    try { em = fs.statSync(ARQUIVO_PAUSA).mtimeMs; } catch (e) { /* segue pausado */ }
+    if (em < SOLTAR_PAUSA_ANTES) { pausa.gravar(false); log('Alterdata: soltei a pausa que sobrou da espera de 10 s'); }
+    else { pausaLocal.definir('alterdata', true); log('Alterdata: continuo pausado (a barra do PC)'); }
+  }
 
   // o que ficou no meio, nesta máquina, quando o robô reiniciou volta para a fila uma vez
   pedidos.where('status', '==', 'trabalhando').get().then(s => Promise.all(s.docs.filter(d => (d.data().onde || 'pc') === ONDE).map(d => {

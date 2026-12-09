@@ -204,11 +204,13 @@ export const APLICACOES: readonly Aplicacao[] = [
   ] },
   // as senhas gov.br e os certificados digitais, no cofre com a chave por pessoa (Vitor, 07/10/2026); todo o escritório
   { id: 'senhas', nome: 'Senhas', icone: 'lock', grupo: 'Escritório', pronta: true, paginas: [
-    { id: 'empresas', rotulo: 'Empresas', icone: 'briefcase', titulo: 'Gov.br e certificados' },
+    // os nomes novos (Vitor, 09/12/2026: "ao inves da aba chamar empresas, coloque o nome de certificados e o que esta escrito
+    // certificados coloca outro nome, ficou confuso pra mim"; "Contas GOV troca pra senhas gov"); os endereços continuam os mesmos
+    { id: 'empresas', rotulo: 'Certificados', icone: 'briefcase', titulo: 'Certificados e gov.br das empresas' },
     // o painel dos certificados: próximos a vencer, vencidos e válidos (07/10/2026)
-    { id: 'certificados', rotulo: 'Certificados', icone: 'barChart', titulo: 'Certificados' },
+    { id: 'certificados', rotulo: 'Vencimentos', icone: 'barChart', titulo: 'Vencimentos dos certificados' },
     // as contas gov.br de pessoas (CPF), importadas da planilha (Vitor, 07/10/2026)
-    { id: 'gov', rotulo: 'Contas gov.br', icone: 'usuario', titulo: 'Contas gov.br' },
+    { id: 'gov', rotulo: 'Senhas gov.br', icone: 'usuario', titulo: 'Senhas gov.br' },
     // "Liberação de acessos" (Vitor, 06/11/2026: era "Acesso"); o endereço segue /tarefas/senhas/acesso
     { id: 'acesso', rotulo: 'Liberação de acessos', icone: 'usuario', titulo: 'Liberação de acessos' },
   ] },
