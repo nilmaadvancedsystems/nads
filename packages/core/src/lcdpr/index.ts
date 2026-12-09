@@ -31,12 +31,12 @@ export {
   type AnoDoAlterdata, type ConferenciaComOAlterdata, type ItemDaConferencia, type LancamentoDoAlterdata, type ResultadoDaConferencia,
 } from './alterdata';
 export {
-  chaveDaNota, chaveValida, comContaDeCostume, contaDeCostume, ehCombustivel, dataDaNota, dataDoPagamento, lancamentoDaChave, lancamentosDoNumero, marcarPagamento, mesDaNotaDoLancamento, mesParaOndeFoi, partesDaChave, vieramDeOutroMes,
-  type NotaMovida, type PagamentoDaNota,
+  chaveDaNota, chaveValida, comContaDeCostume, contaDeCostume, ehCombustivel, dataDaNota, dataDoPagamento, dividirEmParcelas, lancamentoDaChave, lancamentosDoNumero, marcarPagamento, mesDaNotaDoLancamento, mesParaOndeFoi, partesDaChave, vieramDeOutroMes,
+  type NotaMovida, type PagamentoDaNota, type ParcelaPaga,
 } from './pagamento';
 export { FOLHA_E_GUIAS, anoDoLcdpr, type MesDoAno } from './ano';
 export {
-  chavesDoTexto, confrontarPapeis, documentosDoTexto, lerPagina, linhaDaConta, linhaDoBoleto, numeroCurto, referenciaDoTexto, ultimoDiaDoMes, vencimentoDoFator,
-  type ConfrontoDosPapeis, type DocumentoDoPapel, type PaginaLida, type SituacaoDoPapel, type TipoDoPapel,
+  chavesDoTexto, confrontarPapeis, documentosDoTexto, lerPagina, linhaDaConta, linhaDoBoleto, numeroCurto, parcelasDosBoletos, referenciaDoTexto, ultimoDiaDoMes, vencimentoDoFator,
+  type ConfrontoDosPapeis, type DocumentoDoPapel, type PaginaLida, type ParcelaDoPapel, type SituacaoDoPapel, type TipoDoPapel,
 } from './papel';
 export { TIPOS_DA_FOLHA, comInss, folhaParaMarcar, itensDaFolha, juntarFolha, lancamentoDaFolha, vencimentoDaGuia, type ItemDaFolha, type TipoDaFolha } from './folha';

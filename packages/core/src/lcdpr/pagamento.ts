@@ -158,3 +158,48 @@ export function mesParaOndeFoi(chave: string, mes: Pick<MesDoLcdpr, 'movidos'>):
 /** Limpar o mês: ficam as notas de outros meses pagas neste (o "Puxar do SIEG" do mês delas não as traria de volta). */
 export const vieramDeOutroMes = (m: Pick<MesDoLcdpr, 'competencia' | 'lancamentos'>): Lancamento[] =>
   m.lancamentos.filter(l => !!l.emissao && l.emissao.slice(0, 7) !== m.competencia);
+
+// ---------- a nota paga em parcelas ----------
+
+/** Uma parcela paga: o valor, o dia (aaaa-mm-dd) e a conta que pagou. */
+export interface ParcelaPaga { valor: number; data: string; conta: string }
+
+/**
+ * A nota paga em vários boletos (09/12/2026: "cada boleto com o seu PG Sicoob e o seu dia"; o livro caixa vale pelo dia
+ * em que cada um foi pago): a nota sai do mês dela, que guarda que ela foi tratada (o "Puxar do SIEG" não a traz de
+ * volta), e cada parcela entra no mês em que foi paga, com o valor dela, a conta e a marca "1/3" (a identidade da parcela
+ * no mês). `meses`: o mês da nota e os meses dos pagamentos, já lidos do banco. Devolve os meses que mudaram (para gravar),
+ * ou o problema.
+ */
+export function dividirEmParcelas(meses: readonly MesDoLcdpr[], id: number, parcelas: readonly ParcelaPaga[]): { meses: MesDoLcdpr[]; parcelas: Lancamento[] } | { erro: string } {
+  const origem = meses.find(m => m.lancamentos.some(l => l.id === id));
+  if (!origem) return { erro: 'A nota não está mais no mês. Feche e abra de novo.' };
+  if (parcelas.length < 2) return { erro: 'Uma parcela só: marque o pagamento da nota.' };
+  if (parcelas.some(p => !(p.valor > 0) || !p.data || !p.conta)) return { erro: 'Cada parcela precisa do valor, do dia e do banco.' };
+  const l = origem.lancamentos.find(x => x.id === id) as Lancamento;
+  if (l.parcela) return { erro: 'Esta já é uma parcela.' };
+  const k = chaveDoLancamento(l);
+  const porMes = new Map(meses.map(m => [m.competencia, { ...m, lancamentos: [...m.lancamentos] }]));
+  for (const p of parcelas) if (!porMes.has(p.data.slice(0, 7))) return { erro: 'O mês ' + p.data.slice(0, 7) + ' não foi lido.' };
+  const mudaram = new Set<string>([origem.competencia]);
+  const o = porMes.get(origem.competencia)!;
+  o.lancamentos = o.lancamentos.filter(x => x.id !== id);
+  o.importacoes = o.importacoes.map(i => (i.ids.includes(id) ? { ...i, ids: i.ids.filter(x => x !== id) } : i));
+  if (temIdentidade(l)) o.movidos = [...(o.movidos || []).filter(x => x.chave !== k), { chave: k, para: parcelas[0].data.slice(0, 7) }];
+  const n = parcelas.length;
+  const novas: Lancamento[] = [];
+  parcelas.forEach((p, i) => {
+    const c = p.data.slice(0, 7);
+    const m = porMes.get(c)!;
+    const parcela = (i + 1) + '/' + n;
+    const novo: Lancamento = {
+      ...l, id: Math.max(proximoIdDoMes(m.lancamentos, c), baseDoMes(c) + 1), valor: Math.round(p.valor * 100) / 100, data: p.data, contaCred: p.conta,
+      emissao: dataDaNota(l) || p.data, parcela, historico: (l.historico || '').trim() + ' - parcela ' + parcela,
+    };
+    // a mesma parcela gravada antes (dividiu de novo) dá lugar a esta
+    m.lancamentos = [...m.lancamentos.filter(x => chaveDoLancamento(x) !== chaveDoLancamento(novo)), novo];
+    novas.push(novo);
+    mudaram.add(c);
+  });
+  return { meses: [...mudaram].map(c => ({ ...porMes.get(c)!, baixadaEm: '', baixadaPor: '' })), parcelas: novas };
+}

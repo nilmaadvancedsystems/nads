@@ -243,6 +243,45 @@ VENCIMENTO 20/10/2026 TOTAL A PAGAR R$ 1.234,56
     const lancada = lanc({ id: baseDoMes('2026-09') + 1, origem: 'Manual', data: '2026-09-30', documento: '', cnpj: OUTRO, chave: undefined, valor: 1234.56 });
     expect(confrontarPapeis([conta], [lancada], ['2026-09']).documentos[0]).toMatchObject({ situacao: 'marcada' });
   });
+  it('a nota paga em três boletos: os três vão junto dela e viram as parcelas (o boleto de outra nota, não)', () => {
+    const parcela = (n: number, valor: string, venc: string) => ler(`Local de pagamento Vencimento ${venc}
+Beneficiário PECAS FICTICIAS 11.222.333/0001-81 Data documento 05/10/2026 Nº documento F54624/${n} Valor documento ${valor}`, 10 + n);
+    const outra = ler(`Local de pagamento Vencimento 21/08/2026 Beneficiário PECAS FICTICIAS 11.222.333/0001-81
+Data documento 29/07/2026 Nº documento 10386-P01 Valor documento 50,00`, 20);
+    const doSieg = lanc({ valor: 159.21, data: '2026-10-05' });
+    const c = confrontarPapeis([nf, parcela(1, '53,07', '05/11/2026'), parcela(3, '53,07', '05/01/2027'), parcela(2, '53,07', '05/12/2026'), outra], [doSieg], ['2026-10']);
+    const d = c.documentos.find(x => x.chave === NF)!;
+    expect(d.parcelas.map(p => [p.valor, p.vencimento])).toEqual([[53.07, '2026-11-05'], [53.07, '2026-12-05'], [53.07, '2027-01-05']]);
+    expect(c.documentos.some(x => x.tipo === 'Boleto' && x.numero === '10386')).toBe(true);
+  });
+  it('a DANFE que o OCR não leu (nem chave nem número) acha a nota do SIEG pela soma dos boletos', () => {
+    const borrada = ler('DANFE borrada 11.222.333/0001-81 sem mais nada', 1);
+    expect(borrada).toMatchObject({ tipo: 'NF-e', chave: '', numero: '' });
+    const parcela = (n: number, valor: string, venc: string) => ler(`Local de pagamento Vencimento ${venc}
+Beneficiário PECAS FICTICIAS 11.222.333/0001-81 Nº documento F5${n} Valor documento ${valor}`, 1 + n);
+    const doSieg = lanc({ valor: 6623.32 });
+    const outra = lanc({ id: baseDoMes('2026-10') + 7, documento: '10045', chave: undefined, valor: 5061.69 });
+    const c = confrontarPapeis([borrada, parcela(1, '2.207,77', '01/07/2026'), parcela(2, '2.207,77', '29/07/2026'), parcela(3, '2.207,78', '26/08/2026')], [doSieg, outra], ['2026-10']);
+    expect(c.documentos).toHaveLength(1);
+    expect(c.documentos[0]).toMatchObject({ situacao: 'bate', valor: 6623.32, lancamento: { documento: '4624' } });
+    expect(c.documentos[0].parcelas).toHaveLength(3);
+  });
+  it('sem os valores dos boletos lidos, o número da nota dentro do número do boleto ("F59985/1") acha a nota', () => {
+    const borrada = ler('DANFE borrada 11.222.333/0001-81', 1);
+    const b1 = ler('Local de pagamento Beneficiário 11.222.333/0001-81 Nº documento F54624/1 Valor documento ilegível', 2);
+    const doSieg = lanc({ valor: 6623.32 });
+    const outra = lanc({ id: baseDoMes('2026-10') + 7, documento: '10045', chave: undefined, valor: 5061.69 });
+    expect(confrontarPapeis([borrada, b1], [doSieg, outra], ['2026-10']).documentos[0]).toMatchObject({ situacao: 'bate', lancamento: { documento: '4624' } });
+  });
+  it('a nota já dividida em parcelas aparece como marcada (pelas parcelas)', () => {
+    const borrada = ler('DANFE borrada 11.222.333/0001-81', 1);
+    const b1 = ler('Local de pagamento Beneficiário 11.222.333/0001-81 Nº documento F54624/1 Valor documento 53,07', 2);
+    const p = (n: number) => lanc({ id: baseDoMes('2026-11') + n, chave: undefined, valor: 53.07, parcela: n + '/3', emissao: '2026-10-05', data: '2026-11-0' + n });
+    expect(confrontarPapeis([borrada, b1], [p(1), p(2), p(3)], ['2026-10', '2026-11']).documentos[0]).toMatchObject({ situacao: 'marcada' });
+  });
+  it('o CNPJ com a vírgula do OCR e o que gruda depois', () => {
+    expect(documentosDoTexto('18,460.972/0008-091E: PINTO')).toEqual(['18460972000809']);
+  });
   it('a página em branco é para passar de novo', () => {
     const branca: PaginaLida = ler('RECIBO DO PAGADOR', 9);
     expect(confrontarPapeis([branca], [], []).documentos[0].situacao).toBe('semLeitura');

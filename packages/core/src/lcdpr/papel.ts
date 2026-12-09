@@ -158,6 +158,11 @@ export function documentosDoTexto(texto: string): string[] {
     const d = soDigitos(m[1]);
     if (d.length === 14 ? cnpjValido(d) : cpfValido(d)) por(d);
   }
+  // o OCR troca o ponto pela vírgula e gruda o que vem depois ("18,460.972/0008-091E:"): o dígito verificador decide
+  for (const m of String(texto || '').matchAll(/(?<![\d])(\d{2}[.,]\s?\d{3}[.,]\s?\d{3}\s?\/\s?\d{4}\s?-\s?\d{2})/g)) {
+    const d = soDigitos(m[1]);
+    if (cnpjValido(d)) por(d);
+  }
   return saida;
 }
 
@@ -308,8 +313,31 @@ export interface DocumentoDoPapel {
   paginas: PaginaLida[];
   /** as páginas que vão junto: os boletos dele, o MDF-e e o CIOT do frete */
   boletos: PaginaLida[];
+  /**
+   * as parcelas que os boletos dele sugerem (dois ou mais boletos diferentes: a nota foi paga em vários dias), na ordem do
+   * vencimento; vazio com um boleto só
+   */
+  parcelas: ParcelaDoPapel[];
   lancamento: Lancamento | null;
   situacao: SituacaoDoPapel;
+}
+
+/** Uma parcela sugerida por um boleto da nota: o valor, o vencimento e a página. */
+export interface ParcelaDoPapel { valor: number; vencimento: string; numero: string; pagina: PaginaLida }
+
+/** Os boletos diferentes (pela linha digitável; sem ela, pelo número, o valor e o vencimento), na ordem do vencimento; com menos de dois, nenhum. */
+export function parcelasDosBoletos(boletos: readonly PaginaLida[]): ParcelaDoPapel[] {
+  const vistos = new Set<string>();
+  const saida: ParcelaDoPapel[] = [];
+  for (const b of boletos) {
+    if (b.tipo !== 'Boleto') continue;
+    const k = b.linha || [b.numero, b.valor, b.vencimento].join('|');
+    if (vistos.has(k)) continue;
+    vistos.add(k);
+    saida.push({ valor: b.valor, vencimento: b.vencimento, numero: b.numero, pagina: b });
+  }
+  saida.sort((a, b) => (a.vencimento || '9').localeCompare(b.vencimento || '9'));
+  return saida.length >= 2 ? saida : [];
 }
 
 export interface ConfrontoDosPapeis {
@@ -342,7 +370,7 @@ const situacaoDe = (l: Lancamento | null, semEle: SituacaoDoPapel): SituacaoDoPa
 export function confrontarPapeis(paginas: readonly PaginaLida[], lancs: readonly Lancamento[], mesesAbertos: readonly string[] = []): ConfrontoDosPapeis {
   const docs: DocumentoDoPapel[] = [];
   const novo = (p: PaginaLida, id: string): DocumentoDoPapel => {
-    const d: DocumentoDoPapel = { id, tipo: p.tipo, chave: p.chave, documento: p.documentos[0] || '', numero: p.numero, valor: p.valor, emissao: p.emissao, vencimento: p.tipo === 'Conta' ? p.vencimento : '', paginas: [p], boletos: [], lancamento: null, situacao: 'soNoPapel' };
+    const d: DocumentoDoPapel = { id, tipo: p.tipo, chave: p.chave, documento: p.documentos[0] || '', numero: p.numero, valor: p.valor, emissao: p.emissao, vencimento: p.tipo === 'Conta' ? p.vencimento : '', paginas: [p], boletos: [], parcelas: [], lancamento: null, situacao: 'soNoPapel' };
     docs.push(d);
     return d;
   };
@@ -439,8 +467,13 @@ export function confrontarPapeis(paginas: readonly PaginaLida[], lancs: readonly
     const doMesmo = (d: DocumentoDoPapel) => d.tipo !== 'Boleto' && documentosDe(d).some(x => raizes.includes(raiz(x)));
     const doFornecedor = docs.filter(doMesmo);
     const doValor = docs.filter(d => d.tipo !== 'Boleto' && mesmoValor(d.valor, b.valor) && d.boletos.every(x => x.tipo !== 'Boleto'));
+    // a parcela: o valor menor que o da nota e a mesma data de emissão (o boleto de outra nota é de outro dia)
+    const parcelaDe = (d: DocumentoDoPapel) => b.valor > 0 && d.valor > 0 && b.valor <= d.valor + 0.005 && (!b.emissao || !d.emissao || b.emissao === d.emissao);
     const dono = doFornecedor.find(d => mesmoValor(d.valor, b.valor))
       || doFornecedor.find(d => !!b.numero && numeroCurto(b.numero) === numeroCurto(d.numero))
+      // o número da nota dentro do número do boleto ("F59985/1" é a parcela 1 da 9985; "24758.862/2" da 24758862)
+      || doFornecedor.find(d => { const n = numeroCurto(d.numero); return n.length >= 3 && soDigitos(b.numero).includes(n); })
+      || (doFornecedor.length === 1 && parcelaDe(doFornecedor[0]) ? doFornecedor[0] : undefined)
       // um valor que o OCR não leu (ou leu errado): a única nota do fornecedor no papel é a dele
       || (doFornecedor.length === 1 && (!doFornecedor[0].valor || !b.valor || !doFornecedor[0].lancamento) ? doFornecedor[0] : undefined)
       // o boleto sem o CNPJ lido: a única nota com o mesmo valor (que ainda não tem boleto)
@@ -475,6 +508,32 @@ export function confrontarPapeis(paginas: readonly PaginaLida[], lancs: readonly
   const mesesDosPapeis = new Set(docs.map(d => (d.chave ? partesDaChave(d.chave).mes : (d.emissao || '').slice(0, 7))).filter(Boolean));
   const soNoSieg = lancs.filter(l => (l.origem === 'NF' || l.origem === 'CTe') && !l.emissao && !usados.has(l.id) && mesesDosPapeis.has((l.data || '').slice(0, 7)));
   const mesesParaPuxar = [...new Set(docs.filter(d => d.situacao === 'foraDoSieg').map(d => (d.chave ? partesDaChave(d.chave).mes : d.emissao.slice(0, 7))).filter(Boolean))].filter(m => !mesesAbertos.includes(m)).sort();
+  // as parcelas: os boletos diferentes do documento (o mesmo boleto passado duas vezes é um só)
+  for (const d of docs) d.parcelas = parcelasDosBoletos(d.boletos);
+  // a NF-e/CT-e que o OCR não leu (sem a chave e sem o número): a soma dos boletos dela é o valor de uma nota só do
+  // mesmo CNPJ (a Ditrasa 9985: 2.207,77 + 2.207,77 + 2.207,78 = 6.623,32)
+  const usadosAgora = new Set(docs.map(d => d.lancamento?.id).filter((x): x is number => x != null));
+  for (const d of docs) {
+    if (d.lancamento || (d.tipo !== 'NF-e' && d.tipo !== 'CT-e')) continue;
+    const boletosDela = d.parcelas.length ? d.parcelas.map(p => p.valor) : d.boletos.filter(b => b.tipo === 'Boleto').map(b => b.valor);
+    const soma = Math.round(boletosDela.reduce((t, v) => t + v, 0) * 100) / 100;
+    const cnpjs = documentosDe(d);
+    const doCnpj = lancs.filter(l => !usadosAgora.has(l.id) && cnpjs.includes(soDigitos(l.cnpj)));
+    // ou o número da nota dentro do número de um boleto dela ("F59985/1" → 9985), quando o OCR não leu os valores
+    const numerosDosBoletos = d.boletos.filter(b => b.tipo === 'Boleto').map(b => soDigitos(b.numero)).filter(Boolean);
+    const peloValor = doCnpj.filter(l => mesmoValor(l.valor, soma) || mesmoValor(l.valor, d.valor));
+    const peloNumero = doCnpj.filter(l => { const n = numeroCurto(l.documento); return n.length >= 3 && numerosDosBoletos.some(x => x.includes(n)); });
+    // as parcelas da mesma nota (já dividida) contam como uma
+    const umaNota = (ls: Lancamento[]) => (ls.length && new Set(ls.map(l => l.origem + '|' + numeroCurto(l.documento) + '|' + soDigitos(l.cnpj))).size === 1 ? [ls[0]] : ls);
+    const iguais = umaNota(peloValor).length === 1 ? umaNota(peloValor) : umaNota(peloNumero);
+    if (iguais.length !== 1) continue;
+    d.lancamento = iguais[0];
+    usadosAgora.add(iguais[0].id);
+    d.documento = soDigitos(iguais[0].cnpj);
+    d.valor = iguais[0].valor;
+    if (!d.emissao) d.emissao = dataDaNota(iguais[0]);
+    d.situacao = situacaoDe(d.lancamento, 'soNoPapel');
+  }
   const ordem: Record<SituacaoDoPapel, number> = { bate: 0, foraDoSieg: 1, soNoPapel: 2, semLeitura: 3, marcada: 4 };
   docs.sort((a, b) => ordem[a.situacao] - ordem[b.situacao] || (a.emissao || '9').localeCompare(b.emissao || '9'));
   return { documentos: docs, soNoSieg, mesesParaPuxar };

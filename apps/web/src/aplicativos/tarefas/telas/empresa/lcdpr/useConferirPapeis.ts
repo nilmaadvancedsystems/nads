@@ -11,10 +11,10 @@ import { useLcdpr } from '../../../dados/repo';
 import { useBiparNotas } from './useBiparNotas';
 import { hojeIso } from './useFolhaDoLcdpr';
 import { useRegrasDoLcdpr } from './useRegrasDoLcdpr';
-import { useSessaoDoLcdpr } from './useSessaoDoLcdpr';
+import { lembrarContasDe, useSessaoDoLcdpr } from './useSessaoDoLcdpr';
 
-/** quantos meses para trás as notas são procuradas (além dos abertos e dos meses das chaves lidas) */
-const MESES_DA_BUSCA = 6;
+/** quantos meses para trás as notas são procuradas (além dos abertos e dos meses lidos nas folhas): o ano (o papel do produtor chega com meses de atraso) */
+const MESES_DA_BUSCA = 12;
 
 export const ACEITA_PAPEIS = '.pdf,.jpg,.jpeg,.png';
 
@@ -36,6 +36,7 @@ export function useConferirPapeis() {
   const s = useSessaoDoLcdpr();
   const repo = useLcdpr();
   const r = useRegrasDoLcdpr();
+  const regras = r;
   const video = useRef<HTMLVideoElement>(null);
   const bipar = useBiparNotas(video, true, true);
   const [paginas, setPaginas] = useState<PaginaComImagem[]>([]);
@@ -58,7 +59,9 @@ export function useConferirPapeis() {
   const dasChaves = paginas.map(p => (p.chave ? lcdpr.partesDaChave(p.chave).mes : '')).filter(Boolean);
   // o mês de referência das contas de consumo: é onde o lançamento delas vai
   const dasContas = paginas.map(p => p.referencia).filter(Boolean);
-  const meses = [...new Set([...s.meses, ...lcdpr.mesesAte(hojeIso().slice(0, 7), MESES_DA_BUSCA), ...dasChaves, ...dasContas])].sort();
+  // o mês de emissão lido em cada folha (a nota sem a chave lida também acha o mês dela)
+  const dasEmissoes = paginas.map(p => (p.emissao || '').slice(0, 7)).filter(m => /^20\d\d-\d\d$/.test(m));
+  const meses = [...new Set([...s.meses, ...lcdpr.mesesAte(hojeIso().slice(0, 7), MESES_DA_BUSCA), ...dasChaves, ...dasContas, ...dasEmissoes])].sort();
   let carregando = false;
   const doMes = meses.map(c => {
     const m = empresa != null ? repo.mes(empresa, c) : null;
@@ -68,8 +71,7 @@ export function useConferirPapeis() {
   const lancs = doMes.flatMap(x => x.m?.mes.lancamentos || []);
   // o mês "aberto" para o confronto é o que já foi puxado do SIEG (tem nota ou importação)
   const puxados = doMes.filter(x => x.m && (x.m.mes.lancamentos.length || x.m.mes.importacoes.length)).map(x => x.c);
-  const todos = lcdpr.confrontarPapeis(paginas, lancs, puxados);
-  const confronto = { ...todos, documentos: todos.documentos.filter(d => !fora.has(d.id)) };
+  const todos = lcdpr.confrontarPapeis(paginas, lancs, puxados);  const confronto = { ...todos, documentos: todos.documentos.filter(d => !fora.has(d.id)) };
   const deFora = todos.documentos.filter(d => fora.has(d.id));
   const doc = todos.documentos.find(d => d.id === escolhido) || null;
 
@@ -141,11 +143,12 @@ export function useConferirPapeis() {
     nome: nomeDoDoc(d),
     tipo: d.tipo,
     numero: d.chave ? lcdpr.partesDaChave(d.chave).documento : lcdpr.numeroCurto(d.numero),
-    valor: d.valor ? formatos.reais(d.valor) : '',
+    // (a nota dividida: o valor é o da parcela achada, não o da nota)
+    valor: d.valor && !d.lancamento?.parcela ? formatos.reais(d.valor) : '',
     data: lcdpr.dataBr(d.emissao),
     paginas: [...d.paginas, ...d.boletos].map(p => p.pagina).join(', '),
     temBoleto: d.boletos.length > 0,
-    pago: d.situacao === 'marcada' && d.lancamento ? lcdpr.dataBr(d.lancamento.data) : '',
+    pago: d.situacao === 'marcada' && d.lancamento ? (d.lancamento.parcela ? 'em parcelas, a 1ª em ' : '') + lcdpr.dataBr(d.lancamento.data) : '',
   });
 
   return {
@@ -176,6 +179,8 @@ export function useConferirPapeis() {
       mesDaNota: doc.chave && doc.tipo !== 'Conta' ? formatos.rot(lcdpr.partesDaChave(doc.chave).mes) : '',
       /** a conta de consumo: lança com um toque, no último dia do mês de referência */
       ehConta: doc.tipo === 'Conta',
+      /** as parcelas que os boletos sugerem (dois ou mais): o valor e o vencimento (o dia sugerido) */
+      parcelas: doc.parcelas.map(p => ({ valor: p.valor, vencimento: p.vencimento, pagina: p.pagina.pagina })),
       referencia: referenciaDe(doc) ? formatos.rot(referenciaDe(doc)) : '',
       diaDaConta: dataDaConta(doc),
     },
@@ -219,6 +224,25 @@ export function useConferirPapeis() {
     foraDaLista: !!doc && fora.has(doc.id),
     /** abre o pagamento da nota já marcada, para corrigir */
     corrigir() { if (doc?.lancamento) bipar.abrir(doc.lancamento.id); },
+    /**
+     * A nota paga em parcelas (um boleto por parcela, cada um com o seu dia e o seu banco): a nota sai do mês dela e cada
+     * parcela vai para o mês em que foi paga (lcdpr.dividirEmParcelas). Devolve o problema ('' = gravou).
+     */
+    gravarParcelas(parcelas: readonly lcdpr.ParcelaPaga[]): string {
+      const l = doc?.lancamento;
+      if (!l || empresa == null) return 'Escolha a nota.';
+      const competencias = [...new Set([lcdpr.mesDoId(l.id), ...parcelas.map(p => p.data.slice(0, 7))])];
+      const lidos = competencias.map(c => repo.mes(empresa, c));
+      const faltando = competencias.filter((_, i) => !lidos[i].carregado);
+      if (faltando.length) return 'Carregando ' + faltando.map(formatos.rot).join(' e ') + '. Toque de novo em um instante.';
+      const r = lcdpr.dividirEmParcelas(lidos.map(m => m.mes), l.id, parcelas);
+      if ('erro' in r) return r.erro;
+      for (const m of r.meses) repo.salvarMes(m, msg => setErro('Não gravou as parcelas: ' + msg));
+      // a conta lembrada do fornecedor é só uma ajuda para a próxima nota
+      lembrarContasDe(r.parcelas, regras.atual().config.contaCredoraPadrao).catch(() => undefined);
+      bipar.pular();
+      return '';
+    },
   };
 }
 export type VmDosPapeis = ReturnType<typeof useConferirPapeis>;
