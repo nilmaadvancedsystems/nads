@@ -7,6 +7,7 @@ import { ConversaDoZap, ListaDeConversas, PainelDoZap } from '../suporte/Cliente
 import { IconeDoZap } from '../suporte/IconeDoZap';
 import { classesDoZap } from '../suporte/useClientesNoWhatsapp';
 import { ConfiguracoesDoZap } from './ConfiguracoesDoZap';
+import { FavoritasDoZap } from './FavoritasDoZap';
 import { ListaDoZap } from './ListaDoZap';
 import { MidiaDoZap } from './MidiaDoZap';
 import { useModuloWhatsapp } from './useModuloWhatsapp';
@@ -39,6 +40,8 @@ export function ModuloWhatsapp() {
   const [midia, setMidia] = useState(false);
   const fecharMidia = useCallback(() => setMidia(false), []);
   // a lista aberta para criar ('') ou editar (o id); null = fechada
+  const [favoritas, setFavoritas] = useState(false);
+  const fecharFavoritas = useCallback(() => setFavoritas(false), []);
   const [lista, setLista] = useState<string | null>(null);
   const fecharLista = useCallback(() => setLista(null), []);
   const [menuDaLista, setMenuDaLista] = useState<(Ponto & { id: string }) | null>(null);
@@ -63,6 +66,8 @@ export function ModuloWhatsapp() {
               <ItemDoMenu icone="novoContato" onClick={fazer(zap.novoContato)}>Novo contato</ItemDoMenu>
               <ItemDoMenu icone="midia" onClick={fazer(() => setMidia(true))}>Mídia de todas as conversas</ItemDoMenu>
               <ItemDoMenu icone="arquivar" onClick={fazer(() => zap.setFiltro('arquivadas'))}>Arquivadas</ItemDoMenu>
+              <ItemDoMenu icone="estrela" onClick={fazer(() => setFavoritas(true))}>Mensagens favoritas</ItemDoMenu>
+              <ItemDoMenu icone="selecionar" onClick={fazer(zap.selecionarConversas)}>Selecionar conversas</ItemDoMenu>
             </>)}</MenuDoZap>
             <BotaoDoZap icone="novaConversa" rotulo="Nova conversa" classe="verde" onClick={vm.novaConversa} />
           </>}
@@ -72,11 +77,24 @@ export function ModuloWhatsapp() {
           {vm.busca && <BotaoDoZap icone="fechar" rotulo="Limpar" onClick={() => vm.setBusca('')} />}
         </label>
         {!vm.escolhendo ? (<>
-          <div className="zap-filtro">
-            {FILTROS.map(f => <button key={f.valor} type="button" className="zap-chip" aria-pressed={zap.filtro === f.valor} onClick={() => zap.setFiltro(f.valor)}>{f.rotulo}{f.valor === 'nao-lidas' && zap.quantasNaoLidas > 0 && ' ' + zap.quantasNaoLidas}</button>)}
-            {zap.listas.map(l => <button key={l.id} type="button" className="zap-chip" aria-pressed={zap.filtro === 'lista:' + l.id} onClick={() => zap.setFiltro(`lista:${l.id}`)} onContextMenu={e => { e.preventDefault(); setMenuDaLista({ x: e.clientX, y: e.clientY, id: l.id }); }}>{l.nome}</button>)}
-            <button type="button" className="zap-chip zap-chip-mais" title="Nova lista" aria-label="Nova lista" onClick={() => setLista('')}><IconeDoZap nome="mais" /></button>
-          </div>
+          {zap.selConversas ? (
+            <div className="zap-selecao">
+              <BotaoDoZap icone="fechar" rotulo="Cancelar" onClick={zap.largarConversas} /><span>{zap.selConversas.length} {zap.selConversas.length === 1 ? 'selecionada' : 'selecionadas'}</span>
+              {zap.selConversas.length > 0 && <>
+                <BotaoDoZap icone="tique" rotulo="Marcar como lidas" onClick={() => zap.emTodas('lidas')} />
+                <BotaoDoZap icone="arquivar" rotulo="Arquivar" onClick={() => zap.emTodas('arquivar')} />
+                <BotaoDoZap icone="fixar" rotulo="Fixar" onClick={() => zap.emTodas('fixar')} />
+                <BotaoDoZap icone="coracao" rotulo="Adicionar aos favoritos" onClick={() => zap.emTodas('favoritar')} />
+                <BotaoDoZap icone="mudo" rotulo="Silenciar" onClick={() => zap.emTodas('silenciar')} />
+              </>}
+            </div>
+          ) : (
+            <div className="zap-filtro">
+              {FILTROS.map(f => <button key={f.valor} type="button" className="zap-chip" aria-pressed={zap.filtro === f.valor} onClick={() => zap.setFiltro(f.valor)}>{f.rotulo}{f.valor === 'nao-lidas' && zap.quantasNaoLidas > 0 && ' ' + zap.quantasNaoLidas}</button>)}
+              {zap.listas.map(l => <button key={l.id} type="button" className="zap-chip" aria-pressed={zap.filtro === 'lista:' + l.id} onClick={() => zap.setFiltro(`lista:${l.id}`)} onContextMenu={e => { e.preventDefault(); setMenuDaLista({ x: e.clientX, y: e.clientY, id: l.id }); }}>{l.nome}</button>)}
+              <button type="button" className="zap-chip zap-chip-mais" title="Nova lista" aria-label="Nova lista" onClick={() => setLista('')}><IconeDoZap nome="mais" /></button>
+            </div>
+          )}
           <ListaDeConversas vm={zap} busca={vm.busca} />
         </>) : (<>
           <div className="zap-filtro">
@@ -105,6 +123,7 @@ export function ModuloWhatsapp() {
         )}
       </div>
       {midia && <MidiaDoZap vm={zap} fechar={fecharMidia} />}
+      {favoritas && <FavoritasDoZap vm={zap} fechar={fecharFavoritas} />}
       {lista !== null && <ListaDoZap vm={zap} id={lista} fechar={fecharLista} />}
       {menuDaLista && <MenuNoPonteiro ponto={menuDaLista} fechar={fecharMenuDaLista}>{fazer => (<>
         <ItemDoMenu icone="lapis" onClick={fazer(() => setLista(menuDaLista.id))}>Editar lista</ItemDoMenu>

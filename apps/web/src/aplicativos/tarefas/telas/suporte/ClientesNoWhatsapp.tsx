@@ -68,7 +68,8 @@ export function ListaDeConversas({ vm, busca = '', escolher }: { vm: VmDosClient
       {vm.filtro === 'arquivadas' && <button type="button" className="zap-arquivadas" onClick={() => vm.setFiltro('todas')}><IconeDoZap nome="voltar" /><span>Arquivadas</span></button>}
       {!lista.length && <p className="zap-vazio">{q || vm.filtro !== 'todas' ? 'Nenhuma conversa aqui.' : 'Nenhuma conversa ainda. Quando alguém escrever, ela aparece aqui.'}</p>}
       {lista.map(c => (
-        <button key={c.id} data-conversa={c.id} type="button" aria-current={!escolher && vm.aberta?.id === c.id ? 'true' : undefined} className={'zap-item' + (c.nova ? ' nova' : '')} onClick={() => (escolher || vm.abrir)(c.id)} onContextMenu={e => { if (!escolher) { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, id: c.id }); } }}>
+        <button key={c.id} data-conversa={c.id} type="button" aria-current={!escolher && vm.aberta?.id === c.id ? 'true' : undefined} className={'zap-item' + (c.nova ? ' nova' : '')} aria-pressed={!escolher && vm.selConversas ? vm.selConversas.includes(c.id) : undefined} onClick={() => (escolher || (vm.selConversas ? vm.marcarConversa : vm.abrir))(c.id)} onContextMenu={e => { if (!escolher && !vm.selConversas) { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, id: c.id }); } }}>
+          {!escolher && vm.selConversas && <span className="zap-marca zap-item-marca">{vm.selConversas.includes(c.id) && <IconeDoZap nome="tique" />}</span>}
           <FotoDoCliente foto={c.foto} grupo={c.grupo} />
           <span className="zap-item-nome">{c.empresa}</span>
           <span className="zap-item-hora">{c.quando}</span>

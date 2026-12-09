@@ -100,6 +100,8 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   const [marcadas, setMarcadas] = useGuardado<string[]>('zap-marcadas', []);
   const [guardadas, setPrefs] = useGuardado<Partial<PrefsDoZap>>('zap-prefs', {});
   const prefs: PrefsDoZap = { ...PREFS, ...guardadas };
+  /** as conversas escolhidas no Selecionar conversas (null = não está escolhendo) */
+  const [selConversas, setSelConversas] = useState<readonly string[] | null>(null);
   const [listas, setListas] = useGuardado<ListaDeConversas[]>('zap-listas', []);
   const [pix, setPix] = useGuardado<robos.PixDaConversa | null>('zap-pix', null);
   const [estrelas, setEstrelas] = useGuardado<string[]>('zap-estrelas', []);
@@ -273,6 +275,24 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     temMais: !!recentes && quantas < 1000 && recentes.length >= (admin ? quantas : 1), verMais: () => setQuantas(q => q + POR_VEZ),
     /** a mensagem nova, no aviso em cima do botão (null = nenhuma, ou já vista) */
     aviso: novo && disponivel && prefs.avisos ? { id: novo.id, chave: marca(novo), empresa: novo.empresa, texto: prefs.previa ? ultimaDoCliente(novo)?.texto || novo.ultimaTexto : 'Mensagem nova' } : null,
+    /** o Selecionar conversas do ⋮: marcar várias e fazer de uma vez */
+    selConversas, selecionarConversas: () => setSelConversas([]), largarConversas: () => setSelConversas(null),
+    marcarConversa: (id: string) => setSelConversas(x => (x ? com(x, id) : x)),
+    emTodas: (acao: 'lidas' | 'arquivar' | 'fixar' | 'favoritar' | 'silenciar') => {
+      const ids = selConversas || [];
+      const junto = (x: readonly string[]) => [...new Set([...x, ...ids])];
+      if (acao === 'lidas') { ver(todas.filter(c => ids.includes(c.id))); setMarcadas(x => x.filter(y => !ids.includes(y))); }
+      else if (acao === 'arquivar') { setArquivadas(junto); if (ids.includes(idAberta)) { limpar(); setIdAberta(''); } }
+      else if (acao === 'fixar') setFixadas(junto);
+      else if (acao === 'favoritar') setFavoritas(junto);
+      else setSilenciadas(junto);
+      setSelConversas(null);
+    },
+    /** as Mensagens favoritas de todas as conversas carregadas, da mais nova para a mais velha */
+    favoritasGerais: () => estrelas.flatMap(e => {
+      const [cid, wid] = e.split('|'), c = todas.find(x => x.id === cid), m = c?.mensagens.find(x => x.wid === wid);
+      return c && m ? [{ chave: e, conversa: c.id, empresa: c.empresa, foto: c.foto, ancora: m.em + '|' + wid, em: m.em, dia: dia(m.em), texto: m.midia ? m.texto.replace(/^(mandou um[a]? [^:(]+(\([^)]*\))?(: )?|📎 [^\n]+\n?)/, '') || m.midia.nome : m.texto }] : [];
+    }).sort((x, y) => y.em.localeCompare(x.em)),
     /** as listas de conversas; salvar: false = falta o nome (o motivo aparece) */
     listas,
     salvarLista: (l: ListaDeConversas): boolean => {

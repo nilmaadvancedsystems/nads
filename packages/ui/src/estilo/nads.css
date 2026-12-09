@@ -7229,6 +7229,13 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 .zap-fixada-ir small{color:var(--zap-fraca);}
 .zap-fixada .zap-botao{width:32px;height:32px;}
 .zap-fixada .zap-botao svg{width:18px;height:18px;}
+/* selecionar conversas */
+.zap-selecao{flex:none;display:flex;align-items:center;gap:2px;margin:0 12px 8px;padding:0 4px;border-radius:999px;background:var(--zap-toque);}
+.zap-selecao>span{flex:1;padding-left:6px;font-weight:500;}
+.zap-item:has(.zap-item-marca){grid-template-columns:22px 49px minmax(0,1fr) auto;}
+.zap-item-marca{grid-row:span 2;}
+.zap-item[aria-pressed="true"] .zap-item-marca{border-color:#21c063;background:#21c063;}
+.zap-favoritas{height:min(620px,100%);}
 /* as listas */
 .zap-chip-mais{width:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;}
 .zap-chip-mais svg{width:18px;height:18px;}
