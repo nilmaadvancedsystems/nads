@@ -291,7 +291,23 @@ async function garantirLogin(passo, dep = {}) {
   t = await lerAqui();
   const detalhe = descreverTela(t, cliques);
   registrar('FGTS (extensão): desisti do login depois de ' + Math.round(ESPERA_LOGIN_MS / 1000) + ' s:', detalhe);
-  return { erro: t.captcha ? 'captcha' : 'login', detalhe };
+  // a recusa do hCaptcha (09/12/2026): a fila para de tentar e espera alguém entrar (fgts-claude.js, esperandoPessoa)
+  return Object.assign({ erro: t.captcha ? 'captcha' : 'login', detalhe }, t.captcha || erroHcaptcha(t) ? { hcaptcha: true } : {});
+}
+
+/**
+ * Alguém já entrou no FGTS Digital no Chrome do servidor? (09/12/2026, depois de o gov.br recusar o robô pelo hCaptcha
+ * invisível: "verifica do pq deu erro por hcaptcha"). Só olha: nunca clica no certificado e não troca a página em que a
+ * pessoa está no gov.br. Abre o portal só quando a aba não está nem no FGTS Digital nem no gov.br.
+ */
+async function jaLogado(log, roteiros, dep = {}) {
+  const enviar = dep.mandar || mandar;
+  if (!dep.mandar) await abrirChrome(log, roteiros);
+  const lerAqui = async () => (await enviar({ tipo: 'ler' }, 30000)).valor || { url: '', texto: '' };
+  let t = await lerAqui();
+  if (logado(t)) return true;
+  if (!/fgtsdigital\.sistema\.gov\.br|acesso\.gov\.br/.test(t.url || '')) { await enviar({ tipo: 'abrir', url: PORTAL }); t = await lerAqui(); }
+  return logado(t);
 }
 
 /** O lote, um cliente por vez (a mesma interface do fgts-chrome.rodarNoChrome). */
@@ -301,7 +317,7 @@ async function rodarPelaExtensao(itens, roteiros, aoPasso, aoResultado, log, ehE
   const primeiro = itens.find(it => !it.fim);
   if (!primeiro) return { erro: '' };
   const entrada = await garantirLogin(t => aoPasso(primeiro.cnpj, t));
-  if (entrada) { aoResultado('', entrada); return { erro: entrada.erro }; }
+  if (entrada) { aoResultado('', entrada); return { erro: entrada.erro, hcaptcha: !!entrada.hcaptcha }; }
   for (const it of itens) {
     if (it.fim) continue;
     const doc = it.portal || it.cnpj;
@@ -313,7 +329,7 @@ async function rodarPelaExtensao(itens, roteiros, aoPasso, aoResultado, log, ehE
       if (tentativa) {
         aoPasso(it.cnpj, 'tentando de novo');
         const e = await garantirLogin(t => aoPasso(it.cnpj, t));
-        if (e) { aoResultado('', e); return { erro: e.erro }; }
+        if (e) { aoResultado('', e); return { erro: e.erro, hcaptcha: !!e.hcaptcha }; }
       }
       aoPasso(it.cnpj, 'definindo o perfil ' + (ehEscritorio(doc) ? 'Meu Perfil (o escritório)' : 'Procurador de ' + mascara));
       await mandar({ tipo: 'abrir', url: PORTAL });
@@ -338,4 +354,4 @@ async function rodarPelaExtensao(itens, roteiros, aoPasso, aoResultado, log, ehE
   return { erro: '' };
 }
 
-module.exports = { rodarPelaExtensao, fecharChrome, prepararExtensao, comoFuncao, BAIXADOS, PASTA_EXT, CHROME, _teste: { ligarServidor, mandar, conectada, semPerguntarOndeSalvar, garantirLogin, descreverTela, manifestoComVersao, argumentosDoChrome } };
+module.exports = { rodarPelaExtensao, jaLogado, fecharChrome, prepararExtensao, comoFuncao, BAIXADOS, PASTA_EXT, CHROME, _teste: { ligarServidor, mandar, conectada, semPerguntarOndeSalvar, garantirLogin, jaLogado, descreverTela, manifestoComVersao, argumentosDoChrome } };

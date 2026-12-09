@@ -391,6 +391,11 @@ function iniciarFgtsPeloClaude(db, log, opcoes = {}) {
   function ligar() {
   if (semClaude) {
     if (!fs.existsSync(EXECUTOR.CHROME)) { marcar({ ligado: false, motivo: 'falta o Chrome em ' + os.hostname() }); log('FGTS: desligado (falta o Chrome)'); painel.modulo('fgts', 'FGTS Digital', false, 'falta o Chrome'); return false; }
+    // a regra do Chrome que escolhe o certificado do escritório no gov.br (09/12/2026: "ta aparecendo a opcao de selecionar
+    // certificado"): sem ela, o Chrome abre a janela de escolher, o login fica parado e o hCaptcha do gov.br expira e recusa.
+    // A mesma da Receita e das certidões (chrome-certificado.js): só grava se não houver, e nunca mexe nas outras
+    try { const regra = require('./chrome-certificado').garantirRegra('https://[*.]acesso.gov.br', 'acesso.gov.br'); log('FGTS: ' + regra); if (/^não/.test(regra)) painel.erro('fgts', 'O Chrome do servidor vai pedir para escolher o certificado', regra); }
+    catch (err) { log('FGTS: não conferi a regra do certificado:', err.message); }
     // a pasta da extensão pronta desde a partida (para instalar no Chrome antes do primeiro pedido)
     if (EXECUTOR.prepararExtensao) { try { EXECUTOR.prepararExtensao({ perfil: ROTEIRO_PERFIL, guia: ROTEIRO_GUIA }); log('FGTS: extensão do robô em ' + EXECUTOR.PASTA_EXT); } catch (err) { log('FGTS: não montei a extensão:', err.message); } }
   } else {
@@ -416,9 +421,51 @@ function iniciarFgtsPeloClaude(db, log, opcoes = {}) {
 
   const fila = [];
   let ocupado = false;
+  // o gov.br recusou o robô pelo hCaptcha invisível (09/12/2026: com 3 lotes seguidos eram ~9 recusas em 8 min, e cada recusa
+  // piora a reputação do servidor no gov.br). Depois da primeira, a fila para de tentar: os pedidos continuam pendentes e o
+  // robô só confere, a cada 2 min e sem clicar em nada, se alguém já entrou no FGTS Digital no Chrome do servidor; aí segue
+  // sozinho. Sem ninguém em 10 h, os pendentes viram erro. A fila vazia (todos cancelados) encerra a espera.
+  let esperandoPessoa = null;
+  const ESPERA_PESSOA_CONFERIR_MS = 2 * 60 * 1000;
+  const ESPERA_PESSOA_MAX_MS = 10 * 60 * 60 * 1000;
+  const MSG_ESPERA = 'o gov.br recusou o robô (hCaptcha): esperando alguém entrar no FGTS Digital pelo Chrome do ' + os.hostname() + ' com o certificado do escritório; o robô continua sozinho';
+  async function comecarEspera(lote) {
+    if (esperandoPessoa) return;
+    esperandoPessoa = { desde: Date.now(), timer: null };
+    log(pre + 'o gov.br recusou o login pelo hCaptcha: a fila espera alguém entrar no Chrome do ' + os.hostname());
+    painel.fazendo('fgts', 'FGTS Digital: esperando alguém entrar no gov.br no Chrome do ' + os.hostname());
+    void marcar({ esperandoLoginDesde: agora(), motivo: MSG_ESPERA });
+    const ja = new Set((lote || []).map(d => d.id));
+    await Promise.all(fila.filter(d => !ja.has(d.id)).map(d => d.ref.update({ passos: [...((d.data() || {}).passos || []), { n: 1, nome: MSG_ESPERA, url: '', texto: '', quando: agora() }] }).catch(() => {})));
+  }
+  function encerrarEspera(porque) {
+    if (!esperandoPessoa) return;
+    clearTimeout(esperandoPessoa.timer);
+    esperandoPessoa = null;
+    log(pre + 'fim da espera pelo login: ' + porque);
+    void marcar({ esperandoLoginDesde: null, motivo: '' });
+  }
+  async function conferirLoginDaPessoa() {
+    if (!esperandoPessoa) return;
+    esperandoPessoa.timer = null;
+    if (ocupado) { esperandoPessoa.timer = setTimeout(() => void conferirLoginDaPessoa(), ESPERA_PESSOA_CONFERIR_MS); return; }
+    if (!fila.length) { encerrarEspera('a fila esvaziou'); return; }
+    if (Date.now() - esperandoPessoa.desde > ESPERA_PESSOA_MAX_MS) {
+      const resto = fila.splice(0, fila.length);
+      await Promise.all(resto.map(d => d.ref.update({ status: 'erro', erro: 'ninguém entrou no gov.br no Chrome do ' + os.hostname() + ' em 10 h (o gov.br recusou o robô pelo hCaptcha); entre lá e peça de novo', fimEm: agora() }).catch(() => {})));
+      encerrarEspera('10 h sem ninguém entrar; ' + resto.length + ' pedido(s) viraram erro');
+      return;
+    }
+    let entrou = false;
+    try { entrou = await EXECUTOR.jaLogado(log, { perfil: ROTEIRO_PERFIL, guia: ROTEIRO_GUIA }); } catch (err) { log(pre + 'não consegui olhar o Chrome:', err.message); }
+    if (entrou) { encerrarEspera('alguém entrou no FGTS Digital; a fila segue'); proximo(); return; }
+    if (esperandoPessoa) esperandoPessoa.timer = setTimeout(() => void conferirLoginDaPessoa(), ESPERA_PESSOA_CONFERIR_MS);
+  }
   async function proximo() {
     // pausado pela Central dos robôs: o lote que já começou termina; os pedidos ficam esperando na fila
     if (!ativo || !ligou || ocupado || !fila.length || pausaLocal.estaPausado('fgts')) return;
+    // esperando a pessoa entrar no gov.br: nenhum lote novo clica no certificado; só a conferência sem clicar
+    if (esperandoPessoa) { if (!esperandoPessoa.timer) esperandoPessoa.timer = setTimeout(() => void conferirLoginDaPessoa(), ESPERA_PESSOA_CONFERIR_MS); return; }
     ocupado = true;
     // o lote: todos os pedidos que estão na fila agora, numa sessão só do Claude (até 25 por vez)
     const lote = fila.splice(0, 12);
@@ -432,7 +479,8 @@ function iniciarFgtsPeloClaude(db, log, opcoes = {}) {
       }).catch(() => {})));
     }
     // a fila acabou: o robô do servidor fecha o Chrome dele (03/11/2026); o próximo pedido abre de novo, com o perfil copiado na hora
-    if (semClaude && !fila.length) await EXECUTOR.fecharChrome(log);
+    // (esperando a pessoa entrar, o Chrome fica aberto: é nele que ela entra)
+    if (semClaude && !fila.length && !esperandoPessoa) await EXECUTOR.fecharChrome(log);
     ocupado = false;
     painel.fazendo('fgts', null);
     // o Chrome fica aberto e logado depois do lote (Vitor, 09/10/2026: a opção 3, "deixar o Chrome aberto e logado"): a
@@ -558,7 +606,8 @@ function iniciarFgtsPeloClaude(db, log, opcoes = {}) {
       // o robô sem o Claude (03/11/2026): os mesmos roteiros, direto no Chrome do servidor
       const doLote = lideres.map(it => ({ get fim() { return it.fim; }, cnpj: it.p.cnpj, portal: it.p.portal, competencia: it.p.competencia, modo: it.p.modo }));
       r = await (EXECUTOR.rodarPelaExtensao || EXECUTOR.rodarNoChrome)(doLote, { perfil: ROTEIRO_PERFIL, guia: ROTEIRO_GUIA }, aoPasso, aoResultado, log, doc => doc === CNPJ_DO_ESCRITORIO)
-        .then(x => ({ resultado: null, erro: x.erro || '' }), err => ({ resultado: null, erro: err.message }));
+        .then(x => ({ resultado: null, erro: x.erro || '', hcaptcha: !!x.hcaptcha }), err => ({ resultado: null, erro: err.message }));
+      if (r.hcaptcha) await comecarEspera(docs);
     } else r = await rodarClaude(instrucoesDoLote(lideres.map(it => it.p)), aoPasso, aoResultado, limite);
     // a extensão ainda não estava pronta (nenhum cliente começou): espera e tenta o lote de novo, uma vez
     // (13/10/2026: com a sessão que fica ligada, a sessão que nasceu sem a extensão era reaproveitada e cada lote falhava em
@@ -610,6 +659,7 @@ function iniciarFgtsPeloClaude(db, log, opcoes = {}) {
       // o robô do servidor entra sozinho (08/11/2026: "entre com o certificado lá" mandava alguém fazer o que o robô faz):
       // a mensagem diz que ele não conseguiu e o que a página mostrava
       const motivo = e === 'login' && semClaude ? 'o robô não conseguiu entrar no gov.br com o certificado do escritório (Chrome do ' + os.hostname() + ')' + (res.detalhe ? ': ' + String(res.detalhe).slice(0, 300) : '')
+        + (res.hcaptcha ? '. O gov.br desconfiou do robô: alguém precisa entrar uma vez no FGTS Digital pelo Chrome do servidor; as guias que estão na fila esperam e saem sozinhas, e esta sai com o Refazer' : '')
         : e === 'login' ? 'o login no FGTS Digital não foi ' + onde + ': entre com o certificado lá e peça de novo'
         : e === 'captcha' ? 'o gov.br pediu a verificação "não sou um robô" ' + onde + ': faça o login lá e peça de novo' + (res.detalhe ? ' (' + String(res.detalhe).slice(0, 200) + ')' : '')
           : /procura/i.test(e) && !/^sem procuração/i.test(e) ? 'sem procuração no FGTS Digital para este ' + (p.cnpj.length === 11 ? 'CPF' : 'CNPJ') + ' (o portal disse: ' + e.slice(0, 160) + ')'
