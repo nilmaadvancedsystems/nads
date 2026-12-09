@@ -109,16 +109,28 @@ const chaveSemHistorico = (x: Lancamento) => x.data + '|' + x.valor;
  * `semHistorico`: no extrato, a mesma data e o mesmo valor bastam — os PDFs de meses vizinhos levam a página da virada
  * nos dois, e o histórico do mesmo lançamento sai diferente em cada um (o nome do Pix vai para outro lançamento perto da
  * quebra de página). Vitor, 26/10/2026: o Stone da 183 tinha os lançamentos de 31/01 "duas vezes no extrato".
+ * Sem histórico, os iguais de verdade (mesmo histórico) casam primeiro e só depois os de mesma data e valor: o que sobra
+ * para entrar é o que não está guardado, e não os primeiros da lista (Vitor, 09/12/2026, na 49: o mesmo PDF do InfinitePay
+ * com "Importar apenas novas" duas vezes gravou de novo dez Pix iguaizinhos, com o nome e a hora, "duas vezes no extrato").
  */
 export function soNovos(velhos: Lancamento[], novos: Lancamento[], semHistorico = false): Lancamento[] {
-  const chave = semHistorico ? chaveSemHistorico : chaveComHistorico;
-  const conta = new Map<string, number>();
-  for (const x of velhos) conta.set(chave(x), (conta.get(chave(x)) || 0) + 1);
-  return novos.filter(x => {
-    const n = conta.get(chave(x)) || 0;
-    if (n) { conta.set(chave(x), n - 1); return false; }
-    return true;
-  });
+  const contar = (chave: (x: Lancamento) => string, ls: Lancamento[]) => {
+    const conta = new Map<string, number>();
+    for (const x of ls) conta.set(chave(x), (conta.get(chave(x)) || 0) + 1);
+    return conta;
+  };
+  const tirar = (conta: Map<string, number>, k: string) => {
+    const n = conta.get(k) || 0;
+    if (n) conta.set(k, n - 1);
+    return n > 0;
+  };
+  const exatos = contar(chaveComHistorico, velhos);
+  if (!semHistorico) return novos.filter(x => !tirar(exatos, chaveComHistorico(x)));
+  // 1) o igual de verdade; 2) dos velhos que sobraram, o de mesma data e valor
+  const casouExato = novos.map(x => tirar(exatos, chaveComHistorico(x)));
+  const sobraram = contar(chaveSemHistorico, velhos);
+  novos.forEach((x, i) => { if (casouExato[i]) tirar(sobraram, chaveSemHistorico(x)); });
+  return novos.filter((x, i) => !casouExato[i] && !tirar(sobraram, chaveSemHistorico(x)));
 }
 
 export interface ResultadoImportacao {
@@ -224,6 +236,31 @@ export function tirarSobreposicaoDosExtratos(e: EmpresaExtrator, bancoDe: (a: Ar
       if (!s?.size) continue;
       novos.set(a.id, a.lancamentos.filter((_, i) => !s.has(i)));
       tirados += s.size;
+    }
+  }
+  // o importado com "Importar apenas novas" que repete, igualzinho, um lançamento de outro extrato do mesmo banco (a mesma
+  // data, o mesmo valor e o mesmo histórico com a hora, como o Pix do InfinitePay): é o mesmo, e sai dele (Vitor, 09/12/2026,
+  // na 49: o mesmo PDF com "apenas novas" duas vezes deixou dez Pix de 31/03 e 01/05 "duas vezes no extrato"). Só com a hora
+  // no histórico: sem ela, dois iguais no mesmo dia podem ser dois de verdade
+  const comHora = (l: Lancamento) => /\b\d{1,2}:\d{2}\b/.test(l.historico);
+  const doBanco = new Map<string, ArquivoImportado[]>();
+  for (const a of e.arquivos) if (a.lado === 'banco') doBanco.set(bancoDe(a), [...(doBanco.get(bancoDe(a)) || []), a]);
+  for (const arqs of doBanco.values()) {
+    const vistos = new Map<string, number>();
+    const ordem = arqs.slice().sort((a, b) => (a.modo === 'novas' ? 1 : 0) - (b.modo === 'novas' ? 1 : 0) || (a.importadoEm || '').localeCompare(b.importadoEm || ''));
+    for (const a of ordem) {
+      const atuais = novos.get(a.id) || a.lancamentos;
+      if (a.modo !== 'novas') { for (const l of atuais) if (comHora(l)) vistos.set(chaveComHistorico(l), (vistos.get(chaveComHistorico(l)) || 0) + 1); continue; }
+      // cada um que já está nos outros cancela um deste (e continua lá: o próximo "apenas novas" também não repete)
+      const resta = new Map(vistos);
+      const fica = atuais.filter(l => {
+        if (!comHora(l)) return true;
+        const k = chaveComHistorico(l), n = resta.get(k) || 0;
+        if (n) { resta.set(k, n - 1); return false; }
+        return true;
+      });
+      for (const l of fica) if (comHora(l)) vistos.set(chaveComHistorico(l), (vistos.get(chaveComHistorico(l)) || 0) + 1);
+      if (fica.length !== atuais.length) { novos.set(a.id, fica); tirados += atuais.length - fica.length; }
     }
   }
   // o lançamento do BB "Consultas" que foi pela Dt. movimento e que outro extrato do mesmo banco já traz na Dt. balancete
