@@ -141,6 +141,20 @@ export function f7NosZerados(razao: RazaoDaConta): F7NosZerados {
       if (par.length === 2 && cent(par[0].valor) + cent(par[1].valor) === 0) zerados.push({ competencia, linhas: par });
     }
   }
+  // o pagamento contra as provisões da DATA do mês dele (09/12/2026, a 49, a 21309: abril não zerava pela competência do histórico,
+  // porque a provisão de 30/04 de 8,34 diz "<03/2026>" e a de 31/05 de 663,84 diz "<04/2026>", mas as provisões com data em 04 somam
+  // exatamente o pagamento de 20/05 "ref <04/2026>"): o pagamento ref M (um lado só) contra todas as linhas não conciliadas do
+  // outro lado com data em M, quando fecham exatos e a competência não zerou sozinha.
+  const usadas = new Set(zerados.flatMap(z => z.linhas));
+  for (const pg of razao.lancamentos) {
+    const c = competenciaDoHistorico(pg.historico);
+    if (!c || jaConciliada(pg) || usadas.has(pg) || mes(pg.data) <= c) continue;
+    const provisoes = razao.lancamentos.filter(l => mes(l.data) === c && !jaConciliada(l) && !usadas.has(l) && Math.sign(l.valor) === -Math.sign(pg.valor));
+    if (!provisoes.length || provisoes.reduce((t, l) => t + cent(l.valor), cent(pg.valor)) !== 0) continue;
+    if (razao.lancamentos.some(l => mes(l.data) === c && !jaConciliada(l) && !usadas.has(l) && Math.sign(l.valor) === Math.sign(pg.valor))) continue;
+    zerados.push({ competencia: c, linhas: [...provisoes, pg] });
+    for (const l of [...provisoes, pg]) usadas.add(l);
+  }
   const grupos: GrupoZerado[] = [];
   const fora: F7NosZerados['fora'] = [];
   for (const z of zerados) {

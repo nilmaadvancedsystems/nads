@@ -117,4 +117,29 @@ describe('f7NosZerados', () => {
     expect(its.filter(i => i.valor === '202,56').map(i => [i.linha, i.pesquisa])).toEqual([[1, '<09/2026> PAULO'], [1, 'AILTON ALVES']]);   // "PAULO SERGIO" também está em 10
     expect(its.find(i => i.valor === '3.190,00')).toEqual({ data: '20/10/2026', valor: '3.190,00', lado: 'D', linha: 1 });
   });
+
+  it('a 21309 da 49, abril: o pagamento ref <04> contra as provisões com data em 04, mesmo com o histórico de outra competência', () => {
+    const h = (c: string, q: string) => 'Pelo valor de INSS ' + q + ' a recolher <' + c + '/2026>';
+    const r = razao([
+      ['20/04/2026', '10502', -3304.56, 'Pagamento de INSS ref <03/2026>, conforme DARF.', 'Conciliação manual'],
+      ['30/04/2026', '21303', 8.34, h('03', 'em férias') + ' PAULO SERGIO', 'Pendente'],
+      ['30/04/2026', '21303', 15.92, h('04', 'em férias') + ' AILTON ALVES', 'Pendente'],
+      ['30/04/2026', '21301', 153.1, h('04', 'descontado') + ' WILSON VIANA', 'Pendente'],
+      ['30/04/2026', '21301', 193.41, h('04', 'descontado') + ' AILTON ALVES', 'Pendente'],
+      ['30/04/2026', '21301', 196.67, h('04', 'descontado') + ' PAULO SERGIO', 'Pendente'],
+      ['30/04/2026', '21303', 270.9, h('04', 'em férias') + ' WILSON VIANA', 'Pendente'],
+      ['30/04/2026', '31118', 445, h('04', 'GILRAT')],
+      ['30/04/2026', '31118', 556.24, h('04', 'terceiros'), 'Pendente'],
+      ['30/04/2026', '31118', 2062, h('04', 'empresa'), 'Pendente'],
+      ['20/05/2026', '', -3901.58, 'Pagamento de INSS ref <04/2026>, conforme DARF.', 'Pendente'],
+      ['31/05/2026', '21301', 12.2, h('05', 'descontado') + ' AILTON ALVES', 'Pendente'],
+      ['31/05/2026', '21303', 663.84, h('04', 'em férias') + ' AILTON ALVES', 'Pendente'],
+      ['31/05/2026', '31118', 4038.05, h('05', 'empresa'), 'Pendente'],
+      ['19/06/2026', '10502', -4724.61, 'Pagamento de INSS ref <05/2026> conforme DARF.', 'Pendente'],
+    ]);
+    const f = f7NosZerados(r);
+    // abril fecha (3.901,58); maio não (falta 10,52): fica aberto
+    expect(f.grupos.map(g => [g.competencia, g.de, g.ate, g.linhas.length, somaEmCentavos(g.linhas)])).toEqual([['2026-04', '2026-04', '2026-05', 10, 0]]);
+    expect(f.abertos).toBe(5);   // os 4 de maio e o pagamento de 20/04, já conciliado fora de grupo
+  });
 });
