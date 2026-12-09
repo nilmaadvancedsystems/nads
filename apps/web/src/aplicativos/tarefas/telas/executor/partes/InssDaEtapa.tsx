@@ -60,7 +60,7 @@ function CompetenciaNoHistorico({ h }: { h: Inss['historicos'] }) {
                   <td className="num">{i.valor}</td>
                   <td className="wrap">{i.historico}<span className="hint" style={{ display: 'block', marginTop: 2 }}>{i.de} → {i.para}</span></td>
                   <td>
-                    {i.situacao === 'feito' ? <span title="Corrigido no Alterdata"><Icone nome="check" /> Corrigido</span>
+                    {i.situacao === 'feito' ? <span title="Corrigido no Alterdata" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}><Icone nome="check" width={14} height={14} />Corrigido</span>
                       : i.situacao === 'andando' ? <span className="hint"><span className="btn-spinner" /> {h.rotulo} corrigindo…</span>
                         : h.disponivel && i.aceito ? (
                           <button type="button" className="btn btn-outline btn-sm" disabled={h.ocupado} onClick={() => { void i.pedir(); }}
