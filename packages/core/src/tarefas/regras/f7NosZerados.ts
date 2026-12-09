@@ -26,18 +26,49 @@ export interface GrupoZerado {
   linhaALinha?: boolean;
 }
 
-export interface ItemDoF7 { data: string; valor: string; lado: 'D' | 'C'; linha: number }
+export interface ItemDoF7 { data: string; valor: string; lado: 'D' | 'C'; linha: number; pesquisa?: string; status: string }
 
-/** As linhas do F7 linha a linha, como o robô recebe: a data (dd/mm/aaaa), o valor, o lado da conta e a posição da linha entre as que
- * a pesquisa pelo valor mostra na consulta de..ate (o robô dá UM clique nela, sem abrir: "um clique só", o Vitor, 09/12/2026). A
- * ordem da grade é a do razão (o razão sai da mesma consulta). Null se alguma linha passar da 12ª (o robô só clica até ela). */
+/** A linha que pode levar o F7: o razão diz "Não conciliado" ou "Pendente" (09/12/2026: nenhum F7 numa linha já conciliada; sem a
+ * coluna "Status conciliação" no razão, não se sabe, e não vai). */
+export const abertaParaF7 = (l: LancamentoDoRazao) => !!l.conciliacao && !jaConciliada(l);
+
+/** As linhas que a consulta com pesquisa mostra, como a fila confere antes de marcar todas e dar F7: cada uma com o status do razão.
+ * Null se alguma já está conciliada (ou sem status). */
+export function resumoDoF7(ls: readonly LancamentoDoRazao[]): { data: string; valor: string; lado: 'D' | 'C'; status: string }[] | null {
+  if (!ls.length || !ls.every(abertaParaF7)) return null;
+  return ls.map(l => ({ data: dataBR(l.data), valor: valorDoLancamento(Math.abs(l.valor)), lado: (l.valor < 0 ? 'D' : 'C') as 'D' | 'C', status: l.conciliacao as string }));
+}
+
+/** Os pedaços do histórico (2 a 5 palavras seguidas, os nomes) que podem ser pesquisados, do mais curto ao mais longo. */
+function pedacosDoHistorico(h: string): string[] {
+  const ps = h.split(/\s+/).filter(Boolean);
+  const r: string[] = [];
+  for (let n = 2; n <= 5; n++) for (let i = 0; i + n <= ps.length; i++) {
+    const p = ps.slice(i, i + n).join(' ');
+    if (/[A-Za-zÀ-ú]{4}/.test(p) && PESQUISA_DO_F7.test(p)) r.push(p);
+  }
+  // os nomes primeiro (sem números: a competência e o documento se repetem nas outras linhas)
+  return r.map((p, i) => ({ p, i })).sort((a, b) => Number(/\d/.test(a.p)) - Number(/\d/.test(b.p)) || a.i - b.i).map(x => x.p);
+}
+
+/** As linhas do F7 linha a linha, como o robô recebe: a data (dd/mm/aaaa), o valor, o lado da conta e a linha a clicar entre as que a
+ * pesquisa mostra na consulta de..ate (o robô dá UM clique nela, sem abrir: "um clique só", o Vitor, 09/12/2026). A pesquisa é o valor;
+ * com o valor repetido no período (09/12/2026, a 49, a 21309: dois 202,56 em 30/09, e o clique na 2ª linha caiu na 1ª), um pedaço do
+ * histórico (o nome) que deixa só ela, para o clique ser sempre na 1ª linha. Sem isso, a posição dela entre as do valor, na ordem
+ * do razão. Null se alguma linha passar da 12ª. */
 export function itensDoF7(ls: readonly LancamentoDoRazao[], razao: RazaoDaConta, de: string, ate: string): ItemDoF7[] | null {
   const r: ItemDoF7[] = [];
   for (const l of ls) {
+    if (!abertaParaF7(l)) return null;
     const valor = valorDoLancamento(Math.abs(l.valor));
-    const linha = linhasDaConsulta(razao, de, ate, valor).indexOf(l) + 1;
+    const base = { data: dataBR(l.data), valor, lado: (l.valor < 0 ? 'D' : 'C') as 'D' | 'C', status: l.conciliacao as string };
+    const doValor = linhasDaConsulta(razao, de, ate, valor);
+    if (doValor.length === 1 && doValor[0] === l) { r.push({ ...base, linha: 1 }); continue; }
+    const so = pedacosDoHistorico(l.historico).find(p => { const a = linhasDaConsulta(razao, de, ate, p); return a.length === 1 && a[0] === l; });
+    if (so) { r.push({ ...base, linha: 1, pesquisa: so }); continue; }
+    const linha = doValor.indexOf(l) + 1;
     if (linha < 1 || linha > 12) return null;
-    r.push({ data: dataBR(l.data), valor, lado: l.valor < 0 ? 'D' : 'C', linha });
+    r.push({ ...base, linha });
   }
   return r;
 }
@@ -122,13 +153,36 @@ export function f7NosZerados(razao: RazaoDaConta): F7NosZerados {
       if (par.length === 2 && cent(par[0].valor) + cent(par[1].valor) === 0) zerados.push({ competencia, linhas: par });
     }
   }
+  // o pagamento contra as provisões da DATA do mês dele (09/12/2026, a 49, a 21309: abril não zerava pela competência do histórico,
+  // porque a provisão de 30/04 de 8,34 diz "<03/2026>" e a de 31/05 de 663,84 diz "<04/2026>", mas as provisões com data em 04 somam
+  // exatamente o pagamento de 20/05 "ref <04/2026>"): o pagamento ref M (um lado só) contra todas as linhas não conciliadas do
+  // outro lado com data em M, quando fecham exatos e a competência não zerou sozinha.
+  const usadas = new Set(zerados.flatMap(z => z.linhas));
+  for (const pg of razao.lancamentos) {
+    const c = competenciaDoHistorico(pg.historico);
+    if (!c || jaConciliada(pg) || usadas.has(pg) || mes(pg.data) <= c) continue;
+    const provisoes = razao.lancamentos.filter(l => mes(l.data) === c && !jaConciliada(l) && !usadas.has(l) && Math.sign(l.valor) === -Math.sign(pg.valor));
+    if (!provisoes.length || provisoes.reduce((t, l) => t + cent(l.valor), cent(pg.valor)) !== 0) continue;
+    if (razao.lancamentos.some(l => mes(l.data) === c && !jaConciliada(l) && !usadas.has(l) && Math.sign(l.valor) === Math.sign(pg.valor))) continue;
+    zerados.push({ competencia: c, linhas: [...provisoes, pg] });
+    for (const l of [...provisoes, pg]) usadas.add(l);
+  }
   const grupos: GrupoZerado[] = [];
   const fora: F7NosZerados['fora'] = [];
   for (const z of zerados) {
-    const linhas = [...z.linhas].sort((a, b) => a.data.localeCompare(b.data));
-    const g: GrupoZerado = { ...z, linhas, pesquisa: '', de: mes(linhas[0].data), ate: mes(linhas[linhas.length - 1].data) };
-    if (linhas.every(jaConciliada)) { fora.push({ ...g, motivo: 'já conciliado' }); continue; }
-    g.pesquisa = pesquisaQueIsola(linhas, razao);
+    const todas = [...z.linhas].sort((a, b) => a.data.localeCompare(b.data));
+    const g0: GrupoZerado = { ...z, linhas: todas, pesquisa: '', de: mes(todas[0].data), ate: mes(todas[todas.length - 1].data) };
+    if (todas.every(jaConciliada)) { fora.push({ ...g0, motivo: 'já conciliado' }); continue; }
+    // nenhum F7 numa linha já conciliada (09/12/2026, depois que o Vitor corrigiu à mão a 21309 da 49): vão só as abertas, e elas têm de
+    // fechar sozinhas
+    const linhas = todas.filter(abertaParaF7);
+    if (linhas.length < todas.length && (linhas.length < 2 || somaEmCentavos(linhas) !== 0 || linhas.length + todas.filter(jaConciliada).length < todas.length)) {
+      fora.push({ ...g0, motivo: linhas.length + todas.filter(jaConciliada).length < todas.length ? 'o razão não diz o status da conciliação' : 'parte já está conciliada e o resto não fecha sozinho' });
+      continue;
+    }
+    const g: GrupoZerado = { ...g0, linhas };
+    const pq = pesquisaQueIsola(linhas, razao);
+    g.pesquisa = pq && resumoDoF7(linhasDaConsulta(razao, g.de, g.ate, pq)) ? pq : '';
     if (g.pesquisa) grupos.push(g);
     // nenhuma pesquisa isola: o F7 linha a linha (09/12/2026, o Vitor: "pesquisa valor por valor, seleciona o lançamento, aperta F7")
     else if (linhas.length <= 40 && itensDoF7(linhas, razao, g.de, g.ate)) grupos.push({ ...g, linhaALinha: true });
@@ -136,14 +190,21 @@ export function f7NosZerados(razao: RazaoDaConta): F7NosZerados {
   }
   // o mês inteiro que zera (09/12/2026, a 49, a 21601 de 02 e 03: as vendas do dia não têm "ref.", só a compensação do fim do mês tem
   // "<02/2026>"): as linhas não conciliadas do mês somam exatamente zero; vai o período do mês, sem pesquisa (a consulta mostra o mês
-  // todo; as já conciliadas recebem o F7 de novo, o que não muda nada). Os grupos de dentro do mês saem: o do mês cobre.
+  // todo, então só quando nenhuma linha do mês está conciliada). Os grupos de dentro do mês saem: o do mês cobre.
   const meses = [...new Set(razao.lancamentos.map(l => mes(l.data)))].sort();
+  // As linhas de um grupo que passa do mês (a provisão de 09 com o pagamento de 20/10) não entram no mês (09/12/2026, a 49, a 21309: o
+  // "10/2026 o mês inteiro" reusava o pagamento de 20/10, que é do grupo 09, contra as provisões de 10 ainda não pagas). Com uma
+  // linha dessas no mês, o mês sem pesquisa não serve (a consulta mostraria ela também): o que sobra e zera vai linha a linha.
+  const deOutroMes = new Set(grupos.filter(g => g.de !== g.ate).flatMap(g => g.linhas));
   for (const m of meses) {
     const doMes = razao.lancamentos.filter(l => mes(l.data) === m);
-    const abertas = doMes.filter(l => !jaConciliada(l));
+    const abertas = doMes.filter(l => !jaConciliada(l) && !deOutroMes.has(l));
     if (abertas.length < 2 || abertas.reduce((t, l) => t + cent(l.valor), 0) !== 0) continue;
+    // o mês sem pesquisa marca todas as linhas: só se nenhuma está conciliada (nem é de outro grupo); senão, as abertas linha a linha
+    const temDeOutro = doMes.some(l => deOutroMes.has(l) || !abertaParaF7(l));
+    if (temDeOutro && (abertas.length > 40 || !itensDoF7(abertas, razao, m, m))) continue;
     for (let i = grupos.length - 1; i >= 0; i--) if (grupos[i].de === m && grupos[i].ate === m) grupos.splice(i, 1);
-    grupos.push({ competencia: m, linhas: doMes, pesquisa: '', de: m, ate: m });
+    grupos.push(temDeOutro ? { competencia: m, linhas: abertas, pesquisa: '', de: m, ate: m, linhaALinha: true } : { competencia: m, linhas: doMes, pesquisa: '', de: m, ate: m });
   }
   grupos.sort((a, b) => a.de.localeCompare(b.de) || a.competencia.localeCompare(b.competencia));
   const noF7 = new Set(grupos.flatMap(g => g.linhas));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lerRazao } from './razao';
-import { f7NosZerados, itensDoF7, linhasDaConsulta, pesquisaQueIsola, somaEmCentavos } from './f7NosZerados';
+import { f7NosZerados, itensDoF7, linhasDaConsulta, pesquisaQueIsola, resumoDoF7, somaEmCentavos } from './f7NosZerados';
 
 // O razão como o robô devolve (o XLS da conciliação do Alterdata). A 21601 (ICMS a recolher) da 49: a provisão no último dia, o
 // pagamento no dia 10 do mês seguinte, uma multa que entra no mesmo grupo e um mês em aberto.
@@ -60,8 +60,8 @@ describe('f7NosZerados', () => {
     ]);
     const f = f7NosZerados(r);
     // 02: nenhuma pesquisa isola (o "Pago em dobro" de 30,00 aparece com o valor e "02/2026" está na data): vai linha a linha
-    // o 30,00 de 10/03 é a 2ª linha da pesquisa "30,00" em 02 a 03 (a 1ª é a provisão de 28/02); o "Pago em dobro" seria a 3ª
-    expect(f.grupos.map(g => [g.competencia, g.linhaALinha, itensDoF7(g.linhas, r, g.de, g.ate)])).toEqual([['2026-02', true, [{ data: '28/02/2026', valor: '30,00', lado: 'C', linha: 1 }, { data: '10/03/2026', valor: '30,00', lado: 'D', linha: 2 }]]]);
+    // o 30,00 se repete (a provisão, o pago e o pago em dobro): cada linha vai pelo pedaço do histórico que só ela tem
+    expect(f.grupos.map(g => [g.competencia, g.linhaALinha, itensDoF7(g.linhas, r, g.de, g.ate)])).toEqual([['2026-02', true, [{ data: '28/02/2026', valor: '30,00', lado: 'C', linha: 1, pesquisa: 'Provisão 02/2026', status: 'Não conciliado' }, { data: '10/03/2026', valor: '30,00', lado: 'D', linha: 1, pesquisa: 'Pago 02/2026', status: 'Não conciliado' }]]]);
     expect(f.fora.map(x => [x.competencia, x.motivo])).toEqual([['2026-01', 'já conciliado']]);
   });
 
@@ -98,7 +98,65 @@ describe('f7NosZerados', () => {
       ['05/03/2026', '40207', 10, 'ICMS sobre vendas'],
     ]);
     const f = f7NosZerados(r);
-    expect(f.grupos.map(g => [g.competencia, g.pesquisa, g.de, g.ate, g.linhas.length])).toEqual([['2026-02', '', '2026-02', '2026-02', 4]]);
+    // o pagamento de 10/02 já está conciliado: o mês não vai sem pesquisa (marcaria ele também); as 3 abertas vão linha a linha
+    expect(f.grupos.map(g => [g.competencia, g.pesquisa, g.de, g.ate, g.linhas.length, !!g.linhaALinha])).toEqual([['2026-02', '', '2026-02', '2026-02', 3, true]]);
     expect(f.abertos).toBe(1);
+    expect(f.grupos[0].linhas.some(l => l.conciliacao === 'Conciliação manual')).toBe(false);
+  });
+
+  it('a 21309 da 49: o valor repetido vai pelo nome, e o mês seguinte não reusa o pagamento do grupo de antes', () => {
+    const r = razao([
+      ['30/09/2026', '31001', 202.56, 'INSS s/ folha <09/2026> PAULO SERGIO'],
+      ['30/09/2026', '31001', 202.56, 'INSS s/ folha <09/2026> AILTON ALVES DOS SANTOS'],
+      ['30/09/2026', '31001', 2784.88, 'INSS s/ folha <09/2026> demais'],
+      ['20/10/2026', '10502', -3190, 'Pago INSS <09/2026> GPS'],
+      ['31/10/2026', '31001', 210, 'INSS s/ folha <10/2026> PAULO SERGIO'],
+      ['31/10/2026', '31001', 300, 'INSS s/ folha <10/2026> AILTON'],
+    ]);
+    const f = f7NosZerados(r);
+    expect(f.grupos.map(g => [g.competencia, g.pesquisa, g.de, g.ate])).toEqual([['2026-09', '<09/2026>', '2026-09', '2026-10']]);
+    const its = itensDoF7(f.grupos[0].linhas, r, '2026-09', '2026-10')!;
+    expect(its.filter(i => i.valor === '202,56').map(i => [i.linha, i.pesquisa])).toEqual([[1, '<09/2026> PAULO'], [1, 'AILTON ALVES']]);   // "PAULO SERGIO" também está em 10
+    expect(its.find(i => i.valor === '3.190,00')).toEqual({ data: '20/10/2026', valor: '3.190,00', lado: 'D', linha: 1, status: 'Não conciliado' });
+  });
+
+  it('a 21309 da 49, abril: o pagamento ref <04> contra as provisões com data em 04, mesmo com o histórico de outra competência', () => {
+    const h = (c: string, q: string) => 'Pelo valor de INSS ' + q + ' a recolher <' + c + '/2026>';
+    const r = razao([
+      ['20/04/2026', '10502', -3304.56, 'Pagamento de INSS ref <03/2026>, conforme DARF.', 'Conciliação manual'],
+      ['30/04/2026', '21303', 8.34, h('03', 'em férias') + ' PAULO SERGIO', 'Pendente'],
+      ['30/04/2026', '21303', 15.92, h('04', 'em férias') + ' AILTON ALVES', 'Pendente'],
+      ['30/04/2026', '21301', 153.1, h('04', 'descontado') + ' WILSON VIANA', 'Pendente'],
+      ['30/04/2026', '21301', 193.41, h('04', 'descontado') + ' AILTON ALVES', 'Pendente'],
+      ['30/04/2026', '21301', 196.67, h('04', 'descontado') + ' PAULO SERGIO', 'Pendente'],
+      ['30/04/2026', '21303', 270.9, h('04', 'em férias') + ' WILSON VIANA', 'Pendente'],
+      ['30/04/2026', '31118', 445, h('04', 'GILRAT')],
+      ['30/04/2026', '31118', 556.24, h('04', 'terceiros'), 'Pendente'],
+      ['30/04/2026', '31118', 2062, h('04', 'empresa'), 'Pendente'],
+      ['20/05/2026', '', -3901.58, 'Pagamento de INSS ref <04/2026>, conforme DARF.', 'Pendente'],
+      ['31/05/2026', '21301', 12.2, h('05', 'descontado') + ' AILTON ALVES', 'Pendente'],
+      ['31/05/2026', '21303', 663.84, h('04', 'em férias') + ' AILTON ALVES', 'Pendente'],
+      ['31/05/2026', '31118', 4038.05, h('05', 'empresa'), 'Pendente'],
+      ['19/06/2026', '10502', -4724.61, 'Pagamento de INSS ref <05/2026> conforme DARF.', 'Pendente'],
+    ]);
+    const f = f7NosZerados(r);
+    // abril fecha (3.901,58); maio não (falta 10,52): fica aberto
+    expect(f.grupos.map(g => [g.competencia, g.de, g.ate, g.linhas.length, somaEmCentavos(g.linhas)])).toEqual([['2026-04', '2026-04', '2026-05', 10, 0]]);
+    expect(f.abertos).toBe(5);   // os 4 de maio e o pagamento de 20/04, já conciliado fora de grupo
+  });
+
+  it('nenhum F7 em linha já conciliada: o grupo com parte conciliada leva só as abertas, se fecham; o resto fica de fora', () => {
+    const r = razao([
+      ['30/09/2026', '21301', 202.56, 'INSS <09/2026> PAULO SERGIO', 'Conciliação manual'],
+      ['30/09/2026', '21301', 202.56, 'INSS <09/2026> AILTON ALVES'],
+      ['20/10/2026', '10502', -405.12, 'Pagamento de INSS ref <09/2026>', 'Conciliação manual'],
+      ['31/10/2026', '21301', 100, 'INSS <10/2026> PAULO SERGIO'],
+      ['20/11/2026', '10502', -100, 'Pagamento de INSS ref <10/2026>'],
+    ]);
+    const f = f7NosZerados(r);
+    expect(f.grupos.map(g => [g.competencia, g.linhas.length])).toEqual([['2026-10', 2]]);
+    expect(f.fora.map(g => [g.competencia, g.motivo])).toEqual([['2026-09', 'parte já está conciliada e o resto não fecha sozinho']]);
+    expect(itensDoF7(r.lancamentos.slice(0, 2), r, '2026-09', '2026-10')).toBeNull();
+    expect(resumoDoF7(linhasDaConsulta(r, '2026-09', '2026-10', '<09/2026>'))).toBeNull();
   });
 });
