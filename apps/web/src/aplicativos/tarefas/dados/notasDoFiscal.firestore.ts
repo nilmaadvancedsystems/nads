@@ -264,6 +264,20 @@ export async function pedirDivisao(o: { codigo: number; empresa: string; banco: 
   return r.id;
 }
 
+/**
+ * O F7 de um grupo que zera (09/12/2026, Vitor: "ao finalizar a conta, voltar dando F7 nos zerados"): a consulta da conta nos meses
+ * do grupo, com a pesquisa que deixa só as linhas dele (o nads conferiu no razão), e o "conciliar" do robô (marca todas, F7, Sim).
+ */
+export async function pedirF7(o: { codigo: number; empresa: string; conta: string; de: string; ate: string; pesquisa: string }): Promise<string> {
+  const quem = quemPede();
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.conta.slice(0, 30), competencia: o.de, ate: o.ate,
+    pesquisa: o.pesquisa.slice(0, 60), lancamento: { acao: 'conciliar' },
+    ...quem,
+  });
+  return r.id;
+}
+
 /** O "Excluir" de um lançamento (09/12/2026, Vitor: "corrige tudo"): o que bate na data, no valor, no débito e no crédito. */
 export async function pedirExclusao(o: { codigo: number; empresa: string; data: string; valor: string; debito: string; credito: string }): Promise<string> {
   const quem = quemPede();

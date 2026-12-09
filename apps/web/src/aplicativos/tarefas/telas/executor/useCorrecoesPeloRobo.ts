@@ -247,7 +247,7 @@ export function useCorrecoesPeloRobo(o: { chave: string; codigo: number | null; 
         setConsulta({ id, conta: contaPedida, mes, ate });
       } catch (e) { setFalha(e instanceof Error ? e.message : String(e)); } finally { setPedindo(false); }
     },
-    nomeDaConta: o.nomeDaConta,
+    nomeDaConta: o.nomeDaConta, codigo: o.codigo, empresa: o.empresa,
     limparErro: () => setFalha(''),
   };
 }

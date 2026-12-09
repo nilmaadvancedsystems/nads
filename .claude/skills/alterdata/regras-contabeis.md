@@ -31,6 +31,15 @@ Toda conta **a pagar** (rescisões a pagar, salários a pagar, férias a pagar..
 
 Isso vale para salários e férias também. O Vitor vai ensinar a férias.
 
+### F7 nos zerados ao fechar a conta (Vitor, 09/12/2026)
+
+"Ao fazer o lançamento e finalizar a conta, voltar dando F7 nos zerados." Vale para as contas de imposto e de obrigação a pagar: ICMS a Recolher, PIS, COFINS, INSS, FGTS, Honorários a pagar, Lucros a distribuir e afins.
+- **O grupo:** os lançamentos de uma competência (a provisão, o pagamento, a multa ou o ajuste). A competência vem do histórico ("ref. 03/2026", "<03/2026>"), a mesma regra do Replicar do ano anterior. Uma competência que não zera ainda pode ter um par provisão/pagamento do mesmo valor.
+- **Só F7 num grupo que soma exatamente zero.** O que está em aberto fica sem F7. O grupo já conciliado não vai de novo.
+- **Como o robô faz:** ele não lê a grade, então marca todas as linhas que a consulta mostra. Por isso cada grupo vai com o período dos seus meses e uma pesquisa que deixa só as linhas dele: o valor, a competência como está no histórico ou o número do DAE/DARF. O nads confere a pesquisa no razão antes de mandar. O grupo sem uma pesquisa que o isole fica de fora, com o motivo.
+- **No nads:** o botão **Dar F7 nos zerados** aparece no fim do Replicar do ano anterior e embaixo do "Ver o razão" do "Corrigir no Alterdata pelo robô". Ele mostra a prévia dos grupos e pede o ok. Depois, puxe o razão de novo para conferir a coluna "Status conciliação".
+- O código: `packages/core/src/tarefas/regras/f7NosZerados.ts`; o pedido é o `conciliar` de cada grupo.
+
 ## Rescisão (TRCT x Rescisões a pagar)
 
 1. **Primeiro**, as verbas do TRCT que não estão na conta (com o valor). **Depois**, se a conta zera e, se não zera, por quê.

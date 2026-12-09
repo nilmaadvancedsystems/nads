@@ -5,6 +5,7 @@ import { Alerta, Icone } from '@nads/ui';
 import { useId } from 'react';
 import { FaixaQueAbre } from '../../../../../comum/FaixaQueAbre';
 import type { ReplicarDoAnoAnterior as Vm } from '../useReplicarDoAnoAnterior';
+import { DarF7NosZerados } from './DarF7NosZerados';
 
 function Situacao({ rotulo, s }: { rotulo: string; s: { tom: 'ok' | 'andando' | 'erro'; texto: string } | null }) {
   if (!s) return null;
@@ -124,6 +125,9 @@ export function ReplicarDoAnoAnterior({ vm }: { vm: Vm }) {
                       : <Alerta naLinha titulo={'Não bateu: ' + imp.faltaram.length + ' de ' + imp.mandados + ' não aparece' + (imp.faltaram.length === 1 ? '' : 'm') + ' no razão'}
                         texto={imp.faltaram.map(l => l.data + ' · D ' + l.debito + ' / C ' + l.credito + ' · ' + (l.valor || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })).join('; ')} />
         )}
+
+        {/* no fim, com a conta pronta: o F7 nos grupos que zeram (09/12/2026, Vitor) */}
+        {!vm.ocupado && <DarF7NosZerados codigo={vm.codigo} empresa={vm.empresa} conta={vm.conta} razao={vm.razaoAtual} />}
       </div>
     </FaixaQueAbre>
   );

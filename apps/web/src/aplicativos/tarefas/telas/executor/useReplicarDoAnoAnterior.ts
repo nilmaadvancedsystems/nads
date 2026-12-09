@@ -211,6 +211,8 @@ export function useReplicarDoAnoAnterior(o: { empresa: string; codigo: number | 
       erroDaConferencia: conferindo?.tom === 'erro' ? conferindo.texto : '',
       faltaram: estado.conferencia?.faltaram || null,
     } : null,
+    /** o razão do ano atual (o puxado de novo depois da importação, quando houver): o "Dar F7 nos zerados" usa */
+    razaoAtual: estado.atual?.razao || null, codigo: o.codigo, empresa: o.empresa,
     /** recomeçar (outra conta, ou puxar de novo) */
     limpar: () => { setEstado(VAZIO); setFalha(''); },
   };

@@ -15,6 +15,7 @@ import { ImportarRazaoComRobo } from './ImportarRazaoComRobo';
 import { FgtsDaEtapa } from './FgtsDaEtapa';
 import type { FgtsDaEtapa as VmFgts } from '../useFgtsDaEtapa';
 import { MenuDeConta } from '../../../etapas/creditor/partes/MenuDeConta';
+import { DarF7NosZerados } from './DarF7NosZerados';
 import { mesDoRazao, problemaDaDivisao, problemaDaExclusao, somaDaDivisao, type Divisao, problemaDaTroca, problemaDoLancamento, problemaDoValorNovo, type CorrecoesPeloRobo, type Exclusao, type LancamentoNovo, type TrocaDaDevedora, type ValorNovo } from '../useCorrecoesPeloRobo';
 
 const BAIXA: Record<Inss['meses'][number]['baixa'], string> = { ok: '✓', falta: 'Falta', 'nao-pago': 'Não pago', depois: 'Depois', fora: '—', 'sem-guia': '—', 'em-aberto': 'Em aberto' };
@@ -227,6 +228,8 @@ function CorrigirPeloRobo({ c, contaInss }: { c: CorrecoesPeloRobo; contaInss: s
                     ))}
                   </tbody>
                 </table>
+                {/* a conta conferida: o F7 nos grupos que zeram (09/12/2026, Vitor) */}
+                {!c.ocupado && <DarF7NosZerados codigo={c.codigo} empresa={c.empresa} conta={c.razaoDoMes.conta} razao={c.razaoDoMes.razao} />}
               </div>
             )}
           </>
