@@ -238,6 +238,18 @@ async function dispararLote(db, ref, lote, deps) {
   const DA = require('./drive-arquivos');
   let enviados = 0;
   let erros = 0;
+  // pelo WhatsApp, um cumprimento só por cliente (09/12/2026, a RDS com 11/2026 e 12/2026 no mesmo lote: "foi repetido o
+  // texto"): o primeiro grupo do cliente fala dos meses todos e do total de PDFs; os outros vão só com a legenda
+  const resumoDoCliente = new Map();
+  for (const [chave, itens] of porChave) {
+    if (lote.resultados && lote.resultados[chave] && lote.resultados[chave].status === 'enviado') continue;
+    const { codigo, competencia } = itens[0].vai;
+    const r = resumoDoCliente.get(String(codigo)) || { competencias: [], quantos: 0 };
+    if (!r.competencias.includes(competencia)) r.competencias.push(competencia);
+    r.quantos += itens.filter(i => /\.pdf$/i.test(String(i.vai.nome || ''))).length;
+    resumoDoCliente.set(String(codigo), r);
+  }
+  const cumprimentados = new Set();
   for (const [chave, itens] of porChave) {
     // disparar de novo (depois de corrigir o e-mail de quem deu erro) não manda outra vez para quem já recebeu
     if (lote.resultados && lote.resultados[chave] && lote.resultados[chave].status === 'enviado') { enviados++; continue; }
@@ -301,7 +313,9 @@ async function dispararLote(db, ref, lote, deps) {
       // a Entrega = WhatsApp (30/11/2026): os PDFs (os que foram salvos no Drive) pela fila do WhatsApp, no lugar do e-mail
       if (soWhatsapp) {
         resultado.via = 'whatsapp';
-        resultado.whatsapp = await dp.avisarDpPeloWhatsapp(db, { codigo, competencia, empresa: nome, clienteId: dp.idDoAtivo(ativos, codigo), arquivos: salvos.filter(x => x.id).map(x => ({ id: x.id, nome: x.nome })), criadoPor: lote.disparadoPor, criadoPorUid: lote.disparadoPorUid, origem: 'lote-dp', semEmail: true });
+        resultado.whatsapp = await dp.avisarDpPeloWhatsapp(db, { codigo, competencia, empresa: nome, clienteId: dp.idDoAtivo(ativos, codigo), arquivos: salvos.filter(x => x.id).map(x => ({ id: x.id, nome: x.nome })), criadoPor: lote.disparadoPor, criadoPorUid: lote.disparadoPorUid, origem: 'lote-dp', semEmail: true,
+          ...(cumprimentados.has(String(codigo)) ? { semSaudacao: true } : { resumo: resumoDoCliente.get(String(codigo)) }) });
+        if (resultado.whatsapp.pedidos) cumprimentados.add(String(codigo));
         if (!resultado.whatsapp.pedidos) {
           // não entrou na fila: o registro não fica como enviado, e os pedaços ficam para disparar de novo
           const erro = 'não foi pelo WhatsApp: ' + (resultado.whatsapp.semEnvio || resultado.whatsapp.erro || 'sem motivo');

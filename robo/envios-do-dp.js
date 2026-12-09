@@ -197,7 +197,11 @@ async function avisarDpPeloWhatsapp(db, d) {
     for (let k = 0; k < pdfs.length; k++) {
       const r = await Z.pedirPeloWhatsapp(db, 'documentosDp', {
         clienteId: d.clienteId, codigo: d.codigo, cliente: d.empresa,
-        mensagem: (atende, sal) => (k === 0 ? W.mensagemDoDp({ cliente: d.empresa, competencia: d.competencia, quantos: pdfs.length, sal, semEmail: !!d.semEmail }, atende) : W.legendaDoArquivoDoDp(pdfs[k].nome, d.empresa, sal)),
+        // um cumprimento só por cliente no lote (09/12/2026): o primeiro grupo leva o resumo (os meses e o total de PDFs);
+        // os outros grupos do mesmo cliente vão só com a legenda
+        mensagem: (atende, sal) => (k === 0 && !d.semSaudacao
+          ? W.mensagemDoDp({ cliente: d.empresa, competencia: d.competencia, quantos: (d.resumo && d.resumo.quantos) || pdfs.length, competencias: d.resumo && d.resumo.competencias, sal, semEmail: !!d.semEmail }, atende)
+          : W.legendaDoArquivoDoDp(pdfs[k].nome, d.empresa, sal)),
         extra: { origem: d.origem || 'envio-dp', codigo: String(d.codigo), competencia: d.competencia, arquivoDrive: { id: String(pdfs[k].id), nome: String(pdfs[k].nome) }, esperarNoFreio: true, ordem: k },
         criadoPor: d.criadoPor || 'robô', criadoPorUid: d.criadoPorUid || '',
       });

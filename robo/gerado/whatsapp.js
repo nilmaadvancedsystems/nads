@@ -667,8 +667,17 @@ const reais = (v) => Number.isFinite(v) && v > 0 ? v.toLocaleString("pt-BR", {
 	currency: "BRL"
 }) : "";
 const dataBr = (iso) => /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : "";
+function mesesPorExtenso(competencias) {
+	const ms = [...new Set(competencias)].sort().filter((c) => mesPorExtenso(c)).map((c) => ({
+		ano: c.slice(0, 4),
+		nome: MESES[Number(c.slice(5)) - 1]
+	}));
+	const lista = (xs) => xs.length > 1 ? xs.slice(0, -1).join(", ") + " e " + xs[xs.length - 1] : xs[0] || "";
+	if (!ms.length) return "";
+	return new Set(ms.map((m) => m.ano)).size === 1 ? lista(ms.map((m) => m.nome)) + " de " + ms[0].ano : lista(ms.map((m) => m.nome + " de " + m.ano));
+}
 function mensagemDoDp(d, atende) {
-	const mes = mesPorExtenso(d.competencia) || "do mês";
+	const mes = (d.competencias && d.competencias.length > 1 ? mesesPorExtenso(d.competencias) : "") || mesPorExtenso(d.competencia) || "do mês";
 	const sem = "dp|" + d.cliente + "|" + d.competencia + (d.sal || "");
 	const quantos = d.quantos > 1 ? " (" + d.quantos + " arquivos)" : "";
 	const meio = umaDas(sem + "|meio-dp", [
@@ -7802,6 +7811,7 @@ exports.mensagemDoMandei = mensagemDoMandei;
 exports.mesPorExtenso = mesPorExtenso;
 exports.mesesCitados = mesesCitados;
 exports.mesesParaProcurar = mesesParaProcurar;
+exports.mesesPorExtenso = mesesPorExtenso;
 exports.mesmoNumero = mesmoNumero;
 exports.midiaDaMensagem = midiaDaMensagem;
 exports.modeloIndisponivel = modeloIndisponivel;

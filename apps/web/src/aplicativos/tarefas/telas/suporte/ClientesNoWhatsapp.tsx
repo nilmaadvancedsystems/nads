@@ -101,7 +101,7 @@ function ArquivoDaMensagem({ a, vm, ancora }: { a: Arquivo; vm: VmDosClientes; a
         : a.tipo === 'audio' ? <AudioDoZap a={a} vm={vm} />
           : a.url && a.tipo === 'video' ? <video src={a.url} controls /> : (
             <button type="button" className="zap-documento" disabled={a.buscando} title={ABRIR[a.tipo] || 'Baixar ' + a.nome} onClick={() => (a.tipo === 'image' || a.tipo === 'video' || a.tipo === 'sticker' ? vm.abrirVisor(ancora) : vm.baixar(a))}>
-              {a.miniatura && a.tipo === 'document' && <img className="zap-documento-capa" src={a.miniatura} alt="" />}{ABRIR[a.tipo] ? <IconeDoZap nome="midia" /> : <IconeDoArquivo nome={a.nome} />}<span><b>{ABRIR[a.tipo] || a.nome}</b><small>{a.buscando ? 'Buscando…' : a.detalhe}</small></span><IconeDoZap nome={ABRIR[a.tipo] ? 'seta' : 'baixar'} />
+              {a.miniatura && a.tipo === 'document' && <img className="zap-documento-capa" src={a.miniatura} alt="" />}{ABRIR[a.tipo] ? <IconeDoZap nome="midia" /> : <IconeDoArquivo nome={a.nome} />}<span><b>{ABRIR[a.tipo] || a.nome}</b><small>{a.buscando ? 'Baixando…' : a.detalhe}</small></span>{a.buscando ? <i className="zap-baixando" role="status" aria-label="Baixando" /> : <IconeDoZap nome={ABRIR[a.tipo] ? 'seta' : 'baixar'} />}
             </button>
           )}
       {a.erro && <span className="zap-arquivo-erro" role="alert">{a.erro}</span>}

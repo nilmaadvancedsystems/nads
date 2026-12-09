@@ -1067,6 +1067,12 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     // o WhatsApp do Contato da empresa vale para o lote do DP (09/12/2026)
     ligada._docs.set('cadastro/k9', { codigo: 9, contato: { whatsapp: '38988887777' } });
     igual('o lote do DP vê o WhatsApp do Contato', await DP.motivoSemWhatsapp(ligada, 'semfone', '9'), '');
+    // um cumprimento só por cliente no lote (09/12/2026, a RDS com 11/2026 e 12/2026: "foi repetido o texto")
+    const r1 = await DP.avisarDpPeloWhatsapp(ligada, { codigo: '123', competencia: '2026-12', empresa: 'Padaria Boa', clienteId: 'c1', arquivos: [{ id: 'h', nome: 'HONORARIOS.pdf' }], resumo: { competencias: ['2026-12', '2026-11'], quantos: 3 }, semEmail: true });
+    const r2 = await DP.avisarDpPeloWhatsapp(ligada, { codigo: '123', competencia: '2026-11', empresa: 'Padaria Boa', clienteId: 'c1', arquivos: [{ id: 'd', nome: 'DARF.pdf' }, { id: 'p', nome: 'PRO.pdf' }], semSaudacao: true, semEmail: true });
+    const textos = r1.pedidos.concat(r2.pedidos).map(id => ligada._docs.get('solicitacoesEmail/' + id).texto);
+    verdade('o primeiro fala dos dois meses e dos 3 arquivos', /novembro e dezembro de 2026/.test(textos[0]) && textos[0].includes('(3 arquivos)'));
+    verdade('os outros vão só com a legenda, sem outro cumprimento', textos.length === 3 && textos.slice(1).every(t => !/novembro|dezembro|Padaria Boa!/.test(t.replace(/^\[TESTE[^\]]*\]\s*/, ''))));
   }
 
   // ---------- 6t. o digitando e a pausa longa (30/11/2026) ----------

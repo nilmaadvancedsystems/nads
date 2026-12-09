@@ -6958,12 +6958,19 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 .zap-arquivo{display:flex;flex-direction:column;gap:6px;margin:0 -4px 5px;}
 .zap-arquivo :is(img,video){max-width:min(330px,100%);max-height:330px;border-radius:6px;object-fit:contain;}
 .zap-arquivo audio{width:min(280px,100%);height:40px;}
-.zap-documento{width:min(330px,100%);display:flex;align-items:center;gap:12px;padding:13px 12px;border:0;border-radius:6px;background:light-dark(rgba(0,0,0,.05),rgba(0,0,0,.2));color:inherit;text-align:left;cursor:pointer;}
+.zap-documento{width:100%;min-width:min(260px,72vw);display:flex;align-items:center;gap:12px;padding:13px 12px;border:0;border-radius:6px;background:light-dark(rgba(0,0,0,.05),rgba(0,0,0,.2));color:inherit;text-align:left;cursor:pointer;}
 .zap-documento>span{flex:1;min-width:0;display:flex;flex-direction:column;}
 .zap-documento b{font-weight:400;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
 .zap-documento:disabled{cursor:default;}
 .zap-folha{flex:none;opacity:1 !important;}
 .zap-documento small{font-size:12px;color:var(--zap-fraca);}
+/* a bolha do documento tem a largura do cartão, como no WhatsApp (09/12/2026, "resolve a parte do arquivo nao ficar do
+   tamanho da mensagem"): a legenda comprida quebra dentro dela, e o cartão ocupa a bolha toda */
+.zap-bolha:has(.zap-documento){width:min(380px,78%);}
+/* o download rodando (09/12/2026, "coloca uma animacao do dowload rodando"): é de carregamento, anda em qualquer nível de animação */
+.zap-baixando{flex:none;width:22px;height:22px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;opacity:.75;animation:zap-baixando .8s linear infinite !important;}
+@keyframes zap-baixando{to{transform:rotate(360deg);}}
+@media (prefers-reduced-motion:reduce){.zap-baixando{animation-duration:2.4s !important;}}
 .zap-documento svg{flex:none;opacity:.75;}
 .zap-arquivo-erro{font-size:12px;color:light-dark(#b3261e,#ffb4ab);}
 .zap-descer{position:absolute;right:18px;bottom:16px;z-index:4;background:var(--zap-dele);color:var(--zap-fraca);box-shadow:0 1px 3px rgba(11,20,26,.4);}

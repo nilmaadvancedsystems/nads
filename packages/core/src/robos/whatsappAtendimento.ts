@@ -242,8 +242,20 @@ const dataBr = (iso: string) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(8, 1
  * enquanto, vai enviar o arquivo bruto com uma mensagem tipo 'aqui está os seus recibos'"): a legenda do primeiro PDF; os
  * outros vão com o nome (legendaDoArquivoDoDp).
  */
-export function mensagemDoDp(d: { cliente: string; competencia: string; quantos: number; sal?: string; semEmail?: boolean }, atende: boolean): string {
-  const mes = mesPorExtenso(d.competencia) || 'do mês';
+/** Vários meses por extenso: "novembro e dezembro de 2026"; de anos diferentes, "dezembro de 2026 e janeiro de 2027". */
+export function mesesPorExtenso(competencias: readonly string[]): string {
+  const ms = [...new Set(competencias)].sort().filter(c => mesPorExtenso(c)).map(c => ({ ano: c.slice(0, 4), nome: MESES[Number(c.slice(5)) - 1] }));
+  const lista = (xs: string[]) => (xs.length > 1 ? xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1] : xs[0] || '');
+  if (!ms.length) return '';
+  return new Set(ms.map(m => m.ano)).size === 1 ? lista(ms.map(m => m.nome)) + ' de ' + ms[0].ano : lista(ms.map(m => m.nome + ' de ' + m.ano));
+}
+
+/**
+ * A mensagem dos documentos do DP (vai de legenda do primeiro PDF). `competencias`: o cliente com mais de um mês no mesmo
+ * lote recebe um cumprimento só, com os meses todos (09/12/2026, a RDS: "foi repetido o texto").
+ */
+export function mensagemDoDp(d: { cliente: string; competencia: string; quantos: number; sal?: string; semEmail?: boolean; competencias?: readonly string[] }, atende: boolean): string {
+  const mes = (d.competencias && d.competencias.length > 1 ? mesesPorExtenso(d.competencias) : '') || mesPorExtenso(d.competencia) || 'do mês';
   const sem = 'dp|' + d.cliente + '|' + d.competencia + (d.sal || '');
   const quantos = d.quantos > 1 ? ' (' + d.quantos + ' arquivos)' : '';
   const meio = umaDas(sem + '|meio-dp', [
