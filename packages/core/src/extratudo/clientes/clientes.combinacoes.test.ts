@@ -4,7 +4,7 @@
 import { vi, describe, expect, it } from 'vitest';
 import type { LancamentoDoRazao, RazaoDaConta } from '../../tarefas/regras/razao';
 import {
-  adiantamentoNoDinamico, chaveDoItem, clientesDoDinamico, comBaixa, comLancamentoDigitado, conferirFechamento, conferirRazaoDoCliente, credoresNoPeriodo, dinamicoDoRobo,
+  adiantamentoNoDinamico, chaveDoItem, clientesDoDinamico, comBaixa, contaDoTipoNoDinamico, comLancamentoDigitado, conferirFechamento, conferirRazaoDoCliente, credoresNoPeriodo, dinamicoDoRobo,
   faltaDaNota, lerBalanceteDinamico, mesesFaltandoNoRazao, razaoDaMarca, razoesPedidos, resultadoErradoNoDinamico, semLancamentoDigitado, sugestoesDeBaixa, temContaDebaixo,
   textoDaMensagem, tipoDoRazao, type BalanceteDinamico, type ContaDoBalanceteDoRobo, type LadoDaConta, type LancamentoDoBanco, type LinhaDinamico,
 } from './index';
@@ -558,6 +558,20 @@ describe('tipoDoRazao: a obrigação pelo nome, o caixa depois da seção', () =
   });
   it.each([['11', 'fornecedor'], ['12', 'fornecedor'], ['15', 'caixa'], ['17', 'cliente']])('a conta %s é %s (CAIXA ESCOLAR é cliente, CAIXA ECONOMICA fornecedor)', (codigo, tipo) => {
     expect(tipoDoRazao(d, codigo)).toBe(tipo);
+  });
+});
+
+describe('tipoDoRazao: os honorários do Passivo sem o "a pagar" no nome (a 49)', () => {
+  const cab = ['Código', 'Classificação', 'Descrição', 'Saldo Anterior', '10/2026'];
+  const d = lerBalanceteDinamico([cab,
+    [1, '2', 'PASSIVO', 0, 0], [2, '2.1', 'CIRCULANTE', 0, 0], [3, '2.1.04', 'OBRIGACOES', 0, 0],
+    [21403, '2.1.04.003', 'HONORARIOS CONTABEIS', 0, -2300],
+    [4, '3', 'DESPESAS', 0, 0], [31113, '3.1.01.013', 'HONORARIOS CONTABEIS', 0, 11900],
+  ]);
+  it('o 21403 do Passivo é o Honorários a pagar, e a despesa 31113 não', () => {
+    expect(tipoDoRazao(d, '21403')).toBe('honorarios');
+    expect(tipoDoRazao(d, '31113')).toBe(null);
+    expect(contaDoTipoNoDinamico(d, 'honorarios')).toBe('21403');
   });
 });
 

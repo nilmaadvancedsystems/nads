@@ -121,3 +121,24 @@ Lida em 07/12/2026 no razão da Lucros a distribuir da 287 (22001), de 01 a 09/2
 - **Como lançar:** até 3 lançamentos, na mão (`inserir`, quase 1 min cada); de 4 em diante, planilha importada no lote MOVIMENTO [ano].
 - **Mês que ainda não está no REINF:** perguntar ao Vitor. Em 07/12/2026 ele mandou lançar outubro da 287 pelo extrato (01/10, 45.000,00 por sócio, lote 00381); conferir com a referência 01/2027 quando sair.
 - **Outras empresas:** as contas pelo nome no plano de cada uma. 175: 26501 e 21210. 237: 25902 e 21405 (Dividendos Propostos a Pagar). Nelas só o balancete foi visto; a conta que paga não foi conferida.
+
+## FGTS e INSS a recolher que não zeram (Contabilização da Folha)
+
+Visto em 09/12/2026, na 49, com o ok do Vitor em cada lançamento. Puxe o razão da 21310 (FGTS) e da 21309 (INSS) até o fim do período e compare, mês a mês, a provisão da folha com a guia paga.
+- **Guia paga pelo banco lançada contra o Caixa:** troque **só a devedora**, de Caixa para a conta do imposto (`editarDebito`); o banco não muda. Na 49: 18/09, 788,35, ficou D 21310 / C 10502.
+- **Provisão menor que a guia (FGTS):** lance o complemento no último dia do mês, no lote MOVIMENTO [ano]: D FGTS da folha (na 49, 30004) / C FGTS a recolher, histórico "Pelo valor de complemento de FGTS a recolher s/ folha <MM/AAAA>, conforme GFD quitada." Na 49: 31/08, 143,30.
+- **GILRAT (RAT) de um mês que faltou:** lance igual aos outros meses, D GILRAT (na 49, 31118) / C INSS a recolher, no último dia do mês. Na 49: 30/04, 445,00.
+- **Diferença pequena que sobra** (na 49, 10,52 de 05 no INSS): não invente lançamento; diga ao Vitor.
+
+## Honorários contábeis em dobro (nota do Fiscal + provisão na mão)
+
+Visto e corrigido em 09/12/2026, na 49 (31113 Honorários e 21403 Honorários a pagar), com o ok do Vitor. De 01 a 06/2026 o mesmo honorário entrou duas vezes:
+- pela nota de serviço do Fiscal (lanç. 00106, histórico "… a pagar - 0026000000xxxx - NILMA DIAS OLIVEIRA - ME"), muitas vezes com um pagamento pelo **Caixa** no mesmo dia;
+- por uma provisão na mão (histórico "… a pagar 13xxx"), paga pelo **Bradesco** com o mesmo número 13xxx.
+De 07/2026 em diante só a nota do Fiscal, paga pelo Bradesco no dia 15 do mês seguinte, que é o certo. Correção: apagar as provisões feitas à mão dos meses que já têm a nota do Fiscal e os pagamentos pelo Caixa, sem mexer no banco. O mês sem nota no Fiscal (na 49, março) fica com a provisão feita à mão. Na 49 foram 9 exclusões (`excluirVarios` com `conta: '21403'`, até 5 itens por pedido, cada um com data, valor, débito, crédito e o número do título na `pesquisa`). Depois puxe o razão da 31113 no Revisar e confira. Nunca apague sem o ok do Vitor.
+- **Nota de serviço repetida no Fiscal** ("3176" e "2600000003176", o mesmo dia e valor): a Conferência mostra uma como faltando. Ela sai quando os Tomados forem importados de novo (correção da 66, 0.1.226).
+
+## Conferência fiscal: contas de consumo
+
+- **CFOP 1949 da Copasa** (água): vai para Água e Esgoto, não para "Não vai" (Vitor, na 49).
+- **O razão do robô vem até o fim do mês seguinte:** a Conferência fiscal ignora a sobra depois do período, desde a versão 0.1.221. Uma compra de 06/11 no razão de 01 a 10 não é mais "A mais".
