@@ -11,7 +11,6 @@
 #
 # Quem manda é o painel-do-robo.js (ligarMoldura): cada linha que chega é "1" (mostrar) ou "0" (esconder). Fechou a entrada, fecha.
 import ctypes
-import math
 import os
 import queue
 import struct
@@ -29,10 +28,11 @@ if WIN:
 import tkinter as tk  # noqa: E402
 
 AZUL = '#1E90FF'        # azul vivo
-CAMADAS, FINA = 10, 3   # o brilho: 10 camadas de 3 pixels, da beirada para dentro (30 pixels)
-QUADRO_MS = 40          # o pulso anda a cada 40 ms
-PULSO_S = 1.6           # uma ida e volta do pulso
-MINIMO = 0.35           # o mais apagado do pulso (1 = aceso)
+# leve (09/12/2026): o pulso suave (40 faixas, 25 vezes por segundo) deixou o Alterdata mais lento, a exclusão de um lançamento
+# passou de 31 s para 35 a 54 s. Agora são 4 camadas e ele só troca de aceso para meio apagado uma vez por segundo
+CAMADAS, FINA = 4, 6    # o brilho: 4 camadas de 6 pixels, da beirada para dentro (24 pixels)
+QUADRO_MS = 1000        # acende e meio apaga a cada 1 s
+MINIMO = 0.35           # o meio apagado (1 = aceso)
 
 GWL_EXSTYLE = -20
 WS_EX_LAYERED, WS_EX_TRANSPARENT, WS_EX_TOPMOST = 0x80000, 0x20, 0x8
@@ -208,13 +208,8 @@ def main():
         except queue.Empty:
             pass
         if estado['ligada']:
-            t = (time.monotonic() - estado['desde']) / PULSO_S
-            brilho(MINIMO + (1 - MINIMO) * (0.5 + 0.5 * math.cos(2 * math.pi * t)))
-            # outra janela "sempre por cima" pode ter passado na frente: de segundo em segundo, volta para cima
-            if time.monotonic() - estado['topo'] > 1:
-                estado['topo'] = time.monotonic()
-                for h, _ in faixas:
-                    u.SetWindowPos(h, ctypes.c_void_p(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE)
+            estado['aceso'] = not estado.get('aceso', True)
+            brilho(1 if estado['aceso'] else MINIMO)
         raiz.after(QUADRO_MS, tique)
 
     raiz.after(100, tique)
