@@ -1037,7 +1037,7 @@ function lerMensagemRecebida(m) {
 		texto: texto(obj(c.videoMessage)?.caption),
 		arquivo: ""
 	};
-	if (c.reactionMessage || c.protocolMessage || c.senderKeyDistributionMessage || c.pollUpdateMessage) return null;
+	if (c.reactionMessage || c.protocolMessage || c.senderKeyDistributionMessage || c.pollUpdateMessage || c.editedMessage || c.albumMessage || c.pinInChatMessage || c.keepInChatMessage || c.encReactionMessage || c.encEventResponseMessage || c.messageHistoryNotice) return null;
 	return {
 		...base,
 		tipo: "outro",

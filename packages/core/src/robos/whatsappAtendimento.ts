@@ -531,7 +531,9 @@ export function lerMensagemRecebida(m: unknown): MensagemRecebida | null {
   if (obj(c.audioMessage)) return { ...base, tipo: 'audio', texto: '', arquivo: '', mime: texto(obj(c.audioMessage)?.mimetype) || 'audio/ogg', duracao: Number(obj(c.audioMessage)?.seconds) || 0 };
   if (obj(c.videoMessage)) return { ...base, tipo: 'video', texto: texto(obj(c.videoMessage)?.caption), arquivo: '' };
   // tique, reação, apagada, enquete...: não é resposta
-  if (c.reactionMessage || c.protocolMessage || c.senderKeyDistributionMessage || c.pollUpdateMessage) return null;
+  // a edição (o aplicarEvento cuida), o álbum (as fotos chegam uma a uma), o fixar e o "manter na conversa": não é fala nova
+  if (c.reactionMessage || c.protocolMessage || c.senderKeyDistributionMessage || c.pollUpdateMessage || c.editedMessage || c.albumMessage
+    || c.pinInChatMessage || c.keepInChatMessage || c.encReactionMessage || c.encEventResponseMessage || c.messageHistoryNotice) return null;
   return { ...base, tipo: 'outro', texto: textoDoResto(c), arquivo: '' };
 }
 

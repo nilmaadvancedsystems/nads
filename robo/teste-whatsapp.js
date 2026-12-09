@@ -437,6 +437,28 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await Z.receber(chega(ESCRITORIO, { imageMessage: { caption: 'print do sistema' } }, { id: 'ARQ9' }));
     igual('o número do escritório não é cliente: não guarda nem responde', [[...db._docs.keys()].filter(k => k.startsWith('enviosSecretario/') && !k.includes('/partes/')).length, sock.mandadas.length - antes], [2, 0]);
   }
+  // ---------- 6g2. a varredura de 09/12/2026: o número de teste, a mesma mensagem duas vezes, a pessoa na conversa, a edição ----------
+  {
+    const { db, sock } = cenario({ arquivos: true, conversas: true, liberado: true, empresaDeTeste: '123' });
+    const envios = () => [...db._docs.keys()].filter(k => k.startsWith('enviosSecretario/') && !k.includes('/partes/')).length;
+    await Z.receber(chega(CELULAR_DO_TESTE, { documentMessage: { fileName: 'print.pdf', mimetype: 'application/pdf' } }, { id: 'T1' }));
+    igual('com a trava aberta, o número de teste não manda arquivo para a empresa de teste', [envios(), sock.mandadas.length], [0, 0]);
+    const doc = chega(CLIENTE_FONE, { documentMessage: { fileName: 'extrato.pdf', mimetype: 'application/pdf' } }, { id: 'T2' });
+    await Z.receber(doc); await Z.receber(doc);
+    igual('a mesma mensagem entregue duas vezes é tratada uma vez', [envios(), sock.mandadas.length], [1, 1]);
+    const id = W.idDaConversa(CLIENTE_FONE);
+    const antes = (db._docs.get('solicitacoesEmail/' + id).mensagens || []).length;
+    await Z.receber(chega(CLIENTE_FONE, { editedMessage: { message: { protocolMessage: { type: 14 } } } }, { id: 'T3' }));
+    await Z.receber(chega(CLIENTE_FONE, { pinInChatMessage: { type: 1 } }, { id: 'T4' }));
+    igual('a edição e o fixar não viram mensagem nova do cliente', (db._docs.get('solicitacoesEmail/' + id).mensagens || []).length, antes);
+  }
+  {
+    const { db, sock } = cenario({ arquivos: true, conversas: true, liberado: true });
+    await Z.guardarDoCelular({ key: { remoteJid: CLIENTE_FONE + '@s.whatsapp.net', fromMe: true, id: 'EU1' }, messageTimestamp: Math.floor(Date.now() / 1000), message: { conversation: 'Oi, aqui é o Vitor' } });
+    await Z.receber(chega(CLIENTE_FONE, { documentMessage: { fileName: 'nota.pdf', mimetype: 'application/pdf' } }, { id: 'T5' }));
+    const envios = [...db._docs.keys()].filter(k => k.startsWith('enviosSecretario/') && !k.includes('/partes/')).length;
+    igual('com uma pessoa na conversa, o arquivo vai para o Drive mas o robô não responde', [envios, sock.mandadas.length], [1, 0]);
+  }
   {
     // a resposta a um Mandei: o arquivo entra no ticket
     const { db } = cenario({ mandei: true, arquivos: true, liberado: true });
