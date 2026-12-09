@@ -85,6 +85,11 @@ export interface Lancamento {
   emissao?: string;
   /** o item do DP que virou este lançamento (a folha, as férias, as guias; folha.ts) */
   folha?: string;
+  /**
+   * a parcela da nota paga em vários boletos ("1/3"; 09/12/2026: cada boleto com o seu "PG Sicoob" e o seu dia): cada
+   * parcela é um lançamento no dia em que foi paga (pagamento.ts: dividirEmParcelas)
+   */
+  parcela?: string;
 }
 
 /** Os campos do lançamento que dá para corrigir à mão (a janela do lançamento). */

@@ -82,6 +82,7 @@ export function lancamentoGuardado(v: unknown, competencia = ''): Lancamento | n
     ...(texto(o.chave, 60) ? { chave: texto(o.chave, 60) } : {}),
     ...(texto(o.emissao, 10) ? { emissao: texto(o.emissao, 10) } : {}),
     ...(texto(o.folha, 60) ? { folha: texto(o.folha, 60) } : {}),
+    ...(texto(o.parcela, 10) ? { parcela: texto(o.parcela, 10) } : {}),
   };
 }
 
@@ -144,7 +145,9 @@ export function mesesAte(ate: string, quantos: number): string[] {
 }
 
 /** O mesmo documento do mesmo fornecedor (a nota do relatório e a do SIEG são a mesma). */
-export const chaveDoLancamento = (l: Pick<Lancamento, 'origem' | 'documento' | 'cnpj'>) => l.origem + '|' + String(l.documento || '').trim() + '|' + soDigitos(l.cnpj);
+/** A identidade do lançamento no mês: a origem, o número e o CNPJ (e a parcela, na nota paga em vários boletos). */
+export const chaveDoLancamento = (l: Pick<Lancamento, 'origem' | 'documento' | 'cnpj'> & { parcela?: string }) =>
+  l.origem + '|' + String(l.documento || '').trim() + '|' + soDigitos(l.cnpj) + (l.parcela ? '|' + l.parcela : '');
 
 /** Os novos que ainda não estão no mês (nem repetidos entre si); os repetidos e os que foram para o mês do pagamento não entram. */
 export function juntarNoMes(atuais: readonly Lancamento[], novos: readonly Lancamento[], movidos: MesDoLcdpr['movidos'] = []): { lancamentos: Lancamento[]; entraram: Lancamento[]; repetidos: number } {

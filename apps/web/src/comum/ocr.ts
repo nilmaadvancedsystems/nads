@@ -118,10 +118,11 @@ export interface PaginaParaLer { texto: string; codigos: string[]; imagem: Blob 
 /** largura da imagem que a tela mostra (o bastante para ler o "PG Sicoob 05/10" escrito à mão) */
 const LARGURA_DA_IMAGEM = 1100;
 /**
- * a escala do desenho dos papéis: 2,5 = ~180 dpi. A 3 (a do extrato) cada página levava minutos no OCR; a 2 (144 dpi) o
- * OCR perdia dígito da chave e do valor ("2.454,48" virava "454,48").
+ * a escala do desenho dos papéis: 4 = ~288 dpi, quase a do scanner (300). Abaixo disso o OCR embaralha a DANFE (a 180 dpi
+ * a NF 9985 da Ditrasa saía como página sem leitura; a 288 dpi, o número, o CNPJ e o valor certos, em ~6 s); a 144 dpi
+ * "2.454,48" virava "454,48". (Os minutos por página de antes eram o computador ocupado, não a escala.)
  */
-const ESCALA_DOS_PAPEIS = 2.5;
+const ESCALA_DOS_PAPEIS = 4;
 
 interface Detector { detect(fonte: unknown): Promise<{ rawValue: string }[]> }
 

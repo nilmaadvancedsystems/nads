@@ -55,7 +55,53 @@ function LancarConta({ vm, d }: { vm: VmDosPapeis; d: NonNullable<VmDosPapeis['e
   );
 }
 
+/**
+ * A nota paga em parcelas: uma linha por boleto (o valor, o dia, que já vem com o vencimento, e o banco), e Gravar. O
+ * banco escolhido na primeira vai para as que ainda estão sem.
+ */
+function ParcelasParaPagar({ vm, d, umaSo }: { vm: VmDosPapeis; d: NonNullable<VmDosPapeis['escolhido']>; umaSo: () => void }) {
+  const [linhas, setLinhas] = useState(() => d.parcelas.map(p => ({ valor: p.valor > 0 ? p.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '', dia: lcdpr.dataBr(p.vencimento), conta: '' })));
+  const [erro, setErro] = useState('');
+  const mudar = (i: number, campo: 'valor' | 'dia' | 'conta', v: string) => setLinhas(x => x.map((l, j) => (j === i ? { ...l, [campo]: v } : campo === 'conta' && !l.conta ? { ...l, conta: v } : l)));
+  const lidas = linhas.map(l => ({ valor: lcdpr.numeroDaCelula(l.valor), data: lcdpr.dataDaCelula(l.dia), conta: l.conta }));
+  const soma = lidas.reduce((t, l) => t + l.valor, 0);
+  const pronto = lidas.every(l => l.valor > 0 && l.data && l.conta);
+  const total = d.lancamento?.valor || 0;
+  return (
+    <form className="lcdpr-bipar-nota" onSubmit={e => { e.preventDefault(); if (pronto) setErro(vm.gravarParcelas(lidas)); }}>
+      <div className="lcdpr-bipar-quem">
+        <b>{d.nome}</b>
+        <span className="lcdpr-bipar-valor num">{d.valor}</span>
+        <span className="hint">Paga em {linhas.length} boletos: cada um entra no dia em que foi pago. Olhe o "PG" de cada boleto ao lado.</span>
+      </div>
+      {linhas.map((l, i) => (
+        <fieldset key={i} className="lcdpr-parcela">
+          <legend>Parcela {i + 1} de {linhas.length}</legend>
+          <div className="lcdpr-parcela-campos">
+            <input type="text" inputMode="decimal" aria-label={'Valor da parcela ' + (i + 1)} value={l.valor} onChange={e => mudar(i, 'valor', e.target.value)} />
+            <input type="text" inputMode="numeric" aria-label={'Dia do pagamento da parcela ' + (i + 1)} placeholder="dd/mm/aaaa" value={l.dia} onChange={e => mudar(i, 'dia', e.target.value)} />
+            <select className="select-compact" aria-label={'Banco da parcela ' + (i + 1)} value={l.conta} onChange={e => mudar(i, 'conta', e.target.value)}>
+              <option value="">Banco…</option>
+              {vm.bipar.contas.map(c => <option key={c.codigo} value={c.codigo}>{c.nome}</option>)}
+            </select>
+          </div>
+        </fieldset>
+      ))}
+      <p className={'hint' + (total && Math.abs(soma - total) > 0.005 ? ' lcdpr-bipar-atencao' : '')} role="status">
+        Soma das parcelas: {soma.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}{total ? ' · nota: ' + total.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : ''}
+      </p>
+      {erro && <p className="registro-dica registro-dica-erro" role="alert"><Icone nome="alert" />{erro}</p>}
+      <div className="lcdpr-bipar-acoes">
+        <button type="submit" className="btn btn-primary" disabled={!pronto}><Icone nome="check" />Gravar as parcelas</button>
+        <button type="button" className="btn btn-outline" onClick={umaSo}>Pagou de uma vez</button>
+      </div>
+    </form>
+  );
+}
+
 function Acao({ vm }: { vm: VmDosPapeis }) {
+  /** a nota com vários boletos que foi paga de uma vez (o id dela): mostra o pagamento único */
+  const [umaSo, setUmaSo] = useState<string | null>(null);
   const d = vm.escolhido;
   if (!d) return <p className="hint">Escolha um documento na lista.</p>;
   const nota = vm.bipar.nota;
@@ -67,6 +113,7 @@ function Acao({ vm }: { vm: VmDosPapeis }) {
       <span className="hint">{d.tipo}{d.numero ? ' ' + d.numero : ''}{d.data ? ' de ' + d.data : ''}{d.temBoleto ? ' · com o boleto' : ''}</span>
     </div>
   );
+  if (nota && d.parcelas.length >= 2 && umaSo !== d.id && !nota.pago) return <ParcelasParaPagar key={d.id} vm={vm} d={d} umaSo={() => setUmaSo(d.id)} />;
   if (nota) return <NotaParaPagar key={nota.id} vm={vm.bipar} nota={nota} diaSugerido={d.vencimento} />;
   if (d.situacao === 'bate') return (
     <div className="lcdpr-bipar-nota">
