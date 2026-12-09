@@ -21,9 +21,10 @@ if WIN:
 import tkinter as tk  # noqa: E402
 
 AZUL = '#0078D4'        # o azul do Windows
-GROSSURA = 6            # pixels
-PISCA_MS = 600
-FORTE, FRACO = 235, 70  # a transparência ao piscar (0 a 255)
+# mais grossa e piscando forte, de apagada a acesa (Vitor, no mesmo dia: "se puder piscar mais forte")
+GROSSURA = 12           # pixels
+PISCA_MS = 450
+FORTE, FRACO = 255, 0   # a transparência ao piscar (0 a 255): acesa e apagada
 
 GWL_EXSTYLE = -20
 WS_EX_LAYERED, WS_EX_TRANSPARENT, WS_EX_TOPMOST = 0x80000, 0x20, 0x8
