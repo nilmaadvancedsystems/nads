@@ -6,6 +6,8 @@ O que ele decidiu para cada caso. Se uma correção não estiver aqui, só relat
 
 O Vitor, em 09/12/2026: "ao invés de fazer o lançamento no lote MOVIMENTO 2026, gera uma planilha e importa lá, às vezes o lote fica ocupado e você clica ok". Todo lançamento novo (provisão, multa e juros, PIS/COFINS separado, etc.) vai numa planilha no padrão de importação do Alterdata, pelo pedido `importar`, e nunca pelo `inserir` na tela de Lançamentos. Alterar e excluir lançamento que já existe continuam pelos botões (editarDebito, editarValor, excluir), depois da importação.
 
+O fluxo: junte todos os lançamentos novos da empresa numa planilha só (um input) → enquanto monta a planilha, resolva as outras pendências → volte, importe a planilha → faça as alterações e exclusões → confira e termine.
+
 ## Multa e juros de guia paga (qualquer imposto)
 
 O Vitor, em 09/12/2026: "Multas e juros é sempre D: Multa e Juros, C: Banco (alterando a diferença no lançamento pro saldo bater) ou Caixa, se o pagamento for caixa".
