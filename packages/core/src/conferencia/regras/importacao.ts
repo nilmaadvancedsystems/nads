@@ -117,23 +117,61 @@ export function mesclarNotas(existentes: Nota[], novas: Nota[], modo: ModoImport
 }
 
 // ---------- serviços ----------
-export function mesclarServicos(existentes: NotaServico[], novas: NotaServico[], modo: ModoImportacao): ResultadoMescla<NotaServico> {
+/**
+ * A mesma nota de serviço lançada duas vezes no Fiscal, uma com o número curto e outra com o número da NFS-e nacional
+ * (o ano na frente e zeros: "3192" e "2600000003192"), do mesmo fornecedor, no mesmo dia e com o mesmo valor (Vitor,
+ * 09/12/2026, na 66: "são as mesmas notas... porém duplicou, lança apenas uma delas").
+ */
+export function mesmaNotaComOutroNumero(a: NotaServico, b: NotaServico): boolean {
+  if (a.data !== b.data || Math.abs(a.valor - b.valor) >= 0.005) return false;
+  const da = docLimpo(a.cnpj), db = docLimpo(b.cnpj);
+  if (da || db ? da !== db : nomeNorm(a.nome) !== nomeNorm(b.nome)) return false;
+  const [curto, longo] = a.numero.length <= b.numero.length ? [a.numero, b.numero] : [b.numero, a.numero];
+  if (!curto || curto === longo || !/^\d+$/.test(longo)) return false;
+  return longo.endsWith(curto) && /^\d{2}0+$/.test(longo.slice(0, longo.length - curto.length));
+}
+
+/** Fica uma de cada nota repetida com outro número: a do número completo (o mais longo). */
+export function semNotasRepetidas(notas: NotaServico[]): { notas: NotaServico[]; repetidas: number } {
+  const porDia: Record<string, NotaServico[]> = Object.create(null);
+  for (const n of notas) (porDia[n.data + '|' + n.valor.toFixed(2)] = porDia[n.data + '|' + n.valor.toFixed(2)] || []).push(n);
+  const sai = new Set<NotaServico>();
+  for (const k of Object.keys(porDia)) {
+    const l = porDia[k];
+    if (l.length < 2) continue;
+    for (const a of l) for (const b of l) {
+      if (a === b || sai.has(a) || sai.has(b) || !mesmaNotaComOutroNumero(a, b)) continue;
+      sai.add(a.numero.length < b.numero.length ? a : b);
+    }
+  }
+  return sai.size ? { notas: notas.filter(n => !sai.has(n)), repetidas: sai.size } : { notas, repetidas: 0 };
+}
+
+export function mesclarServicos(existentes: NotaServico[], novas: NotaServico[], modo: ModoImportacao): ResultadoMescla<NotaServico> & { repetidas: number } {
   let atuais: NotaServico[];
   let add = 0;
   let atualizadas = 0;
+  let repetidas: number;
   if (modo === 'sobrepor') {
     const vistos: Record<string, 1> = {};
     atuais = [];
     for (const n of novas) { const k = chaveServ(n); if (!vistos[k]) { vistos[k] = 1; atuais.push({ ...n }); } }
+    const s = semNotasRepetidas(atuais);
+    atuais = s.notas; repetidas = s.repetidas;
     add = atuais.length;
   } else {
-    atuais = existentes.map(n => ({ ...n }));
+    // a repetida que já estava guardada sai ao importar de novo
+    const s = semNotasRepetidas(existentes);
+    repetidas = s.repetidas;
+    atuais = s.notas.map(n => ({ ...n }));
     const por: Record<string, NotaServico> = {};
     for (const n of atuais) por[chaveServ(n)] = n;
     for (const n of novas) {
       const k = chaveServ(n);
-      const ex = por[k];
+      // a mesma nota com o outro número: conta como a guardada (a do número completo fica)
+      const ex = por[k] || atuais.find(x => mesmaNotaComOutroNumero(x, n));
       if (!ex) { const c = { ...n }; atuais.push(c); por[k] = c; add++; continue; }
+      if (ex.numero.length < n.numero.length) { delete por[chaveServ(ex)]; ex.numero = n.numero; por[chaveServ(ex)] = ex; }
       if (n.conta && ex.conta !== n.conta) ex.conta = n.conta;
       // o ISS como as retenções abaixo: o relatório sem a coluna não apaga o guardado (10/11/2026)
       const iss = n.iss ?? ex.iss;
@@ -144,7 +182,7 @@ export function mesclarServicos(existentes: NotaServico[], novas: NotaServico[],
     }
   }
   atuais.sort((a, b) => dataOrdem(a.data) - dataOrdem(b.data));
-  return { notas: atuais, adicionadas: add, atualizadas, semMudanca: novas.length - add - atualizadas };
+  return { notas: atuais, adicionadas: add, atualizadas, semMudanca: novas.length - add - atualizadas, repetidas };
 }
 
 // ---------- balancete ----------

@@ -221,6 +221,7 @@ export function useImportacao(tipo: TipoImp, mesesDaEtapa?: readonly string[], c
         : m.semMudanca + ' já estavam aqui sem mudança' + (m.atualizadas ? ', ' + m.atualizadas + ' tiveram lançamento corrigido' : '')) + '. Total guardado: ' + m.notas.length + '.',
     }];
     if (lido.canceladas) textos.push({ texto: lido.canceladas + ' nota(s) cancelada(s) ficaram de fora.' });
+    if (m.repetidas) textos.push({ texto: m.repetidas + ' nota(s) repetida(s) com outro número (a mesma nota, do mesmo fornecedor, dia e valor) ficaram uma só.', tom: 'aviso' });
     if (perS.fora.length) textos.push({ texto: perS.fora.length + ' nota(s) de fora do período (' + rotuloDoPeriodo(mesesDaEtapa) + ') ficaram de fora.', tom: 'aviso' });
     avisarMesesSemNota(textos, m.notas);
     setMensagem({ tom: 'ok', titulo: modo === 'sobrepor' ? m.adicionadas + ' nota(s) importada(s) — movimento sobreposto' : m.adicionadas + ' nota(s) nova(s) guardada(s)', textos });
