@@ -30,9 +30,12 @@ export function useCaixaNoBancoDoRazao(nome: string, codigo: number | null, mese
   const achados = useMemo(() => (razao ? t.caixaNoBanco(razao.lancamentos, extrato, meses) : []), [razao, extrato, meses]);
   // o check de cada par já conferido (Vitor, 10/11/2026), guardado na empresa
   const [conferidos, setConferidos] = useGuardado<Record<string, true>>('caixa-no-banco|' + (codigo ?? nome), {});
+  // o par que não é o mesmo pagamento (Vitor, 09/12/2026: "desfaz os pares", a venda a prazo da ACQUAGEO com o título de
+  // capitalização do banco, só o valor igual): sai da lista, guardado na empresa, e volta pelo "Mostrar de novo"
+  const [desfeitos, setDesfeitos] = useGuardado<Record<string, true>>('caixa-no-banco-desfeitos|' + (codigo ?? nome), {});
   const vezes = new Map<string, number>();
   // a mesma data, valor e histórico duas vezes: cada par tem o seu check
-  const itens = achados.map((a, k) => {
+  const todos = achados.map((a, k) => {
     const base = a.caixa.data + '|' + a.caixa.valor + '|' + a.caixa.historico;
     const n = (vezes.get(base) || 0) + 1;
     vezes.set(base, n);
@@ -50,6 +53,7 @@ export function useCaixaNoBancoDoRazao(nome: string, codigo: number | null, mese
       })),
     };
   });
+  const itens = todos.filter(i => !desfeitos[i.chave]);
 
   // o conciliador das notas em aberto (Vitor, 16/10/2026: "tinha uma nota fiscal no caixa, sendo que tinha ela em aberto no
   // fornecedor"; "era essa função que eu queria, esse conciliador"): as notas em aberto de Fornecedores e de Clientes (as das
@@ -115,6 +119,10 @@ export function useCaixaNoBancoDoRazao(nome: string, codigo: number | null, mese
     /** os pares que ainda não têm o check */
     pendentes: itens.filter(i => !i.conferido).length,
     alternarConferido: (chave: string) => setConferidos(x => { const n = { ...x }; if (n[chave]) delete n[chave]; else n[chave] = true; return n; }),
+    /** quantos pares foram desfeitos (não são o mesmo pagamento) */
+    desfeitos: todos.length - itens.length,
+    desfazerPar: (chave: string) => setDesfeitos(x => ({ ...x, [chave]: true })),
+    mostrarDesfeitos: () => setDesfeitos({}),
   };
 }
 
