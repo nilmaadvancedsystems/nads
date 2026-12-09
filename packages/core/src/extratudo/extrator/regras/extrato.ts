@@ -272,6 +272,9 @@ function juntarValorDaVirada(paginas: Linha[][]): Linha[][] {
   return saida;
 }
 
+/** O título da tabela do InfinitePay: Data · Hora · Tipo de transação · Nome · Detalhe · Valor (R$). */
+const RE_TITULO_DO_INFINITEPAY = /\bdata\b.*\bhora\b.*\btipo\b.*\bdetalhe\b/;
+
 /** Cabeçalho da tabela: onde ficam as colunas Débito / Crédito / Saldo / Valor (pela borda direita). */
 function colunas(linhas: Linha[]): Colunas | null {
   for (const l of linhas) {
@@ -860,6 +863,10 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
   // do período" também escreve (report PGL7X5, 09/11/2026, na 581: o "REND PAGO" e o Pix da "… PAGAMENTO S.A." viravam saída)
   // e o "extrato mensal" dele (Vitor, 09/11/2026, na 474: o "PIX TRANSF" recebido virava saída)
   const inter = ehInter(textoTodo);
+  // o InfinitePay (CloudWalk): o quadro do topo, antes do título da tabela, tem o "Saldo final do período" em letra grande, numa
+  // linha só com o número e sem o sinal ("52.109,57"), que entrava como um lançamento sem histórico no dia 1º (Vitor, 09/12/2026,
+  // na 49: agosto e setembro não fechavam com o saldo do banco no dia 1º)
+  const infinitePay = /\bcloudwalk\b|\binfinitepay\b/.test(normalizarTexto(textoTodo));
   const sinalEscrito = ehPagBank(textoTodo) || ehItauPorPeriodo(textoTodo) || itauMensal || inter;
   const caixaPorPeriodo = lado === 'banco' && ehCaixaPorPeriodo(textoTodo);
   let xValorDaCaixa: number | null = null;
@@ -892,6 +899,7 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
     let ultimo: Lancamento | null = null;
     let ultimaY: number | null = null;
     let pulandoBloqueado = false;
+    let antesDoTitulo = infinitePay && linhas.some(l => RE_TITULO_DO_INFINITEPAY.test(normalizarTexto(l.texto)));
     // as linhas de texto sem valor logo depois de um lançamento: cada uma vai para o lançamento mais perto, o de cima ou o
     // de baixo (Vitor, 14/10/2026: o BNB põe "PGTO TITULO INTERNET BANK" acima do valor e o fornecedor embaixo; o
     // Bradesco também) — decidido quando chega a próxima linha com valor
@@ -901,6 +909,7 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
     for (const [iLinha, l] of linhas.entries()) {
       const t = l.tokens.slice();
       if (!t.length || noFim) continue;
+      if (antesDoTitulo && RE_TITULO_DO_INFINITEPAY.test(normalizarTexto(l.texto))) antesDoTitulo = false;
       if (entre && col) consertarValoresDoOcr(t, col);
       for (let i = 0; i < t.length; i++) if (naColunaValor(t[i])) t[i] = { ...t[i], s: valorSemLetraDoOcr(t[i].s) };
       if (/^ultimos lancamentos\b/.test(normalizarTexto(l.texto))) {
@@ -986,6 +995,7 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
         } else resto.push(s);
       }
       const hist = resto.join(' ').replace(/\s+/g, ' ').trim();
+      if (antesDoTitulo && valores.length && !hist) continue;
 
       if (!valores.length) {
         // o título da tabela: o que veio antes dele na página (o cabeçalho do PDF: "Extrato de conta corrente Emitido em… Página 67",
