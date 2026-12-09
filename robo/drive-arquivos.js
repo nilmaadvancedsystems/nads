@@ -320,6 +320,7 @@ async function espelharPasta(drive, pastaLocal, pastaId, resumo, enviarRetomavel
       continue;
     }
     if (noDrive.has(item.name)) { resumo.jaEstavam++; continue; }
+    if (/\.parcial$/.test(item.name)) continue;   // um backup interrompido no meio não é backup (09/12/2026)
     const tamanho = fs.statSync(local).size;
     if (tamanho > LIMITE_PEDIDO_UNICO) {
       // arquivo grande (o retrato do banco passa de 300 MB): em partes, retomando de onde parou

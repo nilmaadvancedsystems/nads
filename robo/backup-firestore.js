@@ -6,7 +6,8 @@
 // publicada apaga registro de entrega -- que e prova de entrega -- sem
 // volta.
 //
-// REGRA DO DONO: protocolo e pra sempre. Este script nunca apaga nada.
+// REGRA DO DONO: protocolo e pra sempre. Este script nunca apaga nada (so
+// o .parcial de um backup que ele mesmo comecou e nao terminou; ver limparParciais).
 //
 // COMO ELE GUARDA (e por que assim):
 // Medindo o primeiro backup, 96% do arquivo (12,06 de 12,57 MB) eram as
@@ -121,18 +122,26 @@ function salvarProvas(destino, entregaId, competencia, anexos, resumo) {
 // out of memory", 02/11/2026, sem backup desde 26/10); o pior era robo/arquivadorNovo/dias (721 dias do arquivador,
 // montados num registro so). Mesmas leituras e o mesmo JSON de antes: { "id": { dados, provas?, subcolecoes? } }.
 const POR_PAGINA = 100;
-async function* paginas(ref) {
-  let ultimo = null;
-  for (;;) {
-    let q = ref.orderBy(FieldPath.documentId()).limit(POR_PAGINA);
-    if (ultimo) q = q.startAfter(ultimo);
-    const pagina = (await q.get()).docs;
-    if (!pagina.length) return;
-    yield pagina;
-    if (pagina.length < POR_PAGINA) return;
-    ultimo = pagina[pagina.length - 1];
-  }
+// Uma página (os documentos depois de `depois`) e as subcoleções de cada documento dela; na descoberta, as perguntas
+// "que subcoleções você tem?" vão PARALELO de cada vez.
+async function lerPagina(ref, depois, ctx, padrao) {
+  let q = ref.orderBy(FieldPath.documentId()).limit(POR_PAGINA);
+  if (depois) q = q.startAfter(depois);
+  const docs = (await q.get()).docs;
+  const subs = await emParalelo(docs, ctx.paralelo || PARALELO, doc => subcolecoesDo(doc, ctx, padrao));
+  return { docs, subs };
 }
+// Lida antes da hora (a janela de adiante): a promessa já leva um catch, pra uma falha de rede numa página que ainda não
+// chegou a vez não derrubar o processo; quem a esperar recebe o erro normalmente.
+function adiantarPagina(ref, ctx, padrao) {
+  const p = lerPagina(ref, null, ctx, padrao);
+  p.catch(() => {});
+  return p;
+}
+// Enquanto um documento é escrito, as subcoleções dos próximos JANELA documentos da página já vão sendo lidas (a 1ª
+// página de cada, com as perguntas da descoberta). Sem isso, cada subcoleção era uma ida e volta a São Paulo esperando a
+// anterior. A janela é pequena de propósito: no máximo JANELA × 100 documentos adiantados na memória da e2-micro.
+const JANELA = 10;
 
 // os anexos de uma entrega sao poucos e viram arquivo de prova: esses ainda vem inteiros
 async function lerAnexos(ref, contador) {
@@ -150,10 +159,42 @@ async function lerAnexos(ref, contador) {
 const DESCOBRIR_A_CADA_MS = 7 * 24 * 36e5;
 const MAPA_DAS_SUBCOLECOES = 'subcolecoes.json';
 
-/** O mapa de antes vale (existe, tem menos de 7 dias e não pediram --descobrir)? */
-function mapaValido(mapa, agora, forcarDescoberta) {
-  return !forcarDescoberta && !!mapa && typeof mapa.porColecao === 'object' && !!mapa.porColecao
-    && agora - Date.parse(mapa.descobertoEm || '') < DESCOBRIR_A_CADA_MS;
+/**
+ * O mapa de antes vale (existe, tem menos de 7 dias e não pediram --descobrir)? Com aceitarVencido (--sem-descobrir, a
+ * 2ª tentativa do dia), o mapa que existir vale mesmo velho: uma subcoleção de tipo novo espera a próxima descoberta, mas o
+ * retrato sai.
+ */
+function mapaValido(mapa, agora, forcarDescoberta, aceitarVencido) {
+  if (forcarDescoberta || !mapa || typeof mapa.porColecao !== 'object' || !mapa.porColecao) return false;
+  return !!aceitarVencido || agora - Date.parse(mapa.descobertoEm || '') < DESCOBRIR_A_CADA_MS;
+}
+
+// A pergunta "que subcoleções você tem?" vai aos documentos da página ao mesmo tempo, PARALELO de cada vez (09/12/2026:
+// o backup passou do prazo de 2 h nas duas tentativas). A máquina do robô fica nos EUA (us-east1) e o banco em São Paulo
+// (southamerica-east1): cada pergunta é uma ida e volta de ~0,16 s, e uma atrás da outra, com mais de 45 mil documentos,
+// a descoberta não cabia em 2 h (em 24/11, com ~36 mil, levou 1 h 45). As mesmas leituras, só que juntas.
+const PARALELO = 25;
+/** fn(item) para cada item, no máximo `limite` ao mesmo tempo; os resultados na ordem dos itens. */
+async function emParalelo(itens, limite, fn) {
+  const saida = new Array(itens.length);
+  let proximo = 0;
+  const trabalhador = async () => { while (proximo < itens.length) { const i = proximo++; saida[i] = await fn(itens[i], i); } };
+  await Promise.all(Array.from({ length: Math.min(limite, itens.length) }, trabalhador));
+  return saida;
+}
+
+// O retrato é escrito em banco-AAAA-MM-DD.json.parcial e só vira o do dia no fim. Um backup interrompido (prazo, robô
+// desligado) deixa o .parcial: ele não é backup nenhum (é um JSON pela metade), ocupa centenas de MB no disco da máquina e
+// o espelho do Drive o mandaria junto. Só os .parcial saem; os retratos e as provas nunca.
+function limparParciais(destino) {
+  const apagados = [];
+  let nomes = [];
+  try { nomes = fs.readdirSync(destino); } catch (e) { return apagados; }
+  for (const nome of nomes) {
+    if (!/^banco-\d{4}-\d{2}-\d{2}\.json\.parcial$/.test(nome)) continue;
+    try { fs.unlinkSync(path.join(destino, nome)); apagados.push(nome); } catch (e) { /* em uso ou já saiu */ }
+  }
+  return apagados;
 }
 
 /** As subcoleções de um documento: na descoberta, as que o banco diz (e anota no mapa novo); senão, as do mapa. */
@@ -168,36 +209,53 @@ async function subcolecoesDo(doc, ctx, padrao) {
 }
 
 // abrir(): escreve o cabeçalho da coleção antes do primeiro documento (a subcoleção vazia não aparece no retrato)
-async function escreverColecao(ref, ctx, ehEntregas, w, recuo, deCima, padraoDaColecao, abrir) {
+// adiantada: a 1ª página já pedida pela janela do documento de cima (lerPagina), ou nada (pede aqui).
+async function escreverColecao(ref, ctx, ehEntregas, w, recuo, deCima, padraoDaColecao, abrir, adiantada) {
   const colecaoDeCima = deCima || ref.id;
   const padrao = padraoDaColecao || ref.id;
+  const janela = ctx.janela || JANELA;
   let n = 0;
-  for await (const pagina of paginas(ref)) {
-    for (const doc of pagina) {
+  let pagina = await (adiantada || lerPagina(ref, null, ctx, padrao));
+  while (pagina.docs.length) {
+    const { docs } = pagina;
+    // o que entra de cada documento: as subcoleções do backup, os anexos (entregas) à parte
+    const uteis = pagina.subs.map(s => s.filter(x => entraNoBackup(colecaoDeCima, x.id)));
+    const anexosDe = k => ehEntregas ? uteis[k].find(s => s.id === 'anexos') : null;
+    const outrasDe = k => uteis[k].filter(s => s !== anexosDe(k));
+    const adiante = new Array(docs.length);
+    const adiantar = k => {
+      if (k < docs.length && !adiante[k]) adiante[k] = outrasDe(k).map(s => adiantarPagina(s, ctx, padrao + '/' + s.id));
+    };
+    for (let k = 0; k < docs.length; k++) {
+      for (let j = k; j < k + janela; j++) adiantar(j);
+      const doc = docs[k];
       if (!n && abrir) abrir();
       ctx.contador.docs++;
       const dados = serializar(doc.data());
       w((n++ ? ',' : '') + '\n' + recuo + JSON.stringify(doc.id) + ': {"dados":' + JSON.stringify(dados));
-      let subs = (await subcolecoesDo(doc, ctx, padrao)).filter(s => entraNoBackup(colecaoDeCima, s.id));
-      const anexos = ehEntregas && subs.find(s => s.id === 'anexos');
+      const anexos = anexosDe(k);
       if (anexos) {
         // as imagens saem do JSON e viram arquivo; fica so o caminho delas
-        subs = subs.filter(s => s !== anexos);
         const lidos = await lerAnexos(anexos, ctx.contador);
         if (Object.keys(lidos).length) w(',"provas":' + JSON.stringify(salvarProvas(ctx.destino, doc.id, dados.competencia, lidos, ctx.resumoProvas)));
       }
+      const subs = outrasDe(k);
       let abriuSubs = false;
       let i = 0;
-      for (const sub of subs) {
+      for (let s = 0; s < subs.length; s++) {
+        const sub = subs[s];
         const abrirSub = () => {
           if (!abriuSubs) { w(',"subcolecoes":{'); abriuSubs = true; }
           w((i++ ? ',' : '') + JSON.stringify(sub.id) + ':{');
         };
-        if (await escreverColecao(sub, ctx, false, w, recuo + ' ', colecaoDeCima, padrao + '/' + sub.id, abrirSub)) w('}');
+        if (await escreverColecao(sub, ctx, false, w, recuo + ' ', colecaoDeCima, padrao + '/' + sub.id, abrirSub, adiante[k][s])) w('}');
       }
+      adiante[k] = null;   // já escrito: solta da memória
       if (abriuSubs) w('}');
       w('}');
     }
+    if (docs.length < POR_PAGINA) break;
+    pagina = await lerPagina(ref, docs[docs.length - 1], ctx, padrao);
   }
   return n;
 }
@@ -224,12 +282,18 @@ async function main() {
     return;
   }
 
+  // o .parcial de uma tentativa interrompida (de hoje ou de outro dia) não é backup: sai antes de começar
+  const sobras = limparParciais(destino);
+  if (sobras.length) console.log('sobras de backup interrompido apagadas:', sobras.join(', '));
+
   const colecoes = (await db.listCollections()).filter(c => entraNoBackup(c.id));
   // o mapa das subcoleções: o de antes, se ainda vale; senão, esta vez descobre (e grava o novo no fim)
   const arqMapa = path.join(destino, MAPA_DAS_SUBCOLECOES);
   let mapaAntes = null;
   try { mapaAntes = JSON.parse(fs.readFileSync(arqMapa, 'utf8')); } catch (e) { /* sem mapa: descobre */ }
-  const descobrindo = !mapaValido(mapaAntes, Date.now(), process.argv.includes('--descobrir'));
+  const descobrindo = !mapaValido(mapaAntes, Date.now(), process.argv.includes('--descobrir'), process.argv.includes('--sem-descobrir'));
+  console.log('subcoleções:', descobrindo ? 'descobrindo de documento em documento (' + PARALELO + ' de cada vez)' : 'pelo mapa de ' + String(mapaAntes.descobertoEm).slice(0, 10));
+  const inicio = Date.now();
   const mapaNovo = {};
   const ctxBase = { contador, destino, resumoProvas, descobrindo, mapa: descobrindo ? null : mapaAntes.porColecao, mapaNovo };
   // o mesmo JSON de antes ({ projeto, feitoEm, colecoes: { id: { docId: registro } }, totalDeDocumentos }), escrito aos
@@ -246,7 +310,7 @@ async function main() {
       primeiraCol = false;
       const n = await escreverColecao(col, ctxBase, col.id === 'entregas', w, '   ');
       w('\n  }');
-      process.stderr.write(n + ' documentos\n');
+      process.stderr.write(n + ' documentos (' + Math.round((Date.now() - inicio) / 60000) + ' min do início)\n');
     }
     w('\n },\n "totalDeDocumentos": ' + contador.docs + '\n}\n');
   } finally { fs.closeSync(fd); }
@@ -255,11 +319,11 @@ async function main() {
 
   const kb = (fs.statSync(caminho).size / 1024).toFixed(0);
   console.log('OK:', caminho);
-  console.log('colecoes:', colecoes.length, '| documentos:', contador.docs, '| retrato do dia:', kb, 'KB', '| subcolecoes:', descobrindo ? 'descobertas de documento em documento (semanal)' : 'pelo mapa de ' + String(mapaAntes.descobertoEm).slice(0, 10));
+  console.log('colecoes:', colecoes.length, '| documentos:', contador.docs, '| retrato do dia:', kb, 'KB', '| subcolecoes:', descobrindo ? 'descobertas de documento em documento (semanal)' : 'pelo mapa de ' + String(mapaAntes.descobertoEm).slice(0, 10), '| ' + Math.round((Date.now() - inicio) / 60000) + ' min');
   console.log('provas: ' + resumoProvas.novas + ' novas (' + (resumoProvas.bytesNovos / 1024 / 1024).toFixed(2) + ' MB), '
     + resumoProvas.jaExistiam + ' ja guardadas de antes');
 }
 
 if (require.main === module) main().catch(e => { console.error('ERRO:', e.message); process.exit(1); });
 
-module.exports = { entraNoBackup, COLECOES_FORA, SUBCOLECOES_FORA, escreverColecao, mapaValido, DESCOBRIR_A_CADA_MS };
+module.exports = { entraNoBackup, COLECOES_FORA, SUBCOLECOES_FORA, escreverColecao, mapaValido, DESCOBRIR_A_CADA_MS, emParalelo, limparParciais, PARALELO, DESTINO_PADRAO };

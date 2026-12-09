@@ -17,6 +17,10 @@
 // reinício: no máximo duas leituras completas do banco por dia); a planilha
 // roda com limite de memória próprio; o envio ao Drive é em partes e
 // retomável; e, se o dia acabar sem backup, o admin recebe um aviso (uma vez).
+//
+// 09/12/2026: as duas tentativas passaram do prazo. Era a descoberta das subcoleções (uma pergunta por documento, da
+// máquina nos EUA ao banco em São Paulo, uma atrás da outra) que já não cabia em 2 h; agora vão 25 de cada vez
+// (backup-firestore.js), a 2ª tentativa do dia usa o mapa antigo, e o .parcial de uma tentativa interrompida é apagado.
 const path = require('path');
 const { spawn } = require('child_process');
 
@@ -69,27 +73,39 @@ function rodarFilho(script, opcoes) {
     let fatal = '', terminou = false, estourou = false;
     const filho = spawn(process.execPath, [].concat(opcoes.execArgv || [], [script], opcoes.args || []), { cwd: opcoes.cwd || __dirname });
     const fim = r => { if (terminou) return; terminou = true; clearTimeout(relogio); resolve(r); };
+    // no prazo, diz também onde parou (a última linha do filho, ex.: "lendo controleTributos..."), pra saber o que demorou
+    const comOnde = () => String(msgPrazo + (linhas.length ? ' (parou em: ' + linhas[linhas.length - 1] + ')' : '')).slice(0, 300);
     const relogio = setTimeout(() => {
       estourou = true;
       try { filho.kill('SIGKILL'); } catch (e) { /* já saiu */ }
       // se o sistema não entregar o "close", não fica esperando: o prazo é o prazo
-      setTimeout(() => fim({ ok: false, prazo: true, resumo: msgPrazo }), 5000).unref();
+      setTimeout(() => fim({ ok: false, prazo: true, resumo: comOnde() }), 5000).unref();
     }, prazoMs);
     const guardar = b => String(b).split(/\r?\n/).filter(Boolean).forEach(l => { if (/FATAL/.test(l)) fatal = l; linhas.push(l); if (linhas.length > 12) linhas.shift(); });
     filho.stdout.on('data', guardar);
     filho.stderr.on('data', guardar);
     filho.on('error', err => fim({ ok: false, resumo: err.message }));
-    filho.on('close', code => {
-      if (estourou) return fim({ ok: false, prazo: true, resumo: msgPrazo });
+    filho.on('close', (code, sinal) => {
+      if (estourou) return fim({ ok: false, prazo: true, resumo: comOnde() });
+      // morto por fora (08/12/2026: a atualização do robô desligou o serviço e o SIGTERM pegou o backup no meio)
+      if (sinal) return fim({ ok: false, sinal, resumo: String('interrompido por ' + sinal + ' (robô desligado ou atualizado)' + (linhas.length ? ' em: ' + linhas[linhas.length - 1] : '')).slice(0, 300) });
       const util = opcoes.filtro ? opcoes.filtro(linhas, fatal) : linhas.slice(-2).join(' | ');
       fim({ ok: code === 0, resumo: String(util || '').slice(0, 300) });
     });
   });
 }
 
-function rodarBackup(prazoMs) {
+// Os argumentos do backup em cada tentativa do dia. A 2ª usa o mapa das subcoleções que houver, mesmo vencido
+// (--sem-descobrir): se a 1ª não terminou, a descoberta (uma pergunta por documento) é a parte mais demorada, e repeti-la
+// gastaria as leituras de novo e arriscaria o prazo de novo. Sem mapa nenhum, o backup descobre assim mesmo.
+function argsDaTentativa(tentativa) {
+  return tentativa >= 2 ? ['--sem-descobrir'] : [];
+}
+
+function rodarBackup(prazoMs, args) {
   return rodarFilho(path.join(__dirname, 'backup-firestore.js'), {
     prazoMs: prazoMs || PRAZO_BACKUP_MS,
+    args: args || [],
     // FATAL: quando o Node cai (falta de memória) a última linha é a pilha ("13: 0x19fb1be ..."), não o motivo (03/11/2026)
     filtro: (linhas, fatal) => fatal || linhas.filter(l => /^OK:|documentos:|ja existe|ERRO/.test(l)).join(' | ') || linhas.slice(-1)[0] || '',
   });
@@ -135,8 +151,16 @@ function iniciarBackupDiario(db, log, avisos) {
         // a tentativa é anotada ANTES de ler: se o robô cair no meio, ela já foi gasta
         t.backup++;
         await anotarTentativas(t);
-        log('backup do dia: começando (tentativa ' + t.backup + ' de ' + MAX_TENTATIVAS + ')');
-        const r = await rodarBackup();
+        const args = argsDaTentativa(t.backup);
+        log('backup do dia: começando (tentativa ' + t.backup + ' de ' + MAX_TENTATIVAS + (args.length ? ', ' + args.join(' ') : '') + ')');
+        const r = await rodarBackup(0, args);
+        // interrompido (prazo, robô desligado): o .parcial dele não é backup e não pode ir ao Drive nem ocupar o disco
+        if (!r.ok) {
+          try {
+            const sobras = require('./backup-firestore').limparParciais(process.env.BACKUP_PASTA || require('./backup-firestore').DESTINO_PADRAO);
+            if (sobras.length) log('backup do dia: apaguei o que a tentativa deixou pela metade:', sobras.join(', '));
+          } catch (err) { log('backup do dia: não consegui limpar o .parcial:', err.message); }
+        }
         // "em" só anda quando deu certo: é a data do último backup BOM
         const patch = { dia, ok: r.ok, resumo: r.resumo, tentadoEm: new Date().toISOString() };
         if (r.ok) patch.em = patch.tentadoEm;
@@ -190,4 +214,4 @@ function iniciarBackupDiario(db, log, avisos) {
   log('backup ligado (o retrato completo de ' + RETRATO_A_CADA_DIAS + ' em ' + RETRATO_A_CADA_DIAS + ' dias, entre ' + HORA_MINIMA + 'h e ' + HORA_MAXIMA + 'h, prazo de ' + PRAZO_BACKUP_MS / 3600000 + ' h; o diário é o do Firestore)');
 }
 
-module.exports = { iniciarBackupDiario, rodarFilho, tentativasDoDia, retratoVence, RETRATO_A_CADA_DIAS, PRAZO_BACKUP_MS, MAX_TENTATIVAS };
+module.exports = { iniciarBackupDiario, rodarFilho, tentativasDoDia, retratoVence, argsDaTentativa, RETRATO_A_CADA_DIAS, PRAZO_BACKUP_MS, MAX_TENTATIVAS };
