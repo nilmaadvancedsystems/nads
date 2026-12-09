@@ -5,6 +5,7 @@ import { BotaoFechar, Esqueleto, Interruptor, LogoWhatsApp } from '@nads/ui';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { BotaoAnexar, CaixaDeCriar, Emojis, EspecialDaBolha, IconeDoArquivo, PreviaDosAnexos, type CriarNoZap } from './AnexosDoZap';
 import { AudioDoZap } from './AudioDoZap';
+import { VisorDoZap } from './VisorDoZap';
 import { BotaoDoZap, FotoDoCliente, ItemDoMenu, MenuDoZap, MenuNoPonteiro, type Ponto } from './BasicosDoZap';
 import { tocarAviso, useGravador } from './gravador';
 import { IconeDoZap, Tiques } from './IconeDoZap';
@@ -91,13 +92,13 @@ export function ListaDeConversas({ vm, busca = '', escolher }: { vm: VmDosClient
 }
 
 /** o arquivo da mensagem, mandado ou recebido: o cartão do documento; a foto, o áudio e o vídeo abrem ali mesmo */
-function ArquivoDaMensagem({ a, vm }: { a: Arquivo; vm: VmDosClientes }) {
+function ArquivoDaMensagem({ a, vm, ancora }: { a: Arquivo; vm: VmDosClientes; ancora: string }) {
   return (
     <span className="zap-arquivo">
-      {a.url && (a.tipo === 'image' || a.tipo === 'sticker') ? <img src={a.url} alt={a.nome} />
+      {a.url && (a.tipo === 'image' || a.tipo === 'sticker') ? <button type="button" className="zap-abrir-foto" title="Ver em tela cheia" onClick={() => vm.abrirVisor(ancora)}><img src={a.url} alt={a.nome} /></button>
         : a.tipo === 'audio' ? <AudioDoZap a={a} vm={vm} />
           : a.url && a.tipo === 'video' ? <video src={a.url} controls /> : (
-            <button type="button" className="zap-documento" disabled={a.buscando} title={ABRIR[a.tipo] || 'Baixar ' + a.nome} onClick={() => (ABRIR[a.tipo] ? vm.ver(a) : vm.baixar(a))}>
+            <button type="button" className="zap-documento" disabled={a.buscando} title={ABRIR[a.tipo] || 'Baixar ' + a.nome} onClick={() => (a.tipo === 'image' || a.tipo === 'video' || a.tipo === 'sticker' ? vm.abrirVisor(ancora) : vm.baixar(a))}>
               {ABRIR[a.tipo] ? <IconeDoZap nome="midia" /> : <IconeDoArquivo nome={a.nome} />}<span><b>{ABRIR[a.tipo] || a.nome}</b><small>{a.buscando ? 'Buscando…' : a.detalhe}</small></span><IconeDoZap nome={ABRIR[a.tipo] ? 'seta' : 'baixar'} />
             </button>
           )}
@@ -149,7 +150,7 @@ function Bolha({ m, vm }: { m: Mensagem; vm: VmDosClientes }) {
         {m.quem && <b className="zap-quem">{m.quem}</b>}
         {m.encaminhada && <span className="zap-encaminhada"><IconeDoZap nome="encaminhar" />Encaminhada</span>}
         {m.cita && <span className="zap-cita">{m.cita.quem && <b>{m.cita.quem}</b>}{m.cita.texto}</span>}
-        {m.arquivo && <ArquivoDaMensagem a={m.arquivo} vm={vm} />}{m.especial ? <EspecialDaBolha e={m.especial} copiar={vm.copiar} /> : <TextoComLinks texto={m.texto} />}
+        {m.arquivo && <ArquivoDaMensagem a={m.arquivo} vm={vm} ancora={m.ancora} />}{m.especial ? <EspecialDaBolha e={m.especial} copiar={vm.copiar} /> : <TextoComLinks texto={m.texto} />}
         <span className="zap-hora" title={m.minha ? (m.tique === 'lida' ? 'Lida' : m.tique === 'entregue' ? 'Entregue' : 'Enviada') : undefined}>
           {m.estrela && <IconeDoZap nome="estrela" cheio />}{m.editada && 'Editada '}{m.hora}{m.minha && !m.apagada && <Tiques tique={m.tique} />}
         </span>
@@ -358,6 +359,7 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
       {vm.erro && <p className="zap-erro" role="alert">{vm.erro}</p>}
       <div className="zap-pe"><Escrever key={c.id} vm={vm} criar={setCriando} /></div>
       {menu && <MenuNoPonteiro ponto={menu} fechar={fecharMenu}>{fazer => <ItensDaConversa vm={vm} c={c} fazer={fazer} />}</MenuNoPonteiro>}
+      {vm.visor && <VisorDoZap vm={vm} c={c} />}
       {criando && <CaixaDeCriar qual={criando} vm={vm} fechar={fecharCriar} />}
     </>
   );

@@ -45,6 +45,9 @@ export interface PrefsDoZap { papel: typeof PAPEIS[number]['id']; desenhos: bool
 export const classesDoZap = (p: PrefsDoZap): string => ' papel-' + p.papel + ' letra-' + p.letra + (p.desenhos ? '' : ' liso');
 const PREFS: PrefsDoZap = { papel: 'padrao', desenhos: true, letra: 'media', enter: true, avisos: true, previa: true, som: false };
 
+/** quem escreveu no grupo: o código interno do WhatsApp (o LID, 15 dígitos) não é telefone, e não aparece */
+const quemNoGrupo = (por = '') => (/^\d{14,}$/.test(por.replace(/\D/g, '')) && !/[a-z]/i.test(por) ? 'Participante' : por);
+
 /** uma mensagem que ainda está saindo */
 interface Saindo { conversa: string; texto: string }
 /** O arquivo de uma mensagem: buscando, o link (a foto, o áudio e o vídeo abrem na conversa) ou o erro. */
@@ -94,6 +97,8 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   const [pix, setPix] = useGuardado<robos.PixDaConversa | null>('zap-pix', null);
   const [estrelas, setEstrelas] = useGuardado<string[]>('zap-estrelas', []);
   const [painel, setPainel] = useState<PainelDaConversa>('');
+  /** a foto aberta em tela cheia (a âncora da mensagem; '' = fechado) */
+  const [visor, setVisor] = useState('');
   const [selecao, setSelecao] = useState<readonly string[] | null>(null);
   const [saindo, setSaindo] = useState<Saindo | null>(null);
   const [comAIa, setComAIa] = useState('');
@@ -113,7 +118,7 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   // com a conversa na tela, a mensagem que chega já foi vista
   const vendo = ligada && aberta && !visto(aberta) ? marca(aberta) : '';
   useEffect(() => { if (vendo) setVistos(v => [...v, vendo].slice(-500)); }, [vendo, setVistos]);
-  const limpar = () => { setTexto(''); setAnexos([]); setCitada(''); setEditando(''); setEncaminhando([]); setBuscaNaConversa(''); setSelecao(null); setErro(''); };
+  const limpar = () => { setTexto(''); setAnexos([]); setCitada(''); setEditando(''); setEncaminhando([]); setBuscaNaConversa(''); setSelecao(null); setVisor(''); setErro(''); };
   const naoConsegui = (oque: string) => (e: unknown) => setErro('Não consegui ' + oque + ': ' + mensagemDe(e));
   // a conversa aberta com mensagem nova: marca como lida (os tiques azuis do cliente), como no WhatsApp
   const paraLer = ligada && aberta?.naoLidas ? aberta.id : '';
@@ -272,12 +277,12 @@ export function useClientesNoWhatsapp(ligada: boolean) {
       empresas: aberta.codigo ? [{ codigo: aberta.codigo, nome: aberta.razao || aberta.empresa }, ...aberta.outras] : [],
       numero: aberta.numeroFormatado,
       mensagens: aberta.mensagens.map((m, i, l) => ({
-        id: m.em + '-' + i, ancora: m.em + '|' + (m.wid || ''), primeira: !i || (l[i - 1].de === 'cliente') !== (m.de === 'cliente') || dia(l[i - 1].em) !== dia(m.em), estrela: !!m.wid && estrelas.includes(aberta.id + '|' + m.wid), wid: m.wid || '', minha: m.de !== 'cliente', quem: m.de === 'cliente' ? (aberta.grupo ? m.por || '' : '') : m.de === 'equipe' ? m.por || 'Equipe' : 'Robô',
+        id: m.em + '-' + i, ancora: m.em + '|' + (m.wid || ''), primeira: !i || (l[i - 1].de === 'cliente') !== (m.de === 'cliente') || dia(l[i - 1].em) !== dia(m.em), estrela: !!m.wid && estrelas.includes(aberta.id + '|' + m.wid), wid: m.wid || '', minha: m.de !== 'cliente', quem: m.de === 'cliente' ? (aberta.grupo ? quemNoGrupo(m.por) : '') : m.de === 'equipe' ? m.por || 'Equipe' : 'Robô',
         texto: m.midia || robos.arquivoAntigo(m) ? m.texto.replace(/^(\(arquivo [^\n]+\)|mandou um[a]? [^:(]+(\([^)]*\))?(: )?|📎 [^\n]+\n?|🎤 Áudio|Figurinha)/, '') : m.texto, hora: hora(m.em), tique: m.tique || '', apagada: !!m.apagada, editada: !!m.editada, cita: m.cita || null, reacoes: Object.values(m.reacoes || {}).join(' '),
         especial: m.especial || null, encaminhada: !!m.encaminhada,
         podeEditar: m.de === 'equipe' && !m.midia && !m.especial && !robos.arquivoAntigo(m) && !m.apagada && Date.now() - Date.parse(m.em) < robos.EDITAR_ATE_MS,
         arquivo: (m.midia ? { id: m.midia.id, nome: m.midia.nome, tipo: m.midia.tipo, segundos: m.midia.segundos, voz: m.midia.voz, detalhe: [(/\.([a-z0-9]+)$/i.exec(m.midia.nome)?.[1] || 'arquivo').toUpperCase(), m.midia.tamanho && (m.midia.tamanho > 1048576 ? Math.round(m.midia.tamanho / 1048576) + ' MB' : Math.max(1, Math.round(m.midia.tamanho / 1024)) + ' KB')].filter(Boolean).join(' • '), ...(arquivos[m.midia.id] || {}) } : antigo(m)) as ArquivoNaTela | null,
-        dia: !i || dia(l[i - 1].em) !== dia(m.em) ? dia(m.em) : '',
+        dia: !i || dia(l[i - 1].em) !== dia(m.em) ? dia(m.em) : '', diaInteiro: dia(m.em),
       })),
       saindo: saindo?.conversa === aberta.id ? saindo.texto : '',
     },
@@ -291,6 +296,7 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     silenciar: (id = idAberta) => setSilenciadas(x => com(x, id)),
     estrelar: (wid: string) => { if (aberta) setEstrelas(x => com(x, aberta.id + '|' + wid).slice(-500)); },
     exportar,
+    visor, abrirVisor: setVisor, fecharVisor: () => setVisor(''),
     painel, setPainel: (p: PainelDaConversa) => { setContato(null); setBuscaNaConversa(''); setPainel(p); },
     /** escolher várias mensagens (null = não está escolhendo) */
     selecao, selecionar: () => setSelecao([]), largarSelecao: () => setSelecao(null), marcar: (wid: string) => setSelecao(x => (x ? com(x, wid) : x)),

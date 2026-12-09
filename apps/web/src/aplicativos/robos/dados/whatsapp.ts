@@ -62,6 +62,9 @@ export interface RepoWhatsapp {
 
 const SEGUNDO = 1000;
 
+/** a foto do exemplo: uma guia desenhada */
+const FOTO_DE_EXEMPLO = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#f4f1ea"/><rect x="40" y="40" width="520" height="90" fill="#1b8755"/><text x="60" y="100" font-size="40" fill="#fff" font-family="sans-serif">Guia de exemplo</text><text x="60" y="220" font-size="28" font-family="sans-serif">Valor: R$ 1.234,56</text><text x="60" y="270" font-size="28" font-family="sans-serif">Vencimento: 20/12/2026</text></svg>');
+
 /** três segundos de um apito, para o áudio do exemplo tocar */
 function somDeExemplo(): string {
   const n = 24000, b = new DataView(new ArrayBuffer(44 + n));
@@ -97,8 +100,9 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
   let conversas: r.ConversaNaTela[] = [
     r.lerConversa('whatsapp-conversa-553899990000', [
       { de: 'cliente' as const, texto: 'Bom dia, me manda o DAS de outubro?', encaminhada: true, midia: { id: 'som', jid: '', minha: false, tipo: 'audio' as const, nome: 'audio.mp3', mime: 'audio/mpeg', tamanho: 24044, caminho: 'x', chave: 'x', hash: '', segundos: 3 } }, { de: 'robo' as const, texto: 'Bom dia! Segue o DAS de outubro de 2026.' },
+      { de: 'cliente' as const, texto: 'mandou uma foto: a guia que chegou', midia: { id: 'foto', jid: '', minha: false, tipo: 'image' as const, nome: 'foto.jpg', mime: 'image/svg+xml', tamanho: 900, caminho: 'x', chave: 'x', hash: '' } },
       { de: 'cliente' as const, texto: 'O valor está alto, pode verificar?' }, { de: 'robo' as const, texto: 'Avisamos a equipe do escritório, que vai te responder.' },
-    ].reduce<Record<string, unknown> | null>((c, m, i) => r.conversaComMensagem(c, '5538999990000', { ...m, wid: 'ex' + i, ...(m.de === 'robo' ? { tique: 'lida' as const } : {}), em: new Date(agora - (4 - i) * 60000).toISOString() }, PADARIA), null)),
+    ].reduce<Record<string, unknown> | null>((c, m, i) => r.conversaComMensagem(c, '5538999990000', { ...m, wid: 'ex' + i, ...(m.de === 'robo' ? { tique: 'lida' as const } : {}), em: new Date(agora - (5 - i) * 60000).toISOString() }, PADARIA), null)),
   ];
   let esperando = conversas.map(c => c.id);
   const ouvir = (f: () => void) => { f(); ouvintesDasConversas.add(f); return () => { ouvintesDasConversas.delete(f); }; };
@@ -134,7 +138,7 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
     },
     ouvirMinhas: (_deTodos, aoMudar) => ouvir(() => aoMudar(conversas.filter(c => esperando.includes(c.id)))),
     ouvirRecentes: (_todas, _quantas, aoMudar) => ouvir(() => aoMudar(conversas)),
-    async baixarArquivo(_c, m) { await esperar(900); return m === 'som' ? somDeExemplo() : 'data:text/plain,exemplo'; },
+    async baixarArquivo(_c, m) { await esperar(900); return m === 'foto' ? FOTO_DE_EXEMPLO : m === 'som' ? somDeExemplo() : 'data:text/plain,exemplo'; },
     async agir(id, a) {
       await esperar(300);
       conversas = conversas.map(c => {

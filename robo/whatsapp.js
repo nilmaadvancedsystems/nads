@@ -811,8 +811,16 @@ async function aplicarEvento(m) {
 
 /** As mensagens dos grupos (08/12/2026): só guardadas, com quem escreveu; o robô não responde nem avisa ninguém. */
 const nomesDosGrupos = new Map();
+/** No grupo, o participante pode vir só pelo código (LID): o telefone dele, se o WhatsApp já contou ao robô. */
+async function comTelefone(m, donos) {
+  const p = String((m && m.key && m.key.participant) || '');
+  if (!/@lid$/.test(p) || (m.key && m.key.participantAlt)) return m;
+  const pn = (donos && donos.get(p)) || (sock && sock.signalRepository && sock.signalRepository.lidMapping ? await sock.signalRepository.lidMapping.getPNForLID(p).catch(() => '') : '');
+  return pn ? Object.assign({}, m, { key: Object.assign({}, m.key, { participantAlt: String(pn) }) }) : m;
+}
+
 async function guardarDoGrupo(m) {
-  const g = st && chaves.conversas ? W.mensagemDoGrupo(m) : null;
+  const g = st && chaves.conversas ? W.mensagemDoGrupo(await comTelefone(m)) : null;
   if (!g) return;
   if (!nomesDosGrupos.has(g.jid)) nomesDosGrupos.set(g.jid, await Promise.resolve().then(() => sock.groupMetadata(g.jid)).then(x => String(x.subject || ''), () => ''));
   await registrarNaConversa(g.jid, g.mensagem, null, '', nomesDosGrupos.get(g.jid), g.jid);
@@ -905,8 +913,11 @@ async function trazerHistorico(h) {
   const porConversa = new Map();
   for (const m of h.messages || []) {
     const jid = String((m && m.key && m.key.remoteJid) || '');
-    const g = W.mensagemDoGrupo(m);
+    const g = W.mensagemDoGrupo(await comTelefone(m, donos));
     if (g) {
+      // sem o nome no perfil, o da agenda do celular
+      const pn = String((g.mensagem.participante && donos.get(g.mensagem.participante)) || '').split('@')[0].split(':')[0];
+      if (pn && nomes.has(W.idDaConversa(pn)) && !(m && m.pushName)) g.mensagem.por = nomes.get(W.idDaConversa(pn));
       const id = W.idDaConversa(g.jid);
       if (!porConversa.has(id)) porConversa.set(id, { numero: g.jid, mensagens: [] });
       porConversa.get(id).mensagens.push(g.mensagem);
