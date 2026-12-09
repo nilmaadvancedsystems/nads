@@ -2,6 +2,14 @@
 
 O que ele decidiu para cada caso. Se uma correção não estiver aqui, só relate ao Vitor e não lance.
 
+## Multa e juros de guia paga (qualquer imposto)
+
+O Vitor, em 09/12/2026: "Multas e juros é sempre D: Multa e Juros, C: Banco (alterando a diferença no lançamento pro saldo bater) ou Caixa, se o pagamento for caixa".
+- O pagamento da guia fica pelo **principal**: D conta do imposto (ICMS, INSS, IRRF…) / C banco.
+- A multa e os juros são um lançamento à parte: **D Multas e Juros / C o mesmo banco** (ou **C Caixa**, se a guia foi paga pelo Caixa), na data do pagamento.
+- Se o banco tem um lançamento só pelo valor cheio da guia, altere o valor dele para o principal e lance a diferença em Multas e Juros contra o banco: a soma dos dois tem de dar o valor do extrato, e o saldo do banco não muda.
+- Nunca lance multa e juros contra a conta do imposto (D Multas / C ICMS a recolher, por exemplo).
+
 ## Conta a pagar tem de zerar
 
 Toda conta **a pagar** (rescisões a pagar, salários a pagar, férias a pagar...) zera por pessoa e competência: o que se provisionou, se pagou. Como conferir:
@@ -65,7 +73,7 @@ Ensinado em 03/12/2026, na 237, que não tinha depreciação em 2026. O Vitor pe
 Ensinado em 04/12/2026, na 237: "vai na conta de ICMS e só replica com essas provisões do zip".
 1. **Provisão:** nos meses que têm guia e nada lançado na ICMS a Recolher, lance a provisão pelo valor da guia, sem multa: D (-) ICMS sobre vendas / C ICMS a Recolher, no último dia do mês, com o número do DAE no histórico e no Documento. Mês que já tem provisão não se mexe.
 2. **Pagamento:** procure o valor pago (com multa e juros) nos bancos. O de costume é "PG ORG GOV" ou "Impostos … SECRET. FAZENDA MG" lançado como D Caixa / C banco. Troque só a devedora para a conta do ICMS (`editarDebito`), com o histórico "Pago ICMS ref. <mm/aaaa> conforme DAE <número> quitado." e o DAE no Documento.
-3. **Multa e juros da guia:** D Multas e Juros (31305) / C conta do ICMS, na data do pagamento, para a guia zerar.
+3. **Multa e juros da guia:** veja "Multa e juros de guia paga", no começo deste arquivo (09/12/2026): nunca contra a conta do imposto.
 4. **Conferir e F7:** confira e dê F7 em cada guia que zera, pesquisando o número do DAE.
 5. **Guia repetida no mesmo mês (o "recálculo"):** vale a que foi paga, que é a do valor que aparece no banco.
 
