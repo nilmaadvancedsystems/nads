@@ -505,8 +505,9 @@ function iniciarAlterdata(db, log) {
   let etapaAgora = '';
   let rodando = null;   // {id, nome, desde}
   // parado no meio pelo Pausar da barra: desde quando, quanto já ficou parado neste pedido e o que falta para continuar
-  let paradoDesde = 0, paradoMs = 0, volte = '';
-  const andou = () => { if (paradoDesde) paradoMs += Date.now() - paradoDesde; paradoDesde = 0; volte = ''; };
+  // esperando: a pessoa está mexendo no PC e o roteiro espera 10 s sem ela mexer para seguir (com_pausa.py, 09/12/2026)
+  let paradoDesde = 0, paradoMs = 0, volte = '', esperando = false;
+  const andou = () => { if (paradoDesde) paradoMs += Date.now() - paradoDesde; paradoDesde = 0; volte = ''; esperando = false; };
   async function rodarComSessao(relatorio, a, passo, sinal, clique) {
     if (ONDE !== 'servidor') return rodarRoteiro(relatorio, a, nome => { etapaAgora = String(nome); return passo(nome); }, sinal, clique).finally(andou);
     const antes = await prepararSessao().catch(e => ({ ok: true, feito: 'não consegui ver a sessão: ' + e.message }));
@@ -543,6 +544,8 @@ function iniciarAlterdata(db, log) {
     log('Alterdata: pausa: ' + t);
     if (t === 'segue') { andou(); return; }
     if (!paradoDesde) paradoDesde = Date.now();
+    if (t === 'esperando') { esperando = true; return; }
+    esperando = false;
     if (t === 'parado') return;
     // não deu para voltar sozinho à mesma tela: continua pausado e a barra diz o que fazer
     volte = t.replace(/^CONFIRA:\s*/, '').replace(/^(VOLTE|CONFIRA)/, x => x[0] + x.slice(1).toLowerCase()).replace(/^./, x => x.toUpperCase());
@@ -593,7 +596,7 @@ function iniciarAlterdata(db, log) {
     estado() {
       const r = rodando && fila.atual() === rodando.id ? rodando : null;
       return {
-        rodando: r && { nome: r.nome, etapa: etapaAgora, seg: Math.round(((paradoDesde || Date.now()) - r.desde - paradoMs) / 1000), parado: !!paradoDesde, volte, podeParar: fila.podeParar() },
+        rodando: r && { nome: r.nome, etapa: esperando ? 'Esperando 10 s sem você mexer' : etapaAgora, seg: Math.round(((paradoDesde || Date.now()) - r.desde - paradoMs) / 1000), parado: !!paradoDesde, volte, podeParar: fila.podeParar() },
         fila: naFila().map(id => pendentes.get(id).nome), pausado: pausaLocal.estaPausado('alterdata'),
       };
     },

@@ -14,7 +14,10 @@ ARQ = os.path.join(tempfile.mkdtemp(), 'pausado.txt')
 class Tela:
     def __init__(self):
         self.agora, self.mexendo, self.menu, self.barra, self.voltas, self.respostas = 'consulta', False, False, False, [], []
-    def foto(self): return self.agora
+        self.mexeu_em, self.iniciar = None, False     # a pessoa no mouse ou no teclado (time.monotonic); o menu Iniciar aberto
+    def foto(self, com_campos=True): return self.agora
+    def sem_mexer(self): return 1e9 if self.mexeu_em is None else time.monotonic() - self.mexeu_em
+    def menu_iniciar(self): return self.iniciar
     def alguem_mexeu(self): return self.mexendo
     def na_janela(self, f): return self.agora == f
     def menu_aberto(self): return self.menu
@@ -107,4 +110,45 @@ th.join(2)
 t0 = time.monotonic()
 p.portao()
 assert time.monotonic() - t0 < .5
-print('ok: o Pausar para na hora e volta ao mesmo lugar')
+
+# a pessoa mexendo (09/12/2026): espera parado até ficar sem mexer, com o relógio parado, e volta ao lugar de antes
+t, d, p = novo()
+p.sem_mexer_s = .3
+p.portao()     # o robô na consulta
+t.mexeu_em, t.agora = time.monotonic(), 'Chrome'
+th = rodar(p)
+time.sleep(.15)
+assert th.is_alive() and d == ['PAUSA: esperando'], d
+t.mexeu_em = time.monotonic()     # continua mexendo
+time.sleep(.2)
+assert th.is_alive()
+th.join(2)
+assert not th.is_alive() and d == ['PAUSA: esperando', 'PAUSA: segue'] and t.voltas == [('consulta', False, False)], (d, t.voltas)
+assert .4 < p.descontar() < .9, p.descontar()
+
+# mexeu na própria tela do robô e não deu para voltar igual: vira a pausa, que pede para conferir
+t, d, p = novo()
+p.sem_mexer_s = .2
+p.portao()
+t.respostas = ['CONFIRA: volte ao campo em consulta', '']
+t.mexeu_em = time.monotonic()
+th = rodar(p)
+th.join(.6)
+assert th.is_alive() and d[:2] == ['PAUSA: esperando', 'PAUSA: CONFIRA: volte ao campo em consulta'] and os.path.exists(ARQ), d
+assert t.voltas[0] == ('consulta', True, False), t.voltas
+continuar()
+th.join(2)
+assert not th.is_alive() and d[-1] == 'PAUSA: segue' and t.voltas[-1][0] == 'consulta', (d, t.voltas)
+
+# o menu Iniciar aberto: pausa de verdade, e o Continuar volta para onde o robô estava (não para o menu)
+t, d, p = novo()
+p.portao()
+t.iniciar, t.agora = True, 'Iniciar'
+th = rodar(p)
+time.sleep(.2)
+assert th.is_alive() and os.path.exists(ARQ) and d[0] == 'PAUSA: Pausado pelo menu Iniciar', d
+t.iniciar = False
+continuar()
+th.join(2)
+assert not th.is_alive() and t.voltas[-1][0] == 'consulta' and d[-1] == 'PAUSA: segue', (d, t.voltas)
+print('ok: o Pausar para na hora e volta ao mesmo lugar; espera a pessoa parar de mexer; o menu Iniciar pausa')
