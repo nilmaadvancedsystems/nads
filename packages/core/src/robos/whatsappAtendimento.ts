@@ -23,7 +23,8 @@ const texto = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : Stri
 
 /** 55 + DDD + número, só dígitos ('' = não parece telefone do Brasil). */
 export function numeroDoWhatsapp(telefone: unknown): string {
-  const d = texto(telefone).replace(/\D/g, '');
+  // o 0 da operadora na frente ("011 4140-7108", 09/12/2026, a RDS virou "(01) 14140-7108") sai
+  const d = texto(telefone).replace(/\D/g, '').replace(/^0+/, '');
   if (d.length === 10 || d.length === 11) return '55' + d;
   if (d.startsWith('55') && (d.length === 12 || d.length === 13)) return d;
   return '';

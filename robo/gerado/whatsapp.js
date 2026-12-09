@@ -372,7 +372,7 @@ const pessoasDaTarefa = (t) => [.../* @__PURE__ */ new Set([t.criadaPor.uid, t.r
 const NUMERO_DO_ESCRITORIO = "553891383638";
 const texto = (v) => typeof v === "string" ? v : v == null ? "" : String(v);
 function numeroDoWhatsapp(telefone) {
-	const d = texto(telefone).replace(/\D/g, "");
+	const d = texto(telefone).replace(/\D/g, "").replace(/^0+/, "");
 	if (d.length === 10 || d.length === 11) return "55" + d;
 	if (d.startsWith("55") && (d.length === 12 || d.length === 13)) return d;
 	return "";
