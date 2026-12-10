@@ -11114,3 +11114,7 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .tdl-lembrete{display:inline-flex;align-items:center;gap:4px;color:var(--accent);}
 .tdl-lembrete > svg{width:15px;height:15px;}
 .tdl-lembrete-add{padding-left:0;color:var(--accent);}
+/* o Checklist dentro da caixa da descrição (dev, 10/12/2026) */
+.ini-detalhe-com-check{position:relative;}
+.ini-detalhe-com-check .ini-detalhe-caixa{width:100%;padding-bottom:38px;}
+.tdl-check-na-caixa{position:absolute;right:8px;bottom:8px;}

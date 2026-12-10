@@ -11,7 +11,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ClipboardEvent, type 
 import { Link } from 'react-router';
 import { Propriedade } from '../financeiro/partes/Propriedade';
 import { SeloDoStatus } from './partes/SelosDaTarefa';
-import { ChecklistDaTarefa, comTextoNovo, RotuloComChecklist, textoSemChecklist } from './partes/ChecklistDaTarefa';
+import { BotaoChecklistNaCaixa, ChecklistDaTarefa, comTextoNovo, RotuloComChecklist, textoSemChecklist } from './partes/ChecklistDaTarefa';
 import { BotaoDoBalancete, PainelDoBalancete } from './partes/BalanceteNoChecklist';
 import { useBalanceteNoChecklist } from './partes/useBalanceteNoChecklist';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
@@ -356,6 +356,7 @@ function Descricao({ vm }: { vm: Vm }) {
   // importar o balancete e pôr as contas no checklist (03/12/2026): só o Contábil Sênior, Diretor ou Dono
   const balancete = useBalanceteNoChecklist(vm.rascunho.descricao, vm.setDescricao, vm.maiorDescricao, vm.clientes.find(c => c.codigo != null) ?? null);
   const contabil = balancete.disponivel;
+  const caixaComChecklist = useNovidade('cliente-digitado');
   // em branco e só para ler (a concluída, ou de quem não muda): some, como o prazo (13/11/2026: "so oculta ele... nao deixa exposto")
   if (!vm.podeMudarDetalhes && !vm.rascunho.descricao.trim()) return null;
   // só para ler, o texto sem a caixa (16/11/2026: "Detalhes depois das tarefas e documentos concluidas não pode ser editadas")
@@ -378,6 +379,23 @@ function Descricao({ vm }: { vm: Vm }) {
   // o Contábil com o balancete (Vitor, 03/12/2026: "você tira detalhes e coloca esses checklists"): no lugar dos Detalhes, o
   // checklist; a caixa do texto livre só fica na tarefa que já tem texto, para ele não sumir
   const soChecklist = contabil && !textoSemChecklist(vm.rascunho.descricao).trim();
+  // a tarefa nova no dev: a Descrição de sempre, e o Checklist dentro da caixa (Vitor, 10/12/2026: "Nao gostei esse item, coloca
+  // descricao normal, a pessoa escolhe dentro da box se vai ser checklist")
+  if (caixaComChecklist && vm.ehNova) return (
+    <div className="field">
+      <RotuloComChecklist rotulo="Descrição" htmlFor={id} descricao={vm.rascunho.descricao} acoes={contabil && <BotaoDoBalancete vm={balancete} />} />
+      <div className="ini-detalhe-com-check">
+        <textarea id={id} rows={4} className="ini-detalhe-caixa" value={textoSemChecklist(vm.rascunho.descricao)} onPaste={colar}
+          maxLength={vm.maiorDescricao - (vm.rascunho.descricao.length - textoSemChecklist(vm.rascunho.descricao).length)}
+          placeholder={'Os detalhes, o que já foi visto, onde estão os documentos' + (vm.podeColarPrint ? '. Cole um print com Ctrl+V' : '')}
+          onChange={e => vm.setDescricao(comTextoNovo(vm.rascunho.descricao, e.target.value))} />
+        <BotaoChecklistNaCaixa descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} />
+      </div>
+      <ChecklistDaTarefa descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} maior={vm.maiorDescricao} />
+      {contabil && <PainelDoBalancete vm={balancete} />}
+      <PrintsColados vm={vm} />
+    </div>
+  );
   return (
     <div className="field">
       <RotuloComChecklist rotulo={soChecklist ? 'Checklist' : 'Detalhes'} htmlFor={soChecklist ? undefined : id} descricao={vm.rascunho.descricao} onMudar={vm.setDescricao}

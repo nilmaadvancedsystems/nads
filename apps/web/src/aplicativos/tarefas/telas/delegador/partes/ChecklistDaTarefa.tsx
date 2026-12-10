@@ -89,6 +89,19 @@ function ItemDeConta({ conta, feito, onFeito, onObservacao, onTirar, campo, onEn
 let focoPedido: number | null = null;
 const pedirFoco = (i: number) => { focoPedido = i; };
 
+/** O botão Checklist dentro da caixa da descrição (Vitor, 10/12/2026: "coloca descricao normal, a pessoa escolhe dentro da box se vai
+ *  ser checklist"): começa o checklist com o primeiro item em branco, o foco nele. */
+export function BotaoChecklistNaCaixa({ descricao, onMudar }: { descricao: string; onMudar: (descricao: string) => void }) {
+  const { texto, itens } = c.separar(descricao);
+  if (itens.length) return null;
+  return (
+    <button type="button" className="btn btn-ghost btn-sm tdl-check-na-caixa" title="Pôr uma lista de itens para marcar"
+      onClick={() => { pedirFoco(0); onMudar(c.juntar(texto, [{ feito: false, texto: '' }])); }}>
+      <Icone nome="checklist" />Checklist
+    </button>
+  );
+}
+
 /** a lista dos itens: editável com onMudar; sem ele, só para ler */
 export function ChecklistDaTarefa({ descricao, onMudar, maior }: { descricao: string; onMudar?: (descricao: string) => void; maior?: number }) {
   const { texto, itens } = c.separar(descricao);
