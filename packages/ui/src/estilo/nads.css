@@ -11232,12 +11232,23 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .btn.aviso-recebido-ok{align-self:stretch;justify-content:center;height:44px;font-size:15px;border-radius:12px;}
 .aviso-recebido-dica{text-align:center;font-size:12px;color:var(--ink-muted);margin-top:4px;}
 @media (prefers-reduced-motion:reduce){.modal.aviso-recebido-janela,.aviso-recebido-sino{animation:none;}}
-/* o lembrete da foto de perfil (dev, 10/12/2026) */
-.modal.lembrete-foto{max-width:400px;width:100%;padding:28px 26px 22px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;border-radius:22px;animation:aviso-recebido-entra .35s cubic-bezier(.2,.9,.3,1.2);}
-.lembrete-foto-avatar{width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:6px;color:#1e6b45;
-  background:linear-gradient(135deg,color-mix(in srgb,#2e9b62 18%,transparent),color-mix(in srgb,#7fcf9f 30%,transparent));border:2px dashed color-mix(in srgb,#2e9b62 55%,transparent);}
-.lembrete-foto-avatar svg{width:34px;height:34px;}
-.lembrete-foto h2{margin:0;font-size:20px;}
-.lembrete-foto p{margin:0 0 10px;color:var(--ink-muted);line-height:1.5;}
-.lembrete-foto-acoes{display:flex;gap:8px;justify-content:center;width:100%;}
-.lembrete-foto-acoes .btn-primary{flex:1;justify-content:center;}
+/* o lembrete da foto de perfil (dev, 10/12/2026; "deixa mais arrumado"): a faixa, o avatar com as iniciais e a câmera */
+.lembrete-foto-fundo{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);background:rgba(20,24,28,.38);}
+.modal.lembrete-foto{position:relative;max-width:400px;width:100%;padding:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:0;overflow:hidden;border-radius:22px;
+  box-shadow:0 30px 80px rgba(16,24,40,.28),0 2px 6px rgba(16,24,40,.08);animation:aviso-recebido-entra .35s cubic-bezier(.2,.9,.3,1.2);}
+.lembrete-foto-faixa{align-self:stretch;height:92px;background:linear-gradient(135deg,#1e6b45 0%,#2e9b62 55%,#7fcf9f 100%);position:relative;}
+.lembrete-foto-faixa::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at 85% 20%,rgba(255,255,255,.28),transparent 45%),radial-gradient(circle at 10% 110%,rgba(255,255,255,.18),transparent 40%);}
+.lembrete-foto-avatar{position:relative;margin-top:-52px;width:104px;height:104px;border-radius:50%;border:5px solid var(--surface,#fff);padding:0;cursor:pointer;
+  background:linear-gradient(135deg,#e7f3ec,#cfe9da);box-shadow:0 10px 26px rgba(16,24,40,.18);display:flex;align-items:center;justify-content:center;transition:transform .15s;}
+.lembrete-foto-avatar:hover{transform:scale(1.04);}
+.lembrete-foto-avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover;}
+.lembrete-foto-iniciais{font-size:34px;font-weight:700;color:#1e6b45;letter-spacing:.02em;}
+.lembrete-foto-camera{position:absolute;right:-2px;bottom:-2px;width:34px;height:34px;border-radius:50%;background:#2e9b62;color:#fff;display:flex;align-items:center;justify-content:center;border:3px solid var(--surface,#fff);}
+.lembrete-foto-camera svg{width:16px;height:16px;}
+.lembrete-foto-corpo{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 28px 22px;width:100%;box-sizing:border-box;}
+.lembrete-foto h2{margin:0;font-size:20px;letter-spacing:-.01em;}
+.lembrete-foto p{margin:0 0 8px;color:var(--ink-muted);line-height:1.5;font-size:14px;}
+.lembrete-foto-acoes{display:flex;flex-direction:column;gap:6px;width:100%;}
+.lembrete-foto-acoes .btn{justify-content:center;height:42px;border-radius:12px;}
+.lembrete-foto-icones{border:0;background:none;padding:2px;font:inherit;font-size:12px;color:var(--ink-muted);cursor:pointer;text-decoration:underline;text-underline-offset:2px;}
+.lembrete-foto-icones:hover{color:var(--accent);}
