@@ -241,8 +241,21 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
           {f.rotulo} <span className="num">{conta(f.id)}</span>
         </button>
       ))}
-      <span className="notif-filtros-espaco" />
-      <button type="button" className={'chip-f' + (soHoje ? ' on' : '')} aria-pressed={soHoje} onClick={() => setSoHoje(v => !v)} title="Só as notificações de hoje"><Icone nome="calendar" width={14} height={14} />Hoje</button>
+    </div>
+  );
+  // na central, o tipo vai num menu só e só o Hoje fica de fora (Vitor, 10/12/2026: "deixa so esse hoje de fora, o resto joga tudo
+  // dentro do filtro"), na linha da busca
+  const atual = FILTROS.find(f => f.id === filtro) || FILTROS[0];
+  const filtrosDaCentral = (
+    <div className="notif-busca-linha">
+      <label className="notif-busca">
+        <Icone nome="search" />
+        <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar nas notificações" aria-label="Buscar nas notificações" autoFocus />
+      </label>
+      <MenuSuspenso icone="funil" className={'btn btn-outline notif-filtro-menu' + (filtro !== 'todos' ? ' ativo' : '')} direita largura={220} titulo="Filtrar por tipo"
+        rotulo={<>{filtro === 'todos' ? 'Filtro' : atual.rotulo}<span className="num">{conta(filtro)}</span></>}
+        itens={FILTROS.map(f => ({ rotulo: <span className="notif-filtro-item">{f.rotulo}<span className="num">{conta(f.id)}</span></span>, marcado: filtro === f.id, onClick: () => setFiltro(f.id) }))} />
+      <button type="button" className={'chip-f notif-hoje' + (soHoje ? ' on' : '')} aria-pressed={soHoje} onClick={() => setSoHoje(v => !v)} title="Só as notificações de hoje"><Icone nome="calendar" width={14} height={14} />Hoje</button>
     </div>
   );
   const clicar = (l: LinhaDaLista) => {
@@ -253,14 +266,8 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
   };
   return (
     <>
-      {naCentral && (
-        <label className="notif-busca">
-          <Icone nome="search" />
-          <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar nas notificações" aria-label="Buscar nas notificações" autoFocus />
-        </label>
-      )}
       {/* os filtros na fileira da busca, com o ícone (Vitor, 18/11/2026: "alinhe esse filtro na mesma linha da barra de pesquisa") */}
-      {lugarDosFiltros ? createPortal(filtros, lugarDosFiltros) : filtros}
+      {naCentral ? filtrosDaCentral : lugarDosFiltros ? createPortal(filtros, lugarDosFiltros) : filtros}
       <section className="card notif-lista">
         {visiveis.length ? visiveis.map(l => {
           const aqui = aberta === l.chave;
