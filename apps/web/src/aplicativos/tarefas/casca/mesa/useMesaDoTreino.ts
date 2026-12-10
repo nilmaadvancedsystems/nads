@@ -189,7 +189,7 @@ export function useNotificacoesPendentes(chamadas: number): number {
   const { operador } = useOperador();
   const acesso = useAcesso();
   const mural = useAvisos().lista();
-  const uid = acesso.equipe().lista.find(u => u.nome === operador?.nome)?.uid || '';
+  const uid = acesso.equipe().lista.find(u => !!operador?.email && (u.email || '').toLowerCase() === operador.email.toLowerCase())?.uid || ''; // pela conta, nunca pelo nome
   if (!uid) return chamadas;
   const receber = mural.avisos.filter(a => !!a.pedeConfirmacao && a.porUid !== uid && !tarefas.recebeu(a, uid) && tarefas.avisoParaMim(a, { uid, departamento: operador?.departamento })).length;
   return chamadas + receber;
