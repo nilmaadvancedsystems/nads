@@ -14,9 +14,9 @@ export function OQueCriar({ escolher, fechar }: { escolher: (o: 'tarefa' | 'docu
   useJanela(ref, fechar);
   return (
     <div className="modal-overlay">
-      <div ref={ref} className="modal ini-o-que" role="dialog" aria-modal="true" aria-label="Nova tarefa">
-        <header className="ini-o-que-topo">
-          <h3>O que você precisa?</h3>
+      <div ref={ref} className="modal ini-o-que" role="dialog" aria-modal="true" aria-label="O que você precisa?">
+        {/* sem o título (Vitor, 10/12/2026: "tira esse titulo"): só o X no canto */}
+        <header className="ini-o-que-topo so-fechar">
           <BotaoFechar onClick={fechar} />
         </header>
         <div className="ini-o-que-opcoes">

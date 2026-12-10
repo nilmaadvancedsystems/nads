@@ -11014,3 +11014,8 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .notif-filtro-opcao .num{opacity:.65;}
 .notif-filtro-opcao svg{width:14px;height:14px;color:var(--accent);}
 .notif-filtro-caixa select{margin:2px 0 2px;}
+.ini-o-que-topo.so-fechar{justify-content:flex-end;margin:-6px -8px 6px 0;}
+/* a busca da central sem a caixa de dentro (Vitor, 10/12/2026: "Ao clicar cria umas boxes estranhas, deixe homogenea"): o campo
+   é só o texto, transparente; a borda e o foco ficam na caixa de fora */
+.notif-busca input,.notif-busca input:focus,.notif-busca input:focus-visible{padding:0;margin:0;border:0 !important;border-radius:0;background:transparent !important;box-shadow:none !important;outline:none !important;-webkit-appearance:none;appearance:none;}
+.notif-busca input::-webkit-search-decoration{-webkit-appearance:none;}
