@@ -12,7 +12,7 @@ const OPCOES: { id: 'tarefa' | 'documentos'; icone: NomeIcone; titulo: string }[
 
 export function BotaoDaNovaTarefa({ escolher }: { escolher: (o: 'tarefa' | 'documentos') => void }) {
   return (
-    <MenuSuspenso className="btn btn-primary" semSeta direita largura={340} titulo="Uma tarefa ou pedir documentos"
+    <MenuSuspenso className="btn btn-primary" semSeta direita largura={320} titulo="Uma tarefa ou pedir documentos"
       rotulo={<><Icone nome="plus" />Novo</>}
       conteudo={fechar => (
         <div className="ini-o-que-balao" role="group" aria-label="O que você precisa?">
