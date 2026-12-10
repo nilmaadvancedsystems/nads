@@ -11172,3 +11172,7 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .ini-prioridade-ponto.alta{--cor:#e08a1e;}
 .ini-prioridade-ponto.urgente{--cor:#d6453d;}
 .ini-repetir-ao-lado{margin-left:12px;}
+/* o cliente dos documentos na linha toda (dev, 10/12/2026) */
+.ini-docs-cliente{width:100%;}
+.ini-docs-cliente .ini-cliente-escolhido{display:flex;width:100%;font-size:var(--fs-14,14px);}
+.ini-docs-cliente .ini-cliente-escolhido .ini-empresa{font-weight:700;}

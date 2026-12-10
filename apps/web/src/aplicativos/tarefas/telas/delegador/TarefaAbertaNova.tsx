@@ -794,6 +794,7 @@ function PessoasDosDocumentos({ vm }: { vm: Vm }) {
 /** o passo 1 dos documentos: enviar ou requerer, e o cliente (ou avulso) */
 function DocumentosPasso1({ vm }: { vm: Vm }) {
   const m = vm.documentos.modo;
+  const linhaToda = useNovidade('cliente-digitado');
   return (
     <div className="registro-corpo ini-qual-cliente">
       <h2 className="ini-passo-titulo">Enviar ou requerer documentos?</h2>
@@ -801,9 +802,12 @@ function DocumentosPasso1({ vm }: { vm: Vm }) {
       <Segmentado<'' | tarefas.delegadas.ModoDosDocumentos> valor={m ?? ''} onMudar={v => { if (v) vm.documentos.escolherModo(v); }}
         opcoes={[{ valor: 'enviar', rotulo: 'Enviar documentos' }, { valor: 'requerer', rotulo: 'Requerer documentos' }]} />
       {m && <p className="registro-dica"><Icone nome="clipe" />{m === 'requerer' ? 'Quem recebe anexa os arquivos e envia; você confere e conclui, ou contesta o que faltou.' : 'Quem recebe baixa os arquivos e confirma o recebimento.'}</p>}
-      <div className="registro-props">
-        <Propriedade icone="briefcase" rotulo="Cliente"><ClienteDosDocumentos vm={vm} /></Propriedade>
-      </div>
+      {/* no dev, o cliente na linha toda, sem o rótulo ao lado (Vitor, 10/12/2026: "aproveita mais essa linha") */}
+      {linhaToda ? <div className="ini-docs-cliente"><ClienteDosDocumentos vm={vm} /></div> : (
+        <div className="registro-props">
+          <Propriedade icone="briefcase" rotulo="Cliente"><ClienteDosDocumentos vm={vm} /></Propriedade>
+        </div>
+      )}
     </div>
   );
 }
