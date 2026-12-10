@@ -35,7 +35,6 @@ export function DetalheDaDuvida({ c, enviada, imagem }: { c: tarefas.mesa.Chamad
       </section>
       {c.temImagem && (
         <section className="mesa-historico-bloco">
-          <span className="mesa-historico-rotulo"><Icone nome="imagem" />O print</span>
           {print ? <a href={print} target="_blank" rel="noreferrer" title="Abrir o print inteiro"><img className="mesa-historico-print" src={print} alt="O print marcado da dúvida" /></a> : <p className="hint">Carregando o print…</p>}
         </section>
       )}
