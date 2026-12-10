@@ -424,7 +424,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
           if (!estavaPausado && idDoPedido) void banco.atualizar(idDoPedido, { andamento: { pct: 0, etapa: PAUSADO_PELO_DONO, clique: '', em: new Date(agora).toISOString() } }).catch(() => {});
           estavaPausado = true;
           antes = agora;
-          relogio = setTimeout(olhar, 1000);
+          relogio = setTimeout(olhar, Math.min(250, limiteMs));
           return;
         }
         if (estavaPausado) {
