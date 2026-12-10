@@ -11269,3 +11269,7 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .inbox-item.sistema .inbox-mexer{background:transparent;}
 .inbox-item:hover .inbox-hora,.inbox-item:focus-within .inbox-hora{opacity:0;}
 @media (hover:none){.inbox-item .inbox-mexer{position:static;grid-column:4;grid-row:2;}.inbox-item .inbox-hora{opacity:1 !important;}}
+/* os botões Solicitações e Adicionar aviso no alto da central (dev, 10/12/2026) */
+.central-notif-botoes{display:inline-flex;gap:6px;align-items:center;}
+.central-notif-botoes:empty{display:none;}
+.central-notif-botoes .btn{min-height:32px;padding:5px 12px;font-size:13px;}
