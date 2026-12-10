@@ -4,7 +4,15 @@
 // colaboradores) ainda entende. Aqui só separar o texto dos itens e juntar de volta; a tela é que desenha as caixinhas.
 import { DUAS_CASAS } from '../../formatos';
 
-export interface ItemDoChecklist { feito: boolean; texto: string }
+export interface ItemDoChecklist {
+  feito: boolean; texto: string;
+  /** quem responde por este item, na tarefa em conjunto (o uid; Vitor, 10/12/2026: "no checklist o criador da tarefa deve colocar
+   *  quem e o responsavel em cada linha"); gravado no fim da linha como " @{uid}" */
+  quem?: string;
+}
+
+/** o responsável no fim da linha do item: " @{uid}" */
+const QUEM = /^(.*?) ?@\{([A-Za-z0-9_-]{1,128})\}$/;
 export interface DescricaoComChecklist { texto: string; itens: ItemDoChecklist[] }
 
 /** "- [ ] texto", "* [x] texto" ou "[ ] texto" (com ou sem o traço; o x maiúsculo ou minúsculo) */
@@ -17,7 +25,10 @@ export function separar(descricao: string): DescricaoComChecklist {
   for (const linha of (descricao || '').split('\n')) {
     const m = LINHA.exec(linha);
     // o fim do item fica como está: cortar ali comia o espaço de quem está digitando (03/12/2026)
-    if (m) itens.push({ feito: m[1] !== ' ', texto: m[2] });
+    if (m) {
+      const q = QUEM.exec(m[2]);
+      itens.push(q ? { feito: m[1] !== ' ', texto: q[1], quem: q[2] } : { feito: m[1] !== ' ', texto: m[2] });
+    }
     else texto.push(linha);
   }
   // a linha em branco que separa o texto dos itens é do juntar, não do texto
@@ -28,7 +39,7 @@ export function separar(descricao: string): DescricaoComChecklist {
 /** o texto livre e os itens → a descrição gravada (o texto primeiro, depois os itens, cada um na sua linha) */
 export function juntar(texto: string, itens: readonly ItemDoChecklist[]): string {
   if (!itens.length) return texto;
-  const linhas = itens.map(i => '- [' + (i.feito ? 'x' : ' ') + '] ' + i.texto.replace(/\s*\n\s*/g, ' '));
+  const linhas = itens.map(i => '- [' + (i.feito ? 'x' : ' ') + '] ' + i.texto.replace(/\s*\n\s*/g, ' ') + (i.quem ? ' @{' + i.quem + '}' : ''));
   return (texto ? texto + '\n\n' : '') + linhas.join('\n');
 }
 

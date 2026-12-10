@@ -112,6 +112,32 @@ export const NOVIDADES = {
   /** o Ponto do escritório (07/12/2026: "integre todas as funcoes [do Expert Ponto] no nads com um layout bonito"): a folha, o banco de
    *  horas, os funcionários, a importação do relógio e as regras; só o Diretor e o Dono; aprovada no mesmo dia ("Pode colocar") */
   ponto: { desde: '07/12/2026', aprovada: true },
+  /** o Chamar na mesa do treinamento (10/12/2026: "Quem é júnior, no início e no menu lateral vai ter algo para chamar"; "faz isso
+   *  no modo dev primeiro antes de publicar na final"): o júnior chama o supervisor (o som, a aba piscando, a notificação), que
+   *  responde Já vou ou 1, 5 ou 10 min; as notificações num popup na foto de perfil. Antes de aprovar para todos, publicar a regra
+   *  do banco (nadsMesa e nadsMesaPares). Aprovada para todos no mesmo dia ("pode deixar esse botão para todos os juniores") */
+  'chamar-na-mesa': { desde: '10/12/2026', aprovada: false }, // de volta só ao modo dev (Vitor, 10/12/2026: "tudo que vc publicou do tarefas, volta pro dev")
+  /** as notificações num popup na foto de perfil, sem a aba Notificações (10/12/2026); separadas do Chamar na mesa no mesmo dia:
+   *  "vc publicou notificacoes na final, deixa so no dev" */
+  'notificacoes-no-perfil': { desde: '10/12/2026', aprovada: false },
+  /** o Nova tarefa do Painel pergunta antes: Uma tarefa ou Pedir documentos (10/12/2026: "pessoal ta confundindo em qual
+   *  situacao usar qual"); "Só no dev" no mesmo dia. Sem ela, o Painel volta a ter o Delegar documentos e o Nova tarefa */
+  'o-que-voce-precisa': { desde: '10/12/2026', aprovada: false },
+  /** o SIEG por período (10/12/2026: "no SIEG, em vez de puxar por competência, coloca a opção de puxar por período"): no Fiscal ›
+   *  SIEG, Competência ou Período (de dd/mm/aaaa até dd/mm/aaaa); por período, os meses que ele toca juntos e só as notas das datas */
+  'sieg-por-periodo': { desde: '10/12/2026', aprovada: false },
+  /** o anexo das notificações no Drive (10/12/2026: "notificacoes que possuem anexo, sao armazenadas no drive e a cada 30 dias, e
+   *  excluida"; "fica so o texto"): o PDF do comunicado e o print da dúvida vão para "Anexos do nads" no Drive, não para o banco */
+  'anexo-no-drive': { desde: '10/12/2026', aprovada: false },
+  /** o cliente da tarefa nova digitado (Vitor, 10/12/2026: "coloca um input de digitacao, o usuario pode colocar o numero direto e
+   *  selecionar"; "Se for avulso ele pode continuar digitando e dar proximo"; "Nao existe tarefa sem cliente"): só no dev */
+  'cliente-digitado': { desde: '10/12/2026', aprovada: false },
+  /** toda tarefa nova com prazo e o Adicionar lembrete (minutos antes), que aparece nas Notificações de quem faz (Vitor, 10/12/2026):
+   *  só no dev. O lembrete grava na criação (o campo lembreteMin); mudar depois ainda não */
+  'lembrete-do-prazo': { desde: '10/12/2026', aprovada: false },
+  /** quem recebe a tarefa só marca o check (na em conjunto, só o item com o nome dele) e anexa; não muda o nome, a descrição nem tira
+   *  anexo (Vitor, 10/12/2026): só no dev. Quem só vê (a tarefa em conjunto) marcar precisa da regra do banco publicada */
+  'recebe-so-marca': { desde: '10/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

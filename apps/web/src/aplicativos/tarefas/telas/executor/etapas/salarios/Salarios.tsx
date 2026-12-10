@@ -3,9 +3,12 @@
 // (o Segmentado, como em Clientes); cada aba mostra a parte dela. O mês devedor (ou a folha que não zerou) trava o Próximo.
 import { tarefas } from '@nads/core';
 import { Segmentado } from '@nads/ui';
-import { useChaveDaEtapa } from '../contexto';
+import { useChaveDaEtapa, useEtapaAberta } from '../contexto';
 import { useGuardado } from '../../../../../../comum/guardado';
 import { InssDaEtapa } from '../../partes/InssDaEtapa';
+import { FeriasDoDp } from '../../partes/FeriasDoDp';
+import { FolhaDoDp } from '../../partes/FolhaDoDp';
+import { InssPorFuncionarioDoDp } from '../../partes/InssPorFuncionarioDoDp';
 import { useSalarios } from './useSalarios';
 
 const CONFERIR = tarefas.ROTINA_CONTABIL.etapas.find(e => e.id === 'folha')?.conferir;
@@ -15,6 +18,7 @@ const ABAS: { valor: Aba; rotulo: string }[] = [{ valor: 'salarios', rotulo: 'Sa
 
 export function Salarios() {
   const vm = useSalarios();
+  const s = useEtapaAberta();
   // a aba fica guardada (Vitor, 15/10/2026: voltou, está onde parou)
   const [guardada, setAba] = useGuardado<Aba>(useChaveDaEtapa('salarios') + '|aba', 'salarios');
   // quem tinha parado na aba do FGTS volta para Salários
@@ -26,6 +30,12 @@ export function Salarios() {
         <Segmentado<Aba> valor={aba} onMudar={setAba} opcoes={ABAS} />
       </div>
       <InssDaEtapa inss={vm.inss} conferir={CONFERIR} teste={vm.teste} folha={vm.folha} so={aba} />
+      {/* o INSS por funcionário do DP (10/12/2026, a gravação do Vitor): o robô puxa a Conferência INSS por Funcionário do mês */}
+      {aba === 'inss' && <InssPorFuncionarioDoDp codigo={s.codigo ?? null} empresa={s.nome} meses={s.meses} />}
+      {/* as férias do DP (10/12/2026, a gravação do Vitor): o robô puxa os recibos de férias iniciadas no período, nas duas abas */}
+      <FeriasDoDp codigo={s.codigo ?? null} empresa={s.nome} meses={s.meses} />
+      {/* a folha de pagamento do DP (10/12/2026, a gravação do Vitor): o robô puxa a folha do mês */}
+      <FolhaDoDp codigo={s.codigo ?? null} empresa={s.nome} meses={s.meses} />
     </section>
   );
 }

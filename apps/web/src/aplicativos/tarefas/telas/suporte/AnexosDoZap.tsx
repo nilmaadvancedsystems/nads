@@ -97,7 +97,7 @@ export function Emojis({ por }: { por: (emoji: string) => void }) {
 }
 
 /** a caixa por cima da conversa, com o X e o botão redondo de enviar */
-function Caixa({ titulo, fechar, botao, pronto, solta, enviar, children }: { /** o conteúdo já é um formulário */ solta?: boolean; titulo: string; fechar: () => void; /** com o nome, Cancelar e ele no lugar do botão redondo */ botao?: string; pronto?: boolean; enviar?: () => void; children: ReactNode }) {
+export function Caixa({ titulo, fechar, botao, pronto, solta, enviar, children }: { /** o conteúdo já é um formulário */ solta?: boolean; titulo: string; fechar: () => void; /** com o nome, Cancelar e ele no lugar do botão redondo */ botao?: string; pronto?: boolean; enviar?: () => void; children: ReactNode }) {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') fechar(); };
     document.addEventListener('keydown', esc);

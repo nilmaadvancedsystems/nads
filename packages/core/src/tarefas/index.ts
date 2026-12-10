@@ -18,6 +18,9 @@ export * from './regras/zip';
 export * from './regras/razao';
 export * from './regras/replicarDoAnoAnterior';
 export * from './regras/f7NosZerados';
+export * from './regras/inssPorFuncionario';
+export * from './regras/feriasDoDp';
+export * from './regras/folhaDoDp';
 export * from './regras/diario';
 export * from './regras/sugestaoDeConta';
 export * from './regras/proLabore';
@@ -83,3 +86,5 @@ export * as saudacao from './regras/saudacao';
 export * as reunioes from './regras/reunioes';
 export * from './regras/historicosDoContabil';
 export * from './regras/insights';
+// o "Chamar na mesa" do treinamento (10/12/2026): o júnior chama o supervisor, que responde "Já vou" ou pede 1, 5 ou 10 min
+export * as mesa from './mesa';

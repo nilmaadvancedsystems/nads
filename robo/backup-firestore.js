@@ -49,8 +49,14 @@ const CAMPOS_DE_PROVA = ['assinatura', 'foto'];
 //   aberturasDrive     as cópias de arquivo do Drive pedidas pela tela (duram 30 min)
 //   pedidosMapaDrive   os pedidos de releitura do mapa do Drive (duram 1 dia)
 //   pedidosSieg/*/xmls os XMLs que o cliente subiu para o robô (vão para o Drive do cliente)
+//   balancetesAlterdata/*/partes  (10/12/2026, o dono) o balancete e o razão lidos do backup do Alterdata pelo robô noturno,
+//                      em pedaços: ~935 MB, de 03/12 a 10/12 o retrato foi de 417 MB a 1,4 GB. O robô refaz a partir do
+//                      Alterdata; o documento de cada empresa e mês (a cabeça, com o resumo e os erros) continua no retrato
+//   pedidosAlterdata/*/partes     (10/12/2026, o dono) as planilhas de cada pedido ao robô do Alterdata, em base64 (~570 MB
+//                      e crescendo, nunca apagadas): saem de novo pedindo ao robô; o pedido em si continua no retrato
+// Os dois continuam nos backups do próprio Firestore (o agendado, diário e semanal), que guardam o banco inteiro.
 const COLECOES_FORA = new Set(['roboAtividade', 'robosRegistros', 'driveIndice', 'siegNotas', 'siegContagens', 'uso', 'aberturasDrive', 'pedidosMapaDrive']);
-const SUBCOLECOES_FORA = new Set(['pedidosSieg/xmls']);
+const SUBCOLECOES_FORA = new Set(['pedidosSieg/xmls', 'balancetesAlterdata/partes', 'pedidosAlterdata/partes']);
 /** A coleção (de cima, ou a subcoleção dentro dela: colecaoDeCima/sub) entra no backup? */
 function entraNoBackup(colecao, sub) {
   return sub ? !SUBCOLECOES_FORA.has(colecao + '/' + sub) : !COLECOES_FORA.has(colecao);

@@ -1061,16 +1061,19 @@ service cloud.firestore {
     // o comunicado das Notificações do Início novo (13/11/2026): o tipo (reuniao, estudo, geral; o aviso fica sem), o título,
     // o link (o aviso não tem), o dia da reunião, quem escreveu (o próprio login), o pedido de confirmação ("Recebido"), para
     // quem é (setores ou pessoas), o jeito do aviso (datas, norma) e o PDF da norma (em pedaços em partes/{arquivo}-{n})
+    // o PDF no Drive (10/12/2026, 'anexo-no-drive'): sem partes no banco (noDrive); o fileId e o removidoEm só o robô grava
     function anexoDoNadsValido(a) {
-      return a is map && a.keys().hasOnly(['id', 'nome', 'extensao', 'tamanho', 'em', 'por', 'partes', 'gzip'])
+      return a is map
         && a.id is string && a.id.size() > 0 && a.id.size() <= 60
         && a.nome is string && a.nome.size() > 0 && a.nome.size() <= 200
         && a.extensao is string && a.extensao.size() <= 10
         && a.tamanho is int && a.tamanho >= 0 && a.tamanho <= 10485760
         && a.em is string && a.em.size() <= 40
         && a.por is string && a.por.size() <= 120
-        && a.partes is int && a.partes > 0 && a.partes <= 20
-        && (!('gzip' in a) || a.gzip == true);
+        && ((a.keys().hasOnly(['id', 'nome', 'extensao', 'tamanho', 'em', 'por', 'partes', 'gzip'])
+            && a.partes is int && a.partes > 0 && a.partes <= 20
+            && (!('gzip' in a) || a.gzip == true))
+          || (a.keys().hasOnly(['id', 'nome', 'extensao', 'tamanho', 'em', 'por', 'noDrive']) && a.noDrive == true));
     }
     function linkDoNadsValido(l) {
       return l is string && l.size() <= 500 && l.matches('^https?://.+');
@@ -1121,6 +1124,73 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['dados'])
           && request.resource.data.dados is bytes && request.resource.data.dados.size() <= 950000;
         allow delete: if escreveAvisos();
+      }
+    }
+    // o Chamar na mesa do treinamento (10/12/2026: "Quem é júnior, no início e no menu lateral vai ter algo para chamar"): o júnior
+    // chama o supervisor dele (nadsMesaPares/{juniorUid}, que só o admin marca em Configurações › Usuários) ou, sem par, os
+    // supervisores do departamento (supervisorUids; o primeiro que responde fica com ela, em supervisorUid); o supervisor responde
+    // (Já vou ou 1, 5 ou 10 min); o júnior encerra (Entendido ou cancelar). Só o júnior, os chamados e o admin leem a chamada. O print marcado
+    // fica em nadsMesa/{id}/partes/imagem (data URL, até ~950 KB). apps/web/src/aplicativos/tarefas/dados/mesa.firestore.ts.
+    match /nadsMesaPares/{juniorUid} {
+      allow read: if membroNoNads();
+      allow create, update: if membroNoNads() && ehAdmin()
+        && request.resource.data.keys().hasOnly(['supervisorUid', 'por', 'em'])
+        && request.resource.data.supervisorUid is string && request.resource.data.supervisorUid.size() > 0 && request.resource.data.supervisorUid.size() <= 128
+        && request.resource.data.supervisorUid != juniorUid
+        && request.resource.data.por == request.auth.uid
+        && request.resource.data.em is string && request.resource.data.em.size() <= 40;
+      allow delete: if membroNoNads() && ehAdmin();
+    }
+    match /nadsMesa/{id} {
+      // as funções da mesa ficam aqui dentro (10/12/2026: "Ruleset is too complex": funções demais no mesmo nível)
+      function chamadaNaMesaValida(d) {
+        return d.keys().hasOnly(['juniorUid', 'juniorNome', 'supervisorUid', 'supervisorNome', 'supervisorUids', 'texto', 'temImagem', 'estado', 'aberta', 'criadaEm', 'imagemNoDrive'])
+          // o print no Drive (10/12/2026): o imagemFileId e o imagemRemovidaEm só o robô grava
+          && (!('imagemNoDrive' in d) || (d.imagemNoDrive == true && d.temImagem == true))
+          && d.juniorUid == request.auth.uid
+          && d.supervisorUids is list && d.supervisorUids.size() >= 1 && d.supervisorUids.size() <= 30
+          && !(request.auth.uid in d.supervisorUids)
+          && d.supervisorUid is string
+          // o júnior escolhe quem chamar (o par é só o padrão, 10/12/2026): vários, ninguém pegou ainda; um só, já é dele
+          && (d.supervisorUid == '' || (d.supervisorUids.size() == 1 && d.supervisorUid == d.supervisorUids[0]))
+          && d.juniorNome is string && d.juniorNome.size() <= 120
+          && d.supervisorNome is string && d.supervisorNome.size() <= 120
+          && d.texto is string && d.texto.size() <= 2000
+          && d.temImagem is bool
+          && d.estado == 'chamado' && d.aberta == true
+          && d.criadaEm is string && d.criadaEm.size() <= 40;
+      }
+      function respostaNaMesaValida() {
+        let d = request.resource.data;
+        return resource.data.aberta == true && request.auth.uid in resource.data.supervisorUids
+          && (resource.data.supervisorUid == '' || resource.data.supervisorUid == request.auth.uid)
+          && d.supervisorUid == request.auth.uid
+          && d.supervisorNome is string && d.supervisorNome.size() <= 120
+          && d.diff(resource.data).affectedKeys().hasOnly(['estado', 'respondidaEm', 'minutos', 'vemAte', 'adiamentos', 'supervisorUid', 'supervisorNome'])
+          && d.estado in ['vindo', 'atendendo']
+          && d.respondidaEm is string && d.respondidaEm.size() <= 40
+          && (!('minutos' in d) || d.minutos in [1, 5, 10])
+          && (!('vemAte' in d) || (d.vemAte is string && d.vemAte.size() <= 40))
+          && (!('adiamentos' in d) || (d.adiamentos is int && d.adiamentos >= 0 && d.adiamentos <= 1000));
+      }
+      function encerramentoNaMesaValido() {
+        let d = request.resource.data;
+        return resource.data.aberta == true && resource.data.juniorUid == request.auth.uid
+          && d.diff(resource.data).affectedKeys().hasOnly(['estado', 'aberta', 'encerradaEm'])
+          && d.estado in ['entendido', 'cancelada'] && d.aberta == false
+          && d.encerradaEm is string && d.encerradaEm.size() <= 40;
+      }
+      allow read: if membroNoNads() && (resource.data.juniorUid == request.auth.uid || request.auth.uid in resource.data.supervisorUids || ehAdmin());
+      allow create: if membroNoNads() && chamadaNaMesaValida(request.resource.data);
+      allow update: if membroNoNads() && (respostaNaMesaValida() || encerramentoNaMesaValido());
+      allow delete: if ehDiretorAdmin();
+      match /partes/{parte} {
+        function daChamada() { return get(/databases/$(database)/documents/nadsMesa/$(id)).data; }
+        allow read: if membroNoNads() && (daChamada().juniorUid == request.auth.uid || request.auth.uid in daChamada().supervisorUids || ehAdmin());
+        allow create: if membroNoNads() && parte == 'imagem' && daChamada().juniorUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['dados'])
+          && request.resource.data.dados is string && request.resource.data.dados.size() <= 950000;
+        allow delete: if ehDiretorAdmin();
       }
     }
     // as reuniões das Notificações do Início novo (13/11/2026): o Sênior pede (entra em-analise), o Diretor e o Dono marcam
@@ -1684,7 +1754,8 @@ service cloud.firestore {
         && d.keys().hasAll(['maquina', 'robo', 'acao', 'tarefa', 'por', 'porNome', 'em', 'status', 'expiraEm'])
         && d.status == 'pendente'
         && d.por == request.auth.uid
-        && d.maquina in ['servidor', 'nuvem', 'escritorio']
+        // o robô do PC do Vitor (10/12/2026): só pausar e retomar, só quem administra os robôs (pausa-remota-pc.js)
+        && (d.maquina in ['servidor', 'nuvem', 'escritorio'] || (d.maquina == 'pc-vitor' && d.acao in ['pausar', 'retomar'] && administraRobos()))
         && d.acao in ['pausar', 'retomar', 'rodar-agora', 'limpar-fila', 'reiniciar', 'atualizar', 'assistir', 'refazer', 'cancelar-item', 'na-frente', 'pedir-cliente', 'parar-tudo', 'retomar-tudo']
         && d.robo is string && d.robo.size() <= 40
         && d.tarefa is string && d.tarefa.size() <= 40
@@ -1990,9 +2061,11 @@ service cloud.firestore {
       allow create: if cria4(request.resource.data);
       // o TRCT da rescisão do DP em planilha (02/12/2026, o caminho que o Vitor gravou): a empresa e o período; só gera o
       // relatório (não grava nada no DP); a planilha volta em partes/rescisao-nnn
-      function cria5(d) { return d.tipo == 'rescisaoDp' && (ehAdmin() || doSetor('contabil') || doSetor('dp'))
+      // e a Conferência INSS por Funcionário do DP (10/12/2026, a gravação do Vitor): os mesmos campos, um mês só; e os recibos de
+      // férias do DP (10/12/2026, "puxar as férias"): os mesmos campos, as férias iniciadas no período; e a folha de pagamento do DP
+      // (10/12/2026, "puxar folha pagamento DP"): os mesmos campos, um mês só (ate = competencia)
+      function cria5(d) { return d.tipo in ['rescisaoDp', 'inssFuncionarioDp', 'feriasDp', 'folhaDp'] && (ehAdmin() || doSetor('contabil') || doSetor('dp'))
         && d.status == 'pendentePc'
-        && d.tipo == 'rescisaoDp'
         && d.criadoPorUid == request.auth.uid
         && d.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'competencia', 'ate', 'criadoEm', 'criadoPor', 'criadoPorUid'])
         && d.codigo is int && d.codigo > 0
@@ -2554,7 +2627,7 @@ service cloud.firestore {
         && d.status == 'enviando'
         && d.criadoPorUid == request.auth.uid
         && d.keys().hasOnly(['status', 'nome', 'tamanho', 'partes', 'competencia', 'cliente', 'codigo', 'criadoEm', 'criadoPor', 'criadoPorUid',
-             'guia', 'vencimento', 'valor', 'substituir'])
+             'guia', 'vencimento', 'valor', 'substituir', 'anexoDe'])
         && d.nome is string && d.nome.size() <= 200
         && d.tamanho is int && d.tamanho > 0 && d.tamanho <= 26214400
         && d.partes is int && d.partes >= 1 && d.partes <= 30
@@ -2571,7 +2644,19 @@ service cloud.firestore {
         // o extrato do mês que já está no Drive e que este troca (06/11/2026), opcional: o id do arquivo; o robô só move
         // para SUBSTITUÍDOS um arquivo da pasta da própria empresa (pelo mapa), nunca apaga
         && (!('substituir' in d) || (d.substituir is string
-          && d.substituir.matches('^[A-Za-z0-9_-]{10,100}$'))); }
+          && d.substituir.matches('^[A-Za-z0-9_-]{10,100}$')))
+        // o anexo de uma notificação do nads (10/12/2026): vai para "Anexos do nads" e o robô apaga em 30 dias; só o dono da
+        // notificação manda (quem publicou o comunicado; o júnior que chamou na mesa)
+        && (!('anexoDe' in d) || anexoDeValido(d.anexoDe)); }
+      // a tarefa (10/12/2026): o anexo (id na lista da tarefa) e só quem é da tarefa (pessoas)
+      function anexoDeValido(a) {
+        return a is map && a.keys().hasOnly(['colecao', 'id', 'anexo'])
+          && a.id is string && a.id.matches('^[A-Za-z0-9_-]{1,60}$')
+          && ((a.colecao == 'nadsAvisos' && !('anexo' in a) && get(/databases/$(database)/documents/nadsAvisos/$(a.id)).data.get('porUid', '') == request.auth.uid)
+            || (a.colecao == 'nadsMesa' && !('anexo' in a) && get(/databases/$(database)/documents/nadsMesa/$(a.id)).data.juniorUid == request.auth.uid)
+            || (a.colecao == 'nadsTarefasDelegadas' && a.get('anexo', '') is string && a.get('anexo', '').matches('^[A-Za-z0-9_-]{1,60}$')
+              && request.auth.uid in get(/databases/$(database)/documents/nadsTarefasDelegadas/$(a.id)).data.pessoas));
+      }
       allow create: if cria1(request.resource.data);
       // só o "subi tudo": enviando -> pendente
       allow update: if doEnvio() && resource.data.criadoPorUid == request.auth.uid

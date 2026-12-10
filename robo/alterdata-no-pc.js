@@ -49,6 +49,8 @@ require('./consumo').instalar(db, { log, tarefa: 'alterdata' });
 let controle = null;
 try { controle = require('./alterdata').iniciarAlterdata(db, log); log('ligado neste PC como "' + process.env.ALTERDATA_ONDE + '"'); }
 catch (err) { log('Alterdata não ligou:', err.message); }
+// o Pausar e o Play pela Central e pela barra do nads (10/12/2026, pausa-remota-pc.js)
+if (controle) { try { require('./pausa-remota-pc').ligarPausaRemota({ db, onde: process.env.ALTERDATA_ONDE, controle, log }); } catch (err) { log('a pausa remota não ligou:', err.message); } }
 
 // ---------- o que foi ensinado (17/11/2026, Vitor: "consegue entrar no diretorio do meu pc C:\\nads\\robo\\ensino e puxar
 // sozinho?") ----------

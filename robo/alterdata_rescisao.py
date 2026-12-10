@@ -330,14 +330,18 @@ def abrir_impressao(dp):
     import alterdata_processo as proc
     proc.trazer_para_frente(dp)
     time.sleep(.6)
+    import alterdata_dp_janela as dj
     passo('Rescisão › Relatórios de Rescisão')
-    try:
-        fx.aba(_W(dp), 'Rescisão')
-        fx.botao(_W(dp), 'Relatórios de Rescisão')
-    except Exception as e:
-        falhar('não achei Rescisão › Relatórios de Rescisão: ' + str(e)[:200])
-    # o DP pode ficar "Não está respondendo" carregando (02/12/2026, com o SPED do Fiscal rodando junto): espera até 4 min
-    h = esperar(lambda: janela('TfrmImpressao'), 240, 1)
+
+    def clicar():
+        try:
+            fx.aba(_W(dp), 'Rescisão')
+            fx.botao(_W(dp), 'Relatórios de Rescisão')
+        except Exception as e:
+            falhar('não achei Rescisão › Relatórios de Rescisão: ' + str(e)[:200])
+    # o DP pode ficar "Não está respondendo" carregando (02/12/2026, com o SPED do Fiscal rodando junto): espera até 4 min; não
+    # abriu, traz o DP como o ícone da barra e clica de novo (10/12/2026)
+    h = dj.abrir_pela_faixa(dp, clicar, lambda: janela('TfrmImpressao'), passo)
     if not h:
         falhar('cliquei em Relatórios de Rescisão e a Impressão de Processos não abriu')
     time.sleep(1)

@@ -48,6 +48,10 @@ const ROTEIROS_OPCIONAIS = { sciBalancete: path.join(__dirname, 'sci_balancete.p
   abrirPrograma: path.join(__dirname, 'alterdata_abrir.py'),
   // o TRCT da rescisão do DP em planilha (02/12/2026, o caminho que o Vitor gravou)
   rescisaoDp: path.join(__dirname, 'alterdata_rescisao.py'),
+  // a Conferência INSS por Funcionário do DP em planilha (10/12/2026, o "PESQUISAR INSS POR FUNCIONARIO" que o Vitor gravou)
+  inssFuncionarioDp: path.join(__dirname, 'alterdata_inss_funcionario.py'),
+  feriasDp: path.join(__dirname, 'alterdata_ferias_dp.py'),
+  folhaDp: path.join(__dirname, 'alterdata_folha_dp.py'),
   // substituir contas pela Manutenção do Contábil (03/12/2026, o caminho que o Vitor gravou): a troca em massa de uma conta
   substituirContas: path.join(__dirname, 'alterdata_substituir_contas.py'),
   // as notas do Fiscal para o Contábil (07/12/2026, as gravações do Vitor): importar (exportar para o Contábil) e desmarcar
@@ -137,6 +141,9 @@ function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}, extra = {})
   const args = relatorio === 'olhar' ? [a.pasta, ...(a.modo ? [a.modo] : [])]
     : relatorio === 'abrirPrograma' ? [a.programa]
     : relatorio === 'rescisaoDp' ? [String(a.codigo), a.inicio, a.fim, a.destino]
+    : relatorio === 'inssFuncionarioDp' ? [String(a.codigo), a.mesAno, a.destino]
+    : relatorio === 'feriasDp' ? [String(a.codigo), a.inicio, a.fim, a.destino]
+    : relatorio === 'folhaDp' ? [String(a.codigo), a.inicio, a.destino]
     : relatorio === 'substituirContas' ? [String(a.codigo), a.de, a.para, a.inicio, a.fim, ...(a.nomeTem ? ['--nome-tem=' + a.nomeTem] : []), ...(a.simular ? ['--simular'] : [])]
     : relatorio === 'lucrosReinf' ? [String(a.codigo), a.de, a.ate, a.pasta]
     : relatorio === 'integracaoContabil' ? [a.acao, a.relatorio, String(a.codigo), a.inicio, a.fim, a.pasta, ...(a.lote ? ['--lote=' + a.lote] : []), ...(a.simular ? ['--simular'] : [])]
@@ -449,7 +456,7 @@ function iniciarAlterdata(db, log) {
       // o robô de um PC sem dono no robosDePc.json não pega nada (ALTERDATA_SO_DONO, alterdata-no-pc.js)
       if (process.env.ALTERDATA_SO_DONO === '1' && !DONO_UID) return null;
       // o SCI (27/11/2026) só existe no PC: o servidor nunca pega
-      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'conferirRescisao', 'substituirContas', 'integracaoContabil', 'lucrosReinf', 'pagamentosReceita'].includes(ped.data().tipo))))) return null;
+      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'inssFuncionarioDp', 'feriasDp', 'folhaDp', 'conferirRescisao', 'substituirContas', 'integracaoContabil', 'lucrosReinf', 'pagamentosReceita'].includes(ped.data().tipo))))) return null;
       let est = await verificar(true);
       // o login do robô no Contábil começou agora (ele abre o Contábil e digita na tela): nenhum pedido, nem o do SCI, roda junto
       // (02/12/2026, a fila dos dois sistemas). Espera o login terminar (até 6 min) e olha de novo; se ainda estiver entrando,
@@ -468,7 +475,7 @@ function iniciarAlterdata(db, log) {
       // olhar a tela (02/12/2026) também não depende do Contábil pronto: é justamente para ver o que está na tela
       // abrir um programa pelo WPHD (02/12/2026) também não: o Contábil pode nem estar aberto
       // os pagamentos da Receita (03/12/2026) são no Chrome do robô: também não dependem do Contábil
-      const doSci = ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'pagamentosReceita'].includes(ped.data().tipo);
+      const doSci = ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'inssFuncionarioDp', 'feriasDp', 'folhaDp', 'pagamentosReceita'].includes(ped.data().tipo);
       // o Contábil fechado no PC (09/12/2026, o Vitor: "sempre deixo o Alterdata aberto"; se não estiver, o robô abre outro Contábil e
       // entra na empresa, sem digitar senha): abre pelo WPHD, como o Vitor faz; pedindo login, para e avisa na barra
       if (DONO_UID && !doSci && !doFiscal && (est === 'fechado' || est === 'login')) est = await abrirPeloWphd(est);
@@ -545,7 +552,8 @@ function iniciarAlterdata(db, log) {
   // parado no meio pelo Pausar da barra: desde quando, quanto já ficou parado neste pedido e o que falta para continuar
   // esperando: a pessoa está mexendo no PC e o roteiro espera 10 s sem ela mexer para seguir (com_pausa.py, 09/12/2026)
   let paradoDesde = 0, paradoMs = 0, volte = '', esperando = false;
-  const andou = () => { if (paradoDesde) paradoMs += Date.now() - paradoDesde; paradoDesde = 0; volte = ''; esperando = false; };
+  // no play depois do Pausar (10/12/2026, o Vitor: "deixa o cronômetro zerado pausado"): o relógio da barra começa do zero
+  const andou = () => { if (paradoDesde && rodando) { rodando.desde = Date.now(); paradoMs = 0; } else if (paradoDesde) paradoMs += Date.now() - paradoDesde; paradoDesde = 0; volte = ''; esperando = false; };
   async function rodarComSessao(relatorio, a, passo, sinal, clique, extra) {
     if (ONDE !== 'servidor') return rodarRoteiro(relatorio, a, nome => { etapaAgora = String(nome); return passo(nome); }, sinal, clique, extra).finally(andou);
     const antes = await prepararSessao().catch(e => ({ ok: true, feito: 'não consegui ver a sessão: ' + e.message }));
@@ -580,13 +588,22 @@ function iniciarAlterdata(db, log) {
     const toque = Date.now() - Number(m[1]);
     return toque > fimDoRobo + 3000 ? Date.now() - toque : Infinity;
   };
-  const genteNoPc = DONO_UID && process.platform === 'win32' ? async () => {
-    if (Date.now() < liberadoAte) return false;     // o Continuar da barra: começa agora, mesmo com o clique dele
-    if (await msSemGente() >= SEM_MEXER_MS) return false;
-    if (!pausaPorGente && !pausaLocal.estaPausado('alterdata')) {
-      pausaPorGente = true;
+  // DESLIGADO em 10/12/2026 (o Vitor: "pode usar, que eu falei; deixa o robô ali pausado quando eu quiser mexer; terminando de usar o
+  // PC, eu dou play nele e ele pode usar"): o robô não espera mais por quem mexe no PC; quem quer mexer pausa na barra (ou na Central)
+  // e dá play depois. O código fica para ligar de novo (ESPERA_QUEM_MEXE = true)
+  // LIGADO de novo em 10/12/2026, de outro jeito (o Vitor: "eu não interrompo o robô se ele já startar"): antes de começar um pedido,
+  // o mouse ou o teclado dele nos últimos 10 s pausa o robô de verdade ("Pausado: Vitor mexendo", a fila parada com o cronômetro em
+  // 00:00) até o play (a pílula do nads, a Central ou a barra do PC). O pedido que já começou vai até o fim: no meio, só o Pausar
+  const ESPERA_QUEM_MEXE = true;
+  const MEXEU_HA_MS = 10 * 1000;
+  const genteNoPc = ESPERA_QUEM_MEXE && DONO_UID && process.platform === 'win32' ? async () => {
+    if (Date.now() < liberadoAte) return false;     // o play: começa agora, mesmo com o clique dele
+    if (await msSemGente() >= MEXEU_HA_MS) return false;
+    if (!pausaLocal.estaPausado('alterdata')) {
+      volte = 'Pausado: Vitor mexendo';
+      pausa.gravar(true);
       pausaLocal.definir('alterdata', true);
-      log('Alterdata: você está mexendo no PC; o pedido ficou pausado na barra (começa com 15 s sem mexer ou no Continuar)');
+      log('Alterdata: o Vitor está mexendo no PC; não comecei o pedido e fiquei pausado até o play');
     }
     return true;
   } : null;
@@ -683,8 +700,8 @@ function iniciarAlterdata(db, log) {
     estado() {
       const r = rodando && fila.atual() === rodando.id ? rodando : null;
       return {
-        rodando: r && { nome: r.nome, etapa: esperando ? 'Esperando 10 s sem você mexer' : etapaAgora, seg: Math.round(((paradoDesde || Date.now()) - r.desde - paradoMs) / 1000), parado: !!paradoDesde, volte, podeParar: fila.podeParar() },
-        fila: naFila().map(id => pendentes.get(id).nome), pausado: pausaLocal.estaPausado('alterdata'),
+        rodando: r && { nome: r.nome, etapa: esperando ? 'Esperando 10 s sem você mexer' : etapaAgora, seg: paradoDesde ? 0 : Math.max(0, Math.round((Date.now() - r.desde - paradoMs) / 1000)), parado: !!paradoDesde, volte, podeParar: fila.podeParar() },
+        fila: naFila().map(id => pendentes.get(id).nome), pausado: pausaLocal.estaPausado('alterdata'), motivo: volte,
         aviso: avisoContabil || (pausaPorGente ? ['Esperando você', 'Começo com 15 s sem mexer'] : null),
       };
     },

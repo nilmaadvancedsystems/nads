@@ -434,3 +434,129 @@ export async function pedirExclusaoNoSci(o: { codigo: number; empresa: string; l
   });
   return r.id;
 }
+
+// ---------- a Conferência INSS por Funcionário do DP (10/12/2026, o "PESQUISAR INSS POR FUNCIONARIO" que o Vitor gravou) ----------
+// {status: 'pendentePc', tipo: 'inssFuncionarioDp', codigo, empresa, competencia, ate (= competencia)}: o robô do PC do dono abre o DP,
+// eSocial › Conferências eSocial (Pré-fechamento) › Relatórios › Conferência INSS por Funcionário e exporta em "Xlsx Dados Arquivo";
+// a planilha volta em partes/inss-nnn. Só gera o relatório: não grava nada no DP.
+export interface PedidoDoInssPorFuncionario { id: string; competencia: string; status: string; erro: string; etapa: string; criadoEm: string; arquivo: { nome: string; partes: number } | null }
+
+export function ouvirInssPorFuncionario(codigo: number, chegou: (l: PedidoDoInssPorFuncionario[]) => void, falhou: (e: Error) => void): () => void {
+  const auth = getAuth(appDoEntregas());
+  let parar = () => {};
+  let parado = false;
+  auth.authStateReady().then(() => {
+    if (parado) return;
+    parar = onSnapshot(query(collection(banco(), 'pedidosAlterdata'), where('codigo', '==', codigo), where('tipo', '==', 'inssFuncionarioDp')),
+      s => chegou(s.docs.map(x => {
+        const d = x.data();
+        const a = ((d.arquivos || {}) as Record<string, Record<string, unknown> | undefined>).inss;
+        return { id: x.id, competencia: texto(d.competencia), status: texto(d.status), erro: texto(d.erro), etapa: texto(((d.andamento || {}) as Record<string, unknown>).etapa), criadoEm: texto(d.criadoEm),
+          arquivo: a && a.status === 'pronto' && Number(a.partes) > 0 ? { nome: texto(a.nome), partes: Number(a.partes) } : null };
+      }).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))), falhou);
+  }, falhou);
+  return () => { parado = true; parar(); };
+}
+
+export async function pedirInssPorFuncionario(o: { codigo: number; empresa: string; competencia: string }): Promise<string> {
+  const quem = quemPede();
+  // o DP só existe no PC (como o TRCT): sempre pendentePc
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: 'pendentePc', tipo: 'inssFuncionarioDp', codigo: o.codigo, empresa: o.empresa.slice(0, 200), competencia: o.competencia, ate: o.competencia, ...quem,
+  });
+  return r.id;
+}
+
+export async function planilhaDoInssPorFuncionario(p: PedidoDoInssPorFuncionario): Promise<ArrayBuffer> {
+  if (!p.arquivo) throw new Error('o pedido ainda não tem a planilha');
+  const s = await getDocs(collection(banco(), 'pedidosAlterdata', p.id, 'partes'));
+  const pedacos = s.docs.filter(x => x.id.startsWith('inss-')).sort((a, b) => a.id.localeCompare(b.id)).map(x => texto(x.data().dados));
+  if (pedacos.length !== p.arquivo.partes) throw new Error('faltam pedaços da planilha (' + pedacos.length + ' de ' + p.arquivo.partes + ')');
+  const bin = atob(pedacos.join('').replace(/\s+/g, ''));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+
+// ---------- os recibos de férias do DP (10/12/2026, o "PUXAR RELATORIO DE FERIAS" que o Vitor gravou) ----------
+// {status: 'pendentePc', tipo: 'feriasDp', codigo, empresa, competencia, ate}: o robô do PC do dono abre o DP, Férias › Relatórios de
+// Férias › Recibo, as férias iniciadas no período (de todos, os demitidos também) e exporta em "Xlsx Dados Arquivo"; a planilha volta
+// em partes/ferias-nnn. Só gera o relatório: não grava nada no DP.
+export interface PedidoDasFerias { id: string; competencia: string; ate: string; status: string; erro: string; etapa: string; criadoEm: string; arquivo: { nome: string; partes: number } | null }
+
+export function ouvirFeriasDoDp(codigo: number, chegou: (l: PedidoDasFerias[]) => void, falhou: (e: Error) => void): () => void {
+  const auth = getAuth(appDoEntregas());
+  let parar = () => {};
+  let parado = false;
+  auth.authStateReady().then(() => {
+    if (parado) return;
+    parar = onSnapshot(query(collection(banco(), 'pedidosAlterdata'), where('codigo', '==', codigo), where('tipo', '==', 'feriasDp')),
+      s => chegou(s.docs.map(x => {
+        const d = x.data();
+        const a = ((d.arquivos || {}) as Record<string, Record<string, unknown> | undefined>).ferias;
+        return { id: x.id, competencia: texto(d.competencia), ate: texto(d.ate), status: texto(d.status), erro: texto(d.erro), etapa: texto(((d.andamento || {}) as Record<string, unknown>).etapa), criadoEm: texto(d.criadoEm),
+          arquivo: a && a.status === 'pronto' && Number(a.partes) > 0 ? { nome: texto(a.nome), partes: Number(a.partes) } : null };
+      }).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))), falhou);
+  }, falhou);
+  return () => { parado = true; parar(); };
+}
+
+export async function pedirFeriasDoDp(o: { codigo: number; empresa: string; competencia: string; ate: string }): Promise<string> {
+  if (o.ate < o.competencia) throw new Error('O fim do período vem antes do começo.');
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: 'pendentePc', tipo: 'feriasDp', codigo: o.codigo, empresa: o.empresa.slice(0, 200), competencia: o.competencia, ate: o.ate, ...quemPede(),
+  });
+  return r.id;
+}
+
+export async function planilhaDasFerias(p: PedidoDasFerias): Promise<ArrayBuffer> {
+  if (!p.arquivo) throw new Error('o pedido ainda não tem a planilha');
+  const s = await getDocs(collection(banco(), 'pedidosAlterdata', p.id, 'partes'));
+  const pedacos = s.docs.filter(x => x.id.startsWith('ferias-')).sort((a, b) => a.id.localeCompare(b.id)).map(x => texto(x.data().dados));
+  if (pedacos.length !== p.arquivo.partes) throw new Error('faltam pedaços da planilha (' + pedacos.length + ' de ' + p.arquivo.partes + ')');
+  const bin = atob(pedacos.join('').replace(/\s+/g, ''));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+
+// ---------- a folha de pagamento do DP (10/12/2026, o "PUXAR FOLHA DE PAGAMENTO DO DP" que o Vitor gravou) ----------
+// {status: 'pendentePc', tipo: 'folhaDp', codigo, empresa, competencia, ate = competencia}: o robô do PC do dono abre o DP, Folha ›
+// Relatórios da Folha e Adiantamento › Folha de Pagamento › Folha do mês e exporta em "XLS Relatório Arquivo"; a planilha volta em
+// partes/folha-nnn. Só gera o relatório: não grava nada no DP. O pedido e a planilha têm o mesmo jeito dos das férias.
+export type PedidoDaFolha = PedidoDasFerias;
+
+export function ouvirFolhaDoDp(codigo: number, chegou: (l: PedidoDaFolha[]) => void, falhou: (e: Error) => void): () => void {
+  const auth = getAuth(appDoEntregas());
+  let parar = () => {};
+  let parado = false;
+  auth.authStateReady().then(() => {
+    if (parado) return;
+    parar = onSnapshot(query(collection(banco(), 'pedidosAlterdata'), where('codigo', '==', codigo), where('tipo', '==', 'folhaDp')),
+      s => chegou(s.docs.map(x => {
+        const d = x.data();
+        const a = ((d.arquivos || {}) as Record<string, Record<string, unknown> | undefined>).folha;
+        return { id: x.id, competencia: texto(d.competencia), ate: texto(d.ate), status: texto(d.status), erro: texto(d.erro), etapa: texto(((d.andamento || {}) as Record<string, unknown>).etapa), criadoEm: texto(d.criadoEm),
+          arquivo: a && a.status === 'pronto' && Number(a.partes) > 0 ? { nome: texto(a.nome), partes: Number(a.partes) } : null };
+      }).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))), falhou);
+  }, falhou);
+  return () => { parado = true; parar(); };
+}
+
+export async function pedirFolhaDoDp(o: { codigo: number; empresa: string; competencia: string }): Promise<string> {
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: 'pendentePc', tipo: 'folhaDp', codigo: o.codigo, empresa: o.empresa.slice(0, 200), competencia: o.competencia, ate: o.competencia, ...quemPede(),
+  });
+  return r.id;
+}
+
+export async function planilhaDaFolha(p: PedidoDaFolha): Promise<ArrayBuffer> {
+  if (!p.arquivo) throw new Error('o pedido ainda não tem a planilha');
+  const s = await getDocs(collection(banco(), 'pedidosAlterdata', p.id, 'partes'));
+  const pedacos = s.docs.filter(x => x.id.startsWith('folha-')).sort((a, b) => a.id.localeCompare(b.id)).map(x => texto(x.data().dados));
+  if (pedacos.length !== p.arquivo.partes) throw new Error('faltam pedaços da planilha (' + pedacos.length + ' de ' + p.arquivo.partes + ')');
+  const bin = atob(pedacos.join('').replace(/\s+/g, ''));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}

@@ -32,7 +32,9 @@ def continuar(): os.path.exists(ARQ) and os.remove(ARQ)
 def novo():
     continuar()
     t, ditos = Tela(), []
-    return t, ditos, Pausa(ARQ, t, ditos.append)
+    p = Pausa(ARQ, t, ditos.append)
+    p.quando_mexe = False     # os testes antigos: a espera de 10 s; a pausa quando ele mexe tem o seu, no fim
+    return t, ditos, p
 def rodar(p):
     th = threading.Thread(target=p.portao, daemon=True)
     th.start()
@@ -158,4 +160,35 @@ t.iniciar = False
 continuar()
 th.join(2)
 assert not th.is_alive() and t.voltas[-1][0] == 'consulta' and d[-1] == 'PAUSA: segue', (d, t.voltas)
-print('ok: o Pausar para na hora e volta ao mesmo lugar; espera a pessoa parar de mexer; o menu Iniciar pausa')
+# a pausa quando ele mexe (10/12/2026): o mouse dele pausa de verdade, no mesmo lugar, e só volta no play; o que ele mexeu antes do
+# roteiro não conta, e depois do play há uma folga
+import com_pausa  # noqa: E402
+com_pausa.FOLGA_DO_PLAY_S = .3
+t, d, p = novo()
+t.mexeu_em = time.monotonic()     # mexeu antes do roteiro começar
+time.sleep(.05)
+p = Pausa(ARQ, t, d.append)
+p.quando_mexe = True     # desligado no robô desde 10/12/2026 (o pedido começado vai até o fim); o código continua testado
+p.portao()
+assert d == [] and not os.path.exists(ARQ), d
+t.mexeu_em, t.agora = time.monotonic(), 'Chrome'
+th = rodar(p)
+time.sleep(.3)
+assert th.is_alive() and os.path.exists(ARQ) and d[0] == 'PAUSA: Pausado: Vitor mexendo', d
+time.sleep(.3)
+assert th.is_alive(), 'voltou sozinho'
+t.agora = 'consulta'
+continuar()
+th.join(2)
+assert not th.is_alive() and t.voltas[-1][0] == 'consulta' and d[-1] == 'PAUSA: segue', (d, t.voltas)
+t.mexeu_em = time.monotonic()     # dentro da folga do play
+p.portao()
+assert not os.path.exists(ARQ), 'pausou na folga'
+time.sleep(.35)
+t.mexeu_em = time.monotonic()     # depois da folga
+th = rodar(p)
+time.sleep(.3)
+assert os.path.exists(ARQ) and d[-2:] == ['PAUSA: Pausado: Vitor mexendo', 'PAUSA: parado'], d
+continuar()
+th.join(2)
+print('ok: o Pausar para na hora e volta ao mesmo lugar; espera a pessoa parar de mexer; o menu Iniciar pausa; mexeu, pausa até o play')

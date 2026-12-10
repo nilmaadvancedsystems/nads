@@ -204,6 +204,46 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('nenhum pedido a mais na fila', pendentes(db).length, antes);
   }
 
+  // ---------- 2c. o atendimento com protocolo (10/12/2026, "um numero so ... encaminhamento e protocolo") ----------
+  {
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, empresaDeTeste: '123' });
+    db.runTransaction = async fn => fn({ get: r => r.get(), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d) });
+    db._docs.set('usuarios/u2', { nome: 'Nilma', nivel: 'diretor', roles: ['admin', 'staff'] });
+    const idConversa = 'solicitacoesEmail/' + W.idDaConversa(CELULAR_DO_TESTE);
+    const doc = () => db._docs.get(idConversa) || {};
+    const ultimo = () => String(sock.mandadas[sock.mandadas.length - 1].text || '');
+    const [p1, p2] = [1, 2].map(n => W.protocoloFormatado(Number(W.proximoProtocolo(null, new Date()).protocolo.slice(0, 4)), n));
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    verdade('o menu tem os três setores', /4️⃣ Falar com o Fiscal[\s\S]*5️⃣ Falar com o Contábil[\s\S]*6️⃣ Falar com o DP/.test(ultimo()));
+    await Z.receber(texto(CELULAR_DO_TESTE, '5'));
+    igual('o 5 abre o protocolo com o Contábil, para o responsável da empresa', [doc().atendimento.protocolo, doc().atendimento.setor, doc().atendimento.responsaveis, doc().esperaDe], [p1, 'contabil', ['u1'], ['u1']]);
+    verdade('o cliente recebe o número e quem responde', ultimo().includes('Abrimos o atendimento *nº ' + p1 + '* com o *Contábil*. Vitor vai te responder'));
+    verdade('o pedido em Respostas leva o protocolo', [...db._docs.values()].some(d => d.tipo === 'whatsapp-recebida' && d.protocolo === p1 && d.setor === 'contabil'));
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    await Z.receber(texto(CELULAR_DO_TESTE, '4'));
+    igual('outro setor com o aberto: encaminha, o número é o mesmo (sem ninguém no Fiscal, um Diretor)', [doc().atendimento.protocolo, doc().atendimento.setor, doc().atendimento.responsaveis], [p1, 'fiscal', ['u2']]);
+    verdade('e o cliente é avisado', ultimo().includes('foi encaminhado para o *Fiscal*'));
+    // pela tela: transferir para uma pessoa, e encerrar
+    await Z.atenderAcao({ acao: 'transferir', setor: 'contabil', pessoa: 'u1', conversa: W.idDaConversa(CELULAR_DO_TESTE), criadoPor: 'Nilma', criadoPorUid: 'u2' });
+    igual('transferido para o Vitor', [doc().atendimento.setor, doc().atendimento.responsaveis, doc().esperaDe], ['contabil', ['u1'], ['u1']]);
+    verdade('o cliente sabe com quem ficou', ultimo().includes('encaminhado para o *Contábil*, com Vitor'));
+    await Z.atenderAcao({ acao: 'encerrar', conversa: W.idDaConversa(CELULAR_DO_TESTE), criadoPor: 'Nilma', criadoPorUid: 'u2' });
+    igual('encerrado pela equipe', [doc().atendimento.status, doc().atendimento.motivo, doc().atendimento.encerradoPor, doc().esperaDe], ['encerrado', 'equipe', 'Nilma', []]);
+    verdade('o cliente recebe o encerramento', ultimo().includes('*nº ' + p1 + '* foi encerrado'));
+    let erro = '';
+    try { await Z.atenderAcao({ acao: 'encerrar', conversa: W.idDaConversa(CELULAR_DO_TESTE), criadoPor: 'Nilma', criadoPorUid: 'u2' }); } catch (e) { erro = e.message; }
+    igual('encerrar de novo: não tem atendimento aberto', erro, 'a conversa não tem atendimento aberto');
+    // outro pedido: protocolo novo, o antigo vai para a lista
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    await Z.receber(texto(CELULAR_DO_TESTE, '6'));
+    igual('o 6 abre outro protocolo com o DP; o encerrado vai para os antigos', [doc().atendimento.protocolo, doc().atendimento.setor, doc().atendimentos.map(a => a.protocolo)], [p2, 'dp', [p1]]);
+    // 3 dias sem resposta do cliente depois da última mensagem do robô: encerra sozinho
+    igual('antes dos 3 dias, nada', await Z.rodarEncerramentos(Date.now() + 60000), 0);
+    igual('depois dos 3 dias, encerra', await Z.rodarEncerramentos(Date.now() + W.ENCERRA_SEM_RESPOSTA_MS + 60000), 1);
+    igual('encerrado sem resposta', [doc().atendimento.status, doc().atendimento.motivo], ['encerrado', 'sem-resposta']);
+    verdade('o cliente é avisado', ultimo().includes('3 dias sem resposta'));
+  }
+
   // ---------- 3. o boleto de outro cliente não vai ----------
   {
     const { db } = cenario({ boletos: true });
@@ -844,8 +884,9 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     igual('antes das 18h não manda', await Z.rodarResumo(Date.parse(hoje + 'T13:00:00Z')), false);
     igual('às 19h: o resumo vai para a fila', await Z.rodarResumo(Date.parse(hoje + 'T22:00:00Z')), true);
     const p = pendentes(db).map(([, x]) => x).find(x => x.origem === 'resumoDoDia');
+    // o 4 do menu é o Fiscal desde 10/12/2026 (um número só para o escritório)
     verdade('para o escritório, com o dia contado', !!p && p.para === ESCRITORIO && p.texto.includes('1 cliente(s) escreveram (2 mensagens); o robô respondeu 2 vez(es)') &&
-      p.texto.includes('1 pedido(s) para a equipe:') && p.texto.includes('Padaria Boa: pediu para falar com o escritório'));
+      p.texto.includes('1 pedido(s) para a equipe:') && p.texto.includes('Padaria Boa: pediu para falar com o Fiscal'));
     igual('uma vez por dia', await Z.rodarResumo(Date.parse(hoje + 'T23:00:00Z')), false);
   }
   {
@@ -1067,6 +1108,12 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     // o WhatsApp do Contato da empresa vale para o lote do DP (09/12/2026)
     ligada._docs.set('cadastro/k9', { codigo: 9, contato: { whatsapp: '38988887777' } });
     igual('o lote do DP vê o WhatsApp do Contato', await DP.motivoSemWhatsapp(ligada, 'semfone', '9'), '');
+    // um cumprimento só por cliente no lote (09/12/2026, a RDS com 11/2026 e 12/2026: "foi repetido o texto")
+    const r1 = await DP.avisarDpPeloWhatsapp(ligada, { codigo: '123', competencia: '2026-12', empresa: 'Padaria Boa', clienteId: 'c1', arquivos: [{ id: 'h', nome: 'HONORARIOS.pdf' }], resumo: { competencias: ['2026-12', '2026-11'], quantos: 3 }, semEmail: true });
+    const r2 = await DP.avisarDpPeloWhatsapp(ligada, { codigo: '123', competencia: '2026-11', empresa: 'Padaria Boa', clienteId: 'c1', arquivos: [{ id: 'd', nome: 'DARF.pdf' }, { id: 'p', nome: 'PRO.pdf' }], semSaudacao: true, semEmail: true });
+    const textos = r1.pedidos.concat(r2.pedidos).map(id => ligada._docs.get('solicitacoesEmail/' + id).texto);
+    verdade('o primeiro fala dos dois meses e dos 3 arquivos', /novembro e dezembro de 2026/.test(textos[0]) && textos[0].includes('(3 arquivos)'));
+    verdade('os outros vão só com a legenda, sem outro cumprimento', textos.length === 3 && textos.slice(1).every(t => !/novembro|dezembro|Padaria Boa!/.test(t.replace(/^\[TESTE[^\]]*\]\s*/, ''))));
   }
 
   // ---------- 6t. o digitando e a pausa longa (30/11/2026) ----------

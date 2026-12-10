@@ -31,6 +31,7 @@ import { useExecutor } from './useExecutor';
 import { ListaDoQueFalta, type ItemQueFalta } from './partes/OQueFalta';
 import { MenuDaRotina, type GrupoDoMenu } from './partes/MenuDaRotina';
 import { InssDaEtapa } from './partes/InssDaEtapa';
+import { InssPorFuncionarioDoDp } from './partes/InssPorFuncionarioDoDp';
 import { PagamentosDoProLabore } from './partes/PagamentosDoProLabore';
 import { RazaoDaEtapa } from './partes/RazaoDaEtapa';
 import { ChecklistDisfarcado } from './partes/ChecklistDisfarcado';
@@ -504,7 +505,11 @@ export function Executor() {
                 {naFolha && delegacao.aberta && <JanelaDelegar vm={delegacao} />}
               </div>
             ) : vm.etapa.conferenciaDoInss ? (
-              <InssDaEtapa inss={inss} conferir={vm.etapa.conferir} teste={vm.dev ? opcoesDeTeste : []} />
+              <>
+                <InssDaEtapa inss={inss} conferir={vm.etapa.conferir} teste={vm.dev ? opcoesDeTeste : []} />
+                {/* o INSS por funcionário do DP (10/12/2026, a gravação do Vitor) */}
+                {vm.empresa && <InssPorFuncionarioDoDp codigo={vm.empresa.codigo ?? null} empresa={vm.empresa.nome} meses={vm.meses.length ? vm.meses : [vm.competencia]} />}
+              </>
             ) : vm.etapa.razao ? (
               <RazaoDaEtapa conta={vm.etapa.razao.conta} razao={razao} conferir={vm.etapa.conferir} teste={vm.dev ? opcoesDeTeste : []} />
             ) : (

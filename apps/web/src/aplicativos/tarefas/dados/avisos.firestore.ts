@@ -4,10 +4,12 @@ import { arrayUnion, Bytes, collection, deleteDoc as deleteDocBruto, doc, getDoc
 import { entregas, tarefas as t } from '@nads/core';
 import { bytesDoAnexo } from './encolherAnexo';
 import { anexoDe, idNovo } from './tarefasDelegadas';
-import { bancoDoEntregas } from './entregas.firestore';
+import { bancoDoEntregas, contaDoEntregas } from './entregas.firestore';
 import { ouvirInsistindo } from './ouvirInsistindo.firestore';
 import type { RepoAvisos } from './avisos';
 import { guardar } from '../../../comum/modoDesenvolvedor';
+import { novidadeLigada } from '../../../comum/novidades';
+import { lerAnexoDoDrive, mandarAnexoAoDrive } from './anexoNoDrive.firestore';
 
 // a trava do modo desenvolvedor: com o modo ligado, nada é gravado
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;
@@ -35,7 +37,9 @@ const avisosDe = (s: QuerySnapshot): t.AvisoDoEscritorio[] => s.docs.map(d => {
   };
 });
 
-const anexoLido = (a: Record<string, unknown>) => ({ id: texto(a.id), nome: texto(a.nome), extensao: texto(a.extensao), tamanho: Number(a.tamanho) || 0, em: texto(a.em), por: texto(a.por), partes: Number(a.partes) || 0, ...(a.gzip === true ? { gzip: true as const } : {}) });
+const anexoLido = (a: Record<string, unknown>) => ({ id: texto(a.id), nome: texto(a.nome), extensao: texto(a.extensao), tamanho: Number(a.tamanho) || 0, em: texto(a.em), por: texto(a.por), partes: Number(a.partes) || 0, ...(a.gzip === true ? { gzip: true as const } : {}),
+  // o PDF no Drive (10/12/2026): o fileId que o robô respondeu e quando ele apagou (30 dias)
+  ...(a.noDrive === true ? { noDrive: true as const } : {}), ...(a.fileId ? { fileId: texto(a.fileId) } : {}), ...(a.removidoEm ? { removidoEm: texto(a.removidoEm) } : {}) });
 
 /** o destino lido do banco (um formato que não conhece fica para todos) */
 function destino(v: unknown): t.DestinoDoAviso | null {
@@ -82,13 +86,21 @@ export function criarAvisosFirestore(): RepoAvisos {
       const ref = doc(collection(db, 'nadsAvisos'));
       const em = new Date().toISOString();
       let anexo: ReturnType<typeof anexoDe> | null = null;
-      if (pdf) {
+      // o PDF no Drive, não no banco (a novidade 'anexo-no-drive', 10/12/2026): o aviso leva só o nome e o tamanho; o robô
+      // grava em "Anexos do nads" e responde o fileId no anexo; 30 dias depois apaga e marca removidoEm
+      const noDrive = !!pdf && !!porUid && novidadeLigada('anexo-no-drive');
+      if (pdf && noDrive) {
+        const { partes: _semPartes, gzip: _semGzip, ...resto } = anexoDe(pdf, { id: idNovo(), em, por, partes: 0 });
+        void _semPartes; void _semGzip;
+        anexo = { ...resto, noDrive: true } as ReturnType<typeof anexoDe>;
+      } else if (pdf) {
         const arquivoId = idNovo();
         const pedacos = entregas.partesDoArquivo(pdf.bytes);
         for (let n = 0; n < pedacos.length; n++) await setDoc(doc(db, 'nadsAvisos', ref.id, 'partes', arquivoId + '-' + n), { dados: Bytes.fromUint8Array(pedacos[n]) });
         anexo = anexoDe(pdf, { id: arquivoId, em, por, partes: pedacos.length });
       }
       await setDoc(ref, { texto: t.limparAviso(textoDoAviso), por, em, fixado: false, ...(porUid ? { porUid } : {}), ...(extras ? t.camposDoComunicado(extras) : {}), ...(anexo ? { anexo } : {}) });
+      if (pdf && noDrive && porUid) await mandarAnexoAoDrive(db, { uid: porUid, nome: por }, pdf.nome, await bytesDoAnexo(pdf.bytes, pdf.gzip), { colecao: 'nadsAvisos', id: ref.id });
       return ref.id;
     },
     async fixar(id, fixado) { await updateDoc(doc(db, 'nadsAvisos', id), { fixado }); },
@@ -97,6 +109,14 @@ export function criarAvisosFirestore(): RepoAvisos {
     async baixar(id) {
       const a = (estado?.avisos || []).find(x => x.id === id)?.anexo;
       if (!a) return null;
+      // o PDF no Drive: lido pelo robô; removido (30 dias) ou ainda a caminho, avisa
+      if (a.noDrive) {
+        if (a.removidoEm) throw new Error(entregas.ANEXO_REMOVIDO + '.');
+        if (!a.fileId) throw new Error('O PDF ainda está indo para o Drive. Tente de novo em instantes.');
+        const q = contaDoEntregas();
+        if (!q) throw new Error('Entre com a conta do Entregas.');
+        return lerAnexoDoDrive(db, { uid: q.uid, nome: q.email }, a.fileId, a.nome);
+      }
       const docs = await Promise.all(Array.from({ length: a.partes }, (_, n) => getDoc(doc(db, 'nadsAvisos', id, 'partes', a.id + '-' + n))));
       if (docs.some(x => !x.exists())) return null;
       const pedacos = docs.map(x => (x.data()?.dados as Bytes).toUint8Array());

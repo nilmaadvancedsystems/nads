@@ -31,6 +31,9 @@
 //     outros: sai da vez e volta depois para o seu lugar na ordem.
 //   - nada mais mexe na tela com um pedido andando: o "Ver depois" e o login do robô no Contábil esperam a fila (alterdata.js).
 'use strict';
+
+/** O aviso do pedido enquanto o dono do PC pausou o robô (10/12/2026). */
+const PAUSADO_PELO_DONO = 'pausado pelo Vitor';
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -157,6 +160,16 @@ function podeTentarDeNovo(r) {
     && !/não mexi|login|Falha na conexão|falta o roteiro|não está aberto|fechado/i.test(String(r.erro || ''));
 }
 
+/** O programa do Alterdata que o roteiro achou fechado ('fiscal' | 'contabil' | 'dp'), ou '' (o SCI, o login, o WPHD fechado não contam). */
+function programaFechado(r) {
+  const e = String((r && r.erro) || '');
+  if (!r || r.ok || r.cancelado || r.prazo || r.login || !/n[ãa]o est[áa] aberto/i.test(e) || /SCI|WPHD também não|login/i.test(e)) return '';
+  if (/Fiscal/.test(e)) return 'fiscal';
+  if (/Cont[áa]bil/.test(e)) return 'contabil';
+  if (/Departamento Pessoal|\bDP\b/.test(e)) return 'dp';
+  return '';
+}
+
 /** A frase para quem pediu (o detalhe técnico vai junto, no fim). */
 function mensagemClara(classe, erros, extra) {
   const detalhe = [...new Set((erros || []).map(e => String(e).trim()).filter(Boolean))].join(' · ');
@@ -174,7 +187,7 @@ function mensagemClara(classe, erros, extra) {
 
 function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, painel = null, limiteMs = 9 * 60 * 1000, apagarPasta = true,
   reabrirContabil = null, pausaMs = 30 * 60 * 1000, pausaSemTelaMs = 5 * 60 * 1000, pausaRemotoMs = 5 * 60 * 1000, pausado = () => false, parado = () => false, genteNoPc = null, genteNoPcMs = 5000, copiarPara = '',
-  limparTela = null, cancelarVerificarMs = 2000 }) {
+  limparTela = null, cancelarVerificarMs = 2000, esperaAbrirMs = 30 * 1000 }) {
   const fila = [];
   let ocupado = false;
   let atual = null;
@@ -297,11 +310,21 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
   }
 
   let avisouGente = false, relogioGente = null;
+  const marcadosPausa = new Set();
   async function proximo() {
     if (ocupado) return;
     if (!fila.length) { while (esperando.length) esperando.shift()(); return; }
     // pausado pela Central dos robôs: ninguém novo começa; retomar() põe a fila para andar de novo
-    if (pausado()) { while (esperando.length) esperando.shift()(); return; }
+    // (10/12/2026, o Vitor: "quando tiver com a requisição, deixa o cronômetro zerado pausado; terminei de usar, libero pra ele"):
+    // os que esperam ficam marcados (uma vez) como "pausado pelo Vitor", com o cronômetro em zero; no play, começam do zero
+    if (pausado()) {
+      ocupado = true;
+      for (const q of [...fila]) if (!marcadosPausa.has(q)) { marcadosPausa.add(q); await banco.atualizar(q, { esperandoContabil: PAUSADO_PELO_DONO, andamento: { pct: 0, etapa: PAUSADO_PELO_DONO, clique: '', em: agora() } }).catch(() => {}); }
+      ocupado = false;
+      while (esperando.length) esperando.shift()();
+      return;
+    }
+    marcadosPausa.clear();
     // alguém mexendo no PC (09/12/2026, o Vitor: "quando eu tiver mexendo, nao inicie o robo, ta baguncando tudo"): nenhum
     // pedido novo começa; olha de novo a cada genteNoPcMs. O que já está rodando segue (para esse, a barra tem o Pausar)
     if (genteNoPc) {
@@ -348,8 +371,28 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
   // a barra suspensa do PC (07/12/2026): para na hora o roteiro que está rodando; null = nada, ou um que não pode parar no meio
   let pararAgora = null;
 
-  /** Roda um relatório com prazo: estourou, o sinal para o roteiro e volta o erro. */
+  /**
+   * O sistema fechado (10/12/2026, Vitor: "te ensinei a abrir um sistema se ele estiver fechado; tenta de novo a requisição depois
+   * de 30 s, do app que estava fechado"): o roteiro que para com "o Alterdata Fiscal/Contábil/DP não está aberto" abre o programa
+   * pelo WPHD (o abrirPrograma, a gravação de 02/12/2026), espera 30 s e roda o mesmo pedido mais uma vez. Na tela de login o
+   * abrirPrograma para e diz (o robô não digita senha): o pedido termina com esse erro.
+   */
   async function comPrazo(relatorio, args, passo, clique, idDoPedido) {
+    const r = await comPrazoUmaVez(relatorio, args, passo, clique, idDoPedido);
+    const programa = programaFechado(r);
+    if (relatorio === 'abrirPrograma' || !programa) return r;
+    const nome = { fiscal: 'o Fiscal', contabil: 'o Contábil', dp: 'o DP' }[programa];
+    passo(nome + ' estava fechado: abro pelo WPHD e tento de novo em ' + Math.round(esperaAbrirMs / 1000) + ' s');
+    log('Alterdata: ' + nome + ' fechado; abro pelo WPHD e tento de novo', relatorio, idDoPedido || '');
+    const a = await comPrazoUmaVez('abrirPrograma', { programa }, passo, clique, idDoPedido);
+    if (a.cancelado) return a;
+    if (!a.ok) return { ...r, erro: String(r.erro || '') + ' · abri pelo WPHD e não deu: ' + String(a.erro || '') };
+    await new Promise(res => setTimeout(res, esperaAbrirMs));
+    return comPrazoUmaVez(relatorio, args, passo, clique, idDoPedido);
+  }
+
+  /** Roda um relatório com prazo: estourou, o sinal para o roteiro e volta o erro. */
+  async function comPrazoUmaVez(relatorio, args, passo, clique, idDoPedido) {
     const ctl = new AbortController();
     let relogio, vigia;
     // o prazo conta desde o último passo (09/12/2026): a exclusão de 5 lançamentos anda, mas o Contábil às vezes leva 4 a 5 min
@@ -372,8 +415,24 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     };
     const prazo = new Promise(resolve => {
       // parado pelo Pausar da barra (08/12/2026), o tempo não conta
+      // pausado pelo dono do PC (10/12/2026): o cronômetro fica zerado e parado (nenhum pedido cai por tempo pausado); no play,
+      // começa do zero, e o pedido mostra o novo início
+      let estavaPausado = false;
       const olhar = () => {
         const agora = Date.now();
+        if (parado() || pausado()) {
+          if (!estavaPausado && idDoPedido) void banco.atualizar(idDoPedido, { andamento: { pct: 0, etapa: PAUSADO_PELO_DONO, clique: '', em: new Date(agora).toISOString() } }).catch(() => {});
+          estavaPausado = true;
+          antes = agora;
+          relogio = setTimeout(olhar, Math.min(250, limiteMs));
+          return;
+        }
+        if (estavaPausado) {
+          estavaPausado = false;
+          falta = limiteMs; total = teto; ultimoPasso = agora; antes = agora;
+          log('Alterdata: play: o cronômetro do pedido começa do zero');
+          if (idDoPedido) void banco.atualizar(idDoPedido, { inicioEm: new Date(agora).toISOString(), andamento: { pct: 0, etapa: 'continuando depois da pausa', clique: '', em: new Date(agora).toISOString() } }).catch(() => {});
+        }
         if (ultimoPasso > antes) { falta = limiteMs - (agora - ultimoPasso); total -= agora - antes; }
         else if (!parado()) { falta -= agora - antes; total -= agora - antes; }
         antes = agora;
@@ -414,6 +473,9 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (tipo === 'olhar') return olhar(id, p);
     if (tipo === 'abrirPrograma') return abrirPrograma(id, p);
     if (tipo === 'rescisaoDp') return rescisaoDp(id, p, codigo);
+    if (tipo === 'inssFuncionarioDp') return inssFuncionarioDp(id, p, codigo);
+    if (tipo === 'feriasDp') return feriasDp(id, p, codigo);
+    if (tipo === 'folhaDp') return folhaDp(id, p, codigo);
     if (tipo === 'conferirRescisao') return conferirRescisao(id, p, codigo);
     if (tipo === 'substituirContas') return substituirContas(id, p, codigo);
     if (tipo === 'integracaoContabil') return integracaoContabil(id, p, codigo);
@@ -1069,8 +1131,10 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'abrindo o ' + programa, clique: '', em: agora() } });
     const passos = [];
     const r = await comPrazo('abrirPrograma', { programa }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
-    if (!r.ok) { await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'não abriu').slice(0, 500), passos, andamento: fim('erro'), fimEm: agora() }); return; }
-    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: String(r.janela || 'aberto').slice(0, 200), passos, andamento: fim('pronto'), fimEm: agora() });
+    // as janelas do programa como estavam (10/12/2026: o DP fora da tela depois da troca de resolução): título, posição, estado
+    const janelas = Array.isArray(r.janelas) ? r.janelas.slice(0, 30).map(x => String(x).slice(0, 200)) : [];
+    if (!r.ok) { await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'não abriu').slice(0, 500), janelas, passos, andamento: fim('erro'), fimEm: agora() }); return; }
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: String(r.janela || 'aberto').slice(0, 200), janelas, passos, andamento: fim('pronto'), fimEm: agora() });
     log('Alterdata: abri o programa', programa, id);
   }
 
@@ -1381,6 +1445,80 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
     await banco.atualizar(id, { status: 'pronto', erro: '', resultado: 'TRCT ' + inicio + ' a ' + fimP + ': ' + (r.funcionarios || []).length + ' linha(s) na grade', funcionarios: (r.funcionarios || []).slice(0, 30), formato: String(r.formato || '').slice(0, 60), arquivos: { rescisao: { status: 'pronto', nome: path.basename(arquivo), tamanho: buf.length, partes: g.partes, erro: '' } }, passos, andamento: fim('pronto'), fimEm: agora() });
     log('Alterdata: TRCT', codigo, inicio, fimP, id);
+  }
+
+  /** A Conferência INSS por Funcionário do DP em planilha (10/12/2026, a gravação do Vitor): a empresa e a competência; a planilha volta
+   * em partes/inss-nnn. Só gera o relatório: não grava nada no DP. */
+  async function inssFuncionarioDp(id, p, codigo) {
+    const fim = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
+    if (!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(p.competencia || '') || (p.ate && p.ate !== p.competencia)) { await banco.atualizar(id, { status: 'erro', erro: 'competência inválida (um mês só)', andamento: fim('erro'), fimEm: agora() }); return; }
+    const mesAno = p.competencia.slice(5, 7) + p.competencia.slice(0, 4);
+    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'INSS por funcionário ' + codigo, clique: '', em: agora() } });
+    const pasta = pastaVazia(pastaDoPedido(id));
+    const destino = path.join(pasta, 'INSS por funcionario ' + codigo + ' ' + p.competencia + '.xlsx');
+    const passos = [];
+    const r = await comPrazo('inssFuncionarioDp', { codigo, mesAno, destino }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
+    const arquivo = r.arquivo && fs.existsSync(r.arquivo) ? r.arquivo : destino;   // o roteiro pode trocar a extensão (xls)
+    if (!r.ok || !fs.existsSync(arquivo)) {
+      await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'a planilha não saiu').slice(0, 500), diag: Array.isArray(r.diag) ? r.diag.slice(0, 40) : [], passos, andamento: fim('erro'), fimEm: agora() });
+      return;
+    }
+    const buf = fs.readFileSync(arquivo);
+    const g = await banco.gravarArquivo(id, 'inss', buf, path.basename(arquivo), 'inss');
+    if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: 'INSS por funcionário de ' + mesAno.slice(0, 2) + '/' + mesAno.slice(2), formato: String(r.formato || '').slice(0, 60), arquivos: { inss: { status: 'pronto', nome: path.basename(arquivo), tamanho: buf.length, partes: g.partes, erro: '' } }, passos, andamento: fim('pronto'), fimEm: agora() });
+    log('Alterdata: INSS por funcionário', codigo, p.competencia, id);
+  }
+
+  /** Os recibos de férias do DP em planilha (10/12/2026, o "PUXAR RELATORIO DE FERIAS" que o Vitor gravou): a empresa e o período
+   * (as férias iniciadas nele, de todos os funcionários, os demitidos também); a planilha volta em partes/ferias-nnn. Só gera o
+   * relatório: não grava nada no DP. */
+  async function feriasDp(id, p, codigo) {
+    const fim = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
+    const mes = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
+    if (!mes.test(p.competencia || '') || !mes.test(p.ate || p.competencia) || (p.ate || p.competencia) < p.competencia) { await banco.atualizar(id, { status: 'erro', erro: 'período inválido', andamento: fim('erro'), fimEm: agora() }); return; }
+    const ate = p.ate || p.competencia;
+    const ultimo = new Date(Date.UTC(+ate.slice(0, 4), +ate.slice(5, 7), 0)).getUTCDate();
+    const inicio = '01' + p.competencia.slice(5, 7) + p.competencia.slice(0, 4);
+    const fimP = String(ultimo).padStart(2, '0') + ate.slice(5, 7) + ate.slice(0, 4);
+    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'férias ' + codigo, clique: '', em: agora() } });
+    const pasta = pastaVazia(pastaDoPedido(id));
+    const destino = path.join(pasta, 'Ferias ' + codigo + ' ' + p.competencia + ' a ' + ate + '.xlsx');
+    const passos = [];
+    const r = await comPrazo('feriasDp', { codigo, inicio, fim: fimP, destino }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
+    const arquivo = r.arquivo && fs.existsSync(r.arquivo) ? r.arquivo : destino;   // o roteiro pode trocar a extensão (xls)
+    if (!r.ok || !fs.existsSync(arquivo)) {
+      await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'a planilha não saiu').slice(0, 500), diag: Array.isArray(r.diag) ? r.diag.slice(0, 40) : [], passos, andamento: fim('erro'), fimEm: agora() });
+      return;
+    }
+    const buf = fs.readFileSync(arquivo);
+    const g = await banco.gravarArquivo(id, 'ferias', buf, path.basename(arquivo), 'ferias');
+    if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: 'férias iniciadas de ' + inicio.slice(0, 2) + '/' + inicio.slice(2, 4) + '/' + inicio.slice(4) + ' a ' + fimP.slice(0, 2) + '/' + fimP.slice(2, 4) + '/' + fimP.slice(4), formato: String(r.formato || '').slice(0, 60), arquivos: { ferias: { status: 'pronto', nome: path.basename(arquivo), tamanho: buf.length, partes: g.partes, erro: '' } }, passos, andamento: fim('pronto'), fimEm: agora() });
+    log('Alterdata: férias', codigo, p.competencia, ate, id);
+  }
+
+  // a folha de pagamento do DP de um mês (10/12/2026, o "PUXAR FOLHA DE PAGAMENTO DO DP" do Vitor): todos os funcionários; o nads lê
+  async function folhaDp(id, p, codigo) {
+    const fim = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
+    if (!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(p.competencia || '')) { await banco.atualizar(id, { status: 'erro', erro: 'competência inválida', andamento: fim('erro'), fimEm: agora() }); return; }
+    if (!Number.isInteger(codigo) || codigo <= 0) { await banco.atualizar(id, { status: 'erro', erro: 'código da empresa inválido', andamento: fim('erro'), fimEm: agora() }); return; }
+    const inicio = '01' + p.competencia.slice(5, 7) + p.competencia.slice(0, 4);
+    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'folha ' + codigo + ' ' + p.competencia, clique: '', em: agora() } });
+    const pasta = pastaVazia(pastaDoPedido(id));
+    const destino = path.join(pasta, 'Folha ' + codigo + ' ' + p.competencia + '.xls');
+    const passos = [];
+    const r = await comPrazo('folhaDp', { codigo, inicio, destino }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
+    const arquivo = r.arquivo && fs.existsSync(r.arquivo) ? r.arquivo : destino;
+    if (!r.ok || !fs.existsSync(arquivo)) {
+      await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'a planilha não saiu').slice(0, 500), diag: Array.isArray(r.diag) ? r.diag.slice(0, 40) : [], passos, andamento: fim('erro'), fimEm: agora() });
+      return;
+    }
+    const buf = fs.readFileSync(arquivo);
+    const g = await banco.gravarArquivo(id, 'folha', buf, path.basename(arquivo), 'folha');
+    if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: 'folha de ' + p.competencia.slice(5, 7) + '/' + p.competencia.slice(0, 4), formato: String(r.formato || '').slice(0, 60), arquivos: { folha: { status: 'pronto', nome: path.basename(arquivo), tamanho: buf.length, partes: g.partes, erro: '' } }, passos, andamento: fim('pronto'), fimEm: agora() });
+    log('Alterdata: folha', codigo, p.competencia, id);
   }
 
   return {

@@ -55,6 +55,11 @@ describe('lerNotas', () => {
 });
 
 describe('lerServicos', () => {
+  it('o relatório vazio (só os títulos, sem a coluna Nome): nenhuma nota, sem erro', () => {
+    const r = lerServicos([['40 Prestados 2026-01 a 2026-10'], ['Nr.', 'Valor', 'Cód.', 'ISS', 'Data'], ['Final', 'Base', 'Operação', 'Valor', 'Cancelada']], 'prestados');
+    expect(r).toEqual({ notas: [], canceladas: 0 });
+    expect(() => lerServicos([['Relatório'], ['qualquer coisa']], 'prestados')).toThrow(/cabeçalho/);
+  });
   it('arquivo de fornecedor importado como prestados: ErroTipoErrado', () => {
     try {
       lerServicos([['Data', 'Nome do Fornecedor', 'Valor do Documento']], 'prestados');

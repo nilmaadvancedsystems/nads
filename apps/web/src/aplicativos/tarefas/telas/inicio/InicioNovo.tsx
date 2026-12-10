@@ -17,6 +17,7 @@ import { useNovidade } from '../../../../comum/novidades';
 import { NotificacoesDoInicio } from './partes/NotificacoesDoInicio';
 import { PainelDoInicio } from './partes/PainelDoInicio';
 import { BotoesDasNotificacoes } from './partes/ReunioesDoInicio';
+import { OQueCriar } from './partes/OQueCriar';
 import { DadosDeTesteDoInicio } from './DadosDeTesteDoInicio';
 import { useInicio } from './useInicio';
 import { useInicioNovo } from './useInicioNovo';
@@ -36,6 +37,9 @@ export function InicioNovo() {
   useCarregando(vm.carregando);
   // a tarefa aberta pergunta antes de ser largada (se mudou algo)
   const saida = useRef<((depois: () => void) => void) | null>(null);
+  // no Painel, o Nova tarefa pergunta antes: tarefa ou pedir documentos (10/12/2026)
+  const [perguntando, setPerguntando] = useState(false);
+  const pergunta = useNovidade('o-que-voce-precisa') && vm.aba === 'painel';
   // os dois lugares da fileira do alto onde a lista põe os filtros (começo) e a planilha (antes dos botões)
   const [lugarDosFiltros, setLugarDosFiltros] = useState<HTMLElement | null>(null);
   const [lugarDoFim, setLugarDoFim] = useState<HTMLElement | null>(null);
@@ -71,9 +75,9 @@ export function InicioNovo() {
         <span ref={setLugarDoFim} className="ini-topo-lugar" />
         {daSolicitacao ? <BotoesDasNotificacoes vm={vm.reunioesVm} escolher={vm.escolherComunicado} /> : (
           <>
-            {/* o Delegar documentos no Painel e nos Documentos; nos Documentos, só ele (Vitor, 13/11/2026: "No documentos nova
+            {/* o Delegar documentos só nos Documentos; no Painel ele entra no Nova tarefa, que pergunta antes (10/12/2026); nos Documentos, só ele (Vitor, 13/11/2026: "No documentos nova
                 tarefa? cade o botao de documentos, deixa so ele"); nas Tarefas, só o Nova tarefa */}
-            {(vm.aba === 'painel' || vm.aba === 'documentos') && <button type="button" className={'btn ' + (vm.aba === 'documentos' ? 'btn-primary' : 'btn-outline')} onClick={vm.pedirDocumentos} title="Delegar a alguém do escritório: quem recebe anexa os documentos e confirma"><Icone nome="clipe" />Delegar documentos</button>}
+            {(vm.aba === 'documentos' || (vm.aba === 'painel' && !pergunta)) && <button type="button" className={'btn ' + (vm.aba === 'documentos' ? 'btn-primary' : 'btn-outline')} onClick={vm.pedirDocumentos} title="Delegar a alguém do escritório: quem recebe anexa os documentos e confirma"><Icone nome="clipe" />Delegar documentos</button>}
             {/* os rascunhos (o Salvar rascunho da tarefa nova; Vitor, 04/12/2026): só aparece com algum guardado */}
             {vm.aba !== 'documentos' && vm.rascunhos.length > 0 && (
               <MenuSuspenso rotulo={'Rascunhos (' + vm.rascunhos.length + ')'} icone="arquivo" className="btn btn-outline" titulo="Os rascunhos de tarefa" direita largura={300}
@@ -83,7 +87,7 @@ export function InicioNovo() {
                   onClick: () => vm.abrirRascunho(x.id),
                 }))} />
             )}
-            {vm.aba !== 'documentos' && <button type="button" className="btn btn-primary" onClick={vm.nova}><Icone nome="plus" />Nova tarefa</button>}
+            {vm.aba !== 'documentos' && <button type="button" className="btn btn-primary" onClick={pergunta ? () => setPerguntando(true) : vm.nova} title={pergunta ? 'Uma tarefa ou pedir documentos' : undefined}><Icone nome="plus" />Nova tarefa</button>}
           </>
         )}
       </div>
@@ -96,6 +100,7 @@ export function InicioNovo() {
         {(vm.aba === 'documentos' || (vm.aba === 'tarefas' && !colaboradores)) && <ListaDoInicio key={vm.aba + lista} lugarDosFiltros={lugarDosFiltros} lugarDoFim={lugarDoFim} documentos={vm.aba === 'documentos'} lista={lista === 'colaboradores' ? 'minhas' : lista} busca={vm.busca} filtrar={vm.filtrarLista} abrir={vm.abrir} comFoto={vm.comFoto} />}
         {vm.aba === 'notificacoes' && <NotificacoesDoInicio vm={vm} mural={mural} podeMexer={vm.reunioesVm.papel === 'aprova'} lugarDosFiltros={lugarDosFiltros} />}
       </div>
+      {perguntando && <OQueCriar fechar={() => setPerguntando(false)} escolher={o => { setPerguntando(false); if (o === 'documentos') vm.pedirDocumentos(); else vm.nova(); }} />}
       {vm.aberta && <TarefaAbertaNova key={vm.aberta} alvo={vm.aberta} voltar={vm.fechar} criada={vm.criada} saida={saida} />}
     </section>
   );

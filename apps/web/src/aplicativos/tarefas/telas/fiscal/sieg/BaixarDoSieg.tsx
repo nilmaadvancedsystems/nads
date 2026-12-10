@@ -4,7 +4,8 @@
 // impostos) e as abas Saídas | Entradas | Serviços prestados | Serviços tomados | CT-e | Sequência | IBS/CBS, cada uma com o resumo
 // por CFOP/CST/NBS e a tabela das notas com busca (clicar abre o espelho). Só as peças do catálogo (busca curta, Botão com
 // borda, SeletorMes, Segmentado, Stat, Cartão, Tabela padrão, Vazio, Esqueleto).
-import { BotaoIcone, Esqueleto, Icone, Segmentado, SeletorMes, Stat, useCarregando, Vazio } from '@nads/ui';
+import { tarefas as t } from '@nads/core';
+import { BotaoAcao, BotaoIcone, CampoDataComCalendario, Esqueleto, Icone, Segmentado, SeletorMes, Stat, useCarregando, useRetorno, Vazio } from '@nads/ui';
 import type { KeyboardEvent } from 'react';
 import { documentoFormatado } from '../../financeiro/formatosDaNota';
 import { SiegDaEtapa } from '../../executor/partes/SiegDaEtapa';
@@ -32,39 +33,94 @@ export function BaixarDoSieg() {
   const codigo = vm.empresa ? String(vm.empresa.codigo) : '';
   const opcoes: { valor: AbaDaTela; rotulo: string }[] = [
     ...ABAS_DE_NOTAS.map(a => ({ valor: a, rotulo: ROTULO_DA_ABA[a] + (vm.painel ? ' (' + vm.painel.abas[a].quantidade + ')' : '') })),
-    { valor: 'sequencia', rotulo: 'Sequência das saídas' },
-    // a conferência do IBS/CBS pela calculadora da Receita (21/11/2026): o número é o das notas divergentes
-    { valor: 'ibscbs', rotulo: 'IBS/CBS' + (divergentesIbsCbs(vm.ibsCbs) ? ' (' + divergentesIbsCbs(vm.ibsCbs) + ')' : '') },
+    // a sequência e o IBS/CBS são do mês: por período, ficam de fora
+    ...(vm.modo === 'periodo' ? [] : [
+      { valor: 'sequencia' as const, rotulo: 'Sequência das saídas' },
+      // a conferência do IBS/CBS pela calculadora da Receita (21/11/2026): o número é o das notas divergentes
+      { valor: 'ibscbs' as const, rotulo: 'IBS/CBS' + (divergentesIbsCbs(vm.ibsCbs) ? ' (' + divergentesIbsCbs(vm.ibsCbs) + ')' : '') },
+    ]),
   ];
+  const aba = vm.modo === 'periodo' && (vm.aba === 'sequencia' || vm.aba === 'ibscbs') ? 'saidas' : vm.aba;
   return (
     <section className="fc">
-      {vm.vendo && <VerANota nota={vm.vendo} codigo={vm.empresa?.codigo} competencia={vm.competencia} fechar={vm.fecharNota} />}
+      {vm.vendo && <VerANota nota={vm.vendo} codigo={vm.empresa?.codigo} competencia={vm.modo === 'periodo' ? mesDaNota(vm.vendo.data) || vm.competencia : vm.competencia} fechar={vm.fecharNota} />}
       <div className="tarefas-barra-topo fc-topo">
         <EmpresaDaBarra vm={vm} id="sieg-empresas" comLista />
-        <SeletorMes valor={vm.competencia} onMudar={vm.setCompetencia} rotulo="Competência" />
+        {/* por período (10/12/2026: "no SIEG, em vez de puxar por competência, coloca a opção de puxar por período") */}
+        {vm.porPeriodo && <Segmentado valor={vm.modo} onMudar={vm.setModo} opcoes={[{ valor: 'competencia', rotulo: 'Competência' }, { valor: 'periodo', rotulo: 'Período' }]} />}
+        {vm.modo === 'periodo' ? (
+          <span className="sieg-periodo">
+            <CampoDataComCalendario valor={vm.inicio} onMudar={vm.setInicio} rotulo="Data inicial" />
+            <span className="fraco">até</span>
+            <CampoDataComCalendario valor={vm.fim} onMudar={vm.setFim} rotulo="Data final" />
+          </span>
+        ) : <SeletorMes valor={vm.competencia} onMudar={vm.setCompetencia} rotulo="Competência" />}
       </div>
       {!vm.empresa
         ? <ListaDasEmpresas empresas={vm.paraEscolher} busca={vm.busca} escolher={vm.escolher} dica="clique para ver as notas do SIEG" />
         : (
           <>
-            <SiegDaEtapa key={'c' + codigo + vm.competencia} tipo="contagem" codigo={codigo} competencia={vm.competencia} />
-            {vm.carregando ? <Esqueleto linhas={6} numeros={4} /> : (
+            {vm.modo === 'periodo'
+              ? <MesesDoPeriodo vm={vm} />
+              : <SiegDaEtapa key={'c' + codigo + vm.competencia} tipo="contagem" codigo={codigo} competencia={vm.competencia} />}
+            {vm.modo === 'periodo' && vm.problema ? null : vm.carregando ? <Esqueleto linhas={6} numeros={4} /> : (
               <>
                 {vm.painel && <Numeros vm={vm} />}
                 {/* o Integra NET da SCI (24/11/2026): só aparece com a integração ligada para a empresa */}
                 {vm.fraseDoSci && <p className="hint fc-sci" title={vm.erroDoSci || undefined}>{vm.fraseDoSci}{vm.erroDoSci ? ' · ' + vm.erroDoSci : ''}</p>}
-                <Segmentado valor={vm.aba} onMudar={vm.mudarAba} opcoes={opcoes} />
-                {vm.aba === 'ibscbs'
+                <Segmentado valor={aba} onMudar={vm.mudarAba} opcoes={opcoes} />
+                {aba === 'ibscbs'
                   ? <AbaIbsCbs c={vm.ibsCbs} rotuloCompetencia={vm.rotuloCompetencia} />
-                  : vm.aba === 'sequencia'
+                  : aba === 'sequencia'
                   ? <SiegDaEtapa key={'s' + codigo + vm.competencia} tipo="saidas" codigo={codigo} competencia={vm.competencia} />
                   : !vm.painel
-                    ? <div className="card fc-cartao"><Vazio icone="download" titulo={'Os XMLs de ' + vm.rotuloCompetencia + ' ainda não foram baixados'} texto="Clique em Baixar do SIEG, no alto (XML, PDF ou os dois)." /></div>
+                    ? <div className="card fc-cartao"><Vazio icone="download" titulo={vm.modo === 'periodo' ? 'Nenhum mês do período tem os XMLs baixados' : 'Os XMLs de ' + vm.rotuloCompetencia + ' ainda não foram baixados'} texto={vm.modo === 'periodo' ? 'Clique em Baixar do SIEG, no alto: o robô baixa mês a mês.' : 'Clique em Baixar do SIEG, no alto (XML, PDF ou os dois).'} /></div>
                     : vm.resumo && <DaAba vm={vm} />}
               </>
             )}
           </>
         )}
+    </section>
+  );
+}
+
+/** 'dd/mm/aaaa' → 'aaaa-mm' (o mês da nota, para o espelho achar o XML) */
+const mesDaNota = (d: string) => (t.sieg.dataIsoDoSieg(d) || '').slice(0, 7);
+
+/**
+ * Por período: os meses que ele toca, cada um com os XMLs baixados ou não, e o Baixar do SIEG (o robô baixa mês a mês: pede
+ * os que faltam; com todos baixados, baixa de novo o período inteiro).
+ */
+function MesesDoPeriodo({ vm }: { vm: VmBaixarDoSieg }) {
+  const { toast } = useRetorno();
+  if (vm.problema) return <div className="card fc-cartao"><Vazio icone="calendar" titulo="Escolha o período" texto={vm.problema} /></div>;
+  const todos = vm.faltam.length === 0;
+  const pedir = async () => {
+    try {
+      const n = await vm.baixarPeriodo(todos);
+      toast('Pedido ao SIEG: o robô baixa ' + (n === 1 ? '1 mês' : n + ' meses') + ' (alguns minutos cada).');
+    } catch (err) { toast('Não consegui pedir ao SIEG: ' + (err instanceof Error ? err.message : String(err))); }
+  };
+  return (
+    <section className="sieg-painel">
+      <header className="sieg-topo">
+        <b>SIEG</b>
+        <span className="fraco">{vm.inicio} a {vm.fim} · {vm.mesesDoPeriodo.length === 1 ? '1 mês' : vm.mesesDoPeriodo.length + ' meses'}</span>
+      </header>
+      <div className="sieg-periodo-meses">
+        {vm.mesesDoPeriodo.map(m => (
+          <span key={m.mes} className={'badge ' + (!m.carregado ? '' : m.baixado ? 'badge-ok' : 'badge-warn')} title={m.baixado ? 'XMLs baixados' : m.carregado ? 'XMLs ainda não baixados' : 'Carregando…'}>
+            {m.rotulo}{m.carregado && !m.baixado ? ' · sem XML' : ''}
+          </span>
+        ))}
+      </div>
+      <p className="fraco sieg-quando">O robô baixa do SIEG mês a mês; aqui ficam só as notas de {vm.inicio} a {vm.fim}.</p>
+      <div className="sieg-acoes">
+        <BotaoAcao className="btn btn-outline" carregando={vm.pedindo} textoCarregando="Pedindo…" disabled={!vm.roboLigado}
+          title={vm.roboLigado ? undefined : 'O robô do SIEG está desligado'} onClick={() => { void pedir(); }}>
+          <Icone nome="download" />{todos ? 'Baixar do SIEG de novo' : 'Baixar do SIEG ' + (vm.faltam.length === 1 ? 'o mês que falta' : 'os ' + vm.faltam.length + ' meses que faltam')}
+        </BotaoAcao>
+      </div>
     </section>
   );
 }

@@ -107,6 +107,8 @@ import { criarAgentesMemoria, type RepoAgentes } from './agentes';
 import { criarAgentesFirestore } from './agentes.firestore';
 import { criarGuardadoFirestore } from './guardado.firestore';
 import { ligarGuardadoRemoto } from '../../../comum/guardado';
+import { criarMesaDeTeste, criarMesaMemoria, type RepoMesa } from './mesa';
+import { criarMesaFirestore } from './mesa.firestore';
 
 export const noBanco = ligadoAoBanco(); // no modo desenvolvedor, os dados de exemplo (nada vai para o banco)
 
@@ -939,4 +941,33 @@ function repoDeAcessoDoBanco(): RepoAcesso {
       });
   }
   return acesso;
+}
+
+// o "Chamar na mesa" do treinamento (10/12/2026): no banco, nadsMesa e nadsMesaPares; o ⚡ do modo desenvolvedor troca pelo teste
+// de duas abas (mesa.ts), que fica ligado neste navegador (todas as abas) até desligar
+const CHAVE_TESTE_DA_MESA = 'nads-mesa-teste-ligado';
+let mesa: RepoMesa | null = null;
+let mesaDeTeste: ReturnType<typeof criarMesaDeTeste> | null = null;
+let verDoTesteDaMesa = 0;
+const ouvintesDoTesteDaMesa = new Set<() => void>();
+const testeDaMesaGuardado = () => { try { return localStorage.getItem(CHAVE_TESTE_DA_MESA) === '1'; } catch { return false; } };
+const avisarTesteDaMesa = () => { verDoTesteDaMesa++; for (const f of ouvintesDoTesteDaMesa) f(); };
+if (typeof window !== 'undefined') window.addEventListener('storage', e => { if (e.key === CHAVE_TESTE_DA_MESA) avisarTesteDaMesa(); });
+export const assinarTesteDaMesa = (f: () => void) => { ouvintesDoTesteDaMesa.add(f); return () => { ouvintesDoTesteDaMesa.delete(f); }; };
+export const versaoDoTesteDaMesa = () => verDoTesteDaMesa;
+export const testeDaMesaLigado = () => testeDaMesaGuardado();
+export function ligarTesteDaMesa(ligar: boolean) {
+  try { if (ligar) localStorage.setItem(CHAVE_TESTE_DA_MESA, '1'); else localStorage.removeItem(CHAVE_TESTE_DA_MESA); } catch { /* vale só agora */ }
+  avisarTesteDaMesa();
+}
+/** O teste de duas abas (o lado de cada aba e limpar), quando ligado. */
+export function mesaDoTeste(): ReturnType<typeof criarMesaDeTeste> {
+  if (!mesaDeTeste) mesaDeTeste = criarMesaDeTeste();
+  return mesaDeTeste;
+}
+/** As chamadas na mesa: no banco, nadsMesa do Entregas; nos exemplos e no teste do ⚡, neste navegador. */
+export function repoDaMesa(): RepoMesa {
+  if (testeDaMesaGuardado() || !noBanco) return noBanco ? mesaDoTeste() : (mesa ??= criarMesaMemoria());
+  if (!mesa) mesa = criarMesaFirestore(() => { const q = quemPede(); return q ? { uid: q.uid, nome: q.nome } : null; });
+  return mesa;
 }

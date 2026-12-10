@@ -7,6 +7,8 @@ import { IconeDoRobo } from '../partes/IconeDoRobo';
 import { Janela } from '../partes/Janela';
 import { urlDoLogo } from '../partes/logos';
 import { FilaDoRobo } from './FilaDoRobo';
+import { ProgramasDoPc } from './ProgramasDoPc';
+import { PausarRoboDoPc } from './PausarRoboDoPc';
 import { useRegistros } from './useRegistros';
 
 export type AbaDoRobo = 'geral' | 'fila' | 'registros' | 'acoes' | 'config';
@@ -64,6 +66,8 @@ export function JanelaDoRobo({ central, s, aba, irPara, aoFechar, acoes }: {
       }>
       <div role="tabpanel">
         {(aba === 'geral' || s.robo.soVer) && <VisaoGeral central={central} s={s} maquina={maquina} acoes={acoes} />}
+        {s.robo.soVer && s.robo.logo === 'alterdata' && central.administra && <PausarRoboDoPc />}
+        {s.robo.soVer && s.robo.logo === 'alterdata' && central.administra && <ProgramasDoPc />}
         {aba === 'fila' && s.robo.itens && <FilaDoRobo central={central} s={s} maquina={maquina} acoes={acoes} />}
         {aba === 'registros' && !s.robo.soVer && <Registros robo={s.robo} agora={central.agora} />}
         {aba === 'acoes' && !s.robo.soVer && <Acoes central={central} s={s} maquina={maquina} acoes={acoes} />}
