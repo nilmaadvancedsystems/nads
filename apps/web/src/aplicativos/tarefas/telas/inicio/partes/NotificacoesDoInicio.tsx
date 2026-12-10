@@ -72,8 +72,8 @@ export function NovoComunicado({ fechar, tipo = 'aviso' }: { fechar: () => void;
                     { rotulo: 'Pessoas', marcado: vm.destino === 'pessoas', onClick: () => vm.setDestino('pessoas') },
                   ]} />
                 {/* os setores lado a lado, numa linha só; o Departamento pessoal como DP (Vitor, 10/12/2026) */}
-                {vm.destino === 'setor' && <span className="ini-destino-setores">{vm.opcoesDeSetor.map(s => (
-                  <button key={s.id} type="button" className={'chip-f' + (vm.setores.includes(s.id) ? ' on' : '')} aria-pressed={vm.setores.includes(s.id)} onClick={() => vm.alternarSetor(s.id)} title={s.rotulo}>{/^departamento pessoal$/i.test(s.rotulo) ? 'DP' : s.rotulo}</button>
+                {vm.destino === 'setor' && <span className={vm.devAviso ? 'ini-destino-setores' : 'ini-destino'}>{vm.opcoesDeSetor.map(s => (
+                  <button key={s.id} type="button" className={'chip-f' + (vm.setores.includes(s.id) ? ' on' : '')} aria-pressed={vm.setores.includes(s.id)} onClick={() => vm.alternarSetor(s.id)} title={s.rotulo}>{vm.devAviso && /^departamento pessoal$/i.test(s.rotulo) ? 'DP' : s.rotulo}</button>
                 ))}</span>}
                 {vm.destino === 'pessoas' && <EscolherPessoas equipe={vm.equipe} escolhidas={vm.pessoas} alternar={vm.alternarPessoa} />}
               </span>
