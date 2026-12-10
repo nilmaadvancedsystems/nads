@@ -272,7 +272,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
     <>
       {/* a busca dentro do Filtro (Vitor, 10/12/2026: "coloca em filtro essa barra"), e o Filtro na linha das abas */}
       <MenuSuspenso icone="funil" className={'btn btn-ghost notif-filtro-menu' + (filtro !== 'todos' || empresa || q || mais ? ' ativo' : '')} direita largura={280} titulo="Filtrar por tipo e empresa"
-        rotulo={<>{filtro === 'todos' && !empresa && !q && !mais ? 'Filtro' : [q ? '"' + busca.trim() + '"' : '', filtro !== 'todos' ? atual.rotulo : '', empresa ? empresa.split(' · ')[0] : '', mais ? '+' + mais : ''].filter(Boolean).join(' · ')}<span className="num">{conta(filtro)}</span></>}
+        rotulo={<>{filtro === 'todos' && !empresa && !q && !mais ? 'Filtro' : [q ? '"' + busca.trim() + '"' : '', filtro !== 'todos' ? atual.rotulo : '', empresa ? empresa.split(' · ')[0] : '', mais ? '+' + mais : ''].filter(Boolean).join(' · ')}</>}
         conteudo={fechar => (
           <div className="notif-filtro-caixa">
             <label className="notif-busca">
