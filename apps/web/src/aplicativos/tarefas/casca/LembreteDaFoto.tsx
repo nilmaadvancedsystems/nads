@@ -54,30 +54,29 @@ export function LembreteDaFoto() {
     catch (e) { toast('Não consegui salvar a foto (' + (e instanceof Error ? e.message : String(e)) + ').'); }
     finally { setSalvando(false); }
   };
+  // clean (Vitor, 10/12/2026: "quero algo mais clean"): o rótulo no alto, o título, o avatar com o Escolher ao lado
   return (
-    <div className="modal-overlay lembrete-foto-fundo" onPointerDown={e => { if (e.target === e.currentTarget) agoraNao(); }}>
-      <div ref={caixa} className="modal lembrete-foto" role="dialog" aria-modal="true" aria-labelledby="lembrete-foto-titulo">
-        <div className="lembrete-foto-faixa" aria-hidden="true" />
-        <button type="button" className={'lembrete-foto-avatar' + (previa ? ' com-foto' : '')} onClick={() => arquivo.current?.click()} title="Escolher a foto">
-          {previa ? <img src={previa} alt="" /> : <span className="lembrete-foto-iniciais">{iniciais(nome)}</span>}
-          <span className="lembrete-foto-camera" aria-hidden="true"><Icone nome="camera" /></span>
-        </button>
+    <div className="modal-overlay pc-fundo" onPointerDown={e => { if (e.target === e.currentTarget) agoraNao(); }}>
+      <div ref={caixa} className="modal pc" role="dialog" aria-modal="true" aria-labelledby="pc-foto-titulo">
+        <div className="pc-topo">
+          <span className="pc-icone" aria-hidden="true"><Icone nome="usuario" /></span>
+          <span className="pc-rotulo">Perfil</span>
+        </div>
+        <h2 id="pc-foto-titulo" className="pc-titulo">{previa ? 'Ficou boa?' : 'Coloque a sua foto de perfil'}</h2>
+        <p className="pc-texto">{previa ? 'Salve para a equipe ver você no lugar das iniciais.' : 'A equipe reconhece você nas tarefas, nas notificações e no Chamar na mesa.'}</p>
+        <div className="pc-foto">
+          <button type="button" className={'pc-foto-avatar' + (previa ? ' com-foto' : '')} onClick={() => arquivo.current?.click()} title="Escolher a foto">
+            {previa ? <img src={previa} alt="" /> : iniciais(nome)}
+          </button>
+          <span className="pc-foto-dica">{previa ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => arquivo.current?.click()}>Escolher outra</button> : 'JPG ou PNG; recortamos no meio.'}</span>
+        </div>
         <input ref={arquivo} type="file" accept="image/*" className="sr-only" aria-label="Escolher a foto"
           onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void escolher(f); }} />
-        <div className="lembrete-foto-corpo">
-          <h2 id="lembrete-foto-titulo">{previa ? 'Ficou ótima!' : 'Coloque a sua foto de perfil' + (nome ? ', ' + nome.split(' ')[0] : '')}</h2>
-          <p>{previa ? 'Confira e salve: ela aparece para a equipe no lugar das iniciais.' : 'A equipe reconhece você mais rápido nas tarefas, nas notificações e no Chamar na mesa.'}</p>
-          <div className="lembrete-foto-acoes">
-            {previa ? <>
-              <button type="button" className="btn btn-primary" autoFocus disabled={salvando} onClick={() => void salvar()}>
-                {salvando ? <span className="btn-spinner" /> : <Icone nome="check" />}Salvar a foto
-              </button>
-              <button type="button" className="btn btn-ghost" onClick={() => arquivo.current?.click()}>Escolher outra</button>
-            </> : <>
-              <button type="button" className="btn btn-primary" autoFocus onClick={() => arquivo.current?.click()}><Icone nome="upload" />Escolher foto</button>
-              <button type="button" className="btn btn-ghost" onClick={agoraNao}>Agora não</button>
-            </>}
-          </div>
+        <div className="pc-acoes">
+          <button type="button" className="btn btn-ghost" onClick={agoraNao}>Agora não</button>
+          {previa
+            ? <button type="button" className="btn btn-primary" autoFocus disabled={salvando} onClick={() => void salvar()}>{salvando ? <span className="btn-spinner" /> : <Icone nome="check" />}Salvar</button>
+            : <button type="button" className="btn btn-primary" autoFocus onClick={() => arquivo.current?.click()}>Escolher foto</button>}
         </div>
       </div>
     </div>

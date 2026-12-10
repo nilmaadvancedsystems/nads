@@ -142,6 +142,8 @@ export const NOVIDADES = {
   'documentos-nas-notificacoes': { desde: '10/12/2026', aprovada: false },
   /** o lembrete da foto de perfil para quem ainda não tem, no lugar da janela do e-mail pessoal (Vitor, 10/12/2026): só no dev */
   'lembrete-da-foto': { desde: '10/12/2026', aprovada: false },
+  /** o certificado vencendo numa janela, para quem é responsável pela empresa (o admin vê todas; Vitor, 10/12/2026): só no dev */
+  'certificado-em-popup': { desde: '10/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;
