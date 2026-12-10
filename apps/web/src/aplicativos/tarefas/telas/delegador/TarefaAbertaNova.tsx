@@ -860,7 +860,6 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
                 <Descricao vm={vm} />
                 <Anexos vm={vm} />
               </>}
-              {semNome && clienteDigitado && <p className="hint ini-tarefa-dica">Dê um nome à tarefa para continuar.</p>}
               {vm.erro && <Alerta naLinha titulo={vm.erro} />}
             </div>
             {pe}
