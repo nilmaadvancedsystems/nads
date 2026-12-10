@@ -270,13 +270,16 @@ def abrir_conferencias(dp):
     win32gui.ShowWindow(dp, win32con.SW_MAXIMIZE)
     proc.trazer_para_frente(dp)
     time.sleep(.6)
+    import alterdata_dp_janela as dj
     passo('eSocial › Conferências eSocial (Pré-fechamento)')
-    try:
-        fx.aba(_W(dp), 'eSocial')
-        fx.botao(_W(dp), 'Conferências eSocial (Pré-fechamento)', pedacos=('confer', 'esocial', 'fechamento'))
-    except Exception as e:
-        falhar('não achei eSocial › Conferências eSocial (Pré-fechamento): ' + str(e)[:300])
-    h = esperar(lambda: janela(TELA), 240, 1)
+
+    def clicar():
+        try:
+            fx.aba(_W(dp), 'eSocial')
+            fx.botao(_W(dp), 'Conferências eSocial (Pré-fechamento)', pedacos=('confer', 'esocial', 'fechamento'))
+        except Exception as e:
+            falhar('não achei eSocial › Conferências eSocial (Pré-fechamento): ' + str(e)[:300])
+    h = dj.abrir_pela_faixa(dp, clicar, lambda: janela(TELA), passo, segundos=45)
     if not h:
         falhar('cliquei em Conferências eSocial e a janela não abriu')
     time.sleep(1.5)

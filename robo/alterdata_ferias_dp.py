@@ -305,13 +305,16 @@ def abrir_relatorios(dp):
     win32gui.ShowWindow(dp, win32con.SW_MAXIMIZE)
     proc.trazer_para_frente(dp)
     time.sleep(.6)
+    import alterdata_dp_janela as dj
     passo('Férias › Relatórios de Férias')
-    try:
-        fx.aba(_W(dp), 'Férias')
-        fx.botao(_W(dp), 'Relatórios de Férias', pedacos=('relat', 'f'))
-    except Exception as e:
-        falhar('não achei Férias › Relatórios de Férias: ' + str(e)[:300])
-    h = esperar(lambda: janela(TELA), 120, 1)
+
+    def clicar():
+        try:
+            fx.aba(_W(dp), 'Férias')
+            fx.botao(_W(dp), 'Relatórios de Férias', pedacos=('relat', 'f'))
+        except Exception as e:
+            falhar('não achei Férias › Relatórios de Férias: ' + str(e)[:300])
+    h = dj.abrir_pela_faixa(dp, clicar, lambda: janela(TELA), passo)
     if not h:
         falhar('cliquei em Relatórios de Férias e a "Impressão de Processos" não abriu')
     # o Vitor teve de clicar na miniatura da barra de tarefas: a janela abre atrás; traz para a frente

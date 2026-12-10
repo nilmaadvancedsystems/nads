@@ -307,13 +307,16 @@ def abrir_relatorios(dp):
     win32gui.ShowWindow(dp, win32con.SW_MAXIMIZE)
     proc.trazer_para_frente(dp)
     time.sleep(.6)
+    import alterdata_dp_janela as dj
     passo('Folha › Relatórios da Folha e Adiantamento')
-    try:
-        fx.aba(_W(dp), 'Folha')
-        fx.botao(_W(dp), 'Relatórios da Folha e Adiantamento', pedacos=('relat', 'folha'))
-    except Exception as e:
-        falhar('não achei Folha › Relatórios da Folha e Adiantamento: ' + str(e)[:300])
-    h = esperar(lambda: janela(TELA), 120, 1)
+
+    def clicar():
+        try:
+            fx.aba(_W(dp), 'Folha')
+            fx.botao(_W(dp), 'Relatórios da Folha e Adiantamento', pedacos=('relat', 'folha'))
+        except Exception as e:
+            falhar('não achei Folha › Relatórios da Folha e Adiantamento: ' + str(e)[:300])
+    h = dj.abrir_pela_faixa(dp, clicar, lambda: janela(TELA), passo)
     if not h:
         falhar('cliquei em Relatórios da Folha e a "Impressão de Processos" não abriu')
     # o Vitor teve de clicar na miniatura da barra de tarefas: a janela abre atrás; traz para a frente
@@ -507,6 +510,10 @@ def empresa(h):
     time.sleep(.2)
     keyboard.send_keys('{END}+{HOME}{DEL}' + str(int(CODIGO)) + '{ENTER}{ENTER}{ENTER}', pause=0.06)
     time.sleep(1.5)
+    # 10/12/2026, na 49: a folha veio só com um funcionário (o de código mais baixo); o que a página mostra depois dos ENTERs
+    campos = [classe(c) + '="' + texto(c)[:30] + '"' for c in filhos(h) if win32gui.IsWindowVisible(c) and classe(c) in ('TcxCustomInnerTextEdit', 'TEdit', 'TcxCheckBox', 'TcxRadioButton', 'TCheckBox', 'TRadioButton', 'TLabel', 'TcxLabel') and texto(c).strip()]
+    passo('a página da empresa: ' + (pagina(h) or '?') + ' · ' + ' | '.join(campos)[:160])
+    diag('a página da empresa: ' + (pagina(h) or '?') + ' · ' + ' | '.join(campos)[:1000])
     aviso = avisos_do_dp(h)
     if aviso:
         falhar('depois da empresa, o DP avisou: ' + aviso)
