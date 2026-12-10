@@ -83,6 +83,7 @@ export function FolhaDoDp({ codigo, empresa, meses }: { codigo: number | null; e
                         <summary>{f.funcionario}</summary>
                         <table className="table-compact"><tbody>{f.eventos.map((e, j) => <tr key={j}><td>{e.codigo} {e.evento}</td><td style={{ textAlign: 'right' }}>{e.desconto ? '−' : ''}{brl(e.valor)}</td></tr>)}</tbody></table>
                       </details>
+                      {f.avisos.map(a => <div key={a} className="ext-sub" style={{ fontSize: 12 }}>{a}</div>)}
                     </td>
                     <td style={{ textAlign: 'right' }}>{brl(f.proventos)}</td>
                     <td style={{ textAlign: 'right' }}>{brl(f.baseInss)}</td>

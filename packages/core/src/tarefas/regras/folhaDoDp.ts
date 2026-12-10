@@ -36,36 +36,59 @@ const ROTULOS: [keyof Pick<FuncionarioNaFolha, 'proventos' | 'baseInss' | 'liqui
 
 function porBlocos(linhas: unknown[][]): FuncionarioNaFolha[] {
   const ts = linhas.map(l => l.map(c => normalizarTexto(cel(c))));
-  // as colunas de proventos e de descontos (o título fica à esquerda; o valor, alinhado à direita, cai depois dele)
-  let cDesc = -1, cProv = -1;
+  // as colunas (o título fica à esquerda; o valor, alinhado à direita, cai nela ou depois): na 49, Adicionais na 9, Descontos na 12 e
+  // Líquido na 14 (o valor do líquido às vezes na 15)
+  let cProv = -1, cDesc = -1, cLiq = -1;
   const r: FuncionarioNaFolha[] = [];
   let f: FuncionarioNaFolha | null = null;
   linhas.forEach((l, i) => {
     const cs = l.map(cel);
     const t = ts[i];
-    const iP = t.findIndex(x => /^(proventos|vencimentos)$/.test(x)), iD = t.findIndex(x => /^descontos$/.test(x));
-    if (iP >= 0 && iD > iP) { cProv = iP; cDesc = iD; return; }
-    // o começo de um funcionário: o nome em maiúsculas sem valor na linha (o código pode vir antes)
+    const iP = t.findIndex(x => /^(proventos|vencimentos|adicionais)$/.test(x)), iD = t.findIndex(x => /^descontos$/.test(x));
+    if (iP >= 0 && iD > iP) { cProv = iP; cDesc = iD; cLiq = t.findIndex(x => /^liquido$/.test(x)); return; }
+    // o começo de um funcionário: o código (5 ou 6 dígitos) e o nome em maiúsculas; ou só o nome, sem valor na linha
     const iNome = cs.findIndex(ehNomeMaiusculo);
+    const comCodigo = iNome > 0 && /^\d{5,6}$/.test(cs[iNome - 1]);
     const temValor = cs.some((c, j) => j !== iNome && /[.,]\d{2}$/.test(c) && num(c) != null) || l.some(c => typeof c === 'number' && !Number.isInteger(c));
-    if (iNome >= 0 && !temValor && !t.some(x => ROTULOS.some(([, re]) => re.test(x)))) { f = { funcionario: cs[iNome], eventos: [], proventos: null, baseInss: null, inss: null, irrf: null, liquido: null }; r.push(f); return; }
+    if (iNome >= 0 && (comCodigo || !temValor) && !t.some(x => ROTULOS.some(([, re]) => re.test(x)))) {
+      f = { funcionario: cs[iNome], eventos: [], proventos: null, baseInss: null, inss: null, irrf: null, liquido: null, avisos: [] };
+      r.push(f);
+      return;
+    }
     if (!f) return;
-    // os totais com rótulo: o primeiro número depois do rótulo
+    // a base do INSS no texto ("Base INSS: 162,64  (Aliq.: 7,5%)")
+    for (const c of cs) {
+      const m = /base (do )?inss\s*:?\s*([\d.]+,\d{2})/i.exec(c.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+      if (m && f.baseInss == null) f.baseInss = cent(num(m[2])!);
+    }
+    // as observações do funcionário (as férias no mês, as vencidas, o afastamento)
+    if (cs[0] && !/^\d+$/.test(cs[0]) && /ferias|afastad|aposentad|licenc|auxilio|aviso|demiti|rescis|matern/.test(t[0]) && f.avisos.length < 5) f.avisos.push(cs[0]);
+    // os totais com rótulo (outros desenhos): o primeiro número depois do rótulo, só quando o rótulo não traz o número junto
     for (const [campo, re] of ROTULOS) {
-      const k = t.findIndex(x => re.test(x));
+      const k = t.findIndex(x => re.test(x) && !/\d/.test(x));
       if (k < 0 || f[campo] != null) continue;
       const v = l.slice(k + 1).filter(c => !dataDaCelula(c)).map(c => num(c)).find(x => x != null);
       if (v != null) f[campo] = cent(v);
     }
-    // um evento: o código de 3 dígitos, a descrição e o valor
     const iCod = cs.findIndex(c => /^\d{3}$/.test(c));
+    // a linha dos totais do funcionário: sem código, os números nas colunas de Adicionais, Descontos e Líquido
+    if (iCod < 0 && !cs[0] && f.eventos.length && cDesc > cProv && cProv >= 0) {
+      cs.forEach((c, j) => {
+        const v = typeof l[j] === 'number' || /^-?[\d.]+,\d{2}$/.test(c) ? num(l[j]) : null;
+        if (v == null || !f) return;
+        if (cLiq > cDesc && j >= cLiq) { if (f.liquido == null) f.liquido = cent(v); }
+        else if (j >= cProv && j < cDesc && f.proventos == null) f.proventos = cent(v);
+      });
+      return;
+    }
+    // um evento: o código de 3 dígitos, a descrição e o valor
     if (iCod < 0) return;
     const desc = cs.slice(iCod + 1).find(c => c && num(c) == null) || '';
-    const vals = cs.map((c, j) => (j > iCod && c && num(c) != null && !dataDaCelula(l[j]) ? j : -1)).filter(j => j >= 0);
+    const vals = cs.map((c, j) => (j > iCod && c && num(l[j]) != null && !dataDaCelula(l[j]) ? j : -1)).filter(j => j >= 0);
     if (!desc || !vals.length) return;
     const j = vals[vals.length - 1];   // o valor é o último número (antes dele pode vir a referência: dias, horas, %)
     const desconto = cDesc > cProv && cProv >= 0 ? j >= cDesc : ehInss(normalizarTexto(desc)) || ehIrrf(normalizarTexto(desc));
-    f.eventos.push({ codigo: cs[iCod], evento: desc, valor: cent(num(cs[j])!), desconto });
+    f.eventos.push({ codigo: cs[iCod], evento: desc, valor: cent(num(l[j])!), desconto });
   });
   return r.map(fechar);
 }
