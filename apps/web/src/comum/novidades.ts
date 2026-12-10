@@ -116,10 +116,13 @@ export const NOVIDADES = {
    *  no modo dev primeiro antes de publicar na final"): o júnior chama o supervisor (o som, a aba piscando, a notificação), que
    *  responde Já vou ou 1, 5 ou 10 min; as notificações num popup na foto de perfil. Antes de aprovar para todos, publicar a regra
    *  do banco (nadsMesa e nadsMesaPares). Aprovada para todos no mesmo dia ("pode deixar esse botão para todos os juniores") */
-  'chamar-na-mesa': { desde: '10/12/2026', aprovada: true },
+  'chamar-na-mesa': { desde: '10/12/2026', aprovada: false }, // de volta só ao modo dev (Vitor, 10/12/2026: "tudo que vc publicou do tarefas, volta pro dev")
   /** as notificações num popup na foto de perfil, sem a aba Notificações (10/12/2026); separadas do Chamar na mesa no mesmo dia:
    *  "vc publicou notificacoes na final, deixa so no dev" */
   'notificacoes-no-perfil': { desde: '10/12/2026', aprovada: false },
+  /** o Nova tarefa do Painel pergunta antes: Uma tarefa ou Pedir documentos (10/12/2026: "pessoal ta confundindo em qual
+   *  situacao usar qual"); "Só no dev" no mesmo dia. Sem ela, o Painel volta a ter o Delegar documentos e o Nova tarefa */
+  'o-que-voce-precisa': { desde: '10/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

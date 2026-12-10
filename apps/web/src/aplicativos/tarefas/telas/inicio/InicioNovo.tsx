@@ -40,6 +40,7 @@ export function InicioNovo() {
   const saida = useRef<((depois: () => void) => void) | null>(null);
   // no Painel, o Nova tarefa pergunta antes: tarefa ou pedir documentos (10/12/2026)
   const [perguntando, setPerguntando] = useState(false);
+  const pergunta = useNovidade('o-que-voce-precisa') && vm.aba === 'painel';
   // os dois lugares da fileira do alto onde a lista põe os filtros (começo) e a planilha (antes dos botões)
   const [lugarDosFiltros, setLugarDosFiltros] = useState<HTMLElement | null>(null);
   const [lugarDoFim, setLugarDoFim] = useState<HTMLElement | null>(null);
@@ -79,7 +80,7 @@ export function InicioNovo() {
           <>
             {/* o Delegar documentos só nos Documentos; no Painel ele entra no Nova tarefa, que pergunta antes (10/12/2026); nos Documentos, só ele (Vitor, 13/11/2026: "No documentos nova
                 tarefa? cade o botao de documentos, deixa so ele"); nas Tarefas, só o Nova tarefa */}
-            {vm.aba === 'documentos' && <button type="button" className={'btn ' + (vm.aba === 'documentos' ? 'btn-primary' : 'btn-outline')} onClick={vm.pedirDocumentos} title="Delegar a alguém do escritório: quem recebe anexa os documentos e confirma"><Icone nome="clipe" />Delegar documentos</button>}
+            {(vm.aba === 'documentos' || (vm.aba === 'painel' && !pergunta)) && <button type="button" className={'btn ' + (vm.aba === 'documentos' ? 'btn-primary' : 'btn-outline')} onClick={vm.pedirDocumentos} title="Delegar a alguém do escritório: quem recebe anexa os documentos e confirma"><Icone nome="clipe" />Delegar documentos</button>}
             {/* os rascunhos (o Salvar rascunho da tarefa nova; Vitor, 04/12/2026): só aparece com algum guardado */}
             {vm.aba !== 'documentos' && vm.rascunhos.length > 0 && (
               <MenuSuspenso rotulo={'Rascunhos (' + vm.rascunhos.length + ')'} icone="arquivo" className="btn btn-outline" titulo="Os rascunhos de tarefa" direita largura={300}
@@ -89,7 +90,7 @@ export function InicioNovo() {
                   onClick: () => vm.abrirRascunho(x.id),
                 }))} />
             )}
-            {vm.aba !== 'documentos' && <button type="button" className="btn btn-primary" onClick={vm.aba === 'painel' ? () => setPerguntando(true) : vm.nova} title={vm.aba === 'painel' ? 'Uma tarefa ou pedir documentos' : undefined}><Icone nome="plus" />Nova tarefa</button>}
+            {vm.aba !== 'documentos' && <button type="button" className="btn btn-primary" onClick={pergunta ? () => setPerguntando(true) : vm.nova} title={pergunta ? 'Uma tarefa ou pedir documentos' : undefined}><Icone nome="plus" />Nova tarefa</button>}
           </>
         )}
       </div>
