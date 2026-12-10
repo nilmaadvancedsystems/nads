@@ -46,7 +46,6 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
         // aparecem nessa tela de inicio, vamos migrar elas para notificacoes"); exemplos: os botões só fecham
         // os documentos nas Notificações (10/12/2026): liga as Tarefas de exemplo, que trazem o pedido, o envio e a resposta
         { rotulo: 'Notificações: documentos (pedido, envio e resposta)', icone: 'clipe', marcado: t.tarefas, onClick: () => t.ligar('tarefas', true) },
-        { rotulo: 'Popup: confirmar presença na reunião', icone: 'calendar', onClick: () => abrirPopupDeTeste('confirmar-reuniao') },
         { rotulo: 'Popup: aviso pedindo o Recebido', icone: 'alert', onClick: () => abrirPopupDeTeste('confirmar-aviso') },
         { rotulo: 'Popup: certificados vencendo', icone: 'alert', onClick: () => abrirPopupDeTeste('certificados') },
         { rotulo: 'Popup: e-mail pessoal obrigatório', icone: 'envelope', onClick: () => simularEmailPrincipal('so-nome') },

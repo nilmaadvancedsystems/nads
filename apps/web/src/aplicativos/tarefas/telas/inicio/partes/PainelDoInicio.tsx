@@ -74,7 +74,8 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
   const teste = usePopupDeTeste();
   const exemplo = teste === 'confirmar-reuniao' ? { tipo: 'reuniao' as const, id: 'exemplo', titulo: 'Fechamento de dezembro', texto: 'Os balancetes que faltam e as pendências do Felipe.', quem: 'Heverton', quando: 'sex., 12/12, 09:00' }
     : teste === 'confirmar-aviso' ? { tipo: 'aviso' as const, id: 'exemplo', titulo: 'Expediente de fim de ano', texto: 'Nos dias 24 e 31 o escritório fecha às 13h.', quem: 'Direção', quando: 'hoje' } : null;
-  const p = exemplo || vm.paraConfirmar[0];
+  // no dev, a reunião a confirmar sai do calendário e fica só nas Notificações (Vitor, 10/12/2026: "coloca em notificacao")
+  const p = (semNumero ? (exemplo?.tipo === 'reuniao' ? null : exemplo) : exemplo) || vm.paraConfirmar.find(x => !semNumero || x.tipo !== 'reuniao');
   const doExemplo = !!exemplo;
   const abrir = (id: string) => { vm.escolherComunicado(id); vm.mudarAba('notificacoes'); };
   // a reunião sendo remarcada (ou cancelada) pelo card (24/11/2026)

@@ -3,6 +3,7 @@
 // "+ Adicionar aviso" (Reunião, marcada direto, ou Aviso geral); os outros níveis ficam com Delegar documentos e Nova tarefa.
 // À direita das Notificações, o detalhe da reunião escolhida: o status, quem vai (e quem confirmou), a decisão, a pauta, os
 // arquivos do Problema e da Solução, os comentários e os botões do que a pessoa pode fazer agora (tarefas.reunioes.acoes).
+import { useNovidade } from '../../../../../comum/novidades';
 import { tarefas } from '@nads/core';
 import { BotaoFechar, CampoData, Icone, Interruptor, MenuSuspenso, useJanela, Vazio } from '@nads/ui';
 import { useRef, useState, type ReactNode } from 'react';
@@ -255,6 +256,7 @@ function Arquivo({ x, vm, qual, rotulo }: { x: Item; vm: Vm; qual: 'problema' | 
 
 /** o detalhe da reunião escolhida, com as ações de quem está vendo */
 export function DetalheDaReuniao({ x, vm }: { x: Item; vm: Vm }) {
+  const soConfirmar = useNovidade('notificacoes-no-perfil');
   // o Finalizar e o Cancelar abrem a janela que pergunta pelos arquivos (24/11/2026)
   const [encerrando, setEncerrando] = useState<'finalizar' | 'cancelar' | null>(null);
   const [obs, setObs] = useState('');
@@ -309,9 +311,15 @@ export function DetalheDaReuniao({ x, vm }: { x: Item; vm: Vm }) {
         )}
         {pode('confirmar') && (
           <div className="ini-reuniao-linha">
+            {/* no dev, só o Confirmar (Vitor, 10/12/2026: "deixa apenas um botao de confirmar") */}
+            {soConfirmar ? <>
+              <span>{x.minhaPresenca ? 'Presença confirmada.' : 'Confirme a sua presença.'}</span>
+              {!x.minhaPresenca && <button type="button" className="btn btn-primary" onClick={() => void vm.confirmar(x.id, true)}><Icone nome="check" />Confirmar presença</button>}
+            </> : <>
             <span>Você vai?{x.minhaPresenca != null && <span className="fraco"> (respondeu: {x.minhaPresenca ? 'vou' : 'não vou'})</span>}</span>
             <button type="button" className={'btn ' + (x.minhaPresenca === true ? 'btn-primary' : 'btn-outline')} onClick={() => void vm.confirmar(x.id, true)}><Icone nome="check" />Vou</button>
             <button type="button" className={'btn ' + (x.minhaPresenca === false ? 'btn-primary' : 'btn-outline')} onClick={() => void vm.confirmar(x.id, false)}><Icone nome="x" />Não vou</button>
+            </>}
           </div>
         )}
         {pode('revisar') && (
