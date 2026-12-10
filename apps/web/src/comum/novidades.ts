@@ -116,7 +116,7 @@ export const NOVIDADES = {
    *  no modo dev primeiro antes de publicar na final"): o júnior chama o supervisor (o som, a aba piscando, a notificação), que
    *  responde Já vou ou 1, 5 ou 10 min; as notificações num popup na foto de perfil. Antes de aprovar para todos, publicar a regra
    *  do banco (nadsMesa e nadsMesaPares). Aprovada para todos no mesmo dia ("pode deixar esse botão para todos os juniores") */
-  'chamar-na-mesa': { desde: '10/12/2026', aprovada: false }, // de volta só ao modo dev (Vitor, 10/12/2026: "tudo que vc publicou do tarefas, volta pro dev"); virou "Chama", para todo colaborador
+  'chamar-na-mesa': { desde: '10/12/2026', aprovada: true }, // virou "Chama", para todo colaborador; na final (Vitor, 10/12/2026: "Sim, libera")
   /** as notificações num popup na foto de perfil, sem a aba Notificações (10/12/2026); separadas do Chamar na mesa no mesmo dia:
    *  "vc publicou notificacoes na final, deixa so no dev" */
   // aprovada para todos (Vitor, 10/12/2026: "pode publicar tudo na final, ta pronto"): os avisos, as reuniões, a corujinha, o suporte
