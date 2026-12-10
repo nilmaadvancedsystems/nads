@@ -11019,3 +11019,11 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
    é só o texto, transparente; a borda e o foco ficam na caixa de fora */
 .notif-busca input,.notif-busca input:focus,.notif-busca input:focus-visible{padding:0;margin:0;border:0 !important;border-radius:0;background:transparent !important;box-shadow:none !important;outline:none !important;-webkit-appearance:none;appearance:none;}
 .notif-busca input::-webkit-search-decoration{-webkit-appearance:none;}
+/* o som das notificações, no alto da central (Vitor, 10/12/2026: "faz uma lista de barulhos de notificacoes para o usuario escolher") */
+.central-notif-topo h3{flex:1;}
+.central-notif-som{gap:6px;font-size:var(--fs-13,13px);color:var(--ink-2);}
+.notif-som-opcao{align-items:flex-start;}
+.notif-som-opcao > svg:first-child{margin-top:3px;color:var(--accent);flex-shrink:0;}
+.notif-som-opcao > span{flex:1;display:flex;flex-direction:column;gap:1px;}
+.notif-som-opcao small{color:var(--ink-3);font-size:var(--fs-12,12px);}
+.notif-som-opcao[aria-pressed="true"]{background:var(--accent-soft,var(--surface-3));}

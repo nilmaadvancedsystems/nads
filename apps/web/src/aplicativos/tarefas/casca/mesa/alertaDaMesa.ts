@@ -26,32 +26,65 @@ export function prepararSom(): () => void {
   };
 }
 
-/** Dois toques de campainha (dim-dom), duas vezes. */
-export function tocar(): void {
+// ---------- os sons para escolher ----------
+// A lista de barulhos (Vitor, 10/12/2026: "faz uma lista de barulhos de notificacoes para o usuario escolher"): todos feitos na
+// hora pelo Web Audio (sem arquivo); a escolha fica neste navegador. Sem escolher, toca a Campainha de sempre.
+
+type Toque = { freq: number; em: number; dura: number; tipo?: OscillatorType; vol?: number; ate?: number };
+export type IdDoSom = 'campainha' | 'sininho' | 'gota' | 'marimba' | 'bolha' | 'suave' | 'alerta' | 'mudo';
+export const SONS: { id: IdDoSom; nome: string; descricao: string; toques: Toque[] }[] = [
+  { id: 'campainha', nome: 'Campainha', descricao: 'Dim-dom, duas vezes', toques: [0, 0.9].flatMap(em => [{ freq: 988, em, dura: 0.45 }, { freq: 784, em: em + 0.32, dura: 0.6 }]) },
+  { id: 'sininho', nome: 'Sininho', descricao: 'Três notas subindo', toques: [1319, 1568, 2093].map((freq, i) => ({ freq, em: i * 0.12, dura: 0.5, tipo: 'triangle' as const, vol: 0.25 })) },
+  { id: 'gota', nome: 'Gota', descricao: 'Um pingo curto', toques: [{ freq: 1400, ate: 700, em: 0, dura: 0.18, vol: 0.4 }, { freq: 1600, ate: 900, em: 0.2, dura: 0.16, vol: 0.25 }] },
+  { id: 'marimba', nome: 'Marimba', descricao: 'Madeira, leve', toques: [523, 659, 784].flatMap((freq, i) => [{ freq, em: i * 0.1, dura: 0.28, vol: 0.35 }, { freq: freq * 4, em: i * 0.1, dura: 0.06, vol: 0.08 }]) },
+  { id: 'bolha', nome: 'Bolha', descricao: 'Plop, subindo', toques: [{ freq: 300, ate: 900, em: 0, dura: 0.14, vol: 0.4 }, { freq: 420, ate: 1200, em: 0.16, dura: 0.12, vol: 0.3 }] },
+  { id: 'suave', nome: 'Suave', descricao: 'Baixinho, para não assustar', toques: [{ freq: 440, em: 0, dura: 0.9, vol: 0.15 }, { freq: 554, em: 0.25, dura: 1, vol: 0.12 }] },
+  { id: 'alerta', nome: 'Alerta', descricao: 'Bipes firmes, para não passar', toques: [0, 0.22, 0.44].map(em => ({ freq: 880, em, dura: 0.14, tipo: 'square' as const, vol: 0.12 })) },
+  { id: 'mudo', nome: 'Sem som', descricao: 'Só a aba piscando e o aviso do sistema', toques: [] },
+];
+
+const CHAVE_DO_SOM = 'nads-som-das-notificacoes';
+const ouvintesDoSom = new Set<() => void>();
+export function somEscolhido(): IdDoSom {
+  try { const v = localStorage.getItem(CHAVE_DO_SOM) as IdDoSom | null; return v && SONS.some(x => x.id === v) ? v : 'campainha'; } catch { return 'campainha'; }
+}
+export function escolherSom(id: IdDoSom): void {
+  try { localStorage.setItem(CHAVE_DO_SOM, id); } catch { /* vale só agora */ }
+  ouvintesDoSom.forEach(f => f());
+  tocar(id);
+}
+export function ouvirSom(f: () => void): () => void { ouvintesDoSom.add(f); return () => { ouvintesDoSom.delete(f); }; }
+
+/** Toca o som escolhido (ou o pedido, na prévia da lista). */
+export function tocar(id: IdDoSom = somEscolhido()): void {
+  const som = SONS.find(x => x.id === id) || SONS[0];
+  if (!som.toques.length) return;
   try {
     audio ??= new AudioContext();
     if (audio.state === 'suspended') void audio.resume();
     const a = audio;
-    const nota = (freq: number, em: number, dura: number) => {
+    for (const n of som.toques) {
       const o = a.createOscillator();
       const g = a.createGain();
-      o.type = 'sine';
-      o.frequency.value = freq;
-      const t0 = a.currentTime + em;
+      o.type = n.tipo || 'sine';
+      const t0 = a.currentTime + n.em;
+      o.frequency.setValueAtTime(n.freq, t0);
+      if (n.ate) o.frequency.exponentialRampToValueAtTime(n.ate, t0 + n.dura);
       g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dura);
+      g.gain.exponentialRampToValueAtTime(n.vol ?? 0.35, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + n.dura);
       o.connect(g).connect(a.destination);
       o.start(t0);
-      o.stop(t0 + dura + 0.05);
-    };
-    for (const em of [0, 0.9]) { nota(988, em, 0.45); nota(784, em + 0.32, 0.6); }
+      o.stop(t0 + n.dura + 0.05);
+    }
   } catch { /* sem som: ficam a aba piscando e a notificação */ }
 }
 
 // ---------- a aba piscando ----------
 
 let pisca: { relogio: number; titulo: string; icone: string | null; texto: string } | null = null;
+// quem pediu para piscar (a mesa e o sino das notificações; 10/12/2026): para só quando nenhum pede mais; o texto é o do último
+const pedidos = new Map<string, string>();
 
 function iconeDaAba(): HTMLLinkElement | null {
   return document.querySelector<HTMLLinkElement>('link[rel~="icon"]');
@@ -72,8 +105,9 @@ function iconeDeAlerta(): string {
   return c.toDataURL('image/png');
 }
 
-/** Pisca o título e o ícone da aba até parar. */
-export function piscarAba(texto: string): void {
+/** Pisca o título e o ícone da aba até parar (dono: quem pede; a mesa é o padrão). */
+export function piscarAba(texto: string, dono = 'mesa'): void {
+  pedidos.set(dono, texto);
   if (pisca) { pisca.texto = texto; return; }
   const link = iconeDaAba();
   const alerta = iconeDeAlerta();
@@ -88,9 +122,11 @@ export function piscarAba(texto: string): void {
   }, 900);
 }
 
-/** Para de piscar e devolve o título e o ícone. */
-export function pararDePiscar(): void {
+/** Para de piscar e devolve o título e o ícone (se outro ainda pede, segue com o texto dele). */
+export function pararDePiscar(dono = 'mesa'): void {
+  pedidos.delete(dono);
   if (!pisca) return;
+  if (pedidos.size) { pisca.texto = [...pedidos.values()].pop() || pisca.texto; return; }
   window.clearInterval(pisca.relogio);
   document.title = pisca.titulo;
   const l = iconeDaAba();

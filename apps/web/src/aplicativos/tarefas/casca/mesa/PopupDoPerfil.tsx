@@ -6,6 +6,7 @@ import { tarefas, usuarios } from '@nads/core';
 import { Icone, type NomeIcone } from '@nads/ui';
 import { useEffect, useRef } from 'react';
 import { ChamadaRecebida } from './MesaDoTreino';
+import { pararDePiscar, piscarAba, tocar } from './alertaDaMesa';
 import { SeloDaChamada } from './JanelaDeChamar';
 import { abrirCentralDeNotificacoes, mudarPopupDoPerfil, usePopupDoPerfilAberto } from './estadoDoPopup';
 import { abrirChamarNaMesa, useComunicadosRecentes, useMesaDoTreino, useNotificacoesPendentes } from './useMesaDoTreino';
@@ -38,6 +39,16 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
   const pendentes = vm.pedemResposta;
   // o sino à esquerda da foto, com o número do que espera a pessoa; abre as Notificações do Início
   const noSino = useNotificacoesPendentes(pendentes);
+  // com notificação esperando, a aba pisca (o título e o ícone), para quem está sem som no PC (Vitor, 10/12/2026: "se tiver
+  // notificacoes o icone do navegador pisca, caso ele nao tenha som no pc"); chegou uma nova, toca o som escolhido na central
+  const antes = useRef(noSino);
+  useEffect(() => {
+    if (noSino > antes.current) tocar();
+    antes.current = noSino;
+    if (noSino > 0) piscarAba(noSino === 1 ? '1 notificação' : noSino + ' notificações', 'notificacoes');
+    else pararDePiscar('notificacoes');
+  }, [noSino]);
+  useEffect(() => () => pararDePiscar('notificacoes'), []);
   const temChamadas = vm.recebidas.length > 0 || !!vm.minha || vm.souJunior;
   return (
     <div ref={caixa} className="perfil-popup-lugar">
