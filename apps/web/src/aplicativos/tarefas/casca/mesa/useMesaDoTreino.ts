@@ -5,6 +5,7 @@
 import { tarefas, usuarios } from '@nads/core';
 import { useRetorno, type NomeIcone } from '@nads/ui';
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useImitacao } from '../../../../comum/imitacao';
 import { useNovidade } from '../../../../comum/novidades';
 import { PESSOAS_DO_TESTE } from '../../dados/mesa';
 import { useAcesso, useAvisos, useMesa, useTesteDaMesa } from '../../dados/repo';
@@ -40,6 +41,9 @@ export function useMesaDoTreino() {
   const { operador } = useOperador();
   const { aviso, toast } = useRetorno();
   const eu = repo.eu();
+  // imitando (só na tela, nada grava), o júnior é a pessoa imitada, não a conta logada
+  const imitacao = useImitacao();
+  const juniorUid = imitacao?.uid || eu?.uid || '';
   // no teste de duas abas, o lado desta aba diz quem ela é; de verdade, o nível do cadastro
   const noTeste = teste.ligado && repo.exemplos;
   const souJunior = ligada && (noTeste ? teste.lado === 'junior' : m.podeChamarNaMesa(operador?.nivel));
@@ -49,7 +53,7 @@ export function useMesaDoTreino() {
   const nomeDe = (uid: string) => Object.values(PESSOAS_DO_TESTE).find(p => p.uid === uid)?.nome || equipe.find(u => u.uid === uid)?.nome || '';
   const supervisores = !souJunior || !eu ? [] : noTeste
     ? (m.supervisorDe(eu.uid, pares) ? [{ uid: pares[eu.uid], nome: nomeDe(pares[eu.uid]) }] : [])
-    : m.quemAtende({ uid: eu.uid, departamento: operador?.departamento }, pares, equipe).map(s => ({ uid: s.uid, nome: s.nome || nomeDe(s.uid) || 'seu supervisor' }));
+    : m.quemAtende({ uid: juniorUid, departamento: operador?.departamento }, pares, equipe).map(s => ({ uid: s.uid, nome: s.nome || nomeDe(s.uid) || 'seu supervisor' }));
   const depto = operador?.departamento ? usuarios.DEPARTAMENTOS.find(d => d.id === operador.departamento)?.rotulo || '' : '';
   // o que a tela mostra: o nome do par (ou do único do departamento), ou "os supervisores do Contábil"
   const supervisor = !supervisores.length ? null : supervisores.length === 1
@@ -126,7 +130,7 @@ export function useSupervisorDoJunior(p: usuarios.Usuario) {
   const { toast, aviso } = useRetorno();
   const { pares, carregados } = mesa.pares();
   const atual = pares[p.uid] || '';
-  const opcoes = equipe.filter(u => u.ativo && u.uid !== p.uid && m.podeSupervisionar(u.nivel)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const opcoes = equipe.filter(u => u.ativo && u.uid !== p.uid && !usuarios.ehPessoaReservada(u) && m.podeSupervisionar(u.nivel)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   // o supervisor gravado que saiu da lista (inativo ou mudou de nível) ainda aparece, para não sumir calado
   const fora = atual && !opcoes.some(u => u.uid === atual) ? equipe.find(u => u.uid === atual) : undefined;
   return {

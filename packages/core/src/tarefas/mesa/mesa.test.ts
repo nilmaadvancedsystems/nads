@@ -83,6 +83,7 @@ describe('sem par, chama o departamento', () => {
     { uid: 's3', nome: 'Heverton', departamento: 'fiscal', nivel: 'senior' as const, ativo: true },
     { uid: 's4', nome: 'Inativo', departamento: 'contabil', nivel: 'senior' as const, ativo: false },
     { uid: 'd0', nome: 'Dono', departamento: 'contabil', nivel: 'dono' as const, ativo: true },
+    { uid: 'iFObNen6QpVS2Yqo3ARkPxo4gkx1', nome: 'Contábil Curioso', email: 'curioso@exemplo.test', departamento: 'contabil', nivel: 'senior' as const, ativo: true },
   ];
   it('o par vence; sem par, Pleno, Sênior e Diretor ativos do mesmo departamento', () => {
     expect(quemAtende({ uid: 'j1', departamento: 'contabil' }, { j1: 's3' }, equipe)).toEqual([{ uid: 's3', nome: 'Heverton' }]);

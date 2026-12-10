@@ -4,6 +4,7 @@
 // júnior não marcou "Entendido", o aviso dispara de novo sozinho. O par (quem supervisiona quem) fica no cadastro de usuários,
 // sempre pelo uid, nunca pelo nome. TypeScript puro: quem grava é a camada de dados do app.
 import type { Nivel } from '../../usuarios/tipos';
+import { ehPessoaReservada } from '../../usuarios/regras/acesso';
 
 /**
  * chamado: o júnior chamou e o supervisor ainda não respondeu; vindo: o supervisor pediu um tempo (vemAte); atendendo: o
@@ -68,18 +69,18 @@ export function supervisionaNoDepartamento(nivel: Nivel | null | undefined): boo
 }
 
 /** A pessoa da equipe, no que a mesa precisa. */
-export interface PessoaDaEquipe { uid: string; nome: string; departamento: string | null; nivel: Nivel | null; ativo: boolean }
+export interface PessoaDaEquipe { uid: string; nome: string; email?: string; departamento: string | null; nivel: Nivel | null; ativo: boolean }
 
 /**
  * Quem o júnior chama: o par do cadastro (Configurações › Usuários › Cargo › Supervisor), ou, sem par, os supervisores ativos
- * do departamento dele (Pleno, Sênior e Diretor), por nome. Sempre pelo uid.
+ * do departamento dele (Pleno, Sênior e Diretor), por nome, sem as contas de teste reservadas. Sempre pelo uid.
  */
 export function quemAtende(junior: { uid: string; departamento: string | null | undefined }, pares: ParesDaMesa, equipe: readonly PessoaDaEquipe[]): { uid: string; nome: string }[] {
   const par = supervisorDe(junior.uid, pares);
   if (par) return [{ uid: par, nome: equipe.find(u => u.uid === par)?.nome || '' }];
   if (!junior.departamento) return [];
   return equipe
-    .filter(u => u.ativo && u.uid !== junior.uid && u.departamento === junior.departamento && supervisionaNoDepartamento(u.nivel))
+    .filter(u => u.ativo && u.uid !== junior.uid && !ehPessoaReservada(u) && u.departamento === junior.departamento && supervisionaNoDepartamento(u.nivel))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
     .map(u => ({ uid: u.uid, nome: u.nome }));
 }
