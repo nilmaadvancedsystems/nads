@@ -296,7 +296,8 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
               <button type="button" className={'notif-linha' + (aqui ? ' aberta' : '') + (l.pendente ? ' pendente' : '')} aria-expanded={l.abrir ? undefined : aqui} onClick={() => clicar(l)}>
                 {l.pessoa?.uid ? <FotoDaLinha p={vm.comFoto(l.pessoa)} icone={l.icone} /> : <span className="notif-icone"><Icone nome={l.icone} /></span>}
                 <span className="notif-titulo"><b>{l.titulo}</b><span className="hint">{l.rotulo}</span></span>
-                <span className="hint notif-quem">{l.quem}</span>
+                {/* com a foto, sem o nome ao lado (Vitor, 10/12/2026: "Remove o nome da pessoa, ja que tem a foto de perfil") */}
+                <span className="hint notif-quem">{l.pessoa?.uid ? '' : l.quem}</span>
                 <span className="hint notif-quando">{l.quando}</span>
                 <span className="notif-selo">{l.selo}</span>
                 <Icone nome={l.abrir ? 'chevronRight' : aqui ? 'chevronDown' : 'chevronRight'} />
