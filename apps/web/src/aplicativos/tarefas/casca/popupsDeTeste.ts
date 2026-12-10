@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react';
 
 export type PopupDeTeste = 'cobranca' | 'confirmar-reuniao' | 'confirmar-aviso' | 'certificados' | 'foto'
   // os avisos prontos com a corujinha (10/12/2026)
-  | 'modelo-celular' | 'modelo-redes' | 'modelo-cafe' | 'modelo-cafe2' | 'modelo-horario' | 'modelo-atraso';
+  | 'modelo-celular' | 'modelo-redes' | 'modelo-cafe' | 'modelo-cafe2' | 'modelo-horario' | 'modelo-atraso' | 'modelo-chama';
 
 let atual: PopupDeTeste | null = null;
 const ouvintes = new Set<() => void>();

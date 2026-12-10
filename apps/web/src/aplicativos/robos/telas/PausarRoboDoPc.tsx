@@ -11,7 +11,7 @@ import { roboDePcDoUsuario } from '../../tarefas/dados/notasDoFiscal.firestore';
 interface Estado { pausado: boolean; motivo: string; em: string }
 const txt = (v: unknown) => (typeof v === 'string' ? v : '');
 
-export function PausarRoboDoPc({ flutuante = false }: { flutuante?: boolean }) {
+export function PausarRoboDoPc() {
   const conta = contaDoEntregas();
   const pc = conta ? roboDePcDoUsuario() : null;
   const [estado, setEstado] = useState<Estado | null>(null);
@@ -52,7 +52,7 @@ export function PausarRoboDoPc({ flutuante = false }: { flutuante?: boolean }) {
   // o visual (10/12/2026, o Vitor: "tá zuado demais esse botão", melhorar no claro e no escuro): uma pílula de vidro com o ponto
   // do estado (verde rodando, âmbar pausado), o nome e o botão redondo; as cores vêm dos tokens do tema (nads.css, .robo-pc)
   return (
-    <div className={'robo-pc' + (flutuante ? ' robo-pc-flutuante' : '') + (pausado ? ' robo-pc-pausado' : '')} role="group" aria-label="Robô do PC">
+    <div className={'robo-pc' + (pausado ? ' robo-pc-pausado' : '')} role="group" aria-label="Robô do PC">
       <span className="robo-pc-ponto" aria-hidden="true" />
       <span className="robo-pc-texto" title={estado?.motivo || ''}>
         <span className="robo-pc-nome">Robô do PC</span>

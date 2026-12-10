@@ -339,10 +339,49 @@ const Maquina = ({ x, y }: { x: number; y: number }) => (
  * zoom: a câmera chega perto da coruja (no ponto x, y) até a telinha tomar o quadro (Vitor, 10/12/2026: "faz algo que da zoom no
  * personagem, que mostre a telinha dela")
  */
+/** o botão da mãozinha do Chama; tocado, solta os anéis */
+const BotaoChama = ({ x, y, r = 22, tocado = false }: { x: number; y: number; r?: number; tocado?: boolean }) => (
+  <g transform={`translate(${x} ${y}) scale(${r / 22})`}>
+    {tocado && <><circle className="cj-anel" r="22" fill="none" stroke="#2E8B57" strokeWidth="3" /><circle className="cj-anel" style={{ animationDelay: '.5s' }} r="22" fill="none" stroke="#2E8B57" strokeWidth="3" /></>}
+    <g className={tocado ? 'cj-toque' : undefined}>
+      <circle r="22" fill="#2E8B57" stroke={TINTA} strokeWidth="3" />
+      <g transform="translate(-13 -13) scale(1.08)" stroke="#fff" strokeWidth="2.1" fill="none" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M18 11V6a2 2 0 0 0-4 0" /><path d="M14 10V4a2 2 0 0 0-4 0v2" /><path d="M10 10.5V6a2 2 0 0 0-4 0v8" />
+        <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+      </g>
+    </g>
+  </g>
+);
+
+/** a dúvida: o balãozinho com a interrogação */
+const Duvida = ({ x, y }: { x: number; y: number }) => (
+  <g transform={`translate(${x} ${y})`}><g className="cj-balao">
+    <circle r="17" fill="#fff" stroke={TINTA} strokeWidth="3" />
+    <circle cx="-15" cy="19" r="4" fill="#fff" stroke={TINTA} strokeWidth="2.5" />
+    <path d="M-5 -4 a5.5 5.5 0 1 1 8 5 q-3 1.6 -3 4.5" stroke={VERMELHO} strokeWidth="3.5" fill="none" strokeLinecap="round" /><circle cx="0" cy="10" r="2.2" fill={VERMELHO} />
+  </g></g>
+);
+
+/** a coruja no notebook, menor, para caber a colega ao lado */
+const NaMesa = ({ x, olhar, digitando = false, className }: { x: number; olhar?: Olhar; digitando?: boolean; className?: string }) => (
+  <g transform={`translate(${x} 52) scale(.62)`}><g className={className}><Coruja olhar={olhar} /><Notebook digitando={digitando} /></g></g>
+);
+
+/** as historinhas: os avisos prontos e a apresentação do Chama (esta só no teste) */
+export type HistoriaDaCoruja = tarefas.ModeloDeAviso | 'chama';
+
 interface Cena { desenho: ReactNode; zoom?: { x: number; y: number; tela: ReactNode }; tempo?: number }
 
 /** as historinhas: três cenas cada (começo, meio e fim), sem texto: o desenho conta; o fim é a regra com o ✓ */
-const HISTORIAS: Record<tarefas.ModeloDeAviso, Cena[]> = {
+const HISTORIAS: Record<HistoriaDaCoruja, Cena[]> = {
+  // o Chama (Vitor, 10/12/2026: "faz uma animacao teste da corujinha para apresentar o chama"): a dúvida no trabalho; ela toca na
+  // mãozinha; a colega recebe o aviso na mesa dela; a colega vem e as duas resolvem, ✓
+  chama: [
+    { desenho: <><Coruja olhar="cima" /><Notebook digitando={false} /><Duvida x={166} y={34} /></> },
+    { desenho: <><Coruja olhar="lado" /><Asa d={ASA_E} /><Asa d="M144 108 q20 2 26 -22 q-18 -2 -30 8 Z" /><BotaoChama x={174} y={66} tocado /></> },
+    { desenho: <><NaMesa x={38} olhar="cima" /><BotaoChama x={100} y={34} r={20} tocado /></> },
+    { desenho: <><NaMesa x={-12} olhar="feliz" digitando /><g transform="translate(86 52) scale(.62)"><g className="cj-chega-d"><Coruja olhar="feliz" /><Asa d={ASA_E} /><Asa d={ASA_D} /></g></g><Selo x={100} y={34} /></> },
+  ],
   // a coruja trabalhando; o celular vibra e ela larga o trabalho; o celular no silencioso, longe, e o ✓
   celular: [
     { desenho: <><Coruja /><Notebook /></> },
@@ -391,7 +430,7 @@ const HISTORIAS: Record<tarefas.ModeloDeAviso, Cena[]> = {
 const TEMPO_DA_CENA = 2100;
 
 /** a historinha da corujinha do aviso pronto, por cima do popup */
-export function CorujaDoAviso({ modelo }: { modelo: tarefas.ModeloDeAviso }) {
+export function CorujaDoAviso({ modelo }: { modelo: HistoriaDaCoruja }) {
   const cenas = HISTORIAS[modelo];
   const parado = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const [cena, setCena] = useState(parado ? cenas.length - 1 : 0);
