@@ -4,7 +4,7 @@
 // o dia da reunião e o link. O admin e o diretor publicam (Novo comunicado), fixam e apagam; todos leem. Em cima da lista,
 // as reuniões (pedidas pelo Sênior ou marcadas pelo Diretor), com o detalhe e as ações à direita (ReunioesDoInicio). O aviso
 // que pede confirmação tem o Recebido; quem escreveu vê quem marcou e quem falta. Só os destinatários veem o aviso.
-import { BotaoFechar, CampoData, Icone, MenuSuspenso, useJanela, Vazio, type NomeIcone } from '@nads/ui';
+import { BotaoFechar, CampoData, Icone, MenuSuspenso, useJanela, useRetorno, Vazio, type NomeIcone } from '@nads/ui';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Propriedade } from '../../financeiro/partes/Propriedade';
@@ -320,8 +320,21 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
   // Caixa de entrada (o que não foi arquivado, com o número do não lido), Todas e Arquivadas; o ponto azul no não lido; Marcar
   // tudo como lido e Arquivar tudo. O lido e o arquivado ficam neste navegador, por pessoa.
   const [aba, setAba] = useState<'entrada' | 'todas' | 'arquivadas'>('entrada');
-  const naAba = visiveis.filter(l => aba === 'todas' || (aba === 'arquivadas') === caixa.arquivada(l.chave));
+  // arquivada há mais de 30 dias some (Vitor, 10/12/2026: "notificacoes arquivadas somem depois de 30 dias")
+  const naAba = visiveis.filter(l => !caixa.sumiu(l.chave)).filter(l => aba === 'todas' || (aba === 'arquivadas') === caixa.arquivada(l.chave));
   const naoLidas = linhas.filter(l => !caixa.arquivada(l.chave) && !caixa.lida(l)).length;
+  // o aviso ao arquivar (Vitor, 10/12/2026: "coloca esse aviso quando a pessoa quiser arquivar"); "Não avisar de novo" guarda
+  const { modal } = useRetorno();
+  const arquivar = async (cs: string[]) => {
+    if (!caixa.semAvisoDeArquivar) {
+      const r = await modal<'sim' | 'sempre' | 'nao'>({ icone: 'caixaEntrada', titulo: cs.length > 1 ? 'Arquivar ' + cs.length + ' notificações?' : 'Arquivar a notificação?',
+        texto: 'As notificações arquivadas somem depois de 30 dias.',
+        botoes: [{ rotulo: 'Cancelar', valor: 'nao', variante: 'btn-outline' }, { rotulo: 'Não avisar de novo', valor: 'sempre', variante: 'btn-outline' }, { rotulo: 'Arquivar', valor: 'sim', variante: 'btn-primary' }] });
+      if (r !== 'sim' && r !== 'sempre') return;
+      if (r === 'sempre') caixa.naoAvisarDeArquivar();
+    }
+    caixa.arquivar(cs, true);
+  };
   const clicar = (l: LinhaDaLista) => {
     caixa.ler([l.chave]);
     if (l.abrir) { l.abrir(); return; }
@@ -348,9 +361,10 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
           {aba !== 'arquivadas' && naAba.length > 0 && (
             <div className="inbox-acoes">
               <button type="button" className="btn btn-outline" onClick={() => caixa.ler(naAba.map(l => l.chave))}><Icone nome="check" />Marcar tudo como lido</button>
-              {aba === 'entrada' && <button type="button" className="btn btn-outline" onClick={() => caixa.arquivar(naAba.map(l => l.chave), true)}><Icone nome="caixaEntrada" />Arquivar tudo</button>}
+              {aba === 'entrada' && <button type="button" className="btn btn-outline" onClick={() => void arquivar(naAba.map(l => l.chave))}><Icone nome="caixaEntrada" />Arquivar tudo</button>}
             </div>
           )}
+          {aba === 'arquivadas' && <p className="hint inbox-aviso"><Icone nome="clock" width={14} height={14} />As notificações arquivadas somem depois de 30 dias.</p>}
           <div className="inbox-lista">
             {naAba.length ? naAba.map(l => {
               const aqui = aberta === l.chave;
@@ -384,8 +398,8 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
                   <div className="inbox-mexer">
                     <button type="button" className="btn btn-ghost btn-icone" title={lida ? 'Marcar como não lida' : 'Marcar como lida'} aria-label={lida ? 'Marcar como não lida' : 'Marcar como lida'}
                       onClick={() => (lida ? caixa.desler(l.chave) : caixa.ler([l.chave]))}><Icone nome={lida ? 'envelope' : 'check'} /></button>
-                    <button type="button" className="btn btn-ghost btn-icone" title={arquivada ? 'Voltar para a caixa de entrada' : 'Arquivar'} aria-label={arquivada ? 'Desarquivar' : 'Arquivar'}
-                      onClick={() => caixa.arquivar([l.chave], !arquivada)}><Icone nome={arquivada ? 'girar' : 'caixaEntrada'} /></button>
+                    <button type="button" className="btn btn-ghost btn-icone" title={arquivada ? 'Voltar para a caixa de entrada' : 'Arquivar (some depois de 30 dias)'} aria-label={arquivada ? 'Desarquivar' : 'Arquivar'}
+                      onClick={() => (arquivada ? caixa.arquivar([l.chave], false) : void arquivar([l.chave]))}><Icone nome={arquivada ? 'girar' : 'caixaEntrada'} /></button>
                   </div>
                 </article>
               );
@@ -438,21 +452,41 @@ function FotoDaLinha({ p, icone }: { p: { nome: string; foto: string | null; ini
  */
 function useCaixaDeEntrada(uid: string) {
   const chave = 'nads-caixa-de-entrada-' + (uid || 'anonimo');
-  const [estado, setEstado] = useState<{ lidas: string[]; naoLidas: string[]; arquivadas: string[]; desde: string }>(() => {
-    try { const v = JSON.parse(localStorage.getItem(chave) || 'null'); if (v && Array.isArray(v.lidas)) return { naoLidas: [], arquivadas: [], ...v }; } catch { /* começa do zero */ }
-    return { lidas: [], naoLidas: [], arquivadas: [], desde: new Date(Date.now() - 3 * 864e5).toISOString() };
+  type Estado = { lidas: string[]; naoLidas: string[]; arquivadas: string[]; arquivadasEm: Record<string, string>; desde: string; semAviso?: boolean };
+  const [estado, setEstado] = useState<Estado>(() => {
+    const agora = new Date().toISOString();
+    try {
+      const v = JSON.parse(localStorage.getItem(chave) || 'null');
+      if (v && Array.isArray(v.lidas)) {
+        const e: Estado = { naoLidas: [], arquivadas: [], arquivadasEm: {}, ...v };
+        // as arquivadas sem data (de antes do prazo) contam de agora
+        for (const c of e.arquivadas) e.arquivadasEm[c] ??= agora;
+        return e;
+      }
+    } catch { /* começa do zero */ }
+    return { lidas: [], naoLidas: [], arquivadas: [], arquivadasEm: {}, desde: new Date(Date.now() - 3 * 864e5).toISOString() };
   });
-  const mudar = (f: (e: typeof estado) => typeof estado) => setEstado(e => {
+  const mudar = (f: (e: Estado) => Estado) => setEstado(e => {
     const n = f(e);
     try { localStorage.setItem(chave, JSON.stringify(n)); } catch { /* vale só agora */ }
     return n;
   });
   const sem = (lista: string[], tirar: string[]) => lista.filter(x => !tirar.includes(x));
+  const TRINTA_DIAS = 30 * 864e5;
   return {
     lida: (l: LinhaDaLista) => !estado.naoLidas.includes(l.chave) && (estado.lidas.includes(l.chave) || (!l.pendente && !!l.em && l.em < estado.desde)),
     arquivada: (c: string) => estado.arquivadas.includes(c),
+    /** arquivada há mais de 30 dias: não aparece em lugar nenhum */
+    sumiu: (c: string) => estado.arquivadas.includes(c) && Date.now() - new Date(estado.arquivadasEm[c] || Date.now()).getTime() > TRINTA_DIAS,
+    semAvisoDeArquivar: !!estado.semAviso,
+    naoAvisarDeArquivar: () => mudar(e => ({ ...e, semAviso: true })),
     ler: (cs: string[]) => mudar(e => ({ ...e, lidas: [...new Set([...e.lidas, ...cs])].slice(-2000), naoLidas: sem(e.naoLidas, cs) })),
     desler: (c: string) => mudar(e => ({ ...e, lidas: sem(e.lidas, [c]), naoLidas: [...new Set([...e.naoLidas, c])] })),
-    arquivar: (cs: string[], sim: boolean) => mudar(e => ({ ...e, arquivadas: sim ? [...new Set([...e.arquivadas, ...cs])].slice(-2000) : sem(e.arquivadas, cs), lidas: sim ? [...new Set([...e.lidas, ...cs])].slice(-2000) : e.lidas })),
+    arquivar: (cs: string[], sim: boolean) => mudar(e => {
+      const em = { ...e.arquivadasEm };
+      const agora = new Date().toISOString();
+      for (const c of cs) { if (sim) em[c] ??= agora; else delete em[c]; }
+      return { ...e, arquivadasEm: em, arquivadas: sim ? [...new Set([...e.arquivadas, ...cs])].slice(-2000) : sem(e.arquivadas, cs), lidas: sim ? [...new Set([...e.lidas, ...cs])].slice(-2000) : e.lidas };
+    }),
   };
 }

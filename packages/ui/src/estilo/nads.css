@@ -11065,3 +11065,4 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .notif-filtro-chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px 4px 4px;}
 .notif-filtro-caixa select.input{margin-bottom:4px;}
 .notif-filtro-limpar{margin-top:8px;align-self:flex-start;}
+.inbox-aviso{display:flex;align-items:center;gap:6px;margin:0;font-size:var(--fs-13,13px);}
