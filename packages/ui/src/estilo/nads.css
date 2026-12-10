@@ -7867,6 +7867,9 @@ tr:hover .icon-btn.ini-sino-cobrar,.ini-linha:hover .icon-btn.ini-sino-cobrar{co
 @keyframes reuniaoDoDiaPisca{0%,100%{opacity:1;}50%{opacity:.55;}}
 .ini-quadro-item.no-dia,.ini-quadro-solto .ini-quadro-item.no-dia{background:#CF222E;border-color:#CF222E;color:#fff;animation:reuniaoDoDiaPisca 1.4s ease-in-out infinite !important;}
 .ini-quadro-item.no-dia:hover{border-color:#fff;}
+/* no tema claro, o apagar e acender deixava o card rosado: o card fica firme e um halo vermelho pulsa em volta (10/12/2026: "melhora essa pulsasao no tema light") */
+@keyframes reuniaoDoDiaHalo{0%{box-shadow:0 0 0 0 rgba(207,34,46,.5);}70%{box-shadow:0 0 0 9px rgba(207,34,46,0);}100%{box-shadow:0 0 0 0 rgba(207,34,46,0);}}
+:root:not([data-theme="dark"]) .ini-quadro-item.no-dia{animation-name:reuniaoDoDiaHalo !important;animation-duration:1.8s !important;animation-timing-function:ease-out !important;}
 .ini-quadro-item.no-dia .ini-quadro-dia{background:#fff;color:#000;}
 .ini-quadro-item.no-dia .hint,.ini-quadro-item.no-dia .ini-quadro-conteudo > svg{color:rgba(255,255,255,.85);}
 .ini-quadro-item.no-dia:hover,.ini-quadro-item.no-dia:focus-within{animation:none !important;}
@@ -11294,9 +11297,9 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .modal.registro-novo:has(.avisos-tela-topo){width:min(640px,100%);max-width:640px;}
 .modal.registro-novo:has(.avisos-tela-topo) .registro-corpo{max-height:70vh;overflow:auto;}
 .avisos-tela-abas{margin:0 0 12px;}
-.mural-linha{display:flex;align-items:flex-start;gap:4px;}
-.mural-linha>.meus-avisos-linha{flex:1;min-width:0;}
-.mural-linha-acoes{display:flex;gap:2px;padding-top:8px;opacity:.55;}
+.mural-linha{position:relative;}
+.mural-linha>.meus-avisos-linha{padding-bottom:34px;}
+.mural-linha-acoes{position:absolute;right:10px;bottom:6px;display:flex;gap:2px;opacity:.6;}
 .mural-linha:hover .mural-linha-acoes,.mural-linha-acoes:focus-within{opacity:1;}
 .mural-linha-acoes .btn{padding:5px 7px;}
 .mural-editar-texto{font:inherit;width:100%;}
