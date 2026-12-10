@@ -19,6 +19,7 @@ import { useCorreioDeTarefas } from './useCorreioDeTarefas';
 import { useMuralNovo } from './useMuralNovo';
 import { useNovidade } from '../../../comum/novidades';
 import { PopupDoPerfil } from './mesa/PopupDoPerfil';
+import { CentralDeNotificacoes } from '../telas/inicio/CentralDeNotificacoes';
 
 /**
  * O avatar no canto do cabeçalho (como o do Entregas e o do GitHub): as iniciais; aberto, a Minha página e sair. Sem o
@@ -29,7 +30,8 @@ function AvatarDaPessoa({ vm, abrirCentral }: { vm: ReturnType<typeof useCascaTa
   // as notificações na foto, em popup (10/12/2026, a novidade 'chamar-na-mesa': "essa aba de notificações eu quero trocar para a
   // foto de perfil e em formato de popup"), com os mesmos itens do menu de antes embaixo
   const popup = useNovidade('notificacoes-no-perfil');
-  if (popup) return (
+  if (popup) return (<>
+    <CentralDeNotificacoes />
     <PopupDoPerfil nome={vm.perfil.nome} foto={vm.perfil.foto} itens={[
       { rotulo: 'Minha conta', icone: 'usuario', onClick: () => vm.abrirPessoal('conta') },
       { rotulo: 'Minhas tarefas', icone: 'checklist', onClick: abrirCentral },
@@ -37,7 +39,7 @@ function AvatarDaPessoa({ vm, abrirCentral }: { vm: ReturnType<typeof useCascaTa
       'separador',
       { rotulo: vm.perfil.sair, icone: 'logOut', onClick: vm.trocarPessoa },
     ]} />
-  );
+  </>);
   return (
     <MenuSuspenso rotulo={vm.perfil.foto ? <img className="gh-avatar-foto" src={vm.perfil.foto} alt="" /> : vm.perfil.iniciais} className={'gh-avatar' + (vm.naPessoal ? ' ativo' : '')} dica={vm.perfil.nome} titulo={vm.perfil.nome} direita animado
       itens={[

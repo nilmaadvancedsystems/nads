@@ -5,12 +5,10 @@
 import { tarefas, usuarios } from '@nads/core';
 import { Icone, type NomeIcone } from '@nads/ui';
 import { useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router';
-import { BASE } from '../navegacao';
 import { ChamadaRecebida } from './MesaDoTreino';
 import { SeloDaChamada } from './JanelaDeChamar';
-import { mudarPopupDoPerfil, usePopupDoPerfilAberto } from './estadoDoPopup';
-import { abrirChamarNaMesa, useComunicadosRecentes, useMesaDoTreino } from './useMesaDoTreino';
+import { abrirCentralDeNotificacoes, mudarPopupDoPerfil, usePopupDoPerfilAberto } from './estadoDoPopup';
+import { abrirChamarNaMesa, useComunicadosRecentes, useMesaDoTreino, useNotificacoesPendentes } from './useMesaDoTreino';
 
 const m = tarefas.mesa;
 export interface ItemDoPerfil { rotulo: string; icone: NomeIcone; marcado?: boolean; onClick: () => void }
@@ -19,7 +17,6 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
   const aberto = usePopupDoPerfilAberto();
   const vm = useMesaDoTreino();
   const comunicados = useComunicadosRecentes();
-  const navegar = useNavigate();
   const caixa = useRef<HTMLDivElement>(null);
   const fechar = () => mudarPopupDoPerfil(false);
 
@@ -39,14 +36,20 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
   }, [aberto]);
 
   const pendentes = vm.pedemResposta;
+  // o sino à esquerda da foto, com o número do que espera a pessoa; abre as Notificações do Início
+  const noSino = useNotificacoesPendentes(pendentes);
   const temChamadas = vm.recebidas.length > 0 || !!vm.minha || vm.souJunior;
   return (
     <div ref={caixa} className="perfil-popup-lugar">
+      <button type="button" className="perfil-sino" title={noSino ? noSino + ' notificaç' + (noSino > 1 ? 'ões' : 'ão') + ' esperando você' : 'Notificações'}
+        aria-label={'Notificações' + (noSino ? ', ' + noSino + ' esperando você' : '')} onClick={() => { abrirCentralDeNotificacoes(); }}>
+        <Icone nome="sino" />
+        {noSino > 0 && <span className="perfil-popup-numero" aria-hidden="true">{noSino > 99 ? '99+' : noSino}</span>}
+      </button>
       <button type="button" className={'gh-avatar perfil-popup-botao' + (aberto ? ' ativo' : '')} aria-haspopup="dialog" aria-expanded={aberto}
         title={nome + (pendentes ? ' · ' + pendentes + ' chamada' + (pendentes > 1 ? 's' : '') + ' esperando você' : ' · notificações')}
         onClick={() => mudarPopupDoPerfil(!aberto)}>
         {foto ? <img className="gh-avatar-foto" src={foto} alt="" /> : usuarios.iniciais(nome)}
-        {pendentes > 0 && <span className="perfil-popup-numero" aria-label={pendentes + ' chamadas esperando'}>{pendentes}</span>}
       </button>
       {aberto && (
         <div className="perfil-popup" role="dialog" aria-label="Notificações">
@@ -75,12 +78,12 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
             <section className="perfil-popup-secao">
               <h4><Icone nome="sino" width={14} height={14} />Notificações</h4>
               {comunicados.length ? comunicados.map(a => (
-                <button key={a.id} type="button" className="perfil-popup-item" onClick={() => { fechar(); navegar(BASE + '/inicio?aba=notificacoes'); }}>
+                <button key={a.id} type="button" className="perfil-popup-item" onClick={() => { abrirCentralDeNotificacoes(); }}>
                   <Icone nome={a.icone} />
                   <span className="perfil-popup-item-texto"><b>{a.titulo}</b><span className="hint">{a.fixado ? 'Fixado · ' : ''}{a.por} · {a.quando}</span></span>
                 </button>
               )) : <p className="hint perfil-popup-vazio">Nada novo.</p>}
-              <button type="button" className="btn btn-ghost perfil-popup-todas" onClick={() => { fechar(); navegar(BASE + '/inicio?aba=notificacoes'); }}>Ver todas as notificações<Icone nome="chevronRight" /></button>
+              <button type="button" className="btn btn-ghost perfil-popup-todas" onClick={() => { abrirCentralDeNotificacoes(); }}>Ver todas as notificações<Icone nome="chevronRight" /></button>
             </section>
           </div>
           <nav className="perfil-popup-menu" aria-label="Conta">

@@ -10785,7 +10785,11 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 .mesa-botao-inicio{white-space:nowrap;font-variant-numeric:tabular-nums;}
 .drawer-mesa .drawer-contador{font-variant-numeric:tabular-nums;}
 /* o popup da foto de perfil */
-.perfil-popup-lugar{position:relative;}
+.perfil-popup-lugar{position:relative;display:flex;align-items:center;gap:6px;}
+.perfil-sino{position:relative;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink-2,var(--ink));cursor:pointer;}
+.perfil-sino:hover{background:var(--surface-3);color:var(--ink);}
+.perfil-sino svg{width:20px;height:20px;}
+.perfil-sino:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
 .perfil-popup-botao{position:relative;overflow:visible !important;}
 .perfil-popup-botao.ativo{outline:2px solid var(--accent);outline-offset:1px;}
 .perfil-popup-botao .gh-avatar-foto{border-radius:50%;}
@@ -10907,3 +10911,9 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 .mesa-historico-texto{margin:0;padding:10px 12px;border-radius:10px;background:var(--surface-2,var(--surface-3));white-space:pre-wrap;line-height:1.5;}
 .mesa-historico-print{display:block;max-width:100%;max-height:75vh;object-fit:contain;border:1px solid var(--border);border-radius:10px;cursor:zoom-in;}
 .mesa-historico-pe{display:flex;justify-content:flex-end;}
+/* A central de notificações em janela (10/12/2026, a novidade 'notificacoes-no-perfil'): larga, alta, com a lista das Notificações */
+.modal.central-notif{max-width:960px;height:min(86dvh,820px);display:flex;flex-direction:column;}
+.central-notif-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--border);}
+.central-notif-topo h3{display:flex;align-items:center;gap:8px;margin:0;font-size:var(--fs-16,16px);font-weight:700;}
+.central-notif-topo h3 svg{width:18px;height:18px;}
+.central-notif-corpo{flex:1;min-height:0;overflow:auto;padding:14px 18px 18px;}
