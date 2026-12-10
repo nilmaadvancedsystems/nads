@@ -1749,7 +1749,8 @@ service cloud.firestore {
         && d.keys().hasAll(['maquina', 'robo', 'acao', 'tarefa', 'por', 'porNome', 'em', 'status', 'expiraEm'])
         && d.status == 'pendente'
         && d.por == request.auth.uid
-        && d.maquina in ['servidor', 'nuvem', 'escritorio']
+        // o robô do PC do Vitor (10/12/2026): só pausar e retomar, só quem administra os robôs (pausa-remota-pc.js)
+        && (d.maquina in ['servidor', 'nuvem', 'escritorio'] || (d.maquina == 'pc-vitor' && d.acao in ['pausar', 'retomar'] && administraRobos()))
         && d.acao in ['pausar', 'retomar', 'rodar-agora', 'limpar-fila', 'reiniciar', 'atualizar', 'assistir', 'refazer', 'cancelar-item', 'na-frente', 'pedir-cliente', 'parar-tudo', 'retomar-tudo']
         && d.robo is string && d.robo.size() <= 40
         && d.tarefa is string && d.tarefa.size() <= 40
