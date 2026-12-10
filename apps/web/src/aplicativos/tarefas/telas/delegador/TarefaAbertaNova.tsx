@@ -444,11 +444,66 @@ function Anexos({ vm }: { vm: Vm }) {
 
 /** o passo 1 da tarefa nova: o cliente do menu (com a busca) ou o Avulso (o nome e o ✓); ou sem cliente */
 function QualCliente({ vm, seguir }: { vm: Vm; seguir: () => void }) {
+  const digitado = useNovidade('cliente-digitado');
   return (
     <div className="registro-corpo ini-qual-cliente">
-      <h2 className="ini-passo-titulo">Qual cliente vai ser essa tarefa?</h2>
-      <EscolherCliente vm={vm} depois={seguir} />
-      <button type="button" className="btn btn-ghost ini-sem-cliente" onClick={seguir}>Tarefa sem cliente<Icone nome="chevronRight" /></button>
+      {/* sem o título no dev (Vitor, 10/12/2026: "remove isso"): o campo já pergunta */}
+      {!digitado && <h2 className="ini-passo-titulo">Qual cliente vai ser essa tarefa?</h2>}
+      {digitado ? <DigitarCliente vm={vm} depois={seguir} /> : <>
+        <EscolherCliente vm={vm} depois={seguir} />
+        <button type="button" className="btn btn-ghost ini-sem-cliente" onClick={seguir}>Tarefa sem cliente<Icone nome="chevronRight" /></button>
+      </>}
+    </div>
+  );
+}
+
+/**
+ * O cliente digitado (a novidade 'cliente-digitado', só no dev): um campo só, o código ou o nome, com a lista embaixo (Enter ou
+ * clique escolhe; as setas andam). Marcando o Avulso, o mesmo campo vira o nome do cliente e o Próximo segue. Sem o "Tarefa sem
+ * cliente" (Vitor, 10/12/2026: "Nao existe tarefa sem cliente").
+ */
+function DigitarCliente({ vm, depois }: { vm: Vm; depois: () => void }) {
+  const [q, setQ] = useState('');
+  const [avulso, setAvulso] = useState(false);
+  const [marcada, setMarcada] = useState(0);
+  const achadas = q.trim() && !avulso ? vm.achadasPara(q.trim()).slice(0, 8) : [];
+  const escolher = (e: { codigo: number | null; nome: string }) => { vm.adicionarCliente(e); setQ(''); depois(); };
+  const proximo = () => {
+    if (avulso) { const n = q.trim(); if (n) escolher({ codigo: null, nome: n }); return; }
+    const e = achadas[marcada] || achadas[0];
+    if (e) escolher(e);
+  };
+  return (
+    <div className="ini-digitar-cliente">
+      <div className="ini-digitar-campo">
+        <label className="busca-curta larga">
+          <Icone nome={avulso ? 'usuario' : 'search'} />
+          <input type="text" autoFocus value={q} maxLength={150} spellCheck={false}
+            placeholder={avulso ? 'O nome do cliente avulso' : 'Digite o código ou o nome do cliente'}
+            aria-label={avulso ? 'O nome do cliente avulso' : 'O código ou o nome do cliente'}
+            onChange={e => { setQ(e.target.value); setMarcada(0); }}
+            onKeyDown={e => {
+              if (e.key === 'Enter') { e.preventDefault(); proximo(); }
+              if (e.key === 'ArrowDown' && achadas.length) { e.preventDefault(); setMarcada(m => Math.min(m + 1, achadas.length - 1)); }
+              if (e.key === 'ArrowUp' && achadas.length) { e.preventDefault(); setMarcada(m => Math.max(m - 1, 0)); }
+            }} />
+        </label>
+        {!avulso && q.trim() !== '' && (
+          <div className="ini-digitar-lista" role="listbox" aria-label="Clientes">
+            {achadas.map((e, i) => (
+              <button key={String(e.codigo) + e.nome} type="button" role="option" aria-selected={i === marcada} className={'popover-item' + (i === marcada ? ' on' : '')}
+                onMouseEnter={() => setMarcada(i)} onClick={() => escolher(e)}>
+                <span className="popover-texto"><b className="num">{e.codigo ?? '—'}</b> {e.nome}</span>
+              </button>
+            ))}
+            {!achadas.length && <p className="hint">Nenhum cliente com isso. Se não está no cadastro, marque Avulso.</p>}
+          </div>
+        )}
+      </div>
+      <div className="ini-digitar-rodape">
+        <label className="tdl-ja-fazendo"><input type="checkbox" checked={avulso} onChange={e => { setAvulso(e.target.checked); setMarcada(0); }} />Avulso (não está no cadastro)</label>
+        {avulso && <button type="button" className="btn btn-primary" disabled={!q.trim()} onClick={proximo}>Próximo<Icone nome="chevronRight" /></button>}
+      </div>
     </div>
   );
 }
