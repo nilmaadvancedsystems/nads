@@ -1,7 +1,7 @@
 // A central de notificações em janela (Vitor, 10/12/2026: "coloca isso em uma popup, a central de notificacoes"; a novidade
 // 'notificacoes-no-perfil', só no modo dev): a mesma lista das Notificações do Início (os filtros, os comunicados, as reuniões,
 // as cobranças e as dúvidas), aberta pelo sino ao lado da foto em qualquer tela. Monta os ViewModels do Início só enquanto aberta.
-import { Icone, MenuSuspenso, useJanela } from '@nads/ui';
+import { Icone, Interruptor, MenuSuspenso, useJanela } from '@nads/ui';
 import { useRef, useSyncExternalStore } from 'react';
 import { desligarSom, escolherSom, ouvirSom, SONS, somDesligado, somEscolhido } from '../../casca/mesa/alertaDaMesa';
 import { createPortal } from 'react-dom';
@@ -49,10 +49,11 @@ function EscolhaDoSom() {
       rotulo=""
       conteudo={() => (
         <div className="notif-filtro-caixa">
-          <label className="notif-som-ligar">
+          {/* a chave em lâmpada do pisca-pisca, também fora do Natal (Vitor, 10/12/2026: "usa aquela luzinha amarela do toggle de natal") */}
+          <div className="notif-som-ligar toggle-lampada">
             <span>Som das notificações</span>
-            <input type="checkbox" role="switch" checked={!desligado} onChange={e => desligarSom(!e.target.checked)} />
-          </label>
+            <Interruptor semTexto ligado={!desligado} onMudar={() => desligarSom(!desligado)} rotulo="Som das notificações" />
+          </div>
           {!desligado && <>
             <span className="notif-filtro-rotulo">Som</span>
             {SONS.map(x => (

@@ -11066,3 +11066,18 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .notif-filtro-caixa select.input{margin-bottom:4px;}
 .notif-filtro-limpar{margin-top:8px;align-self:flex-start;}
 .inbox-aviso{display:flex;align-items:center;gap:6px;margin:0;font-size:var(--fs-13,13px);}
+/* a lâmpada do pisca-pisca no lugar da chave, também no tema padrão (o som das notificações, 10/12/2026): as mesmas regras do
+   :root.natal .toggle-*, presas à .toggle-lampada */
+.toggle-lampada{--natal-fio-luz:light-dark(#3F5A47, #6E8C77);}
+.toggle-lampada .toggle-track{background:transparent;border-color:transparent;box-shadow:none !important;}
+.toggle-lampada .toggle-track::before{content:"";position:absolute;left:-2px;right:-2px;top:-3px;height:7px;border-bottom:1.5px solid var(--natal-fio-luz);border-radius:0 0 50% 50%;}
+.toggle-lampada .toggle-knob,.toggle-lampada .toggle-switch:active .toggle-knob,.toggle-lampada .toggle-switch[aria-checked="true"] .toggle-knob,.toggle-lampada .toggle-switch[aria-checked="true"]:active .toggle-knob{
+  left:50%;top:4px;width:11px;height:14px;margin-left:-5.5px;transform:none;border-radius:45% 45% 50% 50% / 35% 35% 65% 65%;
+  background:light-dark(#C9CED6, #4A4D55);box-shadow:inset 0 -2px 3px rgba(0,0,0,.12);opacity:.85;}
+.toggle-lampada .toggle-knob::before{content:"";position:absolute;left:50%;top:-3px;width:6px;height:4px;margin-left:-3px;border-radius:1.5px;background:var(--natal-fio-luz);}
+.toggle-lampada .toggle-switch[aria-checked="true"] .toggle-knob,.toggle-lampada .toggle-switch[aria-checked="true"]:active .toggle-knob{
+  background:radial-gradient(circle at 40% 35%, #FFF3C4, #FFC83D 55%, #F0A21C);opacity:1;
+  box-shadow:0 0 8px 2px #FFC83D99, 0 0 16px 4px #FFC83D44;animation:natal-lampada 2.8s ease-in-out infinite alternate !important;}
+.toggle-lampada .toggle-switch:hover .toggle-track{box-shadow:none !important;}
+.toggle-lampada .toggle-switch:hover .toggle-knob{filter:drop-shadow(0 0 3px #FFC83D88);}
+@media (prefers-reduced-motion:reduce){.toggle-lampada .toggle-switch[aria-checked="true"] .toggle-knob{animation:none !important;}}
