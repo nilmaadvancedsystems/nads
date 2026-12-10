@@ -415,6 +415,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (tipo === 'abrirPrograma') return abrirPrograma(id, p);
     if (tipo === 'rescisaoDp') return rescisaoDp(id, p, codigo);
     if (tipo === 'inssFuncionarioDp') return inssFuncionarioDp(id, p, codigo);
+    if (tipo === 'feriasDp') return feriasDp(id, p, codigo);
     if (tipo === 'conferirRescisao') return conferirRescisao(id, p, codigo);
     if (tipo === 'substituirContas') return substituirContas(id, p, codigo);
     if (tipo === 'integracaoContabil') return integracaoContabil(id, p, codigo);
@@ -1405,6 +1406,34 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
     await banco.atualizar(id, { status: 'pronto', erro: '', resultado: 'INSS por funcionário de ' + mesAno.slice(0, 2) + '/' + mesAno.slice(2), formato: String(r.formato || '').slice(0, 60), arquivos: { inss: { status: 'pronto', nome: path.basename(arquivo), tamanho: buf.length, partes: g.partes, erro: '' } }, passos, andamento: fim('pronto'), fimEm: agora() });
     log('Alterdata: INSS por funcionário', codigo, p.competencia, id);
+  }
+
+  /** Os recibos de férias do DP em planilha (10/12/2026, o "PUXAR RELATORIO DE FERIAS" que o Vitor gravou): a empresa e o período
+   * (as férias iniciadas nele, de todos os funcionários, os demitidos também); a planilha volta em partes/ferias-nnn. Só gera o
+   * relatório: não grava nada no DP. */
+  async function feriasDp(id, p, codigo) {
+    const fim = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
+    const mes = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
+    if (!mes.test(p.competencia || '') || !mes.test(p.ate || p.competencia) || (p.ate || p.competencia) < p.competencia) { await banco.atualizar(id, { status: 'erro', erro: 'período inválido', andamento: fim('erro'), fimEm: agora() }); return; }
+    const ate = p.ate || p.competencia;
+    const ultimo = new Date(Date.UTC(+ate.slice(0, 4), +ate.slice(5, 7), 0)).getUTCDate();
+    const inicio = '01' + p.competencia.slice(5, 7) + p.competencia.slice(0, 4);
+    const fimP = String(ultimo).padStart(2, '0') + ate.slice(5, 7) + ate.slice(0, 4);
+    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'férias ' + codigo, clique: '', em: agora() } });
+    const pasta = pastaVazia(pastaDoPedido(id));
+    const destino = path.join(pasta, 'Ferias ' + codigo + ' ' + p.competencia + ' a ' + ate + '.xlsx');
+    const passos = [];
+    const r = await comPrazo('feriasDp', { codigo, inicio, fim: fimP, destino }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
+    const arquivo = r.arquivo && fs.existsSync(r.arquivo) ? r.arquivo : destino;   // o roteiro pode trocar a extensão (xls)
+    if (!r.ok || !fs.existsSync(arquivo)) {
+      await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'a planilha não saiu').slice(0, 500), diag: Array.isArray(r.diag) ? r.diag.slice(0, 40) : [], passos, andamento: fim('erro'), fimEm: agora() });
+      return;
+    }
+    const buf = fs.readFileSync(arquivo);
+    const g = await banco.gravarArquivo(id, 'ferias', buf, path.basename(arquivo), 'ferias');
+    if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: 'férias iniciadas de ' + inicio.slice(0, 2) + '/' + inicio.slice(2, 4) + '/' + inicio.slice(4) + ' a ' + fimP.slice(0, 2) + '/' + fimP.slice(2, 4) + '/' + fimP.slice(4), formato: String(r.formato || '').slice(0, 60), arquivos: { ferias: { status: 'pronto', nome: path.basename(arquivo), tamanho: buf.length, partes: g.partes, erro: '' } }, passos, andamento: fim('pronto'), fimEm: agora() });
+    log('Alterdata: férias', codigo, p.competencia, ate, id);
   }
 
   return {

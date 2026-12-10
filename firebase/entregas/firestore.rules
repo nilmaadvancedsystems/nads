@@ -1990,8 +1990,9 @@ service cloud.firestore {
       allow create: if cria4(request.resource.data);
       // o TRCT da rescisão do DP em planilha (02/12/2026, o caminho que o Vitor gravou): a empresa e o período; só gera o
       // relatório (não grava nada no DP); a planilha volta em partes/rescisao-nnn
-      // e a Conferência INSS por Funcionário do DP (10/12/2026, a gravação do Vitor): os mesmos campos, um mês só
-      function cria5(d) { return d.tipo in ['rescisaoDp', 'inssFuncionarioDp'] && (ehAdmin() || doSetor('contabil') || doSetor('dp'))
+      // e a Conferência INSS por Funcionário do DP (10/12/2026, a gravação do Vitor): os mesmos campos, um mês só; e os recibos de
+      // férias do DP (10/12/2026, "puxar as férias"): os mesmos campos, as férias iniciadas no período
+      function cria5(d) { return d.tipo in ['rescisaoDp', 'inssFuncionarioDp', 'feriasDp'] && (ehAdmin() || doSetor('contabil') || doSetor('dp'))
         && d.status == 'pendentePc'
         && d.criadoPorUid == request.auth.uid
         && d.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'competencia', 'ate', 'criadoEm', 'criadoPor', 'criadoPorUid'])
