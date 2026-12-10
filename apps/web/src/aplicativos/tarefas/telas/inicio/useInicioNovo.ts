@@ -509,7 +509,14 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
   const norma = tipo === 'aviso' && jeito === 'norma';
   const extras: tarefas.ExtrasDoComunicado = { tipo, titulo, link: tipo === 'aviso' ? '' : link, quando: tipo === 'reuniao' && dia && hora ? dia + 'T' + hora : '', pedeConfirmacao: devAviso ? tipo !== 'reuniao' : pedeConfirmacao, para, jeito, comPdf: norma && !!pdf };
   // o menu do Tipo: os jeitos do aviso (o aviso não tem link; a norma leva o PDF), o estudo e o comunicado
-  const opcoes = [
+  // no dev, o aviso normal, o de datas (recesso) e o comunicado viram um só, o Comunicado (Vitor, 10/12/2026: "aviso normal,
+  // recesso, comunicado, a mesma coisa, pode deixar em uma coisa so: Comunicado"); ficam a norma e o estudo
+  const umComunicado = useNovidade('notificacoes-no-perfil');
+  const opcoes = umComunicado ? [
+    { tipo: 'aviso' as const, jeito: 'normal' as const, rotulo: 'Comunicado' },
+    ...tarefas.JEITOS_DO_AVISO.filter(j => j.valor === 'norma').map(j => ({ tipo: 'aviso' as const, jeito: j.valor, rotulo: j.rotulo })),
+    ...tarefas.TIPOS_DE_COMUNICADO.filter(t => t.valor === 'estudo').map(t => ({ tipo: t.valor, jeito: 'normal' as const, rotulo: t.rotulo })),
+  ] : [
     ...tarefas.JEITOS_DO_AVISO.map(j => ({ tipo: 'aviso' as const, jeito: j.valor, rotulo: j.rotulo })),
     ...tarefas.TIPOS_DE_COMUNICADO.filter(t => t.valor === 'estudo' || t.valor === 'geral').map(t => ({ tipo: t.valor, jeito: 'normal' as const, rotulo: t.rotulo })),
   ];
