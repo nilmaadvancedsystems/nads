@@ -4,7 +4,7 @@
 import { tarefas } from '@nads/core';
 import { BotaoFechar, Icone, useJanela } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
-import { MarcarPrint, type ControleDoPrint } from './MarcarPrint';
+import { AnexoDoPrint, ComentarPrint, comentariosDoPrint, exportarPrint, type MarcaDoPrint } from './MarcarPrint';
 import { fecharChamarNaMesa, type VmDaMesa } from './useMesaDoTreino';
 
 const m = tarefas.mesa;
@@ -41,10 +41,15 @@ export function JanelaDeChamar({ vm }: { vm: VmDaMesa }) {
   const ref = useRef<HTMLDivElement>(null);
   useJanela(ref, fecharChamarNaMesa);
   const [texto, setTexto] = useState('');
-  const [print, setPrint] = useState<string | null>(null);
+  const [print, setPrintBruto] = useState<string | null>(null);
+  const [marcas, setMarcas] = useState<MarcaDoPrint[]>([]);
+  const [comentando, setComentando] = useState(false);
+  // com o print, a dúvida some e fica o "Adicionar descrição" (Vitor, 10/12/2026: "ao colar imagem, tira o input de duvida,
+  // depois algo para adicionar descricao")
+  const [comDescricao, setComDescricao] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [arrastando, setArrastando] = useState(false);
-  const controle = useRef<ControleDoPrint>(null);
+  const setPrint = (p: string | null) => { setPrintBruto(p); setMarcas([]); if (!p) setComentando(false); };
   const aberta = vm.minha;
 
   // o Ctrl+V de imagem em qualquer lugar da janela
@@ -62,10 +67,12 @@ export function JanelaDeChamar({ vm }: { vm: VmDaMesa }) {
 
   const enviar = async (soChamar: boolean) => {
     setEnviando(true);
-    const imagem = soChamar || !print ? null : controle.current?.exportar() || null;
-    const ok = await vm.chamar(soChamar ? '' : texto, imagem);
+    const imagem = soChamar || !print ? null : (await exportarPrint(print, marcas)) || null;
+    // os comentários do print vão também no texto ("No print: 1. ..."), para ler sem abrir a imagem
+    const completo = [texto.trim(), print ? comentariosDoPrint(marcas) : ''].filter(Boolean).join('\n\n');
+    const ok = await vm.chamar(soChamar ? '' : completo, imagem);
     setEnviando(false);
-    if (ok) { setTexto(''); setPrint(null); }
+    if (ok) { setTexto(''); setPrint(null); setComDescricao(false); }
   };
 
   const primeiro = vm.supervisor?.curto || '';
@@ -126,16 +133,21 @@ export function JanelaDeChamar({ vm }: { vm: VmDaMesa }) {
 
         {vm.supervisor && !aberta && (
           <div className="mesa-janela-corpo">
-            <label className="mesa-rotulo" htmlFor="mesa-duvida">A dúvida <span className="hint">(opcional)</span></label>
-            {/* o print cola direto na dúvida (Vitor, 10/12/2026: "o print ele ja vai poder colar em detalhes, deixa no place holder
-                essa opcao"): Ctrl+V em qualquer lugar da janela, ou arrastar a imagem para cá */}
-            <textarea id="mesa-duvida" className={'mesa-texto' + (arrastando ? ' arrastando' : '')} value={texto} maxLength={m.MAIOR_DUVIDA} autoFocus rows={4}
-              placeholder={'Conte para ' + primeiro + ' o que está travando (ou só chame).\nPode colar um print aqui (Ctrl+V): depois dá para circular, apontar com a seta e escrever por cima.'}
-              onChange={e => setTexto(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void enviar(false); } }}
-              onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setArrastando(true); } }} onDragLeave={() => setArrastando(false)}
-              onDrop={e => { const f = Array.from(e.dataTransfer.files).find(x => x.type.startsWith('image/')); setArrastando(false); if (f) { e.preventDefault(); void lerImagem(f).then(setPrint); } }} />
-            {print && <MarcarPrint ref={controle} src={print} tirar={() => setPrint(null)} />}
+            {print && <AnexoDoPrint src={print} marcas={marcas} comentar={() => setComentando(true)} tirar={() => setPrint(null)} />}
+            {print && comentando && <ComentarPrint src={print} marcas={marcas} mudar={setMarcas} fechar={() => setComentando(false)} />}
+            {(!print || comDescricao || texto) ? (<>
+              <label className="mesa-rotulo" htmlFor="mesa-duvida">{print ? 'A descrição' : 'A dúvida'} <span className="hint">(opcional)</span></label>
+              {/* o print cola direto na dúvida (Vitor, 10/12/2026: "o print ele ja vai poder colar em detalhes, deixa no place holder
+                  essa opcao"): Ctrl+V em qualquer lugar da janela, ou arrastar a imagem para cá */}
+              <textarea id="mesa-duvida" className={'mesa-texto' + (arrastando ? ' arrastando' : '')} value={texto} maxLength={m.MAIOR_DUVIDA} autoFocus rows={print ? 2 : 4}
+                placeholder={print ? 'Conte o que está acontecendo (opcional)' : 'Conte para ' + primeiro + ' o que está travando (ou só chame).\nPode colar um print aqui (Ctrl+V): depois é só clicar no que está errado e comentar.'}
+                onChange={e => setTexto(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void enviar(false); } }}
+                onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setArrastando(true); } }} onDragLeave={() => setArrastando(false)}
+                onDrop={e => { const f = Array.from(e.dataTransfer.files).find(x => x.type.startsWith('image/')); setArrastando(false); if (f) { e.preventDefault(); void lerImagem(f).then(setPrint); } }} />
+            </>) : (
+              <button type="button" className="btn btn-sm btn-ghost mesa-mais-descricao" onClick={() => setComDescricao(true)}><Icone nome="plus" />Adicionar descrição</button>
+            )}
             {/* os dois juntos, à direita (Vitor, 10/12/2026: "deixa os botoes um do lado do outro") */}
             <footer className="mesa-janela-pe mesa-janela-pe-juntos">
               <button type="button" className="btn btn-outline" disabled={enviando} onClick={() => void enviar(true)} title={'Chama ' + primeiro + ' sem detalhar'}>

@@ -10844,6 +10844,38 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 .mesa-quem-opcao{display:inline-flex;align-items:center;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font:inherit;font-size:var(--fs-13,13px);font-weight:500;cursor:pointer;transition:background .12s,border-color .12s,color .12s;}
 .mesa-quem-opcao:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--border));}
 .mesa-quem-opcao.ativa{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff);cursor:default;}
+/* o print como anexo e a tela de comentar, no jeito do Claude (10/12/2026: "deixa parecido com o do Claude, ele ja le o que ta na
+   tela"; "deixa o anexo, a pessoa clicando em comentar, ela comenta a imagem") */
+.mesa-anexo{display:flex;gap:12px;align-items:center;padding:10px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2,var(--surface));}
+.mesa-anexo-miniatura{flex:none;padding:0;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface-3);cursor:zoom-in;line-height:0;max-height:84px;}
+.mesa-anexo-miniatura:hover{border-color:var(--accent);}
+.mesa-anexo-miniatura canvas{display:block;}
+.mesa-anexo-info{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1;}
+.mesa-anexo-info .hint{margin:0;font-size:var(--fs-12,12px);}
+.mesa-anexo-acoes{display:flex;gap:6px;margin-top:2px;}
+.mesa-mais-descricao{align-self:flex-start;}
+.mesa-comentar-fundo{z-index:80;}
+.mesa-comentar{display:flex;flex-direction:column;width:min(1240px,calc(100vw - 32px));height:calc(100vh - 32px);background:var(--surface);border-radius:14px;box-shadow:var(--shadow-lg);overflow:hidden;}
+.mesa-comentar-topo{display:flex;align-items:center;gap:8px;padding:12px 14px 12px 20px;border-bottom:1px solid var(--border);}
+.mesa-comentar-topo > div{flex:1;min-width:0;}
+.mesa-comentar-topo h3{margin:0;font-size:var(--fs-16,16px);font-weight:700;padding:0;border:0;}
+.mesa-comentar-topo .hint{margin:2px 0 0;padding:0;}
+.mesa-comentar-area{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--surface-3);overflow:hidden;}
+.mesa-comentar-imagem{position:relative;flex:none;cursor:crosshair;touch-action:none;user-select:none;box-shadow:0 2px 14px rgba(0,0,0,.18);border-radius:4px;}
+.mesa-comentar-imagem > img{display:block;width:100%;height:100%;pointer-events:none;border-radius:4px;}
+.mesa-comentar-sob{position:absolute;border:2px solid #2f7de1;background:rgba(47,125,225,.10);border-radius:4px;pointer-events:none;}
+.mesa-comentar-sob.arrastando{border-style:dashed;}
+.mesa-comentar-marca{position:absolute;border:2.5px solid #e5252a;border-radius:4px;background:rgba(229,37,42,.06);cursor:pointer;}
+.mesa-comentar-marca.ativa{box-shadow:0 0 0 3px rgba(229,37,42,.25);}
+.mesa-comentar-numero{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:#e5252a;color:#fff;font-size:11px;font-weight:700;line-height:1;}
+.mesa-comentar-marca > .mesa-comentar-numero{position:absolute;left:-11px;top:-11px;box-shadow:0 0 0 2px #fff;}
+.mesa-comentar-dito{position:absolute;left:-2px;top:calc(100% + 4px);max-width:260px;padding:3px 8px;border-radius:6px;background:#fff;border:1px solid #e5252a;color:#e5252a;font-size:12px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.12);}
+.mesa-comentar-balao{position:absolute;z-index:2;width:280px;padding:8px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow-floating);cursor:default;}
+.mesa-comentar-balao textarea{width:100%;resize:none;border:1px solid var(--border);border-radius:8px;padding:6px 8px;font:inherit;font-size:var(--fs-13,13px);background:var(--surface);color:var(--ink);}
+.mesa-comentar-balao textarea:focus{outline:none;border-color:var(--accent);}
+.mesa-comentar-balao-pe{display:flex;align-items:center;gap:6px;margin-top:6px;}
+.mesa-comentar-lista{flex:none;display:flex;flex-wrap:wrap;align-content:flex-start;gap:6px 16px;margin:0;padding:10px 20px;border-top:1px solid var(--border);list-style:none;font-size:var(--fs-13,13px);height:64px;overflow:auto;}
+.mesa-comentar-lista li{display:flex;align-items:center;gap:6px;}
 /* o Nova tarefa do Painel pergunta antes: tarefa ou pedir documentos (10/12/2026: "pessoal ta confundindo em qual situacao usar qual") */
 .ini-o-que{width:min(560px,calc(100vw - 32px));padding:18px 20px 20px;}
 .ini-o-que-topo{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}

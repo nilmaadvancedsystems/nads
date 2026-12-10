@@ -259,3 +259,5 @@ export function lerChamada(id: string, x: Record<string, unknown> | undefined): 
     ...(x.encerradaEm ? { encerradaEm: s(x.encerradaEm) } : {}),
   };
 }
+
+export * from './regioes';
