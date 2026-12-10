@@ -551,10 +551,12 @@ def exportar(prev):
         falhar('o "Imprimir para arquivo" não ligou o tipo do arquivo')
     tipos = ComboBoxWrapper(cx).item_texts()
     diag('os tipos do arquivo: ' + ' | '.join(tipos))
-    # o que o Vitor escolheu: "Xlsx Dados Arquivo"; sem ele, outro xlsx/xls de dados
-    pref = [x for x in tipos if norm(x) == 'xlsx dados arquivo'] + [x for x in tipos if 'xlsx' in norm(x)] + [x for x in tipos if 'xls' in norm(x)]
+    # 10/12/2026, na 49: o "Xlsx Dados Arquivo" traz só as verbas, sem o cabeçalho de cada recibo (o funcionário, o gozo). O
+    # "XLS Relatório Arquivo" (o do TRCT) mantém o desenho do recibo; sem ele, outro de relatório, e só por último os de dados
+    rel = [x for x in tipos if 'relat' in norm(x) and 'xls' in norm(x)]
+    pref = sorted(rel, key=lambda x: (norm(x) != 'xls relatorio arquivo', 'xlsx' in norm(x))) + [x for x in tipos if 'xls' in norm(x) and x not in rel]
     if not pref:
-        falhar('não achei o "Xlsx Dados Arquivo" (tipos: ' + ' | '.join(tipos) + ')')
+        falhar('não achei o "XLS Relatório Arquivo" (tipos: ' + ' | '.join(tipos) + ')')
     FORMATO['tipo'] = pref[0]
     DESTINO = os.path.splitext(DESTINO)[0] + ('.xlsx' if 'xlsx' in norm(pref[0]) else '.xls')
     try:
