@@ -438,17 +438,17 @@ def _janelas_dentro(h):
     return ' | '.join(sorted({classe(c) + ('"' + texto(c)[:40] + '"' if texto(c) else '') for c in filhos(h) if win32gui.IsWindowVisible(c)}))[:1200]
 
 
-def _campo_do_periodo(h):
-    """O campo do período (TcxCustomInnerTextEdit dentro da TSelecaoPeriodo), pela janela do Windows."""
+def _campos_do_periodo(h):
+    """Os campos do período (TcxCustomInnerTextEdit dentro da TSelecaoPeriodo), da esquerda para a direita: o início e o fim
+    (10/12/2026, na 49: o primeiro da lista do Windows era o fim, e o mês digitado ali voltava no ENTER)."""
+    r = []
     for p in filhos(h):
         try:
             if classe(p) == 'TSelecaoPeriodo' and win32gui.IsWindowVisible(p):
-                for c in filhos(p):
-                    if classe(c) == 'TcxCustomInnerTextEdit' and win32gui.IsWindowVisible(c):
-                        return c
+                r += [c for c in filhos(p) if classe(c) == 'TcxCustomInnerTextEdit' and win32gui.IsWindowVisible(c)]
         except Exception:
             continue
-    return None
+    return sorted(set(r), key=lambda c: (win32gui.GetWindowRect(c)[1] // 20, win32gui.GetWindowRect(c)[0]))
 
 
 def selecionar(h):
@@ -477,37 +477,44 @@ def selecionar(h):
         falhar('cliquei na Folha de Pagamento e o botão "Folha" (TipoListagem) não apareceu; a página é ' + (pagina(h) or '?'))
     passo('Folha')
     clicar_janela(fo, 'Folha')
-    ed = esperar(lambda: _campo_do_periodo(h), 15)
-    if not ed:
+    eds = esperar(lambda: _campos_do_periodo(h), 15)
+    if not eds:
         diag('a página depois da Folha: ' + pagina(h))
         diag('as janelas dentro: ' + _janelas_dentro(h))
         falhar('não achei o período da folha (a página é ' + (pagina(h) or '?') + ')')
-    # 10/12/2026, na 49: o mês digitado não pegou e a folha saiu do mês de hoje (12/2026); o texto do campo não se lia pelo Windows,
-    # e a conferência deixava passar. Agora lê pelo UI Automation (como as datas das férias) e só segue com o mês pedido na tela
+    # 10/12/2026, na 49: o mês digitado não pegou (caiu no campo do fim) e a folha saiu do mês de hoje. Agora: o início (o campo da
+    # esquerda) com o dia 1 e o fim (o da direita) com o último dia do mês, lidos pelo UI Automation, e só segue com os dois na tela
+    import calendar
+    FIM = '%02d' % calendar.monthrange(int(INICIO[4:]), int(INICIO[2:4]))[1] + INICIO[2:]
     def datas_na_tela():
-        r = [valor(e) for e in itens(h) if tipo(e) == 'Edit' and sum(ch.isdigit() for ch in valor(e)) >= 6]
-        return r + [texto(ed)]
+        return [''.join(ch for ch in valor(e) if ch.isdigit()) for e in itens(h) if tipo(e) == 'Edit' and sum(ch.isdigit() for ch in valor(e)) >= 8]
 
-    def tem_o_mes():
-        return any(''.join(ch for ch in d if ch.isdigit()).startswith(INICIO) for d in datas_na_tela())
-    passo('mês ' + INICIO[2:4] + '/' + INICIO[4:])
-    for jeito in ('{HOME}', '^a', '{HOME}+{END}{DEL}{HOME}'):
-        x0, y0, x1, y1 = win32gui.GetWindowRect(ed)
-        na_frente(h, (x0 + x1) // 2, (y0 + y1) // 2)
-        clicar_janela(ed, 'período')
-        time.sleep(.3)
-        keyboard.send_keys(jeito + INICIO, pause=0.05)
-        time.sleep(.5)
-        if tem_o_mes():
-            break
-    diag('o período na tela: ' + ' | '.join(datas_na_tela()))
-    if not tem_o_mes():
-        falhar('o mês ' + INICIO[2:4] + '/' + INICIO[4:] + ' não ficou no período (na tela: ' + ' | '.join(datas_na_tela())[:120] + ')')
-    keyboard.send_keys('{ENTER}', pause=0.05)
+    def ok():
+        ds = datas_na_tela()
+        return INICIO in ds and (len(eds) < 2 or FIM in ds)
+
+    def digitar(ed, data, oque):
+        for jeito in ('{HOME}', '^a', '{HOME}+{END}{DEL}{HOME}'):
+            x0, y0, x1, y1 = win32gui.GetWindowRect(ed)
+            na_frente(h, (x0 + x1) // 2, (y0 + y1) // 2)
+            clicar_janela(ed, oque)
+            time.sleep(.3)
+            keyboard.send_keys(jeito + data, pause=0.05)
+            time.sleep(.5)
+            if data in datas_na_tela():
+                return True
+        return False
+    passo('mês ' + INICIO[2:4] + '/' + INICIO[4:] + ' (' + INICIO[:2] + ' a ' + FIM[:2] + ')')
+    if not digitar(eds[0], INICIO, 'início do período'):
+        falhar('o início ' + INICIO + ' não ficou no período (na tela: ' + ' | '.join(datas_na_tela()) + ')')
+    if len(eds) > 1 and not digitar(eds[1], FIM, 'fim do período'):
+        falhar('o fim ' + FIM + ' não ficou no período (na tela: ' + ' | '.join(datas_na_tela()) + ')')
+    keyboard.send_keys('{TAB}', pause=0.05)
     time.sleep(.8)
-    if not tem_o_mes():
-        falhar('depois do ENTER, o período mudou (na tela: ' + ' | '.join(datas_na_tela())[:120] + ')')
-    passo('o período na tela: ' + ' | '.join(d for d in datas_na_tela() if d)[:120])
+    diag('o período na tela: ' + ' | '.join(datas_na_tela()))
+    if not ok():
+        falhar('o período não ficou de ' + INICIO + ' a ' + FIM + ' (na tela: ' + ' | '.join(datas_na_tela()) + ')')
+    passo('o período na tela: ' + INICIO[:2] + '/' + INICIO[2:4] + '/' + INICIO[4:] + ' a ' + FIM[:2] + '/' + FIM[2:4] + '/' + FIM[4:])
     avancar(h, 'período da folha')
 
 
