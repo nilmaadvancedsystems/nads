@@ -35,7 +35,7 @@ const BolhaDaMao = ({ x, y }: { x: number; y: number }) => (
 
 const PASSOS = [
   { titulo: 'Precisa de alguém? Chama!', texto: 'Para tirar uma dúvida ou só chamar o coleguinha até a sua mesa.' },
-  { titulo: 'Abra o suporte e toque na mãozinha', texto: 'O suporte fica no canto de baixo da tela. Experimente clicar nele.' },
+  { titulo: 'Abra o suporte e toque na mãozinha', texto: 'O suporte fica no canto de baixo da tela. Ao abrir, a mãozinha aparece do lado do X: clique nela.' },
   { titulo: 'Cole um print e comente', texto: 'No print, aponte o que está errado e comente. Experimente: clique numa linha.' },
   { titulo: 'Conte a dúvida ou só chame', texto: 'O print comentado vai junto com a dúvida. Sem dúvida? O Só chamar chama o coleguinha.' },
   { titulo: 'A resposta vem na hora', texto: 'Esta é a tela de quem vai ajudar: responde Já vou, ou pede 1, 5 ou 10 minutos.' },
@@ -62,6 +62,14 @@ export function ApresentacaoDoChama({ quem, quando, aoTerminar }: { quem: string
     return () => window.clearTimeout(t);
   }, [anda]);
 
+  // o suporte abre sozinho para a mãozinha aparecer, se a pessoa não clicar antes
+  const espera = passo === 1 && !feito;
+  useEffect(() => {
+    if (!espera) return;
+    const t = window.setTimeout(() => setFeito('aberto'), 1800);
+    return () => window.clearTimeout(t);
+  }, [espera]);
+
   const cena = passo === 0 ? (
     <button type="button" className="chama-solta" aria-label="Fazer um carinho nas corujinhas" onClick={() => setFeito(f => f + '.')}>
       <svg key={feito} className={'cj-quadro' + (feito ? ' chama-pula' : '')} viewBox="4 10 192 148" width="280" height="216" aria-hidden="true">
@@ -81,7 +89,14 @@ export function ApresentacaoDoChama({ quem, quando, aoTerminar }: { quem: string
     <TelaDaCoruja>
       <Linhas />
       {feito && <div className="chama-balao"><b>Suporte</b><span /><span /></div>}
-      {feito && <button type="button" className="btn suporte-botao-mesa cj-tocar" aria-label="Chama" onClick={() => ir(2)}><Icone nome="mao" /></button>}
+      {/* a mãozinha em destaque (Vitor, 10/12/2026: "detalha na animacao essa mao"): a tela escurece, ela cresce, acena, e a seta mostra */}
+      {feito && <>
+        <div className="chama-escuro" aria-hidden="true" />
+        <span className="chama-rotulo" aria-hidden="true"><b>Mãozinha do Chama</b>Clique aqui
+          <svg viewBox="0 0 44 30" width="44" height="30"><path d="M2 6 C18 2 32 8 37 24 M28 18 L38 26 L42 14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </span>
+        <button type="button" className="btn suporte-botao-mesa chama-mao" aria-label="Chama" onClick={() => ir(2)}><Icone nome="mao" /></button>
+      </>}
       <button type="button" className={'btn btn-primary suporte-botao' + (feito ? '' : ' cj-tocar')} aria-label={feito ? 'Fechar o suporte' : 'Suporte'} onClick={() => setFeito(f => (f ? '' : 'aberto'))}>
         <Icone nome={feito ? 'x' : 'mensagem'} />
       </button>

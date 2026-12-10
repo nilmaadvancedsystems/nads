@@ -11430,6 +11430,17 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .chama-tela .suporte-botao,.chama-tela .suporte-botao-mesa{position:absolute;z-index:1;right:10px;bottom:10px;width:38px;height:38px;}
 .chama-tela .suporte-botao-mesa{right:56px;}
 .chama-tela .suporte-botao svg,.chama-tela .suporte-botao-mesa svg{width:18px;height:18px;}
+.chama-escuro{position:absolute;inset:0;z-index:1;background:rgba(20,20,24,.62);animation:chama-aparece .3s .35s ease-out both !important;}
+@keyframes chama-aparece{from{opacity:0;}to{opacity:1;}}
+.chama-tela .chama-mao.suporte-botao-mesa{z-index:2;right:54px;bottom:8px;width:58px;height:58px;background:#fff;color:#2E7D4F;border-color:#2E7D4F;animation:chama-mao-cresce .45s .4s cubic-bezier(.34,1.56,.64,1) both,chama-mao-aneis 1.6s 1s ease-out infinite !important;}
+.chama-tela .chama-mao.suporte-botao-mesa svg{width:32px;height:32px;transform-origin:50% 85%;animation:chama-mao-acena .5s .9s ease-in-out infinite alternate !important;}
+@keyframes chama-mao-cresce{from{transform:scale(.6);}to{transform:scale(1);}}
+@keyframes chama-mao-aneis{0%{box-shadow:0 0 0 0 rgba(255,255,255,.75);}100%{box-shadow:0 0 0 18px rgba(255,255,255,0);}}
+@keyframes chama-mao-acena{from{transform:rotate(-13deg);}to{transform:rotate(15deg);}}
+.chama-rotulo{position:absolute;z-index:2;left:16px;bottom:52px;display:flex;flex-direction:column;color:#fff;font-size:12px;line-height:1.35;animation:chama-sobe .3s .7s ease-out both !important;}
+.chama-rotulo b{font-size:14px;}
+.chama-rotulo svg{position:absolute;left:138px;top:14px;animation:chama-seta .6s ease-in-out infinite alternate !important;}
+@keyframes chama-seta{from{transform:translate(0,0);}to{transform:translate(5px,4px);}}
 .chama-balao{position:absolute;right:10px;bottom:56px;display:flex;flex-direction:column;gap:7px;width:120px;padding:9px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface);font-size:11px;animation:chama-sobe .25s ease-out both !important;}
 .chama-balao span{height:7px;border-radius:4px;background:color-mix(in srgb,var(--ink) 9%,transparent);}
 .chama-balao span:last-child{width:60%;}
