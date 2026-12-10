@@ -157,6 +157,7 @@ def trazer_para_tela(prog, log=print):
     """A janela do programa fora da tela ou minimizada (10/12/2026: o DP do Vitor não abria pela barra de tarefas depois que a
     resolução do PC mudou para 1366x768): restaura, põe dentro da área da tela e traz para a frente. A travada (não responde) e a
     escondida ficam como estão: não fecha nem finaliza nada. Devolve a lista das janelas, em texto, para quem pediu ver."""
+    import ctypes
     ax0, ay0, ax1, ay1 = _area_da_tela()
     aw, ah = ax1 - ax0, ay1 - ay0
     linhas, mexeu = [], []
@@ -172,7 +173,7 @@ def trazer_para_tela(prog, log=print):
             x0, y0, x1, y1 = win32gui.GetWindowRect(h)
             mexeu.append('restaurei "' + tit[:40] + '"')
         # maximizada (o Windows põe a borda em -8 ou -16, fora da área) está na tela: não mexe
-        if win32gui.IsZoomed(h):
+        if ctypes.windll.user32.IsZoomed(h):
             continue
         w, hh = x1 - x0, y1 - y0
         cx, cy = (x0 + x1) // 2, (y0 + y1) // 2

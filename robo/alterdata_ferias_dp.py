@@ -368,26 +368,47 @@ def marcado(e):
         return None
 
 
+def pagina(h):
+    """A página do assistente que está à mostra (TPage visível): TipoFerias, SelecaoReciboFerias, ParametrosFeriasZeradas..."""
+    for c in filhos(h):
+        try:
+            if classe(c) == 'TPage' and win32gui.IsWindowVisible(c):
+                return texto(c)
+        except Exception:
+            continue
+    return ''
+
+
 def selecionar(h):
-    rec = por_nome(h, 'Recibo', ('Button',))
-    if not rec:
-        diag('os botões: ' + ' | '.join(nome(e) for e in itens(h) if tipo(e) == 'Button')[:1200])
-        falhar('não achei o Recibo na Impressão de Processos')
     OPCAO = 'Imprimir férias do funcionário selecionado, iniciadas no período'
-    r = rw = None
-    for vez in range(2):
-        passo('Recibo' + (' (de novo: a seleção não apareceu)' if vez else ''))
-        clicar_item(rec, 'Recibo', h)
-        r = por_nome(h, OPCAO, ('RadioButton',), 10)
-        rw = None if r else radio_win32(h, OPCAO)
-        if r or rw:
+    # 10/12/2026, na 49: a Impressão abriu numa página de outra vez (ParametrosFeriasZeradas); volta até a primeira (TipoFerias)
+    for _ in range(6):
+        pg = pagina(h)
+        if not pg or pg == 'TipoFerias':
             break
-        rec = por_nome(h, 'Recibo', ('Button',), 3)
-        if not rec:
+        vt = filho(h, 'TcxButton', '&Voltar') or filho(h, 'TcxButton', 'Voltar')
+        if not vt or not win32gui.IsWindowEnabled(vt):
             break
+        passo('Voltar (a Impressão estava em ' + pg + ')')
+        clicar_janela(vt, 'Voltar')
+        time.sleep(1)
+    # o botão "Recibo" exato, pela janela do Windows (o começo do nome pegava outro botão)
+    rec = esperar(lambda: filho(h, 'TcxButton', 'Recibo') or filho(h, 'TcxButton', '&Recibo'), 15)
+    if not rec:
+        diag('a página: ' + pagina(h))
+        diag('os botões: ' + ' | '.join(sorted({texto(c) for c in filhos(h) if classe(c) == 'TcxButton' and win32gui.IsWindowVisible(c)}))[:1200])
+        falhar('não achei o Recibo na Impressão de Processos')
+    passo('Recibo')
+    clicar_janela(rec, 'Recibo')
+    ok = esperar(lambda: pagina(h) == 'SelecaoReciboFerias' or radio_win32(h, OPCAO), 15)
+    if not ok:
+        diag('a página depois do Recibo: ' + pagina(h))
+        diag('as janelas dentro: ' + ' | '.join(sorted({classe(c) + ('"' + texto(c)[:40] + '"' if texto(c) else '') for c in filhos(h) if win32gui.IsWindowVisible(c)}))[:1200])
+        falhar('cliquei no Recibo e a seleção das férias (SelecaoReciboFerias) não apareceu; a página é ' + (pagina(h) or '?'))
+    time.sleep(.5)
+    r = por_nome(h, OPCAO, ('RadioButton',), 5)
+    rw = None if r else radio_win32(h, OPCAO)
     if not r and not rw:
-        diag('as opções: ' + ' | '.join(nome(e) for e in itens(h) if tipo(e) == 'RadioButton')[:600])
-        diag('os botões: ' + ' | '.join(nome(e) for e in itens(h) if tipo(e) == 'Button')[:600])
         diag('as janelas dentro: ' + ' | '.join(sorted({classe(c) + ('"' + texto(c)[:40] + '"' if texto(c) else '') for c in filhos(h) if win32gui.IsWindowVisible(c)}))[:1200])
         falhar('não achei "' + OPCAO + '"')
     passo('férias iniciadas no período ' + INICIO[:2] + '/' + INICIO[2:4] + '/' + INICIO[4:] + ' a ' + FIM[:2] + '/' + FIM[2:4] + '/' + FIM[4:])
