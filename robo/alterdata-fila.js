@@ -475,6 +475,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (tipo === 'rescisaoDp') return rescisaoDp(id, p, codigo);
     if (tipo === 'inssFuncionarioDp') return inssFuncionarioDp(id, p, codigo);
     if (tipo === 'feriasDp') return feriasDp(id, p, codigo);
+    if (tipo === 'folhaDp') return folhaDp(id, p, codigo);
     if (tipo === 'conferirRescisao') return conferirRescisao(id, p, codigo);
     if (tipo === 'substituirContas') return substituirContas(id, p, codigo);
     if (tipo === 'integracaoContabil') return integracaoContabil(id, p, codigo);
@@ -1495,6 +1496,29 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
     await banco.atualizar(id, { status: 'pronto', erro: '', resultado: 'férias iniciadas de ' + inicio.slice(0, 2) + '/' + inicio.slice(2, 4) + '/' + inicio.slice(4) + ' a ' + fimP.slice(0, 2) + '/' + fimP.slice(2, 4) + '/' + fimP.slice(4), formato: String(r.formato || '').slice(0, 60), arquivos: { ferias: { status: 'pronto', nome: path.basename(arquivo), tamanho: buf.length, partes: g.partes, erro: '' } }, passos, andamento: fim('pronto'), fimEm: agora() });
     log('Alterdata: férias', codigo, p.competencia, ate, id);
+  }
+
+  // a folha de pagamento do DP de um mês (10/12/2026, o "PUXAR FOLHA DE PAGAMENTO DO DP" do Vitor): todos os funcionários; o nads lê
+  async function folhaDp(id, p, codigo) {
+    const fim = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
+    if (!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(p.competencia || '')) { await banco.atualizar(id, { status: 'erro', erro: 'competência inválida', andamento: fim('erro'), fimEm: agora() }); return; }
+    if (!Number.isInteger(codigo) || codigo <= 0) { await banco.atualizar(id, { status: 'erro', erro: 'código da empresa inválido', andamento: fim('erro'), fimEm: agora() }); return; }
+    const inicio = '01' + p.competencia.slice(5, 7) + p.competencia.slice(0, 4);
+    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'folha ' + codigo + ' ' + p.competencia, clique: '', em: agora() } });
+    const pasta = pastaVazia(pastaDoPedido(id));
+    const destino = path.join(pasta, 'Folha ' + codigo + ' ' + p.competencia + '.xls');
+    const passos = [];
+    const r = await comPrazo('folhaDp', { codigo, inicio, destino }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
+    const arquivo = r.arquivo && fs.existsSync(r.arquivo) ? r.arquivo : destino;
+    if (!r.ok || !fs.existsSync(arquivo)) {
+      await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'a planilha não saiu').slice(0, 500), diag: Array.isArray(r.diag) ? r.diag.slice(0, 40) : [], passos, andamento: fim('erro'), fimEm: agora() });
+      return;
+    }
+    const buf = fs.readFileSync(arquivo);
+    const g = await banco.gravarArquivo(id, 'folha', buf, path.basename(arquivo), 'folha');
+    if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: 'folha de ' + p.competencia.slice(5, 7) + '/' + p.competencia.slice(0, 4), formato: String(r.formato || '').slice(0, 60), arquivos: { folha: { status: 'pronto', nome: path.basename(arquivo), tamanho: buf.length, partes: g.partes, erro: '' } }, passos, andamento: fim('pronto'), fimEm: agora() });
+    log('Alterdata: folha', codigo, p.competencia, id);
   }
 
   return {

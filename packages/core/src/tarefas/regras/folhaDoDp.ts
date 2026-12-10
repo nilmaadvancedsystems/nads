@@ -1,0 +1,97 @@
+// A folha de pagamento do DP do Alterdata (10/12/2026, o "PUXAR FOLHA DE PAGAMENTO DO DP" que o Vitor gravou): o robô do PC exporta a
+// Folha › Relatórios da Folha e Adiantamento › Folha de Pagamento › Folha do mês em "XLS Relatório Arquivo". Aqui, a leitura de cada
+// funcionário: os eventos (proventos e descontos), o total de proventos, a base do INSS, o INSS descontado, o IRRF e o líquido.
+//
+// O desenho exato só se conhece na primeira real (como nas férias). O que se sabe do Alterdata: um bloco por funcionário (o código e o
+// nome em maiúsculas), os eventos com o código de 3 dígitos e o valor alinhado na coluna de Proventos/Vencimentos ou na de Descontos, e
+// os totais com rótulo ("Total de Proventos", "Base INSS", "Líquido"). Sem achar funcionário, devolve só as linhas como vieram.
+import * as XLSX from 'xlsx';
+import { normalizarTexto, num } from '../../formatos';
+import { dataDaCelula } from './feriasDoDp';
+
+export interface EventoDaFolha { codigo: string; evento: string; valor: number; desconto: boolean }
+export interface FuncionarioNaFolha {
+  funcionario: string;
+  eventos: EventoDaFolha[];
+  proventos: number | null;
+  baseInss: number | null;
+  inss: number | null;
+  irrf: number | null;
+  liquido: number | null;
+}
+export interface FolhaDoDp { lida: boolean; funcionarios: FuncionarioNaFolha[]; crua: string[][] }
+
+const cel = (v: unknown) => (v == null ? '' : String(v).trim());
+const cent = (v: number) => Math.round(v * 100) / 100;
+const ehInss = (t: string) => /\binss\b|previd/.test(t);
+const ehIrrf = (t: string) => /\birrf\b|i\.?\s?r\.?\s?r\.?\s?f|imposto de renda/.test(t);
+/** o nome do funcionário: letras maiúsculas, duas palavras ou mais, sem dígito */
+const ehNomeMaiusculo = (c: string) => c.length >= 5 && /^[A-ZÀ-Ý][A-ZÀ-Ý.' ]+ [A-ZÀ-Ý.' ]+$/.test(c) && c === c.toUpperCase();
+const ROTULOS: [keyof Pick<FuncionarioNaFolha, 'proventos' | 'baseInss' | 'liquido'>, RegExp][] = [
+  ['proventos', /^total (de |dos )?(proventos|vencimentos)|^(proventos|vencimentos):?$/],
+  ['baseInss', /(base|sal\.? contr\.?|salario de contribuicao).*inss|^base inss|^b\.? ?inss|^sal(ario)? contribuicao/],
+  ['liquido', /^(valor )?liquido/],
+];
+
+function porBlocos(linhas: unknown[][]): FuncionarioNaFolha[] {
+  const ts = linhas.map(l => l.map(c => normalizarTexto(cel(c))));
+  // as colunas de proventos e de descontos (o título fica à esquerda; o valor, alinhado à direita, cai depois dele)
+  let cDesc = -1, cProv = -1;
+  const r: FuncionarioNaFolha[] = [];
+  let f: FuncionarioNaFolha | null = null;
+  linhas.forEach((l, i) => {
+    const cs = l.map(cel);
+    const t = ts[i];
+    const iP = t.findIndex(x => /^(proventos|vencimentos)$/.test(x)), iD = t.findIndex(x => /^descontos$/.test(x));
+    if (iP >= 0 && iD > iP) { cProv = iP; cDesc = iD; return; }
+    // o começo de um funcionário: o nome em maiúsculas sem valor na linha (o código pode vir antes)
+    const iNome = cs.findIndex(ehNomeMaiusculo);
+    const temValor = cs.some((c, j) => j !== iNome && /[.,]\d{2}$/.test(c) && num(c) != null) || l.some(c => typeof c === 'number' && !Number.isInteger(c));
+    if (iNome >= 0 && !temValor && !t.some(x => ROTULOS.some(([, re]) => re.test(x)))) { f = { funcionario: cs[iNome], eventos: [], proventos: null, baseInss: null, inss: null, irrf: null, liquido: null }; r.push(f); return; }
+    if (!f) return;
+    // os totais com rótulo: o primeiro número depois do rótulo
+    for (const [campo, re] of ROTULOS) {
+      const k = t.findIndex(x => re.test(x));
+      if (k < 0 || f[campo] != null) continue;
+      const v = l.slice(k + 1).filter(c => !dataDaCelula(c)).map(c => num(c)).find(x => x != null);
+      if (v != null) f[campo] = cent(v);
+    }
+    // um evento: o código de 3 dígitos, a descrição e o valor
+    const iCod = cs.findIndex(c => /^\d{3}$/.test(c));
+    if (iCod < 0) return;
+    const desc = cs.slice(iCod + 1).find(c => c && num(c) == null) || '';
+    const vals = cs.map((c, j) => (j > iCod && c && num(c) != null && !dataDaCelula(l[j]) ? j : -1)).filter(j => j >= 0);
+    if (!desc || !vals.length) return;
+    const j = vals[vals.length - 1];   // o valor é o último número (antes dele pode vir a referência: dias, horas, %)
+    const desconto = cDesc > cProv && cProv >= 0 ? j >= cDesc : ehInss(normalizarTexto(desc)) || ehIrrf(normalizarTexto(desc));
+    f.eventos.push({ codigo: cs[iCod], evento: desc, valor: cent(num(cs[j])!), desconto });
+  });
+  return r.map(fechar);
+}
+
+function fechar(f: FuncionarioNaFolha): FuncionarioNaFolha {
+  const soma = (q: (e: EventoDaFolha) => boolean) => cent(f.eventos.filter(q).reduce((a, e) => a + e.valor, 0));
+  if (f.inss == null && f.eventos.some(e => e.desconto && ehInss(normalizarTexto(e.evento)))) f.inss = soma(e => e.desconto && ehInss(normalizarTexto(e.evento)));
+  if (f.irrf == null && f.eventos.some(e => e.desconto && ehIrrf(normalizarTexto(e.evento)))) f.irrf = soma(e => e.desconto && ehIrrf(normalizarTexto(e.evento)));
+  if (f.proventos == null && f.eventos.some(e => !e.desconto)) f.proventos = soma(e => !e.desconto);
+  if (f.liquido == null && f.proventos != null) f.liquido = cent(f.proventos - soma(e => e.desconto));
+  return f;
+}
+
+/** As linhas da planilha (todas as abas, em ordem) → a folha de cada funcionário. */
+export function lerFolhaDoDp(linhasDaPlanilha: unknown[][]): FolhaDoDp {
+  const linhas = linhasDaPlanilha.filter(l => Array.isArray(l) && l.some(c => cel(c)));
+  const crua = linhas.map(l => l.map(c => dataDaCelula(c) || cel(c))).slice(0, 800);
+  const fs = porBlocos(linhas).filter(f => f.eventos.length);
+  return { lida: fs.length > 0, funcionarios: fs, crua };
+}
+
+/** O arquivo (.xls, .xlsx) → a folha. */
+export function lerFolhaDoDpDoArquivo(buf: ArrayBuffer): FolhaDoDp {
+  let wb: XLSX.WorkBook;
+  try { wb = XLSX.read(new Uint8Array(buf), { type: 'array', raw: true }); }
+  catch { throw new Error('Não consegui abrir a planilha da folha.'); }
+  const linhas: unknown[][] = [];
+  for (const n of wb.SheetNames) linhas.push(...XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[n], { header: 1, raw: true, defval: null, blankrows: false }));
+  return lerFolhaDoDp(linhas);
+}

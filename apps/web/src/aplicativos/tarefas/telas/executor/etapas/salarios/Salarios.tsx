@@ -7,6 +7,7 @@ import { useChaveDaEtapa, useEtapaAberta } from '../contexto';
 import { useGuardado } from '../../../../../../comum/guardado';
 import { InssDaEtapa } from '../../partes/InssDaEtapa';
 import { FeriasDoDp } from '../../partes/FeriasDoDp';
+import { FolhaDoDp } from '../../partes/FolhaDoDp';
 import { InssPorFuncionarioDoDp } from '../../partes/InssPorFuncionarioDoDp';
 import { useSalarios } from './useSalarios';
 
@@ -33,6 +34,8 @@ export function Salarios() {
       {aba === 'inss' && <InssPorFuncionarioDoDp codigo={s.codigo ?? null} empresa={s.nome} meses={s.meses} />}
       {/* as férias do DP (10/12/2026, a gravação do Vitor): o robô puxa os recibos de férias iniciadas no período, nas duas abas */}
       <FeriasDoDp codigo={s.codigo ?? null} empresa={s.nome} meses={s.meses} />
+      {/* a folha de pagamento do DP (10/12/2026, a gravação do Vitor): o robô puxa a folha do mês */}
+      <FolhaDoDp codigo={s.codigo ?? null} empresa={s.nome} meses={s.meses} />
     </section>
   );
 }

@@ -20,6 +20,7 @@ export * from './regras/replicarDoAnoAnterior';
 export * from './regras/f7NosZerados';
 export * from './regras/inssPorFuncionario';
 export * from './regras/feriasDoDp';
+export * from './regras/folhaDoDp';
 export * from './regras/diario';
 export * from './regras/sugestaoDeConta';
 export * from './regras/proLabore';

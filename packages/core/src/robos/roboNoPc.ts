@@ -37,7 +37,7 @@ export function lerPedidoDoPc(id: string, d: Obj): PedidoDoPc {
 
 const TIPOS: Record<string, string> = {
   mensal: 'balancete e razão', balancete: 'balancete da Conferência', balancetePeriodo: 'balancete', balanceteDinamico: 'balancete mês a mês',
-  importar: 'importar lançamentos', substituirContas: 'substituir contas', integracaoContabil: 'notas do Fiscal para o Contábil', lucrosReinf: 'lucros no REINF', olhar: 'olhar a tela', abrirPrograma: 'abrir um programa', rescisaoDp: 'rescisão do DP', inssFuncionarioDp: 'INSS por funcionário do DP', feriasDp: 'férias do DP',
+  importar: 'importar lançamentos', substituirContas: 'substituir contas', integracaoContabil: 'notas do Fiscal para o Contábil', lucrosReinf: 'lucros no REINF', olhar: 'olhar a tela', abrirPrograma: 'abrir um programa', rescisaoDp: 'rescisão do DP', inssFuncionarioDp: 'INSS por funcionário do DP', feriasDp: 'férias do DP', folhaDp: 'folha do DP',
   pagamentosReceita: 'guias na Receita', sciLancamentos: 'lançamentos do SCI', sciBalancete: 'balancete do SCI', sciExcluir: 'excluir no SCI', sciImportar: 'importar no SCI',
 };
 const RELATORIOS: Record<string, string> = { entradas: 'Entradas', saidas: 'Saídas', tomados: 'Tomados', prestados: 'Prestados' };
