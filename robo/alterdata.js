@@ -550,7 +550,8 @@ function iniciarAlterdata(db, log) {
   // parado no meio pelo Pausar da barra: desde quando, quanto já ficou parado neste pedido e o que falta para continuar
   // esperando: a pessoa está mexendo no PC e o roteiro espera 10 s sem ela mexer para seguir (com_pausa.py, 09/12/2026)
   let paradoDesde = 0, paradoMs = 0, volte = '', esperando = false;
-  const andou = () => { if (paradoDesde) paradoMs += Date.now() - paradoDesde; paradoDesde = 0; volte = ''; esperando = false; };
+  // no play depois do Pausar (10/12/2026, o Vitor: "deixa o cronômetro zerado pausado"): o relógio da barra começa do zero
+  const andou = () => { if (paradoDesde && rodando) { rodando.desde = Date.now(); paradoMs = 0; } else if (paradoDesde) paradoMs += Date.now() - paradoDesde; paradoDesde = 0; volte = ''; esperando = false; };
   async function rodarComSessao(relatorio, a, passo, sinal, clique, extra) {
     if (ONDE !== 'servidor') return rodarRoteiro(relatorio, a, nome => { etapaAgora = String(nome); return passo(nome); }, sinal, clique, extra).finally(andou);
     const antes = await prepararSessao().catch(e => ({ ok: true, feito: 'não consegui ver a sessão: ' + e.message }));
@@ -692,7 +693,7 @@ function iniciarAlterdata(db, log) {
     estado() {
       const r = rodando && fila.atual() === rodando.id ? rodando : null;
       return {
-        rodando: r && { nome: r.nome, etapa: esperando ? 'Esperando 10 s sem você mexer' : etapaAgora, seg: Math.round(((paradoDesde || Date.now()) - r.desde - paradoMs) / 1000), parado: !!paradoDesde, volte, podeParar: fila.podeParar() },
+        rodando: r && { nome: r.nome, etapa: esperando ? 'Esperando 10 s sem você mexer' : etapaAgora, seg: paradoDesde ? 0 : Math.max(0, Math.round((Date.now() - r.desde - paradoMs) / 1000)), parado: !!paradoDesde, volte, podeParar: fila.podeParar() },
         fila: naFila().map(id => pendentes.get(id).nome), pausado: pausaLocal.estaPausado('alterdata'),
         aviso: avisoContabil || (pausaPorGente ? ['Esperando você', 'Começo com 15 s sem mexer'] : null),
       };

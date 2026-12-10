@@ -31,6 +31,9 @@
 //     outros: sai da vez e volta depois para o seu lugar na ordem.
 //   - nada mais mexe na tela com um pedido andando: o "Ver depois" e o login do robô no Contábil esperam a fila (alterdata.js).
 'use strict';
+
+/** O aviso do pedido enquanto o dono do PC pausou o robô (10/12/2026). */
+const PAUSADO_PELO_DONO = 'pausado pelo Vitor';
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -307,11 +310,21 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
   }
 
   let avisouGente = false, relogioGente = null;
+  const marcadosPausa = new Set();
   async function proximo() {
     if (ocupado) return;
     if (!fila.length) { while (esperando.length) esperando.shift()(); return; }
     // pausado pela Central dos robôs: ninguém novo começa; retomar() põe a fila para andar de novo
-    if (pausado()) { while (esperando.length) esperando.shift()(); return; }
+    // (10/12/2026, o Vitor: "quando tiver com a requisição, deixa o cronômetro zerado pausado; terminei de usar, libero pra ele"):
+    // os que esperam ficam marcados (uma vez) como "pausado pelo Vitor", com o cronômetro em zero; no play, começam do zero
+    if (pausado()) {
+      ocupado = true;
+      for (const q of [...fila]) if (!marcadosPausa.has(q)) { marcadosPausa.add(q); await banco.atualizar(q, { esperandoContabil: PAUSADO_PELO_DONO, andamento: { pct: 0, etapa: PAUSADO_PELO_DONO, clique: '', em: agora() } }).catch(() => {}); }
+      ocupado = false;
+      while (esperando.length) esperando.shift()();
+      return;
+    }
+    marcadosPausa.clear();
     // alguém mexendo no PC (09/12/2026, o Vitor: "quando eu tiver mexendo, nao inicie o robo, ta baguncando tudo"): nenhum
     // pedido novo começa; olha de novo a cada genteNoPcMs. O que já está rodando segue (para esse, a barra tem o Pausar)
     if (genteNoPc) {
@@ -402,8 +415,24 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     };
     const prazo = new Promise(resolve => {
       // parado pelo Pausar da barra (08/12/2026), o tempo não conta
+      // pausado pelo dono do PC (10/12/2026): o cronômetro fica zerado e parado (nenhum pedido cai por tempo pausado); no play,
+      // começa do zero, e o pedido mostra o novo início
+      let estavaPausado = false;
       const olhar = () => {
         const agora = Date.now();
+        if (parado() || pausado()) {
+          if (!estavaPausado && idDoPedido) void banco.atualizar(idDoPedido, { andamento: { pct: 0, etapa: PAUSADO_PELO_DONO, clique: '', em: new Date(agora).toISOString() } }).catch(() => {});
+          estavaPausado = true;
+          antes = agora;
+          relogio = setTimeout(olhar, 1000);
+          return;
+        }
+        if (estavaPausado) {
+          estavaPausado = false;
+          falta = limiteMs; total = teto; ultimoPasso = agora; antes = agora;
+          log('Alterdata: play: o cronômetro do pedido começa do zero');
+          if (idDoPedido) void banco.atualizar(idDoPedido, { inicioEm: new Date(agora).toISOString(), andamento: { pct: 0, etapa: 'continuando depois da pausa', clique: '', em: new Date(agora).toISOString() } }).catch(() => {});
+        }
         if (ultimoPasso > antes) { falta = limiteMs - (agora - ultimoPasso); total -= agora - antes; }
         else if (!parado()) { falta -= agora - antes; total -= agora - antes; }
         antes = agora;
