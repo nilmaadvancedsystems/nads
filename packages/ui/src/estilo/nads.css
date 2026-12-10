@@ -11062,3 +11062,6 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .inbox-abas .popover-wrap{margin-bottom:4px;}
 .inbox-abas .notif-filtro-menu{font-weight:500;}
 .notif-filtro-caixa .notif-busca{margin:2px 0 8px;}
+.notif-filtro-chips{display:flex;flex-wrap:wrap;gap:6px;padding:2px 4px 4px;}
+.notif-filtro-caixa select.input{margin-bottom:4px;}
+.notif-filtro-limpar{margin-top:8px;align-self:flex-start;}

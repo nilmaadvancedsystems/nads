@@ -235,11 +235,19 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
   const [soHoje, setSoHoje] = useState(false);
   // e a empresa (Vitor, 10/12/2026: "deixa um jeito de colocar a empresa tbm, em algum parametro"), dentro do Filtro
   const [empresa, setEmpresa] = useState('');
+  // mais opções no Filtro (Vitor, 10/12/2026: "da mais opcao de filtro pro usuario"): a pessoa, o período e a situação
+  const [pessoaF, setPessoaF] = useState('');
+  const [periodo, setPeriodo] = useState<'' | '7' | '30'>('');
+  const [situacao, setSituacao] = useState<'' | 'nao-lidas' | 'esperando'>('');
+  const caixa = useCaixaDeEntrada(vm.eu);
   const sem = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const q = sem(busca.trim());
   const hoje = new Date().toDateString();
   const passa = (l: LinhaDaLista) => (!soPendentes || l.pendente) && (!soHoje || (!!l.em && new Date(l.em).toDateString() === hoje))
     && (!empresa || !!l.empresas?.includes(empresa))
+    && (!pessoaF || l.pessoa?.uid === pessoaF)
+    && (!periodo || (!!l.em && Date.now() - new Date(l.em).getTime() <= Number(periodo) * 864e5))
+    && (situacao !== 'nao-lidas' || !caixa.lida(l)) && (situacao !== 'esperando' || l.pendente)
     && (!q || sem(l.titulo + ' ' + (l.completo || '') + ' ' + l.rotulo + ' ' + l.quem + ' ' + (l.pessoa?.nome || '') + ' ' + (l.empresas || []).join(' ')).includes(q));
   const conta = (f: FiltroDaLista) => linhas.filter(l => (f === 'todos' || l.tipo === f) && passa(l)).length;
   const visiveis = linhas.filter(l => (filtro === 'todos' || l.tipo === filtro) && passa(l));
@@ -258,11 +266,13 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
   // dentro do filtro"), na linha da busca
   const atual = FILTROS.find(f => f.id === filtro) || FILTROS[0];
   const empresas = [...new Set(linhas.flatMap(l => l.empresas || []))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+  const pessoas = [...new Map(linhas.filter(l => l.pessoa?.uid).map(l => [l.pessoa!.uid, l.pessoa!])).values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const mais = (pessoaF ? 1 : 0) + (periodo ? 1 : 0) + (situacao ? 1 : 0);
   const filtrosDaCentral = (
     <>
       {/* a busca dentro do Filtro (Vitor, 10/12/2026: "coloca em filtro essa barra"), e o Filtro na linha das abas */}
-      <MenuSuspenso icone="funil" className={'btn btn-ghost notif-filtro-menu' + (filtro !== 'todos' || empresa || q ? ' ativo' : '')} direita largura={280} titulo="Filtrar por tipo e empresa"
-        rotulo={<>{filtro === 'todos' && !empresa && !q ? 'Filtro' : [q ? '"' + busca.trim() + '"' : '', filtro !== 'todos' ? atual.rotulo : '', empresa ? empresa.split(' · ')[0] : ''].filter(Boolean).join(' · ')}<span className="num">{conta(filtro)}</span></>}
+      <MenuSuspenso icone="funil" className={'btn btn-ghost notif-filtro-menu' + (filtro !== 'todos' || empresa || q || mais ? ' ativo' : '')} direita largura={280} titulo="Filtrar por tipo e empresa"
+        rotulo={<>{filtro === 'todos' && !empresa && !q && !mais ? 'Filtro' : [q ? '"' + busca.trim() + '"' : '', filtro !== 'todos' ? atual.rotulo : '', empresa ? empresa.split(' · ')[0] : '', mais ? '+' + mais : ''].filter(Boolean).join(' · ')}<span className="num">{conta(filtro)}</span></>}
         conteudo={fechar => (
           <div className="notif-filtro-caixa">
             <label className="notif-busca">
@@ -280,6 +290,28 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
               <option value="">Todas as empresas</option>
               {empresas.map(e => <option key={e} value={e}>{e}</option>)}
             </select>
+            <span className="notif-filtro-rotulo">Pessoa</span>
+            <select className="input" value={pessoaF} onChange={e => setPessoaF(e.target.value)} aria-label="Pessoa">
+              <option value="">Todas as pessoas</option>
+              {pessoas.map(p => <option key={p.uid} value={p.uid}>{p.nome}</option>)}
+            </select>
+            <span className="notif-filtro-rotulo">Período</span>
+            <div className="notif-filtro-chips">
+              {([['', 'Tudo'], ['7', '7 dias'], ['30', '30 dias']] as const).map(([v, r]) => (
+                <button key={v} type="button" className={'chip-f' + (periodo === v ? ' on' : '')} aria-pressed={periodo === v} onClick={() => setPeriodo(v)}>{r}</button>
+              ))}
+            </div>
+            <span className="notif-filtro-rotulo">Situação</span>
+            <div className="notif-filtro-chips">
+              {([['', 'Todas'], ['nao-lidas', 'Não lidas'], ['esperando', 'Esperando você']] as const).map(([v, r]) => (
+                <button key={v} type="button" className={'chip-f' + (situacao === v ? ' on' : '')} aria-pressed={situacao === v} onClick={() => setSituacao(v)}>{r}</button>
+              ))}
+            </div>
+            {(filtro !== 'todos' || empresa || q || mais > 0) && (
+              <button type="button" className="btn btn-ghost btn-sm notif-filtro-limpar" onClick={() => { setFiltro('todos'); setEmpresa(''); setBusca(''); setPessoaF(''); setPeriodo(''); setSituacao(''); fechar(); }}>
+                <Icone nome="x" />Limpar filtros
+              </button>
+            )}
           </div>
         )} />
     </>
@@ -287,7 +319,6 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
   // a caixa de entrada (Vitor, 10/12/2026: "nas notificacoes tenta seguir essa logica de inbox"; "arquivar, todas, enfim"):
   // Caixa de entrada (o que não foi arquivado, com o número do não lido), Todas e Arquivadas; o ponto azul no não lido; Marcar
   // tudo como lido e Arquivar tudo. O lido e o arquivado ficam neste navegador, por pessoa.
-  const caixa = useCaixaDeEntrada(vm.eu);
   const [aba, setAba] = useState<'entrada' | 'todas' | 'arquivadas'>('entrada');
   const naAba = visiveis.filter(l => aba === 'todas' || (aba === 'arquivadas') === caixa.arquivada(l.chave));
   const naoLidas = linhas.filter(l => !caixa.arquivada(l.chave) && !caixa.lida(l)).length;
