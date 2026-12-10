@@ -374,7 +374,14 @@ function dataDaLinha(v: unknown): string {
 
 export function lerServicos(rows: Linhas, tipo: TipoServico): { notas: NotaServico[]; canceladas: number } {
   const h = acharCabecalho(rows, ['data', 'nome']);
-  if (h < 0) throw new Error('Não achei o cabeçalho (Data / Nome) nesse arquivo.');
+  if (h < 0) {
+    // o relatório vazio do Alterdata (10/12/2026, os prestados da 40, que não presta serviço): só os títulos das colunas (Data, Valor
+    // Base…, sem a coluna Nome, que não sai quando não há nota) e nenhuma linha com data: nenhuma nota, não é erro
+    const celulas = rows.flat().map(v => String(v ?? '').toLowerCase().trim());
+    if (celulas.includes('data') && celulas.some(v => v.startsWith('valor')) && !rows.some(r => r.some(v => dataDaLinha(dataDoTexto(v)))))
+      return { notas: [], canceladas: 0 };
+    throw new Error('Não achei o cabeçalho (Data / Nome) nesse arquivo.');
+  }
   const head = rows[h].map(c => String(c).toLowerCase().trim().replace(/\s+/g, ' '));
   const txt = head.join(' ');
   const temCli = txt.indexOf('cliente') > -1;
