@@ -3,7 +3,7 @@
 // A câmera fica nas costas dela e a tela do notebook mostra o nads, com os botões de verdade: clicar neles anda igual ao Próximo.
 import { Icone } from '@nads/ui';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Asa, ASA_D, ASA_E, Coruja, CorujaDeCostas, Duvida, NaMesa, Notebook, Selo } from './CorujaDoAviso';
+import { Asa, ASA_D, ASA_E, Coruja, CorujaDeCostas, Duvida, NaMesa, Selo } from './CorujaDoAviso';
 
 /** o notebook da coruja, visto das costas dela, com o nads na tela */
 function TelaDaCoruja({ children }: { children: ReactNode }) {
@@ -21,11 +21,23 @@ function TelaDaCoruja({ children }: { children: ReactNode }) {
 /** o fundo cinza da página, sem nada escrito */
 const Linhas = () => <div className="chama-linhas" aria-hidden="true"><span /><span /><span /></div>;
 
+/** o balãozinho com a mãozinha do Chama */
+const BolhaDaMao = ({ x, y }: { x: number; y: number }) => (
+  <g transform={`translate(${x} ${y})`}>
+    <circle r="17" fill="#2E8B57" stroke="#2B2B2F" strokeWidth="3" />
+    <circle cx="-15" cy="19" r="4" fill="#2E8B57" stroke="#2B2B2F" strokeWidth="2.5" />
+    <g transform="translate(-10 -10) scale(.83)" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M18 11V6a2 2 0 0 0-4 0" /><path d="M14 10V4a2 2 0 0 0-4 0v2" /><path d="M10 10.5V6a2 2 0 0 0-4 0v8" />
+      <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+    </g>
+  </g>
+);
+
 const PASSOS = [
-  { titulo: 'Ficou com dúvida?', texto: 'Travou em alguma coisa? Veja como chamar alguém para ajudar você.' },
+  { titulo: 'Precisa de alguém? Chama!', texto: 'Para tirar uma dúvida ou só chamar o coleguinha até a sua mesa.' },
   { titulo: 'Abra o suporte e toque na mãozinha', texto: 'O suporte fica no canto de baixo da tela. Experimente clicar nele.' },
   { titulo: 'Cole um print e comente', texto: 'No print, aponte o que está errado e comente. Experimente: clique numa linha.' },
-  { titulo: 'Conte a dúvida ou só chame', texto: 'O print comentado vai junto com a dúvida. Se preferir, clique em Só chamar.' },
+  { titulo: 'Conte a dúvida ou só chame', texto: 'O print comentado vai junto com a dúvida. Sem dúvida? O Só chamar chama o coleguinha.' },
   { titulo: 'A resposta vem na hora', texto: 'Esta é a tela de quem vai ajudar: responde Já vou, ou pede 1, 5 ou 10 minutos.' },
   { titulo: 'Pronto, resolvido!', texto: 'A pessoa vai até a sua mesa. Quando acabar, marque Entendido.' },
 ];
@@ -51,9 +63,18 @@ export function ApresentacaoDoChama({ quem, quando, aoTerminar }: { quem: string
   }, [anda]);
 
   const cena = passo === 0 ? (
-    <button type="button" className="chama-solta" aria-label="Fazer um carinho na corujinha" onClick={() => setFeito(f => f + '.')}>
-      <svg key={feito} className={'cj-quadro' + (feito ? ' chama-pula' : '')} viewBox="0 0 200 176" width="200" height="176" aria-hidden="true">
-        <Coruja olhar={feito ? 'feliz' : 'cima'} /><Notebook digitando={false} /><Duvida x={166} y={34} />
+    <button type="button" className="chama-solta" aria-label="Fazer um carinho nas corujinhas" onClick={() => setFeito(f => f + '.')}>
+      <svg key={feito} className={'cj-quadro' + (feito ? ' chama-pula' : '')} viewBox="4 10 192 148" width="280" height="216" aria-hidden="true">
+        {/* as duas corujinhas (Vitor, 10/12/2026: "nao somente duvida, coloca tbm para chamar o coleguinha"): a da esquerda tem a
+            dúvida, depois só chama; o coleguinha chega e acena */}
+        <NaMesa x={-14} olhar={feito ? 'feliz' : 'frente'} />
+        <g transform="translate(88 52) scale(.62)"><g className="cj-chega-d">
+          <Coruja olhar={feito ? 'feliz' : 'frente'} /><Asa d={ASA_E} /><Asa className="chama-acena" d="M144 108 q28 -6 34 -44 q-26 4 -38 30 Z" />
+        </g></g>
+        {!feito && <>
+          <g className="chama-alterna"><Duvida x={62} y={32} /></g>
+          <g className="chama-alterna depois"><BolhaDaMao x={62} y={32} /></g>
+        </>}
       </svg>
     </button>
   ) : passo === 1 ? (

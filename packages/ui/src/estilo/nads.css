@@ -11413,6 +11413,11 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .chama-solta{padding:0;border:0;background:none;cursor:pointer;}
 .chama-solta .chama-pula{animation:chama-pula .5s ease-out both !important;}
 @keyframes chama-pula{40%{transform:translateY(-14px) scale(1.04);}}
+.coruja-aviso .chama-acena{transform-origin:144px 108px;animation:chama-acena .5s ease-in-out infinite alternate !important;}
+@keyframes chama-acena{from{transform:rotate(-12deg);}to{transform:rotate(16deg);}}
+.coruja-aviso .chama-alterna{animation:chama-alterna 4s ease-in-out infinite !important;}
+.coruja-aviso .chama-alterna.depois{animation-delay:-2s !important;}
+@keyframes chama-alterna{0%,44%{opacity:1;}50%,94%{opacity:0;}100%{opacity:1;}}
 .chama-notebook{position:relative;width:336px;max-width:100%;height:236px;}
 .chama-tela{position:relative;height:172px;border:7px solid #3A3F46;border-radius:12px 12px 4px 4px;background:var(--surface);overflow:hidden;color:var(--ink);font-size:12.5px;text-align:left;}
 .chama-tela-topo{display:flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-bottom:1px solid var(--border);font-size:11px;font-weight:600;}

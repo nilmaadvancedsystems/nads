@@ -142,8 +142,8 @@ export const MODELOS_DE_AVISO = [
  * esses avisos de atualizacao, para quem e desenvolvedor"). Publicada, vira um aviso que pede o Recebido.
  */
 export const ATUALIZACOES_DO_NADS = [
-  { valor: 'chama', rotulo: 'Chama', titulo: 'Ficou com dúvida? Chama!',
-    texto: 'No suporte, toque na mãozinha: quem vai ajudar você recebe o aviso na hora e responde "Já vou" ou pede 1, 5 ou 10 minutos.' },
+  { valor: 'chama', rotulo: 'Chama', titulo: 'Precisa de alguém? Chama!',
+    texto: 'Para tirar uma dúvida ou só chamar o coleguinha: no suporte, toque na mãozinha. A pessoa recebe o aviso na hora e responde "Já vou" ou pede 1, 5 ou 10 minutos.' },
 ] as const;
 export type AtualizacaoDoNads = (typeof ATUALIZACOES_DO_NADS)[number]['valor'];
 export type ModeloDeAviso = (typeof MODELOS_DE_AVISO)[number]['valor'] | AtualizacaoDoNads;
