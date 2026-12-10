@@ -117,6 +117,9 @@ export const NOVIDADES = {
    *  responde Já vou ou 1, 5 ou 10 min; as notificações num popup na foto de perfil. Antes de aprovar para todos, publicar a regra
    *  do banco (nadsMesa e nadsMesaPares). Aprovada para todos no mesmo dia ("pode deixar esse botão para todos os juniores") */
   'chamar-na-mesa': { desde: '10/12/2026', aprovada: true },
+  /** as notificações num popup na foto de perfil, sem a aba Notificações (10/12/2026); separadas do Chamar na mesa no mesmo dia:
+   *  "vc publicou notificacoes na final, deixa so no dev" */
+  'notificacoes-no-perfil': { desde: '10/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

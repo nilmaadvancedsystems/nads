@@ -32,7 +32,7 @@ export function useCascaTarefas(app: IdAplicacao, pagina: string) {
   // a tela "em desenvolvimento", sem abas. O Financeiro também (Vitor, 12/11/2026: "coloca o menu superior") e o DP ("para aumentar o espaço da tabela")
   // o Início novo (só no modo desenvolvedor) também (Vitor, 13/11/2026: "Menu superior abaixo do cabeçalho!")
   const inicioNovo = useNovidade('inicio-novo') && app === 'inicio';
-  const popupDasNotificacoes = useNovidade('chamar-na-mesa');
+  const popupDasNotificacoes = useNovidade('notificacoes-no-perfil');
   const comAbas = inicioNovo || app === 'administrativo' || app === 'fiscal' || app === 'financeiro' || app === 'dp' || (app === 'carteira' && (a?.paginas.length ?? 0) > 1);
   // dentro das abas Ferramentas e Relatórios do Fiscal (02/12/2026), as páginas delas ficam na barra lateral
   const grupoDa = (id: string): 'ferramentas' | 'relatorios' | 'ponto' | null => (app === 'dp' && ehDoPonto(id) ? 'ponto' : app !== 'fiscal' ? null : FERRAMENTAS_DO_FISCAL.includes(id) ? 'ferramentas' : RELATORIOS_DO_FISCAL.includes(id) ? 'relatorios' : null);

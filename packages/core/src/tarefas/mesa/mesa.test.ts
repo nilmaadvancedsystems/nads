@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { encerrar, paraEstaPessoa, quemAtende, fraseParaOJunior, juniorsDe, lerChamada, marcaDoAviso, novaChamada, ordenarChamadas, podeChamarNaMesa, podeSupervisionar, precisaAvisar, responder, rotuloDoEstado, supervisorDe, tempoEsgotado, type ChamadaNaMesa } from '.';
+import { chamadosPelaEscolha, encerrar, escolhaQueVale, paraEstaPessoa, quemAtende, fraseParaOJunior, juniorsDe, lerChamada, marcaDoAviso, novaChamada, ordenarChamadas, podeChamarNaMesa, podeSupervisionar, precisaAvisar, responder, rotuloDoEstado, supervisorDe, tempoEsgotado, type ChamadaNaMesa } from '.';
 
 const FABIANA = { uid: 's1', nome: 'Fabiana' };
 
@@ -86,7 +86,7 @@ describe('sem par, chama o departamento', () => {
     { uid: 'iFObNen6QpVS2Yqo3ARkPxo4gkx1', nome: 'Contábil Curioso', email: 'curioso@exemplo.test', departamento: 'contabil', nivel: 'senior' as const, ativo: true },
   ];
   it('o par vence; sem par, Pleno, Sênior e Diretor ativos do mesmo departamento', () => {
-    expect(quemAtende({ uid: 'j1', departamento: 'contabil' }, { j1: 's3' }, equipe)).toEqual([{ uid: 's3', nome: 'Heverton' }]);
+    expect(quemAtende({ uid: 'j1', departamento: 'contabil' }, { j1: 's3' }, equipe).map(p => p.uid)).toEqual(['s3', 's2', 's1']);
     expect(quemAtende({ uid: 'j1', departamento: 'contabil' }, {}, equipe).map(p => p.uid)).toEqual(['s2', 's1']);
     expect(quemAtende({ uid: 'j1', departamento: null }, {}, equipe)).toEqual([]);
   });
@@ -100,5 +100,17 @@ describe('sem par, chama o departamento', () => {
     expect(paraEstaPessoa(d, 's1')).toBe(false);
     expect(() => responder(d, 5, AGORA, FABIANA)).toThrow('Ana já atendeu');
     expect(lerChamada('c2', { ...d } as unknown as Record<string, unknown>)?.supervisorUids).toEqual(['s1', 's2']);
+  });
+});
+
+describe('a escolha de quem chamar', () => {
+  const lista = [{ uid: 's3' }, { uid: 's2' }, { uid: 's1' }];
+  it('vale a última, se ainda está na lista; senão o par; senão todos', () => {
+    expect(escolhaQueVale('s2', lista, { j1: 's3' }, 'j1')).toBe('s2');
+    expect(escolhaQueVale('todos', lista, { j1: 's3' }, 'j1')).toBe('todos');
+    expect(escolhaQueVale('saiu', lista, { j1: 's3' }, 'j1')).toBe('s3');
+    expect(escolhaQueVale(null, lista, {}, 'j1')).toBe('todos');
+    expect(chamadosPelaEscolha('s2', lista)).toEqual([{ uid: 's2' }]);
+    expect(chamadosPelaEscolha('todos', lista)).toHaveLength(3);
   });
 });

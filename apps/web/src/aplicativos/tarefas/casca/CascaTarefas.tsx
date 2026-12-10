@@ -29,7 +29,7 @@ import { ItemDaMesaNaGaveta } from './mesa/BotaoDaMesa';
 function AvatarDaPessoa({ vm, abrirCentral }: { vm: ReturnType<typeof useCascaTarefas>; abrirCentral: () => void }) {
   // as notificações na foto, em popup (10/12/2026, a novidade 'chamar-na-mesa': "essa aba de notificações eu quero trocar para a
   // foto de perfil e em formato de popup"), com os mesmos itens do menu de antes embaixo
-  const popup = useNovidade('chamar-na-mesa');
+  const popup = useNovidade('notificacoes-no-perfil');
   if (popup) return (
     <PopupDoPerfil nome={vm.perfil.nome} foto={vm.perfil.foto} itens={[
       { rotulo: 'Minha conta', icone: 'usuario', onClick: () => vm.abrirPessoal('conta') },

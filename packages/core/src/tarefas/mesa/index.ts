@@ -77,12 +77,31 @@ export interface PessoaDaEquipe { uid: string; nome: string; email?: string; dep
  */
 export function quemAtende(junior: { uid: string; departamento: string | null | undefined }, pares: ParesDaMesa, equipe: readonly PessoaDaEquipe[]): { uid: string; nome: string }[] {
   const par = supervisorDe(junior.uid, pares);
-  if (par) return [{ uid: par, nome: equipe.find(u => u.uid === par)?.nome || '' }];
-  if (!junior.departamento) return [];
-  return equipe
-    .filter(u => u.ativo && u.uid !== junior.uid && !ehPessoaReservada(u) && u.departamento === junior.departamento && supervisionaNoDepartamento(u.nivel))
+  const doDepartamento = !junior.departamento ? [] : equipe
+    .filter(u => u.ativo && u.uid !== junior.uid && u.uid !== par && !ehPessoaReservada(u) && u.departamento === junior.departamento && supervisionaNoDepartamento(u.nivel))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
     .map(u => ({ uid: u.uid, nome: u.nome }));
+  // o par primeiro (é o padrão), depois os do departamento: o júnior escolhe quem chamar (10/12/2026)
+  return par ? [{ uid: par, nome: equipe.find(u => u.uid === par)?.nome || '' }, ...doDepartamento] : doDepartamento;
+}
+
+/** A escolha do júnior na janela: 'todos' (quem está na lista; o primeiro que responde atende) ou o uid de uma pessoa. */
+export type EscolhaDeQuemChamar = 'todos' | string;
+
+/**
+ * A escolha que vale (Vitor, 10/12/2026: "ja deixa pre configurada pela ultima vez"): a última que o júnior usou, se a pessoa
+ * ainda está na lista; senão o par; senão todos.
+ */
+export function escolhaQueVale(guardada: string | null | undefined, candidatos: readonly { uid: string }[], pares: ParesDaMesa, juniorUid: string): EscolhaDeQuemChamar {
+  if (guardada === 'todos' && candidatos.length) return 'todos';
+  if (guardada && candidatos.some(c => c.uid === guardada)) return guardada;
+  const par = supervisorDe(juniorUid, pares);
+  return par && candidatos.some(c => c.uid === par) ? par : 'todos';
+}
+
+/** Quem a chamada vai chamar, pela escolha. */
+export function chamadosPelaEscolha<T extends { uid: string }>(escolha: EscolhaDeQuemChamar, candidatos: readonly T[]): T[] {
+  return escolha === 'todos' ? [...candidatos] : candidatos.filter(c => c.uid === escolha);
 }
 
 /** A chamada é para esta pessoa? Está entre as chamadas e ninguém mais pegou. */

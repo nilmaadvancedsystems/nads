@@ -76,10 +76,28 @@ export function JanelaDeChamar({ vm }: { vm: VmDaMesa }) {
         <header className="mesa-janela-topo">
           <div>
             <h3>Chamar na mesa</h3>
-            <p className="hint">{vm.supervisor ? vm.supervisor.nome === vm.supervisor.todos ? <>Seu supervisor: <b>{vm.supervisor.nome}</b></> : <>Chama <b>{vm.supervisor.nome}</b> ({vm.supervisor.todos}); quem responder primeiro vem.</> : 'Não há supervisor para chamar.'}</p>
+            <p className="hint">{!vm.candidatos.length ? 'Não há supervisor para chamar.' : aberta ? 'Chamada de ' + (aberta.supervisorNome || 'os supervisores') + '.' : vm.supervisor && vm.supervisor.nome === vm.supervisor.todos ? 'Avisamos na hora, e você vê quando vem.' : 'Avisamos todos; quem responder primeiro vem.'}</p>
           </div>
           <BotaoFechar onClick={fecharChamarNaMesa} />
         </header>
+        {/* quem chamar, com a última escolha marcada (10/12/2026) */}
+        {!aberta && vm.candidatos.length > 1 && (
+          <div className="mesa-quem" role="radiogroup" aria-label="Quem chamar">
+            <span className="mesa-quem-rotulo">Chamar</span>
+            <button type="button" role="radio" aria-checked={vm.escolha === 'todos'} className={'mesa-quem-opcao' + (vm.escolha === 'todos' ? ' ativa' : '')} onClick={() => vm.escolher('todos')}
+              title={vm.candidatos.map(c => c.nome).join(', ')}>
+              {vm.rotuloDeTodos}
+            </button>
+            {vm.candidatos.map(c => (
+              <button key={c.uid} type="button" role="radio" aria-checked={vm.escolha === c.uid} className={'mesa-quem-opcao' + (vm.escolha === c.uid ? ' ativa' : '')} onClick={() => vm.escolher(c.uid)} title={c.nome}>
+                {c.nome.split(' ')[0]}
+              </button>
+            ))}
+          </div>
+        )}
+        {!aberta && vm.candidatos.length === 1 && vm.supervisor && (
+          <div className="mesa-quem"><span className="mesa-quem-rotulo">Chamar</span><span className="mesa-quem-opcao ativa">{vm.supervisor.nome}</span></div>
+        )}
 
         {!vm.supervisor && (
           <div className="mesa-janela-corpo">

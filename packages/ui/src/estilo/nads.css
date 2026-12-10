@@ -10835,3 +10835,12 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 @media (prefers-reduced-motion:reduce){.suporte-botao-mesa{animation:none;}}
 .mesa-janela-pe-juntos{justify-content:flex-end;flex-wrap:wrap;}
 .mesa-texto.arrastando{border-color:var(--accent);background:var(--accent-soft);}
+/* o cabeçalho da janela de chamar e o "Chamar" com quem (10/12/2026: "deixa mais bonitinho esse cabecalho") */
+.modal .mesa-janela-topo{border-bottom:0;padding:18px 16px 4px 20px;margin:0;}
+.modal .mesa-janela-topo h3{font-size:var(--fs-18,18px);font-weight:700;letter-spacing:-.01em;}
+.modal .mesa-janela-topo .hint{margin-top:3px;}
+.mesa-quem{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 20px 14px;border-bottom:1px solid var(--border);margin-bottom:6px;}
+.mesa-quem-rotulo{font-size:var(--fs-12,12px);font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3,var(--muted));margin-right:4px;}
+.mesa-quem-opcao{display:inline-flex;align-items:center;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font:inherit;font-size:var(--fs-13,13px);font-weight:500;cursor:pointer;transition:background .12s,border-color .12s,color .12s;}
+.mesa-quem-opcao:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--border));}
+.mesa-quem-opcao.ativa{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff);cursor:default;}

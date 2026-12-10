@@ -1139,16 +1139,13 @@ service cloud.firestore {
       allow delete: if membroNoNads() && ehAdmin();
     }
     function chamadaNaMesaValida(d) {
-      let par = /databases/$(database)/documents/nadsMesaPares/$(request.auth.uid);
       return d.keys().hasOnly(['juniorUid', 'juniorNome', 'supervisorUid', 'supervisorNome', 'supervisorUids', 'texto', 'temImagem', 'estado', 'aberta', 'criadaEm'])
         && d.juniorUid == request.auth.uid
         && d.supervisorUids is list && d.supervisorUids.size() >= 1 && d.supervisorUids.size() <= 30
         && !(request.auth.uid in d.supervisorUids)
         && d.supervisorUid is string
-        // com par, só o par; sem par, a lista do departamento (vários: ninguém pegou ainda; um só: já é dele)
-        && (exists(par)
-          ? (d.supervisorUids == [get(par).data.supervisorUid] && d.supervisorUid == get(par).data.supervisorUid)
-          : (d.supervisorUid == '' || (d.supervisorUids.size() == 1 && d.supervisorUid == d.supervisorUids[0])))
+        // o júnior escolhe quem chamar (o par é só o padrão, 10/12/2026): vários, ninguém pegou ainda; um só, já é dele
+        && (d.supervisorUid == '' || (d.supervisorUids.size() == 1 && d.supervisorUid == d.supervisorUids[0]))
         && d.juniorNome is string && d.juniorNome.size() <= 120
         && d.supervisorNome is string && d.supervisorNome.size() <= 120
         && d.texto is string && d.texto.size() <= 2000

@@ -51,11 +51,19 @@ export function useMesaDoTreino() {
   const { pares, carregados } = ligada ? repo.pares() : { pares: {}, carregados: false };
   const equipe = acesso.equipe().lista;
   const nomeDe = (uid: string) => Object.values(PESSOAS_DO_TESTE).find(p => p.uid === uid)?.nome || equipe.find(u => u.uid === uid)?.nome || '';
-  const supervisores = !souJunior || !eu ? [] : noTeste
+  const candidatos = !souJunior || !eu ? [] : noTeste
     ? (m.supervisorDe(eu.uid, pares) ? [{ uid: pares[eu.uid], nome: nomeDe(pares[eu.uid]) }] : [])
     : m.quemAtende({ uid: juniorUid, departamento: operador?.departamento }, pares, equipe).map(s => ({ uid: s.uid, nome: s.nome || nomeDe(s.uid) || 'seu supervisor' }));
   const depto = operador?.departamento ? usuarios.DEPARTAMENTOS.find(d => d.id === operador.departamento)?.rotulo || '' : '';
-  // o que a tela mostra: o nome do par (ou do único do departamento), ou "os supervisores do Contábil"
+  // quem chamar (Vitor, 10/12/2026: "coloca para quem vai chamar a opcao de quem a pessoa quer chamar e ja deixa pre configurada
+  // pela ultima vez"): a última escolha fica neste navegador, por júnior
+  const chave = 'nads-mesa-quem:' + juniorUid;
+  const [guardada, setGuardada] = useState<string | null>(() => { try { return localStorage.getItem(chave); } catch { return null; } });
+  useEffect(() => { try { setGuardada(localStorage.getItem(chave)); } catch { /* fica a de agora */ } }, [chave]);
+  const escolha = m.escolhaQueVale(guardada, candidatos, pares, juniorUid);
+  const escolher = (e: tarefas.mesa.EscolhaDeQuemChamar) => { setGuardada(e); try { localStorage.setItem(chave, e); } catch { /* vale só agora */ } };
+  const supervisores = m.chamadosPelaEscolha(escolha, candidatos);
+  // o que a tela mostra: o nome escolhido, ou "os supervisores do Contábil"
   const supervisor = !supervisores.length ? null : supervisores.length === 1
     ? { nome: supervisores[0].nome, curto: supervisores[0].nome.split(' ')[0], todos: supervisores[0].nome }
     : { nome: 'os supervisores' + (depto ? ' do ' + depto : ''), curto: 'os supervisores', todos: supervisores.map(s => s.nome.split(' ')[0]).join(', ') };
@@ -82,6 +90,11 @@ export function useMesaDoTreino() {
     supervisiona,
     paresCarregados: carregados,
     supervisor,
+    /** quem pode ser chamado (o par primeiro) e a escolha, que fica guardada */
+    candidatos,
+    escolha,
+    escolher,
+    rotuloDeTodos: 'Todos' + (depto ? ' do ' + depto : ''),
     agora,
     /** a chamada aberta do júnior (uma por vez) */
     minha,

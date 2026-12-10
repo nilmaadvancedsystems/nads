@@ -119,6 +119,16 @@ export function fecharNotificacoes(ficam: ReadonlySet<string>): void {
 }
 
 /** Pede a permissão das notificações (no clique, que é quando o navegador deixa perguntar). */
+/** O teste do ⚡ Dados de teste (10/12/2026: "deixa dados teste, o som e uma notificacao"): toca o som e mostra a notificação do supervisor. */
+export async function testarAviso(): Promise<'ok' | 'sem-permissao' | 'sem-notificacao'> {
+  tocar();
+  if (typeof Notification === 'undefined') return 'sem-notificacao';
+  try { if (Notification.permission === 'default') await Notification.requestPermission(); } catch { /* segue */ }
+  if (Notification.permission !== 'granted') return 'sem-permissao';
+  notificar('teste-da-mesa', 'Matheus chamou você na mesa', 'Teste do Chamar na mesa: é assim que o supervisor é avisado.', () => window.focus());
+  return 'ok';
+}
+
 export function pedirPermissao(): void {
   try { if (typeof Notification !== 'undefined' && Notification.permission === 'default') void Notification.requestPermission(); } catch { /* nada */ }
 }
