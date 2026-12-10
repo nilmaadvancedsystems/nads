@@ -211,19 +211,29 @@ function Solicitacoes({ vm, fechar, escolher }: { vm: Vm; fechar: () => void; es
 }
 
 /** os botões do alto na aba Notificações; null para quem só participa (ficam os de sempre) */
-export interface MeuAviso { id: string; titulo: string; quandoFoi: string; destino: string; pedeRecebido: boolean; recebidos: string[]; faltam: string[] }
+export interface MeuAviso { id: string; titulo: string; quandoFoi: string; por: string; texto: string; fixado: boolean; destino: string; pedeRecebido: boolean; recebidos: string[]; faltam: string[] }
 
-/** os avisos que o admin publicou (Vitor, 10/12/2026: "o adm ve os avisos que fez, tbm em uma popup"): quem marcou o Recebido e quem falta */
-function MeusAvisos({ avisos, fechar, escolher }: { avisos: MeuAviso[]; fechar: () => void; escolher: (id: string) => void }) {
+/**
+ * A tela dos avisos (Vitor, 10/12/2026: "faz uma tela que eu consigo acessar avisos ja colocados e que eu consiga criar um novo"):
+ * o Novo aviso no alto, a busca e os avisos publicados, cada um com quem publicou, para quem, e quem marcou o Recebido e quem falta.
+ */
+function TelaDeAvisos({ avisos, fechar, escolher, novo }: { avisos: MeuAviso[]; fechar: () => void; escolher: (id: string) => void; novo: () => void }) {
+  const [busca, setBusca] = useState('');
+  const q = busca.trim().toLowerCase();
+  const lista = q ? avisos.filter(a => (a.titulo + ' ' + a.texto + ' ' + a.por).toLowerCase().includes(q)) : avisos;
   return (
-    <Janela titulo="Meus avisos" fechar={fechar}>
-      {avisos.length ? <ul className="meus-avisos">{avisos.map(a => {
+    <Janela titulo="Avisos" fechar={fechar}>
+      <div className="avisos-tela-topo">
+        <input type="search" className="input" placeholder="Buscar nos avisos" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar nos avisos" />
+        <button type="button" className="btn btn-primary" onClick={novo}><Icone nome="plus" />Novo aviso</button>
+      </div>
+      {lista.length ? <ul className="meus-avisos">{lista.map(a => {
         const total = a.recebidos.length + a.faltam.length;
         return (
           <li key={a.id}>
             <button type="button" className="meus-avisos-linha" onClick={() => { escolher(a.id); fechar(); }}>
-              <span className="meus-avisos-topo"><b>{a.titulo}</b><span className="hint">{a.quandoFoi}</span></span>
-              <span className="hint">{a.destino}</span>
+              <span className="meus-avisos-topo"><b>{a.fixado && <Icone nome="mapaPin" width={13} height={13} />}{a.titulo}</b><span className="hint">{a.quandoFoi}</span></span>
+              <span className="hint">{a.por} · {a.destino}</span>
               {a.pedeRecebido && total > 0 && (
                 <span className="meus-avisos-recebido">
                   <span className="meus-avisos-barra"><i style={{ width: Math.round((a.recebidos.length / total) * 100) + '%' }} /></span>
@@ -233,7 +243,7 @@ function MeusAvisos({ avisos, fechar, escolher }: { avisos: MeuAviso[]; fechar: 
             </button>
           </li>
         );
-      })}</ul> : <Vazio compacto icone="alert" titulo="Você ainda não publicou aviso" />}
+      })}</ul> : <Vazio compacto icone="alert" titulo={q ? 'Nenhum aviso com essa busca' : 'Nenhum aviso publicado'} />}
     </Janela>
   );
 }
@@ -247,7 +257,6 @@ export function BotoesDasNotificacoes({ vm, escolher, discreto = false, meusAvis
       <button type="button" className="btn btn-outline" onClick={() => setAberta('lista')}>
         <Icone nome="caixaEntrada" />Solicitações{vm.pendentes > 0 && <span className="tdl-aba-qtd">{vm.pendentes}</span>}
       </button>
-      {meusAvisos && vm.papel !== 'pede' && <button type="button" className="btn btn-outline" onClick={() => setAberta('meus')}><Icone nome="alert" />Meus avisos</button>}
       {vm.papel === 'pede'
         ? <button type="button" className={'btn ' + (discreto ? 'btn-outline' : 'btn-primary')} onClick={() => setAberta('reuniao')}><Icone nome="plus" />Solicitar reunião</button>
         : discreto
@@ -258,13 +267,13 @@ export function BotoesDasNotificacoes({ vm, escolher, discreto = false, meusAvis
               { rotulo: 'Aviso geral', icone: 'alert', onClick: () => setAberta('aviso') },
             ]} />}
       {aberta === 'lista' && <Solicitacoes vm={vm} fechar={fechar} escolher={escolher} />}
-      {aberta === 'meus' && meusAvisos && <MeusAvisos avisos={meusAvisos} fechar={fechar} escolher={escolher} />}
+      {aberta === 'meus' && meusAvisos && <TelaDeAvisos avisos={meusAvisos} fechar={fechar} escolher={escolher} novo={() => setAberta('aviso')} />}
       {aberta === 'reuniao' && <NovaReuniao vm={vm} fechar={fechar} />}
       {aberta === 'aviso' && <NovoComunicado tipo="aviso" fechar={fechar} />}
       {/* no Painel, a mesma janela do Nova tarefa (Vitor, 10/12/2026: "mesma cara de popup de nova tarefa") */}
-      {aberta === 'escolher' && <OQueCriar<'reuniao' | 'aviso'> rotulo="O que você quer avisar?" semDestaque fechar={fechar} escolher={o => setAberta(o)} opcoes={[
+      {aberta === 'escolher' && <OQueCriar<'reuniao' | 'aviso'> rotulo="O que você quer avisar?" semDestaque fechar={fechar} escolher={o => setAberta(o === 'aviso' && meusAvisos ? 'meus' : o)} opcoes={[
         { id: 'reuniao', icone: 'calendar', titulo: 'Reunião', quando: 'Marcar uma reunião com a equipe ou com algumas pessoas.' },
-        { id: 'aviso', icone: 'alert', titulo: 'Aviso geral', quando: 'Um comunicado para todos do escritório lerem.' },
+        { id: 'aviso', icone: 'alert', titulo: 'Aviso geral', quando: meusAvisos ? 'Os avisos já publicados e um novo para o escritório.' : 'Um comunicado para todos do escritório lerem.' },
       ]} />}
     </>
   );

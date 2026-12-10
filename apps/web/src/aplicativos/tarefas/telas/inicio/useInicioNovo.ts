@@ -136,9 +136,11 @@ export function useInicioNovo() {
   // os avisos que o admin publicou, numa janela (Vitor, 10/12/2026: "o adm ve os avisos que fez, tbm em uma popup"): quem já
   // marcou o Recebido e quem falta; com os Avisos de exemplo do ⚡, os da Nilma de exemplo contam como dele
   const avisosDeTeste = useTesteDoInicio().avisos;
-  const meusAvisos = tarefas.ordenarAvisos(mural.avisos.filter(a => a.tipo !== 'reuniao' && (a.porUid === uid || (avisosDeTeste && a.porUid === 'exemplo-1'))))
+  // a tela Avisos (10/12/2026: "faz uma tela que eu consigo acessar avisos ja colocados e que eu consiga criar um novo"): quem vê
+  // todos (o admin, o Diretor) vê todos; os outros, os que publicaram
+  const meusAvisos = tarefas.ordenarAvisos(mural.avisos.filter(a => a.tipo !== 'reuniao' && (veTodos || a.porUid === uid || (avisosDeTeste && a.porUid === 'exemplo-1'))))
     .map(a => ({
-      id: a.id, titulo: a.titulo || a.texto.split('\n')[0].slice(0, 80), quandoFoi: tarefas.quandoFoi(a.em, agoraIso),
+      id: a.id, titulo: a.titulo || a.texto.split('\n')[0].slice(0, 80), quandoFoi: tarefas.quandoFoi(a.em, agoraIso), por: a.porUid === uid ? 'Você' : a.por, texto: a.texto, fixado: !!a.fixado,
       destino: tarefas.rotuloDoDestino(a.para, usuarios.DEPARTAMENTOS), pedeRecebido: !!a.pedeConfirmacao,
       recebidos: (a.recebidos || []).map(r => r.nome), faltam: tarefas.faltaReceber(a, equipeComSetor).map(p => p.nome),
     }));

@@ -11287,3 +11287,9 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .meus-avisos-barra{height:5px;border-radius:99px;background:var(--surface-2,rgba(0,0,0,.06));overflow:hidden;}
 .meus-avisos-barra i{display:block;height:100%;background:#2e9b62;border-radius:99px;}
 .ini-destino-setores{display:inline-flex;gap:6px;flex-wrap:nowrap;}
+/* a tela Avisos (dev, 10/12/2026): a busca e o Novo aviso no alto */
+.avisos-tela-topo{display:flex;gap:8px;align-items:center;margin-bottom:12px;}
+.avisos-tela-topo input{flex:1;min-width:0;}
+.meus-avisos-topo b{display:inline-flex;align-items:center;gap:5px;}
+.modal.registro-novo:has(.avisos-tela-topo){width:min(640px,100%);max-width:640px;}
+.modal.registro-novo:has(.avisos-tela-topo) .registro-corpo{max-height:70vh;overflow:auto;}
