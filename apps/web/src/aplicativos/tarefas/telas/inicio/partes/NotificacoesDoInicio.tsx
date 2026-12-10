@@ -184,7 +184,7 @@ export function DetalheDoComunicado({ c, vm, mural, podeMexer, devNovo }: { c: C
 }
 
 type FiltroDaLista = 'todos' | 'avisos' | 'reunioes' | 'cobrancas' | 'duvidas' | 'lembretes' | 'documentos';
-interface LinhaDaLista { chave: string; id: string; duvida?: { c: import('@nads/core').tarefas.mesa.ChamadaNaMesa; enviada: boolean }; tipo: Exclude<FiltroDaLista, 'todos'>; comunicado?: boolean; icone: NomeIcone; titulo: string; completo?: string; rotulo: string; quem: string; quando: string; pendente: boolean; selo: ReactNode; abrir?: () => void;
+interface LinhaDaLista { chave: string; id: string; cobranca?: string; duvida?: { c: import('@nads/core').tarefas.mesa.ChamadaNaMesa; enviada: boolean }; tipo: Exclude<FiltroDaLista, 'todos'>; comunicado?: boolean; icone: NomeIcone; titulo: string; completo?: string; rotulo: string; quem: string; quando: string; pendente: boolean; selo: ReactNode; abrir?: () => void;
   /** quem envolve (pelo uid: a foto no lugar do ícone) e a hora (o filtro Hoje) */
   pessoa?: { uid: string; nome: string } | null; em?: string;
   /** as empresas da tarefa (só as cobranças têm): o filtro Empresa da central */
@@ -226,7 +226,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
   const linhas: LinhaDaLista[] = [
     ...duvidas,
     ...vm.cobrancas.map(x => ({ chave: 'c' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: x.icone, titulo: !lugarDosFiltros ? x.curto : x.texto, completo: !lugarDosFiltros ? x.texto : undefined, rotulo: 'Cobrança', quem: '', quando: x.quando, pendente: !!x.aberta,
-      selo: x.aberta ? <span className="badge badge-suave badge-warn">Responder</span> : null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em, empresas: x.empresas,
+      selo: x.aberta ? <span className="badge badge-suave badge-warn">Responder</span> : null, abrir: () => vm.abrir(x.tarefa), cobranca: x.aberta ? x.tarefa : undefined, pessoa: x.pessoa, em: x.em, empresas: x.empresas,
       autor: x.autor, acao: x.acao, objeto: x.objeto, trecho: x.trecho, envolvidos: x.envolvidos })),
     // o lembrete do prazo (só no dev; 10/12/2026): fica até a tarefa ser concluída
     // os documentos (só no dev; 10/12/2026): pediram, mandaram e responderam o meu pedido; ficam até a tarefa andar
@@ -339,6 +339,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
   // Caixa de entrada (o que não foi arquivado, com o número do não lido), Todas e Arquivadas; o ponto azul no não lido; Marcar
   // tudo como lido e Arquivar tudo. O lido e o arquivado ficam neste navegador, por pessoa.
   const [aba, setAba] = useState<'entrada' | 'todas' | 'arquivadas'>('entrada');
+  const [respondendo, setRespondendo] = useState<string | null>(null);
   // arquivada há mais de 30 dias some (Vitor, 10/12/2026: "notificacoes arquivadas somem depois de 30 dias")
   const naAba = visiveis.filter(l => !caixa.sumiu(l.chave)).filter(l => aba === 'todas' || (aba === 'arquivadas') === caixa.arquivada(l.chave));
   const naoLidas = linhas.filter(l => !caixa.arquivada(l.chave) && !caixa.lida(l)).length;
@@ -402,11 +403,17 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
                     {l.trecho && <p className="inbox-trecho">{l.trecho.length > 160 ? l.trecho.slice(0, 160) + '…' : l.trecho}</p>}
                     {(l.selo || (l.abrir && l.pendente) || l.temAnexo) && (
                       <div className="inbox-rodape">
-                        {l.abrir && l.pendente ? <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}>Responder</button>
+                        {l.cobranca ? <button type="button" className={'btn btn-sm ' + (respondendo === l.chave ? 'btn-ghost' : 'btn-outline')} onClick={() => { caixa.ler([l.chave]); setRespondendo(r => (r === l.chave ? null : l.chave)); }}>{respondendo === l.chave ? 'Cancelar' : 'Responder'}</button>
+                          : l.abrir && l.pendente ? <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}>Responder</button>
                           : l.temAnexo && <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}><Icone nome={l.duvida ? 'imagem' : 'clipe'} />Abrir</button>}
                         {/* o selo "Responder" repetia o botão */}
                         {!(l.abrir && l.pendente) && l.selo}
                       </div>
+                    )}
+                    {/* a resposta da cobrança ali mesmo (Vitor, 10/12/2026: "clicando em responder eu nao consigo responder") */}
+                    {l.cobranca && respondendo === l.chave && (
+                      <RespostaDaCobranca onEnviar={async texto => { const ok = await vm.responderCobranca(l.cobranca!, texto); if (ok) setRespondendo(null); return ok; }}
+                        onAbrir={() => l.abrir?.()} />
                     )}
                     {aqui && (
                       <div className="notif-detalhe">
@@ -550,4 +557,27 @@ function useCaixaDeEntrada(uid: string) {
       return { ...e, arquivadasEm: em, arquivadas: sim ? [...new Set([...e.arquivadas, ...cs])].slice(-2000) : sem(e.arquivadas, cs), lidas: sim ? [...new Set([...e.lidas, ...cs])].slice(-2000) : e.lidas };
     }),
   };
+}
+
+/** a caixa para responder a cobrança na própria notificação: o texto, Enviar (ou Ctrl+Enter) e o atalho para abrir a tarefa */
+function RespostaDaCobranca({ onEnviar, onAbrir }: { onEnviar: (texto: string) => Promise<boolean>; onAbrir: () => void }) {
+  const [texto, setTexto] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const enviar = async () => {
+    if (!texto.trim() || enviando) return;
+    setEnviando(true);
+    try { if (await onEnviar(texto.trim())) setTexto(''); } finally { setEnviando(false); }
+  };
+  return (
+    <div className="inbox-resposta">
+      <textarea className="input" rows={2} autoFocus placeholder="Escreva o andamento da tarefa…" value={texto}
+        onChange={e => setTexto(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void enviar(); } }} />
+      <div className="inbox-resposta-acoes">
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onAbrir}>Abrir a tarefa</button>
+        <button type="button" className="btn btn-primary btn-sm" disabled={!texto.trim() || enviando} onClick={() => void enviar()}>
+          {enviando ? <span className="btn-spinner" /> : <Icone nome="aviao" />}Enviar
+        </button>
+      </div>
+    </div>
+  );
 }

@@ -413,6 +413,18 @@ export function useInicioNovo() {
     carregandoMural: !mural.carregados,
     /** as cobranças que a pessoa recebeu, a mais nova primeiro (aberta = ainda sem resposta); clicar abre a tarefa */
     cobrancas,
+    /**
+     * responde a cobrança ali mesmo, na notificação (Vitor, 10/12/2026: "clicando em responder eu nao consigo responder"):
+     * a mesma resposta da tarefa aberta; devolve se foi
+     */
+    async responderCobranca(tarefaId: string, texto: string): Promise<boolean> {
+      const t = todas.find(x => x.id === tarefaId);
+      if (!t) { toast('Não achei a tarefa dessa cobrança.'); return false; }
+      const problema = d.problemaDaResposta(t, uid, texto);
+      if (problema) { toast(problema); return false; }
+      try { await repo.responderCobranca(t.id, texto); toast('Resposta enviada para ' + t.criadaPor.nome + '.'); return true; }
+      catch (e) { toast('Não respondi: ' + (e instanceof Error ? e.message : String(e))); return false; }
+    },
     /** os lembretes do prazo que já tocaram (só no dev) */
     lembretes,
     /** os documentos pedidos, mandados e respondidos (só no dev) */
