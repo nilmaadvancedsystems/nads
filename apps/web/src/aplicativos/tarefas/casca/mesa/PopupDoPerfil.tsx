@@ -73,7 +73,7 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
               </section>
             )}
             <section className="perfil-popup-secao">
-              <h4><Icone nome="sino" width={14} height={14} />Comunicados</h4>
+              <h4><Icone nome="sino" width={14} height={14} />Notificações</h4>
               {comunicados.length ? comunicados.map(a => (
                 <button key={a.id} type="button" className="perfil-popup-item" onClick={() => { fechar(); navegar(BASE + '/inicio?aba=notificacoes'); }}>
                   <Icone nome={a.icone} />
