@@ -137,8 +137,20 @@ export const MODELOS_DE_AVISO = [
   { valor: 'atraso', rotulo: 'Atrasos', titulo: 'Sobre os atrasos',
     texto: 'Chegar no horário é respeito com a equipe. Se for atrasar, avise antes pelo grupo. Atrasos frequentes serão conversados com a direção.' },
 ] as const;
-export type ModeloDeAviso = (typeof MODELOS_DE_AVISO)[number]['valor'];
-export const ehModeloDeAviso = (v: unknown): v is ModeloDeAviso => MODELOS_DE_AVISO.some(m => m.valor === v);
+/**
+ * As atualizações do nads, apresentadas pela corujinha num passo a passo (Vitor, 10/12/2026: "coloca um botao, de atualizacoes, para
+ * esses avisos de atualizacao, para quem e desenvolvedor"). Publicada, vira um aviso que pede o Recebido.
+ */
+export const ATUALIZACOES_DO_NADS = [
+  { valor: 'chama', rotulo: 'Chama', titulo: 'Ficou com dúvida? Chama!',
+    texto: 'No suporte, toque na mãozinha: quem vai ajudar você recebe o aviso na hora e responde "Já vou" ou pede 1, 5 ou 10 minutos.' },
+] as const;
+export type AtualizacaoDoNads = (typeof ATUALIZACOES_DO_NADS)[number]['valor'];
+export type ModeloDeAviso = (typeof MODELOS_DE_AVISO)[number]['valor'] | AtualizacaoDoNads;
+const TODOS_OS_MODELOS: readonly { valor: ModeloDeAviso; titulo: string }[] = [...MODELOS_DE_AVISO, ...ATUALIZACOES_DO_NADS];
+export const ehModeloDeAviso = (v: unknown): v is ModeloDeAviso => TODOS_OS_MODELOS.some(m => m.valor === v);
+/** O modelo pelo título (o aviso gravado sem o modelo, com a regra antiga no ar). */
+export const modeloPeloTitulo = (titulo: unknown): ModeloDeAviso | undefined => TODOS_OS_MODELOS.find(m => m.titulo === titulo)?.valor;
 
 export interface ExtrasDoComunicado { tipo: TipoDeComunicado; titulo: string; link: string; quando: string; pedeConfirmacao?: boolean; para?: DestinoDoAviso; jeito?: JeitoDoAviso; comPdf?: boolean; ate?: string; modelo?: ModeloDeAviso }
 

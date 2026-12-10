@@ -42,7 +42,7 @@ const avisosDe = (s: QuerySnapshot): t.AvisoDoEscritorio[] => s.docs.map(d => {
 });
 
 const modeloLido = (x: Record<string, unknown>): t.ModeloDeAviso | undefined =>
-  t.ehModeloDeAviso(x.modelo) ? x.modelo : x.tipo ? undefined : t.MODELOS_DE_AVISO.find(m => m.titulo === x.titulo)?.valor;
+  t.ehModeloDeAviso(x.modelo) ? x.modelo : x.tipo ? undefined : t.modeloPeloTitulo(x.titulo);
 
 const anexoLido = (a: Record<string, unknown>) => ({ id: texto(a.id), nome: texto(a.nome), extensao: texto(a.extensao), tamanho: Number(a.tamanho) || 0, em: texto(a.em), por: texto(a.por), partes: Number(a.partes) || 0, ...(a.gzip === true ? { gzip: true as const } : {}),
   // o PDF no Drive (10/12/2026): o fileId que o robô respondeu e quando ele apagou (30 dias)

@@ -16,7 +16,7 @@ const TINTA = '#2B2B2F';
 type Olhar = 'frente' | 'lado' | 'cima' | 'fechados' | 'feliz';
 
 /** a coruja: o olhar conta a cena (de frente, olhando o celular ao lado, para cima, dormindo, feliz) */
-function Coruja({ olhar = 'frente' }: { olhar?: Olhar }) {
+export function Coruja({ olhar = 'frente' }: { olhar?: Olhar }) {
   const dx = olhar === 'lado' ? 5 : 0;
   const dy = olhar === 'cima' ? -5 : 0;
   return (
@@ -49,12 +49,12 @@ function Coruja({ olhar = 'frente' }: { olhar?: Olhar }) {
   );
 }
 
-const Asa = ({ d, className }: { d: string; className?: string }) => <path className={className} d={d} fill={VERMELHO_ESCURO} />;
-const ASA_E = 'M52 96 q-16 26 4 50 q10 -22 8 -46 Z';
-const ASA_D = 'M148 96 q16 26 -4 50 q-10 -22 -8 -46 Z';
+export const Asa = ({ d, className }: { d: string; className?: string }) => <path className={className} d={d} fill={VERMELHO_ESCURO} />;
+export const ASA_E = 'M52 96 q-16 26 4 50 q10 -22 8 -46 Z';
+export const ASA_D = 'M148 96 q16 26 -4 50 q-10 -22 -8 -46 Z';
 
 /** o notebook na frente da coruja, com as teclas piscando (digitando) */
-function Notebook({ digitando = true }: { digitando?: boolean }) {
+export function Notebook({ digitando = true }: { digitando?: boolean }) {
   return (
     <g>
       <path d="M58 128 h84 l10 22 h-104 Z" fill="#5B6068" stroke={TINTA} strokeWidth="3" strokeLinejoin="round" />
@@ -82,7 +82,7 @@ function Celular({ x, y, vibra = false, mudo = false }: { x: number; y: number; 
   );
 }
 
-function Selo({ x, y, ok = true }: { x: number; y: number; ok?: boolean }) {
+export function Selo({ x, y, ok = true }: { x: number; y: number; ok?: boolean }) {
   return (
     <g transform={`translate(${x} ${y})`}><g className="cj-selo">
       <circle r="15" fill={ok ? '#2E8B57' : '#D93A41'} stroke={TINTA} strokeWidth="3" />
@@ -239,7 +239,7 @@ function TelaDoNotebook() {
  * a coruja de costas (a câmera atrás dela; Vitor, 10/12/2026: "troca a camera para as costas dela, para fazer a animacao aparecer a
  * tela dela mais naturalmente"): a tela do notebook à frente dela, virada para nós; ou o celular erguido ao lado da cabeça
  */
-function CorujaDeCostas({ com }: { com: 'notebook' | 'celular' }) {
+export function CorujaDeCostas({ com }: { com?: 'notebook' | 'celular' }) {
   return (
     <g className="cj-costas">
       {com === 'notebook' && (
@@ -339,22 +339,8 @@ const Maquina = ({ x, y }: { x: number; y: number }) => (
  * zoom: a câmera chega perto da coruja (no ponto x, y) até a telinha tomar o quadro (Vitor, 10/12/2026: "faz algo que da zoom no
  * personagem, que mostre a telinha dela")
  */
-/** o botão da mãozinha do Chama; tocado, solta os anéis */
-const BotaoChama = ({ x, y, r = 22, tocado = false }: { x: number; y: number; r?: number; tocado?: boolean }) => (
-  <g transform={`translate(${x} ${y}) scale(${r / 22})`}>
-    {tocado && <><circle className="cj-anel" r="22" fill="none" stroke="#2E8B57" strokeWidth="3" /><circle className="cj-anel" style={{ animationDelay: '.5s' }} r="22" fill="none" stroke="#2E8B57" strokeWidth="3" /></>}
-    <g className={tocado ? 'cj-toque' : undefined}>
-      <circle r="22" fill="#2E8B57" stroke={TINTA} strokeWidth="3" />
-      <g transform="translate(-13 -13) scale(1.08)" stroke="#fff" strokeWidth="2.1" fill="none" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M18 11V6a2 2 0 0 0-4 0" /><path d="M14 10V4a2 2 0 0 0-4 0v2" /><path d="M10 10.5V6a2 2 0 0 0-4 0v8" />
-        <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
-      </g>
-    </g>
-  </g>
-);
-
 /** a dúvida: o balãozinho com a interrogação */
-const Duvida = ({ x, y }: { x: number; y: number }) => (
+export const Duvida = ({ x, y }: { x: number; y: number }) => (
   <g transform={`translate(${x} ${y})`}><g className="cj-balao">
     <circle r="17" fill="#fff" stroke={TINTA} strokeWidth="3" />
     <circle cx="-15" cy="19" r="4" fill="#fff" stroke={TINTA} strokeWidth="2.5" />
@@ -363,25 +349,17 @@ const Duvida = ({ x, y }: { x: number; y: number }) => (
 );
 
 /** a coruja no notebook, menor, para caber a colega ao lado */
-const NaMesa = ({ x, olhar, digitando = false, className }: { x: number; olhar?: Olhar; digitando?: boolean; className?: string }) => (
+export const NaMesa = ({ x, olhar, digitando = false, className }: { x: number; olhar?: Olhar; digitando?: boolean; className?: string }) => (
   <g transform={`translate(${x} 52) scale(.62)`}><g className={className}><Coruja olhar={olhar} /><Notebook digitando={digitando} /></g></g>
 );
 
-/** as historinhas: os avisos prontos e a apresentação do Chama (esta só no teste) */
-export type HistoriaDaCoruja = tarefas.ModeloDeAviso | 'chama';
+/** os avisos que contam uma historinha (as atualizações têm o passo a passo, ApresentacaoDoChama.tsx) */
+export type HistoriaDaCoruja = Exclude<tarefas.ModeloDeAviso, tarefas.AtualizacaoDoNads>;
 
 interface Cena { desenho: ReactNode; zoom?: { x: number; y: number; tela: ReactNode }; tempo?: number }
 
 /** as historinhas: três cenas cada (começo, meio e fim), sem texto: o desenho conta; o fim é a regra com o ✓ */
 const HISTORIAS: Record<HistoriaDaCoruja, Cena[]> = {
-  // o Chama (Vitor, 10/12/2026: "faz uma animacao teste da corujinha para apresentar o chama"): a dúvida no trabalho; ela toca na
-  // mãozinha; a colega recebe o aviso na mesa dela; a colega vem e as duas resolvem, ✓
-  chama: [
-    { desenho: <><Coruja olhar="cima" /><Notebook digitando={false} /><Duvida x={166} y={34} /></> },
-    { desenho: <><Coruja olhar="lado" /><Asa d={ASA_E} /><Asa d="M144 108 q20 2 26 -22 q-18 -2 -30 8 Z" /><BotaoChama x={174} y={66} tocado /></> },
-    { desenho: <><NaMesa x={38} olhar="cima" /><BotaoChama x={100} y={34} r={20} tocado /></> },
-    { desenho: <><NaMesa x={-12} olhar="feliz" digitando /><g transform="translate(86 52) scale(.62)"><g className="cj-chega-d"><Coruja olhar="feliz" /><Asa d={ASA_E} /><Asa d={ASA_D} /></g></g><Selo x={100} y={34} /></> },
-  ],
   // a coruja trabalhando; o celular vibra e ela larga o trabalho; o celular no silencioso, longe, e o ✓
   celular: [
     { desenho: <><Coruja /><Notebook /></> },
@@ -441,7 +419,6 @@ export function CorujaDoAviso({ modelo }: { modelo: HistoriaDaCoruja }) {
     return () => window.clearTimeout(t);
   }, [cena, cenas, rodada]);
   const atual = cenas[cena];
-  const fim = cena === cenas.length - 1;
   return (
     <div className={'coruja-aviso cena-' + modelo}>
       <svg key={rodada + '-' + cena} className="cj-quadro" aria-hidden="true" viewBox="0 0 200 176" width="200" height="176">{atual.zoom ? <>

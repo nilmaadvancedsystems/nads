@@ -11402,10 +11402,50 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .coruja-aviso .cj-folha{animation:cj-carimbo .5s 1s cubic-bezier(.34,1.56,.64,1) both !important;}
 .coruja-aviso .cj-ponteiro-ate{transform:rotate(0);animation:cj-ponteiro-ate 1.6s .3s cubic-bezier(.4,0,.2,1) forwards !important;}
 @keyframes cj-ponteiro-ate{to{transform:rotate(var(--ang));}}
-/* a corujinha do Chama (10/12/2026): o toque na mãozinha, os anéis e a colega chegando pela direita */
-.coruja-aviso .cj-anel{opacity:0;animation:cj-anel 1.1s ease-out infinite !important;}
-@keyframes cj-anel{0%{opacity:.8;transform:scale(1);}100%{opacity:0;transform:scale(1.7);}}
-.coruja-aviso .cj-toque{animation:cj-toque 1.1s ease-in-out infinite !important;}
-@keyframes cj-toque{0%,100%{transform:scale(1);}15%{transform:scale(.88);}35%{transform:scale(1.06);}}
+/* a colega chegando pela direita (o Chama, 10/12/2026) */
 .coruja-aviso .cj-chega-d{animation:cj-chega-d .8s .1s cubic-bezier(.34,1.3,.64,1) both !important;}
 @keyframes cj-chega-d{from{opacity:0;transform:translateX(120px);}to{opacity:1;transform:none;}}
+/* a apresentação do Chama (10/12/2026, ApresentacaoDoChama.tsx): a tela da corujinha com o nads, passo a passo */
+.coruja-aviso.chama{padding:14px 10px 10px;}
+.chama-cena{display:flex;align-items:center;justify-content:center;width:100%;height:236px;animation:chama-entra .35s ease-out both !important;}
+.chama-fala{min-height:76px;animation:chama-entra .35s .05s ease-out both !important;}
+@keyframes chama-entra{from{opacity:0;transform:translateX(14px);}to{opacity:1;transform:none;}}
+.chama-solta{padding:0;border:0;background:none;cursor:pointer;}
+.chama-solta .chama-pula{animation:chama-pula .5s ease-out both !important;}
+@keyframes chama-pula{40%{transform:translateY(-14px) scale(1.04);}}
+.chama-notebook{position:relative;width:336px;max-width:100%;height:236px;}
+.chama-tela{position:relative;height:172px;border:7px solid #3A3F46;border-radius:12px 12px 4px 4px;background:var(--surface);overflow:hidden;color:var(--ink);font-size:12.5px;text-align:left;}
+.chama-tela-topo{display:flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-bottom:1px solid var(--border);font-size:11px;font-weight:600;}
+.chama-tela-n{color:#B0262D;font-weight:800;}
+.chama-base{height:12px;margin:0 -4px;border-radius:2px 2px 10px 10px;background:#5B6068;}
+.chama-coruja{position:absolute;left:50%;bottom:0;width:86px;height:66px;margin-left:-43px;overflow:hidden;pointer-events:none;}
+.chama-linhas{display:flex;flex-direction:column;gap:10px;padding:14px;}
+.chama-linhas span{height:10px;width:55%;border-radius:5px;background:color-mix(in srgb,var(--ink) 9%,transparent);}
+.chama-linhas span:nth-child(2){width:40%;}.chama-linhas span:nth-child(3){width:48%;}
+.chama-tela .suporte-botao,.chama-tela .suporte-botao-mesa{position:absolute;z-index:1;right:10px;bottom:10px;width:38px;height:38px;}
+.chama-tela .suporte-botao-mesa{right:56px;}
+.chama-tela .suporte-botao svg,.chama-tela .suporte-botao-mesa svg{width:18px;height:18px;}
+.chama-balao{position:absolute;right:10px;bottom:56px;display:flex;flex-direction:column;gap:7px;width:120px;padding:9px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface);font-size:11px;animation:chama-sobe .25s ease-out both !important;}
+.chama-balao span{height:7px;border-radius:4px;background:color-mix(in srgb,var(--ink) 9%,transparent);}
+.chama-balao span:last-child{width:60%;}
+@keyframes chama-sobe{from{opacity:0;transform:translateY(8px) scale(.96);}to{opacity:1;transform:none;}}
+.chama-janela{display:flex;flex-direction:column;justify-content:center;gap:8px;margin:8px 10px;height:118px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;animation:chama-sobe .25s ease-out both !important;}
+.chama-campo{display:block;padding:6px 8px;border:1px solid var(--border);border-radius:7px;font-size:12px;line-height:1.3;}
+.chama-campo > span{display:inline-block;max-width:150px;overflow:hidden;white-space:nowrap;vertical-align:bottom;animation:chama-digita 1.4s .4s steps(21) both !important;}
+@keyframes chama-digita{from{max-width:0;}to{max-width:150px;}}
+.chama-fila{display:flex;justify-content:flex-end;gap:6px;}
+.chama-fila .btn{white-space:nowrap;padding-left:9px;padding-right:9px;font-size:12px;}
+.chama-quem{display:flex;align-items:center;gap:8px;}
+.chama-quem .mesa-avatar{width:24px;height:24px;font-size:11px;}
+.chama-ok{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;color:var(--success);font-size:15px;font-weight:600;animation:chama-sobe .3s ease-out both !important;}
+.chama-ok svg{width:22px;height:22px;}
+.chama-fim{display:flex;flex-direction:column;align-items:center;gap:10px;}
+.chama .cj-tocar{animation:cj-tocar 1.5s .8s ease-in-out infinite !important;}
+@keyframes cj-tocar{0%,55%,100%{transform:scale(1);box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent);}18%{transform:scale(.94);}40%{transform:scale(1.03);box-shadow:0 0 0 9px color-mix(in srgb,var(--accent) 0%,transparent);}}
+.pc-acoes.chama-acoes{justify-content:space-between;}
+.chama-acoes .btn-primary{margin-left:auto;}
+.atualizacoes{display:flex;flex-direction:column;margin:0;padding:6px 18px 16px;list-style:none;}
+.atualizacoes li{display:flex;align-items:center;gap:8px;padding:10px 0;}
+.atualizacoes li + li{border-top:1px solid var(--border);}
+.atualizacoes li > div{display:flex;flex:1;flex-direction:column;min-width:0;}
+@media (prefers-reduced-motion:reduce){:root .chama-cena,:root .chama-fala,:root .chama *{animation:none !important;}}

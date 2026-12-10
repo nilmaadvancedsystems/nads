@@ -1,0 +1,121 @@
+// A apresentação do Chama pela corujinha, num passo a passo (Vitor, 10/12/2026: "mostra a tela da corujinha o passo a passo, essa
+// animacao vai ter proximo, entao faca pequenas animacoes enquanto o usuario interage"; "represente visualmente os botoes do nads").
+// A câmera fica nas costas dela e a tela do notebook mostra o nads, com os botões de verdade: clicar neles anda igual ao Próximo.
+import { Icone } from '@nads/ui';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Asa, ASA_D, ASA_E, Coruja, CorujaDeCostas, Duvida, NaMesa, Notebook, Selo } from './CorujaDoAviso';
+
+/** o notebook da coruja, visto das costas dela, com o nads na tela */
+function TelaDaCoruja({ children }: { children: ReactNode }) {
+  return (
+    <div className="chama-notebook">
+      <div className="chama-tela">
+        <div className="chama-tela-topo"><span className="chama-tela-n">N</span>NADS</div>
+        {children}
+      </div>
+      <div className="chama-base" />
+      <svg className="chama-coruja" viewBox="48 56 104 80" aria-hidden="true"><CorujaDeCostas /></svg>
+    </div>
+  );
+}
+/** o fundo cinza da página, sem nada escrito */
+const Linhas = () => <div className="chama-linhas" aria-hidden="true"><span /><span /><span /></div>;
+
+const PASSOS = [
+  { titulo: 'Ficou com dúvida?', texto: 'Travou em alguma coisa? Veja como chamar alguém para ajudar você.' },
+  { titulo: 'Abra o suporte e toque na mãozinha', texto: 'O suporte fica no canto de baixo da tela. Experimente clicar nele.' },
+  { titulo: 'Conte a dúvida ou só chame', texto: 'Escreva o que está travando, cole um print ou clique em Só chamar.' },
+  { titulo: 'A resposta vem na hora', texto: 'Esta é a tela de quem vai ajudar: responde Já vou, ou pede 1, 5 ou 10 minutos.' },
+  { titulo: 'Pronto, resolvido!', texto: 'A pessoa vai até a sua mesa. Quando acabar, marque Entendido.' },
+];
+const ULTIMO = PASSOS.length - 1;
+
+export function ApresentacaoDoChama({ quem, quando, aoTerminar }: { quem: string; quando: string; aoTerminar: () => void }) {
+  const [passo, setPasso] = useState(0);
+  /** o que a pessoa já clicou neste passo: a resposta da tela */
+  const [feito, setFeito] = useState('');
+  const ir = (n: number) => { setFeito(''); setPasso(Math.max(0, Math.min(ULTIMO, n))); };
+  // chamou (ou a outra respondeu): a tela mostra, e o passo anda sozinho; o suporte aberto espera a mãozinha
+  const anda = (passo === 2 || passo === 3) && !!feito;
+  useEffect(() => {
+    if (!anda) return;
+    const t = window.setTimeout(() => { setFeito(''); setPasso(p => p + 1); }, 1300);
+    return () => window.clearTimeout(t);
+  }, [anda]);
+
+  const cena = passo === 0 ? (
+    <button type="button" className="chama-solta" aria-label="Fazer um carinho na corujinha" onClick={() => setFeito(f => f + '.')}>
+      <svg key={feito} className={'cj-quadro' + (feito ? ' chama-pula' : '')} viewBox="0 0 200 176" width="200" height="176" aria-hidden="true">
+        <Coruja olhar={feito ? 'feliz' : 'cima'} /><Notebook digitando={false} /><Duvida x={166} y={34} />
+      </svg>
+    </button>
+  ) : passo === 1 ? (
+    <TelaDaCoruja>
+      <Linhas />
+      {feito && <div className="chama-balao"><b>Suporte</b><span /><span /></div>}
+      {feito && <button type="button" className="btn suporte-botao-mesa cj-tocar" aria-label="Chama" onClick={() => ir(2)}><Icone nome="mao" /></button>}
+      <button type="button" className={'btn btn-primary suporte-botao' + (feito ? '' : ' cj-tocar')} aria-label={feito ? 'Fechar o suporte' : 'Suporte'} onClick={() => setFeito(f => (f ? '' : 'aberto'))}>
+        <Icone nome={feito ? 'x' : 'mensagem'} />
+      </button>
+    </TelaDaCoruja>
+  ) : passo === 2 ? (
+    <TelaDaCoruja>
+      <div className="chama-janela">
+        {feito ? <p className="chama-ok"><Icone nome="checkCircle" />Chamada enviada</p> : <>
+          <b>Chama</b>
+          <span className="chama-campo"><span>Como importo o razão?</span></span>
+          <span className="chama-fila">
+            <button type="button" className="btn btn-sm btn-outline" onClick={() => setFeito('so')}><Icone nome="mao" />Só chamar</button>
+            <button type="button" className="btn btn-sm btn-primary cj-tocar" onClick={() => setFeito('duvida')}><Icone nome="mensagem" />Chamar com a dúvida</button>
+          </span>
+        </>}
+      </div>
+    </TelaDaCoruja>
+  ) : passo === 3 ? (
+    <TelaDaCoruja>
+      <div className="chama-janela">
+        {feito ? <p className="chama-ok"><Icone nome="checkCircle" />{feito}</p> : <>
+          <span className="chama-quem"><span className="mesa-avatar" aria-hidden="true">C</span><span><b>Corujinha</b> chamou você</span></span>
+          <span className="chama-campo">Como importo o razão?</span>
+          <span className="chama-fila">
+            <button type="button" className="btn btn-sm btn-primary cj-tocar" onClick={() => setFeito('Já vou')}><Icone nome="check" />Já vou</button>
+            {[1, 5, 10].map(t => <button key={t} type="button" className="btn btn-sm btn-outline" onClick={() => setFeito('Vou em ' + t + ' min')}>{t} min</button>)}
+          </span>
+        </>}
+      </div>
+    </TelaDaCoruja>
+  ) : (
+    <div className="chama-fim">
+      <svg className="cj-quadro" viewBox="0 0 200 176" width="180" height="158" aria-hidden="true">
+        <NaMesa x={-12} olhar="feliz" digitando />
+        <g transform="translate(86 52) scale(.62)"><g className="cj-chega-d"><Coruja olhar="feliz" /><Asa d={ASA_E} /><Asa d={ASA_D} /></g></g>
+        {feito && <Selo x={100} y={34} />}
+      </svg>
+      <button type="button" className={'btn btn-sm ' + (feito ? 'btn-outline' : 'btn-primary cj-tocar')} onClick={() => setFeito('entendido')}><Icone nome="checkCircle" />Entendido</button>
+    </div>
+  );
+
+  return (
+    <>
+      <div className="coruja-aviso chama">
+        <div key={passo} className="chama-cena">{cena}</div>
+        <div className="cj-pontos">{PASSOS.map((_, i) => <span key={i} className={i === passo ? 'on' : i < passo ? 'foi' : ''} />)}</div>
+      </div>
+      <div className="pc-topo">
+        <span className="pc-icone" aria-hidden="true"><Icone nome="sino" /></span>
+        <span className="pc-rotulo">Atualização</span>
+        <span className="pc-meta">{quem} · {quando}</span>
+      </div>
+      <div key={passo} className="chama-fala" aria-live="polite">
+        <h2 id="pc-aviso-titulo" className="pc-titulo">{PASSOS[passo].titulo}</h2>
+        <p className="pc-texto">{PASSOS[passo].texto}</p>
+      </div>
+      <div className="pc-acoes chama-acoes">
+        {passo > 0 && <button type="button" className="btn btn-ghost" onClick={() => ir(passo - 1)}>Voltar</button>}
+        {passo < ULTIMO
+          ? <button key="proximo" type="button" className="btn btn-primary" autoFocus onClick={() => ir(passo + 1)}>Próximo<Icone nome="chevronRight" /></button>
+          : <button key="recebido" type="button" className="btn btn-primary" onClick={aoTerminar}><Icone nome="check" />Recebido</button>}
+      </div>
+    </>
+  );
+}

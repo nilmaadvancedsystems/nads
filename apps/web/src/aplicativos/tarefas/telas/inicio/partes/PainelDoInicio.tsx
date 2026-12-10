@@ -11,7 +11,8 @@ import { useNovidade } from '../../../../../comum/novidades';
 import { SeloDoStatus } from '../../delegador/partes/SelosDaTarefa';
 import type { PessoaComFoto, useInicioNovo } from '../useInicioNovo';
 import { JanelaDeRemarcar } from './ReunioesDoInicio';
-import { CorujaDoAviso, type HistoriaDaCoruja } from './CorujaDoAviso';
+import { ApresentacaoDoChama } from './ApresentacaoDoChama';
+import { CorujaDoAviso } from './CorujaDoAviso';
 import { tarefas } from '@nads/core';
 import { fecharPopupDeTeste, usePopupDeTeste } from '../../../casca/popupsDeTeste';
 import { usePendenciasDoInicio } from '../usePendenciasDoInicio';
@@ -81,7 +82,10 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
     : teste === 'confirmar-aviso' ? { tipo: 'aviso' as const, id: 'exemplo', titulo: 'Expediente de fim de ano', texto: 'Nos dias 24 e 31 o escritório fecha às 13h.', quem: 'Direção', quando: 'hoje' }
     // os avisos prontos com a corujinha (10/12/2026)
     // a apresentação do Chama pela corujinha: só o teste, fora da lista de avisos prontos (Vitor, 10/12/2026)
-    : teste === 'modelo-chama' ? { tipo: 'aviso' as const, id: 'exemplo', titulo: 'Ficou com dúvida? Chama!', texto: 'Toque na mãozinha: quem vai ajudar você recebe o aviso na hora e responde "Já vou" ou pede 1, 5 ou 10 minutos.', quem: 'Direção', quando: 'agora', modelo: 'chama' as const }
+    : teste === 'modelo-chama' ? (() => {
+      const m = tarefas.ATUALIZACOES_DO_NADS.find(x => x.valor === 'chama')!;
+      return { tipo: 'aviso' as const, id: 'exemplo', titulo: m.titulo as string, texto: m.texto as string, quem: 'Direção', quando: 'agora', modelo: m.valor as tarefas.ModeloDeAviso };
+    })()
     : teste?.startsWith('modelo-') ? (() => {
       const m = tarefas.MODELOS_DE_AVISO.find(x => 'modelo-' + x.valor === teste)!;
       return { tipo: 'aviso' as const, id: 'exemplo', titulo: m.titulo, texto: m.texto as string, quem: 'Direção', quando: 'agora', modelo: m.valor as tarefas.ModeloDeAviso };
@@ -92,7 +96,8 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
   // no dev, o aviso que pede o Recebido vira uma janela por cima de tudo, sem fechar, até marcar Recebido (Vitor, 10/12/2026:
   // "esse tipo de aviso, deixa em uma popup permanente ate ser marcado recebido")
   const avisoEmJanela = semNumero && p?.tipo === 'aviso' ? p : null;
-  const modeloDoPopup = (avisoEmJanela as { modelo?: HistoriaDaCoruja } | null)?.modelo;
+  const modeloDoPopup = (avisoEmJanela as { modelo?: tarefas.ModeloDeAviso } | null)?.modelo;
+  const receber = () => { if (doExemplo) fecharPopupDeTeste(); else if (avisoEmJanela) void vm.marcarRecebido(avisoEmJanela.id); };
   const abrir = (id: string) => { vm.escolherComunicado(id); vm.mudarAba('notificacoes'); };
   // no dev, o aviso do quadro abre só os detalhes numa janela de vidro (Vitor, 10/12/2026: "nesse botao de abrir so vai ter os
   // detalhes em uma popup de vidro")
@@ -114,7 +119,7 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
       {avisoVisto && createPortal(
         <div className="modal-overlay pc-fundo pc-vidro-fundo" onClick={e => { if (e.target === e.currentTarget) setVendo(null); }}>
           <div className="modal pc pc-vidro" role="dialog" aria-modal="true" aria-labelledby="pc-vidro-titulo">
-            {avisoVisto.modelo && <CorujaDoAviso modelo={avisoVisto.modelo} />}
+            {avisoVisto.modelo && avisoVisto.modelo !== 'chama' && <CorujaDoAviso modelo={avisoVisto.modelo} />}
             <div className="pc-topo">
               <span className="pc-icone" aria-hidden="true"><Icone nome={avisoVisto.fixado ? 'alfinete' : 'sino'} /></span>
               <span className="pc-rotulo">{avisoVisto.tipoRotulo || 'Aviso'}</span>
@@ -141,17 +146,23 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
               <div className="modal-overlay pc-fundo">
                 {/* clean (Vitor, 10/12/2026: "quero algo mais clean"): o rótulo pequeno no alto, o título, o texto e o Recebido à direita */}
                 <div className="modal pc" role="alertdialog" aria-modal="true" aria-labelledby="pc-aviso-titulo">
-                  {modeloDoPopup && <CorujaDoAviso key={modeloDoPopup} modelo={modeloDoPopup} />}
-                  <div className="pc-topo">
-                    <span className="pc-icone" aria-hidden="true"><Icone nome="sino" /></span>
-                    <span className="pc-rotulo">Comunicado</span>
-                    <span className="pc-meta">{avisoEmJanela.quem} · {avisoEmJanela.quando}</span>
-                  </div>
-                  <h2 id="pc-aviso-titulo" className="pc-titulo">{avisoEmJanela.titulo}</h2>
-                  {avisoEmJanela.texto && <p className="pc-texto">{avisoEmJanela.texto}</p>}
-                  <div className="pc-acoes">
-                    <button type="button" className="btn btn-primary" autoFocus onClick={() => (doExemplo ? fecharPopupDeTeste() : void vm.marcarRecebido(avisoEmJanela.id))}><Icone nome="check" />Recebido</button>
-                  </div>
+                  {modeloDoPopup === 'chama' ? (
+                    <ApresentacaoDoChama quem={avisoEmJanela.quem} quando={avisoEmJanela.quando} aoTerminar={receber} />
+                  ) : (
+                    <>
+                      {modeloDoPopup && <CorujaDoAviso key={modeloDoPopup} modelo={modeloDoPopup} />}
+                      <div className="pc-topo">
+                        <span className="pc-icone" aria-hidden="true"><Icone nome="sino" /></span>
+                        <span className="pc-rotulo">Comunicado</span>
+                        <span className="pc-meta">{avisoEmJanela.quem} · {avisoEmJanela.quando}</span>
+                      </div>
+                      <h2 id="pc-aviso-titulo" className="pc-titulo">{avisoEmJanela.titulo}</h2>
+                      {avisoEmJanela.texto && <p className="pc-texto">{avisoEmJanela.texto}</p>}
+                      <div className="pc-acoes">
+                        <button type="button" className="btn btn-primary" autoFocus onClick={receber}><Icone nome="check" />Recebido</button>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>,
               document.body,
