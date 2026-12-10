@@ -13,7 +13,7 @@ function ligarPausaRemota({ db, onde, controle, log }) {
   async function publicar() {
     let e = null;
     try { e = controle.estado(); } catch (err) { return; }
-    const v = { pausado: !!e.pausado, motivo: e.pausado ? String((e.rodando && e.rodando.volte) || 'Pausado') : '' };
+    const v = { pausado: !!e.pausado, motivo: e.pausado ? String(e.motivo || (e.rodando && e.rodando.volte) || 'Pausado') : '' };
     const chave = JSON.stringify(v);
     if (chave === publicado) return;
     publicado = chave;

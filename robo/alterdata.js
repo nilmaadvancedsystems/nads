@@ -591,14 +591,19 @@ function iniciarAlterdata(db, log) {
   // DESLIGADO em 10/12/2026 (o Vitor: "pode usar, que eu falei; deixa o robô ali pausado quando eu quiser mexer; terminando de usar o
   // PC, eu dou play nele e ele pode usar"): o robô não espera mais por quem mexe no PC; quem quer mexer pausa na barra (ou na Central)
   // e dá play depois. O código fica para ligar de novo (ESPERA_QUEM_MEXE = true)
-  const ESPERA_QUEM_MEXE = false;
+  // LIGADO de novo em 10/12/2026, de outro jeito (o Vitor: "eu não interrompo o robô se ele já startar"): antes de começar um pedido,
+  // o mouse ou o teclado dele nos últimos 10 s pausa o robô de verdade ("Pausado: Vitor mexendo", a fila parada com o cronômetro em
+  // 00:00) até o play (a pílula do nads, a Central ou a barra do PC). O pedido que já começou vai até o fim: no meio, só o Pausar
+  const ESPERA_QUEM_MEXE = true;
+  const MEXEU_HA_MS = 10 * 1000;
   const genteNoPc = ESPERA_QUEM_MEXE && DONO_UID && process.platform === 'win32' ? async () => {
-    if (Date.now() < liberadoAte) return false;     // o Continuar da barra: começa agora, mesmo com o clique dele
-    if (await msSemGente() >= SEM_MEXER_MS) return false;
-    if (!pausaPorGente && !pausaLocal.estaPausado('alterdata')) {
-      pausaPorGente = true;
+    if (Date.now() < liberadoAte) return false;     // o play: começa agora, mesmo com o clique dele
+    if (await msSemGente() >= MEXEU_HA_MS) return false;
+    if (!pausaLocal.estaPausado('alterdata')) {
+      volte = 'Pausado: Vitor mexendo';
+      pausa.gravar(true);
       pausaLocal.definir('alterdata', true);
-      log('Alterdata: você está mexendo no PC; o pedido ficou pausado na barra (começa com 15 s sem mexer ou no Continuar)');
+      log('Alterdata: o Vitor está mexendo no PC; não comecei o pedido e fiquei pausado até o play');
     }
     return true;
   } : null;
@@ -696,7 +701,7 @@ function iniciarAlterdata(db, log) {
       const r = rodando && fila.atual() === rodando.id ? rodando : null;
       return {
         rodando: r && { nome: r.nome, etapa: esperando ? 'Esperando 10 s sem você mexer' : etapaAgora, seg: paradoDesde ? 0 : Math.max(0, Math.round((Date.now() - r.desde - paradoMs) / 1000)), parado: !!paradoDesde, volte, podeParar: fila.podeParar() },
-        fila: naFila().map(id => pendentes.get(id).nome), pausado: pausaLocal.estaPausado('alterdata'),
+        fila: naFila().map(id => pendentes.get(id).nome), pausado: pausaLocal.estaPausado('alterdata'), motivo: volte,
         aviso: avisoContabil || (pausaPorGente ? ['Esperando você', 'Começo com 15 s sem mexer'] : null),
       };
     },

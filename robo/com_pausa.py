@@ -36,7 +36,9 @@ INICIAR = 'PAUSA: Pausado pelo menu Iniciar'
 # A pausa quando ele mexe (10/12/2026, o Vitor: "olha eu mexendo e o robô interrompendo, cadê a fila do pause que eu pedi"): o mouse
 # ou o teclado de verdade (o que o Windows não marca como injetado; a barra do robô não conta) pausa na hora, no mesmo campo, como o
 # menu Iniciar, e só volta no Continuar (o play) da barra. Nada de voltar sozinho. Depois do play, 8 s para ele tirar a mão.
-PAUSA_QUANDO_MEXE = True
+# DESLIGADO no mesmo dia (o Vitor: "eu não interrompo o robô se ele já startar"): o pedido que começou vai até o fim; quem não deixa
+# começar com ele mexendo é o alterdata.js (ESPERA_QUEM_MEXE). O código fica para ligar de novo
+PAUSA_QUANDO_MEXE = False
 MEXENDO = 'PAUSA: Pausado: Vitor mexendo'
 FOLGA_DO_PLAY_S = 8
 ABERTOS = re.compile(r'^#32768$|ComboLBox|Popup|DropDown', re.I)

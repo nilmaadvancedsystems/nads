@@ -168,6 +168,7 @@ t, d, p = novo()
 t.mexeu_em = time.monotonic()     # mexeu antes do roteiro começar
 time.sleep(.05)
 p = Pausa(ARQ, t, d.append)
+p.quando_mexe = True     # desligado no robô desde 10/12/2026 (o pedido começado vai até o fim); o código continua testado
 p.portao()
 assert d == [] and not os.path.exists(ARQ), d
 t.mexeu_em, t.agora = time.monotonic(), 'Chrome'
