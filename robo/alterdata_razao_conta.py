@@ -1677,6 +1677,13 @@ def conciliar_linhas(h):
         f7_na_linha(h, n, rotulo)
         feitos += 1
         time.sleep(.8)
+    # 10/12/2026, a 49, a 21309: as 7 primeiras ficaram "Conciliação manual" e a última (o pagamento de 19/06) não. Nas outras, o F7
+    # se gravou quando a pesquisa foi zerada para a próxima; na última, o Atualizar veio com a linha ainda na pesquisa e o F7 se
+    # perdeu. Agora zera a pesquisa e espera o Contábil antes do Atualizar, como entre uma linha e outra
+    esperar_contabil_livre('gravar o último F7', 60)
+    limpar_pesquisa(h)
+    esperar_contabil_livre('zerar a pesquisa', 30)
+    time.sleep(1)
     atualizar_consulta(h)
     time.sleep(1)
     passo('F7 em ' + str(feitos) + ' de ' + str(len(LANC.get('itens') or [])) + (' (não foram: ' + '; '.join(falhas) + ')' if falhas else ''))
