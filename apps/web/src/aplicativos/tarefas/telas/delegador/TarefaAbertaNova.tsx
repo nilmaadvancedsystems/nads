@@ -270,6 +270,22 @@ function Propriedades({ vm }: { vm: Vm }) {
         )}
       </Propriedade>}
       {vm.prazoInvalido && <p className="hint tdl-atrasada">Data incompleta ou que não existe.</p>}
+      {/* na nova do dev, a Prioridade em cápsulas de temperatura e o Repetir na mesma linha (Vitor, 10/12/2026: "coloca prioridade e
+          repetir na mesma linha horizontal, prioridade coloca capsula de cores de temperatura") */}
+      {vm.delegarVarios && !travado && !envio ? (
+        <div className="registro-prop ini-prop-linha">
+          <span className="registro-prop-nome"><Icone nome="alert" />Prioridade</span>
+          <div className="registro-prop-valor ini-prioridade-linha">
+            <span className="ini-prioridades" role="radiogroup" aria-label="A prioridade">
+              {vm.prioridades.map(p => (
+                <button key={p.valor} type="button" role="radio" aria-checked={p.valor === r.prioridade}
+                  className={'ini-prioridade ' + p.valor + (p.valor === r.prioridade ? ' on' : '')} onClick={() => vm.setPrioridade(p.valor)}>{p.rotulo}</button>
+              ))}
+            </span>
+            {vm.podeRepetir && !docs && <span className="ini-repetir-ao-lado"><Icone nome="repeat" /><RepetirDaTarefa vm={vm} /></span>}
+          </div>
+        </div>
+      ) : <>
       {vm.podeRepetir && !travado && !docs && <Propriedade icone="repeat" rotulo="Repetir"><RepetirDaTarefa vm={vm} /></Propriedade>}
       {!envio && <Propriedade icone="alert" rotulo="Prioridade">
         {travado ? <span>{prioridade}</span> : (
@@ -277,6 +293,7 @@ function Propriedades({ vm }: { vm: Vm }) {
             itens={vm.prioridades.map(p => ({ rotulo: p.rotulo, marcado: p.valor === r.prioridade, onClick: () => vm.setPrioridade(p.valor) }))} />
         )}
       </Propriedade>}
+      </>}
       {!vm.ehNova && <Propriedade icone="briefcase" rotulo="Clientes"><ClientesDaTarefa vm={vm} so={travado} /></Propriedade>}
       <Propriedade icone="usuario" rotulo={vm.delegar || travado ? 'Para quem' : 'Fica com'}>
         <span className="ini-delegar">
@@ -303,6 +320,8 @@ function Propriedades({ vm }: { vm: Vm }) {
 function TarefaEmConjunto({ vm, so }: { vm: Vm; so: boolean }) {
   const c = vm.conjunto;
   if (!c.pode || (so && !c.ligado)) return null;
+  // na nova do dev, sem a caixa (Vitor, 10/12/2026: "Pode remover isso, marcando mais de um ja vira em conjunto")
+  if (vm.delegarVarios) return null;
   const pessoas = so ? c.pessoas.filter(p => p.marcada) : c.pessoas;
   const texto = <span className="tdl-conjunto-texto"><b>Tarefa em conjunto</b><span>{so ? 'Quem vê esta tarefa' : 'Marque quem mais vai ver esta tarefa'}</span></span>;
   return (
@@ -356,6 +375,8 @@ function Descricao({ vm }: { vm: Vm }) {
   // importar o balancete e pôr as contas no checklist (03/12/2026): só o Contábil Sênior, Diretor ou Dono
   const balancete = useBalanceteNoChecklist(vm.rascunho.descricao, vm.setDescricao, vm.maiorDescricao, vm.clientes.find(c => c.codigo != null) ?? null);
   const contabil = balancete.disponivel;
+  // a tarefa em conjunto: quem responde por cada item do checklist (10/12/2026; quem criou escolhe)
+  const pessoasDoChecklist = vm.conjunto.ligado ? vm.conjunto.pessoas.filter(p => p.marcada) : [];
   const caixaComChecklist = useNovidade('cliente-digitado');
   const itensDoBalancete = useItensDoBalancete(balancete);
   const caixa = useRef<HTMLTextAreaElement>(null);
@@ -375,7 +396,7 @@ function Descricao({ vm }: { vm: Vm }) {
     <div className="field">
       <RotuloComChecklist rotulo="Detalhes" descricao={vm.rascunho.descricao} />
       {textoSemChecklist(vm.rascunho.descricao).trim() && <p className="ini-detalhe-texto">{textoSemChecklist(vm.rascunho.descricao)}</p>}
-      <ChecklistDaTarefa descricao={vm.rascunho.descricao} />
+      <ChecklistDaTarefa descricao={vm.rascunho.descricao} pessoas={pessoasDoChecklist} />
     </div>
   );
   // o print colado (a novidade 'colar-print'): a imagem da área de transferência vira anexo; o que vem com texto (o Excel
@@ -414,7 +435,7 @@ function Descricao({ vm }: { vm: Vm }) {
         {itensDoBalancete.caixa}
         <input ref={anexo} type="file" multiple className="sr-only" aria-label="Escolher os arquivos" onChange={e => { const fs = Array.from(e.target.files || []); e.target.value = ''; if (fs.length) void vm.anexar(fs); }} />
       </div>
-      <ChecklistDaTarefa descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} maior={vm.maiorDescricao} />
+      <ChecklistDaTarefa descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} maior={vm.maiorDescricao} pessoas={pessoasDoChecklist} escolheQuem={vm.criouEu} />
       {contabil && <PainelDoBalancete vm={balancete} />}
       <PrintsColados vm={vm} />
     </div>
@@ -427,7 +448,7 @@ function Descricao({ vm }: { vm: Vm }) {
         maxLength={vm.maiorDescricao - (vm.rascunho.descricao.length - textoSemChecklist(vm.rascunho.descricao).length)}
         placeholder={'Os detalhes, o que já foi visto, onde estão os documentos' + (vm.podeColarPrint ? '. Cole um print com Ctrl+V' : '')}
         onChange={e => vm.setDescricao(comTextoNovo(vm.rascunho.descricao, e.target.value))} />}
-      <ChecklistDaTarefa descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} maior={vm.maiorDescricao} />
+      <ChecklistDaTarefa descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} maior={vm.maiorDescricao} pessoas={pessoasDoChecklist} escolheQuem={vm.criouEu} />
       {contabil && <PainelDoBalancete vm={balancete} />}
       <PrintsColados vm={vm} />
     </div>

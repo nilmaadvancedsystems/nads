@@ -3,7 +3,7 @@
 // Checklist ao lado do rótulo e a lista com a caixinha, o texto e o × de cada item. Enter cria o próximo item, Backspace no
 // item vazio o tira e volta para o de cima. Só para ler (a concluída, ou de quem não muda), as caixinhas desligadas.
 import { tarefas } from '@nads/core';
-import { BotaoIcone, Icone, useRetorno } from '@nads/ui';
+import { BotaoIcone, Icone, MenuSuspenso, useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 const c = tarefas.checklist;
@@ -35,9 +35,9 @@ export function RotuloComChecklist({ rotulo, htmlFor, descricao, onMudar, acoes,
  * mais separados"): em cima o código (clica e copia), o nome da conta e o saldo com o D/C; embaixo a observação inteira, que
  * quebra linha. Quem muda escreve só a observação; o texto gravado continua "Revisar 10101 Caixa (155.264,37 D): …".
  */
-function ItemDeConta({ conta, feito, onFeito, onObservacao, onTirar, campo, onEnter }: {
+function ItemDeConta({ conta, feito, onFeito, onObservacao, onTirar, campo, onEnter, quem }: {
   conta: tarefas.checklist.ContaDoItem; feito: boolean; onFeito?: (v: boolean) => void; onObservacao?: (obs: string) => void; onTirar?: () => void;
-  campo?: (el: HTMLTextAreaElement | null) => void; onEnter?: () => void;
+  campo?: (el: HTMLTextAreaElement | null) => void; onEnter?: () => void; quem?: ReactNode;
 }) {
   const { toast } = useRetorno();
   const copiar = () => {
@@ -80,6 +80,7 @@ function ItemDeConta({ conta, feito, onFeito, onObservacao, onTirar, campo, onEn
               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onEnter?.(); } }} />
           : conta.observacao && <p className="tdl-cc-obs">{conta.observacao}</p>}
       </div>
+      {quem}
       {onTirar && <BotaoIcone pequeno icone="x" titulo={'Tirar a conta ' + conta.codigo} onClick={onTirar} />}
     </li>
   );
@@ -103,7 +104,30 @@ export function BotaoChecklistNaCaixa({ descricao, onMudar }: { descricao: strin
 }
 
 /** a lista dos itens: editável com onMudar; sem ele, só para ler */
-export function ChecklistDaTarefa({ descricao, onMudar, maior }: { descricao: string; onMudar?: (descricao: string) => void; maior?: number }) {
+/** quem pode responder por um item (as pessoas da tarefa em conjunto) */
+export interface PessoaDoItem { uid: string; nome: string; foto: string | null; iniciais: string; voce?: boolean }
+
+/**
+ * O responsável do item na tarefa em conjunto (Vitor, 10/12/2026: "o criador da tarefa deve colocar quem e o responsavel em cada linha
+ * do checklist, junto tbm essa funcao do balancete"): a foto de quem responde; quem cria escolhe no menu, os outros só veem.
+ */
+function QuemDoItem({ pessoas, quem, onQuem }: { pessoas: readonly PessoaDoItem[]; quem?: string; onQuem?: (uid: string | undefined) => void }) {
+  const p = pessoas.find(x => x.uid === quem);
+  const foto = p ? <span className="pessoa-foto tdl-check-quem-foto" aria-hidden="true">{p.foto ? <img src={p.foto} alt="" /> : p.iniciais}</span>
+    : <span className="tdl-check-quem-vazio" aria-hidden="true"><Icone nome="usuario" /></span>;
+  if (!onQuem) return p ? <span className="tdl-check-quem" title={'Responsável: ' + p.nome}>{foto}</span> : null;
+  return (
+    <MenuSuspenso rotulo={foto} className="btn btn-ghost btn-so-icone tdl-check-quem" titulo="Quem responde por este item" dica={p ? 'Responsável: ' + p.nome : 'Escolher o responsável'} flutuante direita largura={240}
+      itens={[
+        ...pessoas.map(x => ({ rotulo: x.nome + (x.voce ? ' (você)' : ''), marcado: x.uid === quem, onClick: () => onQuem(x.uid) })),
+        ...(quem ? ['separador' as const, { rotulo: 'Sem responsável', icone: 'x' as const, onClick: () => onQuem(undefined) }] : []),
+      ]} />
+  );
+}
+
+export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], escolheQuem = false }: { descricao: string; onMudar?: (descricao: string) => void; maior?: number;
+  /** a tarefa em conjunto: as pessoas que podem responder por cada item (vazio: sem o responsável); escolheQuem = quem criou, que escolhe */
+  pessoas?: readonly PessoaDoItem[]; escolheQuem?: boolean }) {
   const { texto, itens } = c.separar(descricao);
   const campos = useRef<(HTMLInputElement | null)[]>([]);
   const [foco, setFoco] = useState<number | null>(null);
@@ -121,11 +145,13 @@ export function ChecklistDaTarefa({ descricao, onMudar, maior }: { descricao: st
     <ul className="tdl-checklist so-ler" aria-label="Checklist">
       {itens.map((it, i) => {
         const conta = c.contaDoItem(it.texto);
-        if (conta) return <ItemDeConta key={i} conta={conta} feito={it.feito} />;
+        const quem = pessoas.length ? <QuemDoItem pessoas={pessoas} quem={it.quem} /> : null;
+        if (conta) return <ItemDeConta key={i} conta={conta} feito={it.feito} quem={quem} />;
         return (
           <li key={i} className={it.feito ? 'feito' : ''}>
             <input type="checkbox" checked={it.feito} disabled aria-label={it.texto || 'Item ' + (i + 1)} />
             <span className="tdl-check-texto">{it.texto || <span className="fraco">(sem texto)</span>}</span>
+            {quem}
           </li>
         );
       })}
@@ -152,8 +178,9 @@ export function ChecklistDaTarefa({ descricao, onMudar, maior }: { descricao: st
       <ul className="tdl-checklist" aria-label="Checklist">
         {itens.map((it, i) => {
           const conta = c.contaDoItem(it.texto);
+          const quem = pessoas.length ? <QuemDoItem pessoas={pessoas} quem={it.quem} onQuem={escolheQuem ? u => trocar(i, { quem: u }) : undefined} /> : null;
           if (conta) return (
-            <ItemDeConta key={i} conta={conta} feito={it.feito} onFeito={v => trocar(i, { feito: v })}
+            <ItemDeConta key={i} conta={conta} feito={it.feito} quem={quem} onFeito={v => trocar(i, { feito: v })}
               onObservacao={obs => trocar(i, { texto: c.itemComObservacao(conta, obs) })} onTirar={() => tirar(i)} onEnter={() => inserir(i)}
               campo={el => { campos.current[i] = el as unknown as HTMLInputElement; }} />
           );
@@ -168,6 +195,7 @@ export function ChecklistDaTarefa({ descricao, onMudar, maior }: { descricao: st
                 if (e.key === 'Enter') { e.preventDefault(); inserir(i); }
                 else if (e.key === 'Backspace' && !it.texto) { e.preventDefault(); tirar(i, true); }
               }} />
+            {quem}
             <BotaoIcone pequeno icone="x" titulo={'Tirar ' + (it.texto ? '"' + it.texto + '"' : 'o item')} onClick={() => tirar(i)} />
           </li>
           );

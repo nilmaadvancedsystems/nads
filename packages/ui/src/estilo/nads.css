@@ -11136,3 +11136,21 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .pessoas-fotos > * + *{margin-left:-6px;}
 .pessoas-fotos > *{box-shadow:0 0 0 2px var(--surface);border-radius:50%;}
 .pessoa-lista-dica{margin:4px 10px 6px;}
+/* a prioridade em cápsulas de temperatura e o Repetir na mesma linha (dev, 10/12/2026) */
+.ini-prioridade-linha{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.ini-prioridades{display:inline-flex;gap:6px;flex-wrap:wrap;}
+.ini-prioridade{--cor:#64748b;border:1px solid color-mix(in srgb,var(--cor) 35%,transparent);background:transparent;color:var(--cor);border-radius:999px;padding:3px 11px;font:inherit;font-size:var(--fs-13,13px);font-weight:500;cursor:pointer;transition:background .15s,color .15s;}
+.ini-prioridade.baixa{--cor:#2f7fd8;}
+.ini-prioridade.normal{--cor:#2e9b57;}
+.ini-prioridade.alta{--cor:#e08a1e;}
+.ini-prioridade.urgente{--cor:#d6453d;}
+.ini-prioridade:hover{background:color-mix(in srgb,var(--cor) 10%,transparent);}
+.ini-prioridade.on{background:var(--cor);border-color:var(--cor);color:#fff;}
+.ini-repetir-ao-lado{display:inline-flex;align-items:center;gap:2px;margin-left:auto;color:var(--ink-muted);}
+.ini-repetir-ao-lado > svg{width:15px;height:15px;}
+/* o responsável de cada item do checklist (dev, 10/12/2026) */
+.tdl-check-quem{flex:none;}
+.btn.tdl-check-quem{padding:2px;min-height:0;height:26px;width:26px;}
+.tdl-check-quem-foto{width:22px;height:22px;font-size:10px;}
+.tdl-check-quem-vazio{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;border:1px dashed var(--border);color:var(--ink-muted);}
+.tdl-check-quem-vazio svg{width:13px;height:13px;}
