@@ -6,6 +6,7 @@ import { Segmentado } from '@nads/ui';
 import { useChaveDaEtapa, useEtapaAberta } from '../contexto';
 import { useGuardado } from '../../../../../../comum/guardado';
 import { InssDaEtapa } from '../../partes/InssDaEtapa';
+import { FeriasDoDp } from '../../partes/FeriasDoDp';
 import { InssPorFuncionarioDoDp } from '../../partes/InssPorFuncionarioDoDp';
 import { useSalarios } from './useSalarios';
 
@@ -30,6 +31,8 @@ export function Salarios() {
       <InssDaEtapa inss={vm.inss} conferir={CONFERIR} teste={vm.teste} folha={vm.folha} so={aba} />
       {/* o INSS por funcionário do DP (10/12/2026, a gravação do Vitor): o robô puxa a Conferência INSS por Funcionário do mês */}
       {aba === 'inss' && <InssPorFuncionarioDoDp codigo={s.codigo ?? null} empresa={s.nome} meses={s.meses} />}
+      {/* as férias do DP (10/12/2026, a gravação do Vitor): o robô puxa os recibos de férias iniciadas no período, nas duas abas */}
+      <FeriasDoDp codigo={s.codigo ?? null} empresa={s.nome} meses={s.meses} />
     </section>
   );
 }
