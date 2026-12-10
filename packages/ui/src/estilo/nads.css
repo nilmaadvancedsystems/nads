@@ -11293,3 +11293,10 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .meus-avisos-topo b{display:inline-flex;align-items:center;gap:5px;}
 .modal.registro-novo:has(.avisos-tela-topo){width:min(640px,100%);max-width:640px;}
 .modal.registro-novo:has(.avisos-tela-topo) .registro-corpo{max-height:70vh;overflow:auto;}
+.avisos-tela-abas{margin:0 0 12px;}
+.mural-linha{display:flex;align-items:flex-start;gap:4px;}
+.mural-linha>.meus-avisos-linha{flex:1;min-width:0;}
+.mural-linha-acoes{display:flex;gap:2px;padding-top:8px;opacity:.55;}
+.mural-linha:hover .mural-linha-acoes,.mural-linha-acoes:focus-within{opacity:1;}
+.mural-linha-acoes .btn{padding:5px 7px;}
+.mural-editar-texto{font:inherit;width:100%;}

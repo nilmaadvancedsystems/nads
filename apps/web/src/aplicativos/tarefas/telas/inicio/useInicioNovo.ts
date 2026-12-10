@@ -432,6 +432,9 @@ export function useInicioNovo() {
     ],
     /** os avisos que a pessoa publicou, com quem recebeu e quem falta (a janela Meus avisos do admin) */
     meusAvisos,
+    /** editar e excluir o aviso já publicado (10/12/2026: "tem que ter a opcao de editar e excluir") */
+    editarAviso: (id: string, titulo: string, texto: string) => avisos.editar(id, titulo, texto).then(() => toast('Aviso editado.')).catch(e => aviso({ tom: 'erro', titulo: 'Não deu para editar', texto: e instanceof Error ? e.message : String(e) })),
+    apagarAviso: (id: string) => avisos.apagar(id).then(() => toast('Aviso excluído.')).catch(e => aviso({ tom: 'erro', titulo: 'Não deu para excluir', texto: e instanceof Error ? e.message : String(e) })),
     /** o ViewModel das reuniões (os botões das Notificações e o detalhe) */
     reunioesVm: reunioes,
     comFoto,

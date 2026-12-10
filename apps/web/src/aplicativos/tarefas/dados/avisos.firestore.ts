@@ -106,6 +106,7 @@ export function criarAvisosFirestore(): RepoAvisos {
     async fixar(id, fixado) { await updateDoc(doc(db, 'nadsAvisos', id), { fixado }); },
     async marcarRecebido(id, quem) { await updateDoc(doc(db, 'nadsAvisos', id), { recebidos: arrayUnion({ uid: quem.uid, nome: quem.nome, em: new Date().toISOString() }) }); },
     async apagar(id) { await deleteDoc(doc(db, 'nadsAvisos', id)); },
+    async editar(id, titulo, texto) { await updateDoc(doc(db, 'nadsAvisos', id), { titulo: titulo.trim(), texto: t.limparAviso(texto) }); },
     async baixar(id) {
       const a = (estado?.avisos || []).find(x => x.id === id)?.anexo;
       if (!a) return null;
