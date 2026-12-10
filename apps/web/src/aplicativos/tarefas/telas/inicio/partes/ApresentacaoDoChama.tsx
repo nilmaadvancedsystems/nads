@@ -24,9 +24,16 @@ const Linhas = () => <div className="chama-linhas" aria-hidden="true"><span /><s
 const PASSOS = [
   { titulo: 'Ficou com dúvida?', texto: 'Travou em alguma coisa? Veja como chamar alguém para ajudar você.' },
   { titulo: 'Abra o suporte e toque na mãozinha', texto: 'O suporte fica no canto de baixo da tela. Experimente clicar nele.' },
-  { titulo: 'Conte a dúvida ou só chame', texto: 'Escreva o que está travando, cole um print ou clique em Só chamar.' },
+  { titulo: 'Cole um print e comente', texto: 'No print, aponte o que está errado e comente. Experimente: clique numa linha.' },
+  { titulo: 'Conte a dúvida ou só chame', texto: 'O print comentado vai junto com a dúvida. Se preferir, clique em Só chamar.' },
   { titulo: 'A resposta vem na hora', texto: 'Esta é a tela de quem vai ajudar: responde Já vou, ou pede 1, 5 ou 10 minutos.' },
   { titulo: 'Pronto, resolvido!', texto: 'A pessoa vai até a sua mesa. Quando acabar, marque Entendido.' },
+];
+/** o print de exemplo: o balancete, com o fornecedor devedor (o que salta aos olhos) */
+const PRINT = [
+  { conta: 'Caixa', saldo: '1.250,00 D', comentario: 'Esse saldo está certo?' },
+  { conta: 'Banco', saldo: '8.430,00 D', comentario: 'Não bate com o extrato' },
+  { conta: 'Fornecedores', saldo: '320,00 D', comentario: 'Por que está devedor?' },
 ];
 const ULTIMO = PASSOS.length - 1;
 
@@ -36,7 +43,7 @@ export function ApresentacaoDoChama({ quem, quando, aoTerminar }: { quem: string
   const [feito, setFeito] = useState('');
   const ir = (n: number) => { setFeito(''); setPasso(Math.max(0, Math.min(ULTIMO, n))); };
   // chamou (ou a outra respondeu): a tela mostra, e o passo anda sozinho; o suporte aberto espera a mãozinha
-  const anda = (passo === 2 || passo === 3) && !!feito;
+  const anda = (passo === 3 || passo === 4) && !!feito;
   useEffect(() => {
     if (!anda) return;
     const t = window.setTimeout(() => { setFeito(''); setPasso(p => p + 1); }, 1300);
@@ -60,10 +67,27 @@ export function ApresentacaoDoChama({ quem, quando, aoTerminar }: { quem: string
     </TelaDaCoruja>
   ) : passo === 2 ? (
     <TelaDaCoruja>
+      <div className="chama-print">
+        <div className="chama-print-topo"><b>Comentar o print</b><button type="button" className="btn btn-sm btn-primary" onClick={() => ir(3)}><Icone nome="check" />Pronto</button></div>
+        <div className="chama-print-folha">
+          {PRINT.map((x, i) => {
+            const on = feito === x.conta;
+            return (
+              <button key={x.conta} type="button" className={'chama-print-linha' + (on ? ' marcada' : !feito && i === 2 ? ' cj-tocar' : '')} onClick={() => setFeito(x.conta)}>
+                <span>{x.conta}</span><span>{x.saldo}</span>
+                {on && <><i className="chama-print-n" aria-hidden="true">1</i><em key={x.conta} className="chama-print-nota">{x.comentario}</em></>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </TelaDaCoruja>
+  ) : passo === 3 ? (
+    <TelaDaCoruja>
       <div className="chama-janela">
         {feito ? <p className="chama-ok"><Icone nome="checkCircle" />Chamada enviada</p> : <>
-          <b>Chama</b>
-          <span className="chama-campo"><span>Como importo o razão?</span></span>
+          <span className="chama-quem"><b>Chama</b><span className="chama-anexo"><Icone nome="imagem" />Print · 1 comentário</span></span>
+          <span className="chama-campo"><span>Meu balancete não bate</span></span>
           <span className="chama-fila">
             <button type="button" className="btn btn-sm btn-outline" onClick={() => setFeito('so')}><Icone nome="mao" />Só chamar</button>
             <button type="button" className="btn btn-sm btn-primary cj-tocar" onClick={() => setFeito('duvida')}><Icone nome="mensagem" />Chamar com a dúvida</button>
@@ -71,12 +95,12 @@ export function ApresentacaoDoChama({ quem, quando, aoTerminar }: { quem: string
         </>}
       </div>
     </TelaDaCoruja>
-  ) : passo === 3 ? (
+  ) : passo === 4 ? (
     <TelaDaCoruja>
       <div className="chama-janela">
         {feito ? <p className="chama-ok"><Icone nome="checkCircle" />{feito}</p> : <>
           <span className="chama-quem"><span className="mesa-avatar" aria-hidden="true">C</span><span><b>Corujinha</b> chamou você</span></span>
-          <span className="chama-campo">Como importo o razão?</span>
+          <span className="chama-campo">Meu balancete não bate</span>
           <span className="chama-fila">
             <button type="button" className="btn btn-sm btn-primary cj-tocar" onClick={() => setFeito('Já vou')}><Icone nome="check" />Já vou</button>
             {[1, 5, 10].map(t => <button key={t} type="button" className="btn btn-sm btn-outline" onClick={() => setFeito('Vou em ' + t + ' min')}>{t} min</button>)}

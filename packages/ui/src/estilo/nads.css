@@ -11439,6 +11439,17 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .chama-quem .mesa-avatar{width:24px;height:24px;font-size:11px;}
 .chama-ok{display:flex;align-items:center;justify-content:center;gap:8px;margin:0;color:var(--success);font-size:15px;font-weight:600;animation:chama-sobe .3s ease-out both !important;}
 .chama-ok svg{width:22px;height:22px;}
+.chama-anexo{display:inline-flex;align-items:center;gap:5px;margin-left:auto;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--ink) 7%,transparent);font-size:11px;}
+.chama-anexo svg{width:12px;height:12px;}
+.chama-print{display:flex;flex-direction:column;gap:6px;height:134px;padding:6px 10px 8px;background:color-mix(in srgb,var(--ink) 7%,transparent);}
+.chama-print-topo{display:flex;align-items:center;justify-content:space-between;}
+.chama-print-topo .btn{height:24px;min-height:0;padding:0 8px;font-size:11px;}
+.chama-print-folha{display:flex;flex:1;flex-direction:column;justify-content:space-around;padding:4px 8px;border-radius:5px;background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.16);}
+.chama-print-linha{position:relative;display:flex;justify-content:space-between;padding:3px 8px;border:0;border-radius:3px;background:none;color:#2B2B2F;font:inherit;font-size:11.5px;cursor:crosshair;}
+.chama-print-linha:hover{box-shadow:0 0 0 2px #2f7de1;background:rgba(47,125,225,.1);}
+.chama-print-linha.marcada{box-shadow:0 0 0 2px #e5252a;background:none;animation:chama-sobe .25s ease-out both !important;}
+.chama-print-n{position:absolute;left:-9px;top:-8px;width:17px;height:17px;border-radius:50%;background:#e5252a;color:#fff;font:700 10.5px/17px system-ui,sans-serif;text-align:center;}
+.chama-print-nota{position:absolute;right:70px;top:50%;margin-top:-11px;height:22px;padding:0 7px;border:1.5px solid #e5252a;border-radius:4px;background:#fff;color:#e5252a;font:600 11px/19px system-ui,sans-serif;white-space:nowrap;overflow:hidden;animation:chama-digita 1s .25s steps(22) both !important;}
 .chama-fim{display:flex;flex-direction:column;align-items:center;gap:10px;}
 .chama .cj-tocar{animation:cj-tocar 1.5s .8s ease-in-out infinite !important;}
 @keyframes cj-tocar{0%,55%,100%{transform:scale(1);box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent);}18%{transform:scale(.94);}40%{transform:scale(1.03);box-shadow:0 0 0 9px color-mix(in srgb,var(--accent) 0%,transparent);}}
