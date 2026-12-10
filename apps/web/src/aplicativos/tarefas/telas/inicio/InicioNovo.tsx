@@ -40,6 +40,7 @@ export function InicioNovo() {
   // no Painel, o Nova tarefa pergunta antes: tarefa ou pedir documentos (10/12/2026)
   const [perguntando, setPerguntando] = useState(false);
   const pergunta = useNovidade('o-que-voce-precisa') && vm.aba === 'painel';
+  const semBuscaNoPainel = useNovidade('notificacoes-no-perfil');
   // os dois lugares da fileira do alto onde a lista põe os filtros (começo) e a planilha (antes dos botões)
   const [lugarDosFiltros, setLugarDosFiltros] = useState<HTMLElement | null>(null);
   const [lugarDoFim, setLugarDoFim] = useState<HTMLElement | null>(null);
@@ -67,7 +68,8 @@ export function InicioNovo() {
         <span ref={setLugarDosFiltros} className="ini-topo-lugar" />
         <span className="tarefas-barra-espaco" />
         {/* a busca na fileira dos botões, à esquerda do ⚡ (Vitor, 13/11/2026: "Coloca a barra de pesquisa nesse regiao") */}
-        <BuscaDoInicio vm={vm} />
+        {/* no Painel, sem a busca (Vitor, 10/12/2026: "tira essa barra de pesquisa, pode remover"); só no dev */}
+        {!(semBuscaNoPainel && vm.aba === 'painel') && <BuscaDoInicio vm={vm} />}
         {vm.exemplos && <span className="badge badge-neutral">Exemplos</span>}
         {mural.dev && <DadosDeTesteDoInicio teste={mural.teste} />}
         {/* a planilha antes dos botões: o botão principal sempre por último (Vitor, 13/11/2026: "Deixa o excel antes do botao
