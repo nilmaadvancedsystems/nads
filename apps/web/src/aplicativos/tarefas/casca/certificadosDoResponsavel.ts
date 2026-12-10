@@ -65,7 +65,7 @@ export function marcoDoCertificado(c: CertificadoDoResponsavel, hojeIso: string)
   return {
     chave: base + 'v' + hojeIso, atrasado: resta < 0,
     titulo: 'Certificado vencido: anexe o novo',
-    texto: 'O certificado da ' + nome + ' venceu há ' + plural(-c.dias, ' dia', ' dias') + '. ' + (resta >= 0 ? 'Anexe o novo no sistema em até ' + plural(resta, ' dia', ' dias') + '.' : 'O prazo de ' + DIAS_PARA_ANEXAR + ' dias para anexar o novo acabou.'),
+    texto: 'O certificado da ' + nome + ' venceu há ' + plural(-c.dias, ' dia', ' dias') + '. ' + (resta === 0 ? 'Hoje é o último dia para anexar o novo.' : resta > 0 ? 'Anexe o novo no sistema em até ' + plural(resta, ' dia', ' dias') + '.' : 'O sistema não aceita certificado vencido há mais de ' + DIAS_PARA_ANEXAR + ' dias: anexe o novo agora.'),
     em: hojeIso,
   };
 }
@@ -80,6 +80,7 @@ export function itensDoCertificadoDeTeste(simulado: number | null) {
     opcao('faltam 3 dias', 3),
     opcao('vence hoje', 0),
     opcao('venceu há 2 dias (anexar em 2)', -2),
+    opcao('venceu há 4 dias (último dia, vermelho)', -4),
     opcao('venceu há 6 dias (popup toda hora)', -6),
     ...(simulado != null ? [{ rotulo: 'Certificado: parar a simulação', icone: 'x' as const, onClick: () => simularCertificado(null) }] : []),
   ];

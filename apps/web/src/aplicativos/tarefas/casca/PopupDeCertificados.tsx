@@ -49,23 +49,29 @@ export function PopupDeCertificados() {
   // vencidos"): só os prazos que voltam antes de acabar os 4 dias depois do vencimento do mais apertado; atrasado, só 1 hora
   const folga = Math.min(...itens.map(c => c.dias + DIAS_PARA_ANEXAR));
   const opcoes = [{ rotulo: 'Em 1 hora', ms: UMA_HORA }, ...[1, 2, 3].filter(n => n < folga).map(n => ({ rotulo: n === 1 ? 'Em 1 dia' : 'Em ' + n + ' dias', ms: n * 24 * UMA_HORA }))];
+  // o último dia e o atrasado em vermelho (Vitor, 10/12/2026: "O sistema nao aceita 4 dias de certificado vencido. Nesse ultimo
+  // aviso e um aviso vermelho, popup vermelha, do ultimo dia")
+  const ultimoDia = itens.some(c => c.dias === -DIAS_PARA_ANEXAR);
+  const urgente = atrasados.length > 0 || ultimoDia;
   const titulo = atrasados.length ? (atrasados.length === 1 ? 'Anexe o certificado novo' : 'Anexe os certificados novos')
     : vencidos.length ? (itens.length === 1 ? 'O certificado venceu' : plural(vencidos.length, ' certificado venceu', ' certificados venceram'))
     : itens.length === 1 ? (itens[0].dias === 0 ? 'O certificado vence hoje' : 'Faltam ' + plural(itens[0].dias, ' dia', ' dias') + ' para o certificado vencer')
     : plural(itens.length, ' certificado vence', ' certificados vencem') + ' esta semana';
-  const texto = atrasados.length ? 'Passaram os ' + DIAS_PARA_ANEXAR + ' dias depois do vencimento. Enquanto o novo não estiver no sistema, este aviso continua voltando.'
+  const texto = atrasados.length ? 'O sistema não aceita certificado vencido há mais de ' + DIAS_PARA_ANEXAR + ' dias. Anexe o novo agora.'
+    : ultimoDia ? 'Hoje é o último dia: o sistema não aceita certificado vencido há mais de ' + DIAS_PARA_ANEXAR + ' dias. Anexe o novo hoje.'
     : vencidos.length ? 'Anexe o certificado novo no sistema em até ' + DIAS_PARA_ANEXAR + ' dias depois do vencimento.'
     : 'Sem o certificado em dia, a empresa não emite nota nem entra nos sites do governo. Já peça o novo ao cliente.';
   const lado = (dias: number) => dias < -DIAS_PARA_ANEXAR ? 'venceu há ' + plural(-dias, ' dia', ' dias') + ' · atrasado'
+    : dias === -DIAS_PARA_ANEXAR ? 'venceu há ' + plural(-dias, ' dia', ' dias') + ' · último dia'
     : dias < 0 ? 'venceu há ' + plural(-dias, ' dia', ' dias') + ' · anexe em ' + plural(DIAS_PARA_ANEXAR + dias, ' dia', ' dias')
     : dias === 0 ? 'vence hoje' : 'vence em ' + plural(dias, ' dia', ' dias');
   // clean (Vitor, 10/12/2026: "quero algo mais clean"): o rótulo no alto, o título, a lista em linhas finas e as ações à direita
   return (
     <div className="modal-overlay pc-fundo" onPointerDown={e => { if (e.target === e.currentTarget) adiar(); }}>
-      <div ref={caixa} className="modal pc" role="alertdialog" aria-modal="true" aria-labelledby="pc-cert-titulo">
+      <div ref={caixa} className={'modal pc' + (urgente ? ' urgente' : '')} role="alertdialog" aria-modal="true" aria-labelledby="pc-cert-titulo">
         <div className="pc-topo">
-          <span className="pc-icone atencao" aria-hidden="true"><Icone nome="escudo" /></span>
-          <span className="pc-rotulo">Certificado digital</span>
+          <span className={'pc-icone ' + (urgente ? 'perigo' : 'atencao')} aria-hidden="true"><Icone nome={urgente ? 'alert' : 'escudo'} /></span>
+          <span className="pc-rotulo">{urgente ? (atrasados.length ? 'Certificado vencido' : 'Último dia') : 'Certificado digital'}</span>
         </div>
         <h2 id="pc-cert-titulo" className="pc-titulo">{titulo}</h2>
         <p className="pc-texto">{texto}</p>

@@ -11239,3 +11239,11 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .inbox-resposta{display:flex;flex-direction:column;gap:6px;margin-top:8px;max-width:520px;}
 .inbox-resposta textarea{resize:vertical;min-height:56px;font-size:13px;}
 .inbox-resposta-acoes{display:flex;justify-content:flex-end;gap:6px;}
+/* o último aviso do certificado (o último dia e o vencido além dos 4 dias), em vermelho (dev, 10/12/2026) */
+.pc-icone.perigo{color:#fff;background:#d6453d;}
+.modal.pc.urgente{border:1px solid color-mix(in srgb,#d6453d 45%,transparent);box-shadow:0 0 0 4px color-mix(in srgb,#d6453d 14%,transparent),0 18px 48px rgba(16,24,40,.18);
+  background:linear-gradient(color-mix(in srgb,#d6453d 7%,var(--surface,#fff)),var(--surface,#fff) 160px);}
+.modal.pc.urgente .pc-rotulo,.modal.pc.urgente .pc-titulo{color:#b3261e;}
+.modal.pc.urgente .pc-texto{color:var(--ink);}
+.modal.pc.urgente .btn-primary{background:#c0392b;border-color:#c0392b;}
+.modal.pc.urgente .btn-primary:hover{background:#a93226;border-color:#a93226;}
