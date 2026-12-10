@@ -47,16 +47,25 @@ export function PausarRoboDoPc({ flutuante = false }: { flutuante?: boolean }) {
   }
 
   const pausado = !!estado?.pausado;
-  const estilo: React.CSSProperties = flutuante
-    ? { position: 'fixed', left: 12, bottom: 12, zIndex: 900, display: 'flex', gap: 8, alignItems: 'center', background: 'var(--superficie, #fff)', border: '1px solid var(--borda, #ddd)', borderRadius: 999, padding: '4px 10px', boxShadow: '0 2px 8px rgba(0,0,0,.12)', fontSize: 13 }
-    : { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', margin: '8px 0' };
+  const acao = pausado ? 'retomar' : 'pausar';
+  const rotulo = enviando === 'retomar' ? 'Mandando…' : enviando === 'pausar' ? 'Pausando…' : pausado ? 'Play' : 'Pausar';
+  // o visual (10/12/2026, o Vitor: "tá zuado demais esse botão", melhorar no claro e no escuro): uma pílula de vidro com o ponto
+  // do estado (verde rodando, âmbar pausado), o nome e o botão redondo; as cores vêm dos tokens do tema (nads.css, .robo-pc)
   return (
-    <div style={estilo} role="group" aria-label="Robô do PC">
-      <span title={estado?.motivo || ''}>{pausado ? '⏸ ' + (estado?.motivo || 'Robô pausado') : 'Robô do PC'}</span>
-      {pausado
-        ? <button type="button" className="cr-botao" disabled={!!enviando} onClick={() => { void mandar('retomar'); }}>{enviando === 'retomar' ? 'Mandando…' : '▶ Play'}</button>
-        : <button type="button" className="cr-botao" disabled={!!enviando} onClick={() => { void mandar('pausar'); }}>{enviando === 'pausar' ? 'Pausando…' : '⏸ Pausar o robô'}</button>}
-      {falha && <span className="cr-erro-linha" role="alert">{falha}</span>}
+    <div className={'robo-pc' + (flutuante ? ' robo-pc-flutuante' : '') + (pausado ? ' robo-pc-pausado' : '')} role="group" aria-label="Robô do PC">
+      <span className="robo-pc-ponto" aria-hidden="true" />
+      <span className="robo-pc-texto" title={estado?.motivo || ''}>
+        <span className="robo-pc-nome">Robô do PC</span>
+        <span className="robo-pc-estado">{pausado ? (estado?.motivo || 'Pausado') : 'Rodando'}</span>
+      </span>
+      <button type="button" className="robo-pc-botao" disabled={!!enviando} onClick={() => { void mandar(acao); }}
+        aria-label={pausado ? 'Retomar o robô' : 'Pausar o robô'}>
+        <svg className="robo-pc-icone" viewBox="0 0 12 12" aria-hidden="true">
+          {pausado ? <path d="M3 1.8v8.4c0 .5.5.8.9.5l6.3-4.2a.6.6 0 0 0 0-1L3.9 1.3c-.4-.3-.9 0-.9.5z" />
+            : <><rect x="2.2" y="1.6" width="2.6" height="8.8" rx=".8" /><rect x="7.2" y="1.6" width="2.6" height="8.8" rx=".8" /></>}
+        </svg>{rotulo}
+      </button>
+      {falha && <span className="robo-pc-falha" role="alert">{falha}</span>}
     </div>
   );
 }
