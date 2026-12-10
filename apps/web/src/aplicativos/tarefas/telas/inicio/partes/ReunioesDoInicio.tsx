@@ -262,7 +262,7 @@ export function BotoesDasNotificacoes({ vm, escolher, discreto = false, meusAvis
       {aberta === 'reuniao' && <NovaReuniao vm={vm} fechar={fechar} />}
       {aberta === 'aviso' && <NovoComunicado tipo="aviso" fechar={fechar} />}
       {/* no Painel, a mesma janela do Nova tarefa (Vitor, 10/12/2026: "mesma cara de popup de nova tarefa") */}
-      {aberta === 'escolher' && <OQueCriar<'reuniao' | 'aviso'> rotulo="O que você quer avisar?" fechar={fechar} escolher={o => setAberta(o)} opcoes={[
+      {aberta === 'escolher' && <OQueCriar<'reuniao' | 'aviso'> rotulo="O que você quer avisar?" semDestaque fechar={fechar} escolher={o => setAberta(o)} opcoes={[
         { id: 'reuniao', icone: 'calendar', titulo: 'Reunião', quando: 'Marcar uma reunião com a equipe ou com algumas pessoas.' },
         { id: 'aviso', icone: 'alert', titulo: 'Aviso geral', quando: 'Um comunicado para todos do escritório lerem.' },
       ]} />}

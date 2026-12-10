@@ -12,7 +12,7 @@ const OPCOES: OpcaoDoCriar<'tarefa' | 'documentos'>[] = [
 
 /** a janela de escolher o que criar; também a do Adicionar aviso (Reunião ou Aviso geral; Vitor, 10/12/2026: "mesma cara de
  * popup de nova tarefa"), com as opções dela; a primeira vem em destaque */
-export function OQueCriar<T extends string = 'tarefa' | 'documentos'>({ escolher, fechar, opcoes, rotulo = 'O que você precisa?' }: { escolher: (o: T) => void; fechar: () => void; opcoes?: OpcaoDoCriar<T>[]; rotulo?: string }) {
+export function OQueCriar<T extends string = 'tarefa' | 'documentos'>({ escolher, fechar, opcoes, rotulo = 'O que você precisa?', semDestaque = false }: { escolher: (o: T) => void; fechar: () => void; opcoes?: OpcaoDoCriar<T>[]; rotulo?: string; semDestaque?: boolean }) {
   const lista = (opcoes || OPCOES) as OpcaoDoCriar<T>[];
   const ref = useRef<HTMLDivElement>(null);
   useJanela(ref, fechar);
@@ -25,7 +25,7 @@ export function OQueCriar<T extends string = 'tarefa' | 'documentos'>({ escolher
         </header>
         <div className="ini-o-que-opcoes">
           {lista.map((o, i) => (
-            <button key={o.id} type="button" className={'ini-o-que-opcao' + (i === 0 ? ' vidro' : '')} onClick={() => escolher(o.id)} autoFocus={i === 0}>
+            <button key={o.id} type="button" className={'ini-o-que-opcao' + (i === 0 && !semDestaque ? ' vidro' : '')} onClick={() => escolher(o.id)} autoFocus={i === 0}>
               <span className="ini-o-que-icone"><Icone nome={o.icone} /></span>
               <b>{o.titulo}</b>
               <span>{o.quando}</span>
