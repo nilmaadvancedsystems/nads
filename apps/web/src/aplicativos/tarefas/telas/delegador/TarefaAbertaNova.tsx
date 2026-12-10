@@ -278,7 +278,7 @@ function Propriedades({ vm }: { vm: Vm }) {
           <div className="registro-prop-valor ini-prioridade-linha">
             {/* o menu de antes ("drop tava melhor"), com a cor da temperatura no valor */}
             <MenuSuspenso rotulo={<span className={'ini-prioridade on ' + r.prioridade}>{prioridade}</span>} className="btn btn-ghost registro-escolha ini-prioridade-menu" titulo="A prioridade" flutuante largura={200}
-              itens={vm.prioridades.map(p => ({ rotulo: <span className={'ini-prioridade-ponto ' + p.valor}>{p.rotulo}</span>, marcado: p.valor === r.prioridade, onClick: () => vm.setPrioridade(p.valor) }))} />
+              itens={vm.prioridades.map(p => ({ rotulo: <span className={'ini-prioridade-ponto ' + p.valor}>{p.rotulo}</span>, onClick: () => vm.setPrioridade(p.valor) }))} />
             {vm.podeRepetir && !docs && <span className="ini-repetir-ao-lado"><Icone nome="repeat" /><RepetirDaTarefa vm={vm} /></span>}
           </div>
         </div>
