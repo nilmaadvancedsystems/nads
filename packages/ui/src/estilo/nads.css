@@ -11190,3 +11190,5 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .ini-docs-cliente .ini-cliente-escolhido .ini-empresa{font-weight:700;}
 /* a foto de quem está na linha das tarefas do Início, um pouco maior (Vitor, 10/12/2026) */
 .ini-linha > .pessoa-foto{width:28px;height:28px;flex:none;font-size:11px;}
+/* o cliente no passo 2 dos documentos, maior (dev, 10/12/2026: "aumenta") */
+.ini-cliente-escolhido.ini-docs-empresa .ini-empresa{font-size:17px;font-weight:700;}

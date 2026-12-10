@@ -989,7 +989,7 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
           <>
             <div className="registro-corpo">
               <p className="registro-dica"><Icone nome="clipe" />{vm.documentos.modo === 'enviar' ? 'Anexe os arquivos ou cole o link do que vai enviar.' : 'Diga quais documentos precisa; quem receber anexa e envia.'}</p>
-              <div className="ini-cliente-escolhido">
+              <div className={'ini-cliente-escolhido' + (clienteDigitado ? ' forte ini-docs-empresa' : '')}>
                 {!clienteDigitado && <Icone nome="briefcase" />}
                 <span className="ini-empresa">{vm.clientes.map(nomeDoCliente).join(', ')}</span>
               </div>
