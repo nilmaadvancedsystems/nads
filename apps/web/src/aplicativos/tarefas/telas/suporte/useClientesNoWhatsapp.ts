@@ -73,8 +73,9 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   const { modal, toast } = useRetorno();
   // a equipe, para o protocolo (10/12/2026): quem cuida dele e para quem transferir
   const equipe = useAcesso().equipe().lista.filter(u => u.ativo).map(u => ({ uid: u.uid, nome: u.nome, setor: robos.ehSetor(u.departamento) ? u.departamento : u.papeis.find(robos.ehSetor) || '' }));
-  // só no modo desenvolvedor: fora dele, nada é lido
-  const disponivel = useNovidade('whatsapp');
+  // só no modo desenvolvedor, e fora dele só para quem já usa (o Gustavo.S, 10/12/2026): para os outros, nada é lido
+  const emTeste = useNovidade('whatsapp');
+  const disponivel = emTeste || robos.usaOWhatsapp(operador?.nome);
   const nome = disponivel ? operador?.nome || '' : '';
   const deTodos = robos.respondeTodos(nome);
   const admin = !!operador?.admin || deTodos;

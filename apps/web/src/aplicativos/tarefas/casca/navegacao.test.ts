@@ -152,3 +152,11 @@ describe('o Ponto dentro do DP (08/12/2026: "coloca o ponto dentro do dp")', () 
     expect(paginas(op('pleno'))).toEqual([]);
   });
 });
+
+describe('o WhatsApp dos clientes (10/12/2026: "libera o whatsapp pro modo normal mais so pra Gustavo.S")', () => {
+  it('fora do modo desenvolvedor, só o Gustavo.S vê o módulo; nem o admin, nem outro Gustavo', () => {
+    const ve = (nome: string, admin = false) => aplicacoesDe({ ...op('pleno', admin), nome }).some(a => a.id === 'whatsapp');
+    expect(ve('Gustavo.S')).toBe(true);
+    expect([ve('Gustavo'), ve('Felipe'), ve('Nilma', true)]).toEqual([false, false, false]);
+  });
+});

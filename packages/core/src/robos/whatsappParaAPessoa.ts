@@ -84,6 +84,13 @@ export const esperaDepoisDe = (de: string, atual: unknown): string[] => (de === 
 export const QUEM_RESPONDE_TODOS: readonly string[] = ['Gustavo.S'];
 export const respondeTodos = (nome: string | null | undefined): boolean => !!chave(nome) && QUEM_RESPONDE_TODOS.some(n => chave(n) === chave(nome));
 
+/**
+ * Quem usa o WhatsApp dos clientes (o módulo, a aba do balão e os avisos) fora do modo desenvolvedor, antes de ele ser aprovado
+ * para todos (10/12/2026: "libera o whatsapp pro modo normal mais so pra Gustavo.S"). Mais alguém: é só pôr o nome do login aqui.
+ */
+export const QUEM_USA_O_WHATSAPP: readonly string[] = ['Gustavo.S'];
+export const usaOWhatsapp = (nome: string | null | undefined): boolean => !!chave(nome) && QUEM_USA_O_WHATSAPP.some(n => chave(n) === chave(nome));
+
 /** Quem já esteve na conversa (vê ela na aba WhatsApp do balão), com os de agora. */
 export const pessoasDaConversa = (atual: unknown, agora: readonly string[] = []): string[] => [...new Set([...(Array.isArray(atual) ? atual.map(String) : []), ...agora])];
 

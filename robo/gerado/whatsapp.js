@@ -247,6 +247,8 @@ const A_EQUIPE_PEDIU = "A EQUIPE LEU ESTA PERGUNTA E PEDIU QUE VOCÊ RESPONDA: n
 const esperaDepoisDe = (de, atual) => de === "equipe" || !Array.isArray(atual) ? [] : atual.map(String);
 const QUEM_RESPONDE_TODOS = ["Gustavo.S"];
 const respondeTodos = (nome) => !!chave(nome) && QUEM_RESPONDE_TODOS.some((n) => chave(n) === chave(nome));
+const QUEM_USA_O_WHATSAPP = ["Gustavo.S"];
+const usaOWhatsapp = (nome) => !!chave(nome) && QUEM_USA_O_WHATSAPP.some((n) => chave(n) === chave(nome));
 const pessoasDaConversa = (atual, agora = []) => [.../* @__PURE__ */ new Set([...Array.isArray(atual) ? atual.map(String) : [], ...agora])];
 const TIPO_DO_ARQUIVO = {
 	m4a: "audio/mp4",
@@ -7925,6 +7927,7 @@ exports.PEDIDO_DE_TRANSCRICAO = PEDIDO_DE_TRANSCRICAO;
 exports.PELO_CELULAR = PELO_CELULAR;
 exports.PREFIXO_DA_RESPOSTA_AO_CLIENTE = PREFIXO_DA_RESPOSTA_AO_CLIENTE;
 exports.QUEM_RESPONDE_TODOS = QUEM_RESPONDE_TODOS;
+exports.QUEM_USA_O_WHATSAPP = QUEM_USA_O_WHATSAPP;
 exports.RECOMECAR_A_SIMULACAO_MS = RECOMECAR_A_SIMULACAO_MS;
 exports.RESPONDENDO_MS = RESPONDENDO_MS;
 exports.RESPOSTAS_POR_DIA = RESPOSTAS_POR_DIA;
@@ -8114,6 +8117,7 @@ exports.textoNaoEntendiEquipe = textoNaoEntendiEquipe;
 exports.tipoDoArquivoDaConversa = tipoDoArquivoDaConversa;
 exports.transcricaoLimpa = transcricaoLimpa;
 exports.umaDas = umaDas;
+exports.usaOWhatsapp = usaOWhatsapp;
 exports.vaiAoClaude = vaiAoClaude;
 exports.vencimentoDoNome = vencimentoDoNome;
 exports.wavMono16 = wavMono16;

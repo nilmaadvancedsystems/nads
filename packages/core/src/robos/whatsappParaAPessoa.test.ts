@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { comNomeDaPessoa, esperaDepoisDe, falandoComAPessoa, FICA_COM_A_PESSOA_MS, paraAIa, pessoasDaConversa, quemResponde, respondeTodos, setorQueResponde, tipoDoArquivoDaConversa } from './whatsappParaAPessoa';
+import { usaOWhatsapp, comNomeDaPessoa, esperaDepoisDe, falandoComAPessoa, FICA_COM_A_PESSOA_MS, paraAIa, pessoasDaConversa, quemResponde, respondeTodos, setorQueResponde, tipoDoArquivoDaConversa } from './whatsappParaAPessoa';
 
 const EQUIPE = [
   { uid: 'd', nome: 'Diretora', nivel: 'diretor', roles: ['admin'] },
@@ -50,5 +50,10 @@ describe('WhatsApp: quem responde o cliente pelo nads (08/12/2026)', () => {
   });
   it('a resposta da equipe tira a espera; a do robô e a do cliente não', () => {
     expect([esperaDepoisDe('equipe', ['c']), esperaDepoisDe('robo', ['c']), esperaDepoisDe('cliente', ['c']), esperaDepoisDe('cliente', undefined)]).toEqual([[], ['c'], ['c'], []]);
+  });
+
+  it('o WhatsApp fora do modo desenvolvedor: só o Gustavo.S (10/12/2026)', () => {
+    for (const n of ['Gustavo.S', 'gustavo.s']) expect(usaOWhatsapp(n)).toBe(true);
+    for (const n of ['Gustavo', 'Gustavo.P', 'Nilma', 'Felipe', '', null, undefined]) expect(usaOWhatsapp(n)).toBe(false);
   });
 });

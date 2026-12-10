@@ -4,7 +4,7 @@
 // o executor das etapas é /tarefas/executar/<empresa>/<competência>.
 // O Cadastro é a lista de empresas (/tarefas/cadastro/empresas); a empresa abre numa janela por cima da lista,
 // com as abas dela: /tarefas/cadastro/empresas/<empresa>/<aba>.
-import { carteira, lcdpr, tarefas as t, usuarios, type uso } from '@nads/core';
+import { carteira, lcdpr, robos, tarefas as t, usuarios, type uso } from '@nads/core';
 import type { NomeIcone } from '@nads/ui';
 import { PAGINAS_NO_MENU } from '../../admin/casca/navegacao';
 import type { Operador } from './operador';
@@ -428,8 +428,8 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     (a.id !== 'administrativo' || (usuarios.nivelDeDiretor(op.nivel) && novidadeLigada('administrativo'))) &&
     // a Tela de Insights: só Diretor e admin (o dono, 18/11/2026: "esses paineis so vao ser vistos por diretor e admin")
     (a.id !== 'insights' || (ehDiretor(op) && novidadeLigada('insights'))) &&
-    // o WhatsApp dos clientes: só no modo desenvolvedor (08/12/2026)
-    (a.id !== 'whatsapp' || novidadeLigada('whatsapp')) &&
+    // o WhatsApp dos clientes: só no modo desenvolvedor (08/12/2026); fora dele, só o Gustavo.S (10/12/2026)
+    (a.id !== 'whatsapp' || novidadeLigada('whatsapp') || robos.usaOWhatsapp(op.nome)) &&
     // o Arquivo físico: todo o escritório, no modo desenvolvedor até ser aprovado (19/11/2026)
     (a.id !== 'arquivo-fisico' || novidadeLigada('arquivo-fisico')) &&
     // a Carteira só no modo desenvolvedor (Vitor, 18/11/2026: "remove o carteira, e apenas no desenvolvedor!!"): some da gaveta e o
