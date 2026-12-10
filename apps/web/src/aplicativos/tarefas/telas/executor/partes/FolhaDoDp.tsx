@@ -66,6 +66,9 @@ export function FolhaDoDp({ codigo, empresa, meses }: { codigo: number | null; e
         </span>
       </div>
       {falha && <p className="ext-neg">{falha}</p>}
+      {r && r.referencia && r.referencia.de.slice(3) !== mesBR(mes) && (
+        <p className="ext-neg">Atenção: a folha que voltou é de {r.referencia.de} a {r.referencia.ate}, não de {mesBR(mes)}. Puxe de novo.</p>
+      )}
       {r && r.lida && (
         <div style={{ marginTop: 10, overflowX: 'auto' }}>
           {!funcs.length && <p className="hint">Ninguém {filtro ? 'com "' + nome + '" ' : ''}na folha.</p>}

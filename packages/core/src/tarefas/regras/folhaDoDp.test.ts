@@ -6,6 +6,7 @@ describe('a folha de pagamento do DP (10/12/2026)', () => {
   it('um bloco por funcionário: eventos, proventos, base do INSS, INSS, IRRF e líquido', () => {
     const linhas: unknown[][] = [
       ['FOLHA DE PAGAMENTO - 05/2026'],
+      ['Ref.:', 46143, 'a', 46173],
       ['Cód.', null, 'Descrição', null, 'Referência', 'Proventos', null, 'Descontos'],
       ['000007', 'FULANA DE TESTE', null, 'AUXILIAR'],
       ['001', null, 'Salário', null, '30,00', null, '1.500,00'],
@@ -21,6 +22,7 @@ describe('a folha de pagamento do DP (10/12/2026)', () => {
     ];
     const r = lerFolhaDoDp(linhas);
     expect(r.lida).toBe(true);
+    expect(r.referencia).toEqual({ de: '01/05/2026', ate: '31/05/2026' });
     const [a, b] = r.funcionarios;
     expect(a.funcionario).toBe('FULANA DE TESTE');
     expect(a.proventos).toBe(1500);

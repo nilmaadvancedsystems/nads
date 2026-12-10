@@ -19,7 +19,8 @@ export interface FuncionarioNaFolha {
   irrf: number | null;
   liquido: number | null;
 }
-export interface FolhaDoDp { lida: boolean; funcionarios: FuncionarioNaFolha[]; crua: string[][] }
+/** referencia: o período do cabeçalho ("Ref.: 01/05/2026 a 31/05/2026"), para conferir que saiu o mês pedido */
+export interface FolhaDoDp { lida: boolean; funcionarios: FuncionarioNaFolha[]; crua: string[][]; referencia: { de: string; ate: string } | null }
 
 const cel = (v: unknown) => (v == null ? '' : String(v).trim());
 const cent = (v: number) => Math.round(v * 100) / 100;
@@ -83,7 +84,10 @@ export function lerFolhaDoDp(linhasDaPlanilha: unknown[][]): FolhaDoDp {
   const linhas = linhasDaPlanilha.filter(l => Array.isArray(l) && l.some(c => cel(c)));
   const crua = linhas.map(l => l.map(c => dataDaCelula(c) || cel(c))).slice(0, 800);
   const fs = porBlocos(linhas).filter(f => f.eventos.length);
-  return { lida: fs.length > 0, funcionarios: fs, crua };
+  // o período do cabeçalho: a linha do "Ref.:" com duas datas (10/12/2026: o mês digitado não pegou e saiu o mês de hoje)
+  const lRef = linhas.find(l => /^ref\.?:?$/.test(normalizarTexto(cel(l[0]))) && l.filter(c => dataDaCelula(c)).length >= 2);
+  const ds = lRef ? lRef.map(c => dataDaCelula(c)).filter(Boolean) : [];
+  return { lida: fs.length > 0, funcionarios: fs, crua, referencia: ds.length >= 2 ? { de: ds[0], ate: ds[1] } : null };
 }
 
 /** O arquivo (.xls, .xlsx) → a folha. */

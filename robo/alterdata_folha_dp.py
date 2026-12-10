@@ -482,15 +482,32 @@ def selecionar(h):
         diag('a página depois da Folha: ' + pagina(h))
         diag('as janelas dentro: ' + _janelas_dentro(h))
         falhar('não achei o período da folha (a página é ' + (pagina(h) or '?') + ')')
+    # 10/12/2026, na 49: o mês digitado não pegou e a folha saiu do mês de hoje (12/2026); o texto do campo não se lia pelo Windows,
+    # e a conferência deixava passar. Agora lê pelo UI Automation (como as datas das férias) e só segue com o mês pedido na tela
+    def datas_na_tela():
+        r = [valor(e) for e in itens(h) if tipo(e) == 'Edit' and sum(ch.isdigit() for ch in valor(e)) >= 6]
+        return r + [texto(ed)]
+
+    def tem_o_mes():
+        return any(''.join(ch for ch in d if ch.isdigit()).startswith(INICIO) for d in datas_na_tela())
     passo('mês ' + INICIO[2:4] + '/' + INICIO[4:])
-    clicar_janela(ed, 'período')
-    time.sleep(.2)
-    keyboard.send_keys('{HOME}' + INICIO + '{ENTER}', pause=0.05)
+    for jeito in ('{HOME}', '^a', '{HOME}+{END}{DEL}{HOME}'):
+        x0, y0, x1, y1 = win32gui.GetWindowRect(ed)
+        na_frente(h, (x0 + x1) // 2, (y0 + y1) // 2)
+        clicar_janela(ed, 'período')
+        time.sleep(.3)
+        keyboard.send_keys(jeito + INICIO, pause=0.05)
+        time.sleep(.5)
+        if tem_o_mes():
+            break
+    diag('o período na tela: ' + ' | '.join(datas_na_tela()))
+    if not tem_o_mes():
+        falhar('o mês ' + INICIO[2:4] + '/' + INICIO[4:] + ' não ficou no período (na tela: ' + ' | '.join(datas_na_tela())[:120] + ')')
+    keyboard.send_keys('{ENTER}', pause=0.05)
     time.sleep(.8)
-    lido = ''.join(ch for ch in texto(ed) if ch.isdigit())
-    diag('o período na tela: ' + texto(ed))
-    if lido and lido[:8] != INICIO:
-        falhar('o período na tela (' + texto(ed) + ') não é o pedido')
+    if not tem_o_mes():
+        falhar('depois do ENTER, o período mudou (na tela: ' + ' | '.join(datas_na_tela())[:120] + ')')
+    passo('o período na tela: ' + ' | '.join(d for d in datas_na_tela() if d)[:120])
     avancar(h, 'período da folha')
 
 
