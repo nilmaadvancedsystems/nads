@@ -123,6 +123,9 @@ export const NOVIDADES = {
   /** o Nova tarefa do Painel pergunta antes: Uma tarefa ou Pedir documentos (10/12/2026: "pessoal ta confundindo em qual
    *  situacao usar qual"); "Só no dev" no mesmo dia. Sem ela, o Painel volta a ter o Delegar documentos e o Nova tarefa */
   'o-que-voce-precisa': { desde: '10/12/2026', aprovada: false },
+  /** o SIEG por período (10/12/2026: "no SIEG, em vez de puxar por competência, coloca a opção de puxar por período"): no Fiscal ›
+   *  SIEG, Competência ou Período (de dd/mm/aaaa até dd/mm/aaaa); por período, os meses que ele toca juntos e só as notas das datas */
+  'sieg-por-periodo': { desde: '10/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;
