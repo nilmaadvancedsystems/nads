@@ -421,22 +421,34 @@ function Descricao({ vm }: { vm: Vm }) {
       <RotuloComChecklist rotulo="Descrição" htmlFor={id} descricao={vm.rascunho.descricao} acoes={<>
       {/* o Adicionar ao lado do rótulo, fora da caixa ("coloca fora da caixa"; antes, dentro: Vitor, 10/12/2026: "Nao precisa do nome checklist, nem desse negocio de expandir campo,
           coloca um botao adicionar: Titulo, Checklist, Balancete, Anexo") */}
-      <MenuSuspenso rotulo="Adicionar" icone="plus" className="btn btn-ghost btn-sm tdl-check-na-caixa" titulo="Adicionar na descrição" flutuante direita largura={240}
+      {/* nos documentos, só o texto e o Anexo no lugar do Adicionar (Vitor, 10/12/2026: "Tira isso daqui de delegar, nao existe, e somente
+          a descricao em texto" / "coloca esse botao no lugar de adicionar") */}
+      {vm.pedeDocumentos ? (
+        <MenuSuspenso rotulo="Anexo" icone="clipe" className="btn btn-outline btn-sm tdl-check-na-caixa" titulo="Anexar" dica="Anexar um arquivo ou fixar um link" flutuante direita largura={200}
+          itens={[
+            { rotulo: 'Arquivo', icone: 'arquivo', desabilitado: vm.anexando, onClick: () => anexo.current?.click() },
+            { rotulo: 'Link', icone: 'link', onClick: () => setPedirLink(true) },
+          ]} />
+      ) : <MenuSuspenso rotulo="Adicionar" icone="plus" className="btn btn-ghost btn-sm tdl-check-na-caixa" titulo="Adicionar na descrição" flutuante direita largura={240}
         itens={[
           { rotulo: 'Título', icone: 'hash', onClick: porTitulo },
           ...(textoSemChecklist(vm.rascunho.descricao) === vm.rascunho.descricao ? [{ rotulo: 'Checklist', icone: 'checklist' as NomeIcone, onClick: () => vm.setDescricao(comAtalhoDeChecklist(vm.rascunho.descricao, textoSemChecklist(vm.rascunho.descricao) + '\n[] ') || vm.rascunho.descricao) }] : []),
           ...(contabil ? itensDoBalancete.itens : []),
           { rotulo: 'Anexo', icone: 'clipe', desabilitado: vm.anexando, onClick: () => anexo.current?.click() },
           { rotulo: 'Link', icone: 'link', onClick: () => setPedirLink(true) },
-        ]} />
+        ]} />}
       </>} />
       <div className="ini-detalhe-com-check">
-        <TextoComTitulos id={id} vm={vm} colar={colar} focarTitulo={focarTitulo} />
+        {vm.pedeDocumentos ? (
+          <textarea id={id} rows={4} className="ini-detalhe-caixa" value={vm.rascunho.descricao} onPaste={colar} maxLength={vm.maiorDescricao}
+            placeholder={'Os detalhes, o que já foi visto, onde estão os documentos' + (vm.podeColarPrint ? '. Cole um print com Ctrl+V' : '')}
+            onChange={e => vm.setDescricao(e.target.value)} />
+        ) : <TextoComTitulos id={id} vm={vm} colar={colar} focarTitulo={focarTitulo} />}
         {itensDoBalancete.caixa}
         <input ref={anexo} type="file" multiple className="sr-only" aria-label="Escolher os arquivos" onChange={e => { const fs = Array.from(e.target.files || []); e.target.value = ''; if (fs.length) void vm.anexar(fs); }} />
       </div>
-      <ChecklistDaTarefa descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} maior={vm.maiorDescricao} pessoas={pessoasDoChecklist} escolheQuem={vm.criouEu} />
-      {contabil && <PainelDoBalancete vm={balancete} />}
+      {!vm.pedeDocumentos && <ChecklistDaTarefa descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} maior={vm.maiorDescricao} pessoas={pessoasDoChecklist} escolheQuem={vm.criouEu} />}
+      {contabil && !vm.pedeDocumentos && <PainelDoBalancete vm={balancete} />}
       <PrintsColados vm={vm} />
     </div>
   );
@@ -995,7 +1007,7 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
               </div>
               <PropriedadesDosDocumentos vm={vm} />
               <Descricao vm={vm} />
-              <Anexos vm={vm} />
+              <Anexos vm={vm} semBotao={clienteDigitado} />
               {vm.erro && <Alerta naLinha titulo={vm.erro} />}
             </div>
             <footer className="registro-pe">
