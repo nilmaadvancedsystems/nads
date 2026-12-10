@@ -129,7 +129,7 @@ export function DetalheDoComunicado({ c, vm, mural, podeMexer, devNovo }: { c: C
         <h2>{c.titulo || c.tipoRotulo}</h2>
         {podeMexer && (
           <span className="ini-detalhe-acoes">
-            <button type="button" className="btn btn-outline" onClick={() => void mural.fixar(c.id, !c.fixado)}><Icone nome="mapaPin" />{c.fixado ? 'Soltar' : 'Fixar no alto'}</button>
+            <button type="button" className="btn btn-outline" onClick={() => void mural.fixar(c.id, !c.fixado)}><Icone nome={devNovo ? 'alfinete' : 'mapaPin'} />{c.fixado ? 'Soltar' : 'Fixar no alto'}</button>
             <button type="button" className="btn btn-outline btn-danger" onClick={() => void mural.apagar(c.id)}><Icone nome="lixeira" />Apagar</button>
           </span>
         )}
@@ -255,7 +255,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
       pendente: x.minhaPresenca === null && x.acoes.includes('confirmar'), selo: <SeloDaReuniao x={x} />, pessoa: x.criadaPor, em: x.quando,
       autor: x.criadaPor.nome, acao: 'marcou a reunião', objeto: x.titulo, envolvidos: x.participantes })),
     // o comunicado de reunião entra no filtro Reuniões; o detalhe dele é o do comunicado (aberto como aviso)
-    ...vm.comunicados.map(x => ({ chave: 'a' + x.id, id: x.id, tipo: (x.tipo === 'reuniao' ? 'reunioes' : 'avisos') as LinhaDaLista['tipo'], comunicado: true, icone: (x.fixado ? 'mapaPin' : ICONE_DO_TIPO[x.tipo || 'aviso']) as NomeIcone, titulo: x.tituloNaLista, rotulo: x.tipoRotulo, quem: x.por, quando: x.quandoFoi,
+    ...vm.comunicados.map(x => ({ chave: 'a' + x.id, id: x.id, tipo: (x.tipo === 'reuniao' ? 'reunioes' : 'avisos') as LinhaDaLista['tipo'], comunicado: true, icone: (x.fixado ? 'alfinete' : ICONE_DO_TIPO[x.tipo || 'aviso']) as NomeIcone, titulo: x.tituloNaLista, rotulo: x.tipoRotulo, quem: x.por, quando: x.quandoFoi,
       pendente: !!x.precisaReceber, selo: x.precisaReceber ? <span className="badge badge-suave badge-warn">Marcar recebido</span> : x.fixado ? <span className="badge badge-suave">Fixado</span> : null, pessoa: x.porUid ? { uid: x.porUid, nome: x.por } : null, em: x.em,
       autor: x.por, acao: 'publicou ' + (x.tipoRotulo || 'um aviso').toLowerCase(), objeto: x.tituloNaLista, trecho: x.titulo ? x.texto : '',
       // o aviso para todos é da direção: a logo da contabilidade (Vitor, 10/12/2026: "MENOS AVISOS DA DIRECAO, avisos gerais");

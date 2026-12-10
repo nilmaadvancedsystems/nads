@@ -38,7 +38,7 @@ export interface PessoaComFoto { uid: string; nome: string; foto: string | null;
 /** o card da reunião que mudou nas últimas 24 h (24/11/2026); '' = o card de sempre */
 type Mudanca = '' | 'cancelada' | 'remarcada' | 'finalizada';
 type IdDoFiltro = 'atrasadas' | 'hoje' | 'urgentes' | 'delegadas' | 'documentos' | 'recebidos' | 'enviados' | 'pendentes' | 'concluidos' | 'avisos' | 'reunioes' | 'estudos' | 'fixados';
-type Filtro = { id: IdDoFiltro; rotulo: string; icone: 'alert' | 'clock' | 'zap' | 'aviao' | 'clipe' | 'caixaEntrada' | 'checkCircle' | 'calendar' | 'lampada' | 'mapaPin' };
+type Filtro = { id: IdDoFiltro; rotulo: string; icone: 'alert' | 'clock' | 'zap' | 'aviao' | 'clipe' | 'caixaEntrada' | 'checkCircle' | 'calendar' | 'lampada' | 'mapaPin' | 'alfinete' };
 const DE_TAREFA: Filtro[] = [
   { id: 'atrasadas', rotulo: 'Atrasadas', icone: 'alert' },
   { id: 'hoje', rotulo: 'Para hoje', icone: 'clock' },
@@ -58,7 +58,7 @@ export const FILTROS_POR_ABA: Record<AbaDoInicio, Filtro[]> = {
     { id: 'avisos', rotulo: 'Avisos', icone: 'alert' },
     { id: 'reunioes', rotulo: 'Reuniões', icone: 'calendar' },
     { id: 'estudos', rotulo: 'Estudos', icone: 'lampada' },
-    { id: 'fixados', rotulo: 'Fixados', icone: 'mapaPin' },
+    { id: 'fixados', rotulo: 'Fixados', icone: 'alfinete' },
   ],
 };
 const PLACEHOLDER: Record<AbaDoInicio, string> = { painel: 'Buscar nas tarefas', tarefas: 'Buscar nas tarefas', documentos: 'Buscar nos documentos', notificacoes: 'Buscar nas notificações' };

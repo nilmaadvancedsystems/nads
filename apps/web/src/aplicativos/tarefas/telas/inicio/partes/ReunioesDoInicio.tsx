@@ -307,7 +307,7 @@ function TelaDoMural({ parte, avisos, vm, fechar, escolher, novo, editarAviso, a
   const LinhaDaReuniao = ({ x }: { x: Item }) => (
     <li className="mural-linha">
       <button type="button" className="meus-avisos-linha" onClick={() => abrir(x.id)}>
-        <span className="meus-avisos-topo"><b>{x.fixada && <Icone nome="mapaPin" width={13} height={13} />}{x.titulo}</b><SeloDaReuniao x={x} /></span>
+        <span className="meus-avisos-topo"><b>{x.fixada && <Icone nome="alfinete" width={13} height={13} />}{x.titulo}</b><SeloDaReuniao x={x} /></span>
         <span className="hint">{x.quandoTexto}{x.duracaoTexto && ' · ' + x.duracaoTexto} · {x.tipoRotulo}</span>
         <span className="hint">{x.origem === 'pedido' ? 'Pedida por ' : 'Marcada por '}{x.criadaPor.nome}{x.participantes.length > 0 && ' · com ' + x.participantes.map(p => p.nome.split(' ')[0]).join(', ')}</span>
         {x.status === 'recusada' && x.observacao && <span className="hint"><b>Justificativa:</b> {x.observacao}</span>}
@@ -336,7 +336,7 @@ function TelaDoMural({ parte, avisos, vm, fechar, escolher, novo, editarAviso, a
         return (
           <li key={a.id} className="mural-linha">
             <button type="button" className="meus-avisos-linha" onClick={() => abrir(a.id)}>
-              <span className="meus-avisos-topo"><b>{a.fixado && <Icone nome="mapaPin" width={13} height={13} />}{a.titulo}</b><span className="hint">{a.quandoFoi}</span></span>
+              <span className="meus-avisos-topo"><b>{a.fixado && <Icone nome="alfinete" width={13} height={13} />}{a.titulo}</b><span className="hint">{a.quandoFoi}</span></span>
               <span className="hint">{a.por} · {a.destino}</span>
               {a.pedeRecebido && total > 0 && (
                 <span className="meus-avisos-recebido">
@@ -421,6 +421,7 @@ function Arquivo({ x, vm, qual, rotulo }: { x: Item; vm: Vm; qual: 'problema' | 
 
 /** o detalhe da reunião escolhida, com as ações de quem está vendo */
 export function DetalheDaReuniao({ x, vm }: { x: Item; vm: Vm }) {
+  const pinDev = useNovidade('notificacoes-no-perfil');
   const soConfirmar = useNovidade('notificacoes-no-perfil');
   // o Finalizar e o Cancelar abrem a janela que pergunta pelos arquivos (24/11/2026)
   const [encerrando, setEncerrando] = useState<'finalizar' | 'cancelar' | null>(null);
@@ -512,7 +513,7 @@ export function DetalheDaReuniao({ x, vm }: { x: Item; vm: Vm }) {
         {pode('fixar') && (
           <div className="ini-reuniao-linha">
             <span>{x.fixada ? 'Fixada no Painel: quem foi convidado vê o card e baixa os arquivos.' : 'Fixar no Painel, para quem foi convidado ter os arquivos à mão.'}</span>
-            <button type="button" className={'btn ' + (x.fixada ? 'btn-outline' : 'btn-primary')} onClick={() => void vm.fixar(x.id, !x.fixada)}><Icone nome="mapaPin" />{x.fixada ? 'Tirar do Painel' : 'Fixar no Painel'}</button>
+            <button type="button" className={'btn ' + (x.fixada ? 'btn-outline' : 'btn-primary')} onClick={() => void vm.fixar(x.id, !x.fixada)}><Icone nome={pinDev ? 'alfinete' : 'mapaPin'} />{x.fixada ? 'Tirar do Painel' : 'Fixar no Painel'}</button>
           </div>
         )}
         {pode('cancelar') && (

@@ -71,6 +71,8 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
   const discreta = useNovidade('cobranca-notificada');
   // o Minhas tarefas sem o (n) ao lado do título (só no dev, com a central de notificações)
   const semNumero = useNovidade('notificacoes-no-perfil');
+  // no dev, o alfinete de fixar no lugar do pin de mapa (10/12/2026: "ta parecendo localizacao")
+  const pin = semNumero ? 'alfinete' as const : 'mapaPin' as const;
   // o exemplo do ⚡ Dados de teste (10/12/2026): a reunião pedindo a presença ou o aviso pedindo o Recebido; os botões só fecham
   const teste = usePopupDeTeste();
   const exemplo = teste === 'confirmar-reuniao' ? { tipo: 'reuniao' as const, id: 'exemplo', titulo: 'Fechamento de dezembro', texto: 'Os balancetes que faltam e as pendências do Felipe.', quem: 'Heverton', quando: 'sex., 12/12, 09:00' }
@@ -103,7 +105,7 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
         <div className="modal-overlay pc-fundo pc-vidro-fundo" onClick={e => { if (e.target === e.currentTarget) setVendo(null); }}>
           <div className="modal pc pc-vidro" role="dialog" aria-modal="true" aria-labelledby="pc-vidro-titulo">
             <div className="pc-topo">
-              <span className="pc-icone" aria-hidden="true"><Icone nome={avisoVisto.fixado ? 'mapaPin' : 'sino'} /></span>
+              <span className="pc-icone" aria-hidden="true"><Icone nome={avisoVisto.fixado ? 'alfinete' : 'sino'} /></span>
               <span className="pc-rotulo">{avisoVisto.tipoRotulo || 'Aviso'}</span>
               <span className="pc-meta">{avisoVisto.por} · {avisoVisto.quandoFoi}</span>
               <button type="button" className="janela-x pc-vidro-x" aria-label="Fechar" title="Fechar (Esc)" onClick={() => setVendo(null)}><Icone nome="x" /></button>
@@ -189,7 +191,7 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
                 <CardDoQuadro key={'f' + x.id} abrir={() => abrir(x.id)}
                   acao={arquivos ? { rotulo: 'Baixar', fazer: () => void vm.reunioesVm.baixarArquivos(x.id) } : null}
                   extra={x.acoes.includes('fixar') ? { rotulo: 'Tirar', icone: 'x', fazer: () => void vm.reunioesVm.fixar(x.id, false) } : null}
-                  marca={<span className={'ini-quadro-dia ini-quadro-fixada' + (arquivos ? ' ini-quadro-baixar' : '')} aria-hidden="true"><Icone nome={arquivos ? 'download' : 'mapaPin'} /></span>}
+                  marca={<span className={'ini-quadro-dia ini-quadro-fixada' + (arquivos ? ' ini-quadro-baixar' : '')} aria-hidden="true"><Icone nome={arquivos ? 'download' : pin} /></span>}
                   titulo={x.titulo} detalhe={(x.status === 'cancelada' ? 'Cancelada' : 'Finalizada') + ' · fixada'} pendente={false} />
               );
             })}
@@ -216,9 +218,9 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
                 titulo={r.tituloNaLista} detalhe={'Reunião · ' + r.reuniao} pendente={!!r.espera} noDia={r.pisca} />
             ))}
             {vm.avisosNoQuadro.map(a => (
-              <CardDoQuadro key={'a' + a.id} abrir={() => (semNumero ? setVendo(a.id) : abrir(a.id))} aviso
+              <CardDoQuadro key={'a' + a.id} abrir={() => (semNumero ? setVendo(a.id) : abrir(a.id))} aviso vidro={semNumero && a.fixado}
                 acao={a.precisaReceber ? { rotulo: 'Recebido', fazer: () => void vm.marcarRecebido(a.id) } : null}
-                marca={<span className="ini-quadro-dia" aria-hidden="true"><Icone nome={a.fixado ? 'mapaPin' : 'sino'} /></span>}
+                marca={<span className="ini-quadro-dia" aria-hidden="true"><Icone nome={a.fixado ? pin : 'sino'} /></span>}
                 titulo={a.titulo} detalhe={a.detalhe} pendente={a.precisaReceber} />
             ))}
           </div>
@@ -320,8 +322,10 @@ function PendenciasDoInicio() {
  * Um card do Quadro de avisos (modo desenvolvedor): ao passar o mouse (ou com o foco) o conteúdo embaça e aparece o botão no
  * meio — o Recebido (no aviso; na reunião, vale como "vou") ou, sem pendência, Abrir. No toque, o card só abre.
  */
-function CardDoQuadro({ marca, titulo, detalhe, pendente, aviso, noDia, mudou, acao, extra, abrir }: {
-  marca: ReactNode; titulo: string; detalhe: string; pendente: boolean; aviso?: boolean; noDia?: boolean; mudou?: 'cancelada' | 'remarcada' | 'finalizada';
+function CardDoQuadro({ marca, titulo, detalhe, pendente, aviso, vidro, noDia, mudou, acao, extra, abrir }: {
+  marca: ReactNode; titulo: string; detalhe: string; pendente: boolean; aviso?: boolean;
+  /** o aviso fixado com cara de vidro (10/12/2026: "deixa esses avisos fixados de vidro tbm, mesmo sem abrir") */
+  vidro?: boolean; noDia?: boolean; mudou?: 'cancelada' | 'remarcada' | 'finalizada';
   acao: { rotulo: string; fazer: () => void } | null;
   /** o segundo botão ao passar o mouse (o Remarcar e o Tirar da fixada, 24/11/2026) */
   extra?: { rotulo: string; icone?: NomeIcone; fazer: () => void } | null;
@@ -329,7 +333,7 @@ function CardDoQuadro({ marca, titulo, detalhe, pendente, aviso, noDia, mudou, a
 }) {
   return (
     // noDia: a reunião de hoje que quem criou ainda não iniciou fica vermelha e pisca (24/11/2026)
-    <div className={'ini-quadro-item' + (aviso ? ' aviso' : '') + (pendente ? ' pendente' : '') + (noDia ? ' no-dia' : '') + (mudou ? ' mudou ' + mudou : '')} role="button" tabIndex={0}
+    <div className={'ini-quadro-item' + (aviso ? ' aviso' : '') + (vidro ? ' vidro' : '') + (pendente ? ' pendente' : '') + (noDia ? ' no-dia' : '') + (mudou ? ' mudou ' + mudou : '')} role="button" tabIndex={0}
       onClick={abrir} onKeyDown={e => { if (e.key === 'Enter') abrir(); }}>
       <span className="ini-quadro-conteudo">
         {marca}

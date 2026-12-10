@@ -42,7 +42,7 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
         { rotulo: 'Notificações: documentos (pedido, envio e resposta)', icone: 'clipe', marcado: t.tarefas, onClick: () => t.ligar('tarefas', true) },
         { rotulo: 'Popup: aviso pedindo o Recebido', icone: 'alert', onClick: () => abrirPopupDeTeste('confirmar-aviso') },
         // o comunicado fixado na tela inicial (10/12/2026): liga os avisos de exemplo, que trazem um fixado no Painel
-        { rotulo: 'Comunicado fixado na tela inicial', icone: 'mapaPin', marcado: t.avisos, onClick: () => t.ligar('avisos', !t.avisos) },
+        { rotulo: 'Comunicado fixado na tela inicial', icone: 'alfinete', marcado: t.avisos, onClick: () => t.ligar('avisos', !t.avisos) },
         { rotulo: 'Popup: lembrete da foto de perfil', icone: 'camera', onClick: () => abrirPopupDeTeste('foto') },
         'separador',
         // o certificado em cada marco (10/12/2026): as notificações e a janela juntas
