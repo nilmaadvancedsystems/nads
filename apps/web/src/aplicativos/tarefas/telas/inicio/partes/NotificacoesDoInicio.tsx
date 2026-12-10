@@ -310,7 +310,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
               </button>
             ))}
             {/* o Hoje na linha das abas (Vitor, 10/12/2026: "coloca na linha de todas, arquivadas") */}
-            <button type="button" className={'chip-f notif-hoje inbox-hoje' + (soHoje ? ' on' : '')} aria-pressed={soHoje} onClick={() => setSoHoje(v => !v)} title="Só as notificações de hoje"><Icone nome="calendar" width={14} height={14} />Hoje</button>
+            <button type="button" className={'inbox-aba inbox-hoje' + (soHoje ? ' on' : '')} aria-pressed={soHoje} onClick={() => setSoHoje(v => !v)} title="Só as notificações de hoje">Hoje</button>
           </div>
           {filtrosDaCentral}
           {aba !== 'arquivadas' && naAba.length > 0 && (
