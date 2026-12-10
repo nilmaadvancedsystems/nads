@@ -33,9 +33,16 @@ const avisosDe = (s: QuerySnapshot): t.AvisoDoEscritorio[] => s.docs.map(d => {
     ...(destino(x.para) ? { para: destino(x.para)! } : {}),
     // o jeito do aviso e o PDF da norma (13/11/2026)
     ...(t.ehJeitoDoAviso(x.jeito) ? { jeito: x.jeito } : {}),
+    // até quando fica (10/12/2026)
+    // sem o modelo gravado (a regra antiga), a corujinha sai pelo título do aviso pronto
+    ...(modeloLido(x) ? { modelo: modeloLido(x) } : {}),
+    ...(typeof x.ate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.ate) ? { ate: x.ate } : {}),
     ...(x.anexo && (x.anexo as Record<string, unknown>).id ? { anexo: anexoLido(x.anexo as Record<string, unknown>) } : {}),
   };
 });
+
+const modeloLido = (x: Record<string, unknown>): t.ModeloDeAviso | undefined =>
+  t.ehModeloDeAviso(x.modelo) ? x.modelo : x.tipo ? undefined : t.modeloPeloTitulo(x.titulo);
 
 const anexoLido = (a: Record<string, unknown>) => ({ id: texto(a.id), nome: texto(a.nome), extensao: texto(a.extensao), tamanho: Number(a.tamanho) || 0, em: texto(a.em), por: texto(a.por), partes: Number(a.partes) || 0, ...(a.gzip === true ? { gzip: true as const } : {}),
   // o PDF no Drive (10/12/2026): o fileId que o robô respondeu e quando ele apagou (30 dias)
@@ -99,13 +106,27 @@ export function criarAvisosFirestore(): RepoAvisos {
         for (let n = 0; n < pedacos.length; n++) await setDoc(doc(db, 'nadsAvisos', ref.id, 'partes', arquivoId + '-' + n), { dados: Bytes.fromUint8Array(pedacos[n]) });
         anexo = anexoDe(pdf, { id: arquivoId, em, por, partes: pedacos.length });
       }
-      await setDoc(ref, { texto: t.limparAviso(textoDoAviso), por, em, fixado: false, ...(porUid ? { porUid } : {}), ...(extras ? t.camposDoComunicado(extras) : {}), ...(anexo ? { anexo } : {}) });
+      const campos = extras ? t.camposDoComunicado(extras) : {};
+      const base = { texto: t.limparAviso(textoDoAviso), por, em, fixado: false, ...(porUid ? { porUid } : {}), ...(anexo ? { anexo } : {}) };
+      try {
+        await setDoc(ref, { ...base, ...campos });
+      } catch (e) {
+        // a regra no ar pode ainda não conhecer o modelo e o "fica até" (10/12/2026): o banco recusa o aviso inteiro. Sem o modelo,
+        // o aviso entra e a corujinha sai pelo título; a data não dá para largar calado, o aviso ficaria para sempre
+        const negado = (e as { code?: string }).code === 'permission-denied';
+        if (!negado || (!campos.modelo && !campos.ate)) throw e;
+        if (campos.ate) throw new Error('O banco ainda não aceita o "Fica até": falta publicar a regra. Tire a data e publique de novo.');
+        const { modelo: _semModelo, ...semModelo } = campos;
+        void _semModelo;
+        await setDoc(ref, { ...base, ...semModelo });
+      }
       if (pdf && noDrive && porUid) await mandarAnexoAoDrive(db, { uid: porUid, nome: por }, pdf.nome, await bytesDoAnexo(pdf.bytes, pdf.gzip), { colecao: 'nadsAvisos', id: ref.id });
       return ref.id;
     },
     async fixar(id, fixado) { await updateDoc(doc(db, 'nadsAvisos', id), { fixado }); },
     async marcarRecebido(id, quem) { await updateDoc(doc(db, 'nadsAvisos', id), { recebidos: arrayUnion({ uid: quem.uid, nome: quem.nome, em: new Date().toISOString() }) }); },
     async apagar(id) { await deleteDoc(doc(db, 'nadsAvisos', id)); },
+    async editar(id, titulo, texto) { await updateDoc(doc(db, 'nadsAvisos', id), { titulo: titulo.trim(), texto: t.limparAviso(texto) }); },
     async baixar(id) {
       const a = (estado?.avisos || []).find(x => x.id === id)?.anexo;
       if (!a) return null;

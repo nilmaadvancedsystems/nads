@@ -22,7 +22,7 @@ import { useSupervisorDoJunior } from '../../../casca/mesa/useMesaDoTreino';
 function SupervisorDoJunior({ p, admin }: { p: usuarios.Usuario; admin: boolean }) {
   const s = useSupervisorDoJunior(p);
   return (
-    <Linha rotulo="Supervisor" dica="Quem atende o Chamar na mesa deste júnior.">
+    <Linha rotulo="Supervisor" dica="Quem atende o Chama deste júnior.">
       <select className="pessoal-select" value={s.atual} disabled={!admin || !s.carregados} aria-label={'Supervisor de ' + p.nome} onChange={ev => void s.mudar(ev.target.value)}>
         <option value="">Sem supervisor</option>
         {s.opcoes.map(u => <option key={u.uid} value={u.uid}>{u.nome}</option>)}

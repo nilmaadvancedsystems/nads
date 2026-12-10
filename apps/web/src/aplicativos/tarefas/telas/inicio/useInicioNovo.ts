@@ -8,7 +8,7 @@ import { tarefas, usuarios } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { useAcesso, useAvisos, useTarefasDelegadas } from '../../dados/repo';
+import { useAcesso, useAvisos, useTarefasDelegadas, useTesteDoInicio } from '../../dados/repo';
 import { encolherAnexo } from '../../dados/encolherAnexo';
 import type { ArquivoParaAnexar } from '../../dados/tarefasDelegadas';
 import { useOperador, type Operador } from '../../casca/operador';
@@ -18,6 +18,7 @@ import { useNivelDoInicio, useReunioesDoInicio } from './useReunioesDoInicio';
 import { useRecorrentes } from './useRecorrentes';
 import { useConcluirComPergunta } from '../delegador/useConcluirComPergunta';
 import { useNovidade } from '../../../../comum/novidades';
+import { marcoDoCertificado, useCertificadosDoResponsavel } from '../../casca/certificadosDoResponsavel';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { ALVO_RASCUNHO, useRascunhosDaTarefa } from '../delegador/rascunhosDaTarefa';
 
@@ -37,7 +38,7 @@ export interface PessoaComFoto { uid: string; nome: string; foto: string | null;
 /** o card da reunião que mudou nas últimas 24 h (24/11/2026); '' = o card de sempre */
 type Mudanca = '' | 'cancelada' | 'remarcada' | 'finalizada';
 type IdDoFiltro = 'atrasadas' | 'hoje' | 'urgentes' | 'delegadas' | 'documentos' | 'recebidos' | 'enviados' | 'pendentes' | 'concluidos' | 'avisos' | 'reunioes' | 'estudos' | 'fixados';
-type Filtro = { id: IdDoFiltro; rotulo: string; icone: 'alert' | 'clock' | 'zap' | 'aviao' | 'clipe' | 'caixaEntrada' | 'checkCircle' | 'calendar' | 'lampada' | 'mapaPin' };
+type Filtro = { id: IdDoFiltro; rotulo: string; icone: 'alert' | 'clock' | 'zap' | 'aviao' | 'clipe' | 'caixaEntrada' | 'checkCircle' | 'calendar' | 'lampada' | 'mapaPin' | 'alfinete' };
 const DE_TAREFA: Filtro[] = [
   { id: 'atrasadas', rotulo: 'Atrasadas', icone: 'alert' },
   { id: 'hoje', rotulo: 'Para hoje', icone: 'clock' },
@@ -57,7 +58,7 @@ export const FILTROS_POR_ABA: Record<AbaDoInicio, Filtro[]> = {
     { id: 'avisos', rotulo: 'Avisos', icone: 'alert' },
     { id: 'reunioes', rotulo: 'Reuniões', icone: 'calendar' },
     { id: 'estudos', rotulo: 'Estudos', icone: 'lampada' },
-    { id: 'fixados', rotulo: 'Fixados', icone: 'mapaPin' },
+    { id: 'fixados', rotulo: 'Fixados', icone: 'alfinete' },
   ],
 };
 const PLACEHOLDER: Record<AbaDoInicio, string> = { painel: 'Buscar nas tarefas', tarefas: 'Buscar nas tarefas', documentos: 'Buscar nos documentos', notificacoes: 'Buscar nas notificações' };
@@ -132,7 +133,19 @@ export function useInicioNovo() {
   // só os avisos para a pessoa (todos, o setor dela ou ela escolhida; o Diretor, o Dono e o admin veem todos)
   const veTodos = op.admin || reunioes.papel === 'aprova';
   const equipeComSetor = acesso.equipe().lista.filter(u => u.ativo).map(u => ({ uid: u.uid, nome: u.nome, departamento: u.departamento }));
-  const paraMim = (a: tarefas.AvisoDoEscritorio) => veTodos || tarefas.avisoParaMim(a, { uid, departamento: op.departamento });
+  // os avisos que o admin publicou, numa janela (Vitor, 10/12/2026: "o adm ve os avisos que fez, tbm em uma popup"): quem já
+  // marcou o Recebido e quem falta; com os Avisos de exemplo do ⚡, os da Nilma de exemplo contam como dele
+  const avisosDeTeste = useTesteDoInicio().avisos;
+  // a tela Avisos (10/12/2026: "faz uma tela que eu consigo acessar avisos ja colocados e que eu consiga criar um novo"): quem vê
+  // todos (o admin, o Diretor) vê todos; os outros, os que publicaram
+  const meusAvisos = tarefas.ordenarAvisos(mural.avisos.filter(a => a.tipo !== 'reuniao' && (veTodos || a.porUid === uid || (avisosDeTeste && a.porUid === 'exemplo-1'))))
+    .map(a => ({
+      id: a.id, titulo: a.titulo || a.texto.split('\n')[0].slice(0, 80), quandoFoi: tarefas.quandoFoi(a.em, agoraIso), por: a.porUid === uid ? 'Você' : a.por, texto: a.texto, fixado: !!a.fixado,
+      destino: tarefas.rotuloDoDestino(a.para, usuarios.DEPARTAMENTOS) + (a.ate ? (tarefas.avisoValeEm(a, hoje) ? ' · fica até ' : ' · ficou até ') + a.ate.slice(8, 10) + '/' + a.ate.slice(5, 7) : ''), pedeRecebido: !!a.pedeConfirmacao,
+      recebidos: (a.recebidos || []).map(r => r.nome), faltam: tarefas.faltaReceber(a, equipeComSetor).map(p => p.nome),
+    }));
+  // passou do "fica até", o aviso sai das notificações e do Painel (quem escreveu ainda o vê na tela Avisos)
+  const paraMim = (a: tarefas.AvisoDoEscritorio) => tarefas.avisoValeEm(a, hoje) && (veTodos || tarefas.avisoParaMim(a, { uid, departamento: op.departamento }));
   const comunicados = tarefas.ordenarAvisos(mural.avisos.filter(paraMim).filter(passaComunicado)).map(a => ({
     ...a,
     tipoRotulo: tarefas.rotuloDoTipoDoAviso(a),
@@ -212,6 +225,19 @@ export function useInicioNovo() {
       // as empresas da tarefa: o filtro Empresa da central de notificações (10/12/2026)
       empresas: c.tarefa.clientes.map(nomeDoCliente),
     }));
+  // os certificados digitais nas Notificações (a novidade 'certificado-em-popup', só no dev; Vitor, 10/12/2026: "um mes para
+  // vencer, notificacao, 15 dias para vencer, notificacoes, 7 dias para baixo, vc avisa todo dia"): os das empresas que a
+  // pessoa cuida (o admin, todas); cada marco é uma notificação nova (na contagem e no vencido, uma por dia)
+  const certLigado = useNovidade('certificado-em-popup');
+  const certs = useCertificadosDoResponsavel(certLigado);
+  const hojeIso = new Date().toISOString().slice(0, 10);
+  const certificados = (certLigado ? certs.itens : []).flatMap(c => {
+    const m = marcoDoCertificado(c, hojeIso);
+    if (!m) return [];
+    const em = new Date(m.em + 'T08:00:00').toISOString();
+    return [{ id: 'cert|' + m.chave, titulo: m.titulo, curto: m.titulo, texto: m.texto, trecho: m.texto, atrasado: m.atrasado, vencido: c.dias < 0,
+      quando: dataHora(em), em, empresas: [(c.codigo != null ? c.codigo + ' - ' : '') + c.empresa] }];
+  }).filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || x.texto.toLowerCase().includes(q))));
   // os lembretes do prazo que já tocaram (a novidade 'lembrete-do-prazo', só no dev; Vitor, 10/12/2026: "adicionar lembrete, que vai
   // aparecer em notificacoes"): as tarefas abertas de quem faz, até concluir
   const lembreteLigado = useNovidade('lembrete-do-prazo');
@@ -229,6 +255,28 @@ export function useInicioNovo() {
         empresas: x.tarefa.clientes.map(nomeDoCliente),
       };
     });
+  // os documentos nas Notificações (só no dev; Vitor, 10/12/2026: "me pedindo um documento, me mandando um documento e respondendo
+  // minha requisicao"): pediram para mim (falta enviar), mandaram para mim (falta confirmar) e responderam o que eu pedi (falta conferir)
+  const docsNasNotificacoes = useNovidade('documentos-nas-notificacoes');
+  const documentos = (!docsNasNotificacoes ? [] : todas.filter(t => d.pedeDocumentos(t) && t.status !== 'concluida' && t.status !== 'cancelada').flatMap((t): { t: tarefas.delegadas.TarefaDelegada; quem: { uid: string; nome: string }; icone: 'clipe' | 'download' | 'checkCircle'; acao: string; curto: string; em: string }[] => {
+    const ultima = t.atualizadaEm || t.criadaEm;
+    if (t.responsavel.uid === uid && t.criadaPor.uid !== uid && d.requerDocumentos(t) && t.entrega !== 'enviada')
+      return [{ t, quem: t.criadaPor, icone: 'clipe' as const, acao: 'pediu documentos em', curto: primeiro(t.criadaPor.nome) + ' pediu documentos', em: t.criadaEm }];
+    if (t.responsavel.uid === uid && t.criadaPor.uid !== uid && !d.requerDocumentos(t))
+      return [{ t, quem: t.criadaPor, icone: 'download' as const, acao: 'mandou documentos em', curto: primeiro(t.criadaPor.nome) + ' mandou documentos', em: t.criadaEm }];
+    if (t.criadaPor.uid === uid && t.responsavel.uid !== uid && d.requerDocumentos(t) && t.entrega === 'enviada')
+      return [{ t, quem: t.responsavel, icone: 'checkCircle' as const, acao: 'respondeu ao seu pedido em', curto: primeiro(t.responsavel.nome) + ' respondeu ao seu pedido', em: ultima }];
+    return [];
+  }))
+    .filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || (x.t.titulo + ' ' + x.t.descricao + ' ' + x.quem.nome).toLowerCase().includes(q))))
+    .sort((a, b) => b.em.localeCompare(a.em))
+    .map(x => ({
+      id: x.t.id + '|docs', tarefa: x.t.id, icone: x.icone, curto: x.curto, texto: x.curto + ': ' + x.t.descricao,
+      autor: x.quem.nome, acao: x.acao, objeto: x.t.titulo, trecho: x.t.descricao,
+      quando: dataHora(x.em), em: x.em, pessoa: comFoto(x.quem),
+      envolvidos: [x.t.criadaPor, x.t.responsavel].map(comFoto),
+      empresas: x.t.clientes.map(nomeDoCliente),
+    }));
   const dicaDoCobrada = (t: tarefas.delegadas.TarefaDelegada) => {
     const n = d.cobrancaAberta(t);
     return cobrancaNotificada && n ? d.dicaDaCobranca(n, dataHora(n.em)) : 'Cobraram uma atualização: abra a tarefa e responda';
@@ -355,6 +403,8 @@ export function useInicioNovo() {
     // os fixados ficam sempre; os outros, até a pessoa marcar o Recebido (18/11/2026: o fixado "fica meio que permanente na tela inicial")
     avisosNoQuadro: comunicados.filter(c => c.tipo !== 'reuniao' && (c.fixado || c.precisaReceber)).slice(0, 6).map(c => ({
       id: c.id, titulo: c.tituloNaLista, detalhe: [c.tipoRotulo, c.por, c.quandoFoi].filter(Boolean).join(' · '), em: c.em, fixado: !!c.fixado, precisaReceber: c.precisaReceber,
+      // os detalhes da janela de vidro (10/12/2026)
+      texto: c.texto, por: c.por, quandoFoi: c.quandoFoi, tipoRotulo: c.tipoRotulo, destino: c.destino, link: c.link || '', modelo: c.modelo,
     })),
     // as próximas: as reuniões aprovadas (ou remarcadas) e os comunicados de reunião, a mais perto primeiro
     reunioes: [
@@ -381,8 +431,13 @@ export function useInicioNovo() {
       ...reunioes.lista.filter(x => x.acoes.includes('confirmar') && x.minhaPresenca === null && x.pedirPresenca === true)
         .map(x => ({ tipo: 'reuniao' as const, id: x.id, titulo: x.titulo, texto: x.pauta, quem: x.criadaPor.nome, quando: x.quandoTexto })),
       ...comunicados.filter(c => c.precisaReceber)
-        .map(c => ({ tipo: 'aviso' as const, id: c.id, titulo: c.tituloNaLista, texto: c.texto, quem: c.por, quando: c.quandoFoi })),
+        .map(c => ({ tipo: 'aviso' as const, id: c.id, titulo: c.tituloNaLista, texto: c.texto, quem: c.por, quando: c.quandoFoi, modelo: c.modelo })),
     ],
+    /** os avisos que a pessoa publicou, com quem recebeu e quem falta (a janela Meus avisos do admin) */
+    meusAvisos,
+    /** editar e excluir o aviso já publicado (10/12/2026: "tem que ter a opcao de editar e excluir") */
+    editarAviso: (id: string, titulo: string, texto: string) => avisos.editar(id, titulo, texto).then(() => toast('Aviso editado.')).catch(e => aviso({ tom: 'erro', titulo: 'Não deu para editar', texto: e instanceof Error ? e.message : String(e) })),
+    apagarAviso: (id: string) => avisos.apagar(id).then(() => toast('Aviso excluído.')).catch(e => aviso({ tom: 'erro', titulo: 'Não deu para excluir', texto: e instanceof Error ? e.message : String(e) })),
     /** o ViewModel das reuniões (os botões das Notificações e o detalhe) */
     reunioesVm: reunioes,
     comFoto,
@@ -391,8 +446,24 @@ export function useInicioNovo() {
     carregandoMural: !mural.carregados,
     /** as cobranças que a pessoa recebeu, a mais nova primeiro (aberta = ainda sem resposta); clicar abre a tarefa */
     cobrancas,
+    /**
+     * responde a cobrança ali mesmo, na notificação (Vitor, 10/12/2026: "clicando em responder eu nao consigo responder"):
+     * a mesma resposta da tarefa aberta; devolve se foi
+     */
+    async responderCobranca(tarefaId: string, texto: string): Promise<boolean> {
+      const t = todas.find(x => x.id === tarefaId);
+      if (!t) { toast('Não achei a tarefa dessa cobrança.'); return false; }
+      const problema = d.problemaDaResposta(t, uid, texto);
+      if (problema) { toast(problema); return false; }
+      try { await repo.responderCobranca(t.id, texto); toast('Resposta enviada para ' + t.criadaPor.nome + '.'); return true; }
+      catch (e) { toast('Não respondi: ' + (e instanceof Error ? e.message : String(e))); return false; }
+    },
+    /** os certificados vencendo e vencidos das empresas que a pessoa cuida (só no dev) */
+    certificados,
     /** os lembretes do prazo que já tocaram (só no dev) */
     lembretes,
+    /** os documentos pedidos, mandados e respondidos (só no dev) */
+    documentos,
     comunicados,
     comunicado: comunicados.find(c => c.id === comunicado) || (reunioes.lista.some(x => x.id === comunicado) ? null : comunicados[0]) || null,
     /** a reunião escolhida (o mesmo escolher dos comunicados: o id diz qual é) */
@@ -428,6 +499,8 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
   const [data, setData] = useState('');
   const [hora, setHora] = useState('');
   const [texto, setTexto] = useState('');
+  // o aviso pronto escolhido (a corujinha do popup; só no dev, 10/12/2026)
+  const [modelo, setModelo] = useState<tarefas.ModeloDeAviso | ''>('');
   const [publicando, setPublicando] = useState(false);
   // o Diretor e o Dono pedem o Recebido e escolhem para quem é (todos, setores ou pessoas)
   const [pedeConfirmacao, setPedeConfirmacao] = useState(false);
@@ -441,15 +514,29 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
   const uid = useTarefasDelegadas().eu()?.uid || '';
   const para: tarefas.DestinoDoAviso = destino === 'setor' ? { tipo: 'setor', setores } : destino === 'pessoas' ? { tipo: 'pessoas', pessoas } : { tipo: 'todos' };
   const dia = d.prazoDaTela(data);
+  // até quando o aviso fica nas notificações (só no dev; Vitor, 10/12/2026: "escolher o tempo de quanto tempo vai ficar a notificacao, ate x data")
+  const [ateData, setAteData] = useState('');
+  const ate = d.prazoDaTela(ateData) || '';
   const norma = tipo === 'aviso' && jeito === 'norma';
-  const extras: tarefas.ExtrasDoComunicado = { tipo, titulo, link: tipo === 'aviso' ? '' : link, quando: tipo === 'reuniao' && dia && hora ? dia + 'T' + hora : '', pedeConfirmacao: devAviso ? tipo !== 'reuniao' : pedeConfirmacao, para, jeito, comPdf: norma && !!pdf };
+  const extras: tarefas.ExtrasDoComunicado = { tipo, titulo, link: tipo === 'aviso' ? '' : link, quando: tipo === 'reuniao' && dia && hora ? dia + 'T' + hora : '', pedeConfirmacao: devAviso ? tipo !== 'reuniao' : pedeConfirmacao, para, jeito, comPdf: norma && !!pdf, ...(devAviso && tipo !== 'reuniao' && ate ? { ate } : {}), ...(devAviso && modelo ? { modelo } : {}) };
   // o menu do Tipo: os jeitos do aviso (o aviso não tem link; a norma leva o PDF), o estudo e o comunicado
-  const opcoes = [
+  // no dev, o aviso normal, o de datas (recesso) e o comunicado viram um só, o Comunicado (Vitor, 10/12/2026: "aviso normal,
+  // recesso, comunicado, a mesma coisa, pode deixar em uma coisa so: Comunicado"); ficam a norma e o estudo
+  const umComunicado = useNovidade('notificacoes-no-perfil');
+  const opcoes = umComunicado ? [
+    { tipo: 'aviso' as const, jeito: 'normal' as const, rotulo: 'Comunicado' },
+    ...tarefas.JEITOS_DO_AVISO.filter(j => j.valor === 'norma').map(j => ({ tipo: 'aviso' as const, jeito: j.valor, rotulo: j.rotulo })),
+    ...tarefas.TIPOS_DE_COMUNICADO.filter(t => t.valor === 'estudo').map(t => ({ tipo: t.valor, jeito: 'normal' as const, rotulo: t.rotulo })),
+  ] : [
     ...tarefas.JEITOS_DO_AVISO.map(j => ({ tipo: 'aviso' as const, jeito: j.valor, rotulo: j.rotulo })),
     ...tarefas.TIPOS_DE_COMUNICADO.filter(t => t.valor === 'estudo' || t.valor === 'geral').map(t => ({ tipo: t.valor, jeito: 'normal' as const, rotulo: t.rotulo })),
   ];
   const problema = tarefas.problemaDoComunicado(texto, extras);
   return {
+    /** no dev, um tipo só (Comunicado) e o "Fixado na tela inicial" */
+    umComunicado,
+    /** até quando fica (vazio = sempre) */
+    ateData, setAteData,
     tipo, jeito, norma, pdf,
     opcoes: opcoes.map(o => ({ ...o, marcada: o.tipo === tipo && (tipo !== 'aviso' || o.jeito === jeito) })),
     escolher: (o: { tipo: tarefas.TipoDeComunicado; jeito: tarefas.JeitoDoAviso }) => { setTipo(o.tipo); setJeito(o.jeito); },
@@ -457,6 +544,14 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
     temLink: tipo !== 'aviso',
     async escolherPdf(f: File) { setPdf(await encolherAnexo(f)); },
     tirarPdf: () => setPdf(null),
+    /** os avisos prontos: escolher um preenche o título e o texto; de novo, desmarca */
+    modelos: devAviso && tipo === 'aviso' ? tarefas.MODELOS_DE_AVISO : [],
+    modelo,
+    usarModelo: (m: tarefas.ModeloDeAviso) => {
+      if (modelo === m) { setModelo(''); return; }
+      const x = tarefas.MODELOS_DE_AVISO.find(y => y.valor === m)!;
+      setModelo(m); setTitulo(x.titulo); setTexto(x.texto);
+    },
     titulo, setTitulo, maiorTitulo: tarefas.MAIOR_TITULO_DO_COMUNICADO,
     link, setLink, data, setData, hora, setHora, texto, setTexto,
     faltam: tarefas.MAIOR_AVISO - tarefas.limparAviso(texto).length,

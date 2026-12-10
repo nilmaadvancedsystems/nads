@@ -100,6 +100,10 @@ export function useReunioesDoInicio() {
     remarcar: (id: string, quando: string) => fazer('Não deu para remarcar', () => repo.remarcar(id, quando), 'Reunião remarcada.'),
     fixar: (id: string, sim: boolean) => fazer(sim ? 'Não deu para fixar' : 'Não deu para tirar do Painel', () => repo.fixar(id, sim), sim ? 'Reunião fixada no Painel.' : 'Reunião tirada do Painel.'),
     cancelar: (id: string) => fazer('Não deu para cancelar', () => repo.cancelar(id), 'Reunião cancelada.'),
+    /** editar e excluir (10/12/2026): quem aprova ou quem criou */
+    podeMexer: (x: { criadaPor: { uid: string } }) => aprova || x.criadaPor.uid === uid,
+    editar: (id: string, titulo: string, pauta: string) => fazer('Não deu para editar', () => repo.editar(id, titulo, pauta), 'Reunião editada.'),
+    apagar: (id: string) => fazer('Não deu para excluir', () => repo.apagar(id), 'Reunião excluída.'),
     confirmar: (id: string, vai: boolean) => fazer('A resposta não foi gravada', () => repo.confirmar(id, vai), vai ? 'Presença confirmada.' : 'Avisado que você não vai.'),
     iniciar: (id: string) => fazer('Não deu para iniciar', () => repo.iniciar(id), 'Reunião em andamento.'),
     anexar: (id: string, qual: QualArquivo, arquivo: File) => fazer('O arquivo não foi anexado', async () => repo.anexar(id, qual, await encolherAnexo(arquivo)), 'Arquivo anexado.'),

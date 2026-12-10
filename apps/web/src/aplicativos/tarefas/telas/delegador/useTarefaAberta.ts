@@ -40,6 +40,29 @@ export async function printDeExemplo(): Promise<File> {
   return new File([blob], 'image.png', { type: 'image/png' });
 }
 
+/** O PDF de teste do ⚡ Dados de teste (uma página com o texto EXEMPLO; nada vai para o banco). */
+export function pdfDeExemplo(): File {
+  const conteudo = 'BT /F1 24 Tf 72 720 Td (Documento de teste - EXEMPLO) Tj ET';
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    '<< /Length ' + conteudo.length + ' >>\nstream\n' + conteudo + '\nendstream',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let pdf = '%PDF-1.4\n';
+  const pos: number[] = [];
+  objs.forEach((o, i) => { pos.push(pdf.length); pdf += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+  const xref = pdf.length;
+  pdf += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + pos.map(n => String(n).padStart(10, '0') + ' 00000 n \n').join('')
+    + 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF';
+  return new File([pdf], 'documento-de-teste.pdf', { type: 'application/pdf' });
+}
+
+/** A planilha de teste do ⚡ Dados de teste (um CSV que o Excel abre; nada vai para o banco). */
+export const planilhaDeExemplo = (): File =>
+  new File(['Conta;Descrição;Valor\n11101;Caixa (EXEMPLO);1.234,56\n21403;Fornecedores (EXEMPLO);789,00\n'], 'planilha-de-teste.csv', { type: 'text/csv' });
+
 /** Lê os arquivos escolhidos, já encolhidos para gastar o mínimo no banco (a imagem em WebP, o resto em gzip). */
 const lerArquivos = (fs: File[]): Promise<ArquivoParaAnexar[]> => Promise.all(fs.map(encolherAnexo));
 
@@ -505,11 +528,11 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     anexos: ehNova
       ? pendentes.flatMap((a, i) => (prints.some(p => p.id === 'p' + i) ? [] : [{ id: 'p' + i, nome: a.nome, detalhe: entregas.tamanhoLegivel(tamanhoDoArquivo(a)) + ' · vai ao salvar',
         // o PDF da nova com os bytes, para a capa (a miniatura quadrada; 10/12/2026)
-        pdf: /\.pdf$/i.test(a.nome), arquivo: a as ArquivoParaAnexar | undefined, removido: false }]))
+        pdf: /\.pdf$/i.test(a.nome), planilha: /\.(xlsx?|xlsm|csv|ods)$/i.test(a.nome), arquivo: a as ArquivoParaAnexar | undefined, removido: false }]))
       : (tarefa?.anexos || []).map(a => ({ id: a.id, nome: a.nome,
         // no Drive (a novidade 'anexo-no-drive'): indo para o Drive até o robô responder; depois de 30 dias, só o nome com o aviso
         detalhe: a.removidoEm ? entregas.ANEXO_REMOVIDO : [a.extensao.toUpperCase(), entregas.tamanhoLegivel(a.tamanho), quando(a.em), a.por, a.noDrive && !a.fileId ? 'indo para o Drive' : ''].filter(Boolean).join(' · '),
-        pdf: a.extensao.toLowerCase() === 'pdf' && !a.removidoEm, arquivo: undefined as ArquivoParaAnexar | undefined, removido: !!a.removidoEm })),
+        pdf: a.extensao.toLowerCase() === 'pdf' && !a.removidoEm, planilha: /^(xlsx?|xlsm|csv|ods)$/i.test(a.extensao) && !a.removidoEm, arquivo: undefined as ArquivoParaAnexar | undefined, removido: !!a.removidoEm })),
     limiteDosAnexos: 'Até ' + d.MAIS_ANEXOS + ' arquivos de ' + d.MAIOR_ANEXO / 1024 / 1024 + ' MB cada (' + d.MAIOR_TOTAL_DE_ANEXOS / 1024 / 1024 + ' MB por tarefa).',
     anexando: ocupado === 'anexar',
     /** o Ctrl+V de imagem nos Detalhes vira anexo (a novidade 'colar-print') */

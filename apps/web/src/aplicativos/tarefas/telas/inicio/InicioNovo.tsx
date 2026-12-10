@@ -18,6 +18,7 @@ import { NotificacoesDoInicio } from './partes/NotificacoesDoInicio';
 import { PainelDoInicio } from './partes/PainelDoInicio';
 import { BotoesDasNotificacoes } from './partes/ReunioesDoInicio';
 import { OQueCriar } from './partes/OQueCriar';
+import { BotaoDasAtualizacoes } from './partes/AtualizacoesDoNads';
 import { DadosDeTesteDoInicio } from './DadosDeTesteDoInicio';
 import { useInicio } from './useInicio';
 import { useInicioNovo } from './useInicioNovo';
@@ -40,6 +41,7 @@ export function InicioNovo() {
   // no Painel, o Nova tarefa pergunta antes: tarefa ou pedir documentos (10/12/2026)
   const [perguntando, setPerguntando] = useState(false);
   const pergunta = useNovidade('o-que-voce-precisa') && vm.aba === 'painel';
+  const semBuscaNoPainel = useNovidade('notificacoes-no-perfil');
   // os dois lugares da fileira do alto onde a lista põe os filtros (começo) e a planilha (antes dos botões)
   const [lugarDosFiltros, setLugarDosFiltros] = useState<HTMLElement | null>(null);
   const [lugarDoFim, setLugarDoFim] = useState<HTMLElement | null>(null);
@@ -67,12 +69,18 @@ export function InicioNovo() {
         <span ref={setLugarDosFiltros} className="ini-topo-lugar" />
         <span className="tarefas-barra-espaco" />
         {/* a busca na fileira dos botões, à esquerda do ⚡ (Vitor, 13/11/2026: "Coloca a barra de pesquisa nesse regiao") */}
-        <BuscaDoInicio vm={vm} />
+        {/* no Painel, sem a busca (Vitor, 10/12/2026: "tira essa barra de pesquisa, pode remover"); só no dev */}
+        {!(semBuscaNoPainel && vm.aba === 'painel') && <BuscaDoInicio vm={vm} />}
         {vm.exemplos && <span className="badge badge-neutral">Exemplos</span>}
         {mural.dev && <DadosDeTesteDoInicio teste={mural.teste} />}
         {/* a planilha antes dos botões: o botão principal sempre por último (Vitor, 13/11/2026: "Deixa o excel antes do botao
             principal, sempre botao principal por ultimo") */}
         <span ref={setLugarDoFim} className="ini-topo-lugar" />
+        {/* as atualizações do nads, só para o Desenvolvedor (10/12/2026) */}
+        {!daSolicitacao && vm.aba === 'painel' && <BotaoDasAtualizacoes />}
+        {/* o Solicitações e o Adicionar aviso (reunião e aviso geral) no menu de cima do Painel, já que as Notificações viraram a
+            central (Vitor, 10/12/2026: "os botoes de adicionar avisos e reunioes… deixa no menu superior do inicio") */}
+        {!daSolicitacao && vm.aba === 'painel' && <BotoesDasNotificacoes vm={vm.reunioesVm} escolher={vm.escolherComunicado} discreto meusAvisos={vm.meusAvisos} editarAviso={(id, t, x) => void vm.editarAviso(id, t, x)} apagarAviso={id => void vm.apagarAviso(id)} />}
         {daSolicitacao ? <BotoesDasNotificacoes vm={vm.reunioesVm} escolher={vm.escolherComunicado} /> : (
           <>
             {/* o Delegar documentos só nos Documentos; no Painel ele entra no Nova tarefa, que pergunta antes (10/12/2026); nos Documentos, só ele (Vitor, 13/11/2026: "No documentos nova

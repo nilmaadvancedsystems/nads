@@ -7,6 +7,7 @@
 import { Icone, LogoWhatsApp, Segmentado } from '@nads/ui';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
+import { useNovidade } from '../../../../comum/novidades';
 import { suporte } from '@nads/core';
 import { useBalaoDoSuporte } from './useBalaoDoSuporte';
 import { JanelaDaConversa } from './JanelaDaConversa';
@@ -120,6 +121,21 @@ export function BalaoDoSuporte() {
   // o botão fica sempre no canto (Vitor, 21/10/2026: "deixe o botão de suporte como aberto"): aberto, o chat fica apoiado logo
   // acima dele. Com ticket em aberto ele só oculta, com a setinha (09/11/2026: "até o feedback for resolvido")
   const fecha = vm.emAberto > 0 ? 'Ocultar o suporte' : 'Fechar o suporte';
+  // no dev, clicar fora do balão fecha, sem precisar do X (Vitor, 10/12/2026: "clicando fora o balao fecha"); não conta o que abre
+  // por cima (menus, janelas, a conversa grande) nem o botão do canto e o da mesa
+  const foraFecha = useNovidade('notificacoes-no-perfil');
+  const fechar = vm.fechar;
+  useEffect(() => {
+    if (!foraFecha || !vm.aberto) return;
+    const clicou = (e: PointerEvent) => {
+      const alvo = e.target as Element | null;
+      if (!alvo || !alvo.isConnected) return;
+      if (alvo.closest('.suporte-balao, .suporte-botao, .suporte-botao-mesa, .modal-overlay, .popover, .popover-wrap, [role="menu"], [role="dialog"], [role="listbox"]')) return;
+      fechar();
+    };
+    document.addEventListener('pointerdown', clicou);
+    return () => document.removeEventListener('pointerdown', clicou);
+  }, [foraFecha, vm.aberto, fechar]);
   // a janela grande da conversa, por cima de tudo, com o balão aberto ou fechado
   const janelaDaConversa = vm.conversaAberta && <JanelaDaConversa key={vm.conversaAberta.id} c={vm.conversaAberta} fechar={vm.fecharConversa} />;
   const botao = (

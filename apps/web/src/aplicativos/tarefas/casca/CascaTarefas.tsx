@@ -11,7 +11,8 @@ import { JanelaDosFeedbacks } from '../telas/feedback/FeedbacksDoNads';
 import { peDaGaveta } from './PeDaGaveta';
 import { AvisoDeCertificados } from './AvisoDeCertificados';
 import { CobrancaDeTeste, JanelaDaCobranca } from './JanelaDaCobranca';
-import { JanelaDoEmailPrincipal } from './JanelaDoEmailPrincipal';
+import { LembreteDaFoto } from './LembreteDaFoto';
+import { PopupDeCertificados } from './PopupDeCertificados';
 import { FelizNadstalDaVez } from './FelizNadstalDaVez';
 import { useAvisoDosMeusFeedbacks } from './useAvisoDosMeusFeedbacks';
 import { CartaoDaEmpresa } from './CartaoDaEmpresa';
@@ -78,6 +79,7 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
   const trocarDoTitulo = !empresa && tituloDaPagina.texto ? tituloDaPagina.trocar : undefined;
   const trilha = useTrilhaDoTopo();
   const [dev] = useModoDesenvolvedor();
+  const certificadoEmPopup = useNovidade('certificado-em-popup');
   // o minimum (25/11/2026: "Troca o nome tarefas, pela logo do minimum, deixando ela centralizada no cabeçalho"): a logo no
   // centro; o clique volta aos apps da empresa aberta (tira o ?m=), ou fica na escolha da empresa
   const [, setParams] = useSearchParams();
@@ -105,15 +107,17 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
       peDaGaveta={peDaGaveta(vm, () => setFeedbacks(true))}>
       {feedbacks && <JanelaDosFeedbacks fechar={() => setFeedbacks(false)} />}
       {/* os certificados vencidos ou vencendo (19/10/2026): só o admin */}
-      <AvisoDeCertificados ligado={vm.admin} />
+      {/* no dev, o certificado vencendo numa janela, para quem é responsável pela empresa (e o admin, todas; 10/12/2026) */}
+      {certificadoEmPopup ? <PopupDeCertificados /> : <AvisoDeCertificados ligado={vm.admin} />}
       {children}
       {/* a cobrança de quem delegou, por cima de tudo até responder (16/11/2026); no modo desenvolvedor não abre (27/11/2026: "isso
           ta bugado no modo dev, remove isso!"): fora dele, segue igual */}
       {!dev && <JanelaDaCobranca />}
       {/* a de exemplo do ⚡ Dados de teste (10/12/2026) */}
       {dev && <CobrancaDeTeste />}
-      {/* o e-mail principal de quem ainda entra pelo nome (16/11/2026; só no modo desenvolvedor) */}
-      <JanelaDoEmailPrincipal />
+      {/* no lugar da janela do e-mail pessoal (o e-mail passa a ser obrigatório no cadastro), o lembrete da foto de perfil
+          para quem ainda não tem (Vitor, 10/12/2026; só no modo desenvolvedor) */}
+      <LembreteDaFoto />
       {/* o Feliz NADStal, uma vez por pessoa no ano, quando o tema de Natal valer para todos (fora do modo desenvolvedor) */}
       <FelizNadstalDaVez />
     </Casca>

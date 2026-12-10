@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chamadosPelaEscolha, encerrar, escolhaQueVale, paraEstaPessoa, quemAtende, fraseParaOJunior, juniorsDe, lerChamada, marcaDoAviso, novaChamada, ordenarChamadas, podeChamarNaMesa, podeSupervisionar, precisaAvisar, responder, rotuloDoEstado, supervisorDe, tempoEsgotado, type ChamadaNaMesa } from '.';
+import { chamadosPelaEscolha, encerrar, escolhaQueVale, paraEstaPessoa, quemAtende, fraseParaOJunior, juniorsDe, lerChamada, marcaDoAviso, novaChamada, ordenarChamadas, podeChamar, podeSupervisionar, precisaAvisar, responder, rotuloDoEstado, supervisorDe, tempoEsgotado, type ChamadaNaMesa } from '.';
 
 const FABIANA = { uid: 's1', nome: 'Fabiana' };
 
@@ -10,10 +10,9 @@ const chamada = (p: Partial<ChamadaNaMesa> = {}): ChamadaNaMesa => ({
 });
 
 describe('chamar na mesa', () => {
-  it('só o júnior chama; Pleno, Sênior, Diretor e Dono supervisionam', () => {
-    expect(podeChamarNaMesa('junior')).toBe(true);
-    expect(podeChamarNaMesa('pleno')).toBe(false);
-    expect(podeChamarNaMesa(null)).toBe(false);
+  it('todo colaborador com nível chama; Pleno, Sênior, Diretor e Dono atendem', () => {
+    expect((['junior', 'pleno', 'senior', 'diretor', 'dono'] as const).every(podeChamar)).toBe(true);
+    expect(podeChamar(null)).toBe(false);
     expect(['pleno', 'senior', 'diretor', 'dono'].every(n => podeSupervisionar(n as 'pleno'))).toBe(true);
     expect(podeSupervisionar('junior')).toBe(false);
   });
@@ -88,7 +87,11 @@ describe('sem par, chama o departamento', () => {
   it('o par vence; sem par, Pleno, Sênior e Diretor ativos do mesmo departamento', () => {
     expect(quemAtende({ uid: 'j1', departamento: 'contabil' }, { j1: 's3' }, equipe).map(p => p.uid)).toEqual(['s3', 's2', 's1']);
     expect(quemAtende({ uid: 'j1', departamento: 'contabil' }, {}, equipe).map(p => p.uid)).toEqual(['s2', 's1']);
-    expect(quemAtende({ uid: 'j1', departamento: null }, {}, equipe)).toEqual([]);
+    expect(quemAtende({ uid: 'j1', departamento: null }, {}, equipe).map(p => p.uid)).toEqual(['s2']);
+  });
+  it('quem não é júnior chama os outros do departamento, nunca a si; sozinho no setor, os Diretores', () => {
+    expect(quemAtende({ uid: 's1', departamento: 'contabil' }, {}, equipe).map(p => p.uid)).toEqual(['s2']);
+    expect(quemAtende({ uid: 's3', departamento: 'fiscal' }, {}, equipe).map(p => p.uid)).toEqual(['s2']);
   });
   it('o primeiro que responde fica com a chamada; os outros não veem mais', () => {
     const c: ChamadaNaMesa = { id: 'c2', ...novaChamada({ junior: { uid: 'j1', nome: 'Matheus' }, supervisores: [{ uid: 's1', nome: 'Fabiana' }, { uid: 's2', nome: 'Ana' }], texto: '', temImagem: false, agora: AGORA }) };

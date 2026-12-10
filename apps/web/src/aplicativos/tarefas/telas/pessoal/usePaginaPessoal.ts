@@ -41,7 +41,7 @@ export interface ItemDaCaixa {
  * A foto reduzida a 256 px (JPEG), recortada no meio (quadrada: fica redonda no avatar). O documento do Firestore tem
  * teto de 1 MB (o mesmo das Configurações do Entregas). Sem mexer na página: createImageBitmap + OffscreenCanvas.
  */
-async function reduzir(arquivo: File, lado = 256, qualidade = 0.85): Promise<string> {
+export async function reduzir(arquivo: File, lado = 256, qualidade = 0.85): Promise<string> {
   let img: ImageBitmap;
   try { img = await createImageBitmap(arquivo); } catch { throw new Error('Esse arquivo não é uma imagem.'); }
   const menor = Math.min(img.width, img.height);

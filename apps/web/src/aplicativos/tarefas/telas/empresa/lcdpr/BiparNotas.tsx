@@ -3,10 +3,10 @@
 // corrige). No computador, sem câmera, o campo recebe o número ou o leitor USB. Em pilha, o banco e o dia uma vez só: as
 // notas passam na câmera e gravam sozinhas, com a contagem em cima.
 import { BotaoAcao, BotaoFechar, Icone, Segmentado, useJanela } from '@nads/ui';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { BancoEDia } from './BancoEDia';
 import { FolhaDoLcdpr } from './FolhaDoLcdpr';
-import { useBiparNotas, useNotaParaPagar, usePilha, type VmDeBipar } from './useBiparNotas';
+import { useBiparNotas, useNotaParaPagar, usePilha, type EscritoAMao, type VmDeBipar } from './useBiparNotas';
 import { useFolhaDoLcdpr } from './useFolhaDoLcdpr';
 
 function MontarPilha({ vm }: { vm: VmDeBipar }) {
@@ -24,8 +24,8 @@ function MontarPilha({ vm }: { vm: VmDeBipar }) {
 }
 
 /** A nota para marcar o dia e o banco (também no "Conferir papéis", com o vencimento do boleto como dia sugerido). */
-export function NotaParaPagar({ vm, nota, diaSugerido }: { vm: VmDeBipar; nota: NonNullable<VmDeBipar['nota']>; diaSugerido?: string }) {
-  const p = useNotaParaPagar(vm, nota.lancamento, diaSugerido);
+export function NotaParaPagar({ vm, nota, diaSugerido, aMao, children }: { vm: VmDeBipar; nota: NonNullable<VmDeBipar['nota']>; diaSugerido?: string; aMao?: EscritoAMao; children?: ReactNode }) {
+  const p = useNotaParaPagar(vm, nota.lancamento, diaSugerido, aMao);
   return (
     <form className="lcdpr-bipar-nota" onSubmit={e => { e.preventDefault(); void p.gravar(); }}>
       <div className="lcdpr-bipar-quem">
@@ -34,6 +34,7 @@ export function NotaParaPagar({ vm, nota, diaSugerido }: { vm: VmDeBipar; nota: 
         <span className="hint">Nota {nota.documento || 'sem número'} de {nota.daNota}</span>
         {nota.pago && <span className="badge badge-ok">Já marcada: {nota.pago}</span>}
       </div>
+      {children}
       <BancoEDia contas={vm.contas} p={p} />
       {p.aviso && <p className="registro-dica"><Icone nome="alert" />{p.aviso}</p>}
       {p.erro && <p className="registro-dica registro-dica-erro" role="alert"><Icone nome="alert" />{p.erro}</p>}

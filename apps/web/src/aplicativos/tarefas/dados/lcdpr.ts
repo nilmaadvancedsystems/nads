@@ -40,6 +40,9 @@ export const FOLHA_JA_LANCADA = 'Esse já foi lançado agora há pouco.';
 /** a nota não está mais onde estava (outra pessoa mexeu) */
 export const NOTA_SUMIU = 'Essa nota mudou de lugar agora há pouco. Procure de novo.';
 
+/** a página ficou esperando e o Claude do PC não pegou */
+export const SEM_O_PC = 'O Claude do PC do escritório não respondeu. Confira se o PC está ligado com o robô (claude-do-pc).';
+
 export interface RepoLcdpr {
   readonly exemplos: boolean;
   /** as regras e os cadastros, ao vivo (pedir já começa a ouvir) */
@@ -67,6 +70,12 @@ export interface RepoLcdpr {
   folha(empresa: number): FolhaNoBanco;
   /** cria o lançamento de um item do DP no mês em que foi pago (numa transação: não repete) */
   lancarFolha(empresa: number, l: Omit<lcdpr.Lancamento, 'id'>): Promise<lcdpr.Lancamento>;
+  /**
+   * O que está escrito à mão na página digitalizada (10/12/2026: o OCR do navegador não lê letra de caneta): a imagem vai
+   * para o Claude do PC do escritório (lcdprEmpresas/{empresa}/leiturasAMao; robo/lcdpr-anotacoes-claude.js) e volta a
+   * resposta dele (o JSON em texto; core: lcdpr.anotacaoDaResposta). Erro: o PC não respondeu ou não leu.
+   */
+  lerAMao(empresa: number, p: { imagem: Blob; arquivo: string; pagina: number }): Promise<string>;
   assinar(aoMudar: () => void): () => void;
   versao(): number;
 }
@@ -169,6 +178,8 @@ export function criarLcdprMemoria(): RepoLcdpr {
       return contas.get(empresa)!;
     },
     async salvarContas(empresa, c) { contas.set(empresa, { carregadas: true, contas: c }); mudou(); },
+    // nos exemplos, nada vai para o PC: a página volta sem anotação
+    async lerAMao() { return '{"anotacao": null, "banco": null, "dia": null}'; },
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
     versao: () => ver,
   };

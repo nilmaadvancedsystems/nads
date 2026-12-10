@@ -4,9 +4,13 @@
 // (lcdpr.confrontarPapeis). A nota que bate abre com a página ao lado e o banco e o dia para marcar (o mesmo do "Bipar
 // notas", que grava); o papel sem nota no SIEG abre o lançamento à mão já com o valor, o número e o CNPJ lidos. Os papéis
 // lidos ficam só nesta janela: o que vale é o que for gravado nos meses.
+// O banco e o dia escritos à mão (10/12/2026: "ele nao ta lendo nem data nem o banco escrito"): o OCR do navegador não lê
+// letra de caneta, então cada página lida também vai para o Claude do PC do escritório (repo.lerAMao), 3 por vez; a
+// resposta preenche o banco e o dia (lcdpr.anotacaoDoDocumento, contaDaAnotacao, dataDaAnotacao).
 import { formatos, lcdpr } from '@nads/core';
 import { useEffect, useRef, useState } from 'react';
 import { lerPaginas } from '../../../../../comum/ocr';
+import { SEM_O_PC } from '../../../dados/lcdpr';
 import { useLcdpr } from '../../../dados/repo';
 import { useBiparNotas } from './useBiparNotas';
 import { hojeIso } from './useFolhaDoLcdpr';
@@ -15,6 +19,12 @@ import { lembrarContasDe, useSessaoDoLcdpr } from './useSessaoDoLcdpr';
 
 /** quantos meses para trás as notas são procuradas (além dos abertos e dos meses lidos nas folhas): o ano (o papel do produtor chega com meses de atraso) */
 const MESES_DA_BUSCA = 12;
+/** quantas páginas esperam o Claude do PC ao mesmo tempo */
+const LEITURAS_JUNTAS = 3;
+
+/** O que está escrito à mão em cada página: lendo, lida (a anotação, ou null sem nada), ou o erro. */
+type LeituraAMao = { estado: 'esperando' } | { estado: 'lida'; anotacao: lcdpr.AnotacaoDoPapel | null } | { estado: 'erro'; erro: string };
+const chaveDaPagina = (p: { arquivo: string; pagina: number }) => p.arquivo + '#' + p.pagina;
 
 export const ACEITA_PAPEIS = '.pdf,.jpg,.jpeg,.png';
 
@@ -48,11 +58,66 @@ export function useConferirPapeis() {
   const [fora, setFora] = useState<ReadonlySet<string>>(() => new Set());
   const fechado = useRef(false);
   const imagens = useRef<string[]>([]);
+  const [aMao, setAMao] = useState<ReadonlyMap<string, LeituraAMao>>(() => new Map());
+  /** as páginas que ainda vão para o Claude do PC (a imagem e de onde é) */
+  const filaAMao = useRef<{ chave: string; arquivo: string; pagina: number; imagem: Blob }[]>([]);
+  const lendoAMao = useRef(0);
+  /** o PC não respondeu: para de mandar (o "Tentar de novo" manda de novo) */
+  const semPc = useRef(false);
+  const [avisoAMao, setAvisoAMao] = useState('');
   useEffect(() => {
     // (o React monta duas vezes no desenvolvimento: a volta liga de novo)
     fechado.current = false;
     return () => { fechado.current = true; imagens.current.forEach(u => URL.revokeObjectURL(u)); imagens.current = []; };
   }, []);
+
+  // ---------- o que está escrito à mão (o Claude do PC) ----------
+  function andarAMao() {
+    if (empresa == null) return;
+    while (!semPc.current && lendoAMao.current < LEITURAS_JUNTAS && filaAMao.current.length) {
+      const p = filaAMao.current.shift()!;
+      lendoAMao.current++;
+      repo.lerAMao(empresa, p)
+        .then(saida => { if (!fechado.current) setAMao(m => new Map(m).set(p.chave, { estado: 'lida', anotacao: lcdpr.anotacaoDaResposta(saida) })); })
+        .catch((e: unknown) => {
+          const erro = e instanceof Error ? e.message : String(e);
+          if (erro === SEM_O_PC) {
+            // o PC está desligado: as outras também iam esperar à toa; voltam para a fila
+            semPc.current = true;
+            filaAMao.current.unshift(p);
+            setAvisoAMao(erro);
+          }
+          if (!fechado.current) setAMao(m => new Map(m).set(p.chave, { estado: 'erro', erro }));
+        })
+        .finally(() => { lendoAMao.current--; if (!fechado.current) andarAMao(); });
+    }
+  }
+  function mandarAMao(arquivo: string, pagina: number, imagem: Blob) {
+    const chave = chaveDaPagina({ arquivo, pagina });
+    filaAMao.current = filaAMao.current.filter(x => x.chave !== chave);
+    filaAMao.current.push({ chave, arquivo, pagina, imagem });
+    setAMao(m => new Map(m).set(chave, { estado: 'esperando' }));
+    andarAMao();
+  }
+  /** a anotação do documento (a da nota, ou a do boleto dela) e se ainda está lendo */
+  function aMaoDo(d: lcdpr.DocumentoDoPapel) {
+    const leituras = [...d.paginas, ...d.boletos].map(p => aMao.get(chaveDaPagina(p)));
+    const anotacao = lcdpr.anotacaoDoDocumento(leituras.map(l => (l?.estado === 'lida' ? l.anotacao : null)));
+    const emissao = d.emissao || (d.lancamento ? lcdpr.dataDaNota(d.lancamento) : '');
+    return {
+      anotacao,
+      lendo: !anotacao && leituras.some(l => l?.estado === 'esperando'),
+      erro: anotacao ? '' : leituras.map(l => (l?.estado === 'erro' ? l.erro : '')).find(Boolean) || '',
+      conta: anotacao ? lcdpr.contaDaAnotacao(anotacao.banco, bipar.contas) : '',
+      data: anotacao ? lcdpr.dataDaAnotacao(anotacao.dia, emissao, hojeIso()) : '',
+    };
+  }
+  /** a anotação de uma página só (o boleto de uma parcela) */
+  function aMaoDaPagina(p: lcdpr.PaginaLida, emissao: string) {
+    const l = aMao.get(chaveDaPagina(p));
+    const a = l?.estado === 'lida' ? l.anotacao : null;
+    return { conta: a ? lcdpr.contaDaAnotacao(a.banco, bipar.contas) : '', data: a ? lcdpr.dataDaAnotacao(a.dia, emissao, hojeIso()) : '' };
+  }
 
   // ---------- as notas dos meses ----------
   const empresa = s.empresa;
@@ -109,6 +174,7 @@ export function useConferirPapeis() {
           imagens.current.push(imagem);
           const nova: PaginaComImagem = { ...lcdpr.lerPagina(p.texto, { arquivo: f.name, pagina: i + 1, produtor, codigos: p.codigos }), imagem };
           setPaginas(x => [...x, nova]);
+          mandarAMao(f.name, i + 1, p.imagem);
         });
       } catch (e) {
         setErro('Não consegui ler ' + f.name + ': ' + (e instanceof Error ? e.message : String(e)));
@@ -169,6 +235,16 @@ export function useConferirPapeis() {
     deFora: deFora.map(linha),
     soNoSieg: confronto.soNoSieg.map(l => ({ id: l.id, fornecedor: l.fornecedor, documento: l.documento, valor: formatos.reais(l.valor), data: lcdpr.dataBr(l.data) })),
     mesesParaPuxar: confronto.mesesParaPuxar.map(formatos.rot),
+    /** o Claude do PC não respondeu (o PC desligado): o aviso e o tentar de novo */
+    avisoAMao,
+    tentarAMaoDeNovo() {
+      semPc.current = false;
+      setAvisoAMao('');
+      // as que deram erro voltam para a fila (as que ainda estão nela seguem)
+      const comErro = paginas.filter(p => aMao.get(chaveDaPagina(p))?.estado === 'erro' && !filaAMao.current.some(x => x.chave === chaveDaPagina(p)));
+      void Promise.all(comErro.map(async p => mandarAMao(p.arquivo, p.pagina, await fetch(p.imagem).then(r => r.blob()))));
+      andarAMao();
+    },
     escolhido: doc && {
       ...linha(doc),
       situacao: doc.situacao,
@@ -180,7 +256,9 @@ export function useConferirPapeis() {
       /** a conta de consumo: lança com um toque, no último dia do mês de referência */
       ehConta: doc.tipo === 'Conta',
       /** as parcelas que os boletos sugerem (dois ou mais): o valor e o vencimento (o dia sugerido) */
-      parcelas: doc.parcelas.map(p => ({ valor: p.valor, vencimento: p.vencimento, pagina: p.pagina.pagina })),
+      parcelas: doc.parcelas.map(p => ({ valor: p.valor, vencimento: p.vencimento, pagina: p.pagina.pagina, aMao: aMaoDaPagina(p.pagina, doc.emissao) })),
+      /** o que está escrito à mão (o Claude do PC): o texto, o banco (a conta) e o dia */
+      aMao: aMaoDo(doc),
       referencia: referenciaDe(doc) ? formatos.rot(referenciaDe(doc)) : '',
       diaDaConta: dataDaConta(doc),
     },

@@ -1079,7 +1079,9 @@ service cloud.firestore {
       return l is string && l.size() <= 500 && l.matches('^https?://.+');
     }
     function avisoNovoValido(d) {
-      return d.keys().hasOnly(['texto', 'por', 'em', 'fixado', 'tipo', 'titulo', 'link', 'quando', 'porUid', 'pedeConfirmacao', 'para', 'jeito', 'anexo'])
+      return d.keys().hasOnly(['texto', 'por', 'em', 'fixado', 'tipo', 'titulo', 'link', 'quando', 'porUid', 'pedeConfirmacao', 'para', 'jeito', 'anexo', 'ate', 'modelo'])
+        && (!('modelo' in d) || d.modelo in ['celular', 'redes', 'cafe', 'cafe2', 'horario', 'atraso', 'chama'])
+        && (!('ate' in d) || (d.ate is string && d.ate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
         && d.texto is string && d.texto.size() > 0 && d.texto.size() <= 1000
         && d.por is string && d.por.size() <= 120
         && d.em is string && d.em.size() <= 40
@@ -1115,6 +1117,11 @@ service cloud.firestore {
       allow update: if (escreveAvisos()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['fixado'])
           && request.resource.data.fixado is bool)
+        // editar o título e o texto do aviso publicado (10/12/2026: "tem que ter a opcao de editar e excluir")
+        || (escreveAvisos()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['titulo', 'texto'])
+          && request.resource.data.texto is string && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 1000
+          && request.resource.data.get('titulo', '') is string && request.resource.data.get('titulo', '').size() <= 120)
         || (membroNoNads() && recebidoValido());
       allow delete: if escreveAvisos();
       match /partes/{parte} {
@@ -1258,7 +1265,8 @@ service cloud.firestore {
           || (resource.data.status in ['aprovada', 'remarcada', 'finalizada']
             && (request.resource.data.status == resource.data.status || (resource.data.status == 'finalizada' && request.resource.data.status == 'concluida'))
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['presencas', 'comentarios', 'historico', 'status'])));
-      allow delete: if ehAdmin();
+      // excluir: o admin, quem aprova (escreve avisos) ou quem criou (10/12/2026)
+      allow delete: if ehAdmin() || escreveAvisos() || resource.data.criadaPor.uid == request.auth.uid;
       match /partes/{parte} {
         allow read: if membroNoNads();
         allow create: if membroNoNads()

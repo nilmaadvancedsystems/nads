@@ -1,6 +1,7 @@
 // ViewModel do "Chamar na mesa" (10/12/2026): quem é júnior e quem supervisiona, as chamadas abertas de cada lado, o relógio do
 // tempo pedido e as ações. Usado pelo botão do Início e da gaveta ☰, pela janela de chamar, pelos cartões flutuantes e pelo popup
-// da foto de perfil. A novidade 'chamar-na-mesa' liga tudo (aprovada para todos os juniores em 10/12/2026). O júnior chama o par
+// da foto de perfil. A novidade 'chamar-na-mesa' liga tudo (só no modo dev). Na tela o nome é "Chama" e todo colaborador usa, não
+// só o júnior (Vitor, 10/12/2026: "coloca o nome como "chama""); no código, "júnior" é quem chama. Ele chama o par
 // do cadastro; sem par, os supervisores do departamento dele (Pleno, Sênior e Diretor), e o primeiro que responde atende.
 import { tarefas, usuarios } from '@nads/core';
 import { useRetorno, type NomeIcone } from '@nads/ui';
@@ -47,15 +48,17 @@ export function useMesaDoTreino() {
   const juniorUid = imitacao?.uid || eu?.uid || '';
   // no teste de duas abas, o lado desta aba diz quem ela é; de verdade, o nível do cadastro
   const noTeste = teste.ligado && repo.exemplos;
-  const souJunior = ligada && (noTeste ? teste.lado === 'junior' : m.podeChamarNaMesa(operador?.nivel));
+  const podeChamar = ligada && (noTeste ? teste.lado === 'junior' : m.podeChamar(operador?.nivel));
   const supervisiona = ligada && (noTeste ? teste.lado === 'supervisor' : m.podeSupervisionar(operador?.nivel));
   const { pares, carregados } = ligada ? repo.pares() : { pares: {}, carregados: false };
   const equipe = acesso.equipe().lista;
   const nomeDe = (uid: string) => Object.values(PESSOAS_DO_TESTE).find(p => p.uid === uid)?.nome || equipe.find(u => u.uid === uid)?.nome || '';
-  const candidatos = !souJunior || !eu ? [] : noTeste
+  const candidatos = !podeChamar || !eu ? [] : noTeste
     ? (m.supervisorDe(eu.uid, pares) ? [{ uid: pares[eu.uid], nome: nomeDe(pares[eu.uid]) }] : [])
     : m.quemAtende({ uid: juniorUid, departamento: operador?.departamento }, pares, equipe).map(s => ({ uid: s.uid, nome: s.nome || nomeDe(s.uid) || 'seu supervisor' }));
   const depto = operador?.departamento ? usuarios.DEPARTAMENTOS.find(d => d.id === operador.departamento)?.rotulo || '' : '';
+  // sem ninguém no setor, a lista são os Diretores dos outros
+  const doSetor = candidatos.some(c => equipe.find(u => u.uid === c.uid)?.departamento === operador?.departamento);
   // quem chamar (Vitor, 10/12/2026: "coloca para quem vai chamar a opcao de quem a pessoa quer chamar e ja deixa pre configurada
   // pela ultima vez"): a última escolha fica neste navegador, por júnior
   const chave = 'nads-mesa-quem:' + juniorUid;
@@ -67,8 +70,8 @@ export function useMesaDoTreino() {
   // o que a tela mostra: o nome escolhido, ou "os supervisores do Contábil"
   const supervisor = !supervisores.length ? null : supervisores.length === 1
     ? { nome: supervisores[0].nome, curto: supervisores[0].nome.split(' ')[0], todos: supervisores[0].nome }
-    : { nome: 'os supervisores' + (depto ? ' do ' + depto : ''), curto: 'os supervisores', todos: supervisores.map(s => s.nome.split(' ')[0]).join(', ') };
-  const minhas = souJunior ? repo.minhas() : { carregadas: true, chamadas: [] };
+    : { nome: 'os supervisores' + (depto && doSetor ? ' do ' + depto : ''), curto: 'os supervisores', todos: supervisores.map(s => s.nome.split(' ')[0]).join(', ') };
+  const minhas = podeChamar ? repo.minhas() : { carregadas: true, chamadas: [] };
   const paraMim = supervisiona ? repo.paraMim() : { carregadas: true, chamadas: [] };
   const algumaVindo = [...minhas.chamadas, ...paraMim.chamadas].some(c => c.estado === 'vindo');
   const agora = useAgora(ligada && algumaVindo);
@@ -87,7 +90,7 @@ export function useMesaDoTreino() {
     exemplos: repo.exemplos,
     noTeste,
     eu,
-    souJunior,
+    podeChamar,
     supervisiona,
     paresCarregados: carregados,
     supervisor,
@@ -95,7 +98,7 @@ export function useMesaDoTreino() {
     candidatos,
     escolha,
     escolher,
-    rotuloDeTodos: 'Todos' + (depto ? ' do ' + depto : ''),
+    rotuloDeTodos: 'Todos' + (depto && doSetor ? ' do ' + depto : ''),
     agora,
     /** a chamada aberta do júnior (uma por vez) */
     minha,
@@ -106,7 +109,7 @@ export function useMesaDoTreino() {
     // vendo como outra pessoa, nada grava: em vez de fingir que mandou, diz que não foi (Vitor, 10/12/2026: "Entrei no perfil de clara
     // e mandei, cade")
     chamar: (texto: string, imagem: string | null) => imitacao
-      ? (aviso({ tom: 'info', titulo: 'Nada foi enviado', texto: 'Vendo como ' + imitacao.perfil.nome.split(' ')[0] + ', a chamada não sai de verdade. Para testar até a ponta: Dados de teste → Chamar na mesa: testar com duas abas.' }), Promise.resolve(false))
+      ? (aviso({ tom: 'info', titulo: 'Nada foi enviado', texto: 'Vendo como ' + imitacao.perfil.nome.split(' ')[0] + ', a chamada não sai de verdade. Para testar até a ponta: Dados de teste → Chama: teste de duas abas.' }), Promise.resolve(false))
       : supervisor
       ? tentar(() => repo.chamar(supervisores, texto, imagem), texto.trim() || imagem ? 'Dúvida enviada para ' + supervisor.curto + '.' : 'Chamamos ' + supervisor.curto + '.')
       : Promise.resolve(false),

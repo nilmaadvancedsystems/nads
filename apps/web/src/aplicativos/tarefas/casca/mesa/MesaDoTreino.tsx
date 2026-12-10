@@ -116,7 +116,7 @@ function CartaoDoJunior({ vm, c }: { vm: VmDaMesa; c: Chamada }) {
     <div className="mesa-cartao junior" role="status" aria-live="polite">
       <div className="mesa-cartao-topo">
         <Icone nome="mao" />
-        <b>Chamada na mesa</b>
+        <b>Chama</b>
         <SeloDaChamada c={c} agora={vm.agora} />
       </div>
       <p className="mesa-cartao-frase">{m.fraseParaOJunior(c, vm.agora)}</p>
@@ -147,7 +147,7 @@ export function MesaDoTreino() {
           {vm.minha && !janela && <CartaoDoJunior vm={vm} c={vm.minha} />}
         </div>
       )}
-      {janela && vm.souJunior && <JanelaDeChamar vm={vm} />}
+      {janela && vm.podeChamar && <JanelaDeChamar vm={vm} />}
     </>
   );
 }

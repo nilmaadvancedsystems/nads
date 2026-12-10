@@ -17,7 +17,6 @@ import { useSessao } from './dados/sessao';
 import { AvisosDeLiberacao } from './telas/acesso/AvisosDeLiberacao';
 import { BalaoDoSuporte } from './telas/suporte/BalaoDoSuporte';
 import { TrocaDeConvidado } from './casca/TrocaDeConvidado';
-import { PausarRoboDoPc } from '../robos/telas/PausarRoboDoPc';
 import { LiberarComputador } from './telas/acesso/LiberarComputador';
 import { useLiberacao } from './telas/acesso/useLiberacao';
 import { AberturaDoLogin } from './telas/entrar/aberturaDoLogin';
@@ -91,8 +90,6 @@ export function AppTarefas() {
             <MesaDoTreino />
             {/* o modo convidado no centro do topo, só no modo desenvolvedor (26/11/2026) */}
             <TrocaDeConvidado />
-            {/* o Pausar e o Play do robô do PC (10/12/2026), só para o dono do PC: no canto de baixo, à esquerda */}
-            <PausarRoboDoPc flutuante />
             {/* o mapa de uso do sistema (Gustavo, 20/10/2026): conta as visitas e os cliques, só com o interruptor ligado */}
             <ColetaDeUso />
             {/* o mapa na tela (21/10/2026: "a tela com os botões coloridos"): o admin liga no Uso do sistema */}

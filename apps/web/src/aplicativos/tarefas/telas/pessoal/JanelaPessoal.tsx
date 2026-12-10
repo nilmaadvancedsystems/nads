@@ -159,6 +159,8 @@ function DadosDeTesteDoEmailPrincipal() {
 function MinhaConta({ vm }: { vm: VmPessoal }) {
   const c = vm.conta;
   const arquivo = useRef<HTMLInputElement>(null);
+  // no dev, só a foto de perfil, sem os ícones (Vitor, 10/12/2026: "remove os icones, vai ser foto de perfil, apenas")
+  const soFoto = useNovidade('lembrete-da-foto');
   return (
     <>
       {/* no estilo das configurações do Notion (14/10/2026: "vamos trabalhar nessas telas"): seções com a linha fina, uma
@@ -177,6 +179,7 @@ function MinhaConta({ vm }: { vm: VmPessoal }) {
             {c.foto && <button type="button" className="btn btn-ghost" disabled={c.salvandoFoto} onClick={c.tirarFoto}>Tirar a foto</button>}
           </div>
         </div>
+        {!soFoto && <>
         <p className="cfg-linha-desc pessoal-icones-rotulo">Ou um ícone</p>
         <div className="pessoal-icones" role="list">
           {c.icones.map(i => (
@@ -186,6 +189,7 @@ function MinhaConta({ vm }: { vm: VmPessoal }) {
             </button>
           ))}
         </div>
+        </>}
       </ConfigSecao>
       <ConfigSecao titulo="Conta">
         <ConfigLinha titulo="Nome" descricao={c.comLogin ? 'O seu nome de usuário: você entra com ele. Não pode repetir o de outra pessoa.' : undefined}>

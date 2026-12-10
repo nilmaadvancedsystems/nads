@@ -199,6 +199,11 @@ function maisExemplos(agora: Date, eu: Pessoa): TarefaDelegada[] {
     t(24, { tipo: 'envio', titulo: d.TITULO_DO_ENVIO, descricao: 'O comprovante de pagamento da guia. (EXEMPLO)', clientes: [delta], prioridade: 'normal', prazo: '', status: 'concluida', criadaPor: eu, responsavel: fernando,
       criadaEm: ha(30), concluidaEm: ha(25), atualizadaEm: ha(25), visualizadaEm: ha(28), historico: [...criada(eu, fernando, 30), { por: 'Fernando', em: ha(25), texto: 'Confirmou o recebimento' }],
       anexos: [{ id: 'ax-24', nome: 'comprovante.txt', extensao: 'txt', tamanho: 46, em: ha(30), por: eu.nome, partes: 1 }] }),
+    // o que eu pedi e a Clara respondeu, enviando (a notificação "respondeu ao seu pedido"; 10/12/2026)
+    t(25, { tipo: 'documentos', titulo: d.TITULO_DO_PEDIDO_NOVO, descricao: 'O extrato do Sicoob de novembro. (EXEMPLO)', clientes: [beta], prioridade: 'normal', prazo: dia(1), status: 'pendente', criadaPor: eu, responsavel: clara,
+      entrega: 'enviada', criadaEm: ha(5), atualizadaEm: ha(0.3), visualizadaEm: ha(4),
+      anexos: [{ id: 'ax-25', nome: 'sicoob-novembro.txt', extensao: 'txt', tamanho: 60, em: ha(0.3), por: 'Clara', partes: 1 }],
+      historico: [...criada(eu, clara, 5), { por: 'Clara', em: ha(0.3), texto: 'Anexou o arquivo sicoob-novembro.txt' }, { por: 'Clara', em: ha(0.3), texto: 'Enviou os documentos para conferir' }] }),
     ...delegadasPorPessoaDeExemplo(agora, eu),
   ];
 }
@@ -244,9 +249,10 @@ function delegadasPorPessoaDeExemplo(agora: Date, eu: Pessoa): TarefaDelegada[] 
       historico: [...criada(carla, 120), mov(carla, 110, 'Iniciou a tarefa'), mov(carla, 70, 'Concluiu a tarefa')] }),
     t(37, { titulo: 'Revisar o contrato de prestação de serviços', clientes: [], prioridade: 'normal', prazo: '', status: 'pendente', responsavel: carla, criadaEm: ha(2), atualizadaEm: ha(2), historico: criada(carla, 2) }),
     // a tarefa em conjunto (08/12/2026): uma que eu criei e marquei a Carla; e duas em que só me marcaram para ver (aberta e concluída)
-    t(50, { titulo: 'Preparar a reunião de fechamento do ano', clientes: [sigma], prioridade: 'alta', prazo: dia(3), status: 'pendente', responsavel: bruno, participantes: [carla], criadaEm: ha(3), atualizadaEm: ha(3),
+    t(50, { titulo: 'Preparar a reunião de fechamento do ano', clientes: [sigma],
+      descricao: 'A pauta e os números do ano para a reunião. (EXEMPLO)\n- [x] Montar a pauta @{' + bruno.uid + '}\n- [ ] Levantar o faturamento do ano @{' + carla.uid + '}\n- [ ] Reservar a sala e mandar o convite @{' + eu.uid + '}\n- [ ] Imprimir o balancete', prioridade: 'alta', prazo: dia(3), status: 'pendente', responsavel: bruno, participantes: [carla], criadaEm: ha(3), atualizadaEm: ha(3),
       historico: [...criada(bruno, 3), { por: eu.nome, em: ha(3), texto: 'Tarefa em conjunto com ' + carla.nome }] }),
-    t(51, { titulo: 'Levantar os documentos da fiscalização', descricao: 'O fiscal pediu os livros de 2025 e as notas do segundo semestre.', clientes: [omega], prioridade: 'urgente', prazo: dia(1), status: 'andamento',
+    t(51, { titulo: 'Levantar os documentos da fiscalização', descricao: 'O fiscal pediu os livros de 2025 e as notas do segundo semestre.\n- [x] Separar o Diário e o Razão de 2025 @{' + bruno.uid + '}\n- [ ] Baixar as notas de entrada do 2º semestre @{' + eu.uid + '}\n- [ ] Baixar as notas de saída do 2º semestre @{' + carla.uid + '}\n- [ ] Conferir se falta algum mês @{' + bruno.uid + '}', clientes: [omega], prioridade: 'urgente', prazo: dia(1), status: 'andamento',
       criadaPor: ana, responsavel: bruno, participantes: [eu, carla], criadaEm: ha(7), visualizadaEm: ha(6), atualizadaEm: ha(5),
       historico: [{ por: ana.nome, em: ha(7), texto: 'Criou a tarefa' }, { por: ana.nome, em: ha(7), texto: 'Delegou para ' + bruno.nome }, { por: ana.nome, em: ha(7), texto: 'Tarefa em conjunto com ' + eu.nome + ', ' + carla.nome }, mov(bruno, 5, 'Iniciou a tarefa')] }),
     t(52, { titulo: 'Combinar o recesso com os clientes', clientes: [], prioridade: 'normal', prazo: dia(-1), status: 'concluida', criadaPor: ana, responsavel: carla, participantes: [eu], criadaEm: ha(60), concluidaEm: ha(26), atualizadaEm: ha(26),
@@ -291,6 +297,7 @@ export function criarTarefasDelegadasMemoria(quem: () => Pessoa | null, paraQuem
     ['ax-20a', texto('Guia do DAS de outubro/2026 (EXEMPLO): R$ 1.234,56.')],
     ['ax-20b', texto('Guia do FGTS de outubro/2026 (EXEMPLO): R$ 789,00.')],
     ['ax-24', texto('Comprovante de pagamento (EXEMPLO): R$ 456,78.')],
+    ['ax-25', texto('Extrato do Sicoob de 11/2026 (EXEMPLO): saldo R$ 3.210,00.')],
   ]);
   const eu = () => { const q = quem(); if (!q) throw new Error('escolha quem está usando'); return q; };
   const daTarefa = (id: string) => { const t = lista.find(x => x.id === id); if (!t) throw new Error('a tarefa não existe mais'); return t; };
