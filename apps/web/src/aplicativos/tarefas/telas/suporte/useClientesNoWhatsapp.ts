@@ -78,7 +78,8 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   const disponivel = emTeste || robos.usaOWhatsapp(operador?.nome);
   const nome = disponivel ? operador?.nome || '' : '';
   const deTodos = robos.respondeTodos(nome);
-  const admin = !!operador?.admin || deTodos;
+  // cada pessoa só vê os próprios protocolos e mensagens (10/12/2026), o admin também; todas, só quem responde todos
+  const so = deTodos ? null : nome;
   const [esperando, setEsperando] = useState<robos.ConversaNaTela[]>([]);
   const [recentes, setRecentes] = useState<robos.ConversaNaTela[] | null>(null);
   const [quantas, setQuantas] = useState(POR_VEZ);
@@ -131,8 +132,8 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     window.addEventListener(ABRIR_A_CONVERSA, abrirPeloPedido);
     return () => window.removeEventListener(ABRIR_A_CONVERSA, abrirPeloPedido);
   }, [ligada]);
-  useEffect(() => (nome ? repo.ouvirMinhas(deTodos, setEsperando) : undefined), [repo, nome, deTodos]);
-  useEffect(() => (ligada && nome ? repo.ouvirRecentes(admin, quantas, setRecentes, e => { setRecentes([]); setErro(e); }) : undefined), [repo, ligada, nome, admin, quantas]);
+  useEffect(() => (nome ? repo.ouvirMinhas(so, setEsperando) : undefined), [repo, nome, so]);
+  useEffect(() => (ligada && nome ? repo.ouvirRecentes(so, quantas, setRecentes, e => { setRecentes([]); setErro(e); }) : undefined), [repo, ligada, nome, so, quantas]);
 
   const meEsperam = new Set(esperando.map(c => c.id));
   const todas = [...esperando, ...(recentes || []).filter(c => !meEsperam.has(c.id))];
@@ -261,13 +262,13 @@ export function useClientesNoWhatsapp(ligada: boolean) {
 
   /** tem mensagem que a pessoa ainda não viu (ou ela marcou como não lida) */
   const naoVista = (c: robos.ConversaNaTela) => marcadas.includes(c.id) || (!visto(c) && (c.naoLidas > 0 || meEsperam.has(c.id)));
-  // os protocolos abertos com esta pessoa (para o admin, todos), 10/12/2026
+  // os protocolos abertos com esta pessoa (para quem responde todos, todos), 10/12/2026
   const meuUid = equipe.find(p => p.nome === nome)?.uid || '';
-  const meuAtendimento = (c: robos.ConversaNaTela) => c.atendimento?.status === 'aberto' && (admin || c.atendimento.responsaveis.includes(meuUid));
+  const meuAtendimento = (c: robos.ConversaNaTela) => c.atendimento?.status === 'aberto' && (deTodos || c.atendimento.responsaveis.includes(meuUid));
   const nomeDe = (uid: string) => equipe.find(p => p.uid === uid)?.nome || '';
   // o pedido na tela (10/12/2026: "quero que encaminhe para a pessoa com um pedido na tela dela"): os atendimentos que esperam o
-  // Aceitar desta pessoa. Nos exemplos o protocolo não tem uid de ninguém: vale para quem está na tela
-  const paraMim = (c: robos.ConversaNaTela) => robos.pedidoNaTela(c.atendimento, meuUid) || (repo.exemplos && c.atendimento?.status === 'aberto' && !c.atendimento.aceitoPor && !c.atendimento.responsaveis.length);
+  // Aceitar desta pessoa
+  const paraMim = (c: robos.ConversaNaTela) => robos.pedidoNaTela(c.atendimento, meuUid);
   const agoraMs = Date.now();
   const pedidos = todas.filter(c => paraMim(c) && !((adiados[c.id + '|' + c.atendimento?.protocolo] || 0) > agoraMs));
   const naLista = (c: robos.ConversaNaTela) => ({
@@ -297,7 +298,7 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     filtro, setFiltro, quantasNaoLidas: todas.filter(naoVista).length, quantosAtendimentos: todas.filter(meuAtendimento).length, quantasArquivadas: todas.filter(c => arquivadas.includes(c.id)).length,
     lista: todas.filter(noFiltro).map(naLista).sort((a, b) => Number(b.fixada) - Number(a.fixada)),
     /** pode haver conversa mais antiga no banco */
-    temMais: !!recentes && quantas < 1000 && recentes.length >= (admin ? quantas : 1), verMais: () => setQuantas(q => q + POR_VEZ),
+    temMais: !!recentes && quantas < 1000 && deTodos && recentes.length >= quantas, verMais: () => setQuantas(q => q + POR_VEZ),
     /** a mensagem nova, no aviso em cima do botão (null = nenhuma, ou já vista) */
     aviso: novo && disponivel && prefs.avisos ? { id: novo.id, chave: marca(novo), empresa: novo.empresa, texto: prefs.previa ? ultimaDoCliente(novo)?.texto || novo.ultimaTexto : 'Mensagem nova' } : null,
     /** o Selecionar conversas do ⋮: marcar várias e fazer de uma vez */

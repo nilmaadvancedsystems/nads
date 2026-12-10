@@ -24,6 +24,8 @@ const updateDoc = guardarPedido(updateDocBruto) as typeof updateDocBruto;
 const deleteDoc = guardarPedido(deleteDocBruto) as typeof deleteDocBruto;
 const MAX_RESPOSTAS = 30;
 const MAX_CONVERSAS = 40;
+/** as conversas de uma pessoa (a busca não traz em ordem: o limite é folgado) */
+const MAX_DA_PESSOA = 300;
 const ESPERA_MS = 60000;
 // o simulador espera mais: o Claude do escritório pode levar uns 30 s, e a fila pode ter outro pedido na frente
 const ESPERA_DA_SIMULACAO_MS = 90000;
@@ -98,16 +100,22 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
       return onSnapshot(q, snap => aoMudar(snap.docs.filter(d => d.get('tipo') === 'whatsapp-conversa').map(d => r.lerConversa(d.id, d.data()))),
         e => aoErrar(/permission|insufficient/i.test(e.message) ? 'Sem acesso às conversas.' : e.message));
     },
-    ouvirMinhas(deTodos, aoMudar) {
+    ouvirMinhas(so, aoMudar) {
       const conta = contaDoEntregas();
       if (!conta) return () => {};
       // só as que esperam esta pessoa (quem responde todos: as que esperam alguém)
-      return onSnapshot(query(collection(db, 'solicitacoesEmail'), deTodos ? where('espera', '==', true) : where('esperaDe', 'array-contains', conta.uid), limit(MAX_CONVERSAS)),
-        snap => aoMudar(snap.docs.map(d => r.lerConversa(d.id, d.data())).sort((a, b) => b.ultimaEm.localeCompare(a.ultimaEm))), () => aoMudar([]));
+      return onSnapshot(query(collection(db, 'solicitacoesEmail'), so === null ? where('espera', '==', true) : where('esperaDe', 'array-contains', conta.uid), limit(MAX_CONVERSAS)),
+        snap => aoMudar(r.conversasDaPessoa(snap.docs.map(d => r.lerConversa(d.id, d.data())).sort((a, b) => b.ultimaEm.localeCompare(a.ultimaEm)), so === null ? null : { uid: conta.uid, nome: so })), () => aoMudar([]));
     },
-    ouvirRecentes(todas, quantas, aoMudar, aoErrar) {
+    ouvirRecentes(so, quantas, aoMudar, aoErrar) {
+      if (so === null) return this.ouvirConversas(aoMudar, aoErrar, quantas);
+      // cada um só as suas (10/12/2026): só elas saem do banco, e delas só a parte da pessoa
       const uid = contaDoEntregas()?.uid || '';
-      return this.ouvirConversas(lista => aoMudar(todas ? lista : lista.filter(c => c.pessoas.includes(uid))), aoErrar, quantas);
+      if (!uid) return () => {};
+      const desde = r.desdeDasConversas(new Date());
+      return onSnapshot(query(collection(db, 'solicitacoesEmail'), where('pessoas', 'array-contains', uid), limit(MAX_DA_PESSOA)),
+        snap => aoMudar(r.conversasDaPessoa(snap.docs.filter(d => d.get('tipo') === 'whatsapp-conversa').map(d => r.lerConversa(d.id, d.data())).filter(c => c.ultimaEm >= desde), { uid, nome: so })),
+        e => aoErrar(/permission|insufficient/i.test(e.message) ? 'Sem acesso às conversas.' : e.message));
     },
     async baixarArquivo(conversa, mensagem, por) {
       const conta = contaDoEntregas();

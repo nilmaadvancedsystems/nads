@@ -459,7 +459,7 @@ async function enviar(numero, conteudo, responder, quem) {
     const naTela = comNome.audio ? '🎤 Áudio' : quem && quem.especial ? W.textoDoEspecial(quem.especial) : quem && quem.arquivo ? '📎 ' + quem.arquivo + (dito && dito !== quem.arquivo ? '\n' + dito : '') : dito;
     const midia = W.midiaDaMensagem(msg);
     const wid = (msg && msg.key && msg.key.id) || '';
-    if (t) registrarNaConversa(numero, { de: quem && quem.de === 'equipe' ? 'equipe' : 'robo', texto: naTela, em: agoraIso(), ...(wid ? { wid } : {}), ...(midia ? { midia } : {}), ...(quem && quem.especial ? { especial: quem.especial } : {}), ...(quem && quem.encaminhada ? { encaminhada: true } : {}), ...(quem && quem.cita ? { cita: quem.cita } : {}), ...(quem && quem.por ? { por: quem.por } : {}) }, quem && quem.empresa, quem && quem.uid, quem && quem.nome);
+    if (t) registrarNaConversa(numero, { de: quem && quem.de === 'equipe' ? 'equipe' : 'robo', texto: naTela, em: agoraIso(), ...(wid ? { wid } : {}), ...(midia ? { midia } : {}), ...(quem && quem.especial ? { especial: quem.especial } : {}), ...(quem && quem.encaminhada ? { encaminhada: true } : {}), ...(quem && quem.cita ? { cita: quem.cita } : {}), ...(quem && quem.por ? { por: quem.por } : {}), ...(quem && quem.de === 'equipe' && quem.uid ? { uid: quem.uid } : {}) }, quem && quem.empresa, quem && quem.uid, quem && quem.nome);
   }
   return (msg && msg.key && msg.key.id) || '';
 }
@@ -718,13 +718,14 @@ function registrarNaConversa(numero, mensagem, empresa, uid, nome, jid) {
     const ref = st.db.collection('solicitacoesEmail').doc(W.idDaConversa(numero));
     // o que vem de fora antes de ler a conversa: entre ler e gravar não há espera (o que a tela mudou não se perde)
     const grupo = W.ehGrupo(String(numero));
-    const [daEquipe, doNumero] = await Promise.all([equipeDoNads(), grupo ? [] : empresasDaConversa(numero)]);
+    const doNumero = grupo ? [] : await empresasDaConversa(numero);
     const atual = (await ref.get()).data() || null;
     const contato = contatoDe(numero);
     // a conversa que tinha ficado com a empresa de teste volta a ser do número de verdade
     if (atual && atual.codigo && atual.codigo === chaves.empresaDeTeste && numerosDeTeste().some(t => W.mesmoNumero(t, numero)) && !doNumero.some(e => e.codigo === atual.codigo)) Object.assign(atual, { empresa: '', codigo: '', clienteId: '', outras: [] });
     const nova = W.conversaComMensagem(atual, numero, mensagem, empresa, (contato && contato.nome) || (ehOEscritorio(numero) ? 'Escritório' : '') || (atual && atual.nome ? '' : nome) || '');
-    nova.pessoas = W.pessoasDaConversa(nova.pessoas, (uid ? [uid] : []).concat(nova.codigo ? [] : W.quemCuidaDosSemCadastro(daEquipe)));
+    // cada um só vê o que é seu (10/12/2026): quem escreveu entra; o Contábil inteiro não entra mais em número sem cadastro
+    nova.pessoas = W.pessoasDaConversa(nova.pessoas, uid ? [uid] : []);
     if (jid) nova.jid = jid;
     nova.outras = nova.codigo && !grupo ? doNumero.filter(e => e.codigo !== nova.codigo).map(e => ({ codigo: e.codigo, nome: e.nome })) : [];
     if (mensagem.wid && mensagem.de !== 'cliente') esperarTique(mensagem.wid, ref);
@@ -793,7 +794,7 @@ const MAX_BAIXAR_BYTES = 25 * 1024 * 1024;
 
 /** O Baixar da conversa (tipo W.TIPO_DO_ARQUIVO_DA_CONVERSA, 08/12/2026): só para quem vê a conversa. */
 async function atenderArquivo(p) {
-  const c = await conversaDeQuemPede(p, p.conversa);
+  const c = await conversaDeQuemPede(p, p.conversa, p.mensagem);
   const m = String(p.mensagem).startsWith('antiga|') ? await midiaAntiga(c, p) : (c.mensagens || []).map(x => x.midia).find(x => x && x.id === p.mensagem);
   if (!m) throw new Error('não achei o arquivo na conversa');
   const buffer = await arquivoDaMensagem(m);
@@ -833,15 +834,23 @@ async function midiaAntiga(c, p) {
   throw new Error('o celular do escritório não mandou esse arquivo antigo. Veja se ele está com internet, ou leia o QR code de novo');
 }
 
-/** Quem pede vê esta conversa? Devolve a conversa; senão, erro com o motivo. */
-async function conversaDeQuemPede(p, id) {
+/**
+ * Quem pede vê esta conversa (e a mensagem, quando o pedido é sobre uma)? Devolve a conversa; senão, erro com o motivo. Desde
+ * 10/12/2026 cada um só mexe nos próprios protocolos e mensagens (core, whatsappVisao.ts); tudo, só quem responde todos.
+ */
+async function conversaDeQuemPede(p, id, mensagem) {
   if (!st) throw naoLigado();
   const uid = String(p.criadoPorUid || '');
   const u = uid ? (await st.db.collection('usuarios').doc(uid).get()).data() : null;
   if (!u || u.ativo === false || !Array.isArray(u.roles) || !u.roles.includes('staff')) throw new Error('só a equipe mexe nas conversas');
   const c = (await st.db.collection('solicitacoesEmail').doc(String(id || '-')).get()).data();
   if (!c || c.tipo !== 'whatsapp-conversa') throw new Error('não achei a conversa');
-  if (!u.roles.includes('admin') && !W.respondeTodos(u.nome) && !(c.pessoas || []).concat(c.esperaDe || []).includes(uid)) throw new Error('essa conversa é de outra pessoa');
+  if (!W.respondeTodos(u.nome)) {
+    const vista = W.conversaDaPessoa(W.lerConversa(String(id), c), { uid, nome: String(u.nome || '') });
+    // o Aceitar de quem recebeu o pedido depois que um colega já aceitou: passa, para ouvir quem foi
+    if (!vista && !(p.acao === 'aceitar' && (c.pessoas || []).includes(uid))) throw new Error('essa conversa é de outra pessoa');
+    if (vista && mensagem && !W.veAMensagem(vista, String(mensagem))) throw new Error('essa mensagem é de outra pessoa');
+  }
   return c;
 }
 const jidDaConversa = c => (W.ehGrupo(String(c.numero)) ? String(c.numero) : c.jid || R.jidDe(c.numero));
@@ -858,7 +867,7 @@ async function arquivoDaMensagem(m) {
 }
 
 async function mensagemParaEncaminhar(p) {
-  const c = await conversaDeQuemPede(p, p.encaminhar.conversa);
+  const c = await conversaDeQuemPede(p, p.encaminhar.conversa, p.encaminhar.mensagem);
   const m = (c.mensagens || []).find(x => x.wid === p.encaminhar.mensagem);
   if (!m || m.apagada) throw new Error('não achei a mensagem para encaminhar');
   return m.midia ? { arquivo: { nome: m.midia.nome, mime: m.midia.mime, buffer: await arquivoDaMensagem(m.midia) } } : { texto: String(m.texto) };
@@ -905,7 +914,7 @@ async function guardarDoGrupo(m) {
 
 /** Reagir, apagar, editar e marcar como lida, pela conversa do nads (tipo W.TIPO_DA_ACAO). */
 async function atenderAcao(p) {
-  const c = await conversaDeQuemPede(p, p.conversa);
+  const c = await conversaDeQuemPede(p, p.conversa, p.mensagem);
   if (estado.situacao !== 'conectado' || !sock) throw new Error('o WhatsApp do robô não está conectado');
   if (!chaves.liberado && !numerosDeTeste().some(t => W.mesmoNumero(t, c.numero))) throw new Error('o WhatsApp do robô ainda não foi liberado para clientes');
   const feito = { status: 'concluido', concluidoEm: agoraIso() };
@@ -991,7 +1000,6 @@ async function trazerHistorico(h) {
     if (jid && (c.name || c.notify)) nomes.set(W.idDaConversa(String(jid).split('@')[0].split(':')[0]), String(c.name || c.notify));
   }
   for (const c of h.chats || []) if (c && W.ehGrupo(String(c.id)) && c.name) nomes.set(W.idDaConversa(String(c.id)), String(c.name));
-  const semCadastro = W.quemCuidaDosSemCadastro(await equipeDoNads());
   const porConversa = new Map();
   for (const m of h.messages || []) {
     const jid = String((m && m.key && m.key.remoteJid) || '');
@@ -1018,7 +1026,7 @@ async function trazerHistorico(h) {
     const vai = filaDaConversa.then(async () => {
       const ref = st.db.collection('solicitacoesEmail').doc(id);
       const atual = (await ref.get()).data() || null;
-      const pessoas = atual && Array.isArray(atual.pessoas) && atual.pessoas.length ? [] : empresa ? await responsaveisDe(empresa.codigo, 'contabil') : semCadastro;
+      const pessoas = empresa && !(atual && Array.isArray(atual.pessoas) && atual.pessoas.length) ? await responsaveisDe(empresa.codigo, 'contabil') : [];
       const nova = W.comHistorico(atual, c.numero, c.mensagens, empresa, pessoas, (contato && contato.nome) || nomes.get(id) || '');
       nova.outras = await outrasEmpresas(c.numero, nova.codigo);
       await ref.set(nova);

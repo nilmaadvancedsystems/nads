@@ -24,6 +24,8 @@ const codigo = [
   'export * from ' + caminho('packages/core/src/robos/whatsappEspecial.ts') + ';',
   // o atendimento com protocolo e o encaminhamento entre setores (10/12/2026)
   'export * from ' + caminho('packages/core/src/robos/whatsappProtocolo.ts') + ';',
+  // o que cada pessoa vê na conversa (10/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappVisao.ts') + ';',
   // as mensagens variadas e as pausas (30/11/2026, o anti-ban)
   'export * from ' + caminho('packages/core/src/robos/whatsappVariar.ts') + ';',
   'export { mesmoNumero } from ' + caminho('packages/core/src/robos/whatsapp.ts') + ';',

@@ -240,11 +240,20 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const resposta = W.pedidoDaEquipe(W.lerConversa(W.idDaConversa(CELULAR_DO_TESTE), doc()), 'Já vejo isso.', { nome: 'Vitor Hugo', email: '', uid: 'u1' });
     await Z.atenderPedido(resposta, await db.collection('solicitacoesEmail').add(resposta), null);
     igual('a resposta sai assinada com o setor', ultimo(), '*Vitor · Contábil · Nilma Contabilidade*\n\nJá vejo isso.');
-    await Z.atenderAcao({ acao: 'encerrar', conversa: W.idDaConversa(CELULAR_DO_TESTE), criadoPor: 'Nilma', criadoPorUid: 'u2' });
-    igual('encerrado pela equipe', [doc().atendimento.status, doc().atendimento.motivo, doc().atendimento.encerradoPor, doc().esperaDe], ['encerrado', 'equipe', 'Nilma', []]);
-    verdade('o cliente recebe o encerramento', ultimo().includes('*nº ' + p1 + '* foi encerrado'));
+    await new Promise(ok => setTimeout(ok, 20));
+    igual('a resposta guarda quem escreveu (o uid)', doc().mensagens[doc().mensagens.length - 1].uid, 'u1');
+    // cada um só mexe no que é seu (10/12/2026): o admin que passou adiante não encerra o do Vitor
     erro = '';
     try { await Z.atenderAcao({ acao: 'encerrar', conversa: W.idDaConversa(CELULAR_DO_TESTE), criadoPor: 'Nilma', criadoPorUid: 'u2' }); } catch (e) { erro = e.message; }
+    igual('o atendimento de outra pessoa: recusa, mesmo para o admin', erro, 'essa conversa é de outra pessoa');
+    db._docs.set('usuarios/u9', { nome: 'Gustavo.S', departamento: 'contabil', roles: ['staff'] });
+    await Z.atenderAcao({ acao: 'lidas', conversa: W.idDaConversa(CELULAR_DO_TESTE), criadoPor: 'Gustavo.S', criadoPorUid: 'u9' });
+    igual('quem responde todos mexe em todas', doc().naoLidas, 0);
+    await Z.atenderAcao({ acao: 'encerrar', conversa: W.idDaConversa(CELULAR_DO_TESTE), criadoPor: 'Vitor', criadoPorUid: 'u1' });
+    igual('encerrado pela equipe', [doc().atendimento.status, doc().atendimento.motivo, doc().atendimento.encerradoPor, doc().esperaDe], ['encerrado', 'equipe', 'Vitor', []]);
+    verdade('o cliente recebe o encerramento', ultimo().includes('*nº ' + p1 + '* foi encerrado'));
+    erro = '';
+    try { await Z.atenderAcao({ acao: 'encerrar', conversa: W.idDaConversa(CELULAR_DO_TESTE), criadoPor: 'Vitor', criadoPorUid: 'u1' }); } catch (e) { erro = e.message; }
     igual('encerrar de novo: não tem atendimento aberto', erro, 'a conversa não tem atendimento aberto');
     // outro pedido: protocolo novo, o antigo vai para a lista
     await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
@@ -626,7 +635,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const depoisDoMenu = sock.mandadas.length;
     await Z.receber(texto(CELULAR_DO_TESTE, '3'));
     verdade('e o que vem depois do "menu" também é com o robô', sock.mandadas.length > depoisDoMenu);
-    igual('e fica na conversa como da equipe, com quem respondeu', depois && depois.mensagens.slice(-1)[0], { de: 'equipe', texto: 'Bom dia! Já vou verificar.', em: depois.mensagens.slice(-1)[0].em, por: 'Vitor', wid: depois.mensagens.slice(-1)[0].wid });
+    igual('e fica na conversa como da equipe, com quem respondeu', depois && depois.mensagens.slice(-1)[0], { de: 'equipe', texto: 'Bom dia! Já vou verificar.', em: depois.mensagens.slice(-1)[0].em, por: 'Vitor', uid: 'u1', wid: depois.mensagens.slice(-1)[0].wid });
   }
 
   // ---------- 6j0. a conversa nova e o número com e sem o 9 (08/12/2026) ----------
@@ -779,9 +788,14 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await Z.guardarDoGrupo(doGrupo); await Z.receber(doGrupo); await espera();
     const g = W.idDaConversa('123-456@g.us');
     igual('o grupo entra com o nome e quem escreveu, sem avisar ninguém', [W.lerConversa(g, c(g)).empresa, c(g).mensagens.map(m => m.por), c(g).esperaDe, c(g).naoLidas], ['Grupo da Padaria', ['Maria'], [], 1]);
-    await Z.atenderAcao({ conversa: g, acao: 'lidas', criadoPorUid: 'u1' });
+    // o grupo em que ninguém escreveu pelo nads só é de quem responde todos (10/12/2026)
+    let recusa = '';
+    await Z.atenderAcao({ conversa: g, acao: 'lidas', criadoPorUid: 'u1' }).catch(e => { recusa = e.message; });
+    igual('o grupo não é de quem nunca escreveu nele', recusa, 'essa conversa é de outra pessoa');
+    db._docs.set('usuarios/u9', { nome: 'Gustavo.S', departamento: 'contabil', roles: ['staff'] });
+    await Z.atenderAcao({ conversa: g, acao: 'lidas', criadoPorUid: 'u9' });
     igual('marcar como lida', [sock.lidas.map(k => [k.id, k.participant]), c(g).naoLidas], [[[doGrupo.key.id, '5538988880000@s.whatsapp.net']], 0]);
-    await pedir(g, 'x', { encaminhar: { conversa: g, mensagem: doGrupo.key.id } });
+    await pedir(g, 'x', { criadoPorUid: 'u9', encaminhar: { conversa: g, mensagem: doGrupo.key.id } });
     igual('encaminhar, e escrever no grupo', [brutas[brutas.length - 1].jid, c(g).mensagens[1].texto], ['123-456@g.us', 'bom dia, grupo']);
     await pedir(g, 'x', { especial: { tipo: 'enquete', pergunta: 'Qual dia?', opcoes: ['Seg', 'Ter'], varias: false } });
     igual('a enquete sai como enquete e fica na conversa', [brutas[brutas.length - 1].conteudo.poll.values, c(g).mensagens[2].texto, c(g).mensagens[2].especial.tipo], [['Seg', 'Ter'], '📊 Qual dia?\n○ Seg\n○ Ter', 'enquete']);
@@ -790,7 +804,7 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
   // ---------- 6j0f. o arquivo antigo, que está só pelo nome: o robô pede ao celular (08/12/2026) ----------
   for (const responde of [true, false]) {
     const { db, sock } = cenario({ conversas: true });
-    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'admin'] });
+    db._docs.set('usuarios/u1', { nome: 'Gustavo.S', departamento: 'contabil', roles: ['staff', 'admin'] });
     const id = W.idDaConversa(CLIENTE_FONE);
     const chegou = chega(CLIENTE_FONE, { documentMessage: { fileName: 'Extrato.pdf', mimetype: 'application/pdf', directPath: '/v/x', mediaKey: Buffer.from('chave'), fileLength: 4 } });
     const { mensagem } = W.mensagemDoHistorico(chegou);

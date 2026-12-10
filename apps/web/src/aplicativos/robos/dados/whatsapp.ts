@@ -2,7 +2,7 @@
 // desconectar e mandar a mensagem de teste. No banco: whatsapp.firestore.ts. Nos exemplos: aqui, um robô de mentira que
 // mostra um QR, "conecta" depois de uns segundos e responde ao teste (nada vai para o banco nem para o WhatsApp).
 // Desde 27/11/2026: as chaves do que o robô faz pelo WhatsApp (config/whatsapp) e as respostas dos clientes (últimos 7 dias).
-import { robos as r } from '@nads/core';
+import { robos as r, usuarios } from '@nads/core';
 
 export type ComandoDoWhatsapp = 'conectar' | 'desconectar';
 
@@ -29,10 +29,10 @@ export interface RepoWhatsapp {
   respostas(): Promise<r.RespostaRecebida[]>;
   /** as conversas dos últimos 30 dias, ao vivo enquanto a aba está aberta (28/11/2026); devolve o parar */
   ouvirConversas(aoMudar: (lista: r.ConversaNaTela[]) => void, aoErrar: (mensagem: string) => void, quantas?: number): () => void;
-  /** as conversas que esperam a resposta de quem está no nads (08/12/2026, o balão do canto; deTodos = as que esperam qualquer pessoa), ao vivo; devolve o parar */
-  ouvirMinhas(deTodos: boolean, aoMudar: (lista: r.ConversaNaTela[]) => void): () => void;
-  /** as conversas dos últimos 30 dias em que esta pessoa já esteve (todas = o admin vê todas), ao vivo com a aba aberta */
-  ouvirRecentes(todas: boolean, quantas: number, aoMudar: (lista: r.ConversaNaTela[]) => void, aoErrar: (mensagem: string) => void): () => void;
+  /** as conversas que esperam a resposta de quem está no nads (08/12/2026, o balão do canto; `so` = o nome de quem só vê as suas, null = quem vê todas), ao vivo; devolve o parar */
+  ouvirMinhas(so: string | null, aoMudar: (lista: r.ConversaNaTela[]) => void): () => void;
+  /** as conversas dos últimos 30 dias desta pessoa, só com a parte dela (core, whatsappVisao.ts; `so` null = quem vê todas), ao vivo com a aba aberta */
+  ouvirRecentes(so: string | null, quantas: number, aoMudar: (lista: r.ConversaNaTela[]) => void, aoErrar: (mensagem: string) => void): () => void;
   /** tira a espera sem responder (a próxima mensagem do cliente traz de volta) */
   dispensar(id: string): Promise<void>;
   /** busca o arquivo de uma mensagem no WhatsApp; devolve um link que dura meia hora */
@@ -104,8 +104,21 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       { de: 'cliente' as const, texto: 'O valor está alto, pode verificar?' }, { de: 'robo' as const, texto: 'Avisamos a equipe do escritório, que vai te responder.' },
     ].reduce<Record<string, unknown> | null>((c, m, i) => r.conversaComMensagem(c, '5538999990000', { ...m, wid: 'ex' + i, ...(m.de === 'robo' ? { tique: 'lida' as const } : {}), em: new Date(agora - (5 - i) * 60000).toISOString() }, PADARIA), null)),
   ];
-  // a conversa de exemplo com um protocolo aberto no Fiscal (10/12/2026)
-  conversas = conversas.map((c, i) => (i ? c : { ...c, atendimento: r.atendimentoAberto('2026-000123', 'fiscal', [], new Date(agora - 3600000)) }));
+  // a conversa de exemplo com um protocolo aberto no Fiscal (10/12/2026), depois de um com o DP (que só o Sávio vê); e outra, do Felipe
+  const uidDe = (nome: string) => usuarios.EQUIPE_EXEMPLO.find(u => u.nome === nome)?.uid || '';
+  const doSetor = (s: r.SetorQueResponde) => usuarios.EQUIPE_EXEMPLO.filter(u => u.departamento === s).map(u => u.uid);
+  const de = (so: string | null) => r.conversasDaPessoa(conversas, so === null ? null : { uid: uidDe(so), nome: so });
+  const ontem = agora - 26 * 3600000, doDp = { uid: uidDe('Sávio'), nome: 'Sávio' };
+  conversas = conversas.map(c => ({
+    ...c, atendimento: r.atendimentoAberto('2026-000123', 'fiscal', doSetor('fiscal'), new Date(agora - 600000)),
+    atendimentos: [r.atendimentoEncerrado(r.atendimentoAceito(r.atendimentoAberto('2026-000122', 'dp', [doDp.uid], new Date(ontem)), doDp, new Date(ontem)), new Date(ontem + 600000), 'Sávio', 'equipe')],
+    mensagens: [{ de: 'cliente' as const, texto: 'Preciso do recibo de férias do funcionário.', em: new Date(ontem).toISOString(), wid: 'dp1' }, { de: 'equipe' as const, texto: 'Segue o recibo de férias.', em: new Date(ontem + 60000).toISOString(), wid: 'dp2', por: 'Sávio', uid: doDp.uid }, ...c.mensagens],
+  }));
+  const felipe = { uid: uidDe('Felipe'), nome: 'Felipe' };
+  conversas.push({
+    ...r.lerConversa('whatsapp-conversa-553888880000', r.conversaComMensagem(null, '5538988880000', { de: 'cliente', texto: 'O balanço já ficou pronto?', em: new Date(agora - 7200000).toISOString(), wid: 'mb1' }, { codigo: '456', nome: 'Mercado Bom (exemplo)', clienteId: 'c2' })),
+    atendimento: r.atendimentoAceito(r.atendimentoAberto('2026-000121', 'contabil', [felipe.uid], new Date(agora - 7200000)), felipe, new Date(agora - 7000000)),
+  });
   let esperando = conversas.map(c => c.id);
   const ouvir = (f: () => void) => { f(); ouvintesDasConversas.add(f); return () => { ouvintesDasConversas.delete(f); }; };
   const tirarEspera = (id: string) => { esperando = esperando.filter(x => x !== id); };
@@ -138,8 +151,8 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       ouvintesDasConversas.add(f);
       return () => { ouvintesDasConversas.delete(f); };
     },
-    ouvirMinhas: (_deTodos, aoMudar) => ouvir(() => aoMudar(conversas.filter(c => esperando.includes(c.id)))),
-    ouvirRecentes: (_todas, _quantas, aoMudar) => ouvir(() => aoMudar(conversas)),
+    ouvirMinhas: (so, aoMudar) => ouvir(() => aoMudar(de(so).filter(c => esperando.includes(c.id)))),
+    ouvirRecentes: (so, _quantas, aoMudar) => ouvir(() => aoMudar(de(so))),
     async baixarArquivo(_c, m) { await esperar(900); return m === 'foto' ? FOTO_DE_EXEMPLO : m === 'som' ? somDeExemplo() : 'data:text/plain,exemplo'; },
     async agir(id, a, por) {
       await esperar(300);
@@ -150,11 +163,10 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
         if (a.acao === 'transferir' || a.acao === 'encerrar' || a.acao === 'aceitar') {
           const at = c.atendimento;
           if (!at || at.status !== 'aberto') return c;
-          // o Aceitar do exemplo: quem está na tela assume (o exemplo não tem uid)
-          if (a.acao === 'aceitar') return { ...c, atendimento: r.atendimentoAceito(at, { uid: 'exemplo', nome: por }, new Date()) };
+          if (a.acao === 'aceitar') return { ...c, atendimento: r.atendimentoAceito(at, { uid: uidDe(por), nome: por }, new Date()) };
           return a.acao === 'encerrar'
             ? { ...c, atendimento: r.atendimentoEncerrado(at, new Date(), 'Você', 'equipe') }
-            : { ...c, atendimento: r.atendimentoEncaminhado(at, a.setor, a.pessoa ? [a.pessoa] : [], new Date(), 'Você') };
+            : { ...c, atendimento: r.atendimentoEncaminhado(at, a.setor, a.pessoa ? [a.pessoa] : doSetor(a.setor), new Date(), 'Você') };
         }
         const mudar = a.acao === 'reagir' ? { reacao: a.emoji } : a.acao === 'apagar' ? { apagada: true } : a.acao === 'editar' ? { texto: a.texto } : { fixadaAte: a.acao === 'fixar' ? new Date(Date.now() + r.FIXAR_POR_S * 1000).toISOString() : '' };
         return { ...c, mensagens: r.comEvento(c.mensagens, { alvo: a.mensagem, minha: true, quem: 'equipe', mudar }) || c.mensagens };

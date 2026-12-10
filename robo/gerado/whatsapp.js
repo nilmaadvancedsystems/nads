@@ -2245,6 +2245,7 @@ const MAX_MENSAGENS_DA_CONVERSA = 100;
 const DIAS_DAS_CONVERSAS = 30;
 const MAX_LETRAS_DA_MENSAGEM = 1500;
 const EXTRAS = [
+	"uid",
 	"midia",
 	"wid",
 	"tique",
@@ -2420,7 +2421,9 @@ function comHistorico(atual, numero, antigas, empresa, pessoas, nome = "") {
 		...espera(pessoasDaConversa(a.esperaDe)),
 		pessoas: pessoasDaConversa(a.pessoas, pessoas),
 		...fotoDe(a),
-		naoLidas: Number(a.naoLidas) || 0
+		naoLidas: Number(a.naoLidas) || 0,
+		...obj(a.atendimento) ? { atendimento: a.atendimento } : {},
+		...Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {}
 	};
 }
 function conversaComMensagem(atual, numero, m, empresa, nome = "") {
@@ -3179,6 +3182,98 @@ function conteudoDoEspecial(e) {
 			vcard
 		}]
 	} };
+}
+
+//#endregion
+//#region packages/core/src/robos/whatsappVisao.ts
+const ANTES_DO_PROTOCOLO_MS = 18e5;
+const EM_VOLTA_MS = 864e5;
+const ms = (iso) => Date.parse(iso || "");
+const igual = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const escreveu = (m, p) => m.de === "equipe" && (m.uid ? m.uid === p.uid : !!m.por && !!p.nome && igual(m.por, p.nome));
+const deOutro = (m, p) => m.de === "equipe" && !!m.por && !igual(m.por, "celular") && !escreveu(m, p);
+function cuidouAte(a, uid) {
+	if (a.responsaveis.includes(uid)) return Infinity;
+	let ate = null;
+	a.passos.forEach((p, i) => {
+		if (p.tipo !== "aceito" || !p.para?.includes(uid)) return;
+		const saiu = a.passos.slice(i + 1).find((x) => x.tipo === "encaminhado" || x.tipo === "aceito");
+		ate = saiu ? ms(saiu.em) : Infinity;
+	});
+	return ate;
+}
+const protocoloDaPessoa = (a, uid) => !!a && !!uid && cuidouAte(a, uid) !== null;
+function janelas(c, uid) {
+	const lista = [...c.atendimentos, ...c.atendimento ? [c.atendimento] : []].filter((a) => Number.isFinite(ms(a.abertoEm))).sort((a, b) => ms(a.abertoEm) - ms(b.abertoEm));
+	let fimDoAnterior = -Infinity;
+	return lista.map((a) => {
+		const fim = a.status === "encerrado" && Number.isFinite(ms(a.encerradoEm)) ? ms(a.encerradoEm) : Infinity;
+		const j = {
+			de: Math.max(ms(a.abertoEm) - ANTES_DO_PROTOCOLO_MS, fimDoAnterior),
+			ate: fim,
+			meuAte: cuidouAte(a, uid)
+		};
+		fimDoAnterior = fim;
+		return j;
+	});
+}
+function mensagensDaPessoa(c, p) {
+	if (!p.uid) return [];
+	const doTempo = janelas(c, p.uid);
+	const lista = c.mensagens;
+	const t = lista.map((m) => ms(m.em));
+	const doProtocolo = lista.map((_, i) => doTempo.filter((j) => t[i] >= j.de && t[i] <= j.ate).pop());
+	const ve = lista.map((m, i) => {
+		if (escreveu(m, p)) return true;
+		const j = doProtocolo[i];
+		return !!j && j.meuAte !== null && t[i] <= j.meuAte;
+	});
+	const solta = (i) => !doProtocolo[i] && !deOutro(lista[i], p);
+	for (const passo of [1, -1]) {
+		let perto = null;
+		for (let i = passo > 0 ? 0 : lista.length - 1; i >= 0 && i < lista.length; i += passo) {
+			const j = doProtocolo[i];
+			if (j) perto = passo > 0 && j.meuAte === Infinity ? j.ate : null;
+			else if (escreveu(lista[i], p)) perto = t[i];
+			else if (!solta(i)) perto = null;
+			else if (perto !== null && Math.abs(t[i] - perto) <= EM_VOLTA_MS) ve[i] = true;
+		}
+	}
+	if (c.esperaDe.includes(p.uid)) {
+		const ultima = t[t.length - 1];
+		for (let i = lista.length - 1; i >= 0 && solta(i) && ultima - t[i] <= EM_VOLTA_MS; i--) ve[i] = true;
+	}
+	return lista.filter((_, i) => ve[i]);
+}
+function conversaDaPessoa(c, p) {
+	const mensagens = mensagensDaPessoa(c, p);
+	const atendimento = protocoloDaPessoa(c.atendimento, p.uid) ? c.atendimento : null;
+	const aberto = atendimento?.status === "aberto" && atendimento.responsaveis.includes(p.uid);
+	if (!p.uid || !mensagens.length && !aberto && !c.esperaDe.includes(p.uid)) return null;
+	const ultima = mensagens[mensagens.length - 1];
+	const noFim = !!ultima && ultima === c.mensagens[c.mensagens.length - 1];
+	return {
+		...c,
+		mensagens,
+		atendimento: atendimento && (atendimento.status === "encerrado" || aberto) ? atendimento : null,
+		atendimentos: c.atendimentos.filter((a) => protocoloDaPessoa(a, p.uid)),
+		esperaDe: c.esperaDe.filter((u) => u === p.uid),
+		pessoas: c.pessoas.filter((u) => u === p.uid),
+		naoLidas: noFim ? Math.min(c.naoLidas, mensagens.filter((m) => m.de === "cliente").length) : 0,
+		...ultima ? {
+			ultimaEm: ultima.em,
+			ultimaDe: ultima.de,
+			ultimaTexto: ultima.texto.slice(0, 200)
+		} : {
+			ultimaDe: "robo",
+			ultimaTexto: ""
+		}
+	};
+}
+const veAMensagem = (c, id) => c.mensagens.some((m) => m.wid === id || m.midia?.id === id || arquivoAntigo(m)?.id === id);
+function conversasDaPessoa(lista, p) {
+	if (!p) return [...lista];
+	return lista.map((c) => conversaDaPessoa(c, p)).filter((c) => !!c).sort((a, b) => b.ultimaEm.localeCompare(a.ultimaEm));
 }
 
 //#endregion
@@ -7985,8 +8080,10 @@ exports.contarNoDia = contarNoDia;
 exports.contatoParaGravar = contatoParaGravar;
 exports.conteudoDoEspecial = conteudoDoEspecial;
 exports.conversaComMensagem = conversaComMensagem;
+exports.conversaDaPessoa = conversaDaPessoa;
 exports.conversaNova = conversaNova;
 exports.conversaParaOClaude = conversaParaOClaude;
+exports.conversasDaPessoa = conversasDaPessoa;
 exports.conversouHaPouco = conversouHaPouco;
 exports.dataIso = dataIso;
 exports.descricaoComAcrescimo = descricaoComAcrescimo;
@@ -8034,6 +8131,7 @@ exports.mensagemDoDp = mensagemDoDp;
 exports.mensagemDoGrupo = mensagemDoGrupo;
 exports.mensagemDoHistorico = mensagemDoHistorico;
 exports.mensagemDoMandei = mensagemDoMandei;
+exports.mensagensDaPessoa = mensagensDaPessoa;
 exports.mesPorExtenso = mesPorExtenso;
 exports.mesesCitados = mesesCitados;
 exports.mesesParaProcurar = mesesParaProcurar;
@@ -8076,6 +8174,7 @@ exports.pessoasDaConversa = pessoasDaConversa;
 exports.pessoasDaTarefa = pessoasDaTarefa;
 exports.pixParaCopiar = pixParaCopiar;
 exports.previaDoLink = previaDoLink;
+exports.protocoloDaPessoa = protocoloDaPessoa;
 exports.protocoloFormatado = protocoloFormatado;
 exports.proximoProtocolo = proximoProtocolo;
 exports.quandoAEquipeVolta = quandoAEquipeVolta;
@@ -8119,5 +8218,6 @@ exports.transcricaoLimpa = transcricaoLimpa;
 exports.umaDas = umaDas;
 exports.usaOWhatsapp = usaOWhatsapp;
 exports.vaiAoClaude = vaiAoClaude;
+exports.veAMensagem = veAMensagem;
 exports.vencimentoDoNome = vencimentoDoNome;
 exports.wavMono16 = wavMono16;

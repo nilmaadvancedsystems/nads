@@ -1643,12 +1643,12 @@ const MAX_LETRAS_DA_MENSAGEM = 1500;
 
 export type QuemFala = 'cliente' | 'robo' | 'equipe';
 
-export interface MensagemDaConversa { de: QuemFala; texto: string; em: string; por?: string; midia?: MidiaDaMensagem; /** o id da mensagem mandada, e até onde ela chegou (os tiques) */ wid?: string; tique?: 'entregue' | 'lida'; /** a mensagem citada */ cita?: { texto: string; quem: string };
+export interface MensagemDaConversa { de: QuemFala; texto: string; em: string; por?: string; /** o uid de quem da equipe escreveu pelo nads (desde 10/12/2026: whatsappVisao.ts) */ uid?: string; midia?: MidiaDaMensagem; /** o id da mensagem mandada, e até onde ela chegou (os tiques) */ wid?: string; tique?: 'entregue' | 'lida'; /** a mensagem citada */ cita?: { texto: string; quem: string };
   /** as reações: 'equipe' ou quem reagiu → o emoji */ reacoes?: Record<string, string>; apagada?: boolean; editada?: boolean; /** a enquete, o evento ou o contato que a equipe mandou */ especial?: EspecialDaConversa; encaminhada?: boolean;
   /** a prévia do link */ link?: { url: string; titulo: string; descricao?: string; foto?: string }; /** quando chegou ao cliente e quando ele leu (os Dados da mensagem) */ entregueEm?: string; lidaEm?: string; /** fixada no alto da conversa até */ fixadaAte?: string; /** no grupo, quem escreveu (o jid) */ participante?: string }
 
 /** o que a mensagem leva além do texto, quando tem */
-const EXTRAS = ['midia', 'wid', 'tique', 'cita', 'reacoes', 'apagada', 'editada', 'participante', 'especial', 'encaminhada', 'link', 'entregueEm', 'lidaEm', 'fixadaAte'] as const;
+const EXTRAS = ['uid', 'midia', 'wid', 'tique', 'cita', 'reacoes', 'apagada', 'editada', 'participante', 'especial', 'encaminhada', 'link', 'entregueEm', 'lidaEm', 'fixadaAte'] as const;
 const extrasDe = (m: object): Partial<MensagemDaConversa> => Object.fromEntries(EXTRAS.map(k => [k, (m as Solto)[k]]).filter(([, v]) => !!v));
 
 export const ehGrupo = (numero: string): boolean => numero.endsWith('@g.us');
@@ -1739,6 +1739,8 @@ export function comHistorico(atual: unknown, numero: string, antigas: readonly M
     tipo: 'whatsapp-conversa', status: 'conversa', numero: texto(a.numero) || numero, empresa: texto(a.empresa) || empresa?.nome || '', codigo: texto(a.codigo) || empresa?.codigo || '', clienteId: texto(a.clienteId) || empresa?.clienteId || '', nome: (nome || texto(a.nome)).slice(0, 80),
     ultimaEm: ultima.em, ultimaDe: ultima.de, ultimaTexto: ultima.texto.slice(0, 200), mensagens,
     ...espera(pessoasDaConversa(a.esperaDe)), pessoas: pessoasDaConversa(a.pessoas, pessoas), ...fotoDe(a), naoLidas: Number(a.naoLidas) || 0,
+    // o protocolo fica (10/12/2026: sumia quando o chip reconectava e trazia o histórico)
+    ...(obj(a.atendimento) ? { atendimento: a.atendimento } : {}), ...(Array.isArray(a.atendimentos) ? { atendimentos: a.atendimentos } : {}),
   };
 }
 
