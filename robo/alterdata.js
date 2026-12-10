@@ -585,7 +585,11 @@ function iniciarAlterdata(db, log) {
     const toque = Date.now() - Number(m[1]);
     return toque > fimDoRobo + 3000 ? Date.now() - toque : Infinity;
   };
-  const genteNoPc = DONO_UID && process.platform === 'win32' ? async () => {
+  // DESLIGADO em 10/12/2026 (o Vitor: "pode usar, que eu falei; deixa o robô ali pausado quando eu quiser mexer; terminando de usar o
+  // PC, eu dou play nele e ele pode usar"): o robô não espera mais por quem mexe no PC; quem quer mexer pausa na barra (ou na Central)
+  // e dá play depois. O código fica para ligar de novo (ESPERA_QUEM_MEXE = true)
+  const ESPERA_QUEM_MEXE = false;
+  const genteNoPc = ESPERA_QUEM_MEXE && DONO_UID && process.platform === 'win32' ? async () => {
     if (Date.now() < liberadoAte) return false;     // o Continuar da barra: começa agora, mesmo com o clique dele
     if (await msSemGente() >= SEM_MEXER_MS) return false;
     if (!pausaPorGente && !pausaLocal.estaPausado('alterdata')) {
