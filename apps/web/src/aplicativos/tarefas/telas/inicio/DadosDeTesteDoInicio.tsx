@@ -9,6 +9,7 @@ import { useNovidade } from '../../../../comum/novidades';
 import { simularEmailPrincipal } from '../../casca/simulacaoDoEmailPrincipal';
 import { useOperador } from '../../casca/operador';
 import { useNaEquipe } from './useNaEquipe';
+import { useTesteDaMesaNoInicio } from '../../casca/mesa/useMesaDoTreino';
 
 export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof useInicio>['teste'] }) {
   const s = useSaudacaoSimulada();
@@ -23,6 +24,9 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
   const [nadstal, setNadstal] = useState(false);
   // o sexo da pessoa (o "um"/"uma" da carta), do cadastro dela em Usuários: pela conta (o e-mail), nunca pelo nome
   const eu = useNaEquipe(op?.email);
+  // o Chamar na mesa (10/12/2026): o teste de duas abas, numa o júnior chama e na outra o supervisor recebe
+  const mesa = useTesteDaMesaNoInicio();
+  const chamarNaMesa = useNovidade('chamar-na-mesa');
   const fecharNadstal = useCallback(() => setNadstal(false), []);
   return (
     <>
@@ -57,6 +61,15 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
         // a janela obrigatória do e-mail, como quem entra pelo nome@nilma.local vê ao atualizar (Vitor, 16/11/2026: "dEIXA AQUI,
         // PRA EU COLOCAR A POPUP OBRIGANDO O EMAIL"); simulação: não grava nada nem troca o login
         ...(emailPrincipal ? ['separador' as const, { rotulo: 'E-mail pessoal: pedir agora', icone: 'envelope' as const, onClick: () => simularEmailPrincipal('so-nome') }] : []),
+        ...(chamarNaMesa ? [
+          'separador' as const,
+          { rotulo: 'Chamar na mesa: teste de duas abas', icone: 'atendimento' as const, marcado: mesa.ligado, onClick: () => mesa.ligar(!mesa.ligado) },
+          ...(mesa.ligado ? [
+            { rotulo: 'Nesta aba: júnior (chama)', icone: 'usuario' as const, marcado: mesa.lado === 'junior', onClick: () => mesa.mudarLado('junior') },
+            { rotulo: 'Nesta aba: supervisor (recebe)', icone: 'usuario' as const, marcado: mesa.lado === 'supervisor', onClick: () => mesa.mudarLado('supervisor') },
+            { rotulo: 'Apagar as chamadas de teste', icone: 'x' as const, onClick: mesa.limpar },
+          ] : []),
+        ] : []),
         ...(t.tarefas ? [
           'separador' as const,
           { rotulo: 'Agir como: eu' + (op ? ' (' + op.nome + ')' : ''), icone: 'usuario' as const, marcado: !agindo, onClick: () => t.agirComo(null) },

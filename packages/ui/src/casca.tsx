@@ -90,6 +90,8 @@ export function Casca(p: {
   acoes?: ReactNode;
   /** o seletor de tema no pé da gaveta ☰ (false: o app tem a página do usuário e o tema fica lá — a Tarefas) */
   temaNaGaveta?: boolean;
+  /** um item logo abaixo do Início na gaveta ☰ (a Tarefas: o Chamar na mesa do júnior, 10/12/2026); recebe o fechar da gaveta */
+  noAltoDaGaveta?: (fechar: () => void) => ReactNode;
   /** itens no pé da gaveta ☰, logo acima da versão (a Tarefas: os Feedbacks); recebe o fechar da gaveta */
   peDaGaveta?: (fechar: () => void) => ReactNode;
   /** mais pedaços da trilha depois da empresa ("Sistema / Empresa / …") */
@@ -371,6 +373,7 @@ export function Casca(p: {
               {p.contadorDoInicio && <span className="menu-contador drawer-contador" title="Avisos novos no mural">{p.contadorDoInicio}</span>}
             </button>
           )}
+          {p.noAltoDaGaveta?.(fecharGaveta)}
           {p.aplicativos && p.aplicativos.length > 0 && (
             <>
               {!p.semInicio && <hr className="drawer-sep" />}

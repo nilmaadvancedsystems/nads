@@ -85,3 +85,5 @@ export * as saudacao from './regras/saudacao';
 export * as reunioes from './regras/reunioes';
 export * from './regras/historicosDoContabil';
 export * from './regras/insights';
+// o "Chamar na mesa" do treinamento (10/12/2026): o júnior chama o supervisor, que responde "Já vou" ou pede 1, 5 ou 10 min
+export * as mesa from './mesa';

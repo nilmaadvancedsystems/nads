@@ -1123,6 +1123,63 @@ service cloud.firestore {
         allow delete: if escreveAvisos();
       }
     }
+    // o Chamar na mesa do treinamento (10/12/2026: "Quem é júnior, no início e no menu lateral vai ter algo para chamar"): o júnior
+    // chama o supervisor dele (nadsMesaPares/{juniorUid}, que só o admin marca em Configurações › Usuários); o supervisor responde
+    // (Já vou ou 1, 5 ou 10 min); o júnior encerra (Entendido ou cancelar). Só os dois e o admin leem a chamada. O print marcado
+    // fica em nadsMesa/{id}/partes/imagem (data URL, até ~950 KB). apps/web/src/aplicativos/tarefas/dados/mesa.firestore.ts.
+    match /nadsMesaPares/{juniorUid} {
+      allow read: if membroNoNads();
+      allow create, update: if membroNoNads() && ehAdmin()
+        && request.resource.data.keys().hasOnly(['supervisorUid', 'por', 'em'])
+        && request.resource.data.supervisorUid is string && request.resource.data.supervisorUid.size() > 0 && request.resource.data.supervisorUid.size() <= 128
+        && request.resource.data.supervisorUid != juniorUid
+        && request.resource.data.por == request.auth.uid
+        && request.resource.data.em is string && request.resource.data.em.size() <= 40;
+      allow delete: if membroNoNads() && ehAdmin();
+    }
+    function chamadaNaMesaValida(d) {
+      return d.keys().hasOnly(['juniorUid', 'juniorNome', 'supervisorUid', 'supervisorNome', 'texto', 'temImagem', 'estado', 'aberta', 'criadaEm'])
+        && d.juniorUid == request.auth.uid
+        && exists(/databases/$(database)/documents/nadsMesaPares/$(request.auth.uid))
+        && d.supervisorUid == get(/databases/$(database)/documents/nadsMesaPares/$(request.auth.uid)).data.supervisorUid
+        && d.juniorNome is string && d.juniorNome.size() <= 120
+        && d.supervisorNome is string && d.supervisorNome.size() <= 120
+        && d.texto is string && d.texto.size() <= 2000
+        && d.temImagem is bool
+        && d.estado == 'chamado' && d.aberta == true
+        && d.criadaEm is string && d.criadaEm.size() <= 40;
+    }
+    function respostaNaMesaValida() {
+      let d = request.resource.data;
+      return resource.data.aberta == true && resource.data.supervisorUid == request.auth.uid
+        && d.diff(resource.data).affectedKeys().hasOnly(['estado', 'respondidaEm', 'minutos', 'vemAte', 'adiamentos'])
+        && d.estado in ['vindo', 'atendendo']
+        && d.respondidaEm is string && d.respondidaEm.size() <= 40
+        && (!('minutos' in d) || d.minutos in [1, 5, 10])
+        && (!('vemAte' in d) || (d.vemAte is string && d.vemAte.size() <= 40))
+        && (!('adiamentos' in d) || (d.adiamentos is int && d.adiamentos >= 0 && d.adiamentos <= 1000));
+    }
+    function encerramentoNaMesaValido() {
+      let d = request.resource.data;
+      return resource.data.aberta == true && resource.data.juniorUid == request.auth.uid
+        && d.diff(resource.data).affectedKeys().hasOnly(['estado', 'aberta', 'encerradaEm'])
+        && d.estado in ['entendido', 'cancelada'] && d.aberta == false
+        && d.encerradaEm is string && d.encerradaEm.size() <= 40;
+    }
+    match /nadsMesa/{id} {
+      allow read: if membroNoNads() && (resource.data.juniorUid == request.auth.uid || resource.data.supervisorUid == request.auth.uid || ehAdmin());
+      allow create: if membroNoNads() && chamadaNaMesaValida(request.resource.data);
+      allow update: if membroNoNads() && (respostaNaMesaValida() || encerramentoNaMesaValido());
+      allow delete: if ehDiretorAdmin();
+      match /partes/{parte} {
+        function daChamada() { return get(/databases/$(database)/documents/nadsMesa/$(id)).data; }
+        allow read: if membroNoNads() && (daChamada().juniorUid == request.auth.uid || daChamada().supervisorUid == request.auth.uid || ehAdmin());
+        allow create: if membroNoNads() && parte == 'imagem' && daChamada().juniorUid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['dados'])
+          && request.resource.data.dados is string && request.resource.data.dados.size() <= 950000;
+        allow delete: if ehDiretorAdmin();
+      }
+    }
     // as reuniões das Notificações do Início novo (13/11/2026): o Sênior pede (entra em-analise), o Diretor e o Dono marcam
     // direto (entra aprovada) e decidem (revisar, aprovar, recusar com a justificativa obrigatória, remarcar, encerrar); quem
     // pediu remarca, anexa o Problema e a Solução e finaliza depois de aprovada; os outros só respondem a presença e comentam.

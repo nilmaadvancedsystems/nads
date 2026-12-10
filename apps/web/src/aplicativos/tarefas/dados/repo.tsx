@@ -4,7 +4,7 @@ import type { empresas, entregas, tarefas, usuarios } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { RepoAcesso } from './acesso';
-import { repoDeBoletos, repoDaForestry, assinarRegimesDoEntregas, bancosDoEntregas, contatosDoEntregas, dadosDaEmpresaNoEntregas, versaoDosRegimesDoEntregas, gravarLeituraDoRobo, ouvirLeituraDoRobo, repoDaAreaCliente, repoDeAcesso, repoDoCadastro, repoDoDrive, repoDoGmail, repoDaSaude, repoDoPainelRobo, repoDaIA, repoDeFeedback, repoDeAvisos, repoDeReunioes, repoDasEntradas, assinarTesteDasEntradas, versaoDoTesteDasEntradas, testeDasEntradasLigado, ligarTesteDasEntradas, repoDeUso, repoDeParcelamentos, repoDeCategoriasDp, repoDoControleTributos, repoDoControleContabil, repoDoFatorR, repoDeLegislacaoDp, repoDoArquivoFisico, repoDoLcdpr, repoDoLancatudo, repoDoSci, repoDoArquivador, repoDosAgentes, repoDoFgts, repoDoAlterdata, repoDeEnviosDp, repoDoLoteDp, repoDoLoteFiscal, repoDasCartasDoFiscal, repoDeNfse, repoDoCaixa, repoDeHonorarios, repoDeContasPagar, repoDoSieg, repoPessoal, repoDoCofre, repoDeTarefasDelegadas, assinarTesteDoInicio, versaoDoTesteDoInicio, testeDoInicioLigado, ligarTesteDoInicio, agindoComoNoTeste, agirComoNoTeste, perfisFicticios, mudarPerfilFicticio, repoDaCarteira, assinarTesteDaCarteira, versaoDoTesteDaCarteira, testeDaCarteiraLigado, ligarTesteDaCarteira, repoDosInsights, repoDaConfigSci, repoDosPlanosSci, repoDoRhNet } from './fonte';
+import { repoDeBoletos, repoDaForestry, assinarRegimesDoEntregas, bancosDoEntregas, contatosDoEntregas, dadosDaEmpresaNoEntregas, versaoDosRegimesDoEntregas, gravarLeituraDoRobo, ouvirLeituraDoRobo, repoDaAreaCliente, repoDeAcesso, repoDoCadastro, repoDoDrive, repoDoGmail, repoDaSaude, repoDoPainelRobo, repoDaIA, repoDeFeedback, repoDeAvisos, repoDeReunioes, repoDasEntradas, assinarTesteDasEntradas, versaoDoTesteDasEntradas, testeDasEntradasLigado, ligarTesteDasEntradas, repoDeUso, repoDeParcelamentos, repoDeCategoriasDp, repoDoControleTributos, repoDoControleContabil, repoDoFatorR, repoDeLegislacaoDp, repoDoArquivoFisico, repoDoLcdpr, repoDoLancatudo, repoDoSci, repoDoArquivador, repoDosAgentes, repoDoFgts, repoDoAlterdata, repoDeEnviosDp, repoDoLoteDp, repoDoLoteFiscal, repoDasCartasDoFiscal, repoDeNfse, repoDoCaixa, repoDeHonorarios, repoDeContasPagar, repoDoSieg, repoPessoal, repoDoCofre, repoDeTarefasDelegadas, assinarTesteDoInicio, versaoDoTesteDoInicio, testeDoInicioLigado, ligarTesteDoInicio, agindoComoNoTeste, agirComoNoTeste, perfisFicticios, mudarPerfilFicticio, repoDaCarteira, assinarTesteDaCarteira, versaoDoTesteDaCarteira, testeDaCarteiraLigado, ligarTesteDaCarteira, repoDosInsights, repoDaConfigSci, repoDosPlanosSci, repoDoRhNet, repoDaMesa, mesaDoTeste, assinarTesteDaMesa, versaoDoTesteDaMesa, testeDaMesaLigado, ligarTesteDaMesa } from './fonte';
 import type { RepoCofre } from './cofre';
 import type { RepoAgentes } from './agentes';
 import type { RepoSieg } from './sieg';
@@ -587,4 +587,20 @@ export function useParcelamentos(): RepoParcelamentos {
   const repo = repoDeParcelamentos();
   useSyncExternalStore(repo.assinar, repo.versao, repo.versao);
   return repo;
+}
+
+/** As chamadas na mesa do treinamento (10/12/2026), ao vivo (o ⚡ troca pelo teste de duas abas). */
+export function useMesa() {
+  useSyncExternalStore(assinarTesteDaMesa, versaoDoTesteDaMesa, versaoDoTesteDaMesa);
+  const repo = repoDaMesa();
+  useSyncExternalStore(repo.assinar, repo.versao, repo.versao);
+  return repo;
+}
+
+/** O teste de duas abas do "Chamar na mesa" (o ⚡ do modo desenvolvedor): ligado, o lado desta aba e como trocar. */
+export function useTesteDaMesa() {
+  useSyncExternalStore(assinarTesteDaMesa, versaoDoTesteDaMesa, versaoDoTesteDaMesa);
+  const t = mesaDoTeste();
+  useSyncExternalStore(t.assinar, t.versao, t.versao);
+  return { ligado: testeDaMesaLigado(), ligar: ligarTesteDaMesa, lado: t.lado(), mudarLado: t.mudarLado, limpar: t.limpar };
 }

@@ -18,6 +18,7 @@ import { NotificacoesDoInicio } from './partes/NotificacoesDoInicio';
 import { PainelDoInicio } from './partes/PainelDoInicio';
 import { BotoesDasNotificacoes } from './partes/ReunioesDoInicio';
 import { DadosDeTesteDoInicio } from './DadosDeTesteDoInicio';
+import { BotaoDaMesaNoInicio } from '../../casca/mesa/BotaoDaMesa';
 import { useInicio } from './useInicio';
 import { useInicioNovo } from './useInicioNovo';
 
@@ -66,6 +67,8 @@ export function InicioNovo() {
         <BuscaDoInicio vm={vm} />
         {vm.exemplos && <span className="badge badge-neutral">Exemplos</span>}
         {mural.dev && <DadosDeTesteDoInicio teste={mural.teste} />}
+        {/* o Chamar na mesa do júnior (10/12/2026; a novidade 'chamar-na-mesa') */}
+        <BotaoDaMesaNoInicio />
         {/* a planilha antes dos botões: o botão principal sempre por último (Vitor, 13/11/2026: "Deixa o excel antes do botao
             principal, sempre botao principal por ultimo") */}
         <span ref={setLugarDoFim} className="ini-topo-lugar" />

@@ -7,6 +7,7 @@ import { aplicarTabelasCompactas, useRetorno } from '@nads/ui';
 import { useEffect, type ReactNode } from 'react';
 import { ColetaDeUso } from './casca/ColetaDeUso';
 import { MapaNaTela } from './casca/MapaNaTela';
+import { MesaDoTreino } from './casca/mesa/MesaDoTreino';
 import { TelasAbertas } from './casca/TelasAbertas';
 import { useCofreSozinho } from './casca/useCofreSozinho';
 import { OperadorProvider, operadorDaConta, useOperador } from './casca/operador';
@@ -85,6 +86,8 @@ export function AppTarefas() {
             <AvisosDeLiberacao admin={admin} />
             {/* o suporte de leitura (20/10/2026): o balão no canto de baixo, à direita, em toda tela */}
             <BalaoDoSuporte />
+            {/* o Chamar na mesa do treinamento (10/12/2026; só no modo desenvolvedor): os avisos do supervisor e os cartões, em toda tela */}
+            <MesaDoTreino />
             {/* o modo convidado no centro do topo, só no modo desenvolvedor (26/11/2026) */}
             <TrocaDeConvidado />
             {/* o mapa de uso do sistema (Gustavo, 20/10/2026): conta as visitas e os cliques, só com o interruptor ligado */}

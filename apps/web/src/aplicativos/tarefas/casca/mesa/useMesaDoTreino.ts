@@ -1,0 +1,135 @@
+// ViewModel do "Chamar na mesa" (10/12/2026): quem é júnior e quem supervisiona, as chamadas abertas de cada lado, o relógio do
+// tempo pedido e as ações. Usado pelo botão do Início e da gaveta ☰, pela janela de chamar, pelos cartões flutuantes e pelo popup
+// da foto de perfil. A novidade 'chamar-na-mesa' (só no modo desenvolvedor até o Vitor aprovar) liga tudo.
+import { tarefas, usuarios } from '@nads/core';
+import { useRetorno, type NomeIcone } from '@nads/ui';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useNovidade } from '../../../../comum/novidades';
+import { PESSOAS_DO_TESTE } from '../../dados/mesa';
+import { useAcesso, useAvisos, useMesa, useTesteDaMesa } from '../../dados/repo';
+import { useOperador } from '../operador';
+
+const m = tarefas.mesa;
+
+// ---------- a janela de chamar aberta (uma só, em qualquer tela) ----------
+let janela = false;
+const ouvintes = new Set<() => void>();
+const avisar = () => { for (const f of ouvintes) f(); };
+export function abrirChamarNaMesa() { janela = true; avisar(); }
+export function fecharChamarNaMesa() { janela = false; avisar(); }
+const assinarJanela = (f: () => void) => { ouvintes.add(f); return () => { ouvintes.delete(f); }; };
+export const useJanelaDaMesaAberta = () => useSyncExternalStore(assinarJanela, () => janela, () => false);
+
+/** A hora de agora, que anda de segundo em segundo enquanto `andando` (o relógio do "vem em 4:59"). */
+export function useAgora(andando: boolean): Date {
+  const [agora, setAgora] = useState(() => new Date());
+  useEffect(() => {
+    if (!andando) return;
+    const r = window.setInterval(() => setAgora(new Date()), 1000);
+    return () => window.clearInterval(r);
+  }, [andando]);
+  return andando ? agora : new Date();
+}
+
+export function useMesaDoTreino() {
+  const ligada = useNovidade('chamar-na-mesa');
+  const repo = useMesa();
+  const teste = useTesteDaMesa();
+  const acesso = useAcesso();
+  const { operador } = useOperador();
+  const { aviso, toast } = useRetorno();
+  const eu = repo.eu();
+  // no teste de duas abas, o lado desta aba diz quem ela é; de verdade, o nível do cadastro
+  const noTeste = teste.ligado && repo.exemplos;
+  const souJunior = ligada && (noTeste ? teste.lado === 'junior' : m.podeChamarNaMesa(operador?.nivel));
+  const supervisiona = ligada && (noTeste ? teste.lado === 'supervisor' : m.podeSupervisionar(operador?.nivel));
+  const { pares, carregados } = ligada ? repo.pares() : { pares: {}, carregados: false };
+  const equipe = acesso.equipe().lista;
+  const nomeDe = (uid: string) => Object.values(PESSOAS_DO_TESTE).find(p => p.uid === uid)?.nome || equipe.find(u => u.uid === uid)?.nome || '';
+  const uidDoSupervisor = souJunior && eu ? m.supervisorDe(eu.uid, pares) : null;
+  const supervisor = uidDoSupervisor ? { uid: uidDoSupervisor, nome: nomeDe(uidDoSupervisor) || 'seu supervisor' } : null;
+  const minhas = souJunior ? repo.minhas() : { carregadas: true, chamadas: [] };
+  const paraMim = supervisiona ? repo.paraMim() : { carregadas: true, chamadas: [] };
+  const algumaVindo = [...minhas.chamadas, ...paraMim.chamadas].some(c => c.estado === 'vindo');
+  const agora = useAgora(ligada && algumaVindo);
+  const recebidas = m.ordenarChamadas(paraMim.chamadas, agora);
+  const minha = m.ordenarChamadas(minhas.chamadas, agora)[0] || null;
+
+  const tentar = async (f: () => Promise<unknown>, ok?: string) => {
+    try { await f(); if (ok) toast(ok); return true; } catch (e) {
+      aviso({ tom: 'erro', titulo: 'Não deu certo', texto: e instanceof Error ? e.message : String(e) });
+      return false;
+    }
+  };
+
+  return {
+    ligada,
+    exemplos: repo.exemplos,
+    noTeste,
+    eu,
+    souJunior,
+    supervisiona,
+    paresCarregados: carregados,
+    supervisor,
+    agora,
+    /** a chamada aberta do júnior (uma por vez) */
+    minha,
+    /** as chamadas abertas para o supervisor, as que pedem aviso primeiro */
+    recebidas,
+    /** quantas pedem resposta agora (o número na foto de perfil) */
+    pedemResposta: recebidas.filter(c => m.precisaAvisar(c, agora)).length,
+    chamar: (texto: string, imagem: string | null) => supervisor
+      ? tentar(() => repo.chamar(supervisor, texto, imagem), 'Chamamos ' + supervisor.nome.split(' ')[0] + '.')
+      : Promise.resolve(false),
+    responder: (id: string, r: tarefas.mesa.RespostaDoSupervisor) => tentar(() => repo.responder(id, r), r === 'agora' ? 'Avisamos que você já vai.' : 'Avisamos que você vai em ' + r + ' min.'),
+    encerrar: (id: string, como: 'entendido' | 'cancelada') => tentar(() => repo.encerrar(id, como), como === 'entendido' ? 'Chamada encerrada.' : 'Chamada cancelada.'),
+    imagem: (id: string) => repo.imagem(id),
+  };
+}
+
+export type VmDaMesa = ReturnType<typeof useMesaDoTreino>;
+
+/** O teste de duas abas no ⚡ do Início (ligar, o lado desta aba e apagar). */
+export function useTesteDaMesaNoInicio() {
+  return useTesteDaMesa();
+}
+
+const ICONE_DO_TIPO: Record<string, NomeIcone> = { aviso: 'alert', reuniao: 'calendar', estudo: 'lampada', geral: 'mensagem' };
+
+/** Os comunicados mais novos para a pessoa, no popup da foto (os mesmos das Notificações do Início). */
+export function useComunicadosRecentes() {
+  const { operador } = useOperador();
+  const acesso = useAcesso();
+  const mural = useAvisos().lista();
+  const uid = acesso.equipe().lista.find(u => u.nome === operador?.nome)?.uid || '';
+  const veTodos = !!operador?.admin || operador?.nivel === 'diretor' || operador?.nivel === 'dono';
+  const agora = new Date();
+  return tarefas.ordenarAvisos(mural.avisos.filter(a => veTodos || tarefas.avisoParaMim(a, { uid, departamento: operador?.departamento })))
+    .slice(0, 5)
+    .map(a => ({ id: a.id, icone: ICONE_DO_TIPO[a.tipo || 'aviso'] || 'alert', titulo: a.titulo || a.texto.split('\n')[0].slice(0, 80), por: a.por, quando: tarefas.quandoFoi(a.em, agora), fixado: !!a.fixado }));
+}
+
+/**
+ * O supervisor do júnior em Configurações › Usuários (10/12/2026): quem pode ser (Pleno, Sênior, Diretor e o Dono, ativos), o
+ * gravado e o mudar. Pelo uid, nunca pelo nome.
+ */
+export function useSupervisorDoJunior(p: usuarios.Usuario) {
+  const mesa = useMesa();
+  const equipe = useAcesso().equipe().lista;
+  const { toast, aviso } = useRetorno();
+  const { pares, carregados } = mesa.pares();
+  const atual = pares[p.uid] || '';
+  const opcoes = equipe.filter(u => u.ativo && u.uid !== p.uid && m.podeSupervisionar(u.nivel)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  // o supervisor gravado que saiu da lista (inativo ou mudou de nível) ainda aparece, para não sumir calado
+  const fora = atual && !opcoes.some(u => u.uid === atual) ? equipe.find(u => u.uid === atual) : undefined;
+  return {
+    atual, carregados,
+    opcoes: [...(fora ? [{ uid: fora.uid, nome: fora.nome + ' (fora da lista)' }] : []), ...opcoes.map(u => ({ uid: u.uid, nome: u.nome }))],
+    async mudar(uid: string) {
+      try {
+        await mesa.salvarPar(p.uid, uid || null);
+        toast(uid ? 'Supervisor de ' + p.nome + ': ' + (equipe.find(u => u.uid === uid)?.nome || '') + '.' : p.nome + ' ficou sem supervisor.');
+      } catch (e) { aviso({ tom: 'erro', titulo: 'Não deu para salvar o supervisor', texto: e instanceof Error ? e.message : String(e) }); }
+    },
+  };
+}

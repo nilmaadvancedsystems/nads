@@ -10712,3 +10712,113 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 .lista-empresas-tabela .le-abrir{width:36px;}
 .lista-empresas-nome{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .lista-empresas-tabela td .icone,.lista-empresas-tabela td svg{color:var(--ink-faint);}
+
+/* ---------- O Chamar na mesa do treinamento (10/12/2026; a novidade 'chamar-na-mesa'): a janela do júnior com o print marcado,
+   os cartões no canto (o supervisor responde ali; o júnior vê o andamento) e as notificações no popup da foto de perfil ---------- */
+.mesa-janela{max-width:640px;}
+.mesa-ver-print{max-width:min(1100px,calc(100vw - 32px));}
+.mesa-ver-print img{display:block;max-width:100%;max-height:calc(100dvh - 200px);margin:0 auto;border-radius:8px;border:1px solid var(--border);}
+.mesa-janela-topo{display:flex;align-items:flex-start;gap:12px;padding:16px 16px 8px 20px;}
+.mesa-janela-topo > div{flex:1;min-width:0;}
+.mesa-janela-topo h3{margin:0;font-size:var(--fs-16,16px);}
+.mesa-janela-topo .hint{margin:2px 0 0;}
+.mesa-janela-icone{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:10px;background:var(--accent-soft);color:var(--accent);flex:none;}
+.mesa-janela-corpo{display:flex;flex-direction:column;gap:12px;padding:8px 20px 20px;}
+.mesa-janela-corpo p{margin:0;}
+.mesa-janela-pe{display:flex;align-items:center;gap:8px;margin-top:4px;}
+.mesa-rotulo{font-weight:600;font-size:var(--fs-13,13px);}
+.mesa-texto{width:100%;min-height:72px;resize:vertical;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--input-bg,var(--surface));color:var(--ink);font:inherit;}
+.mesa-texto:focus{outline:2px solid var(--accent-border,var(--accent));outline-offset:0;}
+.mesa-colar{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:22px 16px;border:1.5px dashed var(--border-strong);border-radius:10px;
+  color:var(--ink-muted);text-align:center;cursor:pointer;background:var(--surface-2);}
+.mesa-colar:hover,.mesa-colar.arrastando{border-color:var(--accent);color:var(--ink);background:var(--accent-soft);}
+.mesa-colar svg{width:26px;height:26px;color:var(--accent);}
+.mesa-colar .hint{font-size:var(--fs-12,12px);}
+.mesa-print{display:flex;flex-direction:column;gap:8px;}
+.mesa-print-ferramentas{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.mesa-print-tela{position:relative;width:100%;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface-3);line-height:0;}
+.mesa-print-tela canvas{display:block;touch-action:none;cursor:crosshair;max-width:100%;}
+.mesa-print-tela.ferramenta-texto canvas{cursor:text;}
+.mesa-print-texto{position:absolute;min-width:180px;padding:4px 8px;border:2px solid #e5252a;border-radius:4px;background:#fff;color:#e5252a;font:600 14px/1.3 system-ui,sans-serif;line-height:1.3;}
+.mesa-print-dica{margin:0;font-size:var(--fs-12,12px);}
+.btn.btn-sm{min-height:28px;padding:3px 10px;font-size:var(--fs-12,12px);gap:5px;}
+.btn.btn-sm svg{width:14px;height:14px;}
+.badge.badge-info{color:var(--info);border-color:var(--info);background:var(--info-soft);}
+.mesa-selo{white-space:nowrap;font-variant-numeric:tabular-nums;}
+.mesa-estado{display:flex;align-items:center;gap:10px;}
+.mesa-estado-frase{font-size:var(--fs-15,15px);font-weight:500;}
+.mesa-duvida{margin:0;padding:8px 12px;border-left:3px solid var(--accent);background:var(--surface-2);border-radius:0 8px 8px 0;white-space:pre-wrap;}
+.mesa-passos{display:flex;gap:6px;list-style:none;margin:0;padding:0;}
+.mesa-passos li{flex:1;display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;background:var(--surface-2);color:var(--ink-muted);font-size:var(--fs-12,12px);font-variant-numeric:tabular-nums;}
+.mesa-passos li.atual{background:var(--accent-soft);color:var(--ink);font-weight:600;}
+.mesa-passos li.feito{color:var(--success-ink,var(--success));}
+.mesa-passo-bola{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:var(--surface);border:1px solid var(--border);font-size:11px;flex:none;}
+.mesa-passos li.atual .mesa-passo-bola{background:var(--accent);border-color:var(--accent);color:#fff;}
+.mesa-passos li.feito .mesa-passo-bola{background:var(--success);border-color:var(--success);color:#fff;}
+/* os cartões no canto de cima, à direita (abaixo do cabeçalho), por cima das telas e abaixo das janelas */
+.mesa-cartoes{position:fixed;top:148px;right:16px;z-index:66;display:flex;flex-direction:column;gap:10px;width:min(380px,calc(100vw - 32px));pointer-events:none;}
+.mesa-cartao{pointer-events:auto;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-lg);padding:12px 14px;animation:mesa-entra .28s ease-out;}
+.mesa-cartao.supervisor{border-color:var(--danger);box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 22%,transparent),var(--shadow-lg);animation:mesa-entra .28s ease-out,mesa-pulsa 1.6s ease-in-out .3s infinite;}
+.mesa-cartao-topo{display:flex;align-items:center;gap:8px;}
+.mesa-cartao-topo b{flex:1;}
+.mesa-cartao-topo svg{color:var(--accent);width:18px;height:18px;}
+.mesa-cartao-frase{margin:8px 0 10px;font-size:var(--fs-13,13px);}
+.mesa-cartao-pe{display:flex;align-items:center;gap:6px;}
+@keyframes mesa-entra{from{opacity:0;transform:translateY(-8px) scale(.98);}to{opacity:1;transform:none;}}
+@keyframes mesa-pulsa{0%,100%{box-shadow:0 0 0 3px color-mix(in srgb,var(--danger) 22%,transparent),var(--shadow-lg);}50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--danger) 10%,transparent),var(--shadow-lg);}}
+@media (prefers-reduced-motion:reduce){.mesa-cartao,.mesa-cartao.supervisor{animation:none;}}
+.mesa-recebida{display:flex;flex-direction:column;gap:8px;}
+.mesa-recebida-topo{display:flex;align-items:center;gap:10px;}
+.mesa-recebida-quem{flex:1;min-width:0;display:flex;flex-direction:column;}
+.mesa-recebida-quem .hint{font-size:var(--fs-12,12px);}
+.mesa-avatar{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-weight:700;flex:none;}
+.mesa-recebida-texto{margin:0;padding:8px 10px;background:var(--surface-2);border-radius:8px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;font-size:var(--fs-13,13px);}
+.mesa-ver{align-self:flex-start;}
+.mesa-resposta{display:flex;gap:6px;}
+.mesa-resposta .btn{flex:1 1 auto;min-width:0;justify-content:center;white-space:nowrap;padding-left:8px;padding-right:8px;gap:5px;}
+.mesa-resposta .btn svg{width:14px;height:14px;}
+.mesa-resposta.compacta .btn{min-height:30px;padding:4px 8px;font-size:var(--fs-12,12px);}
+.mesa-botao-inicio{white-space:nowrap;font-variant-numeric:tabular-nums;}
+.drawer-mesa .drawer-contador{font-variant-numeric:tabular-nums;}
+/* o popup da foto de perfil */
+.perfil-popup-lugar{position:relative;}
+.perfil-popup-botao{position:relative;overflow:visible !important;}
+.perfil-popup-botao.ativo{outline:2px solid var(--accent);outline-offset:1px;}
+.perfil-popup-botao .gh-avatar-foto{border-radius:50%;}
+.perfil-popup-numero{position:absolute;top:-5px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--danger);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;
+  box-shadow:0 0 0 2px var(--header-bg,var(--surface));animation:mesa-numero 1.2s ease-in-out infinite;}
+@keyframes mesa-numero{50%{transform:scale(1.15);}}
+@media (prefers-reduced-motion:reduce){.perfil-popup-numero{animation:none;}}
+.perfil-popup{position:absolute;top:calc(100% + 8px);right:0;z-index:60;width:min(400px,calc(100vw - 24px));max-height:calc(100dvh - 80px);display:flex;flex-direction:column;
+  background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow-lg);overflow:hidden;animation:mesa-entra .18s ease-out;text-align:left;}
+.perfil-popup-topo{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--border);}
+.perfil-popup-topo > div{display:flex;flex-direction:column;line-height:1.25;}
+.perfil-popup-foto{width:36px;height:36px;cursor:default;overflow:hidden;}
+.perfil-popup-corpo{overflow:auto;padding:6px 0;}
+.perfil-popup-secao{display:flex;flex-direction:column;gap:6px;padding:8px 14px;}
+.perfil-popup-secao + .perfil-popup-secao{border-top:1px solid var(--border-muted,var(--border));}
+.perfil-popup-secao h4{display:flex;align-items:center;gap:6px;margin:0;font-size:var(--fs-12,12px);font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-muted);}
+.perfil-popup-secao .mesa-recebida{padding:10px;border:1px solid var(--border);border-radius:10px;}
+.perfil-popup-secao .mesa-recebida.pede{border-color:var(--danger);background:color-mix(in srgb,var(--danger) 5%,var(--surface));}
+.perfil-popup-item{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;margin:0 -8px;width:calc(100% + 16px);border:0;border-radius:8px;background:none;color:var(--ink);text-align:left;cursor:pointer;font:inherit;}
+.perfil-popup-item:hover{background:var(--hover-bg);}
+.perfil-popup-item > svg{flex:none;width:16px;height:16px;color:var(--ink-muted);}
+.perfil-popup-item-texto{flex:1;min-width:0;display:flex;flex-direction:column;}
+.perfil-popup-item-texto b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.perfil-popup-item-texto .hint{font-size:var(--fs-12,12px);}
+.perfil-popup-vazio{margin:2px 0;font-size:var(--fs-13,13px);}
+.perfil-popup-chamar{align-self:flex-start;}
+.perfil-popup-todas{align-self:flex-start;margin-left:-8px;}
+.perfil-popup-menu{display:flex;flex-direction:column;padding:6px;border-top:1px solid var(--border);background:var(--surface-2);}
+.perfil-popup-menu hr{margin:4px 0;border:0;border-top:1px solid var(--border);}
+.perfil-popup-menu-item{display:flex;align-items:center;gap:10px;padding:7px 10px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;}
+.perfil-popup-menu-item:hover{background:var(--hover-bg);}
+.perfil-popup-menu-item svg{width:16px;height:16px;color:var(--ink-muted);}
+.perfil-popup-marcado{margin-left:auto;color:var(--accent) !important;}
+.mesa-botao-inicio svg{color:var(--accent);}
+.mesa-botao-inicio.com-chamada{border-color:var(--accent);color:var(--accent);}
+/* as janelas do Chamar na mesa sem o recuo e o traço do .modal h3/.modal p de sempre */
+.modal .mesa-janela-topo h3{padding:0;border:0;font-size:var(--fs-16,16px);}
+.modal .mesa-janela-topo p,.modal .mesa-janela-corpo p{padding:0;}
+.modal .mesa-janela-topo{align-items:center;border-bottom:1px solid var(--border);padding:14px 14px 12px 18px;margin-bottom:6px;}
+.modal .mesa-janela-corpo{padding-top:8px;}

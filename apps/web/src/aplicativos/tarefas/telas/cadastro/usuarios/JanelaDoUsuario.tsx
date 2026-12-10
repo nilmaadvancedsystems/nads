@@ -12,6 +12,24 @@ import { useOperador } from '../../../casca/operador';
 import { useNovoUsuario } from './useNovoUsuario';
 import { EmpresasDaPessoa } from '../responsaveis/EmpresasDaPessoa';
 import type { VmUsuarios } from './useUsuariosDoNads';
+import { useNovidade } from '../../../../../comum/novidades';
+import { useSupervisorDoJunior } from '../../../casca/mesa/useMesaDoTreino';
+
+/**
+ * O supervisor do júnior no Chamar na mesa (10/12/2026: "Fabiana supervisiona o Matheus; Heverton supervisiona o Luiz Gabriel"):
+ * quem atende a chamada dele, entre os Plenos, Sêniores, Diretores e o Dono ativos. Pelo uid, nunca pelo nome; só o admin muda.
+ */
+function SupervisorDoJunior({ p, admin }: { p: usuarios.Usuario; admin: boolean }) {
+  const s = useSupervisorDoJunior(p);
+  return (
+    <Linha rotulo="Supervisor" dica="Quem atende o Chamar na mesa deste júnior.">
+      <select className="pessoal-select" value={s.atual} disabled={!admin || !s.carregados} aria-label={'Supervisor de ' + p.nome} onChange={ev => void s.mudar(ev.target.value)}>
+        <option value="">Sem supervisor</option>
+        {s.opcoes.map(u => <option key={u.uid} value={u.uid}>{u.nome}</option>)}
+      </select>
+    </Linha>
+  );
+}
 
 /** O link do convite (cadastro ou nova senha), para copiar e mandar à pessoa (15/10/2026). */
 function LinkDoConvite({ link, copiar, novo }: { link: string; copiar: () => void; novo?: { gerar: () => void; gerando: boolean } }) {
@@ -79,6 +97,8 @@ export function JanelaDoUsuario({ vm }: { vm: VmUsuarios }) {
   const [topico, setTopico] = useState<TopicoDaPessoa>('cargo');
   const p = vm.pessoa;
   const { operador } = useOperador();
+  // o supervisor do júnior (o Chamar na mesa, só com a novidade)
+  const mesa = useNovidade('chamar-na-mesa');
   if (!p) return null;
   const topicos: TopicoDaJanela<TopicoDaPessoa>[] = [
     { id: 'cargo', rotulo: 'Cargo', icone: 'briefcase' },
@@ -129,6 +149,7 @@ export function JanelaDoUsuario({ vm }: { vm: VmUsuarios }) {
               </select>
             </Linha>
           )}
+          {mesa && p.nivel === 'junior' && <SupervisorDoJunior p={p} admin={vm.admin} />}
         </Cartao>
       )}
       {/* o sexo (Vitor, 01/12/2026: "o um/uma vai do sexo da pessoa… se for homem, um, se for mulher, uma"): quem administra

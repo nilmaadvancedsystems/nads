@@ -17,6 +17,9 @@ import { useAvisoDosMeusFeedbacks } from './useAvisoDosMeusFeedbacks';
 import { CartaoDaEmpresa } from './CartaoDaEmpresa';
 import { useCorreioDeTarefas } from './useCorreioDeTarefas';
 import { useMuralNovo } from './useMuralNovo';
+import { useNovidade } from '../../../comum/novidades';
+import { PopupDoPerfil } from './mesa/PopupDoPerfil';
+import { ItemDaMesaNaGaveta } from './mesa/BotaoDaMesa';
 
 /**
  * O avatar no canto do cabeçalho (como o do Entregas e o do GitHub): as iniciais; aberto, a Minha página e sair. Sem o
@@ -24,6 +27,18 @@ import { useMuralNovo } from './useMuralNovo';
  * tarefas (28/10/2026: o delegador "irá estar em perfil"), logo depois da Minha conta.
  */
 function AvatarDaPessoa({ vm, abrirCentral }: { vm: ReturnType<typeof useCascaTarefas>; abrirCentral: () => void }) {
+  // as notificações na foto, em popup (10/12/2026, a novidade 'chamar-na-mesa': "essa aba de notificações eu quero trocar para a
+  // foto de perfil e em formato de popup"), com os mesmos itens do menu de antes embaixo
+  const popup = useNovidade('chamar-na-mesa');
+  if (popup) return (
+    <PopupDoPerfil nome={vm.perfil.nome} foto={vm.perfil.foto} itens={[
+      { rotulo: 'Minha conta', icone: 'usuario', onClick: () => vm.abrirPessoal('conta') },
+      { rotulo: 'Minhas tarefas', icone: 'checklist', onClick: abrirCentral },
+      ...(vm.podeDev ? [{ rotulo: 'Modo desenvolvedor', icone: 'settings' as const, marcado: vm.dev, onClick: () => vm.setDev(!vm.dev) }] : []),
+      'separador',
+      { rotulo: vm.perfil.sair, icone: 'logOut', onClick: vm.trocarPessoa },
+    ]} />
+  );
   return (
     <MenuSuspenso rotulo={vm.perfil.foto ? <img className="gh-avatar-foto" src={vm.perfil.foto} alt="" /> : vm.perfil.iniciais} className={'gh-avatar' + (vm.naPessoal ? ' ativo' : '')} dica={vm.perfil.nome} titulo={vm.perfil.nome} direita animado
       itens={[
@@ -81,6 +96,8 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
       lateral={!telaInteira && lateralDaPagina ? undefined : telaInteira || semLateral || vm.soAbas ? 'nenhuma' : undefined} larga={telaInteira || larga}
       acoes={telaInteira || vm.semTitulo || (empresa && !titulo) ? undefined : <LugarDasAcoes />} onSecao={lateralDaPagina ? lateralDaPagina.onSecao : empresa ? empresa.onPagina : vm.onSecao} onPagina={vm.onPagina} onInicio={vm.inicio} onAplicativos={vm.abrirInicio}
       contadorDoInicio={mural.naoLidos ? String(mural.naoLidos) : undefined}
+      // o Chamar na mesa do júnior, logo abaixo do Início (10/12/2026; a novidade 'chamar-na-mesa')
+      noAltoDaGaveta={fechar => <ItemDaMesaNaGaveta fechar={fechar} />}
       onEmpresa={vm.trocarPessoa} aplicativos={vm.aplicacoes} onAplicativo={vm.onAplicacao}
       cartaoNoTopo={empresa ? <CartaoDaEmpresa empresa={empresa} /> : undefined}
       topoDireita={<AvatarDaPessoa vm={vm} abrirCentral={vm.abrirTarefas} />}

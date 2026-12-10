@@ -32,6 +32,7 @@ export function useCascaTarefas(app: IdAplicacao, pagina: string) {
   // a tela "em desenvolvimento", sem abas. O Financeiro também (Vitor, 12/11/2026: "coloca o menu superior") e o DP ("para aumentar o espaço da tabela")
   // o Início novo (só no modo desenvolvedor) também (Vitor, 13/11/2026: "Menu superior abaixo do cabeçalho!")
   const inicioNovo = useNovidade('inicio-novo') && app === 'inicio';
+  const popupDasNotificacoes = useNovidade('chamar-na-mesa');
   const comAbas = inicioNovo || app === 'administrativo' || app === 'fiscal' || app === 'financeiro' || app === 'dp' || (app === 'carteira' && (a?.paginas.length ?? 0) > 1);
   // dentro das abas Ferramentas e Relatórios do Fiscal (02/12/2026), as páginas delas ficam na barra lateral
   const grupoDa = (id: string): 'ferramentas' | 'relatorios' | 'ponto' | null => (app === 'dp' && ehDoPonto(id) ? 'ponto' : app !== 'fiscal' ? null : FERRAMENTAS_DO_FISCAL.includes(id) ? 'ferramentas' : RELATORIOS_DO_FISCAL.includes(id) ? 'relatorios' : null);
@@ -90,7 +91,8 @@ export function useCascaTarefas(app: IdAplicacao, pagina: string) {
       ...(comColaboradores ? [{ id: OUTROS_COLABORADORES.id as string, rotulo: OUTROS_COLABORADORES.rotulo, icone: OUTROS_COLABORADORES.icone as NomeIcone, grupo: 1, ativa: listaDoInicio === OUTROS_COLABORADORES.id, contador: undefined }] : []),
     ]
       : comAbas && !emFerramentas ? [] : (a?.paginas || []).filter(p => !comAbas || grupoDa(p.id) === grupoAberto).map(p => ({ id: p.id, rotulo: p.rotulo, icone: p.icone, marca: p.marca === 'fgts' ? p.marca : undefined, grupo: p.secao ? 1 + [...new Set(a?.paginas.map(x => x.secao))].indexOf(p.secao) : 1, titulo: p.secao, ativa: p.id === pagina, travada: !!p.emDesenvolvimento })),
-    paginas: inicioNovo ? ABAS_DO_INICIO.map(x => ({ id: x.id, rotulo: x.rotulo, icone: x.icone as NomeIcone, ativa: x.id === abaDoInicio })) : comAbas ? [
+    // as Notificações saem das abas com o popup da foto de perfil (10/12/2026, a novidade 'chamar-na-mesa'); o Ver todas do popup ainda abre a página
+    paginas: inicioNovo ? ABAS_DO_INICIO.filter(x => !popupDasNotificacoes || x.id !== 'notificacoes' || abaDoInicio === 'notificacoes').map(x => ({ id: x.id, rotulo: x.rotulo, icone: x.icone as NomeIcone, ativa: x.id === abaDoInicio })) : comAbas ? [
       ...(a?.paginas || []).filter(p => !grupoDa(p.id)).map(p => ({ id: p.id, rotulo: p.rotulo, icone: p.icone as NomeIcone, marca: p.marca === 'fgts' ? undefined : p.marca, ativa: p.id === pagina })),
       ...(app === 'fiscal' ? [{ id: 'ferramentas', rotulo: 'Ferramentas', icone: 'wrench' as NomeIcone, ativa: grupoAberto === 'ferramentas' },
         // a aba Relatórios, ao lado da Ferramentas (02/12/2026): as cartas e os papéis para imprimir
