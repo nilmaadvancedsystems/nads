@@ -102,7 +102,11 @@ export function useMesaDoTreino() {
     recebidas,
     /** quantas pedem resposta agora (o número na foto de perfil) */
     pedemResposta: recebidas.filter(c => m.precisaAvisar(c, agora)).length,
-    chamar: (texto: string, imagem: string | null) => supervisor
+    // vendo como outra pessoa, nada grava: em vez de fingir que mandou, diz que não foi (Vitor, 10/12/2026: "Entrei no perfil de clara
+    // e mandei, cade")
+    chamar: (texto: string, imagem: string | null) => imitacao
+      ? (aviso({ tom: 'info', titulo: 'Nada foi enviado', texto: 'Vendo como ' + imitacao.perfil.nome.split(' ')[0] + ', a chamada não sai de verdade. Para testar até a ponta: Dados de teste → Chamar na mesa: testar com duas abas.' }), Promise.resolve(false))
+      : supervisor
       ? tentar(() => repo.chamar(supervisores, texto, imagem), texto.trim() || imagem ? 'Dúvida enviada para ' + supervisor.curto + '.' : 'Chamamos ' + supervisor.curto + '.')
       : Promise.resolve(false),
     responder: (id: string, r: tarefas.mesa.RespostaDoSupervisor) => tentar(() => repo.responder(id, r), r === 'agora' ? 'Avisamos que você já vai.' : 'Avisamos que você vai em ' + r + ' min.'),
