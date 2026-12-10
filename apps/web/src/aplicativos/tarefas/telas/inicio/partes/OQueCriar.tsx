@@ -3,17 +3,10 @@
 import { BotaoFechar, Icone, useJanela, type NomeIcone } from '@nads/ui';
 import { useRef } from 'react';
 
-const OPCOES: { id: 'tarefa' | 'documentos'; icone: NomeIcone; titulo: string; quando: string; exemplo: string }[] = [
-  {
-    id: 'tarefa', icone: 'checkCircle', titulo: 'Uma tarefa',
-    quando: 'Alguém precisa fazer um serviço. Tem prazo, a pessoa trabalha nela e conclui.',
-    exemplo: 'Ex.: conferir o balancete, lançar as notas, corrigir a folha.',
-  },
-  {
-    id: 'documentos', icone: 'clipe', titulo: 'Pedir documentos',
-    quando: 'Você precisa receber arquivos. Quem recebe só anexa e confirma; conclui sozinha.',
-    exemplo: 'Ex.: mandar o extrato, a nota fiscal, o recibo do cliente.',
-  },
+// o texto curto (Vitor, 10/12/2026: "deixa o texto resumido"; "nao precisa explicar o que e uma tarefa"; "pedir ou enviar documentos")
+const OPCOES: { id: 'tarefa' | 'documentos'; icone: NomeIcone; titulo: string; exemplo: string }[] = [
+  { id: 'tarefa', icone: 'checkCircle', titulo: 'Uma tarefa', exemplo: 'Conferir o balancete, lançar as notas, corrigir a folha.' },
+  { id: 'documentos', icone: 'clipe', titulo: 'Pedir ou enviar documentos', exemplo: 'O extrato, a nota fiscal, o recibo do cliente.' },
 ];
 
 export function OQueCriar({ escolher, fechar }: { escolher: (o: 'tarefa' | 'documentos') => void; fechar: () => void }) {
@@ -31,7 +24,6 @@ export function OQueCriar({ escolher, fechar }: { escolher: (o: 'tarefa' | 'docu
             <button key={o.id} type="button" className="ini-o-que-opcao" onClick={() => escolher(o.id)}>
               <span className="ini-o-que-icone"><Icone nome={o.icone} /></span>
               <b>{o.titulo}</b>
-              <span>{o.quando}</span>
               <span className="hint">{o.exemplo}</span>
             </button>
           ))}
