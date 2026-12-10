@@ -7,7 +7,7 @@ import { Icone, MenuSuspenso, type NomeIcone } from '@nads/ui';
 
 const OPCOES: { id: 'tarefa' | 'documentos'; icone: NomeIcone; titulo: string }[] = [
   { id: 'documentos', icone: 'clipe', titulo: 'Pedir ou enviar documentos' },
-  { id: 'tarefa', icone: 'checkCircle', titulo: 'Uma tarefa' },
+  { id: 'tarefa', icone: 'checkCircle', titulo: 'Tarefa' },
 ];
 
 export function BotaoDaNovaTarefa({ escolher }: { escolher: (o: 'tarefa' | 'documentos') => void }) {
