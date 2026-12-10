@@ -43,6 +43,14 @@ export function NovoComunicado({ fechar, tipo = 'aviso' }: { fechar: () => void;
               <MenuSuspenso rotulo={vm.rotuloDoTipo} className={ESCOLHA} titulo="O tipo do comunicado" flutuante largura={280}
                 itens={vm.opcoes.map(o => ({ rotulo: o.rotulo, icone: o.jeito === 'norma' ? 'clipe' : o.jeito === 'datas' ? 'calendar' : ICONE_DO_TIPO[o.tipo], marcado: o.marcada, onClick: () => vm.escolher(o) }))} />
             </Propriedade>
+            {/* os avisos prontos, cada um com a sua corujinha animada no popup (só no dev, 10/12/2026) */}
+            {vm.modelos.length > 0 && (
+              <Propriedade icone="lampada" rotulo="Aviso pronto">
+                <span className="ini-destino-setores">{vm.modelos.map(m => (
+                  <button key={m.valor} type="button" className={'chip-f' + (vm.modelo === m.valor ? ' on' : '')} aria-pressed={vm.modelo === m.valor} onClick={() => vm.usarModelo(m.valor)}>{m.rotulo}</button>
+                ))}</span>
+              </Propriedade>
+            )}
             {vm.norma && (
               <Propriedade icone="clipe" rotulo="PDF da norma">
                 <span className="ini-destino">

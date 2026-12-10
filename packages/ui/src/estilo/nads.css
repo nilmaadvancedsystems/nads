@@ -11324,6 +11324,51 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 [data-theme="dark"] .ini-quadro-item.vidro .ini-quadro-dia{background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);}
 /* o alfinete de verdade no canto do aviso fixado (10/12/2026) */
 .ini-quadro-item.vidro{overflow:visible;padding-left:22px;}
-.alfinete-real{position:absolute;left:-26px;top:-26px;z-index:2;transform:rotate(-18deg);filter:drop-shadow(1px 3px 2px rgba(0,0,0,.25));pointer-events:none;}
+.alfinete-real{position:absolute;left:-18px;top:-22px;z-index:2;transform:rotate(-20deg);pointer-events:none;}
 .alfinete-real svg{display:block;}
 @media (prefers-reduced-motion:no-preference){.ini-quadro-item.vidro:hover .alfinete-real{transform:rotate(-24deg) translateY(-1px);transition:transform .2s ease;}}
+/* a corujinha dos avisos prontos (10/12/2026): uma historinha em três cenas (começo, meio e fim), cada uma entra deslizando */
+.coruja-aviso{display:flex;flex-direction:column;align-items:center;margin:-6px 0 14px;padding:12px 10px 10px;border-radius:14px;
+  background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,#B0262D 9%,transparent),transparent 70%);}
+.coruja-aviso .cj-quadro{overflow:visible;animation:cj-entra .55s cubic-bezier(.34,1.56,.64,1) both;}
+@keyframes cj-entra{from{opacity:0;transform:translateX(26px) scale(.92);}to{opacity:1;transform:none;}}
+.cj-legenda{margin:8px 0 0;min-height:38px;max-width:300px;text-align:center;font-size:14px;font-weight:600;line-height:1.35;color:var(--ink);animation:cj-legenda .5s ease-out both;}
+@keyframes cj-legenda{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+.cj-pontos{display:flex;align-items:center;gap:6px;margin-top:6px;min-height:22px;}
+.cj-pontos span{width:7px;height:7px;border-radius:50%;background:color-mix(in srgb,var(--ink) 18%,transparent);transition:all .3s;}
+.cj-pontos span.foi{background:color-mix(in srgb,#B0262D 45%,transparent);}
+.cj-pontos span.on{width:20px;border-radius:4px;background:#B0262D;}
+.cj-de-novo{margin-left:8px;border:0;background:none;padding:2px 4px;font:inherit;font-size:12px;color:var(--ink-muted);cursor:pointer;text-decoration:underline;}
+/* a coruja respira e pisca; o cartum: o contorno escuro */
+.coruja-aviso .cj-coruja{transform-origin:100px 160px;animation:cj-respira 2.4s ease-in-out infinite;}
+@keyframes cj-respira{0%,100%{transform:scale(1);}50%{transform:scale(1.025,.98);}}
+.coruja-aviso .cj-coruja > path:not([stroke]),.coruja-aviso .cj-coruja > ellipse:not([opacity]),.coruja-aviso .cj-coruja > circle,.coruja-aviso path[fill="#7E1B20"]{stroke:#3B1518;stroke-width:3;stroke-linejoin:round;}
+/* os objetos de cada cena */
+.coruja-aviso .cj-digita path{stroke-dasharray:44;animation:cj-digita 1.4s steps(8) infinite;}
+@keyframes cj-digita{from{stroke-dashoffset:44;}to{stroke-dashoffset:0;}}
+.coruja-aviso .cj-tecla-e{animation:cj-tecla .3s ease-in-out infinite alternate;}
+.coruja-aviso .cj-tecla-d{animation:cj-tecla .3s ease-in-out .15s infinite alternate;}
+@keyframes cj-tecla{to{transform:translateY(3px);}}
+.coruja-aviso .cj-vibrar{animation:cj-vibrar .45s linear infinite;}
+@keyframes cj-vibrar{0%,100%{transform:rotate(0);}25%{transform:rotate(-8deg);}75%{transform:rotate(8deg);}}
+.coruja-aviso .cj-pisca-rapido{animation:cj-pisca-op .3s steps(2) infinite;}
+@keyframes cj-pisca-op{50%{opacity:0;}}
+.coruja-aviso .cj-selo{animation:cj-carimbo .5s .5s cubic-bezier(.34,1.56,.64,1) both;}
+@keyframes cj-carimbo{from{opacity:0;transform:scale(2.2) rotate(-20deg);}to{opacity:1;transform:none;}}
+.coruja-aviso .cj-gira{animation:cj-gira 6s linear infinite;}
+.coruja-aviso .cj-gira-rapido{animation:cj-gira .9s linear infinite;}
+@keyframes cj-gira{to{transform:rotate(360deg);}}
+.coruja-aviso .cj-toca{animation:cj-toca .22s linear infinite;}
+@keyframes cj-toca{0%,100%{transform:rotate(0);}25%{transform:rotate(-10deg);}75%{transform:rotate(10deg);}}
+.coruja-aviso .cj-vapor{animation:cj-vapor 2s ease-in-out infinite;opacity:0;}
+@keyframes cj-vapor{0%{opacity:0;transform:translateY(6px);}40%{opacity:.9;}100%{opacity:0;transform:translateY(-10px);}}
+.coruja-aviso .cj-gole{transform-origin:40px 126px;animation:cj-gole 2.6s ease-in-out infinite;}
+@keyframes cj-gole{0%,50%,100%{transform:none;}65%,85%{transform:translate(18px,-26px) rotate(-18deg);}}
+.coruja-aviso .cj-sobe{opacity:0;animation:cj-sobe 2s ease-in infinite;}
+@keyframes cj-sobe{0%{opacity:0;transform:translateY(0) scale(.5);}15%{opacity:1;transform:translateY(-8px) scale(1);}75%{opacity:1;transform:translateY(-54px);}90%,100%{opacity:0;transform:translateY(-60px) scale(1.5);}}
+.coruja-aviso .cj-zzz text{animation:cj-zzz 2.4s ease-in-out infinite;opacity:0;}
+.coruja-aviso .cj-zzz text:nth-child(2){animation-delay:.4s;}
+.coruja-aviso .cj-zzz text:nth-child(3){animation-delay:.8s;}
+@keyframes cj-zzz{0%{opacity:0;transform:translate(0,6px);}30%,70%{opacity:1;}100%{opacity:0;transform:translate(6px,-8px);}}
+.coruja-aviso .cj-balao{animation:cj-carimbo .45s .6s cubic-bezier(.34,1.56,.64,1) both;}
+@media (prefers-reduced-motion:reduce){.coruja-aviso *{animation:none !important;}}

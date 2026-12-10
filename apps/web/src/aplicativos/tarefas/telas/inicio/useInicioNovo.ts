@@ -404,7 +404,7 @@ export function useInicioNovo() {
     avisosNoQuadro: comunicados.filter(c => c.tipo !== 'reuniao' && (c.fixado || c.precisaReceber)).slice(0, 6).map(c => ({
       id: c.id, titulo: c.tituloNaLista, detalhe: [c.tipoRotulo, c.por, c.quandoFoi].filter(Boolean).join(' · '), em: c.em, fixado: !!c.fixado, precisaReceber: c.precisaReceber,
       // os detalhes da janela de vidro (10/12/2026)
-      texto: c.texto, por: c.por, quandoFoi: c.quandoFoi, tipoRotulo: c.tipoRotulo, destino: c.destino, link: c.link || '',
+      texto: c.texto, por: c.por, quandoFoi: c.quandoFoi, tipoRotulo: c.tipoRotulo, destino: c.destino, link: c.link || '', modelo: c.modelo,
     })),
     // as próximas: as reuniões aprovadas (ou remarcadas) e os comunicados de reunião, a mais perto primeiro
     reunioes: [
@@ -431,7 +431,7 @@ export function useInicioNovo() {
       ...reunioes.lista.filter(x => x.acoes.includes('confirmar') && x.minhaPresenca === null && x.pedirPresenca === true)
         .map(x => ({ tipo: 'reuniao' as const, id: x.id, titulo: x.titulo, texto: x.pauta, quem: x.criadaPor.nome, quando: x.quandoTexto })),
       ...comunicados.filter(c => c.precisaReceber)
-        .map(c => ({ tipo: 'aviso' as const, id: c.id, titulo: c.tituloNaLista, texto: c.texto, quem: c.por, quando: c.quandoFoi })),
+        .map(c => ({ tipo: 'aviso' as const, id: c.id, titulo: c.tituloNaLista, texto: c.texto, quem: c.por, quando: c.quandoFoi, modelo: c.modelo })),
     ],
     /** os avisos que a pessoa publicou, com quem recebeu e quem falta (a janela Meus avisos do admin) */
     meusAvisos,
@@ -499,6 +499,8 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
   const [data, setData] = useState('');
   const [hora, setHora] = useState('');
   const [texto, setTexto] = useState('');
+  // o aviso pronto escolhido (a corujinha do popup; só no dev, 10/12/2026)
+  const [modelo, setModelo] = useState<tarefas.ModeloDeAviso | ''>('');
   const [publicando, setPublicando] = useState(false);
   // o Diretor e o Dono pedem o Recebido e escolhem para quem é (todos, setores ou pessoas)
   const [pedeConfirmacao, setPedeConfirmacao] = useState(false);
@@ -516,7 +518,7 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
   const [ateData, setAteData] = useState('');
   const ate = d.prazoDaTela(ateData) || '';
   const norma = tipo === 'aviso' && jeito === 'norma';
-  const extras: tarefas.ExtrasDoComunicado = { tipo, titulo, link: tipo === 'aviso' ? '' : link, quando: tipo === 'reuniao' && dia && hora ? dia + 'T' + hora : '', pedeConfirmacao: devAviso ? tipo !== 'reuniao' : pedeConfirmacao, para, jeito, comPdf: norma && !!pdf, ...(devAviso && tipo !== 'reuniao' && ate ? { ate } : {}) };
+  const extras: tarefas.ExtrasDoComunicado = { tipo, titulo, link: tipo === 'aviso' ? '' : link, quando: tipo === 'reuniao' && dia && hora ? dia + 'T' + hora : '', pedeConfirmacao: devAviso ? tipo !== 'reuniao' : pedeConfirmacao, para, jeito, comPdf: norma && !!pdf, ...(devAviso && tipo !== 'reuniao' && ate ? { ate } : {}), ...(devAviso && modelo ? { modelo } : {}) };
   // o menu do Tipo: os jeitos do aviso (o aviso não tem link; a norma leva o PDF), o estudo e o comunicado
   // no dev, o aviso normal, o de datas (recesso) e o comunicado viram um só, o Comunicado (Vitor, 10/12/2026: "aviso normal,
   // recesso, comunicado, a mesma coisa, pode deixar em uma coisa so: Comunicado"); ficam a norma e o estudo
@@ -542,6 +544,14 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
     temLink: tipo !== 'aviso',
     async escolherPdf(f: File) { setPdf(await encolherAnexo(f)); },
     tirarPdf: () => setPdf(null),
+    /** os avisos prontos: escolher um preenche o título e o texto; de novo, desmarca */
+    modelos: devAviso && tipo === 'aviso' ? tarefas.MODELOS_DE_AVISO : [],
+    modelo,
+    usarModelo: (m: tarefas.ModeloDeAviso) => {
+      if (modelo === m) { setModelo(''); return; }
+      const x = tarefas.MODELOS_DE_AVISO.find(y => y.valor === m)!;
+      setModelo(m); setTitulo(x.titulo); setTexto(x.texto);
+    },
     titulo, setTitulo, maiorTitulo: tarefas.MAIOR_TITULO_DO_COMUNICADO,
     link, setLink, data, setData, hora, setHora, texto, setTexto,
     faltam: tarefas.MAIOR_AVISO - tarefas.limparAviso(texto).length,

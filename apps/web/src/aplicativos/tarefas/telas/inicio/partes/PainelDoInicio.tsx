@@ -11,6 +11,8 @@ import { useNovidade } from '../../../../../comum/novidades';
 import { SeloDoStatus } from '../../delegador/partes/SelosDaTarefa';
 import type { PessoaComFoto, useInicioNovo } from '../useInicioNovo';
 import { JanelaDeRemarcar } from './ReunioesDoInicio';
+import { CorujaDoAviso } from './CorujaDoAviso';
+import { tarefas } from '@nads/core';
 import { fecharPopupDeTeste, usePopupDeTeste } from '../../../casca/popupsDeTeste';
 import { usePendenciasDoInicio } from '../usePendenciasDoInicio';
 
@@ -76,13 +78,19 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
   // o exemplo do ⚡ Dados de teste (10/12/2026): a reunião pedindo a presença ou o aviso pedindo o Recebido; os botões só fecham
   const teste = usePopupDeTeste();
   const exemplo = teste === 'confirmar-reuniao' ? { tipo: 'reuniao' as const, id: 'exemplo', titulo: 'Fechamento de dezembro', texto: 'Os balancetes que faltam e as pendências do Felipe.', quem: 'Heverton', quando: 'sex., 12/12, 09:00' }
-    : teste === 'confirmar-aviso' ? { tipo: 'aviso' as const, id: 'exemplo', titulo: 'Expediente de fim de ano', texto: 'Nos dias 24 e 31 o escritório fecha às 13h.', quem: 'Direção', quando: 'hoje' } : null;
+    : teste === 'confirmar-aviso' ? { tipo: 'aviso' as const, id: 'exemplo', titulo: 'Expediente de fim de ano', texto: 'Nos dias 24 e 31 o escritório fecha às 13h.', quem: 'Direção', quando: 'hoje' }
+    // os avisos prontos com a corujinha (10/12/2026)
+    : teste?.startsWith('modelo-') ? (() => {
+      const m = tarefas.MODELOS_DE_AVISO.find(x => 'modelo-' + x.valor === teste)!;
+      return { tipo: 'aviso' as const, id: 'exemplo', titulo: m.titulo, texto: m.texto as string, quem: 'Direção', quando: 'agora', modelo: m.valor as tarefas.ModeloDeAviso };
+    })() : null;
   // no dev, a reunião a confirmar sai do calendário e fica só nas Notificações (Vitor, 10/12/2026: "coloca em notificacao")
   const p = (semNumero ? (exemplo?.tipo === 'reuniao' ? null : exemplo) : exemplo) || vm.paraConfirmar.find(x => !semNumero || x.tipo !== 'reuniao');
   const doExemplo = !!exemplo;
   // no dev, o aviso que pede o Recebido vira uma janela por cima de tudo, sem fechar, até marcar Recebido (Vitor, 10/12/2026:
   // "esse tipo de aviso, deixa em uma popup permanente ate ser marcado recebido")
   const avisoEmJanela = semNumero && p?.tipo === 'aviso' ? p : null;
+  const modeloDoPopup = (avisoEmJanela as { modelo?: tarefas.ModeloDeAviso } | null)?.modelo;
   const abrir = (id: string) => { vm.escolherComunicado(id); vm.mudarAba('notificacoes'); };
   // no dev, o aviso do quadro abre só os detalhes numa janela de vidro (Vitor, 10/12/2026: "nesse botao de abrir so vai ter os
   // detalhes em uma popup de vidro")
@@ -104,6 +112,7 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
       {avisoVisto && createPortal(
         <div className="modal-overlay pc-fundo pc-vidro-fundo" onClick={e => { if (e.target === e.currentTarget) setVendo(null); }}>
           <div className="modal pc pc-vidro" role="dialog" aria-modal="true" aria-labelledby="pc-vidro-titulo">
+            {avisoVisto.modelo && <CorujaDoAviso modelo={avisoVisto.modelo} />}
             <div className="pc-topo">
               <span className="pc-icone" aria-hidden="true"><Icone nome={avisoVisto.fixado ? 'alfinete' : 'sino'} /></span>
               <span className="pc-rotulo">{avisoVisto.tipoRotulo || 'Aviso'}</span>
@@ -130,6 +139,7 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
               <div className="modal-overlay pc-fundo">
                 {/* clean (Vitor, 10/12/2026: "quero algo mais clean"): o rótulo pequeno no alto, o título, o texto e o Recebido à direita */}
                 <div className="modal pc" role="alertdialog" aria-modal="true" aria-labelledby="pc-aviso-titulo">
+                  {modeloDoPopup && <CorujaDoAviso key={modeloDoPopup} modelo={modeloDoPopup} />}
                   <div className="pc-topo">
                     <span className="pc-icone" aria-hidden="true"><Icone nome="sino" /></span>
                     <span className="pc-rotulo">Comunicado</span>
@@ -323,35 +333,17 @@ function PendenciasDoInicio() {
  * meio — o Recebido (no aviso; na reunião, vale como "vou") ou, sem pendência, Abrir. No toque, o card só abre.
  */
 /**
- * O alfinete de verdade espetado no canto de cima, à esquerda, do aviso fixado (Vitor, 10/12/2026: "coloca realista, o alfinete do
- * lado esquerdo superior da box, removendo o icone"): a cabeça vermelha com brilho, a agulha de metal e a sombra no vidro.
+ * O alfinete espetado no canto de cima, à esquerda, do aviso fixado (Vitor, 10/12/2026: "o alfinete do lado esquerdo superior da box,
+ * removendo o icone"; depois "nao tao realista, dentro dos padroes do nads"): chapado, sem sombra.
  */
 function AlfineteRealista() {
   return (
     <span className="alfinete-real" aria-hidden="true">
-      <svg viewBox="0 0 40 52" width="30" height="39">
-        <defs>
-          <radialGradient id="alf-cabeca" cx="38%" cy="30%" r="70%">
-            <stop offset="0" stopColor="#ff8a80" />
-            <stop offset=".45" stopColor="#e0302a" />
-            <stop offset="1" stopColor="#8e1410" />
-          </radialGradient>
-          <linearGradient id="alf-agulha" x1="0" x2="1">
-            <stop offset="0" stopColor="#8d939b" />
-            <stop offset=".5" stopColor="#f1f3f5" />
-            <stop offset="1" stopColor="#6c727a" />
-          </linearGradient>
-          <radialGradient id="alf-colar" cx="40%" cy="35%" r="70%">
-            <stop offset="0" stopColor="#ff6b63" />
-            <stop offset="1" stopColor="#a5170f" />
-          </radialGradient>
-        </defs>
-        <ellipse cx="22" cy="49" rx="7" ry="2.2" fill="rgba(0,0,0,.22)" />
-        <path d="M19.2 30 L21 49 L22.8 30 Z" fill="url(#alf-agulha)" />
-        <ellipse cx="21" cy="29" rx="8" ry="3.2" fill="url(#alf-colar)" />
-        <path d="M15 14 Q21 22 27 14 L25.5 28 Q21 31 16.5 28 Z" fill="url(#alf-colar)" />
-        <circle cx="21" cy="12" r="10.5" fill="url(#alf-cabeca)" />
-        <ellipse cx="17" cy="8" rx="3.6" ry="2.4" fill="rgba(255,255,255,.75)" transform="rotate(-30 17 8)" />
+      {/* no padrão do nads (10/12/2026: "nao tao realista… nao precisa ter sombra nem ser em 3d"): chapado, o vermelho do N e a agulha prata */}
+      <svg viewBox="0 0 24 32" width="20" height="27">
+        <path d="M12 21 L12 31" stroke="#A9AEB5" strokeWidth="2" strokeLinecap="round" />
+        <path d="M7 13 h10 l2 6 H5 Z" fill="#8E1F25" />
+        <circle cx="12" cy="8" r="7" fill="#B0262D" />
       </svg>
     </span>
   );

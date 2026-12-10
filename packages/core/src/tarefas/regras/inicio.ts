@@ -31,6 +31,8 @@ export interface AvisoDoEscritorio {
   porUid?: string;
   /** até que dia o aviso fica nas notificações e no Painel, 'aaaa-mm-dd' (sem isto, fica sempre; Vitor, 10/12/2026: "escolher o tempo de quanto tempo vai ficar a notificacao, ate x data") */
   ate?: string;
+  /** o aviso pronto que deu origem (a corujinha animada do popup; 10/12/2026) */
+  modelo?: ModeloDeAviso;
   /** cada destinatário marca "Recebido" */
   pedeConfirmacao?: boolean;
   recebidos?: { uid: string; nome: string; em: string }[];
@@ -115,7 +117,24 @@ export function linkValido(link: string): boolean {
 }
 
 /** O que vai além do texto num comunicado novo. */
-export interface ExtrasDoComunicado { tipo: TipoDeComunicado; titulo: string; link: string; quando: string; pedeConfirmacao?: boolean; para?: DestinoDoAviso; jeito?: JeitoDoAviso; comPdf?: boolean; ate?: string }
+/**
+ * Os avisos prontos, cada um com a sua animação da corujinha no popup (Vitor, 10/12/2026: "Quero avisos pre prontos com animacoes na
+ * popup… faz uma animacao para cada um deles"). Escolher um preenche o título e o texto; dá para mudar antes de publicar.
+ */
+export const MODELOS_DE_AVISO = [
+  { valor: 'celular', rotulo: 'Uso de celular', titulo: 'Uso do celular no expediente',
+    texto: 'Durante o expediente, o celular fica no silencioso e longe da mesa. Ligações e mensagens urgentes, atenda rapidinho e volte ao trabalho. Obrigado pela colaboração!' },
+  { valor: 'redes', rotulo: 'Redes sociais', titulo: 'Redes sociais durante o expediente',
+    texto: 'Instagram, TikTok, WhatsApp pessoal e afins ficam para o intervalo e para depois do expediente. No horário de trabalho, o foco é nas tarefas.' },
+  { valor: 'cafe', rotulo: 'Tempo do café', titulo: 'O tempo do café',
+    texto: 'O café é de até 15 minutos, um de manhã e um à tarde. Aproveite, descanse e volte no horário para não sobrecarregar a equipe.' },
+  { valor: 'atraso', rotulo: 'Atrasos', titulo: 'Sobre os atrasos',
+    texto: 'Chegar no horário é respeito com a equipe. Se for atrasar, avise antes pelo grupo. Atrasos frequentes serão conversados com a direção.' },
+] as const;
+export type ModeloDeAviso = (typeof MODELOS_DE_AVISO)[number]['valor'];
+export const ehModeloDeAviso = (v: unknown): v is ModeloDeAviso => MODELOS_DE_AVISO.some(m => m.valor === v);
+
+export interface ExtrasDoComunicado { tipo: TipoDeComunicado; titulo: string; link: string; quando: string; pedeConfirmacao?: boolean; para?: DestinoDoAviso; jeito?: JeitoDoAviso; comPdf?: boolean; ate?: string; modelo?: ModeloDeAviso }
 
 /** O aviso ainda vale no dia ('aaaa-mm-dd'): sem o "fica até", sempre; com ele, até aquele dia inteiro. */
 export function avisoValeEm(a: Pick<AvisoDoEscritorio, 'ate'>, hoje: string): boolean {
@@ -136,7 +155,7 @@ export function problemaDoComunicado(texto: string, x: ExtrasDoComunicado): stri
 }
 
 /** Os campos de um comunicado novo para gravar (só os que têm valor; o aviso simples fica como o antigo). */
-export function camposDoComunicado(x: ExtrasDoComunicado): Partial<Pick<AvisoDoEscritorio, 'tipo' | 'titulo' | 'link' | 'quando' | 'pedeConfirmacao' | 'para' | 'jeito' | 'ate'>> {
+export function camposDoComunicado(x: ExtrasDoComunicado): Partial<Pick<AvisoDoEscritorio, 'tipo' | 'titulo' | 'link' | 'quando' | 'pedeConfirmacao' | 'para' | 'jeito' | 'ate' | 'modelo'>> {
   return {
     ...(x.tipo !== 'aviso' ? { tipo: x.tipo } : {}),
     ...(x.titulo.trim() ? { titulo: x.titulo.trim() } : {}),
@@ -147,6 +166,7 @@ export function camposDoComunicado(x: ExtrasDoComunicado): Partial<Pick<AvisoDoE
     ...(x.pedeConfirmacao ? { pedeConfirmacao: true } : {}),
     ...(x.para && x.para.tipo !== 'todos' ? { para: x.para } : {}),
     ...(x.ate && /^\d{4}-\d{2}-\d{2}$/.test(x.ate) ? { ate: x.ate } : {}),
+    ...(x.tipo === 'aviso' && ehModeloDeAviso(x.modelo) ? { modelo: x.modelo } : {}),
   };
 }
 

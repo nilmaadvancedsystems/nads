@@ -66,6 +66,11 @@ function DadosDeTesteDaCentral({ teste: t }: { teste: ReturnType<typeof useInici
         'separador',
         // os avisos (10/12/2026: "os avisos tbm deixa na area de teste"): a janela do Recebido
         { rotulo: 'Popup: aviso pedindo o Recebido', icone: 'alert', onClick: () => abrirPopupDeTeste('confirmar-aviso') },
+        // os avisos prontos, cada um com a sua corujinha animada (10/12/2026)
+        { rotulo: 'Popup: aviso pronto, celular', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-celular') },
+        { rotulo: 'Popup: aviso pronto, redes sociais', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-redes') },
+        { rotulo: 'Popup: aviso pronto, tempo do café', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-cafe') },
+        { rotulo: 'Popup: aviso pronto, atrasos', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-atraso') },
         'separador',
         ...itensDoCertificadoDeTeste(certSimulado),
         'separador',
