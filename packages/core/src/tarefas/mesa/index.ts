@@ -57,9 +57,12 @@ export interface ChamadaNaMesa {
 
 const primeiro = (nome: string) => nome.trim().split(/\s+/)[0] || nome;
 
-/** Quem chama: só o Júnior. */
-export function podeChamarNaMesa(nivel: Nivel | null | undefined): boolean {
-  return nivel === 'junior';
+/**
+ * Quem chama: todo colaborador com nível no cadastro (Vitor, 10/12/2026: "coloca o nome como "chama" onde nao somente quem e
+ * junior pode usar, mas outros colaboradores tbm"). Nos campos da chamada, "júnior" é quem chamou e "supervisor" quem atende.
+ */
+export function podeChamar(nivel: Nivel | null | undefined): boolean {
+  return !!nivel;
 }
 
 /** Quem pode supervisionar um júnior: Pleno, Sênior, Diretor ou Dono. */
@@ -77,14 +80,15 @@ export interface PessoaDaEquipe { uid: string; nome: string; email?: string; dep
 
 /**
  * Quem o júnior chama: o par do cadastro (Configurações › Usuários › Cargo › Supervisor), ou, sem par, os supervisores ativos
- * do departamento dele (Pleno, Sênior e Diretor), por nome, sem as contas de teste reservadas. Sempre pelo uid.
+ * do departamento dele (Pleno, Sênior e Diretor), por nome, sem as contas de teste reservadas. Sempre pelo uid. Sem ninguém no
+ * departamento (o único Sênior de um setor, por exemplo), os Diretores dos outros.
  */
 export function quemAtende(junior: { uid: string; departamento: string | null | undefined }, pares: ParesDaMesa, equipe: readonly PessoaDaEquipe[]): { uid: string; nome: string }[] {
   const par = supervisorDe(junior.uid, pares);
-  const doDepartamento = !junior.departamento ? [] : equipe
-    .filter(u => u.ativo && u.uid !== junior.uid && u.uid !== par && !ehPessoaReservada(u) && u.departamento === junior.departamento && supervisionaNoDepartamento(u.nivel))
-    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
-    .map(u => ({ uid: u.uid, nome: u.nome }));
+  const porNome = (l: PessoaDaEquipe[]) => l.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(u => ({ uid: u.uid, nome: u.nome }));
+  const outros = equipe.filter(u => u.ativo && u.uid !== junior.uid && u.uid !== par && !ehPessoaReservada(u));
+  const doDepartamento = !junior.departamento ? [] : porNome(outros.filter(u => u.departamento === junior.departamento && supervisionaNoDepartamento(u.nivel)));
+  if (!par && !doDepartamento.length) return porNome(outros.filter(u => u.nivel === 'diretor'));
   // o par primeiro (é o padrão), depois os do departamento: o júnior escolhe quem chamar (10/12/2026)
   return par ? [{ uid: par, nome: equipe.find(u => u.uid === par)?.nome || '' }, ...doDepartamento] : doDepartamento;
 }

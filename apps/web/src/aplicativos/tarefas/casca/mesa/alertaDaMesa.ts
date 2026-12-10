@@ -170,7 +170,7 @@ export async function testarAviso(): Promise<'ok' | 'sem-permissao' | 'sem-notif
   if (typeof Notification === 'undefined') return 'sem-notificacao';
   try { if (Notification.permission === 'default') await Notification.requestPermission(); } catch { /* segue */ }
   if (Notification.permission !== 'granted') return 'sem-permissao';
-  notificar('teste-da-mesa', 'Matheus chamou você na mesa', 'Teste do Chamar na mesa: é assim que o supervisor é avisado.', () => window.focus());
+  notificar('teste-da-mesa', 'Matheus chamou você na mesa', 'Teste do Chama: é assim que o supervisor é avisado.', () => window.focus());
   return 'ok';
 }
 

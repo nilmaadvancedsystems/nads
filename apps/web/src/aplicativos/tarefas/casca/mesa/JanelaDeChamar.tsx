@@ -86,11 +86,11 @@ export function JanelaDeChamar({ vm }: { vm: VmDaMesa }) {
   const temDuvida = !!texto.trim() || !!print;
   return (
     <div className="modal-overlay">
-      <div ref={ref} className="modal mesa-janela" role="dialog" aria-modal="true" aria-label="Chamar na mesa">
+      <div ref={ref} className="modal mesa-janela" role="dialog" aria-modal="true" aria-label="Chama">
         <header className="mesa-janela-topo">
           <div>
-            <h3>Chamar na mesa</h3>
-            <p className="hint">{!vm.candidatos.length ? 'Não há supervisor para chamar.' : aberta ? 'Chamada de ' + (aberta.supervisorNome || 'os supervisores') + '.' : vm.supervisor && vm.supervisor.nome === vm.supervisor.todos ? 'Avisamos na hora, e você vê quando vem.' : 'Avisamos todos; quem responder primeiro vem.'}</p>
+            <h3>Chama</h3>
+            <p className="hint">{!vm.candidatos.length ? 'Não há quem chamar.' : aberta ? 'Chamada de ' + (aberta.supervisorNome || 'os supervisores') + '.' : vm.supervisor && vm.supervisor.nome === vm.supervisor.todos ? 'Avisamos na hora, e você vê quando vem.' : 'Avisamos todos; quem responder primeiro vem.'}</p>
           </div>
           <BotaoFechar onClick={fecharChamarNaMesa} />
         </header>
@@ -115,7 +115,7 @@ export function JanelaDeChamar({ vm }: { vm: VmDaMesa }) {
 
         {!vm.supervisor && (
           <div className="mesa-janela-corpo">
-            <p>Não há Pleno, Sênior ou Diretor ativo no seu departamento. Peça para quem administra a equipe marcar o seu supervisor em <b>Configurações › Usuários › Cargo</b>.</p>
+            <p>Nenhum Pleno, Sênior ou Diretor ativo para chamar agora.</p>
           </div>
         )}
 

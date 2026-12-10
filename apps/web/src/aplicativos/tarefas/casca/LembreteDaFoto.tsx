@@ -63,7 +63,7 @@ export function LembreteDaFoto() {
           <span className="pc-rotulo">Perfil</span>
         </div>
         <h2 id="pc-foto-titulo" className="pc-titulo">{previa ? 'Ficou boa?' : 'Coloque a sua foto de perfil'}</h2>
-        <p className="pc-texto">{previa ? 'Salve para a equipe ver você no lugar das iniciais.' : 'A equipe reconhece você nas tarefas, nas notificações e no Chamar na mesa.'}</p>
+        <p className="pc-texto">{previa ? 'Salve para a equipe ver você no lugar das iniciais.' : 'A equipe reconhece você nas tarefas, nas notificações e quando você chama alguém.'}</p>
         <div className="pc-foto">
           <button type="button" className={'pc-foto-avatar' + (previa ? ' com-foto' : '')} onClick={() => arquivo.current?.click()} title="Escolher a foto">
             {previa ? <img src={previa} alt="" /> : iniciais(nome)}
