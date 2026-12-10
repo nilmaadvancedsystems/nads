@@ -11390,3 +11390,13 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 @keyframes cj-chega{from{opacity:0;transform:translateX(-120px);}to{opacity:1;transform:none;}}
 /* o notebook de frente: a luzinha do teclado enquanto digita (10/12/2026) */
 .coruja-aviso .cj-digita-luz{animation:cj-pisca-op .6s steps(2) infinite !important;}
+/* o comunicado do horário (10/12/2026): o megafone e as ondas, a folhinha virando, os ponteiros andando até a saída */
+.coruja-aviso .cj-megafone{transform-origin:0 0;animation:cj-grita .5s ease-in-out infinite alternate !important;}
+@keyframes cj-grita{from{transform:rotate(-4deg) scale(1);}to{transform:rotate(3deg) scale(1.06);}}
+.coruja-aviso .cj-onda{opacity:0;animation:cj-onda 1s ease-out infinite !important;}
+@keyframes cj-onda{0%{opacity:0;transform:translateX(-6px);}30%{opacity:1;}100%{opacity:0;transform:translateX(8px);}}
+.coruja-aviso .cj-folha-velha{transform-origin:0 -11px;animation:cj-vira-folha .7s .5s ease-in forwards !important;}
+@keyframes cj-vira-folha{to{transform:rotateX(90deg) translateY(-30px);opacity:0;}}
+.coruja-aviso .cj-folha{animation:cj-carimbo .5s 1s cubic-bezier(.34,1.56,.64,1) both !important;}
+.coruja-aviso .cj-ponteiro-ate{transform:rotate(0);animation:cj-ponteiro-ate 1.6s .3s cubic-bezier(.4,0,.2,1) forwards !important;}
+@keyframes cj-ponteiro-ate{to{transform:rotate(var(--ang));}}

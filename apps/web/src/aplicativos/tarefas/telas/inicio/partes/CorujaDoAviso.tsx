@@ -271,6 +271,52 @@ function CorujaDeCostas({ com }: { com: 'notebook' | 'celular' }) {
   );
 }
 
+/** o megafone do comunicado, com as ondas saindo */
+const Megafone = ({ x, y }: { x: number; y: number }) => (
+  <g transform={`translate(${x} ${y})`}>
+    <g className="cj-megafone">
+      <path d="M-14 -8 L18 -24 L18 24 L-14 8 Z" fill="#fff" stroke={TINTA} strokeWidth="3" strokeLinejoin="round" />
+      <ellipse cx="18" cy="0" rx="7" ry="24" fill={VERMELHO} stroke={TINTA} strokeWidth="3" />
+      <rect x="-22" y="-9" width="10" height="18" rx="3" fill={VERMELHO} stroke={TINTA} strokeWidth="3" />
+      <path d="M-6 8 l-4 16 h8 l3 -13" fill="#5B6068" stroke={TINTA} strokeWidth="2.5" strokeLinejoin="round" />
+    </g>
+    <g stroke={VERMELHO} strokeWidth="4" fill="none" strokeLinecap="round">
+      <path className="cj-onda" d="M34 -14 q8 14 0 28" />
+      <path className="cj-onda" style={{ animationDelay: '.25s' }} d="M44 -22 q12 22 0 44" />
+    </g>
+  </g>
+);
+
+/** a folhinha do calendário que vira até o dia 16 de dezembro */
+const Folhinha = ({ x, y }: { x: number; y: number }) => (
+  <g transform={`translate(${x} ${y})`}>
+    <rect x="-30" y="-30" width="60" height="62" rx="8" fill="#fff" stroke={TINTA} strokeWidth="3" />
+    <path d="M-30 -14 v-8 a8 8 0 0 1 8 -8 h44 a8 8 0 0 1 8 8 v8 Z" fill={VERMELHO} stroke={TINTA} strokeWidth="3" strokeLinejoin="round" />
+    <path d="M-14 -36 v12 M0 -36 v12 M14 -36 v12" stroke="#5B6068" strokeWidth="4" strokeLinecap="round" />
+    <text y="-17" textAnchor="middle" fontSize="10" fontWeight="800" fill="#fff">DEZ</text>
+    <g className="cj-folha">
+      <text y="20" textAnchor="middle" fontSize="28" fontWeight="800" fill={TINTA}>16</text>
+    </g>
+    <g className="cj-folha-velha"><rect x="-27" y="-11" width="54" height="40" fill="#fff" /><text y="20" textAnchor="middle" fontSize="28" fontWeight="800" fill={PRATA_ESCURA}>15</text></g>
+  </g>
+);
+
+/** o relógio que anda até a hora de sair: os pontinhos embaixo são os dias (quatro: segunda a quinta; um: a sexta) */
+const RelogioDaSaida = ({ x, y, hora, minuto, dias }: { x: number; y: number; hora: number; minuto: number; dias: number }) => {
+  const angH = ((hora % 12) + minuto / 60) * 30;
+  const angM = minuto * 6;
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <circle r="24" fill="#fff" stroke={VERMELHO} strokeWidth="4" />
+      {[0, 90, 180, 270].map(a => <line key={a} x1="0" y1="-19" x2="0" y2="-16" stroke={TINTA} strokeWidth="2" transform={`rotate(${a})`} />)}
+      <line className="cj-ponteiro-ate" style={{ ['--ang' as string]: angH + 'deg' }} x1="0" y1="0" x2="0" y2="-11" stroke={TINTA} strokeWidth="3.5" strokeLinecap="round" />
+      <line className="cj-ponteiro-ate" style={{ ['--ang' as string]: (angM + 720) + 'deg' }} x1="0" y1="0" x2="0" y2="-17" stroke={TINTA} strokeWidth="2.5" strokeLinecap="round" />
+      <circle r="3" fill={VERMELHO} />
+      <g transform={`translate(${-(dias - 1) * 5} 34)`}>{Array.from({ length: dias }, (_, i) => <circle key={i} cx={i * 10} cy="0" r="3.5" fill={VERMELHO} />)}</g>
+    </g>
+  );
+};
+
 /** uma coruja pequena (a mesma, em escala), para as cenas com a equipe */
 const Mini = ({ x, y, olhar, comCafe = false, className }: { x: number; y: number; olhar?: Olhar; comCafe?: boolean; className?: string }) => (
   <g transform={`translate(${x} ${y}) scale(.5)`}><g className={className}>
@@ -324,6 +370,14 @@ const HISTORIAS: Record<tarefas.ModeloDeAviso, Cena[]> = {
       <Mini x={-40} y={92} className="cj-chega" /><Mini x={-10} y={100} className="cj-chega cj-chega-2" /><Selo x={100} y={40} ok={false} /></> },
     { desenho: <><Maquina x={174} y={120} /><Mini x={70} y={70} olhar="feliz" comCafe /><Mini x={118} y={70} olhar="feliz" comCafe />
       <g transform="translate(-6 78) scale(.42)"><Coruja /><Notebook /></g><Selo x={36} y={40} /></> },
+  ],
+  // o comunicado do horário: a coruja anuncia no megafone; a folhinha vira para o dia 16; os dois relógios andam até a saída
+  // (18:00 de segunda a quinta, 17:30 na sexta) e o ✓
+  horario: [
+    // mais clean (Vitor, 10/12/2026: "nao precisa aglobar esse tanto de coisa"): uma ideia por cena
+    { desenho: <><Coruja olhar="feliz" /><Asa d={ASA_E} /><Asa d="M148 100 q18 -6 20 -26 q-16 2 -26 14 Z" /><Megafone x={150} y={72} /></> },
+    { desenho: <g transform="translate(100 92) scale(1.5)"><Folhinha x={0} y={0} /></g> },
+    { desenho: <><RelogioDaSaida x={62} y={78} hora={18} minuto={0} dias={4} /><RelogioDaSaida x={138} y={78} hora={17} minuto={30} dias={1} /></>, tempo: 3000 },
   ],
   // dormindo com o despertador tocando; avisa pelo celular que vai atrasar; no horário, ✓
   atraso: [

@@ -46,6 +46,7 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
         { rotulo: 'Popup: aviso pronto, redes sociais', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-redes') },
         { rotulo: 'Popup: aviso pronto, tempo do café', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-cafe') },
         { rotulo: 'Popup: aviso pronto, café com até 2 pessoas', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-cafe2') },
+        { rotulo: 'Popup: aviso pronto, horário de expediente', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-horario') },
         { rotulo: 'Popup: aviso pronto, atrasos', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-atraso') },
         // o comunicado fixado na tela inicial (10/12/2026): liga os avisos de exemplo, que trazem um fixado no Painel
         { rotulo: 'Comunicado fixado na tela inicial', icone: 'alfinete', marcado: t.avisos, onClick: () => t.ligar('avisos', !t.avisos) },

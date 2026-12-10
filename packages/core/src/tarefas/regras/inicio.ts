@@ -131,6 +131,9 @@ export const MODELOS_DE_AVISO = [
   // (Vitor, 10/12/2026: "Outro aviso: cafe no maximo 2 pessoas")
   { valor: 'cafe2', rotulo: 'Café: até 2 pessoas', titulo: 'No café, no máximo 2 pessoas',
     texto: 'Para o escritório não ficar vazio, vão ao café no máximo 2 pessoas por vez. Os outros esperam a dupla voltar.' },
+  // o comunicado do horário novo (Vitor, 10/12/2026: "faz uma animacao com esse comunicado")
+  { valor: 'horario', rotulo: 'Horário de expediente', titulo: 'Novo horário de expediente',
+    texto: 'A partir de 16/12/2026, o horário de expediente será:\n\nDe segunda a quinta-feira: das 07:30 às 11:00 e das 13:00 às 18:00.\nNas sextas-feiras: das 07:30 às 11:00 e das 13:00 às 17:30.\n\nContamos com a compreensão de todos! Juntos, seguimos fazendo a diferença.' },
   { valor: 'atraso', rotulo: 'Atrasos', titulo: 'Sobre os atrasos',
     texto: 'Chegar no horário é respeito com a equipe. Se for atrasar, avise antes pelo grupo. Atrasos frequentes serão conversados com a direção.' },
 ] as const;
