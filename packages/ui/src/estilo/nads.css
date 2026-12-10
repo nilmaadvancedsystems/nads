@@ -11192,3 +11192,7 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .ini-linha > .pessoa-foto{width:28px;height:28px;flex:none;font-size:11px;}
 /* o cliente no passo 2 dos documentos, maior (dev, 10/12/2026: "aumenta") */
 .ini-cliente-escolhido.ini-docs-empresa .ini-empresa{font-size:17px;font-weight:700;}
+/* o PDF num quadradinho com o ícone (dev, 10/12/2026) */
+.ini-anexos-pdfs li{width:76px;}
+.ini-anexos-pdfs .ini-pdf-capa{width:76px;height:76px;}
+.ini-anexos-pdfs li > .icon-btn{top:-6px;right:-6px;}
