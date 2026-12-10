@@ -316,8 +316,22 @@ def na_frente(h, x, y):
     no DP e a seleção nunca apareceu). Não cai: traz a Impressão para a frente e olha de novo; não deu, para e diz."""
     import alterdata_processo as proc
     for _ in range(3):
-        if _raiz_no_ponto(x, y) == h:
+        raiz = _raiz_no_ponto(x, y)
+        if raiz == h:
             return
+        # a dica (o "hint") de um botão em cima do ponto (10/12/2026, na 49: a TcxHintWindow do Recibo): tira o mouse de cima e,
+        # se ainda estiver lá, clica assim mesmo (a dica some no clique)
+        if 'hint' in classe(raiz).lower() or classe(raiz) == 'tooltips_class32':
+            try:
+                x0, y0, _, _ = win32gui.GetWindowRect(h)
+                mouse.move(coords=(x0 + 40, y0 + 12))
+            except Exception:
+                pass
+            time.sleep(.6)
+            r2 = _raiz_no_ponto(x, y)
+            if r2 == h or 'hint' in classe(r2).lower() or classe(r2) == 'tooltips_class32':
+                return
+            continue
         try:
             proc.trazer_para_frente(h)
         except Exception:
