@@ -218,6 +218,16 @@ const LIMITE_PEDIDO_UNICO = 5 * 1024 * 1024;
 const TAMANHO_PARTE = 8 * 1024 * 1024;   // múltiplo de 256 KB, como a API exige
 const SESSOES_PADRAO = require('path').join(__dirname, 'backup-drive-sessoes.json');
 
+// Um cabeçalho da resposta (10/12/2026): o google-auth-library 11 (gaxios 7) devolve os cabeçalhos como Headers do fetch
+// (r.headers.get('location')), não mais como objeto (r.headers.location). Lido do jeito antigo, o endereço do envio
+// retomável vinha vazio e o retrato semanal nunca subia ao Drive ("o Drive não devolveu o endereço do envio retomável").
+function cabecalho(headers, nome) {
+  if (!headers) return '';
+  if (typeof headers.get === 'function') return headers.get(nome) || '';
+  const chave = Object.keys(headers).find(k => k.toLowerCase() === nome.toLowerCase());
+  return chave ? headers[chave] : '';
+}
+
 function lerSessoes(arq) { try { return JSON.parse(require('fs').readFileSync(arq, 'utf8')) || {}; } catch (e) { return {}; } }
 function gravarSessoes(arq, obj) { try { require('fs').writeFileSync(arq, JSON.stringify(obj)); } catch (e) { /* sem o arquivo só perde a retomada entre reinícios */ } }
 
@@ -242,7 +252,7 @@ async function enviarArquivoRetomavel(o) {
       headers: { 'X-Upload-Content-Length': String(total), 'Content-Type': 'application/json; charset=UTF-8' },
       data: { name: o.nome, parents: [o.pastaId] },
     });
-    const uri = r.headers && (r.headers.location || r.headers.Location);
+    const uri = cabecalho(r.headers, 'location');
     if (!uri) throw new Error('o Drive não devolveu o endereço do envio retomável');
     const s = lerSessoes(sessoesArq); s[chave] = uri; gravarSessoes(sessoesArq, s);
     return uri;
@@ -252,7 +262,7 @@ async function enviarArquivoRetomavel(o) {
     const r = await pedir({ url: uri, method: 'PUT', headers: { 'Content-Length': '0', 'Content-Range': 'bytes */' + total } });
     if (r.status === 404) return -1;
     if (r.status >= 200 && r.status < 300) return total;
-    const m = /bytes=0-(\d+)/.exec((r.headers && (r.headers.range || r.headers.Range)) || '');
+    const m = /bytes=0-(\d+)/.exec(cabecalho(r.headers, 'range'));
     return m ? Number(m[1]) + 1 : 0;
   }
 
@@ -278,7 +288,7 @@ async function enviarArquivoRetomavel(o) {
           });
           if (r.status === 404) { uri = await abrirSessao(); enviado = 0; }   // sessão expirou: recomeça este arquivo
           else if (r.status === 308) {
-            const m = /bytes=0-(\d+)/.exec((r.headers && (r.headers.range || r.headers.Range)) || '');
+            const m = /bytes=0-(\d+)/.exec(cabecalho(r.headers, 'range'));
             enviado = m ? Number(m[1]) + 1 : enviado;
           } else enviado = total;
           ok = true;
@@ -349,7 +359,7 @@ function getDrive() {
   return drive;
 }
 
-module.exports = {
+module.exports = { cabecalho,
   PASTA_RAIZ, sanitizar, getDrive, pastaDoCliente, salvarArquivo, salvarArquivoComId, copiaJaNaOrigem, pastaRaiz, mesmoConteudo,
   garantirCaminho, garantirPasta, espelharPasta, enviarArquivoRetomavel,
 };

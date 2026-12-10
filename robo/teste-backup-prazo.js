@@ -7,7 +7,7 @@
 const fs = require('fs'), os = require('os'), path = require('path');
 const { escreverColecao, mapaValido, emParalelo, limparParciais, DESCOBRIR_A_CADA_MS } = require('./backup-firestore');
 const { rodarFilho, argsDaTentativa } = require('./backup-diario');
-const { espelharPasta } = require('./drive-arquivos');
+const { espelharPasta, enviarArquivoRetomavel, cabecalho } = require('./drive-arquivos');
 let total = 0, falhas = 0;
 const igual = (nome, a, b) => { total++; if (JSON.stringify(a) !== JSON.stringify(b)) { falhas++; console.log('FALHOU ', nome, JSON.stringify(a), '≠', JSON.stringify(b)); } };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bkp-'));
@@ -148,6 +148,27 @@ async function retrato(paralelo, mapa, janela) {
     } else {
       igual('desligado por fora: falha e diz que foi o SIGTERM', [rm.ok, rm.sinal, /SIGTERM/.test(rm.resumo)], [false, 'SIGTERM', true]);
     }
+  }
+
+  // o envio retomável ao Drive com a biblioteca de hoje (10/12/2026): os cabeçalhos vêm como Headers do fetch, não objeto.
+  // Lido do jeito antigo, o endereço da sessão vinha vazio e o retrato nunca subia ("o Drive não devolveu o endereço").
+  {
+    igual('cabeçalho: Headers do fetch', [cabecalho(new Headers({ Location: 'https://u/1' }), 'location'), cabecalho(new Headers({ range: 'bytes=0-9' }), 'range')], ['https://u/1', 'bytes=0-9']);
+    igual('cabeçalho: objeto (a biblioteca antiga), qualquer caixa', [cabecalho({ Location: 'a' }, 'location'), cabecalho({ range: 'b' }, 'range'), cabecalho(undefined, 'range')], ['a', 'b', '']);
+    const arq = path.join(tmp, 'banco-grande.json'); fs.writeFileSync(arq, 'abcdefghijklmnopqrstuvwxy');
+    const f = { criou: 0, recebido: 0 };
+    f.request = async req => {
+      if (req.method === 'POST') { f.criou++; return { status: 200, headers: new Headers({ location: 'https://upload/s9' }), data: {} }; }
+      const cr = req.headers['Content-Range'];
+      if (cr.startsWith('bytes */')) return { status: 308, headers: new Headers(f.recebido ? { range: 'bytes=0-' + (f.recebido - 1) } : {}) };
+      const m = /bytes (\d+)-(\d+)\/(\d+)/.exec(cr);
+      if (Number(m[1]) !== f.recebido) throw new Error('mandou fora de ordem: ' + cr);
+      f.recebido = Number(m[2]) + 1;
+      return f.recebido >= 25 ? { status: 200, headers: new Headers(), data: { id: 'x' } } : { status: 308, headers: new Headers({ range: 'bytes=0-' + m[2] }) };
+    };
+    let erro = '';
+    try { await enviarArquivoRetomavel({ cliente: f, caminho: arq, pastaId: 'P', nome: 'banco.json', sessoesArquivo: path.join(tmp, 'sessoes9.json'), tamanhoParte: 10, espera: async () => {} }); } catch (e) { erro = e.message; }
+    igual('Drive com Headers: abre a sessão e manda tudo, em ordem', [erro, f.criou, f.recebido], ['', 1, 25]);
   }
 
   fs.rmSync(tmp, { recursive: true, force: true });
