@@ -125,7 +125,7 @@ function maisExemplos(agora: Date, eu: Pessoa): TarefaDelegada[] {
   const t = (n: number, x: Omit<TarefaDelegada, 'id' | 'numero' | 'cliente' | 'descricao' | 'prazoHora' | 'concluidaEm' | 'pareceres' | 'anexos'> & Partial<TarefaDelegada>): TarefaDelegada =>
     ({ ...base, id: 'td-' + n, numero: n, cliente: x.clientes[0] || null, ...x });
   return [
-    t(5, { titulo: 'Fechar a folha de novembro', clientes: [alfa], prioridade: 'alta', prazo: dia(0), prazoHora: '17:00', status: 'andamento', criadaPor: savio, responsavel: eu, criadaEm: ha(30), atualizadaEm: ha(3),
+    t(5, { titulo: 'Fechar a folha de novembro', clientes: [alfa], prioridade: 'alta', prazo: dia(0), prazoHora: '17:00', lembreteMin: 1440, status: 'andamento', criadaPor: savio, responsavel: eu, criadaEm: ha(30), atualizadaEm: ha(3),
       pareceres: [{ por: 'Sávio', em: ha(3), texto: 'As horas extras do mês vieram na planilha anexada.' }],
       historico: [...criada(savio, eu, 30), { por: eu.nome, em: ha(10), texto: 'Iniciou a tarefa' }, { por: 'Sávio', em: ha(3), texto: 'Escreveu um parecer' }] }),
     t(6, { titulo: 'Conferir as notas de entrada', clientes: [beta], prioridade: 'normal', prazo: dia(0), status: 'pendente', criadaPor: heverton, responsavel: eu, criadaEm: ha(28), atualizadaEm: ha(28), historico: criada(heverton, eu, 28) }),

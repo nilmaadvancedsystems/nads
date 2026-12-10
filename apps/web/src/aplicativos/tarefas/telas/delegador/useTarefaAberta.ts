@@ -122,6 +122,9 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   // na caixinha, segue a tarefa; desmarcar e marcar de novo não perde as escolhas. Fora dela, os documentos (têm o fluxo deles) e
   // a etapa delegada (lá "em conjunto" é dividir as etapas da empresa)
   const conjuntoLigado = useNovidade('tarefa-em-conjunto');
+  // toda tarefa com prazo e o Adicionar lembrete (a novidade 'lembrete-do-prazo', só no dev; Vitor, 10/12/2026: "Toda tarefa tem um
+  // prazo... coloque um botao de adicionar lembrete, que vai aparecer em notificacoes")
+  const lembreteLigado = useNovidade('lembrete-do-prazo');
   const podeConjunto = conjuntoLigado && !pedido && !(tarefa && (d.pedeDocumentos(tarefa) || tarefa.etapaDelegada));
   const [conjuntoEscolhido, setConjuntoEscolhido] = useState<boolean | null>(null);
   const emConjunto = podeConjunto && (conjuntoEscolhido ?? !!r.participantes?.length);
@@ -279,6 +282,10 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     prazoNoDiaUtil: prazoUtil && prazoUtil !== prazo ? d.prazoParaTela(prazoUtil) : '',
     prazoHora: r.prazoHora,
     setPrazoHora: (prazoHora: string) => mudar({ prazoHora }),
+    /** o prazo obrigatório e o lembrete (só na nova, só no dev) */
+    comLembrete: lembreteLigado && ehNova && !pedido,
+    lembreteMin: r.lembreteMin || 0,
+    setLembrete: (lembreteMin: number) => mudar({ lembreteMin }),
     prioridades: d.PRIORIDADES,
     setPrioridade: (v: string) => { if (d.ehPrioridade(v)) mudar({ prioridade: v }); },
     opcoesDeStatus: d.STATUS.map(s => ({ valor: s.valor, rotulo: s.rotulo })),
@@ -592,6 +599,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
         return;
       }
       if (prazo === null) { setErro('O prazo não é uma data válida (dd/mm/aaaa).'); return; }
+      if (lembreteLigado && ehNova && !pedido && !prazo) { setErro('Coloque o prazo da tarefa.'); return; }
       if (dev && ehNova && !pedido && repete && !prazo) { setErro('Para repetir, coloque o prazo (a data da primeira vez).'); return; }
       if (dev && ehNova && !pedido && repete && vezes && !(Number(vezes) >= 1 && Number(vezes) <= tarefas.recorrencia.MAIS_VEZES)) { setErro('Repetir: de 1 a ' + tarefas.recorrencia.MAIS_VEZES + ' vezes.'); return; }
       const problema = d.problemaDaTarefa(final);

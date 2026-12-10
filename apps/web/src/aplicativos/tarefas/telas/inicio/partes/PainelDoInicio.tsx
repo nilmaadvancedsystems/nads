@@ -68,6 +68,8 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
   const cobrarLigado = useNovidade('cobrar-tarefa');
   // com a janela grande da cobrança (16/11/2026), o Cobrada da lista fica só o sino
   const discreta = useNovidade('cobranca-notificada');
+  // o Minhas tarefas sem o (n) ao lado do título (só no dev, com a central de notificações)
+  const semNumero = useNovidade('notificacoes-no-perfil');
   // o exemplo do ⚡ Dados de teste (10/12/2026): a reunião pedindo a presença ou o aviso pedindo o Recebido; os botões só fecham
   const teste = usePopupDeTeste();
   const exemplo = teste === 'confirmar-reuniao' ? { tipo: 'reuniao' as const, id: 'exemplo', titulo: 'Fechamento de dezembro', texto: 'Os balancetes que faltam e as pendências do Felipe.', quem: 'Heverton', quando: 'sex., 12/12, 09:00' }
@@ -169,7 +171,8 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
         {/* as pendências das certidões das empresas da pessoa (01/12/2026): só aparece quando há alguma */}
         <PendenciasDoInicio />
         {/* a dica "Passe o mouse em cima do aviso e marque recebido" saiu (27/11/2026: "remove isso") */}
-        <Cartao titulo={<>{vm.proximas.titulo} <span className="fraco num">({vm.proximas.total})</span></>}
+        {/* sem o número no dev (Vitor, 10/12/2026: "tira isso") */}
+        <Cartao titulo={<>{vm.proximas.titulo}{!semNumero && <> <span className="fraco num">({vm.proximas.total})</span></>}</>}
           acao={c.dia ? <button type="button" className="btn btn-ghost" onClick={() => c.escolher(null)}><Icone nome="x" />Todas</button>
             : <button type="button" className="btn btn-ghost" onClick={() => vm.mudarAba('tarefas')}>Ver todas<Icone nome="chevronRight" /></button>}>
           {vm.proximas.reunioes.map(r => (

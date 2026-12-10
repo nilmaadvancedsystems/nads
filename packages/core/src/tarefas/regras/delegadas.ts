@@ -109,6 +109,9 @@ export interface TarefaDelegada {
    * (aquela divide as etapas de uma empresa)
    */
   participantes?: Pessoa[];
+  /** o lembrete do prazo (Vitor, 10/12/2026: "coloque um botao de adicionar lembrete, que vai aparecer em notificacoes, e a pessoa
+   *  pode escolher o tempo antes do lembrete"): quantos minutos antes do prazo; sem o campo, sem lembrete */
+  lembreteMin?: number;
 }
 
 /** O que a pessoa preenche no cadastro da tarefa (a nova e a aberta). */
@@ -131,6 +134,8 @@ export interface Rascunho {
   recorrencia?: Recorrencia;
   /** a tarefa em conjunto: quem mais vê (sem o campo, não mexe; vazio, ninguém). Só quem criou muda */
   participantes?: Pessoa[];
+  /** o lembrete: minutos antes do prazo (0 ou sem o campo = sem lembrete) */
+  lembreteMin?: number;
 }
 
 /** Os documentos (13/11/2026): 'documentos' = requerer (quem recebe anexa e envia); 'envio' = quem delega manda os arquivos. */
@@ -913,6 +918,38 @@ export function cobrancasRecebidas(lista: readonly TarefaDelegada[], uid: string
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// o lembrete do prazo (Vitor, 10/12/2026): quantos minutos antes; chegou a hora, aparece nas Notificações de quem faz a tarefa
+// (e de quem criou, quando é a mesma pessoa) até ela ser concluída ou cancelada. O prazo sem hora conta às 18:00.
+
+/** As escolhas do "Adicionar lembrete", em minutos antes do prazo. */
+export const LEMBRETES: readonly { min: number; rotulo: string }[] = [
+  { min: 10, rotulo: '10 minutos antes' }, { min: 30, rotulo: '30 minutos antes' }, { min: 60, rotulo: '1 hora antes' },
+  { min: 120, rotulo: '2 horas antes' }, { min: 1440, rotulo: '1 dia antes' }, { min: 2880, rotulo: '2 dias antes' },
+];
+export const rotuloDoLembrete = (min: number): string => LEMBRETES.find(x => x.min === min)?.rotulo || min + ' minutos antes';
+/** O prazo sem hora conta às 18:00 (o fim do expediente). */
+export const HORA_DO_PRAZO_SEM_HORA = '18:00';
+
+/** Quando o lembrete toca, 'aaaa-mm-ddThh:mm' (hora local), ou '' sem prazo ou sem lembrete. */
+export function horaDoLembrete(t: Pick<TarefaDelegada, 'prazo' | 'prazoHora' | 'lembreteMin'>): string {
+  if (!t.prazo || !t.lembreteMin) return '';
+  const [a, m, d] = t.prazo.split('-').map(Number);
+  const [h, mi] = (t.prazoHora || HORA_DO_PRAZO_SEM_HORA).split(':').map(Number);
+  const x = new Date(a, m - 1, d, h, mi - t.lembreteMin);
+  const dois = (n: number) => String(n).padStart(2, '0');
+  return x.getFullYear() + '-' + dois(x.getMonth() + 1) + '-' + dois(x.getDate()) + 'T' + dois(x.getHours()) + ':' + dois(x.getMinutes());
+}
+
+/** Os lembretes que já tocaram para a pessoa (agora = 'aaaa-mm-ddThh:mm', hora local): as tarefas dela ainda abertas. */
+export function lembretesQueTocaram(lista: readonly TarefaDelegada[], uid: string, agora: string): { tarefa: TarefaDelegada; em: string }[] {
+  if (!uid) return [];
+  return lista.filter(t => t.responsavel.uid === uid && t.status !== 'concluida' && t.status !== 'cancelada')
+    .map(t => ({ tarefa: t, em: horaDoLembrete(t) }))
+    .filter(x => x.em && x.em <= agora)
+    .sort((a, b) => b.em.localeCompare(a.em));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // mais tempo para responder (16/11/2026: "assim que cobrar, não deixa o usuario sair enquanto nao responder a cobrança, faça
 // uma bela popup. Deixa com a opção 'Mais 5 minutos, + 10minutos'… E para quem cobrou aparece que o usuario pediu + 5 +10
 // minutos..., mas que tenha uma justificativa escrita"). O adiamento também vai nos pareceres (tipo 'adiamento', com os
@@ -1048,7 +1085,7 @@ export function rascunhoVazio(responsavel: Pessoa | null): Rascunho {
 
 export function rascunhoDe(t: TarefaDelegada): Rascunho {
   return { titulo: t.titulo, descricao: t.descricao, clientes: t.clientes, prioridade: t.prioridade, prazo: t.prazo, prazoHora: t.prazoHora, status: t.status, responsavel: t.responsavel,
-    ...(t.participantes?.length ? { participantes: t.participantes } : {}) };
+    ...(t.participantes?.length ? { participantes: t.participantes } : {}), ...(t.lembreteMin ? { lembreteMin: t.lembreteMin } : {}) };
 }
 
 /** O rascunho mudou alguma coisa da tarefa? */
@@ -1071,6 +1108,7 @@ export function nova(r: Rascunho, o: { id: string; numero: number; por: Pessoa; 
     ...(r.etapaDelegada ? { etapaDelegada: r.etapaDelegada } : {}),
     ...(r.tipo === 'documentos' || r.tipo === 'envio' ? { tipo: r.tipo } : {}),
     ...(r.recorrencia ? { recorrencia: r.recorrencia } : {}),
+    ...(r.lembreteMin && r.prazo ? { lembreteMin: r.lembreteMin } : {}),
   };
 }
 
@@ -1115,6 +1153,7 @@ export function mudar(antes: TarefaDelegada, r: Rascunho, por: Pessoa, em: strin
     concluidaEm, atualizadaEm: em, historico: noHistorico(antes.historico, linhas),
     ...(r.entrega !== undefined && r.entrega !== (antes.entrega ?? '') ? { entrega: r.entrega } : {}),
     ...(r.participantes && !mesmasPessoas(r.participantes, antes.participantes) ? { participantes: participantesLimpos(r.participantes, antes.criadaPor.uid) } : {}),
+    ...(r.lembreteMin !== undefined && (r.lembreteMin || 0) !== (antes.lembreteMin || 0) ? { lembreteMin: r.lembreteMin || 0 } : {}),
   };
 }
 
@@ -1134,6 +1173,7 @@ export function mudancasDoRascunho(inicial: Rascunho, r: Rascunho): Partial<Rasc
   if (r.status !== inicial.status) m.status = r.status;
   if ((r.responsavel?.uid || '') !== (inicial.responsavel?.uid || '')) m.responsavel = r.responsavel;
   if (!mesmasPessoas(r.participantes, inicial.participantes)) m.participantes = r.participantes || [];
+  if ((r.lembreteMin || 0) !== (inicial.lembreteMin || 0)) m.lembreteMin = r.lembreteMin || 0;
   return m;
 }
 

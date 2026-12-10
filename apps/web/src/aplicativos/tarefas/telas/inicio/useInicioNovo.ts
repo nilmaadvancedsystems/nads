@@ -212,6 +212,23 @@ export function useInicioNovo() {
       // as empresas da tarefa: o filtro Empresa da central de notificações (10/12/2026)
       empresas: c.tarefa.clientes.map(nomeDoCliente),
     }));
+  // os lembretes do prazo que já tocaram (a novidade 'lembrete-do-prazo', só no dev; Vitor, 10/12/2026: "adicionar lembrete, que vai
+  // aparecer em notificacoes"): as tarefas abertas de quem faz, até concluir
+  const lembreteLigado = useNovidade('lembrete-do-prazo');
+  const lembretes = (lembreteLigado ? d.lembretesQueTocaram(todas, uid, agoraLocal) : [])
+    .filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || x.tarefa.titulo.toLowerCase().includes(q))))
+    .map(x => {
+      const prazo = d.prazoComHora(x.tarefa) || d.prazoParaTela(x.tarefa.prazo);
+      const em = new Date(x.em).toISOString();
+      return {
+        id: x.tarefa.id + '|lembrete', tarefa: x.tarefa.id, titulo: x.tarefa.titulo,
+        curto: 'Lembrete: ' + x.tarefa.titulo, texto: 'Lembrete da tarefa ' + x.tarefa.titulo + ': o prazo é ' + prazo + ' (' + d.rotuloDoLembrete(x.tarefa.lembreteMin || 0) + ')',
+        trecho: 'O prazo é ' + prazo + (x.tarefa.prazoHora ? '' : ' (sem hora, às ' + d.HORA_DO_PRAZO_SEM_HORA + ')') + '.',
+        quando: dataHora(em), em, pessoa: comFoto(x.tarefa.criadaPor),
+        envolvidos: [x.tarefa.criadaPor, x.tarefa.responsavel].map(comFoto),
+        empresas: x.tarefa.clientes.map(nomeDoCliente),
+      };
+    });
   const dicaDoCobrada = (t: tarefas.delegadas.TarefaDelegada) => {
     const n = d.cobrancaAberta(t);
     return cobrancaNotificada && n ? d.dicaDaCobranca(n, dataHora(n.em)) : 'Cobraram uma atualização: abra a tarefa e responda';
@@ -374,6 +391,8 @@ export function useInicioNovo() {
     carregandoMural: !mural.carregados,
     /** as cobranças que a pessoa recebeu, a mais nova primeiro (aberta = ainda sem resposta); clicar abre a tarefa */
     cobrancas,
+    /** os lembretes do prazo que já tocaram (só no dev) */
+    lembretes,
     comunicados,
     comunicado: comunicados.find(c => c.id === comunicado) || (reunioes.lista.some(x => x.id === comunicado) ? null : comunicados[0]) || null,
     /** a reunião escolhida (o mesmo escolher dos comunicados: o id diz qual é) */

@@ -11109,3 +11109,8 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .ini-tarefa-resto.travado{filter:blur(3px);opacity:.45;pointer-events:none;user-select:none;}
 .ini-tarefa-dica{margin:0;}
 @media (prefers-reduced-motion:reduce){.ini-tarefa-resto{transition:none;}}
+/* o prazo com o lembrete da tarefa nova (dev, 10/12/2026) */
+.tdl-prazo-lembrete{display:flex;flex-direction:column;align-items:flex-start;gap:6px;}
+.tdl-lembrete{display:inline-flex;align-items:center;gap:4px;color:var(--accent);}
+.tdl-lembrete > svg{width:15px;height:15px;}
+.tdl-lembrete-add{padding-left:0;color:var(--accent);}

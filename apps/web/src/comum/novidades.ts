@@ -132,6 +132,9 @@ export const NOVIDADES = {
   /** o cliente da tarefa nova digitado (Vitor, 10/12/2026: "coloca um input de digitacao, o usuario pode colocar o numero direto e
    *  selecionar"; "Se for avulso ele pode continuar digitando e dar proximo"; "Nao existe tarefa sem cliente"): só no dev */
   'cliente-digitado': { desde: '10/12/2026', aprovada: false },
+  /** toda tarefa nova com prazo e o Adicionar lembrete (minutos antes), que aparece nas Notificações de quem faz (Vitor, 10/12/2026):
+   *  só no dev. O lembrete grava na criação (o campo lembreteMin); mudar depois ainda não */
+  'lembrete-do-prazo': { desde: '10/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

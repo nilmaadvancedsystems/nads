@@ -57,6 +57,36 @@ function DatasDaTarefa({ datas, envio = false }: { datas: readonly { rotulo: str
  * normal"): a chave Colocar prazo (desligada, a tarefa fica sem prazo e nada mais aparece); ligada, entram com animação a data e
  * a hora, nos campos do navegador (o calendário e o relógio dele). Desligar apaga a data e a hora.
  */
+/**
+ * O prazo obrigatório com o lembrete (a novidade 'lembrete-do-prazo', só no dev; Vitor, 10/12/2026: "Toda tarefa tem um prazo...
+ * coloque um botao de adicionar lembrete, que vai aparecer em notificacoes, e a pessoa pode escolher o tempo antes"): a data e a
+ * hora sempre à vista e, embaixo, o Adicionar lembrete com as escolhas de quanto tempo antes.
+ */
+function PrazoComLembrete({ vm }: { vm: Vm }) {
+  const iso = d.prazoDaTela(vm.prazoTexto) || '';
+  return (
+    <span className="tdl-prazo tdl-prazo-lembrete">
+      <span className="tdl-prazo-escolhas">
+        <input type="date" value={iso} aria-label="A data do prazo" required onChange={e => vm.setPrazo(d.prazoParaTela(e.target.value))} />
+        <input type="time" value={vm.prazoHora} aria-label="A hora do prazo" onChange={e => vm.setPrazoHora(e.target.value)} />
+      </span>
+      {vm.prazoNoDiaUtil && <span className="hint tdl-prazo-util">Não é dia útil: vai para {vm.prazoNoDiaUtil}</span>}
+      {vm.lembreteMin ? (
+        <span className="tdl-lembrete">
+          <Icone nome="sino" />
+          <MenuSuspenso rotulo={'Lembrete ' + tarefas.delegadas.rotuloDoLembrete(vm.lembreteMin)} className={ESCOLHA} titulo="Quanto tempo antes do prazo" flutuante largura={220}
+            itens={tarefas.delegadas.LEMBRETES.map(x => ({ rotulo: x.rotulo, marcado: x.min === vm.lembreteMin, onClick: () => vm.setLembrete(x.min) }))} />
+          <BotaoIcone pequeno icone="x" titulo="Tirar o lembrete" onClick={() => vm.setLembrete(0)} />
+        </span>
+      ) : (
+        <MenuSuspenso rotulo="Adicionar lembrete" icone="sino" className="btn btn-ghost tdl-lembrete-add" titulo="Quanto tempo antes do prazo" flutuante largura={220}
+          itens={tarefas.delegadas.LEMBRETES.map(x => ({ rotulo: x.rotulo, onClick: () => vm.setLembrete(x.min) }))} />
+      )}
+      {!!vm.lembreteMin && !vm.prazoHora && <span className="hint">Sem hora, o prazo conta às {tarefas.delegadas.HORA_DO_PRAZO_SEM_HORA}.</span>}
+    </span>
+  );
+}
+
 function PrazoDaTarefa({ vm }: { vm: Vm }) {
   const [marcado, setLigado] = useState(() => !!vm.prazoTexto || !!vm.prazoHora);
   // o Repetir põe a data de hoje quando não tem prazo: a caixinha acompanha
@@ -220,7 +250,7 @@ function Propriedades({ vm }: { vm: Vm }) {
     <div className="registro-props">
       {/* o prazo em branco, só para ler: some (Vitor, 13/11/2026: "Se o prazo nao foi preenchido, so oculta ele... nao deixa exposto") */}
       {!envio && !(travado && !vm.prazoTexto) && <Propriedade icone="clock" rotulo="Prazo">
-        {travado ? <span>{vm.prazoTexto ? vm.prazoTexto + (vm.prazoHora ? ' ' + vm.prazoHora : '') : '—'}</span> : !docs ? <PrazoDaTarefa vm={vm} /> : (
+        {travado ? <span>{vm.prazoTexto ? vm.prazoTexto + (vm.prazoHora ? ' ' + vm.prazoHora : '') : '—'}</span> : !docs ? (vm.comLembrete ? <PrazoComLembrete vm={vm} /> : <PrazoDaTarefa vm={vm} />) : (
           <span className="ini-prazo">
             <span className="chip-row">
               <button type="button" className={'chip-f' + (vm.prazoTexto === hoje ? ' on' : '')} aria-pressed={vm.prazoTexto === hoje} onClick={() => vm.setPrazo(vm.prazoTexto === hoje ? '' : hoje)}>Hoje</button>
