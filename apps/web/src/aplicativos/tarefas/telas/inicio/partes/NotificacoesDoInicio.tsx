@@ -259,15 +259,16 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
   const atual = FILTROS.find(f => f.id === filtro) || FILTROS[0];
   const empresas = [...new Set(linhas.flatMap(l => l.empresas || []))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
   const filtrosDaCentral = (
-    <div className="notif-busca-linha">
-      <label className="notif-busca">
-        <Icone nome="search" />
-        <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar nas notificações" aria-label="Buscar nas notificações" autoFocus />
-      </label>
-      <MenuSuspenso icone="funil" className={'btn btn-outline notif-filtro-menu' + (filtro !== 'todos' || empresa ? ' ativo' : '')} direita largura={280} titulo="Filtrar por tipo e empresa"
-        rotulo={<>{filtro === 'todos' && !empresa ? 'Filtro' : [filtro !== 'todos' ? atual.rotulo : '', empresa ? empresa.split(' · ')[0] : ''].filter(Boolean).join(' · ')}<span className="num">{conta(filtro)}</span></>}
+    <>
+      {/* a busca dentro do Filtro (Vitor, 10/12/2026: "coloca em filtro essa barra"), e o Filtro na linha das abas */}
+      <MenuSuspenso icone="funil" className={'btn btn-ghost notif-filtro-menu' + (filtro !== 'todos' || empresa || q ? ' ativo' : '')} direita largura={280} titulo="Filtrar por tipo e empresa"
+        rotulo={<>{filtro === 'todos' && !empresa && !q ? 'Filtro' : [q ? '"' + busca.trim() + '"' : '', filtro !== 'todos' ? atual.rotulo : '', empresa ? empresa.split(' · ')[0] : ''].filter(Boolean).join(' · ')}<span className="num">{conta(filtro)}</span></>}
         conteudo={fechar => (
           <div className="notif-filtro-caixa">
+            <label className="notif-busca">
+              <Icone nome="search" />
+              <input type="search" value={busca} onChange={e => setBusca(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') fechar(); }} placeholder="Buscar nas notificações" aria-label="Buscar nas notificações" autoFocus />
+            </label>
             <span className="notif-filtro-rotulo">Tipo</span>
             {FILTROS.map(f => (
               <button key={f.id} type="button" className="notif-filtro-opcao" aria-pressed={filtro === f.id} onClick={() => { setFiltro(f.id); fechar(); }}>
@@ -281,7 +282,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
             </select>
           </div>
         )} />
-    </div>
+    </>
   );
   // a caixa de entrada (Vitor, 10/12/2026: "nas notificacoes tenta seguir essa logica de inbox"; "arquivar, todas, enfim"):
   // Caixa de entrada (o que não foi arquivado, com o número do não lido), Todas e Arquivadas; o ponto azul no não lido; Marcar
@@ -311,8 +312,8 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
             ))}
             {/* o Hoje na linha das abas (Vitor, 10/12/2026: "coloca na linha de todas, arquivadas") */}
             <button type="button" className={'inbox-aba inbox-hoje' + (soHoje ? ' on' : '')} aria-pressed={soHoje} onClick={() => setSoHoje(v => !v)} title="Só as notificações de hoje">Hoje</button>
+            {filtrosDaCentral}
           </div>
-          {filtrosDaCentral}
           {aba !== 'arquivadas' && naAba.length > 0 && (
             <div className="inbox-acoes">
               <button type="button" className="btn btn-outline" onClick={() => caixa.ler(naAba.map(l => l.chave))}><Icone nome="check" />Marcar tudo como lido</button>

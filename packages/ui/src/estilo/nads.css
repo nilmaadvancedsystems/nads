@@ -11059,3 +11059,6 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 @media (hover:none){.inbox-mexer{opacity:1;}}
 .inbox-abas{align-items:center;}
 .inbox-hoje{margin-left:auto;}
+.inbox-abas .popover-wrap{margin-bottom:4px;}
+.inbox-abas .notif-filtro-menu{font-weight:500;}
+.notif-filtro-caixa .notif-busca{margin:2px 0 8px;}
