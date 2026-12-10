@@ -179,6 +179,12 @@ export function useInicioNovo() {
   const retornos = cobrancaNotificada ? d.retornosDasCobrancas(todas, uid) : [];
   // e o ok de quem cobrou na resposta (a novidade 'ok-na-resposta'; 24/11/2026: "que ela fique informada disso")
   const oks = useNovidade('ok-na-resposta') ? d.oksRecebidos(todas, uid) : [];
+  const primeiro = (nome: string) => (nome || '').trim().split(/\s+/)[0] || 'Alguém';
+  const frasesCurtas = (c: { nota: { por: string; tipo?: string }; icone: string }) =>
+    c.icone === 'sino' ? primeiro(c.nota.por) + ' cobrou atualização'
+    : c.icone === 'check' ? primeiro(c.nota.por) + ' deu ok na sua resposta'
+    : c.nota.tipo === 'adiamento' ? primeiro(c.nota.por) + ' pediu mais tempo'
+    : primeiro(c.nota.por) + ' respondeu à cobrança';
   const cobrancas = [
     ...recebidas.map(c => ({ tarefa: c.tarefa, nota: c.nota, pessoa: c.tarefa.criadaPor, aberta: c.aberta, icone: 'sino' as const, texto: c.nota.por + ' cobrou atualização da tarefa ' + c.tarefa.titulo })),
     ...retornos.map(c => ({
@@ -191,6 +197,9 @@ export function useInicioNovo() {
     .filter(c => aba !== 'notificacoes' || (!filtros.length && (!q || (c.texto + ' ' + c.nota.por).toLowerCase().includes(q))))
     .map(c => ({
       id: c.tarefa.id + '|' + c.nota.em + '|' + (c.nota.tipo || ''), tarefa: c.tarefa.id, aberta: c.aberta, icone: c.icone, texto: c.texto,
+      // a frase do sistema resumida (Vitor, 10/12/2026: "Clara respondeu a cobranca... Pronto. Nao precisa ter 1000 caracteres"):
+      // só o primeiro nome e o que fez; a tarefa e a resposta ficam no texto inteiro, ao abrir
+      curto: frasesCurtas(c),
       quando: dataHora(c.nota.em), quandoFoi: tarefas.quandoFoi(c.nota.em, agoraIso),
       // a foto de quem cobrou ou respondeu (pelo uid da tarefa) e a hora, para a central de notificações (10/12/2026)
       em: c.nota.em, pessoa: comFoto(c.pessoa),
