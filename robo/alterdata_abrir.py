@@ -171,6 +171,9 @@ def trazer_para_tela(prog, log=print):
             time.sleep(.8)
             x0, y0, x1, y1 = win32gui.GetWindowRect(h)
             mexeu.append('restaurei "' + tit[:40] + '"')
+        # maximizada (o Windows põe a borda em -8 ou -16, fora da área) está na tela: não mexe
+        if win32gui.IsZoomed(h):
+            continue
         w, hh = x1 - x0, y1 - y0
         cx, cy = (x0 + x1) // 2, (y0 + y1) // 2
         fora = not (ax0 <= cx < ax1 and ay0 <= cy < ay1) or x0 < ax0 - 8 or y0 < ay0 - 8 or x1 > ax1 + 8 or y1 > ay1 + 8

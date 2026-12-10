@@ -130,8 +130,14 @@ def filho(h, cls=None, txt=None):
 
 
 def clicar_janela(c, oque):
-    print('CLIQUE: ' + oque, flush=True)
     x0, y0, x1, y1 = win32gui.GetWindowRect(c)
+    try:
+        raiz = win32gui.GetAncestor(c, 2)
+    except Exception:
+        raiz = 0
+    if raiz and classe(raiz) == TELA:
+        na_frente(raiz, (x0 + x1) // 2, (y0 + y1) // 2)
+    print('CLIQUE: ' + oque, flush=True)
     mouse.click(coords=((x0 + x1) // 2, (y0 + y1) // 2))
     time.sleep(.4)
 
@@ -298,10 +304,47 @@ def por_nome(h, alvo, tipos=None, segundos=15):
     return esperar(achar, segundos)
 
 
-def clicar_item(e, oque):
+def _raiz_no_ponto(x, y):
+    try:
+        return win32gui.GetAncestor(win32gui.WindowFromPoint((int(x), int(y))), 2)   # GA_ROOT
+    except Exception:
+        return 0
+
+
+def na_frente(h, x, y):
+    """O ponto (x, y) tem de cair na Impressão de Processos (10/12/2026, na 49: a janela abriu atrás do DP, o clique no Recibo caiu
+    no DP e a seleção nunca apareceu). Não cai: traz a Impressão para a frente e olha de novo; não deu, para e diz."""
+    import alterdata_processo as proc
+    for _ in range(3):
+        if _raiz_no_ponto(x, y) == h:
+            return
+        try:
+            proc.trazer_para_frente(h)
+        except Exception:
+            pass
+        time.sleep(.6)
+    outra = _raiz_no_ponto(x, y)
+    falhar('a "Impressão de Processos" não veio para a frente (no ponto do clique está ' + classe(outra) + ' "' + texto(outra)[:60] + '")')
+
+
+def clicar_item(e, oque, h=None):
+    x, y = meio(e)
+    if h:
+        na_frente(h, x, y)
     print('CLIQUE: ' + oque, flush=True)
-    mouse.click(coords=meio(e))
+    mouse.click(coords=(x, y))
     time.sleep(.8)
+
+
+def radio_win32(h, comeco):
+    """A opção pelo Windows (TcxRadioButton é uma janela de verdade), quando a árvore da acessibilidade não a mostra."""
+    for c in filhos(h):
+        try:
+            if classe(c) == 'TcxRadioButton' and win32gui.IsWindowVisible(c) and norm(texto(c)).startswith(norm(comeco)[:50]):
+                return c
+        except Exception:
+            continue
+    return None
 
 
 def avancar(h, oque):
@@ -330,14 +373,30 @@ def selecionar(h):
     if not rec:
         diag('os botões: ' + ' | '.join(nome(e) for e in itens(h) if tipo(e) == 'Button')[:1200])
         falhar('não achei o Recibo na Impressão de Processos')
-    passo('Recibo')
-    clicar_item(rec, 'Recibo')
-    r = por_nome(h, 'Imprimir férias do funcionário selecionado, iniciadas no período', ('RadioButton',))
-    if not r:
-        diag('as opções: ' + ' | '.join(nome(e) for e in itens(h) if tipo(e) == 'RadioButton')[:1200])
-        falhar('não achei "Imprimir férias do funcionário selecionado, iniciadas no período"')
+    OPCAO = 'Imprimir férias do funcionário selecionado, iniciadas no período'
+    r = rw = None
+    for vez in range(2):
+        passo('Recibo' + (' (de novo: a seleção não apareceu)' if vez else ''))
+        clicar_item(rec, 'Recibo', h)
+        r = por_nome(h, OPCAO, ('RadioButton',), 10)
+        rw = None if r else radio_win32(h, OPCAO)
+        if r or rw:
+            break
+        rec = por_nome(h, 'Recibo', ('Button',), 3)
+        if not rec:
+            break
+    if not r and not rw:
+        diag('as opções: ' + ' | '.join(nome(e) for e in itens(h) if tipo(e) == 'RadioButton')[:600])
+        diag('os botões: ' + ' | '.join(nome(e) for e in itens(h) if tipo(e) == 'Button')[:600])
+        diag('as janelas dentro: ' + ' | '.join(sorted({classe(c) + ('"' + texto(c)[:40] + '"' if texto(c) else '') for c in filhos(h) if win32gui.IsWindowVisible(c)}))[:1200])
+        falhar('não achei "' + OPCAO + '"')
     passo('férias iniciadas no período ' + INICIO[:2] + '/' + INICIO[2:4] + '/' + INICIO[4:] + ' a ' + FIM[:2] + '/' + FIM[2:4] + '/' + FIM[4:])
-    clicar_item(r, 'férias iniciadas no período')
+    if r:
+        clicar_item(r, 'férias iniciadas no período', h)
+    else:
+        x0, y0, x1, y1 = win32gui.GetWindowRect(rw)
+        na_frente(h, (x0 + x1) // 2, (y0 + y1) // 2)
+        clicar_janela(rw, 'férias iniciadas no período')
     # como o Vitor: o cursor fica na data inicial; a data, ENTER, a final
     keyboard.send_keys('{HOME}' + INICIO + '{ENTER}{HOME}' + FIM, pause=0.05)
     time.sleep(.8)
@@ -351,7 +410,7 @@ def selecionar(h):
         falhar('não achei "Imprimir funcionários demitidos"')
     if not marcado(cb):
         passo('Imprimir funcionários demitidos')
-        clicar_item(cb, 'Imprimir funcionários demitidos')
+        clicar_item(cb, 'Imprimir funcionários demitidos', h)
         if marcado(cb) is False:
             falhar('"Imprimir funcionários demitidos" não ficou marcado')
     avancar(h, 'seleção das férias')
@@ -368,6 +427,7 @@ def empresa(h):
         diag('os campos: ' + ' | '.join(cls_uia(e) for e in itens(h) if tipo(e) == 'Edit')[:800])
         falhar('não achei o Código na Seleção de Empresas')
     passo('empresa ' + CODIGO)
+    na_frente(h, *meio(ed))
     mouse.click(coords=meio(ed))
     time.sleep(.2)
     keyboard.send_keys('{END}+{HOME}{DEL}' + str(int(CODIGO)) + '{ENTER}{ENTER}{ENTER}', pause=0.06)
