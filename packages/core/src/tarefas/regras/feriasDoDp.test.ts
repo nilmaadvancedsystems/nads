@@ -74,7 +74,7 @@ describe('os recibos de férias do DP (10/12/2026)', () => {
     expect(r.funcionarios.map(f => f.funcionario)).toEqual(['FULANA DE TESTE', 'BELTRANO EXEMPLO']);
     const [a, b] = r.funcionarios;
     expect(a.gozo).toEqual({ de: '01/06/2026', ate: '30/06/2026' });
-    expect(a.bruto).toBe(1333.33);
+    expect(a.bruto).toBe(1333.83);   // com o arredondamento: 1333,83 − 100,50 = o líquido
     expect(a.inss).toEqual([{ evento: 'INSS 06/2026', valor: 100.5 }]);
     expect(a.irrf).toBeNull();
     expect(a.liquido).toBe(1233.33);

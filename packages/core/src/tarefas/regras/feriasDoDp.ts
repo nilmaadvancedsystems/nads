@@ -115,7 +115,8 @@ function pelosRotulos(linhas: unknown[][]): FeriasDoFuncionario[] {
  *  começando no título; o nome na linha depois de "Funcionário:"; o gozo na linha de dados depois de "Período a ser gozado" (as datas
  *  em ordem: o aquisitivo, o gozo, o retorno); os eventos com o código de 3 dígitos entre "Descrição | Rendimentos | Descontos" e o
  *  "Detalhamento do Cálculo do INSS"; o INSS de cada mês no detalhamento (a data e, depois, a base, a alíquota e o valor); o líquido
- *  depois de "Líquido:". O bruto é a soma dos rendimentos sem o arredondamento (o 999, que só fecha o líquido em reais). */
+ *  depois de "Líquido:". O bruto é a soma de todos os rendimentos, com o arredondamento (o 999): bruto − INSS − IRRF = o líquido, e é o valor da
+ *  provisão na conta contábil 21303 (10/12/2026, conferido na 49). */
 function pelosRecibos(linhas: unknown[][]): FeriasDoFuncionario[] | null {
   const txt = (l: unknown[]) => l.map(c => normalizarTexto(cel(c)));
   const inicios = linhas.map((l, i) => (txt(l).some(t => /recibo de ferias/.test(t)) ? i : -1)).filter(i => i >= 0);
@@ -163,7 +164,7 @@ function pelosRecibos(linhas: unknown[][]): FeriasDoFuncionario[] | null {
         if (ehDesc) {
           if (ehInss(t)) inssEvento.push({ evento, valor: v });
           else if (ehIrrf(t) && f.irrf == null) f.irrf = v;
-        } else if (!/arredond/.test(t)) { rendimentos += v; temRend = true; }
+        } else { rendimentos += v; temRend = true; }
       }
     }
     if (temRend) f.bruto = cent(rendimentos);
