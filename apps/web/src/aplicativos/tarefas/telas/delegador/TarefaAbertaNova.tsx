@@ -754,7 +754,9 @@ const nomeDoCliente = (c: { codigo: number | null; nome: string }) => (c.codigo 
 /** o cliente dos documentos (obrigatório, um só): escolhido, o nome com Trocar */
 function ClienteDosDocumentos({ vm }: { vm: Vm }) {
   const c = vm.clientes[0];
-  if (!c) return <span className="ini-qual-cliente"><EscolherCliente vm={vm} depois={() => undefined} /></span>;
+  // no dev, o mesmo cliente digitado da tarefa (Vitor, 10/12/2026: "deixa a selecao de clientes igual ao tarefa")
+  const digitado = useNovidade('cliente-digitado');
+  if (!c) return digitado ? <DigitarCliente vm={vm} depois={() => undefined} /> : <span className="ini-qual-cliente"><EscolherCliente vm={vm} depois={() => undefined} /></span>;
   return (
     <span className="ini-cliente-escolhido">
       <span><span className="ini-empresa">{nomeDoCliente(c)}</span>{c.codigo == null && <span className="fraco"> · avulso</span>}</span>
@@ -803,7 +805,8 @@ function DocumentosPasso1({ vm }: { vm: Vm }) {
         opcoes={[{ valor: 'enviar', rotulo: 'Enviar documentos' }, { valor: 'requerer', rotulo: 'Requerer documentos' }]} />
       {m && <p className="registro-dica"><Icone nome="clipe" />{m === 'requerer' ? 'Quem recebe anexa os arquivos e envia; você confere e conclui, ou contesta o que faltou.' : 'Quem recebe baixa os arquivos e confirma o recebimento.'}</p>}
       {/* no dev, o cliente na linha toda, sem o rótulo ao lado (Vitor, 10/12/2026: "aproveita mais essa linha") */}
-      {linhaToda ? <div className="ini-docs-cliente"><ClienteDosDocumentos vm={vm} /></div> : (
+      {/* o cliente só depois de escolher Enviar ou Requerer ("espera o usuario responder primeiro, depois voce libera") */}
+      {linhaToda ? (m ? <div className="ini-docs-cliente"><ClienteDosDocumentos vm={vm} /></div> : null) : (
         <div className="registro-props">
           <Propriedade icone="briefcase" rotulo="Cliente"><ClienteDosDocumentos vm={vm} /></Propriedade>
         </div>
