@@ -255,13 +255,41 @@ def fechar(h, oque):
     return ok
 
 
+def fechar_visualizacao(pv):
+    """A visualização do ReportBuilder não fecha com WM_CLOSE (02/12/2026, o TRCT; 10/12/2026, a folha da 49): o fechar do sistema,
+    o Esc com ela na frente e, por último, o WM_CLOSE."""
+    import alterdata_processo as _p
+    for jeito in ('sistema', 'esc', 'close'):
+        try:
+            if jeito == 'sistema':
+                win32gui.PostMessage(pv, win32con.WM_SYSCOMMAND, win32con.SC_CLOSE, 0)
+            elif jeito == 'esc':
+                win32gui.ShowWindow(pv, win32con.SW_SHOW)
+                if not _p.principal_ou_login(pv):
+                    _p.trazer_para_frente(pv)
+                    time.sleep(.3)
+                    if win32gui.GetForegroundWindow() == pv:
+                        keyboard.send_keys('{ESC}')
+            else:
+                win32gui.PostMessage(pv, win32con.WM_CLOSE, 0, 0)
+        except Exception:
+            pass
+        if esperar(lambda: not win32gui.IsWindow(pv) or not win32gui.IsWindowVisible(pv), 5):
+            return True
+    diag('a visualização não fechou')
+    return False
+
+
 def limpar_sobras():
     """O que sobrou de uma vez anterior (o Imprimir, a visualização, a Impressão de Processos): fecha tudo, sem gravar."""
     for cls, oque in ((IMPRIMIR, 'o Imprimir'), (VISUALIZACAO, 'a visualização'), (TELA, 'a Impressão de Processos')):
         h = janela(cls)
         if h:
             passo('fechando ' + oque + ' da vez anterior')
-            fechar(h, oque)
+            if cls == VISUALIZACAO:
+                fechar_visualizacao(h)
+            else:
+                fechar(h, oque)
     for cls in (IMPRIMIR, VISUALIZACAO, TELA):
         if janela(cls):
             falhar('a janela ' + cls + ' da vez anterior não fechou')
@@ -632,8 +660,9 @@ try:
     prev = empresa(tela)
     exportar(prev)
     # fecha o que abriu (a próxima vez começa limpa); nada foi gravado no DP
-    for cls in (VISUALIZACAO, TELA):
-        fechar(janela(cls), cls)
+    if janela(VISUALIZACAO):
+        fechar_visualizacao(janela(VISUALIZACAO))
+    fechar(janela(TELA), TELA)
     passo('folha de pagamento salva')
     fim(ok=True, arquivo=DESTINO, formato=FORMATO['tipo'], bytes=os.path.getsize(DESTINO))
 except SystemExit:
