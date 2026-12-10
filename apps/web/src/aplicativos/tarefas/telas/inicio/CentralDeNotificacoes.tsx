@@ -23,7 +23,7 @@ function JanelaDaCentral() {
     <div className="modal-overlay" onPointerDown={e => { if (e.target === e.currentTarget) fecharCentralDeNotificacoes(); }}>
       <div ref={caixa} className="modal central-notif" role="dialog" aria-modal="true" aria-label="Notificações">
         <header className="central-notif-topo">
-          <h3><Icone nome="sino" />Notificações</h3>
+          <h3>Notificações</h3>
           <button type="button" className="btn btn-ghost btn-icone" onClick={fecharCentralDeNotificacoes} aria-label="Fechar"><Icone nome="x" /></button>
         </header>
         <div className="central-notif-corpo">

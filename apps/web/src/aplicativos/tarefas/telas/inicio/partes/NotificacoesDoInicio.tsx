@@ -183,7 +183,9 @@ export function DetalheDoComunicado({ c, vm, mural, podeMexer, devNovo }: { c: C
 }
 
 type FiltroDaLista = 'todos' | 'avisos' | 'reunioes' | 'cobrancas' | 'duvidas';
-interface LinhaDaLista { chave: string; id: string; duvida?: { c: import('@nads/core').tarefas.mesa.ChamadaNaMesa; enviada: boolean }; tipo: Exclude<FiltroDaLista, 'todos'>; comunicado?: boolean; icone: NomeIcone; titulo: string; rotulo: string; quem: string; quando: string; pendente: boolean; selo: ReactNode; abrir?: () => void }
+interface LinhaDaLista { chave: string; id: string; duvida?: { c: import('@nads/core').tarefas.mesa.ChamadaNaMesa; enviada: boolean }; tipo: Exclude<FiltroDaLista, 'todos'>; comunicado?: boolean; icone: NomeIcone; titulo: string; rotulo: string; quem: string; quando: string; pendente: boolean; selo: ReactNode; abrir?: () => void;
+  /** quem envolve (pelo uid: a foto no lugar do ícone) e a hora (o filtro Hoje) */
+  pessoa?: { uid: string; nome: string } | null; em?: string }
 
 /**
  * As Notificações em lista (modo desenvolvedor, 18/11/2026): as cobranças, as reuniões e os comunicados numa lista só, com os
@@ -206,19 +208,30 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
     titulo: c.texto ? c.texto.split('\n')[0].slice(0, 90) : 'Só chamou', rotulo: enviada ? 'Dúvida enviada' : 'Dúvida recebida',
     quem: enviada ? (c.supervisorNome || 'Os supervisores') : c.juniorNome, quando: quandoDa(c.criadaEm),
     pendente: !enviada && c.aberta && c.estado === 'chamado', selo: <SeloDaChamada c={c} agora={new Date()} />,
+    pessoa: enviada ? (c.supervisorUid ? { uid: c.supervisorUid, nome: c.supervisorNome || '' } : null) : { uid: c.juniorUid, nome: c.juniorNome }, em: c.criadaEm,
   }));
   const linhas: LinhaDaLista[] = [
     ...duvidas,
     ...vm.cobrancas.map(x => ({ chave: 'c' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: x.icone, titulo: x.texto, rotulo: 'Cobrança', quem: '', quando: x.quando, pendente: !!x.aberta,
-      selo: x.aberta ? <span className="badge badge-suave badge-warn">Responder</span> : null, abrir: () => vm.abrir(x.tarefa) })),
+      selo: x.aberta ? <span className="badge badge-suave badge-warn">Responder</span> : null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em })),
     ...vm.reunioesNaLista.map(x => ({ chave: 'r' + x.id, id: x.id, tipo: 'reunioes' as const, icone: 'calendar' as NomeIcone, titulo: x.titulo, rotulo: 'Reunião', quem: x.criadaPor.nome, quando: x.quandoTexto,
-      pendente: x.minhaPresenca === null && x.acoes.includes('confirmar'), selo: <SeloDaReuniao x={x} /> })),
+      pendente: x.minhaPresenca === null && x.acoes.includes('confirmar'), selo: <SeloDaReuniao x={x} />, pessoa: x.criadaPor, em: x.quando })),
     // o comunicado de reunião entra no filtro Reuniões; o detalhe dele é o do comunicado (aberto como aviso)
     ...vm.comunicados.map(x => ({ chave: 'a' + x.id, id: x.id, tipo: (x.tipo === 'reuniao' ? 'reunioes' : 'avisos') as LinhaDaLista['tipo'], comunicado: true, icone: (x.fixado ? 'mapaPin' : ICONE_DO_TIPO[x.tipo || 'aviso']) as NomeIcone, titulo: x.tituloNaLista, rotulo: x.tipoRotulo, quem: x.por, quando: x.quandoFoi,
-      pendente: !!x.precisaReceber, selo: x.precisaReceber ? <span className="badge badge-suave badge-warn">Marcar recebido</span> : x.fixado ? <span className="badge badge-suave">Fixado</span> : null })),
+      pendente: !!x.precisaReceber, selo: x.precisaReceber ? <span className="badge badge-suave badge-warn">Marcar recebido</span> : x.fixado ? <span className="badge badge-suave">Fixado</span> : null, pessoa: x.porUid ? { uid: x.porUid, nome: x.por } : null, em: x.em })),
   ];
-  const conta = (f: FiltroDaLista) => linhas.filter(l => (f === 'todos' || l.tipo === f) && (!soPendentes || l.pendente)).length;
-  const visiveis = linhas.filter(l => (filtro === 'todos' || l.tipo === filtro) && (!soPendentes || l.pendente));
+  // na central de notificações (a janela do sino, 10/12/2026: "coloca uma barra de pesquisa, coloca algo que mostra so as
+  // notificacoes de hoje"): a busca própria (no Início vale a do alto) e o Hoje
+  const naCentral = !lugarDosFiltros;
+  const [busca, setBusca] = useState('');
+  const [soHoje, setSoHoje] = useState(false);
+  const sem = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const q = sem(busca.trim());
+  const hoje = new Date().toDateString();
+  const passa = (l: LinhaDaLista) => (!soPendentes || l.pendente) && (!soHoje || (!!l.em && new Date(l.em).toDateString() === hoje))
+    && (!q || sem(l.titulo + ' ' + l.rotulo + ' ' + l.quem + ' ' + (l.pessoa?.nome || '')).includes(q));
+  const conta = (f: FiltroDaLista) => linhas.filter(l => (f === 'todos' || l.tipo === f) && passa(l)).length;
+  const visiveis = linhas.filter(l => (filtro === 'todos' || l.tipo === filtro) && passa(l));
   const FILTROS: { id: FiltroDaLista; rotulo: string }[] = [{ id: 'todos', rotulo: 'Todos' }, { id: 'avisos', rotulo: 'Avisos' }, { id: 'reunioes', rotulo: 'Reuniões' }, { id: 'cobrancas', rotulo: 'Cobranças' }, ...(mesa ? [{ id: 'duvidas' as const, rotulo: 'Dúvidas' }] : [])];
   const filtros = (
     <div className="notif-filtros" role="toolbar" aria-label="Filtrar as notificações">
@@ -228,6 +241,8 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
           {f.rotulo} <span className="num">{conta(f.id)}</span>
         </button>
       ))}
+      <span className="notif-filtros-espaco" />
+      <button type="button" className={'chip-f' + (soHoje ? ' on' : '')} aria-pressed={soHoje} onClick={() => setSoHoje(v => !v)} title="Só as notificações de hoje"><Icone nome="calendar" width={14} height={14} />Hoje</button>
     </div>
   );
   const clicar = (l: LinhaDaLista) => {
@@ -238,6 +253,12 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
   };
   return (
     <>
+      {naCentral && (
+        <label className="notif-busca">
+          <Icone nome="search" />
+          <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar nas notificações" aria-label="Buscar nas notificações" autoFocus />
+        </label>
+      )}
       {/* os filtros na fileira da busca, com o ícone (Vitor, 18/11/2026: "alinhe esse filtro na mesma linha da barra de pesquisa") */}
       {lugarDosFiltros ? createPortal(filtros, lugarDosFiltros) : filtros}
       <section className="card notif-lista">
@@ -246,7 +267,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
           return (
             <Fragment key={l.chave}>
               <button type="button" className={'notif-linha' + (aqui ? ' aberta' : '') + (l.pendente ? ' pendente' : '')} aria-expanded={l.abrir ? undefined : aqui} onClick={() => clicar(l)}>
-                <span className="notif-icone"><Icone nome={l.icone} /></span>
+                {l.pessoa?.uid ? <FotoDaLinha p={vm.comFoto(l.pessoa)} icone={l.icone} /> : <span className="notif-icone"><Icone nome={l.icone} /></span>}
                 <span className="notif-titulo"><b>{l.titulo}</b><span className="hint">{l.rotulo}</span></span>
                 <span className="hint notif-quem">{l.quem}</span>
                 <span className="hint notif-quando">{l.quando}</span>
@@ -262,8 +283,18 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
               )}
             </Fragment>
           );
-        }) : <Vazio compacto icone="sino" titulo={soPendentes ? 'Nada pendente' : 'Nada por aqui'} />}
+        }) : <Vazio compacto icone="sino" titulo={q ? 'Nada com "' + busca.trim() + '"' : soHoje ? 'Nada hoje' : 'Nada por aqui'} />}
       </section>
     </>
+  );
+}
+
+/** A foto de quem a notificação envolve (Vitor, 10/12/2026: "usar foto de perfil quando envolver outro usuario"), com o ícone do tipo no canto. */
+function FotoDaLinha({ p, icone }: { p: { nome: string; foto: string | null; iniciais: string }; icone: NomeIcone }) {
+  return (
+    <span className="notif-foto" title={p.nome}>
+      {p.foto ? <img src={p.foto} alt="" /> : <span className="notif-foto-iniciais">{p.iniciais}</span>}
+      <span className="notif-foto-tipo" aria-hidden="true"><Icone nome={icone} /></span>
+    </span>
   );
 }
