@@ -1,13 +1,16 @@
 // ViewModel de "Minhas empresas": a barra de cima (competência, situação, busca e "Iniciar", que escolhe
 // a empresa) e a lista, que ordena pela coluna clicada, com o botão de iniciar/continuar. Os números por situação ficam nos Insights.
 import { empresas, tarefas as t } from '@nads/core';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { caminhoDaEmpresa, caminhoDoExecutor } from '../../casca/navegacao';
 import { ACAO, SITUACOES, useAndamento } from './andamento';
 import { useDepartamentoDaTela } from '../../casca/departamento';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../../comum/novidades';
+import { useRepoPessoal } from '../../dados/repo';
+import { useOperador } from '../../casca/operador';
+import { alternarOculta, aplicarFixo, descreverFiltro, escreverFiltro, filtroDaUrl, igualAoFixo, lerFiltro, PREFERENCIA_DO_FILTRO, podeFiltrar, temFiltroFixo, type FiltroSalvo } from './filtroSalvo';
 
 export const LIMITE = 60;
 /** Quantas empresas a lista do "Iniciar" mostra de uma vez. */
@@ -18,6 +21,7 @@ export const LIMITE_INICIAR = 30;
 // clica, ele organiza"): o código, a empresa, o responsável, o progresso, a etapa e a última vez
 export type Coluna = 'codigo' | 'nome' | 'situacao' | 'responsavel' | 'progresso' | 'etapa' | 'quando';
 const COLUNAS: readonly Coluna[] = ['codigo', 'nome', 'situacao', 'responsavel', 'progresso', 'etapa', 'quando'];
+const ROTULO_COLUNA: Record<Coluna, string> = { codigo: 'Código', nome: 'Empresa', situacao: 'Situação', responsavel: 'Responsável', progresso: 'Progresso', etapa: 'Etapa', quando: 'Última vez' };
 
 /** As abas do painel do Iniciar (como Local / Codespaces do botão Code do GitHub). */
 export type AbaIniciar = 'escolher' | 'recentes' | 'lote';
@@ -81,7 +85,31 @@ export function useMinhasEmpresas() {
   const comTeste = dev && teste ? [...a.linhas, ...linhasDeTeste()] : a.linhas;
   const temOpcaoApenasMinhas = novidade && (a.verResponsavel || (dev && teste));
   const apenasMinhas = temOpcaoApenasMinhas && a.params.get('apenas') === 'minhas';
-  const doSistema = (comAbas ? comTeste.filter(l => l.noSci === (sistema === 'sci')) : comTeste).filter(l => !apenasMinhas || !l.deOutro);
+  // ocultar empresas e fixar o filtro (10/12/2026): o sênior, o diretor e o dono, no Contábil; guardado na conta (filtroSalvo.ts)
+  const pessoal = useRepoPessoal();
+  const op = useOperador().operador;
+  const comFiltroSalvo = podeFiltrar(dep, op?.nivel);
+  const guardado = comFiltroSalvo ? pessoal.preferencia(PREFERENCIA_DO_FILTRO) : '';
+  // a mudança vale na hora; o banco confirma depois (sem internet, fica até sair da tela)
+  const [local, setLocal] = useState<FiltroSalvo | null>(null);
+  const filtroSalvo = local ?? lerFiltro(guardado);
+  const guardar = (f: FiltroSalvo) => {
+    setLocal(f);
+    pessoal.guardarPreferencia(PREFERENCIA_DO_FILTRO, escreverFiltro(f)).catch(() => { /* sem internet: vale até sair da tela */ });
+  };
+  const [verOcultas, setVerOcultas] = useState(false);
+  const ocultas = new Set(comFiltroSalvo ? filtroSalvo.ocultas : []);
+  // ao abrir sem filtro na URL, entra o filtro fixo (uma vez, quando a preferência chega do banco)
+  const fixoAplicado = useRef(false);
+  useEffect(() => {
+    if (fixoAplicado.current || !comFiltroSalvo || guardado === undefined) return;
+    fixoAplicado.current = true;
+    const novo = aplicarFixo(filtroSalvo, a.params);
+    if (novo) a.setParams(novo, { replace: true });
+  });
+  const doSistemaComOcultas = (comAbas ? comTeste.filter(l => l.noSci === (sistema === 'sci')) : comTeste).filter(l => !apenasMinhas || !l.deOutro);
+  const quantasOcultas = doSistemaComOcultas.filter(l => ocultas.has(l.chave)).length;
+  const doSistema = verOcultas ? doSistemaComOcultas : doSistemaComOcultas.filter(l => !ocultas.has(l.chave));
   const achadas = busca.trim() ? new Set(empresas.buscarEmpresas(doSistema.map(l => l.empresa), busca)) : null;
   const linhas = doSistema.filter(l => (!situacao || l.situacao === situacao) && (!achadas || achadas.has(l.empresa)));
   const comparar: Record<Coluna, (x: Linha, y: Linha) => number> = {
@@ -151,11 +179,31 @@ export function useMinhasEmpresas() {
     /** o botão "Mostrar apenas as minhas" (só para quem vê empresas de outra pessoa) */
     temOpcaoApenasMinhas, apenasMinhas,
     alternarApenasMinhas: () => a.mudar('apenas', apenasMinhas ? '' : 'minhas'),
+    /** ocultar empresas e fixar o filtro (o sênior, o diretor e o dono, no Contábil) */
+    comFiltroSalvo,
+    alternarOculta: (chave: string) => guardar(alternarOculta(filtroSalvo, chave)),
+    quantasOcultas, verOcultas,
+    alternarVerOcultas: () => setVerOcultas(v => !v),
+    mostrarTodasAsOcultas: () => { guardar({ ...filtroSalvo, ocultas: [] }); setVerOcultas(false); },
+    temFiltroFixo: temFiltroFixo(filtroSalvo),
+    filtroEhOFixo: temFiltroFixo(filtroSalvo) && igualAoFixo(filtroSalvo, a.params),
+    temFiltroNaTela: Object.keys(filtroDaUrl(a.params)).length > 0,
+    descricaoDoFixo: descreverFiltro(filtroSalvo.fixo, s => SITUACOES.find(x => x.valor === s)?.rotulo || s, c => ROTULO_COLUNA[c as Coluna] || c),
+    descricaoDaTela: descreverFiltro(filtroDaUrl(a.params), s => SITUACOES.find(x => x.valor === s)?.rotulo || s, c => ROTULO_COLUNA[c as Coluna] || c),
+    fixarFiltro: () => guardar({ ...filtroSalvo, fixo: filtroDaUrl(a.params) }),
+    tirarFiltroFixo: () => guardar({ ...filtroSalvo, fixo: {} }),
+    aplicarFiltroFixo: () => {
+      const novo = new URLSearchParams(a.params);
+      for (const p of ['situacao', 'apenas', 'sistema', 'ordem', 'dir']) novo.delete(p);
+      const comFixo = aplicarFixo(filtroSalvo, novo);
+      a.setParams(comFixo || novo);
+    },
     /** o ⚡ Dados de teste (modo desenvolvedor) */
     testeApenasMinhas: dev && novidade ? [{ rotulo: teste ? 'Tirar as empresas de teste' : 'Empresas de outro responsável', onClick: () => setTeste(v => !v) }] : [],
     // quando mexeram por último ("há 5 horas", "ontem"), e a data e hora completas para o título
     linhas: linhas.slice(0, LIMITE).map(l => ({
       ...l,
+      oculta: ocultas.has(l.chave),
       quando: l.ultimaVez ? t.quandoFoi(l.ultimaVez, new Date()) : '',
       quandoCompleto: l.ultimaVez ? new Date(l.ultimaVez).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '',
       porcentagem: t.porcentagemDe(l.concluidas, l.total),

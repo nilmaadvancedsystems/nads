@@ -1413,6 +1413,12 @@ td.fraco{color:var(--ink-muted);}
    deixe levemente ofuscado"): a linha apagada, que volta ao passar o mouse */
 .tabela-empresas tbody tr.linha-de-outro td{opacity:.55;}
 .tabela-empresas tbody tr.linha-de-outro:hover td,.tabela-empresas tbody tr.linha-de-outro:focus-visible td{opacity:1;}
+/* ocultar a empresa (Contábil, 10/12/2026): o olho aparece ao passar o mouse; a oculta, quando mostrada, fica riscada de leve */
+.tabela-empresas td.td-ocultar{width:1%;padding:0 8px;text-align:right;}
+.tabela-empresas td.td-ocultar .icon-btn{opacity:0;transition:opacity .12s;}
+.tabela-empresas tbody tr:hover td.td-ocultar .icon-btn,.tabela-empresas tbody tr:focus-within td.td-ocultar .icon-btn,.tabela-empresas tbody tr.linha-oculta td.td-ocultar .icon-btn{opacity:1;}
+.tabela-empresas tbody tr.linha-oculta td:not(.td-ocultar){opacity:.45;text-decoration:line-through;text-decoration-color:var(--border);}
+.ocultas-aviso{display:flex;align-items:center;gap:8px;padding:8px 16px;}
 
 /* ---------------------------------- Tarefas: página da empresa ---------------------------------- */
 tr.linha-abre:hover{background:var(--surface-3);}

@@ -82,6 +82,19 @@ export function MinhasEmpresas() {
             <Icone nome="usuario" />Mostrar apenas as minhas
           </button>
         )}
+        {/* ocultar empresas e o filtro fixo (Vitor, 10/12/2026): o sênior, o diretor e o dono, no Contábil; guardado na conta */}
+        {vm.comFiltroSalvo && (
+          <MenuSuspenso icone="funil" rotulo={vm.filtroEhOFixo ? 'Filtro fixo' : 'Filtro'} titulo="Filtro fixo e empresas ocultas" direita largura={340}
+            className={'btn btn-outline' + (vm.filtroEhOFixo ? ' ativo' : '')}
+            itens={[
+              { rotulo: 'Fixar este filtro', icone: 'mapaPin', dica: vm.temFiltroNaTela ? vm.descricaoDaTela : 'escolha a situação antes', desabilitado: !vm.temFiltroNaTela || vm.filtroEhOFixo, onClick: vm.fixarFiltro },
+              ...(vm.temFiltroFixo && !vm.filtroEhOFixo ? [{ rotulo: 'Voltar ao filtro fixo', icone: 'funil' as const, dica: vm.descricaoDoFixo, onClick: vm.aplicarFiltroFixo }] : []),
+              ...(vm.temFiltroFixo ? [{ rotulo: 'Tirar o filtro fixo', icone: 'x' as const, dica: vm.descricaoDoFixo, perigo: true, onClick: vm.tirarFiltroFixo }] : []),
+              'separador' as const,
+              { rotulo: 'Mostrar as ocultas', icone: 'olho', marcado: vm.verOcultas && vm.quantasOcultas > 0, desabilitado: !vm.quantasOcultas, dica: vm.quantasOcultas ? String(vm.quantasOcultas) : 'nenhuma', onClick: vm.alternarVerOcultas },
+              ...(vm.quantasOcultas ? [{ rotulo: 'Mostrar de novo todas as ocultas', icone: 'repeat' as const, onClick: vm.mostrarTodasAsOcultas }] : []),
+            ]} />
+        )}
         {vm.departamento === 'contabil' && <button type="button" className="icon-btn" title="Configurações: os históricos do Creditor" aria-label="Configurações" onClick={() => setJanela('configuracoes')}><Icone nome="settings" /></button>}
 
         <label className="busca-curta">
@@ -114,6 +127,7 @@ export function MinhasEmpresas() {
         texto={vm.filtrandoPorResponsavel && !vm.busca && !vm.situacao ? 'Aqui aparecem só as empresas em que você é o responsável no seu setor. Quem distribui as empresas é o Cadastro › Empresas por responsável.' : undefined}>
         {/* a saída do vazio (revisão da UI, 18/10/2026) */}
         {(vm.busca || vm.situacao) && <button type="button" className="btn btn-outline" onClick={vm.limparFiltros}>Limpar a busca e a situação</button>}
+        {vm.comFiltroSalvo && vm.quantasOcultas > 0 && !vm.verOcultas && <button type="button" className="btn btn-outline" onClick={vm.alternarVerOcultas}>Mostrar as ocultas ({vm.quantasOcultas})</button>}
       </Vazio> : (
         <div ref={tabela} className="table-wrap">
           <table ref={linhasQueSeMovem} className="tabela-empresas">
@@ -124,10 +138,11 @@ export function MinhasEmpresas() {
               <Titulo vm={vm} coluna="progresso" rotulo="Progresso" />
               <Titulo vm={vm} coluna="etapa" rotulo="Etapa" />
               <Titulo vm={vm} coluna="quando" rotulo="Última vez" />
+              {vm.comFiltroSalvo && <th aria-label="Ocultar" />}
             </tr></thead>
             <tbody>
               {!vm.carregando && vm.linhas.map(l => (
-                <tr key={l.chave} data-linha={l.chave} className={'linha-abre' + (l.deOutro ? ' linha-de-outro' : '')} tabIndex={0} title={'Ver ' + l.nomeNaTela}
+                <tr key={l.chave} data-linha={l.chave} className={'linha-abre' + (l.deOutro ? ' linha-de-outro' : '') + (l.oculta ? ' linha-oculta' : '')} tabIndex={0} title={'Ver ' + l.nomeNaTela}
                   onClick={() => vm.abrirEmpresa(l.rota)} onKeyDown={e => { if (e.key === 'Enter') vm.abrirEmpresa(l.rota); }}>
                   <td className="num">
                     {/* a situação em cor: laranja parada, amarelo em andamento, cinza não iniciada, verde concluída */}
@@ -147,10 +162,26 @@ export function MinhasEmpresas() {
                   </td>
                   <td className="fraco">{l.etapaAtual}</td>
                   <td className="fraco num" title={l.quandoCompleto || undefined}>{l.quando}</td>
+                  {vm.comFiltroSalvo && (
+                    <td className="td-ocultar">
+                      <button type="button" className="icon-btn icon-btn-sm" aria-pressed={l.oculta}
+                        title={l.oculta ? 'Mostrar de novo esta empresa' : 'Ocultar esta empresa (só para você)'} aria-label={(l.oculta ? 'Mostrar ' : 'Ocultar ') + l.nomeNaTela}
+                        onClick={e => { e.stopPropagation(); vm.alternarOculta(l.chave); }} onKeyDown={e => e.stopPropagation()}>
+                        <Icone nome={l.oculta ? 'repeat' : 'olho'} />
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
+          {/* o jeito simples de ver de novo as ocultas */}
+          {vm.comFiltroSalvo && vm.quantasOcultas > 0 && (
+            <p className="hint ocultas-aviso">
+              {vm.quantasOcultas === 1 ? '1 empresa oculta' : vm.quantasOcultas + ' empresas ocultas'}.
+              <button type="button" className="btn btn-ghost" onClick={vm.alternarVerOcultas}>{vm.verOcultas ? 'Esconder as ocultas' : 'Mostrar as ocultas'}</button>
+            </p>
+          )}
           {vm.total > LIMITE && <p className="hint" style={{ padding: '8px 16px' }}>Mostrando {LIMITE} de {vm.total}. Use a busca ou a situação.</p>}
         </div>
       )}
