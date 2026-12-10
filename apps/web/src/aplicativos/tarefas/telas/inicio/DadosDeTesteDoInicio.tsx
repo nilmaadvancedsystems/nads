@@ -20,7 +20,6 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
   // escolhido; só com as tarefas de exemplo ligadas
   const op = useOperador().operador;
   const agindo = t.agindo;
-  const turno = (x: 'manha' | 'tarde' | 'noite') => () => simularSaudacao({ turno: s.turno === x ? undefined : x, troca: 0 });
   // a tela do Feliz NADStal (Vitor, 01/12/2026: "coloca isso no dados teste"), com o nome curto do "Boa tarde Vitor!"
   const { aviso, toast } = useRetorno();
   const [nadstal, setNadstal] = useState(false);
@@ -42,17 +41,6 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
         'separador',
         { rotulo: 'Tarefas de exemplo', icone: 'checklist', marcado: t.tarefas, onClick: () => t.ligar('tarefas', !t.tarefas) },
         { rotulo: 'Avisos de exemplo', icone: 'alert', marcado: t.avisos, onClick: () => t.ligar('avisos', !t.avisos) },
-        'separador',
-        { rotulo: 'Saudação: manhã', icone: 'sun', marcado: s.turno === 'manha', onClick: turno('manha') },
-        { rotulo: 'Saudação: tarde', icone: 'sun', marcado: s.turno === 'tarde', onClick: turno('tarde') },
-        { rotulo: 'Saudação: noite', icone: 'moon', marcado: s.turno === 'noite', onClick: turno('noite') },
-        { rotulo: 'Saudação: segunda-feira', icone: 'calendar', marcado: !!s.segunda, onClick: () => simularSaudacao({ segunda: !s.segunda, sexta: false, feriado: false, troca: 0 }) },
-        { rotulo: 'Saudação: sexta-feira', icone: 'calendar', marcado: !!s.sexta, onClick: () => simularSaudacao({ sexta: !s.sexta, segunda: false, feriado: false, troca: 0 }) },
-        { rotulo: 'Saudação: semana com feriado', icone: 'calendar', marcado: !!s.feriado, onClick: () => simularSaudacao({ feriado: !s.feriado, segunda: false, sexta: false, troca: 0 }) },
-        { rotulo: 'Saudação: mês do aniversário', icone: 'trofeu', marcado: s.aniversario === 'mes', onClick: () => simularSaudacao({ aniversario: s.aniversario === 'mes' ? undefined : 'mes', troca: 0 }) },
-        { rotulo: 'Saudação: dia do aniversário', icone: 'trofeu', marcado: s.aniversario === 'dia', onClick: () => simularSaudacao({ aniversario: s.aniversario === 'dia' ? undefined : 'dia', troca: 0 }) },
-        { rotulo: 'Saudação: com apelido', icone: 'usuario', marcado: !!s.apelido, onClick: () => simularSaudacao({ apelido: !s.apelido, troca: 0 }) },
-        { rotulo: 'Saudação: outra frase', icone: 'repeat', onClick: () => simularSaudacao({ troca: (s.troca || 0) + 1 }) },
         'separador',
         // as janelas que aparecem sozinhas no Início, uma por uma (Vitor, 10/12/2026: "deixa em dados teste todas as popups que
         // aparecem nessa tela de inicio, vamos migrar elas para notificacoes"); exemplos: os botões só fecham
