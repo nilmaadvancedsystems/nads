@@ -111,7 +111,7 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
             <h2 id="pc-vidro-titulo" className="pc-titulo">{avisoVisto.titulo}</h2>
             {avisoVisto.texto && avisoVisto.texto !== avisoVisto.titulo && <p className="pc-texto">{avisoVisto.texto}</p>}
             {avisoVisto.link && <p className="pc-texto"><a href={avisoVisto.link} target="_blank" rel="noreferrer">{avisoVisto.link}</a></p>}
-            <p className="pc-vidro-para">{avisoVisto.fixado && <><Icone nome="mapaPin" width={13} height={13} />Fixado na tela inicial · </>}Para {avisoVisto.destino}</p>
+            {/* sem o rodapé "Fixado na tela inicial · Para Todos": o pin no alto já diz que é fixado (10/12/2026: "remove isso, so deixa o pin") */}
             {avisoVisto.precisaReceber && (
               <div className="pc-acoes">
                 <button type="button" className="btn btn-primary" onClick={() => { void vm.marcarRecebido(avisoVisto.id); setVendo(null); }}><Icone nome="check" />Recebido</button>
