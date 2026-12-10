@@ -3,10 +3,11 @@
 import { BotaoFechar, Icone, useJanela, type NomeIcone } from '@nads/ui';
 import { useRef } from 'react';
 
-// o texto curto (Vitor, 10/12/2026: "deixa o texto resumido"; "nao precisa explicar o que e uma tarefa"; "pedir ou enviar documentos")
-const OPCOES: { id: 'tarefa' | 'documentos'; icone: NomeIcone; titulo: string; exemplo: string }[] = [
-  { id: 'tarefa', icone: 'checkCircle', titulo: 'Uma tarefa', exemplo: 'Conferir o balancete, lançar as notas, corrigir a folha.' },
-  { id: 'documentos', icone: 'clipe', titulo: 'Pedir ou enviar documentos', exemplo: 'O extrato, a nota fiscal, o recibo do cliente.' },
+// só o título (Vitor, 10/12/2026: "deixa o texto resumido"; "pedir ou enviar documentos"; depois, sem os exemplos: "tira")
+const OPCOES: { id: 'tarefa' | 'documentos'; icone: NomeIcone; titulo: string }[] = [
+  // a tarefa à direita e em destaque, chamando o clique (Vitor, 10/12/2026: "deixa do lado direito, de uma cor diferente induzindo o usuario a clicar")
+  { id: 'documentos', icone: 'clipe', titulo: 'Pedir ou enviar documentos' },
+  { id: 'tarefa', icone: 'checkCircle', titulo: 'Uma tarefa' },
 ];
 
 export function OQueCriar({ escolher, fechar }: { escolher: (o: 'tarefa' | 'documentos') => void; fechar: () => void }) {
@@ -21,10 +22,9 @@ export function OQueCriar({ escolher, fechar }: { escolher: (o: 'tarefa' | 'docu
         </header>
         <div className="ini-o-que-opcoes">
           {OPCOES.map(o => (
-            <button key={o.id} type="button" className="ini-o-que-opcao" onClick={() => escolher(o.id)}>
+            <button key={o.id} type="button" className={'ini-o-que-opcao' + (o.id === 'tarefa' ? ' principal' : '')} onClick={() => escolher(o.id)} autoFocus={o.id === 'tarefa'}>
               <span className="ini-o-que-icone"><Icone nome={o.icone} /></span>
               <b>{o.titulo}</b>
-              <span className="hint">{o.exemplo}</span>
             </button>
           ))}
         </div>
