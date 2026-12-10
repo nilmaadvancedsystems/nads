@@ -46,7 +46,7 @@ export function criarDuvidasDeExemplo(eu: { uid: string; nome: string }) {
   printDeExemplo = desenharPrint();
   lista = {
     recebidas: [
-      { ...base('1', 3), temImagem: !!printDeExemplo, juniorUid: clara.uid, juniorNome: clara.nome, supervisorUid: '', supervisorNome: '', supervisorUids: [eu.uid], texto: 'O INSS da 49 não bate com a guia: no balancete está R$ 10,52 a mais. Lanço a diferença em multa e juros?\n\nNo print:\n1. Sobrou isso, não bate com a guia', estado: 'chamado', aberta: true },
+      { ...base('1', 3), temImagem: !!printDeExemplo, juniorUid: clara.uid, juniorNome: clara.nome, supervisorUid: '', supervisorNome: '', supervisorUids: [eu.uid], texto: 'O INSS da 49 não bate com a guia: no balancete está R$ 10,52 a mais. Lanço a diferença em multa e juros?', estado: 'chamado', aberta: true },
       { ...base('2', 60 * 26), juniorUid: clara.uid, juniorNome: clara.nome, supervisorUid: eu.uid, supervisorNome: eu.nome, supervisorUids: [eu.uid], texto: 'Qual lote eu uso para importar a planilha do Bradesco?', estado: 'entendido', aberta: false, respondidaEm: antes(60 * 26 - 2) },
     ],
     enviadas: [

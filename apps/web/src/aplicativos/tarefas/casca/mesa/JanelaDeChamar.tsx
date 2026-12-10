@@ -4,7 +4,7 @@
 import { tarefas } from '@nads/core';
 import { BotaoFechar, Icone, useJanela } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
-import { AnexoDoPrint, ComentarPrint, comentariosDoPrint, exportarPrint, type MarcaDoPrint } from './MarcarPrint';
+import { AnexoDoPrint, ComentarPrint, exportarPrint, type MarcaDoPrint } from './MarcarPrint';
 import { fecharChamarNaMesa, type VmDaMesa } from './useMesaDoTreino';
 
 const m = tarefas.mesa;
@@ -72,8 +72,8 @@ export function JanelaDeChamar({ vm }: { vm: VmDaMesa }) {
   const enviar = async (soChamar: boolean) => {
     setEnviando(true);
     const imagem = soChamar || !print ? null : (await exportarPrint(print, marcas)) || null;
-    // os comentários do print vão também no texto ("No print: 1. ..."), para ler sem abrir a imagem
-    const completo = [texto.trim(), print ? comentariosDoPrint(marcas) : ''].filter(Boolean).join('\n\n');
+    // os comentários ficam só no print (Vitor, 10/12/2026: "tira disso no print" — o "No print: 1. ..." repetido no texto)
+    const completo = texto.trim();
     const ok = await vm.chamar(soChamar ? '' : completo, imagem);
     setEnviando(false);
     if (ok) { setTexto(''); setPrint(null); setComDescricao(false); }

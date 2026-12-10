@@ -15,20 +15,37 @@ export function DetalheDaDuvida({ c, enviada, imagem }: { c: tarefas.mesa.Chamad
     void imagem(c.id).then(x => { if (vale) setPrint(x); }).catch(() => undefined);
     return () => { vale = false; };
   }, [c.id, c.temImagem, imagem]);
+  const outro = enviada ? (c.supervisorNome || 'os supervisores') : c.juniorNome;
+  const quando = new Date(c.criadaEm).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const texto = c.texto.split('\n\nNo print:')[0];
+  // a caixa com título (Vitor, 10/12/2026: "deixa essa box mais bonita, com titulo e talz")
   return (
-    <div className="mesa-historico-detalhe">
-      <div className="mesa-historico-linha">
+    <article className="mesa-historico-detalhe">
+      <header className="mesa-historico-topo">
+        <span className="mesa-historico-inicial" aria-hidden="true">{(outro || '?').trim().charAt(0).toUpperCase()}</span>
+        <div className="mesa-historico-titulo">
+          <h4>{enviada ? 'Você chamou ' + outro : outro + ' chamou você na mesa'}</h4>
+          <span className="hint">{quando}{c.respondidaEm && c.supervisorNome ? ' · atendida por ' + c.supervisorNome : ''}</span>
+        </div>
         <SeloDaChamada c={c} agora={new Date()} />
-        <span className="hint">{enviada ? 'Para ' + (c.supervisorNome || 'os supervisores') : 'De ' + c.juniorNome}</span>
-        <span className="tarefas-barra-espaco" />
-        {c.aberta && !c.id.startsWith('exemplo-') && (
-          <button type="button" className="btn btn-sm btn-primary" onClick={enviada ? abrirChamarNaMesa : abrirPopupDoPerfil}>
+      </header>
+      <section className="mesa-historico-bloco">
+        <span className="mesa-historico-rotulo"><Icone nome="mensagem" />A dúvida</span>
+        <p className={'mesa-historico-texto' + (texto ? '' : ' hint')}>{texto || 'Só chamou, sem detalhar a dúvida.'}</p>
+      </section>
+      {c.temImagem && (
+        <section className="mesa-historico-bloco">
+          <span className="mesa-historico-rotulo"><Icone nome="imagem" />O print</span>
+          {print ? <a href={print} target="_blank" rel="noreferrer" title="Abrir o print inteiro"><img className="mesa-historico-print" src={print} alt="O print marcado da dúvida" /></a> : <p className="hint">Carregando o print…</p>}
+        </section>
+      )}
+      {c.aberta && !c.id.startsWith('exemplo-') && (
+        <footer className="mesa-historico-pe">
+          <button type="button" className="btn btn-primary" onClick={enviada ? abrirChamarNaMesa : abrirPopupDoPerfil}>
             <Icone nome="mao" />{enviada ? 'Ver a chamada' : 'Responder'}
           </button>
-        )}
-      </div>
-      <p className="mesa-historico-texto">{c.texto || 'Só chamou, sem detalhar a dúvida.'}</p>
-      {c.temImagem && (print ? <img className="mesa-historico-print" src={print} alt="O print marcado da dúvida" /> : <p className="hint">Carregando o print…</p>)}
-    </div>
+        </footer>
+      )}
+    </article>
   );
 }
