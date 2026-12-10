@@ -5,7 +5,7 @@
 // próximas tarefas (a caixinha conclui) e as delegadas por mim (no lugar do acompanhamento de tempo). O "Por cliente" e os
 // "Comentários novos" saíram (Vitor, 13/11/2026: "Pode deletar essas duas sessoes").
 import { createPortal } from 'react-dom';
-import { BotaoIcone, CalendarioDoMes, Icone, Vazio, type NomeIcone } from '@nads/ui';
+import { BotaoIcone, CalendarioDoMes, Icone, urlDoLogoNilma, Vazio, type NomeIcone } from '@nads/ui';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNovidade } from '../../../../../comum/novidades';
 import { SeloDoStatus } from '../../delegador/partes/SelosDaTarefa';
@@ -95,11 +95,20 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
             {avisoEmJanela && createPortal(
               <div className="modal-overlay aviso-recebido-fundo">
                 <div className="modal aviso-recebido-janela" role="alertdialog" aria-modal="true" aria-label={'Aviso: ' + avisoEmJanela.titulo}>
-                  <span className="badge badge-suave badge-info">Aviso</span>
-                  <h2>{avisoEmJanela.titulo}</h2>
-                  <span className="hint">{avisoEmJanela.quem} · {avisoEmJanela.quando}</span>
-                  {avisoEmJanela.texto && <p className="aviso-recebido-texto">{avisoEmJanela.texto}</p>}
-                  <button type="button" className="btn btn-primary" autoFocus onClick={() => (doExemplo ? fecharPopupDeTeste() : void vm.marcarRecebido(avisoEmJanela.id))}><Icone nome="check" />Recebido</button>
+                  {/* mais bonito (Vitor, 10/12/2026: "Faz algo mais estilizado, mas bonito, ta muito simples"): a faixa com a logo e o sino,
+                      o texto num cartão e o Recebido na largura toda */}
+                  <div className="aviso-recebido-faixa">
+                    <span className="aviso-recebido-sino" aria-hidden="true"><Icone nome="sino" /></span>
+                    <img className="aviso-recebido-logo" src={urlDoLogoNilma()} alt="" />
+                  </div>
+                  <div className="aviso-recebido-corpo">
+                    <span className="aviso-recebido-selo">Comunicado · confirme que leu</span>
+                    <h2>{avisoEmJanela.titulo}</h2>
+                    <span className="aviso-recebido-de"><Icone nome="usuario" />{avisoEmJanela.quem}<span aria-hidden="true">·</span><Icone nome="clock" />{avisoEmJanela.quando}</span>
+                    {avisoEmJanela.texto && <p className="aviso-recebido-texto">{avisoEmJanela.texto}</p>}
+                    <button type="button" className="btn btn-primary aviso-recebido-ok" autoFocus onClick={() => (doExemplo ? fecharPopupDeTeste() : void vm.marcarRecebido(avisoEmJanela.id))}><Icone nome="check" />Recebido</button>
+                    <span className="aviso-recebido-dica">Esta janela fica aberta até você marcar Recebido.</span>
+                  </div>
                 </div>
               </div>,
               document.body,
