@@ -51,6 +51,7 @@ export function JanelaDeRemarcar({ id, titulo, quando, podeCancelar, vm, fechar 
   // cancelar pergunta se quer anexar um arquivo (24/11/2026): a mesma janela do Finalizar
   const x = vm.lista.find(y => y.id === id);
   if (cancelando && x) return <JanelaDeEncerrar x={x} modo="cancelar" vm={vm} fechar={fechar} />;
+  const separado = useNovidade('notificacoes-no-perfil');
   return (
     <Janela titulo="Não vai dar?" fechar={fechar}
       pe={<>
@@ -58,7 +59,11 @@ export function JanelaDeRemarcar({ id, titulo, quando, podeCancelar, vm, fechar 
         <button type="button" className="btn btn-primary" disabled={!novaData} onClick={() => { void vm.remarcar(id, novaData); fechar(); }}><Icone nome="repeat" />Remarcar</button>
       </>}>
       <div className="registro-props">
-        <Propriedade icone="calendar" rotulo="Reunião"><span><b>{titulo}</b><span className="fraco"> · {quando}</span></span></Propriedade>
+        {/* no dev, o nome e o dia em linhas separadas (Vitor, 10/12/2026: "Separa essas data, ta embolado") */}
+        {separado ? <>
+          <Propriedade icone="list" rotulo="Reunião"><b>{titulo}</b></Propriedade>
+          <Propriedade icone="calendar" rotulo="Marcada para"><span>{quando}</span></Propriedade>
+        </> : <Propriedade icone="calendar" rotulo="Reunião"><span><b>{titulo}</b><span className="fraco"> · {quando}</span></span></Propriedade>}
         <Propriedade icone="repeat" rotulo="Novo dia">
           <span className="ini-reuniao-linha">
             <CampoData rotulo="Novo dia" valor={nova.data} onMudar={v => setNova(n => ({ ...n, data: v }))} />
