@@ -33,7 +33,10 @@ export interface Nota {
 /** Um link fixado na tarefa: o endereço, quem fixou e quando. */
 export interface LinkDaTarefa { url: string; por: string; em: string }
 
-export interface Anexo { id: string; nome: string; extensao: string; tamanho: number; em: string; por: string; partes: number; gzip?: true }
+export interface Anexo { id: string; nome: string; extensao: string; tamanho: number; em: string; por: string; partes: number; gzip?: true;
+  /** o anexo da notificação no Drive (10/12/2026: "notificacoes que possuem anexo, sao armazenadas no drive e a cada 30 dias, e
+   *  excluida"): o arquivo não fica no banco (partes 0); o robô grava e responde o fileId; 30 dias depois apaga e marca removidoEm */
+  noDrive?: true; fileId?: string; removidoEm?: string }
 
 /**
  * A etapa que dá para delegar (Vitor, 10/11/2026: Clientes e Fornecedores; 11/11/2026: a Contabilização da Folha, id 'dp', em

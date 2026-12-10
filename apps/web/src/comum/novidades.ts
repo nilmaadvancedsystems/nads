@@ -126,6 +126,9 @@ export const NOVIDADES = {
   /** o SIEG por período (10/12/2026: "no SIEG, em vez de puxar por competência, coloca a opção de puxar por período"): no Fiscal ›
    *  SIEG, Competência ou Período (de dd/mm/aaaa até dd/mm/aaaa); por período, os meses que ele toca juntos e só as notas das datas */
   'sieg-por-periodo': { desde: '10/12/2026', aprovada: false },
+  /** o anexo das notificações no Drive (10/12/2026: "notificacoes que possuem anexo, sao armazenadas no drive e a cada 30 dias, e
+   *  excluida"; "fica so o texto"): o PDF do comunicado e o print da dúvida vão para "Anexos do nads" no Drive, não para o banco */
+  'anexo-no-drive': { desde: '10/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

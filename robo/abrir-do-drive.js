@@ -96,7 +96,8 @@ function iniciarAberturaDoDrive(db, log, opcoes) {
 
       // Só arquivo que está dentro de uma pasta de ano: o pedido não pode virar
       // um jeito de ler qualquer coisa do Drive do escritório.
-      const dono = await donoDe(fileId);
+      // ou um anexo de notificação do nads (10/12/2026: "Anexos do nads", pelo registro anexosDoNads)
+      const dono = (await require('./anexos-de-notificacao').ehAnexoDoNads(db, fileId)) ? 'anexo do nads' : await donoDe(fileId);
       if (!dono) throw new Error('este arquivo não está numa pasta de ano do Drive');
 
       const drive = indice.getDrive();

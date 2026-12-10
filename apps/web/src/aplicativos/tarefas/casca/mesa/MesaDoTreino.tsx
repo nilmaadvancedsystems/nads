@@ -2,7 +2,7 @@
 // supervisor (o som, a aba piscando, a notificação do sistema e o número no ícone do app), o cartão no canto com Já vou e os
 // tempos (1, 5 e 10 min), o cartão do júnior com o andamento e o Entendido, e a janela de chamar. Passado o tempo que o supervisor
 // pediu sem o júnior marcar Entendido, tudo dispara de novo sozinho (tarefas.mesa.precisaAvisar).
-import { tarefas } from '@nads/core';
+import { tarefas, entregas } from '@nads/core';
 import { BotaoFechar, Icone, useJanela } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { chamarAtencaoDaJanela, fecharNotificacoes, notificar, numeroNoIcone, pararDePiscar, pedirPermissao, piscarAba, prepararSom, tocar } from './alertaDaMesa';
@@ -81,7 +81,7 @@ export function VerOPrint({ vm, c, fechar }: { vm: VmDaMesa; c: Chamada; fechar:
           <BotaoFechar onClick={fechar} />
         </header>
         <div className="mesa-janela-corpo">
-          {src === undefined ? <p className="hint">Abrindo o print…</p> : src ? <img src={src} alt={'Print marcado por ' + c.juniorNome} /> : <p className="hint">O print não chegou.</p>}
+          {src === undefined ? <p className="hint">Abrindo o print…</p> : src ? <img src={src} alt={'Print marcado por ' + c.juniorNome} /> : <p className="hint">{c.imagemRemovidaEm ? entregas.ANEXO_REMOVIDO + '.' : 'O print não chegou.'}</p>}
         </div>
       </div>
     </div>

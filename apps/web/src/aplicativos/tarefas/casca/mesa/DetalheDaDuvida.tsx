@@ -1,5 +1,5 @@
 // O detalhe de uma dúvida no filtro Dúvidas das Notificações (10/12/2026): o texto inteiro, como ficou e o print marcado.
-import { tarefas } from '@nads/core';
+import { entregas, tarefas } from '@nads/core';
 import { Icone } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { SeloDaChamada } from './JanelaDeChamar';
@@ -9,12 +9,13 @@ import type { HistoricoDaMesa } from './useMesaDoTreino';
 
 export function DetalheDaDuvida({ c, enviada, imagem }: { c: tarefas.mesa.ChamadaNaMesa; enviada: boolean; imagem: HistoricoDaMesa['imagem'] }) {
   const [print, setPrint] = useState<string | null>(null);
+  const [semPrint, setSemPrint] = useState('');
   useEffect(() => {
-    if (!c.temImagem) return;
+    if (!c.temImagem || c.imagemRemovidaEm) return;
     let vale = true;
-    void imagem(c.id).then(x => { if (vale) setPrint(x); }).catch(() => undefined);
+    void imagem(c.id).then(x => { if (vale) { setPrint(x); if (!x) setSemPrint('O print não chegou.'); } }).catch((e: unknown) => { if (vale) setSemPrint(e instanceof Error ? e.message : 'O print não abriu.'); });
     return () => { vale = false; };
-  }, [c.id, c.temImagem, imagem]);
+  }, [c.id, c.temImagem, c.imagemRemovidaEm, imagem]);
   const outro = enviada ? (c.supervisorNome || 'os supervisores') : c.juniorNome;
   const quando = new Date(c.criadaEm).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const texto = c.texto.split('\n\nNo print:')[0];
@@ -35,7 +36,10 @@ export function DetalheDaDuvida({ c, enviada, imagem }: { c: tarefas.mesa.Chamad
       </section>
       {c.temImagem && (
         <section className="mesa-historico-bloco">
-          {print ? <a href={print} target="_blank" rel="noreferrer" title="Abrir o print inteiro"><img className="mesa-historico-print" src={print} alt="O print marcado da dúvida" /></a> : <p className="hint">Carregando o print…</p>}
+          {/* o print no Drive some depois de 30 dias (10/12/2026): fica só o texto */}
+          {c.imagemRemovidaEm ? <p className="hint"><Icone nome="clipe" /> {entregas.ANEXO_REMOVIDO}.</p>
+            : print ? <a href={print} target="_blank" rel="noreferrer" title="Abrir o print inteiro"><img className="mesa-historico-print" src={print} alt="O print marcado da dúvida" /></a>
+            : <p className="hint">{semPrint || 'Carregando o print…'}</p>}
         </section>
       )}
       {c.aberta && !c.id.startsWith('exemplo-') && (

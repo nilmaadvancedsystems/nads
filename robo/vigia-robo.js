@@ -1253,6 +1253,9 @@ async function iniciar() {
     catch (err) { log('mapa do Drive desligado:', err.message); painel.modulo('drive', 'Mapa do Drive', false, err.message); }
     try { tarefa('abrir-do-drive', () => require('./abrir-do-drive').iniciarAberturaDoDrive(db, log)); }
     catch (err) { log('abrir arquivo do Drive desligado:', err.message); }
+    // o anexo das notificações do nads (10/12/2026): a limpeza de 30 dias da pasta "Anexos do nads"
+    try { tarefa('anexos-de-notificacao', () => require('./anexos-de-notificacao').iniciarAnexosDeNotificacao(db, log)); }
+    catch (err) { log('anexos das notificações desligado:', err.message); }
   }
   // A guia do FGTS Digital (07/10/2026): só na máquina do Google, que tem o navegador e o certificado do escritório.
   // Sem o certificado, fica desligado e diz por quê em robo/fgts (ver fgts-digital.js).

@@ -16,6 +16,17 @@ export const MAX_ENVIO = 25 * 1024 * 1024;
 export const MAX_ARQUIVOS_POR_ENVIO = 30;
 export const PASTA_SEM_CLIENTE = 'Enviados pelo nads';
 
+// ---------- o anexo das notificações no Drive (10/12/2026) ----------
+// Vitor: "notificacoes que possuem anexo, sao armazenadas no drive e a cada 30 dias, e excluida"; "fica so o texto". O PDF do
+// comunicado e o print da dúvida (Chamar na mesa) vão pelo mesmo envio (enviosSecretario, com anexoDe) para a pasta própria
+// "Anexos do nads/AAAA-MM" (fora do Claudio Secretario: o arquivamento não mexe); o robô responde o fileId no documento da
+// notificação e, depois de ANEXO_DURA_DIAS, manda o arquivo para a lixeira do Drive e marca a remoção. Fica só o texto.
+export const PASTA_DOS_ANEXOS = 'Anexos do nads';
+export const ANEXO_DURA_DIAS = 30;
+export const ANEXO_REMOVIDO = 'Anexo removido depois de ' + ANEXO_DURA_DIAS + ' dias';
+/** De qual notificação é o anexo: o comunicado (nadsAvisos) ou a dúvida da mesa (nadsMesa). */
+export interface AnexoDe { colecao: 'nadsAvisos' | 'nadsMesa'; id: string }
+
 export interface DestinoDoEnvio {
   /** 'AAAA-MM' */
   competencia: string;
