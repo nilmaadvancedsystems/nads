@@ -94,7 +94,8 @@ class Pausa:
 
     def mexendo_agora(self):
         """A pessoa mexeu (mouse ou teclado de verdade) depois do começo do roteiro ou da folga do último play."""
-        if not self.quando_mexe:
+        # 10/12/2026: logo depois do play, enquanto o roteiro volta à tela (pendente), o vigia pausava de novo pelo mouse de antes do play
+        if not self.quando_mexe or self.pendente:
             return False
         sem = self.api.sem_mexer()
         if sem >= 1e8:
