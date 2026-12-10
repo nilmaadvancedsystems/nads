@@ -18,6 +18,8 @@ export interface FuncionarioNaFolha {
   inss: number | null;
   irrf: number | null;
   liquido: number | null;
+  /** as observações da linha do funcionário ("Férias de 30/04/2026 até 29/05/2026", "*** Férias Vencidas ***", afastamento) */
+  avisos: string[];
 }
 /** referencia: o período do cabeçalho ("Ref.: 01/05/2026 a 31/05/2026"), para conferir que saiu o mês pedido */
 export interface FolhaDoDp { lida: boolean; funcionarios: FuncionarioNaFolha[]; crua: string[][]; referencia: { de: string; ate: string } | null }
@@ -51,8 +53,9 @@ function porBlocos(linhas: unknown[][]): FuncionarioNaFolha[] {
     const comCodigo = iNome > 0 && /^\d{5,6}$/.test(cs[iNome - 1]);
     const temValor = cs.some((c, j) => j !== iNome && /[.,]\d{2}$/.test(c) && num(c) != null) || l.some(c => typeof c === 'number' && !Number.isInteger(c));
     if (iNome >= 0 && (comCodigo || !temValor) && !t.some(x => ROTULOS.some(([, re]) => re.test(x)))) {
-      f = { funcionario: cs[iNome], eventos: [], proventos: null, baseInss: null, inss: null, irrf: null, liquido: null, avisos: [] };
-      r.push(f);
+      const novo: FuncionarioNaFolha = { funcionario: cs[iNome], eventos: [], proventos: null, baseInss: null, inss: null, irrf: null, liquido: null, avisos: [] };
+      f = novo;
+      r.push(novo);
       return;
     }
     if (!f) return;
