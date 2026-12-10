@@ -61,7 +61,7 @@ export function PopupDeCertificados() {
     : ultimoDia ? 'Hoje é o último dia: o sistema não aceita certificado vencido há mais de ' + DIAS_PARA_ANEXAR + ' dias. Anexe o novo hoje.'
     : vencidos.length ? 'Anexe o certificado novo no sistema em até ' + DIAS_PARA_ANEXAR + ' dias depois do vencimento.'
     : 'Sem o certificado em dia, a empresa não emite nota nem entra nos sites do governo. Já peça o novo ao cliente.';
-  const lado = (dias: number) => dias < -DIAS_PARA_ANEXAR ? 'venceu há ' + plural(-dias, ' dia', ' dias') + ' · atrasado'
+  const lado = (dias: number) => dias < -DIAS_PARA_ANEXAR ? 'venceu há ' + plural(-dias, ' dia', ' dias')
     : dias === -DIAS_PARA_ANEXAR ? 'venceu há ' + plural(-dias, ' dia', ' dias') + ' · último dia'
     : dias < 0 ? 'venceu há ' + plural(-dias, ' dia', ' dias') + ' · anexe em ' + plural(DIAS_PARA_ANEXAR + dias, ' dia', ' dias')
     : dias === 0 ? 'vence hoje' : 'vence em ' + plural(dias, ' dia', ' dias');
