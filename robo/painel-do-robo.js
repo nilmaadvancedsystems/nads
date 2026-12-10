@@ -11,7 +11,7 @@ const { spawn } = require('child_process');
 const NOMES = {
   balancete: 'Balancete', mensal: 'Balancete e razão', importar: 'Importar lançamentos', fiscal: 'Notas do Fiscal', razaoConta: 'Razão', balanceteDinamico: 'Balancete dinâmico',
   balancetePeriodo: 'Balancete', sciLancamentos: 'SCI: lançamentos', sciBalancete: 'SCI: balancete', sciExcluir: 'SCI: excluir lote', sciImportar: 'SCI: importar', olhar: 'Olhar a tela',
-  abrirPrograma: 'Abrir programa', rescisaoDp: 'TRCT do DP', conferirRescisao: 'Conferir rescisões', substituirContas: 'Substituir contas', lucrosReinf: 'Lucros no REINF',
+  abrirPrograma: 'Abrir programa', rescisaoDp: 'TRCT do DP', inssFuncionarioDp: 'INSS por funcionário (DP)', conferirRescisao: 'Conferir rescisões', substituirContas: 'Substituir contas', lucrosReinf: 'Lucros no REINF',
   pagamentosReceita: 'Pagamentos da Receita',
 };
 

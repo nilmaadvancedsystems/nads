@@ -48,6 +48,8 @@ const ROTEIROS_OPCIONAIS = { sciBalancete: path.join(__dirname, 'sci_balancete.p
   abrirPrograma: path.join(__dirname, 'alterdata_abrir.py'),
   // o TRCT da rescisão do DP em planilha (02/12/2026, o caminho que o Vitor gravou)
   rescisaoDp: path.join(__dirname, 'alterdata_rescisao.py'),
+  // a Conferência INSS por Funcionário do DP em planilha (10/12/2026, o "PESQUISAR INSS POR FUNCIONARIO" que o Vitor gravou)
+  inssFuncionarioDp: path.join(__dirname, 'alterdata_inss_funcionario.py'),
   // substituir contas pela Manutenção do Contábil (03/12/2026, o caminho que o Vitor gravou): a troca em massa de uma conta
   substituirContas: path.join(__dirname, 'alterdata_substituir_contas.py'),
   // as notas do Fiscal para o Contábil (07/12/2026, as gravações do Vitor): importar (exportar para o Contábil) e desmarcar
@@ -137,6 +139,7 @@ function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}, extra = {})
   const args = relatorio === 'olhar' ? [a.pasta, ...(a.modo ? [a.modo] : [])]
     : relatorio === 'abrirPrograma' ? [a.programa]
     : relatorio === 'rescisaoDp' ? [String(a.codigo), a.inicio, a.fim, a.destino]
+    : relatorio === 'inssFuncionarioDp' ? [String(a.codigo), a.mesAno, a.destino]
     : relatorio === 'substituirContas' ? [String(a.codigo), a.de, a.para, a.inicio, a.fim, ...(a.nomeTem ? ['--nome-tem=' + a.nomeTem] : []), ...(a.simular ? ['--simular'] : [])]
     : relatorio === 'lucrosReinf' ? [String(a.codigo), a.de, a.ate, a.pasta]
     : relatorio === 'integracaoContabil' ? [a.acao, a.relatorio, String(a.codigo), a.inicio, a.fim, a.pasta, ...(a.lote ? ['--lote=' + a.lote] : []), ...(a.simular ? ['--simular'] : [])]
@@ -449,7 +452,7 @@ function iniciarAlterdata(db, log) {
       // o robô de um PC sem dono no robosDePc.json não pega nada (ALTERDATA_SO_DONO, alterdata-no-pc.js)
       if (process.env.ALTERDATA_SO_DONO === '1' && !DONO_UID) return null;
       // o SCI (27/11/2026) só existe no PC: o servidor nunca pega
-      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'conferirRescisao', 'substituirContas', 'integracaoContabil', 'lucrosReinf', 'pagamentosReceita'].includes(ped.data().tipo))))) return null;
+      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'inssFuncionarioDp', 'conferirRescisao', 'substituirContas', 'integracaoContabil', 'lucrosReinf', 'pagamentosReceita'].includes(ped.data().tipo))))) return null;
       let est = await verificar(true);
       // o login do robô no Contábil começou agora (ele abre o Contábil e digita na tela): nenhum pedido, nem o do SCI, roda junto
       // (02/12/2026, a fila dos dois sistemas). Espera o login terminar (até 6 min) e olha de novo; se ainda estiver entrando,
@@ -468,7 +471,7 @@ function iniciarAlterdata(db, log) {
       // olhar a tela (02/12/2026) também não depende do Contábil pronto: é justamente para ver o que está na tela
       // abrir um programa pelo WPHD (02/12/2026) também não: o Contábil pode nem estar aberto
       // os pagamentos da Receita (03/12/2026) são no Chrome do robô: também não dependem do Contábil
-      const doSci = ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'pagamentosReceita'].includes(ped.data().tipo);
+      const doSci = ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'inssFuncionarioDp', 'pagamentosReceita'].includes(ped.data().tipo);
       // o Contábil fechado no PC (09/12/2026, o Vitor: "sempre deixo o Alterdata aberto"; se não estiver, o robô abre outro Contábil e
       // entra na empresa, sem digitar senha): abre pelo WPHD, como o Vitor faz; pedindo login, para e avisa na barra
       if (DONO_UID && !doSci && !doFiscal && (est === 'fechado' || est === 'login')) est = await abrirPeloWphd(est);

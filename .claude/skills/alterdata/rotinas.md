@@ -66,6 +66,7 @@ O Vitor chama de **"importar"** (o Contábil recebe as notas); no Fiscal, o bot�
 | Rotina | Como pedir | O que faz |
 |---|---|---|
 | TRCT da rescisão | `{ tipo: 'rescisaoDp', codigo, empresa, competencia, ate }` | O caminho, em ordem: <ul><li>Rescisão › Relatórios de Rescisão › TRCT(Recibo)</li><li>empresa e período, **depois** Seleciona Todos</li><li>Avançar (de novo se não passar) › Visualizar</li><li>Imprimir para arquivo, no formato **"XLS Relatório Arquivo"**</li></ul>O "XLS Dados" sai vazio. O xls volta em `partes/rescisao`. Roteiro: `robo/alterdata_rescisao.py`. |
+| INSS por funcionário (gravação do Vitor de 10/12/2026, "PESQUISAR INSS POR FUNCIONARIO") | `{ tipo: 'inssFuncionarioDp', codigo, empresa, competencia, ate: competencia }` | O caminho: <ul><li>DP › aba eSocial › "Conferências eSocial (Pré-fechamento)";</li><li>Empresa (código + ENTER), Mês/ano (MMAAAA + ENTER), Filtrar;</li><li>Relatórios › "Conferência INSS por Funcionário" › Avançar › Concluir;</li><li>na visualização, Imprimir para arquivo no formato **"Xlsx Dados Arquivo"**.</li></ul>O xlsx volta em `partes/inss`. Não grava nada no DP. Roteiro: `robo/alterdata_inss_funcionario.py`. A leitura fica em `tarefas/regras/inssPorFuncionario.ts`; o botão "Puxar pelo robô" está no cartão "INSS por funcionário (DP)" da aba INSS. Serve para achar a diferença entre a guia e a provisão, como os 10,52 de 05/2026 da 49. A regra do banco aceita o tipo no `cria5`, junto com o TRCT. |
 
 ## As rotinas de ponta a ponta
 
