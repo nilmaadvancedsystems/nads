@@ -103,7 +103,7 @@ export function useMesaDoTreino() {
     /** quantas pedem resposta agora (o número na foto de perfil) */
     pedemResposta: recebidas.filter(c => m.precisaAvisar(c, agora)).length,
     chamar: (texto: string, imagem: string | null) => supervisor
-      ? tentar(() => repo.chamar(supervisores, texto, imagem), 'Chamamos ' + supervisor.curto + '.')
+      ? tentar(() => repo.chamar(supervisores, texto, imagem), texto.trim() || imagem ? 'Dúvida enviada para ' + supervisor.curto + '.' : 'Chamamos ' + supervisor.curto + '.')
       : Promise.resolve(false),
     responder: (id: string, r: tarefas.mesa.RespostaDoSupervisor) => tentar(() => repo.responder(id, r), r === 'agora' ? 'Avisamos que você já vai.' : 'Avisamos que você vai em ' + r + ' min.'),
     encerrar: (id: string, como: 'entendido' | 'cancelada') => tentar(() => repo.encerrar(id, como), como === 'entendido' ? 'Chamada encerrada.' : 'Chamada cancelada.'),

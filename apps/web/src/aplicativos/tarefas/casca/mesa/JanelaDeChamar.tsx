@@ -77,6 +77,9 @@ export function JanelaDeChamar({ vm }: { vm: VmDaMesa }) {
     const ok = await vm.chamar(soChamar ? '' : completo, imagem);
     setEnviando(false);
     if (ok) { setTexto(''); setPrint(null); setComDescricao(false); }
+    // com a dúvida, a janela fecha na hora e fica o aviso de enviado (Vitor, 10/12/2026: "clicou em chamar com duvida, ja fecha a
+    // popup com um feedback de enviado para quem pediu a duvida"); a chamada continua no botão da mão
+    if (ok && !soChamar) fecharChamarNaMesa();
   };
 
   const primeiro = vm.supervisor?.curto || '';
