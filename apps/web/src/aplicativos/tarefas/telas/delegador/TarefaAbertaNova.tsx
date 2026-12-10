@@ -619,7 +619,8 @@ function Anexos({ vm, semBotao }: { vm: Vm; semBotao?: boolean }) {
           {vm.anexos.filter(a => a.pdf).map(a => (
             <li key={a.id}>
               <button type="button" className="ini-pdf-quadro" title={'Baixar ' + a.nome} onClick={() => void vm.baixarAnexo(a.id)}>
-                <CapaDoPdf arquivo={a.arquivo} />
+                {/* um quadradinho com o ícone do PDF, sem a prévia (Vitor, 10/12/2026: "para arquivos pdf, deixa algo quadradin com um icone de pdf") */}
+                <span className="ini-pdf-capa vazia"><Icone nome="fileText" /><b>PDF</b></span>
                 <span className="ini-pdf-nome">{a.nome}</span>
               </button>
               {vm.podeMudar && !vm.recebeSoMarca && <BotaoIcone pequeno icone="x" titulo={'Tirar ' + a.nome} onClick={() => void vm.tirarAnexo(a.id)} />}
