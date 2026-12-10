@@ -710,6 +710,8 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
   const trocarCliente = () => { vm.clientes.forEach(() => vm.tirarCliente(0)); setPasso('cliente'); };
   // sem o número (Vitor, 13/11/2026: "Nao quero que o numero da tarefa apareca para o usuario"); ele segue só no banco
   const nome = vm.ehNova ? (vm.pedeDocumentos ? 'Delegar documentos' : 'Nova tarefa') : 'Tarefa';
+  // a tarefa nova sem o nome ainda: o resto fica embaçado (só com o cliente digitado, no dev)
+  const semNome = clienteDigitado && vm.ehNova && !vm.pedeDocumentos && !vm.rascunho.titulo.trim();
 
   const titulo = so ? <h2 className="tdl-tarefa-titulo">{vm.rascunho.titulo}</h2> : (
     <input className="tdl-janela-titulo" type="text" value={vm.rascunho.titulo} maxLength={vm.maiorTitulo} autoFocus={vm.ehNova}
@@ -809,15 +811,26 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
           <>
             <div className="registro-corpo">
               {vm.pedeDocumentos && <p className="registro-dica"><Icone nome="clipe" />Quem receber anexa os arquivos e confirma; a tarefa fica concluída.</p>}
-              <div className="ini-cliente-escolhido">
+              <div className={'ini-cliente-escolhido' + (clienteDigitado ? ' forte' : '')}>
                 {!clienteDigitado && <Icone nome="briefcase" />}
                 <span>{vm.clientes.length ? <span className="ini-empresa">{vm.clientes.map(nomeDoCliente).join(', ')}</span> : 'Sem cliente'}{vm.clientes.some(c => c.codigo == null) && <span className="fraco"> · avulso</span>}</span>
                 <BotaoIcone pequeno icone="repeat" titulo="Trocar o cliente" onClick={trocarCliente} />
               </div>
-              {titulo}
-              <Propriedades vm={vm} />
-              <Descricao vm={vm} />
-              <Anexos vm={vm} />
+              {/* no dev, o nome primeiro (Vitor, 10/12/2026: "destaca ele apos a selecao da empresa, ofusca o resto da tarefa, ao
+                  preencher vc libera"): o campo grande, e o resto embaçado e sem clique até ter o nome */}
+              {clienteDigitado ? <span className="ini-titulo-destaque">{titulo}</span> : titulo}
+              {clienteDigitado ? (
+                <div className={'ini-tarefa-resto' + (semNome ? ' travado' : '')} inert={semNome} aria-hidden={semNome || undefined}>
+                  <Propriedades vm={vm} />
+                  <Descricao vm={vm} />
+                  <Anexos vm={vm} />
+                </div>
+              ) : <>
+                <Propriedades vm={vm} />
+                <Descricao vm={vm} />
+                <Anexos vm={vm} />
+              </>}
+              {semNome && clienteDigitado && <p className="hint ini-tarefa-dica">Dê um nome à tarefa para continuar.</p>}
               {vm.erro && <Alerta naLinha titulo={vm.erro} />}
             </div>
             {pe}

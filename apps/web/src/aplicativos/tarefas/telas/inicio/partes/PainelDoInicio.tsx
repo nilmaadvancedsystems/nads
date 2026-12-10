@@ -10,6 +10,7 @@ import { useNovidade } from '../../../../../comum/novidades';
 import { SeloDoStatus } from '../../delegador/partes/SelosDaTarefa';
 import type { PessoaComFoto, useInicioNovo } from '../useInicioNovo';
 import { JanelaDeRemarcar } from './ReunioesDoInicio';
+import { fecharPopupDeTeste, usePopupDeTeste } from '../../../casca/popupsDeTeste';
 import { usePendenciasDoInicio } from '../usePendenciasDoInicio';
 
 type Vm = ReturnType<typeof useInicioNovo>;
@@ -67,7 +68,12 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
   const cobrarLigado = useNovidade('cobrar-tarefa');
   // com a janela grande da cobrança (16/11/2026), o Cobrada da lista fica só o sino
   const discreta = useNovidade('cobranca-notificada');
-  const p = vm.paraConfirmar[0];
+  // o exemplo do ⚡ Dados de teste (10/12/2026): a reunião pedindo a presença ou o aviso pedindo o Recebido; os botões só fecham
+  const teste = usePopupDeTeste();
+  const exemplo = teste === 'confirmar-reuniao' ? { tipo: 'reuniao' as const, id: 'exemplo', titulo: 'Fechamento de dezembro', texto: 'Os balancetes que faltam e as pendências do Felipe.', quem: 'Heverton', quando: 'sex., 12/12, 09:00' }
+    : teste === 'confirmar-aviso' ? { tipo: 'aviso' as const, id: 'exemplo', titulo: 'Expediente de fim de ano', texto: 'Nos dias 24 e 31 o escritório fecha às 13h.', quem: 'Direção', quando: 'hoje' } : null;
+  const p = exemplo || vm.paraConfirmar[0];
+  const doExemplo = !!exemplo;
   const abrir = (id: string) => { vm.escolherComunicado(id); vm.mudarAba('notificacoes'); };
   // a reunião sendo remarcada (ou cancelada) pelo card (24/11/2026)
   const [remarcando, setRemarcando] = useState<string | null>(null);
@@ -92,9 +98,9 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
                   {p.texto && <p className="ini-calendario-texto">{p.texto}</p>}
                   <div className="ini-reuniao-linha">
                     {p.tipo === 'reuniao' ? <>
-                      <button type="button" className="btn btn-primary" onClick={() => vm.reunioesVm.confirmar(p.id, true)}><Icone nome="check" />Confirmar presença</button>
-                      <button type="button" className="btn btn-outline" onClick={() => vm.reunioesVm.confirmar(p.id, false)}>Não vou</button>
-                    </> : <button type="button" className="btn btn-primary" onClick={() => void vm.marcarRecebido(p.id)}><Icone nome="check" />Recebido</button>}
+                      <button type="button" className="btn btn-primary" onClick={() => (doExemplo ? fecharPopupDeTeste() : vm.reunioesVm.confirmar(p.id, true))}><Icone nome="check" />Confirmar presença</button>
+                      <button type="button" className="btn btn-outline" onClick={() => (doExemplo ? fecharPopupDeTeste() : vm.reunioesVm.confirmar(p.id, false))}>Não vou</button>
+                    </> : <button type="button" className="btn btn-primary" onClick={() => (doExemplo ? fecharPopupDeTeste() : void vm.marcarRecebido(p.id))}><Icone nome="check" />Recebido</button>}
                   </div>
                 </div>
               </div>

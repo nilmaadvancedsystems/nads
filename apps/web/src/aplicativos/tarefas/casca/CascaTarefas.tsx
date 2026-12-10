@@ -10,7 +10,7 @@ import { useCascaTarefas } from './useCascaTarefas';
 import { JanelaDosFeedbacks } from '../telas/feedback/FeedbacksDoNads';
 import { peDaGaveta } from './PeDaGaveta';
 import { AvisoDeCertificados } from './AvisoDeCertificados';
-import { JanelaDaCobranca } from './JanelaDaCobranca';
+import { CobrancaDeTeste, JanelaDaCobranca } from './JanelaDaCobranca';
 import { JanelaDoEmailPrincipal } from './JanelaDoEmailPrincipal';
 import { FelizNadstalDaVez } from './FelizNadstalDaVez';
 import { useAvisoDosMeusFeedbacks } from './useAvisoDosMeusFeedbacks';
@@ -110,6 +110,8 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
       {/* a cobrança de quem delegou, por cima de tudo até responder (16/11/2026); no modo desenvolvedor não abre (27/11/2026: "isso
           ta bugado no modo dev, remove isso!"): fora dele, segue igual */}
       {!dev && <JanelaDaCobranca />}
+      {/* a de exemplo do ⚡ Dados de teste (10/12/2026) */}
+      {dev && <CobrancaDeTeste />}
       {/* o e-mail principal de quem ainda entra pelo nome (16/11/2026; só no modo desenvolvedor) */}
       <JanelaDoEmailPrincipal />
       {/* o Feliz NADStal, uma vez por pessoa no ano, quando o tema de Natal valer para todos (fora do modo desenvolvedor) */}
