@@ -538,7 +538,7 @@ function Anexos({ vm, semBotao }: { vm: Vm; semBotao?: boolean }) {
           {vm.anexos.filter(a => !(pdfEmQuadrado && a.pdf)).map(a => (
             <li key={a.id}>
               <Icone nome="clipe" />
-              <button type="button" className="ini-abrir" title="Baixar" onClick={() => void vm.baixarAnexo(a.id)}>{a.nome}</button>
+              {a.removido ? <span className="fraco">{a.nome}</span> : <button type="button" className="ini-abrir" title="Baixar" onClick={() => void vm.baixarAnexo(a.id)}>{a.nome}</button>}
               <span className="hint">{a.detalhe}</span>
               {vm.podeMudar && <BotaoIcone pequeno icone="x" titulo={'Tirar ' + a.nome} onClick={() => void vm.tirarAnexo(a.id)} />}
             </li>
