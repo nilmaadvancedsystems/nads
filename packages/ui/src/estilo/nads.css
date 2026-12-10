@@ -10833,3 +10833,5 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 .suporte-botao-mesa-estado{position:absolute;top:1px;right:1px;width:12px;height:12px;border-radius:50%;background:var(--accent);border:2px solid var(--surface);}
 @keyframes mesa-suporte-entra{from{opacity:0;transform:translateX(12px) scale(.9);}to{opacity:1;transform:none;}}
 @media (prefers-reduced-motion:reduce){.suporte-botao-mesa{animation:none;}}
+.mesa-janela-pe-juntos{justify-content:flex-end;flex-wrap:wrap;}
+.mesa-texto.arrastando{border-color:var(--accent);background:var(--accent-soft);}

@@ -74,7 +74,6 @@ export function JanelaDeChamar({ vm }: { vm: VmDaMesa }) {
     <div className="modal-overlay">
       <div ref={ref} className="modal mesa-janela" role="dialog" aria-modal="true" aria-label="Chamar na mesa">
         <header className="mesa-janela-topo">
-          <span className="mesa-janela-icone" aria-hidden="true"><Icone nome="mao" /></span>
           <div>
             <h3>Chamar na mesa</h3>
             <p className="hint">{vm.supervisor ? vm.supervisor.nome === vm.supervisor.todos ? <>Seu supervisor: <b>{vm.supervisor.nome}</b></> : <>Chama <b>{vm.supervisor.nome}</b> ({vm.supervisor.todos}); quem responder primeiro vem.</> : 'Não há supervisor para chamar.'}</p>
@@ -110,28 +109,22 @@ export function JanelaDeChamar({ vm }: { vm: VmDaMesa }) {
         {vm.supervisor && !aberta && (
           <div className="mesa-janela-corpo">
             <label className="mesa-rotulo" htmlFor="mesa-duvida">A dúvida <span className="hint">(opcional)</span></label>
-            <textarea id="mesa-duvida" className="mesa-texto" value={texto} maxLength={m.MAIOR_DUVIDA} autoFocus rows={3}
-              placeholder={'Conte para ' + primeiro + ' o que está travando (ou só chame)'} onChange={e => setTexto(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void enviar(false); } }} />
-            {print ? (
-              <MarcarPrint ref={controle} src={print} tirar={() => setPrint(null)} />
-            ) : (
-              <label className={'mesa-colar' + (arrastando ? ' arrastando' : '')}
-                onDragOver={e => { e.preventDefault(); setArrastando(true); }} onDragLeave={() => setArrastando(false)}
-                onDrop={e => { e.preventDefault(); setArrastando(false); const f = Array.from(e.dataTransfer.files).find(x => x.type.startsWith('image/')); if (f) void lerImagem(f).then(setPrint); }}>
-                <Icone nome="imagem" />
-                <span><b>Cole um print (Ctrl+V)</b> ou clique para escolher uma imagem</span>
-                <span className="hint">Depois, circule, aponte com a seta e escreva por cima.</span>
-                <input type="file" accept="image/*" className="sr-only" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void lerImagem(f).then(setPrint); }} />
-              </label>
-            )}
-            <footer className="mesa-janela-pe">
+            {/* o print cola direto na dúvida (Vitor, 10/12/2026: "o print ele ja vai poder colar em detalhes, deixa no place holder
+                essa opcao"): Ctrl+V em qualquer lugar da janela, ou arrastar a imagem para cá */}
+            <textarea id="mesa-duvida" className={'mesa-texto' + (arrastando ? ' arrastando' : '')} value={texto} maxLength={m.MAIOR_DUVIDA} autoFocus rows={4}
+              placeholder={'Conte para ' + primeiro + ' o que está travando (ou só chame).\nPode colar um print aqui (Ctrl+V): depois dá para circular, apontar com a seta e escrever por cima.'}
+              onChange={e => setTexto(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void enviar(false); } }}
+              onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setArrastando(true); } }} onDragLeave={() => setArrastando(false)}
+              onDrop={e => { const f = Array.from(e.dataTransfer.files).find(x => x.type.startsWith('image/')); setArrastando(false); if (f) { e.preventDefault(); void lerImagem(f).then(setPrint); } }} />
+            {print && <MarcarPrint ref={controle} src={print} tirar={() => setPrint(null)} />}
+            {/* os dois juntos, à direita (Vitor, 10/12/2026: "deixa os botoes um do lado do outro") */}
+            <footer className="mesa-janela-pe mesa-janela-pe-juntos">
               <button type="button" className="btn btn-outline" disabled={enviando} onClick={() => void enviar(true)} title={'Chama ' + primeiro + ' sem detalhar'}>
-                <Icone nome="sino" />Só chamar
+                <Icone nome="mao" />Só chamar
               </button>
-              <span className="tarefas-barra-espaco" />
               <button type="button" className="btn btn-primary" disabled={enviando || !temDuvida} onClick={() => void enviar(false)} title="Ctrl+Enter">
-                <Icone nome="mao" />{enviando ? 'Chamando…' : 'Chamar com a dúvida'}
+                <Icone nome="mensagem" />{enviando ? 'Chamando…' : 'Chamar com a dúvida'}
               </button>
             </footer>
           </div>
