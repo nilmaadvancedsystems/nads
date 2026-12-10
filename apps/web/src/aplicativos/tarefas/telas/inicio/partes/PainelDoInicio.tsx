@@ -4,6 +4,7 @@
 // do aviso) fica por cima do calendário, com ele embaçado, até a pessoa responder. À direita, as
 // próximas tarefas (a caixinha conclui) e as delegadas por mim (no lugar do acompanhamento de tempo). O "Por cliente" e os
 // "Comentários novos" saíram (Vitor, 13/11/2026: "Pode deletar essas duas sessoes").
+import { createPortal } from 'react-dom';
 import { BotaoIcone, CalendarioDoMes, Icone, Vazio, type NomeIcone } from '@nads/ui';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useNovidade } from '../../../../../comum/novidades';
@@ -77,6 +78,9 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
   // no dev, a reunião a confirmar sai do calendário e fica só nas Notificações (Vitor, 10/12/2026: "coloca em notificacao")
   const p = (semNumero ? (exemplo?.tipo === 'reuniao' ? null : exemplo) : exemplo) || vm.paraConfirmar.find(x => !semNumero || x.tipo !== 'reuniao');
   const doExemplo = !!exemplo;
+  // no dev, o aviso que pede o Recebido vira uma janela por cima de tudo, sem fechar, até marcar Recebido (Vitor, 10/12/2026:
+  // "esse tipo de aviso, deixa em uma popup permanente ate ser marcado recebido")
+  const avisoEmJanela = semNumero && p?.tipo === 'aviso' ? p : null;
   const abrir = (id: string) => { vm.escolherComunicado(id); vm.mudarAba('notificacoes'); };
   // a reunião sendo remarcada (ou cancelada) pelo card (24/11/2026)
   const [remarcando, setRemarcando] = useState<string | null>(null);
@@ -88,10 +92,22 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
       <div className="ini-coluna">
         <Cartao titulo="Calendário">
           <div className="ini-calendario-caixa">
-            <div className={p ? 'ini-calendario-embacado' : undefined} aria-hidden={p ? true : undefined}>
+            {avisoEmJanela && createPortal(
+              <div className="modal-overlay aviso-recebido-fundo">
+                <div className="modal aviso-recebido-janela" role="alertdialog" aria-modal="true" aria-label={'Aviso: ' + avisoEmJanela.titulo}>
+                  <span className="badge badge-suave badge-info">Aviso</span>
+                  <h2>{avisoEmJanela.titulo}</h2>
+                  <span className="hint">{avisoEmJanela.quem} · {avisoEmJanela.quando}</span>
+                  {avisoEmJanela.texto && <p className="aviso-recebido-texto">{avisoEmJanela.texto}</p>}
+                  <button type="button" className="btn btn-primary" autoFocus onClick={() => (doExemplo ? fecharPopupDeTeste() : void vm.marcarRecebido(avisoEmJanela.id))}><Icone nome="check" />Recebido</button>
+                </div>
+              </div>,
+              document.body,
+            )}
+            <div className={p && !avisoEmJanela ? 'ini-calendario-embacado' : undefined} aria-hidden={p && !avisoEmJanela ? true : undefined}>
               <CalendarioDoMes mes={c.mes} hoje={c.hoje} marcados={c.marcados} feriados={c.feriados} escolhido={c.dia} onDia={c.escolher} onMes={c.setMes} dicaDoMarcado={n => quantas(n) + ' ou reuniões'} />
             </div>
-            {p && (
+            {p && !avisoEmJanela && (
               <div className="ini-calendario-aviso" role="alertdialog" aria-label={p.tipo === 'reuniao' ? 'Reunião: confirme a presença' : 'Aviso: confirme que leu'}>
                 <div className="card ini-calendario-cartao">
                   {/* sem o "Aviso: confirme que leu", o Abrir e o "+1 esperando" (Vitor, 18/11/2026); a reunião mantém o selo */}

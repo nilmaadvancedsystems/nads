@@ -11205,3 +11205,9 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .central-notif-topo > .popover-wrap:has(.central-notif-teste){margin-left:auto;}
 .central-notif-topo > .popover-wrap:has(.central-notif-teste) + .popover-wrap{margin-left:4px;}
 .central-notif-topo:has(.central-notif-teste){justify-content:flex-start;gap:4px;}
+/* o aviso que pede o Recebido, numa janela que só sai com o Recebido (dev, 10/12/2026) */
+.aviso-recebido-fundo{z-index:400;}
+.modal.aviso-recebido-janela{max-width:440px;width:100%;padding:24px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;border-top:4px solid var(--info);}
+.aviso-recebido-janela h2{margin:4px 0 0;font-size:20px;}
+.aviso-recebido-texto{margin:6px 0 10px;font-size:15px;line-height:1.5;white-space:pre-line;}
+.aviso-recebido-janela .btn-primary{align-self:flex-end;}
