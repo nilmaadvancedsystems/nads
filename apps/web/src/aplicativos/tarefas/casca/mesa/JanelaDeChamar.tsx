@@ -8,6 +8,8 @@ import { AnexoDoPrint, ComentarPrint, comentariosDoPrint, exportarPrint, type Ma
 import { fecharChamarNaMesa, type VmDaMesa } from './useMesaDoTreino';
 
 const m = tarefas.mesa;
+/** no Mac o colar é ⌘V (Vitor, 10/12/2026: "quero printar e usar o cmd v e colar no mac") */
+const COLAR = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘V' : 'Ctrl+V';
 
 /** O selo do estado da chamada. */
 export function SeloDaChamada({ c, agora }: { c: tarefas.mesa.ChamadaNaMesa; agora: Date }) {
@@ -56,7 +58,9 @@ export function JanelaDeChamar({ vm }: { vm: VmDaMesa }) {
   useEffect(() => {
     if (aberta) return;
     const colar = (e: ClipboardEvent) => {
-      const f = Array.from(e.clipboardData?.files || []).find(x => x.type.startsWith('image/'));
+      // o print do Mac vem nos itens da área de transferência (nem sempre nos arquivos)
+      const f = Array.from(e.clipboardData?.files || []).find(x => x.type.startsWith('image/'))
+        || Array.from(e.clipboardData?.items || []).find(x => x.kind === 'file' && x.type.startsWith('image/'))?.getAsFile();
       if (!f) return;
       e.preventDefault();
       void lerImagem(f).then(setPrint);
@@ -140,7 +144,7 @@ export function JanelaDeChamar({ vm }: { vm: VmDaMesa }) {
               {/* o print cola direto na dúvida (Vitor, 10/12/2026: "o print ele ja vai poder colar em detalhes, deixa no place holder
                   essa opcao"): Ctrl+V em qualquer lugar da janela, ou arrastar a imagem para cá */}
               <textarea id="mesa-duvida" className={'mesa-texto' + (arrastando ? ' arrastando' : '')} value={texto} maxLength={m.MAIOR_DUVIDA} autoFocus rows={print ? 2 : 4}
-                placeholder={print ? 'Conte o que está acontecendo (opcional)' : 'Conte para ' + primeiro + ' o que está travando (ou só chame).\nPode colar um print aqui (Ctrl+V): depois é só clicar no que está errado e comentar.'}
+                placeholder={print ? 'Conte o que está acontecendo (opcional)' : 'Conte para ' + primeiro + ' o que está travando (ou só chame).\nPode colar um print aqui (' + COLAR + '): depois é só clicar no que está errado e comentar.'}
                 onChange={e => setTexto(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void enviar(false); } }}
                 onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setArrastando(true); } }} onDragLeave={() => setArrastando(false)}
