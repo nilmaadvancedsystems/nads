@@ -265,11 +265,38 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const mandadasAntes = sock.mandadas.length;
     await Z.atenderPedido(direto, await db.collection('solicitacoesEmail').add(direto), null);
     igual('respondeu sem aceitar: aceito em silêncio', [doc().atendimento.aceitoPor && doc().atendimento.aceitoPor.uid, sock.mandadas.length - mandadasAntes], [doDp, 1]);
+    // "queria falar com ..." (10/12/2026): o nome da pessoa no nads; o atendimento aberto vai para ela, com o mesmo número
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    await Z.receber(texto(CELULAR_DO_TESTE, 'Queria falar com Vitor'));
+    igual('pediu pelo nome: o protocolo aberto vai para a pessoa, no setor dela', [doc().atendimento.protocolo, doc().atendimento.setor, doc().atendimento.responsaveis], [p2, 'contabil', ['u1']]);
+    verdade('e o cliente lê o nome', ultimo().includes('foi encaminhado para o *Contábil*, com Vitor'));
+    await Z.receber(texto(CELULAR_DO_TESTE, 'cadê o vitor?'));
+    verdade('pediu de novo a mesma pessoa: avisa de novo', ultimo().includes('continua aberto: avisamos de novo Vitor'));
+    const antesDoNome = doc().atendimento.responsaveis;
+    await Z.receber(texto(CELULAR_DO_TESTE, 'quero falar com a Joana'));
+    igual('um nome que não é da equipe não mexe em nada', doc().atendimento.responsaveis, antesDoNome);
     // 3 dias sem resposta do cliente depois da última mensagem do robô: encerra sozinho
     igual('antes dos 3 dias, nada', await Z.rodarEncerramentos(Date.now() + 60000), 0);
     igual('depois dos 3 dias, encerra', await Z.rodarEncerramentos(Date.now() + W.ENCERRA_SEM_RESPOSTA_MS + 60000), 1);
     igual('encerrado sem resposta', [doc().atendimento.status, doc().atendimento.motivo], ['encerrado', 'sem-resposta']);
     verdade('o cliente é avisado', ultimo().includes('3 dias sem resposta'));
+  }
+
+  // ---------- 2d. o Claude diz o setor do assunto (10/12/2026, "ta chamando sempre a mesma pessoa") ----------
+  {
+    const { db } = cenario({ autoatendimento: true, ia: true, conversas: true, empresaDeTeste: '123' });
+    db.runTransaction = async fn => fn({ get: r => r.get(), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d) });
+    db._docs.set('usuarios/u9', { nome: 'Beto', departamento: 'dp', roles: ['staff', 'dp'] });
+    const doc = () => db._docs.get('solicitacoesEmail/' + W.idDaConversa(CELULAR_DO_TESTE)) || {};
+    saidaDoClaude = () => '{"resposta": "Não encontrei.", "documentos": [], "equipe": ["folha de novembro"], "setor": "dp", "chamado": null}';
+    await Z.receber(texto(CELULAR_DO_TESTE, 'a folha de novembro veio errada'));
+    igual('o assunto do DP vai para o DP, não para o Contábil', [doc().atendimento.setor, doc().atendimento.responsaveis], ['dp', ['u9']]);
+    saidaDoClaude = () => '{"resposta": "Não encontrei.", "documentos": [], "equipe": ["aquilo"], "setor": "", "chamado": null}';
+    await Z.receber(texto(CELULAR_DO_TESTE, 'e aquilo que eu pedi?'));
+    igual('sem saber o setor, o aberto fica com quem está', [doc().atendimento.setor, doc().atendimento.responsaveis], ['dp', ['u9']]);
+    const perguntas = perguntasAoClaude.length;
+    await Z.receber(texto(CELULAR_DO_TESTE, 'quero falar com o Vitor'));
+    igual('pelo nome, nem pergunta ao Claude', [doc().atendimento.responsaveis, perguntasAoClaude.length - perguntas], [['u1'], 0]);
   }
 
   // ---------- 3. o boleto de outro cliente não vai ----------

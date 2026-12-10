@@ -179,7 +179,7 @@ export function textoDoProtocoloAberto(d: { protocolo: string; setor: SetorQueRe
   const abertura = d.jaAberto
     ? 'O seu atendimento *nº ' + d.protocolo + '* com o ' + setor + ' continua aberto: avisamos de novo' + (quem ? ' ' + quem : ' a equipe') + '.'
     : (d.naoEntendi ? 'Desculpe, não consegui entender. ' : 'Certo! ') + 'Abrimos o atendimento *nº ' + d.protocolo + '* com o ' + setor + '.' +
-      (quem ? ' ' + quem + (d.nomes.length > 1 ? ' vão' : ' vai') + ' te responder por aqui.' : ' A equipe vai te responder por aqui.');
+      (quem ? ' ' + quem + (quem.includes(' e ') ? ' vão' : ' vai') + ' te responder por aqui.' : ' A equipe vai te responder por aqui.');
   return [abertura + (d.fora ? ' ' + d.fora : ''), '', 'Guarde o número do protocolo. Para voltar às opções, digite *menu*.'].join('\n');
 }
 

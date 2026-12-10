@@ -1,0 +1,70 @@
+// "Queria falar com o Gustavo" (10/12/2026, o dono: "ele tinha que ler o nome da pessoa no nads e repassar"): o cliente
+// escreve o nome de alguém da equipe, ou o setor, e o robô abre o protocolo direto com quem ele pediu, sem passar pelo Claude.
+// Só vale com jeito de pedido ("falar com", "chama", "cadê") ou o nome sozinho ("Gustavo?", "oi Gustavo"): "o recibo de
+// férias do Felipe" não é pedido para falar com o Felipe da equipe.
+import type { PessoaDaEquipe, SetorQueResponde } from './whatsappParaAPessoa';
+import { ehSetor } from './whatsappProtocolo';
+
+export interface ComQuemQuerFalar {
+  /** vazio = o setor (quem cuida da empresa nele) */
+  uids: string[];
+  /** null = a pessoa não é de nenhum dos três setores */
+  setor: SetorQueResponde | null;
+  /** o primeiro nome ('' = pediu o setor) */
+  nome: string;
+}
+
+const chave = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const palavrasDe = (v: unknown) => chave(v).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
+const conjunto = (t: string) => new Set(t.split(' '));
+
+/** o que abre um pedido para falar com alguém */
+const PEDE = conjunto('falar fala falo conversar tratar atendido atendida atendimento contato chama chamar chame passa passar passe transfere transferir transfira encaminha encaminhar encaminhe cade kd');
+/** o que pode vir entre o pedido e o nome */
+const NO_MEIO = conjunto('o a os as com c do da de no na pro pra para ao seu sr sra senhor senhora dona dr dra alguem pessoal equipe setor time departamento menina moca moco rapaz por favor pf direto diretamente mim me ai la novamente mesmo urgente');
+/** o que não muda o sentido de quem só chama pelo nome ("oi Gustavo, bom dia", "o Gustavo está aí?") */
+const DE_SOBRA = conjunto('oi ola opa ei e a o bom boa dia tarde noite por favor pf quero queria gostaria preciso de com esta ta ai tudo bem seu sr sra dona tem');
+const SETOR_DA_PALAVRA: Record<string, SetorQueResponde> = { fiscal: 'fiscal', contabil: 'contabil', contabilidade: 'contabil', contador: 'contabil', contadora: 'contabil', dp: 'dp', rh: 'dp' };
+/** a frase comprida é conversa, não um pedido para chamar alguém */
+const MAX_PALAVRAS = 30;
+
+const setorDe = (p: PessoaDaEquipe): SetorQueResponde | null =>
+  ehSetor(p.departamento) ? p.departamento : (Array.isArray(p.roles) ? p.roles.find(ehSetor) : undefined) ?? null;
+/** quem atende cliente: os três setores, a equipe do nads e os diretores (o office boy não) */
+const atende = (p: PessoaDaEquipe) => p.ativo !== false && !!p.nome
+  && (!!setorDe(p) || (Array.isArray(p.roles) && (p.roles.includes('staff') || p.roles.includes('admin'))) || p.nivel === 'diretor' || p.nivel === 'dono');
+
+/** Quem da equipe tem este primeiro nome; a palavra seguinte (o sobrenome) escolhe entre dois iguais. */
+function deNome(equipe: readonly PessoaDaEquipe[], nome: string, seguinte = ''): PessoaDaEquipe[] {
+  const iguais = equipe.filter(p => atende(p) && palavrasDe(p.nome)[0] === nome);
+  const peloSobrenome = seguinte ? iguais.filter(p => palavrasDe(p.nome).slice(1).some(s => seguinte.startsWith(s) || s.startsWith(seguinte))) : [];
+  return peloSobrenome.length ? peloSobrenome : iguais;
+}
+
+/**
+ * Com quem o cliente pediu para falar (null = não pediu, ou o nome não é de ninguém da equipe). `responsaveis`: os nomes de
+ * quem cuida da empresa no cadastro, que escolhem entre dois com o mesmo nome; sem isso, o pedido vai para os dois.
+ */
+export function comQuemQuerFalar(recebido: string, equipe: readonly PessoaDaEquipe[], responsaveis: readonly unknown[] = []): ComQuemQuerFalar | null {
+  const ps = palavrasDe(recebido.replace(/departamento\s+pessoal|recursos\s+humanos/gi, 'dp'));
+  if (!ps.length || ps.length > MAX_PALAVRAS) return null;
+  const pessoas = (lista: PessoaDaEquipe[]): ComQuemQuerFalar | null => {
+    if (!lista.length) return null;
+    const daEmpresa = lista.length > 1 ? lista.filter(p => responsaveis.some(r => palavrasDe(r).join(' ') === palavrasDe(p.nome).join(' '))) : [];
+    const quem = daEmpresa.length ? daEmpresa : lista;
+    return { uids: quem.map(p => p.uid), setor: setorDe(quem[0]), nome: String(quem[0].nome).trim().split(/[\s.]+/)[0] };
+  };
+  for (let i = 0; i < ps.length; i++) {
+    if (!PEDE.has(ps[i])) continue;
+    let j = i + 1;
+    while (j < ps.length && NO_MEIO.has(ps[j])) j++;
+    if (j >= ps.length) continue;
+    const pessoa = pessoas(deNome(equipe, ps[j], ps[j + 1]));
+    if (pessoa) return pessoa;
+    const setor = SETOR_DA_PALAVRA[ps[j]];
+    if (setor) return { uids: [], setor, nome: '' };
+  }
+  // só o nome
+  const resto = ps.filter(p => !DE_SOBRA.has(p));
+  return resto.length >= 1 && resto.length <= 2 ? pessoas(deNome(equipe, resto[0], resto[1]).filter(p => resto.length === 1 || palavrasDe(p.nome).slice(1).some(s => resto[1].startsWith(s)))) : null;
+}

@@ -1292,31 +1292,35 @@ async function setorDeduzido(numero) {
 
 /**
  * Abre o atendimento com protocolo do número (ou retoma o aberto: o mesmo setor avisa de novo; outro setor encaminha, com o
- * mesmo número), grava na conversa quem cuida e avisa no celular. Devolve { atendimento, texto, setor, uids } (o texto ao
+ * mesmo número; `pessoas`: os uids de quem o cliente pediu pelo nome), grava na conversa quem cuida e avisa no celular. Devolve { atendimento, texto, setor, uids } (o texto ao
  * cliente: quem chama manda) ou null sem a conversa guardada (a chave conversas desligada): aí fica o aviso de antes.
  */
-async function abrirAtendimento(e, r, { setor, naoEntendi = false, motivo = '' } = {}) {
+async function abrirAtendimento(e, r, { setor, naoEntendi = false, motivo = '', pessoas = [] } = {}) {
   if (!chaves.conversas) return null;
-  const s = W.ehSetor(setor) ? setor : await setorDeduzido(r.numero).catch(() => 'contabil');
   const id = W.idDaConversa(r.numero);
   const ref = st.db.collection('solicitacoesEmail').doc(id);
   const doc = (await ref.get()).data();
   if (!doc) return null;
   const atual = W.lerAtendimento(doc.atendimento);
+  // sem saber o setor, o atendimento aberto fica onde está (10/12/2026: ia sempre para o Contábil)
+  const s = W.ehSetor(setor) ? setor : atual && atual.status === 'aberto' ? atual.setor : await setorDeduzido(r.numero).catch(() => 'contabil');
   const agora = new Date();
   const fora = W.foraDoHorario(agora.getTime());
+  const quem = async () => (pessoas.length ? pessoas.slice() : quemRecebe(e.codigo, s));
+  // quem cuida já é quem o cliente pediu?
+  const comQuemPediu = a => !pessoas.length || (a.responsaveis.length > 0 && a.responsaveis.every(u => pessoas.includes(u)));
   let atendimento;
   let texto;
-  if (atual && atual.status === 'aberto' && atual.setor === s) {
+  if (atual && atual.status === 'aberto' && atual.setor === s && comQuemPediu(atual)) {
     // o mesmo setor de novo: continua com quem já cuida (pode ter sido passado a uma pessoa)
-    atendimento = atual.responsaveis.length ? atual : Object.assign({}, atual, { responsaveis: await quemRecebe(e.codigo, s) });
+    atendimento = atual.responsaveis.length ? atual : Object.assign({}, atual, { responsaveis: await quem() });
     texto = W.textoDoProtocoloAberto({ protocolo: atual.protocolo, setor: s, nomes: await nomesDe(atendimento.responsaveis), fora, jaAberto: true });
   } else if (atual && atual.status === 'aberto') {
-    const uids = await quemRecebe(e.codigo, s);
+    const uids = await quem();
     atendimento = W.atendimentoEncaminhado(atual, s, uids, agora, 'cliente');
     texto = W.textoDoEncaminhado(atual.protocolo, s, await nomesDe(uids));
   } else {
-    const uids = await quemRecebe(e.codigo, s);
+    const uids = await quem();
     atendimento = W.atendimentoAberto(await novoProtocolo(), s, uids, agora);
     texto = W.textoDoProtocoloAberto({ protocolo: atendimento.protocolo, setor: s, nomes: await nomesDe(uids), fora, naoEntendi });
   }
@@ -1509,17 +1513,17 @@ async function criarTarefaDaEquipe(e, r, oque, itens = [], p = null) {
  */
 async function falarComOSetor(acao, r) {
   const e = acao.empresa;
-  const oque = acao.setor ? 'pediu para falar com o ' + W.NOME_DO_SETOR[acao.setor] : 'pediu para falar com o escritório';
+  const oque = 'pediu para falar com ' + (acao.nome || (acao.setor ? 'o ' + W.NOME_DO_SETOR[acao.setor] : 'o escritório'));
   if (!chaves.equipe) { await avisarAEquipe(e, r, oque); return; }
   const agora = Date.now();
   if (simulacao.getStore()) {
     // no simulador nada é gravado: o texto mostra como seria, com um número de exemplo
     const s = acao.setor || 'contabil';
-    await enviar(r.numero, { text: W.textoDoProtocoloAberto({ protocolo: new Date(agora).getUTCFullYear() + '-000000', setor: s, nomes: [], fora: W.foraDoHorario(agora), naoEntendi: !!acao.naoEntendi }) }, true);
+    await enviar(r.numero, { text: W.textoDoProtocoloAberto({ protocolo: new Date(agora).getUTCFullYear() + '-000000', setor: s, nomes: acao.nome ? [acao.nome] : [], fora: W.foraDoHorario(agora), naoEntendi: !!acao.naoEntendi }) }, true);
     await avisarAEquipe(e, r, oque);
     return;
   }
-  const p = await abrirAtendimento(e, r, { setor: acao.setor, naoEntendi: !!acao.naoEntendi, motivo: oque })
+  const p = await abrirAtendimento(e, r, { setor: acao.setor, naoEntendi: !!acao.naoEntendi, motivo: oque, pessoas: acao.pessoas || [] })
     .catch(err => { st.log('whatsapp: não abri o protocolo de', e.nome, '-', err.message); return null; });
   await enviar(r.numero, { text: p ? p.texto : acao.naoEntendi ? W.textoNaoEntendiEquipe(agora) : W.textoDoEscritorio(agora) }, true);
   await avisarAEquipe(e, r, oque, [], p);
@@ -1676,7 +1680,7 @@ async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
     const oque = resp.chamado ? 'pediu (' + resp.chamado.tipo + '): ' + resp.chamado.texto : 'o cliente escreveu: ' + r.texto;
     // o protocolo (10/12/2026): no setor da última coisa que foi ao cliente; a linha com o número vai logo depois
     const p = chaves.equipe && !simulacao.getStore()
-      ? await abrirAtendimento(empresa, r, { motivo: itens.join('; ') || oque }).catch(err => { st.log('whatsapp: não abri o protocolo de', empresa.nome, '-', err.message); return null; })
+      ? await abrirAtendimento(empresa, r, { setor: resp.setor, motivo: itens.join('; ') || oque }).catch(err => { st.log('whatsapp: não abri o protocolo de', empresa.nome, '-', err.message); return null; })
       : null;
     if (p) await enviar(r.numero, { text: W.linhaDoProtocolo(p.atendimento.protocolo, p.setor) }, true);
     await avisarAEquipe(empresa, r, oque, itens, p);
@@ -1733,10 +1737,21 @@ async function atender(r, agora) {
     if (ok.responder) await enviar(r.numero, { text: ok.responder }, true);
     return;
   }
+  // "queria falar com o Gustavo" (10/12/2026): o nome de alguém da equipe (ou o setor) abre o protocolo direto, sem o Claude
+  const daConversa = (guardada && guardada.empresa && empresas.find(e => e.codigo === guardada.empresa.codigo)) || (empresas.length === 1 ? empresas[0] : null);
+  if (chaves.equipe && daConversa && W.vaiAoClaude(r.texto)) {
+    const [cad] = await cadastrosDoCodigo(st.db, daConversa.codigo, 1);
+    const alvo = W.comQuemQuerFalar(r.texto, await equipeDoNads(), Object.values((cad && cad.responsaveis) || {}));
+    if (alvo) {
+      const historico = W.historicoCom(W.historicoCom((guardada && guardada.historico) || [], { de: 'cliente', texto: r.texto }), { de: 'robo', texto: '(passou para ' + (alvo.nome || W.NOME_DO_SETOR[alvo.setor]) + ')' });
+      gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, guardada || {}, { etapa: 'menu', empresa: daConversa, empresas: [], menuEm: agora, aguardando: false, invalidas: 0, historico }));
+      await fazer({ tipo: 'escritorio', empresa: daConversa, pessoas: alvo.uids, nome: alvo.nome, ...(alvo.setor ? { setor: alvo.setor } : {}) }, r);
+      return;
+    }
+  }
   // o texto livre ("me manda o DAS") com a chave ia: o Claude do escritório escreve a resposta
   if (chaves.ia && W.vaiAoClaude(r.texto) && empresas.length) {
-    const empresa = (guardada && guardada.empresa && empresas.find(e => e.codigo === guardada.empresa.codigo)) || (empresas.length === 1 ? empresas[0] : null);
-    if (empresa && await escreverComOClaude(r, empresa, guardada, agora)) return;
+    if (daConversa && await escreverComOClaude(r, daConversa, guardada, agora)) return;
   }
   const passo = W.passoDoAtendimento(guardada, r.texto, empresas, agora, ultimoPedidoPara(r.numero), { comClaude: !!chaves.ia, comEquipe: !!chaves.equipe });
   const h = W.historicoCom(W.historicoCom((guardada && guardada.historico) || [], { de: 'cliente', texto: r.texto }),
