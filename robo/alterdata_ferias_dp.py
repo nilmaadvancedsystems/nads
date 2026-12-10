@@ -456,10 +456,26 @@ def empresa(h):
     aviso = avisos_do_dp(h)
     if aviso:
         falhar('depois da empresa, o DP avisou: ' + aviso)
-    avancar(h, 'empresa')
-    vis = esperar(lambda: filho(h, 'TcxButton', '&Visualizar') or filho(h, 'TcxButton', 'Visualizar'), 20)
+    # até o Visualizar (10/12/2026, na 49: o ENTER depois do código às vezes já avança, e um Avançar a mais passava da página do
+    # Visualizar): olha antes de cada Avançar e anota as páginas por onde passou
+    def achar_vis():
+        return filho(h, 'TcxButton', '&Visualizar') or filho(h, 'TcxButton', 'Visualizar')
+    paginas = []
+    vis = esperar(achar_vis, 4)
+    for _ in range(4):
+        if vis:
+            break
+        paginas.append(pagina(h) or '?')
+        bt = filho(h, 'TcxButton', '&Avançar') or filho(h, 'TcxButton', 'Avançar')
+        if not bt or not win32gui.IsWindowEnabled(bt):
+            break
+        avancar(h, 'empresa' if len(paginas) == 1 else 'até o Visualizar')
+        vis = esperar(achar_vis, 15)
     if not vis:
-        falhar('não achei o Visualizar')
+        diag('as páginas: ' + ' › '.join(paginas + [pagina(h) or '?']))
+        diag('os botões: ' + ' | '.join(sorted({texto(c) + ('' if win32gui.IsWindowEnabled(c) else ' (apagado)') for c in filhos(h) if classe(c) == 'TcxButton' and win32gui.IsWindowVisible(c)}))[:800])
+        diag('as janelas dentro: ' + ' | '.join(sorted({classe(c) + ('"' + texto(c)[:40] + '"' if texto(c) else '') for c in filhos(h) if win32gui.IsWindowVisible(c)}))[:1200])
+        falhar('não achei o Visualizar (a página é ' + (pagina(h) or '?') + ')')
     passo('Visualizar')
     clicar_janela(vis, 'Visualizar')
     prev = esperar(lambda: janela(VISUALIZACAO), 240, 1)
