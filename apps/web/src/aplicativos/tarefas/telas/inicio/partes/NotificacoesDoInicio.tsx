@@ -281,7 +281,6 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
             </select>
           </div>
         )} />
-      <button type="button" className={'chip-f notif-hoje' + (soHoje ? ' on' : '')} aria-pressed={soHoje} onClick={() => setSoHoje(v => !v)} title="Só as notificações de hoje"><Icone nome="calendar" width={14} height={14} />Hoje</button>
     </div>
   );
   // a caixa de entrada (Vitor, 10/12/2026: "nas notificacoes tenta seguir essa logica de inbox"; "arquivar, todas, enfim"):
@@ -310,6 +309,8 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
                 {rotulo}{id === 'entrada' && naoLidas > 0 && <span className="inbox-num">{naoLidas > 99 ? '99+' : naoLidas}</span>}
               </button>
             ))}
+            {/* o Hoje na linha das abas (Vitor, 10/12/2026: "coloca na linha de todas, arquivadas") */}
+            <button type="button" className={'chip-f notif-hoje inbox-hoje' + (soHoje ? ' on' : '')} aria-pressed={soHoje} onClick={() => setSoHoje(v => !v)} title="Só as notificações de hoje"><Icone nome="calendar" width={14} height={14} />Hoje</button>
           </div>
           {filtrosDaCentral}
           {aba !== 'arquivadas' && naAba.length > 0 && (
