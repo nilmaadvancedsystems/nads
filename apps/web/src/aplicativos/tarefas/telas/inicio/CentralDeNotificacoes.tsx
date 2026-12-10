@@ -70,6 +70,7 @@ function DadosDeTesteDaCentral({ teste: t }: { teste: ReturnType<typeof useInici
         { rotulo: 'Popup: aviso pronto, celular', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-celular') },
         { rotulo: 'Popup: aviso pronto, redes sociais', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-redes') },
         { rotulo: 'Popup: aviso pronto, tempo do café', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-cafe') },
+        { rotulo: 'Popup: aviso pronto, café com até 2 pessoas', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-cafe2') },
         { rotulo: 'Popup: aviso pronto, atrasos', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-atraso') },
         'separador',
         ...itensDoCertificadoDeTeste(certSimulado),

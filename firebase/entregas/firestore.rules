@@ -1080,7 +1080,7 @@ service cloud.firestore {
     }
     function avisoNovoValido(d) {
       return d.keys().hasOnly(['texto', 'por', 'em', 'fixado', 'tipo', 'titulo', 'link', 'quando', 'porUid', 'pedeConfirmacao', 'para', 'jeito', 'anexo', 'ate', 'modelo'])
-        && (!('modelo' in d) || d.modelo in ['celular', 'redes', 'cafe', 'atraso'])
+        && (!('modelo' in d) || d.modelo in ['celular', 'redes', 'cafe', 'cafe2', 'atraso'])
         && (!('ate' in d) || (d.ate is string && d.ate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))
         && d.texto is string && d.texto.size() > 0 && d.texto.size() <= 1000
         && d.por is string && d.por.size() <= 120

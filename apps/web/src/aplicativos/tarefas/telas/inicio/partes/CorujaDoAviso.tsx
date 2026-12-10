@@ -2,7 +2,8 @@
 // popup com algum personagem, pode ser uma corujinha… faz uma animacao para cada um deles… coruja cor do nads… pode ser uma coruja
 // cartonizada… faz essa coruja animada nao somente a imagem animada, mas tipo um mini storytelling").
 // Cartum (o contorno escuro, os olhões, as bochechas), do vermelho e da prata do N. Cada aviso conta uma historinha em três cenas,
-// com a legenda embaixo; a última fica parada com a regra, e o "Ver de novo" recomeça.
+// sem texto ("Nao precisa escrever em texto, tem que ser uma animacao que da pra entender"); a última fica parada com o ✓ (sem o
+// "Ver de novo", que saiu).
 import type { tarefas } from '@nads/core';
 import { useEffect, useState, type ReactNode } from 'react';
 
@@ -91,15 +92,16 @@ function Selo({ x, y, ok = true }: { x: number; y: number; ok?: boolean }) {
   );
 }
 
-function Relogio({ x, y, rapido = false, rotulo }: { x: number; y: number; rapido?: boolean; rotulo?: string }) {
+function Relogio({ x, y, rapido = false, minutos = 15 }: { x: number; y: number; rapido?: boolean; minutos?: number }) {
+  const a = (minutos / 60) * 2 * Math.PI;
+  const fatia = `M0 0 L0 -20 A20 20 0 ${minutos > 30 ? 1 : 0} 1 ${(20 * Math.sin(a)).toFixed(2)} ${(-20 * Math.cos(a)).toFixed(2)} Z`;
   return (
     <g transform={`translate(${x} ${y})`}>
       <circle r="20" fill="#fff" stroke={TINTA} strokeWidth="3" />
-      <path d="M0 0 L0 -20 A20 20 0 0 1 20 0 Z" fill={VERMELHO} opacity=".25" />
+      <path d={fatia} fill={VERMELHO} opacity=".3" />
       <line x1="0" y1="0" x2="0" y2="-10" stroke={TINTA} strokeWidth="2.5" strokeLinecap="round" />
       <line className={rapido ? 'cj-gira-rapido' : 'cj-gira'} x1="0" y1="0" x2="0" y2="-15" stroke={VERMELHO} strokeWidth="2.5" strokeLinecap="round" />
       <circle r="2.5" fill={TINTA} />
-      {rotulo && <text y="34" textAnchor="middle" fontSize="11" fontWeight="700" fill={VERMELHO}>{rotulo}</text>}
     </g>
   );
 }
@@ -138,13 +140,23 @@ function Xicara({ x, y, vazia = false }: { x: number; y: number; vazia?: boolean
 function Bolhas() {
   const b = (x: number, atraso: number, coracao: boolean) => (
     <g transform={`translate(${x} 70)`}><g className="cj-sobe" style={{ animationDelay: atraso + 's' }}>
-      <circle r="13" fill={coracao ? '#F06A8A' : '#4A8BEA'} stroke={TINTA} strokeWidth="2.5" />
-      {coracao ? <path d="M0 6 C-10 -2 -6 -9 0 -4 C6 -9 10 -2 0 6 Z" fill="#fff" />
-        : <path d="M-6 6 v-8 h3 l3 -7 q3 0 2 4 l-1 3 h6 q2 0 1.5 2.5 l-1.5 5.5 z" fill="#fff" />}
+      {coracao ? <>
+        <circle r="13" fill="#F06A8A" stroke={TINTA} strokeWidth="2.5" />
+        <path d="M0 6 C-10 -2 -6 -9 0 -4 C6 -9 10 -2 0 6 Z" fill="#fff" />
+      </> : <Zap />}
     </g></g>
   );
   return <>{b(28, 0, false)}{b(172, .5, true)}{b(40, 1, true)}{b(160, 1.5, false)}</>;
 }
+
+/** a bolha de mensagem verde, no jeito do WhatsApp (Vitor, 10/12/2026: "Rede social pode usar o icone do whatsapp como exemplo") */
+const Zap = ({ riscado = false }: { riscado?: boolean }) => (
+  <g>
+    <path d="M0 -14 a14 14 0 1 1 -12.1 21 L-15 14 l1.8 -7.5 A14 14 0 0 1 0 -14 Z" fill="#25D366" stroke={TINTA} strokeWidth="2.5" strokeLinejoin="round" />
+    <path d="M-5 -6 q-1 4 3 8.5 q4.5 4 8 3 l1.5 -2.5 l-3.5 -2 l-1.5 1.5 q-3 -1.5 -4.5 -4.5 l1.5 -1.5 l-2 -3.5 Z" fill="#fff" />
+    {riscado && <g><circle r="19" fill="none" stroke="#D93A41" strokeWidth="4" /><path d="M-13 -13 L13 13" stroke="#D93A41" strokeWidth="4" strokeLinecap="round" /></g>}
+  </g>
+);
 
 const Zzz = () => (
   <g className="cj-zzz" fill={TINTA} fontWeight="800">
@@ -152,42 +164,141 @@ const Zzz = () => (
   </g>
 );
 
-function Balao({ x, y, texto }: { x: number; y: number; texto: string }) {
+/** o balão da mensagem "vou atrasar", sem texto: o reloginho e a setinha de enviada */
+function Balao({ x, y }: { x: number; y: number }) {
   return (
     <g transform={`translate(${x} ${y})`}><g className="cj-balao">
-      <path d="M-46 -18 h92 a8 8 0 0 1 8 8 v16 a8 8 0 0 1 -8 8 h-70 l-10 10 v-10 h-12 a8 8 0 0 1 -8 -8 v-16 a8 8 0 0 1 8 -8 Z" fill="#fff" stroke={TINTA} strokeWidth="2.5" strokeLinejoin="round" />
-      <text y="3" textAnchor="middle" fontSize="11" fontWeight="700" fill={TINTA}>{texto}</text>
+      <path d="M-26 -18 h52 a8 8 0 0 1 8 8 v16 a8 8 0 0 1 -8 8 h-30 l-10 10 v-10 h-12 a8 8 0 0 1 -8 -8 v-16 a8 8 0 0 1 8 -8 Z" fill="#DCF8C6" stroke={TINTA} strokeWidth="2.5" strokeLinejoin="round" />
+      <circle cx="-8" cy="-2" r="9" fill="#fff" stroke={TINTA} strokeWidth="2" />
+      <path d="M-8 -7 v5 h4" stroke={TINTA} strokeWidth="2" fill="none" strokeLinecap="round" />
+      <path d="M8 0 l4 4 l7 -8 M13 0 l4 4 l7 -8" stroke="#34B7F1" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
     </g></g>
   );
 }
 
-interface Cena { legenda: string; desenho: ReactNode }
+/** uma mensagem que chega na telinha (uma depois da outra) */
+const Msg = ({ y, larg, atraso, minha = false, children }: { y: number; larg: number; atraso: number; minha?: boolean; children?: ReactNode }) => (
+  <g className="cj-msg" style={{ animationDelay: (atraso + 1.2) + 's' }}>
+    <rect x={minha ? 150 - larg : 52} y={y} width={larg} height="16" rx="6" fill={minha ? '#DCF8C6' : '#fff'} stroke="#C9CED4" strokeWidth="1" />
+    {children}
+  </g>
+);
 
-/** as historinhas: três cenas cada; a última diz a regra */
+/** a telinha do celular de perto: o cabeçalho verde do zap e as mensagens pipocando */
+function TelaDoCelular({ enviando = false }: { enviando?: boolean }) {
+  return (
+    <g>
+      <rect x="40" y="4" width="120" height="168" rx="18" fill={TINTA} />
+      <rect x="47" y="14" width="106" height="150" rx="8" fill="#ECE5DD" />
+      <rect x="47" y="14" width="106" height="22" rx="8" fill="#075E54" />
+      <circle cx="60" cy="25" r="6" fill="#B0262D" />
+      <rect x="70" y="21" width="40" height="4" rx="2" fill="#fff" opacity=".9" /><rect x="70" y="28" width="24" height="3" rx="1.5" fill="#fff" opacity=".6" />
+      {enviando ? <>
+        <Msg y={46} larg={70} atraso={.2} />
+        <g className="cj-msg" style={{ animationDelay: '2.2s' }}>
+          <rect x="82" y="72" width="68" height="22" rx="6" fill="#DCF8C6" stroke="#C9CED4" strokeWidth="1" />
+          <circle cx="94" cy="83" r="6" fill="#fff" stroke={TINTA} strokeWidth="1.5" /><path d="M94 79.5 v3.5 h3" stroke={TINTA} strokeWidth="1.5" fill="none" strokeLinecap="round" />
+          <rect x="104" y="80" width="26" height="3" rx="1.5" fill="#7C8A80" />
+          <path className="cj-lido" d="M133 86 l2.5 2.5 l4.5 -5 M137 86 l2.5 2.5 l4.5 -5" stroke="#34B7F1" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+        </g>
+        <g className="cj-msg" style={{ animationDelay: '3.2s' }}><rect x="52" y="102" width="44" height="16" rx="6" fill="#fff" stroke="#C9CED4" strokeWidth="1" /><text x="74" y="114" textAnchor="middle" fontSize="11">👍</text></g>
+      </> : <>
+        <Msg y={44} larg={70} atraso={.1} /><Msg y={64} larg={50} atraso={.45} minha /><Msg y={84} larg={78} atraso={.8} />
+        <Msg y={104} larg={40} atraso={1.15} minha /><Msg y={124} larg={66} atraso={1.5} /><Msg y={144} larg={56} atraso={1.85} minha />
+        <g className="cj-msg" style={{ animationDelay: '3.4s' }}><circle cx="146" cy="40" r="8" fill="#D93A41" /><text x="146" y="44" textAnchor="middle" fontSize="10" fontWeight="800" fill="#fff">9+</text></g>
+      </>}
+    </g>
+  );
+}
+
+/** a telinha do notebook de perto: o zap aberto, as mensagens e as curtidas, e o relógio disparando no canto */
+function TelaDoNotebook() {
+  return (
+    <g>
+      <rect x="14" y="14" width="172" height="118" rx="8" fill="#3A3F46" stroke={TINTA} strokeWidth="3" />
+      <rect x="22" y="22" width="156" height="102" rx="3" fill="#ECE5DD" />
+      <rect x="22" y="22" width="44" height="102" fill="#fff" />
+      {[34, 54, 74, 94].map((y, i) => <g key={y}><circle cx="32" cy={y} r="6" fill={i === 0 ? '#25D366' : '#C9CED4'} /><rect x="41" y={y - 3} width="20" height="3" rx="1.5" fill="#C9CED4" /></g>)}
+      <rect x="66" y="22" width="112" height="14" fill="#075E54" />
+      <g transform="translate(-0 0)">
+        <g className="cj-msg" style={{ animationDelay: '1.4s' }}><rect x="72" y="42" width="60" height="12" rx="5" fill="#fff" /></g>
+        <g className="cj-msg" style={{ animationDelay: '1.8s' }}><rect x="112" y="58" width="60" height="12" rx="5" fill="#DCF8C6" /></g>
+        <g className="cj-msg" style={{ animationDelay: '2.2s' }}><rect x="72" y="74" width="74" height="12" rx="5" fill="#fff" /></g>
+        <g className="cj-msg" style={{ animationDelay: '2.6s' }}><rect x="126" y="90" width="46" height="12" rx="5" fill="#DCF8C6" /></g>
+        <g className="cj-msg" style={{ animationDelay: '3.0s' }}><rect x="72" y="106" width="52" height="12" rx="5" fill="#fff" /></g>
+      </g>
+      <path d="M8 132 h184 l8 18 h-200 Z" fill="#5B6068" stroke={TINTA} strokeWidth="3" strokeLinejoin="round" />
+      <g transform="translate(160 148)"><Relogio x={0} y={0} rapido /></g>
+      <g transform="translate(36 150)"><g className="cj-sobe" style={{ animationDelay: '.3s' }}><circle r="11" fill="#F06A8A" stroke={TINTA} strokeWidth="2" /><path d="M0 5 C-8 -2 -5 -8 0 -3 C5 -8 8 -2 0 5 Z" fill="#fff" /></g></g>
+      <g transform="translate(64 150)"><g className="cj-sobe" style={{ animationDelay: '1.1s' }}><Zap /></g></g>
+    </g>
+  );
+}
+
+/** uma coruja pequena (a mesma, em escala), para as cenas com a equipe */
+const Mini = ({ x, y, olhar, comCafe = false, className }: { x: number; y: number; olhar?: Olhar; comCafe?: boolean; className?: string }) => (
+  <g transform={`translate(${x} ${y}) scale(.5)`}><g className={className}>
+    <Coruja olhar={olhar} /><Asa d={ASA_E} /><Asa d={ASA_D} />
+    {comCafe && <Xicara x={150} y={128} />}
+  </g></g>
+);
+
+/** a máquina de café do escritório */
+const Maquina = ({ x, y }: { x: number; y: number }) => (
+  <g transform={`translate(${x} ${y})`}>
+    <rect x="-18" y="-40" width="36" height="58" rx="5" fill="#5B6068" stroke={TINTA} strokeWidth="3" />
+    <rect x="-12" y="-32" width="24" height="10" rx="2" fill="#CFE6D6" />
+    <rect x="-10" y="-14" width="20" height="18" rx="2" fill="#3A3F46" />
+    <circle cx="8" cy="-27" r="2" fill="#25D366" />
+  </g>
+);
+
+/**
+ * zoom: a câmera chega perto da coruja (no ponto x, y) até a telinha tomar o quadro (Vitor, 10/12/2026: "faz algo que da zoom no
+ * personagem, que mostre a telinha dela")
+ */
+interface Cena { desenho: ReactNode; zoom?: { x: number; y: number; tela: ReactNode }; tempo?: number }
+
+/** as historinhas: três cenas cada (começo, meio e fim), sem texto: o desenho conta; o fim é a regra com o ✓ */
 const HISTORIAS: Record<tarefas.ModeloDeAviso, Cena[]> = {
+  // a coruja trabalhando; o celular vibra e ela larga o trabalho; o celular no silencioso, longe, e o ✓
   celular: [
-    { legenda: 'A Coruja está concentrada no trabalho…', desenho: <><Coruja /><Notebook /></> },
-    { legenda: 'Bzzz! O celular vibra e rouba a atenção.', desenho: <><Coruja olhar="lado" /><Notebook digitando={false} /><Celular x={176} y={112} vibra /></> },
-    { legenda: 'No silencioso e longe da mesa: foco de volta!', desenho: <><Coruja olhar="feliz" /><Notebook /><Celular x={180} y={60} mudo /><Selo x={38} y={50} /></> },
+    { desenho: <><Coruja /><Notebook /></> },
+    { desenho: <><Coruja olhar="lado" /><Notebook digitando={false} /><Celular x={176} y={112} vibra /></> },
+    { desenho: <><Coruja olhar="lado" /><Notebook digitando={false} /><Celular x={176} y={112} /></>, zoom: { x: 176, y: 112, tela: <TelaDoCelular /> }, tempo: 3500 },
+    { desenho: <><Coruja olhar="feliz" /><Notebook /><Celular x={180} y={60} mudo /><Selo x={38} y={50} /></> },
   ],
+  // trabalhando; as mensagens do zap e as curtidas sobem, o relógio dispara; o zap riscado e o ✓
   redes: [
-    { legenda: 'Planilhas abertas, tudo andando bem.', desenho: <><Coruja /><Notebook /></> },
-    { legenda: 'Uma curtida aqui, outra ali… e lá se vai meia hora.', desenho: <><Coruja olhar="cima" /><Notebook digitando={false} /><Bolhas /><Relogio x={172} y={150} rapido /></> },
-    { legenda: 'Redes sociais só no intervalo. No expediente, foco!', desenho: <><Coruja olhar="feliz" /><Notebook /><Selo x={38} y={50} /></> },
+    { desenho: <><Coruja /><Notebook /></> },
+    { desenho: <><Coruja olhar="cima" /><Notebook digitando={false} /><Bolhas /></> },
+    { desenho: <><Coruja olhar="cima" /><Notebook digitando={false} /></>, zoom: { x: 100, y: 113, tela: <TelaDoNotebook /> }, tempo: 3500 },
+    { desenho: <><Coruja olhar="feliz" /><Notebook /><g transform="translate(172 44)"><Zap riscado /></g><Selo x={34} y={50} /></> },
   ],
+  // o café; o relógio dos 10 minutos girando; xícara vazia, de volta ao notebook, ✓
   cafe: [
-    { legenda: 'Pausa merecida: hora do café!', desenho: <><Coruja olhar="feliz" /><Asa d={ASA_D} /><Asa d="M52 100 q-12 10 -6 28 q14 -6 18 -20 Z" /><g className="cj-gole"><Xicara x={36} y={122} /></g></> },
-    { legenda: 'O relógio corre: são até 15 minutos.', desenho: <><Coruja olhar="lado" /><Asa d={ASA_E} /><Asa d={ASA_D} /><Xicara x={36} y={122} /><Relogio x={170} y={50} rapido rotulo="15 min" /></> },
-    { legenda: 'Café tomado, de volta no horário!', desenho: <><Coruja /><Notebook /><Xicara x={180} y={140} vazia /><Selo x={38} y={50} /></> },
+    { desenho: <><Coruja olhar="feliz" /><Asa d={ASA_D} /><Asa d="M52 100 q-12 10 -6 28 q14 -6 18 -20 Z" /><g className="cj-gole"><Xicara x={36} y={122} /></g></> },
+    { desenho: <><Coruja olhar="lado" /><Asa d={ASA_E} /><Asa d={ASA_D} /><Xicara x={36} y={122} /><Relogio x={170} y={50} rapido minutos={10} /></> },
+    { desenho: <><Coruja /><Notebook /><Xicara x={180} y={140} vazia /><Selo x={38} y={50} /></> },
   ],
+  // a dupla no café; chegam mais duas e o ✗ aparece; a dupla no café e as outras trabalhando, ✓
+  cafe2: [
+    { desenho: <><Maquina x={174} y={120} /><Mini x={20} y={70} olhar="feliz" comCafe /><Mini x={78} y={70} olhar="feliz" comCafe /></> },
+    { desenho: <><Maquina x={174} y={120} /><Mini x={20} y={70} olhar="lado" comCafe /><Mini x={78} y={70} olhar="lado" comCafe />
+      <Mini x={-40} y={92} className="cj-chega" /><Mini x={-10} y={100} className="cj-chega cj-chega-2" /><Selo x={100} y={40} ok={false} /></> },
+    { desenho: <><Maquina x={174} y={120} /><Mini x={70} y={70} olhar="feliz" comCafe /><Mini x={118} y={70} olhar="feliz" comCafe />
+      <g transform="translate(-6 78) scale(.42)"><Coruja /><Notebook /></g><Selo x={36} y={40} /></> },
+  ],
+  // dormindo com o despertador tocando; avisa pelo celular que vai atrasar; no horário, ✓
   atraso: [
-    { legenda: 'O despertador toca… "só mais cinco minutinhos".', desenho: <><Coruja olhar="fechados" /><Asa d={ASA_E} /><Asa d={ASA_D} /><Zzz /><Despertador x={36} y={130} /></> },
-    { legenda: 'Vai atrasar? Avise antes pelo grupo.', desenho: <><Coruja olhar="lado" /><Asa d={ASA_E} /><Asa d="M148 100 q18 8 14 30 q-14 -4 -22 -18 Z" /><Celular x={170} y={122} /><Balao x={146} y={46} texto="Chego 10 min atrasada" /></> },
-    { legenda: 'Chegar no horário é respeito com a equipe.', desenho: <><Coruja olhar="feliz" /><Asa d={ASA_E} /><Asa d={ASA_D} /><Relogio x={170} y={50} rotulo="08:00" /><Selo x={38} y={50} /></> },
+    { desenho: <><Coruja olhar="fechados" /><Asa d={ASA_E} /><Asa d={ASA_D} /><Zzz /><Despertador x={36} y={130} /></> },
+    { desenho: <><Coruja olhar="lado" /><Asa d={ASA_E} /><Asa d="M148 100 q18 8 14 30 q-14 -4 -22 -18 Z" /><Celular x={170} y={122} /></>, zoom: { x: 170, y: 122, tela: <TelaDoCelular enviando /> }, tempo: 3500 },
+    { desenho: <><Coruja olhar="feliz" /><Asa d={ASA_E} /><Asa d={ASA_D} /><Relogio x={170} y={50} minutos={0} /><Selo x={38} y={50} /></> },
   ],
 };
 
-const TEMPO_DA_CENA = 2800;
+// 0,7 s mais rápido de uma cena para outra (Vitor, 10/12/2026)
+const TEMPO_DA_CENA = 2100;
 
 /** a historinha da corujinha do aviso pronto, por cima do popup */
 export function CorujaDoAviso({ modelo }: { modelo: tarefas.ModeloDeAviso }) {
@@ -197,17 +308,19 @@ export function CorujaDoAviso({ modelo }: { modelo: tarefas.ModeloDeAviso }) {
   const [rodada, setRodada] = useState(0);
   useEffect(() => {
     if (cena >= cenas.length - 1) return;
-    const t = window.setTimeout(() => setCena(c => c + 1), TEMPO_DA_CENA);
+    const t = window.setTimeout(() => setCena(c => c + 1), cenas[cena].tempo || TEMPO_DA_CENA);
     return () => window.clearTimeout(t);
-  }, [cena, cenas.length, rodada]);
+  }, [cena, cenas, rodada]);
+  const atual = cenas[cena];
   const fim = cena === cenas.length - 1;
   return (
     <div className={'coruja-aviso cena-' + modelo}>
-      <svg key={rodada + '-' + cena} className="cj-quadro" aria-hidden="true" viewBox="0 0 200 176" width="200" height="176">{cenas[cena].desenho}</svg>
-      <p key={'l' + rodada + '-' + cena} className="cj-legenda">{cenas[cena].legenda}</p>
+      <svg key={rodada + '-' + cena} className="cj-quadro" aria-hidden="true" viewBox="0 0 200 176" width="200" height="176">{atual.zoom ? <>
+        <g className="cj-zoom" style={{ transformOrigin: atual.zoom.x + 'px ' + atual.zoom.y + 'px' }}>{atual.desenho}</g>
+        <g className="cj-tela">{atual.zoom.tela}</g>
+      </> : atual.desenho}</svg>
       <div className="cj-pontos">
         {cenas.map((_, i) => <span key={i} className={i === cena ? 'on' : i < cena ? 'foi' : ''} />)}
-        {fim && !parado && <button type="button" className="cj-de-novo" onClick={() => { setCena(0); setRodada(r => r + 1); }}>Ver de novo</button>}
       </div>
     </div>
   );

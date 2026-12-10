@@ -127,7 +127,10 @@ export const MODELOS_DE_AVISO = [
   { valor: 'redes', rotulo: 'Redes sociais', titulo: 'Redes sociais durante o expediente',
     texto: 'Instagram, TikTok, WhatsApp pessoal e afins ficam para o intervalo e para depois do expediente. No horário de trabalho, o foco é nas tarefas.' },
   { valor: 'cafe', rotulo: 'Tempo do café', titulo: 'O tempo do café',
-    texto: 'O café é de até 15 minutos, um de manhã e um à tarde. Aproveite, descanse e volte no horário para não sobrecarregar a equipe.' },
+    texto: 'O café é de até 10 minutos, um de manhã e um à tarde. Aproveite, descanse e volte no horário para não sobrecarregar a equipe.' },
+  // (Vitor, 10/12/2026: "Outro aviso: cafe no maximo 2 pessoas")
+  { valor: 'cafe2', rotulo: 'Café: até 2 pessoas', titulo: 'No café, no máximo 2 pessoas',
+    texto: 'Para o escritório não ficar vazio, vão ao café no máximo 2 pessoas por vez. Os outros esperam a dupla voltar.' },
   { valor: 'atraso', rotulo: 'Atrasos', titulo: 'Sobre os atrasos',
     texto: 'Chegar no horário é respeito com a equipe. Se for atrasar, avise antes pelo grupo. Atrasos frequentes serão conversados com a direção.' },
 ] as const;
