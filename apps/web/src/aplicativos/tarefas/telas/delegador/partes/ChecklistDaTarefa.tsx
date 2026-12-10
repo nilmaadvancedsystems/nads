@@ -125,7 +125,9 @@ function QuemDoItem({ pessoas, quem, onQuem }: { pessoas: readonly PessoaDoItem[
   );
 }
 
-export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], escolheQuem = false }: { descricao: string; onMudar?: (descricao: string) => void; maior?: number;
+export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], escolheQuem = false, podeMarcar, onMarcar }: { descricao: string; onMudar?: (descricao: string) => void; maior?: number;
+  /** só para ler, mas quem recebe marca o check dos itens dele (10/12/2026) */
+  podeMarcar?: (item: Item) => boolean; onMarcar?: (i: number, feito: boolean) => void;
   /** a tarefa em conjunto: as pessoas que podem responder por cada item (vazio: sem o responsável); escolheQuem = quem criou, que escolhe */
   pessoas?: readonly PessoaDoItem[]; escolheQuem?: boolean }) {
   const { texto, itens } = c.separar(descricao);
@@ -146,10 +148,11 @@ export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], esc
       {itens.map((it, i) => {
         const conta = c.contaDoItem(it.texto);
         const quem = pessoas.length ? <QuemDoItem pessoas={pessoas} quem={it.quem} /> : null;
-        if (conta) return <ItemDeConta key={i} conta={conta} feito={it.feito} quem={quem} />;
+        const marca = !!onMarcar && !!podeMarcar?.(it);
+        if (conta) return <ItemDeConta key={i} conta={conta} feito={it.feito} quem={quem} onFeito={marca ? v => onMarcar(i, v) : undefined} />;
         return (
           <li key={i} className={it.feito ? 'feito' : ''}>
-            <input type="checkbox" checked={it.feito} disabled aria-label={it.texto || 'Item ' + (i + 1)} />
+            <input type="checkbox" checked={it.feito} disabled={!marca} onChange={marca ? e => onMarcar(i, e.target.checked) : undefined} aria-label={it.texto || 'Item ' + (i + 1)} />
             <span className="tdl-check-texto">{it.texto || <span className="fraco">(sem texto)</span>}</span>
             {quem}
           </li>

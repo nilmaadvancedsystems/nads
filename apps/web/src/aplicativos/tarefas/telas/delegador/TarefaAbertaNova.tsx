@@ -399,7 +399,7 @@ function Descricao({ vm }: { vm: Vm }) {
           {secoes.map((x, i) => <div key={i} className="ini-secao-ler"><h4 className="ini-secao-titulo-ler">{x.titulo}</h4>{x.corpo.trim() && <p className="ini-detalhe-texto">{x.corpo}</p>}</div>)}
         </>;
       })()}
-      <ChecklistDaTarefa descricao={vm.rascunho.descricao} pessoas={pessoasDoChecklist} />
+      <ChecklistDaTarefa descricao={vm.rascunho.descricao} pessoas={pessoasDoChecklist} podeMarcar={vm.podeMarcarItem} onMarcar={(i, f) => void vm.marcarItem(i, f)} />
     </div>
   );
   // o print colado (a novidade 'colar-print'): a imagem da área de transferência vira anexo; o que vem com texto (o Excel
@@ -610,7 +610,7 @@ function Anexos({ vm, semBotao }: { vm: Vm; semBotao?: boolean }) {
                 <CapaDoPdf arquivo={a.arquivo} />
                 <span className="ini-pdf-nome">{a.nome}</span>
               </button>
-              {vm.podeMudar && <BotaoIcone pequeno icone="x" titulo={'Tirar ' + a.nome} onClick={() => void vm.tirarAnexo(a.id)} />}
+              {vm.podeMudar && !vm.recebeSoMarca && <BotaoIcone pequeno icone="x" titulo={'Tirar ' + a.nome} onClick={() => void vm.tirarAnexo(a.id)} />}
             </li>
           ))}
         </ul>
@@ -622,7 +622,7 @@ function Anexos({ vm, semBotao }: { vm: Vm; semBotao?: boolean }) {
               <Icone nome="clipe" />
               {a.removido ? <span className="fraco">{a.nome}</span> : <button type="button" className="ini-abrir" title="Baixar" onClick={() => void vm.baixarAnexo(a.id)}>{a.nome}</button>}
               <span className="hint">{a.detalhe}</span>
-              {vm.podeMudar && <BotaoIcone pequeno icone="x" titulo={'Tirar ' + a.nome} onClick={() => void vm.tirarAnexo(a.id)} />}
+              {vm.podeMudar && !vm.recebeSoMarca && <BotaoIcone pequeno icone="x" titulo={'Tirar ' + a.nome} onClick={() => void vm.tirarAnexo(a.id)} />}
             </li>
           ))}
           {vm.links.map(l => (
@@ -630,7 +630,7 @@ function Anexos({ vm, semBotao }: { vm: Vm; semBotao?: boolean }) {
               <Icone nome="link" />
               <a href={l.url} target="_blank" rel="noopener noreferrer" title={l.url}>{l.rotulo}</a>
               <span className="hint">{l.detalhe}</span>
-              {vm.podeMudar && <BotaoIcone pequeno icone="x" titulo="Tirar o link" onClick={() => void vm.tirarLink(l.url)} />}
+              {vm.podeMudar && !vm.recebeSoMarca && <BotaoIcone pequeno icone="x" titulo="Tirar o link" onClick={() => void vm.tirarLink(l.url)} />}
             </li>
           ))}
         </ul>
@@ -910,7 +910,7 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
   // a tarefa nova sem o nome ainda: o resto fica embaçado (só com o cliente digitado, no dev)
   const semNome = clienteDigitado && vm.ehNova && !vm.pedeDocumentos && !vm.rascunho.titulo.trim();
 
-  const titulo = so ? <h2 className="tdl-tarefa-titulo">{vm.rascunho.titulo}</h2> : (
+  const titulo = so || vm.recebeSoMarca ? <h2 className="tdl-tarefa-titulo">{vm.rascunho.titulo}</h2> : (
     <input className="tdl-janela-titulo" type="text" value={vm.rascunho.titulo} maxLength={vm.maiorTitulo} autoFocus={vm.ehNova}
       placeholder={vm.ehNova ? 'O nome da tarefa' : 'Título'} aria-label="Título da tarefa" onChange={e => vm.setTitulo(e.target.value)} />
   );

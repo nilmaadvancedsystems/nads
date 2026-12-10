@@ -122,6 +122,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   // na caixinha, segue a tarefa; desmarcar e marcar de novo não perde as escolhas. Fora dela, os documentos (têm o fluxo deles) e
   // a etapa delegada (lá "em conjunto" é dividir as etapas da empresa)
   const conjuntoLigado = useNovidade('tarefa-em-conjunto');
+  const soMarcaLigado = useNovidade('recebe-so-marca');
   const varios = useNovidade('cliente-digitado');
   // toda tarefa com prazo e o Adicionar lembrete (a novidade 'lembrete-do-prazo', só no dev; Vitor, 10/12/2026: "Toda tarefa tem um
   // prazo... coloque um botao de adicionar lembrete, que vai aparecer em notificacoes")
@@ -174,7 +175,11 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     : !!tarefa && (Object.keys(mudancas).length > 0 || prazo === null);
   const podeMudar = ehNova || (!!tarefa && d.podeMudar(tarefa, uid));
   // os Detalhes da concluída ficam só para ler, para todos (16/11/2026)
-  const podeMudarDetalhes = podeMudar && !(tarefa && d.detalhesTravados(tarefa));
+  // quem recebe só marca o check e anexa (a novidade 'recebe-so-marca', só no dev; Vitor, 10/12/2026: "quem recebe a tarefa, so marca o
+  // check onde tem o nome (se caso for compartilhada) e so pode marcar check e anexar arquivo, ele nao pode de maneira alguma editar
+  // essa tarefa"): o nome, a descrição e os anexos dos outros ficam só para ler
+  const recebeSoMarca = soMarcaLigado && !!tarefa && tarefa.criadaPor.uid !== uid;
+  const podeMudarDetalhes = podeMudar && !(tarefa && d.detalhesTravados(tarefa)) && !recebeSoMarca;
   // a etapa delegada a esta pessoa (Vitor, 10/11/2026): abre só ela, com o resto da empresa bloqueado
   const caminhoDaEtapa = tarefa?.etapaDelegada && tarefa.responsavel.uid === uid && tarefa.status !== 'cancelada' ? caminhoDoExecutor(tarefa.etapaDelegada.rota, tarefa.etapaDelegada.periodo) + '?delegada=' + tarefa.id : null;
 
@@ -263,6 +268,22 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     setTitulo: (titulo: string) => mudar({ titulo }),
     /** os Detalhes: na concluída, só para ler (nem quem criou muda; 16/11/2026) */
     podeMudarDetalhes,
+    /** quem recebe (não criou): não muda o nome, a descrição nem tira anexo; só marca o check e anexa */
+    recebeSoMarca,
+    /** o item do checklist que quem recebe pode marcar: na tarefa em conjunto, só o que tem o nome dele (o sem nome, quem faz) */
+    podeMarcarItem: (it: { quem?: string }) => recebeSoMarca && !!tarefa && !d.detalhesTravados(tarefa)
+      && (tarefa.responsavel.uid === uid || d.soVe(tarefa, uid))
+      && (!tarefa.participantes?.length ? tarefa.responsavel.uid === uid : it.quem ? it.quem === uid : tarefa.responsavel.uid === uid),
+    /** marca ou desmarca o item i e grava na hora (sem o Salvar) */
+    async marcarItem(i: number, feito: boolean) {
+      if (!tarefa) return;
+      const { texto, itens } = tarefas.checklist.separar(r.descricao);
+      if (!itens[i]) return;
+      const descricao = tarefas.checklist.juntar(texto, itens.map((x, k) => (k === i ? { ...x, feito } : x)));
+      setR(x => ({ ...x, descricao }));
+      try { await repo.salvar(tarefa.id, { descricao }); }
+      catch (e) { setR(x => ({ ...x, descricao: r.descricao })); setErro('Não marquei: ' + (e instanceof Error ? e.message : String(e))); }
+    },
     setDescricao: (descricao: string) => { if (podeMudarDetalhes) mudar({ descricao }); },
     maiorTitulo: d.MAIOR_TITULO,
     maiorDescricao: d.MAIOR_DESCRICAO,

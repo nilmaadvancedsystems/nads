@@ -135,6 +135,9 @@ export const NOVIDADES = {
   /** toda tarefa nova com prazo e o Adicionar lembrete (minutos antes), que aparece nas Notificações de quem faz (Vitor, 10/12/2026):
    *  só no dev. O lembrete grava na criação (o campo lembreteMin); mudar depois ainda não */
   'lembrete-do-prazo': { desde: '10/12/2026', aprovada: false },
+  /** quem recebe a tarefa só marca o check (na em conjunto, só o item com o nome dele) e anexa; não muda o nome, a descrição nem tira
+   *  anexo (Vitor, 10/12/2026): só no dev. Quem só vê (a tarefa em conjunto) marcar precisa da regra do banco publicada */
+  'recebe-so-marca': { desde: '10/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;
