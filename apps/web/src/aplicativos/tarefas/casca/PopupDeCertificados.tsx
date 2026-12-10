@@ -37,13 +37,18 @@ export function PopupDeCertificados() {
   // a janela sem escolher = 1 hora no atrasado, amanhã nos outros
   const adiar = (ms?: number) => {
     if (deTeste) { setFechouTeste(simulado); return; }
-    const novo = { ate: Date.now() + (ms ?? (atrasados.length ? UMA_HORA : 24 * UMA_HORA)) };
+    const folgaDias = Math.min(...itens.map(c => c.dias + DIAS_PARA_ANEXAR));
+    const novo = { ate: Date.now() + (ms ?? (atrasados.length || folgaDias <= 1 ? UMA_HORA : 24 * UMA_HORA)) };
     try { localStorage.setItem(CHAVE, JSON.stringify(novo)); } catch { /* só agora */ }
     setGuardado(novo);
   };
   useJanela(caixa, () => adiar(), aberta);
   if (!aberta) return null;
   const vencidos = itens.filter(c => c.dias < 0);
+  // o adiamento anda com os dias (Vitor, 10/12/2026: "vai andando de acordo com os dias, o certificado nao pode ficar 4 dias
+  // vencidos"): só os prazos que voltam antes de acabar os 4 dias depois do vencimento do mais apertado; atrasado, só 1 hora
+  const folga = Math.min(...itens.map(c => c.dias + DIAS_PARA_ANEXAR));
+  const opcoes = [{ rotulo: 'Em 1 hora', ms: UMA_HORA }, ...[1, 2, 3].filter(n => n < folga).map(n => ({ rotulo: n === 1 ? 'Em 1 dia' : 'Em ' + n + ' dias', ms: n * 24 * UMA_HORA }))];
   const titulo = atrasados.length ? (atrasados.length === 1 ? 'Anexe o certificado novo' : 'Anexe os certificados novos')
     : vencidos.length ? (itens.length === 1 ? 'O certificado venceu' : plural(vencidos.length, ' certificado venceu', ' certificados venceram'))
     : itens.length === 1 ? (itens[0].dias === 0 ? 'O certificado vence hoje' : 'Faltam ' + plural(itens[0].dias, ' dia', ' dias') + ' para o certificado vencer')
@@ -75,12 +80,9 @@ export function PopupDeCertificados() {
           {itens.length > 5 && <li className="mais">e mais {itens.length - 5}</li>}
         </ul>
         <div className="pc-acoes">
-          <MenuSuspenso rotulo="Lembrar depois" icone="clock" className="btn btn-ghost" largura={180} flutuante itens={[
-            { rotulo: 'Em 1 hora', icone: 'clock', onClick: () => adiar(UMA_HORA) },
-            { rotulo: 'Em 1 dia', icone: 'calendar', onClick: () => adiar(24 * UMA_HORA) },
-            { rotulo: 'Em 2 dias', icone: 'calendar', onClick: () => adiar(48 * UMA_HORA) },
-            { rotulo: 'Em 3 dias', icone: 'calendar', onClick: () => adiar(72 * UMA_HORA) },
-          ]} />
+          {opcoes.length > 1
+            ? <MenuSuspenso rotulo="Lembrar depois" icone="clock" className="btn btn-ghost" largura={180} flutuante itens={opcoes.map(o => ({ rotulo: o.rotulo, icone: o.ms === UMA_HORA ? 'clock' as const : 'calendar' as const, onClick: () => adiar(o.ms) }))} />
+            : <button type="button" className="btn btn-ghost" onClick={() => adiar(UMA_HORA)}><Icone nome="clock" />Lembrar em 1 hora</button>}
           <button type="button" className="btn btn-primary" autoFocus onClick={() => { adiar(); ir(caminhoDaPagina('senhas', 'certificados')); }}>
             {vencidos.length ? 'Anexar o novo' : 'Ver os certificados'}
           </button>
