@@ -144,27 +144,39 @@ def main():
     trocar_cursor(False)     # se a anterior caiu com o cursor azul, volta ao do Windows
     raiz = tk.Tk()
     raiz.withdraw()
-    largura, altura = raiz.winfo_screenwidth(), raiz.winfo_screenheight()
-    faixas = []     # (janela, força da camada de 0 a 1)
-    # criadas uma vez só, invisíveis (alfa 0), na partida do robô; depois só o Windows mostra e esconde, sem ativar a janela
-    for k in range(CAMADAS):
+    faixas = []     # (janela, força da camada de 0 a 1, camada, lado)
+
+    def lados(k, largura, altura):
         d = k * FINA
+        return [(d, d, largura - 2 * d, FINA), (d, altura - d - FINA, largura - 2 * d, FINA),
+                (d, d + FINA, FINA, altura - 2 * d - 2 * FINA), (largura - d - FINA, d + FINA, FINA, altura - 2 * d - 2 * FINA)]
+
+    def tela():
+        """O tamanho da tela agora, em pixels reais (10/12/2026: a moldura media a tela só na partida; o PC do Vitor passou a outra
+        resolução, pelo acesso remoto, e a moldura ficou cobrindo só uns 90% da tela, "pegando só um pedaço da tela")."""
+        if WIN:
+            u0 = ctypes.windll.user32
+            w, h = u0.GetSystemMetrics(0), u0.GetSystemMetrics(1)    # SM_CXSCREEN, SM_CYSCREEN (o processo é DPI-aware)
+            if w > 0 and h > 0:
+                return w, h
+        raiz.update_idletasks()
+        return raiz.winfo_screenwidth(), raiz.winfo_screenheight()
+    largura, altura = tela()
+    # criadas uma vez só, invisíveis (alfa 0), na partida do robô; depois só o Windows mostra e esconde, sem ativar a janela; o
+    # lugar e o tamanho se medem de novo a cada vez que ela acende
+    for k in range(CAMADAS):
         forca = (1 - k / CAMADAS) ** 2       # forte na beirada, sumindo para dentro
-        lados = [(d, d, largura - 2 * d, FINA), (d, altura - d - FINA, largura - 2 * d, FINA),
-                 (d, d + FINA, FINA, altura - 2 * d - 2 * FINA), (largura - d - FINA, d + FINA, FINA, altura - 2 * d - 2 * FINA)]
-        for x, y, w, h in lados:
-            if w <= 0 or h <= 0:
-                continue
+        for i, (x, y, w, h) in enumerate(lados(k, largura, altura)):
             f = tk.Toplevel(raiz, bg=AZUL)
             f.overrideredirect(True)
             f.attributes('-alpha', 0.0)
             f.attributes('-topmost', True)
-            f.geometry('%dx%d+%d+%d' % (w, h, x, y))
+            f.geometry('%dx%d+%d+%d' % (max(1, w), max(1, h), x, y))
             tk.Frame(f, bg=AZUL).pack(fill='both', expand=True)
-            faixas.append((deixar_passar(f), forca))
+            faixas.append((deixar_passar(f), forca, k, i))
     u = ctypes.windll.user32 if WIN else None
     if u:
-        for h, _ in faixas:
+        for h, *_ in faixas:
             u.ShowWindow(h, SW_HIDE)
 
     pedidos = queue.Queue()
@@ -179,7 +191,7 @@ def main():
 
     def brilho(nivel):
         if u:
-            for h, forca in faixas:
+            for h, forca, *_ in faixas:
                 u.SetLayeredWindowAttributes(h, 0, int(255 * forca * nivel), LWA_ALPHA)
 
     def mostrar(sim):
@@ -190,10 +202,12 @@ def main():
         if sim:
             estado['desde'] = time.monotonic()
             brilho(1)
-        for h, _ in faixas:
+        largura, altura = tela() if sim else (0, 0)
+        for h, _, k, i in faixas:
             if sim:
+                x, y, w, hh = lados(k, largura, altura)[i]
                 u.ShowWindow(h, SW_SHOWNOACTIVATE)
-                u.SetWindowPos(h, ctypes.c_void_p(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE)
+                u.SetWindowPos(h, ctypes.c_void_p(HWND_TOPMOST), x, y, max(1, w), max(1, hh), SWP_NOACTIVATE)
             else:
                 u.ShowWindow(h, SW_HIDE)
 
