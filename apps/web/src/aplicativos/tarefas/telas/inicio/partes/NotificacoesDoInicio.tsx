@@ -235,7 +235,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
     // os certificados (só no dev; 10/12/2026): um mês, 15 dias, a contagem de 7 dias para baixo e o vencido; abrir leva aos certificados
     ...vm.certificados.map(x => ({ chave: 'k' + x.id, id: x.id, tipo: 'certificados' as const, icone: 'escudo' as NomeIcone, titulo: x.curto, completo: x.texto, rotulo: 'Certificado', quem: '', quando: x.quando, pendente: x.vencido,
       selo: x.atrasado ? <span className="badge badge-suave badge-bad">Atrasado</span> : x.vencido ? <span className="badge badge-suave badge-warn">Anexar o novo</span> : null,
-      abrir: () => irAosCertificados(), sistema: x.atrasado ? 'perigo' as const : x.vencido ? 'alerta' as const : 'info' as const, pessoa: null, em: x.em, empresas: x.empresas, trecho: x.trecho })),
+      abrir: () => irAosCertificados(), sistema: x.atrasado ? 'perigo' as const : x.vencido ? 'alerta' as const : 'info' as const, pessoa: null, em: x.em, empresas: x.empresas })),
     // o lembrete do prazo (só no dev; 10/12/2026): fica até a tarefa ser concluída
     // os documentos (só no dev; 10/12/2026): pediram, mandaram e responderam o meu pedido; ficam até a tarefa andar
     ...vm.documentos.map(x => ({ chave: 'd' + x.id, id: x.id, tipo: 'documentos' as const, icone: x.icone as NomeIcone, titulo: x.curto, completo: x.texto, rotulo: 'Documentos', quem: '', quando: x.quando, pendente: true,
@@ -412,7 +412,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
                     {(l.selo || (l.abrir && l.pendente) || l.temAnexo) && (
                       <div className="inbox-rodape">
                         {l.cobranca ? <button type="button" className={'btn btn-sm ' + (respondendo === l.chave ? 'btn-ghost' : 'btn-outline')} onClick={() => { caixa.ler([l.chave]); setRespondendo(r => (r === l.chave ? null : l.chave)); }}>{respondendo === l.chave ? 'Cancelar' : 'Responder'}</button>
-                          : l.abrir && l.pendente ? <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}>Responder</button>
+                          : l.abrir && l.pendente ? <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}>{l.sistema ? 'Anexar o novo' : 'Responder'}</button>
                           : l.temAnexo && <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}><Icone nome={l.duvida ? 'imagem' : 'clipe'} />Abrir</button>}
                         {/* o selo "Responder" repetia o botão */}
                         {!(l.abrir && l.pendente) && l.selo}
