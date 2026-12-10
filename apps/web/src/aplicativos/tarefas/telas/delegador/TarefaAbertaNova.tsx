@@ -7,12 +7,12 @@
 // o Esc e o ✕ perguntam antes de largar o que mudou.
 import { tarefas } from '@nads/core';
 import { Alerta, BotaoAcao, BotaoFechar, BotaoIcone, CampoData, Esqueleto, Icone, MenuSuspenso, Segmentado, useJanela, Vazio, type NomeIcone } from '@nads/ui';
-import { useEffect, useId, useMemo, useRef, useState, type ClipboardEvent, type RefObject } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type RefObject } from 'react';
 import { Link } from 'react-router';
 import { Propriedade } from '../financeiro/partes/Propriedade';
 import { SeloDoStatus } from './partes/SelosDaTarefa';
-import { BotaoChecklistNaCaixa, ChecklistDaTarefa, comAtalhoDeChecklist, comTextoNovo, RotuloComChecklist, textoSemChecklist } from './partes/ChecklistDaTarefa';
-import { BotaoDoBalancete, PainelDoBalancete } from './partes/BalanceteNoChecklist';
+import { ChecklistDaTarefa, comAtalhoDeChecklist, comTextoNovo, RotuloComChecklist, textoSemChecklist } from './partes/ChecklistDaTarefa';
+import { BotaoDoBalancete, PainelDoBalancete, useItensDoBalancete } from './partes/BalanceteNoChecklist';
 import { useBalanceteNoChecklist } from './partes/useBalanceteNoChecklist';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../../comum/novidades';
@@ -357,6 +357,17 @@ function Descricao({ vm }: { vm: Vm }) {
   const balancete = useBalanceteNoChecklist(vm.rascunho.descricao, vm.setDescricao, vm.maiorDescricao, vm.clientes.find(c => c.codigo != null) ?? null);
   const contabil = balancete.disponivel;
   const caixaComChecklist = useNovidade('cliente-digitado');
+  const itensDoBalancete = useItensDoBalancete(balancete);
+  const caixa = useRef<HTMLTextAreaElement>(null);
+  const anexo = useRef<HTMLInputElement>(null);
+  const [, setPedirLink] = useLinkPedido();
+  // o Título: uma linha nova "## " no fim do texto, com o cursor nela
+  const porTitulo = () => {
+    const texto = textoSemChecklist(vm.rascunho.descricao);
+    const novo = (texto && !texto.endsWith('\n') ? texto + '\n' : texto) + '## ';
+    vm.setDescricao(comTextoNovo(vm.rascunho.descricao, novo));
+    setTimeout(() => { const el = caixa.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 0);
+  };
   // em branco e só para ler (a concluída, ou de quem não muda): some, como o prazo (13/11/2026: "so oculta ele... nao deixa exposto")
   if (!vm.podeMudarDetalhes && !vm.rascunho.descricao.trim()) return null;
   // só para ler, o texto sem a caixa (16/11/2026: "Detalhes depois das tarefas e documentos concluidas não pode ser editadas")
@@ -383,13 +394,24 @@ function Descricao({ vm }: { vm: Vm }) {
   // descricao normal, a pessoa escolhe dentro da box se vai ser checklist")
   if (caixaComChecklist && vm.ehNova) return (
     <div className="field">
-      <RotuloComChecklist rotulo="Descrição" htmlFor={id} descricao={vm.rascunho.descricao} acoes={contabil && <BotaoDoBalancete vm={balancete} />} />
+      <RotuloComChecklist rotulo="Descrição" htmlFor={id} descricao={vm.rascunho.descricao} />
       <div className="ini-detalhe-com-check">
-        <textarea id={id} rows={4} className="ini-detalhe-caixa" value={textoSemChecklist(vm.rascunho.descricao)} onPaste={colar}
+        <textarea id={id} ref={caixa} rows={4} className="ini-detalhe-caixa" value={textoSemChecklist(vm.rascunho.descricao)} onPaste={colar}
           maxLength={vm.maiorDescricao - (vm.rascunho.descricao.length - textoSemChecklist(vm.rascunho.descricao).length)}
-          placeholder={'Escreva os detalhes. Comece a linha com [] para virar checklist' + (vm.podeColarPrint ? ' · cole um print com Ctrl+V' : '')}
+          placeholder={'Os detalhes, o que já foi visto, onde estão os documentos' + (vm.podeColarPrint ? '. Cole um print com Ctrl+V' : '')}
           onChange={e => vm.setDescricao(comAtalhoDeChecklist(vm.rascunho.descricao, e.target.value) ?? comTextoNovo(vm.rascunho.descricao, e.target.value))} />
-        <BotaoChecklistNaCaixa descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} />
+        {/* o Adicionar dentro da caixa (Vitor, 10/12/2026: "Nao precisa do nome checklist, nem desse negocio de expandir campo,
+            coloca um botao adicionar: Titulo, Checklist, Balancete, Anexo") */}
+        <MenuSuspenso rotulo="Adicionar" icone="plus" className="btn btn-ghost btn-sm tdl-check-na-caixa" titulo="Adicionar na descrição" flutuante direita largura={240}
+          itens={[
+            { rotulo: 'Título', icone: 'hash', onClick: porTitulo },
+            ...(textoSemChecklist(vm.rascunho.descricao) === vm.rascunho.descricao ? [{ rotulo: 'Checklist', icone: 'checklist' as NomeIcone, onClick: () => vm.setDescricao(comAtalhoDeChecklist(vm.rascunho.descricao, textoSemChecklist(vm.rascunho.descricao) + '\n[] ') || vm.rascunho.descricao) }] : []),
+            ...(contabil ? itensDoBalancete.itens : []),
+            { rotulo: 'Anexo', icone: 'clipe', desabilitado: vm.anexando, onClick: () => anexo.current?.click() },
+            { rotulo: 'Link', icone: 'link', onClick: () => setPedirLink(true) },
+          ]} />
+        {itensDoBalancete.caixa}
+        <input ref={anexo} type="file" multiple className="sr-only" aria-label="Escolher os arquivos" onChange={e => { const fs = Array.from(e.target.files || []); e.target.value = ''; if (fs.length) void vm.anexar(fs); }} />
       </div>
       <ChecklistDaTarefa descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} maior={vm.maiorDescricao} />
       {contabil && <PainelDoBalancete vm={balancete} />}
@@ -434,15 +456,26 @@ function PrintsColados({ vm }: { vm: Vm }) {
  * Anexo abre o menu com Arquivo (escolhe os arquivos) e Link (abre o campo do link, numa linha só dele, com o ícone, o × e o Fixar;
  * o colado sem o https:// ganha o https://; 15/11/2026: "melhora a questao dos links"); a lista só com algum (o link pelo site)
  */
-function Anexos({ vm }: { vm: Vm }) {
+/** o "Link" do Adicionar da descrição abre o campo do link nos Anexos (a tarefa nova no dev) */
+let linkPedido = false;
+const ouvintesDoLink = new Set<() => void>();
+function useLinkPedido(): [boolean, (v: boolean) => void] {
+  const v = useSyncExternalStore(f => { ouvintesDoLink.add(f); return () => { ouvintesDoLink.delete(f); }; }, () => linkPedido);
+  return [v, (x: boolean) => { linkPedido = x; ouvintesDoLink.forEach(f => f()); }];
+}
+
+function Anexos({ vm, semBotao }: { vm: Vm; semBotao?: boolean }) {
   const id = useId();
   const arquivo = useRef<HTMLInputElement>(null);
-  const [link, setLink] = useState<string | null>(null);
+  const [linkLocal, setLinkLocal] = useState<string | null>(null);
+  const [pedido, setPedido] = useLinkPedido();
+  const link = linkLocal ?? (semBotao && pedido ? '' : null);
+  const setLink = (v: string | null) => { setLinkLocal(v); if (v === null) setPedido(false); };
   const fixar = async () => { if (link != null && await vm.fixarLink(link)) setLink(null); };
   const tem = vm.anexos.length > 0 || vm.links.length > 0;
   return (
     <section className="ini-anexos" aria-label="Anexos e links">
-      {vm.podeMudar && (
+      {vm.podeMudar && !semBotao && (
         <div className="ini-anexos-botoes">
           <MenuSuspenso rotulo="Anexo" icone="clipe" flutuante largura={200} titulo="Anexar" dica="Anexar um arquivo ou fixar um link"
             itens={[
@@ -877,7 +910,7 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
                 <div className={'ini-tarefa-resto' + (semNome ? ' travado' : '')} inert={semNome} aria-hidden={semNome || undefined}>
                   <Propriedades vm={vm} />
                   <Descricao vm={vm} />
-                  <Anexos vm={vm} />
+                  <Anexos vm={vm} semBotao />
                 </div>
               ) : <>
                 <Propriedades vm={vm} />
