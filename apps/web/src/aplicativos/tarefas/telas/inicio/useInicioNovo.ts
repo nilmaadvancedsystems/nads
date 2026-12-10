@@ -194,6 +194,8 @@ export function useInicioNovo() {
       quando: dataHora(c.nota.em), quandoFoi: tarefas.quandoFoi(c.nota.em, agoraIso),
       // a foto de quem cobrou ou respondeu (pelo uid da tarefa) e a hora, para a central de notificações (10/12/2026)
       em: c.nota.em, pessoa: comFoto(c.pessoa),
+      // as empresas da tarefa: o filtro Empresa da central de notificações (10/12/2026)
+      empresas: c.tarefa.clientes.map(nomeDoCliente),
     }));
   const dicaDoCobrada = (t: tarefas.delegadas.TarefaDelegada) => {
     const n = d.cobrancaAberta(t);

@@ -10974,3 +10974,11 @@ html[data-theme="dark"] .perfil-sino{border-color:color-mix(in srgb,#fff 18%,tra
 .notif-filtro-menu .num,.notif-filtro-item .num{margin-left:6px;opacity:.65;}
 .notif-filtro-menu.ativo{border-color:var(--accent);color:var(--accent);}
 .notif-filtro-item{display:inline-flex;align-items:center;justify-content:space-between;width:100%;}
+.notif-filtro-caixa{display:flex;flex-direction:column;gap:2px;padding:8px;}
+.notif-filtro-rotulo{padding:6px 8px 4px;font-size:var(--fs-12,12px);font-weight:600;color:var(--ink-muted);text-transform:uppercase;letter-spacing:.04em;}
+.notif-filtro-opcao{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border:0;border-radius:8px;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer;}
+.notif-filtro-opcao:hover{background:var(--surface-3);}
+.notif-filtro-opcao > span:first-child{flex:1;}
+.notif-filtro-opcao .num{opacity:.65;}
+.notif-filtro-opcao svg{width:14px;height:14px;color:var(--accent);}
+.notif-filtro-caixa select{margin:2px 0 2px;}

@@ -185,7 +185,9 @@ export function DetalheDoComunicado({ c, vm, mural, podeMexer, devNovo }: { c: C
 type FiltroDaLista = 'todos' | 'avisos' | 'reunioes' | 'cobrancas' | 'duvidas';
 interface LinhaDaLista { chave: string; id: string; duvida?: { c: import('@nads/core').tarefas.mesa.ChamadaNaMesa; enviada: boolean }; tipo: Exclude<FiltroDaLista, 'todos'>; comunicado?: boolean; icone: NomeIcone; titulo: string; rotulo: string; quem: string; quando: string; pendente: boolean; selo: ReactNode; abrir?: () => void;
   /** quem envolve (pelo uid: a foto no lugar do ícone) e a hora (o filtro Hoje) */
-  pessoa?: { uid: string; nome: string } | null; em?: string }
+  pessoa?: { uid: string; nome: string } | null; em?: string;
+  /** as empresas da tarefa (só as cobranças têm): o filtro Empresa da central */
+  empresas?: string[] }
 
 /**
  * As Notificações em lista (modo desenvolvedor, 18/11/2026): as cobranças, as reuniões e os comunicados numa lista só, com os
@@ -213,7 +215,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
   const linhas: LinhaDaLista[] = [
     ...duvidas,
     ...vm.cobrancas.map(x => ({ chave: 'c' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: x.icone, titulo: x.texto, rotulo: 'Cobrança', quem: '', quando: x.quando, pendente: !!x.aberta,
-      selo: x.aberta ? <span className="badge badge-suave badge-warn">Responder</span> : null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em })),
+      selo: x.aberta ? <span className="badge badge-suave badge-warn">Responder</span> : null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em, empresas: x.empresas })),
     ...vm.reunioesNaLista.map(x => ({ chave: 'r' + x.id, id: x.id, tipo: 'reunioes' as const, icone: 'calendar' as NomeIcone, titulo: x.titulo, rotulo: 'Reunião', quem: x.criadaPor.nome, quando: x.quandoTexto,
       pendente: x.minhaPresenca === null && x.acoes.includes('confirmar'), selo: <SeloDaReuniao x={x} />, pessoa: x.criadaPor, em: x.quando })),
     // o comunicado de reunião entra no filtro Reuniões; o detalhe dele é o do comunicado (aberto como aviso)
@@ -225,11 +227,14 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
   const naCentral = !lugarDosFiltros;
   const [busca, setBusca] = useState('');
   const [soHoje, setSoHoje] = useState(false);
+  // e a empresa (Vitor, 10/12/2026: "deixa um jeito de colocar a empresa tbm, em algum parametro"), dentro do Filtro
+  const [empresa, setEmpresa] = useState('');
   const sem = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const q = sem(busca.trim());
   const hoje = new Date().toDateString();
   const passa = (l: LinhaDaLista) => (!soPendentes || l.pendente) && (!soHoje || (!!l.em && new Date(l.em).toDateString() === hoje))
-    && (!q || sem(l.titulo + ' ' + l.rotulo + ' ' + l.quem + ' ' + (l.pessoa?.nome || '')).includes(q));
+    && (!empresa || !!l.empresas?.includes(empresa))
+    && (!q || sem(l.titulo + ' ' + l.rotulo + ' ' + l.quem + ' ' + (l.pessoa?.nome || '') + ' ' + (l.empresas || []).join(' ')).includes(q));
   const conta = (f: FiltroDaLista) => linhas.filter(l => (f === 'todos' || l.tipo === f) && passa(l)).length;
   const visiveis = linhas.filter(l => (filtro === 'todos' || l.tipo === filtro) && passa(l));
   const FILTROS: { id: FiltroDaLista; rotulo: string }[] = [{ id: 'todos', rotulo: 'Todos' }, { id: 'avisos', rotulo: 'Avisos' }, { id: 'reunioes', rotulo: 'Reuniões' }, { id: 'cobrancas', rotulo: 'Cobranças' }, ...(mesa ? [{ id: 'duvidas' as const, rotulo: 'Dúvidas' }] : [])];
@@ -246,15 +251,30 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
   // na central, o tipo vai num menu só e só o Hoje fica de fora (Vitor, 10/12/2026: "deixa so esse hoje de fora, o resto joga tudo
   // dentro do filtro"), na linha da busca
   const atual = FILTROS.find(f => f.id === filtro) || FILTROS[0];
+  const empresas = [...new Set(linhas.flatMap(l => l.empresas || []))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
   const filtrosDaCentral = (
     <div className="notif-busca-linha">
       <label className="notif-busca">
         <Icone nome="search" />
         <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar nas notificações" aria-label="Buscar nas notificações" autoFocus />
       </label>
-      <MenuSuspenso icone="funil" className={'btn btn-outline notif-filtro-menu' + (filtro !== 'todos' ? ' ativo' : '')} direita largura={220} titulo="Filtrar por tipo"
-        rotulo={<>{filtro === 'todos' ? 'Filtro' : atual.rotulo}<span className="num">{conta(filtro)}</span></>}
-        itens={FILTROS.map(f => ({ rotulo: <span className="notif-filtro-item">{f.rotulo}<span className="num">{conta(f.id)}</span></span>, marcado: filtro === f.id, onClick: () => setFiltro(f.id) }))} />
+      <MenuSuspenso icone="funil" className={'btn btn-outline notif-filtro-menu' + (filtro !== 'todos' || empresa ? ' ativo' : '')} direita largura={280} titulo="Filtrar por tipo e empresa"
+        rotulo={<>{filtro === 'todos' && !empresa ? 'Filtro' : [filtro !== 'todos' ? atual.rotulo : '', empresa ? empresa.split(' · ')[0] : ''].filter(Boolean).join(' · ')}<span className="num">{conta(filtro)}</span></>}
+        conteudo={fechar => (
+          <div className="notif-filtro-caixa">
+            <span className="notif-filtro-rotulo">Tipo</span>
+            {FILTROS.map(f => (
+              <button key={f.id} type="button" className="notif-filtro-opcao" aria-pressed={filtro === f.id} onClick={() => { setFiltro(f.id); fechar(); }}>
+                <span>{f.rotulo}</span><span className="num">{conta(f.id)}</span>{filtro === f.id && <Icone nome="check" />}
+              </button>
+            ))}
+            <span className="notif-filtro-rotulo">Empresa</span>
+            <select className="input" value={empresa} onChange={e => { setEmpresa(e.target.value); fechar(); }} aria-label="Empresa">
+              <option value="">Todas as empresas</option>
+              {empresas.map(e => <option key={e} value={e}>{e}</option>)}
+            </select>
+          </div>
+        )} />
       <button type="button" className={'chip-f notif-hoje' + (soHoje ? ' on' : '')} aria-pressed={soHoje} onClick={() => setSoHoje(v => !v)} title="Só as notificações de hoje"><Icone nome="calendar" width={14} height={14} />Hoje</button>
     </div>
   );
@@ -290,7 +310,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
               )}
             </Fragment>
           );
-        }) : <Vazio compacto icone="sino" titulo={q ? 'Nada com "' + busca.trim() + '"' : soHoje ? 'Nada hoje' : 'Nada por aqui'} />}
+        }) : <Vazio compacto icone="sino" titulo={q ? 'Nada com "' + busca.trim() + '"' : soHoje ? 'Nada hoje' : empresa ? 'Nada dessa empresa' : 'Nada por aqui'} />}
       </section>
     </>
   );
