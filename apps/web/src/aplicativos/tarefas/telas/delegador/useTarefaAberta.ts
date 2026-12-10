@@ -5,6 +5,7 @@
 // anexos sobem e saem na hora; na nova, ficam esperando o Salvar.
 import { empresas as emp, entregas, tarefas, usuarios } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
+import type { PreviaAberta } from './partes/PreviaDoAnexo';
 import { useEffect, useMemo, useState } from 'react';
 import { useNovidade } from '../../../../comum/novidades';
 import { useConcluirComPergunta } from './useConcluirComPergunta';
@@ -113,6 +114,9 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     ? pendentes.flatMap((a, i) => (d.ehPrintColado(a.nome) ? [{ id: 'p' + i, nome: a.nome, bytes: a.bytes, tipo: tipoDaImagem(d.extensaoDe(a.nome)) }] : []))
     : []), [colarPrint, ehNova, pendentes]);
   // os links da tarefa nova esperam o Criar, como os anexos (o Início novo; 13/11/2026)
+  /** o anexo aberto só para ver (a planilha ou o PDF; 10/12/2026) e o que está abrindo */
+  const [previa, setPrevia] = useState<(PreviaAberta & { id: string }) | null>(null);
+  const [abrindoPrevia, setAbrindoPrevia] = useState('');
   const [linksPendentes, setLinksPendentes] = useState<string[]>([]);
   const [parecer, setParecer] = useState('');
   const [ocupado, setOcupado] = useState<'' | 'salvar' | 'excluir' | 'anexar' | 'parecer' | 'cobranca' | 'zip'>('');
@@ -607,6 +611,32 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
         baixarBytes(tarefas.zipSemCompressao(achados.map((a, i) => ({ nome: nomes[i], bytes: a.bytes }))), d.nomeDoZipDosDocumentos(tarefa), 'application/zip');
         if (faltaram.length) toast('Baixei ' + achados.length + ' de ' + lista.length + ': ' + faltaram.join(', ') + (faltaram.length === 1 ? ' não está' : ' não estão') + ' mais no banco.');
       } catch (e) { toast('Não baixei: ' + (e instanceof Error ? e.message : String(e))); } finally { setOcupado(''); }
+    },
+    previa,
+    abrindoPrevia,
+    fecharPrevia: () => setPrevia(null),
+    /** abre o anexo só para ver, sem baixar (Vitor, 10/12/2026); nada muda no arquivo */
+    async verAnexo(id: string) {
+      if (abrindoPrevia) return;
+      const daNova = ehNova ? pendentes.find((_, i) => 'p' + i === id) : undefined;
+      const nome = daNova?.nome ?? tarefa?.anexos.find(x => x.id === id)?.nome;
+      if (!nome) return;
+      setAbrindoPrevia(id);
+      try {
+        const bytes = daNova ? await bytesDoAnexo(daNova.bytes, daNova.gzip) : tarefa ? await repo.baixarAnexo(tarefa.id, id) : null;
+        if (!bytes) { toast('O arquivo não está mais no banco.'); return; }
+        if (/\.pdf$/i.test(nome)) { setPrevia({ id, nome, pdf: bytes }); return; }
+        const planilha = await entregas.lerPlanilhaNoNavegador(nome, bytes);
+        if (!planilha.abas.length) throw new Error('a planilha não tem nenhuma aba visível');
+        // a coluna estreita demais para o texto alarga só na tela (o arquivo do robô vem sem as larguras)
+        const abas = planilha.abas.map(aba => {
+          const maior: Record<string, number> = {};
+          aba.linhas.forEach(l => l.celulas.forEach(c => { if (c.colunas === 1) maior[c.coluna] = Math.max(maior[c.coluna] || 0, c.texto.length); }));
+          const daLetra = (letra: string) => [...letra].reduce((n, x) => n * 26 + x.charCodeAt(0) - 64, 0) - 1;
+          return { ...aba, colunas: aba.colunas.map(c => ({ ...c, largura: Math.max(c.largura, Math.min(380, (maior[daLetra(c.letra)] || 0) * 8.5 + 14)) })) };
+        });
+        setPrevia({ id, nome, planilha: { ...planilha, abas } });
+      } catch (e) { toast('Não consegui abrir "' + nome + '": ' + (e instanceof Error ? e.message : String(e)) + '.'); } finally { setAbrindoPrevia(''); }
     },
     async baixarAnexo(id: string) {
       if (ehNova) { const a = pendentes.find((_, i) => 'p' + i === id); if (a) baixarBytes(await bytesDoAnexo(a.bytes, a.gzip), a.nome, tipoDoArquivo(d.extensaoDe(a.nome))); return; }

@@ -18,6 +18,7 @@ import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../../comum/novidades';
 import { lembrarAgora } from './useLembreteDoRecebimento';
 import { ClientesDaTarefa, EscolherPessoa, FicaComVoce, FotoDaPessoa } from './TarefaAberta';
+import { PreviaDoAnexo } from './partes/PreviaDoAnexo';
 import { pdfDeExemplo, planilhaDeExemplo, printDeExemplo, useTarefaAberta } from './useTarefaAberta';
 
 type Vm = ReturnType<typeof useTarefaAberta>;
@@ -620,17 +621,18 @@ function Anexos({ vm, semBotao }: { vm: Vm; semBotao?: boolean }) {
         <ul className="ini-anexos-pdfs">
           {vm.anexos.filter(quadrado).map(a => (
             <li key={a.id}>
-              <button type="button" className="ini-pdf-quadro" title={'Baixar ' + a.nome} onClick={() => void vm.baixarAnexo(a.id)}>
+              <button type="button" className="ini-pdf-quadro" title={'Ver ' + a.nome} aria-busy={vm.abrindoPrevia === a.id} onClick={() => void vm.verAnexo(a.id)}>
                 {/* um quadradinho com o ícone do PDF, sem a prévia (Vitor, 10/12/2026: "para arquivos pdf, deixa algo quadradin com um icone de pdf") */}
                 {a.planilha ? <span className="ini-pdf-capa vazia excel"><LogoExcel /><b>{(a.nome.split('.').pop() || 'XLS').toUpperCase()}</b></span>
                   : <span className="ini-pdf-capa vazia"><Icone nome="fileText" /><b>PDF</b></span>}
-                <span className="ini-pdf-nome">{a.nome}</span>
+                <span className="ini-pdf-nome">{vm.abrindoPrevia === a.id ? 'Abrindo…' : a.nome}</span>
               </button>
               {vm.podeMudar && !vm.recebeSoMarca && <BotaoIcone pequeno icone="x" titulo={'Tirar ' + a.nome} onClick={() => void vm.tirarAnexo(a.id)} />}
             </li>
           ))}
         </ul>
       )}
+      {vm.previa && <PreviaDoAnexo previa={vm.previa} baixar={() => void vm.baixarAnexo(vm.previa!.id)} fechar={vm.fecharPrevia} />}
       {tem && (
         <ul className="ini-anexos-lista">
           {vm.anexos.filter(a => !quadrado(a)).map(a => (
