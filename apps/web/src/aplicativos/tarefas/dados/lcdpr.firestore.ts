@@ -5,15 +5,31 @@
 // de pagamento lembrada de cada fornecedor em lcdprEmpresas/{empresa} ({ contas }). As mudanças seguidas no mês (classificar
 // linha a linha) vão juntas, de segundo em segundo: o disjuntor de gravação para o documento com mais de 400 em 15 min.
 import { lcdpr } from '@nads/core';
-import { collection, doc, onSnapshot, runTransaction as runTransactionBruto, setDoc as setDocBruto } from 'firebase/firestore';
-import { guardar } from '../../../comum/modoDesenvolvedor';
+import { addDoc as addDocBruto, collection, doc, onSnapshot, runTransaction as runTransactionBruto, setDoc as setDocBruto } from 'firebase/firestore';
+import { guardar, guardarPedido } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
-import { FOLHA_JA_LANCADA, NOTA_SUMIU, type FolhaNoBanco, type AlterdataNoBanco, type CadastrosNoBanco, type ConfigDoLcdpr, type ContasNoBanco, type MesNoBanco, type RepoLcdpr } from './lcdpr';
+import { FOLHA_JA_LANCADA, NOTA_SUMIU, SEM_O_PC, type FolhaNoBanco, type AlterdataNoBanco, type CadastrosNoBanco, type ConfigDoLcdpr, type ContasNoBanco, type MesNoBanco, type RepoLcdpr } from './lcdpr';
 
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;
 const runTransaction = guardar(runTransactionBruto) as typeof runTransactionBruto;
+// o pedido ao robô (a leitura à mão): no modo desenvolvedor é recusado, como todo pedido que dispara ação
+const addDoc = guardarPedido(addDocBruto) as typeof addDocBruto;
 
 const erroDe = (err: Error) => (/permission|insufficient/i.test(err.message) ? 'A regra do banco só deixa o admin e o Fiscal lerem e gravarem o LCDPR.' : err.message);
+/** quanto a página espera o Claude do PC pegar (a tela manda 3 por vez e o PC lê 2 por vez, ~5 s cada) e ler */
+const ESPERA_DO_PC_MS = 60_000;
+const ESPERA_DA_LEITURA_MS = 90_000;
+
+/** A imagem em base64 (sem o "data:...;base64,"). */
+function base64DoBlob(b: Blob): Promise<string> {
+  return new Promise((ok, falha) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).replace(/^data:[^,]*,/, ''));
+    r.onerror = () => falha(r.error || new Error('não li a imagem da página'));
+    r.readAsDataURL(b);
+  });
+}
+
 /** de quanto em quanto tempo a última versão do mês vai para o banco */
 const JUNTAR_MS = 1200;
 
@@ -201,6 +217,39 @@ export function criarLcdprFirestore(quem: () => string): RepoLcdpr {
       } catch (e) {
         throw new Error(erroDe(e as Error), { cause: e });
       }
+    },
+    async lerAMao(empresa, p) {
+      const imagem = await base64DoBlob(p.imagem);
+      let ref;
+      try {
+        // o robô apaga o pedido depois (a tela não apaga: cada página já é uma gravação, e o disjuntor conta por coleção)
+        ref = await addDoc(collection(db, 'lcdprEmpresas', String(empresa), 'leiturasAMao'), {
+          status: 'pendente', imagem, tipo: p.imagem.type || 'image/jpeg', arquivo: p.arquivo.slice(0, 200), pagina: p.pagina,
+          criadoEm: new Date().toISOString(), criadoPor: quem().slice(0, 100),
+        });
+      } catch (e) {
+        throw new Error(erroDe(e as Error), { cause: e });
+      }
+      return new Promise<string>((ok, falha) => {
+        let parar: (() => void) | null = null;
+        let acabou = false;
+        const fim = (e: Error | null, r = '') => {
+          if (acabou) return;
+          acabou = true;
+          clearTimeout(relogio);
+          parar?.();
+          if (e) falha(e); else ok(r);
+        };
+        let relogio = setTimeout(() => fim(new Error(SEM_O_PC)), ESPERA_DO_PC_MS);
+        parar = onSnapshot(ref, s => {
+          const status = s.get('status');
+          if (status === 'lendo') { clearTimeout(relogio); relogio = setTimeout(() => fim(new Error('O Claude do PC demorou demais nesta página.')), ESPERA_DA_LEITURA_MS); }
+          else if (status === 'feito') fim(null, String(s.get('saida') || ''));
+          else if (status === 'erro') fim(new Error('O Claude do PC não leu a página: ' + String(s.get('erro') || '')));
+          else if (!s.exists()) fim(new Error(SEM_O_PC));
+        }, e => fim(new Error(erroDe(e))));
+        if (acabou) parar();
+      });
     },
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
     versao: () => ver,

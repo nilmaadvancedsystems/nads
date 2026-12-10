@@ -1,10 +1,11 @@
 // O "Conferir papéis" do LCDPR (09/12/2026): o PDF digitalizado das notas, boletos e recibos do produtor confrontado com
 // as notas do SIEG. À esquerda, os documentos achados no papel, pelo que falta fazer; no meio, as páginas do escolhido (a
 // nota e o boleto dela: o "PG Sicoob 05/10" escrito à mão está num ou no outro); à direita, o banco e o dia para marcar
-// (o mesmo formulário do "Bipar notas"), ou o "Lançar à mão" do que só está no papel.
+// (o mesmo formulário do "Bipar notas"), ou o "Lançar à mão" do que só está no papel. O banco e o dia escritos à mão vêm
+// do Claude do PC do escritório (10/12/2026) e já preenchem o formulário.
 import { lcdpr } from '@nads/core';
 import { BotaoFechar, CampoArquivos, Icone, useJanela } from '@nads/ui';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { BancoEDia } from './BancoEDia';
 import { NotaParaPagar } from './BiparNotas';
 import { JanelaDoLancamento } from './JanelaDoLancamento';
@@ -36,15 +37,41 @@ function AcharPeloNumero({ vm }: { vm: VmDosPapeis }) {
   );
 }
 
+/** O que o Claude do PC leu escrito à mão na página (ou que ainda está lendo). */
+function LinhaAMao({ vm, d }: { vm: VmDosPapeis; d: NonNullable<VmDosPapeis['escolhido']> }) {
+  const m = d.aMao;
+  if (m.anotacao) {
+    const nome = vm.bipar.contas.find((c: { codigo: string; nome: string }) => c.codigo === m.conta)?.nome;
+    // na conta de consumo o dia é o do mês de referência (o dono, 09/12/2026): do escrito, só o banco
+    const marcou = [nome, d.ehConta ? '' : m.data && lcdpr.dataBr(m.data)].filter(Boolean).join(' e ');
+    return (
+      <p className="registro-dica lcdpr-papeis-amao" role="status">
+        <Icone nome="lapis" />
+        <span>
+          <span>Escrito à mão: <b>{m.anotacao.texto || [m.anotacao.banco, m.anotacao.dia].filter(Boolean).join(' ')}</b></span>
+          {m.anotacao.banco && !m.conta && <span className="hint">"{m.anotacao.banco}" não bate com uma conta só: escolha o banco.</span>}
+          {marcou && <span className="hint">Já marquei {marcou}.</span>}
+        </span>
+      </p>
+    );
+  }
+  if (m.lendo) return <p className="hint lcdpr-papeis-amao" role="status">Lendo o banco e o dia escritos à mão…</p>;
+  if (m.erro) return <p className="hint lcdpr-papeis-amao">Não li o que está escrito à mão: {m.erro}</p>;
+  return <p className="hint lcdpr-papeis-amao">Nada escrito à mão nesta página: confira o banco e o dia.</p>;
+}
+
 /** A conta de consumo (a luz da Cemig): o banco anotado nela e o dia (o último do mês de referência), e Lançar. */
 function LancarConta({ vm, d }: { vm: VmDosPapeis; d: NonNullable<VmDosPapeis['escolhido']> }) {
-  const [conta, setConta] = useState('');
+  // o banco escrito na conta (o Claude do PC); o dia é sempre o último do mês de referência (o dono, 09/12/2026)
+  const [conta, setConta] = useState(d.aMao.conta);
   const [texto, setTexto] = useState(lcdpr.dataBr(d.diaDaConta));
   const [erro, setErro] = useState('');
+  useEffect(() => { if (d.aMao.conta) setConta(c => c || d.aMao.conta); }, [d.aMao.conta]);
   const data = lcdpr.dataDaCelula(texto);
   const p = { conta, setConta, texto, setTexto, dica: data ? 'Lança em ' + lcdpr.dataBr(data) + (d.referencia ? ' (referente a ' + d.referencia + ')' : '') : 'A data inteira: 31/10/2026.', atencao: !data };
   return (
     <form className="lcdpr-bipar-nota" onSubmit={e => { e.preventDefault(); if (data && conta) setErro(vm.lancarConta(conta, data)); }}>
+      <LinhaAMao vm={vm} d={d} />
       <BancoEDia contas={vm.bipar.contas} p={p} />
       {erro && <p className="registro-dica registro-dica-erro" role="alert"><Icone nome="alert" />{erro}</p>}
       <div className="lcdpr-bipar-acoes">
@@ -60,9 +87,20 @@ function LancarConta({ vm, d }: { vm: VmDosPapeis; d: NonNullable<VmDosPapeis['e
  * banco escolhido na primeira vai para as que ainda estão sem.
  */
 function ParcelasParaPagar({ vm, d, umaSo }: { vm: VmDosPapeis; d: NonNullable<VmDosPapeis['escolhido']>; umaSo: () => void }) {
-  const [linhas, setLinhas] = useState(() => d.parcelas.map(p => ({ valor: p.valor > 0 ? p.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '', dia: lcdpr.dataBr(p.vencimento), conta: '' })));
+  // o dia e o banco de cada boleto: o escrito à mão nele (o Claude do PC); sem, o vencimento
+  const [linhas, setLinhas] = useState(() => d.parcelas.map(p => ({ valor: p.valor > 0 ? p.valor.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : '', dia: lcdpr.dataBr(p.aMao.data || p.vencimento), conta: p.aMao.conta, mexeu: false })));
   const [erro, setErro] = useState('');
-  const mudar = (i: number, campo: 'valor' | 'dia' | 'conta', v: string) => setLinhas(x => x.map((l, j) => (j === i ? { ...l, [campo]: v } : campo === 'conta' && !l.conta ? { ...l, conta: v } : l)));
+  const mudar = (i: number, campo: 'valor' | 'dia' | 'conta', v: string) => setLinhas(x => x.map((l, j) => (j === i ? { ...l, [campo]: v, mexeu: true } : campo === 'conta' && !l.conta ? { ...l, conta: v } : l)));
+  // o escrito à mão chega uns segundos depois: preenche as linhas que a pessoa ainda não mexeu
+  const chegou = d.parcelas.map(p => p.aMao.conta + '|' + p.aMao.data).join(',');
+  useEffect(() => {
+    setLinhas(x => x.map((l, i) => {
+      const a = d.parcelas[i]?.aMao;
+      if (!a || l.mexeu) return l;
+      return { ...l, dia: a.data ? lcdpr.dataBr(a.data) : l.dia, conta: a.conta || l.conta };
+    }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chegou]);
   const lidas = linhas.map(l => ({ valor: lcdpr.numeroDaCelula(l.valor), data: lcdpr.dataDaCelula(l.dia), conta: l.conta }));
   const soma = lidas.reduce((t, l) => t + l.valor, 0);
   const pronto = lidas.every(l => l.valor > 0 && l.data && l.conta);
@@ -74,6 +112,7 @@ function ParcelasParaPagar({ vm, d, umaSo }: { vm: VmDosPapeis; d: NonNullable<V
         <span className="lcdpr-bipar-valor num">{d.valor}</span>
         <span className="hint">Paga em {linhas.length} boletos: cada um entra no dia em que foi pago. Olhe o "PG" de cada boleto ao lado.</span>
       </div>
+      <LinhaAMao vm={vm} d={d} />
       {linhas.map((l, i) => (
         <fieldset key={i} className="lcdpr-parcela">
           <legend>Parcela {i + 1} de {linhas.length}</legend>
@@ -114,7 +153,11 @@ function Acao({ vm }: { vm: VmDosPapeis }) {
     </div>
   );
   if (nota && d.parcelas.length >= 2 && umaSo !== d.id && !nota.pago) return <ParcelasParaPagar key={d.id} vm={vm} d={d} umaSo={() => setUmaSo(d.id)} />;
-  if (nota) return <NotaParaPagar key={nota.id} vm={vm.bipar} nota={nota} diaSugerido={d.vencimento} />;
+  if (nota) return (
+    <NotaParaPagar key={nota.id} vm={vm.bipar} nota={nota} diaSugerido={d.vencimento} aMao={d.aMao}>
+      <LinhaAMao vm={vm} d={d} />
+    </NotaParaPagar>
+  );
   if (d.situacao === 'bate') return (
     <div className="lcdpr-bipar-nota">
       {cabeca}
@@ -143,6 +186,7 @@ function Acao({ vm }: { vm: VmDosPapeis }) {
         : <p className="registro-dica"><Icone nome="alert" />O nads não achou esta nota nos meses puxados do SIEG. Confira o mês dela no papel, puxe o mês do SIEG e leia o PDF de novo, ou digite o número abaixo.</p>)}
       {d.situacao === 'foraDoSieg' && !d.mesDaNota && <AcharPeloNumero vm={vm} />}
       {d.situacao === 'soNoPapel' && d.ehConta && <LancarConta key={d.id} vm={vm} d={d} />}
+      {d.situacao === 'soNoPapel' && !d.ehConta && <LinhaAMao vm={vm} d={d} />}
       {d.situacao === 'soNoPapel' && !d.ehConta && <p className="hint">Não está no SIEG (o SIEG traz NF-e e CT-e). Confira o valor, o dia e o banco escritos no papel e lance à mão.</p>}
       {d.situacao === 'semLeitura' && <p className="hint">O nads não reconheceu esta página. Se for uma nota, digite o número dela; se saiu em branco, passe a folha de novo pelo vidro da impressora.</p>}
       {d.situacao !== 'foraDoSieg' && !d.ehConta && <AcharPeloNumero vm={vm} />}
@@ -177,7 +221,7 @@ export function ConferirPapeis({ fechar }: { fechar: () => void }) {
             <div className="gh-blank">
               <Icone nome="fileUp" />
               <h4>O PDF digitalizado dos papéis</h4>
-              <p>As notas, os boletos e os recibos que o produtor mandou, com o dia e o banco escritos à mão. O nads lê cada página aqui no computador (nada sai daqui) e confronta com as notas do SIEG dos meses do LCDPR.</p>
+              <p>As notas, os boletos e os recibos que o produtor mandou, com o dia e o banco escritos à mão. O nads lê cada página aqui no computador e confronta com as notas do SIEG dos meses do LCDPR; o banco e o dia escritos à mão quem lê é o Claude do PC do escritório (a imagem da página vai para ele).</p>
               <p className="cad-botoes">
                 <CampoArquivos id="lcdpr-papeis" aceitar={ACEITA_PAPEIS} desabilitado={!!vm.lendo} onEscolher={fs => void vm.ler(fs)} rotulo={vm.lendo?.texto || 'Escolher o PDF (ou as fotos)'} />
               </p>
@@ -188,6 +232,11 @@ export function ConferirPapeis({ fechar }: { fechar: () => void }) {
             <nav className="lcdpr-papeis-lista" aria-label="Documentos do papel">
               {vm.lendo ? <p className="hint" role="status">{vm.lendo.texto}</p> : (
                 <CampoArquivos id="lcdpr-papeis-mais" aceitar={ACEITA_PAPEIS} compacto onEscolher={fs => void vm.ler(fs)} rotulo="Ler mais um PDF" />
+              )}
+              {vm.avisoAMao && (
+                <p className="registro-dica registro-dica-erro" role="alert">
+                  <Icone nome="alert" />{vm.avisoAMao} <button type="button" className="btn btn-ghost" onClick={vm.tentarAMaoDeNovo}>Tentar de novo</button>
+                </p>
               )}
               {vm.mesesParaPuxar.length > 0 && <p className="registro-dica"><Icone nome="alert" />Puxe do SIEG: {vm.mesesParaPuxar.join(', ')}.</p>}
               {vm.grupos.map(g => (

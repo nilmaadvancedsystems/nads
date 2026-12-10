@@ -192,13 +192,25 @@ export function usePilha(vm: VmDeBipar) {
   };
 }
 
+/** O banco e o dia escritos à mão no papel (o Claude do PC, no "Conferir papéis"): a conta e a data ISO ('' = não tem). */
+export interface EscritoAMao { conta: string; data: string }
+
 /**
  * A nota achada: o banco e o dia (os da nota anterior já vêm; na já marcada, os dela). diaSugerido: o vencimento do boleto
- * que veio junto no papel (o "Conferir papéis"), quando o papel não diz o dia.
+ * que veio junto no papel (o "Conferir papéis"), quando o papel não diz o dia. aMao: o banco e o dia escritos à mão, que
+ * valem mais que tudo; como chegam alguns segundos depois, preenchem o que a pessoa ainda não mexeu.
  */
-export function useNotaParaPagar(vm: VmDeBipar, l: lcdpr.Lancamento, diaSugerido = '') {
-  const [conta, setConta] = useState(() => (l.emissao ? l.contaCred : vm.bancoPara(l) || (l.contaCred !== vm.padrao ? l.contaCred : '')));
-  const [texto, setTexto] = useState(() => lcdpr.dataBr(l.emissao ? l.data : diaSugerido || vm.anterior?.data || ''));
+export function useNotaParaPagar(vm: VmDeBipar, l: lcdpr.Lancamento, diaSugerido = '', aMao?: EscritoAMao) {
+  const [conta, setContaBruto] = useState(() => (l.emissao ? l.contaCred : aMao?.conta || vm.bancoPara(l) || (l.contaCred !== vm.padrao ? l.contaCred : '')));
+  const [texto, setTextoBruto] = useState(() => lcdpr.dataBr(l.emissao ? l.data : aMao?.data || diaSugerido || vm.anterior?.data || ''));
+  const mexeu = useRef({ conta: false, texto: false });
+  const setConta = (c: string) => { mexeu.current.conta = true; setContaBruto(c); };
+  const setTexto = (t: string) => { mexeu.current.texto = true; setTextoBruto(t); };
+  useEffect(() => {
+    if (l.emissao) return;
+    if (aMao?.conta && !mexeu.current.conta) setContaBruto(aMao.conta);
+    if (aMao?.data && !mexeu.current.texto) setTextoBruto(lcdpr.dataBr(aMao.data));
+  }, [aMao?.conta, aMao?.data, l.emissao]);
   const [gravando, setGravando] = useState(false);
   const [erro, setErro] = useState(vm.erroDaPilha);
   const emissao = lcdpr.dataDaNota(l);
