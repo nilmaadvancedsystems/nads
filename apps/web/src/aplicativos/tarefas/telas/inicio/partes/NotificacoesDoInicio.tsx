@@ -398,7 +398,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
               const aqui = aberta === l.chave;
               const lida = caixa.lida(l);
               const arquivada = caixa.arquivada(l.chave);
-              const onde = [l.sistema ? 'Aviso do sistema' : '', l.quando, l.rotulo, ...(l.empresas || []).slice(0, 1)].filter(Boolean).join(' · ');
+              const onde = [l.sistema ? 'Aviso do sistema' : '', l.rotulo, ...(l.empresas || []).slice(0, 1)].filter(Boolean).join(' · ');
               return (
                 <article key={l.chave} className={'inbox-item' + (lida ? '' : ' nao-lida') + (aqui ? ' aberta' : '') + (l.sistema ? ' sistema ' + l.sistema : '')}>
                   <span className="inbox-ponto" aria-label={lida ? undefined : 'Não lida'} />
@@ -431,6 +431,8 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
                       </div>
                     )}
                   </div>
+                  {/* a data e a hora no canto de cima, à direita (Vitor, 10/12/2026: "to achando data e horario baguncado") */}
+                  <span className="inbox-hora" title={l.quando}>{horaCurta(l)}</span>
                   <div className="inbox-mexer">
                     <button type="button" className="btn btn-ghost btn-icone" title={lida ? 'Marcar como não lida' : 'Marcar como lida'} aria-label={lida ? 'Marcar como não lida' : 'Marcar como lida'}
                       onClick={() => (lida ? caixa.desler(l.chave) : caixa.ler([l.chave]))}><Icone nome={lida ? 'envelope' : 'check'} /></button>
@@ -588,4 +590,15 @@ function RespostaDaCobranca({ onEnviar, onAbrir }: { onEnviar: (texto: string) =
       </div>
     </div>
   );
+}
+
+/** a hora da notificação, curta: hoje só a hora; este ano, dia/mês e a hora; antes, a data inteira */
+function horaCurta(l: { em?: string; quando: string }): string {
+  const d = l.em ? new Date(l.em) : null;
+  if (!d || isNaN(d.getTime())) return l.quando;
+  const hoje = new Date();
+  const hh = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === hoje.toDateString()) return hh;
+  if (d.getFullYear() === hoje.getFullYear()) return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }) + ' ' + hh;
+  return d.toLocaleDateString('pt-BR');
 }

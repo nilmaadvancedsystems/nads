@@ -11263,3 +11263,9 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .inbox-item.sistema.perigo{border-color:color-mix(in srgb,#d6453d 35%,transparent);background:color-mix(in srgb,#d6453d 7%,var(--surface,#fff));}
 .inbox-item.sistema.perigo .notif-icone{color:#fff;background:#d6453d;}
 .inbox-item.sistema.perigo .inbox-frase b{color:#b3261e;}
+/* a hora no canto de cima à direita da notificação; os botões (lida, arquivar) aparecem por cima dela ao passar o mouse (dev, 10/12/2026) */
+.inbox-hora{grid-column:4;grid-row:1;align-self:start;padding-top:2px;font-size:12px;color:var(--ink-muted);white-space:nowrap;font-variant-numeric:tabular-nums;transition:opacity .12s;}
+.inbox-item .inbox-mexer{position:absolute;top:8px;right:4px;background:var(--surface,#fff);border-radius:8px;}
+.inbox-item.sistema .inbox-mexer{background:transparent;}
+.inbox-item:hover .inbox-hora,.inbox-item:focus-within .inbox-hora{opacity:0;}
+@media (hover:none){.inbox-item .inbox-mexer{position:static;grid-column:4;grid-row:2;}.inbox-item .inbox-hora{opacity:1 !important;}}
