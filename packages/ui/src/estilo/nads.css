@@ -11201,3 +11201,7 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 /* a planilha no quadradinho, com o ícone do Excel (dev, 10/12/2026) */
 .ini-pdf-capa.vazia.excel{color:#1d6f42;}
 .ini-pdf-capa.vazia.excel svg{width:30px;height:28px;}
+/* o Dados de teste na central de notificações (dev, 10/12/2026): à direita, antes da engrenagem */
+.central-notif-topo > .popover-wrap:has(.central-notif-teste){margin-left:auto;}
+.central-notif-topo > .popover-wrap:has(.central-notif-teste) + .popover-wrap{margin-left:4px;}
+.central-notif-topo:has(.central-notif-teste){justify-content:flex-start;gap:4px;}

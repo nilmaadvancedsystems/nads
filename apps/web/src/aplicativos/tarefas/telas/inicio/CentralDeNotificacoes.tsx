@@ -9,6 +9,9 @@ import { fecharCentralDeNotificacoes, useCentralDeNotificacoesAberta } from '../
 import { NotificacoesDoInicio } from './partes/NotificacoesDoInicio';
 import { useInicio } from './useInicio';
 import { useInicioNovo } from './useInicioNovo';
+import { useOperador } from '../../casca/operador';
+import { useNovidade } from '../../../../comum/novidades';
+import { apagarDuvidasDeExemplo, criarDuvidasDeExemplo, useDuvidasDeExemplo } from '../../casca/mesa/duvidasDeExemplo';
 
 export function CentralDeNotificacoes() {
   const aberta = useCentralDeNotificacoesAberta();
@@ -25,6 +28,7 @@ function JanelaDaCentral() {
       <div ref={caixa} className="modal central-notif" role="dialog" aria-modal="true" aria-label="Notificações">
         <header className="central-notif-topo">
           <h3>Notificações</h3>
+          {mural.dev && <DadosDeTesteDaCentral teste={mural.teste} />}
           <EscolhaDoSom />
           <button type="button" className="btn btn-ghost btn-icone" onClick={fecharCentralDeNotificacoes} aria-label="Fechar"><Icone nome="x" /></button>
         </header>
@@ -34,6 +38,31 @@ function JanelaDaCentral() {
       </div>
     </div>,
     document.body,
+  );
+}
+
+/**
+ * O ⚡ Dados de teste na central (Vitor, 10/12/2026: "coloca aqui os dados teste"): só o que aparece nas notificações; nada vai
+ * para o banco.
+ */
+function DadosDeTesteDaCentral({ teste: t }: { teste: ReturnType<typeof useInicio>['teste'] }) {
+  const op = useOperador().operador;
+  const chamarNaMesa = useNovidade('chamar-na-mesa');
+  const duvidas = useDuvidasDeExemplo();
+  const temDuvidas = duvidas.recebidas.length > 0;
+  return (
+    <MenuSuspenso rotulo="Dados de teste" icone="zap" className="btn btn-outline btn-sm central-notif-teste" direita largura={300} titulo="Modo desenvolvedor · nada vai para o banco"
+      itens={[
+        { rotulo: 'Tudo de exemplo', icone: 'zap', marcado: t.tarefas && t.avisos, onClick: () => { const ligar = !(t.tarefas && t.avisos); t.ligar('tarefas', ligar); t.ligar('avisos', ligar); } },
+        'separador',
+        { rotulo: 'Cobranças, lembretes e documentos (tarefas de exemplo)', icone: 'checklist', marcado: t.tarefas, onClick: () => t.ligar('tarefas', !t.tarefas) },
+        { rotulo: 'Avisos e reuniões de exemplo', icone: 'alert', marcado: t.avisos, onClick: () => t.ligar('avisos', !t.avisos) },
+        ...(chamarNaMesa ? [{ rotulo: 'Dúvida da Clara com print', icone: 'mao' as const, marcado: temDuvidas, onClick: () => {
+          if (temDuvidas) apagarDuvidasDeExemplo(); else criarDuvidasDeExemplo({ uid: 'eu', nome: op?.nome || 'Você' });
+        } }] : []),
+        'separador',
+        { rotulo: 'Apagar os dados de teste', icone: 'x', desabilitado: !t.tarefas && !t.avisos && !temDuvidas, onClick: () => { t.ligar('tarefas', false); t.ligar('avisos', false); apagarDuvidasDeExemplo(); } },
+      ]} />
   );
 }
 
