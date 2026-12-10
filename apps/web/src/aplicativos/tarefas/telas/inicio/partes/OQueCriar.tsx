@@ -4,24 +4,28 @@ import { BotaoFechar, Icone, useJanela, type NomeIcone } from '@nads/ui';
 import { useRef } from 'react';
 
 // os textos do Vitor (10/12/2026): "Dever" e "Documento", cada um com uma frase só, sem os exemplos; o Dever em vidro, chamando o clique
-const OPCOES: { id: 'tarefa' | 'documentos'; icone: NomeIcone; titulo: string; quando: string }[] = [
+export interface OpcaoDoCriar<T extends string> { id: T; icone: NomeIcone; titulo: string; quando: string }
+const OPCOES: OpcaoDoCriar<'tarefa' | 'documentos'>[] = [
   { id: 'tarefa', icone: 'checkCircle', titulo: 'Dever', quando: 'Você ou alguém precisa fazer um dever ou serviço.' },
   { id: 'documentos', icone: 'clipe', titulo: 'Documento', quando: 'Você precisa enviar ou pedir um documento ao seu colega.' },
 ];
 
-export function OQueCriar({ escolher, fechar }: { escolher: (o: 'tarefa' | 'documentos') => void; fechar: () => void }) {
+/** a janela de escolher o que criar; também a do Adicionar aviso (Reunião ou Aviso geral; Vitor, 10/12/2026: "mesma cara de
+ * popup de nova tarefa"), com as opções dela; a primeira vem em destaque */
+export function OQueCriar<T extends string = 'tarefa' | 'documentos'>({ escolher, fechar, opcoes, rotulo = 'O que você precisa?' }: { escolher: (o: T) => void; fechar: () => void; opcoes?: OpcaoDoCriar<T>[]; rotulo?: string }) {
+  const lista = (opcoes || OPCOES) as OpcaoDoCriar<T>[];
   const ref = useRef<HTMLDivElement>(null);
   useJanela(ref, fechar);
   return (
     <div className="modal-overlay">
-      <div ref={ref} className="modal ini-o-que" role="dialog" aria-modal="true" aria-label="O que você precisa?">
+      <div ref={ref} className="modal ini-o-que" role="dialog" aria-modal="true" aria-label={rotulo}>
         {/* sem o título (Vitor, 10/12/2026: "tira esse titulo"): só o X no canto */}
         <header className="ini-o-que-topo so-fechar">
           <BotaoFechar onClick={fechar} />
         </header>
         <div className="ini-o-que-opcoes">
-          {OPCOES.map(o => (
-            <button key={o.id} type="button" className={'ini-o-que-opcao' + (o.id === 'tarefa' ? ' vidro' : '')} onClick={() => escolher(o.id)} autoFocus={o.id === 'tarefa'}>
+          {lista.map((o, i) => (
+            <button key={o.id} type="button" className={'ini-o-que-opcao' + (i === 0 ? ' vidro' : '')} onClick={() => escolher(o.id)} autoFocus={i === 0}>
               <span className="ini-o-que-icone"><Icone nome={o.icone} /></span>
               <b>{o.titulo}</b>
               <span>{o.quando}</span>

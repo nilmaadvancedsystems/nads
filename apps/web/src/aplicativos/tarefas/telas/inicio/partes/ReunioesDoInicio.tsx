@@ -10,6 +10,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Propriedade } from '../../financeiro/partes/Propriedade';
 import type { useReunioesDoInicio } from '../useReunioesDoInicio';
 import { NovoComunicado } from './NotificacoesDoInicio';
+import { OQueCriar } from './OQueCriar';
 
 type Vm = ReturnType<typeof useReunioesDoInicio>;
 type Item = Vm['lista'][number];
@@ -211,7 +212,7 @@ function Solicitacoes({ vm, fechar, escolher }: { vm: Vm; fechar: () => void; es
 
 /** os botões do alto na aba Notificações; null para quem só participa (ficam os de sempre) */
 export function BotoesDasNotificacoes({ vm, escolher, discreto = false }: { vm: Vm; escolher: (id: string) => void; discreto?: boolean }) {
-  const [aberta, setAberta] = useState<'' | 'lista' | 'reuniao' | 'aviso'>('');
+  const [aberta, setAberta] = useState<'' | 'lista' | 'reuniao' | 'aviso' | 'escolher'>('');
   const fechar = () => setAberta('');
   if (vm.papel === 'participa') return null;
   return (
@@ -221,7 +222,9 @@ export function BotoesDasNotificacoes({ vm, escolher, discreto = false }: { vm: 
       </button>
       {vm.papel === 'pede'
         ? <button type="button" className={'btn ' + (discreto ? 'btn-outline' : 'btn-primary')} onClick={() => setAberta('reuniao')}><Icone nome="plus" />Solicitar reunião</button>
-        : <MenuSuspenso rotulo="Adicionar aviso" icone="plus" className={'btn ' + (discreto ? 'btn-outline' : 'btn-primary')} direita largura={220} titulo="Adicionar aviso"
+        : discreto
+          ? <button type="button" className="btn btn-outline" onClick={() => setAberta('escolher')}><Icone nome="plus" />Adicionar aviso</button>
+          : <MenuSuspenso rotulo="Adicionar aviso" icone="plus" className={'btn ' + (discreto ? 'btn-outline' : 'btn-primary')} direita largura={220} titulo="Adicionar aviso"
             itens={[
               { rotulo: 'Reunião', icone: 'calendar', onClick: () => setAberta('reuniao') },
               { rotulo: 'Aviso geral', icone: 'alert', onClick: () => setAberta('aviso') },
@@ -229,6 +232,11 @@ export function BotoesDasNotificacoes({ vm, escolher, discreto = false }: { vm: 
       {aberta === 'lista' && <Solicitacoes vm={vm} fechar={fechar} escolher={escolher} />}
       {aberta === 'reuniao' && <NovaReuniao vm={vm} fechar={fechar} />}
       {aberta === 'aviso' && <NovoComunicado tipo="aviso" fechar={fechar} />}
+      {/* no Painel, a mesma janela do Nova tarefa (Vitor, 10/12/2026: "mesma cara de popup de nova tarefa") */}
+      {aberta === 'escolher' && <OQueCriar<'reuniao' | 'aviso'> rotulo="O que você quer avisar?" fechar={fechar} escolher={o => setAberta(o)} opcoes={[
+        { id: 'reuniao', icone: 'calendar', titulo: 'Reunião', quando: 'Marcar uma reunião com a equipe ou com algumas pessoas.' },
+        { id: 'aviso', icone: 'alert', titulo: 'Aviso geral', quando: 'Um comunicado para todos do escritório lerem.' },
+      ]} />}
     </>
   );
 }
