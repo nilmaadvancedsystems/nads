@@ -5,6 +5,7 @@ import { BotaoFechar, Esqueleto, Interruptor, LogoWhatsApp } from '@nads/ui';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { BotaoAnexar, CaixaDeCriar, Emojis, EspecialDaBolha, IconeDoArquivo, PreviaDosAnexos, type CriarNoZap } from './AnexosDoZap';
 import { AudioDoZap } from './AudioDoZap';
+import { FaixaDoProtocolo, JanelaDoAtendimento } from './AtendimentoDoZap';
 import { VisorDoZap } from './VisorDoZap';
 import { BotaoDoZap, FotoDoCliente, ItemDoMenu, MenuDoZap, MenuNoPonteiro, type Ponto } from './BasicosDoZap';
 import { tocarAviso, useGravador } from './gravador';
@@ -74,7 +75,7 @@ export function ListaDeConversas({ vm, busca = '', escolher }: { vm: VmDosClient
           <span className="zap-item-nome">{c.empresa}</span>
           <span className="zap-item-hora">{c.quando}</span>
           <span className="zap-item-texto">{c.nossa && <Tiques tique={c.tique} />}<span>{c.texto}</span></span>
-          <span className="zap-item-sinais">{c.silenciada && <IconeDoZap nome="mudo" />}{c.fixada && <IconeDoZap nome="fixar" />}{c.nova && <b key={c.naoLidas} title={c.espera ? 'Esperando resposta' : 'Não lidas'}>{c.naoLidas || ''}</b>}</span>
+          <span className="zap-item-sinais">{c.setor && <i className="zap-item-setor" title="Atendimento aberto">{c.setor}</i>}{c.silenciada && <IconeDoZap nome="mudo" />}{c.fixada && <IconeDoZap nome="fixar" />}{c.nova && <b key={c.naoLidas} title={c.espera ? 'Esperando resposta' : 'Não lidas'}>{c.naoLidas || ''}</b>}</span>
         </button>
       ))}
       {menu && doMenu && (
@@ -358,6 +359,8 @@ function ItensDaConversa({ vm, c, fazer }: { vm: VmDosClientes; c: Aberta; fazer
 export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
   const papel = useRef<HTMLDivElement>(null);
   const [criando, setCriando] = useState<CriarNoZap>('');
+  // a janela do protocolo (10/12/2026): transferir ou encerrar
+  const [janela, setJanela] = useState<JanelaDoAtendimento>('');
   const fecharCriar = useCallback(() => setCriando(''), []);
   const [menu, setMenu] = useState<Ponto | null>(null);
   const fecharMenu = useCallback(() => setMenu(null), []);
@@ -392,8 +395,12 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
         <BotaoDoZap icone="lupa" rotulo="Pesquisar" onClick={() => vm.setPainel('pesquisa')} />
         <MenuDoZap classe="zap-botao" rotulo="Mais opções" icone="pontos" direita>{fazer => (<>
           <ItensDaConversa vm={vm} c={c} fazer={fazer} />
+          {c.atendimento && <><hr />
+            <ItemDoMenu icone="encaminhar" onClick={fazer(() => setJanela('transferir'))}>Transferir atendimento</ItemDoMenu>
+            <ItemDoMenu icone="tique" onClick={fazer(() => setJanela('encerrar'))}>Encerrar atendimento</ItemDoMenu></>}
         </>)}</MenuDoZap>
       </header>
+      <FaixaDoProtocolo c={c} abrir={setJanela} />
       {fixadas.length > 0 && (
         <div className="zap-fixada">
           <button type="button" className="zap-fixada-ir" onClick={() => irAte(fixadas[fixadas.length - 1].ancora)}><IconeDoZap nome="fixar" /><span>{fixadas[fixadas.length - 1].arquivo?.nome || fixadas[fixadas.length - 1].texto}</span>{fixadas.length > 1 && <small>+{fixadas.length - 1}</small>}</button>
@@ -414,6 +421,7 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
       {menu && <MenuNoPonteiro ponto={menu} fechar={fecharMenu}>{fazer => <ItensDaConversa vm={vm} c={c} fazer={fazer} />}</MenuNoPonteiro>}
       {vm.visor && <VisorDoZap vm={vm} c={c} />}
       {criando && <CaixaDeCriar qual={criando} vm={vm} fechar={fecharCriar} />}
+      {janela && <JanelaDoAtendimento qual={janela} vm={vm} c={c} fechar={() => setJanela('')} />}
     </>
   );
 }

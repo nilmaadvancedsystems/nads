@@ -3,7 +3,7 @@ import {
   CHAVES_DESLIGADAS, chavesParaGravar, envioMaisRecente, lerChaves, lerMensagemRecebida, mensagemDasGuias, mensagemDoBoleto, mensagemDoMandei,
   numeroDoWhatsapp, numeroFormatado, passoDoAtendimento, pedidoParaCliente, pedidoRespondido, respostaParaGravar, textoDaResposta, textoDosDocumentos,
   desdeDasRespostas, esperaParaResponder, lerRespostaRecebida, linhaComChaves, mudancasDasChaves, respostasDoPedido,
-  comHistorico, espera, CONVERSA_NOVA, MENU_DE_NOVO_MS, conversaComMensagem, idDaConversa, lerConversa, MAX_MENSAGENS_DA_CONVERSA, motivoParaNaoTranscrever, pedidoDaEquipe, transcricaoLimpa, mesesCitados, motivoDoFreioDaResposta, comCabecalho, nomeParaOCliente, vencimentoDoNome, avisosDoDia, conversouHaPouco, dataIso, informacoesDaEmpresa, envioDoArquivoRecebido, motivoParaNaoGuardar, nomeDoArquivoRecebido, textoDoArquivoRecebido, idDaTarefaDoWhatsapp, tarefaDoWhatsapp, especieDaGuia, conversaParaOClaude, documentosParaOClaude, historicoCom, MAX_HISTORICO, mesesParaProcurar, registrosDaPasta, respostaDoEscritor, INSTRUCOES_DO_CLAUDE, opcaoDoClaude, passoComOClaude, perguntaAoClaude, vaiAoClaude, TEXTO_NAO_ENTENDI, TEXTO_NAO_ENTENDI_EQUIPE, TEXTO_DE_ENCERRAR, TEXTO_DE_MAIS_ALGUMA, nomeDaEmpresa, saudacaoDoAtendimento, NOME_DO_ATENDIMENTO, MENU_VALE_MS, NUMERO_DO_ESCRITORIO, RESPOSTA_VALE_MS, TEXTO_DO_ESCRITORIO, TEXTO_FORA_DO_CADASTRO,
+  comHistorico, espera, CONVERSA_NOVA, MENU_DE_NOVO_MS, conversaComMensagem, idDaConversa, lerConversa, MAX_MENSAGENS_DA_CONVERSA, motivoParaNaoTranscrever, pedidoDaEquipe, transcricaoLimpa, mesesCitados, motivoDoFreioDaResposta, comCabecalho, nomeParaOCliente, vencimentoDoNome, avisosDoDia, conversouHaPouco, dataIso, informacoesDaEmpresa, envioDoArquivoRecebido, motivoParaNaoGuardar, nomeDoArquivoRecebido, textoDoArquivoRecebido, idDaTarefaDoWhatsapp, tarefaDoWhatsapp, especieDaGuia, conversaParaOClaude, documentosParaOClaude, historicoCom, MAX_HISTORICO, mesesParaProcurar, registrosDaPasta, respostaDoEscritor, INSTRUCOES_DO_CLAUDE, opcaoDoClaude, passoComOClaude, perguntaAoClaude, vaiAoClaude, TEXTO_NAO_ENTENDI, TEXTO_DE_ENCERRAR, TEXTO_DE_MAIS_ALGUMA, nomeDaEmpresa, saudacaoDoAtendimento, NOME_DO_ATENDIMENTO, MENU_VALE_MS, NUMERO_DO_ESCRITORIO, RESPOSTA_VALE_MS, TEXTO_DO_ESCRITORIO, TEXTO_FORA_DO_CADASTRO,
   ehFreioDoChip, aindaEspera, ESPERA_NO_FREIO_MS, mensagemDoDp, mesesPorExtenso, legendaDoArquivoDoDp, modeloIndisponivel, MODELOS_DA_TRANSCRICAO, wavMono16, pedidoDeCobranca, textoDaCobrancaDeDocumentos, TIPO_DA_COBRANCA, ehOkOuObrigado, passoDoOk, TEXTO_DE_ATE_LOGO, quandoAEquipeVolta, textoDoEscritorio, textoNaoEntendiEquipe, contarAudio, LIMITE_DE_AUDIOS_POR_DIA, LIMITE_DE_AUDIOS_POR_NUMERO,
   TEXTO_DO_ESCRITORIO_SEM_AVISO, semEquipeAoCliente, semFalarDaEquipe, PREFIXO_DA_RESPOSTA_AO_CLIENTE, ehTarefaDoWhatsapp, respostaAoClienteDaTarefa, textoDaRespostaDaTarefa, avisoDaEquipeAoCliente, acrescimoNaTarefa, descricaoComAcrescimo, avisoNoCelularDaEquipe, MAX_ITENS_PARA_A_EQUIPE, INSTRUCOES_DO_ESCRITOR,
   TIPO_DA_SIMULACAO, numeroDaSimulacao, pedidoDeSimulacao, saidaDoConteudo, avisosDaSimulacao, lerResultadoDaSimulacao, MAX_SAIDAS_DA_SIMULACAO,
@@ -139,15 +139,19 @@ describe('o autoatendimento', () => {
     expect(p2.acao).toEqual({ tipo: 'boleto', empresa: PADARIA });
     expect(p2.responder).toBe('');
     // depois de atender, outro número da lista vale direto (sem repetir o menu)
+    // o 4 é o Fiscal (10/12/2026, um número só): o robô abre o protocolo e manda ele mesmo o texto
     const p3 = passoDoAtendimento(p2.conversa, '4', [PADARIA], AGORA + 120000);
-    expect(p3.acao).toEqual({ tipo: 'escritorio', empresa: PADARIA });
-    expect(p3.responder).toBe(TEXTO_DO_ESCRITORIO);
+    expect(p3.acao).toEqual({ tipo: 'escritorio', empresa: PADARIA, setor: 'fiscal' });
+    expect(p3.responder).toBe('');
   });
   it('falar com o escritório responde e avisa a equipe', () => {
     const p1 = passoDoAtendimento(null, 'menu', [PADARIA], AGORA);
-    const p2 = passoDoAtendimento(p1.conversa, '4', [PADARIA], AGORA + 1000);
-    expect(p2.responder).toBe(TEXTO_DO_ESCRITORIO);
+    // os três setores: 4 Fiscal, 5 Contábil, 6 DP (10/12/2026)
+    expect(['4', '5', '6'].map(n => passoDoAtendimento(p1.conversa, n, [PADARIA], AGORA + 1000).acao?.setor)).toEqual(['fiscal', 'contabil', 'dp']);
+    const p2 = passoDoAtendimento(p1.conversa, '5', [PADARIA], AGORA + 1000);
+    expect(p2.responder).toBe('');
     expect(p2.acao?.tipo).toBe('escritorio');
+    expect(passoDoAtendimento(p1.conversa, '7', [PADARIA], AGORA + 1000).acao).toBeNull();
   });
   it('mais de uma empresa: pergunta qual antes do menu', () => {
     const p1 = passoDoAtendimento(null, 'oi', [PADARIA, MERCADO], AGORA);
@@ -180,9 +184,9 @@ describe('o autoatendimento', () => {
     expect(p2.responder.startsWith(TEXTO_NAO_ENTENDI)).toBe(true);
     expect(p2.responder).toContain('1️⃣ Guias do mês');
     expect(p2.acao).toBeNull();
-    const p3 = passoDoAtendimento(p2.conversa, '7', [PADARIA], AGORA + 20000);
-    expect(p3.responder).toBe(TEXTO_NAO_ENTENDI_EQUIPE);
-    expect(p3.acao).toEqual({ tipo: 'escritorio', empresa: PADARIA });
+    const p3 = passoDoAtendimento(p2.conversa, '9', [PADARIA], AGORA + 20000);
+    expect(p3.responder).toBe('');
+    expect(p3.acao).toEqual({ tipo: 'escritorio', empresa: PADARIA, naoEntendi: true });
     // um número certo depois de um errado zera a conta
     const p4 = passoDoAtendimento(p2.conversa, '2', [PADARIA], AGORA + 20000);
     expect(p4.acao?.tipo).toBe('boleto');
@@ -210,7 +214,7 @@ describe('o jeito do menu', () => {
     const m = passoDoAtendimento(null, 'oi', [PADARIA], Date.parse('2026-11-27T13:00:00.000Z')).responder;
     expect(m.startsWith('*NADS (Autoatendimento Nilma Contabilidade)*\n\nBom dia! 👋 Você está no atendimento de *Padaria Boa*.')).toBe(true);
     expect(m).toContain('*Escolha uma opção* e responda só com o número:');
-    expect(m).toContain('3️⃣ Documentos do DP _(folha, férias, rescisão)_\n4️⃣ Falar com a equipe do escritório\n\n0️⃣ Encerrar');
+    expect(m).toContain('3️⃣ Documentos do DP _(folha, recibos, férias)_\n4️⃣ Falar com o Fiscal _(notas, impostos, certidões)_\n5️⃣ Falar com o Contábil _(balanço, extratos, contabilidade)_\n6️⃣ Falar com o DP _(admissão, férias, rescisão)_\n\n0️⃣ Encerrar');
     expect(m).toContain('digite *menu*');
     expect(m).not.toContain('Se preferir, escreva');
   });
@@ -324,7 +328,7 @@ describe('o Claude do escritório entendendo o cliente', () => {
   it('a opção do Claude é atendida como o número digitado', () => {
     const p = passoComOClaude(null, 1, [PADARIA], AGORA);
     expect(p?.acao).toEqual({ tipo: 'guias', empresa: PADARIA });
-    expect(passoComOClaude(null, 4, [PADARIA], AGORA)?.responder).toBe(TEXTO_DO_ESCRITORIO);
+    expect(passoComOClaude(null, 5, [PADARIA], AGORA)?.acao).toEqual({ tipo: 'escritorio', empresa: PADARIA, setor: 'contabil' });
     // o "obrigado" (0) com a conversa aberta não responde; sem conversa, abre o menu
     const aberto = passoDoAtendimento(null, 'oi', [PADARIA], AGORA).conversa;
     expect(passoComOClaude(aberto, 0, [PADARIA], AGORA + 60000)?.responder).toBe('');
@@ -751,7 +755,7 @@ describe('a chave equipe (30/11/2026)', () => {
     const p4 = passoDoAtendimento(p1.conversa, '4', [PADARIA], AGORA + 1000, 0, { comEquipe: false });
     expect(p4.responder).toBe(TEXTO_DO_ESCRITORIO_SEM_AVISO);
     expect(p4.responder).not.toMatch(/Avisamos/);
-    expect(passoDoAtendimento(p1.conversa, '4', [PADARIA], AGORA + 1000).responder).toBe(TEXTO_DO_ESCRITORIO);
+    expect(passoDoAtendimento(p1.conversa, '4', [PADARIA], AGORA + 1000).responder).toBe('');
     expect(semEquipeAoCliente()).toContain(numeroFormatado(NUMERO_DO_ESCRITORIO));
   });
   it('fica no cartão do atendimento, embaixo do autoatendimento', () => {

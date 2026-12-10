@@ -10,7 +10,7 @@ import { useGuardado } from '../../../../comum/guardado';
 import { useNovidade } from '../../../../comum/novidades';
 import { conversasDoWhatsapp } from '../../../robos/dados/repo';
 import { useOperador } from '../../casca/operador';
-import { useRepo } from '../../dados/repo';
+import { useAcesso, useRepo } from '../../dados/repo';
 import { copiarTexto } from '../dp/copiarTexto';
 import { salvarLink, salvarTexto } from './gravador';
 
@@ -19,7 +19,7 @@ const MAX_ARQUIVOS = 10;
 const POR_VEZ = 100;
 const LINK_VALE_MS = 25 * 60 * 1000;
 export const REACOES = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
-export type FiltroDasConversas = 'todas' | 'nao-lidas' | 'favoritas' | 'grupos' | 'arquivadas' | `lista:${string}`;
+export type FiltroDasConversas = 'todas' | 'nao-lidas' | 'favoritas' | 'grupos' | 'atendimentos' | 'arquivadas' | `lista:${string}`;
 /** uma lista de conversas da pessoa (o "+" dos filtros) */
 export interface ListaDeConversas { id: string; nome: string; conversas: string[] }
 /** as cores do balão das minhas mensagens (a cor fica no CSS, .balao-<id>) */
@@ -69,6 +69,8 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   const empresas = useRepo().listarEmpresas();
   const operador = useOperador().operador;
   const { modal, toast } = useRetorno();
+  // a equipe, para o protocolo (10/12/2026): quem cuida dele e para quem transferir
+  const equipe = useAcesso().equipe().lista.filter(u => u.ativo).map(u => ({ uid: u.uid, nome: u.nome, setor: robos.ehSetor(u.departamento) ? u.departamento : u.papeis.find(robos.ehSetor) || '' }));
   // só no modo desenvolvedor: fora dele, nada é lido
   const disponivel = useNovidade('whatsapp');
   const nome = disponivel ? operador?.nome || '' : '';
@@ -247,7 +249,12 @@ export function useClientesNoWhatsapp(ligada: boolean) {
 
   /** tem mensagem que a pessoa ainda não viu (ou ela marcou como não lida) */
   const naoVista = (c: robos.ConversaNaTela) => marcadas.includes(c.id) || (!visto(c) && (c.naoLidas > 0 || meEsperam.has(c.id)));
+  // os protocolos abertos com esta pessoa (para o admin, todos), 10/12/2026
+  const meuUid = equipe.find(p => p.nome === nome)?.uid || '';
+  const meuAtendimento = (c: robos.ConversaNaTela) => c.atendimento?.status === 'aberto' && (admin || c.atendimento.responsaveis.includes(meuUid));
   const naLista = (c: robos.ConversaNaTela) => ({
+    /** o setor do protocolo aberto, para o selo na lista */
+    setor: c.atendimento?.status === 'aberto' ? robos.NOME_DO_SETOR[c.atendimento.setor] : '',
     id: c.id, empresa: c.empresa, inicial: inicial(c.empresa), foto: c.foto, espera: meEsperam.has(c.id), naoLidas: visto(c) ? 0 : c.naoLidas, nova: naoVista(c), fixada: fixadas.includes(c.id), favorita: favoritas.includes(c.id), silenciada: silenciadas.includes(c.id), arquivada: arquivadas.includes(c.id), marcada: marcadas.includes(c.id), grupo: c.grupo,
     /** a última é nossa: os tiques antes do texto */
     nossa: c.ultimaDe !== 'cliente' && !meEsperam.has(c.id), tique: c.mensagens[c.mensagens.length - 1]?.tique || '',
@@ -256,7 +263,7 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     texto: (meEsperam.has(c.id) && ultimaDoCliente(c)?.texto) || c.ultimaTexto, quando: dia(c.ultimaEm) === 'Hoje' ? hora(c.ultimaEm) : dia(c.ultimaEm),
   });
   const noFiltro = (c: robos.ConversaNaTela) => (filtro === 'arquivadas' ? arquivadas.includes(c.id) : (!arquivadas.includes(c.id) || meEsperam.has(c.id))
-    && (filtro === 'todas' || (filtro === 'grupos' ? c.grupo : filtro === 'favoritas' ? favoritas.includes(c.id) : filtro.startsWith('lista:') ? !!listas.find(l => 'lista:' + l.id === filtro)?.conversas.includes(c.id) : naoVista(c))));
+    && (filtro === 'todas' || (filtro === 'atendimentos' ? meuAtendimento(c) : filtro === 'grupos' ? c.grupo : filtro === 'favoritas' ? favoritas.includes(c.id) : filtro.startsWith('lista:') ? !!listas.find(l => 'lista:' + l.id === filtro)?.conversas.includes(c.id) : naoVista(c))));
   /** o arquivo de antes do Baixar: o robô pede ao celular quando a pessoa clica */
   const antigo = (m: robos.MensagemDaConversa) => {
     const a = robos.arquivoAntigo(m);
@@ -269,7 +276,7 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     disponivel,
     quantos: disponivel ? porVer.length : 0,
     carregando: recentes === null && !esperando.length,
-    filtro, setFiltro, quantasNaoLidas: todas.filter(naoVista).length, quantasArquivadas: todas.filter(c => arquivadas.includes(c.id)).length,
+    filtro, setFiltro, quantasNaoLidas: todas.filter(naoVista).length, quantosAtendimentos: todas.filter(meuAtendimento).length, quantasArquivadas: todas.filter(c => arquivadas.includes(c.id)).length,
     lista: todas.filter(noFiltro).map(naLista).sort((a, b) => Number(b.fixada) - Number(a.fixada)),
     /** pode haver conversa mais antiga no banco */
     temMais: !!recentes && quantas < 1000 && recentes.length >= (admin ? quantas : 1), verMais: () => setQuantas(q => q + POR_VEZ),
@@ -305,6 +312,10 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     apagarLista: (id: string) => { setListas(x => x.filter(y => y.id !== id)); if (filtro === 'lista:' + id) setFiltro('todas'); },
     naLista: (lista: string, conversa: string) => setListas(x => x.map(l => (l.id === lista ? { ...l, conversas: com(l.conversas, conversa) } : l))),
     /** fixar no alto da conversa (para os dois lados) */
+    /** quem pode receber a transferência: a equipe ativa, com o setor */
+    equipe,
+    transferirAtendimento: (setor: robos.SetorQueResponde, pessoa = '') => { if (aberta) void repo.agir(aberta.id, { acao: 'transferir', setor, ...(pessoa ? { pessoa } : {}) }, nome).then(() => toast('Transferindo o atendimento para o ' + robos.NOME_DO_SETOR[setor] + '…')).catch(naoConsegui('transferir')); },
+    encerrarAtendimento: () => { if (aberta) void repo.agir(aberta.id, { acao: 'encerrar' }, nome).then(() => toast('Encerrando o atendimento…')).catch(naoConsegui('encerrar')); },
     fixarMensagem: (wid: string, fixa: boolean) => { if (aberta) void repo.agir(aberta.id, { acao: fixa ? 'fixar' : 'desafixar', mensagem: wid }, nome).catch(naoConsegui(fixa ? 'fixar' : 'desafixar')); },
     /** a minha última mensagem que ainda dá para editar (Ctrl+↑) */
     editarUltima: () => { const m = aberta && [...aberta.mensagens].reverse().find(x => x.de === 'equipe' && x.wid && !x.midia && !x.apagada && !x.especial && Date.now() - Date.parse(x.em) < robos.EDITAR_ATE_MS); if (m?.wid) { setCitada(''); setAnexos([]); setEditando(m.wid); setTexto(m.texto); } },
@@ -316,6 +327,13 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     voltar: () => { if (aberta) ver([aberta]); limpar(); setIdAberta(''); },
     aberta: aberta && {
       ...naLista(aberta), nova: !aberta.mensagens.length, registrada: !!aberta.codigo,
+      /** o protocolo aberto (10/12/2026): o número, o setor, quem cuida e desde quando */
+      atendimento: aberta.atendimento?.status === 'aberto' ? {
+        protocolo: aberta.atendimento.protocolo, setor: aberta.atendimento.setor, nomeDoSetor: robos.NOME_DO_SETOR[aberta.atendimento.setor],
+        quem: aberta.atendimento.responsaveis.map(u => equipe.find(p => p.uid === u)?.nome || '').filter(Boolean), desde: dia(aberta.atendimento.abertoEm),
+      } : null,
+      /** os protocolos encerrados, do mais novo ao mais velho (o atual encerrado vem primeiro) */
+      encerrados: [...(aberta.atendimento?.status === 'encerrado' ? [aberta.atendimento] : []), ...aberta.atendimentos].map(a => ({ protocolo: a.protocolo, nomeDoSetor: robos.NOME_DO_SETOR[a.setor], dia: dia(a.encerradoEm || a.abertoEm), nota: a.nota || 0, semResposta: a.motivo === 'sem-resposta' })),
       detalhe: [aberta.numeroFormatado, aberta.outras.length ? [aberta.razao, ...aberta.outras.map(e => e.nome)].join(', ') : aberta.nome !== aberta.empresa && aberta.nome].filter(Boolean).join(' · '),
       /** as que têm o texto da pesquisa, da mais nova para a mais velha */
       achadas: qc ? aberta.mensagens.filter(m => m.texto.toLowerCase().includes(qc)).map(m => ({ id: m.em + '|' + (m.wid || ''), dia: dia(m.em), texto: m.texto, minha: m.de !== 'cliente', tique: m.tique || '' })).reverse() : [],

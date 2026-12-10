@@ -7266,6 +7266,18 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 .zap-fixada-ir span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .zap-fixada-ir small{color:var(--zap-fraca);}
 .zap-fixada .zap-botao{width:32px;height:32px;}
+/* o protocolo do atendimento (10/12/2026, "encaminhamento e protocolo"): a faixa embaixo do topo, com o setor, o número,
+   quem cuida e os botões de transferir e encerrar; e as janelas */
+.zap-protocolo{flex:none;display:flex;align-items:center;gap:10px;padding:6px 8px 6px 16px;border-top:1px solid var(--zap-linha);background:var(--zap-fundo);}
+.zap-protocolo-selo{flex:none;padding:2px 9px;border-radius:999px;background:var(--zap-verde);color:#fff;font-size:12px;font-weight:600;line-height:18px;}
+.zap-protocolo-texto{flex:1;min-width:0;display:flex;flex-direction:column;line-height:18px;}
+.zap-protocolo-texto b{font-weight:500;font-variant-numeric:tabular-nums;}
+.zap-protocolo-texto small{color:var(--zap-fraca);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.zap-protocolo .zap-botao{width:32px;height:32px;}
+.zap-item-setor{padding:0 6px;border-radius:999px;background:color-mix(in srgb,var(--zap-verde) 18%,transparent);color:var(--zap-verde);font-size:11px;font-style:normal;font-weight:600;line-height:17px;}
+.zap-transferir-setores{padding:0 0 10px;}
+.zap-transferir-pessoas{display:flex;flex-direction:column;max-height:300px;overflow:auto;}
+.zap-transferir-pessoas .zap-opcao[aria-checked="true"]{background:var(--zap-toque);box-shadow:inset 3px 0 0 var(--zap-verde);}
 .zap-fixada .zap-botao svg{width:18px;height:18px;}
 /* selecionar conversas */
 .zap-selecao{flex:none;display:flex;align-items:center;gap:2px;margin:0 12px 8px;padding:0 4px;border-radius:999px;background:var(--zap-toque);}

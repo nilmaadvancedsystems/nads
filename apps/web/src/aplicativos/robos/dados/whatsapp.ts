@@ -104,6 +104,8 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       { de: 'cliente' as const, texto: 'O valor está alto, pode verificar?' }, { de: 'robo' as const, texto: 'Avisamos a equipe do escritório, que vai te responder.' },
     ].reduce<Record<string, unknown> | null>((c, m, i) => r.conversaComMensagem(c, '5538999990000', { ...m, wid: 'ex' + i, ...(m.de === 'robo' ? { tique: 'lida' as const } : {}), em: new Date(agora - (5 - i) * 60000).toISOString() }, PADARIA), null)),
   ];
+  // a conversa de exemplo com um protocolo aberto no Fiscal (10/12/2026)
+  conversas = conversas.map((c, i) => (i ? c : { ...c, atendimento: r.atendimentoAberto('2026-000123', 'fiscal', [], new Date(agora - 3600000)) }));
   let esperando = conversas.map(c => c.id);
   const ouvir = (f: () => void) => { f(); ouvintesDasConversas.add(f); return () => { ouvintesDasConversas.delete(f); }; };
   const tirarEspera = (id: string) => { esperando = esperando.filter(x => x !== id); };
@@ -144,6 +146,14 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
       conversas = conversas.map(c => {
         if (c.id !== id) return c;
         if (a.acao === 'lidas') return { ...c, naoLidas: 0 };
+        // o protocolo de exemplo (10/12/2026): transferir e encerrar como o robô faria
+        if (a.acao === 'transferir' || a.acao === 'encerrar') {
+          const at = c.atendimento;
+          if (!at || at.status !== 'aberto') return c;
+          return a.acao === 'encerrar'
+            ? { ...c, atendimento: r.atendimentoEncerrado(at, new Date(), 'Você', 'equipe') }
+            : { ...c, atendimento: r.atendimentoEncaminhado(at, a.setor, a.pessoa ? [a.pessoa] : [], new Date(), 'Você') };
+        }
         const mudar = a.acao === 'reagir' ? { reacao: a.emoji } : a.acao === 'apagar' ? { apagada: true } : a.acao === 'editar' ? { texto: a.texto } : { fixadaAte: a.acao === 'fixar' ? new Date(Date.now() + r.FIXAR_POR_S * 1000).toISOString() : '' };
         return { ...c, mensagens: r.comEvento(c.mensagens, { alvo: a.mensagem, minha: true, quem: 'equipe', mudar }) || c.mensagens };
       });
