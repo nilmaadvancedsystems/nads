@@ -232,7 +232,7 @@ export function useInicioNovo() {
   // os documentos nas Notificações (só no dev; Vitor, 10/12/2026: "me pedindo um documento, me mandando um documento e respondendo
   // minha requisicao"): pediram para mim (falta enviar), mandaram para mim (falta confirmar) e responderam o que eu pedi (falta conferir)
   const docsNasNotificacoes = useNovidade('documentos-nas-notificacoes');
-  const documentos = (!docsNasNotificacoes ? [] : todas.filter(t => d.pedeDocumentos(t) && t.status !== 'concluida' && t.status !== 'cancelada').flatMap(t => {
+  const documentos = (!docsNasNotificacoes ? [] : todas.filter(t => d.pedeDocumentos(t) && t.status !== 'concluida' && t.status !== 'cancelada').flatMap((t): { t: tarefas.delegadas.TarefaDelegada; quem: { uid: string; nome: string }; icone: 'clipe' | 'download' | 'checkCircle'; acao: string; curto: string; em: string }[] => {
     const ultima = t.atualizadaEm || t.criadaEm;
     if (t.responsavel.uid === uid && t.criadaPor.uid !== uid && d.requerDocumentos(t) && t.entrega !== 'enviada')
       return [{ t, quem: t.criadaPor, icone: 'clipe' as const, acao: 'pediu documentos em', curto: primeiro(t.criadaPor.nome) + ' pediu documentos', em: t.criadaEm }];
