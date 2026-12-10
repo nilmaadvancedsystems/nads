@@ -73,12 +73,17 @@ export function proximoProtocolo(contador: unknown, agora: Date): { protocolo: s
 const chave = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
 const doSetor = (p: PessoaDaEquipe, s: SetorQueResponde) => p.departamento === s || (Array.isArray(p.roles) && p.roles.includes(s));
 
+/** No DP não há responsável por empresa no cadastro: é o Savio por todas (o dono, 17/11/2026, e "folha e com savio", 10/12/2026). */
+const QUEM_CUIDA_DO_DP = 'savio';
+
 /**
- * Quem recebe o atendimento do setor: o responsável da empresa no setor (o do cadastro); sem ele, o setor inteiro; sem
+ * Quem recebe o atendimento do setor: no DP, o Savio; nos outros, o responsável da empresa no setor (o do cadastro); sem ele, o setor inteiro; sem
  * ninguém no setor, um Diretor.
  */
 export function quemRecebeOAtendimento(equipe: readonly PessoaDaEquipe[], setor: SetorQueResponde, responsavel: unknown): string[] {
   const ativos = equipe.filter(p => p.ativo !== false && p.nome);
+  const doDp = setor === 'dp' ? ativos.find(p => doSetor(p, 'dp') && String(p.nome).split(/[\s.]+/).some(n => chave(n) === QUEM_CUIDA_DO_DP)) : undefined;
+  if (doDp) return [doDp.uid];
   const r = chave(responsavel) ? ativos.find(p => chave(p.nome) === chave(responsavel) && doSetor(p, setor)) : undefined;
   if (r) return [r.uid];
   const todos = ativos.filter(p => doSetor(p, setor)).map(p => p.uid);
@@ -184,7 +189,10 @@ export function textoDoProtocoloAberto(d: { protocolo: string; setor: SetorQueRe
 }
 
 /** A linha do protocolo embaixo da resposta do Claude que chamou a equipe. */
-export const linhaDoProtocolo = (protocolo: string, setor: SetorQueResponde): string => '📌 Atendimento *nº ' + protocolo + '* aberto com o *' + NOME_DO_SETOR[setor] + '*.';
+export function linhaDoProtocolo(protocolo: string, setor: SetorQueResponde, nomes: readonly string[] = []): string {
+  const quem = juntarNomes(nomes);
+  return '📌 Atendimento *nº ' + protocolo + '* com o *' + NOME_DO_SETOR[setor] + '*.' + (quem ? ' ' + quem + (quem.includes(' e ') ? ' vão' : ' vai') + ' te responder por aqui.' : '');
+}
 
 /** O cliente avisado da transferência: o protocolo é o mesmo. */
 export function textoDoEncaminhado(protocolo: string, setor: SetorQueResponde, nomes: readonly string[]): string {

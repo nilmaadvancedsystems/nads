@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { comQuemQuerFalar } from './whatsappComQuem';
-import { respostaDoEscritor } from './whatsappAtendimento';
-import { textoDoProtocoloAberto } from './whatsappProtocolo';
+import { comQuemQuerFalar, setorDoAssunto } from './whatsappComQuem';
+import { conversaParaOClaude, respostaDoEscritor } from './whatsappAtendimento';
+import { linhaDoProtocolo, quemRecebeOAtendimento, textoDoProtocoloAberto } from './whatsappProtocolo';
 
 const EQUIPE = [
   { uid: 'gus', nome: 'Gustavo.S', departamento: 'contabil', roles: ['staff', 'admin'] },
@@ -46,5 +46,24 @@ describe('"queria falar com o Gustavo" (10/12/2026)', () => {
     expect([setor({ setor: 'dp' }), setor({ setor: ' Fiscal ' }), setor({ setor: '' }), setor({ setor: 'rh' }), setor({})]).toEqual(['dp', 'fiscal', undefined, undefined, undefined]);
     // férias, admissão e demissão são do DP mesmo sem ele dizer
     expect(setor({ chamado: { tipo: 'ferias', titulo: '', texto: 'férias do João' } })).toBe('dp');
+  });
+
+  it('o assunto que não deixa dúvida nem depende do Claude ("folha e com savio")', () => {
+    for (const t of ['a folha de dezembro veio errada', 'quero o holerite do João', 'preciso marcar férias', 'guia do FGTS', 'vou demitir um funcionário', 'como faço a admissão?']) expect([t, setorDoAssunto(t)]).toEqual([t, 'dp']);
+    for (const t of ['cancelar uma nota fiscal', 'o DAS veio alto', 'preciso da certidão', 'emitir NF-e', 'parcelamento do ICMS']) expect([t, setorDoAssunto(t)]).toEqual([t, 'fiscal']);
+    for (const t of ['cadê o balanço?', 'mandei o extrato', 'meu imposto de renda', 'mudar o contrato social']) expect([t, setorDoAssunto(t)]).toEqual([t, 'contabil']);
+    // não dá para saber, ou fala de dois
+    for (const t of ['preciso de ajuda', 'cadê a lista das empresas', 'a folha não bate com o extrato', 'pode me ligar?', '']) expect([t, setorDoAssunto(t)]).toEqual([t, null]);
+    // o pedido do setor vai na pergunta, que a nuvem monta
+    expect(conversaParaOClaude({ empresa: 'X', agora: 0, documentos: [], historico: [], recebido: 'oi' })).toContain('"setor"');
+  });
+
+  it('no DP é o Savio, mesmo com outro responsável ou mais gente no setor', () => {
+    const dp = [{ uid: 'b', nome: 'Beto', departamento: 'dp' }, { uid: 's', nome: 'Savio', departamento: 'dp' }];
+    expect(quemRecebeOAtendimento(dp, 'dp', 'Beto')).toEqual(['s']);
+    expect(quemRecebeOAtendimento([dp[0]], 'dp', '')).toEqual(['b']);
+    expect(quemRecebeOAtendimento([dp[0], { ...dp[1], ativo: false }], 'dp', '')).toEqual(['b']);
+    expect(linhaDoProtocolo('2026-000005', 'dp', ['Savio'])).toBe('📌 Atendimento *nº 2026-000005* com o *DP*. Savio vai te responder por aqui.');
+    expect(linhaDoProtocolo('2026-000005', 'dp')).toBe('📌 Atendimento *nº 2026-000005* com o *DP*.');
   });
 });

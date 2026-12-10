@@ -284,13 +284,16 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
 
   // ---------- 2d. o Claude diz o setor do assunto (10/12/2026, "ta chamando sempre a mesma pessoa") ----------
   {
-    const { db } = cenario({ autoatendimento: true, ia: true, conversas: true, empresaDeTeste: '123' });
+    const { db, sock } = cenario({ autoatendimento: true, ia: true, conversas: true, empresaDeTeste: '123' });
     db.runTransaction = async fn => fn({ get: r => r.get(), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d) });
-    db._docs.set('usuarios/u9', { nome: 'Beto', departamento: 'dp', roles: ['staff', 'dp'] });
+    db._docs.set('usuarios/u8', { nome: 'Beto', departamento: 'dp', roles: ['staff', 'dp'] });
+    db._docs.set('usuarios/u9', { nome: 'Savio', departamento: 'dp', roles: ['staff', 'dp'] });
     const doc = () => db._docs.get('solicitacoesEmail/' + W.idDaConversa(CELULAR_DO_TESTE)) || {};
-    saidaDoClaude = () => '{"resposta": "Não encontrei.", "documentos": [], "equipe": ["folha de novembro"], "setor": "dp", "chamado": null}';
+    // o Claude do PC com as instruções de antes não diz o setor: o assunto diz
+    saidaDoClaude = () => '{"resposta": "Não encontrei.", "documentos": [], "equipe": ["folha de novembro"], "chamado": null}';
     await Z.receber(texto(CELULAR_DO_TESTE, 'a folha de novembro veio errada'));
     igual('o assunto do DP vai para o DP, não para o Contábil', [doc().atendimento.setor, doc().atendimento.responsaveis], ['dp', ['u9']]);
+    verdade('e o cliente lê com quem ficou', /com o \*DP\*\. Savio vai te responder/.test(String(sock.mandadas[sock.mandadas.length - 1].text)));
     saidaDoClaude = () => '{"resposta": "Não encontrei.", "documentos": [], "equipe": ["aquilo"], "setor": "", "chamado": null}';
     await Z.receber(texto(CELULAR_DO_TESTE, 'e aquilo que eu pedi?'));
     igual('sem saber o setor, o aberto fica com quem está', [doc().atendimento.setor, doc().atendimento.responsaveis], ['dp', ['u9']]);

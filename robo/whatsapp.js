@@ -1680,9 +1680,9 @@ async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
     const oque = resp.chamado ? 'pediu (' + resp.chamado.tipo + '): ' + resp.chamado.texto : 'o cliente escreveu: ' + r.texto;
     // o protocolo (10/12/2026): no setor da última coisa que foi ao cliente; a linha com o número vai logo depois
     const p = chaves.equipe && !simulacao.getStore()
-      ? await abrirAtendimento(empresa, r, { setor: resp.setor, motivo: itens.join('; ') || oque }).catch(err => { st.log('whatsapp: não abri o protocolo de', empresa.nome, '-', err.message); return null; })
+      ? await abrirAtendimento(empresa, r, { setor: W.setorDoAssunto(r.texto + ' ' + itens.join(' ')) || resp.setor, motivo: itens.join('; ') || oque }).catch(err => { st.log('whatsapp: não abri o protocolo de', empresa.nome, '-', err.message); return null; })
       : null;
-    if (p) await enviar(r.numero, { text: W.linhaDoProtocolo(p.atendimento.protocolo, p.setor) }, true);
+    if (p) await enviar(r.numero, { text: W.linhaDoProtocolo(p.atendimento.protocolo, p.setor, await nomesDe(p.uids)) }, true);
     await avisarAEquipe(empresa, r, oque, itens, p);
   }
   st.log('whatsapp: o Claude respondeu a ' + empresa.nome + (simulacao.getStore() ? ' na simulação' : '') + ' (' + mandou + ' arquivo(s)' + (chamado === 'aberto' ? ', abriu um chamado' : resp.equipe || resp.chamado ? ', chamou a equipe' : '') + ')');

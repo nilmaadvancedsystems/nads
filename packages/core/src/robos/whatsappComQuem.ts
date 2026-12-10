@@ -28,6 +28,20 @@ const SETOR_DA_PALAVRA: Record<string, SetorQueResponde> = { fiscal: 'fiscal', c
 /** a frase comprida é conversa, não um pedido para chamar alguém */
 const MAX_PALAVRAS = 30;
 
+// o assunto de cada setor, pelas palavras que não deixam dúvida (já sem acento; "das" é também "de + as", então só o DAS em
+// maiúsculas conta, e o resto o Claude decide)
+const ASSUNTOS: readonly [SetorQueResponde, RegExp][] = [
+  ['dp', /\b(folhas?( de pagamento)?|holerites?|contra ?cheques?|salarios?|ferias|admiss(ao|oes)|admitir|rescis(ao|oes)|demiss(ao|oes)|demitir|funcionari[oa]s?|empregad[oa]s?|decimo terceiro|13 ?o? salario|fgts|inss|e ?social|pro ?labore|vale transporte|seguro desemprego|aviso previo|atestados?)\b/],
+  ['fiscal', /\b(notas? fisca(l|is)|nfs? ?e|simples nacional|darfs?|dae|icms|iss|pis|cofins|certid(ao|oes)|cnds?|parcelamentos?)\b/],
+  ['contabil', /\b(balancos?|balancetes?|dre|extratos?|imposto de renda|irpf|contrato social|alteracao contratual|lancamentos? contabe?i?s?|livro caixa|decore)\b/],
+];
+/** O setor do assunto que o cliente escreveu (null = não dá para saber, ou fala de mais de um). */
+export function setorDoAssunto(t: string): SetorQueResponde | null {
+  const limpo = chave(t).replace(/[^a-z0-9]+/g, ' ');
+  const achou = ASSUNTOS.filter(([s, r]) => r.test(limpo) || (s === 'fiscal' && /\bDAS\b/.test(t))).map(([s]) => s);
+  return achou.length === 1 ? achou[0] : null;
+}
+
 const setorDe = (p: PessoaDaEquipe): SetorQueResponde | null =>
   ehSetor(p.departamento) ? p.departamento : (Array.isArray(p.roles) ? p.roles.find(ehSetor) : undefined) ?? null;
 /** quem atende cliente: os três setores, a equipe do nads e os diretores (o office boy não) */
