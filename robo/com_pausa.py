@@ -33,6 +33,12 @@ BARRA = 'nads-barra-do-robo'
 # parado num passo enquanto ele usava o PC; "desativa isso volta como antes"). O menu Iniciar continua pausando.
 SEM_MEXER_S = 0
 INICIAR = 'PAUSA: Pausado pelo menu Iniciar'
+# A pausa quando ele mexe (10/12/2026, o Vitor: "olha eu mexendo e o robô interrompendo, cadê a fila do pause que eu pedi"): o mouse
+# ou o teclado de verdade (o que o Windows não marca como injetado; a barra do robô não conta) pausa na hora, no mesmo campo, como o
+# menu Iniciar, e só volta no Continuar (o play) da barra. Nada de voltar sozinho. Depois do play, 8 s para ele tirar a mão.
+PAUSA_QUANDO_MEXE = True
+MEXENDO = 'PAUSA: Pausado: Vitor mexendo'
+FOLGA_DO_PLAY_S = 8
 ABERTOS = re.compile(r'^#32768$|ComboLBox|Popup|DropDown', re.I)
 CAMPOS = re.compile(r'edit|memo|combo', re.I)
 # as mensagens que mexem na tela (as de ler o texto passam direto): texto, fechar, comando, menu do sistema, clique, teclas, mouse, lista
@@ -50,6 +56,8 @@ class Pausa:
         self.segurou, self.foto_em = False, 0
         self.esperando_desde, self.onde, self.onde_em = None, None, -1e9     # esperando a pessoa; onde o robô estava no último passo
         self.sem_mexer_s = SEM_MEXER_S
+        self.quando_mexe = PAUSA_QUANDO_MEXE
+        self.solto_em = self.relogio()     # o começo do roteiro ou o último play: o que ele mexeu antes não conta
         self.trava = threading.RLock()
 
     def pausado(self):
@@ -82,9 +90,25 @@ class Pausa:
         agora = self.relogio()
         return self.parado_total + (agora - desde if desde is not None else 0) + (agora - esperando if esperando is not None else 0)
 
+    def mexendo_agora(self):
+        """A pessoa mexeu (mouse ou teclado de verdade) depois do começo do roteiro ou da folga do último play."""
+        if not self.quando_mexe:
+            return False
+        sem = self.api.sem_mexer()
+        if sem >= 1e8:
+            return False
+        mexeu_em = self.relogio() - sem
+        return mexeu_em > self.solto_em + (FOLGA_DO_PLAY_S if self.solto_em_play else 0)
+
+    solto_em_play = False
+
     def pausar_pelo_iniciar(self):
-        """O menu Iniciar aberto pela pessoa: pausa de verdade (o alterdata.js também grava a pausa ao ler a linha)."""
-        if self.pausado() or not self.api.menu_iniciar():
+        """O menu Iniciar aberto pela pessoa, ou o mouse e o teclado dela: pausa de verdade (o alterdata.js também grava a pausa
+        ao ler a linha) até o Continuar."""
+        if self.pausado():
+            return False
+        mexendo = self.mexendo_agora()
+        if not mexendo and not self.api.menu_iniciar():
             return False
         try:
             open(self.arquivo, 'a').close()
@@ -94,7 +118,7 @@ class Pausa:
             # volta para onde o robô estava, não para o menu Iniciar
             if not self.pendente:
                 self.pendente, self.foto, self.mexeu, self.mexeu_nela = True, self.onde, True, False
-        self.dizer(INICIAR)
+        self.dizer(MEXENDO if mexendo else INICIAR)
         return True
 
     def esperar_quem_mexe(self):
@@ -161,6 +185,8 @@ class Pausa:
                 self.dormir(0.05)
         with self.trava:
             self.pendente, self.foto = False, None
+            # o play: o que ele mexeu até aqui (e nos 8 s seguintes) não pausa de novo
+            self.solto_em, self.solto_em_play = self.relogio(), True
         self.dizer('PAUSA: segue')
 
     def dar_tempo_do_clique(self):
@@ -497,7 +523,7 @@ def main():
         win = Windows()
         p = Pausa(arquivo, win, lambda t: print(t, file=saida, flush=True))
         instalar(p)
-        if SEM_MEXER_S > 0:     # os ganchos do mouse e do teclado só para a espera
+        if SEM_MEXER_S > 0 or PAUSA_QUANDO_MEXE:     # os ganchos do mouse e do teclado: a espera e a pausa quando ele mexe
             win.vigiar_entrada()
         sys.modules['com_pausa'] = sys.modules['__main__']
         globals()['PAUSA'] = p
