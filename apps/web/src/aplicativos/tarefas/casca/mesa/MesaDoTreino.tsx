@@ -115,7 +115,7 @@ function CartaoDoJunior({ vm, c }: { vm: VmDaMesa; c: Chamada }) {
   return (
     <div className="mesa-cartao junior" role="status" aria-live="polite">
       <div className="mesa-cartao-topo">
-        <Icone nome="atendimento" />
+        <Icone nome="mao" />
         <b>Chamada na mesa</b>
         <SeloDaChamada c={c} agora={vm.agora} />
       </div>

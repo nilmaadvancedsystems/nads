@@ -23,8 +23,12 @@ export interface ChamadaNaMesa {
   id: string;
   juniorUid: string;
   juniorNome: string;
+  /** quem atende ('' = ninguém respondeu ainda numa chamada para o departamento) */
   supervisorUid: string;
   supervisorNome: string;
+  /** quem é chamado (10/12/2026: "pode deixar esse botão para todos os juniores"): o par do cadastro, ou, sem par, os
+   *  supervisores do departamento do júnior; o primeiro que responde fica com a chamada */
+  supervisorUids: string[];
   /** a dúvida escrita ('' = só chamou) */
   texto: string;
   /** veio com o print marcado (a imagem fica à parte, para a lista ser leve) */
@@ -46,6 +50,8 @@ export interface ChamadaNaMesa {
   encerradaEm?: string;
 }
 
+const primeiro = (nome: string) => nome.trim().split(/\s+/)[0] || nome;
+
 /** Quem chama: só o Júnior. */
 export function podeChamarNaMesa(nivel: Nivel | null | undefined): boolean {
   return nivel === 'junior';
@@ -54,6 +60,33 @@ export function podeChamarNaMesa(nivel: Nivel | null | undefined): boolean {
 /** Quem pode supervisionar um júnior: Pleno, Sênior, Diretor ou Dono. */
 export function podeSupervisionar(nivel: Nivel | null | undefined): boolean {
   return nivel === 'pleno' || nivel === 'senior' || nivel === 'diretor' || nivel === 'dono';
+}
+
+/** Quem atende o júnior sem par: Pleno, Sênior ou Diretor do mesmo departamento. */
+export function supervisionaNoDepartamento(nivel: Nivel | null | undefined): boolean {
+  return nivel === 'pleno' || nivel === 'senior' || nivel === 'diretor';
+}
+
+/** A pessoa da equipe, no que a mesa precisa. */
+export interface PessoaDaEquipe { uid: string; nome: string; departamento: string | null; nivel: Nivel | null; ativo: boolean }
+
+/**
+ * Quem o júnior chama: o par do cadastro (Configurações › Usuários › Cargo › Supervisor), ou, sem par, os supervisores ativos
+ * do departamento dele (Pleno, Sênior e Diretor), por nome. Sempre pelo uid.
+ */
+export function quemAtende(junior: { uid: string; departamento: string | null | undefined }, pares: ParesDaMesa, equipe: readonly PessoaDaEquipe[]): { uid: string; nome: string }[] {
+  const par = supervisorDe(junior.uid, pares);
+  if (par) return [{ uid: par, nome: equipe.find(u => u.uid === par)?.nome || '' }];
+  if (!junior.departamento) return [];
+  return equipe
+    .filter(u => u.ativo && u.uid !== junior.uid && u.departamento === junior.departamento && supervisionaNoDepartamento(u.nivel))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+    .map(u => ({ uid: u.uid, nome: u.nome }));
+}
+
+/** A chamada é para esta pessoa? Está entre as chamadas e ninguém mais pegou. */
+export function paraEstaPessoa(c: ChamadaNaMesa, uid: string): boolean {
+  return !!uid && c.supervisorUids.includes(uid) && (!c.supervisorUid || c.supervisorUid === uid);
 }
 
 /** O par gravado: o uid do júnior → o uid do supervisor dele. */
@@ -75,10 +108,14 @@ export function limparDuvida(texto: string): string {
 }
 
 /** A chamada nova, pronta para gravar (sem o id). */
-export function novaChamada(p: { junior: { uid: string; nome: string }; supervisor: { uid: string; nome: string }; texto: string; temImagem: boolean; agora: Date }): Omit<ChamadaNaMesa, 'id'> {
+export function novaChamada(p: { junior: { uid: string; nome: string }; supervisores: readonly { uid: string; nome: string }[]; texto: string; temImagem: boolean; agora: Date }): Omit<ChamadaNaMesa, 'id'> {
+  if (!p.supervisores.length) throw new Error('Não há supervisor para chamar.');
+  // um só (o par, ou o único do departamento): já é dele; vários: de quem responder primeiro
+  const um = p.supervisores.length === 1 ? p.supervisores[0] : null;
   return {
     juniorUid: p.junior.uid, juniorNome: p.junior.nome,
-    supervisorUid: p.supervisor.uid, supervisorNome: p.supervisor.nome,
+    supervisorUid: um?.uid || '', supervisorNome: um?.nome || '',
+    supervisorUids: p.supervisores.map(s => s.uid),
     texto: limparDuvida(p.texto), temImagem: p.temImagem,
     estado: 'chamado', aberta: true, criadaEm: p.agora.toISOString(),
   };
@@ -88,11 +125,15 @@ export function novaChamada(p: { junior: { uid: string; nome: string }; supervis
 export type RespostaDoSupervisor = 'agora' | TempoDoSupervisor;
 
 /** O que muda na chamada com a resposta do supervisor. */
-export function responder(c: ChamadaNaMesa, r: RespostaDoSupervisor, agora: Date): Pick<ChamadaNaMesa, 'estado' | 'respondidaEm'> & Partial<Pick<ChamadaNaMesa, 'minutos' | 'vemAte' | 'adiamentos'>> {
+export function responder(c: ChamadaNaMesa, r: RespostaDoSupervisor, agora: Date, quem: { uid: string; nome: string }): Pick<ChamadaNaMesa, 'estado' | 'respondidaEm'> & Partial<Pick<ChamadaNaMesa, 'minutos' | 'vemAte' | 'adiamentos' | 'supervisorUid' | 'supervisorNome'>> {
   if (!c.aberta) throw new Error('Esta chamada já foi encerrada.');
+  if (!paraEstaPessoa(c, quem.uid)) throw new Error(c.supervisorUid ? primeiro(c.supervisorNome) + ' já atendeu esta chamada.' : 'Esta chamada não é para você.');
   const em = agora.toISOString();
-  if (r === 'agora') return { estado: 'atendendo', respondidaEm: em };
+  // a chamada do departamento fica de quem respondeu primeiro
+  const pega = c.supervisorUid ? {} : { supervisorUid: quem.uid, supervisorNome: quem.nome };
+  if (r === 'agora') return { estado: 'atendendo', respondidaEm: em, ...pega };
   return {
+    ...pega,
     estado: 'vindo', respondidaEm: em, minutos: r,
     vemAte: new Date(agora.getTime() + r * 60_000).toISOString(),
     adiamentos: (c.adiamentos || 0) + (c.estado === 'vindo' ? 1 : 0),
@@ -137,7 +178,6 @@ export function relogio(segundos: number): string {
   return m + ':' + String(s).padStart(2, '0');
 }
 
-const primeiro = (nome: string) => nome.trim().split(/\s+/)[0] || nome;
 
 /** O selo do estado, para as duas pontas. */
 export function rotuloDoEstado(c: ChamadaNaMesa, agora: Date): { texto: string; tom: 'alerta' | 'info' | 'ok' | 'neutro' } {
@@ -151,7 +191,7 @@ export function rotuloDoEstado(c: ChamadaNaMesa, agora: Date): { texto: string; 
 
 /** A frase para o júnior, na solicitação dele. */
 export function fraseParaOJunior(c: ChamadaNaMesa, agora: Date): string {
-  const s = primeiro(c.supervisorNome);
+  const s = c.supervisorNome ? primeiro(c.supervisorNome) : 'os supervisores';
   if (c.estado === 'entendido') return 'Você marcou como entendido.';
   if (c.estado === 'cancelada') return 'Você cancelou a chamada.';
   if (c.estado === 'atendendo') return s + ' está vindo até a sua mesa.';
@@ -184,10 +224,13 @@ export function lerChamada(id: string, x: Record<string, unknown> | undefined): 
   const s = (v: unknown) => (v == null ? '' : String(v));
   const estado = x.estado;
   if (estado !== 'chamado' && estado !== 'vindo' && estado !== 'atendendo' && estado !== 'entendido' && estado !== 'cancelada') return null;
-  if (!s(x.juniorUid) || !s(x.supervisorUid)) return null;
+  // as antigas (antes da lista) tinham só o supervisorUid
+  const lista = Array.isArray(x.supervisorUids) ? x.supervisorUids.filter((u): u is string => typeof u === 'string' && !!u) : [];
+  const supervisorUids = lista.length ? lista : s(x.supervisorUid) ? [s(x.supervisorUid)] : [];
+  if (!s(x.juniorUid) || !supervisorUids.length) return null;
   const minutos = TEMPOS_DO_SUPERVISOR.find(t => t === x.minutos);
   return {
-    id, juniorUid: s(x.juniorUid), juniorNome: s(x.juniorNome), supervisorUid: s(x.supervisorUid), supervisorNome: s(x.supervisorNome),
+    id, juniorUid: s(x.juniorUid), juniorNome: s(x.juniorNome), supervisorUid: s(x.supervisorUid), supervisorNome: s(x.supervisorNome), supervisorUids,
     texto: s(x.texto), temImagem: x.temImagem === true, estado, aberta: x.aberta === true, criadaEm: s(x.criadaEm),
     ...(x.respondidaEm ? { respondidaEm: s(x.respondidaEm) } : {}),
     ...(minutos ? { minutos } : {}),

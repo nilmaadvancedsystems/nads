@@ -115,8 +115,8 @@ export const NOVIDADES = {
   /** o Chamar na mesa do treinamento (10/12/2026: "Quem é júnior, no início e no menu lateral vai ter algo para chamar"; "faz isso
    *  no modo dev primeiro antes de publicar na final"): o júnior chama o supervisor (o som, a aba piscando, a notificação), que
    *  responde Já vou ou 1, 5 ou 10 min; as notificações num popup na foto de perfil. Antes de aprovar para todos, publicar a regra
-   *  do banco (nadsMesa e nadsMesaPares) */
-  'chamar-na-mesa': { desde: '10/12/2026', aprovada: false },
+   *  do banco (nadsMesa e nadsMesaPares). Aprovada para todos no mesmo dia ("pode deixar esse botão para todos os juniores") */
+  'chamar-na-mesa': { desde: '10/12/2026', aprovada: true },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

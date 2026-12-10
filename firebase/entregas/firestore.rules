@@ -1124,8 +1124,9 @@ service cloud.firestore {
       }
     }
     // o Chamar na mesa do treinamento (10/12/2026: "Quem é júnior, no início e no menu lateral vai ter algo para chamar"): o júnior
-    // chama o supervisor dele (nadsMesaPares/{juniorUid}, que só o admin marca em Configurações › Usuários); o supervisor responde
-    // (Já vou ou 1, 5 ou 10 min); o júnior encerra (Entendido ou cancelar). Só os dois e o admin leem a chamada. O print marcado
+    // chama o supervisor dele (nadsMesaPares/{juniorUid}, que só o admin marca em Configurações › Usuários) ou, sem par, os
+    // supervisores do departamento (supervisorUids; o primeiro que responde fica com ela, em supervisorUid); o supervisor responde
+    // (Já vou ou 1, 5 ou 10 min); o júnior encerra (Entendido ou cancelar). Só o júnior, os chamados e o admin leem a chamada. O print marcado
     // fica em nadsMesa/{id}/partes/imagem (data URL, até ~950 KB). apps/web/src/aplicativos/tarefas/dados/mesa.firestore.ts.
     match /nadsMesaPares/{juniorUid} {
       allow read: if membroNoNads();
@@ -1138,10 +1139,16 @@ service cloud.firestore {
       allow delete: if membroNoNads() && ehAdmin();
     }
     function chamadaNaMesaValida(d) {
-      return d.keys().hasOnly(['juniorUid', 'juniorNome', 'supervisorUid', 'supervisorNome', 'texto', 'temImagem', 'estado', 'aberta', 'criadaEm'])
+      let par = /databases/$(database)/documents/nadsMesaPares/$(request.auth.uid);
+      return d.keys().hasOnly(['juniorUid', 'juniorNome', 'supervisorUid', 'supervisorNome', 'supervisorUids', 'texto', 'temImagem', 'estado', 'aberta', 'criadaEm'])
         && d.juniorUid == request.auth.uid
-        && exists(/databases/$(database)/documents/nadsMesaPares/$(request.auth.uid))
-        && d.supervisorUid == get(/databases/$(database)/documents/nadsMesaPares/$(request.auth.uid)).data.supervisorUid
+        && d.supervisorUids is list && d.supervisorUids.size() >= 1 && d.supervisorUids.size() <= 30
+        && !(request.auth.uid in d.supervisorUids)
+        && d.supervisorUid is string
+        // com par, só o par; sem par, a lista do departamento (vários: ninguém pegou ainda; um só: já é dele)
+        && (exists(par)
+          ? (d.supervisorUids == [get(par).data.supervisorUid] && d.supervisorUid == get(par).data.supervisorUid)
+          : (d.supervisorUid == '' || (d.supervisorUids.size() == 1 && d.supervisorUid == d.supervisorUids[0])))
         && d.juniorNome is string && d.juniorNome.size() <= 120
         && d.supervisorNome is string && d.supervisorNome.size() <= 120
         && d.texto is string && d.texto.size() <= 2000
@@ -1151,8 +1158,11 @@ service cloud.firestore {
     }
     function respostaNaMesaValida() {
       let d = request.resource.data;
-      return resource.data.aberta == true && resource.data.supervisorUid == request.auth.uid
-        && d.diff(resource.data).affectedKeys().hasOnly(['estado', 'respondidaEm', 'minutos', 'vemAte', 'adiamentos'])
+      return resource.data.aberta == true && request.auth.uid in resource.data.supervisorUids
+        && (resource.data.supervisorUid == '' || resource.data.supervisorUid == request.auth.uid)
+        && d.supervisorUid == request.auth.uid
+        && d.supervisorNome is string && d.supervisorNome.size() <= 120
+        && d.diff(resource.data).affectedKeys().hasOnly(['estado', 'respondidaEm', 'minutos', 'vemAte', 'adiamentos', 'supervisorUid', 'supervisorNome'])
         && d.estado in ['vindo', 'atendendo']
         && d.respondidaEm is string && d.respondidaEm.size() <= 40
         && (!('minutos' in d) || d.minutos in [1, 5, 10])
@@ -1167,13 +1177,13 @@ service cloud.firestore {
         && d.encerradaEm is string && d.encerradaEm.size() <= 40;
     }
     match /nadsMesa/{id} {
-      allow read: if membroNoNads() && (resource.data.juniorUid == request.auth.uid || resource.data.supervisorUid == request.auth.uid || ehAdmin());
+      allow read: if membroNoNads() && (resource.data.juniorUid == request.auth.uid || request.auth.uid in resource.data.supervisorUids || ehAdmin());
       allow create: if membroNoNads() && chamadaNaMesaValida(request.resource.data);
       allow update: if membroNoNads() && (respostaNaMesaValida() || encerramentoNaMesaValido());
       allow delete: if ehDiretorAdmin();
       match /partes/{parte} {
         function daChamada() { return get(/databases/$(database)/documents/nadsMesa/$(id)).data; }
-        allow read: if membroNoNads() && (daChamada().juniorUid == request.auth.uid || daChamada().supervisorUid == request.auth.uid || ehAdmin());
+        allow read: if membroNoNads() && (daChamada().juniorUid == request.auth.uid || request.auth.uid in daChamada().supervisorUids || ehAdmin());
         allow create: if membroNoNads() && parte == 'imagem' && daChamada().juniorUid == request.auth.uid
           && request.resource.data.keys().hasOnly(['dados'])
           && request.resource.data.dados is string && request.resource.data.dados.size() <= 950000;

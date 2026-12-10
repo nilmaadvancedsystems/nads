@@ -19,8 +19,8 @@ export interface RepoMesa {
   minhas(): { carregadas: boolean; chamadas: Chamada[] };
   /** as chamadas abertas para mim (o supervisor), ao vivo */
   paraMim(): { carregadas: boolean; chamadas: Chamada[] };
-  /** chama o supervisor; a imagem é o print marcado (data URL em JPEG) ou null. Devolve o id */
-  chamar(supervisor: PessoaDaMesa, texto: string, imagem: string | null): Promise<string>;
+  /** chama o par ou os supervisores do departamento (o primeiro que responde atende); a imagem é o print marcado (data URL em JPEG) ou null. Devolve o id */
+  chamar(supervisores: readonly PessoaDaMesa[], texto: string, imagem: string | null): Promise<string>;
   responder(id: string, r: tarefas.mesa.RespostaDoSupervisor): Promise<void>;
   encerrar(id: string, como: 'entendido' | 'cancelada'): Promise<void>;
   /** o print marcado da chamada (data URL), ou null */
@@ -90,15 +90,15 @@ export function criarMesaDeTeste(): RepoMesa & { lado(): LadoDoTeste; mudarLado(
     pares: () => ({ carregados: true, pares: g.pares }),
     async salvarPar(j, s) { const pares = { ...g.pares }; if (s) pares[j] = s; else delete pares[j]; gravar({ ...g, pares }); },
     minhas: () => ({ carregadas: true, chamadas: g.chamadas.filter(c => c.aberta && c.juniorUid === eu().uid) }),
-    paraMim: () => ({ carregadas: true, chamadas: g.chamadas.filter(c => c.aberta && c.supervisorUid === eu().uid) }),
-    async chamar(supervisor, texto, imagem) {
+    paraMim: () => ({ carregadas: true, chamadas: g.chamadas.filter(c => c.aberta && tarefas.mesa.paraEstaPessoa(c, eu().uid)) }),
+    async chamar(supervisores, texto, imagem) {
       if (imagem && imagem.length > MAIOR_IMAGEM) throw new Error('O print ficou grande demais. Corte um pedaço menor da tela.');
       const id = 'mesa-' + Date.now().toString(36);
-      const c: Chamada = { id, ...tarefas.mesa.novaChamada({ junior: eu(), supervisor, texto, temImagem: !!imagem, agora: new Date() }) };
+      const c: Chamada = { id, ...tarefas.mesa.novaChamada({ junior: eu(), supervisores, texto, temImagem: !!imagem, agora: new Date() }) };
       gravar({ ...g, chamadas: [...g.chamadas, c], imagens: imagem ? { ...g.imagens, [id]: imagem } : g.imagens });
       return id;
     },
-    async responder(id, r) { mudar(id, c => tarefas.mesa.responder(c, r, new Date())); },
+    async responder(id, r) { mudar(id, c => tarefas.mesa.responder(c, r, new Date(), eu())); },
     async encerrar(id, como) { mudar(id, c => tarefas.mesa.encerrar(c, como, new Date())); },
     async imagem(id) { return g.imagens[id] || null; },
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },

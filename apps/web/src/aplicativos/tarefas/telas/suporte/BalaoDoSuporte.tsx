@@ -12,6 +12,7 @@ import { useBalaoDoSuporte } from './useBalaoDoSuporte';
 import { JanelaDaConversa } from './JanelaDaConversa';
 import { AbaDoWhatsapp, AvisoDoCliente } from './ClientesNoWhatsapp';
 import { useClientesNoWhatsapp } from './useClientesNoWhatsapp';
+import { BotaoDaMesaNoSuporte } from '../../casca/mesa/BotaoDaMesa';
 
 /** O tempo do "digitando" antes de cada fala do suporte. */
 const DIGITANDO_MS = 650;
@@ -130,6 +131,8 @@ export function BalaoDoSuporte() {
   return (
     <>
       {botao}
+      {/* o Chamar na mesa do júnior, do lado do X (10/12/2026); o X fecha os dois */}
+      <BotaoDaMesaNoSuporte />
       {janelaDaConversa}
       <section className={'card suporte-balao' + (aba === 'whatsapp' ? ' no-whatsapp' : '')} role="dialog" aria-label={aba === 'whatsapp' ? 'WhatsApp dos clientes' : 'Suporte'}>
         {zap.disponivel && <div className="suporte-abas">

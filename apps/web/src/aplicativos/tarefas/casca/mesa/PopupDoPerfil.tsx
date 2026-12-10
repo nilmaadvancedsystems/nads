@@ -57,17 +57,17 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
           <div className="perfil-popup-corpo">
             {temChamadas && (
               <section className="perfil-popup-secao">
-                <h4><Icone nome="atendimento" width={14} height={14} />Chamadas na mesa</h4>
+                <h4><Icone nome="mao" width={14} height={14} />Chamadas na mesa</h4>
                 {vm.recebidas.map(c => <ChamadaRecebida key={c.id} vm={vm} c={c} compacta />)}
                 {vm.minha && (
                   <button type="button" className="perfil-popup-item" onClick={() => { fechar(); abrirChamarNaMesa(); }}>
-                    <Icone nome="atendimento" />
+                    <Icone nome="mao" />
                     <span className="perfil-popup-item-texto"><b>Sua chamada</b><span className="hint">{m.fraseParaOJunior(vm.minha, vm.agora)}</span></span>
                     <SeloDaChamada c={vm.minha} agora={vm.agora} />
                   </button>
                 )}
                 {vm.souJunior && !vm.minha && (
-                  <button type="button" className="btn btn-outline perfil-popup-chamar" onClick={() => { fechar(); abrirChamarNaMesa(); }}><Icone nome="atendimento" />Chamar na mesa</button>
+                  <button type="button" className="btn btn-outline perfil-popup-chamar" onClick={() => { fechar(); abrirChamarNaMesa(); }}><Icone nome="mao" />Chamar na mesa</button>
                 )}
                 {vm.supervisiona && !vm.recebidas.length && <p className="hint perfil-popup-vazio">Nenhuma chamada esperando você.</p>}
               </section>

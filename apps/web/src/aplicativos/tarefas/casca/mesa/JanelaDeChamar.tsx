@@ -68,23 +68,23 @@ export function JanelaDeChamar({ vm }: { vm: VmDaMesa }) {
     if (ok) { setTexto(''); setPrint(null); }
   };
 
-  const primeiro = vm.supervisor?.nome.split(' ')[0] || '';
+  const primeiro = vm.supervisor?.curto || '';
   const temDuvida = !!texto.trim() || !!print;
   return (
     <div className="modal-overlay">
       <div ref={ref} className="modal mesa-janela" role="dialog" aria-modal="true" aria-label="Chamar na mesa">
         <header className="mesa-janela-topo">
-          <span className="mesa-janela-icone" aria-hidden="true"><Icone nome="atendimento" /></span>
+          <span className="mesa-janela-icone" aria-hidden="true"><Icone nome="mao" /></span>
           <div>
             <h3>Chamar na mesa</h3>
-            <p className="hint">{vm.supervisor ? <>Seu supervisor: <b>{vm.supervisor.nome}</b></> : 'Você ainda não tem supervisor.'}</p>
+            <p className="hint">{vm.supervisor ? vm.supervisor.nome === vm.supervisor.todos ? <>Seu supervisor: <b>{vm.supervisor.nome}</b></> : <>Chama <b>{vm.supervisor.nome}</b> ({vm.supervisor.todos}); quem responder primeiro vem.</> : 'Não há supervisor para chamar.'}</p>
           </div>
           <BotaoFechar onClick={fecharChamarNaMesa} />
         </header>
 
         {!vm.supervisor && (
           <div className="mesa-janela-corpo">
-            <p>Peça para quem administra a equipe marcar o seu supervisor em <b>Configurações › Usuários › Cargo</b>.</p>
+            <p>Não há Pleno, Sênior ou Diretor ativo no seu departamento. Peça para quem administra a equipe marcar o seu supervisor em <b>Configurações › Usuários › Cargo</b>.</p>
           </div>
         )}
 
@@ -131,7 +131,7 @@ export function JanelaDeChamar({ vm }: { vm: VmDaMesa }) {
               </button>
               <span className="tarefas-barra-espaco" />
               <button type="button" className="btn btn-primary" disabled={enviando || !temDuvida} onClick={() => void enviar(false)} title="Ctrl+Enter">
-                <Icone nome="atendimento" />{enviando ? 'Chamando…' : 'Chamar com a dúvida'}
+                <Icone nome="mao" />{enviando ? 'Chamando…' : 'Chamar com a dúvida'}
               </button>
             </footer>
           </div>
