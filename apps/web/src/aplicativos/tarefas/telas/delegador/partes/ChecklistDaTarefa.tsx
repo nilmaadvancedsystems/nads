@@ -184,3 +184,21 @@ export function ChecklistDaTarefa({ descricao, onMudar, maior }: { descricao: st
 export const textoSemChecklist = (descricao: string) => c.separar(descricao).texto;
 /** o texto livre trocado, com os itens do checklist mantidos */
 export const comTextoNovo = (descricao: string, texto: string) => c.juntar(texto, c.separar(descricao).itens);
+
+/**
+ * O atalho do checklist na caixa da descrição, como no Obsidian (Vitor, 10/12/2026: "tipo o obsidian... faz isso mais intuitivo"):
+ * a linha que começa com "[] ", "[ ] " ou "- [ ] " vira item do checklist (o resto da linha é o texto do item), e o foco vai
+ * para ele. Sem o atalho, null (o texto entra como sempre).
+ */
+export function comAtalhoDeChecklist(descricao: string, novoTexto: string): string | null {
+  const linhas = novoTexto.split('\n');
+  const atalho = /^\s*(?:-\s*)?\[\s?\]\s(.*)$/;
+  const i = linhas.findIndex(l => atalho.test(l));
+  if (i < 0) return null;
+  const m = linhas[i].match(atalho)!;
+  const item = (m[1] ?? '').trim();
+  const resto = [...linhas.slice(0, i), ...linhas.slice(i + 1)].join('\n').replace(/\n+$/, '');
+  const { itens } = c.separar(descricao);
+  pedirFoco(itens.length);
+  return c.juntar(resto, [...itens, { feito: false, texto: item }]);
+}

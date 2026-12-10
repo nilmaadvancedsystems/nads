@@ -11,7 +11,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ClipboardEvent, type 
 import { Link } from 'react-router';
 import { Propriedade } from '../financeiro/partes/Propriedade';
 import { SeloDoStatus } from './partes/SelosDaTarefa';
-import { BotaoChecklistNaCaixa, ChecklistDaTarefa, comTextoNovo, RotuloComChecklist, textoSemChecklist } from './partes/ChecklistDaTarefa';
+import { BotaoChecklistNaCaixa, ChecklistDaTarefa, comAtalhoDeChecklist, comTextoNovo, RotuloComChecklist, textoSemChecklist } from './partes/ChecklistDaTarefa';
 import { BotaoDoBalancete, PainelDoBalancete } from './partes/BalanceteNoChecklist';
 import { useBalanceteNoChecklist } from './partes/useBalanceteNoChecklist';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
@@ -387,8 +387,8 @@ function Descricao({ vm }: { vm: Vm }) {
       <div className="ini-detalhe-com-check">
         <textarea id={id} rows={4} className="ini-detalhe-caixa" value={textoSemChecklist(vm.rascunho.descricao)} onPaste={colar}
           maxLength={vm.maiorDescricao - (vm.rascunho.descricao.length - textoSemChecklist(vm.rascunho.descricao).length)}
-          placeholder={'Os detalhes, o que já foi visto, onde estão os documentos' + (vm.podeColarPrint ? '. Cole um print com Ctrl+V' : '')}
-          onChange={e => vm.setDescricao(comTextoNovo(vm.rascunho.descricao, e.target.value))} />
+          placeholder={'Escreva os detalhes. Comece a linha com [] para virar checklist' + (vm.podeColarPrint ? ' · cole um print com Ctrl+V' : '')}
+          onChange={e => vm.setDescricao(comAtalhoDeChecklist(vm.rascunho.descricao, e.target.value) ?? comTextoNovo(vm.rascunho.descricao, e.target.value))} />
         <BotaoChecklistNaCaixa descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} />
       </div>
       <ChecklistDaTarefa descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} maior={vm.maiorDescricao} />
