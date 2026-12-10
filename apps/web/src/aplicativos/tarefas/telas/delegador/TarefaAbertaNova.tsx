@@ -691,6 +691,8 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
   const vm: typeof aberta = concluida ? { ...aberta, podeMudar: false, podeMudarDetalhes: false, podeColarPrint: false, podeExcluir: false, acoes: [] } : aberta;
   // o sino de cobrar e o Responder cobrança (a novidade 'cobrar-tarefa', aprovada para todos em 13/11/2026)
   const cobrarLigado = useNovidade('cobrar-tarefa');
+  // sem a maleta ao lado do cliente escolhido (Vitor, 10/12/2026: "remove esse icone"; com o cliente digitado, só no dev)
+  const clienteDigitado = useNovidade('cliente-digitado');
   useEffect(() => {
     saida.current = depois => { void vm.largar(depois); };
     return () => { saida.current = null; };
@@ -782,7 +784,7 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
             <div className="registro-corpo">
               <p className="registro-dica"><Icone nome="clipe" />{vm.documentos.modo === 'enviar' ? 'Anexe os arquivos ou cole o link do que vai enviar.' : 'Diga quais documentos precisa; quem receber anexa e envia.'}</p>
               <div className="ini-cliente-escolhido">
-                <Icone nome="briefcase" />
+                {!clienteDigitado && <Icone nome="briefcase" />}
                 <span className="ini-empresa">{vm.clientes.map(nomeDoCliente).join(', ')}</span>
               </div>
               <PropriedadesDosDocumentos vm={vm} />
@@ -808,7 +810,7 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
             <div className="registro-corpo">
               {vm.pedeDocumentos && <p className="registro-dica"><Icone nome="clipe" />Quem receber anexa os arquivos e confirma; a tarefa fica concluída.</p>}
               <div className="ini-cliente-escolhido">
-                <Icone nome="briefcase" />
+                {!clienteDigitado && <Icone nome="briefcase" />}
                 <span>{vm.clientes.length ? <span className="ini-empresa">{vm.clientes.map(nomeDoCliente).join(', ')}</span> : 'Sem cliente'}{vm.clientes.some(c => c.codigo == null) && <span className="fraco"> · avulso</span>}</span>
                 <BotaoIcone pequeno icone="repeat" titulo="Trocar o cliente" onClick={trocarCliente} />
               </div>
