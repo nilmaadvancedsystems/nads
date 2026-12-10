@@ -81,6 +81,12 @@ export function NovoComunicado({ fechar, tipo = 'aviso' }: { fechar: () => void;
             {/* no modo desenvolvedor todo aviso pede o Recebido; quem cria escolhe fixar na tela inicial (18/11/2026) */}
             {vm.devAviso ? (vm.tipo !== 'reuniao' && <label className="tdl-ja-fazendo"><input type="checkbox" checked={vm.fixarNoInicio} onChange={e => vm.setFixarNoInicio(e.target.checked)} />{vm.umComunicado ? 'Fixado na tela inicial' : 'Fixar na tela inicial (fica sempre no Painel)'}</label>)
               : vm.podePedirConfirmacao && <label className="tdl-ja-fazendo"><input type="checkbox" checked={vm.pedeConfirmacao} onChange={e => vm.setPedeConfirmacao(e.target.checked)} />Pedir confirmação (cada um marca "Recebido")</label>}
+            {/* até quando fica nas notificações (só no dev; 10/12/2026: "ate x data"): sem data, fica sempre */}
+            {vm.devAviso && vm.tipo !== 'reuniao' && (
+              <Propriedade icone="calendar" rotulo="Fica até">
+                <span className="ini-fica-ate"><CampoData rotulo="Fica até" valor={vm.ateData} onMudar={vm.setAteData} />{!vm.ateData && <span className="hint">Sem data, fica sempre</span>}</span>
+              </Propriedade>
+            )}
             {vm.temLink && (
               <Propriedade icone="link" rotulo="Link">
                 <input type="url" value={vm.link} onChange={e => vm.setLink(e.target.value)} placeholder={vm.tipo === 'estudo' ? 'O link do estudo (https://…)' : 'Opcional (https://…)'} aria-label="Link" />

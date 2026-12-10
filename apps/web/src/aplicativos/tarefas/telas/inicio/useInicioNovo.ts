@@ -141,10 +141,11 @@ export function useInicioNovo() {
   const meusAvisos = tarefas.ordenarAvisos(mural.avisos.filter(a => a.tipo !== 'reuniao' && (veTodos || a.porUid === uid || (avisosDeTeste && a.porUid === 'exemplo-1'))))
     .map(a => ({
       id: a.id, titulo: a.titulo || a.texto.split('\n')[0].slice(0, 80), quandoFoi: tarefas.quandoFoi(a.em, agoraIso), por: a.porUid === uid ? 'Você' : a.por, texto: a.texto, fixado: !!a.fixado,
-      destino: tarefas.rotuloDoDestino(a.para, usuarios.DEPARTAMENTOS), pedeRecebido: !!a.pedeConfirmacao,
+      destino: tarefas.rotuloDoDestino(a.para, usuarios.DEPARTAMENTOS) + (a.ate ? (tarefas.avisoValeEm(a, hoje) ? ' · fica até ' : ' · ficou até ') + a.ate.slice(8, 10) + '/' + a.ate.slice(5, 7) : ''), pedeRecebido: !!a.pedeConfirmacao,
       recebidos: (a.recebidos || []).map(r => r.nome), faltam: tarefas.faltaReceber(a, equipeComSetor).map(p => p.nome),
     }));
-  const paraMim = (a: tarefas.AvisoDoEscritorio) => veTodos || tarefas.avisoParaMim(a, { uid, departamento: op.departamento });
+  // passou do "fica até", o aviso sai das notificações e do Painel (quem escreveu ainda o vê na tela Avisos)
+  const paraMim = (a: tarefas.AvisoDoEscritorio) => tarefas.avisoValeEm(a, hoje) && (veTodos || tarefas.avisoParaMim(a, { uid, departamento: op.departamento }));
   const comunicados = tarefas.ordenarAvisos(mural.avisos.filter(paraMim).filter(passaComunicado)).map(a => ({
     ...a,
     tipoRotulo: tarefas.rotuloDoTipoDoAviso(a),
@@ -402,6 +403,8 @@ export function useInicioNovo() {
     // os fixados ficam sempre; os outros, até a pessoa marcar o Recebido (18/11/2026: o fixado "fica meio que permanente na tela inicial")
     avisosNoQuadro: comunicados.filter(c => c.tipo !== 'reuniao' && (c.fixado || c.precisaReceber)).slice(0, 6).map(c => ({
       id: c.id, titulo: c.tituloNaLista, detalhe: [c.tipoRotulo, c.por, c.quandoFoi].filter(Boolean).join(' · '), em: c.em, fixado: !!c.fixado, precisaReceber: c.precisaReceber,
+      // os detalhes da janela de vidro (10/12/2026)
+      texto: c.texto, por: c.por, quandoFoi: c.quandoFoi, tipoRotulo: c.tipoRotulo, destino: c.destino, link: c.link || '',
     })),
     // as próximas: as reuniões aprovadas (ou remarcadas) e os comunicados de reunião, a mais perto primeiro
     reunioes: [
@@ -509,8 +512,11 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
   const uid = useTarefasDelegadas().eu()?.uid || '';
   const para: tarefas.DestinoDoAviso = destino === 'setor' ? { tipo: 'setor', setores } : destino === 'pessoas' ? { tipo: 'pessoas', pessoas } : { tipo: 'todos' };
   const dia = d.prazoDaTela(data);
+  // até quando o aviso fica nas notificações (só no dev; Vitor, 10/12/2026: "escolher o tempo de quanto tempo vai ficar a notificacao, ate x data")
+  const [ateData, setAteData] = useState('');
+  const ate = d.prazoDaTela(ateData) || '';
   const norma = tipo === 'aviso' && jeito === 'norma';
-  const extras: tarefas.ExtrasDoComunicado = { tipo, titulo, link: tipo === 'aviso' ? '' : link, quando: tipo === 'reuniao' && dia && hora ? dia + 'T' + hora : '', pedeConfirmacao: devAviso ? tipo !== 'reuniao' : pedeConfirmacao, para, jeito, comPdf: norma && !!pdf };
+  const extras: tarefas.ExtrasDoComunicado = { tipo, titulo, link: tipo === 'aviso' ? '' : link, quando: tipo === 'reuniao' && dia && hora ? dia + 'T' + hora : '', pedeConfirmacao: devAviso ? tipo !== 'reuniao' : pedeConfirmacao, para, jeito, comPdf: norma && !!pdf, ...(devAviso && tipo !== 'reuniao' && ate ? { ate } : {}) };
   // o menu do Tipo: os jeitos do aviso (o aviso não tem link; a norma leva o PDF), o estudo e o comunicado
   // no dev, o aviso normal, o de datas (recesso) e o comunicado viram um só, o Comunicado (Vitor, 10/12/2026: "aviso normal,
   // recesso, comunicado, a mesma coisa, pode deixar em uma coisa so: Comunicado"); ficam a norma e o estudo
@@ -527,6 +533,8 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
   return {
     /** no dev, um tipo só (Comunicado) e o "Fixado na tela inicial" */
     umComunicado,
+    /** até quando fica (vazio = sempre) */
+    ateData, setAteData,
     tipo, jeito, norma, pdf,
     opcoes: opcoes.map(o => ({ ...o, marcada: o.tipo === tipo && (tipo !== 'aviso' || o.jeito === jeito) })),
     escolher: (o: { tipo: tarefas.TipoDeComunicado; jeito: tarefas.JeitoDoAviso }) => { setTipo(o.tipo); setJeito(o.jeito); },

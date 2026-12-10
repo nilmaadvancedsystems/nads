@@ -29,6 +29,8 @@ export interface AvisoDoEscritorio {
   // pode ser lançado no mural para determinados colaboradores apenas (setor, usuarios)")
   /** o login de quem escreveu (o aviso antigo só tem o nome) */
   porUid?: string;
+  /** até que dia o aviso fica nas notificações e no Painel, 'aaaa-mm-dd' (sem isto, fica sempre; Vitor, 10/12/2026: "escolher o tempo de quanto tempo vai ficar a notificacao, ate x data") */
+  ate?: string;
   /** cada destinatário marca "Recebido" */
   pedeConfirmacao?: boolean;
   recebidos?: { uid: string; nome: string; em: string }[];
@@ -113,7 +115,12 @@ export function linkValido(link: string): boolean {
 }
 
 /** O que vai além do texto num comunicado novo. */
-export interface ExtrasDoComunicado { tipo: TipoDeComunicado; titulo: string; link: string; quando: string; pedeConfirmacao?: boolean; para?: DestinoDoAviso; jeito?: JeitoDoAviso; comPdf?: boolean }
+export interface ExtrasDoComunicado { tipo: TipoDeComunicado; titulo: string; link: string; quando: string; pedeConfirmacao?: boolean; para?: DestinoDoAviso; jeito?: JeitoDoAviso; comPdf?: boolean; ate?: string }
+
+/** O aviso ainda vale no dia ('aaaa-mm-dd'): sem o "fica até", sempre; com ele, até aquele dia inteiro. */
+export function avisoValeEm(a: Pick<AvisoDoEscritorio, 'ate'>, hoje: string): boolean {
+  return !a.ate || a.ate >= hoje.slice(0, 10);
+}
 
 /** O que impede de publicar o comunicado ('' quando pode): o texto, o título, o link e, na reunião, o dia e a hora. */
 export function problemaDoComunicado(texto: string, x: ExtrasDoComunicado): string {
@@ -122,13 +129,14 @@ export function problemaDoComunicado(texto: string, x: ExtrasDoComunicado): stri
   if (x.tipo === 'aviso' && x.jeito === 'norma' && !x.comPdf) return 'Anexe o PDF da norma.';
   if (x.tipo === 'estudo' && !x.link.trim()) return 'Ponha o link do estudo.';
   if (x.tipo === 'reuniao' && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(x.quando)) return 'Escolha o dia e a hora da reunião.';
+  if (x.ate && !/^\d{4}-\d{2}-\d{2}$/.test(x.ate)) return 'A data do "fica até" não está certa.';
   if (x.para?.tipo === 'setor' && !x.para.setores.length) return 'Escolha o setor.';
   if (x.para?.tipo === 'pessoas' && !x.para.pessoas.length) return 'Escolha as pessoas.';
   return problemaDoAviso(texto);
 }
 
 /** Os campos de um comunicado novo para gravar (só os que têm valor; o aviso simples fica como o antigo). */
-export function camposDoComunicado(x: ExtrasDoComunicado): Partial<Pick<AvisoDoEscritorio, 'tipo' | 'titulo' | 'link' | 'quando' | 'pedeConfirmacao' | 'para' | 'jeito'>> {
+export function camposDoComunicado(x: ExtrasDoComunicado): Partial<Pick<AvisoDoEscritorio, 'tipo' | 'titulo' | 'link' | 'quando' | 'pedeConfirmacao' | 'para' | 'jeito' | 'ate'>> {
   return {
     ...(x.tipo !== 'aviso' ? { tipo: x.tipo } : {}),
     ...(x.titulo.trim() ? { titulo: x.titulo.trim() } : {}),
@@ -138,6 +146,7 @@ export function camposDoComunicado(x: ExtrasDoComunicado): Partial<Pick<AvisoDoE
     ...(x.tipo === 'reuniao' && x.quando ? { quando: x.quando } : {}),
     ...(x.pedeConfirmacao ? { pedeConfirmacao: true } : {}),
     ...(x.para && x.para.tipo !== 'todos' ? { para: x.para } : {}),
+    ...(x.ate && /^\d{4}-\d{2}-\d{2}$/.test(x.ate) ? { ate: x.ate } : {}),
   };
 }
 

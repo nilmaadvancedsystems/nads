@@ -33,6 +33,8 @@ const avisosDe = (s: QuerySnapshot): t.AvisoDoEscritorio[] => s.docs.map(d => {
     ...(destino(x.para) ? { para: destino(x.para)! } : {}),
     // o jeito do aviso e o PDF da norma (13/11/2026)
     ...(t.ehJeitoDoAviso(x.jeito) ? { jeito: x.jeito } : {}),
+    // até quando fica (10/12/2026)
+    ...(typeof x.ate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.ate) ? { ate: x.ate } : {}),
     ...(x.anexo && (x.anexo as Record<string, unknown>).id ? { anexo: anexoLido(x.anexo as Record<string, unknown>) } : {}),
   };
 });

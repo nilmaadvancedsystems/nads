@@ -82,6 +82,16 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
   // "esse tipo de aviso, deixa em uma popup permanente ate ser marcado recebido")
   const avisoEmJanela = semNumero && p?.tipo === 'aviso' ? p : null;
   const abrir = (id: string) => { vm.escolherComunicado(id); vm.mudarAba('notificacoes'); };
+  // no dev, o aviso do quadro abre só os detalhes numa janela de vidro (Vitor, 10/12/2026: "nesse botao de abrir so vai ter os
+  // detalhes em uma popup de vidro")
+  const [vendo, setVendo] = useState<string | null>(null);
+  const avisoVisto = vendo ? vm.avisosNoQuadro.find(a => a.id === vendo) : undefined;
+  useEffect(() => {
+    if (!vendo) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setVendo(null); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [vendo]);
   // a reunião sendo remarcada (ou cancelada) pelo card (24/11/2026)
   const [remarcando, setRemarcando] = useState<string | null>(null);
   const daJanela = remarcando ? vm.reunioesVm.lista.find(x => x.id === remarcando) : undefined;
@@ -89,6 +99,28 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
     <div className="ini-painel">
       {daJanela && <JanelaDeRemarcar id={daJanela.id} titulo={daJanela.titulo} quando={daJanela.quandoTexto} podeCancelar={daJanela.acoes.includes('cancelar')}
         vm={vm.reunioesVm} fechar={() => setRemarcando(null)} />}
+      {avisoVisto && createPortal(
+        <div className="modal-overlay pc-fundo pc-vidro-fundo" onClick={e => { if (e.target === e.currentTarget) setVendo(null); }}>
+          <div className="modal pc pc-vidro" role="dialog" aria-modal="true" aria-labelledby="pc-vidro-titulo">
+            <div className="pc-topo">
+              <span className="pc-icone" aria-hidden="true"><Icone nome={avisoVisto.fixado ? 'mapaPin' : 'sino'} /></span>
+              <span className="pc-rotulo">{avisoVisto.tipoRotulo || 'Aviso'}</span>
+              <span className="pc-meta">{avisoVisto.por} · {avisoVisto.quandoFoi}</span>
+              <button type="button" className="janela-x pc-vidro-x" aria-label="Fechar" title="Fechar (Esc)" onClick={() => setVendo(null)}><Icone nome="x" /></button>
+            </div>
+            <h2 id="pc-vidro-titulo" className="pc-titulo">{avisoVisto.titulo}</h2>
+            {avisoVisto.texto && avisoVisto.texto !== avisoVisto.titulo && <p className="pc-texto">{avisoVisto.texto}</p>}
+            {avisoVisto.link && <p className="pc-texto"><a href={avisoVisto.link} target="_blank" rel="noreferrer">{avisoVisto.link}</a></p>}
+            <p className="pc-vidro-para">{avisoVisto.fixado && <><Icone nome="mapaPin" width={13} height={13} />Fixado na tela inicial · </>}Para {avisoVisto.destino}</p>
+            {avisoVisto.precisaReceber && (
+              <div className="pc-acoes">
+                <button type="button" className="btn btn-primary" onClick={() => { void vm.marcarRecebido(avisoVisto.id); setVendo(null); }}><Icone nome="check" />Recebido</button>
+              </div>
+            )}
+          </div>
+        </div>,
+        document.body,
+      )}
       <div className="ini-coluna">
         <Cartao titulo="Calendário">
           <div className="ini-calendario-caixa">
@@ -184,7 +216,7 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
                 titulo={r.tituloNaLista} detalhe={'Reunião · ' + r.reuniao} pendente={!!r.espera} noDia={r.pisca} />
             ))}
             {vm.avisosNoQuadro.map(a => (
-              <CardDoQuadro key={'a' + a.id} abrir={() => abrir(a.id)} aviso
+              <CardDoQuadro key={'a' + a.id} abrir={() => (semNumero ? setVendo(a.id) : abrir(a.id))} aviso
                 acao={a.precisaReceber ? { rotulo: 'Recebido', fazer: () => void vm.marcarRecebido(a.id) } : null}
                 marca={<span className="ini-quadro-dia" aria-hidden="true"><Icone nome={a.fixado ? 'mapaPin' : 'sino'} /></span>}
                 titulo={a.titulo} detalhe={a.detalhe} pendente={a.precisaReceber} />

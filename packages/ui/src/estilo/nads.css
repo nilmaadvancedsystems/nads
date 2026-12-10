@@ -11303,3 +11303,12 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .mural-linha:hover .mural-linha-acoes,.mural-linha-acoes:focus-within{opacity:1;}
 .mural-linha-acoes .btn{padding:5px 7px;}
 .mural-editar-texto{font:inherit;width:100%;}
+/* a janela de vidro dos detalhes do aviso do quadro (10/12/2026) */
+.pc-fundo.pc-vidro-fundo{background:rgba(20,22,26,.14);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);}
+.modal.pc.pc-vidro{background:color-mix(in srgb,var(--surface) 58%,transparent);backdrop-filter:blur(26px) saturate(1.7);-webkit-backdrop-filter:blur(26px) saturate(1.7);
+  border:1px solid rgba(255,255,255,.55);box-shadow:0 24px 60px rgba(16,24,40,.22),inset 0 1px 0 rgba(255,255,255,.6);}
+[data-theme="dark"] .modal.pc.pc-vidro{border-color:rgba(255,255,255,.14);box-shadow:0 24px 60px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);}
+.pc-vidro-x{margin-left:auto;}
+.pc-vidro-para{display:flex;align-items:center;gap:4px;margin:16px 0 0;padding-top:12px;border-top:1px solid color-mix(in srgb,var(--border) 70%,transparent);font-size:12px;color:var(--ink-muted);}
+.ini-fica-ate{display:inline-flex;align-items:center;gap:10px;}
+.ini-fica-ate .hint{white-space:nowrap;}
