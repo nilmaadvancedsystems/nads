@@ -123,24 +123,24 @@ export const NOVIDADES = {
   'notificacoes-no-perfil': { desde: '10/12/2026', aprovada: true },
   /** o Nova tarefa do Painel pergunta antes: Uma tarefa ou Pedir documentos (10/12/2026: "pessoal ta confundindo em qual
    *  situacao usar qual"); "Só no dev" no mesmo dia. Sem ela, o Painel volta a ter o Delegar documentos e o Nova tarefa */
-  'o-que-voce-precisa': { desde: '10/12/2026', aprovada: false },
+  'o-que-voce-precisa': { desde: '10/12/2026', aprovada: true }, // na final (Vitor, 10/12/2026: "as alteracoes nas tarefas publica na final tbm")
   /** o SIEG por período (10/12/2026: "no SIEG, em vez de puxar por competência, coloca a opção de puxar por período"): no Fiscal ›
    *  SIEG, Competência ou Período (de dd/mm/aaaa até dd/mm/aaaa); por período, os meses que ele toca juntos e só as notas das datas */
-  'sieg-por-periodo': { desde: '10/12/2026', aprovada: false },
+  'sieg-por-periodo': { desde: '10/12/2026', aprovada: true }, // na final (Vitor, 10/12/2026: "o sieg tbm publica na final")
   /** o anexo das notificações no Drive (10/12/2026: "notificacoes que possuem anexo, sao armazenadas no drive e a cada 30 dias, e
    *  excluida"; "fica so o texto"): o PDF do comunicado e o print da dúvida vão para "Anexos do nads" no Drive, não para o banco */
   'anexo-no-drive': { desde: '10/12/2026', aprovada: false },
   /** o cliente da tarefa nova digitado (Vitor, 10/12/2026: "coloca um input de digitacao, o usuario pode colocar o numero direto e
    *  selecionar"; "Se for avulso ele pode continuar digitando e dar proximo"; "Nao existe tarefa sem cliente"): só no dev */
-  'cliente-digitado': { desde: '10/12/2026', aprovada: false },
+  'cliente-digitado': { desde: '10/12/2026', aprovada: true }, // na final (Vitor, 10/12/2026: "as alteracoes nas tarefas publica na final tbm")
   /** toda tarefa nova com prazo e o Adicionar lembrete (minutos antes), que aparece nas Notificações de quem faz (Vitor, 10/12/2026):
    *  só no dev. O lembrete grava na criação (o campo lembreteMin); mudar depois ainda não */
   'lembrete-do-prazo': { desde: '10/12/2026', aprovada: false },
   /** quem recebe a tarefa só marca o check (na em conjunto, só o item com o nome dele) e anexa; não muda o nome, a descrição nem tira
    *  anexo (Vitor, 10/12/2026): só no dev. Quem só vê (a tarefa em conjunto) marcar precisa da regra do banco publicada */
-  'recebe-so-marca': { desde: '10/12/2026', aprovada: false },
+  'recebe-so-marca': { desde: '10/12/2026', aprovada: true }, // na final (Vitor, 10/12/2026: "as alteracoes nas tarefas publica na final tbm")
   /** os documentos nas Notificações: pediram, mandaram e responderam o meu pedido (Vitor, 10/12/2026): só no dev */
-  'documentos-nas-notificacoes': { desde: '10/12/2026', aprovada: false },
+  'documentos-nas-notificacoes': { desde: '10/12/2026', aprovada: true }, // na final (Vitor, 10/12/2026: "as alteracoes nas tarefas publica na final tbm")
   /** o lembrete da foto de perfil para quem ainda não tem, no lugar da janela do e-mail pessoal (Vitor, 10/12/2026): só no dev */
   'lembrete-da-foto': { desde: '10/12/2026', aprovada: false },
   /** o certificado vencendo numa janela, para quem é responsável pela empresa (o admin vê todas; Vitor, 10/12/2026): só no dev */
