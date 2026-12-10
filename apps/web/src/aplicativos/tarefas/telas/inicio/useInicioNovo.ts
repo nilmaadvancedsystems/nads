@@ -179,26 +179,64 @@ export function useInicioNovo() {
   const retornos = cobrancaNotificada ? d.retornosDasCobrancas(todas, uid) : [];
   // e o ok de quem cobrou na resposta (a novidade 'ok-na-resposta'; 24/11/2026: "que ela fique informada disso")
   const oks = useNovidade('ok-na-resposta') ? d.oksRecebidos(todas, uid) : [];
+  const primeiro = (nome: string) => (nome || '').trim().split(/\s+/)[0] || 'Alguém';
+  const frasesCurtas = (c: { nota: { por: string; tipo?: string }; icone: string }) =>
+    c.icone === 'sino' ? primeiro(c.nota.por) + ' cobrou atualização'
+    : c.icone === 'check' ? primeiro(c.nota.por) + ' deu ok na sua resposta'
+    : c.nota.tipo === 'adiamento' ? primeiro(c.nota.por) + ' pediu mais tempo'
+    : primeiro(c.nota.por) + ' respondeu à cobrança';
   const cobrancas = [
-    ...recebidas.map(c => ({ tarefa: c.tarefa, nota: c.nota, aberta: c.aberta, icone: 'sino' as const, texto: c.nota.por + ' cobrou atualização da tarefa ' + c.tarefa.titulo })),
+    ...recebidas.map(c => ({ tarefa: c.tarefa, nota: c.nota, pessoa: c.tarefa.criadaPor, aberta: c.aberta, icone: 'sino' as const, texto: c.nota.por + ' cobrou atualização da tarefa ' + c.tarefa.titulo })),
     ...retornos.map(c => ({
-      tarefa: c.tarefa, nota: c.nota, aberta: false, icone: c.nota.tipo === 'adiamento' ? 'clock' as const : 'checkCircle' as const,
+      tarefa: c.tarefa, nota: c.nota, pessoa: c.tarefa.responsavel, aberta: false, icone: c.nota.tipo === 'adiamento' ? 'clock' as const : 'checkCircle' as const,
       texto: c.nota.tipo === 'adiamento' ? c.nota.por + ' pediu mais ' + (c.nota.minutos || 0) + ' minutos na tarefa ' + c.tarefa.titulo + ': ' + c.nota.texto
         : c.nota.por + ' respondeu à cobrança da tarefa ' + c.tarefa.titulo + ': ' + c.nota.texto,
     })),
-    ...oks.map(c => ({ tarefa: c.tarefa, nota: c.nota, aberta: false, icone: 'check' as const, texto: c.nota.por + ' viu a sua resposta na tarefa ' + c.tarefa.titulo + ' e deu ok' })),
+    ...oks.map(c => ({ tarefa: c.tarefa, nota: c.nota, pessoa: c.tarefa.criadaPor, aberta: false, icone: 'check' as const, texto: c.nota.por + ' viu a sua resposta na tarefa ' + c.tarefa.titulo + ' e deu ok' })),
   ].sort((a, b) => b.nota.em.localeCompare(a.nota.em))
     .filter(c => aba !== 'notificacoes' || (!filtros.length && (!q || (c.texto + ' ' + c.nota.por).toLowerCase().includes(q))))
     .map(c => ({
       id: c.tarefa.id + '|' + c.nota.em + '|' + (c.nota.tipo || ''), tarefa: c.tarefa.id, aberta: c.aberta, icone: c.icone, texto: c.texto,
+      // a frase do sistema resumida (Vitor, 10/12/2026: "Clara respondeu a cobranca... Pronto. Nao precisa ter 1000 caracteres"):
+      // só o primeiro nome e o que fez; a tarefa e a resposta ficam no texto inteiro, ao abrir
+      curto: frasesCurtas(c),
+      // as partes da frase, para a caixa de entrada da central (10/12/2026: "tenta seguir essa logica de inbox"):
+      // **Clara** respondeu à cobrança em **Tarefa**, e o que ela escreveu embaixo
+      autor: c.nota.por, acao: frasesCurtas(c).replace(/^\S+\s/, '') + ' em', objeto: c.tarefa.titulo,
+      trecho: c.icone === 'sino' || c.icone === 'check' ? '' : String((c.nota as { texto?: string }).texto || ''),
       quando: dataHora(c.nota.em), quandoFoi: tarefas.quandoFoi(c.nota.em, agoraIso),
+      // a foto de quem cobrou ou respondeu (pelo uid da tarefa) e a hora, para a central de notificações (10/12/2026)
+      em: c.nota.em, pessoa: comFoto(c.pessoa),
+      // todos da tarefa (quem pediu e quem faz), as fotos lado a lado na central (10/12/2026)
+      envolvidos: [c.tarefa.criadaPor, c.tarefa.responsavel].map(comFoto),
+      // as empresas da tarefa: o filtro Empresa da central de notificações (10/12/2026)
+      empresas: c.tarefa.clientes.map(nomeDoCliente),
     }));
+  // os lembretes do prazo que já tocaram (a novidade 'lembrete-do-prazo', só no dev; Vitor, 10/12/2026: "adicionar lembrete, que vai
+  // aparecer em notificacoes"): as tarefas abertas de quem faz, até concluir
+  const lembreteLigado = useNovidade('lembrete-do-prazo');
+  const lembretes = (lembreteLigado ? d.lembretesQueTocaram(todas, uid, agoraLocal) : [])
+    .filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || x.tarefa.titulo.toLowerCase().includes(q))))
+    .map(x => {
+      const prazo = d.prazoComHora(x.tarefa) || d.prazoParaTela(x.tarefa.prazo);
+      const em = new Date(x.em).toISOString();
+      return {
+        id: x.tarefa.id + '|lembrete', tarefa: x.tarefa.id, titulo: x.tarefa.titulo,
+        curto: 'Lembrete: ' + x.tarefa.titulo, texto: 'Lembrete da tarefa ' + x.tarefa.titulo + ': o prazo é ' + prazo + ' (' + d.rotuloDoLembrete(x.tarefa.lembreteMin || 0) + ')',
+        trecho: 'O prazo é ' + prazo + (x.tarefa.prazoHora ? '' : ' (sem hora, às ' + d.HORA_DO_PRAZO_SEM_HORA + ')') + '.',
+        quando: dataHora(em), em, pessoa: comFoto(x.tarefa.criadaPor),
+        envolvidos: [x.tarefa.criadaPor, x.tarefa.responsavel].map(comFoto),
+        empresas: x.tarefa.clientes.map(nomeDoCliente),
+      };
+    });
   const dicaDoCobrada = (t: tarefas.delegadas.TarefaDelegada) => {
     const n = d.cobrancaAberta(t);
     return cobrancaNotificada && n ? d.dicaDaCobranca(n, dataHora(n.em)) : 'Cobraram uma atualização: abra a tarefa e responda';
   };
 
   return {
+    /** quem está logado (o lido e o arquivado da central de notificações são por pessoa) */
+    eu: uid,
     nome: op.nome.split(/[ .]/)[0],
     carregando: !carregadas,
     exemplos: repo.exemplos,
@@ -353,6 +391,8 @@ export function useInicioNovo() {
     carregandoMural: !mural.carregados,
     /** as cobranças que a pessoa recebeu, a mais nova primeiro (aberta = ainda sem resposta); clicar abre a tarefa */
     cobrancas,
+    /** os lembretes do prazo que já tocaram (só no dev) */
+    lembretes,
     comunicados,
     comunicado: comunicados.find(c => c.id === comunicado) || (reunioes.lista.some(x => x.id === comunicado) ? null : comunicados[0]) || null,
     /** a reunião escolhida (o mesmo escolher dos comunicados: o id diz qual é) */
@@ -363,8 +403,10 @@ export function useInicioNovo() {
     /** o PDF da norma da empresa */
     async baixarPdf(id: string) {
       const a = mural.avisos.find(x => x.id === id)?.anexo;
-      const bytes = await avisos.baixar(id).catch(() => null);
-      if (!a || !bytes) { toast('O PDF não foi encontrado.'); return; }
+      // o PDF no Drive (10/12/2026) pode ter sido removido (30 dias) ou ainda estar a caminho: o motivo vem no erro
+      let problema = '';
+      const bytes = await avisos.baixar(id).catch((e: unknown) => { problema = e instanceof Error ? e.message : ''; return null; });
+      if (!a || !bytes) { toast(problema || 'O PDF não foi encontrado.'); return; }
       baixarBytes(bytes, a.nome, 'application/pdf');
     },
     marcarRecebido: (id: string) => avisos.marcarRecebido(id, { uid, nome: meuNome }).then(() => toast('Marcado como recebido.'))

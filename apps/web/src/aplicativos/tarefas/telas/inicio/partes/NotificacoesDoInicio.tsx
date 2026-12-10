@@ -4,7 +4,8 @@
 // o dia da reunião e o link. O admin e o diretor publicam (Novo comunicado), fixam e apagam; todos leem. Em cima da lista,
 // as reuniões (pedidas pelo Sênior ou marcadas pelo Diretor), com o detalhe e as ações à direita (ReunioesDoInicio). O aviso
 // que pede confirmação tem o Recebido; quem escreveu vê quem marcou e quem falta. Só os destinatários veem o aviso.
-import { BotaoFechar, CampoData, Icone, MenuSuspenso, useJanela, Vazio, type NomeIcone } from '@nads/ui';
+import { entregas } from '@nads/core';
+import { BotaoFechar, CampoData, Icone, MenuSuspenso, urlDoLogoNilma, useJanela, useRetorno, Vazio, type NomeIcone } from '@nads/ui';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Propriedade } from '../../financeiro/partes/Propriedade';
@@ -137,7 +138,7 @@ export function DetalheDoComunicado({ c, vm, mural, podeMexer, devNovo }: { c: C
         <div className="registro-props">
           {c.reuniao && <Propriedade icone="calendar" rotulo="Reunião"><b>{c.reuniao}</b></Propriedade>}
           {c.link && <Propriedade icone="link" rotulo="Link"><a href={c.link} target="_blank" rel="noopener noreferrer">{c.link}</a></Propriedade>}
-          {c.anexo && <Propriedade icone="clipe" rotulo="PDF"><button type="button" className="ini-abrir" title="Baixar" onClick={() => void vm.baixarPdf(c.id)}>{c.anexo.nome}</button></Propriedade>}
+          {c.anexo && <Propriedade icone="clipe" rotulo="PDF">{c.anexo.removidoEm ? <span className="hint">{entregas.ANEXO_REMOVIDO}</span> : <button type="button" className="ini-abrir" title="Baixar" onClick={() => void vm.baixarPdf(c.id)}>{c.anexo.nome}</button>}</Propriedade>}
           {c.para && <Propriedade icone="usuario" rotulo="Para"><span>{c.destino}</span></Propriedade>}
         </div>
       )}
@@ -166,7 +167,7 @@ export function DetalheDoComunicado({ c, vm, mural, podeMexer, devNovo }: { c: C
         <Propriedade icone="clock" rotulo="Publicado"><span title={new Date(c.em).toLocaleString('pt-BR')}>{c.quandoFoi}</span></Propriedade>
         {c.reuniao && <Propriedade icone="calendar" rotulo="Reunião"><b>{c.reuniao}</b></Propriedade>}
         {c.link && <Propriedade icone="link" rotulo="Link"><a href={c.link} target="_blank" rel="noopener noreferrer">{c.link}</a></Propriedade>}
-        {c.anexo && <Propriedade icone="clipe" rotulo="PDF"><button type="button" className="ini-abrir" title="Baixar" onClick={() => void vm.baixarPdf(c.id)}>{c.anexo.nome}</button></Propriedade>}
+        {c.anexo && <Propriedade icone="clipe" rotulo="PDF">{c.anexo.removidoEm ? <span className="hint">{entregas.ANEXO_REMOVIDO}</span> : <button type="button" className="ini-abrir" title="Baixar" onClick={() => void vm.baixarPdf(c.id)}>{c.anexo.nome}</button>}</Propriedade>}
         {c.para && <Propriedade icone="usuario" rotulo="Para"><span>{c.destino}</span></Propriedade>}
         {c.acompanha && <Propriedade icone="checkCircle" rotulo="Recebido"><span>{(c.recebidos || []).map(x => x.nome).join(', ') || 'Ninguém ainda'}{c.faltaReceber.length > 0 && <><br /><span className="fraco">Falta: {c.faltaReceber.join(', ')}</span></>}</span></Propriedade>}
       </div>
@@ -182,8 +183,18 @@ export function DetalheDoComunicado({ c, vm, mural, podeMexer, devNovo }: { c: C
   );
 }
 
-type FiltroDaLista = 'todos' | 'avisos' | 'reunioes' | 'cobrancas' | 'duvidas';
-interface LinhaDaLista { chave: string; id: string; duvida?: { c: import('@nads/core').tarefas.mesa.ChamadaNaMesa; enviada: boolean }; tipo: Exclude<FiltroDaLista, 'todos'>; comunicado?: boolean; icone: NomeIcone; titulo: string; rotulo: string; quem: string; quando: string; pendente: boolean; selo: ReactNode; abrir?: () => void }
+type FiltroDaLista = 'todos' | 'avisos' | 'reunioes' | 'cobrancas' | 'duvidas' | 'lembretes';
+interface LinhaDaLista { chave: string; id: string; duvida?: { c: import('@nads/core').tarefas.mesa.ChamadaNaMesa; enviada: boolean }; tipo: Exclude<FiltroDaLista, 'todos'>; comunicado?: boolean; icone: NomeIcone; titulo: string; completo?: string; rotulo: string; quem: string; quando: string; pendente: boolean; selo: ReactNode; abrir?: () => void;
+  /** quem envolve (pelo uid: a foto no lugar do ícone) e a hora (o filtro Hoje) */
+  pessoa?: { uid: string; nome: string } | null; em?: string;
+  /** as empresas da tarefa (só as cobranças têm): o filtro Empresa da central */
+  empresas?: string[];
+  /** a frase da caixa de entrada (central, 10/12/2026): **autor** ação **objeto**, e o trecho embaixo */
+  autor?: string; acao?: string; objeto?: string; trecho?: string;
+  /** todos os envolvidos (as fotos lado a lado) e o aviso geral da direção (a logo da Nilma no lugar da foto; 10/12/2026) */
+  envolvidos?: { uid: string; nome: string }[]; geral?: boolean;
+  /** tem print ou arquivo: só aí aparece o Abrir (Vitor, 10/12/2026: "Esse botao abrir deixa so se tiver imagem envolvida") */
+  temAnexo?: boolean }
 
 /**
  * As Notificações em lista (modo desenvolvedor, 18/11/2026): as cobranças, as reuniões e os comunicados numa lista só, com os
@@ -206,20 +217,56 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
     titulo: c.texto ? c.texto.split('\n')[0].slice(0, 90) : 'Só chamou', rotulo: enviada ? 'Dúvida enviada' : 'Dúvida recebida',
     quem: enviada ? (c.supervisorNome || 'Os supervisores') : c.juniorNome, quando: quandoDa(c.criadaEm),
     pendente: !enviada && c.aberta && c.estado === 'chamado', selo: <SeloDaChamada c={c} agora={new Date()} />,
+    pessoa: enviada ? (c.supervisorUid ? { uid: c.supervisorUid, nome: c.supervisorNome || '' } : c.supervisorUids[0] ? { uid: c.supervisorUids[0], nome: '' } : null) : { uid: c.juniorUid, nome: c.juniorNome }, em: c.criadaEm,
+    // quem chamou mostra quem foi chamado (Vitor, 10/12/2026: "quando a pessoa chama na mesa alguem, aparece a foto desse alguem")
+    temAnexo: !!c.temImagem,
+    envolvidos: enviada ? (c.supervisorUid ? [] : c.supervisorUids.map(uid => ({ uid, nome: '' }))) : (c.supervisorUid ? [{ uid: c.supervisorUid, nome: c.supervisorNome || '' }] : []),
+    autor: enviada ? 'Você' : c.juniorNome, acao: enviada ? 'chamou na mesa' : 'chamou você na mesa', objeto: '', trecho: c.texto || '',
   }));
   const linhas: LinhaDaLista[] = [
     ...duvidas,
-    ...vm.cobrancas.map(x => ({ chave: 'c' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: x.icone, titulo: x.texto, rotulo: 'Cobrança', quem: '', quando: x.quando, pendente: !!x.aberta,
-      selo: x.aberta ? <span className="badge badge-suave badge-warn">Responder</span> : null, abrir: () => vm.abrir(x.tarefa) })),
+    ...vm.cobrancas.map(x => ({ chave: 'c' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: x.icone, titulo: !lugarDosFiltros ? x.curto : x.texto, completo: !lugarDosFiltros ? x.texto : undefined, rotulo: 'Cobrança', quem: '', quando: x.quando, pendente: !!x.aberta,
+      selo: x.aberta ? <span className="badge badge-suave badge-warn">Responder</span> : null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em, empresas: x.empresas,
+      autor: x.autor, acao: x.acao, objeto: x.objeto, trecho: x.trecho, envolvidos: x.envolvidos })),
+    // o lembrete do prazo (só no dev; 10/12/2026): fica até a tarefa ser concluída
+    ...vm.lembretes.map(x => ({ chave: 'l' + x.id, id: x.id, tipo: 'lembretes' as const, icone: 'sino' as NomeIcone, titulo: x.curto, completo: x.texto, rotulo: 'Lembrete', quem: '', quando: x.quando, pendente: true,
+      selo: null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em, empresas: x.empresas,
+      autor: 'Lembrete', acao: 'do prazo em', objeto: x.titulo, trecho: x.trecho, envolvidos: x.envolvidos })),
     ...vm.reunioesNaLista.map(x => ({ chave: 'r' + x.id, id: x.id, tipo: 'reunioes' as const, icone: 'calendar' as NomeIcone, titulo: x.titulo, rotulo: 'Reunião', quem: x.criadaPor.nome, quando: x.quandoTexto,
-      pendente: x.minhaPresenca === null && x.acoes.includes('confirmar'), selo: <SeloDaReuniao x={x} /> })),
+      pendente: x.minhaPresenca === null && x.acoes.includes('confirmar'), selo: <SeloDaReuniao x={x} />, pessoa: x.criadaPor, em: x.quando,
+      autor: x.criadaPor.nome, acao: 'marcou a reunião', objeto: x.titulo, envolvidos: x.participantes })),
     // o comunicado de reunião entra no filtro Reuniões; o detalhe dele é o do comunicado (aberto como aviso)
     ...vm.comunicados.map(x => ({ chave: 'a' + x.id, id: x.id, tipo: (x.tipo === 'reuniao' ? 'reunioes' : 'avisos') as LinhaDaLista['tipo'], comunicado: true, icone: (x.fixado ? 'mapaPin' : ICONE_DO_TIPO[x.tipo || 'aviso']) as NomeIcone, titulo: x.tituloNaLista, rotulo: x.tipoRotulo, quem: x.por, quando: x.quandoFoi,
-      pendente: !!x.precisaReceber, selo: x.precisaReceber ? <span className="badge badge-suave badge-warn">Marcar recebido</span> : x.fixado ? <span className="badge badge-suave">Fixado</span> : null })),
+      pendente: !!x.precisaReceber, selo: x.precisaReceber ? <span className="badge badge-suave badge-warn">Marcar recebido</span> : x.fixado ? <span className="badge badge-suave">Fixado</span> : null, pessoa: x.porUid ? { uid: x.porUid, nome: x.por } : null, em: x.em,
+      autor: x.por, acao: 'publicou ' + (x.tipoRotulo || 'um aviso').toLowerCase(), objeto: x.tituloNaLista, trecho: x.titulo ? x.texto : '',
+      // o aviso para todos é da direção: a logo da contabilidade (Vitor, 10/12/2026: "MENOS AVISOS DA DIRECAO, avisos gerais");
+      // para um setor ou pessoas, as fotos de quem recebe
+      temAnexo: !!x.anexo, geral: !x.para || x.para.tipo === 'todos', envolvidos: x.para?.tipo === 'pessoas' ? x.para.pessoas : [] })),
   ];
-  const conta = (f: FiltroDaLista) => linhas.filter(l => (f === 'todos' || l.tipo === f) && (!soPendentes || l.pendente)).length;
-  const visiveis = linhas.filter(l => (filtro === 'todos' || l.tipo === filtro) && (!soPendentes || l.pendente));
-  const FILTROS: { id: FiltroDaLista; rotulo: string }[] = [{ id: 'todos', rotulo: 'Todos' }, { id: 'avisos', rotulo: 'Avisos' }, { id: 'reunioes', rotulo: 'Reuniões' }, { id: 'cobrancas', rotulo: 'Cobranças' }, ...(mesa ? [{ id: 'duvidas' as const, rotulo: 'Dúvidas' }] : [])];
+  // na central de notificações (a janela do sino, 10/12/2026: "coloca uma barra de pesquisa, coloca algo que mostra so as
+  // notificacoes de hoje"): a busca própria (no Início vale a do alto) e o Hoje
+  const naCentral = !lugarDosFiltros;
+  const [busca, setBusca] = useState('');
+  const [soHoje, setSoHoje] = useState(false);
+  // e a empresa (Vitor, 10/12/2026: "deixa um jeito de colocar a empresa tbm, em algum parametro"), dentro do Filtro
+  const [empresa, setEmpresa] = useState('');
+  // mais opções no Filtro (Vitor, 10/12/2026: "da mais opcao de filtro pro usuario"): a pessoa, o período e a situação
+  const [pessoaF, setPessoaF] = useState('');
+  const [periodo, setPeriodo] = useState<'' | '7' | '30'>('');
+  const [situacao, setSituacao] = useState<'' | 'nao-lidas' | 'esperando'>('');
+  const caixa = useCaixaDeEntrada(vm.eu);
+  const sem = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const q = sem(busca.trim());
+  const hoje = new Date().toDateString();
+  const passa = (l: LinhaDaLista) => (!soPendentes || l.pendente) && (!soHoje || (!!l.em && new Date(l.em).toDateString() === hoje))
+    && (!empresa || !!l.empresas?.includes(empresa))
+    && (!pessoaF || l.pessoa?.uid === pessoaF)
+    && (!periodo || (!!l.em && Date.now() - new Date(l.em).getTime() <= Number(periodo) * 864e5))
+    && (situacao !== 'nao-lidas' || !caixa.lida(l)) && (situacao !== 'esperando' || l.pendente)
+    && (!q || sem(l.titulo + ' ' + (l.completo || '') + ' ' + l.rotulo + ' ' + l.quem + ' ' + (l.pessoa?.nome || '') + ' ' + (l.empresas || []).join(' ')).includes(q));
+  const conta = (f: FiltroDaLista) => linhas.filter(l => (f === 'todos' || l.tipo === f) && passa(l)).length;
+  const visiveis = linhas.filter(l => (filtro === 'todos' || l.tipo === filtro) && passa(l));
+  const FILTROS: { id: FiltroDaLista; rotulo: string }[] = [{ id: 'todos', rotulo: 'Todos' }, { id: 'avisos', rotulo: 'Avisos' }, { id: 'reunioes', rotulo: 'Reuniões' }, { id: 'cobrancas', rotulo: 'Cobranças' }, ...(vm.lembretes.length ? [{ id: 'lembretes' as const, rotulo: 'Lembretes' }] : []), ...(mesa ? [{ id: 'duvidas' as const, rotulo: 'Dúvidas' }] : [])];
   const filtros = (
     <div className="notif-filtros" role="toolbar" aria-label="Filtrar as notificações">
       <Icone nome="funil" width={16} height={16} />
@@ -230,7 +277,81 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
       ))}
     </div>
   );
+  // na central, o tipo vai num menu só e só o Hoje fica de fora (Vitor, 10/12/2026: "deixa so esse hoje de fora, o resto joga tudo
+  // dentro do filtro"), na linha da busca
+  const atual = FILTROS.find(f => f.id === filtro) || FILTROS[0];
+  const empresas = [...new Set(linhas.flatMap(l => l.empresas || []))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+  const pessoas = [...new Map(linhas.filter(l => l.pessoa?.uid).map(l => [l.pessoa!.uid, l.pessoa!])).values()].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const mais = (pessoaF ? 1 : 0) + (periodo ? 1 : 0) + (situacao ? 1 : 0);
+  const filtrosDaCentral = (
+    <>
+      {/* a busca dentro do Filtro (Vitor, 10/12/2026: "coloca em filtro essa barra"), e o Filtro na linha das abas */}
+      <MenuSuspenso icone="funil" className={'btn btn-ghost notif-filtro-menu' + (filtro !== 'todos' || empresa || q || mais ? ' ativo' : '')} direita largura={280} titulo="Filtrar por tipo e empresa"
+        rotulo={<>{filtro === 'todos' && !empresa && !q && !mais ? 'Filtro' : [q ? '"' + busca.trim() + '"' : '', filtro !== 'todos' ? atual.rotulo : '', empresa ? empresa.split(' · ')[0] : '', mais ? '+' + mais : ''].filter(Boolean).join(' · ')}</>}
+        conteudo={fechar => (
+          <div className="notif-filtro-caixa">
+            <label className="notif-busca">
+              <Icone nome="search" />
+              <input type="search" value={busca} onChange={e => setBusca(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') fechar(); }} placeholder="Buscar nas notificações" aria-label="Buscar nas notificações" autoFocus />
+            </label>
+            <span className="notif-filtro-rotulo">Tipo</span>
+            {FILTROS.map(f => (
+              <button key={f.id} type="button" className="notif-filtro-opcao" aria-pressed={filtro === f.id} onClick={() => { setFiltro(f.id); fechar(); }}>
+                <span>{f.rotulo}</span><span className="num">{conta(f.id)}</span>{filtro === f.id && <Icone nome="check" />}
+              </button>
+            ))}
+            <span className="notif-filtro-rotulo">Empresa</span>
+            <select className="input" value={empresa} onChange={e => { setEmpresa(e.target.value); fechar(); }} aria-label="Empresa">
+              <option value="">Todas as empresas</option>
+              {empresas.map(e => <option key={e} value={e}>{e}</option>)}
+            </select>
+            <span className="notif-filtro-rotulo">Pessoa</span>
+            <select className="input" value={pessoaF} onChange={e => setPessoaF(e.target.value)} aria-label="Pessoa">
+              <option value="">Todas as pessoas</option>
+              {pessoas.map(p => <option key={p.uid} value={p.uid}>{p.nome}</option>)}
+            </select>
+            <span className="notif-filtro-rotulo">Período</span>
+            <div className="notif-filtro-chips">
+              {([['', 'Tudo'], ['7', '7 dias'], ['30', '30 dias']] as const).map(([v, r]) => (
+                <button key={v} type="button" className={'chip-f' + (periodo === v ? ' on' : '')} aria-pressed={periodo === v} onClick={() => setPeriodo(v)}>{r}</button>
+              ))}
+            </div>
+            <span className="notif-filtro-rotulo">Situação</span>
+            <div className="notif-filtro-chips">
+              {([['', 'Todas'], ['nao-lidas', 'Não lidas'], ['esperando', 'Esperando você']] as const).map(([v, r]) => (
+                <button key={v} type="button" className={'chip-f' + (situacao === v ? ' on' : '')} aria-pressed={situacao === v} onClick={() => setSituacao(v)}>{r}</button>
+              ))}
+            </div>
+            {(filtro !== 'todos' || empresa || q || mais > 0) && (
+              <button type="button" className="btn btn-ghost btn-sm notif-filtro-limpar" onClick={() => { setFiltro('todos'); setEmpresa(''); setBusca(''); setPessoaF(''); setPeriodo(''); setSituacao(''); fechar(); }}>
+                <Icone nome="x" />Limpar filtros
+              </button>
+            )}
+          </div>
+        )} />
+    </>
+  );
+  // a caixa de entrada (Vitor, 10/12/2026: "nas notificacoes tenta seguir essa logica de inbox"; "arquivar, todas, enfim"):
+  // Caixa de entrada (o que não foi arquivado, com o número do não lido), Todas e Arquivadas; o ponto azul no não lido; Marcar
+  // tudo como lido e Arquivar tudo. O lido e o arquivado ficam neste navegador, por pessoa.
+  const [aba, setAba] = useState<'entrada' | 'todas' | 'arquivadas'>('entrada');
+  // arquivada há mais de 30 dias some (Vitor, 10/12/2026: "notificacoes arquivadas somem depois de 30 dias")
+  const naAba = visiveis.filter(l => !caixa.sumiu(l.chave)).filter(l => aba === 'todas' || (aba === 'arquivadas') === caixa.arquivada(l.chave));
+  const naoLidas = linhas.filter(l => !caixa.arquivada(l.chave) && !caixa.lida(l)).length;
+  // o aviso ao arquivar (Vitor, 10/12/2026: "coloca esse aviso quando a pessoa quiser arquivar"); "Não avisar de novo" guarda
+  const { modal } = useRetorno();
+  const arquivar = async (cs: string[]) => {
+    if (!caixa.semAvisoDeArquivar) {
+      const r = await modal<'sim' | 'sempre' | 'nao'>({ icone: 'caixaEntrada', titulo: cs.length > 1 ? 'Arquivar ' + cs.length + ' notificações?' : 'Arquivar a notificação?',
+        texto: 'As notificações arquivadas somem depois de 30 dias.',
+        botoes: [{ rotulo: 'Cancelar', valor: 'nao', variante: 'btn-outline' }, { rotulo: 'Não avisar de novo', valor: 'sempre', variante: 'btn-outline' }, { rotulo: 'Arquivar', valor: 'sim', variante: 'btn-primary' }] });
+      if (r !== 'sim' && r !== 'sempre') return;
+      if (r === 'sempre') caixa.naoAvisarDeArquivar();
+    }
+    caixa.arquivar(cs, true);
+  };
   const clicar = (l: LinhaDaLista) => {
+    caixa.ler([l.chave]);
     if (l.abrir) { l.abrir(); return; }
     if (aberta === l.chave) { setAberta(null); return; }
     if (!l.duvida) vm.escolherComunicado(l.id);
@@ -239,16 +360,80 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
   return (
     <>
       {/* os filtros na fileira da busca, com o ícone (Vitor, 18/11/2026: "alinhe esse filtro na mesma linha da barra de pesquisa") */}
-      {lugarDosFiltros ? createPortal(filtros, lugarDosFiltros) : filtros}
-      <section className="card notif-lista">
+      {naCentral ? null : lugarDosFiltros ? createPortal(filtros, lugarDosFiltros) : filtros}
+      {naCentral && (
+        <div className="inbox">
+          <div className="inbox-abas" role="tablist">
+            {([['entrada', 'Caixa de entrada'], ['todas', 'Todas'], ['arquivadas', 'Arquivadas']] as const).map(([id, rotulo]) => (
+              <button key={id} type="button" role="tab" aria-selected={aba === id} className={'inbox-aba' + (aba === id ? ' on' : '')} onClick={() => setAba(id)}>
+                {rotulo}{id === 'entrada' && naoLidas > 0 && <span className="inbox-num">{naoLidas > 99 ? '99+' : naoLidas}</span>}
+              </button>
+            ))}
+            {/* o Hoje na linha das abas (Vitor, 10/12/2026: "coloca na linha de todas, arquivadas") */}
+            <button type="button" className={'inbox-aba inbox-hoje' + (soHoje ? ' on' : '')} aria-pressed={soHoje} onClick={() => setSoHoje(v => !v)} title="Só as notificações de hoje">Hoje</button>
+            {filtrosDaCentral}
+          </div>
+          {aba !== 'arquivadas' && naAba.length > 0 && (
+            <div className="inbox-acoes">
+              <button type="button" className="btn btn-outline" onClick={() => caixa.ler(naAba.map(l => l.chave))}><Icone nome="check" />Marcar tudo como lido</button>
+              {aba === 'entrada' && <button type="button" className="btn btn-outline" onClick={() => void arquivar(naAba.map(l => l.chave))}><Icone nome="caixaEntrada" />Arquivar tudo</button>}
+            </div>
+          )}
+          {aba === 'arquivadas' && <p className="hint inbox-aviso"><Icone nome="clock" width={14} height={14} />As notificações arquivadas somem depois de 30 dias.</p>}
+          <div className="inbox-lista">
+            {naAba.length ? naAba.map(l => {
+              const aqui = aberta === l.chave;
+              const lida = caixa.lida(l);
+              const arquivada = caixa.arquivada(l.chave);
+              const onde = [l.quando, l.rotulo, ...(l.empresas || []).slice(0, 1)].filter(Boolean).join(' · ');
+              return (
+                <article key={l.chave} className={'inbox-item' + (lida ? '' : ' nao-lida') + (aqui ? ' aberta' : '')}>
+                  <span className="inbox-ponto" aria-label={lida ? undefined : 'Não lida'} />
+                  <FotosDaLinha l={l} comFoto={vm.comFoto} eu={vm.eu} />
+                  <div className="inbox-corpo">
+                    <button type="button" className="inbox-frase" onClick={() => clicar(l)} title={l.completo}>
+                      {l.autor ? <><b>{l.autor.split(' ')[0]}</b> {l.acao}{l.objeto ? <> <b>{l.objeto}</b></> : null}</> : <b>{l.titulo}</b>}
+                    </button>
+                    <span className="hint inbox-onde">{onde}</span>
+                    {l.trecho && <p className="inbox-trecho">{l.trecho.length > 160 ? l.trecho.slice(0, 160) + '…' : l.trecho}</p>}
+                    {(l.selo || (l.abrir && l.pendente) || l.temAnexo) && (
+                      <div className="inbox-rodape">
+                        {l.abrir && l.pendente ? <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}>Responder</button>
+                          : l.temAnexo && <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}><Icone nome={l.duvida ? 'imagem' : 'clipe'} />Abrir</button>}
+                        {/* o selo "Responder" repetia o botão */}
+                        {!(l.abrir && l.pendente) && l.selo}
+                      </div>
+                    )}
+                    {aqui && (
+                      <div className="notif-detalhe">
+                        {!l.comunicado && vm.reuniao?.id === l.id && <DetalheDaReuniao x={vm.reuniao} vm={vm.reunioesVm} />}
+                        {l.duvida && mesa && <DetalheDaDuvida c={l.duvida.c} enviada={l.duvida.enviada} imagem={mesa.imagem} />}
+                        {l.comunicado && vm.comunicado?.id === l.id && <DetalheDoComunicado c={vm.comunicado} vm={vm} mural={mural} podeMexer={podeMexer} devNovo />}
+                      </div>
+                    )}
+                  </div>
+                  <div className="inbox-mexer">
+                    <button type="button" className="btn btn-ghost btn-icone" title={lida ? 'Marcar como não lida' : 'Marcar como lida'} aria-label={lida ? 'Marcar como não lida' : 'Marcar como lida'}
+                      onClick={() => (lida ? caixa.desler(l.chave) : caixa.ler([l.chave]))}><Icone nome={lida ? 'envelope' : 'check'} /></button>
+                    <button type="button" className="btn btn-ghost btn-icone" title={arquivada ? 'Voltar para a caixa de entrada' : 'Arquivar (some depois de 30 dias)'} aria-label={arquivada ? 'Desarquivar' : 'Arquivar'}
+                      onClick={() => (arquivada ? caixa.arquivar([l.chave], false) : void arquivar([l.chave]))}><Icone nome={arquivada ? 'girar' : 'caixaEntrada'} /></button>
+                  </div>
+                </article>
+              );
+            }) : <Vazio compacto icone="sino" titulo={q ? 'Nada com "' + busca.trim() + '"' : aba === 'arquivadas' ? 'Nada arquivado' : aba === 'entrada' ? 'Caixa de entrada vazia' : 'Nada por aqui'} />}
+          </div>
+        </div>
+      )}
+      {!naCentral && <section className="card notif-lista">
         {visiveis.length ? visiveis.map(l => {
           const aqui = aberta === l.chave;
           return (
             <Fragment key={l.chave}>
               <button type="button" className={'notif-linha' + (aqui ? ' aberta' : '') + (l.pendente ? ' pendente' : '')} aria-expanded={l.abrir ? undefined : aqui} onClick={() => clicar(l)}>
-                <span className="notif-icone"><Icone nome={l.icone} /></span>
-                <span className="notif-titulo"><b>{l.titulo}</b><span className="hint">{l.rotulo}</span></span>
-                <span className="hint notif-quem">{l.quem}</span>
+                {l.pessoa?.uid ? <FotoDaLinha p={vm.comFoto(l.pessoa)} icone={l.icone} /> : <span className="notif-icone"><Icone nome={l.icone} /></span>}
+                <span className="notif-titulo" title={l.completo}><b>{l.titulo}</b><span className="hint">{l.rotulo}</span></span>
+                {/* com a foto, sem o nome ao lado (Vitor, 10/12/2026: "Remove o nome da pessoa, ja que tem a foto de perfil") */}
+                <span className="hint notif-quem">{l.pessoa?.uid ? '' : l.quem}</span>
                 <span className="hint notif-quando">{l.quando}</span>
                 <span className="notif-selo">{l.selo}</span>
                 <Icone nome={l.abrir ? 'chevronRight' : aqui ? 'chevronDown' : 'chevronRight'} />
@@ -262,8 +447,103 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
               )}
             </Fragment>
           );
-        }) : <Vazio compacto icone="sino" titulo={soPendentes ? 'Nada pendente' : 'Nada por aqui'} />}
-      </section>
+        }) : <Vazio compacto icone="sino" titulo={q ? 'Nada com "' + busca.trim() + '"' : soHoje ? 'Nada hoje' : empresa ? 'Nada dessa empresa' : 'Nada por aqui'} />}
+      </section>}
     </>
   );
+}
+
+/**
+ * As fotos da notificação na caixa de entrada (Vitor, 10/12/2026: "Todo usuario envolvido naquela tarefa, ou aviso aparece a
+ * foto"): a principal grande e as outras pessoas envolvidas (sem a própria pessoa) pequenas, sobrepostas embaixo; o aviso geral
+ * da direção leva a logo da Nilma.
+ */
+function FotosDaLinha({ l, comFoto, eu }: { l: LinhaDaLista; comFoto: (p: { uid: string; nome: string }) => { nome: string; foto: string | null; iniciais: string }; eu: string }) {
+  if (l.geral) {
+    return (
+      <span className="notif-foto notif-foto-logo" title="Nilma Contabilidade">
+        <img src={urlDoLogoNilma()} alt="" />
+        <span className="notif-foto-tipo" aria-hidden="true"><Icone nome={l.icone} /></span>
+      </span>
+    );
+  }
+  const principal = l.pessoa?.uid ? l.pessoa : null;
+  const vistos = new Set([principal?.uid, eu]);
+  const outros = (l.envolvidos || []).filter(p => p.uid && !vistos.has(p.uid) && (vistos.add(p.uid), true));
+  if (!principal && !outros.length) return <span className="notif-icone"><Icone nome={l.icone} /></span>;
+  const [primeira, ...resto] = principal ? [principal, ...outros] : outros;
+  return (
+    <span className="notif-fotos">
+      <FotoDaLinha p={comFoto(primeira)} icone={l.icone} />
+      {resto.length > 0 && (
+        <span className="notif-fotos-outros">
+          {resto.slice(0, 3).map(p => { const f = comFoto(p); return (
+            <span key={p.uid} className="notif-foto-mini" title={f.nome}>{f.foto ? <img src={f.foto} alt="" /> : iniciaisLimpas(f.nome)}</span>
+          ); })}
+          {resto.length > 3 && <span className="notif-foto-mini mais">+{resto.length - 3}</span>}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** As iniciais sem o que vem entre parênteses ("Felipe (exemplo)" → "F", não "F("). */
+function iniciaisLimpas(nome: string): string {
+  const partes = nome.replace(/\([^)]*\)/g, ' ').trim().split(/\s+/).filter(Boolean);
+  return ((partes[0]?.[0] || '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase() || '?';
+}
+
+/** A foto de quem a notificação envolve (Vitor, 10/12/2026: "usar foto de perfil quando envolver outro usuario"), com o ícone do tipo no canto. */
+function FotoDaLinha({ p, icone }: { p: { nome: string; foto: string | null; iniciais: string }; icone: NomeIcone }) {
+  return (
+    <span className="notif-foto" title={p.nome}>
+      {p.foto ? <img src={p.foto} alt="" /> : <span className="notif-foto-iniciais">{iniciaisLimpas(p.nome) !== '?' ? iniciaisLimpas(p.nome) : p.iniciais}</span>}
+      <span className="notif-foto-tipo" aria-hidden="true"><Icone nome={icone} /></span>
+    </span>
+  );
+}
+
+/**
+ * O lido e o arquivado da caixa de entrada, neste navegador, por pessoa. Na primeira vez, só o que chegou nos últimos 3 dias (ou
+ * ainda pede algo) vem como não lido: o histórico antigo não entra todo de uma vez.
+ */
+function useCaixaDeEntrada(uid: string) {
+  const chave = 'nads-caixa-de-entrada-' + (uid || 'anonimo');
+  type Estado = { lidas: string[]; naoLidas: string[]; arquivadas: string[]; arquivadasEm: Record<string, string>; desde: string; semAviso?: boolean };
+  const [estado, setEstado] = useState<Estado>(() => {
+    const agora = new Date().toISOString();
+    try {
+      const v = JSON.parse(localStorage.getItem(chave) || 'null');
+      if (v && Array.isArray(v.lidas)) {
+        const e: Estado = { naoLidas: [], arquivadas: [], arquivadasEm: {}, ...v };
+        // as arquivadas sem data (de antes do prazo) contam de agora
+        for (const c of e.arquivadas) e.arquivadasEm[c] ??= agora;
+        return e;
+      }
+    } catch { /* começa do zero */ }
+    return { lidas: [], naoLidas: [], arquivadas: [], arquivadasEm: {}, desde: new Date(Date.now() - 3 * 864e5).toISOString() };
+  });
+  const mudar = (f: (e: Estado) => Estado) => setEstado(e => {
+    const n = f(e);
+    try { localStorage.setItem(chave, JSON.stringify(n)); } catch { /* vale só agora */ }
+    return n;
+  });
+  const sem = (lista: string[], tirar: string[]) => lista.filter(x => !tirar.includes(x));
+  const TRINTA_DIAS = 30 * 864e5;
+  return {
+    lida: (l: LinhaDaLista) => !estado.naoLidas.includes(l.chave) && (estado.lidas.includes(l.chave) || (!l.pendente && !!l.em && l.em < estado.desde)),
+    arquivada: (c: string) => estado.arquivadas.includes(c),
+    /** arquivada há mais de 30 dias: não aparece em lugar nenhum */
+    sumiu: (c: string) => estado.arquivadas.includes(c) && Date.now() - new Date(estado.arquivadasEm[c] || Date.now()).getTime() > TRINTA_DIAS,
+    semAvisoDeArquivar: !!estado.semAviso,
+    naoAvisarDeArquivar: () => mudar(e => ({ ...e, semAviso: true })),
+    ler: (cs: string[]) => mudar(e => ({ ...e, lidas: [...new Set([...e.lidas, ...cs])].slice(-2000), naoLidas: sem(e.naoLidas, cs) })),
+    desler: (c: string) => mudar(e => ({ ...e, lidas: sem(e.lidas, [c]), naoLidas: [...new Set([...e.naoLidas, c])] })),
+    arquivar: (cs: string[], sim: boolean) => mudar(e => {
+      const em = { ...e.arquivadasEm };
+      const agora = new Date().toISOString();
+      for (const c of cs) { if (sim) em[c] ??= agora; else delete em[c]; }
+      return { ...e, arquivadasEm: em, arquivadas: sim ? [...new Set([...e.arquivadas, ...cs])].slice(-2000) : sem(e.arquivadas, cs), lidas: sim ? [...new Set([...e.lidas, ...cs])].slice(-2000) : e.lidas };
+    }),
+  };
 }

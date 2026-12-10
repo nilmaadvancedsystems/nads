@@ -49,6 +49,10 @@ export interface ChamadaNaMesa {
   adiamentos?: number;
   /** quando o júnior encerrou (ISO) */
   encerradaEm?: string;
+  /** o print no Drive em vez do banco (10/12/2026): o robô grava e responde o imagemFileId; 30 dias depois apaga (imagemRemovidaEm) */
+  imagemNoDrive?: true;
+  imagemFileId?: string;
+  imagemRemovidaEm?: string;
 }
 
 const primeiro = (nome: string) => nome.trim().split(/\s+/)[0] || nome;
@@ -128,7 +132,7 @@ export function limparDuvida(texto: string): string {
 }
 
 /** A chamada nova, pronta para gravar (sem o id). */
-export function novaChamada(p: { junior: { uid: string; nome: string }; supervisores: readonly { uid: string; nome: string }[]; texto: string; temImagem: boolean; agora: Date }): Omit<ChamadaNaMesa, 'id'> {
+export function novaChamada(p: { junior: { uid: string; nome: string }; supervisores: readonly { uid: string; nome: string }[]; texto: string; temImagem: boolean; agora: Date; imagemNoDrive?: boolean }): Omit<ChamadaNaMesa, 'id'> {
   if (!p.supervisores.length) throw new Error('Não há supervisor para chamar.');
   // um só (o par, ou o único do departamento): já é dele; vários: de quem responder primeiro
   const um = p.supervisores.length === 1 ? p.supervisores[0] : null;
@@ -138,6 +142,7 @@ export function novaChamada(p: { junior: { uid: string; nome: string }; supervis
     supervisorUids: p.supervisores.map(s => s.uid),
     texto: limparDuvida(p.texto), temImagem: p.temImagem,
     estado: 'chamado', aberta: true, criadaEm: p.agora.toISOString(),
+    ...(p.temImagem && p.imagemNoDrive ? { imagemNoDrive: true as const } : {}),
   };
 }
 
@@ -257,6 +262,9 @@ export function lerChamada(id: string, x: Record<string, unknown> | undefined): 
     ...(x.vemAte ? { vemAte: s(x.vemAte) } : {}),
     ...(typeof x.adiamentos === 'number' ? { adiamentos: x.adiamentos } : {}),
     ...(x.encerradaEm ? { encerradaEm: s(x.encerradaEm) } : {}),
+    ...(x.imagemNoDrive === true ? { imagemNoDrive: true as const } : {}),
+    ...(x.imagemFileId ? { imagemFileId: s(x.imagemFileId) } : {}),
+    ...(x.imagemRemovidaEm ? { imagemRemovidaEm: s(x.imagemRemovidaEm) } : {}),
   };
 }
 

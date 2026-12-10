@@ -179,3 +179,18 @@ export function useHistoricoDaMesa() {
   return { carregadas: h.carregadas, enviadas: [...exemplo.enviadas, ...h.enviadas], recebidas: [...exemplo.recebidas, ...h.recebidas], imagem };
 }
 export type HistoricoDaMesa = NonNullable<ReturnType<typeof useHistoricoDaMesa>>;
+
+/**
+ * O número do sino ao lado da foto (Vitor, 10/12/2026: "um botao de notificacoes do lado esquerdo do perfil, que se tiver numero
+ * x de notificacao, aparece no botao"): o que espera a pessoa — as chamadas na mesa sem resposta e os comunicados que pedem o
+ * Recebido e ela ainda não marcou.
+ */
+export function useNotificacoesPendentes(chamadas: number): number {
+  const { operador } = useOperador();
+  const acesso = useAcesso();
+  const mural = useAvisos().lista();
+  const uid = acesso.equipe().lista.find(u => !!operador?.email && (u.email || '').toLowerCase() === operador.email.toLowerCase())?.uid || ''; // pela conta, nunca pelo nome
+  if (!uid) return chamadas;
+  const receber = mural.avisos.filter(a => !!a.pedeConfirmacao && a.porUid !== uid && !tarefas.recebeu(a, uid) && tarefas.avisoParaMim(a, { uid, departamento: operador?.departamento })).length;
+  return chamadas + receber;
+}

@@ -122,6 +122,11 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   // na caixinha, segue a tarefa; desmarcar e marcar de novo não perde as escolhas. Fora dela, os documentos (têm o fluxo deles) e
   // a etapa delegada (lá "em conjunto" é dividir as etapas da empresa)
   const conjuntoLigado = useNovidade('tarefa-em-conjunto');
+  const soMarcaLigado = useNovidade('recebe-so-marca');
+  const varios = useNovidade('cliente-digitado');
+  // toda tarefa com prazo e o Adicionar lembrete (a novidade 'lembrete-do-prazo', só no dev; Vitor, 10/12/2026: "Toda tarefa tem um
+  // prazo... coloque um botao de adicionar lembrete, que vai aparecer em notificacoes")
+  const lembreteLigado = useNovidade('lembrete-do-prazo');
   const podeConjunto = conjuntoLigado && !pedido && !(tarefa && (d.pedeDocumentos(tarefa) || tarefa.etapaDelegada));
   const [conjuntoEscolhido, setConjuntoEscolhido] = useState<boolean | null>(null);
   const emConjunto = podeConjunto && (conjuntoEscolhido ?? !!r.participantes?.length);
@@ -170,7 +175,11 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     : !!tarefa && (Object.keys(mudancas).length > 0 || prazo === null);
   const podeMudar = ehNova || (!!tarefa && d.podeMudar(tarefa, uid));
   // os Detalhes da concluída ficam só para ler, para todos (16/11/2026)
-  const podeMudarDetalhes = podeMudar && !(tarefa && d.detalhesTravados(tarefa));
+  // quem recebe só marca o check e anexa (a novidade 'recebe-so-marca', só no dev; Vitor, 10/12/2026: "quem recebe a tarefa, so marca o
+  // check onde tem o nome (se caso for compartilhada) e so pode marcar check e anexar arquivo, ele nao pode de maneira alguma editar
+  // essa tarefa"): o nome, a descrição e os anexos dos outros ficam só para ler
+  const recebeSoMarca = soMarcaLigado && !!tarefa && tarefa.criadaPor.uid !== uid;
+  const podeMudarDetalhes = podeMudar && !(tarefa && d.detalhesTravados(tarefa)) && !recebeSoMarca;
   // a etapa delegada a esta pessoa (Vitor, 10/11/2026): abre só ela, com o resto da empresa bloqueado
   const caminhoDaEtapa = tarefa?.etapaDelegada && tarefa.responsavel.uid === uid && tarefa.status !== 'cancelada' ? caminhoDoExecutor(tarefa.etapaDelegada.rota, tarefa.etapaDelegada.periodo) + '?delegada=' + tarefa.id : null;
 
@@ -259,6 +268,22 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     setTitulo: (titulo: string) => mudar({ titulo }),
     /** os Detalhes: na concluída, só para ler (nem quem criou muda; 16/11/2026) */
     podeMudarDetalhes,
+    /** quem recebe (não criou): não muda o nome, a descrição nem tira anexo; só marca o check e anexa */
+    recebeSoMarca,
+    /** o item do checklist que quem recebe pode marcar: na tarefa em conjunto, só o que tem o nome dele (o sem nome, quem faz) */
+    podeMarcarItem: (it: { quem?: string }) => recebeSoMarca && !!tarefa && !d.detalhesTravados(tarefa)
+      && (tarefa.responsavel.uid === uid || d.soVe(tarefa, uid))
+      && (!tarefa.participantes?.length ? tarefa.responsavel.uid === uid : it.quem ? it.quem === uid : tarefa.responsavel.uid === uid),
+    /** marca ou desmarca o item i e grava na hora (sem o Salvar) */
+    async marcarItem(i: number, feito: boolean) {
+      if (!tarefa) return;
+      const { texto, itens } = tarefas.checklist.separar(r.descricao);
+      if (!itens[i]) return;
+      const descricao = tarefas.checklist.juntar(texto, itens.map((x, k) => (k === i ? { ...x, feito } : x)));
+      setR(x => ({ ...x, descricao }));
+      try { await repo.salvar(tarefa.id, { descricao }); }
+      catch (e) { setR(x => ({ ...x, descricao: r.descricao })); setErro('Não marquei: ' + (e instanceof Error ? e.message : String(e))); }
+    },
     setDescricao: (descricao: string) => { if (podeMudarDetalhes) mudar({ descricao }); },
     maiorTitulo: d.MAIOR_TITULO,
     maiorDescricao: d.MAIOR_DESCRICAO,
@@ -279,6 +304,10 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     prazoNoDiaUtil: prazoUtil && prazoUtil !== prazo ? d.prazoParaTela(prazoUtil) : '',
     prazoHora: r.prazoHora,
     setPrazoHora: (prazoHora: string) => mudar({ prazoHora }),
+    /** o prazo obrigatório e o lembrete (só na nova, só no dev) */
+    comLembrete: lembreteLigado && ehNova && !pedido,
+    lembreteMin: r.lembreteMin || 0,
+    setLembrete: (lembreteMin: number) => mudar({ lembreteMin }),
     prioridades: d.PRIORIDADES,
     setPrioridade: (v: string) => { if (d.ehPrioridade(v)) mudar({ prioridade: v }); },
     opcoesDeStatus: d.STATUS.map(s => ({ valor: s.valor, rotulo: s.rotulo })),
@@ -408,6 +437,30 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
       setDelegarEscolhido(!delegar);
       if (delegar) setErro(''); else mudar(r.responsavel?.uid === uid ? { responsavel: null } : {});
     },
+    /**
+     * delegar para várias pessoas de uma vez (Vitor, 10/12/2026: "ao marcar delegar, se o usuario selecionar mais de um, ja vira
+     * tarefa em grupo automaticamente, deixa o proprio usuario por ultimo"; só no dev): a primeira marcada faz a tarefa, as outras
+     * entram na tarefa em conjunto; tirar quem faz passa a tarefa para a próxima marcada
+     */
+    delegarVarios: varios && ehNova && !pedido && podeConjunto,
+    escolhidos: [r.responsavel?.uid, ...(r.participantes || []).map(p => p.uid)].filter((x): x is string => !!x),
+    alternarEscolhido(u: string) {
+      const p = acesso.equipe().lista.find(x => x.uid === u);
+      if (!p) return;
+      const pessoaP = { uid: p.uid, nome: p.nome };
+      const outros = (r.participantes || []);
+      if (!r.responsavel) { mudar({ responsavel: pessoaP }); return; }
+      if (r.responsavel.uid === u) {
+        const [proximo, ...resto] = outros;
+        mudar({ responsavel: proximo || null, participantes: resto });
+        if (!resto.length) setConjuntoEscolhido(null);
+        return;
+      }
+      const tem = outros.some(x => x.uid === u);
+      const novos = tem ? outros.filter(x => x.uid !== u) : [...outros, pessoaP];
+      mudar({ participantes: novos });
+      setConjuntoEscolhido(novos.length ? true : null);
+    },
     setResponsavel: (uidDoResponsavel: string) => {
       const u = acesso.equipe().lista.find(x => x.uid === uidDoResponsavel);
       mudar({ responsavel: u ? { uid: u.uid, nome: u.nome } : r.responsavel?.uid === uidDoResponsavel ? r.responsavel : null });
@@ -450,8 +503,13 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
 
     // ---- os anexos: na nova, esperando o Salvar; na que existe, sobem na hora
     anexos: ehNova
-      ? pendentes.flatMap((a, i) => (prints.some(p => p.id === 'p' + i) ? [] : [{ id: 'p' + i, nome: a.nome, detalhe: entregas.tamanhoLegivel(tamanhoDoArquivo(a)) + ' · vai ao salvar' }]))
-      : (tarefa?.anexos || []).map(a => ({ id: a.id, nome: a.nome, detalhe: [a.extensao.toUpperCase(), entregas.tamanhoLegivel(a.tamanho), quando(a.em), a.por].filter(Boolean).join(' · ') })),
+      ? pendentes.flatMap((a, i) => (prints.some(p => p.id === 'p' + i) ? [] : [{ id: 'p' + i, nome: a.nome, detalhe: entregas.tamanhoLegivel(tamanhoDoArquivo(a)) + ' · vai ao salvar',
+        // o PDF da nova com os bytes, para a capa (a miniatura quadrada; 10/12/2026)
+        pdf: /\.pdf$/i.test(a.nome), arquivo: a as ArquivoParaAnexar | undefined, removido: false }]))
+      : (tarefa?.anexos || []).map(a => ({ id: a.id, nome: a.nome,
+        // no Drive (a novidade 'anexo-no-drive'): indo para o Drive até o robô responder; depois de 30 dias, só o nome com o aviso
+        detalhe: a.removidoEm ? entregas.ANEXO_REMOVIDO : [a.extensao.toUpperCase(), entregas.tamanhoLegivel(a.tamanho), quando(a.em), a.por, a.noDrive && !a.fileId ? 'indo para o Drive' : ''].filter(Boolean).join(' · '),
+        pdf: a.extensao.toLowerCase() === 'pdf' && !a.removidoEm, arquivo: undefined as ArquivoParaAnexar | undefined, removido: !!a.removidoEm })),
     limiteDosAnexos: 'Até ' + d.MAIS_ANEXOS + ' arquivos de ' + d.MAIOR_ANEXO / 1024 / 1024 + ' MB cada (' + d.MAIOR_TOTAL_DE_ANEXOS / 1024 / 1024 + ' MB por tarefa).',
     anexando: ocupado === 'anexar',
     /** o Ctrl+V de imagem nos Detalhes vira anexo (a novidade 'colar-print') */
@@ -592,6 +650,10 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
         return;
       }
       if (prazo === null) { setErro('O prazo não é uma data válida (dd/mm/aaaa).'); return; }
+      if (lembreteLigado && ehNova && !pedido && !prazo) { setErro('Coloque o prazo da tarefa.'); return; }
+      if (lembreteLigado && ehNova && !pedido && r.lembreteMin && d.horaDoLembrete({ prazo: final.prazo, prazoHora: final.prazoHora, lembreteMin: r.lembreteMin }) <= d.hojeIso() + 'T' + new Date().toTimeString().slice(0, 5)) {
+        setErro('O lembrete já passou: escolha um tempo menor antes do prazo.'); return;
+      }
       if (dev && ehNova && !pedido && repete && !prazo) { setErro('Para repetir, coloque o prazo (a data da primeira vez).'); return; }
       if (dev && ehNova && !pedido && repete && vezes && !(Number(vezes) >= 1 && Number(vezes) <= tarefas.recorrencia.MAIS_VEZES)) { setErro('Repetir: de 1 a ' + tarefas.recorrencia.MAIS_VEZES + ' vezes.'); return; }
       const problema = d.problemaDaTarefa(final);

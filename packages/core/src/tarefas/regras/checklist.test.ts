@@ -64,3 +64,15 @@ describe('o item de conta do balancete separado (04/12/2026)', () => {
     expect(contaDoItem('Revisar o balancete')).toBeNull();
   });
 });
+
+describe('o responsável de cada item na tarefa em conjunto (10/12/2026)', () => {
+  it('grava no fim da linha e volta igual, também no item de conta', () => {
+    const itens = [{ feito: false, texto: 'Puxar o razão', quem: 'abc123' }, { feito: true, texto: 'Conferir', quem: undefined }];
+    const d = juntar('', itens);
+    expect(d).toBe('- [ ] Puxar o razão @{abc123}\n- [x] Conferir');
+    expect(separar(d).itens).toEqual([{ feito: false, texto: 'Puxar o razão', quem: 'abc123' }, { feito: true, texto: 'Conferir' }]);
+    const conta = separar(juntar('', [{ feito: false, texto: 'Revisar 10101 Caixa (1,00 D): ver', quem: 'u-9' }])).itens[0];
+    expect(contaDoItem(conta.texto)?.codigo).toBe('10101');
+    expect(conta.quem).toBe('u-9');
+  });
+});

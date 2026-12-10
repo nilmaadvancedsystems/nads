@@ -17,6 +17,8 @@ import { entregas, escutasDoBanco, tarefas } from '@nads/core';
 import { bancoDoEntregas } from './entregas.firestore';
 import { anexoDe, conferirAnexos, type ArquivoParaAnexar, type RepoTarefasDelegadas } from './tarefasDelegadas';
 import { bytesDoAnexo } from './encolherAnexo';
+import { novidadeLigada } from '../../../comum/novidades';
+import { lerAnexoDoDrive, mandarAnexoAoDrive } from './anexoNoDrive.firestore';
 import { ouvirInsistindo } from './ouvirInsistindo.firestore';
 import { guardar, guardarPedido, modoDesenvolvedor } from '../../../comum/modoDesenvolvedor';
 
@@ -136,9 +138,19 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
   }
   const parte = (id: string, anexoId: string, n: number) => doc(db, COLECAO, id, 'partes', anexoId + '-' + n);
 
-  /** sobe os pedaços de cada arquivo e devolve a lista dos anexos (para o documento) */
+  /** sobe os pedaços de cada arquivo e devolve a lista dos anexos (para o documento); com a novidade 'anexo-no-drive'
+   *  (10/12/2026: "Esses anexos sao armazenados no drive e excluidos depois de 30 dias") o anexo entra na lista só com o nome
+   *  (noDrive) e o arquivo vai depois, pelo robô (paraODrive, chamado com a lista já no banco) */
   async function subir(id: string, arquivos: readonly ArquivoParaAnexar[], por: string, em: string) {
     const anexos: TarefaDelegada['anexos'] = [];
+    if (novidadeLigada('anexo-no-drive')) {
+      for (const a of arquivos) {
+        const { partes: _p, gzip: _g, ...resto } = anexoDe(a, { id: doc(collection(db, COLECAO)).id, em, por, partes: 0 });
+        void _p; void _g;
+        anexos.push({ ...resto, partes: 0, noDrive: true });
+      }
+      return anexos;
+    }
     for (const a of arquivos) {
       const anexoId = doc(collection(db, COLECAO)).id;
       const pedacos = entregas.partesDoArquivo(a.bytes);
@@ -146,6 +158,17 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       anexos.push(anexoDe(a, { id: anexoId, em, por, partes: pedacos.length }));
     }
     return anexos;
+  }
+
+  /** os anexos noDrive vão para "Anexos do nads" pelo robô (o arquivo sem o gzip: no Drive fica o arquivo de verdade) */
+  async function paraODrive(id: string, arquivos: readonly ArquivoParaAnexar[], anexos: TarefaDelegada['anexos']) {
+    const q = quem();
+    if (!q) return;
+    for (let i = 0; i < anexos.length; i++) {
+      if (!anexos[i].noDrive) continue;
+      const a = arquivos[i];
+      await mandarAnexoAoDrive(db, { uid: q.uid, nome: q.nome }, a.nome, await bytesDoAnexo(a.bytes, a.gzip), { colecao: COLECAO, id, anexo: anexos[i].id });
+    }
   }
 
   /** o histórico: as linhas novas no fim (arrayUnion, sem perder as de quem gravou junto); cheio, a lista já aparada */
@@ -186,6 +209,7 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       if (anexos.length) {
         const novos = await subir(ref.id, anexos, por.nome, em);
         await updateDoc(ref, { anexos: novos, historico: arrayUnion(...novos.map(a => d.historicoDoAnexo('anexou', a.nome, por.nome, em))), atualizadaEm: em });
+        await paraODrive(ref.id, anexos, novos);
       }
       await reler();
       return ref.id;
@@ -286,6 +310,7 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       await updateDoc(doc(db, COLECAO, id), {
         anexos: arrayUnion(...novos), historico: historicoNovo(t, novos.map(a => d.historicoDoAnexo('anexou', a.nome, por.nome, em))), atualizadaEm: em,
       });
+      await paraODrive(id, arquivos, novos);
       await reler();
     },
     async fixarLink(id, url) {
@@ -322,6 +347,15 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
     async baixarAnexo(id, anexoId) {
       const a = daTarefa(id).anexos.find(x => x.id === anexoId);
       if (!a) return null;
+      // o anexo no Drive: lido pelo robô; removido (30 dias) ou ainda a caminho, avisa pelo erro
+      if (a.noDrive) {
+        if (a.removidoEm) throw new Error(entregas.ANEXO_REMOVIDO + '.');
+        const fileId = a.fileId || (await noBanco(id)).anexos.find(x => x.id === anexoId)?.fileId;
+        if (!fileId) throw new Error('O anexo ainda está indo para o Drive. Tente de novo em instantes.');
+        const q = quem();
+        if (!q) throw new Error('Entre com a conta do Entregas.');
+        return lerAnexoDoDrive(db, { uid: q.uid, nome: q.nome }, fileId, a.nome);
+      }
       const docs = await Promise.all(Array.from({ length: a.partes }, (_, n) => getDoc(parte(id, anexoId, n))));
       if (docs.some(x => !x.exists())) return null;
       const pedacos = docs.map(x => (x.data()?.dados as Bytes).toUint8Array());

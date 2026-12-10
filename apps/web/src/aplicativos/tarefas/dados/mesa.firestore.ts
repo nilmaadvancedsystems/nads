@@ -10,7 +10,10 @@
 import { tarefas } from '@nads/core';
 import { collection, deleteDoc as deleteDocBruto, doc, getDoc, limit, onSnapshot, query, setDoc as setDocBruto, updateDoc as updateDocBruto, where } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
+import { entregas } from '@nads/core';
 import { bancoDoEntregas } from './entregas.firestore';
+import { novidadeLigada } from '../../../comum/novidades';
+import { bytesDoDataUrl, dataUrlDosBytes, lerAnexoDoDrive, mandarAnexoAoDrive } from './anexoNoDrive.firestore';
 import { MAIOR_IMAGEM, type PessoaDaMesa, type RepoMesa } from './mesa';
 
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;
@@ -121,9 +124,16 @@ export function criarMesaFirestore(quem: () => PessoaDaMesa | null): RepoMesa {
       if (!q) throw new Error('Sem login.');
       if (imagem && imagem.length > MAIOR_IMAGEM) throw new Error('O print ficou grande demais. Corte um pedaço menor da tela.');
       const ref = doc(collection(db, 'nadsMesa'));
-      await setDoc(ref, tarefas.mesa.novaChamada({ junior: q, supervisores, texto, temImagem: !!imagem, agora: new Date() }));
+      // o print no Drive, não no banco (a novidade 'anexo-no-drive', 10/12/2026): o robô grava em "Anexos do nads" e responde o
+      // imagemFileId na chamada; 30 dias depois apaga e marca imagemRemovidaEm
+      const noDrive = !!imagem && novidadeLigada('anexo-no-drive');
+      await setDoc(ref, tarefas.mesa.novaChamada({ junior: q, supervisores, texto, temImagem: !!imagem, agora: new Date(), imagemNoDrive: noDrive }));
+      if (imagem && noDrive) {
+        const { bytes } = bytesDoDataUrl(imagem);
+        await mandarAnexoAoDrive(db, q, 'Print da dúvida ' + ref.id + '.jpg', bytes, { colecao: 'nadsMesa', id: ref.id });
+      }
       // o print depois da chamada (a regra confere que a chamada é de quem manda o print)
-      if (imagem) await setDoc(doc(db, 'nadsMesa', ref.id, 'partes', 'imagem'), { dados: imagem });
+      else if (imagem) await setDoc(doc(db, 'nadsMesa', ref.id, 'partes', 'imagem'), { dados: imagem });
       return ref.id;
     },
     async responder(id, r) {
@@ -136,6 +146,20 @@ export function criarMesaFirestore(quem: () => PessoaDaMesa | null): RepoMesa {
     },
     async encerrar(id, como) { await updateDoc(doc(db, 'nadsMesa', id), tarefas.mesa.encerrar(await chamada(id), como, new Date())); },
     async imagem(id) {
+      // o print no Drive: lido pelo robô (removido depois de 30 dias: a tela mostra o aviso pela chamada)
+      const c = tarefas.mesa.lerChamada(id, (await getDoc(doc(db, 'nadsMesa', id))).data());
+      if (c?.imagemNoDrive) {
+        if (c.imagemRemovidaEm) throw new Error(entregas.ANEXO_REMOVIDO + '.');
+        // o robô ainda está gravando: espera um pouco pelo fileId
+        let fileId = c.imagemFileId || '';
+        for (let i = 0; !fileId && i < 20; i++) {
+          await new Promise(r => setTimeout(r, 3000));
+          fileId = tarefas.mesa.lerChamada(id, (await getDoc(doc(db, 'nadsMesa', id))).data())?.imagemFileId || '';
+        }
+        const q = quem();
+        if (!fileId || !q) return null;
+        return dataUrlDosBytes(await lerAnexoDoDrive(db, q, fileId, 'print.jpg'));
+      }
       // a chamada chega antes do print: tenta de novo uma vez
       for (let i = 0; i < 2; i++) {
         const d = await getDoc(doc(db, 'nadsMesa', id, 'partes', 'imagem'));

@@ -10,7 +10,7 @@ import { useCascaTarefas } from './useCascaTarefas';
 import { JanelaDosFeedbacks } from '../telas/feedback/FeedbacksDoNads';
 import { peDaGaveta } from './PeDaGaveta';
 import { AvisoDeCertificados } from './AvisoDeCertificados';
-import { JanelaDaCobranca } from './JanelaDaCobranca';
+import { CobrancaDeTeste, JanelaDaCobranca } from './JanelaDaCobranca';
 import { JanelaDoEmailPrincipal } from './JanelaDoEmailPrincipal';
 import { FelizNadstalDaVez } from './FelizNadstalDaVez';
 import { useAvisoDosMeusFeedbacks } from './useAvisoDosMeusFeedbacks';
@@ -19,6 +19,7 @@ import { useCorreioDeTarefas } from './useCorreioDeTarefas';
 import { useMuralNovo } from './useMuralNovo';
 import { useNovidade } from '../../../comum/novidades';
 import { PopupDoPerfil } from './mesa/PopupDoPerfil';
+import { CentralDeNotificacoes } from '../telas/inicio/CentralDeNotificacoes';
 
 /**
  * O avatar no canto do cabeçalho (como o do Entregas e o do GitHub): as iniciais; aberto, a Minha página e sair. Sem o
@@ -29,7 +30,8 @@ function AvatarDaPessoa({ vm, abrirCentral }: { vm: ReturnType<typeof useCascaTa
   // as notificações na foto, em popup (10/12/2026, a novidade 'chamar-na-mesa': "essa aba de notificações eu quero trocar para a
   // foto de perfil e em formato de popup"), com os mesmos itens do menu de antes embaixo
   const popup = useNovidade('notificacoes-no-perfil');
-  if (popup) return (
+  if (popup) return (<>
+    <CentralDeNotificacoes />
     <PopupDoPerfil nome={vm.perfil.nome} foto={vm.perfil.foto} itens={[
       { rotulo: 'Minha conta', icone: 'usuario', onClick: () => vm.abrirPessoal('conta') },
       { rotulo: 'Minhas tarefas', icone: 'checklist', onClick: abrirCentral },
@@ -37,7 +39,7 @@ function AvatarDaPessoa({ vm, abrirCentral }: { vm: ReturnType<typeof useCascaTa
       'separador',
       { rotulo: vm.perfil.sair, icone: 'logOut', onClick: vm.trocarPessoa },
     ]} />
-  );
+  </>);
   return (
     <MenuSuspenso rotulo={vm.perfil.foto ? <img className="gh-avatar-foto" src={vm.perfil.foto} alt="" /> : vm.perfil.iniciais} className={'gh-avatar' + (vm.naPessoal ? ' ativo' : '')} dica={vm.perfil.nome} titulo={vm.perfil.nome} direita animado
       itens={[
@@ -108,6 +110,8 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
       {/* a cobrança de quem delegou, por cima de tudo até responder (16/11/2026); no modo desenvolvedor não abre (27/11/2026: "isso
           ta bugado no modo dev, remove isso!"): fora dele, segue igual */}
       {!dev && <JanelaDaCobranca />}
+      {/* a de exemplo do ⚡ Dados de teste (10/12/2026) */}
+      {dev && <CobrancaDeTeste />}
       {/* o e-mail principal de quem ainda entra pelo nome (16/11/2026; só no modo desenvolvedor) */}
       <JanelaDoEmailPrincipal />
       {/* o Feliz NADStal, uma vez por pessoa no ano, quando o tema de Natal valer para todos (fora do modo desenvolvedor) */}

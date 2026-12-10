@@ -16,6 +16,20 @@ const saldo = (valor: number, dc: 'D' | 'C') => formatos.DUAS_CASAS.format(Math.
  * botões soltos, o Vitor e o Balancete): o menu com o robô do PC (puxa o balancete do cliente, depois de perguntar o período) e o
  * arquivo do Excel.
  */
+/**
+ * Os itens do balancete para o menu Adicionar da descrição (Vitor, 10/12/2026: "coloca um botao adicionar: Titulo, Checklist,
+ * Balancete, Anexo"): o robô do PC e o Excel, com a caixa do arquivo escondida que o Excel abre.
+ */
+export function useItensDoBalancete(vm: BalanceteNoChecklistVm): { itens: ItemMenu[]; caixa: React.ReactNode } {
+  const arquivo = useRef<HTMLInputElement>(null);
+  const v = vm.vitor;
+  const puxando = !!v && (v.robo.pedindo || v.robo.andando || v.robo.lendo);
+  const itens: ItemMenu[] = [];
+  if (v) itens.push({ rotulo: <span className="tdl-import-robo"><MarcaAlterdata tamanho={14} />Balancete pelo robô de {v.rotulo}</span>, ...(v.semCliente ? { dica: 'Escolha o cliente da tarefa' } : {}), desabilitado: v.semCliente || vm.lendo || puxando, onClick: v.perguntar });
+  itens.push({ rotulo: vm.lendo ? 'Lendo o balancete…' : puxando ? 'Puxando o balancete…' : 'Balancete do Excel', icone: 'landmark', desabilitado: vm.lendo, onClick: () => arquivo.current?.click() });
+  return { itens, caixa: <input ref={arquivo} type="file" accept={ACEITAR_BALANCETE} hidden aria-label="O Excel do balancete" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void vm.abrir(f); }} /> };
+}
+
 export function BotaoDoBalancete({ vm }: { vm: BalanceteNoChecklistVm }) {
   const arquivo = useRef<HTMLInputElement>(null);
   const v = vm.vitor;

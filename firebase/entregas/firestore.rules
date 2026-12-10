@@ -1061,16 +1061,19 @@ service cloud.firestore {
     // o comunicado das Notificações do Início novo (13/11/2026): o tipo (reuniao, estudo, geral; o aviso fica sem), o título,
     // o link (o aviso não tem), o dia da reunião, quem escreveu (o próprio login), o pedido de confirmação ("Recebido"), para
     // quem é (setores ou pessoas), o jeito do aviso (datas, norma) e o PDF da norma (em pedaços em partes/{arquivo}-{n})
+    // o PDF no Drive (10/12/2026, 'anexo-no-drive'): sem partes no banco (noDrive); o fileId e o removidoEm só o robô grava
     function anexoDoNadsValido(a) {
-      return a is map && a.keys().hasOnly(['id', 'nome', 'extensao', 'tamanho', 'em', 'por', 'partes', 'gzip'])
+      return a is map
         && a.id is string && a.id.size() > 0 && a.id.size() <= 60
         && a.nome is string && a.nome.size() > 0 && a.nome.size() <= 200
         && a.extensao is string && a.extensao.size() <= 10
         && a.tamanho is int && a.tamanho >= 0 && a.tamanho <= 10485760
         && a.em is string && a.em.size() <= 40
         && a.por is string && a.por.size() <= 120
-        && a.partes is int && a.partes > 0 && a.partes <= 20
-        && (!('gzip' in a) || a.gzip == true);
+        && ((a.keys().hasOnly(['id', 'nome', 'extensao', 'tamanho', 'em', 'por', 'partes', 'gzip'])
+            && a.partes is int && a.partes > 0 && a.partes <= 20
+            && (!('gzip' in a) || a.gzip == true))
+          || (a.keys().hasOnly(['id', 'nome', 'extensao', 'tamanho', 'em', 'por', 'noDrive']) && a.noDrive == true));
     }
     function linkDoNadsValido(l) {
       return l is string && l.size() <= 500 && l.matches('^https?://.+');
@@ -1141,7 +1144,9 @@ service cloud.firestore {
     match /nadsMesa/{id} {
       // as funções da mesa ficam aqui dentro (10/12/2026: "Ruleset is too complex": funções demais no mesmo nível)
       function chamadaNaMesaValida(d) {
-        return d.keys().hasOnly(['juniorUid', 'juniorNome', 'supervisorUid', 'supervisorNome', 'supervisorUids', 'texto', 'temImagem', 'estado', 'aberta', 'criadaEm'])
+        return d.keys().hasOnly(['juniorUid', 'juniorNome', 'supervisorUid', 'supervisorNome', 'supervisorUids', 'texto', 'temImagem', 'estado', 'aberta', 'criadaEm', 'imagemNoDrive'])
+          // o print no Drive (10/12/2026): o imagemFileId e o imagemRemovidaEm só o robô grava
+          && (!('imagemNoDrive' in d) || (d.imagemNoDrive == true && d.temImagem == true))
           && d.juniorUid == request.auth.uid
           && d.supervisorUids is list && d.supervisorUids.size() >= 1 && d.supervisorUids.size() <= 30
           && !(request.auth.uid in d.supervisorUids)
@@ -2622,7 +2627,7 @@ service cloud.firestore {
         && d.status == 'enviando'
         && d.criadoPorUid == request.auth.uid
         && d.keys().hasOnly(['status', 'nome', 'tamanho', 'partes', 'competencia', 'cliente', 'codigo', 'criadoEm', 'criadoPor', 'criadoPorUid',
-             'guia', 'vencimento', 'valor', 'substituir'])
+             'guia', 'vencimento', 'valor', 'substituir', 'anexoDe'])
         && d.nome is string && d.nome.size() <= 200
         && d.tamanho is int && d.tamanho > 0 && d.tamanho <= 26214400
         && d.partes is int && d.partes >= 1 && d.partes <= 30
@@ -2639,7 +2644,19 @@ service cloud.firestore {
         // o extrato do mês que já está no Drive e que este troca (06/11/2026), opcional: o id do arquivo; o robô só move
         // para SUBSTITUÍDOS um arquivo da pasta da própria empresa (pelo mapa), nunca apaga
         && (!('substituir' in d) || (d.substituir is string
-          && d.substituir.matches('^[A-Za-z0-9_-]{10,100}$'))); }
+          && d.substituir.matches('^[A-Za-z0-9_-]{10,100}$')))
+        // o anexo de uma notificação do nads (10/12/2026): vai para "Anexos do nads" e o robô apaga em 30 dias; só o dono da
+        // notificação manda (quem publicou o comunicado; o júnior que chamou na mesa)
+        && (!('anexoDe' in d) || anexoDeValido(d.anexoDe)); }
+      // a tarefa (10/12/2026): o anexo (id na lista da tarefa) e só quem é da tarefa (pessoas)
+      function anexoDeValido(a) {
+        return a is map && a.keys().hasOnly(['colecao', 'id', 'anexo'])
+          && a.id is string && a.id.matches('^[A-Za-z0-9_-]{1,60}$')
+          && ((a.colecao == 'nadsAvisos' && !('anexo' in a) && get(/databases/$(database)/documents/nadsAvisos/$(a.id)).data.get('porUid', '') == request.auth.uid)
+            || (a.colecao == 'nadsMesa' && !('anexo' in a) && get(/databases/$(database)/documents/nadsMesa/$(a.id)).data.juniorUid == request.auth.uid)
+            || (a.colecao == 'nadsTarefasDelegadas' && a.get('anexo', '') is string && a.get('anexo', '').matches('^[A-Za-z0-9_-]{1,60}$')
+              && request.auth.uid in get(/databases/$(database)/documents/nadsTarefasDelegadas/$(a.id)).data.pessoas));
+      }
       allow create: if cria1(request.resource.data);
       // só o "subi tudo": enviando -> pendente
       allow update: if doEnvio() && resource.data.criadoPorUid == request.auth.uid
