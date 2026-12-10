@@ -276,12 +276,9 @@ function Propriedades({ vm }: { vm: Vm }) {
         <div className="registro-prop ini-prop-linha">
           <span className="registro-prop-nome"><Icone nome="alert" />Prioridade</span>
           <div className="registro-prop-valor ini-prioridade-linha">
-            <span className="ini-prioridades" role="radiogroup" aria-label="A prioridade">
-              {vm.prioridades.map(p => (
-                <button key={p.valor} type="button" role="radio" aria-checked={p.valor === r.prioridade}
-                  className={'ini-prioridade ' + p.valor + (p.valor === r.prioridade ? ' on' : '')} onClick={() => vm.setPrioridade(p.valor)}>{p.rotulo}</button>
-              ))}
-            </span>
+            {/* o menu de antes ("drop tava melhor"), com a cor da temperatura no valor */}
+            <MenuSuspenso rotulo={<span className={'ini-prioridade on ' + r.prioridade}>{prioridade}</span>} className="btn btn-ghost registro-escolha ini-prioridade-menu" titulo="A prioridade" flutuante largura={200}
+              itens={vm.prioridades.map(p => ({ rotulo: <span className={'ini-prioridade-ponto ' + p.valor}>{p.rotulo}</span>, marcado: p.valor === r.prioridade, onClick: () => vm.setPrioridade(p.valor) }))} />
             {vm.podeRepetir && !docs && <span className="ini-repetir-ao-lado"><Icone nome="repeat" /><RepetirDaTarefa vm={vm} /></span>}
           </div>
         </div>
@@ -379,15 +376,15 @@ function Descricao({ vm }: { vm: Vm }) {
   const pessoasDoChecklist = vm.conjunto.ligado ? vm.conjunto.pessoas.filter(p => p.marcada) : [];
   const caixaComChecklist = useNovidade('cliente-digitado');
   const itensDoBalancete = useItensDoBalancete(balancete);
-  const caixa = useRef<HTMLTextAreaElement>(null);
   const anexo = useRef<HTMLInputElement>(null);
   const [, setPedirLink] = useLinkPedido();
-  // o Título: uma linha nova "## " no fim do texto, com o cursor nela
+  // o Título: uma seção nova no fim, com o cursor no título (o texto guarda "## " na linha; a tela mostra o título em negrito)
+  const [focarTitulo, setFocarTitulo] = useState<number | null>(null);
   const porTitulo = () => {
     const texto = textoSemChecklist(vm.rascunho.descricao);
     const novo = (texto && !texto.endsWith('\n') ? texto + '\n' : texto) + '## ';
     vm.setDescricao(comTextoNovo(vm.rascunho.descricao, novo));
-    setTimeout(() => { const el = caixa.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, 0);
+    setFocarTitulo(secoesDoTexto(novo).secoes.length - 1);
   };
   // em branco e só para ler (a concluída, ou de quem não muda): some, como o prazo (13/11/2026: "so oculta ele... nao deixa exposto")
   if (!vm.podeMudarDetalhes && !vm.rascunho.descricao.trim()) return null;
@@ -395,7 +392,13 @@ function Descricao({ vm }: { vm: Vm }) {
   if (!vm.podeMudarDetalhes) return (
     <div className="field">
       <RotuloComChecklist rotulo="Detalhes" descricao={vm.rascunho.descricao} />
-      {textoSemChecklist(vm.rascunho.descricao).trim() && <p className="ini-detalhe-texto">{textoSemChecklist(vm.rascunho.descricao)}</p>}
+      {textoSemChecklist(vm.rascunho.descricao).trim() && (() => {
+        const { antes, secoes } = secoesDoTexto(textoSemChecklist(vm.rascunho.descricao));
+        return <>
+          {antes.trim() && <p className="ini-detalhe-texto">{antes}</p>}
+          {secoes.map((x, i) => <div key={i} className="ini-secao-ler"><h4 className="ini-secao-titulo-ler">{x.titulo}</h4>{x.corpo.trim() && <p className="ini-detalhe-texto">{x.corpo}</p>}</div>)}
+        </>;
+      })()}
       <ChecklistDaTarefa descricao={vm.rascunho.descricao} pessoas={pessoasDoChecklist} />
     </div>
   );
@@ -428,10 +431,7 @@ function Descricao({ vm }: { vm: Vm }) {
         ]} />
       </>} />
       <div className="ini-detalhe-com-check">
-        <textarea id={id} ref={caixa} rows={4} className="ini-detalhe-caixa" value={textoSemChecklist(vm.rascunho.descricao)} onPaste={colar}
-          maxLength={vm.maiorDescricao - (vm.rascunho.descricao.length - textoSemChecklist(vm.rascunho.descricao).length)}
-          placeholder={'Os detalhes, o que já foi visto, onde estão os documentos' + (vm.podeColarPrint ? '. Cole um print com Ctrl+V' : '')}
-          onChange={e => vm.setDescricao(comAtalhoDeChecklist(vm.rascunho.descricao, e.target.value) ?? comTextoNovo(vm.rascunho.descricao, e.target.value))} />
+        <TextoComTitulos id={id} vm={vm} colar={colar} focarTitulo={focarTitulo} />
         {itensDoBalancete.caixa}
         <input ref={anexo} type="file" multiple className="sr-only" aria-label="Escolher os arquivos" onChange={e => { const fs = Array.from(e.target.files || []); e.target.value = ''; if (fs.length) void vm.anexar(fs); }} />
       </div>
@@ -488,6 +488,67 @@ function CapaDoPdf({ arquivo }: { arquivo?: { bytes: Uint8Array; gzip?: boolean 
     return () => { vivo = false; };
   }, [arquivo]);
   return capa ? <img className="ini-pdf-capa" src={capa} alt="" /> : <span className="ini-pdf-capa vazia"><Icone nome="fileText" /><b>PDF</b></span>;
+}
+
+/**
+ * O texto da descrição com os títulos (Vitor, 10/12/2026: "Deixa esse titulo mais visual pro usuario, ao inves de ##"): a linha
+ * "## Título" vira o campo do título em negrito e o texto embaixo dele a sua própria caixa. O texto gravado continua o mesmo.
+ */
+export function secoesDoTexto(texto: string): { antes: string; secoes: { titulo: string; corpo: string }[] } {
+  const linhas = texto.split('\n');
+  const antes: string[] = [];
+  const secoes: { titulo: string; corpo: string[] }[] = [];
+  for (const l of linhas) {
+    const m = /^##\s?(.*)$/.exec(l);
+    if (m) secoes.push({ titulo: m[1], corpo: [] });
+    else if (secoes.length) secoes[secoes.length - 1].corpo.push(l);
+    else antes.push(l);
+  }
+  return { antes: antes.join('\n'), secoes: secoes.map(x => ({ titulo: x.titulo, corpo: x.corpo.join('\n') })) };
+}
+const textoDasSecoes = (antes: string, secoes: readonly { titulo: string; corpo: string }[]) =>
+  [...(antes || !secoes.length ? [antes] : []), ...secoes.flatMap(x => ['## ' + x.titulo.replace(/\n/g, ' '), ...(x.corpo ? [x.corpo] : [])])].join('\n');
+
+function TextoComTitulos({ id, vm, colar, focarTitulo }: { id: string; vm: Vm; colar: (e: ClipboardEvent<HTMLTextAreaElement>) => void; focarTitulo: number | null }) {
+  const texto = textoSemChecklist(vm.rascunho.descricao);
+  const { antes, secoes } = secoesDoTexto(texto);
+  const titulos = useRef<(HTMLInputElement | null)[]>([]);
+  const corpos = useRef<(HTMLTextAreaElement | null)[]>([]);
+  useEffect(() => { if (focarTitulo != null) titulos.current[focarTitulo]?.focus(); }, [focarTitulo, secoes.length]);
+  const sobra = vm.maiorDescricao - (vm.rascunho.descricao.length - texto.length);
+  const gravar = (a: string, ss: { titulo: string; corpo: string }[]) => {
+    const novo = textoDasSecoes(a, ss);
+    vm.setDescricao(comAtalhoDeChecklist(vm.rascunho.descricao, novo) ?? comTextoNovo(vm.rascunho.descricao, novo));
+  };
+  const trocar = (i: number, x: Partial<{ titulo: string; corpo: string }>) => gravar(antes, secoes.map((y, k) => (k === i ? { ...y, ...x } : y)));
+  const tirar = (i: number) => {
+    // o texto da seção tirada vai para o fim da de cima (ou do começo)
+    const corpo = secoes[i].corpo;
+    const ss = secoes.filter((_, k) => k !== i);
+    if (i > 0) { ss[i - 1] = { ...ss[i - 1], corpo: [ss[i - 1].corpo, corpo].filter(Boolean).join('\n') }; gravar(antes, ss); setTimeout(() => corpos.current[i - 1]?.focus(), 0); }
+    else { gravar([antes, corpo].filter(Boolean).join('\n'), ss); setTimeout(() => document.getElementById(id)?.focus(), 0); }
+  };
+  const placeholder = 'Os detalhes, o que já foi visto, onde estão os documentos' + (vm.podeColarPrint ? '. Cole um print com Ctrl+V' : '');
+  return (
+    <div className="ini-texto-secoes">
+      {(antes || !secoes.length) && (
+        <textarea id={id} rows={secoes.length ? 2 : 4} className="ini-detalhe-caixa" value={antes} onPaste={colar} maxLength={sobra} placeholder={placeholder}
+          onChange={e => gravar(e.target.value, secoes)} />
+      )}
+      {secoes.map((x, i) => (
+        <div key={i} className="ini-secao">
+          <input ref={el => { titulos.current[i] = el; }} id={!antes && i === 0 ? id : undefined} type="text" className="ini-secao-titulo" value={x.titulo} placeholder="Título" maxLength={120}
+            aria-label={'Título ' + (i + 1)} onChange={e => trocar(i, { titulo: e.target.value })}
+            onKeyDown={e => {
+              if (e.key === 'Enter') { e.preventDefault(); corpos.current[i]?.focus(); }
+              else if (e.key === 'Backspace' && !x.titulo) { e.preventDefault(); tirar(i); }
+            }} />
+          <textarea ref={el => { corpos.current[i] = el; }} rows={2} className="ini-detalhe-caixa ini-secao-corpo" value={x.corpo} onPaste={colar} placeholder="Escreva aqui"
+            aria-label={'O texto de ' + (x.titulo || 'título ' + (i + 1))} onChange={e => trocar(i, { corpo: e.target.value })} />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /** o "Link" do Adicionar da descrição abre o campo do link nos Anexos (a tarefa nova no dev) */

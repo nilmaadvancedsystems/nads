@@ -11154,3 +11154,21 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .tdl-check-quem-foto{width:22px;height:22px;font-size:10px;}
 .tdl-check-quem-vazio{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;border:1px dashed var(--border);color:var(--ink-muted);}
 .tdl-check-quem-vazio svg{width:13px;height:13px;}
+/* os títulos da descrição (dev, 10/12/2026): o "## " vira um título em negrito com a caixa do texto embaixo */
+.ini-texto-secoes{display:flex;flex-direction:column;gap:8px;}
+.ini-secao{display:flex;flex-direction:column;gap:4px;}
+.ini-secao-titulo{border:0;border-bottom:1px solid var(--border);background:transparent;padding:4px 2px;font:inherit;font-size:var(--fs-16,16px);font-weight:700;color:var(--ink);outline:none;border-radius:0;}
+.ini-secao-titulo:focus{border-bottom-color:var(--accent);}
+.field .ini-texto-secoes textarea.ini-detalhe-caixa{width:100%;resize:none;}
+.field .ini-texto-secoes textarea.ini-secao-corpo{min-height:56px;}
+.ini-secao-titulo-ler{margin:8px 0 2px;font-size:var(--fs-15,15px);font-weight:700;}
+.ini-prioridade-linha{flex-wrap:nowrap;}
+.ini-prioridade-menu{padding-left:4px;}
+.ini-prioridade-menu .ini-prioridade{cursor:inherit;padding:2px 10px;}
+.ini-prioridade-ponto{display:inline-flex;align-items:center;gap:8px;}
+.ini-prioridade-ponto::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--cor,#64748b);}
+.ini-prioridade-ponto.baixa{--cor:#2f7fd8;}
+.ini-prioridade-ponto.normal{--cor:#2e9b57;}
+.ini-prioridade-ponto.alta{--cor:#e08a1e;}
+.ini-prioridade-ponto.urgente{--cor:#d6453d;}
+.ini-repetir-ao-lado{margin-left:12px;}
