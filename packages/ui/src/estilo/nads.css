@@ -6820,6 +6820,7 @@ td .fs-fat-receita{color:var(--accent);font-weight:700;}
 .planilha-tabela thead th:first-child{left:0;z-index:3;}
 .planilha-tabela td{padding:1px 3px;overflow:hidden;white-space:nowrap;vertical-align:bottom;border-right:1px solid var(--border-muted);border-bottom:1px solid var(--border-muted);}
 .planilha-tabela td.quebra{white-space:pre-wrap;overflow-wrap:anywhere;}
+.previa-pdf{flex:1;min-height:0;width:100%;border:0;background:var(--surface);}
 .planilha-abas{flex:none;display:flex;gap:4px;padding:6px 8px;overflow-x:auto;border-top:1px solid var(--border);}
 .planilha-abas .btn{flex:none;color:var(--ink-muted);}
 .planilha-abas .btn[aria-selected="true"]{background:var(--hover-bg);color:var(--ink);font-weight:600;}
