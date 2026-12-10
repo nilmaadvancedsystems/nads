@@ -69,6 +69,9 @@ TELA = 'Lançamentos'
 # onde o Fiscal fica instalado (o Contábil fica em Pack\Diamond\Contabil\wcont.exe); ALTERDATA_WFISCAL manda
 PACK = os.path.dirname(os.path.dirname(proc.CONTABIL))
 PROIBIDOS = ('gravar', 'incluir', 'excluir', 'alterar', 'confirmar', 'sim', 'apagar', 'cancelar nota', 'transmitir')
+# nenhuma exclusão (10/12/2026, o Vitor: "não exclui nada"): o pedido de excluir para antes de abrir o Contábil, e numa pergunta
+# de excluir que estiver na tela (sobra de outro pedido, por exemplo) o robô nunca acha o Sim
+NAO_EXCLUI = True
 
 uia = Desktop(backend='uia')
 
@@ -333,6 +336,16 @@ def texto_da_mensagem(h):
 
 def botao_win32(h, *rotulos):
     rs = [norm(r) for r in rotulos]
+    if NAO_EXCLUI and 'sim' in rs:
+        try:
+            pergunta = norm((win32gui.GetWindowText(h) or '') + ' ' + texto_da_mensagem(h))
+        except Exception:
+            pergunta = ''
+        if 'exclu' in pergunta or 'apagar' in pergunta or 'deletar' in pergunta:
+            print('PASSO: pergunta de excluir na tela: nunca respondo Sim', flush=True)
+            rs = [r for r in rs if r != 'sim']
+            if not rs:
+                return None
     achou = []
 
     def ver(c, _):
@@ -2997,6 +3010,8 @@ try:
         print('TELA: não preparei a tela: ' + type(e).__name__, flush=True)
     if any(win32gui.GetClassName(h).startswith('TfrmLogin') for h in topo_do_fiscal()):
         fim(ok=False, erro='o Alterdata Contábil está na tela de login')
+    if NAO_EXCLUI and str(LANC.get('acao') or '').startswith('excluir'):
+        fim(ok=False, erro='o Vitor (10/12/2026): não exclui nada. Nenhuma exclusão roda no robô')
     principal = principal_do_contabil()
     if not principal:
         fim(ok=False, erro='o Alterdata Contábil não está aberto')

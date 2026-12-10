@@ -68,6 +68,9 @@ function pastaVazia(base) {
  * @param {number} [o.limiteMs]  o prazo de cada relatório
  */
 // quantos PASSO: cada roteiro escreve (mais o "pronto" da fila), para a porcentagem da barra
+// nenhuma exclusão roda (10/12/2026, o Vitor: "não exclui nada"): o excluir, o excluir vários, o excluir todos e o excluir no SCI
+// são recusados antes de tocar no Alterdata, até simulados
+const NAO_EXCLUI_MSG = 'o Vitor (10/12/2026): não exclui nada. Nenhuma exclusão roda no robô';
 const PASSOS_DO_ROTEIRO = { balancete: 6, dinamico: 6, razao: 5, importar: 6, fiscal: 7, sciLancamentos: 5, sciBalancete: 7, sciExcluir: 6, sciImportar: 14 };
 // a competência do SCI (27/11/2026): MM/AAAA; o mês 00 é o ano todo e 00/0000 é tudo
 const competenciaDoSciValida = c => /^(0\d|1[0-2])\/\d{4}$/.test(String(c || ''));
@@ -187,7 +190,7 @@ function mensagemClara(classe, erros, extra) {
 
 function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, painel = null, limiteMs = 9 * 60 * 1000, apagarPasta = true,
   reabrirContabil = null, pausaMs = 30 * 60 * 1000, pausaSemTelaMs = 5 * 60 * 1000, pausaRemotoMs = 5 * 60 * 1000, pausado = () => false, parado = () => false, genteNoPc = null, genteNoPcMs = 5000, copiarPara = '',
-  limparTela = null, cancelarVerificarMs = 2000, esperaAbrirMs = 30 * 1000 }) {
+  limparTela = null, cancelarVerificarMs = 2000, esperaAbrirMs = 30 * 1000, naoExclui = true }) {
   const fila = [];
   let ocupado = false;
   let atual = null;
@@ -826,6 +829,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (razaoConta && p.lancamento && !lancamento) {
       return erro(L.acao === 'conciliar' ? 'F7 recusado: alguma linha já está conciliada, sem o status do razão ou não fecha' : 'pedido inválido (lançamento)');
     }
+    if (naoExclui && lancamento && /^excluir/.test(lancamento.acao)) return erro(NAO_EXCLUI_MSG);
     const soConsultar = razaoConta && (p.soConsultar === true || !!contrapartida || !!lancamento);
     // a pesquisa na Localização avançada (02/12/2026, a rescisão: o nome do funcionário)
     // a competência do histórico ("<03/2026>", "ref. 03/2026") também (09/12/2026: o F7 nos zerados isola o grupo por ela)
@@ -985,6 +989,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
   async function excluirNoSci(id, p, codigo) {
     const andamentoFim = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
     const erro = msg => banco.atualizar(id, { status: 'erro', erro: String(msg).slice(0, 500), fimEm: agora(), andamento: andamentoFim('erro') });
+    if (naoExclui) return erro(NAO_EXCLUI_MSG);
     if (!Number.isInteger(codigo) || codigo <= 0) return erro('código da empresa inválido');
     const lote = String(p.lote || '');
     const chave = String(p.chave || '');

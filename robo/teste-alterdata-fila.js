@@ -324,7 +324,7 @@ function novo(id, tipo, codigo, competencia) {
   {
     const recebidos = [];
     let limpou = 0;
-    const f7 = criarFilaAlterdata({ banco, limiteMs: 5000, pastaDoPedido: id => path.join(BASE, 'sciex', id), limparTela: async () => { limpou++; },
+    const f7 = criarFilaAlterdata({ banco, limiteMs: 5000, naoExclui: false, pastaDoPedido: id => path.join(BASE, 'sciex', id), limparTela: async () => { limpou++; },
       rodar: async (rel, a7, passo7) => {
         recebidos.push([rel, a7.codigo, a7.lote, a7.chave].join(' ') + (a7.ano ? ' ' + a7.ano : ''));
         await passo7('empresa: ' + a7.codigo);
@@ -358,6 +358,35 @@ function novo(id, tipo, codigo, competencia) {
     assert.match(pedidos.get('x7').erro, /não é de um lançamento do lote/);
     assert.match(pedidos.get('x8').erro, /não é de um lançamento do lote/);
     assert.strictEqual(limpou, 0, 'o SCI não mexe na tela do Alterdata');
+  }
+
+  // ── nenhuma exclusão (10/12/2026, o Vitor: "não exclui nada"): por padrão o excluir no SCI e o excluir do razão (um, vários,
+  // todos, até simulados) viram erro sem rodar o roteiro; o razão sem exclusão roda normal
+  {
+    const rodou = [];
+    const fx = criarFilaAlterdata({ banco, limiteMs: 5000, pastaDoPedido: id => path.join(BASE, 'naoexclui', id), limparTela: async () => {},
+      rodar: async (rel, a) => {
+        rodou.push(rel);
+        const arq = a.destino || path.join(BASE, 'naoexclui-' + rel + '.xls');
+        fs.mkdirSync(path.dirname(arq), { recursive: true });
+        fs.writeFileSync(arq, rel);
+        return { ok: true, arquivo: arq };
+      } });
+    const base = { status: 'pendente', tipo: 'razaoConta', codigo: 501, conta: '21309', competencia: '2026-07', ate: '2026-07', criadoEm: new Date().toISOString() };
+    pedidos.set('ne1', { status: 'pendente', tipo: 'sciExcluir', codigo: 590, lote: 'M000001', chave: '', ano: '2026', criadoEm: new Date().toISOString() });
+    pedidos.set('ne2', { ...base, lancamento: { acao: 'excluir', valor: '762,00', debito: '21309', credito: '10101', data: '10/07/2026' } });
+    pedidos.set('ne3', { ...base, lancamento: { acao: 'excluir', valor: '762,00', debito: '21309', credito: '10101', data: '10/07/2026', simular: true } });
+    pedidos.set('ne4', { ...base, lancamento: { acao: 'excluirVarios', valor: '5' } });
+    pedidos.set('ne5', { ...base });
+    for (const id of ['ne1', 'ne2', 'ne3', 'ne4', 'ne5']) fx.chegou(id);
+    await espera(5);
+    await fx.ocioso();
+    for (const id of ['ne1', 'ne2', 'ne3', 'ne4']) {
+      assert.strictEqual(st(id), 'erro', id);
+      assert.match(pedidos.get(id).erro, /não exclui nada/);
+    }
+    assert.deepStrictEqual(rodou, ['razaoConta'], 'só o razão sem exclusão roda: ' + rodou.join(', '));
+    assert.strictEqual(st('ne5'), 'pronto', JSON.stringify(pedidos.get('ne5').erro));
   }
 
   // ── importar no SCI (07/12/2026): a planilha do pedido vira o .xlsx na pasta, o roteiro recebe o nome da empresa para conferir;
@@ -412,7 +441,7 @@ function novo(id, tipo, codigo, competencia) {
       if (id === 'ta1' && !adiou) { adiou = true; return null; }
       return banco.pegar(id);
     } };
-    f8 = criarFilaAlterdata({ banco: banco8, limiteMs: 5000, pausado: () => pausada, pastaDoPedido: id => path.join(BASE, 'dois', id),
+    f8 = criarFilaAlterdata({ banco: banco8, limiteMs: 5000, naoExclui: false, pausado: () => pausada, pastaDoPedido: id => path.join(BASE, 'dois', id),
       rodar: async (rel, a8) => {
         juntos++; maxJuntos = Math.max(maxJuntos, juntos);
         rodou.push(rel);
