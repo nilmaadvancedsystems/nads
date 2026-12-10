@@ -157,6 +157,16 @@ function podeTentarDeNovo(r) {
     && !/não mexi|login|Falha na conexão|falta o roteiro|não está aberto|fechado/i.test(String(r.erro || ''));
 }
 
+/** O programa do Alterdata que o roteiro achou fechado ('fiscal' | 'contabil' | 'dp'), ou '' (o SCI, o login, o WPHD fechado não contam). */
+function programaFechado(r) {
+  const e = String((r && r.erro) || '');
+  if (!r || r.ok || r.cancelado || r.prazo || r.login || !/n[ãa]o est[áa] aberto/i.test(e) || /SCI|WPHD também não|login/i.test(e)) return '';
+  if (/Fiscal/.test(e)) return 'fiscal';
+  if (/Cont[áa]bil/.test(e)) return 'contabil';
+  if (/Departamento Pessoal|\bDP\b/.test(e)) return 'dp';
+  return '';
+}
+
 /** A frase para quem pediu (o detalhe técnico vai junto, no fim). */
 function mensagemClara(classe, erros, extra) {
   const detalhe = [...new Set((erros || []).map(e => String(e).trim()).filter(Boolean))].join(' · ');
@@ -174,7 +184,7 @@ function mensagemClara(classe, erros, extra) {
 
 function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, painel = null, limiteMs = 9 * 60 * 1000, apagarPasta = true,
   reabrirContabil = null, pausaMs = 30 * 60 * 1000, pausaSemTelaMs = 5 * 60 * 1000, pausaRemotoMs = 5 * 60 * 1000, pausado = () => false, parado = () => false, genteNoPc = null, genteNoPcMs = 5000, copiarPara = '',
-  limparTela = null, cancelarVerificarMs = 2000 }) {
+  limparTela = null, cancelarVerificarMs = 2000, esperaAbrirMs = 30 * 1000 }) {
   const fila = [];
   let ocupado = false;
   let atual = null;
@@ -348,8 +358,28 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
   // a barra suspensa do PC (07/12/2026): para na hora o roteiro que está rodando; null = nada, ou um que não pode parar no meio
   let pararAgora = null;
 
-  /** Roda um relatório com prazo: estourou, o sinal para o roteiro e volta o erro. */
+  /**
+   * O sistema fechado (10/12/2026, Vitor: "te ensinei a abrir um sistema se ele estiver fechado; tenta de novo a requisição depois
+   * de 30 s, do app que estava fechado"): o roteiro que para com "o Alterdata Fiscal/Contábil/DP não está aberto" abre o programa
+   * pelo WPHD (o abrirPrograma, a gravação de 02/12/2026), espera 30 s e roda o mesmo pedido mais uma vez. Na tela de login o
+   * abrirPrograma para e diz (o robô não digita senha): o pedido termina com esse erro.
+   */
   async function comPrazo(relatorio, args, passo, clique, idDoPedido) {
+    const r = await comPrazoUmaVez(relatorio, args, passo, clique, idDoPedido);
+    const programa = programaFechado(r);
+    if (relatorio === 'abrirPrograma' || !programa) return r;
+    const nome = { fiscal: 'o Fiscal', contabil: 'o Contábil', dp: 'o DP' }[programa];
+    passo(nome + ' estava fechado: abro pelo WPHD e tento de novo em ' + Math.round(esperaAbrirMs / 1000) + ' s');
+    log('Alterdata: ' + nome + ' fechado; abro pelo WPHD e tento de novo', relatorio, idDoPedido || '');
+    const a = await comPrazoUmaVez('abrirPrograma', { programa }, passo, clique, idDoPedido);
+    if (a.cancelado) return a;
+    if (!a.ok) return { ...r, erro: String(r.erro || '') + ' · abri pelo WPHD e não deu: ' + String(a.erro || '') };
+    await new Promise(res => setTimeout(res, esperaAbrirMs));
+    return comPrazoUmaVez(relatorio, args, passo, clique, idDoPedido);
+  }
+
+  /** Roda um relatório com prazo: estourou, o sinal para o roteiro e volta o erro. */
+  async function comPrazoUmaVez(relatorio, args, passo, clique, idDoPedido) {
     const ctl = new AbortController();
     let relogio, vigia;
     // o prazo conta desde o último passo (09/12/2026): a exclusão de 5 lançamentos anda, mas o Contábil às vezes leva 4 a 5 min
