@@ -145,8 +145,8 @@ export const NOVIDADES = {
   'lembrete-da-foto': { desde: '10/12/2026', aprovada: false },
   /** o certificado vencendo numa janela, para quem é responsável pela empresa (o admin vê todas; Vitor, 10/12/2026): só no dev */
   'certificado-em-popup': { desde: '10/12/2026', aprovada: false },
-  /** o botão Atualizações do Início, com as apresentações da corujinha, para o Desenvolvedor (Vitor, 10/12/2026): só no dev */
-  'atualizacoes': { desde: '10/12/2026', aprovada: false },
+  /** o botão Atualizações do Início, com as apresentações da corujinha, para o Desenvolvedor (Vitor, 10/12/2026) */
+  'atualizacoes': { desde: '10/12/2026', aprovada: true }, // na final, só para o Desenvolvedor (Vitor, 10/12/2026)
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

@@ -1,6 +1,7 @@
 // As atualizações do nads (Vitor, 10/12/2026: "coloca um botao, de atualizacoes, para esses avisos de atualizacao, para quem e
 // desenvolvedor"): o botão no alto do Início, só para o Desenvolvedor, com as apresentações da corujinha. Ver abre como a equipe
-// vê; Publicar manda para todos, pedindo o Recebido. Só no modo dev (a novidade 'atualizacoes'), onde publicar não grava nada.
+// vê; Publicar manda para todos, pedindo o Recebido, uma vez só ("so precisa uma vez, nao faz mais de uma") e depois que a
+// novidade apresentada estiver na final. No modo desenvolvedor, publicar não grava nada.
 import { tarefas } from '@nads/core';
 import { BotaoFechar, Icone, useJanela, useRetorno } from '@nads/ui';
 import { useRef, useState } from 'react';
@@ -16,10 +17,14 @@ function JanelaDasAtualizacoes({ fechar }: { fechar: () => void }) {
   const { operador } = useOperador();
   const uid = useTarefasDelegadas().eu()?.uid;
   const avisos = useAvisos();
+  const chamaNaFinal = useNovidade('chamar-na-mesa');
+  const mural = avisos.lista();
+  const publicada = (valor: string) => mural.avisos.some(x => x.modelo === valor);
   /** a que espera o segundo clique do Publicar */
   const [confirmando, setConfirmando] = useState('');
   const [publicando, setPublicando] = useState(false);
   async function publicar(a: (typeof tarefas.ATUALIZACOES_DO_NADS)[number]) {
+    if (!mural.carregados || publicada(a.valor)) return;
     setPublicando(true);
     try {
       await avisos.publicar(a.texto, operador?.nome || '', { tipo: 'aviso', titulo: a.titulo, link: '', quando: '', pedeConfirmacao: true, modelo: a.valor }, uid);
@@ -44,7 +49,8 @@ function JanelaDasAtualizacoes({ fechar }: { fechar: () => void }) {
                 <button type="button" className="btn btn-sm btn-primary" disabled={publicando} onClick={() => void publicar(a)}><Icone nome="check" />Publicar para todos</button>
               </> : <>
                 <button type="button" className="btn btn-sm btn-outline" onClick={() => { fechar(); abrirPopupDeTeste(`modelo-${a.valor}`); }}>Ver</button>
-                <button type="button" className="btn btn-sm btn-primary" onClick={() => setConfirmando(a.valor)}>Publicar</button>
+                {publicada(a.valor) ? <span className="badge badge-ok">Publicada</span>
+                  : <button type="button" className="btn btn-sm btn-primary" disabled={!mural.carregados || (a.valor === 'chama' && !chamaNaFinal)} title={chamaNaFinal ? undefined : 'O Chama ainda não está liberado para a equipe'} onClick={() => setConfirmando(a.valor)}>Publicar</button>}
               </>}
             </li>
           ))}
@@ -61,7 +67,7 @@ export function BotaoDasAtualizacoes() {
   if (!ligada || !operador?.desenvolvedor) return null;
   return (
     <>
-      <button type="button" className="btn btn-outline" onClick={() => setAberta(true)}><Icone nome="lampada" />Atualizações</button>
+      <button type="button" className="btn btn-outline" onClick={() => setAberta(true)}><Icone nome="coruja" />Atualizações</button>
       {aberta && <JanelaDasAtualizacoes fechar={() => setAberta(false)} />}
     </>
   );
