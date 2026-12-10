@@ -122,6 +122,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   // na caixinha, segue a tarefa; desmarcar e marcar de novo não perde as escolhas. Fora dela, os documentos (têm o fluxo deles) e
   // a etapa delegada (lá "em conjunto" é dividir as etapas da empresa)
   const conjuntoLigado = useNovidade('tarefa-em-conjunto');
+  const varios = useNovidade('cliente-digitado');
   // toda tarefa com prazo e o Adicionar lembrete (a novidade 'lembrete-do-prazo', só no dev; Vitor, 10/12/2026: "Toda tarefa tem um
   // prazo... coloque um botao de adicionar lembrete, que vai aparecer em notificacoes")
   const lembreteLigado = useNovidade('lembrete-do-prazo');
@@ -414,6 +415,30 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     alternarDelegar: () => {
       setDelegarEscolhido(!delegar);
       if (delegar) setErro(''); else mudar(r.responsavel?.uid === uid ? { responsavel: null } : {});
+    },
+    /**
+     * delegar para várias pessoas de uma vez (Vitor, 10/12/2026: "ao marcar delegar, se o usuario selecionar mais de um, ja vira
+     * tarefa em grupo automaticamente, deixa o proprio usuario por ultimo"; só no dev): a primeira marcada faz a tarefa, as outras
+     * entram na tarefa em conjunto; tirar quem faz passa a tarefa para a próxima marcada
+     */
+    delegarVarios: varios && ehNova && !pedido && podeConjunto,
+    escolhidos: [r.responsavel?.uid, ...(r.participantes || []).map(p => p.uid)].filter((x): x is string => !!x),
+    alternarEscolhido(u: string) {
+      const p = acesso.equipe().lista.find(x => x.uid === u);
+      if (!p) return;
+      const pessoaP = { uid: p.uid, nome: p.nome };
+      const outros = (r.participantes || []);
+      if (!r.responsavel) { mudar({ responsavel: pessoaP }); return; }
+      if (r.responsavel.uid === u) {
+        const [proximo, ...resto] = outros;
+        mudar({ responsavel: proximo || null, participantes: resto });
+        if (!resto.length) setConjuntoEscolhido(null);
+        return;
+      }
+      const tem = outros.some(x => x.uid === u);
+      const novos = tem ? outros.filter(x => x.uid !== u) : [...outros, pessoaP];
+      mudar({ participantes: novos });
+      setConjuntoEscolhido(novos.length ? true : null);
     },
     setResponsavel: (uidDoResponsavel: string) => {
       const u = acesso.equipe().lista.find(x => x.uid === uidDoResponsavel);

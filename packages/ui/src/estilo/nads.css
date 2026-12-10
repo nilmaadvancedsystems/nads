@@ -11131,3 +11131,8 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .ini-pdf-quadro:hover .ini-pdf-capa{border-color:var(--accent);}
 .ini-pdf-nome{font-size:var(--fs-12,12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-muted);}
 .tdl-detalhe-rotulo > .popover-wrap:has(.tdl-check-na-caixa){margin-left:auto;}
+/* delegar para várias pessoas (dev, 10/12/2026) */
+.pessoas-fotos{display:inline-flex;}
+.pessoas-fotos > * + *{margin-left:-6px;}
+.pessoas-fotos > *{box-shadow:0 0 0 2px var(--surface);border-radius:50%;}
+.pessoa-lista-dica{margin:4px 10px 6px;}
