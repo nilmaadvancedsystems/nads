@@ -207,6 +207,8 @@ export function useInicioNovo() {
       quando: dataHora(c.nota.em), quandoFoi: tarefas.quandoFoi(c.nota.em, agoraIso),
       // a foto de quem cobrou ou respondeu (pelo uid da tarefa) e a hora, para a central de notificações (10/12/2026)
       em: c.nota.em, pessoa: comFoto(c.pessoa),
+      // todos da tarefa (quem pediu e quem faz), as fotos lado a lado na central (10/12/2026)
+      envolvidos: [c.tarefa.criadaPor, c.tarefa.responsavel].map(comFoto),
       // as empresas da tarefa: o filtro Empresa da central de notificações (10/12/2026)
       empresas: c.tarefa.clientes.map(nomeDoCliente),
     }));
@@ -382,8 +384,10 @@ export function useInicioNovo() {
     /** o PDF da norma da empresa */
     async baixarPdf(id: string) {
       const a = mural.avisos.find(x => x.id === id)?.anexo;
-      const bytes = await avisos.baixar(id).catch(() => null);
-      if (!a || !bytes) { toast('O PDF não foi encontrado.'); return; }
+      // o PDF no Drive (10/12/2026) pode ter sido removido (30 dias) ou ainda estar a caminho: o motivo vem no erro
+      let problema = '';
+      const bytes = await avisos.baixar(id).catch((e: unknown) => { problema = e instanceof Error ? e.message : ''; return null; });
+      if (!a || !bytes) { toast(problema || 'O PDF não foi encontrado.'); return; }
       baixarBytes(bytes, a.nome, 'application/pdf');
     },
     marcarRecebido: (id: string) => avisos.marcarRecebido(id, { uid, nome: meuNome }).then(() => toast('Marcado como recebido.'))

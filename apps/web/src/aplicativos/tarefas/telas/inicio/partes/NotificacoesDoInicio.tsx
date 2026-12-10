@@ -4,7 +4,8 @@
 // o dia da reunião e o link. O admin e o diretor publicam (Novo comunicado), fixam e apagam; todos leem. Em cima da lista,
 // as reuniões (pedidas pelo Sênior ou marcadas pelo Diretor), com o detalhe e as ações à direita (ReunioesDoInicio). O aviso
 // que pede confirmação tem o Recebido; quem escreveu vê quem marcou e quem falta. Só os destinatários veem o aviso.
-import { BotaoFechar, CampoData, Icone, MenuSuspenso, useJanela, useRetorno, Vazio, type NomeIcone } from '@nads/ui';
+import { entregas } from '@nads/core';
+import { BotaoFechar, CampoData, Icone, MenuSuspenso, urlDoLogoNilma, useJanela, useRetorno, Vazio, type NomeIcone } from '@nads/ui';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Propriedade } from '../../financeiro/partes/Propriedade';
@@ -137,7 +138,7 @@ export function DetalheDoComunicado({ c, vm, mural, podeMexer, devNovo }: { c: C
         <div className="registro-props">
           {c.reuniao && <Propriedade icone="calendar" rotulo="Reunião"><b>{c.reuniao}</b></Propriedade>}
           {c.link && <Propriedade icone="link" rotulo="Link"><a href={c.link} target="_blank" rel="noopener noreferrer">{c.link}</a></Propriedade>}
-          {c.anexo && <Propriedade icone="clipe" rotulo="PDF"><button type="button" className="ini-abrir" title="Baixar" onClick={() => void vm.baixarPdf(c.id)}>{c.anexo.nome}</button></Propriedade>}
+          {c.anexo && <Propriedade icone="clipe" rotulo="PDF">{c.anexo.removidoEm ? <span className="hint">{entregas.ANEXO_REMOVIDO}</span> : <button type="button" className="ini-abrir" title="Baixar" onClick={() => void vm.baixarPdf(c.id)}>{c.anexo.nome}</button>}</Propriedade>}
           {c.para && <Propriedade icone="usuario" rotulo="Para"><span>{c.destino}</span></Propriedade>}
         </div>
       )}
@@ -166,7 +167,7 @@ export function DetalheDoComunicado({ c, vm, mural, podeMexer, devNovo }: { c: C
         <Propriedade icone="clock" rotulo="Publicado"><span title={new Date(c.em).toLocaleString('pt-BR')}>{c.quandoFoi}</span></Propriedade>
         {c.reuniao && <Propriedade icone="calendar" rotulo="Reunião"><b>{c.reuniao}</b></Propriedade>}
         {c.link && <Propriedade icone="link" rotulo="Link"><a href={c.link} target="_blank" rel="noopener noreferrer">{c.link}</a></Propriedade>}
-        {c.anexo && <Propriedade icone="clipe" rotulo="PDF"><button type="button" className="ini-abrir" title="Baixar" onClick={() => void vm.baixarPdf(c.id)}>{c.anexo.nome}</button></Propriedade>}
+        {c.anexo && <Propriedade icone="clipe" rotulo="PDF">{c.anexo.removidoEm ? <span className="hint">{entregas.ANEXO_REMOVIDO}</span> : <button type="button" className="ini-abrir" title="Baixar" onClick={() => void vm.baixarPdf(c.id)}>{c.anexo.nome}</button>}</Propriedade>}
         {c.para && <Propriedade icone="usuario" rotulo="Para"><span>{c.destino}</span></Propriedade>}
         {c.acompanha && <Propriedade icone="checkCircle" rotulo="Recebido"><span>{(c.recebidos || []).map(x => x.nome).join(', ') || 'Ninguém ainda'}{c.faltaReceber.length > 0 && <><br /><span className="fraco">Falta: {c.faltaReceber.join(', ')}</span></>}</span></Propriedade>}
       </div>
@@ -189,7 +190,9 @@ interface LinhaDaLista { chave: string; id: string; duvida?: { c: import('@nads/
   /** as empresas da tarefa (só as cobranças têm): o filtro Empresa da central */
   empresas?: string[];
   /** a frase da caixa de entrada (central, 10/12/2026): **autor** ação **objeto**, e o trecho embaixo */
-  autor?: string; acao?: string; objeto?: string; trecho?: string }
+  autor?: string; acao?: string; objeto?: string; trecho?: string;
+  /** todos os envolvidos (as fotos lado a lado) e o aviso geral da direção (a logo da Nilma no lugar da foto; 10/12/2026) */
+  envolvidos?: { uid: string; nome: string }[]; geral?: boolean }
 
 /**
  * As Notificações em lista (modo desenvolvedor, 18/11/2026): as cobranças, as reuniões e os comunicados numa lista só, com os
@@ -212,21 +215,26 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
     titulo: c.texto ? c.texto.split('\n')[0].slice(0, 90) : 'Só chamou', rotulo: enviada ? 'Dúvida enviada' : 'Dúvida recebida',
     quem: enviada ? (c.supervisorNome || 'Os supervisores') : c.juniorNome, quando: quandoDa(c.criadaEm),
     pendente: !enviada && c.aberta && c.estado === 'chamado', selo: <SeloDaChamada c={c} agora={new Date()} />,
-    pessoa: enviada ? (c.supervisorUid ? { uid: c.supervisorUid, nome: c.supervisorNome || '' } : null) : { uid: c.juniorUid, nome: c.juniorNome }, em: c.criadaEm,
+    pessoa: enviada ? (c.supervisorUid ? { uid: c.supervisorUid, nome: c.supervisorNome || '' } : c.supervisorUids[0] ? { uid: c.supervisorUids[0], nome: '' } : null) : { uid: c.juniorUid, nome: c.juniorNome }, em: c.criadaEm,
+    // quem chamou mostra quem foi chamado (Vitor, 10/12/2026: "quando a pessoa chama na mesa alguem, aparece a foto desse alguem")
+    envolvidos: enviada ? (c.supervisorUid ? [] : c.supervisorUids.map(uid => ({ uid, nome: '' }))) : (c.supervisorUid ? [{ uid: c.supervisorUid, nome: c.supervisorNome || '' }] : []),
     autor: enviada ? 'Você' : c.juniorNome, acao: enviada ? 'chamou na mesa' : 'chamou você na mesa', objeto: '', trecho: c.texto || '',
   }));
   const linhas: LinhaDaLista[] = [
     ...duvidas,
     ...vm.cobrancas.map(x => ({ chave: 'c' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: x.icone, titulo: !lugarDosFiltros ? x.curto : x.texto, completo: !lugarDosFiltros ? x.texto : undefined, rotulo: 'Cobrança', quem: '', quando: x.quando, pendente: !!x.aberta,
       selo: x.aberta ? <span className="badge badge-suave badge-warn">Responder</span> : null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em, empresas: x.empresas,
-      autor: x.autor, acao: x.acao, objeto: x.objeto, trecho: x.trecho })),
+      autor: x.autor, acao: x.acao, objeto: x.objeto, trecho: x.trecho, envolvidos: x.envolvidos })),
     ...vm.reunioesNaLista.map(x => ({ chave: 'r' + x.id, id: x.id, tipo: 'reunioes' as const, icone: 'calendar' as NomeIcone, titulo: x.titulo, rotulo: 'Reunião', quem: x.criadaPor.nome, quando: x.quandoTexto,
       pendente: x.minhaPresenca === null && x.acoes.includes('confirmar'), selo: <SeloDaReuniao x={x} />, pessoa: x.criadaPor, em: x.quando,
-      autor: x.criadaPor.nome, acao: 'marcou a reunião', objeto: x.titulo })),
+      autor: x.criadaPor.nome, acao: 'marcou a reunião', objeto: x.titulo, envolvidos: x.participantes })),
     // o comunicado de reunião entra no filtro Reuniões; o detalhe dele é o do comunicado (aberto como aviso)
     ...vm.comunicados.map(x => ({ chave: 'a' + x.id, id: x.id, tipo: (x.tipo === 'reuniao' ? 'reunioes' : 'avisos') as LinhaDaLista['tipo'], comunicado: true, icone: (x.fixado ? 'mapaPin' : ICONE_DO_TIPO[x.tipo || 'aviso']) as NomeIcone, titulo: x.tituloNaLista, rotulo: x.tipoRotulo, quem: x.por, quando: x.quandoFoi,
       pendente: !!x.precisaReceber, selo: x.precisaReceber ? <span className="badge badge-suave badge-warn">Marcar recebido</span> : x.fixado ? <span className="badge badge-suave">Fixado</span> : null, pessoa: x.porUid ? { uid: x.porUid, nome: x.por } : null, em: x.em,
-      autor: x.por, acao: 'publicou ' + (x.tipoRotulo || 'um aviso').toLowerCase(), objeto: x.tituloNaLista, trecho: x.titulo ? x.texto : '' })),
+      autor: x.por, acao: 'publicou ' + (x.tipoRotulo || 'um aviso').toLowerCase(), objeto: x.tituloNaLista, trecho: x.titulo ? x.texto : '',
+      // o aviso para todos é da direção: a logo da contabilidade (Vitor, 10/12/2026: "MENOS AVISOS DA DIRECAO, avisos gerais");
+      // para um setor ou pessoas, as fotos de quem recebe
+      geral: !x.para || x.para.tipo === 'todos', envolvidos: x.para?.tipo === 'pessoas' ? x.para.pessoas : [] })),
   ];
   // na central de notificações (a janela do sino, 10/12/2026: "coloca uma barra de pesquisa, coloca algo que mostra so as
   // notificacoes de hoje"): a busca própria (no Início vale a do alto) e o Hoje
@@ -374,7 +382,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
               return (
                 <article key={l.chave} className={'inbox-item' + (lida ? '' : ' nao-lida') + (aqui ? ' aberta' : '')}>
                   <span className="inbox-ponto" aria-label={lida ? undefined : 'Não lida'} />
-                  {l.pessoa?.uid ? <FotoDaLinha p={vm.comFoto(l.pessoa)} icone={l.icone} /> : <span className="notif-icone"><Icone nome={l.icone} /></span>}
+                  <FotosDaLinha l={l} comFoto={vm.comFoto} eu={vm.eu} />
                   <div className="inbox-corpo">
                     <button type="button" className="inbox-frase" onClick={() => clicar(l)} title={l.completo}>
                       {l.autor ? <><b>{l.autor.split(' ')[0]}</b> {l.acao}{l.objeto ? <> <b>{l.objeto}</b></> : null}</> : <b>{l.titulo}</b>}
@@ -436,11 +444,51 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
   );
 }
 
+/**
+ * As fotos da notificação na caixa de entrada (Vitor, 10/12/2026: "Todo usuario envolvido naquela tarefa, ou aviso aparece a
+ * foto"): a principal grande e as outras pessoas envolvidas (sem a própria pessoa) pequenas, sobrepostas embaixo; o aviso geral
+ * da direção leva a logo da Nilma.
+ */
+function FotosDaLinha({ l, comFoto, eu }: { l: LinhaDaLista; comFoto: (p: { uid: string; nome: string }) => { nome: string; foto: string | null; iniciais: string }; eu: string }) {
+  if (l.geral) {
+    return (
+      <span className="notif-foto notif-foto-logo" title="Nilma Contabilidade">
+        <img src={urlDoLogoNilma()} alt="" />
+        <span className="notif-foto-tipo" aria-hidden="true"><Icone nome={l.icone} /></span>
+      </span>
+    );
+  }
+  const principal = l.pessoa?.uid ? l.pessoa : null;
+  const vistos = new Set([principal?.uid, eu]);
+  const outros = (l.envolvidos || []).filter(p => p.uid && !vistos.has(p.uid) && (vistos.add(p.uid), true));
+  if (!principal && !outros.length) return <span className="notif-icone"><Icone nome={l.icone} /></span>;
+  const [primeira, ...resto] = principal ? [principal, ...outros] : outros;
+  return (
+    <span className="notif-fotos">
+      <FotoDaLinha p={comFoto(primeira)} icone={l.icone} />
+      {resto.length > 0 && (
+        <span className="notif-fotos-outros">
+          {resto.slice(0, 3).map(p => { const f = comFoto(p); return (
+            <span key={p.uid} className="notif-foto-mini" title={f.nome}>{f.foto ? <img src={f.foto} alt="" /> : iniciaisLimpas(f.nome)}</span>
+          ); })}
+          {resto.length > 3 && <span className="notif-foto-mini mais">+{resto.length - 3}</span>}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** As iniciais sem o que vem entre parênteses ("Felipe (exemplo)" → "F", não "F("). */
+function iniciaisLimpas(nome: string): string {
+  const partes = nome.replace(/\([^)]*\)/g, ' ').trim().split(/\s+/).filter(Boolean);
+  return ((partes[0]?.[0] || '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase() || '?';
+}
+
 /** A foto de quem a notificação envolve (Vitor, 10/12/2026: "usar foto de perfil quando envolver outro usuario"), com o ícone do tipo no canto. */
 function FotoDaLinha({ p, icone }: { p: { nome: string; foto: string | null; iniciais: string }; icone: NomeIcone }) {
   return (
     <span className="notif-foto" title={p.nome}>
-      {p.foto ? <img src={p.foto} alt="" /> : <span className="notif-foto-iniciais">{p.iniciais}</span>}
+      {p.foto ? <img src={p.foto} alt="" /> : <span className="notif-foto-iniciais">{iniciaisLimpas(p.nome) !== '?' ? iniciaisLimpas(p.nome) : p.iniciais}</span>}
       <span className="notif-foto-tipo" aria-hidden="true"><Icone nome={icone} /></span>
     </span>
   );

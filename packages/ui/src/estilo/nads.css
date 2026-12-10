@@ -11081,3 +11081,11 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .toggle-lampada .toggle-switch:hover .toggle-track{box-shadow:none !important;}
 .toggle-lampada .toggle-switch:hover .toggle-knob{filter:drop-shadow(0 0 3px #FFC83D88);}
 @media (prefers-reduced-motion:reduce){.toggle-lampada .toggle-switch[aria-checked="true"] .toggle-knob{animation:none !important;}}
+/* as fotos de todos os envolvidos na caixa de entrada (10/12/2026): a principal e as outras pequenas, sobrepostas embaixo;
+   o aviso geral da direção com a logo da Nilma */
+.notif-fotos{display:inline-flex;flex-direction:column;align-items:center;gap:4px;width:36px;}
+.notif-fotos-outros{display:inline-flex;margin-left:6px;}
+.notif-foto-mini{width:20px;height:20px;border-radius:50%;margin-left:-6px;border:2px solid var(--surface);background:var(--accent-soft,rgba(46,125,50,.12));color:var(--accent);font-size:9px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;}
+.notif-foto-mini img{width:100%;height:100%;object-fit:cover;}
+.notif-foto-mini.mais{background:var(--surface-3);color:var(--ink-2);}
+.notif-foto-logo img{background:#fff;object-fit:contain;padding:4px;border:1px solid var(--border);}
