@@ -11,7 +11,8 @@ import { suporte } from '@nads/core';
 import { useBalaoDoSuporte } from './useBalaoDoSuporte';
 import { JanelaDaConversa } from './JanelaDaConversa';
 import { AbaDoWhatsapp, AvisoDoCliente } from './ClientesNoWhatsapp';
-import { useClientesNoWhatsapp } from './useClientesNoWhatsapp';
+import { ABRIR_A_CONVERSA, useClientesNoWhatsapp } from './useClientesNoWhatsapp';
+import { PedidosDeAtendimento } from './AtendimentoDoZap';
 import { BotaoDaMesaNoSuporte } from '../../casca/mesa/BotaoDaMesa';
 
 /** O tempo do "digitando" antes de cada fala do suporte. */
@@ -83,6 +84,9 @@ export function BalaoDoSuporte() {
   // no módulo WhatsApp a mensagem nova já aparece na lista: sem o aviso em cima do campo
   const noModulo = useLocation().pathname.startsWith('/tarefas/whatsapp');
   const abrirCliente = (id: string) => { zap.abrir(id); setAba('whatsapp'); vm.abrir(); };
+  // o Aceitar do pedido de atendimento (10/12/2026): assume e abre a conversa (no módulo, se ele está aberto; senão, aqui)
+  const aceitar = (id: string) => { zap.aceitarAtendimento(id); if (noModulo) window.dispatchEvent(new CustomEvent(ABRIR_A_CONVERSA, { detail: id })); else abrirCliente(id); };
+  const pedidos = <PedidosDeAtendimento vm={zap} aceitar={aceitar} />;
   const idArquivo = useId();
   const corpo = useRef<HTMLDivElement>(null);
   // a cada resposta (e ao abrir), o suporte "digita" um instante antes de falar
@@ -126,7 +130,7 @@ export function BalaoDoSuporte() {
       {!vm.aberto && noBotao > 0 && <span className={'suporte-botao-qtd' + (vm.paraResponder || zap.quantos ? ' responder' : vm.paraTestar ? ' testar' : '')} aria-hidden="true">{noBotao}</span>}
     </button>
   );
-  if (!vm.aberto) return <>{botao}{!noModulo && <AvisoDoCliente vm={zap} abrir={abrirCliente} />}{janelaDaConversa}</>;
+  if (!vm.aberto) return <>{botao}{pedidos}{!noModulo && !zap.pedidos.length && <AvisoDoCliente vm={zap} abrir={abrirCliente} />}{janelaDaConversa}</>;
   const p = vm.passo;
   return (
     <>

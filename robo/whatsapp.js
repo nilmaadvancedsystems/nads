@@ -446,7 +446,7 @@ async function enviar(numero, conteudo, responder, quem) {
   // primeiro arquivo; o arquivo sozinho (sem legenda) vai como está
   const comNome = Object.assign({}, conteudo, quem && quem.encaminhada ? { contextInfo: { isForwarded: true, forwardingScore: 1 } } : {});
   // a resposta da pessoa, pela conversa do nads, sai com o nome dela (08/12/2026)
-  const titulo = t => (quem && quem.comNome ? W.comNomeDaPessoa(t, quem.por) : W.comCabecalho(t));
+  const titulo = t => (quem && quem.comNome ? W.comNomeDaPessoa(t, quem.por, quem.setor || '') : W.comCabecalho(t));
   if (typeof comNome.text === 'string') comNome.text = titulo(comNome.text);
   if (typeof comNome.caption === 'string' && comNome.caption.trim()) comNome.caption = titulo(comNome.caption);
   const msg = await (quem && quem.citada ? sock.sendMessage(achado.jid, comNome, { quoted: quem.citada }) : sock.sendMessage(achado.jid, comNome));
@@ -542,12 +542,14 @@ async function atenderPedido(p, ref, anexo) {
   // com o PDF, a mensagem vai de legenda dele (uma mensagem só, como o Acessórias)
   // a resposta da equipe pela tela Conversas (28/11/2026): conta no freio de resposta e fica na conversa como da equipe
   const daEquipe = p.origem === 'conversa' || p.origem === 'tarefa';
+  // com o atendimento aberto, a assinatura leva o setor ("Felipe · Contábil", 10/12/2026)
+  const setor = p.origem === 'conversa' ? setorAberto(daConversa) : '';
   let idDaMensagem;
   try {
     idDaMensagem = await emOrdem(() => enviar(numero, especial ? W.conteudoDoEspecial(especial) : arquivo && arquivo.mime === 'video/mp4' ? { video: arquivo.buffer, mimetype: arquivo.mime, caption: texto } : arquivo && /^audio\//.test(arquivo.mime) ? { audio: arquivo.buffer, mimetype: arquivo.mime } : arquivo && /^image\//.test(arquivo.mime) ? { image: arquivo.buffer, mimetype: arquivo.mime, caption: texto } : arquivo
       ? { document: arquivo.buffer, mimetype: arquivo.mime, fileName: arquivo.nome, caption: texto }
       // a conversa nova não é resposta: vai no ritmo dos envios (o intervalo maior e o limite do chip)
-      : { text: texto }, daEquipe && !p.nova, daEquipe ? { de: 'equipe', por: String(p.criadoPor || ''), comNome: p.origem === 'conversa', ...(especial ? { especial } : {}), ...(encaminhada ? { encaminhada: true } : {}), ...(grupo ? { jid: grupo } : {}), ...(alvo ? { citada: { key: chaveDaMensagem(daConversa, alvo), message: { conversation: alvo.texto } }, cita: { texto: String(alvo.texto).slice(0, 160), quem: alvo.por || (alvo.de === 'cliente' ? '' : 'Robô') } } : {}), uid: p.origem === 'conversa' ? String(p.criadoPorUid || '') : '', empresa: p.origem === 'conversa' && p.codigo ? { codigo: String(p.codigo), nome: String(p.clienteNome || ''), clienteId: String(p.clienteId || (cliente && cliente.id) || '') } : null, arquivo: arquivo ? arquivo.nome : '' } : { nome: p.clienteId ? String(p.clienteNome || '') : '' }));
+      : { text: texto }, daEquipe && !p.nova, daEquipe ? { de: 'equipe', por: String(p.criadoPor || ''), comNome: p.origem === 'conversa', setor, ...(especial ? { especial } : {}), ...(encaminhada ? { encaminhada: true } : {}), ...(grupo ? { jid: grupo } : {}), ...(alvo ? { citada: { key: chaveDaMensagem(daConversa, alvo), message: { conversation: alvo.texto } }, cita: { texto: String(alvo.texto).slice(0, 160), quem: alvo.por || (alvo.de === 'cliente' ? '' : 'Robô') } } : {}), uid: p.origem === 'conversa' ? String(p.criadoPorUid || '') : '', empresa: p.origem === 'conversa' && p.codigo ? { codigo: String(p.codigo), nome: String(p.clienteNome || ''), clienteId: String(p.clienteId || (cliente && cliente.id) || '') } : null, arquivo: arquivo ? arquivo.nome : '' } : { nome: p.clienteId ? String(p.clienteNome || '') : '' }));
   } catch (err) {
     // no limite do chip, o pedido que pode esperar volta para a fila (30/11/2026, os documentos do DP): o vigia tenta de
     // novo depois de ESPERA_NO_FREIO_MS, em vez de dar erro
@@ -560,6 +562,8 @@ async function atenderPedido(p, ref, anexo) {
   if (ref && ref.path) registrarConversa(numero, ref.path);
   // respondido pelo nads: a conversa fica com esta pessoa (o robô não se mete)
   if (p.origem === 'conversa' && p.criadoPorUid && !grupo) gravarAtendimento(numero, Object.assign({}, W.CONVERSA_NOVA, atendimentos[numero] || {}, { pessoa: { uid: String(p.criadoPorUid), em: Date.now() } }));
+  // respondeu sem aceitar o pedido: vale como aceito (o pedido sai da tela; o cliente já está falando com a pessoa)
+  if (p.origem === 'conversa' && p.criadoPorUid && W.pedidoNaTela(W.lerAtendimento(daConversa && daConversa.atendimento), String(p.criadoPorUid))) await aceitarSemAvisar(String(p.conversa), String(p.criadoPorUid), String(p.criadoPor || '')).catch(err => st.log('whatsapp: não marquei o aceite -', err.message));
   if (arquivo && anexo && !p.boleto) await anexo.apagar().catch(() => {});
   st.log('whatsapp: mandou para', p.clienteNome || R.numeroFormatado(numero));
   return { status: 'enviado', enviadoEm: agoraIso(), whatsappId: idDaMensagem, de: estado.numero, ...(arquivo ? { anexoEnviado: arquivo.nome } : {}) };
@@ -913,7 +917,7 @@ async function atenderAcao(p) {
     await mudarConversa(String(p.conversa), () => ({ naoLidas: 0 }));
     return feito;
   }
-  if (p.acao === 'transferir' || p.acao === 'encerrar') { await mudarOAtendimento(p, c); return feito; }
+  if (p.acao === 'transferir' || p.acao === 'encerrar' || p.acao === 'aceitar') { await mudarOAtendimento(p, c); return feito; }
   const m = (c.mensagens || []).find(x => x.wid && x.wid === p.mensagem);
   if (!m || m.apagada) throw new Error('não achei a mensagem');
   const key = chaveDaMensagem(c, m);
@@ -930,7 +934,7 @@ async function atenderAcao(p) {
     if (m.de !== 'equipe' || m.midia || !texto) throw new Error('essa mensagem não dá para editar');
     if (Date.now() - Date.parse(m.em) > W.EDITAR_ATE_MS) throw new Error('o WhatsApp só deixa editar por 15 minutos');
     evento.mudar.texto = texto;
-    await sock.sendMessage(jid, { text: m.por === 'Celular' ? texto : W.comNomeDaPessoa(texto, m.por || ''), edit: key });
+    await sock.sendMessage(jid, { text: m.por === 'Celular' ? texto : W.comNomeDaPessoa(texto, m.por || '', setorAberto(c)), edit: key });
   } else if (p.acao === 'fixar' || p.acao === 'desafixar') {
     // fixar no alto da conversa (09/12/2026), para os dois lados, por 7 dias
     const fixa = p.acao === 'fixar';
@@ -1331,6 +1335,20 @@ async function mudarOAtendimento(p, c) {
   const id = String(p.conversa);
   const por = String(p.criadoPor || 'Equipe').slice(0, 80);
   const agora = new Date();
+  if (p.acao === 'aceitar') {
+    // o pedido na tela (10/12/2026): quem aceita passa a cuidar sozinho e o cliente fica sabendo
+    const uid = String(p.criadoPorUid || '');
+    if (!uid) throw new Error('não sei quem aceitou');
+    if (a.aceitoPor) {
+      if (a.aceitoPor.uid === uid) return;
+      throw new Error((a.aceitoPor.nome || 'outra pessoa') + ' já aceitou este atendimento');
+    }
+    await mudarConversa(id, x => Object.assign({ atendimento: W.atendimentoAceito(a, { uid, nome: por }, agora), pessoas: W.pessoasDaConversa(x.pessoas, [uid]) }, W.espera([uid])));
+    const pode = chaves.liberado || numerosDeTeste().some(t => W.mesmoNumero(t, c.numero));
+    if (pode) await emOrdem(() => enviar(c.numero, { text: W.textoDoAceito(a.protocolo, a.setor, por) }, true));
+    st.log('whatsapp: protocolo ' + a.protocolo + ' aceito por ' + por);
+    return;
+  }
   if (p.acao === 'transferir') {
     if (!W.ehSetor(p.setor)) throw new Error('setor inválido');
     let uids;
@@ -1348,6 +1366,20 @@ async function mudarOAtendimento(p, c) {
     return;
   }
   await encerrarOAtendimento(id, c, a, agora, por, 'equipe');
+}
+
+/** O setor do atendimento aberto da conversa ('Contábil'; '' sem atendimento aberto), para a assinatura. */
+function setorAberto(c) {
+  const a = c ? W.lerAtendimento(c.atendimento) : null;
+  return a && a.status === 'aberto' ? W.NOME_DO_SETOR[a.setor] : '';
+}
+
+/** A resposta pela conversa sem o Aceitar: a pessoa assume o atendimento em silêncio. */
+async function aceitarSemAvisar(id, uid, nome) {
+  await mudarConversa(id, c => {
+    const a = W.lerAtendimento(c.atendimento);
+    return a && a.status === 'aberto' && !a.aceitoPor ? { atendimento: W.atendimentoAceito(a, { uid, nome }, new Date()) } : null;
+  });
 }
 
 /** Encerra o protocolo, avisa o cliente e (encerrado pela equipe, com a chave avaliacao) pergunta a nota. */

@@ -47,9 +47,10 @@ export function falandoComAPessoa(guardada: { pessoa?: { uid: string; em: number
 }
 
 /** A mensagem escrita pela pessoa sai com o nome dela (08/12/2026: "coloca o nome da pessoa"), não com o do autoatendimento. */
-export function comNomeDaPessoa(t: string, por: string): string {
+// Com o atendimento aberto, o setor vem junto (10/12/2026: "fique sempre com o nome la 'contabil Felipe'"): "Felipe · Contábil".
+export function comNomeDaPessoa(t: string, por: string, setor = ''): string {
   const nome = por.trim().split(/[\s.]+/)[0].replace(/[*_~]/g, '') || 'Equipe';
-  return '*' + nome + ' · Nilma Contabilidade*\n\n' + t.trim();
+  return '*' + nome + (setor ? ' · ' + setor : '') + ' · Nilma Contabilidade*\n\n' + t.trim();
 }
 
 // ---------- passar para a IA (08/12/2026: "coisas que o robo poderia responder, ter a opcao de encaminhar pra IA") ----------

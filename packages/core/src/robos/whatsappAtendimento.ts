@@ -459,7 +459,9 @@ export function comEvento(mensagens: readonly MensagemDaConversa[], e: Pick<Even
 export const TIPO_DA_ACAO = 'whatsapp-acao';
 export type AcaoNaConversa = { acao: 'reagir'; mensagem: string; emoji: string } | { acao: 'apagar'; mensagem: string } | { acao: 'editar'; mensagem: string; texto: string } | { acao: 'fixar' | 'desafixar'; mensagem: string } | { acao: 'lidas' }
   /** o protocolo (10/12/2026): passar para outro setor (ou para uma pessoa dele) e encerrar */
-  | { acao: 'transferir'; setor: SetorQueResponde; pessoa?: string } | { acao: 'encerrar' };
+  | { acao: 'transferir'; setor: SetorQueResponde; pessoa?: string } | { acao: 'encerrar' }
+  /** o pedido na tela aceito (10/12/2026): a pessoa assume e o cliente é avisado */
+  | { acao: 'aceitar' };
 /** a mensagem fixada no alto da conversa fica 7 dias, como o padrão do WhatsApp */
 export const FIXAR_POR_S = 7 * 86400;
 /** o WhatsApp deixa editar por 15 minutos */

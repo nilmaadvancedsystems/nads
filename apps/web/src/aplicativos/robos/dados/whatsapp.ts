@@ -141,15 +141,17 @@ export function criarWhatsappMemoria(): RepoWhatsapp {
     ouvirMinhas: (_deTodos, aoMudar) => ouvir(() => aoMudar(conversas.filter(c => esperando.includes(c.id)))),
     ouvirRecentes: (_todas, _quantas, aoMudar) => ouvir(() => aoMudar(conversas)),
     async baixarArquivo(_c, m) { await esperar(900); return m === 'foto' ? FOTO_DE_EXEMPLO : m === 'som' ? somDeExemplo() : 'data:text/plain,exemplo'; },
-    async agir(id, a) {
+    async agir(id, a, por) {
       await esperar(300);
       conversas = conversas.map(c => {
         if (c.id !== id) return c;
         if (a.acao === 'lidas') return { ...c, naoLidas: 0 };
         // o protocolo de exemplo (10/12/2026): transferir e encerrar como o robô faria
-        if (a.acao === 'transferir' || a.acao === 'encerrar') {
+        if (a.acao === 'transferir' || a.acao === 'encerrar' || a.acao === 'aceitar') {
           const at = c.atendimento;
           if (!at || at.status !== 'aberto') return c;
+          // o Aceitar do exemplo: quem está na tela assume (o exemplo não tem uid)
+          if (a.acao === 'aceitar') return { ...c, atendimento: r.atendimentoAceito(at, { uid: 'exemplo', nome: por }, new Date()) };
           return a.acao === 'encerrar'
             ? { ...c, atendimento: r.atendimentoEncerrado(at, new Date(), 'Você', 'equipe') }
             : { ...c, atendimento: r.atendimentoEncaminhado(at, a.setor, a.pessoa ? [a.pessoa] : [], new Date(), 'Você') };

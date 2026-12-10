@@ -209,9 +209,11 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     const { db, sock } = cenario({ autoatendimento: true, conversas: true, empresaDeTeste: '123' });
     db.runTransaction = async fn => fn({ get: r => r.get(), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d) });
     db._docs.set('usuarios/u2', { nome: 'Nilma', nivel: 'diretor', roles: ['admin', 'staff'] });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'], nivel: 'senior' });
     const idConversa = 'solicitacoesEmail/' + W.idDaConversa(CELULAR_DO_TESTE);
     const doc = () => db._docs.get(idConversa) || {};
     const ultimo = () => String(sock.mandadas[sock.mandadas.length - 1].text || '');
+    let erro = '';
     const [p1, p2] = [1, 2].map(n => W.protocoloFormatado(Number(W.proximoProtocolo(null, new Date()).protocolo.slice(0, 4)), n));
     await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
     verdade('o menu tem os três setores', /4️⃣ Falar com o Fiscal[\s\S]*5️⃣ Falar com o Contábil[\s\S]*6️⃣ Falar com o DP/.test(ultimo()));
@@ -227,16 +229,33 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     await Z.atenderAcao({ acao: 'transferir', setor: 'contabil', pessoa: 'u1', conversa: W.idDaConversa(CELULAR_DO_TESTE), criadoPor: 'Nilma', criadoPorUid: 'u2' });
     igual('transferido para o Vitor', [doc().atendimento.setor, doc().atendimento.responsaveis, doc().esperaDe], ['contabil', ['u1'], ['u1']]);
     verdade('o cliente sabe com quem ficou', ultimo().includes('encaminhado para o *Contábil*, com Vitor'));
+    verdade('transferido, o pedido fica na tela do Vitor (ninguém aceitou)', W.pedidoNaTela(W.lerAtendimento(doc().atendimento), 'u1'));
+    // o pedido na tela (10/12/2026): o Vitor aceita; o cliente sabe; outra pessoa não aceita por cima
+    await Z.atenderAcao({ acao: 'aceitar', conversa: W.idDaConversa(CELULAR_DO_TESTE), criadoPor: 'Vitor Hugo', criadoPorUid: 'u1' });
+    igual('aceito pelo Vitor', [doc().atendimento.aceitoPor.uid, doc().atendimento.responsaveis, doc().esperaDe], ['u1', ['u1'], ['u1']]);
+    verdade('o cliente recebe o aceite', ultimo().includes('*Vitor*, do *Contábil*, já está com o seu atendimento *nº ' + p1 + '*'));
+    erro = '';
+    try { await Z.atenderAcao({ acao: 'aceitar', conversa: W.idDaConversa(CELULAR_DO_TESTE), criadoPor: 'Nilma', criadoPorUid: 'u2' }); } catch (e) { erro = e.message; }
+    igual('já aceito por outro: não aceita por cima', erro, 'Vitor Hugo já aceitou este atendimento');
+    const resposta = W.pedidoDaEquipe(W.lerConversa(W.idDaConversa(CELULAR_DO_TESTE), doc()), 'Já vejo isso.', { nome: 'Vitor Hugo', email: '', uid: 'u1' });
+    await Z.atenderPedido(resposta, await db.collection('solicitacoesEmail').add(resposta), null);
+    igual('a resposta sai assinada com o setor', ultimo(), '*Vitor · Contábil · Nilma Contabilidade*\n\nJá vejo isso.');
     await Z.atenderAcao({ acao: 'encerrar', conversa: W.idDaConversa(CELULAR_DO_TESTE), criadoPor: 'Nilma', criadoPorUid: 'u2' });
     igual('encerrado pela equipe', [doc().atendimento.status, doc().atendimento.motivo, doc().atendimento.encerradoPor, doc().esperaDe], ['encerrado', 'equipe', 'Nilma', []]);
     verdade('o cliente recebe o encerramento', ultimo().includes('*nº ' + p1 + '* foi encerrado'));
-    let erro = '';
+    erro = '';
     try { await Z.atenderAcao({ acao: 'encerrar', conversa: W.idDaConversa(CELULAR_DO_TESTE), criadoPor: 'Nilma', criadoPorUid: 'u2' }); } catch (e) { erro = e.message; }
     igual('encerrar de novo: não tem atendimento aberto', erro, 'a conversa não tem atendimento aberto');
     // outro pedido: protocolo novo, o antigo vai para a lista
     await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
     await Z.receber(texto(CELULAR_DO_TESTE, '6'));
     igual('o 6 abre outro protocolo com o DP; o encerrado vai para os antigos', [doc().atendimento.protocolo, doc().atendimento.setor, doc().atendimentos.map(a => a.protocolo)], [p2, 'dp', [p1]]);
+    // respondeu pela conversa sem o Aceitar: vale como aceito, sem outra mensagem ao cliente
+    const doDp = doc().atendimento.responsaveis[0];
+    const direto = W.pedidoDaEquipe(W.lerConversa(W.idDaConversa(CELULAR_DO_TESTE), doc()), 'Oi! Sou do DP.', { nome: 'Nilma', email: '', uid: doDp });
+    const mandadasAntes = sock.mandadas.length;
+    await Z.atenderPedido(direto, await db.collection('solicitacoesEmail').add(direto), null);
+    igual('respondeu sem aceitar: aceito em silêncio', [doc().atendimento.aceitoPor && doc().atendimento.aceitoPor.uid, sock.mandadas.length - mandadasAntes], [doDp, 1]);
     // 3 dias sem resposta do cliente depois da última mensagem do robô: encerra sozinho
     igual('antes dos 3 dias, nada', await Z.rodarEncerramentos(Date.now() + 60000), 0);
     igual('depois dos 3 dias, encerra', await Z.rodarEncerramentos(Date.now() + W.ENCERRA_SEM_RESPOSTA_MS + 60000), 1);

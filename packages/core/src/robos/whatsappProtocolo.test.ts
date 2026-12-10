@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { conversaComMensagem, lerConversa } from './whatsappAtendimento';
+import { comNomeDaPessoa } from './whatsappParaAPessoa';
+import * as P from './whatsappProtocolo';
 import {
   atendimentoAberto, atendimentoEncaminhado, atendimentoEncerrado, deveEncerrarSozinho, ENCERRA_SEM_RESPOSTA_MS, lerAtendimento, protocoloFormatado,
   proximoProtocolo, quemRecebeOAtendimento, textoDoEncaminhado, textoDoEncerrado, textoDoProtocoloAberto,
@@ -76,5 +78,31 @@ describe('o protocolo do atendimento (10/12/2026)', () => {
     const tela = lerConversa('whatsapp-conversa-553899991234', doc);
     expect(tela.atendimento?.protocolo).toBe('2026-000010');
     expect(tela.atendimentos).toEqual([]);
+  });
+
+  it('o pedido na tela: aceito, fica com a pessoa e o nome "Contábil · Felipe"; transferido, pede de novo', () => {
+    const agora = new Date('2026-12-10T18:40:00Z');
+    const nomeDe = (u: string) => ({ u1: 'Felipe Souza', u2: 'Ana', u3: 'Bruno' } as Record<string, string>)[u] || '';
+    const aberto = P.atendimentoAberto('2026-000001', 'contabil', ['u1'], agora);
+    expect(P.pedidoNaTela(aberto, 'u1')).toBe(true);
+    expect(P.pedidoNaTela(aberto, 'u2')).toBe(false);
+    expect(P.nomeDoAtendimento(aberto, nomeDe)).toBe('Contábil · Felipe');
+    expect(P.nomeDoAtendimento(P.atendimentoAberto('2026-000001', 'fiscal', ['u2', 'u3'], agora), nomeDe)).toBe('Fiscal');
+    const aceito = P.atendimentoAceito(P.atendimentoAberto('2026-000001', 'contabil', ['u1', 'u3'], agora), { uid: 'u3', nome: 'Bruno Lima' }, agora);
+    expect(aceito.responsaveis).toEqual(['u3']);
+    expect(P.pedidoNaTela(aceito, 'u3')).toBe(false);
+    expect(P.nomeDoAtendimento(aceito, nomeDe)).toBe('Contábil · Bruno');
+    expect(aceito.passos.map(p => p.tipo)).toEqual(['aberto', 'aceito']);
+    // gravado e lido de volta
+    expect(P.lerAtendimento(JSON.parse(JSON.stringify(aceito)))?.aceitoPor).toEqual({ uid: 'u3', nome: 'Bruno Lima', em: agora.toISOString() });
+    const passado = P.atendimentoEncaminhado(aceito, 'fiscal', ['u2'], agora, 'Bruno');
+    expect(passado.aceitoPor).toBeUndefined();
+    expect(P.pedidoNaTela(passado, 'u2')).toBe(true);
+    expect(P.textoDoAceito('2026-000001', 'contabil', 'Felipe Souza')).toBe('✅ *Felipe*, do *Contábil*, já está com o seu atendimento *nº 2026-000001*. Pode falar por aqui.');
+  });
+
+  it('a assinatura da resposta leva o setor do atendimento aberto', () => {
+    expect(comNomeDaPessoa('oi', 'Felipe Souza', 'Contábil')).toBe('*Felipe · Contábil · Nilma Contabilidade*\n\noi');
+    expect(comNomeDaPessoa('oi', 'Felipe Souza')).toBe('*Felipe · Nilma Contabilidade*\n\noi');
   });
 });

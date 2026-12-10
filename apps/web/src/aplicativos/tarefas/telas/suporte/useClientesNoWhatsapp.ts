@@ -18,7 +18,9 @@ const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_ARQUIVOS = 10;
 const POR_VEZ = 100;
 const LINK_VALE_MS = 25 * 60 * 1000;
-export const REACOES = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+/** o evento que abre a conversa no módulo WhatsApp (o detail é o id) */
+export const ABRIR_A_CONVERSA = 'zap-abrir-conversa';
+export const REACOES =['👍', '❤️', '😂', '😮', '😢', '🙏'];
 export type FiltroDasConversas = 'todas' | 'nao-lidas' | 'favoritas' | 'grupos' | 'atendimentos' | 'arquivadas' | `lista:${string}`;
 /** uma lista de conversas da pessoa (o "+" dos filtros) */
 export interface ListaDeConversas { id: string; nome: string; conversas: string[] }
@@ -119,6 +121,15 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   const [comAIa, setComAIa] = useState('');
   const [arquivos, setArquivos] = useState<Readonly<Record<string, ArquivoBuscado>>>({});
   const [erro, setErro] = useState('');
+  /** os pedidos de atendimento deixados para depois (conversa|protocolo → até quando, em ms) */
+  const [adiados, setAdiados] = useGuardado<Record<string, number>>('zap-pedidos-adiados', {});
+  // o Aceitar do cartão, com o módulo aberto: a conversa abre nele (o cartão fica no balão, que tem outro estado)
+  useEffect(() => {
+    if (!ligada) return;
+    const abrirPeloPedido = (e: Event) => { const id = (e as CustomEvent<string>).detail; if (id) setIdAberta(id); };
+    window.addEventListener(ABRIR_A_CONVERSA, abrirPeloPedido);
+    return () => window.removeEventListener(ABRIR_A_CONVERSA, abrirPeloPedido);
+  }, [ligada]);
   useEffect(() => (nome ? repo.ouvirMinhas(deTodos, setEsperando) : undefined), [repo, nome, deTodos]);
   useEffect(() => (ligada && nome ? repo.ouvirRecentes(admin, quantas, setRecentes, e => { setRecentes([]); setErro(e); }) : undefined), [repo, ligada, nome, admin, quantas]);
 
@@ -252,9 +263,15 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   // os protocolos abertos com esta pessoa (para o admin, todos), 10/12/2026
   const meuUid = equipe.find(p => p.nome === nome)?.uid || '';
   const meuAtendimento = (c: robos.ConversaNaTela) => c.atendimento?.status === 'aberto' && (admin || c.atendimento.responsaveis.includes(meuUid));
+  const nomeDe = (uid: string) => equipe.find(p => p.uid === uid)?.nome || '';
+  // o pedido na tela (10/12/2026: "quero que encaminhe para a pessoa com um pedido na tela dela"): os atendimentos que esperam o
+  // Aceitar desta pessoa. Nos exemplos o protocolo não tem uid de ninguém: vale para quem está na tela
+  const paraMim = (c: robos.ConversaNaTela) => robos.pedidoNaTela(c.atendimento, meuUid) || (repo.exemplos && c.atendimento?.status === 'aberto' && !c.atendimento.aceitoPor && !c.atendimento.responsaveis.length);
+  const agoraMs = Date.now();
+  const pedidos = todas.filter(c => paraMim(c) && !((adiados[c.id + '|' + c.atendimento?.protocolo] || 0) > agoraMs));
   const naLista = (c: robos.ConversaNaTela) => ({
-    /** o setor do protocolo aberto, para o selo na lista */
-    setor: c.atendimento?.status === 'aberto' ? robos.NOME_DO_SETOR[c.atendimento.setor] : '',
+    /** o setor e quem cuida do protocolo aberto ("Contábil · Felipe"), para o selo na lista */
+    setor: c.atendimento?.status === 'aberto' ? robos.nomeDoAtendimento(c.atendimento, nomeDe) : '',
     id: c.id, empresa: c.empresa, inicial: inicial(c.empresa), foto: c.foto, espera: meEsperam.has(c.id), naoLidas: visto(c) ? 0 : c.naoLidas, nova: naoVista(c), fixada: fixadas.includes(c.id), favorita: favoritas.includes(c.id), silenciada: silenciadas.includes(c.id), arquivada: arquivadas.includes(c.id), marcada: marcadas.includes(c.id), grupo: c.grupo,
     /** a última é nossa: os tiques antes do texto */
     nossa: c.ultimaDe !== 'cliente' && !meEsperam.has(c.id), tique: c.mensagens[c.mensagens.length - 1]?.tique || '',
@@ -315,6 +332,21 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     /** quem pode receber a transferência: a equipe ativa, com o setor */
     equipe,
     transferirAtendimento: (setor: robos.SetorQueResponde, pessoa = '') => { if (aberta) void repo.agir(aberta.id, { acao: 'transferir', setor, ...(pessoa ? { pessoa } : {}) }, nome).then(() => toast('Transferindo o atendimento para o ' + robos.NOME_DO_SETOR[setor] + '…')).catch(naoConsegui('transferir')); },
+    /** os pedidos de atendimento na tela desta pessoa (o cartão com Aceitar), do mais novo ao mais velho */
+    pedidos: pedidos.map(c => {
+      const a = c.atendimento as robos.AtendimentoComProtocolo;
+      return { id: c.id, chave: c.id + '|' + a.protocolo, protocolo: a.protocolo, nomeDoSetor: robos.NOME_DO_SETOR[a.setor], empresa: c.empresa, foto: c.foto, inicial: inicial(c.empresa), texto: ultimaDoCliente(c)?.texto || c.ultimaTexto, quando: hora(a.passos[a.passos.length - 1]?.em || a.abertoEm) };
+    }).sort((x, y) => y.protocolo.localeCompare(x.protocolo)),
+    aceitarAtendimento: (id: string) => {
+      const c = todas.find(x => x.id === id);
+      void repo.agir(id, { acao: 'aceitar' }, nome).then(() => toast('Atendimento ' + (c?.atendimento?.protocolo || '') + ' aceito: o cliente foi avisado.'), naoConsegui('aceitar'));
+    },
+    /** o Agora não: o cartão some por 15 min e volta, até alguém aceitar */
+    adiarAtendimento: (id: string) => {
+      const c = todas.find(x => x.id === id), agora = Date.now();
+      if (!c?.atendimento) return;
+      setAdiados(x => Object.fromEntries([...Object.entries(x).filter(([, ate]) => ate > agora), [c.id + '|' + c.atendimento?.protocolo, agora + 15 * 60000]]));
+    },
     encerrarAtendimento: () => { if (aberta) void repo.agir(aberta.id, { acao: 'encerrar' }, nome).then(() => toast('Encerrando o atendimento…')).catch(naoConsegui('encerrar')); },
     fixarMensagem: (wid: string, fixa: boolean) => { if (aberta) void repo.agir(aberta.id, { acao: fixa ? 'fixar' : 'desafixar', mensagem: wid }, nome).catch(naoConsegui(fixa ? 'fixar' : 'desafixar')); },
     /** a minha última mensagem que ainda dá para editar (Ctrl+↑) */
@@ -330,7 +362,11 @@ export function useClientesNoWhatsapp(ligada: boolean) {
       /** o protocolo aberto (10/12/2026): o número, o setor, quem cuida e desde quando */
       atendimento: aberta.atendimento?.status === 'aberto' ? {
         protocolo: aberta.atendimento.protocolo, setor: aberta.atendimento.setor, nomeDoSetor: robos.NOME_DO_SETOR[aberta.atendimento.setor],
-        quem: aberta.atendimento.responsaveis.map(u => equipe.find(p => p.uid === u)?.nome || '').filter(Boolean), desde: dia(aberta.atendimento.abertoEm),
+        /** "Contábil · Felipe" */
+        nome: robos.nomeDoAtendimento(aberta.atendimento, nomeDe),
+        quem: aberta.atendimento.responsaveis.map(nomeDe).filter(Boolean), desde: dia(aberta.atendimento.abertoEm),
+        /** quem aceitou ('' = ninguém ainda) e se o Aceitar é desta pessoa */
+        aceitoPor: aberta.atendimento.aceitoPor?.nome || '', paraMim: paraMim(aberta),
       } : null,
       /** os protocolos encerrados, do mais novo ao mais velho (o atual encerrado vem primeiro) */
       encerrados: [...(aberta.atendimento?.status === 'encerrado' ? [aberta.atendimento] : []), ...aberta.atendimentos].map(a => ({ protocolo: a.protocolo, nomeDoSetor: robos.NOME_DO_SETOR[a.setor], dia: dia(a.encerradoEm || a.abertoEm), nota: a.nota || 0, semResposta: a.motivo === 'sem-resposta' })),

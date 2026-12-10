@@ -400,7 +400,7 @@ export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
             <ItemDoMenu icone="tique" onClick={fazer(() => setJanela('encerrar'))}>Encerrar atendimento</ItemDoMenu></>}
         </>)}</MenuDoZap>
       </header>
-      <FaixaDoProtocolo c={c} abrir={setJanela} />
+      <FaixaDoProtocolo c={c} vm={vm} abrir={setJanela} />
       {fixadas.length > 0 && (
         <div className="zap-fixada">
           <button type="button" className="zap-fixada-ir" onClick={() => irAte(fixadas[fixadas.length - 1].ancora)}><IconeDoZap nome="fixar" /><span>{fixadas[fixadas.length - 1].arquivo?.nome || fixadas[fixadas.length - 1].texto}</span>{fixadas.length > 1 && <small>+{fixadas.length - 1}</small>}</button>

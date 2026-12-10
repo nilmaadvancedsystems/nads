@@ -24,7 +24,7 @@ export type MotivoDoEncerramento = 'equipe' | 'sem-resposta';
 
 export interface PassoDoProtocolo {
   em: string;
-  tipo: 'aberto' | 'encaminhado' | 'encerrado';
+  tipo: 'aberto' | 'encaminhado' | 'aceito' | 'encerrado';
   setor: SetorQueResponde;
   /** quem fez (o nome; 'robô' quando foi o autoatendimento) */
   por: string;
@@ -39,6 +39,11 @@ export interface AtendimentoComProtocolo {
   abertoEm: string;
   /** os uids de quem cuida agora */
   responsaveis: string[];
+  /**
+   * quem aceitou o pedido na tela (10/12/2026, o dono: "quero que encaminhe para a pessoa com um pedido na tela dela"; "pra
+   * realmente ter o feedback"). Sem ele, o pedido continua na tela de quem recebeu; a transferência tira (quem recebe aceita de novo)
+   */
+  aceitoPor?: { uid: string; nome: string; em: string };
   encerradoEm?: string;
   encerradoPor?: string;
   motivo?: MotivoDoEncerramento;
@@ -87,11 +92,13 @@ export function lerAtendimento(v: unknown): AtendimentoComProtocolo | null {
   const a = (v && typeof v === 'object' ? v : null) as Record<string, unknown> | null;
   if (!a || !/^\d{4}-\d{6}$/.test(texto(a.protocolo)) || !ehSetor(a.setor)) return null;
   const passos = (Array.isArray(a.passos) ? a.passos : []).map(p => (p && typeof p === 'object' ? p as Record<string, unknown> : null))
-    .filter((p): p is Record<string, unknown> => !!p && ehSetor(p.setor) && (p.tipo === 'aberto' || p.tipo === 'encaminhado' || p.tipo === 'encerrado'))
+    .filter((p): p is Record<string, unknown> => !!p && ehSetor(p.setor) && (p.tipo === 'aberto' || p.tipo === 'encaminhado' || p.tipo === 'aceito' || p.tipo === 'encerrado'))
     .map(p => ({ em: texto(p.em), tipo: p.tipo as PassoDoProtocolo['tipo'], setor: p.setor as SetorQueResponde, por: texto(p.por), ...(uids(p.para).length ? { para: uids(p.para) } : {}) }));
+  const aceito = (a.aceitoPor && typeof a.aceitoPor === 'object' ? a.aceitoPor : {}) as Record<string, unknown>;
   return {
     protocolo: texto(a.protocolo), setor: a.setor, status: a.status === 'encerrado' ? 'encerrado' : 'aberto', abertoEm: texto(a.abertoEm),
     responsaveis: uids(a.responsaveis), passos,
+    ...(texto(aceito.uid) ? { aceitoPor: { uid: texto(aceito.uid), nome: texto(aceito.nome), em: texto(aceito.em) } } : {}),
     ...(texto(a.encerradoEm) ? { encerradoEm: texto(a.encerradoEm) } : {}), ...(texto(a.encerradoPor) ? { encerradoPor: texto(a.encerradoPor) } : {}),
     ...(a.motivo === 'equipe' || a.motivo === 'sem-resposta' ? { motivo: a.motivo } : {}),
     ...(Number(a.nota) >= 1 && Number(a.nota) <= 5 ? { nota: Math.trunc(Number(a.nota)) } : {}), ...(texto(a.comentario) ? { comentario: texto(a.comentario).slice(0, 300) } : {}),
@@ -109,7 +116,32 @@ export function atendimentoAberto(protocolo: string, setor: SetorQueResponde, re
 /** Passado para outro setor (ou outra pessoa do mesmo): o protocolo continua o mesmo. */
 export function atendimentoEncaminhado(a: AtendimentoComProtocolo, setor: SetorQueResponde, responsaveis: readonly string[], agora: Date, por: string): AtendimentoComProtocolo {
   const para = uids(responsaveis);
-  return { ...a, setor, status: 'aberto', responsaveis: para, passos: comPasso(a, { em: agora.toISOString(), tipo: 'encaminhado', setor, por, para }) };
+  // quem recebe precisa aceitar de novo
+  const resto = { ...a };
+  delete resto.aceitoPor;
+  return { ...resto, setor, status: 'aberto', responsaveis: para, passos: comPasso(a, { em: agora.toISOString(), tipo: 'encaminhado', setor, por, para }) };
+}
+
+/** Aceito na tela (ou respondido direto pela conversa): a pessoa passa a ser a única que cuida. */
+export function atendimentoAceito(a: AtendimentoComProtocolo, pessoa: { uid: string; nome: string }, agora: Date): AtendimentoComProtocolo {
+  const em = agora.toISOString();
+  return { ...a, responsaveis: [pessoa.uid], aceitoPor: { uid: pessoa.uid, nome: pessoa.nome, em }, passos: comPasso(a, { em, tipo: 'aceito', setor: a.setor, por: pessoa.nome, para: [pessoa.uid] }) };
+}
+
+/** O pedido ainda na tela desta pessoa: o atendimento aberto, com ela entre quem recebe, e ninguém aceitou. */
+export const pedidoNaTela = (a: AtendimentoComProtocolo | null | undefined, uid: string): boolean =>
+  !!a && !!uid && a.status === 'aberto' && !a.aceitoPor && a.responsaveis.includes(uid);
+
+/** "Felipe Souza" → "Felipe" ("Gustavo.S" → "Gustavo") */
+export const nomeCurto = (nome: string): string => String(nome || '').trim().split(/[\s.]+/)[0].replace(/[*_~]/g, '');
+
+/**
+ * O nome do atendimento na conversa (10/12/2026: "fique sempre com o nome la 'contabil Felipe'"): o setor e quem aceitou; antes
+ * de aceitar, quem recebeu (uma pessoa) ou só o setor.
+ */
+export function nomeDoAtendimento(a: AtendimentoComProtocolo, nomeDe: (uid: string) => string): string {
+  const quem = a.aceitoPor ? a.aceitoPor.nome || nomeDe(a.aceitoPor.uid) : a.responsaveis.length === 1 ? nomeDe(a.responsaveis[0]) : '';
+  return NOME_DO_SETOR[a.setor] + (nomeCurto(quem) ? ' · ' + nomeCurto(quem) : '');
 }
 
 /** Encerrado pela equipe, ou sozinho depois de 3 dias sem resposta do cliente. */
@@ -159,6 +191,10 @@ export function textoDoEncaminhado(protocolo: string, setor: SetorQueResponde, n
   const quem = juntarNomes(nomes);
   return 'O seu atendimento *nº ' + protocolo + '* foi encaminhado para o *' + NOME_DO_SETOR[setor] + '*' + (quem ? ', com ' + quem : '') + '. A resposta continua vindo por aqui.';
 }
+
+/** O cliente avisado de que a pessoa aceitou o atendimento. */
+export const textoDoAceito = (protocolo: string, setor: SetorQueResponde, nome: string): string =>
+  '✅ *' + (nomeCurto(nome) || 'A equipe') + '*, do *' + NOME_DO_SETOR[setor] + '*, já está com o seu atendimento *nº ' + protocolo + '*. Pode falar por aqui.';
 
 /** O encerramento (a pesquisa de satisfação vai logo depois, quando ligada). */
 export function textoDoEncerrado(protocolo: string, motivo: MotivoDoEncerramento): string {

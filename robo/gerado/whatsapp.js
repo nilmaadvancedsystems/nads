@@ -66,13 +66,14 @@ function quemRecebeOAtendimento(equipe, setor, responsavel) {
 function lerAtendimento(v) {
 	const a = v && typeof v === "object" ? v : null;
 	if (!a || !/^\d{4}-\d{6}$/.test(texto$1(a.protocolo)) || !ehSetor(a.setor)) return null;
-	const passos = (Array.isArray(a.passos) ? a.passos : []).map((p) => p && typeof p === "object" ? p : null).filter((p) => !!p && ehSetor(p.setor) && (p.tipo === "aberto" || p.tipo === "encaminhado" || p.tipo === "encerrado")).map((p) => ({
+	const passos = (Array.isArray(a.passos) ? a.passos : []).map((p) => p && typeof p === "object" ? p : null).filter((p) => !!p && ehSetor(p.setor) && (p.tipo === "aberto" || p.tipo === "encaminhado" || p.tipo === "aceito" || p.tipo === "encerrado")).map((p) => ({
 		em: texto$1(p.em),
 		tipo: p.tipo,
 		setor: p.setor,
 		por: texto$1(p.por),
 		...uids(p.para).length ? { para: uids(p.para) } : {}
 	}));
+	const aceito = a.aceitoPor && typeof a.aceitoPor === "object" ? a.aceitoPor : {};
 	return {
 		protocolo: texto$1(a.protocolo),
 		setor: a.setor,
@@ -80,6 +81,11 @@ function lerAtendimento(v) {
 		abertoEm: texto$1(a.abertoEm),
 		responsaveis: uids(a.responsaveis),
 		passos,
+		...texto$1(aceito.uid) ? { aceitoPor: {
+			uid: texto$1(aceito.uid),
+			nome: texto$1(aceito.nome),
+			em: texto$1(aceito.em)
+		} } : {},
 		...texto$1(a.encerradoEm) ? { encerradoEm: texto$1(a.encerradoEm) } : {},
 		...texto$1(a.encerradoPor) ? { encerradoPor: texto$1(a.encerradoPor) } : {},
 		...a.motivo === "equipe" || a.motivo === "sem-resposta" ? { motivo: a.motivo } : {},
@@ -107,8 +113,10 @@ function atendimentoAberto(protocolo, setor, responsaveis, agora, por = "robô")
 }
 function atendimentoEncaminhado(a, setor, responsaveis, agora, por) {
 	const para = uids(responsaveis);
+	const resto = { ...a };
+	delete resto.aceitoPor;
 	return {
-		...a,
+		...resto,
 		setor,
 		status: "aberto",
 		responsaveis: para,
@@ -120,6 +128,31 @@ function atendimentoEncaminhado(a, setor, responsaveis, agora, por) {
 			para
 		})
 	};
+}
+function atendimentoAceito(a, pessoa, agora) {
+	const em = agora.toISOString();
+	return {
+		...a,
+		responsaveis: [pessoa.uid],
+		aceitoPor: {
+			uid: pessoa.uid,
+			nome: pessoa.nome,
+			em
+		},
+		passos: comPasso(a, {
+			em,
+			tipo: "aceito",
+			setor: a.setor,
+			por: pessoa.nome,
+			para: [pessoa.uid]
+		})
+	};
+}
+const pedidoNaTela = (a, uid) => !!a && !!uid && a.status === "aberto" && !a.aceitoPor && a.responsaveis.includes(uid);
+const nomeCurto = (nome) => String(nome || "").trim().split(/[\s.]+/)[0].replace(/[*_~]/g, "");
+function nomeDoAtendimento(a, nomeDe) {
+	const quem = a.aceitoPor ? a.aceitoPor.nome || nomeDe(a.aceitoPor.uid) : a.responsaveis.length === 1 ? nomeDe(a.responsaveis[0]) : "";
+	return NOME_DO_SETOR[a.setor] + (nomeCurto(quem) ? " · " + nomeCurto(quem) : "");
 }
 function atendimentoEncerrado(a, agora, por, motivo) {
 	const em = agora.toISOString();
@@ -163,6 +196,7 @@ function textoDoEncaminhado(protocolo, setor, nomes) {
 	const quem = juntarNomes(nomes);
 	return "O seu atendimento *nº " + protocolo + "* foi encaminhado para o *" + NOME_DO_SETOR[setor] + "*" + (quem ? ", com " + quem : "") + ". A resposta continua vindo por aqui.";
 }
+const textoDoAceito = (protocolo, setor, nome) => "✅ *" + (nomeCurto(nome) || "A equipe") + "*, do *" + NOME_DO_SETOR[setor] + "*, já está com o seu atendimento *nº " + protocolo + "*. Pode falar por aqui.";
 function textoDoEncerrado(protocolo, motivo) {
 	return motivo === "sem-resposta" ? "Encerramos o atendimento *nº " + protocolo + "* porque ficou 3 dias sem resposta. Se ainda precisar, é só mandar *menu* que abrimos outro. 🙂" : "O atendimento *nº " + protocolo + "* foi encerrado. Obrigado pelo contato! Se precisar de mais alguma coisa, é só mandar *menu*. 🙂";
 }
@@ -192,8 +226,8 @@ function falandoComAPessoa(guardada, recebido, agora) {
 	const p = guardada?.pessoa;
 	return p && p.uid && agora - p.em < 144e5 && !pediuOMenu(recebido) ? p.uid : "";
 }
-function comNomeDaPessoa(t, por) {
-	return "*" + (por.trim().split(/[\s.]+/)[0].replace(/[*_~]/g, "") || "Equipe") + " · Nilma Contabilidade*\n\n" + t.trim();
+function comNomeDaPessoa(t, por, setor = "") {
+	return "*" + (por.trim().split(/[\s.]+/)[0].replace(/[*_~]/g, "") || "Equipe") + (setor ? " · " + setor : "") + " · Nilma Contabilidade*\n\n" + t.trim();
 }
 const TIPO_DA_IA = "whatsapp-ia";
 function paraAIa(mensagens) {
@@ -7926,6 +7960,7 @@ exports.aindaEspera = aindaEspera;
 exports.arquivoAntigo = arquivoAntigo;
 exports.assinaturaDaMensagem = assinaturaDaMensagem;
 exports.atendimentoAberto = atendimentoAberto;
+exports.atendimentoAceito = atendimentoAceito;
 exports.atendimentoEncaminhado = atendimentoEncaminhado;
 exports.atendimentoEncerrado = atendimentoEncerrado;
 exports.avisarDoAudio = avisarDoAudio;
@@ -8008,8 +8043,10 @@ exports.motivoParaNaoGuardar = motivoParaNaoGuardar;
 exports.motivoParaNaoTranscrever = motivoParaNaoTranscrever;
 exports.mudancasDasChaves = mudancasDasChaves;
 exports.nivelDaChave = nivelDaChave;
+exports.nomeCurto = nomeCurto;
 exports.nomeDaEmpresa = nomeDaEmpresa;
 exports.nomeDoArquivoRecebido = nomeDoArquivoRecebido;
+exports.nomeDoAtendimento = nomeDoAtendimento;
 exports.nomeParaOCliente = nomeParaOCliente;
 exports.notaDaAvaliacao = notaDaAvaliacao;
 exports.numeroDaSimulacao = numeroDaSimulacao;
@@ -8026,6 +8063,7 @@ exports.pedidoDaEquipe = pedidoDaEquipe;
 exports.pedidoDeChamadoDoWhatsapp = pedidoDeChamadoDoWhatsapp;
 exports.pedidoDeCobranca = pedidoDeCobranca;
 exports.pedidoDeSimulacao = pedidoDeSimulacao;
+exports.pedidoNaTela = pedidoNaTela;
 exports.pedidoParaCliente = pedidoParaCliente;
 exports.pedidoRespondido = pedidoRespondido;
 exports.pediuOMenu = pediuOMenu;
@@ -8061,6 +8099,7 @@ exports.textoDaCobrancaDeDocumentos = textoDaCobrancaDeDocumentos;
 exports.textoDaResposta = textoDaResposta;
 exports.textoDaRespostaDaTarefa = textoDaRespostaDaTarefa;
 exports.textoDasEmpresas = textoDasEmpresas;
+exports.textoDoAceito = textoDoAceito;
 exports.textoDoArquivoRecebido = textoDoArquivoRecebido;
 exports.textoDoEncaminhado = textoDoEncaminhado;
 exports.textoDoEncerrado = textoDoEncerrado;
