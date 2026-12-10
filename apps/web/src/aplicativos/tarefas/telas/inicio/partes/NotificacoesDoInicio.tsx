@@ -477,10 +477,10 @@ function FotosDaLinha({ l, comFoto, eu }: { l: LinhaDaLista; comFoto: (p: { uid:
       <FotoDaLinha p={comFoto(primeira)} icone={l.icone} />
       {resto.length > 0 && (
         <span className="notif-fotos-outros">
-          {resto.slice(0, 3).map(p => { const f = comFoto(p); return (
+          {/* no máximo 3 fotos por notificação, a principal e mais 2 (Vitor, 10/12/2026: "ate 3 pessoas por tarefa... o limite maximo") */}
+          {resto.slice(0, 2).map(p => { const f = comFoto(p); return (
             <span key={p.uid} className="notif-foto-mini" title={f.nome}>{f.foto ? <img src={f.foto} alt="" /> : iniciaisLimpas(f.nome)}</span>
           ); })}
-          {resto.length > 3 && <span className="notif-foto-mini mais">+{resto.length - 3}</span>}
         </span>
       )}
     </span>
