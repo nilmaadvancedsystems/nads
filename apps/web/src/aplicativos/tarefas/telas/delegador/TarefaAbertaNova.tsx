@@ -6,7 +6,7 @@
 // Prazo, prioridade, cliuentes, fica com e remova situação"; "Remove comentários e remove históricos!"). Clicar fora não fecha;
 // o Esc e o ✕ perguntam antes de largar o que mudou.
 import { tarefas } from '@nads/core';
-import { Alerta, BotaoAcao, BotaoFechar, BotaoIcone, CampoData, Esqueleto, Icone, MenuSuspenso, Segmentado, useJanela, Vazio, type NomeIcone } from '@nads/ui';
+import { Alerta, BotaoAcao, BotaoFechar, BotaoIcone, CampoData, Esqueleto, Icone, LogoExcel, MenuSuspenso, Segmentado, useJanela, Vazio, type NomeIcone } from '@nads/ui';
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ClipboardEvent, type RefObject } from 'react';
 import { Link } from 'react-router';
 import { Propriedade } from '../financeiro/partes/Propriedade';
@@ -18,7 +18,7 @@ import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../../comum/novidades';
 import { lembrarAgora } from './useLembreteDoRecebimento';
 import { ClientesDaTarefa, EscolherPessoa, FicaComVoce, FotoDaPessoa } from './TarefaAberta';
-import { printDeExemplo, useTarefaAberta } from './useTarefaAberta';
+import { pdfDeExemplo, planilhaDeExemplo, printDeExemplo, useTarefaAberta } from './useTarefaAberta';
 
 type Vm = ReturnType<typeof useTarefaAberta>;
 const d = tarefas.delegadas;
@@ -580,7 +580,9 @@ function Anexos({ vm, semBotao }: { vm: Vm; semBotao?: boolean }) {
   const setLink = (v: string | null) => { setLinkLocal(v); if (v === null) setPedido(false); };
   const fixar = async () => { if (link != null && await vm.fixarLink(link)) setLink(null); };
   const pdfEmQuadrado = useNovidade('cliente-digitado');
-  const tem = vm.anexos.some(a => !(pdfEmQuadrado && a.pdf)) || vm.links.length > 0;
+  // o PDF e a planilha em quadradinhos (com o ícone do PDF e o do Excel; Vitor, 10/12/2026: "planilha coloca o icone do excel")
+  const quadrado = (a: { pdf: boolean; planilha: boolean }) => pdfEmQuadrado && (a.pdf || a.planilha);
+  const tem = vm.anexos.some(a => !quadrado(a)) || vm.links.length > 0;
   return (
     <section className="ini-anexos" aria-label="Anexos e links">
       {vm.podeMudar && !semBotao && (
@@ -614,13 +616,14 @@ function Anexos({ vm, semBotao }: { vm: Vm; semBotao?: boolean }) {
         </div>
       )}
       {/* os PDFs em quadrado, com a capa (Vitor, 10/12/2026: "se for pdf, deixa um icone quadrado, meio que com um preview"; só no dev) */}
-      {pdfEmQuadrado && vm.anexos.some(a => a.pdf) && (
+      {vm.anexos.some(quadrado) && (
         <ul className="ini-anexos-pdfs">
-          {vm.anexos.filter(a => a.pdf).map(a => (
+          {vm.anexos.filter(quadrado).map(a => (
             <li key={a.id}>
               <button type="button" className="ini-pdf-quadro" title={'Baixar ' + a.nome} onClick={() => void vm.baixarAnexo(a.id)}>
                 {/* um quadradinho com o ícone do PDF, sem a prévia (Vitor, 10/12/2026: "para arquivos pdf, deixa algo quadradin com um icone de pdf") */}
-                <span className="ini-pdf-capa vazia"><Icone nome="fileText" /><b>PDF</b></span>
+                {a.planilha ? <span className="ini-pdf-capa vazia excel"><LogoExcel /><b>{(a.nome.split('.').pop() || 'XLS').toUpperCase()}</b></span>
+                  : <span className="ini-pdf-capa vazia"><Icone nome="fileText" /><b>PDF</b></span>}
                 <span className="ini-pdf-nome">{a.nome}</span>
               </button>
               {vm.podeMudar && !vm.recebeSoMarca && <BotaoIcone pequeno icone="x" titulo={'Tirar ' + a.nome} onClick={() => void vm.tirarAnexo(a.id)} />}
@@ -630,7 +633,7 @@ function Anexos({ vm, semBotao }: { vm: Vm; semBotao?: boolean }) {
       )}
       {tem && (
         <ul className="ini-anexos-lista">
-          {vm.anexos.filter(a => !(pdfEmQuadrado && a.pdf)).map(a => (
+          {vm.anexos.filter(a => !quadrado(a)).map(a => (
             <li key={a.id}>
               <Icone nome="clipe" />
               {a.removido ? <span className="fraco">{a.nome}</span> : <button type="button" className="ini-abrir" title="Baixar" onClick={() => void vm.baixarAnexo(a.id)}>{a.nome}</button>}
@@ -816,7 +819,7 @@ function DocumentosPasso1({ vm }: { vm: Vm }) {
       {/* os dois do mesmo tamanho, na largura toda (13/11/2026: "resolve esses dois botoes, ta feio") */}
       <Segmentado<'' | tarefas.delegadas.ModoDosDocumentos> valor={m ?? ''} onMudar={v => { if (v) vm.documentos.escolherModo(v); }}
         opcoes={[{ valor: 'enviar', rotulo: 'Enviar documentos' }, { valor: 'requerer', rotulo: 'Requerer documentos' }]} />
-      {m && <p className="registro-dica"><Icone nome="clipe" />{m === 'requerer' ? 'Quem recebe anexa os arquivos e envia; você confere e conclui, ou contesta o que faltou.' : 'Quem recebe baixa os arquivos e confirma o recebimento.'}</p>}
+      {m && !linhaToda && <p className="registro-dica"><Icone nome="clipe" />{m === 'requerer' ? 'Quem recebe anexa os arquivos e envia; você confere e conclui, ou contesta o que faltou.' : 'Quem recebe baixa os arquivos e confirma o recebimento.'}</p>}
       {/* no dev, o cliente na linha toda, sem o rótulo ao lado (Vitor, 10/12/2026: "aproveita mais essa linha") */}
       {/* o cliente só depois de escolher Enviar ou Requerer ("espera o usuario responder primeiro, depois voce libera") */}
       {linhaToda ? (m ? <div className="ini-docs-cliente"><ClienteDosDocumentos vm={vm} /></div> : null) : (
@@ -888,12 +891,16 @@ function TesteDosDocumentos({ vm }: { vm: Vm }) {
   return (
     <MenuSuspenso rotulo="Dados de teste" icone="zap" className="btn btn-outline" direita largura={300} titulo="Modo desenvolvedor · nada vai para o banco"
       itens={[
-        { rotulo: 'Exemplo de envio', icone: 'zap', marcado: vm.documentos.deTeste && vm.documentos.modo === 'enviar', onClick: () => vm.documentos.preencherExemplo('enviar') },
-        { rotulo: 'Exemplo de requerer', icone: 'zap', marcado: vm.documentos.deTeste && vm.documentos.modo === 'requerer', onClick: () => vm.documentos.preencherExemplo('requerer') },
+        ...(vm.pedeDocumentos ? [
+          { rotulo: 'Exemplo de envio', icone: 'zap' as const, marcado: vm.documentos.deTeste && vm.documentos.modo === 'enviar', onClick: () => vm.documentos.preencherExemplo('enviar') },
+          { rotulo: 'Exemplo de requerer', icone: 'zap' as const, marcado: vm.documentos.deTeste && vm.documentos.modo === 'requerer', onClick: () => vm.documentos.preencherExemplo('requerer') },
+        ] : []),
         // o print colado (a novidade 'colar-print'): um comprovante de exemplo, como se tivesse colado com Ctrl+V nos Detalhes
+        // os anexos de teste (Vitor, 10/12/2026: "deixa nos dados teste pdf test")
+        { rotulo: 'Anexar um PDF de teste', icone: 'fileText', onClick: () => void vm.anexar([pdfDeExemplo()]) },
+        { rotulo: 'Anexar uma planilha de teste', icone: 'fileText', onClick: () => void vm.anexar([planilhaDeExemplo()]) },
         ...(vm.podeColarPrint ? [{ rotulo: 'Colar um print de exemplo', icone: 'zap' as const, onClick: () => { void printDeExemplo().then(f => vm.anexar(vm.nomearPrints([f]))); } }] : []),
-        'separador',
-        { rotulo: 'Mostrar o lembrete de confirmar', icone: 'clock', onClick: lembrarAgora },
+        ...(vm.pedeDocumentos ? ['separador' as const, { rotulo: 'Mostrar o lembrete de confirmar', icone: 'clock' as const, onClick: lembrarAgora }] : []),
       ]} />
   );
 }
@@ -982,7 +989,7 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
           {docs && passo === 'tarefa' && <button type="button" className="btn btn-ghost registro-voltar" onClick={() => setPasso('cliente')}><Icone nome="chevronLeft" />Voltar</button>}
           <span className="registro-caminho"><b>{nome}</b></span>
           {vm.status && <SeloDoStatus rotulo={vm.status.rotulo} tom={vm.status.tom} />}
-          {docs && <TesteDosDocumentos vm={vm} />}
+          {(docs || vm.ehNova) && <TesteDosDocumentos vm={vm} />}
           <BotaoFechar onClick={vm.cancelar} />
         </header>
         {vm.carregando ? <div className="registro-corpo"><Esqueleto linhas={6} /></div> : vm.sumiu ? (
@@ -1001,7 +1008,7 @@ export function TarefaAbertaNova({ alvo, voltar, criada, saida }: {
         ) : docs ? (
           <>
             <div className="registro-corpo">
-              <p className="registro-dica"><Icone nome="clipe" />{vm.documentos.modo === 'enviar' ? 'Anexe os arquivos ou cole o link do que vai enviar.' : 'Diga quais documentos precisa; quem receber anexa e envia.'}</p>
+              {!clienteDigitado && <p className="registro-dica"><Icone nome="clipe" />{vm.documentos.modo === 'enviar' ? 'Anexe os arquivos ou cole o link do que vai enviar.' : 'Diga quais documentos precisa; quem receber anexa e envia.'}</p>}
               <div className={'ini-cliente-escolhido' + (clienteDigitado ? ' forte ini-docs-empresa' : '')}>
                 {!clienteDigitado && <Icone nome="briefcase" />}
                 <span className="ini-empresa">{vm.clientes.map(nomeDoCliente).join(', ')}</span>

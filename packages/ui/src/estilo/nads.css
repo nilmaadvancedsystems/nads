@@ -11198,3 +11198,6 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .ini-anexos-pdfs li{width:76px;}
 .ini-anexos-pdfs .ini-pdf-capa{width:76px;height:76px;}
 .ini-anexos-pdfs li > .icon-btn{top:-6px;right:-6px;}
+/* a planilha no quadradinho, com o ícone do Excel (dev, 10/12/2026) */
+.ini-pdf-capa.vazia.excel{color:#1d6f42;}
+.ini-pdf-capa.vazia.excel svg{width:30px;height:28px;}
