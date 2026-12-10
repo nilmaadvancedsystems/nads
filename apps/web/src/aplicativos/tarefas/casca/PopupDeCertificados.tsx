@@ -77,7 +77,7 @@ export function PopupDeCertificados() {
         <p className="pc-texto">{texto}</p>
         <ul className="pc-lista">
           {itens.slice(0, 5).map(c => (
-            <li key={(c.codigo ?? '') + c.empresa} className={c.dias < 0 ? 'vencido' : ''}>
+            <li key={(c.codigo ?? '') + c.empresa} className={c.dias < -DIAS_PARA_ANEXAR ? 'vencido atrasado' : c.dias < 0 ? 'vencido' : ''}>
               <span className="pc-lista-nome">{c.codigo != null && <b>{c.codigo}</b>}{c.empresa}</span>
               <span className="pc-lista-lado">{lado(c.dias)}</span>
             </li>

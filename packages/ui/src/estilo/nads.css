@@ -11247,3 +11247,8 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .modal.pc.urgente .pc-texto{color:var(--ink);}
 .modal.pc.urgente .btn-primary{background:#c0392b;border-color:#c0392b;}
 .modal.pc.urgente .btn-primary:hover{background:#a93226;border-color:#a93226;}
+/* o certificado que passou dos 4 dias vencido: a linha inteira em vermelho (Vitor, 10/12/2026) */
+.pc-lista li.atrasado{background:color-mix(in srgb,#d6453d 10%,transparent);border-bottom-color:color-mix(in srgb,#d6453d 25%,transparent);
+  margin:0 -10px;padding:10px;border-radius:8px;}
+.pc-lista li.atrasado + li.atrasado{margin-top:4px;}
+.pc-lista li.atrasado .pc-lista-nome{color:#b3261e;}
