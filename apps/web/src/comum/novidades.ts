@@ -140,6 +140,8 @@ export const NOVIDADES = {
   'recebe-so-marca': { desde: '10/12/2026', aprovada: false },
   /** os documentos nas Notificações: pediram, mandaram e responderam o meu pedido (Vitor, 10/12/2026): só no dev */
   'documentos-nas-notificacoes': { desde: '10/12/2026', aprovada: false },
+  /** o lembrete da foto de perfil para quem ainda não tem, no lugar da janela do e-mail pessoal (Vitor, 10/12/2026): só no dev */
+  'lembrete-da-foto': { desde: '10/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

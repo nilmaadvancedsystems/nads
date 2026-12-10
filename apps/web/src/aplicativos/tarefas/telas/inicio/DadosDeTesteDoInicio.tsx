@@ -5,7 +5,6 @@ import { MenuSuspenso, useRetorno } from '@nads/ui';
 import type { useInicio } from './useInicio';
 import { simularSaudacao, useSaudacaoSimulada } from './saudacaoSimulada';
 import { useNovidade } from '../../../../comum/novidades';
-import { simularEmailPrincipal } from '../../casca/simulacaoDoEmailPrincipal';
 import { abrirPopupDeTeste } from '../../casca/popupsDeTeste';
 import { useOperador } from '../../casca/operador';
 import { useTesteDaMesaNoInicio } from '../../casca/mesa/useMesaDoTreino';
@@ -41,14 +40,8 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
         { rotulo: 'Notificações: documentos (pedido, envio e resposta)', icone: 'clipe', marcado: t.tarefas, onClick: () => t.ligar('tarefas', true) },
         { rotulo: 'Popup: aviso pedindo o Recebido', icone: 'alert', onClick: () => abrirPopupDeTeste('confirmar-aviso') },
         { rotulo: 'Popup: certificados vencendo', icone: 'alert', onClick: () => abrirPopupDeTeste('certificados') },
-        { rotulo: 'Popup: e-mail pessoal obrigatório', icone: 'envelope', onClick: () => simularEmailPrincipal('so-nome') },
+        { rotulo: 'Popup: lembrete da foto de perfil', icone: 'camera', onClick: () => abrirPopupDeTeste('foto') },
         'separador',
-        // o nível nas Notificações: o Sênior pede reunião, o Diretor aprova, os outros ficam com Delegar documentos e Nova tarefa
-        { rotulo: 'Nível: Sênior', icone: 'usuario', marcado: s.nivel === 'senior', onClick: () => simularSaudacao({ nivel: s.nivel === 'senior' ? undefined : 'senior' }) },
-        { rotulo: 'Nível: Diretor', icone: 'usuario', marcado: s.nivel === 'diretor', onClick: () => simularSaudacao({ nivel: s.nivel === 'diretor' ? undefined : 'diretor' }) },
-        { rotulo: 'Nível: Pleno', icone: 'usuario', marcado: s.nivel === 'pleno', onClick: () => simularSaudacao({ nivel: s.nivel === 'pleno' ? undefined : 'pleno' }) },
-        // a janela obrigatória do e-mail, como quem entra pelo nome@nilma.local vê ao atualizar (Vitor, 16/11/2026: "dEIXA AQUI,
-        // PRA EU COLOCAR A POPUP OBRIGANDO O EMAIL"); simulação: não grava nada nem troca o login
         ...(chamarNaMesa ? [
           'separador' as const,
           { rotulo: 'Chamar na mesa: ouvir o som e ver a notificação', icone: 'sino' as const, onClick: () => void testarAviso().then(r => { if (r !== 'ok') toast(r === 'sem-permissao' ? 'Tocou o som. A notificação está bloqueada no navegador: libere no cadeado da barra de endereço.' : 'Tocou o som. Este navegador não mostra notificações.'); }) },

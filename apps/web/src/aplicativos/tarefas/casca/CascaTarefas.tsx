@@ -11,7 +11,7 @@ import { JanelaDosFeedbacks } from '../telas/feedback/FeedbacksDoNads';
 import { peDaGaveta } from './PeDaGaveta';
 import { AvisoDeCertificados } from './AvisoDeCertificados';
 import { CobrancaDeTeste, JanelaDaCobranca } from './JanelaDaCobranca';
-import { JanelaDoEmailPrincipal } from './JanelaDoEmailPrincipal';
+import { LembreteDaFoto } from './LembreteDaFoto';
 import { FelizNadstalDaVez } from './FelizNadstalDaVez';
 import { useAvisoDosMeusFeedbacks } from './useAvisoDosMeusFeedbacks';
 import { CartaoDaEmpresa } from './CartaoDaEmpresa';
@@ -112,8 +112,9 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
       {!dev && <JanelaDaCobranca />}
       {/* a de exemplo do ⚡ Dados de teste (10/12/2026) */}
       {dev && <CobrancaDeTeste />}
-      {/* o e-mail principal de quem ainda entra pelo nome (16/11/2026; só no modo desenvolvedor) */}
-      <JanelaDoEmailPrincipal />
+      {/* no lugar da janela do e-mail pessoal (o e-mail passa a ser obrigatório no cadastro), o lembrete da foto de perfil
+          para quem ainda não tem (Vitor, 10/12/2026; só no modo desenvolvedor) */}
+      <LembreteDaFoto />
       {/* o Feliz NADStal, uma vez por pessoa no ano, quando o tema de Natal valer para todos (fora do modo desenvolvedor) */}
       <FelizNadstalDaVez />
     </Casca>

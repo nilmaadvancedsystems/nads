@@ -11232,3 +11232,12 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .btn.aviso-recebido-ok{align-self:stretch;justify-content:center;height:44px;font-size:15px;border-radius:12px;}
 .aviso-recebido-dica{text-align:center;font-size:12px;color:var(--ink-muted);margin-top:4px;}
 @media (prefers-reduced-motion:reduce){.modal.aviso-recebido-janela,.aviso-recebido-sino{animation:none;}}
+/* o lembrete da foto de perfil (dev, 10/12/2026) */
+.modal.lembrete-foto{max-width:400px;width:100%;padding:28px 26px 22px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;border-radius:22px;animation:aviso-recebido-entra .35s cubic-bezier(.2,.9,.3,1.2);}
+.lembrete-foto-avatar{width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:6px;color:#1e6b45;
+  background:linear-gradient(135deg,color-mix(in srgb,#2e9b62 18%,transparent),color-mix(in srgb,#7fcf9f 30%,transparent));border:2px dashed color-mix(in srgb,#2e9b62 55%,transparent);}
+.lembrete-foto-avatar svg{width:34px;height:34px;}
+.lembrete-foto h2{margin:0;font-size:20px;}
+.lembrete-foto p{margin:0 0 10px;color:var(--ink-muted);line-height:1.5;}
+.lembrete-foto-acoes{display:flex;gap:8px;justify-content:center;width:100%;}
+.lembrete-foto-acoes .btn-primary{flex:1;justify-content:center;}
