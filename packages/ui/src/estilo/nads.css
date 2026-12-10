@@ -10844,3 +10844,15 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 .mesa-quem-opcao{display:inline-flex;align-items:center;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font:inherit;font-size:var(--fs-13,13px);font-weight:500;cursor:pointer;transition:background .12s,border-color .12s,color .12s;}
 .mesa-quem-opcao:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--border));}
 .mesa-quem-opcao.ativa{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff);cursor:default;}
+/* o Nova tarefa do Painel pergunta antes: tarefa ou pedir documentos (10/12/2026: "pessoal ta confundindo em qual situacao usar qual") */
+.ini-o-que{width:min(560px,calc(100vw - 32px));padding:18px 20px 20px;}
+.ini-o-que-topo{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.ini-o-que-topo h3{margin:0;font-size:var(--fs-18,18px);font-weight:700;padding:0;border:0;}
+.ini-o-que-opcoes{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.ini-o-que-opcao{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px;text-align:left;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;}
+.ini-o-que-opcao:hover,.ini-o-que-opcao:focus-visible{border-color:var(--accent);background:var(--surface-2,var(--surface));outline:none;}
+.ini-o-que-opcao b{font-size:var(--fs-15,15px);}
+.ini-o-que-opcao .hint{margin:0;font-size:var(--fs-12,12px);}
+.ini-o-que-icone{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;background:var(--accent-soft,rgba(46,125,50,.12));color:var(--accent);}
+.ini-o-que-icone svg{width:18px;height:18px;}
+@media (max-width:520px){.ini-o-que-opcoes{grid-template-columns:1fr;}}
