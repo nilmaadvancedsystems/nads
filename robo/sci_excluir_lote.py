@@ -188,9 +188,6 @@ def voltar_a_tela_inicial(principal, janelas):
 
 
 def main():
-    # nenhuma exclusão (10/12/2026, o Vitor: "não exclui nada")
-    print('o Vitor (10/12/2026): não exclui nada. Nenhuma exclusão roda no robô', flush=True)
-    sys.exit(2)
     args = sys.argv[1:]
     ano = '0000'
     if len(args) >= 2 and args[-2] == '--ano':
