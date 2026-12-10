@@ -48,7 +48,7 @@ export function PopupDeCertificados() {
     : vencidos.length ? (itens.length === 1 ? 'O certificado venceu' : plural(vencidos.length, ' certificado venceu', ' certificados venceram'))
     : itens.length === 1 ? (itens[0].dias === 0 ? 'O certificado vence hoje' : 'Faltam ' + plural(itens[0].dias, ' dia', ' dias') + ' para o certificado vencer')
     : plural(itens.length, ' certificado vence', ' certificados vencem') + ' esta semana';
-  const texto = atrasados.length ? 'Passaram os ' + DIAS_PARA_ANEXAR + ' dias depois do vencimento. Enquanto o novo não estiver no sistema, este aviso volta a cada hora.'
+  const texto = atrasados.length ? 'Passaram os ' + DIAS_PARA_ANEXAR + ' dias depois do vencimento. Enquanto o novo não estiver no sistema, este aviso continua voltando.'
     : vencidos.length ? 'Anexe o certificado novo no sistema em até ' + DIAS_PARA_ANEXAR + ' dias depois do vencimento.'
     : 'Sem o certificado em dia, a empresa não emite nota nem entra nos sites do governo. Já peça o novo ao cliente.';
   const lado = (dias: number) => dias < -DIAS_PARA_ANEXAR ? 'venceu há ' + plural(-dias, ' dia', ' dias') + ' · atrasado'
@@ -75,7 +75,7 @@ export function PopupDeCertificados() {
           {itens.length > 5 && <li className="mais">e mais {itens.length - 5}</li>}
         </ul>
         <div className="pc-acoes">
-          <MenuSuspenso rotulo="Lembrar depois" icone="clock" className="btn btn-ghost" largura={180} itens={[
+          <MenuSuspenso rotulo="Lembrar depois" icone="clock" className="btn btn-ghost" largura={180} flutuante itens={[
             { rotulo: 'Em 1 hora', icone: 'clock', onClick: () => adiar(UMA_HORA) },
             { rotulo: 'Em 1 dia', icone: 'calendar', onClick: () => adiar(24 * UMA_HORA) },
             { rotulo: 'Em 2 dias', icone: 'calendar', onClick: () => adiar(48 * UMA_HORA) },
