@@ -192,7 +192,9 @@ interface LinhaDaLista { chave: string; id: string; duvida?: { c: import('@nads/
   /** a frase da caixa de entrada (central, 10/12/2026): **autor** ação **objeto**, e o trecho embaixo */
   autor?: string; acao?: string; objeto?: string; trecho?: string;
   /** todos os envolvidos (as fotos lado a lado) e o aviso geral da direção (a logo da Nilma no lugar da foto; 10/12/2026) */
-  envolvidos?: { uid: string; nome: string }[]; geral?: boolean }
+  envolvidos?: { uid: string; nome: string }[]; geral?: boolean;
+  /** tem print ou arquivo: só aí aparece o Abrir (Vitor, 10/12/2026: "Esse botao abrir deixa so se tiver imagem envolvida") */
+  temAnexo?: boolean }
 
 /**
  * As Notificações em lista (modo desenvolvedor, 18/11/2026): as cobranças, as reuniões e os comunicados numa lista só, com os
@@ -217,6 +219,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
     pendente: !enviada && c.aberta && c.estado === 'chamado', selo: <SeloDaChamada c={c} agora={new Date()} />,
     pessoa: enviada ? (c.supervisorUid ? { uid: c.supervisorUid, nome: c.supervisorNome || '' } : c.supervisorUids[0] ? { uid: c.supervisorUids[0], nome: '' } : null) : { uid: c.juniorUid, nome: c.juniorNome }, em: c.criadaEm,
     // quem chamou mostra quem foi chamado (Vitor, 10/12/2026: "quando a pessoa chama na mesa alguem, aparece a foto desse alguem")
+    temAnexo: !!c.temImagem,
     envolvidos: enviada ? (c.supervisorUid ? [] : c.supervisorUids.map(uid => ({ uid, nome: '' }))) : (c.supervisorUid ? [{ uid: c.supervisorUid, nome: c.supervisorNome || '' }] : []),
     autor: enviada ? 'Você' : c.juniorNome, acao: enviada ? 'chamou na mesa' : 'chamou você na mesa', objeto: '', trecho: c.texto || '',
   }));
@@ -234,7 +237,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
       autor: x.por, acao: 'publicou ' + (x.tipoRotulo || 'um aviso').toLowerCase(), objeto: x.tituloNaLista, trecho: x.titulo ? x.texto : '',
       // o aviso para todos é da direção: a logo da contabilidade (Vitor, 10/12/2026: "MENOS AVISOS DA DIRECAO, avisos gerais");
       // para um setor ou pessoas, as fotos de quem recebe
-      geral: !x.para || x.para.tipo === 'todos', envolvidos: x.para?.tipo === 'pessoas' ? x.para.pessoas : [] })),
+      temAnexo: !!x.anexo, geral: !x.para || x.para.tipo === 'todos', envolvidos: x.para?.tipo === 'pessoas' ? x.para.pessoas : [] })),
   ];
   // na central de notificações (a janela do sino, 10/12/2026: "coloca uma barra de pesquisa, coloca algo que mostra so as
   // notificacoes de hoje"): a busca própria (no Início vale a do alto) e o Hoje
@@ -389,10 +392,12 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
                     </button>
                     <span className="hint inbox-onde">{onde}</span>
                     {l.trecho && <p className="inbox-trecho">{l.trecho.length > 160 ? l.trecho.slice(0, 160) + '…' : l.trecho}</p>}
-                    {(l.selo || l.abrir) && (
+                    {(l.selo || (l.abrir && l.pendente) || l.temAnexo) && (
                       <div className="inbox-rodape">
-                        {l.abrir && <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}>{l.pendente ? 'Responder' : 'Abrir'}</button>}
-                        {l.selo}
+                        {l.abrir && l.pendente ? <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}>Responder</button>
+                          : l.temAnexo && <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}><Icone nome={l.duvida ? 'imagem' : 'clipe'} />Abrir</button>}
+                        {/* o selo "Responder" repetia o botão */}
+                        {!(l.abrir && l.pendente) && l.selo}
                       </div>
                     )}
                     {aqui && (
