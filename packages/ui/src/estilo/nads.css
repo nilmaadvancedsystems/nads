@@ -10894,3 +10894,8 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 @media (max-width:520px){.ini-o-que-opcoes{grid-template-columns:1fr;}}
 /* a faixa do "Vendo como" não cobre os botões redondos do canto (o suporte e a mão do Chamar na mesa; 10/12/2026: "sumiu dnv") */
 .aviso-imitacao{max-width:max(280px,calc(100vw - 280px));}
+/* o filtro Dúvidas das Notificações: o detalhe da chamada na mesa (10/12/2026) */
+.mesa-historico-detalhe{display:flex;flex-direction:column;gap:10px;}
+.mesa-historico-linha{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.mesa-historico-texto{margin:0;white-space:pre-wrap;}
+.mesa-historico-print{max-width:100%;max-height:420px;object-fit:contain;align-self:flex-start;border:1px solid var(--border);border-radius:8px;}
