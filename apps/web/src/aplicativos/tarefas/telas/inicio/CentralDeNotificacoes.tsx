@@ -5,6 +5,8 @@ import { Icone, Interruptor, MenuSuspenso, useJanela } from '@nads/ui';
 import { useRef, useSyncExternalStore } from 'react';
 import { desligarSom, escolherSom, ouvirSom, SONS, somDesligado, somEscolhido } from '../../casca/mesa/alertaDaMesa';
 import { createPortal } from 'react-dom';
+import { abrirPopupDeTeste } from '../../casca/popupsDeTeste';
+import { itensDoCertificadoDeTeste, simularCertificado, useCertificadoDeTeste } from '../../casca/certificadosDoResponsavel';
 import { fecharCentralDeNotificacoes, useCentralDeNotificacoesAberta } from '../../casca/mesa/estadoDoPopup';
 import { NotificacoesDoInicio } from './partes/NotificacoesDoInicio';
 import { useInicio } from './useInicio';
@@ -46,6 +48,7 @@ function JanelaDaCentral() {
  * para o banco.
  */
 function DadosDeTesteDaCentral({ teste: t }: { teste: ReturnType<typeof useInicio>['teste'] }) {
+  const certSimulado = useCertificadoDeTeste();
   const op = useOperador().operador;
   const chamarNaMesa = useNovidade('chamar-na-mesa');
   const duvidas = useDuvidasDeExemplo();
@@ -61,7 +64,12 @@ function DadosDeTesteDaCentral({ teste: t }: { teste: ReturnType<typeof useInici
           if (temDuvidas) apagarDuvidasDeExemplo(); else criarDuvidasDeExemplo({ uid: 'eu', nome: op?.nome || 'Você' });
         } }] : []),
         'separador',
-        { rotulo: 'Apagar os dados de teste', icone: 'x', desabilitado: !t.tarefas && !t.avisos && !temDuvidas, onClick: () => { t.ligar('tarefas', false); t.ligar('avisos', false); apagarDuvidasDeExemplo(); } },
+        // os avisos (10/12/2026: "os avisos tbm deixa na area de teste"): a janela do Recebido
+        { rotulo: 'Popup: aviso pedindo o Recebido', icone: 'alert', onClick: () => abrirPopupDeTeste('confirmar-aviso') },
+        'separador',
+        ...itensDoCertificadoDeTeste(certSimulado),
+        'separador',
+        { rotulo: 'Apagar os dados de teste', icone: 'x', desabilitado: !t.tarefas && !t.avisos && !temDuvidas && certSimulado == null, onClick: () => { t.ligar('tarefas', false); t.ligar('avisos', false); apagarDuvidasDeExemplo(); simularCertificado(null); } },
       ]} />
   );
 }

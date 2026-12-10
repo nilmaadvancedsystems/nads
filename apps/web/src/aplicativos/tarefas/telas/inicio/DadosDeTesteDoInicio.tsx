@@ -6,6 +6,7 @@ import type { useInicio } from './useInicio';
 import { simularSaudacao, useSaudacaoSimulada } from './saudacaoSimulada';
 import { useNovidade } from '../../../../comum/novidades';
 import { abrirPopupDeTeste } from '../../casca/popupsDeTeste';
+import { itensDoCertificadoDeTeste, useCertificadoDeTeste } from '../../casca/certificadosDoResponsavel';
 import { useOperador } from '../../casca/operador';
 import { useTesteDaMesaNoInicio } from '../../casca/mesa/useMesaDoTreino';
 import { testarAviso } from '../../casca/mesa/alertaDaMesa';
@@ -13,6 +14,7 @@ import { apagarDuvidasDeExemplo, criarDuvidasDeExemplo, useDuvidasDeExemplo } fr
 
 export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof useInicio>['teste'] }) {
   const s = useSaudacaoSimulada();
+  const certSimulado = useCertificadoDeTeste();
   // o "Agir como" (26/11/2026: simular os dois lados do requerer documentos): a equipe de verdade, para o pedido chegar a quem foi
   // escolhido; só com as tarefas de exemplo ligadas
   const op = useOperador().operador;
@@ -39,8 +41,10 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
         // os documentos nas Notificações (10/12/2026): liga as Tarefas de exemplo, que trazem o pedido, o envio e a resposta
         { rotulo: 'Notificações: documentos (pedido, envio e resposta)', icone: 'clipe', marcado: t.tarefas, onClick: () => t.ligar('tarefas', true) },
         { rotulo: 'Popup: aviso pedindo o Recebido', icone: 'alert', onClick: () => abrirPopupDeTeste('confirmar-aviso') },
-        { rotulo: 'Popup: certificados vencendo', icone: 'alert', onClick: () => abrirPopupDeTeste('certificados') },
         { rotulo: 'Popup: lembrete da foto de perfil', icone: 'camera', onClick: () => abrirPopupDeTeste('foto') },
+        'separador',
+        // o certificado em cada marco (10/12/2026): as notificações e a janela juntas
+        ...itensDoCertificadoDeTeste(certSimulado),
         'separador',
         ...(chamarNaMesa ? [
           'separador' as const,

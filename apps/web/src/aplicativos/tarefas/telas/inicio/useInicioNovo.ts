@@ -18,6 +18,7 @@ import { useNivelDoInicio, useReunioesDoInicio } from './useReunioesDoInicio';
 import { useRecorrentes } from './useRecorrentes';
 import { useConcluirComPergunta } from '../delegador/useConcluirComPergunta';
 import { useNovidade } from '../../../../comum/novidades';
+import { marcoDoCertificado, useCertificadosDoResponsavel } from '../../casca/certificadosDoResponsavel';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { ALVO_RASCUNHO, useRascunhosDaTarefa } from '../delegador/rascunhosDaTarefa';
 
@@ -212,6 +213,19 @@ export function useInicioNovo() {
       // as empresas da tarefa: o filtro Empresa da central de notificações (10/12/2026)
       empresas: c.tarefa.clientes.map(nomeDoCliente),
     }));
+  // os certificados digitais nas Notificações (a novidade 'certificado-em-popup', só no dev; Vitor, 10/12/2026: "um mes para
+  // vencer, notificacao, 15 dias para vencer, notificacoes, 7 dias para baixo, vc avisa todo dia"): os das empresas que a
+  // pessoa cuida (o admin, todas); cada marco é uma notificação nova (na contagem e no vencido, uma por dia)
+  const certLigado = useNovidade('certificado-em-popup');
+  const certs = useCertificadosDoResponsavel(certLigado);
+  const hojeIso = new Date().toISOString().slice(0, 10);
+  const certificados = (certLigado ? certs.itens : []).flatMap(c => {
+    const m = marcoDoCertificado(c, hojeIso);
+    if (!m) return [];
+    const em = new Date(m.em + 'T08:00:00').toISOString();
+    return [{ id: 'cert|' + m.chave, titulo: m.titulo, curto: m.titulo, texto: m.texto, trecho: m.texto, atrasado: m.atrasado, vencido: c.dias < 0,
+      quando: dataHora(em), em, empresas: [(c.codigo != null ? c.codigo + ' - ' : '') + c.empresa] }];
+  }).filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || x.texto.toLowerCase().includes(q))));
   // os lembretes do prazo que já tocaram (a novidade 'lembrete-do-prazo', só no dev; Vitor, 10/12/2026: "adicionar lembrete, que vai
   // aparecer em notificacoes"): as tarefas abertas de quem faz, até concluir
   const lembreteLigado = useNovidade('lembrete-do-prazo');
@@ -425,6 +439,8 @@ export function useInicioNovo() {
       try { await repo.responderCobranca(t.id, texto); toast('Resposta enviada para ' + t.criadaPor.nome + '.'); return true; }
       catch (e) { toast('Não respondi: ' + (e instanceof Error ? e.message : String(e))); return false; }
     },
+    /** os certificados vencendo e vencidos das empresas que a pessoa cuida (só no dev) */
+    certificados,
     /** os lembretes do prazo que já tocaram (só no dev) */
     lembretes,
     /** os documentos pedidos, mandados e respondidos (só no dev) */

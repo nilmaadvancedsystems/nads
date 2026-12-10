@@ -8,6 +8,8 @@ import { entregas } from '@nads/core';
 import { BotaoFechar, CampoData, Icone, MenuSuspenso, urlDoLogoNilma, useJanela, useRetorno, Vazio, type NomeIcone } from '@nads/ui';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router';
+import { caminhoDaPagina } from '../../../casca/navegacao';
 import { Propriedade } from '../../financeiro/partes/Propriedade';
 import type { useInicio } from '../useInicio';
 import { useNovoComunicado, type useInicioNovo } from '../useInicioNovo';
@@ -183,7 +185,7 @@ export function DetalheDoComunicado({ c, vm, mural, podeMexer, devNovo }: { c: C
   );
 }
 
-type FiltroDaLista = 'todos' | 'avisos' | 'reunioes' | 'cobrancas' | 'duvidas' | 'lembretes' | 'documentos';
+type FiltroDaLista = 'todos' | 'avisos' | 'reunioes' | 'cobrancas' | 'duvidas' | 'lembretes' | 'documentos' | 'certificados';
 interface LinhaDaLista { chave: string; id: string; cobranca?: string; duvida?: { c: import('@nads/core').tarefas.mesa.ChamadaNaMesa; enviada: boolean }; tipo: Exclude<FiltroDaLista, 'todos'>; comunicado?: boolean; icone: NomeIcone; titulo: string; completo?: string; rotulo: string; quem: string; quando: string; pendente: boolean; selo: ReactNode; abrir?: () => void;
   /** quem envolve (pelo uid: a foto no lugar do ícone) e a hora (o filtro Hoje) */
   pessoa?: { uid: string; nome: string } | null; em?: string;
@@ -201,6 +203,8 @@ interface LinhaDaLista { chave: string; id: string; cobranca?: string; duvida?: 
  * filtros do tipo no alto; clicar abre o detalhe logo embaixo da linha (a cobrança abre a tarefa).
  */
 function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: ReturnType<typeof useInicioNovo>; mural: ReturnType<typeof useInicio>; podeMexer: boolean; lugarDosFiltros?: HTMLElement | null }) {
+  const navegar = useNavigate();
+  const irAosCertificados = () => navegar(caminhoDaPagina('senhas', 'certificados'));
   const [filtro, setFiltro] = useState<FiltroDaLista>('todos');
   // o "Só pendentes" saiu (Vitor, 18/11/2026: "remove esse so pendentes")
   const soPendentes = false;
@@ -228,6 +232,10 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
     ...vm.cobrancas.map(x => ({ chave: 'c' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: x.icone, titulo: !lugarDosFiltros ? x.curto : x.texto, completo: !lugarDosFiltros ? x.texto : undefined, rotulo: 'Cobrança', quem: '', quando: x.quando, pendente: !!x.aberta,
       selo: x.aberta ? <span className="badge badge-suave badge-warn">Responder</span> : null, abrir: () => vm.abrir(x.tarefa), cobranca: x.aberta ? x.tarefa : undefined, pessoa: x.pessoa, em: x.em, empresas: x.empresas,
       autor: x.autor, acao: x.acao, objeto: x.objeto, trecho: x.trecho, envolvidos: x.envolvidos })),
+    // os certificados (só no dev; 10/12/2026): um mês, 15 dias, a contagem de 7 dias para baixo e o vencido; abrir leva aos certificados
+    ...vm.certificados.map(x => ({ chave: 'k' + x.id, id: x.id, tipo: 'certificados' as const, icone: 'escudo' as NomeIcone, titulo: x.curto, completo: x.texto, rotulo: 'Certificado', quem: '', quando: x.quando, pendente: x.vencido,
+      selo: x.atrasado ? <span className="badge badge-suave badge-bad">Atrasado</span> : x.vencido ? <span className="badge badge-suave badge-warn">Anexar o novo</span> : null,
+      abrir: () => irAosCertificados(), pessoa: null, em: x.em, empresas: x.empresas, trecho: x.trecho })),
     // o lembrete do prazo (só no dev; 10/12/2026): fica até a tarefa ser concluída
     // os documentos (só no dev; 10/12/2026): pediram, mandaram e responderam o meu pedido; ficam até a tarefa andar
     ...vm.documentos.map(x => ({ chave: 'd' + x.id, id: x.id, tipo: 'documentos' as const, icone: x.icone as NomeIcone, titulo: x.curto, completo: x.texto, rotulo: 'Documentos', quem: '', quando: x.quando, pendente: true,
@@ -270,7 +278,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
     && (!q || sem(l.titulo + ' ' + (l.completo || '') + ' ' + l.rotulo + ' ' + l.quem + ' ' + (l.pessoa?.nome || '') + ' ' + (l.empresas || []).join(' ')).includes(q));
   const conta = (f: FiltroDaLista) => linhas.filter(l => (f === 'todos' || l.tipo === f) && passa(l)).length;
   const visiveis = linhas.filter(l => (filtro === 'todos' || l.tipo === filtro) && passa(l));
-  const FILTROS: { id: FiltroDaLista; rotulo: string }[] = [{ id: 'todos', rotulo: 'Todos' }, { id: 'avisos', rotulo: 'Avisos' }, { id: 'reunioes', rotulo: 'Reuniões' }, { id: 'cobrancas', rotulo: 'Cobranças' }, ...(vm.documentos.length ? [{ id: 'documentos' as const, rotulo: 'Documentos' }] : []), ...(vm.lembretes.length ? [{ id: 'lembretes' as const, rotulo: 'Lembretes' }] : []), ...(mesa ? [{ id: 'duvidas' as const, rotulo: 'Dúvidas' }] : [])];
+  const FILTROS: { id: FiltroDaLista; rotulo: string }[] = [{ id: 'todos', rotulo: 'Todos' }, { id: 'avisos', rotulo: 'Avisos' }, { id: 'reunioes', rotulo: 'Reuniões' }, { id: 'cobrancas', rotulo: 'Cobranças' }, ...(vm.documentos.length ? [{ id: 'documentos' as const, rotulo: 'Documentos' }] : []), ...(vm.certificados.length ? [{ id: 'certificados' as const, rotulo: 'Certificados' }] : []), ...(vm.lembretes.length ? [{ id: 'lembretes' as const, rotulo: 'Lembretes' }] : []), ...(mesa ? [{ id: 'duvidas' as const, rotulo: 'Dúvidas' }] : [])];
   const filtros = (
     <div className="notif-filtros" role="toolbar" aria-label="Filtrar as notificações">
       <Icone nome="funil" width={16} height={16} />
