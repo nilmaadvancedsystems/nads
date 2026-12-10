@@ -2648,11 +2648,14 @@ service cloud.firestore {
         // o anexo de uma notificação do nads (10/12/2026): vai para "Anexos do nads" e o robô apaga em 30 dias; só o dono da
         // notificação manda (quem publicou o comunicado; o júnior que chamou na mesa)
         && (!('anexoDe' in d) || anexoDeValido(d.anexoDe)); }
+      // a tarefa (10/12/2026): o anexo (id na lista da tarefa) e só quem é da tarefa (pessoas)
       function anexoDeValido(a) {
-        return a is map && a.keys().hasOnly(['colecao', 'id'])
+        return a is map && a.keys().hasOnly(['colecao', 'id', 'anexo'])
           && a.id is string && a.id.matches('^[A-Za-z0-9_-]{1,60}$')
-          && ((a.colecao == 'nadsAvisos' && get(/databases/$(database)/documents/nadsAvisos/$(a.id)).data.get('porUid', '') == request.auth.uid)
-            || (a.colecao == 'nadsMesa' && get(/databases/$(database)/documents/nadsMesa/$(a.id)).data.juniorUid == request.auth.uid));
+          && ((a.colecao == 'nadsAvisos' && !('anexo' in a) && get(/databases/$(database)/documents/nadsAvisos/$(a.id)).data.get('porUid', '') == request.auth.uid)
+            || (a.colecao == 'nadsMesa' && !('anexo' in a) && get(/databases/$(database)/documents/nadsMesa/$(a.id)).data.juniorUid == request.auth.uid)
+            || (a.colecao == 'nadsTarefasDelegadas' && a.get('anexo', '') is string && a.get('anexo', '').matches('^[A-Za-z0-9_-]{1,60}$')
+              && request.auth.uid in get(/databases/$(database)/documents/nadsTarefasDelegadas/$(a.id)).data.pessoas));
       }
       allow create: if cria1(request.resource.data);
       // só o "subi tudo": enviando -> pendente

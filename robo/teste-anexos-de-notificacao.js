@@ -45,6 +45,12 @@ const ok = (c, m) => { if (!c) { console.error('FALHOU:', m); process.exitCode =
   try { await A.gravarAnexoDeNotificacao(db, drive, { anexoDe: { colecao: 'nadsAvisos', id: 'a1' }, criadoPorUid: 'u1' }, c); ok(false, 'dobro'); } catch (e) { ok(e.definitivo, 'não grava duas vezes'); }
   const r2 = await A.gravarAnexoDeNotificacao(db, drive, { anexoDe: { colecao: 'nadsMesa', id: 'm1' }, criadoPorUid: 'u2' }, { ...c, nome: 'p.jpg' });
   ok(dados['nadsMesa/m1'].imagemFileId === r2.fileId, 'fileId na chamada');
+  // a tarefa: só quem é da tarefa; o fileId entra no anexo da lista
+  dados['nadsTarefasDelegadas/t1'] = { pessoas: ['u3'], anexos: [{ id: 'x1', nome: 'a.pdf', noDrive: true }, { id: 'x2', nome: 'b.pdf', partes: 1 }] };
+  try { await A.gravarAnexoDeNotificacao(db, drive, { anexoDe: { colecao: 'nadsTarefasDelegadas', id: 't1', anexo: 'x1' }, criadoPorUid: 'u9' }, c); ok(false, 'tarefa de fora'); } catch (e) { ok(e.definitivo, 'tarefa: recusa quem não é da tarefa'); }
+  try { await A.gravarAnexoDeNotificacao(db, drive, { anexoDe: { colecao: 'nadsTarefasDelegadas', id: 't1', anexo: 'x2' }, criadoPorUid: 'u3' }, c); ok(false, 'anexo do banco'); } catch (e) { ok(e.definitivo, 'tarefa: recusa anexo que não é do Drive'); }
+  const r3 = await A.gravarAnexoDeNotificacao(db, drive, { anexoDe: { colecao: 'nadsTarefasDelegadas', id: 't1', anexo: 'x1' }, criadoPorUid: 'u3' }, c);
+  ok(dados['nadsTarefasDelegadas/t1'].anexos[0].fileId === r3.fileId && !dados['nadsTarefasDelegadas/t1'].anexos[1].fileId, 'fileId no anexo da tarefa');
   // um arquivo de fora da pasta, registrado à força: não vai para a lixeira
   arquivos['Fora0000000000'] = { parents: ['outraPasta'], trashed: false };
   pastas['root/outra'] = { id: 'outraPasta', pai: 'root' };
@@ -54,7 +60,8 @@ const ok = (c, m) => { if (!c) { console.error('FALHOU:', m); process.exitCode =
   ok(arquivos['Fora0000000000'].trashed === false, 'arquivo de fora intocado');
   ok(arquivos[r.fileId].trashed === false, 'novo não apagado');
   const depois = Date.now() + 31 * 864e5;
-  ok(await A.limparAnexosVelhos(db, drive, log, depois) === 2, '31 dias depois: dois removidos');
+  ok(await A.limparAnexosVelhos(db, drive, log, depois) === 3, '31 dias depois: três removidos');
+  ok(!!dados['nadsTarefasDelegadas/t1'].anexos[0].removidoEm && arquivos[r3.fileId].trashed, 'anexo da tarefa removido');
   ok(arquivos[r.fileId].trashed === true && arquivos[r2.fileId].trashed === true, 'na lixeira');
   ok(!!dados['nadsAvisos/a1'].anexo.removidoEm && !!dados['nadsMesa/m1'].imagemRemovidaEm, 'marcados como removidos');
   ok(!(await A.ehAnexoDoNads(db, r.fileId)), 'registro apagado');

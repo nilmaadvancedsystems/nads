@@ -25,7 +25,8 @@ export const PASTA_DOS_ANEXOS = 'Anexos do nads';
 export const ANEXO_DURA_DIAS = 30;
 export const ANEXO_REMOVIDO = 'Anexo removido depois de ' + ANEXO_DURA_DIAS + ' dias';
 /** De qual notificação é o anexo: o comunicado (nadsAvisos) ou a dúvida da mesa (nadsMesa). */
-export interface AnexoDe { colecao: 'nadsAvisos' | 'nadsMesa'; id: string }
+/** de quem é o anexo: o comunicado, a dúvida da mesa ou a tarefa (anexo = o id do anexo na lista da tarefa) */
+export interface AnexoDe { colecao: 'nadsAvisos' | 'nadsMesa' | 'nadsTarefasDelegadas'; id: string; anexo?: string }
 
 export interface DestinoDoEnvio {
   /** 'AAAA-MM' */

@@ -1351,8 +1351,10 @@ export function lerTarefa(id: string, x: Record<string, unknown>): TarefaDelegad
     criadaPor: lerPessoa(x.criadaPor), responsavel: lerPessoa(x.responsavel),
     criadaEm: texto(x.criadaEm), concluidaEm: texto(x.concluidaEm), atualizadaEm: texto(x.atualizadaEm) || texto(x.criadaEm),
     pareceres: lerNotas(x.pareceres), historico: lerNotas(x.historico),
-    anexos: anexos.map(a => ({ id: texto(a.id), nome: texto(a.nome), extensao: texto(a.extensao), tamanho: Number(a.tamanho) || 0, em: texto(a.em), por: texto(a.por), partes: Number(a.partes) || 0, ...(a.gzip === true ? { gzip: true as const } : {}) }))
-      .filter(a => a.id && a.partes > 0),
+    anexos: anexos.map(a => ({ id: texto(a.id), nome: texto(a.nome), extensao: texto(a.extensao), tamanho: Number(a.tamanho) || 0, em: texto(a.em), por: texto(a.por), partes: Number(a.partes) || 0, ...(a.gzip === true ? { gzip: true as const } : {}),
+      // o anexo no Drive (10/12/2026): sem pedaços no banco; o fileId que o robô respondeu e quando ele apagou (30 dias)
+      ...(a.noDrive === true ? { noDrive: true as const } : {}), ...(a.fileId ? { fileId: texto(a.fileId) } : {}), ...(a.removidoEm ? { removidoEm: texto(a.removidoEm) } : {}) }))
+      .filter(a => a.id && (a.partes > 0 || a.noDrive)),
     ...(Array.isArray(x.links) && x.links.length ? { links: x.links.map(obj).filter((l): l is Record<string, unknown> => !!l && !!texto(l.url)).map(l => ({ url: texto(l.url), por: texto(l.por), em: texto(l.em) })) } : {}),
     ...(etapaDelegada ? { etapaDelegada } : {}),
     ...(x.tipo === 'documentos' || x.tipo === 'envio' ? { tipo: x.tipo } : {}),

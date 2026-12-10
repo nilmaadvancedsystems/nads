@@ -24,7 +24,7 @@ export async function mandarAnexoAoDrive(db: Firestore, quem: QuemManda, nome: s
     status: 'enviando', nome: e.nomeParaEnviar(nome), tamanho: bytes.length, partes: partes.length,
     competencia: e.competenciaDe(agora), cliente: '', codigo: '',
     criadoEm: agora.toISOString(), criadoPor: quem.nome, criadoPorUid: quem.uid,
-    anexoDe: { colecao: anexoDe.colecao, id: anexoDe.id },
+    anexoDe: { colecao: anexoDe.colecao, id: anexoDe.id, ...(anexoDe.anexo ? { anexo: anexoDe.anexo } : {}) },
   });
   for (let i = 0; i < partes.length; i++) await setDoc(doc(ref, 'partes', String(i)), { dados: Bytes.fromUint8Array(partes[i]) });
   await updateDoc(ref, { status: 'pendente' });
