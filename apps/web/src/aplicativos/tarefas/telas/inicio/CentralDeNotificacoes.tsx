@@ -11,7 +11,6 @@ import { fecharCentralDeNotificacoes, useCentralDeNotificacoesAberta } from '../
 import { NotificacoesDoInicio } from './partes/NotificacoesDoInicio';
 import { useInicio } from './useInicio';
 import { useInicioNovo } from './useInicioNovo';
-import { BotoesDasNotificacoes } from './partes/ReunioesDoInicio';
 import { useOperador } from '../../casca/operador';
 import { useNovidade } from '../../../../comum/novidades';
 import { apagarDuvidasDeExemplo, criarDuvidasDeExemplo, useDuvidasDeExemplo } from '../../casca/mesa/duvidasDeExemplo';
@@ -32,9 +31,6 @@ function JanelaDaCentral() {
         <header className="central-notif-topo">
           <h3>Notificações</h3>
           {mural.dev && <DadosDeTesteDaCentral teste={mural.teste} />}
-          {/* o Adicionar aviso (reunião e aviso geral) e as Solicitações, que ficavam na antiga aba Notificações (Vitor, 10/12/2026:
-              "os botoes de adicionar avisos e reunioes… tirou?") */}
-          <span className="central-notif-botoes"><BotoesDasNotificacoes vm={vm.reunioesVm} escolher={vm.escolherComunicado} /></span>
           <EscolhaDoSom />
           <button type="button" className="btn btn-ghost btn-icone" onClick={fecharCentralDeNotificacoes} aria-label="Fechar"><Icone nome="x" /></button>
         </header>

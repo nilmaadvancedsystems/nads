@@ -73,6 +73,9 @@ export function InicioNovo() {
         {/* a planilha antes dos botões: o botão principal sempre por último (Vitor, 13/11/2026: "Deixa o excel antes do botao
             principal, sempre botao principal por ultimo") */}
         <span ref={setLugarDoFim} className="ini-topo-lugar" />
+        {/* o Solicitações e o Adicionar aviso (reunião e aviso geral) no menu de cima do Painel, já que as Notificações viraram a
+            central (Vitor, 10/12/2026: "os botoes de adicionar avisos e reunioes… deixa no menu superior do inicio") */}
+        {!daSolicitacao && vm.aba === 'painel' && <BotoesDasNotificacoes vm={vm.reunioesVm} escolher={vm.escolherComunicado} discreto />}
         {daSolicitacao ? <BotoesDasNotificacoes vm={vm.reunioesVm} escolher={vm.escolherComunicado} /> : (
           <>
             {/* o Delegar documentos só nos Documentos; no Painel ele entra no Nova tarefa, que pergunta antes (10/12/2026); nos Documentos, só ele (Vitor, 13/11/2026: "No documentos nova

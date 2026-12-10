@@ -11273,3 +11273,7 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .central-notif-botoes{display:inline-flex;gap:6px;align-items:center;}
 .central-notif-botoes:empty{display:none;}
 .central-notif-botoes .btn{min-height:32px;padding:5px 12px;font-size:13px;}
+/* a saudação nunca espremida: sem espaço, os botões do Início descem para a linha de baixo (dev, 10/12/2026) */
+.topbar.topbar-saudacao{flex-wrap:wrap;row-gap:10px;}
+.topbar.topbar-saudacao > div:first-child{flex:1 0 auto;}
+.topbar.topbar-saudacao > div:last-child{margin-left:auto;max-width:100%;}

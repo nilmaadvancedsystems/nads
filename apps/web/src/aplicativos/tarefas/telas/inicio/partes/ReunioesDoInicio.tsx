@@ -210,7 +210,7 @@ function Solicitacoes({ vm, fechar, escolher }: { vm: Vm; fechar: () => void; es
 }
 
 /** os botões do alto na aba Notificações; null para quem só participa (ficam os de sempre) */
-export function BotoesDasNotificacoes({ vm, escolher }: { vm: Vm; escolher: (id: string) => void }) {
+export function BotoesDasNotificacoes({ vm, escolher, discreto = false }: { vm: Vm; escolher: (id: string) => void; discreto?: boolean }) {
   const [aberta, setAberta] = useState<'' | 'lista' | 'reuniao' | 'aviso'>('');
   const fechar = () => setAberta('');
   if (vm.papel === 'participa') return null;
@@ -220,8 +220,8 @@ export function BotoesDasNotificacoes({ vm, escolher }: { vm: Vm; escolher: (id:
         <Icone nome="caixaEntrada" />Solicitações{vm.pendentes > 0 && <span className="tdl-aba-qtd">{vm.pendentes}</span>}
       </button>
       {vm.papel === 'pede'
-        ? <button type="button" className="btn btn-primary" onClick={() => setAberta('reuniao')}><Icone nome="plus" />Solicitar reunião</button>
-        : <MenuSuspenso rotulo="Adicionar aviso" icone="plus" className="btn btn-primary" direita largura={220} titulo="Adicionar aviso"
+        ? <button type="button" className={'btn ' + (discreto ? 'btn-outline' : 'btn-primary')} onClick={() => setAberta('reuniao')}><Icone nome="plus" />Solicitar reunião</button>
+        : <MenuSuspenso rotulo="Adicionar aviso" icone="plus" className={'btn ' + (discreto ? 'btn-outline' : 'btn-primary')} direita largura={220} titulo="Adicionar aviso"
             itens={[
               { rotulo: 'Reunião', icone: 'calendar', onClick: () => setAberta('reuniao') },
               { rotulo: 'Aviso geral', icone: 'alert', onClick: () => setAberta('aviso') },
