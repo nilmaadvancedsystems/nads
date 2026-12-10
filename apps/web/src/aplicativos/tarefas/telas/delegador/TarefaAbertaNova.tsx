@@ -394,22 +394,23 @@ function Descricao({ vm }: { vm: Vm }) {
   // descricao normal, a pessoa escolhe dentro da box se vai ser checklist")
   if (caixaComChecklist && vm.ehNova) return (
     <div className="field">
-      <RotuloComChecklist rotulo="Descrição" htmlFor={id} descricao={vm.rascunho.descricao} />
+      <RotuloComChecklist rotulo="Descrição" htmlFor={id} descricao={vm.rascunho.descricao} acoes={<>
+      {/* o Adicionar ao lado do rótulo, fora da caixa ("coloca fora da caixa"; antes, dentro: Vitor, 10/12/2026: "Nao precisa do nome checklist, nem desse negocio de expandir campo,
+          coloca um botao adicionar: Titulo, Checklist, Balancete, Anexo") */}
+      <MenuSuspenso rotulo="Adicionar" icone="plus" className="btn btn-ghost btn-sm tdl-check-na-caixa" titulo="Adicionar na descrição" flutuante direita largura={240}
+        itens={[
+          { rotulo: 'Título', icone: 'hash', onClick: porTitulo },
+          ...(textoSemChecklist(vm.rascunho.descricao) === vm.rascunho.descricao ? [{ rotulo: 'Checklist', icone: 'checklist' as NomeIcone, onClick: () => vm.setDescricao(comAtalhoDeChecklist(vm.rascunho.descricao, textoSemChecklist(vm.rascunho.descricao) + '\n[] ') || vm.rascunho.descricao) }] : []),
+          ...(contabil ? itensDoBalancete.itens : []),
+          { rotulo: 'Anexo', icone: 'clipe', desabilitado: vm.anexando, onClick: () => anexo.current?.click() },
+          { rotulo: 'Link', icone: 'link', onClick: () => setPedirLink(true) },
+        ]} />
+      </>} />
       <div className="ini-detalhe-com-check">
         <textarea id={id} ref={caixa} rows={4} className="ini-detalhe-caixa" value={textoSemChecklist(vm.rascunho.descricao)} onPaste={colar}
           maxLength={vm.maiorDescricao - (vm.rascunho.descricao.length - textoSemChecklist(vm.rascunho.descricao).length)}
           placeholder={'Os detalhes, o que já foi visto, onde estão os documentos' + (vm.podeColarPrint ? '. Cole um print com Ctrl+V' : '')}
           onChange={e => vm.setDescricao(comAtalhoDeChecklist(vm.rascunho.descricao, e.target.value) ?? comTextoNovo(vm.rascunho.descricao, e.target.value))} />
-        {/* o Adicionar dentro da caixa (Vitor, 10/12/2026: "Nao precisa do nome checklist, nem desse negocio de expandir campo,
-            coloca um botao adicionar: Titulo, Checklist, Balancete, Anexo") */}
-        <MenuSuspenso rotulo="Adicionar" icone="plus" className="btn btn-ghost btn-sm tdl-check-na-caixa" titulo="Adicionar na descrição" flutuante direita largura={240}
-          itens={[
-            { rotulo: 'Título', icone: 'hash', onClick: porTitulo },
-            ...(textoSemChecklist(vm.rascunho.descricao) === vm.rascunho.descricao ? [{ rotulo: 'Checklist', icone: 'checklist' as NomeIcone, onClick: () => vm.setDescricao(comAtalhoDeChecklist(vm.rascunho.descricao, textoSemChecklist(vm.rascunho.descricao) + '\n[] ') || vm.rascunho.descricao) }] : []),
-            ...(contabil ? itensDoBalancete.itens : []),
-            { rotulo: 'Anexo', icone: 'clipe', desabilitado: vm.anexando, onClick: () => anexo.current?.click() },
-            { rotulo: 'Link', icone: 'link', onClick: () => setPedirLink(true) },
-          ]} />
         {itensDoBalancete.caixa}
         <input ref={anexo} type="file" multiple className="sr-only" aria-label="Escolher os arquivos" onChange={e => { const fs = Array.from(e.target.files || []); e.target.value = ''; if (fs.length) void vm.anexar(fs); }} />
       </div>
@@ -456,6 +457,18 @@ function PrintsColados({ vm }: { vm: Vm }) {
  * Anexo abre o menu com Arquivo (escolhe os arquivos) e Link (abre o campo do link, numa linha só dele, com o ícone, o × e o Fixar;
  * o colado sem o https:// ganha o https://; 15/11/2026: "melhora a questao dos links"); a lista só com algum (o link pelo site)
  */
+/** a capa do PDF: a primeira página pequena (na nova, dos bytes que esperam o salvar); sem os bytes ou sem abrir, o quadro com "PDF" */
+function CapaDoPdf({ arquivo }: { arquivo?: { bytes: Uint8Array; gzip?: boolean } }) {
+  const [capa, setCapa] = useState<string | null>(null);
+  useEffect(() => {
+    if (!arquivo) return;
+    let vivo = true;
+    void import('./partes/capaDoPdf').then(m => m.bytesOriginais(arquivo.bytes, arquivo.gzip).then(b => m.capaDoPdf(b))).then(url => { if (vivo) setCapa(url); }, () => undefined);
+    return () => { vivo = false; };
+  }, [arquivo]);
+  return capa ? <img className="ini-pdf-capa" src={capa} alt="" /> : <span className="ini-pdf-capa vazia"><Icone nome="fileText" /><b>PDF</b></span>;
+}
+
 /** o "Link" do Adicionar da descrição abre o campo do link nos Anexos (a tarefa nova no dev) */
 let linkPedido = false;
 const ouvintesDoLink = new Set<() => void>();
@@ -472,7 +485,8 @@ function Anexos({ vm, semBotao }: { vm: Vm; semBotao?: boolean }) {
   const link = linkLocal ?? (semBotao && pedido ? '' : null);
   const setLink = (v: string | null) => { setLinkLocal(v); if (v === null) setPedido(false); };
   const fixar = async () => { if (link != null && await vm.fixarLink(link)) setLink(null); };
-  const tem = vm.anexos.length > 0 || vm.links.length > 0;
+  const pdfEmQuadrado = useNovidade('cliente-digitado');
+  const tem = vm.anexos.some(a => !(pdfEmQuadrado && a.pdf)) || vm.links.length > 0;
   return (
     <section className="ini-anexos" aria-label="Anexos e links">
       {vm.podeMudar && !semBotao && (
@@ -505,9 +519,23 @@ function Anexos({ vm, semBotao }: { vm: Vm; semBotao?: boolean }) {
           </button>
         </div>
       )}
+      {/* os PDFs em quadrado, com a capa (Vitor, 10/12/2026: "se for pdf, deixa um icone quadrado, meio que com um preview"; só no dev) */}
+      {pdfEmQuadrado && vm.anexos.some(a => a.pdf) && (
+        <ul className="ini-anexos-pdfs">
+          {vm.anexos.filter(a => a.pdf).map(a => (
+            <li key={a.id}>
+              <button type="button" className="ini-pdf-quadro" title={'Baixar ' + a.nome} onClick={() => void vm.baixarAnexo(a.id)}>
+                <CapaDoPdf arquivo={a.arquivo} />
+                <span className="ini-pdf-nome">{a.nome}</span>
+              </button>
+              {vm.podeMudar && <BotaoIcone pequeno icone="x" titulo={'Tirar ' + a.nome} onClick={() => void vm.tirarAnexo(a.id)} />}
+            </li>
+          ))}
+        </ul>
+      )}
       {tem && (
         <ul className="ini-anexos-lista">
-          {vm.anexos.map(a => (
+          {vm.anexos.filter(a => !(pdfEmQuadrado && a.pdf)).map(a => (
             <li key={a.id}>
               <Icone nome="clipe" />
               <button type="button" className="ini-abrir" title="Baixar" onClick={() => void vm.baixarAnexo(a.id)}>{a.nome}</button>

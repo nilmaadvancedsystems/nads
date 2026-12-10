@@ -11116,7 +11116,18 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .tdl-lembrete-add{padding-left:0;color:var(--accent);}
 /* o Checklist dentro da caixa da descrição (dev, 10/12/2026) */
 .ini-detalhe-com-check{position:relative;}
-.ini-detalhe-com-check .ini-detalhe-caixa{width:100%;padding-bottom:38px;resize:none;}
-.ini-detalhe-com-check > .popover-wrap{position:absolute;right:8px;bottom:8px;}
-.ini-detalhe-com-check > .popover-wrap .tdl-check-na-caixa{position:static;}
+.field .ini-detalhe-com-check textarea.ini-detalhe-caixa{width:100%;resize:none;}
+.tdl-detalhe-rotulo .tdl-check-na-caixa{position:static;margin-left:auto;}
 .tdl-check-na-caixa{position:absolute;right:8px;bottom:8px;}
+/* os PDFs anexados em quadrado, com a capa (dev, 10/12/2026) */
+.ini-anexos-pdfs{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:10px;}
+.ini-anexos-pdfs li{position:relative;width:104px;}
+.ini-anexos-pdfs li > .icon-btn{position:absolute;top:4px;right:4px;background:var(--surface);box-shadow:var(--sombra-1,0 1px 2px rgba(0,0,0,.12));}
+.ini-pdf-quadro{display:flex;flex-direction:column;gap:4px;width:100%;padding:0;border:0;background:none;cursor:pointer;text-align:left;font:inherit;color:inherit;}
+.ini-pdf-capa{width:104px;height:104px;border-radius:10px;border:1px solid var(--border);background:var(--surface);object-fit:cover;object-position:top;display:block;}
+.ini-pdf-capa.vazia{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#c0392b;}
+.ini-pdf-capa.vazia svg{width:26px;height:26px;}
+.ini-pdf-capa.vazia b{font-size:var(--fs-12,12px);letter-spacing:.04em;}
+.ini-pdf-quadro:hover .ini-pdf-capa{border-color:var(--accent);}
+.ini-pdf-nome{font-size:var(--fs-12,12px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-muted);}
+.tdl-detalhe-rotulo > .popover-wrap:has(.tdl-check-na-caixa){margin-left:auto;}

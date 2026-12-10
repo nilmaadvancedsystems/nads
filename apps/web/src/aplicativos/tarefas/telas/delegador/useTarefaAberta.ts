@@ -457,8 +457,11 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
 
     // ---- os anexos: na nova, esperando o Salvar; na que existe, sobem na hora
     anexos: ehNova
-      ? pendentes.flatMap((a, i) => (prints.some(p => p.id === 'p' + i) ? [] : [{ id: 'p' + i, nome: a.nome, detalhe: entregas.tamanhoLegivel(tamanhoDoArquivo(a)) + ' · vai ao salvar' }]))
-      : (tarefa?.anexos || []).map(a => ({ id: a.id, nome: a.nome, detalhe: [a.extensao.toUpperCase(), entregas.tamanhoLegivel(a.tamanho), quando(a.em), a.por].filter(Boolean).join(' · ') })),
+      ? pendentes.flatMap((a, i) => (prints.some(p => p.id === 'p' + i) ? [] : [{ id: 'p' + i, nome: a.nome, detalhe: entregas.tamanhoLegivel(tamanhoDoArquivo(a)) + ' · vai ao salvar',
+        // o PDF da nova com os bytes, para a capa (a miniatura quadrada; 10/12/2026)
+        pdf: /\.pdf$/i.test(a.nome), arquivo: a as ArquivoParaAnexar | undefined }]))
+      : (tarefa?.anexos || []).map(a => ({ id: a.id, nome: a.nome, detalhe: [a.extensao.toUpperCase(), entregas.tamanhoLegivel(a.tamanho), quando(a.em), a.por].filter(Boolean).join(' · '),
+        pdf: a.extensao.toLowerCase() === 'pdf', arquivo: undefined as ArquivoParaAnexar | undefined })),
     limiteDosAnexos: 'Até ' + d.MAIS_ANEXOS + ' arquivos de ' + d.MAIOR_ANEXO / 1024 / 1024 + ' MB cada (' + d.MAIOR_TOTAL_DE_ANEXOS / 1024 / 1024 + ' MB por tarefa).',
     anexando: ocupado === 'anexar',
     /** o Ctrl+V de imagem nos Detalhes vira anexo (a novidade 'colar-print') */
