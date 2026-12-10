@@ -19,7 +19,6 @@ import { useCorreioDeTarefas } from './useCorreioDeTarefas';
 import { useMuralNovo } from './useMuralNovo';
 import { useNovidade } from '../../../comum/novidades';
 import { PopupDoPerfil } from './mesa/PopupDoPerfil';
-import { ItemDaMesaNaGaveta } from './mesa/BotaoDaMesa';
 
 /**
  * O avatar no canto do cabeçalho (como o do Entregas e o do GitHub): as iniciais; aberto, a Minha página e sair. Sem o
@@ -96,8 +95,7 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
       lateral={!telaInteira && lateralDaPagina ? undefined : telaInteira || semLateral || vm.soAbas ? 'nenhuma' : undefined} larga={telaInteira || larga}
       acoes={telaInteira || vm.semTitulo || (empresa && !titulo) ? undefined : <LugarDasAcoes />} onSecao={lateralDaPagina ? lateralDaPagina.onSecao : empresa ? empresa.onPagina : vm.onSecao} onPagina={vm.onPagina} onInicio={vm.inicio} onAplicativos={vm.abrirInicio}
       contadorDoInicio={mural.naoLidos ? String(mural.naoLidos) : undefined}
-      // o Chamar na mesa do júnior, logo abaixo do Início (10/12/2026; a novidade 'chamar-na-mesa')
-      noAltoDaGaveta={fechar => <ItemDaMesaNaGaveta fechar={fechar} />}
+      // o Chamar na mesa fica só no balão do suporte (Vitor, 10/12/2026: "Chamar só no suporte")
       onEmpresa={vm.trocarPessoa} aplicativos={vm.aplicacoes} onAplicativo={vm.onAplicacao}
       cartaoNoTopo={empresa ? <CartaoDaEmpresa empresa={empresa} /> : undefined}
       topoDireita={<AvatarDaPessoa vm={vm} abrirCentral={vm.abrirTarefas} />}
