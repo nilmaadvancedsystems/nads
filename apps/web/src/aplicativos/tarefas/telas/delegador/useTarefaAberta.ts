@@ -600,6 +600,9 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
       }
       if (prazo === null) { setErro('O prazo não é uma data válida (dd/mm/aaaa).'); return; }
       if (lembreteLigado && ehNova && !pedido && !prazo) { setErro('Coloque o prazo da tarefa.'); return; }
+      if (lembreteLigado && ehNova && !pedido && r.lembreteMin && d.horaDoLembrete({ prazo: final.prazo, prazoHora: final.prazoHora, lembreteMin: r.lembreteMin }) <= d.hojeIso() + 'T' + new Date().toTimeString().slice(0, 5)) {
+        setErro('O lembrete já passou: escolha um tempo menor antes do prazo.'); return;
+      }
       if (dev && ehNova && !pedido && repete && !prazo) { setErro('Para repetir, coloque o prazo (a data da primeira vez).'); return; }
       if (dev && ehNova && !pedido && repete && vezes && !(Number(vezes) >= 1 && Number(vezes) <= tarefas.recorrencia.MAIS_VEZES)) { setErro('Repetir: de 1 a ' + tarefas.recorrencia.MAIS_VEZES + ' vezes.'); return; }
       const problema = d.problemaDaTarefa(final);

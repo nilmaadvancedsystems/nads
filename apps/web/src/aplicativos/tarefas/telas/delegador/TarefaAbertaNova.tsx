@@ -64,6 +64,10 @@ function DatasDaTarefa({ datas, envio = false }: { datas: readonly { rotulo: str
  */
 function PrazoComLembrete({ vm }: { vm: Vm }) {
   const iso = d.prazoDaTela(vm.prazoTexto) || '';
+  // o lembrete só depois da data, e só os tempos que ainda cabem antes do prazo (Vitor, 10/12/2026: "Apos ele colocar a data, voce
+  // libera o negocio do lembrete, que dependendo, nao da pra colocar um dia antes, ou dois ate mesmo 1 hora antes")
+  const agora = d.hojeIso() + 'T' + new Date().toTimeString().slice(0, 5);
+  const cabem = iso ? tarefas.delegadas.LEMBRETES.filter(x => tarefas.delegadas.horaDoLembrete({ prazo: iso, prazoHora: vm.prazoHora, lembreteMin: x.min }) > agora) : [];
   return (
     <span className="tdl-prazo tdl-prazo-lembrete">
       <span className="tdl-prazo-escolhas">
@@ -71,18 +75,20 @@ function PrazoComLembrete({ vm }: { vm: Vm }) {
         <input type="time" value={vm.prazoHora} aria-label="A hora do prazo" onChange={e => vm.setPrazoHora(e.target.value)} />
       </span>
       {vm.prazoNoDiaUtil && <span className="hint tdl-prazo-util">Não é dia útil: vai para {vm.prazoNoDiaUtil}</span>}
-      {vm.lembreteMin ? (
+      {!iso ? null : vm.lembreteMin ? (
         <span className="tdl-lembrete">
           <Icone nome="sino" />
           <MenuSuspenso rotulo={'Lembrete ' + tarefas.delegadas.rotuloDoLembrete(vm.lembreteMin)} className={ESCOLHA} titulo="Quanto tempo antes do prazo" flutuante largura={220}
-            itens={tarefas.delegadas.LEMBRETES.map(x => ({ rotulo: x.rotulo, marcado: x.min === vm.lembreteMin, onClick: () => vm.setLembrete(x.min) }))} />
+            itens={(cabem.some(x => x.min === vm.lembreteMin) ? cabem : [...cabem, { min: vm.lembreteMin, rotulo: tarefas.delegadas.rotuloDoLembrete(vm.lembreteMin) }])
+              .map(x => ({ rotulo: x.rotulo, marcado: x.min === vm.lembreteMin, onClick: () => vm.setLembrete(x.min) }))} />
           <BotaoIcone pequeno icone="x" titulo="Tirar o lembrete" onClick={() => vm.setLembrete(0)} />
         </span>
-      ) : (
+      ) : !cabem.length ? <span className="hint">O prazo está perto demais para um lembrete.</span> : (
         <MenuSuspenso rotulo="Adicionar lembrete" icone="sino" className="btn btn-ghost tdl-lembrete-add" titulo="Quanto tempo antes do prazo" flutuante largura={220}
-          itens={tarefas.delegadas.LEMBRETES.map(x => ({ rotulo: x.rotulo, onClick: () => vm.setLembrete(x.min) }))} />
+          itens={cabem.map(x => ({ rotulo: x.rotulo, onClick: () => vm.setLembrete(x.min) }))} />
       )}
-      {!!vm.lembreteMin && !vm.prazoHora && <span className="hint">Sem hora, o prazo conta às {tarefas.delegadas.HORA_DO_PRAZO_SEM_HORA}.</span>}
+      {!!vm.lembreteMin && !!iso && !cabem.some(x => x.min === vm.lembreteMin) && <span className="hint tdl-atrasada">Esse lembrete já passou: escolha um tempo menor.</span>}
+      {!!vm.lembreteMin && !!iso && !vm.prazoHora && <span className="hint">Sem hora, o prazo conta às {tarefas.delegadas.HORA_DO_PRAZO_SEM_HORA}.</span>}
     </span>
   );
 }
