@@ -58,11 +58,11 @@ function Notebook({ digitando = true }: { digitando?: boolean }) {
   return (
     <g>
       <path d="M58 128 h84 l10 22 h-104 Z" fill="#5B6068" stroke={TINTA} strokeWidth="3" strokeLinejoin="round" />
-      <rect x="64" y="96" width="72" height="34" rx="4" fill="#3A3F46" stroke={TINTA} strokeWidth="3" />
-      <rect x="69" y="101" width="62" height="24" rx="2" fill="#CFE6D6" />
-      <g className={digitando ? 'cj-digita' : undefined} stroke="#5E9C72" strokeWidth="2.5" strokeLinecap="round">
-        <path d="M74 107 h30" /><path d="M74 113 h44" /><path d="M74 119 h22" />
-      </g>
+      {/* de frente, vê-se a tampa (a tela fica virada para a coruja; Vitor, 10/12/2026: "a coruja ta com a tela virada para traz") */}
+      <rect x="64" y="96" width="72" height="34" rx="4" fill="#8C939C" stroke={TINTA} strokeWidth="3" />
+      <circle cx="100" cy="113" r="7" fill={VERMELHO} />
+      <path d="M97 116.5 v-7 l6 7 v-7" stroke="#fff" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      {digitando && <g className="cj-digita-luz"><rect x="66" y="128" width="68" height="3" rx="1.5" fill="#CFE6D6" opacity=".8" /></g>}
       <Asa d="M58 120 q-6 14 8 22 q8 -8 6 -18 Z" className={digitando ? 'cj-tecla-e' : undefined} />
       <Asa d="M142 120 q6 14 -8 22 q-8 -8 -6 -18 Z" className={digitando ? 'cj-tecla-d' : undefined} />
     </g>
@@ -178,7 +178,7 @@ function Balao({ x, y }: { x: number; y: number }) {
 
 /** uma mensagem que chega na telinha (uma depois da outra) */
 const Msg = ({ y, larg, atraso, minha = false, children }: { y: number; larg: number; atraso: number; minha?: boolean; children?: ReactNode }) => (
-  <g className="cj-msg" style={{ animationDelay: (atraso + 1.2) + 's' }}>
+  <g className="cj-msg" style={{ animationDelay: (atraso + 1.6) + 's' }}>
     <rect x={minha ? 150 - larg : 52} y={y} width={larg} height="16" rx="6" fill={minha ? '#DCF8C6' : '#fff'} stroke="#C9CED4" strokeWidth="1" />
     {children}
   </g>
@@ -195,17 +195,17 @@ function TelaDoCelular({ enviando = false }: { enviando?: boolean }) {
       <rect x="70" y="21" width="40" height="4" rx="2" fill="#fff" opacity=".9" /><rect x="70" y="28" width="24" height="3" rx="1.5" fill="#fff" opacity=".6" />
       {enviando ? <>
         <Msg y={46} larg={70} atraso={.2} />
-        <g className="cj-msg" style={{ animationDelay: '2.2s' }}>
+        <g className="cj-msg" style={{ animationDelay: '2.6s' }}>
           <rect x="82" y="72" width="68" height="22" rx="6" fill="#DCF8C6" stroke="#C9CED4" strokeWidth="1" />
           <circle cx="94" cy="83" r="6" fill="#fff" stroke={TINTA} strokeWidth="1.5" /><path d="M94 79.5 v3.5 h3" stroke={TINTA} strokeWidth="1.5" fill="none" strokeLinecap="round" />
           <rect x="104" y="80" width="26" height="3" rx="1.5" fill="#7C8A80" />
           <path className="cj-lido" d="M133 86 l2.5 2.5 l4.5 -5 M137 86 l2.5 2.5 l4.5 -5" stroke="#34B7F1" strokeWidth="1.6" fill="none" strokeLinecap="round" />
         </g>
-        <g className="cj-msg" style={{ animationDelay: '3.2s' }}><rect x="52" y="102" width="44" height="16" rx="6" fill="#fff" stroke="#C9CED4" strokeWidth="1" /><text x="74" y="114" textAnchor="middle" fontSize="11">👍</text></g>
+        <g className="cj-msg" style={{ animationDelay: '3.6s' }}><rect x="52" y="102" width="44" height="16" rx="6" fill="#fff" stroke="#C9CED4" strokeWidth="1" /><text x="74" y="114" textAnchor="middle" fontSize="11">👍</text></g>
       </> : <>
         <Msg y={44} larg={70} atraso={.1} /><Msg y={64} larg={50} atraso={.45} minha /><Msg y={84} larg={78} atraso={.8} />
         <Msg y={104} larg={40} atraso={1.15} minha /><Msg y={124} larg={66} atraso={1.5} /><Msg y={144} larg={56} atraso={1.85} minha />
-        <g className="cj-msg" style={{ animationDelay: '3.4s' }}><circle cx="146" cy="40" r="8" fill="#D93A41" /><text x="146" y="44" textAnchor="middle" fontSize="10" fontWeight="800" fill="#fff">9+</text></g>
+        <g className="cj-msg" style={{ animationDelay: '3.8s' }}><circle cx="146" cy="40" r="8" fill="#D93A41" /><text x="146" y="44" textAnchor="middle" fontSize="10" fontWeight="800" fill="#fff">9+</text></g>
       </>}
     </g>
   );
@@ -221,16 +221,52 @@ function TelaDoNotebook() {
       {[34, 54, 74, 94].map((y, i) => <g key={y}><circle cx="32" cy={y} r="6" fill={i === 0 ? '#25D366' : '#C9CED4'} /><rect x="41" y={y - 3} width="20" height="3" rx="1.5" fill="#C9CED4" /></g>)}
       <rect x="66" y="22" width="112" height="14" fill="#075E54" />
       <g transform="translate(-0 0)">
-        <g className="cj-msg" style={{ animationDelay: '1.4s' }}><rect x="72" y="42" width="60" height="12" rx="5" fill="#fff" /></g>
-        <g className="cj-msg" style={{ animationDelay: '1.8s' }}><rect x="112" y="58" width="60" height="12" rx="5" fill="#DCF8C6" /></g>
-        <g className="cj-msg" style={{ animationDelay: '2.2s' }}><rect x="72" y="74" width="74" height="12" rx="5" fill="#fff" /></g>
-        <g className="cj-msg" style={{ animationDelay: '2.6s' }}><rect x="126" y="90" width="46" height="12" rx="5" fill="#DCF8C6" /></g>
-        <g className="cj-msg" style={{ animationDelay: '3.0s' }}><rect x="72" y="106" width="52" height="12" rx="5" fill="#fff" /></g>
+        <g className="cj-msg" style={{ animationDelay: '1.8s' }}><rect x="72" y="42" width="60" height="12" rx="5" fill="#fff" /></g>
+        <g className="cj-msg" style={{ animationDelay: '2.2s' }}><rect x="112" y="58" width="60" height="12" rx="5" fill="#DCF8C6" /></g>
+        <g className="cj-msg" style={{ animationDelay: '2.6s' }}><rect x="72" y="74" width="74" height="12" rx="5" fill="#fff" /></g>
+        <g className="cj-msg" style={{ animationDelay: '3.0s' }}><rect x="126" y="90" width="46" height="12" rx="5" fill="#DCF8C6" /></g>
+        <g className="cj-msg" style={{ animationDelay: '3.4s' }}><rect x="72" y="106" width="52" height="12" rx="5" fill="#fff" /></g>
       </g>
       <path d="M8 132 h184 l8 18 h-200 Z" fill="#5B6068" stroke={TINTA} strokeWidth="3" strokeLinejoin="round" />
       <g transform="translate(160 148)"><Relogio x={0} y={0} rapido /></g>
       <g transform="translate(36 150)"><g className="cj-sobe" style={{ animationDelay: '.3s' }}><circle r="11" fill="#F06A8A" stroke={TINTA} strokeWidth="2" /><path d="M0 5 C-8 -2 -5 -8 0 -3 C5 -8 8 -2 0 5 Z" fill="#fff" /></g></g>
       <g transform="translate(64 150)"><g className="cj-sobe" style={{ animationDelay: '1.1s' }}><Zap /></g></g>
+    </g>
+  );
+}
+
+/**
+ * a coruja de costas (a câmera atrás dela; Vitor, 10/12/2026: "troca a camera para as costas dela, para fazer a animacao aparecer a
+ * tela dela mais naturalmente"): a tela do notebook à frente dela, virada para nós; ou o celular erguido ao lado da cabeça
+ */
+function CorujaDeCostas({ com }: { com: 'notebook' | 'celular' }) {
+  return (
+    <g className="cj-costas">
+      {com === 'notebook' && (
+        <g>
+          <rect x="40" y="14" width="120" height="78" rx="6" fill="#3A3F46" stroke={TINTA} strokeWidth="3" />
+          <rect x="47" y="21" width="106" height="64" rx="2" fill="#ECE5DD" />
+          <rect x="47" y="21" width="106" height="11" fill="#075E54" />
+          <rect x="47" y="32" width="28" height="53" fill="#fff" />
+          <g className="cj-msg-costas"><rect x="80" y="38" width="40" height="8" rx="3" fill="#fff" /><rect x="106" y="50" width="40" height="8" rx="3" fill="#DCF8C6" /><rect x="80" y="62" width="50" height="8" rx="3" fill="#fff" /></g>
+          <path d="M30 92 h140 l8 14 h-156 Z" fill="#5B6068" stroke={TINTA} strokeWidth="3" strokeLinejoin="round" />
+        </g>
+      )}
+      {/* as costas: as orelhas, a cabeça e o corpo, as penas em V e as asas */}
+      <path d="M68 84 L74 62 L86 78 Z" fill={VERMELHO_ESCURO} />
+      <path d="M132 84 L126 62 L114 78 Z" fill={VERMELHO_ESCURO} />
+      <ellipse cx="100" cy="132" rx="46" ry="48" fill={VERMELHO} />
+      <path d="M84 116 l8 6 l8 -6 l8 6 l8 -6 M80 134 l10 7 l10 -7 l10 7 l10 -7 M86 152 l7 5 l7 -5 l7 5 l7 -5" stroke={VERMELHO_ESCURO} strokeWidth="2.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <Asa d="M56 120 q-12 24 6 46 q8 -20 6 -42 Z" />
+      {com === 'celular' ? <>
+        <Asa d="M144 118 q20 -8 18 -40 q-16 8 -24 28 Z" />
+        <g transform="translate(160 62)">
+          <rect x="-16" y="-28" width="32" height="56" rx="6" fill={TINTA} />
+          <rect x="-12" y="-22" width="24" height="42" rx="2" fill="#ECE5DD" />
+          <rect x="-12" y="-22" width="24" height="7" fill="#075E54" />
+          <rect x="-9" y="-11" width="14" height="5" rx="2" fill="#fff" /><rect x="-4" y="-3" width="14" height="5" rx="2" fill="#DCF8C6" /><rect x="-9" y="5" width="12" height="5" rx="2" fill="#fff" />
+        </g>
+      </> : <Asa d="M144 120 q12 24 -6 46 q-8 -20 -6 -42 Z" />}
     </g>
   );
 }
@@ -265,14 +301,14 @@ const HISTORIAS: Record<tarefas.ModeloDeAviso, Cena[]> = {
   celular: [
     { desenho: <><Coruja /><Notebook /></> },
     { desenho: <><Coruja olhar="lado" /><Notebook digitando={false} /><Celular x={176} y={112} vibra /></> },
-    { desenho: <><Coruja olhar="lado" /><Notebook digitando={false} /><Celular x={176} y={112} /></>, zoom: { x: 176, y: 112, tela: <TelaDoCelular /> }, tempo: 3500 },
+    { desenho: <CorujaDeCostas com="celular" />, zoom: { x: 160, y: 62, tela: <TelaDoCelular /> }, tempo: 3800 },
     { desenho: <><Coruja olhar="feliz" /><Notebook /><Celular x={180} y={60} mudo /><Selo x={38} y={50} /></> },
   ],
   // trabalhando; as mensagens do zap e as curtidas sobem, o relógio dispara; o zap riscado e o ✓
   redes: [
     { desenho: <><Coruja /><Notebook /></> },
     { desenho: <><Coruja olhar="cima" /><Notebook digitando={false} /><Bolhas /></> },
-    { desenho: <><Coruja olhar="cima" /><Notebook digitando={false} /></>, zoom: { x: 100, y: 113, tela: <TelaDoNotebook /> }, tempo: 3500 },
+    { desenho: <CorujaDeCostas com="notebook" />, zoom: { x: 100, y: 53, tela: <TelaDoNotebook /> }, tempo: 3800 },
     { desenho: <><Coruja olhar="feliz" /><Notebook /><g transform="translate(172 44)"><Zap riscado /></g><Selo x={34} y={50} /></> },
   ],
   // o café; o relógio dos 10 minutos girando; xícara vazia, de volta ao notebook, ✓
@@ -292,7 +328,7 @@ const HISTORIAS: Record<tarefas.ModeloDeAviso, Cena[]> = {
   // dormindo com o despertador tocando; avisa pelo celular que vai atrasar; no horário, ✓
   atraso: [
     { desenho: <><Coruja olhar="fechados" /><Asa d={ASA_E} /><Asa d={ASA_D} /><Zzz /><Despertador x={36} y={130} /></> },
-    { desenho: <><Coruja olhar="lado" /><Asa d={ASA_E} /><Asa d="M148 100 q18 8 14 30 q-14 -4 -22 -18 Z" /><Celular x={170} y={122} /></>, zoom: { x: 170, y: 122, tela: <TelaDoCelular enviando /> }, tempo: 3500 },
+    { desenho: <CorujaDeCostas com="celular" />, zoom: { x: 160, y: 62, tela: <TelaDoCelular enviando /> }, tempo: 3800 },
     { desenho: <><Coruja olhar="feliz" /><Asa d={ASA_E} /><Asa d={ASA_D} /><Relogio x={170} y={50} minutos={0} /><Selo x={38} y={50} /></> },
   ],
 };
