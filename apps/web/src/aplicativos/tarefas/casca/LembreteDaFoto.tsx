@@ -78,7 +78,6 @@ export function LembreteDaFoto() {
               <button type="button" className="btn btn-ghost" onClick={agoraNao}>Agora não</button>
             </>}
           </div>
-          {!previa && <button type="button" className="lembrete-foto-icones" onClick={() => { fechar(); pessoal.abrir('conta'); }}>Prefere um ícone? Escolha na Minha conta</button>}
         </div>
       </div>
     </div>
