@@ -66,7 +66,6 @@ export function PopupDeCertificados() {
         <div className="pc-topo">
           <span className="pc-icone atencao" aria-hidden="true"><Icone nome="escudo" /></span>
           <span className="pc-rotulo">Certificado digital</span>
-          <span className="pc-meta">{itens.some(c => c.minha) ? 'das empresas que você cuida' : 'do escritório'}</span>
         </div>
         <h2 id="pc-cert-titulo" className="pc-titulo">{titulo}</h2>
         <p className="pc-texto">{texto}</p>
