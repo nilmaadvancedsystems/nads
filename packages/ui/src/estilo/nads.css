@@ -10913,6 +10913,23 @@ html[data-theme="dark"] .perfil-sino{border-color:color-mix(in srgb,#fff 18%,tra
 .ini-o-que-opcao.principal .ini-o-que-icone{background:rgba(255,255,255,.18);color:#fff;}
 @media (prefers-reduced-motion:reduce){.ini-o-que-opcao.principal{transition:none;}.ini-o-que-opcao.principal:hover{transform:none;}}
 @media (max-width:520px){.ini-o-que-opcoes{grid-template-columns:1fr;}}
+/* o Dever em vidro (Vitor, 10/12/2026: "deixa um negocio de vidro, induzindo a pessoa a clicar em tarefa"): o verde translúcido, o brilho
+   no alto, a borda clara e uma luz que passa devagar */
+.ini-o-que-opcao.vidro{position:relative;overflow:hidden;border-color:color-mix(in srgb,var(--accent) 45%,#fff);
+  background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 22%,rgba(255,255,255,.75)),color-mix(in srgb,var(--accent) 10%,rgba(255,255,255,.35)));
+  -webkit-backdrop-filter:blur(14px) saturate(1.5);backdrop-filter:blur(14px) saturate(1.5);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 2px rgba(0,0,0,.04),0 8px 24px color-mix(in srgb,var(--accent) 22%,transparent);
+  transition:transform .15s ease,box-shadow .15s ease;}
+.ini-o-que-opcao.vidro::after{content:'';position:absolute;top:0;left:-60%;width:45%;height:100%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-18deg);animation:ini-o-que-brilho 3.2s ease-in-out infinite;}
+@keyframes ini-o-que-brilho{0%,55%{left:-60%;}100%{left:130%;}}
+.ini-o-que-opcao.vidro:hover,.ini-o-que-opcao.vidro:focus-visible{transform:translateY(-2px);border-color:var(--accent);
+  box-shadow:inset 0 1px 0 #fff,0 12px 30px color-mix(in srgb,var(--accent) 32%,transparent);}
+.ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(255,255,255,.7);box-shadow:inset 0 1px 0 #fff;}
+html[data-theme="dark"] .ini-o-que-opcao.vidro{background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 30%,rgba(255,255,255,.08)),color-mix(in srgb,var(--accent) 12%,rgba(255,255,255,.02)));
+  border-color:color-mix(in srgb,var(--accent) 50%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 8px 24px rgba(0,0,0,.35);}
+html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(255,255,255,.12);}
+@media (prefers-reduced-motion:reduce){.ini-o-que-opcao.vidro{transition:none;}.ini-o-que-opcao.vidro::after{animation:none;display:none;}.ini-o-que-opcao.vidro:hover{transform:none;}}
 /* o balão do Novo (10/12/2026: "nao precisa de uma popup, deixa so um balao"): os dois cartões menores, lado a lado */
 .ini-o-que-balao{display:flex;flex-direction:column;gap:8px;padding:10px;}
 .ini-o-que-pergunta{font-size:var(--fs-13,13px);font-weight:700;color:var(--ink);}

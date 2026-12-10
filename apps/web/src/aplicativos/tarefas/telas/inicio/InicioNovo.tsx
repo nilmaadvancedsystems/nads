@@ -17,7 +17,7 @@ import { useNovidade } from '../../../../comum/novidades';
 import { NotificacoesDoInicio } from './partes/NotificacoesDoInicio';
 import { PainelDoInicio } from './partes/PainelDoInicio';
 import { BotoesDasNotificacoes } from './partes/ReunioesDoInicio';
-import { BotaoDaNovaTarefa } from './partes/OQueCriar';
+import { OQueCriar } from './partes/OQueCriar';
 import { DadosDeTesteDoInicio } from './DadosDeTesteDoInicio';
 import { useInicio } from './useInicio';
 import { useInicioNovo } from './useInicioNovo';
@@ -38,6 +38,7 @@ export function InicioNovo() {
   // a tarefa aberta pergunta antes de ser largada (se mudou algo)
   const saida = useRef<((depois: () => void) => void) | null>(null);
   // no Painel, o Nova tarefa pergunta antes: tarefa ou pedir documentos (10/12/2026)
+  const [perguntando, setPerguntando] = useState(false);
   const pergunta = useNovidade('o-que-voce-precisa') && vm.aba === 'painel';
   // os dois lugares da fileira do alto onde a lista põe os filtros (começo) e a planilha (antes dos botões)
   const [lugarDosFiltros, setLugarDosFiltros] = useState<HTMLElement | null>(null);
@@ -86,9 +87,7 @@ export function InicioNovo() {
                   onClick: () => vm.abrirRascunho(x.id),
                 }))} />
             )}
-            {vm.aba !== 'documentos' && (pergunta
-              ? <BotaoDaNovaTarefa escolher={o => { if (o === 'documentos') vm.pedirDocumentos(); else vm.nova(); }} />
-              : <button type="button" className="btn btn-primary" onClick={vm.nova}><Icone nome="plus" />Nova tarefa</button>)}
+            {vm.aba !== 'documentos' && <button type="button" className="btn btn-primary" onClick={pergunta ? () => setPerguntando(true) : vm.nova} title={pergunta ? 'Uma tarefa ou pedir documentos' : undefined}><Icone nome="plus" />Nova tarefa</button>}
           </>
         )}
       </div>
@@ -101,6 +100,7 @@ export function InicioNovo() {
         {(vm.aba === 'documentos' || (vm.aba === 'tarefas' && !colaboradores)) && <ListaDoInicio key={vm.aba + lista} lugarDosFiltros={lugarDosFiltros} lugarDoFim={lugarDoFim} documentos={vm.aba === 'documentos'} lista={lista === 'colaboradores' ? 'minhas' : lista} busca={vm.busca} filtrar={vm.filtrarLista} abrir={vm.abrir} comFoto={vm.comFoto} />}
         {vm.aba === 'notificacoes' && <NotificacoesDoInicio vm={vm} mural={mural} podeMexer={vm.reunioesVm.papel === 'aprova'} lugarDosFiltros={lugarDosFiltros} />}
       </div>
+      {perguntando && <OQueCriar fechar={() => setPerguntando(false)} escolher={o => { setPerguntando(false); if (o === 'documentos') vm.pedirDocumentos(); else vm.nova(); }} />}
       {vm.aberta && <TarefaAbertaNova key={vm.aberta} alvo={vm.aberta} voltar={vm.fechar} criada={vm.criada} saida={saida} />}
     </section>
   );
