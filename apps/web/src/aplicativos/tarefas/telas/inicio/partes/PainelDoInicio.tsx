@@ -220,7 +220,7 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
             {vm.avisosNoQuadro.map(a => (
               <CardDoQuadro key={'a' + a.id} abrir={() => (semNumero ? setVendo(a.id) : abrir(a.id))} aviso vidro={semNumero && a.fixado}
                 acao={a.precisaReceber ? { rotulo: 'Recebido', fazer: () => void vm.marcarRecebido(a.id) } : null}
-                marca={<span className="ini-quadro-dia" aria-hidden="true"><Icone nome={a.fixado ? pin : 'sino'} /></span>}
+                marca={semNumero && a.fixado ? <AlfineteRealista /> : <span className="ini-quadro-dia" aria-hidden="true"><Icone nome={a.fixado ? pin : 'sino'} /></span>}
                 titulo={a.titulo} detalhe={a.detalhe} pendente={a.precisaReceber} />
             ))}
           </div>
@@ -322,6 +322,41 @@ function PendenciasDoInicio() {
  * Um card do Quadro de avisos (modo desenvolvedor): ao passar o mouse (ou com o foco) o conteúdo embaça e aparece o botão no
  * meio — o Recebido (no aviso; na reunião, vale como "vou") ou, sem pendência, Abrir. No toque, o card só abre.
  */
+/**
+ * O alfinete de verdade espetado no canto de cima, à esquerda, do aviso fixado (Vitor, 10/12/2026: "coloca realista, o alfinete do
+ * lado esquerdo superior da box, removendo o icone"): a cabeça vermelha com brilho, a agulha de metal e a sombra no vidro.
+ */
+function AlfineteRealista() {
+  return (
+    <span className="alfinete-real" aria-hidden="true">
+      <svg viewBox="0 0 40 52" width="30" height="39">
+        <defs>
+          <radialGradient id="alf-cabeca" cx="38%" cy="30%" r="70%">
+            <stop offset="0" stopColor="#ff8a80" />
+            <stop offset=".45" stopColor="#e0302a" />
+            <stop offset="1" stopColor="#8e1410" />
+          </radialGradient>
+          <linearGradient id="alf-agulha" x1="0" x2="1">
+            <stop offset="0" stopColor="#8d939b" />
+            <stop offset=".5" stopColor="#f1f3f5" />
+            <stop offset="1" stopColor="#6c727a" />
+          </linearGradient>
+          <radialGradient id="alf-colar" cx="40%" cy="35%" r="70%">
+            <stop offset="0" stopColor="#ff6b63" />
+            <stop offset="1" stopColor="#a5170f" />
+          </radialGradient>
+        </defs>
+        <ellipse cx="22" cy="49" rx="7" ry="2.2" fill="rgba(0,0,0,.22)" />
+        <path d="M19.2 30 L21 49 L22.8 30 Z" fill="url(#alf-agulha)" />
+        <ellipse cx="21" cy="29" rx="8" ry="3.2" fill="url(#alf-colar)" />
+        <path d="M15 14 Q21 22 27 14 L25.5 28 Q21 31 16.5 28 Z" fill="url(#alf-colar)" />
+        <circle cx="21" cy="12" r="10.5" fill="url(#alf-cabeca)" />
+        <ellipse cx="17" cy="8" rx="3.6" ry="2.4" fill="rgba(255,255,255,.75)" transform="rotate(-30 17 8)" />
+      </svg>
+    </span>
+  );
+}
+
 function CardDoQuadro({ marca, titulo, detalhe, pendente, aviso, vidro, noDia, mudou, acao, extra, abrir }: {
   marca: ReactNode; titulo: string; detalhe: string; pendente: boolean; aviso?: boolean;
   /** o aviso fixado com cara de vidro (10/12/2026: "deixa esses avisos fixados de vidro tbm, mesmo sem abrir") */
