@@ -4,10 +4,11 @@
 // À direita das Notificações, o detalhe da reunião escolhida: o status, quem vai (e quem confirmou), a decisão, a pauta, os
 // arquivos do Problema e da Solução, os comentários e os botões do que a pessoa pode fazer agora (tarefas.reunioes.acoes).
 import { useNovidade } from '../../../../../comum/novidades';
-import { tarefas } from '@nads/core';
+import { tarefas, usuarios } from '@nads/core';
 import { BotaoFechar, CampoData, Icone, Interruptor, MenuSuspenso, useJanela, Vazio } from '@nads/ui';
 import { useRef, useState, type ReactNode } from 'react';
 import { Propriedade } from '../../financeiro/partes/Propriedade';
+import { useAcesso } from '../../../dados/repo';
 import type { useReunioesDoInicio } from '../useReunioesDoInicio';
 import { NovoComunicado } from './NotificacoesDoInicio';
 import { OQueCriar } from './OQueCriar';
@@ -120,6 +121,40 @@ export function JanelaDeEncerrar({ x, modo, vm, fechar }: { x: Item; modo: 'fina
 
 /** escolher várias pessoas da equipe (o menu fica aberto; cada clique marca ou desmarca) */
 export function EscolherPessoas({ equipe, escolhidas, alternar, vazio = 'Escolher as pessoas' }: { equipe: readonly Pessoa[]; escolhidas: readonly Pessoa[]; alternar: (p: Pessoa) => void; vazio?: string }) {
+  // no dev, o mesmo seletor da tarefa, com as fotinhas (Vitor, 10/12/2026: "quando for pessoas deixa o seletor de tarefas que tem
+  // as fotinhas, tanto aqui quanto na reuniao")
+  const comFotos = useNovidade('notificacoes-no-perfil');
+  const docs = useAcesso().equipe().docs;
+  if (comFotos) {
+    const foto = (p: Pessoa) => {
+      const f = String(docs[p.uid]?.fotoPerfil || '');
+      return <span className="pessoa-foto" aria-hidden="true">{f ? <img src={f} alt="" /> : usuarios.iniciais(p.nome)}</span>;
+    };
+    const primeiro = (n: string) => n.split(' ')[0];
+    const nomes = escolhidas.map(p => primeiro(p.nome));
+    const rot = escolhidas.length
+      ? <span className="pessoa-escolhida"><span className="pessoas-fotos">{escolhidas.slice(0, 4).map(p => <span key={p.uid}>{foto(p)}</span>)}</span>
+          <span>{nomes.length > 3 ? nomes.slice(0, 3).join(', ') + ' e mais ' + (nomes.length - 3) : nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : escolhidas[0].nome}</span></span>
+      : <span className="pessoa-escolhida fraco">{vazio}</span>;
+    return (
+      <MenuSuspenso rotulo={rot} flutuante className="btn btn-outline pessoa-botao" titulo="As pessoas" dica="Marque uma ou mais pessoas"
+        conteudo={() => (
+          <div className="pessoa-lista" role="listbox" aria-multiselectable="true">
+            {equipe.map(p => {
+              const marcada = escolhidas.some(x => x.uid === p.uid);
+              return (
+                <button key={p.uid} type="button" className="popover-item" role="option" aria-selected={marcada} onClick={() => alternar(p)}>
+                  {foto(p)}
+                  <span className="popover-texto">{p.nome}</span>
+                  {marcada && <Icone nome="check" width={16} height={16} />}
+                </button>
+              );
+            })}
+            {!equipe.length && <p className="hint">Ninguém na equipe.</p>}
+          </div>
+        )} />
+    );
+  }
   const rotulo = escolhidas.length ? (escolhidas.length <= 2 ? escolhidas.map(p => p.nome).join(' e ') : escolhidas.length + ' pessoas') : vazio;
   return (
     <MenuSuspenso rotulo={rotulo} className={'btn btn-ghost registro-escolha' + (escolhidas.length ? '' : ' vazio')} titulo="As pessoas" flutuante largura={260}

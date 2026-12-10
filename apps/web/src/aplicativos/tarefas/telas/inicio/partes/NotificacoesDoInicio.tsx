@@ -79,7 +79,7 @@ export function NovoComunicado({ fechar, tipo = 'aviso' }: { fechar: () => void;
               </span>
             </Propriedade>
             {/* no modo desenvolvedor todo aviso pede o Recebido; quem cria escolhe fixar na tela inicial (18/11/2026) */}
-            {vm.devAviso ? (vm.tipo !== 'reuniao' && <label className="tdl-ja-fazendo"><input type="checkbox" checked={vm.fixarNoInicio} onChange={e => vm.setFixarNoInicio(e.target.checked)} />Fixar na tela inicial (fica sempre no Painel)</label>)
+            {vm.devAviso ? (vm.tipo !== 'reuniao' && <label className="tdl-ja-fazendo"><input type="checkbox" checked={vm.fixarNoInicio} onChange={e => vm.setFixarNoInicio(e.target.checked)} />{vm.umComunicado ? 'Fixado na tela inicial' : 'Fixar na tela inicial (fica sempre no Painel)'}</label>)
               : vm.podePedirConfirmacao && <label className="tdl-ja-fazendo"><input type="checkbox" checked={vm.pedeConfirmacao} onChange={e => vm.setPedeConfirmacao(e.target.checked)} />Pedir confirmação (cada um marca "Recebido")</label>}
             {vm.temLink && (
               <Propriedade icone="link" rotulo="Link">

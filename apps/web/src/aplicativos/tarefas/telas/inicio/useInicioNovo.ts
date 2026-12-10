@@ -522,6 +522,8 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
   ];
   const problema = tarefas.problemaDoComunicado(texto, extras);
   return {
+    /** no dev, um tipo só (Comunicado) e o "Fixado na tela inicial" */
+    umComunicado,
     tipo, jeito, norma, pdf,
     opcoes: opcoes.map(o => ({ ...o, marcada: o.tipo === tipo && (tipo !== 'aviso' || o.jeito === jeito) })),
     escolher: (o: { tipo: tarefas.TipoDeComunicado; jeito: tarefas.JeitoDoAviso }) => { setTipo(o.tipo); setJeito(o.jeito); },
