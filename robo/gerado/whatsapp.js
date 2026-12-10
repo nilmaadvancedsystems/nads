@@ -508,7 +508,8 @@ function nova(r, o) {
 		anexos: [],
 		...r.etapaDelegada ? { etapaDelegada: r.etapaDelegada } : {},
 		...r.tipo === "documentos" || r.tipo === "envio" ? { tipo: r.tipo } : {},
-		...r.recorrencia ? { recorrencia: r.recorrencia } : {}
+		...r.recorrencia ? { recorrencia: r.recorrencia } : {},
+		...r.lembreteMin && r.prazo ? { lembreteMin: r.lembreteMin } : {}
 	};
 }
 const pessoasDaTarefa = (t) => [.../* @__PURE__ */ new Set([t.criadaPor.uid, t.responsavel.uid])];
