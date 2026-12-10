@@ -1101,8 +1101,10 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'abrindo o ' + programa, clique: '', em: agora() } });
     const passos = [];
     const r = await comPrazo('abrirPrograma', { programa }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
-    if (!r.ok) { await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'não abriu').slice(0, 500), passos, andamento: fim('erro'), fimEm: agora() }); return; }
-    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: String(r.janela || 'aberto').slice(0, 200), passos, andamento: fim('pronto'), fimEm: agora() });
+    // as janelas do programa como estavam (10/12/2026: o DP fora da tela depois da troca de resolução): título, posição, estado
+    const janelas = Array.isArray(r.janelas) ? r.janelas.slice(0, 30).map(x => String(x).slice(0, 200)) : [];
+    if (!r.ok) { await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'não abriu').slice(0, 500), janelas, passos, andamento: fim('erro'), fimEm: agora() }); return; }
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: String(r.janela || 'aberto').slice(0, 200), janelas, passos, andamento: fim('pronto'), fimEm: agora() });
     log('Alterdata: abri o programa', programa, id);
   }
 
