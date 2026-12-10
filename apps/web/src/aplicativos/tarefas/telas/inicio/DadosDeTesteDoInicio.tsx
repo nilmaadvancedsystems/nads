@@ -11,6 +11,7 @@ import { useOperador } from '../../casca/operador';
 import { useNaEquipe } from './useNaEquipe';
 import { useTesteDaMesaNoInicio } from '../../casca/mesa/useMesaDoTreino';
 import { testarAviso } from '../../casca/mesa/alertaDaMesa';
+import { apagarDuvidasDeExemplo, criarDuvidasDeExemplo, useDuvidasDeExemplo } from '../../casca/mesa/duvidasDeExemplo';
 
 export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof useInicio>['teste'] }) {
   const s = useSaudacaoSimulada();
@@ -28,6 +29,8 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
   // o Chamar na mesa (10/12/2026): o teste de duas abas, numa o júnior chama e na outra o supervisor recebe
   const mesa = useTesteDaMesaNoInicio();
   const chamarNaMesa = useNovidade('chamar-na-mesa');
+  const duvidasDeExemplo = useDuvidasDeExemplo();
+  const temDuvidas = duvidasDeExemplo.recebidas.length > 0;
   const fecharNadstal = useCallback(() => setNadstal(false), []);
   return (
     <>
@@ -65,6 +68,12 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
         ...(chamarNaMesa ? [
           'separador' as const,
           { rotulo: 'Chamar na mesa: ouvir o som e ver a notificação', icone: 'sino' as const, onClick: () => void testarAviso().then(r => { if (r !== 'ok') toast(r === 'sem-permissao' ? 'Tocou o som. A notificação está bloqueada no navegador: libere no cadeado da barra de endereço.' : 'Tocou o som. Este navegador não mostra notificações.'); }) },
+          // a Clara de exemplo no filtro Dúvidas das Notificações (só nesta aba, nada vai ao banco)
+          { rotulo: 'Chamar na mesa: dúvida da Clara com print', icone: 'mao' as const, marcado: temDuvidas, onClick: () => {
+            if (temDuvidas) { apagarDuvidasDeExemplo(); return; }
+            criarDuvidasDeExemplo({ uid: 'eu', nome: op?.nome || 'Você' });
+            toast('Veja em Notificações › Dúvidas (só nesta aba, nada vai ao banco).');
+          } },
           { rotulo: 'Chamar na mesa: teste de duas abas', icone: 'mao' as const, marcado: mesa.ligado, onClick: () => mesa.ligar(!mesa.ligado) },
           ...(mesa.ligado ? [
             { rotulo: 'Nesta aba: júnior (chama)', icone: 'usuario' as const, marcado: mesa.lado === 'junior', onClick: () => mesa.mudarLado('junior') },

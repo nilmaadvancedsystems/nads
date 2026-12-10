@@ -10,6 +10,7 @@ import { useNovidade } from '../../../../comum/novidades';
 import { PESSOAS_DO_TESTE } from '../../dados/mesa';
 import { useAcesso, useAvisos, useMesa, useTesteDaMesa } from '../../dados/repo';
 import { useOperador } from '../operador';
+import { imagemDeExemplo, useDuvidasDeExemplo } from './duvidasDeExemplo';
 
 const m = tarefas.mesa;
 
@@ -161,3 +162,20 @@ export function useSupervisorDoJunior(p: usuarios.Usuario) {
     },
   };
 }
+
+/**
+ * O histórico das dúvidas para o filtro Dúvidas das Notificações (Vitor, 10/12/2026: "Coloca filtro duvidas"; "coloca tbm para quem
+ * enviou o historico disso"): as que eu mandei e as que recebi, abertas e encerradas. null com a novidade desligada.
+ */
+export function useHistoricoDaMesa() {
+  const ligada = useNovidade('chamar-na-mesa');
+  const repo = useMesa();
+  const imitacao = useImitacao();
+  const exemplo = useDuvidasDeExemplo();
+  if (!ligada) return null;
+  const imagem = (id: string) => (id.startsWith('exemplo-') ? Promise.resolve(imagemDeExemplo(id)) : repo.imagem(id));
+  // vendo como outra pessoa, o banco só deixa ler o que é da conta logada: só os exemplos (não mostra o histórico de quem imita)
+  const h = imitacao ? { carregadas: true, enviadas: [], recebidas: [] } : repo.historico();
+  return { carregadas: h.carregadas, enviadas: [...exemplo.enviadas, ...h.enviadas], recebidas: [...exemplo.recebidas, ...h.recebidas], imagem };
+}
+export type HistoricoDaMesa = NonNullable<ReturnType<typeof useHistoricoDaMesa>>;

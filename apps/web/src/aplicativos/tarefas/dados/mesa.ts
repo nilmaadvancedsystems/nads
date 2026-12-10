@@ -19,6 +19,9 @@ export interface RepoMesa {
   minhas(): { carregadas: boolean; chamadas: Chamada[] };
   /** as chamadas abertas para mim (o supervisor), ao vivo */
   paraMim(): { carregadas: boolean; chamadas: Chamada[] };
+  /** o histórico (10/12/2026: "coloca tbm para quem enviou o historico disso"): as chamadas que eu fiz e as que recebi, abertas e
+   *  encerradas, as mais novas primeiro (até 200 de cada lado) */
+  historico(): { carregadas: boolean; enviadas: Chamada[]; recebidas: Chamada[] };
   /** chama o par ou os supervisores do departamento (o primeiro que responde atende); a imagem é o print marcado (data URL em JPEG) ou null. Devolve o id */
   chamar(supervisores: readonly PessoaDaMesa[], texto: string, imagem: string | null): Promise<string>;
   responder(id: string, r: tarefas.mesa.RespostaDoSupervisor): Promise<void>;
@@ -91,6 +94,11 @@ export function criarMesaDeTeste(): RepoMesa & { lado(): LadoDoTeste; mudarLado(
     async salvarPar(j, s) { const pares = { ...g.pares }; if (s) pares[j] = s; else delete pares[j]; gravar({ ...g, pares }); },
     minhas: () => ({ carregadas: true, chamadas: g.chamadas.filter(c => c.aberta && c.juniorUid === eu().uid) }),
     paraMim: () => ({ carregadas: true, chamadas: g.chamadas.filter(c => c.aberta && tarefas.mesa.paraEstaPessoa(c, eu().uid)) }),
+    historico: () => ({
+      carregadas: true,
+      enviadas: g.chamadas.filter(c => c.juniorUid === eu().uid).sort((a, b) => b.criadaEm.localeCompare(a.criadaEm)),
+      recebidas: g.chamadas.filter(c => tarefas.mesa.paraEstaPessoa(c, eu().uid)).sort((a, b) => b.criadaEm.localeCompare(a.criadaEm)),
+    }),
     async chamar(supervisores, texto, imagem) {
       if (imagem && imagem.length > MAIOR_IMAGEM) throw new Error('O print ficou grande demais. Corte um pedaço menor da tela.');
       const id = 'mesa-' + Date.now().toString(36);

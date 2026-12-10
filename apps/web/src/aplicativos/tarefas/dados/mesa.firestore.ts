@@ -8,7 +8,7 @@
 // nads; fica a lista vazia e o aviso no console. Sem a regra no ar, o banco recusa: a lista
 // fica vazia e o Chamar avisa o erro.
 import { tarefas } from '@nads/core';
-import { collection, deleteDoc as deleteDocBruto, doc, getDoc, onSnapshot, query, setDoc as setDocBruto, updateDoc as updateDocBruto, where } from 'firebase/firestore';
+import { collection, deleteDoc as deleteDocBruto, doc, getDoc, limit, onSnapshot, query, setDoc as setDocBruto, updateDoc as updateDocBruto, where } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
 import { MAIOR_IMAGEM, type PessoaDaMesa, type RepoMesa } from './mesa';
@@ -54,6 +54,34 @@ export function criarMesaFirestore(quem: () => PessoaDaMesa | null): RepoMesa {
     return estado.lista;
   }
 
+  // o histórico: as mesmas duas consultas, sem o "aberta" (abertas e encerradas), lidas uma vez por conta
+  let historico: { uid: string; lista: { carregadas: boolean; enviadas: Chamada[]; recebidas: Chamada[] } } | null = null;
+  function ouvirHistorico() {
+    const q = quem();
+    if (!q) return { carregadas: false, enviadas: [], recebidas: [] };
+    if (historico && historico.uid === q.uid) return historico.lista;
+    const h = { uid: q.uid, lista: { carregadas: false, enviadas: [] as Chamada[], recebidas: [] as Chamada[] } };
+    historico = h;
+    const lidos = { enviadas: false, recebidas: false };
+    const novasPrimeiro = (a: Chamada, b: Chamada) => b.criadaEm.localeCompare(a.criadaEm);
+    for (const lado of ['enviadas', 'recebidas'] as const) {
+      const filtro = lado === 'enviadas' ? where('juniorUid', '==', q.uid) : where('supervisorUids', 'array-contains', q.uid);
+      onSnapshot(query(collection(db, 'nadsMesa'), filtro, limit(200)), s => {
+        const lidas = s.docs.map(d => tarefas.mesa.lerChamada(d.id, d.data())).filter((c): c is Chamada => !!c);
+        for (const c of lidas) conhecidas.set(c.id, c);
+        lidos[lado] = true;
+        h.lista = { ...h.lista, [lado]: (lado === 'enviadas' ? lidas : lidas.filter(c => tarefas.mesa.paraEstaPessoa(c, q.uid))).sort(novasPrimeiro), carregadas: lidos.enviadas && lidos.recebidas };
+        mudou();
+      }, e => {
+        console.warn('O histórico da mesa não abriu:', e instanceof Error ? e.message : e);
+        lidos[lado] = true;
+        h.lista = { ...h.lista, carregadas: lidos.enviadas && lidos.recebidas };
+        mudou();
+      });
+    }
+    return h.lista;
+  }
+
   const chamada = async (id: string): Promise<Chamada> => {
     const c = conhecidas.get(id) ?? tarefas.mesa.lerChamada(id, (await getDoc(doc(db, 'nadsMesa', id))).data());
     if (!c) throw new Error('Chamada não encontrada.');
@@ -87,6 +115,7 @@ export function criarMesaFirestore(quem: () => PessoaDaMesa | null): RepoMesa {
     },
     minhas: () => ouvirLado('minhas'),
     paraMim: () => ouvirLado('paraMim'),
+    historico: ouvirHistorico,
     async chamar(supervisores, texto, imagem) {
       const q = quem();
       if (!q) throw new Error('Sem login.');
