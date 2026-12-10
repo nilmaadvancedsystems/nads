@@ -138,6 +138,8 @@ export const NOVIDADES = {
   /** quem recebe a tarefa só marca o check (na em conjunto, só o item com o nome dele) e anexa; não muda o nome, a descrição nem tira
    *  anexo (Vitor, 10/12/2026): só no dev. Quem só vê (a tarefa em conjunto) marcar precisa da regra do banco publicada */
   'recebe-so-marca': { desde: '10/12/2026', aprovada: false },
+  /** os documentos nas Notificações: pediram, mandaram e responderam o meu pedido (Vitor, 10/12/2026): só no dev */
+  'documentos-nas-notificacoes': { desde: '10/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

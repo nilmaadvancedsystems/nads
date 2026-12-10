@@ -56,6 +56,8 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
         'separador',
         // as janelas que aparecem sozinhas no Início, uma por uma (Vitor, 10/12/2026: "deixa em dados teste todas as popups que
         // aparecem nessa tela de inicio, vamos migrar elas para notificacoes"); exemplos: os botões só fecham
+        // os documentos nas Notificações (10/12/2026): liga as Tarefas de exemplo, que trazem o pedido, o envio e a resposta
+        { rotulo: 'Notificações: documentos (pedido, envio e resposta)', icone: 'clipe', marcado: t.tarefas, onClick: () => t.ligar('tarefas', true) },
         { rotulo: 'Popup: cobrança de atualização', icone: 'sino', onClick: () => abrirPopupDeTeste('cobranca') },
         { rotulo: 'Popup: confirmar presença na reunião', icone: 'calendar', onClick: () => abrirPopupDeTeste('confirmar-reuniao') },
         { rotulo: 'Popup: aviso pedindo o Recebido', icone: 'alert', onClick: () => abrirPopupDeTeste('confirmar-aviso') },

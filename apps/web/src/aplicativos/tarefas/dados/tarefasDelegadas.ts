@@ -199,6 +199,11 @@ function maisExemplos(agora: Date, eu: Pessoa): TarefaDelegada[] {
     t(24, { tipo: 'envio', titulo: d.TITULO_DO_ENVIO, descricao: 'O comprovante de pagamento da guia. (EXEMPLO)', clientes: [delta], prioridade: 'normal', prazo: '', status: 'concluida', criadaPor: eu, responsavel: fernando,
       criadaEm: ha(30), concluidaEm: ha(25), atualizadaEm: ha(25), visualizadaEm: ha(28), historico: [...criada(eu, fernando, 30), { por: 'Fernando', em: ha(25), texto: 'Confirmou o recebimento' }],
       anexos: [{ id: 'ax-24', nome: 'comprovante.txt', extensao: 'txt', tamanho: 46, em: ha(30), por: eu.nome, partes: 1 }] }),
+    // o que eu pedi e a Clara respondeu, enviando (a notificação "respondeu ao seu pedido"; 10/12/2026)
+    t(25, { tipo: 'documentos', titulo: d.TITULO_DO_PEDIDO_NOVO, descricao: 'O extrato do Sicoob de novembro. (EXEMPLO)', clientes: [beta], prioridade: 'normal', prazo: dia(1), status: 'pendente', criadaPor: eu, responsavel: clara,
+      entrega: 'enviada', criadaEm: ha(5), atualizadaEm: ha(0.3), visualizadaEm: ha(4),
+      anexos: [{ id: 'ax-25', nome: 'sicoob-novembro.txt', extensao: 'txt', tamanho: 60, em: ha(0.3), por: 'Clara', partes: 1 }],
+      historico: [...criada(eu, clara, 5), { por: 'Clara', em: ha(0.3), texto: 'Anexou o arquivo sicoob-novembro.txt' }, { por: 'Clara', em: ha(0.3), texto: 'Enviou os documentos para conferir' }] }),
     ...delegadasPorPessoaDeExemplo(agora, eu),
   ];
 }
@@ -291,6 +296,7 @@ export function criarTarefasDelegadasMemoria(quem: () => Pessoa | null, paraQuem
     ['ax-20a', texto('Guia do DAS de outubro/2026 (EXEMPLO): R$ 1.234,56.')],
     ['ax-20b', texto('Guia do FGTS de outubro/2026 (EXEMPLO): R$ 789,00.')],
     ['ax-24', texto('Comprovante de pagamento (EXEMPLO): R$ 456,78.')],
+    ['ax-25', texto('Extrato do Sicoob de 11/2026 (EXEMPLO): saldo R$ 3.210,00.')],
   ]);
   const eu = () => { const q = quem(); if (!q) throw new Error('escolha quem está usando'); return q; };
   const daTarefa = (id: string) => { const t = lista.find(x => x.id === id); if (!t) throw new Error('a tarefa não existe mais'); return t; };

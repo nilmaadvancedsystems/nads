@@ -229,6 +229,28 @@ export function useInicioNovo() {
         empresas: x.tarefa.clientes.map(nomeDoCliente),
       };
     });
+  // os documentos nas Notificações (só no dev; Vitor, 10/12/2026: "me pedindo um documento, me mandando um documento e respondendo
+  // minha requisicao"): pediram para mim (falta enviar), mandaram para mim (falta confirmar) e responderam o que eu pedi (falta conferir)
+  const docsNasNotificacoes = useNovidade('documentos-nas-notificacoes');
+  const documentos = (!docsNasNotificacoes ? [] : todas.filter(t => d.pedeDocumentos(t) && t.status !== 'concluida' && t.status !== 'cancelada').flatMap(t => {
+    const ultima = t.atualizadaEm || t.criadaEm;
+    if (t.responsavel.uid === uid && t.criadaPor.uid !== uid && d.requerDocumentos(t) && t.entrega !== 'enviada')
+      return [{ t, quem: t.criadaPor, icone: 'clipe' as const, acao: 'pediu documentos em', curto: primeiro(t.criadaPor.nome) + ' pediu documentos', em: t.criadaEm }];
+    if (t.responsavel.uid === uid && t.criadaPor.uid !== uid && !d.requerDocumentos(t))
+      return [{ t, quem: t.criadaPor, icone: 'download' as const, acao: 'mandou documentos em', curto: primeiro(t.criadaPor.nome) + ' mandou documentos', em: t.criadaEm }];
+    if (t.criadaPor.uid === uid && t.responsavel.uid !== uid && d.requerDocumentos(t) && t.entrega === 'enviada')
+      return [{ t, quem: t.responsavel, icone: 'checkCircle' as const, acao: 'respondeu ao seu pedido em', curto: primeiro(t.responsavel.nome) + ' respondeu ao seu pedido', em: ultima }];
+    return [];
+  }))
+    .filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || (x.t.titulo + ' ' + x.t.descricao + ' ' + x.quem.nome).toLowerCase().includes(q))))
+    .sort((a, b) => b.em.localeCompare(a.em))
+    .map(x => ({
+      id: x.t.id + '|docs', tarefa: x.t.id, icone: x.icone, curto: x.curto, texto: x.curto + ': ' + x.t.descricao,
+      autor: x.quem.nome, acao: x.acao, objeto: x.t.titulo, trecho: x.t.descricao,
+      quando: dataHora(x.em), em: x.em, pessoa: comFoto(x.quem),
+      envolvidos: [x.t.criadaPor, x.t.responsavel].map(comFoto),
+      empresas: x.t.clientes.map(nomeDoCliente),
+    }));
   const dicaDoCobrada = (t: tarefas.delegadas.TarefaDelegada) => {
     const n = d.cobrancaAberta(t);
     return cobrancaNotificada && n ? d.dicaDaCobranca(n, dataHora(n.em)) : 'Cobraram uma atualização: abra a tarefa e responda';
@@ -393,6 +415,8 @@ export function useInicioNovo() {
     cobrancas,
     /** os lembretes do prazo que já tocaram (só no dev) */
     lembretes,
+    /** os documentos pedidos, mandados e respondidos (só no dev) */
+    documentos,
     comunicados,
     comunicado: comunicados.find(c => c.id === comunicado) || (reunioes.lista.some(x => x.id === comunicado) ? null : comunicados[0]) || null,
     /** a reunião escolhida (o mesmo escolher dos comunicados: o id diz qual é) */
