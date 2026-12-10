@@ -200,6 +200,10 @@ export function useInicioNovo() {
       // a frase do sistema resumida (Vitor, 10/12/2026: "Clara respondeu a cobranca... Pronto. Nao precisa ter 1000 caracteres"):
       // só o primeiro nome e o que fez; a tarefa e a resposta ficam no texto inteiro, ao abrir
       curto: frasesCurtas(c),
+      // as partes da frase, para a caixa de entrada da central (10/12/2026: "tenta seguir essa logica de inbox"):
+      // **Clara** respondeu à cobrança em **Tarefa**, e o que ela escreveu embaixo
+      autor: c.nota.por, acao: frasesCurtas(c).replace(/^\S+\s/, '') + ' em', objeto: c.tarefa.titulo,
+      trecho: c.icone === 'sino' || c.icone === 'check' ? '' : String((c.nota as { texto?: string }).texto || ''),
       quando: dataHora(c.nota.em), quandoFoi: tarefas.quandoFoi(c.nota.em, agoraIso),
       // a foto de quem cobrou ou respondeu (pelo uid da tarefa) e a hora, para a central de notificações (10/12/2026)
       em: c.nota.em, pessoa: comFoto(c.pessoa),
@@ -212,6 +216,8 @@ export function useInicioNovo() {
   };
 
   return {
+    /** quem está logado (o lido e o arquivado da central de notificações são por pessoa) */
+    eu: uid,
     nome: op.nome.split(/[ .]/)[0],
     carregando: !carregadas,
     exemplos: repo.exemplos,

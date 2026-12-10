@@ -11027,3 +11027,33 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .notif-som-opcao > span{flex:1;display:flex;flex-direction:column;gap:1px;}
 .notif-som-opcao small{color:var(--ink-3);font-size:var(--fs-12,12px);}
 .notif-som-opcao[aria-pressed="true"]{background:var(--accent-soft,var(--surface-3));}
+/* as configurações das notificações (a engrenagem): o som ligado e a lista dos sons */
+.notif-som-ligar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 8px 8px;font-weight:600;cursor:pointer;}
+.notif-som-ligar input{width:34px;height:20px;accent-color:var(--accent);cursor:pointer;}
+/* a central como caixa de entrada (Vitor, 10/12/2026: "nas notificacoes tenta seguir essa logica de inbox"): as abas Caixa de
+   entrada, Todas e Arquivadas, o ponto azul no não lido, Marcar tudo como lido e Arquivar tudo, e cada item com a frase
+   (**quem** fez o quê em **onde**), a data e o lugar, o trecho e o botão */
+.inbox{display:flex;flex-direction:column;gap:12px;}
+.inbox-abas{display:flex;gap:18px;border-bottom:1px solid var(--border);margin:-4px 0 2px;}
+.inbox-aba{display:inline-flex;align-items:center;gap:6px;padding:6px 0 10px;border:0;background:transparent;font:inherit;font-size:var(--fs-15,15px);color:var(--ink-2);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;}
+.inbox-aba.on{color:var(--ink);font-weight:600;border-bottom-color:var(--ink);}
+.inbox-num{min-width:20px;height:20px;padding:0 6px;border-radius:6px;background:#d93025;color:#fff;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;}
+.inbox-acoes{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.inbox-acoes .btn{justify-content:center;}
+.inbox-lista{display:flex;flex-direction:column;}
+.inbox-item{position:relative;display:grid;grid-template-columns:10px 36px minmax(0,1fr) auto;gap:10px;align-items:start;padding:14px 6px;border-bottom:1px solid var(--border);}
+.inbox-item:last-child{border-bottom:0;}
+.inbox-item:hover{background:var(--surface-2,rgba(0,0,0,.02));}
+.inbox-ponto{width:8px;height:8px;border-radius:50%;margin-top:14px;}
+.inbox-item.nao-lida .inbox-ponto{background:#2f7cf6;}
+.inbox-corpo{display:flex;flex-direction:column;gap:3px;min-width:0;}
+.inbox-frase{padding:0;border:0;background:transparent;font:inherit;font-size:var(--fs-15,15px);color:var(--ink);text-align:left;cursor:pointer;line-height:1.4;}
+.inbox-frase b{font-weight:700;}
+.inbox-item:not(.nao-lida) .inbox-frase{color:var(--ink-2);}
+.inbox-onde{font-size:var(--fs-13,13px);}
+.inbox-trecho{margin:6px 0 0;padding:8px 10px;border-left:3px solid color-mix(in srgb,#e8b931 60%,transparent);background:color-mix(in srgb,#f6e7a8 30%,transparent);border-radius:4px;color:var(--ink);font-size:var(--fs-14,14px);white-space:pre-wrap;overflow-wrap:anywhere;}
+.inbox-rodape{display:flex;align-items:center;gap:8px;margin-top:8px;}
+.inbox-mexer{display:flex;gap:2px;opacity:0;transition:opacity .12s;}
+.inbox-item:hover .inbox-mexer,.inbox-item:focus-within .inbox-mexer{opacity:1;}
+.inbox-item .notif-detalhe{margin-top:10px;}
+@media (hover:none){.inbox-mexer{opacity:1;}}

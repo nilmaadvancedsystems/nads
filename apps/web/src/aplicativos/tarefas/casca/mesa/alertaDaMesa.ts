@@ -31,7 +31,7 @@ export function prepararSom(): () => void {
 // hora pelo Web Audio (sem arquivo); a escolha fica neste navegador. Sem escolher, toca a Campainha de sempre.
 
 type Toque = { freq: number; em: number; dura: number; tipo?: OscillatorType; vol?: number; ate?: number };
-export type IdDoSom = 'campainha' | 'sininho' | 'gota' | 'marimba' | 'bolha' | 'suave' | 'alerta' | 'mudo';
+export type IdDoSom = 'campainha' | 'sininho' | 'gota' | 'marimba' | 'bolha' | 'suave' | 'alerta';
 export const SONS: { id: IdDoSom; nome: string; descricao: string; toques: Toque[] }[] = [
   { id: 'campainha', nome: 'Campainha', descricao: 'Dim-dom, duas vezes', toques: [0, 0.9].flatMap(em => [{ freq: 988, em, dura: 0.45 }, { freq: 784, em: em + 0.32, dura: 0.6 }]) },
   { id: 'sininho', nome: 'Sininho', descricao: 'Três notas subindo', toques: [1319, 1568, 2093].map((freq, i) => ({ freq, em: i * 0.12, dura: 0.5, tipo: 'triangle' as const, vol: 0.25 })) },
@@ -40,7 +40,6 @@ export const SONS: { id: IdDoSom; nome: string; descricao: string; toques: Toque
   { id: 'bolha', nome: 'Bolha', descricao: 'Plop, subindo', toques: [{ freq: 300, ate: 900, em: 0, dura: 0.14, vol: 0.4 }, { freq: 420, ate: 1200, em: 0.16, dura: 0.12, vol: 0.3 }] },
   { id: 'suave', nome: 'Suave', descricao: 'Baixinho, para não assustar', toques: [{ freq: 440, em: 0, dura: 0.9, vol: 0.15 }, { freq: 554, em: 0.25, dura: 1, vol: 0.12 }] },
   { id: 'alerta', nome: 'Alerta', descricao: 'Bipes firmes, para não passar', toques: [0, 0.22, 0.44].map(em => ({ freq: 880, em, dura: 0.14, tipo: 'square' as const, vol: 0.12 })) },
-  { id: 'mudo', nome: 'Sem som', descricao: 'Só a aba piscando e o aviso do sistema', toques: [] },
 ];
 
 const CHAVE_DO_SOM = 'nads-som-das-notificacoes';
@@ -53,10 +52,20 @@ export function escolherSom(id: IdDoSom): void {
   ouvintesDoSom.forEach(f => f());
   tocar(id);
 }
+// desligar o som (Vitor, 10/12/2026: "coloca configuracoes ... so para desabilitar o som"): a aba segue piscando
+const CHAVE_SEM_SOM = 'nads-notificacoes-sem-som';
+export function somDesligado(): boolean { try { return localStorage.getItem(CHAVE_SEM_SOM) === '1'; } catch { return false; } }
+export function desligarSom(sim: boolean): void {
+  try { localStorage.setItem(CHAVE_SEM_SOM, sim ? '1' : '0'); } catch { /* vale só agora */ }
+  ouvintesDoSom.forEach(f => f());
+  if (!sim) tocar();
+}
 export function ouvirSom(f: () => void): () => void { ouvintesDoSom.add(f); return () => { ouvintesDoSom.delete(f); }; }
 
 /** Toca o som escolhido (ou o pedido, na prévia da lista). */
-export function tocar(id: IdDoSom = somEscolhido()): void {
+export function tocar(id?: IdDoSom): void {
+  if (!id && somDesligado()) return;
+  id ??= somEscolhido();
   const som = SONS.find(x => x.id === id) || SONS[0];
   if (!som.toques.length) return;
   try {

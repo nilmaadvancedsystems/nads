@@ -3,7 +3,7 @@
 // as cobranças e as dúvidas), aberta pelo sino ao lado da foto em qualquer tela. Monta os ViewModels do Início só enquanto aberta.
 import { Icone, MenuSuspenso, useJanela } from '@nads/ui';
 import { useRef, useSyncExternalStore } from 'react';
-import { escolherSom, ouvirSom, SONS, somEscolhido } from '../../casca/mesa/alertaDaMesa';
+import { desligarSom, escolherSom, ouvirSom, SONS, somDesligado, somEscolhido } from '../../casca/mesa/alertaDaMesa';
 import { createPortal } from 'react-dom';
 import { fecharCentralDeNotificacoes, useCentralDeNotificacoesAberta } from '../../casca/mesa/estadoDoPopup';
 import { NotificacoesDoInicio } from './partes/NotificacoesDoInicio';
@@ -37,23 +37,30 @@ function JanelaDaCentral() {
   );
 }
 
-/** A lista de barulhos (Vitor, 10/12/2026: "faz uma lista de barulhos de notificacoes para o usuario escolher"): clicar ouve e escolhe. */
+/**
+ * As configurações das notificações, na engrenagem (Vitor, 10/12/2026: "tira as descricoes dos sons, deixa so eles, e coloca
+ * configuracoes"): o som ligado ou desligado e a lista dos sons, só o nome (clicar ouve e escolhe).
+ */
 function EscolhaDoSom() {
   const atual = useSyncExternalStore(ouvirSom, somEscolhido);
-  const nome = SONS.find(x => x.id === atual)?.nome || 'Campainha';
+  const desligado = useSyncExternalStore(ouvirSom, somDesligado);
   return (
-    <MenuSuspenso icone="sino" className="btn btn-ghost central-notif-som" direita largura={280} titulo="O som das notificações"
-      rotulo={<>Som: {nome}</>}
+    <MenuSuspenso icone="settings" semSeta className="btn btn-ghost btn-icone central-notif-config" direita largura={240} titulo="Configurações das notificações"
+      rotulo=""
       conteudo={() => (
         <div className="notif-filtro-caixa">
-          <span className="notif-filtro-rotulo">Som das notificações</span>
-          {SONS.map(x => (
-            <button key={x.id} type="button" className="notif-filtro-opcao notif-som-opcao" aria-pressed={atual === x.id} onClick={() => escolherSom(x.id)} title={x.id === 'mudo' ? undefined : 'Ouvir e escolher'}>
-              <Icone nome={x.id === 'mudo' ? 'x' : 'play'} width={13} height={13} />
-              <span><b>{x.nome}</b><small>{x.descricao}</small></span>
-              {atual === x.id && <Icone nome="check" />}
-            </button>
-          ))}
+          <label className="notif-som-ligar">
+            <span>Som das notificações</span>
+            <input type="checkbox" role="switch" checked={!desligado} onChange={e => desligarSom(!e.target.checked)} />
+          </label>
+          {!desligado && <>
+            <span className="notif-filtro-rotulo">Som</span>
+            {SONS.map(x => (
+              <button key={x.id} type="button" className="notif-filtro-opcao" aria-pressed={atual === x.id} onClick={() => escolherSom(x.id)} title="Ouvir e escolher">
+                <span>{x.nome}</span>{atual === x.id && <Icone nome="check" />}
+              </button>
+            ))}
+          </>}
         </div>
       )} />
   );

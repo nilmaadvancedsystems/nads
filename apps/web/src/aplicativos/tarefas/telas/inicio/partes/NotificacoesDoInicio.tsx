@@ -187,7 +187,9 @@ interface LinhaDaLista { chave: string; id: string; duvida?: { c: import('@nads/
   /** quem envolve (pelo uid: a foto no lugar do ícone) e a hora (o filtro Hoje) */
   pessoa?: { uid: string; nome: string } | null; em?: string;
   /** as empresas da tarefa (só as cobranças têm): o filtro Empresa da central */
-  empresas?: string[] }
+  empresas?: string[];
+  /** a frase da caixa de entrada (central, 10/12/2026): **autor** ação **objeto**, e o trecho embaixo */
+  autor?: string; acao?: string; objeto?: string; trecho?: string }
 
 /**
  * As Notificações em lista (modo desenvolvedor, 18/11/2026): as cobranças, as reuniões e os comunicados numa lista só, com os
@@ -211,16 +213,20 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
     quem: enviada ? (c.supervisorNome || 'Os supervisores') : c.juniorNome, quando: quandoDa(c.criadaEm),
     pendente: !enviada && c.aberta && c.estado === 'chamado', selo: <SeloDaChamada c={c} agora={new Date()} />,
     pessoa: enviada ? (c.supervisorUid ? { uid: c.supervisorUid, nome: c.supervisorNome || '' } : null) : { uid: c.juniorUid, nome: c.juniorNome }, em: c.criadaEm,
+    autor: enviada ? 'Você' : c.juniorNome, acao: enviada ? 'chamou na mesa' : 'chamou você na mesa', objeto: '', trecho: c.texto || '',
   }));
   const linhas: LinhaDaLista[] = [
     ...duvidas,
     ...vm.cobrancas.map(x => ({ chave: 'c' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: x.icone, titulo: !lugarDosFiltros ? x.curto : x.texto, completo: !lugarDosFiltros ? x.texto : undefined, rotulo: 'Cobrança', quem: '', quando: x.quando, pendente: !!x.aberta,
-      selo: x.aberta ? <span className="badge badge-suave badge-warn">Responder</span> : null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em, empresas: x.empresas })),
+      selo: x.aberta ? <span className="badge badge-suave badge-warn">Responder</span> : null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em, empresas: x.empresas,
+      autor: x.autor, acao: x.acao, objeto: x.objeto, trecho: x.trecho })),
     ...vm.reunioesNaLista.map(x => ({ chave: 'r' + x.id, id: x.id, tipo: 'reunioes' as const, icone: 'calendar' as NomeIcone, titulo: x.titulo, rotulo: 'Reunião', quem: x.criadaPor.nome, quando: x.quandoTexto,
-      pendente: x.minhaPresenca === null && x.acoes.includes('confirmar'), selo: <SeloDaReuniao x={x} />, pessoa: x.criadaPor, em: x.quando })),
+      pendente: x.minhaPresenca === null && x.acoes.includes('confirmar'), selo: <SeloDaReuniao x={x} />, pessoa: x.criadaPor, em: x.quando,
+      autor: x.criadaPor.nome, acao: 'marcou a reunião', objeto: x.titulo })),
     // o comunicado de reunião entra no filtro Reuniões; o detalhe dele é o do comunicado (aberto como aviso)
     ...vm.comunicados.map(x => ({ chave: 'a' + x.id, id: x.id, tipo: (x.tipo === 'reuniao' ? 'reunioes' : 'avisos') as LinhaDaLista['tipo'], comunicado: true, icone: (x.fixado ? 'mapaPin' : ICONE_DO_TIPO[x.tipo || 'aviso']) as NomeIcone, titulo: x.tituloNaLista, rotulo: x.tipoRotulo, quem: x.por, quando: x.quandoFoi,
-      pendente: !!x.precisaReceber, selo: x.precisaReceber ? <span className="badge badge-suave badge-warn">Marcar recebido</span> : x.fixado ? <span className="badge badge-suave">Fixado</span> : null, pessoa: x.porUid ? { uid: x.porUid, nome: x.por } : null, em: x.em })),
+      pendente: !!x.precisaReceber, selo: x.precisaReceber ? <span className="badge badge-suave badge-warn">Marcar recebido</span> : x.fixado ? <span className="badge badge-suave">Fixado</span> : null, pessoa: x.porUid ? { uid: x.porUid, nome: x.por } : null, em: x.em,
+      autor: x.por, acao: 'publicou ' + (x.tipoRotulo || 'um aviso').toLowerCase(), objeto: x.tituloNaLista, trecho: x.titulo ? x.texto : '' })),
   ];
   // na central de notificações (a janela do sino, 10/12/2026: "coloca uma barra de pesquisa, coloca algo que mostra so as
   // notificacoes de hoje"): a busca própria (no Início vale a do alto) e o Hoje
@@ -278,7 +284,15 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
       <button type="button" className={'chip-f notif-hoje' + (soHoje ? ' on' : '')} aria-pressed={soHoje} onClick={() => setSoHoje(v => !v)} title="Só as notificações de hoje"><Icone nome="calendar" width={14} height={14} />Hoje</button>
     </div>
   );
+  // a caixa de entrada (Vitor, 10/12/2026: "nas notificacoes tenta seguir essa logica de inbox"; "arquivar, todas, enfim"):
+  // Caixa de entrada (o que não foi arquivado, com o número do não lido), Todas e Arquivadas; o ponto azul no não lido; Marcar
+  // tudo como lido e Arquivar tudo. O lido e o arquivado ficam neste navegador, por pessoa.
+  const caixa = useCaixaDeEntrada(vm.eu);
+  const [aba, setAba] = useState<'entrada' | 'todas' | 'arquivadas'>('entrada');
+  const naAba = visiveis.filter(l => aba === 'todas' || (aba === 'arquivadas') === caixa.arquivada(l.chave));
+  const naoLidas = linhas.filter(l => !caixa.arquivada(l.chave) && !caixa.lida(l)).length;
   const clicar = (l: LinhaDaLista) => {
+    caixa.ler([l.chave]);
     if (l.abrir) { l.abrir(); return; }
     if (aberta === l.chave) { setAberta(null); return; }
     if (!l.duvida) vm.escolherComunicado(l.id);
@@ -287,8 +301,66 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
   return (
     <>
       {/* os filtros na fileira da busca, com o ícone (Vitor, 18/11/2026: "alinhe esse filtro na mesma linha da barra de pesquisa") */}
-      {naCentral ? filtrosDaCentral : lugarDosFiltros ? createPortal(filtros, lugarDosFiltros) : filtros}
-      <section className="card notif-lista">
+      {naCentral ? null : lugarDosFiltros ? createPortal(filtros, lugarDosFiltros) : filtros}
+      {naCentral && (
+        <div className="inbox">
+          <div className="inbox-abas" role="tablist">
+            {([['entrada', 'Caixa de entrada'], ['todas', 'Todas'], ['arquivadas', 'Arquivadas']] as const).map(([id, rotulo]) => (
+              <button key={id} type="button" role="tab" aria-selected={aba === id} className={'inbox-aba' + (aba === id ? ' on' : '')} onClick={() => setAba(id)}>
+                {rotulo}{id === 'entrada' && naoLidas > 0 && <span className="inbox-num">{naoLidas > 99 ? '99+' : naoLidas}</span>}
+              </button>
+            ))}
+          </div>
+          {filtrosDaCentral}
+          {aba !== 'arquivadas' && naAba.length > 0 && (
+            <div className="inbox-acoes">
+              <button type="button" className="btn btn-outline" onClick={() => caixa.ler(naAba.map(l => l.chave))}><Icone nome="check" />Marcar tudo como lido</button>
+              {aba === 'entrada' && <button type="button" className="btn btn-outline" onClick={() => caixa.arquivar(naAba.map(l => l.chave), true)}><Icone nome="caixaEntrada" />Arquivar tudo</button>}
+            </div>
+          )}
+          <div className="inbox-lista">
+            {naAba.length ? naAba.map(l => {
+              const aqui = aberta === l.chave;
+              const lida = caixa.lida(l);
+              const arquivada = caixa.arquivada(l.chave);
+              const onde = [l.quando, l.rotulo, ...(l.empresas || []).slice(0, 1)].filter(Boolean).join(' · ');
+              return (
+                <article key={l.chave} className={'inbox-item' + (lida ? '' : ' nao-lida') + (aqui ? ' aberta' : '')}>
+                  <span className="inbox-ponto" aria-label={lida ? undefined : 'Não lida'} />
+                  {l.pessoa?.uid ? <FotoDaLinha p={vm.comFoto(l.pessoa)} icone={l.icone} /> : <span className="notif-icone"><Icone nome={l.icone} /></span>}
+                  <div className="inbox-corpo">
+                    <button type="button" className="inbox-frase" onClick={() => clicar(l)} title={l.completo}>
+                      {l.autor ? <><b>{l.autor.split(' ')[0]}</b> {l.acao}{l.objeto ? <> <b>{l.objeto}</b></> : null}</> : <b>{l.titulo}</b>}
+                    </button>
+                    <span className="hint inbox-onde">{onde}</span>
+                    {l.trecho && <p className="inbox-trecho">{l.trecho.length > 160 ? l.trecho.slice(0, 160) + '…' : l.trecho}</p>}
+                    {(l.selo || l.abrir) && (
+                      <div className="inbox-rodape">
+                        {l.abrir && <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}>{l.pendente ? 'Responder' : 'Abrir'}</button>}
+                        {l.selo}
+                      </div>
+                    )}
+                    {aqui && (
+                      <div className="notif-detalhe">
+                        {!l.comunicado && vm.reuniao?.id === l.id && <DetalheDaReuniao x={vm.reuniao} vm={vm.reunioesVm} />}
+                        {l.duvida && mesa && <DetalheDaDuvida c={l.duvida.c} enviada={l.duvida.enviada} imagem={mesa.imagem} />}
+                        {l.comunicado && vm.comunicado?.id === l.id && <DetalheDoComunicado c={vm.comunicado} vm={vm} mural={mural} podeMexer={podeMexer} devNovo />}
+                      </div>
+                    )}
+                  </div>
+                  <div className="inbox-mexer">
+                    <button type="button" className="btn btn-ghost btn-icone" title={lida ? 'Marcar como não lida' : 'Marcar como lida'} aria-label={lida ? 'Marcar como não lida' : 'Marcar como lida'}
+                      onClick={() => (lida ? caixa.desler(l.chave) : caixa.ler([l.chave]))}><Icone nome={lida ? 'envelope' : 'check'} /></button>
+                    <button type="button" className="btn btn-ghost btn-icone" title={arquivada ? 'Voltar para a caixa de entrada' : 'Arquivar'} aria-label={arquivada ? 'Desarquivar' : 'Arquivar'}
+                      onClick={() => caixa.arquivar([l.chave], !arquivada)}><Icone nome={arquivada ? 'girar' : 'caixaEntrada'} /></button>
+                  </div>
+                </article>
+              );
+            }) : <Vazio compacto icone="sino" titulo={q ? 'Nada com "' + busca.trim() + '"' : aba === 'arquivadas' ? 'Nada arquivado' : aba === 'entrada' ? 'Caixa de entrada vazia' : 'Nada por aqui'} />}
+          </div>
+        </div>
+      )}
+      {!naCentral && <section className="card notif-lista">
         {visiveis.length ? visiveis.map(l => {
           const aqui = aberta === l.chave;
           return (
@@ -312,7 +384,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
             </Fragment>
           );
         }) : <Vazio compacto icone="sino" titulo={q ? 'Nada com "' + busca.trim() + '"' : soHoje ? 'Nada hoje' : empresa ? 'Nada dessa empresa' : 'Nada por aqui'} />}
-      </section>
+      </section>}
     </>
   );
 }
@@ -325,4 +397,29 @@ function FotoDaLinha({ p, icone }: { p: { nome: string; foto: string | null; ini
       <span className="notif-foto-tipo" aria-hidden="true"><Icone nome={icone} /></span>
     </span>
   );
+}
+
+/**
+ * O lido e o arquivado da caixa de entrada, neste navegador, por pessoa. Na primeira vez, só o que chegou nos últimos 3 dias (ou
+ * ainda pede algo) vem como não lido: o histórico antigo não entra todo de uma vez.
+ */
+function useCaixaDeEntrada(uid: string) {
+  const chave = 'nads-caixa-de-entrada-' + (uid || 'anonimo');
+  const [estado, setEstado] = useState<{ lidas: string[]; naoLidas: string[]; arquivadas: string[]; desde: string }>(() => {
+    try { const v = JSON.parse(localStorage.getItem(chave) || 'null'); if (v && Array.isArray(v.lidas)) return { naoLidas: [], arquivadas: [], ...v }; } catch { /* começa do zero */ }
+    return { lidas: [], naoLidas: [], arquivadas: [], desde: new Date(Date.now() - 3 * 864e5).toISOString() };
+  });
+  const mudar = (f: (e: typeof estado) => typeof estado) => setEstado(e => {
+    const n = f(e);
+    try { localStorage.setItem(chave, JSON.stringify(n)); } catch { /* vale só agora */ }
+    return n;
+  });
+  const sem = (lista: string[], tirar: string[]) => lista.filter(x => !tirar.includes(x));
+  return {
+    lida: (l: LinhaDaLista) => !estado.naoLidas.includes(l.chave) && (estado.lidas.includes(l.chave) || (!l.pendente && !!l.em && l.em < estado.desde)),
+    arquivada: (c: string) => estado.arquivadas.includes(c),
+    ler: (cs: string[]) => mudar(e => ({ ...e, lidas: [...new Set([...e.lidas, ...cs])].slice(-2000), naoLidas: sem(e.naoLidas, cs) })),
+    desler: (c: string) => mudar(e => ({ ...e, lidas: sem(e.lidas, [c]), naoLidas: [...new Set([...e.naoLidas, c])] })),
+    arquivar: (cs: string[], sim: boolean) => mudar(e => ({ ...e, arquivadas: sim ? [...new Set([...e.arquivadas, ...cs])].slice(-2000) : sem(e.arquivadas, cs), lidas: sim ? [...new Set([...e.lidas, ...cs])].slice(-2000) : e.lidas })),
+  };
 }
