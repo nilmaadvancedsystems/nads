@@ -80,7 +80,7 @@ O Vitor chama de **"importar"** (o Contábil recebe as notas); no Fiscal, o bot�
 | Rotina | Como pedir |
 |---|---|
 | Ver a tela | `{ tipo: 'olhar' }`: foto + árvore das janelas, sem clicar. |
-| Abrir um programa | `{ tipo: 'abrirPrograma', programa: 'dp' \| 'contabil' \| 'fiscal' }`. Se já estiver aberto, vai direto; se não, abre pelo botão do WPHD e responde "Ver depois" no Guia. Nunca digita senha. |
+| Abrir um programa | `{ tipo: 'abrirPrograma', programa: 'dp' \| 'contabil' \| 'fiscal' }`. Se já estiver aberto, vai direto; se não, abre pelo botão do WPHD e responde "Ver depois" no Guia. Nunca digita senha. Também é automático (10/12/2026, a gravação "ABRIR SISTEMA SE TIVER FECHADO": WPHD › Sistemas › o botão do programa): o pedido que acha o Fiscal, o Contábil ou o DP fechado abre o programa pelo WPHD, espera 30 s e roda o mesmo pedido mais uma vez (`programaFechado` em `robo/alterdata-fila.js`). Na tela de login, ou com o WPHD fechado, para e diz. |
 | Balancete, mensal, fiscal, importar | Rotinas mais antigas da fila (`tipo: 'balancete' \| 'mensal' \| 'fiscal' \| 'importar' \| 'balanceteDinamico' \| 'balancetePeriodo'`). |
 
 ## O que as telas fazem (e o robô já trata)
