@@ -11252,3 +11252,14 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
   margin:0 -10px;padding:10px;border-radius:8px;}
 .pc-lista li.atrasado + li.atrasado{margin-top:4px;}
 .pc-lista li.atrasado .pc-lista-nome{color:#b3261e;}
+/* a notificação do sistema (o certificado; dev, 10/12/2026: "deixa a notificacao de sistema de outra aparencia"): um cartão
+   tingido, sem a foto de uma pessoa, o ícone na cor do aviso e o texto sem a caixa amarela de citação */
+.inbox-item.sistema{margin:8px 0;padding:14px 10px;border:1px solid color-mix(in srgb,var(--info,#2f6fdc) 22%,transparent);border-radius:12px;
+  background:color-mix(in srgb,var(--info,#2f6fdc) 5%,var(--surface,#fff));}
+.inbox-item.sistema .notif-icone{width:36px;height:36px;border-radius:10px;color:var(--info,#2f6fdc);background:color-mix(in srgb,var(--info,#2f6fdc) 13%,transparent);}
+.inbox-item.sistema .inbox-trecho{border-left:0;background:none;padding:0;margin-top:4px;color:var(--ink-muted);}
+.inbox-item.sistema.alerta{border-color:color-mix(in srgb,#e08a1e 30%,transparent);background:color-mix(in srgb,#e08a1e 6%,var(--surface,#fff));}
+.inbox-item.sistema.alerta .notif-icone{color:#b26a00;background:color-mix(in srgb,#e08a1e 15%,transparent);}
+.inbox-item.sistema.perigo{border-color:color-mix(in srgb,#d6453d 35%,transparent);background:color-mix(in srgb,#d6453d 7%,var(--surface,#fff));}
+.inbox-item.sistema.perigo .notif-icone{color:#fff;background:#d6453d;}
+.inbox-item.sistema.perigo .inbox-frase b{color:#b3261e;}
