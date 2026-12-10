@@ -34,7 +34,7 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
         { rotulo: 'Tudo de exemplo', icone: 'zap', marcado: t.tarefas && t.avisos, onClick: () => { const ligar = !(t.tarefas && t.avisos); t.ligar('tarefas', ligar); t.ligar('avisos', ligar); } },
         'separador',
         { rotulo: 'Tarefas de exemplo', icone: 'checklist', marcado: t.tarefas, onClick: () => t.ligar('tarefas', !t.tarefas) },
-        { rotulo: 'Avisos de exemplo', icone: 'alert', marcado: t.avisos, onClick: () => t.ligar('avisos', !t.avisos) },
+        { rotulo: 'Avisos e reuniões de exemplo (também nos Meus avisos)', icone: 'alert', marcado: t.avisos, onClick: () => t.ligar('avisos', !t.avisos) },
         'separador',
         // as janelas que aparecem sozinhas no Início, uma por uma (Vitor, 10/12/2026: "deixa em dados teste todas as popups que
         // aparecem nessa tela de inicio, vamos migrar elas para notificacoes"); exemplos: os botões só fecham

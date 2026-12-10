@@ -8,7 +8,7 @@ import { tarefas, usuarios } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { useAcesso, useAvisos, useTarefasDelegadas } from '../../dados/repo';
+import { useAcesso, useAvisos, useTarefasDelegadas, useTesteDoInicio } from '../../dados/repo';
 import { encolherAnexo } from '../../dados/encolherAnexo';
 import type { ArquivoParaAnexar } from '../../dados/tarefasDelegadas';
 import { useOperador, type Operador } from '../../casca/operador';
@@ -133,6 +133,15 @@ export function useInicioNovo() {
   // só os avisos para a pessoa (todos, o setor dela ou ela escolhida; o Diretor, o Dono e o admin veem todos)
   const veTodos = op.admin || reunioes.papel === 'aprova';
   const equipeComSetor = acesso.equipe().lista.filter(u => u.ativo).map(u => ({ uid: u.uid, nome: u.nome, departamento: u.departamento }));
+  // os avisos que o admin publicou, numa janela (Vitor, 10/12/2026: "o adm ve os avisos que fez, tbm em uma popup"): quem já
+  // marcou o Recebido e quem falta; com os Avisos de exemplo do ⚡, os da Nilma de exemplo contam como dele
+  const avisosDeTeste = useTesteDoInicio().avisos;
+  const meusAvisos = tarefas.ordenarAvisos(mural.avisos.filter(a => a.tipo !== 'reuniao' && (a.porUid === uid || (avisosDeTeste && a.porUid === 'exemplo-1'))))
+    .map(a => ({
+      id: a.id, titulo: a.titulo || a.texto.split('\n')[0].slice(0, 80), quandoFoi: tarefas.quandoFoi(a.em, agoraIso),
+      destino: tarefas.rotuloDoDestino(a.para, usuarios.DEPARTAMENTOS), pedeRecebido: !!a.pedeConfirmacao,
+      recebidos: (a.recebidos || []).map(r => r.nome), faltam: tarefas.faltaReceber(a, equipeComSetor).map(p => p.nome),
+    }));
   const paraMim = (a: tarefas.AvisoDoEscritorio) => veTodos || tarefas.avisoParaMim(a, { uid, departamento: op.departamento });
   const comunicados = tarefas.ordenarAvisos(mural.avisos.filter(paraMim).filter(passaComunicado)).map(a => ({
     ...a,
@@ -419,6 +428,8 @@ export function useInicioNovo() {
       ...comunicados.filter(c => c.precisaReceber)
         .map(c => ({ tipo: 'aviso' as const, id: c.id, titulo: c.tituloNaLista, texto: c.texto, quem: c.por, quando: c.quandoFoi })),
     ],
+    /** os avisos que a pessoa publicou, com quem recebeu e quem falta (a janela Meus avisos do admin) */
+    meusAvisos,
     /** o ViewModel das reuniões (os botões das Notificações e o detalhe) */
     reunioesVm: reunioes,
     comFoto,

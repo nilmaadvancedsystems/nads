@@ -211,8 +211,35 @@ function Solicitacoes({ vm, fechar, escolher }: { vm: Vm; fechar: () => void; es
 }
 
 /** os botões do alto na aba Notificações; null para quem só participa (ficam os de sempre) */
-export function BotoesDasNotificacoes({ vm, escolher, discreto = false }: { vm: Vm; escolher: (id: string) => void; discreto?: boolean }) {
-  const [aberta, setAberta] = useState<'' | 'lista' | 'reuniao' | 'aviso' | 'escolher'>('');
+export interface MeuAviso { id: string; titulo: string; quandoFoi: string; destino: string; pedeRecebido: boolean; recebidos: string[]; faltam: string[] }
+
+/** os avisos que o admin publicou (Vitor, 10/12/2026: "o adm ve os avisos que fez, tbm em uma popup"): quem marcou o Recebido e quem falta */
+function MeusAvisos({ avisos, fechar, escolher }: { avisos: MeuAviso[]; fechar: () => void; escolher: (id: string) => void }) {
+  return (
+    <Janela titulo="Meus avisos" fechar={fechar}>
+      {avisos.length ? <ul className="meus-avisos">{avisos.map(a => {
+        const total = a.recebidos.length + a.faltam.length;
+        return (
+          <li key={a.id}>
+            <button type="button" className="meus-avisos-linha" onClick={() => { escolher(a.id); fechar(); }}>
+              <span className="meus-avisos-topo"><b>{a.titulo}</b><span className="hint">{a.quandoFoi}</span></span>
+              <span className="hint">{a.destino}</span>
+              {a.pedeRecebido && total > 0 && (
+                <span className="meus-avisos-recebido">
+                  <span className="meus-avisos-barra"><i style={{ width: Math.round((a.recebidos.length / total) * 100) + '%' }} /></span>
+                  <span>{a.recebidos.length} de {total} marcaram o Recebido{a.faltam.length ? ' · falta' + (a.faltam.length === 1 ? ' ' : 'm ') + a.faltam.slice(0, 4).join(', ') + (a.faltam.length > 4 ? ' e mais ' + (a.faltam.length - 4) : '') : ''}</span>
+                </span>
+              )}
+            </button>
+          </li>
+        );
+      })}</ul> : <Vazio compacto icone="alert" titulo="Você ainda não publicou aviso" />}
+    </Janela>
+  );
+}
+
+export function BotoesDasNotificacoes({ vm, escolher, discreto = false, meusAvisos }: { vm: Vm; escolher: (id: string) => void; discreto?: boolean; meusAvisos?: MeuAviso[] }) {
+  const [aberta, setAberta] = useState<'' | 'lista' | 'reuniao' | 'aviso' | 'escolher' | 'meus'>('');
   const fechar = () => setAberta('');
   if (vm.papel === 'participa') return null;
   return (
@@ -220,6 +247,7 @@ export function BotoesDasNotificacoes({ vm, escolher, discreto = false }: { vm: 
       <button type="button" className="btn btn-outline" onClick={() => setAberta('lista')}>
         <Icone nome="caixaEntrada" />Solicitações{vm.pendentes > 0 && <span className="tdl-aba-qtd">{vm.pendentes}</span>}
       </button>
+      {meusAvisos && vm.papel !== 'pede' && <button type="button" className="btn btn-outline" onClick={() => setAberta('meus')}><Icone nome="alert" />Meus avisos</button>}
       {vm.papel === 'pede'
         ? <button type="button" className={'btn ' + (discreto ? 'btn-outline' : 'btn-primary')} onClick={() => setAberta('reuniao')}><Icone nome="plus" />Solicitar reunião</button>
         : discreto
@@ -230,6 +258,7 @@ export function BotoesDasNotificacoes({ vm, escolher, discreto = false }: { vm: 
               { rotulo: 'Aviso geral', icone: 'alert', onClick: () => setAberta('aviso') },
             ]} />}
       {aberta === 'lista' && <Solicitacoes vm={vm} fechar={fechar} escolher={escolher} />}
+      {aberta === 'meus' && meusAvisos && <MeusAvisos avisos={meusAvisos} fechar={fechar} escolher={escolher} />}
       {aberta === 'reuniao' && <NovaReuniao vm={vm} fechar={fechar} />}
       {aberta === 'aviso' && <NovoComunicado tipo="aviso" fechar={fechar} />}
       {/* no Painel, a mesma janela do Nova tarefa (Vitor, 10/12/2026: "mesma cara de popup de nova tarefa") */}

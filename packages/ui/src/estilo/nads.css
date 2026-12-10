@@ -11277,3 +11277,12 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .topbar.topbar-saudacao{flex-wrap:wrap;row-gap:10px;}
 .topbar.topbar-saudacao > div:first-child{flex:1 0 auto;}
 .topbar.topbar-saudacao > div:last-child{margin-left:auto;max-width:100%;}
+/* Meus avisos (o admin; dev, 10/12/2026): cada aviso com quem recebeu e quem falta */
+.meus-avisos{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;}
+.meus-avisos-linha{display:flex;flex-direction:column;gap:4px;width:100%;text-align:left;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface,#fff);cursor:pointer;font:inherit;color:var(--ink);}
+.meus-avisos-linha:hover{border-color:color-mix(in srgb,var(--ink) 25%,transparent);}
+.meus-avisos-topo{display:flex;justify-content:space-between;gap:10px;align-items:baseline;}
+.meus-avisos-topo .hint{white-space:nowrap;font-size:12px;}
+.meus-avisos-recebido{display:flex;flex-direction:column;gap:4px;margin-top:4px;font-size:12px;color:var(--ink-muted);}
+.meus-avisos-barra{height:5px;border-radius:99px;background:var(--surface-2,rgba(0,0,0,.06));overflow:hidden;}
+.meus-avisos-barra i{display:block;height:100%;background:#2e9b62;border-radius:99px;}
