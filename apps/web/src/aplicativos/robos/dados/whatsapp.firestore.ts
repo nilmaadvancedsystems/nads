@@ -17,12 +17,15 @@ import { addDoc as addDocBruto, collection, deleteDoc as deleteDocBruto, doc, ge
 import { guardarPedido } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas, contaDoEntregas } from '../../tarefas/dados/entregas.firestore';
 import type { RepoWhatsapp } from './whatsapp';
+import { imitacaoAtual } from '../../../comum/imitacao';
 
 const addDoc = guardarPedido(addDocBruto) as typeof addDocBruto;
 const setDoc = guardarPedido(setDocBruto) as typeof setDocBruto;
 const updateDoc = guardarPedido(updateDocBruto) as typeof updateDocBruto;
 const deleteDoc = guardarPedido(deleteDocBruto) as typeof deleteDocBruto;
 const MAX_RESPOSTAS = 30;
+/** de quem são as conversas: quem entrou ou, no "Imitar…" do modo teste, a pessoa imitada (senão a tela dela mostraria as minhas) */
+const quemVe = (): string => imitacaoAtual()?.uid || contaDoEntregas()?.uid || '';
 const MAX_CONVERSAS = 40;
 /** as conversas de uma pessoa (a busca não traz em ordem: o limite é folgado) */
 const MAX_DA_PESSOA = 300;
@@ -104,13 +107,13 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
       const conta = contaDoEntregas();
       if (!conta) return () => {};
       // só as que esperam esta pessoa (quem responde todos: as que esperam alguém)
-      return onSnapshot(query(collection(db, 'solicitacoesEmail'), so === null ? where('espera', '==', true) : where('esperaDe', 'array-contains', conta.uid), limit(MAX_CONVERSAS)),
-        snap => aoMudar(r.conversasDaPessoa(snap.docs.map(d => r.lerConversa(d.id, d.data())).sort((a, b) => b.ultimaEm.localeCompare(a.ultimaEm)), so === null ? null : { uid: conta.uid, nome: so })), () => aoMudar([]));
+      return onSnapshot(query(collection(db, 'solicitacoesEmail'), so === null ? where('espera', '==', true) : where('esperaDe', 'array-contains', quemVe()), limit(MAX_CONVERSAS)),
+        snap => aoMudar(r.conversasDaPessoa(snap.docs.map(d => r.lerConversa(d.id, d.data())).sort((a, b) => b.ultimaEm.localeCompare(a.ultimaEm)), so === null ? null : { uid: quemVe(), nome: so })), () => aoMudar([]));
     },
     ouvirRecentes(so, quantas, aoMudar, aoErrar) {
       if (so === null) return this.ouvirConversas(aoMudar, aoErrar, quantas);
       // cada um só as suas (10/12/2026): só elas saem do banco, e delas só a parte da pessoa
-      const uid = contaDoEntregas()?.uid || '';
+      const uid = quemVe();
       if (!uid) return () => {};
       const desde = r.desdeDasConversas(new Date());
       return onSnapshot(query(collection(db, 'solicitacoesEmail'), where('pessoas', 'array-contains', uid), limit(MAX_DA_PESSOA)),

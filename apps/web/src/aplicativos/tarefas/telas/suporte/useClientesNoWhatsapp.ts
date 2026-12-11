@@ -132,6 +132,8 @@ export function useClientesNoWhatsapp(ligada: boolean) {
     window.addEventListener(ABRIR_A_CONVERSA, abrirPeloPedido);
     return () => window.removeEventListener(ABRIR_A_CONVERSA, abrirPeloPedido);
   }, [ligada]);
+  // trocou a pessoa (o "Imitar…" do modo teste): as conversas da outra saem da tela na hora
+  useEffect(() => () => { setEsperando([]); setRecentes(null); setIdAberta(''); setNova(null); }, [nome]);
   useEffect(() => (nome ? repo.ouvirMinhas(so, setEsperando) : undefined), [repo, nome, so]);
   useEffect(() => (ligada && nome ? repo.ouvirRecentes(so, quantas, setRecentes, e => { setRecentes([]); setErro(e); }) : undefined), [repo, ligada, nome, so, quantas]);
 
