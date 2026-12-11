@@ -14,6 +14,8 @@ import { caminhoDaPagina } from '../../../casca/navegacao';
 import { Propriedade } from '../../financeiro/partes/Propriedade';
 import type { useInicio } from '../useInicio';
 import { useNovoComunicado, type useInicioNovo } from '../useInicioNovo';
+import { CorujaDoAviso } from './CorujaDoAviso';
+import { OQueCriar } from './OQueCriar';
 import { DetalheDaReuniao, EscolherPessoas, SeloDaReuniao } from './ReunioesDoInicio';
 import { SeloDaChamada } from '../../../casca/mesa/JanelaDeChamar';
 import { DetalheDaDuvida } from '../../../casca/mesa/DetalheDaDuvida';
@@ -28,25 +30,74 @@ const ESCOLHA = 'btn btn-ghost registro-escolha';
  * datas ou a norma da empresa, com o PDF), o estudo ou o comunicado; o aviso não tem link (Vitor, 13/11/2026)
  */
 export function NovoComunicado({ fechar, tipo = 'aviso' }: { fechar: () => void; tipo?: 'aviso' | 'reuniao' | 'estudo' | 'geral' }) {
+  // no aviso, escolhe antes entre o pronto e digitar (Vitor, 11/12/2026: "em novo aviso, pede para escolher entre pronto e digitar manualmente")
+  const emPassos = useNovidade('aviso-em-passos') && tipo === 'aviso';
+  const [passo, setPasso] = useState<'' | 'pronto' | 'manual'>('');
+  if (emPassos && !passo) return (
+    <OQueCriar<'pronto' | 'manual'> rotulo="Novo aviso" semDestaque fechar={fechar} escolher={setPasso} opcoes={[
+      { id: 'pronto', icone: 'coruja', titulo: 'Aviso pronto', quando: 'Escolha um aviso da corujinha e veja como fica.' },
+      { id: 'manual', icone: 'lapis', titulo: 'Digitar', quando: 'Escreva o aviso do seu jeito.' },
+    ]} />
+  );
+  return <JanelaDoComunicado key={passo} fechar={fechar} tipo={tipo} passo={passo} voltar={() => setPasso('')} />;
+}
+
+/** como a equipe vai ver o aviso, com a corujinha do pronto */
+function PreviaDoAviso({ titulo, texto, modelo, rotulo, recebido }: { titulo: string; texto: string; modelo: ReturnType<typeof useNovoComunicado>['modelo']; rotulo: string; recebido: boolean }) {
+  const [vez, setVez] = useState(0);
+  return (
+    <aside className="aviso-previa" aria-label="Como a equipe vai ver">
+      <div className="aviso-previa-topo">
+        <span className="hint">Como a equipe vai ver</span>
+        {modelo && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setVez(v => v + 1)}><Icone nome="repeat" />Ver de novo</button>}
+      </div>
+      <div className="aviso-previa-cartao">
+        {modelo && modelo !== 'chama' && <CorujaDoAviso key={modelo + vez} modelo={modelo} />}
+        <div className="pc-topo">
+          <span className="pc-icone" aria-hidden="true"><Icone nome="sino" /></span>
+          <span className="pc-rotulo">{rotulo}</span>
+          <span className="pc-meta">agora</span>
+        </div>
+        <b className={'pc-titulo' + (titulo.trim() ? '' : ' fraco')}>{titulo.trim() || 'Título do aviso'}</b>
+        <p className="pc-texto">{texto.trim() || 'O texto aparece aqui.'}</p>
+        {recebido && <div className="pc-acoes"><span className="btn btn-primary btn-sm" aria-hidden="true"><Icone nome="check" />Recebido</span></div>}
+      </div>
+    </aside>
+  );
+}
+
+function JanelaDoComunicado({ fechar, tipo, passo, voltar }: { fechar: () => void; tipo: 'aviso' | 'reuniao' | 'estudo' | 'geral'; passo: '' | 'pronto' | 'manual'; voltar: () => void }) {
   const vm = useNovoComunicado(fechar, tipo);
+  // no pronto, o resto só aparece com o aviso escolhido
+  const mostra = passo !== 'pronto' || !!vm.modelo;
   const janela = useRef<HTMLDivElement>(null);
   useJanela(janela, fechar);
   return (
     <div className="modal-overlay">
-      <div ref={janela} className="modal registro-novo" role="dialog" aria-modal="true" aria-label="Novo comunicado">
+      <div ref={janela} className={'modal registro-novo' + (passo && mostra ? ' com-previa' : '')} role="dialog" aria-modal="true" aria-label="Novo comunicado">
         <header className="registro-topo">
-          <span className="registro-caminho"><b>Novo comunicado</b></span>
+          {passo && <button type="button" className="btn btn-ghost btn-icone" title="Voltar" aria-label="Voltar" onClick={voltar}><Icone nome="chevronLeft" /></button>}
+          <span className="registro-caminho"><b>{passo === 'pronto' ? 'Aviso pronto' : passo ? 'Novo aviso' : 'Novo comunicado'}</b></span>
           <BotaoFechar onClick={fechar} />
         </header>
         <div className="registro-corpo">
+          {passo === 'pronto' && (
+            <div className="aviso-prontos" role="group" aria-label="Escolha o aviso">
+              {vm.modelos.map(m => (
+                <button key={m.valor} type="button" className={'chip-f' + (vm.modelo === m.valor ? ' on' : '')} aria-pressed={vm.modelo === m.valor} onClick={() => { if (vm.modelo !== m.valor) vm.usarModelo(m.valor); }}>{m.rotulo}</button>
+              ))}
+            </div>
+          )}
+          {mostra && <div className={passo ? 'aviso-colunas' : 'aviso-sem-colunas'}>
+          <div className="aviso-campos">
           <input className="tdl-janela-titulo" type="text" value={vm.titulo} maxLength={vm.maiorTitulo} autoFocus placeholder="Título" aria-label="Título do comunicado" onChange={e => vm.setTitulo(e.target.value)} />
           <div className="registro-props">
-            <Propriedade icone="list" rotulo="Tipo">
+            {passo !== 'pronto' && <Propriedade icone="list" rotulo="Tipo">
               <MenuSuspenso rotulo={vm.rotuloDoTipo} className={ESCOLHA} titulo="O tipo do comunicado" flutuante largura={280}
                 itens={vm.opcoes.map(o => ({ rotulo: o.rotulo, icone: o.jeito === 'norma' ? 'clipe' : o.jeito === 'datas' ? 'calendar' : ICONE_DO_TIPO[o.tipo], marcado: o.marcada, onClick: () => vm.escolher(o) }))} />
-            </Propriedade>
+            </Propriedade>}
             {/* os avisos prontos, cada um com a sua corujinha animada no popup (só no dev, 10/12/2026) */}
-            {vm.modelos.length > 0 && (
+            {!passo && vm.modelos.length > 0 && (
               <Propriedade icone="lampada" rotulo="Aviso pronto">
                 {/* em lista (Vitor, 10/12/2026: "Deixa dropdown") */}
                 <MenuSuspenso rotulo={vm.modelos.find(m => m.valor === vm.modelo)?.rotulo ?? 'Nenhum'} className={ESCOLHA} titulo="Um aviso pronto, com a corujinha" flutuante largura={260}
@@ -110,6 +161,9 @@ export function NovoComunicado({ fechar, tipo = 'aviso' }: { fechar: () => void;
               onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void vm.publicar(); } }} />
           </div>
           {vm.faltam < 100 && <span className={'hint' + (vm.faltam < 0 ? ' cor-entrada' : '')}>{vm.faltam} caracteres</span>}
+          </div>
+          {passo && <PreviaDoAviso titulo={vm.titulo} texto={vm.texto} modelo={vm.modelo} rotulo={vm.rotuloDoTipo} recebido={vm.tipo !== 'reuniao'} />}
+          </div>}
         </div>
         <footer className="registro-pe">
           <span className="tarefas-barra-espaco" />

@@ -11723,6 +11723,19 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 @keyframes cj-tocar{0%,55%,100%{transform:scale(1);box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 45%,transparent);}18%{transform:scale(.94);}40%{transform:scale(1.03);box-shadow:0 0 0 9px color-mix(in srgb,var(--accent) 0%,transparent);}}
 .pc-acoes.chama-acoes{justify-content:space-between;}
 .chama-acoes .btn-primary{margin-left:auto;}
+/* o Novo aviso em passos (11/12/2026): os campos à esquerda e como a equipe vai ver à direita */
+.aviso-sem-colunas,.aviso-sem-colunas > .aviso-campos{display:contents;}
+.modal.registro-novo.com-previa{width:min(900px,100%);max-width:900px;}
+.aviso-prontos{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 8px;}
+.aviso-colunas{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start;}
+.aviso-campos{display:flex;flex-direction:column;gap:10px;min-width:0;}
+.aviso-previa{position:sticky;top:0;min-width:0;}
+.aviso-previa-topo{display:flex;align-items:center;justify-content:space-between;min-height:32px;margin-bottom:6px;}
+.aviso-previa-cartao{padding:18px;border:1px solid var(--border);border-radius:14px;background:var(--surface);}
+.aviso-previa-cartao .pc-titulo{display:block;overflow-wrap:anywhere;}
+.aviso-previa-cartao .pc-texto{overflow-wrap:anywhere;padding:0;}
+.aviso-previa-cartao .pc-acoes .btn{pointer-events:none;}
+@media (max-width:820px){.aviso-colunas{grid-template-columns:minmax(0,1fr);}.aviso-previa{position:static;order:-1;}.aviso-previa .cj-quadro{height:120px;}}
 .atualizacoes{display:flex;flex-direction:column;margin:0;padding:6px 18px 16px;list-style:none;}
 .atualizacoes li{display:flex;align-items:center;gap:8px;padding:10px 0;}
 .atualizacoes li + li{border-top:1px solid var(--border);}
