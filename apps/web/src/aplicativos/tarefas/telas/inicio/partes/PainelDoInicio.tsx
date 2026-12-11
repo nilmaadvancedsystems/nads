@@ -244,7 +244,7 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
                 titulo={r.tituloNaLista} detalhe={'Reunião · ' + r.reuniao} pendente={!!r.espera} noDia={r.pisca} />
             ))}
             {vm.avisosNoQuadro.map(a => (
-              <CardDoQuadro key={'a' + a.id} abrir={() => (semNumero ? setVendo(a.id) : abrir(a.id))} aviso vidro={semNumero && a.fixado}
+              <CardDoQuadro key={'a' + a.id} abrir={() => (semNumero ? setVendo(a.id) : abrir(a.id))} aviso fixado={semNumero && a.fixado}
                 acao={a.precisaReceber ? { rotulo: 'Recebido', fazer: () => void vm.marcarRecebido(a.id) } : null}
                 marca={semNumero && a.fixado ? <AlfineteRealista /> : <span className="ini-quadro-dia" aria-hidden="true"><Icone nome={a.fixado ? pin : 'sino'} /></span>}
                 titulo={a.titulo} detalhe={a.detalhe} pendente={a.precisaReceber} />
@@ -365,10 +365,10 @@ function AlfineteRealista() {
   );
 }
 
-function CardDoQuadro({ marca, titulo, detalhe, pendente, aviso, vidro, noDia, mudou, acao, extra, abrir }: {
+function CardDoQuadro({ marca, titulo, detalhe, pendente, aviso, fixado, noDia, mudou, acao, extra, abrir }: {
   marca: ReactNode; titulo: string; detalhe: string; pendente: boolean; aviso?: boolean;
-  /** o aviso fixado com cara de vidro (10/12/2026: "deixa esses avisos fixados de vidro tbm, mesmo sem abrir") */
-  vidro?: boolean; noDia?: boolean; mudou?: 'cancelada' | 'remarcada' | 'finalizada';
+  /** o aviso fixado, com o alfinete */
+  fixado?: boolean; noDia?: boolean; mudou?: 'cancelada' | 'remarcada' | 'finalizada';
   acao: { rotulo: string; fazer: () => void } | null;
   /** o segundo botão ao passar o mouse (o Remarcar e o Tirar da fixada, 24/11/2026) */
   extra?: { rotulo: string; icone?: NomeIcone; fazer: () => void } | null;
@@ -376,7 +376,7 @@ function CardDoQuadro({ marca, titulo, detalhe, pendente, aviso, vidro, noDia, m
 }) {
   return (
     // noDia: a reunião de hoje que quem criou ainda não iniciou fica vermelha e pisca (24/11/2026)
-    <div className={'ini-quadro-item' + (aviso ? ' aviso' : '') + (vidro ? ' vidro' : '') + (pendente ? ' pendente' : '') + (noDia ? ' no-dia' : '') + (mudou ? ' mudou ' + mudou : '')} role="button" tabIndex={0}
+    <div className={'ini-quadro-item' + (aviso ? ' aviso' : '') + (fixado ? ' fixado' : '') + (pendente ? ' pendente' : '') + (noDia ? ' no-dia' : '') + (mudou ? ' mudou ' + mudou : '')} role="button" tabIndex={0}
       onClick={abrir} onKeyDown={e => { if (e.key === 'Enter') abrir(); }}>
       <span className="ini-quadro-conteudo">
         {marca}
