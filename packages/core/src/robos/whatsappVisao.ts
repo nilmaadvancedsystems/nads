@@ -115,6 +115,15 @@ export function conversaDaPessoa(c: ConversaNaTela, p: PessoaQueVe): ConversaNaT
   };
 }
 
+/**
+ * Abrir a conversa marca como lida (para todos, e com o tique azul para o cliente)? Só de quem cuida dela: quem vê tudo
+ * espiava a conversa de outro e tirava o "não lida" dele (10/12/2026). A que não é de ninguém, quem abrir marca.
+ */
+export function marcaComoLida(c: ConversaNaTela, uid: string): boolean {
+  const donos = c.atendimento?.status === 'aberto' ? c.atendimento.responsaveis : c.esperaDe;
+  return !donos.length || donos.includes(uid);
+}
+
 /** A mensagem (pelo id dela ou pelo do arquivo) está entre as que a pessoa vê? */
 export const veAMensagem = (c: ConversaNaTela, id: string): boolean => c.mensagens.some(m => m.wid === id || m.midia?.id === id || arquivoAntigo(m)?.id === id);
 

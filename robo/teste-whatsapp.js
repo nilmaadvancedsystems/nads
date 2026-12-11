@@ -282,6 +282,48 @@ const pendentes = db => [...db._docs.entries()].filter(([k, v]) => k.startsWith(
     verdade('o cliente é avisado', ultimo().includes('3 dias sem resposta'));
   }
 
+  // ---------- 2c2. os defeitos do atendimento (10/12/2026): o encerramento sozinho, o robô depois de encerrar e a tarefa ----------
+  {
+    const { db, sock } = cenario({ autoatendimento: true, conversas: true, avaliacao: true, empresaDeTeste: '123' });
+    db.runTransaction = async fn => fn({ get: r => r.get(), set: (r, d, o) => r.set(d, o), update: (r, d) => r.update(d) });
+    db._docs.set('usuarios/u1', { nome: 'Vitor', departamento: 'contabil', roles: ['staff', 'contabil'] });
+    db._docs.set('usuarios/u5', { nome: 'Ana', departamento: 'fiscal', roles: ['staff', 'fiscal'] });
+    const id = W.idDaConversa(CELULAR_DO_TESTE), doc = () => db._docs.get('solicitacoesEmail/' + id) || {};
+    const ultimo = () => String(sock.mandadas[sock.mandadas.length - 1].text || '');
+    const tarefa = n => db._docs.get('nadsTarefasDelegadas/' + W.idDaTarefaDoProtocolo(n)) || {};
+    const tresDias = () => Z.rodarEncerramentos(Date.now() + W.ENCERRA_SEM_RESPOSTA_MS + 60000);
+    const responder = async (nome, uid, t) => { const p = W.pedidoDaEquipe(W.lerConversa(id, doc()), t, { nome, email: '', uid }); await Z.atenderPedido(p, await db.collection('solicitacoesEmail').add(p), null); await new Promise(k => setTimeout(k, 30)); };
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    await Z.receber(texto(CELULAR_DO_TESTE, '5'));
+    const p1 = doc().atendimento.protocolo;
+    igual('ninguém da equipe respondeu: não encerra sozinho', [await tresDias(), doc().atendimento.status], [0, 'aberto']);
+    igual('a tarefa é do protocolo, com quem cuida, e não pergunta a nota (quem pergunta é o encerramento)', [tarefa(p1).responsavel.nome, tarefa(p1).whatsapp.avaliacao], ['Vitor', undefined]);
+    // pediu outra pessoa: a tarefa vai junto
+    await Z.receber(texto(CELULAR_DO_TESTE, 'quero falar com a Ana'));
+    igual('outra pessoa: a tarefa passa para ela', [doc().atendimento.responsaveis, tarefa(p1).responsavel, tarefa(p1).pessoas.includes('u5')], [['u5'], { uid: 'u5', nome: 'Ana' }, true]);
+    await Z.atenderAcao({ acao: 'aceitar', conversa: id, criadoPor: 'Ana', criadoPorUid: 'u5' });
+    await Z.atenderAcao({ acao: 'transferir', setor: 'contabil', pessoa: 'u1', conversa: id, criadoPor: 'Ana', criadoPorUid: 'u5' });
+    igual('transferido pelo nads: a tarefa vai junto', [tarefa(p1).responsavel.nome, tarefa(p1).historico.slice(-1)[0].texto], ['Vitor', 'O atendimento ' + p1 + ' ficou com Vitor']);
+    await responder('Vitor', 'u1', 'Resolvido.');
+    await Z.atenderAcao({ acao: 'encerrar', conversa: id, criadoPor: 'Vitor', criadoPorUid: 'u1' });
+    igual('encerrado: a tarefa conclui, sem mandar mais nada ao cliente', [tarefa(p1).status, tarefa(p1).whatsapp.resposta], ['concluida', 'nao']);
+    igual('e a tarefa concluída não pergunta a nota de novo', await Z.rodarAvaliacoes(Date.now()), 0);
+    // encerrado, o robô volta na hora
+    await Z.receber(texto(CELULAR_DO_TESTE, '5'));
+    verdade('a nota do encerramento', ultimo() === W.obrigadoPelaNota(5));
+    const antes = sock.mandadas.length;
+    await Z.receber(texto(CELULAR_DO_TESTE, '2'));
+    verdade('encerrado, o robô responde na hora (sem precisar do menu)', sock.mandadas.length > antes);
+    // outro protocolo no mesmo dia, em outro setor: outra tarefa, de outra pessoa
+    await Z.receber(texto(CELULAR_DO_TESTE, 'menu'));
+    await Z.receber(texto(CELULAR_DO_TESTE, '4'));
+    const p2 = doc().atendimento.protocolo;
+    igual('outro protocolo no mesmo dia: outra tarefa, de quem cuida dele', [p2 !== p1, tarefa(p2).responsavel.nome, tarefa(p1).status], [true, 'Ana', 'concluida']);
+    // a equipe respondeu e o cliente sumiu: aí sim encerra sozinho
+    await responder('Ana', 'u5', 'Segue a certidão.');
+    igual('a equipe respondeu e o cliente não: encerra depois dos 3 dias', [await tresDias(), doc().atendimento.motivo], [1, 'sem-resposta']);
+  }
+
   // ---------- 2d. o Claude diz o setor do assunto (10/12/2026, "ta chamando sempre a mesma pessoa") ----------
   {
     const { db, sock } = cenario({ autoatendimento: true, ia: true, conversas: true, empresaDeTeste: '123' });

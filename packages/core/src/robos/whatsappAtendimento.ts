@@ -189,18 +189,18 @@ export function mesPorExtenso(competencia: string): string {
 /** O fim das mensagens: com o autoatendimento ligado, como pedir o menu; sem ele, que a equipe lê as respostas (08/12/2026). */
 export function rodapeDasMensagens(atende: boolean, semente = ''): string {
   // variado (30/11/2026, "nao mandar msg sempre iguais"); o MENU e o responder por aqui ficam em todas
-  const zap = numeroFormatado(NUMERO_DO_ESCRITORIO);
+  // um número só para o escritório (10/12/2026): a equipe também atende por aqui, pelo MENU (antes ia o celular do Fiscal)
   return atende
     ? umaDas(semente + '|rodape', [
-      'Para pedir guias, boletos ou documentos, responda MENU. Para falar com a equipe, chame o escritório no WhatsApp ' + zap + '.',
-      'Precisa de outra guia, boleto ou documento? Responda MENU. Com a equipe, é pelo WhatsApp ' + zap + '.',
-      'Se precisar de algo, responda MENU para ver as opções. Para falar com alguém do escritório: ' + zap + '.',
-      'Quer outra guia ou documento? É só responder MENU. Para conversar com a equipe: ' + zap + '.',
-      'Responda MENU para ver o que dá para pedir por aqui. A equipe atende no ' + zap + '.',
-      'Para guias, boletos e documentos, mande MENU. Dúvidas com a equipe: WhatsApp ' + zap + '.',
-      'Se quiser pedir mais alguma coisa, digite MENU. E, para falar com a gente, chame no ' + zap + '.',
-      'Mande MENU para ver as opções do atendimento. Para falar com a equipe, o número é ' + zap + '.',
-      'Qualquer coisa, responda MENU. Se preferir falar com alguém da equipe: ' + zap + '.',
+      'Para pedir guias, boletos ou documentos, ou falar com a equipe, responda MENU.',
+      'Precisa de outra guia, boleto ou documento? Responda MENU. A equipe também atende por lá.',
+      'Se precisar de algo, ou quiser falar com alguém do escritório, responda MENU para ver as opções.',
+      'Quer outra guia ou documento, ou conversar com a equipe? É só responder MENU.',
+      'Responda MENU para ver o que dá para pedir por aqui e como falar com a equipe.',
+      'Para guias, boletos, documentos e dúvidas com a equipe, mande MENU.',
+      'Se quiser pedir mais alguma coisa ou falar com a gente, digite MENU.',
+      'Mande MENU para ver as opções do atendimento, inclusive falar com a equipe.',
+      'Qualquer coisa, responda MENU: dá para pedir documentos e falar com a equipe.',
     ])
     : umaDas(semente + '|rodape', [
       'Qualquer dúvida, é só responder por aqui.',
@@ -765,7 +765,7 @@ export function foraDoHorario(agora: number): string {
 export function textoDoEscritorio(agora: number): string {
   const fora = foraDoHorario(agora);
   return fora
-    ? ['Certo! Avisamos a equipe do escritório. ' + fora + ' Se for urgente, chame direto no WhatsApp ' + numeroFormatado(NUMERO_DO_ESCRITORIO) + '.', '', TEXTO_DE_MAIS_ALGUMA].join('\n')
+    ? ['Certo! Avisamos a equipe do escritório. ' + fora, '', TEXTO_DE_MAIS_ALGUMA].join('\n')
     : TEXTO_DO_ESCRITORIO;
 }
 
@@ -773,13 +773,12 @@ export function textoDoEscritorio(agora: number): string {
 export function textoNaoEntendiEquipe(agora: number): string {
   const fora = foraDoHorario(agora);
   return fora
-    ? ['Desculpe, não consegui entender. Avisamos a equipe do escritório. ' + fora + ' Se for urgente, chame no WhatsApp ' + numeroFormatado(NUMERO_DO_ESCRITORIO) + '.', '', 'Para voltar às opções, digite *menu*.'].join('\n')
+    ? ['Desculpe, não consegui entender. Avisamos a equipe do escritório. ' + fora, '', 'Para voltar às opções, digite *menu*.'].join('\n')
     : TEXTO_NAO_ENTENDI_EQUIPE;
 }
 
 export const TEXTO_DO_ESCRITORIO = [
-  'Certo! Avisamos a equipe do escritório, que vai te responder assim que possível. Se for urgente, chame direto no WhatsApp ' +
-    numeroFormatado(NUMERO_DO_ESCRITORIO) + '.',
+  'Certo! Avisamos a equipe do escritório, que vai te responder por aqui assim que possível.',
   '',
   TEXTO_DE_MAIS_ALGUMA,
 ].join('\n');
@@ -794,8 +793,7 @@ export const TEXTO_DO_ESCRITORIO_SEM_AVISO = [
 export const TEXTO_NAO_ENTENDI = 'Desculpe, não entendi. 🙂 Responda só com o número de uma das opções:';
 
 export const TEXTO_NAO_ENTENDI_EQUIPE = [
-  'Desculpe, não consegui entender. Avisamos a equipe do escritório, que vai te responder assim que possível. Se for urgente, chame no WhatsApp ' +
-    numeroFormatado(NUMERO_DO_ESCRITORIO) + '.',
+  'Desculpe, não consegui entender. Avisamos a equipe do escritório, que vai te responder por aqui assim que possível.',
   '',
   'Para voltar às opções, digite *menu*.',
 ].join('\n');
@@ -953,8 +951,7 @@ const NOMES_DA_ACAO: Record<Exclude<AcaoDoAtendimento, 'escritorio'>, [string, s
 export function textoDosDocumentos(acao: Exclude<AcaoDoAtendimento, 'escritorio'>, empresa: EmpresaDoAtendimento, achado: RegistroDeEnvio | null): string {
   const [um, varios] = NOMES_DA_ACAO[acao];
   if (!achado) {
-    return 'Não achamos ' + varios + ' de ' + nomeDaEmpresa(empresa.nome) + ' dos últimos meses. Se precisar, fale com a equipe pelo WhatsApp ' +
-      numeroFormatado(NUMERO_DO_ESCRITORIO) + '.\n\n' + TEXTO_DE_MAIS_ALGUMA;
+    return 'Não achamos ' + varios + ' de ' + nomeDaEmpresa(empresa.nome) + ' dos últimos meses. Se precisar, digite *menu* e escolha falar com a equipe.\n\n' + TEXTO_DE_MAIS_ALGUMA;
   }
   const mes = mesPorExtenso(achado.competencia);
   const qtos = achado.arquivos.length;
@@ -1316,6 +1313,12 @@ export function idDaTarefaDoWhatsapp(codigo: string, agora: number): string {
   return 'whatsapp-' + (codigo.replace(/\D/g, '') || 'sem-codigo') + '-' + dia;
 }
 
+/**
+ * Com o protocolo, a tarefa é uma por protocolo (10/12/2026, "ta chamando sempre a mesma pessoa": a do dia ficava com quem
+ * recebeu o primeiro pedido), e acompanha quem cuida dele.
+ */
+export const idDaTarefaDoProtocolo = (protocolo: string): string => 'whatsapp-protocolo-' + protocolo;
+
 /** A tarefa: o pedido do cliente, as últimas falas e como responder. */
 export function tarefaDoWhatsapp(
   d: { empresa: EmpresaDoAtendimento; motivo: string; historico: FalaDaConversa[]; numero: string; itens?: string[] },
@@ -1333,7 +1336,7 @@ export function tarefaDoWhatsapp(
       ...(itens.length ? ['\nO que ver:', ...itens.map(i => '• ' + i), ''] : []),
       'Pedido: ' + d.motivo.slice(0, 300),
       falas ? '\nÚltimas mensagens:\n' + falas : '',
-      '\nResponda em Central dos robôs › Ajustes › Conversas (sai pelo WhatsApp do robô) ou pelo WhatsApp do escritório ' + numeroFormatado(NUMERO_DO_ESCRITORIO) + '.',
+      '\nResponda pelo WhatsApp do nads, na conversa do cliente.',
     ].filter(Boolean).join('\n').slice(0, 2000),
     clientes: [{ codigo, nome: nomeEmp }], prioridade: 'alta', prazo: hoje, prazoHora: '', status: 'pendente', responsavel,
   }, { id: idDaTarefaDoWhatsapp(d.empresa.codigo, o.agora), numero: o.numero, por: { uid: 'robo', nome: 'Robô' }, em: o.em });
@@ -1510,7 +1513,7 @@ export function avisosDoDia(dados: DadosDoAviso[], ligados: Record<TipoDoAviso, 
         add({
           empresa: d.empresa, tipo: 'avisoCertificado', chave: 'certificado|' + d.empresa.codigo + '|' + venc + '|' + dias,
           texto: TITULO + '\n\n' + umaDas('aviso-cert|' + d.empresa.codigo + '|' + dias, ['Aviso para *' + nomeEmp + '*:', 'Atenção, *' + nomeEmp + '*:', 'Oi, *' + nomeEmp + '*! Um aviso importante:', 'Olá, *' + nomeEmp + '*! Fique de olho:', '*' + nomeEmp + '*, um aviso:', 'Oi, *' + nomeEmp + '*, tudo bem? Um lembrete importante:']) + ' o certificado digital da empresa vence em ' + dataDoIso(venc) +
-            (dias === 1 ? ' (amanhã)' : ' (em ' + dias + ' dias)') + '. Sem ele, o escritório não consegue entregar as obrigações.\n\nPara renovar, fale com a equipe pelo WhatsApp ' + numeroFormatado(NUMERO_DO_ESCRITORIO) + '.',
+            (dias === 1 ? ' (amanhã)' : ' (em ' + dias + ' dias)') + '. Sem ele, o escritório não consegue entregar as obrigações.\n\nPara renovar, responda por aqui que a equipe te ajuda.',
         });
       }
     }
@@ -2086,7 +2089,7 @@ export function avisoDaEquipeAoCliente(itens: string[], agora?: number): string 
   return [
     lista.length ? '📌 *Passei para a equipe do escritório:*' : '📌 *Passei o seu pedido para a equipe do escritório.*',
     ...lista.map(i => '• ' + i),
-    (fora || 'A resposta vem por aqui mesmo, assim que alguém da equipe olhar.') + ' Se for urgente, chame no WhatsApp ' + numeroFormatado(NUMERO_DO_ESCRITORIO) + '.',
+    fora || 'A resposta vem por aqui mesmo, assim que alguém da equipe olhar.',
   ].join('\n');
 }
 

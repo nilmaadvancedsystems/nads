@@ -726,7 +726,8 @@ describe('avisar a equipe (30/11/2026)', () => {
   it('o aviso ao cliente leva a lista e o WhatsApp do escritório', () => {
     const a = avisoDaEquipeAoCliente(['certidões da empresa', 'INSS de novembro que veio alto']);
     expect(a).toContain('📌 *Passei para a equipe do escritório:*\n• certidões da empresa\n• INSS de novembro que veio alto\nA resposta vem por aqui mesmo');
-    expect(a).toContain(numeroFormatado(NUMERO_DO_ESCRITORIO));
+    // um número só (10/12/2026): nada de mandar o cliente para o celular do Fiscal
+    expect(a).not.toContain(numeroFormatado(NUMERO_DO_ESCRITORIO));
     expect(avisoDaEquipeAoCliente([])).toContain('Passei o seu pedido para a equipe do escritório.');
   });
   it('a tarefa tem a lista no título e nos detalhes', () => {

@@ -53,7 +53,11 @@ describe('o protocolo do atendimento (10/12/2026)', () => {
     const daEquipe = [{ de: 'cliente', em: depois(1000) }, { de: 'equipe', em: depois(2000) }];
     expect(deveEncerrarSozinho(a, daEquipe, AGORA.getTime() + 2000 + ENCERRA_SEM_RESPOSTA_MS)).toBe(true);
     expect(deveEncerrarSozinho(a, daEquipe, AGORA.getTime() + ENCERRA_SEM_RESPOSTA_MS - 1)).toBe(false);
-    // a última do cliente: ele espera a equipe
+    // o robô falou depois: não muda nada. E só o robô falou: ninguém da equipe respondeu, não fecha
+    expect(deveEncerrarSozinho(a, [...daEquipe, { de: 'robo', em: depois(3000) }], AGORA.getTime() + 2000 + ENCERRA_SEM_RESPOSTA_MS)).toBe(true);
+    expect(deveEncerrarSozinho(a, [{ de: 'cliente', em: depois(0) }, { de: 'robo', em: depois(1000) }], AGORA.getTime() + 30 * 86400000)).toBe(false);
+    // a última do cliente: ele espera a equipe, mesmo com o robô respondendo depois
+    expect(deveEncerrarSozinho(a, [...daEquipe, { de: 'cliente', em: depois(3000) }, { de: 'robo', em: depois(4000) }], AGORA.getTime() + 10 * 86400000)).toBe(false);
     expect(deveEncerrarSozinho(a, [...daEquipe, { de: 'cliente', em: depois(3000) }], AGORA.getTime() + 10 * 86400000)).toBe(false);
     // sem mensagem depois de aberto, e encerrado, não fecha
     expect(deveEncerrarSozinho(a, [{ de: 'equipe', em: depois(-5000) }], AGORA.getTime() + 10 * 86400000)).toBe(false);

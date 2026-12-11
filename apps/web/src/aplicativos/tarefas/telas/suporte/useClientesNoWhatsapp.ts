@@ -148,8 +148,9 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   useEffect(() => { if (vendo) setVistos(v => [...v, vendo].slice(-500)); }, [vendo, setVistos]);
   const limpar = () => { setTexto(''); setAnexos([]); setCitada(''); setEditando(''); setEncaminhando([]); setBuscaNaConversa(''); setSelecao(null); setVisor(''); setErro(''); };
   const naoConsegui = (oque: string) => (e: unknown) => setErro('Não consegui ' + oque + ': ' + mensagemDe(e));
-  // a conversa aberta com mensagem nova: marca como lida (os tiques azuis do cliente), como no WhatsApp
-  const paraLer = ligada && aberta?.naoLidas ? aberta.id : '';
+  // a conversa aberta com mensagem nova: marca como lida (os tiques azuis do cliente), como no WhatsApp; a de outra pessoa, não
+  const meuUid = equipe.find(p => p.nome === nome)?.uid || '';
+  const paraLer = ligada && aberta?.naoLidas && robos.marcaComoLida(aberta, meuUid) ? aberta.id : '';
   const quantasNovas = aberta?.naoLidas || 0;
   useEffect(() => { if (paraLer) repo.agir(paraLer, { acao: 'lidas' }, nome).catch(() => { /* a conta das não lidas fica */ }); }, [repo, paraLer, quantasNovas, nome]);
 
@@ -263,7 +264,6 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   /** tem mensagem que a pessoa ainda não viu (ou ela marcou como não lida) */
   const naoVista = (c: robos.ConversaNaTela) => marcadas.includes(c.id) || (!visto(c) && (c.naoLidas > 0 || meEsperam.has(c.id)));
   // os protocolos abertos com esta pessoa (para quem responde todos, todos), 10/12/2026
-  const meuUid = equipe.find(p => p.nome === nome)?.uid || '';
   const meuAtendimento = (c: robos.ConversaNaTela) => c.atendimento?.status === 'aberto' && (deTodos || c.atendimento.responsaveis.includes(meuUid));
   const nomeDe = (uid: string) => equipe.find(p => p.uid === uid)?.nome || '';
   // o pedido na tela (10/12/2026: "quero que encaminhe para a pessoa com um pedido na tela dela"): os atendimentos que esperam o

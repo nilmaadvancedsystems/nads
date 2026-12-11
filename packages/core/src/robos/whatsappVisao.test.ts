@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { comHistorico, lerConversa, type MensagemDaConversa } from './whatsappAtendimento';
 import { atendimentoAberto, atendimentoAceito, atendimentoEncaminhado, atendimentoEncerrado, type AtendimentoComProtocolo } from './whatsappProtocolo';
-import { conversaDaPessoa, conversasDaPessoa, mensagensDaPessoa, veAMensagem } from './whatsappVisao';
+import { conversaDaPessoa, conversasDaPessoa, marcaComoLida, mensagensDaPessoa, veAMensagem } from './whatsappVisao';
 
 const FELIPE = { uid: 'u1', nome: 'Felipe' }, ANA = { uid: 'u2', nome: 'Ana' }, SAVIO = { uid: 'u3', nome: 'Sávio' };
 /** minutos depois das 12:00Z de 10/12/2026 */
@@ -76,6 +76,14 @@ describe('cada pessoa só vê os próprios protocolos e mensagens (10/12/2026)',
     const c = conversa([eqp(0, ANA, 'Bom dia'), cli(10, 'recebi a guia'), cli(11, 'está certa?')], { esperaDe: ['u1'], naoLidas: 2 });
     expect(textos(c, FELIPE)).toEqual(['recebi a guia', 'está certa?']);
     expect(conversaDaPessoa(c, FELIPE)).toMatchObject({ naoLidas: 2, esperaDe: ['u1'] });
+  });
+
+  it('abrir só marca como lida a conversa de quem cuida dela (ou a de ninguém)', () => {
+    const doFelipe = conversa([cli(10, '5')], { atendimento: atendimentoAceito(atendimentoAberto('2026-000001', 'contabil', ['u1'], em(10)), FELIPE, em(11)) });
+    expect([marcaComoLida(doFelipe, 'u1'), marcaComoLida(doFelipe, 'gus')]).toEqual([true, false]);
+    const espera = conversa([cli(10, 'oi')], { esperaDe: ['u2'] });
+    expect([marcaComoLida(espera, 'u2'), marcaComoLida(espera, 'gus')]).toEqual([true, false]);
+    expect(marcaComoLida(conversa([cli(10, 'oi')]), 'gus')).toBe(true);
   });
 
   it('o histórico que o chip traz ao reconectar não tira o protocolo da conversa', () => {
