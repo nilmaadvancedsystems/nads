@@ -3,8 +3,9 @@
 // Origem: conciliadorZINHO.html wireStep2/proceedWith (~L1383-1440).
 import { conciliadorzinho as cz } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { useState } from 'react';
-import { todasTransacoes, useSessao, type ArquivoVendas } from '../../casca/sessao';
+import { useEffect, useRef, useState } from 'react';
+import { lerVendasForaDaTela } from '../../casca/leitorForaDaTela';
+import { todasTransacoes, useSessao, type Acompanhamento, type ArquivoVendas } from '../../casca/sessao';
 
 export interface AvisoNotas { titulo: string; texto: string; outroArquivo?: boolean }
 
@@ -14,6 +15,10 @@ export function useNotas() {
   const [aviso, setAviso] = useState<AvisoNotas | null>(null);
   const [lendo, setLendo] = useState(false);
   const vendas = s.estado.vendas;
+  // a leitura em andamento: outro arquivo ou sair da tela desiste dela (a resposta atrasada não avança a etapa)
+  const leitura = useRef<Acompanhamento | null>(null);
+  const largar = () => { leitura.current?.desistir(); leitura.current = null; };
+  useEffect(() => largar, []);
 
   function seguirCom(arq: ArquivoVendas, mesesCartao: cz.Mes[], permitidos: cz.Mes[] | null) {
     const chaves = new Set(arq.meses.map(cz.chaveMes));
@@ -27,15 +32,22 @@ export function useNotas() {
 
   async function escolher(f: File | null) {
     setAviso(null);
+    largar();
+    setLendo(false);
     if (!f) { s.mudar(e => ({ ...e, vendas: null, mesesPermitidos: null, excluidos: [] })); return; }
     if (!cz.extensaoValida(f.name, cz.EXTENSOES_VENDAS)) { setAviso({ titulo: 'Formato inválido', texto: 'Envie um arquivo no formato .xls ou .xlsx.' }); return; }
+    const esta = leitura.current = s.acompanhar('Lendo a planilha de vendas', f.name, 45);
     setLendo(true);
-    const r = cz.lerVendas(await f.arrayBuffer());
+    const r = await lerVendasForaDaTela(f);
+    if (leitura.current !== esta) return;
+    leitura.current = null;
     setLendo(false);
     if (!r) {
+      esta.desistir();
       setAviso({ titulo: 'Não foi possível ler o arquivo', texto: 'Confira se a planilha segue o padrão esperado: coluna C = Data, coluna G = Valor Bruto, coluna I = Histórico (a primeira linha pode ser cabeçalho).' });
       return;
     }
+    esta.terminar('Planilha de vendas lida', r.vendas.length.toLocaleString('pt-BR') + ' notas');
     const arq: ArquivoVendas = { nome: f.name, tamanho: f.size, vendas: r.vendas, meses: r.meses };
     const mesesCartao = cz.contarMeses(todasTransacoes(s.estado));
     const { extras, comuns } = cz.compararMeses(mesesCartao, r.meses);
@@ -62,7 +74,7 @@ export function useNotas() {
     lendo, escolher,
     aviso, fecharAviso: () => setAviso(null),
     voltar: s.anterior,
-    podeContinuar: !!vendas,
+    podeContinuar: !!vendas && !lendo,
     continuar: s.proxima,
   };
 }

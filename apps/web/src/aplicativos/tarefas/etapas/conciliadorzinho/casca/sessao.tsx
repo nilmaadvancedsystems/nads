@@ -5,7 +5,9 @@
 // runTotalsValidation (~L1717).
 import { conciliadorzinho as cz } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AndamentoDaLeitura, type Andamento } from './AndamentoDaLeitura';
+import { aquecerLeitor, fecharLeitor } from './leitorForaDaTela';
 import { etapas, type Etapa, type IdEtapa } from './navegacao';
 
 export interface ArquivoExtrato { id: number; nome: string; tamanho: number; transacoes: cz.Transacao[] }
@@ -78,6 +80,15 @@ interface Sessao {
   proxima: () => void;
   anterior: () => void;
   recomecar: () => void;
+  /** a janela do andamento (um trabalho por vez: o novo toma o lugar do anterior) */
+  acompanhar: (titulo: string, detalhe: string, pct: number) => Acompanhamento;
+}
+
+export interface Acompanhamento {
+  passo: (detalhe: string, pct: number) => void;
+  terminar: (titulo: string, detalhe: string) => void;
+  /** não deu certo (o aviso é da tela): só some */
+  desistir: () => void;
 }
 
 const Ctx = createContext<Sessao | null>(null);
@@ -111,15 +122,30 @@ export function SessaoProvider({ empresa, rota, children }: { empresa: { nome: s
     abrir(id);
   }, [etapa, podeAbrir, abrir, toast]);
 
+  const [andamento, setAndamento] = useState<Andamento | null>(null);
+  const ultimo = useRef(0);
+  const acompanhar = useCallback((titulo: string, detalhe: string, pct: number): Acompanhamento => {
+    const id = ++ultimo.current;
+    setAndamento({ id, titulo, detalhe, pct, pronto: false });
+    const so = (f: (a: Andamento) => Andamento | null) => setAndamento(a => (a && a.id === id ? f(a) : a));
+    return {
+      passo: (d, p) => so(a => ({ ...a, detalhe: d, pct: p })),
+      terminar: (t, d) => so(a => ({ ...a, titulo: t, detalhe: d, pct: 100, pronto: true })),
+      desistir: () => so(() => null),
+    };
+  }, []);
+  const fecharAndamento = useCallback((id: number) => setAndamento(a => (a && a.id === id ? null : a)), []);
+  useEffect(() => { aquecerLeitor(); return fecharLeitor; }, []);
+
   const s: Sessao = {
-    empresa, rota, etapa, lista, estado,
+    empresa, rota, etapa, lista, estado, acompanhar,
     mudar: f => setEstado(f),
     irPara, podeAbrir, definirEtapa: setEtapa,
     proxima: () => { const i = indice(etapa); if (i >= 0 && i < lista.length - 1) abrir(lista[i + 1].id); },
     anterior: () => { const i = indice(etapa); if (i > 0) abrir(lista[i - 1].id); },
     recomecar: () => { setEstado(INICIAL); setEtapa('bandeiras'); },
   };
-  return <Ctx.Provider value={s}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={s}>{children}<AndamentoDaLeitura a={andamento} fechar={fecharAndamento} /></Ctx.Provider>;
 }
 
 /** Abre uma etapa de uma lista nova (depois de trocar as bandeiras, a lista muda na mesma hora). */

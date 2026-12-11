@@ -78,6 +78,7 @@ export function Arquivos() {
               </tbody>
             </table>
           </div>
+          {vm.previa.corte && <p className="hint">{vm.previa.corte}</p>}
         </div>
       )}
       {vm.nota && <p className="hint" style={{ marginTop: 16 }}>{vm.nota}</p>}

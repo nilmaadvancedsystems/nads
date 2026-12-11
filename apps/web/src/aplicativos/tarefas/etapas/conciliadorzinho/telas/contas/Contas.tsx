@@ -1,5 +1,5 @@
 // Etapa Contas contábeis (conciliadorZINHO.html #step-3 ~L610).
-import { Segmentado } from '@nads/ui';
+import { BotaoAcao, Segmentado } from '@nads/ui';
 import { useContas } from './useContas';
 
 export function Contas() {
@@ -31,7 +31,7 @@ export function Contas() {
       </div>
       {/* sem o Voltar (Vitor, 05/10/2026: tudo é navegável pela barra de cima) */}
       <div className="btn-row" style={{ justifyContent: 'flex-end' }}>
-        <button className="btn btn-success" type="button" disabled={!vm.valido} onClick={vm.concluir}>Concluir conciliação</button>
+        <BotaoAcao className="btn btn-success" carregando={vm.conciliando} textoCarregando="Conciliando…" disabled={!vm.valido} onClick={vm.concluir}>Concluir conciliação</BotaoAcao>
       </div>
     </section>
   );

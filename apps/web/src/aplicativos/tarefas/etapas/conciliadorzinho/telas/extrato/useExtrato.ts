@@ -5,6 +5,7 @@
 import { conciliadorzinho as cz } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useState } from 'react';
+import { lerExtratoForaDaTela } from '../../casca/leitorForaDaTela';
 import { transacoesDa, useSessao, type ArquivoExtrato } from '../../casca/sessao';
 
 export interface FalhaArquivo { nome: string; motivo: string }
@@ -20,6 +21,7 @@ function tamanho(n: number): string {
 export function useExtrato(b: cz.IdBandeira) {
   const s = useSessao();
   const { modal, toast } = useRetorno();
+  const [lendo, setLendo] = useState(false);
   const [falhas, setFalhas] = useState<FalhaArquivo[]>([]);
   const rotulo = cz.bandeira(b).rotulo;
   const dados = s.estado.dados[b] || { arquivos: [], conta: '' };
@@ -35,14 +37,21 @@ export function useExtrato(b: cz.IdBandeira) {
     setFalhas([]);
     const lidos: ArquivoExtrato[] = [];
     const erros: FalhaArquivo[] = [];
-    for (const f of arquivos) {
+    setLendo(true);
+    const total = arquivos.length;
+    const andamento = s.acompanhar(total === 1 ? 'Lendo o extrato' : 'Lendo os extratos', arquivos[0]?.name || '', 5);
+    for (const [n, f] of arquivos.entries()) {
+      andamento.passo((total > 1 ? (n + 1) + ' de ' + total + ' · ' : '') + f.name, 5 + Math.round((n / total) * 90));
       if (!cz.extensaoValida(f.name, cz.EXTENSOES_EXTRATO)) { erros.push({ nome: f.name, motivo: 'formato não suportado.' }); continue; }
-      const r = cz.lerExtrato(await f.arrayBuffer());
+      const r = await lerExtratoForaDaTela(f);
       if (!r) { erros.push({ nome: f.name, motivo: 'confira se segue o padrão coluna A = Data, coluna B = Valor Bruto, coluna C = Valor da Taxa.' }); continue; }
       lidos.push({ id: proximoId++, nome: f.name, tamanho: f.size, transacoes: r.transacoes });
     }
     if (lidos.length) mudarDados(d => ({ ...d, arquivos: [...d.arquivos, ...lidos] }));
     setFalhas(erros);
+    setLendo(false);
+    if (lidos.length) andamento.terminar(lidos.length === 1 ? 'Extrato lido' : lidos.length + ' extratos lidos', lidos.reduce((t, a) => t + a.transacoes.length, 0).toLocaleString('pt-BR') + ' lançamentos');
+    else andamento.desistir();
   }
 
   async function continuar() {
@@ -67,7 +76,7 @@ export function useExtrato(b: cz.IdBandeira) {
     meses: meses.map(m => ({ rotulo: cz.rotuloMes(m), qtd: m.qtd })),
     conta: dados.conta,
     setConta: (v: string) => mudarDados(d => ({ ...d, conta: v })),
-    podeContinuar: transacoes.length > 0 && !!dados.conta.trim(),
+    podeContinuar: !lendo && transacoes.length > 0 && !!dados.conta.trim(),
     textoContinuar: proxima ? 'Continuar para ' + cz.bandeira(proxima).rotulo : 'Continuar para notas fiscais',
     continuar,
     voltar: s.anterior,

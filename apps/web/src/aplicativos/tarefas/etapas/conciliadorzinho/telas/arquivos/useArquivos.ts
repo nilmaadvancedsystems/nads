@@ -9,6 +9,9 @@ import { useSessao } from '../../casca/sessao';
 
 export interface ArquivoPronto { nome: string; bytes?: Uint8Array; texto?: string; tipo: string }
 
+/** Quantas linhas a prévia mostra (10/12/2026, #T59NLK: as 7.920 da 66 travavam a tela). O arquivo baixado leva todas. */
+const LINHAS_DA_PREVIA = 200;
+
 const XLS = 'application/vnd.ms-excel';
 const CSV = 'text/csv';
 
@@ -66,7 +69,8 @@ export function useArquivos() {
     setAba,
     previa: previa ? {
       contagem: previa.linhas.length + ' linhas geradas (' + previa.res.aprovadas + ' transações × 2) — ' + previa.rotulo,
-      linhas: previa.linhas,
+      linhas: previa.linhas.slice(0, LINHAS_DA_PREVIA),
+      corte: previa.linhas.length > LINHAS_DA_PREVIA ? 'Mostrando ' + LINHAS_DA_PREVIA + ' de ' + previa.linhas.length.toLocaleString('pt-BR') + ' linhas. O arquivo baixado vem completo.' : '',
     } : null,
     nota,
     novoProcesso: s.recomecar,

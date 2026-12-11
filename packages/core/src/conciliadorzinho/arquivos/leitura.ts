@@ -15,10 +15,14 @@ export function extensaoValida(nome: string, exts: readonly string[]): boolean {
   return exts.some(e => n.endsWith(e));
 }
 
+// só a primeira aba, só os valores: sem o texto formatado, o HTML e as fórmulas, que ninguém usa aqui, a planilha grande abre
+// em um quarto do tempo (10/12/2026, #T59NLK)
+const SO_OS_VALORES = { dense: true, sheets: 0, cellText: false, cellHTML: false, cellFormula: false } as const;
+
 /** Primeira aba como linhas com os valores crus (Date, número, texto ou null). null = não deu para ler. */
 function linhasCruas(buf: ArrayBuffer): unknown[][] | null {
   let wb: XLSX.WorkBook;
-  try { wb = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true, raw: true }); }
+  try { wb = XLSX.read(new Uint8Array(buf), { type: 'array', cellDates: true, raw: true, ...SO_OS_VALORES }); }
   catch { return null; }
   const aba = wb && wb.SheetNames && wb.SheetNames[0];
   if (!aba) return null;

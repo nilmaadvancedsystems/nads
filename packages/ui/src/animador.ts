@@ -124,8 +124,9 @@ const ENTRADAS: [string, Entrada][] = [
   ['.explorador-soltar', el => {
     if (!semMovimento()) el.animate([{ opacity: 0, translate: '0 16px', scale: '0.92' }, { opacity: 1, translate: '0 0', scale: '1' }], { duration: 320, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
   }],
-  // o Ok do banco (extrato e razão batem): encaixa com mola
-  ['.badge-ok', el => { animar(el, { opacity: [0, 1], scale: [0.6, 1], ease: molaViva() }); }],
+  // o Ok do banco (extrato e razão batem): encaixa com mola. Dentro de tabela, não (10/12/2026, #T59NLK): um selo por linha,
+  // e milhares de uma vez travavam a tela por segundos, mesmo com as animações no Normal
+  ['.badge-ok:not(td *)', el => { animar(el, { opacity: [0, 1], scale: [0.6, 1], ease: molaViva() }); }],
 ];
 
 const vistos = new WeakSet<Element>();
