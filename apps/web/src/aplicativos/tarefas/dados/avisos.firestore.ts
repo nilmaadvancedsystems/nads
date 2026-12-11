@@ -115,10 +115,16 @@ export function criarAvisosFirestore(): RepoAvisos {
         // o aviso entra e a corujinha sai pelo título; a data não dá para largar calado, o aviso ficaria para sempre
         const negado = (e as { code?: string }).code === 'permission-denied';
         if (!negado || (!campos.modelo && !campos.ate)) throw e;
-        if (campos.ate) throw new Error('O banco ainda não aceita o "Fica até": falta publicar a regra. Tire a data e publique de novo.');
         const { modelo: _semModelo, ...semModelo } = campos;
         void _semModelo;
-        await setDoc(ref, { ...base, ...semModelo });
+        // primeiro só sem o modelo, com a data (11/12/2026: o modelo novo recusado dizia que a culpa era do "Fica até")
+        try {
+          if (!campos.modelo) throw e;
+          await setDoc(ref, { ...base, ...semModelo });
+        } catch (e2) {
+          if (campos.ate && (e2 as { code?: string }).code === 'permission-denied') throw new Error('O banco ainda não aceita o "Fica até": falta publicar a regra. Tire a data e publique de novo.', { cause: e2 });
+          throw e2;
+        }
       }
       if (pdf && noDrive && porUid) await mandarAnexoAoDrive(db, { uid: porUid, nome: por }, pdf.nome, await bytesDoAnexo(pdf.bytes, pdf.gzip), { colecao: 'nadsAvisos', id: ref.id });
       return ref.id;
