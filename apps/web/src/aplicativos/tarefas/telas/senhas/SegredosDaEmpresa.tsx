@@ -14,7 +14,9 @@ export function Senha({ valor, onMudar, rotulo }: { valor: string; onMudar: (v: 
   const { toast } = useRetorno();
   return (
     <span className="cofre-senha">
-      <input type={ver ? 'text' : 'password'} className="pessoal-select" value={valor} onChange={e => onMudar(e.target.value)} aria-label={rotulo} autoComplete="off" />
+      {/* sempre texto, escondido pelo estilo (#QZ4P5W, o Fernando, 11/12/2026): no campo do tipo senha o navegador punha o
+          e-mail e a senha de quem está olhando, e um Salvar gravava isso como a senha da empresa */}
+      <input type="text" className={'pessoal-select' + (ver ? '' : ' senha-escondida')} spellCheck={false} data-1p-ignore data-lpignore="true" value={valor} onChange={e => onMudar(e.target.value)} aria-label={rotulo} autoComplete="off" />
       <BotaoIcone icone="olho" titulo={ver ? 'Esconder' : 'Mostrar'} onClick={() => setVer(!ver)} />
       <BotaoIcone icone="copiar" titulo="Copiar" onClick={() => { void navigator.clipboard.writeText(valor).then(() => toast('Copiado.')); }} />
     </span>
@@ -40,7 +42,7 @@ export function SegredosDaEmpresa({ vm: cofre, empresa, codigo, parte }: { vm: V
         <Cartao titulo="gov.br">
           <Linha rotulo="Login">
             <span className="cofre-senha">
-              <input type="text" className="pessoal-select" value={vm.gov.login} onChange={e => vm.setGov({ ...vm.gov, login: e.target.value })} aria-label="Login gov.br" placeholder="CPF ou CNPJ" autoComplete="off" />
+              <input type="text" className="pessoal-select" value={vm.gov.login} onChange={e => vm.setGov({ ...vm.gov, login: e.target.value })} aria-label="Login gov.br" placeholder="CPF ou CNPJ" autoComplete="off" spellCheck={false} data-1p-ignore data-lpignore="true" />
               <BotaoIcone icone="copiar" titulo="Copiar" onClick={() => { void navigator.clipboard.writeText(vm.gov.login).then(() => toast('Copiado.')); }} />
             </span>
           </Linha>

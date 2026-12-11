@@ -11741,3 +11741,6 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .atualizacoes li + li{border-top:1px solid var(--border);}
 .atualizacoes li > div{display:flex;flex:1;flex-direction:column;min-width:0;}
 @media (prefers-reduced-motion:reduce){:root .chama-cena,:root .chama-fala,:root .chama *{animation:none !important;}}
+
+/* a senha escondida num campo comum: o navegador não reconhece como senha e não preenche a de quem está olhando (#QZ4P5W, 11/12/2026) */
+.senha-escondida{-webkit-text-security:disc;text-security:disc;}
