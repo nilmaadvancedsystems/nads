@@ -113,10 +113,17 @@ export async function ocrDoArquivo(bytes: Uint8Array, tipo: 'pdf' | 'imagem', ao
 }
 
 /** Uma página para ler (o "Conferir papéis" do LCDPR): o texto, os códigos de barras que o navegador achou e a imagem para mostrar. */
-export interface PaginaParaLer { texto: string; codigos: string[]; imagem: Blob }
+/** imagemParaLer: a maior, para o Claude ler o escrito à mão. */
+export interface PaginaParaLer { texto: string; codigos: string[]; imagem: Blob; imagemParaLer: Blob }
 
 /** largura da imagem que a tela mostra (o bastante para ler o "PG Sicoob 05/10" escrito à mão) */
 const LARGURA_DA_IMAGEM = 1100;
+/**
+ * A imagem do escrito à mão (10/12/2026): a 1100 pixels o "PG / Sicoob" inclinado saía "76" e "5/10"; a 1700, certo nas
+ * 142 páginas medidas. Vai num documento do banco (até 1 MB, em base64): a primeira que cabe.
+ */
+const IMAGENS_PARA_LER = [[1700, 0.82], [1700, 0.65], [1400, 0.65], [1100, 0.6]] as const;
+const MAIOR_IMAGEM_PARA_LER = 720_000;
 /**
  * a escala do desenho dos papéis: 4 = ~288 dpi, quase a do scanner (300). Abaixo disso o OCR embaralha a DANFE (a 180 dpi
  * a NF 9985 da Ditrasa saía como página sem leitura; a 288 dpi, o número, o CNPJ e o valor certos, em ~6 s); a 144 dpi
@@ -145,18 +152,27 @@ function linhasDosItens(itens: readonly Item[]): string {
 export async function lerPaginas(bytes: Uint8Array, tipo: 'pdf' | 'imagem', aoAndar?: (feitas: number, total: number) => void, parar?: () => boolean, aoLer?: (pagina: PaginaParaLer, indice: number) => void): Promise<PaginaParaLer[]> {
   const Construtor = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector }).BarcodeDetector;
   const detector = Construtor ? new Construtor({ formats: ['code_128', 'qr_code', 'itf'] }) : null;
-  const imagemDe = (canvas: HTMLCanvasElement) => {
-    const f = Math.min(1, LARGURA_DA_IMAGEM / canvas.width);
+  const imagemDe = (canvas: HTMLCanvasElement, largura: number = LARGURA_DA_IMAGEM, qualidade: number = 0.82) => {
+    const f = Math.min(1, largura / canvas.width);
     const menor = document.createElement('canvas');
     menor.width = Math.round(canvas.width * f); menor.height = Math.round(canvas.height * f);
     menor.getContext('2d')?.drawImage(canvas, 0, 0, menor.width, menor.height);
-    return new Promise<Blob>((ok, falha) => menor.toBlob(b => { menor.width = menor.height = 0; if (b) ok(b); else falha(new Error('o navegador não gerou a imagem da página')); }, 'image/jpeg', 0.82));
+    return new Promise<Blob>((ok, falha) => menor.toBlob(b => { menor.width = menor.height = 0; if (b) ok(b); else falha(new Error('o navegador não gerou a imagem da página')); }, 'image/jpeg', qualidade));
+  };
+  const imagemParaLerDe = async (canvas: HTMLCanvasElement) => {
+    let b: Blob | null = null;
+    for (const [largura, qualidade] of IMAGENS_PARA_LER) {
+      b = await imagemDe(canvas, largura, qualidade);
+      if (b.size <= MAIOR_IMAGEM_PARA_LER) break;
+    }
+    return b as Blob;
   };
   const codigosDe = async (canvas: HTMLCanvasElement) => (detector ? (await detector.detect(canvas).catch(() => [])).map(c => c.rawValue) : []);
   const lerCanvas = async (canvas: HTMLCanvasElement, escala: number, textoDoPdf: string): Promise<PaginaParaLer> => {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('o navegador não desenhou a página');
     const imagem = await imagemDe(canvas);
+    const imagemParaLer = await imagemParaLerDe(canvas);
     const codigos = await codigosDe(canvas);
     let texto = textoDoPdf;
     // o PDF digitalizado não tem texto (ou só tem o carimbo da impressora): o OCR lê
@@ -164,7 +180,7 @@ export async function lerPaginas(bytes: Uint8Array, tipo: 'pdf' | 'imagem', aoAn
       pretoEBranco(ctx, canvas.width, canvas.height);
       texto = linhasDosItens(await itensDaImagem(canvas, canvas.height, escala));
     }
-    return { texto, codigos, imagem };
+    return { texto, codigos, imagem, imagemParaLer };
   };
 
   if (tipo === 'imagem') {

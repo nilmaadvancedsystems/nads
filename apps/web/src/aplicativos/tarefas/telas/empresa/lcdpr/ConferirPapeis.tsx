@@ -49,8 +49,12 @@ function LinhaAMao({ vm, d }: { vm: VmDosPapeis; d: NonNullable<VmDosPapeis['esc
         <Icone nome="lapis" />
         <span>
           <span>Escrito à mão: <b>{m.anotacao.texto || [m.anotacao.banco, m.anotacao.dia].filter(Boolean).join(' ')}</b></span>
-          {m.anotacao.banco && !m.conta && <span className="hint">"{m.anotacao.banco}" não bate com uma conta só: escolha o banco.</span>}
-          {marcou && <span className="hint">Já marquei {marcou}.</span>}
+          {!m.anotacao.certa && <span className="hint">O Claude não tem certeza desta leitura: olhe no papel e marque.</span>}
+          {m.anotacao.certa && !d.ehConta && m.anotacao.dia && !m.data && <span className="hint">O dia "{m.anotacao.dia}" não é uma data que já passou: olhe no papel.</span>}
+          {m.antesDaNota && !d.ehConta && <span className="hint">O dia escrito é antes da emissão da nota: confira.</span>}
+          {m.anotacao.certa && !d.ehConta && m.anotacao.banco && !m.anotacao.dia && <span className="hint">O papel não diz o dia: confira.</span>}
+          {m.anotacao.certa && m.anotacao.banco && !m.conta && <span className="hint">"{m.anotacao.banco}" não bate com uma conta só: escolha o banco.</span>}
+          {marcou && <span className="hint">{d.situacao === 'soNoPapel' && !d.ehConta ? 'Vai no lançamento: ' : 'Já marquei '}{marcou}.</span>}
         </span>
       </p>
     );
@@ -221,7 +225,7 @@ export function ConferirPapeis({ fechar }: { fechar: () => void }) {
             <div className="gh-blank">
               <Icone nome="fileUp" />
               <h4>O PDF digitalizado dos papéis</h4>
-              <p>As notas, os boletos e os recibos que o produtor mandou, com o dia e o banco escritos à mão. O nads lê cada página aqui no computador e confronta com as notas do SIEG dos meses do LCDPR; o banco e o dia escritos à mão quem lê é o Claude do PC do escritório (a imagem da página vai para ele).</p>
+              <p>As notas, os boletos e os recibos que o produtor mandou, com o dia e o banco escritos à mão. O nads lê cada página aqui no computador e confronta com as notas do SIEG dos meses do LCDPR; quem lê de verdade, o impresso e o escrito à mão, é o Claude do PC do escritório (a imagem da página vai para ele).</p>
               <p className="cad-botoes">
                 <CampoArquivos id="lcdpr-papeis" aceitar={ACEITA_PAPEIS} desabilitado={!!vm.lendo} onEscolher={fs => void vm.ler(fs)} rotulo={vm.lendo?.texto || 'Escolher o PDF (ou as fotos)'} />
               </p>
@@ -233,6 +237,7 @@ export function ConferirPapeis({ fechar }: { fechar: () => void }) {
               {vm.lendo ? <p className="hint" role="status">{vm.lendo.texto}</p> : (
                 <CampoArquivos id="lcdpr-papeis-mais" aceitar={ACEITA_PAPEIS} compacto onEscolher={fs => void vm.ler(fs)} rotulo="Ler mais um PDF" />
               )}
+              {vm.lendoNoClaude > 0 && <p className="hint" role="status">O Claude está lendo {vm.lendoNoClaude === 1 ? '1 página' : vm.lendoNoClaude + ' páginas'}. O nome, o valor e o banco ainda podem mudar.</p>}
               {vm.avisoAMao && (
                 <p className="registro-dica registro-dica-erro" role="alert">
                   <Icone nome="alert" />{vm.avisoAMao} <button type="button" className="btn btn-ghost" onClick={vm.tentarAMaoDeNovo}>Tentar de novo</button>

@@ -143,7 +143,7 @@ function numeroDepois(t: string, rotulos: readonly string[], alcance = 120): str
   return '';
 }
 
-function cpfValido(v: string): boolean {
+export function cpfValido(v: string): boolean {
   const d = soDigitos(v);
   if (d.length !== 11 || /^(\d)\1+$/.test(d)) return false;
   const dv = (n: number) => { const r = (Array.from(d.slice(0, n)).reduce((t, x, i) => t + Number(x) * (n + 1 - i), 0) * 10) % 11; return r === 10 ? 0 : r; };
@@ -214,7 +214,7 @@ export function linhaDoBoleto(texto: string): { linha: string; vencimento: strin
  * (quando o 3º número diz que é em reais: 6 ou 8). null sem.
  */
 export function linhaDaConta(texto: string): { linha: string; valor: number } | null {
-  const m = /(?<!d)(8d{10})[s-]*ds+(d{11})[s-]*ds+(d{11})[s-]*ds+(d{11})[s-]*d(?!d)/.exec(String(texto || ''));
+  const m = /(?<!\d)(8\d{10})[\s-]*\d\s+(\d{11})[\s-]*\d\s+(\d{11})[\s-]*\d\s+(\d{11})[\s-]*\d(?!\d)/.exec(String(texto || ''));
   if (!m) return null;
   const codigo = m[1] + m[2] + m[3] + m[4];
   return { linha: codigo, valor: ['6', '8'].includes(codigo[2]) ? Number(codigo.slice(4, 15)) / 100 : 0 };
@@ -449,7 +449,8 @@ export function confrontarPapeis(paginas: readonly PaginaLida[], lancs: readonly
       d.situacao = situacaoDe(d.lancamento, ehNota && (!mes || !mesesAbertos.includes(mes)) ? 'foraDoSieg' : 'soNoPapel');
     }
     if (d.lancamento) {
-      if (!d.valor) d.valor = d.lancamento.valor;
+      // a nota achada pela chave: o valor é o do SIEG (o do papel pode ter saído errado); a parcela tem o valor só dela
+      if (!d.valor || (d.chave && d.tipo !== 'Conta' && d.lancamento.valor > 0 && !d.lancamento.parcela)) d.valor = d.lancamento.valor;
       if (!d.emissao) d.emissao = dataDaNota(d.lancamento);
     }
   }

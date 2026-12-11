@@ -39,5 +39,5 @@ export {
   chavesDoTexto, confrontarPapeis, documentosDoTexto, lerPagina, linhaDaConta, linhaDoBoleto, numeroCurto, parcelasDosBoletos, referenciaDoTexto, ultimoDiaDoMes, vencimentoDoFator,
   type ConfrontoDosPapeis, type DocumentoDoPapel, type PaginaLida, type ParcelaDoPapel, type SituacaoDoPapel, type TipoDoPapel,
 } from './papel';
-export { anotacaoDaResposta, anotacaoDoDocumento, contaDaAnotacao, dataDaAnotacao, type AnotacaoDoPapel } from './anotacao';
+export { anotacaoDaResposta, anotacaoDoDocumento, completarPagina, contaDaAnotacao, dataDaAnotacao, impressoDaResposta, type AnotacaoDoPapel, type ImpressoDoPapel } from './anotacao';
 export { TIPOS_DA_FOLHA, comInss, folhaParaMarcar, itensDaFolha, juntarFolha, lancamentoDaFolha, vencimentoDaGuia, type ItemDaFolha, type TipoDaFolha } from './folha';

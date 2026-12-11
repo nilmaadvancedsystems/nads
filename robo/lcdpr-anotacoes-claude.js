@@ -2,12 +2,13 @@
 // nem data nem o banco escrito"; escolheu o Claude do PC, não o Gemini da nuvem).
 //
 // O "Conferir papéis" (nads › LCDPR) lê cada página digitalizada no navegador, mas o OCR de lá (Tesseract) só lê letra de
-// máquina: o "PG BB 02/10/26" de caneta passa em branco. Então a tela deixa a imagem da página (JPEG de ~1100 px, em
+// máquina: o "PG BB 02/10/26" de caneta passa em branco. Então a tela deixa a imagem da página (JPEG de ~1700 px, em
 // base64) em lcdprEmpresas/{empresa}/leiturasAMao/{id} { status: 'pendente', imagem } e espera. Aqui (claude-do-pc.js),
 // cada página vira um `claude -p` da assinatura (sem API), como o WhatsApp:
 //   - SEM nenhuma ferramenta (`--tools ""`), sem MCP, numa pasta vazia, sem guardar sessão: o Claude só vê a imagem;
 //   - a imagem vai pela entrada em stream-json (o -p de texto não leva imagem);
-//   - a resposta é só um JSON { anotacao, banco, dia }; a tela entende (core: lcdpr/anotacao.ts); o robô apaga o
+//   - a resposta é só um JSON com a anotação { anotacao, banco, dia, certeza } e os dados impressos (a chave, o CNPJ, o
+//     valor...): o OCR do navegador errava o impresso também. A tela entende (core: lcdpr/anotacao.ts); o robô apaga o
 //     pedido 5 min depois (a tela não apaga: o disjuntor de gravação dela conta 60 por minuto na coleção).
 // A imagem sai do banco assim que o Claude responde. O banco é lido pelo admin SDK (as regras do lcdprEmpresas já deixam
 // a tela gravar ali).
@@ -20,23 +21,43 @@ const { FieldValue } = require('firebase-admin/firestore');
 
 const CLAUDE = process.env.CLAUDE_EXE || path.join(os.homedir(), '.local', 'bin', 'claude.exe');
 const SUBCOLECAO = 'leiturasAMao';
-// o haiku leu certo as anotações das páginas do Carlos (10/12/2026: "PG BB 02/10/26", "PG Sicoob 06/10"), em ~5 s
-const MODELO = process.env.LCDPR_CLAUDE_MODELO || 'haiku';
-const LIMITE_MS = 60000;
+// 10/12/2026 ("ta lendo tudo errado"): o haiku, com a imagem de 1100 pixels, errou ~10 de 29 páginas do Carlos (o "PG /
+// Sicoob" inclinado virou "PG 5/10/2026"). O opus com a imagem de 1700 e as instruções do jeito que ele escreve leu certo,
+// e mais rápido (~3 s); o sonnet só perdeu para ele em 1 de 142.
+const MODELO = process.env.LCDPR_CLAUDE_MODELO || 'opus';
+const LIMITE_MS = 90000;
 /** quantas páginas ao mesmo tempo (o PDF chega com dezenas de páginas de uma vez) */
-const JUNTAS = 2;
+const JUNTAS = 3;
 const PASTA = path.join(os.tmpdir(), 'nilma-lcdpr');
 /** o pedido esquecido (a tela fechou) some depois de 30 min; o lido, 5 min depois da resposta (a tela não apaga) */
 const VELHO_MS = 30 * 60000;
 const LIDO_MS = 5 * 60000;
 
 const INSTRUCOES = [
-  'Você lê documentos fiscais digitalizados de um produtor rural (nota fiscal, boleto, conta de luz, recibo).',
-  'Procure SÓ a anotação escrita À MÃO (de caneta) que diz como e quando o documento foi pago, por exemplo',
-  '"PG BB 02/10/26", "PG Sicoob 05/10", "Pago 08/10 Sicoob", "PG dinheiro", "PG Pix/Sicoob 03/10/26".',
-  'Ignore todo o texto impresso (o vencimento e o banco impressos no boleto NÃO são a anotação).',
+  'Você lê uma página digitalizada de um produtor rural brasileiro. Devolve duas coisas: a ANOTAÇÃO À MÃO do pagamento e os DADOS IMPRESSOS do documento. O que você responder preenche a contabilidade: um dado inventado é pior que um em branco. O que não estiver legível é null.',
+  '',
+  '== 1. A anotação à mão ==',
+  'O produtor escreve na folha, de caneta, por qual banco pagou e às vezes em que dia.',
+  '- "PG" (ou "Pago") e o banco; a data nem sempre está. Ex.: "PG BB 02/10/26", "PG Sicoob 05/10", "Pago 08/10 Sicoob", "PG dinheiro".',
+  '- Quase sempre em diagonal, subindo para a direita, num canto da folha. O comum é o "PG", um traço inclinado embaixo, e o banco embaixo do traço (ou dentro de um círculo). O traço inclinado é só um risco: NÃO é a barra de uma data nem de uma fração.',
+  '- O "PG" cursivo parece "76", "7G", "26" ou "96": é "PG". O "Sicoob" inclinado parece "5/10", "Dicoos", "S1000B", "0?/10": é "Sicoob" quando há letras seguidas ("icoo").',
+  '- O "BB" costuma vir num círculo.',
+  '- Não é anotação de pagamento: o visto ("V" grande ou risco) no canto de baixo à direita, setas e sublinhados, carimbos, assinaturas, para que serve a peça ("P/ retroescavadeira"), manchas do scanner, e tudo o que é impresso (o vencimento, o banco do boleto, "conta para depósito").',
+  'Decida letra por letra. A data só existe se houver dia e mês em números ALÉM do banco; sem isso "dia" é null. Na dúvida, null naquele campo e "certeza": "baixa".',
+  '',
+  '== 2. Os dados impressos ==',
+  '- "tipo": "NF-e" (DANFE), "CT-e" (DACTE), "MDF-e" (DAMDFE), "NFS-e" (nota de serviço ou avulsa), "Conta" (luz, água, telefone), "Boleto" (folha que é só o boleto ou a fatura com boleto), "Outro".',
+  '- "chave": os 44 números da chave de acesso da PRÓPRIA NF-e, CT-e ou MDF-e, sem espaços, copiados um a um; a da NFS-e (50 números) não: null.',
+  '- "linha": a linha digitável do boleto, 47 números sem espaços.',
+  '- "cnpj": de quem EMITIU (o fornecedor, o prestador, a transportadora, o beneficiário do boleto), nunca o do produtor (o destinatário, o tomador, o pagador); só números.',
+  '- "emitente": a razão social de quem emitiu.',
+  '- "numero": o número da nota, ou o do documento no boleto, como está.',
+  '- "valor": o valor TOTAL a pagar (na DANFE, "valor total da nota", já com o desconto; no boleto, "valor do documento"), em número: 1464.25.',
+  '- "emissao" e "vencimento": AAAA-MM-DD.',
+  '- "referencia": só na conta de consumo, o mês de referência, AAAA-MM.',
+  '',
   'Responda só um JSON, sem mais nada:',
-  '{"anotacao": "o texto à mão como está escrito, ou null", "banco": "o banco ou a forma escrita (BB, Sicoob, Dinheiro...) ou null", "dia": "a data escrita (DD/MM ou DD/MM/AA) ou null"}',
+  '{"anotacao": "o texto à mão copiado ou null", "banco": "Sicoob | BB | Caixa | Dinheiro | outro banco escrito, ou null", "dia": "DD/MM ou DD/MM/AA como está escrito, ou null", "certeza": "alta" ou "baixa", "tipo": "...", "chave": null, "linha": null, "cnpj": null, "emitente": null, "numero": null, "valor": null, "emissao": null, "vencimento": null, "referencia": null}',
 ].join('\n');
 
 function ambienteLimpo() {
@@ -55,7 +76,7 @@ function argumentos() {
 function mensagem(imagemBase64, tipo) {
   return JSON.stringify({ type: 'user', message: { role: 'user', content: [
     { type: 'image', source: { type: 'base64', media_type: tipo || 'image/jpeg', data: imagemBase64 } },
-    { type: 'text', text: 'Leia a anotação à mão desta página.' },
+    { type: 'text', text: 'Leia esta página.' },
   ] } }) + '\n';
 }
 

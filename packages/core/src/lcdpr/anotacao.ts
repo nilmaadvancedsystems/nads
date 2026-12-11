@@ -6,8 +6,12 @@
 // dele e o Carlos paga no BB).
 import { bancosCitados, marcaDoBanco } from '../extratudo/conversor/regras/arquivo';
 import { normalizarTexto } from '../formatos';
+import { soDigitos } from './classificar';
+import { cnpjValido } from './historicos';
 import { marcaDaConta } from './mes';
-import { dataDoPagamento } from './pagamento';
+import { chaveValida, dataDoPagamento, partesDaChave } from './pagamento';
+import { cpfValido, vencimentoDoFator, type PaginaLida, type TipoDoPapel } from './papel';
+import { dataDaCelula } from './relatorios';
 
 /** O que o Claude leu escrito à mão na página ('' = não tem). */
 export interface AnotacaoDoPapel {
@@ -17,6 +21,8 @@ export interface AnotacaoDoPapel {
   banco: string;
   /** o dia como está escrito ("02/10", "02/10/26") */
   dia: string;
+  /** o Claude tem certeza; sem ela a tela só mostra o texto e não preenche nada (10/12/2026: "ta lendo tudo errado") */
+  certa: boolean;
 }
 
 const texto = (v: unknown) => (typeof v === 'string' && !/^(null|nenhum|-)$/i.test(v.trim()) ? v.trim() : '');
@@ -27,7 +33,7 @@ export function anotacaoDaResposta(saida: string): AnotacaoDoPapel | null {
   if (!m) return null;
   try {
     const o = JSON.parse(m[0]) as Record<string, unknown>;
-    return { texto: texto(o.anotacao).slice(0, 120), banco: texto(o.banco).slice(0, 40), dia: texto(o.dia).slice(0, 12) };
+    return { texto: texto(o.anotacao).slice(0, 120), banco: texto(o.banco).slice(0, 40), dia: texto(o.dia).slice(0, 12), certa: o.certeza === 'alta' };
   } catch {
     return null;
   }
@@ -54,13 +60,102 @@ export function dataDaAnotacao(dia: string, emissao: string, hoje: string): stri
   return dia ? dataDoPagamento(dia, emissao, hoje) : '';
 }
 
-/** A anotação que vale para o documento: a da primeira página (a nota, depois os boletos) que diz o banco ou o dia. */
+/** A anotação que vale para o documento: a da primeira página (a nota, depois os boletos) que diz o banco e o dia; as certas na frente. */
 export function anotacaoDoDocumento(anotacoes: readonly (AnotacaoDoPapel | null | undefined)[]): AnotacaoDoPapel | null {
   const lidas = anotacoes.filter((a): a is AnotacaoDoPapel => !!a);
-  const comAs2 = lidas.find(a => a.banco && a.dia);
+  const certas = lidas.filter(a => a.certa);
+  const comAs2 = certas.find(a => a.banco && a.dia);
   if (comAs2) return comAs2;
-  const banco = lidas.find(a => a.banco)?.banco || '';
-  const dia = lidas.find(a => a.dia)?.dia || '';
-  if (!banco && !dia) return null;
-  return { texto: lidas.map(a => a.texto).filter(Boolean).join(' · '), banco, dia };
+  // a incerta não completa a certa: ou vale só o que é certo, ou (sem nada certo) mostra o que pareceu
+  const usar = certas.some(a => a.banco || a.dia || a.texto) ? certas : lidas;
+  const banco = usar.find(a => a.banco)?.banco || '';
+  const dia = usar.find(a => a.dia)?.dia || '';
+  const escrito = [...new Set(usar.map(a => a.texto).filter(Boolean))].join(' · ');
+  if (!banco && !dia && !escrito) return null;
+  return { texto: escrito, banco, dia, certa: usar === certas };
+}
+
+// ---------- o impresso ----------
+// 10/12/2026 ("ta tudo bugado, ta lendo tudo errado"): o OCR do navegador lia R$ 3,56 numa nota de R$ 231,74 e não achava a
+// chave nem o CNPJ de uma DANFE legível. O Claude já recebe a página: na mesma pergunta ele lê os dados impressos (28 de 28
+// certas no lote do Carlos). A chave, o CNPJ e a linha do boleto só valem com o dígito verificador certo.
+
+/** O que o Claude leu impresso na página ('' ou 0 = não tem). */
+export interface ImpressoDoPapel {
+  tipo: TipoDoPapel;
+  chave: string;
+  linha: string;
+  cnpj: string;
+  emitente: string;
+  numero: string;
+  valor: number;
+  emissao: string;
+  vencimento: string;
+  referencia: string;
+}
+
+const TIPOS: readonly TipoDoPapel[] = ['NF-e', 'CT-e', 'MDF-e', 'NFS-e', 'Conta', 'Boleto', 'Outro'];
+const MODELOS = ['55', '57', '58', '62', '65', '66', '67'];
+
+/** A linha digitável com os dígitos dos três primeiros campos certos (módulo 10). */
+function linhaCerta(d: string): boolean {
+  if (d.length !== 47) return false;
+  const campo = (ini: number, n: number) => {
+    let soma = 0;
+    for (let i = n - 1, peso = 2; i >= 0; i--, peso = 3 - peso) { const x = Number(d[ini + i]) * peso; soma += x > 9 ? x - 9 : x; }
+    return (10 - (soma % 10)) % 10 === Number(d[ini + n]);
+  };
+  return campo(0, 9) && campo(10, 10) && campo(21, 10);
+}
+
+/** Os dados impressos da resposta do Claude; null = não veio (o robô de antes, que só lia a anotação). */
+export function impressoDaResposta(saida: string): ImpressoDoPapel | null {
+  const m = /\{[\s\S]*\}/.exec(String(saida || ''));
+  if (!m) return null;
+  let o: Record<string, unknown>;
+  try { o = JSON.parse(m[0]) as Record<string, unknown>; } catch { return null; }
+  const tipo = TIPOS.find(t => t === o.tipo);
+  if (!tipo) return null;
+  const txt = (v: unknown) => texto(typeof v === 'number' ? String(v) : v);
+  const chave = soDigitos(txt(o.chave));
+  const linha = soDigitos(txt(o.linha));
+  const doc = soDigitos(txt(o.cnpj));
+  const valor = typeof o.valor === 'number' ? o.valor : 0;
+  const referencia = txt(o.referencia);
+  return {
+    tipo,
+    chave: chave.length === 44 && MODELOS.includes(chave.slice(20, 22)) && chaveValida(chave) ? chave : '',
+    linha: linhaCerta(linha) ? linha : '',
+    cnpj: (doc.length === 14 && cnpjValido(doc)) || (doc.length === 11 && cpfValido(doc)) ? doc : '',
+    emitente: txt(o.emitente).slice(0, 80),
+    numero: txt(o.numero).slice(0, 30),
+    valor: valor > 0 ? Math.round(valor * 100) / 100 : 0,
+    emissao: dataDaCelula(txt(o.emissao)),
+    vencimento: dataDaCelula(txt(o.vencimento)),
+    referencia: /^20\d\d-(0[1-9]|1[0-2])$/.test(referencia) ? referencia : '',
+  };
+}
+
+/** A página lida pelo OCR, com o que o Claude leu na frente (o que ele não achou fica o do OCR). */
+export function completarPagina<P extends PaginaLida>(p: P, i: ImpressoDoPapel | null | undefined, produtor = ''): P {
+  if (!i) return p;
+  const chave = i.chave || p.chave;
+  const modelo = chave.slice(20, 22);
+  const tipo: TipoDoPapel = !chave ? i.tipo : modelo === '58' ? 'MDF-e' : ['62', '66'].includes(modelo) ? 'Conta' : partesDaChave(chave).cte ? 'CT-e' : 'NF-e';
+  const daChave = chave ? partesDaChave(chave).cnpj : '';
+  const doLido = i.cnpj && i.cnpj !== soDigitos(produtor) ? i.cnpj : '';
+  const linha = i.linha || p.linha;
+  const doBoleto = linha.length === 47;
+  return {
+    ...p, tipo, chave,
+    referencias: [...new Set([...p.referencias, ...(p.chave && p.chave !== chave ? [p.chave] : [])])].filter(k => k !== chave),
+    documentos: [...new Set([daChave, doLido, ...p.documentos].filter(Boolean))],
+    numero: chave ? String(Number(chave.slice(25, 34))) : i.numero || p.numero,
+    valor: (doBoleto && Number(linha.slice(37)) / 100) || i.valor || p.valor,
+    emissao: i.emissao || p.emissao,
+    vencimento: tipo === 'Boleto' || tipo === 'Conta' ? i.vencimento || (doBoleto ? vencimentoDoFator(Number(linha.slice(33, 37))) : '') || p.vencimento : '',
+    linha,
+    referencia: tipo === 'Conta' ? i.referencia || p.referencia : '',
+    emitente: p.emitente || i.emitente,
+  };
 }

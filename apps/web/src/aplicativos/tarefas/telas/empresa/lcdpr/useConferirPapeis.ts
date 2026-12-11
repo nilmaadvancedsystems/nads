@@ -6,7 +6,8 @@
 // lidos ficam só nesta janela: o que vale é o que for gravado nos meses.
 // O banco e o dia escritos à mão (10/12/2026: "ele nao ta lendo nem data nem o banco escrito"): o OCR do navegador não lê
 // letra de caneta, então cada página lida também vai para o Claude do PC do escritório (repo.lerAMao), 3 por vez; a
-// resposta preenche o banco e o dia (lcdpr.anotacaoDoDocumento, contaDaAnotacao, dataDaAnotacao).
+// resposta preenche o banco e o dia (lcdpr.anotacaoDoDocumento, contaDaAnotacao, dataDaAnotacao). Na mesma resposta vêm os
+// dados impressos (a chave, o CNPJ, o valor), que valem mais que os do OCR (lcdpr.completarPagina).
 import { formatos, lcdpr } from '@nads/core';
 import { useEffect, useRef, useState } from 'react';
 import { lerPaginas } from '../../../../../comum/ocr';
@@ -23,8 +24,9 @@ const MESES_DA_BUSCA = 12;
 const LEITURAS_JUNTAS = 3;
 
 /** O que está escrito à mão em cada página: lendo, lida (a anotação, ou null sem nada), ou o erro. */
-type LeituraAMao = { estado: 'esperando' } | { estado: 'lida'; anotacao: lcdpr.AnotacaoDoPapel | null } | { estado: 'erro'; erro: string };
+type LeituraAMao = { estado: 'esperando' } | { estado: 'lida'; anotacao: lcdpr.AnotacaoDoPapel | null; impresso: lcdpr.ImpressoDoPapel | null } | { estado: 'erro'; erro: string };
 const chaveDaPagina = (p: { arquivo: string; pagina: number }) => p.arquivo + '#' + p.pagina;
+const primeiraPagina = (d: lcdpr.DocumentoDoPapel) => chaveDaPagina(d.paginas[0] || d.boletos[0]);
 
 export const ACEITA_PAPEIS = '.pdf,.jpg,.jpeg,.png';
 
@@ -49,10 +51,11 @@ export function useConferirPapeis() {
   const regras = r;
   const video = useRef<HTMLVideoElement>(null);
   const bipar = useBiparNotas(video, true, true);
-  const [paginas, setPaginas] = useState<PaginaComImagem[]>([]);
+  /** as páginas como o OCR do navegador leu; `paginas` (abaixo) tem o que o Claude leu na frente */
+  const [paginasDoOcr, setPaginas] = useState<PaginaComImagem[]>([]);
   const [lendo, setLendo] = useState<{ arquivo: string; feitas: number; total: number } | null>(null);
   const [erro, setErro] = useState('');
-  const [escolhido, setEscolhido] = useState<string | null>(null);
+  const [escolhido, setEscolhido] = useState<{ id: string; pagina: string } | null>(null);
   const [manual, setManual] = useState<Partial<lcdpr.RascunhoDoLancamento> | null>(null);
   /** os documentos que não são do LCDPR (o aluguel, a conta de casa): saem da lista desta janela */
   const [fora, setFora] = useState<ReadonlySet<string>>(() => new Set());
@@ -62,6 +65,8 @@ export function useConferirPapeis() {
   /** as páginas que ainda vão para o Claude do PC (a imagem e de onde é) */
   const filaAMao = useRef<{ chave: string; arquivo: string; pagina: number; imagem: Blob }[]>([]);
   const lendoAMao = useRef(0);
+  /** as imagens grandes das páginas, para o "Tentar de novo" mandar a mesma */
+  const grandes = useRef(new Map<string, Blob>());
   /** o PC não respondeu: para de mandar (o "Tentar de novo" manda de novo) */
   const semPc = useRef(false);
   const [avisoAMao, setAvisoAMao] = useState('');
@@ -78,7 +83,7 @@ export function useConferirPapeis() {
       const p = filaAMao.current.shift()!;
       lendoAMao.current++;
       repo.lerAMao(empresa, p)
-        .then(saida => { if (!fechado.current) setAMao(m => new Map(m).set(p.chave, { estado: 'lida', anotacao: lcdpr.anotacaoDaResposta(saida) })); })
+        .then(saida => { if (!fechado.current) setAMao(m => new Map(m).set(p.chave, { estado: 'lida', anotacao: lcdpr.anotacaoDaResposta(saida), impresso: lcdpr.impressoDaResposta(saida) })); })
         .catch((e: unknown) => {
           const erro = e instanceof Error ? e.message : String(e);
           if (erro === SEM_O_PC) {
@@ -94,28 +99,39 @@ export function useConferirPapeis() {
   }
   function mandarAMao(arquivo: string, pagina: number, imagem: Blob) {
     const chave = chaveDaPagina({ arquivo, pagina });
+    grandes.current.set(chave, imagem);
     filaAMao.current = filaAMao.current.filter(x => x.chave !== chave);
     filaAMao.current.push({ chave, arquivo, pagina, imagem });
     setAMao(m => new Map(m).set(chave, { estado: 'esperando' }));
     andarAMao();
   }
+  const paginas = paginasDoOcr.map(p => {
+    const l = aMao.get(chaveDaPagina(p));
+    return lcdpr.completarPagina(p, l?.estado === 'lida' ? l.impresso : null, r.config.config.cpfProdutor);
+  });
   /** a anotação do documento (a da nota, ou a do boleto dela) e se ainda está lendo */
   function aMaoDo(d: lcdpr.DocumentoDoPapel) {
     const leituras = [...d.paginas, ...d.boletos].map(p => aMao.get(chaveDaPagina(p)));
     const anotacao = lcdpr.anotacaoDoDocumento(leituras.map(l => (l?.estado === 'lida' ? l.anotacao : null)));
-    const emissao = d.emissao || (d.lancamento ? lcdpr.dataDaNota(d.lancamento) : '');
+    // a emissão do SIEG na frente da lida no papel (o OCR erra)
+    const emissao = (d.lancamento ? lcdpr.dataDaNota(d.lancamento) : '') || d.emissao;
+    const certa = anotacao?.certa ? anotacao : null;
+    const data = certa ? lcdpr.dataDaAnotacao(certa.dia, emissao, hojeIso()) : '';
     return {
       anotacao,
       lendo: !anotacao && leituras.some(l => l?.estado === 'esperando'),
       erro: anotacao ? '' : leituras.map(l => (l?.estado === 'erro' ? l.erro : '')).find(Boolean) || '',
-      conta: anotacao ? lcdpr.contaDaAnotacao(anotacao.banco, bipar.contas) : '',
-      data: anotacao ? lcdpr.dataDaAnotacao(anotacao.dia, emissao, hojeIso()) : '',
+      // só o que o Claude leu com certeza preenche
+      conta: certa ? lcdpr.contaDaAnotacao(certa.banco, bipar.contas) : '',
+      data,
+      /** pagou antes da emissão: acontece (a nota sai no dia seguinte), mas a pessoa confere */
+      antesDaNota: !!data && !!emissao && data < emissao,
     };
   }
   /** a anotação de uma página só (o boleto de uma parcela) */
   function aMaoDaPagina(p: lcdpr.PaginaLida, emissao: string) {
     const l = aMao.get(chaveDaPagina(p));
-    const a = l?.estado === 'lida' ? l.anotacao : null;
+    const a = l?.estado === 'lida' && l.anotacao?.certa ? l.anotacao : null;
     return { conta: a ? lcdpr.contaDaAnotacao(a.banco, bipar.contas) : '', data: a ? lcdpr.dataDaAnotacao(a.dia, emissao, hojeIso()) : '' };
   }
 
@@ -136,23 +152,26 @@ export function useConferirPapeis() {
   const lancs = doMes.flatMap(x => x.m?.mes.lancamentos || []);
   // o mês "aberto" para o confronto é o que já foi puxado do SIEG (tem nota ou importação)
   const puxados = doMes.filter(x => x.m && (x.m.mes.lancamentos.length || x.m.mes.importacoes.length)).map(x => x.c);
-  const todos = lcdpr.confrontarPapeis(paginas, lancs, puxados);  const confronto = { ...todos, documentos: todos.documentos.filter(d => !fora.has(d.id)) };
-  const deFora = todos.documentos.filter(d => fora.has(d.id));
-  const doc = todos.documentos.find(d => d.id === escolhido) || null;
+  const todos = lcdpr.confrontarPapeis(paginas, lancs, puxados);  const confronto = { ...todos, documentos: todos.documentos.filter(d => !fora.has(primeiraPagina(d))) };
+  const deFora = todos.documentos.filter(d => fora.has(primeiraPagina(d)));
+  // o id do documento muda quando o Claude lê a chave que o OCR não leu: o escolhido é o da mesma página
+  const doc = (escolhido && (todos.documentos.find(d => d.id === escolhido.id) || todos.documentos.find(d => [...d.paginas, ...d.boletos].some(p => chaveDaPagina(p) === escolhido.pagina)))) || null;
 
   // gravou o pagamento da nota escolhida: vai para a próxima que falta
-  const antes = useRef<{ id: string; situacao: lcdpr.SituacaoDoPapel } | null>(null);
+  const antes = useRef<{ id: string; situacao: lcdpr.SituacaoDoPapel; escolhido: typeof escolhido } | null>(null);
   useEffect(() => {
     const era = antes.current;
-    antes.current = doc && { id: doc.id, situacao: doc.situacao };
+    antes.current = doc && { id: doc.id, situacao: doc.situacao, escolhido };
+    // o Claude leu a chave e a nota apareceu no SIEG: abre o pagamento dela
+    if (doc?.lancamento && era && doc.situacao === 'bate' && era.situacao !== 'bate' && era.situacao !== 'marcada' && era.escolhido === escolhido) { bipar.abrir(doc.lancamento.id); return; }
     if (!doc || !era || era.id !== doc.id || era.situacao !== 'bate' || doc.situacao !== 'marcada') return;
     const proxima = confronto.documentos.find(d => d.situacao === 'bate' && d.id !== doc.id);
     if (proxima) escolher(proxima.id);
   });
 
   function escolher(id: string | null) {
-    setEscolhido(id);
     const d = confronto.documentos.find(x => x.id === id);
+    setEscolhido(d ? { id: d.id, pagina: primeiraPagina(d) } : null);
     if (d?.lancamento && d.situacao === 'bate') bipar.abrir(d.lancamento.id);
     else bipar.pular();
   }
@@ -174,7 +193,7 @@ export function useConferirPapeis() {
           imagens.current.push(imagem);
           const nova: PaginaComImagem = { ...lcdpr.lerPagina(p.texto, { arquivo: f.name, pagina: i + 1, produtor, codigos: p.codigos }), imagem };
           setPaginas(x => [...x, nova]);
-          mandarAMao(f.name, i + 1, p.imagem);
+          mandarAMao(f.name, i + 1, p.imagemParaLer);
         });
       } catch (e) {
         setErro('Não consegui ler ' + f.name + ': ' + (e instanceof Error ? e.message : String(e)));
@@ -217,6 +236,7 @@ export function useConferirPapeis() {
     pago: d.situacao === 'marcada' && d.lancamento ? (d.lancamento.parcela ? 'em parcelas, a 1ª em ' : '') + lcdpr.dataBr(d.lancamento.data) : '',
   });
 
+  const errosAMao = paginas.filter(p => aMao.get(chaveDaPagina(p))?.estado === 'erro').length;
   return {
     carregando,
     lendo: lendo && { ...lendo, texto: lendo.total ? 'Lendo ' + lendo.arquivo + ': página ' + Math.min(lendo.feitas + 1, lendo.total) + ' de ' + lendo.total : 'Abrindo ' + lendo.arquivo + '…' },
@@ -236,13 +256,15 @@ export function useConferirPapeis() {
     soNoSieg: confronto.soNoSieg.map(l => ({ id: l.id, fornecedor: l.fornecedor, documento: l.documento, valor: formatos.reais(l.valor), data: lcdpr.dataBr(l.data) })),
     mesesParaPuxar: confronto.mesesParaPuxar.map(formatos.rot),
     /** o Claude do PC não respondeu (o PC desligado): o aviso e o tentar de novo */
-    avisoAMao,
+    avisoAMao: avisoAMao || (errosAMao ? 'O Claude não leu ' + (errosAMao === 1 ? '1 página' : errosAMao + ' páginas') + '.' : ''),
+    /** quantas páginas ainda esperam o Claude (enquanto isso, a lista é a do OCR do navegador) */
+    lendoNoClaude: avisoAMao ? 0 : [...aMao.values()].filter(l => l.estado === 'esperando').length,
     tentarAMaoDeNovo() {
       semPc.current = false;
       setAvisoAMao('');
       // as que deram erro voltam para a fila (as que ainda estão nela seguem)
       const comErro = paginas.filter(p => aMao.get(chaveDaPagina(p))?.estado === 'erro' && !filaAMao.current.some(x => x.chave === chaveDaPagina(p)));
-      void Promise.all(comErro.map(async p => mandarAMao(p.arquivo, p.pagina, await fetch(p.imagem).then(r => r.blob()))));
+      for (const p of comErro) { const g = grandes.current.get(chaveDaPagina(p)); if (g) mandarAMao(p.arquivo, p.pagina, g); }
       andarAMao();
     },
     escolhido: doc && {
@@ -256,7 +278,7 @@ export function useConferirPapeis() {
       /** a conta de consumo: lança com um toque, no último dia do mês de referência */
       ehConta: doc.tipo === 'Conta',
       /** as parcelas que os boletos sugerem (dois ou mais): o valor e o vencimento (o dia sugerido) */
-      parcelas: doc.parcelas.map(p => ({ valor: p.valor, vencimento: p.vencimento, pagina: p.pagina.pagina, aMao: aMaoDaPagina(p.pagina, doc.emissao) })),
+      parcelas: doc.parcelas.map(p => ({ valor: p.valor, vencimento: p.vencimento, pagina: p.pagina.pagina, aMao: aMaoDaPagina(p.pagina, (doc.lancamento ? lcdpr.dataDaNota(doc.lancamento) : '') || doc.emissao) })),
       /** o que está escrito à mão (o Claude do PC): o texto, o banco (a conta) e o dia */
       aMao: aMaoDo(doc),
       referencia: referenciaDe(doc) ? formatos.rot(referenciaDe(doc)) : '',
@@ -264,14 +286,20 @@ export function useConferirPapeis() {
     },
     escolher,
     proxima() {
-      const i = confronto.documentos.findIndex(d => d.id === escolhido);
-      const d = confronto.documentos.slice(i + 1).find(x => x.situacao !== 'marcada') || confronto.documentos.find(x => x.situacao !== 'marcada' && x.id !== escolhido);
+      const i = confronto.documentos.findIndex(d => d.id === doc?.id);
+      const d = confronto.documentos.slice(i + 1).find(x => x.situacao !== 'marcada') || confronto.documentos.find(x => x.situacao !== 'marcada' && x.id !== doc?.id);
       escolher(d ? d.id : null);
     },
     bipar,
     /** o lançamento à mão já preenchido com o que foi lido */
     manual,
-    lancarAMao() { if (doc) setManual(rascunhoDo(doc)); },
+    lancarAMao() {
+      if (!doc) return;
+      // o banco e o dia escritos no papel já vão no lançamento (na conta de consumo, só o banco: o dia é o do mês dela)
+      const escrito = aMaoDo(doc);
+      const rasc = rascunhoDo(doc, escrito.conta);
+      setManual(escrito.data && doc.tipo !== 'Conta' ? { ...rasc, data: lcdpr.dataBr(escrito.data) } : rasc);
+    },
     /**
      * A conta de consumo (a luz da Cemig) lançada com um toque (o dono, 09/12/2026: o banco é o escrito na conta; a data, o
      * mês de referência): a categoria de energia, o valor, o número e o CNPJ lidos. Faltando alguma coisa (a categoria
@@ -294,12 +322,12 @@ export function useConferirPapeis() {
       if (!doc) return;
       const i = confronto.documentos.findIndex(d => d.id === doc.id);
       const proximo = confronto.documentos.slice(i + 1).find(x => x.situacao !== 'marcada');
-      setFora(x => new Set([...x, doc.id]));
+      setFora(x => new Set([...x, primeiraPagina(doc)]));
       escolher(proximo ? proximo.id : null);
     },
     /** põe de volta na lista */
-    voltarParaALista(id: string) { setFora(x => { const n = new Set(x); n.delete(id); return n; }); },
-    foraDaLista: !!doc && fora.has(doc.id),
+    voltarParaALista(id: string) { const d = todos.documentos.find(x => x.id === id); if (d) setFora(x => { const n = new Set(x); n.delete(primeiraPagina(d)); return n; }); },
+    foraDaLista: !!doc && fora.has(primeiraPagina(doc)),
     /** abre o pagamento da nota já marcada, para corrigir */
     corrigir() { if (doc?.lancamento) bipar.abrir(doc.lancamento.id); },
     /**
