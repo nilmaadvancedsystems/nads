@@ -151,8 +151,8 @@ export const NOVIDADES = {
    *  tem como separar isso?"): só no dev */
   /** as notificações de hoje no popup da foto, sem o filtro Hoje na central (Vitor, 11/12/2026): só no dev */
   'hoje-no-perfil': { desde: '11/12/2026', aprovada: false },
-  /** o aviso pronto sai sem o nome de quem publicou, só com a data e a hora (Vitor, 11/12/2026: "normalmente e a direcao que manda"): só no dev */
-  'aviso-sem-nome': { desde: '11/12/2026', aprovada: false },
+  /** o aviso pronto sai sem o nome de quem publicou, só com a data e a hora (Vitor, 11/12/2026: "normalmente e a direcao que manda") */
+  'aviso-sem-nome': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "Pode publicar")
   /** reimportar o balancete no checklist, com o aviso de que os checks se perdem (Vitor, 11/12/2026): só no dev */
   'reimportar-balancete': { desde: '11/12/2026', aprovada: false },
   'observacao-por-pessoa': { desde: '11/12/2026', aprovada: false },
