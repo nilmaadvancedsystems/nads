@@ -10747,8 +10747,6 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 .tdl-obs-semdono{cursor:pointer;color:var(--ink-muted);}
 /* só a foto: sem o nome e sem a seta do menu (ela não tem tamanho próprio e ocupava a linha) */
 .tdl-obs > .tdl-obs-quem,.tdl-obs .btn.tdl-obs-quem,.tdl-obs .tdl-obs-trocar{width:auto;min-height:0;padding:0;border:0;background:none;}
-.tdl-obs-trocar{cursor:pointer;}
-.tdl-obs-trocar .menu-seta{display:none;}
 .tdl-obs-botoes{flex:none;display:inline-flex;align-items:center;gap:10px;}
 .tdl-obs-botoes .tdl-obs-abrir{gap:4px;white-space:nowrap;}
 .tdl-obs-botoes .tdl-obs-comentar{width:24px;min-height:24px;justify-content:center;}
@@ -10769,7 +10767,11 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 .tdl-obs-foto svg{width:11px;height:11px;}
 .tdl-obs .tdl-cc-obs{flex:1;min-width:0;}
 .tdl-obs p.tdl-cc-obs{padding:3px 0 2px;color:var(--ink);}
-.tdl-obs textarea.tdl-cc-obs{margin-left:-7px;color:var(--ink);}
+/* a caixa de escrever o comentário, folgada (Vitor, 11/12/2026: "na hora de adicionar deixa mais espaco, to achando espremido") */
+.tdl-obs:has(> textarea){align-items:flex-start;gap:10px;margin:8px 0;}
+.tdl-obs:has(> textarea) > .tdl-obs-quem{padding-top:8px;}
+.tdl-checklist .tdl-obs > textarea.tdl-cc-obs{margin-left:0;min-height:72px !important;padding:9px 12px;border:1px solid var(--border) !important;border-radius:8px;background:var(--input-bg) !important;color:var(--ink);font-size:var(--fs-14,14px);line-height:1.5;}
+.tdl-checklist .tdl-obs > textarea.tdl-cc-obs:focus{border-color:var(--accent) !important;}
 @media (max-width:520px){.tdl-cc-topo{flex-wrap:wrap;}.tdl-cc-nome{white-space:normal;flex-basis:100%;order:3;}}
 .tdl-import-robo{display:inline-flex;align-items:center;gap:8px;}
 .tdl-detalhe-rotulo > .popover-wrap:has(.tdl-check-balancete){margin-left:auto;}

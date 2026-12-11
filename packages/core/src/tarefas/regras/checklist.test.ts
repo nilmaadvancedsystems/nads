@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contaDoItem, itemComObservacao, itemDaConta, juntar, MAIOR_ITEM, progresso, separar, comAutor, comBalanceteNovo, comComentario, comComentarioTrocado, emOrdem, mudancasDoChecklist, observacoesDaConta, quemMarcou } from './checklist';
+import { quandoComentou, contaDoItem, itemComObservacao, itemDaConta, juntar, MAIOR_ITEM, progresso, separar, comAutor, comBalanceteNovo, comComentario, comComentarioTrocado, emOrdem, mudancasDoChecklist, observacoesDaConta, quemMarcou } from './checklist';
 
 describe('o checklist nos Detalhes da tarefa', () => {
   it('sem itens, a descrição fica como está', () => {
@@ -133,5 +133,21 @@ describe('os feitos descem e somem em 24 horas (11/12/2026)', () => {
     expect(o.pendentes.map(x => x.i)).toEqual([1]);
     expect(o.feitos.map(x => x.i)).toEqual([2, 3]);
     expect(o.sumidos.map(x => x.i)).toEqual([0]);
+  });
+});
+
+describe('quando o comentário sem a hora foi escrito', () => {
+  const h = [
+    { por: 'Clara', em: '2026-12-11T11:00Z', texto: 'Mudou a descrição' },
+    { por: 'Vitor', em: '2026-12-11T12:00Z', texto: 'Observou em 80155 Serraria: Pedir' },
+    { por: 'Vitor', em: '2026-12-11T13:00Z', texto: 'Mudou a descrição' },
+  ];
+  it('a linha do histórico; senão, a última mudança da descrição de quem escreveu', () => {
+    expect(quandoComentou(h, { item: '80155 Serraria', texto: 'Pedir', autor: 'Vitor' })).toBe('2026-12-11T12:00Z');
+    expect(quandoComentou(h, { item: '80155 Serraria', texto: 'Já pedi', autor: 'Clara' })).toBe('2026-12-11T11:00Z');
+  });
+  it('do criador que nunca mudou, a criação; de outra pessoa, não se sabe', () => {
+    expect(quandoComentou([], { item: 'x', texto: 'y', autor: 'Vitor', criadaEm: '2026-12-01T10:00Z' })).toBe('2026-12-01T10:00Z');
+    expect(quandoComentou(h, { item: 'x', texto: 'y', autor: 'Felipe' })).toBe('');
   });
 });

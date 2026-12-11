@@ -788,6 +788,9 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     // o marcado antes de o histórico dizer item por item foi, no mais tardar, na última mudança da descrição; o que a pessoa
     // acabou de marcar e ainda não salvou não conta
     criadorUid: tarefa?.criadaPor.uid,
+    /** quando o comentário que não traz a hora foi escrito, pelo histórico ('' = não se sabe) */
+    quandoComentou: (item: string, texto: string, autor: { uid: string; nome: string }) => tarefas.checklist.quandoComentou(tarefa?.historico || [],
+      { item, texto, autor: autor.nome, ...(autor.uid === tarefa?.criadaPor.uid ? { criadaEm: tarefa.criadaEm } : {}) }),
     marcadoEm(item: tarefas.checklist.ItemDoChecklist) {
       const t = tarefa;
       const nome = tarefas.checklist.nomeNoHistorico(item.texto);

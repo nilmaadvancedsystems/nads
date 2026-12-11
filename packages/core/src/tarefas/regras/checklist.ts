@@ -198,6 +198,17 @@ export function quemMarcou(historico: readonly { por: string; em: string; texto:
   return r;
 }
 
+/**
+ * Quando o comentário sem a hora na marca foi escrito (Vitor, 11/12/2026: "deixa a hora e data do comentario tbm"), pelo histórico:
+ * a linha "Observou em …" dele; sem ela (antes de o histórico dizer item por item), a última vez que quem escreveu mudou a descrição;
+ * e, do criador que nunca mudou, a criação da tarefa. '' = não se sabe.
+ */
+export function quandoComentou(historico: readonly { por: string; em: string; texto: string }[], x: { item: string; texto: string; autor: string; criadaEm?: string }): string {
+  const linha = 'Observou em ' + x.item + ': ' + x.texto;
+  const ultima = (f: (h: { por: string; texto: string }) => boolean) => [...historico].reverse().find(h => h.por === x.autor && f(h))?.em;
+  return ultima(h => h.texto === linha) ?? ultima(h => h.texto === 'Mudou a descrição') ?? x.criadaEm ?? '';
+}
+
 /** depois de quantas horas o item marcado some da lista */
 export const HORAS_DO_FEITO = 24;
 

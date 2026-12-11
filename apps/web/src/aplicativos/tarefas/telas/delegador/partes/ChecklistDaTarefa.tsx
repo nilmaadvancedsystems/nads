@@ -11,6 +11,7 @@ import { useQuemObserva } from './useQuemObserva';
 const c = tarefas.checklist;
 type Item = tarefas.checklist.ItemDoChecklist;
 const MAIOR_ITEM = c.MAIOR_ITEM;
+type QuandoComentou = (item: string, texto: string, autor: { uid: string; nome: string }) => string;
 
 /** o rótulo dos Detalhes com o progresso (2/5) e, para quem muda, o botão Checklist à direita (acoes: outros botões antes dele) */
 export function RotuloComChecklist({ rotulo, htmlFor, descricao, onMudar, acoes, novoItem }: { rotulo: ReactNode; htmlFor?: string; descricao: string; onMudar?: (descricao: string) => void; acoes?: ReactNode;
@@ -37,8 +38,9 @@ export function RotuloComChecklist({ rotulo, htmlFor, descricao, onMudar, acoes,
  * mais separados"): em cima o código (clica e copia), o nome da conta e o saldo com o D/C; embaixo a observação inteira, que
  * quebra linha. Quem muda escreve só a observação; o texto gravado continua "Revisar 10101 Caixa (155.264,37 D): …".
  */
-function ItemDeConta({ conta, autorPadrao, feito, onFeito, onObservacao, onMinhaObservacao, onTirar, campo, onEnter, quem, marcou }: {
+function ItemDeConta({ conta, quandoComentou, autorPadrao, feito, onFeito, onObservacao, onMinhaObservacao, onTirar, campo, onEnter, quem, marcou }: {
   /** de quem é a observação que não diz quem escreveu */ autorPadrao?: string;
+  /** a hora do comentário que não a traz */ quandoComentou?: QuandoComentou;
   /** quem marcou e quando */ marcou?: { por: string; em: string };
   /** só para ler, mas quem recebe escreve a observação dele (grava ao sair do campo) */ onMinhaObservacao?: (obs: string) => void;
   conta: tarefas.checklist.ContaDoItem; feito: boolean; onFeito?: (v: boolean) => void; onObservacao?: (obs: string) => void; onTirar?: () => void;
@@ -81,7 +83,7 @@ function ItemDeConta({ conta, autorPadrao, feito, onFeito, onObservacao, onMinha
           </span>
         </div>
         {separada
-          ? <ObservacoesPorPessoa conta={conta} autorPadrao={autorPadrao} marcou={feito ? marcou : undefined} onMudar={onObservacao} onMinha={onMinhaObservacao} />
+          ? <ObservacoesPorPessoa conta={conta} quandoComentou={quandoComentou} autorPadrao={autorPadrao} marcou={feito ? marcou : undefined} onMudar={onObservacao} onMinha={onMinhaObservacao} />
           : onObservacao
           ? <textarea ref={el => { caixa.current = el; campo?.(el); }} rows={1} className="tdl-cc-obs" value={conta.observacao} placeholder="Observação"
               aria-label={'Observação da conta ' + conta.codigo} maxLength={MAIOR_ITEM}
@@ -97,15 +99,16 @@ function ItemDeConta({ conta, autorPadrao, feito, onFeito, onObservacao, onMinha
 
 /**
  * A observação de cada pessoa na conta (Vitor, 11/12/2026: "Tem observacoes que eu faco e que clara faz, tem como separar isso?"):
- * dentro de um dropdown no item ("deixe em dropdown no check"), com quem marcou; fechado, as fotos de quem escreveu. Cada um escreve só a sua; a dos outros é para ler. A de antes não diz de quem é: fica sem autor até
- * quem muda a tarefa escolher no menu.
+ * dentro de um dropdown no item ("deixe em dropdown no check"), com quem marcou; fechado, as fotos de quem escreveu. Cada um escreve só a sua; a dos outros é para ler. A de antes não diz de quem é:
+ * fica com quem criou a tarefa.
  */
-function ObservacoesPorPessoa({ conta, marcou, autorPadrao, onMudar, onMinha }: {
+function ObservacoesPorPessoa({ conta, quandoComentou, marcou, autorPadrao, onMudar, onMinha }: {
   marcou?: { por: string; em: string };
+  /** a hora do comentário que não a traz */ quandoComentou?: QuandoComentou;
   /** de quem é a observação de antes, que não diz quem escreveu: quem criou a tarefa (Vitor, 11/12/2026: "ja coloca minha foto") */ autorPadrao?: string;
   conta: tarefas.checklist.ContaDoItem; onMudar?: (obs: string) => void; onMinha?: (obs: string) => void;
 }) {
-  const { eu, equipe, de } = useQuemObserva();
+  const { eu, de } = useQuemObserva();
   const { modal } = useRetorno();
   const [aberto, setAberto] = useState(false);
   // o comentário que se escreve agora: o número dele, ou o novo
@@ -113,16 +116,14 @@ function ObservacoesPorPessoa({ conta, marcou, autorPadrao, onMudar, onMinha }: 
   const { semAutor } = c.observacoesDaConta(conta.observacao);
   const dono = autorPadrao || eu?.uid || '';
   const observacao = semAutor && dono ? c.comAutor(conta.observacao, dono) : conta.observacao;
-  const todos = c.observacoesDaConta(observacao).porPessoa.map((x, n) => ({ ...x, n }));
+  const todos = c.observacoesDaConta(observacao).porPessoa.map((x, n) => ({ ...x, n,
+    em: x.em || quandoComentou?.((conta.codigo + ' ' + conta.nome).trim(), x.texto, { uid: x.uid, nome: de(x.uid).nome }) || '' }));
   const escrever = onMudar ?? onMinha;
   if (!todos.length && !marcou && !(escrever && eu)) return null;
   const quandoFoi = (em: string, ano = false) => new Date(em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', ...(ano ? { year: 'numeric' as const } : {}), hour: '2-digit', minute: '2-digit' });
   const foto = (uid: string) => { const p = de(uid); return <span className="pessoa-foto tdl-obs-foto" title={p.nome} aria-hidden="true">{p.foto ? <img src={p.foto} alt="" /> : p.iniciais}</span>; };
-  // a de antes: a foto abre o menu para dizer que é de outra pessoa
-  const quem = (uid: string, n: number) => semAutor && n === 0 && onMudar && eu?.uid === uid
-    ? <MenuSuspenso rotulo={foto(uid)} className="tdl-obs-quem tdl-obs-trocar" titulo="De quem é esta observação" dica={de(uid).nome + ' (clique para trocar)'} flutuante largura={240}
-        itens={equipe.map(u => ({ rotulo: u.nome + (u.voce ? ' (você)' : ''), marcado: u.uid === uid, onClick: () => onMudar(c.comAutor(conta.observacao, u.uid)) }))} />
-    : <span className="tdl-obs-quem" title={de(uid).nome}>{foto(uid)}<span className="sr-only">{de(uid).nome}</span></span>;
+  // a foto só mostra quem escreveu, sem trocar (Vitor, 11/12/2026: "essa clicada na foto, tira isso, deve ser so o usuario")
+  const quem = (uid: string) => <span className="tdl-obs-quem" title={de(uid).nome}>{foto(uid)}<span className="sr-only">{de(uid).nome}</span></span>;
   // o último fica sempre à vista, com a foto e o comentário ("deixa a ultima sempre aparecendo"); os outros abrem no Ver mais
   const linhas = aberto ? todos : todos.slice(-1);
   const escondidos = todos.length - 1;
@@ -149,7 +150,7 @@ function ObservacoesPorPessoa({ conta, marcou, autorPadrao, onMudar, onMinha }: 
     <div className="tdl-obs-lista">
       {linhas.map((x, k) => (
         <div key={x.n} className="tdl-obs">
-          {quem(x.uid, x.n)}
+          {quem(x.uid)}
           {escrevendo === x.n
             ? <CaixaDoComentario valor={x.texto} conta={conta.codigo} onSair={t => { setEscrevendo(null); if (t !== null && t !== x.texto) escrever?.(c.comComentarioTrocado(observacao, x.n, t)); }} />
             : <>
@@ -235,7 +236,7 @@ function QuemDoItem({ pessoas, quem, onQuem }: { pessoas: readonly PessoaDoItem[
   );
 }
 
-export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], escolheQuem = false, podeMarcar, onMarcar, onObservar, autorPadrao, quemMarcou, marcadoEm = () => '' }: { descricao: string; onMudar?: (descricao: string) => void; maior?: number;
+export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], escolheQuem = false, podeMarcar, onMarcar, onObservar, quandoComentou, autorPadrao, quemMarcou, marcadoEm = () => '' }: { descricao: string; onMudar?: (descricao: string) => void; maior?: number;
   /** só para ler, mas quem recebe marca o check dos itens dele (10/12/2026) */
   podeMarcar?: (item: Item) => boolean; onMarcar?: (i: number, feito: boolean) => void;
   /** quem recebe escreve a observação dele na conta: o texto novo do item inteiro */
@@ -243,6 +244,8 @@ export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], esc
   /** quem marcou cada conta e quando, pelo código */
   /** quem criou a tarefa: o dono das observações de antes, que não dizem quem escreveu */
   autorPadrao?: string;
+  /** a hora do comentário que não a traz */
+  quandoComentou?: QuandoComentou;
   /** quando o item foi marcado ('' = não se sabe): o feito some 24 horas depois */
   marcadoEm?: (item: Item) => string;
   quemMarcou?: ReadonlyMap<string, { por: string; em: string }>;
@@ -279,7 +282,7 @@ export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], esc
         const conta = c.contaDoItem(it.texto);
         const quem = pessoas.length ? <QuemDoItem pessoas={pessoas} quem={it.quem} /> : null;
         const marca = !!onMarcar && !!podeMarcar?.(it);
-        if (conta) return <ItemDeConta key={i} conta={conta} autorPadrao={autorPadrao} marcou={quemMarcou?.get(c.nomeNoHistorico(it.texto))} feito={it.feito} quem={quem} onFeito={marca ? v => onMarcar(i, v) : undefined}
+        if (conta) return <ItemDeConta key={i} conta={conta} quandoComentou={quandoComentou} autorPadrao={autorPadrao} marcou={quemMarcou?.get(c.nomeNoHistorico(it.texto))} feito={it.feito} quem={quem} onFeito={marca ? v => onMarcar(i, v) : undefined}
           onMinhaObservacao={marca && onObservar ? obs => onObservar(i, c.itemComObservacao(conta, obs)) : undefined} />;
         return (
           <li key={i} className={it.feito ? 'feito' : ''}>
@@ -316,7 +319,7 @@ export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], esc
           const conta = c.contaDoItem(it.texto);
           const quem = pessoas.length ? <QuemDoItem pessoas={pessoas} quem={it.quem} onQuem={escolheQuem ? u => trocar(i, { quem: u }) : undefined} /> : null;
           if (conta) return (
-            <ItemDeConta key={i} conta={conta} autorPadrao={autorPadrao} marcou={quemMarcou?.get(c.nomeNoHistorico(it.texto))} feito={it.feito} quem={quem} onFeito={v => trocar(i, { feito: v })}
+            <ItemDeConta key={i} conta={conta} quandoComentou={quandoComentou} autorPadrao={autorPadrao} marcou={quemMarcou?.get(c.nomeNoHistorico(it.texto))} feito={it.feito} quem={quem} onFeito={v => trocar(i, { feito: v })}
               onObservacao={obs => trocar(i, { texto: c.itemComObservacao(conta, obs) })} onTirar={() => tirar(i)} onEnter={() => inserir(i)}
               campo={el => { campos.current[i] = el as unknown as HTMLInputElement; }} />
           );
