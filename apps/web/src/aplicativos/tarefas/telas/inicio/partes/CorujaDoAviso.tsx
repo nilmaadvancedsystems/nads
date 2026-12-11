@@ -353,8 +353,50 @@ export const NaMesa = ({ x, olhar, digitando = false, className }: { x: number; 
   <g transform={`translate(${x} 52) scale(.62)`}><g className={className}><Coruja olhar={olhar} /><Notebook digitando={digitando} /></g></g>
 );
 
+/** o retrato do perfil ainda vazio: a silhueta cinza e a borda tracejada girando */
+const RetratoVazio = ({ x, y }: { x: number; y: number }) => (
+  <g transform={`translate(${x} ${y})`}><g className="cj-balao">
+    <circle r="33" fill="#fff" />
+    <circle className="cj-gira" r="37" fill="none" stroke={PRATA_ESCURA} strokeWidth="3" strokeDasharray="9 7" strokeLinecap="round" />
+    <circle cy="-8" r="10" fill={PRATA_ESCURA} />
+    <path d="M-19 19 q3 -16 19 -16 q16 0 19 16 q-8 8 -19 8 q-11 0 -19 -8 Z" fill={PRATA_ESCURA} />
+  </g></g>
+);
+
+/** o celular da selfie, de costas para nós (a tela virada para a coruja): a câmera e o flash que dispara */
+const CelularDaSelfie = ({ x, y }: { x: number; y: number }) => (
+  <g transform={`translate(${x} ${y})`}>
+    <g transform="rotate(8)">
+      <rect x="-16" y="-28" width="32" height="56" rx="7" fill="#5B6068" stroke={TINTA} strokeWidth="3" />
+      <rect x="-11" y="-23" width="15" height="15" rx="4" fill={TINTA} />
+      <circle cx="-3.5" cy="-15.5" r="4" fill="#7FB4F0" />
+      <circle cx="9" cy="-17" r="2.5" fill="#FFE9A8" />
+      <path d="M-3 9 v-8 l6 8 v-8" stroke={PRATA} strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    </g>
+    <path className="cj-flash-raio" d="M0 -38 v-9 M-20 -32 l-6 -7 M20 -32 l6 -7 M-26 -14 l-9 -2 M26 -14 l9 -2" stroke="#E8A33B" strokeWidth="3.5" strokeLinecap="round" />
+  </g>
+);
+
+/** o brilhinho de quatro pontas em volta da foto pronta */
+const Brilho = ({ x, y, r = 8, atraso = 0 }: { x: number; y: number; r?: number; atraso?: number }) => (
+  <g transform={`translate(${x} ${y}) scale(${r / 8})`}><path className="cj-brilho" style={{ ['--espera' as string]: (.6 + atraso) + 's' }} d="M0 -8 Q1 -1 8 0 Q1 1 0 8 Q-1 1 -8 0 Q-1 -1 0 -8 Z" fill="#E8A33B" /></g>
+);
+
+/** a foto pronta no círculo do perfil: a própria coruja, sorrindo, recortada na roda */
+const FotoDaCoruja = () => (
+  <g transform="translate(100 88)"><g className="cj-balao">
+    <clipPath id="cj-foto-recorte"><circle r="62" /></clipPath>
+    <circle r="62" fill="#CFE3F5" />
+    <g clipPath="url(#cj-foto-recorte)">
+      <path d="M-70 40 q30 -22 70 -10 q40 -14 70 6 v40 h-140 Z" fill="#A9D3B5" />
+      <g transform="translate(-100 -76) scale(1)"><Coruja olhar="feliz" /></g>
+    </g>
+    <circle r="62" fill="none" stroke={TINTA} strokeWidth="8" /><circle r="62" fill="none" stroke="#fff" strokeWidth="4" />
+  </g></g>
+);
+
 /** os avisos que contam uma historinha (as atualizações têm o passo a passo, ApresentacaoDoChama.tsx) */
-export type HistoriaDaCoruja = Exclude<tarefas.ModeloDeAviso, tarefas.AtualizacaoDoNads>;
+export type HistoriaDaCoruja = Exclude<tarefas.ModeloDeAviso, tarefas.AtualizacaoDoNads> | 'foto';
 
 interface Cena { desenho: ReactNode; zoom?: { x: number; y: number; tela: ReactNode }; tempo?: number }
 
@@ -395,6 +437,13 @@ const HISTORIAS: Record<HistoriaDaCoruja, Cena[]> = {
     { desenho: <><Coruja olhar="feliz" /><Asa d={ASA_E} /><Asa d="M148 100 q18 -6 20 -26 q-16 2 -26 14 Z" /><Megafone x={150} y={72} /></> },
     { desenho: <g transform="translate(100 92) scale(1.5)"><Folhinha x={0} y={0} /></g> },
     { desenho: <><RelogioDaSaida x={62} y={78} hora={18} minuto={0} dias={4} /><RelogioDaSaida x={138} y={78} hora={17} minuto={30} dias={1} /></>, tempo: 3000 },
+  ],
+  // o lembrete da foto de perfil (Vitor, 11/12/2026: "faz animacao da coruja para foto de perfil"): ela vê o retrato vazio; faz a
+  // selfie e o flash dispara; a foto aparece na roda do perfil, com o ✓
+  foto: [
+    { desenho: <><g transform="translate(-28 0)"><Coruja olhar="lado" /><Asa d={ASA_E} /><Asa d={ASA_D} /></g><RetratoVazio x={164} y={102} /><Duvida x={150} y={34} /></> },
+    { desenho: <><Coruja olhar="feliz" /><Asa d={ASA_E} /><Asa d="M146 104 q22 -4 24 -32 q-20 4 -30 20 Z" /><CelularDaSelfie x={174} y={56} /><rect className="cj-flash" x="-60" y="-12" width="320" height="196" rx="14" fill="#fff" /></>, tempo: 2700 },
+    { desenho: <><FotoDaCoruja /><Brilho x={22} y={44} r={10} /><Brilho x={182} y={34} r={12} atraso={.3} /><Brilho x={16} y={120} r={7} atraso={.6} /><Brilho x={188} y={96} r={7} atraso={.9} /><Selo x={150} y={138} /></> },
   ],
   // dormindo com o despertador tocando; avisa pelo celular que vai atrasar; no horário, ✓
   atraso: [

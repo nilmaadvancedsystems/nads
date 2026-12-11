@@ -11506,6 +11506,14 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 @keyframes cj-msg{from{opacity:0;transform:translateY(6px) scale(.6);}to{opacity:1;transform:none;}}
 .coruja-aviso .cj-tela .cj-lido{opacity:0;animation:cj-aparece .2s 3.8s forwards !important;}
 @keyframes cj-aparece{to{opacity:1;}}
+/* a selfie da foto de perfil (11/12/2026): o flash dispara, os raios saem do celular e os brilhos piscam em volta da foto */
+.coruja-aviso .cj-flash{opacity:0;pointer-events:none;animation:cj-flash .7s 1.1s ease-out both !important;}
+@keyframes cj-flash{0%{opacity:0;}15%{opacity:.95;}100%{opacity:0;}}
+.coruja-aviso .cj-flash-raio{opacity:0;animation:cj-flash-raio .6s 1s ease-out both !important;}
+@keyframes cj-flash-raio{0%{opacity:0;transform:scale(.6);}35%{opacity:1;}100%{opacity:0;transform:scale(1.2);}}
+.coruja-aviso .cj-brilho{opacity:0;animation:cj-brilho 1.5s var(--espera,.7s) ease-in-out infinite !important;}
+@keyframes cj-brilho{0%,100%{opacity:0;transform:scale(.3);}50%{opacity:1;transform:scale(1) rotate(20deg);}}
+@media (prefers-reduced-motion:reduce){.coruja-aviso .cj-brilho{opacity:1;}}
 /* o café da dupla: as outras corujas chegando (10/12/2026) */
 .coruja-aviso .cj-chega{animation:cj-chega .9s .3s cubic-bezier(.34,1.3,.64,1) both !important;}
 .coruja-aviso .cj-chega-2{animation-delay:.6s !important;}

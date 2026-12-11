@@ -11,6 +11,7 @@ import { useAcesso } from '../dados/repo';
 import { usePessoal } from '../telas/pessoal/contexto';
 import { reduzir } from '../telas/pessoal/usePaginaPessoal';
 import { useOperador } from './operador';
+import { CorujaDoAviso } from '../telas/inicio/partes/CorujaDoAviso';
 import { fecharPopupDeTeste, usePopupDeTeste } from './popupsDeTeste';
 
 const CHAVE = 'nads.lembreteDaFoto';
@@ -60,6 +61,8 @@ export function LembreteDaFoto() {
   return (
     <div className="modal-overlay pc-fundo" onPointerDown={e => { if (e.target === e.currentTarget) agoraNao(); }}>
       <div ref={caixa} className="modal pc" role="dialog" aria-modal="true" aria-labelledby="pc-foto-titulo">
+        {/* a historinha da corujinha (Vitor, 11/12/2026: "faz animacao da coruja para foto de perfil"); com a foto escolhida, só ela */}
+        {!previa && <CorujaDoAviso modelo="foto" />}
         <div className="pc-topo">
           <span className="pc-icone" aria-hidden="true"><Icone nome="usuario" /></span>
           <span className="pc-rotulo">Perfil</span>
