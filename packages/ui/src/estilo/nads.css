@@ -8103,6 +8103,24 @@ tr:hover .icon-btn.ini-sino-cobrar,.ini-linha:hover .icon-btn.ini-sino-cobrar{co
 .ini-marca .subnav-caixa svg{width:12px;height:12px;}
 /* Delegadas por mim reestruturada (23/11/2026: o nome cortado, o responsável quebrando, o sino solto): o título e o cliente quebram
    em vez de cortar; o prazo, os selos, a pessoa e os números ficam numa linha só, do tamanho do conteúdo; o sino na coluna dele */
+/* a lista organizada (11/12/2026): o cliente embaixo da tarefa; nada corta nem passa da largura da tela */
+.organizada .table-wrap{max-height:none;overflow:hidden;margin:0;border-radius:inherit;}
+.organizada .ini-grupo{padding:0;overflow:hidden;}
+.organizada .ini-grupo > .card-head{margin:0;}
+.organizada .ini-tabela{table-layout:auto;}
+.organizada .ini-tabela :is(th,td){width:auto;padding:10px 12px;vertical-align:middle;white-space:nowrap;}
+.organizada .ini-tabela :is(th,td):nth-child(1){width:1%;padding-right:0;}
+.organizada .ini-tabela :is(.col-prazo,.col-situacao,.col-prioridade,.col-pessoa,td:nth-child(n+3)){width:1%;}
+.organizada .ini-tabela :is(th:nth-child(2),td.col-tarefa){width:100%;max-width:0;overflow:hidden;}
+.organizada .col-tarefa .ini-abrir{font-weight:600;max-width:100%;vertical-align:bottom;}
+.organizada .col-tarefa > br{display:block;}
+.ini-cliente-embaixo{display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-13,13px);}
+.ini-cliente-embaixo .ini-empresa{font-weight:600;}
+.organizada .ini-pessoa{border:0;padding:0;border-radius:0;gap:8px;white-space:nowrap;}
+@media (max-width:700px){.organizada .ini-tabela :is(.col-prioridade){display:none;}.organizada .ini-tabela :is(th,td){padding:10px 8px;}}
+@media (max-width:480px){.organizada .ini-tabela .col-situacao,.organizada .ini-tabela .col-pessoa{display:none;}}
+.topbar:has(.ini-topo.solta),.topbar:has(.ini-topo.solta) #topbarActions,.ini-topo.solta{flex-wrap:wrap !important;}
+.topbar:has(.ini-topo.solta) > #topbarActions{flex:1 1 320px;}
 .ini-delegadas .ini-abrir{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;}
 .ini-delegadas-curta,.ini-delegadas td.num{white-space:nowrap;width:1%;}
 .ini-delegadas .ini-pessoa{white-space:nowrap;}
@@ -11034,6 +11052,10 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 :root.natal .perfil-sino svg[data-icone="sino"] > *{display:inline;}
 .perfil-sino .perfil-popup-numero{top:-4px;right:-5px;min-width:16px;height:16px;padding:0 4px;font-size:10px;line-height:16px;}
 .perfil-sino:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
+.perfil-popup-lugar.maior .gh-avatar.perfil-popup-botao{width:42px;height:42px;}
+.ini-delegadas-sino.maior{width:56px;padding-left:4px;padding-right:8px;}
+.ini-delegadas-sino.maior .icon-btn.ini-sino-cobrar{width:36px;height:36px;min-width:36px;padding:0;}
+.ini-delegadas-sino.maior svg,.ini-delegadas-sino.maior .icon-btn.ini-sino-cobrar svg{width:20px;height:20px;flex:none;}
 .perfil-popup-botao{position:relative;overflow:visible !important;}
 .perfil-popup-botao.ativo{outline:2px solid var(--accent);outline-offset:1px;}
 .perfil-popup-botao .gh-avatar-foto{border-radius:50%;}

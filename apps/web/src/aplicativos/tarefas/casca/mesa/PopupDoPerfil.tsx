@@ -38,6 +38,7 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
     return () => { window.removeEventListener('pointerdown', fora, { capture: true }); window.removeEventListener('keydown', tecla); };
   }, [aberto]);
 
+  const maior = useNovidade('foto-e-sino-maiores');
   const pendentes = vm.pedemResposta;
   // o sino à esquerda da foto, com o número do que espera a pessoa; abre as Notificações do Início
   const noSino = useNotificacoesPendentes(pendentes);
@@ -65,7 +66,7 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
     <button type="button" className={'btn btn-outline perfil-popup-chamar' + (comHoje ? ' btn-sm' : '')} onClick={() => { fechar(); abrirChamarNaMesa(); }}><Icone nome="mao" />Chamar alguém</button>
   );
   return (
-    <div ref={caixa} className="perfil-popup-lugar">
+    <div ref={caixa} className={'perfil-popup-lugar' + (maior ? ' maior' : '')}>
       <button type="button" className="icon-btn perfil-sino" title={noSino ? noSino + ' notificaç' + (noSino > 1 ? 'ões' : 'ão') + ' esperando você' : 'Notificações'}
         aria-label={'Notificações' + (noSino ? ', ' + noSino + ' esperando você' : '')} onClick={() => { abrirCentralDeNotificacoes(); }}>
         <Icone nome="sino" />

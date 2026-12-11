@@ -41,6 +41,7 @@ export function InicioNovo() {
   // no Painel, o Nova tarefa pergunta antes: tarefa ou pedir documentos (10/12/2026)
   const [perguntando, setPerguntando] = useState(false);
   const pergunta = useNovidade('o-que-voce-precisa') && vm.aba === 'painel';
+  const organizada = useNovidade('lista-organizada');
   const semBuscaNoPainel = useNovidade('notificacoes-no-perfil');
   // os dois lugares da fileira do alto onde a lista põe os filtros (começo) e a planilha (antes dos botões)
   const [lugarDosFiltros, setLugarDosFiltros] = useState<HTMLElement | null>(null);
@@ -65,7 +66,7 @@ export function InicioNovo() {
           todo, em todas as paginas"): os filtros da lista (Prioridade, Quem delegou) entram no começo da fileira e a planilha
           antes dos botões, pelos dois lugares abaixo (a ListaDoInicio desenha neles) */}
       <AcoesDoTopo>
-      <div className="ini-topo">
+      <div className={'ini-topo' + (organizada ? ' solta' : '')}>
         <span ref={setLugarDosFiltros} className="ini-topo-lugar" />
         <span className="tarefas-barra-espaco" />
         {/* a busca na fileira dos botões, à esquerda do ⚡ (Vitor, 13/11/2026: "Coloca a barra de pesquisa nesse regiao") */}

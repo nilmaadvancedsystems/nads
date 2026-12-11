@@ -6,6 +6,7 @@
 import { BotaoIcone, Icone, LogoExcel, MenuSuspenso, Segmentado, Vazio } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useNovidade } from '../../../../../comum/novidades';
 import { MenuDeFiltro } from '../../dp/MenuDeFiltro';
 import { SeloDaPrioridade, SeloDoStatus, SeloEmConjunto } from '../../delegador/partes/SelosDaTarefa';
 import type { useCentralDeTarefas } from '../../delegador/useCentralDeTarefas';
@@ -79,6 +80,7 @@ function Lista({ vm, abrir, comFoto, cobrarLigado, discreta }: {
   vm: ReturnType<typeof useCentralDeTarefas>; abrir: (id: string) => void; comFoto: (p: { uid: string; nome: string }) => PessoaComFoto;
   cobrarLigado: boolean; discreta: boolean;
 }) {
+  const maior = useNovidade('foto-e-sino-maiores');
   if (!vm.carregando && !vm.temLinhas) return (
     <section className="card">
       <Vazio icone={vm.abaVazia ? 'checkCircle' : 'search'} titulo={vm.vazio.titulo} texto={vm.vazio.texto}>
@@ -105,7 +107,7 @@ function Lista({ vm, abrir, comFoto, cobrarLigado, discreta }: {
                   <td className="ini-delegadas-curta"><SeloDaPrioridade valor={l.prioridade.valor} rotulo={l.prioridade.rotulo} /></td>
                   <td title={l.clientes}><ClienteDaLinha l={l} /></td>
                   <td className="ini-delegadas-curta"><span className="ini-pessoa"><Foto p={comFoto(l.responsavel)} />{l.responsavel.nome}</span></td>
-                  <td className="ini-delegadas-sino" onClick={e => e.stopPropagation()}>
+                  <td className={'ini-delegadas-sino' + (maior ? ' maior' : '')} onClick={e => e.stopPropagation()}>
                     {cobrarLigado && l.cobranca === 'cobrada' && <span className="ini-sino" title={l.dicaDaCobranca}><Icone nome="sino" />{!discreta && 'Cobrada'}</span>}
                     {cobrarLigado && l.cobranca === 'esperando' && <span className="ini-sino" title="Você cobrou uma atualização: esperando a resposta"><Icone nome="sino" /></span>}
                     {cobrarLigado && l.cobranca === 'cobrar' && <BotaoIcone pequeno className="ini-sino-cobrar" icone="sino" titulo={'Cobrar uma atualização de ' + l.responsavel.nome} onClick={() => { void vm.cobrar(l.id); }} />}
