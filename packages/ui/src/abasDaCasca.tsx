@@ -4,6 +4,7 @@
 // muda a ordem (no celular, segurar um pouco antes de arrastar); as do mesmo app ficam num grupo com a cor dele, que recolhe
 // no clique no nome e arrasta inteiro pelo nome. Pelo teclado: Alt+Shift+← e → na aba.
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as EventoDeTecla, type PointerEvent as EventoDoPonteiro } from 'react';
+import { MenuSuspenso } from './componentes';
 import { Icone, type NomeIcone } from './icones';
 import { LogoDrive, LogoGmail, LogoWhatsApp } from './logos';
 
@@ -17,6 +18,8 @@ export const AbasDaCasca = createContext<{
   mover?: (id: number, antesDe: number | null) => void;
   moverGrupo?: (grupo: string, antesDe: number | null) => void;
   alternarGrupo?: (grupo: string) => void;
+  /** as abas dentro da linha do cabeçalho, ao lado do N, no lugar do nome do sistema (11/12/2026); aparecem mesmo com uma só */
+  noCabecalho?: boolean;
 } | null>(null);
 
 /** O elemento é de uma aba escondida (a tela dela continua na página, sem aparecer)? */
@@ -67,7 +70,8 @@ export function FaixaDasAbas() {
     else if (r.right > dela.right - 16) f.scrollLeft += r.right - dela.right + 16;
   }, [ativa, quantas]);
   // arrastando no celular, o dedo não rola a faixa nem a página
-  const temFaixa = !!vm && quantas >= 2;
+  const minimo = vm?.noCabecalho ? 1 : 2;
+  const temFaixa = !!vm && quantas >= minimo;
   useEffect(() => {
     const f = faixa.current;
     if (!f) return;
@@ -82,7 +86,7 @@ export function FaixaDasAbas() {
     window.clearTimeout(a.relogio);
     if (a.ouvintes) { window.removeEventListener('pointermove', a.ouvintes.moveu); window.removeEventListener('pointerup', a.ouvintes.soltou); window.removeEventListener('pointercancel', a.ouvintes.cancelou); }
   }, []);
-  if (!vm || quantas < 2) return null;
+  if (!vm || quantas < minimo) return null;
   const { mover, moverGrupo, alternarGrupo } = vm;
 
   /** onde solta: antes da primeira (aba ou grupo) cujo meio está depois do ponteiro */
@@ -193,11 +197,11 @@ export function FaixaDasAbas() {
         {a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <span className="logo-minimum aba-aberta-m" aria-hidden="true">m</span> : <Icone nome={a.icone} />}
         <span>{a.nome}</span>
       </button>
-      <button type="button" className="aba-aberta-x" title="Fechar a aba" aria-label={'Fechar a aba ' + a.nome} onClick={() => vm.fechar(a.id)}><Icone nome="x" /></button>
+      {quantas > 1 && <button type="button" className="aba-aberta-x" title="Fechar a aba" aria-label={'Fechar a aba ' + a.nome} onClick={() => vm.fechar(a.id)}><Icone nome="x" /></button>}
     </div>
   );
 
-  return (
+  const nav = (
     <nav ref={faixa} className={'abas-abertas' + (puxando ? ' arrastando-aba' : '')} aria-label="Abas abertas">
       {pedacos.map(p => {
         if ('aba' in p) return umaAba(p.aba, true);
@@ -223,5 +227,20 @@ export function FaixaDasAbas() {
       })}
       {puxando?.marca != null && <span className="abas-soltar" style={{ left: puxando.marca }} aria-hidden="true" />}
     </nav>
+  );
+  if (!vm.noCabecalho) return nav;
+  // a lista de todas: para quando não cabem, e para fechar as outras de uma vez
+  return (
+    <div className="abas-no-topo">
+      {nav}
+      {quantas > 1 && (
+        <MenuSuspenso className="icon-btn abas-lista" semSeta direita largura={280} dica={'Abas abertas (' + quantas + ')'} titulo="Abas abertas" rotulo={<Icone nome="chevronDown" />}
+          itens={[
+            ...vm.abas.map(a => ({ rotulo: a.nome, icone: a.icone, marcado: a.ativa, onClick: () => vm.abrir(a.id) })),
+            'separador' as const,
+            { rotulo: 'Fechar as outras', icone: 'x' as const, onClick: () => { for (const a of vm.abas) if (!a.ativa) vm.fechar(a.id); } },
+          ]} />
+      )}
+    </div>
   );
 }

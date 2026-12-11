@@ -1,10 +1,10 @@
 // A casca de todos os aplicativos (nasceu na Conferência): cabeçalho (☰, logo, trilha "Sistema / Empresa", abas das páginas),
 // barra lateral das seções (com "Ocultar barra lateral") — ou, com lateral="caixa", a caixa de seções ao lado da página —,
 // gaveta ☰ com tema e a área da página (título + ações no canto direito). Marcação e classes iguais às do conferencia.html (~L973-1033).
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { cleanInlineStyles } from 'animejs';
 import { animar, digitarTitulo, ENTRAR, entrar, revelarTitulo, sairComo, useIndicador } from './animacao';
-import { FaixaDasAbas } from './abasDaCasca';
+import { AbasDaCasca, FaixaDasAbas } from './abasDaCasca';
 import { useAbasParaAEtapa, useAlturaNaEtapa } from './etapa';
 import { Icone, MarcaN, type NomeIcone } from './icones';
 import { LogoDrive, LogoFgts, LogoGmail, LogoWhatsApp, LogoReceitaFederal, LogoSieg, LogoSimplesDaAba, LogoSped } from './logos';
@@ -222,6 +222,9 @@ export function Casca(p: {
   const abasSobem = embutida() && !acoplada() && !!p.inteiroNaEtapa && !!p.abasNaEtapa;
   useAbasParaAEtapa(abasSobem ? p.abasNaEtapa || null : null, p.onAbaNaEtapa);
 
+  const abasDaCasca = useContext(AbasDaCasca);
+  const temAbasNoTopo = !!abasDaCasca?.noCabecalho && abasDaCasca.abas.length > 0;
+
   // a altura do cabeçalho (muda no celular): a barra lateral vai dele até o fim da tela
   useLayoutEffect(() => {
     const ajustar = () => { if (cabecalho.current) document.documentElement.style.setProperty('--hdr-h', cabecalho.current.offsetHeight + 'px'); };
@@ -296,30 +299,11 @@ export function Casca(p: {
   const abasDaEtapa = naEtapa && p.abasNaEtapa ? p.abasNaEtapa : null;
   if (embutida() && !noOutro) return <div id="app" className="on embutida">{principal}</div>;
 
-  let grupoAnt: number | null = null;
-  return (
-    <div id="app" className={'on' + (p.larga ? ' larga' : '') + (noOutro ? ' acoplada' : '')}>
-      {/* a faixa acima do cabeçalho: os avisos da tela (acimaDoCabecalho) e o lugar dos Alerta (Vitor, 08/10/2026) */}
-      <div className="acima-do-cabecalho">{p.acimaDoCabecalho}<div id="alertas-topo" className="alertas-topo" aria-live="polite" /></div>
-      {/* o tema de Natal (01/12/2026): a neve, o trenó e os pisca-piscas, que o CSS só mostra com a classe natal no <html> (natal.tsx) */}
-      <NeveDeNatal />
-      <TrenoDoPapaiNoel />
-      <header className="gh-header" ref={cabecalho} hidden={abasSobem}>
-        <PiscaPisca />
-        {!noOutro && <FaixaDasAbas />}
-        <div className="gh-header-top" hidden={naEtapa}>
-          {!noOutro && (
-            <>
-              <button className="gh-hamb" type="button" aria-label={'Abrir menu' + (versaoNova ? ' (versão nova)' : '') + (p.contadorDoInicio ? ' (aviso novo no Início)' : '')}
-                title={versaoNova ? 'Menu · saiu a versão ' + versaoNova : p.contadorDoInicio ? 'Menu · aviso novo no Início' : 'Menu'} onClick={() => { setNeveNaGaveta(sortearNeveDaGaveta()); setGaveta(true); }}>
-                {(versaoNova || p.contadorDoInicio) && <span className="gh-hamb-ponto" aria-hidden="true" />}
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-              </button>
-              <span className="brand-mark" aria-hidden="true"><MarcaN /></span>
-            </>
-          )}
+  // as abas abertas na linha do cabeçalho (11/12/2026): o N leva ao Início e o caminho da empresa desce para uma linha fina
+  const abasNoTopo = !noOutro && !naEtapa && temAbasNoTopo;
+  const caminho = (
           <nav className="gh-crumbs" aria-label="Local">
-            {!noOutro && !p.marcaNoCentro && (
+            {!noOutro && !p.marcaNoCentro && !abasNoTopo && (
               <>
                 <button className="gh-crumb" type="button" title="Voltar para a tela inicial" onClick={p.onInicio}>{p.sistema}</button>
                 {p.empresa && <span className="gh-sep">/</span>}
@@ -335,11 +319,38 @@ export function Casca(p: {
               </span>
             ))}
           </nav>
+  );
+  let grupoAnt: number | null = null;
+  return (
+    <div id="app" className={'on' + (p.larga ? ' larga' : '') + (noOutro ? ' acoplada' : '')}>
+      {/* a faixa acima do cabeçalho: os avisos da tela (acimaDoCabecalho) e o lugar dos Alerta (Vitor, 08/10/2026) */}
+      <div className="acima-do-cabecalho">{p.acimaDoCabecalho}<div id="alertas-topo" className="alertas-topo" aria-live="polite" /></div>
+      {/* o tema de Natal (01/12/2026): a neve, o trenó e os pisca-piscas, que o CSS só mostra com a classe natal no <html> (natal.tsx) */}
+      <NeveDeNatal />
+      <TrenoDoPapaiNoel />
+      <header className={'gh-header' + (abasNoTopo ? ' com-abas-no-topo' : '')} ref={cabecalho} hidden={abasSobem}>
+        <PiscaPisca />
+        {!noOutro && !abasNoTopo && <FaixaDasAbas />}
+        <div className="gh-header-top" hidden={naEtapa}>
+          {!noOutro && (
+            <>
+              <button className="gh-hamb" type="button" aria-label={'Abrir menu' + (versaoNova ? ' (versão nova)' : '') + (p.contadorDoInicio ? ' (aviso novo no Início)' : '')}
+                title={versaoNova ? 'Menu · saiu a versão ' + versaoNova : p.contadorDoInicio ? 'Menu · aviso novo no Início' : 'Menu'} onClick={() => { setNeveNaGaveta(sortearNeveDaGaveta()); setGaveta(true); }}>
+                {(versaoNova || p.contadorDoInicio) && <span className="gh-hamb-ponto" aria-hidden="true" />}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+              </button>
+              {abasNoTopo
+                ? <button type="button" className="brand-mark gh-marca-inicio" title="Início" aria-label="Início" onClick={p.onInicio}><MarcaN /></button>
+                : <span className="brand-mark" aria-hidden="true"><MarcaN /></span>}
+            </>
+          )}
+          {abasNoTopo ? <FaixaDasAbas /> : caminho}
           {p.marcaNoCentro && !noOutro && (
             <button type="button" className="gh-marca-centro" title={p.marcaNoCentro.titulo} aria-label={p.marcaNoCentro.titulo} onClick={p.marcaNoCentro.onClick}>{p.marcaNoCentro.conteudo}</button>
           )}
           {p.topoDireita && <><span className="gh-header-spacer" /><div className="gh-topo-direita">{p.topoDireita}</div></>}
         </div>
+        {abasNoTopo && (p.cartaoNoTopo || p.empresa || !!p.trilha?.length) && <div className="gh-header-caminho">{caminho}</div>}
         <nav ref={abasInd} className="menu com-indicador" id="menu" aria-label="Páginas da seção" hidden={!(abasDaEtapa || p.paginas).some(x => !x.oculta)}>
           {(abasDaEtapa || p.paginas).filter(x => !x.oculta).map(x => (
             <button key={x.id} type="button" className={'menu-item' + (x.ativa ? ' active' : '') + (x.travada ? ' is-locked' : '')}

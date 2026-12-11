@@ -10853,6 +10853,59 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 .abas-abertas.arrastando-aba{cursor:grabbing;}
 .abas-soltar{position:absolute;top:8px;bottom:0;width:3px;border-radius:2px;background:var(--tab-active);pointer-events:none;}
 @media (max-width:768px){.aba-grupo-nome{height:30px;}}
+/* as abas dentro do cabeçalho (11/12/2026; a novidade 'abas-no-cabecalho'; Vitor: "to achando muito separado do sistema"): na linha do
+   ☰ e do N, no jeito dos botões do nads; a da tela com o fundo, as outras só o texto, com um risquinho entre elas */
+.gh-marca-inicio{padding:0;border:0;background:none;cursor:pointer;border-radius:6px;}
+.gh-marca-inicio:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
+.com-abas-no-topo .gh-header-top{gap:10px;}
+.abas-no-topo{display:flex;align-items:center;gap:2px;flex:0 1 auto;min-width:0;}
+.com-abas-no-topo .gh-header-top > .gh-header-spacer{flex:1 0 8px;}
+.abas-no-topo .abas-abertas{flex:0 1 auto;min-width:0;padding:0;gap:0;}
+.abas-no-topo .aba-aberta{position:relative;flex:0 1 auto;min-width:64px;max-width:210px;height:34px;border-radius:8px;transition:background .15s ease,color .15s ease;}
+.abas-no-topo .aba-aberta:only-child{min-width:0;}
+.abas-no-topo .aba-aberta-ir{font-size:var(--fs-14);padding:0 10px;gap:7px;}
+.abas-no-topo .aba-aberta-ir > :is(svg,img){width:15px;height:15px;}
+.abas-no-topo .aba-aberta.active{flex-shrink:0;background:var(--btn-bg);box-shadow:inset 0 0 0 1px var(--btn-border);}
+.abas-no-topo .aba-aberta:not(.active):hover{color:var(--ink);}
+/* o risquinho entre duas abas apagadas */
+.abas-no-topo .abas-abertas > .aba-aberta:not(.active) + .aba-aberta:not(.active)::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:1px;background:var(--border);}
+.abas-no-topo .aba-aberta:hover::before,.abas-no-topo .aba-aberta:hover + .aba-aberta::before{opacity:0;}
+/* o × só na aba da tela e na que está com o mouse em cima (no toque, só na da tela) */
+.abas-no-topo .aba-aberta-x{width:20px;height:20px;margin:0 6px 0 -6px;}
+.abas-no-topo .aba-aberta:not(.active) .aba-aberta-x{position:absolute;right:4px;margin:0;opacity:0;background:var(--surface);}
+.abas-no-topo .aba-aberta:not(.active):hover .aba-aberta-x,.abas-no-topo .aba-aberta-x:focus-visible{opacity:1 !important;}
+@media (hover:none){.abas-no-topo .aba-aberta:not(.active) .aba-aberta-x{display:none;}}
+/* o grupo: uma caixinha só, sem as cores */
+.abas-no-topo .aba-grupo{gap:0;margin:0 3px;border-radius:9px;background:color-mix(in srgb,var(--ink) 5%,transparent);}
+.abas-no-topo .aba-grupo .aba-aberta{box-shadow:none;}
+.abas-no-topo .aba-grupo .aba-aberta.active{box-shadow:inset 0 0 0 1px var(--btn-border);}
+.abas-no-topo .aba-grupo-nome{height:34px;padding:0 8px;border-radius:9px;background:none;color:var(--ink-muted);font-weight:500;}
+.abas-no-topo .aba-grupo-nome:hover{background:var(--hover-bg);color:var(--ink);}
+.abas-no-topo .aba-grupo:not(.recolhido) .aba-grupo-nome{padding:0 4px;}
+.abas-no-topo .aba-grupo:not(.recolhido) .aba-grupo-nome > span{display:none;}
+.abas-no-topo .aba-grupo-conta{background:color-mix(in srgb,var(--ink) 14%,transparent);color:var(--ink);}
+.abas-no-topo .abas-soltar{top:4px;bottom:4px;}
+.abas-no-topo > .popover-wrap{flex:none;}
+.icon-btn.abas-lista{width:28px;height:28px;border-color:transparent;background:none;box-shadow:none;}
+.icon-btn.abas-lista:hover,.icon-btn.abas-lista[aria-expanded="true"]{background:var(--hover-bg);}
+/* o caminho da empresa, numa linha fina embaixo das abas */
+.gh-header-caminho{padding:0 16px 8px;}
+.gh-header-caminho .gh-crumbs{font-size:var(--fs-13);color:var(--ink-muted);}
+.gh-header-caminho .gh-crumb{padding:0 6px;line-height:22px;}
+.gh-header-caminho .gh-crumbs > :first-child > .gh-sep:first-child,.gh-header-caminho .gh-cartao-topo > .gh-sep:first-child{display:none;}
+/* o caminho fica mais apagado que as abas, com o fim (a tela aberta) em destaque, e nunca quebra a linha */
+.gh-header-caminho .gh-crumbs{flex-wrap:nowrap;white-space:nowrap;}
+.gh-header-caminho .gh-crumb:not(.gh-crumb-fim){color:var(--ink-muted);min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.gh-header-caminho button.gh-crumb:hover{color:var(--ink);}
+.gh-header-caminho .gh-crumb-fim{flex:none;font-weight:600;}
+/* o N não deixa a aba cortada seca: ela some aos poucos */
+.abas-no-topo .abas-abertas{padding:0 6px;margin:0 -4px;-webkit-mask-image:linear-gradient(90deg,transparent,#000 6px,#000 calc(100% - 6px),transparent);mask-image:linear-gradient(90deg,transparent,#000 6px,#000 calc(100% - 6px),transparent);}
+/* a logo do minimum ao lado do N, sem cair em cima das abas */
+.com-abas-no-topo .gh-marca-centro{position:static;transform:none;order:-1;}
+/* a barra do modo teste desce para o pé da tela (com alguém imitado, acima do aviso) */
+:root:has(.com-abas-no-topo) .troca-convidado{top:auto;bottom:14px;}
+:root:has(.com-abas-no-topo):has(.aviso-imitacao) .troca-convidado{bottom:68px;}
+@media (max-width:768px){.abas-no-topo .aba-aberta{flex:none;max-width:160px;}.gh-header-caminho{padding:0 12px 8px;}}
 /* a lista das empresas das ferramentas do Fiscal (09/12/2026: "coloque todos os layouts do fiscal em listas") */
 .lista-empresas .fr-cartao-topo{gap:10px;}
 .lista-empresas-tabela{width:100%;table-layout:fixed;}

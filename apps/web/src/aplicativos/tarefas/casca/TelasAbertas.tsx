@@ -6,6 +6,7 @@
 import { AbasDaCasca, useJanelasEscondidas, type AbaDaCasca, type GrupoDaCasca } from '@nads/ui';
 import { Activity, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ContextType, type ReactNode } from 'react';
 import { UNSAFE_LocationContext as LocalCtx, useLocation, useNavigate, useNavigationType, useOutlet } from 'react-router';
+import { useNovidade } from '../../../comum/novidades';
 import { alternarGrupo, comNome, grupoDaTela, guardarAbas, lerAbas, moverAba, moverGrupo, navegou, semAAba, vizinha, type Aba, type Navegacao } from './abas';
 import { AbasCtx, NomearCtx, type EstadoDaNavegacao } from './abasAbertas';
 import { aplicacoesDe } from './navegacao';
@@ -73,12 +74,14 @@ function Telas({ quem }: { quem: string }) {
 
   useJanelasEscondidas(ativa);
 
+  const noCabecalho = useNovidade('abas-no-cabecalho');
   const ctx = useMemo(() => ({ abas, ativa }), [abas, ativa]);
   const faixa = useMemo(() => {
     const apps = aplicacoesDe(op);
     const visiveis = abas.map(a => naFaixa(a, a.id === ativa, apps)).filter((a): a is AbaDaCasca => !!a);
     const irPara = (a: Aba, replace: boolean) => { void navegar(a.url, { replace, state: { pelasAbas: true, pronta: a.montada } satisfies EstadoDaNavegacao }); };
     return {
+      noCabecalho,
       abas: visiveis,
       grupos: gruposDaFaixa(visiveis, apps, recolhidos),
       mover: (id: number, antesDe: number | null) => setEstado(e => moverAba(e, id, antesDe)),
@@ -92,7 +95,7 @@ function Telas({ quem }: { quem: string }) {
         if (v) irPara(v, true);
       },
     };
-  }, [abas, ativa, recolhidos, op, navegar]);
+  }, [abas, ativa, recolhidos, op, navegar, noCabecalho]);
 
   return (
     <AbasCtx.Provider value={ctx}>

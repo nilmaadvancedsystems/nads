@@ -151,6 +151,9 @@ export const NOVIDADES = {
    *  tem como separar isso?"): só no dev */
   /** as notificações de hoje no popup da foto, sem o filtro Hoje na central (Vitor, 11/12/2026): só no dev */
   'hoje-no-perfil': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "os de hoje pode publicar tudo")
+  /** as abas abertas dentro do cabeçalho, no lugar do "NADS", com a lista de todas (Vitor, 11/12/2026: "monta um novo sistema delas,
+   *  to achando muito separado do sistema"): só no dev */
+  'abas-no-cabecalho': { desde: '11/12/2026', aprovada: false },
   /** o aviso pronto sai sem o nome de quem publicou, só com a data e a hora (Vitor, 11/12/2026: "normalmente e a direcao que manda") */
   'aviso-sem-nome': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "Pode publicar")
   /** reimportar o balancete no checklist, com o aviso de que os checks se perdem (Vitor, 11/12/2026): só no dev */
