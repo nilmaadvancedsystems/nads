@@ -152,8 +152,8 @@ export const NOVIDADES = {
   /** no checklist do balancete, a observação de cada pessoa separada (Vitor, 11/12/2026: "Tem observacoes que eu faco e que clara faz,
    *  tem como separar isso?"): só no dev */
   /** as notificações de hoje no popup da foto, sem o filtro Hoje na central (Vitor, 11/12/2026): só no dev */
-  /** o Novo aviso pergunta antes (aviso pronto ou digitar) e mostra como a equipe vai ver (Vitor, 11/12/2026): só no dev */
-  'aviso-em-passos': { desde: '11/12/2026', aprovada: false },
+  /** o Novo aviso pergunta antes (aviso pronto ou digitar) e mostra como a equipe vai ver (Vitor, 11/12/2026; na final no mesmo dia) */
+  'aviso-em-passos': { desde: '11/12/2026', aprovada: true },
   /** Minhas tarefas, Concluídas e Documentos organizadas: o cliente embaixo da tarefa, sem cortar nem passar da tela (Vitor, 11/12/2026): só no dev */
   'lista-organizada': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "Publica")
   /** a foto do alto e o sino de cobrar das delegadas, maiores (Vitor, 11/12/2026: "aumenta o tamanho disso"): só no dev */
