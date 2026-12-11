@@ -27,6 +27,8 @@ const MESES_DA_BUSCA = 12;
 const LEITURAS_JUNTAS = 4;
 /** o intervalo entre dois pedidos: o disjuntor de gravação para a coleção com mais de 60 documentos novos num minuto */
 const ENTRE_PEDIDOS_MS = 1100;
+/** quantas páginas desenhadas esperam ser lidas, no máximo: o desenho anda junto com a leitura, sem ocupar a tela de uma vez */
+const DESENHADAS_A_FRENTE = 6;
 /** os papéis em que o Claude já diz tudo o que o confronto usa (do MDF-e, as chaves que ele leva só vêm do OCR) */
 const claudeBasta = (i: lcdpr.ImpressoDoPapel | null | undefined) => !!i && i.tipo !== 'MDF-e' && i.tipo !== 'Outro' && !!(i.chave || i.cnpj || i.linha);
 
@@ -89,6 +91,21 @@ export function useConferirPapeis() {
   const filaDoOcr = useRef<ParaOcr[]>([]);
   const noOcr = useRef(0);
   const leitores = useRef<LeitoresDeOcr | null>(null);
+  /** as páginas que alguém já leu (o Claude respondeu, ou deu erro, ou o OCR passou) e quem espera para desenhar a próxima */
+  const resolvidas = useRef(new Set<string>());
+  const desenhadas = useRef(new Set<string>());
+  const esperandoLeitura = useRef<(() => void)[]>([]);
+  const resolveu = (chave: string) => {
+    resolvidas.current.add(chave);
+    const quem = esperandoLeitura.current;
+    esperandoLeitura.current = [];
+    quem.forEach(f => f());
+  };
+  /** espera até haver menos de DESENHADAS_A_FRENTE páginas desenhadas que ninguém leu */
+  const vezDeDesenhar = async () => {
+    const faltam = () => [...desenhadas.current].filter(c => !resolvidas.current.has(c)).length;
+    while (!fechado.current && faltam() >= DESENHADAS_A_FRENTE) await new Promise<void>(ok => esperandoLeitura.current.push(ok));
+  };
   useEffect(() => {
     // (o React monta duas vezes no desenvolvimento: a volta liga de novo)
     fechado.current = false;
@@ -100,6 +117,9 @@ export function useConferirPapeis() {
       leitores.current?.fechar();
       leitores.current = null;
       if (esperaDoPedido.current) { clearTimeout(esperaDoPedido.current); esperaDoPedido.current = null; }
+      // quem esperava para desenhar sai (o desenho vê o fechado e para)
+      esperandoLeitura.current.forEach(f => f());
+      esperandoLeitura.current = [];
     };
   }, []);
 
@@ -122,6 +142,7 @@ export function useConferirPapeis() {
           // (foi lida de novo enquanto esta esperava: a imagem guardada já é a da nova)
           if (grandes.current.get(p.chave) === p.imagem) grandes.current.delete(p.chave);
           if (impresso) doClaude.current.set(p.chave, impresso);
+          resolveu(p.chave);
           setAMao(m => new Map(m).set(p.chave, { estado: 'lida', anotacao: lcdpr.anotacaoDaResposta(saida), impresso }));
         })
         .catch((e: unknown) => {
@@ -135,6 +156,8 @@ export function useConferirPapeis() {
             if (!fechado.current) andarNoOcr();
           }
           if (!fechado.current) setAMao(m => new Map(m).set(p.chave, { estado: 'erro', erro }));
+          // o PC desligado não conta como lida: quem lê é o OCR
+          if (erro !== SEM_O_PC) resolveu(p.chave);
         })
         .finally(() => { lendoAMao.current--; if (!fechado.current) andarAMao(); });
     }
@@ -156,7 +179,7 @@ export function useConferirPapeis() {
     while (noOcr.current < juntas && filaDoOcr.current.length) {
       // do fim para o começo: o Claude vem do começo
       const p = filaDoOcr.current.pop()!;
-      if (claudeBasta(doClaude.current.get(p.chave))) continue;
+      if (claudeBasta(doClaude.current.get(p.chave))) { resolveu(p.chave); continue; }
       noOcr.current++;
       leitores.current ??= criarLeitoresDeOcr();
       leitores.current.ler(p.desenho)
@@ -165,6 +188,7 @@ export function useConferirPapeis() {
           if (fechado.current) return;
           const lida = lcdpr.lerPagina(texto, { arquivo: p.arquivo, pagina: p.pagina, produtor: r.config.config.cpfProdutor, codigos: p.codigos });
           setPaginas(x => x.map(y => (y.imagem === p.imagem ? { ...lida, imagem: p.imagem, lida: true } : y)));
+          resolveu(p.chave);
         })
         .finally(() => { noOcr.current--; if (!fechado.current) andarNoOcr(); });
     }
@@ -254,21 +278,28 @@ export function useConferirPapeis() {
       // o mesmo arquivo lido de novo substitui o de antes
       setPaginas(x => x.filter(p => p.arquivo !== f.name));
       filaDoOcr.current = filaDoOcr.current.filter(p => p.arquivo !== f.name);
+      for (const c of [...desenhadas.current]) if (c.startsWith(f.name + '#')) desenhadas.current.delete(c);
       try {
         // cada página vai para o Claude assim que é desenhada: dá para ir marcando enquanto o resto lê
         await desenharPaginas(new Uint8Array(await f.arrayBuffer()), tipo, {
           aoAndar: (feitas, total) => { if (!fechado.current) setLendo({ arquivo: f.name, feitas, total }); },
           parar: () => fechado.current,
+          antesDaPagina: vezDeDesenhar,
           aoDesenhar(p, i) {
             if (fechado.current) return;
             const imagem = URL.createObjectURL(p.imagem);
             imagens.current.push(imagem);
             const pagina = i + 1;
+            const chave = chaveDaPagina({ arquivo: f.name, pagina });
+            desenhadas.current.add(chave);
+            resolvidas.current.delete(chave);
             const nova: PaginaComImagem = { ...lcdpr.lerPagina(p.texto, { arquivo: f.name, pagina, produtor, codigos: p.codigos }), imagem, lida: !p.paraOcr };
+            // o PDF com texto já está lido
+            if (!p.paraOcr) resolveu(chave);
             setPaginas(x => [...x, nova]);
             mandarAMao(f.name, pagina, p.imagemParaLer);
             if (p.paraOcr) {
-              filaDoOcr.current.push({ chave: chaveDaPagina({ arquivo: f.name, pagina }), arquivo: f.name, pagina, codigos: p.codigos, imagem, desenho: p.paraOcr });
+              filaDoOcr.current.push({ chave, arquivo: f.name, pagina, codigos: p.codigos, imagem, desenho: p.paraOcr });
               andarNoOcr();
             }
           },

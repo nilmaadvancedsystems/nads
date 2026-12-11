@@ -5,6 +5,7 @@
 // do core faz o resto. Tudo só carrega na primeira vez que precisa (o motor tem uns 4 MB).
 import type { extrator } from '@nads/core';
 import workerDoPdf from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+import { pretoEBrancoNosPixels, type PedidoDoDesenho, type RespostaDoDesenho } from './desenhoDaPagina';
 
 type Item = extrator.ItemDeTexto;
 /** a escala do desenho do PDF: 3 = ~216 dpi (Vitor, 14/10/2026: a 2 o BNB escaneado perdia linhas e trocava letras) */
@@ -56,12 +57,30 @@ async function itensDaImagem(img: HTMLCanvasElement | Blob, alturaPx: number, es
 /** A página em preto e branco: o cinza claro do fundo vira branco e o texto fica preto (o OCR erra menos). */
 function pretoEBranco(ctx: CanvasRenderingContext2D, w: number, h: number) {
   const img = ctx.getImageData(0, 0, w, h);
-  const d = img.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const v = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2] < LIMITE_DO_PRETO ? 0 : 255;
-    d[i] = d[i + 1] = d[i + 2] = v;
-  }
+  pretoEBrancoNosPixels(img.data, LIMITE_DO_PRETO);
   ctx.putImageData(img, 0, 0);
+}
+
+/** O Worker que faz as imagens da página fora da tela (desenhoDaPagina.worker.ts); null = este navegador não tem como. */
+function desenhoForaDaTela(): { fazer(p: Omit<PedidoDoDesenho, 'id'>): Promise<Required<Omit<RespostaDoDesenho, 'erro' | 'id'>>>; fechar(): void } | null {
+  if (typeof OffscreenCanvas === 'undefined' || typeof createImageBitmap !== 'function') return null;
+  let w: Worker;
+  try { w = new Worker(new URL('./desenhoDaPagina.worker.ts', import.meta.url), { type: 'module' }); } catch { return null; }
+  let proximo = 1;
+  const esperando = new Map<number, { ok: (r: RespostaDoDesenho) => void; falha: (e: Error) => void }>();
+  const falharTodos = (e: Error) => { for (const x of esperando.values()) x.falha(e); esperando.clear(); };
+  w.onmessage = (e: MessageEvent<RespostaDoDesenho>) => { const x = esperando.get(e.data.id); esperando.delete(e.data.id); x?.ok(e.data); };
+  w.onerror = e => { e.preventDefault(); falharTodos(new Error('o desenho fora da tela parou')); };
+  return {
+    fazer(p) {
+      const id = proximo++;
+      return new Promise((ok, falha) => {
+        esperando.set(id, { ok: r => (r.erro || !r.imagem || !r.imagemParaLer ? falha(new Error(r.erro || 'sem a imagem da página')) : ok({ imagem: r.imagem, imagemParaLer: r.imagemParaLer, preta: r.preta ?? null })), falha });
+        w.postMessage({ ...p, id } satisfies PedidoDoDesenho, [p.bitmap]);
+      });
+    },
+    fechar() { w.terminate(); falharTodos(new Error('fechado')); },
+  };
 }
 
 
@@ -163,8 +182,13 @@ function linhasDosItens(itens: readonly Item[]): string {
  * para o Claude do PC depois dele; um PDF de 100 páginas levava 20 minutos. aoAndar: as páginas já desenhadas. parar: a
  * pessoa fechou a janela.
  */
-export async function desenharPaginas(bytes: Uint8Array, tipo: 'pdf' | 'imagem', o: { aoAndar?: (feitas: number, total: number) => void; parar?: () => boolean; aoDesenhar: (pagina: PaginaDesenhada, indice: number) => void }): Promise<void> {
-  const { aoAndar, parar, aoDesenhar } = o;
+export async function desenharPaginas(bytes: Uint8Array, tipo: 'pdf' | 'imagem', o: {
+  aoAndar?: (feitas: number, total: number) => void; parar?: () => boolean; aoDesenhar: (pagina: PaginaDesenhada, indice: number) => void;
+  /** antes de cada página: espera quem lê alcançar (11/12/2026, "fica travando quando eu troco de pagina": desenhar todas de uma vez
+   *  ocupava a tela nos primeiros segundos) */
+  antesDaPagina?: () => Promise<void>;
+}): Promise<void> {
+  const { aoAndar, parar, aoDesenhar, antesDaPagina } = o;
   const Construtor = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector }).BarcodeDetector;
   const detector = Construtor ? new Construtor({ formats: ['code_128', 'qr_code', 'itf'] }) : null;
   const imagemDe = (canvas: HTMLCanvasElement, largura: number = LARGURA_DA_IMAGEM, qualidade: number = 0.82) => {
@@ -183,64 +207,95 @@ export async function desenharPaginas(bytes: Uint8Array, tipo: 'pdf' | 'imagem',
     return b as Blob;
   };
   const codigosDe = async (canvas: HTMLCanvasElement) => (detector ? (await detector.detect(canvas).catch(() => [])).map(c => c.rawValue) : []);
+  // as imagens fora da tela quando o navegador deixa; senão, aqui mesmo (soltando a tela entre uma etapa e outra)
+  let fora = desenhoForaDaTela();
   const paginaDoCanvas = async (canvas: HTMLCanvasElement, escala: number, textoDoPdf: string): Promise<PaginaDesenhada> => {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('o navegador não desenhou a página');
+    const comTexto = textoDoPdf.replace(/\s/g, '').length >= 80;
+    if (fora) {
+      try {
+        const codigos = await codigosDe(canvas);
+        const r = await fora.fazer({ bitmap: await createImageBitmap(canvas), tela: [LARGURA_DA_IMAGEM, 0.82], paraLer: IMAGENS_PARA_LER, maiorParaLer: MAIOR_IMAGEM_PARA_LER, preto: !comTexto, limite: LIMITE_DO_PRETO });
+        if (comTexto || !r.preta) return { texto: comTexto ? textoDoPdf : '', codigos, imagem: r.imagem, imagemParaLer: r.imagemParaLer, paraOcr: null };
+        return { texto: '', codigos, imagem: r.imagem, imagemParaLer: r.imagemParaLer, paraOcr: { imagem: r.preta, altura: canvas.height, escala } };
+      } catch {
+        // o Worker falhou: daqui em diante, aqui mesmo
+        fora.fechar();
+        fora = null;
+      }
+    }
     const imagem = await imagemDe(canvas);
+    await soltarATela();
     const imagemParaLer = await imagemParaLerDe(canvas);
+    await soltarATela();
     const codigos = await codigosDe(canvas);
+    await soltarATela();
     // o PDF digitalizado não tem texto (ou só tem o carimbo da impressora): o OCR lê
-    if (textoDoPdf.replace(/\s/g, '').length >= 80) return { texto: textoDoPdf, codigos, imagem, imagemParaLer, paraOcr: null };
+    if (comTexto) return { texto: textoDoPdf, codigos, imagem, imagemParaLer, paraOcr: null };
     const altura = canvas.height;
     pretoEBranco(ctx, canvas.width, canvas.height);
+    await soltarATela();
     const preta = await new Promise<Blob | null>(ok => canvas.toBlob(ok, 'image/png'));
     if (!preta) throw new Error('o navegador não gerou a imagem da página');
     return { texto: '', codigos, imagem, imagemParaLer, paraOcr: { imagem: preta, altura, escala } };
   };
 
-  if (tipo === 'imagem') {
-    aoAndar?.(0, 1);
-    const bmp = await createImageBitmap(new Blob([bytes.slice()]));
-    const canvas = document.createElement('canvas');
-    const f = Math.min(1, (LARGURA_A4 * ESCALA_DOS_PAPEIS) / bmp.width);
-    canvas.width = Math.round(bmp.width * f); canvas.height = Math.round(bmp.height * f);
-    canvas.getContext('2d')?.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    bmp.close();
-    const pagina = await paginaDoCanvas(canvas, canvas.width / LARGURA_A4, '');
-    canvas.width = canvas.height = 0;
-    aoDesenhar(pagina, 0);
-    aoAndar?.(1, 1);
-    return;
-  }
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
-  if (!pdfjs.GlobalWorkerOptions.workerSrc) pdfjs.GlobalWorkerOptions.workerSrc = workerDoPdf;
-  const tarefa = pdfjs.getDocument({ data: bytes.slice() });
-  const doc = await tarefa.promise;
   try {
-    aoAndar?.(0, doc.numPages);
-    for (let n = 1; n <= doc.numPages; n++) {
-      if (parar?.()) break;
-      const pagina = await doc.getPage(n);
-      const conteudo = await pagina.getTextContent();
-      const textoDoPdf = conteudo.items.map(i => ('str' in i ? i.str + (i.hasEOL ? '\n' : ' ') : '')).join('');
-      const vista = pagina.getViewport({ scale: ESCALA_DOS_PAPEIS });
+    if (tipo === 'imagem') {
+      aoAndar?.(0, 1);
+      const bmp = await createImageBitmap(new Blob([bytes.slice()]));
       const canvas = document.createElement('canvas');
-      canvas.width = Math.ceil(vista.width);
-      canvas.height = Math.ceil(vista.height);
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('o navegador não desenhou a página');
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      await pagina.render({ canvas, canvasContext: ctx, viewport: vista, intent: 'print' }).promise;
-      aoDesenhar(await paginaDoCanvas(canvas, ESCALA_DOS_PAPEIS, textoDoPdf), n - 1);
+      const f = Math.min(1, (LARGURA_A4 * ESCALA_DOS_PAPEIS) / bmp.width);
+      canvas.width = Math.round(bmp.width * f); canvas.height = Math.round(bmp.height * f);
+      canvas.getContext('2d')?.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+      bmp.close();
+      const pagina = await paginaDoCanvas(canvas, canvas.width / LARGURA_A4, '');
       canvas.width = canvas.height = 0;
-      pagina.cleanup();
-      aoAndar?.(n, doc.numPages);
+      aoDesenhar(pagina, 0);
+      aoAndar?.(1, 1);
+      return;
+    }
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    if (!pdfjs.GlobalWorkerOptions.workerSrc) pdfjs.GlobalWorkerOptions.workerSrc = workerDoPdf;
+    const tarefa = pdfjs.getDocument({ data: bytes.slice() });
+    const doc = await tarefa.promise;
+    try {
+      aoAndar?.(0, doc.numPages);
+      for (let n = 1; n <= doc.numPages; n++) {
+        await antesDaPagina?.();
+        if (parar?.()) break;
+        const pagina = await doc.getPage(n);
+        const conteudo = await pagina.getTextContent();
+        const textoDoPdf = conteudo.items.map(i => ('str' in i ? i.str + (i.hasEOL ? '\n' : ' ') : '')).join('');
+        const vista = pagina.getViewport({ scale: ESCALA_DOS_PAPEIS });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.ceil(vista.width);
+        canvas.height = Math.ceil(vista.height);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('o navegador não desenhou a página');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await pagina.render({ canvas, canvasContext: ctx, viewport: vista, intent: 'print' }).promise;
+        await soltarATela();
+        aoDesenhar(await paginaDoCanvas(canvas, ESCALA_DOS_PAPEIS, textoDoPdf), n - 1);
+        canvas.width = canvas.height = 0;
+        pagina.cleanup();
+        aoAndar?.(n, doc.numPages);
+      }
+    } finally {
+      await tarefa.destroy();
     }
   } finally {
-    await tarefa.destroy();
+    fora?.fechar();
   }
 }
+
+/**
+ * Solta a tela entre uma etapa e outra do desenho da página (cada uma prende a tela por um instante; juntas, por meio segundo
+ * num computador mais lento): o clique que chegar no meio é atendido antes de a próxima começar.
+ */
+const soltarATela = () => new Promise<void>(ok => setTimeout(ok, 0));
 
 /** Quantas páginas o OCR lê ao mesmo tempo neste computador (metade dos núcleos, até 4: o resto do PC continua andando). */
 export const maisLeitoresDeOcr = () => Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
