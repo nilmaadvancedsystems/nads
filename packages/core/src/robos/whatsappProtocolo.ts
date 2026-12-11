@@ -156,14 +156,15 @@ export function atendimentoEncerrado(a: AtendimentoComProtocolo, agora: Date, po
 }
 
 /**
- * O atendimento aberto que já pode se encerrar sozinho: a última mensagem da conversa é da equipe (ou do robô) e faz mais
- * de 3 dias. A última do cliente quer dizer que ele espera a equipe: aí não fecha.
+ * O atendimento aberto que já pode se encerrar sozinho: a equipe respondeu, o cliente não disse mais nada e faz mais de 3
+ * dias. As mensagens do robô não contam (10/12/2026: o "Abrimos o atendimento" valia como resposta, e o pedido que a equipe
+ * esqueceu fechava dizendo que o cliente não respondeu). Se a última é do cliente, ele espera a equipe: não fecha.
  */
 export function deveEncerrarSozinho(a: AtendimentoComProtocolo | null, mensagens: readonly { de: string; em: string }[], agora: number): boolean {
   if (!a || a.status !== 'aberto') return false;
-  const depois = mensagens.filter(m => m.em >= a.abertoEm);
+  const depois = mensagens.filter(m => m.em >= a.abertoEm && m.de !== 'robo');
   const ultima = depois[depois.length - 1];
-  if (!ultima || ultima.de === 'cliente') return false;
+  if (!ultima || ultima.de !== 'equipe') return false;
   const em = Date.parse(ultima.em);
   return Number.isFinite(em) && agora - em >= ENCERRA_SEM_RESPOSTA_MS;
 }

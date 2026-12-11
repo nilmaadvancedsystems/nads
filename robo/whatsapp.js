@@ -1356,6 +1356,7 @@ async function mudarOAtendimento(p, c) {
       throw new Error((a.aceitoPor.nome || 'outra pessoa') + ' já aceitou este atendimento');
     }
     await mudarConversa(id, x => Object.assign({ atendimento: W.atendimentoAceito(a, { uid, nome: por }, agora), pessoas: W.pessoasDaConversa(x.pessoas, [uid]) }, W.espera([uid])));
+    await tarefaDoProtocolo(a.protocolo, { uid, por });
     const pode = chaves.liberado || numerosDeTeste().some(t => W.mesmoNumero(t, c.numero));
     if (pode) await emOrdem(() => enviar(c.numero, { text: W.textoDoAceito(a.protocolo, a.setor, por) }, true));
     st.log('whatsapp: protocolo ' + a.protocolo + ' aceito por ' + por);
@@ -1371,6 +1372,7 @@ async function mudarOAtendimento(p, c) {
     } else uids = await quemRecebe(c.codigo, p.setor);
     const novo = W.atendimentoEncaminhado(a, p.setor, uids, agora, por);
     await mudarConversa(id, x => Object.assign({ atendimento: novo, pessoas: W.pessoasDaConversa(x.pessoas, uids) }, W.espera(uids)));
+    await tarefaDoProtocolo(a.protocolo, { uid: uids[0], por });
     const nomes = await nomesDe(uids);
     await emOrdem(() => enviar(c.numero, { text: W.textoDoEncaminhado(a.protocolo, p.setor, nomes) }, true));
     for (const uid of uids) avisarNoCelular(uid, { nome: c.empresa }, { motivo: 'Protocolo ' + a.protocolo + ' passado por ' + por }, false);
@@ -1378,6 +1380,31 @@ async function mudarOAtendimento(p, c) {
     return;
   }
   await encerrarOAtendimento(id, c, a, agora, por, 'equipe');
+}
+
+/**
+ * A tarefa do Início acompanha o protocolo (10/12/2026, "ta chamando sempre a mesma pessoa"): passa para quem cuida agora
+ * (`uid`) ou conclui com o encerramento (`encerradoPor`). Sem a tarefa, ou com erro, nada: o atendimento não depende dela.
+ */
+async function tarefaDoProtocolo(protocolo, { uid = '', por = '', encerradoPor = '' }) {
+  if (!chaves.tarefaDaEquipe) return;
+  try {
+    const ref = st.db.collection('nadsTarefasDelegadas').doc(W.idDaTarefaDoProtocolo(protocolo));
+    const t = (await ref.get()).data();
+    if (!t) return;
+    const em = agoraIso();
+    const mais = (quem, texto) => (Array.isArray(t.historico) ? t.historico : []).concat({ por: quem, em, texto });
+    if (encerradoPor) {
+      if (t.status === 'concluida' || t.status === 'cancelada') return;
+      // a resposta já foi pela conversa, e a nota é a do protocolo: a tarefa concluída não manda mais nada ao cliente
+      await ref.update({ status: 'concluida', concluidaEm: em, atualizadaEm: em, 'whatsapp.resposta': 'nao', historico: mais(encerradoPor, 'Encerrou o atendimento ' + protocolo + ' no WhatsApp') });
+      return;
+    }
+    const u = (await equipeDoNads()).find(x => x.uid === uid);
+    if (!u || (t.responsavel && t.responsavel.uid === uid)) return;
+    const responsavel = { uid, nome: String(u.nome || '') };
+    await ref.update({ responsavel, pessoas: W.pessoasDaTarefa(Object.assign({}, t, { responsavel })), atualizadaEm: em, historico: mais(por || 'Robô', 'O atendimento ' + protocolo + ' ficou com ' + responsavel.nome) });
+  } catch (err) { st.log('whatsapp: não mexi na tarefa do protocolo', protocolo, '-', err.message); }
 }
 
 /** O setor do atendimento aberto da conversa ('Contábil'; '' sem atendimento aberto), para a assinatura. */
@@ -1392,12 +1419,19 @@ async function aceitarSemAvisar(id, uid, nome) {
     const a = W.lerAtendimento(c.atendimento);
     return a && a.status === 'aberto' && !a.aceitoPor ? { atendimento: W.atendimentoAceito(a, { uid, nome }, new Date()) } : null;
   });
+  const agora = W.lerAtendimento(((await st.db.collection('solicitacoesEmail').doc(id).get()).data() || {}).atendimento);
+  if (agora) await tarefaDoProtocolo(agora.protocolo, { uid, por: nome });
 }
 
 /** Encerra o protocolo, avisa o cliente e (encerrado pela equipe, com a chave avaliacao) pergunta a nota. */
 async function encerrarOAtendimento(id, c, a, agora, por, motivo) {
   const novo = W.atendimentoEncerrado(a, agora, por, motivo);
   await mudarConversa(id, () => Object.assign({ atendimento: novo }, W.espera([])));
+  // encerrado, a conversa volta para o robô na hora (10/12/2026: ele ficava até 4 h quieto, como se a pessoa ainda atendesse)
+  const daPessoa = Object.keys(atendimentos).filter(n => atendimentos[n] && atendimentos[n].pessoa && W.mesmoNumero(n, c.numero));
+  for (const n of daPessoa) delete atendimentos[n].pessoa;
+  if (daPessoa.length) guardarJson(ARQUIVO_DO_ATENDIMENTO, atendimentos, 'o autoatendimento');
+  await tarefaDoProtocolo(a.protocolo, { encerradoPor: motivo === 'equipe' ? por : 'Robô' });
   st.log('whatsapp: protocolo ' + a.protocolo + ' encerrado (' + (motivo === 'equipe' ? 'por ' + por : 'sem resposta') + ')');
   const pode = estado.situacao === 'conectado' && sock && (chaves.liberado || numerosDeTeste().some(t => W.mesmoNumero(t, c.numero)));
   if (!pode) return;
@@ -1463,7 +1497,7 @@ function avisarNoCelular(uid, e, d, novoPedido) {
 async function criarTarefaDaEquipe(e, r, oque, itens = [], p = null) {
   const db = st.db;
   const agora = Date.now();
-  const ref = db.collection('nadsTarefasDelegadas').doc(W.idDaTarefaDoWhatsapp(String(e.codigo), agora));
+  const ref = db.collection('nadsTarefasDelegadas').doc(p ? W.idDaTarefaDoProtocolo(p.atendimento.protocolo) : W.idDaTarefaDoWhatsapp(String(e.codigo), agora));
   const existe = await ref.get();
   if (existe.exists) {
     // o segundo pedido do dia (30/11/2026): entra na mesma tarefa, com a hora; a já concluída (ou cancelada) volta a pendente
@@ -1475,7 +1509,8 @@ async function criarTarefaDaEquipe(e, r, oque, itens = [], p = null) {
     if (t.whatsapp && t.whatsapp.numero) Object.assign(mudar, { 'whatsapp.resposta': 'pendente', 'whatsapp.respostaDesde': new Date(agora).toISOString() });
     await ref.update(mudar);
     st.log('whatsapp: novo pedido na tarefa #' + (t.numero || '?') + ' (' + e.nome + ')');
-    // com o protocolo, quem cuida já foi avisado
+    // com o protocolo, quem cuida já foi avisado; se mudou (pediu outro setor, outra pessoa), a tarefa vai junto
+    if (p && p.uids.length && !p.uids.includes(t.responsavel && t.responsavel.uid)) await tarefaDoProtocolo(p.atendimento.protocolo, { uid: p.uids[0] });
     if (!p) avisarNoCelular(t.responsavel && t.responsavel.uid, e, { motivo: String(oque), itens }, true);
     return true;
   }
@@ -1499,7 +1534,7 @@ async function criarTarefaDaEquipe(e, r, oque, itens = [], p = null) {
   delete campos.id;
   // o número que pediu (28/11/2026): com a chave avaliacao, ao concluir a tarefa o robô pergunta a nota (rodarAvaliacoes)
   // a resposta da tarefa (30/11/2026): fica pendente até a tarefa ser concluída (com ou sem a resposta ao cliente)
-  campos.whatsapp = Object.assign({ numero: r.numero, resposta: 'pendente', respostaDesde: new Date(agora).toISOString() }, chaves.avaliacao ? { avaliacao: 'pendente' } : {});
+  campos.whatsapp = Object.assign({ numero: r.numero, resposta: 'pendente', respostaDesde: new Date(agora).toISOString() }, chaves.avaliacao && !p ? { avaliacao: 'pendente' } : {});   // com o protocolo, a nota é pedida no encerramento dele
   try { await ref.create(campos); } catch (err) { if (err.code !== 6) throw err; return false; }
   st.log('whatsapp: tarefa #' + numero + ' para ' + u.nome + ' (' + e.nome + ')');
   if (!p) avisarNoCelular(u.uid, e, { motivo: String(oque), itens }, false);

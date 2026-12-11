@@ -175,9 +175,9 @@ function atendimentoEncerrado(a, agora, por, motivo) {
 }
 function deveEncerrarSozinho(a, mensagens, agora) {
 	if (!a || a.status !== "aberto") return false;
-	const depois = mensagens.filter((m) => m.em >= a.abertoEm);
+	const depois = mensagens.filter((m) => m.em >= a.abertoEm && m.de !== "robo");
 	const ultima = depois[depois.length - 1];
-	if (!ultima || ultima.de === "cliente") return false;
+	if (!ultima || ultima.de !== "equipe") return false;
 	const em = Date.parse(ultima.em);
 	return Number.isFinite(em) && agora - em >= 2592e5;
 }
@@ -806,17 +806,16 @@ function mesPorExtenso(competencia) {
 	return /^\d{4}-(0[1-9]|1[0-2])$/.test(competencia) ? MESES[Number(competencia.slice(5)) - 1] + " de " + competencia.slice(0, 4) : "";
 }
 function rodapeDasMensagens(atende, semente = "") {
-	const zap = numeroFormatado(NUMERO_DO_ESCRITORIO);
 	return atende ? umaDas(semente + "|rodape", [
-		"Para pedir guias, boletos ou documentos, responda MENU. Para falar com a equipe, chame o escritório no WhatsApp " + zap + ".",
-		"Precisa de outra guia, boleto ou documento? Responda MENU. Com a equipe, é pelo WhatsApp " + zap + ".",
-		"Se precisar de algo, responda MENU para ver as opções. Para falar com alguém do escritório: " + zap + ".",
-		"Quer outra guia ou documento? É só responder MENU. Para conversar com a equipe: " + zap + ".",
-		"Responda MENU para ver o que dá para pedir por aqui. A equipe atende no " + zap + ".",
-		"Para guias, boletos e documentos, mande MENU. Dúvidas com a equipe: WhatsApp " + zap + ".",
-		"Se quiser pedir mais alguma coisa, digite MENU. E, para falar com a gente, chame no " + zap + ".",
-		"Mande MENU para ver as opções do atendimento. Para falar com a equipe, o número é " + zap + ".",
-		"Qualquer coisa, responda MENU. Se preferir falar com alguém da equipe: " + zap + "."
+		"Para pedir guias, boletos ou documentos, ou falar com a equipe, responda MENU.",
+		"Precisa de outra guia, boleto ou documento? Responda MENU. A equipe também atende por lá.",
+		"Se precisar de algo, ou quiser falar com alguém do escritório, responda MENU para ver as opções.",
+		"Quer outra guia ou documento, ou conversar com a equipe? É só responder MENU.",
+		"Responda MENU para ver o que dá para pedir por aqui e como falar com a equipe.",
+		"Para guias, boletos, documentos e dúvidas com a equipe, mande MENU.",
+		"Se quiser pedir mais alguma coisa ou falar com a gente, digite MENU.",
+		"Mande MENU para ver as opções do atendimento, inclusive falar com a equipe.",
+		"Qualquer coisa, responda MENU: dá para pedir documentos e falar com a equipe."
 	]) : umaDas(semente + "|rodape", [
 		"Qualquer dúvida, é só responder por aqui.",
 		"Ficou com alguma dúvida? Responda esta mensagem que a equipe te atende.",
@@ -1452,7 +1451,7 @@ function foraDoHorario(agora) {
 function textoDoEscritorio(agora) {
 	const fora = foraDoHorario(agora);
 	return fora ? [
-		"Certo! Avisamos a equipe do escritório. " + fora + " Se for urgente, chame direto no WhatsApp " + numeroFormatado(NUMERO_DO_ESCRITORIO) + ".",
+		"Certo! Avisamos a equipe do escritório. " + fora,
 		"",
 		TEXTO_DE_MAIS_ALGUMA
 	].join("\n") : TEXTO_DO_ESCRITORIO;
@@ -1460,13 +1459,13 @@ function textoDoEscritorio(agora) {
 function textoNaoEntendiEquipe(agora) {
 	const fora = foraDoHorario(agora);
 	return fora ? [
-		"Desculpe, não consegui entender. Avisamos a equipe do escritório. " + fora + " Se for urgente, chame no WhatsApp " + numeroFormatado(NUMERO_DO_ESCRITORIO) + ".",
+		"Desculpe, não consegui entender. Avisamos a equipe do escritório. " + fora,
 		"",
 		"Para voltar às opções, digite *menu*."
 	].join("\n") : TEXTO_NAO_ENTENDI_EQUIPE;
 }
 const TEXTO_DO_ESCRITORIO = [
-	"Certo! Avisamos a equipe do escritório, que vai te responder assim que possível. Se for urgente, chame direto no WhatsApp " + numeroFormatado(NUMERO_DO_ESCRITORIO) + ".",
+	"Certo! Avisamos a equipe do escritório, que vai te responder por aqui assim que possível.",
 	"",
 	TEXTO_DE_MAIS_ALGUMA
 ].join("\n");
@@ -1477,7 +1476,7 @@ const TEXTO_DO_ESCRITORIO_SEM_AVISO = [
 ].join("\n");
 const TEXTO_NAO_ENTENDI = "Desculpe, não entendi. 🙂 Responda só com o número de uma das opções:";
 const TEXTO_NAO_ENTENDI_EQUIPE = [
-	"Desculpe, não consegui entender. Avisamos a equipe do escritório, que vai te responder assim que possível. Se for urgente, chame no WhatsApp " + numeroFormatado(NUMERO_DO_ESCRITORIO) + ".",
+	"Desculpe, não consegui entender. Avisamos a equipe do escritório, que vai te responder por aqui assim que possível.",
 	"",
 	"Para voltar às opções, digite *menu*."
 ].join("\n");
@@ -1670,7 +1669,7 @@ const NOMES_DA_ACAO = {
 };
 function textoDosDocumentos(acao, empresa, achado) {
 	const [um, varios] = NOMES_DA_ACAO[acao];
-	if (!achado) return "Não achamos " + varios + " de " + nomeDaEmpresa(empresa.nome) + " dos últimos meses. Se precisar, fale com a equipe pelo WhatsApp " + numeroFormatado(NUMERO_DO_ESCRITORIO) + ".\n\nPrecisa de mais alguma coisa? É só responder com outro número do menu.";
+	if (!achado) return "Não achamos " + varios + " de " + nomeDaEmpresa(empresa.nome) + " dos últimos meses. Se precisar, digite *menu* e escolha falar com a equipe.\n\nPrecisa de mais alguma coisa? É só responder com outro número do menu.";
 	const mes = mesPorExtenso(achado.competencia);
 	const qtos = achado.arquivos.length;
 	return (qtos === 1 ? "Segue " + um : "Seguem " + varios) + " de " + nomeDaEmpresa(empresa.nome) + (mes ? " (" + mes + ")" : "") + (qtos > 1 ? ", " + qtos + " arquivos" : "") + ".\n\nPrecisa de mais alguma coisa? É só responder com outro número do menu.";
@@ -1946,6 +1945,7 @@ function idDaTarefaDoWhatsapp(codigo, agora) {
 	const dia = (/* @__PURE__ */ new Date(agora - 108e5)).toISOString().slice(0, 10).replace(/-/g, "");
 	return "whatsapp-" + (codigo.replace(/\D/g, "") || "sem-codigo") + "-" + dia;
 }
+const idDaTarefaDoProtocolo = (protocolo) => "whatsapp-protocolo-" + protocolo;
 function tarefaDoWhatsapp(d, responsavel, o) {
 	const nomeEmp = nomeDaEmpresa(d.empresa.nome).slice(0, 80);
 	const codigo = Number.isFinite(Number(d.empresa.codigo)) && d.empresa.codigo !== "" ? Number(d.empresa.codigo) : null;
@@ -1963,7 +1963,7 @@ function tarefaDoWhatsapp(d, responsavel, o) {
 			] : [],
 			"Pedido: " + d.motivo.slice(0, 300),
 			falas ? "\nÚltimas mensagens:\n" + falas : "",
-			"\nResponda em Central dos robôs › Ajustes › Conversas (sai pelo WhatsApp do robô) ou pelo WhatsApp do escritório " + numeroFormatado(NUMERO_DO_ESCRITORIO) + "."
+			"\nResponda pelo WhatsApp do nads, na conversa do cliente."
 		].filter(Boolean).join("\n").slice(0, 2e3),
 		clientes: [{
 			codigo,
@@ -2144,7 +2144,7 @@ function avisosDoDia(dados, ligados, agora, jaMandados) {
 					"Olá, *" + nomeEmp + "*! Fique de olho:",
 					"*" + nomeEmp + "*, um aviso:",
 					"Oi, *" + nomeEmp + "*, tudo bem? Um lembrete importante:"
-				]) + " o certificado digital da empresa vence em " + dataDoIso(venc) + (dias === 1 ? " (amanhã)" : " (em " + dias + " dias)") + ". Sem ele, o escritório não consegue entregar as obrigações.\n\nPara renovar, fale com a equipe pelo WhatsApp " + numeroFormatado(NUMERO_DO_ESCRITORIO) + "."
+				]) + " o certificado digital da empresa vence em " + dataDoIso(venc) + (dias === 1 ? " (amanhã)" : " (em " + dias + " dias)") + ". Sem ele, o escritório não consegue entregar as obrigações.\n\nPara renovar, responda por aqui que a equipe te ajuda."
 			});
 		}
 		if (ligados.avisoBoleto) for (const b of d.boletos || []) {
@@ -2823,7 +2823,7 @@ function avisoDaEquipeAoCliente(itens, agora) {
 	return [
 		lista.length ? "📌 *Passei para a equipe do escritório:*" : "📌 *Passei o seu pedido para a equipe do escritório.*",
 		...lista.map((i) => "• " + i),
-		(fora || "A resposta vem por aqui mesmo, assim que alguém da equipe olhar.") + " Se for urgente, chame no WhatsApp " + numeroFormatado(NUMERO_DO_ESCRITORIO) + "."
+		fora || "A resposta vem por aqui mesmo, assim que alguém da equipe olhar."
 	].join("\n");
 }
 function semFalarDaEquipe(resposta) {
@@ -3351,6 +3351,10 @@ function conversaDaPessoa(c, p) {
 			ultimaTexto: ""
 		}
 	};
+}
+function marcaComoLida(c, uid) {
+	const donos = c.atendimento?.status === "aberto" ? c.atendimento.responsaveis : c.esperaDe;
+	return !donos.length || donos.includes(uid);
 }
 const veAMensagem = (c, id) => c.mensagens.some((m) => m.wid === id || m.midia?.id === id || arquivoAntigo(m)?.id === id);
 function conversasDaPessoa(lista, p) {
@@ -8193,6 +8197,7 @@ exports.foraDoHorario = foraDoHorario;
 exports.fotoVelha = fotoVelha;
 exports.historicoCom = historicoCom;
 exports.idDaConversa = idDaConversa;
+exports.idDaTarefaDoProtocolo = idDaTarefaDoProtocolo;
 exports.idDaTarefaDoWhatsapp = idDaTarefaDoWhatsapp;
 exports.idDoContato = idDoContato;
 exports.informacoesDaEmpresa = informacoesDaEmpresa;
@@ -8208,6 +8213,7 @@ exports.lerRespostaRecebida = lerRespostaRecebida;
 exports.lerResultadoDaSimulacao = lerResultadoDaSimulacao;
 exports.linhaComChaves = linhaComChaves;
 exports.linhaDoProtocolo = linhaDoProtocolo;
+exports.marcaComoLida = marcaComoLida;
 exports.mensagemDasGuias = mensagemDasGuias;
 exports.mensagemDoBoleto = mensagemDoBoleto;
 exports.mensagemDoDp = mensagemDoDp;
