@@ -1,6 +1,7 @@
 // Etapa Arquivos: "Tudo certo" (conciliadorZINHO.html #step-4 ~L660).
 import { conciliadorzinho as cz } from '@nads/core';
 import { baixarArquivo, baixarBytes, Icone, Segmentado, Stat } from '@nads/ui';
+import { BotaoImportarNoAlterdata } from '../../../../../../comum/BotaoImportarNoAlterdata';
 import { AcoesDoTopo } from '../../../../../../comum/topo';
 import { useArquivos, type ArquivoPronto } from './useArquivos';
 
@@ -50,6 +51,19 @@ export function Arquivos() {
 
       <h3 className="painel-titulo" style={{ margin: '24px 0 12px' }}>Por bandeira</h3>
       {vm.bandeiras.map(b => <CartaoDownload key={b.id} titulo={b.rotulo} resumo={b.resumo} rotuloXls="Baixar arquivo conciliado (Excel 97-2003)" xls={b.xls} csv={b.csv} valores={{ bruto: b.bruto, taxas: b.taxas }} />)}
+
+      {vm.importacoes.length > 0 && (
+        <>
+          <h3 className="painel-titulo" style={{ margin: '24px 0 4px' }}>Importar no Alterdata pelo robô</h3>
+          <p className="hint" style={{ margin: '0 0 12px' }}>Para quando as vendas já estão no Alterdata, no caixa: o cartão sai do caixa para a bandeira, sem lançar a venda de novo.</p>
+          {vm.importacoes.map(i => (
+            <div className="card" key={i.chave}>
+              <div className="card-head"><h3>{i.titulo}</h3><span className="hint">{i.vendas.toLocaleString('pt-BR')} vendas · Bruto {cz.brl(i.bruto)} · Taxas {cz.brl(i.taxas)}</span></div>
+              <BotaoImportarNoAlterdata {...i.importar} />
+            </div>
+          ))}
+        </>
+      )}
 
       <h3 className="painel-titulo" style={{ margin: '24px 0 12px' }}>Vendas sem cartão</h3>
       {vm.saidas.length

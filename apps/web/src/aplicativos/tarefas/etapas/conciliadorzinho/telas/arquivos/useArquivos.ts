@@ -5,6 +5,7 @@
 // O download é direto (as reservas .xls.txt/.html/.txt do original eram só para o visualizador do claude.ai).
 import { conciliadorzinho as cz } from '@nads/core';
 import { useMemo, useState } from 'react';
+import { roboDePcDoUsuario } from '../../../../dados/notasDoFiscal.firestore';
 import { useSessao } from '../../casca/sessao';
 
 export interface ArquivoPronto { nome: string; bytes?: Uint8Array; texto?: string; tipo: string }
@@ -59,6 +60,13 @@ export function useArquivos() {
       xls: (): ArquivoPronto => ({ nome: b.nomeBase + '.xls', bytes: cz.planilhaXls(b.linhas, 'Conciliacao'), tipo: XLS }),
       csv: (): ArquivoPronto => ({ nome: b.nomeBase + '.csv', texto: cz.textoCsv(b.linhas), tipo: CSV }),
     })),
+    // o botão Vitor (11/12/2026, a 66): o robô do PC importa, um mês por vez, com as vendas que já estão no caixa do Alterdata
+    importacoes: roboDePcDoUsuario() && s.empresa.codigo ? bandeiras.flatMap(b => cz.linhasComAsVendasNoCaixa(b.res, (s.estado.dados[b.id]?.conta || '').trim(), contas).map(x => ({
+      chave: b.id + x.mes, titulo: b.rotulo + ' · ' + x.mes.slice(5) + '/' + x.mes.slice(0, 4),
+      vendas: x.linhas.filter(l => l.tipo === 'Bruto').length,
+      bruto: centavos(x.linhas.reduce((t, l) => t + (l.tipo === 'Bruto' ? l.valor : 0), 0)), taxas: centavos(x.linhas.reduce((t, l) => t + (l.tipo === 'Taxa' ? l.valor : 0), 0)),
+      importar: { codigo: s.empresa.codigo, empresa: s.empresa.nome, lote: 'MOVIMENTO ' + x.mes.slice(0, 4), origem: 'cartao-' + b.id + '-' + x.mes, planilha: () => ({ bytes: cz.planilhaXls(x.linhas, 'Conciliacao'), linhas: x.linhas.length }) },
+    }))) : [],
     saidas: saidas.map(sd => ({
       chave: sd.chave, rotulo: sd.rotulo, resumo: sd.linhas.length + ' nota(s)',
       xls: (): ArquivoPronto => ({ nome: sd.nomeBase + '.xls', bytes: cz.planilhaXls(sd.linhas, 'Saidas'), tipo: XLS }),
