@@ -154,6 +154,8 @@ export const NOVIDADES = {
   /** as abas abertas dentro do cabeçalho, no lugar do "NADS", com a lista de todas (Vitor, 11/12/2026: "monta um novo sistema delas,
    *  to achando muito separado do sistema"): só no dev */
   'abas-no-cabecalho': { desde: '11/12/2026', aprovada: false },
+  /** o check na sintética do balancete: todas as contas dela vão para o checklist, com ela de título (Vitor, 11/12/2026): só no dev */
+  'grupo-no-checklist': { desde: '11/12/2026', aprovada: false },
   /** o aviso pronto sai sem o nome de quem publicou, só com a data e a hora (Vitor, 11/12/2026: "normalmente e a direcao que manda") */
   'aviso-sem-nome': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "Pode publicar")
   /** reimportar o balancete no checklist, com o aviso de que os checks se perdem (Vitor, 11/12/2026): só no dev */

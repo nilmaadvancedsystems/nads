@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { quandoComentou, contaDoItem, itemComObservacao, itemDaConta, juntar, MAIOR_ITEM, progresso, separar, comAutor, comBalanceteNovo, comComentario, comComentarioTrocado, emOrdem, mudancasDoChecklist, observacoesDaConta, quemMarcou } from './checklist';
+import { quandoComentou, contaDoItem, itemComObservacao, itemDaConta, juntar, MAIOR_ITEM, progresso, separar, comAutor, comBalanceteNovo, comContasEmGrupo, comComentario, comComentarioTrocado, emOrdem, mudancasDoChecklist, observacoesDaConta, quemMarcou } from './checklist';
 
 describe('o checklist nos Detalhes da tarefa', () => {
   it('sem itens, a descrição fica como está', () => {
@@ -149,5 +149,19 @@ describe('quando o comentário sem a hora foi escrito', () => {
   it('do criador que nunca mudou, a criação; de outra pessoa, não se sabe', () => {
     expect(quandoComentou([], { item: 'x', texto: 'y', autor: 'Vitor', criadaEm: '2026-12-01T10:00Z' })).toBe('2026-12-01T10:00Z');
     expect(quandoComentou(h, { item: 'x', texto: 'y', autor: 'Felipe' })).toBe('');
+  });
+});
+
+describe('o grupo de contas no checklist (a sintética de título)', () => {
+  const conta = (codigo: string, nome: string) => ({ conta: { codigo, nome, valor: 10, dc: 'D' as const }, grupo: '9000 CLIENTES' });
+  it('o título vai numa linha antes do grupo e volta igual', () => {
+    const itens = [{ feito: false, texto: 'Solto' }, { feito: true, texto: 'A', grupo: '9000 CLIENTES' }, { feito: false, texto: 'B', quem: 'u1', grupo: '9000 CLIENTES' }, { feito: false, texto: 'Fim' }];
+    const d = juntar('Oi', itens);
+    expect(d).toBe('Oi\n\n- [ ] Solto\n:: 9000 CLIENTES\n- [x] A\n- [ ] B @{u1}\n::\n- [ ] Fim');
+    expect(separar(d)).toEqual({ texto: 'Oi', itens });
+  });
+  it('a conta que já estava vai para o grupo com o check e a observação', () => {
+    const r = comContasEmGrupo([{ feito: true, texto: 'Revisar 1 Ana (10,00 D): ok' }, { feito: false, texto: 'Outro' }], [conta('1', 'Ana'), conta('2', 'Bia')]);
+    expect(r).toEqual([{ feito: false, texto: 'Outro' }, { feito: true, texto: 'Revisar 1 Ana (10,00 D): ok', grupo: '9000 CLIENTES' }, { feito: false, texto: 'Revisar 2 Bia (10,00 D)', grupo: '9000 CLIENTES' }]);
   });
 });

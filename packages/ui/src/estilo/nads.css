@@ -10709,6 +10709,15 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 .tdl-balancete-grupo > button{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;padding:0;border:0;background:none;font:inherit;font-weight:600;color:var(--ink);text-align:left;cursor:pointer;}
 .tdl-balancete-grupo > button > svg{flex:none;width:16px;height:16px;color:var(--ink-muted);transform:rotate(-90deg);transition:transform .15s ease;}
 .tdl-balancete-grupo > button[aria-expanded="true"] > svg{transform:none;}
+.tdl-balancete-grupo:has(> .tdl-balancete-todas){display:flex;align-items:center;gap:8px;}
+.tdl-balancete-todas{flex:none;width:16px;height:16px;margin:0;cursor:pointer;accent-color:var(--accent);}
+/* o título do grupo no checklist (a sintética do balancete; 11/12/2026) */
+.tdl-checklist li.tdl-check-grupo{min-height:0;gap:8px;margin-top:12px;padding:0 4px 4px;border-radius:0;border-bottom:1px solid var(--border);background:none !important;}
+.tdl-checklist li.tdl-check-grupo:first-child{margin-top:0;}
+.tdl-checklist li.tdl-check-grupo > strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-13,13px);color:var(--ink);}
+.tdl-checklist li.tdl-check-grupo > .num{margin-left:auto;font-size:var(--fs-12,12px);color:var(--ink-muted);}
+.tdl-checklist li.tdl-check-grupo.feitas > strong{color:var(--ink-muted);font-weight:500;}
+.tdl-checklist li:not(.feito):not(.tdl-check-grupo) + li.tdl-check-grupo.feitas{margin-top:18px;}
 .em-arvore .tdl-balancete-grupo.alto{background:var(--surface-2);}
 .em-arvore .tdl-balancete-codigo{min-width:44px;}
 /* o saldo da sintética na coluna do das contas (que têm o × no fim) */
@@ -10908,7 +10917,7 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 /* a logo do minimum ao lado do N, sem cair em cima das abas */
 .com-abas-no-topo .gh-marca-centro{position:static;transform:none;order:-1;}
 /* a barra do modo teste desce para o pé da tela (com alguém imitado, acima do aviso) */
-:root:has(.com-abas-no-topo) .troca-convidado{top:auto;bottom:14px;}
+:root:has(.com-abas-no-topo) .troca-convidado{top:auto;bottom:14px;z-index:60;}
 :root:has(.com-abas-no-topo):has(.aviso-imitacao) .troca-convidado{bottom:68px;}
 @media (max-width:768px){.abas-no-topo .aba-aberta{flex:none;max-width:160px;}.gh-header-caminho{padding:0 12px 8px;}}
 /* a lista das empresas das ferramentas do Fiscal (09/12/2026: "coloque todos os layouts do fiscal em listas") */

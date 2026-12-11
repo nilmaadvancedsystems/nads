@@ -84,6 +84,14 @@ function PeriodoDoVitor({ vm }: { vm: BalanceteNoChecklistVm }) {
   );
 }
 
+/** o check da sintética: todas as contas dela no checklist, com ela de título (Vitor, 11/12/2026: "deixa eu selecionar tudo") */
+function CheckDaSintetica({ vm, codigo, nome, quantas }: { vm: BalanceteNoChecklistVm; codigo: string; nome: string; quantas: number }) {
+  const s = vm.situacaoDaSintetica(codigo);
+  const rotulo = (s === 'todas' ? 'Tirar' : 'Revisar') + (quantas === 1 ? ' a conta de ' : ' as ' + quantas + ' contas de ') + nome;
+  return <input type="checkbox" className="tdl-balancete-todas" checked={s === 'todas'} ref={el => { if (el) el.indeterminate = s === 'algumas'; }}
+    title={rotulo} aria-label={rotulo} onChange={() => vm.alternarSintetica(codigo)} />;
+}
+
 /** a caixa com as contas do balancete (aparece depois de escolher o arquivo ou de o robô trazer) */
 export function PainelDoBalancete({ vm }: { vm: BalanceteNoChecklistVm }) {
   const v = vm.vitor;
@@ -154,6 +162,7 @@ export function PainelDoBalancete({ vm }: { vm: BalanceteNoChecklistVm }) {
               if (!x.sintetica) return linhaDaConta(x, l.profundidade);
               return (
                 <li key={'s' + x.codigo} className={'tdl-balancete-grupo' + (l.profundidade ? '' : ' alto')} style={{ paddingLeft: 6 + l.profundidade * 18 }}>
+                  {vm.podeGrupo && <CheckDaSintetica vm={vm} codigo={x.codigo} nome={x.nome} quantas={l.quantas} />}
                   <button type="button" aria-expanded={l.aberta} onClick={() => vm.abrirOuFechar(x.codigo)}>
                     <Icone nome="caretDown" />
                     <span className="num tdl-balancete-codigo">{x.codigo}</span>

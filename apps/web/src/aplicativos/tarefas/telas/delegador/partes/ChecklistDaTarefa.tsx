@@ -4,7 +4,7 @@
 // item vazio o tira e volta para o de cima. Só para ler (a concluída, ou de quem não muda), as caixinhas desligadas.
 import { tarefas } from '@nads/core';
 import { BotaoIcone, Icone, MenuSuspenso, useRetorno } from '@nads/ui';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNovidade } from '../../../../../comum/novidades';
 import { useQuemObserva } from './useQuemObserva';
 
@@ -273,12 +273,26 @@ export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], esc
       {verSumidos ? 'Esconder as feitas há mais de 24 horas' : ordem.sumidos.length === 1 ? 'Ver 1 feita há mais de 24 horas' : 'Ver ' + ordem.sumidos.length + ' feitas há mais de 24 horas'}
     </button>
   );
+  // o título do grupo em cima do primeiro item dele: entre os pendentes e, de novo, entre os feitos
+  const tituloEm = (n: number) => {
+    const { item } = naTela[n], antes = naTela[n - 1]?.item;
+    if (!item.grupo || (antes?.grupo === item.grupo && (!descem || antes.feito === item.feito))) return null;
+    const doGrupo = itens.filter(x => x.grupo === item.grupo), feitos = doGrupo.filter(x => x.feito).length;
+    const m = /^(\d[\d.]*) (.+)$/.exec(item.grupo);
+    return (
+      <li className={'tdl-check-grupo' + (descem && item.feito ? ' feitas' : '')}>
+        <strong title={item.grupo}>{m ? m[2] : item.grupo}</strong>
+        <span className="num">{feitos}/{doGrupo.length}</span>
+      </li>
+    );
+  };
   const classe = 'tdl-checklist' + (descem ? ' feitas-descem' : '');
 
   if (!onMudar) return (
     <>
     <ul className={classe + ' so-ler'} aria-label="Checklist">
-      {naTela.map(({ item: it, i }) => {
+      {naTela.map(({ item: it, i }, n) => {
+        const linha = (() => {
         const conta = c.contaDoItem(it.texto);
         const quem = pessoas.length ? <QuemDoItem pessoas={pessoas} quem={it.quem} /> : null;
         const marca = !!onMarcar && !!podeMarcar?.(it);
@@ -291,6 +305,8 @@ export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], esc
             {quem}
           </li>
         );
+        })();
+        return <Fragment key={i}>{tituloEm(n)}{linha}</Fragment>;
       })}
     </ul>
     {sumidos}
@@ -303,8 +319,9 @@ export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], esc
     onMudar(d);
   };
   const trocar = (i: number, item: Partial<Item>) => gravar(itens.map((x, k) => (k === i ? { ...x, ...item } : x)));
-  const inserir = (depoisDe: number) => {
-    gravar([...itens.slice(0, depoisDe + 1), { feito: false, texto: '' }, ...itens.slice(depoisDe + 1)]);
+  const inserir = (depoisDe: number, noGrupo = true) => {
+    const grupo = noGrupo ? itens[depoisDe]?.grupo : undefined;
+    gravar([...itens.slice(0, depoisDe + 1), { feito: false, texto: '', ...(grupo ? { grupo } : {}) }, ...itens.slice(depoisDe + 1)]);
     setFoco(depoisDe + 1);
   };
   const tirar = (i: number, focar = false) => {
@@ -315,7 +332,8 @@ export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], esc
   return (
     <div className="tdl-checklist-caixa">
       <ul className={classe} aria-label="Checklist">
-        {naTela.map(({ item: it, i }) => {
+        {naTela.map(({ item: it, i }, n) => {
+          const linha = (() => {
           const conta = c.contaDoItem(it.texto);
           const quem = pessoas.length ? <QuemDoItem pessoas={pessoas} quem={it.quem} onQuem={escolheQuem ? u => trocar(i, { quem: u }) : undefined} /> : null;
           if (conta) return (
@@ -338,10 +356,12 @@ export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], esc
             <BotaoIcone pequeno icone="x" titulo={'Tirar ' + (it.texto ? '"' + it.texto + '"' : 'o item')} onClick={() => tirar(i)} />
           </li>
           );
+          })();
+          return <Fragment key={i}>{tituloEm(n)}{linha}</Fragment>;
         })}
       </ul>
       {sumidos}
-      <button type="button" className="btn btn-ghost btn-sm tdl-check-mais" onClick={() => inserir(itens.length - 1)}>
+      <button type="button" className="btn btn-ghost btn-sm tdl-check-mais" onClick={() => inserir(itens.length - 1, false)}>
         <Icone nome="plus" />Adicionar item
       </button>
     </div>

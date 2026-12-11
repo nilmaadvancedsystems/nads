@@ -159,6 +159,38 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
   const sinteticas = arvore.filter(l => l.conta.sintetica).map(l => l.conta.codigo);
   const tudoAberto = sinteticas.length > 0 && sinteticas.every(c => abertas.has(c));
 
+  // o check da sintética (a novidade 'grupo-no-checklist'): as contas dela que estão na lista, cada uma com a mãe de título
+  const podeGrupo = useNovidade('grupo-no-checklist');
+  const daSintetica = (codigo: string) => {
+    const mostra = new Set(visiveis.map(x => x.codigo));
+    const nome = new Map(arvore.map(l => [l.conta.codigo, (l.conta.codigo + ' ' + l.conta.nome).replace(/\s+/g, ' ').trim()]));
+    return arvore.filter(l => !l.conta.sintetica && l.pais.includes(codigo) && mostra.has(l.conta.codigo))
+      .map(l => ({ conta: l.conta, grupo: nome.get(l.pais[l.pais.length - 1]) ?? codigo }));
+  };
+  /** todas, algumas ou nenhuma das contas da sintética no checklist */
+  function situacaoDaSintetica(codigo: string): 'todas' | 'algumas' | 'nenhuma' {
+    const cs = daSintetica(codigo), n = cs.filter(x => noChecklist.has(x.conta.codigo)).length;
+    return !n ? 'nenhuma' : n === cs.length ? 'todas' : 'algumas';
+  }
+  function alternarSintetica(codigo: string) {
+    const cs = daSintetica(codigo);
+    const { texto, itens } = ch.separar(descricao);
+    const limpos = itens.filter(i => i.texto.trim());
+    // desmarcar tira as contas que ninguém marcou nem comentou
+    const tirar = new Set(cs.map(x => x.conta.codigo));
+    const novos = situacaoDaSintetica(codigo) === 'todas'
+      ? limpos.filter(i => { const x = ch.contaDoItem(i.texto); return !x || !tirar.has(x.codigo) || i.feito || !!x.observacao; })
+      : ch.comContasEmGrupo(limpos, cs);
+    const d = ch.juntar(texto, novos);
+    if (d.length > maior && d.length > descricao.length) {
+      setErro('Não cabe na tarefa (até ' + maior.toLocaleString('pt-BR') + ' letras): são ' + cs.length + ' contas. Marque um grupo menor.');
+      return;
+    }
+    setErro('');
+    onMudar(d);
+    setMarcadas(m => Object.fromEntries(Object.entries(m).filter(([k]) => !tirar.has(k))));
+  }
+
   const alternar = (codigo: string) => setMarcadas(m => {
     const novo = { ...m };
     if (codigo in novo) delete novo[codigo]; else novo[codigo] = '';
@@ -193,6 +225,7 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
     quantasNoChecklist: contas ? contas.filter(x => noChecklist.has(x.codigo)).length : 0,
     /** a árvore do balancete (null: a lista solta de antes) */
     arvore: emArvore ? linhasDaArvore : null,
+    podeGrupo, situacaoDaSintetica, alternarSintetica,
     abrirOuFechar: (codigo: string) => setAbertas(s => { const n = new Set(s); if (!n.delete(codigo)) n.add(codigo); return n; }),
     tudoAberto, abrirTudo: () => setAbertas(tudoAberto ? new Set() : new Set(sinteticas)),
     removidas: removidas.size,

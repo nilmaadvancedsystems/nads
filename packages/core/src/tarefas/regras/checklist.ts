@@ -9,7 +9,13 @@ export interface ItemDoChecklist {
   /** quem responde por este item, na tarefa em conjunto (o uid; Vitor, 10/12/2026: "no checklist o criador da tarefa deve colocar
    *  quem e o responsavel em cada linha"); gravado no fim da linha como " @{uid}" */
   quem?: string;
+  /** o título em cima dele ("9000 CLIENTES": a sintética do balancete; Vitor, 11/12/2026: "coloca como titulo"); no texto, uma linha
+   *  ":: 9000 CLIENTES" antes do primeiro item, e ":: " sozinha onde o grupo acaba */
+  grupo?: string;
 }
+
+/** a linha do título de um grupo de itens */
+const GRUPO = /^::(?: (.*))?$/;
 
 /** o responsável no fim da linha do item: " @{uid}" */
 const QUEM = /^(.*?) ?@\{([A-Za-z0-9_-]{1,128})\}$/;
@@ -22,13 +28,16 @@ const LINHA = /^\s*(?:[-*]\s*)?\[( |x|X)\]\s?(.*)$/;
 export function separar(descricao: string): DescricaoComChecklist {
   const texto: string[] = [];
   const itens: ItemDoChecklist[] = [];
+  let grupo = '';
   for (const linha of (descricao || '').split('\n')) {
     const m = LINHA.exec(linha);
+    const g = m ? null : GRUPO.exec(linha);
     // o fim do item fica como está: cortar ali comia o espaço de quem está digitando (03/12/2026)
     if (m) {
       const q = QUEM.exec(m[2]);
-      itens.push(q ? { feito: m[1] !== ' ', texto: q[1], quem: q[2] } : { feito: m[1] !== ' ', texto: m[2] });
+      itens.push({ feito: m[1] !== ' ', ...(q ? { texto: q[1], quem: q[2] } : { texto: m[2] }), ...(grupo ? { grupo } : {}) });
     }
+    else if (g) grupo = (g[1] || '').trim();
     else texto.push(linha);
   }
   // a linha em branco que separa o texto dos itens é do juntar, não do texto
@@ -39,8 +48,32 @@ export function separar(descricao: string): DescricaoComChecklist {
 /** o texto livre e os itens → a descrição gravada (o texto primeiro, depois os itens, cada um na sua linha) */
 export function juntar(texto: string, itens: readonly ItemDoChecklist[]): string {
   if (!itens.length) return texto;
-  const linhas = itens.map(i => '- [' + (i.feito ? 'x' : ' ') + '] ' + i.texto.replace(/\s*\n\s*/g, ' ') + (i.quem ? ' @{' + i.quem + '}' : ''));
+  let grupo = '';
+  const linhas = itens.map(i => {
+    const g = (i.grupo || '').replace(/\s+/g, ' ').trim(), titulo = g === grupo ? '' : g ? ':: ' + g + '\n' : '::\n';
+    grupo = g;
+    return titulo + '- [' + (i.feito ? 'x' : ' ') + '] ' + i.texto.replace(/\s*\n\s*/g, ' ') + (i.quem ? ' @{' + i.quem + '}' : '');
+  });
   return (texto ? texto + '\n\n' : '') + linhas.join('\n');
+}
+
+/**
+ * As contas da sintética no checklist, cada uma embaixo do título do grupo dela: a que já está fica como está (o check, a observação,
+ * o responsável) e só vai para o grupo; as outras entram. Os grupos vão para o fim, na ordem das contas.
+ */
+export function comContasEmGrupo(itens: readonly ItemDoChecklist[], contas: readonly { conta: Parameters<typeof itemDaConta>[0]; grupo: string }[]): ItemDoChecklist[] {
+  const grupoDe = new Map(contas.map(x => [x.conta.codigo, x.grupo]));
+  const grupos = [...new Set(contas.map(x => x.grupo))];
+  const codigo = (i: ItemDoChecklist) => contaDoItem(i.texto)?.codigo ?? '';
+  const destino = (i: ItemDoChecklist) => grupoDe.get(codigo(i)) ?? i.grupo ?? '';
+  const ja = new Set(itens.map(codigo));
+  return [
+    ...itens.filter(i => !grupos.includes(destino(i))),
+    ...grupos.flatMap(grupo => [
+      ...itens.filter(i => destino(i) === grupo).map(i => ({ ...i, grupo })),
+      ...contas.filter(x => x.grupo === grupo && !ja.has(x.conta.codigo)).map(x => ({ feito: false, texto: itemDaConta(x.conta), grupo })),
+    ]),
+  ];
 }
 
 /** quantos itens feitos de quantos (o "2/5" ao lado do rótulo) */
