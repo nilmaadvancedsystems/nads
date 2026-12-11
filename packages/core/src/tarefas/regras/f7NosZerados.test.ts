@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lerRazao } from './razao';
-import { f7NosZerados, itensDoF7, linhasDaConsulta, pesquisaQueIsola, resumoDoF7, somaEmCentavos } from './f7NosZerados';
+import { conciliadasDoF7, f7NosZerados, itensDoF7, linhasDaConsulta, pesquisaQueIsola, resumoDoF7, somaEmCentavos } from './f7NosZerados';
 
 // O razão como o robô devolve (o XLS da conciliação do Alterdata). A 21601 (ICMS a recolher) da 49: a provisão no último dia, o
 // pagamento no dia 10 do mês seguinte, uma multa que entra no mesmo grupo e um mês em aberto.
@@ -154,9 +154,38 @@ describe('f7NosZerados', () => {
       ['20/11/2026', '10502', -100, 'Pagamento de INSS ref <10/2026>'],
     ]);
     const f = f7NosZerados(r);
-    expect(f.grupos.map(g => [g.competencia, g.linhas.length])).toEqual([['2026-10', 2]]);
-    expect(f.fora.map(g => [g.competencia, g.motivo])).toEqual([['2026-09', 'parte já está conciliada e o resto não fecha sozinho']]);
+    // desde 10/12/2026 (o Vitor: "troca para conciliado"): a única aberta de 09 vai sozinha, porque o resto do grupo já está conciliado
+    // e o grupo inteiro zera; nenhum F7 nas conciliadas
+    expect(f.grupos.map(g => [g.competencia, g.linhas.length, (g.conciliadas || []).length])).toEqual([['2026-09', 1, 2], ['2026-10', 2, 0]]);
+    expect(f.grupos[0].linhas[0].historico).toContain('AILTON');
+    expect(f.fora).toEqual([]);
     expect(itensDoF7(r.lancamentos.slice(0, 2), r, '2026-09', '2026-10')).toBeNull();
     expect(resumoDoF7(linhasDaConsulta(r, '2026-09', '2026-10', '<09/2026>'))).toBeNull();
+  });
+
+  it('o pagamento aberto contra as provisões já conciliadas do mês: F7 só no pagamento, as conciliadas vão para a fila conferir (10/12/2026)', () => {
+    const r = razao([
+      ['31/05/2026', '42001', 100.1, 'Provisão INSS ref. <05/2026> FULANO', 'Conciliação manual'],
+      ['31/05/2026', '42001', 50.25, 'Provisão INSS ref. <05/2026> BELTRANO', 'Conciliação manual'],
+      ['19/06/2026', '10502', -150.35, 'Pago INSS ref. <05/2026>', 'Pendente'],
+    ]);
+    const f = f7NosZerados(r);
+    expect(f.grupos).toHaveLength(1);
+    const g = f.grupos[0];
+    expect(g.linhaALinha).toBe(true);
+    expect(g.linhas.map(l => l.valor)).toEqual([-150.35]);
+    expect(conciliadasDoF7(g.conciliadas || [])).toEqual([
+      { data: '31/05/2026', valor: '100,10', lado: 'C', status: 'Conciliação manual' },
+      { data: '31/05/2026', valor: '50,25', lado: 'C', status: 'Conciliação manual' },
+    ]);
+    expect(itensDoF7(g.linhas, r, g.de, g.ate)).toEqual([{ data: '19/06/2026', valor: '150,35', lado: 'D', linha: 1, status: 'Pendente' }]);
+  });
+
+  it('o pagamento aberto que não fecha com as conciliadas não vai', () => {
+    const r = razao([
+      ['31/05/2026', '42001', 100.1, 'Provisão INSS ref. <05/2026>', 'Conciliação manual'],
+      ['19/06/2026', '10502', -100.2, 'Pago INSS ref. <05/2026>', 'Pendente'],
+    ]);
+    expect(f7NosZerados(r).grupos).toEqual([]);
   });
 });

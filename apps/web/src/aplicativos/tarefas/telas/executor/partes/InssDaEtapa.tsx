@@ -264,7 +264,8 @@ function CorrigirPeloRobo({ c, contaInss }: { c: CorrecoesPeloRobo; contaInss: s
                     <td>{TIPO[i.tipo]}</td>
                     <td className="wrap">{i.resumo}</td>
                     <td>
-                      {i.situacao === 'andando' ? <span className="hint"><span className="btn-spinner" /> {c.rotulo} {SITUACAO.andando}</span>
+                      {i.situacao === 'andando' ? <span className="hint" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span className="btn-spinner" /> {c.rotulo} {SITUACAO.andando}
+                        <button type="button" className="btn btn-outline btn-sm" title="O robô para e volta o Alterdata ao ponto de antes" onClick={() => { void c.cancelar(i.id); }}>Cancelar</button></span>
                         : i.situacao === 'feito' ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><Icone nome="check" width={14} height={14} />{SITUACAO.feito}</span>
                           : <span className="ext-neg" title={i.erro}>{SITUACAO[i.situacao]}{i.erro ? ': ' + i.erro : ''}</span>}
                     </td>

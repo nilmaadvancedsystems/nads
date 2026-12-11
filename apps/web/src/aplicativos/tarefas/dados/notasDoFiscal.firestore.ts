@@ -268,14 +268,15 @@ export async function pedirDivisao(o: { codigo: number; empresa: string; banco: 
  * O F7 de um grupo que zera (09/12/2026, Vitor: "ao finalizar a conta, voltar dando F7 nos zerados"): a consulta da conta nos meses
  * do grupo, com a pesquisa que deixa só as linhas dele (o nads conferiu no razão), e o "conciliar" do robô (marca todas, F7, Sim).
  */
-export async function pedirF7(o: { codigo: number; empresa: string; conta: string; de: string; ate: string; pesquisa: string; itens?: { data: string; valor: string; lado: 'D' | 'C'; linha: number; pesquisa?: string; status: string }[]; todas?: { data: string; valor: string; lado: 'D' | 'C'; status: string }[] }): Promise<string> {
+export async function pedirF7(o: { codigo: number; empresa: string; conta: string; de: string; ate: string; pesquisa: string; itens?: { data: string; valor: string; lado: 'D' | 'C'; linha: number; pesquisa?: string; status: string }[]; todas?: { data: string; valor: string; lado: 'D' | 'C'; status: string }[]; conciliadas?: { data: string; valor: string; lado: 'D' | 'C'; status: string }[] }): Promise<string> {
   const quem = quemPede();
   // sem itens, vão todas as linhas que a consulta mostra, com o status do razão: a fila recusa se alguma já está conciliada (09/12/2026)
   if (!o.itens && !(o.todas && o.todas.length)) throw new Error('Sem o status da conciliação das linhas: puxe o razão de novo antes do F7.');
   // com itens, o F7 linha a linha (09/12/2026, o Vitor: "pesquisa valor por valor, seleciona o lançamento, aperta F7"): sem a pesquisa do grupo
   const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
     status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.conta.slice(0, 30), competencia: o.de, ate: o.ate,
-    ...(o.itens ? { lancamento: { acao: 'conciliar', itens: o.itens } } : { pesquisa: o.pesquisa.slice(0, 60), lancamento: { acao: 'conciliar', itens: o.todas } }),
+    // as conciliadas (10/12/2026): as outras linhas do grupo, já com F7, só para a fila conferir que o grupo inteiro zera
+    ...(o.itens ? { lancamento: { acao: 'conciliar', itens: o.itens, ...(o.conciliadas && o.conciliadas.length ? { conciliadas: o.conciliadas } : {}) } } : { pesquisa: o.pesquisa.slice(0, 60), lancamento: { acao: 'conciliar', itens: o.todas } }),
     ...quem,
   });
   return r.id;

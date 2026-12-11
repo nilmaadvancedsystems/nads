@@ -9,6 +9,7 @@ import { releitura, tarefas as t } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { useGuardado } from '../../../../comum/guardado';
+import { cancelarPedidoDoPc } from '../../dados/filaDoPc.firestore';
 import { ouvirRazoesDaConta, pedirDivisao, pedirExclusao, pedirF7, pedirLancamentoNovo, pedirRazaoDaConta, pedirTrocaDaDevedora, pedirValorNovo, planilhaDoFiscal, roboDePcDoUsuario, type PedidoDoRazaoDaConta } from '../../dados/notasDoFiscal.firestore';
 
 const ANDANDO = ['pendente', 'pendentePc', 'trabalhando'];
@@ -146,6 +147,11 @@ export function useCorrecoesPeloRobo(o: { chave: string; codigo: number | null; 
 
   return {
     disponivel, rotulo: doPc?.rotulo || '', itens, erro: falha || erroDaConsulta, ocupado, consultando, razaoDoMes,
+    /** o Cancelar de um pedido que ainda anda (10/12/2026): o robô para e volta o Alterdata ao ponto de antes */
+    cancelar: async (id: string) => {
+      setFalha('');
+      try { await cancelarPedidoDoPc(id); } catch (e) { setFalha('Não consegui cancelar: ' + (e instanceof Error ? e.message : String(e))); }
+    },
     /** o "Lançar": mostra o lançamento, pede o ok e manda o "inserir" (no lote MOVIMENTO do ano da data) */
     lancar: async (l: LancamentoNovo): Promise<boolean> => {
       const falta = problemaDoLancamento(l);

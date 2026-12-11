@@ -24,6 +24,9 @@ export interface GrupoZerado {
   ate: string;
   /** sem uma pesquisa que isole o grupo: o F7 linha a linha (o robô pesquisa cada valor, abre até a linha da data e do lado, F7) */
   linhaALinha?: boolean;
+  /** as outras linhas do grupo, já conciliadas (10/12/2026, o Vitor: "troca para conciliado", o pagamento de 19/06 da 21309 da 49):
+   * as abertas não fecham sozinhas, mas com estas o grupo soma zero exato. Vão no pedido só para a fila conferir; nenhum F7 nelas */
+  conciliadas?: LancamentoDoRazao[];
 }
 
 export interface ItemDoF7 { data: string; valor: string; lado: 'D' | 'C'; linha: number; pesquisa?: string; status: string }
@@ -31,6 +34,11 @@ export interface ItemDoF7 { data: string; valor: string; lado: 'D' | 'C'; linha:
 /** A linha que pode levar o F7: o razão diz "Não conciliado" ou "Pendente" (09/12/2026: nenhum F7 numa linha já conciliada; sem a
  * coluna "Status conciliação" no razão, não se sabe, e não vai). */
 export const abertaParaF7 = (l: LancamentoDoRazao) => !!l.conciliacao && !jaConciliada(l);
+
+/** As linhas já conciliadas do grupo, como a fila confere o F7 de uma linha sozinha (10/12/2026). */
+export function conciliadasDoF7(ls: readonly LancamentoDoRazao[]): { data: string; valor: string; lado: 'D' | 'C'; status: string }[] {
+  return ls.filter(jaConciliada).map(l => ({ data: dataBR(l.data), valor: valorDoLancamento(Math.abs(l.valor)), lado: (l.valor < 0 ? 'D' : 'C') as 'D' | 'C', status: l.conciliacao as string }));
+}
 
 /** As linhas que a consulta com pesquisa mostra, como a fila confere antes de marcar todas e dar F7: cada uma com o status do razão.
  * Null se alguma já está conciliada (ou sem status). */
@@ -161,7 +169,9 @@ export function f7NosZerados(razao: RazaoDaConta): F7NosZerados {
   for (const pg of razao.lancamentos) {
     const c = competenciaDoHistorico(pg.historico);
     if (!c || jaConciliada(pg) || usadas.has(pg) || mes(pg.data) <= c) continue;
-    const provisoes = razao.lancamentos.filter(l => mes(l.data) === c && !jaConciliada(l) && !usadas.has(l) && Math.sign(l.valor) === -Math.sign(pg.valor));
+    // as provisões já conciliadas contam (10/12/2026: o pagamento de 19/06 da 21309 da 49 ficou aberto, e as 7 provisões de 31/05, com
+    // F7); o grupo só vai se a soma fechar exata, e o F7 só no que está aberto
+    const provisoes = razao.lancamentos.filter(l => mes(l.data) === c && !usadas.has(l) && Math.sign(l.valor) === -Math.sign(pg.valor));
     if (!provisoes.length || provisoes.reduce((t, l) => t + cent(l.valor), cent(pg.valor)) !== 0) continue;
     if (razao.lancamentos.some(l => mes(l.data) === c && !jaConciliada(l) && !usadas.has(l) && Math.sign(l.valor) === Math.sign(pg.valor))) continue;
     zerados.push({ competencia: c, linhas: [...provisoes, pg] });
@@ -176,6 +186,14 @@ export function f7NosZerados(razao: RazaoDaConta): F7NosZerados {
     // nenhum F7 numa linha já conciliada (09/12/2026, depois que o Vitor corrigiu à mão a 21309 da 49): vão só as abertas, e elas têm de
     // fechar sozinhas
     const linhas = todas.filter(abertaParaF7);
+    const conciliadas = todas.filter(jaConciliada);
+    // uma linha (ou mais) aberta e o resto do grupo já conciliado, o grupo inteiro somando zero exato (10/12/2026, o Vitor: "troca para
+    // conciliado"): F7 só nas abertas, linha a linha; as conciliadas vão junto para a fila conferir a soma
+    if (linhas.length >= 1 && conciliadas.length >= 1 && linhas.length + conciliadas.length === todas.length && somaEmCentavos(todas) === 0
+      && somaEmCentavos(linhas) !== 0 && linhas.length <= 40 && itensDoF7(linhas, razao, g0.de, g0.ate)) {
+      grupos.push({ ...g0, linhas, linhaALinha: true, conciliadas });
+      continue;
+    }
     if (linhas.length < todas.length && (linhas.length < 2 || somaEmCentavos(linhas) !== 0 || linhas.length + todas.filter(jaConciliada).length < todas.length)) {
       fora.push({ ...g0, motivo: linhas.length + todas.filter(jaConciliada).length < todas.length ? 'o razão não diz o status da conciliação' : 'parte já está conciliada e o resto não fecha sozinho' });
       continue;

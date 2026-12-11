@@ -58,3 +58,12 @@ export async function cancelarOsOutrosDaFila(id: string, maquina: string, dono: 
   for (const d of outros) await updateDoc(doc(db, 'pedidosAlterdata', d.id), { status: 'cancelado', canceladoEm: new Date().toISOString(), canceladoPor: quem + ' (passou outro na frente)' });
   return outros.length;
 }
+
+/** O Cancelar de um pedido do robô do PC (10/12/2026, a 49: a exclusão do 762,00 ficou presa em "pausado" e o cartão não tinha como
+ * parar): o pedido vira 'cancelado', e o robô para o que está fazendo e volta o Alterdata ao ponto de antes (o mesmo dos outros
+ * cartões do robô). Só o que ainda espera ou anda. */
+export async function cancelarPedidoDoPc(id: string): Promise<void> {
+  const db = abrirBancoDoEntregas(appDoEntregas());
+  const quem = (getAuth(appDoEntregas()).currentUser?.displayName || getAuth(appDoEntregas()).currentUser?.email?.split('@')[0] || 'nads').slice(0, 120);
+  await updateDoc(doc(db, 'pedidosAlterdata', id), { status: 'cancelado', canceladoEm: new Date().toISOString(), canceladoPor: quem });
+}

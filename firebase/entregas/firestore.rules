@@ -2056,7 +2056,7 @@ service cloud.firestore {
         && (!('pesquisa' in d) || (d.pesquisa is string && d.pesquisa.size() <= 60))
         // o lançamento (03/12/2026, a correção da rescisão que o Vitor ensinou): abrir o lançamento da consulta e trocar a conta
         && (!('lancamento' in d) || (d.lancamento is map
-            && d.lancamento.keys().hasOnly(['acao', 'valor', 'valorNovo', 'credito', 'creditoAntes', 'debito', 'debitoAntes', 'historicoCodigo', 'referencia', 'data', 'historico', 'lote', 'documento', 'simular', 'itens'])
+            && d.lancamento.keys().hasOnly(['acao', 'valor', 'valorNovo', 'credito', 'creditoAntes', 'debito', 'debitoAntes', 'historicoCodigo', 'referencia', 'data', 'historico', 'lote', 'documento', 'simular', 'itens', 'conciliadas'])
             && d.lancamento.acao in ['explorar', 'explorarInserir', 'explorarLote', 'editar', 'editarValor', 'editarDebito', 'inserir', 'conciliar', 'excluir', 'excluirVarios']))
         && d.codigo is int && d.codigo > 0
         && d.empresa is string && d.empresa.size() <= 200
