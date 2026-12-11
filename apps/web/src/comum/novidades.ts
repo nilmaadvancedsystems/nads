@@ -150,19 +150,19 @@ export const NOVIDADES = {
   /** no checklist do balancete, a observação de cada pessoa separada (Vitor, 11/12/2026: "Tem observacoes que eu faco e que clara faz,
    *  tem como separar isso?"): só no dev */
   /** as notificações de hoje no popup da foto, sem o filtro Hoje na central (Vitor, 11/12/2026): só no dev */
-  'hoje-no-perfil': { desde: '11/12/2026', aprovada: false },
+  'hoje-no-perfil': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "os de hoje pode publicar tudo")
   /** o aviso pronto sai sem o nome de quem publicou, só com a data e a hora (Vitor, 11/12/2026: "normalmente e a direcao que manda") */
   'aviso-sem-nome': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "Pode publicar")
   /** reimportar o balancete no checklist, com o aviso de que os checks se perdem (Vitor, 11/12/2026): só no dev */
-  'reimportar-balancete': { desde: '11/12/2026', aprovada: false },
-  'observacao-por-pessoa': { desde: '11/12/2026', aprovada: false },
+  'reimportar-balancete': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "os de hoje pode publicar tudo")
+  'observacao-por-pessoa': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "os de hoje pode publicar tudo")
   /** as atualizações das tarefas da pessoa feitas pelos outros, em destaque nas Notificações (Vitor, 11/12/2026: "notificar a pessoa
    *  sobre as atualizacoes daquela tarefa, destacando na aba de notificacoes"): só no dev */
-  'atualizacao-da-tarefa': { desde: '11/12/2026', aprovada: false },
+  'atualizacao-da-tarefa': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "os de hoje pode publicar tudo")
   /** o balancete do checklist em árvore, com as sintéticas que abrem e fecham (Vitor, 11/12/2026): só no dev */
-  'balancete-em-arvore': { desde: '11/12/2026', aprovada: false },
+  'balancete-em-arvore': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "os de hoje pode publicar tudo")
   /** no checklist, o item marcado apaga, desce e some 24 horas depois (Vitor, 11/12/2026: "deixar superior apenas as pendentes"): só no dev */
-  'checklist-feitas-descem': { desde: '11/12/2026', aprovada: false },
+  'checklist-feitas-descem': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "os de hoje pode publicar tudo")
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;
