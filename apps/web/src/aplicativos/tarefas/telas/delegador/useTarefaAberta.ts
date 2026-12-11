@@ -311,6 +311,17 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
       try { await repo.salvar(tarefa.id, { descricao }); }
       catch (e) { setR(x => ({ ...x, descricao: r.descricao })); setErro('Não marquei: ' + (e instanceof Error ? e.message : String(e))); }
     },
+    /** a observação da conta por quem recebe (a dele; a novidade 'observacao-por-pessoa'): grava na hora, sem o Salvar */
+    async observarItem(i: number, textoDoItem: string) {
+      if (!tarefa) return;
+      const { texto, itens } = tarefas.checklist.separar(r.descricao);
+      if (!itens[i]) return;
+      const descricao = tarefas.checklist.juntar(texto, itens.map((x, k) => (k === i ? { ...x, texto: textoDoItem } : x)));
+      if (descricao.length > d.MAIOR_DESCRICAO) { setErro('A observação não cabe na tarefa: encurte um pouco.'); return; }
+      setR(x => ({ ...x, descricao }));
+      try { await repo.salvar(tarefa.id, { descricao }); }
+      catch (e) { setR(x => ({ ...x, descricao: r.descricao })); setErro('Não gravei a observação: ' + (e instanceof Error ? e.message : String(e))); }
+    },
     setDescricao: (descricao: string) => { if (podeMudarDetalhes) mudar({ descricao }); },
     maiorTitulo: d.MAIOR_TITULO,
     maiorDescricao: d.MAIOR_DESCRICAO,
@@ -772,6 +783,16 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     async escreverParecer() { await gravarParecer(); },
 
     // ---- o histórico, o mais novo em cima
+    /** quem marcou cada conta do checklist (11/12/2026) */
+    quemMarcou: tarefas.checklist.quemMarcou(tarefa?.historico || []),
+    // o marcado antes de o histórico dizer item por item foi, no mais tardar, na última mudança da descrição; o que a pessoa
+    // acabou de marcar e ainda não salvou não conta
+    marcadoEm(item: tarefas.checklist.ItemDoChecklist) {
+      const t = tarefa;
+      const nome = tarefas.checklist.nomeNoHistorico(item.texto);
+      if (!t || !tarefas.checklist.separar(t.descricao).itens.some(x => x.feito && tarefas.checklist.nomeNoHistorico(x.texto) === nome)) return '';
+      return tarefas.checklist.quemMarcou(t.historico).get(nome)?.em ?? [...t.historico].reverse().find(h => h.texto === 'Mudou a descrição')?.em ?? '';
+    },
     historico: (tarefa?.historico || []).map((h, i) => ({ id: String(i), por: h.por, quando: quando(h.em), texto: h.texto })).reverse(),
   };
 }

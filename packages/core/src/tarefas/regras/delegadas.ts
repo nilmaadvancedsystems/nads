@@ -7,6 +7,7 @@
 import { diaEmBrasilia, nomeNorm } from '../../formatos';
 import { feriadoDoDia } from './feriados';
 import { proximaOcorrencia, type Recorrencia } from './recorrencia';
+import { mudancasDoChecklist, separar as separarChecklist } from './checklist';
 
 export type Prioridade = 'baixa' | 'normal' | 'alta' | 'urgente';
 export type Status = 'pendente' | 'andamento' | 'pausada' | 'cancelada' | 'concluida';
@@ -801,12 +802,17 @@ export function historicoDaCriacao(t: Pick<TarefaDelegada, 'criadaPor' | 'respon
   return linhas;
 }
 
-/** O que mudou entre a tarefa e o rascunho salvo, uma linha por mudança (vazio = nada mudou). */
-export function historicoDaMudanca(antes: TarefaDelegada, r: Rascunho, por: string, em: string): Nota[] {
+/** O que mudou entre a tarefa e o rascunho salvo, uma linha por mudança (vazio = nada mudou); detalhado = o checklist item por item. */
+export function historicoDaMudanca(antes: TarefaDelegada, r: Rascunho, por: string, em: string, detalhado = false): Nota[] {
   const linhas: string[] = [];
   const titulo = limparTexto(r.titulo);
   if (titulo !== antes.titulo) linhas.push('Mudou o título para "' + titulo + '"');
-  if (limparTexto(r.descricao) !== antes.descricao) linhas.push('Mudou a descrição');
+  if (limparTexto(r.descricao) !== antes.descricao) {
+    const doChecklist = detalhado ? mudancasDoChecklist(antes.descricao, limparTexto(r.descricao)) : [];
+    linhas.push(...doChecklist);
+    // o texto livre mudou (ou mudou o checklist de um jeito que não tem linha própria)
+    if (!doChecklist.length || separarChecklist(limparTexto(r.descricao)).texto.trim() !== separarChecklist(antes.descricao).texto.trim()) linhas.push('Mudou a descrição');
+  }
   const clientes = r.clientes.map(clienteLimpo);
   const sairam = antes.clientes.filter(c => !clientes.some(x => mesmoCliente(x, c)));
   const entraram = clientes.filter(c => !antes.clientes.some(x => mesmoCliente(x, c)));
@@ -900,6 +906,36 @@ export function problemaDaResposta(t: Pick<TarefaDelegada, 'responsavel' | 'pare
   if (x.length > MAIOR_PARECER) return 'A resposta passou de ' + MAIOR_PARECER + ' caracteres.';
   if (t.pareceres.length >= MAIS_PARECERES) return 'A tarefa chegou ao limite de ' + MAIS_PARECERES + ' pareceres.';
   return '';
+}
+
+/** As atualizações de uma tarefa feitas por outra pessoa: quem, quando foi a última e o que fez. */
+export interface AtualizacaoDaTarefa { tarefa: TarefaDelegada; por: string; pessoa: Pessoa | null; em: string; textos: string[] }
+
+/** por quantos dias a atualização fica nas Notificações */
+export const DIAS_DA_ATUALIZACAO = 7;
+// o que já tem a sua notificação (a tarefa nova e a cobrança)
+const FORA_DAS_ATUALIZACOES = /^(Criou a tarefa$|Delegou para |Cobrou uma atualização|Respondeu à cobrança|Pediu mais \d+ minutos|Deu ok na resposta)/;
+
+/**
+ * As atualizações das tarefas da pessoa (que ela criou, faz ou vê em conjunto) feitas pelos outros nos últimos dias (Vitor,
+ * 11/12/2026: "notificar a pessoa sobre as atualizacoes daquela tarefa"): a última leva de cada tarefa, de quem mexeu por
+ * último, a mais nova primeiro. O histórico só guarda o nome de quem fez: o da própria pessoa é o que a tarefa tem no uid dela.
+ */
+export function atualizacoesDasTarefas(lista: readonly TarefaDelegada[], uid: string, nome: string, agora: string): AtualizacaoDaTarefa[] {
+  if (!uid) return [];
+  const desde = new Date(Date.parse(agora) - DIAS_DA_ATUALIZACAO * 864e5).toISOString();
+  return lista.flatMap((t): AtualizacaoDaTarefa[] => {
+    const pessoas = [t.criadaPor, t.responsavel, ...(t.participantes || [])];
+    if (pedeDocumentos(t) || !pessoas.some(p => p.uid === uid)) return [];
+    const meus = new Set([nome, ...pessoas.filter(p => p.uid === uid).map(p => p.nome)]);
+    const dosOutros = t.historico.filter(h => h.em >= desde && !meus.has(h.por) && !FORA_DAS_ATUALIZACOES.test(h.texto));
+    const ultima = dosOutros[dosOutros.length - 1];
+    if (!ultima) return [];
+    // a leva: o que a mesma pessoa fez no mesmo dia
+    const leva = dosOutros.filter(h => h.por === ultima.por && h.em.slice(0, 10) === ultima.em.slice(0, 10));
+    const textos = [...new Set(leva.map(h => h.texto).reverse())];
+    return [{ tarefa: t, por: ultima.por, pessoa: pessoas.find(p => p.nome === ultima.por) || null, em: ultima.em, textos }];
+  }).sort((a, b) => b.em.localeCompare(a.em));
 }
 
 /** Uma cobrança que a pessoa recebeu (as Notificações do Início; 16/11/2026): a tarefa, quem cobrou, quando e se ainda espera a resposta. */
@@ -1143,8 +1179,8 @@ export function comContaFeita(t: TarefaDelegada, conta: ContaDelegada, feita: bo
  * A tarefa com o rascunho salvo: os campos novos, o histórico do que mudou e a data de conclusão (concluiu agora: hoje;
  * saiu de concluída: limpa). Sem mudança, a mesma tarefa.
  */
-export function mudar(antes: TarefaDelegada, r: Rascunho, por: Pessoa, em: string): TarefaDelegada {
-  const linhas = historicoDaMudanca(antes, r, por.nome, em);
+export function mudar(antes: TarefaDelegada, r: Rascunho, por: Pessoa, em: string, detalhado = false): TarefaDelegada {
+  const linhas = historicoDaMudanca(antes, r, por.nome, em, detalhado);
   if (!linhas.length) return antes;
   const concluidaEm = r.status === 'concluida' ? (antes.status === 'concluida' ? antes.concluidaEm : em) : '';
   return {
@@ -1188,14 +1224,14 @@ export type CampoDaMudanca = typeof CAMPOS_DA_MUDANCA[number];
  * pessoa mexeu, e a data de conclusão quando o status muda), as linhas do histórico só desses campos e a tarefa já mudada.
  * Sem mudança (a pessoa voltou atrás, ou outra pessoa já tinha feito o mesmo), nada a gravar: linhas vazias.
  */
-export function gravacaoDasMudancas(antes: TarefaDelegada, m: Partial<Rascunho>, por: Pessoa, em: string): {
+export function gravacaoDasMudancas(antes: TarefaDelegada, m: Partial<Rascunho>, por: Pessoa, em: string, detalhado = false): {
   campos: Partial<Pick<TarefaDelegada, CampoDaMudanca>>; linhas: Nota[]; tarefa: TarefaDelegada;
 } {
   const r = comMudancas(antes, m);
   // quem está na tarefa em conjunto, só quem criou muda (a regra do banco também confere)
   if (por.uid !== antes.criadaPor.uid) delete r.participantes;
-  const linhas = historicoDaMudanca(antes, r, por.nome, em);
-  const tarefa = mudar(antes, r, por, em);
+  const linhas = historicoDaMudanca(antes, r, por.nome, em, detalhado);
+  const tarefa = mudar(antes, r, por, em, detalhado);
   const campos: Record<string, unknown> = {};
   for (const k of CAMPOS_DA_MUDANCA) if (JSON.stringify(tarefa[k]) !== JSON.stringify(antes[k])) campos[k] = tarefa[k];
   return { campos: campos as Partial<Pick<TarefaDelegada, CampoDaMudanca>>, linhas, tarefa };

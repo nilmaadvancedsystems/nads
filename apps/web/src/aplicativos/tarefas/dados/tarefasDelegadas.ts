@@ -4,6 +4,7 @@
 // tarefasDelegadas.firestore.ts (coleção nadsTarefasDelegadas do Entregas). As regras são do core (tarefas.delegadas).
 import { tarefas } from '@nads/core';
 import { bytesDoAnexo } from './encolherAnexo';
+import { novidadeLigada } from '../../../comum/novidades';
 
 const d = tarefas.delegadas;
 type TarefaDelegada = tarefas.delegadas.TarefaDelegada;
@@ -337,7 +338,7 @@ export function criarTarefasDelegadasMemoria(quem: () => Pessoa | null, paraQuem
       const t = daTarefa(id);
       const problema = d.problemaDaTarefa(d.comMudancas(t, mudancas));
       if (problema) throw new Error(problema);
-      trocar(d.gravacaoDasMudancas(t, mudancas, eu(), new Date().toISOString()).tarefa);
+      trocar(d.gravacaoDasMudancas(t, mudancas, eu(), new Date().toISOString(), novidadeLigada('observacao-por-pessoa')).tarefa);
     },
     async marcarVisualizada(id) {
       const t = daTarefa(id);

@@ -9,6 +9,7 @@ import { conferencia, formatos, tarefas } from '@nads/core';
 import { useEffect, useMemo, useState } from 'react';
 import { roboDePcDoUsuario } from '../../../dados/notasDoFiscal.firestore';
 import { useNotasDoRobo } from '../../../etapas/conferencia/telas/importacao/useNotasDoRobo';
+import { useNovidade } from '../../../../../comum/novidades';
 import { useModoDesenvolvedor } from '../../../../../comum/modoDesenvolvedor';
 import { useOperador } from '../../../casca/operador';
 import { useAcesso, usePerfisDeTeste } from '../../../dados/repo';
@@ -48,6 +49,10 @@ const mesNaTela = (mes: string) => mes.slice(5) + '/' + mes.slice(0, 4);
 export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: string) => void, maior: number, cliente: { codigo: number | null; nome: string } | null) {
   const disponivel = useVeOBalancete();
   const [contas, setContas] = useState<Conta[] | null>(null);
+  // em árvore, com as sintéticas (a novidade 'balancete-em-arvore'; 11/12/2026): todas as linhas do arquivo e as abertas
+  const emArvore = useNovidade('balancete-em-arvore');
+  const [arvore, setArvore] = useState<conferencia.LinhaDaArvore[]>([]);
+  const [abertas, setAbertas] = useState<ReadonlySet<string>>(() => new Set());
   const [origem, setOrigem] = useState('');
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState('');
@@ -71,6 +76,10 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
         return;
       }
       const mes = lido.dinamico ? ', saldo de ' + lido.dinamico.mes.slice(5) + '/' + lido.dinamico.mes.slice(0, 4) : '';
+      const linhas = conferencia.arvoreDoBalancete(Object.values(lido.contas));
+      setArvore(linhas);
+      // começa com os grupos do alto abertos (Ativo, Passivo…) e o resto fechado
+      setAbertas(new Set(linhas.filter(x => x.conta.sintetica && x.profundidade === 0).map(x => x.conta.codigo)));
       setContas(lista); setOrigem(rotulo || f.name + mes); setMarcadas({}); setBusca(''); setSoComSaldo(true); setRemovidas(new Set());
     } catch (e) {
       setErro('Não deu para ler o arquivo' + (e instanceof Error && e.message ? ': ' + e.message : '.'));
@@ -116,6 +125,19 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
     return contas.filter(x => (x.codigo in marcadas) || (!removidas.has(x.codigo) && (!soComSaldo || Math.abs(x.valor) >= 0.005) && (!q || x.codigo.includes(q) || semAcento(x.nome).includes(q))));
   }, [contas, busca, soComSaldo, marcadas, removidas]);
 
+  // as linhas da árvore: as sintéticas que têm alguma conta para mostrar; a fechada esconde as de baixo (buscando, tudo aberto)
+  const linhasDaArvore = useMemo(() => {
+    if (!emArvore) return [];
+    const mostra = new Set(visiveis.map(x => x.codigo));
+    const comFilha = new Map<string, number>();
+    for (const l of arvore) if (mostra.has(l.conta.codigo)) for (const p of l.pais) comFilha.set(p, (comFilha.get(p) ?? 0) + 1);
+    const buscando = !!busca.trim();
+    return arvore.filter(l => (l.conta.sintetica ? comFilha.has(l.conta.codigo) : mostra.has(l.conta.codigo)) && (buscando || l.pais.every(p => abertas.has(p))))
+      .map(l => ({ ...l, quantas: comFilha.get(l.conta.codigo) ?? 0, aberta: buscando || abertas.has(l.conta.codigo) }));
+  }, [emArvore, arvore, visiveis, abertas, busca]);
+  const sinteticas = arvore.filter(l => l.conta.sintetica).map(l => l.conta.codigo);
+  const tudoAberto = sinteticas.length > 0 && sinteticas.every(c => abertas.has(c));
+
   const alternar = (codigo: string) => setMarcadas(m => {
     const novo = { ...m };
     if (codigo in novo) delete novo[codigo]; else novo[codigo] = '';
@@ -148,6 +170,10 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
     disponivel,
     aberto: !!contas, lendo, erro, origem, total: contas?.length ?? 0, visiveis, marcadas, noChecklist,
     quantasNoChecklist: contas ? contas.filter(x => noChecklist.has(x.codigo)).length : 0,
+    /** a árvore do balancete (null: a lista solta de antes) */
+    arvore: emArvore ? linhasDaArvore : null,
+    abrirOuFechar: (codigo: string) => setAbertas(s => { const n = new Set(s); if (!n.delete(codigo)) n.add(codigo); return n; }),
+    tudoAberto, abrirTudo: () => setAbertas(tudoAberto ? new Set() : new Set(sinteticas)),
     removidas: removidas.size,
     remover: (codigo: string) => setRemovidas(s => new Set(s).add(codigo)),
     voltarRemovidas: () => setRemovidas(new Set()),

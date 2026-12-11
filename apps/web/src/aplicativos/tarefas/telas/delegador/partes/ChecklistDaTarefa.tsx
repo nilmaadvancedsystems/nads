@@ -5,6 +5,8 @@
 import { tarefas } from '@nads/core';
 import { BotaoIcone, Icone, MenuSuspenso, useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useNovidade } from '../../../../../comum/novidades';
+import { useQuemObserva } from './useQuemObserva';
 
 const c = tarefas.checklist;
 type Item = tarefas.checklist.ItemDoChecklist;
@@ -35,11 +37,15 @@ export function RotuloComChecklist({ rotulo, htmlFor, descricao, onMudar, acoes,
  * mais separados"): em cima o código (clica e copia), o nome da conta e o saldo com o D/C; embaixo a observação inteira, que
  * quebra linha. Quem muda escreve só a observação; o texto gravado continua "Revisar 10101 Caixa (155.264,37 D): …".
  */
-function ItemDeConta({ conta, feito, onFeito, onObservacao, onTirar, campo, onEnter, quem }: {
+function ItemDeConta({ conta, feito, onFeito, onObservacao, onMinhaObservacao, onTirar, campo, onEnter, quem, marcou }: {
+  /** quem marcou e quando */ marcou?: { por: string; em: string };
+  /** só para ler, mas quem recebe escreve a observação dele (grava ao sair do campo) */ onMinhaObservacao?: (obs: string) => void;
   conta: tarefas.checklist.ContaDoItem; feito: boolean; onFeito?: (v: boolean) => void; onObservacao?: (obs: string) => void; onTirar?: () => void;
   campo?: (el: HTMLTextAreaElement | null) => void; onEnter?: () => void; quem?: ReactNode;
 }) {
   const { toast } = useRetorno();
+  // a que já está separada aparece separada mesmo com a novidade desligada (senão o código da marca apareceria no texto)
+  const separada = useQuemObserva().ligado || conta.observacao.includes('@obs{');
   const copiar = () => {
     const ok = () => toast('Conta ' + conta.codigo + ' copiada.');
     // sem a permissão da área de transferência (a aba sem foco, o navegador de dentro de um app): o jeito antigo, por uma caixa escondida
@@ -73,7 +79,9 @@ function ItemDeConta({ conta, feito, onFeito, onObservacao, onTirar, campo, onEn
             R$ {conta.saldo}{conta.dc ? ' ' + conta.dc : ''}
           </span>
         </div>
-        {onObservacao
+        {separada
+          ? <ObservacoesPorPessoa conta={conta} marcou={feito ? marcou : undefined} onMudar={onObservacao} onMinha={onMinhaObservacao} campo={campo} onEnter={onEnter} />
+          : onObservacao
           ? <textarea ref={el => { caixa.current = el; campo?.(el); }} rows={1} className="tdl-cc-obs" value={conta.observacao} placeholder="Observação"
               aria-label={'Observação da conta ' + conta.codigo} maxLength={MAIOR_ITEM}
               onChange={e => onObservacao(e.target.value)}
@@ -83,6 +91,86 @@ function ItemDeConta({ conta, feito, onFeito, onObservacao, onTirar, campo, onEn
       {quem}
       {onTirar && <BotaoIcone pequeno icone="x" titulo={'Tirar a conta ' + conta.codigo} onClick={onTirar} />}
     </li>
+  );
+}
+
+/**
+ * A observação de cada pessoa na conta (Vitor, 11/12/2026: "Tem observacoes que eu faco e que clara faz, tem como separar isso?"):
+ * dentro de um dropdown no item ("deixe em dropdown no check"), com quem marcou; fechado, as fotos de quem escreveu. Cada um escreve só a sua; a dos outros é para ler. A de antes não diz de quem é: fica sem autor até
+ * quem muda a tarefa escolher no menu.
+ */
+function ObservacoesPorPessoa({ conta, marcou, onMudar, onMinha, campo, onEnter }: {
+  marcou?: { por: string; em: string };
+  conta: tarefas.checklist.ContaDoItem; onMudar?: (obs: string) => void; onMinha?: (obs: string) => void;
+  campo?: (el: HTMLTextAreaElement | null) => void; onEnter?: () => void;
+}) {
+  const { eu, equipe, de } = useQuemObserva();
+  const { semAutor, porPessoa } = c.observacoesDaConta(conta.observacao);
+  const foto = (uid: string) => { const p = de(uid); return <span className="pessoa-foto tdl-obs-foto" aria-hidden="true">{p.foto ? <img src={p.foto} alt="" /> : p.iniciais}</span>; };
+  const minha = porPessoa.find(x => x.uid === eu?.uid)?.texto || '';
+  const outras = porPessoa.filter(x => x.uid !== eu?.uid);
+  const escrever = onMudar ?? onMinha;
+  const [aberto, setAberto] = useState(false);
+  const quantas = (semAutor ? 1 : 0) + outras.length + (minha ? 1 : 0);
+  if (!quantas && !marcou && !escrever) return null;
+  return (
+    <>
+    <button type="button" className={'tdl-obs-abrir' + (aberto ? ' aberto' : '')} aria-expanded={aberto} onClick={() => setAberto(v => !v)}>
+      <Icone nome="caretDown" />
+      {porPessoa.length > 0 && <span className="tdl-obs-fotos">{porPessoa.map(x => <span key={x.uid} title={de(x.uid).nome}>{foto(x.uid)}</span>)}</span>}
+      {quantas ? quantas + (quantas > 1 ? ' observações' : ' observação') : marcou ? 'Quem fez' : 'Escrever observação'}
+      {marcou && <span className="tdl-obs-marcou"><Icone nome="check" />{marcou.por.split(' ')[0]}</span>}
+    </button>
+    {aberto && <div className="tdl-obs-lista">
+      {marcou && <p className="tdl-obs-feito"><Icone nome="check" />Marcado por <b>{marcou.por}</b> em {new Date(marcou.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</p>}
+      {semAutor && (
+        <div className="tdl-obs">
+          {onMudar && eu
+            ? <MenuSuspenso rotulo={<><span className="tdl-check-quem-vazio tdl-obs-foto" aria-hidden="true"><Icone nome="usuario" /></span>De quem?</>} className="tdl-obs-quem tdl-obs-semdono" titulo="De quem é esta observação"
+                dica="Escolher quem escreveu" flutuante largura={240}
+                itens={equipe.map(u => ({ rotulo: u.nome + (u.voce ? ' (você)' : ''), onClick: () => onMudar(c.comAutor(conta.observacao, u.uid)) }))} />
+            : <span className="tdl-obs-quem"><span className="tdl-check-quem-vazio tdl-obs-foto" aria-hidden="true"><Icone nome="usuario" /></span>Sem autor</span>}
+          <p className="tdl-cc-obs">{semAutor}</p>
+        </div>
+      )}
+      {outras.map(x => (
+        <div key={x.uid} className="tdl-obs">
+          <span className="tdl-obs-quem" title={de(x.uid).nome}>{foto(x.uid)}{de(x.uid).primeiro}</span>
+          <p className="tdl-cc-obs">{x.texto}</p>
+        </div>
+      ))}
+      {eu && (escrever || minha) && (
+        <div className="tdl-obs">
+          <span className="tdl-obs-quem" title={de(eu.uid).nome}>{foto(eu.uid)}Você</span>
+          {escrever
+            ? <MinhaObservacao valor={minha} conta={conta.codigo} aoSair={!onMudar} campo={campo} onEnter={onEnter}
+                onMudar={t => escrever(c.comObservacaoDe(conta.observacao, eu.uid, t))} />
+            : <p className="tdl-cc-obs">{minha}</p>}
+        </div>
+      )}
+    </div>}
+    </>
+  );
+}
+
+/** A caixa da própria observação: guarda o que se digita (o texto gravado perde o espaço do fim); aoSair = só grava ao sair dela. */
+function MinhaObservacao({ valor, conta, aoSair, onMudar, campo, onEnter }: {
+  valor: string; conta: string; aoSair: boolean; onMudar: (t: string) => void; campo?: (el: HTMLTextAreaElement | null) => void; onEnter?: () => void;
+}) {
+  const [texto, setTexto] = useState(valor);
+  const [veio, setVeio] = useState(valor);
+  const caixa = useRef<HTMLTextAreaElement | null>(null);
+  if (valor !== veio) {
+    setVeio(valor);
+    if (texto.replace(/\s+/g, ' ').trim() !== valor) setTexto(valor);
+  }
+  useEffect(() => { const el = caixa.current; if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }, [texto]);
+  return (
+    <textarea ref={el => { caixa.current = el; campo?.(el); }} rows={1} className="tdl-cc-obs" value={texto} placeholder="Escrever a sua observação"
+      aria-label={'Sua observação da conta ' + conta} maxLength={MAIOR_ITEM}
+      onChange={e => { setTexto(e.target.value); if (!aoSair) onMudar(e.target.value); }}
+      onBlur={() => { if (aoSair && texto.trim() !== valor) onMudar(texto); }}
+      onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (aoSair) e.currentTarget.blur(); else onEnter?.(); } }} />
   );
 }
 
@@ -125,9 +213,15 @@ function QuemDoItem({ pessoas, quem, onQuem }: { pessoas: readonly PessoaDoItem[
   );
 }
 
-export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], escolheQuem = false, podeMarcar, onMarcar }: { descricao: string; onMudar?: (descricao: string) => void; maior?: number;
+export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], escolheQuem = false, podeMarcar, onMarcar, onObservar, quemMarcou, marcadoEm = () => '' }: { descricao: string; onMudar?: (descricao: string) => void; maior?: number;
   /** só para ler, mas quem recebe marca o check dos itens dele (10/12/2026) */
   podeMarcar?: (item: Item) => boolean; onMarcar?: (i: number, feito: boolean) => void;
+  /** quem recebe escreve a observação dele na conta: o texto novo do item inteiro */
+  onObservar?: (i: number, textoDoItem: string) => void;
+  /** quem marcou cada conta e quando, pelo código */
+  /** quando o item foi marcado ('' = não se sabe): o feito some 24 horas depois */
+  marcadoEm?: (item: Item) => string;
+  quemMarcou?: ReadonlyMap<string, { por: string; em: string }>;
   /** a tarefa em conjunto: as pessoas que podem responder por cada item (vazio: sem o responsável); escolheQuem = quem criou, que escolhe */
   pessoas?: readonly PessoaDoItem[]; escolheQuem?: boolean }) {
   const { texto, itens } = c.separar(descricao);
@@ -141,15 +235,28 @@ export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], esc
     if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
     setFoco(null);
   }, [foco, itens.length]);
+  // os feitos apagados e embaixo; os de mais de 24 horas saem da vista (a novidade 'checklist-feitas-descem'; 11/12/2026)
+  const descem = useNovidade('checklist-feitas-descem');
+  const [verSumidos, setVerSumidos] = useState(false);
   if (!itens.length) return null;
+  const ordem = c.emOrdem(itens, marcadoEm, Date.now());
+  const naTela = descem ? [...ordem.pendentes, ...ordem.feitos, ...(verSumidos ? ordem.sumidos : [])] : itens.map((item, i) => ({ item, i }));
+  const sumidos = descem && ordem.sumidos.length > 0 && (
+    <button type="button" className="btn btn-ghost btn-sm tdl-check-sumidos" aria-expanded={verSumidos} onClick={() => setVerSumidos(v => !v)}>
+      {verSumidos ? 'Esconder as feitas há mais de 24 horas' : ordem.sumidos.length === 1 ? 'Ver 1 feita há mais de 24 horas' : 'Ver ' + ordem.sumidos.length + ' feitas há mais de 24 horas'}
+    </button>
+  );
+  const classe = 'tdl-checklist' + (descem ? ' feitas-descem' : '');
 
   if (!onMudar) return (
-    <ul className="tdl-checklist so-ler" aria-label="Checklist">
-      {itens.map((it, i) => {
+    <>
+    <ul className={classe + ' so-ler'} aria-label="Checklist">
+      {naTela.map(({ item: it, i }) => {
         const conta = c.contaDoItem(it.texto);
         const quem = pessoas.length ? <QuemDoItem pessoas={pessoas} quem={it.quem} /> : null;
         const marca = !!onMarcar && !!podeMarcar?.(it);
-        if (conta) return <ItemDeConta key={i} conta={conta} feito={it.feito} quem={quem} onFeito={marca ? v => onMarcar(i, v) : undefined} />;
+        if (conta) return <ItemDeConta key={i} conta={conta} marcou={quemMarcou?.get(c.nomeNoHistorico(it.texto))} feito={it.feito} quem={quem} onFeito={marca ? v => onMarcar(i, v) : undefined}
+          onMinhaObservacao={marca && onObservar ? obs => onObservar(i, c.itemComObservacao(conta, obs)) : undefined} />;
         return (
           <li key={i} className={it.feito ? 'feito' : ''}>
             <input type="checkbox" checked={it.feito} disabled={!marca} onChange={marca ? e => onMarcar(i, e.target.checked) : undefined} aria-label={it.texto || 'Item ' + (i + 1)} />
@@ -159,6 +266,8 @@ export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], esc
         );
       })}
     </ul>
+    {sumidos}
+    </>
   );
 
   const gravar = (novos: Item[]) => {
@@ -178,12 +287,12 @@ export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], esc
 
   return (
     <div className="tdl-checklist-caixa">
-      <ul className="tdl-checklist" aria-label="Checklist">
-        {itens.map((it, i) => {
+      <ul className={classe} aria-label="Checklist">
+        {naTela.map(({ item: it, i }) => {
           const conta = c.contaDoItem(it.texto);
           const quem = pessoas.length ? <QuemDoItem pessoas={pessoas} quem={it.quem} onQuem={escolheQuem ? u => trocar(i, { quem: u }) : undefined} /> : null;
           if (conta) return (
-            <ItemDeConta key={i} conta={conta} feito={it.feito} quem={quem} onFeito={v => trocar(i, { feito: v })}
+            <ItemDeConta key={i} conta={conta} marcou={quemMarcou?.get(c.nomeNoHistorico(it.texto))} feito={it.feito} quem={quem} onFeito={v => trocar(i, { feito: v })}
               onObservacao={obs => trocar(i, { texto: c.itemComObservacao(conta, obs) })} onTirar={() => tirar(i)} onEnter={() => inserir(i)}
               campo={el => { campos.current[i] = el as unknown as HTMLInputElement; }} />
           );
@@ -204,6 +313,7 @@ export function ChecklistDaTarefa({ descricao, onMudar, maior, pessoas = [], esc
           );
         })}
       </ul>
+      {sumidos}
       <button type="button" className="btn btn-ghost btn-sm tdl-check-mais" onClick={() => inserir(itens.length - 1)}>
         <Icone nome="plus" />Adicionar item
       </button>

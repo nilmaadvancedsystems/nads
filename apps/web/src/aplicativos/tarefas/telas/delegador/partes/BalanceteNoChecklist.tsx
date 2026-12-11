@@ -92,32 +92,11 @@ export function PainelDoBalancete({ vm }: { vm: BalanceteNoChecklistVm }) {
   // o andamento do robô (a barra, a fila, o erro e o Cancelar), o mesmo da Importação
   const robo = v && v.robo.disponivel && <RoboDoFiscal r={v.robo} />;
   const erro = vm.erro && <p className="tdl-balancete-erro" role="alert"><Icone nome="alert" />{vm.erro}</p>;
-  if (!vm.aberto) return <><PeriodoDoVitor vm={vm} />{robo}{erro}</>;
-  return (
-    <>
-      <PeriodoDoVitor vm={vm} />
-      <section className={'tdl-balancete' + (cheio ? ' tdl-balancete-cheio' : '')} aria-label="Contas do balancete">
-        <header className="tdl-balancete-topo">
-          <Icone nome="landmark" />
-          <strong>Contas para revisar</strong>
-          {/* só o período (Vitor, 04/12/2026: "deixa só o período escrito"; a empresa e o total de contas saíram) */}
-          <span className="fraco tdl-balancete-origem" title={vm.origem}>{vm.origem}</span>
-          <BotaoIcone pequeno icone={cheio ? 'minimizar' : 'maximizar'} titulo={cheio ? 'Sair da tela cheia' : 'Ver o balancete em tela cheia'} onClick={() => setCheio(x => !x)} />
-          <BotaoIcone pequeno icone="x" titulo="Fechar o balancete (o checklist fica como está)" onClick={() => { setCheio(false); vm.fechar(); }} />
-        </header>
-        {robo}
-        <div className="tdl-balancete-filtros">
-          <input type="search" value={vm.busca} placeholder="Procurar pelo código ou pelo nome da conta" aria-label="Procurar a conta"
-            onChange={e => vm.setBusca(e.target.value)} />
-          <label className="tdl-balancete-so"><input type="checkbox" checked={vm.soComSaldo} onChange={e => vm.setSoComSaldo(e.target.checked)} />Só com saldo</label>
-        </div>
-        {vm.visiveis.length ? (
-          <ul className="tdl-balancete-lista">
-            {vm.visiveis.map(x => {
+  const linhaDaConta = (x: BalanceteNoChecklistVm['visiveis'][number], fundo: number) => {
               const marcada = x.codigo in vm.marcadas;
               const ja = vm.noChecklist.has(x.codigo);
               return (
-                <li key={x.codigo} className={marcada ? 'marcada' : ja ? 'no-checklist' : ''}>
+                <li key={x.codigo} className={marcada ? 'marcada' : ja ? 'no-checklist' : ''} style={fundo ? { paddingLeft: 6 + fundo * 18 } : undefined}>
                   <label className="tdl-balancete-conta" title={ja ? 'Já está no checklist' : undefined}>
                     <input type="checkbox" checked={marcada || ja} disabled={ja} onChange={() => vm.alternar(x.codigo)} aria-label={'Revisar ' + x.codigo + ' ' + x.nome} />
                     <span className="num tdl-balancete-codigo">{x.codigo}</span>
@@ -147,7 +126,44 @@ export function PainelDoBalancete({ vm }: { vm: BalanceteNoChecklistVm }) {
                   )}
                 </li>
               );
-            })}
+  };
+  if (!vm.aberto) return <><PeriodoDoVitor vm={vm} />{robo}{erro}</>;
+  return (
+    <>
+      <PeriodoDoVitor vm={vm} />
+      <section className={'tdl-balancete' + (vm.arvore ? ' em-arvore' : '') + (cheio ? ' tdl-balancete-cheio' : '')} aria-label="Contas do balancete">
+        <header className="tdl-balancete-topo">
+          <Icone nome="landmark" />
+          <strong>Contas para revisar</strong>
+          {/* só o período (Vitor, 04/12/2026: "deixa só o período escrito"; a empresa e o total de contas saíram) */}
+          <span className="fraco tdl-balancete-origem" title={vm.origem}>{vm.origem}</span>
+          <BotaoIcone pequeno icone={cheio ? 'minimizar' : 'maximizar'} titulo={cheio ? 'Sair da tela cheia' : 'Ver o balancete em tela cheia'} onClick={() => setCheio(x => !x)} />
+          <BotaoIcone pequeno icone="x" titulo="Fechar o balancete (o checklist fica como está)" onClick={() => { setCheio(false); vm.fechar(); }} />
+        </header>
+        {robo}
+        <div className="tdl-balancete-filtros">
+          <input type="search" value={vm.busca} placeholder="Procurar pelo código ou pelo nome da conta" aria-label="Procurar a conta"
+            onChange={e => vm.setBusca(e.target.value)} />
+          <label className="tdl-balancete-so"><input type="checkbox" checked={vm.soComSaldo} onChange={e => vm.setSoComSaldo(e.target.checked)} />Só com saldo</label>
+          {vm.arvore && <button type="button" className="btn btn-ghost btn-sm" onClick={vm.abrirTudo}>{vm.tudoAberto ? 'Fechar tudo' : 'Abrir tudo'}</button>}
+        </div>
+        {vm.visiveis.length ? (
+          <ul className="tdl-balancete-lista">
+            {vm.arvore ? vm.arvore.map(l => {
+              const x = l.conta;
+              if (!x.sintetica) return linhaDaConta(x, l.profundidade);
+              return (
+                <li key={'s' + x.codigo} className={'tdl-balancete-grupo' + (l.profundidade ? '' : ' alto')} style={{ paddingLeft: 6 + l.profundidade * 18 }}>
+                  <button type="button" aria-expanded={l.aberta} onClick={() => vm.abrirOuFechar(x.codigo)}>
+                    <Icone nome="caretDown" />
+                    <span className="num tdl-balancete-codigo">{x.codigo}</span>
+                    <span className="tdl-balancete-nome" title={x.nome}>{x.nome}</span>
+                    <span className="badge badge-suave num">{l.quantas}</span>
+                    <span className={'num tdl-balancete-valor dc-' + x.dc.toLowerCase()}>{saldo(x.valor, x.dc)}</span>
+                  </button>
+                </li>
+              );
+            }) : vm.visiveis.map(x => linhaDaConta(x, 0))}
           </ul>
         ) : <p className="fraco tdl-balancete-vazio">{vm.busca.trim() ? 'Nenhuma conta com "' + vm.busca.trim() + '".' : 'Nenhuma conta com saldo.'}</p>}
         {erro}

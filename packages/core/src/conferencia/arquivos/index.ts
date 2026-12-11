@@ -284,6 +284,8 @@ export function lerBalancete(rows: Linhas): Record<string, Conta> {
     ordem.push({ codigo: mt[1], indent });
   }
   ordem.forEach((o, i) => { const prox = ordem[i + 1]; m[o.codigo].sintetica = !!(prox && prox.indent > o.indent); });
+  // o nível vai à parte, sem mudar as contas: a lista do plano (e o que se grava) continua igual
+  ordem.forEach(o => Object.defineProperty(m[o.codigo], 'nivel', { value: o.indent, enumerable: false }));
   return m;
 }
 
@@ -348,8 +350,26 @@ export function lerBalanceteDinamicoComoContas(rows: Linhas): { contas: Record<s
     const prox = linhas[i + 1];
     const sintetica = !!cla && !!prox && cCla >= 0 && String(prox[cCla] ?? '').trim().startsWith(cla + '.');
     m[codigo] = { codigo, nome: nome.slice(0, 70), valor: Math.abs(saldo), dc: saldo < 0 ? 'C' : 'D', grupo: grupoAtual || 'Outros', ordem: i, sintetica };
+    Object.defineProperty(m[codigo], 'nivel', { value: cla ? cla.split('.').length - 1 : 0, enumerable: false });
   });
   return { contas: m, mes: ultimo.mes };
+}
+
+/** Uma linha do balancete em árvore: a conta, quantas sintéticas estão em cima dela e os códigos delas. */
+export interface LinhaDaArvore { conta: Conta; profundidade: number; pais: string[] }
+
+/**
+ * O balancete em árvore, na ordem do plano (Vitor, 11/12/2026: "podia aparecer tbm as sinteticas… deixa no esquema de dropdown de
+ * contas"): cada conta embaixo da sintética dela, pelo nível do arquivo.
+ */
+export function arvoreDoBalancete(contas: readonly Conta[]): LinhaDaArvore[] {
+  const pilha: Conta[] = [];
+  return [...contas].sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0)).map(conta => {
+    while (pilha.length && (pilha[pilha.length - 1].nivel ?? 0) >= (conta.nivel ?? 0)) pilha.pop();
+    const linha = { conta, profundidade: pilha.length, pais: pilha.map(p => p.codigo) };
+    if (conta.sintetica) pilha.push(conta);
+    return linha;
+  });
 }
 
 /** O balancete normal ([código] na descrição) ou o dinâmico (uma coluna por mês). */

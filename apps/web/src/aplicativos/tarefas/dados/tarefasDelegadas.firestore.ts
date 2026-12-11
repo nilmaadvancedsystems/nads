@@ -222,7 +222,7 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       const problema = d.problemaDaTarefa(d.comMudancas(antes, mudancas));
       if (problema) throw new Error(problema);
       const em = new Date().toISOString();
-      const { campos, linhas, tarefa: t } = d.gravacaoDasMudancas(antes, mudancas, por, em);
+      const { campos, linhas, tarefa: t } = d.gravacaoDasMudancas(antes, mudancas, por, em, novidadeLigada('observacao-por-pessoa'));
       if (!linhas.length) return;
       await updateDoc(doc(db, COLECAO, id), {
         // pessoas: quem criou, o responsável e os marcados da tarefa em conjunto (a lista de cada um busca por ele)

@@ -16,6 +16,8 @@ export interface Conta {
   dc: 'D' | 'C';
   grupo: Grupo;
   sintetica?: boolean;
+  /** a profundidade no plano do arquivo (o recuo ou os pontos da classificação): só serve para comparar com a de cima */
+  nivel?: number;
   /** saldo atual (coluna H) */
   valor: number;
   /** posição no plano de contas importado */

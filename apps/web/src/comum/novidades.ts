@@ -147,6 +147,16 @@ export const NOVIDADES = {
   'certificado-em-popup': { desde: '10/12/2026', aprovada: false },
   /** o botão Atualizações do Início, com as apresentações da corujinha, para o Desenvolvedor (Vitor, 10/12/2026) */
   'atualizacoes': { desde: '10/12/2026', aprovada: true }, // na final, só para o Desenvolvedor (Vitor, 10/12/2026)
+  /** no checklist do balancete, a observação de cada pessoa separada (Vitor, 11/12/2026: "Tem observacoes que eu faco e que clara faz,
+   *  tem como separar isso?"): só no dev */
+  'observacao-por-pessoa': { desde: '11/12/2026', aprovada: false },
+  /** as atualizações das tarefas da pessoa feitas pelos outros, em destaque nas Notificações (Vitor, 11/12/2026: "notificar a pessoa
+   *  sobre as atualizacoes daquela tarefa, destacando na aba de notificacoes"): só no dev */
+  'atualizacao-da-tarefa': { desde: '11/12/2026', aprovada: false },
+  /** o balancete do checklist em árvore, com as sintéticas que abrem e fecham (Vitor, 11/12/2026): só no dev */
+  'balancete-em-arvore': { desde: '11/12/2026', aprovada: false },
+  /** no checklist, o item marcado apaga, desce e some 24 horas depois (Vitor, 11/12/2026: "deixar superior apenas as pendentes"): só no dev */
+  'checklist-feitas-descem': { desde: '11/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

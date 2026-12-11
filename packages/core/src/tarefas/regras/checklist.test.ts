@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contaDoItem, itemComObservacao, itemDaConta, juntar, MAIOR_ITEM, progresso, separar } from './checklist';
+import { contaDoItem, itemComObservacao, itemDaConta, juntar, MAIOR_ITEM, progresso, separar, comAutor, comObservacaoDe, emOrdem, mudancasDoChecklist, observacoesDaConta, quemMarcou } from './checklist';
 
 describe('o checklist nos Detalhes da tarefa', () => {
   it('sem itens, a descrição fica como está', () => {
@@ -74,5 +74,52 @@ describe('o responsável de cada item na tarefa em conjunto (10/12/2026)', () =>
     const conta = separar(juntar('', [{ feito: false, texto: 'Revisar 10101 Caixa (1,00 D): ver', quem: 'u-9' }])).itens[0];
     expect(contaDoItem(conta.texto)?.codigo).toBe('10101');
     expect(conta.quem).toBe('u-9');
+  });
+});
+
+describe('a observação de cada pessoa na conta (11/12/2026)', () => {
+  it('cada um tem a sua, e mudar uma não mexe na do outro', () => {
+    let o = comObservacaoDe('Pedir aplicações', 'clara', 'Já pedi');
+    o = comObservacaoDe(o, 'vitor', 'Muito alto');
+    expect(observacoesDaConta(o)).toEqual({ semAutor: 'Pedir aplicações', porPessoa: [{ uid: 'clara', texto: 'Já pedi' }, { uid: 'vitor', texto: 'Muito alto' }] });
+    expect(comObservacaoDe(o, 'vitor', '')).toBe('Pedir aplicações @obs{clara} Já pedi');
+    expect(observacoesDaConta(comAutor(o, 'vitor'))).toEqual({ semAutor: '', porPessoa: [{ uid: 'clara', texto: 'Já pedi' }, { uid: 'vitor', texto: 'Pedir aplicações Muito alto' }] });
+  });
+  it('a de antes continua sem autor, e a marca escrita à mão não vira outra pessoa', () => {
+    expect(observacoesDaConta('não zera')).toEqual({ semAutor: 'não zera', porPessoa: [] });
+    expect(comObservacaoDe('', 'vitor', 'oi @obs{clara} tchau')).toBe('@obs{vitor} oi tchau');
+  });
+  it('vai e volta pela descrição, sem cortar a do outro e com o responsável da linha', () => {
+    const o = comObservacaoDe(comObservacaoDe('', 'u1', 'a'.repeat(290)), 'u2', 'b'.repeat(290));
+    const conta = contaDoItem('Revisar 10101 Caixa (1,00 D)')!;
+    const item = separar(juntar('', [{ feito: false, texto: itemComObservacao(conta, o), quem: 'u9' }])).itens[0];
+    expect(item.quem).toBe('u9');
+    expect(observacoesDaConta(contaDoItem(item.texto)!.observacao).porPessoa.map(x => x.texto.length)).toEqual([290, 290]);
+  });
+});
+
+describe('quem fez o quê no checklist (11/12/2026)', () => {
+  const antes = '- [ ] Revisar 10101 Caixa (1,00 D): ver\n- [x] Revisar 11003 Banco (2,00 D)';
+  it('uma linha por mudança, sem a marca de quem escreveu', () => {
+    expect(mudancasDoChecklist(antes, '- [x] Revisar 10101 Caixa (1,00 D): ver @obs{u1} Muito alto\n- [x] Revisar 11003 Banco (2,00 D)'))
+      .toEqual(['Marcou 10101 Caixa', 'Observou em 10101 Caixa: Muito alto']);
+    expect(mudancasDoChecklist(antes, '- [ ] Revisar 10101 Caixa (1,00 D): ver\n- [ ] Ligar')).toEqual(['Incluiu Ligar', 'Tirou 11003 Banco']);
+    expect(mudancasDoChecklist(antes, antes)).toEqual([]);
+  });
+  it('quem marcou por último; desmarcou, some', () => {
+    const h = [{ por: 'Clara', em: '1', texto: 'Marcou 10101 Caixa' }, { por: 'Clara', em: '2', texto: 'Marcou 11003 Banco' }, { por: 'Vitor', em: '3', texto: 'Desmarcou 11003 Banco' }];
+    expect([...quemMarcou(h)]).toEqual([['10101 Caixa', { por: 'Clara', em: '1' }]]);
+  });
+});
+
+describe('os feitos descem e somem em 24 horas (11/12/2026)', () => {
+  it('pendentes em cima, feitos embaixo, e o marcado há mais de um dia fora da vista', () => {
+    const agora = Date.parse('2026-12-11T12:00:00Z');
+    const itens = [{ feito: true, texto: 'a' }, { feito: false, texto: 'b' }, { feito: true, texto: 'c' }, { feito: true, texto: 'd' }];
+    const quando: Record<string, string> = { a: '2026-12-10T11:00:00Z', c: '2026-12-10T13:00:00Z', d: '' };
+    const o = emOrdem(itens, x => quando[x.texto] ?? '', agora);
+    expect(o.pendentes.map(x => x.i)).toEqual([1]);
+    expect(o.feitos.map(x => x.i)).toEqual([2, 3]);
+    expect(o.sumidos.map(x => x.i)).toEqual([0]);
   });
 });

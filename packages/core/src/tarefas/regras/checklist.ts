@@ -84,5 +84,111 @@ export function contaDoItem(texto: string): ContaDoItem | null {
 export function itemComObservacao(conta: ContaDoItem, observacao: string): string {
   const obs = observacao.replace(/\s*\n\s*/g, ' ');
   const texto = 'Revisar ' + conta.codigo + (conta.nome ? ' ' + conta.nome : '') + ' (' + conta.saldo + (conta.dc ? ' ' + conta.dc : '') + ')' + (obs.trim() ? ': ' + obs : '');
-  return texto.slice(0, MAIOR_ITEM);
+  // com a observação de cada pessoa, cortar no fim comeria a de outra: ali cada uma tem o seu limite
+  return AUTOR.test(obs) ? texto : texto.slice(0, MAIOR_ITEM);
+}
+
+/** a marca que começa a observação de cada pessoa, dentro da observação da conta: "@obs{uid} texto" */
+const AUTOR = /@obs\{([A-Za-z0-9_-]{1,128})\}/;
+
+/** A observação da conta por pessoa: a sem autor (a de antes, que não diz quem escreveu) e a de cada um, na ordem. */
+export interface ObservacoesDaConta { semAutor: string; porPessoa: { uid: string; texto: string }[] }
+
+/**
+ * A observação separada por quem escreveu (Vitor, 11/12/2026: "Tem observacoes que eu faco e que clara faz, tem como separar
+ * isso?"): "olhar @obs{u1} Muito alto @obs{u2} Conferido" → a sem autor "olhar", a da u1 e a da u2.
+ */
+export function observacoesDaConta(observacao: string): ObservacoesDaConta {
+  const partes = (observacao || '').split(new RegExp(AUTOR.source, 'g'));
+  const porPessoa: ObservacoesDaConta['porPessoa'] = [];
+  for (let i = 1; i < partes.length; i += 2) {
+    const texto = partes[i + 1].trim();
+    const ja = porPessoa.find(x => x.uid === partes[i]);
+    if (ja) ja.texto = [ja.texto, texto].filter(Boolean).join(' ');
+    else porPessoa.push({ uid: partes[i], texto });
+  }
+  return { semAutor: partes[0].trim(), porPessoa };
+}
+
+/** As observações de volta para o texto da conta (a vazia sai; a sem autor vem primeiro). */
+export function juntarObservacoes({ semAutor, porPessoa }: ObservacoesDaConta): string {
+  // quem escrever a própria marca no texto não se passa por outra pessoa; e o limite é o de cada um
+  const limpo = (t: string) => t.replace(new RegExp(AUTOR.source, 'g'), '').replace(/\s+/g, ' ').trim().slice(0, MAIOR_ITEM);
+  return [limpo(semAutor), ...porPessoa.filter(x => limpo(x.texto)).map(x => '@obs{' + x.uid + '} ' + limpo(x.texto))].filter(Boolean).join(' ');
+}
+
+/** A observação com a de uma pessoa trocada (vazia: tirada); as dos outros ficam como estão. */
+export function comObservacaoDe(observacao: string, uid: string, texto: string): string {
+  const o = observacoesDaConta(observacao);
+  const ja = o.porPessoa.some(x => x.uid === uid);
+  return juntarObservacoes({ ...o, porPessoa: ja ? o.porPessoa.map(x => (x.uid === uid ? { uid, texto } : x)) : [...o.porPessoa, { uid, texto }] });
+}
+
+/** A sem autor passa a ser da pessoa (se ela já tinha uma, as duas se juntam). */
+export function comAutor(observacao: string, uid: string): string {
+  const o = observacoesDaConta(observacao);
+  const dela = o.porPessoa.find(x => x.uid === uid)?.texto || '';
+  return comObservacaoDe(juntarObservacoes({ ...o, semAutor: '' }), uid, [o.semAutor, dela].filter(Boolean).join(' '));
+}
+
+/**
+ * O que mudou no checklist, uma linha por mudança (Vitor, 11/12/2026: "separar quem fez o que da tarefa"): marcou, desmarcou,
+ * observou, incluiu ou tirou. Vai para o histórico, que diz quem e quando; a conta é achada pelo código.
+ */
+export function mudancasDoChecklist(antes: string, depois: string): string[] {
+  const chave = (i: ItemDoChecklist) => { const x = contaDoItem(i.texto); return x ? 'conta ' + x.codigo : i.texto.trim(); };
+  const nome = (i: ItemDoChecklist) => nomeNoHistorico(i.texto);
+  const eram = separar(antes).itens, sao = separar(depois).itens.filter(i => i.texto.trim());
+  const linhas: string[] = [];
+  for (const i of sao) {
+    const era = eram.find(x => chave(x) === chave(i));
+    if (!era) { linhas.push('Incluiu ' + nome(i)); continue; }
+    if (era.feito !== i.feito) linhas.push((i.feito ? 'Marcou ' : 'Desmarcou ') + nome(i));
+    const a = contaDoItem(era.texto), b = contaDoItem(i.texto);
+    if (a && b && a.observacao !== b.observacao) {
+      // o texto novo, de quem mudou a sua (a marca de quem escreveu fica de fora)
+      const velhas = observacoesDaConta(a.observacao), novas = observacoesDaConta(b.observacao);
+      const mudou = novas.porPessoa.find(x => velhas.porPessoa.find(y => y.uid === x.uid)?.texto !== x.texto)?.texto
+        ?? (novas.semAutor !== velhas.semAutor ? novas.semAutor : '');
+      linhas.push(mudou ? 'Observou em ' + nome(i) + ': ' + mudou : 'Mudou a observação de ' + nome(i));
+    }
+  }
+  for (const i of eram) if (i.texto.trim() && !sao.some(x => chave(x) === chave(i))) linhas.push('Tirou ' + nome(i));
+  return linhas;
+}
+
+/** O nome do item no histórico: a conta pelo código e nome, o resto pelo texto. */
+export function nomeNoHistorico(textoDoItem: string): string {
+  const x = contaDoItem(textoDoItem);
+  return x ? (x.codigo + ' ' + x.nome).trim() : textoDoItem.trim();
+}
+
+/** Quem marcou cada item por último, pelo histórico (as linhas do mudancasDoChecklist): o nomeNoHistorico → quem e quando. */
+export function quemMarcou(historico: readonly { por: string; em: string; texto: string }[]): Map<string, { por: string; em: string }> {
+  const r = new Map<string, { por: string; em: string }>();
+  for (const h of historico) {
+    // "Marcou Clara na tarefa em conjunto" e "Marcou como feita: …" são de outra coisa
+    const m = /^(Marcou|Desmarcou) (?!como feita: )(.+)$/.exec(h.texto);
+    if (!m || m[2].endsWith(' na tarefa em conjunto')) continue;
+    if (m[1] === 'Marcou') r.set(m[2], { por: h.por, em: h.em }); else r.delete(m[2]);
+  }
+  return r;
+}
+
+/** depois de quantas horas o item marcado some da lista */
+export const HORAS_DO_FEITO = 24;
+
+/**
+ * Os itens na ordem da tela (Vitor, 11/12/2026: "quando a pessoa dar o check, sumir automaticamente depois de 24… quando da o check
+ * e descer… deixar superior apenas as pendentes"): os pendentes em cima, os feitos embaixo e, à parte, os que já passaram das 24
+ * horas (não saem da tarefa, só da vista). O i é o lugar do item no texto. marcadoEm vazio = não se sabe quando: fica à vista.
+ */
+export function emOrdem<T extends ItemDoChecklist>(itens: readonly T[], marcadoEm: (item: T) => string, agora: number): { pendentes: { item: T; i: number }[]; feitos: { item: T; i: number }[]; sumidos: { item: T; i: number }[] } {
+  const todos = itens.map((item, i) => ({ item, i }));
+  const passou = (x: T) => { const em = Date.parse(marcadoEm(x)); return Number.isFinite(em) && agora - em >= HORAS_DO_FEITO * 3600_000; };
+  return {
+    pendentes: todos.filter(x => !x.item.feito),
+    feitos: todos.filter(x => x.item.feito && !passou(x.item)),
+    sumidos: todos.filter(x => x.item.feito && passou(x.item)),
+  };
 }

@@ -201,7 +201,7 @@ export function DetalheDoComunicado({ c, vm, mural, podeMexer, devNovo }: { c: C
   );
 }
 
-type FiltroDaLista = 'todos' | 'avisos' | 'reunioes' | 'cobrancas' | 'duvidas' | 'lembretes' | 'documentos' | 'certificados';
+type FiltroDaLista = 'todos' | 'atualizacoes' | 'avisos' | 'reunioes' | 'cobrancas' | 'duvidas' | 'lembretes' | 'documentos' | 'certificados';
 interface LinhaDaLista { chave: string; id: string; cobranca?: string; sistema?: 'info' | 'alerta' | 'perigo'; duvida?: { c: import('@nads/core').tarefas.mesa.ChamadaNaMesa; enviada: boolean }; tipo: Exclude<FiltroDaLista, 'todos'>; comunicado?: boolean; icone: NomeIcone; titulo: string; completo?: string; rotulo: string; quem: string; quando: string; pendente: boolean; selo: ReactNode; abrir?: () => void;
   /** quem envolve (pelo uid: a foto no lugar do ícone) e a hora (o filtro Hoje) */
   pessoa?: { uid: string; nome: string } | null; em?: string;
@@ -209,6 +209,8 @@ interface LinhaDaLista { chave: string; id: string; cobranca?: string; sistema?:
   empresas?: string[];
   /** a frase da caixa de entrada (central, 10/12/2026): **autor** ação **objeto**, e o trecho embaixo */
   autor?: string; acao?: string; objeto?: string; trecho?: string;
+  /** a atualização da tarefa: o que a pessoa fez, uma linha cada (a linha vai em destaque) */
+  feitos?: string[];
   /** todos os envolvidos (as fotos lado a lado) e o aviso geral da direção (a logo da Nilma no lugar da foto; 10/12/2026) */
   envolvidos?: { uid: string; nome: string }[]; geral?: boolean;
   /** tem print ou arquivo: só aí aparece o Abrir (Vitor, 10/12/2026: "Esse botao abrir deixa so se tiver imagem envolvida") */
@@ -244,6 +246,10 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
     autor: enviada ? 'Você' : c.juniorNome, acao: enviada ? 'chamou na mesa' : 'chamou você na mesa', objeto: '', trecho: c.texto || '',
   }));
   const linhas: LinhaDaLista[] = [
+    // as atualizações das tarefas, em destaque e em primeiro (só no dev; 11/12/2026)
+    ...vm.atualizacoes.map(x => ({ chave: 't' + x.id, id: x.id, tipo: 'atualizacoes' as const, icone: 'checklist' as NomeIcone, titulo: x.curto, completo: x.texto, rotulo: 'Atualização da tarefa', quem: x.por, quando: x.quando, pendente: false,
+      selo: null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em, empresas: x.empresas,
+      autor: x.por, acao: 'atualizou', objeto: x.titulo, feitos: x.textos })),
     ...duvidas,
     ...vm.cobrancas.map(x => ({ chave: 'c' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: x.icone, titulo: !lugarDosFiltros ? x.curto : x.texto, completo: !lugarDosFiltros ? x.texto : undefined, rotulo: 'Cobrança', quem: '', quando: x.quando, pendente: !!x.aberta,
       selo: x.aberta ? <span className="badge badge-suave badge-warn">Responder</span> : null, abrir: () => vm.abrir(x.tarefa), cobranca: x.aberta ? x.tarefa : undefined, pessoa: x.pessoa, em: x.em, empresas: x.empresas,
@@ -294,7 +300,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
     && (!q || sem(l.titulo + ' ' + (l.completo || '') + ' ' + l.rotulo + ' ' + l.quem + ' ' + (l.pessoa?.nome || '') + ' ' + (l.empresas || []).join(' ')).includes(q));
   const conta = (f: FiltroDaLista) => linhas.filter(l => (f === 'todos' || l.tipo === f) && passa(l)).length;
   const visiveis = linhas.filter(l => (filtro === 'todos' || l.tipo === filtro) && passa(l));
-  const FILTROS: { id: FiltroDaLista; rotulo: string }[] = [{ id: 'todos', rotulo: 'Todos' }, { id: 'avisos', rotulo: 'Avisos' }, { id: 'reunioes', rotulo: 'Reuniões' }, { id: 'cobrancas', rotulo: 'Cobranças' }, ...(vm.documentos.length ? [{ id: 'documentos' as const, rotulo: 'Documentos' }] : []), ...(vm.certificados.length ? [{ id: 'certificados' as const, rotulo: 'Certificados' }] : []), ...(vm.lembretes.length ? [{ id: 'lembretes' as const, rotulo: 'Lembretes' }] : []), ...(mesa ? [{ id: 'duvidas' as const, rotulo: 'Dúvidas' }] : [])];
+  const FILTROS: { id: FiltroDaLista; rotulo: string }[] = [{ id: 'todos', rotulo: 'Todos' }, ...(vm.atualizacoes.length ? [{ id: 'atualizacoes' as const, rotulo: 'Atualizações' }] : []), { id: 'avisos', rotulo: 'Avisos' }, { id: 'reunioes', rotulo: 'Reuniões' }, { id: 'cobrancas', rotulo: 'Cobranças' }, ...(vm.documentos.length ? [{ id: 'documentos' as const, rotulo: 'Documentos' }] : []), ...(vm.certificados.length ? [{ id: 'certificados' as const, rotulo: 'Certificados' }] : []), ...(vm.lembretes.length ? [{ id: 'lembretes' as const, rotulo: 'Lembretes' }] : []), ...(mesa ? [{ id: 'duvidas' as const, rotulo: 'Dúvidas' }] : [])];
   const filtros = (
     <div className="notif-filtros" role="toolbar" aria-label="Filtrar as notificações">
       <Icone nome="funil" width={16} height={16} />
@@ -416,7 +422,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
               const arquivada = caixa.arquivada(l.chave);
               const onde = [l.sistema ? 'Aviso do sistema' : '', l.rotulo, ...(l.empresas || []).slice(0, 1)].filter(Boolean).join(' · ');
               return (
-                <article key={l.chave} className={'inbox-item' + (lida ? '' : ' nao-lida') + (aqui ? ' aberta' : '') + (l.sistema ? ' sistema ' + l.sistema : '')}>
+                <article key={l.chave} className={'inbox-item' + (lida ? '' : ' nao-lida') + (aqui ? ' aberta' : '') + (l.sistema ? ' sistema ' + l.sistema : '') + (l.feitos ? ' atualizacao' : '')}>
                   <span className="inbox-ponto" aria-label={lida ? undefined : 'Não lida'} />
                   <FotosDaLinha l={l} comFoto={vm.comFoto} eu={vm.eu} />
                   <div className="inbox-corpo">
@@ -424,6 +430,12 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
                       {l.autor ? <><b>{l.autor.split(' ')[0]}</b> {l.acao}{l.objeto ? <> <b>{l.objeto}</b></> : null}</> : <b>{l.titulo}</b>}
                     </button>
                     <span className="hint inbox-onde">{onde}</span>
+                    {l.feitos && (
+                      <ul className="inbox-feitos">
+                        {l.feitos.slice(0, 3).map(t => <li key={t}>{t.length > 120 ? t.slice(0, 120) + '…' : t}</li>)}
+                        {l.feitos.length > 3 && <li className="hint">e mais {l.feitos.length - 3}</li>}
+                      </ul>
+                    )}
                     {l.trecho && <p className="inbox-trecho">{l.trecho.length > 160 ? l.trecho.slice(0, 160) + '…' : l.trecho}</p>}
                     {(l.selo || (l.abrir && l.pendente) || l.temAnexo) && (
                       <div className="inbox-rodape">
@@ -466,9 +478,9 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
           const aqui = aberta === l.chave;
           return (
             <Fragment key={l.chave}>
-              <button type="button" className={'notif-linha' + (aqui ? ' aberta' : '') + (l.pendente ? ' pendente' : '')} aria-expanded={l.abrir ? undefined : aqui} onClick={() => clicar(l)}>
+              <button type="button" className={'notif-linha' + (l.feitos ? ' atualizacao' : '') + (aqui ? ' aberta' : '') + (l.pendente ? ' pendente' : '')} aria-expanded={l.abrir ? undefined : aqui} onClick={() => clicar(l)}>
                 {l.pessoa?.uid ? <FotoDaLinha p={vm.comFoto(l.pessoa)} icone={l.icone} /> : <span className="notif-icone"><Icone nome={l.icone} /></span>}
-                <span className="notif-titulo" title={l.completo}><b>{l.titulo}</b><span className="hint">{l.rotulo}</span></span>
+                <span className="notif-titulo" title={l.completo}><b>{l.titulo}</b><span className="hint">{l.feitos ? l.feitos.join(' · ') : l.rotulo}</span></span>
                 {/* com a foto, sem o nome ao lado (Vitor, 10/12/2026: "Remove o nome da pessoa, ja que tem a foto de perfil") */}
                 <span className="hint notif-quem">{l.pessoa?.uid ? '' : l.quem}</span>
                 <span className="hint notif-quando">{l.quando}</span>

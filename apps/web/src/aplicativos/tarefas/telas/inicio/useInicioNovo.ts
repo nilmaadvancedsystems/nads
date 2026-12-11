@@ -277,6 +277,18 @@ export function useInicioNovo() {
       envolvidos: [x.t.criadaPor, x.t.responsavel].map(comFoto),
       empresas: x.t.clientes.map(nomeDoCliente),
     }));
+  // as atualizações das minhas tarefas feitas pelos outros (a novidade 'atualizacao-da-tarefa', só no dev; Vitor, 11/12/2026:
+  // "notificar a pessoa sobre as atualizacoes daquela tarefa, destacando na aba de notificacoes"): uma por tarefa, a última leva;
+  // mexeram de novo, volta como não lida
+  const atualizacoesLigadas = useNovidade('atualizacao-da-tarefa');
+  const atualizacoes = (atualizacoesLigadas ? d.atualizacoesDasTarefas(todas, uid, op.nome, agoraIso.toISOString()) : [])
+    .filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || (x.tarefa.titulo + ' ' + x.por + ' ' + x.textos.join(' ')).toLowerCase().includes(q))))
+    .map(x => ({
+      id: x.tarefa.id + '|atualizacao|' + x.em, tarefa: x.tarefa.id, por: x.por, titulo: x.tarefa.titulo, textos: x.textos,
+      curto: primeiro(x.por) + ' atualizou ' + x.tarefa.titulo, texto: x.por + ' atualizou a tarefa ' + x.tarefa.titulo + ': ' + x.textos.join(' · '),
+      quando: dataHora(x.em), em: x.em, pessoa: x.pessoa ? comFoto(x.pessoa) : null,
+      empresas: x.tarefa.clientes.map(nomeDoCliente),
+    }));
   const dicaDoCobrada = (t: tarefas.delegadas.TarefaDelegada) => {
     const n = d.cobrancaAberta(t);
     return cobrancaNotificada && n ? d.dicaDaCobranca(n, dataHora(n.em)) : 'Cobraram uma atualização: abra a tarefa e responda';
@@ -291,7 +303,7 @@ export function useInicioNovo() {
     aba, mudarAba,
     abas: ABAS_DO_INICIO.map(a => ({
       ...a, ativa: a.id === aba,
-      qtd: a.id === 'tarefas' ? minhas.filter(t => !d.pedeDocumentos(t)).length : a.id === 'documentos' ? abertas.filter(d.pedeDocumentos).length : a.id === 'notificacoes' ? mural.avisos.length + recebidas.filter(c => c.aberta).length : 0,
+      qtd: a.id === 'tarefas' ? minhas.filter(t => !d.pedeDocumentos(t)).length : a.id === 'documentos' ? abertas.filter(d.pedeDocumentos).length : a.id === 'notificacoes' ? mural.avisos.length + recebidas.filter(c => c.aberta).length + atualizacoes.length : 0,
     })),
     // a tarefa aberta
     /** os rascunhos de tarefa da pessoa (o Salvar rascunho da tarefa nova; 04/12/2026) */
@@ -446,6 +458,8 @@ export function useInicioNovo() {
     carregandoMural: !mural.carregados,
     /** as cobranças que a pessoa recebeu, a mais nova primeiro (aberta = ainda sem resposta); clicar abre a tarefa */
     cobrancas,
+    /** as atualizações das tarefas feitas pelos outros, em destaque */
+    atualizacoes,
     /**
      * responde a cobrança ali mesmo, na notificação (Vitor, 10/12/2026: "clicando em responder eu nao consigo responder"):
      * a mesma resposta da tarefa aberta; devolve se foi

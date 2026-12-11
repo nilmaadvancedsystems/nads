@@ -400,7 +400,7 @@ function Descricao({ vm }: { vm: Vm }) {
           {secoes.map((x, i) => <div key={i} className="ini-secao-ler"><h4 className="ini-secao-titulo-ler">{x.titulo}</h4>{x.corpo.trim() && <p className="ini-detalhe-texto">{x.corpo}</p>}</div>)}
         </>;
       })()}
-      <ChecklistDaTarefa descricao={vm.rascunho.descricao} pessoas={pessoasDoChecklist} podeMarcar={vm.podeMarcarItem} onMarcar={(i, f) => void vm.marcarItem(i, f)} />
+      <ChecklistDaTarefa quemMarcou={vm.quemMarcou} marcadoEm={vm.marcadoEm} descricao={vm.rascunho.descricao} pessoas={pessoasDoChecklist} podeMarcar={vm.podeMarcarItem} onMarcar={(i, f) => void vm.marcarItem(i, f)} onObservar={(i, t) => void vm.observarItem(i, t)} />
     </div>
   );
   // o print colado (a novidade 'colar-print'): a imagem da área de transferência vira anexo; o que vem com texto (o Excel
@@ -448,7 +448,7 @@ function Descricao({ vm }: { vm: Vm }) {
         {itensDoBalancete.caixa}
         <input ref={anexo} type="file" multiple className="sr-only" aria-label="Escolher os arquivos" onChange={e => { const fs = Array.from(e.target.files || []); e.target.value = ''; if (fs.length) void vm.anexar(fs); }} />
       </div>
-      {!vm.pedeDocumentos && <ChecklistDaTarefa descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} maior={vm.maiorDescricao} pessoas={pessoasDoChecklist} escolheQuem={vm.criouEu} />}
+      {!vm.pedeDocumentos && <ChecklistDaTarefa quemMarcou={vm.quemMarcou} marcadoEm={vm.marcadoEm} descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} maior={vm.maiorDescricao} pessoas={pessoasDoChecklist} escolheQuem={vm.criouEu} />}
       {contabil && !vm.pedeDocumentos && <PainelDoBalancete vm={balancete} />}
       <PrintsColados vm={vm} />
     </div>
@@ -461,7 +461,7 @@ function Descricao({ vm }: { vm: Vm }) {
         maxLength={vm.maiorDescricao - (vm.rascunho.descricao.length - textoSemChecklist(vm.rascunho.descricao).length)}
         placeholder={'Os detalhes, o que já foi visto, onde estão os documentos' + (vm.podeColarPrint ? '. Cole um print com Ctrl+V' : '')}
         onChange={e => vm.setDescricao(comTextoNovo(vm.rascunho.descricao, e.target.value))} />}
-      <ChecklistDaTarefa descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} maior={vm.maiorDescricao} pessoas={pessoasDoChecklist} escolheQuem={vm.criouEu} />
+      <ChecklistDaTarefa quemMarcou={vm.quemMarcou} marcadoEm={vm.marcadoEm} descricao={vm.rascunho.descricao} onMudar={vm.setDescricao} maior={vm.maiorDescricao} pessoas={pessoasDoChecklist} escolheQuem={vm.criouEu} />
       {contabil && <PainelDoBalancete vm={balancete} />}
       <PrintsColados vm={vm} />
     </div>
