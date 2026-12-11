@@ -158,6 +158,10 @@ export const NOVIDADES = {
   'abas-no-cabecalho': { desde: '11/12/2026', aprovada: false },
   /** o check na sintética do balancete: todas as contas dela vão para o checklist, com ela de título (Vitor, 11/12/2026): só no dev */
   'grupo-no-checklist': { desde: '11/12/2026', aprovada: false },
+  /** o Filtro das notificações enxuto, uma linha por escolha (Vitor, 11/12/2026: "deixa o balao mais enxuto"): só no dev */
+  'filtro-enxuto': { desde: '11/12/2026', aprovada: false },
+  /** a notificação não vista em cinza, no lugar do verde; a vista, sem fundo (Vitor, 11/12/2026); para todos no mesmo dia ("corrige e publica na final") */
+  'nao-vista-cinza': { desde: '11/12/2026', aprovada: true },
   /** o período do balancete numa linha só, com os meses num campo (Vitor, 11/12/2026: "Feio demais, melhora isso"): só no dev */
   'periodo-do-balancete': { desde: '11/12/2026', aprovada: false },
   /** o aviso pronto sai sem o nome de quem publicou, só com a data e a hora (Vitor, 11/12/2026: "normalmente e a direcao que manda") */

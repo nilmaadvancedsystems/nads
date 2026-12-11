@@ -15,3 +15,10 @@ let central = false;
 export function abrirCentralDeNotificacoes() { central = true; aberto = false; avisar(); }
 export function fecharCentralDeNotificacoes() { central = false; avisar(); }
 export const useCentralDeNotificacoesAberta = () => useSyncExternalStore(assinar, () => central, () => false);
+
+// A tarefa aberta por uma notificação (a central ou o popup da foto), em qualquer tela (11/12/2026: clicar só marcava como lida,
+// porque a tarefa só se desenhava no Início).
+let tarefa: string | null = null;
+export function abrirTarefaDaNotificacao(id: string) { tarefa = id; avisar(); }
+export function fecharTarefaDaNotificacao() { tarefa = null; avisar(); }
+export const useTarefaDaNotificacao = () => useSyncExternalStore(assinar, () => tarefa, () => null);

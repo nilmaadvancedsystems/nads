@@ -288,6 +288,10 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
   const [soHoje, setSoHoje] = useState(false);
   // o Hoje foi para o popup da foto (Vitor, 11/12/2026: "remove o hoje do painel principal de notificacoes, aquele filtro")
   const semHoje = useNovidade('hoje-no-perfil');
+  const cinza = useNovidade('nao-vista-cinza');
+  const enxuto = useNovidade('filtro-enxuto');
+  // as atualizações abertas no "e mais N" (Vitor, 11/12/2026: "e mais 3, nao consigo ver ainda")
+  const [inteiras, setInteiras] = useState<readonly string[]>([]);
   // e a empresa (Vitor, 10/12/2026: "deixa um jeito de colocar a empresa tbm, em algum parametro"), dentro do Filtro
   const [empresa, setEmpresa] = useState('');
   // mais opções no Filtro (Vitor, 10/12/2026: "da mais opcao de filtro pro usuario"): a pessoa, o período e a situação
@@ -326,9 +330,34 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
   const filtrosDaCentral = (
     <>
       {/* a busca dentro do Filtro (Vitor, 10/12/2026: "coloca em filtro essa barra"), e o Filtro na linha das abas */}
-      <MenuSuspenso icone="funil" className={'btn btn-ghost notif-filtro-menu' + (filtro !== 'todos' || empresa || q || mais ? ' ativo' : '')} direita largura={280} titulo="Filtrar por tipo e empresa"
+      <MenuSuspenso icone="funil" className={'btn btn-ghost notif-filtro-menu' + (filtro !== 'todos' || empresa || q || mais ? ' ativo' : '')} direita largura={enxuto ? 260 : 280} titulo="Filtrar por tipo e empresa"
         rotulo={<>{filtro === 'todos' && !empresa && !q && !mais ? 'Filtro' : [q ? '"' + busca.trim() + '"' : '', filtro !== 'todos' ? atual.rotulo : '', empresa ? empresa.split(' · ')[0] : '', mais ? '+' + mais : ''].filter(Boolean).join(' · ')}</>}
-        conteudo={fechar => (
+        conteudo={fechar => enxuto ? (
+          <div className="notif-filtro-caixa enxuta">
+            <label className="notif-busca">
+              <Icone nome="search" />
+              <input type="search" value={busca} onChange={e => setBusca(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') fechar(); }} placeholder="Buscar" aria-label="Buscar nas notificações" autoFocus />
+            </label>
+            <label><span>Tipo</span><select className={filtro !== 'todos' ? 'on' : ''} value={filtro} onChange={e => setFiltro(e.target.value as FiltroDaLista)}>
+              {FILTROS.map(f => <option key={f.id} value={f.id}>{f.rotulo + ' (' + conta(f.id) + ')'}</option>)}
+            </select></label>
+            <label><span>Empresa</span><select className={empresa ? 'on' : ''} value={empresa} onChange={e => setEmpresa(e.target.value)}>
+              <option value="">Todas</option>{empresas.map(e => <option key={e} value={e}>{e}</option>)}
+            </select></label>
+            <label><span>Pessoa</span><select className={pessoaF ? 'on' : ''} value={pessoaF} onChange={e => setPessoaF(e.target.value)}>
+              <option value="">Todas</option>{pessoas.map(p => <option key={p.uid} value={p.uid}>{p.nome}</option>)}
+            </select></label>
+            <label><span>Período</span><select className={periodo ? 'on' : ''} value={periodo} onChange={e => setPeriodo(e.target.value as typeof periodo)}>
+              <option value="">Tudo</option><option value="7">7 dias</option><option value="30">30 dias</option>
+            </select></label>
+            <label><span>Situação</span><select className={situacao ? 'on' : ''} value={situacao} onChange={e => setSituacao(e.target.value as typeof situacao)}>
+              <option value="">Todas</option><option value="nao-lidas">Não lidas</option><option value="esperando">Esperando você</option>
+            </select></label>
+            {(filtro !== 'todos' || empresa || q || mais > 0) && (
+              <button type="button" className="btn btn-ghost btn-sm notif-filtro-limpar" onClick={() => { setFiltro('todos'); setEmpresa(''); setBusca(''); setPessoaF(''); setPeriodo(''); setSituacao(''); fechar(); }}>Limpar</button>
+            )}
+          </div>
+        ) : (
           <div className="notif-filtro-caixa">
             <label className="notif-busca">
               <Icone nome="search" />
@@ -444,7 +473,7 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
             </div>
           )}
           {aba === 'arquivadas' && <p className="hint inbox-aviso"><Icone nome="clock" width={14} height={14} />As notificações arquivadas somem depois de 30 dias.</p>}
-          <div className="inbox-lista">
+          <div className={'inbox-lista' + (cinza ? ' cinza' : '')}>
             {naAba.length ? naAba.map(l => {
               const aqui = aberta === l.chave;
               const lida = caixa.lida(l);
@@ -462,8 +491,15 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
                     <span className="hint inbox-onde">{onde}</span>
                     {l.feitos && (
                       <ul className="inbox-feitos">
-                        {l.feitos.slice(0, 3).map(t => <li key={t}>{t.length > 120 ? t.slice(0, 120) + '…' : t}</li>)}
-                        {l.feitos.length > 3 && <li className="hint">e mais {l.feitos.length - 3}</li>}
+                        {(inteiras.includes(l.chave) ? l.feitos : l.feitos.slice(0, 3)).map(t => <li key={t}>{t.length > 120 && !inteiras.includes(l.chave) ? t.slice(0, 120) + '…' : t}</li>)}
+                        {(l.feitos.length > 3 || l.feitos.some(t => t.length > 120)) && (
+                          <li className="inbox-feitos-mais">
+                            <button type="button" className="btn-link" aria-expanded={inteiras.includes(l.chave)}
+                              onClick={() => { caixa.ler([l.chave]); setInteiras(x => (x.includes(l.chave) ? x.filter(c => c !== l.chave) : [...x, l.chave])); }}>
+                              {inteiras.includes(l.chave) ? 'Ver menos' : l.feitos.length > 3 ? 'e mais ' + (l.feitos.length - 3) : 'Ver tudo'}
+                            </button>
+                          </li>
+                        )}
                       </ul>
                     )}
                     {l.trecho && <p className="inbox-trecho">{l.trecho.length > 160 ? l.trecho.slice(0, 160) + '…' : l.trecho}</p>}

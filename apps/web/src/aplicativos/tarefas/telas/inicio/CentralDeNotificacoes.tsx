@@ -7,7 +7,8 @@ import { desligarSom, escolherSom, ouvirSom, SONS, somDesligado, somEscolhido } 
 import { createPortal } from 'react-dom';
 import { abrirPopupDeTeste } from '../../casca/popupsDeTeste';
 import { itensDoCertificadoDeTeste, simularCertificado, useCertificadoDeTeste } from '../../casca/certificadosDoResponsavel';
-import { fecharCentralDeNotificacoes, useCentralDeNotificacoesAberta } from '../../casca/mesa/estadoDoPopup';
+import { abrirTarefaDaNotificacao, fecharCentralDeNotificacoes, fecharTarefaDaNotificacao, useCentralDeNotificacoesAberta, useTarefaDaNotificacao } from '../../casca/mesa/estadoDoPopup';
+import { TarefaAbertaNova } from '../delegador/TarefaAbertaNova';
 import { NotificacoesDoInicio } from './partes/NotificacoesDoInicio';
 import { useInicio } from './useInicio';
 import { useInicioNovo } from './useInicioNovo';
@@ -17,11 +18,19 @@ import { apagarDuvidasDeExemplo, criarDuvidasDeExemplo, useDuvidasDeExemplo } fr
 
 export function CentralDeNotificacoes() {
   const aberta = useCentralDeNotificacoesAberta();
-  return aberta ? <JanelaDaCentral /> : null;
+  const tarefa = useTarefaDaNotificacao();
+  const saida = useRef<((depois: () => void) => void) | null>(null);
+  // a tarefa abre por cima das notificações; fechando, volta para elas
+  return (
+    <>
+      {aberta && <JanelaDaCentral />}
+      {tarefa && createPortal(<TarefaAbertaNova key={tarefa} alvo={tarefa} voltar={fecharTarefaDaNotificacao} criada={fecharTarefaDaNotificacao} saida={saida} />, document.body)}
+    </>
+  );
 }
 
 function JanelaDaCentral() {
-  const vm = useInicioNovo();
+  const vm = { ...useInicioNovo(), abrir: abrirTarefaDaNotificacao };
   const mural = useInicio();
   const caixa = useRef<HTMLDivElement>(null);
   useJanela(caixa, fecharCentralDeNotificacoes);
