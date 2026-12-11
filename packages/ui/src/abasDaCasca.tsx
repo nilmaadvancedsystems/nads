@@ -3,12 +3,13 @@
 // (09/12/2026: "segurar e organizar elas, juntamente se for abas do mesmo app, fazer um grupo automatico") segurar e arrastar
 // muda a ordem (no celular, segurar um pouco antes de arrastar); as do mesmo app ficam num grupo com a cor dele, que recolhe
 // no clique no nome e arrasta inteiro pelo nome. Pelo teclado: Alt+Shift+← e → na aba.
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as EventoDeTecla, type PointerEvent as EventoDoPonteiro } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as EventoDeTecla, type PointerEvent as EventoDoPonteiro } from 'react';
+import { createPortal } from 'react-dom';
 import { MenuSuspenso } from './componentes';
 import { Icone, type NomeIcone } from './icones';
 import { LogoDrive, LogoGmail, LogoWhatsApp } from './logos';
 
-export interface AbaDaCasca { id: number; nome: string; dica: string; icone: NomeIcone; marca?: 'drive' | 'gmail' | 'minimum' | 'whatsapp'; ativa: boolean; grupo?: string }
+export interface AbaDaCasca { id: number; nome: string; dica: string; icone: NomeIcone; marca?: 'drive' | 'gmail' | 'minimum' | 'whatsapp'; ativa: boolean; grupo?: string; fixa?: boolean }
 /** o grupo das abas do mesmo app (só com duas ou mais); cor: uma cor do CSS */
 export interface GrupoDaCasca { id: string; nome: string; cor: string; recolhido: boolean }
 export const AbasDaCasca = createContext<{
@@ -18,6 +19,8 @@ export const AbasDaCasca = createContext<{
   mover?: (id: number, antesDe: number | null) => void;
   moverGrupo?: (grupo: string, antesDe: number | null) => void;
   alternarGrupo?: (grupo: string) => void;
+  /** fixa ou solta a aba (o botão direito) */
+  fixar?: (id: number) => void;
   /** as abas dentro da linha do cabeçalho, ao lado do N, no lugar do nome do sistema (11/12/2026); aparecem mesmo com uma só */
   noCabecalho?: boolean;
 } | null>(null);
@@ -52,7 +55,39 @@ interface Arrasto {
 /** o ícone da aba: a logo do app, quando tem */
 const simbolo = (a: AbaDaCasca) => (a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <span className="logo-minimum aba-aberta-m" aria-hidden="true">m</span> : <Icone nome={a.icone} />);
 
+/** O menu do botão direito na aba. */
+function MenuDaAba({ x, y, fixa, fixar, fecharAba, sair }: { x: number; y: number; fixa: boolean; fixar: () => void; fecharAba?: () => void; sair: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const antes = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector('button')?.focus();
+    const fora = (e: Event) => { if (!ref.current?.contains(e.target as Node)) sair(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); antes?.focus(); sair(); } };
+    document.addEventListener('pointerdown', fora, true);
+    document.addEventListener('keydown', esc, true);
+    window.addEventListener('blur', sair);
+    window.addEventListener('resize', sair);
+    return () => {
+      document.removeEventListener('pointerdown', fora, true);
+      document.removeEventListener('keydown', esc, true);
+      window.removeEventListener('blur', sair);
+      window.removeEventListener('resize', sair);
+    };
+  }, [sair]);
+  return createPortal(
+    <div ref={ref} className="ctx-menu aba-menu" role="menu" aria-label="Opções da guia" style={{ left: Math.max(8, Math.min(x, window.innerWidth - 188)), top: y }} onContextMenu={e => e.preventDefault()}>
+      <div className="ctx-lista">
+        <button type="button" role="menuitem" onClick={() => { sair(); fixar(); }}><Icone nome="alfinete" />{fixa ? 'Desafixar guia' : 'Fixar guia'}</button>
+        {fecharAba && <button type="button" role="menuitem" onClick={() => { sair(); fecharAba(); }}><Icone nome="x" />Fechar guia</button>}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
 export function FaixaDasAbas() {
+  const [menu, setMenu] = useState<{ id: number; x: number; y: number } | null>(null);
+  const sairDoMenu = useCallback(() => setMenu(null), []);
   const vm = useContext(AbasDaCasca);
   const faixa = useRef<HTMLElement>(null);
   const ativa = vm?.abas.find(a => a.ativa)?.id;
@@ -82,6 +117,25 @@ export function FaixaDasAbas() {
     f.addEventListener('touchmove', segurar, { passive: false });
     return () => f.removeEventListener('touchmove', segurar);
   }, [temFaixa]);
+  // as guias que não cabem no cabeçalho (os ids), para a setinha
+  const [fora, setFora] = useState('');
+  const abasDaFaixa = vm?.abas, gruposDela = vm?.grupos, noCabecalho = vm?.noCabecalho;
+  useLayoutEffect(() => {
+    const f = faixa.current;
+    if (!f || !noCabecalho) return;
+    const medir = () => {
+      const r = f.getBoundingClientRect();
+      setFora(f.scrollWidth <= f.clientWidth + 1 ? '' : [...f.querySelectorAll<HTMLElement>('.aba-aberta')].filter(el => {
+        const d = el.getBoundingClientRect();
+        return d.left < r.left - 8 || d.right > r.right + 8;
+      }).map(el => el.dataset.antes).join(','));
+    };
+    medir();
+    f.addEventListener('scroll', medir, { passive: true });
+    const o = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(medir);
+    o?.observe(f);
+    return () => { f.removeEventListener('scroll', medir); o?.disconnect(); };
+  }, [abasDaFaixa, gruposDela, noCabecalho, temFaixa]);
   // a faixa sai no meio do arrasto (ficou uma aba só): os ouvintes da janela saem junto
   useEffect(() => () => {
     const a = arrasto.current;
@@ -192,18 +246,26 @@ export function FaixaDasAbas() {
   const umaAba = (a: AbaDaCasca, sozinha: boolean) => (
     // o botão do meio do mouse fecha, como no navegador
     <div key={a.id} data-antes={a.id} data-segmento={sozinha ? a.id : undefined} style={puxado('aba', a.id)}
-      className={'aba-aberta' + (a.ativa ? ' active' : '') + (puxando?.tipo === 'aba' && puxando.id === a.id ? ' arrastando' : '')}
-      onPointerDown={e => segurou(e, 'aba', a.id)} onContextMenu={e => { if (arrasto.current?.toque) e.preventDefault(); }}
+      className={'aba-aberta' + (a.fixa ? ' fixa' : '') + (a.ativa ? ' active' : '') + (puxando?.tipo === 'aba' && puxando.id === a.id ? ' arrastando' : '')}
+      onPointerDown={e => segurou(e, 'aba', a.id)} onContextMenu={e => {
+        if (arrasto.current?.toque) { e.preventDefault(); return; }
+        if (!vm.fixar) return;
+        e.preventDefault();
+        const r = e.currentTarget.getBoundingClientRect();
+        setMenu({ id: a.id, x: e.clientX || r.left, y: r.bottom + 4 });
+      }}
       onAuxClick={e => { if (e.button === 1) { e.preventDefault(); vm.fechar(a.id); } }}>
       <button type="button" className="aba-aberta-ir" title={a.dica} aria-current={a.ativa ? 'page' : undefined}
         onClick={() => { if (!engolirClique.current) vm.abrir(a.id); }} onKeyDown={e => teclou(e, a.id)}>
         {simbolo(a)}
         <span>{a.nome}</span>
       </button>
-      {quantas > 1 && <button type="button" className="aba-aberta-x" title="Fechar a aba" aria-label={'Fechar a aba ' + a.nome} onClick={() => vm.fechar(a.id)}><Icone nome="x" /></button>}
+      {a.fixa ? <button type="button" className="aba-aberta-x aba-aberta-pino" title="Desafixar guia" aria-label={'Desafixar a guia ' + a.nome} onClick={() => vm.fixar?.(a.id)}><Icone nome="alfinete" /></button>
+        : quantas > 1 && <button type="button" className="aba-aberta-x" title="Fechar a aba" aria-label={'Fechar a aba ' + a.nome} onClick={() => vm.fechar(a.id)}><Icone nome="x" /></button>}
     </div>
   );
 
+  const abaDoMenu = menu && vm.abas.find(a => a.id === menu.id);
   const nav = (
     <nav ref={faixa} className={'abas-abertas' + (puxando ? ' arrastando-aba' : '')} aria-label="Abas abertas">
       {pedacos.map(p => {
@@ -228,30 +290,23 @@ export function FaixaDasAbas() {
           </div>
         );
       })}
+      {abaDoMenu && menu && <MenuDaAba x={menu.x} y={menu.y} fixa={!!abaDoMenu.fixa} fixar={() => vm.fixar?.(abaDoMenu.id)} fecharAba={abaDoMenu.fixa || quantas < 2 ? undefined : () => vm.fechar(abaDoMenu.id)} sair={sairDoMenu} />}
       {puxando?.marca != null && <span className="abas-soltar" style={{ left: puxando.marca }} aria-hidden="true" />}
     </nav>
   );
   if (!vm.noCabecalho) return nav;
-  // a lista de todas: para quando não cabem (11/12/2026: só as guias e os grupos, sem o ✓)
+  // a setinha: só quando as guias não cabem, e só com as que ficaram de fora (Vitor, 11/12/2026)
+  const deFora = vm.abas.filter(a => fora.split(',').includes(String(a.id)));
   return (
     <div className="abas-no-topo">
       {nav}
-      {quantas > 1 && (
-        <MenuSuspenso className="icon-btn abas-lista" semSeta direita flutuante largura={280} dica={'Abas abertas (' + quantas + ')'} titulo="Abas abertas" rotulo={<Icone nome="chevronDown" />}
-          conteudo={fechar => pedacos.map(p => {
-            const item = (a: AbaDaCasca) => (
-              <button key={a.id} type="button" className="popover-item abas-lista-item" role="menuitem" aria-current={a.ativa ? 'page' : undefined} onClick={() => { fechar(); vm.abrir(a.id); }}>
-                {simbolo(a)}<span className="popover-texto">{a.nome}</span>
-              </button>
-            );
-            if ('aba' in p) return item(p.aba);
-            return (
-              <div key={'g:' + p.grupo.id} role="group" aria-label={'Grupo ' + p.grupo.nome} className="abas-lista-grupo">
-                <span className="abas-lista-nome">{p.grupo.nome}</span>
-                {p.abas.map(item)}
-              </div>
-            );
-          })} />
+      {deFora.length > 0 && (
+        <MenuSuspenso className="icon-btn abas-lista" semSeta direita flutuante largura={280} dica={'Guias que não couberam (' + deFora.length + ')'} titulo="Guias que não couberam" rotulo={<Icone nome="chevronDown" />}
+          conteudo={fechar => deFora.map(a => (
+            <button key={a.id} type="button" className="popover-item abas-lista-item" role="menuitem" onClick={() => { fechar(); vm.abrir(a.id); }}>
+              {simbolo(a)}<span className="popover-texto">{a.nome}</span>
+            </button>
+          ))} />
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { alternarGrupo, comNome, guardarAbas, moverAba, moverGrupo, lerAbas, MAX_ABAS, MAX_MONTADAS, navegou, semAAba, SEM_ABAS, telaDoEndereco, vizinha, type EstadoDasAbas, type Navegacao } from './abas';
+import { alternarGrupo, comNome, fixarAba, guardarAbas, moverAba, moverGrupo, lerAbas, MAX_ABAS, MAX_MONTADAS, navegou, semAAba, SEM_ABAS, telaDoEndereco, vizinha, type EstadoDasAbas, type Navegacao } from './abas';
 
 let n = 0;
 const ir = (e: EstadoDasAbas, url: string, mais: Partial<Navegacao> = {}) => navegou(e, { local: 'k' + ++n, url: '/tarefas' + url, acao: 'PUSH', pelasAbas: false, ...mais });
@@ -137,5 +137,23 @@ describe('as abas do nads (08/12/2026)', () => {
     expect(lerAbas('a@x').recolhidos).toEqual(['minhas-empresas']);
     expect(menu(e, '/fiscal/reinf').recolhidos).toEqual(['minhas-empresas']);
     expect(menu(e, LISTA).recolhidos).toEqual([]);
+  });
+});
+
+describe('a guia fixada', () => {
+  const nav = (e: EstadoDasAbas, local: string, url: string, acao: 'PUSH' | 'REPLACE' | 'POP' = 'PUSH', pelasAbas = false) => navegou(e, { local, url, acao, pelasAbas });
+  it('vai para o começo, não troca de tela, não some e volta ao abrir de novo', () => {
+    let e = nav(SEM_ABAS, 'a', '/tarefas/inicio', 'POP');
+    e = nav(e, 'b', '/tarefas/executar/49?dep=contabil', 'PUSH', true);
+    const id = e.ativa;
+    e = fixarAba(e, id);
+    expect(e.abas[0]).toMatchObject({ id, fixa: true });
+    // o clique dentro dela abre outra aba
+    e = nav(e, 'c', '/tarefas/minhas-empresas');
+    expect(e.ativa).not.toBe(id);
+    expect(e.abas.find(a => a.id === id)?.tela).toBe('executar/49/contabil');
+    for (let i = 0; i < 20; i++) e = nav(e, 'x' + i, '/tarefas/app' + i, 'PUSH', true);
+    expect(e.abas[0].id).toBe(id);
+    expect(fixarAba(e, id).abas.some(a => a.fixa)).toBe(false);
   });
 });

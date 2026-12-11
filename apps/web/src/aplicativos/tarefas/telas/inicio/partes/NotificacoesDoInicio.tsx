@@ -290,6 +290,7 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
   const semHoje = useNovidade('hoje-no-perfil');
   const cinza = useNovidade('nao-vista-cinza');
   const enxuto = useNovidade('filtro-enxuto');
+  const hojeEnxuto = useNovidade('hoje-enxuto');
   // as atualizações abertas no "e mais N" (Vitor, 11/12/2026: "e mais 3, nao consigo ver ainda")
   const [inteiras, setInteiras] = useState<readonly string[]>([]);
   // e a empresa (Vitor, 10/12/2026: "deixa um jeito de colocar a empresa tbm, em algum parametro"), dentro do Filtro
@@ -433,7 +434,7 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
       .sort((a, b) => new Date(b.em!).getTime() - new Date(a.em!).getTime());
     return (
       <section className="perfil-popup-secao perfil-popup-hoje">
-        <h4><Icone nome="sino" width={14} height={14} />Notificações de hoje</h4>
+        <h4><Icone nome="sino" width={14} height={14} />{hojeEnxuto ? 'Hoje' : 'Notificações de hoje'}</h4>
         {(deHoje.length > 0 || hojeNoPerfil.chamadas) && <div className="perfil-popup-hoje-lista">{hojeNoPerfil.chamadas}{deHoje.map(l => (
           <button key={l.chave} type="button" className={'perfil-popup-item' + (caixa.lida(l) ? '' : ' nao-lida')} title={l.completo || l.titulo}
             onClick={() => { caixa.ler([l.chave]); hojeNoPerfil.fechar(); if (l.abrir) l.abrir(); else hojeNoPerfil.abrirCentral(); }}>
@@ -446,7 +447,7 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
           </button>
         ))}</div>}
         {!deHoje.length && !hojeNoPerfil.chamadas && <p className="hint perfil-popup-vazio">Nenhuma notificação hoje.</p>}
-        <div className="perfil-popup-hoje-pe">{hojeNoPerfil.chamar}<button type="button" className="btn btn-ghost btn-sm" onClick={() => { hojeNoPerfil.fechar(); hojeNoPerfil.abrirCentral(); }}>Ver todas</button></div>
+        <div className="perfil-popup-hoje-pe">{!hojeEnxuto && hojeNoPerfil.chamar}<button type="button" className="btn btn-ghost btn-sm" onClick={() => { hojeNoPerfil.fechar(); hojeNoPerfil.abrirCentral(); }}>Ver todas</button></div>
       </section>
     );
   }

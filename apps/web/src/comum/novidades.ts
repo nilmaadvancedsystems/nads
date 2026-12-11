@@ -152,6 +152,8 @@ export const NOVIDADES = {
   /** no checklist do balancete, a observação de cada pessoa separada (Vitor, 11/12/2026: "Tem observacoes que eu faco e que clara faz,
    *  tem como separar isso?"): só no dev */
   /** as notificações de hoje no popup da foto, sem o filtro Hoje na central (Vitor, 11/12/2026): só no dev */
+  /** no popup da foto, o título só "Hoje" e sem o Chamar alguém (Vitor, 11/12/2026): só no dev */
+  'hoje-enxuto': { desde: '11/12/2026', aprovada: false },
   'hoje-no-perfil': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "os de hoje pode publicar tudo")
   /** as abas abertas dentro do cabeçalho, no lugar do "NADS", com a lista de todas (Vitor, 11/12/2026: "monta um novo sistema delas,
    *  to achando muito separado do sistema"): só no dev */

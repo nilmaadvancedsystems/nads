@@ -10940,6 +10940,12 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 /* a barra do modo teste desce para o pé da tela (com alguém imitado, acima do aviso) */
 :root:has(.com-abas-no-topo) .troca-convidado{top:auto;bottom:14px;z-index:60;}
 :root:has(.com-abas-no-topo):has(.aviso-imitacao) .troca-convidado{bottom:68px;}
+/* a guia fixada (11/12/2026): o alfinete no lugar do × */
+.aba-menu{min-width:180px;}
+.aba-menu .ctx-lista svg{width:15px;height:15px;flex:none;}
+.aba-aberta.fixa{min-width:0;}
+.aba-aberta .aba-aberta-pino,.abas-no-topo .aba-aberta:not(.active) .aba-aberta-pino{position:static;display:inline-flex;opacity:.7;background:none;margin:0 6px 0 -4px;}
+.aba-aberta .aba-aberta-pino:hover{opacity:1;background:var(--hover-bg);}
 @media (max-width:768px){.abas-no-topo .aba-aberta{flex:none;max-width:160px;}.gh-header-caminho{padding:0 12px 8px;}}
 /* a lista das empresas das ferramentas do Fiscal (09/12/2026: "coloque todos os layouts do fiscal em listas") */
 .lista-empresas .fr-cartao-topo{gap:10px;}
@@ -11054,6 +11060,7 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 .perfil-popup-item-texto .hint{font-size:var(--fs-12,12px);}
 .perfil-popup-vazio{margin:2px 0;font-size:var(--fs-13,13px);}
 .perfil-popup-hoje .perfil-popup-item{box-sizing:border-box;width:100%;margin:0;}
+.perfil-popup-hoje-pe > :only-child{margin-left:auto;}
 .perfil-popup-hoje-pe{display:flex;align-items:center;justify-content:space-between;gap:8px;}
 .perfil-popup-hoje-lista .mesa-recebida{margin:0 8px 6px;}
 .perfil-popup-hoje-lista{max-height:min(300px,38dvh);overflow:auto;margin:0 -8px;}

@@ -7,7 +7,7 @@ import { AbasDaCasca, useJanelasEscondidas, type AbaDaCasca, type GrupoDaCasca }
 import { Activity, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ContextType, type ReactNode } from 'react';
 import { UNSAFE_LocationContext as LocalCtx, useLocation, useNavigate, useNavigationType, useOutlet } from 'react-router';
 import { useNovidade } from '../../../comum/novidades';
-import { alternarGrupo, comNome, grupoDaTela, guardarAbas, lerAbas, moverAba, moverGrupo, navegou, semAAba, vizinha, type Aba, type Navegacao } from './abas';
+import { alternarGrupo, comNome, fixarAba, grupoDaTela, guardarAbas, guardarFixa, lerAbas, moverAba, moverGrupo, navegou, semAAba, vizinha, type Aba, type Navegacao } from './abas';
 import { AbasCtx, NomearCtx, type EstadoDaNavegacao } from './abasAbertas';
 import { aplicacoesDe } from './navegacao';
 import { useOperador, type Operador } from './operador';
@@ -23,7 +23,7 @@ function naFaixa(a: Aba, ativa: boolean, apps: ReturnType<typeof aplicacoesDe>):
   const app = apps.find(x => x.id === grupoDaTela(a.tela));
   if (!app) return null;
   const nome = a.nome || app.nome;
-  return { id: a.id, nome, dica: a.dica || nome, icone: app.icone, marca: app.marca, ativa, grupo: app.id };
+  return { id: a.id, nome, dica: a.dica || nome, icone: app.icone, marca: app.marca, ativa, grupo: a.fixa ? undefined : app.id, fixa: !!a.fixa };
 }
 
 /** a cor do grupo de cada app (09/12/2026), pela ordem dele no menu: sempre a mesma para o mesmo app */
@@ -88,14 +88,21 @@ function Telas({ quem }: { quem: string }) {
       moverGrupo: (grupo: string, antesDe: number | null) => setEstado(e => moverGrupo(e, grupo, antesDe)),
       alternarGrupo: (grupo: string) => setEstado(e => alternarGrupo(e, grupo)),
       abrir: (id: number) => { const a = abas.find(x => x.id === id); if (a && id !== ativa) irPara(a, false); },
+      fixar: (id: number) => {
+        const a = abas.find(x => x.id === id);
+        if (!a) return;
+        guardarFixa(quem, a, !a.fixa);
+        setEstado(e => fixarAba(e, id));
+      },
       fechar: (id: number) => {
+        if (abas.find(x => x.id === id)?.fixa) return;
         if (id !== ativa) { setEstado(e => semAAba(e, id)); return; }
         const v = vizinha(abas.filter(a => visiveis.some(x => x.id === a.id)), id);
         // o replace para a vizinha tira esta (abas.ts, navegou)
         if (v) irPara(v, true);
       },
     };
-  }, [abas, ativa, recolhidos, op, navegar, noCabecalho]);
+  }, [abas, ativa, recolhidos, op, navegar, noCabecalho, quem]);
 
   return (
     <AbasCtx.Provider value={ctx}>
