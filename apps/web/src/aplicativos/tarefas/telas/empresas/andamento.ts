@@ -1,6 +1,7 @@
 // O andamento das empresas na competência, usado pela lista (Empresas) e pelos números (Insights):
 // a competência escolhida (na URL), e para cada empresa as etapas feitas, a situação e a próxima etapa.
 import { empresas, formatos, tarefas as t, usuarios } from '@nads/core';
+import { useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { useAcesso, useExecucoes, useRegimesDoEntregas, useRepo, useTodosOsCadastros } from '../../dados/repo';
 import { useOperador, type Operador } from '../../casca/operador';
@@ -64,9 +65,16 @@ export function useEmpresasDoOperador(op: Operador | null) {
    */
   const daEquipeDoDep = (dep: 'fiscal' | 'contabil', nome: string) => !ativos.length
     || ativos.some(p => (p.departamento === dep || (p.papeis as string[]).includes(dep)) && (igual(p.nome, nome) || igual(p.nome.split('.')[0], nome)));
+  // (10/12/2026: um índice pelo código; antes cada empresa sem o nome no Cadastro percorria o Cadastro inteiro)
+  const { porId } = cadastros;
+  const porCodigo = useMemo(() => {
+    const m = new Map<number, NonNullable<ReturnType<typeof porId.get>>>();
+    for (const c of porId.values()) if (c.codigo != null && !m.has(c.codigo)) m.set(c.codigo, c);
+    return m;
+  }, [porId]);
   // o cadastro pelo nome e, se o nome não bate (o Concilia aí e o Extratudo têm a lista deles), pelo código do ERP
   const cadastroDe = (emp: { nome: string; codigo: number | null }) => cadastros.porId.get(formatos.slug(emp.nome))
-    || (emp.codigo != null ? [...cadastros.porId.values()].find(c => c.codigo === emp.codigo) : undefined);
+    || (emp.codigo != null ? porCodigo.get(emp.codigo) : undefined);
   // com a competência, quem cuidava naquele mês (08/12/2026); se a pessoa saiu da equipe do setor, vale o de hoje
   const responsavelDe = (emp: { nome: string; codigo: number | null }, dep: 'fiscal' | 'contabil', competencia?: string) => {
     const antigo = empresas.cadastro.responsavelAntigo(cadastroDe(emp), dep, competencia);

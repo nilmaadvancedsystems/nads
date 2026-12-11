@@ -3,6 +3,7 @@
 // número (o histórico padrão do SCI), o complemento (o texto do histórico), o documento e o participante a débito
 // (o fornecedor) e a crédito (o cliente), pelo código dele no SCI. Sem lote ("lote nao tem, pode deixar vazio"). Sai na
 // planilha do gerador do SCI (planilhaDoSci). O copiar e colar é em texto com tabulação, o mesmo do Excel.
+import { DUAS_CASAS } from '../../formatos';
 import type { LancamentoSci } from '../tipos';
 import { documentoComMascara, limparComplemento } from './planilha';
 import { diaSemLancamento } from './dias';
@@ -48,7 +49,7 @@ export function valorDoTexto(texto: string): number {
 }
 
 /** Os centavos para a tela: 1.234,56. */
-export const valorParaTexto = (centavos: number) => (centavos / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+export const valorParaTexto = (centavos: number) => DUAS_CASAS.format(centavos / 100);
 
 /**
  * A data digitada em aaaa-mm-dd: "05/11/2026", "5/11/26", "05112026", "5/11" (no ano de referência) ou "2026-11-05". '' se não

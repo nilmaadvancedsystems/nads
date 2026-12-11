@@ -246,22 +246,36 @@ export function PiscaPiscaColorido({ curvas = 24 }: { curvas?: number }) {
  * ponto em ponto pela largura toda, com lampadinhas pequenas e redondas de luz branca quente (fairy lights), acendendo e
  * apagando bem devagar, cada uma no seu tempo. Embaixo do cabeçalho e, mais curto, no alto da gaveta (className="na-gaveta").
  */
+/*
+ * (10/12/2026, o nads travando em todos os PCs) As lâmpadas moram em 8 camadas, e quem pisca é a camada: o <svg> inteiro a
+ * placa de vídeo anima sozinha; o <g> de dentro, não. Com uma animação por lâmpada (120), o navegador refazia o estilo e o
+ * desenho a cada quadro, o dia todo, com a tela parada.
+ */
+const CAMADAS_DE_LUZ = 8;
 export function PiscaPisca({ className = '', quantas = 30 }: { className?: string; quantas?: number }) {
   // cada trecho do fio: a curva de 0 a 120 px caindo 12 px no meio, com quatro lâmpadas sobre ela
-  const luzes = [0.16, 0.38, 0.62, 0.84].map(t => ({ x: 120 * t, y: 1 + 2 * (1 - t) * t * 24 }));
-  const tempos = useMemo(() => {
+  const camadas = useMemo(() => {
     const r = sorteio(1225);
-    return Array.from({ length: quantas * 4 }, () => ({ '--d': (2.6 + r() * 2.2).toFixed(2) + 's', '--a': (-r() * 4.8).toFixed(2) + 's' }) as CSSProperties);
+    const c = Array.from({ length: CAMADAS_DE_LUZ }, () => ({
+      estilo: { '--d': (2.6 + r() * 2.2).toFixed(2) + 's', '--a': (-r() * 4.8).toFixed(2) + 's' } as CSSProperties, luzes: [] as { x: number; y: number }[],
+    }));
+    for (let k = 0; k < quantas; k++) {
+      for (const t of [0.16, 0.38, 0.62, 0.84]) c[Math.floor(r() * CAMADAS_DE_LUZ)].luzes.push({ x: 120 * (k + t), y: 3.2 + 2 * (1 - t) * t * 24 });
+    }
+    return c;
   }, [quantas]);
+  const caixa = { viewBox: `0 0 ${120 * quantas} 16`, style: { '--trechos': quantas } as CSSProperties };
   return (
     <div className={'natal-pisca' + (className ? ' ' + className : '')} aria-hidden="true">
-      {Array.from({ length: quantas }, (_, k) => (
-        <svg key={k} className="natal-fio" viewBox="0 0 120 16">
-          <path d="M0 1Q60 25 120 1" className="natal-fio-linha" />
-          {luzes.map((l, i) => (
-            <g key={i} className="natal-luz" style={tempos[k * 4 + i]}>
-              <circle cx={l.x} cy={l.y + 2.2} r="4.6" className="natal-luz-brilho" />
-              <circle cx={l.x} cy={l.y + 2.2} r="1.9" className="natal-luz-nucleo" />
+      <svg className="natal-fio" {...caixa}>
+        <path d={Array.from({ length: quantas }, (_, k) => `M${120 * k} 1q60 24 120 0`).join('')} className="natal-fio-linha" />
+      </svg>
+      {camadas.map((c, i) => (
+        <svg key={i} className="natal-fio natal-luz" viewBox={caixa.viewBox} style={{ ...caixa.style, ...c.estilo }}>
+          {c.luzes.map((l, j) => (
+            <g key={j}>
+              <circle cx={l.x.toFixed(1)} cy={l.y.toFixed(1)} r="4.6" className="natal-luz-brilho" />
+              <circle cx={l.x.toFixed(1)} cy={l.y.toFixed(1)} r="1.9" className="natal-luz-nucleo" />
             </g>
           ))}
         </svg>
@@ -277,7 +291,8 @@ export function PiscaPisca({ className = '', quantas = 30 }: { className?: strin
  */
 export function TrenoDoPapaiNoel() {
   return (
-    <div className="natal-treno" aria-hidden="true"><DesenhoDoTreno /></div>
+    // quem anda e quem balança são caixas, não o <svg>: assim a placa de vídeo anima sozinha (10/12/2026)
+    <div className="natal-treno" aria-hidden="true"><div className="natal-treno-anda"><div className="natal-treno-balanca"><DesenhoDoTreno /></div></div></div>
   );
 }
 

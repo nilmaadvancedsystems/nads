@@ -2427,8 +2427,8 @@ html.cli-tut-aberto::-webkit-scrollbar,html.cli-tut-aberto body::-webkit-scrollb
 /* (24/11/2026: "esse valor fica escondido na lgpd") a janela cabe na tela: o título e o Concordo ficam à vista e só o texto
    rola por dentro (antes, em tela baixa, a janela passava da tela e o título sumia em cima) */
 .modal.modal-centro:has(.cli-politica){display:flex;flex-direction:column;max-height:calc(100dvh - 32px);}
-.modal.modal-centro:has(.cli-politica) > *{flex:none;}
-.modal.modal-centro:has(.cli-politica) > :has(.cli-politica){flex:1 1 auto;min-height:0;display:flex;flex-direction:column;}
+/* (10/12/2026) sem "> *": o :has() com qualquer elemento no fim fazia o navegador refazer a página inteira a cada mudança */
+.modal.modal-centro:has(.cli-politica) > :is(h3,p,.modal-actions){flex:none;}
 .modal.modal-centro:has(.cli-politica) .cli-politica{flex:1 1 auto;min-height:0;max-height:none;}
 .cli-politica h4{margin:0 0 2px;font-size:14px;}
 .cli-politica p{margin:0;font-size:13.5px;line-height:1.5;color:var(--ink-muted);}

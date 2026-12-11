@@ -2,6 +2,7 @@
 // As telas das abas (08/12/2026): a escondida guarda o que a pessoa digitou e o endereço dela, com os efeitos desligados.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useMenuComAbas } from './abasAbertas';
@@ -51,4 +52,19 @@ it('ir a outro app pelo menu e voltar: a tela como estava, e uma só ligada de c
   // o voltar do navegador passa pelas abas
   await act(async () => { await roteador.navigate(-1); });
   expect([...ligadas]).toEqual(['drive']);
+});
+
+it('a janela solta no body de uma aba escondida fica marcada (não trava a rolagem) e volta sem a marca (10/12/2026)', async () => {
+  const ComJanela = () => <><Tela nome="fiscal" />{createPortal(<div className="modal-overlay" data-testid="janela" />, document.body)}</>;
+  const roteador = createMemoryRouter([{
+    path: '/tarefas', element: <OperadorProvider daConta={{ operador: op, sair: () => {} }}><TelasAbertas /></OperadorProvider>,
+    children: [{ path: 'fiscal/:p', element: <ComJanela /> }, { path: 'drive/:p', element: <Tela nome="drive" /> }],
+  }], { initialEntries: ['/tarefas/fiscal/reinf'] });
+  render(<RouterProvider router={roteador} />);
+  const marcada = () => screen.getByTestId('janela').hasAttribute('data-janela-escondida');
+  expect(marcada()).toBe(false);
+  await act(async () => { fireEvent.click(screen.getByText('menu Drive em fiscal')); });
+  expect(marcada()).toBe(true);
+  await act(async () => { fireEvent.click(screen.getByText('menu Fiscal em drive')); });
+  expect(marcada()).toBe(false);
 });

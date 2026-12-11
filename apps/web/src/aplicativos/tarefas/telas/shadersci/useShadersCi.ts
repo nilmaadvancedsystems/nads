@@ -237,8 +237,8 @@ export function useShadersCi() {
   }, [guardado.lancamentos, plano]);
   // o filtro geral do topo saiu (25/11/2026: "Remove esse filtro"): os filtros ficam nas colunas
   const q = sci.semAcento(busca.trim());
-  const filtradas = linhas.filter(l => (!q || [sci.dataParaTexto(l.data), l.debito, l.credito, l.nomeD, l.nomeC, sci.valorParaTexto(l.valor), l.historico, l.nomeH, l.complemento, l.documento, l.participanteD, l.participanteC]
-    .some(v => sci.semAcento(v).includes(q))));
+  const filtradas = useMemo(() => linhas.filter(l => (!q || [sci.dataParaTexto(l.data), l.debito, l.credito, l.nomeD, l.nomeC, sci.valorParaTexto(l.valor), l.historico, l.nomeH, l.complemento, l.documento, l.participanteD, l.participanteC]
+    .some(v => sci.semAcento(v).includes(q)))), [linhas, q]);
   // ordenar e filtrar pela coluna (25/11/2026: "Coloca funcoes de ordenar e filtros quando voce clica na coluna"): o múltiplo anda
   // inteiro, e passa no filtro da coluna quando alguma partida passa; a ordem vale por lançamento, e o empate fica na ordem de antes
   const visiveis = useMemo(() => {
@@ -262,7 +262,7 @@ export function useShadersCi() {
   }, [filtradas, filtrosDasColunas, ordem, mesDaData, faixaDoValor]);
   // os meses que têm lançamento, do mais novo ao mais antigo
   const mesesDasDatas = useMemo(() => [...new Set(linhas.map(l => l.data.slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort().reverse(), [linhas]);
-  const resumo = sci.resumoDosLancamentos(guardado.lancamentos, plano);
+  const resumo = useMemo(() => sci.resumoDosLancamentos(guardado.lancamentos, plano), [guardado.lancamentos, plano]);
   const cnpjOk = (() => { const d = cnpj.replace(/\D/g, ''); return d.length === 14 || d.length === 11; })();
 
   // o formulário lido: o lançamento e o que falta nele. O participante só vale onde a conta pede (24/11/2026: "Voce disponibiliza

@@ -2,7 +2,8 @@
 // LCDPR: o mês e a planilha do Aegro em cima; o resumo com a barra, o Conferir as seguras e o Baixar de cada empresa; a lista
 // com a conta na própria linha (escolher já confere); clicar na linha abre a nota. Os dados vêm do backup do Alterdata.
 import { creditor } from '@nads/core';
-import { baixarBytes, CampoArquivos, Esqueleto, Icone, MenuSuspenso, Segmentado, useCarregando, Vazio } from '@nads/ui';
+import { baixarBytes, CampoArquivos, Esqueleto, Icone, MenuSuspenso, Segmentado, useCarregando, SeletorLeve, Vazio } from '@nads/ui';
+import { useListaAosPoucos } from '../../../../../comum/useListaAosPoucos';
 import { MenuDeFiltro } from '../../dp/MenuDeFiltro';
 import { JanelaDaCompra } from './JanelaDaCompra';
 import { useComprasForestry } from './useComprasForestry';
@@ -12,6 +13,7 @@ const SELO = { revisar: 'badge-warn', segura: 'badge-neutral', conferida: 'badge
 
 export function ComprasForestry() {
   const vm = useComprasForestry();
+  const lista = useListaAosPoucos(vm.linhas.length);
   useCarregando(vm.carregando);
   const baixar = async (e: number) => { const x = await vm.baixar(e); if (x) baixarBytes(x.bytes, x.nome, creditor.TIPO_XLS); };
   const deNovo = async (e: number, saiu: string) => { const x = await vm.baixarDeNovo(e, saiu); if (x) baixarBytes(x.bytes, x.nome, creditor.TIPO_XLS); };
@@ -90,7 +92,7 @@ export function ComprasForestry() {
                   </tr>
                 </thead>
                 <tbody>
-                  {vm.linhas.map(l => (
+                  {vm.linhas.slice(0, lista.quantas).map(l => (
                     <tr key={l.id} className="linha-abre" tabIndex={0} title="Ver e corrigir a nota" onClick={() => vm.abrir(l.id)} onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) vm.abrir(l.id); }}>
                       <td className="lcdpr-marca" onClick={e => e.stopPropagation()}><input type="checkbox" disabled={l.fixa} checked={l.marcada} onChange={() => vm.marcar(l.id)} aria-label={'Selecionar ' + l.fornecedor + ' ' + l.documento} /></td>
                       <td className="num" title={l.nomeDaEmpresa}>{l.empresa}</td>
@@ -99,12 +101,14 @@ export function ComprasForestry() {
                       <td className="num">{l.documento}</td>
                       <td onClick={e => e.stopPropagation()}>
                         {l.fixa ? <span className="lcdpr-corta" title={l.debito}>{l.opcoes[0]?.rotulo || l.debito}</span> : (
-                          <select className={'select-compact lanc-sel' + (l.debito ? ' preenchido' : '')} value={l.debito} title={l.porque} aria-label={'Conta de destino de ' + l.fornecedor + ' ' + l.documento}
-                            onChange={e => { if (e.target.value === 'outra') vm.abrir(l.id); else vm.mudarConta(l.id, e.target.value); }}>
-                            {!l.debito && <option value="">— escolher —</option>}
-                            {l.opcoes.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
-                            <option value="outra">Pesquisar outra conta…</option>
-                          </select>
+                          <SeletorLeve className={'select-compact lanc-sel' + (l.debito ? ' preenchido' : '')} value={l.debito} title={l.porque} aria-label={'Conta de destino de ' + l.fornecedor + ' ' + l.documento}
+                            rotulo={l.debito ? l.opcoes.find(o => o.valor === l.debito)?.rotulo || l.debito : '— escolher —'}
+                            onChange={e => { if (e.target.value === 'outra') vm.abrir(l.id); else vm.mudarConta(l.id, e.target.value); }}
+                            opcoes={() => <>
+                              {!l.debito && <option value="">— escolher —</option>}
+                              {l.opcoes.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
+                              <option value="outra">Pesquisar outra conta…</option>
+                            </>} />
                         )}
                       </td>
                       <td>
@@ -119,6 +123,7 @@ export function ComprasForestry() {
                       </td>
                     </tr>
                   ))}
+                  {lista.quantas < vm.linhas.length && <tr ref={lista.fim}><td colSpan={9} className="fraco">Carregando mais…</td></tr>}
                   {!vm.linhas.length && <tr><td colSpan={9}><Vazio compacto texto="Nenhuma nota aqui." /></td></tr>}
                 </tbody>
               </table>

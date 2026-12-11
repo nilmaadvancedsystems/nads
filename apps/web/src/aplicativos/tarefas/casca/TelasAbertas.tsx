@@ -3,7 +3,7 @@
 // teclado, os relógios) e voltam no clique. O que o robô trouxe enquanto a Importação estava escondida entra quando a pessoa
 // volta, uma vez só (useNotasDoRobo e os outros já sabem o que importaram).
 // A faixa das abas é da Casca (@nads/ui), que a recebe pelo AbasDaCasca; com uma aba só, ela não aparece.
-import { AbasDaCasca, type AbaDaCasca, type GrupoDaCasca } from '@nads/ui';
+import { AbasDaCasca, useJanelasEscondidas, type AbaDaCasca, type GrupoDaCasca } from '@nads/ui';
 import { Activity, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ContextType, type ReactNode } from 'react';
 import { UNSAFE_LocationContext as LocalCtx, useLocation, useNavigate, useNavigationType, useOutlet } from 'react-router';
 import { alternarGrupo, comNome, grupoDaTela, guardarAbas, lerAbas, moverAba, moverGrupo, navegou, semAAba, vizinha, type Aba, type Navegacao } from './abas';
@@ -70,6 +70,8 @@ function Telas({ quem }: { quem: string }) {
     naTela.current = ativa;
     window.scrollTo(0, rolagens.current.get(ativa) ?? 0);
   }, [ativa]);
+
+  useJanelasEscondidas(ativa);
 
   const ctx = useMemo(() => ({ abas, ativa }), [abas, ativa]);
   const faixa = useMemo(() => {

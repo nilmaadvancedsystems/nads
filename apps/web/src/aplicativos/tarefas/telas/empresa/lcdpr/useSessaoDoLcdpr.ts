@@ -6,6 +6,7 @@
 import { lcdpr } from '@nads/core';
 import { useSyncExternalStore } from 'react';
 import { repoDoLcdpr } from '../../../dados/fonte';
+import type { MesNoBanco } from '../../../dados/lcdpr';
 import { useLcdpr } from '../../../dados/repo';
 
 /** Um arquivo lido (ou um "Puxar do SIEG"), com o mês em que ficou. */
@@ -54,21 +55,32 @@ export function abrirMeses(empresa: number | null, meses: readonly string[], nom
   avisar();
 }
 
-/** A sessão agora (fora do desenho: depois de uma pergunta, o mês do desenho pode ter ficado velho). */
-export function lerSessao(): SessaoDoLcdpr {
-  const repo = repoDoLcdpr();
-  const doBanco = tela.empresa != null ? tela.meses.map(m => repo.mes(tela.empresa as number, m)) : [];
+// o que sai dos meses abertos (10/12/2026, "o lcdpr trava toda vez que abro ele"): as mesmas listas enquanto nenhum mês muda,
+// para a tela não refazer tudo a cada resposta do banco
+type DosMeses = Omit<SessaoDoLcdpr, keyof Tela | 'competencia'>;
+let ultimos: { doBanco: readonly MesNoBanco[]; dosMeses: DosMeses } | null = null;
+
+function lerDosMeses(doBanco: readonly MesNoBanco[]): DosMeses {
+  const antes = ultimos;
+  if (antes && antes.doBanco.length === doBanco.length && doBanco.every((x, i) => x === antes.doBanco[i])) return antes.dosMeses;
   const porMes = doBanco.map(x => x.mes);
-  return {
-    ...tela,
+  const dosMeses: DosMeses = {
     carregado: doBanco.every(x => x.carregado),
     salvando: doBanco.some(x => x.salvando),
     erro: doBanco.find(x => x.erro)?.erro || '',
     porMes,
-    competencia: tela.meses[0] || '',
     lancamentos: porMes.flatMap(m => m.lancamentos),
     importacoes: porMes.flatMap(m => m.importacoes.map(i => ({ ...i, mes: m.competencia }))).sort((a, b) => b.em.localeCompare(a.em)),
   };
+  ultimos = { doBanco, dosMeses };
+  return dosMeses;
+}
+
+/** A sessão agora (fora do desenho: depois de uma pergunta, o mês do desenho pode ter ficado velho). */
+export function lerSessao(): SessaoDoLcdpr {
+  const repo = repoDoLcdpr();
+  const doBanco = tela.empresa != null ? tela.meses.map(m => repo.mes(tela.empresa as number, m)) : [];
+  return { ...tela, ...lerDosMeses(doBanco), competencia: tela.meses[0] || '' };
 }
 
 /** Muda o que é só da tela (a seleção, a busca, o filtro). */

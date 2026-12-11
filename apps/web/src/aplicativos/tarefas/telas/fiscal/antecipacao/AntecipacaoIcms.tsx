@@ -6,12 +6,14 @@
 // responsável ficam no relatório impresso, e os números saíram do arco-íris. Refeita no mesmo dia no jeito do site (o
 // Fiscal inteiro, como o Gmail): a empresa numa linha só (num cartão), os números nos cartões da REINF, e a tabela num
 // .card com os filtros no topo dele.
+import { formatos } from '@nads/core';
 import { Alerta, BotaoIcone, Esqueleto, Icone, Segmentado, SeletorMes, useCarregando, Vazio } from '@nads/ui';
+import { useListaAosPoucos } from '../../../../../comum/useListaAosPoucos';
 import { ListaDasEmpresas } from '../partes/ListaDasEmpresas';
 import { ValorEditavel } from '../../financeiro/partes/ValorEditavel';
 import { useAntecipacaoIcms } from './useAntecipacaoIcms';
 
-const brl = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const brl = (n: number) => formatos.DUAS_CASAS.format(n);
 const pct = (n: number) => String(n).replace('.', ',') + '%';
 
 type Vm = ReturnType<typeof useAntecipacaoIcms>;
@@ -89,6 +91,7 @@ function CartaoDaEmpresa({ vm }: { vm: Vm }) {
 
 export function AntecipacaoIcms() {
   const vm = useAntecipacaoIcms();
+  const lista = useListaAosPoucos(vm.linhas.length);
   useCarregando(vm.carregando);
   const r = vm.resumo;
   const calc = vm.verCalculo;
@@ -202,7 +205,7 @@ export function AntecipacaoIcms() {
                         </tr>
                       </thead>
                       <tbody>
-                        {vm.linhas.map(l => (
+                        {vm.linhas.slice(0, lista.quantas).map(l => (
                           <tr key={l.id}>
                             <td className="num fxr-nf">{l.numero}</td>
                             <td className="num">{l.data}</td>
@@ -230,6 +233,7 @@ export function AntecipacaoIcms() {
                             </td>
                           </tr>
                         ))}
+                        {lista.quantas < vm.linhas.length && <tr ref={lista.fim}><td colSpan={13} className="hint">Carregando mais…</td></tr>}
                       </tbody>
                       <tfoot>
                         <tr>

@@ -64,6 +64,8 @@ export function criarMemoria(base: BaseDoAlterdata, anteriores: readonly NotaDoA
     const x = cruzadas.get(idDaNota(n));
     if (x?.como === 'numero') somar(porCategoria, n.e + '|' + n.t + '|' + categoriasDaNota(x.linhas)[0]?.nome, n.d, 1);
   }
+  // a lista de cada empresa uma vez só (a tela pede uma por nota, a cada tecla; 10/12/2026)
+  const daEmpresa = new Map<string, string[]>();
   return {
     descricao,
     contaDoFornecedor(e, f) {
@@ -72,7 +74,12 @@ export function criarMemoria(base: BaseDoAlterdata, anteriores: readonly NotaDoA
       return { conta, duvida: !!conta && q < 0.8 * total(c) };
     },
     historico: (e, f, t) => [...(porFornecedor.get(e + '|' + f + '|' + t) || [])].map(([conta, vezes]) => ({ conta, vezes })).sort((a, b) => b.vezes - a.vezes),
-    contasDaEmpresa: (e, t) => [...(porEmpresa.get(e + '|' + t) || [])].sort((a, b) => b[1] - a[1]).map(c => c[0]),
+    contasDaEmpresa(e, t) {
+      const k = e + '|' + t;
+      let contas = daEmpresa.get(k);
+      if (!contas) { contas = [...(porEmpresa.get(k) || [])].sort((a, b) => b[1] - a[1]).map(c => c[0]); daEmpresa.set(k, contas); }
+      return contas;
+    },
     textoDoHistorico,
     historicoDe(e, f, t, conta) {
       const daConta = histDaConta.get(e + '|' + t + '|' + semZero(conta));

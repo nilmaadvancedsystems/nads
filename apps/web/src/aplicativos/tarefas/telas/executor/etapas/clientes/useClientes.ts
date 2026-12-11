@@ -119,16 +119,19 @@ export function useClientes() {
   const credores = cl.credores(contas);
   // os credores em algum mês do dinâmico até o da etapa (Vitor, 07/10/2026), com o saldo mês a mês
   const credoresNoPeriodo = useMemo(() => (dinamico && mes ? cl.credoresNoPeriodo(dinamico.d, mes) : []), [dinamico, mes]);
-  const passam = cl.conferidosQuePassam(anterior.doc, marcas.doc);
-  const linhas = contas.map(k => {
+  // (10/12/2026, o nads travando) as contas e as sugestões de baixa só se refazem quando muda o que entra nelas, não a cada tecla
+  const passam = useMemo(() => cl.conferidosQuePassam(anterior.doc, marcas.doc), [anterior.doc, marcas.doc]);
+  const linhas = useMemo(() => contas.map(k => {
     const marca = marcas.doc.contas[k.codigo] || passam[k.codigo];
     const situacao = cl.situacaoDe(k, marca);
     return { codigo: k.codigo, nome: k.nome, saldo: k.saldo, situacao, obs: marca?.obs || '', razao: marca?.razao, perguntar: marca?.perguntar, baixas: marca?.baixas, recusadas: marca?.recusadas, doMesAnterior: !marcas.doc.contas[k.codigo] && !!passam[k.codigo] };
-  });
+  }), [contas, marcas.doc, passam]);
 
   // os lançamentos do banco já aceitos como baixa de alguma nota não são sugeridos de novo
-  const aceitas = linhas.flatMap(l => Object.values(l.baixas || {}).flat());
-  const livres = lancsDoBanco.filter(x => !aceitas.some(a => cl.mesmoLancamento(a, x)));
+  const livres = useMemo(() => {
+    const aceitas = linhas.flatMap(l => Object.values(l.baixas || {}).flat());
+    return aceitas.length ? lancsDoBanco.filter(x => !aceitas.some(a => cl.mesmoLancamento(a, x))) : lancsDoBanco;
+  }, [linhas, lancsDoBanco]);
 
   const atualDe = (l: (typeof linhas)[number]): cl.MarcaDoCliente => ({ nome: l.nome, saldo: l.saldo, situacao: l.situacao, ...(l.obs ? { obs: l.obs } : {}), ...(l.razao ? { razao: l.razao } : {}), ...(l.perguntar ? { perguntar: l.perguntar } : {}), ...(l.baixas ? { baixas: l.baixas } : {}), ...(l.recusadas ? { recusadas: l.recusadas } : {}) });
   function marcar(codigo: string, mudar: (m: cl.MarcaDoCliente) => cl.MarcaDoCliente) {
@@ -226,6 +229,36 @@ export function useClientes() {
   const q = busca.trim().toLowerCase();
   const reais = formatos.reais;
 
+  const linhasNaTela = useMemo(() => linhas
+    .filter(l => filtro === 'todos' || l.situacao === filtro)
+    .filter(l => !q || (l.codigo + ' ' + l.nome).toLowerCase().includes(q))
+    .map(l => ({
+      ...l, valor: reais(l.saldo),
+      // o resumo do razão importado, embaixo do nome
+      razao: l.razao ? {
+        arquivo: l.razao.arquivo,
+        notas: cl.textoDasNotas(l.razao.notas),
+        devolucoes: l.razao.devolucoes ? reais(l.razao.devolucoes) : '',
+        duplicadas: l.razao.duplicadas.map(nf => 'NF ' + nf).join(', '),
+        // é desta conta? pelo nome do participante nos históricos, não pelo saldo (Vitor, 15/10/2026)
+        deOutro: cl.participanteDeOutraConta(l.razao.participantes, l.nome) || '',
+        zerado: Math.abs(l.razao.saldo) < 0.005 && !l.razao.notas.length,
+        // a mini tabela embaixo do cliente: as notas em aberto e o que ficou solto
+        itens: l.razao.itens.map(i => ({ chave: i.interno ? '' : cl.chaveDoItem(i), marcado: !i.interno && cl.itensEscolhidos(l.razao, l.perguntar).includes(i), data: i.data ? i.data.slice(8, 10) + '/' + i.data.slice(5, 7) + '/' + i.data.slice(0, 4) : '', nf: i.nf || '—', descricao: i.descricao, valor: reais(i.valor), abate: i.valor < 0, status: i.status, rotulo: cl.ROTULO_DO_STATUS[i.status], digitado: !!i.digitado,
+          // a nota em aberto: os lançamentos do banco que podem ser a baixa dela (o mesmo valor, ou o nome no histórico)
+          // a baixa aceita (Vitor, 15/10/2026: "um botãozinho para, quando o usuário mudar ou aceitar a sugestão, ficar Ok")
+          // com saldo ainda, não fica Ok: só diminui o valor aceito (Vitor, 15/10/2026)
+          ...baixasDoItem(i, l.baixas),
+          // sem sugestão na nota quitada ou que vai para o cliente (Vitor, 15/10/2026: "oculte a sugestão quando o usuário clicar em perguntar")
+          // as recusadas ficam no fim, apagadas, para desfazer (Vitor, 15/10/2026)
+          recusadas: i.status === 'aberto' && !i.interno && !baixasDoItem(i, l.baixas).quitada && !cl.itensEscolhidos(l.razao, l.perguntar).includes(i) ? (l.recusadas?.[cl.chaveDoItem(i)] || []).map(noBanco) : [],
+          sugestoes: i.status === 'aberto' && !i.interno && !baixasDoItem(i, l.baixas).quitada && !cl.itensEscolhidos(l.razao, l.perguntar).includes(i)
+            ? cl.sugestoesDeBaixa(notaQueFalta(i, l.baixas), l.nome, semAsRecusadas(livres, l.recusadas?.[cl.chaveDoItem(i)]), 1).map(g => ({ ...noBanco(g), selos: cl.selosDaSugestao(g, 'cliente') })) : [] })),
+      } : null,
+      // o que vai para o cliente (o que foi adicionado no "+" de cada linha da relação; nada = não vai)
+      perguntar: l.razao ? cl.itensEscolhidos(l.razao, l.perguntar).map(cl.rotuloDoItem).join(' · ') : '',
+    })), [linhas, livres, filtro, q, reais]);
+
   return {
     mes: rotuloMes,
     // sem questionamento, o Envio fica travado (Vitor, 15/10/2026): quem estava nele volta para a lista
@@ -265,35 +298,7 @@ export function useClientes() {
     /** todas as contas, sem filtro: as que dá para delegar */
     // o saldo na janela do Delegar (04/12/2026, Vitor: "deixa listado, bonito, com os saldos pra eu saber"); cliente: positivo = devedor
     todasAsContas: linhas.map(l => ({ codigo: l.codigo, nome: l.nome, saldo: Math.abs(l.saldo), dc: (l.saldo >= 0 ? 'D' : 'C') as 'D' | 'C' })),
-    linhas: linhas
-      .filter(l => filtro === 'todos' || l.situacao === filtro)
-      .filter(l => !q || (l.codigo + ' ' + l.nome).toLowerCase().includes(q))
-      .map(l => ({
-        ...l, valor: reais(l.saldo),
-        // o resumo do razão importado, embaixo do nome
-        razao: l.razao ? {
-          arquivo: l.razao.arquivo,
-          notas: cl.textoDasNotas(l.razao.notas),
-          devolucoes: l.razao.devolucoes ? reais(l.razao.devolucoes) : '',
-          duplicadas: l.razao.duplicadas.map(nf => 'NF ' + nf).join(', '),
-          // é desta conta? pelo nome do participante nos históricos, não pelo saldo (Vitor, 15/10/2026)
-          deOutro: cl.participanteDeOutraConta(l.razao.participantes, l.nome) || '',
-          zerado: Math.abs(l.razao.saldo) < 0.005 && !l.razao.notas.length,
-          // a mini tabela embaixo do cliente: as notas em aberto e o que ficou solto
-          itens: l.razao.itens.map(i => ({ chave: i.interno ? '' : cl.chaveDoItem(i), marcado: !i.interno && cl.itensEscolhidos(l.razao, l.perguntar).includes(i), data: i.data ? i.data.slice(8, 10) + '/' + i.data.slice(5, 7) + '/' + i.data.slice(0, 4) : '', nf: i.nf || '—', descricao: i.descricao, valor: reais(i.valor), abate: i.valor < 0, status: i.status, rotulo: cl.ROTULO_DO_STATUS[i.status], digitado: !!i.digitado,
-            // a nota em aberto: os lançamentos do banco que podem ser a baixa dela (o mesmo valor, ou o nome no histórico)
-            // a baixa aceita (Vitor, 15/10/2026: "um botãozinho para, quando o usuário mudar ou aceitar a sugestão, ficar Ok")
-            // com saldo ainda, não fica Ok: só diminui o valor aceito (Vitor, 15/10/2026)
-            ...baixasDoItem(i, l.baixas),
-            // sem sugestão na nota quitada ou que vai para o cliente (Vitor, 15/10/2026: "oculte a sugestão quando o usuário clicar em perguntar")
-            // as recusadas ficam no fim, apagadas, para desfazer (Vitor, 15/10/2026)
-            recusadas: i.status === 'aberto' && !i.interno && !baixasDoItem(i, l.baixas).quitada && !cl.itensEscolhidos(l.razao, l.perguntar).includes(i) ? (l.recusadas?.[cl.chaveDoItem(i)] || []).map(noBanco) : [],
-            sugestoes: i.status === 'aberto' && !i.interno && !baixasDoItem(i, l.baixas).quitada && !cl.itensEscolhidos(l.razao, l.perguntar).includes(i)
-              ? cl.sugestoesDeBaixa(notaQueFalta(i, l.baixas), l.nome, semAsRecusadas(livres, l.recusadas?.[cl.chaveDoItem(i)]), 1).map(g => ({ ...noBanco(g), selos: cl.selosDaSugestao(g, 'cliente') })) : [] })),
-        } : null,
-        // o que vai para o cliente (o que foi adicionado no "+" de cada linha da relação; nada = não vai)
-        perguntar: l.razao ? cl.itensEscolhidos(l.razao, l.perguntar).map(cl.rotuloDoItem).join(' · ') : '',
-      })),
+    linhas: linhasNaTela,
     // sem campo vazio (o banco não aceita undefined)
     /** o "+" de uma linha da relação: adiciona ao que vai para o cliente, ou tira (Vitor, 07/10/2026) */
     /** aceita a sugestão de baixa de uma nota em aberto (fica Ok; sai do que vai para o cliente) ou desfaz (null) */

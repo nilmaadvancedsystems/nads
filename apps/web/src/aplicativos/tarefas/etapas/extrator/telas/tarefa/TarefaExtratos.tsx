@@ -45,6 +45,7 @@ import { MarcaAlterdata } from '../../../conferencia/telas/importacao/partes/Mar
 import { NavegadorDoDrive } from './NavegadorDoDrive';
 import { ComRoboDoRazao, MenuDeImportar, type RoboDoImportar } from './BotaoVitorDoRazao';
 import { useRazaoDoRobo } from './useRazaoDoRobo';
+import { useListaAosPoucos } from '../../../../../../comum/useListaAosPoucos';
 import { ROBO_NAS_ETAPAS, roboNasEtapas, useContabilDaEmpresa } from '../../../../../../comum/contabilDaEmpresa';
 
 type Vm = ReturnType<typeof useImportacao>;
@@ -231,6 +232,7 @@ function Movimento({ m, pdf, onPdf, competencia }: {
 }) {
   const [busca, setBusca] = useState('');
   const [ordem, setOrdem] = useState<{ coluna: ColunaMov; dir: 'asc' | 'desc' } | null>(null);
+  const lista = useListaAosPoucos(m.linhas.length);
   if (!m.linhas.length) return <p className="hint imp-mov-vazio">Nenhum lançamento do extrato nesta competência.</p>;
   const q = semAcento(busca.trim());
   const achadas = q ? m.linhas.filter(l => semAcento([x.dataBR(l.data), l.historico, x.valorBR(Math.abs(l.valor)), x.valorBR(l.saldo)].join(' ')).includes(q)) : m.linhas;
@@ -240,7 +242,7 @@ function Movimento({ m, pdf, onPdf, competencia }: {
   const saiu = achadas.filter(l => l.valor < 0).reduce((t, l) => t - l.valor, 0);
   const saldoBusca = entrou - saiu;
   const ordenar = (c: ColunaMov) => setOrdem(o => (o?.coluna === c && o.dir === 'asc' ? { coluna: c, dir: 'desc' } : { coluna: c, dir: 'asc' }));
-  const Titulo = ({ c, rotulo, num }: { c: ColunaMov; rotulo: string; num?: boolean }) => (
+  const titulo = (c: ColunaMov, rotulo: string, num?: boolean) => (
     <th className={'th-sort' + (num ? ' num' : '')} onClick={() => ordenar(c)} title="Ordenar por esta coluna"
       aria-sort={ordem?.coluna === c ? (ordem.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
       {rotulo}{ordem?.coluna === c && <Icone nome="caretDown" className={'th-seta' + (ordem.dir === 'asc' ? ' cima' : '')} />}
@@ -273,8 +275,8 @@ function Movimento({ m, pdf, onPdf, competencia }: {
     <div className="imp-mov">
       <table className="table-compact">
         <thead><tr>
-          <Titulo c="data" rotulo="Data" /><Titulo c="historico" rotulo="Descrição" /><Titulo c="valor" rotulo="Valor" num />
-          <Titulo c="tipo" rotulo="Entrou/Saiu" /><Titulo c="saldo" rotulo="Saldo atual" num />
+          {titulo('data', 'Data')}{titulo('historico', 'Descrição')}{titulo('valor', 'Valor', true)}
+          {titulo('tipo', 'Entrou/Saiu')}{titulo('saldo', 'Saldo atual', true)}
         </tr></thead>
         <tbody>
           <tr className="imp-mov-anterior">
@@ -282,7 +284,7 @@ function Movimento({ m, pdf, onPdf, competencia }: {
             <td className="num">{x.reaisBR(m.saldoAnterior)}</td>
           </tr>
           {!linhas.length && <tr><td colSpan={5} className="hint">Nada com essa busca.</td></tr>}
-          {linhas.map((l, i) => (
+          {linhas.slice(0, lista.quantas).map((l, i) => (
             <tr key={i}>
               <td style={{ whiteSpace: 'nowrap' }}>{x.dataBR(l.data)}</td>
               <td className="wrap">{l.historico}</td>
@@ -291,6 +293,7 @@ function Movimento({ m, pdf, onPdf, competencia }: {
               <td className={'num' + (l.saldo < 0 ? ' ext-neg' : '')}>{x.reaisBR(l.saldo)}</td>
             </tr>
           ))}
+          {lista.quantas < linhas.length && <tr ref={lista.fim}><td colSpan={5} className="hint">Carregando mais…</td></tr>}
         </tbody>
       </table>
     </div>

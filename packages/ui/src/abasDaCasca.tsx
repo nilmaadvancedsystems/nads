@@ -22,6 +22,21 @@ export const AbasDaCasca = createContext<{
 /** O elemento é de uma aba escondida (a tela dela continua na página, sem aparecer)? */
 export const emAbaEscondida = (el: Element): boolean => !!el.closest('[data-aba-escondida]');
 
+/** As janelas soltas no body que a aba escondida escondeu (o Activity põe display:none nelas): marcadas, não travam a rolagem. */
+function marcarJanelasEscondidas(): void {
+  for (const el of document.querySelectorAll<HTMLElement>('.modal-overlay')) el.toggleAttribute('data-janela-escondida', el.style.display === 'none');
+}
+
+/** Marca as janelas escondidas a cada troca de aba e quando uma janela entra no body (a tela escondida pode abrir uma). */
+export function useJanelasEscondidas(ativa: number): void {
+  useLayoutEffect(marcarJanelasEscondidas, [ativa]);
+  useEffect(() => {
+    const o = new MutationObserver(marcarJanelasEscondidas);
+    o.observe(document.body, { childList: true });
+    return () => o.disconnect();
+  }, []);
+}
+
 /** no celular, segurar este tempo antes de arrastar (antes disso, o dedo rola a faixa) */
 const SEGURAR_NO_TOQUE = 350;
 

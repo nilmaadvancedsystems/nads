@@ -69,8 +69,11 @@ export function useLancamentosLcdpr() {
   const total = lancs.length;
   const revisar = lancs.filter(l => l.revisar).length;
   const valor = lancs.reduce((t, l) => t + (Number(l.valor) || 0), 0);
-  const visiveis = lcdpr.lancamentosVisiveis(lancs, { busca: s.busca, soRevisar: s.soRevisar });
-  const contas = lcdpr.contasDePagamento(r.config);
+  // (10/12/2026, "o lcdpr trava toda vez que abro ele") a lista, as contas e as linhas só se refazem quando o que entra nelas muda
+  const visiveis = useMemo(() => lcdpr.lancamentosVisiveis(lancs, { busca: s.busca, soRevisar: s.soRevisar }), [lancs, s.busca, s.soRevisar]);
+  const contas = useMemo(() => lcdpr.contasDePagamento(r.config), [r.config]);
+  const categorias = useMemo(() => r.config.categorias.map(c => c.nome), [r.config]);
+  const opcoesDeConta = useMemo(() => contas.map(c => ({ valor: c.codigo, rotulo: c.codigo + ' — ' + c.nome })), [contas]);
   const padrao = r.config.config.contaCredoraPadrao;
   const varios = s.meses.length > 1;
   // a situação: a de cada mês e a de todos juntos (baixada só quando todos os meses com lançamento foram baixados)
@@ -111,8 +114,10 @@ export function useLancamentosLcdpr() {
   };
 
   /** os lançamentos dos meses abertos que estão numa conta diferente da que o fornecedor teve nos anos anteriores (ou em REVISAR) */
-  const comAnosAnteriores = lcdpr.comContaDosAnosAnteriores(lancs, aprendidos, r.config.categorias);
-  const paraCorrigir = comAnosAnteriores === lancs ? 0 : comAnosAnteriores.filter((l, i) => l !== lancs[i]).length;
+  const paraCorrigir = useMemo(() => {
+    const comAnosAnteriores = lcdpr.comContaDosAnosAnteriores(lancs, aprendidos, r.config.categorias);
+    return comAnosAnteriores === lancs ? 0 : comAnosAnteriores.filter((l, i) => l !== lancs[i]).length;
+  }, [lancs, aprendidos, r.config]);
 
   /** depois de classificar à mão: oferece a regra do NCM (que vale já para o que está em REVISAR e para as próximas) */
   const talvezVirarRegra = async (l: lcdpr.Lancamento) => {
@@ -184,6 +189,25 @@ export function useLancamentosLcdpr() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [esperandoSieg, situacaoDosPedidos]);
+  const versaoDoSieg = sieg.versao();
+  const linhas = useMemo(() => visiveis.map(l => ({
+    mes: formatos.mesCurto(mesDoLancamento(l.id)),
+    id: l.id, origem: l.origem === 'NF' ? 'NF' : l.origem === 'CTe' ? 'CT-e' : 'À mão', revisar: l.revisar, regra: ROTULO_DA_REGRA[l.origemRegra],
+    categoria: l.categoria, data: lcdpr.dataBr(l.data), fornecedor: l.fornecedor, documento: l.documento, valor: formatos.brl(Number(l.valor) || 0),
+    /** os itens da nota (12/11/2026: "preciso saber quais os itens"): os produtos; sem eles, os NCMs */
+    itens: l.produto ? l.produto.split(' | ').join(' · ') : l.ncm ? 'NCM ' + l.ncm : '',
+    conta: l.contaCred,
+    /** a conta que não está mais entre as de pagamento aparece como está */
+    contaFora: !!l.contaCred && !contas.some(c => c.codigo === l.contaCred),
+    /** a nota está no resumo do SIEG do mês (dá para abrir a DANFE) */
+    temNota: !!lcdpr.notaDoLancamento(l, notasDoMes(mesDaNota(l))),
+    /** o pagamento já foi marcado (a data é a de quando pagou) */
+    pago: l.emissao ? 'Pago em ' + lcdpr.dataBr(l.data) + ' · nota de ' + lcdpr.dataBr(l.emissao) : '',
+    selecionado: s.selecionados.has(l.id),
+  })),
+  // a versão do SIEG muda quando chegam notas (as de um mês fechado também)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [visiveis, contas, s.selecionados, s.meses, codigo, versaoDoSieg]);
   const emAndamento = baixandoMeses.find(x => rodando(x.pedido)) || baixandoMeses[0];
 
   return {
@@ -204,27 +228,13 @@ export function useLancamentosLcdpr() {
     busca: s.busca, soRevisar: s.soRevisar,
     setBusca: (v: string) => mudarTela(x => ({ ...x, busca: v })),
     alternarRevisar: () => mudarTela(x => ({ ...x, soRevisar: !x.soRevisar })),
-    categorias: r.config.categorias.map(c => c.nome),
+    categorias,
     /** as contas de pagamento (o Caixa e os bancos), para a coluna Conta e o "Pagar com" da seleção */
-    contas: contas.map(c => ({ valor: c.codigo, rotulo: c.codigo + ' — ' + c.nome })),
+    contas: opcoesDeConta,
 
     /** a coluna do mês (só com vários meses abertos) */
     varios,
-    linhas: visiveis.map(l => ({
-      mes: formatos.mesCurto(mesDoLancamento(l.id)),
-      id: l.id, origem: l.origem === 'NF' ? 'NF' : l.origem === 'CTe' ? 'CT-e' : 'À mão', revisar: l.revisar, regra: ROTULO_DA_REGRA[l.origemRegra],
-      categoria: l.categoria, data: lcdpr.dataBr(l.data), fornecedor: l.fornecedor, documento: l.documento, valor: formatos.brl(Number(l.valor) || 0),
-      /** os itens da nota (12/11/2026: "preciso saber quais os itens"): os produtos; sem eles, os NCMs */
-      itens: l.produto ? l.produto.split(' | ').join(' · ') : l.ncm ? 'NCM ' + l.ncm : '',
-      conta: l.contaCred,
-      /** a conta que não está mais entre as de pagamento aparece como está */
-      contaFora: !!l.contaCred && !contas.some(c => c.codigo === l.contaCred),
-      /** a nota está no resumo do SIEG do mês (dá para abrir a DANFE) */
-      temNota: !!lcdpr.notaDoLancamento(l, notasDoMes(mesDaNota(l))),
-      /** o pagamento já foi marcado (a data é a de quando pagou) */
-      pago: l.emissao ? 'Pago em ' + lcdpr.dataBr(l.data) + ' · nota de ' + lcdpr.dataBr(l.emissao) : '',
-      selecionado: s.selecionados.has(l.id),
-    })),
+    linhas,
     importacoes: s.importacoes.map(i => ({
       id: i.id, arquivo: (varios ? formatos.mesCurto(i.mes) + ' · ' : '') + i.arquivo, em: dataHora(i.em), erro: i.erro,
       resultado: i.erro || i.quantos + ' lançamento(s)' + (i.repetidos ? ' · ' + i.repetidos + ' já estavam' : ''),

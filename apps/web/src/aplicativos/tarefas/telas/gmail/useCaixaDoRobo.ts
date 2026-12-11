@@ -80,6 +80,9 @@ export function useCaixaDoRobo() {
     if (ultimo && ultimo.rotulo === g) ultimo.itens.push(x); else grupos.push({ rotulo: g, itens: [x] });
   }
   const porId = new Map(clientes.map(c => [c.id, c]));
+  // cada e-mail sem cliente compara as palavras com todos os clientes: uma vez só, até a lista de clientes mudar (10/12/2026)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const parecidos = useMemo(() => new WeakMap<e.EmailDaCaixa, ReturnType<typeof e.clienteParecido>>(), [clientes]);
   const todos = [...estado.caixa, ...estado.naoReconhecidos, ...estado.spam, ...estado.enviados];
 
   async function tentar(oque: string, f: () => Promise<void>, ok: string) {
@@ -119,7 +122,10 @@ export function useCaixaDoRobo() {
     clientes,
     admin,
     salvo: (x: e.EmailDaCaixa) => estado.salvos[x.mensagemId] || null,
-    parecido: (x: e.EmailDaCaixa) => e.clienteParecido(x, clientes),
+    parecido: (x: e.EmailDaCaixa) => {
+      if (!parecidos.has(x)) parecidos.set(x, e.clienteParecido(x, clientes));
+      return parecidos.get(x) ?? null;
+    },
     /** os clientes que batem com a busca (código ou nome), para escolher o dono do e-mail */
     clientesQueBatem(busca: string): e.ClienteDoEntregas[] {
       const t = semAcento(busca.trim());

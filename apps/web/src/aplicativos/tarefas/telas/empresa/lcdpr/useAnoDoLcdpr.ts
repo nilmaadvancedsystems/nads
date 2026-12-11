@@ -19,18 +19,19 @@ export function useAnoDoLcdpr() {
   const ano = (s.meses[s.meses.length - 1] || '').slice(0, 4);
   const versao = repo.versao();
   const dados = useMemo(() => {
-    if (empresa == null || !ano) return { meses: [], carregando: true };
+    // escondido, não lê o ano nem confere (10/12/2026: "o lcdpr trava toda vez que abro ele")
+    if (empresa == null || !ano || escondido) return { meses: [], carregando: true };
     const d = new Date();
     const hoje = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
     const meses = lcdpr.mesesDoAno(ano + '-12').filter(m => m <= hoje);
     // com os 3 meses antes (a nota do fim de um ano paga no começo do outro)
     const doNads = [...lcdpr.mesesAte(ano + '-01', 4).slice(1), ...meses].map(m => [m, repo.mes(empresa, m)] as const);
-    return {
-      meses: lcdpr.anoDoLcdpr(meses, new Map(doNads.map(([m, x]) => [m, x.mes.lancamentos])), repo.alterdata(empresa).anos, folhaQueFalta(repo, empresa).itens),
-      carregando: !repo.alterdata(empresa).carregado || doNads.some(([, x]) => !x.carregado),
-    };
+    const alterdata = repo.alterdata(empresa), folha = folhaQueFalta(repo, empresa);
+    // a conferência do ano só com tudo lido: antes ela rodava de novo a cada mês que chegava, com a tela ainda em "Carregando"
+    if (!alterdata.carregado || doNads.some(([, x]) => !x.carregado)) return { meses: [], carregando: true };
+    return { meses: lcdpr.anoDoLcdpr(meses, new Map(doNads.map(([m, x]) => [m, x.mes.lancamentos])), alterdata.anos, folha.itens), carregando: false };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a versão muda quando qualquer mês ou o Alterdata muda
-  }, [repo, empresa, ano, versao]);
+  }, [repo, empresa, ano, versao, escondido]);
 
   const valor = (v: number) => formatos.brl(Number(v) || 0);
   return {
