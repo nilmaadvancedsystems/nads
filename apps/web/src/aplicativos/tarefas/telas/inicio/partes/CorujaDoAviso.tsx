@@ -438,6 +438,16 @@ const PortaDoBanheiro = ({ interditada = false, masculino = false }: { interdita
   </g>
 );
 
+/** a torneira: o registro gira, fecha e a água para */
+const Torneira = () => (
+  <g transform="translate(148 62)" stroke={TINTA} strokeWidth="3" strokeLinejoin="round">
+    <path className="cj-agua" d="M-31 28 h14 v68 q-7 6 -14 0 Z" fill="#7FB4F0" />
+    <path d="M44 -8 h-52 q-26 0 -26 26 v10 h20 v-8 q0 -6 6 -6 h52 Z" fill={PRATA} />
+    <rect x="44" y="-16" width="10" height="38" rx="3" fill={PRATA_ESCURA} />
+    <rect x="-6" y="-28" width="12" height="20" fill={PRATA_ESCURA} /><g transform="translate(0 -28)"><path className="cj-registro" d="M-24 -5 h48 v10 h-48 Z" fill="#D93A41" /></g>
+  </g>
+);
+
 /** a folhinha da segunda-feira */
 const Segunda = () => (
   <g transform="translate(150 88) scale(1.25)"><g className="cj-balao">
@@ -501,7 +511,9 @@ const HISTORIAS: Record<HistoriaDaCoruja, Cena[]> = {
   ],
   // o banheiro feminino interditado (Vitor, 11/12/2026), curtinho ("encurta mais essa historia, ta longa"): as faixas e a placa fecham
   // a porta e ela leva um susto; usa o masculino; na segunda, tudo certo
+  // ("coloca a da agua": a torneira fecha e a água acaba)
   banheiro: [
+    { desenho: <><Torneira /><NaPorta olhar="lado" /></>, tempo: 2600 },
     { desenho: <><PortaDoBanheiro interditada /><NaPorta olhar="cima" className="cj-pulo"><Asa d="M54 104 q-26 -10 -26 -40 q22 8 32 26 Z" /><Asa d="M146 104 q26 -10 26 -40 q-22 8 -32 26 Z" /></NaPorta><Susto x={38} y={24} /></>, tempo: 2700 },
     { desenho: <><PortaDoBanheiro masculino /><NaPorta olhar="feliz" />
       <path className="cj-onda" d="M62 34 h26 M78 23 l11 11 l-11 11" stroke="#2E8B57" strokeWidth="6" fill="none" strokeLinecap="round" strokeLinejoin="round" /><Selo x={186} y={34} /></> },

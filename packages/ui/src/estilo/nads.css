@@ -11661,6 +11661,11 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .coruja-aviso .cj-susto{animation:cj-carimbo .4s 1.2s cubic-bezier(.34,1.56,.64,1) both !important;}
 .coruja-aviso .cj-pulo{animation:cj-pulo .5s 1.1s ease-out both !important;}
 @keyframes cj-pulo{40%{transform:translateY(-24px);}}
+/* a torneira fechando: o registro gira e a água acaba */
+.coruja-aviso .cj-registro{animation:cj-registro 1s .5s ease-in-out both !important;}
+@keyframes cj-registro{from{transform:none;}25%,75%{transform:scaleX(.25);}50%,to{transform:none;}}
+.coruja-aviso .cj-agua{transform-origin:0 96px;animation:cj-agua .6s 1.3s ease-in forwards !important;}
+@keyframes cj-agua{to{transform:scaleY(0);opacity:0;}}
 /* a colega chegando pela direita (o Chama, 10/12/2026) */
 .coruja-aviso .cj-chega-d{animation:cj-chega-d .8s .1s cubic-bezier(.34,1.3,.64,1) both !important;}
 @keyframes cj-chega-d{from{opacity:0;transform:translateX(120px);}to{opacity:1;transform:none;}}
