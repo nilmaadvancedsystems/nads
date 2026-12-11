@@ -448,7 +448,8 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
               const aqui = aberta === l.chave;
               const lida = caixa.lida(l);
               const arquivada = caixa.arquivada(l.chave);
-              const onde = [l.sistema ? 'Aviso do sistema' : '', l.rotulo, ...(l.empresas || []).slice(0, 1)].filter(Boolean).join(' · ');
+              // na atualização da tarefa, só a empresa (Vitor, 11/12/2026: "ja coloca o nome e numero da empresa, nao precisa atualizacao tarefa")
+              const onde = l.feitos && l.empresas?.length ? l.empresas.join(', ') : [l.sistema ? 'Aviso do sistema' : '', l.rotulo, ...(l.empresas || []).slice(0, 1)].filter(Boolean).join(' · ');
               return (
                 <article key={l.chave} className={'inbox-item' + (lida ? '' : ' nao-lida') + (aqui ? ' aberta' : '') + (l.sistema ? ' sistema ' + l.sistema : '') + (l.feitos ? ' atualizacao' : '')}>
                   <span className="inbox-ponto" aria-label={lida ? undefined : 'Não lida'} />
