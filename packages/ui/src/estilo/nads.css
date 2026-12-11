@@ -4930,6 +4930,9 @@ table.lcdpr-ano-tabela{display:table;table-layout:fixed;width:100%;min-width:0;}
 .lcdpr-bipar-lista .popover-item{display:flex;justify-content:space-between;gap:10px;min-height:44px;}
 /* o "Conferir papéis" (09/12/2026): a lista dos documentos, as páginas do escolhido e o banco e o dia */
 .modal.lcdpr-papeis{max-width:none;width:min(1360px,100%);height:calc(100dvh - 32px);display:flex;flex-direction:column;}
+/* sem o vidro (11/12/2026, "essa parte ta muito lenta"): a janela cobre a tela quase toda, e o desfoque com a lente nesse
+   tamanho parava o navegador por quase 1 s ao abrir */
+html[data-visual] .modal.lcdpr-papeis::before{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--surface);}
 .lcdpr-papeis .registro-topo{flex:none;}
 .lcdpr-papeis-resumo{margin-left:auto;}
 .lcdpr-papeis-aviso{margin:10px 18px 0;}

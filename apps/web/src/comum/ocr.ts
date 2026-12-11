@@ -14,28 +14,30 @@ const LIMITE_DO_PRETO = 175;
 /** a imagem solta vira uma página do tamanho de um A4 (595 pontos de largura), como o PDF */
 const LARGURA_A4 = 595;
 
-type Trabalhador = { setParameters: (p: Record<string, string>) => Promise<unknown>; recognize: (img: HTMLCanvasElement | Blob, opts?: object, saida?: object) => Promise<{ data: Resultado }> };
+type Trabalhador = { setParameters: (p: Record<string, string>) => Promise<unknown>; recognize: (img: HTMLCanvasElement | Blob, opts?: object, saida?: object) => Promise<{ data: Resultado }>; terminate: () => Promise<unknown> };
 interface Caixa { x0: number; y0: number; x1: number; y1: number }
 interface Resultado { blocks?: { paragraphs: { lines: { bbox: Caixa; words: { text: string; bbox: Caixa }[] }[] }[] }[] | null }
+
+async function novoTrabalhador(): Promise<Trabalhador> {
+  const { createWorker } = await import('tesseract.js');
+  const t = await (createWorker('por', 1, { workerPath: '/ocr/worker.min.js', corePath: '/ocr', langPath: '/ocr', gzip: true }) as unknown as Promise<Trabalhador>);
+  // a página como um bloco de linhas (o extrato é uma tabela): não junta duas linhas nem troca a ordem das palavras
+  await t.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1', user_defined_dpi: String(Math.round(72 * ESCALA)) });
+  return t;
+}
 
 let trabalhador: Promise<Trabalhador> | null = null;
 function oTrabalhador(): Promise<Trabalhador> {
   if (!trabalhador) {
-    trabalhador = (async () => {
-      const { createWorker } = await import('tesseract.js');
-      const t = await (createWorker('por', 1, { workerPath: '/ocr/worker.min.js', corePath: '/ocr', langPath: '/ocr', gzip: true }) as unknown as Promise<Trabalhador>);
-      // a página como um bloco de linhas (o extrato é uma tabela): não junta duas linhas nem troca a ordem das palavras
-      await t.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1', user_defined_dpi: String(Math.round(72 * ESCALA)) });
-      return t;
-    })();
+    trabalhador = novoTrabalhador();
     trabalhador.catch(() => { trabalhador = null; });
   }
   return trabalhador;
 }
 
 /** As palavras de uma imagem (o canvas da página, ou o arquivo da foto), em pontos com o y para cima (como o pdf.js). */
-async function itensDaImagem(img: HTMLCanvasElement | Blob, alturaPx: number, escala: number): Promise<Item[]> {
-  const t = await oTrabalhador();
+async function itensDaImagem(img: HTMLCanvasElement | Blob, alturaPx: number, escala: number, quem: Promise<Trabalhador> = oTrabalhador()): Promise<Item[]> {
+  const t = await quem;
   const { data } = await t.recognize(img, {}, { blocks: true });
   const itens: Item[] = [];
   for (const b of data.blocks || []) for (const p of b.paragraphs) for (const l of p.lines) {
@@ -112,9 +114,19 @@ export async function ocrDoArquivo(bytes: Uint8Array, tipo: 'pdf' | 'imagem', ao
   }
 }
 
-/** Uma página para ler (o "Conferir papéis" do LCDPR): o texto, os códigos de barras que o navegador achou e a imagem para mostrar. */
-/** imagemParaLer: a maior, para o Claude ler o escrito à mão. */
-export interface PaginaParaLer { texto: string; codigos: string[]; imagem: Blob; imagemParaLer: Blob }
+/** Uma página desenhada (o "Conferir papéis" do LCDPR), ainda sem o OCR. */
+export interface PaginaDesenhada {
+  /** o texto que o PDF já trazia ('' = digitalizada: só o OCR, ou o Claude, sabe o que está escrito) */
+  texto: string;
+  /** os códigos de barras que o navegador achou */
+  codigos: string[];
+  /** a imagem para mostrar */
+  imagem: Blob;
+  /** a maior, para o Claude ler o escrito à mão */
+  imagemParaLer: Blob;
+  /** a página em preto e branco para o OCR (criarLeitoresDeOcr); null quando o texto veio no PDF */
+  paraOcr: { imagem: Blob; altura: number; escala: number } | null;
+}
 
 /** largura da imagem que a tela mostra (o bastante para ler o "PG Sicoob 05/10" escrito à mão) */
 const LARGURA_DA_IMAGEM = 1100;
@@ -146,10 +158,13 @@ function linhasDosItens(itens: readonly Item[]): string {
 
 /**
  * Cada página do PDF digitalizado (ou a foto) desenhada uma vez: a imagem para a tela, os códigos de barras (o
- * BarcodeDetector, quando o navegador tem; o do Windows não tem) e o texto (o do PDF, quando ele tem; senão, o OCR).
- * aoAndar: as páginas já lidas. parar: a pessoa fechou a janela.
+ * BarcodeDetector, quando o navegador tem; o do Windows não tem), o texto do PDF (quando ele tem) e a imagem para o OCR.
+ * Sem o OCR aqui (11/12/2026: "essa parte ta muito lenta"): ele leva uns 11 s por página, uma de cada vez, e a página só ia
+ * para o Claude do PC depois dele; um PDF de 100 páginas levava 20 minutos. aoAndar: as páginas já desenhadas. parar: a
+ * pessoa fechou a janela.
  */
-export async function lerPaginas(bytes: Uint8Array, tipo: 'pdf' | 'imagem', aoAndar?: (feitas: number, total: number) => void, parar?: () => boolean, aoLer?: (pagina: PaginaParaLer, indice: number) => void): Promise<PaginaParaLer[]> {
+export async function desenharPaginas(bytes: Uint8Array, tipo: 'pdf' | 'imagem', o: { aoAndar?: (feitas: number, total: number) => void; parar?: () => boolean; aoDesenhar: (pagina: PaginaDesenhada, indice: number) => void }): Promise<void> {
+  const { aoAndar, parar, aoDesenhar } = o;
   const Construtor = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector }).BarcodeDetector;
   const detector = Construtor ? new Construtor({ formats: ['code_128', 'qr_code', 'itf'] }) : null;
   const imagemDe = (canvas: HTMLCanvasElement, largura: number = LARGURA_DA_IMAGEM, qualidade: number = 0.82) => {
@@ -168,19 +183,19 @@ export async function lerPaginas(bytes: Uint8Array, tipo: 'pdf' | 'imagem', aoAn
     return b as Blob;
   };
   const codigosDe = async (canvas: HTMLCanvasElement) => (detector ? (await detector.detect(canvas).catch(() => [])).map(c => c.rawValue) : []);
-  const lerCanvas = async (canvas: HTMLCanvasElement, escala: number, textoDoPdf: string): Promise<PaginaParaLer> => {
+  const paginaDoCanvas = async (canvas: HTMLCanvasElement, escala: number, textoDoPdf: string): Promise<PaginaDesenhada> => {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('o navegador não desenhou a página');
     const imagem = await imagemDe(canvas);
     const imagemParaLer = await imagemParaLerDe(canvas);
     const codigos = await codigosDe(canvas);
-    let texto = textoDoPdf;
     // o PDF digitalizado não tem texto (ou só tem o carimbo da impressora): o OCR lê
-    if (texto.replace(/\s/g, '').length < 80) {
-      pretoEBranco(ctx, canvas.width, canvas.height);
-      texto = linhasDosItens(await itensDaImagem(canvas, canvas.height, escala));
-    }
-    return { texto, codigos, imagem, imagemParaLer };
+    if (textoDoPdf.replace(/\s/g, '').length >= 80) return { texto: textoDoPdf, codigos, imagem, imagemParaLer, paraOcr: null };
+    const altura = canvas.height;
+    pretoEBranco(ctx, canvas.width, canvas.height);
+    const preta = await new Promise<Blob | null>(ok => canvas.toBlob(ok, 'image/png'));
+    if (!preta) throw new Error('o navegador não gerou a imagem da página');
+    return { texto: '', codigos, imagem, imagemParaLer, paraOcr: { imagem: preta, altura, escala } };
   };
 
   if (tipo === 'imagem') {
@@ -191,18 +206,17 @@ export async function lerPaginas(bytes: Uint8Array, tipo: 'pdf' | 'imagem', aoAn
     canvas.width = Math.round(bmp.width * f); canvas.height = Math.round(bmp.height * f);
     canvas.getContext('2d')?.drawImage(bmp, 0, 0, canvas.width, canvas.height);
     bmp.close();
-    const pagina = await lerCanvas(canvas, canvas.width / LARGURA_A4, '');
+    const pagina = await paginaDoCanvas(canvas, canvas.width / LARGURA_A4, '');
     canvas.width = canvas.height = 0;
-    aoLer?.(pagina, 0);
+    aoDesenhar(pagina, 0);
     aoAndar?.(1, 1);
-    return [pagina];
+    return;
   }
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   if (!pdfjs.GlobalWorkerOptions.workerSrc) pdfjs.GlobalWorkerOptions.workerSrc = workerDoPdf;
   const tarefa = pdfjs.getDocument({ data: bytes.slice() });
   const doc = await tarefa.promise;
   try {
-    const paginas: PaginaParaLer[] = [];
     aoAndar?.(0, doc.numPages);
     for (let n = 1; n <= doc.numPages; n++) {
       if (parar?.()) break;
@@ -218,17 +232,52 @@ export async function lerPaginas(bytes: Uint8Array, tipo: 'pdf' | 'imagem', aoAn
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       await pagina.render({ canvas, canvasContext: ctx, viewport: vista, intent: 'print' }).promise;
-      const lida = await lerCanvas(canvas, ESCALA_DOS_PAPEIS, textoDoPdf);
-      paginas.push(lida);
-      aoLer?.(lida, n - 1);
+      aoDesenhar(await paginaDoCanvas(canvas, ESCALA_DOS_PAPEIS, textoDoPdf), n - 1);
       canvas.width = canvas.height = 0;
       pagina.cleanup();
       aoAndar?.(n, doc.numPages);
     }
-    return paginas;
   } finally {
     await tarefa.destroy();
   }
+}
+
+/** Quantas páginas o OCR lê ao mesmo tempo neste computador (metade dos núcleos, até 4: o resto do PC continua andando). */
+export const maisLeitoresDeOcr = () => Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency || 4) / 2)));
+
+export interface LeitoresDeOcr {
+  /** o texto da página, em linhas (um por vez em cada leitor; quem chama não passa de maisLeitoresDeOcr ao mesmo tempo) */
+  ler(p: NonNullable<PaginaDesenhada['paraOcr']>): Promise<string>;
+  /** a janela fechou: para o que estiver lendo e solta a memória */
+  fechar(): void;
+}
+
+/** Leitores de OCR lado a lado, um por página sendo lida; cada um abre na primeira vez que precisa. */
+export function criarLeitoresDeOcr(): LeitoresDeOcr {
+  const livres: Promise<Trabalhador>[] = [];
+  const todos = new Set<Promise<Trabalhador>>();
+  let fechado = false;
+  const soltar = (t: Promise<Trabalhador>) => { todos.delete(t); t.then(x => x.terminate()).catch(() => undefined); };
+  return {
+    async ler(p) {
+      const t = livres.pop() ?? novoTrabalhador();
+      todos.add(t);
+      try {
+        const texto = linhasDosItens(await itensDaImagem(p.imagem, p.altura, p.escala, t));
+        if (!fechado) livres.push(t);
+        return texto;
+      } catch (e) {
+        // o leitor que deu erro não volta para a fila
+        soltar(t);
+        throw e;
+      }
+    },
+    fechar() {
+      fechado = true;
+      livres.length = 0;
+      for (const t of [...todos]) soltar(t);
+    },
+  };
 }
 
 /**

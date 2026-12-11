@@ -237,7 +237,8 @@ export function ConferirPapeis({ fechar }: { fechar: () => void }) {
               {vm.lendo ? <p className="hint" role="status">{vm.lendo.texto}</p> : (
                 <CampoArquivos id="lcdpr-papeis-mais" aceitar={ACEITA_PAPEIS} compacto onEscolher={fs => void vm.ler(fs)} rotulo="Ler mais um PDF" />
               )}
-              {vm.lendoNoClaude > 0 && <p className="hint" role="status">O Claude está lendo {vm.lendoNoClaude === 1 ? '1 página' : vm.lendoNoClaude + ' páginas'}. O nome, o valor e o banco ainda podem mudar.</p>}
+              {vm.naEspera > 0 && <p className="hint" role="status"><span className="btn-spinner" aria-hidden="true" /> Lendo {vm.naEspera === 1 ? '1 página' : vm.naEspera + ' páginas'}: cada uma entra aqui embaixo quando fica pronta.</p>}
+              {vm.lendoNoClaude > 0 && vm.naEspera === 0 && <p className="hint" role="status">O Claude está lendo {vm.lendoNoClaude === 1 ? '1 página' : vm.lendoNoClaude + ' páginas'}. O nome, o valor e o banco ainda podem mudar.</p>}
               {vm.avisoAMao && (
                 <p className="registro-dica registro-dica-erro" role="alert">
                   <Icone nome="alert" />{vm.avisoAMao} <button type="button" className="btn btn-ghost" onClick={vm.tentarAMaoDeNovo}>Tentar de novo</button>
