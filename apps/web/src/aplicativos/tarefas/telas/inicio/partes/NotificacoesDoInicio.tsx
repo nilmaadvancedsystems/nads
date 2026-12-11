@@ -9,6 +9,7 @@ import { BotaoFechar, CampoData, Icone, MenuSuspenso, urlDoLogoNilma, useJanela,
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
+import { useNovidade } from '../../../../../comum/novidades';
 import { caminhoDaPagina } from '../../../casca/navegacao';
 import { Propriedade } from '../../financeiro/partes/Propriedade';
 import type { useInicio } from '../useInicio';
@@ -220,7 +221,8 @@ interface LinhaDaLista { chave: string; id: string; cobranca?: string; sistema?:
  * As Notificações em lista (modo desenvolvedor, 18/11/2026): as cobranças, as reuniões e os comunicados numa lista só, com os
  * filtros do tipo no alto; clicar abre o detalhe logo embaixo da linha (a cobrança abre a tarefa).
  */
-function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: ReturnType<typeof useInicioNovo>; mural: ReturnType<typeof useInicio>; podeMexer: boolean; lugarDosFiltros?: HTMLElement | null }) {
+export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hojeNoPerfil }: {
+  /** só as de hoje, curtas, no popup da foto: clicar abre a tarefa ou (sem tarefa) chama isto, que abre a central */ hojeNoPerfil?: { fechar: () => void; abrirCentral: () => void }; vm: ReturnType<typeof useInicioNovo>; mural: ReturnType<typeof useInicio>; podeMexer: boolean; lugarDosFiltros?: HTMLElement | null }) {
   const navegar = useNavigate();
   const irAosCertificados = () => navegar(caminhoDaPagina('senhas', 'certificados'));
   const [filtro, setFiltro] = useState<FiltroDaLista>('todos');
@@ -282,6 +284,8 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
   const naCentral = !lugarDosFiltros;
   const [busca, setBusca] = useState('');
   const [soHoje, setSoHoje] = useState(false);
+  // o Hoje foi para o popup da foto (Vitor, 11/12/2026: "remove o hoje do painel principal de notificacoes, aquele filtro")
+  const semHoje = useNovidade('hoje-no-perfil');
   // e a empresa (Vitor, 10/12/2026: "deixa um jeito de colocar a empresa tbm, em algum parametro"), dentro do Filtro
   const [empresa, setEmpresa] = useState('');
   // mais opções no Filtro (Vitor, 10/12/2026: "da mais opcao de filtro pro usuario"): a pessoa, o período e a situação
@@ -392,6 +396,29 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
     if (!l.duvida) vm.escolherComunicado(l.id);
     setAberta(l.chave);
   };
+  if (hojeNoPerfil) {
+    // a chamada esperando resposta já está no Chama, logo abaixo
+    const deHoje = linhas.filter(l => !!l.em && new Date(l.em).toDateString() === hoje && !caixa.arquivada(l.chave) && !caixa.sumiu(l.chave) && !(l.duvida && l.pendente))
+      .sort((a, b) => new Date(b.em!).getTime() - new Date(a.em!).getTime());
+    return (
+      <section className="perfil-popup-secao perfil-popup-hoje">
+        <h4><Icone nome="sino" width={14} height={14} />Notificações de hoje</h4>
+        {deHoje.length > 0 && <div className="perfil-popup-hoje-lista">{deHoje.map(l => (
+          <button key={l.chave} type="button" className={'perfil-popup-item' + (caixa.lida(l) ? '' : ' nao-lida')} title={l.completo || l.titulo}
+            onClick={() => { caixa.ler([l.chave]); hojeNoPerfil.fechar(); if (l.abrir) l.abrir(); else hojeNoPerfil.abrirCentral(); }}>
+            {l.pessoa?.uid ? <FotoDaLinha p={vm.comFoto(l.pessoa)} icone={l.icone} /> : <Icone nome={l.icone} />}
+            <span className="perfil-popup-item-texto">
+              <b>{l.autor ? l.autor.split(' ')[0] + ' ' + l.acao + (l.objeto ? ' ' + l.objeto : '') : l.titulo}</b>
+              <span className="hint">{l.feitos?.length ? l.feitos.join(' · ') : l.trecho || l.rotulo}</span>
+            </span>
+            <span className="hint num">{horaCurta(l)}</span>
+          </button>
+        ))}</div>}
+        {!deHoje.length && <p className="hint perfil-popup-vazio">Nenhuma notificação hoje.</p>}
+        <button type="button" className="btn btn-ghost btn-sm perfil-popup-todas" onClick={() => { hojeNoPerfil.fechar(); hojeNoPerfil.abrirCentral(); }}>Ver todas</button>
+      </section>
+    );
+  }
   return (
     <>
       {/* os filtros na fileira da busca, com o ícone (Vitor, 18/11/2026: "alinhe esse filtro na mesma linha da barra de pesquisa") */}
@@ -405,7 +432,7 @@ function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros }: { vm: Re
               </button>
             ))}
             {/* o Hoje na linha das abas (Vitor, 10/12/2026: "coloca na linha de todas, arquivadas") */}
-            <button type="button" className={'inbox-aba inbox-hoje' + (soHoje ? ' on' : '')} aria-pressed={soHoje} onClick={() => setSoHoje(v => !v)} title="Só as notificações de hoje">Hoje</button>
+            {!semHoje && <button type="button" className={'inbox-aba inbox-hoje' + (soHoje ? ' on' : '')} aria-pressed={soHoje} onClick={() => setSoHoje(v => !v)} title="Só as notificações de hoje">Hoje</button>}
             {filtrosDaCentral}
           </div>
           {aba !== 'arquivadas' && naAba.length > 0 && (

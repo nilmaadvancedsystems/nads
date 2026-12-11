@@ -149,6 +149,8 @@ export const NOVIDADES = {
   'atualizacoes': { desde: '10/12/2026', aprovada: true }, // na final, só para o Desenvolvedor (Vitor, 10/12/2026)
   /** no checklist do balancete, a observação de cada pessoa separada (Vitor, 11/12/2026: "Tem observacoes que eu faco e que clara faz,
    *  tem como separar isso?"): só no dev */
+  /** as notificações de hoje no popup da foto, sem o filtro Hoje na central (Vitor, 11/12/2026): só no dev */
+  'hoje-no-perfil': { desde: '11/12/2026', aprovada: false },
   /** reimportar o balancete no checklist, com o aviso de que os checks se perdem (Vitor, 11/12/2026): só no dev */
   'reimportar-balancete': { desde: '11/12/2026', aprovada: false },
   'observacao-por-pessoa': { desde: '11/12/2026', aprovada: false },

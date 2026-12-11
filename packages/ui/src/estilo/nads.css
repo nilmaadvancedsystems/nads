@@ -10970,6 +10970,11 @@ html[data-theme="dark"] .perfil-sino{border-color:color-mix(in srgb,#fff 18%,tra
 .perfil-popup-item-texto b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .perfil-popup-item-texto .hint{font-size:var(--fs-12,12px);}
 .perfil-popup-vazio{margin:2px 0;font-size:var(--fs-13,13px);}
+.perfil-popup-hoje .perfil-popup-item{box-sizing:border-box;width:100%;margin:0;}
+.perfil-popup-hoje-lista{max-height:min(300px,38dvh);overflow:auto;margin:0 -8px;}
+.perfil-popup-hoje .perfil-popup-item.nao-lida b{font-weight:600;}
+.perfil-popup-hoje .perfil-popup-item > .hint{flex:none;font-size:var(--fs-12,12px);}
+.perfil-popup-hoje .perfil-popup-item-texto .hint{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .perfil-popup-chamar{align-self:flex-start;}
 .perfil-popup-todas{align-self:flex-start;margin-left:-8px;}
 .perfil-popup-menu{display:flex;flex-direction:column;padding:6px;border-top:1px solid var(--border);background:var(--surface-2);}

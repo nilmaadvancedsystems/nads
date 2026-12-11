@@ -5,6 +5,8 @@
 import { tarefas, usuarios } from '@nads/core';
 import { Icone, type NomeIcone } from '@nads/ui';
 import { useEffect, useRef } from 'react';
+import { useNovidade } from '../../../../comum/novidades';
+import { NotificacoesDeHoje } from '../../telas/inicio/NotificacoesDeHoje';
 import { ChamadaRecebida } from './MesaDoTreino';
 import { pararDePiscar, piscarAba, tocar } from './alertaDaMesa';
 import { SeloDaChamada } from './JanelaDeChamar';
@@ -17,6 +19,7 @@ export interface ItemDoPerfil { rotulo: string; icone: NomeIcone; marcado?: bool
 export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: string | null; itens: (ItemDoPerfil | 'separador')[] }) {
   const aberto = usePopupDoPerfilAberto();
   const vm = useMesaDoTreino();
+  const comHoje = useNovidade('hoje-no-perfil');
   const caixa = useRef<HTMLDivElement>(null);
   const fechar = () => mudarPopupDoPerfil(false);
 
@@ -68,8 +71,10 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
             <div><b>{nome}</b></div>
           </header>
           {/* as notificações saíram do popup da foto (Vitor, 10/12/2026: "notificacoes da foto de perfil pode remover"): ficam no sino */}
-          {temChamadas && <div className="perfil-popup-corpo">
-              <section className="perfil-popup-secao">
+          {/* só as de hoje voltaram (Vitor, 11/12/2026: "deixa as notificacoes de hoje"); todas, no sino */}
+          {(temChamadas || comHoje) && <div className="perfil-popup-corpo">
+              {comHoje && <NotificacoesDeHoje />}
+              {temChamadas && <section className="perfil-popup-secao">
                 <h4><Icone nome="mao" width={14} height={14} />Chama</h4>
                 {vm.recebidas.map(c => <ChamadaRecebida key={c.id} vm={vm} c={c} compacta />)}
                 {vm.minha && (
@@ -83,7 +88,7 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
                   <button type="button" className="btn btn-outline perfil-popup-chamar" onClick={() => { fechar(); abrirChamarNaMesa(); }}><Icone nome="mao" />Chamar alguém</button>
                 )}
                 {vm.supervisiona && !vm.recebidas.length && <p className="hint perfil-popup-vazio">Nenhuma chamada esperando você.</p>}
-              </section>
+              </section>}
           </div>}
           <nav className="perfil-popup-menu" aria-label="Conta">
             {itens.map((i, k) => i === 'separador' ? <hr key={k} /> : (
