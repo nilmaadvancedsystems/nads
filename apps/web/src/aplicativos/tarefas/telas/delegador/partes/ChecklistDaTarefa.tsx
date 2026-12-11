@@ -81,7 +81,7 @@ function ItemDeConta({ conta, autorPadrao, feito, onFeito, onObservacao, onMinha
           </span>
         </div>
         {separada
-          ? <ObservacoesPorPessoa conta={conta} autorPadrao={autorPadrao} marcou={feito ? marcou : undefined} onMudar={onObservacao} onMinha={onMinhaObservacao} campo={campo} onEnter={onEnter} />
+          ? <ObservacoesPorPessoa conta={conta} autorPadrao={autorPadrao} marcou={feito ? marcou : undefined} onMudar={onObservacao} onMinha={onMinhaObservacao} />
           : onObservacao
           ? <textarea ref={el => { caixa.current = el; campo?.(el); }} rows={1} className="tdl-cc-obs" value={conta.observacao} placeholder="Observação"
               aria-label={'Observação da conta ' + conta.codigo} maxLength={MAIOR_ITEM}
@@ -100,84 +100,98 @@ function ItemDeConta({ conta, autorPadrao, feito, onFeito, onObservacao, onMinha
  * dentro de um dropdown no item ("deixe em dropdown no check"), com quem marcou; fechado, as fotos de quem escreveu. Cada um escreve só a sua; a dos outros é para ler. A de antes não diz de quem é: fica sem autor até
  * quem muda a tarefa escolher no menu.
  */
-function ObservacoesPorPessoa({ conta, marcou, autorPadrao, onMudar, onMinha, campo, onEnter }: {
+function ObservacoesPorPessoa({ conta, marcou, autorPadrao, onMudar, onMinha }: {
   marcou?: { por: string; em: string };
   /** de quem é a observação de antes, que não diz quem escreveu: quem criou a tarefa (Vitor, 11/12/2026: "ja coloca minha foto") */ autorPadrao?: string;
   conta: tarefas.checklist.ContaDoItem; onMudar?: (obs: string) => void; onMinha?: (obs: string) => void;
-  campo?: (el: HTMLTextAreaElement | null) => void; onEnter?: () => void;
 }) {
   const { eu, equipe, de } = useQuemObserva();
+  const { modal } = useRetorno();
   const [aberto, setAberto] = useState(false);
+  // o comentário que se escreve agora: o número dele, ou o novo
+  const [escrevendo, setEscrevendo] = useState<number | 'novo' | null>(null);
   const { semAutor } = c.observacoesDaConta(conta.observacao);
   const dono = autorPadrao || eu?.uid || '';
   const observacao = semAutor && dono ? c.comAutor(conta.observacao, dono) : conta.observacao;
-  const { porPessoa } = c.observacoesDaConta(observacao);
+  const todos = c.observacoesDaConta(observacao).porPessoa.map((x, n) => ({ ...x, n }));
   const escrever = onMudar ?? onMinha;
-  if (!porPessoa.length && !marcou && !escrever) return null;
-  const quandoFoi = (em: string) => new Date(em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  if (!todos.length && !marcou && !(escrever && eu)) return null;
+  const quandoFoi = (em: string, ano = false) => new Date(em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', ...(ano ? { year: 'numeric' as const } : {}), hour: '2-digit', minute: '2-digit' });
   const foto = (uid: string) => { const p = de(uid); return <span className="pessoa-foto tdl-obs-foto" title={p.nome} aria-hidden="true">{p.foto ? <img src={p.foto} alt="" /> : p.iniciais}</span>; };
   // a de antes: a foto abre o menu para dizer que é de outra pessoa
-  const quem = (uid: string) => semAutor && uid === dono && onMudar
+  const quem = (uid: string, n: number) => semAutor && n === 0 && onMudar
     ? <MenuSuspenso rotulo={foto(uid)} className="tdl-obs-quem tdl-obs-trocar" titulo="De quem é esta observação" dica={de(uid).nome + ' (clique para trocar)'} flutuante largura={240}
         itens={equipe.map(u => ({ rotulo: u.nome + (u.voce ? ' (você)' : ''), marcado: u.uid === uid, onClick: () => onMudar(c.comAutor(conta.observacao, u.uid)) }))} />
     : <span className="tdl-obs-quem" title={de(uid).nome}>{foto(uid)}<span className="sr-only">{de(uid).nome}</span></span>;
-  // a última fica sempre à vista, com a foto e o comentário ("deixa a ultima sempre aparecendo"); o resto abre no dropdown
-  const ultima = porPessoa.reduce<(typeof porPessoa)[number] | undefined>((a, x) => (!a || (x.em || '') >= (a.em || '') ? x : a), undefined);
-  const minha = porPessoa.find(x => x.uid === eu?.uid);
-  const linhas = [...porPessoa.filter(x => x.uid !== eu?.uid), ...(minha ? [minha] : [])].filter(x => aberto || x === ultima);
-  if (aberto && !minha && eu && escrever) linhas.push({ uid: eu.uid, texto: '' });
-  const escondidas = porPessoa.length - (ultima ? 1 : 0);
-  const abre = escondidas > 0 || !!marcou || (!!escrever && !minha);
-  // o Ver mais na mesma linha do último comentário (Vitor, 11/12/2026: "deixa o botao, ver mais, na mesma linha do ultimo comentario")
-  const verMais = (abre || aberto) && (
-    <button type="button" className={'tdl-obs-abrir' + (aberto ? ' aberto' : '')} aria-expanded={aberto} onClick={() => setAberto(v => !v)}>
-      {marcou && !aberto && <span className="tdl-obs-marcou" title={'Marcado por ' + marcou.por}><Icone nome="check" />{marcou.por.split(' ')[0]}</span>}
-      {aberto ? 'Ver menos' : escondidas > 0 ? 'Ver mais (' + escondidas + ')' : escrever && !minha ? (porPessoa.length ? 'Escrever a minha' : 'Escrever observação') : 'Ver mais'}
-      <Icone nome="caretDown" />
-    </button>
+  // o último fica sempre à vista, com a foto e o comentário ("deixa a ultima sempre aparecendo"); os outros abrem no Ver mais
+  const linhas = aberto ? todos : todos.slice(-1);
+  const escondidos = todos.length - 1;
+  const excluir = async (n: number) => {
+    const ok = await modal<boolean>({ titulo: 'Excluir o comentário?', texto: todos[n].texto,
+      botoes: [{ rotulo: 'Excluir', valor: true, variante: 'btn-danger' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }] });
+    if (ok) escrever?.(c.comComentarioTrocado(observacao, n, ''));
+  };
+  // na mesma linha do último comentário (Vitor, 11/12/2026: "deixa o botao, ver mais, na mesma linha do ultimo comentario")
+  const botoes = (
+    <span className="tdl-obs-botoes">
+      {marcou && <span className="tdl-obs-marcou" title={'Marcado por ' + marcou.por + ' em ' + quandoFoi(marcou.em, true)}><Icone nome="check" />{marcou.por.split(' ')[0]}</span>}
+      {escondidos > 0 && (
+        <button type="button" className={'tdl-obs-abrir' + (aberto ? ' aberto' : '')} aria-expanded={aberto} onClick={() => setAberto(v => !v)}>
+          {aberto ? 'Ver menos' : 'Ver mais (' + escondidos + ')'}<Icone nome="caretDown" />
+        </button>
+      )}
+      {escrever && eu && escrevendo !== 'novo' && (
+        <button type="button" className="tdl-obs-abrir" onClick={() => setEscrevendo('novo')} title="Adicionar comentário"><Icone nome="plus" />Comentar</button>
+      )}
+    </span>
   );
   return (
-    <>
-      {linhas.length > 0 && (
-        <div className="tdl-obs-lista">
-          {linhas.map((x, n) => (
-            <div key={x.uid} className="tdl-obs">
-              {quem(x.uid)}
-              {eu && x.uid === eu.uid && escrever
-                ? <MinhaObservacao valor={x.texto} conta={conta.codigo} aoSair={!onMudar} campo={campo} onEnter={onEnter} aoFocar={() => setAberto(true)}
-                    onMudar={t => escrever(c.comObservacaoDe(observacao, eu.uid, t, c.horaDaObservacao()))} />
-                : <p className="tdl-cc-obs">{x.texto}</p>}
-              {x.em && <time className="tdl-obs-quando num" dateTime={x.em}>{quandoFoi(x.em)}</time>}
-              {n === linhas.length - 1 && verMais}
-            </div>
-          ))}
+    <div className="tdl-obs-lista">
+      {linhas.map((x, k) => (
+        <div key={x.n} className="tdl-obs">
+          {quem(x.uid, x.n)}
+          {escrevendo === x.n
+            ? <CaixaDoComentario valor={x.texto} conta={conta.codigo} onSair={t => { setEscrevendo(null); if (t !== null && t !== x.texto) escrever?.(c.comComentarioTrocado(observacao, x.n, t)); }} />
+            : <>
+              <p className="tdl-cc-obs">{x.texto}</p>
+              {x.em && <time className="tdl-obs-quando num" dateTime={x.em} title={quandoFoi(x.em, true)}>{quandoFoi(x.em)}</time>}
+              {escrever && eu?.uid === x.uid && (
+                <span className="tdl-obs-acoes">
+                  <BotaoIcone pequeno icone="lapis" titulo="Editar o comentário" onClick={() => setEscrevendo(x.n)} />
+                  <BotaoIcone pequeno icone="lixeira" titulo="Excluir o comentário" onClick={() => void excluir(x.n)} />
+                </span>
+              )}
+              {k === linhas.length - 1 && botoes}
+            </>}
+        </div>
+      ))}
+      {escrevendo === 'novo' && eu && (
+        <div className="tdl-obs">
+          <span className="tdl-obs-quem">{foto(eu.uid)}</span>
+          <CaixaDoComentario valor="" conta={conta.codigo} onSair={t => { setEscrevendo(null); if (t) escrever?.(c.comComentario(observacao, eu.uid, t, c.horaDaObservacao())); }} />
         </div>
       )}
-      {aberto && marcou && <p className="tdl-obs-feito"><Icone nome="check" />Marcado por <b>{marcou.por}</b> em {quandoFoi(marcou.em)}</p>}
-      {!linhas.length && verMais}
-    </>
+      {!linhas.length && botoes}
+    </div>
   );
 }
 
-/** A caixa da própria observação: guarda o que se digita (o texto gravado perde o espaço do fim); aoSair = só grava ao sair dela. */
-function MinhaObservacao({ valor, conta, aoSair, onMudar, campo, onEnter, aoFocar }: {
-  aoFocar?: () => void;
-  valor: string; conta: string; aoSair: boolean; onMudar: (t: string) => void; campo?: (el: HTMLTextAreaElement | null) => void; onEnter?: () => void;
-}) {
+/** A caixa de escrever o comentário: Enter ou sair dela grava, Esc desiste (null); a vazia não muda nada. */
+function CaixaDoComentario({ valor, conta, onSair }: { valor: string; conta: string; onSair: (texto: string | null) => void }) {
   const [texto, setTexto] = useState(valor);
-  const [veio, setVeio] = useState(valor);
   const caixa = useRef<HTMLTextAreaElement | null>(null);
-  if (valor !== veio) {
-    setVeio(valor);
-    if (texto.replace(/\s+/g, ' ').trim() !== valor) setTexto(valor);
-  }
+  const saiu = useRef(false);
+  useEffect(() => { const el = caixa.current; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }, []);
   useEffect(() => { const el = caixa.current; if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }, [texto]);
+  const sair = (t: string | null) => { if (saiu.current) return; saiu.current = true; onSair(t?.replace(/\s+/g, ' ').trim() || null); };
   return (
-    <textarea ref={el => { caixa.current = el; campo?.(el); }} rows={1} className="tdl-cc-obs" value={texto} placeholder="Escrever a sua observação"
-      aria-label={'Sua observação da conta ' + conta} maxLength={MAIOR_ITEM}
-      onFocus={aoFocar} onChange={e => { setTexto(e.target.value); if (!aoSair) onMudar(e.target.value); }}
-      onBlur={() => { if (aoSair && texto.trim() !== valor) onMudar(texto); }}
-      onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (aoSair) e.currentTarget.blur(); else onEnter?.(); } }} />
+    <textarea ref={caixa} rows={1} className="tdl-cc-obs" value={texto} placeholder="Escreva o comentário e aperte Enter" maxLength={MAIOR_ITEM}
+      aria-label={'Comentário da conta ' + conta} onChange={e => setTexto(e.target.value)} onBlur={() => sair(texto)}
+      onKeyDown={e => {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sair(texto); }
+        // o Esc desiste só do comentário, sem fechar a tarefa
+        else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); sair(null); }
+      }} />
   );
 }
 

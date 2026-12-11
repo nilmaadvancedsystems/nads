@@ -104,9 +104,7 @@ export function observacoesDaConta(observacao: string): ObservacoesDaConta {
   const porPessoa: ObservacoesDaConta['porPessoa'] = [];
   for (let i = 1; i < partes.length; i += 3) {
     const em = partes[i + 1], texto = partes[i + 2].trim();
-    const ja = porPessoa.find(x => x.uid === partes[i]);
-    if (ja) { ja.texto = [ja.texto, texto].filter(Boolean).join(' '); if (em) ja.em = em; }
-    else porPessoa.push({ uid: partes[i], texto, ...(em ? { em } : {}) });
+    porPessoa.push({ uid: partes[i], texto, ...(em ? { em } : {}) });
   }
   return { semAutor: partes[0].trim(), porPessoa };
 }
@@ -121,21 +119,22 @@ export function juntarObservacoes({ semAutor, porPessoa }: ObservacoesDaConta): 
 /** A hora de agora como vai na marca (até o minuto). */
 export const horaDaObservacao = (agora = new Date()) => agora.toISOString().slice(0, 16) + 'Z';
 
-/** A observação com a de uma pessoa trocada (vazia: tirada); as dos outros ficam como estão. */
-export function comObservacaoDe(observacao: string, uid: string, texto: string, em?: string): string {
+/** O comentário novo no fim; a pessoa pode ter mais de um (Vitor, 11/12/2026: "deixa ver mais e adicionar comentario"). */
+export function comComentario(observacao: string, uid: string, texto: string, em?: string): string {
   const o = observacoesDaConta(observacao);
-  const ja = o.porPessoa.find(x => x.uid === uid);
-  // a hora só muda quando o texto muda
-  const quando = em && ja?.texto !== texto.trim() ? em : ja?.em;
-  const nova = { uid, texto, ...(quando ? { em: quando } : {}) };
-  return juntarObservacoes({ ...o, porPessoa: ja ? o.porPessoa.map(x => (x.uid === uid ? nova : x)) : [...o.porPessoa, nova] });
+  return juntarObservacoes({ ...o, porPessoa: [...o.porPessoa, { uid, texto, ...(em ? { em } : {}) }] });
 }
 
-/** A sem autor passa a ser da pessoa (se ela já tinha uma, as duas se juntam). */
+/** O comentário n (a ordem do porPessoa) com o texto trocado, de quem é e quando ficam; vazio: excluído. */
+export function comComentarioTrocado(observacao: string, n: number, texto: string): string {
+  const o = observacoesDaConta(observacao);
+  return juntarObservacoes({ ...o, porPessoa: o.porPessoa.map((x, k) => (k === n ? { ...x, texto } : x)) });
+}
+
+/** A sem autor passa a ser o primeiro comentário da pessoa. */
 export function comAutor(observacao: string, uid: string): string {
   const o = observacoesDaConta(observacao);
-  const dela = o.porPessoa.find(x => x.uid === uid)?.texto || '';
-  return comObservacaoDe(juntarObservacoes({ ...o, semAutor: '' }), uid, [o.semAutor, dela].filter(Boolean).join(' '));
+  return juntarObservacoes({ semAutor: '', porPessoa: [{ uid, texto: o.semAutor }, ...o.porPessoa] });
 }
 
 /**
@@ -155,8 +154,10 @@ export function mudancasDoChecklist(antes: string, depois: string): string[] {
     if (a && b && a.observacao !== b.observacao) {
       // o texto novo, de quem mudou a sua (a marca de quem escreveu fica de fora)
       const velhas = observacoesDaConta(a.observacao), novas = observacoesDaConta(b.observacao);
-      const mudou = novas.porPessoa.find(x => velhas.porPessoa.find(y => y.uid === x.uid)?.texto !== x.texto)?.texto
-        ?? (novas.semAutor !== velhas.semAutor ? novas.semAutor : '');
+      // (dar um autor à de antes não é mudança de texto)
+      const eram = [velhas.semAutor, ...velhas.porPessoa.map(x => x.texto)];
+      const mudou = novas.porPessoa.find(x => !eram.includes(x.texto))?.texto
+        ?? (novas.semAutor && !eram.includes(novas.semAutor) ? novas.semAutor : '');
       linhas.push(mudou ? 'Observou em ' + nome(i) + ': ' + mudou : 'Mudou a observação de ' + nome(i));
     }
   }

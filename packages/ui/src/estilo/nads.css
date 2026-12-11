@@ -10677,7 +10677,9 @@ tr.cad-linha-inativa td{opacity:.6;}
    mesmo dia: sem a caixa no código (só o copiar), devedor azul e credor vermelho sem negrito com R$, o cartão menor */
 .tdl-checklist li.tdl-check-conta{position:relative;align-items:flex-start;gap:8px;padding:5px 10px 5px 8px;min-height:0;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);margin-bottom:4px;}
 .tdl-checklist li.tdl-check-conta > input[type="checkbox"]{margin-top:4px;}
-.tdl-checklist li.tdl-check-conta .icon-btn{position:absolute;right:4px;bottom:3px;margin:0;}
+.tdl-checklist li.tdl-check-conta > .icon-btn{position:absolute;right:4px;bottom:3px;margin:0;}
+.tdl-checklist li.tdl-check-conta:has(.tdl-obs-lista) > .icon-btn{top:4px;bottom:auto;}
+.tdl-checklist li.tdl-check-conta:has(.tdl-obs-lista) .tdl-cc-topo{padding-right:26px;}
 .tdl-cc{flex:1;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:1px;}
 .tdl-cc-topo{display:flex;align-items:center;gap:8px;min-width:0;width:100%;line-height:1.35;}
 .tdl-cc-codigo{flex:none;display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:var(--fs-13,13px);padding:0;border:0;background:none;color:var(--ink);cursor:pointer;}
@@ -10747,7 +10749,18 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 .tdl-obs > .tdl-obs-quem,.tdl-obs .btn.tdl-obs-quem,.tdl-obs .tdl-obs-trocar{width:auto;min-height:0;padding:0;border:0;background:none;}
 .tdl-obs-trocar{cursor:pointer;}
 .tdl-obs-trocar .menu-seta{display:none;}
-.tdl-obs > .tdl-obs-abrir{flex:none;align-self:center;}
+.tdl-obs-botoes{flex:none;display:inline-flex;align-items:center;gap:10px;}
+.tdl-obs-botoes .tdl-obs-abrir{gap:4px;white-space:nowrap;}
+.tdl-obs-botoes .tdl-obs-abrir [data-icone="plus"]{transform:none;}
+/* o lápis e a lixeira do próprio comentário: com o mouse na linha, ou sempre no toque */
+.tdl-obs-acoes{flex:none;display:inline-flex;}
+.tdl-obs-acoes .icon-btn{width:24px;height:24px;border:0;background:none;color:var(--ink-muted);}
+.tdl-obs-acoes .icon-btn svg{width:13px;height:13px;}
+.tdl-obs-acoes .icon-btn:hover{color:var(--ink);}
+.tdl-checklist .tdl-obs-acoes .icon-btn{opacity:0;}
+.tdl-checklist .tdl-obs:hover .icon-btn,.tdl-checklist .tdl-obs:focus-within .icon-btn{opacity:1;}
+@media (hover:none){.tdl-checklist .tdl-obs-acoes .icon-btn{opacity:1;}}
+@media (max-width:640px){.tdl-obs{flex-wrap:wrap;}.tdl-obs > .tdl-cc-obs{flex-basis:calc(100% - 30px);}.tdl-obs-quando{margin-left:28px;}}
 .tdl-checklist .tdl-obs .tdl-cc-obs{font-size:var(--fs-13,13px);}
 .tdl-obs > .popover-wrap,.tdl-obs .tdl-obs-quem{display:flex;align-items:center;}
 .tdl-obs-semdono:hover{color:var(--accent);}

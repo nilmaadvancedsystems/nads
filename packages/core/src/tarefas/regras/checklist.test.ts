@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contaDoItem, itemComObservacao, itemDaConta, juntar, MAIOR_ITEM, progresso, separar, comAutor, comObservacaoDe, emOrdem, mudancasDoChecklist, observacoesDaConta, quemMarcou } from './checklist';
+import { contaDoItem, itemComObservacao, itemDaConta, juntar, MAIOR_ITEM, progresso, separar, comAutor, comComentario, comComentarioTrocado, emOrdem, mudancasDoChecklist, observacoesDaConta, quemMarcou } from './checklist';
 
 describe('o checklist nos Detalhes da tarefa', () => {
   it('sem itens, a descrição fica como está', () => {
@@ -78,24 +78,21 @@ describe('o responsável de cada item na tarefa em conjunto (10/12/2026)', () =>
 });
 
 describe('a observação de cada pessoa na conta (11/12/2026)', () => {
-  it('cada um tem a sua, e mudar uma não mexe na do outro', () => {
-    let o = comObservacaoDe('Pedir aplicações', 'clara', 'Já pedi');
-    o = comObservacaoDe(o, 'vitor', 'Muito alto');
-    expect(observacoesDaConta(o)).toEqual({ semAutor: 'Pedir aplicações', porPessoa: [{ uid: 'clara', texto: 'Já pedi' }, { uid: 'vitor', texto: 'Muito alto' }] });
-    expect(comObservacaoDe(o, 'vitor', '')).toBe('Pedir aplicações @obs{clara} Já pedi');
-    expect(observacoesDaConta(comAutor(o, 'vitor'))).toEqual({ semAutor: '', porPessoa: [{ uid: 'clara', texto: 'Já pedi' }, { uid: 'vitor', texto: 'Pedir aplicações Muito alto' }] });
+  it('cada comentário é de alguém: adicionar, editar e excluir um não mexe nos outros', () => {
+    let o = comComentario('Pedir aplicações', 'clara', 'Já pedi', '2026-12-11T11:20Z');
+    o = comComentario(o, 'vitor', 'Muito alto');
+    o = comComentario(o, 'clara', 'Chegou');
+    expect(observacoesDaConta(o)).toEqual({ semAutor: 'Pedir aplicações', porPessoa: [{ uid: 'clara', texto: 'Já pedi', em: '2026-12-11T11:20Z' }, { uid: 'vitor', texto: 'Muito alto' }, { uid: 'clara', texto: 'Chegou' }] });
+    expect(comComentarioTrocado(o, 0, 'Pedi hoje')).toBe('Pedir aplicações @obs{clara|2026-12-11T11:20Z} Pedi hoje @obs{vitor} Muito alto @obs{clara} Chegou');
+    expect(comComentarioTrocado(o, 1, '')).toBe('Pedir aplicações @obs{clara|2026-12-11T11:20Z} Já pedi @obs{clara} Chegou');
+    expect(observacoesDaConta(comAutor(o, 'vitor')).porPessoa.map(x => x.texto)).toEqual(['Pedir aplicações', 'Já pedi', 'Muito alto', 'Chegou']);
   });
   it('a de antes continua sem autor, e a marca escrita à mão não vira outra pessoa', () => {
     expect(observacoesDaConta('não zera')).toEqual({ semAutor: 'não zera', porPessoa: [] });
-    // a data e a hora vão na marca, e só mudam com o texto
-    const q = comObservacaoDe('', 'vitor', 'Muito alto', '2026-12-11T11:20Z');
-    expect(q).toBe('@obs{vitor|2026-12-11T11:20Z} Muito alto');
-    expect(comObservacaoDe(q, 'vitor', 'Muito alto', '2026-12-12T09:00Z')).toBe(q);
-    expect(observacoesDaConta(comObservacaoDe(q, 'clara', 'Ok')).porPessoa).toEqual([{ uid: 'vitor', texto: 'Muito alto', em: '2026-12-11T11:20Z' }, { uid: 'clara', texto: 'Ok' }]);
-    expect(comObservacaoDe('', 'vitor', 'oi @obs{clara} tchau')).toBe('@obs{vitor} oi tchau');
+    expect(comComentario('', 'vitor', 'oi @obs{clara} tchau')).toBe('@obs{vitor} oi tchau');
   });
   it('vai e volta pela descrição, sem cortar a do outro e com o responsável da linha', () => {
-    const o = comObservacaoDe(comObservacaoDe('', 'u1', 'a'.repeat(290)), 'u2', 'b'.repeat(290));
+    const o = comComentario(comComentario('', 'u1', 'a'.repeat(290)), 'u2', 'b'.repeat(290));
     const conta = contaDoItem('Revisar 10101 Caixa (1,00 D)')!;
     const item = separar(juntar('', [{ feito: false, texto: itemComObservacao(conta, o), quem: 'u9' }])).itens[0];
     expect(item.quem).toBe('u9');
@@ -109,6 +106,7 @@ describe('quem fez o quê no checklist (11/12/2026)', () => {
     expect(mudancasDoChecklist(antes, '- [x] Revisar 10101 Caixa (1,00 D): ver @obs{u1} Muito alto\n- [x] Revisar 11003 Banco (2,00 D)'))
       .toEqual(['Marcou 10101 Caixa', 'Observou em 10101 Caixa: Muito alto']);
     expect(mudancasDoChecklist(antes, '- [ ] Revisar 10101 Caixa (1,00 D): ver\n- [ ] Ligar')).toEqual(['Incluiu Ligar', 'Tirou 11003 Banco']);
+    expect(mudancasDoChecklist(antes, '- [ ] Revisar 10101 Caixa (1,00 D): @obs{u1} ver @obs{u1} subiu\n- [x] Revisar 11003 Banco (2,00 D)')).toEqual(['Observou em 10101 Caixa: subiu']);
     expect(mudancasDoChecklist(antes, antes)).toEqual([]);
   });
   it('quem marcou por último; desmarcou, some', () => {
