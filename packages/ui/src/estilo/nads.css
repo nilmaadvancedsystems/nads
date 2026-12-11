@@ -10971,6 +10971,8 @@ html[data-theme="dark"] .perfil-sino{border-color:color-mix(in srgb,#fff 18%,tra
 .perfil-popup-item-texto .hint{font-size:var(--fs-12,12px);}
 .perfil-popup-vazio{margin:2px 0;font-size:var(--fs-13,13px);}
 .perfil-popup-hoje .perfil-popup-item{box-sizing:border-box;width:100%;margin:0;}
+.perfil-popup-hoje-pe{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.perfil-popup-hoje-lista .mesa-recebida{margin:0 8px 6px;}
 .perfil-popup-hoje-lista{max-height:min(300px,38dvh);overflow:auto;margin:0 -8px;}
 .perfil-popup-hoje .perfil-popup-item.nao-lida b{font-weight:600;}
 .perfil-popup-hoje .perfil-popup-item > .hint{flex:none;font-size:var(--fs-12,12px);}

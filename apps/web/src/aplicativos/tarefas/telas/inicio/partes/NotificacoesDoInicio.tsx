@@ -222,7 +222,8 @@ interface LinhaDaLista { chave: string; id: string; cobranca?: string; sistema?:
  * filtros do tipo no alto; clicar abre o detalhe logo embaixo da linha (a cobrança abre a tarefa).
  */
 export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hojeNoPerfil }: {
-  /** só as de hoje, curtas, no popup da foto: clicar abre a tarefa ou (sem tarefa) chama isto, que abre a central */ hojeNoPerfil?: { fechar: () => void; abrirCentral: () => void }; vm: ReturnType<typeof useInicioNovo>; mural: ReturnType<typeof useInicio>; podeMexer: boolean; lugarDosFiltros?: HTMLElement | null }) {
+  /** só as de hoje, curtas, no popup da foto: clicar abre a tarefa ou (sem tarefa) chama isto, que abre a central */ hojeNoPerfil?: { fechar: () => void; abrirCentral: () => void;
+    /** o Chama na mesma lista: as chamadas abertas (em cima), o botão de chamar e as que já estão em cima */ chamadas: ReactNode; chamar: ReactNode; emCima: readonly string[] }; vm: ReturnType<typeof useInicioNovo>; mural: ReturnType<typeof useInicio>; podeMexer: boolean; lugarDosFiltros?: HTMLElement | null }) {
   const navegar = useNavigate();
   const irAosCertificados = () => navegar(caminhoDaPagina('senhas', 'certificados'));
   const [filtro, setFiltro] = useState<FiltroDaLista>('todos');
@@ -397,13 +398,13 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
     setAberta(l.chave);
   };
   if (hojeNoPerfil) {
-    // a chamada esperando resposta já está no Chama, logo abaixo
-    const deHoje = linhas.filter(l => !!l.em && new Date(l.em).toDateString() === hoje && !caixa.arquivada(l.chave) && !caixa.sumiu(l.chave) && !(l.duvida && l.pendente))
+    // as chamadas abertas já estão em cima, com as respostas (Vitor, 11/12/2026: "inclui o chama tbm nas mesmas notificacoes")
+    const deHoje = linhas.filter(l => !!l.em && new Date(l.em).toDateString() === hoje && !caixa.arquivada(l.chave) && !caixa.sumiu(l.chave) && !(l.duvida && hojeNoPerfil.emCima.includes(l.id)))
       .sort((a, b) => new Date(b.em!).getTime() - new Date(a.em!).getTime());
     return (
       <section className="perfil-popup-secao perfil-popup-hoje">
         <h4><Icone nome="sino" width={14} height={14} />Notificações de hoje</h4>
-        {deHoje.length > 0 && <div className="perfil-popup-hoje-lista">{deHoje.map(l => (
+        {(deHoje.length > 0 || hojeNoPerfil.chamadas) && <div className="perfil-popup-hoje-lista">{hojeNoPerfil.chamadas}{deHoje.map(l => (
           <button key={l.chave} type="button" className={'perfil-popup-item' + (caixa.lida(l) ? '' : ' nao-lida')} title={l.completo || l.titulo}
             onClick={() => { caixa.ler([l.chave]); hojeNoPerfil.fechar(); if (l.abrir) l.abrir(); else hojeNoPerfil.abrirCentral(); }}>
             {l.pessoa?.uid ? <FotoDaLinha p={vm.comFoto(l.pessoa)} icone={l.icone} /> : <Icone nome={l.icone} />}
@@ -414,8 +415,8 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
             <span className="hint num">{horaCurta(l)}</span>
           </button>
         ))}</div>}
-        {!deHoje.length && <p className="hint perfil-popup-vazio">Nenhuma notificação hoje.</p>}
-        <button type="button" className="btn btn-ghost btn-sm perfil-popup-todas" onClick={() => { hojeNoPerfil.fechar(); hojeNoPerfil.abrirCentral(); }}>Ver todas</button>
+        {!deHoje.length && !hojeNoPerfil.chamadas && <p className="hint perfil-popup-vazio">Nenhuma notificação hoje.</p>}
+        <div className="perfil-popup-hoje-pe">{hojeNoPerfil.chamar}<button type="button" className="btn btn-ghost btn-sm" onClick={() => { hojeNoPerfil.fechar(); hojeNoPerfil.abrirCentral(); }}>Ver todas</button></div>
       </section>
     );
   }

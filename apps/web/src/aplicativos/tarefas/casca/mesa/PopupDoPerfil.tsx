@@ -52,6 +52,18 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
   }, [noSino]);
   useEffect(() => () => pararDePiscar('notificacoes'), []);
   const temChamadas = vm.recebidas.length > 0 || !!vm.minha || vm.podeChamar;
+  // o Chama: as chamadas que esperam resposta, a da pessoa e o botão de chamar
+  const recebidas = vm.recebidas.map(c => <ChamadaRecebida key={c.id} vm={vm} c={c} compacta />);
+  const minha = vm.minha && (
+    <button type="button" className="perfil-popup-item" onClick={() => { fechar(); abrirChamarNaMesa(); }}>
+      <Icone nome="mao" />
+      <span className="perfil-popup-item-texto"><b>Sua chamada</b><span className="hint">{m.fraseParaOJunior(vm.minha, vm.agora)}</span></span>
+      <SeloDaChamada c={vm.minha} agora={vm.agora} />
+    </button>
+  );
+  const chamar = vm.podeChamar && !vm.minha && (
+    <button type="button" className={'btn btn-outline perfil-popup-chamar' + (comHoje ? ' btn-sm' : '')} onClick={() => { fechar(); abrirChamarNaMesa(); }}><Icone nome="mao" />Chamar alguém</button>
+  );
   return (
     <div ref={caixa} className="perfil-popup-lugar">
       <button type="button" className="perfil-sino" title={noSino ? noSino + ' notificaç' + (noSino > 1 ? 'ões' : 'ão') + ' esperando você' : 'Notificações'}
@@ -73,22 +85,13 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
           {/* as notificações saíram do popup da foto (Vitor, 10/12/2026: "notificacoes da foto de perfil pode remover"): ficam no sino */}
           {/* só as de hoje voltaram (Vitor, 11/12/2026: "deixa as notificacoes de hoje"); todas, no sino */}
           {(temChamadas || comHoje) && <div className="perfil-popup-corpo">
-              {comHoje && <NotificacoesDeHoje />}
-              {temChamadas && <section className="perfil-popup-secao">
-                <h4><Icone nome="mao" width={14} height={14} />Chama</h4>
-                {vm.recebidas.map(c => <ChamadaRecebida key={c.id} vm={vm} c={c} compacta />)}
-                {vm.minha && (
-                  <button type="button" className="perfil-popup-item" onClick={() => { fechar(); abrirChamarNaMesa(); }}>
-                    <Icone nome="mao" />
-                    <span className="perfil-popup-item-texto"><b>Sua chamada</b><span className="hint">{m.fraseParaOJunior(vm.minha, vm.agora)}</span></span>
-                    <SeloDaChamada c={vm.minha} agora={vm.agora} />
-                  </button>
-                )}
-                {vm.podeChamar && !vm.minha && (
-                  <button type="button" className="btn btn-outline perfil-popup-chamar" onClick={() => { fechar(); abrirChamarNaMesa(); }}><Icone nome="mao" />Chamar alguém</button>
-                )}
-                {vm.supervisiona && !vm.recebidas.length && <p className="hint perfil-popup-vazio">Nenhuma chamada esperando você.</p>}
-              </section>}
+              {comHoje ? <NotificacoesDeHoje emCima={[...vm.recebidas, ...(vm.minha ? [vm.minha] : [])].map(c => c.id)} chamar={chamar} chamadas={vm.recebidas.length || vm.minha ? <>{recebidas}{minha}</> : null} /> : (
+                <section className="perfil-popup-secao">
+                  <h4><Icone nome="mao" width={14} height={14} />Chama</h4>
+                  {recebidas}{minha}{chamar}
+                  {vm.supervisiona && !vm.recebidas.length && <p className="hint perfil-popup-vazio">Nenhuma chamada esperando você.</p>}
+                </section>
+              )}
           </div>}
           <nav className="perfil-popup-menu" aria-label="Conta">
             {itens.map((i, k) => i === 'separador' ? <hr key={k} /> : (
