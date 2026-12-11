@@ -5,12 +5,12 @@
 // A multa e os juros de guia paga (09/12/2026, Vitor: "D: Multa e Juros, C: Banco (alterando a diferença no lançamento pro saldo
 // bater)"): o "Alterar o valor" do pagamento do banco e o "Excluir" do lançamento antigo; e o razão de uma conta num mês só, para
 // conferir o banco sem puxar o período inteiro.
-import { releitura, tarefas as t } from '@nads/core';
+import { formatos, releitura, tarefas as t } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { useGuardado } from '../../../../comum/guardado';
 import { cancelarPedidoDoPc } from '../../dados/filaDoPc.firestore';
-import { ouvirRazoesDaConta, pedirDivisao, pedirExclusao, pedirF7, pedirLancamentoNovo, pedirRazaoDaConta, pedirTrocaDaDevedora, pedirValorNovo, planilhaDoFiscal, roboDePcDoUsuario, type PedidoDoRazaoDaConta } from '../../dados/notasDoFiscal.firestore';
+import { ouvirRazoesDaConta, pedirContrapartidaEmLote, pedirDivisao, pedirExclusao, pedirF7, pedirLancamentoNovo, pedirRazaoDaConta, pedirTrocaDaDevedora, pedirValorNovo, planilhaDoFiscal, roboDePcDoUsuario, type PedidoDoRazaoDaConta } from '../../dados/notasDoFiscal.firestore';
 
 const ANDANDO = ['pendente', 'pendentePc', 'trabalhando'];
 // o que o robô aceita (robo/alterdata-fila.js): fora disso ele recusa, então o botão nem manda
@@ -98,7 +98,7 @@ export function mesDoRazao(v: string): string {
 const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const linhas = (l: string[]) => l.join('<br>');
 
-interface Enviado { id: string; tipo: 'lancar' | 'trocar' | 'alterar' | 'excluir' | 'dividir' | 'f7'; resumo: string; em: string }
+interface Enviado { id: string; tipo: 'lancar' | 'trocar' | 'alterar' | 'excluir' | 'dividir' | 'f7' | 'lote'; resumo: string; em: string }
 
 export function useCorrecoesPeloRobo(o: { chave: string; codigo: number | null; empresa: string; nomeDaConta: (codigo: string) => string }) {
   const { modal } = useRetorno();
@@ -254,6 +254,34 @@ export function useCorrecoesPeloRobo(o: { chave: string; codigo: number | null; 
       if (!ok) return false;
       await mandar('f7', r.conta + ' · ' + periodo + (p ? ' · "' + p + '"' : '') + ' · ' + ls.length + ' lançamentos somando 0,00',
         () => pedirF7({ codigo: o.codigo as number, empresa: o.empresa, conta: r.conta, de: r.mes, ate: r.ate, pesquisa: p, ...(itens ? { itens } : { todas: todas || [] }) }));
+      return true;
+    },
+    /** a contrapartida em lote (11/12/2026, a 66): no razão puxado pelo Ver o razão, as linhas do período com a pesquisa, todas com a
+     * mesma contrapartida; mostra quantas e a soma, pede o ok, e o robô troca só a contrapartida (a conta consultada não muda) */
+    trocarEmLote: async (pesquisa: string, nova: string): Promise<boolean> => {
+      const r = razaoDoMes;
+      if (!r || !disponivel || !o.codigo || ocupado) return false;
+      const p = pesquisa.trim(); const para = nova.trim();
+      if (p.length < 4 || !t.PESQUISA_DO_F7.test(p)) { setFalha('Escreva a pesquisa (4 letras ou mais): ela escolhe as linhas que trocam.'); return false; }
+      if (!CONTA_OK.test(para) || para === r.conta) { setFalha('Confira a conta contábil nova (só o código).'); return false; }
+      const ls = t.linhasDaConsulta(r.razao, r.mes, r.ate, p);
+      const antes = [...new Set(ls.map(l => l.contrapartida))];
+      if (!ls.length) { setFalha('Nenhuma linha no período com essa pesquisa.'); return false; }
+      if (antes.length !== 1 || antes[0] === para) { setFalha('As linhas não estão todas na mesma contrapartida (' + antes.join(', ') + '): refine a pesquisa.'); return false; }
+      const nome = (o.nomeDaConta(para).match(/[A-Za-zÀ-ú]{4,}/g) || []).sort((a, b) => b.length - a.length)[0] || '';
+      if (!nome) { setFalha('Não achei o nome da conta contábil ' + para + ' no balancete: o robô precisa dele para conferir.'); return false; }
+      const mesBR = (am: string) => am.slice(5, 7) + '/' + am.slice(0, 4);
+      const periodo = mesBR(r.mes) + (r.ate !== r.mes ? ' a ' + mesBR(r.ate) : '');
+      const total = formatos.reais(ls.reduce((n, l) => n + Math.abs(l.valor), 0));
+      const resumo = r.conta + ' · ' + periodo + ' · "' + p + '" · ' + ls.length + ' lançamentos, ' + total + ' · ' + antes[0] + ' → ' + para;
+      const ok = await modal<boolean>({
+        icone: 'trocar', titulo: 'Trocar a contrapartida de ' + ls.length + ' lançamentos?',
+        html: linhas(['<b>Conta</b> (não muda) ' + esc(conta(r.conta)), '<b>Período</b> ' + esc(periodo) + ' · pesquisa "' + esc(p) + '"', '<b>Total</b> ' + esc(total),
+          '<b>Contrapartida</b> ' + esc(conta(antes[0])) + ' → ' + esc(conta(para))]),
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Trocar', valor: true, variante: 'btn-primary' }],
+      });
+      if (!ok) return false;
+      await mandar('lote', resumo, () => pedirContrapartidaEmLote({ codigo: o.codigo as number, empresa: o.empresa, conta: r.conta, de: r.mes, ate: r.ate, pesquisa: p, contrapartida: para, nome }));
       return true;
     },
     /** o "Excluir" de um lançamento: mostra, pede o ok (não se desfaz) e manda o "excluir" */

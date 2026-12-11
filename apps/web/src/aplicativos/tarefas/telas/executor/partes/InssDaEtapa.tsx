@@ -85,7 +85,7 @@ function CompetenciaNoHistorico({ h }: { h: Inss['historicos'] }) {
 }
 
 const SITUACAO = { andando: 'no robô…', feito: 'Feito no Alterdata', erro: 'Erro', cancelado: 'Cancelado' } as const;
-const TIPO = { lancar: 'Lançar', trocar: 'Trocar a devedora', alterar: 'Alterar o valor', excluir: 'Excluir', dividir: 'Dividir o pagamento', f7: 'Dar F7' } as const;
+const TIPO = { lancar: 'Lançar', trocar: 'Trocar a devedora', alterar: 'Alterar o valor', excluir: 'Excluir', dividir: 'Dividir o pagamento', f7: 'Dar F7', lote: 'Trocar em lote' } as const;
 const brl = (n: number) => Math.abs(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const saldoBR = (n: number) => brl(n) + (Math.abs(n) < 0.005 ? '' : n < 0 ? ' D' : ' C');
 const dataBR = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
@@ -106,6 +106,7 @@ function CorrigirPeloRobo({ c, contaInss }: { c: CorrecoesPeloRobo; contaInss: s
   const parte = (i: number, mudar: Partial<Divisao['partes'][number]>) => setDv({ ...dv, partes: dv.partes.map((p, j) => (j === i ? { ...p, ...mudar } : p)) });
   const [rz, setRz] = useState({ conta: '', mes: '', ate: '' });
   const [pesquisaF7, setPesquisaF7] = useState('');
+  const [contaNova, setContaNova] = useState('');
   const faltaV = problemaDoValorNovo(v);
   const faltaEx = problemaDaExclusao(ex);
   const faltaRz = /^[0-9]{1,10}$/.test(rz.conta) && mesDoRazao(rz.mes) && (!rz.ate.trim() || mesDoRazao(rz.ate) >= mesDoRazao(rz.mes)) ? '' : 'a conta e o mês (MM/AAAA)';
@@ -243,6 +244,12 @@ function CorrigirPeloRobo({ c, contaInss }: { c: CorrecoesPeloRobo; contaInss: s
                       <button type="button" className="btn btn-primary btn-sm" disabled={!!falta || c.ocupado} title={espera || (falta ? 'Não dá: ' + falta : 'Mostra as linhas e pede o ok')}
                         onClick={() => { void c.darF7(pesquisaF7); }}>
                         <Icone nome="robo" />Dar F7
+                      </button>
+                      {/* a contrapartida em lote das mesmas linhas (11/12/2026, a 66) */}
+                      {campo('Trocar a contrapartida para', contaNova, setContaNova, 120, 'ex.: 89203')}
+                      <button type="button" className="btn btn-outline btn-sm" disabled={!ls.length || !pesquisaF7.trim() || !contaNova.trim() || c.ocupado} title="Mostra quantas linhas e o total, e pede o ok"
+                        onClick={() => { void c.trocarEmLote(pesquisaF7, contaNova); }}>
+                        <Icone nome="trocar" />Trocar em lote
                       </button>
                     </div>
                   );

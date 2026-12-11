@@ -814,6 +814,13 @@ def alterar_contrapartida(h):
     caixas = sorted([e for e in caixas if caixa(e)[1] - y0 > 250], key=lambda e: (caixa(e)[1], caixa(e)[0]))
     if not caixas:
         falhar('não achei a caixinha de marcar todas as linhas (a consulta trouxe linhas?)')
+    # com pesquisa, só vai com ela na caixa (11/12/2026, a 66): sem o filtro, o bloco pegaria todas as linhas do período
+    if PESQUISA:
+        cx = caixa_da_pesquisa(h, its)
+        ficou = valor_da_caixa(cx, its) if cx else ''
+        diag('a pesquisa na tela antes do bloco: "' + str(ficou)[:60] + '"')
+        if norm(ficou) != norm(PESQUISA):
+            falhar('a pesquisa "' + PESQUISA + '" não ficou na tela (está "' + str(ficou)[:40] + '"): não troquei nada')
     passo('marcando todas as linhas')
     clicar(caixas[0], 'marcar todas')
     time.sleep(.6)

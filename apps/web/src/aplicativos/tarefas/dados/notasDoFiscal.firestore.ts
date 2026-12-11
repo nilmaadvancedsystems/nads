@@ -282,6 +282,20 @@ export async function pedirF7(o: { codigo: number; empresa: string; conta: strin
   return r.id;
 }
 
+/**
+ * A contrapartida em lote (11/12/2026, a 66: os depósitos da PagBank lançados contra o Caixa): a consulta da conta no período com a
+ * pesquisa, e o Ajustes em bloco › Contrapartida em todas as linhas dela. O lado da conta consultada (o banco) não muda.
+ */
+export async function pedirContrapartidaEmLote(o: { codigo: number; empresa: string; conta: string; de: string; ate: string; pesquisa: string; contrapartida: string; nome: string }): Promise<string> {
+  const quem = quemPede();
+  const r = await addDoc(collection(banco(), 'pedidosAlterdata'), {
+    status: statusDoPedido(), tipo: 'razaoConta', codigo: o.codigo, empresa: o.empresa.slice(0, 200), conta: o.conta.slice(0, 30), competencia: o.de, ate: o.ate,
+    pesquisa: o.pesquisa.slice(0, 60), contrapartida: o.contrapartida, contrapartidaNome: o.nome.slice(0, 40),
+    ...quem,
+  });
+  return r.id;
+}
+
 /** O "Excluir" de um lançamento (09/12/2026, Vitor: "corrige tudo"): o que bate na data, no valor, no débito e no crédito. */
 export async function pedirExclusao(o: { codigo: number; empresa: string; data: string; valor: string; debito: string; credito: string }): Promise<string> {
   const quem = quemPede();
