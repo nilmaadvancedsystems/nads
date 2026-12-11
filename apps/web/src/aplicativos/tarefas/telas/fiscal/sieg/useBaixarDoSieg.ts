@@ -5,7 +5,7 @@
 // tabela das notas (com busca; clicar abre o espelho), mais a sequência das saídas. As contas: core tarefas.sieg.painelDoSieg.
 // A empresa aberta em Minhas empresas chega já escolhida (?empresa=código).
 // Por período (10/12/2026, novidade 'sieg-por-periodo'): de dd/mm/aaaa até dd/mm/aaaa; os meses que o período toca juntos e só
-// as notas das datas (core tarefas.sieg.notasDoPeriodo); o Baixar pede ao robô os meses que faltam (ele baixa mês a mês).
+// as notas das datas (core tarefas.sieg.notasDoPeriodo); o Baixar é o useBaixarPeriodo.
 import { empresas as emp, sci, tarefas as t } from '@nads/core';
 import { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -43,7 +43,6 @@ export function useBaixarDoSieg() {
   // o período começa no mês da competência: do dia 1 ao último
   const [inicio, setInicio] = useState(() => primeiroDia(competencia));
   const [fim, setFim] = useState(() => ultimoDia(competencia));
-  const [pedindo, setPedindo] = useState(false);
 
   const empresas = useEmpresasPermitidas().filtrar(repo.listarEmpresas()).filter(e => e.codigo != null);
   const empresa = codigo != null ? empresas.find(e => e.codigo === codigo) || null : null;
@@ -59,7 +58,6 @@ export function useBaixarDoSieg() {
   const doSieg = modo === 'competencia' ? doMes[0] || null : null;
   const juntos = useJuntar(modo === 'periodo' && !!empresa && meses.length > 0 ? doMes.map(x => x.dados) : null, iniIso, fimIso, empresa ? String(empresa.codigo) : '');
   const dados = modo === 'periodo' ? juntos : doSieg?.dados || null;
-  const faltam = modo === 'periodo' ? doMes.filter(x => x.carregadas && !x.dados).map(x => x.mes) : [];
   const painel = useMemo(() => (dados ? t.sieg.painelDoSieg(dados) : null), [dados]);
 
   const resumo = painel && aba !== 'sequencia' && aba !== 'ibscbs' ? painel.abas[aba] : null;
@@ -90,19 +88,7 @@ export function useBaixarDoSieg() {
     problema,
     /** os meses do período, cada um com os XMLs baixados ou não */
     mesesDoPeriodo: modo === 'periodo' ? doMes.map(x => ({ mes: x.mes, rotulo: t.rotuloCompetencia(x.mes), carregado: x.carregadas, baixado: !!x.dados, em: x.dados?.em || '' })) : [],
-    /** os meses do período sem os XMLs baixados */
-    faltam,
-    pedindo,
     roboLigado: sieg.robo().ligado,
-    /** pede ao robô os XMLs dos meses do período (todos = de novo, mesmo os já baixados) */
-    async baixarPeriodo(todos: boolean) {
-      if (!empresa) return;
-      const lista = todos ? meses : faltam;
-      setPedindo(true);
-      try { for (const m of lista) await sieg.pedirXmls(String(empresa.codigo), m); }
-      finally { setPedindo(false); }
-      return lista.length;
-    },
     // o que o SIEG trouxe
     carregando: !!empresa && doMes.some(x => !x.carregadas),
     semXml: !!empresa && doMes.length > 0 && doMes.every(x => x.carregadas) && !dados,

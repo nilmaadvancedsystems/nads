@@ -59,7 +59,7 @@ export interface RepoSieg {
   /** o "Contar agora" (07/10/2026: "tem como ter um botão para puxar na hora?"): o robô conta as notas desta empresa no mês */
   pedirContagem(codigo: string, competencia: string): Promise<void>;
   /** o "Baixar XMLs do SIEG" (07/10/2026): o robô baixa todos os XMLs do mês para a pasta do cliente e grava o resumo */
-  pedirXmls(codigo: string, competencia: string): Promise<void>;
+  pedirXmls(codigo: string, competencia: string): Promise</** o id do pedido */ string>;
   /** o resumo das notas do último "Baixar XMLs" (siegNotas) */
   notas(codigo: string, competencia: string): { carregadas: boolean; dados: t.sieg.NotasSieg | null };
   /**
@@ -284,7 +284,7 @@ export function criarSiegMemoria(): RepoSieg {
         pedidos.set('xmls|' + k, { id, status: 'processando', andamento, erro: '', em, fase, pct, numeros, ...(pct >= 80 ? { zip } : {}) });
         mudou();
       }, ms);
-      pedidos.set('xmls|' + k, { status: 'pendente', andamento: '', erro: '', em });
+      pedidos.set('xmls|' + k, { id, status: 'pendente', andamento: '', erro: '', em });
       mudou();
       passo(500, 'baixando', 3, 'Conferindo o que já está no Drive');
       passo(1200, 'baixando', 12, 'Já no Drive: 60 XMLs · baixando NF-e', { xmls: 0, novos: 0, jaSalvos: 0, doDrive: 60 });
@@ -298,6 +298,7 @@ export function criarSiegMemoria(): RepoSieg {
         pedidos.set('xmls|' + k, { id, status: 'concluido', andamento: '', erro: '', em, zip, fase: 'pronto', pct: 100, numeros: { xmls: 104, novos: 44, jaSalvos: 60, doDrive: 60 }, resultado: { arquivos: 104, novos: 44, jaSalvos: 60, pasta, zip: zip.nome, emitidas: 62, recebidas: 38 } });
         mudou();
       }, 6200);
+      return id;
     },
     pedido: (codigo, competencia, tipo = 'saidas') => pedidos.get(tipo + '|' + codigo + '_' + competencia) || null,
     async pedirContagem(codigo, competencia) {

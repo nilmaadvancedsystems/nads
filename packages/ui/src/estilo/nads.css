@@ -6581,6 +6581,7 @@ button.fxr-numero.active{border-color:var(--accent);box-shadow:inset 0 0 0 1px v
 .sieg-periodo{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;}
 .sieg-periodo .data-mask{width:110px;}
 .sieg-periodo-meses{display:flex;gap:6px;flex-wrap:wrap;}
+.sieg-periodo-andamento{display:flex;flex-direction:column;gap:6px;font-size:var(--fs-12);}
 .fc-exemplo{margin:0;}
 .fc-avisos{display:flex;flex-direction:column;gap:8px;}
 .fc-avisos > *{margin:0;}

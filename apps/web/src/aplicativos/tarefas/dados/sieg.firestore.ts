@@ -279,7 +279,7 @@ export function criarSiegFirestore(quem: () => Quem): RepoSieg {
     async pedirXmls(codigo, competencia) {
       const q = quem();
       if (!q) throw new Error('Sem login.');
-      await addDoc(collection(db, 'pedidosSieg'), { status: 'pendente', tipo: 'xmls', codigo: soDigitos(codigo), competencia, criadoEm: new Date().toISOString(), criadoPor: q.nome, criadoPorUid: q.uid });
+      return (await addDoc(collection(db, 'pedidosSieg'), { status: 'pendente', tipo: 'xmls', codigo: soDigitos(codigo), competencia, criadoEm: new Date().toISOString(), criadoPor: q.nome, criadoPorUid: q.uid })).id;
     },
     async pedirContagem(codigo, competencia) {
       const q = quem();

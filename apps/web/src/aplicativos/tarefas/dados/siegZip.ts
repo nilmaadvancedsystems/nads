@@ -32,10 +32,77 @@ export function zipNoFormato(bytes: Uint8Array, f: FormatoDoSieg): { bytes: Uint
   const ficam = entradas
     .filter(e => (f === 'pdf' ? e.nome.startsWith(PASTA_PDF) && e.nome.length > PASTA_PDF.length : !e.nome.startsWith(PASTA_PDF)))
     .map(e => (f === 'pdf' ? { ...e, nome: e.nome.slice(PASTA_PDF.length) } : e));
-  return { bytes: montar(bytes, ficam), arquivos: ficam.length };
+  return { bytes: montar(ficam), arquivos: ficam.length };
 }
 
-type Entrada = { nome: string; central: number; local: number; tamanho: number };
+/** o texto de um arquivo do .zip (guardado ou comprimido) */
+async function lerTexto(e: Entrada): Promise<string> {
+  const b = e.origem;
+  const ini = e.local + 30 + u16(b, e.local + 26) + u16(b, e.local + 28);
+  const dados = b.slice(ini, ini + e.tamanho);
+  if (u16(b, e.central + 10) === 0) return new TextDecoder().decode(dados);
+  return new Response(new Blob([dados]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+}
+
+/** a data (aaaa-mm-dd) do primeiro destes campos que o XML tem; '' = não deu para ler */
+function dataDoXml(xml: string, campos: string[]): string {
+  for (const c of campos) {
+    const v = new RegExp('<(?:\\w+:)?' + c + '(?:\\s[^>]*)?>\\s*([^<]+)').exec(xml)?.[1] || '';
+    const iso = /^\d{4}-\d{2}-\d{2}/.exec(v)?.[0];
+    if (iso) return iso;
+    const br = /^(\d{2})\/(\d{2})\/(\d{4})/.exec(v);
+    if (br) return br[3] + '-' + br[2] + '-' + br[1];
+  }
+  return '';
+}
+
+/**
+ * O .zip do período (11/12/2026): os .zip dos meses num só, com as notas emitidas de inicio a fim ('aaaa-mm-dd', inclusive).
+ * O PDF e o evento (cancelamento) acompanham a nota; o evento de nota que não está nos .zip vale pela data dele. O XML sem data
+ * que dê para ler fica, para nenhuma nota sumir calada.
+ */
+export async function zipDoPeriodo(zips: Uint8Array[], inicio: string, fim: string, f: FormatoDoSieg): Promise<{ bytes: Uint8Array; arquivos: number }> {
+  const todas = zips.flatMap(lerIndice);
+  const dentro = (d: string) => !d || (d >= inicio && d <= fim);
+  const ficam = new Set<Entrada>();
+  /** a nota (a chave ou o nome do XML sem a extensão) → está no período? */
+  const notas = new Map<string, boolean>();
+  const eventos: { e: Entrada; chave: string; data: string }[] = [];
+  for (const e of todas) {
+    if (e.nome.startsWith(PASTA_PDF) || !/\.xml$/i.test(e.nome)) continue;
+    const xml = await lerTexto(e);
+    const evento = /^(.*)-evento-/.exec(e.nome);
+    if (evento) { eventos.push({ e, chave: evento[1], data: dataDoXml(xml, ['dhEvento', 'dhRegEvento', 'dhProc']) }); continue; }
+    const ok = dentro(dataDoXml(xml, ['dhEmi', 'dEmi', 'dhProc', 'DataEmissao', 'Competencia']));
+    notas.set(e.nome.replace(/(-nfe|-cte)?\.xml$/i, ''), ok);
+    const chave = /Id="(?:NFe|CTe|NFS)(\d{44,50})"/.exec(xml)?.[1];
+    if (chave) notas.set(chave, ok);
+    if (ok) ficam.add(e);
+  }
+  for (const x of eventos) if (notas.get(x.chave) ?? dentro(x.data)) ficam.add(x.e);
+  for (const e of todas) {
+    if (!e.nome.startsWith(PASTA_PDF)) continue;
+    const base = e.nome.slice(PASTA_PDF.length).replace(/\.pdf$/i, '');
+    if (notas.get(base) ?? notas.get(base.slice(0, 44)) ?? true) ficam.add(e);
+  }
+  // o mesmo arquivo em dois meses entra uma vez; outro arquivo com o mesmo nome ganha um número
+  const usados = new Map<string, number>();
+  const saida: Entrada[] = [];
+  for (const e of todas) {
+    if (!ficam.has(e) || (f === 'xml' && e.nome.startsWith(PASTA_PDF)) || (f === 'pdf' && !e.nome.startsWith(PASTA_PDF))) continue;
+    let nome = f === 'pdf' ? e.nome.slice(PASTA_PDF.length) : e.nome;
+    const crc = u32(e.origem, e.central + 16);
+    const base = nome;
+    let n = 1;
+    while (usados.has(nome) && usados.get(nome) !== crc) nome = base.replace(/(\.[^.]+)?$/, ' (' + ++n + ')$1');
+    if (usados.has(nome)) continue;
+    usados.set(nome, crc);
+    saida.push({ ...e, nome });
+  }
+  return { bytes: montar(saida), arquivos: saida.length };
+}
+
+type Entrada = { nome: string; origem: Uint8Array; central: number; local: number; tamanho: number };
 
 const u16 = (b: Uint8Array, i: number) => b[i] | (b[i + 1] << 8);
 const u32 = (b: Uint8Array, i: number) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)) >>> 0;
@@ -54,19 +121,20 @@ function lerIndice(b: Uint8Array): Entrada[] {
   for (let n = 0; n < total; n++) {
     if (u32(b, j) !== 0x02014b50) throw new Error('o índice do .zip está quebrado');
     const tamNome = u16(b, j + 28);
-    saida.push({ nome: texto.decode(b.subarray(j + 46, j + 46 + tamNome)), central: j, local: u32(b, j + 42), tamanho: u32(b, j + 20) });
+    saida.push({ nome: texto.decode(b.subarray(j + 46, j + 46 + tamNome)), origem: b, central: j, local: u32(b, j + 42), tamanho: u32(b, j + 20) });
     j += 46 + tamNome + u16(b, j + 30) + u16(b, j + 32);
   }
   return saida;
 }
 
 /** Um .zip novo com estas entradas (os dados copiados do original, o nome talvez trocado). */
-function montar(b: Uint8Array, entradas: Entrada[]): Uint8Array {
+function montar(entradas: Entrada[]): Uint8Array {
   const cod = new TextEncoder();
   const locais: Uint8Array[] = [];
   const centrais: Uint8Array[] = [];
   let pos = 0;
   for (const e of entradas) {
+    const b = e.origem;
     const nome = cod.encode(e.nome);
     const ini = e.local + 30 + u16(b, e.local + 26) + u16(b, e.local + 28);
     const dados = b.subarray(ini, ini + e.tamanho);

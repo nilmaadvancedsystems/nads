@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nomeDoZip, rotuloDoBotao, zipNoFormato } from './siegZip';
+import { nomeDoZip, rotuloDoBotao, zipDoPeriodo, zipNoFormato } from './siegZip';
 
 // um .zip "guardado" (sem compressão), como o robô monta (robo/sieg-xmls.js zipDe), para conferir o que sai
 function crc32(b: Uint8Array) {
@@ -76,5 +76,27 @@ describe('o .zip do Baixar do SIEG no formato escolhido', () => {
     expect(nomeDoZip('SIEG 2026-10 - FITO.zip', 'xml')).toBe('SIEG 2026-10 - FITO (XMLs).zip');
     expect(nomeDoZip('SIEG 2026-10 - FITO.zip', 'ambos')).toBe('SIEG 2026-10 - FITO.zip');
     expect([rotuloDoBotao('xml'), rotuloDoBotao('pdf'), rotuloDoBotao('ambos')]).toEqual(['Baixar XMLs do SIEG', 'Baixar PDFs do SIEG', 'Baixar XMLs e PDFs do SIEG']);
+  });
+});
+
+describe('o .zip do período', () => {
+  const a = '1'.repeat(44), b = '2'.repeat(44), c = '3'.repeat(44);
+  const nfe = (chave: string, dia: string) => `<NFe><infNFe Id="NFe${chave}"><ide><dhEmi>${dia}T10:00:00-03:00</dhEmi></ide></infNFe></NFe>`;
+  const evento = (dia: string) => `<evento><dhEvento>${dia}T10:00:00-03:00</dhEvento></evento>`;
+  const out = zip([[a + '-nfe.xml', nfe(a, '2026-10-14')], [a + '-evento-110111-1.xml', evento('2026-10-20')], ['PDF/' + a + ' - X.pdf', 'pa'],
+    [b + '-nfe.xml', nfe(b, '2026-10-15')], [b + '-evento-110111-1.xml', evento('2026-10-16')], ['PDF/' + b + ' - X.pdf', 'pb']]);
+  const nov = zip([[c + '-nfe.xml', nfe(c, '2026-11-03')], [b + '-nfe.xml', nfe(b, '2026-10-15')],
+    ['nfse-1-7.xml', '<NFSe><DataEmissao>04/11/2026</DataEmissao></NFSe>'], ['PDF/nfse-1-7.pdf', 'ps'], ['xml-sem.xml', '<x/>']]);
+  const nomes = async (f: 'xml' | 'pdf' | 'ambos') => abrir((await zipDoPeriodo([out, nov], '2026-10-15', '2026-11-03', f)).bytes);
+
+  it('junta os meses, só as notas das datas, com o PDF e o evento de cada uma, sem repetir', async () => {
+    const r = await nomes('ambos');
+    expect(r.every(x => x[2])).toBe(true);
+    expect(r.map(x => x[0])).toEqual([b + '-nfe.xml', b + '-evento-110111-1.xml', 'PDF/' + b + ' - X.pdf', c + '-nfe.xml', 'xml-sem.xml']);
+  });
+
+  it('só XML e só PDF', async () => {
+    expect((await nomes('xml')).map(x => x[0])).toEqual([b + '-nfe.xml', b + '-evento-110111-1.xml', c + '-nfe.xml', 'xml-sem.xml']);
+    expect((await nomes('pdf')).map(x => x[0])).toEqual([b + ' - X.pdf']);
   });
 });

@@ -5,7 +5,7 @@
 // por CFOP/CST/NBS e a tabela das notas com busca (clicar abre o espelho). Só as peças do catálogo (busca curta, Botão com
 // borda, SeletorMes, Segmentado, Stat, Cartão, Tabela padrão, Vazio, Esqueleto).
 import { tarefas as t } from '@nads/core';
-import { BotaoAcao, BotaoIcone, CampoDataComCalendario, Esqueleto, Icone, Segmentado, SeletorMes, Stat, useCarregando, useRetorno, Vazio } from '@nads/ui';
+import { BotaoAcao, BotaoIcone, CampoDataComCalendario, Esqueleto, Icone, Segmentado, SeletorMes, Stat, useCarregando, Vazio } from '@nads/ui';
 import type { KeyboardEvent } from 'react';
 import { documentoFormatado } from '../../financeiro/formatosDaNota';
 import { SiegDaEtapa } from '../../executor/partes/SiegDaEtapa';
@@ -13,6 +13,7 @@ import { AbaIbsCbs, divergentesIbsCbs } from '../partes/ConferenciaIbsCbs';
 import { EmpresaDaBarra } from '../partes/EmpresaDaBarra';
 import { ListaDasEmpresas } from '../partes/ListaDasEmpresas';
 import { VerANota } from '../partes/VerANota';
+import { useBaixarPeriodo } from './useBaixarPeriodo';
 import { useBaixarDoSieg, type AbaDaTela, type VmBaixarDoSieg } from './useBaixarDoSieg';
 
 const brl = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -61,7 +62,7 @@ export function BaixarDoSieg() {
         : (
           <>
             {vm.modo === 'periodo'
-              ? <MesesDoPeriodo vm={vm} />
+              ? <MesesDoPeriodo key={codigo} vm={vm} />
               : <SiegDaEtapa key={'c' + codigo + vm.competencia} tipo="contagem" codigo={codigo} competencia={vm.competencia} />}
             {vm.modo === 'periodo' && vm.problema ? null : vm.carregando ? <Esqueleto linhas={6} numeros={4} /> : (
               <>
@@ -74,7 +75,7 @@ export function BaixarDoSieg() {
                   : aba === 'sequencia'
                   ? <SiegDaEtapa key={'s' + codigo + vm.competencia} tipo="saidas" codigo={codigo} competencia={vm.competencia} />
                   : !vm.painel
-                    ? <div className="card fc-cartao"><Vazio icone="download" titulo={vm.modo === 'periodo' ? 'Nenhum mês do período tem os XMLs baixados' : 'Os XMLs de ' + vm.rotuloCompetencia + ' ainda não foram baixados'} texto={vm.modo === 'periodo' ? 'Clique em Baixar do SIEG, no alto: o robô baixa mês a mês.' : 'Clique em Baixar do SIEG, no alto (XML, PDF ou os dois).'} /></div>
+                    ? <div className="card fc-cartao"><Vazio icone="download" titulo={vm.modo === 'periodo' ? 'Nenhum mês do período tem os XMLs baixados' : 'Os XMLs de ' + vm.rotuloCompetencia + ' ainda não foram baixados'} texto={vm.modo === 'periodo' ? 'Clique em Baixar, no alto: o robô baixa mês a mês e entrega um .zip só.' : 'Clique em Baixar do SIEG, no alto (XML, PDF ou os dois).'} /></div>
                     : vm.resumo && <DaAba vm={vm} />}
               </>
             )}
@@ -88,24 +89,16 @@ export function BaixarDoSieg() {
 const mesDaNota = (d: string) => (t.sieg.dataIsoDoSieg(d) || '').slice(0, 7);
 
 /**
- * Por período: os meses que ele toca, cada um com os XMLs baixados ou não, e o Baixar do SIEG (o robô baixa mês a mês: pede
- * os que faltam; com todos baixados, baixa de novo o período inteiro).
+ * Por período: os meses que ele toca e o Baixar do SIEG (o robô baixa mês a mês), que termina num .zip só com as notas das
+ * datas escolhidas; enquanto isso, o andamento de cada mês.
  */
 function MesesDoPeriodo({ vm }: { vm: VmBaixarDoSieg }) {
-  const { toast } = useRetorno();
-  if (vm.problema) return <div className="card fc-cartao"><Vazio icone="calendar" titulo="Escolha o período" texto={vm.problema} /></div>;
-  const todos = vm.faltam.length === 0;
-  const pedir = async () => {
-    try {
-      const n = await vm.baixarPeriodo(todos);
-      toast('Pedido ao SIEG: o robô baixa ' + (n === 1 ? '1 mês' : n + ' meses') + ' (alguns minutos cada).');
-    } catch (err) { toast('Não consegui pedir ao SIEG: ' + (err instanceof Error ? err.message : String(err))); }
-  };
+  const b = useBaixarPeriodo(String(vm.empresa!.codigo), vm.mesesDoPeriodo.map(m => m.mes), vm.inicio, vm.fim);
   return (
     <section className="sieg-painel">
       <header className="sieg-topo">
         <b>SIEG</b>
-        <span className="fraco">{vm.inicio} a {vm.fim} · {vm.mesesDoPeriodo.length === 1 ? '1 mês' : vm.mesesDoPeriodo.length + ' meses'}</span>
+        <span className="fraco">{vm.problema || vm.inicio + ' a ' + vm.fim + ' · ' + quantas(vm.mesesDoPeriodo.length, 'mês', 'meses')}</span>
       </header>
       <div className="sieg-periodo-meses">
         {vm.mesesDoPeriodo.map(m => (
@@ -114,13 +107,24 @@ function MesesDoPeriodo({ vm }: { vm: VmBaixarDoSieg }) {
           </span>
         ))}
       </div>
-      <p className="fraco sieg-quando">O robô baixa do SIEG mês a mês; aqui ficam só as notas de {vm.inicio} a {vm.fim}.</p>
       <div className="sieg-acoes">
-        <BotaoAcao className="btn btn-outline" carregando={vm.pedindo} textoCarregando="Pedindo…" disabled={!vm.roboLigado}
-          title={vm.roboLigado ? undefined : 'O robô do SIEG está desligado'} onClick={() => { void pedir(); }}>
-          <Icone nome="download" />{todos ? 'Baixar do SIEG de novo' : 'Baixar do SIEG ' + (vm.faltam.length === 1 ? 'o mês que falta' : 'os ' + vm.faltam.length + ' meses que faltam')}
+        <Segmentado valor={b.formato} onMudar={b.escolherFormato} opcoes={b.formatos} />
+        <BotaoAcao className="btn btn-primary" carregando={b.trabalhando} textoCarregando="Baixando…" disabled={!!vm.problema || !vm.roboLigado}
+          title={vm.roboLigado ? undefined : 'O robô do SIEG está desligado'} onClick={() => { void b.pedir(); }}>
+          <Icone nome="download" />{b.rotuloDoBotao}
         </BotaoAcao>
       </div>
+      {b.linhas.length > 0 && (
+        <div className="sieg-periodo-andamento" role="status" aria-live="polite">
+          <div className="sieg-topo">
+            <b>{!b.terminou ? 'Baixando ' + b.datas : b.comErro ? 'Algum mês não veio' : 'Pronto: ' + b.datas}</b>
+            {!b.terminou && <span className="fraco num">{b.pct}%</span>}
+            {b.podeBaixarZip && <button type="button" className="btn btn-outline btn-sm" onClick={() => { void b.baixarZip(); }}><Icone nome="download" width={14} height={14} />{b.comErro ? 'Baixar o que veio' : 'Baixar o .zip'}</button>}
+          </div>
+          {!b.terminou && <span className="tarefas-barra fgts-barra andando"><span style={{ width: Math.max(3, b.pct) + '%' }} /></span>}
+          {b.linhas.map(l => <span key={l.mes} className={l.estado === 'erro' ? 'sieg-aviso' : 'fraco'}>{l.estado === 'erro' && <Icone nome="alert" />}{l.rotulo}: {l.texto}</span>)}
+        </div>
+      )}
     </section>
   );
 }
