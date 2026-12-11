@@ -119,7 +119,7 @@ function ObservacoesPorPessoa({ conta, marcou, autorPadrao, onMudar, onMinha }: 
   const quandoFoi = (em: string, ano = false) => new Date(em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', ...(ano ? { year: 'numeric' as const } : {}), hour: '2-digit', minute: '2-digit' });
   const foto = (uid: string) => { const p = de(uid); return <span className="pessoa-foto tdl-obs-foto" title={p.nome} aria-hidden="true">{p.foto ? <img src={p.foto} alt="" /> : p.iniciais}</span>; };
   // a de antes: a foto abre o menu para dizer que é de outra pessoa
-  const quem = (uid: string, n: number) => semAutor && n === 0 && onMudar
+  const quem = (uid: string, n: number) => semAutor && n === 0 && onMudar && eu?.uid === uid
     ? <MenuSuspenso rotulo={foto(uid)} className="tdl-obs-quem tdl-obs-trocar" titulo="De quem é esta observação" dica={de(uid).nome + ' (clique para trocar)'} flutuante largura={240}
         itens={equipe.map(u => ({ rotulo: u.nome + (u.voce ? ' (você)' : ''), marcado: u.uid === uid, onClick: () => onMudar(c.comAutor(conta.observacao, u.uid)) }))} />
     : <span className="tdl-obs-quem" title={de(uid).nome}>{foto(uid)}<span className="sr-only">{de(uid).nome}</span></span>;
@@ -141,7 +141,7 @@ function ObservacoesPorPessoa({ conta, marcou, autorPadrao, onMudar, onMinha }: 
         </button>
       )}
       {escrever && eu && escrevendo !== 'novo' && (
-        <button type="button" className="tdl-obs-abrir" onClick={() => setEscrevendo('novo')} title="Adicionar comentário"><Icone nome="plus" />Comentar</button>
+        <button type="button" className="tdl-obs-abrir tdl-obs-comentar" onClick={() => setEscrevendo('novo')} title="Adicionar comentário" aria-label={'Adicionar comentário na conta ' + conta.codigo}><Icone nome="mensagem" /></button>
       )}
     </span>
   );
@@ -155,6 +155,7 @@ function ObservacoesPorPessoa({ conta, marcou, autorPadrao, onMudar, onMinha }: 
             : <>
               <p className="tdl-cc-obs">{x.texto}</p>
               {x.em && <time className="tdl-obs-quando num" dateTime={x.em} title={quandoFoi(x.em, true)}>{quandoFoi(x.em)}</time>}
+              {/* só quem escreveu edita e exclui (Vitor, 11/12/2026) */}
               {escrever && eu?.uid === x.uid && (
                 <span className="tdl-obs-acoes">
                   <BotaoIcone pequeno icone="lapis" titulo="Editar o comentário" onClick={() => setEscrevendo(x.n)} />
