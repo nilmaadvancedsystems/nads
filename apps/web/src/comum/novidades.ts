@@ -153,9 +153,9 @@ export const NOVIDADES = {
    *  tem como separar isso?"): só no dev */
   /** as notificações de hoje no popup da foto, sem o filtro Hoje na central (Vitor, 11/12/2026): só no dev */
   /** Minhas tarefas, Concluídas e Documentos organizadas: o cliente embaixo da tarefa, sem cortar nem passar da tela (Vitor, 11/12/2026): só no dev */
-  'lista-organizada': { desde: '11/12/2026', aprovada: false },
+  'lista-organizada': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "Publica")
   /** a foto do alto e o sino de cobrar das delegadas, maiores (Vitor, 11/12/2026: "aumenta o tamanho disso"): só no dev */
-  'foto-e-sino-maiores': { desde: '11/12/2026', aprovada: false },
+  'foto-e-sino-maiores': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "Publica")
   /** no popup da foto, o título só "Hoje" e sem o Chamar alguém (Vitor, 11/12/2026): só no dev */
   'hoje-enxuto': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026)
   'hoje-no-perfil': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "os de hoje pode publicar tudo")
