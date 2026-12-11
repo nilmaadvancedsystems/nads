@@ -138,7 +138,7 @@ export const MODELOS_DE_AVISO = [
     texto: 'Chegar no horário é respeito com a equipe. Se for atrasar, avise antes pelo grupo. Atrasos frequentes serão conversados com a direção.' },
   // (Vitor, 11/12/2026: "faz uma animacao de banheiro interditado da corujinha, um aviso, banheiro feminino")
   { valor: 'banheiro', rotulo: 'Banheiro feminino interditado', titulo: 'Banheiro feminino interditado',
-    texto: 'O bebedouro está em limpeza e a água foi desligada. Por isso, o banheiro feminino está sem funcionar.\n\nNa segunda-feira (14/12), estará tudo certo. Obrigado pela compreensão!' },
+    texto: 'O bebedouro está em limpeza e a água foi desligada.\n\nEnquanto isso, use o banheiro masculino. Na segunda-feira (14/12), estará tudo certo!' },
 ] as const;
 /**
  * As atualizações do nads, apresentadas pela corujinha num passo a passo (Vitor, 10/12/2026: "coloca um botao, de atualizacoes, para

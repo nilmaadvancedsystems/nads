@@ -417,46 +417,24 @@ const Faixa = ({ y, ang, espera }: { y: number; ang: number; espera: number }) =
   </g></g>
 );
 
-/** a porta do banheiro feminino; interditada, com as faixas e a plaquinha (já = tudo no lugar, sem esperar) */
-const PortaDoBanheiro = ({ interditada = false, ja = false }: { interditada?: boolean; ja?: boolean }) => (
+/** a porta do banheiro feminino; interditada, com as faixas e a plaquinha */
+const PortaDoBanheiro = ({ interditada = false, masculino = false }: { interditada?: boolean; masculino?: boolean }) => (
   <g transform="translate(150 14)">
     <rect x="-46" y="-6" width="92" height="154" rx="5" fill="#5B6068" stroke={TINTA} strokeWidth="3" />
     <rect x="-38" y="2" width="76" height="146" fill="#F3DCC0" stroke={TINTA} strokeWidth="2.5" />
     <circle cx="-28" cy="92" r="4.5" fill="#E8A33B" stroke={TINTA} strokeWidth="2" />
-    <circle cy="32" r="23" fill="#D6527B" stroke={TINTA} strokeWidth="3" />
+    <circle cy="32" r="23" fill={masculino ? '#2F6FB5' : '#D6527B'} stroke={TINTA} strokeWidth="3" />
     <g fill="#fff">
-      <circle cy="19" r="4.5" /><path d="M-3 25 h6 l7 17 h-20 Z" strokeLinejoin="round" />
+      <circle cy="19" r="4.5" />{masculino ? <path d="M-8 25 h16 v13 h-16 Z" /> : <path d="M-3 25 h6 l7 17 h-20 Z" strokeLinejoin="round" />}
       <path d="M-3.5 41 v8 M3.5 41 v8" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" />
     </g>
     {interditada && <>
-      <Faixa y={100} ang={-22} espera={ja ? 0 : .3} /><Faixa y={100} ang={22} espera={ja ? 0 : .6} />
-      <g transform="translate(0 100)"><g className={ja ? undefined : 'cj-placa'}>
+      <Faixa y={100} ang={-22} espera={.2} /><Faixa y={100} ang={22} espera={.4} />
+      <g transform="translate(0 100)"><g className="cj-placa">
         <rect x="-48" y="-14" width="96" height="28" rx="5" fill="#D93A41" stroke={TINTA} strokeWidth="3" />
         <text y="5" textAnchor="middle" fontSize="13" fontWeight="800" fill="#fff" textLength="84" lengthAdjust="spacingAndGlyphs">INTERDITADO</text>
       </g></g>
     </>}
-  </g>
-);
-
-/** o bebedouro em limpeza: o galão, a espuma subindo */
-const Bebedouro = () => (
-  <g transform="translate(152 20)" stroke={TINTA} strokeWidth="3" strokeLinejoin="round">
-    <path d="M-20 50 v-34 q0 -10 10 -12 v-8 h20 v8 q10 2 10 12 v34 Z" fill="#9FD0F2" /><path d="M-19 26 h38" stroke="#fff" strokeWidth="2.5" />
-    <rect x="-30" y="50" width="60" height="90" rx="6" fill="#fff" /><rect x="-20" y="64" width="40" height="28" rx="3" fill="#5B6068" />
-    <path d="M-10 64 v8 M10 64 v8" stroke="#7FB4F0" strokeWidth="6" />
-    {[[-30, 70, 0], [-14, 100, .5], [20, 86, 1], [30, 116, 1.4]].map(([x, y, t]) => (
-      <g key={t} transform={`translate(${x} ${y})`}><circle className="cj-sobe" style={{ animationDelay: t + 's' }} r="7" fill="#E8F4FD" strokeWidth="2" /></g>
-    ))}
-  </g>
-);
-
-/** a torneira: o registro gira, fecha e a água para */
-const Torneira = () => (
-  <g transform="translate(148 62)" stroke={TINTA} strokeWidth="3" strokeLinejoin="round">
-    <path className="cj-agua" d="M-31 28 h14 v68 q-7 6 -14 0 Z" fill="#7FB4F0" />
-    <path d="M44 -8 h-52 q-26 0 -26 26 v10 h20 v-8 q0 -6 6 -6 h52 Z" fill={PRATA} />
-    <rect x="44" y="-16" width="10" height="38" rx="3" fill={PRATA_ESCURA} />
-    <rect x="-6" y="-28" width="12" height="20" fill={PRATA_ESCURA} /><g transform="translate(0 -28)"><path className="cj-registro" d="M-24 -5 h48 v10 h-48 Z" fill="#D93A41" /></g>
   </g>
 );
 
@@ -468,15 +446,6 @@ const Segunda = () => (
     <text y="-15" textAnchor="middle" fontSize="12" fontWeight="800" fill="#fff">SEG</text>
     <text y="20" textAnchor="middle" fontSize="28" fontWeight="800" fill={TINTA}>14</text>
   </g></g>
-);
-
-/** o cone com a luzinha de aviso piscando */
-const Cone = ({ x, y }: { x: number; y: number }) => (
-  <g transform={`translate(${x} ${y})`} stroke={TINTA} strokeWidth="2.5" strokeLinejoin="round">
-    <path d="M-6 -34 h12 l9 34 h-30 Z" fill="#F08A24" /><path d="M-9 -20 h18 l3 10 h-24 Z" fill="#fff" />
-    <rect x="-20" y="-2" width="40" height="7" rx="2" fill="#F08A24" />
-    <circle className="cj-luz" cy="-39" r="5" fill="#FFD84D" />
-  </g>
 );
 
 /** o susto: o balãozinho com a exclamação */
@@ -530,16 +499,12 @@ const HISTORIAS: Record<HistoriaDaCoruja, Cena[]> = {
     { desenho: <g transform="translate(100 92) scale(1.5)"><Folhinha x={0} y={0} /></g> },
     { desenho: <><RelogioDaSaida x={62} y={78} hora={18} minuto={0} dias={4} /><RelogioDaSaida x={138} y={78} hora={17} minuto={30} dias={1} /></>, tempo: 3000 },
   ],
-  // o banheiro feminino interditado (Vitor, 11/12/2026: "faz uma animacao de banheiro interditado da corujinha, um aviso, banheiro
-  // feminino"): ela chega apertada na porta; as faixas e a placa fecham a porta e ela leva um susto; o cone piscando e o ✗
-  // (Vitor, 11/12/2026: "o bebedouro esta na limpeza, desligando a agua, deixando o banheiro sem funcionar… segunda feira ta tudo certo")
+  // o banheiro feminino interditado (Vitor, 11/12/2026), curtinho ("encurta mais essa historia, ta longa"): as faixas e a placa fecham
+  // a porta e ela leva um susto; usa o masculino; na segunda, tudo certo
   banheiro: [
-    { desenho: <><Bebedouro /><NaPorta olhar="lado"><Asa d={ASA_E} /><g className="cj-megafone"><Asa d="M146 104 q26 -2 34 -30 q-22 2 -36 18 Z" /><path d="M166 66 h24 v16 h-24 Z" fill="#F5C518" stroke={TINTA} strokeWidth="3" /></g></NaPorta></>, tempo: 2800 },
-    { desenho: <><Torneira /><NaPorta olhar="lado" /></>, tempo: 2800 },
-    { desenho: <><PortaDoBanheiro /><NaPorta olhar="lado" className="cj-apertada"><Asa d="M54 112 q-8 24 34 32 q4 -12 -20 -32 Z" /><Asa d="M146 112 q8 24 -34 32 q-4 -12 20 -32 Z" />
-      <path className="cj-pisca-rapido" d="M34 60 l-10 -6 M30 78 h-12 M166 60 l10 -6 M170 78 h12" stroke={TINTA} strokeWidth="4" strokeLinecap="round" /></NaPorta></>, tempo: 2600 },
-    { desenho: <><PortaDoBanheiro interditada /><NaPorta olhar="cima" className="cj-pulo"><Asa d="M54 104 q-26 -10 -26 -40 q22 8 32 26 Z" /><Asa d="M146 104 q26 -10 26 -40 q-22 8 -32 26 Z" /></NaPorta><Susto x={38} y={24} /></>, tempo: 3000 },
-    { desenho: <><PortaDoBanheiro interditada ja /><NaPorta /><Cone x={94} y={156} /><Selo x={38} y={34} ok={false} /></>, tempo: 3200 },
+    { desenho: <><PortaDoBanheiro interditada /><NaPorta olhar="cima" className="cj-pulo"><Asa d="M54 104 q-26 -10 -26 -40 q22 8 32 26 Z" /><Asa d="M146 104 q26 -10 26 -40 q-22 8 -32 26 Z" /></NaPorta><Susto x={38} y={24} /></>, tempo: 2700 },
+    { desenho: <><PortaDoBanheiro masculino /><NaPorta olhar="feliz" />
+      <path className="cj-onda" d="M62 34 h26 M78 23 l11 11 l-11 11" stroke="#2E8B57" strokeWidth="6" fill="none" strokeLinecap="round" strokeLinejoin="round" /><Selo x={186} y={34} /></> },
     { desenho: <><NaPorta olhar="feliz" /><Segunda /><Selo x={186} y={40} /></> },
   ],
   // o lembrete da foto de perfil (Vitor, 11/12/2026: "faz animacao da coruja para foto de perfil"): ela vê o retrato vazio; faz a
