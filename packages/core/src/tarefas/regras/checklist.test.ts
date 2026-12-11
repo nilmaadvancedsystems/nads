@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contaDoItem, itemComObservacao, itemDaConta, juntar, MAIOR_ITEM, progresso, separar, comAutor, comComentario, comComentarioTrocado, emOrdem, mudancasDoChecklist, observacoesDaConta, quemMarcou } from './checklist';
+import { contaDoItem, itemComObservacao, itemDaConta, juntar, MAIOR_ITEM, progresso, separar, comAutor, comBalanceteNovo, comComentario, comComentarioTrocado, emOrdem, mudancasDoChecklist, observacoesDaConta, quemMarcou } from './checklist';
 
 describe('o checklist nos Detalhes da tarefa', () => {
   it('sem itens, a descrição fica como está', () => {
@@ -97,6 +97,15 @@ describe('a observação de cada pessoa na conta (11/12/2026)', () => {
     const item = separar(juntar('', [{ feito: false, texto: itemComObservacao(conta, o), quem: 'u9' }])).itens[0];
     expect(item.quem).toBe('u9');
     expect(observacoesDaConta(contaDoItem(item.texto)!.observacao).porPessoa.map(x => x.texto.length)).toEqual([290, 290]);
+  });
+});
+
+describe('o balancete importado de novo (11/12/2026)', () => {
+  it('tira o check e põe o saldo novo; o comentário, o responsável e os outros itens ficam', () => {
+    const antes = juntar('Livre', [{ feito: true, texto: 'Revisar 10101 Caixa (1,00 D): @obs{u1} Muito alto', quem: 'u9' }, { feito: true, texto: 'Ligar' }, { feito: true, texto: 'Revisar 999 Sumiu (2,00 C)' }]);
+    const r = separar(comBalanceteNovo(antes, [{ codigo: '10101', nome: 'Caixa', valor: 50, dc: 'D' }]));
+    expect(r.texto).toBe('Livre');
+    expect(r.itens).toMatchObject([{ feito: false, texto: 'Revisar 10101 Caixa (50,00 D): @obs{u1} Muito alto', quem: 'u9' }, { feito: true, texto: 'Ligar' }, { feito: false, texto: 'Revisar 999 Sumiu (2,00 C)' }]);
   });
 });
 

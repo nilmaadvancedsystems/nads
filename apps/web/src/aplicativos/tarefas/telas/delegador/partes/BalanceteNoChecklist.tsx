@@ -25,8 +25,8 @@ export function useItensDoBalancete(vm: BalanceteNoChecklistVm): { itens: ItemMe
   const v = vm.vitor;
   const puxando = !!v && (v.robo.pedindo || v.robo.andando || v.robo.lendo);
   const itens: ItemMenu[] = [];
-  if (v) itens.push({ rotulo: <span className="tdl-import-robo"><MarcaAlterdata tamanho={14} />Balancete pelo robô de {v.rotulo}</span>, ...(v.semCliente ? { dica: 'Escolha o cliente da tarefa' } : {}), desabilitado: v.semCliente || vm.lendo || puxando, onClick: v.perguntar });
-  itens.push({ rotulo: vm.lendo ? 'Lendo o balancete…' : puxando ? 'Puxando o balancete…' : 'Balancete do Excel', icone: 'landmark', desabilitado: vm.lendo, onClick: () => arquivo.current?.click() });
+  if (v) itens.push({ rotulo: <span className="tdl-import-robo"><MarcaAlterdata tamanho={14} />Balancete pelo robô de {v.rotulo}</span>, ...(v.semCliente ? { dica: 'Escolha o cliente da tarefa' } : {}), desabilitado: v.semCliente || vm.lendo || puxando, onClick: () => vm.antesDeImportar(v.perguntar) });
+  itens.push({ rotulo: vm.lendo ? 'Lendo o balancete…' : puxando ? 'Puxando o balancete…' : 'Balancete do Excel', icone: 'landmark', desabilitado: vm.lendo, onClick: () => vm.antesDeImportar(() => arquivo.current?.click()) });
   return { itens, caixa: <input ref={arquivo} type="file" accept={ACEITAR_BALANCETE} hidden aria-label="O Excel do balancete" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void vm.abrir(f); }} /> };
 }
 
@@ -40,13 +40,13 @@ export function BotaoDoBalancete({ vm }: { vm: BalanceteNoChecklistVm }) {
     itens.push({
       rotulo: <span className="tdl-import-robo"><MarcaAlterdata tamanho={14} />Pelo robô de {v.rotulo}</span>,
       ...(v.semCliente ? { dica: 'Escolha o cliente da tarefa' } : {}),
-      desabilitado: v.semCliente || vm.lendo || puxando, onClick: v.perguntar,
+      desabilitado: v.semCliente || vm.lendo || puxando, onClick: () => vm.antesDeImportar(v.perguntar),
     });
   }
-  itens.push({ rotulo: 'Arquivo do Excel', icone: 'upload', desabilitado: vm.lendo, onClick: () => arquivo.current?.click() });
+  itens.push({ rotulo: 'Arquivo do Excel', icone: 'upload', desabilitado: vm.lendo, onClick: () => vm.antesDeImportar(() => arquivo.current?.click()) });
   return (
     <>
-      <MenuSuspenso rotulo={vm.lendo ? 'Lendo…' : puxando ? 'Puxando…' : vm.aberto ? 'Reimportar' : 'Importar'} icone="landmark" className="btn btn-ghost btn-sm tdl-check-balancete"
+      <MenuSuspenso rotulo={vm.lendo ? 'Lendo…' : puxando ? 'Puxando…' : vm.aberto || vm.reimporta ? 'Reimportar' : 'Importar'} icone="landmark" className="btn btn-ghost btn-sm tdl-check-balancete"
         titulo="Importar o balancete" dica="Importar o balancete e escolher as contas que a pessoa vai revisar" direita largura={220} itens={itens} />
       <input ref={arquivo} type="file" accept={ACEITAR_BALANCETE} hidden aria-label="O Excel do balancete"
         onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void vm.abrir(f); }} />

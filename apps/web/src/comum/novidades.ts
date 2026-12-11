@@ -149,6 +149,8 @@ export const NOVIDADES = {
   'atualizacoes': { desde: '10/12/2026', aprovada: true }, // na final, só para o Desenvolvedor (Vitor, 10/12/2026)
   /** no checklist do balancete, a observação de cada pessoa separada (Vitor, 11/12/2026: "Tem observacoes que eu faco e que clara faz,
    *  tem como separar isso?"): só no dev */
+  /** reimportar o balancete no checklist, com o aviso de que os checks se perdem (Vitor, 11/12/2026): só no dev */
+  'reimportar-balancete': { desde: '11/12/2026', aprovada: false },
   'observacao-por-pessoa': { desde: '11/12/2026', aprovada: false },
   /** as atualizações das tarefas da pessoa feitas pelos outros, em destaque nas Notificações (Vitor, 11/12/2026: "notificar a pessoa
    *  sobre as atualizacoes daquela tarefa, destacando na aba de notificacoes"): só no dev */

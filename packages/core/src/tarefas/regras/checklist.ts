@@ -88,6 +88,21 @@ export function itemComObservacao(conta: ContaDoItem, observacao: string): strin
   return AUTOR.test(obs) ? texto : texto.slice(0, MAIOR_ITEM);
 }
 
+/**
+ * O balancete importado de novo (Vitor, 11/12/2026: "reimportar, se tiver importado, da o aviso que o check sera perdido"): as contas
+ * do checklist ficam com o saldo novo e sem o check; os comentários, o responsável e os outros itens ficam como estavam.
+ */
+export function comBalanceteNovo(descricao: string, contas: readonly Parameters<typeof itemDaConta>[0][]): string {
+  const { texto, itens } = separar(descricao);
+  return juntar(texto, itens.map(i => {
+    const era = contaDoItem(i.texto);
+    if (!era) return i;
+    const nova = contas.find(x => x.codigo === era.codigo);
+    const novo = nova && contaDoItem(itemDaConta(nova));
+    return { ...i, feito: false, ...(novo ? { texto: itemComObservacao(novo, era.observacao) } : {}) };
+  }));
+}
+
 /** a marca que começa a observação de cada pessoa, dentro da observação da conta: "@obs{uid|2026-12-11T11:20Z} texto" (a hora de
  * quando escreveu, em UTC; sem ela, não se sabe quando) */
 const AUTOR = /@obs\{([A-Za-z0-9_-]{1,128})(?:\|([0-9T:Z-]{1,20}))?\}/;

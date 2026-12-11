@@ -6,7 +6,8 @@
 // balancete do período da Importação (pedidosAlterdata, tipo balancetePeriodo) para o cliente da tarefa, no período que a pessoa
 // escolhe ao clicar; a planilha que o robô devolve entra na mesma lista. Quem não tem o robô segue com o arquivo (qualquer período).
 import { conferencia, formatos, tarefas } from '@nads/core';
-import { useEffect, useMemo, useState } from 'react';
+import { useRetorno } from '@nads/ui';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { roboDePcDoUsuario } from '../../../dados/notasDoFiscal.firestore';
 import { useNotasDoRobo } from '../../../etapas/conferencia/telas/importacao/useNotasDoRobo';
 import { useNovidade } from '../../../../../comum/novidades';
@@ -49,6 +50,11 @@ const mesNaTela = (mes: string) => mes.slice(5) + '/' + mes.slice(0, 4);
 export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: string) => void, maior: number, cliente: { codigo: number | null; nome: string } | null) {
   const disponivel = useVeOBalancete();
   const [contas, setContas] = useState<Conta[] | null>(null);
+  const { modal } = useRetorno();
+  // reimportar (a novidade 'reimportar-balancete'): com contas no checklist, o balancete novo tira os checks, e avisa antes
+  const podeReimportar = useNovidade('reimportar-balancete');
+  const atual = useRef(descricao);
+  useEffect(() => { atual.current = descricao; }, [descricao]);
   // em árvore, com as sintéticas (a novidade 'balancete-em-arvore'; 11/12/2026): todas as linhas do arquivo e as abertas
   const emArvore = useNovidade('balancete-em-arvore');
   const [arvore, setArvore] = useState<conferencia.LinhaDaArvore[]>([]);
@@ -80,6 +86,10 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
       setArvore(linhas);
       // começa com os grupos do alto abertos (Ativo, Passivo…) e o resto fechado
       setAbertas(new Set(linhas.filter(x => x.conta.sintetica && x.profundidade === 0).map(x => x.conta.codigo)));
+      if (podeReimportar) {
+        const d = ch.comBalanceteNovo(atual.current, lista);
+        if (d !== atual.current && d.length <= maior) onMudar(d);
+      }
       setContas(lista); setOrigem(rotulo || f.name + mes); setMarcadas({}); setBusca(''); setSoComSaldo(true); setRemovidas(new Set());
     } catch (e) {
       setErro('Não deu para ler o arquivo' + (e instanceof Error && e.message ? ': ' + e.message : '.'));
@@ -118,6 +128,17 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
     for (const it of ch.separar(descricao).itens) { const m = /^Revisar (\S+) /.exec(it.texto); if (m) ja.add(m[1]); }
     return ja;
   }, [descricao]);
+
+  const reimporta = podeReimportar && noChecklist.size > 0;
+  /** importar de novo avisa antes; a ação roda no próprio clique (o navegador só abre a escolha do arquivo no clique) */
+  function antesDeImportar(acao: () => void) {
+    if (!reimporta) { acao(); return; }
+    void modal<boolean>({
+      icone: 'alert', titulo: 'Reimportar o balancete?',
+      texto: 'Os checks das contas serão perdidos: elas voltam para pendentes, com o saldo novo. Os comentários ficam.',
+      botoes: [{ rotulo: 'Reimportar', valor: true, variante: 'btn-primary', aoClicar: acao }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
+    });
+  }
 
   const visiveis = useMemo(() => {
     if (!contas) return [];
@@ -167,7 +188,7 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
 
   return {
     /** o botão e a caixa só aparecem para o Contábil (Sênior, Diretor ou Dono) */
-    disponivel,
+    disponivel, reimporta, antesDeImportar,
     aberto: !!contas, lendo, erro, origem, total: contas?.length ?? 0, visiveis, marcadas, noChecklist,
     quantasNoChecklist: contas ? contas.filter(x => noChecklist.has(x.codigo)).length : 0,
     /** a árvore do balancete (null: a lista solta de antes) */
