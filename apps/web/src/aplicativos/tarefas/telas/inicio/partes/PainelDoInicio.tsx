@@ -126,7 +126,7 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
             <div className="pc-topo">
               <span className="pc-icone" aria-hidden="true"><Icone nome={avisoVisto.fixado ? 'alfinete' : 'sino'} /></span>
               <span className="pc-rotulo">{avisoVisto.tipoRotulo || 'Aviso'}</span>
-              <span className="pc-meta">{avisoVisto.por} · {avisoVisto.quandoFoi}</span>
+              <span className="pc-meta">{[avisoVisto.por, avisoVisto.quandoFoi].filter(Boolean).join(' · ')}</span>
               <button type="button" className="janela-x pc-vidro-x" aria-label="Fechar" title="Fechar (Esc)" onClick={() => setVendo(null)}><Icone nome="x" /></button>
             </div>
             <h2 id="pc-vidro-titulo" className="pc-titulo">{avisoVisto.titulo}</h2>
@@ -157,7 +157,7 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
                       <div className="pc-topo">
                         <span className="pc-icone" aria-hidden="true"><Icone nome="sino" /></span>
                         <span className="pc-rotulo">Comunicado</span>
-                        <span className="pc-meta">{avisoEmJanela.quem} · {avisoEmJanela.quando}</span>
+                        <span className="pc-meta">{[avisoEmJanela.quem, avisoEmJanela.quando].filter(Boolean).join(' · ')}</span>
                       </div>
                       <h2 id="pc-aviso-titulo" className="pc-titulo">{avisoEmJanela.titulo}</h2>
                       {avisoEmJanela.texto && <p className="pc-texto">{avisoEmJanela.texto}</p>}
@@ -179,7 +179,7 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
                   {/* sem o "Aviso: confirme que leu", o Abrir e o "+1 esperando" (Vitor, 18/11/2026); a reunião mantém o selo */}
                   {p.tipo === 'reuniao' && <span className="badge badge-suave badge-warn">Reunião: confirme a presença</span>}
                   <b>{p.titulo}</b>
-                  <span className="hint">{p.quem} · {p.quando}</span>
+                  <span className="hint">{[p.quem, p.quando].filter(Boolean).join(' · ')}</span>
                   {p.texto && <p className="ini-calendario-texto">{p.texto}</p>}
                   <div className="ini-reuniao-linha">
                     {p.tipo === 'reuniao' ? <>

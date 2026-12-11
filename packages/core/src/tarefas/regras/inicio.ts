@@ -152,6 +152,12 @@ export const ehModeloDeAviso = (v: unknown): v is ModeloDeAviso => TODOS_OS_MODE
 /** O modelo pelo título (o aviso gravado sem o modelo, com a regra antiga no ar). */
 export const modeloPeloTitulo = (titulo: unknown): ModeloDeAviso | undefined => TODOS_OS_MODELOS.find(m => m.titulo === titulo)?.valor;
 
+/** "11/12/2026 às 08:00", a data do aviso pronto (que sai sem o nome de quem publicou). */
+export function dataEHora(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+
 export interface ExtrasDoComunicado { tipo: TipoDeComunicado; titulo: string; link: string; quando: string; pedeConfirmacao?: boolean; para?: DestinoDoAviso; jeito?: JeitoDoAviso; comPdf?: boolean; ate?: string; modelo?: ModeloDeAviso }
 
 /** O aviso ainda vale no dia ('aaaa-mm-dd'): sem o "fica até", sempre; com ele, até aquele dia inteiro. */

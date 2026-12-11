@@ -164,7 +164,7 @@ export function ApresentacaoDoChama({ quem, quando, aoTerminar }: { quem: string
       <div className="pc-topo">
         <span className="pc-icone" aria-hidden="true"><Icone nome="sino" /></span>
         <span className="pc-rotulo">Atualização</span>
-        <span className="pc-meta">{quem} · {quando}</span>
+        <span className="pc-meta">{[quem, quando].filter(Boolean).join(' · ')}</span>
       </div>
       <div key={passo} className="chama-fala" aria-live="polite">
         <h2 id="pc-aviso-titulo" className="pc-titulo">{PASSOS[passo].titulo}</h2>

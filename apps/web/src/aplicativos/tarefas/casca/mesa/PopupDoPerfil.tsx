@@ -66,10 +66,10 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
   );
   return (
     <div ref={caixa} className="perfil-popup-lugar">
-      <button type="button" className="perfil-sino" title={noSino ? noSino + ' notificaç' + (noSino > 1 ? 'ões' : 'ão') + ' esperando você' : 'Notificações'}
+      <button type="button" className="icon-btn perfil-sino" title={noSino ? noSino + ' notificaç' + (noSino > 1 ? 'ões' : 'ão') + ' esperando você' : 'Notificações'}
         aria-label={'Notificações' + (noSino ? ', ' + noSino + ' esperando você' : '')} onClick={() => { abrirCentralDeNotificacoes(); }}>
         <Icone nome="sino" />
-        {noSino > 0 && <span className="perfil-popup-numero" aria-hidden="true">{noSino > 99 ? '99+' : noSino}</span>}
+        {noSino > 0 && <span className="perfil-popup-numero" aria-hidden="true">{noSino > 9 ? '9+' : noSino}</span>}
       </button>
       <button type="button" className={'gh-avatar perfil-popup-botao' + (aberto ? ' ativo' : '')} aria-haspopup="dialog" aria-expanded={aberto}
         title={nome + (pendentes ? ' · ' + pendentes + ' chamada' + (pendentes > 1 ? 's' : '') + ' esperando você' : ' · notificações')}

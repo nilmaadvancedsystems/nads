@@ -17,6 +17,7 @@ import { useNovoComunicado, type useInicioNovo } from '../useInicioNovo';
 import { DetalheDaReuniao, EscolherPessoas, SeloDaReuniao } from './ReunioesDoInicio';
 import { SeloDaChamada } from '../../../casca/mesa/JanelaDeChamar';
 import { DetalheDaDuvida } from '../../../casca/mesa/DetalheDaDuvida';
+import { avisarQueLeu, chaveDaCaixa } from '../../../casca/mesa/lidasDaCaixa';
 import { useHistoricoDaMesa } from '../../../casca/mesa/useMesaDoTreino';
 
 const ICONE_DO_TIPO: Record<string, NomeIcone> = { aviso: 'alert', reuniao: 'calendar', estudo: 'lampada', geral: 'mensagem' };
@@ -149,7 +150,7 @@ export function DetalheDoComunicado({ c, vm, mural, podeMexer, devNovo }: { c: C
           embaixo do título; o texto do aviso em destaque; o Recebido com a contagem, a barra e cada pessoa numa etiqueta */}
       <p className="ini-detalhe-meta">
         <Icone nome={ICONE_DO_TIPO[c.tipo || 'aviso']} />{c.tipoRotulo}{c.fixado && ' · fixado'}
-        <span aria-hidden="true">·</span><Icone nome="usuario" />{c.por}
+        {c.por && <><span aria-hidden="true">·</span><Icone nome="usuario" />{c.por}</>}
         <span aria-hidden="true">·</span><Icone nome="clock" /><span title={new Date(c.em).toLocaleString('pt-BR')}>{c.quandoFoi}</span>
       </p>
       {c.texto && <p className="ini-detalhe-texto ini-detalhe-corpo">{c.texto}</p>}
@@ -182,7 +183,7 @@ export function DetalheDoComunicado({ c, vm, mural, podeMexer, devNovo }: { c: C
       </> : <>
       <div className="registro-props">
         <Propriedade icone={ICONE_DO_TIPO[c.tipo || 'aviso']} rotulo="Tipo"><span>{c.tipoRotulo}{c.fixado && <span className="fraco"> · fixado</span>}</span></Propriedade>
-        <Propriedade icone="usuario" rotulo="Quem"><span>{c.por}</span></Propriedade>
+        {c.por && <Propriedade icone="usuario" rotulo="Quem"><span>{c.por}</span></Propriedade>}
         <Propriedade icone="clock" rotulo="Publicado"><span title={new Date(c.em).toLocaleString('pt-BR')}>{c.quandoFoi}</span></Propriedade>
         {c.reuniao && <Propriedade icone="calendar" rotulo="Reunião"><b>{c.reuniao}</b></Propriedade>}
         {c.link && <Propriedade icone="link" rotulo="Link"><a href={c.link} target="_blank" rel="noopener noreferrer">{c.link}</a></Propriedade>}
@@ -274,7 +275,7 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
       autor: x.criadaPor.nome, acao: 'marcou a reunião', objeto: x.titulo, envolvidos: x.participantes })),
     // o comunicado de reunião entra no filtro Reuniões; o detalhe dele é o do comunicado (aberto como aviso)
     ...vm.comunicados.map(x => ({ chave: 'a' + x.id, id: x.id, tipo: (x.tipo === 'reuniao' ? 'reunioes' : 'avisos') as LinhaDaLista['tipo'], comunicado: true, icone: (x.fixado ? 'alfinete' : ICONE_DO_TIPO[x.tipo || 'aviso']) as NomeIcone, titulo: x.tituloNaLista, rotulo: x.tipoRotulo, quem: x.por, quando: x.quandoFoi,
-      pendente: !!x.precisaReceber, selo: x.precisaReceber ? <span className="badge badge-suave badge-warn">Marcar recebido</span> : x.fixado ? <span className="badge badge-suave">Fixado</span> : null, pessoa: x.porUid ? { uid: x.porUid, nome: x.por } : null, em: x.em,
+      pendente: !!x.precisaReceber, selo: x.precisaReceber ? <span className="badge badge-suave badge-warn">Marcar recebido</span> : x.fixado ? <span className="badge badge-suave">Fixado</span> : null, pessoa: x.porUid && x.por ? { uid: x.porUid, nome: x.por } : null, em: x.em,
       autor: x.por, acao: 'publicou ' + (x.tipoRotulo || 'um aviso').toLowerCase(), objeto: x.tituloNaLista, trecho: x.titulo ? x.texto : '',
       // o aviso para todos é da direção: a logo da contabilidade (Vitor, 10/12/2026: "MENOS AVISOS DA DIRECAO, avisos gerais");
       // para um setor ou pessoas, as fotos de quem recebe
@@ -429,7 +430,7 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
           <div className="inbox-abas" role="tablist">
             {([['entrada', 'Caixa de entrada'], ['todas', 'Todas'], ['arquivadas', 'Arquivadas']] as const).map(([id, rotulo]) => (
               <button key={id} type="button" role="tab" aria-selected={aba === id} className={'inbox-aba' + (aba === id ? ' on' : '')} onClick={() => setAba(id)}>
-                {rotulo}{id === 'entrada' && naoLidas > 0 && <span className="inbox-num">{naoLidas > 99 ? '99+' : naoLidas}</span>}
+                {rotulo}{id === 'entrada' && naoLidas > 0 && <span className="inbox-num">{naoLidas > 9 ? '9+' : naoLidas}</span>}
               </button>
             ))}
             {/* o Hoje na linha das abas (Vitor, 10/12/2026: "coloca na linha de todas, arquivadas") */}
@@ -586,7 +587,7 @@ function FotoDaLinha({ p, icone }: { p: { nome: string; foto: string | null; ini
  * ainda pede algo) vem como não lido: o histórico antigo não entra todo de uma vez.
  */
 function useCaixaDeEntrada(uid: string) {
-  const chave = 'nads-caixa-de-entrada-' + (uid || 'anonimo');
+  const chave = chaveDaCaixa(uid);
   type Estado = { lidas: string[]; naoLidas: string[]; arquivadas: string[]; arquivadasEm: Record<string, string>; desde: string; semAviso?: boolean };
   const [estado, setEstado] = useState<Estado>(() => {
     const agora = new Date().toISOString();
@@ -604,6 +605,7 @@ function useCaixaDeEntrada(uid: string) {
   const mudar = (f: (e: Estado) => Estado) => setEstado(e => {
     const n = f(e);
     try { localStorage.setItem(chave, JSON.stringify(n)); } catch { /* vale só agora */ }
+    avisarQueLeu();
     return n;
   });
   const sem = (lista: string[], tirar: string[]) => lista.filter(x => !tirar.includes(x));

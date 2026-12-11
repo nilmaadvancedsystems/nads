@@ -146,11 +146,14 @@ export function useInicioNovo() {
     }));
   // passou do "fica até", o aviso sai das notificações e do Painel (quem escreveu ainda o vê na tela Avisos)
   const paraMim = (a: tarefas.AvisoDoEscritorio) => tarefas.avisoValeEm(a, hoje) && (veTodos || tarefas.avisoParaMim(a, { uid, departamento: op.departamento }));
+  // o aviso pronto é da direção: sem o nome de quem publicou, só a data e a hora (Vitor, 11/12/2026)
+  const semNome = useNovidade('aviso-sem-nome');
   const comunicados = tarefas.ordenarAvisos(mural.avisos.filter(paraMim).filter(passaComunicado)).map(a => ({
     ...a,
     tipoRotulo: tarefas.rotuloDoTipoDoAviso(a),
     tituloNaLista: a.titulo || a.texto.split('\n')[0].slice(0, 80),
-    quandoFoi: tarefas.quandoFoi(a.em, agoraIso),
+    por: semNome && a.modelo ? '' : a.por,
+    quandoFoi: semNome && a.modelo ? tarefas.dataEHora(a.em) : tarefas.quandoFoi(a.em, agoraIso),
     reuniao: a.quando ? new Date(a.quando).toLocaleString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '',
     // o Recebido: a pessoa ainda precisa marcar? quem escreveu (e o Diretor) vê quem marcou e quem falta
     // no modo desenvolvedor, todo aviso pede o Recebido (Vitor, 18/11/2026: "todos vao ter confirmacao")
@@ -414,7 +417,7 @@ export function useInicioNovo() {
      */
     // os fixados ficam sempre; os outros, até a pessoa marcar o Recebido (18/11/2026: o fixado "fica meio que permanente na tela inicial")
     avisosNoQuadro: comunicados.filter(c => c.tipo !== 'reuniao' && (c.fixado || c.precisaReceber)).slice(0, 6).map(c => ({
-      id: c.id, titulo: c.tituloNaLista, detalhe: [c.tipoRotulo, c.por, c.quandoFoi].filter(Boolean).join(' · '), em: c.em, fixado: !!c.fixado, precisaReceber: c.precisaReceber,
+      id: c.id, titulo: c.tituloNaLista, detalhe: [c.por && c.tipoRotulo, c.por, c.quandoFoi].filter(Boolean).join(' · '), em: c.em, fixado: !!c.fixado, precisaReceber: c.precisaReceber,
       // os detalhes da janela de vidro (10/12/2026)
       texto: c.texto, por: c.por, quandoFoi: c.quandoFoi, tipoRotulo: c.tipoRotulo, destino: c.destino, link: c.link || '', modelo: c.modelo,
     })),

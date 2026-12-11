@@ -9,8 +9,9 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useImitacao } from '../../../../comum/imitacao';
 import { useNovidade } from '../../../../comum/novidades';
 import { PESSOAS_DO_TESTE } from '../../dados/mesa';
-import { useAcesso, useAvisos, useMesa, useTesteDaMesa } from '../../dados/repo';
+import { useAcesso, useAvisos, useMesa, useTarefasDelegadas, useTesteDaMesa } from '../../dados/repo';
 import { useOperador } from '../operador';
+import { useLidasDaCaixa } from './lidasDaCaixa';
 import { imagemDeExemplo, useDuvidasDeExemplo } from './duvidasDeExemplo';
 
 const m = tarefas.mesa;
@@ -76,6 +77,9 @@ export function useMesaDoTreino() {
   const algumaVindo = [...minhas.chamadas, ...paraMim.chamadas].some(c => c.estado === 'vindo');
   const agora = useAgora(ligada && algumaVindo);
   const recebidas = m.ordenarChamadas(paraMim.chamadas, agora);
+  // a chamada marcada como lida nas Notificações para de tocar e piscar; se o tempo pedido acaba, avisa de novo
+  const lidas = useLidasDaCaixa(useTarefasDelegadas().eu()?.uid || '');
+  const pedem = recebidas.filter(c => m.precisaAvisar(c, agora) && !(c.estado === 'chamado' && lidas.has('m' + c.id + 'r')));
   const minha = m.ordenarChamadas(minhas.chamadas, agora)[0] || null;
 
   const tentar = async (f: () => Promise<unknown>, ok?: string) => {
@@ -105,7 +109,9 @@ export function useMesaDoTreino() {
     /** as chamadas abertas para o supervisor, as que pedem aviso primeiro */
     recebidas,
     /** quantas pedem resposta agora (o número na foto de perfil) */
-    pedemResposta: recebidas.filter(c => m.precisaAvisar(c, agora)).length,
+    pedemResposta: pedem.length,
+    /** as que pedem aviso agora (o som, a aba piscando) */
+    pedem,
     // vendo como outra pessoa, nada grava: em vez de fingir que mandou, diz que não foi (Vitor, 10/12/2026: "Entrei no perfil de clara
     // e mandei, cade")
     chamar: (texto: string, imagem: string | null) => imitacao
@@ -189,11 +195,12 @@ export type HistoricoDaMesa = NonNullable<ReturnType<typeof useHistoricoDaMesa>>
  * Recebido e ela ainda não marcou.
  */
 export function useNotificacoesPendentes(chamadas: number): number {
+  const lidas = useLidasDaCaixa(useTarefasDelegadas().eu()?.uid || '');
   const { operador } = useOperador();
   const acesso = useAcesso();
   const mural = useAvisos().lista();
   const uid = acesso.equipe().lista.find(u => !!operador?.email && (u.email || '').toLowerCase() === operador.email.toLowerCase())?.uid || ''; // pela conta, nunca pelo nome
   if (!uid) return chamadas;
-  const receber = mural.avisos.filter(a => !!a.pedeConfirmacao && a.porUid !== uid && !tarefas.recebeu(a, uid) && tarefas.avisoParaMim(a, { uid, departamento: operador?.departamento })).length;
+  const receber = mural.avisos.filter(a => !!a.pedeConfirmacao && !lidas.has('a' + a.id) && a.porUid !== uid && !tarefas.recebeu(a, uid) && tarefas.avisoParaMim(a, { uid, departamento: operador?.departamento })).length;
   return chamadas + receber;
 }

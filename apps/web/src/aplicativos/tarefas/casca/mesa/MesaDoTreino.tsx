@@ -18,7 +18,7 @@ const primeiro = (n: string) => n.trim().split(/\s+/)[0] || n;
 /** Os avisos do supervisor: tocam na chamada nova e quando o tempo pedido acaba; param quando ele responde. */
 function useAlertaDaMesa(vm: VmDaMesa) {
   const avisadas = useRef(new Set<string>());
-  const pendentes = vm.recebidas.filter(c => m.precisaAvisar(c, vm.agora));
+  const pendentes = vm.pedem;
   const marcas = pendentes.map(c => m.marcaDoAviso(c, vm.agora)!).join('|');
 
   // o som e a permissão das notificações ficam prontos no primeiro clique (o navegador só deixa assim)

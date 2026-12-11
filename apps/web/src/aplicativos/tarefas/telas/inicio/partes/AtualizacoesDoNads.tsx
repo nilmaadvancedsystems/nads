@@ -36,9 +36,9 @@ function JanelaDasAtualizacoes({ fechar }: { fechar: () => void }) {
   }
   return (
     <div className="modal-overlay">
-      <div ref={ref} className="modal mesa-janela" role="dialog" aria-modal="true" aria-label="Atualizações">
+      <div ref={ref} className="modal mesa-janela" role="dialog" aria-modal="true" aria-label="Corujinha">
         <header className="mesa-janela-topo">
-          <div><h3>Atualizações</h3><p className="hint">As novidades do nads, apresentadas pela corujinha.</p></div>
+          <div><h3>Corujinha</h3><p className="hint">As novidades do nads, apresentadas por ela.</p></div>
           <BotaoFechar onClick={fechar} />
         </header>
         <ul className="atualizacoes">
@@ -68,7 +68,7 @@ export function BotaoDasAtualizacoes() {
   if (!ligada || !operador?.desenvolvedor) return null;
   return (
     <>
-      <button type="button" className="btn btn-outline" onClick={() => setAberta(true)}><Icone nome="coruja" />Atualizações</button>
+      <button type="button" className="btn btn-outline" onClick={() => setAberta(true)}><Icone nome="coruja" />Corujinha</button>
       {aberta && <JanelaDasAtualizacoes fechar={() => setAberta(false)} />}
     </>
   );
