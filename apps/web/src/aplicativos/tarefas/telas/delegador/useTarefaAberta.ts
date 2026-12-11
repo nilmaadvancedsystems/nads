@@ -342,7 +342,10 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     prazoNoDiaUtil: prazoUtil && prazoUtil !== prazo ? d.prazoParaTela(prazoUtil) : '',
     prazoHora: r.prazoHora,
     setPrazoHora: (prazoHora: string) => mudar({ prazoHora }),
-    /** o prazo obrigatório e o lembrete (só na nova, só no dev) */
+    /** a criação nova (a prioridade colorida e o prazo com a data e a hora à vista), na final (Vitor, 11/12/2026); sem esperar a regra
+     *  do banco, que só a tarefa em conjunto e o lembrete precisam */
+    criacaoNova: varios && ehNova && !pedido,
+    /** o lembrete antes do prazo (só na nova, só no dev) */
     comLembrete: lembreteLigado && ehNova && !pedido,
     lembreteMin: r.lembreteMin || 0,
     setLembrete: (lembreteMin: number) => mudar({ lembreteMin }),
@@ -714,7 +717,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
         return;
       }
       if (prazo === null) { setErro('O prazo não é uma data válida (dd/mm/aaaa).'); return; }
-      if (lembreteLigado && ehNova && !pedido && !prazo) { setErro('Coloque o prazo da tarefa.'); return; }
+      if (varios && ehNova && !pedido && !prazo) { setErro('Coloque o prazo da tarefa.'); return; }
       if (lembreteLigado && ehNova && !pedido && r.lembreteMin && d.horaDoLembrete({ prazo: final.prazo, prazoHora: final.prazoHora, lembreteMin: r.lembreteMin }) <= d.hojeIso() + 'T' + new Date().toTimeString().slice(0, 5)) {
         setErro('O lembrete já passou: escolha um tempo menor antes do prazo.'); return;
       }

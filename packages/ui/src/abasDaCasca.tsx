@@ -49,6 +49,9 @@ interface Arrasto {
   ouvintes?: { moveu: (e: PointerEvent) => void; soltou: () => void; cancelou: () => void };
 }
 
+/** o ícone da aba: a logo do app, quando tem */
+const simbolo = (a: AbaDaCasca) => (a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <span className="logo-minimum aba-aberta-m" aria-hidden="true">m</span> : <Icone nome={a.icone} />);
+
 export function FaixaDasAbas() {
   const vm = useContext(AbasDaCasca);
   const faixa = useRef<HTMLElement>(null);
@@ -194,7 +197,7 @@ export function FaixaDasAbas() {
       onAuxClick={e => { if (e.button === 1) { e.preventDefault(); vm.fechar(a.id); } }}>
       <button type="button" className="aba-aberta-ir" title={a.dica} aria-current={a.ativa ? 'page' : undefined}
         onClick={() => { if (!engolirClique.current) vm.abrir(a.id); }} onKeyDown={e => teclou(e, a.id)}>
-        {a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <span className="logo-minimum aba-aberta-m" aria-hidden="true">m</span> : <Icone nome={a.icone} />}
+        {simbolo(a)}
         <span>{a.nome}</span>
       </button>
       {quantas > 1 && <button type="button" className="aba-aberta-x" title="Fechar a aba" aria-label={'Fechar a aba ' + a.nome} onClick={() => vm.fechar(a.id)}><Icone nome="x" /></button>}
@@ -229,17 +232,26 @@ export function FaixaDasAbas() {
     </nav>
   );
   if (!vm.noCabecalho) return nav;
-  // a lista de todas: para quando não cabem, e para fechar as outras de uma vez
+  // a lista de todas: para quando não cabem (11/12/2026: só as guias e os grupos, sem o ✓)
   return (
     <div className="abas-no-topo">
       {nav}
       {quantas > 1 && (
-        <MenuSuspenso className="icon-btn abas-lista" semSeta direita largura={280} dica={'Abas abertas (' + quantas + ')'} titulo="Abas abertas" rotulo={<Icone nome="chevronDown" />}
-          itens={[
-            ...vm.abas.map(a => ({ rotulo: a.nome, icone: a.icone, marcado: a.ativa, onClick: () => vm.abrir(a.id) })),
-            'separador' as const,
-            { rotulo: 'Fechar as outras', icone: 'x' as const, onClick: () => { for (const a of vm.abas) if (!a.ativa) vm.fechar(a.id); } },
-          ]} />
+        <MenuSuspenso className="icon-btn abas-lista" semSeta direita flutuante largura={280} dica={'Abas abertas (' + quantas + ')'} titulo="Abas abertas" rotulo={<Icone nome="chevronDown" />}
+          conteudo={fechar => pedacos.map(p => {
+            const item = (a: AbaDaCasca) => (
+              <button key={a.id} type="button" className="popover-item abas-lista-item" role="menuitem" aria-current={a.ativa ? 'page' : undefined} onClick={() => { fechar(); vm.abrir(a.id); }}>
+                {simbolo(a)}<span className="popover-texto">{a.nome}</span>
+              </button>
+            );
+            if ('aba' in p) return item(p.aba);
+            return (
+              <div key={'g:' + p.grupo.id} role="group" aria-label={'Grupo ' + p.grupo.nome} className="abas-lista-grupo">
+                <span className="abas-lista-nome">{p.grupo.nome}</span>
+                {p.abas.map(item)}
+              </div>
+            );
+          })} />
       )}
     </div>
   );

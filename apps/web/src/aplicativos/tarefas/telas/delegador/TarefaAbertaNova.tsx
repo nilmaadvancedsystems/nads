@@ -76,7 +76,7 @@ function PrazoComLembrete({ vm }: { vm: Vm }) {
         <input type="time" value={vm.prazoHora} aria-label="A hora do prazo" onChange={e => vm.setPrazoHora(e.target.value)} />
       </span>
       {vm.prazoNoDiaUtil && <span className="hint tdl-prazo-util">Não é dia útil: vai para {vm.prazoNoDiaUtil}</span>}
-      {!iso ? null : vm.lembreteMin ? (
+      {!iso || !vm.comLembrete ? null : vm.lembreteMin ? (
         <span className="tdl-lembrete">
           <Icone nome="sino" />
           <MenuSuspenso rotulo={'Lembrete ' + tarefas.delegadas.rotuloDoLembrete(vm.lembreteMin)} className={ESCOLHA} titulo="Quanto tempo antes do prazo" flutuante largura={220}
@@ -257,7 +257,7 @@ function Propriedades({ vm }: { vm: Vm }) {
     <div className="registro-props">
       {/* o prazo em branco, só para ler: some (Vitor, 13/11/2026: "Se o prazo nao foi preenchido, so oculta ele... nao deixa exposto") */}
       {!envio && !(travado && !vm.prazoTexto) && <Propriedade icone="clock" rotulo="Prazo">
-        {travado ? <span>{vm.prazoTexto ? vm.prazoTexto + (vm.prazoHora ? ' ' + vm.prazoHora : '') : '—'}</span> : !docs ? (vm.comLembrete ? <PrazoComLembrete vm={vm} /> : <PrazoDaTarefa vm={vm} />) : (
+        {travado ? <span>{vm.prazoTexto ? vm.prazoTexto + (vm.prazoHora ? ' ' + vm.prazoHora : '') : '—'}</span> : !docs ? (vm.criacaoNova ? <PrazoComLembrete vm={vm} /> : <PrazoDaTarefa vm={vm} />) : (
           <span className="ini-prazo">
             <span className="chip-row">
               <button type="button" className={'chip-f' + (vm.prazoTexto === hoje ? ' on' : '')} aria-pressed={vm.prazoTexto === hoje} onClick={() => vm.setPrazo(vm.prazoTexto === hoje ? '' : hoje)}>Hoje</button>
@@ -273,7 +273,7 @@ function Propriedades({ vm }: { vm: Vm }) {
       {vm.prazoInvalido && <p className="hint tdl-atrasada">Data incompleta ou que não existe.</p>}
       {/* na nova do dev, a Prioridade em cápsulas de temperatura e o Repetir na mesma linha (Vitor, 10/12/2026: "coloca prioridade e
           repetir na mesma linha horizontal, prioridade coloca capsula de cores de temperatura") */}
-      {vm.delegarVarios && !travado && !envio ? (
+      {vm.criacaoNova && !travado && !envio ? (
         <div className="registro-prop ini-prop-linha">
           <span className="registro-prop-nome"><Icone nome="alert" />Prioridade</span>
           <div className="registro-prop-valor ini-prioridade-linha">

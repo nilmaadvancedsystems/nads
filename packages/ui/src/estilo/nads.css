@@ -10888,6 +10888,11 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 .abas-no-topo > .popover-wrap{flex:none;}
 .icon-btn.abas-lista{width:28px;height:28px;border-color:transparent;background:none;box-shadow:none;}
 .icon-btn.abas-lista:hover,.icon-btn.abas-lista[aria-expanded="true"]{background:var(--hover-bg);}
+/* a lista da setinha: as guias, com o nome do grupo em cima das dele */
+.abas-lista-item > :is(svg,img){width:16px;height:16px;object-fit:contain;}
+.abas-lista-grupo{margin:4px 0;}
+.abas-lista-nome{display:block;padding:6px 12px 2px;font-size:var(--fs-12);font-weight:600;color:var(--ink-muted);}
+.abas-lista-grupo .popover-item{padding-left:24px;}
 /* o caminho da empresa, numa linha fina embaixo das abas */
 .gh-header-caminho{padding:0 16px 8px;}
 .gh-header-caminho .gh-crumbs{font-size:var(--fs-13);color:var(--ink-muted);}
