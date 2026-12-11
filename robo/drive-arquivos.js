@@ -318,6 +318,10 @@ async function enviarArquivoRetomavel(o) {
 async function espelharPasta(drive, pastaLocal, pastaId, resumo, enviarRetomavel) {
   enviarRetomavel = enviarRetomavel || ((l, p, n) => enviarArquivoRetomavel({ caminho: l, pastaId: p, nome: n }));
   resumo = resumo || { enviados: 0, jaEstavam: 0, bytes: 0 };
+  // os arquivos desta pasta que, ao fim, estão no Drive (os que já estavam e os que subiram): só esses o backup pode
+  // apagar do disco (11/12/2026, backup-diario.js limparRetratosAntigos). Das subpastas, não.
+  if (!resumo.noDrive) resumo.noDrive = new Set();
+  const raiz = !resumo._dentro;
   const fs = require('fs');
   const path = require('path');
   const noDrive = await nomesNaPasta(drive, pastaId);
@@ -326,16 +330,22 @@ async function espelharPasta(drive, pastaLocal, pastaId, resumo, enviarRetomavel
     if (item.isDirectory()) {
       const sub = noDrive.get(item.name);
       const subId = sub && sub.mimeType === MIME_PASTA ? sub.id : await garantirPasta(drive, pastaId, item.name);
+      const desta = resumo.noDrive;
+      resumo._dentro = true;
+      resumo.noDrive = new Set();
       await espelharPasta(drive, local, subId, resumo, enviarRetomavel);
+      resumo.noDrive = desta;
+      resumo._dentro = false;
       continue;
     }
-    if (noDrive.has(item.name)) { resumo.jaEstavam++; continue; }
+    if (noDrive.has(item.name)) { resumo.jaEstavam++; resumo.noDrive.add(item.name); continue; }
     if (/\.parcial$/.test(item.name)) continue;   // um backup interrompido no meio não é backup (09/12/2026)
     const tamanho = fs.statSync(local).size;
     if (tamanho > LIMITE_PEDIDO_UNICO) {
       // arquivo grande (o retrato do banco passa de 300 MB): em partes, retomando de onde parou
       await enviarRetomavel(local, pastaId, item.name);
       resumo.enviados++;
+      resumo.noDrive.add(item.name);
       resumo.bytes += tamanho;
       continue;
     }
@@ -347,8 +357,10 @@ async function espelharPasta(drive, pastaLocal, pastaId, resumo, enviarRetomavel
       supportsAllDrives: true,
     });
     resumo.enviados++;
+    resumo.noDrive.add(item.name);
     resumo.bytes += buffer.length;
   }
+  if (raiz) delete resumo._dentro;
   return resumo;
 }
 

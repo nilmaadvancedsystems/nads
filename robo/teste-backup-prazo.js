@@ -6,7 +6,7 @@
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path');
 const { escreverColecao, mapaValido, emParalelo, limparParciais, DESCOBRIR_A_CADA_MS } = require('./backup-firestore');
-const { rodarFilho, argsDaTentativa } = require('./backup-diario');
+const { rodarFilho, argsDaTentativa, tentativasDoDia, devolverInterrompida, retratosParaApagar, limparRetratosAntigos, MAX_INTERRUPCOES } = require('./backup-diario');
 const { espelharPasta, enviarArquivoRetomavel, cabecalho } = require('./drive-arquivos');
 let total = 0, falhas = 0;
 const igual = (nome, a, b) => { total++; if (JSON.stringify(a) !== JSON.stringify(b)) { falhas++; console.log('FALHOU ', nome, JSON.stringify(a), '≠', JSON.stringify(b)); } };
@@ -169,6 +169,48 @@ async function retrato(paralelo, mapa, janela) {
     let erro = '';
     try { await enviarArquivoRetomavel({ cliente: f, caminho: arq, pastaId: 'P', nome: 'banco.json', sessoesArquivo: path.join(tmp, 'sessoes9.json'), tamanhoParte: 10, espera: async () => {} }); } catch (e) { erro = e.message; }
     igual('Drive com Headers: abre a sessão e manda tudo, em ordem', [erro, f.criou, f.recebido], ['', 1, 25]);
+  }
+
+  // 11/12/2026: a atualização no meio do backup não gasta tentativa (em 10/12 foram 6 atualizações urgentes, várias na
+  // janela do retrato). O prazo e o erro do backup continuam contando; as interrupções voltam até MAX_INTERRUPCOES.
+  {
+    const d = '2026-12-17';
+    igual('tentativas: o dia novo começa sem nada em curso', tentativasDoDia({ backupTentativas: { dia: '2026-12-16', backup: 2, emCurso: true, interrompidas: 3 } }, d), { dia: d, backup: 0, planilha: 0, drive: 0, interrompidas: 0, emCurso: false, avisado: {} });
+    const t = tentativasDoDia({ backupTentativas: { dia: d, backup: 1, emCurso: true } }, d);
+    igual('interrompida no meio: volta (a 1ª de novo, ainda com a descoberta)', [devolverInterrompida(t), t.backup, t.interrompidas, t.emCurso, argsDaTentativa(t.backup + 1)], [true, 0, 1, false, []]);
+    igual('sem nada em curso: não mexe', [devolverInterrompida(t), t.backup, t.interrompidas], [false, 0, 1]);
+    // o robô atualizado no meio de toda tentativa: só MAX_INTERRUPCOES voltam; as leituras completas do dia têm teto
+    const u = tentativasDoDia({}, d);
+    let leituras = 0;
+    for (let i = 0; i < 20 && u.backup < 2; i++) { u.backup++; u.emCurso = true; leituras++; devolverInterrompida(u); }
+    igual('interrompida sempre: no máximo 2 + ' + MAX_INTERRUPCOES + ' leituras no dia, e depois conta', [leituras, u.backup, u.interrompidas, u.emCurso], [2 + MAX_INTERRUPCOES, 2, MAX_INTERRUPCOES, false]);
+  }
+
+  // 11/12/2026: o disco da máquina (20 GB) não enche. Depois do envio bom ao Drive, ficam os 2 retratos mais novos; os
+  // velhos saem, mas só se o Drive tem o arquivo. O mapa, o .parcial e o que não é retrato ficam.
+  {
+    const nomes = ['banco-2026-11-15.json', 'planilha-2026-11-15.xlsx', 'banco-2026-11-16.json', 'banco-2026-12-03.json', 'planilha-2026-12-03.xlsx',
+      'banco-2026-12-10.json', 'planilha-2026-12-10.xlsx', 'banco-2026-12-17.json.parcial', 'subcolecoes.json', 'outro.txt'];
+    const tudo = new Set(nomes);
+    igual('disco: os velhos que o Drive tem saem; ficam os 2 mais novos', retratosParaApagar(nomes, tudo, 2), ['banco-2026-11-15.json', 'banco-2026-11-16.json', 'planilha-2026-11-15.xlsx']);
+    igual('disco: o que o Drive não confirmou fica', retratosParaApagar(nomes, new Set(['banco-2026-11-16.json']), 2), ['banco-2026-11-16.json']);
+    igual('disco: sem a lista do Drive, nada sai', retratosParaApagar(nomes, null, 2), []);
+    igual('disco: com 2 retratos ou menos, nada sai', retratosParaApagar(['banco-2026-12-03.json', 'banco-2026-12-10.json', 'planilha-2026-12-03.xlsx'], tudo, 2), []);
+    const pasta = path.join(tmp, 'disco'); fs.mkdirSync(pasta);
+    for (const n of nomes) fs.writeFileSync(path.join(pasta, n), 'x'.repeat(10));
+    const l = limparRetratosAntigos(pasta, tudo, 2);
+    igual('disco: apaga de verdade e conta os bytes', [l.apagados.length, l.bytes, fs.readdirSync(pasta).sort()], [3, 30,
+      ['banco-2026-12-03.json', 'banco-2026-12-10.json', 'banco-2026-12-17.json.parcial', 'outro.txt', 'planilha-2026-12-03.xlsx', 'planilha-2026-12-10.xlsx', 'subcolecoes.json']]);
+    // o espelho do Drive diz o que está lá ao fim: o que já estava e o que subiu; não o .parcial, nem o que está numa subpasta
+    const esp = path.join(tmp, 'espelho'); fs.mkdirSync(path.join(esp, 'sub'), { recursive: true });
+    for (const n of ['banco-2026-12-03.json', 'banco-2026-12-10.json', 'x.json.parcial', 'sub/banco-2026-01-01.json']) fs.writeFileSync(path.join(esp, n), 'y');
+    const criados = [];
+    const driveFalso = { files: {
+      list: async q => ({ data: { files: /'P'/.test(q.q) ? [{ id: 'a', name: 'banco-2026-12-03.json' }, { id: 's', name: 'sub', mimeType: 'application/vnd.google-apps.folder' }] : [] } }),
+      create: async r => { criados.push(r.requestBody.name); return { data: { id: 'n' } }; },
+    } };
+    const e = await espelharPasta(driveFalso, esp, 'P');
+    igual('espelho: a lista do que está no Drive', [[...e.noDrive].sort(), e.jaEstavam, e.enviados, criados.sort(), '_dentro' in e], [['banco-2026-12-03.json', 'banco-2026-12-10.json'], 1, 2, ['banco-2026-01-01.json', 'banco-2026-12-10.json'], false]);
   }
 
   fs.rmSync(tmp, { recursive: true, force: true });

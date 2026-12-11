@@ -21,6 +21,16 @@
 // 09/12/2026: as duas tentativas passaram do prazo. Era a descoberta das subcoleções (uma pergunta por documento, da
 // máquina nos EUA ao banco em São Paulo, uma atrás da outra) que já não cabia em 2 h; agora vão 25 de cada vez
 // (backup-firestore.js), a 2ª tentativa do dia usa o mapa antigo, e o .parcial de uma tentativa interrompida é apagado.
+//
+// 11/12/2026 (o dono: "Sim, resolve"): (1) ATUALIZAÇÃO NO MEIO NÃO GASTA TENTATIVA. Em 10/12 foram 6 atualizações
+// "urgentes" do robô, várias dentro da janela do retrato; cada uma mata o backup que estiver rodando (o vigia espera até
+// 10 min, o retrato leva mais) e a tentativa, anotada antes de ler, ficava gasta: duas assim e a semana ficava sem retrato.
+// Agora a tentativa fica marcada "em curso" enquanto lê; se o processo morre no meio (atualização, máquina desligada) ou o
+// filho é morto por sinal, a tentativa volta (no máximo MAX_INTERRUPCOES por dia, para não ler o banco sem fim). O prazo
+// estourado e o erro do próprio backup continuam contando. (2) DISCO: o retrato fica no disco da máquina (20 GB) e nada
+// apagava os antigos. Depois de um envio bom ao Drive, ficam só os RETRATOS_NO_DISCO mais novos; os mais velhos (o
+// banco-AAAA-MM-DD.json e a planilha-AAAA-MM-DD.xlsx do mesmo dia) saem do disco, e só se o Drive tem o arquivo.
+const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 
@@ -33,6 +43,8 @@ const HORA_MAXIMA = 20;
 const MAX_TENTATIVAS = 2;     // o backup lê o banco inteiro: duas leituras completas por dia, mesmo com reinícios
 const MAX_TENTATIVAS_PLANILHA = 2;
 const MAX_TENTATIVAS_DRIVE = 6;   // o envio é retomável e barato: pode insistir a cada hora
+const MAX_INTERRUPCOES = 3;       // tentativas que voltam por dia, quando o robô é desligado no meio (11/12/2026)
+const RETRATOS_NO_DISCO = 2;      // retratos que ficam no disco da máquina depois de subirem ao Drive (11/12/2026)
 const PRAZO_BACKUP_MS = 2 * 60 * 60 * 1000;   // 05/11/2026: um backup ficou 12 h preso
 const PRAZO_PLANILHA_MS = 30 * 60 * 1000;
 // A máquina do robô (e2-micro) tem 1 GB de memória + 1 GB de troca, e o vigia já ocupa parte: a planilha lê o
@@ -58,8 +70,41 @@ function retratoVence(estado, agora) {
 // reinício. Outro dia: tudo zerado.
 function tentativasDoDia(estado, dia) {
   const t = (estado && estado.backupTentativas) || {};
-  if (t.dia !== dia) return { dia, backup: 0, planilha: 0, drive: 0, avisado: {} };
-  return { dia, backup: t.backup || 0, planilha: t.planilha || 0, drive: t.drive || 0, avisado: t.avisado || {} };
+  if (t.dia !== dia) return { dia, backup: 0, planilha: 0, drive: 0, interrompidas: 0, emCurso: false, avisado: {} };
+  return { dia, backup: t.backup || 0, planilha: t.planilha || 0, drive: t.drive || 0, interrompidas: t.interrompidas || 0, emCurso: !!t.emCurso, avisado: t.avisado || {} };
+}
+
+// A tentativa que ficou "em curso" não terminou: o robô foi desligado ou atualizado no meio (ou o filho morreu por sinal).
+// Ela volta, até MAX_INTERRUPCOES no dia; depois disso conta como as outras. Devolve true se voltou. Mexe em t.
+function devolverInterrompida(t) {
+  if (!t.emCurso) return false;
+  t.emCurso = false;
+  if (t.interrompidas >= MAX_INTERRUPCOES) return false;
+  t.interrompidas++;
+  t.backup = Math.max(0, t.backup - 1);
+  return true;
+}
+
+// Os arquivos de retrato (banco-AAAA-MM-DD.json e planilha-AAAA-MM-DD.xlsx) que podem sair do disco: os dos dias mais
+// velhos que os `manter` retratos mais novos, e só os que o Drive tem (noDrive: Set dos nomes confirmados lá).
+function retratosParaApagar(nomes, noDrive, manter) {
+  const diaDe = n => (/^(?:banco-(\d{4}-\d{2}-\d{2})\.json|planilha-(\d{4}-\d{2}-\d{2})\.xlsx)$/.exec(n) || []).slice(1).find(Boolean);
+  const dias = [...new Set(nomes.filter(n => /^banco-\d{4}-\d{2}-\d{2}\.json$/.test(n)).map(diaDe))].sort().reverse();
+  const ficam = new Set(dias.slice(0, Math.max(1, manter)));
+  if (!dias.length) return [];
+  const maisVelhoQueFica = dias[Math.min(dias.length, Math.max(1, manter)) - 1];
+  return nomes.filter(n => { const d = diaDe(n); return d && !ficam.has(d) && d < maisVelhoQueFica && noDrive && noDrive.has(n); }).sort();
+}
+
+// Apaga do disco os retratos velhos que já estão no Drive (retratosParaApagar). Devolve { apagados, bytes }.
+function limparRetratosAntigos(pasta, noDrive, manter) {
+  const apagados = [];
+  let bytes = 0;
+  for (const nome of retratosParaApagar(fs.readdirSync(pasta), noDrive, manter == null ? RETRATOS_NO_DISCO : manter)) {
+    const arq = path.join(pasta, nome);
+    try { const t = fs.statSync(arq).size; fs.unlinkSync(arq); apagados.push(nome); bytes += t; } catch (e) { /* segue com os outros */ }
+  }
+  return { apagados, bytes };
 }
 
 // Roda um script do robô num processo filho, com prazo: passou do prazo, mata o filho e devolve { ok: false, prazo: true }.
@@ -123,7 +168,13 @@ function iniciarBackupDiario(db, log, avisos) {
   let rodando = false;
   let feitoNoDia = '';
   const anotar = campos => estadoRef.set(campos, { merge: true });
-  const anotarTentativas = t => anotar({ backupTentativas: { dia: t.dia, backup: t.backup, planilha: t.planilha, drive: t.drive } });
+  const anotarTentativas = t => anotar({ backupTentativas: { dia: t.dia, backup: t.backup, planilha: t.planilha, drive: t.drive, interrompidas: t.interrompidas, emCurso: t.emCurso } });
+  const limparParciais = () => {
+    try {
+      const sobras = require('./backup-firestore').limparParciais(process.env.BACKUP_PASTA || require('./backup-firestore').DESTINO_PADRAO);
+      if (sobras.length) log('backup do dia: apaguei o que a tentativa deixou pela metade:', sobras.join(', '));
+    } catch (err) { log('backup do dia: não consegui limpar o .parcial:', err.message); }
+  };
   // avisa o admin uma vez por assunto por dia (a marca fica no estado, então reinício não repete)
   async function avisarUmaVez(t, assunto, titulo, corpo) {
     if (t.avisado[assunto] === t.dia) return;   // a marca guarda o dia, então a de ontem não vale
@@ -142,32 +193,40 @@ function iniciarBackupDiario(db, log, avisos) {
       const dia = hojeIso();
       const estado = (await estadoRef.get()).data() || {};
       const t = tentativasDoDia(estado, dia);
+      // a tentativa anterior ficou "em curso": o processo que lia morreu no meio (este não está lendo nada)
+      if (t.emCurso) {
+        const voltou = devolverInterrompida(t);
+        await anotarTentativas(t);
+        log('backup do dia: a tentativa anterior foi interrompida (robô atualizado ou desligado no meio)' + (voltou ? ' e não conta (' + t.interrompidas + ' de ' + MAX_INTERRUPCOES + ' hoje)' : ', e conta: já foram ' + MAX_INTERRUPCOES + ' interrupções hoje'));
+        limparParciais();
+      }
       let backupBom = !!(estado.backup && estado.backup.dia === dia && estado.backup.ok);
       // o retrato da semana ainda vale: hoje não lê o banco (o diário é o backup do Firestore)
       if (!backupBom && !retratoVence(estado, Date.now())) { feitoNoDia = dia; return; }
 
       if (!backupBom) {
         if (t.backup >= MAX_TENTATIVAS) return;   // já leu o banco duas vezes hoje: fica pra amanhã
-        // a tentativa é anotada ANTES de ler: se o robô cair no meio, ela já foi gasta
+        // a tentativa é anotada ANTES de ler, marcada "em curso": se o robô cair no meio, a próxima partida a devolve
         t.backup++;
+        t.emCurso = true;
         await anotarTentativas(t);
         const args = argsDaTentativa(t.backup);
         log('backup do dia: começando (tentativa ' + t.backup + ' de ' + MAX_TENTATIVAS + (args.length ? ', ' + args.join(' ') : '') + ')');
         const r = await rodarBackup(0, args);
+        // morto por sinal (a atualização): a tentativa volta; o resto (ok, erro, prazo) já não está "em curso"
+        const voltou = r.sinal ? devolverInterrompida(t) : false;
+        t.emCurso = false;
+        await anotarTentativas(t);
+        if (voltou) r.resumo = String(r.resumo + ' (não conta: ' + t.interrompidas + ' de ' + MAX_INTERRUPCOES + ' interrupções hoje)').slice(0, 300);
         // interrompido (prazo, robô desligado): o .parcial dele não é backup e não pode ir ao Drive nem ocupar o disco
-        if (!r.ok) {
-          try {
-            const sobras = require('./backup-firestore').limparParciais(process.env.BACKUP_PASTA || require('./backup-firestore').DESTINO_PADRAO);
-            if (sobras.length) log('backup do dia: apaguei o que a tentativa deixou pela metade:', sobras.join(', '));
-          } catch (err) { log('backup do dia: não consegui limpar o .parcial:', err.message); }
-        }
+        if (!r.ok) limparParciais();
         // "em" só anda quando deu certo: é a data do último backup BOM
         const patch = { dia, ok: r.ok, resumo: r.resumo, tentadoEm: new Date().toISOString() };
         if (r.ok) patch.em = patch.tentadoEm;
         await anotar({ backup: patch });
         log('backup do dia:', r.ok ? 'ok' : 'FALHOU', '-', r.resumo);
         backupBom = r.ok;
-        if (!r.ok && t.backup >= MAX_TENTATIVAS) {
+        if (!r.ok && !voltou && t.backup >= MAX_TENTATIVAS) {
           await avisarUmaVez(t, 'backup', 'Backup do dia falhou', ('Duas tentativas hoje. ' + r.resumo).slice(0, 140));
         }
       }
@@ -199,6 +258,11 @@ function iniciarBackupDiario(db, log, avisos) {
           log('backup no Drive:', e.enviados, 'arquivo(s) novo(s) (' + (e.bytes / 1048576).toFixed(1) + ' MB),', e.jaEstavam, 'já estavam lá');
           driveFeito = true;
           await anotar({ backup: { driveDia: dia } });
+          // o disco da máquina não enche: os retratos velhos que o Drive confirmou saem daqui (11/12/2026)
+          try {
+            const l = limparRetratosAntigos(process.env.BACKUP_PASTA, e.noDrive);
+            if (l.apagados.length) log('backup: tirei do disco ' + l.apagados.length + ' arquivo(s) antigo(s) que já estão no Drive (' + (l.bytes / 1048576).toFixed(1) + ' MB); ficam os ' + RETRATOS_NO_DISCO + ' retratos mais novos');
+          } catch (err) { log('backup: não consegui tirar os retratos antigos do disco:', err.message); }
         } catch (err) {
           log('backup no Drive falhou (fica no disco e continua na próxima hora, tentativa ' + t.drive + ' de ' + MAX_TENTATIVAS_DRIVE + '):', err.message);
           if (t.drive >= MAX_TENTATIVAS_DRIVE) await avisarUmaVez(t, 'drive', 'Backup não subiu ao Drive', ('Ficou no disco da máquina. ' + err.message).slice(0, 140));
@@ -214,4 +278,4 @@ function iniciarBackupDiario(db, log, avisos) {
   log('backup ligado (o retrato completo de ' + RETRATO_A_CADA_DIAS + ' em ' + RETRATO_A_CADA_DIAS + ' dias, entre ' + HORA_MINIMA + 'h e ' + HORA_MAXIMA + 'h, prazo de ' + PRAZO_BACKUP_MS / 3600000 + ' h; o diário é o do Firestore)');
 }
 
-module.exports = { iniciarBackupDiario, rodarFilho, tentativasDoDia, retratoVence, argsDaTentativa, RETRATO_A_CADA_DIAS, PRAZO_BACKUP_MS, MAX_TENTATIVAS };
+module.exports = { iniciarBackupDiario, rodarFilho, tentativasDoDia, retratoVence, argsDaTentativa, devolverInterrompida, retratosParaApagar, limparRetratosAntigos, RETRATO_A_CADA_DIAS, PRAZO_BACKUP_MS, MAX_TENTATIVAS, MAX_INTERRUPCOES, RETRATOS_NO_DISCO };
