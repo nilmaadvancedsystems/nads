@@ -1418,8 +1418,26 @@ const TEXTO_FORA_DO_CADASTRO = [
 	"Olá! Não achamos este número no cadastro de nenhuma empresa. Fale com a equipe pelo WhatsApp " + numeroFormatado(NUMERO_DO_ESCRITORIO) + "."
 ].join("\n");
 const HORARIO_DA_EQUIPE = {
-	inicio: 8,
-	fim: 18
+	1: {
+		inicio: "7h30",
+		fim: "18h"
+	},
+	2: {
+		inicio: "7h30",
+		fim: "18h"
+	},
+	3: {
+		inicio: "7h30",
+		fim: "18h"
+	},
+	4: {
+		inicio: "7h30",
+		fim: "18h"
+	},
+	5: {
+		inicio: "7h30",
+		fim: "18h"
+	}
 };
 const DIAS_DA_SEMANA = [
 	"domingo",
@@ -1430,23 +1448,32 @@ const DIAS_DA_SEMANA = [
 	"sexta-feira",
 	"sábado"
 ];
+const minutosDe = (h) => {
+	const [hora, min] = h.split("h");
+	return Number(hora) * 60 + Number(min || 0);
+};
 function quandoAEquipeVolta(agora) {
 	const d = /* @__PURE__ */ new Date(agora - 108e5);
 	const dia = d.getUTCDay();
-	const h = d.getUTCHours();
-	const util = (x) => x >= 1 && x <= 5;
-	if (util(dia) && h >= HORARIO_DA_EQUIPE.inicio && h < HORARIO_DA_EQUIPE.fim) return null;
-	const as = ", a partir das " + HORARIO_DA_EQUIPE.inicio + "h";
-	if (util(dia) && h < HORARIO_DA_EQUIPE.inicio) return "hoje" + as;
+	const min = d.getUTCHours() * 60 + d.getUTCMinutes();
+	const hoje = HORARIO_DA_EQUIPE[dia];
+	if (hoje && min >= minutosDe(hoje.inicio) && min < minutosDe(hoje.fim)) return null;
+	const as = (h) => ", a partir das " + h.inicio;
+	if (hoje && min < minutosDe(hoje.inicio)) return "hoje" + as(hoje);
 	for (let k = 1; k <= 7; k++) {
 		const outro = (dia + k) % 7;
-		if (util(outro)) return (k === 1 ? "amanhã" : "na " + DIAS_DA_SEMANA[outro]) + as;
+		const h = HORARIO_DA_EQUIPE[outro];
+		if (h) return (k === 1 ? "amanhã" : "na " + DIAS_DA_SEMANA[outro]) + as(h);
 	}
-	return "no próximo dia útil" + as;
+	return null;
+}
+function horarioPorExtenso() {
+	const de = (n) => "das " + HORARIO_DA_EQUIPE[n].inicio + " às " + HORARIO_DA_EQUIPE[n].fim;
+	return de(1) === de(5) ? "seg. a sex., " + de(1) : "seg. a qui., " + de(1) + "; sex., " + de(5);
 }
 function foraDoHorario(agora) {
 	const volta = quandoAEquipeVolta(agora);
-	return volta ? "Estamos fora do horário (seg. a sex., das " + HORARIO_DA_EQUIPE.inicio + "h às " + HORARIO_DA_EQUIPE.fim + "h): a resposta vem por aqui mesmo " + volta + "." : "";
+	return volta ? "Estamos fora do horário (" + horarioPorExtenso() + "): a resposta vem por aqui mesmo " + volta + "." : "";
 }
 function textoDoEscritorio(agora) {
 	const fora = foraDoHorario(agora);

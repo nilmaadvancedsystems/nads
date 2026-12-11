@@ -733,32 +733,44 @@ export const TEXTO_FORA_DO_CADASTRO = [
 ].join('\n');
 
 // ---------- fora do horário (30/11/2026, o dono escolheu o "7") ----------
-// O menu e os documentos respondem a qualquer hora; o que vai para a equipe, fora do horário (seg. a sex., das 8h às 18h de
-// Brasília; feriado não conta), diz quando a resposta vem.
-export const HORARIO_DA_EQUIPE = { inicio: 8, fim: 18 };
+// O menu e os documentos respondem a qualquer hora; o que vai para a equipe, fora do horário (o de Brasília; feriado não
+// conta), diz quando a resposta vem. Desde 11/12/2026, o dono: "horario 7:30 as 18 e as sextas 7:30 as 18".
+/** o horário de cada dia de trabalho (1 = segunda ... 5 = sexta); sem o dia, não há expediente */
+export const HORARIO_DA_EQUIPE: Readonly<Record<number, { inicio: string; fim: string }>> = {
+  1: { inicio: '7h30', fim: '18h' }, 2: { inicio: '7h30', fim: '18h' }, 3: { inicio: '7h30', fim: '18h' }, 4: { inicio: '7h30', fim: '18h' },
+  5: { inicio: '7h30', fim: '18h' },
+};
 const DIAS_DA_SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+/** "7h30" → 450 */
+const minutosDe = (h: string): number => { const [hora, min] = h.split('h'); return Number(hora) * 60 + Number(min || 0); };
 
-/** null = no horário; fora dele, quando a equipe volta ("amanhã, a partir das 8h", "na segunda-feira, a partir das 8h"). */
+/** null = no horário; fora dele, quando a equipe volta ("amanhã, a partir das 7h30", "na segunda-feira, a partir das 7h30"). */
 export function quandoAEquipeVolta(agora: number): string | null {
   const d = new Date(agora - 3 * 3600000);
   const dia = d.getUTCDay();
-  const h = d.getUTCHours();
-  const util = (x: number) => x >= 1 && x <= 5;
-  if (util(dia) && h >= HORARIO_DA_EQUIPE.inicio && h < HORARIO_DA_EQUIPE.fim) return null;
-  const as = ', a partir das ' + HORARIO_DA_EQUIPE.inicio + 'h';
-  if (util(dia) && h < HORARIO_DA_EQUIPE.inicio) return 'hoje' + as;
+  const min = d.getUTCHours() * 60 + d.getUTCMinutes();
+  const hoje = HORARIO_DA_EQUIPE[dia];
+  if (hoje && min >= minutosDe(hoje.inicio) && min < minutosDe(hoje.fim)) return null;
+  const as = (h: { inicio: string }) => ', a partir das ' + h.inicio;
+  if (hoje && min < minutosDe(hoje.inicio)) return 'hoje' + as(hoje);
   for (let k = 1; k <= 7; k++) {
     const outro = (dia + k) % 7;
-    if (util(outro)) return (k === 1 ? 'amanhã' : 'na ' + DIAS_DA_SEMANA[outro]) + as;
+    const h = HORARIO_DA_EQUIPE[outro];
+    if (h) return (k === 1 ? 'amanhã' : 'na ' + DIAS_DA_SEMANA[outro]) + as(h);
   }
-  return 'no próximo dia útil' + as;
+  return null;
 }
 
-/** "Estamos fora do horário (...): a resposta vem por aqui mesmo amanhã, a partir das 8h." ('' no horário) */
+/** "seg. a sex., das 7h30 às 18h"; com a sexta diferente, "seg. a qui., das 7h30 às 18h; sex., das 7h30 às 17h30" */
+function horarioPorExtenso(): string {
+  const de = (n: number) => 'das ' + HORARIO_DA_EQUIPE[n].inicio + ' às ' + HORARIO_DA_EQUIPE[n].fim;
+  return de(1) === de(5) ? 'seg. a sex., ' + de(1) : 'seg. a qui., ' + de(1) + '; sex., ' + de(5);
+}
+
 /** A frase do fora do horário ('' dentro dele): a do protocolo aberto também (10/12/2026). */
 export function foraDoHorario(agora: number): string {
   const volta = quandoAEquipeVolta(agora);
-  return volta ? 'Estamos fora do horário (seg. a sex., das ' + HORARIO_DA_EQUIPE.inicio + 'h às ' + HORARIO_DA_EQUIPE.fim + 'h): a resposta vem por aqui mesmo ' + volta + '.' : '';
+  return volta ? 'Estamos fora do horário (' + horarioPorExtenso() + '): a resposta vem por aqui mesmo ' + volta + '.' : '';
 }
 
 /** O "falar com a equipe" (o 4 do menu), com o fora do horário quando for o caso. */
