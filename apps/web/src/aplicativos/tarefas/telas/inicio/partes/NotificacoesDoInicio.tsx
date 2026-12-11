@@ -247,7 +247,8 @@ export function DetalheDoComunicado({ c, vm, mural, podeMexer, devNovo }: { c: C
       </div>
       <p className="ini-detalhe-texto">{c.texto}</p>
       </>}
-      {c.pedeConfirmacao && !c.acompanha && (
+      {/* quem acompanha (o admin, o Diretor) e também recebeu o aviso marca aqui (o Savio, 11/12/2026, #RCA0KL) */}
+      {c.pedeConfirmacao && (!c.acompanha || c.precisaReceber) && (
         <div className="ini-reuniao-linha">
           {c.jaRecebi ? <span className="badge badge-suave badge-ok">Você marcou como recebido</span>
             : <><span>Este aviso pede que você confirme que leu.</span><button type="button" className="btn btn-primary" onClick={() => void vm.marcarRecebido(c.id)}><Icone nome="check" />Recebido</button></>}

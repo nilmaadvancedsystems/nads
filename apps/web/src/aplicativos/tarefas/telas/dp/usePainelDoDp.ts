@@ -325,8 +325,14 @@ export function usePainelDoDp(aba: AbaDoPainel = 'resumo') {
     filtros: {
       busca, setBusca, responsavel, setResponsavel, movimento, setMovimento, enquadramento, setEnquadramento,
       status, setStatus, agrupamento, setAgrupamento, agrupar, setAgrupar,
-      /** o Status para o 13º (lá só há pendentes e concluídas) */
-      statusDoDecimo: (status.length === 1 && status[0] === 'pendentes' ? 'pendentes' : status.length === 1 && status[0] === 'concluida' ? 'concluidas' : '') as '' | 'pendentes' | 'concluidas',
+      /** o Status no 13º: os mesmos, sem a contagem do mês (a do 13º é outra) e sem o Nada no mês */
+      statusDoDecimo: [{ valor: 'pendentes', rotulo: 'Pendentes' }, ...(['nao-iniciada', 'em-andamento', 'parada', 'concluida'] as const).map(id => ({ valor: id, rotulo: t.ROTULO_SITUACAO_GERAL[id] }))],
+      /** todos os filtros, para a lista do 13º */
+      doDecimo: {
+        busca, responsavel, status, movimento, enquadramento, entrega, agrupamento,
+        passaNaReinf: (c: { codigo: number; reinfAutorizada: boolean }) => !filtroReinf.length || filtroReinf.includes((x => (x ? rotuloDaReinf(x) : null) ?? '')(todas.find(x => x.codigo === c.codigo))),
+        documentoDe: (codigo: number) => documentos.get(codigo) || '',
+      },
       /** as opções do Status, com quantos clientes em cada (Pendentes = tudo o que não está concluído) */
       statusOpcoes: [
         { valor: 'pendentes', rotulo: 'Pendentes (' + todas.filter(c => !c.concluida).length + ')' },
