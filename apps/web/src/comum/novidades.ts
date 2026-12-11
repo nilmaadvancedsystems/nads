@@ -108,7 +108,9 @@ export const NOVIDADES = {
   /** a Tarefa em conjunto (08/12/2026: "na secao de delegar tem essa opcao, onde vem com o criador marcado e ele marca outras pessoas
    *  para ver aquela tarefa"; "publica modo dev primeiro"): quem criou marca quem mais vê a tarefa; os marcados só veem. Antes de
    *  aprovar para todos, publicar a regra do banco (nadsTarefasDelegadas aceitar o campo participantes) */
-  'tarefa-em-conjunto': { desde: '08/12/2026', aprovada: false },
+  'tarefa-em-conjunto': { desde: '08/12/2026', aprovada: true }, // na final, com a regra publicada (Vitor, 11/12/2026)
+  /** quem só participa da tarefa em conjunto marca o item com o nome dele: espera a regra do banco (11/12/2026) */
+  'participante-marca': { desde: '11/12/2026', aprovada: false },
   /** o Ponto do escritório (07/12/2026: "integre todas as funcoes [do Expert Ponto] no nads com um layout bonito"): a folha, o banco de
    *  horas, os funcionários, a importação do relógio e as regras; só o Diretor e o Dono; aprovada no mesmo dia ("Pode colocar") */
   ponto: { desde: '07/12/2026', aprovada: true },
@@ -135,7 +137,7 @@ export const NOVIDADES = {
   'cliente-digitado': { desde: '10/12/2026', aprovada: true }, // na final (Vitor, 10/12/2026: "as alteracoes nas tarefas publica na final tbm")
   /** toda tarefa nova com prazo e o Adicionar lembrete (minutos antes), que aparece nas Notificações de quem faz (Vitor, 10/12/2026):
    *  só no dev. O lembrete grava na criação (o campo lembreteMin); mudar depois ainda não */
-  'lembrete-do-prazo': { desde: '10/12/2026', aprovada: false },
+  'lembrete-do-prazo': { desde: '10/12/2026', aprovada: true }, // na final, com a regra publicada (Vitor, 11/12/2026)
   /** quem recebe a tarefa só marca o check (na em conjunto, só o item com o nome dele) e anexa; não muda o nome, a descrição nem tira
    *  anexo (Vitor, 10/12/2026): só no dev. Quem só vê (a tarefa em conjunto) marcar precisa da regra do banco publicada */
   'recebe-so-marca': { desde: '10/12/2026', aprovada: true }, // na final (Vitor, 10/12/2026: "as alteracoes nas tarefas publica na final tbm")

@@ -1354,6 +1354,11 @@ service cloud.firestore {
         && (resource.data.criadaPor.uid == request.auth.uid || request.resource.data.get('participantes', []) == resource.data.get('participantes', []))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['titulo', 'descricao', 'cliente', 'clientes', 'prioridade', 'prazo', 'prazoHora', 'status',
           'responsavel', 'pessoas', 'concluidaEm', 'atualizadaEm', 'pareceres', 'historico', 'anexos', 'etapaDelegada', 'visualizadaEm', 'entrega', 'links', 'participantes', 'lembreteMin']);
+      // quem só participa da tarefa em conjunto marca o item do checklist dele (que mora na descrição; 11/12/2026)
+      allow update: if membroNoNads()
+        && request.auth.uid in resource.data.pessoas && resource.data.status != 'concluida'
+        && tarefaDelegadaValida(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['descricao', 'historico', 'atualizadaEm']);
       allow delete: if membroNoNads() && (resource.data.criadaPor.uid == request.auth.uid || ehAdmin());
       match /partes/{parte} {
         allow read: if membroNoNads();

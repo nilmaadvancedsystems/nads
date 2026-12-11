@@ -151,6 +151,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   const conjuntoLigado = useNovidade('tarefa-em-conjunto');
   const soMarcaLigado = useNovidade('recebe-so-marca');
   const varios = useNovidade('cliente-digitado');
+  const participanteMarca = useNovidade('participante-marca');
   // toda tarefa com prazo e o Adicionar lembrete (a novidade 'lembrete-do-prazo', só no dev; Vitor, 10/12/2026: "Toda tarefa tem um
   // prazo... coloque um botao de adicionar lembrete, que vai aparecer em notificacoes")
   const lembreteLigado = useNovidade('lembrete-do-prazo');
@@ -299,7 +300,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     recebeSoMarca,
     /** o item do checklist que quem recebe pode marcar: na tarefa em conjunto, só o que tem o nome dele (o sem nome, quem faz) */
     podeMarcarItem: (it: { quem?: string }) => recebeSoMarca && !!tarefa && !d.detalhesTravados(tarefa)
-      && (tarefa.responsavel.uid === uid || d.soVe(tarefa, uid))
+      && (tarefa.responsavel.uid === uid || (participanteMarca && d.soVe(tarefa, uid)))
       && (!tarefa.participantes?.length ? tarefa.responsavel.uid === uid : it.quem ? it.quem === uid : tarefa.responsavel.uid === uid),
     /** marca ou desmarca o item i e grava na hora (sem o Salvar) */
     async marcarItem(i: number, feito: boolean) {
