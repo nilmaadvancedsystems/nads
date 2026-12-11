@@ -109,8 +109,8 @@ export const NOVIDADES = {
    *  para ver aquela tarefa"; "publica modo dev primeiro"): quem criou marca quem mais vê a tarefa; os marcados só veem. Antes de
    *  aprovar para todos, publicar a regra do banco (nadsTarefasDelegadas aceitar o campo participantes) */
   'tarefa-em-conjunto': { desde: '08/12/2026', aprovada: true }, // na final, com a regra publicada (Vitor, 11/12/2026)
-  /** quem só participa da tarefa em conjunto marca o item com o nome dele: espera a regra do banco (11/12/2026) */
-  'participante-marca': { desde: '11/12/2026', aprovada: false },
+  /** quem só participa da tarefa em conjunto marca o item com o nome dele (11/12/2026) */
+  'participante-marca': { desde: '11/12/2026', aprovada: true }, // na final, com a regra publicada (11/12/2026)
   /** o Ponto do escritório (07/12/2026: "integre todas as funcoes [do Expert Ponto] no nads com um layout bonito"): a folha, o banco de
    *  horas, os funcionários, a importação do relógio e as regras; só o Diretor e o Dono; aprovada no mesmo dia ("Pode colocar") */
   ponto: { desde: '07/12/2026', aprovada: true },
