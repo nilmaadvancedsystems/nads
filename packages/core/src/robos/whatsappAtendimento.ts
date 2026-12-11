@@ -734,11 +734,11 @@ export const TEXTO_FORA_DO_CADASTRO = [
 
 // ---------- fora do horário (30/11/2026, o dono escolheu o "7") ----------
 // O menu e os documentos respondem a qualquer hora; o que vai para a equipe, fora do horário (o de Brasília; feriado não
-// conta), diz quando a resposta vem. Desde 11/12/2026, o dono: "horario 7:30 as 18 e as sextas 7:30 as 18".
+// conta), diz quando a resposta vem. Desde 11/12/2026, o dono: das 7h30 às 18h, e "sexta 17:30".
 /** o horário de cada dia de trabalho (1 = segunda ... 5 = sexta); sem o dia, não há expediente */
 export const HORARIO_DA_EQUIPE: Readonly<Record<number, { inicio: string; fim: string }>> = {
   1: { inicio: '7h30', fim: '18h' }, 2: { inicio: '7h30', fim: '18h' }, 3: { inicio: '7h30', fim: '18h' }, 4: { inicio: '7h30', fim: '18h' },
-  5: { inicio: '7h30', fim: '18h' },
+  5: { inicio: '7h30', fim: '17h30' },
 };
 const DIAS_DA_SEMANA = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 /** "7h30" → 450 */

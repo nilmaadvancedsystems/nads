@@ -1436,7 +1436,7 @@ const HORARIO_DA_EQUIPE = {
 	},
 	5: {
 		inicio: "7h30",
-		fim: "18h"
+		fim: "17h30"
 	}
 };
 const DIAS_DA_SEMANA = [

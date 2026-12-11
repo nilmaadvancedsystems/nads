@@ -826,13 +826,14 @@ describe('fora do horário (30/11/2026)', () => {
   });
   it('fora do horário diz quando a equipe volta', () => {
     expect(quandoAEquipeVolta(em('2026-11-27T22:00:00Z'))).toBe('na segunda-feira, a partir das 7h30');   // sexta, 19h
-    // 7h30 em ponto já é horário; 7h29, ainda não; 18h já acabou, na sexta também
+    // 7h30 em ponto já é horário; 7h29, ainda não; na quinta vai até as 18h e na sexta até as 17h30
     expect([quandoAEquipeVolta(em('2026-11-26T10:30:00Z')), quandoAEquipeVolta(em('2026-11-26T10:29:00Z'))]).toEqual([null, 'hoje, a partir das 7h30']);
-    expect([quandoAEquipeVolta(em('2026-11-27T20:59:00Z')), quandoAEquipeVolta(em('2026-11-27T21:00:00Z'))]).toEqual([null, 'na segunda-feira, a partir das 7h30']);
+    expect([quandoAEquipeVolta(em('2026-11-26T20:59:00Z')), quandoAEquipeVolta(em('2026-11-26T21:00:00Z'))]).toEqual([null, 'amanhã, a partir das 7h30']);
+    expect([quandoAEquipeVolta(em('2026-11-27T20:29:00Z')), quandoAEquipeVolta(em('2026-11-27T20:30:00Z'))]).toEqual([null, 'na segunda-feira, a partir das 7h30']);
     expect(quandoAEquipeVolta(em('2026-11-29T15:00:00Z'))).toBe('amanhã, a partir das 7h30');              // domingo
     expect(quandoAEquipeVolta(em('2026-11-30T09:00:00Z'))).toBe('hoje, a partir das 7h30');                // segunda, 6h
     expect(quandoAEquipeVolta(em('2026-12-01T22:30:00Z'))).toBe('amanhã, a partir das 7h30');              // terça, 19h30
-    expect(textoDoEscritorio(em('2026-11-28T13:00:00Z'))).toContain('Estamos fora do horário (seg. a sex., das 7h30 às 18h): a resposta vem por aqui mesmo na segunda-feira, a partir das 7h30.');
+    expect(textoDoEscritorio(em('2026-11-28T13:00:00Z'))).toContain('Estamos fora do horário (seg. a qui., das 7h30 às 18h; sex., das 7h30 às 17h30): a resposta vem por aqui mesmo na segunda-feira, a partir das 7h30.');
     expect(textoNaoEntendiEquipe(em('2026-11-28T13:00:00Z'))).toContain('fora do horário');
     expect(avisoDaEquipeAoCliente(['INSS'], em('2026-11-28T13:00:00Z'))).toContain('• INSS\nEstamos fora do horário');
   });
