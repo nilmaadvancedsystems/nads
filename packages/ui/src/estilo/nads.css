@@ -11654,6 +11654,22 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 .coruja-aviso .cj-folha{animation:cj-carimbo .5s 1s cubic-bezier(.34,1.56,.64,1) both !important;}
 .coruja-aviso .cj-ponteiro-ate{transform:rotate(0);animation:cj-ponteiro-ate 1.6s .3s cubic-bezier(.4,0,.2,1) forwards !important;}
 @keyframes cj-ponteiro-ate{to{transform:rotate(var(--ang));}}
+/* o banheiro interditado (11/12/2026): a coruja apertada, o susto, as faixas esticando na porta, a placa e a luz do cone */
+.coruja-aviso .cj-apertada{transform-origin:100px 160px;animation:cj-apertada .36s ease-in-out infinite alternate !important;}
+@keyframes cj-apertada{from{transform:translateX(-4px) rotate(-3deg);}to{transform:translateX(4px) rotate(3deg);}}
+.coruja-aviso .cj-faixa{transform-origin:-56px 0;animation:cj-faixa .35s var(--espera,.3s) ease-out both !important;}
+@keyframes cj-faixa{from{transform:scaleX(0);}to{transform:none;}}
+.coruja-aviso .cj-placa{animation:cj-carimbo .45s 1s cubic-bezier(.34,1.56,.64,1) both !important;}
+.coruja-aviso .cj-susto{animation:cj-carimbo .4s 1.2s cubic-bezier(.34,1.56,.64,1) both !important;}
+.coruja-aviso .cj-pulo{animation:cj-pulo .5s 1.1s ease-out both !important;}
+@keyframes cj-pulo{40%{transform:translateY(-24px);}}
+/* a torneira fechando: o registro gira e a água acaba */
+.coruja-aviso .cj-registro{animation:cj-registro 1s .4s ease-in-out both !important;}
+@keyframes cj-registro{from{transform:none;}50%{transform:scaleX(.25);}to{transform:none;}}
+.coruja-aviso .cj-agua{transform-origin:0 96px;animation:cj-agua .6s 1.1s ease-in forwards !important;}
+@keyframes cj-agua{to{transform:scaleY(0);opacity:0;}}
+.coruja-aviso .cj-luz{animation:cj-luz .8s ease-in-out infinite alternate !important;}
+@keyframes cj-luz{from{fill:#FFD84D;}to{fill:#D93A41;}}
 /* a colega chegando pela direita (o Chama, 10/12/2026) */
 .coruja-aviso .cj-chega-d{animation:cj-chega-d .8s .1s cubic-bezier(.34,1.3,.64,1) both !important;}
 @keyframes cj-chega-d{from{opacity:0;transform:translateX(120px);}to{opacity:1;transform:none;}}
