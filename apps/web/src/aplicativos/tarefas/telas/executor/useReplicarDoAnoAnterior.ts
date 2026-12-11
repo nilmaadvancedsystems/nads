@@ -57,6 +57,8 @@ export function useReplicarDoAnoAnterior(o: { empresa: string; codigo: number | 
   const [doBanco, setDoBanco] = useState<PedidoDoRazaoDaConta[]>([]);
   const [importacao, setImportacao] = useState<ImportacaoNoAlterdata | null>(null);
   const [falha, setFalha] = useState('');
+  // o razão que o robô trouxe e o nads não leu (veio vazio, 11/12/2026, a 66): é erro, e o Puxar volta a funcionar
+  const [naoLidos, setNaoLidos] = useState<readonly string[]>([]);
   const [pedindo, setPedindo] = useState(false);
   const controle = useControleTributos();
 
@@ -83,7 +85,7 @@ export function useReplicarDoAnoAnterior(o: { empresa: string; codigo: number | 
       if (p.status !== 'pronto' || !p.arquivo) return;
       planilhaDoFiscal(p)
         .then(async f => usar(releitura.lerRazao(await f.arrayBuffer(), f.name)))
-        .catch((e: unknown) => setFalha('Não consegui ler o razão do robô: ' + (e instanceof Error ? e.message : String(e))));
+        .catch((e: unknown) => { setNaoLidos(l => [...l, r.id]); setFalha('Não consegui ler o razão do robô: ' + (e instanceof Error ? e.message : String(e)) + ' Puxe de novo.'); });
     };
     ler('anterior'); ler('atual'); ler('conferencia');
   }, [doBanco, estado]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -107,6 +109,7 @@ export function useReplicarDoAnoAnterior(o: { empresa: string; codigo: number | 
     if (r.razao || r.vazio) return { tom: 'ok' as const, texto: r.razao ? r.razao.lancamentos.length.toLocaleString('pt-BR') + ' lançamentos' : 'sem movimento' };
     if (!p || ANDANDO.includes(p.status)) return { tom: 'andando' as const, texto: p?.status === 'trabalhando' ? (p.etapa || 'puxando') + (p.pct ? ' (' + Math.round(p.pct) + '%)' : '') : 'na fila do robô' };
     if (p.status === 'erro') return { tom: 'erro' as const, texto: limpo(p.erro) || 'o robô não puxou' };
+    if (naoLidos.includes(r.id)) return { tom: 'erro' as const, texto: 'veio vazio' };
     if (p.status === 'pronto') return { tom: 'andando' as const, texto: 'lendo' };
     return { tom: 'erro' as const, texto: 'cancelado' };
   };
