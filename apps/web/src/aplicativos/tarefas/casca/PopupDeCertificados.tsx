@@ -7,6 +7,7 @@
 import { Icone, MenuSuspenso, useJanela } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { usePopupSozinho } from '../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../comum/novidades';
 import { DIAS_PARA_ANEXAR, useCertificadoDeTeste, useCertificadosDoResponsavel } from './certificadosDoResponsavel';
 import { caminhoDaPagina } from './navegacao';
@@ -19,6 +20,7 @@ const plural = (n: number, um: string, varios: string) => n + (n === 1 ? um : va
 export function PopupDeCertificados() {
   const ir = useNavigate();
   const ligado = useNovidade('certificado-em-popup');
+  const sozinho = usePopupSozinho();
   const { carregando, itens: todos, deTeste } = useCertificadosDoResponsavel(ligado);
   const [guardado, setGuardado] = useState(lido);
   // no teste, fechar só esconde a janela daquela simulação (as notificações continuam)
@@ -32,7 +34,7 @@ export function PopupDeCertificados() {
   const atrasados = itens.filter(c => c.dias < -DIAS_PARA_ANEXAR);
   const agora = Date.now();
   const adiado = deTeste ? fechouTeste === simulado : (guardado.ate || 0) > agora;
-  const aberta = ligado && !carregando && itens.length > 0 && !adiado;
+  const aberta = ligado && (sozinho || deTeste) && !carregando && itens.length > 0 && !adiado;
   // lembrar depois de 1 hora, 1, 2 ou 3 dias (Vitor, 10/12/2026: "da a opcao de 1 hora, 2 dias 3 dias… 1 dia"); fechar
   // a janela sem escolher = 1 hora no atrasado, amanhã nos outros
   const adiar = (ms?: number) => {

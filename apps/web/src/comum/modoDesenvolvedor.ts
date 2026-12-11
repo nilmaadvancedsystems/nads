@@ -59,6 +59,15 @@ function assinar(f: () => void) {
 }
 
 /** O modo desenvolvedor, ao vivo (o mesmo em todas as guias e nas ferramentas dentro da Tarefa). */
+/**
+ * A janela pode abrir sozinha? No modo desenvolvedor, não (a regra do Vitor, 11/12/2026: "popup é só quando pede, no modo dev"): lá
+ * ela só abre pelo ⚡ Dados de teste. Toda janela que abre sozinha pergunta aqui antes.
+ */
+export function usePopupSozinho(): boolean {
+  const [dev] = useModoDesenvolvedor();
+  return !dev;
+}
+
 export function useModoDesenvolvedor(): [boolean, (ligado: boolean) => void] {
   const ligado = useSyncExternalStore(assinar, modoDesenvolvedor, () => false);
   return [ligado, definirModoDesenvolvedor];

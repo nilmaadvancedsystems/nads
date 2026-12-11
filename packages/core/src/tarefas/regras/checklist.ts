@@ -88,11 +88,12 @@ export function itemComObservacao(conta: ContaDoItem, observacao: string): strin
   return AUTOR.test(obs) ? texto : texto.slice(0, MAIOR_ITEM);
 }
 
-/** a marca que começa a observação de cada pessoa, dentro da observação da conta: "@obs{uid} texto" */
-const AUTOR = /@obs\{([A-Za-z0-9_-]{1,128})\}/;
+/** a marca que começa a observação de cada pessoa, dentro da observação da conta: "@obs{uid|2026-12-11T11:20Z} texto" (a hora de
+ * quando escreveu, em UTC; sem ela, não se sabe quando) */
+const AUTOR = /@obs\{([A-Za-z0-9_-]{1,128})(?:\|([0-9T:Z-]{1,20}))?\}/;
 
 /** A observação da conta por pessoa: a sem autor (a de antes, que não diz quem escreveu) e a de cada um, na ordem. */
-export interface ObservacoesDaConta { semAutor: string; porPessoa: { uid: string; texto: string }[] }
+export interface ObservacoesDaConta { semAutor: string; porPessoa: { uid: string; texto: string; em?: string }[] }
 
 /**
  * A observação separada por quem escreveu (Vitor, 11/12/2026: "Tem observacoes que eu faco e que clara faz, tem como separar
@@ -101,11 +102,11 @@ export interface ObservacoesDaConta { semAutor: string; porPessoa: { uid: string
 export function observacoesDaConta(observacao: string): ObservacoesDaConta {
   const partes = (observacao || '').split(new RegExp(AUTOR.source, 'g'));
   const porPessoa: ObservacoesDaConta['porPessoa'] = [];
-  for (let i = 1; i < partes.length; i += 2) {
-    const texto = partes[i + 1].trim();
+  for (let i = 1; i < partes.length; i += 3) {
+    const em = partes[i + 1], texto = partes[i + 2].trim();
     const ja = porPessoa.find(x => x.uid === partes[i]);
-    if (ja) ja.texto = [ja.texto, texto].filter(Boolean).join(' ');
-    else porPessoa.push({ uid: partes[i], texto });
+    if (ja) { ja.texto = [ja.texto, texto].filter(Boolean).join(' '); if (em) ja.em = em; }
+    else porPessoa.push({ uid: partes[i], texto, ...(em ? { em } : {}) });
   }
   return { semAutor: partes[0].trim(), porPessoa };
 }
@@ -114,14 +115,20 @@ export function observacoesDaConta(observacao: string): ObservacoesDaConta {
 export function juntarObservacoes({ semAutor, porPessoa }: ObservacoesDaConta): string {
   // quem escrever a própria marca no texto não se passa por outra pessoa; e o limite é o de cada um
   const limpo = (t: string) => t.replace(new RegExp(AUTOR.source, 'g'), '').replace(/\s+/g, ' ').trim().slice(0, MAIOR_ITEM);
-  return [limpo(semAutor), ...porPessoa.filter(x => limpo(x.texto)).map(x => '@obs{' + x.uid + '} ' + limpo(x.texto))].filter(Boolean).join(' ');
+  return [limpo(semAutor), ...porPessoa.filter(x => limpo(x.texto)).map(x => '@obs{' + x.uid + (x.em ? '|' + x.em : '') + '} ' + limpo(x.texto))].filter(Boolean).join(' ');
 }
 
+/** A hora de agora como vai na marca (até o minuto). */
+export const horaDaObservacao = (agora = new Date()) => agora.toISOString().slice(0, 16) + 'Z';
+
 /** A observação com a de uma pessoa trocada (vazia: tirada); as dos outros ficam como estão. */
-export function comObservacaoDe(observacao: string, uid: string, texto: string): string {
+export function comObservacaoDe(observacao: string, uid: string, texto: string, em?: string): string {
   const o = observacoesDaConta(observacao);
-  const ja = o.porPessoa.some(x => x.uid === uid);
-  return juntarObservacoes({ ...o, porPessoa: ja ? o.porPessoa.map(x => (x.uid === uid ? { uid, texto } : x)) : [...o.porPessoa, { uid, texto }] });
+  const ja = o.porPessoa.find(x => x.uid === uid);
+  // a hora só muda quando o texto muda
+  const quando = em && ja?.texto !== texto.trim() ? em : ja?.em;
+  const nova = { uid, texto, ...(quando ? { em: quando } : {}) };
+  return juntarObservacoes({ ...o, porPessoa: ja ? o.porPessoa.map(x => (x.uid === uid ? nova : x)) : [...o.porPessoa, nova] });
 }
 
 /** A sem autor passa a ser da pessoa (se ela já tinha uma, as duas se juntam). */

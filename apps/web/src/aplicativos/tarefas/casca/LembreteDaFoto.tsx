@@ -5,6 +5,7 @@
 // "Agora não" lembra de novo no dia seguinte (neste navegador).
 import { Icone, useJanela, useRetorno } from '@nads/ui';
 import { useRef, useState } from 'react';
+import { usePopupSozinho } from '../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../comum/novidades';
 import { useAcesso } from '../dados/repo';
 import { usePessoal } from '../telas/pessoal/contexto';
@@ -22,6 +23,7 @@ const iniciais = (nome: string) => {
 
 export function LembreteDaFoto() {
   const ligado = useNovidade('lembrete-da-foto');
+  const sozinho = usePopupSozinho();
   const acesso = useAcesso();
   const pessoal = usePessoal();
   const { operador } = useOperador();
@@ -33,7 +35,7 @@ export function LembreteDaFoto() {
   const arquivo = useRef<HTMLInputElement>(null);
   const caixa = useRef<HTMLDivElement>(null);
   const semFoto = ligado && !acesso.minhaFoto();
-  const aberta = teste || (semFoto && !adiado && !pessoal.topico);
+  const aberta = teste || (sozinho && semFoto && !adiado && !pessoal.topico);
   const fechar = () => { setPrevia(null); if (teste) fecharPopupDeTeste(); else setAdiado(true); };
   const agoraNao = () => {
     if (!teste) { try { localStorage.setItem(CHAVE, hoje()); } catch { /* sem o navegador, lembra só nesta aba */ } }

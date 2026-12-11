@@ -6,6 +6,7 @@
 // e fique sempre com o nome la 'contabil Felipe'"): o cartão com Aceitar em qualquer tela do nads; aceito, o cliente é avisado.
 import { Icone, LogoWhatsApp } from '@nads/ui';
 import { robos } from '@nads/core';
+import { usePopupSozinho } from '../../../../comum/modoDesenvolvedor';
 import { useEffect, useState } from 'react';
 import { Caixa } from './AnexosDoZap';
 import { BotaoDoZap } from './BasicosDoZap';
@@ -37,10 +38,11 @@ export function FaixaDoProtocolo({ c, vm, abrir }: { c: Aberta; vm: VmDosCliente
  * (a pessoa assume, o cliente é avisado e a conversa abre) e Agora não (volta em 15 min, até alguém aceitar).
  */
 export function PedidosDeAtendimento({ vm, aceitar }: { vm: VmDosClientes; aceitar: (id: string) => void }) {
-  const primeiro = vm.pedidos[0]?.chave || '';
+  const sozinho = usePopupSozinho();
+  const primeiro = sozinho ? vm.pedidos[0]?.chave || '' : '';
   const toque = vm.prefs.som ? primeiro : '';
   useEffect(() => { if (toque) tocarAviso(); }, [toque]);
-  if (!vm.disponivel || !vm.pedidos.length) return null;
+  if (!sozinho || !vm.disponivel || !vm.pedidos.length) return null;
   const mais = vm.pedidos.length - 1;
   const p = vm.pedidos[0];
   return (

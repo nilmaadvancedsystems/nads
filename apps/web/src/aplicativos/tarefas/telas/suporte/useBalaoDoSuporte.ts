@@ -5,6 +5,7 @@
 // ticket: fica no chat, com a barra de andamento, até ser resolvido (09/11/2026), vindo do banco, em qualquer navegador.
 // A conversa (16/11/2026): o admin perguntou num pedido (ou num feedback comum, que então entra aqui), a janela grande abre
 // sozinha uma vez por pergunta nova (este navegador lembra quantas mensagens já mostrou); fechada, fica no ticket do balão.
+import { usePopupSozinho } from '../../../../comum/modoDesenvolvedor';
 import { suporte as s } from '@nads/core';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
@@ -179,6 +180,8 @@ export function useBalaoDoSuporte() {
   // a janela grande da conversa: abre sozinha na pergunta nova que este navegador ainda não mostrou (uma de cada vez)
   const [vistas, setVistas] = useState(lerVistas);
   const [conversaAberta, setConversaAberta] = useState('');
+  // no dev ela não abre sozinha (11/12/2026)
+  const sozinho = usePopupSozinho();
   const marcarVista = (id: string) => {
     const qtd = meus.find(f => f.id === id)?.conversa?.qtd ?? 0;
     setVistas(v => {
@@ -189,12 +192,12 @@ export function useBalaoDoSuporte() {
   };
   const paraAbrir = s.conversaParaAbrir(meus, vistas);
   useEffect(() => {
-    if (!paraAbrir || conversaAberta) return;
+    if (!sozinho || !paraAbrir || conversaAberta) return;
     setConversaAberta(paraAbrir);
     marcarVista(paraAbrir);
   // a pergunta nova decide (marcarVista lê os meus do momento)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paraAbrir, conversaAberta]);
+  }, [paraAbrir, conversaAberta, sozinho]);
   const daConversa = meus.find(f => f.id === conversaAberta);
   const naJanela: ConversaAberta | null = daConversa ? {
     id: daConversa.id, pedido: s.codigoDoPedido(daConversa.id), status: daConversa.status, conversa: daConversa.conversa,

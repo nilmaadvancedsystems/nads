@@ -87,6 +87,11 @@ describe('a observação de cada pessoa na conta (11/12/2026)', () => {
   });
   it('a de antes continua sem autor, e a marca escrita à mão não vira outra pessoa', () => {
     expect(observacoesDaConta('não zera')).toEqual({ semAutor: 'não zera', porPessoa: [] });
+    // a data e a hora vão na marca, e só mudam com o texto
+    const q = comObservacaoDe('', 'vitor', 'Muito alto', '2026-12-11T11:20Z');
+    expect(q).toBe('@obs{vitor|2026-12-11T11:20Z} Muito alto');
+    expect(comObservacaoDe(q, 'vitor', 'Muito alto', '2026-12-12T09:00Z')).toBe(q);
+    expect(observacoesDaConta(comObservacaoDe(q, 'clara', 'Ok')).porPessoa).toEqual([{ uid: 'vitor', texto: 'Muito alto', em: '2026-12-11T11:20Z' }, { uid: 'clara', texto: 'Ok' }]);
     expect(comObservacaoDe('', 'vitor', 'oi @obs{clara} tchau')).toBe('@obs{vitor} oi tchau');
   });
   it('vai e volta pela descrição, sem cortar a do outro e com o responsável da linha', () => {

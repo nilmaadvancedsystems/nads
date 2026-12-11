@@ -7,6 +7,7 @@
 import { createPortal } from 'react-dom';
 import { BotaoIcone, CalendarioDoMes, Icone, Vazio, type NomeIcone } from '@nads/ui';
 import { useEffect, useState, type ReactNode } from 'react';
+import { usePopupSozinho } from '../../../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../../../comum/novidades';
 import { SeloDoStatus } from '../../delegador/partes/SelosDaTarefa';
 import type { PessoaComFoto, useInicioNovo } from '../useInicioNovo';
@@ -78,6 +79,8 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
   const pin = semNumero ? 'alfinete' as const : 'mapaPin' as const;
   // o exemplo do ⚡ Dados de teste (10/12/2026): a reunião pedindo a presença ou o aviso pedindo o Recebido; os botões só fecham
   const teste = usePopupDeTeste();
+  // no dev, nada abre sozinho: o que pede confirmação fica nas Notificações (11/12/2026)
+  const sozinho = usePopupSozinho();
   const exemplo = teste === 'confirmar-reuniao' ? { tipo: 'reuniao' as const, id: 'exemplo', titulo: 'Fechamento de dezembro', texto: 'Os balancetes que faltam e as pendências do Felipe.', quem: 'Heverton', quando: 'sex., 12/12, 09:00' }
     : teste === 'confirmar-aviso' ? { tipo: 'aviso' as const, id: 'exemplo', titulo: 'Expediente de fim de ano', texto: 'Nos dias 24 e 31 o escritório fecha às 13h.', quem: 'Direção', quando: 'hoje' }
     // os avisos prontos com a corujinha (10/12/2026)
@@ -91,7 +94,7 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
       return { tipo: 'aviso' as const, id: 'exemplo', titulo: m.titulo, texto: m.texto as string, quem: 'Direção', quando: 'agora', modelo: m.valor as tarefas.ModeloDeAviso };
     })() : null;
   // no dev, a reunião a confirmar sai do calendário e fica só nas Notificações (Vitor, 10/12/2026: "coloca em notificacao")
-  const p = (semNumero ? (exemplo?.tipo === 'reuniao' ? null : exemplo) : exemplo) || vm.paraConfirmar.find(x => !semNumero || x.tipo !== 'reuniao');
+  const p = (semNumero ? (exemplo?.tipo === 'reuniao' ? null : exemplo) : exemplo) || (sozinho ? vm.paraConfirmar.find(x => !semNumero || x.tipo !== 'reuniao') : undefined);
   const doExemplo = !!exemplo;
   // no dev, o aviso que pede o Recebido vira uma janela por cima de tudo, sem fechar, até marcar Recebido (Vitor, 10/12/2026:
   // "esse tipo de aviso, deixa em uma popup permanente ate ser marcado recebido")
