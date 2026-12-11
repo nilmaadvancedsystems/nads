@@ -8025,6 +8025,22 @@ tr:hover .icon-btn.ini-sino-cobrar,.ini-linha:hover .icon-btn.ini-sino-cobrar{co
 .tdl-balancete-ja{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:var(--fs-11,11px);font-weight:600;color:var(--success-fg, #1a7f37);}
 .tdl-balancete-ja svg{width:12px;height:12px;}
 .field .imp-robo-fiscal{margin-top:8px;}
+/* o período numa linha só (11/12/2026): os dois meses num campo claro, sem os botões verdes */
+.tdl-balancete-periodo.em-linha{padding:8px 12px 12px;background:var(--surface);}
+.em-linha > .tdl-balancete-topo > strong{flex:1;font-size:var(--fs-14,14px);}
+.em-linha > .tdl-balancete-topo .icon-btn{border-color:transparent;background:none;box-shadow:none;margin-right:-6px;}
+.em-linha > .tdl-balancete-topo .icon-btn:hover{background:var(--hover-bg);}
+.tdl-periodo-linha{display:flex;align-items:center;gap:8px;}
+.tdl-periodo-campo{display:flex;align-items:center;flex:1;min-width:0;height:36px;border:1px solid var(--border);border-radius:var(--canto-controle,8px);background:var(--input-bg);}
+.tdl-periodo-campo .seletor-mes{flex:1;min-width:0;height:100%;}
+.tdl-periodo-campo .seletor-mes-atual,.tdl-periodo-campo .seletor-mes-atual:hover{width:100%;height:100%;min-width:0;min-height:0;padding:0 12px;border:0;border-radius:inherit;background:transparent;box-shadow:none;color:var(--ink);}
+.tdl-periodo-campo .seletor-mes-atual:hover{background:var(--hover-bg);}
+.tdl-periodo-campo .seletor-mes-atual span{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tdl-periodo-campo .seletor-mes-atual svg{color:var(--ink-muted);flex:none;}
+.tdl-periodo-ate{flex:none;color:var(--ink-muted);font-size:var(--fs-13,13px);}
+.tdl-periodo-campo .seletor-mes-pop{left:0;top:auto;bottom:calc(100% + 6px);z-index:40;background:var(--surface-2);-webkit-backdrop-filter:none;backdrop-filter:none;border:1px solid var(--border);}
+.tdl-periodo-linha > .btn{flex:none;height:36px;}
+@media (max-width:560px){.tdl-periodo-linha{flex-direction:column;align-items:stretch;}.tdl-periodo-campo{flex:none;}.tdl-periodo-campo .seletor-mes-atual > svg:first-child{display:none;}}
 .tdl-balancete{margin-top:10px;border:1px solid var(--border);border-radius:10px;padding:10px 10px 8px;display:flex;flex-direction:column;gap:8px;}
 .tdl-balancete-topo{display:flex;align-items:center;gap:8px;min-width:0;}
 .tdl-balancete-topo > svg{width:16px;height:16px;flex:none;color:var(--ink-muted);}

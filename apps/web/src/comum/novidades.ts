@@ -158,6 +158,8 @@ export const NOVIDADES = {
   'abas-no-cabecalho': { desde: '11/12/2026', aprovada: false },
   /** o check na sintética do balancete: todas as contas dela vão para o checklist, com ela de título (Vitor, 11/12/2026): só no dev */
   'grupo-no-checklist': { desde: '11/12/2026', aprovada: false },
+  /** o período do balancete numa linha só, com os meses num campo (Vitor, 11/12/2026: "Feio demais, melhora isso"): só no dev */
+  'periodo-do-balancete': { desde: '11/12/2026', aprovada: false },
   /** o aviso pronto sai sem o nome de quem publicou, só com a data e a hora (Vitor, 11/12/2026: "normalmente e a direcao que manda") */
   'aviso-sem-nome': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "Pode publicar")
   /** reimportar o balancete no checklist, com o aviso de que os checks se perdem (Vitor, 11/12/2026): só no dev */

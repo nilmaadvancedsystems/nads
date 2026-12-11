@@ -5,6 +5,7 @@
 import { formatos } from '@nads/core';
 import { BotaoIcone, Icone, MenuSuspenso, SeletorMes, type ItemMenu } from '@nads/ui';
 import { useRef, useState } from 'react';
+import { useNovidade } from '../../../../../comum/novidades';
 import { MarcaAlterdata } from '../../../etapas/conferencia/telas/importacao/partes/MarcaAlterdata';
 import { RoboDoFiscal } from '../../../etapas/conferencia/telas/importacao/partes/RoboDoFiscal';
 import { ACEITAR_BALANCETE, type BalanceteNoChecklistVm } from './useBalanceteNoChecklist';
@@ -57,8 +58,27 @@ export function BotaoDoBalancete({ vm }: { vm: BalanceteNoChecklistVm }) {
 /** a pergunta do período do botão Vitor: de e até, no seletor de mês do nads, e o Puxar */
 function PeriodoDoVitor({ vm }: { vm: BalanceteNoChecklistVm }) {
   const v = vm.vitor;
+  const novo = useNovidade('periodo-do-balancete');
   if (!v?.perguntando) return null;
   const [inicio, fim] = v.perguntando;
+  // numa linha só (a novidade 'periodo-do-balancete'): os dois meses num campo, e um botão verde só, o Puxar
+  if (novo) return (
+    <section className="tdl-balancete tdl-balancete-periodo em-linha" aria-label="Período do balancete">
+      <header className="tdl-balancete-topo">
+        <MarcaAlterdata tamanho={16} />
+        <strong>Balancete do Alterdata</strong>
+        <BotaoIcone pequeno icone="x" titulo="Fechar sem puxar" onClick={v.cancelarPergunta} />
+      </header>
+      <div className="tdl-periodo-linha">
+        <div className="tdl-periodo-campo" role="group" aria-label="De um mês até o outro" title="O saldo é o do fim do período">
+          <SeletorMes rotulo="Primeiro mês do balancete" valor={inicio} onMudar={v.setInicio} max={v.maxMes} />
+          <span className="tdl-periodo-ate">até</span>
+          <SeletorMes rotulo="Último mês do balancete" valor={fim} onMudar={v.setFim} max={v.maxMes} />
+        </div>
+        <button type="button" className="btn btn-primary" onClick={v.puxar}>Puxar</button>
+      </div>
+    </section>
+  );
   return (
     <section className="tdl-balancete tdl-balancete-periodo" aria-label="Período do balancete">
       <header className="tdl-balancete-topo">
