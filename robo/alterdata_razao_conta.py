@@ -2189,6 +2189,7 @@ def dividir_partida(h):
         desistir('o botão Múltiplos não virou a tela em múltiplo (sem o "Total Geral")')
     contar_tela(f, 'o lançamento depois do Múltiplos')
     # 2. o Total Geral = o total do lançamento (o Gravar só habilita com ele)
+    fmt = (lambda v: sem_milhar(v)) if lugar(f, 'total') else com_milhar
     cx_t = [x for x in [caixa_do_total_geral(f)] if x is not None]
     if not cx_t:
         desistir('não achei a caixa do Total Geral')
@@ -2196,7 +2197,8 @@ def dividir_partida(h):
     if not cx_v or caixa(cx_v) == caixa(cx_t[0]) or janela_da_caixa(cx_v) == janela_da_caixa(cx_t[0]):
         desistir('no múltiplo, não achei a caixa do valor da partida separada da do Total Geral')
     if total_geral(f) != total:
-        erro = digitar_na_caixa(f, cx_t[0], com_milhar(total), 'Total Geral')
+        # a tela nova lê o ponto do milhar como a vírgula (12/12/2026: "16.502,00" ficou 16,50): nela, o valor sem o milhar
+        erro = digitar_na_caixa(f, cx_t[0], fmt(total), 'Total Geral')
         if erro or total_geral(f) != total:
             desistir('o Total Geral não ficou ' + total + ' (' + (erro or 'ficou ' + (total_geral(f) or 'vazio')) + ')')
     # 3. as partidas que o Múltiplos fez do lançamento simples: a devedora antiga e o banco, as duas com o total
@@ -2209,7 +2211,7 @@ def dividir_partida(h):
         desistir('depois do Múltiplos, as partidas não são D ' + deb0 + ' ' + total + ' e C ' + banco + ' ' + total + ' ('
                  + '; '.join(p['lado'] + ' ' + p['conta'] + ' ' + p['valor'] for p in (antes or []))[:300] + ')')
     # 4. a partida da devedora antiga fica com o valor dela (o banco não é tocado)
-    trocar_partida(f, deb0, total, valor_novo=com_milhar(v0), desistir=desistir)
+    trocar_partida(f, deb0, total, valor_novo=fmt(v0), desistir=desistir)
     # 5. as partidas novas, cada uma no fim da lista (a seta para baixo na última abre uma partida em branco): a devedora e o valor
     feitas = [dict(p) for p in antes]
     for p in feitas:
@@ -2228,7 +2230,7 @@ def dividir_partida(h):
         if not erro:
             time.sleep(.8)
             cx_v = caixa_em(f, *lugar(f, 'valor'))
-            erro = digitar_na_caixa(f, cx_v, com_milhar(x['valor']), 'valor') if cx_v else 'não achei a caixa do valor'
+            erro = digitar_na_caixa(f, cx_v, fmt(x['valor']), 'valor') if cx_v else 'não achei a caixa do valor'
         if erro:
             desistir('na partida nova D ' + x['debito'] + ': ' + erro)
         time.sleep(.8)
