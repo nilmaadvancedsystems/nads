@@ -2279,6 +2279,19 @@ def dividir_na_tela_nova(f, h, plano, banco, deb0, total, v0, novas, itens_, fmt
         clique(nm)
         mouse.click(coords=meio(b))
         time.sleep(.9)
+        for _ in range(3):
+            ms = mensagens()
+            if not ms:
+                break
+            m = ms[0]
+            # a "Confirmação" do Mês/Ano do lançamento diferente do de processamento (12/12/2026, no Gravar partida; o Vitor, 03/12/2026:
+            # "é só você clicar sim"), como no esperar_gravar
+            if norm(win32gui.GetWindowText(m) or '') == 'confirmacao' and botao_win32(m, 'Sim'):
+                diag('no "' + nm + '", a Confirmação: Sim')
+                clique('Sim (Confirmação)')
+                win32gui.PostMessage(botao_win32(m, 'Sim'), win32con.BM_CLICK, 0, 0)
+                time.sleep(1)
+                continue
         for m in mensagens():
             t = texto_da_mensagem(m)
             # a pergunta do "Gravar partida" (12/12/2026) veio só com o título "Confirmação": a foto com a pergunta na tela e tudo o
