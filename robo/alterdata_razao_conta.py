@@ -2281,8 +2281,15 @@ def dividir_na_tela_nova(f, h, plano, banco, deb0, total, v0, novas, itens_, fmt
         time.sleep(.9)
         for m in mensagens():
             t = texto_da_mensagem(m)
+            # a pergunta do "Gravar partida" (12/12/2026) veio só com o título "Confirmação": a foto com a pergunta na tela e tudo o
+            # que a janela tem, antes do Não
+            try:
+                diag('a pergunta no "' + nm + '": ' + ' | '.join(tipo(e) + '/' + classe(e) + '"' + nome(e)[:80] + '"' for e in itens(m))[:900])
+            except Exception:
+                pass
+            ft = foto_da_tela('pergunta')
             responder_nao(m)
-            desistir('o Contábil avisou no "' + nm + '": ' + t)
+            desistir('o Contábil perguntou no "' + nm + '": ' + t + (' · foto ' + ft if ft else ''))
 
     def abrir(i):
         g = lista_de_partidas(f)
