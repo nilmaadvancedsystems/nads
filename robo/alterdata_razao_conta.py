@@ -2351,12 +2351,13 @@ def dividir_na_tela_nova(f, h, plano, banco, deb0, total, v0, novas, itens_, fmt
         if pb['conta'] != '/' or sem_milhar(pb['valor']).strip('0,'):
             desistir('os campos não ficaram em branco para a partida nova (veio ' + json.dumps(pb, ensure_ascii=False) + ')')
         passo('partida nova: D ' + x['debito'] + ' ' + x['valor'])
-        cx_d = caixa_em(f, *lugar(f, 'debito'))
-        erro = digitar_na_caixa(f, cx_d, x['debito'], 'conta devedora') if cx_d else 'não achei a caixa da conta devedora'
+        # na tela nova, o Valor vem antes da conta (12/12/2026: a devedora digitada com o Valor em 0,00 deu "Aviso")
+        cx_v = caixa_em(f, *lugar(f, 'valor'))
+        erro = digitar_na_caixa(f, cx_v, fmt(x['valor']), 'valor') if cx_v else 'não achei a caixa do valor'
         if not erro:
             time.sleep(.8)
-            cx_v = caixa_em(f, *lugar(f, 'valor'))
-            erro = digitar_na_caixa(f, cx_v, fmt(x['valor']), 'valor') if cx_v else 'não achei a caixa do valor'
+            cx_d = caixa_em(f, *lugar(f, 'debito'))
+            erro = digitar_na_caixa(f, cx_d, x['debito'], 'conta devedora') if cx_d else 'não achei a caixa da conta devedora'
         if erro:
             desistir('na partida nova D ' + x['debito'] + ': ' + erro)
         time.sleep(.6)
