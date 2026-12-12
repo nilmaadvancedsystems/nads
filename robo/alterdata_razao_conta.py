@@ -2201,6 +2201,9 @@ def dividir_partida(h):
         erro = digitar_na_caixa(f, cx_t[0], fmt(total), 'Total Geral')
         if erro or total_geral(f) != total:
             desistir('o Total Geral não ficou ' + total + ' (' + (erro or 'ficou ' + (total_geral(f) or 'vazio')) + ')')
+    if lugar(f, 'total'):
+        dividir_na_tela_nova(f, h, plano, banco, deb0, total, v0, novas, itens_, fmt, desistir)
+        return
     # 3. as partidas que o Múltiplos fez do lançamento simples: a devedora antiga e o banco, as duas com o total
     if lista_de_partidas(f) is None:
         desistir('no múltiplo, não achei a lista das partidas')
@@ -2259,6 +2262,97 @@ def dividir_partida(h):
     atualizar_consulta(h)
     passo('gravado: ' + plano)
     fim(ok=True, consultado=True, alterado=True, nomeConta=nome_banco)
+
+
+def dividir_na_tela_nova(f, h, plano, banco, deb0, total, v0, novas, itens_, fmt, desistir):
+    """O Dividir na tela nova do lançamento (12/12/2026, a 49): no múltiplo, a lista das partidas não põe a partida nos campos com um
+    clique; a partida abre com o duplo clique na linha, muda nos campos e volta para a lista com o "Gravar partida" (o "Cancelar
+    partida" larga sem mudar). A partida nova: os campos em branco, a devedora, o valor e o "Gravar partida". Antes do Gravar, abre
+    cada linha de novo para conferir tudo; fora do pedido, fecha sem gravar."""
+    def botao(nm):
+        return next((e for e in itens(f) if tipo(e) == 'Button' and norm(nome(e)).replace('&', '') == nm), None)
+
+    def apertar(nm):
+        b = botao(nm)
+        if not b or not b.is_enabled():
+            desistir('o botão "' + nm + '" não está na tela (ou está apagado)')
+        clique(nm)
+        mouse.click(coords=meio(b))
+        time.sleep(.9)
+        for m in mensagens():
+            t = texto_da_mensagem(m)
+            responder_nao(m)
+            desistir('o Contábil avisou no "' + nm + '": ' + t)
+
+    def abrir(i):
+        g = lista_de_partidas(f)
+        if g is None:
+            desistir('no múltiplo, não achei a lista das partidas')
+        k = escala(FORM['h'] if FORM.get('h') and win32gui.IsWindow(FORM['h']) else f)
+        l, t, r, b = caixa(g)
+        clique('partida ' + str(i + 1) + ' da lista')
+        mouse.double_click(coords=(l + int(60 * k), t + int(57 * k) + int(40 * k) * i))
+        time.sleep(.9)
+        return partida_atual(f)
+
+    def ler_todas(n):
+        r_ = []
+        for i in range(n):
+            p = abrir(i)
+            r_.append(p)
+            if botao('cancelar partida') and botao('cancelar partida').is_enabled():
+                apertar('cancelar partida')
+        return r_
+
+    chave = lambda ps: sorted((p['lado'], p['conta'], sem_milhar(p['valor'])) for p in (ps or []))
+    antes = ler_todas(2)
+    diag('as partidas depois do Múltiplos (tela nova): ' + json.dumps(antes, ensure_ascii=False)[:600])
+    if chave(antes) != sorted([('C', banco, total), ('D', deb0, total)]):
+        desistir('depois do Múltiplos, as partidas não são D ' + deb0 + ' ' + total + ' e C ' + banco + ' ' + total + ' ('
+                 + '; '.join(p['lado'] + ' ' + p['conta'] + ' ' + p['valor'] for p in (antes or []))[:300] + ')')
+    # a devedora antiga fica com o valor dela
+    i0 = next(i for i, p in enumerate(antes) if p['lado'] == 'D')
+    if abrir(i0) != antes[i0]:
+        desistir('a partida da devedora ' + deb0 + ' não abriu nos campos')
+    passo('partida D ' + deb0 + ': ' + total + ' → ' + v0)
+    erro = digitar_na_caixa(f, caixa_em(f, *lugar(f, 'valor')), fmt(v0), 'valor')
+    if erro:
+        desistir('na partida D ' + deb0 + ': ' + erro)
+    apertar('gravar partida')
+    # as partidas novas
+    for x in novas:
+        pb = partida_atual(f)
+        if pb['conta'] != '/' or sem_milhar(pb['valor']).strip('0,'):
+            desistir('os campos não ficaram em branco para a partida nova (veio ' + json.dumps(pb, ensure_ascii=False) + ')')
+        passo('partida nova: D ' + x['debito'] + ' ' + x['valor'])
+        cx_d = caixa_em(f, *lugar(f, 'debito'))
+        erro = digitar_na_caixa(f, cx_d, x['debito'], 'conta devedora') if cx_d else 'não achei a caixa da conta devedora'
+        if not erro:
+            time.sleep(.8)
+            cx_v = caixa_em(f, *lugar(f, 'valor'))
+            erro = digitar_na_caixa(f, cx_v, fmt(x['valor']), 'valor') if cx_v else 'não achei a caixa do valor'
+        if erro:
+            desistir('na partida nova D ' + x['debito'] + ': ' + erro)
+        time.sleep(.6)
+        pn = partida_atual(f)
+        if (pn['lado'], pn['conta'], sem_milhar(pn['valor'])) != ('D', x['debito'], x['valor']):
+            desistir('a partida nova não ficou D ' + x['debito'] + ' ' + x['valor'] + ' (ficou ' + json.dumps(pn, ensure_ascii=False) + ')')
+        apertar('gravar partida')
+    # a conferência de tudo antes do Gravar
+    esperado = [('C', banco, total)] + [('D', x['debito'], x['valor']) for x in itens_]
+    depois = ler_todas(len(esperado))
+    diag('as partidas antes do Gravar (tela nova): ' + json.dumps(depois, ensure_ascii=False)[:600])
+    if chave(depois) != sorted(esperado):
+        desistir('as partidas não ficaram como pedi (' + '; '.join(p['lado'] + ' ' + p['conta'] + ' ' + p['valor'] for p in (depois or []))[:300] + ')')
+    if total_geral(f) != total:
+        desistir('o Total Geral mudou para ' + (total_geral(f) or 'vazio') + ' (o total é ' + total + ')')
+    g = botao('gravar')
+    if not g or not g.is_enabled():
+        desistir('o Gravar não habilitou (débitos, créditos e Total Geral não batem na tela)')
+    gravar_agora(f, desistir)
+    atualizar_consulta(h)
+    passo('gravado: ' + plano)
+    fim(ok=True, consultado=True, alterado=True, nomeConta='')
 
 
 def gravar_agora(f, desistir):
