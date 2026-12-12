@@ -2291,9 +2291,15 @@ def dividir_na_tela_nova(f, h, plano, banco, deb0, total, v0, novas, itens_, fmt
         k = escala(FORM['h'] if FORM.get('h') and win32gui.IsWindow(FORM['h']) else f)
         l, t, r, b = caixa(g)
         clique('partida ' + str(i + 1) + ' da lista')
-        mouse.double_click(coords=(l + int(60 * k), t + int(57 * k) + int(40 * k) * i))
-        time.sleep(.9)
-        return partida_atual(f)
+        xy = (l + int(60 * k), t + int(57 * k) + int(40 * k) * i)
+        # o primeiro duplo clique depois de digitar no Total geral só põe o foco na lista (12/12/2026): vazio, clica de novo
+        for _ in range(3):
+            mouse.double_click(coords=xy)
+            time.sleep(.9)
+            p = partida_atual(f)
+            if p['lado'] != '?':
+                return p
+        return p
 
     def ler_todas(n):
         r_ = []
