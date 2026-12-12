@@ -2325,6 +2325,8 @@ def dividir_na_tela_nova(f, h, plano, banco, deb0, total, v0, novas, itens_, fmt
         r_ = []
         for i in range(n):
             p = abrir(i)
+            if r_ and p == r_[-1]:
+                diag('a linha ' + str(i + 1) + ' da lista repetiu a anterior (linha vazia?)')
             r_.append(p)
             if botao('cancelar partida') and botao('cancelar partida').is_enabled():
                 apertar('cancelar partida')
@@ -2364,7 +2366,18 @@ def dividir_na_tela_nova(f, h, plano, banco, deb0, total, v0, novas, itens_, fmt
         pn = partida_atual(f)
         if (pn['lado'], pn['conta'], sem_milhar(pn['valor'])) != ('D', x['debito'], x['valor']):
             desistir('a partida nova não ficou D ' + x['debito'] + ' ' + x['valor'] + ' (ficou ' + json.dumps(pn, ensure_ascii=False) + ')')
-        apertar('gravar partida')
+        # o clique no "Gravar partida" com o cursor na conta só valida a conta (12/12/2026: a partida nova não entrou na lista):
+        # Tab para sair da conta e, se os campos não limparem, o Gravar partida de novo
+        keyboard.send_keys('{TAB}')
+        time.sleep(.6)
+        for _ in range(3):
+            apertar('gravar partida')
+            pz = partida_atual(f)
+            diag('depois do Gravar partida (nova): ' + json.dumps(pz, ensure_ascii=False))
+            if pz['conta'] == '/' or not sem_milhar(pz['valor']).strip('0,'):
+                break
+        else:
+            desistir('a partida nova D ' + x['debito'] + ' não entrou na lista (o Gravar partida não limpou os campos)')
     # a conferência de tudo antes do Gravar
     esperado = [('C', banco, total)] + [('D', x['debito'], x['valor']) for x in itens_]
     depois = ler_todas(len(esperado))
