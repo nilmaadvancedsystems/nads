@@ -1755,7 +1755,7 @@ def sem_milhar(v):
 
 
 def _lido(f):
-    r = {k: valor(caixa_em(f, *xy) or f) for k, xy in (('data', (196, 98)), ('valor', (668, 98)), ('debito', (28, 254)), ('credito', (28, 334)))}
+    r = {k: valor(caixa_em(f, *lugar(f, k)) or f) for k in ('data', 'valor', 'debito', 'credito')}
     r['valor'] = sem_milhar(r['valor'])
     return r
 
@@ -1882,24 +1882,65 @@ def total_pedido(vl):
     return vt
 
 
-def eh_multiplo(f):
-    t = norm(win32gui.GetWindowText(f) or '')
-    if 'multipl' in t:
-        return True
+# A tela nova do lançamento (TfrmEdicaoLancLoteNew, 12/12/2026, a 49: o Dividir dos DARFs de IRPJ/CSLL parava com "o botão Múltiplos
+# não virou a tela em múltiplo"): virou, mas o "Total geral" não tem nome no UI Automation, e no múltiplo os campos mudam de lugar
+# (o Valor desce para baixo da Data, entra a linha do Lançamento automático e a devedora, a credora e o histórico descem). O múltiplo
+# se reconhece pelo botão "Gravar partida" (ou o Múltiplos apagado); os lugares dos campos, pela foto da tela (a escala da consulta).
+LUGARES = {
+    False: {'data': (196, 98), 'valor': (668, 98), 'debito': (28, 254), 'credito': (28, 334), 'total': None},
+    True: {'data': (196, 98), 'valor': (28, 180), 'debito': (28, 338), 'credito': (28, 418), 'total': (386, 98)},
+}
+_MULTI = {}
+
+
+def tela_multipla(f, de_novo=False):
+    """A tela do lançamento está em múltiplo? (o Gravar partida na tela, ou o botão Múltiplos apagado); guardado por janela."""
+    if not de_novo and f in _MULTI:
+        return _MULTI[f]
     try:
         its = itens(f)
     except Exception:
         return False
-    return any(norm(nome(e)).startswith('total geral') for e in its)
+    sim = False
+    for e in its:
+        n = norm(nome(e)).replace('&', '')
+        if tipo(e) == 'Button' and (n == 'gravar partida' or (n in ('multiplos', 'multiplo') and not e.is_enabled())):
+            sim = True
+            break
+    if not sim:
+        sim = any(norm(nome(e)).startswith('total geral') for e in its)
+    _MULTI[f] = sim
+    return sim
+
+
+def lugar(f, campo):
+    # só a tela nova muda os campos de lugar no múltiplo; a antiga segue como era
+    nova = (win32gui.GetClassName(f) or '').startswith('TfrmEdicaoLancLoteNew') if win32gui.IsWindow(f) else False
+    return LUGARES[bool(_MULTI.get(f, False)) and nova][campo]
+
+
+def eh_multiplo(f):
+    t = norm(win32gui.GetWindowText(f) or '')
+    if 'multipl' in t:
+        _MULTI[f] = True
+        return True
+    return tela_multipla(f, de_novo=True)
+
+
+def caixa_do_total_geral(f):
+    its = itens(f)
+    rot = rotulo_achado(its, 'Total Geral')
+    cx = entradas_ao_lado(its, rot, 1) if rot else []
+    if cx:
+        return cx[0]
+    if _MULTI.get(f) and lugar(f, 'total'):
+        return caixa_em(f, *lugar(f, 'total'))
+    return None
 
 
 def total_geral(f):
-    its = itens(f)
-    rot = rotulo_achado(its, 'Total Geral')
-    if not rot:
-        return ''
-    cx = entradas_ao_lado(its, rot, 1)
-    return sem_milhar(valor_da_caixa(cx[0], its)) if cx else ''
+    cx = caixa_do_total_geral(f)
+    return sem_milhar(valor_da_caixa(cx, itens(f))) if cx is not None else ''
 
 
 def lista_de_partidas(f):
@@ -1985,10 +2026,10 @@ def trocar_partida(f, conta_antes, valor_partida, conta_nova='', valor_novo='', 
     passo('partida ' + str(n + 1) + ' de ' + str(len(antes)) + ' do múltiplo: ' + lado + ' ' + conta_antes + ' ' + valor_partida
           + (' → conta ' + conta_nova if conta_nova else '') + (' → valor ' + valor_novo if valor_novo else ''))
     if conta_nova:
-        cx = caixa_em(f, 28, 254) if lado == 'D' else caixa_em(f, 28, 334)
+        cx = caixa_em(f, *lugar(f, 'debito')) if lado == 'D' else caixa_em(f, *lugar(f, 'credito'))
         erro = digitar_na_caixa(f, cx, conta_nova, 'conta devedora' if lado == 'D' else 'conta credora') if cx else 'não achei a caixa da conta'
     else:
-        cx = caixa_em(f, 668, 98)
+        cx = caixa_em(f, *lugar(f, 'valor'))
         erro = digitar_na_caixa(f, cx, valor_novo, 'valor') if cx else 'não achei a caixa do valor'
     if erro:
         desistir('na partida do múltiplo: ' + erro)
@@ -2141,18 +2182,17 @@ def dividir_partida(h):
         responder_nao(m)
         desistir('o Contábil avisou no Múltiplos: ' + t)
     limite = time.time() + 6
+    _MULTI.pop(f, None)
     while time.time() < limite and not eh_multiplo(f):
         time.sleep(.5)
     if not eh_multiplo(f):
         desistir('o botão Múltiplos não virou a tela em múltiplo (sem o "Total Geral")')
     contar_tela(f, 'o lançamento depois do Múltiplos')
     # 2. o Total Geral = o total do lançamento (o Gravar só habilita com ele)
-    its = itens(f)
-    rot = rotulo_achado(its, 'Total Geral')
-    cx_t = entradas_ao_lado(its, rot, 1) if rot else []
+    cx_t = [x for x in [caixa_do_total_geral(f)] if x is not None]
     if not cx_t:
         desistir('não achei a caixa do Total Geral')
-    cx_v = caixa_em(f, 668, 98)
+    cx_v = caixa_em(f, *lugar(f, 'valor'))
     if not cx_v or caixa(cx_v) == caixa(cx_t[0]) or janela_da_caixa(cx_v) == janela_da_caixa(cx_t[0]):
         desistir('no múltiplo, não achei a caixa do valor da partida separada da do Total Geral')
     if total_geral(f) != total:
@@ -2183,11 +2223,11 @@ def dividir_partida(h):
         if pb['conta'] != '/' or sem_milhar(pb['valor']).strip('0,'):
             desistir('a seta para baixo no fim da lista não abriu uma partida em branco (veio ' + json.dumps(pb, ensure_ascii=False) + ')')
         passo('partida nova: D ' + x['debito'] + ' ' + x['valor'])
-        cx_d = caixa_em(f, 28, 254)
+        cx_d = caixa_em(f, *lugar(f, 'debito'))
         erro = digitar_na_caixa(f, cx_d, x['debito'], 'conta devedora') if cx_d else 'não achei a caixa da conta devedora'
         if not erro:
             time.sleep(.8)
-            cx_v = caixa_em(f, 668, 98)
+            cx_v = caixa_em(f, *lugar(f, 'valor'))
             erro = digitar_na_caixa(f, cx_v, com_milhar(x['valor']), 'valor') if cx_v else 'não achei a caixa do valor'
         if erro:
             desistir('na partida nova D ' + x['debito'] + ': ' + erro)
