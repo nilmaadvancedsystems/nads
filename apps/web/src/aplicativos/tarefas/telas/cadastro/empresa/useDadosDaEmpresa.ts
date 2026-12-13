@@ -349,7 +349,10 @@ export function useDadosDaEmpresa(rota: string) {
       async desativar() {
         if (c.carregando || c.cadastro.inativa) return;
         const motivo = situacaoNaReceita && situacaoNaReceita !== 'ATIVA'
-          ? situacaoNaReceita + (desdeNaReceita ? ' desde ' + desdeNaReceita : '') + ' na Receita' : 'Desativada no nads';
+          ? situacaoNaReceita + (desdeNaReceita ? ' desde ' + desdeNaReceita : '') + ' na Receita'
+          // ativa na Receita: a empresa que saiu da cartela de clientes (Vitor, 11/12/2026: "desabilita a empresa 521… saiu da cartela
+          // de clientes… mas deixa os historicos")
+          : 'Saiu da cartela de clientes';
         const ok = await modal<boolean>({ icone: 'alert', titulo: 'Desativar ' + (c.empresa?.nome || 'a empresa') + '?',
           texto: 'Ela sai das listas, das rotinas e dos robôs (o Entregas também). O cadastro e o histórico ficam, e dá para reativar aqui.',
           botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Desativar', valor: true, variante: 'btn-danger' }] });

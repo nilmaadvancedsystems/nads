@@ -181,6 +181,13 @@ export function DadosDaEmpresa({ rota }: { rota: string }) {
           {d.pode && <BotaoAcao className="btn btn-sm" onClick={() => { void d.reativar(); }}>Reativar</BotaoAcao>}
         </div>
       )}
+      {/* a empresa que saiu da cartela de clientes, ainda ativa na Receita (11/12/2026): o Desativar também, para admin e diretor; o
+          cadastro e o histórico ficam */}
+      {d.pode && !d.inativa && !d.sugerida && (
+        <div className="btn-row" style={{ justifyContent: 'flex-end', marginBottom: 8 }}>
+          <BotaoAcao className="btn btn-sm btn-outline cad-desativar" onClick={() => { void d.desativar(); }}><Icone nome="lixeira" />Desativar (saiu da cartela)</BotaoAcao>
+        </div>
+      )}
       {/* a identificação com o que a Receita diz na mesma grade e o Consultar na Receita no topo (26/11/2026: "Coloca isso tudo
           dentro de identificacao"); o retrato é o do vigia do Entregas (toda semana) ou o gravado aqui (17/11/2026) */}
       <Identificacao vm={vm}
