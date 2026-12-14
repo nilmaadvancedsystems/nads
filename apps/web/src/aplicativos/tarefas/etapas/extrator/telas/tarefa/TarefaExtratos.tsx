@@ -327,7 +327,7 @@ function SubindoAoDrive() {
 function DriveDoSemMovimento({ subindo, arquivo }: { subindo: boolean; arquivo: { nome: string } | null }) {
   if (subindo) return <SubindoAoDrive />;
   if (!arquivo) return null;
-  return <span className="icon-btn icon-btn-sm imp-btn imp-drive" title={'Arquivado no Drive: ' + arquivo.nome} aria-label="Arquivado no Drive"><LogoDrive /></span>;
+  return <span className="icon-btn icon-btn-sm imp-btn imp-drive" title={'Arquivado no Drive: ' + arquivo.nome} aria-label="Arquivado no Drive"><LogoDrive cor /></span>;
 }
 
 function MesesDoBanco({ meses, competencia, soltar, buscandoMes, travado, aceitarExtrato, aceitarRazao, onMes, onArquivos, onExcluir, onDrive, onSelecionar, onEmail, onVer, onVerImportado, onSemMovimento, naTarefa, puxados, subindo, semMovimentoDoDrive , roboDoRazao}: {
