@@ -74,6 +74,13 @@ export function MinhasEmpresas() {
     ? { rotulo: <span className="item-com-detalhe">{rotulo}<small>{detalhe}</small></span> }
     : { rotulo, dica: detalhe };
 
+  const menuDaSituacao = (
+    <MenuSuspenso icone={vm.novaBarra ? 'checkCircle' : undefined} rotulo={vm.situacao ? vm.rotuloSituacao : 'Situação'} titulo="Situação" direita
+      className={'btn btn-outline' + (vm.situacao ? ' ativo' : '')}
+      itens={[{ rotulo: 'Todas', marcado: !vm.situacao, onClick: () => vm.setSituacao('') },
+        ...vm.situacoes.map(s => ({ rotulo: s.rotulo, marcado: s.valor === vm.situacao, onClick: () => vm.setSituacao(s.valor) }))]} />
+  );
+
   if (!vm.temRotina) return <EmDesenvolvimento nome={'A rotina do ' + (vm.departamento === 'fiscal' ? 'Fiscal' : 'Departamento Pessoal')} />;
   return (
     <section>
@@ -98,6 +105,8 @@ export function MinhasEmpresas() {
         {/* "Mostrar apenas as minhas" (26/11/2026): esconde as empresas de outra pessoa (a novidade 'apenas-as-minhas') */}
         {/* o filtro de responsável (14/12/2026), no lugar do "Mostrar apenas as minhas" para quem vê a coluna Responsável */}
         {vm.comFiltroDeResponsavel && <FiltroDeResponsavel vm={vm} />}
+        {/* na barra nova, só os dois filtros: o Responsável e a Situação (Vitor, 14/12/2026: "Deixa so o filtro de responsavel e situacao") */}
+        {vm.novaBarra && menuDaSituacao}
         {vm.temOpcaoApenasMinhas && (
           <button type="button" className={'btn btn-outline' + (vm.apenasMinhas ? ' ativo' : '')} aria-pressed={vm.apenasMinhas} onClick={vm.alternarApenasMinhas}
             title={vm.apenasMinhas ? 'Mostrando só as empresas em que você é o responsável. Clique para ver todas.' : 'Mostrar só as empresas em que você é o responsável'}>
@@ -120,14 +129,9 @@ export function MinhasEmpresas() {
         {vm.departamento === 'contabil' && <button type="button" className="icon-btn" title="Configurações: os históricos do Creditor" aria-label="Configurações" onClick={() => setJanela('configuracoes')}><Icone nome="settings" /></button>}
         </div>
 
-        {/* na barra nova a busca fica à esquerda e o menu Situação sai: os números logo abaixo já filtram (14/12/2026) */}
+        {/* na barra nova a busca fica à esquerda e a Situação vai junto do Responsável (14/12/2026) */}
         {!vm.novaBarra && campoDeBusca}
-        {!vm.novaBarra && (
-          <MenuSuspenso rotulo={vm.situacao ? vm.rotuloSituacao : 'Situação'} titulo="Situação" direita
-            className={'btn btn-outline' + (vm.situacao ? ' ativo' : '')}
-            itens={[{ rotulo: 'Todas', marcado: !vm.situacao, onClick: () => vm.setSituacao('') },
-              ...vm.situacoes.map(s => ({ rotulo: s.rotulo, marcado: s.valor === vm.situacao, onClick: () => vm.setSituacao(s.valor) }))]} />
-        )}
+        {!vm.novaBarra && menuDaSituacao}
       </div>
 
       {/* as empresas por situação; clicar numa situação filtra a lista (o Progresso do mês saiu; 27/10/2026) */}

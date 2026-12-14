@@ -111,7 +111,10 @@ export function useMinhasEmpresas() {
   // ocultar empresas e fixar o filtro (10/12/2026): o sênior, o diretor e o dono, no Contábil; guardado na conta (filtroSalvo.ts)
   const pessoal = useRepoPessoal();
   const op = useOperador().operador;
-  const comFiltroSalvo = podeFiltrar(dep, op?.nivel);
+  // na barra nova o botão Filtro saiu (Vitor, 14/12/2026: "Deixa so o filtro de responsavel e situacao", "remove isso aqui"): sem
+  // ele, nada fica oculto e o filtro fixo não entra, para nenhuma empresa sumir sem ter como mostrar de novo. O que a pessoa
+  // guardou continua na conta (sem a novidade, volta como era)
+  const comFiltroSalvo = podeFiltrar(dep, op?.nivel) && !novaBarra;
   const guardado = comFiltroSalvo ? pessoal.preferencia(PREFERENCIA_DO_FILTRO) : '';
   // a mudança vale na hora; o banco confirma depois (sem internet, fica até sair da tela)
   const [local, setLocal] = useState<FiltroSalvo | null>(null);
