@@ -30,6 +30,13 @@ export function pessoaDoResponsavel(nome: string, equipe: readonly usuarios.Usua
 }
 
 const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const mesmoDia = (a: string, b: string) => new Date(a).toDateString() === new Date(b).toDateString();
+/** "vista às 10:12" (no mesmo dia da cobrança) ou "vista em 15/12, 10:12"; "não vista" */
+const textoDoVisto = (c: { em: string; vistaEm?: string }) => (!c.vistaEm ? 'não vista' : mesmoDia(c.em, c.vistaEm) ? 'vista às ' + hora(c.vistaEm) : 'vista em ' + quando(c.vistaEm));
+
+/** Uma cobrança no histórico da empresa (Vitor, 14/12/2026: "deixa um historico de cobranca tbm, se foi visualizada a notificacao"). */
+export interface CobrancaNoHistorico { id: string; em: string; quando: string; por: string; para: string; vista: string; vistaEm: string | null }
 
 /** O responsável fiscal no filtro: a chave (o uid, ou "sem:nome" sem login) e o nome que aparece. */
 export interface FiscalDaEmpresa { chave: string; rotulo: string }
@@ -68,7 +75,8 @@ export function useCobrancaDaReinf(competencia: string, prontos: boolean) {
 
   /** o que a linha mostra: a última cobrança e se dá para cobrar agora */
   function daLinha(c: ClienteDaCobranca) {
-    if (!ligada || !c.reinfPendente) return null;
+    // transmitida, a linha ainda mostra a última cobrança e o histórico (sem o cobrar)
+    if (!ligada || (!c.reinfPendente && !t.cobrancasDaReinf(c.ex).length)) return null;
     const ultima = t.ultimaCobrancaDaReinf(c.ex);
     const { nome, pessoa } = paraQuem(c);
     const porque = !eu ? 'Entre com a sua conta para cobrar.' : t.porqueNaoCobrarReinf(c.ex, pessoa?.uid || '', new Date())
@@ -76,11 +84,20 @@ export function useCobrancaDaReinf(competencia: string, prontos: boolean) {
     return {
       /** "REINF cobrada de Gustavo.S por Savio em 14/12 10:30" (vazio = ninguém cobrou) */
       ultima: ultima ? 'REINF cobrada de ' + ultima.para + ' por ' + ultima.por + ' em ' + quando(ultima.em) : '',
+      /** "vista às 10:12" / "não vista" (da última) */
+      vista: ultima ? textoDoVisto(ultima) : '',
+      vistaOk: !!ultima?.vistaEm,
+      /** todas as cobranças da REINF do mês, a mais nova primeiro */
+      historico: historicoDe(c.ex),
       vezes: t.cobrancasDaReinf(c.ex).length,
       para: pessoa?.nome || nome || '',
       pode: !porque,
       dica: porque || 'Cobrar de ' + pessoa!.nome + ' a REINF de ' + t.rotuloCompetencia(competencia) + ' (prazo ' + prazo + ')',
     };
+  }
+
+  function historicoDe(ex: t.Execucao | null): CobrancaNoHistorico[] {
+    return t.cobrancasDaReinf(ex).reverse().map(x => ({ id: x.id, em: x.em, quando: quando(x.em), por: x.por, para: x.para, vista: textoDoVisto(x), vistaEm: x.vistaEm || null }));
   }
 
   /** grava a cobrança de um cliente; devolve o nome cobrado ('' = não deu) */
@@ -127,7 +144,8 @@ export function useCobrancaDaReinf(competencia: string, prontos: boolean) {
           /** o nome do Cadastro, quando não há login para ele */
           nomeNoCadastro: nome ? t.nomeDoResponsavelDoDp(nome) : '',
           /** "cobrado hoje às 09:51 por Sávio" ('' = não foi cobrada hoje) */
-          hoje: hoje ? 'Cobrado hoje às ' + new Date(hoje.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' por ' + hoje.por : '',
+          hoje: hoje ? 'Cobrado hoje às ' + hora(hoje.em) + ' por ' + hoje.por + ' · ' + textoDoVisto(hoje) : '',
+          hojeVista: !!hoje?.vistaEm,
           porque: l.pode ? '' : l.dica,
         };
       }).sort((a, b) => Number(b.pode) - Number(a.pode) || a.codigo - b.codigo);

@@ -115,7 +115,12 @@ export function usePainelDoDp(aba: AbaDoPainel = 'resumo') {
   // o filtro de Entrega (Vitor, 07/10/2026: como chega ao cliente)
   const [entrega, setEntrega] = useState<string[]>([]);
   // o filtro da REINF (04/11/2026: "coloca a opção de reinf não autoriza de autorizada nos filtros")
-  const [filtroReinf, setFiltroReinf] = useState<string[]>([]);
+  // por padrão, a tabela já abre nas não transmitidas (Vitor, 14/12/2026: "por padrao venha marcado nao transmitidas e nao
+  // marcadas"); o Resumo e o 13º ficam com todas. Quem mexe no filtro (desliga, Limpar filtros) escolhe dali em diante
+  const [filtroEscolhido, setFiltroEscolhido] = useState<string[] | null>(null);
+  const filtroReinf = filtroEscolhido ?? (cobranca.ligada && aba !== 'resumo' ? [REINF_NAO_TRANSMITIDA] : []);
+  const setFiltroReinf = (f: string[] | ((r: string[]) => string[])) => setFiltroEscolhido(typeof f === 'function' ? f(filtroReinf) : f);
+  const filtroReinfDoDecimo = filtroEscolhido ?? [];
   // o responsável fiscal (Vitor, 14/12/2026: "deixa ele filtrar por responsavel e nao transmitidas, alem da funcao de pesquisa"):
   // pelo login (uid), com a novidade da REINF ligada
   const [respFiscal, setRespFiscal] = useState<string[]>([]);
@@ -344,7 +349,7 @@ export function usePainelDoDp(aba: AbaDoPainel = 'resumo') {
         busca, responsavel, status, movimento, enquadramento, entrega, agrupamento,
         passaNaReinf: (c: { codigo: number; reinfAutorizada: boolean }) => {
           const x = todas.find(y => y.codigo === c.codigo);
-          return (!filtroReinf.length || filtroReinf.includes((x ? rotuloDaReinf(x) : null) ?? ''))
+          return (!filtroReinfDoDecimo.length || filtroReinfDoDecimo.includes((x ? rotuloDaReinf(x) : null) ?? ''))
             && (!respFiscal.length || (!!x?.fiscal && respFiscal.includes(x.fiscal.chave)));
         },
         documentoDe: (codigo: number) => documentos.get(codigo) || '',

@@ -15,6 +15,11 @@ export interface CobrancaDaReinf {
   para: string;
   /** ISO */
   em: string;
+  /**
+   * quando o responsável fiscal viu a cobrança nas Notificações (ISO; Vitor, 14/12/2026: "deixa um historico de cobranca tbm, se foi
+   * visualizada a notificacao"). Sem = não vista.
+   */
+  vistaEm?: string;
 }
 
 export const ETAPA_DA_REINF = 'dp-reinf';
@@ -66,6 +71,27 @@ export function cobrarReinf(ex: Execucao, quem: Omit<CobrancaDaReinf, 'em'>, ago
   return {
     execucao: { ...ex, cobrancasReinf: { ...(ex.cobrancasReinf || {}), [id]: cobranca } },
     evento: { tipo: 'cobranca', etapa: ETAPA_DA_REINF, por: quem.por, em, observacao: 'REINF cobrada de ' + quem.para },
+  };
+}
+
+/**
+ * O responsável fiscal viu estas cobranças (leu a notificação): grava a hora em cada uma que é dele e ainda não estava vista.
+ * null = nada a gravar.
+ */
+export function marcarCobrancasVistas(ex: Execucao, ids: readonly string[], quem: { uid: string; nome: string }, agora: Date): { execucao: Execucao; evento: Evento } | null {
+  const m = { ...(ex.cobrancasReinf || {}) };
+  const em = agora.toISOString();
+  let quantas = 0;
+  for (const id of ids) {
+    const c = m[id];
+    if (!c || c.paraUid !== quem.uid || c.vistaEm) continue;
+    m[id] = { ...c, vistaEm: em };
+    quantas++;
+  }
+  if (!quantas) return null;
+  return {
+    execucao: { ...ex, cobrancasReinf: m },
+    evento: { tipo: 'cobranca', etapa: ETAPA_DA_REINF, por: quem.nome, em, observacao: 'Cobrança da REINF vista por ' + quem.nome },
   };
 }
 

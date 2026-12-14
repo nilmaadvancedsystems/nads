@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { execucaoNova, reinfPeloFiscal } from '../regras/execucao';
-import { cobrarReinf, lembreteDaReinf, porqueNaoCobrarReinf, prazoDaReinf, reinfCobradasDe, reinfCobradasTransmitidas, ultimaCobrancaDaReinf } from './cobrancaDaReinf';
+import { cobrancasDaReinf, cobrarReinf, lembreteDaReinf, marcarCobrancasVistas, porqueNaoCobrarReinf, prazoDaReinf, reinfCobradasDe, reinfCobradasTransmitidas, ultimaCobrancaDaReinf } from './cobrancaDaReinf';
 
 const nova = () => execucaoNova('EMPRESA EXEMPLO LTDA', 900, '2026-11', 'dp');
 const quem = { porUid: 'u-dp', por: 'Savio', paraUid: 'u-fiscal', para: 'Gustavo.S' };
@@ -35,6 +35,18 @@ describe('a cobrança da REINF', () => {
     const feita = reinfPeloFiscal(cobrada, 'Gustavo.S', '', tarde).execucao;
     expect(reinfCobradasDe([feita], 'u-fiscal')).toHaveLength(0);
     expect(reinfCobradasTransmitidas([feita], 'u-dp')).toMatchObject([{ por: 'Gustavo.S' }]);
+  });
+
+  it('o histórico guarda quando o fiscal viu a cobrança; só o cobrado marca, e só uma vez', () => {
+    const um = cobrarReinf(nova(), quem, manha)!.execucao;
+    const dois = cobrarReinf(um, quem, amanha)!.execucao;
+    const ids = cobrancasDaReinf(dois).map(c => c.id);
+    expect(cobrancasDaReinf(dois).every(c => !c.vistaEm)).toBe(true);
+    expect(marcarCobrancasVistas(dois, ids, { uid: 'u-outro', nome: 'Outro' }, tarde)).toBeNull();
+    const vista = marcarCobrancasVistas(dois, ids, { uid: 'u-fiscal', nome: 'Gustavo.S' }, tarde)!;
+    expect(cobrancasDaReinf(vista.execucao).map(c => c.vistaEm)).toEqual([tarde.toISOString(), tarde.toISOString()]);
+    expect(vista.evento.observacao).toMatch(/vista por Gustavo.S/);
+    expect(marcarCobrancasVistas(vista.execucao, ids, { uid: 'u-fiscal', nome: 'Gustavo.S' }, amanha)).toBeNull();
   });
 
   it('o prazo é o dia 15 do mês seguinte (antecipa se não for dia útil)', () => {

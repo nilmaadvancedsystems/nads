@@ -9,11 +9,12 @@
 // computador saem uma vez por item (as já avisadas ficam neste navegador, por pessoa).
 import { tarefas as t } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNovidade } from '../../../comum/novidades';
 import { useRepo, useTarefasDelegadas, useVersaoDoRepo } from '../dados/repo';
 import { useEmpresasDaPessoa } from '../telas/empresas/andamento';
 import { useClientesDoDp } from '../telas/dp/useClientesDoDp';
+import { useLidasDaCaixa } from './mesa/lidasDaCaixa';
 import { caminhoDaPagina } from './navegacao';
 
 export interface ReinfNaNotificacao {
@@ -30,6 +31,8 @@ export interface ReinfNaNotificacao {
   /** a página que resolve: a REINF do Fiscal (quem foi cobrado) ou o Painel do DP (quem cobrou) */
   caminho: string;
   atrasada: boolean;
+  /** as cobranças que esta notificação mostra (a execução do DP e os ids): lida a notificação, ficam vistas */
+  cobrancas?: { ex: t.Execucao; ids: string[] }[];
 }
 
 const comp = (d: Date, k: number) => { const x = new Date(d.getFullYear(), d.getMonth() + k, 1); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); };
@@ -67,6 +70,7 @@ export function useReinfNasNotificacoes(): ReinfNaNotificacao[] {
       linha2: (atrasada ? 'O prazo venceu em ' : 'Transmita até ') + diaEMes(prazo) + (x.vezes > 1 ? ' · ' + x.vezes + 'ª cobrança' : ''),
       em: x.cobranca.em, pessoa: { uid: x.cobranca.porUid, nome: x.cobranca.por }, empresas: [nomeDaEmpresa(x.execucao)],
       caminho: caminhoDaPagina('fiscal', 'reinf') + '?competencia=' + c,
+      cobrancas: [{ ex: x.execucao, ids: t.cobrancasDaReinf(x.execucao).filter(y => y.paraUid === uid && !y.vistaEm).map(y => y.id) }],
     });
   }
   for (const x of t.reinfCobradasTransmitidas(execucoes, uid)) {
@@ -129,7 +133,7 @@ function juntar(itens: ReinfNaNotificacao[]): ReinfNaNotificacao[] {
     const competencia = k.split('|')[2];
     const linha1 = um.tipo === 'cobrada' ? quem + ' cobrou a REINF de ' + g.length + ' empresas' : quem + ' transmitiu a REINF de ' + g.length + ' empresas que você cobrou';
     fora.push({
-      ...um, id: um.id + '|' + g.length, empresas, atrasada: g.some(i => i.atrasada), linha1, curto: linha1,
+      ...um, id: um.id + '|' + g.length, empresas, cobrancas: g.flatMap(i => i.cobrancas || []), atrasada: g.some(i => i.atrasada), linha1, curto: linha1,
       linha2: (um.tipo === 'cobrada' ? um.linha2.split(' · ')[0] + ' · ' : t.rotuloCompetencia(competencia) + ' · ') + listaCurta,
       texto: linha1 + ' (' + t.rotuloCompetencia(competencia) + '): ' + empresas.join('; ') + '.' + (um.tipo === 'cobrada' ? ' ' + um.linha2.split(' · ')[0] + '. Transmita e marque em Fiscal › REINF.' : ''),
     });
@@ -152,11 +156,39 @@ function notificar(titulo: string, texto: string) {
   } catch { /* o navegador não deixou: fica o aviso na tela */ }
 }
 
+/**
+ * O visto da cobrança (Vitor, 14/12/2026: "deixa um historico de cobranca tbm, se foi visualizada a notificacao"): o lido das
+ * Notificações mora só neste navegador; quando o responsável fiscal lê (ou arquiva) a cobrança, a hora vai para a cobrança na
+ * execução do DP, e quem cobrou vê no Painel do DP.
+ */
+function useVistoDaReinf(itens: readonly ReinfNaNotificacao[], eu: { uid: string; nome: string } | null) {
+  const repo = useRepo();
+  const lidas = useLidasDaCaixa(eu?.uid || '');
+  const gravadas = useRef(new Set<string>());
+  const faltam = eu ? itens.filter(i => i.tipo === 'cobrada' && lidas.has('q' + i.id)).flatMap(i => i.cobrancas || [])
+    .filter(c => c.ids.some(id => !gravadas.current.has((c.ex.empresa + '|' + c.ex.competencia) + '|' + id))) : [];
+  const marca = faltam.map(c => (c.ex.empresa + '|' + c.ex.competencia) + ':' + c.ids.join('.')).join(',');
+  useEffect(() => {
+    if (!eu || !faltam.length) return;
+    const agora = new Date();
+    for (const c of faltam) {
+      const ids = c.ids.filter(id => !gravadas.current.has((c.ex.empresa + '|' + c.ex.competencia) + '|' + id));
+      for (const id of ids) gravadas.current.add((c.ex.empresa + '|' + c.ex.competencia) + '|' + id);
+      const r = t.marcarCobrancasVistas(c.ex, ids, eu, agora);
+      if (r) repo.gravar(r.execucao, r.evento, c.ex);
+    }
+  // a marca diz tudo
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [marca]);
+}
+
 /** O aviso na tela (e no computador) quando chega uma cobrança da REINF, a transmissão da que a pessoa cobrou ou o lembrete do dia. */
 export function useAvisoDaReinf(): void {
   const itens = useReinfNasNotificacoes();
   const { aviso } = useRetorno();
-  const uid = useTarefasDelegadas().eu()?.uid || '';
+  const eu = useTarefasDelegadas().eu();
+  const uid = eu?.uid || '';
+  useVistoDaReinf(itens, eu ? { uid: eu.uid, nome: eu.nome } : null);
   const marca = uid + ':' + itens.map(i => i.id).join(',');
   useEffect(() => {
     if (!uid || !itens.length) return;

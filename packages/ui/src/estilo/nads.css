@@ -3446,7 +3446,7 @@ button.dp-marca{padding:0;background:transparent;cursor:pointer;color:inherit;fo
 /* a REINF cobrada: embaixo do cliente, quem cobrou e quando (14/12/2026) */
 .dp-cobrada-reinf{display:flex;align-items:center;gap:4px;font-size:var(--fs-11);color:var(--warn);}
 /* a janela do Lembrar REINF (14/12/2026): a lista com o check, o código, a empresa, o responsável fiscal e o "cobrado hoje" */
-.modal.lembrar-reinf{max-width:min(760px,94vw);max-height:86vh;display:flex;flex-direction:column;}
+.modal.lembrar-reinf{max-width:min(900px,94vw);max-height:86vh;display:flex;flex-direction:column;}
 .lembrar-reinf h3{display:flex;align-items:center;gap:8px;}
 .lembrar-reinf > .hint{padding:0 20px;margin:10px 0 4px;}
 .lembrar-reinf h3 svg,.lembrar-reinf .btn svg{width:16px;height:16px;flex:none;}
@@ -11796,3 +11796,12 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 /* os filtros da janela Lembrar REINF (14/12/2026): a busca, o Resp. fiscal e as não transmitidas */
 .lembrar-reinf-filtros{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 20px 8px;}
 .lembrar-reinf-filtros .busca-curta{flex:1;min-width:180px;}
+/* a última cobrança da REINF na linha é um botão (abre o histórico) e mostra se o fiscal viu (14/12/2026) */
+button.dp-cobrada-reinf{background:none;border:0;padding:0;font:inherit;font-size:var(--fs-11);cursor:pointer;text-align:left;}
+button.dp-cobrada-reinf:hover{text-decoration:underline;}
+.dp-reinf-vista{color:var(--success-ink, var(--success));}
+.dp-reinf-nao-vista{color:var(--fg-muted, inherit);font-style:italic;}
+.modal.historico-reinf{max-width:min(640px,94vw);}
+.historico-reinf-tabela{width:calc(100% - 40px);margin:8px 20px;border-collapse:collapse;font-size:var(--fs-13, 13px);}
+.historico-reinf-tabela th,.historico-reinf-tabela td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--border-muted);}
+.historico-reinf-tabela th{font-weight:600;color:var(--fg-muted, inherit);}

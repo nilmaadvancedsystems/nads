@@ -6,12 +6,12 @@ import { Icone, useJanela } from '@nads/ui';
 import { useRef, useState } from 'react';
 import { FotoDaPessoa } from '../cadastro/responsaveis/FotoDaPessoa';
 import { MenuDeFiltroVarios } from './MenuDeFiltro';
-import { opcoesDoFiscal, type FiscalDaEmpresa } from './useCobrancaDaReinf';
+import { opcoesDoFiscal, type CobrancaNoHistorico, type FiscalDaEmpresa } from './useCobrancaDaReinf';
 
 const sem = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export interface LinhaDoLembrete {
-  codigo: number; nome: string; pode: boolean; hoje: string; porque: string; nomeNoCadastro: string; fiscal: FiscalDaEmpresa;
+  codigo: number; nome: string; pode: boolean; hoje: string; hojeVista: boolean; porque: string; nomeNoCadastro: string; fiscal: FiscalDaEmpresa;
   para: { uid: string; nome: string; foto: string | null; iniciais: string } | null;
 }
 
@@ -75,7 +75,7 @@ export function JanelaLembrarReinf({ linhas, busca: buscaDaTabela, fiscais: fisc
                       {l.para ? <><FotoDaPessoa foto={l.para.foto} iniciais={l.para.iniciais} />{l.para.nome}</>
                         : <span className="fraco">{l.nomeNoCadastro ? l.nomeNoCadastro + ' (sem login no Fiscal)' : 'Sem responsável fiscal'}</span>}
                     </span>
-                    {l.hoje && <span className="badge badge-suave badge-warn lembrar-reinf-hoje">{l.hoje}</span>}
+                    {l.hoje && <span className={'badge badge-suave lembrar-reinf-hoje ' + (l.hojeVista ? 'badge-ok' : 'badge-warn')}>{l.hoje}</span>}
                   </label>
                 </li>
               ))}
@@ -90,6 +90,37 @@ export function JanelaLembrarReinf({ linhas, busca: buscaDaTabela, fiscais: fisc
             <Icone nome="sino" />Cobrar atualização{marcadas.length ? ' (' + marcadas.length + ')' : ''}
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * O histórico das cobranças da REINF de uma empresa (Vitor, 14/12/2026: "deixa um historico de cobranca tbm, se foi visualizada a
+ * notificacao"): quem cobrou, quando, de quem, e quando o fiscal viu a notificação (ou "não vista").
+ */
+export function JanelaHistoricoReinf({ codigo, nome, competencia, linhas, fechar }: {
+  codigo: number; nome: string; competencia: string; linhas: readonly CobrancaNoHistorico[]; fechar: () => void;
+}) {
+  const janela = useRef<HTMLDivElement>(null);
+  useJanela(janela, fechar);
+  return (
+    <div className="modal-overlay" onMouseDown={ev => { if (ev.target === ev.currentTarget) fechar(); }}>
+      <div ref={janela} className="modal lembrar-reinf historico-reinf" role="dialog" aria-modal="true" aria-labelledby="historicoReinfTitulo">
+        <h3 id="historicoReinfTitulo"><Icone nome="sino" />Cobranças da REINF</h3>
+        <p className="hint">{codigo} – {nome} · {competencia} · {linhas.length} {linhas.length === 1 ? 'cobrança' : 'cobranças'}</p>
+        <table className="tabela historico-reinf-tabela">
+          <thead><tr><th>Quando</th><th>Quem cobrou</th><th>Quem recebeu</th><th>Notificação</th></tr></thead>
+          <tbody>
+            {linhas.map(l => (
+              <tr key={l.id}>
+                <td className="num">{l.quando}</td><td>{l.por}</td><td>{l.para}</td>
+                <td><span className={'badge badge-suave ' + (l.vistaEm ? 'badge-ok' : 'badge-warn')}>{l.vista === 'não vista' ? 'Não vista' : l.vista.replace(/^vista/, 'Vista')}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="modal-actions"><button type="button" className="btn btn-outline" onClick={fechar}>Fechar</button></div>
       </div>
     </div>
   );

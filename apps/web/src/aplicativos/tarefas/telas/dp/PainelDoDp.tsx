@@ -9,7 +9,8 @@ import { Fragment, useState } from 'react';
 import { copiarTexto } from './copiarTexto';
 import { DecimoNaLista } from './DecimoTerceiro';
 import { JanelaDasEtiquetas } from './JanelaDasEtiquetas';
-import { JanelaLembrarReinf } from './JanelaLembrarReinf';
+import { JanelaHistoricoReinf, JanelaLembrarReinf } from './JanelaLembrarReinf';
+import type { CobrancaNoHistorico } from './useCobrancaDaReinf';
 import { useEtiquetasDaFolha } from './useEtiquetasDaFolha';
 import { MenuDeFiltroVarios } from './MenuDeFiltro';
 import { ROTULO_DASH, usePainelDoDp, type AbaDoPainel, type EstadoDaObrigacao, type SituacaoDoDash } from './usePainelDoDp';
@@ -67,6 +68,7 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
   const [avancados, setAvancados] = useState(false);
   // a janela do Lembrar REINF
   const [lembrar, setLembrar] = useState(false);
+  const [historico, setHistorico] = useState<{ codigo: number; nome: string; linhas: readonly CobrancaNoHistorico[] } | null>(null);
   const algumAvancado = !!(f.movimento.length || f.enquadramento.length || f.entrega.length || f.reinf.length || f.agrupamento.length);
   // o 13º salário (Vitor, 13/10/2026): o interruptor no topo da tabela, só em novembro (1ª parcela) e dezembro (2ª)
   const [decimo, setDecimo] = useState(false);
@@ -245,7 +247,15 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
                             <td className="dp-cliente dp-cliente-inteiro">
                               <span className="dp-cliente-nome">{c.nomeNaTela}</span>
                               <span className="dp-cliente-info">{c.responsavel ? c.responsavelNome : 'Sem responsável'} · <span title="Movimento">{c.movimento}</span></span>
-                              {c.cobrancaReinf?.ultima && <span className="dp-cobrada-reinf"><Icone nome="sino" width={11} height={11} />{c.cobrancaReinf.ultima}{c.cobrancaReinf.vezes > 1 ? ' · ' + c.cobrancaReinf.vezes + 'ª vez' : ''}</span>}
+                              {/* a última cobrança e se o fiscal viu; o clique abre o histórico (Vitor, 14/12/2026: "deixa um historico de cobranca tbm,
+                                  se foi visualizada a notificacao") */}
+                              {c.cobrancaReinf?.ultima && (
+                                <button type="button" className="dp-cobrada-reinf" title="Ver o histórico das cobranças da REINF"
+                                  onClick={() => setHistorico({ codigo: c.codigo, nome: c.nomeNaTela, linhas: c.cobrancaReinf!.historico })}>
+                                  <Icone nome="sino" width={11} height={11} />{c.cobrancaReinf.ultima}{c.cobrancaReinf.vezes > 1 ? ' · ' + c.cobrancaReinf.vezes + 'ª vez' : ''}
+                                  {' · '}<span className={c.cobrancaReinf.vistaOk ? 'dp-reinf-vista' : 'dp-reinf-nao-vista'}>{c.cobrancaReinf.vista}</span>
+                                </button>
+                              )}
                             </td>
                             <td className="dp-documento">
                               {/* clicar no número copia só os dígitos, como nas Configurações; sem CNPJ/CPF, cadastra-se lá */}
@@ -289,6 +299,7 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
         </>
       )}
       <JanelaDasEtiquetas vm={etiquetas} />
+      {historico && <JanelaHistoricoReinf {...historico} competencia={vm.competencias.find(c => c.valor === vm.competencia)?.rotulo ?? vm.competencia} fechar={() => setHistorico(null)} />}
       {lembrar && <JanelaLembrarReinf linhas={vm.reinf.linhas()} busca={f.busca} fiscais={f.respFiscal} competencia={vm.competencias.find(c => c.valor === vm.competencia)?.rotulo ?? vm.competencia}
         prazo={vm.reinf.prazo} cobrar={vm.reinf.cobrarEstas} fechar={() => setLembrar(false)} />}
     </section>
