@@ -2336,11 +2336,12 @@ function pelaPastaENome(entrada, ctx, d) {
     if (!a) return null;
     return fim({ tipo: 'VENDA DE ATIVOS', setor: 'CONTABIL', caminho: ['CONTÁBIL', 'VENDA DE ATIVOS', String(a), 'FAZENDA ' + faz[1].trim()], competencia: { ano: a } }, 'documento da compra da fazenda ("Documentos da Faz. ' + faz[1].trim() + '")');
   }
-  // (b) o CRLV e o documento do veículo: SOCIETÁRIO\VEÍCULOS\<PLACA>\, sem ano; a venda do veículo: CONTÁBIL\VENDA DE ATIVOS\ANO
+  // (b) o CRLV e o documento do veículo pelo nome (o CRLV digital lido vai pela regra do conteúdo, crlvDigital): CONTÁBIL\ATIVOS\VEÍCULOS, nome original, no ano do
+  // exercício (Vitor, 14/12/2026; antes SOCIETÁRIO\VEÍCULOS\<PLACA>); a venda do veículo: CONTÁBIL\VENDA DE ATIVOS\ANO
   if (/\bCRLV/.test(n) || /CERTIFICADO DE REGISTRO E LICENCIAMENTO/.test(u)) {
     const pl = /(?:^|[^A-Z0-9])([A-Z]{3})[ -]?(\d[A-Z0-9]\d{2})(?![A-Z0-9])/.exec(n.replace(/CRLV ?(DIGITAL)?/g, ' ')) || /PLACA\s*:?\s*\n?\s*([A-Z]{3})-?(\d[A-Z0-9]\d{2})\b/.exec(u);
     if (!pl) return null;
-    return fim({ tipo: 'VEICULO', setor: 'FOLHA_SOCIETARIO', caminho: ['SOCIETÁRIO', 'VEÍCULOS', pl[1] + pl[2]], competencia: (a => a ? { ano: a } : null)(ano(anoNome, +((/EXERCICIO\s*:?\s*\n?\s*(20\d{2})/.exec(u) || [])[1]), pastaAno && pastaAno.ano, (dataDe(/(\d{2})\/(\d{2})\/(20\d{2})/) || {}).ano, anoArq)) }, 'documento do veículo (placa ' + pl[1] + pl[2] + ')');
+    return fim({ tipo: 'VEICULO', setor: 'CONTABIL', caminho: ['CONTÁBIL', 'ATIVOS', 'VEÍCULOS'], competencia: (a => a ? { ano: a } : null)(ano(anoNome, +((/EXERCICIO\s*:?\s*\n?\s*(20\d{2})/.exec(u) || [])[1]), pastaAno && pastaAno.ano, (dataDe(/(\d{2})\/(\d{2})\/(20\d{2})/) || {}).ano, anoArq)) }, 'documento do veículo (placa ' + pl[1] + pl[2] + ')');
   }
   if (/^VEICULO VENDIDO\b/.test(n)) {
     const m = /(\d{2})[./-](\d{2})[./-](20\d{2})/.exec(n);
@@ -4671,6 +4672,35 @@ function guiaAmbientalPaga(entrada, u, bruto, ctx, ev, porHash) {
   return Object.assign(base, { acao: 'ARQUIVAR', cliente: r.c.cliente, comoCliente: r.c.como, confianca: Math.min(r.c.conf, 0.9), competencia: comp, caminho: ['CONTÁBIL', 'PAGAMENTOS DE FORNECEDORES', String(comp.ano), dois(comp.mes), orgao], nomeFinal: entrada.nome });
 }
 /**
+ * (Vitor, 14/12/2026) O CRLV digital (o "CERTIFICADO DE REGISTRO E LICENCIAMENTO DE VEÍCULO - DIGITAL" do Detran/Senatran): <EXERCÍCIO>\<empresa>\CONTÁBIL\ATIVOS\VEÍCULOS\
+ * "[MARCA MODELO VERSÃO] - [PLACA].pdf". A empresa é a do campo CPF/CNPJ (o dono do veículo); a raiz é o ano do EXERCÍCIO escrito no documento: o mesmo veículo
+ * tem um CRLV por exercício (a empresa que mantém o veículo recebe o documento atualizado), e cada um fica no seu ano. Palavras dele: "elas serao arquivadas no
+ * diretorio do drive: 2026 (ano atual, inclusive a crlv pode ser guardada duas vezes, se a empresa manter aquele veiculo, entao seria so uma atualizacao do
+ * documento ... so vc arquivar de acordo com o exercicio, que tem especificada no documento)/EMPRESA (tem o campo cpf/cnpj)/CONTABIL/ATIVOS/VEICULOS/ai, vc
+ * coloca esses arquivos, renomeando ([MARCA MODELO VERSAO] - [PLACA])".
+ * O pdf.js lê os rótulos primeiro e os valores depois, na ordem do formulário: RENAVAM, "PLACA EXERCÍCIO", "ANO FAB ANO MOD", CRV, "CÓD. SEGURANÇA CAT" e a
+ * MARCA/MODELO/VERSÃO ("HONDA/CG 125 TITAN"); por isso a marca é a 1ª linha com "/" depois da linha da placa.
+ */
+function crlvDigital(entrada, u, bruto, ctx, ev, porHash) {
+  if (!/CERTIFICADO DE REGISTRO E LICENCIAMENTO DE VEICULO\s*-\s*DIGITAL/.test(u)) return null;
+  const base = { tipo: 'VEICULO', setor: 'CONTABIL', fonte: 'CRLV digital em CONTÁBIL\\ATIVOS\\VEÍCULOS (Vitor, 14/12/2026)' };
+  const pl = /\n\s*([A-Z]{3})-?(\d[A-Z0-9]\d{2}) +(20\d{2})\s*\n/.exec(u);
+  if (!pl) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'VOCABULARIO_AUSENTE', confianca: 0.5, evidencias: ev.concat('CRLV digital sem a linha da placa e do exercício') });
+  const placa = pl[1] + pl[2], exercicio = +pl[3];
+  const depois = u.slice(pl.index + pl[0].length).split('\n').map(l => l.trim());
+  const linhaMarca = depois.slice(0, 6).find(l => /^[A-Z0-9][A-Z0-9 .-]*\/[A-Z0-9][A-Z0-9 .\/-]*$/.test(l) && !/^\*/.test(l));
+  const marca = linhaMarca ? nomeSeguro(linhaMarca.replace(/\//g, ' ')) : null;
+  if (!marca) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: 'VOCABULARIO_AUSENTE', confianca: 0.5, evidencias: ev.concat('CRLV digital da placa ' + placa + ' sem a MARCA/MODELO/VERSÃO legível') });
+  const docs = [...new Set(documentosDoTexto(bruto).filter(x => !ESCRITORIO.has(x.doc)).map(x => x.doc))];
+  const clientes = [...new Set(docs.flatMap(d => clientesDoDoc(d, ctx.cadastro)))];
+  let cli = clientes.length === 1 ? clientes[0] : null, como = 'doc';
+  if (cli == null && porHash) { cli = porHash; como = 'hash'; }
+  if (cli == null) return Object.assign(base, { acao: 'NAO_IDENTIFICADO', motivo: clientes.length > 1 ? 'CLIENTE_AMBIGUO' : 'CLIENTE_NAO_LOCALIZADO', confianca: 0.3, evidencias: ev.concat('o CPF/CNPJ do CRLV (' + (docs.join(', ') || 'não lido') + ') não é de um cliente só do cadastro') });
+  const ext = (/\.[a-z0-9]+$/i.exec(entrada.nome || '') || ['.pdf'])[0].toLowerCase();
+  ev.push('CRLV digital da placa ' + placa + ' (' + marca + '), exercício ' + exercicio + ', do CPF/CNPJ ' + docs[0] + ' (cliente ' + cli + '): ' + exercicio + '\\CONTÁBIL\\ATIVOS\\VEÍCULOS');
+  return Object.assign(base, { acao: 'ARQUIVAR', cliente: cli, comoCliente: como, confianca: 0.97, competencia: { ano: exercicio }, caminho: ['CONTÁBIL', 'ATIVOS', 'VEÍCULOS'], nomeFinal: marca + ' - ' + placa + ext });
+}
+/**
  * (26/11/2026, decisão do dono) A guia de multa de trânsito (o modelo 9-A do DER/DETRAN: "MULTA DE INFRAÇÃO À LEGISLAÇÃO DE TRÂNSITO / GUIA DE ARRECADAÇÃO DE MULTA"):
  * CONTÁBIL\PAGAMENTOS DE FORNECEDORES\AAAA\MM\<ÓRGÃO> (DER-MG, DETRAN-MG…), nome original; o mês é o do vencimento. Antes ficava em NÃO IDENTIFICADOS pela decisão do Vitor
  * de 30/10/2026 (multa do DETRAN). O cliente: o CNPJ/CPF dela, a pasta, o grupo; com só o nome da empresa (a guia não traz o CNPJ: "Grupo Exemplo Mineracao e Florestas") que bate
@@ -4793,6 +4823,7 @@ function decidirPdf(entrada, ctx, ev, porHash) {
   { const ct = contratoEntreClientes(entrada, u, bruto, ctx, ev); if (ct) return ct; }
   { const ga = guiaAmbientalPaga(entrada, u, bruto, ctx, ev, porHash); if (ga) return ga; }
   { const gm = guiaDeMultaDeTransito(entrada, u, bruto, ctx, ev, porHash); if (gm) return gm; }
+  { const cr = crlvDigital(entrada, u, bruto, ctx, ev, porHash); if (cr) return cr; }
   { const dr = documentoRural(entrada, u, bruto, ctx, ev, porHash); if (dr) return dr; }
   // 27/10/2026 (Vitor): o pagamento de fornecedor vale pelo nome e pela pasta de origem, mesmo sem texto (escaneado)
   // o pró-labore (Vitor, 27/10/2026): DEPARTAMENTO PESSOAL\MM\PRÓ-LABORE\, nome original — antes do pagamento de fornecedor
