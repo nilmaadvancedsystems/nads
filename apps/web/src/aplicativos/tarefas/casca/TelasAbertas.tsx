@@ -7,9 +7,9 @@ import { AbasDaCasca, useJanelasEscondidas, type AbaDaCasca, type GrupoDaCasca }
 import { Activity, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ContextType, type ReactNode } from 'react';
 import { UNSAFE_LocationContext as LocalCtx, useLocation, useNavigate, useNavigationType, useOutlet } from 'react-router';
 import { useNovidade } from '../../../comum/novidades';
-import { alternarGrupo, comNome, fixarAba, grupoDaTela, guardarAbas, guardarFixa, lerAbas, moverAba, moverGrupo, navegou, semAAba, vizinha, type Aba, type Navegacao } from './abas';
+import { alternarGrupo, comNome, ehInicio, fixarAba, grupoDaTela, guardarAbas, guardarFixa, lerAbas, moverAba, moverGrupo, navegou, semAAba, vizinha, type Aba, type Navegacao } from './abas';
 import { AbasCtx, NomearCtx, type EstadoDaNavegacao } from './abasAbertas';
-import { aplicacoesDe } from './navegacao';
+import { aplicacoesDe, BASE } from './navegacao';
 import { useOperador, type Operador } from './operador';
 
 /** A tela de uma aba. Escondida, não recebe nada de novo: fica com a rota e o endereço que tinha. */
@@ -20,6 +20,8 @@ const TelaDaAba = memo(function TelaDaAba({ id, rota, local, nomear }: { id: num
 
 /** A aba na faixa; null = a pessoa não tem (mais) o aplicativo. */
 function naFaixa(a: Aba, ativa: boolean, apps: ReturnType<typeof aplicacoesDe>): AbaDaCasca | null {
+  // o Início não tem guia (14/12/2026): o logo leva para ele
+  if (ehInicio(a.tela)) return null;
   const app = apps.find(x => x.id === grupoDaTela(a.tela));
   if (!app) return null;
   const nome = a.nome || app.nome;
@@ -82,6 +84,7 @@ function Telas({ quem }: { quem: string }) {
     const irPara = (a: Aba, replace: boolean) => { void navegar(a.url, { replace, state: { pelasAbas: true, pronta: a.montada } satisfies EstadoDaNavegacao }); };
     return {
       noCabecalho,
+      voltaAoInicio: true,
       abas: visiveis,
       grupos: gruposDaFaixa(visiveis, apps, recolhidos),
       mover: (id: number, antesDe: number | null) => setEstado(e => moverAba(e, id, antesDe)),
@@ -98,8 +101,11 @@ function Telas({ quem }: { quem: string }) {
         if (abas.find(x => x.id === id)?.fixa) return;
         if (id !== ativa) { setEstado(e => semAAba(e, id)); return; }
         const v = vizinha(abas.filter(a => visiveis.some(x => x.id === a.id)), id);
-        // o replace para a vizinha tira esta (abas.ts, navegou)
+        // o replace para a vizinha tira esta (abas.ts, navegou); a última guia volta para o Início
+        const inicio = abas.find(a => ehInicio(a.tela));
         if (v) irPara(v, true);
+        else if (inicio) irPara(inicio, true);
+        else void navegar(BASE + '/inicio', { replace: true, state: { pelasAbas: true } satisfies EstadoDaNavegacao });
       },
     };
   }, [abas, ativa, recolhidos, op, navegar, noCabecalho, quem]);

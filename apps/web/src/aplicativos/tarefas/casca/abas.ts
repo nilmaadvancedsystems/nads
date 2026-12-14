@@ -10,6 +10,9 @@
 // arrasta inteiro. A aba nova entra no fim do grupo dela.
 // (11/12/2026: "as guias deixa a opcao o usuario fixar, ao clicar com direito") a fixada vai para o começo, fora do grupo; não
 // fecha, não troca de tela (o clique nela que iria para outra tela abre outra aba) e volta quando a pessoa abre o nads de novo.
+// (14/12/2026: "inicio, nao tem aba, basta o usuario clicar na logo que volta pra home, pode deixar sem nada, so guias novas")
+// o Início não aparece na faixa: continua montado por trás (volta como a pessoa deixou), o clique nele que vai para outra tela
+// abre uma guia nova, e fechar a última guia volta para ele.
 // A aba escondida fica montada (TelasAbertas.tsx) até MAX_MONTADAS; a mais antiga continua na faixa e, no clique, abre de
 // novo pelo endereço. Depois de recarregar a página também.
 import { BASE } from './navegacao';
@@ -58,6 +61,8 @@ export function telaDoEndereco(url: string): string {
   if (app === 'minhas-empresas' && pagina === 'empresa') return 'empresa/' + empresa + '/' + dep;
   return app;
 }
+/** O Início (e /tarefas, que abre nele): a casa do nads, sem guia na faixa. */
+export const ehInicio = (tela: string) => tela === 'inicio' || tela === '';
 export const ehDeEmpresa = (tela: string) => tela.startsWith('executar/') || tela.startsWith('empresa/');
 /** O grupo da aba: o aplicativo dela (a empresa aberta é da Minhas empresas). */
 export const grupoDaTela = (tela: string) => (ehDeEmpresa(tela) ? 'minhas-empresas' : tela);
@@ -118,7 +123,7 @@ export function navegou(e: EstadoDasAbas, n: Navegacao): EstadoDasAbas {
   // 'default' é a entrada de quem digitou o endereço: não é de aba nenhuma
   const dono = n.acao === 'POP' && n.local !== 'default' ? e.donos.find(d => d[0] === n.local)?.[1] : undefined;
   const alvo = (atual?.tela === tela ? atual : e.abas.find(a => a.tela === tela))
-    ?? (n.acao === 'POP' ? e.abas.find(a => a.id === dono && !a.fixa) : n.pelasAbas || atual?.fixa ? undefined : atual);
+    ?? (n.acao === 'POP' ? e.abas.find(a => a.id === dono && !a.fixa) : n.pelasAbas || atual?.fixa || (atual && ehInicio(atual.tela) && n.acao === 'PUSH') ? undefined : atual);
   const id = alvo?.id ?? e.proxima;
   const usada = Math.max(0, ...e.abas.map(a => a.usada)) + 1;
   const nova: Aba = { ...(alvo?.tela === tela ? alvo : {}), id, tela, url: n.url, usada, montada: true };

@@ -80,3 +80,12 @@ it('pelo teclado: Alt+Shift+← e → na aba', () => {
   fireEvent.keyDown(screen.getByTitle('Drive'), { key: 'ArrowRight', altKey: true, shiftKey: true });
   expect(vm.mover).toHaveBeenLastCalledWith(3, null);
 });
+
+it('o Início não tem guia: com uma guia só, ela fecha (volta para o Início)', () => {
+  render(<AbasDaCasca.Provider value={{ ...vm, abas: [abas[2]], noCabecalho: true, voltaAoInicio: true }}><FaixaDasAbas /></AbasDaCasca.Provider>);
+  fireEvent.click(screen.getByLabelText('Fechar a aba Drive'));
+  expect(vm.fechar).toHaveBeenCalledWith(3);
+  cleanup();
+  render(<AbasDaCasca.Provider value={{ ...vm, abas: [], noCabecalho: true, voltaAoInicio: true }}><FaixaDasAbas /></AbasDaCasca.Provider>);
+  expect(document.querySelector('.abas-abertas')).toBeNull();
+});

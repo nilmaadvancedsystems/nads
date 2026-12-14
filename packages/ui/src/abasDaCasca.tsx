@@ -23,6 +23,8 @@ export const AbasDaCasca = createContext<{
   fixar?: (id: number) => void;
   /** as abas dentro da linha do cabeçalho, ao lado do N, no lugar do nome do sistema (11/12/2026); aparecem mesmo com uma só */
   noCabecalho?: boolean;
+  /** fechar a última guia volta para a tela inicial (o Início não tem guia, 14/12/2026): o × aparece mesmo com uma só */
+  voltaAoInicio?: boolean;
 } | null>(null);
 
 /** O elemento é de uma aba escondida (a tela dela continua na página, sem aparecer)? */
@@ -261,7 +263,7 @@ export function FaixaDasAbas() {
         <span>{a.nome}</span>
       </button>
       {a.fixa ? <button type="button" className="aba-aberta-x aba-aberta-pino" title="Desafixar guia" aria-label={'Desafixar a guia ' + a.nome} onClick={() => vm.fixar?.(a.id)}><Icone nome="alfinete" /></button>
-        : quantas > 1 && <button type="button" className="aba-aberta-x" title="Fechar a aba" aria-label={'Fechar a aba ' + a.nome} onClick={() => vm.fechar(a.id)}><Icone nome="x" /></button>}
+        : (quantas > 1 || vm.voltaAoInicio) && <button type="button" className="aba-aberta-x" title="Fechar a aba" aria-label={'Fechar a aba ' + a.nome} onClick={() => vm.fechar(a.id)}><Icone nome="x" /></button>}
     </div>
   );
 
@@ -290,7 +292,7 @@ export function FaixaDasAbas() {
           </div>
         );
       })}
-      {abaDoMenu && menu && <MenuDaAba x={menu.x} y={menu.y} fixa={!!abaDoMenu.fixa} fixar={() => vm.fixar?.(abaDoMenu.id)} fecharAba={abaDoMenu.fixa || quantas < 2 ? undefined : () => vm.fechar(abaDoMenu.id)} sair={sairDoMenu} />}
+      {abaDoMenu && menu && <MenuDaAba x={menu.x} y={menu.y} fixa={!!abaDoMenu.fixa} fixar={() => vm.fixar?.(abaDoMenu.id)} fecharAba={abaDoMenu.fixa || (quantas < 2 && !vm.voltaAoInicio) ? undefined : () => vm.fechar(abaDoMenu.id)} sair={sairDoMenu} />}
       {puxando?.marca != null && <span className="abas-soltar" style={{ left: puxando.marca }} aria-hidden="true" />}
     </nav>
   );

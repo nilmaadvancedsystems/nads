@@ -156,4 +156,15 @@ describe('a guia fixada', () => {
     expect(e.abas[0].id).toBe(id);
     expect(fixarAba(e, id).abas.some(a => a.fixa)).toBe(false);
   });
+
+  it('o Início não vira guia: o clique nele que vai para outra tela abre uma guia nova, e ele continua por trás (14/12/2026)', () => {
+    let e = ir(SEM_ABAS, '/inicio');
+    e = ir(e, '/executar/49/2026-10');
+    expect(telas(e)).toEqual(['inicio', '*executar/49/']);
+    // trocar a aba de dentro do Início (replace) continua nele
+    expect(telas(trocar(ir(SEM_ABAS, '/inicio'), '/inicio?aba=tarefas'))).toEqual(['*inicio']);
+    // o logo volta para ele como estava
+    e = menu(e, '/inicio');
+    expect(telas(e)).toEqual(['*inicio', 'executar/49/']);
+  });
 });
