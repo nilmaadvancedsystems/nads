@@ -22,6 +22,7 @@ import { DetalheDaDuvida } from '../../../casca/mesa/DetalheDaDuvida';
 import { avisarQueLeu, chaveDaCaixa } from '../../../casca/mesa/lidasDaCaixa';
 import { useHistoricoDaMesa } from '../../../casca/mesa/useMesaDoTreino';
 import { useReinfNasNotificacoes } from '../../../casca/reinfNasNotificacoes';
+import { useReinfDeTeste } from '../../../casca/reinfDeTeste';
 
 /** o verbo do comunicado, com o artigo (14/12/2026): "publicou o aviso", "publicou a norma", "marcou a reunião" */
 const acaoDoComunicado = (x: { tipo?: string; jeito?: string }) =>
@@ -312,7 +313,8 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
   // as dúvidas do Chamar na mesa (10/12/2026, só com a novidade): as que eu mandei e as que recebi
   const mesa = useHistoricoDaMesa();
   // a REINF (14/12/2026, só no dev): a cobrança do DP, a transmitida que eu cobrei e o lembrete do prazo, no filtro Cobranças
-  const reinf = useReinfNasNotificacoes();
+  // e as de exemplo do ⚡ Dados de teste da central (14/12/2026)
+  const reinf = [...useReinfNasNotificacoes(), ...useReinfDeTeste()];
   const quandoDa = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const duvidas: LinhaDaLista[] = !mesa ? [] : [
     ...mesa.enviadas.map(c => ({ c, enviada: true })),

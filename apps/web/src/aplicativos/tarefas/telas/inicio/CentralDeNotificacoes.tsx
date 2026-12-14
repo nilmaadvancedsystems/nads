@@ -5,7 +5,7 @@ import { Icone, Interruptor, MenuSuspenso, useJanela } from '@nads/ui';
 import { useRef, useSyncExternalStore } from 'react';
 import { desligarSom, escolherSom, ouvirSom, SONS, somDesligado, somEscolhido } from '../../casca/mesa/alertaDaMesa';
 import { createPortal } from 'react-dom';
-import { abrirPopupDeTeste } from '../../casca/popupsDeTeste';
+import { alternarReinfDeTeste, apagarReinfDeTeste, useReinfDeTesteLigados } from '../../casca/reinfDeTeste';
 import { itensDoCertificadoDeTeste, simularCertificado, useCertificadoDeTeste } from '../../casca/certificadosDoResponsavel';
 import { abrirTarefaDaNotificacao, fecharCentralDeNotificacoes, fecharTarefaDaNotificacao, useCentralDeNotificacoesAberta, useTarefaDaNotificacao } from '../../casca/mesa/estadoDoPopup';
 import { TarefaAbertaNova } from '../delegador/TarefaAbertaNova';
@@ -53,8 +53,9 @@ function JanelaDaCentral() {
 }
 
 /**
- * O ⚡ Dados de teste na central (Vitor, 10/12/2026: "coloca aqui os dados teste"): só o que aparece nas notificações; nada vai
- * para o banco.
+ * O ⚡ Dados de teste na central (Vitor, 10/12/2026: "coloca aqui os dados teste"): só o que aparece nas notificações, um tipo
+ * de notificação por item (Vitor, 14/12/2026: "DADOS TESTE DEIXE SOMENTE TUDO RELACIONADO A AQUELA TELA, nao quero dados teste do
+ * programa todo"); as janelas (os avisos prontos, o Chama) ficam no ⚡ do Início, onde abrem. Nada vai para o banco.
  */
 function DadosDeTesteDaCentral({ teste: t }: { teste: ReturnType<typeof useInicio>['teste'] }) {
   const certSimulado = useCertificadoDeTeste();
@@ -62,32 +63,30 @@ function DadosDeTesteDaCentral({ teste: t }: { teste: ReturnType<typeof useInici
   const chamarNaMesa = useNovidade('chamar-na-mesa');
   const duvidas = useDuvidasDeExemplo();
   const temDuvidas = duvidas.recebidas.length > 0;
+  const reinf = useReinfDeTesteLigados();
+  const cobrarReinf = useNovidade('cobrar-reinf');
   return (
     <MenuSuspenso rotulo="Dados de teste" icone="zap" className="btn btn-outline btn-sm central-notif-teste" direita largura={300} titulo="Modo desenvolvedor · nada vai para o banco"
       itens={[
         { rotulo: 'Tudo de exemplo', icone: 'zap', marcado: t.tarefas && t.avisos, onClick: () => { const ligar = !(t.tarefas && t.avisos); t.ligar('tarefas', ligar); t.ligar('avisos', ligar); } },
         'separador',
-        { rotulo: 'Cobranças, lembretes e documentos (tarefas de exemplo)', icone: 'checklist', marcado: t.tarefas, onClick: () => t.ligar('tarefas', !t.tarefas) },
-        { rotulo: 'Avisos e reuniões de exemplo', icone: 'alert', marcado: t.avisos, onClick: () => t.ligar('avisos', !t.avisos) },
-        ...(chamarNaMesa ? [{ rotulo: 'Dúvida da Clara com print', icone: 'mao' as const, marcado: temDuvidas, onClick: () => {
+        { rotulo: 'Tarefas: atualizações, cobranças, lembretes e documentos', icone: 'checklist', marcado: t.tarefas, onClick: () => t.ligar('tarefas', !t.tarefas) },
+        { rotulo: 'Avisos e reuniões', icone: 'alert', marcado: t.avisos, onClick: () => t.ligar('avisos', !t.avisos) },
+        ...(chamarNaMesa ? [{ rotulo: 'Dúvida da Clara com print (Chama)', icone: 'mao' as const, marcado: temDuvidas, onClick: () => {
           if (temDuvidas) apagarDuvidasDeExemplo(); else criarDuvidasDeExemplo({ uid: 'eu', nome: op?.nome || 'Você' });
         } }] : []),
-        'separador',
-        // os avisos (10/12/2026: "os avisos tbm deixa na area de teste"): a janela do Recebido
-        { rotulo: 'Popup: aviso pedindo o Recebido', icone: 'alert', onClick: () => abrirPopupDeTeste('confirmar-aviso') },
-        // os avisos prontos, cada um com a sua corujinha animada (10/12/2026)
-        { rotulo: 'Popup: aviso pronto, celular', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-celular') },
-        { rotulo: 'Popup: aviso pronto, redes sociais', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-redes') },
-        { rotulo: 'Popup: aviso pronto, tempo do café', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-cafe') },
-        { rotulo: 'Popup: aviso pronto, café com até 2 pessoas', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-cafe2') },
-        { rotulo: 'Popup: aviso pronto, horário de expediente', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-horario') },
-        { rotulo: 'Popup: aviso pronto, atrasos', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-atraso') },
-        { rotulo: 'Popup: aviso pronto, banheiro feminino interditado', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-banheiro') },
-        { rotulo: 'Popup: apresentação do Chama', icone: 'mao', onClick: () => abrirPopupDeTeste('modelo-chama') },
+        // a REINF (14/12/2026): o lembrete do sistema, a cobrança do DP e a transmitida
+        ...(cobrarReinf ? [
+          'separador' as const,
+          { rotulo: 'REINF: lembrete, faltam 2 dias', icone: 'sino' as const, marcado: reinf.includes('lembrete'), onClick: () => alternarReinfDeTeste('lembrete') },
+          { rotulo: 'REINF: lembrete, último dia', icone: 'sino' as const, marcado: reinf.includes('ultimo-dia'), onClick: () => alternarReinfDeTeste('ultimo-dia') },
+          { rotulo: 'REINF: cobrança do DP', icone: 'sino' as const, marcado: reinf.includes('cobrada'), onClick: () => alternarReinfDeTeste('cobrada') },
+          { rotulo: 'REINF: transmitida (para quem cobrou)', icone: 'checkCircle' as const, marcado: reinf.includes('transmitida'), onClick: () => alternarReinfDeTeste('transmitida') },
+        ] : []),
         'separador',
         ...itensDoCertificadoDeTeste(certSimulado),
         'separador',
-        { rotulo: 'Apagar os dados de teste', icone: 'x', desabilitado: !t.tarefas && !t.avisos && !temDuvidas && certSimulado == null, onClick: () => { t.ligar('tarefas', false); t.ligar('avisos', false); apagarDuvidasDeExemplo(); simularCertificado(null); } },
+        { rotulo: 'Apagar os dados de teste', icone: 'x', desabilitado: !t.tarefas && !t.avisos && !temDuvidas && certSimulado == null && !reinf.length, onClick: () => { t.ligar('tarefas', false); t.ligar('avisos', false); apagarDuvidasDeExemplo(); simularCertificado(null); apagarReinfDeTeste(); } },
       ]} />
   );
 }

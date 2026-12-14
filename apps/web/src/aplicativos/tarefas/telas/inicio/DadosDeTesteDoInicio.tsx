@@ -10,7 +10,6 @@ import { itensDoCertificadoDeTeste, useCertificadoDeTeste } from '../../casca/ce
 import { useOperador } from '../../casca/operador';
 import { useTesteDaMesaNoInicio } from '../../casca/mesa/useMesaDoTreino';
 import { testarAviso } from '../../casca/mesa/alertaDaMesa';
-import { apagarDuvidasDeExemplo, criarDuvidasDeExemplo, useDuvidasDeExemplo } from '../../casca/mesa/duvidasDeExemplo';
 
 export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof useInicio>['teste'] }) {
   const s = useSaudacaoSimulada();
@@ -24,8 +23,6 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
   // o Chamar na mesa (10/12/2026): o teste de duas abas, numa o júnior chama e na outra o supervisor recebe
   const mesa = useTesteDaMesaNoInicio();
   const chamarNaMesa = useNovidade('chamar-na-mesa');
-  const duvidasDeExemplo = useDuvidasDeExemplo();
-  const temDuvidas = duvidasDeExemplo.recebidas.length > 0;
   return (
     <>
     <MenuSuspenso rotulo="Dados de teste" icone="zap" className="btn btn-outline" direita largura={280} titulo="Modo desenvolvedor · nada vai para o banco"
@@ -39,7 +36,6 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
         // as janelas que aparecem sozinhas no Início, uma por uma (Vitor, 10/12/2026: "deixa em dados teste todas as popups que
         // aparecem nessa tela de inicio, vamos migrar elas para notificacoes"); exemplos: os botões só fecham
         // os documentos nas Notificações (10/12/2026): liga as Tarefas de exemplo, que trazem o pedido, o envio e a resposta
-        { rotulo: 'Notificações: documentos (pedido, envio e resposta)', icone: 'clipe', marcado: t.tarefas, onClick: () => t.ligar('tarefas', true) },
         { rotulo: 'Popup: aviso pedindo o Recebido', icone: 'alert', onClick: () => abrirPopupDeTeste('confirmar-aviso') },
         // os avisos prontos, cada um com a sua corujinha animada (10/12/2026)
         { rotulo: 'Popup: aviso pronto, celular', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-celular') },
@@ -60,12 +56,8 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
         ...(chamarNaMesa ? [
           'separador' as const,
           { rotulo: 'Chama: ouvir o som e ver a notificação', icone: 'sino' as const, onClick: () => void testarAviso().then(r => { if (r !== 'ok') toast(r === 'sem-permissao' ? 'Tocou o som. A notificação está bloqueada no navegador: libere no cadeado da barra de endereço.' : 'Tocou o som. Este navegador não mostra notificações.'); }) },
-          // a Clara de exemplo no filtro Dúvidas das Notificações (só nesta aba, nada vai ao banco)
-          { rotulo: 'Chama: dúvida da Clara com print', icone: 'mao' as const, marcado: temDuvidas, onClick: () => {
-            if (temDuvidas) { apagarDuvidasDeExemplo(); return; }
-            criarDuvidasDeExemplo({ uid: 'eu', nome: op?.nome || 'Você' });
-            toast('Veja em Notificações › Dúvidas (só nesta aba, nada vai ao banco).');
-          } },
+          // a dúvida da Clara (as Notificações) foi para o ⚡ da central (Vitor, 14/12/2026: "DADOS TESTE DEIXE SOMENTE TUDO
+          // RELACIONADO A AQUELA TELA"); a dos documentos também
           { rotulo: 'Chama: teste de duas abas', icone: 'mao' as const, marcado: mesa.ligado, onClick: () => mesa.ligar(!mesa.ligado) },
           ...(mesa.ligado ? [
             { rotulo: 'Nesta aba: quem chama', icone: 'usuario' as const, marcado: mesa.lado === 'junior', onClick: () => mesa.mudarLado('junior') },
