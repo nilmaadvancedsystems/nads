@@ -373,10 +373,10 @@ export function usePainelDoDp(aba: AbaDoPainel = 'resumo') {
     /** o Cobrar da REINF: um cliente, ou todas as pendentes que a tabela mostra (com os filtros) */
     reinf: {
       ligada: cobranca.ligada, prazo: cobranca.prazo,
-      cobraveis: cobranca.ligada ? cobranca.cobraveis(filtradas).length : 0,
-      pendentes: cobranca.ligada ? filtradas.filter(c => c.reinfPendente).length : 0,
-      cobrar(codigo: number) { const c = todas.find(x => x.codigo === codigo); if (c) cobranca.cobrar(c); },
-      cobrarTodas: () => void cobranca.cobrarTodas(filtradas),
+      /** o Lembrar REINF (14/12/2026): todas as empresas da competência com a REINF não transmitida (sem os filtros da tabela) */
+      pendentes: cobranca.ligada ? todas.filter(c => c.reinfPendente).length : 0,
+      linhas: () => cobranca.linhasDoLembrete(todas),
+      cobrarEstas: (codigos: readonly number[]) => cobranca.cobrarEstas(todas.filter(c => codigos.includes(c.codigo))),
     },
     /** a bolinha da obrigação: a fazer → feita; feita → volta a fazer (grava com quem e quando, como o executor) */
     /** o total da folha do mês que o DP informou (o Fiscal vê ao lado do faturamento; Vitor, 07/10/2026) */
