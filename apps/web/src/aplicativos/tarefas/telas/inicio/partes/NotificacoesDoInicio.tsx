@@ -5,7 +5,7 @@
 // as reuniões (pedidas pelo Sênior ou marcadas pelo Diretor), com o detalhe e as ações à direita (ReunioesDoInicio). O aviso
 // que pede confirmação tem o Recebido; quem escreveu vê quem marcou e quem falta. Só os destinatários veem o aviso.
 import { entregas } from '@nads/core';
-import { BotaoFechar, CampoData, Icone, MenuSuspenso, urlDoLogoNilma, useJanela, useRetorno, Vazio, type NomeIcone } from '@nads/ui';
+import { BotaoFechar, CampoData, Icone, MenuSuspenso, Segmentado, urlDoLogoNilma, useJanela, useRetorno, Vazio, type NomeIcone } from '@nads/ui';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
@@ -43,7 +43,7 @@ export function NovoComunicado({ fechar, tipo = 'aviso' }: { fechar: () => void;
 }
 
 /** como a equipe vai ver o aviso, com a corujinha do pronto */
-function PreviaDoAviso({ titulo, texto, modelo, rotulo, recebido, por }: { titulo: string; texto: string; modelo: ReturnType<typeof useNovoComunicado>['modelo']; rotulo: string; recebido: boolean; por?: string }) {
+function PreviaDoAviso({ titulo, texto, modelo, rotulo, recebido, por, children }: { titulo: string; texto: string; modelo: ReturnType<typeof useNovoComunicado>['modelo']; rotulo: string; recebido: boolean; por?: string; children?: ReactNode }) {
   const [vez, setVez] = useState(0);
   return (
     <aside className="aviso-previa" aria-label="Como a equipe vai ver">
@@ -62,6 +62,7 @@ function PreviaDoAviso({ titulo, texto, modelo, rotulo, recebido, por }: { titul
         <p className="pc-texto">{texto.trim() || 'O texto aparece aqui.'}</p>
         {recebido && <div className="pc-acoes"><span className="btn btn-primary btn-sm" aria-hidden="true"><Icone nome="check" />Recebido</span></div>}
       </div>
+      {children}
     </aside>
   );
 }
@@ -141,13 +142,6 @@ function JanelaDoComunicado({ fechar, tipo, passo, voltar }: { fechar: () => voi
               </span>
             </Propriedade>
             {/* no modo desenvolvedor todo aviso pede o Recebido; quem cria escolhe fixar na tela inicial (18/11/2026) */}
-            {vm.publicarComo && (
-              <Propriedade icone="usuario" rotulo="Publicar como">
-                <MenuSuspenso rotulo={vm.nomeNoAviso} className={ESCOLHA} titulo="Em nome de quem o aviso sai" flutuante largura={220}
-                  itens={[{ rotulo: vm.meuNome + ' (você)', marcado: !vm.comoDirecao, onClick: () => vm.setComoDirecao(false) },
-                    { rotulo: 'Direção', marcado: vm.comoDirecao, onClick: () => vm.setComoDirecao(true) }]} />
-              </Propriedade>
-            )}
             {vm.publicarComo && vm.tipo !== 'reuniao' && <label className="tdl-ja-fazendo aviso-confirmar"><input type="checkbox" checked={vm.confirmarRecebimento} onChange={e => vm.setConfirmarRecebimento(e.target.checked)} />Confirmar recebimento (cada um marca "Recebido")</label>}
             {/* com a novidade, o Fixado vai para baixo do Texto (Vitor, 14/12/2026: "o fixar deixa como caixinha, abaixo do campo da descricao") */}
             {vm.publicarComo ? null : vm.devAviso ? (vm.tipo !== 'reuniao' && <label className="tdl-ja-fazendo"><input type="checkbox" checked={vm.fixarNoInicio} onChange={e => vm.setFixarNoInicio(e.target.checked)} />{vm.umComunicado ? 'Fixado na tela inicial' : 'Fixar na tela inicial (fica sempre no Painel)'}</label>)
@@ -172,7 +166,17 @@ function JanelaDoComunicado({ fechar, tipo, passo, voltar }: { fechar: () => voi
           {vm.publicarComo && vm.tipo !== 'reuniao' && <label className="tdl-ja-fazendo aviso-fixar"><input type="checkbox" checked={vm.fixarNoInicio} onChange={e => vm.setFixarNoInicio(e.target.checked)} />Fixado na tela inicial</label>}
           {vm.faltam < 100 && <span className={'hint' + (vm.faltam < 0 ? ' cor-entrada' : '')}>{vm.faltam} caracteres</span>}
           </div>
-          {passo && <PreviaDoAviso titulo={vm.titulo} texto={vm.texto} modelo={vm.modelo} rotulo={vm.rotuloDoTipo} recebido={vm.previaComRecebido} por={vm.publicarComo ? vm.nomeNoAviso : undefined} />}
+          {passo && <PreviaDoAviso titulo={vm.titulo} texto={vm.texto} modelo={vm.modelo} rotulo={vm.rotuloDoTipo} recebido={vm.previaComRecebido} por={vm.publicarComo ? vm.nomeNoAviso : undefined}>
+            {/* Publicar como embaixo da prévia, Direção por padrão, em botões lado a lado (Vitor, 14/12/2026: "Troca de dropdown para outro
+                seletor"; "Deixa abaixo do preview, com a funcao padrao selecionada como direcao") */}
+            {vm.publicarComo && (
+              <div className="aviso-publicar-como">
+                <span className="hint">Publicar como</span>
+                <Segmentado valor={vm.comoDirecao ? 'direcao' : 'eu'} onMudar={v => vm.setComoDirecao(v === 'direcao')}
+                  opcoes={[{ valor: 'direcao', rotulo: 'Direção' }, { valor: 'eu', rotulo: vm.meuNome }]} />
+              </div>
+            )}
+          </PreviaDoAviso>}
           </div>}
         </div>
         <footer className="registro-pe">

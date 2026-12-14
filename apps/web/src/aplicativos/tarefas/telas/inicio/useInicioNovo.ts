@@ -525,7 +525,7 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
   // publicar como Savio, ou usuario logado que esta criando o aviso, ou publicar como direcao"; "Confirmar recebimento tbm, deixa
   // como opcional"); só no dev. O porUid continua o de quem publicou (a regra do banco confere)
   const publicarComo = useNovidade('aviso-publicar-como');
-  const [comoDirecao, setComoDirecao] = useState(false);
+  const [comoDirecao, setComoDirecao] = useState(true);
   const [confirmarRecebimento, setConfirmarRecebimento] = useState(true);
   const nomeNoAviso = publicarComo && comoDirecao ? 'Direção' : op.nome;
   // todo aviso novo pede o Recebido e quem cria escolhe fixar na tela inicial (18/11/2026; publicado para todos)
