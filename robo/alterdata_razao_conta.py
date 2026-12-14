@@ -3121,6 +3121,15 @@ def esperar_contabil_livre(oque, limite_s=240):
     return False
 
 
+class SemMovimentoNaConta(Exception):
+    """A conta consultada não tem lançamento no período (o inserir tenta a outra conta do lançamento)."""
+
+
+# o inserir precisa de uma linha na consulta para o Insert (14/12/2026, a 237: o ajuste da depreciação de 02/01/2026 na 27002, que não
+# tinha lançamento em 01/2026, parou com "Movimento 01/2026 não importado"): sem movimento na credora, consulta a devedora
+OUTRA_CONTA = {'tentou': False}
+
+
 def checar_aviso(quando):
     """O aviso do Contábil na frente: sem movimento encerra ("Movimento mm/aaaa não importado"); outro leva OK/Não e segue."""
     for m in mensagens():
@@ -3134,8 +3143,11 @@ def checar_aviso(quando):
         sim_nao = botao_win32(m, 'Sim') and botao_win32(m, 'Não', 'Nao')
         responder_nao(m)
         if any(x in t for x in ('nenhum', 'nao ha', 'nao foram encontrad', 'nao existe', 'sem movimento', 'sem lancamento', 'proxima conta com movimento')) or (sim_nao and 'confirma' in t):
+            if LANC.get('acao') == 'inserir' and not OUTRA_CONTA['tentou']:
+                raise SemMovimentoNaConta()
             # o aviso para o nads (Vitor, 17/11/2026: "no nads vai aparecer o erro 'Movimento [meses] nao importado'")
-            fim(ok=False, semMovimento=True, erro='Movimento ' + meses_do_periodo() + ' não importado')
+            fim(ok=False, semMovimento=True, erro='Movimento ' + meses_do_periodo() + ' não importado'
+                + (' (nem na ' + LANC.get('debito', '') + ' nem na ' + LANC.get('credito', '') + ': o Insert precisa de uma linha na consulta; mande por planilha)' if LANC.get('acao') == 'inserir' else ''))
         time.sleep(.5)
 
 def exportar(h):
@@ -3299,7 +3311,14 @@ try:
         falhar('há um lançamento aberto no Contábil (' + (win32gui.GetWindowText(aberto) or '')[:60] + '): feche ou grave antes; não mexi')
     form = abrir_a_consulta(principal)
     limpar_pesquisa(form)   # sempre zerada antes de consultar: a pesquisa velha filtra a consulta nova
-    preencher(form)
+    try:
+        preencher(form)
+    except SemMovimentoNaConta:
+        OUTRA_CONTA['tentou'] = True
+        outra = LANC.get('debito', '') if CONTA == LANC.get('credito', '') else LANC.get('credito', '')
+        passo('a ' + CONTA + ' não tem lançamento em ' + meses_do_periodo() + ': consulto a ' + outra + ' para o Insert')
+        CONTA = outra
+        preencher(form)
     if PESQUISA:
         pesquisar(form, PESQUISA)
     if LANC.get('acao') == 'explorar':
