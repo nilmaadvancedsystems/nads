@@ -192,7 +192,7 @@ export const NOVIDADES = {
   /** o filtro de responsável em Minhas empresas (Vitor, 14/12/2026: "filtro aqui ta bem lixo para seniores e diretores, donos. Queria um
    *  filtro de responsavel"; "a box ta toda bugada"): o sênior, o diretor e o dono escolhem uma ou várias pessoas (pelo uid) ou as sem
    *  responsável, com o "Só as minhas" dentro; e a barra de cima arrumada (a busca à esquerda, sem o menu Situação): só no dev */
-  'filtro-de-responsavel': { desde: '14/12/2026', aprovada: false },
+  'filtro-de-responsavel': { desde: '14/12/2026', aprovada: true }, // na final (Vitor, 14/12/2026: "o fitro das minhas empresas publica na final")
   /** o Cobrar da REINF no Painel do DP: o sino avisa o responsável fiscal nas Notificações, uma vez por dia; transmitiu, quem cobrou
    *  fica sabendo; do dia 13 ao prazo (dia 15), o lembrete das que faltam (Vitor, 14/12/2026: "o cara do dp quer cobrar isso"): só no dev */
   'cobrar-reinf': { desde: '14/12/2026', aprovada: false },
