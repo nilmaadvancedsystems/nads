@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compraDoPagamento, dataIsoDoBR, historicoDePagamentoDeTitulo, nomeDoFornecedor, tituloNoHistorico } from './pagamentoDeTitulo';
+import { compraDoPagamento, dataIsoDoBR, historicoDePagamentoDeTitulo, historicoDoTitulo, modeloPeloLadoDoBanco, nomeDoFornecedor, tituloNoHistorico, vendaDoRecebimento } from './pagamentoDeTitulo';
 import type { LancamentoDoRazao, RazaoDaConta } from './razao';
 
 // dados sintéticos (nenhum cliente de verdade)
@@ -58,5 +58,19 @@ describe('compraDoPagamento', () => {
   it('dataIsoDoBR', () => {
     expect(dataIsoDoBR('18/09/2026')).toBe('2026-09-18');
     expect(dataIsoDoBR('18/9/2026')).toBe('');
+  });
+});
+
+describe('o recebimento de cliente', () => {
+  it('o modelo pelo lado do banco', () => {
+    expect(modeloPeloLadoDoBanco(true)).toBe('pagamento');
+    expect(modeloPeloLadoDoBanco(false)).toBe('recebimento');
+    expect(historicoDoTitulo('recebimento', '812', '2', 'Comercial Teste Ltda')).toBe('Recebimento de clientes 812/2 - COMERCIAL TESTE LTDA');
+    expect(historicoDoTitulo('pagamento', '812', '2', 'Comercial Teste Ltda')).toBe('Pagamento de título nº 812/2 - COMERCIAL TESTE LTDA');
+  });
+  it('a venda é a linha a débito no razão do cliente', () => {
+    const r = razao([linha('2026-08-10', -1500, 'NF 812 COMERCIAL TESTE'), linha('2026-08-11', 1500, 'NF 999 devolução')]);
+    expect(vendaDoRecebimento(r, 1500, '2026-09-01')?.titulo.nf).toBe('812');
+    expect(compraDoPagamento(r, 1500, '2026-09-01')?.titulo.nf).toBe('999');
   });
 });

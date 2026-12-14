@@ -1,6 +1,6 @@
 // O histórico do pagamento a um fornecedor (14/12/2026, o Vitor): "Pagamento de título nº [NF]/[DUP] - [NOME]", por exemplo
 // "Pagamento de título nº 354/1 - SERRARIA EUROSUL LTDA", e o F7 zerando a conta do fornecedor (a compra com o pagamento). Só para
-// pagamentos; o recebimento tem outro modelo, que ele ainda não passou. A NF (e a duplicata, quando vem) sai do histórico da compra
+// pagamentos; o recebimento (14/12/2026) é "Recebimento de clientes [NF]/[DUP] - [NOME]", com F7 zerando o cliente. A NF (e a duplicata, quando vem) sai do histórico da compra
 // no razão do fornecedor. Tudo no navegador.
 import type { LancamentoDoRazao, RazaoDaConta } from './razao';
 
@@ -36,6 +36,20 @@ export function historicoDePagamentoDeTitulo(nf: string, dup: string, nome: stri
   return ('Pagamento de título nº ' + (nf.trim() || '?') + '/' + (dup.trim() || '?') + ' - ' + (nomeDoFornecedor(nome) || '?')).slice(0, 200);
 }
 
+/** "Recebimento de clientes 812/2 - COMERCIAL TESTE LTDA" (14/12/2026, o Vitor: o modelo do recebimento, com F7 zerando o cliente). */
+export function historicoDeRecebimentoDeCliente(nf: string, dup: string, nome: string): string {
+  return ('Recebimento de clientes ' + (nf.trim() || '?') + '/' + (dup.trim() || '?') + ' - ' + (nomeDoFornecedor(nome) || '?')).slice(0, 200);
+}
+
+/** Qual modelo pelo lado do banco no lançamento: banco a crédito (com o fornecedor a débito) é pagamento; banco a débito (com o
+ *  cliente a crédito) é recebimento. */
+export type ModeloDoTitulo = 'pagamento' | 'recebimento';
+export const modeloPeloLadoDoBanco = (bancoNoCredito: boolean): ModeloDoTitulo => (bancoNoCredito ? 'pagamento' : 'recebimento');
+
+/** O histórico do modelo (pagamento a fornecedor ou recebimento de cliente). */
+export const historicoDoTitulo = (modelo: ModeloDoTitulo, nf: string, dup: string, nome: string) =>
+  modelo === 'pagamento' ? historicoDePagamentoDeTitulo(nf, dup, nome) : historicoDeRecebimentoDeCliente(nf, dup, nome);
+
 const cent = (v: number) => Math.round(v * 100);
 
 /** Uma compra do razão do fornecedor (a linha a crédito com a NF no histórico) e o título dela. */
@@ -48,14 +62,24 @@ export interface CompraDoFornecedor { linha: LancamentoDoRazao; titulo: TituloDa
  * valor: o pagamento em reais; data: AAAA-MM-DD ('' = qualquer data).
  */
 export function compraDoPagamento(razao: RazaoDaConta, valor: number, data = ''): CompraDoFornecedor | null {
+  return tituloDoBanco(razao, valor, data, 'pagamento');
+}
+
+/** O mesmo no razão do cliente, para o recebimento: as vendas são as linhas a débito (valor negativo) com a NF no histórico. */
+export function vendaDoRecebimento(razao: RazaoDaConta, valor: number, data = ''): CompraDoFornecedor | null {
+  return tituloDoBanco(razao, valor, data, 'recebimento');
+}
+
+function tituloDoBanco(razao: RazaoDaConta, valor: number, data: string, modelo: ModeloDoTitulo): CompraDoFornecedor | null {
+  const lado = modelo === 'pagamento' ? 1 : -1;
   const compras = razao.lancamentos
-    .filter(l => l.valor > 0 && (!data || l.data <= data))
+    .filter(l => l.valor * lado > 0 && (!data || l.data <= data))
     .map(l => ({ linha: l, titulo: tituloNoHistorico(l.historico) }))
     .filter((c): c is CompraDoFornecedor => !!c.titulo);
   const alvo = cent(Math.abs(valor));
-  const iguais = compras.filter(c => cent(c.linha.valor) === alvo);
+  const iguais = compras.filter(c => cent(Math.abs(c.linha.valor)) === alvo);
   if (iguais.length) return new Set(iguais.map(c => c.titulo.nf)).size === 1 ? iguais[iguais.length - 1] : null;
-  const maiores = compras.filter(c => cent(c.linha.valor) > alvo);
+  const maiores = compras.filter(c => cent(Math.abs(c.linha.valor)) > alvo);
   return new Set(maiores.map(c => c.titulo.nf)).size === 1 ? maiores[maiores.length - 1] : null;
 }
 
