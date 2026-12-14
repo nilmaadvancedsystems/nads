@@ -185,6 +185,7 @@ function CorrigirPeloRobo({ c, contaInss }: { c: CorrecoesPeloRobo; contaInss: s
             </div>
             {comHistorico && (
               <div className="btn-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                {campo('Total do múltiplo (opcional)', x.total || '', v => setX({ ...x, total: v }), 150, 'a parte de um múltiplo')}
                 {campo('Histórico (opcional)', x.historico || '', v => setX({ ...x, historico: v }), 420, 'em branco: o histórico não muda')}
                 <button type="button" className="btn btn-outline btn-sm" disabled={!/^[0-9]{1,10}$/.test(x.debito.trim())}
                   title={'Pagamento a fornecedor: "Pagamento de título nº [NF]/[DUP] - [NOME]". ' + titulo.dica}
@@ -196,6 +197,9 @@ function CorrigirPeloRobo({ c, contaInss }: { c: CorrecoesPeloRobo; contaInss: s
                   onClick={() => { if (!titulo.f7) return; setRz({ conta: x.debito.trim(), mes: titulo.f7.mes, ate: titulo.f7.ate }); setPesquisaF7(titulo.f7.pesquisa); }}>
                   <Icone nome="robo" />Preparar o F7 no fornecedor
                 </button>
+                <label className="hint" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }} title="O robô faz e confere tudo, tira a foto e fecha sem gravar">
+                  <input type="checkbox" checked={!!x.simular} onChange={e => setX({ ...x, simular: e.target.checked })} />Simular (não grava)
+                </label>
                 <span className="hint" style={{ flexBasis: '100%' }}>{titulo.dica}</span>
               </div>
             )}
@@ -236,7 +240,7 @@ function CorrigirPeloRobo({ c, contaInss }: { c: CorrecoesPeloRobo; contaInss: s
                 <Icone nome="lapis" />Dividir o pagamento
               </button>
             </div>
-            {comHistorico && <p className="hint">O histórico de cada parte ainda não vai pelo robô: no lançamento múltiplo ele não escreve histórico (a tela do múltiplo ainda não foi vista com ele).</p>}
+            {comHistorico && <p className="hint">O histórico de uma parte: depois de dividir, use o Trocar a devedora acima com o valor da parte, o Total do múltiplo e o histórico (só a partida pedida muda). Da primeira vez, marque Simular.</p>}
             <p className="hint" style={{ marginTop: 12 }}>Excluir um lançamento (não se desfaz): o que bate na data, no valor, no débito e no crédito.</p>
             <div className="btn-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
               {campo('Data', ex.data, b => setEx({ ...ex, data: b }), 100, 'dd/mm/aaaa')}

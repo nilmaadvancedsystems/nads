@@ -2049,6 +2049,70 @@ def trocar_partida(f, conta_antes, valor_partida, conta_nova='', valor_novo='', 
     return antes[n]
 
 
+def historico_da_partida(f, conta, valor_partida, hist, desistir):
+    """O histórico escrito de UMA partida do lançamento múltiplo (14/12/2026, o Vitor: o pagamento a fornecedor leva "Pagamento de
+    título nº [NF]/[DUP] - [NOME]"; na 40, a parte da Eurosul dentro do múltiplo de 18/09/2026). Fecha sem gravar em qualquer dúvida:
+    a partida (a conta e o valor) tem de ser uma só; o texto do histórico, uma caixa só na tela; o texto lido de novo igual ao pedido;
+    as partidas e o Total Geral iguais depois; voltando à partida, o texto continua; e noutra partida o texto não é o pedido (se for,
+    o histórico é do lançamento inteiro, não da partida, e o robô não mexe)."""
+    norm_p = lambda ps: [(p['lado'], p['conta'], sem_milhar(p['valor'])) for p in (ps or [])]
+    total = total_geral(f)
+    antes = ler_partidas(f)
+    alvo = [i for i, p in enumerate(antes or []) if p['conta'] == conta and sem_milhar(p['valor']) == sem_milhar(valor_partida)]
+    if len(alvo) != 1:
+        desistir('para o histórico, ' + ('nenhuma partida' if not alvo else str(len(alvo)) + ' partidas') + ' com a conta ' + conta + ' e o valor ' + valor_partida)
+    n = alvo[0]
+
+    def memos():
+        r = []
+        for e in itens(f):
+            try:
+                if classe(e) == 'TcxCustomInnerMemo' and e.is_visible():
+                    r.append(e)
+            except Exception:
+                pass
+        return r
+    ir_para_partida(f, n)
+    time.sleep(.5)
+    if norm_p([partida_atual(f)]) != norm_p([antes[n]]):
+        desistir('não consegui parar na partida ' + str(n + 1) + ' do múltiplo para o histórico')
+    ms = memos()
+    if len(ms) != 1:
+        desistir('no múltiplo, achei ' + str(len(ms)) + ' caixas de texto do histórico (espero uma)')
+    texto_antes = valor(ms[0])
+    diag('o histórico da partida ' + str(n + 1) + ' antes: "' + texto_antes[:150] + '"')
+    passo('histórico da partida ' + str(n + 1) + ' (' + conta + ' ' + valor_partida + '): "' + hist + '"')
+    clicar(ms[0], 'texto do histórico da partida')
+    keyboard.send_keys('^a{DEL}', pause=0.03)
+    keyboard.send_keys(_teclas(hist), pause=0.015, with_spaces=True)
+    time.sleep(.8)
+    for m in mensagens():
+        t = texto_da_mensagem(m)
+        responder_nao(m)
+        desistir('o Contábil avisou ao escrever o histórico: ' + t)
+    lido = valor(memos()[0]) if memos() else ''
+    if ' '.join(lido.split()) != ' '.join(hist.split()):
+        desistir('o histórico da partida não ficou como pedi ("' + lido[:120] + '")')
+    depois = ler_partidas(f)
+    if norm_p(depois) != norm_p(antes):
+        desistir('ao escrever o histórico as partidas mudaram (ficou ' + json.dumps(depois, ensure_ascii=False)[:300] + ')')
+    if total and total_geral(f) != total:
+        desistir('ao escrever o histórico o Total Geral mudou (' + total + ' → ' + (total_geral(f) or 'vazio') + ')')
+    outra = next((i for i in range(len(antes)) if i != n), None)
+    if outra is not None:
+        ir_para_partida(f, outra)
+        time.sleep(.5)
+        lido_outra = valor(memos()[0]) if memos() else ''
+        if ' '.join(lido_outra.split()) == ' '.join(hist.split()) and ' '.join(texto_antes.split()) != ' '.join(hist.split()):
+            desistir('o histórico apareceu também na partida ' + str(outra + 1) + ': é do lançamento inteiro, não da partida')
+    ir_para_partida(f, n)
+    time.sleep(.5)
+    lido = valor(memos()[0]) if memos() else ''
+    if ' '.join(lido.split()) != ' '.join(hist.split()):
+        desistir('voltando à partida ' + str(n + 1) + ', o histórico não estava lá ("' + lido[:120] + '")')
+    diag('o histórico da partida ' + str(n + 1) + ' na tela: "' + lido[:150] + '"')
+
+
 def editar_valor(h):
     """Troca o valor do pagamento da rescisão (03/12/2026, o Vitor: "se for caixa, pode alterar sim ... altera pelo líquido da
     rescisão"; "se for banco, não altera, não mexe em nada"). Duplo clique na primeira linha; só mexe se a tela tiver o valor antigo,
@@ -2460,8 +2524,10 @@ def editar_debito(h):
     if not win32gui.GetClassName(f).startswith('TfrmEdicaoLanc'):
         desistir('abriu a janela ' + descrever(f) + ', não a do lançamento')
     multiplo = eh_multiplo(f)
-    if multiplo and (hist_texto or cod_hist or LANC.get('documento')):
-        desistir('é um lançamento múltiplo: nele o robô só troca a conta da partida (sem histórico nem documento); peça sem eles')
+    # no múltiplo (14/12/2026): a conta da partida e, com o histórico escrito, o histórico SÓ dessa partida; o histórico padrão (o
+    # código) e o documento ainda não
+    if multiplo and (cod_hist or LANC.get('documento')):
+        desistir('é um lançamento múltiplo: nele o robô troca a conta e o histórico escrito da partida (sem histórico padrão nem documento); peça sem eles')
     passo('lançamento ' + ('múltiplo ' if multiplo else '') + 'de ' + vl + ': débito ' + deb_antes + ' → ' + deb_novo + ' (o banco ' + CONTA + ' fica)')
     # a janela põe o cursor num campo um instante depois de abrir (03/12/2026: o 21606 foi parar no Valor; 09/12/2026: o 21601 foi
     # parar na Data, "21/60/2001"): espera o cursor parar, digita só com ele dentro da devedora e confere a data e o valor
@@ -2469,6 +2535,8 @@ def editar_debito(h):
     if multiplo:
         trocar_partida(f, deb_antes, vl, conta_nova=deb_novo, desistir=desistir)
         nome_antes = ''
+        if hist_texto:
+            historico_da_partida(f, deb_novo, vl, hist_texto, desistir)
     else:
         nome_antes = valor(caixa_em(f, 292, 254) or f)
         for vez in range(2):
@@ -2495,7 +2563,7 @@ def editar_debito(h):
     nome_deb = nome_antes
     limite_nome = time.time() + 6
     while time.time() < limite_nome:
-        nome_deb = valor(caixa_em(f, 292, 254) or f)
+        nome_deb = valor(caixa_em(f, 292, lugar(f, 'debito')[1] if multiplo else 254) or f)
         if nome_deb and nome_deb != nome_antes:
             break
         time.sleep(.5)
@@ -2505,8 +2573,8 @@ def editar_debito(h):
     if NOME_TEM and norm(NOME_TEM) not in norm(nome_deb):
         desistir('a conta ' + deb_novo + ' é "' + nome_deb + '", sem "' + NOME_TEM + '" no nome')
     # o histórico padrão e a referência no lugar do "?"
-    texto = ''
-    if hist_texto:
+    texto = hist_texto if multiplo else ''
+    if hist_texto and not multiplo:
         # o histórico escrito, sem histórico padrão (03/12/2026, o Vitor: "deixa o histórico vazio e só cola ... fica melhor do que
         # você colocar o 10, porque é meio bugado do Alterdata")
         passo('histórico: "' + hist_texto + '"')
@@ -2579,6 +2647,12 @@ def editar_debito(h):
     # o banco (a credora) e o valor não mudaram; a devedora é a nova (no múltiplo, a trocar_partida já conferiu todas as partidas)
     if not multiplo and (lido['valor'], lido['debito'], lido['credito']) != (vl, deb_novo, CONTA):
         desistir('a tela não ficou como pedi (' + json.dumps(lido, ensure_ascii=False) + ')')
+    # o simular (14/12/2026, o primeiro histórico num múltiplo): tudo feito e conferido, a foto, e fecha sem gravar
+    if LANC.get('simular') is True:
+        ft = foto_da_tela('simular-historico')
+        fechou = fechar_sem_gravar(f)
+        passo('simulei: fechei sem gravar' + ('' if fechou else ' (não consegui fechar)'))
+        fim(ok=True, consultado=True, simulado=True, nomeConta=nome_deb, foto=ft)
     gravar_agora(f, desistir)
     atualizar_consulta(h)
     passo('gravado: D ' + deb_novo + ' ' + nome_deb + ' / C ' + CONTA + ' ' + vl)

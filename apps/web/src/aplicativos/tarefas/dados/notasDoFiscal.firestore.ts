@@ -204,7 +204,7 @@ export async function pedirLancamentoNovo(o: { codigo: number; empresa: string; 
  * "editarDebito" do robô: a consulta do banco (a credora, que nunca muda) no mês da data e o lançamento de data, valor, devedora
  * antiga e o banco; só a devedora troca. A trava do nome (contrapartidaNome): a devedora nova no Alterdata tem de ter este pedaço.
  */
-export async function pedirTrocaDaDevedora(o: { codigo: number; empresa: string; banco: string; data: string; valor: string; debitoAntes: string; debito: string; nomeDaDevedora: string; historico?: string }): Promise<string> {
+export async function pedirTrocaDaDevedora(o: { codigo: number; empresa: string; banco: string; data: string; valor: string; debitoAntes: string; debito: string; nomeDaDevedora: string; historico?: string; simular?: boolean; total?: string }): Promise<string> {
   const u = getAuth(appDoEntregas()).currentUser;
   if (!u) throw new Error('Entre com a conta do escritório para pedir ao robô.');
   const mes = o.data.slice(6, 10) + '-' + o.data.slice(3, 5);
@@ -213,9 +213,10 @@ export async function pedirTrocaDaDevedora(o: { codigo: number; empresa: string;
     ...(o.nomeDaDevedora ? { contrapartidaNome: o.nomeDaDevedora.slice(0, 40) } : {}),
     // a pesquisa pelo valor (como na rotina do DAS): sem ela, o robô só abre as 12 primeiras linhas do mês do banco (09/12/2026, a 66:
     // o PIX de 31/03 ficou de fora e veio "não achei na consulta o lançamento")
-    pesquisa: (o.valor.includes('.') ? o.valor : o.valor.replace(/\B(?=(\d{3})+,)/g, '.')).slice(0, 60),
+    // no múltiplo (14/12/2026), o total: a linha do banco mostra o total, e o robô vê que a pesquisa é outro valor e procura a partida dentro
+    pesquisa: comMilhar(o.total?.trim() || o.valor).slice(0, 60),
     // o histórico escrito (14/12/2026: o pagamento a fornecedor, "Pagamento de título nº 354/1 - ..."); o robô limpa o histórico padrão e cola
-    lancamento: { acao: 'editarDebito', valor: o.valor, data: o.data, debito: o.debito, debitoAntes: o.debitoAntes, ...(o.historico ? { historico: o.historico.slice(0, 200) } : {}) },
+    lancamento: { acao: 'editarDebito', valor: o.valor, data: o.data, debito: o.debito, debitoAntes: o.debitoAntes, ...(o.historico ? { historico: o.historico.slice(0, 200) } : {}), ...(o.simular ? { simular: true } : {}) },
     criadoEm: new Date().toISOString(), criadoPor: (u.displayName || (u.email || '').split('@')[0] || 'nads').slice(0, 120), criadoPorUid: u.uid,
   });
   return r.id;

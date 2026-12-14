@@ -21,7 +21,8 @@ export const HISTORICO_OK = /^[A-Za-zÀ-ú0-9 .,<>/()º°-]{3,200}$/;
 
 export interface LancamentoNovo { data: string; debito: string; credito: string; valor: string; historico: string }
 /** historico (14/12/2026, opcional): o texto novo do histórico; com ele, a devedora pode ficar a mesma (só o histórico muda) */
-export interface TrocaDaDevedora { banco: string; data: string; valor: string; debitoAntes: string; debito: string; historico?: string }
+/** simular: o robô faz e confere tudo, tira a foto e fecha sem gravar (o primeiro histórico numa partida de múltiplo) */
+export interface TrocaDaDevedora { banco: string; data: string; valor: string; debitoAntes: string; debito: string; historico?: string; simular?: boolean; total?: string }
 export interface ValorNovo { banco: string; data: string; debito: string; valor: string; valorNovo: string }
 export interface Exclusao { data: string; debito: string; credito: string; valor: string }
 export interface Divisao { banco: string; data: string; valor: string; debitoAntes: string; partes: { debito: string; valor: string }[] }
@@ -36,6 +37,8 @@ export function problemaDoLancamento(l: LancamentoNovo): string {
   return '';
 }
 
+const centavosDe = (v: string) => Number(v.replace(/\./g, '').replace(',', ''));
+
 export function problemaDaTroca(x: TrocaDaDevedora): string {
   if (!CONTA_OK.test(x.banco)) return 'o banco (a credora; só o código)';
   if (!DATA_OK.test(x.data)) return 'a data em dd/mm/aaaa';
@@ -45,6 +48,9 @@ export function problemaDaTroca(x: TrocaDaDevedora): string {
   if (h && h.includes('?')) return 'o histórico sem o "?" (ponha a NF e a duplicata)';
   if (h && !HISTORICO_OK.test(h)) return 'o histórico (sem símbolos)';
   if (x.debitoAntes === x.debito && !h) return 'a devedora nova diferente da de agora (ou um histórico novo)';
+  // o total do lançamento múltiplo (14/12/2026): a linha do banco mostra o total, e é por ele que o robô acha o lançamento
+  const tot = (x.total || '').trim();
+  if (tot && (!VALOR_OK.test(tot) || centavosDe(tot) <= centavosDe(x.valor))) return 'o total do múltiplo (maior que o valor da parte)';
   if (x.debito === x.banco || x.debitoAntes === x.banco) return 'o banco não pode ser a devedora';
   return '';
 }
@@ -179,14 +185,15 @@ export function useCorrecoesPeloRobo(o: { chave: string; codigo: number | null; 
       if (!disponivel || !o.codigo || ocupado) return false;
       const hist = (x.historico || '').trim();
       const soHistorico = x.debitoAntes === x.debito;
-      const resumo = x.data + ' · R$ ' + x.valor + ' · C ' + x.banco + ' · D ' + (soHistorico ? x.debito : x.debitoAntes + ' → ' + x.debito) + (hist ? ' · ' + hist : '');
+      const resumo = (x.simular ? 'simular · ' : '') + x.data + ' · R$ ' + x.valor + ' · C ' + x.banco + ' · D ' + (soHistorico ? x.debito : x.debitoAntes + ' → ' + x.debito) + (hist ? ' · ' + hist : '');
       const ok = await modal<boolean>({
-        icone: 'trocar', titulo: soHistorico ? 'Trocar o histórico do pagamento?' : 'Trocar a devedora do pagamento?',
-        html: linhas(['<b>Pagamento</b> ' + esc(x.data) + ', R$ ' + esc(x.valor), '<b>Banco</b> (o crédito, não muda) ' + esc(conta(x.banco)),
+        icone: 'trocar', titulo: (x.simular ? 'Simular: ' : '') + (soHistorico ? 'trocar o histórico do pagamento?' : 'trocar a devedora do pagamento?'),
+        html: linhas(['<b>Pagamento</b> ' + esc(x.data) + ', R$ ' + esc(x.valor) + ((x.total || '').trim() ? ' (a parte do múltiplo de R$ ' + esc((x.total || '').trim()) + ')' : ''), '<b>Banco</b> (o crédito, não muda) ' + esc(conta(x.banco)),
           soHistorico ? '<b>Débito</b> (não muda) ' + esc(conta(x.debito)) : '<b>Débito</b> ' + esc(conta(x.debitoAntes)) + ' → ' + esc(conta(x.debito)),
           ...(hist ? ['<b>Histórico</b> ' + esc(hist)] : []), '',
           esc('O robô do PC' + (doPc?.rotulo ? ' (' + doPc.rotulo + ')' : '') + ' abre o lançamento no razão do banco e troca só ' + (hist ? (soHistorico ? 'o histórico' : 'a devedora e o histórico') : 'a devedora') + '.'
-            + (hist ? ' Num lançamento múltiplo ele ainda não escreve histórico: recusa e não grava.' : ''))]),
+            + (hist ? ' Num lançamento múltiplo, o histórico vai só na partida pedida.' : '')
+            + (x.simular ? ' Simular: ele faz e confere tudo, tira a foto e fecha sem gravar.' : ''))]),
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Trocar', valor: true, variante: 'btn-primary' }],
       });
       if (!ok) return false;
