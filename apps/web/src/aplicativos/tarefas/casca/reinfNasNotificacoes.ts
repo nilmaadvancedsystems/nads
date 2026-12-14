@@ -1,0 +1,135 @@
+// A REINF nas Notificações (Vitor, 14/12/2026: "pessoal do fiscal ta esquecendo de transmitir reinf, e o cara do dp quer cobrar
+// isso"; só no dev, a novidade 'cobrar-reinf'):
+// - quem foi cobrado (o responsável fiscal, pelo login) vê a cobrança até a REINF ser transmitida;
+// - quem cobrou fica sabendo quando o Fiscal transmite (por 7 dias);
+// - do dia 10 ao prazo (dia 15) e até 15 dias depois, o responsável fiscal vê o lembrete das REINF dele que faltam no mês anterior.
+// Lê as rotinas do DP dos últimos três meses (onde a cobrança e a marca da REINF moram). O aviso na tela e a notificação do
+// computador saem uma vez por item (as já avisadas ficam neste navegador, por pessoa).
+import { tarefas as t } from '@nads/core';
+import { useRetorno } from '@nads/ui';
+import { useEffect } from 'react';
+import { useNovidade } from '../../../comum/novidades';
+import { useRepo, useTarefasDelegadas, useVersaoDoRepo } from '../dados/repo';
+import { useEmpresasDaPessoa } from '../telas/empresas/andamento';
+import { useClientesDoDp } from '../telas/dp/useClientesDoDp';
+import { caminhoDaPagina } from './navegacao';
+
+export interface ReinfNaNotificacao {
+  id: string;
+  tipo: 'cobrada' | 'transmitida' | 'lembrete';
+  curto: string;
+  texto: string;
+  em: string;
+  pessoa: { uid: string; nome: string } | null;
+  empresas: string[];
+  /** a página que resolve: a REINF do Fiscal (quem foi cobrado) ou o Painel do DP (quem cobrou) */
+  caminho: string;
+  atrasada: boolean;
+}
+
+const comp = (d: Date, k: number) => { const x = new Date(d.getFullYear(), d.getMonth() + k, 1); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); };
+const nomeDaEmpresa = (ex: { codigo: number | null; empresa: string }) => (ex.codigo != null ? ex.codigo + ' - ' : '') + ex.empresa;
+const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+/** o lembrete começa 5 dias antes do prazo e vai até 15 dias depois */
+const ANTES = 5, DEPOIS = 15;
+const SETE_DIAS = 7 * 864e5;
+
+export function useReinfNasNotificacoes(): ReinfNaNotificacao[] {
+  const ligada = useNovidade('cobrar-reinf');
+  const repo = useRepo();
+  useVersaoDoRepo();
+  const eu = useTarefasDelegadas().eu();
+  const uid = ligada ? eu?.uid || '' : '';
+  const hoje = new Date();
+  // a REINF do mês anterior é a que vence neste mês (dia 15)
+  const doLembrete = comp(hoje, -1);
+  const clientes = useClientesDoDp(doLembrete).clientes;
+  const daPessoa = useEmpresasDaPessoa();
+  if (!uid) return [];
+  const comps = [comp(hoje, -2), doLembrete, comp(hoje, 0)];
+  const execucoes = comps.flatMap(c => repo.execucoes(c, 'dp'));
+  const itens: ReinfNaNotificacao[] = [];
+  for (const x of t.reinfCobradasDe(execucoes, uid)) {
+    const c = x.execucao.competencia, prazo = t.prazoDaReinfNaTela(c);
+    const atrasada = t.diasParaOPrazoDaReinf(c, hoje) < 0;
+    itens.push({
+      id: 'reinf|cobrada|' + x.execucao.empresa + '|' + c + '|' + x.cobranca.id, tipo: 'cobrada', atrasada,
+      curto: x.cobranca.por + ' cobrou a REINF de ' + x.execucao.empresa,
+      texto: x.cobranca.por + ' (DP) cobrou a REINF de ' + nomeDaEmpresa(x.execucao) + ', competência ' + t.rotuloCompetencia(c) + '. Prazo: ' + prazo
+        + (atrasada ? ' (já venceu)' : '') + '. Transmita e marque em Fiscal › REINF' + (x.vezes > 1 ? '. Esta é a ' + x.vezes + 'ª cobrança.' : '.'),
+      em: x.cobranca.em, pessoa: { uid: x.cobranca.porUid, nome: x.cobranca.por }, empresas: [nomeDaEmpresa(x.execucao)],
+      caminho: caminhoDaPagina('fiscal', 'reinf') + '?competencia=' + c,
+    });
+  }
+  for (const x of t.reinfCobradasTransmitidas(execucoes, uid)) {
+    if (hoje.getTime() - new Date(x.em).getTime() > SETE_DIAS) continue;
+    const c = x.execucao.competencia;
+    itens.push({
+      id: 'reinf|transmitida|' + x.execucao.empresa + '|' + c + '|' + x.cobranca.id, tipo: 'transmitida', atrasada: false,
+      curto: x.por + ' transmitiu a REINF de ' + x.execucao.empresa,
+      texto: x.por + ' transmitiu a REINF de ' + nomeDaEmpresa(x.execucao) + ', competência ' + t.rotuloCompetencia(c) + ', que você cobrou em ' + quando(x.cobranca.em) + '.',
+      em: x.em, pessoa: { uid: x.cobranca.paraUid, nome: x.cobranca.para }, empresas: [nomeDaEmpresa(x.execucao)],
+      caminho: caminhoDaPagina('dp', 'obrigacoes') + '?competencia=' + c,
+    });
+  }
+  // o lembrete das REINF da pessoa que faltam (as que já têm cobrança aberta para ela aparecem só uma vez, como cobrança)
+  const dias = t.diasParaOPrazoDaReinf(doLembrete, hoje);
+  if (dias <= ANTES && dias >= -DEPOIS && daPessoa.carregada && repo.carregada(doLembrete, 'dp')) {
+    const doMes = repo.execucoes(doLembrete, 'dp');
+    const cobradas = new Set(itens.filter(i => i.tipo === 'cobrada').map(i => i.empresas[0]));
+    const faltam = clientes.filter(c => c.reinfAutorizada && daPessoa.minha({ nome: c.nomeNaTela, codigo: c.codigo }, 'fiscal', doLembrete))
+      .filter(c => !t.reinfTransmitida(doMes.find(e => e.empresa === c.nomeNaTela)))
+      .map(c => nomeDaEmpresa({ codigo: c.codigo, empresa: c.nomeNaTela }))
+      .filter(n => !cobradas.has(n));
+    if (faltam.length) {
+      const prazo = t.prazoDaReinfNaTela(doLembrete);
+      const quandoVence = dias > 1 ? 'vence em ' + dias + ' dias (' + prazo + ')' : dias === 1 ? 'vence amanhã (' + prazo + ')' : dias === 0 ? 'vence hoje (' + prazo + ')' : 'venceu em ' + prazo;
+      const dia = t.delegadas.hojeIso(hoje);
+      itens.push({
+        id: 'reinf|lembrete|' + doLembrete + '|' + dia, tipo: 'lembrete', atrasada: dias < 0,
+        curto: 'Lembrete: ' + faltam.length + (faltam.length === 1 ? ' REINF falta transmitir' : ' REINF faltam transmitir'),
+        texto: 'A REINF de ' + t.rotuloCompetencia(doLembrete) + ' ' + quandoVence + '. Faltam: ' + faltam.slice(0, 8).join('; ') + (faltam.length > 8 ? ' e mais ' + (faltam.length - 8) : '') + '.',
+        em: new Date(dia + 'T08:00:00').toISOString(), pessoa: null, empresas: faltam,
+        caminho: caminhoDaPagina('fiscal', 'reinf') + '?competencia=' + doLembrete,
+      });
+    }
+  }
+  return itens.sort((a, b) => b.em.localeCompare(a.em));
+}
+
+const CHAVE = 'nads-reinf-avisadas:';
+function avisadas(uid: string): string[] {
+  try { const v: unknown = JSON.parse(localStorage.getItem(CHAVE + uid) || '[]'); return Array.isArray(v) ? v.map(String) : []; } catch { return []; }
+}
+function guardar(uid: string, ids: string[]) {
+  try { localStorage.setItem(CHAVE + uid, JSON.stringify(ids.slice(-200))); } catch { /* avisa de novo na próxima */ }
+}
+function notificar(titulo: string, texto: string) {
+  try {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+    const n = new Notification(titulo, { body: texto, tag: 'nads-reinf' });
+    n.onclick = () => { window.focus(); n.close(); };
+  } catch { /* o navegador não deixou: fica o aviso na tela */ }
+}
+
+/** O aviso na tela (e no computador) quando chega uma cobrança da REINF, a transmissão da que a pessoa cobrou ou o lembrete do dia. */
+export function useAvisoDaReinf(): void {
+  const itens = useReinfNasNotificacoes();
+  const { aviso } = useRetorno();
+  const uid = useTarefasDelegadas().eu()?.uid || '';
+  const marca = uid + ':' + itens.map(i => i.id).join(',');
+  useEffect(() => {
+    if (!uid || !itens.length) return;
+    const ja = avisadas(uid);
+    const novos = itens.filter(i => !ja.includes(i.id));
+    if (!novos.length) return;
+    const um = novos[0];
+    const titulo = novos.length > 1 ? novos.length + ' avisos da REINF' : um.tipo === 'cobrada' ? 'Cobrança da REINF' : um.tipo === 'transmitida' ? 'REINF transmitida' : 'Lembrete da REINF';
+    const texto = novos.length > 1 ? novos.map(i => i.curto).slice(0, 3).join(' · ') + '. Veja nas Notificações.' : um.texto;
+    aviso({ tom: um.tipo === 'transmitida' && novos.length === 1 ? 'ok' : 'info', icone: 'sino', titulo, texto });
+    notificar(titulo, texto);
+    guardar(uid, [...ja, ...novos.map(i => i.id)]);
+  // os ids dizem tudo
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [marca]);
+}

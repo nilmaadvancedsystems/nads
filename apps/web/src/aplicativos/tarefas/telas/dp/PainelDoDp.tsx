@@ -183,6 +183,13 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
                 </>
               )}
               <span className="tarefas-barra-espaco" />
+              {/* cobrar todas as REINF pendentes da tabela (com os filtros), uma notificação por empresa ao responsável fiscal */}
+              {vm.reinf.ligada && vm.reinf.pendentes > 0 && (
+                <button type="button" className="btn btn-outline btn-sm" disabled={!vm.reinf.cobraveis} onClick={vm.reinf.cobrarTodas}
+                  title={vm.reinf.cobraveis ? 'Cobrar do responsável fiscal as ' + vm.reinf.cobraveis + ' REINF pendentes da tabela (prazo ' + vm.reinf.prazo + ')' : 'As REINF pendentes já foram cobradas hoje (ou não têm responsável fiscal com login)'}>
+                  <Icone nome="sino" />Cobrar REINF{vm.reinf.cobraveis ? ' (' + vm.reinf.cobraveis + ')' : ''}
+                </button>
+              )}
               {busca}
               {/* a tabela atual em Excel (Vitor, 07/10/2026) */}
               <button type="button" className="icon-btn" title="Exportar a tabela para o Excel" aria-label="Exportar a tabela para o Excel"
@@ -224,6 +231,7 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
                             <td className="dp-cliente dp-cliente-inteiro">
                               <span className="dp-cliente-nome">{c.nomeNaTela}</span>
                               <span className="dp-cliente-info">{c.responsavel ? c.responsavelNome : 'Sem responsável'} · <span title="Movimento">{c.movimento}</span></span>
+                              {c.cobrancaReinf?.ultima && <span className="dp-cobrada-reinf"><Icone nome="sino" width={11} height={11} />{c.cobrancaReinf.ultima}{c.cobrancaReinf.vezes > 1 ? ' · ' + c.cobrancaReinf.vezes + 'ª vez' : ''}</span>}
                             </td>
                             <td className="dp-documento">
                               {/* clicar no número copia só os dígitos, como nas Configurações; sem CNPJ/CPF, cadastra-se lá */}
@@ -238,9 +246,19 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
                               <td key={o.id} className={'dp-ob' + (vm.primeiras.has(o.id) ? ' dp-ob-primeira' : '')}>
                                 {o.estado === 'nao-tem' ? <span className="dp-marca nao-tem" title="não tem no mês">–</span> : o.id === 'reinf' ? (
                                   // a REINF é o Fiscal que transmite (Vitor, 07/10/2026): no DP só aparece se já foi
-                                  <span className={'dp-marca leitura reinf ' + o.estado} title={o.estado === 'feita' ? 'Transmitida pelo Fiscal' + (o.quem ? ': ' + o.quem : '') : 'Aguardando o Fiscal transmitir'}
-                                    aria-label={'REINF de ' + c.nomeNaTela + (o.estado === 'feita' ? ': transmitida' : ': não transmitida')}>
-                                    {o.estado === 'feita' ? '✓' : ''}
+                                  <span className="dp-reinf-celula">
+                                    <span className={'dp-marca leitura reinf ' + o.estado} title={o.estado === 'feita' ? 'Transmitida pelo Fiscal' + (o.quem ? ': ' + o.quem : '') : 'Aguardando o Fiscal transmitir'}
+                                      aria-label={'REINF de ' + c.nomeNaTela + (o.estado === 'feita' ? ': transmitida' : ': não transmitida')}>
+                                      {o.estado === 'feita' ? '✓' : ''}
+                                    </span>
+                                    {/* o Cobrar (Vitor, 14/12/2026): o sino avisa o responsável fiscal nas Notificações; cobrada hoje, fica marcado */}
+                                    {c.cobrancaReinf && (
+                                      <button type="button" className={'dp-cobrar-reinf' + (c.cobrancaReinf.ultima ? ' cobrada' : '')} disabled={!c.cobrancaReinf.pode}
+                                        onClick={() => vm.reinf.cobrar(c.codigo)} title={c.cobrancaReinf.dica + (c.cobrancaReinf.ultima ? '\n' + c.cobrancaReinf.ultima : '')}
+                                        aria-label={'Cobrar a REINF de ' + c.nomeNaTela + (c.cobrancaReinf.para ? ' de ' + c.cobrancaReinf.para : '')}>
+                                        <Icone nome="sino" width={13} height={13} />
+                                      </button>
+                                    )}
                                   </span>
                                 ) : (
                                   <button type="button" className={'dp-marca ' + o.estado} disabled={vm.carregando} onClick={() => vm.alternar(c.codigo, o.etapa)}

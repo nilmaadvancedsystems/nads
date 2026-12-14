@@ -21,6 +21,7 @@ import { SeloDaChamada } from '../../../casca/mesa/JanelaDeChamar';
 import { DetalheDaDuvida } from '../../../casca/mesa/DetalheDaDuvida';
 import { avisarQueLeu, chaveDaCaixa } from '../../../casca/mesa/lidasDaCaixa';
 import { useHistoricoDaMesa } from '../../../casca/mesa/useMesaDoTreino';
+import { useReinfNasNotificacoes } from '../../../casca/reinfNasNotificacoes';
 
 /** o verbo do comunicado, com o artigo (14/12/2026): "publicou o aviso", "publicou a norma", "marcou a reunião" */
 const acaoDoComunicado = (x: { tipo?: string; jeito?: string }) =>
@@ -309,6 +310,8 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
   const [aberta, setAberta] = useState<string | null>(() => (vm.reuniao ? 'r' + vm.reuniao.id : vm.comunicado ? 'a' + vm.comunicado.id : null));
   // as dúvidas do Chamar na mesa (10/12/2026, só com a novidade): as que eu mandei e as que recebi
   const mesa = useHistoricoDaMesa();
+  // a REINF (14/12/2026, só no dev): a cobrança do DP, a transmitida que eu cobrei e o lembrete do prazo, no filtro Cobranças
+  const reinf = useReinfNasNotificacoes();
   const quandoDa = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const duvidas: LinhaDaLista[] = !mesa ? [] : [
     ...mesa.enviadas.map(c => ({ c, enviada: true })),
@@ -332,6 +335,12 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
       selo: null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em, empresas: x.empresas,
       autor: x.por, acao: x.acao, objeto: x.titulo, depois: x.depois, feitos: x.feitos, trecho: x.detalhe, linha2: x.linha2 })),
     ...duvidas,
+    ...reinf.map(x => ({ chave: 'q' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: (x.tipo === 'transmitida' ? 'checkCircle' : 'sino') as NomeIcone, titulo: x.curto, completo: x.texto,
+      rotulo: x.tipo === 'cobrada' ? 'Cobrança da REINF' : x.tipo === 'transmitida' ? 'REINF transmitida' : 'Lembrete da REINF', quem: x.pessoa?.nome || '', quando: quandoDa(x.em), pendente: x.tipo !== 'transmitida',
+      selo: x.tipo === 'transmitida' ? <span className="badge badge-suave badge-ok">Transmitida</span> : x.atrasada ? <span className="badge badge-suave badge-bad">Venceu</span> : <span className="badge badge-suave badge-warn">Transmitir</span>,
+      abrir: () => navegar(x.caminho), sistema: x.tipo === 'lembrete' ? (x.atrasada ? 'perigo' as const : 'alerta' as const) : undefined, pessoa: x.pessoa, em: x.em, empresas: x.empresas,
+      autor: x.tipo === 'lembrete' ? 'Lembrete' : x.tipo === 'transmitida' ? x.curto.split(' transmitiu ')[0] : x.pessoa?.nome || '', acao: x.tipo === 'cobrada' ? 'cobrou a REINF de' : x.tipo === 'transmitida' ? 'transmitiu a REINF de' : 'da REINF:',
+      objeto: x.tipo === 'lembrete' ? x.curto.replace('Lembrete: ', '') : x.empresas[0] || '', trecho: x.texto })),
     ...vm.cobrancas.map(x => ({ chave: 'c' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: x.icone, titulo: !lugarDosFiltros ? x.curto : x.texto, completo: !lugarDosFiltros ? x.texto : undefined, rotulo: 'Cobrança', quem: '', quando: x.quando, pendente: !!x.aberta,
       selo: x.aberta ? <span className="badge badge-suave badge-warn">Responder</span> : null, abrir: () => vm.abrir(x.tarefa), cobranca: x.aberta ? x.tarefa : undefined, pessoa: x.pessoa, em: x.em, empresas: x.empresas,
       autor: x.autor, acao: x.acao, objeto: x.objeto, trecho: x.trecho, linha2: x.linha2, envolvidos: x.envolvidos })),

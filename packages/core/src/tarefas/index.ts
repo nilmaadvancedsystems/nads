@@ -55,6 +55,7 @@ export * from './regras/decimoTerceiro';
 export { idDaExecucao, type RepoTarefas } from './repo';
 export { criarRepoTarefasMemoria, execucoesDeExemplo, execucoesVariadas, type GuardaTarefas } from './repo.memoria';
 export * from './reinf/reinf';
+export * from './reinf/cobrancaDaReinf';
 export * from './regras/deTeste';
 export * from './regras/caixaNoBanco';
 export * from './regras/adiantamentoSalarial';

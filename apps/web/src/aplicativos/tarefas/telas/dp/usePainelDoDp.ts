@@ -12,6 +12,7 @@ import { useOperador, type Operador } from '../../casca/operador';
 import { useAcesso, useCategoriasDp, useExecucoes, useRepo, useTodosOsCadastros } from '../../dados/repo';
 import { useClientesDoDp } from './useClientesDoDp';
 import { useDocumentosDoDp } from './useDocumentosDoDp';
+import { useCobrancaDaReinf } from './useCobrancaDaReinf';
 import { documentoFormatado } from '../financeiro/formatosDaNota';
 
 /** Como cada obrigação está no mês: não tem, a fazer, feita, parada. */
@@ -90,6 +91,8 @@ export function usePainelDoDp(aba: AbaDoPainel = 'resumo') {
   const { execucoes, carregada } = useExecucoes(competencia, 'dp');
   const porNome = new Map(execucoes.map(e => [e.empresa, e]));
   const doDp = useClientesDoDp(competencia);
+  // o Cobrar da REINF (Vitor, 14/12/2026: "o cara do dp quer cobrar"): o sino na REINF que falta, para o responsável fiscal
+  const cobranca = useCobrancaDaReinf(competencia, carregada && doDp.carregado);
   // o CNPJ/CPF de cada cliente, como nas Configurações (10/11/2026: "quero que aqui tenha a informação do cnpj e o movimento")
   const documentos = useDocumentosDoDp(doDp.clientes).porCodigo;
   // as categorias novas: colunas na parte delas e a etapa dp-<id> da rotina do mês
@@ -150,8 +153,11 @@ export function usePainelDoDp(aba: AbaDoPainel = 'resumo') {
     const parada = tem.some(o => o.estado === 'parada');
     const concluida = !temAlguma || feitas === tem.length;
     const situacao: t.SituacaoGeral = concluida ? 'concluida' : parada ? 'parada' : feitas > 0 ? 'em-andamento' : 'nao-iniciada';
+    const reinfPendente = obrigacoes.some(o => o.id === 'reinf' && (o.estado === 'a-fazer' || o.estado === 'parada'));
     return {
-      ...c, chave: String(c.codigo), responsavelNome: nomeDe(c.responsavel), ex,
+      ...c, chave: String(c.codigo), responsavelNome: nomeDe(c.responsavel), ex, reinfPendente,
+      /** a cobrança da REINF na linha (null = sem a novidade ou nada a cobrar) */
+      cobrancaReinf: cobranca.daLinha({ codigo: c.codigo, nomeNaTela: c.nomeNaTela, ex, reinfPendente }),
       /** a empresa está no SCI (a linha levemente azul) */
       noSci: noSci.has(c.codigo),
       /** o CNPJ/CPF só com os dígitos (o que se copia) e com a máscara (o que aparece) */
@@ -363,6 +369,14 @@ export function usePainelDoDp(aba: AbaDoPainel = 'resumo') {
       const cabecalho = [...(agrupado ? [agrupar === 'responsavel' ? 'Responsável (grupo)' : 'Agrupamento'] : []), 'Cód.', 'Cliente', 'CNPJ/CPF', 'Movimento', 'Responsável', 'Folha do mês',
         ...cols.map(col => col.nome), 'Onde', 'Situação'];
       return { bytes: t.planilhaXlsx('Obrigações ' + competencia.slice(5, 7) + '-' + competencia.slice(0, 4), cabecalho, linhas), nome: 'DP obrigações ' + competencia + '.xlsx' };
+    },
+    /** o Cobrar da REINF: um cliente, ou todas as pendentes que a tabela mostra (com os filtros) */
+    reinf: {
+      ligada: cobranca.ligada, prazo: cobranca.prazo,
+      cobraveis: cobranca.ligada ? cobranca.cobraveis(filtradas).length : 0,
+      pendentes: cobranca.ligada ? filtradas.filter(c => c.reinfPendente).length : 0,
+      cobrar(codigo: number) { const c = todas.find(x => x.codigo === codigo); if (c) cobranca.cobrar(c); },
+      cobrarTodas: () => void cobranca.cobrarTodas(filtradas),
     },
     /** a bolinha da obrigação: a fazer → feita; feita → volta a fazer (grava com quem e quando, como o executor) */
     /** o total da folha do mês que o DP informou (o Fiscal vê ao lado do faturamento; Vitor, 07/10/2026) */

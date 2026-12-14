@@ -3441,6 +3441,13 @@ html.tabelas-compactas thead th{padding-top:6px;padding-bottom:6px;}
 .executor-fim-onda{position:absolute;top:0;left:50%;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:var(--success);opacity:0;pointer-events:none;}
 /* DP › tabelão (06/10/2026: tudo roda na tabela): a bolinha é o botão que marca a obrigação */
 button.dp-marca{padding:0;background:transparent;cursor:pointer;color:inherit;font:inherit;font-size:var(--fs-11);font-weight:700;}
+/* o Cobrar da REINF (14/12/2026): o sino ao lado da marca e, embaixo do cliente, quem cobrou e quando */
+.dp-reinf-celula{display:inline-flex;align-items:center;gap:4px;}
+.dp-cobrar-reinf{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:1px solid var(--border);border-radius:50%;background:transparent;color:var(--ink-muted);cursor:pointer;}
+.dp-cobrar-reinf:hover:not(:disabled){border-color:var(--warn);color:var(--warn);background:var(--warn-soft);}
+.dp-cobrar-reinf.cobrada{border-color:var(--warn);color:var(--warn);background:var(--warn-soft);}
+.dp-cobrar-reinf:disabled{cursor:default;opacity:.55;}
+.dp-cobrada-reinf{display:flex;align-items:center;gap:4px;font-size:var(--fs-11);color:var(--warn);}
 button.dp-marca.a-fazer:hover{border-color:var(--success);background:var(--success-soft);}
 button.dp-marca.feita{background:var(--success);color:var(--on-accent);border:0;}
 button.dp-marca.feita:hover{background:var(--success);color:var(--on-accent);}
