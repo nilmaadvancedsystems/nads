@@ -13,16 +13,14 @@ const sem = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toL
 
 /**
  * A pessoa ativa da equipe que tem esse nome de responsável (o Cadastro guarda o nome): o nome inteiro ("Gustavo.S") ou, se
- * só uma pessoa começa assim, o nome sem o sufixo. Quem é do Fiscal vem primeiro. null = ninguém (ou mais de um, sem saber qual).
+ * só uma pessoa começa assim, o nome sem o sufixo. Só quem é do Fiscal. null = ninguém (ou mais de um, sem saber qual).
  */
 export function pessoaDoResponsavel(nome: string, equipe: readonly usuarios.Usuario[]): { uid: string; nome: string } | null {
   const n = sem(nome);
   if (!n) return null;
-  const ativos = equipe.filter(u => u.ativo && u.uid);
-  const doFiscalPrimeiro = (l: usuarios.Usuario[]) => {
-    const f = l.filter(u => u.departamento === 'fiscal' || (u.papeis as string[]).includes('fiscal'));
-    return f.length ? f : l;
-  };
+  // só quem é do Fiscal (o departamento ou o papel): o Sávio, do DP, não recebe a cobrança da REINF
+  const ativos = equipe.filter(u => u.ativo && u.uid && (u.departamento === 'fiscal' || (u.papeis as string[]).includes('fiscal')));
+  const doFiscalPrimeiro = (l: usuarios.Usuario[]) => l;
   const inteiro = doFiscalPrimeiro(ativos.filter(u => sem(u.nome) === n));
   if (inteiro.length === 1) return { uid: inteiro[0].uid, nome: inteiro[0].nome };
   if (inteiro.length > 1) return null;

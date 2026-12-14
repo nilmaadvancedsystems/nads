@@ -107,7 +107,38 @@ export function useReinfNasNotificacoes(): ReinfNaNotificacao[] {
       });
     }
   }
-  return itens.sort((a, b) => b.em.localeCompare(a.em));
+  return juntar(itens).sort((a, b) => b.em.localeCompare(a.em));
+}
+
+/**
+ * A cobrança de várias empresas de uma vez (o "Cobrar REINF" da tabela) vira uma notificação só: as da mesma pessoa, do mesmo
+ * mês e do mesmo dia juntam ("Sávio cobrou a REINF de 42 empresas"); a transmissão também. O id muda quando entra empresa nova.
+ */
+function juntar(itens: ReinfNaNotificacao[]): ReinfNaNotificacao[] {
+  const grupos = new Map<string, ReinfNaNotificacao[]>();
+  const fora: ReinfNaNotificacao[] = [];
+  for (const i of itens) {
+    if (i.tipo === 'lembrete') { fora.push(i); continue; }
+    const c = i.caminho.split('competencia=')[1] || '';
+    const k = i.tipo + '|' + (i.pessoa?.uid || '') + '|' + c + '|' + t.delegadas.hojeIso(new Date(i.em)) + '|' + (i.tipo === 'transmitida' ? i.curto.split(' transmitiu ')[0] : '');
+    grupos.set(k, [...(grupos.get(k) || []), i]);
+  }
+  for (const [k, g] of grupos) {
+    if (g.length === 1) { fora.push(g[0]); continue; }
+    const um = g.sort((a, b) => b.em.localeCompare(a.em))[0];
+    const empresas = g.flatMap(i => i.empresas).sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+    const lista = empresas.map(curtoDaEmpresa);
+    const listaCurta = lista.slice(0, 6).join(', ') + (lista.length > 6 ? ' e mais ' + (lista.length - 6) : '');
+    const quem = um.tipo === 'cobrada' ? um.pessoa?.nome || '' : um.curto.split(' transmitiu ')[0];
+    const competencia = k.split('|')[2];
+    const linha1 = um.tipo === 'cobrada' ? quem + ' cobrou a REINF de ' + g.length + ' empresas' : quem + ' transmitiu a REINF de ' + g.length + ' empresas que você cobrou';
+    fora.push({
+      ...um, id: um.id + '|' + g.length, empresas, atrasada: g.some(i => i.atrasada), linha1, curto: linha1,
+      linha2: (um.tipo === 'cobrada' ? um.linha2.split(' · ')[0] + ' · ' : t.rotuloCompetencia(competencia) + ' · ') + listaCurta,
+      texto: linha1 + ' (' + t.rotuloCompetencia(competencia) + '): ' + empresas.join('; ') + '.' + (um.tipo === 'cobrada' ? ' ' + um.linha2.split(' · ')[0] + '. Transmita e marque em Fiscal › REINF.' : ''),
+    });
+  }
+  return fora;
 }
 
 const CHAVE = 'nads-reinf-avisadas:';
@@ -138,7 +169,7 @@ export function useAvisoDaReinf(): void {
     if (!novos.length) return;
     const um = novos[0];
     const titulo = novos.length > 1 ? novos.length + ' avisos da REINF' : um.tipo === 'cobrada' ? 'Cobrança da REINF' : um.tipo === 'transmitida' ? 'REINF transmitida' : 'Lembrete da REINF';
-    const texto = novos.length > 1 ? novos.map(i => i.curto).slice(0, 3).join(' · ') + '. Veja nas Notificações.' : um.texto;
+    const texto = novos.length > 1 ? novos.map(i => i.linha1).slice(0, 3).join(' · ') + '. Veja nas Notificações.' : um.linha1 + ' · ' + um.linha2;
     aviso({ tom: um.tipo === 'transmitida' && novos.length === 1 ? 'ok' : 'info', icone: 'sino', titulo, texto });
     notificar(titulo, texto);
     guardar(uid, [...ja, ...novos.map(i => i.id)]);
