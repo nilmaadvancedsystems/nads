@@ -22,6 +22,21 @@ export function apagarTiques(empresa: string) {
   window.dispatchEvent(new Event(APAGADOS));
 }
 
+/**
+ * Estendeu o período da Tarefa (a 309: de até 09 para até 10): os tiques guardados no período antigo passam para o novo
+ * (os de cada etapa e os da folha). O que já estava no período novo fica.
+ */
+export function copiarTiques(empresa: string, antigos: readonly string[], novos: readonly string[]) {
+  const fim = ':' + empresa + ':' + antigos.join(',');
+  try {
+    for (const k of Object.keys(localStorage)) {
+      if (!(k.startsWith('nads-check:') || k.startsWith('nads-folha:')) || !k.endsWith(fim)) continue;
+      const destino = k.slice(0, k.length - antigos.join(',').length) + novos.join(',');
+      if (localStorage.getItem(destino) == null) localStorage.setItem(destino, localStorage.getItem(k) || '[]');
+    }
+  } catch { /* sem armazenamento: não havia tiques guardados */ }
+}
+
 function ler(chave: string): string[] {
   try { const v = JSON.parse(localStorage.getItem(chave) || '[]'); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; } catch { return []; }
 }

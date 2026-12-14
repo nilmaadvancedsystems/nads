@@ -281,14 +281,17 @@ export function Executor() {
   // o Em lote voltou para a tela da Importação (Vitor, 05/10/2026): o menu é só o dos grupos
   const emLote = null;
 
+  // o Estender até (14/12/2026): quem trabalha a empresa inteira e o diretor (não quem recebeu só uma etapa)
+  const estender = vm.varios && !vm.delegada && !vm.soAsMinhas && !vm.carregando && vm.mesesParaEstender.length
+    ? { opcoes: vm.mesesParaEstender, ate: vm.estenderAte } : null;
   const topo = (
     <>
       <nav className="gh-topo-acoes" aria-label="Etapa">
         {/* o período no cabeçalho, no canto direito, em todas as etapas do Contábil (Vitor, 07/10/2026); só a Importação troca */}
         {/* na Importação, o seletor que troca (o Em lote no cabeçalho, Vitor, 04/11/2026); nas outras, o período só mostra */}
         {vm.departamento === 'contabil' && vm.empresa && vm.etapa && !COM_A_LINHA_DO_PERIODO.has(vm.etapa.id) && (vm.etapa.id === 'extratos'
-          ? <SeletorDoPeriodo meses={vm.meses} competencia={vm.competencia} concluido={vm.periodoConcluido} trocar={vm.trocarCompetencia} encerrar={vm.encerrarPeriodo} />
-          : <PeriodoDaTarefa nome={vm.empresa.nome} codigo={vm.empresa.codigo} meses={vm.meses.length ? vm.meses : [vm.competencia]} />
+          ? <SeletorDoPeriodo meses={vm.meses} competencia={vm.competencia} concluido={vm.periodoConcluido} trocar={vm.trocarCompetencia} encerrar={vm.encerrarPeriodo} estender={estender} />
+          : <PeriodoDaTarefa nome={vm.empresa.nome} codigo={vm.empresa.codigo} meses={vm.meses.length ? vm.meses : [vm.competencia]} estender={estender} />
         )}
         {/* um grupo só (a rotina do LCDPR, 16/10/2026): sem o menu dos grupos */}
         {/* a tarefa em conjunto: quem não recebeu nada na empresa delega as etapas (Vitor, 12/11/2026) */}

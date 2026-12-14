@@ -44,7 +44,7 @@ export function useDelegacao(etapa: t.delegadas.EtapaQueDelega, contas: readonly
   const { toast, modal } = useRetorno();
   const uid = repo.eu()?.uid || '';
   // as tarefas desta etapa, nesta empresa e período (a tarefa em conjunto é a etapa inteira: fica no executor)
-  const daEtapa = repo.lista().tarefas.filter(x => x.etapaDelegada?.etapa === etapa && !x.etapaDelegada.conjunto && x.etapaDelegada.rota === rota && x.etapaDelegada.periodo === periodo && x.status !== 'cancelada');
+  const daEtapa = repo.lista().tarefas.filter(x => x.etapaDelegada?.etapa === etapa && !x.etapaDelegada.conjunto && x.etapaDelegada.rota === rota && t.mesmoPeriodoDaTarefa(x.etapaDelegada.periodo, periodo) && x.status !== 'cancelada');
   const idRecebida = params.get('delegada');
   const recebida = (idRecebida && daEtapa.find(x => x.id === idRecebida && x.responsavel.uid === uid)) || null;
   const enviadas = daEtapa.filter(x => x.criadaPor.uid === uid);

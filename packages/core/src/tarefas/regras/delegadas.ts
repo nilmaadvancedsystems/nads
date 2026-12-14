@@ -6,6 +6,7 @@
 // o documento do banco. A gravação é do repositório da Tarefas (dados/tarefasDelegadas*.ts).
 import { diaEmBrasilia, nomeNorm } from '../../formatos';
 import { feriadoDoDia } from './feriados';
+import { mesmoPeriodoDaTarefa } from './competencias';
 import { proximaOcorrencia, type Recorrencia } from './recorrencia';
 import { mudancasDoChecklist, separar as separarChecklist } from './checklist';
 
@@ -1158,10 +1159,10 @@ export function nova(r: Rascunho, o: { id: string; numero: number; por: Pessoa; 
 
 /**
  * As tarefas em conjunto em aberto desta empresa e período (a rota e o período do executor): a canceladas não entram; as
- * concluídas, sim (a etapa continua da pessoa, para ela rever).
+ * concluídas, sim (a etapa continua da pessoa, para ela rever). A delegada antes de estender o período vale no estendido.
  */
 export function tarefasEmConjunto<T extends Pick<TarefaDelegada, 'status' | 'etapaDelegada'>>(lista: readonly T[], rota: string, periodo: string): T[] {
-  return lista.filter(x => !!x.etapaDelegada?.conjunto && x.etapaDelegada.rota === rota && x.etapaDelegada.periodo === periodo && x.status !== 'cancelada');
+  return lista.filter(x => !!x.etapaDelegada?.conjunto && x.etapaDelegada.rota === rota && mesmoPeriodoDaTarefa(x.etapaDelegada.periodo, periodo) && x.status !== 'cancelada');
 }
 
 /** As etapas que estão com a pessoa na tarefa em conjunto (vazio: ela não recebeu nenhuma e vê a empresa inteira). */
