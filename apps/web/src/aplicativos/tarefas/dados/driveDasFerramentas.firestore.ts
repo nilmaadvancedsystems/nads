@@ -68,12 +68,18 @@ async function baixarDoRobo(url: string, passo?: (texto: string) => void): Promi
   passo?.('baixando a cópia');
   // no servidor de desenvolvimento (localhost), pelo repasse do vite.config (o armazenamento só libera os sites publicados)
   const pelo = import.meta.env.DEV ? url.replace('https://firebasestorage.googleapis.com', '/__copia-do-drive') : url;
-  try {
-    const r = await fetch(pelo);
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    return await r.arrayBuffer();
-  } catch (e) {
-    throw new Error('Não consegui baixar a cópia do Drive (' + ((e as Error)?.message || e) + '). Se o erro for de CORS, o armazenamento do Entregas precisa liberar este site.', { cause: e });
+  // O armazenamento libera qualquer site: quando o fetch nem responde ("Failed to fetch"), foi a internet que caiu ou o
+  // navegador que barrou (Vitor, 14/12/2026, no Brave). Tenta três vezes antes de avisar; a resposta com erro (HTTP) não repete.
+  for (let vez = 1; ; vez++) {
+    let r: Response;
+    try {
+      r = await fetch(pelo);
+      if (r.ok) return await r.arrayBuffer();
+    } catch (e) {
+      if (vez < 3) { await new Promise(ok => setTimeout(ok, vez * 1500)); continue; }
+      throw new Error('Não consegui baixar a cópia do Drive: a internet caiu ou o navegador barrou o download. No Brave, desligue o Shields (o leão, ao lado do endereço) neste site; com bloqueador de anúncios, desative aqui. Depois tente de novo.', { cause: e });
+    }
+    throw new Error('Não consegui baixar a cópia do Drive (HTTP ' + r.status + '). Tente de novo.');
   }
 }
 

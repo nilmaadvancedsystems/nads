@@ -2800,6 +2800,7 @@ html:not([data-animacoes=todas]) .modal-ok-barra{display:none;}
 .imp-meses .imp-mes-soltar.sobre::after{content:'Solte aqui';inset:2px;border-radius:6px;font-size:var(--fs-12);}
 .imp-meses .imp-mes-menu .menu-seta{display:none;}
 .imp-meses .imp-mes-sem{min-width:56px;}
+.imp-mes-semver{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;}
 /* na janela, o de apagar é todo vermelho (Vitor, 02/10/2026: "Excluir, botão todo vermelho") */
 .modal.modal-centro .btn-danger{background:var(--destructive);border-color:var(--destructive);color:#FFFFFF;}
 .modal.modal-centro .btn-danger:hover:not(:disabled){filter:brightness(1.08);background:var(--destructive);color:#FFFFFF;}

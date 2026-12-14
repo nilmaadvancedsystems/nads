@@ -361,16 +361,19 @@ function MesesDoBanco({ meses, competencia, soltar, buscandoMes, travado, aceita
       // "todos os s/ mov. tem que ter o olhinho")
       const doDrive = lado === 'banco' ? semMovimentoDoDrive(m.mes) : null;
       const doEmail = lado === 'banco' && !doDrive ? puxados(m.mes) : [];
+      const olho = lado === 'sistema' ? null // o razão não tem o olhinho (Vitor, 06/11/2026: "o razão não precisa do olho")
+        : doDrive ? <BotaoVer titulo={'Ver o extrato sem movimento: ' + doDrive.nome} onVer={() => onVer(doDrive)} />
+        : doEmail.length > 0 ? <BotaoVer titulo={'Ver o extrato sem movimento: ' + doEmail.map(p => p.nome).join(', ')} onVer={() => doEmail.forEach(abrirPuxado)} />
+        : null;
+      const pilula = <button type="button" className="imp-mes-sem" disabled={travado || !naTarefa} onClick={() => onSemMovimento(m.mes, false)} title="Não teve movimento — clique para desfazer">s/ mov.</button>;
+      if (!olho && !(lado === 'banco' && subindo(m.mes))) return pilula;
+      // o Drive e o olhinho em cima, o "s/ mov." embaixo: na mesma linha não cabiam na coluna do mês e o olhinho ficava coberto
+      // pelo mês do lado (Vitor, 14/12/2026: "os sem movimento tbm tem que ter o olho pra eu ver")
       return (
-        <>
-          {lado === 'banco' && <DriveDoSemMovimento subindo={subindo(m.mes)} arquivo={doDrive} />}
-          <button type="button" className="imp-mes-sem" disabled={travado || !naTarefa} onClick={() => onSemMovimento(m.mes, false)} title="Não teve movimento — clique para desfazer">s/ mov.</button>
-          {/* o razão não tem o olhinho (Vitor, 06/11/2026: "o razão não precisa do olho") */}
-          {lado === 'sistema' ? null
-            : doDrive ? <BotaoVer titulo={'Ver o extrato sem movimento: ' + doDrive.nome} onVer={() => onVer(doDrive)} />
-            : doEmail.length > 0 ? <BotaoVer titulo={'Ver o extrato sem movimento: ' + doEmail.map(p => p.nome).join(', ')} onVer={() => doEmail.forEach(abrirPuxado)} />
-            : null}
-        </>
+        <div className="imp-mes-semver">
+          <span><DriveDoSemMovimento subindo={subindo(m.mes)} arquivo={doDrive} />{olho}</span>
+          {pilula}
+        </div>
       );
     }
     if (info.lendo || (lado === 'banco' && buscandoMes === m.mes)) return <span className="icon-btn icon-btn-sm imp-btn" title={'Buscando o extrato de ' + m.rotulo + ' no Drive'}><span className="btn-spinner" /></span>;
