@@ -148,13 +148,14 @@ function JanelaDoComunicado({ fechar, tipo, passo, voltar }: { fechar: () => voi
                     { rotulo: 'Direção', marcado: vm.comoDirecao, onClick: () => vm.setComoDirecao(true) }]} />
               </Propriedade>
             )}
-            {vm.publicarComo && vm.tipo !== 'reuniao' && <label className="tdl-ja-fazendo"><input type="checkbox" checked={vm.confirmarRecebimento} onChange={e => vm.setConfirmarRecebimento(e.target.checked)} />Confirmar recebimento (cada um marca "Recebido")</label>}
-            {vm.devAviso ? (vm.tipo !== 'reuniao' && <label className="tdl-ja-fazendo"><input type="checkbox" checked={vm.fixarNoInicio} onChange={e => vm.setFixarNoInicio(e.target.checked)} />{vm.umComunicado ? 'Fixado na tela inicial' : 'Fixar na tela inicial (fica sempre no Painel)'}</label>)
+            {vm.publicarComo && vm.tipo !== 'reuniao' && <label className="tdl-ja-fazendo aviso-confirmar"><input type="checkbox" checked={vm.confirmarRecebimento} onChange={e => vm.setConfirmarRecebimento(e.target.checked)} />Confirmar recebimento (cada um marca "Recebido")</label>}
+            {/* com a novidade, o Fixado vai para baixo do Texto (Vitor, 14/12/2026: "o fixar deixa como caixinha, abaixo do campo da descricao") */}
+            {vm.publicarComo ? null : vm.devAviso ? (vm.tipo !== 'reuniao' && <label className="tdl-ja-fazendo"><input type="checkbox" checked={vm.fixarNoInicio} onChange={e => vm.setFixarNoInicio(e.target.checked)} />{vm.umComunicado ? 'Fixado na tela inicial' : 'Fixar na tela inicial (fica sempre no Painel)'}</label>)
               : vm.podePedirConfirmacao && <label className="tdl-ja-fazendo"><input type="checkbox" checked={vm.pedeConfirmacao} onChange={e => vm.setPedeConfirmacao(e.target.checked)} />Pedir confirmação (cada um marca "Recebido")</label>}
             {/* até quando fica nas notificações (só no dev; 10/12/2026: "ate x data"): sem data, fica sempre */}
             {vm.devAviso && vm.tipo !== 'reuniao' && (
               <Propriedade icone="calendar" rotulo="Fica até">
-                <span className="ini-fica-ate"><CampoData rotulo="Fica até" valor={vm.ateData} onMudar={vm.setAteData} />{!vm.ateData && <span className="hint">Sem data, fica sempre</span>}</span>
+                <span className="ini-fica-ate"><CampoData rotulo="Fica até" valor={vm.ateData} onMudar={vm.setAteData} />{!vm.ateData && !vm.ateObrigatorio && <span className="hint">Sem data, fica sempre</span>}</span>
               </Propriedade>
             )}
             {vm.temLink && (
@@ -168,6 +169,7 @@ function JanelaDoComunicado({ fechar, tipo, passo, voltar }: { fechar: () => voi
             <textarea id="ini-comunicado-texto" rows={5} value={vm.texto} onChange={e => vm.setTexto(e.target.value)} placeholder="O que a equipe precisa saber"
               onKeyDown={e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void vm.publicar(); } }} />
           </div>
+          {vm.publicarComo && vm.tipo !== 'reuniao' && <label className="tdl-ja-fazendo aviso-fixar"><input type="checkbox" checked={vm.fixarNoInicio} onChange={e => vm.setFixarNoInicio(e.target.checked)} />Fixado na tela inicial</label>}
           {vm.faltam < 100 && <span className={'hint' + (vm.faltam < 0 ? ' cor-entrada' : '')}>{vm.faltam} caracteres</span>}
           </div>
           {passo && <PreviaDoAviso titulo={vm.titulo} texto={vm.texto} modelo={vm.modelo} rotulo={vm.rotuloDoTipo} recebido={vm.previaComRecebido} por={vm.publicarComo ? vm.nomeNoAviso : undefined} />}

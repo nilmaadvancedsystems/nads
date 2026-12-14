@@ -555,7 +555,10 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
     ...tarefas.JEITOS_DO_AVISO.map(j => ({ tipo: 'aviso' as const, jeito: j.valor, rotulo: j.rotulo })),
     ...tarefas.TIPOS_DE_COMUNICADO.filter(t => t.valor === 'estudo' || t.valor === 'geral').map(t => ({ tipo: t.valor, jeito: 'normal' as const, rotulo: t.rotulo })),
   ];
-  const problema = tarefas.problemaDoComunicado(texto, extras);
+  // nada fica para sempre (Vitor, 14/12/2026: "Tira essa regra, nada nunca fica sempre, deixa obrigatorio esse campo, para nao
+  // poluir"): com a novidade, o Fica até é obrigatório
+  const ateObrigatorio = publicarComo && devAviso && tipo !== 'reuniao';
+  const problema = tarefas.problemaDoComunicado(texto, extras) || (ateObrigatorio && !ate ? 'Escolha até quando o aviso fica.' : '');
   return {
     /** no dev, um tipo só (Comunicado) e o "Fixado na tela inicial" */
     umComunicado,
@@ -586,6 +589,8 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
     /** publicar como (a pessoa ou a Direção) e o Recebido opcional (só no dev) */
     publicarComo, comoDirecao, setComoDirecao, meuNome: op.nome, nomeNoAviso, confirmarRecebimento, setConfirmarRecebimento,
     /** a prévia mostra o Recebido */
+    /** o Fica até é obrigatório (sem o "Sem data, fica sempre") */
+    ateObrigatorio,
     previaComRecebido: tipo !== 'reuniao' && (!publicarComo || confirmarRecebimento),
     destino, setDestino, setores, pessoas,
     opcoesDeSetor: usuarios.DEPARTAMENTOS,
