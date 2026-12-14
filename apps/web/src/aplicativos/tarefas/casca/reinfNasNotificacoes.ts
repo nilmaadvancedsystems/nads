@@ -38,8 +38,6 @@ const nomeDaEmpresa = (ex: { codigo: number | null; empresa: string }) => (ex.co
 const curtoDaEmpresa = (n: string) => n.replace(/^(\d+ – \S+).*$/, '$1');
 const diaEMes = (dataNaTela: string) => dataNaTela.slice(0, 5);
 const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-/** o lembrete começa 2 dias antes do prazo (dia 13, com o prazo no 15) e vai até o dia do prazo */
-const ANTES = 2, DEPOIS = 0;
 const SETE_DIAS = 7 * 864e5;
 
 export function useReinfNasNotificacoes(): ReinfNaNotificacao[] {
@@ -84,25 +82,23 @@ export function useReinfNasNotificacoes(): ReinfNaNotificacao[] {
       caminho: caminhoDaPagina('dp', 'obrigacoes') + '?competencia=' + c,
     });
   }
-  // o lembrete das REINF da pessoa que faltam (todas, também as já cobradas pelo DP)
-  const dias = t.diasParaOPrazoDaReinf(doLembrete, hoje);
-  if (dias <= ANTES && dias >= -DEPOIS && daPessoa.carregada && repo.carregada(doLembrete, 'dp')) {
-    const doMes = repo.execucoes(doLembrete, 'dp');
-    const faltam = clientes.filter(c => c.reinfAutorizada && daPessoa.minha({ nome: c.nomeNaTela, codigo: c.codigo }, 'fiscal', doLembrete))
-      .filter(c => !t.reinfTransmitida(doMes.find(e => e.empresa === c.nomeNaTela)))
-      .map(c => nomeDaEmpresa({ codigo: c.codigo, empresa: c.nomeNaTela }));
-    if (faltam.length) {
-      const prazo = t.prazoDaReinfNaTela(doLembrete);
-      const contagem = dias > 1 ? 'Faltam ' + t.notificacao.dias(dias) : dias === 1 ? 'Falta 1 dia' : 'Vence hoje';
+  // o lembrete das REINF da pessoa que faltam (todas, também as já cobradas pelo DP), montado na hora com a lista de agora
+  // (Vitor, 14/12/2026: "sempre manda com o dia atualizado"): quem marcou ontem ou agora sai; o de ontem não fica
+  if (daPessoa.carregada && repo.carregada(doLembrete, 'dp')) {
+    const minhas = clientes.filter(c => c.reinfAutorizada && daPessoa.minha({ nome: c.nomeNaTela, codigo: c.codigo }, 'fiscal', doLembrete))
+      .map(c => ({ codigo: c.codigo, nome: c.nomeNaTela }));
+    const l = t.lembreteDaReinf(doLembrete, minhas, repo.execucoes(doLembrete, 'dp'), hoje);
+    if (l) {
+      const faltam = l.faltam.map(e => nomeDaEmpresa({ codigo: e.codigo, empresa: e.nome }));
       const lista = faltam.map(curtoDaEmpresa);
-      const dia = t.delegadas.hojeIso(hoje);
       itens.push({
-        id: 'reinf|lembrete|' + doLembrete + '|' + dia, tipo: 'lembrete', atrasada: dias <= 0,
+        // um por dia (o id muda com o dia): o de ontem some; o texto acompanha a lista de agora (o aviso na tela, uma vez por dia)
+        id: 'reinf|lembrete|' + doLembrete + '|' + l.dia, tipo: 'lembrete', atrasada: l.dias === 0,
         linha1: 'REINF não transmitida · ' + (faltam.length === 1 ? faltam[0] : faltam.length + ' empresas'),
-        linha2: (dias > 0 ? contagem + ' para o prazo (' + diaEMes(prazo) + ')' : 'Hoje é o último dia') + ' · ' + lista.slice(0, 6).join(', ') + (lista.length > 6 ? ' e mais ' + (lista.length - 6) : ''),
-        curto: contagem + ': REINF de ' + t.rotuloCompetencia(doLembrete) + ' não transmitida em ' + faltam.length + (faltam.length === 1 ? ' empresa' : ' empresas'),
-        texto: contagem + ' para o prazo da REINF de ' + t.rotuloCompetencia(doLembrete) + ' (' + prazo + '). Não transmitida: ' + faltam.join('; ') + '. Transmita e marque em Fiscal › REINF, no nads.',
-        em: new Date(dia + 'T08:00:00').toISOString(), pessoa: null, empresas: faltam,
+        linha2: (l.dias > 0 ? l.contagem + ' para o prazo (' + diaEMes(l.prazo) + ')' : 'Hoje é o último dia') + ' · ' + lista.slice(0, 6).join(', ') + (lista.length > 6 ? ' e mais ' + (lista.length - 6) : ''),
+        curto: l.contagem + ': REINF de ' + t.rotuloCompetencia(doLembrete) + ' não transmitida em ' + faltam.length + (faltam.length === 1 ? ' empresa' : ' empresas'),
+        texto: l.contagem + ' para o prazo da REINF de ' + t.rotuloCompetencia(doLembrete) + ' (' + l.prazo + '). Não transmitida: ' + faltam.join('; ') + '. Transmita e marque em Fiscal › REINF, no nads.',
+        em: new Date(l.dia + 'T08:00:00').toISOString(), pessoa: null, empresas: faltam,
         caminho: caminhoDaPagina('fiscal', 'reinf') + '?competencia=' + doLembrete,
       });
     }

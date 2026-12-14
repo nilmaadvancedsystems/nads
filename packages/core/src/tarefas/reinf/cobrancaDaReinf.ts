@@ -110,3 +110,31 @@ export function reinfCobradasTransmitidas(execucoes: readonly Execucao[], uid: s
     return [{ execucao: ex, cobranca: ultima, em: e.em, por: e.por.replace(/\s*\(Fiscal\)$/, '') }];
   });
 }
+
+/** o lembrete começa 2 dias antes do prazo (dia 13, com o prazo no 15) e vai até o dia do prazo */
+export const DIAS_DO_LEMBRETE_DA_REINF = 2;
+
+export interface LembreteDaReinf {
+  /** o dia do lembrete ('aaaa-mm-dd'): um por dia, o de ontem não vale mais */
+  dia: string;
+  /** dias até o prazo (0 = vence hoje) */
+  dias: number;
+  /** "Faltam 2 dias", "Falta 1 dia", "Vence hoje" */
+  contagem: string;
+  prazo: string;
+  /** só as que ainda faltam agora, na ordem do código */
+  faltam: { codigo: number; nome: string }[];
+}
+
+/**
+ * O lembrete automático da REINF de uma pessoa (Vitor, 14/12/2026: "sempre manda com o dia atualizado"): montado na hora, com as
+ * empresas dela que ainda faltam transmitir (quem marcou ontem ou agora sai), a contagem do dia e o dia de hoje. null = fora dos
+ * dias do lembrete ou nada falta (a notificação some).
+ */
+export function lembreteDaReinf(competencia: string, empresas: readonly { codigo: number; nome: string }[], execucoes: readonly Execucao[], hoje: Date): LembreteDaReinf | null {
+  const dias = diasParaOPrazoDaReinf(competencia, hoje);
+  if (dias > DIAS_DO_LEMBRETE_DA_REINF || dias < 0) return null;
+  const faltam = empresas.filter(e => !reinfTransmitida(execucoes.find(x => x.empresa === e.nome))).slice().sort((a, b) => a.codigo - b.codigo);
+  if (!faltam.length) return null;
+  return { dia: diaLocal(hoje), dias, contagem: dias > 1 ? 'Faltam ' + dias + ' dias' : dias === 1 ? 'Falta 1 dia' : 'Vence hoje', prazo: prazoDaReinfNaTela(competencia), faltam };
+}
