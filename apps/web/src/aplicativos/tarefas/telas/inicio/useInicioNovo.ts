@@ -18,7 +18,7 @@ import { useNivelDoInicio, useReunioesDoInicio } from './useReunioesDoInicio';
 import { useRecorrentes } from './useRecorrentes';
 import { useConcluirComPergunta } from '../delegador/useConcluirComPergunta';
 import { useNovidade } from '../../../../comum/novidades';
-import { marcoDoCertificado, useCertificadosDoResponsavel } from '../../casca/certificadosDoResponsavel';
+import { empresaDoCertificado, fraseDoCertificado, marcoDoCertificado, useCertificadosDoResponsavel } from '../../casca/certificadosDoResponsavel';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { ALVO_RASCUNHO, useRascunhosDaTarefa } from '../delegador/rascunhosDaTarefa';
 
@@ -62,6 +62,16 @@ export const FILTROS_POR_ABA: Record<AbaDoInicio, Filtro[]> = {
   ],
 };
 const PLACEHOLDER: Record<AbaDoInicio, string> = { painel: 'Buscar nas tarefas', tarefas: 'Buscar nas tarefas', documentos: 'Buscar nos documentos', notificacoes: 'Buscar nas notificações' };
+/** as cobranças da mesma tarefa numa linha só (a mais nova fica; a lista já vem da mais nova para a mais velha) */
+function juntarCobrancas<T extends { tarefa: string; icone: string; acao: string; linha2?: string; vezes: number }>(l: readonly T[]): T[] {
+  const fora: T[] = [];
+  for (const c of l) {
+    const ja = c.icone === 'sino' ? fora.find(x => x.tarefa === c.tarefa && x.icone === 'sino') : undefined;
+    if (!ja) fora.push({ ...c });
+    else { ja.vezes++; ja.acao = 'cobrou de novo'; }
+  }
+  return fora.map(c => (c.vezes > 1 ? { ...c, linha2: 'Cobrou ' + c.vezes + ' vezes' + (c.linha2 ? ' · ' + c.linha2 : '') } : c));
+}
 const nomeDoCliente = (c: tarefas.delegadas.ClienteVinculado) => (c.codigo != null ? c.codigo + ' · ' : '') + c.nome;
 /** a data e a hora da cobrança: "16/11/2026, 10:30" */
 const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -196,12 +206,25 @@ export function useInicioNovo() {
   // e o ok de quem cobrou na resposta (a novidade 'ok-na-resposta'; 24/11/2026: "que ela fique informada disso")
   const oks = useNovidade('ok-na-resposta') ? d.oksRecebidos(todas, uid) : [];
   const primeiro = (nome: string) => (nome || '').trim().split(/\s+/)[0] || 'Alguém';
+  // as notificações ditas com clareza (a novidade 'notificacoes-claras', só no dev; Vitor, 14/12/2026: "Clara iniciou ATUALIZACAO
+  // NADS"): o verbo de verdade, a 2ª linha com o detalhe útil (o parecer, a empresa, o prazo) e as repetidas juntas
+  const claras = useNovidade('notificacoes-claras');
+  /** a empresa e o prazo da tarefa, para a 2ª linha quando não há outro detalhe: "40 · MADEIREIRA MIRANDA +1 · prazo amanhã" */
+  const ondeEQuando = (t: tarefas.delegadas.TarefaDelegada) => [
+    t.clientes.length ? nomeDoCliente(t.clientes[0]) + (t.clientes.length > 1 ? ' +' + (t.clientes.length - 1) : '') : '',
+    t.prazo ? 'prazo ' + (ag.prazoCurto(t.prazo, hoje) || d.prazoParaTela(t.prazo)) : '',
+  ].filter(Boolean).join(' · ');
+  const acaoClara = (c: { nota: { tipo?: string }; icone: string }) =>
+    c.icone === 'sino' ? 'cobrou atualização em'
+    : c.icone === 'check' ? 'deu ok na sua resposta em'
+    : c.nota.tipo === 'adiamento' ? 'pediu mais ' + ((c.nota as { minutos?: number }).minutos || 0) + ' minutos em'
+    : 'respondeu à sua cobrança em';
   const frasesCurtas = (c: { nota: { por: string; tipo?: string }; icone: string }) =>
     c.icone === 'sino' ? primeiro(c.nota.por) + ' cobrou atualização'
     : c.icone === 'check' ? primeiro(c.nota.por) + ' deu ok na sua resposta'
     : c.nota.tipo === 'adiamento' ? primeiro(c.nota.por) + ' pediu mais tempo'
     : primeiro(c.nota.por) + ' respondeu à cobrança';
-  const cobrancas = [
+  const cobrancasTodas = [
     ...recebidas.map(c => ({ tarefa: c.tarefa, nota: c.nota, pessoa: c.tarefa.criadaPor, aberta: c.aberta, icone: 'sino' as const, texto: c.nota.por + ' cobrou atualização da tarefa ' + c.tarefa.titulo })),
     ...retornos.map(c => ({
       tarefa: c.tarefa, nota: c.nota, pessoa: c.tarefa.responsavel, aberta: false, icone: c.nota.tipo === 'adiamento' ? 'clock' as const : 'checkCircle' as const,
@@ -215,11 +238,16 @@ export function useInicioNovo() {
       id: c.tarefa.id + '|' + c.nota.em + '|' + (c.nota.tipo || ''), tarefa: c.tarefa.id, aberta: c.aberta, icone: c.icone, texto: c.texto,
       // a frase do sistema resumida (Vitor, 10/12/2026: "Clara respondeu a cobranca... Pronto. Nao precisa ter 1000 caracteres"):
       // só o primeiro nome e o que fez; a tarefa e a resposta ficam no texto inteiro, ao abrir
-      curto: frasesCurtas(c),
+      curto: claras ? primeiro(c.nota.por) + ' ' + acaoClara(c) + ' ' + c.tarefa.titulo : frasesCurtas(c),
       // as partes da frase, para a caixa de entrada da central (10/12/2026: "tenta seguir essa logica de inbox"):
       // **Clara** respondeu à cobrança em **Tarefa**, e o que ela escreveu embaixo
-      autor: c.nota.por, acao: frasesCurtas(c).replace(/^\S+\s/, '') + ' em', objeto: c.tarefa.titulo,
-      trecho: c.icone === 'sino' || c.icone === 'check' ? '' : String((c.nota as { texto?: string }).texto || ''),
+      autor: c.nota.por, acao: claras ? acaoClara(c) : frasesCurtas(c).replace(/^\S+\s/, '') + ' em', objeto: c.tarefa.titulo,
+      trecho: claras && c.icone === 'sino' ? String((c.nota as { texto?: string }).texto || '').trim() || (c.aberta ? 'Responda como está a tarefa.' : 'Você já respondeu.')
+        : c.icone === 'sino' || c.icone === 'check' ? '' : String((c.nota as { texto?: string }).texto || ''),
+      /** a 2ª linha do popup (só com as claras): o que escreveram, ou a empresa e o prazo */
+      linha2: claras ? (c.icone === 'check' ? '' : String((c.nota as { texto?: string }).texto || '').trim()) || (c.icone === 'sino' && c.aberta ? 'Responda como está a tarefa' : ondeEQuando(c.tarefa)) : undefined,
+      /** quantas vezes cobraram a mesma tarefa (as claras juntam numa linha só) */
+      vezes: 1,
       quando: dataHora(c.nota.em), quandoFoi: tarefas.quandoFoi(c.nota.em, agoraIso),
       // a foto de quem cobrou ou respondeu (pelo uid da tarefa) e a hora, para a central de notificações (10/12/2026)
       em: c.nota.em, pessoa: comFoto(c.pessoa),
@@ -228,19 +256,37 @@ export function useInicioNovo() {
       // as empresas da tarefa: o filtro Empresa da central de notificações (10/12/2026)
       empresas: c.tarefa.clientes.map(nomeDoCliente),
     }));
+  // as cobranças repetidas da mesma tarefa numa linha só, a mais nova (com as claras): "Savio cobrou de novo… · Cobrou 3 vezes"
+  const cobrancas = claras ? juntarCobrancas(cobrancasTodas) : cobrancasTodas;
   // os certificados digitais nas Notificações (a novidade 'certificado-em-popup', só no dev; Vitor, 10/12/2026: "um mes para
   // vencer, notificacao, 15 dias para vencer, notificacoes, 7 dias para baixo, vc avisa todo dia"): os das empresas que a
   // pessoa cuida (o admin, todas); cada marco é uma notificação nova (na contagem e no vencido, uma por dia)
   const certLigado = useNovidade('certificado-em-popup');
   const certs = useCertificadosDoResponsavel(certLigado);
   const hojeIso = new Date().toISOString().slice(0, 10);
-  const certificados = (certLigado ? certs.itens : []).flatMap(c => {
-    const m = marcoDoCertificado(c, hojeIso);
-    if (!m) return [];
+  const marcos = (certLigado ? certs.itens : []).flatMap(c => { const m = marcoDoCertificado(c, hojeIso); return m ? [{ c, m }] : []; });
+  const linhaDoCertificado = ({ c, m }: (typeof marcos)[number]) => {
     const em = new Date(m.em + 'T08:00:00').toISOString();
-    return [{ id: 'cert|' + m.chave, titulo: m.titulo, curto: m.titulo, texto: m.texto, trecho: m.texto, atrasado: m.atrasado, vencido: c.dias < 0,
-      quando: dataHora(em), em, empresas: [(c.codigo != null ? c.codigo + ' - ' : '') + c.empresa] }];
-  }).filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || x.texto.toLowerCase().includes(q))));
+    const f = claras ? fraseDoCertificado(c) : null;
+    return { id: 'cert|' + m.chave, titulo: f ? f.titulo : m.titulo, curto: f ? f.titulo : m.titulo, texto: m.texto, trecho: m.texto, linha2: f?.linha2, atrasado: m.atrasado, vencido: c.dias < 0,
+      quando: dataHora(em), em, empresas: [(c.codigo != null ? c.codigo + ' - ' : '') + c.empresa] };
+  };
+  // com as claras, os de hoje do mesmo assunto (os vencidos; os da contagem regressiva) numa linha só: "3 certificados vencidos"
+  const grupoDoCertificado = (x: (typeof marcos)[number]) => (!claras || x.m.em !== hojeIso ? '' : x.c.dias < 0 ? 'vencidos' : 'vencendo');
+  const certificados = [
+    ...marcos.filter(x => !grupoDoCertificado(x) || marcos.filter(y => grupoDoCertificado(y) === grupoDoCertificado(x)).length === 1).map(linhaDoCertificado),
+    ...(['vencidos', 'vencendo'] as const).flatMap(g => {
+      const xs = marcos.filter(x => grupoDoCertificado(x) === g);
+      if (xs.length < 2) return [];
+      const em = new Date(hojeIso + 'T08:00:00').toISOString();
+      const titulo = xs.length + ' certificados ' + g;
+      const lista = xs.map(({ c }) => empresaDoCertificado(c) + ' (' + tarefas.notificacao.quandoOCertificadoVence(c.dias) + ')').join(' · ');
+      return [{ id: 'cert|' + g + '|' + xs.map(x => x.m.chave).join(','), titulo, curto: titulo, texto: xs.map(x => x.m.texto).join(' '),
+        trecho: lista + (g === 'vencidos' ? '. Anexe os novos.' : '. Já peça os novos aos clientes.'), linha2: lista,
+        atrasado: xs.some(x => x.m.atrasado), vencido: g === 'vencidos', quando: dataHora(em), em,
+        empresas: xs.map(({ c }) => (c.codigo != null ? c.codigo + ' - ' : '') + c.empresa) }];
+    }),
+  ].filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || x.texto.toLowerCase().includes(q))));
   // os lembretes do prazo que já tocaram (a novidade 'lembrete-do-prazo', só no dev; Vitor, 10/12/2026: "adicionar lembrete, que vai
   // aparecer em notificacoes"): as tarefas abertas de quem faz, até concluir
   const lembreteLigado = useNovidade('lembrete-do-prazo');
@@ -251,7 +297,9 @@ export function useInicioNovo() {
       const em = new Date(x.em).toISOString();
       return {
         id: x.tarefa.id + '|lembrete', tarefa: x.tarefa.id, titulo: x.tarefa.titulo,
-        curto: 'Lembrete: ' + x.tarefa.titulo, texto: 'Lembrete da tarefa ' + x.tarefa.titulo + ': o prazo é ' + prazo + ' (' + d.rotuloDoLembrete(x.tarefa.lembreteMin || 0) + ')',
+        curto: claras ? (d.atrasada(x.tarefa, hoje, agora) ? 'Prazo vencido: ' : 'Prazo chegando: ') + x.tarefa.titulo : 'Lembrete: ' + x.tarefa.titulo,
+        claro: claras, linha2: claras ? ['O prazo é ' + prazo, x.tarefa.clientes[0] ? nomeDoCliente(x.tarefa.clientes[0]) : ''].filter(Boolean).join(' · ') : undefined,
+        texto: 'Lembrete da tarefa ' + x.tarefa.titulo + ': o prazo é ' + prazo + ' (' + d.rotuloDoLembrete(x.tarefa.lembreteMin || 0) + ')',
         trecho: 'O prazo é ' + prazo + (x.tarefa.prazoHora ? '' : ' (sem hora, às ' + d.HORA_DO_PRAZO_SEM_HORA + ')') + '.',
         quando: dataHora(em), em, pessoa: comFoto(x.tarefa.criadaPor),
         envolvidos: [x.tarefa.criadaPor, x.tarefa.responsavel].map(comFoto),
@@ -261,14 +309,14 @@ export function useInicioNovo() {
   // os documentos nas Notificações (só no dev; Vitor, 10/12/2026: "me pedindo um documento, me mandando um documento e respondendo
   // minha requisicao"): pediram para mim (falta enviar), mandaram para mim (falta confirmar) e responderam o que eu pedi (falta conferir)
   const docsNasNotificacoes = useNovidade('documentos-nas-notificacoes');
-  const documentos = (!docsNasNotificacoes ? [] : todas.filter(t => d.pedeDocumentos(t) && t.status !== 'concluida' && t.status !== 'cancelada').flatMap((t): { t: tarefas.delegadas.TarefaDelegada; quem: { uid: string; nome: string }; icone: 'clipe' | 'download' | 'checkCircle'; acao: string; curto: string; em: string }[] => {
+  const documentos = (!docsNasNotificacoes ? [] : todas.filter(t => d.pedeDocumentos(t) && t.status !== 'concluida' && t.status !== 'cancelada').flatMap((t): { t: tarefas.delegadas.TarefaDelegada; quem: { uid: string; nome: string }; icone: 'clipe' | 'download' | 'checkCircle'; acao: string; linha2: string; curto: string; em: string }[] => {
     const ultima = t.atualizadaEm || t.criadaEm;
     if (t.responsavel.uid === uid && t.criadaPor.uid !== uid && d.requerDocumentos(t) && t.entrega !== 'enviada')
-      return [{ t, quem: t.criadaPor, icone: 'clipe' as const, acao: 'pediu documentos em', curto: primeiro(t.criadaPor.nome) + ' pediu documentos', em: t.criadaEm }];
+      return [{ t, quem: t.criadaPor, icone: 'clipe' as const, acao: 'pediu documentos em', linha2: 'Para você mandar', curto: primeiro(t.criadaPor.nome) + ' pediu documentos', em: t.criadaEm }];
     if (t.responsavel.uid === uid && t.criadaPor.uid !== uid && !d.requerDocumentos(t))
-      return [{ t, quem: t.criadaPor, icone: 'download' as const, acao: 'mandou documentos em', curto: primeiro(t.criadaPor.nome) + ' mandou documentos', em: t.criadaEm }];
+      return [{ t, quem: t.criadaPor, icone: 'download' as const, acao: 'mandou documentos em', linha2: 'Para você conferir', curto: primeiro(t.criadaPor.nome) + ' mandou documentos', em: t.criadaEm }];
     if (t.criadaPor.uid === uid && t.responsavel.uid !== uid && d.requerDocumentos(t) && t.entrega === 'enviada')
-      return [{ t, quem: t.responsavel, icone: 'checkCircle' as const, acao: 'respondeu ao seu pedido em', curto: primeiro(t.responsavel.nome) + ' respondeu ao seu pedido', em: ultima }];
+      return [{ t, quem: t.responsavel, icone: 'checkCircle' as const, acao: claras ? 'enviou os documentos de' : 'respondeu ao seu pedido em', linha2: 'Os que você pediu', curto: primeiro(t.responsavel.nome) + ' respondeu ao seu pedido', em: ultima }];
     return [];
   }))
     .filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || (x.t.titulo + ' ' + x.t.descricao + ' ' + x.quem.nome).toLowerCase().includes(q))))
@@ -276,6 +324,7 @@ export function useInicioNovo() {
     .map(x => ({
       id: x.t.id + '|docs', tarefa: x.t.id, icone: x.icone, curto: x.curto, texto: x.curto + ': ' + x.t.descricao,
       autor: x.quem.nome, acao: x.acao, objeto: x.t.titulo, trecho: x.t.descricao,
+      linha2: claras ? [x.linha2, ondeEQuando(x.t) || x.t.descricao.split('\n')[0]].filter(Boolean).join(' · ') : undefined,
       quando: dataHora(x.em), em: x.em, pessoa: comFoto(x.quem),
       envolvidos: [x.t.criadaPor, x.t.responsavel].map(comFoto),
       empresas: x.t.clientes.map(nomeDoCliente),
@@ -286,12 +335,19 @@ export function useInicioNovo() {
   const atualizacoesLigadas = useNovidade('atualizacao-da-tarefa');
   const atualizacoes = (atualizacoesLigadas ? d.atualizacoesDasTarefas(todas, uid, op.nome, agoraIso.toISOString()) : [])
     .filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || (x.tarefa.titulo + ' ' + x.por + ' ' + x.textos.join(' ')).toLowerCase().includes(q))))
-    .map(x => ({
+    .map(x => {
+      // com as claras, o verbo de verdade: "Clara iniciou ATUALIZAÇÃO NADS" (pelo histórico; nada muda no banco)
+      const f = claras ? tarefas.notificacao.fraseDaAtualizacao(x.textos, x.tarefa.pareceres, x.por) : null;
+      return {
       id: x.tarefa.id + '|atualizacao|' + x.em, tarefa: x.tarefa.id, por: x.por, titulo: x.tarefa.titulo, textos: x.textos,
-      curto: primeiro(x.por) + ' atualizou ' + x.tarefa.titulo, texto: x.por + ' atualizou a tarefa ' + x.tarefa.titulo + ': ' + x.textos.join(' · '),
+      acao: f ? f.acao : 'atualizou', depois: f?.depois || '', feitos: f ? f.outros : x.textos, detalhe: f?.detalhe || '',
+      linha2: f ? [f.detalhe, ...f.outros].filter(Boolean).join(' · ') || ondeEQuando(x.tarefa) : undefined,
+      curto: primeiro(x.por) + ' ' + (f ? f.acao + ' ' + x.tarefa.titulo + (f.depois ? ' ' + f.depois : '') : 'atualizou ' + x.tarefa.titulo),
+      texto: x.por + ' atualizou a tarefa ' + x.tarefa.titulo + ': ' + x.textos.join(' · '),
       quando: dataHora(x.em), em: x.em, pessoa: x.pessoa ? comFoto(x.pessoa) : null,
       empresas: x.tarefa.clientes.map(nomeDoCliente),
-    }));
+      };
+    });
   const dicaDoCobrada = (t: tarefas.delegadas.TarefaDelegada) => {
     const n = d.cobrancaAberta(t);
     return cobrancaNotificada && n ? d.dicaDaCobranca(n, dataHora(n.em)) : 'Cobraram uma atualização: abra a tarefa e responda';

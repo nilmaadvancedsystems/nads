@@ -57,7 +57,7 @@ export function PopupDeCertificados() {
   const urgente = atrasados.length > 0 || ultimoDia;
   const titulo = atrasados.length ? (atrasados.length === 1 ? 'Anexe o certificado novo' : 'Anexe os certificados novos')
     : vencidos.length ? (itens.length === 1 ? 'O certificado venceu' : plural(vencidos.length, ' certificado venceu', ' certificados venceram'))
-    : itens.length === 1 ? (itens[0].dias === 0 ? 'O certificado vence hoje' : 'Faltam ' + plural(itens[0].dias, ' dia', ' dias') + ' para o certificado vencer')
+    : itens.length === 1 ? (itens[0].dias === 0 ? 'O certificado vence hoje' : (itens[0].dias === 1 ? 'Falta ' : 'Faltam ') + plural(itens[0].dias, ' dia', ' dias') + ' para o certificado vencer')
     : plural(itens.length, ' certificado vence', ' certificados vencem') + ' esta semana';
   const texto = atrasados.length ? 'O sistema não aceita certificado vencido há mais de ' + DIAS_PARA_ANEXAR + ' dias. Anexe o novo agora.'
     : ultimoDia ? 'Hoje é o último dia: o sistema não aceita certificado vencido há mais de ' + DIAS_PARA_ANEXAR + ' dias. Anexe o novo hoje.'

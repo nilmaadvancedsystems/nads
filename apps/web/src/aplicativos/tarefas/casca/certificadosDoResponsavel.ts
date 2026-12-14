@@ -3,7 +3,7 @@
 // para baixo, vc avisa todo dia, em contagem regressiva; venceu, e obrigatorio anexar um novo no sistema em ate 4 dias, se nao
 // toda hora vai aparecer uma popup pedindo"): a lista (só os das empresas que a pessoa cuida; o admin vê todas), os marcos das
 // Notificações e a simulação do ⚡ Dados de teste (um certificado de exemplo com os dias escolhidos; nada vai ao banco).
-import { cofre } from '@nads/core';
+import { cofre, tarefas } from '@nads/core';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useEmpresasPorResponsavel } from '../telas/cadastro/responsaveis/useEmpresasPorResponsavel';
 import { certificadosParaOAviso } from '../dados/fonte';
@@ -48,6 +48,23 @@ export function useCertificadosDoResponsavel(ligado: boolean): { carregando: boo
 
 const plural = (n: number, um: string, varios: string) => n + (n === 1 ? um : varios);
 const nomeDe = (c: { codigo: number | null; empresa: string }) => (c.codigo != null ? c.codigo + ' · ' : '') + c.empresa;
+
+const dataBr = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
+/** a empresa como na lista das tarefas: "40 – MADEIREIRA MIRANDA" */
+export const empresaDoCertificado = (c: { codigo: number | null; empresa: string }) => (c.codigo != null ? c.codigo + ' – ' : '') + c.empresa;
+
+/**
+ * A notificação do certificado dita com clareza (a novidade 'notificacoes-claras', 14/12/2026): a empresa já no título, que diz
+ * se venceu ou quando vence, e embaixo o que fazer ("Venceu há 2 dias: anexe o novo em até 2 dias").
+ */
+export function fraseDoCertificado(c: CertificadoDoResponsavel): { titulo: string; linha2: string } {
+  const empresa = empresaDoCertificado(c);
+  const quando = tarefas.notificacao.quandoOCertificadoVence(c.dias);
+  if (c.dias >= 0) return { titulo: 'Certificado ' + quando + ' · ' + empresa, linha2: 'Vence em ' + dataBr(c.validade) + (c.dias <= 15 ? '. Já peça o novo ao cliente.' : '.') };
+  const resta = DIAS_PARA_ANEXAR + c.dias;
+  const fazer = resta === 0 ? 'hoje é o último dia para anexar o novo' : resta > 0 ? 'anexe o novo em até ' + tarefas.notificacao.dias(resta) : 'anexe o novo agora';
+  return { titulo: 'Certificado vencido · ' + empresa, linha2: quando.charAt(0).toUpperCase() + quando.slice(1) + ': ' + fazer + '.' };
+}
 
 /**
  * O marco do certificado nas Notificações: um mês (30 a 16 dias), 15 dias (15 a 8), a contagem de 7 dias para baixo (uma por

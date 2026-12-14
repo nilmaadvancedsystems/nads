@@ -22,6 +22,10 @@ import { DetalheDaDuvida } from '../../../casca/mesa/DetalheDaDuvida';
 import { avisarQueLeu, chaveDaCaixa } from '../../../casca/mesa/lidasDaCaixa';
 import { useHistoricoDaMesa } from '../../../casca/mesa/useMesaDoTreino';
 
+/** o verbo do comunicado, com o artigo (14/12/2026): "publicou o aviso", "publicou a norma", "marcou a reunião" */
+const acaoDoComunicado = (x: { tipo?: string; jeito?: string }) =>
+  x.tipo === 'reuniao' ? 'marcou a reunião' : x.tipo === 'estudo' ? 'publicou o estudo' : x.tipo === 'geral' ? 'publicou o comunicado'
+  : x.jeito === 'norma' ? 'publicou a norma' : x.jeito === 'datas' ? 'publicou o aviso de datas' : 'publicou o aviso';
 const ICONE_DO_TIPO: Record<string, NomeIcone> = { aviso: 'alert', reuniao: 'calendar', estudo: 'lampada', geral: 'mensagem' };
 const ESCOLHA = 'btn btn-ghost registro-escolha';
 
@@ -280,6 +284,8 @@ interface LinhaDaLista { chave: string; id: string; cobranca?: string; sistema?:
   empresas?: string[];
   /** a frase da caixa de entrada (central, 10/12/2026): **autor** ação **objeto**, e o trecho embaixo */
   autor?: string; acao?: string; objeto?: string; trecho?: string;
+  /** o que vem depois do objeto ("Clara passou FOLHA **para Heverton**") e a 2ª linha do popup de hoje (só com as claras, 14/12/2026) */
+  depois?: string; linha2?: string;
   /** a atualização da tarefa: o que a pessoa fez, uma linha cada (a linha vai em destaque) */
   feitos?: string[];
   /** todos os envolvidos (as fotos lado a lado) e o aviso geral da direção (a logo da Nilma no lugar da foto; 10/12/2026) */
@@ -318,34 +324,38 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
     envolvidos: enviada ? (c.supervisorUid ? [] : c.supervisorUids.map(uid => ({ uid, nome: '' }))) : (c.supervisorUid ? [{ uid: c.supervisorUid, nome: c.supervisorNome || '' }] : []),
     autor: enviada ? 'Você' : c.juniorNome, acao: enviada ? 'chamou na mesa' : 'chamou você na mesa', objeto: '', trecho: c.texto || '',
   }));
+  // as notificações ditas com clareza (só no dev, 14/12/2026): o verbo de verdade e a 2ª linha com o detalhe útil
+  const claras = useNovidade('notificacoes-claras');
   const linhas: LinhaDaLista[] = [
     // as atualizações das tarefas, em destaque e em primeiro (só no dev; 11/12/2026)
     ...vm.atualizacoes.map(x => ({ chave: 't' + x.id, id: x.id, tipo: 'atualizacoes' as const, icone: 'checklist' as NomeIcone, titulo: x.curto, completo: x.texto, rotulo: 'Atualização da tarefa', quem: x.por, quando: x.quando, pendente: false,
       selo: null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em, empresas: x.empresas,
-      autor: x.por, acao: 'atualizou', objeto: x.titulo, feitos: x.textos })),
+      autor: x.por, acao: x.acao, objeto: x.titulo, depois: x.depois, feitos: x.feitos, trecho: x.detalhe, linha2: x.linha2 })),
     ...duvidas,
     ...vm.cobrancas.map(x => ({ chave: 'c' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: x.icone, titulo: !lugarDosFiltros ? x.curto : x.texto, completo: !lugarDosFiltros ? x.texto : undefined, rotulo: 'Cobrança', quem: '', quando: x.quando, pendente: !!x.aberta,
       selo: x.aberta ? <span className="badge badge-suave badge-warn">Responder</span> : null, abrir: () => vm.abrir(x.tarefa), cobranca: x.aberta ? x.tarefa : undefined, pessoa: x.pessoa, em: x.em, empresas: x.empresas,
-      autor: x.autor, acao: x.acao, objeto: x.objeto, trecho: x.trecho, envolvidos: x.envolvidos })),
+      autor: x.autor, acao: x.acao, objeto: x.objeto, trecho: x.trecho, linha2: x.linha2, envolvidos: x.envolvidos })),
     // os certificados (só no dev; 10/12/2026): um mês, 15 dias, a contagem de 7 dias para baixo e o vencido; abrir leva aos certificados
     ...vm.certificados.map(x => ({ chave: 'k' + x.id, id: x.id, tipo: 'certificados' as const, icone: 'escudo' as NomeIcone, titulo: x.curto, completo: x.texto, rotulo: 'Certificado', quem: '', quando: x.quando, pendente: x.vencido,
       selo: x.atrasado ? <span className="badge badge-suave badge-bad">Atrasado</span> : x.vencido ? <span className="badge badge-suave badge-warn">Anexar o novo</span> : null,
-      abrir: () => irAosCertificados(), sistema: x.atrasado ? 'perigo' as const : x.vencido ? 'alerta' as const : 'info' as const, pessoa: null, em: x.em, empresas: x.empresas })),
+      abrir: () => irAosCertificados(), sistema: x.atrasado ? 'perigo' as const : x.vencido ? 'alerta' as const : 'info' as const, pessoa: null, em: x.em, empresas: x.empresas,
+      ...(claras ? { trecho: x.linha2, linha2: x.linha2 } : {}) })),
     // o lembrete do prazo (só no dev; 10/12/2026): fica até a tarefa ser concluída
     // os documentos (só no dev; 10/12/2026): pediram, mandaram e responderam o meu pedido; ficam até a tarefa andar
     ...vm.documentos.map(x => ({ chave: 'd' + x.id, id: x.id, tipo: 'documentos' as const, icone: x.icone as NomeIcone, titulo: x.curto, completo: x.texto, rotulo: 'Documentos', quem: '', quando: x.quando, pendente: true,
       selo: null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em, empresas: x.empresas,
-      autor: x.autor, acao: x.acao, objeto: x.objeto, trecho: x.trecho, envolvidos: x.envolvidos })),
+      autor: x.autor, acao: x.acao, objeto: x.objeto, trecho: x.trecho, linha2: x.linha2, envolvidos: x.envolvidos })),
     ...vm.lembretes.map(x => ({ chave: 'l' + x.id, id: x.id, tipo: 'lembretes' as const, icone: 'sino' as NomeIcone, titulo: x.curto, completo: x.texto, rotulo: 'Lembrete', quem: '', quando: x.quando, pendente: true,
       selo: null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em, empresas: x.empresas,
-      autor: 'Lembrete', acao: 'do prazo em', objeto: x.titulo, trecho: x.trecho, envolvidos: x.envolvidos })),
+      autor: x.claro ? '' : 'Lembrete', acao: 'do prazo em', objeto: x.titulo, trecho: x.trecho, linha2: x.linha2, envolvidos: x.envolvidos })),
     ...vm.reunioesNaLista.map(x => ({ chave: 'r' + x.id, id: x.id, tipo: 'reunioes' as const, icone: 'calendar' as NomeIcone, titulo: x.titulo, rotulo: 'Reunião', quem: x.criadaPor.nome, quando: x.quandoTexto,
       pendente: x.minhaPresenca === null && x.acoes.includes('confirmar'), selo: <SeloDaReuniao x={x} />, pessoa: x.criadaPor, em: x.quando,
-      autor: x.criadaPor.nome, acao: 'marcou a reunião', objeto: x.titulo, envolvidos: x.participantes })),
+      autor: x.criadaPor.nome, acao: 'marcou a reunião', objeto: x.titulo, envolvidos: x.participantes, linha2: claras ? x.quandoTexto : undefined })),
     // o comunicado de reunião entra no filtro Reuniões; o detalhe dele é o do comunicado (aberto como aviso)
     ...vm.comunicados.map(x => ({ chave: 'a' + x.id, id: x.id, tipo: (x.tipo === 'reuniao' ? 'reunioes' : 'avisos') as LinhaDaLista['tipo'], comunicado: true, icone: (x.fixado ? 'alfinete' : ICONE_DO_TIPO[x.tipo || 'aviso']) as NomeIcone, titulo: x.tituloNaLista, rotulo: x.tipoRotulo, quem: x.por, quando: x.quandoFoi,
       pendente: !!x.precisaReceber, selo: x.precisaReceber ? <span className="badge badge-suave badge-warn">Marcar recebido</span> : x.fixado ? <span className="badge badge-suave">Fixado</span> : null, pessoa: x.porUid && x.por ? { uid: x.porUid, nome: x.por } : null, em: x.em,
-      autor: x.por, acao: 'publicou ' + (x.tipoRotulo || 'um aviso').toLowerCase(), objeto: x.tituloNaLista, trecho: x.titulo ? x.texto : '',
+      autor: claras ? (x.porUid && x.porUid === vm.eu ? 'Você' : x.por || 'Direção') : x.por, acao: claras ? acaoDoComunicado(x) : 'publicou ' + (x.tipoRotulo || 'um aviso').toLowerCase(), objeto: x.tituloNaLista, trecho: x.titulo ? x.texto : '',
+      linha2: claras ? [x.precisaReceber ? 'Confirme que leu' : '', (x.titulo ? x.texto : '').replace(/\s+/g, ' ').trim() || x.destino].filter(Boolean).join(' · ') : undefined,
       // o aviso para todos é da direção: a logo da contabilidade (Vitor, 10/12/2026: "MENOS AVISOS DA DIRECAO, avisos gerais");
       // para um setor ou pessoas, as fotos de quem recebe
       temAnexo: !!x.anexo, geral: !x.para || x.para.tipo === 'todos', envolvidos: x.para?.tipo === 'pessoas' ? x.para.pessoas : [] })),
@@ -509,8 +519,8 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
             onClick={() => { caixa.ler([l.chave]); hojeNoPerfil.fechar(); if (l.abrir) l.abrir(); else hojeNoPerfil.abrirCentral(); }}>
             {l.pessoa?.uid ? <FotoDaLinha p={vm.comFoto(l.pessoa)} icone={l.icone} /> : <Icone nome={l.icone} />}
             <span className="perfil-popup-item-texto">
-              <b>{l.autor ? l.autor.split(' ')[0] + ' ' + l.acao + (l.objeto ? ' ' + l.objeto : '') : l.titulo}</b>
-              <span className="hint">{l.feitos?.length ? l.feitos.join(' · ') : l.trecho || l.rotulo}</span>
+              <b>{l.autor ? l.autor.split(' ')[0] + ' ' + l.acao + (l.objeto ? ' ' + l.objeto : '') + (l.depois ? ' ' + l.depois : '') : l.titulo}</b>
+              <span className="hint">{l.linha2 || (l.feitos?.length ? l.feitos.join(' · ') : l.trecho || l.rotulo)}</span>
             </span>
             <span className="hint num">{horaCurta(l)}</span>
           </button>
@@ -556,10 +566,10 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
                   <FotosDaLinha l={l} comFoto={vm.comFoto} eu={vm.eu} />
                   <div className="inbox-corpo">
                     <button type="button" className="inbox-frase" onClick={() => clicar(l)} title={l.completo}>
-                      {l.autor ? <><b>{l.autor.split(' ')[0]}</b> {l.acao}{l.objeto ? <> <b>{l.objeto}</b></> : null}</> : <b>{l.titulo}</b>}
+                      {l.autor ? <><b>{l.autor.split(' ')[0]}</b> {l.acao}{l.objeto ? <> <b>{l.objeto}</b></> : null}{l.depois ? ' ' + l.depois : null}</> : <b>{l.titulo}</b>}
                     </button>
                     <span className="hint inbox-onde">{onde}</span>
-                    {l.feitos && (
+                    {l.feitos && l.feitos.length > 0 && (
                       <ul className="inbox-feitos">
                         {(inteiras.includes(l.chave) ? l.feitos : l.feitos.slice(0, 3)).map(t => <li key={t}>{t.length > 120 && !inteiras.includes(l.chave) ? t.slice(0, 120) + '…' : t}</li>)}
                         {(l.feitos.length > 3 || l.feitos.some(t => t.length > 120)) && (
