@@ -91,6 +91,8 @@ Ensinado em 03/12/2026, na 237, que não tinha depreciação em 2026. O Vitor pe
 4. **Conferir:** razões de novo, com cada mês igual ao esperado, e a despesa com o total.
 - **Antes de repetir**, confira se o bem não passa do custo. Bem já todo depreciado (na 237, as máquinas desde 05/2023) não entra.
 - **Conta parada há anos** (na 237, Veículos desde 11/2021): não repita, pergunte ao Vitor.
+- **Só faz se o ano anterior teve** (Vitor, 14/12/2026, regra para todas): o bem só recebe depreciação no ano se teve depreciação no ano anterior. Todo veículo com depreciação em 2025 pode ter a de 2026; o que não teve em 2025 não recebe. "vc so faz depreciacao, se no ano anterior tiver, entao todos os veiculos que tem depreciacao 2025, vc pode fazer, se nao tiver, vc nao faz."
+- **Teto de 50% no veículo** (mesmo dia): o veículo é depreciado só até 50% do valor total, para não ficar todo depreciado e não dar ganho de capital quando for vendido. Antes de lançar, some a acumulada do veículo: se já chegou a 50% do custo, não lança mais; se falta menos que um ano, lança só até completar os 50% (o último mês com o resto). "depreciamos ate 50% o veiculo, entao se tiver que fazer depreciacao verifica se o veiculo nao atingiu 50%".
 
 ## ICMS normal pelas guias (DAE) que o Vitor manda
 
