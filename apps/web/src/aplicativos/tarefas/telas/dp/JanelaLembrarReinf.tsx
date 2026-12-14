@@ -5,24 +5,40 @@
 import { Icone, useJanela } from '@nads/ui';
 import { useRef, useState } from 'react';
 import { FotoDaPessoa } from '../cadastro/responsaveis/FotoDaPessoa';
+import { MenuDeFiltroVarios } from './MenuDeFiltro';
+import { opcoesDoFiscal, type FiscalDaEmpresa } from './useCobrancaDaReinf';
+
+const sem = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export interface LinhaDoLembrete {
-  codigo: number; nome: string; pode: boolean; hoje: string; porque: string; nomeNoCadastro: string;
+  codigo: number; nome: string; pode: boolean; hoje: string; porque: string; nomeNoCadastro: string; fiscal: FiscalDaEmpresa;
   para: { uid: string; nome: string; foto: string | null; iniciais: string } | null;
 }
 
-export function JanelaLembrarReinf({ linhas, competencia, prazo, cobrar, fechar }: {
-  linhas: readonly LinhaDoLembrete[]; competencia: string; prazo: string;
+export function JanelaLembrarReinf({ linhas, busca: buscaDaTabela, fiscais: fiscaisDaTabela, competencia, prazo, cobrar, fechar }: {
+  linhas: readonly LinhaDoLembrete[];
+  /** a busca e o Resp. fiscal da tabela: a janela abre com eles e dá para mudar aqui */
+  busca: string; fiscais: readonly string[];
+  competencia: string; prazo: string;
   /** devolve quantas foram cobradas */ cobrar: (codigos: number[]) => number; fechar: () => void;
 }) {
   const janela = useRef<HTMLDivElement>(null);
   useJanela(janela, fechar);
-  const podem = linhas.filter(l => l.pode).map(l => l.codigo);
-  // todas vêm marcadas (as que dá para cobrar)
-  const [marcadas, setMarcadas] = useState<readonly number[]>(podem);
-  const todas = podem.length > 0 && podem.every(c => marcadas.includes(c));
-  const alternar = (c: number) => setMarcadas(m => (m.includes(c) ? m.filter(x => x !== c) : [...m, c]));
-  const pessoas = new Set(linhas.filter(l => marcadas.includes(l.codigo)).map(l => l.para?.uid)).size;
+  // os filtros da janela (Vitor, 14/12/2026: "deixa ele filtrar por responsavel e nao transmitidas, alem da funcao de pesquisa"):
+  // a lista já é só das não transmitidas; a busca (código ou nome) e o responsável fiscal escolhem quais aparecem
+  const [busca, setBusca] = useState(buscaDaTabela);
+  const [fiscais, setFiscais] = useState<string[]>(() => fiscaisDaTabela.filter(f => linhas.some(l => l.fiscal.chave === f)));
+  const termo = sem(busca.trim());
+  const visiveis = linhas.filter(l => (!fiscais.length || fiscais.includes(l.fiscal.chave))
+    && (!termo || String(l.codigo).startsWith(termo) || sem(l.nome).includes(termo)));
+  // todas vêm marcadas (as que dá para cobrar); o que se desmarca fica guardado, e o Cobrar vale só para as que aparecem
+  const [desmarcadas, setDesmarcadas] = useState<readonly number[]>([]);
+  const podem = visiveis.filter(l => l.pode).map(l => l.codigo);
+  const marcadas = podem.filter(c => !desmarcadas.includes(c));
+  const todas = podem.length > 0 && marcadas.length === podem.length;
+  const alternar = (c: number) => setDesmarcadas(m => (m.includes(c) ? m.filter(x => x !== c) : [...m, c]));
+  const opcoes = opcoesDoFiscal(linhas.map(l => ({ fiscal: l.fiscal, pendente: true })));
+  const pessoas = new Set(visiveis.filter(l => marcadas.includes(l.codigo)).map(l => l.para?.uid)).size;
   return (
     <div className="modal-overlay" onMouseDown={ev => { if (ev.target === ev.currentTarget) fechar(); }}>
       <div ref={janela} className="modal lembrar-reinf" role="dialog" aria-modal="true" aria-labelledby="lembrarReinfTitulo">
@@ -30,13 +46,25 @@ export function JanelaLembrarReinf({ linhas, competencia, prazo, cobrar, fechar 
         <p className="hint">REINF de {competencia} não transmitida · prazo {prazo}. Cada responsável fiscal recebe nas Notificações as empresas dele.</p>
         {!linhas.length ? <p className="hint dp-vazio">Todas as REINF da competência foram transmitidas.</p> : (
           <>
+            <div className="lembrar-reinf-filtros">
+              <label className="busca-curta">
+                <Icone nome="search" />
+                <input type="text" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar empresa" aria-label="Buscar empresa (código ou nome)"
+                  onKeyDown={e => { if (e.key === 'Escape' && busca) { e.stopPropagation(); setBusca(''); } }} />
+              </label>
+              <MenuDeFiltroVarios rotulo="Resp. fiscal" valores={fiscais} mudar={setFiscais} opcoes={opcoes} />
+              <span className="badge badge-suave">Não transmitidas · {linhas.length}</span>
+              {(busca || fiscais.length > 0) && <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setBusca(''); setFiscais([]); }}><Icone nome="x" />Limpar</button>}
+            </div>
             <label className="lembrar-reinf-todas">
-              <input type="checkbox" checked={todas} disabled={!podem.length} onChange={() => setMarcadas(todas ? [] : podem)} />
+              <input type="checkbox" checked={todas} disabled={!podem.length}
+                onChange={() => setDesmarcadas(d => (todas ? [...new Set([...d, ...podem])] : d.filter(c => !podem.includes(c))))} />
               <span>{todas ? 'Desmarcar todas' : 'Marcar todas'}</span>
-              <span className="hint">{marcadas.length} de {linhas.length} marcadas</span>
+              <span className="hint">{marcadas.length} de {visiveis.length} marcadas{visiveis.length < linhas.length ? ' · ' + visiveis.length + ' de ' + linhas.length + ' aparecendo' : ''}</span>
             </label>
             <ul className="lembrar-reinf-lista">
-              {linhas.map(l => (
+              {!visiveis.length && <li className="hint dp-vazio">Nenhuma empresa com esses filtros.</li>}
+              {visiveis.map(l => (
                 <li key={l.codigo} className={l.pode ? undefined : 'fora'} title={l.porque || undefined}>
                   <label>
                     <input type="checkbox" checked={marcadas.includes(l.codigo)} disabled={!l.pode} onChange={() => alternar(l.codigo)}

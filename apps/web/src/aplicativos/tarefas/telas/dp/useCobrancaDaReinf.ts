@@ -31,6 +31,23 @@ export function pessoaDoResponsavel(nome: string, equipe: readonly usuarios.Usua
 
 const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
+/** O responsável fiscal no filtro: a chave (o uid, ou "sem:nome" sem login) e o nome que aparece. */
+export interface FiscalDaEmpresa { chave: string; rotulo: string }
+
+/** As opções do filtro de responsável fiscal, com quantas REINF não transmitidas cada um tem; os sem login no fim. */
+export function opcoesDoFiscal(lista: readonly { fiscal: FiscalDaEmpresa | null; pendente: boolean }[]) {
+  const m = new Map<string, { rotulo: string; qtd: number }>();
+  for (const x of lista) {
+    if (!x.fiscal) continue;
+    const o = m.get(x.fiscal.chave) || { rotulo: x.fiscal.rotulo, qtd: 0 };
+    if (x.pendente) o.qtd++;
+    m.set(x.fiscal.chave, o);
+  }
+  return [...m.entries()]
+    .sort(([a, x], [b, y]) => Number(a.startsWith('sem')) - Number(b.startsWith('sem')) || x.rotulo.localeCompare(y.rotulo, 'pt-BR'))
+    .map(([valor, o]) => ({ valor, rotulo: o.rotulo + ' (' + o.qtd + ')' }));
+}
+
 /** Um cliente do DP com a REINF do mês (o que o Painel tem na linha). */
 export interface ClienteDaCobranca { codigo: number; nomeNaTela: string; ex: t.Execucao | null; reinfPendente: boolean }
 
@@ -44,7 +61,7 @@ export function useCobrancaDaReinf(competencia: string, prontos: boolean) {
   const prazo = t.prazoDaReinfNaTela(competencia);
 
   /** quem cobrar desta empresa (o login do responsável fiscal) e o nome que o Cadastro diz */
-  const paraQuem = (c: ClienteDaCobranca) => {
+  const paraQuem = (c: { codigo: number; nomeNaTela: string }) => {
     const nome = daPessoa.responsavel({ nome: c.nomeNaTela, codigo: c.codigo }, 'fiscal', competencia);
     return { nome, pessoa: equipe.carregada ? pessoaDoResponsavel(nome, equipe.lista) : null };
   };
@@ -78,10 +95,21 @@ export function useCobrancaDaReinf(competencia: string, prontos: boolean) {
     return pessoa.nome;
   }
 
+  /**
+   * O responsável fiscal da empresa para os filtros (Vitor, 14/12/2026: "deixa ele filtrar por responsavel e nao transmitidas"):
+   * a chave é o login (uid); sem login, o nome do Cadastro; sem nenhum, "sem"
+   */
+  function fiscalDe(c: { codigo: number; nomeNaTela: string }): FiscalDaEmpresa {
+    const { nome, pessoa } = paraQuem(c);
+    if (pessoa) return { chave: pessoa.uid, rotulo: pessoa.nome };
+    return nome ? { chave: 'sem:' + sem(nome), rotulo: t.nomeDoResponsavelDoDp(nome) + ' (sem login)' } : { chave: 'sem', rotulo: 'Sem responsável fiscal' };
+  }
+
   return {
     ligada,
     prazo,
     daLinha,
+    fiscalDe,
     /**
      * As linhas da janela Lembrar REINF (Vitor, 14/12/2026: "aparece uma popup com todas as linhas selecionadas de empresas que nao
      * foram transmitidas e seus respectivos responsaveis"): cada empresa com o responsável fiscal (o login, o nome e a foto), se dá
@@ -94,7 +122,7 @@ export function useCobrancaDaReinf(competencia: string, prontos: boolean) {
         const hoje = t.reinfCobradaHoje(c.ex, new Date()) ? t.ultimaCobrancaDaReinf(c.ex) : null;
         const foto = pessoa ? String(equipe.docs[pessoa.uid]?.fotoPerfil || '') || null : null;
         return {
-          codigo: c.codigo, nome: c.nomeNaTela, pode: l.pode,
+          codigo: c.codigo, nome: c.nomeNaTela, pode: l.pode, fiscal: fiscalDe(c),
           para: pessoa ? { uid: pessoa.uid, nome: pessoa.nome, foto, iniciais: usuarios.iniciais(pessoa.nome) } : null,
           /** o nome do Cadastro, quando não há login para ele */
           nomeNoCadastro: nome ? t.nomeDoResponsavelDoDp(nome) : '',

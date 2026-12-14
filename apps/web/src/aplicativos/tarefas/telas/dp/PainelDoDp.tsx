@@ -99,6 +99,9 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
           itens={vm.competencias.map(c => ({ rotulo: c.rotulo, marcado: c.valor === vm.competencia, onClick: () => vm.setCompetencia(c.valor) }))} />
         {!buscaNaTabela && busca}
         <MenuDeFiltroVarios rotulo="Responsável" valores={f.responsavel} mudar={f.setResponsavel} opcoes={f.responsaveis} />
+        {/* o responsável fiscal, pelo login (Vitor, 14/12/2026: "deixa ele filtrar por responsavel e nao transmitidas"): a contagem
+            é de quantas REINF não transmitidas cada um tem */}
+        {vm.reinf.ligada && <MenuDeFiltroVarios rotulo="Resp. fiscal" valores={f.respFiscal} mudar={f.setRespFiscal} opcoes={f.fiscais} todos="Todos (REINF não transmitidas)" />}
         {/* o Status com a situação da coluna (21/10/2026: "preciso de um filtro melhor de status"); pode marcar mais de um */}
         <MenuDeFiltroVarios rotulo="Status" valores={f.status} mudar={f.setStatus} opcoes={mostrarDecimo ? f.statusDoDecimo : f.statusOpcoes} />
         <button type="button" className={'btn btn-outline' + (algumAvancado ? ' ativo' : '')} aria-pressed={avancados} onClick={() => setAvancados(a => !a)}
@@ -194,6 +197,13 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
                   <Icone nome="sino" />Lembrar REINF
                 </button>
               )}
+              {/* o Não transmitidas: o filtro REINF só com as que o Fiscal ainda não transmitiu, junto da busca e do Resp. fiscal */}
+              {vm.reinf.ligada && (
+                <button type="button" className={'btn btn-outline btn-sm' + (f.naoTransmitidas ? ' ativo' : '')} aria-pressed={f.naoTransmitidas}
+                  onClick={f.alternarNaoTransmitidas} title="Mostrar só as empresas com a REINF não transmitida">
+                  {f.naoTransmitidas && <Icone nome="check" />}Não transmitidas ({f.quantasNaoTransmitidas})
+                </button>
+              )}
               {busca}
               {/* a tabela atual em Excel (Vitor, 07/10/2026) */}
               <button type="button" className="icon-btn" title="Exportar a tabela para o Excel" aria-label="Exportar a tabela para o Excel"
@@ -279,7 +289,7 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
         </>
       )}
       <JanelaDasEtiquetas vm={etiquetas} />
-      {lembrar && <JanelaLembrarReinf linhas={vm.reinf.linhas()} competencia={vm.competencias.find(c => c.valor === vm.competencia)?.rotulo ?? vm.competencia}
+      {lembrar && <JanelaLembrarReinf linhas={vm.reinf.linhas()} busca={f.busca} fiscais={f.respFiscal} competencia={vm.competencias.find(c => c.valor === vm.competencia)?.rotulo ?? vm.competencia}
         prazo={vm.reinf.prazo} cobrar={vm.reinf.cobrarEstas} fechar={() => setLembrar(false)} />}
     </section>
   );

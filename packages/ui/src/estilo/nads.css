@@ -11791,3 +11791,6 @@ html[data-theme="dark"] .ini-o-que-opcao.vidro .ini-o-que-icone{background:rgba(
 
 /* a senha escondida num campo comum: o navegador não reconhece como senha e não preenche a de quem está olhando (#QZ4P5W, 11/12/2026) */
 .senha-escondida{-webkit-text-security:disc;text-security:disc;}
+/* os filtros da janela Lembrar REINF (14/12/2026): a busca, o Resp. fiscal e as não transmitidas */
+.lembrar-reinf-filtros{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 20px 8px;}
+.lembrar-reinf-filtros .busca-curta{flex:1;min-width:180px;}
