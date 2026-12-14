@@ -10,7 +10,7 @@ import { useGuardado } from '../../../../comum/guardado';
 import { useNovidade } from '../../../../comum/novidades';
 import { conversasDoWhatsapp } from '../../../robos/dados/repo';
 import { useOperador } from '../../casca/operador';
-import { useAcesso, useRepo } from '../../dados/repo';
+import { useAcesso, useRepo, useRepoPessoal } from '../../dados/repo';
 import { copiarTexto } from '../dp/copiarTexto';
 import { salvarLink, salvarTexto } from './gravador';
 
@@ -66,7 +66,28 @@ export interface ArquivoNaTela extends Partial<ArquivoBuscado> { miniatura?: str
 export interface ContatoEmEdicao extends robos.ContatoDoWhatsapp { fixo: boolean; busca: string; gravando: boolean; erro: string }
 
 /** ligada = a aba WhatsApp está à vista (as recentes só são lidas com ela) */
-export function useClientesNoWhatsapp(ligada: boolean) {
+/**
+ * O liga e desliga do WhatsApp no balão (14/12/2026: "coloca um liga e desliga pra esse modulo nas config de gustavo"): na Minha
+ * página › Preferências, guardado na pessoa (vale em todo computador). Desligado, o balão fica só com o Suporte: sem a aba, sem o
+ * aviso no canto, sem o número no botão e sem os pedidos de atendimento. O módulo WhatsApp do menu continua.
+ */
+export const PREFERENCIA_ZAP_NO_BALAO = 'whatsappNoBalao';
+
+/** A chave da Minha página: quem vê (quem usa o WhatsApp dos clientes), se está ligada e como mudar. */
+export function useChaveDoWhatsapp() {
+  const nome = useOperador().operador?.nome;
+  const emTeste = useNovidade('whatsapp');
+  const pessoal = useRepoPessoal();
+  const ligado = pessoal.preferencia(PREFERENCIA_ZAP_NO_BALAO) !== 'nao';
+  return {
+    ve: emTeste || robos.usaOWhatsapp(nome),
+    ligado,
+    mudar: () => { pessoal.guardarPreferencia(PREFERENCIA_ZAP_NO_BALAO, ligado ? 'nao' : 'sim').catch(() => { /* sem internet: fica como estava */ }); },
+  };
+}
+
+/** `noBalao`: é o balão do suporte (o que o liga e desliga da Minha página apaga); o módulo WhatsApp passa false. */
+export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const repo = conversasDoWhatsapp();
   const empresas = useRepo().listarEmpresas();
   const operador = useOperador().operador;
@@ -75,7 +96,8 @@ export function useClientesNoWhatsapp(ligada: boolean) {
   const equipe = useAcesso().equipe().lista.filter(u => u.ativo).map(u => ({ uid: u.uid, nome: u.nome, setor: robos.ehSetor(u.departamento) ? u.departamento : u.papeis.find(robos.ehSetor) || '' }));
   // só no modo desenvolvedor, e fora dele só para quem já usa (o Gustavo.S, 10/12/2026): para os outros, nada é lido
   const emTeste = useNovidade('whatsapp');
-  const disponivel = emTeste || robos.usaOWhatsapp(operador?.nome);
+  const desligadoNoBalao = useRepoPessoal().preferencia(PREFERENCIA_ZAP_NO_BALAO) === 'nao';
+  const disponivel = (emTeste || robos.usaOWhatsapp(operador?.nome)) && !(noBalao && desligadoNoBalao);
   const nome = disponivel ? operador?.nome || '' : '';
   const deTodos = robos.respondeTodos(nome);
   // cada pessoa só vê os próprios protocolos e mensagens (10/12/2026), o admin também; todas, só quem responde todos

@@ -79,7 +79,7 @@ export function BalaoDoSuporte() {
   const vm = useBalaoDoSuporte();
   // as duas abas (08/12/2026, "coloca uma opcao de suporte ou de whatsapp"): com cliente esperando, abre no WhatsApp
   const [escolhida, setAba] = useState<'suporte' | 'whatsapp'>('suporte');
-  const zap = useClientesNoWhatsapp(vm.aberto && escolhida === 'whatsapp');
+  const zap = useClientesNoWhatsapp(vm.aberto && escolhida === 'whatsapp', true);
   const aba = zap.disponivel ? escolhida : 'suporte';
   const noBotao = vm.emAberto + zap.quantos;
   // no módulo WhatsApp a mensagem nova já aparece na lista: sem o aviso em cima do campo

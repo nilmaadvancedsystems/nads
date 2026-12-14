@@ -9,6 +9,7 @@ import { assinarNatal, definirNatalNoNads, natalDesligadoAqui, natalLigado } fro
 import { useNovidade } from '../../../../comum/novidades';
 import { simularEmailPrincipal } from '../../casca/simulacaoDoEmailPrincipal';
 import { EntradaDeTeste } from '../entrar/EntradaDeTeste';
+import { useChaveDoWhatsapp } from '../suporte/useClientesNoWhatsapp';
 
 // As animações (14/10/2026: "faça do clique ao perfil as configurações pessoais", com o animejs): a janela chega com mola e
 // a lateral em cascata; trocar de tópico desliza o conteúdo e as linhas chegam em cascata (os ícones de perfil saltam);
@@ -211,6 +212,7 @@ function MinhaConta({ vm }: { vm: VmPessoal }) {
         <ConfigLinha titulo="Tema"><SeletorTema /></ConfigLinha>
         <SeletorDoVisual />
         <ChaveDoNatal />
+        <ChaveDoWhatsapp />
         <NivelDasAnimacoes />
       </ConfigSecao>
       <ConfigSecao titulo="Sessão">
@@ -327,6 +329,20 @@ function ChaveDoNatal() {
   return (
     <ConfigLinha titulo="Tema de Natal" descricao="A neve, o pisca-pisca e as cores de Natal. Vale neste navegador.">
       <Interruptor ligado={ligado} onMudar={() => definirNatalNoNads(!ligado)} rotulo="Tema de Natal" />
+    </ConfigLinha>
+  );
+}
+
+/**
+ * O WhatsApp no balão (14/12/2026: "coloca um liga e desliga pra esse modulo nas config de gustavo"): só para quem usa o
+ * WhatsApp dos clientes. Desligado, some a aba do balão, o aviso no canto e o número no botão; guardado na pessoa.
+ */
+function ChaveDoWhatsapp() {
+  const { ve, ligado, mudar } = useChaveDoWhatsapp();
+  if (!ve) return null;
+  return (
+    <ConfigLinha titulo="WhatsApp no balão" descricao="A aba WhatsApp do balão, o aviso de mensagem no canto e o número no botão. O módulo WhatsApp do menu continua.">
+      <Interruptor ligado={ligado} onMudar={mudar} rotulo="WhatsApp no balão" />
     </ConfigLinha>
   );
 }
