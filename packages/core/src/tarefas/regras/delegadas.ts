@@ -957,9 +957,17 @@ export function cobrancasRecebidas(lista: readonly TarefaDelegada[], uid: string
 // o lembrete do prazo (Vitor, 10/12/2026): quantos minutos antes; chegou a hora, aparece nas Notificações de quem faz a tarefa
 // (e de quem criou, quando é a mesma pessoa) até ela ser concluída ou cancelada. O prazo sem hora conta às 18:00.
 
-/** As escolhas do "Adicionar lembrete", em minutos antes do prazo. */
+/**
+ * O lembrete na hora exata do prazo (Vitor, 14/12/2026: "coloca a opcao de 5 minutos antes e na hora"). O 0 já quer dizer "sem
+ * lembrete" (e a regra do banco só aceita de 0 a 43200), então a hora exata é gravada como este número reservado, que conta 0
+ * minuto antes.
+ */
+export const LEMBRETE_NA_HORA = 43200;
+/** Os minutos antes do prazo de verdade (o "na hora" conta 0). */
+export const minutosDoLembrete = (min: number): number => (min === LEMBRETE_NA_HORA ? 0 : min);
+/** As escolhas do "Adicionar lembrete", em minutos antes do prazo (como no Google Agenda: na hora, 5, 10, 30 minutos…). */
 export const LEMBRETES: readonly { min: number; rotulo: string }[] = [
-  { min: 10, rotulo: '10 minutos antes' }, { min: 30, rotulo: '30 minutos antes' }, { min: 60, rotulo: '1 hora antes' },
+  { min: LEMBRETE_NA_HORA, rotulo: 'Na hora do prazo' }, { min: 5, rotulo: '5 minutos antes' }, { min: 10, rotulo: '10 minutos antes' }, { min: 30, rotulo: '30 minutos antes' }, { min: 60, rotulo: '1 hora antes' },
   { min: 120, rotulo: '2 horas antes' }, { min: 1440, rotulo: '1 dia antes' }, { min: 2880, rotulo: '2 dias antes' },
 ];
 export const rotuloDoLembrete = (min: number): string => LEMBRETES.find(x => x.min === min)?.rotulo || min + ' minutos antes';
@@ -971,7 +979,7 @@ export function horaDoLembrete(t: Pick<TarefaDelegada, 'prazo' | 'prazoHora' | '
   if (!t.prazo || !t.lembreteMin) return '';
   const [a, m, d] = t.prazo.split('-').map(Number);
   const [h, mi] = (t.prazoHora || HORA_DO_PRAZO_SEM_HORA).split(':').map(Number);
-  const x = new Date(a, m - 1, d, h, mi - t.lembreteMin);
+  const x = new Date(a, m - 1, d, h, mi - minutosDoLembrete(t.lembreteMin));
   const dois = (n: number) => String(n).padStart(2, '0');
   return x.getFullYear() + '-' + dois(x.getMonth() + 1) + '-' + dois(x.getDate()) + 'T' + dois(x.getHours()) + ':' + dois(x.getMinutes());
 }

@@ -26,7 +26,7 @@ function JanelaDasAtualizacoes({ fechar }: { fechar: () => void }) {
   const mural = avisos.lista();
   const [publicadasAgora, setPublicadasAgora] = useState<string[]>(lerPublicadas);
   // o aviso gravado sem o modelo (a regra antiga do banco) é achado pelo título
-  const publicada = (a: { valor: string; titulo: string }) => publicadasAgora.includes(a.valor) || mural.avisos.some(x => x.modelo === a.valor || x.titulo === a.titulo);
+  const publicada = (a: { valor: string; titulo: string; jaPublicada?: boolean }) => !!a.jaPublicada || publicadasAgora.includes(a.valor) || mural.avisos.some(x => x.modelo === a.valor || x.titulo === a.titulo);
   /** a que espera o segundo clique do Publicar */
   const [confirmando, setConfirmando] = useState('');
   const [publicando, setPublicando] = useState(false);

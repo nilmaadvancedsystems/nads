@@ -521,6 +521,13 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
   const [publicando, setPublicando] = useState(false);
   // o Diretor e o Dono pedem o Recebido e escolhem para quem é (todos, setores ou pessoas)
   const [pedeConfirmacao, setPedeConfirmacao] = useState(false);
+  // publicar como a pessoa ou como a Direção, e o Recebido opcional, os dois na prévia (Vitor, 14/12/2026: "coloca um campo,
+  // publicar como Savio, ou usuario logado que esta criando o aviso, ou publicar como direcao"; "Confirmar recebimento tbm, deixa
+  // como opcional"); só no dev. O porUid continua o de quem publicou (a regra do banco confere)
+  const publicarComo = useNovidade('aviso-publicar-como');
+  const [comoDirecao, setComoDirecao] = useState(false);
+  const [confirmarRecebimento, setConfirmarRecebimento] = useState(true);
+  const nomeNoAviso = publicarComo && comoDirecao ? 'Direção' : op.nome;
   // todo aviso novo pede o Recebido e quem cria escolhe fixar na tela inicial (18/11/2026; publicado para todos)
   const devAviso = true;
   const [fixarNoInicio, setFixarNoInicio] = useState(false);
@@ -535,7 +542,7 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
   const [ateData, setAteData] = useState('');
   const ate = d.prazoDaTela(ateData) || '';
   const norma = tipo === 'aviso' && jeito === 'norma';
-  const extras: tarefas.ExtrasDoComunicado = { tipo, titulo, link: tipo === 'aviso' ? '' : link, quando: tipo === 'reuniao' && dia && hora ? dia + 'T' + hora : '', pedeConfirmacao: devAviso ? tipo !== 'reuniao' : pedeConfirmacao, para, jeito, comPdf: norma && !!pdf, ...(devAviso && tipo !== 'reuniao' && ate ? { ate } : {}), ...(devAviso && modelo ? { modelo } : {}) };
+  const extras: tarefas.ExtrasDoComunicado = { tipo, titulo, link: tipo === 'aviso' ? '' : link, quando: tipo === 'reuniao' && dia && hora ? dia + 'T' + hora : '', pedeConfirmacao: devAviso ? tipo !== 'reuniao' && (!publicarComo || confirmarRecebimento) : pedeConfirmacao, para, jeito, comPdf: norma && !!pdf, ...(devAviso && tipo !== 'reuniao' && ate ? { ate } : {}), ...(devAviso && modelo ? { modelo } : {}) };
   // o menu do Tipo: os jeitos do aviso (o aviso não tem link; a norma leva o PDF), o estudo e o comunicado
   // no dev, o aviso normal, o de datas (recesso) e o comunicado viram um só, o Comunicado (Vitor, 10/12/2026: "aviso normal,
   // recesso, comunicado, a mesma coisa, pode deixar em uma coisa so: Comunicado"); ficam a norma e o estudo
@@ -576,6 +583,10 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
     /** só o Diretor, o Dono e o admin pedem o Recebido */
     podePedirConfirmacao: op.admin || usuarios.nivelDeDiretor(nivel),
     pedeConfirmacao, setPedeConfirmacao, devAviso, fixarNoInicio, setFixarNoInicio,
+    /** publicar como (a pessoa ou a Direção) e o Recebido opcional (só no dev) */
+    publicarComo, comoDirecao, setComoDirecao, meuNome: op.nome, nomeNoAviso, confirmarRecebimento, setConfirmarRecebimento,
+    /** a prévia mostra o Recebido */
+    previaComRecebido: tipo !== 'reuniao' && (!publicarComo || confirmarRecebimento),
     destino, setDestino, setores, pessoas,
     opcoesDeSetor: usuarios.DEPARTAMENTOS,
     equipe: acesso.equipe().lista.filter(u => u.ativo && u.uid !== uid && !usuarios.ehContaReservada(u.email)).map(u => ({ uid: u.uid, nome: u.nome })),
@@ -586,7 +597,7 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
       if (problema) { aviso({ tom: 'erro', titulo: problema }); return; }
       setPublicando(true);
       try {
-        const id = await repo.publicar(texto, op.nome, extras, uid || undefined, norma && pdf ? pdf : undefined);
+        const id = await repo.publicar(texto, nomeNoAviso, extras, uid || undefined, norma && pdf ? pdf : undefined);
         if (devAviso && fixarNoInicio && id) await repo.fixar(id, true);
         toast('Publicado nas Notificações.'); fechar();
       }

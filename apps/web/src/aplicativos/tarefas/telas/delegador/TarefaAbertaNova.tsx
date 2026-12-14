@@ -79,7 +79,7 @@ function PrazoComLembrete({ vm }: { vm: Vm }) {
       {!iso || !vm.comLembrete ? null : vm.lembreteMin ? (
         <span className="tdl-lembrete">
           <Icone nome="sino" />
-          <MenuSuspenso rotulo={'Lembrete ' + tarefas.delegadas.rotuloDoLembrete(vm.lembreteMin)} className={ESCOLHA} titulo="Quanto tempo antes do prazo" flutuante largura={220}
+          <MenuSuspenso rotulo={'Lembrete ' + tarefas.delegadas.rotuloDoLembrete(vm.lembreteMin).replace(/^Na /, 'na ')} className={ESCOLHA} titulo="Quanto tempo antes do prazo" flutuante largura={220}
             itens={(cabem.some(x => x.min === vm.lembreteMin) ? cabem : [...cabem, { min: vm.lembreteMin, rotulo: tarefas.delegadas.rotuloDoLembrete(vm.lembreteMin) }])
               .map(x => ({ rotulo: x.rotulo, marcado: x.min === vm.lembreteMin, onClick: () => vm.setLembrete(x.min) }))} />
           <BotaoIcone pequeno icone="x" titulo="Tirar o lembrete" onClick={() => vm.setLembrete(0)} />

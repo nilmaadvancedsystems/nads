@@ -43,7 +43,7 @@ export function NovoComunicado({ fechar, tipo = 'aviso' }: { fechar: () => void;
 }
 
 /** como a equipe vai ver o aviso, com a corujinha do pronto */
-function PreviaDoAviso({ titulo, texto, modelo, rotulo, recebido }: { titulo: string; texto: string; modelo: ReturnType<typeof useNovoComunicado>['modelo']; rotulo: string; recebido: boolean }) {
+function PreviaDoAviso({ titulo, texto, modelo, rotulo, recebido, por }: { titulo: string; texto: string; modelo: ReturnType<typeof useNovoComunicado>['modelo']; rotulo: string; recebido: boolean; por?: string }) {
   const [vez, setVez] = useState(0);
   return (
     <aside className="aviso-previa" aria-label="Como a equipe vai ver">
@@ -56,7 +56,7 @@ function PreviaDoAviso({ titulo, texto, modelo, rotulo, recebido }: { titulo: st
         <div className="pc-topo">
           <span className="pc-icone" aria-hidden="true"><Icone nome="sino" /></span>
           <span className="pc-rotulo">{rotulo}</span>
-          <span className="pc-meta">agora</span>
+          <span className="pc-meta">{por ? por + ' · agora' : 'agora'}</span>
         </div>
         <b className={'pc-titulo' + (titulo.trim() ? '' : ' fraco')}>{titulo.trim() || 'Título do aviso'}</b>
         <p className="pc-texto">{texto.trim() || 'O texto aparece aqui.'}</p>
@@ -141,6 +141,14 @@ function JanelaDoComunicado({ fechar, tipo, passo, voltar }: { fechar: () => voi
               </span>
             </Propriedade>
             {/* no modo desenvolvedor todo aviso pede o Recebido; quem cria escolhe fixar na tela inicial (18/11/2026) */}
+            {vm.publicarComo && (
+              <Propriedade icone="usuario" rotulo="Publicar como">
+                <MenuSuspenso rotulo={vm.nomeNoAviso} className={ESCOLHA} titulo="Em nome de quem o aviso sai" flutuante largura={220}
+                  itens={[{ rotulo: vm.meuNome + ' (você)', marcado: !vm.comoDirecao, onClick: () => vm.setComoDirecao(false) },
+                    { rotulo: 'Direção', marcado: vm.comoDirecao, onClick: () => vm.setComoDirecao(true) }]} />
+              </Propriedade>
+            )}
+            {vm.publicarComo && vm.tipo !== 'reuniao' && <label className="tdl-ja-fazendo"><input type="checkbox" checked={vm.confirmarRecebimento} onChange={e => vm.setConfirmarRecebimento(e.target.checked)} />Confirmar recebimento (cada um marca "Recebido")</label>}
             {vm.devAviso ? (vm.tipo !== 'reuniao' && <label className="tdl-ja-fazendo"><input type="checkbox" checked={vm.fixarNoInicio} onChange={e => vm.setFixarNoInicio(e.target.checked)} />{vm.umComunicado ? 'Fixado na tela inicial' : 'Fixar na tela inicial (fica sempre no Painel)'}</label>)
               : vm.podePedirConfirmacao && <label className="tdl-ja-fazendo"><input type="checkbox" checked={vm.pedeConfirmacao} onChange={e => vm.setPedeConfirmacao(e.target.checked)} />Pedir confirmação (cada um marca "Recebido")</label>}
             {/* até quando fica nas notificações (só no dev; 10/12/2026: "ate x data"): sem data, fica sempre */}
@@ -162,7 +170,7 @@ function JanelaDoComunicado({ fechar, tipo, passo, voltar }: { fechar: () => voi
           </div>
           {vm.faltam < 100 && <span className={'hint' + (vm.faltam < 0 ? ' cor-entrada' : '')}>{vm.faltam} caracteres</span>}
           </div>
-          {passo && <PreviaDoAviso titulo={vm.titulo} texto={vm.texto} modelo={vm.modelo} rotulo={vm.rotuloDoTipo} recebido={vm.tipo !== 'reuniao'} />}
+          {passo && <PreviaDoAviso titulo={vm.titulo} texto={vm.texto} modelo={vm.modelo} rotulo={vm.rotuloDoTipo} recebido={vm.previaComRecebido} por={vm.publicarComo ? vm.nomeNoAviso : undefined} />}
           </div>}
         </div>
         <footer className="registro-pe">

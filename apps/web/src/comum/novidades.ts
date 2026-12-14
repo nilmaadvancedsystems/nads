@@ -148,6 +148,8 @@ export const NOVIDADES = {
   /** o certificado vencendo numa janela, para quem é responsável pela empresa (o admin vê todas; Vitor, 10/12/2026): só no dev */
   'certificado-em-popup': { desde: '10/12/2026', aprovada: false },
   /** o botão Atualizações do Início, com as apresentações da corujinha, para o Desenvolvedor (Vitor, 10/12/2026) */
+  /** no Novo aviso, "Publicar como" (a pessoa ou a Direção) e o "Confirmar recebimento" opcional, os dois na prévia (Vitor, 14/12/2026): só no dev */
+  'aviso-publicar-como': { desde: '14/12/2026', aprovada: false },
   'atualizacoes': { desde: '10/12/2026', aprovada: true }, // na final, só para o Desenvolvedor (Vitor, 10/12/2026)
   /** no checklist do balancete, a observação de cada pessoa separada (Vitor, 11/12/2026: "Tem observacoes que eu faco e que clara faz,
    *  tem como separar isso?"): só no dev */
