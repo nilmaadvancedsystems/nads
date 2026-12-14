@@ -338,12 +338,13 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
     ...duvidas,
     // a REINF sai como aviso do sistema (Vitor, 14/12/2026: "deixa isso automatico e 'sistema' as notificacoes do dp, pode deixar a foto
     // de perfil da pessoa que cobrou"): o lembrete com a logo, a cobrança com a foto de quem cobrou
-    ...reinf.map(x => ({ chave: 'q' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: (x.tipo === 'transmitida' ? 'checkCircle' : 'sino') as NomeIcone, titulo: x.curto, completo: x.texto,
+    ...reinf.map(x => ({ chave: 'q' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: (x.tipo === 'transmitida' ? 'checkCircle' : 'sino') as NomeIcone, titulo: x.linha1, completo: x.texto,
       rotulo: x.tipo === 'cobrada' ? 'Cobrança da REINF' : x.tipo === 'transmitida' ? 'REINF transmitida' : 'Lembrete da REINF', quem: x.tipo === 'lembrete' ? 'Sistema' : x.pessoa?.nome || '', quando: quandoDa(x.em), pendente: x.tipo !== 'transmitida',
-      selo: x.tipo === 'transmitida' ? <span className="badge badge-suave badge-ok">Transmitida</span> : x.atrasada ? <span className="badge badge-suave badge-bad">Venceu</span> : null,
+      selo: x.tipo === 'transmitida' ? <span className="badge badge-suave badge-ok">Transmitida</span> : x.tipo === 'cobrada' && x.atrasada ? <span className="badge badge-suave badge-bad">Venceu</span> : null,
       abrir: () => navegar(x.caminho), sistema: x.tipo === 'transmitida' ? 'info' as const : x.atrasada ? 'perigo' as const : 'alerta' as const, botao: 'Abrir a REINF',
+      // o lembrete com o N do nads; a cobrança e a transmitida com a foto da pessoa (pelo uid)
       geral: x.tipo === 'lembrete', pessoa: x.tipo === 'lembrete' ? null : x.pessoa, em: x.em, empresas: x.empresas,
-      autor: 'Sistema', acao: x.tipo === 'lembrete' ? '' : x.curto.replace(/ de .*$/, '') + ':', objeto: x.tipo === 'lembrete' ? x.curto : x.empresas[0] || '', trecho: x.texto })),
+      trecho: x.linha2, linha2: x.linha2 })),
     ...vm.cobrancas.map(x => ({ chave: 'c' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: x.icone, titulo: !lugarDosFiltros ? x.curto : x.texto, completo: !lugarDosFiltros ? x.texto : undefined, rotulo: 'Cobrança', quem: '', quando: x.quando, pendente: !!x.aberta,
       selo: x.aberta ? <span className="badge badge-suave badge-warn">Responder</span> : null, abrir: () => vm.abrir(x.tarefa), cobranca: x.aberta ? x.tarefa : undefined, pessoa: x.pessoa, em: x.em, empresas: x.empresas,
       autor: x.autor, acao: x.acao, objeto: x.objeto, trecho: x.trecho, linha2: x.linha2, envolvidos: x.envolvidos })),
