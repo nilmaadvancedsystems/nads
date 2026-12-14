@@ -5,6 +5,7 @@ import { CampoArquivo, Icone, LogoBanco, LogoInss } from '@nads/ui';
 import { useEffect, useId, useState } from 'react';
 import { BotaoImportarNoAlterdata } from '../../../../../comum/BotaoImportarNoAlterdata';
 import { FaixaQueAbre } from '../../../../../comum/FaixaQueAbre';
+import { useNovidade } from '../../../../../comum/novidades';
 import type { InssDaEtapa as Inss } from '../useInssDaEtapa';
 import { BotaoDeTeste, type ItemDeTeste } from '../../../../../comum/BotaoDeTeste';
 import { BotaoDiario } from '../../../../../comum/BotaoDiario';
@@ -95,6 +96,30 @@ const dataBR = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' +
  * MOVIMENTO do ano que já existe) e o Trocar a devedora do pagamento (o banco, a credora, nunca muda). Cada botão mostra o
  * lançamento e pede o ok; um pedido de cada vez; embaixo, os pedidos e como ficaram.
  */
+/**
+ * O modelo do pagamento a fornecedor para o Trocar a devedora (14/12/2026): a NF e a duplicata da compra no razão do fornecedor (o
+ * Ver o razão da devedora nova), o nome dela, e o F7 dele: do mês da compra ao do pagamento, pesquisando a NF.
+ */
+function tituloDoPagamento(c: CorrecoesPeloRobo, x: TrocaDaDevedora): { texto: string; dica: string; f7: { mes: string; ate: string; pesquisa: string } | null } {
+  const conta = x.debito.trim();
+  const nome = c.nomeDaConta(conta);
+  const dataIso = t.dataIsoDoBR(x.data);
+  const valor = /^[0-9.]{1,15},[0-9]{2}$/.test(x.valor.trim()) ? Number(x.valor.trim().replace(/\./g, '').replace(',', '.')) : 0;
+  const rm = c.razaoDoMes && c.razaoDoMes.conta === conta ? c.razaoDoMes : null;
+  const compra = rm && valor ? t.compraDoPagamento(rm.razao, valor, dataIso) : null;
+  // a NF que a pessoa já pôs no histórico vale mais que a achada
+  const doTexto = /nº\s*([0-9]{1,9})\/([0-9]{1,3}|\?)/.exec(x.historico || '');
+  const nf = doTexto?.[1] || compra?.titulo.nf || '';
+  const dup = (doTexto && doTexto[2] !== '?' ? doTexto[2] : '') || compra?.titulo.dup || '';
+  const texto = t.historicoDePagamentoDeTitulo(nf, dup, nome);
+  const mesBR = (iso: string) => iso.slice(5, 7) + '/' + iso.slice(0, 4);
+  const dica = compra ? 'A NF ' + compra.titulo.nf + (compra.titulo.dup ? ', duplicata ' + compra.titulo.dup : '') + ' veio da compra de ' + dataBR(compra.linha.data) + ' (' + brl(compra.linha.valor) + '): "' + compra.linha.historico.slice(0, 80) + '".' + (dup ? '' : ' Ponha a duplicata no lugar do "?".')
+    : rm ? 'No razão da ' + conta + ' não achei uma compra só com NF que feche com ' + (x.valor || 'o valor') + ': ponha a NF e a duplicata no lugar dos "?".'
+    : 'Para trazer a NF da compra, puxe antes o razão da ' + (conta || 'devedora nova') + ' no Ver o razão (o mês da compra ao do pagamento).' + (nome ? '' : ' O nome do fornecedor não está no razão: escreva no lugar do "?".');
+  const f7 = nf && dataIso ? { mes: mesBR(compra ? compra.linha.data : dataIso), ate: mesBR(dataIso), pesquisa: nf } : null;
+  return { texto, dica, f7 };
+}
+
 function CorrigirPeloRobo({ c, contaInss }: { c: CorrecoesPeloRobo; contaInss: string }) {
   const [l, setL] = useState<LancamentoNovo>({ data: '', debito: '', credito: contaInss, valor: '', historico: '' });
   const [x, setX] = useState<TrocaDaDevedora>({ banco: '', data: '', valor: '', debitoAntes: '', debito: contaInss });
@@ -119,6 +144,9 @@ function CorrigirPeloRobo({ c, contaInss }: { c: CorrecoesPeloRobo; contaInss: s
   }, [contaInss]);
   const faltaL = problemaDoLancamento(l);
   const faltaX = problemaDaTroca(x);
+  // o histórico do pagamento a fornecedor (14/12/2026, o Vitor: "Pagamento de título nº [NF]/[DUP] - [NOME]" e F7 zerando o fornecedor)
+  const comHistorico = useNovidade('historico-do-titulo');
+  const titulo = tituloDoPagamento(c, x);
   const campo = (rotulo: string, valor: string, mudar: (v: string) => void, largura: number, dica?: string) => (
     <label className="hint" style={{ display: 'inline-flex', flexDirection: 'column', gap: 2 }}>
       {rotulo}
@@ -155,6 +183,22 @@ function CorrigirPeloRobo({ c, contaInss }: { c: CorrecoesPeloRobo; contaInss: s
                 <Icone nome="trocar" />Trocar a devedora do pagamento
               </button>
             </div>
+            {comHistorico && (
+              <div className="btn-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                {campo('Histórico (opcional)', x.historico || '', v => setX({ ...x, historico: v }), 420, 'em branco: o histórico não muda')}
+                <button type="button" className="btn btn-outline btn-sm" disabled={!/^[0-9]{1,10}$/.test(x.debito.trim())}
+                  title={'Pagamento a fornecedor: "Pagamento de título nº [NF]/[DUP] - [NOME]". ' + titulo.dica}
+                  onClick={() => { c.limparErro(); setX({ ...x, historico: titulo.texto }); }}>
+                  <Icone nome="lapis" />Pagamento de título
+                </button>
+                <button type="button" className="btn btn-outline btn-sm" disabled={!titulo.f7}
+                  title={titulo.f7 ? 'Preenche o Ver o razão da ' + x.debito.trim() + ' de ' + titulo.f7.mes + ' a ' + titulo.f7.ate + ' e a pesquisa "' + titulo.f7.pesquisa + '": puxe o razão depois da troca e dê o F7 se a soma zerar' : 'Falta a data do pagamento e a NF (no histórico ou da compra)'}
+                  onClick={() => { if (!titulo.f7) return; setRz({ conta: x.debito.trim(), mes: titulo.f7.mes, ate: titulo.f7.ate }); setPesquisaF7(titulo.f7.pesquisa); }}>
+                  <Icone nome="robo" />Preparar o F7 no fornecedor
+                </button>
+                <span className="hint" style={{ flexBasis: '100%' }}>{titulo.dica}</span>
+              </div>
+            )}
             <p className="hint" style={{ marginTop: 12 }}>Alterar o valor do pagamento: o lançamento do banco passa ao valor da guia sem a multa e os juros. Lance antes a multa e os juros contra o banco; o saldo do banco não muda.</p>
             <div className="btn-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
               {campo('Banco (crédito)', v.banco, b => setV({ ...v, banco: b }), 110)}
@@ -192,6 +236,7 @@ function CorrigirPeloRobo({ c, contaInss }: { c: CorrecoesPeloRobo; contaInss: s
                 <Icone nome="lapis" />Dividir o pagamento
               </button>
             </div>
+            {comHistorico && <p className="hint">O histórico de cada parte ainda não vai pelo robô: no lançamento múltiplo ele não escreve histórico (a tela do múltiplo ainda não foi vista com ele).</p>}
             <p className="hint" style={{ marginTop: 12 }}>Excluir um lançamento (não se desfaz): o que bate na data, no valor, no débito e no crédito.</p>
             <div className="btn-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
               {campo('Data', ex.data, b => setEx({ ...ex, data: b }), 100, 'dd/mm/aaaa')}

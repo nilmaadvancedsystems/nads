@@ -196,6 +196,9 @@ export const NOVIDADES = {
   /** o Lembrar REINF no Painel do DP: a janela com as não transmitidas avisa o responsável fiscal nas Notificações, uma vez por dia; transmitiu, quem cobrou
    *  fica sabendo; do dia 13 ao prazo (dia 15), o lembrete das que faltam (Vitor, 14/12/2026: "o cara do dp quer cobrar isso") */
   'cobrar-reinf': { desde: '14/12/2026', aprovada: true }, // na final (Vitor, 14/12/2026: "publica na final")
+  /** o histórico no Trocar a devedora do Corrigir no Alterdata pelo robô, com o modelo do pagamento a fornecedor ("Pagamento de título
+   *  nº [NF]/[DUP] - [NOME]", a NF tirada da compra no razão do fornecedor) e o atalho para o F7 na conta dele (Vitor, 14/12/2026) */
+  'historico-do-titulo': { desde: '14/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

@@ -18,6 +18,7 @@ export * from './regras/zip';
 export * from './regras/razao';
 export * from './regras/replicarDoAnoAnterior';
 export * from './regras/f7NosZerados';
+export * from './regras/pagamentoDeTitulo';
 export * from './regras/inssPorFuncionario';
 export * from './regras/feriasDoDp';
 export * from './regras/folhaDoDp';

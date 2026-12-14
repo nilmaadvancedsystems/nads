@@ -20,7 +20,8 @@ export const DATA_OK = /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/;
 export const HISTORICO_OK = /^[A-Za-zÀ-ú0-9 .,<>/()º°-]{3,200}$/;
 
 export interface LancamentoNovo { data: string; debito: string; credito: string; valor: string; historico: string }
-export interface TrocaDaDevedora { banco: string; data: string; valor: string; debitoAntes: string; debito: string }
+/** historico (14/12/2026, opcional): o texto novo do histórico; com ele, a devedora pode ficar a mesma (só o histórico muda) */
+export interface TrocaDaDevedora { banco: string; data: string; valor: string; debitoAntes: string; debito: string; historico?: string }
 export interface ValorNovo { banco: string; data: string; debito: string; valor: string; valorNovo: string }
 export interface Exclusao { data: string; debito: string; credito: string; valor: string }
 export interface Divisao { banco: string; data: string; valor: string; debitoAntes: string; partes: { debito: string; valor: string }[] }
@@ -40,7 +41,10 @@ export function problemaDaTroca(x: TrocaDaDevedora): string {
   if (!DATA_OK.test(x.data)) return 'a data em dd/mm/aaaa';
   if (!VALOR_OK.test(x.valor) || !/[1-9]/.test(x.valor)) return 'o valor (ex.: 5.062,64)';
   if (!CONTA_OK.test(x.debitoAntes) || !CONTA_OK.test(x.debito)) return 'a devedora de agora e a nova (só o código)';
-  if (x.debitoAntes === x.debito) return 'a devedora nova diferente da de agora';
+  const h = (x.historico || '').trim();
+  if (h && h.includes('?')) return 'o histórico sem o "?" (ponha a NF e a duplicata)';
+  if (h && !HISTORICO_OK.test(h)) return 'o histórico (sem símbolos)';
+  if (x.debitoAntes === x.debito && !h) return 'a devedora nova diferente da de agora (ou um histórico novo)';
   if (x.debito === x.banco || x.debitoAntes === x.banco) return 'o banco não pode ser a devedora';
   return '';
 }
@@ -173,17 +177,22 @@ export function useCorrecoesPeloRobo(o: { chave: string; codigo: number | null; 
       const falta = problemaDaTroca(x);
       if (falta) { setFalha('Confira ' + falta + '.'); return false; }
       if (!disponivel || !o.codigo || ocupado) return false;
-      const resumo = x.data + ' · R$ ' + x.valor + ' · C ' + x.banco + ' · D ' + x.debitoAntes + ' → ' + x.debito;
+      const hist = (x.historico || '').trim();
+      const soHistorico = x.debitoAntes === x.debito;
+      const resumo = x.data + ' · R$ ' + x.valor + ' · C ' + x.banco + ' · D ' + (soHistorico ? x.debito : x.debitoAntes + ' → ' + x.debito) + (hist ? ' · ' + hist : '');
       const ok = await modal<boolean>({
-        icone: 'trocar', titulo: 'Trocar a devedora do pagamento?',
+        icone: 'trocar', titulo: soHistorico ? 'Trocar o histórico do pagamento?' : 'Trocar a devedora do pagamento?',
         html: linhas(['<b>Pagamento</b> ' + esc(x.data) + ', R$ ' + esc(x.valor), '<b>Banco</b> (o crédito, não muda) ' + esc(conta(x.banco)),
-          '<b>Débito</b> ' + esc(conta(x.debitoAntes)) + ' → ' + esc(conta(x.debito)), '', esc('O robô do PC' + (doPc?.rotulo ? ' (' + doPc.rotulo + ')' : '') + ' abre o lançamento no razão do banco e troca só a devedora.')]),
+          soHistorico ? '<b>Débito</b> (não muda) ' + esc(conta(x.debito)) : '<b>Débito</b> ' + esc(conta(x.debitoAntes)) + ' → ' + esc(conta(x.debito)),
+          ...(hist ? ['<b>Histórico</b> ' + esc(hist)] : []), '',
+          esc('O robô do PC' + (doPc?.rotulo ? ' (' + doPc.rotulo + ')' : '') + ' abre o lançamento no razão do banco e troca só ' + (hist ? (soHistorico ? 'o histórico' : 'a devedora e o histórico') : 'a devedora') + '.'
+            + (hist ? ' Num lançamento múltiplo ele ainda não escreve histórico: recusa e não grava.' : ''))]),
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Trocar', valor: true, variante: 'btn-primary' }],
       });
       if (!ok) return false;
       // a trava do nome: um pedaço do nome da devedora nova (o robô confere no Alterdata antes de gravar)
       const nomeDaDevedora = /[A-Za-zÀ-ú]{4,}/.exec(o.nomeDaConta(x.debito))?.[0] || '';
-      await mandar('trocar', resumo, () => pedirTrocaDaDevedora({ codigo: o.codigo as number, empresa: o.empresa, nomeDaDevedora, ...x }));
+      await mandar('trocar', resumo, () => pedirTrocaDaDevedora({ codigo: o.codigo as number, empresa: o.empresa, nomeDaDevedora, ...x, historico: hist }));
       return true;
     },
     /** o "Alterar o valor" do pagamento do banco: mostra, pede o ok e manda o "editarValor" (a devedora e o banco não mudam) */
