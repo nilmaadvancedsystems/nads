@@ -11,6 +11,7 @@ import { TransferenciasPendentes } from '../cadastro/responsaveis/Transferencias
 import { JanelaDeMinhasEmpresas } from './partes/JanelaDeMinhasEmpresas';
 import { ConfiguracoesContabil } from '../contabil/configuracoes/ConfiguracoesContabil';
 import { BotaoDeTeste } from '../../../../comum/BotaoDeTeste';
+import { FiltroDeResponsavel } from './partes/FiltroDeResponsavel';
 
 
 /** A cor e o ícone de cada situação no número (os tons do painel do DP). */
@@ -57,12 +58,28 @@ export function MinhasEmpresas() {
     return () => document.removeEventListener('keydown', atalho);
   }, []);
 
+  const campoDeBusca = (
+    <label className="busca-curta">
+      <Icone nome="search" />
+      <input ref={campoBusca} type="text" placeholder="Buscar empresa" aria-label="Buscar empresa (nome ou código)"
+        value={vm.busca} onChange={e => vm.setBusca(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Escape') { vm.setBusca(''); e.currentTarget.blur(); } }} />
+      {!vm.busca && <kbd>/</kbd>}
+    </label>
+  );
+
+  // na barra nova, o que o filtro tem vai numa segunda linha, embaixo do nome (14/12/2026: "a box ta toda bugada": a descrição
+  // comprida, ao lado, espremia o "Fixar este filtro" em três linhas)
+  const comDetalhe = (rotulo: string, detalhe: string) => vm.novaBarra
+    ? { rotulo: <span className="item-com-detalhe">{rotulo}<small>{detalhe}</small></span> }
+    : { rotulo, dica: detalhe };
+
   if (!vm.temRotina) return <EmDesenvolvimento nome={'A rotina do ' + (vm.departamento === 'fiscal' ? 'Fiscal' : 'Departamento Pessoal')} />;
   return (
     <section>
       {/* as transferências de empresa em que a pessoa é o emitente ou o destinatário (Vitor, 07/10/2026) */}
       <TransferenciasPendentes />
-      <div className="tarefas-barra-topo">
+      <div className={'tarefas-barra-topo' + (vm.novaBarra ? ' barra-empresas' : '')}>
         {vm.perguntarCompetencia && <JanelaDaCompetencia competencias={vm.competencias} competencia={vm.competencia} onSeguir={vm.setCompetencia} />}
         <MenuSuspenso icone="calendar" className="btn btn-primary" rotulo={vm.rotuloCompetencia} titulo="Competência" dica="Trocar a competência"
           itens={vm.competencias.map(c => ({ rotulo: c.rotulo, marcado: c.valor === vm.competencia, onClick: () => vm.setCompetencia(c.valor) }))} />
@@ -71,11 +88,16 @@ export function MinhasEmpresas() {
           <Segmentado<SistemaContabil> valor={vm.sistema} onMudar={vm.setSistema} opcoes={vm.abasDoSistema.map(x => ({ valor: x.valor, rotulo: x.rotulo }))} />
         )}
         {/* o número de empresas e os Insights saíram daqui por enquanto (Vitor, 05/10/2026) */}
+        {vm.novaBarra && campoDeBusca}
 
         <span className="tarefas-barra-espaco" />
 
+        {/* os botões da direita juntos (14/12/2026): sem espaço, descem os quatro, alinhados à direita (na barra antiga, soltos) */}
+        <div className={vm.novaBarra ? 'barra-acoes' : 'barra-acoes-solta'}>
         <BotaoDeTeste itens={vm.testeApenasMinhas} />
         {/* "Mostrar apenas as minhas" (26/11/2026): esconde as empresas de outra pessoa (a novidade 'apenas-as-minhas') */}
+        {/* o filtro de responsável (14/12/2026), no lugar do "Mostrar apenas as minhas" para quem vê a coluna Responsável */}
+        {vm.comFiltroDeResponsavel && <FiltroDeResponsavel vm={vm} />}
         {vm.temOpcaoApenasMinhas && (
           <button type="button" className={'btn btn-outline' + (vm.apenasMinhas ? ' ativo' : '')} aria-pressed={vm.apenasMinhas} onClick={vm.alternarApenasMinhas}
             title={vm.apenasMinhas ? 'Mostrando só as empresas em que você é o responsável. Clique para ver todas.' : 'Mostrar só as empresas em que você é o responsável'}>
@@ -87,27 +109,25 @@ export function MinhasEmpresas() {
           <MenuSuspenso icone="funil" rotulo={vm.filtroEhOFixo ? 'Filtro fixo' : 'Filtro'} titulo="Filtro fixo e empresas ocultas" direita largura={340}
             className={'btn btn-outline' + (vm.filtroEhOFixo ? ' ativo' : '')}
             itens={[
-              { rotulo: 'Fixar este filtro', icone: 'mapaPin', dica: vm.temFiltroNaTela ? vm.descricaoDaTela : 'escolha a situação antes', desabilitado: !vm.temFiltroNaTela || vm.filtroEhOFixo, onClick: vm.fixarFiltro },
-              ...(vm.temFiltroFixo && !vm.filtroEhOFixo ? [{ rotulo: 'Voltar ao filtro fixo', icone: 'funil' as const, dica: vm.descricaoDoFixo, onClick: vm.aplicarFiltroFixo }] : []),
-              ...(vm.temFiltroFixo ? [{ rotulo: 'Tirar o filtro fixo', icone: 'x' as const, dica: vm.descricaoDoFixo, perigo: true, onClick: vm.tirarFiltroFixo }] : []),
+              { ...comDetalhe('Fixar este filtro', vm.temFiltroNaTela ? vm.descricaoDaTela : 'escolha a situação antes'), icone: 'mapaPin', desabilitado: !vm.temFiltroNaTela || vm.filtroEhOFixo, onClick: vm.fixarFiltro },
+              ...(vm.temFiltroFixo && !vm.filtroEhOFixo ? [{ ...comDetalhe('Voltar ao filtro fixo', vm.descricaoDoFixo), icone: 'funil' as const, onClick: vm.aplicarFiltroFixo }] : []),
+              ...(vm.temFiltroFixo ? [{ ...comDetalhe('Tirar o filtro fixo', vm.descricaoDoFixo), icone: 'x' as const, perigo: true, onClick: vm.tirarFiltroFixo }] : []),
               'separador' as const,
               { rotulo: 'Mostrar as ocultas', icone: 'olho', marcado: vm.verOcultas && vm.quantasOcultas > 0, desabilitado: !vm.quantasOcultas, dica: vm.quantasOcultas ? String(vm.quantasOcultas) : 'nenhuma', onClick: vm.alternarVerOcultas },
               ...(vm.quantasOcultas ? [{ rotulo: 'Mostrar de novo todas as ocultas', icone: 'repeat' as const, onClick: vm.mostrarTodasAsOcultas }] : []),
             ]} />
         )}
         {vm.departamento === 'contabil' && <button type="button" className="icon-btn" title="Configurações: os históricos do Creditor" aria-label="Configurações" onClick={() => setJanela('configuracoes')}><Icone nome="settings" /></button>}
+        </div>
 
-        <label className="busca-curta">
-          <Icone nome="search" />
-          <input ref={campoBusca} type="text" placeholder="Buscar empresa" aria-label="Buscar empresa (nome ou código)"
-            value={vm.busca} onChange={e => vm.setBusca(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Escape') { vm.setBusca(''); e.currentTarget.blur(); } }} />
-          {!vm.busca && <kbd>/</kbd>}
-        </label>
-        <MenuSuspenso rotulo={vm.situacao ? vm.rotuloSituacao : 'Situação'} titulo="Situação" direita
-          className={'btn btn-outline' + (vm.situacao ? ' ativo' : '')}
-          itens={[{ rotulo: 'Todas', marcado: !vm.situacao, onClick: () => vm.setSituacao('') },
-            ...vm.situacoes.map(s => ({ rotulo: s.rotulo, marcado: s.valor === vm.situacao, onClick: () => vm.setSituacao(s.valor) }))]} />
+        {/* na barra nova a busca fica à esquerda e o menu Situação sai: os números logo abaixo já filtram (14/12/2026) */}
+        {!vm.novaBarra && campoDeBusca}
+        {!vm.novaBarra && (
+          <MenuSuspenso rotulo={vm.situacao ? vm.rotuloSituacao : 'Situação'} titulo="Situação" direita
+            className={'btn btn-outline' + (vm.situacao ? ' ativo' : '')}
+            itens={[{ rotulo: 'Todas', marcado: !vm.situacao, onClick: () => vm.setSituacao('') },
+              ...vm.situacoes.map(s => ({ rotulo: s.rotulo, marcado: s.valor === vm.situacao, onClick: () => vm.setSituacao(s.valor) }))]} />
+        )}
       </div>
 
       {/* as empresas por situação; clicar numa situação filtra a lista (o Progresso do mês saiu; 27/10/2026) */}

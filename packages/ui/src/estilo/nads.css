@@ -1396,6 +1396,19 @@ tr.linha-excluida > td{color:var(--ink-muted);text-decoration:line-through;}
   .tarefas-barra-topo .popover-wrap{position:static;}
   .tarefas-barra-topo .menu-pop{left:0;right:0;width:auto !important;}
 }
+/* a barra nova de Minhas empresas (14/12/2026: "a box ta toda bugada"): a busca à esquerda, junto da competência e da aba, e
+   os filtros à direita; os botões não encolhem nem quebram o texto, a busca cede espaço e, sem lugar, desce inteira */
+.barra-empresas > *{flex-shrink:0;}
+.barra-acoes{display:flex;align-items:center;gap:8px;margin-left:auto;}
+.barra-acoes-solta{display:contents;}
+.barra-empresas .btn{white-space:nowrap;}
+.barra-empresas .busca-curta{flex:0 1 240px;min-width:160px;width:auto;}
+.item-com-detalhe{display:flex;flex-direction:column;gap:1px;}
+.item-com-detalhe small{font-size:var(--fs-12);color:var(--ink-muted);line-height:1.35;}
+.filtro-resp{display:flex;flex-direction:column;}
+.filtro-resp .popover-dica{font-variant-numeric:tabular-nums;min-width:2ch;text-align:right;}
+.filtro-resp-voce{color:var(--ink-muted);}
+.filtro-resp > .busca-curta{margin:4px 0 6px;}
 .th-seta{width:12px;height:12px;margin-left:4px;vertical-align:-1px;color:var(--ink-muted);}
 .th-seta.cima{transform:rotate(180deg);}
 tr.linha-abre{cursor:pointer;}

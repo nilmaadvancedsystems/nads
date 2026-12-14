@@ -186,6 +186,10 @@ export const NOVIDADES = {
   'balancete-em-arvore': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "os de hoje pode publicar tudo")
   /** no checklist, o item marcado apaga, desce e some 24 horas depois (Vitor, 11/12/2026: "deixar superior apenas as pendentes"): só no dev */
   'checklist-feitas-descem': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "os de hoje pode publicar tudo")
+  /** o filtro de responsável em Minhas empresas (Vitor, 14/12/2026: "filtro aqui ta bem lixo para seniores e diretores, donos. Queria um
+   *  filtro de responsavel"; "a box ta toda bugada"): o sênior, o diretor e o dono escolhem uma ou várias pessoas (pelo uid) ou as sem
+   *  responsável, com o "Só as minhas" dentro; e a barra de cima arrumada (a busca à esquerda, sem o menu Situação): só no dev */
+  'filtro-de-responsavel': { desde: '14/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

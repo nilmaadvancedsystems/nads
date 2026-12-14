@@ -3,8 +3,11 @@
 // Fica na conta da pessoa (usuarios/{uid}.nadsPreferencias.minhasEmpresasContabil, em JSON): vale ao sair e voltar e em outro
 // aparelho. O vínculo é o uid da conta, nunca o nome.
 
-/** Os parâmetros da URL que o filtro fixo guarda: a situação, o "Mostrar apenas as minhas", a aba (Alterdata/SCI) e a ordem. */
-export const PARAMETROS_DO_FILTRO = ['situacao', 'apenas', 'sistema', 'ordem', 'dir'] as const;
+/**
+ * Os parâmetros da URL que o filtro fixo guarda: a situação, o "Mostrar apenas as minhas", a aba (Alterdata/SCI), a ordem e os
+ * responsáveis do filtro de responsável (o uid de cada conta, 14/12/2026).
+ */
+export const PARAMETROS_DO_FILTRO = ['situacao', 'apenas', 'resp', 'sistema', 'ordem', 'dir'] as const;
 export type ParametroDoFiltro = (typeof PARAMETROS_DO_FILTRO)[number];
 
 export type FiltroSalvo = {
@@ -73,11 +76,13 @@ export const alternarOculta = (f: FiltroSalvo, chave: string): FiltroSalvo => ({
 });
 
 /** Descreve o filtro para o menu ("Paradas · apenas as minhas · SCI"). */
-export function descreverFiltro(fixo: FiltroSalvo['fixo'], rotuloSituacao: (s: string) => string, rotuloColuna: (c: string) => string): string {
+export function descreverFiltro(fixo: FiltroSalvo['fixo'], rotuloSituacao: (s: string) => string, rotuloColuna: (c: string) => string,
+  rotuloResponsavel: (uid: string) => string = () => 'responsável'): string {
   const partes: string[] = [];
   if (fixo.sistema === 'sci') partes.push('SCI');
   if (fixo.situacao) partes.push(rotuloSituacao(fixo.situacao));
   if (fixo.apenas === 'minhas') partes.push('apenas as minhas');
+  if (fixo.resp) partes.push(fixo.resp.split(',').filter(Boolean).map(rotuloResponsavel).join(', '));
   if (fixo.ordem) partes.push('ordem: ' + rotuloColuna(fixo.ordem) + (fixo.dir === 'desc' ? ' ↓' : ''));
   return partes.join(' · ') || 'sem filtro';
 }

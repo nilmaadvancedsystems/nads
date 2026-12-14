@@ -39,5 +39,7 @@ describe('filtro salvo de Minhas empresas do Contábil', () => {
     expect(descreverFiltro({ sistema: 'sci', situacao: 'parada', apenas: 'minhas', ordem: 'nome', dir: 'desc' }, () => 'Paradas', () => 'Empresa'))
       .toBe('SCI · Paradas · apenas as minhas · ordem: Empresa ↓');
     expect(descreverFiltro({}, s => s, c => c)).toBe('sem filtro');
+    // os responsáveis vão pelo uid; o nome vem de quem descreve
+    expect(descreverFiltro({ resp: 'uid-clara,sem' }, s => s, c => c, u => (u === 'sem' ? 'sem responsável' : 'Clara'))).toBe('Clara, sem responsável');
   });
 });

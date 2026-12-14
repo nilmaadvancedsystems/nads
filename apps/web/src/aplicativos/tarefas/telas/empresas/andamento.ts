@@ -88,6 +88,11 @@ export function useEmpresasDoOperador(op: Operador | null) {
    * seniores, vai aparecer as empresas dos plenos e dos juniores, essa e a regra"); o pleno e o júnior, só as deles.
    */
   const nivelDe = (nome: string) => ativos.find(p => igual(p.nome, nome) || igual(p.nome.split('.')[0], nome))?.nivel;
+  /** a conta da equipe (ativa) que tem esse nome de responsável: o filtro de responsável vai pelo uid dela, nunca pelo nome */
+  const contaDe = (nome: string) => (nome ? ativos.find(p => igual(p.nome, nome) || igual(p.nome.split('.')[0], nome)) : undefined);
+  /** a conta de quem está entrando, pelo e-mail */
+  const email = op?.email?.trim().toLowerCase() || '';
+  const minhaConta = email ? ativos.find(p => p.email?.trim().toLowerCase() === email) : undefined;
   const veOsDeBaixo = (dep: 'fiscal' | 'contabil') => dep === 'contabil' && !!op && (usuarios.nivelDeDiretor(op.nivel) || op.nivel === 'senior');
   return {
     /** o admin, o diretor (26/10/2026) e as contas liberadas pelo login podem ver todas */
@@ -108,6 +113,10 @@ export function useEmpresasDoOperador(op: Operador | null) {
     minha: (emp: { nome: string; codigo: number | null }, dep: 'fiscal' | 'contabil', competencia?: string) => { const r = responsavelDe(emp, dep, competencia); return !!r && nomes.some(n => igual(n, r)); },
     /** quem o Cadastro diz que é o responsável do setor ('' = ninguém), para o aviso dizer o que foi conferido */
     responsavel: responsavelDe,
+    /** a conta (ativa) do responsável, para o filtro de responsável (pelo uid) */
+    contaDe,
+    /** a conta de quem está entrando (pelo e-mail) */
+    minhaConta,
     /** quantas empresas o Cadastro trouxe (0 com a leitura certa quer dizer que ela veio vazia) */
     noCadastro: cadastros.porId.size,
   };
@@ -211,7 +220,13 @@ export function useAndamento() {
     const minhas = ex ? Object.values(ex.etapas).filter(e => e.por === op.nome).map(e => e.em) : [];
     const mexiEm = minhas.length ? minhas.reduce((x, y) => (y > x ? y : x)) : null;
     const minha = !setorDoResponsavel || daPessoa.minha(emp, setorDoResponsavel, competencia);
+    // a conta do responsável (o filtro de responsável vai pelo uid dela; sem conta ativa = sem responsável)
+    const conta = verResponsavel ? daPessoa.contaDe(daPessoa.responsavel(emp, setorDoResponsavel as 'fiscal' | 'contabil', competencia)) : undefined;
     return {
+      /** o uid da conta do responsável ('' = sem responsável), para o filtro de responsável */
+      responsavelUid: conta?.uid || '',
+      /** o nome da conta do responsável, para o menu do filtro */
+      responsavelConta: conta ? [conta.nome, conta.sobrenome].filter(Boolean).join(' ') : '',
       /** quem é o responsável do setor, em branco quando é a própria pessoa (só para quem vê a coluna) */
       responsavel: verResponsavel && !minha ? daPessoa.responsavel(emp, setorDoResponsavel as 'fiscal' | 'contabil', competencia) : '',
       /** a empresa não é da pessoa (a linha fica apagada para quem vê a coluna) */
@@ -250,6 +265,8 @@ export function useAndamento() {
     linhas,
     /** a coluna Responsável (o dono, o diretor e o sênior) */
     verResponsavel,
+    /** o uid da conta de quem está entrando (o "Eu" do filtro de responsável) */
+    meuUid: daPessoa.minhaConta?.uid || '',
     /** se o setor tem responsável por empresa, e se quem vê é o admin ou o diretor (vê todas) */
     podeVerTodas: podeVerTodas && temResponsavel,
     escopo,
