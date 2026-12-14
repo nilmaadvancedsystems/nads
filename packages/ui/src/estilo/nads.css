@@ -3441,13 +3441,21 @@ html.tabelas-compactas thead th{padding-top:6px;padding-bottom:6px;}
 .executor-fim-onda{position:absolute;top:0;left:50%;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:var(--success);opacity:0;pointer-events:none;}
 /* DP › tabelão (06/10/2026: tudo roda na tabela): a bolinha é o botão que marca a obrigação */
 button.dp-marca{padding:0;background:transparent;cursor:pointer;color:inherit;font:inherit;font-size:var(--fs-11);font-weight:700;}
-/* o Cobrar da REINF (14/12/2026): o sino ao lado da marca e, embaixo do cliente, quem cobrou e quando */
-.dp-reinf-celula{display:inline-flex;align-items:center;gap:4px;}
-.dp-cobrar-reinf{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:1px solid var(--border);border-radius:50%;background:transparent;color:var(--ink-muted);cursor:pointer;}
-.dp-cobrar-reinf:hover:not(:disabled){border-color:var(--warn);color:var(--warn);background:var(--warn-soft);}
-.dp-cobrar-reinf.cobrada{border-color:var(--warn);color:var(--warn);background:var(--warn-soft);}
-.dp-cobrar-reinf:disabled{cursor:default;opacity:.55;}
+/* a REINF cobrada: embaixo do cliente, quem cobrou e quando (14/12/2026) */
 .dp-cobrada-reinf{display:flex;align-items:center;gap:4px;font-size:var(--fs-11);color:var(--warn);}
+/* a janela do Lembrar REINF (14/12/2026): a lista com o check, o código, a empresa, o responsável fiscal e o "cobrado hoje" */
+.modal.lembrar-reinf{max-width:min(760px,94vw);max-height:86vh;display:flex;flex-direction:column;}
+.lembrar-reinf h3{display:flex;align-items:center;gap:8px;}
+.lembrar-reinf > .hint{padding:0 20px;margin:10px 0 4px;}
+.lembrar-reinf h3 svg,.lembrar-reinf .btn svg{width:16px;height:16px;flex:none;}
+.lembrar-reinf-todas{display:flex;align-items:center;gap:8px;padding:8px 20px;border-bottom:1px solid var(--border);font-weight:600;}
+.lembrar-reinf-todas .hint{margin-left:auto;font-weight:400;}
+.lembrar-reinf-lista{list-style:none;margin:0;padding:0 16px;overflow:auto;flex:1;min-height:0;}
+.lembrar-reinf-lista li label{display:grid;grid-template-columns:auto 44px minmax(0,1fr) minmax(0,190px) auto;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--border-muted);cursor:pointer;}
+.lembrar-reinf-lista li.fora label{cursor:default;opacity:.6;}
+.lembrar-reinf-nome{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lembrar-reinf-quem{display:flex;align-items:center;gap:6px;overflow:hidden;white-space:nowrap;}
+.lembrar-reinf-hoje{white-space:nowrap;}
 button.dp-marca.a-fazer:hover{border-color:var(--success);background:var(--success-soft);}
 button.dp-marca.feita{background:var(--success);color:var(--on-accent);border:0;}
 button.dp-marca.feita:hover{background:var(--success);color:var(--on-accent);}

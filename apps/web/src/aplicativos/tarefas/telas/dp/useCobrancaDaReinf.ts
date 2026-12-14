@@ -3,7 +3,7 @@
 // da empresa, que recebe nas Notificações do nads com a empresa, a competência e o prazo. O responsável é o do Cadastro (o
 // mesmo das Minhas empresas do Fiscal), achado na equipe ativa pelo login (uid): sem login ativo, não há a quem cobrar.
 // A cobrança fica na execução do DP do mês (core: tarefas/reinf/cobrancaDaReinf.ts); a mesma REINF, uma vez por dia.
-import { tarefas as t, type usuarios } from '@nads/core';
+import { tarefas as t, usuarios } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useNovidade } from '../../../../comum/novidades';
 import { useAcesso, useRepo, useTarefasDelegadas } from '../../dados/repo';
@@ -40,7 +40,7 @@ export function useCobrancaDaReinf(competencia: string, prontos: boolean) {
   const eu = useTarefasDelegadas().eu();
   const equipe = useAcesso().equipe();
   const daPessoa = useEmpresasDaPessoa();
-  const { aviso, modal } = useRetorno();
+  const { aviso } = useRetorno();
   const prazo = t.prazoDaReinfNaTela(competencia);
 
   /** quem cobrar desta empresa (o login do responsável fiscal) e o nome que o Cadastro diz */
@@ -82,30 +82,37 @@ export function useCobrancaDaReinf(competencia: string, prontos: boolean) {
     ligada,
     prazo,
     daLinha,
-    cobrar(c: ClienteDaCobranca) {
-      const para = gravar(c);
-      if (para) aviso({ tom: 'ok', icone: 'sino', titulo: 'REINF cobrada', texto: para + ' recebe nas Notificações: ' + c.codigo + ' · ' + t.rotuloCompetencia(competencia) + ' · prazo ' + prazo });
-      else aviso({ tom: 'erro', titulo: 'Não deu para cobrar', texto: daLinha(c)?.dica || 'Tente de novo.' });
+    /**
+     * As linhas da janela Lembrar REINF (Vitor, 14/12/2026: "aparece uma popup com todas as linhas selecionadas de empresas que nao
+     * foram transmitidas e seus respectivos responsaveis"): cada empresa com o responsável fiscal (o login, o nome e a foto), se dá
+     * para cobrar agora e por quê não (cobrada hoje: a hora)
+     */
+    linhasDoLembrete(lista: readonly ClienteDaCobranca[]) {
+      return lista.filter(c => ligada && c.reinfPendente).map(c => {
+        const l = daLinha(c)!;
+        const { nome, pessoa } = paraQuem(c);
+        const hoje = t.reinfCobradaHoje(c.ex, new Date()) ? t.ultimaCobrancaDaReinf(c.ex) : null;
+        const foto = pessoa ? String(equipe.docs[pessoa.uid]?.fotoPerfil || '') || null : null;
+        return {
+          codigo: c.codigo, nome: c.nomeNaTela, pode: l.pode,
+          para: pessoa ? { uid: pessoa.uid, nome: pessoa.nome, foto, iniciais: usuarios.iniciais(pessoa.nome) } : null,
+          /** o nome do Cadastro, quando não há login para ele */
+          nomeNoCadastro: nome ? t.nomeDoResponsavelDoDp(nome) : '',
+          /** "cobrado hoje às 09:51 por Sávio" ('' = não foi cobrada hoje) */
+          hoje: hoje ? 'Cobrado hoje às ' + new Date(hoje.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' por ' + hoje.por : '',
+          porque: l.pode ? '' : l.dica,
+        };
+      }).sort((a, b) => Number(b.pode) - Number(a.pode) || a.codigo - b.codigo);
     },
-    /** as pendentes que dá para cobrar agora (para o botão "Cobrar todas") */
-    cobraveis: (lista: readonly ClienteDaCobranca[]) => lista.filter(c => daLinha(c)?.pode),
-    /** cobra todas as pendentes da lista (pergunta antes: cada responsável recebe uma notificação por empresa) */
-    async cobrarTodas(lista: readonly ClienteDaCobranca[]) {
-      const pendentes = lista.filter(c => ligada && c.reinfPendente);
-      const vao = pendentes.filter(c => daLinha(c)?.pode);
-      if (!vao.length) { aviso({ tom: 'info', titulo: 'Nada a cobrar agora', texto: 'As REINF pendentes já foram cobradas hoje ou não têm responsável fiscal com login.' }); return; }
-      const porPessoa = new Map<string, number>();
-      for (const c of vao) { const p = paraQuem(c).pessoa?.nome || ''; porPessoa.set(p, (porPessoa.get(p) || 0) + 1); }
-      const quem = [...porPessoa.entries()].sort((a, b) => b[1] - a[1]).map(([n, q]) => n + ' (' + q + ')').join(', ');
-      const ok = await modal<boolean>({ icone: 'sino', titulo: 'Cobrar ' + vao.length + (vao.length === 1 ? ' REINF pendente' : ' REINF pendentes'),
-        texto: 'Competência ' + t.rotuloCompetencia(competencia) + ', prazo ' + prazo + '. Vai para: ' + quem + '.',
-        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Cobrar', valor: true, variante: 'btn-primary' }] });
-      if (!ok) return;
+    /** o "Cobrar atualização" da janela: cobra as marcadas, cada uma do seu responsável, e diz quantas foram */
+    cobrarEstas(lista: readonly ClienteDaCobranca[]): number {
       let feitas = 0;
-      for (const c of vao) if (gravar(c)) feitas++;
-      const fora = pendentes.length - vao.length;
-      aviso({ tom: 'ok', icone: 'sino', titulo: feitas + (feitas === 1 ? ' REINF cobrada' : ' REINF cobradas'),
-        texto: 'Os responsáveis recebem nas Notificações.' + (fora ? ' ' + fora + ' ficaram de fora (já cobradas hoje ou sem responsável fiscal com login).' : '') });
+      const pessoas = new Set<string>();
+      for (const c of lista) { const p = gravar(c); if (p) { feitas++; pessoas.add(p); } }
+      if (feitas) aviso({ tom: 'ok', icone: 'sino', titulo: feitas + (feitas === 1 ? ' REINF cobrada' : ' REINF cobradas'),
+        texto: [...pessoas].join(', ') + ' ' + (pessoas.size === 1 ? 'recebe' : 'recebem') + ' nas Notificações · ' + t.rotuloCompetencia(competencia) + ' · prazo ' + prazo });
+      else aviso({ tom: 'erro', titulo: 'Nenhuma REINF cobrada', texto: 'As marcadas já foram cobradas hoje ou não têm responsável fiscal com login.' });
+      return feitas;
     },
   };
 }

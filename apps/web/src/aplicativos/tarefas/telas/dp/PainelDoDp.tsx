@@ -9,6 +9,7 @@ import { Fragment, useState } from 'react';
 import { copiarTexto } from './copiarTexto';
 import { DecimoNaLista } from './DecimoTerceiro';
 import { JanelaDasEtiquetas } from './JanelaDasEtiquetas';
+import { JanelaLembrarReinf } from './JanelaLembrarReinf';
 import { useEtiquetasDaFolha } from './useEtiquetasDaFolha';
 import { MenuDeFiltroVarios } from './MenuDeFiltro';
 import { ROTULO_DASH, usePainelDoDp, type AbaDoPainel, type EstadoDaObrigacao, type SituacaoDoDash } from './usePainelDoDp';
@@ -64,6 +65,8 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
   // os filtros avançados (Vitor, 28/10/2026: "reduza esses filtros, coloque um ícone de filtro"): Movimento, Enquadramento,
   // Entrega e Agrupamento numa segunda linha, que o funil abre e fecha
   const [avancados, setAvancados] = useState(false);
+  // a janela do Lembrar REINF
+  const [lembrar, setLembrar] = useState(false);
   const algumAvancado = !!(f.movimento.length || f.enquadramento.length || f.entrega.length || f.reinf.length || f.agrupamento.length);
   // o 13º salário (Vitor, 13/10/2026): o interruptor no topo da tabela, só em novembro (1ª parcela) e dezembro (2ª)
   const [decimo, setDecimo] = useState(false);
@@ -183,11 +186,12 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
                 </>
               )}
               <span className="tarefas-barra-espaco" />
-              {/* cobrar todas as REINF pendentes da tabela (com os filtros), uma notificação por empresa ao responsável fiscal */}
-              {vm.reinf.ligada && vm.reinf.pendentes > 0 && (
-                <button type="button" className="btn btn-outline btn-sm" disabled={!vm.reinf.cobraveis} onClick={vm.reinf.cobrarTodas}
-                  title={vm.reinf.cobraveis ? 'Cobrar do responsável fiscal as ' + vm.reinf.cobraveis + ' REINF pendentes da tabela (prazo ' + vm.reinf.prazo + ')' : 'As REINF pendentes já foram cobradas hoje (ou não têm responsável fiscal com login)'}>
-                  <Icone nome="sino" />Cobrar REINF{vm.reinf.cobraveis ? ' (' + vm.reinf.cobraveis + ')' : ''}
+              {/* o Lembrar REINF (Vitor, 14/12/2026: "ao inves de ser por linha, deixa um botao"): abre a janela com as empresas
+                  da competência com a REINF não transmitida, todas marcadas, e o Cobrar atualização */}
+              {vm.reinf.ligada && (
+                <button type="button" className="btn btn-outline btn-sm" disabled={!vm.reinf.pendentes} onClick={() => setLembrar(true)}
+                  title={vm.reinf.pendentes ? vm.reinf.pendentes + ' REINF não transmitidas na competência: cobrar do responsável fiscal' : 'Todas as REINF da competência foram transmitidas'}>
+                  <Icone nome="sino" />Lembrar REINF
                 </button>
               )}
               {busca}
@@ -246,19 +250,9 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
                               <td key={o.id} className={'dp-ob' + (vm.primeiras.has(o.id) ? ' dp-ob-primeira' : '')}>
                                 {o.estado === 'nao-tem' ? <span className="dp-marca nao-tem" title="não tem no mês">–</span> : o.id === 'reinf' ? (
                                   // a REINF é o Fiscal que transmite (Vitor, 07/10/2026): no DP só aparece se já foi
-                                  <span className="dp-reinf-celula">
-                                    <span className={'dp-marca leitura reinf ' + o.estado} title={o.estado === 'feita' ? 'Transmitida pelo Fiscal' + (o.quem ? ': ' + o.quem : '') : 'Aguardando o Fiscal transmitir'}
-                                      aria-label={'REINF de ' + c.nomeNaTela + (o.estado === 'feita' ? ': transmitida' : ': não transmitida')}>
-                                      {o.estado === 'feita' ? '✓' : ''}
-                                    </span>
-                                    {/* o Cobrar (Vitor, 14/12/2026): o sino avisa o responsável fiscal nas Notificações; cobrada hoje, fica marcado */}
-                                    {c.cobrancaReinf && (
-                                      <button type="button" className={'dp-cobrar-reinf' + (c.cobrancaReinf.ultima ? ' cobrada' : '')} disabled={!c.cobrancaReinf.pode}
-                                        onClick={() => vm.reinf.cobrar(c.codigo)} title={c.cobrancaReinf.dica + (c.cobrancaReinf.ultima ? '\n' + c.cobrancaReinf.ultima : '')}
-                                        aria-label={'Cobrar a REINF de ' + c.nomeNaTela + (c.cobrancaReinf.para ? ' de ' + c.cobrancaReinf.para : '')}>
-                                        <Icone nome="sino" width={13} height={13} />
-                                      </button>
-                                    )}
+                                  <span className={'dp-marca leitura reinf ' + o.estado} title={o.estado === 'feita' ? 'Transmitida pelo Fiscal' + (o.quem ? ': ' + o.quem : '') : 'Aguardando o Fiscal transmitir'}
+                                    aria-label={'REINF de ' + c.nomeNaTela + (o.estado === 'feita' ? ': transmitida' : ': não transmitida')}>
+                                    {o.estado === 'feita' ? '✓' : ''}
                                   </span>
                                 ) : (
                                   <button type="button" className={'dp-marca ' + o.estado} disabled={vm.carregando} onClick={() => vm.alternar(c.codigo, o.etapa)}
@@ -285,6 +279,8 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
         </>
       )}
       <JanelaDasEtiquetas vm={etiquetas} />
+      {lembrar && <JanelaLembrarReinf linhas={vm.reinf.linhas()} competencia={vm.competencias.find(c => c.valor === vm.competencia)?.rotulo ?? vm.competencia}
+        prazo={vm.reinf.prazo} cobrar={vm.reinf.cobrarEstas} fechar={() => setLembrar(false)} />}
     </section>
   );
 }
