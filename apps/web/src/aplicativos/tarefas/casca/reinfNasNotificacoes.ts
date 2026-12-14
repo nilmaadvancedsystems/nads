@@ -2,7 +2,9 @@
 // isso"; só no dev, a novidade 'cobrar-reinf'):
 // - quem foi cobrado (o responsável fiscal, pelo login) vê a cobrança até a REINF ser transmitida;
 // - quem cobrou fica sabendo quando o Fiscal transmite (por 7 dias);
-// - do dia 10 ao prazo (dia 15) e até 15 dias depois, o responsável fiscal vê o lembrete das REINF dele que faltam no mês anterior.
+// - todo dia do 13 ao prazo (dia 15; Vitor, 14/12/2026: "liste as empresas usando contagem regressiva na notificacao, faltam 3 dias,
+//   faltam 2 dias"), o lembrete automático do sistema para o responsável fiscal, com as empresas dele que faltam no mês anterior;
+//   some quando todas forem marcadas. Se o dia 15 não é dia útil, o prazo antecipa e a contagem vai junto.
 // Lê as rotinas do DP dos últimos três meses (onde a cobrança e a marca da REINF moram). O aviso na tela e a notificação do
 // computador saem uma vez por item (as já avisadas ficam neste navegador, por pessoa).
 import { tarefas as t } from '@nads/core';
@@ -30,8 +32,8 @@ export interface ReinfNaNotificacao {
 const comp = (d: Date, k: number) => { const x = new Date(d.getFullYear(), d.getMonth() + k, 1); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); };
 const nomeDaEmpresa = (ex: { codigo: number | null; empresa: string }) => (ex.codigo != null ? ex.codigo + ' - ' : '') + ex.empresa;
 const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-/** o lembrete começa 5 dias antes do prazo e vai até 15 dias depois */
-const ANTES = 5, DEPOIS = 15;
+/** o lembrete começa 2 dias antes do prazo (dia 13, com o prazo no 15) e vai até o dia do prazo */
+const ANTES = 2, DEPOIS = 0;
 const SETE_DIAS = 7 * 864e5;
 
 export function useReinfNasNotificacoes(): ReinfNaNotificacao[] {
@@ -72,23 +74,21 @@ export function useReinfNasNotificacoes(): ReinfNaNotificacao[] {
       caminho: caminhoDaPagina('dp', 'obrigacoes') + '?competencia=' + c,
     });
   }
-  // o lembrete das REINF da pessoa que faltam (as que já têm cobrança aberta para ela aparecem só uma vez, como cobrança)
+  // o lembrete das REINF da pessoa que faltam (todas, também as já cobradas pelo DP)
   const dias = t.diasParaOPrazoDaReinf(doLembrete, hoje);
   if (dias <= ANTES && dias >= -DEPOIS && daPessoa.carregada && repo.carregada(doLembrete, 'dp')) {
     const doMes = repo.execucoes(doLembrete, 'dp');
-    const cobradas = new Set(itens.filter(i => i.tipo === 'cobrada').map(i => i.empresas[0]));
     const faltam = clientes.filter(c => c.reinfAutorizada && daPessoa.minha({ nome: c.nomeNaTela, codigo: c.codigo }, 'fiscal', doLembrete))
       .filter(c => !t.reinfTransmitida(doMes.find(e => e.empresa === c.nomeNaTela)))
-      .map(c => nomeDaEmpresa({ codigo: c.codigo, empresa: c.nomeNaTela }))
-      .filter(n => !cobradas.has(n));
+      .map(c => nomeDaEmpresa({ codigo: c.codigo, empresa: c.nomeNaTela }));
     if (faltam.length) {
       const prazo = t.prazoDaReinfNaTela(doLembrete);
-      const quandoVence = dias > 1 ? 'vence em ' + dias + ' dias (' + prazo + ')' : dias === 1 ? 'vence amanhã (' + prazo + ')' : dias === 0 ? 'vence hoje (' + prazo + ')' : 'venceu em ' + prazo;
+      const contagem = dias > 1 ? 'Faltam ' + dias + ' dias' : dias === 1 ? 'Falta 1 dia' : 'Vence hoje';
       const dia = t.delegadas.hojeIso(hoje);
       itens.push({
         id: 'reinf|lembrete|' + doLembrete + '|' + dia, tipo: 'lembrete', atrasada: dias < 0,
-        curto: 'Lembrete: ' + faltam.length + (faltam.length === 1 ? ' REINF falta transmitir' : ' REINF faltam transmitir'),
-        texto: 'A REINF de ' + t.rotuloCompetencia(doLembrete) + ' ' + quandoVence + '. Faltam: ' + faltam.slice(0, 8).join('; ') + (faltam.length > 8 ? ' e mais ' + (faltam.length - 8) : '') + '.',
+        curto: contagem + ': REINF de ' + t.rotuloCompetencia(doLembrete) + ' não transmitida em ' + faltam.length + (faltam.length === 1 ? ' empresa' : ' empresas'),
+        texto: contagem + ' para o prazo da REINF de ' + t.rotuloCompetencia(doLembrete) + ' (' + prazo + '). Não transmitida: ' + faltam.join('; ') + '. Transmita e marque em Fiscal › REINF, no nads.',
         em: new Date(dia + 'T08:00:00').toISOString(), pessoa: null, empresas: faltam,
         caminho: caminhoDaPagina('fiscal', 'reinf') + '?competencia=' + doLembrete,
       });

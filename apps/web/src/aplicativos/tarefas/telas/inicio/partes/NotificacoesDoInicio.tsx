@@ -278,7 +278,8 @@ export function DetalheDoComunicado({ c, vm, mural, podeMexer, devNovo }: { c: C
 }
 
 type FiltroDaLista = 'todos' | 'atualizacoes' | 'avisos' | 'reunioes' | 'cobrancas' | 'duvidas' | 'lembretes' | 'documentos' | 'certificados';
-interface LinhaDaLista { chave: string; id: string; cobranca?: string; sistema?: 'info' | 'alerta' | 'perigo'; duvida?: { c: import('@nads/core').tarefas.mesa.ChamadaNaMesa; enviada: boolean }; tipo: Exclude<FiltroDaLista, 'todos'>; comunicado?: boolean; icone: NomeIcone; titulo: string; completo?: string; rotulo: string; quem: string; quando: string; pendente: boolean; selo: ReactNode; abrir?: () => void;
+interface LinhaDaLista { chave: string; id: string; cobranca?: string;
+  /** o texto do botão do aviso do sistema (sem: "Anexar o novo", o do certificado) */ botao?: string; sistema?: 'info' | 'alerta' | 'perigo'; duvida?: { c: import('@nads/core').tarefas.mesa.ChamadaNaMesa; enviada: boolean }; tipo: Exclude<FiltroDaLista, 'todos'>; comunicado?: boolean; icone: NomeIcone; titulo: string; completo?: string; rotulo: string; quem: string; quando: string; pendente: boolean; selo: ReactNode; abrir?: () => void;
   /** quem envolve (pelo uid: a foto no lugar do ícone) e a hora (o filtro Hoje) */
   pessoa?: { uid: string; nome: string } | null; em?: string;
   /** as empresas da tarefa (só as cobranças têm): o filtro Empresa da central */
@@ -335,12 +336,14 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
       selo: null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em, empresas: x.empresas,
       autor: x.por, acao: x.acao, objeto: x.titulo, depois: x.depois, feitos: x.feitos, trecho: x.detalhe, linha2: x.linha2 })),
     ...duvidas,
+    // a REINF sai como aviso do sistema (Vitor, 14/12/2026: "deixa isso automatico e 'sistema' as notificacoes do dp, pode deixar a foto
+    // de perfil da pessoa que cobrou"): o lembrete com a logo, a cobrança com a foto de quem cobrou
     ...reinf.map(x => ({ chave: 'q' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: (x.tipo === 'transmitida' ? 'checkCircle' : 'sino') as NomeIcone, titulo: x.curto, completo: x.texto,
-      rotulo: x.tipo === 'cobrada' ? 'Cobrança da REINF' : x.tipo === 'transmitida' ? 'REINF transmitida' : 'Lembrete da REINF', quem: x.pessoa?.nome || '', quando: quandoDa(x.em), pendente: x.tipo !== 'transmitida',
-      selo: x.tipo === 'transmitida' ? <span className="badge badge-suave badge-ok">Transmitida</span> : x.atrasada ? <span className="badge badge-suave badge-bad">Venceu</span> : <span className="badge badge-suave badge-warn">Transmitir</span>,
-      abrir: () => navegar(x.caminho), sistema: x.tipo === 'lembrete' ? (x.atrasada ? 'perigo' as const : 'alerta' as const) : undefined, pessoa: x.pessoa, em: x.em, empresas: x.empresas,
-      autor: x.tipo === 'lembrete' ? 'Lembrete' : x.tipo === 'transmitida' ? x.curto.split(' transmitiu ')[0] : x.pessoa?.nome || '', acao: x.tipo === 'cobrada' ? 'cobrou a REINF de' : x.tipo === 'transmitida' ? 'transmitiu a REINF de' : 'da REINF:',
-      objeto: x.tipo === 'lembrete' ? x.curto.replace('Lembrete: ', '') : x.empresas[0] || '', trecho: x.texto })),
+      rotulo: x.tipo === 'cobrada' ? 'Cobrança da REINF' : x.tipo === 'transmitida' ? 'REINF transmitida' : 'Lembrete da REINF', quem: x.tipo === 'lembrete' ? 'Sistema' : x.pessoa?.nome || '', quando: quandoDa(x.em), pendente: x.tipo !== 'transmitida',
+      selo: x.tipo === 'transmitida' ? <span className="badge badge-suave badge-ok">Transmitida</span> : x.atrasada ? <span className="badge badge-suave badge-bad">Venceu</span> : null,
+      abrir: () => navegar(x.caminho), sistema: x.tipo === 'transmitida' ? 'info' as const : x.atrasada ? 'perigo' as const : 'alerta' as const, botao: 'Abrir a REINF',
+      geral: x.tipo === 'lembrete', pessoa: x.tipo === 'lembrete' ? null : x.pessoa, em: x.em, empresas: x.empresas,
+      autor: 'Sistema', acao: x.tipo === 'lembrete' ? '' : x.curto.replace(/ de .*$/, '') + ':', objeto: x.tipo === 'lembrete' ? x.curto : x.empresas[0] || '', trecho: x.texto })),
     ...vm.cobrancas.map(x => ({ chave: 'c' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: x.icone, titulo: !lugarDosFiltros ? x.curto : x.texto, completo: !lugarDosFiltros ? x.texto : undefined, rotulo: 'Cobrança', quem: '', quando: x.quando, pendente: !!x.aberta,
       selo: x.aberta ? <span className="badge badge-suave badge-warn">Responder</span> : null, abrir: () => vm.abrir(x.tarefa), cobranca: x.aberta ? x.tarefa : undefined, pessoa: x.pessoa, em: x.em, empresas: x.empresas,
       autor: x.autor, acao: x.acao, objeto: x.objeto, trecho: x.trecho, linha2: x.linha2, envolvidos: x.envolvidos })),
@@ -595,7 +598,7 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
                     {(l.selo || (l.abrir && l.pendente) || l.temAnexo) && (
                       <div className="inbox-rodape">
                         {l.cobranca ? <button type="button" className={'btn btn-sm ' + (respondendo === l.chave ? 'btn-ghost' : 'btn-outline')} onClick={() => { caixa.ler([l.chave]); setRespondendo(r => (r === l.chave ? null : l.chave)); }}>{respondendo === l.chave ? 'Cancelar' : 'Responder'}</button>
-                          : l.abrir && l.pendente ? <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}>{l.sistema ? 'Anexar o novo' : 'Responder'}</button>
+                          : l.abrir && l.pendente ? <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}>{l.sistema ? l.botao || 'Anexar o novo' : 'Responder'}</button>
                           : l.temAnexo && <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}><Icone nome={l.duvida ? 'imagem' : 'clipe'} />Abrir</button>}
                         {/* o selo "Responder" repetia o botão */}
                         {!(l.abrir && l.pendente) && l.selo}
