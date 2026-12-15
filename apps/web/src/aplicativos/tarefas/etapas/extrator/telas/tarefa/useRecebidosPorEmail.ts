@@ -75,6 +75,37 @@ export function useRecebidosPorEmail(vm: Vm, codigo: number | null) {
     }
   }
 
+  // o que já está todo importado (15/12/2026, a 429: o 11-2026.pdf do Drive lido como "sicredi" e o 11-2026.ofx do Itaú ficavam
+  // "esperando o banco" com os extratos do mês já importados por outro nome): baixa, lê e, se nenhum lançamento é novo em
+  // nenhum banco da empresa, tira da lista e marca como importado. A pessoa só escolhe o que tem coisa nova
+  const [conferidos, setConferidos] = useState<Record<string, boolean>>({});
+  const conferindo = useRef(false);
+  const proximoAConferir = !vm.ocupado && vm.bancos.length && !conferindo.current
+    ? lista.find(r => !(r.id in conferidos) && !(r.fileId && doDriveJa.has(r.fileId)) && !tentados.current.has(r.id)) : undefined;
+  useEffect(() => {
+    if (!proximoAConferir || !drive.baixarRecebido) return;
+    const r = proximoAConferir;
+    conferindo.current = true;
+    void (async () => {
+      let repetido = false;
+      try {
+        const lido = await x.lerArquivo(r.nome, new Uint8Array(await drive.baixarRecebido!(r.id)), 'banco');
+        // sem as linhas "SALDO TOTAL DISPONÍVEL DIA" (o OFX do Itaú traz o saldo do dia como se fosse lançamento; o PDF não): são
+        // as únicas que "sobravam" no 11-2026.ofx da 429 e o aviso não saía
+        const dele = lido.lancamentos.filter(l => !/^saldo\b/i.test(l.historico));
+        if (!lido.erro && dele.length) {
+          const meses = [...new Set(dele.map(l => l.data.slice(0, 7)))];
+          const velhos = vm.bancos.flatMap(b => meses.flatMap(m => vm.lancamentosImportados(b.id, 'banco', m)));
+          repetido = velhos.length > 0 && x.soNovos(velhos, dele, true).length === 0;
+        }
+      } catch { /* não conseguiu ler: fica na lista para a pessoa */ }
+      conferindo.current = false;
+      setConferidos(c => ({ ...c, [r.id]: repetido }));
+      if (repetido && drive.marcarRecebido) void drive.marcarRecebido(r.id, 'importado', 'ja-importado-do-drive').catch(() => {});
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [proximoAConferir?.id, vm.ocupado, vm.bancos.length]);
+
   // sozinho: um de cada vez, só na linha certa e ainda sem extrato no mês (a empresa precisa ter carregado as linhas)
   const sozinhos = lista.filter(r => !tentados.current.has(r.id) && !(r.fileId && doDriveJa.has(r.fileId))).map(r => ({ r, d: destino(r) }))
     .filter(({ d }) => d.linha && vm.bancos.find(b => b.id === d.linha)?.extrato.qtdArquivos === 0);
@@ -103,7 +134,7 @@ export function useRecebidosPorEmail(vm: Vm, codigo: number | null) {
   // andamento que não aparece mais na tela)
 
   // os que ficam para a pessoa: os que não entram sozinhos (ou que já tentaram e não entraram)
-  const pendentes = lista.filter(r => !(r.fileId && doDriveJa.has(r.fileId)) && (!sozinhos.some(s => s.r.id === r.id) || tentados.current.has(r.id)) && importando !== r.id).map(r => {
+  const pendentes = lista.filter(r => !conferidos[r.id] && !(r.fileId && doDriveJa.has(r.fileId)) && (!sozinhos.some(s => s.r.id === r.id) || tentados.current.has(r.id)) && importando !== r.id).map(r => {
     const d = destino(r);
     return {
       id: r.id, nome: r.nome, em: r.em ? new Date(r.em).toLocaleDateString('pt-BR') : '', remetente: r.remetente, doDrive: r.origem === 'drive',
