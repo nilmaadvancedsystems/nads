@@ -166,6 +166,14 @@ ${CTE}`, 8);
   it('o DACTE que escreve a chave da NF-e de origem fica com a chave dele', () => {
     expect(ler(`DACTE Documentos originários NF-e ${NF}\nCHAVE DE ACESSO ${emGrupos(CTE)}`)).toMatchObject({ tipo: 'CT-e', chave: CTE, referencias: [NF] });
   });
+  it('o DACTE sem a chave dele lida não vira a NF-e citada (a da origem): fica como CT-e, pelo número e o CNPJ do transportador', () => {
+    const dacte = ler(['DACTE Documento Auxiliar do Conhecimento de Transporte Eletrônico', 'N 5241 SÉRIE 1', 'CNPJ/CPF: 11.444.777/0001-61', 'Documentos originários NF-e ' + NF, 'VALOR A RECEBER 1.234,50'].join('\n'));
+    expect(dacte).toMatchObject({ tipo: 'CT-e', chave: '', referencias: [NF], valor: 1234.5 });
+    const transp = lanc({ id: baseDoMes('2026-10') + 5, origem: 'CTe', documento: '5241', cnpj: OUTRO, chave: undefined, valor: 1234.5 });
+    const c = confrontarPapeis([dacte], [lanc(), transp], ['2026-10']);
+    expect(c.documentos).toHaveLength(1);
+    expect(c.documentos[0]).toMatchObject({ tipo: 'CT-e', lancamento: { documento: '5241' } });
+  });
   it('o valor da nota pela coluna do rótulo, não o desconto do começo da linha', () => {
     const p = ler(`DANFE NOTA FISCAL ELETRÔNICA 11.222.333/0001-81
 VALOR DO FRETE VALOR DO SEGURO DESCONTO OUTRAS DESPESAS VALOR DO IPI VALOR TOTAL DA NOTA

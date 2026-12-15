@@ -240,7 +240,10 @@ export function lerPagina(texto: string, o: { arquivo: string; pagina: number; p
   const lidas = [...new Set([...(o.codigos || []).map(c => soDigitos(c)).filter(c => c.length === 44 && chaveValida(c)), ...chavesDoTexto(texto)])];
   // a chave da própria página: o modelo do papel (o DACTE também escreve a chave da NF-e de origem; o DAMDFE, a do CT-e)
   const preferidos = /\bDAMDFE\b|MANIFESTO ELETRONICO/.test(t) ? ['58'] : /\bDACTE\b|CONHECIMENTO DE TRANSPORTE/.test(t) ? ['57', '67'] : ['55', '65', '57', '67'];
-  const chave = lidas.find(k => preferidos.includes(modelo(k))) || lidas.find(k => modelo(k) !== '58') || lidas[0] || '';
+  // o DACTE sem a chave do próprio CT-e lida não pega a chave da NF-e de origem (ela também está no texto): a página fica sem
+  // chave e acha o CT-e pelo número e o CNPJ (11/12/2026: o CT-e 990 caiu na NF-e da Belocal, com o valor dela)
+  const ehDacte = /\bDACTE\b|CONHECIMENTO DE TRANSPORTE/.test(t);
+  const chave = lidas.find(k => preferidos.includes(modelo(k))) || (ehDacte ? '' : lidas.find(k => modelo(k) !== '58') || lidas[0] || '');
   const referencias = lidas.filter(k => k !== chave);
   const produtor = soDigitos(o.produtor || '');
   const documentos = documentosDoTexto(texto).filter(d => d !== produtor);
