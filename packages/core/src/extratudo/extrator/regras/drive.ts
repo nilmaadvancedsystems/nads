@@ -76,6 +76,21 @@ function temPastaDeExtratosNoMapa(itens: readonly ItemDrive[]): boolean {
   return tem;
 }
 
+/**
+ * O arquivo achado é do banco da conta? Pelo caminho dele (a pasta do banco em BANCÁRIOS ou o nome). O "01-2026.pdf" solto, sem o
+ * banco no caminho, não dá para dizer de quem é: aparece para todos os bancos da empresa (Vitor, 15/12/2026, na 429: o Santander de
+ * 01 a 03 não ia para o Drive porque o "MM-2026.pdf" sem banco, de outro banco, contava como "o mês já está lá"). Sem o banco da
+ * conta conhecido, não tem como distinguir: vale como do banco (o jeito de antes).
+ */
+export function arquivoDoBanco(a: { caminho: string }, conta: ContaProcurada): boolean {
+  const banco = [conta.nome, conta.marca].filter((v): v is string => !!v && v !== 'banco').map(v => nomeNorm(v.replace(/-/g, ' '))).filter(v => v && v !== 'banco');
+  const meu = Object.keys(APELIDOS).find(id => id === conta.marca || APELIDOS[id].some(ap => banco.some(b => temPalavra(b, ap))));
+  const nomes = meu ? APELIDOS[meu] : banco;
+  if (!nomes.length) return true;
+  const texto = nomeNorm(a.caminho);
+  return nomes.some(n => temPalavra(texto, n));
+}
+
 export function acharExtratoNoDrive(itens: readonly ItemDrive[], raizDoCliente: string | null, competencia: string, conta: ContaProcurada): BuscaNoDrive {
   if (!raizDoCliente) return { situacao: 'sem-cliente', arquivo: null, candidatos: [] };
   const filhos = filhosDoMapa(itens);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemDrive } from '../../creditor/regras/drive';
 import type { ArquivoImportado, EmpresaExtrator } from '../tipos';
-import { acharExtratoNoDrive, semNumeroDaCopia } from './drive';
+import { acharExtratoNoDrive, arquivoDoBanco, semNumeroDaCopia } from './drive';
 import { definirSaldoAnterior, extratosSemSaldoAnterior, movimentoDoExtrato, TODOS_OS_MESES } from './movimento';
 
 const arq = (id: string, lancamentos: [string, number][], banco?: string, lado: 'banco' | 'sistema' = 'banco'): ArquivoImportado => ({

@@ -407,12 +407,17 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
           // já tem o extrato DESTE mês no Drive: não manda de novo. (Vitor, 19/10/2026: "não está sendo armazenado" — o mês
           // sem arquivo devolve como candidatos os extratos dos OUTROS meses, e o envio era pulado em toda empresa que já
           // tinha algum extrato no Drive)
-          const doNome = r.situacao === 'achou' && r.arquivo && (!meses || meses.includes(p.mes)) ? r.arquivo : null;
+          const doNome = r.situacao === 'achou' && r.arquivo && (!meses || meses.includes(p.mes)) && x.arquivoDoBanco(r.arquivo, conta) ? r.arquivo : null;
           // o arquivo com o nome do mês que é de outro mês não é substituído (é o extrato do outro): o importado sobe ao lado dele
           // (nem o PDF de um período, que tem os outros meses dentro; 08/12/2026)
           const trocado = !!doNome && (x.noPeriodoDoNome(doNome.nome, p.mes) === true || x.leituraDeOutroMes(await lerDoDrive(doNome), p.mes));
           const substituir = doNome && !trocado ? doNome.id : undefined;
-          if (!substituir && !trocado && (r.situacao === 'achou' || r.situacao === 'varios' || r.candidatos.some(c => c.daCompetencia))) continue;
+          // só o arquivo do mês que é DESTE banco conta como "o mês já está lá" (Vitor, 15/12/2026, na 429: dos 4 Santander de 01 a 04,
+          // só um ia para o Drive; o "MM-2026.pdf" sem banco, de outro banco, fazia o envio pular os outros, sem aviso)
+          const jaEstaLa = r.situacao === 'achou' || r.situacao === 'varios' || r.candidatos.some(c => c.daCompetencia)
+            ? [...(r.arquivo ? [r.arquivo] : []), ...r.candidatos.filter(c => c.daCompetencia)].some(c => x.arquivoDoBanco(c, conta))
+            : false;
+          if (!substituir && !trocado && jaEstaLa) continue;
           const envio = await drive.enviarAoDrive({ nome: p.nome, bytes: p.bytes }, { competencia: p.mes, codigo, cliente, ...(substituir ? { substituir } : {}) });
           if (envio) setSubindo(x => ({ ...x, [linha.id + '|' + p.mes]: { envio, em: Date.now() } }));
           mandados.push(p.mes.slice(5) + '/' + p.mes.slice(0, 4) + (substituir ? ' (o do Drive vai para SUBSTITUÍDOS)' : ''));
