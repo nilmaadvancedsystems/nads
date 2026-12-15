@@ -38,8 +38,12 @@ export function conferir(extrato: LancamentoDoArquivo[], sistema: LancamentoDoAr
   const chaves = new Set(sistema.map(x => x.data + '|' + x.valor));
   let iguais = 0, invertidos = 0;
   for (const b of extrato) {
-    if (chaves.has(b.data + '|' + b.valor)) iguais++;
-    else if (chaves.has(b.data + '|' + -b.valor)) invertidos++;
+    // só conta quem decide o sentido: o valor que existe no razão com UM sinal só. O par igual e contrário no razão (estorno e
+    // pagamento, o ajuste do cheque especial, o BB Giro) casa com os dois sinais e puxava a contagem para "não inverte":
+    // na 429, no Banco do Brasil, o Pix de 40,00 e os juros saíam como "lançado ao contrário" (Vitor, 15/12/2026)
+    const igual = chaves.has(b.data + '|' + b.valor), contrario = chaves.has(b.data + '|' + -b.valor);
+    if (igual && !contrario) iguais++;
+    else if (contrario && !igual) invertidos++;
   }
   // o razão da conciliação do Alterdata (o que tem a Contrapartida) vem sempre do lado da conta: o crédito (a saída do banco)
   // positivo. Nele, inverte sempre, a não ser que o próprio arquivo mostre o contrário. Pela contagem só (3 ou mais), o mês

@@ -23,6 +23,15 @@ describe('conferência extrato × sistema', () => {
     // sem a Contrapartida (outra planilha), a contagem de antes: 2 não bastam
     expect(conferir([B(8, -1947, 'PIX ENVIADO'), B(11, -300, 'COMPRA')], [S(8, 1947, 'x'), S(11, 300, 'y')], 3).sistemaInvertido).toBe(false);
   });
+  it('o par igual e contrário no razão do Alterdata (estorno e pagamento, ajuste do cheque especial) não decide o sentido', () => {
+    // o BB da 429 em 19/01/2026: o razão traz o crédito positivo; o Pix de 40,00 (débito, -40) e os pares BB Giro / cheque especial
+    // casam com os dois sinais; o Pix saía como "lançado ao contrário"
+    const A = (d: number, v: number, h: string) => ({ ...S(d, v, h), conta: '10101' });
+    const extrato = [B(19, 40, 'PIX RECEBIDO'), B(19, -73086.65, 'BB GIRO'), B(19, 73086.65, 'BB GIRO'), B(19, -19306.87, 'ESTORNO'), B(19, 19306.87, 'PAGTO CARTAO'), B(19, -18845.25, 'CHEQUE ESPECIAL'), B(19, 18845.25, 'CHEQUE ESPECIAL')];
+    const razao = [A(19, 73086.65, 'BB Giro'), A(19, -73086.65, 'BB Giro'), A(19, 19306.87, 'Estorno'), A(19, -19306.87, 'Pagto'), A(19, 18845.25, 'Cheque'), A(19, -18845.25, 'Cheque'), A(19, -40, 'Caixa')];
+    const r = conferir(extrato, razao, 3);
+    expect([r.sistemaInvertido, r.contagem.diferente, r.contagem.ok]).toEqual([true, 0, 7]);
+  });
   it('classifica cada caso', () => {
     const r = conferir([
       B(3, 450000, 'PIX RECEBIDO CLIENTE ALFA'), B(10, -73500, 'DARF SIMPLES'), B(10, -73500, 'DARF SIMPLES'),
