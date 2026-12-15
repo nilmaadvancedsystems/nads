@@ -35,7 +35,13 @@ export function movimentoDoExtrato(e: EmpresaExtrator, banco: string, primeiro: 
     const [ano, mes] = inicio.slice(0, 7).split('-').map(Number);
     const antes = mes === 1 ? (ano - 1) + '-12' : ano + '-' + String(mes - 1).padStart(2, '0');
     const doMesAntes = doBanco.filter(b => b !== a && b.lancamentos.some(l => l.data.startsWith(antes)));
-    return doMesAntes.length && soAPontaDoMes(doMesAntes, [], antes) ? [{ data: inicio, saldo: a.saldoAnterior }] : [];
+    // dois meses seguidos sem nenhum lançamento antes deste extrato, e lançamento mais antigo que isso: a soma não atravessa o
+    // buraco (na 429 o extrato do BB de 07/2025 abria a conta e janeiro/2026 saía com saldo de −8.937,36 em vez de −18.845,25,
+    // o que o extrato imprime; Vitor, 15/12/2026): o saldo anterior que este extrato traz vale dali em diante
+    const antes2 = mes <= 2 ? (ano - 1) + '-' + String(mes + 10).padStart(2, '0') : ano + '-' + String(mes - 2).padStart(2, '0');
+    const buraco = !doMesAntes.length && !doBanco.some(b => b !== a && b.lancamentos.some(l => l.data.startsWith(antes2)))
+      && doBanco.some(b => b !== a && b.lancamentos.some(l => l.data < antes2));
+    return buraco || (doMesAntes.length && soAPontaDoMes(doMesAntes, [], antes)) ? [{ data: inicio, saldo: a.saldoAnterior }] : [];
   }).sort((a, b) => a.data.localeCompare(b.data));
   let saldo = abertura ?? 0;
   let saldoAnterior = saldo;
