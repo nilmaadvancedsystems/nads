@@ -797,6 +797,13 @@ def preencher(h):
     while time.time() < limite:
         time.sleep(.5)
         checar_aviso('depois do Consultar')
+    # os lançamentos demoram uns 10 s para aparecer depois do Consultar, com a janela já respondendo (15/12/2026, Vitor: "ele não
+    # espera os lançamentos aparecerem"; o Exportar antes disso derrubava o Contábil): espera 15 s, olhando os avisos
+    passo('esperando os lançamentos aparecerem')
+    limite = time.time() + 15
+    while time.time() < limite:
+        time.sleep(1)
+        checar_aviso('esperando os lançamentos')
     # a grade de uma conta grande demora a carregar: só segue com o Contábil livre
     esperar_contabil_livre('carregar a consulta', 40 * 60)   # o razão grande: até 40 min, com a fila sabendo que está vivo
 
@@ -3140,6 +3147,17 @@ def checar_aviso(quando):
             pass
         diag(quando + ', o Contábil avisou: ' + texto)
         t = norm(texto)
+        # o Contábil travou (15/12/2026, o Caixa da 429 com 57 mil lançamentos: "Esta aplicação encontrou um problema"): o Exportar
+        # tinha vindo antes de a grade carregar e o programa caiu; daí o "Desconectado" e o razão vazio. Responde Não Enviar (o
+        # programa fecha) e para com o motivo certo, para a fila abrir o Contábil de novo
+        if 'encontrou um problema' in t or 'relatorio de erro' in t:
+            b = botao_win32(m, 'Não Enviar.', 'Não Enviar', 'Nao Enviar')
+            if b:
+                try:
+                    win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
+                except Exception:
+                    pass
+            fim(ok=False, erro='o Contábil travou ("Esta aplicação encontrou um problema") ' + quando + ': respondi Não Enviar; o programa fecha e abre de novo na próxima tentativa')
         sim_nao = botao_win32(m, 'Sim') and botao_win32(m, 'Não', 'Nao')
         responder_nao(m)
         if any(x in t for x in ('nenhum', 'nao ha', 'nao foram encontrad', 'nao existe', 'sem movimento', 'sem lancamento', 'proxima conta com movimento')) or (sim_nao and 'confirma' in t):
