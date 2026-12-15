@@ -653,10 +653,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // o lote MOVIMENTO [ano] (04/12/2026, Vitor: "ao invés de jogar no IMPORTAÇÃO NADS, colocar no lote MOVIMENTO [ANO]"): o
     // ano que mais aparece nas datas da planilha (a coluna D); o roteiro só usa o lote já existente, nunca cria outro
     // os lotes da Vendas no cartão (04/12/2026, Vitor: "Cielo em CIELO 10/2026 e vendas sem cartão, SAIDAS/2026"): pedidos pelo nome
-    // o extrato do Santander por mês (15/12/2026, Vitor: "dois lotes diferentes: SANTANDER 10/2026, SANTANDER 11/2026"): a Tarefa de um mês só manda "nads Banco Santander 10/2026"
-    const doBanco = /^NADS BANCO (SANTANDER) (\d{2}\/\d{4})$/.exec(lote.toUpperCase());
-    const nomeDoLote = doBanco ? doBanco[1] + ' ' + doBanco[2] : lote.toUpperCase();
-    const loteDoPedido = /^(CIELO|REDE|GETNET|STONE|PAGBANK|SANTANDER) \d{2}\/\d{4}$|^SAIDAS\/\d{4}$|^BNB [A-Z]{3} A [A-Z]{3}$/.test(nomeDoLote) ? nomeDoLote : '';
+    const loteDoPedido = /^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}\/\d{4}$|^SAIDAS\/\d{4}$|^BNB [A-Z]{3} A [A-Z]{3}$/.test(lote.toUpperCase()) ? lote.toUpperCase() : '';
     const r = await comPrazo('importar', { codigo, lote: loteDoPedido || loteDoAno(buf), destino }, passo, clique);
     const msgs = Array.isArray(r.mensagens) ? r.mensagens.map(m => String(m).slice(0, 300)).slice(0, 10) : [];
     if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (err) { log('Alterdata: não apaguei a pasta', pasta, err.message); } }
