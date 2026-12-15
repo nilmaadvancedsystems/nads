@@ -19,6 +19,10 @@ export interface PropsImportarNoAlterdata {
   origem: string;
   /** a planilha (os mesmos bytes do Baixar) e quantos lançamentos ela tem; null = nada a importar */
   planilha: () => { bytes: Uint8Array; linhas: number } | null;
+  /** o mês do lote próprio (Santander, 15/12/2026): vai no botão e no aviso; o lote é o do nome, não o MOVIMENTO */
+  rotulo?: string;
+  /** o banco do lote próprio (junto com o rótulo) */
+  banco?: string;
   disabled?: boolean;
   /** por que está desligado (vai no title) */
   motivo?: string;
@@ -66,7 +70,7 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
     const ok = await modal<boolean>({
       icone: 'upload', titulo: 'Importar no Alterdata?',
       html: 'O robô vai importar <b>' + pl.linhas.toLocaleString('pt-BR') + (pl.linhas === 1 ? ' lançamento' : ' lançamentos') + '</b> na empresa <b>'
-        + String(p.codigo) + '</b>, no lote <b>MOVIMENTO</b> do ano dos lançamentos, o que já existe no Alterdata (o robô não cria outro lote; sem ele, para e avisa).',
+        + String(p.codigo) + '</b>, ' + (p.rotulo ? 'no lote <b>' + (p.banco ? p.banco.toUpperCase() + ' ' : 'SANTANDER ') + p.rotulo + '</b> (o robô pesquisa e, se não achar, cria uma vez).' : 'no lote <b>MOVIMENTO</b> do ano dos lançamentos, o que já existe no Alterdata (o robô não cria outro lote; sem ele, para e avisa).'),
       botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Importar', valor: true, variante: 'btn-primary' }],
     });
     if (!ok) return;
@@ -154,7 +158,7 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
     <span className="importar-alterdata">
       <button type="button" className="btn btn-secondary" disabled={desligado} title={titulo} onClick={() => void importar()} aria-busy={mandando || andando || undefined}>
         {mandando || andando ? <span className="btn-spinner" /> : <Icone nome="upload" width={16} height={16} />}
-        {estado?.status === 'pronto' || estado?.status === 'erro' ? 'Importar de novo no Alterdata' : 'Importar no Alterdata'}
+        {(estado?.status === 'pronto' || estado?.status === 'erro' ? 'Importar de novo no Alterdata' : 'Importar no Alterdata') + (p.rotulo ? ' ' + p.rotulo : '')}
       </button>
       {paraOSci.ligado && (
         <button type="button" className="btn btn-secondary" disabled={p.disabled || paraOSci.ocupado} title={p.disabled ? p.motivo : 'A planilha que o SCI importa'} onClick={paraOSci.baixar}>

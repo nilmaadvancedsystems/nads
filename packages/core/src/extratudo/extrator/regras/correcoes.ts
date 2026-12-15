@@ -103,9 +103,9 @@ function correcoesDoMes(mes: string, linhas: LinhaConferencia[]): CorrecaoDoRaza
  * O que corrigir no razão de um banco no período: os meses com extrato e razão importados (os sem movimento ficam
  * de fora), na ordem das datas. Vazio = nada a corrigir (ou ainda falta importar).
  */
-export function correcoesDoRazao(e: EmpresaExtrator, banco: string, primeiro: string, meses: readonly string[], semMovimento: readonly string[] = []): CorrecaoDoRazao[] {
+export function correcoesDoRazao(e: EmpresaExtrator, banco: string, primeiro: string, meses: readonly string[], semMovimento: readonly string[] = [], razaoVazio: readonly string[] = []): CorrecaoDoRazao[] {
   // a conferência do banco (mês a mês, já sem os lançamentos do cheque especial)
-  const c = conferenciaDoBanco(e, banco, primeiro, meses, semMovimento);
+  const c = conferenciaDoBanco(e, banco, primeiro, meses, semMovimento, razaoVazio);
   const todas: CorrecaoDoRazao[] = c.pendencias.flatMap(p => correcoesDoMes(p.mes, p.linhas));
   todas.sort((a, b) => a.data.localeCompare(b.data));
   // num dia que fecha negativo, o que sobra no razão pode ser o cheque especial com o valor errado

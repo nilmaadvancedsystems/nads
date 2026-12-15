@@ -116,13 +116,16 @@ export function pontaFechadaPeloSaldo(e: EmpresaExtrator, banco: string, primeir
 }
 
 /** A conferência do banco no período: mês a mês, extrato × razão, tirando o cheque especial do razão. */
-export function conferenciaDoBanco(e: EmpresaExtrator, banco: string, primeiro: string, meses: readonly string[], semMovimento: readonly string[] = []): ConferenciaDoBanco {
+export function conferenciaDoBanco(e: EmpresaExtrator, banco: string, primeiro: string, meses: readonly string[], semMovimento: readonly string[] = [], razaoVazio: readonly string[] = []): ConferenciaDoBanco {
   const comMovimento = meses.filter(m => !semMovimento.includes(m)).slice().sort();
   const doMes = (lado: 'banco' | 'sistema', mes: string) => lancamentosDoMes(e, banco, primeiro, lado, mes);
   let completo = comMovimento.length > 0;
   const porMes: { mes: string; linhas: LinhaConferencia[] }[] = [];
   for (const mes of comMovimento) {
     const extrato = doMes('banco', mes), razao = doMes('sistema', mes);
+    // o mês em que o robô viu o razão sem movimento no Alterdata ("Movimento 10/2026 não importado"): tudo o que o extrato traz falta no
+    // razão (Vitor, 15/12/2026: importar o Santander 10 e 11 da 429, um lote por mês)
+    if (extrato.length && !razao.length && razaoVazio.includes(mes)) { completo = false; porMes.push({ mes, linhas: conferir(extrato, razao).linhas.filter(l => l.situacao !== 'ok') }); continue; }
     if (!extrato.length || !razao.length) { completo = false; continue; }
     // só a ponta de um PDF de antes é falta de extrato, e não o mês inteiro "apenas no razão" — a não ser que o saldo feche
     // (30/11/2026): aí confere até o último dia do PDF, e o resto vai pelo saldo
@@ -235,8 +238,8 @@ export type SituacaoDoBanco =
   | { tipo: 'falta-cheque'; negativos: DiaNegativo[]; faltam: DiaNegativo[] }
   | { tipo: 'ok'; negativos: DiaNegativo[] };
 
-export function situacaoDoBancoNoPeriodo(e: EmpresaExtrator, banco: string, primeiro: string, meses: readonly string[], semMovimento: readonly string[] = []): SituacaoDoBanco {
-  const c = conferenciaDoBanco(e, banco, primeiro, meses, semMovimento);
+export function situacaoDoBancoNoPeriodo(e: EmpresaExtrator, banco: string, primeiro: string, meses: readonly string[], semMovimento: readonly string[] = [], razaoVazio: readonly string[] = []): SituacaoDoBanco {
+  const c = conferenciaDoBanco(e, banco, primeiro, meses, semMovimento, razaoVazio);
   if (!c.completo || c.pendencias.length) return { tipo: 'pendente' };
   if (c.faltamCheque.length) return { tipo: 'falta-cheque', negativos: c.negativos, faltam: c.faltamCheque };
   return { tipo: 'ok', negativos: c.negativos };
