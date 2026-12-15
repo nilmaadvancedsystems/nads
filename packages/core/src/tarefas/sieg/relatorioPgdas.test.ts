@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import { lerExtratoPgdas, type ExtratoPgdas } from './extratoPgdas';
+import { A, B, extrato } from './extratoPgdas.fixtures';
+import { cnpjFormatado, faixaDoRbt12, REGRA_IBS_CBS_2026, relatorioDoExtrato, type RegraIbsCbs } from './relatorioPgdas';
+
+const validada: RegraIbsCbs = { ...REGRA_IBS_CBS_2026, validada: true };
+const ler = (d: Parameters<typeof extrato>[0]) => lerExtratoPgdas(extrato(d)) as ExtratoPgdas;
+
+describe('o relatório do PGDAS-D (15/12/2026)', () => {
+  it('a faixa do Simples pelo RBT12, e o CNPJ formatado', () => {
+    expect([0, 180000, 180000.01, 540000, 720000, 3600000, 4800000, 5000000].map(faixaDoRbt12)).toEqual([1, 1, 2, 3, 3, 5, 6, 6]);
+    expect(cnpjFormatado('11222333000181')).toBe('11.222.333/0001-81');
+    expect(cnpjFormatado('12345')).toBe('12345');
+  });
+
+  it('serviços: cabeçalho, faturamento, 12 meses e a alíquota de cada atividade', () => {
+    const r = relatorioDoExtrato(ler(A), validada);
+    expect(r.rascunho).toBe(false);
+    expect(r.empresa).toEqual({ nome: 'EMPRESA FICTICIA DE SERVICOS LTDA', cnpj: '11.222.333/0001-81', municipio: 'CIDADE EXEMPLO', uf: 'MG', regime: 'Simples Nacional' });
+    expect(r.periodo).toBe('09/2026');
+    expect(r.atividades).toEqual(['Serviços (Anexo III)', 'Serviços (Anexo III) · ISS retido']);
+    expect(r.faturamento).toMatchObject({ rbt12: 540000, media: 45000, mesesNaMedia: 12, faixa: 3, percentualDoLimite: 11.25, sublimite: 3600000 });
+    expect(r.faturamento.faixaTexto).toBe('3ª faixa: de R$ 360.000,01 a R$ 720.000,00');
+    expect(r.meses).toHaveLength(12);
+    expect(r.meses[0]).toEqual({ rotulo: '09/2025', valor: 45000 });
+    expect(r.meses[11]).toEqual({ rotulo: '08/2026', valor: 45000 });
+    expect(r.meses.reduce((s, m) => s + m.valor, 0)).toBe(r.faturamento.rbt12);
+    expect(r.aliquotas[0]).toMatchObject({ receita: 40000, aliquotaEfetiva: 10.2333, destaque: 'CBS 0,9% e IBS 0,1% (teste)' });
+    // CBS = PIS + COFINS (558,33 + 121,16 de 40.000); IBS = ICMS + ISS (0 + 1.330,33)
+    expect(r.aliquotas[0].cbsEquivalente).toBeCloseTo(1.6987, 3);
+    expect(r.aliquotas[0].ibsEquivalente).toBeCloseTo(3.3258, 3);
+    // a atividade com ISS retido não tem a parcela do IBS
+    expect(r.aliquotas[1]).toMatchObject({ receita: 10000, aliquotaEfetiva: 6.9075, ibsEquivalente: 0 });
+    expect(r.das).toEqual({ valor: 4784.08, vencimento: '20/10/2026', numero: '07202600000000001' });
+  });
+
+  it('indústria com exportação: o mês soma interno e externo', () => {
+    const r = relatorioDoExtrato(ler(B), validada);
+    expect(r.atividades).toEqual(['Venda de produtos industrializados (Anexo II)']);
+    expect(r.faturamento.rbt12).toBe(500000);
+    expect(r.meses.find(m => m.rotulo === '06/2026')?.valor).toBe(50000);
+    expect(r.meses.reduce((s, m) => s + m.valor, 0)).toBe(500000);
+    expect(r.aliquotas[0]).toMatchObject({ aliquotaEfetiva: 7.1125 });
+  });
+
+  it('com a regra não validada, o relatório é rascunho', () => {
+    expect(relatorioDoExtrato(ler(A), REGRA_IBS_CBS_2026).rascunho).toBe(true);
+  });
+
+  it('o rodapé traz a apuração, o DAS e a base legal, nesta ordem', () => {
+    const r = relatorioDoExtrato(ler(A), validada);
+    expect(r.rodape[0]).toBe('Fontes: Extrato do PGDAS-D, apuração nº 11222333202609001; DAS nº 07202600000000001.');
+    expect(r.rodape[1]).toContain('Lei Complementar nº 123/2006, art. 18');
+    expect(r.rodape.join(' ')).toContain('Emenda Constitucional nº 132/2023');
+    expect(r.rodape.join(' ')).toContain('Lei Complementar nº 214/2025');
+  });
+
+  it('sem DAS gerado, o relatório sai sem o bloco do DAS (e o rodapé sem o número dele)', () => {
+    const r = relatorioDoExtrato(ler({ ...A, das: null }), validada);
+    expect(r.das).toBeNull();
+    expect(r.rodape[0]).toBe('Fontes: Extrato do PGDAS-D, apuração nº 11222333202609001.');
+  });
+});

@@ -11,6 +11,7 @@ import { memo, useState, type CSSProperties } from 'react';
 import { useColunasAjustaveis } from '../../../../../comum/ColunasAjustaveis';
 import { MenuDeFiltro } from '../../dp/MenuDeFiltro';
 import { JanelaDasGuias } from './JanelaDasGuias';
+import { JanelaExtratosPgdas } from './JanelaExtratosPgdas';
 import { Bolinha, Entrega, Valor } from './PartesDoRelatorio';
 import { JanelaDaRetificacao } from './JanelaDaRetificacao';
 import { dataBr, useRelatorioGeral, type RegimeDoRelatorio, type VmRelatorio } from './useRelatorioGeral';
@@ -64,6 +65,7 @@ export function RelatorioGeral({ regime }: { regime: RegimeDoRelatorio }) {
   const g = vm.grupo;
   useCarregando(vm.carregando);
   const [guiasAbertas, setGuiasAbertas] = useState(false);
+  const [extratosAbertos, setExtratosAbertos] = useState(false);
   const feitas = vm.achadas - vm.faltam;
   // as colunas ajustáveis (09/11/2026); o cliente fica com o que sobra, e cabe tudo na tela de padrão
   const col = useColunasAjustaveis('fiscal-' + g.id, [
@@ -87,6 +89,11 @@ export function RelatorioGeral({ regime }: { regime: RegimeDoRelatorio }) {
         {vm.podeGravar && (
           <button type="button" className="btn btn-outline" onClick={() => setGuiasAbertas(true)} title="Subir as guias do mês: o robô lê, manda por Gmail ou põe na rota do Entregas (impresso) e preenche a tabela">
             <Icone nome="envelope" width={16} height={16} />Enviar guias
+          </button>
+        )}
+        {vm.podeGravar && regime === 'sn' && (
+          <button type="button" className="btn btn-outline" onClick={() => setExtratosAbertos(true)} title="Subir os extratos do PGDAS-D: o sistema lê, confere e monta o relatório de uma página para o cliente">
+            <Icone nome="relatorio" width={16} height={16} />Extratos do PGDAS-D
           </button>
         )}
         <label className="busca-curta fr-busca">
@@ -163,6 +170,7 @@ export function RelatorioGeral({ regime }: { regime: RegimeDoRelatorio }) {
       )}
       {guiasAbertas && <JanelaDasGuias regime={regime} competencia={vm.competencia} fechar={() => setGuiasAbertas(false)} />}
       {vm.retificacao.aberta && <JanelaDaRetificacao vm={vm} regime={regime} />}
+      {extratosAbertos && <JanelaExtratosPgdas fechar={() => setExtratosAbertos(false)} />}
     </section>
   );
 }

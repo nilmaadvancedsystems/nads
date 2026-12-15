@@ -1,0 +1,128 @@
+// ViewModel do Fiscal › Relatório › Extratos do PGDAS-D (15/12/2026: "suba o extrato do PGDAS-D e crie um relatório bem
+// bonito visualmente e dispare para o cliente"). Sobe os extratos (PDF), lê no navegador (pdf.js + tarefas.sieg.lerExtratoPgdas),
+// confere (conferirExtrato), acha o cliente pelo CNPJ no Cadastro e desenha o PDF de uma página (relatorioPgdasPdf). Nada
+// é gravado no banco e nenhum arquivo sai daqui: o PDF fica na memória até a pessoa abrir ou baixar. O envio ao cliente
+// (robô, Drive e Relatório) é a etapa seguinte; enquanto a regra do IBS/CBS não for validada pelo Fiscal, o PDF sai RASCUNHO.
+import { formatos, tarefas as t } from '@nads/core';
+import { baixarBytes, useRetorno } from '@nads/ui';
+import { useState } from 'react';
+import { useRepo, useTodosOsCadastros } from '../../../dados/repo';
+import { desenharRelatorioPgdas } from '../partes/relatorioPgdasPdf';
+import { textoDoExtratoPgdas } from '../partes/textoDoExtratoPgdas';
+
+const sieg = t.sieg;
+const MAX_ARQUIVOS = 60;
+const MAX_BYTES = 10 * 1024 * 1024;
+
+export interface ExtratoLido {
+  id: string;
+  nome: string;
+  /** o que deu errado na leitura (não é extrato, PDF ilegível, relatório que não coube em uma página) */
+  erro: string;
+  periodo: string;
+  empresa: string;
+  cnpj: string;
+  /** o cliente do Cadastro pelo CNPJ (0 = não achei) */
+  codigo: number;
+  clienteNome: string;
+  email: string;
+  rbt12: number;
+  das: number | null;
+  vencimento: string;
+  /** a conferência do extrato: erros travam o relatório; avisos e informações só mostram */
+  conferencia: t.sieg.AvisoDoExtrato[];
+  /** o PDF do relatório, pronto (null quando há erro) */
+  pdf: Uint8Array | null;
+  rascunho: boolean;
+}
+
+/** o nome do arquivo do relatório: "Resumo do Simples 09-2026 - EMPRESA.pdf" */
+export function nomeDoRelatorio(e: Pick<ExtratoLido, 'periodo' | 'empresa'>): string {
+  const limpo = e.empresa.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return 'Resumo do Simples ' + e.periodo.replace('/', '-') + ' - ' + limpo + '.pdf';
+}
+
+export function useExtratosPgdas() {
+  const tarefas = useRepo();
+  const cadastros = useTodosOsCadastros();
+  const { toast } = useRetorno();
+  const [lista, setLista] = useState<ExtratoLido[]>([]);
+  const [lendo, setLendo] = useState<{ feitos: number; total: number } | null>(null);
+
+  // o CNPJ (14 dígitos, e o básico de 8 como segunda chance: o extrato traz o do estabelecimento) → o cliente do escritório
+  const porCnpj = new Map<string, { codigo: number; nome: string; email: string }>();
+  const porBasico = new Map<string, { codigo: number; nome: string; email: string }[]>();
+  for (const emp of tarefas.listarEmpresas()) {
+    if (emp.codigo == null) continue;
+    const c = cadastros.porId.get(formatos.slug(emp.nome));
+    const cnpj = (c?.cnpj || '').replace(/\D/g, '');
+    if (cnpj.length !== 14) continue;
+    const item = { codigo: emp.codigo, nome: emp.nome, email: (c?.contato?.email || '').trim().toLowerCase() };
+    porCnpj.set(cnpj, item);
+    porBasico.set(cnpj.slice(0, 8), [...(porBasico.get(cnpj.slice(0, 8)) || []), item]);
+  }
+  const clienteDoCnpj = (cnpj: string) => {
+    const d = cnpj.replace(/\D/g, '');
+    const exato = porCnpj.get(d);
+    if (exato) return exato;
+    const mesmaBase = porBasico.get(d.slice(0, 8)) || [];
+    return mesmaBase.length === 1 ? mesmaBase[0] : null;
+  };
+
+  async function lerUm(arquivo: File, k: number): Promise<ExtratoLido> {
+    const vazio: ExtratoLido = { id: Date.now() + '-' + k, nome: arquivo.name, erro: '', periodo: '', empresa: '', cnpj: '', codigo: 0, clienteNome: '', email: '', rbt12: 0, das: null, vencimento: '', conferencia: [], pdf: null, rascunho: true };
+    try {
+      const bytes = new Uint8Array(await arquivo.arrayBuffer());
+      const extrato = sieg.lerExtratoPgdas(await textoDoExtratoPgdas(bytes));
+      if (!extrato) return { ...vazio, erro: 'Não é um extrato do PGDAS-D (ou o PDF não tem texto).' };
+      const conferencia = sieg.conferirExtrato(extrato);
+      const relatorio = sieg.relatorioDoExtrato(extrato, sieg.REGRA_IBS_CBS_2026);
+      const cliente = clienteDoCnpj(relatorio.empresa.cnpj);
+      const base: ExtratoLido = {
+        ...vazio, periodo: relatorio.periodo, empresa: relatorio.empresa.nome, cnpj: relatorio.empresa.cnpj,
+        codigo: cliente?.codigo ?? 0, clienteNome: cliente?.nome ?? '', email: cliente?.email ?? '',
+        rbt12: relatorio.faturamento.rbt12, das: relatorio.das?.valor ?? null, vencimento: relatorio.das?.vencimento ?? '', conferencia, rascunho: relatorio.rascunho,
+      };
+      // com erro na conferência, nada é desenhado: o relatório não pode ir com número que não fecha
+      if (conferencia.some(a => a.nivel === 'erro')) return base;
+      return { ...base, pdf: await desenharRelatorioPgdas(relatorio) };
+    } catch (e) {
+      return { ...vazio, erro: e instanceof Error ? e.message : String(e) };
+    }
+  }
+
+  return {
+    lista,
+    lendo,
+    /** lê os extratos escolhidos e põe na lista (os já lidos ficam) */
+    async subir(escolhidos: FileList | File[]) {
+      const pdfs = Array.from(escolhidos).filter(f => /\.pdf$/i.test(f.name));
+      if (!pdfs.length || lendo) return;
+      if (lista.length + pdfs.length > MAX_ARQUIVOS) { toast('No máximo ' + MAX_ARQUIVOS + ' extratos de uma vez.'); return; }
+      const grande = pdfs.find(f => f.size > MAX_BYTES);
+      if (grande) { toast(grande.name + ' passa de 10 MB.'); return; }
+      setLendo({ feitos: 0, total: pdfs.length });
+      const lidos: ExtratoLido[] = [];
+      for (let k = 0; k < pdfs.length; k++) {
+        lidos.push(await lerUm(pdfs[k], k));
+        setLendo({ feitos: k + 1, total: pdfs.length });
+      }
+      setLista(antes => [...antes, ...lidos]);
+      setLendo(null);
+    },
+    tirar(id: string) { setLista(antes => antes.filter(x => x.id !== id)); },
+    limpar() { setLista([]); },
+    /** abre o PDF do relatório numa aba nova */
+    abrir(x: ExtratoLido) {
+      if (!x.pdf) return;
+      const url = URL.createObjectURL(new Blob([x.pdf as BlobPart], { type: 'application/pdf' }));
+      window.open(url, '_blank');
+      setTimeout(() => URL.revokeObjectURL(url), 60 * 1000);
+    },
+    baixar(x: ExtratoLido) {
+      if (x.pdf) baixarBytes(x.pdf, nomeDoRelatorio(x), 'application/pdf');
+    },
+  };
+}
+
+export type VmExtratosPgdas = ReturnType<typeof useExtratosPgdas>;
