@@ -175,7 +175,8 @@ export function useDadosDaEmpresa(rota: string) {
     /** a competência em que a troca passa a valer ('' = em todos os meses) */
     responsavelDesde,
     setResponsavelDesde,
-    opcoesResponsavelDesde: [...Array.from({ length: 13 }, (_, i) => somarMeses(hoje, -i)).map(v => ({ valor: v, rotulo: rotuloCompetencia(v) })), { valor: '', rotulo: 'Todos os meses' }],
+    // (os 3 meses à frente também: quem sai só no fim do ano, Fabiana → Matheus a partir de 01/2027, 15/12/2026)
+    opcoesResponsavelDesde: [...Array.from({ length: 16 }, (_, i) => somarMeses(hoje, 3 - i)).map(v => ({ valor: v, rotulo: rotuloCompetencia(v) })), { valor: '', rotulo: 'Todos os meses' }],
     /** troca direto, sem pedir o aceite; a transferência pedida no departamento cai (fica no histórico) */
     trocarResponsavel(dep: empresas.cadastro.DepartamentoDoResponsavel, nome: string) {
       if (c.carregando || !podeTrocarResponsavel) return;

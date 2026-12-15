@@ -320,7 +320,8 @@ function TarefaEmConjunto({ vm, so }: { vm: Vm; so: boolean }) {
   if (!c.pode || (so && !c.ligado)) return null;
   // na nova do dev, sem a caixa (Vitor, 10/12/2026: "Pode remover isso, marcando mais de um ja vira em conjunto")
   if (vm.delegarVarios) return null;
-  const pessoas = so ? c.pessoas.filter(p => p.marcada) : c.pessoas;
+  // só quem está na tarefa (Vitor, 15/12/2026: "aparece as fotos de todo mundo na tarefa, não somente de clara"): quem criou, o de quem faz e os marcados; a equipe toda não aparece
+  const pessoas = c.pessoas.filter(p => p.marcada);
   const texto = <span className="tdl-conjunto-texto"><b>Tarefa em conjunto</b><span>{so ? 'Quem vê esta tarefa' : 'Marque quem mais vai ver esta tarefa'}</span></span>;
   return (
     <section className={'tdl-conjunto' + (c.ligado ? ' ligada' : '')} aria-label="Tarefa em conjunto">
@@ -333,7 +334,7 @@ function TarefaEmConjunto({ vm, so }: { vm: Vm; so: boolean }) {
       {c.ligado && (
         <div className="tdl-conjunto-pessoas" role="group" aria-label="Quem vê a tarefa">
           {pessoas.map(p => {
-            const papel = p.papel === 'criou' ? 'criou' : p.papel === 'faz' ? 'faz a tarefa' : '';
+            const papel = p.papel === 'criou' ? 'criou' : '';
             const dentro = <><FotoDaPessoa p={p} /><span>{p.nome}{papel && <span className="fraco"> · {papel}</span>}</span>{p.marcada && !so && <Icone nome="check" />}</>;
             return so || p.papel
               ? <span key={p.uid} className="tdl-conjunto-pessoa marcada fixa">{dentro}</span>
