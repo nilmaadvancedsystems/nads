@@ -24,7 +24,7 @@ export function LancamentosLcdpr({ abrirMes }: { abrirMes: (mes: string) => void
   const lista = useListaAosPoucos(vm.linhas.length);
   return (
     <>
-      {vm.aberto !== null && <JanelaDoLancamento key={vm.aberto} id={vm.aberto} fechar={vm.fechar} />}
+      {vm.aberto !== null && <JanelaDoLancamento key={vm.aberto} id={vm.aberto} fechar={vm.fechar} inicial={vm.rascunhoInicial} rascunhoDe={vm.rascunhoAberto ?? undefined} />}
       {vm.bipando && <BiparNotas fechar={vm.fecharBipar} />}
       {vm.conferindoPapeis && <ConferirPapeis fechar={vm.fecharPapeis} />}
       {vm.vendo && <VerANota nota={vm.vendo.nota} codigo={vm.empresa} competencia={vm.vendo.competencia} fechar={vm.fecharNota} />}
@@ -69,6 +69,36 @@ export function LancamentosLcdpr({ abrirMes }: { abrirMes: (mes: string) => void
 
       <AnoDoLcdpr abrirMes={abrirMes} />
 
+      {vm.rascunhos.length > 0 && (
+        <section className="card fgts-resumo">
+          <div className="fgts-resumo-topo">
+            <div className="fgts-resumo-titulo">
+              <h3>Rascunhos</h3>
+              <span className="hint">lançamentos começados à mão: ficam salvos enquanto você escreve e só entram no mês quando gravados</span>
+            </div>
+          </div>
+          <div className="table-wrap">
+            <table className="table-compact">
+              <thead><tr><th>Fornecedor</th><th>Documento</th><th>Data</th><th className="num">Valor</th><th>Salvo em</th><th aria-label="Ações" /></tr></thead>
+              <tbody>
+                {vm.rascunhos.map(r => (
+                  <tr key={r.id}>
+                    <td><b>{r.fornecedor}</b></td>
+                    <td>{r.documento || <span className="fraco">—</span>}</td>
+                    <td>{r.data || <span className="fraco">—</span>}</td>
+                    <td className="num">{r.valor || <span className="fraco">—</span>}</td>
+                    <td>{r.salvoEm}</td>
+                    <td className="fc-acao">
+                      <button type="button" className="btn btn-outline btn-sm" onClick={() => vm.abrirRascunho(r.id)}>Continuar</button>{' '}
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => void vm.descartarRascunho(r.id)}>Descartar</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       {vm.total === 0 ? (
         <div className="gh-blank">
           <Icone nome="fileUp" />

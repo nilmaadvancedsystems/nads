@@ -16,6 +16,11 @@ export interface ConfigDoLcdpr {
   erro: string;
 }
 
+/** Um rascunho de lançamento à mão (lcdprEmpresas/{empresa}/rascunhos/{id}): fica salvo enquanto a pessoa escreve; sai dali quando for gravado no mês ou descartado. */
+export interface RascunhoSalvo { id: string; rascunho: lcdpr.RascunhoDoLancamento; atualizadoEm: string; atualizadoPor: string }
+/** Os rascunhos da empresa, ao vivo (11/12/2026). */
+export interface RascunhosNoBanco { carregados: boolean; itens: RascunhoSalvo[] }
+
 /** Um mês do LCDPR (lcdprEmpresas/{empresa}/meses/{AAAA-MM}), ao vivo. */
 export interface MesNoBanco {
   carregado: boolean;
@@ -68,6 +73,12 @@ export interface RepoLcdpr {
   alterdata(empresa: number): AlterdataNoBanco;
   /** a folha e as guias do DP para marcar (lcdprEmpresas/{empresa}/folha/{AAAA}), ao vivo; quem grava é o robô */
   folha(empresa: number): FolhaNoBanco;
+  /** os rascunhos de lançamento à mão da empresa, ao vivo (fora do mês: não entram em total nem na planilha até gravar) */
+  rascunhos(empresa: number): RascunhosNoBanco;
+  /** grava o rascunho (a janela manda a cada mudança, com um intervalo curto) */
+  salvarRascunho(empresa: number, id: string, r: lcdpr.RascunhoDoLancamento): Promise<void>;
+  /** tira o rascunho (gravado no mês ou descartado) */
+  excluirRascunho(empresa: number, id: string): Promise<void>;
   /** cria o lançamento de um item do DP no mês em que foi pago (numa transação: não repete) */
   lancarFolha(empresa: number, l: Omit<lcdpr.Lancamento, 'id'>): Promise<lcdpr.Lancamento>;
   /**
@@ -133,6 +144,11 @@ export function criarLcdprMemoria(): RepoLcdpr {
   const cadastros = new Map<number, CadastrosNoBanco>();
   const alterdata = new Map<number, AlterdataNoBanco>();
   const folhas = new Map<number, FolhaNoBanco>();
+  const rascunhosDe = new Map<number, RascunhosNoBanco>();
+  const rascunhosDaEmpresa = (empresa: number): RascunhosNoBanco => {
+    if (!rascunhosDe.has(empresa)) rascunhosDe.set(empresa, { carregados: true, itens: [] });
+    return rascunhosDe.get(empresa)!;
+  };
   return {
     exemplos: true,
     cadastros(empresa) {
@@ -180,6 +196,17 @@ export function criarLcdprMemoria(): RepoLcdpr {
     async salvarContas(empresa, c) { contas.set(empresa, { carregadas: true, contas: c }); mudou(); },
     // nos exemplos, nada vai para o PC: a página volta sem anotação
     async lerAMao() { return '{"anotacao": null, "banco": null, "dia": null}'; },
+    rascunhos: rascunhosDaEmpresa,
+    async salvarRascunho(empresa, id, rascunho) {
+      const a = rascunhosDaEmpresa(empresa);
+      rascunhosDe.set(empresa, { carregados: true, itens: [...a.itens.filter(x => x.id !== id), { id, rascunho: JSON.parse(JSON.stringify(rascunho)), atualizadoEm: new Date().toISOString(), atualizadoPor: 'exemplo' }] });
+      mudou();
+    },
+    async excluirRascunho(empresa, id) {
+      const a = rascunhosDaEmpresa(empresa);
+      rascunhosDe.set(empresa, { carregados: true, itens: a.itens.filter(x => x.id !== id) });
+      mudou();
+    },
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
     versao: () => ver,
   };

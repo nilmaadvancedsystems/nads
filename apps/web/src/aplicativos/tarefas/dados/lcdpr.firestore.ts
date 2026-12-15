@@ -5,10 +5,10 @@
 // de pagamento lembrada de cada fornecedor em lcdprEmpresas/{empresa} ({ contas }). As mudanças seguidas no mês (classificar
 // linha a linha) vão juntas, de segundo em segundo: o disjuntor de gravação para o documento com mais de 400 em 15 min.
 import { lcdpr } from '@nads/core';
-import { addDoc as addDocBruto, collection, doc, onSnapshot, runTransaction as runTransactionBruto, setDoc as setDocBruto } from 'firebase/firestore';
+import { addDoc as addDocBruto, collection, deleteDoc, doc, onSnapshot, runTransaction as runTransactionBruto, setDoc as setDocBruto } from 'firebase/firestore';
 import { guardar, guardarPedido } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
-import { FOLHA_JA_LANCADA, NOTA_SUMIU, SEM_O_PC, type FolhaNoBanco, type AlterdataNoBanco, type CadastrosNoBanco, type ConfigDoLcdpr, type ContasNoBanco, type MesNoBanco, type RepoLcdpr } from './lcdpr';
+import { FOLHA_JA_LANCADA, NOTA_SUMIU, SEM_O_PC, type FolhaNoBanco, type RascunhoSalvo, type RascunhosNoBanco, type AlterdataNoBanco, type CadastrosNoBanco, type ConfigDoLcdpr, type ContasNoBanco, type MesNoBanco, type RepoLcdpr } from './lcdpr';
 
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;
 const runTransaction = guardar(runTransactionBruto) as typeof runTransactionBruto;
@@ -30,6 +30,12 @@ function base64DoBlob(b: Blob): Promise<string> {
   });
 }
 
+/** Um rascunho do banco (lcdprEmpresas/{empresa}/rascunhos/{id}); sem o campo `rascunho`, não é um rascunho (fica de fora). */
+function lerRascunho(id: string, d: Record<string, unknown>): RascunhoSalvo[] {
+  const r = d.rascunho as lcdpr.RascunhoDoLancamento | undefined;
+  return r && typeof r === 'object' ? [{ id, rascunho: r, atualizadoEm: String(d.atualizadoEm || ''), atualizadoPor: String(d.atualizadoPor || '') }] : [];
+}
+
 /** de quanto em quanto tempo a última versão do mês vai para o banco */
 const JUNTAR_MS = 1200;
 
@@ -45,6 +51,7 @@ export function criarLcdprFirestore(quem: () => string): RepoLcdpr {
   const cadastros = new Map<number, CadastrosNoBanco>();
   const alterdata = new Map<number, AlterdataNoBanco>();
   const folhas = new Map<number, FolhaNoBanco>();
+  const rascunhosDe = new Map<number, RascunhosNoBanco>();
   const refDoMes = (empresa: number, c: string) => doc(db, 'lcdprEmpresas', String(empresa), 'meses', c);
   /** o que ainda esperava para ser gravado no mês vai agora (antes de uma transação nele) */
   async function gravarPendente(empresa: number, c: string) {
@@ -216,6 +223,32 @@ export function criarLcdprFirestore(quem: () => string): RepoLcdpr {
         await setDoc(doc(db, 'lcdprEmpresas', String(empresa), 'cadastros', 'alterdata'), { ...JSON.parse(JSON.stringify(c)), por: quem().slice(0, 100) });
       } catch (e) {
         throw new Error(erroDe(e as Error), { cause: e });
+      }
+    },
+    rascunhos(empresa) {
+      const ja = rascunhosDe.get(empresa);
+      if (ja) return ja;
+      const r: RascunhosNoBanco = { carregados: false, itens: [] };
+      rascunhosDe.set(empresa, r);
+      onSnapshot(collection(db, 'lcdprEmpresas', String(empresa), 'rascunhos'),
+        s => { rascunhosDe.set(empresa, { carregados: true, itens: s.docs.flatMap(d => lerRascunho(d.id, d.data())) }); mudou(); },
+        () => { rascunhosDe.set(empresa, { carregados: true, itens: [] }); mudou(); });
+      return r;
+    },
+    async salvarRascunho(empresa, id, rascunho) {
+      try {
+        await setDoc(doc(db, 'lcdprEmpresas', String(empresa), 'rascunhos', id), {
+          rascunho: JSON.parse(JSON.stringify(rascunho)), atualizadoEm: new Date().toISOString(), atualizadoPor: quem().slice(0, 100),
+        });
+      } catch (e) {
+        throw erroAoMarcar(e);
+      }
+    },
+    async excluirRascunho(empresa, id) {
+      try {
+        await deleteDoc(doc(db, 'lcdprEmpresas', String(empresa), 'rascunhos', id));
+      } catch (e) {
+        throw erroAoMarcar(e);
       }
     },
     async lerAMao(empresa, p) {

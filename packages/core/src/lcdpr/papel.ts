@@ -357,6 +357,12 @@ function lancamentoDoNumero(docs: readonly string[], numero: string, lancs: read
   return lancs.find(l => docs.includes(soDigitos(l.cnpj)) && numeroCurto(l.documento) === n) || null;
 }
 
+/** A nota com chave lançada à mão: o lançamento à mão não leva a chave, só o CNPJ de quem emitiu e o número (11/12/2026: a nota lançada à mão continuava em "Só no papel" quando a página não tinha o valor lido). */
+function lancamentoAMaoDaChave(chave: string, lancs: readonly Lancamento[]): Lancamento | null {
+  const p = partesDaChave(chave);
+  return lancs.find(l => l.origem === 'Manual' && !l.chave && soDigitos(l.cnpj) === p.cnpj && numeroCurto(l.documento) === numeroCurto(p.documento)) || null;
+}
+
 /** Todos os CNPJs/CPFs das folhas do documento (o primeiro pode ser o do destinatário, não o do emitente). */
 const documentosDe = (d: Pick<DocumentoDoPapel, 'documento' | 'paginas'>): string[] => [...new Set([d.documento, ...d.paginas.flatMap(p => p.documentos)].filter(Boolean))];
 
@@ -425,7 +431,7 @@ export function confrontarPapeis(paginas: readonly PaginaLida[], lancs: readonly
   // o lançamento de cada documento
   for (const d of docs) {
     if (d.chave && d.tipo !== 'Conta') {
-      d.lancamento = lancamentoDaChave(d.chave, lancs);
+      d.lancamento = lancamentoDaChave(d.chave, lancs) || lancamentoAMaoDaChave(d.chave, lancs);
       // não achou: o mês fechado é "puxar do SIEG"; no mês aberto, o SIEG não trouxe (a nota avulsa, por exemplo)
       d.situacao = situacaoDe(d.lancamento, mesesAbertos.includes(partesDaChave(d.chave).mes) ? 'soNoPapel' : 'foraDoSieg');
     } else {

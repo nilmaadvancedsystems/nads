@@ -119,6 +119,13 @@ describe('o confronto com o SIEG', () => {
     const manual = lanc({ id: baseDoMes('2026-10') + 3, origem: 'Manual', documento: '242', cnpj: OUTRO, chave: undefined, valor: 2454.48 });
     expect(confrontarPapeis([nfse], [manual], ['2026-10']).documentos[0]).toMatchObject({ situacao: 'marcada', lancamento: { id: manual.id } });
   });
+  it('a NF-e com chave lançada à mão (o lançamento não leva a chave) acha o lançamento pelo CNPJ e o número: já está marcada, não "só no papel"', () => {
+    const manual = lanc({ id: baseDoMes('2026-10') + 4, origem: 'Manual', documento: '4624', cnpj: FORNECEDOR, chave: undefined, valor: 159.21 });
+    // o papel sem o valor lido (como na tela: a nota sem R$): só o CNPJ e o número acham o lançamento
+    const c = confrontarPapeis([{ ...nf, valor: 0 }], [manual], ['2026-10']);
+    expect(c.documentos).toHaveLength(1);
+    expect(c.documentos[0]).toMatchObject({ situacao: 'marcada', lancamento: { id: manual.id } });
+  });
   it('o boleto sem a nota no papel acha a nota do SIEG pelo CNPJ e o valor', () => {
     const c = confrontarPapeis([boleto], [lanc()], ['2026-10']);
     expect(c.documentos[0]).toMatchObject({ tipo: 'Boleto', situacao: 'bate', vencimento: '2026-10-21', lancamento: { documento: '4624' } });

@@ -34,8 +34,8 @@ function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
   );
 }
 
-export function JanelaDoLancamento({ id, fechar, inicial }: { id: number | 'novo'; fechar: () => void; inicial?: Partial<lcdpr.RascunhoDoLancamento> }) {
-  const vm = useJanelaDoLancamento(id, fechar, inicial);
+export function JanelaDoLancamento({ id, fechar, inicial, rascunhoDe }: { id: number | 'novo'; fechar: () => void; inicial?: Partial<lcdpr.RascunhoDoLancamento>; rascunhoDe?: string }) {
+  const vm = useJanelaDoLancamento(id, fechar, inicial, rascunhoDe);
   const janela = useRef<HTMLDivElement>(null);
   // o Esc da pesquisa volta para o lançamento (o da janela fecha)
   useJanela(janela, vm.pesquisa ? vm.fecharPesquisa : fechar);

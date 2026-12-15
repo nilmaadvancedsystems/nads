@@ -14,6 +14,7 @@ import { baixarBytes, useRetorno } from '@nads/ui';
 import { useEffect, useMemo, useState } from 'react';
 import type { PedidoSieg } from '../../../dados/sieg';
 import { useLcdpr, useSieg } from '../../../dados/repo';
+import type { RascunhoSalvo } from '../../../dados/lcdpr';
 import { useRegrasDoLcdpr } from './useRegrasDoLcdpr';
 import { contasLembradas, lembrarContasDe, lerSessao, mesDoLancamento, mudarCadaMes, mudarMes, mudarTela, trocarLancamentos, useSessaoDoLcdpr } from './useSessaoDoLcdpr';
 
@@ -59,12 +60,16 @@ export function useLancamentosLcdpr() {
   const [conferindoPapeis, setConferindoPapeis] = useState(false);
   const [aberto, setAberto] = useState<number | 'novo' | null>(null);
   const [desfazer, setDesfazer] = useState<Desfazivel | null>(null);
+  /** o rascunho que está sendo continuado na janela (sem ele, um lançamento novo) */
+  const [rascunhoAberto, setRascunhoAberto] = useState<string | null>(null);
   /** os meses à espera do robô no "Puxar do SIEG": o mês → o id do pedido de antes do clique (para não pegar o velho) */
   const [esperandoSieg, setEsperandoSieg] = useState<Readonly<Record<string, string>>>({});
   /** a nota aberta (a DANFE; 11/11/2026: "tem que ter como ver a nota (danfe) por aqui") e o mês dela */
   const [vendo, setVendo] = useState<{ nota: tarefas.sieg.NotaDoSieg; competencia: string } | null>(null);
 
   const falhou = (msg: string) => aviso({ tom: 'erro', titulo: 'Não gravou o mês do LCDPR', texto: msg });
+  // os rascunhos (começados à mão e ainda não gravados), fora dos meses
+  const rascunhosNoBanco: { carregados: boolean; itens: RascunhoSalvo[] } = s.empresa != null ? repoLcdpr.rascunhos(s.empresa) : { carregados: true, itens: [] };
   const lancs = s.lancamentos;
   const total = lancs.length;
   const revisar = lancs.filter(l => l.revisar).length;
@@ -415,11 +420,27 @@ export function useLancamentosLcdpr() {
     aberto,
     abrir: (id: number) => setAberto(id),
     /** a janela do lançamento à mão */
-    novoLancamento: () => setAberto('novo'),
+    novoLancamento: () => { setRascunhoAberto(null); setAberto('novo'); },
+    /** os rascunhos: a lista da tela (fornecedor, documento, data, valor e quando foi salvo) */
+    rascunhos: rascunhosNoBanco.itens.map(x => ({
+      id: x.id, fornecedor: x.rascunho.fornecedor.trim() || 'Sem fornecedor', documento: x.rascunho.documento, data: x.rascunho.data, valor: x.rascunho.valor, salvoEm: dataHora(x.atualizadoEm),
+    })),
+    rascunhoAberto,
+    rascunhoInicial: rascunhoAberto ? rascunhosNoBanco.itens.find(x => x.id === rascunhoAberto)?.rascunho : undefined,
+    abrirRascunho(id: string) { setRascunhoAberto(id); setAberto('novo'); },
+    async descartarRascunho(id: string) {
+      if (s.empresa == null) return;
+      const ok = await modal({
+        icone: 'alert', titulo: 'Descartar este rascunho?', texto: 'Ele some da lista. O que foi escrito nele não volta.',
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Descartar', valor: true, variante: 'btn-danger' }],
+      });
+      if (!ok) return;
+      repoLcdpr.excluirRascunho(s.empresa, id).catch((e: Error) => falhou(e.message));
+    },
     /** a janela de marcar o pagamento, com a câmera no código de barras */
     bipando, abrirBipar: () => setBipando(true), fecharBipar: () => setBipando(false),
     conferindoPapeis, abrirPapeis: () => setConferindoPapeis(true), fecharPapeis: () => setConferindoPapeis(false),
     pagos: lancs.filter(l => l.emissao).length,
-    fechar: () => setAberto(null),
+    fechar: () => { setAberto(null); setRascunhoAberto(null); },
   };
 }

@@ -9,7 +9,7 @@
 // sem o XML, diz o porquê.
 import { formatos, lcdpr, type tarefas } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useCadastro, useLcdpr, useSieg } from '../../../dados/repo';
 import { useRegrasDoLcdpr } from './useRegrasDoLcdpr';
 import { lembrarContasDe, lerSessao, mesDoLancamento, mudarMes, tirarLancamentos, trocarLancamentos, useSessaoDoLcdpr } from './useSessaoDoLcdpr';
@@ -30,7 +30,11 @@ const NA_PESQUISA = 300;
 const opcoes = (lista: readonly lcdpr.CodigoDescricao[]) => lista.map(t => ({ valor: t.codigo, rotulo: t.codigo + ' - ' + t.descricao }));
 
 /** inicial: o que já vem preenchido no novo (o papel lido no "Conferir papéis": o valor, o número, o CNPJ e o dia) */
-export function useJanelaDoLancamento(id: number | 'novo', fechar: () => void, inicial?: Partial<lcdpr.RascunhoDoLancamento>) {
+/** o id de um rascunho novo (o que a janela grava até virar lançamento) */
+const novoIdDoRascunho = () => Date.now() + '-' + Math.random().toString(36).slice(2);
+
+/** rascunhoDe: o id do rascunho que está sendo continuado (sem ele, um rascunho novo). */
+export function useJanelaDoLancamento(id: number | 'novo', fechar: () => void, inicial?: Partial<lcdpr.RascunhoDoLancamento>, rascunhoDe?: string) {
   const r = useRegrasDoLcdpr();
   const s = useSessaoDoLcdpr();
   const { modal, toast, aviso } = useRetorno();
@@ -66,6 +70,52 @@ export function useJanelaDoLancamento(id: number | 'novo', fechar: () => void, i
   const problemas = lcdpr.problemasDoRascunho(rascunho, existente ? [mesDoLancamento(existente.id)] : s.meses);
 
   const mudar = (campo: keyof lcdpr.RascunhoDoLancamento, v: string) => setRascunho(x => lcdpr.mudarNoRascunho(x, campo, v, r.config, historicos));
+
+  // o lançamento novo começado à mão fica salvo como rascunho a cada mudança (11/12/2026: "quero que fique salvo quando eu
+  // começar um lançamento"): no banco da empresa, fora do mês (não entra em total nem na planilha) até gravar de verdade.
+  // Vazio (tudo como começou), não grava; e, se a janela fecha antes do intervalo, o que faltou vai junto.
+  const [idDoRascunho] = useState(() => (id === 'novo' ? rascunhoDe || novoIdDoRascunho() : ''));
+  const emBranco = useRef(JSON.stringify(lcdpr.rascunhoNovo(r.config)));
+  const pendente = useRef<lcdpr.RascunhoDoLancamento | null>(null);
+  const relogioDoRascunho = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const jaSalvou = useRef(false);
+  const empresaDoRascunho = s.empresa;
+  const gravarRascunho = (x: lcdpr.RascunhoDoLancamento) => {
+    if (empresaDoRascunho == null) return;
+    const branco = JSON.stringify(x) === emBranco.current;
+    if (branco && !jaSalvou.current) return;
+    jaSalvou.current = true;
+    const p = branco ? repoLcdpr.excluirRascunho(empresaDoRascunho, idDoRascunho) : repoLcdpr.salvarRascunho(empresaDoRascunho, idDoRascunho, x);
+    p.catch((e: Error) => falhou('Não guardou o rascunho: ' + e.message));
+  };
+  useEffect(() => {
+    if (id !== 'novo') return;
+    pendente.current = rascunho;
+    if (relogioDoRascunho.current) clearTimeout(relogioDoRascunho.current);
+    relogioDoRascunho.current = setTimeout(() => {
+      relogioDoRascunho.current = null;
+      const x = pendente.current;
+      pendente.current = null;
+      if (x) gravarRascunho(x);
+    }, 1000);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a cada mudança do rascunho; o resto é lido na hora
+  }, [rascunho]);
+  useEffect(() => () => {
+    // a janela fechou: o que ainda não foi para o banco vai agora
+    if (relogioDoRascunho.current) clearTimeout(relogioDoRascunho.current);
+    relogioDoRascunho.current = null;
+    const x = pendente.current;
+    pendente.current = null;
+    if (id === 'novo' && x) gravarRascunho(x);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao fechar
+  }, []);
+  /** o rascunho virou lançamento: para de gravar e tira do banco */
+  const cancelarRascunho = () => {
+    if (relogioDoRascunho.current) clearTimeout(relogioDoRascunho.current);
+    relogioDoRascunho.current = null;
+    pendente.current = null;
+    if (empresaDoRascunho != null) repoLcdpr.excluirRascunho(empresaDoRascunho, idDoRascunho).catch((e: Error) => falhou('Não tirou o rascunho: ' + e.message));
+  };
 
   return {
     novo: id === 'novo',
@@ -155,6 +205,7 @@ export function useJanelaDoLancamento(id: number | 'novo', fechar: () => void, i
         trocarLancamentos([novo], falhou);
         if (novo.contaCred !== atual.contaCred) lembrarContasDe([novo], r.atual().config.contaCredoraPadrao).catch((e: Error) => falhou(e.message));
       } else {
+        cancelarRascunho();
         const criado: { l?: lcdpr.Lancamento } = {};
         const mes = lcdpr.dataDaCelula(rascunho.data).slice(0, 7);
         mudarMes(mes, m => {
