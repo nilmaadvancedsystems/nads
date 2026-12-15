@@ -729,7 +729,10 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
     },
     /** o mês aberto faz parte de um período prometido: para onde levar */
     irParaPeriodo: estendido && empresa ? comDep(caminhoDoExecutor(empresas.rotaDaEmpresa(empresa), estendido) + (idDelegada ? '?delegada=' + encodeURIComponent(idDelegada) : ''))
-      : !etapaDelegada && periodoDoMes && empresa ? comDep(caminhoDoExecutor(empresas.rotaDaEmpresa(empresa), periodoDoMes)) : null,
+      // quem entrou pela tarefa delegada de um mês (a etapa dela ou a tarefa em conjunto) fica no mês: o período prometido
+      // (o Em lote de outra pessoa) não vale para a tarefa dela, e levava para fora (15/12/2026, a Clara na 54 de 10/2026: o
+      // 10 ia para 08 a 10, a tarefa em conjunto de 10/2026 não valia lá e ela voltava para o início)
+      : !etapaDelegada && !idDelegada && listaDelegadas.carregadas && !soAsMinhas && periodoDoMes && empresa ? comDep(caminhoDoExecutor(empresas.rotaDaEmpresa(empresa), periodoDoMes)) : null,
     /** os meses para estender a Tarefa: depois do último, até o mês passado, sem passar de 24 meses no período */
     mesesParaEstender: meses.length ? t.competenciasRecentes(new Date(), 24).filter(c => !!t.estenderPeriodo(periodo, c)).reverse() : [],
     /**
