@@ -55,6 +55,8 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
     lidosDoDrive.current.set(a.id, { em: Date.now(), lido });
     return lido;
   }
+  const vmAgora = useRef(vm);
+  vmAgora.current = vm;
   const contaDa = (linha: Linha) => ({ nome: linha.nome, marca: linha.marca, conta: linha.numeroConta });
   /**
    * O arquivo que tem o mês dentro (Vitor, 07/12/2026, na 175: "mês 05 tá puxando o extrato do mês de abril"): os do nome do mês e, se
@@ -417,7 +419,15 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
           const jaEstaLa = r.situacao === 'achou' || r.situacao === 'varios' || r.candidatos.some(c => c.daCompetencia)
             ? [...(r.arquivo ? [r.arquivo] : []), ...r.candidatos.filter(c => c.daCompetencia)].some(c => x.arquivoDoBanco(c, conta))
             : false;
-          if (!substituir && !trocado && jaEstaLa) continue;
+          if (!substituir && !trocado && jaEstaLa) {
+            // o mês já está no Drive em mais de um arquivo (as partes "01-2026_parte1.pdf"…): não manda de novo, mas liga o mês ao
+            // que tem o mês dentro, para o ícone do Drive aparecer ao lado do importado (Vitor, 15/12/2026, na 429: Santander 01 a 03)
+            const doBanco = [...(r.arquivo ? [r.arquivo] : []), ...r.candidatos.filter(c => c.daCompetencia)].filter(c => x.arquivoDoBanco(c, conta));
+            const certo = doBanco.length ? await conferidoNoMes(linha, p.mes, doBanco.slice(0, 4)) : null;
+            // (o vm desta chamada é o de antes do import: espera a tela pegar o extrato e liga pelo vm de agora)
+            if (certo) { await new Promise(r => setTimeout(r, 1200)); vmAgora.current.ligarMesAoDrive(linha.id, p.mes, certo.arquivo); }
+            continue;
+          }
           const envio = await drive.enviarAoDrive({ nome: p.nome, bytes: p.bytes }, { competencia: p.mes, codigo, cliente, ...(substituir ? { substituir } : {}) });
           if (envio) setSubindo(x => ({ ...x, [linha.id + '|' + p.mes]: { envio, em: Date.now() } }));
           mandados.push(p.mes.slice(5) + '/' + p.mes.slice(0, 4) + (substituir ? ' (o do Drive vai para SUBSTITUÍDOS)' : ''));
