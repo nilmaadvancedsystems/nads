@@ -776,7 +776,7 @@ export function TarefaExtratos() {
   const ocupadoGeral = vm.ocupado || !!d.buscando || vm.bancos.some(b => b.extrato.lendo || b.razao.lendo);
   useCarregando(ocupadoGeral);
   // extrato e razão batendo no período: a linha vira só o selo Ok (sem botões, a setinha não abre)
-  const { ok: bancosOk, correcoes, situacoes, exportarFaltas, planilhaDasFaltas, loteDasFaltas, razaoVazioDe } = useBancosOk(vm, ponte, ocupadoGeral);
+  const { ok: bancosOk, correcoes, situacoes, exportarFaltas, planilhaDasFaltas, loteDasFaltas } = useBancosOk(vm, ponte, ocupadoGeral);
   // os requisitos para seguir (o botão de avançar da Tarefas só aparece com tudo pronto): cada banco Ok e, na
   // Conferência, Balancete, Entradas, Saídas, Tomados e (se presta serviço) Prestados importados
   // o balancete dinâmico é obrigatório na Importação (16/10/2026): ele monta a Tarefa
@@ -1160,24 +1160,9 @@ export function TarefaExtratos() {
               ) : <Movimento m={vm.movimentoDe(b.id)}
                 pdf={doDrive.length ? doDrive[doDrive.length - 1] : null} onPdf={visualizarDoDrive} competencia={vm.competencia} />)}
               {!ok && <PendenciasDoBanco itens={correcoes[b.id] || []} onGerar={() => exportarFaltas(b)}
-                importar={(() => {
-                  // o banco num lote por mês (15/12/2026, Vitor: "dois lotes diferentes: SANTANDER 10/2026, SANTANDER 11/2026"; "repete com os outros bancos"):
-                  // um botão por mês em que o razão veio vazio do Alterdata; o resto das pendências segue no botão de sempre
-                  const faltas = (correcoes[b.id] || []).filter(c => c.tipo === 'falta');
-                  const vazios = razaoVazioDe(b.id).filter(m => faltas.some(c => c.data.startsWith(m)));
-                  const resto = vazios.length ? '-' : undefined;
-                  const botao = (mes: string | undefined, rotulo?: string) => (
-                    <BotaoImportarNoAlterdata key={mes ?? 'todos'} codigo={s.codigo ?? null} empresa={s.nome} origem="bancos"
-                      lote={loteDasFaltas(b, mes)} rotulo={rotulo} banco={rotulo ? b.nome.replace(/banco do brasil/i, 'BB').replace(/ita[úu]/i, 'ITAU') : undefined}
-                      planilha={() => { const p = planilhaDasFaltas(b, mes); return p ? { bytes: creditor.planilhaDeImportacao(p.map(g => g.linha)), linhas: p.length } : null; }} />
-                  );
-                  return (
-                    <>
-                      {vazios.map(m => botao(m, m.slice(5) + '/' + m.slice(0, 4)))}
-                      {(!vazios.length || faltas.some(c => !vazios.includes(c.data.slice(0, 7)))) && botao(resto)}
-                    </>
-                  );
-                })()} />}
+                importar={<BotaoImportarNoAlterdata codigo={s.codigo ?? null} empresa={s.nome} origem="bancos"
+                  lote={loteDasFaltas(b)}
+                  planilha={() => { const p = planilhaDasFaltas(b); return p ? { bytes: creditor.planilhaDeImportacao(p.map(g => g.linha)), linhas: p.length } : null; }} />} />}
             </div>
           );
         })}
