@@ -203,29 +203,10 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, s
   const entradas = vm.linhas.filter(l => l.valor > 0).length;
   return (
     <>
-      <section className="card lt-painel">
-        <div className="lt-painel-progresso" data-tut="lt-progresso">
-          <span className="lt-painel-rotulo">Conciliação de {vm.rotuloDoMes.toLowerCase()} · {vm.banco.nome}{vm.banco.conta ? ' ' + vm.banco.conta : ''}</span>
-          <div className="lt-painel-numero">
-            <b className="num">{vm.prontas}</b><span>de {t.linhas} {t.linhas === 1 ? 'lançamento pronto' : 'lançamentos prontos'}</span>
-          </div>
-          <span className="lt-painel-barra" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={vm.percentual} aria-label="Lançamentos prontos">
-            <span style={{ width: vm.percentual + '%' }} />
-          </span>
-          <span className="lt-painel-status"><span className={'bolinha-sit ' + vm.situacao.classe} aria-hidden="true" />{vm.situacao.texto}</span>
-        </div>
-        <div className="lt-painel-total">
-          <span className="lt-painel-rotulo"><Icone nome="arrowDown" />Entrou</span>
-          <b className="num lt-entrada">R$ {vm.valor(t.entradas)}</b>
-          <small>{entradas} {entradas === 1 ? 'lançamento' : 'lançamentos'}</small>
-        </div>
-        <div className="lt-painel-total">
-          <span className="lt-painel-rotulo"><Icone nome="arrowUp" />Saiu</span>
-          <b className="num lt-saida">R$ {vm.valor(t.saidas)}</b>
-          <small>{t.linhas - entradas} {t.linhas - entradas === 1 ? 'lançamento' : 'lançamentos'}</small>
-        </div>
-        <div className="lt-painel-acoes">
-          <div className="lt-painel-botoes" data-tut="lt-exportar">
+      {/* só os botões (16/12/2026: "nao irei querer esses dados, apenas os dois botoes para limpar a interface"): os totais
+          seguem no rodapé da tabela e as contagens nos filtros; o texto do robô só aparece quando ele tem o que dizer */}
+      <div className="lt-acoes">
+          <div className="lt-acoes-botoes" data-tut="lt-exportar">
             {servidor.disponivel && !soSci && (
               <button type="button" className="btn btn-outline lt-atualizar" disabled={servidor.andando} onClick={servidor.atualizar}
                 title="Pede ao robô do Alterdata do servidor o razão e o balancete do mês: o que já está lançado no Alterdata fica em Fora">
@@ -253,10 +234,8 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, s
               { rotulo: 'Selecionar os não conciliados', icone: 'alert', onClick: vm.marcarRevisar },
             ]} />
           </div>
-          {servidor.texto && !soSci && <small className={'lt-painel-nota' + (servidor.comErro ? ' lt-nota-erro' : '')}>{servidor.texto}</small>}
-          <small className="lt-painel-nota">{vm.ultimaExportacao || (vm.razaoDoMes ? 'O razão do mês já foi importado: o que já está nele fica em Fora.' : 'Ainda não exportado neste mês.')}</small>
-        </div>
-      </section>
+          {servidor.texto && !soSci && <small className={'lt-acoes-nota' + (servidor.comErro ? ' lt-nota-erro' : '')}>{servidor.texto}</small>}
+      </div>
 
       <div className="tarefas-barra-topo lt-barra-registro">
         {marcadas > 0 ? (

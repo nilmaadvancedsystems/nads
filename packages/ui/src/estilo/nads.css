@@ -8573,27 +8573,9 @@ tr.lt-fora td,tr.lt-fora .lt-entrada,tr.lt-fora .lt-saida{color:var(--ink-muted)
    painel da conciliação (o quanto está pronto, o que entrou e saiu, a saída para o Alterdata) e a grade em duas partidas por
    lançamento, como o Mister: a faixa à esquerda na cor da situação, a conta como etiqueta (o código em destaque e o nome), o
    campo de digitar só onde falta a conta, os valores neutros e um fundo só para o par inteiro */
-.lt-painel{display:grid;grid-template-columns:minmax(260px,1.6fr) minmax(150px,1fr) minmax(150px,1fr) auto;gap:0;padding:0;margin-bottom:16px;overflow:hidden;}
-.lt-painel > div{padding:16px 20px;min-width:0;}
-.lt-painel > div + div{border-left:1px solid var(--border);}
-.lt-painel-rotulo{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-12);font-weight:500;color:var(--ink-muted);letter-spacing:.01em;}
-.lt-painel-rotulo svg{width:14px;height:14px;}
-.lt-painel-progresso{display:flex;flex-direction:column;gap:8px;}
-.lt-painel-numero{display:flex;align-items:baseline;gap:8px;}
-.lt-painel-numero b{font-size:28px;font-weight:700;line-height:1;letter-spacing:-.02em;}
-.lt-painel-numero span{color:var(--ink-muted);font-size:var(--fs-14);}
-.lt-painel-barra{display:block;height:6px;border-radius:2em;background:var(--surface-3);overflow:hidden;}
-.lt-painel-barra > span{display:block;height:100%;border-radius:2em;background:var(--success);transition:width .5s cubic-bezier(.23,1,.32,1);}
-.lt-painel-status{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-13);color:var(--ink);}
-.lt-painel-status .bolinha-sit{margin-right:0;}
-.lt-painel-total{display:flex;flex-direction:column;justify-content:center;gap:4px;}
-.lt-painel-total b{font-size:var(--fs-20);font-weight:600;letter-spacing:-.01em;}
-.lt-painel-total small{font-size:var(--fs-12);color:var(--ink-muted);}
-.lt-painel-acoes{display:flex;flex-direction:column;justify-content:center;align-items:flex-end;gap:8px;}
-.lt-painel-botoes{display:flex;align-items:center;gap:8px;}
-.lt-painel-nota{max-width:300px;font-size:var(--fs-12);color:var(--ink-muted);text-align:right;}
-@media (max-width:1100px){.lt-painel{grid-template-columns:1fr 1fr;}.lt-painel > div:nth-child(3){border-left:1px solid var(--border);}.lt-painel > div:nth-child(n+3){border-top:1px solid var(--border);}.lt-painel > div:nth-child(3){border-left:0;}.lt-painel-acoes{align-items:flex-start;}.lt-painel-nota{text-align:left;}}
-@media (max-width:620px){.lt-painel{grid-template-columns:1fr;}.lt-painel > div + div{border-left:0;border-top:1px solid var(--border);}}
+.lt-acoes{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin-bottom:12px;}
+.lt-acoes-botoes{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;}
+.lt-acoes-nota{font-size:var(--fs-12);color:var(--ink-muted);text-align:right;}
 
 .lt-barra-registro{margin-bottom:10px;}
 .busca-curta.lt-busca{width:280px;max-width:100%;}
@@ -8677,6 +8659,8 @@ tr.lt-fora td,tr.lt-fora .lt-entrada,tr.lt-fora .lt-saida{color:var(--ink-muted)
 .lt-registro tfoot td.fraco{font-weight:400;color:var(--ink-muted);}
 @container (max-width:1000px){.lt-registro .c-extra{width:140px;}.lt-registro .c-data{width:88px;}.lt-registro .c-conta{width:32%;}}
 .table-wrap.lt-registro-wrap{container-type:inline-size;}
+/* em tela estreita a tabela rola de lado: sem isto o Histórico ficava com 16px e cada lançamento virava uma linha gigante (16/12/2026) */
+@media (max-width:1200px){.table-wrap.lt-registro-wrap{overflow-x:auto;}.lt-registro{min-width:840px;}}
 /* o logo do banco no lugar do nome (18/11/2026: "coloque a logo do banco ao invés do nome"), na etiqueta e no menu da conta */
 .lt-etiqueta-logo{width:20px;height:20px;border-radius:5px;overflow:hidden;}
 .lt-etiqueta-logo .logo-img,.lt-etiqueta-logo svg{width:20px;height:20px;}
@@ -9058,7 +9042,7 @@ tr.lt-fora td,tr.lt-fora .lt-entrada,tr.lt-fora .lt-saida{color:var(--ink-muted)
 .ac-pessoa-nova input { flex: 1 1 160px; min-width: 0; }
 .ac-exige-senha { display: flex; gap: 10px; align-items: flex-start; margin-top: 8px; cursor: pointer; }
 .ac-exige-senha input { margin-top: 3px; }
-.lt-painel-nota.lt-nota-erro{color:var(--danger);}
+.lt-acoes-nota.lt-nota-erro{color:var(--danger);}
 .lt-atualizar .btn-spinner{width:14px;height:14px;}
 /* a conta do razão que o nads não achou, informada na linha (o botão Vitor; 19/11/2026) */
 .razao-informar{display:inline-flex;align-items:center;gap:4px;}
@@ -12338,7 +12322,7 @@ div.lt-cad-regra-topo > svg{width:18px;height:18px;flex:none;margin-top:2px;colo
 .lt-nota-ver-todas:hover{text-decoration:underline;}
 .lt-notas-grande-cabeca .num{text-align:right;}
 /* a entrada do Infinitus (16/12/2026: "coloca como uma lista de empresas"): o nome, a busca e a lista; um clique abre a empresa */
-.lt-entrada{padding-top:24px;}
+section.lt-entrada{padding-top:24px;}
 .lt-entrada-topo{display:flex;align-items:center;gap:16px;margin-bottom:14px;}
 .lt-entrada-logo{font-size:30px;color:var(--ink);margin-right:8px;}
 .lt-entrada-busca{flex:0 1 420px;}
