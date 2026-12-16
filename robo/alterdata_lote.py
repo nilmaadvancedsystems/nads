@@ -288,7 +288,7 @@ def campos_do_lote(principal, barra):
 
 def sim_do_00456(principal):
     """16/12/2026: o Vitor respondeu "Sim" à pergunta se o robô podia clicar Sim no aviso "Valor calculado a débito difere do
-    valor informado" para fechar o 00456 (aberto por engano). Vale só para esse lote, e para uma pergunta."""
+    valor informado" para FECHAR o 00456 (aberto por engano). Só é chamada logo depois do Fechar; no Liberar não vale."""
     if LOTE.zfill(5) != '00456':
         return
     m, _ = pergunta_na_frente(principal)
@@ -305,7 +305,6 @@ def sim_do_00456(principal):
 
 
 def fechar_lote(principal):
-    sim_do_00456(principal)   # a pergunta que já estava na tela
     barra = barra_do_lote(principal)
     if not barra:
         return
@@ -460,6 +459,8 @@ try:
     proc.trazer_para_frente(principal)
     time.sleep(.6)
 
+    if pergunta_na_frente(principal)[0]:   # uma pergunta que ficou na tela: Não é sempre seguro
+        responder_nao(principal)
     fechar_lote(principal)   # um lote que ficou aberto de antes
     w = abrir_tela(principal)
     buscar_lote(w)
