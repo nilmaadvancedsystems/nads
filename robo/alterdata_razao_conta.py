@@ -3034,8 +3034,11 @@ def editar_lancamento(h, ja_aberto=None):
         desistir('o crédito do lançamento não é a conta ' + cred_antes)
     passo('lançamento de ' + valor_pedido + ': débito ' + CONTA + ', crédito ' + cred_antes + ' → ' + cred_novo)
     pos = caixa(cred)
-    limpar_e_digitar(cred, cred_novo, 'conta credora')
-    time.sleep(1.5)
+    # só com o cursor dentro da caixa (16/12/2026, a 429: a devolução do 257 com o crédito em branco não recebeu o que se digitou)
+    erro = digitar_na_caixa(f, cred, cred_novo, 'conta credora')
+    if erro:
+        desistir(erro)
+    time.sleep(1)
     for m in mensagens():
         t = texto_da_mensagem(m)
         responder_nao(m)
