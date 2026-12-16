@@ -464,6 +464,18 @@ def apagar(principal, barra):
     while time.time() < limite and tela_de_confirmar(principal):
         time.sleep(2)
     time.sleep(4)
+    # a última confirmação do próprio apagar ("Confirma a exclusão dos Lançamentos?"): só aqui, do lote pedido e conferido
+    m, _ = pergunta_na_frente(principal)
+    if m and norm(texto(m)) == 'confirmacao':
+        b = botao_de(m, 'sim') or next((c for c in filhos(m) if norm(texto(c).replace('&', '')) == 'sim'), None)
+        if b:
+            fotografar('confirma')
+            clique('Sim, confirma a exclusão do lote ' + LOTE)
+            win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
+            limite = time.time() + 120
+            while time.time() < limite and pergunta_na_frente(principal)[0] == m:
+                time.sleep(2)
+            time.sleep(4)
     avisos_de_ok(principal, 'ao apagar')
     time.sleep(2)
     fotografar('depois')
