@@ -126,6 +126,25 @@ function linhasDoRazao(arquivo) {
   } catch (_) { return -1; }
 }
 const CLIQUE_MS = 700;
+
+// ---------- o revezamento (16/12/2026, Vitor: "revezar os apps, do Contábil, Fiscal e DP, dependendo da demanda") ----------
+// Os programas que cada pedido usa na tela. O tipo que não está aqui (SCI, olhar, abrir programa, Receita) roda sozinho.
+const PROGRAMAS = {
+  fiscal: ['fiscal'], integracaoContabil: ['fiscal'], lucrosReinf: ['fiscal'],
+  razaoConta: ['contabil'], balanceteDinamico: ['contabil'], balancetePeriodo: ['contabil'], balancete: ['contabil'], mensal: ['contabil'], importar: ['contabil'], substituirContas: ['contabil'],
+  rescisaoDp: ['dp'], feriasDp: ['dp'], folhaDp: ['dp'], inssFuncionarioDp: ['dp'], conferirRescisao: ['dp', 'contabil'],
+};
+/**
+ * Dois pedidos podem estar em andamento ao mesmo tempo (um só na tela)? Só de programas diferentes. Da mesma empresa, a exportação do
+ * Fiscal para o Contábil não anda junto com nada do Contábil: ela grava os lançamentos que o outro estaria lendo ou mexendo.
+ */
+function cabeJunto(a, b) {
+  if (!a.programas || !b.programas || a.programas.some(x => b.programas.includes(x))) return false;
+  if (a.codigo !== b.codigo) return true;
+  const exporta = (x, y) => x.tipo === 'integracaoContabil' && y.programas.includes('contabil');
+  return !exporta(a, b) && !exporta(b, a);
+}
+const vagaDe = (id, p) => { const tipo = (p && p.tipo) || 'balancete'; return { id, tipo, codigo: Number(p && p.codigo), programas: PROGRAMAS[tipo] || null, solto: false, querendo: null }; };
 // o teto que um roteiro pode pedir para o pedido inteiro (o razão grande, 09/12/2026): 60 min
 const MAX_PRAZO_MIN = 60;
 
@@ -187,11 +206,15 @@ function mensagemClara(classe, erros, extra) {
 
 function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, painel = null, limiteMs = 9 * 60 * 1000, apagarPasta = true,
   reabrirContabil = null, pausaMs = 30 * 60 * 1000, pausaSemTelaMs = 5 * 60 * 1000, pausaRemotoMs = 5 * 60 * 1000, pausado = () => false, parado = () => false, genteNoPc = null, genteNoPcMs = 5000, copiarPara = '',
-  limparTela = null, cancelarVerificarMs = 2000, esperaAbrirMs = 30 * 1000 }) {
+  limparTela = null, cancelarVerificarMs = 2000, esperaAbrirMs = 30 * 1000, revezar = true, aoSoltar = null }) {
   const fila = [];
+  // ocupado = a tela está com alguém (um pedido, ou a fila marcando os que esperam); atual = o pedido que está com ela
   let ocupado = false;
   let atual = null;
   const esperando = [];
+  // os pedidos em andamento (16/12/2026): no máximo dois, de programas diferentes; o que só espera o sistema solta a tela
+  const vagas = new Map();   // id → vagaDe()
+  const paradores = new Map();   // id → para na hora o roteiro dele
   // o ambiente: falhas seguidas, se já reabriu o Contábil nesta sequência, a pausa
   let falhasSeguidas = 0;
   let jaReabriu = false;
@@ -285,7 +308,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
         seq: antes ? antes.seq : ++seq,
       });
     }
-    if (atual === id) return;
+    if (atual === id || vagas.has(id)) return;
     if (!fila.includes(id)) fila.push(id);
     ordenar();
     setImmediate(proximo);
@@ -293,7 +316,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
   function saiu(id) {
     const i = fila.indexOf(id);
     if (i >= 0) fila.splice(i, 1);
-    if (atual !== id) ordem.delete(id);
+    if (atual !== id && !vagas.has(id)) ordem.delete(id);
   }
   /** "Passar na frente" (a Central dos robôs): o pedido que ainda espera vai antes dos outros; o que já está rodando não muda. */
   function naFrente(id) {
@@ -313,7 +336,12 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
   const marcadosPausa = new Set();
   async function proximo() {
     if (ocupado) return;
-    if (!fila.length) { while (esperando.length) esperando.shift()(); return; }
+    const querendo = () => [...vagas.values()].find(v => v.querendo);
+    const acabou = () => { if (!vagas.size) while (esperando.length) esperando.shift()(); };
+    // quem já está no meio e pede a tela de volta vem antes de começar outro (pausado pelo dono, espera o play)
+    if (querendo() && !pausado()) return darATela(querendo());
+    if (!fila.length) { acabou(); return; }
+    if (vagas.size >= 2) return;
     // pausado pela Central dos robôs: ninguém novo começa; retomar() põe a fila para andar de novo
     // (10/12/2026, o Vitor: "quando tiver com a requisição, deixa o cronômetro zerado pausado; terminei de usar, libero pra ele"):
     // os que esperam ficam marcados (uma vez) como "pausado pelo Vitor", com o cronômetro em zero; no play, começam do zero
@@ -321,7 +349,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       ocupado = true;
       for (const q of [...fila]) if (!marcadosPausa.has(q)) { marcadosPausa.add(q); await banco.atualizar(q, { esperandoContabil: PAUSADO_PELO_DONO, andamento: { pct: 0, etapa: PAUSADO_PELO_DONO, clique: '', em: agora() } }).catch(() => {}); }
       ocupado = false;
-      while (esperando.length) esperando.shift()();
+      acabou();
       return;
     }
     marcadosPausa.clear();
@@ -345,31 +373,81 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       ocupado = true;
       for (const q of [...fila]) if (!marcados.has(q)) { marcados.add(q); await banco.atualizar(q, camposEspera()).catch(() => {}); }
       ocupado = false;
-      while (esperando.length) esperando.shift()();
+      acabou();
       return;
     }
     ocupado = true;
-    const id = fila.shift();
+    const id = await escolher();
+    if (!id) {   // nada do que espera pode andar junto com o que está em andamento
+      ocupado = false;
+      if (querendo() || !vagas.size) setImmediate(proximo);
+      return;
+    }
     if (ordem.has(id)) ordem.get(id).voltou = false;
+    const vaga = vagaDe(id, await banco.ler(id).catch(() => null));
+    vagas.set(id, vaga);
     atual = id;
+    void rodarVaga(vaga);
+  }
+
+  /** O próximo: o primeiro da fila; com um em andamento (sem a tela), o primeiro que cabe junto dele. */
+  async function escolher() {
+    if (!vagas.size) return fila.shift() || null;
+    const outros = [...vagas.values()];
+    for (const q of [...fila]) {
+      const p = await banco.ler(q).catch(() => null);
+      if (!p || !outros.every(v => cabeJunto(v, vagaDe(q, p)))) continue;
+      const i = fila.indexOf(q);
+      if (i < 0) continue;
+      fila.splice(i, 1);
+      log('Alterdata: enquanto ' + outros.map(v => v.id).join(', ') + ' espera o sistema, começo', q);
+      return q;
+    }
+    return null;
+  }
+
+  async function rodarVaga(vaga) {
+    const id = vaga.id;
     try { await atender(id); } catch (err) {
       log('Alterdata: erro', id, err.message);
       if (painel) painel.erro('alterdata', 'O robô do Alterdata parou num pedido', err.message);
       await banco.atualizar(id, { status: 'erro', erro: 'o robô parou: ' + String(err.message).slice(0, 200), fimEm: agora() }).catch(() => {});
     }
-    if (reabrirAgora) {
+    vagas.delete(id);
+    if (reabrirAgora && !vaga.solto && ![...vagas.values()].some(v => !v.programas || v.programas.includes('contabil'))) {
       reabrirAgora = false;
       log('Alterdata: ' + FALHAS_PARA_REABRIR + ' pedidos seguidos sem a janela abrir; fechando e abrindo o Contábil uma vez');
       try { await reabrirContabil(); } catch (err) { log('Alterdata: não consegui reabrir o Contábil', err.message); }
     }
-    atual = null;
-    ocupado = false;
-    if (painel) painel.fazendo('alterdata', null);
+    // terminou sem a tela (cancelado, o prazo, o roteiro que caiu): a tela continua com quem está com ela
+    if (!vaga.solto) { atual = null; ocupado = false; }
+    if (painel && !vagas.size) painel.fazendo('alterdata', null);
     setImmediate(proximo);
   }
 
+  // ---------- a vez da tela ----------
+  /** O roteiro só está esperando o sistema: a tela fica livre para um pedido de outro programa. */
+  function soltou(v) {
+    if (!revezar || !v || v.solto || atual !== v.id) return;
+    v.solto = true; ocupado = false; atual = null;
+    if (aoSoltar) aoSoltar();
+    setImmediate(proximo);
+  }
+  /** Ele quer voltar a mexer: agora, se não tinha soltado; senão, quando a tela vagar. */
+  function querer(v, conceder) {
+    if (!v || !v.solto) { conceder(); return; }
+    v.querendo = conceder;
+    setImmediate(proximo);
+  }
+  function darATela(v) {
+    ocupado = true; atual = v.id; v.solto = false;
+    const conceder = v.querendo;
+    v.querendo = null;
+    log('Alterdata: a tela volta para o pedido', v.id);
+    conceder();
+  }
+
   // a barra suspensa do PC (07/12/2026): para na hora o roteiro que está rodando; null = nada, ou um que não pode parar no meio
-  let pararAgora = null;
 
   /**
    * O sistema fechado (10/12/2026, Vitor: "te ensinei a abrir um sistema se ele estiver fechado; tenta de novo a requisição depois
@@ -412,7 +490,14 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
         total += novo - teto; teto = novo;
         log('Alterdata: o roteiro pediu mais tempo: até ' + Math.round(novo / 60000) + ' min no total (' + Math.round((Date.now() - comeco) / 60000) + ' min até agora)');
       },
+      // o revezamento: soltou a tela; quer de volta (conceder avisa o roteiro). Esperando a vez, o prazo não conta
+      soltou: () => soltou(vagas.get(idDoPedido)),
+      querer: conceder => {
+        esperandoVez = true;
+        querer(vagas.get(idDoPedido), () => { esperandoVez = false; ultimoPasso = Date.now(); conceder(); });
+      },
     };
+    let esperandoVez = false;
     const prazo = new Promise(resolve => {
       // parado pelo Pausar da barra (08/12/2026), o tempo não conta
       // pausado pelo dono do PC (10/12/2026): o cronômetro fica zerado e parado (nenhum pedido cai por tempo pausado); no play,
@@ -433,6 +518,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
           log('Alterdata: play: o cronômetro do pedido começa do zero');
           if (idDoPedido) void banco.atualizar(idDoPedido, { inicioEm: new Date(agora).toISOString(), andamento: { pct: 0, etapa: 'continuando depois da pausa', clique: '', em: new Date(agora).toISOString() } }).catch(() => {});
         }
+        if (esperandoVez) { antes = agora; ultimoPasso = agora; relogio = setTimeout(olhar, Math.min(500, limiteMs)); return; }
         if (ultimoPasso > antes) { falta = limiteMs - (agora - ultimoPasso); total -= agora - antes; }
         else if (!parado()) { falta -= agora - antes; total -= agora - antes; }
         antes = agora;
@@ -448,15 +534,17 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // roteiro na hora (o sinal mata o Python); quem chamou limpa a tela
     const cancelou = new Promise(resolve => {
       if (!idDoPedido) return;
-      pararAgora = () => { ctl.abort(); resolve({ ok: false, cancelado: true, erro: 'cancelado' }); };
+      paradores.set(idDoPedido, () => { ctl.abort(); resolve({ ok: false, cancelado: true, erro: 'cancelado' }); });
       vigia = setInterval(() => {
         void banco.ler(idDoPedido).then(p => { if (p && p.status === 'cancelado') { ctl.abort(); resolve({ ok: false, cancelado: true, erro: 'cancelado' }); } }).catch(() => {});
       }, cancelarVerificarMs);
     });
     try {
       return await Promise.race([rodar(relatorio, args, typeof passo === 'function' ? andouUmPasso : passo, ctl.signal, clique, extra).catch(e => ({ ok: false, erro: e.message })), prazo, cancelou]);
-    } finally { clearTimeout(relogio); clearInterval(vigia); pararAgora = null; }
+    } finally { clearTimeout(relogio); clearInterval(vigia); paradores.delete(idDoPedido); }
   }
+
+  const programasDosOutros = id => [...new Set([...vagas.values()].filter(v => v.id !== id).flatMap(v => v.programas || []))];
 
   async function atender(id) {
     // pegar: de uma vez só (transação), passa de pendente a trabalhando nesta máquina; null = cancelado, já pego por outra
@@ -870,13 +958,13 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
       passo('não deu: limpo a tela e tento por outro caminho');
       log('Alterdata: segunda tentativa', rel, codigo, conta, id, String(r.erro).slice(0, 160));
       const antes = Array.isArray(r.diag) ? r.diag.slice(0, 12) : [];
-      if (limparTela) { try { await limparTela(); } catch (_) { /* segue */ } }
+      if (limparTela) { try { await limparTela(programasDosOutros(id)); } catch (_) { /* segue */ } }
       r = await comPrazo(balancete ? 'balancetePeriodo' : dinamico ? 'dinamicoPeriodo' : razaoConta ? 'razaoConta' : 'fiscal', { relatorio: rel, codigo, conta, inicio, fim, destino, pesquisa, caminho: 2 }, passo, clique, id);
       r.diag = ['1ª tentativa:', ...antes, '2ª tentativa:', ...(Array.isArray(r.diag) ? r.diag : [])].slice(0, 40);
     }
     if (razaoConta && fim !== fimDoPedido && !r.ok && !r.cancelado && r.semMovimento) {
       log('Alterdata: o mês seguinte não tem movimento; o razão de novo até', fimDoPedido, id);
-      if (limparTela) { try { await limparTela(); } catch (_) { /* segue */ } }
+      if (limparTela) { try { await limparTela(programasDosOutros(id)); } catch (_) { /* segue */ } }
       r = await comPrazo('razaoConta', { relatorio: rel, codigo, conta, inicio, fim: fimDoPedido, destino }, passo, clique, id);
     }
     // o razão que sai sem nenhum lançamento (03/12/2026: o 16702 da 237 veio vazio logo depois da importação, e o mesmo pedido de
@@ -887,7 +975,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
         passo('o razão veio sem nenhum lançamento: consulto e exporto de novo');
         log('Alterdata: razão vazio, de novo', codigo, conta, id);
         try { fs.rmSync(arq1, { force: true }); } catch (_) { /* segue */ }
-        if (limparTela) { try { await limparTela(); } catch (_) { /* segue */ } }
+        if (limparTela) { try { await limparTela(programasDosOutros(id)); } catch (_) { /* segue */ } }
         r = await comPrazo('razaoConta', { relatorio: rel, codigo, conta, inicio, fim, destino }, passo, clique, id);
         const arq2 = r.ok ? [r.arquivo, destino].find(x => x && fs.existsSync(x)) : '';
         if (arq2 && linhasDoRazao(arq2) === 0) { r.vazio = true; passo('o razão veio vazio duas vezes'); }
@@ -896,7 +984,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const fimP = await banco.ler(id);
     if (r.cancelado || (fimP && fimP.status === 'cancelado')) {
       // volta o Alterdata ao ponto de antes (fecha o que o roteiro abriu) e apaga a pasta do pedido
-      if (limparTela) { try { await limparTela(); } catch (err) { log('Alterdata: não limpei a tela depois de cancelar', err.message); } }
+      if (limparTela) { try { await limparTela(programasDosOutros(id)); } catch (err) { log('Alterdata: não limpei a tela depois de cancelar', err.message); } }
       try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ }
       await banco.atualizar(id, { andamento: { pct: 0, etapa: 'cancelado', clique: '', em: agora() } }).catch(() => {});
       log('Alterdata: cancelado no meio', id);
@@ -907,7 +995,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const classe = arquivo ? '' : classeDoErro([r.erro]);
     // deu errado: o Alterdata volta ao ponto de antes (17/11/2026: a consulta e o aviso que ficavam abertos travavam o próximo);
     // com alguém usando a tela, nada é fechado debaixo da pessoa
-    if (!arquivo && !r.semMovimento && limparTela && classe !== 'remoto' && !/não mexi/.test(String(r.erro || ''))) { try { await limparTela(); } catch (err) { log('Alterdata: não limpei a tela depois do erro', err.message); } }
+    if (!arquivo && !r.semMovimento && limparTela && classe !== 'remoto' && !/não mexi/.test(String(r.erro || ''))) { try { await limparTela(programasDosOutros(id)); } catch (err) { log('Alterdata: não limpei a tela depois do erro', err.message); } }
     if ((classe === 'remoto' || classe === 'semTela') && aposFalhaDeAmbiente(classe, Number(p.esperas || 0)) === 'esperar') {
       try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ }
       await banco.atualizar(id, { status: p.status === 'pendentePc' ? 'pendentePc' : 'pendente', onde: '', esperas: Number(p.esperas || 0) + 1, ...camposEspera(), erro: '', fimEm: '' });
@@ -1546,20 +1634,21 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     atual: () => atual,
     pausada: () => emPausa(),
     /** dá para parar no meio o que está rodando? (a importação não: pode já ter gravado) */
-    podeParar: () => !!pararAgora,
-    /** para agora o que está rodando, como o Cancelar do nads, sem esperar a próxima leitura do banco */
+    podeParar: () => paradores.size > 0,
+    /** para agora o que está em andamento, como o Cancelar do nads, sem esperar a próxima leitura do banco */
     async pararAtual() {
-      const id = atual, parar = pararAgora;
-      if (!id || !parar) return false;
-      await banco.atualizar(id, { status: 'cancelado', erro: 'parado no PC', fimEm: agora() }).catch(() => {});
-      if (pararAgora === parar) parar();
-      return true;
+      const alvos = [...paradores];
+      for (const [id, parar] of alvos) {
+        await banco.atualizar(id, { status: 'cancelado', erro: 'parado no PC', fimEm: agora() }).catch(() => {});
+        if (paradores.get(id) === parar) parar();
+      }
+      return alvos.length > 0;
     },
     /** se um pedido está com o robô agora (o diagnóstico da tela espera) */
-    ocupado: () => ocupado,
+    ocupado: () => ocupado || vagas.size > 0,
     /** resolve quando a fila esvazia e nada está rodando (o teste usa) */
-    ocioso: () => (!ocupado && (!fila.length || emPausa()) ? Promise.resolve() : new Promise(r => esperando.push(r))),
+    ocioso: () => (!ocupado && !vagas.size && (!fila.length || emPausa()) ? Promise.resolve() : new Promise(r => esperando.push(r))),
   };
 }
 
-module.exports = { criarFilaAlterdata, exclusaoDoSciInvalida, periodo, pastaVazia, classeDoErro, mensagemClara, RELATORIOS_FISCAIS };
+module.exports = { criarFilaAlterdata, cabeJunto, exclusaoDoSciInvalida, periodo, pastaVazia, classeDoErro, mensagemClara, RELATORIOS_FISCAIS };

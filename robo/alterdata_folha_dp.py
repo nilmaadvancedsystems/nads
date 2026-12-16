@@ -303,7 +303,7 @@ def abrir_relatorios(dp):
         falhar('o DP ficou "Não está respondendo" por 4 min')
     n = proc.tirar_outros_da_frente(dp, log=lambda t: None)
     if n:
-        passo('minimizei ' + str(n) + ' janela(s) de outro programa do Alterdata que estava(m) na frente do DP')
+        passo('o DP na frente, sem minimizar os outros programas')
     win32gui.ShowWindow(dp, win32con.SW_MAXIMIZE)
     proc.trazer_para_frente(dp)
     time.sleep(.6)

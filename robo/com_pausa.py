@@ -65,6 +65,11 @@ class Pausa:
     def pausado(self):
         return os.path.exists(self.arquivo)
 
+    def sem_a_tela(self):
+        """O roteiro soltou a tela (alterdata_vez): ela é do outro pedido, e a pausa não guarda nem devolve lugar nenhum."""
+        m = sys.modules.get('alterdata_vez')
+        return bool(m and m.SOLTA['sim'])
+
     def vigiar_uma_vez(self):
         """Guarda onde o robô está enquanto ninguém mexe: a janela que ainda abria quando a pessoa pausou também vale."""
         with self.trava:
@@ -75,8 +80,10 @@ class Pausa:
                 return
             if self.parado_desde is None:
                 self.parado_desde = agora
-                if not self.pendente:
+                if not self.pendente and not self.sem_a_tela():
                     self.pendente, self.mexeu, self.mexeu_nela, self.foto = True, False, False, self.api.foto()
+                return
+            if self.sem_a_tela():
                 return
             # o clique no próprio Pausar ainda está descendo no começo
             if agora - self.parado_desde > 0.5 and self.api.alguem_mexeu():
@@ -108,7 +115,7 @@ class Pausa:
     def pausar_pelo_iniciar(self):
         """O menu Iniciar aberto pela pessoa, ou o mouse e o teclado dela: pausa de verdade (o alterdata.js também grava a pausa
         ao ler a linha) até o Continuar."""
-        if self.pausado():
+        if self.pausado() or self.sem_a_tela():
             return False
         mexendo = self.mexendo_agora()
         if not mexendo and not self.api.menu_iniciar():
@@ -157,6 +164,12 @@ class Pausa:
         return True
 
     def portao(self):
+        if self.sem_a_tela():
+            while self.pausado():
+                self.vigiar_uma_vez()
+                self.dormir(0.05)
+            self.vigiar_uma_vez()
+            return
         self.pausar_pelo_iniciar()
         if self.pausado():
             if self.api.menu_aberto():

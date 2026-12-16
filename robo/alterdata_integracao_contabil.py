@@ -31,6 +31,7 @@ import alterdata_abrir as abrir  # noqa: E402
 import alterdata_faixa as fx  # noqa: E402
 import alterdata_processo as proc  # noqa: E402
 import alterdata_tela as tela  # noqa: E402
+import alterdata_vez as vez  # noqa: E402
 
 sys.stdout.reconfigure(encoding='utf-8')
 LOTE = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--lote=')), '').strip()
@@ -226,6 +227,7 @@ def e_do_robo(h):
 
 
 def falhar(motivo):
+    vez.pegar(PRINCIPAL.get('h'))   # a foto e o fechar só com a tela
     f = foto('integracao-parou')
     # depois do botão final o Fiscal pode estar gravando: a janela fica como está
     if ABRI['sim'] and not ABRI['apertou']:
@@ -573,6 +575,9 @@ try:
     terminou, avisos, centralizou = False, 0, 0
     while time.time() < desde + 8 * 60 and not terminou:
         time.sleep(1)
+        # exportando há um tempo sem perguntar nada: a tela fica para outro programa (os avisos daqui se respondem sem mouse)
+        if time.time() - desde > 12 and not mensagens():
+            vez.soltar()
         for m in mensagens():
             # "a empresa é Centralizadora, deseja seus resultados centralizados?": Sim para Todos (Vitor, 16/12/2026). O texto nem
             # sempre se lê: a pergunta se conhece pelos botões "para Todos"; lido outro texto, não responde.
@@ -582,14 +587,14 @@ try:
                 if (' / ' in t and 'centraliz' not in norm(t)) or centralizou >= 3:
                     falhar('o Fiscal perguntou alguma coisa (veja a foto): ' + t + ' (não respondi; ensine a resposta)')
                 centralizou += 1
-                diag('a pergunta da centralizadora, Sim para Todos: ' + t + ' (foto ' + os.path.basename(foto('integracao-centralizar-' + str(centralizou))) + ')')
+                diag('a pergunta da centralizadora, Sim para Todos: ' + t + ' ' + ('' if vez.solta() else '(foto ' + os.path.basename(foto('integracao-centralizar-' + str(centralizou))) + ')'))
                 apertar(todos, 'Sim para Todos')
                 continue
             ok = botao(m, 'OK')
             if not ok or botao(m, 'Sim', 'Não'):
                 falhar('o Fiscal perguntou alguma coisa (veja a foto): ' + texto_da_mensagem(m) + ' (não respondi; ensine a resposta)')
             avisos += 1
-            diag('o Fiscal avisou: ' + texto_da_mensagem(m) + ' (foto ' + os.path.basename(foto('integracao-aviso-' + str(avisos))) + ')')
+            diag('o Fiscal avisou: ' + texto_da_mensagem(m) + ('' if vez.solta() else ' (foto ' + os.path.basename(foto('integracao-aviso-' + str(avisos))) + ')'))
             apertar(ok, 'OK')
         if mensagens():
             continue
@@ -599,6 +604,7 @@ try:
         terminou = avisos > 0 and (not w or bool(bf and win32gui.IsWindowEnabled(bf) and not (be and win32gui.IsWindowEnabled(be))))
         if not terminou and avisos and be and win32gui.IsWindowEnabled(be):
             falhar('o Fiscal avisou e não seguiu (veja a foto)')
+    vez.pegar(janela() or PRINCIPAL.get('h'))
     if not terminou:
         falhar('não terminou em 8 min')
     time.sleep(1)

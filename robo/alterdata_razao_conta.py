@@ -27,6 +27,7 @@ from pywinauto import Desktop, keyboard, mouse
 sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # o -I tira a pasta do roteiro do caminho
 import alterdata_processo as proc  # noqa: E402
+import alterdata_vez as vez  # noqa: E402
 
 # o "só consultar" (Vitor, 02/12/2026, ensinando do zero: "ir em lançamentos, selecionar empresa, conta, período e pesquisar, faz
 # isso e para"): preenche, clica em Consultar e para com a tela aberta, sem exportar e sem fechar nada (nem no erro)
@@ -415,6 +416,7 @@ def atualizar_consulta(h):
 
 
 def falhar(motivo):
+    vez.pegar(FORM['h'] or JANELA['h'])   # a foto e o fechar só com a tela
     try:
         if FORM['h'] and win32gui.IsWindow(FORM['h']):
             contar_tela(FORM['h'], 'a tela quando parou')
@@ -3119,11 +3121,15 @@ def esperar_contabil_livre(oque, limite_s=240):
             if not avisou:
                 passo('esperando o Contábil terminar de ' + oque)
                 avisou = True
+            if time.time() - comeco > 20:
+                vez.soltar()   # só esperando: outro programa pode usar a tela
         else:
             livres += 1
             if livres >= 2:
+                vez.pegar(JANELA['h'] or FORM['h'])
                 return True
         time.sleep(.7)
+    vez.pegar(JANELA['h'] or FORM['h'])
     diag('o Contábil ainda ocupado depois de ' + str(limite_s) + ' s (' + oque + ')')
     return False
 
@@ -3255,7 +3261,10 @@ def exportar(h):
             if not avisou_demora:
                 passo('a planilha é grande: esperando o Contábil terminar de gravar')
                 avisou_demora = True
+        if time.time() - inicio_salvar > 30 and not mensagens():
+            vez.soltar()   # gravando o Excel há um tempo: a tela fica para outro programa
         for m in mensagens():
+            vez.pegar(JANELA['h'] or FORM['h'])
             diag('depois do Salvar, o Contábil perguntou: ' + texto_da_mensagem(m))
             responder_nao(m)
             time.sleep(.8)
@@ -3266,6 +3275,7 @@ def exportar(h):
             tamanhos.append(t)
             if t > 0 and tamanhos[-2:] == [t, t] and not contabil_ocupado(1):
                 break
+    vez.pegar(JANELA['h'] or FORM['h'])
     if not novo or os.path.getsize(novo) <= 0:
         falhar('a planilha não apareceu na pasta depois do Salvar')
     return novo
