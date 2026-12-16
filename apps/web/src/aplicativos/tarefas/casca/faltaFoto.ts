@@ -4,6 +4,7 @@
 import { usePopupSozinho } from '../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../comum/novidades';
 import { useAcesso } from '../dados/repo';
+import { useEffect, useState } from 'react';
 import { fecharCentralDeNotificacoes } from './mesa/estadoDoPopup';
 import { usePopupDeTeste } from './popupsDeTeste';
 
@@ -16,7 +17,14 @@ export function useFaltaFoto(): boolean {
   const sozinho = usePopupSozinho();
   const exemplo = usePopupDeTeste() === 'foto-aviso';
   const acesso = useAcesso();
-  // só depois de a equipe carregar: antes disso ninguém tem foto e o aviso piscaria para todos
-  const semFoto = acesso.equipe().carregada && !acesso.minhaFoto();
-  return exemplo || (ligado && sozinho && semFoto);
+  const semFoto = ligado && sozinho && acesso.faltaMinhaFoto();
+  // só depois de 2,5 s sem foto: o cadastro guardado no navegador pode ser o de antes da foto, e a janela não pode piscar
+  // nem voltar para quem já colocou ("cuidado pra nao repetir")
+  const [firme, setFirme] = useState(false);
+  useEffect(() => {
+    if (!semFoto) { setFirme(false); return; }
+    const t = setTimeout(() => setFirme(true), 2500);
+    return () => clearTimeout(t);
+  }, [semFoto]);
+  return exemplo || (semFoto && firme);
 }

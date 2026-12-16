@@ -41,6 +41,8 @@ export interface RepoAcesso {
   registrarAlteracao(acao: usuarios.AcaoDoRegistro, detalhe: string): void;
   /** a foto de perfil de quem está logado (a mesma do Entregas: usuarios.fotoPerfil), ao vivo */
   minhaFoto(): string | null;
+  /** quem entrou tem cadastro ativo na equipe e ainda está sem foto (a janela obrigatória, 16/12/2026) */
+  faltaMinhaFoto(): boolean;
   /** troca (ou tira, com null) a foto de perfil de quem está logado */
   salvarMinhaFoto(foto: string | null): Promise<void>;
   /** o nads de quem está logado está aberto agora (nadsPresenca/{uid}.vistoEm): quem está online, em Usuários */
@@ -132,6 +134,7 @@ export function criarAcessoMemoria(quem: () => { nome: string } | null): RepoAce
     async salvarSexo(uid, sexo) { if (sexo) docs[uid].sexo = sexo; else delete docs[uid].sexo; mudou(); },
     registrarAlteracao() { /* nos exemplos não há registro */ },
     minhaFoto: () => Object.values(docs).find(d => d.nome === quem()?.nome)?.fotoPerfil || null,
+    faltaMinhaFoto: () => { const d = Object.values(docs).find(x => x.nome === quem()?.nome); return !!d && !d.fotoPerfil; },
     async marcarPresenca() {
       const d = Object.values(docs).find(x => x.nome === quem()?.nome);
       if (d) { d.nadsVistoEm = agora(); mudou(); }

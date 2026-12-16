@@ -213,6 +213,8 @@ export function criarAcessoFirestore(quem: () => Quem): RepoAcesso {
     },
     async salvarSexo(uid, sexo) { await updateDoc(doc(db, 'usuarios', uid), { sexo: sexo ?? deleteField() }); },
     minhaFoto: () => { ouvir(); const q = quem(); return (q && equipe.docs[q.uid]?.fotoPerfil) || null; },
+    // sem o cadastro na equipe (não carregou, ou não é da equipe) nunca falta: não haveria onde gravar a foto
+    faltaMinhaFoto: () => { ouvir(); const q = quem(); const d = q && equipe.docs[q.uid]; return !!d && d.ativo !== false && !d.fotoPerfil; },
     // as regras deixam o dono mexer na própria foto (usuarios/{uid}.fotoPerfil), como as Configurações do Entregas
     async salvarMinhaFoto(foto) {
       const q = quem();

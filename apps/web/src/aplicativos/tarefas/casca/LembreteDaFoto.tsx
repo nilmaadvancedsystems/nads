@@ -1,5 +1,5 @@
 // A janela da foto de perfil (Vitor, 10/12/2026: "coloca lembrete de foto de perfil, para quem nao possui ainda"; e em
-// 16/12/2026 ela passou a ser obrigatória: "Coloca uma popup fixa"): só no modo desenvolvedor (a novidade 'lembrete-da-foto').
+// 16/12/2026 ela passou a ser obrigatória: "Coloca uma popup fixa"; liberada no mesmo dia, a novidade 'lembrete-da-foto').
 // Quem ainda não tem foto vê a janela e não sai dela (sem "Agora não", sem Esc, sem clicar fora) até a foto ser salva.
 import { Icone, useJanela, useRetorno } from '@nads/ui';
 import { useRef, useState } from 'react';
