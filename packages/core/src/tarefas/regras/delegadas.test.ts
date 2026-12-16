@@ -784,3 +784,19 @@ describe('a tarefa em conjunto: quem criou marca outras pessoas para ver (08/12/
     expect(problemaDaTarefa(rascunho({ participantes: muitas.slice(1) }))).toBe('');
   });
 });
+
+describe('os botões na tarefa em conjunto (acoesDeQuem)', () => {
+  const p = (uid: string) => ({ uid, nome: uid });
+  const t = { status: 'pendente' as const, anexos: [], criadaPor: p('ana'), responsavel: p('bia'), participantes: [p('caio')] };
+  const ids = (uid: string, ligado = true, x: typeof t = t) => d.acoesDeQuem(x, uid, '2026-12-16T13:00:00.000Z', ligado).map(a => a.id);
+
+  it('quem criou, o responsável e o incluído iniciam e concluem', () => {
+    for (const uid of ['ana', 'bia', 'caio']) expect(ids(uid)).toEqual(['iniciar', 'concluir']);
+  });
+  it('quem não está na tarefa não tem botão', () => expect(ids('duda')).toEqual([]));
+  it('desligada, ou sem conjunto, só o responsável', () => {
+    expect(ids('caio', false)).toEqual([]);
+    expect(ids('ana', true, { ...t, participantes: [] })).toEqual([]);
+    expect(ids('bia', false)).toEqual(['iniciar', 'concluir']);
+  });
+});

@@ -84,7 +84,7 @@ export function ListaDoInicio({ documentos = false, lista: qual = 'minhas', busc
                       <td className="ini-marca" onClick={e => e.stopPropagation()}>
                         {/* a Caixinha da etapa (o catálogo): vazia conclui; a concluída fica marcada (Vitor, 13/11/2026: "Melhora esse check") */}
                         {/* a tarefa em conjunto em que a pessoa só foi marcada: o olho, sem caixinha para concluir (08/12/2026) */}
-                        {l.soVe && l.status.valor !== 'concluida' ? <span className="tdl-so-ve" title="Marcaram você para ver esta tarefa"><Icone nome="olho" /></span> : concluir
+                        {l.soOlha && l.status.valor !== 'concluida' ? <span className="tdl-so-ve" title="Marcaram você para ver esta tarefa"><Icone nome="olho" /></span> : concluir
                           ? <button type="button" className="subnav-caixa vazia" title="Concluir" aria-label={'Concluir ' + l.titulo} onClick={() => vm.fazerAcao(l.id, concluir.status)} />
                           : <span className={'subnav-caixa ' + (l.status.valor === 'concluida' ? 'marcada' : 'vazia')} aria-hidden="true">{l.status.valor === 'concluida' && <Icone nome="check" />}</span>}
                       </td>

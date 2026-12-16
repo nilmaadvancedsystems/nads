@@ -1,7 +1,7 @@
 // Os avisos do "Chamar na mesa" para o supervisor (Vitor, 10/12/2026: "Vai fazer um barulho para o supervisor daquele júnior, ou
 // o navegador vai ficar piscando, para quem não tem fone"). O que uma página consegue fazer, tudo junto:
 //   - o som (dois toques, pelo Web Audio, sem arquivo), que repete enquanto ninguém responde;
-//   - a aba piscando: o título e o ícone da aba trocam a cada segundo;
+//   - a aba piscando: o título e o ícone da aba trocam devagar, num compasso;
 //   - a notificação do sistema (Windows e Mac), que fica na tela até clicar (requireInteraction);
 //   - o número no ícone do app instalado (navigator.setAppBadge: no Dock do Mac e na barra de tarefas do Windows);
 //   - o window.focus(), que no Windows faz a janela piscar na barra de tarefas quando o navegador deixa.
@@ -91,6 +91,9 @@ export function tocar(id?: IdDoSom): void {
 
 // ---------- a aba piscando ----------
 
+/** Quanto dura cada lado da piscada (Vitor, 16/12/2026: "tá muito rápido, deixa mais compassado e devagar"; era 0,9 s). */
+const PISCADA_MS = 2500;
+
 let pisca: { relogio: number; titulo: string; icone: string | null; texto: string } | null = null;
 // quem pediu para piscar (a mesa e o sino das notificações; 10/12/2026): para só quando nenhum pede mais; o texto é o do último
 const pedidos = new Map<string, string>();
@@ -128,7 +131,7 @@ export function piscarAba(texto: string, dono = 'mesa'): void {
     document.title = ligado ? '🔔 ' + estado.texto : estado.titulo;
     const l = iconeDaAba();
     if (l && alerta) l.href = ligado ? alerta : estado.icone || l.href;
-  }, 900);
+  }, PISCADA_MS);
 }
 
 /** Para de piscar e devolve o título e o ícone (se outro ainda pede, segue com o texto dele). */

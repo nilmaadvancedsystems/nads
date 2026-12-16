@@ -18,7 +18,6 @@ import { NotificacoesDoInicio } from './partes/NotificacoesDoInicio';
 import { PainelDoInicio } from './partes/PainelDoInicio';
 import { BotoesDasNotificacoes } from './partes/ReunioesDoInicio';
 import { OQueCriar } from './partes/OQueCriar';
-import { DadosDeTesteDoInicio } from './DadosDeTesteDoInicio';
 import { useInicio } from './useInicio';
 import { useInicioNovo } from './useInicioNovo';
 
@@ -72,7 +71,6 @@ export function InicioNovo() {
         {/* no Painel, sem a busca (Vitor, 10/12/2026: "tira essa barra de pesquisa, pode remover"); só no dev */}
         {!(semBuscaNoPainel && vm.aba === 'painel') && <BuscaDoInicio vm={vm} />}
         {vm.exemplos && <span className="badge badge-neutral">Exemplos</span>}
-        {mural.dev && <DadosDeTesteDoInicio teste={mural.teste} />}
         {/* a planilha antes dos botões: o botão principal sempre por último (Vitor, 13/11/2026: "Deixa o excel antes do botao
             principal, sempre botao principal por ultimo") */}
         <span ref={setLugarDoFim} className="ini-topo-lugar" />

@@ -24,16 +24,23 @@ export function useFelizNadstalDaVez() {
   const [aberta, setAberta] = useState(false);
   const decidiu = useRef(false);
   useEffect(() => {
-    if (decidiu.current || dev || !equipe.carregada || !pessoa || !doc) return;
+    // com os dados de exemplo nada é gravado (a tela voltaria a cada recarga): não abre sozinha (16/12/2026: "toda vez
+    // aparecendo esses avisos")
+    if (decidiu.current || dev || repo.exemplos || !equipe.carregada || !pessoa || !doc) return;
     // o tema de Natal na tela (a mesma regra que põe a classe natal no <html>: comum/natal.ts)
     if (!natalNaTela()) return;
     decidiu.current = true;
     const ano = new Date().getFullYear();
-    if (Number(doc.felizNadstalVisto) === ano) return;
+    // também fica neste navegador: o cadastro guardado pode ser o de antes de marcar, ou a gravação falhar
+    const chave = 'nads|feliz-nadstal|' + email;
+    let aqui = false;
+    try { aqui = localStorage.getItem(chave) === String(ano); } catch { /* sem armazenamento: vale o da conta */ }
+    if (aqui || Number(doc.felizNadstalVisto) === ano) return;
     setAberta(true);
+    try { localStorage.setItem(chave, String(ano)); } catch { /* idem */ }
     // grava já ao abrir: se a pessoa recarregar no meio, não vê de novo
     void repo.marcarFelizNadstalVisto(ano).catch(() => { /* sem gravar, aparece de novo na próxima entrada */ });
-  }, [dev, equipe.carregada, pessoa, doc, repo]);
+  }, [dev, equipe.carregada, pessoa, doc, repo, email]);
   const fechar = useCallback(() => setAberta(false), []);
   return { aberta, apelido: pessoa?.nome.split(' ')[0], sexo: pessoa?.sexo ?? null, fechar };
 }

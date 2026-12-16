@@ -322,7 +322,7 @@ function TarefaEmConjunto({ vm, so }: { vm: Vm; so: boolean }) {
   if (vm.delegarVarios) return null;
   // só quem está na tarefa (Vitor, 15/12/2026: "aparece as fotos de todo mundo na tarefa, não somente de clara"): quem criou, o de quem faz e os marcados; a equipe toda não aparece
   const pessoas = c.pessoas.filter(p => p.marcada);
-  const texto = <span className="tdl-conjunto-texto"><b>Tarefa em conjunto</b><span>{so ? 'Quem vê esta tarefa' : 'Marque quem mais vai ver esta tarefa'}</span></span>;
+  const texto = <span className="tdl-conjunto-texto"><b>Tarefa em conjunto</b><span>{c.mexe ? (so ? 'Quem está nesta tarefa' : 'Marque quem mais vai fazer esta tarefa') : so ? 'Quem vê esta tarefa' : 'Marque quem mais vai ver esta tarefa'}</span></span>;
   return (
     <section className={'tdl-conjunto' + (c.ligado ? ' ligada' : '')} aria-label="Tarefa em conjunto">
       {so ? <div className="tdl-conjunto-topo"><span className="tdl-conjunto-icone"><Icone nome="equipe" /></span>{texto}</div> : (

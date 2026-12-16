@@ -1338,7 +1338,7 @@ service cloud.firestore {
     // quem está logado é quem criou ou o responsável da tarefa (a regra dos pedaços olha a tarefa, que precisa existir)
     function daTarefaDelegada(id) {
       let t = get(/databases/$(database)/documents/nadsTarefasDelegadas/$(id)).data;
-      return t.criadaPor.uid == request.auth.uid || t.responsavel.uid == request.auth.uid;
+      return t.criadaPor.uid == request.auth.uid || t.responsavel.uid == request.auth.uid || request.auth.uid in t.get('pessoas', []);
     }
     match /nadsTarefasDelegadas/{id} {
       allow read: if membroNoNads();
@@ -1354,11 +1354,14 @@ service cloud.firestore {
         && (resource.data.criadaPor.uid == request.auth.uid || request.resource.data.get('participantes', []) == resource.data.get('participantes', []))
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['titulo', 'descricao', 'cliente', 'clientes', 'prioridade', 'prazo', 'prazoHora', 'status',
           'responsavel', 'pessoas', 'concluidaEm', 'atualizadaEm', 'pareceres', 'historico', 'anexos', 'etapaDelegada', 'visualizadaEm', 'entrega', 'links', 'participantes', 'lembreteMin']);
-      // quem só participa da tarefa em conjunto marca o item do checklist dele (que mora na descrição; 11/12/2026)
+      // quem foi incluído na tarefa em conjunto mexe nela (16/12/2026): o nome, os detalhes, os anexos, os links, o parecer e
+      // o status. O prazo, a prioridade, os clientes, o responsável e os marcados não. Na concluída, só o parecer
       allow update: if membroNoNads()
-        && request.auth.uid in resource.data.pessoas && resource.data.status != 'concluida'
+        && request.auth.uid in resource.data.pessoas
         && tarefaDelegadaValida(request.resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['descricao', 'historico', 'atualizadaEm']);
+        && (resource.data.status != 'concluida'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['titulo', 'descricao', 'status', 'concluidaEm', 'atualizadaEm', 'pareceres', 'historico', 'anexos', 'links'])
+            || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pareceres', 'historico', 'atualizadaEm']));
       allow delete: if membroNoNads() && (resource.data.criadaPor.uid == request.auth.uid || ehAdmin());
       match /partes/{parte} {
         allow read: if membroNoNads();
