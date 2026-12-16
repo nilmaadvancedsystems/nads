@@ -67,10 +67,11 @@ export function useFolhaDoLcdpr() {
     },
     voltar: () => setMarcando(false),
     resumo: escolhidos.map(linha),
-    /** as guias escolhidas: o valor para conferir ou digitar */
-    guias: escolhidos.filter(i => lcdpr.TIPOS_DA_FOLHA[i.tipo].guia).map(i => ({
+    /** os pagamentos escolhidos: o valor para conferir, digitar ou corrigir (16/12/2026: a folha também é corrigível) */
+    guias: escolhidos.map(i => ({
       id: i.id, nome: linha(i).nome, valor: valores[i.id] ?? (i.valor ? formatos.brl(i.valor) : ''),
-      dica: i.tipo === 'inss' ? 'O valor da DARF paga.' : i.conferir ? 'Teve rescisão ou ajuste nesse mês: confira na guia.' : 'Só o FGTS, sem o consignado que vem junto na guia.',
+      dica: !lcdpr.TIPOS_DA_FOLHA[i.tipo].guia ? 'Valor lido do DP. Corrija se estiver errado.'
+        : i.tipo === 'inss' ? 'O valor da DARF paga.' : i.conferir ? 'Teve rescisão ou ajuste nesse mês: confira na guia.' : 'Só o FGTS, sem o consignado que vem junto na guia.',
     })),
     setValor: (id: string, v: string) => setValores(x => ({ ...x, [id]: v })),
     total: formatos.reais(escolhidos.reduce((t, i) => t + valorDe(i), 0)),
