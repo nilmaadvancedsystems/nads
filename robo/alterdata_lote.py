@@ -123,7 +123,27 @@ def da_classe(principal, cls):
     return next((h for h in janelas(principal) if classe(h) == cls), None)
 
 
-def clicar_em(x, y, oque, duplo=False):
+def e_da_tela(w, x, y):
+    """O ponto é da tela w? (a de trás não recebe o clique: em 16/12/2026 o duplo clique foi parar na tela inicial)"""
+    try:
+        h = win32gui.WindowFromPoint((x, y))
+        while h:
+            if h == w:
+                return True
+            h = win32gui.GetParent(h)
+    except Exception:
+        pass
+    return False
+
+
+def clicar_em(w, x, y, oque, duplo=False):
+    """Só clica se o ponto for da tela: senão, traz ela para a frente; continuando coberta, para sem clicar."""
+    if not e_da_tela(w, x, y):
+        proc.trazer_para_frente(w)
+        time.sleep(.6)
+        if not e_da_tela(w, x, y):
+            fotografar('coberta')
+            fim(ok=False, erro='a tela do lote está coberta por outra janela em "' + oque + '"; não cliquei')
     clique(oque)
     (mouse.double_click if duplo else mouse.click)(coords=(x, y))
 
@@ -170,6 +190,9 @@ def abrir_tela(principal):
             fim(ok=False, erro='a tela Abertura de Lançamentos não abriu')
         time.sleep(1.5)
 
+    proc.trazer_para_frente(w)
+    time.sleep(.8)
+
     def codigo_na_tela():
         return next((texto(c) for c in filhos(w) if classe(c) == 'TcxTextEdit' and texto(c).strip().isdigit()), '')
     if int(codigo_na_tela() or 0) != int(CODIGO):
@@ -198,7 +221,7 @@ def buscar_lote(w):
         descrever(w, 'sem a busca')
         fim(ok=False, erro='não achei a busca Código/Descrição')
     passo('buscando o lote ' + LOTE)
-    clicar_em(*meio(caixa), 'busca do lote')
+    clicar_em(w, *meio(caixa), 'busca do lote')
     time.sleep(.3)
     keyboard.send_keys('{END}+{HOME}{DEL}', pause=0.03)
     keyboard.send_keys(LOTE.zfill(5), pause=0.08)
@@ -214,7 +237,7 @@ def entrar_no_lote(principal, w):
     x0, y0, _, _ = win32gui.GetWindowRect(grade)
     antes = set(janelas(principal))
     passo('abrindo o lote ' + LOTE)
-    clicar_em(x0 + 260, y0 + 130, 'duplo clique no lote', duplo=True)
+    clicar_em(w, x0 + 260, y0 + 130, 'duplo clique no lote', duplo=True)
     lote = None
     limite = time.time() + 25
     while time.time() < limite and not lote:
@@ -241,7 +264,7 @@ def fechar_tudo(principal, w, lote):
         if not b:
             diag('sem o botão ' + nomes[0] + ' em ' + classe(tela_) + ': deixei aberta')
             continue
-        clicar_em(*meio(b), nomes[0])
+        clicar_em(tela_, *meio(b), nomes[0])
         time.sleep(2)
         responder_nao(principal)
 
