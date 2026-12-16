@@ -1488,7 +1488,8 @@ async function avisarAEquipe(e, r, oque, itens = [], p = null) {
  */
 /** O aviso no celular de quem cuida da tarefa (o envio do vigia; sem ele, nada). */
 function avisarNoCelular(uid, e, d, novoPedido) {
-  if (!st.avisos || !uid || uid === 'robo') return;
+  // segue a chave "Criar tarefa no Início" (Vitor, 16/12/2026: desligar os avisos de atendimento de todo mundo)
+  if (!chaves.tarefaDaEquipe || !st.avisos || !uid || uid === 'robo') return;
   const a = W.avisoNoCelularDaEquipe(e.nome, d, novoPedido);
   Promise.resolve().then(() => st.avisos.enviarPara([uid], a.titulo, a.corpo, 'whatsapp', 'https://nilma-nads.web.app/'))
     .catch(err => st.log('whatsapp: não avisei no celular -', err.message));
