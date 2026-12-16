@@ -2,7 +2,6 @@
 // "não tem a parte de extrato, comprovante e afins"): o Registro contábil, o Painel do mês, o Extrato, os Comprovantes, o
 // Plano de contas, as Regras e as Contas bancárias (o Painel saiu, 16/12/2026: "painel é inútil, remove"), cada uma uma página aqui dentro (antes eram janelas atrás de botões).
 // As Notas fiscais e os Cartões ainda não têm tela no Extratudo: aparecem e dizem onde estão hoje.
-import { LogoInfinitus } from './LogoInfinitus';
 import { Janela } from './Janelas';
 import { LogoDaConta } from './LogoDaConta';
 import { Icone, LogoBanco, MenuSuspenso, Segmentado, Vazio, type NomeIcone } from '@nads/ui';
@@ -36,8 +35,6 @@ export function LateralDoExtratudo({ vm, secao, setSecao }: { vm: Vm; secao: Sec
   };
   return (
     <nav className="lt-lateral" aria-label="Seções do Infinitus" data-tut="lt-lateral">
-      {/* o nome e a logo do módulo no alto (16/12/2026: "o nome do módulo vai ser Infinitus") */}
-      <LogoInfinitus className="lt-lateral-logo" />
       {GRUPOS.map(g => (
         <div key={g.titulo} className="lt-lateral-grupo">
           <p className="subnav-titulo">{g.titulo}</p>
