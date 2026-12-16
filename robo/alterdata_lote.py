@@ -280,7 +280,7 @@ def barra_do_lote(principal):
 def campos_do_lote(principal, barra):
     """O número e o nome do lote aberto: as caixas logo abaixo da barra."""
     y_barra = barra['apagar lote'][1]
-    caixas = [c for c in filhos(principal) if win32gui.IsWindowVisible(c) and classe(c) == 'TcxTextEdit' and 0 <= meio(c)[1] - y_barra < 70]
+    caixas = [c for c in filhos(principal) if win32gui.IsWindowVisible(c) and classe(c) in ('TDBEdit', 'TcxDBTextEdit', 'TcxTextEdit') and 0 <= meio(c)[1] - y_barra < 70]
     cod = next((c for c in caixas if re.match(r'^[0-9]{5}$', texto(c).strip())), None)
     if not cod:
         return '', '', None
