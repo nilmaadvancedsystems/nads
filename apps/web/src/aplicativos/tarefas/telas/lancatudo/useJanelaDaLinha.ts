@@ -54,7 +54,10 @@ export function useJanelaDaLinha(vm: Vm, l: lt.LinhaDoRegistro) {
   // a regra para os próximos meses: oferecida quando a conta não veio de uma regra; já vem marcada (16/12/2026: "deixa quando
   // clicar para gravar, regra automático"; antes, de 18/11, vinha desmarcada). Quem não quiser a regra desmarca.
   const sugestao = lt.regraSugerida({ historico: l.historicoDoBanco, valor: l.valor });
-  const podeCriarRegra = !fora && l.origem !== 'regra';
+  // também na linha que já está no razão: a regra vale para os próximos meses (16/12/2026: "cadê o gravar regra?")
+  const podeCriarRegra = l.origem !== 'regra';
+  // a linha que já veio de uma regra mostra qual (no lugar do Vira regra)
+  const regraDaLinha = l.origem === 'regra' ? regras.find(x => x.id === (l.regra || ''))?.rotulo || 'uma regra deste banco' : '';
   const [criarRegra, setCriarRegra] = useState(true);
   const [expressao, setExpressao] = useState(sugestao.expressao);
   // as linhas do mês que a regra pegaria (a janela mostra as primeiras, 16/12/2026)
@@ -76,14 +79,17 @@ export function useJanelaDaLinha(vm: Vm, l: lt.LinhaDoRegistro) {
     || JSON.stringify(partidasEmCentavos) !== JSON.stringify(l.partidas || []);
   const vaiCriarRegra = podeCriarRegra && criarRegra && !!conta && !!expressao.trim();
 
+  const novaRegraDaLinha = (): lt.DadosDaRegra => ({
+    tipo: sugestao.tipo, expressao: expressao.trim(), sentido: sugestao.sentido, conta,
+    historico: r.historico.trim() !== lt.historicoLimpo(l.historicoDoBanco) ? r.historico.trim() : '', comHistoricoDoExtrato: false,
+    codHistorico: r.codHistorico.trim(),
+  });
   function gravar() {
-    if (problema || fora) return;
+    if (problema) return;
+    // a linha que já está no razão não muda; só a regra para os próximos meses (16/12/2026)
+    if (fora) { if (vaiCriarRegra && vm.gravarLinha(l, { ...r, conta: l.conta || conta }, novaRegraDaLinha())) vm.fecharLinha(); return; }
     if (!mudou && !confirmaSugerida && !vaiCriarRegra) { vm.fecharLinha(); return; }
-    const novaRegra: lt.DadosDaRegra | undefined = vaiCriarRegra ? {
-      tipo: sugestao.tipo, expressao: expressao.trim(), sentido: sugestao.sentido, conta,
-      historico: r.historico.trim() !== lt.historicoLimpo(l.historicoDoBanco) ? r.historico.trim() : '', comHistoricoDoExtrato: false,
-      codHistorico: r.codHistorico.trim(),
-    } : undefined;
+    const novaRegra = vaiCriarRegra ? novaRegraDaLinha() : undefined;
     if (vm.gravarLinha(l, { ...r, partidas: partidasEmCentavos }, novaRegra)) vm.fecharLinha();
   }
 
@@ -91,7 +97,7 @@ export function useJanelaDaLinha(vm: Vm, l: lt.LinhaDoRegistro) {
     partidas, adicionarPartida, mudarPartida, tirarPartida, principal: vm.valor(principal), nomeDaContaDaPartida: (c: string) => (c ? vm.nomeDaConta(c) : ''),
     r, mudar, entrada, fora, devedora, credora, faltam, problema, mudou, gravar, semPlano,
     regras, regra, aplicarRegra, semRegras,
-    podeCriarRegra, criarRegra, setCriarRegra, expressao, setExpressao, tipoDaRegra: sugestao.tipo, casam, linhasDaRegra, vaiCriarRegra, confirmaSugerida,
+    podeCriarRegra, regraDaLinha, criarRegra, setCriarRegra, expressao, setExpressao, tipoDaRegra: sugestao.tipo, casam, linhasDaRegra, vaiCriarRegra, confirmaSugerida,
     pesquisando, abrirPesquisa: () => setPesquisando(true), fecharPesquisa: () => setPesquisando(false),
     escolherNaPesquisa: (codigo: string) => { setR(x => ({ ...x, conta: codigo })); setPesquisando(false); },
     data: vm.dataBR(l.data), valor: vm.valor(l.valor),

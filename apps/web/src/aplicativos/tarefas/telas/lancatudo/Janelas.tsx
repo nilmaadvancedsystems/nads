@@ -196,7 +196,7 @@ export function JanelaDaLinha({ vm, l }: { vm: Vm; l: Linha }) {
           <span className="lt-cad-teclas">F2 abre o plano de contas · Ctrl+Enter grava</span>
           <span className="tarefas-barra-espaco" />
           <button type="button" className="btn btn-outline" onClick={vm.fecharLinha}><Icone nome="x" />Cancelar</button>
-          <button type="button" className="btn btn-primary" disabled={!!j.problema || j.fora} onClick={j.gravar} title="Gravar (Ctrl+Enter)"><Icone nome="check" />{rotuloDoGravar}</button>
+          <button type="button" className="btn btn-primary" disabled={!!j.problema || (j.fora && !j.vaiCriarRegra)} onClick={j.gravar} title="Gravar (Ctrl+Enter)"><Icone nome="check" />{rotuloDoGravar}</button>
         </>
       )}>
       {j.pesquisando ? <ArvoreDoPlano vm={vm} conta={j.r.conta || null} escolher={j.escolherNaPesquisa} /> : (
@@ -243,6 +243,14 @@ export function JanelaDaLinha({ vm, l }: { vm: Vm; l: Linha }) {
                 <input type="text" value={j.expressao} onChange={e => j.setExpressao(e.target.value)} aria-label="O que procurar no histórico do banco"
                   title={'Quando o ' + (j.tipoDaRegra === 'favorecido' ? 'favorecido for' : 'histórico tiver') + ' isto'} />
                 <span className="hint">quando o {j.tipoDaRegra === 'favorecido' ? 'favorecido for' : 'histórico tiver'} isto · {j.casam} {j.casam === 1 ? 'linha casa' : 'linhas casam'} neste mês</span>
+              </section>
+            )}
+            {/* a conta que já veio de uma regra: o cartão diz qual (16/12/2026: "cadê o gravar regra?") */}
+            {!!j.regraDaLinha && (
+              <section className="lt-cad-cartao lt-cad-regra-curta">
+                <span className="lcdpr-rotulo"><Icone nome="checkCircle" />Já é regra</span>
+                <span className="lt-regra-ja">{j.regraDaLinha}</span>
+                <span className="hint">a conta veio desta regra; para mudar, escolha outra no Lançamento automático ou edite em Regras</span>
               </section>
             )}
           </div>

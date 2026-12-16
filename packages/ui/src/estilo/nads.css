@@ -12422,3 +12422,4 @@ div.lt-cad-regra-topo > svg{width:18px;height:18px;flex:none;margin-top:2px;colo
 @media (prefers-reduced-motion:reduce){.drawer-grupo-btn svg{transition:none;}}
 /* a bolinha do status nunca encolhe (16/12/2026: na coluna Linha do extrato dos comprovantes ela amassava com o texto longo) */
 .lt-status::before{flex:none;min-width:7px;}
+.lt-regra-ja{display:flex;align-items:center;height:34px;padding:0 10px;border-radius:8px;background:color-mix(in srgb,var(--ink) 5%,transparent);font-size:var(--fs-13);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
