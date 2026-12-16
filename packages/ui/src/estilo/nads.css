@@ -12432,3 +12432,10 @@ html[data-animacoes=nenhuma] .infinito-animado .ia-trilho{opacity:1;}
 /* "agora o vira regra tá enorme" (16/12/2026): a regra sempre na altura dela; quem completa a coluna é o histórico, e a coluna da
    direita fica mais baixa com o razão (os cartões enxutos) */
 .lt-cad-corpo > :first-child > .lt-cad-regra-curta{flex:none !important;height:auto;}
+/* nivelados (16/12/2026: "você não sabe nivelar"): o Vira regra e a Nota fiscal lado a lado, com a mesma altura, começando e terminando
+   juntos; em cima, o histórico (à esquerda) e o cartão do Alterdata (à direita) completam a coluna */
+.lt-cad-corpo > :first-child > .lt-cad-regra-curta{flex:none !important;height:170px !important;box-sizing:border-box;}
+.lt-cad-lado > .lt-nota-assoc,.lt-cad-lado:has(.lt-cad-razao) > .lt-nota-assoc{flex:none !important;height:170px !important;min-height:0 !important;box-sizing:border-box;}
+.lt-cad-lado > .lt-nota-assoc .lt-nota-assoc-lista,.lt-cad-lado:has(.lt-cad-razao) .lt-nota-assoc-lista{flex:1;height:auto;max-height:none;min-height:0;}
+.lt-cad-lado > .lt-cad-cartao:first-child{flex:1 1 auto;}
+.lt-cad-lado > .lt-nota-assoc{margin-top:auto;}
