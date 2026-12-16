@@ -5,8 +5,9 @@
 import { LogoInfinitus } from './LogoInfinitus';
 import { Janela } from './Janelas';
 import { LogoDaConta, SeloDaBandeira } from './LogoDaConta';
-import { Icone, LOGOS_BANDEIRAS, LogoBanco, Segmentado, Vazio, type NomeIcone } from '@nads/ui';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Icone, LOGOS_BANDEIRAS, LogoBanco, MenuSuspenso, Segmentado, Vazio, type NomeIcone } from '@nads/ui';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { notaDoXml, notasImportadas } from './notasDoXml';
 import type { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
 
 type Vm = ReturnType<typeof useRegistroDoLancatudo>;
@@ -33,7 +34,7 @@ export function LateralDoExtratudo({ vm, secao, setSecao }: { vm: Vm; secao: Sec
     contas: vm.bancos.length ? String(vm.bancos.length) : '',
   };
   return (
-    <nav className="lt-lateral" aria-label="Seções do Infinitus">
+    <nav className="lt-lateral" aria-label="Seções do Infinitus" data-tut="lt-lateral">
       {/* o nome e a logo do módulo no alto (16/12/2026: "o nome do módulo vai ser Infinitus") */}
       <LogoInfinitus className="lt-lateral-logo" />
       {GRUPOS.map(g => (
@@ -41,7 +42,7 @@ export function LateralDoExtratudo({ vm, secao, setSecao }: { vm: Vm; secao: Sec
           <p className="subnav-titulo">{g.titulo}</p>
           {g.itens.map(i => (
             <button key={i.id} type="button" className={'subnav-item' + (secao === i.id ? ' active' : '')} aria-current={secao === i.id ? 'page' : undefined} onClick={() => setSecao(i.id)}
-              data-tut={i.id === 'extrato' ? 'lt-extrato' : i.id === 'regras' ? 'lt-regras' : undefined}>
+              data-tut={'lt-sec-' + i.id}>
               <Icone nome={i.icone} />{i.rotulo}
               {contador[i.id] && <span className={'subnav-count' + (i.id === 'registro' ? ' lt-conta-pendente' : '')}>{contador[i.id]}</span>}
             </button>
@@ -56,7 +57,15 @@ export function LateralDoExtratudo({ vm, secao, setSecao }: { vm: Vm; secao: Sec
 export function PlanoDeContas({ vm }: { vm: Vm }) {
   const [busca, setBusca] = useState('');
   const q = busca.trim().toLowerCase();
-  const linhas = useMemo(() => (q ? vm.linhasDoPlano.filter(l => (l.codigo + ' ' + l.classificacao + ' ' + l.nome).toLowerCase().includes(q)) : vm.linhasDoPlano), [vm.linhasDoPlano, q]);
+  // os grupos (sintéticas) recolhem as contas de baixo (16/12/2026: "tem que ter como recolher uma conta"): pela classificação,
+  // a que começa com a do grupo é dele; na busca, tudo aberto
+  const [recolhidos, setRecolhidos] = useState<Set<string>>(new Set());
+  const debaixo = (filho: string, pai: string) => filho.length > pai.length && filho.startsWith(pai);
+  const linhas = useMemo(() => (q ? vm.linhasDoPlano.filter(l => (l.codigo + ' ' + l.classificacao + ' ' + l.nome).toLowerCase().includes(q))
+    : vm.linhasDoPlano.filter(l => ![...recolhidos].some(c => debaixo(l.classificacao, c)))), [vm.linhasDoPlano, q, recolhidos]);
+  const temFilhos = (c: string) => vm.linhasDoPlano.some(l => debaixo(l.classificacao, c));
+  const alternar = (c: string) => setRecolhidos(r => { const n = new Set(r); if (n.has(c)) n.delete(c); else n.add(c); return n; });
+  const grupos = vm.linhasDoPlano.filter(l => l.sintetica && temFilhos(l.classificacao)).map(l => l.classificacao);
   if (!vm.linhasDoPlano.length) return <Vazio icone="list" titulo="Sem plano de contas" texto="A empresa ainda não tem plano de contas no Cadastro. Importe no Cadastro da empresa." />;
   return (
     <div className="lt-pagina">
@@ -67,18 +76,22 @@ export function PlanoDeContas({ vm }: { vm: Vm }) {
         </label>
         <span className="tarefas-barra-espaco" />
         <span className="hint">{linhas.length} de {vm.linhasDoPlano.length} contas</span>
+        {!q && <button type="button" className="btn btn-outline" onClick={() => setRecolhidos(r => (r.size ? new Set() : new Set(grupos)))}>
+          <Icone nome={recolhidos.size ? 'caretDown' : 'chevronRight'} />{recolhidos.size ? 'Abrir tudo' : 'Recolher tudo'}</button>}
       </div>
       <div className="table-wrap" style={{ maxHeight: 'none' }}>
         <table className="table-compact">
           <thead><tr><th style={{ width: 90 }}>Conta</th><th style={{ width: 160 }}>Classificação</th><th style={{ width: 60 }}>Tipo</th><th>Descrição</th></tr></thead>
           <tbody>
             {linhas.slice(0, 400).map(l => (
-              <tr key={l.codigo + l.classificacao} className={l.sintetica ? 'lt-plano-sintetica' : undefined}>
+              <tr key={l.codigo + l.classificacao} className={l.sintetica ? 'lt-plano-sintetica' + (!q && temFilhos(l.classificacao) ? ' lt-plano-grupo' : '') : undefined}
+                onClick={l.sintetica && !q && temFilhos(l.classificacao) ? () => alternar(l.classificacao) : undefined}
+                title={l.sintetica && !q && temFilhos(l.classificacao) ? (recolhidos.has(l.classificacao) ? 'Abrir o grupo' : 'Recolher o grupo') : undefined}>
                 <td className="num">{l.codigo}</td>
                 <td className="num">{l.classificacao}</td>
                 <td>{l.sintetica ? 'S' : 'A'}</td>
                 <td className="lt-plano-nome-pagina">
-                  <LogoDaConta nome={l.sintetica ? "" : l.nome} vaga />{l.nome}
+                  {l.sintetica && !q && temFilhos(l.classificacao) ? <Icone nome={recolhidos.has(l.classificacao) ? 'chevronRight' : 'caretDown'} className="lt-plano-seta" /> : <LogoDaConta nome={l.sintetica ? "" : l.nome} vaga />}{l.nome}
                 </td>
               </tr>
             ))}
@@ -135,6 +148,7 @@ export function ExtratoLimpo({ vm, importar, marcada }: { vm: Vm; importar: Reac
   const lista = useRef<HTMLUListElement>(null);
   useEffect(() => { if (marcada) lista.current?.querySelector('.lt-ext-marcada')?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [marcada]);
   const [abrirImportar, setAbrirImportar] = useState(false);
+
   // a busca no extrato, na linha do filtro (16/12/2026): pelo histórico do banco ou pelo valor ("8500", "8.500,00")
   const [busca, setBusca] = useState('');
   const t = vm.totais;
@@ -165,6 +179,19 @@ export function ExtratoLimpo({ vm, importar, marcada }: { vm: Vm; importar: Reac
           <Segmentado valor={filtro} onMudar={v => { setFiltro(v); setQuantos(12); }} opcoes={[
             { valor: 'todos', rotulo: 'Todos' }, { valor: 'entradas', rotulo: 'Entradas' }, { valor: 'saidas', rotulo: 'Saídas' },
           ]} />
+          {/* o Importar no alto, à vista (16/12/2026: "não tem um botão de importar o extrato aqui") */}
+          {/* o importar num balão flutuante, só o ícone (16/12/2026: "remove esse bagulho de baixo e coloca um balão flutuante no
+              botão de importar, só com o ícone de subir, sem o texto") */}
+          <span className="lt-importar-ancora">
+            <button type="button" className={'icon-btn lt-importar-btn' + (abrirImportar ? ' ativo' : '')} aria-expanded={abrirImportar} onClick={() => setAbrirImportar(a => !a)}
+              title="Importar extrato" aria-label="Importar extrato"><Icone nome="upload" /></button>
+            {abrirImportar && (
+              <div className="lt-importar-balao" role="dialog" aria-label="Importar o extrato">
+                <button type="button" className="lt-comp-resumo-x lt-importar-fechar" onClick={() => setAbrirImportar(false)} aria-label="Fechar"><Icone nome="x" /></button>
+                {importar}
+              </div>
+            )}
+          </span>
         </div>
         {linhas.length ? (
           <ul className="lt-ext-lista" ref={lista}>
@@ -176,16 +203,15 @@ export function ExtratoLimpo({ vm, importar, marcada }: { vm: Vm; importar: Reac
               </li>
             ))}
           </ul>
-        ) : <Vazio compacto icone="landmark" titulo={vm.linhas.length ? (q ? 'Nada com "' + busca.trim() + '"' : 'Nada neste filtro') : 'Sem extrato neste mês'} texto={vm.linhas.length ? undefined : 'Use Importar e conferir para trazer o extrato do computador, do Drive ou do e-mail.'} />}
-        <div className="lt-ext-pe">
-          {linhas.length > quantos && <button type="button" className="btn btn-outline" onClick={() => setQuantos(q => q + 40)}>Mostrar mais ({linhas.length - quantos})</button>}
-          <span className="tarefas-barra-espaco" />
-          <button type="button" className="btn btn-outline" aria-expanded={abrirImportar} onClick={() => setAbrirImportar(a => !a)}>
-            <Icone nome={abrirImportar ? 'caretDown' : 'upload'} />Importar e conferir com o razão
-          </button>
-        </div>
+        ) : <Vazio compacto icone="landmark" titulo={vm.linhas.length ? (q ? 'Nada com "' + busca.trim() + '"' : 'Nada neste filtro') : 'Sem extrato neste mês'} texto={vm.linhas.length ? undefined : 'Traga o extrato do computador, do Drive ou do e-mail: cada linha vira um lançamento.'}>
+          {!vm.linhas.length && <button type="button" className="btn btn-primary" onClick={() => setAbrirImportar(true)}><Icone nome="upload" />Importar extrato</button>}
+        </Vazio>}
+        {linhas.length > quantos && (
+          <div className="lt-ext-pe">
+            <button type="button" className="btn btn-outline" onClick={() => setQuantos(q => q + 40)}>Mostrar mais ({linhas.length - quantos})</button>
+          </div>
+        )}
       </section>
-      {abrirImportar && importar}
     </div>
   );
 }
@@ -258,13 +284,23 @@ export function notasDeTeste(vm: Vm): NotaDeTeste[] {
 
 /** As notas fiscais de teste, a partir do extrato: algumas em parcelas (uma delas paga no mês), outras à vista. */
 export function NotasDeTeste({ vm }: { vm: Vm }) {
-  const [notas, setNotas] = useState<NotaDeTeste[] | null>(null);
+  // sozinhas (16/12/2026: "era para puxar sozinho"): as de teste do extrato e as importadas do XML, sem botão de gerar
+  useSyncExternalStore(notasImportadas.assinar, notasImportadas.versao);
+  const notas = [...notasImportadas.de(vm.empresa.codigo, vm.competencia), ...notasDeTeste(vm)];
+  const inputXml = useRef<HTMLInputElement>(null);
+  const [aviso, setAviso] = useState('');
+  const importarXml = async (fs: readonly File[]) => {
+    const lidas: NotaDeTeste[] = []; let erros = 0;
+    for (const f of fs) {
+      try { const n = notaDoXml(await f.text(), vm.empresa.nome); if (n) lidas.push(n); else erros++; } catch { erros++; }
+    }
+    const entraram = notasImportadas.juntar(vm.empresa.codigo, vm.competencia, lidas);
+    setAviso(entraram + (entraram === 1 ? ' nota importada' : ' notas importadas') + (lidas.length - entraram ? ' · ' + (lidas.length - entraram) + ' já estava' + (lidas.length - entraram === 1 ? '' : 'm') + ' aqui' : '') + (erros ? ' · ' + erros + ' arquivo' + (erros === 1 ? '' : 's') + ' sem nota' : ''));
+  };
   // ver em parcelas ou em notas inteiras (16/12/2026: "coloca a opção para ver em parcelas ou integral")
   const [jeito, setJeito] = useState<'parcelas' | 'integral'>('parcelas');
   // ver a NF (16/12/2026: "opção de ver a NF também"): as fictícias não têm XML; a janela mostra os dados e as parcelas
   const [vendo, setVendo] = useState<NotaDeTeste | null>(null);
-  const gerar = () => setNotas(notasDeTeste(vm));
-  if (!notas) return <Vazio icone="recibo" titulo="Notas fiscais do mês" texto="Ainda sem notas no Extratudo. Para testar, gere notas fictícias a partir do extrato: as parcelas vêm como no XML, e cada uma tenta casar com um pagamento pelo valor e pela data."><button type="button" className="btn btn-primary" onClick={gerar}><Icone nome="zap" />Gerar notas de teste</button></Vazio>;
   // as parcelas que vencem no mês, ou as notas inteiras
   const parcelasDoMes = notas.flatMap(n => n.parcelas.filter(p => p.vencimento.startsWith(vm.competencia)).map(p => ({ nota: n, p })));
   const linhas = jeito === 'parcelas' ? parcelasDoMes : notas.map(n => ({ nota: n, p: null as ParcelaDeTeste | null }));
@@ -274,10 +310,15 @@ export function NotasDeTeste({ vm }: { vm: Vm }) {
         {/* só o cabeçalho e a lista (16/12/2026: "remove parcelas do mês, casadas com o extrato, sem pagamento e afins") */}
         <div className="lt-ext-topo">
           <h3>Notas fiscais · {vm.rotuloDoMes}</h3>
-          <span className="hint">fictícias, só nesta tela</span>
+          <span className="hint">as de teste vêm do extrato; as do XML, do Importar</span>
           <span className="tarefas-barra-espaco" />
           <Segmentado valor={jeito} onMudar={setJeito} opcoes={[{ valor: 'parcelas', rotulo: 'Parcelas' }, { valor: 'integral', rotulo: 'Integral' }]} />
+          {/* subir notas além das que vêm sozinhas (16/12/2026: "as notas tinham que ter opção de upar") */}
+          <MenuSuspenso rotulo={<><Icone nome="upload" />Importar</>} className="btn btn-primary" direita titulo="Importar notas"
+            itens={[{ rotulo: 'XML do computador (NF-e, NFC-e)', icone: 'upload', onClick: () => inputXml.current?.click() }]} />
+          <input ref={inputXml} type="file" hidden multiple accept=".xml" onChange={e => { const fs = [...(e.target.files || [])]; e.target.value = ''; if (fs.length) void importarXml(fs); }} />
         </div>
+        {aviso && <p className="lt-comp-resumo"><span><Icone nome="checkCircle" />{aviso}</span><button type="button" className="lt-comp-resumo-x" onClick={() => setAviso('')} aria-label="Fechar o aviso"><Icone nome="x" /></button></p>}
         <div className="lt-notas-cabeca" aria-hidden="true">
           <span>{jeito === 'parcelas' ? 'Vencimento' : 'Emissão'}</span><span>Empresa</span><span>E/S</span><span>Modelo</span><span className="num">{jeito === 'parcelas' ? 'Parcela' : 'Total'}</span><span>{jeito === 'parcelas' ? 'No extrato' : 'Parcelas'}</span><span />
         </div>

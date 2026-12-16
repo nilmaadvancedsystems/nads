@@ -23,8 +23,11 @@ export function logoDoNome(nome: string): { tipo: 'banco' | 'operadora' | 'bande
   for (const [re, op] of OPERADORAS) if (re.test(n)) return { tipo: 'operadora', qual: op };
   for (const [re, marca] of OPERADORAS_COM_LOGO_DE_BANCO) if (re.test(n)) return { tipo: 'banco', qual: marca };
   // as contas de consumo de Minas (16/12/2026: "a logo da Cemig em energia elétrica e a da Copasa na conta de água")
-  if (/\bCEMIG\b|\bENERGIA ELETRICA\b|\bLUZ\b/.test(n) && !/\bREDE ELETRICA\b/.test(n)) return { tipo: 'concessionaria', qual: 'cemig' };
-  if (/\bCOPASA\b|\bAGUA\b|\bESGOTO\b|\bSANEAMENTO\b/.test(n)) return { tipo: 'concessionaria', qual: 'copasa' };
+  // fornecedor ou cliente (uma empresa: LTDA, EIRELI, DISTRIBUIDORA…) não é a conta de consumo, mesmo com "água" ou "luz" no nome
+  // (16/12/2026: "fornecedor com logo de Copasa", a PICOLINO DISTRIBUIDORA DE GAS E AGUA LTD)
+  const empresa = /\b(LTDA?|EIRELI|EPP|ME|MEI|S\/?A|DISTRIBUIDORA|COMERCIO|INDUSTRIA|SUPERMERCADOS?|MERCEARIA|TRANSPORTES?)\b/.test(n);
+  if (/\bCEMIG\b/.test(n) || (!empresa && /\bENERGIA ELETRICA\b|\bLUZ\b/.test(n) && !/\bREDE ELETRICA\b/.test(n))) return { tipo: 'concessionaria', qual: 'cemig' };
+  if (/\bCOPASA\b/.test(n) || (!empresa && /\bAGUA\b|\bESGOTO\b|\bSANEAMENTO\b/.test(n))) return { tipo: 'concessionaria', qual: 'copasa' };
   for (const [re, b] of BANDEIRAS) if (re.test(n)) return { tipo: 'bandeira', qual: b };
   if (/\bINSS\b/.test(n)) return { tipo: 'imposto', qual: 'inss' };
   if (/\bFGTS\b/.test(n)) return { tipo: 'imposto', qual: 'fgts' };

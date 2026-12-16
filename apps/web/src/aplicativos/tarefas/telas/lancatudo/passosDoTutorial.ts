@@ -16,29 +16,33 @@ export interface PassoDoTutorial {
   topicos?: string[];
 }
 
+// refeito para o Infinitus (16/12/2026: "tutorial tudo bugado e incompleto"): a lateral de seções, o Registro e a janela do lançamento
 export const PASSOS_DO_TUTORIAL: readonly PassoDoTutorial[] = [
-  { id: 'oi', icone: 'zap', titulo: 'Bem-vindo ao Lançatudo',
-    texto: 'O extrato do banco vira lançamentos prontos para o Alterdata. Em poucos passos você vê como.' },
-  { id: 'topo', alvo: '[data-tut="lt-topo"]', icone: 'predio', titulo: 'Empresa, mês e banco',
-    texto: 'Escolha a empresa, a competência e a conta bancária. Cada banco tem as suas regras.' },
-  { id: 'extrato', alvo: '[data-tut="lt-extrato"]', icone: 'upload', titulo: 'O extrato e os comprovantes',
-    texto: 'Numa janela só: o extrato e o razão do mês, e os comprovantes. Do computador, do Drive ou do e-mail.',
-    topicos: ['O razão ajuda a achar as contas', 'O comprovante diz quem é o cliente ou o fornecedor, e o CPF/CNPJ dele também ajuda'] },
+  { id: 'oi', icone: 'infinito', titulo: 'Bem-vindo ao Infinitus',
+    texto: 'O extrato do banco vira lançamentos contábeis prontos, com as contas pelas regras da empresa. Em poucos passos você vê como.' },
+  { id: 'topo', alvo: '[data-tut="lt-topo"]', icone: 'predio', titulo: 'Mês e banco',
+    texto: 'A empresa fica no alto, ao lado do N (clique nela para trocar). Aqui você escolhe a competência e a conta bancária.' },
+  { id: 'lateral', alvo: '[data-tut="lt-lateral"]', icone: 'list', titulo: 'As seções',
+    texto: 'Tudo da empresa no mês, de um lado só.',
+    topicos: ['Registro contábil: os lançamentos do mês', 'Extrato, comprovantes, notas fiscais e cartões: o que entra', 'Plano de contas, regras e contas bancárias: os cadastros'] },
+  { id: 'extrato', alvo: '[data-tut="lt-sec-extrato"]', icone: 'upload', titulo: 'Importar o extrato',
+    texto: 'No Extrato bancário, o botão Importar extrato traz o arquivo do computador, do Drive ou do e-mail, e confere com o razão.' },
+  { id: 'comprovantes', alvo: '[data-tut="lt-sec-comprovantes"]', icone: 'clipe', titulo: 'Comprovantes',
+    texto: 'Do computador ou do Drive (você escolhe o mês e os arquivos). Cada um acha a linha do extrato e diz quem é o cliente ou o fornecedor.' },
   { id: 'progresso', alvo: '[data-tut="lt-progresso"]', icone: 'checkCircle', titulo: 'Quanto falta',
     texto: 'Quantos lançamentos já têm a conta certa. Quando não faltar nenhum, dá para exportar.' },
   { id: 'filtros', alvo: '[data-tut="lt-filtros"]', icone: 'filtro', titulo: 'Os filtros',
     texto: 'Comece pelos Não conciliados: são os que precisam de você.',
     topicos: ['Conciliados: a conta veio de uma regra, foi aprendida ou escolhida', 'Fora: já está no razão do mês ou foi tirado da exportação'] },
   { id: 'linha', alvo: '.lt-registro tbody.lt-par:not(.lt-no-razao):not(.lt-ignorada)', icone: 'list', titulo: 'Cada lançamento',
-    texto: 'A conta devedora (D) em cima e a credora (C) embaixo. O banco é fixo; a outra é a contrapartida.',
-    topicos: ['Clique na linha para abrir e trocar a conta, o histórico ou o documento', 'O selo ao lado do nome diz de onde a conta veio: regra, aprendida ou razão'] },
+    texto: 'Clique na linha para abrir a janela do lançamento.',
+    topicos: ['Escolha a conta pela lupa (F2); o banco já vem', 'Ao gravar, vira regra para os próximos meses', 'Associe a nota fiscal: as sugeridas vêm pelo valor, e Ver todas abre a lista inteira'] },
   { id: 'confirmar', alvo: '.lt-registro .lt-selo-confirmar', icone: 'check', titulo: 'Sugerido pelo razão',
     texto: 'O nads achou no razão um lançamento do mesmo dia e valor. Se a conta estiver certa, clique em Confirmar: ele aprende para os próximos meses.' },
-  { id: 'regras', alvo: '[data-tut="lt-regras"]', icone: 'settings', titulo: 'As regras',
-    texto: 'Ex.: o que tiver TARIFA no histórico vai sempre para a conta de tarifas. A regra pega os próximos meses sozinha.',
-    topicos: ['Também ficam aqui as contas que o nads aprendeu'] },
-  { id: 'exportar', alvo: '[data-tut="lt-exportar"]', icone: 'upload', titulo: 'Mandar para o Alterdata',
-    texto: 'O Importar no Alterdata manda os lançamentos pelo robô. Em Ações, baixe o .xls ou a planilha de conferência.' },
+  { id: 'regras', alvo: '[data-tut="lt-sec-regras"]', icone: 'settings', titulo: 'As regras',
+    texto: 'Ex.: o que tiver TARIFA no histórico vai sempre para a conta de tarifas. A regra pega os próximos meses sozinha.' },
+  { id: 'exportar', alvo: '[data-tut="lt-exportar"]', icone: 'download', titulo: 'Exportar',
+    texto: 'Com tudo conciliado, mande os lançamentos: em Ações, a planilha e a conferência.' },
   { id: 'pronto', icone: 'checkCircle', titulo: 'Tudo pronto!',
     texto: 'Para ver de novo, use o botão Tutorial no alto da tela.' },
 ];
@@ -48,7 +52,8 @@ export function passosNaTela(existe: (alvo: string) => boolean, passos: readonly
   return passos.filter(p => !p.alvo || existe(p.alvo));
 }
 
-const CHAVE = 'nads-lancatudo|tutorial';
+// a chave nova: o tutorial do Infinitus abre de novo uma vez para quem já tinha visto o do Lançatudo
+const CHAVE = 'nads-infinitus|tutorial';
 
 /** já viu (ou pulou) o tutorial neste aparelho; sem armazenamento (janela anônima), conta como visto para não abrir sempre */
 export function jaViuOTutorial(): boolean {

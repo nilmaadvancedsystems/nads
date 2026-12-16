@@ -55,7 +55,7 @@ interface Arrasto {
 }
 
 /** o ícone da aba: a logo do app, quando tem */
-const simbolo = (a: AbaDaCasca) => (a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <span className="logo-minimum aba-aberta-m" aria-hidden="true">m</span> : a.marca === 'infinitus' ? <span className="logo-minimum aba-aberta-m" aria-hidden="true">i</span> : <Icone nome={a.icone} />);
+const simbolo = (a: AbaDaCasca) => (a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <span className="logo-minimum aba-aberta-m" aria-hidden="true">m</span> : a.marca === 'infinitus' ? <Icone nome="infinito" /> : <Icone nome={a.icone} />);
 
 /** O menu do botão direito na aba. */
 function MenuDaAba({ x, y, fixa, fixar, fecharAba, sair }: { x: number; y: number; fixa: boolean; fixar: () => void; fecharAba?: () => void; sair: () => void }) {
@@ -260,7 +260,8 @@ export function FaixaDasAbas() {
       <button type="button" className="aba-aberta-ir" title={a.dica} aria-current={a.ativa ? 'page' : undefined}
         onClick={() => { if (!engolirClique.current) vm.abrir(a.id); }} onKeyDown={e => teclou(e, a.id)}>
         {simbolo(a)}
-        <span>{a.nome}</span>
+        {/* o Infinitus com o nome na serifada da logo dele (16/12/2026: "a mesma fonte") */}
+        <span className={a.marca === 'infinitus' ? 'logo-minimum nome-infinitus' : undefined}>{a.nome}</span>
       </button>
       {a.fixa ? <button type="button" className="aba-aberta-x aba-aberta-pino" title="Desafixar guia" aria-label={'Desafixar a guia ' + a.nome} onClick={() => vm.fixar?.(a.id)}><Icone nome="alfinete" /></button>
         : (quantas > 1 || vm.voltaAoInicio) && <button type="button" className="aba-aberta-x" title="Fechar a aba" aria-label={'Fechar a aba ' + a.nome} onClick={() => vm.fechar(a.id)}><Icone nome="x" /></button>}
@@ -306,7 +307,7 @@ export function FaixaDasAbas() {
         <MenuSuspenso className="icon-btn abas-lista" semSeta direita flutuante largura={280} dica={'Guias que não couberam (' + deFora.length + ')'} titulo="Guias que não couberam" rotulo={<Icone nome="chevronDown" />}
           conteudo={fechar => deFora.map(a => (
             <button key={a.id} type="button" className="popover-item abas-lista-item" role="menuitem" onClick={() => { fechar(); vm.abrir(a.id); }}>
-              {simbolo(a)}<span className="popover-texto">{a.nome}</span>
+              {simbolo(a)}<span className={'popover-texto' + (a.marca === 'infinitus' ? ' logo-minimum nome-infinitus' : '')}>{a.nome}</span>
             </button>
           ))} />
       )}

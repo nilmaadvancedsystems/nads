@@ -192,7 +192,8 @@ export function comprovantesDoMes(m: MesDoLancatudo, banco: string): Comprovante
  */
 export function adicionarComprovantes(m: MesDoLancatudo, banco: string, novos: readonly ComprovanteDoLancatudo[]): { mes: MesDoLancatudo; entraram: number } {
   const atuais = comprovantesDoMes(m, banco);
-  const igual = (a: ComprovanteDoLancatudo, b: ComprovanteDoLancatudo) => (a.driveId && a.driveId === b.driveId) || (a.nome === b.nome && a.valor === b.valor && a.data === b.data);
+  // o mesmo arquivo do Drive e a mesma página (o PDF com vários comprovantes, um por página, 16/12/2026)
+  const igual = (a: ComprovanteDoLancatudo, b: ComprovanteDoLancatudo) => (a.driveId && a.driveId === b.driveId && a.pagina === b.pagina) || (a.nome === b.nome && a.valor === b.valor && a.data === b.data && a.pagina === b.pagina);
   const lista = [...atuais];
   for (const c of novos) if (!lista.some(x => igual(x, c))) lista.push(c);
   return { mes: { ...m, comprovantes: { ...(m.comprovantes || {}), [banco]: lista } }, entraram: lista.length - atuais.length };

@@ -73,7 +73,7 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
   // o título que a página pôs (o <TituloDoTopo>) vale no lugar do do menu
   const tituloDaPagina = useTituloDoTopo();
   // o minimum sem empresa aberta fica sem título (25/11/2026: "Remova" o "minimum" do topo da tela inicial)
-  const titulo = empresa ? empresa.paginas.find(p => p.id === empresa.pagina)?.titulo || '' : tituloDaPagina.texto || (app === 'shadersci' ? '' : vm.titulo);
+  const titulo = empresa ? empresa.paginas.find(p => p.id === empresa.pagina)?.titulo || '' : tituloDaPagina.texto || (app === 'shadersci' || app === 'lancatudo' ? '' : vm.titulo);
   const seloDoTitulo = !empresa && tituloDaPagina.texto ? tituloDaPagina.selo : undefined;
   const trocarDoTitulo = !empresa && tituloDaPagina.texto ? tituloDaPagina.trocar : undefined;
   const trilha = useTrilhaDoTopo();
@@ -85,7 +85,7 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
   const marcaNoCentro = undefined;
   // o minimum: a empresa aberta no cabeçalho, do lado do N (16/12/2026: "coloca o número da empresa do lado do N"), com o mesmo
   // menu do título (os apps e o Trocar de empresa); o título grande da página sai
-  const empresaNoTopo = app === 'shadersci' && !empresa && tituloDaPagina.texto ? tituloDaPagina : null;
+  const empresaNoTopo = (app === 'shadersci' || app === 'lancatudo') && !empresa && tituloDaPagina.texto ? tituloDaPagina : null;
   const itensDaEmpresa = empresaNoTopo?.trocar?.menu?.flatMap(i => [...(i.separado ? ['separador' as const] : []), { rotulo: i.rotulo, icone: i.icone, onClick: i.onClick }]);
   // o código em negrito e a razão social em cinza (cortada com … se for longa)
   const [codigoNoTopo, ...resto] = (empresaNoTopo?.texto || '').split(' · ');
