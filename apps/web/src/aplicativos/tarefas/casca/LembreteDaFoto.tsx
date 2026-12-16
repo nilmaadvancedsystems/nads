@@ -2,8 +2,8 @@
 // lembrete de foto de perfil, para quem nao possui ainda, ja que o email vai ser obrigatorio no cadastro"; e "melhora isso po,
 // deixa mais arrumado"): só no modo desenvolvedor (a novidade 'lembrete-da-foto'). Quem ainda não tem foto vê a janela ao
 // entrar: a faixa no alto, o avatar com as iniciais e a foto escolhida ali mesmo (reduzida e gravada como na Minha conta).
-// "Agora não" lembra de novo no dia seguinte (neste navegador).
-import { Icone, useJanela, useRetorno } from '@nads/ui';
+// "Agora não" lembra de novo no dia seguinte (neste navegador); a faixa no alto fica até a foto entrar (obrigatória, 16/12/2026).
+import { Alerta, Icone, useJanela, useRetorno } from '@nads/ui';
 import { useRef, useState } from 'react';
 import { usePopupSozinho } from '../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../comum/novidades';
@@ -12,6 +12,7 @@ import { usePessoal } from '../telas/pessoal/contexto';
 import { reduzir } from '../telas/pessoal/usePaginaPessoal';
 import { useOperador } from './operador';
 import { CorujaDoAviso } from '../telas/inicio/partes/CorujaDoAviso';
+import { abrirLembreteDaFoto, fecharLembreteDaFoto, useFaltaFoto, useLembreteDaFotoPedido } from './faltaFoto';
 import { fecharPopupDeTeste, usePopupDeTeste } from './popupsDeTeste';
 
 const CHAVE = 'nads.lembreteDaFoto';
@@ -29,21 +30,32 @@ export function LembreteDaFoto() {
   const pessoal = usePessoal();
   const { operador } = useOperador();
   const { toast } = useRetorno();
-  const teste = usePopupDeTeste() === 'foto';
+  const popupDeTeste = usePopupDeTeste();
+  const teste = popupDeTeste === 'foto' || popupDeTeste === 'foto-aviso';
+  const falta = useFaltaFoto();
+  const pedida = useLembreteDaFotoPedido();
   const [adiado, setAdiado] = useState(adiadoHoje);
   const [previa, setPrevia] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const arquivo = useRef<HTMLInputElement>(null);
   const caixa = useRef<HTMLDivElement>(null);
-  const semFoto = ligado && !acesso.minhaFoto();
-  const aberta = teste || (sozinho && semFoto && !adiado && !pessoal.topico);
-  const fechar = () => { setPrevia(null); if (teste) fecharPopupDeTeste(); else setAdiado(true); };
+  const semFoto = ligado && acesso.equipe().carregada && !acesso.minhaFoto();
+  const aberta = popupDeTeste === 'foto' || pedida || (sozinho && semFoto && !adiado && !pessoal.topico);
+  const fechar = () => { setPrevia(null); fecharLembreteDaFoto(); if (popupDeTeste === 'foto') fecharPopupDeTeste(); else if (!teste) setAdiado(true); };
   const agoraNao = () => {
     if (!teste) { try { localStorage.setItem(CHAVE, hoje()); } catch { /* sem o navegador, lembra só nesta aba */ } }
     fechar();
   };
   useJanela(caixa, agoraNao, aberta);
-  if (!aberta) return null;
+  // a faixa fixa: sem × ("pergunta"), só sai quando a foto entra
+  if (!aberta) {
+    return falta ? (
+      <Alerta titulo="Falta a sua foto de perfil" texto="Este aviso só sai depois que você colocar a foto." pergunta>
+        <button type="button" className="btn btn-outline" onClick={abrirLembreteDaFoto}>Colocar foto</button>
+        {popupDeTeste === 'foto-aviso' && <button type="button" className="btn btn-ghost" onClick={fecharPopupDeTeste}>Fechar o exemplo</button>}
+      </Alerta>
+    ) : null;
+  }
   const nome = operador?.nome || '';
   const escolher = async (f: File) => {
     try { setPrevia(await reduzir(f)); } catch (e) { toast(e instanceof Error ? e.message : String(e)); }

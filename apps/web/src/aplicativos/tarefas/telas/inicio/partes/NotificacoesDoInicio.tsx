@@ -20,6 +20,7 @@ import { DetalheDaReuniao, EscolherPessoas, SeloDaReuniao } from './ReunioesDoIn
 import { avisarQueLeu, chaveDaCaixa } from '../../../casca/mesa/lidasDaCaixa';
 import { useReinfNasNotificacoes } from '../../../casca/reinfNasNotificacoes';
 import { useReinfDeTeste } from '../../../casca/reinfDeTeste';
+import { abrirLembreteDaFoto, useFaltaFoto } from '../../../casca/faltaFoto';
 
 /** o verbo do comunicado, com o artigo (14/12/2026): "publicou o aviso", "publicou a norma", "marcou a reunião" */
 const acaoDoComunicado = (x: { tipo?: string; jeito?: string }) =>
@@ -312,7 +313,12 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
   const quandoDa = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   // as notificações ditas com clareza (só no dev, 14/12/2026): o verbo de verdade e a 2ª linha com o detalhe útil
   const claras = useNovidade('notificacoes-claras');
+  // a foto de perfil que falta (obrigatória, 16/12/2026): a primeira linha, que só sai quando a foto entra
+  const faltaFoto = useFaltaFoto();
   const linhas: LinhaDaLista[] = [
+    ...(faltaFoto ? [{ chave: 'foto', id: 'foto', tipo: 'avisos' as const, icone: 'camera' as NomeIcone, titulo: 'Coloque a sua foto de perfil', completo: 'A foto é obrigatória. Este aviso só sai depois que você colocar.',
+      rotulo: 'Foto de perfil', quem: 'Sistema', quando: 'Hoje', pendente: true, selo: <span className="badge badge-suave badge-warn">Obrigatória</span>, abrir: abrirLembreteDaFoto,
+      sistema: 'alerta' as const, botao: 'Colocar foto', geral: true, pessoa: null, em: new Date().toISOString(), trecho: 'Este aviso só sai depois que você colocar.', linha2: 'Este aviso só sai depois que você colocar.' }] : []),
     // as atualizações das tarefas, em destaque e em primeiro (só no dev; 11/12/2026)
     ...vm.atualizacoes.map(x => ({ chave: 't' + x.id, id: x.id, tipo: 'atualizacoes' as const, icone: 'checklist' as NomeIcone, titulo: x.curto, completo: x.texto, rotulo: 'Atualização da tarefa', quem: x.por, quando: x.quando, pendente: false,
       selo: null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em, empresas: x.empresas,
@@ -484,7 +490,10 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
   const naoLidas = linhas.filter(l => !caixa.arquivada(l.chave) && !caixa.lida(l)).length;
   // o aviso ao arquivar (Vitor, 10/12/2026: "coloca esse aviso quando a pessoa quiser arquivar"); "Não avisar de novo" guarda
   const { modal } = useRetorno();
-  const arquivar = async (cs: string[]) => {
+  const arquivar = async (todas: string[]) => {
+    // a da foto que falta não se arquiva: só sai quando a foto entra (16/12/2026)
+    const cs = todas.filter(c => c !== 'foto');
+    if (!cs.length) return;
     if (!caixa.semAvisoDeArquivar) {
       const r = await modal<'sim' | 'sempre' | 'nao'>({ icone: 'caixaEntrada', titulo: cs.length > 1 ? 'Arquivar ' + cs.length + ' notificações?' : 'Arquivar a notificação?',
         texto: 'As notificações arquivadas somem depois de 30 dias.',
@@ -602,8 +611,8 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
                   <div className="inbox-mexer">
                     <button type="button" className="btn btn-ghost btn-icone" title={lida ? 'Marcar como não lida' : 'Marcar como lida'} aria-label={lida ? 'Marcar como não lida' : 'Marcar como lida'}
                       onClick={() => (lida ? caixa.desler(l.chave) : caixa.ler([l.chave]))}><Icone nome={lida ? 'envelope' : 'check'} /></button>
-                    <button type="button" className="btn btn-ghost btn-icone" title={arquivada ? 'Voltar para a caixa de entrada' : 'Arquivar (some depois de 30 dias)'} aria-label={arquivada ? 'Desarquivar' : 'Arquivar'}
-                      onClick={() => (arquivada ? caixa.arquivar([l.chave], false) : void arquivar([l.chave]))}><Icone nome={arquivada ? 'girar' : 'caixaEntrada'} /></button>
+                    {l.chave !== 'foto' && <button type="button" className="btn btn-ghost btn-icone" title={arquivada ? 'Voltar para a caixa de entrada' : 'Arquivar (some depois de 30 dias)'} aria-label={arquivada ? 'Desarquivar' : 'Arquivar'}
+                      onClick={() => (arquivada ? caixa.arquivar([l.chave], false) : void arquivar([l.chave]))}><Icone nome={arquivada ? 'girar' : 'caixaEntrada'} /></button>}
                   </div>
                 </article>
               );
