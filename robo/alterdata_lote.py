@@ -119,6 +119,133 @@ def descrever(w, quando):
             break
 
 
+def da_classe(principal, cls):
+    return next((h for h in janelas(principal) if classe(h) == cls), None)
+
+
+def clicar_em(x, y, oque, duplo=False):
+    clique(oque)
+    (mouse.double_click if duplo else mouse.click)(coords=(x, y))
+
+
+def meio(h):
+    x0, y0, x1, y1 = win32gui.GetWindowRect(h)
+    return (x0 + x1) // 2, (y0 + y1) // 2
+
+
+def responder_nao(principal):
+    """Um aviso ou pergunta do Contábil na frente: diz o que é e responde Não/Cancelar; só com OK, aperta o OK."""
+    for m in janelas(principal):
+        if classe(m) not in ('TMessageForm', '#32770'):
+            continue
+        partes = [texto(m)] + [texto(c) for c in filhos(m)]
+        diag('o Contábil perguntou: ' + ' / '.join(p for p in partes if p))
+        botoes = {norm(texto(c).replace('&', '')): c for c in filhos(m) if texto(c)}
+        b = botoes.get('nao') or botoes.get('cancelar') or botoes.get('ok')
+        if b:
+            win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
+            time.sleep(1)
+
+
+def abrir_tela(principal):
+    """Lançamentos › Abrir, a tela "Abertura de Lançamentos" com a empresa pedida."""
+    w = da_classe(principal, 'TfrmDlgAbertLote')
+    if not w:
+        class _W:
+            handle = principal
+        passo('Lançamentos › Abrir')
+        try:
+            fx.liberar(_W())
+            fx.aba(_W(), 'Lançamentos')
+            clique('Abrir')
+            fx.botao(_W(), 'Abrir')
+        except Exception as e:
+            fotografar('sem-abrir')
+            fim(ok=False, erro='não achei Lançamentos › Abrir: ' + str(e)[:300])
+        limite = time.time() + 20
+        while time.time() < limite and not w:
+            time.sleep(.5)
+            w = da_classe(principal, 'TfrmDlgAbertLote')
+        if not w:
+            fim(ok=False, erro='a tela Abertura de Lançamentos não abriu')
+        time.sleep(1.5)
+
+    def codigo_na_tela():
+        return next((texto(c) for c in filhos(w) if classe(c) == 'TcxTextEdit' and texto(c).strip().isdigit()), '')
+    if int(codigo_na_tela() or 0) != int(CODIGO):
+        passo('empresa ' + CODIGO)
+        keyboard.send_keys(str(int(CODIGO)) + '{ENTER}', pause=0.08)
+        time.sleep(4)
+    if int(codigo_na_tela() or 0) != int(CODIGO):
+        descrever(w, 'a empresa não entrou')
+        fotografar('empresa')
+        fim(ok=False, erro='a empresa na tela não é a ' + CODIGO + ' (está "' + codigo_na_tela() + '")')
+    return w
+
+
+def rotulo(w, pedaco):
+    return next((c for c in filhos(w) if win32gui.IsWindowVisible(c) and pedaco in norm(texto(c).replace('&', ''))), None)
+
+
+def buscar_lote(w):
+    """O código do lote na busca "Código/Descrição": a grade fica só com ele (a data de abertura e o status aparecem na linha)."""
+    r = rotulo(w, 'codigo/descricao')
+    caixa = None
+    if r:
+        y = meio(r)[1]
+        caixa = next((c for c in filhos(w) if classe(c) == 'TcxTextEdit' and abs(meio(c)[1] - y) < 25), None)
+    if not caixa:
+        descrever(w, 'sem a busca')
+        fim(ok=False, erro='não achei a busca Código/Descrição')
+    passo('buscando o lote ' + LOTE)
+    clicar_em(*meio(caixa), 'busca do lote')
+    time.sleep(.3)
+    keyboard.send_keys('{END}+{HOME}{DEL}', pause=0.03)
+    keyboard.send_keys(LOTE.zfill(5), pause=0.08)
+    time.sleep(2.5)
+    fotografar('busca')
+
+
+def entrar_no_lote(principal, w):
+    """Duplo clique na primeira linha da grade: a tela do lote."""
+    grade = next((c for c in filhos(w) if classe(c) == 'TcxGrid' and win32gui.IsWindowVisible(c)), None)
+    if not grade:
+        fim(ok=False, erro='não achei a grade dos lotes')
+    x0, y0, _, _ = win32gui.GetWindowRect(grade)
+    antes = set(janelas(principal))
+    passo('abrindo o lote ' + LOTE)
+    clicar_em(x0 + 260, y0 + 130, 'duplo clique no lote', duplo=True)
+    lote = None
+    limite = time.time() + 25
+    while time.time() < limite and not lote:
+        time.sleep(.6)
+        lote = next((h for h in janelas(principal) if h not in antes and classe(h) not in ('TMessageForm', '#32770')), None)
+        if any(classe(h) in ('TMessageForm', '#32770') and h not in antes for h in janelas(principal)):
+            fotografar('aviso')
+            responder_nao(principal)
+    time.sleep(3)
+    if lote and win32gui.IsWindow(lote):
+        descrever(lote, 'o lote aberto')
+    else:
+        descrever(w, 'o lote não abriu')
+    fotografar('lote')
+    return lote
+
+
+def fechar_tudo(principal, w, lote):
+    """Sai sem mudar nada: o Fechar do lote e o Cancelar da tela de abertura."""
+    for tela_, nomes in ((lote, ('fechar',)), (w, ('cancelar',))):
+        if not tela_ or not win32gui.IsWindow(tela_) or not win32gui.IsWindowVisible(tela_):
+            continue
+        b = next((c for c in filhos(tela_) if win32gui.IsWindowVisible(c) and norm(texto(c).replace('&', '')) in nomes), None)
+        if not b:
+            diag('sem o botão ' + nomes[0] + ' em ' + classe(tela_) + ': deixei aberta')
+            continue
+        clicar_em(*meio(b), nomes[0])
+        time.sleep(2)
+        responder_nao(principal)
+
+
 try:
     if not (CODIGO.isdigit() and ACAO in ('ver', 'renomear', 'apagar') and LOTE.isdigit()):
         fim(ok=False, erro='uso: alterdata_lote.py <código> <ver|renomear|apagar> <lote>')
@@ -132,33 +259,10 @@ try:
     proc.trazer_para_frente(principal)
     time.sleep(.6)
 
-    class _W:
-        handle = principal
-    antes = set(janelas(principal))
-    passo('Lançamentos › Abrir')
-    try:
-        fx.liberar(_W())
-        fx.aba(_W(), 'Lançamentos')
-        clique('Abrir')
-        fx.botao(_W(), 'Abrir')
-    except Exception as e:
-        fotografar('sem-abrir')
-        fim(ok=False, erro='não achei Lançamentos › Abrir: ' + str(e)[:300])
-    time.sleep(3)
-    novas = [h for h in janelas(principal) if h not in antes]
-    diag('telas novas: ' + ', '.join(classe(h) for h in novas))
-    w = novas[0] if novas else None
-    if w:
-        descrever(w, 'a tela do Abrir')
-    fotografar('abrir')
-    passo('empresa ' + CODIGO)
-    keyboard.send_keys(str(int(CODIGO)) + '{ENTER}', pause=0.08)
-    time.sleep(4)
-    agora = [h for h in janelas(principal) if h not in antes]
-    diag('telas depois da empresa: ' + ', '.join(classe(h) for h in agora))
-    if agora:
-        descrever(agora[0], 'depois da empresa')
-    fotografar('empresa')
+    w = abrir_tela(principal)
+    buscar_lote(w)
+    lote = entrar_no_lote(principal, w)
+    fechar_tudo(principal, w, lote)
     fim(ok=True, visto=True)
 except SystemExit:
     raise
