@@ -10118,6 +10118,11 @@ html[data-visual="cristal"]{
 /* o conteúdo se dissolve na borda ao rolar por baixo do topo da janela (o "scroll edge effect" da Apple) */
 .pessoal-rola,.cad-janela-conteudo{-webkit-mask-image:linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
   mask-image:linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);}
+/* uma janela aberta de dentro de outra (a Trocar empresas, dentro de Empresas por responsável; 16/12/2026) mora no conteúdo que
+   rola, e a máscara acima corta tudo o que se pinta ali dentro, até o que é position:fixed: a janela de cima saía cortada pela
+   lateral e sem o título, com a lista de baixo aparecendo no meio. Com uma janela aberta por cima, o conteúdo de baixo não
+   precisa esmaecer na borda (fica sob o véu); fechou, a máscara volta */
+.pessoal-rola:has(.modal-overlay),.cad-janela-conteudo:has(.modal-overlay){-webkit-mask-image:none;mask-image:none;}
 /* os cantos concêntricos (Apple: "concentric to their containers"): o item da lateral, a 8px da borda, com o canto da janela menos 8 */
 .pessoal-topico,.cad-janela-aba{border-radius:calc(var(--vidro-canto) - 8px);}
 .modal::after,.pessoal-janela::after,.cad-janela::after,.mx-gaveta::after,.versao-trava-caixa::after,.sci-paleta::after{
