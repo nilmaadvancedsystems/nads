@@ -515,15 +515,17 @@ try:
     opcoes = {norm(AGLUTINAR): True, norm(GERAR_LOTE): True} if ACAO == 'importar' else {}
     if any(k not in cxs for k in opcoes):
         falhar('não achei o Aglutinar ou o Gerar Lote na tela')
+    # ao marcar Saída o Fiscal marca a Redução Z junto, e é para ir com ela (Vitor, 16/12/2026: a 429)
+    junto = [k for k in cxs if k.startswith('reducao')] if TIPO == 'saidas' else []
     for k, c in cxs.items():
-        if k != alvo and k not in opcoes:
+        if k != alvo and k not in opcoes and k not in junto:
             deixar(w, c, False)
     deixar(w, cxs[alvo], True)
-    for k in opcoes:
+    for k in [*junto, *opcoes]:
         deixar(w, cxs[k], True)
     # de novo, tudo junto, antes de seguir
     marcadas = sorted(k for k, c in caixinhas(w).items() if estado(c) is not False)
-    if marcadas != sorted([alvo, *opcoes]):
+    if marcadas != sorted([alvo, *junto, *opcoes]):
         falhar('as caixinhas marcadas não são as pedidas (' + ', '.join(marcadas) + ')')
     if (texto(datas[0]), texto(datas[1])) != (INICIO, FIM):
         falhar('o período mudou na tela (' + texto(datas[0]) + ' a ' + texto(datas[1]) + ')')
@@ -568,10 +570,21 @@ try:
     marcar_janela(0)
     apertar(final, BOTAO_FINAL[ACAO])
     # o texto dos avisos do Fiscal não se lê (só o título, 07/12/2026): o fim é a janela trocar o Cancelar pelo Fechar, como na gravação
-    terminou, avisos = False, 0
+    terminou, avisos, centralizou = False, 0, 0
     while time.time() < desde + 8 * 60 and not terminou:
         time.sleep(1)
         for m in mensagens():
+            # "a empresa é Centralizadora, deseja seus resultados centralizados?": Sim para Todos (Vitor, 16/12/2026). O texto nem
+            # sempre se lê: a pergunta se conhece pelos botões "para Todos"; lido outro texto, não responde.
+            todos = botao(m, 'Sim para Todos')
+            if todos and botao(m, 'Não para Todos'):
+                t = texto_da_mensagem(m)
+                if (' / ' in t and 'centraliz' not in norm(t)) or centralizou >= 3:
+                    falhar('o Fiscal perguntou alguma coisa (veja a foto): ' + t + ' (não respondi; ensine a resposta)')
+                centralizou += 1
+                diag('a pergunta da centralizadora, Sim para Todos: ' + t + ' (foto ' + os.path.basename(foto('integracao-centralizar-' + str(centralizou))) + ')')
+                apertar(todos, 'Sim para Todos')
+                continue
             ok = botao(m, 'OK')
             if not ok or botao(m, 'Sim', 'Não'):
                 falhar('o Fiscal perguntou alguma coisa (veja a foto): ' + texto_da_mensagem(m) + ' (não respondi; ensine a resposta)')
