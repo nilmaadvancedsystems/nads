@@ -205,6 +205,9 @@ export const NOVIDADES = {
   /** o pedido de atendimento do WhatsApp na tela (o cartão com Aceitar): desligado para todos, só no dev (Vitor, 16/12/2026:
    *  "desliga isso para todos, essas tarefas de atendimento... apenas modo dev") */
   'atendimento-do-whatsapp': { desde: '16/12/2026', aprovada: false },
+  /** quem criou incluiu na tarefa em conjunto: edita, anexa, comenta e conclui; todos da tarefa concluem (Vitor, 16/12/2026).
+   *  na final no mesmo dia, com a regra do banco publicada ("publica na final do modo dev") */
+  'conjunto-mexe': { desde: '16/12/2026', aprovada: true },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

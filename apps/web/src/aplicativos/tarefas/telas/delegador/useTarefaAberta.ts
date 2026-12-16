@@ -150,6 +150,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   // a etapa delegada (lá "em conjunto" é dividir as etapas da empresa)
   const conjuntoLigado = useNovidade('tarefa-em-conjunto');
   const soMarcaLigado = useNovidade('recebe-so-marca');
+  const conjuntoMexe = useNovidade('conjunto-mexe');
   const varios = useNovidade('cliente-digitado');
   const participanteMarca = useNovidade('participante-marca');
   // toda tarefa com prazo e o Adicionar lembrete (a novidade 'lembrete-do-prazo', só no dev; Vitor, 10/12/2026: "Toda tarefa tem um
@@ -201,12 +202,14 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   const mudou = ehNova
     ? !!(r.titulo.trim() !== inicial.titulo || r.descricao.trim() || r.clientes.length || r.responsavel || emConjunto || prazoTexto || r.prazoHora || pendentes.length || r.prioridade !== 'normal' || r.status !== 'pendente' || linksPendentes.length || !!modoDocs || pessoasDocs.length)
     : !!tarefa && (Object.keys(mudancas).length > 0 || prazo === null);
-  const podeMudar = ehNova || (!!tarefa && d.podeMudar(tarefa, uid));
+  // quem criou incluiu na tarefa em conjunto: mexe nela (a novidade 'conjunto-mexe'; Vitor, 16/12/2026)
+  const incluido = conjuntoMexe && !!tarefa && d.soVe(tarefa, uid);
+  const podeMudar = ehNova || (!!tarefa && d.podeMudar(tarefa, uid)) || incluido;
   // os Detalhes da concluída ficam só para ler, para todos (16/11/2026)
   // quem recebe só marca o check e anexa (a novidade 'recebe-so-marca', só no dev; Vitor, 10/12/2026: "quem recebe a tarefa, so marca o
   // check onde tem o nome (se caso for compartilhada) e so pode marcar check e anexar arquivo, ele nao pode de maneira alguma editar
   // essa tarefa"): o nome, a descrição e os anexos dos outros ficam só para ler
-  const recebeSoMarca = soMarcaLigado && !!tarefa && tarefa.criadaPor.uid !== uid;
+  const recebeSoMarca = soMarcaLigado && !!tarefa && tarefa.criadaPor.uid !== uid && !incluido;
   const podeMudarDetalhes = podeMudar && !(tarefa && d.detalhesTravados(tarefa)) && !recebeSoMarca;
   // a etapa delegada a esta pessoa (Vitor, 10/11/2026): abre só ela, com o resto da empresa bloqueado
   const caminhoDaEtapa = tarefa?.etapaDelegada && tarefa.responsavel.uid === uid && tarefa.status !== 'cancelada' ? caminhoDoExecutor(tarefa.etapaDelegada.rota, tarefa.etapaDelegada.periodo) + '?delegada=' + tarefa.id : null;
@@ -362,7 +365,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     /** quem criou a tarefa (ou a nova): só ela muda o prazo, a prioridade, os clientes e para quem (o Início novo; 13/11/2026) */
     criouEu: ehNova || (!!tarefa && tarefa.criadaPor.uid === uid),
     /** Iniciar, Pausar, Retomar e Concluir: de quem vai fazer a tarefa; quem delegou tem o Pausar e o Retomar (03/12/2026) */
-    acoes: !tarefa ? [] : tarefa.responsavel.uid === uid ? d.acoesDaTarefa(tarefa, relogio) : [d.pausaDeQuemDelegou(tarefa, uid, relogio)].filter(a => !!a),
+    acoes: !tarefa ? [] : d.acoesDeQuem(tarefa, uid, relogio, conjuntoMexe),
     /** o pedido de documentos: o aviso no alto da janela */
     pedeDocumentos: pedido || (!!tarefa && d.pedeDocumentos(tarefa)),
     souQuemFaz: !!tarefa && tarefa.responsavel.uid === uid,
@@ -448,6 +451,8 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     conjunto: {
       pode: podeConjunto,
       ligado: emConjunto,
+      /** os incluídos mexem e concluem (a novidade 'conjunto-mexe') */
+      mexe: conjuntoMexe,
       quantos: marcados.length,
       alternar: () => { setConjuntoEscolhido(!emConjunto); setErro(''); },
       pessoas: (() => {

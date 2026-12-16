@@ -64,6 +64,7 @@ export function useCentralDeTarefas(abaInicial: AbaDaCentral, opcoes: { agenda?:
   const relogio = useAgoraDoExpediente();
   // quem cobrou e quando, ao passar o mouse no Cobrada (a novidade 'cobranca-notificada'; 16/11/2026)
   const cobrancaNotificada = useNovidade('cobranca-notificada');
+  const conjuntoMexe = useNovidade('conjunto-mexe');
   const dicaDoCobrada = (t: tarefas.delegadas.TarefaDelegada) => {
     const n = d.cobrancaAberta(t);
     return cobrancaNotificada && n ? d.dicaDaCobranca(n, new Date(n.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }))
@@ -107,7 +108,7 @@ export function useCentralDeTarefas(abaInicial: AbaDaCentral, opcoes: { agenda?:
     // o tipo (os documentos não concluem pela caixinha da lista)
     ...(t.tipo ? { tipo: t.tipo } : {}),
     // os botões de quem faz a tarefa (Minhas tarefas)
-    acoes: ((aba === 'minhas' && !soVejo(t)) || (opcoes.documentos && t.responsavel.uid === uid)) ? d.acoesNoHorario(doBanco.get(t.id) || t, relogio) : [],
+    acoes: ((aba === 'minhas' && (!soVejo(t) || conjuntoMexe)) || (opcoes.documentos && t.responsavel.uid === uid)) ? d.acoesNoHorario(doBanco.get(t.id) || t, relogio) : [],
     // o que aconteceu por último (Delegadas por mim)
     // e se quem recebeu já abriu a tarefa (o Visualizado, 12/11/2026)
     movimento: aba === 'delegadas' ? [movimentoDe(t), d.rotuloDaVisualizacao(t)].filter(Boolean).join(' · ') : '',
@@ -118,6 +119,8 @@ export function useCentralDeTarefas(abaInicial: AbaDaCentral, opcoes: { agenda?:
     dicaDaCobranca: dicaDoCobrada(t),
     /** o selo Em conjunto, com todos os que veem ('' = não é, ou já está no grupo Em conjunto); soVe: a pessoa só foi marcada para ver */
     conjunto: soVejo(t) ? '' : d.dicaDoConjunto(t), soVe: d.soVe(t, uid),
+    // o olho no lugar da caixinha: só quem não pode concluir
+    soOlha: !conjuntoMexe && d.soVe(t, uid),
   });
   return {
     carregando: !carregadas,

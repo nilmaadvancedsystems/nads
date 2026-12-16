@@ -752,6 +752,18 @@ export function pausaDeQuemDelegou(t: Pick<TarefaDelegada, 'status' | 'tipo' | '
   return acoesNoHorario(t, agora).find(a => a.id === 'pausar' || a.id === 'retomar') || null;
 }
 
+/**
+ * Os botões de cada pessoa. Na tarefa em conjunto (Vitor, 16/12/2026: "a pessoa incluida pode editar e mexer na tarefa que foi
+ * delegada, então também deixa a opção de concluir para ambos"), quem criou, o responsável e os incluídos têm os mesmos botões
+ * (`conjuntoMexe` liga isso). Fora dela: o responsável, e o Pausar e o Retomar de quem delegou.
+ */
+export function acoesDeQuem(t: Pick<TarefaDelegada, 'status' | 'tipo' | 'anexos' | 'criadaPor' | 'responsavel' | 'participantes'>, uid: string, agora: Date | string, conjuntoMexe: boolean): AcaoDaTarefa[] {
+  const emConjunto = conjuntoMexe && !!t.participantes?.length && !pedeDocumentos(t) && !!uid && quemVe(t).includes(uid);
+  if (!!uid && (t.responsavel.uid === uid || emConjunto)) return acoesDaTarefa(t, agora);
+  const pausa = pausaDeQuemDelegou(t, uid, agora);
+  return pausa ? [pausa] : [];
+}
+
 /** Quem recebeu abriu agora e ainda não estava marcada: gravar o visualizadaEm (quem delegou para si mesmo não conta). */
 export const marcaVisualizada = (t: Pick<TarefaDelegada, 'responsavel' | 'criadaPor' | 'visualizadaEm'>, uid: string): boolean =>
   !!uid && t.responsavel.uid === uid && t.criadaPor.uid !== uid && !t.visualizadaEm;

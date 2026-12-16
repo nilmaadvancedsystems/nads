@@ -17,7 +17,8 @@ export function useFaltaFoto(): boolean {
   const sozinho = usePopupSozinho();
   const exemplo = usePopupDeTeste() === 'foto-aviso';
   const acesso = useAcesso();
-  const semFoto = ligado && sozinho && acesso.faltaMinhaFoto();
+  // com os dados de exemplo a foto não fica: não abre sozinha (16/12/2026: "toda vez aparecendo esses avisos")
+  const semFoto = ligado && sozinho && !acesso.exemplos && acesso.faltaMinhaFoto();
   // só depois de 2,5 s sem foto: o cadastro guardado no navegador pode ser o de antes da foto, e a janela não pode piscar
   // nem voltar para quem já colocou ("cuidado pra nao repetir")
   const [firme, setFirme] = useState(false);

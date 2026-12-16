@@ -6,7 +6,6 @@ import { useRef } from 'react';
 import { useSearchParams } from 'react-router';
 import { useNovidade } from '../../../../comum/novidades';
 import { PaginaDeTarefas } from '../delegador/PaginaDeTarefas';
-import { DadosDeTesteDoInicio } from './DadosDeTesteDoInicio';
 import { InicioNovo } from './InicioNovo';
 import { useInicio } from './useInicio';
 
@@ -78,7 +77,6 @@ function InicioDeHoje() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
         <p className="hint" style={{ margin: 0 }}>Olá, {vm.nome}.</p>
         <div style={{ display: 'flex', gap: 8 }}>
-          {vm.dev && <DadosDeTesteDoInicio teste={vm.teste} />}
           {vm.escreve && <button type="button" className="btn btn-outline" onClick={vm.abrirNovo}><Icone nome="plus" width={16} height={16} />Novo aviso</button>}
         </div>
       </div>

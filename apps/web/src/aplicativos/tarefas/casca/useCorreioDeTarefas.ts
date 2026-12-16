@@ -4,6 +4,7 @@
 // vez neste navegador, as que já estavam ficam como vistas (sem uma enxurrada de avisos).
 import { tarefas } from '@nads/core';
 import { useRetorno } from '@nads/ui';
+import { useNovidade } from '../../../comum/novidades';
 import { useEffect } from 'react';
 import { useTarefasDelegadas } from '../dados/repo';
 
@@ -40,6 +41,7 @@ function notificar(titulo: string, texto: string) {
 export function useCorreioDeTarefas() {
   const repo = useTarefasDelegadas();
   const { aviso } = useRetorno();
+  const conjuntoMexe = useNovidade('conjunto-mexe');
   const uid = repo.eu()?.uid || '';
   const { carregadas, tarefas: lista } = repo.lista();
   const minhas = uid ? d.daAba(lista, 'minhas', uid) : [];
@@ -56,7 +58,7 @@ export function useCorreioDeTarefas() {
     const vistas = marcadas.filter(t => !ja.includes('c:' + t.id));
     if (vistas.length) {
       const titulo = vistas.length === 1 ? 'Tarefa em conjunto' : vistas.length + ' tarefas em conjunto';
-      const texto = vistas.length === 1 ? vistas[0].criadaPor.nome + ' marcou você para ver: "' + curto(vistas[0].titulo) + '"' : 'Marcaram você para ver. Abra Minhas tarefas, no Início.';
+      const texto = vistas.length === 1 ? vistas[0].criadaPor.nome + (conjuntoMexe ? ' incluiu você: "' : ' marcou você para ver: "') + curto(vistas[0].titulo) + '"' : (conjuntoMexe ? 'Incluíram você' : 'Marcaram você para ver') + '. Abra Minhas tarefas, no Início.';
       aviso({ tom: 'info', icone: 'equipe', titulo, texto });
       notificar(titulo, texto);
       guardar(uid, [...ja, ...vistas.map(t => 'c:' + t.id)]);
