@@ -131,6 +131,8 @@ Gravada pelo Vitor em 07/12/2026 ("CONSULTAR DISTRIBUICAO DE LUCROS"). Pedido: `
 
 Pedido `{ tipo: 'lote', acao, codigo, empresa, lote: '463', nome?, novoNome?, liberar? }`, só o admin. Roteiro: `robo/alterdata_lote.py` (Lançamentos › Abrir › a empresa › a busca "Código/Descrição" › **Ok**).
 
+- **Sempre Liberar, nunca Fechar** (Vitor, 16/12/2026): ao terminar de importar ou de mexer num lote, libere com `{ acao: 'ver', lote, nome, liberar: true }`, um pedido por lote.
+- **Liberar um lote com diferença:** na pergunta "Valor a débito difere do valor a crédito. Deseja continuar?" o robô responde **Sim** (Vitor, 16/12/2026). Só essa pergunta, e só na liberação. Avise o Vitor de cada lote que saiu com diferença (no `diag`: "respondi Sim"). Na 429 (16/12): ENTRADAS 09/2026 com R$ 5.182,44; SAIDAS 08, 09 e 10/2026 com R$ 8.600,00, R$ 17.206,25 e R$ 8.662,50.
 - **A busca só marca a linha, não filtra:** nunca duplo clique na primeira linha. O número e o nome são conferidos no lote aberto (caixas `TDBEdit`).
 - **ver** sem `nome`: só fotografa a lista (mostra o status Aberto/Liberado). Com `nome`: abre, confere e fecha.
 - **renomear** (`nome` = o de hoje, `novoNome`): escreve no campo do nome e aperta **Liberar**.
