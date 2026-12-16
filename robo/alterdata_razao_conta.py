@@ -1168,6 +1168,13 @@ def explorar_lote(h):
             clicar(cx, 'pesquisa do lote')
             keyboard.send_keys(_teclas(LANC['lote']) + '{ENTER}', pause=0.03, with_spaces=True)
             time.sleep(2.5)
+        # a lista esticada até o pé da tela (Vitor, 16/12/2026: "usa o scroll ou digita só /2026"): os 40 lotes do ano numa foto só
+        try:
+            l, t, r_, b = win32gui.GetWindowRect(nova)
+            win32gui.MoveWindow(nova, l, 0, r_ - l, win32api.GetSystemMetrics(win32con.SM_CYFULLSCREEN), True)
+            time.sleep(1.2)
+        except Exception as e:
+            diag('a lista dos lotes não esticou: ' + str(e)[:120])
         contar_tela(nova, 'o que a lupa abriu')
         try:
             import alterdata_tela
