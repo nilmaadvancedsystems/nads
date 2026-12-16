@@ -439,8 +439,7 @@ def apagar(principal, barra):
         if b:
             win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
             time.sleep(2)
-            fechar_lote(principal)
-        fim(ok=True, visto=True, confirmar='só mostrei a confirmação e cancelei; nada apagado' if b else 'a confirmação ficou na tela')
+        fim(ok=True, visto=True, confirmar='só mostrei a confirmação e cancelei; o lote ficou aberto' if b else 'a confirmação ficou na tela')
     clicar_em(d, *meio(caixa), 'campo da confirmação')
     time.sleep(.4)
     keyboard.send_keys(NOVO, pause=0.06)
@@ -468,13 +467,19 @@ try:
 
     if pergunta_na_frente(principal)[0]:   # uma pergunta que ficou na tela: Não é sempre seguro
         responder_nao(principal)
-    fechar_lote(principal)   # um lote que ficou aberto de antes
-    w = abrir_tela(principal)
-    buscar_lote(w)
-    if ACAO == 'ver' and not NOME and not LIBERAR:   # só a lista
-        cancelar_abrir(principal)
-        fim(ok=True, visto=True)
-    barra, caixa = abrir_lote(principal, w)
+    barra = barra_do_lote(principal)
+    cod, nome, caixa = campos_do_lote(principal, barra) if barra else ('', '', None)
+    if barra and cod == LOTE.zfill(5) and (not NOME or norm(nome) == norm(NOME)):
+        passo('o lote ' + LOTE + ' já está aberto')
+        fotografar('lote')
+    else:
+        fechar_lote(principal)   # outro lote que ficou aberto de antes
+        w = abrir_tela(principal)
+        buscar_lote(w)
+        if ACAO == 'ver' and not NOME and not LIBERAR:   # só a lista
+            cancelar_abrir(principal)
+            fim(ok=True, visto=True)
+        barra, caixa = abrir_lote(principal, w)
     if ACAO == 'renomear':
         renomear(principal, barra, caixa)
     elif ACAO == 'apagar':
