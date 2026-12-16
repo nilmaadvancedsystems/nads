@@ -396,6 +396,16 @@ def liberar(principal, barra):
     passo('liberando o lote ' + LOTE)
     clicar_em(principal, *barra['liberar'], 'Liberar')
     time.sleep(5)
+    # 16/12/2026, só desta vez: o Vitor mandou "clica em sim" nos avisos de liberar o 00456 (diferença que já estava no lote)
+    for n in range(6):
+        m, _ = pergunta_na_frente(principal)
+        b = m and LOTE.zfill(5) == '00456' and next((c for c in filhos(m) if norm(texto(c).replace('&', '')) == 'sim'), None)
+        if not b:
+            break
+        fotografar('aviso' + str(n + 1))
+        clique('Sim no aviso ' + str(n + 1) + ' de liberar o 00456')
+        win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
+        time.sleep(6)
     avisos_de_ok(principal, 'ao liberar')
     time.sleep(3)
     fotografar('liberado')
