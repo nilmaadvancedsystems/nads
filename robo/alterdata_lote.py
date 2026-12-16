@@ -30,6 +30,7 @@ ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
 CODIGO, ACAO, LOTE = (ARGS + [''] * 3)[:3]
 NOME = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--nome=')), '')
 NOVO = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--novo-nome=')), '')
+LIBERAR = '--liberar' in sys.argv[1:]   # no "ver": abre o lote e aperta Liberar
 FOTOS = []
 
 
@@ -247,11 +248,7 @@ def buscar_lote(w):
     keyboard.send_keys(LOTE.zfill(5), pause=0.08)
     time.sleep(2.5)
     try:   # a lista até o pé da tela: cabem mais lotes na foto
-        x0, y0, x1, y1 = win32gui.GetWindowRect(w)
-        pai = win32gui.GetParent(w)
-        if pai:
-            x0, y0 = win32gui.ScreenToClient(pai, (x0, y0))
-            x1 = x0 + (win32gui.GetWindowRect(w)[2] - win32gui.GetWindowRect(w)[0])
+        x0, _, x1, _ = win32gui.GetWindowRect(w)
         win32gui.MoveWindow(w, x0, 0, x1 - x0, win32api.GetSystemMetrics(win32con.SM_CYFULLSCREEN), True)
         time.sleep(1.5)
     except Exception as e:
@@ -401,6 +398,19 @@ def renomear(principal, barra, caixa):
     fechar_lote(principal)
 
 
+def liberar(principal, barra):
+    if 'liberar' not in barra:
+        fechar_lote(principal)
+        fim(ok=False, erro='não achei o Liberar (só abri e fechei)')
+    passo('liberando o lote ' + LOTE)
+    clicar_em(principal, *barra['liberar'], 'Liberar')
+    time.sleep(5)
+    avisos_de_ok(principal, 'ao liberar')
+    time.sleep(3)
+    fotografar('liberado')
+    fechar_lote(principal)
+
+
 def apagar(principal, barra):
     if not NOME:
         fechar_lote(principal)
@@ -453,7 +463,7 @@ try:
     fechar_lote(principal)   # um lote que ficou aberto de antes
     w = abrir_tela(principal)
     buscar_lote(w)
-    if ACAO == 'ver' and not NOME:   # só a lista
+    if ACAO == 'ver' and not NOME and not LIBERAR:   # só a lista
         cancelar_abrir(principal)
         fim(ok=True, visto=True)
     barra, caixa = abrir_lote(principal, w)
@@ -461,6 +471,8 @@ try:
         renomear(principal, barra, caixa)
     elif ACAO == 'apagar':
         apagar(principal, barra)
+    elif LIBERAR:
+        liberar(principal, barra)
     else:
         fechar_lote(principal)
     cancelar_abrir(principal)
