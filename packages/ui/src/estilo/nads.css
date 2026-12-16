@@ -12423,3 +12423,18 @@ div.lt-cad-regra-topo > svg{width:18px;height:18px;flex:none;margin-top:2px;colo
 /* a bolinha do status nunca encolhe (16/12/2026: na coluna Linha do extrato dos comprovantes ela amassava com o texto longo) */
 .lt-status::before{flex:none;min-width:7px;}
 .lt-regra-ja{display:flex;align-items:center;height:34px;padding:0 10px;border-radius:8px;background:color-mix(in srgb,var(--ink) 5%,transparent);font-size:var(--fs-13);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* o infinito do Infinitus no lugar do N (16/12/2026): o trilho apagado e a luz que corre, em três pedaços que formam a cauda */
+.brand-mark svg.infinito-animado{height:26px;width:52px;overflow:visible;color:var(--ink);}
+.infinito-animado path{stroke-width:9;}
+.infinito-animado .ia-trilho{opacity:.2;}
+.infinito-animado .ia-cauda{stroke-dasharray:34 66;opacity:.22;animation:ia-cauda 3.6s linear infinite !important;}
+.infinito-animado .ia-meio{stroke-dasharray:20 80;opacity:.45;animation:ia-meio 3.6s linear infinite !important;}
+.infinito-animado .ia-ponta{stroke-dasharray:8 92;animation:ia-ponta 3.6s linear infinite !important;filter:drop-shadow(0 0 3px currentColor) drop-shadow(0 0 7px currentColor);}
+@keyframes ia-cauda{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}
+@keyframes ia-meio{from{stroke-dashoffset:-14}to{stroke-dashoffset:-114}}
+@keyframes ia-ponta{from{stroke-dashoffset:-26}to{stroke-dashoffset:-126}}
+/* a exceção do "o nads não anima": pedido animado; parado só na Nenhuma e para quem pede menos movimento no computador */
+html[data-animacoes=nenhuma] .infinito-animado .ia-luz{display:none;}
+html[data-animacoes=nenhuma] .infinito-animado .ia-trilho{opacity:1;}
+@media (prefers-reduced-motion: reduce){.infinito-animado .ia-luz{display:none;}.infinito-animado .ia-trilho{opacity:1;}}

@@ -135,6 +135,8 @@ export function Casca(p: {
   cartaoNoTopo?: ReactNode;
   /** logo depois do N do cabeçalho, na mesma linha (o minimum: a empresa aberta, 16/12/2026: "o número da empresa do lado do N") */
   aoLadoDoN?: ReactNode;
+  /** outra marca no lugar do N do cabeçalho (o infinito do Infinitus; 16/12/2026) */
+  marca?: ReactNode;
   /** nome da lista da esquerda, para leitor de tela (padrão "Seções") */
   rotuloLateral?: string;
   /**
@@ -352,8 +354,8 @@ export function Casca(p: {
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
               </button>
               {abasNoTopo
-                ? <button type="button" className="brand-mark gh-marca-inicio" title="Início" aria-label="Início" onClick={p.onInicio}><MarcaN /></button>
-                : <span className="brand-mark" aria-hidden="true"><MarcaN /></span>}
+                ? <button type="button" className="brand-mark gh-marca-inicio" title="Início" aria-label="Início" onClick={p.onInicio}>{p.marca || <MarcaN />}</button>
+                : <span className="brand-mark" aria-hidden="true">{p.marca || <MarcaN />}</span>}
             </>
           )}
           {p.aoLadoDoN && !noOutro && <span className="gh-ao-lado-do-n">{p.aoLadoDoN}</span>}

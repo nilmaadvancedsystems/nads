@@ -73,6 +73,11 @@ export function lerExtrato(buf: ArrayBuffer): { transacoes: Transacao[]; mes: Me
     const taxa = lerNumeroFlexivel(row[2]);
     if (d && bruto != null && taxa != null) tx.push({ data: d, chaveData: chaveDaData(d), bruto: arred(bruto), taxa: arred(taxa) });
   }
+  return montarExtrato(tx);
+}
+
+/** Os lançamentos lidos, por data, com o mês que tem mais deles. null = nenhum. */
+export function montarExtrato(tx: Transacao[]): { transacoes: Transacao[]; mes: Mes } | null {
   if (!tx.length) return null;
   tx.sort((a, b) => a.data.getTime() - b.data.getTime());
   const conta: Record<string, number> = {};

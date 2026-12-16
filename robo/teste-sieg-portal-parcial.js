@@ -117,6 +117,12 @@ const notas = r => ({ emitidas: r.resumo.emitidas.map(n => n.tipo + ' ' + n.nume
   } finally { Date.now = agoraReal; }
   igual('barra: com o pedido demorando, o texto traz "está demorando: há 1 min 30 s"', textos.some(t => /Baixando NF-e do portal · o portal do SIEG está demorando: há 1 min 30 s/.test(t)), true);
   igual('barra: o pedido rápido não ganha o texto', (await (async () => { const out = []; await sp.xmlsPeloPortal(CLIENTE, '2026-11', t => out.push(t), lerZip, null, null, null, portal().opcoes); return out; })()).some(t => /demorando/.test(t)), false);
+  // a barra não pula quando o portal falha (16/12/2026: o tipo que falhava contava como baixado e a barra ia a 70%)
+  const fracoes = [];
+  const tudoFalha = { cookies: async () => 'c', esperas: [0], zipDoPeriodo: async () => { throw new Error('o portal do SIEG respondeu 404'); } };
+  console.log = () => {};
+  try { await sp.xmlsPeloPortal(CLIENTE, '2026-11', (t, f) => fracoes.push(f), lerZip, null, null, null, tudoFalha); } catch (_) { /* esperado: nenhum tipo deu */ } finally { console.log = logOriginal; }
+  igual('barra: com todos os tipos falhando, a fração não chega perto do fim', Math.max(...fracoes) < 0.5, true);
   // sem tipo lento, sem falha e rápido: nada no log
   linhasDoLog.length = 0;
   console.log = (...a) => { linhasDoLog.push(a.join(' ')); };

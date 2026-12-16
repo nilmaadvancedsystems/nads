@@ -15,5 +15,6 @@ export { contarMeses, chaveMes, chaveMesDaData, slugMeses, compararMeses, noPeri
 export { ordemDasBandeiras, conciliar, HISTORICO_BRUTO_COM_NOTA, HISTORICO_BRUTO_SEM_NOTA, HISTORICO_TAXA } from './regras/conciliacao';
 export { conferirTotais, totaisPorMes, TOLERANCIA } from './regras/totais';
 export { linhasDaBandeira, linhasComAsVendasNoCaixa, saidasPorMes, nomeBaseBandeira, contaCaixa, CAIXA_PADRAO } from './regras/linhas';
-export { EXTENSOES_EXTRATO, EXTENSOES_VENDAS, extensaoValida, lerExtrato, lerVendas } from './arquivos/leitura';
+export { EXTENSOES_EXTRATO, EXTENSOES_VENDAS, extensaoValida, lerExtrato, lerVendas, montarExtrato } from './arquivos/leitura';
+export { lerGetnetPdf, transacoesDaGetnet, type ItemDaGetnet } from './arquivos/getnet';
 export { planilhaXls, textoCsv, formatoDoValor, LINHAS_EM_BRANCO } from './arquivos/exportar';
