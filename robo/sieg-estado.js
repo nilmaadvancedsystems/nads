@@ -154,4 +154,18 @@ function criarMemoriaDeCancelamentos(arquivo, opcoes) {
   };
 }
 
-module.exports = { criarMemoriaDeCancelamentos, tentarDeNovo, criarPortal404, ehPortal404, ehErroDeRede, comTentativas, criarFiltroDeArquivados };
+/**
+ * A espera (ms) antes de tentar de novo quando o SIEG recusou (429) ou caiu (5xx) (16/12/2026: a contagem da madrugada
+ * desistia de cada cliente depois de ~10 min e passava ao próximo, que gastava outros 10: "seguiu recusando (limite de
+ * chamadas)"). 1, 2, 3, 4 min e, daí em diante, 5 min; se o SIEG mandou o Retry-After (segundos), vale ele, entre 5 s e 10 min.
+ */
+function esperaDoRetry(tentativa, retryAfter) {
+  const s = Number(retryAfter);
+  if (retryAfter != null && retryAfter !== '' && Number.isFinite(s) && s > 0) return Math.min(Math.max(Math.round(s * 1000), 5000), 600000);
+  return Math.min(60000 * ((tentativa | 0) + 1), 300000);
+}
+/** Quantas vezes uma chamada tenta antes de desistir: 5 de dia (quem pediu espera a resposta) e 8 na contagem da madrugada. */
+const TENTATIVAS_DA_CHAMADA = 5;
+const TENTATIVAS_PACIENTES = 8;
+
+module.exports = { esperaDoRetry, TENTATIVAS_DA_CHAMADA, TENTATIVAS_PACIENTES, criarMemoriaDeCancelamentos, tentarDeNovo, criarPortal404, ehPortal404, ehErroDeRede, comTentativas, criarFiltroDeArquivados };

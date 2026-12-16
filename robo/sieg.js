@@ -36,6 +36,9 @@ const dormir = ms => new Promise(r => setTimeout(r, ms));
 // (07/11/2026: "erro nos XMLs de 66 - " saiu vazio porque a mensagem era vazia: sem mensagem, vale o nome ou o código do erro)
 const motivo = e => (String(e && e.message || '') || String(e && (e.code || e.name) || e || 'erro sem mensagem')) + (e && e.cause ? ' — ' + (e.cause.code || '') + ' ' + (e.cause.message || '') : '');
 const est = require('./sieg-estado');
+// a pausa antes da segunda tentativa da contagem da madrugada (os clientes que o SIEG recusou na primeira)
+const PAUSA_DA_SEGUNDA_RODADA_MIN = 10;
+const SEGUIDAS_QUE_PARAM = 3;
 // os clientes em que o portal respondeu 404 (04/11/2026: 11 de uma vez): por 3 dias vão direto pela API; fica em arquivo no PC
 const portal404 = est.criarPortal404(path.join(require('./pastas-locais').ROBO, 'sieg-portal-404.json'), { dias: 3 });
 // o índice de chaves do arquivador (arquivador-chaves.js): o que o SIEG baixa de novo e o arquivador já arquivou não vai de novo
@@ -133,7 +136,7 @@ function http(metodo, rota, headers, corpo) {
     }, res => {
       const partes = [];
       res.on('data', d => partes.push(d));
-      res.on('end', () => { const bytes = Buffer.concat(partes); resolve({ status: res.statusCode, texto: bytes.toString('utf8'), bytes }); });
+      res.on('end', () => { const bytes = Buffer.concat(partes); resolve({ status: res.statusCode, texto: bytes.toString('utf8'), bytes, headers: res.headers }); });
     });
     req.on('timeout', () => req.destroy(Object.assign(new Error('o SIEG não respondeu em ' + Math.round((LIMITE_MS[rota] || 120000) / 60000) + ' minutos'), { tempo: true })));
     req.on('error', reject);
@@ -184,8 +187,10 @@ async function vez(rota, desistir) {
   }
   (chamadas[rota] = chamadas[rota] || []).push(Date.now());
 }
-async function chamar(c, rota, corpo, desistir) {
-  for (let tentativa = 0; tentativa < 5; tentativa++) {
+async function chamar(c, rota, corpo, desistir, paciente) {
+  // paciente (16/12/2026): a contagem da madrugada tenta 8 vezes (~25 min) antes de desistir do cliente; de dia, 5 como sempre
+  const tentativas = paciente ? est.TENTATIVAS_PACIENTES : est.TENTATIVAS_DA_CHAMADA;
+  for (let tentativa = 0; tentativa < tentativas; tentativa++) {
     await vez(rota, desistir);
     let r;
     try { r = await http('POST', rota, { Authorization: 'Bearer ' + await token(c), 'X-API-Key': c.apiKey }, corpo); }
@@ -204,7 +209,7 @@ async function chamar(c, rota, corpo, desistir) {
     }
     // 503/502/504: o portal do SIEG cai por instantes (03/11/2026, 7 erros em 7 min): espera e tenta de novo, como o 429
     // (16/12/2026: o baixar-xmls do 309 deu 500 "Falha ao listar as chaves dos documentos fiscais" e, minutos depois, baixou os 233 arquivos: é queda do SIEG)
-    if (r.status === 429 || r.status === 502 || r.status === 503 || r.status === 504 || (r.status === 500 && /falha ao listar as chaves/i.test(r.texto))) { await dormir(60000 * (tentativa + 1)); continue; }
+    if (r.status === 429 || r.status === 502 || r.status === 503 || r.status === 504 || (r.status === 500 && /falha ao listar as chaves/i.test(r.texto))) { await dormir(est.esperaDoRetry(tentativa, r.headers && r.headers['retry-after'])); continue; }
     if (r.status === 401) { jwt = { token: '', ate: 0 }; continue; }
     // nada no período: o SIEG responde 404 "Nenhum arquivo XML localizado." (07/10/2026) — lista vazia, não é erro
     if (r.status === 404 && /nenhum arquivo|nenhum xml|não localizado|nao localizado/i.test(r.texto)) return [];
@@ -295,15 +300,15 @@ function periodo(competencia) {
 }
 
 /** As contagens do mês: emitidas (o cliente emitiu) e recebidas (o cliente é o destinatário), por tipo. */
-async function contagemDoMes(c, cnpj, competencia, aoAndar, desistir) {
+async function contagemDoMes(c, cnpj, competencia, aoAndar, desistir, paciente) {
   const p = periodo(competencia);
   const norm = r => ({ NFe: Number(r.NFe) || 0, NFCe: Number(r.NFCe) || 0, NFSe: Number(r.NFSe) || 0, CTe: Number(r.CTe) || 0, CFe: Number(r.CFe) || 0 });
   if (aoAndar) await aoAndar('emitidas');
-  const emitidas = norm(await chamar(c, 'contar-xmls', Object.assign({ CnpjEmit: cnpj }, p), desistir));
+  const emitidas = norm(await chamar(c, 'contar-xmls', Object.assign({ CnpjEmit: cnpj }, p), desistir, paciente));
   if (aoAndar) await aoAndar('recebidas');
-  const recebidas = norm(await chamar(c, 'contar-xmls', Object.assign({ CnpjDest: cnpj }, p), desistir));
+  const recebidas = norm(await chamar(c, 'contar-xmls', Object.assign({ CnpjDest: cnpj }, p), desistir, paciente));
   // o CT-e recebido é o do tomador (10/11/2026), então a conta dele vem do tomador; se o SIEG não responder, fica a do destinatário
-  try { recebidas.CTe = norm(await chamar(c, 'contar-xmls', Object.assign({ CnpjTom: cnpj }, p), desistir)).CTe; }
+  try { recebidas.CTe = norm(await chamar(c, 'contar-xmls', Object.assign({ CnpjTom: cnpj }, p), desistir, paciente)).CTe; }
   catch (err) { if (err.message === DESISTIU) throw err; console.log(new Date().toLocaleString('pt-BR'), 'SIEG: contagem do tomador de', cnpj, '-', motivo(err)); }
   return { emitidas, recebidas };
 }
@@ -1517,17 +1522,44 @@ function iniciarSieg({ db, log }) {
       (await require('./clientes-cache').clientesAtivos(db)).forEach(d => ativos.push(d.data()));
       const comCnpj = await soComDocumento(ativos);
       log('SIEG: contando as notas de', comCnpj.length, 'clientes em', comps.join(' e '));
-      for (const comp of comps) {
-        for (const cli of comCnpj) {
-          // um pedido do nads chegou no meio da noite (ou da manhã: em 08/10 a contagem foi até 7:46): atende antes de seguir
-          if (chegouOutro) { chegouOutro = false; contando = false; daNoite = ''; await atenderPedidos(); contando = true; }
-          daNoite = 'contando ' + codigoDe(cli) + ' (' + comp + ')';
-          try {
-            const r = await contagemDoMes(c, normalizarDocumento(cli.documento, cli.enquadramento), comp);
-            await db.collection('siegContagens').doc(codigoDe(cli) + '_' + comp).set({ codigo: codigoDe(cli), cnpj: normalizarDocumento(cli.documento, cli.enquadramento), competencia: comp, em: new Date().toISOString(), ...r });
-            daContagem.push({ codigo: codigoDe(cli), cnpj: normalizarDocumento(cli.documento, cli.enquadramento), comp, contagem: r });
-          } catch (err) { log('SIEG: contagem de', codigoDe(cli), '-', motivo(err)); }
+      // um pedido do nads chegou no meio da noite (ou da manhã: em 08/10 a contagem foi até 7:46): atende antes de seguir
+      const atenderSeChegou = async () => { if (chegouOutro) { chegouOutro = false; contando = false; daNoite = ''; await atenderPedidos(); contando = true; } };
+      // um cliente: true se contou. A chamada é paciente (8 tentativas, ~25 min) porque ninguém espera por ela de madrugada
+      const contarUm = async (cli, comp) => {
+        daNoite = 'contando ' + codigoDe(cli) + ' (' + comp + ')';
+        try {
+          const r = await contagemDoMes(c, normalizarDocumento(cli.documento, cli.enquadramento), comp, undefined, undefined, true);
+          await db.collection('siegContagens').doc(codigoDe(cli) + '_' + comp).set({ codigo: codigoDe(cli), cnpj: normalizarDocumento(cli.documento, cli.enquadramento), competencia: comp, em: new Date().toISOString(), ...r });
+          daContagem.push({ codigo: codigoDe(cli), cnpj: normalizarDocumento(cli.documento, cli.enquadramento), comp, contagem: r });
+          return true;
+        } catch (err) { log('SIEG: contagem de', codigoDe(cli), '-', motivo(err)); return false; }
+      };
+      // o disjuntor: SEGUIDAS_QUE_PARAM falhas seguidas e o SIEG está recusando de verdade; para a rodada e deixa o resto para a segunda
+      // tentativa (sem ele, com o SIEG fora do ar, 300 clientes x 25 min não terminariam nunca)
+      const fila = comps.flatMap(comp => comCnpj.map(cli => [cli, comp]));
+      const faltaram = [];
+      for (let i = 0, seguidas = 0; i < fila.length; i++) {
+        await atenderSeChegou();
+        if (await contarUm(fila[i][0], fila[i][1])) { seguidas = 0; continue; }
+        faltaram.push(fila[i]);
+        if (++seguidas >= SEGUIDAS_QUE_PARAM) { faltaram.push(...fila.slice(i + 1)); log('SIEG: ' + SEGUIDAS_QUE_PARAM + ' clientes seguidos sem contar: pára a rodada; faltam', fila.length - i - 1, 'não tentados'); break; }
+      }
+      // (16/12/2026: o SIEG recusou "limite de chamadas" por horas e a noite acabou com clientes sem contagem) quem falhou
+      // tem uma segunda chance no fim da rodada, depois de uma pausa para o limite do SIEG baixar
+      if (faltaram.length) {
+        log('SIEG: a contagem falhou em', faltaram.length, 'cliente(s); tenta de novo daqui a', PAUSA_DA_SEGUNDA_RODADA_MIN, 'min');
+        painel.atividade('sieg', 'Contagem: ' + faltaram.length + ' clientes ficaram para a segunda tentativa', 'o SIEG recusou (limite de chamadas)');
+        daNoite = 'esperando o SIEG liberar para recontar ' + faltaram.length + ' clientes';
+        await dormir(PAUSA_DA_SEGUNDA_RODADA_MIN * 60000);
+        let continuaram = 0, tentados = 0;
+        for (let i = 0, seguidas = 0; i < faltaram.length; i++) {
+          await atenderSeChegou();
+          tentados++;
+          if (await contarUm(faltaram[i][0], faltaram[i][1])) { seguidas = 0; continue; }
+          continuaram++;
+          if (++seguidas >= SEGUIDAS_QUE_PARAM) { continuaram += faltaram.length - i - 1; log('SIEG: o SIEG segue recusando: a segunda tentativa pára; a contagem de amanhã refaz o resto'); break; }
         }
+        log('SIEG: segunda tentativa:', faltaram.length - continuaram, 'de', faltaram.length, 'contados' + (continuaram ? ', ' + continuaram + ' sem contagem' : '') + ' (' + tentados + ' tentados)');
       }
       log('SIEG: contagem da noite pronta');
       painel.atividade('sieg', 'Contagem da madrugada pronta', comCnpj.length + ' clientes em ' + comps.join(' e '));

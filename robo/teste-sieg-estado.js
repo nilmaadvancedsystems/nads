@@ -15,6 +15,11 @@ function igual(nome, obtido, esperado) {
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'sieg-estado-'));
 
 (async () => {
+  // ---- a espera entre as tentativas quando o SIEG recusa (16/12/2026) ----
+  igual('espera: 1, 2, 3, 4 min e depois 5 min', [0, 1, 2, 3, 4, 5, 7].map(n => E.esperaDoRetry(n) / 60000), [1, 2, 3, 4, 5, 5, 5]);
+  igual('espera: o Retry-After do SIEG vale (entre 5 s e 10 min)', [E.esperaDoRetry(0, '90'), E.esperaDoRetry(0, 1), E.esperaDoRetry(0, '5000'), E.esperaDoRetry(3, 'amanhã'), E.esperaDoRetry(0, 0), E.esperaDoRetry(2, undefined)], [90000, 5000, 600000, 240000, 60000, 180000]);
+  igual('tentativas: 5 de dia e 8 na contagem da madrugada (~25 min)', [E.TENTATIVAS_DA_CHAMADA, E.TENTATIVAS_PACIENTES, [0, 1, 2, 3, 4, 5, 6].reduce((t, n) => t + E.esperaDoRetry(n), 0) / 60000], [5, 8, 25]);
+
   // ---- 404 do portal ----
   const arq = path.join(tmp, 'sub', 'p404.json');
   let t = Date.parse('2026-11-04T12:00:00Z');
