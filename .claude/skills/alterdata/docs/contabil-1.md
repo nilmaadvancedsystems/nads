@@ -90,7 +90,7 @@ Aba **Lançamentos** ([índice](https://ajuda.alterdata.com.br/pages/viewpage.ac
 - **Recalcular Totais:** com a capa de lote editável, informar os valores esperados embaixo e clicar; a diferença aparece nos campos do rodapé.
 - ⚠️ **Apagar Lote:** apaga **todos** os lançamentos do lote. Pede para digitar `CONFIRMA` e **Ok**.
 
-**Robô:** nunca usar **Apagar Lote**. Para tirar um lançamento, posicionar nele e conferir antes. Lote **Aberto** (não liberado) não conta no movimento: se um lançamento feito por esta tela não aparecer no balancete, verificar a liberação (*sugestão* de diagnóstico).
+**Robô:** **Apagar Lote** só com pedido expresso do Vitor (rotinas.md, "Lote do Contábil"; a tela do escritório pede `CONFIRMO`). Para tirar um lançamento, posicionar nele e conferir antes. Lote **Aberto** (não liberado) não conta no movimento: se um lançamento feito por esta tela não aparecer no balancete, verificar a liberação (*sugestão* de diagnóstico).
 
 ### Campos do lançamento (e Múltiplos)
 | Campo | O que a ajuda diz |
