@@ -4,21 +4,22 @@
 // As Notas fiscais e os Cartões ainda não têm tela no Extratudo: aparecem e dizem onde estão hoje.
 import { LogoInfinitus } from './LogoInfinitus';
 import { Janela } from './Janelas';
-import { LogoDaConta, SeloDaBandeira } from './LogoDaConta';
-import { Icone, LOGOS_BANDEIRAS, LogoBanco, MenuSuspenso, Segmentado, Vazio, type NomeIcone } from '@nads/ui';
+import { LogoDaConta } from './LogoDaConta';
+import { Icone, LogoBanco, MenuSuspenso, Segmentado, Vazio, type NomeIcone } from '@nads/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { notaDoXml, notasImportadas } from './notasDoXml';
 import type { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
 
 type Vm = ReturnType<typeof useRegistroDoLancatudo>;
 
-export type SecaoDoExtratudo = 'registro' | 'extrato' | 'comprovantes' | 'notas' | 'cartoes' | 'plano' | 'regras' | 'contas';
+export type SecaoDoExtratudo = 'registro' | 'extrato' | 'comprovantes' | 'notas' | 'plano' | 'regras' | 'contas';
 
 const GRUPOS: { titulo: string; itens: { id: SecaoDoExtratudo; rotulo: string; icone: NomeIcone }[] }[] = [
   { titulo: 'Mês', itens: [{ id: 'registro', rotulo: 'Registro contábil', icone: 'checklist' }] },
   { titulo: 'Entradas', itens: [
     { id: 'extrato', rotulo: 'Extrato bancário', icone: 'landmark' }, { id: 'comprovantes', rotulo: 'Comprovantes', icone: 'clipe' },
-    { id: 'notas', rotulo: 'Notas fiscais', icone: 'recibo' }, { id: 'cartoes', rotulo: 'Cartões', icone: 'cartao' },
+    // sem os Cartões (16/12/2026: "remove o módulo de cartão")
+    { id: 'notas', rotulo: 'Notas fiscais', icone: 'recibo' },
   ] },
   { titulo: 'Cadastros', itens: [
     { id: 'plano', rotulo: 'Plano de contas', icone: 'list' }, { id: 'regras', rotulo: 'Regras', icone: 'settings' }, { id: 'contas', rotulo: 'Contas bancárias', icone: 'predio' },
@@ -366,46 +367,3 @@ export function NotasDeTeste({ vm }: { vm: Vm }) {
   );
 }
 
-/** Os cartões de teste: o mês de uma operadora, como o relatório do Mister (vendas, tarifas, taxa efetiva, por bandeira). */
-export function CartoesDeTeste({ vm }: { vm: Vm }) {
-  const [ver, setVer] = useState(false);
-  if (!ver) return <Vazio icone="cartao" titulo="Cartões do mês" texto="Ainda sem recebíveis de cartão no Extratudo. Para testar, gere um mês fictício da Cielo: as vendas por bandeira, as tarifas e a taxa efetiva."><button type="button" className="btn btn-primary" onClick={() => setVer(true)}><Icone nome="zap" />Gerar cartões de teste</button></Vazio>;
-  const linhas = [
-    ['Visa', 'Débito', 307, 2207601, 18987], ['Elo', 'Débito', 244, 1520992, 13085], ['Visa', 'Crédito', 97, 654889, 10214],
-    ['Pix', 'Venda Pix', 705, 4062353, 17561], ['Mastercard', 'Débito', 276, 1619663, 13930], ['Elo', 'Crédito', 42, 237881, 8803],
-  ] as const;
-  const vendas = linhas.reduce((s, l) => s + l[3], 0), tarifas = linhas.reduce((s, l) => s + l[4], 0), aluguel = 6000;
-  const pct = (a: number, b: number) => (b ? ((a / b) * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2, minimumFractionDigits: 2 }) + '%' : '—');
-  return (
-    <div className="lt-pagina">
-      <section className="card lt-extrato-limpo">
-        <div className="lt-ext-conta">
-          <span className="lt-operadora" role="img" aria-label="Cielo" dangerouslySetInnerHTML={{ __html: LOGOS_BANDEIRAS.cielo }} /><span className="hint">{vm.rotuloDoMes} · fictício, só nesta tela</span>
-          <span className="tarefas-barra-espaco" />
-          <span className="lt-ext-num"><small>Vendas</small><b className="num lt-entrada">R$ {vm.valor(vendas)}</b></span>
-          <span className="lt-ext-num"><small>Tarifas · {pct(tarifas, vendas)}</small><b className="num">R$ {vm.valor(tarifas)}</b></span>
-          <span className="lt-ext-num"><small>Aluguel</small><b className="num">R$ {vm.valor(aluguel)}</b></span>
-          <span className="lt-ext-num"><small>Taxa geral</small><b className="num">{pct(tarifas + aluguel, vendas)}</b></span>
-        </div>
-        <ul className="lt-ext-lista lt-cartoes-lista">
-          {linhas.map(l => (
-            <li key={l[0] + l[1]}>
-              <span className="lt-cartao-quem">
-                <SeloDaBandeira nome={l[0]} />
-                <span className="lt-nota-quem"><span className="lt-ext-hist">{l[0]}</span><small>{l[1]} · {l[2]} vendas</small></span>
-              </span>
-              {/* o meio da linha aproveitado (16/12/2026: "consegue aproveitar mais a tela"): a fatia da bandeira no total vendido */}
-              <span className="lt-cartao-fatia" title={pct(l[3], vendas) + ' do vendido no mês'}>
-                <span className="lt-cartao-barra"><i style={{ width: (l[3] / Math.max(...linhas.map(x => x[3]))) * 100 + '%' }} /></span>
-                <span className="num">{pct(l[3], vendas)}</span>
-              </span>
-              <span className="num lt-cartao-col"><small>Tarifa</small>{vm.valor(l[4])}</span>
-              <span className="num lt-cartao-col"><small>Taxa</small><b>{pct(l[4], l[3])}</b></span>
-              <b className="num lt-ext-valor">R$ {vm.valor(l[3])}</b>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </div>
-  );
-}

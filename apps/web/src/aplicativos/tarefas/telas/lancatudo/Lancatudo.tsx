@@ -13,7 +13,6 @@ import { BotaoImportarNoAlterdata } from '../../../../comum/BotaoImportarNoAlter
 import { useBaixarParaOSci } from '../../../../comum/useBaixarParaOSci';
 import { TituloDoTopo } from '../../../../comum/topo';
 import { LogoInfinitus } from './LogoInfinitus';
-import { CartoesDoExtratudo } from './CartoesDoExtratudo';
 import { ComprovantesDoMes } from './ComprovantesDoMes';
 import { ExtratoDoMes } from './ExtratoDoMes';
 import { comprovantesDeTeste, ContasBancarias, ExtratoLimpo, NotasDeTeste, LateralDoExtratudo, PlanoDeContas, type SecaoDoExtratudo } from './SecoesDoExtratudo';
@@ -142,7 +141,6 @@ function EmpresaAberta({ empresa, entrada, pagina, minimum }: { empresa: Empresa
               onClick={() => { const n = comprovantesDeTeste(vm); aviso({ tom: n ? 'ok' : 'info', titulo: n ? n + ' comprovantes de teste' : 'Nada novo', texto: n ? 'Cada um casa com uma linha do extrato: o favorecido e o CNPJ aparecem no Registro.' : 'Os comprovantes de teste já estão no mês.' }); }}>
               <Icone nome="zap" />Dados de teste</button></div><ComprovantesDoMes vm={vm} c={comp} irParaALinha={irParaALinha} /></div>}
           {secao === 'notas' && <NotasDeTeste vm={vm} />}
-          {secao === 'cartoes' && <CartoesDoExtratudo vm={vm} />}
           {secao === 'plano' && <PlanoDeContas vm={vm} />}
           {secao === 'regras' && <div className="card lt-pagina-cartao"><Regras vm={vm} trocarBanco={entrada.setBanco} /></div>}
           {secao === 'contas' && <ContasBancarias vm={vm} trocarBanco={entrada.setBanco} irPara={setSecao} />}
