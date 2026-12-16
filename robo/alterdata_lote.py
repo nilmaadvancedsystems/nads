@@ -51,7 +51,8 @@ def diag(t):
 
 def fotografar(nome):
     try:
-        r = tela.foto(os.environ.get('ALTERDATA_TELA', ''), 'lote-' + nome)
+        # subpasta do dia: a pasta das fotos de erro tem limite e, cheia, a foto do lote não saía (16/12/2026)
+        r = tela.foto(os.path.join(os.environ.get('ALTERDATA_TELA', '') or '.', 'lote-' + time.strftime('%Y%m%d')), 'lote-' + nome)
         f = r[0] if isinstance(r, tuple) else r
         if f:
             FOTOS.append(f)
