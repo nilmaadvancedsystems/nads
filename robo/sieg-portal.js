@@ -50,7 +50,14 @@ let abrindo = null;
 async function cookiesDoPortal(renovar, recusada) {
   if (abrindo) return abrindo;
   if (renovar && sessao && recusada && sessao !== recusada) return sessao;
-  if (renovar) { sessao = null; try { fs.unlinkSync(SESSAO); } catch (_) { /* não tinha */ } }
+  if (renovar) {
+    // (16/12/2026) a sessão nova que o "entrar" gravou no disco vale mais que a velha da memória que acabou de ser recusada:
+    // antes, a renovação apagava o arquivo e o login recém-feito se perdia
+    let doDisco = null;
+    try { doDisco = fs.readFileSync(SESSAO, 'utf8').trim() || null; } catch (_) { /* não tinha */ }
+    if (doDisco && doDisco !== recusada) { sessao = doDisco; return sessao; }
+    sessao = null; try { fs.unlinkSync(SESSAO); } catch (_) { /* não tinha */ }
+  }
   if (sessao) return sessao;
   try { sessao = fs.readFileSync(SESSAO, 'utf8').trim() || null; } catch (_) { /* ainda não guardou */ }
   if (sessao) return sessao;
@@ -79,16 +86,28 @@ function motivoDoPerfilSemLogin({ status, url, texto, cookies }) {
   return '';
 }
 
+const naPaginaDeLogin = url => /auth\.sieg\.com/.test(String(url || ''));
+/** De dentro da página do app (com os cookies dela): a API de recursos do SIEG responde? { status, texto } */
+function checarNaPagina(pg) {
+  return pg.evaluate(async u => {
+    try { const x = await fetch(u, { credentials: 'include', headers: { Accept: 'application/json' } }); return { status: x.status, texto: (await x.text()).slice(0, 400) }; }
+    catch (e) { return { status: 0, texto: String((e && e.message) || e) }; }
+  }, APP + '/api/v1/entitlements/features');
+}
+
 async function abrirSessao() {
   if (!fs.existsSync(PERFIL)) throw new Error(SEM_LOGIN + ' (o perfil do robô ainda não existe: ' + PERFIL + ')');
   const puppeteer = require('puppeteer-core');
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, userDataDir: PERFIL, ignoreDefaultArgs: ['--enable-automation'], args: ['--lang=pt-BR'] });
   try {
     const pg = await browser.newPage();
-    const resposta = await pg.goto(APP + '/api/v1/entitlements/features', { waitUntil: 'domcontentloaded', timeout: 60000 });
-    const texto = await pg.evaluate(() => document.body ? document.body.innerText : '');
+    // (16/12/2026: a API sozinha respondia 401 mesmo depois do login no perfil) primeiro o app: se a sessão dele venceu, o
+    // SIEG a renova pelo login guardado (auth.sieg.com) e volta para o app; só então a checagem, de dentro da página
+    await pg.goto(APP + '/', { waitUntil: 'networkidle2', timeout: 60000 }).catch(() => {});
+    if (naPaginaDeLogin(pg.url())) await pg.waitForNavigation({ waitUntil: 'networkidle2', timeout: 20000 }).catch(() => {});
+    const r = naPaginaDeLogin(pg.url()) ? { status: 0, texto: '' } : await checarNaPagina(pg);
     const cookies = await pg.cookies(APP);
-    const motivo = motivoDoPerfilSemLogin({ status: resposta ? resposta.status() : 0, url: pg.url(), texto, cookies: cookies.length });
+    const motivo = motivoDoPerfilSemLogin({ status: r.status, url: pg.url(), texto: r.texto, cookies: cookies.length });
     if (motivo) throw new Error(SEM_LOGIN + ' (perfil ' + PERFIL + ': ' + motivo + '; ' + pg.url().slice(0, 60) + ')');
     sessao = cookies.map(c => c.name + '=' + c.value).join('; ');
     try { fs.writeFileSync(SESSAO, sessao); } catch (_) { /* sem disco, fica só na memória */ }
@@ -187,9 +206,11 @@ async function xmlsPeloPortal(doc, competencia, aoAndar, lerZip, soTipos, espera
   const peso = nome => Math.max(3, ((esperado && esperado[nome]) || 0) * 1.2);
   const total = tipos.reduce((t, [nome]) => t + peso(nome), 0) || 1;
   const andamento = new Map(tipos.map(([nome]) => [nome, 0]));
+  // os tipos que terminaram, bem ou mal (16/12/2026: o tipo que falhava contava como baixado e a barra pulava para 70%)
+  const encerrados = new Set();
   const inicio = Date.now();
   const somar = () => [...andamento].reduce((t, [nome, f]) => t + peso(nome) * f, 0) / total;
-  const faltando = () => tipos.filter(([nome]) => andamento.get(nome) < 1).map(([nome]) => nome);
+  const faltando = () => tipos.filter(([nome]) => !encerrados.has(nome)).map(([nome]) => nome);
   const texto = () => {
     const f = faltando();
     // o pedido demorando (16/12/2026: o 292 ficou 12 min com a barra parada): o tempo vai no texto, em passos de 30 s para o texto
@@ -200,12 +221,12 @@ async function xmlsPeloPortal(doc, competencia, aoAndar, lerZip, soTipos, espera
   // a barra anda enquanto o portal monta os .zip: 1 − e^(−t/T) por tipo, nunca chega ao fim antes da hora
   const relogio = setInterval(() => {
     const s = (Date.now() - inicio) / 1000;
-    for (const [nome] of tipos) if (andamento.get(nome) < 1) andamento.set(nome, Math.min(0.95, 1 - Math.exp(-s / (2 + peso(nome) / XMLS_POR_SEGUNDO))));
+    for (const [nome] of tipos) if (!encerrados.has(nome)) andamento.set(nome, Math.min(0.95, 1 - Math.exp(-s / (2 + peso(nome) / XMLS_POR_SEGUNDO))));
     andar(texto(), somar());
     // (16/12/2026: o 292 ficou 12 min na barra parada e o log não dizia nada) um aviso por marco para cada tipo que segue baixando
     for (const [nome] of tipos) {
       const marco = marcosS.filter(m => s >= m && !avisados.has(nome + m)).pop();
-      if (marco != null && andamento.get(nome) < 1) { avisados.add(nome + marco); registrar('SIEG portal:', nome, competencia, 'ainda baixando há', duracao(s)); }
+      if (marco != null && !encerrados.has(nome)) { avisados.add(nome + marco); registrar('SIEG portal:', nome, competencia, 'ainda baixando há', duracao(s)); }
     }
   }, 1000);
   const avisados = new Set();
@@ -266,7 +287,9 @@ async function xmlsPeloPortal(doc, competencia, aoAndar, lerZip, soTipos, espera
         if (zip && !doDrive.has(nome)) { const xs = lerZip(zip); qtd = xs.length; juntar(xs); }
       } catch (err) { if (!sinal.aborted) falhas.set(nome, err); }
       finally {
-        andamento.set(nome, 1); andar(texto(), somar());
+        encerrados.add(nome);
+        if (!falhas.has(nome)) andamento.set(nome, 1);
+        andar(texto(), somar());
         const seg = (Date.now() - tTipo) / 1000;
         temposDosTipos.set(nome, { seg, qtd, ...tempos, erro: falhas.has(nome) ? String((falhas.get(nome) && falhas.get(nome).message) || falhas.get(nome)).slice(0, 100) : '', cancelado: sinal.aborted });
       }
@@ -395,8 +418,27 @@ async function entrar() {
   const [pg] = await browser.pages();
   // o app (e não só o hub): é nele que a sessão do robô é lida; o SIEG leva ao login e volta para a lista de clientes
   await pg.goto(APP, { waitUntil: 'domcontentloaded' });
-  console.log('Entre com o login do SIEG na janela. Quando aparecer a lista de clientes, feche a janela.');
+  console.log('Entre com o login do SIEG na janela. Espere aqui a mensagem LOGADO antes de fechar.');
+  // (16/12/2026: o login feito aqui não ficava valendo para o robô) a cada 3 s, confere se o app já aceita a sessão; aceitou,
+  // grava a sessão no disco na hora (o robô lê dali), sem depender do que o Chrome guarda ao fechar
+  let guardou = false, ocupado = false;
+  const relogio = setInterval(async () => {
+    if (guardou || ocupado) return;
+    ocupado = true;
+    try {
+      const aberta = (await browser.pages()).find(x => x.url().startsWith(APP));
+      if (!aberta) return;
+      const r = await checarNaPagina(aberta);
+      const cookies = await aberta.cookies(APP);
+      if (motivoDoPerfilSemLogin({ status: r.status, url: aberta.url(), texto: r.texto, cookies: cookies.length })) return;
+      fs.writeFileSync(SESSAO, cookies.map(c => c.name + '=' + c.value).join('; '));
+      guardou = true;
+      console.log('LOGADO: a sessão do portal foi guardada para o robô (' + SESSAO + '). Pode fechar a janela.');
+    } catch (_) { /* a página ainda carregando: tenta de novo */ } finally { ocupado = false; }
+  }, 3000);
   await new Promise(r => browser.on('disconnected', r));
+  clearInterval(relogio);
+  if (!guardou) console.log('A janela fechou antes de o login valer no app do SIEG. Rode de novo e espere a mensagem LOGADO.');
 }
 
 /**
@@ -424,4 +466,4 @@ async function testar() {
 if (require.main === module && process.argv[2] === 'entrar') entrar().catch(e => { console.error(e.message); process.exit(1); });
 if (require.main === module && process.argv[2] === 'testar') testar().then(ok => process.exit(ok ? 0 : 1)).catch(e => { console.error(e.message); process.exit(1); });
 
-module.exports = { motivoDoPerfilSemLogin, xmlsPeloPortal, xmlsPorChaves, montarXmls, soDoCliente, zipDaResposta, SEM_LOGIN, SEM_NADA, PERFIL };
+module.exports = { motivoDoPerfilSemLogin, cookiesDoPortal, xmlsPeloPortal, xmlsPorChaves, montarXmls, soDoCliente, zipDaResposta, SEM_LOGIN, SEM_NADA, PERFIL };
