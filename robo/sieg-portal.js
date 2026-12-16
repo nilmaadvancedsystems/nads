@@ -56,16 +56,32 @@ async function cookiesDoPortal(renovar, recusada) {
   return abrindo;
 }
 
+/**
+ * O perfil do robô está logado? ('' = sim; senão, o motivo). Antes (até 16/12/2026) bastava a resposta começar com "{": uma
+ * resposta de erro do portal ("não autorizado") também é JSON, e o robô renovava a sessão com cookies que o download recusava
+ * ("portal não deu: pediu login de novo", mesmo depois de entrar no perfil). Agora a resposta tem de ser 2xx, no endereço do
+ * app (não no login), em JSON sem sinal de recusa e com cookies.
+ */
+function motivoDoPerfilSemLogin({ status, url, texto, cookies }) {
+  if (/auth\.sieg\.com/.test(String(url || ''))) return 'o portal mandou para a página de login';
+  if (!(status >= 200 && status < 300)) return 'o portal respondeu ' + (status || 'nada');
+  if (!/^\s*[{[]/.test(String(texto || ''))) return 'a resposta não é JSON';
+  if (/unauthori[sz]ed|n[aã]o autorizad|n[aã]o autenticad|sess[aã]o (expirad|inv[aá]lid)|login required|invalid.?token/i.test(String(texto).slice(0, 400))) return 'a resposta diz que não há sessão';
+  if (!cookies) return 'o perfil não guardou nenhum cookie do portal';
+  return '';
+}
+
 async function abrirSessao() {
-  if (!fs.existsSync(PERFIL)) throw new Error(SEM_LOGIN + ' (o perfil do robô ainda não existe)');
+  if (!fs.existsSync(PERFIL)) throw new Error(SEM_LOGIN + ' (o perfil do robô ainda não existe: ' + PERFIL + ')');
   const puppeteer = require('puppeteer-core');
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, userDataDir: PERFIL, ignoreDefaultArgs: ['--enable-automation'], args: ['--lang=pt-BR'] });
   try {
     const pg = await browser.newPage();
-    await pg.goto(APP + '/api/v1/entitlements/features', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    const resposta = await pg.goto(APP + '/api/v1/entitlements/features', { waitUntil: 'domcontentloaded', timeout: 60000 });
     const texto = await pg.evaluate(() => document.body ? document.body.innerText : '');
-    if (/auth\.sieg\.com/.test(pg.url()) || !/^\s*\{/.test(texto)) throw new Error(SEM_LOGIN + ' (' + pg.url().slice(0, 60) + ')');
     const cookies = await pg.cookies(APP);
+    const motivo = motivoDoPerfilSemLogin({ status: resposta ? resposta.status() : 0, url: pg.url(), texto, cookies: cookies.length });
+    if (motivo) throw new Error(SEM_LOGIN + ' (perfil ' + PERFIL + ': ' + motivo + '; ' + pg.url().slice(0, 60) + ')');
     sessao = cookies.map(c => c.name + '=' + c.value).join('; ');
     try { fs.writeFileSync(SESSAO, sessao); } catch (_) { /* sem disco, fica só na memória */ }
     return sessao;
@@ -210,7 +226,12 @@ async function xmlsPeloPortal(doc, competencia, aoAndar, lerZip, soTipos, espera
           // a sessão guardada venceu: pega a do perfil (o Chrome) e tenta uma vez mais
           if (!err.message.startsWith(SEM_LOGIN)) throw err;
           cookie = await cookiesDoPortal_(true, usada);
-          zip = await doPortal(cookie);
+          try { zip = await doPortal(cookie); }
+          catch (err2) {
+            if (!err2.message.startsWith(SEM_LOGIN)) throw err2;
+            // a sessão acabou de sair do perfil e o download recusou: o login do perfil não vale para o download
+            throw new Error(SEM_LOGIN + ' (renovei a sessão pelo perfil e o portal recusou o download mesmo assim: entre de novo com "node sieg-portal.js entrar" no servidor)');
+          }
         }
         if (zip && !doDrive.has(nome)) juntar(lerZip(zip));
       } catch (err) { if (!sinal.aborted) falhas.set(nome, err); }
@@ -332,8 +353,9 @@ async function entrar() {
   const puppeteer = require('puppeteer-core');
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: false, userDataDir: PERFIL, defaultViewport: null, ignoreDefaultArgs: ['--enable-automation'], args: ['--start-maximized', '--lang=pt-BR'] });
   const [pg] = await browser.pages();
-  await pg.goto('https://hub.sieg.com', { waitUntil: 'domcontentloaded' });
-  console.log('Entre com o login do SIEG na janela e feche-a quando terminar.');
+  // o app (e não só o hub): é nele que a sessão do robô é lida; o SIEG leva ao login e volta para a lista de clientes
+  await pg.goto(APP, { waitUntil: 'domcontentloaded' });
+  console.log('Entre com o login do SIEG na janela. Quando aparecer a lista de clientes, feche a janela.');
   await new Promise(r => browser.on('disconnected', r));
 }
 
@@ -362,4 +384,4 @@ async function testar() {
 if (require.main === module && process.argv[2] === 'entrar') entrar().catch(e => { console.error(e.message); process.exit(1); });
 if (require.main === module && process.argv[2] === 'testar') testar().then(ok => process.exit(ok ? 0 : 1)).catch(e => { console.error(e.message); process.exit(1); });
 
-module.exports = { xmlsPeloPortal, xmlsPorChaves, montarXmls, soDoCliente, zipDaResposta, SEM_LOGIN, SEM_NADA, PERFIL };
+module.exports = { motivoDoPerfilSemLogin, xmlsPeloPortal, xmlsPorChaves, montarXmls, soDoCliente, zipDaResposta, SEM_LOGIN, SEM_NADA, PERFIL };

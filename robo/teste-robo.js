@@ -1368,6 +1368,17 @@ const esperarDataDoImpresso = (async () => {
   igual('PGDAS-D: liberado sem e-mail do cliente, cai no escritório', P.destinoDoEnvio({ liberado: true, rascunho: false, doCliente: [] }).teste, true);
   const pdf = Buffer.concat([Buffer.from('%PDF-1.7 '), Buffer.alloc(200, 1)]);
   igual('PGDAS-D: o item bom passa', P.motivoDoItem({ codigo: 58, periodo: '2026-09', pdf }), '');
+  // o perfil do robô no portal do SIEG (16/12/2026): a sessão só vale com resposta 2xx, JSON, sem sinal de recusa e com cookies
+  const SP = require('./sieg-portal');
+  const bom = { status: 200, url: 'https://app.sieg.com/api/v1/entitlements/features', texto: '{"features":[]}', cookies: 4 };
+  igual('SIEG perfil: o logado passa', SP.motivoDoPerfilSemLogin(bom), '');
+  igual('SIEG perfil: a página de login, o 401, o HTML e o JSON de "não autorizado" recusam', [
+    SP.motivoDoPerfilSemLogin({ ...bom, url: 'https://auth.sieg.com/login' }) !== '',
+    SP.motivoDoPerfilSemLogin({ ...bom, status: 401, texto: '{"message":"Unauthorized"}' }) !== '',
+    SP.motivoDoPerfilSemLogin({ ...bom, texto: '<html>login</html>' }) !== '',
+    SP.motivoDoPerfilSemLogin({ ...bom, texto: '{"message":"Não autorizado"}' }) !== '',
+  ], [true, true, true, true]);
+  igual('SIEG perfil: 200 sem nenhum cookie também recusa (o perfil não guardou a sessão)', SP.motivoDoPerfilSemLogin({ ...bom, cookies: 0 }), 'o perfil não guardou nenhum cookie do portal');
   // o e-mail do relatório (16/12/2026): os números no corpo, o aviso de teste e o que vem do banco escapado
   const E = require('./email-html');
   const meses = ['09/2025', '10/2025', '11/2025', '12/2025', '01/2026', '02/2026', '03/2026', '04/2026', '05/2026', '06/2026', '07/2026', '08/2026'].map((rotulo, i) => ({ rotulo, valor: 40000 + i * 1000 }));
