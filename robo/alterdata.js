@@ -53,6 +53,7 @@ const ROTEIROS_OPCIONAIS = { sciBalancete: path.join(__dirname, 'sci_balancete.p
   feriasDp: path.join(__dirname, 'alterdata_ferias_dp.py'),
   folhaDp: path.join(__dirname, 'alterdata_folha_dp.py'),
   // substituir contas pela Manutenção do Contábil (03/12/2026, o caminho que o Vitor gravou): a troca em massa de uma conta
+  lote: path.join(__dirname, 'alterdata_lote.py'),
   substituirContas: path.join(__dirname, 'alterdata_substituir_contas.py'),
   // as notas do Fiscal para o Contábil (07/12/2026, as gravações do Vitor): importar (exportar para o Contábil) e desmarcar
   integracaoContabil: path.join(__dirname, 'alterdata_integracao_contabil.py'),
@@ -145,6 +146,7 @@ function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}, extra = {})
     : relatorio === 'inssFuncionarioDp' ? [String(a.codigo), a.mesAno, a.destino]
     : relatorio === 'feriasDp' ? [String(a.codigo), a.inicio, a.fim, a.destino]
     : relatorio === 'folhaDp' ? [String(a.codigo), a.inicio, a.destino]
+    : relatorio === 'lote' ? [String(a.codigo), a.acao, a.lote, ...(a.nome ? ['--nome=' + a.nome] : []), ...(a.novoNome ? ['--novo-nome=' + a.novoNome] : []), ...(a.liberar ? ['--liberar'] : [])]
     : relatorio === 'substituirContas' ? [String(a.codigo), a.de, a.para, a.inicio, a.fim, ...(a.nomeTem ? ['--nome-tem=' + a.nomeTem] : []), ...(a.simular ? ['--simular'] : [])]
     : relatorio === 'lucrosReinf' ? [String(a.codigo), a.de, a.ate, a.pasta]
     : relatorio === 'integracaoContabil' ? [a.acao, a.relatorio, String(a.codigo), a.inicio, a.fim, a.pasta, ...(a.lote ? ['--lote=' + a.lote] : []), ...(a.simular ? ['--simular'] : [])]
@@ -471,7 +473,7 @@ function iniciarAlterdata(db, log) {
       // o robô de um PC sem dono no robosDePc.json não pega nada (ALTERDATA_SO_DONO, alterdata-no-pc.js)
       if (process.env.ALTERDATA_SO_DONO === '1' && !DONO_UID) return null;
       // o SCI (27/11/2026) só existe no PC: o servidor nunca pega
-      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'inssFuncionarioDp', 'feriasDp', 'folhaDp', 'conferirRescisao', 'substituirContas', 'integracaoContabil', 'lucrosReinf', 'pagamentosReceita'].includes(ped.data().tipo))))) return null;
+      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'inssFuncionarioDp', 'feriasDp', 'folhaDp', 'conferirRescisao', 'substituirContas', 'lote', 'integracaoContabil', 'lucrosReinf', 'pagamentosReceita'].includes(ped.data().tipo))))) return null;
       let est = await verificar(true);
       // o login do robô no Contábil começou agora (ele abre o Contábil e digita na tela): nenhum pedido, nem o do SCI, roda junto
       // (02/12/2026, a fila dos dois sistemas). Espera o login terminar (até 6 min) e olha de novo; se ainda estiver entrando,

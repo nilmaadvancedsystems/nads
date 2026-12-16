@@ -131,7 +131,7 @@ const CLIQUE_MS = 700;
 // Os programas que cada pedido usa na tela. O tipo que não está aqui (SCI, olhar, abrir programa, Receita) roda sozinho.
 const PROGRAMAS = {
   fiscal: ['fiscal'], integracaoContabil: ['fiscal'], lucrosReinf: ['fiscal'],
-  razaoConta: ['contabil'], balanceteDinamico: ['contabil'], balancetePeriodo: ['contabil'], balancete: ['contabil'], mensal: ['contabil'], importar: ['contabil'], substituirContas: ['contabil'],
+  razaoConta: ['contabil'], balanceteDinamico: ['contabil'], balancetePeriodo: ['contabil'], balancete: ['contabil'], mensal: ['contabil'], importar: ['contabil'], substituirContas: ['contabil'], lote: ['contabil'],
   rescisaoDp: ['dp'], feriasDp: ['dp'], folhaDp: ['dp'], inssFuncionarioDp: ['dp'], conferirRescisao: ['dp', 'contabil'],
 };
 /**
@@ -566,6 +566,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (tipo === 'folhaDp') return folhaDp(id, p, codigo);
     if (tipo === 'conferirRescisao') return conferirRescisao(id, p, codigo);
     if (tipo === 'substituirContas') return substituirContas(id, p, codigo);
+    if (tipo === 'lote') return mexerNoLote(id, p, codigo);
     if (tipo === 'integracaoContabil') return integracaoContabil(id, p, codigo);
     if (tipo === 'lucrosReinf') return lucrosReinf(id, p, codigo);
     if (tipo === 'pagamentosReceita') return pagamentosReceita(id, p, codigo);
@@ -1286,6 +1287,32 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
    * movimento do período (o ano inteiro lançado na conta errada). Não é o "alterar lançamento em lote" da Consulta de Movimentos.
    * simular=true preenche, confere e cancela sem concluir. contrapartidaNome: a trava do nome da conta "para".
    */
+  // um lote do Contábil (16/12/2026, o Vitor ensinando): ver, renomear (e liberar) ou apagar; só o admin (a regra do banco)
+  async function mexerNoLote(id, p, codigo) {
+    const fimSt = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
+    const nomeOk = v => typeof v === 'string' && /^[A-Z0-9 /]{0,40}$/.test(v);
+    if (!['ver', 'renomear', 'apagar'].includes(p.acao) || !/^[0-9]{1,6}$/.test(p.lote || '') || !Number.isInteger(codigo) || codigo <= 0
+      || !nomeOk(p.nome || '') || !nomeOk(p.novoNome || '') || (p.acao === 'apagar' && !p.nome) || (p.acao === 'renomear' && !p.novoNome)) {
+      await banco.atualizar(id, { status: 'erro', erro: 'pedido inválido (ação, empresa, lote ou nome)', andamento: fimSt('erro'), fimEm: agora() });
+      return;
+    }
+    const oque = p.acao + ' o lote ' + p.lote + ' da ' + codigo;
+    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: oque, clique: '', em: agora() } });
+    if (painel) painel.fazendo('alterdata', oque);
+    const passos = [];
+    const r = await comPrazo('lote', { codigo, acao: p.acao, lote: p.lote, nome: p.nome || '', novoNome: p.novoNome || '', liberar: p.liberar === true }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
+    const arquivos = {};
+    for (const [i, arq] of (Array.isArray(r.fotos) ? r.fotos : []).slice(0, 4).entries()) {
+      if (!arq || !fs.existsSync(arq)) continue;
+      const buf = fs.readFileSync(arq), rel = 'foto' + (i || '');
+      const g = await banco.gravarArquivo(id, rel, buf, path.basename(arq), 'olhar');
+      arquivos[rel] = { status: 'pronto', nome: path.basename(arq), tamanho: buf.length, partes: g.partes, erro: '' };
+    }
+    const diag = Array.isArray(r.diag) ? r.diag.slice(-120) : [];
+    await banco.atualizar(id, { status: r.ok ? 'pronto' : 'erro', erro: r.ok ? '' : String(r.erro || 'não deu').slice(0, 500), resultado: r.ok ? oque + ': feito' : '', diag, arquivos, passos, andamento: fimSt(r.ok ? 'pronto' : 'erro'), fimEm: agora() });
+    log('Alterdata:', oque, r.ok ? 'ok' : r.erro, id);
+  }
+
   async function substituirContas(id, p, codigo) {
     const fimSt = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
     const ok = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
