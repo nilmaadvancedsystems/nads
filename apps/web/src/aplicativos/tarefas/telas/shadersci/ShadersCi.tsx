@@ -3,6 +3,7 @@
 // padrão (90113 ou 90011) e o CNPJ; o formulário do lançamento (a data, o débito e o crédito pelo código do plano com a lupa, o
 // valor, o histórico do plano de históricos, o complemento, o documento e o participante na frente da conta que pede); embaixo, a tabela, com o botão
 // direito (editar, duplicar, inverter, copiar, colar, excluir) e os atalhos do Excel. Sai na planilha do gerador do SCI.
+import { MarcaInfinitus } from '../lancatudo/LogoInfinitus';
 import { empresas, sci } from '@nads/core';
 import { BotaoIcone, CampoDataComCalendario, Icone, Interruptor, LogoExcel, MenuSuspenso, Segmentado } from '@nads/ui';
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type MouseEvent } from 'react';
@@ -36,13 +37,14 @@ export function ShadersCi() {
       {/* o título da página é a empresa aberta, no lugar de "minimum" (24/11/2026: "troque o titulo minimum pelo nome da empresa numero e nome") */}
       {/* só o número e a setinha (30/11/2026: "pode colocar a empresa com apenas o numero e a setinha"); o nome na dica */}
       {/* na tela inicial (sem app aberto), o número e o nome inteiro (01/12/2026: "nessa tela inicial pode colocar o nome inteiro da empresa") */}
-      <TituloDoTopo titulo={vm.empresa ? (vm.empresa.codigo == null ? vm.empresa.nome : !vm.app ? vm.empresa.codigo + ' · ' + vm.empresa.nome : String(vm.empresa.codigo)) : ''}
+      {/* o código e a razão social sempre (16/12/2026: "coloca a razão social também", no cabeçalho do lado do N) */}
+      <TituloDoTopo titulo={vm.empresa ? (vm.empresa.codigo == null ? vm.empresa.nome : vm.empresa.codigo + ' · ' + vm.empresa.nome) : ''}
         aoTrocar={vm.empresa ? () => { void vm.trocarEmpresa(); } : undefined} dicaDoTrocar={vm.empresa ? vm.empresa.nome + ' · os apps e a troca de empresa' : 'Os apps e a troca de empresa'}
         // o clique no nome abre os outros apps e o Trocar de empresa, que volta para a escolha (25/11/2026: "Clicando nessa tela ele
         // pode sair, que vai voltar para tela inicial de selecao de empresa. Ou aparece o nome dos outros aplicativos")
         menu={vm.empresa ? [
           ...vm.apps.filter(a => a !== vm.app).map(a => ({
-            rotulo: a === 'lancamentos' ? 'Lançamentos' : a === 'extratudo' ? 'Extratudo' : a === 'extrato' ? 'Extrato → SCI' : a === 'baixa' ? 'Baixa no caixa' : a === 'contabilizacao' ? 'Contabilização' : 'Visualizar lançamentos',
+            rotulo: a === 'lancamentos' ? 'Lançamentos' : a === 'extratudo' ? 'Infinitus' : a === 'extrato' ? 'Extrato → SCI' : a === 'baixa' ? 'Baixa no caixa' : a === 'contabilizacao' ? 'Contabilização' : 'Visualizar lançamentos',
             icone: a === 'lancamentos' ? 'list' as const : a === 'extratudo' ? 'landmark' as const : a === 'extrato' || a === 'baixa' ? 'upload' as const : a === 'contabilizacao' ? 'download' as const : 'olho' as const, onClick: () => vm.abrirApp(a),
           })),
           { rotulo: 'Trocar de empresa', icone: 'trocar' as const, separado: true, onClick: () => { void vm.trocarEmpresa(); } },
@@ -92,7 +94,7 @@ export function ShadersCi() {
       {/* o Extratudo é o Lançatudo, com a empresa daqui: o mesmo leitor de extrato do fluxo de tarefas do Contábil */}
       {/* o Extrato → SCI (25/11/2026): o PDF do extrato direto na planilha do SCI, só no navegador */}
       {/* a Baixa no caixa (26/11/2026): as vendas da consulta do SCI viram a baixa D Caixa × C Clientes, na planilha do SCI */}
-      {lancamentos ? <Tabela vm={vm} /> : vm.app === 'razao' ? <RazaoDoSci vm={vm} /> : vm.app === 'contabilizacao' ? <ContabilizacaoDoSci vm={vm} /> : vm.app === 'extrato' ? <ExtratoParaSci min={vm} /> : vm.app === 'baixa' ? <BaixaNoCaixa min={vm} /> : vm.app === 'extratudo' ? <NomeDoAppDasJanelas value="Extratudo"><Lancatudo pagina="lancamentos" minimum={vm.extratudo} /></NomeDoAppDasJanelas> : <TelaInicial vm={vm} />}
+      {lancamentos ? <Tabela vm={vm} /> : vm.app === 'razao' ? <RazaoDoSci vm={vm} /> : vm.app === 'contabilizacao' ? <ContabilizacaoDoSci vm={vm} /> : vm.app === 'extrato' ? <ExtratoParaSci min={vm} /> : vm.app === 'baixa' ? <BaixaNoCaixa min={vm} /> : vm.app === 'extratudo' ? <NomeDoAppDasJanelas value="Infinitus"><Lancatudo pagina="lancamentos" minimum={vm.extratudo} /></NomeDoAppDasJanelas> : <TelaInicial vm={vm} />}
     </section>
     </ContextoImportarNoSci.Provider>
   );
@@ -164,7 +166,7 @@ function PaletaDeEmpresas({ lista, escolher, fechar }: { lista: readonly Empresa
   );
 }
 
-/** Os apps da empresa: os Lançamentos do SCI e o Extratudo; entram já com a empresa aberta. */
+/** Os apps da empresa: os Lançamentos do SCI e o Infinitus (o antigo Extratudo, 16/12/2026); entram já com a empresa aberta. */
 function AppsDaEmpresa({ vm }: { vm: VmShadersCi }) {
   // sem ícones nem caixas (25/11/2026: "Nao gostei, apresenta de outra forma sem essas logos"): o número, o nome e a frase, como
   // um índice; ao passar o mouse, o nome sublinha e a seta anda
@@ -180,7 +182,7 @@ function AppsDaEmpresa({ vm }: { vm: VmShadersCi }) {
           <span className="sci-apps-divisor" aria-hidden="true" />
           <button type="button" className="sci-app" onClick={() => vm.abrirApp('extratudo')}>
             <span className="sci-app-num">02</span>
-            <span className="sci-app-nome">Extratudo<span className="sci-app-seta" aria-hidden="true">→</span></span>
+            <span className="sci-app-nome"><MarcaInfinitus tamanho={16} />Infinitus<span className="sci-app-seta" aria-hidden="true">→</span></span>
             <span className="sci-app-desc">Conciliação bancária</span>
           </button>
         </>

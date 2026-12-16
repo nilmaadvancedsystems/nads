@@ -110,7 +110,7 @@ export function Casca(p: {
   aplicativos?: {
     id: string; nome: string; icone: NomeIcone; ativo?: boolean; contador?: string;
     /** a logo da marca no lugar do ícone (14/10/2026: "no Drive, coloca a logo do Drive") */
-    marca?: 'drive' | 'gmail' | 'minimum' | 'whatsapp';
+    marca?: 'drive' | 'gmail' | 'minimum' | 'infinitus' | 'whatsapp';
     /** o nome do grupo na gaveta (Rotinas, Comunicação, Escritório), quando muda */
     grupo?: string;
   }[];
@@ -132,6 +132,8 @@ export function Casca(p: {
   topoDaLateral?: ReactNode;
   /** no cabeçalho, logo depois do nome do sistema (a Tarefas: o cartão da empresa aberta, com o código e o CNPJ; 27/10/2026) */
   cartaoNoTopo?: ReactNode;
+  /** logo depois do N do cabeçalho, na mesma linha (o minimum: a empresa aberta, 16/12/2026: "o número da empresa do lado do N") */
+  aoLadoDoN?: ReactNode;
   /** nome da lista da esquerda, para leitor de tela (padrão "Seções") */
   rotuloLateral?: string;
   /**
@@ -344,6 +346,7 @@ export function Casca(p: {
                 : <span className="brand-mark" aria-hidden="true"><MarcaN /></span>}
             </>
           )}
+          {p.aoLadoDoN && !noOutro && <span className="gh-ao-lado-do-n">{p.aoLadoDoN}</span>}
           {abasNoTopo ? <FaixaDasAbas /> : caminho}
           {p.marcaNoCentro && !noOutro && (
             <button type="button" className="gh-marca-centro" title={p.marcaNoCentro.titulo} aria-label={p.marcaNoCentro.titulo} onClick={p.marcaNoCentro.onClick}>{p.marcaNoCentro.conteudo}</button>
@@ -394,8 +397,8 @@ export function Casca(p: {
                   <button className={'drawer-item' + (a.ativo ? ' active' : '')} type="button" aria-current={a.ativo ? 'page' : undefined} data-app={a.id}
                     onClick={() => { fecharGaveta(); p.onAplicativo?.(a.id); }}>
                     {/* o minimum com o m da logo dele, na serifada pesada (25/11/2026: "Coloca o m de minimum, na logo do menu lateral") */}
-                    <span className={'drawer-app-icone' + (a.marca === 'minimum' ? ' minimum' : a.marca ? ' marca' : '')} aria-hidden="true">
-                      {a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <span className="logo-minimum drawer-app-m">m</span> : <Icone nome={a.icone} />}
+                    <span className={'drawer-app-icone' + (a.marca === 'minimum' || a.marca === 'infinitus' ? ' minimum' : a.marca ? ' marca' : '')} aria-hidden="true">
+                      {a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <span className="logo-minimum drawer-app-m">m</span> : a.marca === 'infinitus' ? <span className="logo-minimum drawer-app-m">i</span> : <Icone nome={a.icone} />}
                     </span>
                     {a.nome}{a.contador && <span className="menu-contador drawer-contador">{a.contador}</span>}
                   </button>

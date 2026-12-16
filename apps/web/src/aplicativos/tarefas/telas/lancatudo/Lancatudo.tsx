@@ -5,15 +5,19 @@
 // trocada na própria linha; o banco fixo), a data, o histórico e o valor; clicar na linha abre o "Lançamentos (Cadastramento)".
 // A conta também sai do plano de contas em árvore, como o eContador. Nas Regras, as regras e as contas aprendidas.
 // Só desenha: tudo vem dos ViewModels.
-import type { empresas, sci } from '@nads/core';
+import { lancatudo as lt, type empresas, type sci } from '@nads/core';
+import { LogoDaConta } from './LogoDaConta';
 import { BotaoIcone, Icone, LogoBanco, MenuSuspenso, Segmentado, SeletorMes, useCarregando, useRetorno, Vazio } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
 import { BotaoImportarNoAlterdata } from '../../../../comum/BotaoImportarNoAlterdata';
 import { useBaixarParaOSci } from '../../../../comum/useBaixarParaOSci';
 import { EmpresaDaBarra } from '../fiscal/partes/EmpresaDaBarra';
-import { JanelaDoMes, type AbaDoMes } from './JanelaDoMes';
+import { CartoesDoExtratudo } from './CartoesDoExtratudo';
+import { ComprovantesDoMes } from './ComprovantesDoMes';
+import { ExtratoDoMes } from './ExtratoDoMes';
+import { comprovantesDeTeste, ContasBancarias, ExtratoLimpo, NotasDeTeste, LateralDoExtratudo, PlanoDeContas, type SecaoDoExtratudo } from './SecoesDoExtratudo';
 import { useComprovantesDoLancatudo } from './useComprovantesDoLancatudo';
-import { Janela, JanelaDaLinha, JanelaDaRegra, JanelaDoPlano } from './Janelas';
+import { JanelaDaLinha, JanelaDaRegra, JanelaDoPlano } from './Janelas';
 import { useLancatudo, type EmpresaDoLancatudo } from './useLancatudo';
 import { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
 import { TutorialDoLancatudo } from './TutorialDoLancatudo';
@@ -72,8 +76,12 @@ function EmpresaAberta({ empresa, entrada, pagina, minimum }: { empresa: Empresa
       : { tom: 'info', titulo: 'Nada novo para enviar', texto: 'As linhas conciliadas deste banco já estão nos Lançamentos.' });
   };
   useCarregando(!vm.pronto);
-  // as Regras numa janela (18/11/2026: a barra lateral saiu); o link antigo das Regras já abre com ela
-  const [regrasAbertas, setRegrasAbertas] = useState(pagina === 'regras');
+  // as seções numa barra lateral, como o Mister (16/12/2026: "não tem side bar"); o link antigo das Regras abre nelas
+  const [secao, setSecao] = useState<SecaoDoExtratudo>(pagina === 'regras' ? 'regras' : 'registro');
+  const regrasAbertas = secao === 'regras';
+  // a linha do extrato marcada, vinda dos comprovantes
+  const [linhaMarcada, setLinhaMarcada] = useState<string | null>(null);
+  const irParaALinha = (chave: string) => { setLinhaMarcada(chave); setSecao('extrato'); };
   const rotuloDoBanco = (b: Vm['banco']) => b.nome + (b.conta ? ' ' + b.conta : '');
   // o tutorial (18/11/2026): sozinho na primeira vez que a tela tem lançamentos; de novo pelo botão Tutorial
   // no minimum, sem o tutorial: ele ensina a saída para o Alterdata (25/11/2026: "remove alterdata e coloca so sci")
@@ -81,16 +89,9 @@ function EmpresaAberta({ empresa, entrada, pagina, minimum }: { empresa: Empresa
   // o extrato, o razão e os comprovantes do mês aqui mesmo, numa janela só (18/11/2026: "tem que ter como adicionar o extrato
   // aqui ou puxar do drive"; "quero a opção de adicionar comprovantes"; "comprovantes e extratos na mesma tela")
   const comp = useComprovantesDoLancatudo(vm);
-  const [abaDoMes, setAbaDoMes] = useState<AbaDoMes | null>(null);
   return (
     <section className="lt">
-      {abaDoMes && <JanelaDoMes vm={vm} c={comp} empresa={empresa} aba={abaDoMes} setAba={setAbaDoMes} fechar={() => setAbaDoMes(null)} />}
       {tutorial.aberto && <TutorialDoLancatudo fechar={tutorial.fechar} />}
-      {regrasAbertas && (
-        <Janela titulo="Regras" fechar={() => setRegrasAbertas(false)} className="lt-janela-regras">
-          <div className="registro-corpo"><Regras vm={vm} trocarBanco={entrada.setBanco} /></div>
-        </Janela>
-      )}
       {vm.linhaAberta && <JanelaDaLinha key={vm.linhaAberta.chave} vm={vm} l={vm.linhaAberta} />}
       {vm.regra && <JanelaDaRegra vm={vm} />}
       {vm.escolhendo && <JanelaDoPlano vm={vm} />}
@@ -103,12 +104,6 @@ function EmpresaAberta({ empresa, entrada, pagina, minimum }: { empresa: Empresa
           itens={vm.bancos.map(b => ({ rotulo: <span className="lt-banco-item"><span className="lt-logo"><LogoBanco banco={b.marca || 'outro'} cor /></span>{rotuloDoBanco(b)}</span>, marcado: b.id === vm.banco.id, onClick: () => entrada.setBanco(b.id) }))} />
         </span>
         <span className="tarefas-barra-espaco" />
-        <button type="button" className="btn btn-outline" data-tut="lt-extrato" onClick={() => setAbaDoMes('extrato')} title="O extrato, o razão e os comprovantes do mês: do computador, do Drive ou do e-mail">
-          <Icone nome="upload" />Extrato e comprovantes{vm.comprovantes.length > 0 && <span className="menu-contador" title="Comprovantes do mês">{vm.comprovantes.length}</span>}
-        </button>
-        <button type="button" className="btn btn-outline" data-tut="lt-regras" onClick={() => setRegrasAbertas(true)} title="As regras da empresa e as contas que o nads aprendeu">
-          <Icone nome="settings" />Regras<span className="menu-contador">{vm.regras.length}</span>
-        </button>
         {/* no minimum, o conciliado vai para os Lançamentos do SCI (25/11/2026): a mesma linha não entra duas vezes */}
         {minimum && (
           <button type="button" className="btn btn-primary" disabled={!vm.contaDoBanco || !vm.linhasParaEnviar.length} onClick={enviarAosLancamentos}
@@ -122,7 +117,22 @@ function EmpresaAberta({ empresa, entrada, pagina, minimum }: { empresa: Empresa
       {vm.erro && <p className="registro-dica registro-dica-erro lt-dica"><Icone nome="alert" />O banco recusou: {vm.erro}</p>}
       {vm.pronto && !vm.contaDoBanco && <ContaDoBanco vm={vm} rotulo={rotuloDoBanco(vm.banco)} />}
       {vm.semPlano && <p className="registro-dica lt-dica"><Icone nome="ajuda" />A empresa ainda não tem plano de contas no Cadastro: o código da conta vale como for digitado, sem conferir.</p>}
-      <Lancamentos vm={vm} irParaOMes={entrada.setCompetencia} abrirExtrato={() => setAbaDoMes('extrato')} verComprovante={comp.ver} servidor={servidor} soSci={!!minimum} />
+      <div className="lt-com-lateral">
+        <LateralDoExtratudo vm={vm} secao={secao} setSecao={setSecao} />
+        <div className="lt-miolo">
+          {secao === 'registro' && <Lancamentos vm={vm} irParaOMes={entrada.setCompetencia} abrirExtrato={() => setSecao('extrato')} verComprovante={comp.ver} servidor={servidor} soSci={!!minimum} />}
+          {secao === 'extrato' && <ExtratoLimpo vm={vm} marcada={linhaMarcada} importar={<div className="card lt-pagina-cartao"><div className="card-head"><h3>Importar e conferir · {vm.rotuloDoMes.toLowerCase()}</h3></div><ExtratoDoMes empresa={empresa} competencia={vm.competencia} /></div>} />}
+          {secao === 'comprovantes' && <div className="card lt-pagina-cartao"><div className="card-head" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><h3 style={{ marginRight: 'auto' }}>Comprovantes de {vm.rotuloDoMes.toLowerCase()} · {vm.banco.nome}{vm.banco.conta ? ' ' + vm.banco.conta : ''}</h3>
+            <button type="button" className="btn btn-outline" disabled={!vm.linhas.length} title={vm.linhas.length ? 'Comprovantes fictícios, um para cada linha do extrato' : 'Sem extrato neste mês'}
+              onClick={() => { const n = comprovantesDeTeste(vm); aviso({ tom: n ? 'ok' : 'info', titulo: n ? n + ' comprovantes de teste' : 'Nada novo', texto: n ? 'Cada um casa com uma linha do extrato: o favorecido e o CNPJ aparecem no Registro.' : 'Os comprovantes de teste já estão no mês.' }); }}>
+              <Icone nome="zap" />Dados de teste</button></div><ComprovantesDoMes vm={vm} c={comp} irParaALinha={irParaALinha} /></div>}
+          {secao === 'notas' && <NotasDeTeste vm={vm} />}
+          {secao === 'cartoes' && <CartoesDoExtratudo vm={vm} />}
+          {secao === 'plano' && <PlanoDeContas vm={vm} />}
+          {secao === 'regras' && <div className="card lt-pagina-cartao"><Regras vm={vm} trocarBanco={entrada.setBanco} /></div>}
+          {secao === 'contas' && <ContasBancarias vm={vm} trocarBanco={entrada.setBanco} irPara={setSecao} />}
+        </div>
+      </div>
     </section>
   );
 }
@@ -262,12 +272,12 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, s
       <div className="table-wrap lt-registro-wrap">
         <table className="lt-registro">
           <colgroup>
-            <col className="c-marca" /><col className="c-data" /><col className="c-conta" /><col className="c-valor" /><col /><col className="c-quem" /><col className="c-extra" />
+            <col className="c-marca" /><col className="c-data" /><col className="c-conta" /><col className="c-valor" /><col className="c-valor" /><col /><col className="c-extra" />
           </colgroup>
           <thead>
             <tr>
               <th><input type="checkbox" checked={vm.todasMarcadas} onChange={e => vm.marcarVisiveis(e.target.checked)} aria-label="Selecionar os visíveis" /></th>
-              <th>Data</th><th>Débito / Crédito</th><th className="num">Valor</th><th>Histórico</th><th className="lt-quem-th">Cliente / Fornecedor</th><th>Informação extra</th>
+              <th>Data</th><th>Conta</th><th className="num">Débito</th><th className="num">Crédito</th><th>Histórico</th><th>Situação</th>
             </tr>
           </thead>
           {vm.visiveis.map(l => <Partidas key={l.chave} vm={vm} l={l} verComprovante={verComprovante} />)}
@@ -277,8 +287,9 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, s
               <tr>
                 <td />
                 <td colSpan={2}>{vm.visiveis.length} {vm.visiveis.length === 1 ? 'lançamento' : 'lançamentos'}</td>
-                <td className="num">{vm.valor(vm.visiveis.reduce((s, l) => s + Math.abs(l.valor), 0))}</td>
-                <td colSpan={3} className="fraco">entrou R$ {vm.valor(t.entradas)} · saiu R$ {vm.valor(t.saidas)}</td>
+                <td className="num lt-entrada">{vm.valor(vm.visiveis.filter(l => l.valor > 0).reduce((s, l) => s + l.valor, 0))}</td>
+                <td className="num lt-saida">{vm.valor(vm.visiveis.filter(l => l.valor < 0).reduce((s, l) => s - l.valor, 0))}</td>
+                <td colSpan={2} className="fraco">entrou no banco · saiu do banco</td>
               </tr>
             </tfoot>
           )}
@@ -302,10 +313,12 @@ const ICONE_DA_ORIGEM: Record<NonNullable<Linha['origem']>, { icone: 'settings' 
 
 /** A conta como etiqueta: o código em destaque e o nome ao lado (clicar troca a conta pelo plano de contas, quando dá). */
 function EtiquetaDaConta({ codigo, nome, logo, dica, trocar, selo }: { codigo: string; nome?: string; logo?: string; dica?: string; trocar?: () => void; selo?: ReactNode }) {
+  // o logo só quando a conta é de um banco, pelo nome dela no plano (16/12/2026: "santander não tem logo e cartão de crédito tem?")
+
   // o selo de onde a conta veio (regra, aprendida...) logo depois do nome (18/11/2026: "o regra tá muito longe")
   const conteudo = <>
     <b className="lt-etiqueta-cod">{codigo}</b>
-    {logo && <span className="lt-logo lt-etiqueta-logo"><LogoBanco banco={logo} cor /></span>}
+    {logo ? <span className="lt-logo lt-etiqueta-logo"><LogoBanco banco={logo} cor /></span> : nome ? <LogoDaConta nome={nome} /> : null}
     {nome && <span className="lt-etiqueta-nome">{nome}</span>}
     {selo}
   </>;
@@ -318,40 +331,10 @@ function EtiquetaDaConta({ codigo, nome, logo, dica, trocar, selo }: { codigo: s
 }
 
 /**
- * A contrapartida que falta, digitada na própria linha: o código (Enter ou sair do campo grava; F2 ou a lupa abrem o plano de
- * contas) e o nome ao lado.
- */
-function CodigoNaLinha({ vm, l }: { vm: Vm; l: Linha }) {
-  const [texto, setTexto] = useState<string | null>(null);
-  const atual = l.conta || '';
-  const valor = texto ?? atual;
-  const gravar = () => {
-    if (texto === null) return;
-    const novo = texto.trim();
-    setTexto(null);
-    if (novo && novo !== atual) vm.escolherConta([l.chave], novo);
-  };
-  const nome = texto !== null ? vm.nomeDaConta(texto.trim()) : l.nomeDaConta;
-  return (
-    <span className={'lt-codigo' + (l.problema ? ' fora' : '')} onClick={e => e.stopPropagation()} title={l.problema || nome || undefined}>
-      <input type="text" inputMode="numeric" value={valor} placeholder="Conta" aria-label={'Contrapartida de ' + l.historicoDoBanco}
-        onChange={e => setTexto(e.target.value.replace(/\D/g, ''))} onBlur={gravar}
-        onKeyDown={e => {
-          if (e.key === 'Enter') { e.preventDefault(); gravar(); (e.target as HTMLInputElement).blur(); }
-          if (e.key === 'Escape') setTexto(null);
-          if (e.key === 'F2') { e.preventDefault(); setTexto(null); vm.abrirPlano([l.chave]); }
-        }} />
-      <button type="button" className="lt-codigo-lupa" title="Pesquisar no plano de contas (F2)" aria-label="Pesquisar no plano de contas" onClick={() => vm.abrirPlano([l.chave])}><Icone nome="search" /></button>
-      {(nome || valor) && <span className={'lt-codigo-nome' + (nome ? '' : ' vazio')}>{nome || 'fora do plano'}</span>}
-    </span>
-  );
-}
-
-/**
- * O lançamento em duas partidas, como o Lançamentos do Alterdata: a conta devedora (D) em cima e a credora (C) embaixo — o banco
- * é a devedora quando entrou e a credora quando saiu —, o valor uma vez só, no meio do par (18/11/2026: "tá estranho esses
- * números": o valor repetido no débito de uma linha e no crédito da outra). O ícone ao lado da contrapartida diz de onde ela
- * veio; o histórico e a informação extra valem para as duas. A faixa à esquerda diz a situação.
+ * O lançamento como no Registro contábil do Mister Contador (16/12/2026: "deixe coerente com o mister e mais bonito"): cada
+ * partida numa linha — a conta, e o valor na coluna Débito ou Crédito —, o histórico e a situação valendo para todas. Com
+ * juros, multa, desconto ou tarifa, cada um vira mais uma linha. Sem conta ainda, uma linha só: o campo da conta no lugar da
+ * contrapartida e o Classificar. A faixa à esquerda diz a situação.
  */
 function Partidas({ vm, l, verComprovante }: { vm: Vm; l: Linha; verComprovante: (c: NonNullable<Linha['comprovante']>) => void }) {
   const entrada = l.valor > 0;
@@ -361,61 +344,95 @@ function Partidas({ vm, l, verComprovante }: { vm: Vm; l: Linha; verComprovante:
   const marcada = vm.selecionadas.has(l.chave);
   const abrir = () => vm.abrirLinha(l.chave);
   const precisaDeConta = !fora && (l.situacao === 'pendente' || !l.conta);
-  const banco = <EtiquetaDaConta codigo={l.contaDoBanco || '—'} logo={vm.banco.marca || 'outro'} nome={vm.nomeDoBanco} dica={[vm.banco.nome + (vm.banco.conta ? ' ' + vm.banco.conta : ''), vm.classificacao(l.contaDoBanco)].filter(Boolean).join(' · ')} />;
   const selo = l.origem && (!fora || l.origem === 'lancada') ? <span className={'lt-origem lt-origem-' + l.origem} title={ICONE_DA_ORIGEM[l.origem].dica}>{ROTULO_DA_ORIGEM[l.origem]}</span> : null;
-  const contra = (
-    <span className="lt-contra">
-      {precisaDeConta ? <><CodigoNaLinha vm={vm} l={l} />{selo}</>
-        : l.conta ? <EtiquetaDaConta codigo={l.conta} nome={l.nomeDaConta} dica={vm.classificacao(l.conta)} trocar={fora ? undefined : () => vm.abrirPlano([l.chave])} selo={selo} />
-          : <span className="lt-sem-conta">—</span>}
-    </span>
+  const banco = <EtiquetaDaConta codigo={l.contaDoBanco || '—'} nome={vm.nomeDoBanco} dica={[vm.banco.nome + (vm.banco.conta ? ' ' + vm.banco.conta : ''), vm.classificacao(l.contaDoBanco)].filter(Boolean).join(' · ')} />;
+  const contra = l.conta
+    ? <EtiquetaDaConta codigo={l.conta} nome={l.nomeDaConta} dica={vm.classificacao(l.conta)} trocar={fora ? undefined : () => vm.abrirPlano([l.chave])} />
+    : <span className="lt-sem-conta">sem conta</span>;
+  // as partidas: o banco com o valor do extrato; a contrapartida com o principal; juros, multa, desconto e tarifa do lado de cada um
+  type Linha_ = { dc: 'D' | 'C'; conta: ReactNode; valor: number; rotulo?: string };
+  const partidas: Linha_[] = [];
+  const principal = lt.valorDoPrincipal(l.valor, l.partidas);
+  partidas.push({ dc: entrada ? 'D' : 'C', conta: banco, valor: Math.abs(l.valor) });
+  partidas.push({ dc: entrada ? 'C' : 'D', conta: contra, valor: principal });
+  for (const x of l.partidas || []) {
+    const ladoDoPrincipal = lt.sinalDaPartida(x.tipo, entrada) > 0;
+    partidas.push({ dc: (ladoDoPrincipal ? !entrada : entrada) ? 'D' : 'C', valor: x.valor, rotulo: x.tipo,
+      conta: <EtiquetaDaConta codigo={x.conta || '—'} nome={vm.nomeDaConta(x.conta) || 'fora do plano'} dica={vm.classificacao(x.conta)} /> });
+  }
+  partidas.sort((a, b) => (a.dc === b.dc ? 0 : a.dc === 'D' ? -1 : 1));
+
+  const historico = (
+    <>
+      <span className="lt-hist-texto">{l.codHistorico && <span className="lt-codhist num">{l.codHistorico}</span>}{l.historico}</span>
+      {(quem.nome || quem.documento || l.comprovante) && (
+        <span className="lt-hist-quem">
+          {l.comprovante && (
+            <button type="button" className="lt-quem-clipe" title={'Ver o comprovante: ' + l.comprovante.nome} aria-label="Ver o comprovante" onClick={e => { e.stopPropagation(); verComprovante(l.comprovante!); }}>
+              <Icone nome="clipe" />
+            </button>
+          )}
+          {[quem.nome, quem.documento].filter(Boolean).join(' · ') || 'comprovante sem nome'}
+        </span>
+      )}
+    </>
   );
-  const partida = (dc: 'D' | 'C', conteudo: ReactNode) => <td><span className="lt-partida"><span className={'lt-dc lt-dc-' + dc.toLowerCase()}>{dc}</span>{conteudo}</span></td>;
+  const situacao = l.situacao === 'sugerida'
+    ? <button type="button" className="badge badge-warn lt-selo-confirmar" title="Sugerido pelo razão: clique para confirmar a conta" onClick={e => { e.stopPropagation(); vm.confirmar(l); }}><Icone nome="check" />Confirmar</button>
+    : <span className={SELO[l.situacao].classe} title={origem && !fora ? origem.dica : undefined}>{SELO[l.situacao].rotulo}</span>;
+  const marca = (n: number) => (
+    <td rowSpan={n} className="lt-marca" onClick={e => e.stopPropagation()}>
+      <input type="checkbox" checked={marcada} onChange={() => vm.marcar(l.chave)} aria-label={'Selecionar ' + l.historicoDoBanco} />
+    </td>
+  );
+
+  if (precisaDeConta) {
+    return (
+      <tbody className={'lt-par lt-um lt-' + l.situacao + (marcada ? ' marcada' : '')} onClick={abrir} title={l.problema || 'Classificar o lançamento'}>
+        <tr>
+          {marca(1)}
+          <td className="lt-tab lt-data">{vm.dataBR(l.data)}</td>
+          <td>
+            <span className="lt-contra">
+              <button type="button" className="lt-escolher" onClick={e => { e.stopPropagation(); vm.abrirPlano([l.chave]); }} title="Escolher a conta no plano (F2)">
+                <Icone nome="plus" />{l.conta ? l.conta + (l.nomeDaConta ? ' · ' + l.nomeDaConta : '') : 'Escolher conta'}
+              </button>
+            </span>
+          </td>
+          <td className={'num lt-valor' + (entrada ? '' : ' lt-saida')}>{entrada ? '' : vm.valor(l.valor)}</td>
+          <td className={'num lt-valor' + (entrada ? ' lt-entrada' : '')}>{entrada ? vm.valor(l.valor) : ''}</td>
+          <td className="lt-hist">{historico}</td>
+          <td className="lt-extra">
+            <span className="lt-status lt-status-pendente">{l.problema ? 'Conta inválida' : 'Pendente'}</span>
+          </td>
+        </tr>
+      </tbody>
+    );
+  }
+  const n = partidas.length;
   return (
     <tbody className={'lt-par lt-' + l.situacao + (marcada ? ' marcada' : '')} onClick={abrir} title="Abrir o lançamento">
-      <tr className="lt-partida-1">
-        <td rowSpan={2} className="lt-marca" onClick={e => e.stopPropagation()}>
-          <input type="checkbox" checked={marcada} onChange={() => vm.marcar(l.chave)} aria-label={'Selecionar ' + l.historicoDoBanco} />
-        </td>
-        <td rowSpan={2} className="lt-tab lt-data">{vm.dataBR(l.data)}</td>
-        {partida('D', entrada ? banco : contra)}
-        <td rowSpan={2} className={'num lt-valor ' + (entrada ? 'lt-entrada' : 'lt-saida')}>{vm.valor(l.valor)}</td>
-        <td rowSpan={2} className="lt-hist" title={l.historico !== l.historicoDoBanco.trim() ? 'No extrato: ' + l.historicoDoBanco : undefined}>
-          <span className="lt-hist-texto">{l.codHistorico && <span className="lt-codhist num">{l.codHistorico}</span>}{l.historico}</span>
-          {/* na tela estreita, o cliente ou fornecedor vem aqui (a coluna dele encolhe) */}
-          {(quem.nome || quem.documento) && <span className="lt-hist-quem">{l.comprovante && <Icone nome="clipe" />}{[quem.nome, quem.documento].filter(Boolean).join(' · ')}</span>}
-        </td>
-        <td rowSpan={2} className="lt-quem">
-          {/* o cliente ou fornecedor (18/11/2026: "com os comprovantes tem como saber o cliente"): o do comprovante, com o clipe que abre ele */}
-          {(l.comprovante || quem.documento) && (
-            <span className="lt-quem-caixa">
-              {l.comprovante && (
-                <button type="button" className="lt-quem-clipe" title={'Ver o comprovante: ' + l.comprovante.nome} aria-label="Ver o comprovante" onClick={e => { e.stopPropagation(); verComprovante(l.comprovante!); }}>
-                  <Icone nome="clipe" />
-                </button>
-              )}
-              <span className="lt-quem-textos">
-                {quem.nome && <span className="lt-quem-nome" title={quem.nome}>{quem.nome}</span>}
-                {quem.documento && <span className="lt-quem-doc num">{quem.documento}</span>}
-                {l.comprovante && !quem.nome && !quem.documento && <span className="lt-quem-doc">comprovante sem nome</span>}
-              </span>
+      {partidas.map((p, i) => (
+        <tr key={i} className={i === 0 ? 'lt-primeira' : i === n - 1 ? 'lt-ultima' : undefined}>
+          {i === 0 && marca(n)}
+          {i === 0 && <td rowSpan={n} className="lt-tab lt-data">{vm.dataBR(l.data)}</td>}
+          <td>
+            <span className="lt-partida">
+              <span className={'lt-dc lt-dc-' + p.dc.toLowerCase()}>{p.dc}</span>{p.conta}
+              {p.rotulo && <span className="lt-tipo-partida">{p.rotulo}</span>}
             </span>
+          </td>
+          <td className="num lt-valor lt-valor-d">{p.dc === 'D' ? vm.valor(p.valor) : ''}</td>
+          <td className="num lt-valor lt-valor-c">{p.dc === 'C' ? vm.valor(p.valor) : ''}</td>
+          {i === 0 && <td rowSpan={n} className="lt-hist">{historico}</td>}
+          {i === 0 && (
+            <td rowSpan={n} className="lt-extra">
+              {l.situacao === 'sugerida' ? situacao : <span className={'lt-status lt-status-' + l.situacao}>{SELO[l.situacao].rotulo}</span>}
+              {selo}
+            </td>
           )}
-        </td>
-        <td rowSpan={2} className="lt-extra">
-          {/* a sugerida pelo razão se resolve no próprio selo (18/11/2026: "não tem como eu resolver esse 'sugerido'?"; "ainda gera
-              estranheza" com o selo e um botão embaixo): um selo só, do tamanho dos outros, que confirma a conta (e o nads aprende) */}
-          {l.situacao === 'sugerida'
-            ? <button type="button" className="badge badge-warn lt-selo-confirmar" title="Sugerido pelo razão: clique para confirmar a conta" onClick={e => { e.stopPropagation(); vm.confirmar(l); }}><Icone nome="check" />Confirmar</button>
-            : <span className={SELO[l.situacao].classe} title={origem && !fora ? origem.dica : undefined}>{SELO[l.situacao].rotulo}</span>}
-
-          {l.problema && <span className="lt-extra-texto lt-problema">{l.problema}</span>}
-          {l.documento && <span className="lt-extra-texto">Doc. {l.documento}</span>}
-        </td>
-      </tr>
-      <tr className="lt-partida-2">
-        {partida('C', entrada ? contra : banco)}
-      </tr>
+        </tr>
+      ))}
     </tbody>
   );
 }

@@ -4,11 +4,13 @@
 // histórico padrão e o histórico; à direita, como vai para o Alterdata. A lupa (F2) troca o corpo pelo plano de contas em
 // árvore, como o eContador (17/11/2026: "quero que abra o plano de contas assim como no econtador"), a mesma árvore da
 // janela do plano (as linhas marcadas e a regra). Só desenham: tudo vem dos ViewModels.
+import { AssociarNota } from './AssociarNota';
+import { LogoDaConta } from './LogoDaConta';
 import { BotaoFechar, Icone, LogoBanco, MenuSuspenso, useJanela } from '@nads/ui';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { useJanelaDaLinha } from './useJanelaDaLinha';
 import { useJanelaDoPlano } from './useJanelaDoPlano';
-import { ROTULO_ORIGEM, ROTULO_SITUACAO, type useRegistroDoLancatudo } from './useRegistroDoLancatudo';
+import { ROTULO_SITUACAO, type useRegistroDoLancatudo } from './useRegistroDoLancatudo';
 
 type Vm = ReturnType<typeof useRegistroDoLancatudo>;
 type Linha = NonNullable<Vm['linhaAberta']>;
@@ -29,7 +31,7 @@ function Campo({ rotulo, para, className, children }: { rotulo: string; para?: s
 }
 
 /** O nome no começo do caminho das janelas: o Lançatudo e, dentro do minimum, o Extratudo (25/11/2026). */
-const NomeDoApp = createContext('Lançatudo');
+const NomeDoApp = createContext('Infinitus'); // o Lançatudo virou o Infinitus (16/12/2026)
 export const NomeDoAppDasJanelas = NomeDoApp.Provider;
 
 export function Janela({ titulo, caminho, selo, fechar, children, pe, className = '', classeDoFundo = '', app: appPedido, topo }: {
@@ -105,7 +107,7 @@ function ArvoreDoPlano({ vm, conta, escolher }: { vm: Vm; conta: string | null; 
         <p className="lt-plano-vazio">A empresa ainda não tem plano de contas no Cadastro (Configurações › Empresas › Plano de contas). Digite o código reduzido da conta.</p>
       ) : (
         <div className="lt-plano" ref={lista} role="tree" aria-label="Plano de contas">
-          <div className="lt-plano-cabeca" aria-hidden="true"><span>Classificação</span><span>Descrição</span><span className="num">Reduzido</span></div>
+          <div className="lt-plano-cabeca" aria-hidden="true"><span>Classificação</span><span>Conta</span><span className="num">Reduzido</span></div>
           {p.visiveis.map(l => {
             const fechado = p.fechados.has(l.codigo) && !p.busca;
             const atual = l.codigo === conta;
@@ -115,19 +117,20 @@ function ArvoreDoPlano({ vm, conta, escolher }: { vm: Vm; conta: string | null; 
                 onMouseEnter={() => { if (!l.sintetica) p.setDestaque(l.codigo); }}
                 onClick={() => (l.sintetica ? (l.temFilhos && !p.busca ? p.alternar(l.codigo) : undefined) : escolher(l.codigo))}>
                 <span className="lt-plano-class num">{l.classificacao}</span>
-                <span className="lt-plano-nome" style={{ paddingLeft: (l.nivel - 1) * 18 }}>
+                <span className="lt-plano-nome" style={{ paddingLeft: (l.nivel - 1) * 16 }}>
                   {l.temFilhos ? <Icone nome={fechado ? 'chevronRight' : 'caretDown'} /> : <span className="lt-plano-folha" />}
+                  <LogoDaConta nome={l.sintetica ? "" : l.nome} vaga />
                   <span className="lt-corta">{l.nome}</span>
                   {atual && <Icone nome="check" />}
                 </span>
-                <span className="lt-plano-cod num">{l.sintetica ? '' : l.codigo}</span>
+                <span className="lt-plano-cod num">{l.sintetica ? '' : <span className="lt-plano-chip">{l.codigo}</span>}</span>
               </div>
             );
           })}
           {!p.visiveis.length && <p className="lt-plano-vazio">Nenhuma conta com essa busca.</p>}
         </div>
       )}
-      <p className="registro-dica"><Icone nome="ajuda" />{p.total ? p.total + ' contas analíticas · ' : ''}↑ ↓ andam, Enter escolhe. As de negrito são de título (sintéticas): só agrupam.</p>
+      <p className="registro-dica"><Icone nome="ajuda" />{p.total ? p.total + ' contas analíticas · ' : ''}↑ ↓ andam, Enter escolhe. Os grupos, em cinza, só agrupam: escolha uma conta.</p>
     </div>
   );
 }
@@ -165,7 +168,6 @@ function ContaComLupa({ id, rotulo, conta, lado, abrir, mudar }: {
 
 export function JanelaDaLinha({ vm, l }: { vm: Vm; l: Linha }) {
   const j = useJanelaDaLinha(vm, l);
-  const [mais, setMais] = useState(false);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (j.pesquisando) return;
@@ -207,9 +209,7 @@ export function JanelaDaLinha({ vm, l }: { vm: Vm; l: Linha }) {
               <span className="lt-cad-banco" title={vm.banco.nome + (vm.banco.conta ? ' ' + vm.banco.conta : '')}>
                 <span className="lt-logo"><LogoBanco banco={vm.banco.marca || 'outro'} cor /></span>{j.entrada ? 'Entrou no' : 'Saiu do'} {vm.banco.nome}
               </span>
-              <Campo rotulo="Valor" para="lt-valor" className="lt-cad-valor">
-                <input id="lt-valor" type="text" className={'lt-fixo num ' + (j.entrada ? 'lt-entrada' : 'lt-saida')} value={j.valor} readOnly tabIndex={-1} />
-              </Campo>
+              {/* sem o Valor (16/12/2026: "remove a parte de valor"): ele já está grande no cartão do Alterdata, ao lado */}
             </div>
 
             <Campo rotulo="Lançamento automático" para="lt-automatico">
@@ -218,37 +218,32 @@ export function JanelaDaLinha({ vm, l }: { vm: Vm; l: Linha }) {
                 {j.regras.map(x => <option key={x.id} value={x.id}>{x.rotulo}</option>)}
               </select>
             </Campo>
-            <Campo rotulo="Conta devedora" para="lt-devedora">
-              <ContaComLupa id="lt-devedora" rotulo="Conta devedora" conta={j.devedora} lado="d" abrir={j.abrirPesquisa} mudar={v => j.mudar('conta', v)} />
-            </Campo>
-            <Campo rotulo="Conta credora" para="lt-credora">
-              <ContaComLupa id="lt-credora" rotulo="Conta credora" conta={j.credora} lado="c" abrir={j.abrirPesquisa} mudar={v => j.mudar('conta', v)} />
-            </Campo>
-
-            <div className="lt-cad-linha lt-cad-historico">
-              <div className="lt-cad-coluna">
-                <Campo rotulo="Histórico padrão" para="lt-codhist">
-                  <input id="lt-codhist" type="text" value={j.r.codHistorico} inputMode="numeric" autoComplete="off" placeholder="Código" onChange={e => j.mudar('codHistorico', e.target.value)} />
-                </Campo>
-                <Campo rotulo="Documento" para="lt-documento">
-                  <input id="lt-documento" type="text" value={j.r.documento} maxLength={20} autoComplete="off" placeholder="Nº" onChange={e => j.mudar('documento', e.target.value)} />
-                </Campo>
-                <button type="button" className="btn btn-outline lt-cad-plano" onClick={j.abrirPesquisa}><Icone nome="list" />Plano de contas</button>
-              </div>
-              <Campo rotulo="Histórico" para="lt-historico" className="lt-cad-texto">
-                <textarea id="lt-historico" value={j.r.historico} maxLength={250} onChange={e => j.mudar('historico', e.target.value)} placeholder="O histórico do lançamento" />
+            {/* só a conta de escolher: a do banco (fixa, com o cadeado) não aparece (16/12/2026: "tira conta devedora ou credora
+                quando for o banco"); ela continua no "Vai para o Alterdata assim", ao lado */}
+            {j.devedora.editavel && (
+              <Campo rotulo="Conta devedora" para="lt-devedora">
+                <ContaComLupa id="lt-devedora" rotulo="Conta devedora" conta={j.devedora} lado="d" abrir={j.abrirPesquisa} mudar={v => j.mudar('conta', v)} />
               </Campo>
-            </div>
+            )}
+            {j.credora.editavel && (
+              <Campo rotulo="Conta credora" para="lt-credora">
+                <ContaComLupa id="lt-credora" rotulo="Conta credora" conta={j.credora} lado="c" abrir={j.abrirPesquisa} mudar={v => j.mudar('conta', v)} />
+              </Campo>
+            )}
 
-            <button type="button" className="lt-cad-mais" aria-expanded={mais} onClick={() => setMais(!mais)}>
-              <Icone nome={mais ? 'caretDown' : 'chevronRight'} />Informações complementares
-            </button>
-            {mais && (
-              <div className="lt-cad-complemento">
-                <div className="lcdpr-resumo-linha"><span>No extrato</span><b title={l.historicoDoBanco}>{l.historicoDoBanco}</b></div>
-                <div className="lcdpr-resumo-linha"><span>A conta veio</span><b>{l.origem ? ROTULO_ORIGEM[l.origem] : 'Sem conta ainda'}</b></div>
-                <div className="lcdpr-resumo-linha"><span>Conta bancária</span><b>{vm.banco.nome}{vm.banco.conta ? ' ' + vm.banco.conta : ''} · {l.contaDoBanco || 'sem código contábil'}</b></div>
-              </div>
+            {/* só o histórico (16/12/2026: "remove isso": o histórico padrão, o documento, o botão do plano e as informações
+                complementares; o plano de contas continua na lupa, F2) */}
+            <Campo rotulo="Histórico" para="lt-historico" className="lt-cad-texto">
+              <textarea id="lt-historico" value={j.r.historico} maxLength={250} onChange={e => j.mudar('historico', e.target.value)} placeholder="O histórico do lançamento" />
+            </Campo>
+            {/* a regra, enxuta, embaixo do histórico (16/12/2026: "joga vira regra para baixo dela"; sempre grava, sem a caixa) */}
+            {j.podeCriarRegra && (
+              <section className="lt-cad-cartao lt-cad-regra-curta">
+                <span className="lcdpr-rotulo"><Icone nome="checkCircle" />Vira regra para os próximos meses</span>
+                <input type="text" value={j.expressao} onChange={e => j.setExpressao(e.target.value)} aria-label="O que procurar no histórico do banco"
+                  title={'Quando o ' + (j.tipoDaRegra === 'favorecido' ? 'favorecido for' : 'histórico tiver') + ' isto'} />
+                <span className="hint">quando o {j.tipoDaRegra === 'favorecido' ? 'favorecido for' : 'histórico tiver'} isto · {j.casam} {j.casam === 1 ? 'linha casa' : 'linhas casam'} neste mês</span>
+              </section>
             )}
           </div>
 
@@ -264,7 +259,8 @@ export function JanelaDaLinha({ vm, l }: { vm: Vm; l: Linha }) {
               <p className="lt-cad-hist">{j.r.codHistorico && <span className="lt-codhist num">{j.r.codHistorico}</span>}{j.r.historico.trim() || <i>sem histórico</i>}</p>
               {j.fora ? <p className="lt-cad-aviso"><Icone nome="alert" />{l.situacao === 'no-razao' ? 'Já está no razão do mês: não vai de novo.' : 'Fora da exportação.'}</p>
                 : j.problema ? <p className="lt-cad-aviso erro"><Icone nome="alert" />{j.problema}.</p>
-                : j.faltam.length ? <p className="lt-cad-aviso"><Icone nome="alert" />Falta {j.faltam.join(', ')}.</p>
+                // sem o "Falta a conta…" (16/12/2026: "tira essa parte"): o campo vazio e o "falta a conta" do D/C já dizem; o espaço vai para a nota
+                : j.faltam.length ? null
                 : j.confirmaSugerida ? <p className="lt-cad-aviso lt-cad-info"><Icone nome="ajuda" />Sugerida pelo razão: gravar confirma esta conta.</p>
                 : <p className="lt-cad-ok"><Icone nome="checkCircle" />Pronto.</p>}
             </section>
@@ -290,27 +286,9 @@ export function JanelaDaLinha({ vm, l }: { vm: Vm; l: Linha }) {
               </section>
             )}
 
-            {j.podeCriarRegra && (
-              <section className={'lt-cad-cartao lt-cad-regra' + (j.criarRegra ? ' ligada' : '')}>
-                <label className="lt-cad-regra-topo">
-                  <input type="checkbox" checked={j.criarRegra} onChange={e => j.setCriarRegra(e.target.checked)} />
-                  <span><b>Gravar como regra</b><small>para não precisar de novo nos próximos meses</small></span>
-                </label>
-                {j.criarRegra && (
-                  <>
-                    <label className="lt-cad-regra-campo">
-                      <span>Quando o {j.tipoDaRegra === 'favorecido' ? 'favorecido for' : 'histórico tiver'}</span>
-                      <input type="text" value={j.expressao} onChange={e => j.setExpressao(e.target.value)} aria-label="O que procurar no histórico do banco" />
-                    </label>
-                    <p className="lt-cad-regra-efeito">
-                      {j.entrada ? 'e entrar no' : 'e sair do'} {vm.banco.nome}, vai para <b className="num">{j.r.conta || '—'}</b>
-                      {j.r.codHistorico ? <> com o histórico <b className="num">{j.r.codHistorico}</b></> : null}.
-                      <br /><span className="hint">{j.casam} {j.casam === 1 ? 'linha deste mês casa' : 'linhas deste mês casam'} com ela.</span>
-                    </p>
-                  </>
-                )}
-              </section>
-            )}
+            {/* a nota fiscal ao lado, embaixo do cartão do Alterdata, na frente da regra (16/12/2026: "usa o espaço que sobrou para
+                associar uma nota"; "reduz o Vai para o Alterdata e coloca a nota fiscal à frente do Vira regra") */}
+            {!j.fora && <AssociarNota vm={vm} l={l} />}
           </aside>
         </div>
       )}

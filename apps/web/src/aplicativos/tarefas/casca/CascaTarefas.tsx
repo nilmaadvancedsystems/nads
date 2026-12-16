@@ -1,9 +1,7 @@
 // View da casca da Tarefas (a Casca comum do nads). telaInteira: sem a barra lateral e sem o título (o Drive).
-import { Casca, MenuSuspenso, type NomeIcone } from '@nads/ui';
+import { Casca, Icone, MenuSuspenso, type NomeIcone } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router';
 import { LugarDasAcoes, useLateralDoTopo, useTituloDoTopo, useTrilhaDoTopo } from '../../../comum/topo';
-import { LogoDoMinimum } from '../telas/shadersci/LogoDoMinimum';
 import { useAvisoDeBloqueio, useModoDesenvolvedor } from '../../../comum/modoDesenvolvedor';
 import type { IdAplicacao } from './navegacao';
 import { useCascaTarefas } from './useCascaTarefas';
@@ -83,10 +81,20 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
   const certificadoEmPopup = useNovidade('certificado-em-popup');
   // o minimum (25/11/2026: "Troca o nome tarefas, pela logo do minimum, deixando ela centralizada no cabeçalho"): a logo no
   // centro; o clique volta aos apps da empresa aberta (tira o ?m=), ou fica na escolha da empresa
-  const [, setParams] = useSearchParams();
-  const marcaNoCentro = app === 'shadersci'
-    ? { conteudo: <LogoDoMinimum />, titulo: 'Início do minimum', onClick: () => setParams(p => { const n = new URLSearchParams(p); n.delete('m'); return n; }) }
-    : undefined;
+  // a logo do minimum saiu do cabeçalho (16/12/2026: "isso aqui tá estranho, tira a logo do minimum"); a aba minimum continua
+  const marcaNoCentro = undefined;
+  // o minimum: a empresa aberta no cabeçalho, do lado do N (16/12/2026: "coloca o número da empresa do lado do N"), com o mesmo
+  // menu do título (os apps e o Trocar de empresa); o título grande da página sai
+  const empresaNoTopo = app === 'shadersci' && !empresa && tituloDaPagina.texto ? tituloDaPagina : null;
+  const itensDaEmpresa = empresaNoTopo?.trocar?.menu?.flatMap(i => [...(i.separado ? ['separador' as const] : []), { rotulo: i.rotulo, icone: i.icone, onClick: i.onClick }]);
+  // o código em negrito e a razão social em cinza (cortada com … se for longa)
+  const [codigoNoTopo, ...resto] = (empresaNoTopo?.texto || '').split(' · ');
+  const rotuloDaEmpresa = <><b className="gh-empresa-cod">{resto.length ? codigoNoTopo : ''}</b><span className="gh-empresa-nome">{resto.length ? resto.join(' · ') : codigoNoTopo}</span></>;
+  const cartaoDoMinimum = empresaNoTopo ? (
+    itensDaEmpresa?.length
+      ? <MenuSuspenso rotulo={rotuloDaEmpresa} className="gh-empresa-topo" dica={empresaNoTopo.trocar?.titulo} itens={itensDaEmpresa} />
+      : <button type="button" className="gh-empresa-topo" title={empresaNoTopo.trocar?.titulo} onClick={empresaNoTopo.trocar?.onClick}>{rotuloDaEmpresa}<Icone nome="caretDown" /></button>
+  ) : undefined;
   const [feedbacks, setFeedbacks] = useState(false);
   // o aviso da tarefa nova (28/10/2026); a Central virou o módulo Minhas tarefas (30/10/2026), sem o correio no pé do menu
   useCorreioDeTarefas();
@@ -98,13 +106,13 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
   // o feedback que o admin pôs em Resolvendo: avisa quem mandou (26/10/2026)
   useAvisoDosMeusFeedbacks();
   return (
-    <Casca sistema="NADS" marcaNoCentro={marcaNoCentro} temaNaGaveta={false} empresa={vm.empresa} versao={vm.versao} trilha={trilha} secoes={secoes} paginas={vm.paginas} titulo={telaInteira || vm.semTitulo ? '' : titulo} seloDoTitulo={telaInteira || vm.semTitulo ? undefined : seloDoTitulo} trocarDoTitulo={telaInteira || vm.semTitulo ? undefined : trocarDoTitulo} saudacao={vm.saudacao}
+    <Casca sistema="NADS" marcaNoCentro={marcaNoCentro} temaNaGaveta={false} empresa={vm.empresa} versao={vm.versao} trilha={trilha} secoes={secoes} paginas={vm.paginas} titulo={telaInteira || vm.semTitulo || empresaNoTopo ? '' : titulo} seloDoTitulo={telaInteira || vm.semTitulo || empresaNoTopo ? undefined : seloDoTitulo} trocarDoTitulo={telaInteira || vm.semTitulo || empresaNoTopo ? undefined : trocarDoTitulo} saudacao={vm.saudacao}
       lateral={!telaInteira && lateralDaPagina ? undefined : telaInteira || semLateral || vm.soAbas ? 'nenhuma' : undefined} larga={telaInteira || larga}
       acoes={telaInteira || vm.semTitulo || (empresa && !titulo) ? undefined : <LugarDasAcoes />} onSecao={lateralDaPagina ? lateralDaPagina.onSecao : empresa ? empresa.onPagina : vm.onSecao} onPagina={vm.onPagina} onInicio={vm.inicio} onAplicativos={vm.abrirInicio}
       contadorDoInicio={mural.naoLidos ? String(mural.naoLidos) : undefined}
       // o Chamar na mesa fica só no balão do suporte (Vitor, 10/12/2026: "Chamar só no suporte")
       onEmpresa={vm.trocarPessoa} aplicativos={vm.aplicacoes} onAplicativo={vm.onAplicacao}
-      cartaoNoTopo={empresa ? <CartaoDaEmpresa empresa={empresa} /> : undefined}
+      cartaoNoTopo={empresa ? <CartaoDaEmpresa empresa={empresa} /> : undefined} aoLadoDoN={cartaoDoMinimum}
       topoDireita={<AvatarDaPessoa vm={vm} abrirCentral={vm.abrirTarefas} />}
       // o pé da gaveta: Feedbacks, Ferramentas e Configurações (PeDaGaveta.tsx; o mesmo dentro da Tarefa)
       peDaGaveta={peDaGaveta(vm, () => setFeedbacks(true))}>

@@ -1,11 +1,11 @@
 // As mudanças do Lançatudo, como funções puras (o estado de antes → o novo): as regras da empresa, o que a pessoa decide
 // numa linha (e o que o nads aprende com isso) e o registro das exportações.
 import type { ComprovanteDoLancatudo } from './comprovantes';
-import type { ConfigDoLancatudo, DecisaoDaLinha, ExportacaoFeita, LinhaDoRegistro, MesDoLancatudo, RegraDoLancatudo } from '../tipos';
+import type { ConfigDoLancatudo, DecisaoDaLinha, PartidaDaLinha, ExportacaoFeita, LinhaDoRegistro, MesDoLancatudo, RegraDoLancatudo } from '../tipos';
 import { chaveLembrada, historicoLimpo } from './motor';
 
 /** A decisão ainda diz alguma coisa? (senão sai do documento) */
-const temAlgo = (d: DecisaoDaLinha) => d.conta !== undefined || !!d.historico || d.codHistorico !== undefined || !!d.documento || !!d.ignorar;
+const temAlgo = (d: DecisaoDaLinha) => d.conta !== undefined || !!d.historico || d.codHistorico !== undefined || !!d.documento || !!d.ignorar || !!d.partidas?.length;
 
 export const configVazia = (): ConfigDoLancatudo => ({ regras: [], lembradas: {} });
 export const mesVazio = (competencia: string): MesDoLancatudo => ({ competencia, decisoes: {}, exportacoes: [] });
@@ -78,13 +78,13 @@ export function escolherConta(m: MesDoLancatudo, c: ConfigDoLancatudo, banco: st
 }
 
 /** O que a janela da linha grava de uma vez (o Gravar do "Lançamentos (Cadastramento)"). */
-export interface RascunhoDaLinha { conta: string; historico: string; codHistorico: string; documento: string }
+export interface RascunhoDaLinha { conta: string; historico: string; codHistorico: string; documento: string; /** sem = não mexe nas partidas */ partidas?: PartidaDaLinha[] }
 
 /**
  * Grava a janela da linha: a conta (trocada, o nads aprende o favorecido; vazia, a linha fica sem conta), o histórico (igual
  * ao automático, não fica guardado) e o código do histórico padrão. Só o que mudou em relação à linha como estava.
  */
-export function gravarLinha(m: MesDoLancatudo, c: ConfigDoLancatudo, banco: string, linha: Pick<LinhaDoRegistro, 'chave' | 'historicoDoBanco' | 'valor' | 'conta' | 'historico' | 'codHistorico' | 'documento'> & { origem?: LinhaDoRegistro['origem']; textoParaAprender?: string },
+export function gravarLinha(m: MesDoLancatudo, c: ConfigDoLancatudo, banco: string, linha: Pick<LinhaDoRegistro, 'chave' | 'historicoDoBanco' | 'valor' | 'conta' | 'historico' | 'codHistorico' | 'documento' | 'partidas'> & { origem?: LinhaDoRegistro['origem']; textoParaAprender?: string },
   r: RascunhoDaLinha, agora: Date, por: string): { mes: MesDoLancatudo; config: ConfigDoLancatudo } {
   let mes = m, config = c;
   const conta = r.conta.trim();
@@ -104,6 +104,16 @@ export function gravarLinha(m: MesDoLancatudo, c: ConfigDoLancatudo, banco: stri
       if (documento) nova.documento = documento; else delete nova.documento;
       return temAlgo(nova) ? nova : null;
     });
+  }
+  if (r.partidas) {
+    const novas = r.partidas.filter(x => x.valor > 0 || x.conta.trim()).map(x => ({ tipo: x.tipo, conta: x.conta.trim(), valor: Math.round(x.valor) }));
+    if (JSON.stringify(novas) !== JSON.stringify(linha.partidas || [])) {
+      mes = comDecisao(mes, banco, linha.chave, d => {
+        const nova: DecisaoDaLinha = { ...(d || { em: '', por: '' }), em: agora.toISOString(), por };
+        if (novas.length) nova.partidas = novas; else delete nova.partidas;
+        return temAlgo(nova) ? nova : null;
+      });
+    }
   }
   return { mes, config };
 }

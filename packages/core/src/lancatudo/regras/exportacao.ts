@@ -5,6 +5,7 @@ import * as XLSX from 'xlsx';
 import type { ContaDoPlano } from '../../empresas/cadastro/tipos';
 import type { LinhaDeImportacao } from '../../extratudo/creditor/arquivos/gerar';
 import type { LinhaDoRegistro } from '../tipos';
+import { sinalDaPartida, valorDoPrincipal } from './partidas';
 
 const dataBR = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
 
@@ -23,8 +24,29 @@ export function lancamentoDaLinha(l: LinhaDoRegistro): LinhaDeImportacao {
   };
 }
 
+/**
+ * Os lançamentos de uma linha: um só, ou, com partidas, o principal na conta da linha e um por partida. O que soma ao valor
+ * do banco sai/entra pelo banco do mesmo lado do principal; o que abate vai do lado contrário — assim a conta do banco
+ * fecha com o extrato.
+ */
+export function lancamentosDaLinha(l: LinhaDoRegistro): LinhaDeImportacao[] {
+  if (!l.partidas?.length) return [lancamentoDaLinha(l)];
+  const entrada = l.valor > 0;
+  const principal = lancamentoDaLinha({ ...l, valor: (entrada ? 1 : -1) * valorDoPrincipal(l.valor, l.partidas) });
+  return [principal, ...l.partidas.map(x => {
+    const mesmoLado = sinalDaPartida(x.tipo, entrada) > 0;
+    const doBancoEntra = entrada === mesmoLado; // o banco é debitado (entra dinheiro) ou creditado (sai)
+    return {
+      ...principal, historico: (ROTULO_DA_PARTIDA[x.tipo] + ' ' + l.historico).trim(), valor: x.valor / 100,
+      debito: doBancoEntra ? l.contaDoBanco : x.conta, credito: doBancoEntra ? x.conta : l.contaDoBanco,
+    };
+  })];
+}
+
+const ROTULO_DA_PARTIDA = { juros: 'Juros', multa: 'Multa', desconto: 'Desconto', tarifa: 'Tarifa' } as const;
+
 export function lancamentosParaImportar(linhas: readonly LinhaDoRegistro[], comSugeridas = false): LinhaDeImportacao[] {
-  return linhasParaExportar(linhas, comSugeridas).map(lancamentoDaLinha);
+  return linhasParaExportar(linhas, comSugeridas).flatMap(lancamentosDaLinha);
 }
 
 /**
@@ -34,8 +56,7 @@ export function lancamentosParaImportar(linhas: readonly LinhaDoRegistro[], comS
 export function planilhaDaConferencia(linhas: readonly LinhaDoRegistro[], plano: readonly ContaDoPlano[] | null, comSugeridas = false): Uint8Array {
   const porCodigo = new Map((plano || []).map(c => [c.codigo, c]));
   const aoa: (string | number)[][] = [['Data', 'Histórico', 'Débito', 'Crédito', 'Conta', 'Classificação', 'Nome da conta']];
-  for (const l of linhasParaExportar(linhas, comSugeridas)) {
-    const x = lancamentoDaLinha(l);
+  for (const l of linhasParaExportar(linhas, comSugeridas)) for (const x of lancamentosDaLinha(l)) {
     for (const [conta, lado] of [[x.debito, 'D'], [x.credito, 'C']] as const) {
       const c = porCodigo.get(conta);
       aoa.push([x.data, x.historico, lado === 'D' ? x.valor : '', lado === 'C' ? x.valor : '', /^\d+$/.test(conta) ? Number(conta) : conta, c?.classificacao || '', c?.nome || (conta === l.contaDoBanco ? '' : l.nomeDaConta)]);

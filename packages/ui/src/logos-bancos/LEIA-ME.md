@@ -30,3 +30,21 @@ Regra (30/09/2026): logo com o nome ou o desenho em **branco** fica **com o fund
 C6, Caixa, Cora, Banco do Nordeste); os outros ficam **sem o fundo** (o fundo é tirado da imagem; a imagem como veio fica em `originais/`).
 Em tons de cinza até o extrato do banco ser importado; colorido depois.
 Banco sem imagem aqui usa o desenho de `../logos.tsx`.
+
+## Bandeiras de cartão (16/12/2026)
+
+Baixadas da Wikimedia Commons (os SVGs oficiais das marcas), para o Extratudo:
+
+| Bandeira | Arquivo | Origem |
+|---|---|---|
+| Pix | `bandeira-pix.svg` | File:Pix (Brazil) logo.svg |
+| Elo | `bandeira-elo.svg` | File:Elo card association logo - black text.svg |
+| Visa | `bandeira-visa.svg` | File:Visa Inc. logo (2021–present).svg |
+| Mastercard | `bandeira-mastercard.svg` | File:Mastercard 2019 logo.svg |
+
+## Contas de consumo (16/12/2026)
+
+| Empresa | Arquivo | Origem |
+|---|---|---|
+| Cemig (energia elétrica) | `cemig.svg` | File:Companhia Energética de Minas Gerais logo.svg |
+| Copasa (água e esgoto) | `copasa.svg` | File:Logotipo da Copasa (2024).svg |

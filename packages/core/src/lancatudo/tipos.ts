@@ -57,6 +57,13 @@ export interface ConfigDoLancatudo {
   contasDosBancos?: Record<string, string>;
 }
 
+/**
+ * As partidas além do principal (16/12/2026, o "Associar conta contábil" do Mister Contador): um pagamento com juros, multa,
+ * desconto ou tarifa vira mais de um lançamento. A conta da linha fica com o principal; o principal é o que sobra do valor
+ * do banco depois destas partidas.
+ */
+export type TipoDaPartida = 'juros' | 'multa' | 'desconto' | 'tarifa';
+export interface PartidaDaLinha { tipo: TipoDaPartida; conta: string; /** centavos, sempre positivo */ valor: number }
 /** O que a pessoa decidiu numa linha (vale mais que regra e aprendizado). */
 export interface DecisaoDaLinha {
   /** a contrapartida escolhida; '' = tirou a conta (a linha volta a ficar sem conta, mesmo com regra) */
@@ -69,6 +76,8 @@ export interface DecisaoDaLinha {
   documento?: string;
   /** a linha fica fora da exportação (já lançada de outro jeito) */
   ignorar?: boolean;
+  /** juros, multa, desconto e tarifa da linha (sem = só o principal) */
+  partidas?: PartidaDaLinha[];
   em: string;
   por: string;
 }
@@ -130,8 +139,10 @@ export interface LinhaDoRegistro {
   /** a regra que deu a conta */
   regra?: string;
   situacao: SituacaoDaLinha;
-  /** o que está errado na conta (não existe no plano, é sintética) */
+  /** o que está errado na conta (não existe no plano, é sintética) ou nas partidas */
   problema?: string;
+  /** juros, multa, desconto e tarifa (a conta da linha fica com o principal) */
+  partidas?: PartidaDaLinha[];
   /** o comprovante que casou com a linha (18/11/2026: "com os comprovantes tem como saber o cliente") */
   comprovante?: Pick<ComprovanteDoLancatudo, 'id' | 'nome' | 'driveId' | 'favorecido' | 'documento' | 'tipo'>;
   /** o texto de onde sai a chave do que o nads aprende (o CPF/CNPJ do comprovante na frente); sem = o historicoDoBanco */

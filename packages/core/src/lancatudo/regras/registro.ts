@@ -11,6 +11,7 @@ import type { EmpresaExtrator, Lancamento, LancamentoDoArquivo } from '../../ext
 import { normalizarTexto } from '../../formatos';
 import type { ConfigDoLancatudo, DecisaoDaLinha, LinhaDoRegistro, OrigemDaConta, SituacaoDaLinha, TotaisDoRegistro } from '../tipos';
 import { idDaChave } from './documento';
+import { problemaDasPartidas } from './partidas';
 import { chaveLembrada, historicoLimpo, historicoPelaRegra, regraDaLinha } from './motor';
 
 /** O que o Extrator tem de um banco para o mês. */
@@ -148,7 +149,9 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
   return dados.extrato.map((l, i) => {
     const e = escolhas[i];
     const d = decisoes[chaves[i]];
-    const problema = e.conta ? problemaDaConta(e.conta, plano, porCodigo) : null;
+    const partidas = d?.partidas?.length ? d.partidas : undefined;
+    const problema = (e.conta ? problemaDaConta(e.conta, plano, porCodigo) : null)
+      || (partidas ? problemaDasPartidas(l.valor, partidas) || partidas.map(x => problemaDaConta(x.conta, plano, porCodigo)).find(Boolean) || null : null);
     const comp = casados.get(chaves[i]);
     let situacao: SituacaoDaLinha;
     if (noRazao.has(i)) situacao = 'no-razao';
@@ -159,7 +162,7 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
       chave: chaves[i], data: l.data, valor: l.valor, historicoDoBanco: l.historico,
       historico: e.historico, codHistorico: e.codHistorico, documento: d?.documento || '', contaDoBanco: p.contaDoBanco,
       conta: e.conta, nomeDaConta: (e.conta && porCodigo.get(e.conta)?.nome) || e.nome || '',
-      origem: e.origem, ...(d && d.conta !== undefined ? { contaEscolhida: true } : {}), ...(e.regra ? { regra: e.regra } : {}), situacao, ...(problema ? { problema } : {}),
+      origem: e.origem, ...(d && d.conta !== undefined ? { contaEscolhida: true } : {}), ...(e.regra ? { regra: e.regra } : {}), situacao, ...(problema ? { problema } : {}), ...(partidas ? { partidas } : {}),
       ...(noRazao.has(i) ? { doRazao: lancamentoDoRazao(noRazao.get(i)!) } : {}),
       ...(comp ? {
         comprovante: { id: comp.id, nome: comp.nome, ...(comp.driveId ? { driveId: comp.driveId } : {}), favorecido: comp.favorecido, documento: comp.documento, tipo: comp.tipo },

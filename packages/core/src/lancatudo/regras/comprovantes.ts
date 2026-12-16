@@ -26,6 +26,10 @@ export interface ComprovanteDoLancatudo {
   tipo: TipoDeComprovante;
   /** o comprovante é de dinheiro que entrou (o Pix recebido, o crédito) */
   recebido?: boolean;
+  /** os acréscimos e o abatimento do pagamento, em centavos, quando o comprovante traz (16/12/2026, as colunas do Mister) */
+  juros?: number;
+  multa?: number;
+  desconto?: number;
   /** a linha do extrato escolhida pela pessoa (vale mais que o casamento automático) */
   linha?: string;
   /** ISO e quem pôs */

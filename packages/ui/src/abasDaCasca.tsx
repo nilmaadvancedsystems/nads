@@ -9,7 +9,7 @@ import { MenuSuspenso } from './componentes';
 import { Icone, type NomeIcone } from './icones';
 import { LogoDrive, LogoGmail, LogoWhatsApp } from './logos';
 
-export interface AbaDaCasca { id: number; nome: string; dica: string; icone: NomeIcone; marca?: 'drive' | 'gmail' | 'minimum' | 'whatsapp'; ativa: boolean; grupo?: string; fixa?: boolean }
+export interface AbaDaCasca { id: number; nome: string; dica: string; icone: NomeIcone; marca?: 'drive' | 'gmail' | 'minimum' | 'infinitus' | 'whatsapp'; ativa: boolean; grupo?: string; fixa?: boolean }
 /** o grupo das abas do mesmo app (só com duas ou mais); cor: uma cor do CSS */
 export interface GrupoDaCasca { id: string; nome: string; cor: string; recolhido: boolean }
 export const AbasDaCasca = createContext<{
@@ -55,7 +55,7 @@ interface Arrasto {
 }
 
 /** o ícone da aba: a logo do app, quando tem */
-const simbolo = (a: AbaDaCasca) => (a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <span className="logo-minimum aba-aberta-m" aria-hidden="true">m</span> : <Icone nome={a.icone} />);
+const simbolo = (a: AbaDaCasca) => (a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <span className="logo-minimum aba-aberta-m" aria-hidden="true">m</span> : a.marca === 'infinitus' ? <span className="logo-minimum aba-aberta-m" aria-hidden="true">i</span> : <Icone nome={a.icone} />);
 
 /** O menu do botão direito na aba. */
 function MenuDaAba({ x, y, fixa, fixar, fecharAba, sair }: { x: number; y: number; fixa: boolean; fixar: () => void; fecharAba?: () => void; sair: () => void }) {

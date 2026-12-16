@@ -219,6 +219,9 @@ export function useCompras(empresa: empresas.EmpresaDoEscritorio) {
     periodo: meses.length ? tarefas.rotuloDoPeriodo(meses) : '',
     lendo, importar: (fs: File[]) => { void importar(fs); },
     remover: (id: string) => setLidas(l => l.filter(f => f.id !== id)),
+    /** uma fatura já lida, sem o PDF (os dados de teste do Extratudo, 16/12/2026) */
+    adicionarLida: (fatura: cartoes.FaturaDoCartao, arquivo: string) =>
+      setLidas(atual => [...atual.filter(a => a.id !== fatura.contaCartao + '|' + fatura.vencimento), { id: fatura.contaCartao + '|' + fatura.vencimento, arquivo, fatura }].sort((a, b) => a.fatura.vencimento.localeCompare(b.fatura.vencimento))),
     faturas: soPagamento ? faturas.map(f => ({ ...f, compras: [] as { id: number; data: string; descricao: string; valor: string; situacao: string; dica: string }[] })) : comRazao,
     /** só o pagamento quebrado (o modo desenvolvedor, 18/11/2026): sem o razão completo, sem o caixa e sem as notas */
     soPagamento,

@@ -11,10 +11,23 @@ import type { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
 
 type Vm = ReturnType<typeof useRegistroDoLancatudo>;
 
+export const ROTULO_DA_PARTIDA: Record<lt.TipoDaPartida, string> = { juros: 'Juros', multa: 'Multa', desconto: 'Desconto', tarifa: 'Tarifa' };
+/** a partida no formulário: o valor como a pessoa digita ("140,00") */
+export interface PartidaNoFormulario { tipo: lt.TipoDaPartida; conta: string; valor: string }
+const centavos = (v: string) => Math.round((Number(v.replace(/\./g, '').replace(',', '.')) || 0) * 100);
+const reais = (c: number) => (c / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 export function useJanelaDaLinha(vm: Vm, l: lt.LinhaDoRegistro) {
   const [r, setR] = useState<lt.RascunhoDaLinha>({ conta: l.conta || '', historico: l.historico, codHistorico: l.codHistorico || '', documento: l.documento || '' });
   const [regra, setRegra] = useState<string>(l.regra || '');
   const [pesquisando, setPesquisando] = useState(false);
+  // juros, multa, desconto e tarifa (16/12/2026, o Mister Contador): a conta da linha fica com o principal
+  const [partidas, setPartidas] = useState<PartidaNoFormulario[]>((l.partidas || []).map(x => ({ tipo: x.tipo, conta: x.conta, valor: reais(x.valor) })));
+  const partidasEmCentavos: lt.PartidaDaLinha[] = partidas.map(x => ({ tipo: x.tipo, conta: x.conta.trim(), valor: centavos(x.valor) }));
+  const principal = lt.valorDoPrincipal(l.valor, partidasEmCentavos);
+  const adicionarPartida = (tipo: lt.TipoDaPartida) => setPartidas(ps => [...ps, { tipo, conta: '', valor: '' }]);
+  const mudarPartida = (i: number, p: Partial<PartidaNoFormulario>) => setPartidas(ps => ps.map((x, j) => (j === i ? { ...x, ...p, ...(p.conta !== undefined ? { conta: p.conta.replace(/\D/g, '') } : {}) } : x)));
+  const tirarPartida = (i: number) => setPartidas(ps => ps.filter((_, j) => j !== i));
   const entrada = l.valor > 0;
   const fora = l.situacao === 'ignorada' || l.situacao === 'no-razao';
   const soNumeros = (campo: keyof lt.RascunhoDaLinha) => campo === 'conta' || campo === 'codHistorico';
@@ -38,13 +51,15 @@ export function useJanelaDaLinha(vm: Vm, l: lt.LinhaDoRegistro) {
     setR(atual => ({ ...atual, conta: x.conta, codHistorico: x.codHistorico || '', historico: lt.historicoPelaRegra(x, l.historicoDoBanco) }));
   }
 
-  // a regra para os próximos meses: oferecida quando a conta não veio de uma regra; sempre desmarcada (18/11/2026: "tem alguns
-  // que quero só gravar na mão, quero que eu tenha que clicar para ativar isso")
+  // a regra para os próximos meses: oferecida quando a conta não veio de uma regra; já vem marcada (16/12/2026: "deixa quando
+  // clicar para gravar, regra automático"; antes, de 18/11, vinha desmarcada). Quem não quiser a regra desmarca.
   const sugestao = lt.regraSugerida({ historico: l.historicoDoBanco, valor: l.valor });
   const podeCriarRegra = !fora && l.origem !== 'regra';
-  const [criarRegra, setCriarRegra] = useState(false);
+  const [criarRegra, setCriarRegra] = useState(true);
   const [expressao, setExpressao] = useState(sugestao.expressao);
-  const casam = expressao.trim() ? vm.linhas.filter(x => lt.expressaoCasa({ tipo: sugestao.tipo, expressao }, x.historicoDoBanco) && (x.valor > 0) === entrada).length : 0;
+  // as linhas do mês que a regra pegaria (a janela mostra as primeiras, 16/12/2026)
+  const linhasDaRegra = expressao.trim() ? vm.linhas.filter(x => lt.expressaoCasa({ tipo: sugestao.tipo, expressao }, x.historicoDoBanco) && (x.valor > 0) === entrada) : [];
+  const casam = linhasDaRegra.length;
 
   const faltam: string[] = [];
   if (!conta) faltam.push(entrada ? 'a conta credora' : 'a conta devedora');
@@ -52,9 +67,13 @@ export function useJanelaDaLinha(vm: Vm, l: lt.LinhaDoRegistro) {
   if (!r.historico.trim()) faltam.push('o histórico');
   const linhaDoPlano = vm.linhasDoPlano.find(x => x.codigo === conta);
   const problema = conta && !semPlano && !linhaDoPlano ? 'A conta ' + conta + ' não está no plano de contas'
-    : linhaDoPlano?.sintetica ? 'A conta ' + conta + ' é de título (sintética)' : '';
+    : linhaDoPlano?.sintetica ? 'A conta ' + conta + ' é de título (sintética)'
+    : partidas.length ? (lt.problemaDasPartidas(l.valor, partidasEmCentavos) || '').replace(/\.$/, '')
+      || (semPlano ? '' : partidasEmCentavos.filter(x => !vm.linhasDoPlano.some(y => y.codigo === x.conta && !y.sintetica)).map(x => 'A conta ' + x.conta + ' (' + ROTULO_DA_PARTIDA[x.tipo].toLowerCase() + ') não está no plano de contas')[0] || '')
+    : '';
   const confirmaSugerida = l.situacao === 'sugerida' && conta === (l.conta || '');
-  const mudou = conta !== (l.conta || '') || r.historico.trim() !== l.historico || r.codHistorico.trim() !== (l.codHistorico || '') || r.documento.trim() !== (l.documento || '');
+  const mudou = conta !== (l.conta || '') || r.historico.trim() !== l.historico || r.codHistorico.trim() !== (l.codHistorico || '') || r.documento.trim() !== (l.documento || '')
+    || JSON.stringify(partidasEmCentavos) !== JSON.stringify(l.partidas || []);
   const vaiCriarRegra = podeCriarRegra && criarRegra && !!conta && !!expressao.trim();
 
   function gravar() {
@@ -65,13 +84,14 @@ export function useJanelaDaLinha(vm: Vm, l: lt.LinhaDoRegistro) {
       historico: r.historico.trim() !== lt.historicoLimpo(l.historicoDoBanco) ? r.historico.trim() : '', comHistoricoDoExtrato: false,
       codHistorico: r.codHistorico.trim(),
     } : undefined;
-    if (vm.gravarLinha(l, r, novaRegra)) vm.fecharLinha();
+    if (vm.gravarLinha(l, { ...r, partidas: partidasEmCentavos }, novaRegra)) vm.fecharLinha();
   }
 
   return {
+    partidas, adicionarPartida, mudarPartida, tirarPartida, principal: vm.valor(principal), nomeDaContaDaPartida: (c: string) => (c ? vm.nomeDaConta(c) : ''),
     r, mudar, entrada, fora, devedora, credora, faltam, problema, mudou, gravar, semPlano,
     regras, regra, aplicarRegra, semRegras,
-    podeCriarRegra, criarRegra, setCriarRegra, expressao, setExpressao, tipoDaRegra: sugestao.tipo, casam, vaiCriarRegra, confirmaSugerida,
+    podeCriarRegra, criarRegra, setCriarRegra, expressao, setExpressao, tipoDaRegra: sugestao.tipo, casam, linhasDaRegra, vaiCriarRegra, confirmaSugerida,
     pesquisando, abrirPesquisa: () => setPesquisando(true), fecharPesquisa: () => setPesquisando(false),
     escolherNaPesquisa: (codigo: string) => { setR(x => ({ ...x, conta: codigo })); setPesquisando(false); },
     data: vm.dataBR(l.data), valor: vm.valor(l.valor),

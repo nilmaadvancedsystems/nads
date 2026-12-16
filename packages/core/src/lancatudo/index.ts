@@ -3,8 +3,9 @@
 // aprendeu ou da sugestão pelo razão. TypeScript puro.
 export type {
   SentidoDaRegra, TipoDaRegra, RegraDoLancatudo, ContaLembrada, ConfigDoLancatudo, DecisaoDaLinha, ExportacaoFeita, MesDoLancatudo,
-  OrigemDaConta, SituacaoDaLinha, LinhaDoRegistro, TotaisDoRegistro,
+  OrigemDaConta, SituacaoDaLinha, LinhaDoRegistro, TotaisDoRegistro, TipoDaPartida, PartidaDaLinha,
 } from './tipos';
+export { TIPOS_DE_PARTIDA, sinalDaPartida, valorDoPrincipal, problemaDasPartidas } from './regras/partidas';
 export { historicoLimpo, documentoNoHistorico, chaveDoFavorecido, chaveLembrada, expressaoCasa, regraCasa, regraDaLinha, historicoPelaRegra, regraSugerida } from './regras/motor';
 export { dadosDoBanco, mesesComExtrato, chavesDasLinhas, problemaDaConta, montarRegistro, totaisDoRegistro, percentualConciliado, type DadosDoBanco, type EntradaDoRegistro } from './regras/registro';
 export {
@@ -12,7 +13,7 @@ export {
   ignorarLinha, esquecerLembrada, registrarExportacao, gravarLinha, definirContaDoBanco, contaDoBancoNaConfig,
   comprovantesDoMes, adicionarComprovantes, removerComprovante, ligarComprovante, type DadosDaRegra, type RascunhoDaLinha,
 } from './regras/mudancas';
-export { linhasParaExportar, lancamentoDaLinha, lancamentosParaImportar, planilhaDaConferencia, nomeDoArquivoDoLancatudo, TIPO_XLSX } from './regras/exportacao';
+export { linhasParaExportar, lancamentoDaLinha, lancamentosDaLinha, lancamentosParaImportar, planilhaDaConferencia, nomeDoArquivoDoLancatudo, TIPO_XLSX } from './regras/exportacao';
 export { linhasDoPlano, linhasVisiveisDoPlano, gruposFechadosNoInicio, type LinhaDoPlano } from './regras/plano';
 export { razaoDaContaDoServidor, comRazaoDoServidor } from './regras/razaoDoServidor';
 export { textoEmLinhas, lerComprovante, casarComprovantes, textoParaAsRegras, textoParaAprender, type ComprovanteDoLancatudo, type ComprovanteLido, type TipoDeComprovante } from './regras/comprovantes';

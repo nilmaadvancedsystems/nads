@@ -44,7 +44,7 @@ export interface Pagina {
 export interface Aplicacao {
   id: IdAplicacao; nome: string; icone: NomeIcone; paginas: Pagina[]; pronta: boolean;
   /** o grupo na gaveta ☰ (14/10/2026: "melhore, atualize ícones") e a logo da marca no lugar do ícone (o Drive, o Gmail) */
-  grupo: 'Rotinas' | 'Comunicação' | 'Escritório'; marca?: 'drive' | 'gmail' | 'minimum' | 'whatsapp';
+  grupo: 'Rotinas' | 'Comunicação' | 'Escritório'; marca?: 'drive' | 'gmail' | 'minimum' | 'infinitus' | 'whatsapp';
 }
 
 /**
@@ -85,7 +85,9 @@ export const APLICACOES: readonly Aplicacao[] = [
   // regras da empresa; o Contábil e o admin, só no modo desenvolvedor até o Vitor aprovar (a novidade 'lancatudo')
   // uma tela só, sem a barra lateral (18/11/2026: "remove essa barra lateral"): as Regras abrem em janela, pelo botão da barra
   // de cima; o link antigo /tarefas/lancatudo/regras abre a tela com a janela das Regras
-  { id: 'lancatudo', nome: 'Lançatudo', icone: 'landmark', grupo: 'Rotinas', pronta: true, paginas: [
+  // o Infinitus (16/12/2026: "o nome vai ser Infinitus… coloque como módulo separado… no estilo do minimum"): o Lançatudo com o
+  // nome novo e a marca como a do minimum (a letra numa serifada bem pesada); o id e os endereços continuam 'lancatudo'
+  { id: 'lancatudo', nome: 'Infinitus', icone: 'infinito', marca: 'infinitus', grupo: 'Rotinas', pronta: true, paginas: [
     { id: 'lancamentos', rotulo: 'Lançamentos', icone: 'list', titulo: 'Lançamentos do extrato' },
     // sem barra lateral, não aparece em lugar nenhum: só faz o link das Regras abrir a tela com a janela delas
     { id: 'regras', rotulo: 'Regras', icone: 'settings', titulo: 'Lançamentos do extrato' },

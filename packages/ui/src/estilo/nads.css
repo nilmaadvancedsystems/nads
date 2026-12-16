@@ -8520,6 +8520,13 @@ tr.lt-fora td,tr.lt-fora .lt-entrada,tr.lt-fora .lt-saida{color:var(--ink-muted)
 .lt-cad-mais{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;padding:2px 0;border:0;background:none;color:var(--ink-muted);font:inherit;font-size:var(--fs-13);cursor:pointer;}
 .lt-cad-mais:hover{color:var(--ink);}
 .lt-cad-mais svg{width:14px;height:14px;}
+/* as partidas da linha (juros, multa, desconto, tarifa; 16/12/2026): uma por linha, com a conta e o valor */
+.lt-pe-lista{display:flex;flex-direction:column;gap:6px;margin:2px 0 12px;}
+.lt-pe{display:grid;grid-template-columns:auto 96px minmax(0,1fr) 120px auto;gap:8px;align-items:center;}
+.lt-pe input{border:1px solid var(--border);border-radius:6px;padding:5px 8px;background:var(--input-bg);color:var(--ink);font:inherit;min-width:0;}
+.lt-pe-valor{text-align:right;}
+.lt-pe-nome{font-size:var(--fs-13);color:var(--ink-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lt-pe-mais{align-self:flex-start;}
 .lt-cad-complemento{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);}
 .lt-cad-aviso{display:flex;align-items:flex-start;gap:6px;margin:0;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--warn) 12%,transparent);font-size:var(--fs-13);line-height:18px;}
 .lt-cad-aviso.erro{background:color-mix(in srgb,var(--accent) 14%,transparent);}
@@ -11813,3 +11820,487 @@ button.dp-cobrada-reinf:hover{text-decoration:underline;}
 .historico-reinf-tabela{width:calc(100% - 40px);margin:8px 20px;border-collapse:collapse;font-size:var(--fs-13, 13px);}
 .historico-reinf-tabela th,.historico-reinf-tabela td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--border-muted);}
 .historico-reinf-tabela th{font-weight:600;color:var(--fg-muted, inherit);}
+
+/* o Extratudo com a barra lateral das seções, como o menu do Mister Contador (16/12/2026: "não tem side bar"; "tá tudo muito
+   apertado": a barra solta, sem caixa, e mais respiro entre os blocos) */
+.lt-com-lateral{display:grid;grid-template-columns:220px minmax(0,1fr);gap:32px;align-items:start;margin-top:8px;}
+.lt-lateral{position:sticky;top:16px;display:flex;flex-direction:column;gap:2px;padding:0 0 0 2px;}
+.lt-lateral-grupo + .lt-lateral-grupo{margin-top:14px;padding-top:14px;border-top:1px solid var(--border-muted);}
+.lt-lateral .subnav-titulo{padding:0 10px 6px;}
+.lt-lateral .subnav-item{font-size:var(--fs-14);min-height:36px;padding:7px 10px;border-radius:8px;}
+.lt-lateral .subnav-count.lt-conta-pendente{background:var(--warn-soft);color:var(--warn);}
+.lt-miolo{min-width:0;}
+.lt-pagina{display:flex;flex-direction:column;gap:24px;}
+.lt-pagina .stat-grid{margin-bottom:0;}
+.lt-pagina-cartao{padding-bottom:8px;}
+.lt-secao-titulo{font-size:var(--fs-14);font-weight:600;margin:0 0 10px;color:var(--ink);}
+.lt-origens{grid-template-columns:repeat(5,minmax(0,1fr));}
+.lt-atalhos{display:flex;gap:8px;flex-wrap:wrap;}
+.lt-plano-sintetica td{font-weight:600;background:var(--surface-2);}
+.lt-contas{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;}
+.lt-contas .lt-contas-nota{grid-column:1/-1;}
+.lt-conta-cartao{margin:0;display:flex;flex-direction:column;gap:14px;}
+.lt-conta-cartao.atual{border-color:var(--accent-border);box-shadow:inset 0 2px 0 var(--accent);}
+.lt-conta-topo{display:flex;align-items:center;gap:8px;}
+.lt-conta-dados{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;font-size:var(--fs-13);}
+.lt-conta-dados dt{color:var(--ink-muted);}
+.lt-conta-dados dd{margin:0;}
+.lt-conta-botoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;}
+@media (max-width:1100px){.lt-origens{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media (max-width:900px){.lt-com-lateral{grid-template-columns:1fr;gap:16px;}.lt-lateral{position:static;flex-direction:row;flex-wrap:wrap;}.lt-lateral-grupo{display:contents;}.lt-lateral .subnav-titulo{display:none;}.lt-lateral .subnav-item{width:auto;}}
+
+/* o Registro no jeito do Mister (16/12/2026: "tá feio"): uma linha por partida, Débito e Crédito em colunas, a conta com a cor
+   do lado (devedora azul, credora vermelha), a pendente numa linha só com o Classificar */
+.lt-registro .c-conta{width:34%;}
+.lt-registro .c-valor{width:120px;}
+.lt-registro .c-extra{width:200px;}
+.lt-registro td{padding:6px 12px;}
+.lt-registro tbody.lt-par > tr.lt-primeira > td{padding-top:14px;}
+.lt-registro tbody.lt-par > tr.lt-ultima > td{padding-bottom:14px;}
+.lt-registro tbody.lt-par > tr > td[rowspan]{vertical-align:middle;}
+.lt-registro tbody.lt-um > tr > td{padding-top:12px;padding-bottom:12px;}
+.lt-registro tbody.lt-um.lt-pendente > tr > td{background:color-mix(in srgb,var(--warn) 7%,transparent);}
+.lt-registro tbody.lt-um.lt-pendente:hover > tr > td{background:color-mix(in srgb,var(--warn) 11%,transparent);}
+.lt-registro td.lt-valor{font-size:var(--fs-14);font-weight:600;color:var(--ink);}
+.lt-registro td.lt-valor.lt-entrada{color:var(--success);}
+.lt-registro td.lt-valor.lt-saida{color:var(--destructive);}
+.lt-registro .lt-partida .lt-dc-d + .lt-etiqueta .lt-etiqueta-cod{background:color-mix(in srgb,#2f7de1 18%,transparent);color:light-dark(#1d5fb3,#9cc4ff);}
+.lt-registro .lt-partida .lt-dc-d + .lt-etiqueta .lt-etiqueta-nome{color:light-dark(#1d5fb3,#8ab8ff);}
+.lt-registro .lt-partida .lt-dc-c + .lt-etiqueta .lt-etiqueta-cod{background:color-mix(in srgb,#d93a41 16%,transparent);color:light-dark(#b42318,#ff9b93);}
+.lt-registro .lt-partida .lt-dc-c + .lt-etiqueta .lt-etiqueta-nome{color:light-dark(#b42318,#ff8f86);}
+.lt-tipo-partida{flex:none;padding:0 7px;border-radius:2em;font-size:var(--fs-11);font-weight:600;line-height:18px;text-transform:capitalize;background:var(--surface-3);color:var(--ink-muted);}
+.lt-sem-conta{font-style:normal;color:var(--warn);}
+.lt-hist-texto{font-weight:500;}
+.lt-hist-quem{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:var(--fs-12);color:var(--ink-muted);}
+.lt-hist-quem .lt-quem-clipe{display:inline-flex;padding:0;border:0;background:none;color:var(--info);cursor:pointer;}
+.lt-hist-quem .lt-quem-clipe svg{width:13px;height:13px;}
+.lt-extra-acoes{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.lt-extra-acoes .badge{margin:0;}
+.btn.lt-classificar{min-height:26px;padding:2px 10px;font-size:var(--fs-12);}
+@container (max-width:1000px){.lt-registro .c-conta{width:36%;}.lt-registro .c-valor{width:100px;}.lt-registro .c-extra{width:150px;}.lt-classificar{display:none;}}
+/* mais limpo (16/12/2026: "muita informação, muito feio"; "tá amarelo"): sem fundo amarelo, o status em texto com a bolinha,
+   o histórico sem negrito e a conta que falta num botão neutro */
+.lt-registro tbody.lt-um.lt-pendente > tr > td,.lt-registro tbody.lt-um.lt-pendente:hover > tr > td{background:transparent;}
+.lt-registro tbody.lt-um.lt-pendente:hover > tr > td{background:color-mix(in srgb,var(--ink) 3.5%,transparent);}
+.lt-registro td.lt-marca::before{width:2px;opacity:.8;}
+.lt-hist-texto{font-weight:400;color:var(--ink);text-transform:none;}
+.lt-registro td.lt-data{font-weight:500;color:var(--ink-muted);}
+.lt-registro td.lt-valor{font-weight:500;}
+.lt-escolher{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px dashed var(--border-strong);border-radius:6px;background:none;color:var(--ink-muted);font:inherit;font-size:var(--fs-13);cursor:pointer;}
+.lt-escolher:hover{border-style:solid;color:var(--ink);background:var(--hover-bg);}
+.lt-escolher svg{width:13px;height:13px;}
+.lt-status{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-13);color:var(--ink-muted);margin-right:8px;}
+.lt-status::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--border-strong);}
+.lt-status-pendente::before{background:var(--warn);}
+.lt-status-conciliada::before{background:var(--success);}
+.lt-status-ignorada::before,.lt-status-no-razao::before{background:var(--ink-faint);}
+.lt-registro .lt-extra .lt-origem{vertical-align:1px;}
+.lt-registro .c-conta{width:27%;}
+.lt-registro .c-valor{width:112px;}
+.lt-registro .c-extra{width:150px;}
+
+/* o plano de contas mais leve (16/12/2026: "melhora esse visual"): a descrição na frente, com a árvore; a classificação em cinza
+   e o reduzido em etiqueta à direita; os grupos (sintéticas) pequenos e cinza, como títulos; sem linha entre as contas */
+.lt-plano{border:1px solid var(--border);border-radius:10px;padding:4px 6px 6px;background:var(--surface);}
+.lt-plano-cabeca,.lt-plano-linha{display:grid;grid-template-columns:minmax(0,1fr) 150px 84px;gap:12px;align-items:center;}
+.lt-plano-cabeca{position:sticky;top:0;z-index:1;padding:8px 10px;margin:0 -6px 4px;background:var(--surface);border-bottom:1px solid var(--border-muted);font-size:var(--fs-11);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint);}
+.lt-plano-linha{min-height:32px;padding:4px 10px;border:0;border-radius:6px;cursor:pointer;font-size:var(--fs-14);color:var(--ink);background:none;}
+.lt-plano-linha + .lt-plano-linha{border-top:0;}
+.lt-plano-linha:hover,.lt-plano-linha.destacada{background:var(--hover-bg);}
+.lt-plano-linha.atual{background:var(--accent-soft);}
+.lt-plano-linha.sintetica{min-height:28px;margin-top:6px;cursor:default;font-size:var(--fs-12);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-muted);}
+.lt-plano-linha.sintetica[aria-expanded]{cursor:pointer;}
+.lt-plano-linha.sintetica:hover{background:none;color:var(--ink);}
+.lt-plano-linha[aria-level="1"]{margin-top:12px;color:var(--ink);font-size:var(--fs-13);}
+.lt-plano-linha[aria-level="1"]:first-of-type{margin-top:2px;}
+.lt-plano-nome{display:flex;align-items:center;gap:6px;min-width:0;font-weight:inherit;}
+.lt-plano-nome svg{flex:none;width:13px;height:13px;color:var(--ink-faint);}
+.lt-plano-linha.atual .lt-plano-nome > svg:last-child{color:var(--accent);}
+.lt-plano-folha{flex:none;width:13px;}
+.lt-plano-class{font-family:var(--font-num);font-size:var(--fs-12);color:var(--ink-faint);font-weight:400;letter-spacing:0;text-transform:none;}
+.lt-plano-cod{text-align:right;}
+.lt-plano-chip{display:inline-block;min-width:52px;padding:1px 8px;border-radius:6px;background:var(--surface-3);font-family:var(--font-num);font-size:var(--fs-12);font-weight:600;text-align:center;color:var(--ink);}
+.lt-plano-linha.destacada .lt-plano-chip,.lt-plano-linha:hover .lt-plano-chip{background:color-mix(in srgb,var(--info) 18%,transparent);color:light-dark(#1d5fb3,#9cc4ff);}
+
+
+/* o extrato do mês no jeito limpo (16/12/2026): o resumo da conta e a lista simples, sem bordas pesadas */
+.lt-extrato-limpo{display:flex;flex-direction:column;gap:6px;padding:8px 24px 16px;margin:0;border-radius:14px;}
+.lt-ext-contas{border-bottom:1px solid var(--border-muted);padding-bottom:8px;}
+.lt-ext-conta{display:flex;align-items:center;gap:10px;min-height:52px;font-size:var(--fs-16);}
+.lt-ext-conta .lt-logo{width:24px;height:24px;}
+.lt-ext-num{display:flex;flex-direction:column;align-items:flex-end;min-width:150px;}
+.lt-ext-num small{font-size:var(--fs-11);color:var(--ink-faint);text-transform:uppercase;letter-spacing:.05em;}
+.lt-ext-num b{font-size:var(--fs-16);font-weight:600;}
+.lt-ext-topo{display:flex;align-items:center;gap:12px;padding:14px 0 6px;}
+.lt-ext-topo h3{font-size:var(--fs-16);font-weight:500;margin:0;}
+.lt-ext-lista{list-style:none;margin:0;padding:0;}
+.lt-ext-lista li{display:grid;grid-template-columns:72px minmax(0,1fr) 28px 160px;align-items:center;gap:12px;min-height:48px;border-top:1px solid var(--border-muted);font-size:var(--fs-14);}
+.lt-ext-dia{color:var(--ink-muted);}
+.lt-ext-hist{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lt-ext-lista .lt-logo{width:24px;height:24px;justify-self:center;}
+.lt-ext-valor{text-align:right;font-weight:600;}
+.lt-ext-valor.lt-entrada,.lt-ext-num .lt-entrada{color:var(--success);}
+.lt-ext-valor.lt-saida,.lt-ext-num .lt-saida{color:var(--ink);}
+.lt-ext-pe{display:flex;align-items:center;gap:8px;padding-top:12px;}
+
+/* um banco por vez: sem o logo em cada linha (16/12/2026) */
+.lt-ext-lista li{grid-template-columns:72px minmax(0,1fr) 160px;}
+
+/* os comprovantes mais limpos (16/12/2026): com a lista, os botões numa barra fina com a contagem; a linha do extrato em texto */
+.lt-comp-soltar.lt-comp-soltar-fino{padding:0;border:0;background:none;min-height:0;}
+.lt-comp-soltar-fino .lt-comp-botoes{justify-content:flex-end;width:100%;}
+.lt-comp-soltar-fino .lt-comp-conta{margin-right:auto;font-size:var(--fs-13);color:var(--ink-muted);}
+.lt-tabela-comp tbody td{padding:9px 12px;}
+.lt-comp-casou{display:flex;align-items:center;gap:8px;min-width:0;}
+.lt-comp-casou .lt-status{min-width:0;margin:0;color:var(--ink);overflow:hidden;white-space:nowrap;}
+.lt-comp-casou .lt-corta{overflow:hidden;text-overflow:ellipsis;}
+.lt-comp-casou .link-btn{flex:none;font-size:var(--fs-12);}
+.lt-tabela-comp .lt-regra-procura{font-size:var(--fs-12);}
+.lt-pagina-cartao > .lt-comp-corpo{padding:12px 16px 8px;}
+/* as notas na lista limpa (16/12/2026: "feio demais"): o dia, quem (a nota, o tipo e o CNPJ embaixo, pequeno), o valor e a situação */
+.lt-notas-lista li{grid-template-columns:72px minmax(0,1fr) 150px 150px;min-height:56px;padding:6px 0;}
+.lt-nota-quem{display:flex;flex-direction:column;gap:2px;min-width:0;}
+.lt-nota-quem small{font-size:var(--fs-12);color:var(--ink-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lt-notas-lista .lt-status{justify-self:end;margin:0;}
+/* os botões dos comprovantes longe da tabela */
+.lt-comp-soltar.lt-comp-soltar-fino{margin-bottom:12px;}
+/* os cartões na lista limpa (16/12/2026): a bandeira com o tipo e as vendas embaixo, a tarifa com a taxa e o vendido */
+.lt-cartoes-lista li{grid-template-columns:minmax(0,1fr) 220px 160px;min-height:56px;padding:6px 0;}
+.lt-cartao-tarifa{text-align:right;font-size:var(--fs-13);color:var(--ink-muted);}
+.lt-cartao-tarifa b{color:var(--ink);font-weight:600;}
+.lt-extrato-limpo .lt-ext-conta{border-bottom:1px solid var(--border-muted);padding-bottom:8px;flex-wrap:wrap;}
+/* o foco do código da conta sem o anel grosso (16/12/2026: "essa borda tá feia"): só a borda na cor, o campo e a lupa juntos */
+.lt-janela-linha .lcdpr-form input.lcdpr-cod,.lt-janela-linha .lcdpr-form input.lcdpr-cod:focus,.lt-janela-linha .lcdpr-form input.lcdpr-cod:focus-visible{box-shadow:none !important;outline:none !important;height:36px;}
+.lt-janela-linha .lcdpr-form input.lcdpr-cod:focus{border-color:var(--accent);}
+/* o Pronto no meio */
+.lt-cad-ok{justify-content:center;}
+.lt-janela-linha .lcdpr-form input.lcdpr-cod.lt-fixo:focus{border-color:var(--border);}
+.lt-janela-linha .lcdpr-lupa{height:36px;}
+/* o código e a lupa numa peça só: o campo reto do lado da lupa */
+.lt-janela-linha .lcdpr-form input.lcdpr-cod{border-radius:8px 0 0 8px;}
+/* o logo do banco nas contas de banco do plano (16/12/2026) */
+.lt-plano-logo{display:inline-flex;flex:none;width:18px;height:18px;margin-right:8px;vertical-align:-4px;border-radius:4px;overflow:hidden;}
+.lt-plano-logo .logo-img,.lt-plano-logo svg{width:18px !important;height:18px !important;color:inherit;}
+
+/* o plano de contas maior e menos embolado (16/12/2026: "tá meio embolado… tá pequeno"): os grupos sem caixa de fundo, só o
+   primeiro nível em maiúsculas, a janela mais larga e a lista mais alta */
+.modal.lt-janela.lt-janela-plano,.modal.lt-janela.lt-janela-linha.lt-janela-plano{max-width:1040px;width:min(1040px,100%);}
+.lt-plano{max-height:calc(100dvh - 230px);overflow-y:auto;padding:4px 8px 8px;}
+.lt-plano-cabeca,.lt-plano-linha{grid-template-columns:minmax(0,1fr) 170px 90px;}
+.lt-plano-linha{min-height:38px;font-size:15px;}
+.lt-plano-linha.sintetica,.lt-plano-linha.sintetica:hover{background:none !important;box-shadow:none;border:0;min-height:32px;margin-top:4px;font-size:var(--fs-13);font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink-muted);}
+.lt-plano-linha.sintetica[aria-level="1"]{margin-top:14px;font-size:var(--fs-13);text-transform:uppercase;letter-spacing:.05em;color:var(--ink);}
+.lt-plano-linha.sintetica[aria-level="1"]:first-of-type{margin-top:4px;}
+.lt-plano-linha.sintetica:hover{color:var(--ink);}
+.lt-plano-class{font-size:var(--fs-13);}
+.lt-plano-chip{font-size:var(--fs-13);min-width:56px;}
+/* sem espaço sobrando (16/12/2026): a classificação na frente, estreita, como no Mister; a janela na medida; sem vãos entre os grupos */
+.modal.lt-janela.lt-janela-plano,.modal.lt-janela.lt-janela-linha.lt-janela-plano{max-width:880px;width:min(880px,100%);}
+.lt-plano-cabeca,.lt-plano-linha{grid-template-columns:120px minmax(0,1fr) 72px;gap:14px;}
+.lt-plano-linha{min-height:34px;}
+.lt-plano-linha.sintetica,.lt-plano-linha.sintetica:hover{margin-top:0;min-height:32px;}
+.lt-plano-linha.sintetica[aria-level="1"]{margin-top:8px;}
+
+/* o Registro sem espaço sobrando (16/12/2026: "agora a tabela do registro"): a conta numa largura fixa, o histórico com o resto;
+   o "Escolher conta" discreto (a borda só no mouse); o cabeçalho mais leve */
+.lt-registro .c-marca{width:40px;}
+.lt-registro .c-data{width:100px;}
+.lt-registro .c-conta{width:260px;}
+.lt-registro .c-valor{width:112px;}
+.lt-registro .c-extra{width:140px;}
+.lt-registro thead th{font-size:var(--fs-11);letter-spacing:.06em;color:var(--ink-faint);padding:10px 12px;}
+.lt-registro td.lt-hist{padding-left:24px;}
+.lt-registro thead th:nth-child(6){padding-left:24px;}
+.lt-escolher{border-color:transparent;padding:0 8px;margin-left:-8px;color:var(--ink-faint);}
+.lt-escolher:hover{border:1px solid var(--border);color:var(--ink);}
+.lt-registro tbody.lt-par:hover .lt-escolher{color:var(--ink-muted);}
+.lt-registro td.lt-data{font-size:var(--fs-13);}
+@container (max-width:1000px){.lt-registro .c-conta{width:200px;}.lt-registro .c-valor{width:96px;}.lt-registro .c-extra{width:110px;}}
+/* os logos nos cartões (16/12/2026: "logo aqui"): a operadora no topo e o selo da bandeira em cada linha */
+.lt-operadora{display:inline-flex;align-items:center;height:26px;padding:3px 8px;border-radius:6px;background:#fff;}
+.lt-operadora svg{height:20px;width:auto;}
+.lt-cartao-quem{display:flex;align-items:center;gap:12px;min-width:0;}
+.lt-bandeira{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:28px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.02em;font-style:italic;}
+.lt-bandeira-visa{background:#1a1f71;color:#fff;}
+.lt-bandeira-elo{background:#111;color:#ffcb05;font-style:normal;text-transform:lowercase;font-size:13px;border:1px solid #333;}
+.lt-bandeira-pix{background:#32bcad;color:#fff;font-style:normal;font-size:14px;}
+.lt-bandeira-mastercard{background:#1c1c1c;position:relative;gap:0;}
+.lt-bandeira-mastercard i{width:14px;height:14px;border-radius:50%;background:#eb001b;}
+.lt-bandeira-mastercard i + i{background:#f79e1b;margin-left:-6px;opacity:.92;}
+/* os logos por conta e os selos das bandeiras (16/12/2026: "a logo da elo não é essa"; "logo do pix também não") */
+.lt-plano-logo-largo{width:auto !important;min-width:18px;height:18px;}
+.lt-plano-logo-claro{background:#fff;padding:1px 4px;border-radius:4px;}
+.lt-logo-operadora{display:inline-flex;height:14px;}
+.lt-logo-operadora svg{height:14px !important;width:auto !important;}
+.lt-plano-logo svg{max-height:18px;}
+.lt-etiqueta .lt-plano-logo{margin-right:0;}
+.lt-bandeira-elo{background:#000;border:1px solid #2a2a2a;}
+.lt-bandeira-elo svg{width:38px;height:18px;}
+.lt-bandeira-pix{background:#fff;}
+.lt-bandeira-pix svg{width:40px;height:18px;}
+.lt-bandeira.pequeno{width:auto;height:18px;padding:0 4px;border-radius:4px;font-size:8px;}
+.lt-bandeira.pequeno svg{height:14px;width:auto;}
+.lt-bandeira-mastercard.pequeno i{width:10px;height:10px;}
+.lt-bandeira-mastercard.pequeno i + i{margin-left:-4px;}
+/* a Elo nova: o verde-escuro da marca */
+.lt-bandeira-elo{background:#1c3a35;border-color:#1c3a35;}
+.lt-bandeira-elo svg{width:40px;height:16px;}
+.lt-bandeira-pix{background:#fff;border:1px solid #e5e5e5;}
+.lt-bandeira-pix svg{width:42px;height:18px;}
+/* o Pix: só o símbolo, grande */
+.lt-bandeira-pix svg{width:22px;height:22px;}
+.lt-bandeira-pix.pequeno svg{width:14px;height:14px;}
+/* as bandeiras com o logo oficial, num fundo claro */
+.lt-bandeira.lt-bandeira-oficial{background:#fff;border:1px solid #e3e3e3;padding:3px 6px;}
+.lt-bandeira.lt-bandeira-oficial .logo-img{width:100%;height:100%;object-fit:contain;filter:none;}
+.lt-bandeira.lt-bandeira-oficial.pequeno{width:30px;height:18px;padding:2px 3px;}
+/* a vaga do logo: os nomes do mesmo nível alinhados, com ou sem logo (16/12/2026: "desalinhado") */
+.lt-plano-logo{display:inline-flex;flex:none;width:18px;height:18px;margin-right:8px;vertical-align:-4px;}
+.lt-plano-logo-vaga{visibility:hidden;}
+.lt-plano-logo-largo{min-width:18px;max-width:34px;}
+.lt-plano-logo-largo .lt-bandeira.pequeno{width:30px;}
+.lt-plano-logo-claro .logo-img{width:auto !important;height:14px !important;max-width:30px;object-fit:contain;}
+/* os selos das bandeiras no fundo preto (16/12/2026: "background preto") */
+.lt-bandeira.lt-bandeira-oficial{background:#000;border-color:#2a2a2a;}
+/* de volta ao branco, mais visível (16/12/2026: "deixa branco mesmo, só que de um jeito mais visível"): o selo maior, a borda
+   mais clara e o logo ocupando o selo */
+.lt-bandeira.lt-bandeira-oficial{background:#fff;border:1px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.25);width:58px;height:36px;padding:5px 7px;border-radius:8px;}
+.lt-bandeira.lt-bandeira-oficial .logo-img{width:100%;height:100%;object-fit:contain;}
+.lt-bandeira.lt-bandeira-oficial.pequeno{width:32px;height:20px;padding:2px 4px;border-radius:4px;}
+.lt-cartao-quem{gap:14px;}
+.lt-operadora{height:36px;padding:6px 10px;border-radius:8px;}
+.lt-operadora svg{height:24px;}
+/* os cartões usando a largura toda: a bandeira, a fatia no vendido (a barra), a tarifa, a taxa e o vendido */
+.lt-cartoes-lista li{grid-template-columns:minmax(200px,260px) minmax(0,1fr) 110px 80px 150px;gap:20px;}
+.lt-cartao-fatia{display:flex;align-items:center;gap:12px;min-width:0;font-size:var(--fs-13);color:var(--ink-muted);}
+.lt-cartao-barra{flex:1;height:8px;border-radius:4px;background:var(--surface-3);overflow:hidden;}
+.lt-cartao-barra i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--info),color-mix(in srgb,var(--info) 60%,var(--success)));}
+.lt-cartao-fatia .num{flex:none;width:52px;text-align:right;}
+.lt-cartao-col{display:flex;flex-direction:column;align-items:flex-end;font-size:var(--fs-14);}
+.lt-cartao-col small{font-size:var(--fs-11);color:var(--ink-faint);text-transform:uppercase;letter-spacing:.05em;}
+.lt-cartao-col b{font-weight:600;}
+/* a empresa aberta do minimum no cabeçalho, do lado do N (16/12/2026) */
+.gh-empresa-topo{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--btn-bg);color:var(--ink);font:inherit;font-size:var(--fs-16);font-weight:700;font-variant-numeric:tabular-nums;cursor:pointer;}
+.gh-empresa-topo:hover{background:var(--btn-hover);}
+.gh-ao-lado-do-n{display:inline-flex;align-items:center;flex:none;margin-left:4px;}
+/* a empresa do lado do N mais bonita (16/12/2026: "deixa mais bonito"): sem caixa, um separador fino antes, a seta do menu */
+.gh-ao-lado-do-n{position:relative;margin-left:6px;padding-left:12px;}
+.gh-ao-lado-do-n::before{content:'';position:absolute;left:0;top:50%;width:1px;height:18px;transform:translateY(-50%);background:var(--border);}
+.gh-empresa-topo,.gh-ao-lado-do-n .gh-empresa-topo{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 8px;border:0;border-radius:6px;background:none;color:var(--ink);font-size:var(--fs-16);font-weight:600;letter-spacing:.01em;box-shadow:none;}
+.gh-empresa-topo:hover,.gh-empresa-topo[aria-expanded="true"]{background:var(--hover-bg);}
+.gh-empresa-topo:focus:not(:focus-visible){outline:none;box-shadow:none;}
+.gh-empresa-topo .menu-seta,.gh-empresa-topo svg{width:12px;height:12px;color:var(--ink-muted);}
+/* o código e a razão social da empresa no cabeçalho (16/12/2026) */
+.gh-empresa-topo{max-width:min(46vw,520px);}
+.gh-empresa-cod{font-weight:700;font-variant-numeric:tabular-nums;}
+.gh-empresa-cod:empty{display:none;}
+.gh-empresa-nome{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--fs-14);font-weight:500;color:var(--ink-muted);}
+/* a barra lateral do Extratudo gruda logo abaixo do cabeçalho, não por baixo dele (16/12/2026: "a sidebar ficou estranha quando
+   rolo para baixo") */
+.lt-lateral{top:calc(var(--hdr-h, 72px) + 12px);max-height:calc(100dvh - var(--hdr-h, 72px) - 24px);overflow-y:auto;}
+/* a divisória depois da razão social, como a do N, antes das abas (16/12/2026) */
+.gh-ao-lado-do-n{padding-right:12px;margin-right:4px;}
+.gh-ao-lado-do-n::after{content:'';position:absolute;right:0;top:50%;width:1px;height:18px;transform:translateY(-50%);background:var(--border);}
+/* o Extratudo usa a tela toda (16/12/2026: "completa os 2 lados, coloca mais pra cima"): menos margem dos lados e o conteúdo
+   colado no cabeçalho */
+main.main:has(.lt){padding:0 16px;}
+main.main:has(.lt) > .content{padding-top:0;margin-top:0;}
+main.main:has(.lt) .content > *:first-child{margin-top:0;}
+.lt > .tarefas-barra-topo:first-child{margin-top:10px;margin-bottom:10px;}
+.lt .lt-com-lateral{margin-top:0;}
+/* os logos centrados na altura do texto, sem entortar (16/12/2026: "nubank logo tá torta") */
+.lt-plano-logo{vertical-align:middle;position:relative;top:-1px;align-items:center;justify-content:center;}
+.lt-plano-logo .logo-img,.lt-plano-logo img{width:18px;height:18px;object-fit:contain;display:block;border-radius:4px;}
+.lt-plano-linha .lt-plano-nome .lt-plano-logo{top:0;}
+/* colado no cabeçalho (16/12/2026: "deixa mais pra cima grudado na linha de cima"): sem o respiro da página sem título */
+#app main.main:has(.lt) .topbar[hidden] + .content,#app main.main:has(.lt) .content{padding-top:0;margin-top:0;}
+#app main.main:has(.lt) .lt > .tarefas-barra-topo:first-child{margin-top:8px;}
+#app main.main:has(.lt){padding-top:0;}
+#app main.main:has(.lt) .lt{margin-top:-14px;}
+html.natal #app main.main:has(.lt) .lt{margin-top:0;}
+#app main.main:has(.lt) .lt{margin-top:-34px;}
+/* o plano da página reto, como o do Mister (16/12/2026: "tá torto ainda"): todos os nomes na mesma coluna; os grupos em negrito */
+.lt-plano-nome-pagina{padding-left:12px;white-space:nowrap;}
+.lt-plano-nome-pagina .lt-plano-logo{margin-right:10px;}
+/* a barra lateral rola junto com a página (16/12/2026: "quando eu subo… parece que bate num teto"): sem o sticky */
+.lt-lateral{position:static;top:auto;max-height:none;overflow:visible;}
+/* o olhinho do comprovante e a janela com os dados lidos (16/12/2026) */
+.lt-comp-acoes{display:flex;gap:6px;justify-content:flex-end;}
+.modal.lt-janela.lt-janela-comp{max-width:520px;width:min(520px,100%);}
+.lt-comp-ver{padding:16px 20px;}
+.lt-comp-ver dl{display:grid;grid-template-columns:140px 1fr;gap:10px 16px;margin:8px 0 0;font-size:var(--fs-14);}
+.lt-comp-ver dt{color:var(--ink-muted);}
+.lt-comp-ver dd{margin:0;}
+/* juros, multa e desconto nos comprovantes (16/12/2026) */
+.lt-tabela-comp .c-extra-v{width:92px;}
+.lt-comp-extra{font-size:var(--fs-13);}
+.lt-comp-extra.vazio{color:var(--ink-faint);}
+/* a linha do extrato marcada, vinda do comprovante (16/12/2026) */
+.lt-ext-lista li.lt-ext-marcada{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent);border-radius:6px;padding-left:10px;padding-right:10px;margin:0 -10px;animation:lt-pisca 1.6s ease 2;}
+@keyframes lt-pisca{50%{background:color-mix(in srgb,var(--accent) 28%,transparent);}}
+.lt-comp-ir{border:0;background:none;padding:0;font:inherit;cursor:pointer;text-align:left;min-width:0;}
+.lt-comp-ir:hover .lt-corta{text-decoration:underline;}
+.lt-tabela-comp .c-data{width:100px;}
+/* as notas: a data inteira, entrada ou saída e o modelo (16/12/2026) */
+.lt-notas-lista li{grid-template-columns:100px minmax(0,1fr) 84px 84px 140px 150px;}
+.lt-nota-es{justify-self:start;padding:1px 9px;border-radius:2em;font-size:var(--fs-12);font-weight:600;}
+.lt-nota-es.entrada{background:var(--info-soft);color:var(--info);}
+.lt-nota-es.saida{background:var(--success-soft);color:var(--success-ink);}
+.lt-nota-modelo{font-size:var(--fs-13);color:var(--ink-muted);font-variant-numeric:tabular-nums;}
+/* as notas: o cabeçalho das colunas e o olhinho (16/12/2026) */
+.lt-notas-lista li,.lt-notas-cabeca{display:grid;grid-template-columns:100px minmax(0,1fr) 84px 84px 130px 140px 32px;gap:12px;align-items:center;}
+.lt-notas-cabeca{padding:12px 0 6px;font-size:var(--fs-11);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint);}
+.lt-notas-cabeca .num{text-align:right;}
+.lt-nota-parcelas{width:100%;margin-top:14px;}
+.lt-nota-parcelas{width:100%;margin-top:14px;}
+
+/* os Cartões do Extratudo (16/12/2026: "interface totalmente nova… tudo alinhado"): as abas, a fatura do cartão em lista e as
+   contas; a mesma grade nas colunas do cabeçalho e das linhas */
+.lt-cartoes-abas{padding:0;}
+.lt-cartoes-soltar{display:block;border:0;padding:0;background:none;min-height:0;}
+.lt-cartao-contas{display:flex;gap:24px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--border-muted);}
+.lt-cartao-conta{display:flex;flex-direction:column;gap:4px;}
+.lt-cartao-conta small{font-size:var(--fs-11);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint);}
+.lt-faturas-cabeca,.lt-fatura-linha{display:grid;grid-template-columns:minmax(0,1fr) 110px 170px 80px 140px 170px 32px;gap:12px;align-items:center;}
+.lt-faturas-cabeca{padding:12px 0 6px;font-size:var(--fs-11);font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint);}
+.lt-faturas-cabeca .num{text-align:right;}
+.lt-faturas-lista li{display:block;padding:0;min-height:0;}
+.lt-fatura-linha{min-height:56px;cursor:pointer;}
+.lt-fatura-linha > .num{text-align:right;}
+.lt-faturas-lista li.aberta .lt-fatura-linha,.lt-fatura-linha:hover{background:color-mix(in srgb,var(--ink) 3%,transparent);}
+.lt-fatura-seta{width:12px;height:12px;margin-right:6px;vertical-align:-1px;color:var(--ink-muted);}
+.lt-fatura-pago{display:flex;align-items:baseline;gap:6px;min-width:0;}
+.lt-fatura-pago small{color:var(--ink-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lt-fatura-compras{width:100%;margin:4px 0 12px;}
+@media (max-width:1100px){.lt-faturas-cabeca,.lt-fatura-linha{grid-template-columns:minmax(0,1fr) 96px 130px 60px 120px 130px 32px;}}
+/* a tabela dos comprovantes com as colunas novas (16/12/2026): larguras que cabem, títulos sem encavalar, o olhinho e a lixeira */
+.lt-tabela-comp{table-layout:fixed;width:100%;}
+.lt-tabela-comp .c-data{width:96px;}
+.lt-tabela-comp .c-arq{width:18%;}
+.lt-tabela-comp .c-valor{width:100px;}
+.lt-tabela-comp .c-extra-v{width:78px;}
+.lt-tabela-comp .c-linha{width:22%;}
+.lt-tabela-comp .c-acoes{width:84px;}
+.lt-tabela-comp thead th{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.lt-tabela-comp tbody td{overflow:hidden;}
+.lt-comp-acoes{display:inline-flex;gap:6px;justify-content:flex-end;width:100%;}
+/* os comprovantes encostados no lado do cartão, alinhados com o título (16/12/2026: "deixa mais pro lado") */
+.lt-pagina-cartao > .lt-comp-corpo{padding:12px 0 0;}
+.lt-pagina-cartao > .card-head + .lt-comp-corpo .lt-tabela-comp{margin:0;}
+.lt-pagina-cartao{padding-left:16px;padding-right:16px;}
+/* o Gravar como regra sem a caixa (16/12/2026: "tira a opção de remover"): sempre grava */
+div.lt-cad-regra-topo{cursor:default;}
+div.lt-cad-regra-topo > svg{width:18px;height:18px;flex:none;margin-top:2px;color:var(--success);}
+/* os dois lados da janela do lançamento do mesmo tamanho (16/12/2026: "arruma a diferença de tamanho"): o histórico estica até o fim do cartão ao lado */
+.lt-cad-corpo{align-items:stretch;}
+.lt-cad-corpo > :first-child{display:flex;flex-direction:column;}
+.lt-cad-corpo > :first-child{gap:0;}
+.lt-cad-corpo > :first-child > .lt-cad-texto{flex:none;}
+.lt-cad-corpo > :first-child > .lt-cad-texto textarea{height:60px;min-height:60px;resize:none;}
+/* 16/12/2026 ("estica o Vai para o Alterdata, diminui o histórico, a regra embaixo dele e a nota no espaço que sobrou") */
+
+.lt-cad-corpo > :first-child > .lt-cad-regra-curta,.lt-cad-corpo > :first-child > .lt-nota-assoc{margin-top:12px;}
+.lt-nota-assoc{display:flex;flex-direction:column;gap:8px;}
+.lt-nota-assoc-topo{display:flex;align-items:center;gap:12px;}
+.lt-nota-assoc-topo .lcdpr-rotulo{display:flex;align-items:center;gap:6px;margin:0;flex:none;}
+.lt-nota-assoc-topo .lcdpr-rotulo svg{width:14px;height:14px;}
+.lt-nota-assoc-topo input{flex:1;min-width:0;height:30px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--input-bg);color:var(--ink);font:inherit;font-size:var(--fs-13);}
+.lt-nota-assoc-topo input:focus{outline:none;border-color:var(--accent);}
+.lt-nota-assoc > .hint{margin:0;font-size:var(--fs-12);}
+.lt-nota-assoc-item{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:6px 10px;border:1px solid var(--border-muted);border-radius:8px;}
+.lt-nota-assoc-item.escolhida{grid-template-columns:auto minmax(0,1fr) auto auto;border-color:color-mix(in srgb,var(--success) 45%,var(--border));}
+.lt-nota-assoc-item.escolhida > svg{width:16px;height:16px;color:var(--success);}
+.lt-nota-assoc-quem{display:flex;flex-direction:column;min-width:0;}
+.lt-nota-assoc-quem b{font-size:var(--fs-13);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lt-nota-assoc-quem small,.lt-nota-assoc-valor small{font-size:var(--fs-12);color:var(--ink-muted);}
+.lt-nota-assoc-valor{display:flex;flex-direction:column;align-items:flex-end;font-size:var(--fs-13);font-weight:600;}
+/* a regra enxuta ao lado (16/12/2026: "tá feio"): o rótulo, o campo e uma linha de dica, sem o verde */
+.lt-cad-regra-curta{display:flex;flex-direction:column;gap:8px;}
+.lt-cad-regra-curta .lcdpr-rotulo{display:flex;align-items:center;gap:6px;margin:0;}
+.lt-cad-regra-curta .lcdpr-rotulo svg{width:14px;height:14px;color:var(--success);}
+.lt-cad-regra-curta input{width:100%;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--input-bg);color:var(--ink);font:inherit;font-size:var(--fs-13);}
+.lt-cad-regra-curta input:focus{outline:none;border-color:var(--accent);}
+.lt-cad-regra-curta .hint{margin:0;font-size:var(--fs-12);}
+/* o Infinitus, o antigo Extratudo (16/12/2026): o ícone (o infinito trançado no quadrado em degradê) e o nome */
+.infinitus-marca{display:inline-block;flex:none;vertical-align:middle;color:var(--accent);}
+.infinitus-logo{display:inline-flex;align-items:center;gap:8px;line-height:1;font-size:var(--fs-16);}
+.infinitus-nome{font-weight:600;color:var(--ink);}
+.lt-lateral-logo{padding:4px 10px 14px;}
+.sci-app-nome .infinitus-marca{margin-right:8px;}
+/* o Alterdata na medida e a nota fiscal embaixo dele, ao lado da regra (16/12/2026); a nota estica até o fim da coluna */
+.lt-cad-lado > .lt-nota-assoc{flex:1;}
+.lt-cad-texto textarea{height:60px;}
+/* "ajusta" (16/12/2026): a regra estica até o fim da coluna, como a nota ao lado; a nota numa linha só por sugestão */
+.lt-cad-corpo > :first-child > .lt-cad-regra-curta{flex:1;}
+.lt-nota-assoc-quem small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lt-nota-assoc-item{gap:10px;padding:6px 8px 6px 10px;}
+.lt-nota-assoc-valor{white-space:nowrap;}
+.lt-cad-corpo{grid-template-columns:minmax(0,1fr) 380px;}
+/* a logo do Infinitus em preto e branco e alinhada com os itens da lateral (16/12/2026: "alinha, deixa em preto e branco") */
+.infinitus-marca{color:var(--ink);}
+.lt-lateral .lt-lateral-logo{display:flex;align-items:center;gap:12px;min-height:36px;padding:0 10px;margin-bottom:10px;}
+.lt-lateral .lt-lateral-logo .infinitus-marca{width:20px;height:20px;margin:0 -1.5px;stroke-width:2;}
+.lt-lateral .lt-lateral-logo .infinitus-nome{font-size:var(--fs-16);font-weight:700;line-height:20px;}
+/* o valor do banco, só leitura (16/12/2026: "dá uma melhorada nesse valor"): o rótulo e o valor alinhados à direita, numa caixa
+   sem borda, na cor do texto (o vermelho e o verde ficam no cartão do Alterdata) */
+.lt-cad-valor{display:flex;flex-direction:column;align-items:stretch;}
+.lt-cad-valor > .lcdpr-rotulo{text-align:right;}
+.lt-valor-fixo{display:flex;align-items:center;justify-content:flex-end;height:36px;padding:0 12px;border-radius:8px;background:var(--surface-2);font-size:var(--fs-18);font-weight:700;}
+.lt-valor-fixo.lt-entrada,.lt-valor-fixo.lt-saida{color:var(--ink);}
+/* "no estilo do minimum" (16/12/2026): a palavra infinitus na serifada pesada, na lateral */
+.lt-lateral .lt-lateral-logo.logo-minimum{display:block;font-size:26px;min-height:0;padding:2px 10px 12px;margin:0;color:var(--ink);}
+.lt-valor-fixo{background:color-mix(in srgb,var(--ink) 6%,transparent);}
+/* a sugestão de nota inteira é o botão (16/12/2026: "deixa isso aqui mais usável"): o círculo, a nota, o valor e o "Associar" */
+.lt-nota-assoc-opcao{grid-template-columns:auto minmax(0,1fr) auto auto;width:100%;text-align:left;font:inherit;color:inherit;background:none;cursor:pointer;transition:border-color .12s,background .12s;}
+.lt-nota-assoc-opcao:hover,.lt-nota-assoc-opcao:focus-visible{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent);outline:none;}
+.lt-nota-assoc-radio{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--border);flex:none;}
+.lt-nota-assoc-opcao:hover .lt-nota-assoc-radio{border-color:var(--accent);box-shadow:inset 0 0 0 3px var(--surface,#111),inset 0 0 0 8px var(--accent);}
+.lt-nota-assoc-acao{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-12);font-weight:600;color:var(--accent);opacity:.7;}
+.lt-nota-assoc-acao svg{width:13px;height:13px;}
+.lt-nota-assoc-opcao:hover .lt-nota-assoc-acao{opacity:1;}
+.lt-nota-assoc{overflow:auto;}
+/* o banco ao lado da data, maior (16/12/2026: "aumenta o tamanho de saiu do Banco do Nordeste"): da altura do campo da data, ocupando
+   o lugar que era do Valor */
+.lt-janela-linha .lt-cad-banco{flex:1;align-self:flex-end;display:flex;align-items:center;gap:10px;height:36px;padding:0 14px;border-radius:8px;
+  background:color-mix(in srgb,var(--ink) 5%,transparent);font-size:var(--fs-16);font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.lt-janela-linha .lt-cad-banco .lt-logo{width:24px;height:24px;flex:none;}
+.lt-janela-linha .lt-cad-banco .lt-logo svg,.lt-janela-linha .lt-cad-banco .lt-logo img{width:24px;height:24px;}
+/* sem a caixa atrás (16/12/2026: "deixa mais invisível, tá chamando muita atenção") */
+.lt-janela-linha .lt-cad-banco{background:none;padding:0 4px;font-weight:500;color:var(--ink-muted);}
+/* a nota fiscal numa altura só, com ou sem busca (16/12/2026): a lista rola por dentro, duas sugestões à vista */
+.lt-cad-lado > .lt-nota-assoc{flex:1;min-height:0;}
+.lt-nota-assoc-lista{display:flex;flex-direction:column;gap:6px;height:116px;overflow-y:auto;padding-right:2px;}
+.lt-nota-assoc > .hint:only-of-type{min-height:0;}
+.lt-nota-assoc:not(:has(.lt-nota-assoc-lista)) > .lt-nota-assoc-item.escolhida{margin-bottom:auto;}
+.lt-nota-assoc:not(:has(.lt-nota-assoc-lista)){min-height:203px;}
+/* 16/12/2026 ("a parte de vira regra tá fora do layout caso aumente tudo"): a regra na altura dela; quem estica é o histórico. A nota
+   numa altura fixa (com ou sem busca, sugestão ou escolhida): a janela não muda de tamanho */
+.lt-cad-corpo > :first-child > .lt-cad-regra-curta{flex:none;}
+.lt-cad-corpo > :first-child > .lt-cad-texto{flex:1;display:flex;flex-direction:column;}
+.lt-cad-corpo > :first-child > .lt-cad-texto textarea{flex:1;height:auto;min-height:60px;}
+.lt-cad-lado > .lt-nota-assoc{flex:none;height:212px;min-height:0;}
+.lt-nota-assoc:not(:has(.lt-nota-assoc-lista)){min-height:0;}
+.lt-nota-assoc-lista{flex:1;height:auto;min-height:0;}
+.lt-cad-lado > .lt-cad-cartao:first-child{flex:1;}
+/* a janelinha das notas, na frente do lançamento (16/12/2026: "uma mini popup na frente, só para aumentar a tela") */
+.lt-nota-assoc-topo .icon-btn{flex:none;}
+.modal.lt-janela.lt-janela-notas{max-width:760px;width:min(760px,100%);}
+.lt-notas-grande{display:flex;flex-direction:column;gap:10px;padding:16px 20px 20px;}
+.lt-notas-grande > input{height:38px;padding:0 12px;border:1px solid var(--border);border-radius:8px;background:var(--input-bg);color:var(--ink);font:inherit;font-size:var(--fs-14);}
+.lt-notas-grande > input:focus{outline:none;border-color:var(--accent);}
+.lt-notas-grande-cabeca,.lt-notas-grande-item{display:grid;grid-template-columns:20px minmax(0,1.6fr) minmax(0,1fr) 92px 130px 96px;gap:12px;align-items:center;}
+.lt-notas-grande-cabeca{padding:0 12px;font-size:var(--fs-12);color:var(--ink-muted);}
+.lt-notas-grande-lista{display:flex;flex-direction:column;gap:6px;max-height:min(420px,60vh);overflow-y:auto;}
+.lt-notas-grande-item{width:100%;padding:8px 12px;border:1px solid var(--border-muted);border-radius:8px;background:none;font:inherit;font-size:var(--fs-13);color:inherit;text-align:left;cursor:pointer;}
+.lt-notas-grande-item:hover,.lt-notas-grande-item:focus-visible{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent);outline:none;}
+.lt-notas-grande-item:hover .lt-nota-assoc-radio{border-color:var(--accent);}
+.lt-notas-grande-item.escolhida{border-color:color-mix(in srgb,var(--success) 50%,var(--border));}
+.lt-notas-grande-item.escolhida .lt-nota-assoc-radio{border-color:var(--success);background:var(--success);}
+.lt-status-sugerida{color:var(--accent);}
+.lt-nota-assoc-dica{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.lt-nota-assoc-dica .hint{margin:0;font-size:var(--fs-12);}
+.lt-nota-ver-todas{display:inline-flex;align-items:center;gap:2px;flex:none;padding:0;border:0;background:none;font:inherit;font-size:var(--fs-12);font-weight:600;color:var(--accent);cursor:pointer;}
+.lt-nota-ver-todas svg{width:13px;height:13px;transition:transform .15s;}
+.lt-nota-ver-todas:hover svg{transform:translateX(2px);}
+.lt-nota-ver-todas:hover{text-decoration:underline;}
+.lt-notas-grande-cabeca .num{text-align:right;}
