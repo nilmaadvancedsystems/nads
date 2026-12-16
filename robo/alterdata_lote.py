@@ -298,10 +298,17 @@ def sim_do_00456(principal):
     b = next((c for c in filhos(m) if norm(texto(c).replace('&', '')) == 'sim'), None)
     if not b:
         return
-    fotografar('aviso-456')
     clique('Sim no aviso, para fechar o 00456')
     win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
     time.sleep(3)
+    # a confirmação do próprio Fechar: "já foram liberados anteriormente e continuarão constando nos relatórios... Confirma?"
+    m, _ = pergunta_na_frente(principal)
+    if m and norm(texto(m)) == 'confirmacao':
+        b = next((c for c in filhos(m) if norm(texto(c).replace('&', '')) == 'sim'), None)
+        if b:
+            clique('Sim na confirmação de fechar o 00456')
+            win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
+            time.sleep(3)
 
 
 def fechar_lote(principal):
