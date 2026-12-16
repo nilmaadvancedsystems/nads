@@ -332,6 +332,31 @@ def texto_da_mensagem(h):
     return ' '.join(partes)[:300] or (win32gui.GetWindowText(h) or '')
 
 
+def texto_copiado(m):
+    """A mensagem de um aviso padrão do Delphi (TMessageForm): o rótulo não tem janela, mas o Ctrl+C do aviso copia o texto."""
+    try:
+        import win32clipboard
+        win32clipboard.OpenClipboard()
+        try:
+            win32clipboard.EmptyClipboard()
+        finally:
+            win32clipboard.CloseClipboard()
+        try:
+            win32gui.SetForegroundWindow(m)
+        except Exception:
+            pass
+        time.sleep(.4)
+        keyboard.send_keys('^c')
+        time.sleep(.6)
+        win32clipboard.OpenClipboard()
+        try:
+            return ' '.join(str(win32clipboard.GetClipboardData(win32con.CF_UNICODETEXT)).split())[:400]
+        finally:
+            win32clipboard.CloseClipboard()
+    except Exception:
+        return ''
+
+
 def botao_win32(h, *rotulos):
     rs = [norm(r) for r in rotulos]
     achou = []
@@ -1725,6 +1750,9 @@ def conciliar_linhas(h):
 ULTIMA_LINHA = {'n': 0}   # a linha da grade em que o abrir_linha_que_bate achou o lançamento (o excluir seleciona ela)
 
 
+AVISO_AO_ABRIR = {'texto': ''}   # o que o Contábil disse no lugar de abrir o lançamento
+
+
 def abrir_linha_que_bate(h, bate, oque, maximo=12):
     """Duplo clique linha a linha (a grade não se lê): a tela do lançamento que bate com o pedido fica aberta; as outras fecham sem
     gravar. Acabaram as linhas (o duplo clique não abre nada) ou passou do máximo: None."""
@@ -1764,7 +1792,9 @@ def abrir_linha_que_bate(h, bate, oque, maximo=12):
             ULTIMA_LINHA['n'] = n
             return f
         if win32gui.GetClassName(f) == 'TMessageForm':
-            diag('linha ' + str(n) + ': ao abrir, o Contábil disse: ' + texto_da_mensagem(f))
+            aviso = texto_copiado(f) or texto_da_mensagem(f)
+            diag('linha ' + str(n) + ': ao abrir, o Contábil disse: ' + aviso)
+            AVISO_AO_ABRIR['texto'] = aviso
         try:
             diag('linha ' + str(n) + ': ' + win32gui.GetClassName(f) + ' ' + json.dumps(_lido(f), ensure_ascii=False) + ' (não é o pedido)')
         except Exception:
@@ -3014,7 +3044,8 @@ def editar_lancamento(h, ja_aberto=None):
     valor_pedido, cred_novo, cred_antes = sem_milhar(LANC.get('valor', '')), LANC.get('credito', ''), LANC.get('creditoAntes', '')
     f = ja_aberto or abrir_linha_que_bate(h, lancamento_do_editar, 'o lançamento de ' + valor_pedido)
     if not f:
-        falhar('não achei na consulta o lançamento de ' + valor_pedido + ' (D ' + CONTA + ' / C ' + cred_antes + ')')
+        falhar('não achei na consulta o lançamento de ' + valor_pedido + ' (D ' + CONTA + ' / C ' + cred_antes + ')'
+               + (' (ao abrir, o Contábil disse: ' + AVISO_AO_ABRIR['texto'] + ')' if AVISO_AO_ABRIR['texto'] else ''))
 
     def desistir(motivo):
         contar_tela(f, 'o lançamento quando desisti')
