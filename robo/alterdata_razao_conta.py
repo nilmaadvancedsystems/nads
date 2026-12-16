@@ -3098,7 +3098,7 @@ def editar_lancamento(h, ja_aberto=None):
     while time.time() < limite:
         time.sleep(.6)
         for m in mensagens():
-            t = texto_da_mensagem(m)
+            t = texto_copiado(m) or texto_da_mensagem(m)
             diag('depois do Gravar, o Contábil disse: ' + t)
             # a do mês/ano diferente do de processamento (03/12/2026, o Vitor: "é só você clicar sim")
             if norm(win32gui.GetWindowText(m) or '') == 'confirmacao' and 'processamento' in norm(t) and botao_win32(m, 'Sim'):
