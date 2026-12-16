@@ -113,6 +113,8 @@ export interface PagamentoDaNota {
   data: string;
   /** a conta que pagou (o Caixa ou o banco) */
   conta: string;
+  /** o valor corrigido na tela (16/12/2026); sem ele, fica o da nota */
+  valor?: number;
 }
 
 /** Dá para saber que é o mesmo documento? (o lançamento à mão sem número e sem CNPJ, não) */
@@ -126,7 +128,8 @@ const temIdentidade = (l: Lancamento) => !!String(l.documento || '').trim() && !
 export function marcarPagamento(origem: MesDoLcdpr, destino: MesDoLcdpr, id: number, p: PagamentoDaNota): { origem: MesDoLcdpr; destino: MesDoLcdpr; lancamento: Lancamento } | null {
   const l = origem.lancamentos.find(x => x.id === id);
   if (!l) return null;
-  const pago: Lancamento = { ...l, emissao: dataDaNota(l) || p.data, data: p.data, contaCred: p.conta };
+  const valor = p.valor != null && Number.isFinite(p.valor) && p.valor > 0 ? Math.round(p.valor * 100) / 100 : l.valor;
+  const pago: Lancamento = { ...l, emissao: dataDaNota(l) || p.data, data: p.data, contaCred: p.conta, valor };
   if (origem.competencia === destino.competencia) {
     const mes = { ...origem, lancamentos: origem.lancamentos.map(x => (x.id === id ? pago : x)), baixadaEm: '', baixadaPor: '' };
     return { origem: mes, destino: mes, lancamento: pago };
