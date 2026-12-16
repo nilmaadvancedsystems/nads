@@ -292,7 +292,7 @@ export function JanelaDaLinha({ vm, l }: { vm: Vm; l: Linha }) {
                   </div>
                 )}
                 {l.doRazao.historico && <p className="lt-cad-razao-hist">{l.doRazao.historico}</p>}
-                <small className="hint">Casou com esta linha pelo mesmo dia e o mesmo valor.</small>
+                {/* sem o "Casou com esta linha…" (16/12/2026: "por que tá desse tamanho"): o selo No razão já diz */}
               </section>
             )}
 
