@@ -209,8 +209,8 @@ export const NOVIDADES = {
    *  na final no mesmo dia, com a regra do banco publicada ("publica na final do modo dev") */
   'conjunto-mexe': { desde: '16/12/2026', aprovada: true },
   /** o Extrato de Vendas - Detalhado da Getnet em PDF na etapa do extrato dos cartões (Vitor, 16/12/2026: "consegue deixar para
-   *  ele ler tb?"): só no dev */
-  'getnet-em-pdf': { desde: '16/12/2026', aprovada: false },
+   *  ele ler tb?"); na final no mesmo dia ("Libera") */
+  'getnet-em-pdf': { desde: '16/12/2026', aprovada: true },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;
