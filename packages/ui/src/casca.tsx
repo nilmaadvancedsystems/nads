@@ -12,6 +12,7 @@ import { SeletorTema } from './tema';
 import { atualizarVersao, useVersaoNova } from './versaoNova';
 import { useMotivoParaEsperar } from './carregamento';
 import { BotaoFechar } from './componentes';
+import { alternarFavorito, alternarGrupo, CHAVE_DA_GAVETA, montarGaveta, moverFavorito, prefsDaGaveta, type PrefsDaGaveta } from './gaveta';
 import { useJanela } from './janela';
 import { NeveDaGaveta, NeveDeNatal, PiscaPisca, TrenoDoPapaiNoel } from './natal';
 import { sortearNeveDaGaveta } from './natalGaveta';
@@ -158,6 +159,13 @@ export function Casca(p: {
     return () => window.removeEventListener('nads-lateral', mudou);
   }, []);
   const [gaveta, setGaveta] = useState(false);
+  // os grupos que recolhem e os favoritos da gaveta (16/12/2026), guardados neste navegador (nunca derrubam a gaveta se faltar)
+  const [prefsDaGaveta_, setPrefsDaGaveta] = useState<PrefsDaGaveta>(() => { try { return prefsDaGaveta(localStorage.getItem(CHAVE_DA_GAVETA)); } catch { return prefsDaGaveta(null); } });
+  const mudarPrefsDaGaveta = (f: (p: PrefsDaGaveta) => PrefsDaGaveta) => setPrefsDaGaveta(antes => {
+    const novo = f(antes);
+    try { localStorage.setItem(CHAVE_DA_GAVETA, JSON.stringify(novo)); } catch { /* sem armazenamento: vale só nesta visita */ }
+    return novo;
+  });
   // a neve que se solta do alto da gaveta, 1 em 10 aberturas (o tema de Natal; natalGaveta.ts)
   const [neveNaGaveta, setNeveNaGaveta] = useState(false);
   // o menu do título (o minimum, 25/11/2026): abre no clique, fecha no clique fora e no Esc; sem menu, o clique troca direto
@@ -388,13 +396,12 @@ export function Casca(p: {
             </button>
           )}
           {p.noAltoDaGaveta?.(fecharGaveta)}
-          {p.aplicativos && p.aplicativos.length > 0 && (
-            <>
-              {!p.semInicio && <hr className="drawer-sep" />}
-              {p.aplicativos.map((a, i) => (
-                <Fragment key={a.id}>
-                  {a.grupo && a.grupo !== p.aplicativos![i - 1]?.grupo && <span className="drawer-label drawer-grupo">{a.grupo}</span>}
-                  <button className={'drawer-item' + (a.ativo ? ' active' : '')} type="button" aria-current={a.ativo ? 'page' : undefined} data-app={a.id}
+          {p.aplicativos && p.aplicativos.length > 0 && (() => {
+            // os grupos recolhem e os aplicativos fixados ficam em Favoritos, no alto (16/12/2026; gaveta.ts)
+            const g = montarGaveta(p.aplicativos, prefsDaGaveta_);
+            const linha = (a: NonNullable<typeof p.aplicativos>[number], fixado: boolean, k: number, total: number) => (
+              <div key={a.id} className={'drawer-linha' + (fixado ? ' fixado' : '')}>
+                <button className={'drawer-item' + (a.ativo ? ' active' : '')} type="button" aria-current={a.ativo ? 'page' : undefined} data-app={a.id}
                     onClick={() => { fecharGaveta(); p.onAplicativo?.(a.id); }}>
                     {/* o minimum com o m da logo dele, na serifada pesada (25/11/2026: "Coloca o m de minimum, na logo do menu lateral") */}
                     <span className={'drawer-app-icone' + (a.marca === 'minimum' || a.marca === 'infinitus' ? ' minimum' : a.marca ? ' marca' : '')} aria-hidden="true">
@@ -402,10 +409,35 @@ export function Casca(p: {
                     </span>
                     {a.nome}{a.contador && <span className="menu-contador drawer-contador">{a.contador}</span>}
                   </button>
-                </Fragment>
-              ))}
-            </>
-          )}
+                <span className="drawer-acoes">
+                  {fixado && total > 1 && (
+                    <>
+                      <button type="button" className="drawer-mini" aria-label={'Subir ' + a.nome} title="Subir" disabled={k === 0} onClick={() => mudarPrefsDaGaveta(x => moverFavorito(x, a.id, -1))}><Icone nome="arrowUp" /></button>
+                      <button type="button" className="drawer-mini" aria-label={'Descer ' + a.nome} title="Descer" disabled={k === total - 1} onClick={() => mudarPrefsDaGaveta(x => moverFavorito(x, a.id, 1))}><Icone nome="arrowDown" /></button>
+                    </>
+                  )}
+                  <button type="button" className={'drawer-mini drawer-estrela' + (fixado ? ' ligada' : '')} aria-pressed={fixado} title={fixado ? 'Tirar dos favoritos' : 'Fixar nos favoritos'}
+                    aria-label={fixado ? 'Tirar ' + a.nome + ' dos favoritos' : 'Fixar ' + a.nome + ' nos favoritos'} onClick={() => mudarPrefsDaGaveta(x => alternarFavorito(x, a.id))}><Icone nome="alfinete" /></button>
+                </span>
+              </div>
+            );
+            const bloco = (gr: { nome: string; recolhido: boolean; apps: NonNullable<typeof p.aplicativos> }, fixado: boolean) => (
+              <Fragment key={(fixado ? 'fav:' : 'grupo:') + gr.nome}>
+                {gr.nome && (
+                  <button type="button" className={'drawer-label drawer-grupo drawer-grupo-btn' + (gr.recolhido ? ' recolhido' : '')} aria-expanded={!gr.recolhido}
+                    onClick={() => mudarPrefsDaGaveta(x => alternarGrupo(x, gr.nome))}>{gr.nome}<Icone nome="chevronDown" /></button>
+                )}
+                {gr.apps.map((a, k) => linha(a, fixado, k, gr.apps.length))}
+              </Fragment>
+            );
+            return (
+              <>
+                {!p.semInicio && <hr className="drawer-sep" />}
+                {g.favoritos && bloco(g.favoritos, true)}
+                {g.grupos.map(gr => bloco(gr, false))}
+              </>
+            );
+          })()}
           <div className="drawer-foot">
             {p.temaNaGaveta !== false && <SeletorTema />}
             {p.peDaGaveta?.(fecharGaveta)}

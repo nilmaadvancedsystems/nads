@@ -12334,3 +12334,28 @@ div.lt-cad-regra-topo > svg{width:18px;height:18px;flex:none;margin-top:2px;colo
 .lt-nota-ver-todas:hover svg{transform:translateX(2px);}
 .lt-nota-ver-todas:hover{text-decoration:underline;}
 .lt-notas-grande-cabeca .num{text-align:right;}
+
+/* a gaveta ☰ (16/12/2026): os grupos recolhem e os aplicativos fixam em Favoritos, no alto (gaveta.ts; a lista em casca.tsx) */
+.drawer-linha{position:relative;display:flex;align-items:center;}
+.drawer-linha > .drawer-item{flex:1;min-width:0;}
+.drawer-acoes{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:2px;opacity:0;pointer-events:none;
+  background:var(--hover-bg);border-radius:6px;padding:0 2px;}
+.drawer-linha:hover .drawer-acoes,.drawer-linha:focus-within .drawer-acoes{opacity:1;pointer-events:auto;}
+/* o fixado mostra o alfinete sempre, discreto; no celular (sem passar o mouse), o alfinete de todos fica à vista */
+.drawer-linha.fixado .drawer-estrela.ligada{opacity:1;}
+.drawer-mini{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:0;border-radius:6px;background:none;color:var(--ink-muted);cursor:pointer;}
+.drawer-mini:hover:not(:disabled){background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink);}
+.drawer-mini:disabled{opacity:.35;cursor:default;}
+.drawer-mini svg{width:14px;height:14px;}
+.drawer-estrela.ligada{color:var(--accent);}
+.drawer-estrela.ligada svg{fill:currentColor;}
+@media (hover:none){
+  .drawer-acoes{opacity:1;pointer-events:auto;background:none;}
+  .drawer-linha:not(.fixado) .drawer-acoes{opacity:.55;}
+  .drawer-linha .drawer-contador{margin-right:64px;}
+}
+.drawer-grupo-btn{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:none;text-align:left;cursor:pointer;font-family:inherit;border-radius:6px;}
+.drawer-grupo-btn:hover{color:var(--ink);background:var(--hover-bg);}
+.drawer-grupo-btn svg{width:14px;height:14px;flex:none;transition:transform .15s ease;}
+.drawer-grupo-btn.recolhido svg{transform:rotate(-90deg);}
+@media (prefers-reduced-motion:reduce){.drawer-grupo-btn svg{transition:none;}}
