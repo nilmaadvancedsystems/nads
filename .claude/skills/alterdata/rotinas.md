@@ -57,7 +57,7 @@ O Vitor chama de **"importar"** (o Contábil recebe as notas); no Fiscal, o bot�
 - `relatorio`: `entradas`, `saidas`, `prestados` ou `tomados`, um por pedido. Só o admin pede. Roteiro: `robo/alterdata_integracao_contabil.py`.
 - **Antes do botão final**, o robô lê de volta a empresa, as datas, as caixinhas e o Liberar em Não. O que não consegue ler, não supõe: para sem fazer nada.
 - **O nome do lote (Vitor, 07/12/2026):** `ENTRADAS 10/2026`, o tipo e o mês/ano. Ele confirmou o das entradas; para os outros, seguir o mesmo jeito (`SAIDAS 10/2026`, `PRESTADOS 10/2026`, `TOMADOS 10/2026`) e dizer o nome a ele antes do primeiro.
-- ⚠️ **A ordem para reimportar (Vitor, 07/12/2026):** 1) apagar o lote antigo no Contábil, 2) desmarcar, 3) importar. Sem apagar, as notas podem dobrar. O robô ainda não apaga lote no Contábil: quem apaga é o Vitor, e só depois do "apaguei" dele vão os pedidos de desmarcar e importar (sempre dois pedidos).
+- ⚠️ **A ordem para reimportar (Vitor, 07/12/2026):** 1) apagar o lote antigo no Contábil, 2) desmarcar, 3) importar. Sem apagar, as notas podem dobrar. O robô apaga o lote **só com pedido expresso do Vitor** (rotina "Lote do Contábil", abaixo); só depois de apagado vão os pedidos de desmarcar e importar (sempre dois pedidos).
 - **Situação (07/12/2026):** os dois já rodaram de verdade na 287 (Entradas de 10/2026, menos de 1 min cada): "Movimento desmarcado com sucesso!" e o lote 00421 ENTRADAS 10/2026, aberto. Saídas, prestados e tomados ainda não rodaram.
 - **Conferir o lote no Contábil, sem gravar:** `razaoConta` com `soConsultar: true` e `lancamento: { acao: 'explorarLote', lote: 'ENTRADAS 10' }`. Volta como "erro" de propósito, com a foto da lista em `partes/foto`. Serve para ver se o lote antigo foi apagado e se o novo entrou uma vez só. Para ver o ano inteiro, `lote: '/2026'` (Vitor, 16/12/2026; a lista vai até o pé da tela, uns 26 lotes) e `lote: '/2026>'` para o fim da lista (rola antes da foto). Lote exportado sem liberar fica aberto e não aparece no balancete nem no razão.
 
@@ -126,3 +126,14 @@ Gravada pelo Vitor em 07/12/2026 ("CONSULTAR DISTRIBUICAO DE LUCROS"). Pedido: `
 - **O "Ver depois" vem antes de a tela abrir;** sem ele, a tela não abre.
 - **Mês sem movimento:** o Relatório fica desligado e a tela diz "Não existem dados para visualizar"; o robô pula e avisa no resultado.
 - **Estado:** rodou na 287 em 07/12/2026, 10 meses em menos de 2 min. Tipo usado: "XLS Relatório Arquivo". O nome do beneficiário quebra em mais de uma linha na planilha.
+
+## Lote do Contábil: ver, renomear, apagar (Vitor, 16/12/2026)
+
+Pedido `{ tipo: 'lote', acao, codigo, empresa, lote: '463', nome?, novoNome?, liberar? }`, só o admin. Roteiro: `robo/alterdata_lote.py` (Lançamentos › Abrir › a empresa › a busca "Código/Descrição" › **Ok**).
+
+- **A busca só marca a linha, não filtra:** nunca duplo clique na primeira linha. O número e o nome são conferidos no lote aberto (caixas `TDBEdit`).
+- **ver** sem `nome`: só fotografa a lista (mostra o status Aberto/Liberado). Com `nome`: abre, confere e fecha.
+- **renomear** (`nome` = o de hoje, `novoNome`): escreve no campo do nome e aperta **Liberar**.
+- **apagar** (`nome` obrigatório): **Apagar Lote** › a tela `TConfirmacaoDigitada` › `novoNome: 'CONFIRMO'` › Enter › "Confirma a exclusão dos Lançamentos?" › Sim. Sem `novoNome`, só mostra e cancela. **Só com pedido expresso do Vitor.**
+- **Fechar abre pergunta**, e o robô não responde sozinho: lote nunca liberado, "Os Lançamentos não serão transferidos para o movimento. Confirma?"; lote já liberado, "...continuarão constando nos relatórios..." (ele fica **Aberto** na lista). Com diferença entre o informado e o calculado, há antes um "Deseja continuar?", tanto no Fechar quanto no Liberar. Então não abra um lote liberado só para olhar.
+

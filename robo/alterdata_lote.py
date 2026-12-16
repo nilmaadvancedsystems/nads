@@ -287,31 +287,6 @@ def campos_do_lote(principal, barra):
     return texto(cod).strip(), texto(nome).strip() if nome else '', nome
 
 
-def sim_do_00456(principal):
-    """16/12/2026: o Vitor respondeu "Sim" à pergunta se o robô podia clicar Sim no aviso "Valor calculado a débito difere do
-    valor informado" para FECHAR o 00456 (aberto por engano). Só é chamada logo depois do Fechar; no Liberar não vale."""
-    if LOTE.zfill(5) != '00456':
-        return
-    m, _ = pergunta_na_frente(principal)
-    barra = barra_do_lote(principal)
-    if not (m and barra and campos_do_lote(principal, barra)[0] == '00456'):
-        return
-    b = next((c for c in filhos(m) if norm(texto(c).replace('&', '')) == 'sim'), None)
-    if not b:
-        return
-    clique('Sim no aviso, para fechar o 00456')
-    win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
-    time.sleep(3)
-    # a confirmação do próprio Fechar: "já foram liberados anteriormente e continuarão constando nos relatórios... Confirma?"
-    m, _ = pergunta_na_frente(principal)
-    if m and norm(texto(m)) == 'confirmacao':
-        b = next((c for c in filhos(m) if norm(texto(c).replace('&', '')) == 'sim'), None)
-        if b:
-            clique('Sim na confirmação de fechar o 00456')
-            win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
-            time.sleep(3)
-
-
 def fechar_lote(principal):
     barra = barra_do_lote(principal)
     if not barra:
@@ -320,7 +295,6 @@ def fechar_lote(principal):
         fim(ok=False, erro='há um lote aberto e não achei o Fechar dele')
     clicar_em(principal, *barra['fechar'], 'Fechar o lote')
     time.sleep(2.5)
-    sim_do_00456(principal)
     m, t = pergunta_na_frente(principal)
     if m:
         # não responde sem saber o que é: fotografa, diz o texto e deixa a pergunta na tela
