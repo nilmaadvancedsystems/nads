@@ -59,7 +59,7 @@ O Vitor chama de **"importar"** (o Contábil recebe as notas); no Fiscal, o bot�
 - **O nome do lote (Vitor, 07/12/2026):** `ENTRADAS 10/2026`, o tipo e o mês/ano. Ele confirmou o das entradas; para os outros, seguir o mesmo jeito (`SAIDAS 10/2026`, `PRESTADOS 10/2026`, `TOMADOS 10/2026`) e dizer o nome a ele antes do primeiro.
 - ⚠️ **A ordem para reimportar (Vitor, 07/12/2026):** 1) apagar o lote antigo no Contábil, 2) desmarcar, 3) importar. Sem apagar, as notas podem dobrar. O robô ainda não apaga lote no Contábil: quem apaga é o Vitor, e só depois do "apaguei" dele vão os pedidos de desmarcar e importar (sempre dois pedidos).
 - **Situação (07/12/2026):** os dois já rodaram de verdade na 287 (Entradas de 10/2026, menos de 1 min cada): "Movimento desmarcado com sucesso!" e o lote 00421 ENTRADAS 10/2026, aberto. Saídas, prestados e tomados ainda não rodaram.
-- **Conferir o lote no Contábil, sem gravar:** `razaoConta` com `soConsultar: true` e `lancamento: { acao: 'explorarLote', lote: 'ENTRADAS 10' }`. Volta como "erro" de propósito, com a foto da lista em `partes/foto`. Serve para ver se o lote antigo foi apagado e se o novo entrou uma vez só.
+- **Conferir o lote no Contábil, sem gravar:** `razaoConta` com `soConsultar: true` e `lancamento: { acao: 'explorarLote', lote: 'ENTRADAS 10' }`. Volta como "erro" de propósito, com a foto da lista em `partes/foto`. Serve para ver se o lote antigo foi apagado e se o novo entrou uma vez só. Para ver o ano inteiro, `lote: '/2026'` (Vitor, 16/12/2026; a lista vai até o pé da tela, uns 26 lotes) e `lote: '/2026>'` para o fim da lista (rola antes da foto). Lote exportado sem liberar fica aberto e não aparece no balancete nem no razão.
 
 ## DP
 

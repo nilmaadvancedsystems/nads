@@ -1162,11 +1162,14 @@ def explorar_lote(h):
     foto_lotes = ''
     if nova:
         # com lote (07/12/2026): pesquisa pela descrição e devolve a foto da lista (antes de reimportar, o lote antigo ainda está lá?)
-        cx = caixa_em(nova, 702, 88) if LANC.get('lote') else None
+        # ">" no fim do texto = mostrar o fim da lista (rola com a rodinha antes da foto)
+        texto = str(LANC.get('lote') or '')
+        rolar, texto = texto.endswith('>'), texto.rstrip('>')
+        cx = caixa_em(nova, 702, 88) if texto else None
         if cx:
-            passo('pesquisando o lote "' + LANC['lote'] + '"')
+            passo('pesquisando o lote "' + texto + '"')
             clicar(cx, 'pesquisa do lote')
-            keyboard.send_keys(_teclas(LANC['lote']) + '{ENTER}', pause=0.03, with_spaces=True)
+            keyboard.send_keys(_teclas(texto) + '{ENTER}', pause=0.03, with_spaces=True)
             time.sleep(2.5)
         # a lista esticada até o pé da tela (Vitor, 16/12/2026: "usa o scroll ou digita só /2026"): os 40 lotes do ano numa foto só
         try:
@@ -1175,6 +1178,10 @@ def explorar_lote(h):
             time.sleep(1.2)
         except Exception as e:
             diag('a lista dos lotes não esticou: ' + str(e)[:120])
+        if rolar:
+            l, t, r_, b = win32gui.GetWindowRect(nova)
+            mouse.scroll(coords=((l + r_) // 2, (t + b) // 2), wheel_dist=-60)   # a rodinha só rola, não escolhe nada
+            time.sleep(1.2)
         contar_tela(nova, 'o que a lupa abriu')
         try:
             import alterdata_tela
