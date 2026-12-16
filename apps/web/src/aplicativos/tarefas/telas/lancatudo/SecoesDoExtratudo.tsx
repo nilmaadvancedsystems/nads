@@ -58,15 +58,15 @@ export function LateralDoExtratudo({ vm, secao, setSecao }: { vm: Vm; secao: Sec
 export function PlanoDeContas({ vm }: { vm: Vm }) {
   const [busca, setBusca] = useState('');
   const q = busca.trim().toLowerCase();
-  // os grupos (sintéticas) recolhem as contas de baixo (16/12/2026: "tem que ter como recolher uma conta"): pela classificação,
-  // a que começa com a do grupo é dele; na busca, tudo aberto
+  // os grupos (sintéticas) recolhem as contas de baixo (16/12/2026: "tem que ter como recolher uma conta"; "botão de esconder, por
+  // exemplo esconder esses clientes"): pelos grupos de cima de cada conta (os pais do plano, com ou sem classificação); na busca,
+  // tudo aberto
   const [recolhidos, setRecolhidos] = useState<Set<string>>(new Set());
-  const debaixo = (filho: string, pai: string) => filho.length > pai.length && filho.startsWith(pai);
   const linhas = useMemo(() => (q ? vm.linhasDoPlano.filter(l => (l.codigo + ' ' + l.classificacao + ' ' + l.nome).toLowerCase().includes(q))
-    : vm.linhasDoPlano.filter(l => ![...recolhidos].some(c => debaixo(l.classificacao, c)))), [vm.linhasDoPlano, q, recolhidos]);
-  const temFilhos = (c: string) => vm.linhasDoPlano.some(l => debaixo(l.classificacao, c));
+    : vm.linhasDoPlano.filter(l => !l.pais.some(p => recolhidos.has(p)))), [vm.linhasDoPlano, q, recolhidos]);
+  const temFilhos = (codigo: string) => !!vm.linhasDoPlano.find(l => l.codigo === codigo)?.temFilhos;
   const alternar = (c: string) => setRecolhidos(r => { const n = new Set(r); if (n.has(c)) n.delete(c); else n.add(c); return n; });
-  const grupos = vm.linhasDoPlano.filter(l => l.sintetica && temFilhos(l.classificacao)).map(l => l.classificacao);
+  const grupos = vm.linhasDoPlano.filter(l => l.sintetica && l.temFilhos).map(l => l.codigo);
   if (!vm.linhasDoPlano.length) return <Vazio icone="list" titulo="Sem plano de contas" texto="A empresa ainda não tem plano de contas no Cadastro. Importe no Cadastro da empresa." />;
   return (
     <div className="lt-pagina">
@@ -78,21 +78,21 @@ export function PlanoDeContas({ vm }: { vm: Vm }) {
         <span className="tarefas-barra-espaco" />
         <span className="hint">{linhas.length} de {vm.linhasDoPlano.length} contas</span>
         {!q && <button type="button" className="btn btn-outline" onClick={() => setRecolhidos(r => (r.size ? new Set() : new Set(grupos)))}>
-          <Icone nome={recolhidos.size ? 'caretDown' : 'chevronRight'} />{recolhidos.size ? 'Abrir tudo' : 'Recolher tudo'}</button>}
+          <Icone nome={recolhidos.size ? 'caretDown' : 'chevronRight'} />{recolhidos.size ? 'Mostrar tudo' : 'Esconder as contas'}</button>}
       </div>
       <div className="table-wrap" style={{ maxHeight: 'none' }}>
         <table className="table-compact">
           <thead><tr><th style={{ width: 90 }}>Conta</th><th style={{ width: 160 }}>Classificação</th><th style={{ width: 60 }}>Tipo</th><th>Descrição</th></tr></thead>
           <tbody>
             {linhas.slice(0, 400).map(l => (
-              <tr key={l.codigo + l.classificacao} className={l.sintetica ? 'lt-plano-sintetica' + (!q && temFilhos(l.classificacao) ? ' lt-plano-grupo' : '') : undefined}
-                onClick={l.sintetica && !q && temFilhos(l.classificacao) ? () => alternar(l.classificacao) : undefined}
-                title={l.sintetica && !q && temFilhos(l.classificacao) ? (recolhidos.has(l.classificacao) ? 'Abrir o grupo' : 'Recolher o grupo') : undefined}>
+              <tr key={l.codigo + l.classificacao} className={l.sintetica ? 'lt-plano-sintetica' + (!q && temFilhos(l.codigo) ? ' lt-plano-grupo' : '') : undefined}
+                onClick={l.sintetica && !q && temFilhos(l.codigo) ? () => alternar(l.codigo) : undefined}
+                title={l.sintetica && !q && temFilhos(l.codigo) ? (recolhidos.has(l.codigo) ? 'Mostrar as contas do grupo' : 'Esconder as contas do grupo') : undefined}>
                 <td className="num">{l.codigo}</td>
                 <td className="num">{l.classificacao}</td>
                 <td>{l.sintetica ? 'S' : 'A'}</td>
                 <td className="lt-plano-nome-pagina">
-                  {l.sintetica && !q && temFilhos(l.classificacao) ? <Icone nome={recolhidos.has(l.classificacao) ? 'chevronRight' : 'caretDown'} className="lt-plano-seta" /> : <LogoDaConta nome={l.sintetica ? "" : l.nome} vaga />}{l.nome}
+                  {l.sintetica && !q && temFilhos(l.codigo) ? <Icone nome={recolhidos.has(l.codigo) ? 'chevronRight' : 'caretDown'} className="lt-plano-seta" /> : <LogoDaConta nome={l.sintetica ? "" : l.nome} vaga />}{l.nome}
                 </td>
               </tr>
             ))}
