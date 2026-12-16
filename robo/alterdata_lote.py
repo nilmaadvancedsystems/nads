@@ -168,6 +168,22 @@ def responder_nao(principal):
             time.sleep(1)
 
 
+def pergunta_na_frente(principal):
+    """(janela, texto) do aviso/pergunta do Contábil, ou (None, ''). O texto vem pelo UI Automation (o rótulo não tem janela)."""
+    m = next((h for h in janelas(principal) if classe(h) in ('TMessageForm', '#32770', 'TfrmMensagem')), None)
+    if not m:
+        return None, ''
+    partes = [texto(m)] + [texto(c) for c in filhos(m)]
+    try:
+        for e in Desktop(backend='uia').window(handle=m).descendants():
+            n = (e.window_text() or '').strip()
+            if n and n not in partes:
+                partes.append(n)
+    except Exception:
+        pass
+    return m, ' / '.join(p for p in partes if p)
+
+
 def abrir_tela(principal):
     """Lançamentos › Abrir, a tela "Abertura de Lançamentos" com a empresa pedida."""
     w = da_classe(principal, 'TfrmDlgAbertLote')
@@ -268,7 +284,12 @@ def fechar_lote(principal):
         fim(ok=False, erro='há um lote aberto e não achei o Fechar dele')
     clicar_em(principal, *barra['fechar'], 'Fechar o lote')
     time.sleep(2.5)
-    responder_nao(principal)
+    m, t = pergunta_na_frente(principal)
+    if m:
+        # não responde sem saber o que é: fotografa, diz o texto e deixa a pergunta na tela
+        diag('ao fechar o lote, o Contábil perguntou: ' + t)
+        fotografar('pergunta')
+        fim(ok=False, erro='ao fechar o lote o Contábil perguntou: ' + t + ' (não respondi)')
     time.sleep(1)
 
 
