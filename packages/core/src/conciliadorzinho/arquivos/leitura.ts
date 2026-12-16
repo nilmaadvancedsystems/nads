@@ -33,15 +33,40 @@ function linhasCruas(buf: ArrayBuffer): unknown[][] | null {
 const arred = (n: number) => Math.round(n * 100) / 100;
 
 /**
+ * O relatório de vendas da Rede como ele sai do portal (16/12/2026, o Vitor: "faz ele ler esse tipo de arquivo"): as colunas
+ * pelo nome na primeira linha, a data da venda, o valor atualizado e o total das taxas descontadas. Só entra a venda que valeu
+ * (aprovada ou Pix pago); negada, expirada e desfeita ficam de fora. Os nomes são comparados pelo começo, sem os acentos do fim,
+ * porque o CSV sem BOM os traz trocados. null = o arquivo não é esse relatório.
+ */
+function colunasDaRede(cabecalho: unknown[]): { data: number; bruto: number; taxa: number; status: number } | null {
+  const nomes = cabecalho.map(v => String(v ?? '').replace(/^\uFEFF|^ï»¿/, '').trim().toLowerCase());
+  const col = (inicio: string) => nomes.findIndex(n => n.startsWith(inicio));
+  const c = { data: col('data da venda'), bruto: col('valor da venda atualizado'), taxa: col('valor total das taxas descontadas'), status: col('status da venda') };
+  return Object.values(c).every(i => i >= 0) ? c : null;
+}
+
+const VENDA_QUE_VALE = /^(aprovada|pago|paga)$/i;
+
+/** As linhas do extrato já como [data, bruto, taxa]: as do relatório da Rede, ou as três primeiras colunas. */
+function dataBrutoTaxa(rows: unknown[][]): unknown[][] {
+  const rede = colunasDaRede(rows[0] || []);
+  if (!rede) return rows;
+  return rows.slice(1)
+    .filter(r => VENDA_QUE_VALE.test(String(r?.[rede.status] ?? '').trim()) && (lerNumeroFlexivel(r[rede.bruto]) ?? 0) !== 0)
+    // o Pix sem tarifa vem com a taxa em branco
+    .map(r => [r[rede.data], r[rede.bruto], lerNumeroFlexivel(r[rede.taxa]) ?? 0]);
+}
+
+/**
  * Extrato da bandeira: coluna A = Data, B = Valor Bruto, C = Valor da Taxa (sem cabeçalho fixo:
- * linha que não tem data e os dois números é ignorada). Devolve os lançamentos por data e o mês
+ * linha que não tem data e os dois números é ignorada), ou o relatório de vendas da Rede. Devolve os lançamentos por data e o mês
  * com mais lançamentos (empate: o que aparece primeiro). null = arquivo ilegível ou sem lançamento.
  */
 export function lerExtrato(buf: ArrayBuffer): { transacoes: Transacao[]; mes: Mes } | null {
   const rows = linhasCruas(buf);
   if (!rows) return null;
   const tx: Transacao[] = [];
-  for (const r of rows) {
+  for (const r of dataBrutoTaxa(rows)) {
     const row = r || [];
     const d = lerDataFlexivel(row[0]);
     const bruto = lerNumeroFlexivel(row[1]);
