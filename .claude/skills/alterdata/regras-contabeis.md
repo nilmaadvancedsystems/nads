@@ -191,4 +191,4 @@ Todos os serviços tomados levam o lançamento automático **527**, menos os da 
 - Lado **em branco**, ou com um nome estranho sem código de conta: pôr a **Caixa (10101)** nele e liberar o lote. "Caso aconteça de novo, jogue caixa."
 - **Não preencher a conta no cadastro do lançamento automático**: o lado em branco é conta variável (nas coisas a prazo entra a do cliente ou fornecedor); com a conta no cadastro, fica só aquela.
 - Avisar quando o Caixa deixar o fornecedor devedor (a baixa sem o crédito da compra) ou quando o lançamento ficar ao contrário de um recebimento.
-
+- **Lote aberto não deixa alterar:** com o lote aberto e sem liberar, o lançamento fica "em uso" e o duplo clique na consulta só dá "Informação". Liberar o lote (nunca Fechar) antes de alterar pela consulta, ou alterar dentro do próprio lote (duplo clique no lançamento) e liberar.
