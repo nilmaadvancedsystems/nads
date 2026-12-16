@@ -70,6 +70,11 @@ export function JanelaExtratosPgdas({ fechar }: { fechar: () => void }) {
               <Icone nome="envelope" width={16} height={16} />Enviar (teste){vm.paraEnviar ? ' · ' + vm.paraEnviar : ''}
             </BotaoAcao>
           </div>
+          {comPdf > vm.paraEnviar && (
+            <p className="hint dp-lote-texto">
+              {comPdf - vm.paraEnviar === 1 ? '1 relatório fica' : comPdf - vm.paraEnviar + ' relatórios ficam'} de fora do envio: o cliente não foi achado no Cadastro pelo CNPJ. Confira o CNPJ no Cadastro da empresa.
+            </p>
+          )}
           <div className="table-wrap">
             <table className="dp-tabela dp-tabela-guias">
               <thead>
