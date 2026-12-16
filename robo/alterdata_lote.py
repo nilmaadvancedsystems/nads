@@ -7,6 +7,7 @@
 import ctypes
 import json
 import os
+import re
 import sys
 import time
 import unicodedata
@@ -14,7 +15,7 @@ import unicodedata
 import win32api
 import win32con
 import win32gui
-from pywinauto import keyboard, mouse
+from pywinauto import Desktop, keyboard, mouse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # o -I tira a pasta do roteiro do caminho
 import alterdata_abrir as abrir  # noqa: E402
@@ -229,44 +230,72 @@ def buscar_lote(w):
     fotografar('busca')
 
 
-def entrar_no_lote(principal, w):
-    """Duplo clique na primeira linha da grade: a tela do lote."""
-    grade = next((c for c in filhos(w) if classe(c) == 'TcxGrid' and win32gui.IsWindowVisible(c)), None)
-    if not grade:
-        fim(ok=False, erro='não achei a grade dos lotes')
-    x0, y0, _, _ = win32gui.GetWindowRect(grade)
-    antes = set(janelas(principal))
+def barra_do_lote(principal):
+    """A barra da tela do lote (só com um lote aberto): {'liberar', 'fechar', 'apagar lote'...}. Os nomes só valem na linha do
+    "Apagar Lote": o "Fechar" da janela do Contábil fica de fora."""
+    els = []
+    for e in Desktop(backend='uia').window(handle=principal).descendants():
+        try:
+            n = norm(e.window_text().replace('&', ''))
+            if n in ('apagar lote', 'liberar', 'fechar', 'cancelar', 'editar') and e.is_visible():
+                r = e.rectangle()
+                els.append((n, (r.left + r.right) // 2, (r.top + r.bottom) // 2))
+        except Exception:
+            pass
+    apagar = next((x for x in els if x[0] == 'apagar lote'), None)
+    if not apagar:
+        return {}
+    return {n: (x, y) for n, x, y in els if abs(y - apagar[2]) < 40}
+
+
+def campos_do_lote(principal, barra):
+    """O número e o nome do lote aberto: as caixas logo abaixo da barra."""
+    y_barra = barra['apagar lote'][1]
+    caixas = [c for c in filhos(principal) if win32gui.IsWindowVisible(c) and classe(c) == 'TcxTextEdit' and 0 <= meio(c)[1] - y_barra < 70]
+    cod = next((c for c in caixas if re.match(r'^[0-9]{5}$', texto(c).strip())), None)
+    if not cod:
+        return '', '', None
+    resto = [c for c in caixas if c != cod and meio(c)[0] > meio(cod)[0]]
+    nome = max(resto, key=lambda c: win32gui.GetWindowRect(c)[2] - win32gui.GetWindowRect(c)[0]) if resto else None
+    return texto(cod).strip(), texto(nome).strip() if nome else '', nome
+
+
+def fechar_lote(principal):
+    barra = barra_do_lote(principal)
+    if not barra:
+        return
+    if 'fechar' not in barra:
+        fim(ok=False, erro='há um lote aberto e não achei o Fechar dele')
+    clicar_em(principal, *barra['fechar'], 'Fechar o lote')
+    time.sleep(2.5)
+    responder_nao(principal)
+    time.sleep(1)
+
+
+def abrir_lote(principal, w):
+    """O Ok da tela de abertura abre o lote que a busca marcou; o número e o nome são conferidos na tela do lote."""
+    ok = next((c for c in filhos(w) if win32gui.IsWindowVisible(c) and norm(texto(c).replace('&', '')) == 'ok'), None)
+    if not ok:
+        fim(ok=False, erro='não achei o Ok da tela de abertura')
     passo('abrindo o lote ' + LOTE)
-    clicar_em(w, x0 + 260, y0 + 130, 'duplo clique no lote', duplo=True)
-    lote = None
-    limite = time.time() + 25
-    while time.time() < limite and not lote:
-        time.sleep(.6)
-        lote = next((h for h in janelas(principal) if h not in antes and classe(h) not in ('TMessageForm', '#32770')), None)
-        if any(classe(h) in ('TMessageForm', '#32770') and h not in antes for h in janelas(principal)):
-            fotografar('aviso')
-            responder_nao(principal)
-    time.sleep(3)
-    if lote and win32gui.IsWindow(lote):
-        descrever(lote, 'o lote aberto')
-    else:
-        descrever(w, 'o lote não abriu')
-    fotografar('lote')
-    return lote
-
-
-def fechar_tudo(principal, w, lote):
-    """Sai sem mudar nada: o Fechar do lote e o Cancelar da tela de abertura."""
-    for tela_, nomes in ((lote, ('fechar',)), (w, ('cancelar',))):
-        if not tela_ or not win32gui.IsWindow(tela_) or not win32gui.IsWindowVisible(tela_):
-            continue
-        b = next((c for c in filhos(tela_) if win32gui.IsWindowVisible(c) and norm(texto(c).replace('&', '')) in nomes), None)
-        if not b:
-            diag('sem o botão ' + nomes[0] + ' em ' + classe(tela_) + ': deixei aberta')
-            continue
-        clicar_em(tela_, *meio(b), nomes[0])
-        time.sleep(2)
+    clicar_em(w, *meio(ok), 'Ok (abrir o lote)')
+    barra = {}
+    limite = time.time() + 60
+    while time.time() < limite and not barra:
+        time.sleep(1.5)
         responder_nao(principal)
+        barra = barra_do_lote(principal)
+    if not barra:
+        fotografar('nao-abriu')
+        fim(ok=False, erro='o lote não abriu')
+    time.sleep(2)
+    cod, nome, caixa_nome = campos_do_lote(principal, barra)
+    diag('na tela: lote ' + cod + ' "' + nome + '"; barra: ' + ', '.join(barra))
+    fotografar('lote')
+    if cod != LOTE.zfill(5) or (NOME and norm(nome) != norm(NOME)):
+        fechar_lote(principal)
+        fim(ok=False, erro='o lote que abriu é o ' + (cod or '?') + ' "' + nome + '", não o ' + LOTE.zfill(5) + (' "' + NOME + '"' if NOME else '') + ' (só abri e fechei)')
+    return barra, caixa_nome
 
 
 try:
@@ -282,10 +311,11 @@ try:
     proc.trazer_para_frente(principal)
     time.sleep(.6)
 
+    fechar_lote(principal)   # um lote que ficou aberto de antes
     w = abrir_tela(principal)
     buscar_lote(w)
-    lote = entrar_no_lote(principal, w)
-    fechar_tudo(principal, w, lote)
+    abrir_lote(principal, w)
+    fechar_lote(principal)
     fim(ok=True, visto=True)
 except SystemExit:
     raise
