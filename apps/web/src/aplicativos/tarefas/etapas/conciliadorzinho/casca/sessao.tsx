@@ -68,6 +68,8 @@ export function conciliarTudo(e: Estado): ResultadoConciliacao {
 
 interface Sessao {
   empresa: { nome: string; codigo: number | null };
+  /** os meses ('aaaa-mm') do período da Tarefa: o que o botão Vitor das vendas puxa */
+  meses: readonly string[];
   rota: string;
   etapa: IdEtapa;
   lista: Etapa[];
@@ -100,7 +102,7 @@ export function useSessao(): Sessao {
 }
 
 // dentro da etapa Vendas no cartão da Tarefa (Vitor, 06/11/2026): a etapa aberta fica aqui, sem endereço próprio
-export function SessaoProvider({ empresa, rota, children }: { empresa: { nome: string; codigo: number | null }; rota: string; children: ReactNode }) {
+export function SessaoProvider({ empresa, rota, meses = [], children }: { empresa: { nome: string; codigo: number | null }; rota: string; meses?: readonly string[]; children: ReactNode }) {
   const [etapa, setEtapa] = useState<IdEtapa>('bandeiras');
   const { toast } = useRetorno();
   const [estado, setEstado] = useState<Estado>(INICIAL);
@@ -138,7 +140,7 @@ export function SessaoProvider({ empresa, rota, children }: { empresa: { nome: s
   useEffect(() => { aquecerLeitor(); return fecharLeitor; }, []);
 
   const s: Sessao = {
-    empresa, rota, etapa, lista, estado, acompanhar,
+    empresa, meses, rota, etapa, lista, estado, acompanhar,
     mudar: f => setEstado(f),
     irPara, podeAbrir, definirEtapa: setEtapa,
     proxima: () => { const i = indice(etapa); if (i >= 0 && i < lista.length - 1) abrir(lista[i + 1].id); },

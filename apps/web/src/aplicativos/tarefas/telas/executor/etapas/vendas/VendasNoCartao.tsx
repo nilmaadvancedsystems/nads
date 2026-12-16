@@ -55,7 +55,7 @@ export function VendasNoCartao() {
   const rota = empresas.rotaDaEmpresa({ ...empresa, regime: '' });
   return (
     // key = empresa: trocar de empresa começa do zero (nada é guardado)
-    <SessaoProvider key={rota} empresa={empresa} rota={rota}>
+    <SessaoProvider key={rota} empresa={empresa} rota={rota} meses={e.periodo?.length ? e.periodo : e.meses}>
       <TopoProvider>
         <Pagina />
       </TopoProvider>
