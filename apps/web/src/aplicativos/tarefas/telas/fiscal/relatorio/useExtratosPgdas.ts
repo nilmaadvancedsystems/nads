@@ -8,6 +8,7 @@ import { formatos, tarefas as t } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { EMAIL_DO_TESTE, periodoIso, type ItemParaEnviar, type LotePgdas } from '../../../dados/envioPgdas';
+import { dadosDaEmpresaNoEntregas } from '../../../dados/fonte';
 import { useEnvioPgdas, useRepo, useTodosOsCadastros } from '../../../dados/repo';
 import { desenharRelatorioPgdas } from '../partes/relatorioPgdasPdf';
 import { textoDoExtratoPgdas } from '../partes/textoDoExtratoPgdas';
@@ -60,17 +61,30 @@ export function useExtratosPgdas() {
     return envio.acompanhar(loteId, setLote);
   }, [loteId, envio]);
 
+  // o CNPJ de cada cliente: o do cadastro do Entregas (todos os clientes têm; 16/12/2026, a DORNAS não era achada só pelo
+  // Cadastro do nads, onde o CNPJ é opcional) e, como reserva, o do Cadastro do nads. Lido uma vez por sessão.
+  const [documentos, setDocumentos] = useState<ReadonlyMap<number, string>>(new Map());
+  useEffect(() => {
+    let vale = true;
+    void dadosDaEmpresaNoEntregas().then(m => {
+      if (vale) setDocumentos(new Map([...m].map(([codigo, d]) => [codigo, String(d.documento || '').replace(/\D/g, '')] as const)));
+    });
+    return () => { vale = false; };
+  }, []);
+
   // o CNPJ (14 dígitos, e o básico de 8 como segunda chance: o extrato traz o do estabelecimento) → o cliente do escritório
   const porCnpj = new Map<string, { codigo: number; nome: string; email: string }>();
   const porBasico = new Map<string, { codigo: number; nome: string; email: string }[]>();
   for (const emp of tarefas.listarEmpresas()) {
     if (emp.codigo == null) continue;
     const c = cadastros.porId.get(formatos.slug(emp.nome));
-    const cnpj = (c?.cnpj || '').replace(/\D/g, '');
-    if (cnpj.length !== 14) continue;
     const item = { codigo: emp.codigo, nome: emp.nome, email: (c?.contato?.email || '').trim().toLowerCase() };
-    porCnpj.set(cnpj, item);
-    porBasico.set(cnpj.slice(0, 8), [...(porBasico.get(cnpj.slice(0, 8)) || []), item]);
+    const cnpjs = new Set([documentos.get(emp.codigo) || '', (c?.cnpj || '').replace(/\D/g, '')].filter(x => x.length === 14));
+    for (const cnpj of cnpjs) {
+      porCnpj.set(cnpj, item);
+      const base = porBasico.get(cnpj.slice(0, 8)) || [];
+      if (!base.some(x => x.codigo === item.codigo)) porBasico.set(cnpj.slice(0, 8), [...base, item]);
+    }
   }
   const clienteDoCnpj = (cnpj: string) => {
     const d = cnpj.replace(/\D/g, '');
@@ -102,12 +116,18 @@ export function useExtratosPgdas() {
     }
   }
 
-  /** os que podem ir: com o PDF pronto e o cliente achado no Cadastro (o robô precisa do código) */
-  const paraEnviar = lista.filter(x => x.pdf && x.codigo > 0);
+  // o cliente é achado na hora de mostrar, não na leitura: o cadastro do Entregas pode chegar depois do extrato
+  const comCliente = lista.map(x => {
+    if (x.erro || !x.cnpj) return x;
+    const c = clienteDoCnpj(x.cnpj);
+    return { ...x, codigo: c?.codigo ?? 0, clienteNome: c?.nome ?? '', email: c?.email ?? '' };
+  });
+  /** os que podem ir: com o PDF pronto e o cliente achado pelo CNPJ (o robô precisa do código) */
+  const paraEnviar = comCliente.filter(x => x.pdf && x.codigo > 0);
   const andando = !!lote && ['enviando', 'disparar', 'disparando'].includes(lote.status);
 
   return {
-    lista,
+    lista: comCliente,
     lendo,
     paraEnviar: paraEnviar.length,
     /** o lote em andamento ou terminado (null = nenhum) */
