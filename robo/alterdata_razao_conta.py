@@ -1763,6 +1763,8 @@ def abrir_linha_que_bate(h, bate, oque, maximo=12):
             passo(oque + ': linha ' + str(n))
             ULTIMA_LINHA['n'] = n
             return f
+        if win32gui.GetClassName(f) == 'TMessageForm':
+            diag('linha ' + str(n) + ': ao abrir, o Contábil disse: ' + texto_da_mensagem(f))
         try:
             diag('linha ' + str(n) + ': ' + win32gui.GetClassName(f) + ' ' + json.dumps(_lido(f), ensure_ascii=False) + ' (não é o pedido)')
         except Exception:
