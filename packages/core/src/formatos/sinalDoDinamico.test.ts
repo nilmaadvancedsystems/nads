@@ -48,3 +48,50 @@ describe('o dinâmico com o sinal pela natureza de cada conta (a 49, 10/12/2026)
     expect(d.linhas.map(l => [l.classificacao, saldos(l).map(x => x || 0)])).toEqual(PLANO.map(p => [p[1], p[3]]));
   });
 });
+
+describe('os clientes com a mesma classificação e o sinal contrário ao dos grupos (16/12/2026)', () => {
+  // os grupos com o devedor negativo; as contas dos clientes, todas na mesma classificação, com o devedor positivo
+  const d = () => lerBalanceteDinamico([
+    ['Código', 'Classificação', 'Descrição', 'Saldo Anterior', '01/2026', '02/2026'],
+    ['1', '1', 'ATIVO', -100, -600, -900],
+    ['2', '1.1', 'ATIVO CIRCULANTE', -100, -600, -900],
+    ['101', '1.1.1', 'CAIXA', -100, -100, -100],
+    ['90000', '1.1.2', 'CLIENTES', 0, -500, -800],
+    ['5001', '1.1.2.001', 'CLIENTE A', 0, 197, 0],
+    ['5002', '1.1.2.001', 'CLIENTE B', 0, 303, 830],
+    ['5003', '1.1.2.001', 'CLIENTE C', 0, 0, -30],
+    ['30', '2', 'PASSIVO', 100, 600, 900],
+    ['31', '2.1', 'CAPITAL', 100, 600, 900],
+  ]);
+  const saldos = (codigo: string) => Object.values(d().linhas.find(l => l.codigo === codigo)!.saldos);
+
+  it('o cliente devedor fica positivo e o credor, negativo, como os grupos', () => {
+    expect(saldos('90000')).toEqual([500, 800]);
+    expect(saldos('5001')).toEqual([197, 0]);
+    expect(saldos('5002')).toEqual([303, 830]);
+    expect(saldos('5003')).toEqual([0, -30]);
+    expect(saldos('30')).toEqual([-600, -900]);
+  });
+});
+
+describe('muitos clientes na mesma classificação, com os dois sinais entre eles (a 450, 16/12/2026)', () => {
+  // 25 clientes devedores: 24 vêm positivos e um negativo, como o grupo
+  const clientes = Array.from({ length: 24 }, (_, i) => [String(5001 + i), '1.1.2.001', 'CLIENTE ' + i, 0, 100 + i, 200 + i]);
+  const total = (col: number) => clientes.reduce((t, c) => t + Number(c[col]), 0);
+  const d = lerBalanceteDinamico([
+    ['Código', 'Classificação', 'Descrição', 'Saldo Anterior', '01/2026', '02/2026'],
+    ['1', '1', 'ATIVO', 0, -(total(4) + 465), -total(5)],
+    ['90000', '1.1', 'CLIENTES', 0, -(total(4) + 465), -total(5)],
+    ...clientes.map(c => [c[0], '1.1.001', c[2], c[3], c[4], c[5]]),
+    ['6000', '1.1.001', 'CLIENTE DO OUTRO SINAL', 0, -465, 0],
+    ['30', '2', 'PASSIVO', 0, total(4) + 465, total(5)],
+  ]);
+  const saldos = (codigo: string) => Object.values(d.linhas.find(l => l.codigo === codigo)!.saldos);
+
+  it('todos devedores: positivos', () => {
+    expect(saldos('5001')).toEqual([100, 200]);
+    expect(saldos('5024')).toEqual([123, 223]);
+    expect(saldos('6000')).toEqual([465, 0]);
+    expect(saldos('30')[0]).toBeLessThan(0);
+  });
+});

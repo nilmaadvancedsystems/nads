@@ -118,8 +118,8 @@ export function lerBalanceteDinamico(rows: readonly (readonly unknown[])[]): Bal
   }
   // o dinâmico pela natureza ou todo invertido volta para o de sempre: devedor +, credor −
   const sinal = sinalDoDinamico(linhas.map(l => ({ classificacao: l.classificacao, descricao: l.descricao, valores: [l.saldoAnterior, ...Object.values(l.saldos)] })));
-  for (const l of linhas) {
-    if (sinal(l.classificacao) === 1) continue;
+  for (const [i, l] of linhas.entries()) {
+    if (sinal(l.classificacao, i) === 1) continue;
     l.saldoAnterior = -l.saldoAnterior || 0;
     for (const m of Object.keys(l.saldos)) l.saldos[m] = -l.saldos[m] || 0;
   }
