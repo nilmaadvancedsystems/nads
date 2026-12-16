@@ -53,6 +53,10 @@ export function criarRepoConferenciaFirestore(): RepoConferenciaFirestore {
 
   let dados: Record<string, c.Empresa> = {};
   let carregou = false;
+  // na primeira carga: o banco já respondeu; as empresas cujas notas ainda estão descendo; as que a tela pediu
+  let chegou = false;
+  const lendo = new Set<string>();
+  const pedidas = new Set<string>();
   /** as empresas que estão no banco mas não deu para ler (os pedaços não vieram): não se grava por cima delas */
   const naoLidas = new Set<string>();
   let ver = 0;
@@ -177,56 +181,98 @@ export function criarRepoConferenciaFirestore(): RepoConferenciaFirestore {
   // os eventos do banco, um de cada vez (ler os pedaços é assíncrono: a ordem dos eventos fica)
   let filaDeLer = Promise.resolve();
 
+  type Mudanca = { tipo: string; id: string; bruto: Record<string, unknown>; pendente: boolean };
+  const nomeDe = (m: Mudanca) => String(m.bruto.nome || m.id);
+
   onSnapshot(colecao, snap => {
     const mudancas = snap.docChanges().map(ch => ({ tipo: ch.type, id: ch.doc.id, bruto: ch.doc.data() as Record<string, unknown>, pendente: ch.doc.metadata.hasPendingWrites }));
-    filaDeLer = filaDeLer.then(() => aplicar(mudancas)).catch(err => avisar('Não consegui ler da nuvem: ' + (err?.message || err)));
+    filaDeLer = filaDeLer.then(() => (carregou ? aplicar(mudancas) : primeiraCarga(mudancas))).catch(err => avisar('Não consegui ler da nuvem: ' + (err?.message || err)));
   }, err => avisar('Não consegui conectar com a nuvem: ' + (err?.message || err)));
 
-  async function aplicar(mudancas: { tipo: string; id: string; bruto: Record<string, unknown>; pendente: boolean }[]) {
+  /** A empresa do documento, com as notas; null = os pedaços não vieram (fica a versão que já estava). */
+  async function lida(m: Mudanca): Promise<c.Empresa | null> {
+    const nome = nomeDe(m);
+    // a empresa cujos pedaços não deu para ler (faltou pedaço, ou a leitura falhou) não derruba as outras do lote: antes, o
+    // erro de uma descartava o lote inteiro da primeira carga, e a tela abria sem as empresas (31/10/2026)
+    let bruto: Record<string, unknown> | null = null;
+    try { bruto = await comAsNotas(m.id, m.bruto); } catch (err) { avisar('Não consegui ler "' + nome + '" da nuvem: ' + ((err as Error)?.message || err)); }
+    if (!bruto) { if (!dados[nome]) naoLidas.add(nome); return null; }
+    naoLidas.delete(nome);
+    return c.normalizarEmpresa({ ...(bruto as Partial<c.Empresa>), nome });
+  }
+
+  /**
+   * A primeira carga (16/12/2026: a aba Balancete da Importação ficava em branco): antes ela baixava as notas de todas as
+   * empresas, uma de cada vez, antes de mostrar qualquer uma. Quem não tem notas em pedaços entra na hora; as outras são
+   * lidas ao mesmo tempo, a que a tela pediu primeiro, e cada uma entra quando chega.
+   */
+  async function primeiraCarga(mudancas: Mudanca[]) {
+    const docs = mudancas.filter(m => m.tipo !== 'removed');
+    const grande = (m: Mudanca) => Object.keys((m.bruto.notasEmPartes || {}) as object).length > 0;
+    const grandes = docs.filter(grande);
+    for (const m of grandes) lendo.add(nomeDe(m));
+    const simples = await Promise.all(docs.filter(m => !grande(m)).map(lida));
+    dados = { ...dados, ...Object.fromEntries(simples.filter((e): e is c.Empresa => !!e).map(e => [e.nome, e])) };
+    chegou = true;
+    mudou();
+    const entrar = async (m: Mudanca) => {
+      const e = await lida(m);
+      if (e) dados = { ...dados, [e.nome]: e };
+      lendo.delete(nomeDe(m));
+      mudou();
+    };
+    await Promise.all(grandes.filter(m => pedidas.has(nomeDe(m))).map(entrar));
+    await Promise.all(grandes.filter(m => lendo.has(nomeDe(m))).map(entrar));
+    carregou = true;
+    for (const nome of Object.keys(c.SEED)) {
+      if (dados[nome] || naoLidas.has(nome)) continue;
+      const e = c.normalizarEmpresa({ ...structuredClone(c.SEED[nome]), nome });
+      dados[nome] = e;
+      gravar(e);
+    }
+    mudou();
+  }
+
+  async function aplicar(mudancas: Mudanca[]) {
     // só as empresas que mudaram (Vitor, 19/10/2026: "o nads está lerdo em outras máquinas"): antes, cada evento — até o
     // eco do próprio clique — recopiava e normalizava TODAS as empresas, com todas as notas; as outras ficam como estavam
     // (lendo os pedaços, a tela pode ter salvo outra coisa: no fim, só as que mudaram vão por cima do que está em `dados` agora)
     const atualizadas: Record<string, c.Empresa> = {};
     const removidas: string[] = [];
-    let mexeu = !carregou;
+    let mexeu = false;
     for (const m of mudancas) {
-      const nome = String(m.bruto.nome || m.id);
+      const nome = nomeDe(m);
       if (m.tipo === 'removed') { removidas.push(nome); naoLidas.delete(nome); mexeu = true; continue; }
       // o eco do que esta aba acabou de salvar: o salvar() já pôs a empresa em `dados`
       if (m.pendente && dados[nome]) continue;
-      // a empresa cujos pedaços não deu para ler (faltou pedaço, ou a leitura falhou) não derruba as outras do lote: antes, o
-      // erro de uma descartava o lote inteiro da primeira carga, e a tela abria sem as empresas (31/10/2026)
-      let bruto: Record<string, unknown> | null = null;
-      try { bruto = await comAsNotas(m.id, m.bruto); } catch (err) { avisar('Não consegui ler "' + nome + '" da nuvem: ' + ((err as Error)?.message || err)); }
-      if (!bruto) { if (!dados[nome]) naoLidas.add(nome); continue; }
-      naoLidas.delete(nome);
-      atualizadas[nome] = c.normalizarEmpresa({ ...(bruto as Partial<c.Empresa>), nome });
+      const e = await lida(m);
+      if (!e) continue;
+      atualizadas[nome] = e;
       mexeu = true;
     }
     if (!mexeu) return;
     const novo: Record<string, c.Empresa> = { ...dados, ...atualizadas };
     for (const nome of removidas) delete novo[nome];
     dados = novo;
-    if (!carregou) {
-      carregou = true;
-      for (const nome of Object.keys(c.SEED)) {
-        if (dados[nome] || naoLidas.has(nome)) continue;
-        const e = c.normalizarEmpresa({ ...structuredClone(c.SEED[nome]), nome });
-        dados[nome] = e;
-        gravar(e);
-      }
-    }
     mudou();
+  }
+
+  /** Já dá para abrir e gravar a empresa: tudo carregado, ou o banco já respondeu e as notas dela chegaram. */
+  function pronta(nome: string): boolean {
+    if (carregou) return true;
+    pedidas.add(nome);
+    return chegou && !lendo.has(nome);
   }
 
   return {
     exemplos: false,
     pronto: () => carregou,
+    pronta,
     listarEmpresas: () => c.montarListaEmpresas(c.CLIENTES, Object.keys(dados)),
     obter: nome => dados[nome] || null,
     empresaPelaRota: rota => c.empresaPelaRota(c.CLIENTES, Object.keys(dados), rota),
     salvar(e) {
-      if (!carregou) return; // antes da primeira carga, nunca grava
+      if (!pronta(e.nome)) return; // antes de a empresa ter carregado, nunca grava
       // a empresa que está no banco mas não foi lida (os pedaços não vieram): gravar seria pôr uma empresa vazia por cima
       // da de verdade (o useAplicar começa da empresaNova quando o obter não acha)
       if (naoLidas.has(e.nome) && !dados[e.nome]) { avisar('"' + e.nome + '" ainda não foi lida da nuvem: nada foi salvo. Atualize a página e tente de novo.'); return; }

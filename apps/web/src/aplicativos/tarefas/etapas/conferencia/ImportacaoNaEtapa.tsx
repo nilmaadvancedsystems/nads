@@ -4,7 +4,7 @@
 // Conferência (o mesmo banco dela), a sessão da empresa e o lugar das ações do topo (o "Reimportar"), como o
 // AppConciliaAi e a EmpresaAberta fazem.
 import { conferencia as c, formatos } from '@nads/core';
-import { useCarregando, useRetorno } from '@nads/ui';
+import { useCarregando, useRetorno, Vazio } from '@nads/ui';
 import { useEffect } from 'react';
 import { LugarDasAcoes, TopoProvider } from '../../../../comum/topo';
 import { paginaPorId } from './casca/navegacao';
@@ -27,9 +27,13 @@ export function ImportacaoNaEtapa({ nome, tipo, prestaServico, meses, codigo }: 
 function DaEmpresa({ nome, tipo, prestaServico, meses, codigo }: { nome: string; tipo: c.PaginaImportacao; prestaServico: boolean | null; meses?: readonly string[]; codigo?: number | null }) {
   const repo = useRepo();
   useVersaoDoRepo();
-  useCarregando(!repo.pronto());
-  if (!repo.pronto()) return null;
   const achada = repo.empresaPelaRota(formatos.slug(nome));
+  // só a empresa aberta precisa ter chegado (as outras terminam de carregar por trás); enquanto isso, diz que está carregando
+  // em vez de ficar em branco (Vitor, 16/12/2026: "corrige esse bug")
+  const nomeDela = achada?.nome || nome;
+  const pronta = repo.pronta ? repo.pronta(nomeDela) : repo.pronto();
+  useCarregando(!pronta);
+  if (!pronta) return <Vazio compacto icone="clock" titulo="Carregando os dados da empresa…" />;
   const pagina = 'importacao/' + tipo;
   return (
     <SessaoProvider nome={achada?.nome || nome} rota={achada?.rota || formatos.slug(nome)} codigo={achada?.codigo ?? null} pagina={pagina}>

@@ -19,6 +19,8 @@ export interface RepoConferencia {
   readonly exemplos: boolean;
   /** Já carregou? Antes disso nada pode ser gravado (evita regravar empresa vazia). */
   pronto(): boolean;
+  /** Já dá para abrir e gravar ESTA empresa? No banco, ela pode chegar antes das outras (16/12/2026). Sem o método, vale o pronto. */
+  pronta?(nome: string): boolean;
   /** Lista da tela de entrada: as empresas da lista + as que já têm dado guardado. */
   listarEmpresas(): EmpresaDaLista[];
   /** Empresa pelo nome (null se nunca foi aberta). */
