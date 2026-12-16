@@ -12,7 +12,7 @@ export function Extrato({ bandeira }: { bandeira: cz.IdBandeira }) {
         <div className="import-box-row">
           <CampoArquivos id={'fExtrato-' + bandeira} aceitar={vm.aceitar} onEscolher={fs => { void vm.adicionar(fs); }} />
         </div>
-        <p className="hint">Colunas: Data, Valor Bruto e Valor da Taxa · .csv, .xls ou .xlsx · pode mandar vários arquivos.</p>
+        <p className="hint">Colunas: Data, Valor Bruto e Valor da Taxa, ou o relatório de vendas da Rede como ele sai do portal · .csv, .xls ou .xlsx · pode mandar vários arquivos.</p>
 
         {vm.falhas.length > 0 && (
           <Alerta titulo={vm.falhas.length === 1 ? 'Não foi possível ler um dos arquivos' : 'Não foi possível ler ' + vm.falhas.length + ' dos arquivos'} onFechar={vm.fecharFalhas}>

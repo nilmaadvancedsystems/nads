@@ -257,7 +257,9 @@ export function JanelaDaLinha({ vm, l }: { vm: Vm; l: Linha }) {
                 <div><span className="lt-dc lt-dc-c">C</span><b className="num">{j.credora.codigo || '—'}</b><span>{j.credora.nome || (j.credora.codigo ? 'fora do plano' : 'falta a conta')}</span></div>
               </div>
               <p className="lt-cad-hist">{j.r.codHistorico && <span className="lt-codhist num">{j.r.codHistorico}</span>}{j.r.historico.trim() || <i>sem histórico</i>}</p>
-              {j.fora ? <p className="lt-cad-aviso"><Icone nome="alert" />{l.situacao === 'no-razao' ? 'Já está no razão do mês: não vai de novo.' : 'Fora da exportação.'}</p>
+              {/* sem o aviso amarelo do "já está no razão" (16/12/2026: "pedi para remover esse aviso amarelo"): o selo no alto e o
+                  cartão do razão já dizem */}
+              {j.fora ? null
                 : j.problema ? <p className="lt-cad-aviso erro"><Icone nome="alert" />{j.problema}.</p>
                 // sem o "Falta a conta…" (16/12/2026: "tira essa parte"): o campo vazio e o "falta a conta" do D/C já dizem; o espaço vai para a nota
                 : j.faltam.length ? null
@@ -288,7 +290,8 @@ export function JanelaDaLinha({ vm, l }: { vm: Vm; l: Linha }) {
 
             {/* a nota fiscal ao lado, embaixo do cartão do Alterdata, na frente da regra (16/12/2026: "usa o espaço que sobrou para
                 associar uma nota"; "reduz o Vai para o Alterdata e coloca a nota fiscal à frente do Vira regra") */}
-            {!j.fora && <AssociarNota vm={vm} l={l} />}
+            {/* a nota em toda linha, também na que já está no razão (16/12/2026: "cadê a opção da nota") */}
+            <AssociarNota vm={vm} l={l} />
           </aside>
         </div>
       )}

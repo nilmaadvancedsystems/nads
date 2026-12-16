@@ -5,13 +5,14 @@
 // trocada na própria linha; o banco fixo), a data, o histórico e o valor; clicar na linha abre o "Lançamentos (Cadastramento)".
 // A conta também sai do plano de contas em árvore, como o eContador. Nas Regras, as regras e as contas aprendidas.
 // Só desenha: tudo vem dos ViewModels.
-import { lancatudo as lt, type empresas, type sci } from '@nads/core';
+import { lancatudo as lt, empresas as empresasCore, type empresas, type sci } from '@nads/core';
 import { LogoDaConta } from './LogoDaConta';
 import { BotaoIcone, Icone, LogoBanco, MenuSuspenso, Segmentado, SeletorMes, useCarregando, useRetorno, Vazio } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
 import { BotaoImportarNoAlterdata } from '../../../../comum/BotaoImportarNoAlterdata';
 import { useBaixarParaOSci } from '../../../../comum/useBaixarParaOSci';
-import { EmpresaDaBarra } from '../fiscal/partes/EmpresaDaBarra';
+import { TituloDoTopo } from '../../../../comum/topo';
+import { LogoInfinitus } from './LogoInfinitus';
 import { CartoesDoExtratudo } from './CartoesDoExtratudo';
 import { ComprovantesDoMes } from './ComprovantesDoMes';
 import { ExtratoDoMes } from './ExtratoDoMes';
@@ -20,9 +21,7 @@ import { useComprovantesDoLancatudo } from './useComprovantesDoLancatudo';
 import { JanelaDaLinha, JanelaDaRegra, JanelaDoPlano } from './Janelas';
 import { useLancatudo, type EmpresaDoLancatudo } from './useLancatudo';
 import { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
-import { TutorialDoLancatudo } from './TutorialDoLancatudo';
 import { useRazaoDoServidor } from './useRazaoDoServidor';
-import { useTutorialDoLancatudo } from './useTutorialDoLancatudo';
 
 type Vm = ReturnType<typeof useRegistroDoLancatudo>;
 type Entrada = ReturnType<typeof useLancatudo>;
@@ -47,18 +46,39 @@ export interface LigacaoComOMinimum {
  */
 export function Lancatudo({ pagina, minimum }: { pagina: string; minimum?: LigacaoComOMinimum }) {
   const entrada = useLancatudo();
-  if (!entrada.empresa) {
-    return (
-      <section className="lt">
-        <div className="tarefas-barra-topo"><EmpresaDaBarra vm={entrada} id="lt-empresas" /></div>
-        <div className="card lt-cartao">
-          <Vazio icone="landmark" titulo="Escolha a empresa"
-            texto="Depois o mês e a conta bancária: cada linha do extrato que o Extrator já leu vira um lançamento para o Alterdata, com a contrapartida pelas regras da empresa." />
-        </div>
-      </section>
-    );
-  }
+  // sem empresa: a lista das empresas para escolher (16/12/2026: "coloca como uma lista de empresas")
+  if (!entrada.empresa) return <ListaDeEmpresas entrada={entrada} />;
   return <EmpresaAberta key={entrada.empresa.codigo + '|' + entrada.competencia} empresa={entrada.empresa} entrada={entrada} pagina={pagina} minimum={minimum} />;
+}
+
+/** A entrada do Infinitus: a lista das empresas, com a busca pelo código ou pelo nome; um clique abre a empresa. */
+function ListaDeEmpresas({ entrada }: { entrada: Entrada }) {
+  const q = entrada.busca.trim();
+  const mostradas = q ? empresasCore.buscarEmpresas(entrada.lista, q) : entrada.lista;
+  return (
+    <section className="lt lt-no-minimum lt-entrada">
+      <div className="lt-entrada-topo">
+        <LogoInfinitus className="lt-entrada-logo" />
+        <label className="busca-curta lt-entrada-busca">
+          <Icone nome="search" />
+          <input type="text" autoFocus value={entrada.busca} onChange={e => entrada.setBusca(e.target.value)} placeholder="Empresa: código ou nome" aria-label="Buscar a empresa"
+            onKeyDown={e => { if (e.key === 'Enter' && mostradas[0]) entrada.escolher(mostradas[0]); if (e.key === 'Escape') entrada.setBusca(''); }} />
+        </label>
+        <span className="hint">{mostradas.length} {mostradas.length === 1 ? 'empresa' : 'empresas'}</span>
+      </div>
+      <div className="card lt-entrada-lista">
+        <div className="lt-entrada-cabeca" aria-hidden="true"><span>Código</span><span>Empresa</span><span /></div>
+        {mostradas.slice(0, 300).map(e => (
+          <button type="button" key={e.codigo} className="lt-entrada-item" onClick={() => entrada.escolher(e)}>
+            <b className="num">{e.codigo}</b>
+            <span className="lt-corta">{e.nome}</span>
+            <Icone nome="chevronRight" />
+          </button>
+        ))}
+        {!mostradas.length && <Vazio compacto icone="search" titulo="Nenhuma empresa com essa busca" />}
+      </div>
+    </section>
+  );
 }
 
 function EmpresaAberta({ empresa, entrada, pagina, minimum }: { empresa: EmpresaDoLancatudo; entrada: Entrada; pagina: string; minimum?: LigacaoComOMinimum }) {
@@ -78,26 +98,23 @@ function EmpresaAberta({ empresa, entrada, pagina, minimum }: { empresa: Empresa
   useCarregando(!vm.pronto);
   // as seções numa barra lateral, como o Mister (16/12/2026: "não tem side bar"); o link antigo das Regras abre nelas
   const [secao, setSecao] = useState<SecaoDoExtratudo>(pagina === 'regras' ? 'regras' : 'registro');
-  const regrasAbertas = secao === 'regras';
   // a linha do extrato marcada, vinda dos comprovantes
   const [linhaMarcada, setLinhaMarcada] = useState<string | null>(null);
   const irParaALinha = (chave: string) => { setLinhaMarcada(chave); setSecao('extrato'); };
   const rotuloDoBanco = (b: Vm['banco']) => b.nome + (b.conta ? ' ' + b.conta : '');
-  // o tutorial (18/11/2026): sozinho na primeira vez que a tela tem lançamentos; de novo pelo botão Tutorial
-  // no minimum, sem o tutorial: ele ensina a saída para o Alterdata (25/11/2026: "remove alterdata e coloca so sci")
-  const tutorial = useTutorialDoLancatudo(!minimum && vm.pronto && vm.linhas.length > 0 && !regrasAbertas);
+  // sem tutorial (16/12/2026: "remove esse tutorial")
   // o extrato, o razão e os comprovantes do mês aqui mesmo, numa janela só (18/11/2026: "tem que ter como adicionar o extrato
   // aqui ou puxar do drive"; "quero a opção de adicionar comprovantes"; "comprovantes e extratos na mesma tela")
   const comp = useComprovantesDoLancatudo(vm);
   return (
-    <section className="lt">
-      {tutorial.aberto && <TutorialDoLancatudo fechar={tutorial.fechar} />}
+    <section className="lt lt-no-minimum">
       {vm.linhaAberta && <JanelaDaLinha key={vm.linhaAberta.chave} vm={vm} l={vm.linhaAberta} />}
       {vm.regra && <JanelaDaRegra vm={vm} />}
       {vm.escolhendo && <JanelaDoPlano vm={vm} />}
       <div className="tarefas-barra-topo">
         <span className="lt-topo-escolhas" data-tut="lt-topo">
-        {!minimum && <EmpresaDaBarra vm={entrada} id="lt-empresas" />}
+        {/* no módulo próprio, a empresa fica no cabeçalho, ao lado do N, como no minimum (16/12/2026) */}
+        {!minimum && <TituloDoTopo titulo={empresa.codigo + ' · ' + empresa.nome} aoTrocar={entrada.trocarEmpresa} dicaDoTrocar={empresa.nome + ' · trocar de empresa'} />}
         <SeletorMes valor={entrada.competencia} onMudar={entrada.setCompetencia} rotulo="Competência" />
         <MenuSuspenso className="btn btn-outline lt-banco" titulo="A conta bancária" largura={280}
           rotulo={<><span className="lt-logo"><LogoBanco banco={vm.banco.marca || 'outro'} cor /></span>{rotuloDoBanco(vm.banco)}</>}
@@ -111,17 +128,15 @@ function EmpresaAberta({ empresa, entrada, pagina, minimum }: { empresa: Empresa
             <Icone nome="list" />Enviar aos Lançamentos{vm.linhasParaEnviar.length > 0 && <span className="menu-contador">{vm.linhasParaEnviar.length}</span>}
           </button>
         )}
-        {/* o Tutorial por último (18/11/2026: "tutorial fica por último") */}
-        {!minimum && vm.linhas.length > 0 && <button type="button" className="btn btn-ghost" onClick={tutorial.abrir} title="Ver o tutorial desta tela de novo"><Icone nome="ajuda" />Tutorial</button>}
       </div>
       {vm.erro && <p className="registro-dica registro-dica-erro lt-dica"><Icone nome="alert" />O banco recusou: {vm.erro}</p>}
       {vm.pronto && !vm.contaDoBanco && <ContaDoBanco vm={vm} rotulo={rotuloDoBanco(vm.banco)} />}
-      {vm.semPlano && <p className="registro-dica lt-dica"><Icone nome="ajuda" />A empresa ainda não tem plano de contas no Cadastro: o código da conta vale como for digitado, sem conferir.</p>}
+      {/* sem o aviso de "a empresa ainda não tem plano" (16/12/2026: "remove isso"): a seção Plano de contas já diz */}
       <div className="lt-com-lateral">
         <LateralDoExtratudo vm={vm} secao={secao} setSecao={setSecao} />
         <div className="lt-miolo">
           {secao === 'registro' && <Lancamentos vm={vm} irParaOMes={entrada.setCompetencia} abrirExtrato={() => setSecao('extrato')} verComprovante={comp.ver} servidor={servidor} soSci={!!minimum} />}
-          {secao === 'extrato' && <ExtratoLimpo vm={vm} marcada={linhaMarcada} importar={<div className="card lt-pagina-cartao"><div className="card-head"><h3>Importar e conferir · {vm.rotuloDoMes.toLowerCase()}</h3></div><ExtratoDoMes empresa={empresa} competencia={vm.competencia} /></div>} />}
+          {secao === 'extrato' && <ExtratoLimpo vm={vm} marcada={linhaMarcada} importar={<><h4 className="lt-importar-titulo">Importar e conferir · {vm.rotuloDoMes.toLowerCase()}</h4><ExtratoDoMes empresa={empresa} competencia={vm.competencia} /></>} />}
           {secao === 'comprovantes' && <div className="card lt-pagina-cartao"><div className="card-head" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><h3 style={{ marginRight: 'auto' }}>Comprovantes de {vm.rotuloDoMes.toLowerCase()} · {vm.banco.nome}{vm.banco.conta ? ' ' + vm.banco.conta : ''}</h3>
             <button type="button" className="btn btn-outline" disabled={!vm.linhas.length} title={vm.linhas.length ? 'Comprovantes fictícios, um para cada linha do extrato' : 'Sem extrato neste mês'}
               onClick={() => { const n = comprovantesDeTeste(vm); aviso({ tom: n ? 'ok' : 'info', titulo: n ? n + ' comprovantes de teste' : 'Nada novo', texto: n ? 'Cada um casa com uma linha do extrato: o favorecido e o CNPJ aparecem no Registro.' : 'Os comprovantes de teste já estão no mês.' }); }}>

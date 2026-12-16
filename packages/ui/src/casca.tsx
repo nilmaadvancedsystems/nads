@@ -406,10 +406,10 @@ export function Casca(p: {
                 <button className={'drawer-item' + (a.ativo ? ' active' : '')} type="button" aria-current={a.ativo ? 'page' : undefined} data-app={a.id}
                     onClick={() => { fecharGaveta(); p.onAplicativo?.(a.id); }}>
                     {/* o minimum com o m da logo dele, na serifada pesada (25/11/2026: "Coloca o m de minimum, na logo do menu lateral") */}
-                    <span className={'drawer-app-icone' + (a.marca === 'minimum' || a.marca === 'infinitus' ? ' minimum' : a.marca ? ' marca' : '')} aria-hidden="true">
-                      {a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <span className="logo-minimum drawer-app-m">m</span> : a.marca === 'infinitus' ? <span className="logo-minimum drawer-app-m">i</span> : <Icone nome={a.icone} />}
+                    <span className={'drawer-app-icone' + (a.marca === 'minimum' ? ' minimum' : a.marca ? ' marca' : '')} aria-hidden="true">
+                      {a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <span className="logo-minimum drawer-app-m">m</span> : a.marca === 'infinitus' ? <Icone nome="infinito" /> : <Icone nome={a.icone} />}
                     </span>
-                    {a.nome}{a.contador && <span className="menu-contador drawer-contador">{a.contador}</span>}
+                    {a.marca === 'infinitus' ? <span className="logo-minimum nome-infinitus">{a.nome}</span> : a.nome}{a.contador && <span className="menu-contador drawer-contador">{a.contador}</span>}
                   </button>
                 {gavetaNova && <span className="drawer-acoes">
                   {fixado && total > 1 && (

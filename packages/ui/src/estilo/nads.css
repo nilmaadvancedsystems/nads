@@ -12149,9 +12149,9 @@ main.main:has(.lt) .content > *:first-child{margin-top:0;}
 #app main.main:has(.lt) .topbar[hidden] + .content,#app main.main:has(.lt) .content{padding-top:0;margin-top:0;}
 #app main.main:has(.lt) .lt > .tarefas-barra-topo:first-child{margin-top:8px;}
 #app main.main:has(.lt){padding-top:0;}
-#app main.main:has(.lt) .lt{margin-top:-14px;}
-html.natal #app main.main:has(.lt) .lt{margin-top:0;}
-#app main.main:has(.lt) .lt{margin-top:-34px;}
+#app main.main:has(.lt) .lt.lt-no-minimum{margin-top:-14px;}
+html.natal #app main.main:has(.lt) .lt.lt-no-minimum{margin-top:0;}
+#app main.main:has(.lt) .lt.lt-no-minimum{margin-top:-34px;}
 /* o plano da página reto, como o do Mister (16/12/2026: "tá torto ainda"): todos os nomes na mesma coluna; os grupos em negrito */
 .lt-plano-nome-pagina{padding-left:12px;white-space:nowrap;}
 .lt-plano-nome-pagina .lt-plano-logo{margin-right:10px;}
@@ -12337,6 +12337,64 @@ div.lt-cad-regra-topo > svg{width:18px;height:18px;flex:none;margin-top:2px;colo
 .lt-nota-ver-todas:hover svg{transform:translateX(2px);}
 .lt-nota-ver-todas:hover{text-decoration:underline;}
 .lt-notas-grande-cabeca .num{text-align:right;}
+/* a entrada do Infinitus (16/12/2026: "coloca como uma lista de empresas"): o nome, a busca e a lista; um clique abre a empresa */
+.lt-entrada{padding-top:24px;}
+.lt-entrada-topo{display:flex;align-items:center;gap:16px;margin-bottom:14px;}
+.lt-entrada-logo{font-size:30px;color:var(--ink);margin-right:8px;}
+.lt-entrada-busca{flex:0 1 420px;}
+.lt-entrada-topo .hint{margin:0 0 0 auto;}
+.lt-entrada-lista{padding:6px;}
+.lt-entrada-cabeca,.lt-entrada-item{display:grid;grid-template-columns:72px minmax(0,1fr) 20px;gap:14px;align-items:center;}
+.lt-entrada-cabeca{padding:8px 14px;font-size:var(--fs-12);color:var(--ink-muted);text-transform:uppercase;letter-spacing:.04em;}
+.lt-entrada-item{width:100%;padding:10px 14px;border:0;border-radius:8px;background:none;font:inherit;font-size:var(--fs-14);color:var(--ink);text-align:left;cursor:pointer;}
+.lt-entrada-item + .lt-entrada-item{border-top:1px solid var(--border-muted);}
+.lt-entrada-item:hover,.lt-entrada-item:focus-visible{background:color-mix(in srgb,var(--accent) 8%,transparent);outline:none;}
+.lt-entrada-item svg{width:16px;height:16px;color:var(--ink-muted);}
+.lt-entrada-item:hover svg{color:var(--accent);}
+/* a escolha do Drive (16/12/2026): o mês, deste banco ou todos, e os arquivos marcados */
+.modal.lt-janela.lt-janela-drive{max-width:620px;width:min(620px,100%);}
+.lt-drive-escolha{display:flex;flex-direction:column;gap:12px;padding:16px 20px;}
+.lt-drive-opcoes{display:flex;align-items:center;gap:10px;}
+.lt-drive-mes{display:inline-flex;align-items:center;gap:6px;text-transform:capitalize;}
+.lt-drive-todos{display:flex;align-items:center;gap:8px;font-size:var(--fs-13);color:var(--ink-muted);cursor:pointer;}
+.lt-drive-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:min(360px,50vh);overflow-y:auto;}
+.lt-drive-lista label{display:grid;grid-template-columns:auto 18px minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 10px;border:1px solid var(--border-muted);border-radius:8px;font-size:var(--fs-13);cursor:pointer;}
+.lt-drive-lista label:hover{border-color:var(--accent);}
+.lt-drive-lista label.ja{opacity:.6;cursor:default;}
+.lt-drive-lista .lt-corta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* os grupos do plano recolhem (16/12/2026) */
+.lt-plano-grupo{cursor:pointer;}
+.lt-plano-grupo:hover td{background:color-mix(in srgb,var(--accent) 6%,transparent);}
+.lt-plano-seta{width:16px;height:16px;flex:none;color:var(--ink-muted);margin-right:2px;}
+/* o comprovante numa janela do nads (16/12/2026) */
+.modal.lt-janela.lt-janela-ver-comp{max-width:900px;width:min(900px,100%);}
+.lt-ver-comp{display:flex;align-items:center;justify-content:center;height:min(78vh,820px);padding:12px;}
+.lt-ver-comp iframe{width:100%;height:100%;border:0;border-radius:8px;background:#fff;}
+.lt-ver-comp img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;}
+/* a busca e o filtro do extrato na mesma altura (16/12/2026: "tá torto") */
+.lt-ext-topo .busca-curta.lt-busca,.lt-ext-topo .segmented,.lt-ext-topo > .btn{height:38px;}
+.lt-ext-topo .busca-curta.lt-busca{display:flex;align-items:center;margin:0;}
+.lt-ext-topo .steps{height:38px;margin:0;align-self:center;box-sizing:border-box;}
+/* o importar do extrato num balão flutuante, preso ao botão só com o ícone (16/12/2026) */
+.lt-importar-ancora{position:relative;display:inline-flex;}
+.lt-ext-topo .lt-importar-btn{width:38px;height:38px;border:1px solid var(--border);border-radius:8px;background:var(--accent);color:#fff;}
+.lt-ext-topo .lt-importar-btn:hover,.lt-ext-topo .lt-importar-btn.ativo{filter:brightness(1.1);}
+.lt-ext-topo .lt-importar-btn svg{width:18px;height:18px;color:#fff;}
+.lt-importar-balao{position:absolute;top:calc(100% + 10px);right:0;z-index:60;width:min(760px,86vw);max-height:min(70vh,640px);overflow:auto;padding:16px 18px 18px;
+  border:1px solid var(--border);border-radius:14px;background:var(--surface,var(--bg));box-shadow:0 18px 48px rgba(0,0,0,.45);}
+.lt-importar-balao::before{content:"";position:absolute;top:-7px;right:13px;width:12px;height:12px;transform:rotate(45deg);background:inherit;border-left:1px solid var(--border);border-top:1px solid var(--border);}
+.lt-importar-titulo{margin:0 28px 10px 0;font-size:var(--fs-14);font-weight:600;}
+.lt-importar-fechar{position:absolute;top:10px;right:10px;}
+/* a logo do Infinitus na fonte do sistema, como na aba (16/12/2026) */
+.lt-lateral .lt-lateral-logo{display:flex;align-items:center;gap:10px;min-height:0;padding:4px 10px 14px;margin:0;font-family:inherit;}
+.lt-lateral .lt-lateral-logo .infinitus-marca{width:22px;height:22px;margin:0;stroke-width:2;}
+.lt-lateral .lt-lateral-logo .infinitus-nome{font-size:var(--fs-20);font-weight:700;letter-spacing:-.01em;line-height:1;}
+.lt-entrada-logo .infinitus-nome{font-size:var(--fs-24);font-weight:700;}
+.lt-entrada-logo .infinitus-marca{width:26px;height:26px;}
+/* a palavra infinitus de novo na serifada (16/12/2026: "deixa na fonte antiga"), e o nome da aba e do menu na mesma fonte */
+.lt-lateral .lt-lateral-logo.logo-minimum{display:block;font-family:"Bodoni MT Black","Bodoni 72","Bodoni MT",Didot,Georgia,"Times New Roman",serif;font-size:26px;font-weight:900;padding:2px 10px 12px;}
+.lt-entrada-logo.logo-minimum{font-size:30px;}
+.nome-infinitus{font-size:1.08em;letter-spacing:0;}
 
 /* a gaveta ☰ (16/12/2026): os grupos recolhem e os aplicativos fixam em Favoritos, no alto (gaveta.ts; a lista em casca.tsx) */
 .drawer-linha{position:relative;display:flex;align-items:center;}

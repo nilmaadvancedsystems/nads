@@ -8,7 +8,7 @@ export function MarcaInfinitus({ tamanho = 18, className }: { tamanho?: number; 
   return <Icone nome="infinito" width={tamanho} height={tamanho} className={'infinitus-marca' + (className ? ' ' + className : '')} />;
 }
 
-/** A palavra, como a logo do minimum (a lateral do módulo). */
+/** A palavra na serifada pesada, como a do minimum (16/12/2026: "deixa na fonte antiga"); a aba e o menu usam a mesma fonte. */
 export function LogoInfinitus({ className }: { tamanho?: number; className?: string }) {
   return <span className={'logo-minimum infinitus-logo' + (className ? ' ' + className : '')} role="img" aria-label="Infinitus">infinitus</span>;
 }

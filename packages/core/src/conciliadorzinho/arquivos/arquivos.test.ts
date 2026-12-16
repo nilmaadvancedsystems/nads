@@ -109,3 +109,20 @@ describe('exportação', () => {
     expect(saidas.Sheets.Saidas.E6.z).toBe('#,##0.00');
   });
 });
+
+describe('o relatório de vendas da Rede', () => {
+  const cab = 'data da venda;hora da venda;status da venda;valor da venda original;valor da venda atualizado;modalidade;valor total das taxas descontadas (MDR+recebimento automático);valor líquido';
+  const ler = (linhas: string[]) => lerExtrato(new TextEncoder().encode([cab, ...linhas].join('\n')).buffer as ArrayBuffer);
+
+  it('só entra a venda que valeu, com o valor atualizado e a taxa', () => {
+    const r = ler([
+      '28/02/2026;05:13:41;aprovada;1.070,00;1.070,00;crédito;2,55;1.067,45',
+      '28/02/2026;03:27:55;negada;10,00;0,00;crédito;-;-',
+      '19/02/2026;10:00:00;expirado;150,00;150,00;pix;;',
+      '20/02/2026;10:00:00;desfeita;20,00;0,00;débito;-;-',
+      '23/02/2026;10:00:00;pago;50,00;50,00;pix;;',
+    ]);
+    expect(r?.transacoes.map(t => [t.chaveData, t.bruto, t.taxa])).toEqual([[expect.any(String), 50, 0], [expect.any(String), 1070, 2.55]]);
+    expect(r?.mes).toEqual({ mes: 2, ano: 2026 });
+  });
+});

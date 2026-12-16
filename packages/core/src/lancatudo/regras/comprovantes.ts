@@ -15,6 +15,8 @@ export interface ComprovanteDoLancatudo {
   nome: string;
   /** o arquivo no Drive (sem = veio do computador) */
   driveId?: string;
+  /** a página do arquivo, quando um PDF traz vários comprovantes, um por página (16/12/2026); sem = o arquivo inteiro */
+  pagina?: number;
   /** 'aaaa-mm-dd' ('' = não achou) */
   data: string;
   /** centavos, sempre positivo (0 = não achou) */
