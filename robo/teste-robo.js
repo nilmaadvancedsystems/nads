@@ -1379,6 +1379,13 @@ const esperarDataDoImpresso = (async () => {
     SP.motivoDoPerfilSemLogin({ ...bom, texto: '{"message":"Não autorizado"}' }) !== '',
   ], [true, true, true, true]);
   igual('SIEG perfil: 200 sem nenhum cookie também recusa (o perfil não guardou a sessão)', SP.motivoDoPerfilSemLogin({ ...bom, cookies: 0 }), 'o perfil não guardou nenhum cookie do portal');
+  // o critério novo (16/12/2026): o app abre sem ir ao login e com cookies; a API de recursos não decide mais
+  igual('SIEG app: no app, com cookies, está logado', SP.motivoDoAppSemLogin({ url: 'https://app.sieg.com/clientes', cookies: 5 }), '');
+  igual('SIEG app: mandou para o login, abriu outra coisa ou sem cookie: não', [
+    SP.motivoDoAppSemLogin({ url: 'https://auth.sieg.com/Account/Login?ReturnUrl=x', cookies: 5 }) !== '',
+    SP.motivoDoAppSemLogin({ url: 'chrome-error://chromewebdata/', cookies: 5 }) !== '',
+    SP.motivoDoAppSemLogin({ url: 'https://app.sieg.com/', cookies: 0 }) !== '',
+  ], [true, true, true]);
   // o e-mail do relatório (16/12/2026): os números no corpo, o aviso de teste e o que vem do banco escapado
   const E = require('./email-html');
   const meses = ['09/2025', '10/2025', '11/2025', '12/2025', '01/2026', '02/2026', '03/2026', '04/2026', '05/2026', '06/2026', '07/2026', '08/2026'].map((rotulo, i) => ({ rotulo, valor: 40000 + i * 1000 }));

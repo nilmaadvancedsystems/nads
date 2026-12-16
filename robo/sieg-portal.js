@@ -87,14 +87,18 @@ function motivoDoPerfilSemLogin({ status, url, texto, cookies }) {
 }
 
 const naPaginaDeLogin = url => /auth\.sieg\.com/.test(String(url || ''));
-/** De dentro da página do app (com os cookies dela): a API de recursos do SIEG responde? { status, texto } */
-function checarNaPagina(pg) {
-  return pg.evaluate(async u => {
-    try { const x = await fetch(u, { credentials: 'include', headers: { Accept: 'application/json' } }); return { status: x.status, texto: (await x.text()).slice(0, 400) }; }
-    catch (e) { return { status: 0, texto: String((e && e.message) || e) }; }
-  }, APP + '/api/v1/entitlements/features');
+/**
+ * O navegador do robô está logado? ('' = sim; senão, o motivo). Desde 16/12/2026 o critério é o do navegador de verdade: o app
+ * do SIEG abre sem mandar para a página de login, com cookies do app. A API de recursos (entitlements/features) NÃO serve de
+ * prova: ela respondia 401 com o navegador logado (pede outra credencial além do cookie), enquanto o download, que só usa o
+ * cookie, baixava (o 292 às 15:18). Se o download recusar mesmo assim, o erro dele aparece no pedido.
+ */
+function motivoDoAppSemLogin({ url, cookies }) {
+  if (naPaginaDeLogin(url)) return 'o portal mandou para a página de login';
+  if (!/^https:\/\/app\.sieg\.com/.test(String(url || ''))) return 'o app do SIEG não abriu (' + String(url || 'sem endereço').slice(0, 60) + ')';
+  if (!cookies) return 'o perfil não guardou nenhum cookie do portal';
+  return '';
 }
-
 async function abrirSessao() {
   if (!fs.existsSync(PERFIL)) throw new Error(SEM_LOGIN + ' (o perfil do robô ainda não existe: ' + PERFIL + ')');
   const puppeteer = require('puppeteer-core');
@@ -105,9 +109,11 @@ async function abrirSessao() {
     // SIEG a renova pelo login guardado (auth.sieg.com) e volta para o app; só então a checagem, de dentro da página
     await pg.goto(APP + '/', { waitUntil: 'networkidle2', timeout: 60000 }).catch(() => {});
     if (naPaginaDeLogin(pg.url())) await pg.waitForNavigation({ waitUntil: 'networkidle2', timeout: 20000 }).catch(() => {});
-    const r = naPaginaDeLogin(pg.url()) ? { status: 0, texto: '' } : await checarNaPagina(pg);
+    // o app pode mandar para o login só depois de carregar (pelo script dele): espera assentar antes de olhar o endereço
+    await new Promise(r => setTimeout(r, 3000));
+    if (naPaginaDeLogin(pg.url())) await pg.waitForNavigation({ waitUntil: 'networkidle2', timeout: 15000 }).catch(() => {});
     const cookies = await pg.cookies(APP);
-    const motivo = motivoDoPerfilSemLogin({ status: r.status, url: pg.url(), texto: r.texto, cookies: cookies.length });
+    const motivo = motivoDoAppSemLogin({ url: pg.url(), cookies: cookies.length });
     if (motivo) throw new Error(SEM_LOGIN + ' (perfil ' + PERFIL + ': ' + motivo + '; ' + pg.url().slice(0, 60) + ')');
     sessao = cookies.map(c => c.name + '=' + c.value).join('; ');
     try { fs.writeFileSync(SESSAO, sessao); } catch (_) { /* sem disco, fica só na memória */ }
@@ -421,16 +427,17 @@ async function entrar() {
   console.log('Entre com o login do SIEG na janela. Espere aqui a mensagem LOGADO antes de fechar.');
   // (16/12/2026: o login feito aqui não ficava valendo para o robô) a cada 3 s, confere se o app já aceita a sessão; aceitou,
   // grava a sessão no disco na hora (o robô lê dali), sem depender do que o Chrome guarda ao fechar
-  let guardou = false, ocupado = false;
+  let guardou = false, ocupado = false, vezesNoApp = 0;
   const relogio = setInterval(async () => {
     if (guardou || ocupado) return;
     ocupado = true;
     try {
       const aberta = (await browser.pages()).find(x => x.url().startsWith(APP));
       if (!aberta) return;
-      const r = await checarNaPagina(aberta);
       const cookies = await aberta.cookies(APP);
-      if (motivoDoPerfilSemLogin({ status: r.status, url: aberta.url(), texto: r.texto, cookies: cookies.length })) return;
+      // duas olhadas seguidas (6 s) no app, sem ir ao login: o app abre antes de mandar ao login quando não há sessão
+      if (motivoDoAppSemLogin({ url: aberta.url(), cookies: cookies.length })) { vezesNoApp = 0; return; }
+      if (++vezesNoApp < 2) return;
       fs.writeFileSync(SESSAO, cookies.map(c => c.name + '=' + c.value).join('; '));
       guardou = true;
       console.log('LOGADO: a sessão do portal foi guardada para o robô (' + SESSAO + '). Pode fechar a janela.');
@@ -466,4 +473,4 @@ async function testar() {
 if (require.main === module && process.argv[2] === 'entrar') entrar().catch(e => { console.error(e.message); process.exit(1); });
 if (require.main === module && process.argv[2] === 'testar') testar().then(ok => process.exit(ok ? 0 : 1)).catch(e => { console.error(e.message); process.exit(1); });
 
-module.exports = { motivoDoPerfilSemLogin, cookiesDoPortal, xmlsPeloPortal, xmlsPorChaves, montarXmls, soDoCliente, zipDaResposta, SEM_LOGIN, SEM_NADA, PERFIL };
+module.exports = { motivoDoPerfilSemLogin, motivoDoAppSemLogin, cookiesDoPortal, xmlsPeloPortal, xmlsPorChaves, montarXmls, soDoCliente, zipDaResposta, SEM_LOGIN, SEM_NADA, PERFIL };
