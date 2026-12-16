@@ -2,7 +2,7 @@
 // que segue o Notion) — à esquerda a pessoa, a busca e os tópicos em grupos; à direita o tópico aberto, em seções
 // com cabeçalho e uma opção por linha (o rótulo e a explicação à esquerda, o controle à direita). Fecha no ×, no Esc e
 // clicando fora.
-import { animacoesPedidas, BotaoFechar, CampoArquivo, ConfigLinha, ConfigSecao, definirNivelDeAnimacao, Icone, Interruptor, MenuSuspenso, NIVEIS_DE_ANIMACAO, nivelDeAnimacao, Segmentado, SeletorTema, useIndicador, useJanela, useVisual, VISUAIS, type NivelDeAnimacao, type NomeIcone } from '@nads/ui';
+import { animacoesPedidas, assinarGavetaComRecursos, BotaoFechar, definirGavetaComRecursos, gavetaComRecursos, CampoArquivo, ConfigLinha, ConfigSecao, definirNivelDeAnimacao, Icone, Interruptor, MenuSuspenso, NIVEIS_DE_ANIMACAO, nivelDeAnimacao, Segmentado, SeletorTema, useIndicador, useJanela, useVisual, VISUAIS, type NivelDeAnimacao, type NomeIcone } from '@nads/ui';
 import { animate, cleanInlineStyles, spring, stagger, type JSAnimation } from 'animejs';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { assinarNatal, definirNatalNoNads, natalDesligadoAqui, natalLigado } from '../../../../comum/natal';
@@ -212,6 +212,7 @@ function MinhaConta({ vm }: { vm: VmPessoal }) {
         <ConfigLinha titulo="Tema"><SeletorTema /></ConfigLinha>
         <SeletorDoVisual />
         <ChaveDoNatal />
+        <ChaveDaGaveta />
         <ChaveDoWhatsapp />
         <NivelDasAnimacoes />
       </ConfigSecao>
@@ -323,6 +324,20 @@ export function JanelaPessoal({ topico, mudar, fechar }: { topico: TopicoPessoal
  * aparece no período do tema (comum/natal.ts); desligado, some a neve, o pisca-pisca, as cores e o Feliz NADStal, neste
  * navegador e na hora.
  */
+/**
+ * A gaveta ☰ com grupos que recolhem e favoritos (16/12/2026: "deixa como opção nas config"): desligada, a gaveta é a de sempre;
+ * ligada, Rotinas, Comunicação e Escritório abrem e fecham, e cada aplicativo ganha um alfinete para fixar em Favoritos, no alto,
+ * na ordem que a pessoa escolher. Vale neste navegador e na hora.
+ */
+function ChaveDaGaveta() {
+  const ligada = useSyncExternalStore(assinarGavetaComRecursos, gavetaComRecursos, () => false);
+  return (
+    <ConfigLinha titulo="Menu ☰ com grupos e favoritos" descricao="Os grupos do menu abrem e fecham, e você fixa no alto os aplicativos que mais usa, na ordem que quiser. Vale neste navegador.">
+      <Interruptor ligado={ligada} onMudar={() => definirGavetaComRecursos(!ligada)} rotulo="Menu com grupos e favoritos" />
+    </ConfigLinha>
+  );
+}
+
 function ChaveDoNatal() {
   const ligado = useSyncExternalStore(assinarNatal, () => !natalDesligadoAqui(), () => true);
   if (!natalLigado()) return null;

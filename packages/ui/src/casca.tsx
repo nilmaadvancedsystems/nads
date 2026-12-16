@@ -1,7 +1,7 @@
 // A casca de todos os aplicativos (nasceu na Conferência): cabeçalho (☰, logo, trilha "Sistema / Empresa", abas das páginas),
 // barra lateral das seções (com "Ocultar barra lateral") — ou, com lateral="caixa", a caixa de seções ao lado da página —,
 // gaveta ☰ com tema e a área da página (título + ações no canto direito). Marcação e classes iguais às do conferencia.html (~L973-1033).
-import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { cleanInlineStyles } from 'animejs';
 import { animar, digitarTitulo, ENTRAR, entrar, revelarTitulo, sairComo, useIndicador } from './animacao';
 import { AbasDaCasca, FaixaDasAbas } from './abasDaCasca';
@@ -12,7 +12,7 @@ import { SeletorTema } from './tema';
 import { atualizarVersao, useVersaoNova } from './versaoNova';
 import { useMotivoParaEsperar } from './carregamento';
 import { BotaoFechar } from './componentes';
-import { alternarFavorito, alternarGrupo, CHAVE_DA_GAVETA, montarGaveta, moverFavorito, prefsDaGaveta, type PrefsDaGaveta } from './gaveta';
+import { alternarFavorito, alternarGrupo, assinarGavetaComRecursos, CHAVE_DA_GAVETA, gavetaComRecursos, montarGaveta, moverFavorito, PREFS_VAZIAS, prefsDaGaveta, type PrefsDaGaveta } from './gaveta';
 import { useJanela } from './janela';
 import { NeveDaGaveta, NeveDeNatal, PiscaPisca, TrenoDoPapaiNoel } from './natal';
 import { sortearNeveDaGaveta } from './natalGaveta';
@@ -161,6 +161,8 @@ export function Casca(p: {
   const [gaveta, setGaveta] = useState(false);
   // os grupos que recolhem e os favoritos da gaveta (16/12/2026), guardados neste navegador (nunca derrubam a gaveta se faltar)
   const [prefsDaGaveta_, setPrefsDaGaveta] = useState<PrefsDaGaveta>(() => { try { return prefsDaGaveta(localStorage.getItem(CHAVE_DA_GAVETA)); } catch { return prefsDaGaveta(null); } });
+  // a opção em Minha página › Preferências (desligada: a gaveta de sempre)
+  const gavetaNova = useSyncExternalStore(assinarGavetaComRecursos, gavetaComRecursos, () => false);
   const mudarPrefsDaGaveta = (f: (p: PrefsDaGaveta) => PrefsDaGaveta) => setPrefsDaGaveta(antes => {
     const novo = f(antes);
     try { localStorage.setItem(CHAVE_DA_GAVETA, JSON.stringify(novo)); } catch { /* sem armazenamento: vale só nesta visita */ }
@@ -398,7 +400,7 @@ export function Casca(p: {
           {p.noAltoDaGaveta?.(fecharGaveta)}
           {p.aplicativos && p.aplicativos.length > 0 && (() => {
             // os grupos recolhem e os aplicativos fixados ficam em Favoritos, no alto (16/12/2026; gaveta.ts)
-            const g = montarGaveta(p.aplicativos, prefsDaGaveta_);
+            const g = montarGaveta(p.aplicativos, gavetaNova ? prefsDaGaveta_ : PREFS_VAZIAS);
             const linha = (a: NonNullable<typeof p.aplicativos>[number], fixado: boolean, k: number, total: number) => (
               <div key={a.id} className={'drawer-linha' + (fixado ? ' fixado' : '')}>
                 <button className={'drawer-item' + (a.ativo ? ' active' : '')} type="button" aria-current={a.ativo ? 'page' : undefined} data-app={a.id}
@@ -409,7 +411,7 @@ export function Casca(p: {
                     </span>
                     {a.nome}{a.contador && <span className="menu-contador drawer-contador">{a.contador}</span>}
                   </button>
-                <span className="drawer-acoes">
+                {gavetaNova && <span className="drawer-acoes">
                   {fixado && total > 1 && (
                     <>
                       <button type="button" className="drawer-mini" aria-label={'Subir ' + a.nome} title="Subir" disabled={k === 0} onClick={() => mudarPrefsDaGaveta(x => moverFavorito(x, a.id, -1))}><Icone nome="arrowUp" /></button>
@@ -418,12 +420,13 @@ export function Casca(p: {
                   )}
                   <button type="button" className={'drawer-mini drawer-estrela' + (fixado ? ' ligada' : '')} aria-pressed={fixado} title={fixado ? 'Tirar dos favoritos' : 'Fixar nos favoritos'}
                     aria-label={fixado ? 'Tirar ' + a.nome + ' dos favoritos' : 'Fixar ' + a.nome + ' nos favoritos'} onClick={() => mudarPrefsDaGaveta(x => alternarFavorito(x, a.id))}><Icone nome="alfinete" /></button>
-                </span>
+                </span>}
               </div>
             );
             const bloco = (gr: { nome: string; recolhido: boolean; apps: NonNullable<typeof p.aplicativos> }, fixado: boolean) => (
               <Fragment key={(fixado ? 'fav:' : 'grupo:') + gr.nome}>
-                {gr.nome && (
+                {gr.nome && !gavetaNova && <span className="drawer-label drawer-grupo">{gr.nome}</span>}
+                {gr.nome && gavetaNova && (
                   <button type="button" className={'drawer-label drawer-grupo drawer-grupo-btn' + (gr.recolhido ? ' recolhido' : '')} aria-expanded={!gr.recolhido}
                     onClick={() => mudarPrefsDaGaveta(x => alternarGrupo(x, gr.nome))}>{gr.nome}<Icone nome="chevronDown" /></button>
                 )}

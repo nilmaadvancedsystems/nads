@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { alternarFavorito, alternarGrupo, FAVORITOS, montarGaveta, moverFavorito, prefsDaGaveta, type PrefsDaGaveta } from './gaveta';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { alternarFavorito, alternarGrupo, assinarGavetaComRecursos, definirGavetaComRecursos, FAVORITOS, gavetaComRecursos, montarGaveta, moverFavorito, prefsDaGaveta, type PrefsDaGaveta } from './gaveta';
 
 const apps = [
   { id: 'a', grupo: 'Rotinas' }, { id: 'b', grupo: 'Rotinas' }, { id: 'c', grupo: 'Rotinas', ativo: true },
@@ -75,3 +75,42 @@ describe('a gaveta ☰: grupos que recolhem e favoritos', () => {
     expect(prefsDaGaveta('{"recolhidos":["Rotinas","Rotinas",3,null],"favoritos":["a","","b",{"x":1}]}')).toEqual({ recolhidos: ['Rotinas'], favoritos: ['a', 'b'] });
   });
 });
+
+describe('a opção da gaveta nova (Preferências)', () => {
+  const guardado = new Map<string, string>();
+  const ouvintes = new Set<() => void>();
+  beforeEach(() => {
+    guardado.clear();
+    ouvintes.clear();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => guardado.get(k) ?? null, setItem: (k: string, v: string) => { guardado.set(k, v); }, removeItem: (k: string) => { guardado.delete(k); } });
+    vi.stubGlobal('window', {
+      addEventListener: (_: string, f: () => void) => { ouvintes.add(f); }, removeEventListener: (_: string, f: () => void) => { ouvintes.delete(f); },
+      dispatchEvent: () => { for (const f of [...ouvintes]) f(); return true; },
+    });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('vem desligada: a gaveta é a de sempre', () => {
+    expect(gavetaComRecursos()).toBe(false);
+  });
+
+  it('liga e desliga, e avisa quem está ouvindo (a gaveta aberta muda na hora)', () => {
+    let avisos = 0;
+    const parar = assinarGavetaComRecursos(() => { avisos++; });
+    definirGavetaComRecursos(true);
+    expect(gavetaComRecursos()).toBe(true);
+    definirGavetaComRecursos(false);
+    expect(gavetaComRecursos()).toBe(false);
+    expect(avisos).toBe(2);
+    parar();
+    definirGavetaComRecursos(true);
+    expect(avisos).toBe(2);
+  });
+
+  it('sem armazenamento, não quebra e fica desligada', () => {
+    vi.stubGlobal('localStorage', { getItem: () => { throw new Error('bloqueado'); }, setItem: () => { throw new Error('bloqueado'); } });
+    expect(gavetaComRecursos()).toBe(false);
+    expect(() => definirGavetaComRecursos(true)).not.toThrow();
+  });
+});
+

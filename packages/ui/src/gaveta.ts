@@ -11,6 +11,26 @@ export interface PrefsDaGaveta {
 }
 export const FAVORITOS = 'Favoritos';
 export const CHAVE_DA_GAVETA = 'nads-gaveta-menu';
+export const PREFS_VAZIAS: PrefsDaGaveta = { recolhidos: [], favoritos: [] };
+
+// A opção (Minha página › Preferências, 16/12/2026: "deixa como opção nas config"): desligada por padrão, a gaveta é a de
+// sempre; ligada, os grupos recolhem e os aplicativos fixam em Favoritos. Por navegador, como as outras preferências. O que a
+// pessoa já fixou e recolheu fica guardado mesmo com a opção desligada.
+const CHAVE_DA_OPCAO = 'nads-gaveta-recursos';
+const EVENTO_DA_OPCAO = 'nads-gaveta-opcao';
+export function gavetaComRecursos(): boolean {
+  try { return localStorage.getItem(CHAVE_DA_OPCAO) === '1'; } catch { return false; }
+}
+/** Liga ou desliga, já na tela aberta (a casca e a janela de preferências ouvem o evento). */
+export function definirGavetaComRecursos(ligada: boolean): void {
+  try { localStorage.setItem(CHAVE_DA_OPCAO, ligada ? '1' : '0'); } catch { /* sem armazenamento: vale só agora */ }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENTO_DA_OPCAO));
+}
+export function assinarGavetaComRecursos(f: () => void): () => void {
+  window.addEventListener(EVENTO_DA_OPCAO, f);
+  window.addEventListener('storage', f);
+  return () => { window.removeEventListener(EVENTO_DA_OPCAO, f); window.removeEventListener('storage', f); };
+}
 
 const textos = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 80))].slice(0, 80) : []);
 
