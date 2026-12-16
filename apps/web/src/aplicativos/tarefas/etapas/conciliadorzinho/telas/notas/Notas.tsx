@@ -1,10 +1,14 @@
 // Etapa Notas fiscais (conciliadorZINHO.html #step-2 ~L592).
 import { Alerta, CampoArquivo, Icone } from '@nads/ui';
+import { MarcaAlterdata } from '../../../conferencia/telas/importacao/partes/MarcaAlterdata';
+import { BarraDoRobo } from '../../../extrator/telas/tarefa/BotaoVitorDoRazao';
 import { useNotas } from './useNotas';
+import { useVendasPeloRobo } from './useVendasPeloRobo';
 
 export function Notas() {
   const vm = useNotas();
   const escolhido = vm.arquivoNome ? new File([], vm.arquivoNome) : null;
+  const vitor = useVendasPeloRobo(f => vm.escolher(f));
   return (
     <section>
       <div className="card">
@@ -14,6 +18,23 @@ export function Notas() {
           {vm.lendo ? <span className="hint" role="status"><span className="btn-spinner" /> Lendo…</span> : vm.info && <span className="hint">{vm.info}</span>}
         </div>
         <p className="hint">A planilha de vendas do mesmo período · .xls ou .xlsx · coluna C = Data, G = Valor Bruto, I = Histórico.</p>
+        {/* o botão Vitor: o robô puxa do Alterdata o razão da conta de vendas, que é essa planilha (16/12/2026) */}
+        {vitor.mostrar && (
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 12 }}>
+            <label className="field" style={{ margin: 0 }}>
+              <span>Conta contábil de vendas</span>
+              <input className="input" inputMode="numeric" autoComplete="off" placeholder="ex: 40101" value={vitor.conta} disabled={vitor.robo.andando}
+                onChange={e => vitor.setConta(e.target.value)} />
+            </label>
+            {vitor.robo.andando ? <BarraDoRobo robo={vitor.robo} titulo="a planilha de vendas" /> : (
+              <button type="button" className="btn btn-outline" disabled={!vitor.podePedir} onClick={vitor.pedir}
+                title={vitor.conta.trim() ? 'Puxar o razão da conta ' + vitor.conta.trim() + ' do Alterdata, no período da Tarefa' : 'Digite a conta contábil de vendas'}>
+                <MarcaAlterdata />Importar · {vitor.robo.rotulo}
+              </button>
+            )}
+            {vitor.robo.erro && <span className="ext-neg" role="alert">{vitor.robo.erro}</span>}
+          </div>
+        )}
       </div>
 
       {vm.aviso && (
