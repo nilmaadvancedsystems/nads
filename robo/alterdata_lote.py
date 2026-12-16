@@ -189,6 +189,32 @@ def pergunta_na_frente(principal):
     return m, ' / '.join(p for p in partes if p)
 
 
+def texto_do_aviso(m):
+    """A mensagem de um aviso padrão do Delphi (TMessageForm): o rótulo não tem janela, mas o Ctrl+C do aviso copia o texto."""
+    try:
+        import win32clipboard
+        win32clipboard.OpenClipboard()
+        try:
+            win32clipboard.EmptyClipboard()
+        finally:
+            win32clipboard.CloseClipboard()
+        try:
+            win32gui.SetForegroundWindow(m)
+        except Exception:
+            pass
+        time.sleep(.4)
+        keyboard.send_keys('^c')
+        time.sleep(.6)
+        win32clipboard.OpenClipboard()
+        try:
+            return ' '.join(str(win32clipboard.GetClipboardData(win32con.CF_UNICODETEXT)).split())
+        finally:
+            win32clipboard.CloseClipboard()
+    except Exception as e:
+        diag('não li o texto do aviso: ' + str(e))
+        return ''
+
+
 def abrir_tela(principal):
     """Lançamentos › Abrir, a tela "Abertura de Lançamentos" com a empresa pedida."""
     w = da_classe(principal, 'TfrmDlgAbertLote')
@@ -342,17 +368,35 @@ def cancelar_abrir(principal):
 
 def avisos_de_ok(principal, quando):
     """Depois de um botão que grava: aviso só com OK, aperta; pergunta com Sim/Não, fotografa e deixa na tela."""
-    for _ in range(4):
+    vistos = 0
+    limite = time.time() + 240
+    while vistos < 4 and time.time() < limite:
         m, t = pergunta_na_frente(principal)
         if not m:
             return
+        botoes = {norm(texto(c).replace('&', '')): c for c in filhos(m) if texto(c)} if win32gui.IsWindow(m) else {}
+        if not botoes or 'aguarde' in norm(t):   # "Liberando lançamentos. Aguarde...": não é pergunta, espera terminar
+            time.sleep(2)
+            continue
+        vistos += 1
         diag(quando + ', o Contábil disse: ' + t)
-        botoes = {norm(texto(c).replace('&', '')): c for c in filhos(m) if texto(c)}
+        if quando == 'ao liberar' and 'sim' in botoes:
+            msg = texto_do_aviso(m)
+            # Vitor, 16/12/2026: "liberando o lote, valor difere de debito e de credito, vc clica em sim". Só esta pergunta.
+            if 'debito difere do valor a credito' in norm(msg):
+                diag('ao liberar, o débito difere do crédito: respondi Sim (regra do Vitor)')
+                fotografar('diferenca')
+                if win32gui.IsWindow(botoes['sim']):
+                    win32gui.PostMessage(botoes['sim'], win32con.BM_CLICK, 0, 0)
+                time.sleep(3)
+                continue
+            t += ' / ' + msg
         if 'sim' in botoes or 'ok' not in botoes:
             fotografar('pergunta')
             fim(ok=False, erro=quando + ' o Contábil perguntou: ' + t + ' (não respondi)')
         fotografar('aviso')
-        win32gui.PostMessage(botoes['ok'], win32con.BM_CLICK, 0, 0)
+        if win32gui.IsWindow(botoes['ok']):
+            win32gui.PostMessage(botoes['ok'], win32con.BM_CLICK, 0, 0)
         time.sleep(2)
 
 
