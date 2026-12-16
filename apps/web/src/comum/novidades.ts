@@ -202,6 +202,9 @@ export const NOVIDADES = {
   /** o histórico no Trocar a devedora do Corrigir no Alterdata pelo robô, com o modelo do pagamento a fornecedor ("Pagamento de título
    *  nº [NF]/[DUP] - [NOME]", a NF tirada da compra no razão do fornecedor) e o atalho para o F7 na conta dele (Vitor, 14/12/2026) */
   'historico-do-titulo': { desde: '14/12/2026', aprovada: false },
+  /** o pedido de atendimento do WhatsApp na tela (o cartão com Aceitar): desligado para todos, só no dev (Vitor, 16/12/2026:
+   *  "desliga isso para todos, essas tarefas de atendimento... apenas modo dev") */
+  'atendimento-do-whatsapp': { desde: '16/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;
