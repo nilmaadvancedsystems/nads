@@ -8,6 +8,7 @@
 import { conferencia as c } from '@nads/core';
 import { useEffect, useRef, useState } from 'react';
 import { useEsperaDoPc } from '../../../../dados/useEsperaDoPc';
+import { useFilaDoPc } from '../../../../dados/filaDoPc';
 import { marcarPedidoFeito, semConectar, useConexaoDoRobo } from '../../../../dados/useConexaoDoRobo';
 import { modoDesenvolvedor } from '../../../../../../comum/modoDesenvolvedor';
 import { cancelarPedidoDoFiscal, ouvirBalancetesDoPeriodo, ouvirPedidosDoFiscal, pedirBalancetePeriodo, pedirNotasDoFiscal, planilhaDoFiscal, roboDePcDoUsuario, type PedidoDoFiscal, type RelatorioDoFiscal } from '../../../../dados/notasDoFiscal.firestore';
@@ -80,6 +81,8 @@ export function useNotasDoRobo(o: { tipo: c.PaginaImportacao; codigo: number | n
   const andando = !!atual && ANDANDO.includes(atual.status);
   // parado na fila do PC: o porquê (o Contábil aberto duas vezes, fechado, na tela de login; o robô desligado)
   const espera = useEsperaDoPc(atual, !balancete);
+  // a fila dos dois sistemas (02/12/2026): os pedidos da Tarefa e do minimum (SCI) que o robô do PC faz antes deste
+  const fila = useFilaDoPc(atual);
   // 3 s sem o robô do PC conectar: cancela e o botão volta, com o erro (19/11/2026)
   const conexao = useConexaoDoRobo(atual, espera);
   // a tela travada enquanto o robô está no Alterdata ou a planilha está entrando (Vitor, 17/11/2026: "so bloqueia toda a acao
@@ -89,7 +92,7 @@ export function useNotasDoRobo(o: { tipo: c.PaginaImportacao; codigo: number | n
   const bloqueia = !!atual && atual.status === 'trabalhando';
   // fora do modo desenvolvedor, o erro sem o detalhe da tela (o tamanho, as janelas, o caminho da foto)
   const erroLimpo = (t: string) => (dev ? t : t.replace(/\s*\(tela \d+x\d+;[\s\S]*$/, '').trim());
-  const situacao = !atual ? '' : atual.status === 'pendente' || atual.status === 'pendentePc' ? (espera || 'Na fila do robô') : atual.status === 'trabalhando' ? (atual.etapa || (balancete ? 'O robô está no Alterdata Contábil' : 'O robô está no Alterdata Fiscal'))
+  const situacao = !atual ? '' : atual.status === 'pendente' || atual.status === 'pendentePc' ? (espera || 'Na fila do robô' + (fila > 0 ? ' · ' + fila + ' na frente' : '')) : atual.status === 'trabalhando' ? (atual.etapa || (balancete ? 'O robô está no Alterdata Contábil' : 'O robô está no Alterdata Fiscal'))
     : atual.status === 'erro' ? 'O robô não conseguiu puxar do Alterdata: ' + (erroLimpo(atual.erro) || 'sem detalhe') : '';
   return {
     disponivel, pedindo, andando, lendo, conectando: pedindo || semConectar(atual), bloqueia, dev, espera, rotulo: doPc?.rotulo || '', pct: atual?.pct || 0, situacao, clique: andando && dev ? atual?.clique || '' : '',

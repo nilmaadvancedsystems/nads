@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- As cores da Nilma no app (a barra do Android e o aviso). -->
+<resources>
+    <color name="colorPrimary">#B0262D</color>
+    <color name="colorPrimaryDark">#8E1E24</color>
+    <color name="colorAccent">#B0262D</color>
+</resources>

@@ -151,6 +151,17 @@ describe('o documento por empresa e ano', () => {
     expect(lerFatorRDoAno(null)).toBeNull();
   });
 
+  it('digitado por cima do PGDAS-D vale mais; apagar volta ao do robô (03/12/2026: os campos que não se editavam)', () => {
+    let doc = fatorRVazio(2026, 7);
+    doc = comValorDoMes(doc, '2026-09', 'folha', 999, 'acima-do-pgdas');
+    expect(doc.acimaDoPgdas).toEqual(['f09']);
+    const pg = { meses: { '2026-09': { receita: 1000 } }, folhas: { '2026-09': { valor: 350 } } };
+    expect(mesesDaEmpresa([doc], pg)['2026-09']).toEqual({ receita: { valor: 1000, fonte: 'pgdas' }, folha: { valor: 999, fonte: 'digitado', doPgdas: 350 } });
+    expect(lerFatorRDoAno({ ...doc })?.acimaDoPgdas).toEqual(['f09']);
+    doc = comValorDoMes(doc, '2026-09', 'folha', null);
+    expect(doc.acimaDoPgdas).toBeUndefined();
+    expect(mesesDaEmpresa([doc], pg)['2026-09'].folha).toEqual({ valor: 350, fonte: 'pgdas' });
+  });
   it('o PGDAS-D do robô vale mais que o digitado (a receita e a folha do 2.3)', () => {
     const docs: FatorRDoAno[] = [
       { ...fatorRVazio(2026, 9001), receita: { '09': 1000, '10': 2000 }, folha: { '09': 300, '10': 400 }, doPdf: ['r10'] },

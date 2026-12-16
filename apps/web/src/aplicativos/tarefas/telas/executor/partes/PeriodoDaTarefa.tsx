@@ -5,14 +5,15 @@
 // 05/10/2026).
 import { Icone, MenuSuspenso } from '@nads/ui';
 import { usePeriodoDaTarefa } from './usePeriodoDaTarefa';
+import { EstenderAte, type Estender } from './EstenderAte';
 
-export function PeriodoDaTarefa({ nome, codigo, meses }: { nome: string; codigo: number | null; meses: readonly string[] }) {
+export function PeriodoDaTarefa({ nome, codigo, meses, estender }: { nome: string; codigo: number | null; meses: readonly string[]; estender?: Estender | null }) {
   const vm = usePeriodoDaTarefa(nome, codigo, meses);
   const bancos = <span className="imp-topo-num"><Icone nome="landmark" /><b>{vm.bancos}</b> {vm.bancos === 1 ? 'banco' : 'bancos'}</span>;
   return (
     <MenuSuspenso icone="calendar" rotulo={vm.rotulo} largura={300} dica={vm.dica} direita
       className={'btn btn-primary' + (vm.emLote ? ' imp-periodo-ativo' : '')}
-      conteudo={() => (
+      conteudo={fechar => (
         <div className="comp-pop">
           {vm.emLote ? (
             <div className="comp-varios">
@@ -20,6 +21,7 @@ export function PeriodoDaTarefa({ nome, codigo, meses }: { nome: string; codigo:
               <div className="imp-mes-chips">{vm.meses.map(m => <span key={m.valor} className="imp-mes-chip">{m.curto}</span>)}</div>
               {bancos}
               <p className="hint">O período se troca na Importação, a primeira etapa.</p>
+              {estender && <EstenderAte estender={estender} fechar={fechar} />}
             </div>
           ) : (
             <div className="comp-varios">
@@ -33,6 +35,7 @@ export function PeriodoDaTarefa({ nome, codigo, meses }: { nome: string; codigo:
               </div>
               {bancos}
               <p className="hint">A competência se troca na Importação, a primeira etapa.</p>
+              {estender && <EstenderAte estender={estender} fechar={fechar} />}
             </div>
           )}
         </div>

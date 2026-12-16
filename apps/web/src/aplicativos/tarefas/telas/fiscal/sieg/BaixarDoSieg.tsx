@@ -4,13 +4,16 @@
 // impostos) e as abas Saídas | Entradas | Serviços prestados | Serviços tomados | CT-e | Sequência | IBS/CBS, cada uma com o resumo
 // por CFOP/CST/NBS e a tabela das notas com busca (clicar abre o espelho). Só as peças do catálogo (busca curta, Botão com
 // borda, SeletorMes, Segmentado, Stat, Cartão, Tabela padrão, Vazio, Esqueleto).
-import { BotaoIcone, Esqueleto, Icone, Segmentado, SeletorMes, Stat, useCarregando, Vazio } from '@nads/ui';
+import { tarefas as t } from '@nads/core';
+import { BotaoAcao, BotaoIcone, CampoDataComCalendario, Esqueleto, Icone, Segmentado, SeletorMes, Stat, useCarregando, Vazio } from '@nads/ui';
 import type { KeyboardEvent } from 'react';
 import { documentoFormatado } from '../../financeiro/formatosDaNota';
 import { SiegDaEtapa } from '../../executor/partes/SiegDaEtapa';
 import { AbaIbsCbs, divergentesIbsCbs } from '../partes/ConferenciaIbsCbs';
 import { EmpresaDaBarra } from '../partes/EmpresaDaBarra';
+import { ListaDasEmpresas } from '../partes/ListaDasEmpresas';
 import { VerANota } from '../partes/VerANota';
+import { useBaixarPeriodo } from './useBaixarPeriodo';
 import { useBaixarDoSieg, type AbaDaTela, type VmBaixarDoSieg } from './useBaixarDoSieg';
 
 const brl = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -31,39 +34,97 @@ export function BaixarDoSieg() {
   const codigo = vm.empresa ? String(vm.empresa.codigo) : '';
   const opcoes: { valor: AbaDaTela; rotulo: string }[] = [
     ...ABAS_DE_NOTAS.map(a => ({ valor: a, rotulo: ROTULO_DA_ABA[a] + (vm.painel ? ' (' + vm.painel.abas[a].quantidade + ')' : '') })),
-    { valor: 'sequencia', rotulo: 'Sequência das saídas' },
-    // a conferência do IBS/CBS pela calculadora da Receita (21/11/2026): o número é o das notas divergentes
-    { valor: 'ibscbs', rotulo: 'IBS/CBS' + (divergentesIbsCbs(vm.ibsCbs) ? ' (' + divergentesIbsCbs(vm.ibsCbs) + ')' : '') },
+    // a sequência e o IBS/CBS são do mês: por período, ficam de fora
+    ...(vm.modo === 'periodo' ? [] : [
+      { valor: 'sequencia' as const, rotulo: 'Sequência das saídas' },
+      // a conferência do IBS/CBS pela calculadora da Receita (21/11/2026): o número é o das notas divergentes
+      { valor: 'ibscbs' as const, rotulo: 'IBS/CBS' + (divergentesIbsCbs(vm.ibsCbs) ? ' (' + divergentesIbsCbs(vm.ibsCbs) + ')' : '') },
+    ]),
   ];
+  const aba = vm.modo === 'periodo' && (vm.aba === 'sequencia' || vm.aba === 'ibscbs') ? 'saidas' : vm.aba;
   return (
     <section className="fc">
-      {vm.vendo && <VerANota nota={vm.vendo} codigo={vm.empresa?.codigo} competencia={vm.competencia} fechar={vm.fecharNota} />}
+      {vm.vendo && <VerANota nota={vm.vendo} codigo={vm.empresa?.codigo} competencia={vm.modo === 'periodo' ? mesDaNota(vm.vendo.data) || vm.competencia : vm.competencia} fechar={vm.fecharNota} />}
       <div className="tarefas-barra-topo fc-topo">
-        <EmpresaDaBarra vm={vm} id="sieg-empresas" />
-        <SeletorMes valor={vm.competencia} onMudar={vm.setCompetencia} rotulo="Competência" />
+        <EmpresaDaBarra vm={vm} id="sieg-empresas" comLista />
+        {/* por período (10/12/2026: "no SIEG, em vez de puxar por competência, coloca a opção de puxar por período") */}
+        {vm.porPeriodo && <Segmentado valor={vm.modo} onMudar={vm.setModo} opcoes={[{ valor: 'competencia', rotulo: 'Competência' }, { valor: 'periodo', rotulo: 'Período' }]} />}
+        {vm.modo === 'periodo' ? (
+          <span className="sieg-periodo">
+            <CampoDataComCalendario valor={vm.inicio} onMudar={vm.setInicio} rotulo="Data inicial" />
+            <span className="fraco">até</span>
+            <CampoDataComCalendario valor={vm.fim} onMudar={vm.setFim} rotulo="Data final" />
+          </span>
+        ) : <SeletorMes valor={vm.competencia} onMudar={vm.setCompetencia} rotulo="Competência" />}
       </div>
       {!vm.empresa
-        ? <div className="card fc-cartao"><Vazio icone="download" titulo="Escolha a empresa" texto="Depois o mês: tudo que o SIEG traz, as notas e o Baixar XMLs." /></div>
+        ? <ListaDasEmpresas empresas={vm.paraEscolher} busca={vm.busca} escolher={vm.escolher} dica="clique para ver as notas do SIEG" />
         : (
           <>
-            <SiegDaEtapa key={'c' + codigo + vm.competencia} tipo="contagem" codigo={codigo} competencia={vm.competencia} />
-            {vm.carregando ? <Esqueleto linhas={6} numeros={4} /> : (
+            {vm.modo === 'periodo'
+              ? <MesesDoPeriodo key={codigo} vm={vm} />
+              : <SiegDaEtapa key={'c' + codigo + vm.competencia} tipo="contagem" codigo={codigo} competencia={vm.competencia} />}
+            {vm.modo === 'periodo' && vm.problema ? null : vm.carregando ? <Esqueleto linhas={6} numeros={4} /> : (
               <>
                 {vm.painel && <Numeros vm={vm} />}
                 {/* o Integra NET da SCI (24/11/2026): só aparece com a integração ligada para a empresa */}
                 {vm.fraseDoSci && <p className="hint fc-sci" title={vm.erroDoSci || undefined}>{vm.fraseDoSci}{vm.erroDoSci ? ' · ' + vm.erroDoSci : ''}</p>}
-                <Segmentado valor={vm.aba} onMudar={vm.mudarAba} opcoes={opcoes} />
-                {vm.aba === 'ibscbs'
+                <Segmentado valor={aba} onMudar={vm.mudarAba} opcoes={opcoes} />
+                {aba === 'ibscbs'
                   ? <AbaIbsCbs c={vm.ibsCbs} rotuloCompetencia={vm.rotuloCompetencia} />
-                  : vm.aba === 'sequencia'
+                  : aba === 'sequencia'
                   ? <SiegDaEtapa key={'s' + codigo + vm.competencia} tipo="saidas" codigo={codigo} competencia={vm.competencia} />
                   : !vm.painel
-                    ? <div className="card fc-cartao"><Vazio icone="download" titulo={'Os XMLs de ' + vm.rotuloCompetencia + ' ainda não foram baixados'} texto="Clique em Baixar do SIEG, no alto (XML, PDF ou os dois)." /></div>
+                    ? <div className="card fc-cartao"><Vazio icone="download" titulo={vm.modo === 'periodo' ? 'Nenhum mês do período tem os XMLs baixados' : 'Os XMLs de ' + vm.rotuloCompetencia + ' ainda não foram baixados'} texto={vm.modo === 'periodo' ? 'Clique em Baixar, no alto: o robô baixa mês a mês e entrega um .zip só.' : 'Clique em Baixar do SIEG, no alto (XML, PDF ou os dois).'} /></div>
                     : vm.resumo && <DaAba vm={vm} />}
               </>
             )}
           </>
         )}
+    </section>
+  );
+}
+
+/** 'dd/mm/aaaa' → 'aaaa-mm' (o mês da nota, para o espelho achar o XML) */
+const mesDaNota = (d: string) => (t.sieg.dataIsoDoSieg(d) || '').slice(0, 7);
+
+/**
+ * Por período: os meses que ele toca e o Baixar do SIEG (o robô baixa mês a mês), que termina num .zip só com as notas das
+ * datas escolhidas; enquanto isso, o andamento de cada mês.
+ */
+function MesesDoPeriodo({ vm }: { vm: VmBaixarDoSieg }) {
+  const b = useBaixarPeriodo(String(vm.empresa!.codigo), vm.mesesDoPeriodo.map(m => m.mes), vm.inicio, vm.fim);
+  return (
+    <section className="sieg-painel">
+      <header className="sieg-topo">
+        <b>SIEG</b>
+        <span className="fraco">{vm.problema || vm.inicio + ' a ' + vm.fim + ' · ' + quantas(vm.mesesDoPeriodo.length, 'mês', 'meses')}</span>
+      </header>
+      <div className="sieg-periodo-meses">
+        {vm.mesesDoPeriodo.map(m => (
+          <span key={m.mes} className={'badge ' + (!m.carregado ? '' : m.baixado ? 'badge-ok' : 'badge-warn')} title={m.baixado ? 'XMLs baixados' : m.carregado ? 'XMLs ainda não baixados' : 'Carregando…'}>
+            {m.rotulo}{m.carregado && !m.baixado ? ' · sem XML' : ''}
+          </span>
+        ))}
+      </div>
+      <div className="sieg-acoes">
+        <Segmentado valor={b.formato} onMudar={b.escolherFormato} opcoes={b.formatos} />
+        <BotaoAcao className="btn btn-primary" carregando={b.trabalhando} textoCarregando="Baixando…" disabled={!!vm.problema || !vm.roboLigado}
+          title={vm.roboLigado ? undefined : 'O robô do SIEG está desligado'} onClick={() => { void b.pedir(); }}>
+          <Icone nome="download" />{b.rotuloDoBotao}
+        </BotaoAcao>
+      </div>
+      {b.linhas.length > 0 && (
+        <div className="sieg-periodo-andamento" role="status" aria-live="polite">
+          <div className="sieg-topo">
+            <b>{!b.terminou ? 'Baixando ' + b.datas : b.comErro ? 'Algum mês não veio' : 'Pronto: ' + b.datas}</b>
+            {!b.terminou && <span className="fraco num">{b.pct}%</span>}
+            {b.podeBaixarZip && <button type="button" className="btn btn-outline btn-sm" onClick={() => { void b.baixarZip(); }}><Icone nome="download" width={14} height={14} />{b.comErro ? 'Baixar o que veio' : 'Baixar o .zip'}</button>}
+          </div>
+          {!b.terminou && <span className="tarefas-barra fgts-barra andando"><span style={{ width: Math.max(3, b.pct) + '%' }} /></span>}
+          {b.linhas.map(l => <span key={l.mes} className={l.estado === 'erro' ? 'sieg-aviso' : 'fraco'}>{l.estado === 'erro' && <Icone nome="alert" />}{l.rotulo}: {l.texto}</span>)}
+        </div>
+      )}
     </section>
   );
 }

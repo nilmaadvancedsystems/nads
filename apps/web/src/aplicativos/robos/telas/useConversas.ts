@@ -22,7 +22,8 @@ export function useConversas(por: string) {
   const [enviando, setEnviando] = useState(false);
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null);
 
-  useEffect(() => repo.ouvirConversas(l => { setLista(l); setErro(''); }, setErro), [repo]);
+  // cada um só vê as suas (10/12/2026); todas, só quem responde todos
+  useEffect(() => repo.ouvirRecentes(r.respondeTodos(por) ? null : por, 40, l => { setLista(l); setErro(''); }, setErro), [repo, por]);
 
   const aberta = (lista || []).find(c => c.id === abertaId) || null;
 

@@ -13,11 +13,12 @@
 //
 // A leitura da regra no ar é pela API firebaserules com o token do gcloud (a conta ativa; sem conta ativa e com uma só no
 // gcloud, ela; ou a da variável REGRA_GCLOUD_CONTA). A publicação é pelo firebase CLI, como antes.
+import { Buffer } from 'node:buffer';
 import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { acharBase, listarLinhas, novoControle, separarDiferencas, sha256, situacao } from './regra/comparar.mjs';
+import { acharBase, fraseDoTamanho, listarLinhas, motivoDaFalha, novoControle, separarDiferencas, sha256, situacao } from './regra/comparar.mjs';
 
 const raiz = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const PROJETOS = {
@@ -74,9 +75,11 @@ function token() {
 }
 
 /* global fetch -- o do Node 18+ */
-async function api(caminho) {
+/** `opcional`: se a API não responder, devolve null em vez de parar */
+async function api(caminho, opcional = false) {
   const r = await fetch(API + caminho, { headers: { Authorization: 'Bearer ' + token(), 'x-goog-user-project': projeto } });
   const corpo = await r.text();
+  if (!r.ok && opcional) return null;
   if (!r.ok) {
     let motivo = corpo.slice(0, 300);
     try { motivo = JSON.parse(corpo).error.message; } catch { /* não é JSON */ }
@@ -93,6 +96,12 @@ async function baixarNoAr() {
   const arquivos = rs.source?.files || [];
   if (arquivos.length !== 1) sair(`regra: o ruleset no ar (${release.rulesetName}) tem ${arquivos.length} arquivos; esperava 1.`);
   return { ruleset: release.rulesetName, conteudo: arquivos[0].content, criadoEm: rs.createTime };
+}
+
+/** o tamanho da regra compilada no ar; sem resposta, fica sem a frase (não impede nada) */
+async function dizerTamanho() {
+  const compilada = await api(`projects/${projeto}/releases/cloud.firestore:getExecutable`, true);
+  if (compilada?.executable) console.log('regra: ' + fraseDoTamanho(Buffer.from(compilada.executable, 'base64').length));
 }
 
 // ── o git ─────────────────────────────────────────────────────────────────────────────────────────
@@ -138,7 +147,13 @@ function firebaseDeploy(simulado) {
   // o teste tenta de novo uma vez (a API às vezes responde 503 de passagem); a publicação, nunca sozinha
   for (let vez = 1; vez <= (simulado ? 2 : 1); vez++) {
     console.log('\n> ' + cmd);
-    try { execSync(cmd, { cwd: pasta, stdio: 'inherit' }); return true; } catch { /* tenta de novo, se for o teste */ }
+    if (simulado) {
+      try { execSync(cmd, { cwd: pasta, stdio: 'inherit' }); return true; } catch { continue; }
+    }
+    // a saída detalhada diz o motivo de verdade, mas pode ter token: não vai para a tela, e o registro que ela deixa é apagado
+    try { execSync(cmd, { cwd: pasta, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 << 20, env: { ...process.env, DEBUG: '1' } }); return true; }
+    catch (e) { console.error('\nregra: o Firebase recusou: ' + (motivoDaFalha(String(e.stdout) + String(e.stderr)) || 'sem motivo na resposta')); }
+    finally { fs.rmSync(path.join(pasta, 'firebase-debug.log'), { force: true }); }
   }
   return false;
 }
@@ -203,6 +218,7 @@ async function conferirEPublicar(publicar) {
   // (a)
   const noAr = await baixarNoAr();
   console.log(`regra (${projeto}): no ar, ${noAr.ruleset} (criado em ${noAr.criadoEm}).`);
+  await dizerTamanho();
   const local = lerTexto(ARQUIVO);
   const controle = lerControle();
   const s = situacao({ noAr, local, controle });
@@ -251,6 +267,7 @@ async function conferirEPublicar(publicar) {
   console.log(`\nregra: publicada (${publicada.ruleset}). O controle (${path.relative(raiz, CONTROLE)}) foi atualizado.\n` +
     `Agora grave e envie ${alvo.pasta.split(path.sep).join('/')}/ (firestore.rules e publicado.json) para a desenvolvimento, ` +
     'senão as outras sessões vão ter de trazer a regra do ar antes de publicar.');
+  await dizerTamanho();
 }
 
 if (opcoes.has('--trazer')) await trazer();

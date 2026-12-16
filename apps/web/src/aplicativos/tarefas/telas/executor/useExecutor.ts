@@ -11,14 +11,15 @@ import { useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { extratorDaEmpresa, repoDoCadastro } from '../../dados/fonte';
-import { useCadastro, useCartaoEmpresarial, useCredLiquidacao, useVendeNoCartao, useExecucoesDoPeriodo, usePrestaServico, useRegimesDoEntregas, useRepo, useTarefasDelegadas } from '../../dados/repo';
+import { useAlterdata, useCadastro, useCartaoEmpresarial, useCredLiquidacao, useVendeNoCartao, useExecucoesDoPeriodo, usePrestaServico, useRegimesDoEntregas, useRepo, useTarefasDelegadas } from '../../dados/repo';
+import * as conf from '../../dados/conferenciaPorBalancete';
 import { useConcluirComPergunta } from '../delegador/useConcluirComPergunta';
 import { caminhoDaEmpresa, caminhoDoExecutor, BASE } from '../../casca/navegacao';
 import { useOperador, type Operador } from '../../casca/operador';
 import { CANCELAR_LOTE_A_QUALQUER_HORA } from '../../../../comum/desenvolvimento';
 import { useDepartamentoDaTela } from '../../casca/departamento';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
-import { apagarTiques } from './useChecklistDaFolha';
+import { apagarTiques, copiarTiques } from './useChecklistDaFolha';
 import { useEscopoDoGuardado, useGuardado, useVersaoDoGuardado } from '../../../../comum/guardado';
 import { dinamicoDaEmpresa } from '../../../../comum/contabilDaEmpresa';
 import { criarTravaDeRepeticao } from '../../../../comum/travaDeRepeticao';
@@ -34,6 +35,8 @@ const CONFERIR_NO_PROXIMO = false;
 export function useExecutor(rotaEmpresa: string, periodo: string) {
   useRegimesDoEntregas(); // o regime do Entregas, quando chega
   const repo = useRepo();
+  // o balancete do Alterdata já gravado (balancetesAlterdata), ao vivo: a auto-conferência de saldos (só no modo desenvolvedor)
+  const alt = useAlterdata();
   const navegar = useNavigate();
   const { toast, modal, aviso: avisar } = useRetorno();
   const op = useOperador().operador as Operador;
@@ -45,6 +48,7 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
   // Cadastro chegar (de onde vem o responsável), nenhuma: a tela espera, sem mostrar
   const permitidas = useEmpresasPermitidas();
   const achada = empresas.empresaPelaRota(repo.listarEmpresas(), rotaEmpresa);
+  const mesesAbertos = t.competenciasDoPeriodo(periodo);
   // as tarefas delegadas: a etapa aberta pela tarefa (?delegada=) e a tarefa em conjunto
   const [paramsDaUrl] = useSearchParams();
   const idDelegada = paramsDaUrl.get('delegada');
@@ -55,18 +59,19 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
   // da Folha da 292, voltava para o início: "ela nao tem acesso a empresa"; "Deixa so aquela etapa disponivel"): pela tarefa
   // (?delegada=, só aquela etapa, o resto bloqueado) ou pelas etapas dela numa tarefa em conjunto deste período (só as dela)
   const recebeuAqui = !!euNaDelegacao && listaDelegadas.tarefas.some(x => !!x.etapaDelegada && x.etapaDelegada.rota === rotaEmpresa
-    && x.responsavel.uid === euNaDelegacao && x.status !== 'cancelada' && (x.id === idDelegada || (!!x.etapaDelegada.conjunto && x.etapaDelegada.periodo === periodo)));
-  const pelaDelegacao = !!achada && permitidas.carregada && !permitidas.pode(achada) && recebeuAqui;
-  const empresa = achada && permitidas.carregada && (permitidas.pode(achada) || recebeuAqui) ? achada : null;
+    && x.responsavel.uid === euNaDelegacao && x.status !== 'cancelada' && (x.id === idDelegada || (!!x.etapaDelegada.conjunto && t.mesmoPeriodoDaTarefa(x.etapaDelegada.periodo, periodo))));
+  const pelaDelegacao = !!achada && permitidas.carregada && !permitidas.pode(achada, mesesAbertos) && recebeuAqui;
+  const empresa = achada && permitidas.carregada && (permitidas.pode(achada, mesesAbertos) || recebeuAqui) ? achada : null;
   // o diretor na empresa de outra pessoa navega por todas as etapas, livre (30/11/2026: "Libera pro diretor, navegar entre as
   // etapas livremente de outra pessoa que nao seja ele"): só para ver; a da frente aberta fica sem os botões de concluir.
   // Na dele, a ordem de sempre. O modo desenvolvedor, como antes, em todas.
   const daPessoa = useEmpresasDoOperador(op);
   const diretorDeFora = !dev && !!empresa && usuarios.nivelDeDiretor(op.nivel)
-    && !((dep === 'fiscal' || dep === 'contabil') && daPessoa.minha(empresa, dep));
+    && !((dep === 'fiscal' || dep === 'contabil') && (mesesAbertos.length ? mesesAbertos : [undefined]).every(m => daPessoa.minha(empresa, dep, m)));
   const navegaLivre = dev || diretorDeFora;
   // a da empresa (16/10/2026): no Contábil, a 62 (com o LCDPR) tem só a etapa LCDPR
-  const rotina = t.rotinaDaEmpresa(dep, empresa?.codigo) || t.ROTINA_CONTABIL;
+  // e só as etapas do regime dela no período (08/12/2026): a Presumido e a Real não têm o Simples Nacional a recolher
+  const rotina = t.rotinaPeloRegime(t.rotinaDaEmpresa(dep, empresa?.codigo) || t.ROTINA_CONTABIL, empresa?.codigo, mesesAbertos);
   // as seções da rotina, na ordem (Preparação, Ativo, Passivo, Resultado, Fechamento)
   const secoes = [...new Set(rotina.etapas.map(e => e.secao || ''))];
   // só mexe nas etapas que a rotina tem (a do LCDPR não tem Cartões, Creditor nem os adiantamentos)
@@ -82,7 +87,7 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
   const credLiquidacao = useCredLiquidacao(empresa?.nome ?? null, empresa?.codigo ?? null);
   // e se vende no cartão: a etapa Vendas no cartão (o Conciliadorzinho) entra ou sai (Vitor, 16/10/2026)
   const vendeNoCartao = useVendeNoCartao(empresa?.nome ?? null, empresa?.codigo ?? null);
-  const meses = t.competenciasDoPeriodo(periodo);
+  const meses = mesesAbertos;
   // os bancos da empresa, do Cadastro (o nome de cada conta): para o balão do suporte perguntar "Qual banco?" (20/10/2026)
   const cadastroDaEmpresa = useCadastro(empresa?.nome || '', empresa?.codigo ?? null).cadastro;
   const bancosDaEmpresa = (cadastroDaEmpresa?.bancos || []).map(b => b.nome).filter((n, i, l) => !!n && l.indexOf(n) === i);
@@ -102,7 +107,7 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
   const minhaPendente = (id: string) => (soAsMinhas && minhas.includes(id) && meses.some(c => !concluidaEm(id, c)) ? rotina.etapas.find(e => e.id === id) || null : null);
   // as etapas delegadas a outra pessoa, em aberto: quem delegou segue para as próximas enquanto ela faz (Vitor, 18/11/2026: "deleguei
   // a tarefa pra clara, tenho que fazer as outras coisas"; publicado para todos)
-  const comOutros = new Set(listaDelegadas.tarefas.filter(x => !!x.etapaDelegada && x.etapaDelegada.rota === rotaEmpresa && x.etapaDelegada.periodo === periodo
+  const comOutros = new Set(listaDelegadas.tarefas.filter(x => !!x.etapaDelegada && x.etapaDelegada.rota === rotaEmpresa && t.mesmoPeriodoDaTarefa(x.etapaDelegada.periodo, periodo)
     && x.status !== 'cancelada' && x.status !== 'concluida' && x.responsavel.uid !== euNaDelegacao).map(x => x.etapaDelegada!.etapa));
   const falta = (e: t.Etapa) => meses.some(c => !concluidaEm(e.id, c));
   // a primeira que falta em algum mês do período (a delegada a outra pessoa fica para depois)
@@ -134,8 +139,11 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
   // cancelar funcao, mas ao atualizar continua la"): o período fica guardado na empresa (no banco, pelo código) até o Cancelar
   // função; abrir a empresa em qualquer mês fora dele leva de volta ao lote
   const [loteAtivo, setLoteAtivo] = useGuardado<string | null>(empresa?.codigo != null ? 'lote-ativo|' + dep + '|' + empresa.codigo : null, null);
+  // o período foi estendido (Vitor, 14/12/2026: a 309 de até 09 para até 10): o link antigo (a tarefa delegada, o Em lote
+  // guardado de outra pessoa) leva ao período novo, e esta tela não grava o antigo por cima
+  const estendido = carregada && !dev ? [...meses.map(c => exDe[c]?.periodo), loteAtivo].find((p): p is string => !!p && t.periodoEstendido(periodo, p)) || null : null;
   useEffect(() => {
-    if (!dev && varios && carregada && empresa && loteAtivo !== periodo) setLoteAtivo(periodo);
+    if (!dev && varios && carregada && empresa && !estendido && loteAtivo !== periodo) setLoteAtivo(periodo);
   });
   // um mês só, mas que faz parte de um período prometido: o executor leva para o período
   const periodoDoMes = !varios && carregada && ex?.periodo && ex.periodo !== periodo && t.competenciasDoPeriodo(ex.periodo).length > 1 ? ex.periodo
@@ -145,7 +153,7 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
   // abriu o período: grava a promessa em cada mês dele (uma vez)
   const gravouPeriodo = useRef('');
   useEffect(() => {
-    if (dev || !varios || !carregada || !empresa || gravouPeriodo.current === periodo) return;
+    if (dev || !varios || !carregada || !empresa || estendido || gravouPeriodo.current === periodo) return;
     gravouPeriodo.current = periodo;
     for (const c of meses) {
       if (exDe[c] && exDe[c].periodo !== periodo) {
@@ -284,6 +292,24 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
   const mesesDaEtapa = revista ? entrouEm : entrouEm.filter(c => !concluidaEm(vista!.id, c));
   const compV = mesesDaEtapa[0] || (revista ? meses[meses.length - 1] || competencia : competencia);
   const juntosV = varios || !!vista?.tela?.periodo;
+
+  // a auto-conferência de saldos pelo balancete do Alterdata já gravado (Vitor, 03/12/2026: "transforme a conferência manual
+  // em auto-conferência"): SÓ no modo desenvolvedor, como a tela nova. Para as etapas de saldo (Clientes, Fornecedores,
+  // Adiantamentos, Despesas e receitas), lê o balancete da empresa+competência e mostra ✅ ou ⚠️ com as contas fora do lugar.
+  // É só auxílio (não marca a etapa): quem conclui continua sendo o operador. Os meses são os que a etapa trabalha.
+  const conferindoBalancete = dev && !!empresa && empresa.codigo != null && !!vista && conf.ehEtapaConferida(vista.id);
+  const mesesDaConferencia = conferindoBalancete ? (mesesDaEtapa.length ? mesesDaEtapa : juntosV && varios ? [...meses] : [compV]).filter(Boolean) : [];
+  const balancetesDaConferencia = conferindoBalancete ? mesesDaConferencia.map(c => ({ competencia: c, b: alt.balancete(empresa!.codigo as number, c) })) : [];
+  const autoConferencia = !conferindoBalancete || !vista || !conf.ehEtapaConferida(vista.id) ? null : (() => {
+    const etapaId = vista.id;
+    const carregando = balancetesDaConferencia.some(x => !x.b.carregado);
+    const erro = balancetesDaConferencia.map(x => x.b.erro).find(Boolean) || '';
+    const comDados = balancetesDaConferencia.filter(x => !!x.b.dados);
+    const semDados = !carregando && !erro && comDados.length === 0;
+    const varia = mesesDaConferencia.length > 1;
+    const fora = comDados.flatMap(x => conf.conferirMes(x.b.dados!, etapaId).foraDoLugar.map(f => (varia ? { ...f, competencia: x.competencia } : f)));
+    return { etapa: etapaId, ...conf.REGRA_DA_ETAPA[etapaId], carregando, erro, semDados, varios: varia, meses: mesesDaConferencia, foraDoLugar: fora, ok: !carregando && !erro && !semDados && fora.length === 0 };
+  })();
 
   // a etapa em conjunto concluída em todos os meses: a tarefa de quem recebeu conclui junto (uma vez por tarefa nesta tela;
   // se o banco negar, não pede de novo sem parar)
@@ -447,6 +473,27 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
     return proximo(semCheque, faltava.join(' · '));
   }
 
+  /**
+   * O diretor na empresa de outra pessoa, com todas as etapas que faltam já verdes na tela (Vitor, 08/12/2026, na 237: "ta tudo
+   * verde e concluido e vc nao colocou como 100%"): o verde de ver não gravava nada. Marca todas feitas, em cada mês, no nome dele.
+   */
+  function concluirVerdes(ids: readonly string[]) {
+    if (!diretorDeFora || conferindo) return;
+    for (const c of meses) {
+      let exc = exDe[c];
+      if (!exc) continue;
+      for (const id of ids) {
+        if (t.concluida(t.situacaoDa(exc, id))) continue;
+        const ev = t.fazer(exc, id, op.nome, new Date());
+        repo.gravar(ev.execucao, ev.evento, exc);
+        exc = ev.execucao;
+      }
+    }
+    setVendo(null);
+    setAviso(null);
+    toast((empresa?.nome || 'Empresa') + ' concluída.');
+  }
+
   async function naoSeAplica(objecao: t.Objecao) {
     if (!ex || !etapa) return;
     const ok = await modal<boolean>({
@@ -493,7 +540,7 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
   return {
     /** o Cadastro ainda não chegou: não dá para saber se a empresa é da pessoa */
     // e, sem ser a responsável, as tarefas delegadas ainda não chegaram (a etapa delegada a ela abre quando chegarem)
-    esperandoEmpresa: !permitidas.carregada || (!!achada && !permitidas.pode(achada) && !listaDelegadas.carregadas),
+    esperandoEmpresa: !permitidas.carregada || (!!achada && !permitidas.pode(achada, mesesAbertos) && !listaDelegadas.carregadas),
     /** entrou só pela delegação, mas a etapa dela não está na rotina: não abre a empresa inteira */
     semEtapaLiberada: pelaDelegacao && !carregando && !etapaDelegada && !soAsMinhas,
     bancosDaEmpresa,
@@ -513,7 +560,9 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
       // o Cheque especial dispensado por não ter dia negativo: some da lista
       // a etapa "só quando adicionada" (o Creditor) que não entrou em nenhum mês: também some
       // e a etapa de outro mês do ano (o Estoque só em dezembro; Vitor, 07/10/2026): fora dele, nem aparece
+      // o Pró-labore dispensado por a empresa não ter a conta (01/12/2026): também some
       const oculta = (e.id === 'cheque-especial' && meses.length > 0 && meses.every(c => exDe[c]?.etapas[e.id]?.objecao === 'sem-saldo-negativo'))
+        || (e.id === 'pro-labore' && meses.length > 0 && meses.every(c => exDe[c]?.etapas[e.id]?.objecao === 'sem-pro-labore'))
         || (!!e.soQuandoAdicionada && !meses.some(c => t.etapaNoMes(exDe[c] || null, e.id)))
         || (!!e.meses && meses.length > 0 && !meses.some(c => t.etapaNoMesDoAno(e, c)));
       return { id: e.id, n: i + 1, nome: e.nome, secao: e.secao, grupo, oculta, situacao: feitos === meses.length && meses.length ? 'feita' as const : parada ? 'interrompida' as const : 'pendente' as const, laranja, feitos, atual: e.id === vista?.id, daVez: e.id === etapa?.id };
@@ -571,6 +620,11 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
     })(),
     /** o modo desenvolvedor: só ver (o Avançar azul vai para a próxima etapa sem marcar nada) */
     dev,
+    /**
+     * a auto-conferência de saldos pelo balancete do Alterdata já gravado (só no modo desenvolvedor; null nas outras etapas):
+     * a regra da etapa, se está carregando/sem dados/erro, e as contas fora do lugar. É auxílio: não marca a etapa.
+     */
+    autoConferencia,
     /** o relatório (início e fim): o regime e as etapas que entram no mês, cada uma com a situação, quem e quando */
     relatorio: {
       regime: t.regimeDaEmpresa(empresa?.codigo ?? null),
@@ -632,7 +686,7 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
     } : null,
     /** os meses que a etapa ainda precisa (no período) */
     pendentes: pendentes.map(rotuloCurto),
-    aviso, conferindo, proximo, seguirMesmoAssim,
+    aviso, conferindo, proximo, seguirMesmoAssim, concluirVerdes,
     abrirEtapa,
     /** a etapa pendente do grupo que abre fora da ordem */
     livre: (id: string) => !dev && !!pendenteLivre(id),
@@ -642,6 +696,14 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
       if (!etapa || etapa.id !== 'cheque-especial') return;
       for (const c of alvos) {
         const d = t.dispensar(exDe[c], etapa.id, 'sem-saldo-negativo', '', op.nome, new Date());
+        repo.gravar(d.execucao, d.evento, exDe[c]);
+      }
+    },
+    /** o Pró-labore da empresa sem conta de pró-labore: dispensa e segue (01/12/2026, Vitor: "Sim, dispensa") */
+    dispensarSemProlabore: () => {
+      if (!etapa || etapa.id !== 'pro-labore') return;
+      for (const c of alvos) {
+        const d = t.dispensar(exDe[c], etapa.id, 'sem-pro-labore', '', op.nome, new Date());
         repo.gravar(d.execucao, d.evento, exDe[c]);
       }
     },
@@ -666,7 +728,42 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
       repo.gravar(m.execucao, m.evento, exDe[c]);
     },
     /** o mês aberto faz parte de um período prometido: para onde levar */
-    irParaPeriodo: !etapaDelegada && periodoDoMes && empresa ? comDep(caminhoDoExecutor(empresas.rotaDaEmpresa(empresa), periodoDoMes)) : null,
+    irParaPeriodo: estendido && empresa ? comDep(caminhoDoExecutor(empresas.rotaDaEmpresa(empresa), estendido) + (idDelegada ? '?delegada=' + encodeURIComponent(idDelegada) : ''))
+      // quem entrou pela tarefa delegada de um mês (a etapa dela ou a tarefa em conjunto) fica no mês: o período prometido
+      // (o Em lote de outra pessoa) não vale para a tarefa dela, e levava para fora (15/12/2026, a Clara na 54 de 10/2026: o
+      // 10 ia para 08 a 10, a tarefa em conjunto de 10/2026 não valia lá e ela voltava para o início)
+      : !etapaDelegada && !idDelegada && listaDelegadas.carregadas && !soAsMinhas && periodoDoMes && empresa ? comDep(caminhoDoExecutor(empresas.rotaDaEmpresa(empresa), periodoDoMes)) : null,
+    /** os meses para estender a Tarefa: depois do último, até o mês passado, sem passar de 24 meses no período */
+    mesesParaEstender: meses.length ? t.competenciasRecentes(new Date(), 24).filter(c => !!t.estenderPeriodo(periodo, c)).reverse() : [],
+    /**
+     * Estender até (Vitor, 14/12/2026: "atualizei a 309 até o 09, pela metade, agora quero atualizar até o 10, aproveitando dados
+     * do 09… deixe pelo menos os extratos e as importações sem mexer? só colocar o mês 10 junto"). Cada mês tem a própria
+     * execução: os de antes ficam como estão (etapas concluídas, extratos, importações, conciliações); só entram os meses novos,
+     * com as etapas pendentes só neles. Os tiques dos checklists (deste navegador) passam para o período novo.
+     */
+    estenderAte: async (ate: string) => {
+      const novo = t.estenderPeriodo(periodo, ate);
+      if (!empresa || !novo || carregando) return;
+      const novos = t.competenciasDoPeriodo(novo).filter(c => !meses.includes(c));
+      const mm = t.rotuloNumericoCompetencia;
+      const ok = await modal<boolean>({ icone: 'calendar', titulo: 'Estender até ' + mm(ate) + '?',
+        texto: 'O que já foi feito de ' + t.rotuloDoPeriodo(meses) + ' fica como está: extratos, importações, conciliações, checks e etapas concluídas. '
+          + 'Entra ' + novos.map(mm).join(', ') + ': cada etapa fica pendente só ' + (novos.length > 1 ? 'nesses meses' : 'nele') + '. '
+          + 'O razão e o balancete precisam vir até ' + mm(ate) + '.',
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Estender', valor: true, variante: 'btn-primary' }] });
+      if (!ok) return;
+      if (!dev) {
+        for (const c of meses) {
+          if (!exDe[c] || exDe[c].periodo === novo) continue;
+          const p = t.definirPeriodo(exDe[c], novo, op.nome, new Date());
+          repo.gravar(p.execucao, p.evento, exDe[c]);
+        }
+        setLoteAtivo(novo);
+      }
+      copiarTiques(empresa.nome, meses, t.competenciasDoPeriodo(novo));
+      toast('Tarefa estendida até ' + mm(ate) + (dev ? ' (modo desenvolvedor: só nesta tela, nada muda no banco)' : '') + '.');
+      navegar(comDep(caminhoDoExecutor(empresas.rotaDaEmpresa(empresa), novo)));
+    },
     /** todos os meses do período estão concluídos (só aí dá para encerrar) */
     periodoConcluido: concluido,
     /** a etapa na tela já foi concluída em todos os meses (a Importação: as empresas que já saíram dela seguem com os razões) */
@@ -697,8 +794,11 @@ export function useExecutor(rotaEmpresa: string, periodo: string) {
         const novos = new Set(t.competenciasDoPeriodo(c));
         for (const m of meses) {
           // um mês só: ele também sai do Em lote (senão o executor voltaria para o período antigo)
-          if ((novos.has(m) && novos.size > 1) || !exDe[m]?.periodo) continue;
-          const p = t.definirPeriodo(exDe[m], null, op.nome, new Date());
+          if (!exDe[m]?.periodo) continue;
+          // o que fica no Em lote novo já leva o período novo (senão o "período estendido" levaria de volta ao antigo)
+          const fica = novos.has(m) && novos.size > 1;
+          if (fica && exDe[m].periodo === c) continue;
+          const p = t.definirPeriodo(exDe[m], fica ? c : null, op.nome, new Date());
           repo.gravar(p.execucao, p.evento, exDe[m]);
         }
       }

@@ -4,7 +4,7 @@
 // o executor das etapas é /tarefas/executar/<empresa>/<competência>.
 // O Cadastro é a lista de empresas (/tarefas/cadastro/empresas); a empresa abre numa janela por cima da lista,
 // com as abas dela: /tarefas/cadastro/empresas/<empresa>/<aba>.
-import { carteira, tarefas as t, usuarios, type uso } from '@nads/core';
+import { carteira, lcdpr, robos, tarefas as t, usuarios, type uso } from '@nads/core';
 import type { NomeIcone } from '@nads/ui';
 import { PAGINAS_NO_MENU } from '../../admin/casca/navegacao';
 import type { Operador } from './operador';
@@ -18,8 +18,17 @@ export const BASE = '/tarefas';
  * dentro dela, deixe no menu lateral…"): no alto ficam os relatórios, a REINF, o SIEG e a Ferramentas. Os endereços não mudam.
  */
 export const FERRAMENTAS_DO_FISCAL: readonly string[] = ['sintegra', 'faturamento', 'rateio-frete', 'simples', 'fator-r', 'antecipacao-es', 'auditoria-itens', 'tabelas-reforma'];
+/**
+ * As páginas do Fiscal dentro da aba "Relatórios", ao lado da Ferramentas (02/12/2026: "nao e para ficar em relatorios,
+ * preciso que fique na aba do fiscal, apenas eles utilizam essa bomba de imprimir arquivo!"): as Cartas aos clientes e os
+ * papéis do mês (eram a janela "Papéis do mês" do Cadastro). Foram um módulo próprio na gaveta por algumas horas; os
+ * endereços dele (/tarefas/relatorios/...) levam para cá.
+ */
+export const RELATORIOS_DO_FISCAL: readonly string[] = ['cartas', 'papel-etiquetas', 'papel-protocolo', 'papel-extratos', 'papel-reinf'];
+/** /tarefas/relatorios/<página> (o módulo de 02/12/2026) -> a página do Fiscal */
+export const RELATORIOS_PARA_O_FISCAL: Record<string, string> = { cartas: 'cartas', etiquetas: 'papel-etiquetas', protocolo: 'papel-protocolo', extratos: 'papel-extratos', reinf: 'papel-reinf' };
 
-export type IdAplicacao = 'inicio' | 'minhas-empresas' | 'lancatudo' | 'shadersci' | 'controle-contabil' | 'contabil' | 'cadastro' | 'fiscal' | 'dp' | 'senhas' | 'drive' | 'contato' | 'mandei' | 'financeiro' | 'entregas' | 'area-cliente' | 'ferramentas' | 'arquivo-fisico' | 'carteira' | 'administrativo' | 'insights' | 'desenvolvedor';
+export type IdAplicacao = 'inicio' | 'minhas-empresas' | 'lancatudo' | 'alterdata' | 'defis' | 'lcdpr' | 'shadersci' | 'controle-contabil' | 'contabil' | 'cadastro' | 'fiscal' | 'dp' | 'senhas' | 'drive' | 'contato' | 'mandei' | 'financeiro' | 'entregas' | 'area-cliente' | 'ferramentas' | 'arquivo-fisico' | 'carteira' | 'administrativo' | 'insights' | 'desenvolvedor' | 'whatsapp';
 
 export interface Pagina {
   id: string; rotulo: string; icone: NomeIcone; titulo: string; /** a logo da marca no lugar do ícone (fgts na lateral; as outras nas abas do Fiscal) */ marca?: 'fgts' | 'simples' | 'receita' | 'sped' | 'sieg';
@@ -27,14 +36,32 @@ export interface Pagina {
   emDesenvolvimento?: boolean;
   /** só o admin vê (as páginas do Admin nas Configurações; 28/10/2026) */
   soAdmin?: boolean;
+  /** só quem tem o papel Desenvolvedor vê (a Central dos robôs nas Configurações; 09/12/2026) */
+  soDesenvolvedor?: boolean;
   /** o nome do bloco na barra lateral, em cima da primeira página dele (Cadastro, Admin) */
   secao?: string;
 }
 export interface Aplicacao {
   id: IdAplicacao; nome: string; icone: NomeIcone; paginas: Pagina[]; pronta: boolean;
   /** o grupo na gaveta ☰ (14/10/2026: "melhore, atualize ícones") e a logo da marca no lugar do ícone (o Drive, o Gmail) */
-  grupo: 'Rotinas' | 'Comunicação' | 'Escritório'; marca?: 'drive' | 'gmail' | 'minimum';
+  grupo: 'Rotinas' | 'Comunicação' | 'Escritório'; marca?: 'drive' | 'gmail' | 'minimum' | 'whatsapp';
 }
+
+/**
+ * O Importador LCDPR (o que era o lcdpr.html do Entregas), só nas empresas com ele (16/10/2026: "coloque o lcdpr como
+ * parte da empresa 62 de carlos lucas apenas"; a lista é lcdpr.EMPRESAS_COM_LCDPR, no core). Depois, no mesmo dia ("ele só
+ * precisa do lcdpr"), ele virou a rotina do Contábil dessas empresas: a etapa LCDPR do executor, com estas telas nas abas
+ * de cima (executor/etapas/lcdpr). O endereço antigo da página da empresa (…/empresa/<código>/lcdpr/<página>) volta
+ * para a página da empresa, que abre o executor.
+ */
+export const PAGINAS_DO_LCDPR: readonly Pagina[] = [
+  { id: 'lancamentos', rotulo: 'Lançamentos', icone: 'dinheiro', titulo: 'Importar e conferir' },
+  { id: 'categorias', rotulo: 'Categorias', icone: 'grade', titulo: 'Categorias' },
+  { id: 'regras', rotulo: 'Regras de NCM', icone: 'hash', titulo: 'Regras de NCM' },
+  { id: 'plano', rotulo: 'Plano de contas', icone: 'list', titulo: 'Plano de contas' },
+  { id: 'tabelas', rotulo: 'Tabelas de apoio', icone: 'fileText', titulo: 'Tabelas de apoio' },
+  { id: 'configuracao', rotulo: 'Configuração', icone: 'settings', titulo: 'Configuração geral' },
+];
 
 export const APLICACOES: readonly Aplicacao[] = [
   // o Início (27/10/2026): os avisos do escritório e a última empresa em que a pessoa mexeu, com o progresso dela. Uma tela
@@ -63,6 +90,20 @@ export const APLICACOES: readonly Aplicacao[] = [
     // sem barra lateral, não aparece em lugar nenhum: só faz o link das Regras abrir a tela com a janela delas
     { id: 'regras', rotulo: 'Regras', icone: 'settings', titulo: 'Lançamentos do extrato' },
   ] },
+  // o Alterdata (02/12/2026: "coloca a tela como um módulo próprio"): o balancete e o razão lidos do backup, escolhendo a empresa
+  // e o mês; o Contábil e o admin, só no modo desenvolvedor. A Correção geral (07/12/2026): o que o supervisor corrige
+  // o LCDPR como módulo (03/12/2026: "deixa apenas para gustavo.s um modulo do lcdpr", depois que a 62 saiu do Contábil): as
+  // mesmas telas da etapa LCDPR, com a lateral; a empresa e os meses no topo. Só quem está em lcdpr.QUEM_VE_O_MODULO_LCDPR
+  { id: 'lcdpr', nome: 'LCDPR', icone: 'dinheiro', grupo: 'Rotinas', pronta: true, paginas: [...PAGINAS_DO_LCDPR] },
+  // a DEFIS (07/12/2026: "coloca como modulo"): a planilha da declaração anual do Simples preenchida pelo backup do Alterdata;
+  // o Fiscal e o admin; o Contábil, no modo desenvolvedor (quem vê está em aplicacoesDe). Uma tela só
+  { id: 'defis', nome: 'DEFIS', icone: 'recibo', grupo: 'Rotinas', pronta: true, paginas: [
+    { id: 'planilha', rotulo: 'Planilha', icone: 'recibo', titulo: 'DEFIS' },
+  ] },
+  { id: 'alterdata', nome: 'Alterdata', icone: 'fileDown', grupo: 'Rotinas', pronta: true, paginas: [
+    { id: 'balancete', rotulo: 'Balancete e Razão', icone: 'fileDown', titulo: 'Balancete e Razão' },
+    { id: 'erros', rotulo: 'Correção geral', icone: 'checklist', titulo: 'Correção geral' },
+  ] },
   // o ShadersCI (23/11/2026: "Quero fazer uma aba de lançamento mais clean, a do meu sistema SCI é horrivel"): os lançamentos digitados
   // para o SCI, pelos planos padrão 90113 e 90011, e a planilha do gerador do SCI; uma tela só, sem a barra lateral. O Contábil e o
   // admin; 24/11/2026: "ShadersCI troca para minimum, o nome"; na versão final desde 25/11/2026, só com os Lançamentos (o Extratudo
@@ -77,6 +118,8 @@ export const APLICACOES: readonly Aplicacao[] = [
   // o nome (25/11/2026: "O nome da aplicacao será Controle Forestry"); o id e o banco continuam controle-contabil
   { id: 'controle-contabil', nome: 'Controle Forestry', icone: 'checklist', grupo: 'Rotinas', pronta: true, paginas: [
     { id: 'empresas', rotulo: 'Empresas', icone: 'list', titulo: 'Controle Forestry' },
+    // a destinação das compras (08/12/2026): a planilha do Aegro com as notas do backup do Alterdata, conferida como o LCDPR
+    { id: 'compras', rotulo: 'Compras', icone: 'recibo', titulo: 'Compras Forestry' },
   ] },
   // o Contábil saiu da gaveta (27/10/2026): a Visão geral foi removida e as Paradas e as Configurações foram para
   // Minhas empresas; os links antigos (/tarefas/contabil/...) caem lá
@@ -111,9 +154,14 @@ export const APLICACOES: readonly Aplicacao[] = [
     // a auditoria tributária dos itens (04/11/2026: o prompt "Gestor Fiscal e Auditor Tributário" virou ferramenta): a
     // planilha de itens ganha o PIS/COFINS (monofásico, alíquota zero) e o ICMS-ST de MG, e sai auditada
     { id: 'auditoria-itens', rotulo: 'Auditoria de itens', icone: 'checklist', titulo: 'Auditoria de itens — PIS/COFINS e ICMS-ST MG', secao: 'Ferramentas' },
-    // as cartas aos clientes (12/11/2026: "preciso de um envio de carta de balanco para varios clientes para o final do ano,
-    // e todo mês enviar mandar um cheklist do que ele tem que enviar"): a Carta de balanço e o Checklist mensal, pelo robô
-    { id: 'cartas', rotulo: 'Cartas aos clientes', icone: 'envelope', titulo: 'Cartas aos clientes', secao: 'Ferramentas' },
+    // a aba Relatórios (02/12/2026, RELATORIOS_DO_FISCAL): as Cartas aos clientes (12/11/2026: "preciso de um envio de carta de
+    // balanco para varios clientes para o final do ano, e todo mês enviar mandar um cheklist do que ele tem que enviar") e os
+    // papéis do mês para imprimir
+    { id: 'cartas', rotulo: 'Cartas aos clientes', icone: 'envelope', titulo: 'Cartas aos clientes', secao: 'Cartas' },
+    { id: 'papel-etiquetas', rotulo: 'Etiquetas do mês', icone: 'fileText', titulo: 'Etiquetas do mês', secao: 'Papéis do mês' },
+    { id: 'papel-protocolo', rotulo: 'Protocolo de tributos', icone: 'list', titulo: 'Protocolo de entrega de tributos', secao: 'Papéis do mês' },
+    { id: 'papel-extratos', rotulo: 'Protocolo de extratos', icone: 'landmark', titulo: 'Protocolo de extratos', secao: 'Papéis do ano' },
+    { id: 'papel-reinf', rotulo: 'Protocolo da REINF', icone: 'fileUp', titulo: 'Protocolo da REINF', secao: 'Papéis do ano' },
     // as tabelas oficiais da Reforma (22/11/2026: a fase 2 das calculadoras da Receita): o cClassTrib, o CST e as alíquotas
     { id: 'tabelas-reforma', rotulo: 'Tabelas da Reforma', icone: 'fileSearch', titulo: 'Tabelas da Reforma — cClassTrib, CST e alíquotas', secao: 'Ferramentas' },
   ] },
@@ -134,6 +182,14 @@ export const APLICACOES: readonly Aplicacao[] = [
     // os textos de consulta que vieram do Toriba (Vitor, 14/10/2026: "importa as legislações em uma aba no DP")
     { id: 'legislacao', rotulo: 'Legislação', icone: 'scale', titulo: 'Legislação' },
     { id: 'configuracoes', rotulo: 'Configurações', icone: 'settings', titulo: 'Configurações' },
+    // o Ponto do escritório (no lugar do Expert Ponto), numa aba do DP desde 08/12/2026 ("coloca o ponto dentro do dp"): as páginas
+    // dele ficam na barra lateral, como as Ferramentas do Fiscal; só o Diretor e o Dono (aplicacoesDe)
+    { id: 'ponto-folha', rotulo: 'Folha de ponto', icone: 'clock', titulo: 'Folha de ponto', secao: 'Ponto' },
+    { id: 'ponto-banco', rotulo: 'Banco de horas', icone: 'scale', titulo: 'Banco de horas', secao: 'Ponto' },
+    { id: 'ponto-funcionarios', rotulo: 'Funcionários', icone: 'equipe', titulo: 'Funcionários', secao: 'Ponto' },
+    { id: 'ponto-importar', rotulo: 'Importar do relógio', icone: 'upload', titulo: 'Importar do relógio', secao: 'Ponto' },
+    { id: 'ponto-configuracoes', rotulo: 'Configurações', icone: 'settings', titulo: 'Configurações do ponto', secao: 'Ponto' },
+    { id: 'ponto-historico', rotulo: 'Histórico', icone: 'list', titulo: 'Histórico do ponto', secao: 'Ponto' },
   ] },
   // a entrega de documentos aos clientes, trazida do Entregas (16/10/2026: "quero integrar no app … o entregas"; "quero só a
   // parte de entregas"): a Rota (as paradas, Nova entrega, confirmar com a assinatura ou a foto) e o Painel do mês; todo o
@@ -143,16 +199,18 @@ export const APLICACOES: readonly Aplicacao[] = [
     { id: 'nova', rotulo: 'Nova entrega', icone: 'lapis', titulo: 'Nova entrega' },
     { id: 'rota', rotulo: 'Rota', icone: 'caminhao', titulo: 'Rota' },
     { id: 'painel', rotulo: 'Painel', icone: 'painel', titulo: 'Painel do mês' },
-    // as Solicitações (16/10/2026, "cadê as solicitações"): a aba do Entregas, logo depois do Painel como lá
-    { id: 'solicitacoes', rotulo: 'Solicitações', icone: 'envelope', titulo: 'Solicitações' },
+    // as Solicitações (16/10/2026) saíram em 30/11/2026 (o dono: "remove isso do módulo de entregas"): o pedido ao office boy
+    // é uma tarefa delegada a ele (com a Entrega marcada, vai também a parada na Rota)
   ] },
   // as senhas gov.br e os certificados digitais, no cofre com a chave por pessoa (Vitor, 07/10/2026); todo o escritório
   { id: 'senhas', nome: 'Senhas', icone: 'lock', grupo: 'Escritório', pronta: true, paginas: [
-    { id: 'empresas', rotulo: 'Empresas', icone: 'briefcase', titulo: 'Gov.br e certificados' },
+    // os nomes novos (Vitor, 09/12/2026: "ao inves da aba chamar empresas, coloque o nome de certificados e o que esta escrito
+    // certificados coloca outro nome, ficou confuso pra mim"; "Contas GOV troca pra senhas gov"); os endereços continuam os mesmos
+    { id: 'empresas', rotulo: 'Certificados', icone: 'briefcase', titulo: 'Certificados e gov.br das empresas' },
     // o painel dos certificados: próximos a vencer, vencidos e válidos (07/10/2026)
-    { id: 'certificados', rotulo: 'Certificados', icone: 'barChart', titulo: 'Certificados' },
+    { id: 'certificados', rotulo: 'Vencimentos', icone: 'barChart', titulo: 'Vencimentos dos certificados' },
     // as contas gov.br de pessoas (CPF), importadas da planilha (Vitor, 07/10/2026)
-    { id: 'gov', rotulo: 'Contas gov.br', icone: 'usuario', titulo: 'Contas gov.br' },
+    { id: 'gov', rotulo: 'Senhas gov.br', icone: 'usuario', titulo: 'Senhas gov.br' },
     // "Liberação de acessos" (Vitor, 06/11/2026: era "Acesso"); o endereço segue /tarefas/senhas/acesso
     { id: 'acesso', rotulo: 'Liberação de acessos', icone: 'usuario', titulo: 'Liberação de acessos' },
   ] },
@@ -239,6 +297,9 @@ export const APLICACOES: readonly Aplicacao[] = [
     // a Visão geral, o Robô, a Saúde dos robôs, o Uso do sistema, o Sistema e agentes e a Releitura dos extratos saíram do menu
     // (25/11/2026: "remove isso"); as telas continuam no código
     ...PAGINAS_NO_MENU.map(p => ({ id: p.id, rotulo: p.rotulo, icone: p.icone, titulo: p.titulo, secao: 'Admin', soAdmin: true })),
+    // a Central dos robôs (Vitor, 09/12/2026: "a página central de robôs, deixa disponível apenas para desenvolvedores, em
+    // configurações"): saiu do módulo Desenvolvedor; abre /robos dentro do nads (rotasDoModoDev.tsx)
+    { id: 'robos', rotulo: 'Central dos robôs', icone: 'robo', titulo: 'Central dos robôs', secao: 'Desenvolvedor', soDesenvolvedor: true },
   ] },
   // as Ferramentas (30/10/2026: "um botão de Ferramentas ao lado da engrenagem"): utilitários de documentos que rodam no
   // navegador (PDF: separar, juntar, girar, tirar páginas, virar imagem ou texto; planilhas). Sem entrada na gaveta: o botão
@@ -258,7 +319,8 @@ export const APLICACOES: readonly Aplicacao[] = [
     { id: 'documentos', rotulo: 'Documentos', icone: 'fileText', titulo: 'Documentos dos clientes' },
     // os comunicados aos clientes (22/11/2026, ficha comunicados): a equipe vê; o admin e os diretores publicam
     { id: 'comunicados', rotulo: 'Comunicados', icone: 'sino', titulo: 'Comunicados aos clientes' },
-    { id: 'clientes', rotulo: 'Clientes', icone: 'equipe', titulo: 'Clientes com acesso' },
+    // quem tem acesso (o link, as senhas e a logo): só o admin (30/11/2026: "quem não é adm não deveria ter acesso a essa tela")
+    { id: 'clientes', rotulo: 'Clientes', icone: 'equipe', titulo: 'Clientes com acesso', soAdmin: true },
   ] },
   // o Mandei saiu da gaveta (26/11/2026: "remove o madei"); os endereços dele levam para a Área do Cliente
   // o Desenvolvedor (Vitor, 13/11/2026: "quero que a Área do Cliente e a do robô estejam no modo dev do nads"; "um botão que
@@ -273,6 +335,11 @@ export const APLICACOES: readonly Aplicacao[] = [
   { id: 'contato', nome: 'Gmail', icone: 'envelope', grupo: 'Comunicação', marca: 'gmail', pronta: true, paginas: [
     { id: 'caixa', rotulo: 'E-mails', icone: 'envelope', titulo: 'E-mails do robô' },
     { id: 'historico', rotulo: 'Histórico', icone: 'clock', titulo: 'Execuções do robô' },
+  ] },
+  // o WhatsApp dos clientes (08/12/2026: "monta um modulo de whatsapp"), para todo o escritório: cada um vê as conversas em que
+  // já esteve; o admin e quem responde todos, todas
+  { id: 'whatsapp', nome: 'WhatsApp', icone: 'mensagem', grupo: 'Comunicação', marca: 'whatsapp', pronta: true, paginas: [
+    { id: 'conversas', rotulo: 'Conversas', icone: 'mensagem', titulo: 'WhatsApp' },
   ] },
 ];
 
@@ -320,15 +387,29 @@ export const abasDoCadastroDe = (op: Operador | null) =>
     // o Plano de contas da empresa desligado por enquanto (26/11/2026: "Plano de contas por enquanto desabilita isso aqui")
     && a.id !== 'plano');
 
+const veODp = (op: Operador) => op.admin || op.departamento === 'dp';
+/** O Ponto: só o Diretor e o Dono (o nível, não o admin): tem atestado e falta de cada pessoa. */
+const veOPonto = (op: Operador) => usuarios.nivelDeDiretor(op.nivel) && novidadeLigada('ponto');
+/** as páginas do Ponto, dentro do DP (08/12/2026) */
+export const ehDoPonto = (pagina: string) => pagina.startsWith('ponto-');
+
 /** As aplicações que a pessoa vê: Fiscal só para o Fiscal; Contábil só para o Contábil; Drive para todos; Gmail para os dois (admin vê tudo). */
 export function aplicacoesDe(op: Operador): Aplicacao[] {
   return APLICACOES.filter(a =>
     // o Início voltou para todos (Vitor, 06/11/2026, à tarde: "eles também não têm acesso à aba Início, resolva"; de manhã
     // tinha saído): todo o escritório vê o mural de avisos
     (a.id !== 'fiscal' || op.admin || op.departamento === 'fiscal') &&
-    (a.id !== 'dp' || op.admin || op.departamento === 'dp') &&
+    // o Diretor de outro setor entra no DP só pelo Ponto (as outras páginas saem abaixo)
+    (a.id !== 'dp' || veODp(op) || veOPonto(op)) &&
     (a.id !== 'contabil' || op.admin || op.departamento === 'contabil') &&
     (a.id !== 'lancatudo' || ((op.admin || op.departamento === 'contabil') && novidadeLigada('lancatudo'))) &&
+    // o Alterdata (o balancete e o razão do backup, em teste): o Contábil e o admin, só com o modo desenvolvedor ligado
+    // o LCDPR (03/12/2026): só o Gustavo.S (lcdpr.veOModuloLcdpr), nem o admin
+    (a.id !== 'lcdpr' || lcdpr.veOModuloLcdpr(op.nome)) &&
+    (a.id !== 'alterdata' || ((op.admin || op.departamento === 'contabil') && modoDesenvolvedor())) &&
+    // a DEFIS na versão final para o Fiscal (07/12/2026: "libera pra todos do fiscal o modulo da defis") e o admin; o
+    // Contábil, só no modo desenvolvedor
+    (a.id !== 'defis' || op.admin || op.departamento === 'fiscal' || (op.departamento === 'contabil' && modoDesenvolvedor())) &&
     // o minimum na versão final para os diretores (27/11/2026: "Publica o minimum na final apenas para diretores, pode publicar
     // direto, irei precisar gravar algumas coisas no banco"); para o resto do Contábil, só no modo desenvolvedor
     (a.id !== 'shadersci' || ehDiretor(op) || ((op.admin || op.departamento === 'contabil') && novidadeLigada('shadersci'))) &&
@@ -347,6 +428,8 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     (a.id !== 'administrativo' || (usuarios.nivelDeDiretor(op.nivel) && novidadeLigada('administrativo'))) &&
     // a Tela de Insights: só Diretor e admin (o dono, 18/11/2026: "esses paineis so vao ser vistos por diretor e admin")
     (a.id !== 'insights' || (ehDiretor(op) && novidadeLigada('insights'))) &&
+    // o WhatsApp dos clientes: só no modo desenvolvedor (08/12/2026); fora dele, só o Gustavo.S (10/12/2026)
+    (a.id !== 'whatsapp' || novidadeLigada('whatsapp') || robos.usaOWhatsapp(op.nome)) &&
     // o Arquivo físico: todo o escritório, no modo desenvolvedor até ser aprovado (19/11/2026)
     (a.id !== 'arquivo-fisico' || novidadeLigada('arquivo-fisico')) &&
     // a Carteira só no modo desenvolvedor (Vitor, 18/11/2026: "remove o carteira, e apenas no desenvolvedor!!"): some da gaveta e o
@@ -358,6 +441,8 @@ export function aplicacoesDe(op: Operador): Aplicacao[] {
     (a.id !== 'desenvolvedor' || (op.desenvolvedor && modoDesenvolvedor())))
     // as páginas só do admin (as do Admin, nas Configurações) ficam de fora para os outros
     .map(a => (op.admin || !a.paginas.some(p => p.soAdmin) ? a : { ...a, paginas: a.paginas.filter(p => !p.soAdmin) }))
+    .map(a => (op.desenvolvedor || !a.paginas.some(p => p.soDesenvolvedor) ? a : { ...a, paginas: a.paginas.filter(p => !p.soDesenvolvedor) }))
+    .map(a => (a.id === 'dp' ? { ...a, paginas: a.paginas.filter(p => (ehDoPonto(p.id) ? veOPonto(op) : veODp(op))) } : a))
     // a Carteira: quem ainda não tem, só a página de abertura (a tela "em desenvolvimento"); e, no Financeiro, as páginas da
     // Carteira (Comissões da equipe e Enviar holerites) só para quem já tem a Carteira, como antes
     // quem tem a Carteira vê os Insumos na janela Impressões e materiais do Financeiro dela (19/11/2026): a aba some
@@ -503,6 +588,13 @@ export function paginasDaEmpresa(dep: string): Pagina[] {
     ...(dep === 'contabil' ? [
       { id: 'alterdata', rotulo: 'Alterdata', icone: 'fileDown', titulo: 'Balancete e razão do Alterdata' },
     ] satisfies Pagina[] : []),
+    // o balancete e o razão do SCI lidos do banco Firebird direto (02/12/2026, Vitor: "ler o SCI direto do banco"): só no
+    // modo desenvolvedor, para testar com uma empresa de verdade antes de liberar (como o Lançatudo)
+    ...(dep === 'contabil' && modoDesenvolvedor() ? [
+      // a Correção geral (07/12/2026: "uma aba de correção geral da empresa")
+      { id: 'correcao', rotulo: 'Correção geral', icone: 'alert', titulo: 'Correção geral' },
+      { id: 'sci', rotulo: 'SCI (banco)', icone: 'fileSearch', titulo: 'Balancete e razão do SCI (banco)' },
+    ] satisfies Pagina[] : []),
   ];
 }
 /** As abas da janela de uma empresa no Cadastro. */
@@ -537,18 +629,3 @@ export const caminhoDoCadastro = (rotaEmpresa: string | null, aba = 'empresa') =
   BASE + '/cadastro/empresas' + (rotaEmpresa ? '/' + rotaEmpresa + '/' + aba : '');
 export const caminhoDoExecutor = (rotaEmpresa: string, competencia: string) => BASE + '/executar/' + rotaEmpresa + '/' + competencia;
 
-/**
- * O Importador LCDPR (o que era o lcdpr.html do Entregas), só nas empresas com ele (16/10/2026: "coloque o lcdpr como
- * parte da empresa 62 de carlos lucas apenas"; a lista é lcdpr.EMPRESAS_COM_LCDPR, no core). Depois, no mesmo dia ("ele só
- * precisa do lcdpr"), ele virou a rotina do Contábil dessas empresas: a etapa LCDPR do executor, com estas telas nas abas
- * de cima (executor/etapas/lcdpr). O endereço antigo da página da empresa (…/empresa/<código>/lcdpr/<página>) volta
- * para a página da empresa, que abre o executor.
- */
-export const PAGINAS_DO_LCDPR: readonly Pagina[] = [
-  { id: 'lancamentos', rotulo: 'Lançamentos', icone: 'dinheiro', titulo: 'Importar e conferir' },
-  { id: 'categorias', rotulo: 'Categorias', icone: 'grade', titulo: 'Categorias' },
-  { id: 'regras', rotulo: 'Regras de NCM', icone: 'hash', titulo: 'Regras de NCM' },
-  { id: 'plano', rotulo: 'Plano de contas', icone: 'list', titulo: 'Plano de contas' },
-  { id: 'tabelas', rotulo: 'Tabelas de apoio', icone: 'fileText', titulo: 'Tabelas de apoio' },
-  { id: 'configuracao', rotulo: 'Configuração', icone: 'settings', titulo: 'Configuração geral' },
-];

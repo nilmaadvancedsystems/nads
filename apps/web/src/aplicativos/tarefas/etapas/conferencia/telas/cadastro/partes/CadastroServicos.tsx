@@ -2,7 +2,7 @@
 // e os fornecedores colocados nelas.
 // Origem: conferencia.html #cadCardServ (~L1170-1173), renderCadServ (~L4486-4521),
 // servFormHtml (~L4476), servListaForn (~L4546), cliques/teclas (~L4575-4615).
-import { Icone, Vazio } from '@nads/ui';
+import { Icone, MenuSuspenso, Vazio } from '@nads/ui';
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { CategoriaView, FormServ, useConfiguracoes } from '../useConfiguracoes';
 import { Sugestao } from './Sugestao';
@@ -18,6 +18,14 @@ export function CadastroServicos({ sv }: { sv: Servicos }) {
         {sv.vazio ? <Vazio compacto icone="search" texto={sv.vazio} /> : (
           <div className="ndp-list">
             {sv.categorias.map(cat => <Categoria key={cat.id} cat={cat} geral={sv.tituloGeral || ''} />)}
+          </div>
+        )}
+        {/* os tipos que a empresa não tem, para adicionar quando tiver (01/12/2026: "como tem muitos, dê a opção do usuário
+            adicionar caso aquela empresa tenha") */}
+        {!sv.vazio && sv.paraAdicionar.length > 0 && (
+          <div className="serv-add-tipo">
+            <MenuSuspenso rotulo="Adicionar tipo" icone="plus" className="btn" acima titulo="Adicionar um tipo de serviço que esta empresa tem" largura={320}
+              itens={sv.paraAdicionar.map(x => ({ rotulo: x.nome + ' · lançamento ' + x.lanc, onClick: x.adicionar }))} />
           </div>
         )}
       </div>
@@ -38,6 +46,7 @@ function Categoria({ cat, geral }: { cat: CategoriaView; geral: string }) {
         {cat.nome}<span className="badge badge-neutral">Lançamento {cat.lanc}</span>
         {cat.travado && <span className="serv-cadeado" title="Permanente — não muda" aria-label="Permanente"><Icone nome="lock" /></span>}
         {cat.dica && <span className="ndp-sub">{cat.dica}</span>}
+        {cat.tirarTipo && <button type="button" className="serv-forn-rm" title={'Tirar ' + cat.nome + ' desta empresa'} aria-label={'Tirar o tipo ' + cat.nome} onClick={cat.tirarTipo}><Icone nome="x" /></button>}
       </div>
       <Bloco rot="Conta">
         <div className="ndp-contas-row">

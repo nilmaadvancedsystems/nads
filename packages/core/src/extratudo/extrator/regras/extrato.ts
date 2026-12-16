@@ -4,6 +4,7 @@
 import { normalizarTexto } from '../../../formatos';
 import type { ConferenciaPeloSaldo, Lado, Lancamento } from '../tipos';
 import { centavos, lerData, temSinal } from './texto';
+import { consertarCaixaPeloSaldo, ehCaixaDataEfetiva, ehCaixaDoApp, lancamentosDaCaixaDataEfetiva, lancamentosDaCaixaDoApp } from './extratoCaixa';
 import { ehExtratoDeConta } from './preVerificacao';
 
 /** Um pedaço de texto da página: x/y do canto de baixo à esquerda (y cresce para cima), w = largura. */
@@ -271,6 +272,9 @@ function juntarValorDaVirada(paginas: Linha[][]): Linha[][] {
   return saida;
 }
 
+/** O título da tabela do InfinitePay: Data · Hora · Tipo de transação · Nome · Detalhe · Valor (R$). */
+const RE_TITULO_DO_INFINITEPAY = /\bdata\b.*\bhora\b.*\btipo\b.*\bdetalhe\b/;
+
 /** Cabeçalho da tabela: onde ficam as colunas Débito / Crédito / Saldo / Valor (pela borda direita). */
 function colunas(linhas: Linha[]): Colunas | null {
   for (const l of linhas) {
@@ -534,7 +538,9 @@ function colunaDoNumero(x2: number, col: Colunas): keyof Colunas | null {
 /**
  * O extrato do BB com as colunas Dt. balancete e Dt. movimento: o "Consultas - Extrato de conta corrente" (o do BB
  * Empresa) e o "Cliente - Conta atual" (o mesmo cabeçalho de colunas). Nele, a data certa do lançamento é a Dt. movimento
- * (Vitor, 09/10/2026; 04/11/2026, na 10: o "Movimento do Dia" de balancete 07/07 e movimento 08/07 saía como data errada).
+ * (Vitor, 09/10/2026; 04/11/2026, na 10: o "Movimento do Dia" de balancete 07/07 e movimento 08/07 saía como data errada),
+ * menos no extrato do mês da Dt. balancete, quando a Dt. movimento cai no mês seguinte: aí vale a Dt. balancete (Vitor,
+ * 02/12/2026: "tudo dia 30").
  */
 export function ehConsultasDoBB(texto: string): boolean {
   const t = normalizarTexto(texto);
@@ -790,9 +796,14 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
   const unificado = lado === 'banco' && ehBradescoUnificado(textoDoPdf);
   const lidas = juntarValorDaVirada(completarAnoDaVirada((itauMensal ? paginas.map(semALegendaDoItau) : paginas).map(p => dataNaLinhaDoValor(juntarPedacosSoltos(montarLinhas(p))))));
   const todas = unificado ? soAContaDoUnificado(lidas) : lidas;
+  let conferenciaDaCaixa: ConferenciaPeloSaldo | null = null;
   if (lado === 'banco') {
     const texto = todas.map(p => p.map(l => l.texto).join('\n')).join('\n');
     if (ehExtratoDaCaixa(texto)) return lancamentosDaCaixa(todas, anoDoTexto(texto, anoPadrao));
+    if (ehCaixaDoApp(texto)) return lancamentosDaCaixaDoApp(todas, anoDoTexto(texto, anoPadrao));
+    if (ehCaixaDataEfetiva(texto)) { const lido = lancamentosDaCaixaDataEfetiva(paginas, anoDoTexto(texto, anoPadrao)); if (lido.lancamentos.length) return lido; }
+    // o valor que o OCR estragou volta pela diferença dos saldos, antes da leitura (07/12/2026)
+    if (ehCaixaPorPeriodo(texto)) conferenciaDaCaixa = consertarCaixaPeloSaldo(todas, anoDoTexto(texto, anoPadrao));
   }
   const paginaDe: number[] = [];
   // o período que o extrato diz (o Bradesco: "Entre 01/01/2026 e 31/01/2026"): o ano dele vale, e não o que mais aparece
@@ -852,6 +863,10 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
   // do período" também escreve (report PGL7X5, 09/11/2026, na 581: o "REND PAGO" e o Pix da "… PAGAMENTO S.A." viravam saída)
   // e o "extrato mensal" dele (Vitor, 09/11/2026, na 474: o "PIX TRANSF" recebido virava saída)
   const inter = ehInter(textoTodo);
+  // o InfinitePay (CloudWalk): o quadro do topo, antes do título da tabela, tem o "Saldo final do período" em letra grande, numa
+  // linha só com o número e sem o sinal ("52.109,57"), que entrava como um lançamento sem histórico no dia 1º (Vitor, 09/12/2026,
+  // na 49: agosto e setembro não fechavam com o saldo do banco no dia 1º)
+  const infinitePay = /\bcloudwalk\b|\binfinitepay\b/.test(normalizarTexto(textoTodo));
   const sinalEscrito = ehPagBank(textoTodo) || ehItauPorPeriodo(textoTodo) || itauMensal || inter;
   const caixaPorPeriodo = lado === 'banco' && ehCaixaPorPeriodo(textoTodo);
   let xValorDaCaixa: number | null = null;
@@ -884,6 +899,7 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
     let ultimo: Lancamento | null = null;
     let ultimaY: number | null = null;
     let pulandoBloqueado = false;
+    let antesDoTitulo = infinitePay && linhas.some(l => RE_TITULO_DO_INFINITEPAY.test(normalizarTexto(l.texto)));
     // as linhas de texto sem valor logo depois de um lançamento: cada uma vai para o lançamento mais perto, o de cima ou o
     // de baixo (Vitor, 14/10/2026: o BNB põe "PGTO TITULO INTERNET BANK" acima do valor e o fornecedor embaixo; o
     // Bradesco também) — decidido quando chega a próxima linha com valor
@@ -893,6 +909,7 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
     for (const [iLinha, l] of linhas.entries()) {
       const t = l.tokens.slice();
       if (!t.length || noFim) continue;
+      if (antesDoTitulo && RE_TITULO_DO_INFINITEPAY.test(normalizarTexto(l.texto))) antesDoTitulo = false;
       if (entre && col) consertarValoresDoOcr(t, col);
       for (let i = 0; i < t.length; i++) if (naColunaValor(t[i])) t[i] = { ...t[i], s: valorSemLetraDoOcr(t[i].s) };
       if (/^ultimos lancamentos\b/.test(normalizarTexto(l.texto))) {
@@ -978,6 +995,7 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
         } else resto.push(s);
       }
       const hist = resto.join(' ').replace(/\s+/g, ' ').trim();
+      if (antesDoTitulo && valores.length && !hist) continue;
 
       if (!valores.length) {
         // o título da tabela: o que veio antes dele na página (o cabeçalho do PDF: "Extrato de conta corrente Emitido em… Página 67",
@@ -1161,17 +1179,21 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
       else solta = null;
       soltaY = null;
       // o BB "Consultas": vale a Dt. movimento (a 2ª data), quando a linha tem (Vitor, 09/10/2026: "nesse layout, siga a
-      // Dt. movimento"); nos outros, o extrato de um mês só ("Período do extrato 02 / 2026"): a linha com a 1ª data fora do
-      // mês e a 2ª dentro é do mês do extrato
-      const dataDoLanc = segunda && pelaDtMovimento ? segunda
+      // Dt. movimento") — menos no extrato do mês da Dt. balancete, quando a Dt. movimento cai no mês seguinte: aí fica na
+      // Dt. balancete (Vitor, 02/12/2026, a "Devolução Juros-Lim Esp" de balancete 30/04 e movimento 04/05, que o razão traz em
+      // 30/04: "pode considerar tudo dia 30 no leitor"). No extrato do mês seguinte ela segue pela Dt. movimento, com a Dt.
+      // balancete guardada: quando o extrato do mês de antes também a traz, a repetida sai (tirarSobreposicaoDosExtratos);
+      // quando não traz (na 237, o PDF de janeiro sem a devolução de 30/01 → 02/02), fica (senão sumia dos dois); nos outros,
+      // o extrato de um mês só ("Período do extrato 02 / 2026"): a linha com a 1ª data fora do mês e a 2ª dentro é do mês do extrato
+      const noMesDoBalancete = !!segunda && segunda.slice(0, 7) !== dataAtual.slice(0, 7) && !!periodo && dataAtual.startsWith(periodo);
+      const dataDoLanc = segunda && pelaDtMovimento ? (noMesDoBalancete ? dataAtual : segunda)
         : periodo && segunda && !dataAtual.startsWith(periodo) && segunda.startsWith(periodo) ? segunda : dataAtual;
       if (caixaPorPeriodo) h = semHoraNemDocumentoDaCaixa(h);
       const novo: Lancamento = { data: dataDoLanc, valor: c, historico: h || '(sem histórico)', ...(dataDoLanc !== dataAtual ? { balancete: dataAtual } : {}) };
       ultimo = novo;
       if (ficouInseguro != null) inseguro = { l: novo, antes: ficouInseguro };
       ultimaY = l.y;
-      // a Dt. movimento no mês seguinte: o lançamento vem no extrato do outro mês (senão entraria duas vezes; o saldo
-      // anterior do extrato seguinte já é o de antes dele)
+      // a linha fora do mês do extrato: vem no extrato do outro mês (senão entraria duas vezes)
       if (pelaDtMovimento && periodo && !dataDoLanc.startsWith(periodo)) continue;
       saida.push(novo);
       saldoDeCada.push(saldoDaLinha);
@@ -1199,5 +1221,5 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
       if (s != null) { saldoAnteriorConferido = s - acumulado; break; }
     }
   }
-  return { lancamentos: saida, pagina: paginaDe, saldosDoDia, saldoAnteriorPelaLinha, saldoAnteriorConferido, conferenciaPeloSaldo: conferePeloSaldo && conferencia.conferidos ? conferencia : null };
+  return { lancamentos: saida, pagina: paginaDe, saldosDoDia, saldoAnteriorPelaLinha, saldoAnteriorConferido, conferenciaPeloSaldo: conferenciaDaCaixa ?? (conferePeloSaldo && conferencia.conferidos ? conferencia : null) };
 }

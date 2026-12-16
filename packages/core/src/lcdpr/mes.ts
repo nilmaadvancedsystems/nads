@@ -35,6 +35,8 @@ export interface MesDoLcdpr {
   baixadaPor: string;
   atualizadoEm: string;
   atualizadoPor: string;
+  /** as notas deste mês que foram para o mês em que foram pagas (07/12/2026): não voltam ao puxar do SIEG */
+  movidos?: { chave: string; para: string }[];
 }
 
 /** Quantos arquivos lidos ficam na lista do mês. */
@@ -47,7 +49,7 @@ export const mesVazio = (empresa: number, competencia: string): MesDoLcdpr => ({
 const texto = (v: unknown, max = 2000) => (typeof v === 'string' ? v.slice(0, max) : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
 const numero = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : Number(v) || 0);
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
-const REGRAS: readonly OrigemDaRegra[] = ['NCM', 'Padrão CT-e', 'Manual', 'Nenhuma'];
+const REGRAS: readonly OrigemDaRegra[] = ['NCM', 'Padrão CT-e', 'Fornecedor', 'Manual', 'Nenhuma'];
 
 /**
  * Mais de um mês aberto ao mesmo tempo (11/11/2026: "quero poder mexer em mais de um mes ao mesmo tempo"): o id do
@@ -78,6 +80,9 @@ export function lancamentoGuardado(v: unknown, competencia = ''): Lancamento | n
     historico: semEntidades(texto(o.historico, 600)), valor: numero(o.valor), imovel: texto(o.imovel, 30), tipoDoc: texto(o.tipoDoc, 30), tipoLanc: texto(o.tipoLanc, 30),
     produto: semEntidades(texto(o.produto, 600)), ncm: texto(o.ncm, 300), revisar: o.revisar === true, origemRegra,
     ...(texto(o.chave, 60) ? { chave: texto(o.chave, 60) } : {}),
+    ...(texto(o.emissao, 10) ? { emissao: texto(o.emissao, 10) } : {}),
+    ...(texto(o.folha, 60) ? { folha: texto(o.folha, 60) } : {}),
+    ...(texto(o.parcela, 10) ? { parcela: texto(o.parcela, 10) } : {}),
   };
 }
 
@@ -93,9 +98,11 @@ export function mesDoDocumento(d: unknown, empresa: number, competencia: string)
       erro: texto(i.erro, 300), ids: (Array.isArray(i.ids) ? i.ids : []).map(numero).filter(Boolean).map(id => comBase(id, base)), desfeita: texto(i.desfeita, 40), por: texto(i.por, 100),
     };
   }).filter(i => i.id);
+  const movidos = (Array.isArray(o.movidos) ? o.movidos : []).map(v => ({ chave: texto(obj(v).chave, 200), para: texto(obj(v).para, 7) })).filter(x => x.chave && x.para);
   return {
     empresa, competencia, lancamentos, importacoes,
     baixadaEm: texto(o.baixadaEm, 40), baixadaPor: texto(o.baixadaPor, 100), atualizadoEm: texto(o.atualizadoEm, 40), atualizadoPor: texto(o.atualizadoPor, 100),
+    ...(movidos.length ? { movidos } : {}),
   };
 }
 
@@ -138,11 +145,13 @@ export function mesesAte(ate: string, quantos: number): string[] {
 }
 
 /** O mesmo documento do mesmo fornecedor (a nota do relatório e a do SIEG são a mesma). */
-export const chaveDoLancamento = (l: Pick<Lancamento, 'origem' | 'documento' | 'cnpj'>) => l.origem + '|' + String(l.documento || '').trim() + '|' + soDigitos(l.cnpj);
+/** A identidade do lançamento no mês: a origem, o número e o CNPJ (e a parcela, na nota paga em vários boletos). */
+export const chaveDoLancamento = (l: Pick<Lancamento, 'origem' | 'documento' | 'cnpj'> & { parcela?: string }) =>
+  l.origem + '|' + String(l.documento || '').trim() + '|' + soDigitos(l.cnpj) + (l.parcela ? '|' + l.parcela : '');
 
-/** Os novos que ainda não estão no mês (nem repetidos entre si); os repetidos não entram. */
-export function juntarNoMes(atuais: readonly Lancamento[], novos: readonly Lancamento[]): { lancamentos: Lancamento[]; entraram: Lancamento[]; repetidos: number } {
-  const tem = new Set(atuais.map(chaveDoLancamento));
+/** Os novos que ainda não estão no mês (nem repetidos entre si); os repetidos e os que foram para o mês do pagamento não entram. */
+export function juntarNoMes(atuais: readonly Lancamento[], novos: readonly Lancamento[], movidos: MesDoLcdpr['movidos'] = []): { lancamentos: Lancamento[]; entraram: Lancamento[]; repetidos: number } {
+  const tem = new Set([...atuais.map(chaveDoLancamento), ...movidos.map(x => x.chave)]);
   const entraram: Lancamento[] = [];
   for (const l of novos) {
     const k = chaveDoLancamento(l);

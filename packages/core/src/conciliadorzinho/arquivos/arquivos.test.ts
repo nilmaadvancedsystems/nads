@@ -19,6 +19,25 @@ describe('leitura', () => {
     expect(extensaoValida('a.pdf', EXTENSOES_EXTRATO)).toBe(false);
   });
 
+  // a leitura só dos valores (10/12/2026, #T59NLK) tem de dar o mesmo em .xls e .xlsx: fórmula, data, erro e outra aba
+  it.each(['xlsx', 'biff8'] as const)('vendas em %s: fórmula, data de verdade, célula com erro e só a primeira aba', tipo => {
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['', '', 'Data', '', 'Contrap.', '', 'Valor', 'Cód.', 'Histórico'],
+      ['', '', new Date(2026, 9, 31), '', 10101, '', 10, 15, 'Pelas vendas NF-e nº 200294-0-CONSUMIDOR FINAL'],
+      ['', '', '30/10/2026', '', 'C90002', '', 7.5, '15', '200295-0-FULANO'],
+      ['', '', '29/10/2026', '', '10101', '', 1, '15', '200296-0-BELTRANO'],
+    ]);
+    ws.G2 = { t: 'n', v: 12.34, f: '6.17*2' };
+    ws.G4 = { t: 'e', v: 0x07 };
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Vendas');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['', '', '01/01/2020', '', '', '', 99, '', 'x']]), 'Outra');
+    const r = lerVendas(XLSX.write(wb, { bookType: tipo, type: 'array' }) as ArrayBuffer);
+    expect(r?.vendas.map(v => [v.chaveData, v.bruto, v.nf, v.contrapartida, v.codigoHistorico])).toEqual([
+      ['31/10/2026', 12.34, '200294', '10101', '15'], ['30/10/2026', 7.5, '200295', 'C90002', '15'],
+    ]);
+  });
+
   it('extrato: A data, B bruto, C taxa; ignora cabeçalho; mês com mais lançamentos', () => {
     const r = lerExtrato(xlsx([
       ['Data', 'Bruto', 'Taxa'],

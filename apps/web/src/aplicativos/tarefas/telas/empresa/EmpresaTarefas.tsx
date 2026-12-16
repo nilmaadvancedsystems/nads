@@ -8,6 +8,7 @@ import { Navigate } from 'react-router';
 import { BASE } from '../../casca/navegacao';
 import { EmDesenvolvimento } from '../em-desenvolvimento/EmDesenvolvimento';
 import { SeletorDoPeriodo } from '../executor/partes/SeletorDoPeriodo';
+import { BancosDaEmpresa } from './BancosDaEmpresa';
 import { useEmpresa } from './useEmpresa';
 
 export function EmpresaTarefas({ rota, parte }: { rota: string; parte: 'tarefas' | 'visao' }) {
@@ -115,6 +116,9 @@ export function EmpresaTarefas({ rota, parte }: { rota: string; parte: 'tarefas'
           ) : <Vazio compacto icone="checkCircle" texto="Nenhuma etapa parada nesta competência." />}
         </div>
       )}
+
+      {/* os bancos da empresa, os mesmos do Cadastro (10/12/2026: "dá a opção de eu configurar os bancos daquela empresa") */}
+      <BancosDaEmpresa rota={rota} />
 
       <div className="card">
         <div className="card-head"><h3>Últimos meses</h3></div>

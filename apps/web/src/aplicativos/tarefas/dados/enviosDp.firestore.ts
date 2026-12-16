@@ -36,6 +36,8 @@ export function criarEnviosDpFirestore(quem: () => entregas.Quem | null): RepoEn
   const foras = new Map<string, { carregados: boolean; porCodigo: ReadonlyMap<string, ForaDoEnvio> }>();
   let modelo: { carregado: boolean } & ModeloDoEnvio = { carregado: false, assunto: '', texto: '' };
   let ouvindoModelo = false;
+  let whatsapp = { carregado: false, ligado: false };
+  let ouvindoWhatsapp = false;
 
   return {
     exemplos: false,
@@ -49,6 +51,20 @@ export function criarEnviosDpFirestore(quem: () => entregas.Quem | null): RepoEn
         }, () => { modelo = { carregado: true, assunto: '', texto: '' }; mudou(); });
       }
       return modelo;
+    },
+    whatsappDoDp() {
+      if (!ouvindoWhatsapp) {
+        ouvindoWhatsapp = true;
+        onSnapshot(doc(db, 'config', 'whatsapp'), s => { whatsapp = { carregado: true, ligado: (s.data() || {}).documentosDp === true }; mudou(); },
+          () => { whatsapp = { carregado: true, ligado: false }; mudou(); });
+      }
+      return whatsapp;
+    },
+    async ligarWhatsappDoDp(ligado) {
+      const q = quem();
+      if (!q) throw new Error('Sem login.');
+      // só este campo (merge): as outras chaves do WhatsApp ficam como estão
+      await setDoc(doc(db, 'config', 'whatsapp'), { documentosDp: ligado, atualizadoEm: new Date().toISOString(), atualizadoPor: q.nome }, { merge: true });
     },
     async gravarModelo(m) {
       const q = quem();

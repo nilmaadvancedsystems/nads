@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { esquecerGuardado, useGuardado } from './guardado';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { esquecerGuardado, ligarGuardadoRemoto, useEscopoDoGuardado, useGuardado, type EntradaGuardada } from './guardado';
 
 describe('o onde parou das etapas', () => {
   beforeEach(() => localStorage.clear());
@@ -38,4 +38,47 @@ describe('o onde parou das etapas', () => {
     b.unmount();
     expect(renderHook(() => useGuardado('creditor|58|2026-01', 1)).result.current[0]).toBe(1);
   });
+});
+
+describe('o que este navegador já tinha vai para o banco (a regra nadsGuardado)', () => {
+  const por = (chave: string, em: number, v: unknown) => localStorage.setItem('nads-onde-parou-v1|' + chave, JSON.stringify({ em, v }));
+  const abrir = async (noBanco: EntradaGuardada[]) => {
+    const gravadas: EntradaGuardada[] = [];
+    ligarGuardadoRemoto({ carregar: async () => noBanco, gravar: (_, e) => { gravadas.push(e); } });
+    const h = renderHook(() => useEscopoDoGuardado('posto', [237, 'POSTO']));
+    await act(async () => { await vi.waitFor(() => expect(localStorage.getItem('nads-guardado-no-banco|posto')).toBe('1')); });
+    h.unmount();
+    ligarGuardadoRemoto(null);
+    return gravadas.map(e => e.chave).sort();
+  };
+  beforeEach(() => localStorage.clear());
+
+  it('manda só o da empresa, e só o mais novo que o do banco; na segunda vez, nada', async () => {
+    const agora = Date.now();
+    por('contabil|POSTO', agora - 1000, { dinamico: 'novo' });
+    por('folha|237', agora - 9000, 'velho');
+    por('contabil|OUTRA', agora, 'x');
+    const banco = [{ chave: 'contabil|POSTO', em: agora - 5000, v: { dinamico: 'velho' } }, { chave: 'folha|237', em: agora - 100, v: 'do banco' }];
+    expect(await abrir(banco)).toEqual(['contabil|POSTO']);
+    expect(JSON.parse(localStorage.getItem('nads-onde-parou-v1|folha|237')!).v).toBe('do banco');
+    expect(await abrir([])).toEqual([]);
+  });
+});
+
+it('o que terminou de entrar com a empresa numa aba escondida do nads vai ao banco na volta a ela (08/12/2026)', async () => {
+  localStorage.clear();
+  const gravadas: string[] = [];
+  ligarGuardadoRemoto({ carregar: async () => [], gravar: (_, e) => { gravadas.push(e.chave); } });
+  const escopo = () => renderHook(() => useEscopoDoGuardado('mel', [7301, 'MEL']));
+  const primeira = escopo();
+  await act(async () => { await Promise.resolve(); });
+  primeira.unmount();
+  const t = renderHook(() => [useGuardado('razao|7301', 0), useGuardado('razao|7302', 0)] as const);
+  act(() => { t.result.current[0][1](1); t.result.current[1][1](1); });
+  expect(gravadas).toEqual([]);
+  const volta = escopo();
+  await act(async () => { await new Promise(ok => setTimeout(ok, 0)); });
+  volta.unmount();
+  expect(gravadas).toEqual(['razao|7301']);
+  ligarGuardadoRemoto(null);
 });

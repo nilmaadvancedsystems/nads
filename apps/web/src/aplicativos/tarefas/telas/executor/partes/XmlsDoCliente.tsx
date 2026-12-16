@@ -36,6 +36,14 @@ export function XmlsDoCliente({ codigo, competencia, saidas = false }: { codigo:
           <BotaoAcao className="btn btn-primary" carregando={vm.enviando} textoCarregando="Mandando…" disabled={!vm.lidos.xmls.length} onClick={() => { void vm.enviar(); }}><Icone nome="upload" />Mandar ao nads e ao Drive</BotaoAcao>
         </div>
       )}
+      {/* só a Ciência da Operação, sem a nota (02/12/2026: o .zip do SIEG com 7 eventos 210210 e a reclamação "não há autenticação") */}
+      {vm.lidos && !a && vm.lidos.soManifestacao.length > 0 && (
+        <p className="registro-dica registro-dica-erro" role="alert">
+          <Icone nome="alert" />
+          {vm.lidos.soManifestacao.length === 1 ? '1 XML é' : vm.lidos.soManifestacao.length + ' XMLs são'} só o evento de manifestação (Ciência da Operação), não a nota: o XML da NF-e, com a autorização da SEFAZ, não veio.
+          Baixe no SIEG o XML completo {vm.lidos.soManifestacao.length === 1 ? 'da chave ' : 'das chaves '}{vm.lidos.soManifestacao.map(c => '…' + c.slice(-12)).join(', ')}.
+        </p>
+      )}
       {a && (
         <div className="card sieg-andamento" role="status" aria-live="polite">
           <div className="fgts-resumo-topo">

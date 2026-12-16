@@ -27,6 +27,8 @@ const painel = require('./painel');
 const baixar = require('./download-attachments');
 const USAR_DRIVE_API = process.env.USAR_DRIVE_API === '1';
 const driveArquivos = USAR_DRIVE_API ? require('./drive-arquivos.js') : null;
+// o anexo das notificações (o PDF do comunicado, o print da dúvida) em "Anexos do nads" (10/12/2026): só na nuvem
+const anexosDeNotificacao = USAR_DRIVE_API ? require('./anexos-de-notificacao.js') : null;
 
 const PASTA_SEM_CLIENTE = 'Enviados pelo nads';
 const MAX_BYTES = 25 * 1024 * 1024;
@@ -427,6 +429,8 @@ function iniciarEnviosDoNads(db, log) {
           return;
         }
       }
+      // o anexo de notificação só a nuvem grava (pela API): o robô do PC deixa o envio na fila
+      if (envio.anexoDe && !anexosDeNotificacao) return;
       await doc.ref.update({ status: 'gravando', gravandoEm: new Date().toISOString() });
       const ps = await doc.ref.collection('partes').get();
       const c = montarEnvio(envio, ps.docs.map(d => ({ n: Number(d.id), dados: d.get('dados') })));
@@ -435,6 +439,21 @@ function iniciarEnviosDoNads(db, log) {
         await doc.ref.update({ status: 'erro', erro: c.erro, prontoEm: new Date().toISOString() });
         log('envio pelo nads recusado (' + c.erro + '):', envio.nome);
         painel.erro('envios', 'Arquivo mandado pelo nads recusado: ' + (envio.nome || ''), c.erro);
+        return;
+      }
+      // o anexo de uma notificação do nads (10/12/2026): "Anexos do nads/AAAA-MM", o fileId volta no documento da notificação
+      if (envio.anexoDe) {
+        const agora = () => new Date().toISOString();
+        let r;
+        try { r = await anexosDeNotificacao.gravarAnexoDeNotificacao(db, driveArquivos.getDrive(), envio, c); }
+        catch (err) {
+          if (err.definitivo) { await apagarPartes(doc.ref); await doc.ref.update({ status: 'erro', erro: err.message, prontoEm: agora() }); log('anexo de notificação recusado (' + err.message + '):', envio.nome); return; }
+          throw err;
+        }
+        await apagarPartes(doc.ref);
+        await doc.ref.update({ status: 'pronto', pasta: r.pasta, nomeFinal: r.nomeFinal, fileId: r.fileId, prontoEm: agora(), direto: true });
+        log('anexo de notificação no Drive (' + (envio.criadoPor || '?') + '):', c.nome, '->', r.pasta + '/' + r.nomeFinal);
+        painel.atividade('envios', 'Anexo de notificação no Drive: ' + c.nome, r.pasta + (envio.criadoPor ? ' · de ' + envio.criadoPor : ''));
         return;
       }
       // o arquivo da equipe para o cliente (26/11/2026): direto na pasta DO ESCRITÓRIO; nunca cai no Claudio Secretario

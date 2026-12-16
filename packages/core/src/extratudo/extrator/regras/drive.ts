@@ -5,6 +5,7 @@
 import { nomeNorm } from '../../../formatos';
 import type { ArquivoAchado, BuscaNoDrive, ItemDrive } from '../../creditor/regras/drive';
 import { falaDaCompetencia, filhosDoMapa } from '../../creditor/regras/drive';
+import type { ArquivoLido } from '../tipos';
 import { nomeDeOutroDocumento } from './preVerificacao';
 
 const EXTENSOES = /\.(pdf|ofx|xlsx?|csv|txt)$/i;
@@ -26,6 +27,11 @@ const APELIDOS: Record<string, string[]> = {
   // (Vitor, 12/11/2026, na 429: sem ela, o relatório da InfinitePay na pasta dela entrava como o extrato do Santander)
   infinitepay: ['infinitepay', 'infinite pay', 'infinity pay', 'infinitypay', 'cloudwalk'], efi: ['efi', 'gerencianet'],
 };
+/**
+ * As operadoras de cartão e de vale que também ganham pasta em BANCÁRIOS e não são banco (Vitor, 08/12/2026, na 49: o julho do
+ * Bradesco "achava" o BANCÁRIOS › BIGCARD › 07-2026.pdf). Com o banco da conta conhecido, o arquivo delas fica de fora.
+ */
+const OPERADORAS = ['bigcard', 'big card', 'alelo', 'cielo', 'getnet', 'valecard', 'sodexo', 'pluxee'];
 const temPalavra = (texto: string, p: string) => (' ' + texto + ' ').includes(' ' + p + ' ');
 
 /**
@@ -45,6 +51,17 @@ function mesDaPasta(pastas: readonly string[], ano: string): string | null {
   return null;
 }
 
+/**
+ * O nome diz um período ("09-2026 A 10-2026.pdf")? Então o arquivo é de todos os meses dele, seja qual for a pasta (Vitor,
+ * 08/12/2026, na 49: o setembro estava só nesse PDF, arquivado na pasta 10, e o Drive não achava). null = o nome não diz período.
+ */
+export function noPeriodoDoNome(nome: string, competencia: string): boolean | null {
+  const p = /(?:^|\D)(0[1-9]|1[0-2])[-._ ](\d{4})\s+(?:a|ate|até)\s+(0[1-9]|1[0-2])[-._ ](\d{4})(?!\d)/i.exec(nome);
+  if (!p) return null;
+  const de = p[2] + '-' + p[1], ate = p[4] + '-' + p[3];
+  return de <= ate ? de <= competencia && competencia <= ate : null;
+}
+
 /** A conta que se procura: o nome e a marca do banco, e o número da conta (se tiver). */
 export interface ContaProcurada { nome: string; marca?: string; conta?: string }
 
@@ -59,6 +76,21 @@ function temPastaDeExtratosNoMapa(itens: readonly ItemDrive[]): boolean {
   return tem;
 }
 
+/**
+ * O arquivo achado é do banco da conta? Pelo caminho dele (a pasta do banco em BANCÁRIOS ou o nome). O "01-2026.pdf" solto, sem o
+ * banco no caminho, não dá para dizer de quem é: aparece para todos os bancos da empresa (Vitor, 15/12/2026, na 429: o Santander de
+ * 01 a 03 não ia para o Drive porque o "MM-2026.pdf" sem banco, de outro banco, contava como "o mês já está lá"). Sem o banco da
+ * conta conhecido, não tem como distinguir: vale como do banco (o jeito de antes).
+ */
+export function arquivoDoBanco(a: { caminho: string }, conta: ContaProcurada): boolean {
+  const banco = [conta.nome, conta.marca].filter((v): v is string => !!v && v !== 'banco').map(v => nomeNorm(v.replace(/-/g, ' '))).filter(v => v && v !== 'banco');
+  const meu = Object.keys(APELIDOS).find(id => id === conta.marca || APELIDOS[id].some(ap => banco.some(b => temPalavra(b, ap))));
+  const nomes = meu ? APELIDOS[meu] : banco;
+  if (!nomes.length) return true;
+  const texto = nomeNorm(a.caminho);
+  return nomes.some(n => temPalavra(texto, n));
+}
+
 export function acharExtratoNoDrive(itens: readonly ItemDrive[], raizDoCliente: string | null, competencia: string, conta: ContaProcurada): BuscaNoDrive {
   if (!raizDoCliente) return { situacao: 'sem-cliente', arquivo: null, candidatos: [] };
   const filhos = filhosDoMapa(itens);
@@ -67,7 +99,7 @@ export function acharExtratoNoDrive(itens: readonly ItemDrive[], raizDoCliente: 
   // o banco da conta pelos apelidos (a marca, ou o nome que bate com um banco conhecido)
   const meu = Object.keys(APELIDOS).find(id => id === conta.marca || APELIDOS[id].some(a => banco.some(b => temPalavra(b, a))));
   const meus = meu ? APELIDOS[meu] : [];
-  const outros = Object.entries(APELIDOS).filter(([id]) => id !== meu).flatMap(([, a]) => a);
+  const outros = Object.entries(APELIDOS).filter(([id]) => id !== meu).flatMap(([, a]) => a).concat(OPERADORAS);
   const digitos = (conta.conta || '').replace(/\D/g, '');
 
   const temPastaDeExtratos = temPastaDeExtratosNoMapa(itens);
@@ -106,7 +138,8 @@ export function acharExtratoNoDrive(itens: readonly ItemDrive[], raizDoCliente: 
       // de outro banco (com o banco da conta conhecido): não é este extrato
       if (meu && !meus.some(a => temPalavra(texto, a)) && outros.some(a => temPalavra(texto, a))) continue;
       const pelaPasta = mesDaPasta(pastas, competencia.slice(0, 4));
-      const daCompetencia = pelaPasta ? pelaPasta === competencia.slice(5, 7) : falaDaCompetencia(inf.caminhoENome, competencia);
+      const daCompetencia = noPeriodoDoNome(nome, competencia)
+        || (pelaPasta ? pelaPasta === competencia.slice(5, 7) : falaDaCompetencia(inf.caminhoENome, competencia));
       // o arquivo só deste mês vale mais que o de um período que passa por ele (Vitor, 10/11/2026, na 581: o "03-2026.pdf" e o
       // "10-2025 A 03-2026.pdf" empatavam e o março não vinha)
       const umMesSo = daCompetencia && (nome.match(/\d{2}[-._ ]\d{4}/g) || []).length === 1;
@@ -136,6 +169,34 @@ export function acharExtratoNoDrive(itens: readonly ItemDrive[], raizDoCliente: 
   if (bons.length === 1 || (bons.length > 1 && bons[0].nota > bons[1].nota)) return { situacao: 'achou', arquivo: semNota(bons[0]), candidatos };
   if (bons.length > 1) return { situacao: 'varios', arquivo: null, candidatos };
   return { situacao: 'nada', arquivo: null, candidatos };
+}
+
+/** Os meses que o arquivo lido tem dentro ('aaaa-mm', em ordem): os dos lançamentos ou, no sem movimento, os do período. */
+export function mesesDaLeitura(lido: ArquivoLido): string[] {
+  return [...new Set(lido.semMovimento?.length ? lido.semMovimento : lido.lancamentos.map(l => l.data.slice(0, 7)))].sort();
+}
+
+/**
+ * O arquivo lido não tem nada do mês procurado? (Vitor, 07/12/2026, na 175: "mês 05 tá puxando o extrato do mês de abril": na Caixa, o
+ * "04-2026.pdf" do Drive é o de maio e o "05-2026.pdf" é o de abril.) Quem diz o mês é o que está dentro, não o nome nem a pasta.
+ */
+export function leituraDeOutroMes(lido: ArquivoLido, mes: string): boolean {
+  const meses = mesesDaLeitura(lido);
+  return !lido.erro && meses.length > 0 && !meses.includes(mes);
+}
+
+/** Onde procurar o extrato do mês quando o arquivo com o nome dele é de outro: os dos meses vizinhos, os mais perto primeiro. */
+export function extratosVizinhosNoDrive(itens: readonly ItemDrive[], raizDoCliente: string | null, mes: string, conta: ContaProcurada, primeiro?: readonly string[]): ArquivoAchado[] {
+  const n = +mes.slice(0, 4) * 12 + +mes.slice(5) - 1;
+  const mesEm = (d: number) => Math.floor((n + d) / 12) + '-' + String(((n + d) % 12) + 1).padStart(2, '0');
+  // (trocados um pelo outro: o mês que está dentro do arquivo errado é o primeiro lugar a olhar)
+  const meses = [...new Set([...(primeiro || []), ...[-1, 1, -2, 2].map(mesEm)])].filter(m => m !== mes);
+  const out = new Map<string, ArquivoAchado>();
+  for (const m of meses) {
+    const r = acharExtratoNoDrive(itens, raizDoCliente, m, conta);
+    if (r.situacao === 'achou' && r.arquivo && !out.has(r.arquivo.id)) out.set(r.arquivo.id, r.arquivo);
+  }
+  return [...out.values()].slice(0, 5);
 }
 
 /** A frase da tela para cada situação da busca do extrato. */

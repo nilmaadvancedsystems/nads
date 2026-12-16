@@ -2,7 +2,7 @@
 // usuarios/{uid}. Mesmas regras do formulário de novo acesso do Entregas (~L12128-12157: nome e
 // senha ≥ 6; "Já existe um acesso com esse nome."), mais departamento e nível obrigatórios.
 import type { Departamento, DocUsuario, Nivel, Papel } from '../tipos';
-import { emailDoNome, mesmoNome, SENHA_MINIMA } from './login';
+import { emailDoNome, mesmoNome, problemaDoEmailDaContaNova, SENHA_MINIMA } from './login';
 import { ehDepartamento, ehNivel, papeisAoMudarCargo, papeisDaContaNova, papeisDoDoc } from './papeis';
 
 export interface NovaConta {
@@ -10,6 +10,8 @@ export interface NovaConta {
   nome: string;
   /** obrigatório na conta nova (12/11/2026) */
   sobrenome: string;
+  /** o e-mail pessoal, que vira o login (08/12/2026); vazio = entra pelo nome, e o nads pede o e-mail no primeiro acesso */
+  email?: string;
   senha: string;
   departamento: Departamento | '';
   nivel: Nivel | '';
@@ -23,6 +25,9 @@ export function conferirNovaConta(c: NovaConta, emailsExistentes: readonly strin
   const nome = c.nome.trim().replace(/\s+/g, ' ');
   if (nome.length < 2) erros.push('Escreva o nome da pessoa.');
   if (c.sobrenome.trim().replace(/[^\p{L}]/gu, '').length < 2) erros.push('Escreva o sobrenome.');
+  const email = (c.email || '').trim().toLowerCase();
+  if (email && problemaDoEmailDaContaNova(email)) erros.push(problemaDoEmailDaContaNova(email));
+  else if (email && emailsExistentes.some(e => e.trim().toLowerCase() === email)) erros.push('Já existe um acesso com esse e-mail.');
   if (c.senha.length < SENHA_MINIMA) erros.push('A senha precisa de pelo menos ' + SENHA_MINIMA + ' caracteres.');
   if (!ehDepartamento(c.departamento)) erros.push('Escolha o departamento.');
   if (!ehNivel(c.nivel)) erros.push('Escolha o nível.');
@@ -38,7 +43,7 @@ export function docDaContaNova(c: NovaConta, agora: Date): DocUsuario & { roles:
   return {
     nome,
     sobrenome: c.sobrenome.trim().replace(/\s+/g, ' '),
-    email: emailDoNome(nome),
+    email: (c.email || '').trim().toLowerCase() || emailDoNome(nome),
     roles: papeisDaContaNova(departamento, nivel, c.extras),
     ...(departamento ? { departamento } : {}),
     ...(nivel ? { nivel } : {}),

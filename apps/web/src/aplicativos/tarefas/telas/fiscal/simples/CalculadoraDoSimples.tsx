@@ -5,10 +5,11 @@
 // do resultado (o DAS grande, a alíquota efetiva de cada anexo com a faixa e o RBT12 com a barra até o teto). No celular, o
 // resultado vem primeiro. Só as peças do catálogo: busca de cliente com lista, SeletorMes, Filtro da barra (menu), Alerta,
 // Cartão, Tabela padrão, Valor editável, selo suave, Botão de ícone, Faixas que abrem, Vazio, Esqueleto.
-import { Alerta, BotaoIcone, Esqueleto, MenuSuspenso, NumeroQueConta, SeletorMes, useCarregando, Vazio } from '@nads/ui';
+import { Alerta, BotaoIcone, Esqueleto, MenuSuspenso, NumeroQueConta, SeletorMes, useCarregando } from '@nads/ui';
 import { tarefas as t } from '@nads/core';
 import { FaixaQueAbre } from '../../../../../comum/FaixaQueAbre';
 import { EmpresaDaBarra } from '../partes/EmpresaDaBarra';
+import { ListaDasEmpresas } from '../partes/ListaDasEmpresas';
 import { ValorEditavel } from '../../financeiro/partes/ValorEditavel';
 import { SimuladorDaReforma } from './SimuladorDaReforma';
 import { SEM_O_QUE, useCalculadoraDoSimples, type NumeroDoSimples, type VmCalculadoraDoSimples } from './useCalculadoraDoSimples';
@@ -22,7 +23,7 @@ export function CalculadoraDoSimples() {
   return (
     <section className="fc">
       <div className="tarefas-barra-topo fc-topo">
-        <EmpresaDaBarra vm={vm} id="simples-empresas" />
+        <EmpresaDaBarra vm={vm} id="simples-empresas" comLista />
         <SeletorMes valor={vm.competencia} onMudar={vm.setCompetencia} rotulo="Competência" />
         {vm.empresa && vm.anexosUsados.map(a => (
           <MenuSuspenso key={a.tipo} rotulo={a.tipo + ': Anexo ' + a.anexo} titulo={'Anexo · ' + a.tipo} className="btn btn-outline ativo"
@@ -32,7 +33,7 @@ export function CalculadoraDoSimples() {
             }))} />
         ))}
       </div>
-      {!vm.empresa ? <div className="card fc-cartao"><Vazio icone="recibo" titulo="Escolha a empresa" texto="O nads preenche a conta com os XMLs do SIEG, a rotina do Fiscal e a folha do DP; cada número pode ser trocado à mão." /></div>
+      {!vm.empresa ? <ListaDasEmpresas empresas={vm.paraEscolher} busca={vm.busca} escolher={vm.escolher} dica="as do Simples primeiro; clique para calcular" />
         : vm.carregando ? <Esqueleto numeros={3} linhas={8} /> : <Calculo vm={vm} />}
     </section>
   );

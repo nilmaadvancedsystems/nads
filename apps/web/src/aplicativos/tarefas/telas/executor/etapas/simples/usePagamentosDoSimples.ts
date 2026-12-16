@@ -51,7 +51,8 @@ export function usePagamentosDoSimples(s: EtapaAberta, razao: t.RazaoDaConta | n
       chave: chaveDe(o),
       rotulo: (o.anterior ? 'Saldo anterior · ' : '') + t.rotuloNumericoCompetencia(o.competencia),
       valor: reais(o.valor), vencimento: dataBR(o.vencimento), situacao: o.situacao,
-      pagamento: o.pagamento ? dataBR(o.pagamento.data) + ' · ' + reais(o.pagamento.valor) : '',
+      // pago em parcelas (01/12/2026, a 581): cada uma, "20/08/2026 · R$ 1.172,08 + 10/09/2026 · R$ 149,21"
+      pagamento: (o.pagamentos?.length ? o.pagamentos : o.pagamento ? [o.pagamento] : []).map(p => dataBR(p.data) + ' · ' + reais(p.valor)).join(' + '),
       diferenca: o.juros > 0 ? reais(o.juros) : '',
       /** o texto da situação: "Pago no Sicoob · falta baixar" (o nome do banco do extrato) */
       textoDaSituacao: o.situacao === 'ok' ? 'Pago' : o.situacao === 'banco' ? 'Pago no ' + nomeDoBanco(o.pagamento?.banco) + ' · falta baixar'

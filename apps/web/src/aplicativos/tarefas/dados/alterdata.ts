@@ -5,6 +5,11 @@
 // mesmo tempo esperam a vez; o mesmo mês da mesma empresa já na fila não entra de novo (a tela mostra o que já está lá) e,
 // se entrar por duas pessoas ao mesmo tempo, o robô gera uma vez e o segundo pedido aponta para o primeiro (mesmoQue).
 // Interface + a versão de exemplo; a do banco é alterdata.firestore.ts.
+import { defis } from '@nads/core';
+import { balanceteDeExemplo, dadosDaCompetencia, type BalanceteGuardado } from './alterdataBalancete';
+import { SEM_CORRECAO, type CorrecaoGuardada } from './correcaoGeral';
+import { balanceteDaCorrecaoDeExemplo, historicoDaCorrecaoDeExemplo } from './correcaoGeral.exemplo';
+import { balanceteDosErrosDeExemplo, errosDeExemplo, historicoDeExemplo, type EmpresaConferida } from './errosDoBalancete';
 
 export type RelatorioDoAlterdata = 'balancete' | 'razao';
 export const RELATORIOS_DO_ALTERDATA: readonly { id: RelatorioDoAlterdata; rotulo: string }[] = [
@@ -50,6 +55,10 @@ export interface PedidoMensalDoAlterdata {
 /** O Contábil de cada máquina do robô (o servidor; o PC só quando ligado lá): ok | login | fechado | dois | erro. */
 export interface ContabilDoRobo { carregado: boolean; maquinas: readonly { onde: string; contabil: string; em: string }[] }
 
+export interface TotaisGuardados<T> { carregado: boolean; versao: string; dados: T | null }
+/** com erro (não deu para ler), a tela não deixa gravar por cima */
+export interface DigitadoGuardado { carregado: boolean; versao: string; dados: defis.DigitadoDaDefis; por: string; erro: string }
+
 export interface RepoAlterdata {
   exemplos: boolean;
   /** os pedidos mensais da empresa (o mais novo primeiro) */
@@ -62,6 +71,24 @@ export interface RepoAlterdata {
   cancelar(id: string): Promise<void>;
   /** o arquivo montado dos pedaços (o do pedido igual, quando mesmoQue) */
   arquivo(p: PedidoMensalDoAlterdata, relatorio: RelatorioDoAlterdata): Promise<{ bytes: Uint8Array; nome: string } | null>;
+  /** o balancete e o razão do mês que o robô guardou do backup (02/12/2026) */
+  balancete(codigo: number, competencia: string): BalanceteGuardado;
+  /** as empresas do mês com o que o robô achou de errado (07/12/2026), numa leitura só */
+  errosDoMes(competencia: string): Promise<readonly EmpresaConferida[]>;
+  /** os meses guardados de uma empresa, para dizer desde quando o erro existe */
+  historicoDosErros(codigo: number, ate: string): Promise<readonly EmpresaConferida[]>;
+  /** a Correção geral do mês (07/12/2026): o que a pessoa disse que está certo e quem concluiu */
+  correcao(codigo: number, competencia: string): Promise<CorrecaoGuardada>;
+  guardarCorrecao(codigo: number, competencia: string, c: CorrecaoGuardada): Promise<void>;
+  /** quem está usando, para assinar a decisão */
+  quem(): string;
+  /** os totais do Fiscal do ano para a DEFIS (defisFiscal); null = o robô não gravou (a planilha sai só pelo contábil) */
+  totaisDoFiscal(codigo: number, ano: number): TotaisGuardados<defis.TotaisDoFiscal>;
+  /** os totais do DP do ano para a DEFIS (defisDp), só a soma da empresa; null = o robô não gravou */
+  totaisDoDp(codigo: number, ano: number): TotaisGuardados<defis.TotaisDoDp>;
+  /** o aluguel e o parcelamento digitados na DEFIS (defisDigitado), ao vivo */
+  digitadoDaDefis(codigo: number, ano: number): DigitadoGuardado;
+  guardarDigitado(codigo: number, ano: number, d: defis.DigitadoDaDefis): Promise<void>;
   assinar(aoMudar: () => void): () => void;
   versao(): number;
 }
@@ -81,11 +108,15 @@ export function tipoDoArquivo(nome: string): string {
 }
 
 /** Nos exemplos: um pedido anda sozinho (na fila → com o robô → pronto) em 4 s; o razão de exemplo sai com erro. */
+const SEM_TOTAIS: TotaisGuardados<never> = { carregado: true, versao: '', dados: null };
+
 export function criarAlterdataMemoria(): RepoAlterdata {
   let ver = 0;
   const ouvintes = new Set<() => void>();
   const mudou = () => { ver++; for (const f of ouvintes) f(); };
   const agora = () => new Date().toISOString();
+  const correcoes = new Map<string, CorrecaoGuardada>();
+  const digitados = new Map<string, DigitadoGuardado>();
   const todos: PedidoMensalDoAlterdata[] = [{
     id: 'ex-1', codigo: 0, empresa: '', competencia: '2026-09', status: 'pronto', erro: '', mesmoQue: '',
     passos: [{ n: 1, nome: 'balancete pronto', quando: '2026-10-02T13:05:00.000Z' }],
@@ -139,6 +170,16 @@ export function criarAlterdataMemoria(): RepoAlterdata {
       if (!a || a.status !== 'pronto') return null;
       return { bytes: new TextEncoder().encode('exemplo;' + relatorio + ';' + p.competencia + '\n'), nome: a.nome.replace(/\.xlsx$/, '.csv') };
     },
+    errosDoMes: async competencia => errosDeExemplo(competencia),
+    historicoDosErros: async (codigo, ate) => (codigo > 9000 && codigo < 9007 && codigo !== 9002 ? historicoDeExemplo(codigo, ate) : historicoDaCorrecaoDeExemplo(codigo)),
+    correcao: async (codigo, competencia) => correcoes.get(codigo + '_' + competencia) || SEM_CORRECAO,
+    guardarCorrecao: async (codigo, competencia, c) => { correcoes.set(codigo + '_' + competencia, c); },
+    quem: () => 'Você',
+    balancete: (codigo, competencia) => ({ carregado: true, dados: (codigo === 9002 || codigo < 9000 ? balanceteDaCorrecaoDeExemplo(codigo, competencia) : null) || balanceteDosErrosDeExemplo(codigo, competencia) || dadosDaCompetencia([balanceteDeExemplo(codigo)], competencia), erro: '' }),
+    totaisDoFiscal: () => SEM_TOTAIS,
+    totaisDoDp: () => SEM_TOTAIS,
+    digitadoDaDefis: (codigo, ano) => digitados.get(codigo + '_' + ano) ?? { carregado: true, versao: '', dados: defis.lerDigitado(null), por: '', erro: '' },
+    guardarDigitado: async (codigo, ano, dados) => { digitados.set(codigo + '_' + ano, { carregado: true, versao: agora(), dados, por: 'Você', erro: '' }); mudou(); },
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
     versao: () => ver,
   };

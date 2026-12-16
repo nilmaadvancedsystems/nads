@@ -155,6 +155,8 @@ export function useAntecipacaoIcms() {
     empresa: empresa ? { codigo: empresa.codigo, nome: empresa.nome } : null,
     busca, setBusca: (v: string) => { setBusca(v); setAtivo(0); },
     achados, ativo, setAtivo,
+    /** todas as que a pessoa pode abrir (a ListaDasEmpresas) */
+    paraEscolher: lista,
     mover: (passo: number) => setAtivo(a => (achados.length ? (a + passo + achados.length) % achados.length : 0)),
     escolherDestacado: () => { if (achados[ativo]) escolher(achados[ativo]); },
     escolher,

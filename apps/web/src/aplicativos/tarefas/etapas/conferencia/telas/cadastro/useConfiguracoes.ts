@@ -108,6 +108,8 @@ export interface CategoriaView {
     form: FormServ;
     sugestoes: { nome: string; colocar: () => void }[];
   };
+  /** o tipo adicionado pelo "Adicionar tipo" e ainda sem conta nem fornecedor: o × tira da empresa */
+  tirarTipo?: () => void;
 }
 
 interface EstadoForm { texto: string; escolhido: string | null; lista: boolean }
@@ -389,9 +391,15 @@ export function useConfiguracoes() {
     if (!serv) return null;
     const t = aba as c.TipoServico;
     const titulo = c.SV[t].rotulo;
-    if (!e.contas.length) return { titulo, vazio: 'Importe o balancete para vincular as contas.', categorias: [] as CategoriaView[] };
+    if (!e.contas.length) return { titulo, vazio: 'Importe o balancete para vincular as contas.', categorias: [] as CategoriaView[], paraAdicionar: [] };
     const geral = c.SERV_CAT[t][0].nome;
-    const categorias: CategoriaView[] = c.cadastroServicos(e, t).map(x => {
+    const todas = c.cadastroServicos(e, t);
+    // os tipos opcionais que a empresa não tem ficam no "Adicionar tipo" (01/12/2026: "como tem muitos")
+    const paraAdicionar = todas.filter(x => !x.visivel).map(x => ({
+      id: x.cat.id, nome: x.cat.nome, lanc: x.cat.lanc,
+      adicionar: () => { s.aplicar(y => c.adicionarTipoDeServico(y, t, x.cat.id)); toast(x.cat.nome + ' adicionado.'); },
+    }));
+    const categorias: CategoriaView[] = todas.filter(x => x.visivel).map(x => {
       const especifica = x.cat.id !== 'geral' && !x.cat.travado;
       return {
         id: x.cat.id, nome: x.cat.nome, lanc: x.cat.lanc, travado: !!x.cat.travado, dica: x.cat.dica,
@@ -406,9 +414,11 @@ export function useConfiguracoes() {
           form: formServ(t, x.cat.id),
           sugestoes: x.sugestoes.map(nome => ({ nome, colocar: () => irParaForm(t, x.cat.id, nome) })),
         },
+        tirarTipo: x.adicionado && !x.contas.length && !x.participantes.length && !x.sugestoes.length
+          ? () => { s.aplicar(y => c.tirarTipoDeServico(y, t, x.cat.id)); limparUi(); toast(x.cat.nome + ' tirado.'); } : undefined,
       };
     });
-    return { titulo, vazio: '', categorias, tituloGeral: geral };
+    return { titulo, vazio: '', categorias, tituloGeral: geral, paraAdicionar };
   }
 
   return {

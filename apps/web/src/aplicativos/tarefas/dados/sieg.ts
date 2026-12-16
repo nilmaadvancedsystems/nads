@@ -47,6 +47,11 @@ export interface RepoSieg {
    * robô do e-CAC grava. Uma leitura por empresa, uma vez por sessão (sem ouvir a coleção), pelo código.
    */
   pgdas(): { carregado: boolean; empresas: Map<number, t.pgdas.PgdasDaEmpresa> };
+  /**
+   * as pendências das certidões (01/12/2026: "quero que apareça na tela da pessoa responsável pela empresa"): só as empresas
+   * com pendência no resumo (certidoes/{código}), uma consulta por órgão, uma vez por sessão (sem ouvir a coleção)
+   */
+  pendenciasDasCertidoes(): { carregado: boolean; lista: t.certidoes.PendenciaDaCertidao[] };
   saidas(codigo: string, competencia: string): { carregadas: boolean; dados: t.sieg.SaidasSieg | null };
   /** o último pedido desta empresa e mês, de cada tipo (sem tipo = baixar as saídas) */
   pedido(codigo: string, competencia: string, tipo?: TipoDePedidoSieg): PedidoSieg | null;
@@ -54,7 +59,7 @@ export interface RepoSieg {
   /** o "Contar agora" (07/10/2026: "tem como ter um botão para puxar na hora?"): o robô conta as notas desta empresa no mês */
   pedirContagem(codigo: string, competencia: string): Promise<void>;
   /** o "Baixar XMLs do SIEG" (07/10/2026): o robô baixa todos os XMLs do mês para a pasta do cliente e grava o resumo */
-  pedirXmls(codigo: string, competencia: string): Promise<void>;
+  pedirXmls(codigo: string, competencia: string): Promise</** o id do pedido */ string>;
   /** o resumo das notas do último "Baixar XMLs" (siegNotas) */
   notas(codigo: string, competencia: string): { carregadas: boolean; dados: t.sieg.NotasSieg | null };
   /**
@@ -187,6 +192,11 @@ export function criarSiegMemoria(): RepoSieg {
         || { codigo, competencia, em: agora(), emitidas: { NFe: 214, NFCe: 0, NFSe: 3, CTe: 0, CFe: 0 }, recebidas: { NFe: 87, NFCe: 0, NFSe: 5, CTe: 12, CFe: 0 } },
     }),
     saidas: (codigo, competencia) => ({ carregadas: true, dados: saidas.get(codigo + '_' + competencia) || null }),
+    // nos exemplos: duas pendências (a 10 com débito na prefeitura, a 23 com impedimento no FGTS)
+    pendenciasDasCertidoes: () => ({ carregado: true, lista: t.certidoes.ordenarPendencias([
+      { codigo: 10, orgao: 'municipal', texto: 'Débito na Prefeitura de Taiobeiras (a validação da certidão deu POSITIVO).', em: agora(), empresa: '' },
+      { codigo: 23, orgao: 'fgts', texto: 'Constam impedimentos na CAIXA para a comprovação da regularidade do empregador no FGTS.', em: agora(), empresa: '' },
+    ]) }),
     // nos exemplos: a 10 e a 23 com o PGDAS-D dos últimos meses (a 23 com valor diferente do SIEG, para ver a fonte)
     pgdas: () => {
       const empresas = new Map<number, t.pgdas.PgdasDaEmpresa>();
@@ -274,7 +284,7 @@ export function criarSiegMemoria(): RepoSieg {
         pedidos.set('xmls|' + k, { id, status: 'processando', andamento, erro: '', em, fase, pct, numeros, ...(pct >= 80 ? { zip } : {}) });
         mudou();
       }, ms);
-      pedidos.set('xmls|' + k, { status: 'pendente', andamento: '', erro: '', em });
+      pedidos.set('xmls|' + k, { id, status: 'pendente', andamento: '', erro: '', em });
       mudou();
       passo(500, 'baixando', 3, 'Conferindo o que já está no Drive');
       passo(1200, 'baixando', 12, 'Já no Drive: 60 XMLs · baixando NF-e', { xmls: 0, novos: 0, jaSalvos: 0, doDrive: 60 });
@@ -288,6 +298,7 @@ export function criarSiegMemoria(): RepoSieg {
         pedidos.set('xmls|' + k, { id, status: 'concluido', andamento: '', erro: '', em, zip, fase: 'pronto', pct: 100, numeros: { xmls: 104, novos: 44, jaSalvos: 60, doDrive: 60 }, resultado: { arquivos: 104, novos: 44, jaSalvos: 60, pasta, zip: zip.nome, emitidas: 62, recebidas: 38 } });
         mudou();
       }, 6200);
+      return id;
     },
     pedido: (codigo, competencia, tipo = 'saidas') => pedidos.get(tipo + '|' + codigo + '_' + competencia) || null,
     async pedirContagem(codigo, competencia) {

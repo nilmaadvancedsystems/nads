@@ -96,7 +96,8 @@ function leituraDe(d, guia, entrada) {
 function doArquivo(a, pastaDoCliente) {
   if (!a || a.fora) return null;
   const l = a.leitura || {};
-  const e = a.escolha || null;
+  // a escolha só com a via (e-mail ou WhatsApp) não muda o arquivo
+  const e = a.escolha && (a.escolha.cliente || a.escolha.tipo || a.escolha.competencia) ? a.escolha : null;
   // cliente 0 = ainda não escolhido na revisão
   const codigo = e && Number.isInteger(e.cliente) && e.cliente > 0 ? e.cliente : l.cliente;
   const competencia = (e && e.competencia) || l.competencia;
@@ -126,6 +127,15 @@ function grupos(arquivos, pastaDoCliente) {
     porChave.get(chave).push(Object.assign({}, a, { vai: x }));
   }
   return { porChave, fora };
+}
+
+/**
+ * A via que a pessoa escolheu para o cliente na revisão (08/12/2026: "cade a opcao de whatsapp no dp?"): 'email', 'whatsapp'
+ * ou '' (não escolheu: vale a Entrega dele). Escolhas diferentes: e-mail. A mesma conta do core (tarefas/regras/viaDoLote.ts).
+ */
+function viaDoGrupo(itens) {
+  const vias = itens.map(i => (i.escolha || {}).via);
+  return ['email', 'whatsapp'].find(v => vias.includes(v)) || '';
 }
 
 /** Os valores do mês que o grupo traz para o sistema: o FGTS e a DARF do INSS (somados, se vier mais de uma guia). */
@@ -185,11 +195,12 @@ async function quemPode(db, uid) {
 // 2. a leitura
 async function lerLote(db, ref, lote, log) {
   if (!(await quemPode(db, lote.criadoPorUid))) throw new Error('só o DP e o administrador sobem lote do DP');
-  await ref.update({ status: 'lendo', lendoEm: new Date().toISOString() });
+  await ref.update({ status: 'lendo', lendoEm: new Date().toISOString(), erro: '' });
   const ctx = await contextoDoArquivador(db);
   const novo = require('./arquivador-novo');
   const docs = (await ref.collection('arquivos').get()).docs.slice(0, MAX_ARQUIVOS);
-  let lidos = 0;
+  // a leitura retomada (UHRKH7): os já lidos ficam e contam no andamento
+  let lidos = docs.filter(x => x.get('status') === 'lido' || x.get('status') === 'erro').length;
   for (const doc of docs) {
     const a = doc.data();
     if (a.status !== 'pendente') continue;
@@ -206,6 +217,8 @@ async function lerLote(db, ref, lote, log) {
     lidos++;
     if (lidos % 5 === 0) await ref.update({ lidos }).catch(() => {});
   }
+  // excluído na tela durante a leitura: continua cancelado, para o robô apagar
+  if ((await ref.get()).get('status') === 'cancelado') return;
   await ref.update({ status: 'lido', lidos, lidoEm: new Date().toISOString() });
   log('lote do DP:', lidos, 'arquivo(s) lido(s) (' + (lote.criadoPor || '?') + ')');
   painel.atividade('gmail', 'Leu o lote do DP (' + lidos + ' arquivos)', lote.criadoPor ? 'pedido de ' + lote.criadoPor : '');
@@ -225,6 +238,18 @@ async function dispararLote(db, ref, lote, deps) {
   const DA = require('./drive-arquivos');
   let enviados = 0;
   let erros = 0;
+  // pelo WhatsApp, um cumprimento só por cliente (09/12/2026, a RDS com 11/2026 e 12/2026 no mesmo lote: "foi repetido o
+  // texto"): o primeiro grupo do cliente fala dos meses todos e do total de PDFs; os outros vão só com a legenda
+  const resumoDoCliente = new Map();
+  for (const [chave, itens] of porChave) {
+    if (lote.resultados && lote.resultados[chave] && lote.resultados[chave].status === 'enviado') continue;
+    const { codigo, competencia } = itens[0].vai;
+    const r = resumoDoCliente.get(String(codigo)) || { competencias: [], quantos: 0 };
+    if (!r.competencias.includes(competencia)) r.competencias.push(competencia);
+    r.quantos += itens.filter(i => /\.pdf$/i.test(String(i.vai.nome || ''))).length;
+    resumoDoCliente.set(String(codigo), r);
+  }
+  const cumprimentados = new Set();
   for (const [chave, itens] of porChave) {
     // disparar de novo (depois de corrigir o e-mail de quem deu erro) não manda outra vez para quem já recebeu
     if (lote.resultados && lote.resultados[chave] && lote.resultados[chave].status === 'enviado') { enviados++; continue; }
@@ -233,12 +258,23 @@ async function dispararLote(db, ref, lote, deps) {
     try {
       // o cliente que recebe pelo eContador (07/11/2026, econtador.js): com a pasta ligada, as guias vão também para a pasta
       // do UpDocs; com semEmail, só para ela (o e-mail não sai). Desligado (o padrão), nada muda.
-      const ec = await EC.decisaoDoDp(db, codigo, competencia);
+      const ec = Object.assign({}, await EC.decisaoDoDp(db, codigo, competencia));
+      // a via escolhida na revisão vale sobre a Entrega do cliente
+      const via = viaDoGrupo(itens);
+      if (via) ec.semEmail = false;
       let para = [];
       let nome = '';
+      let soWhatsapp = false;
       if (ec.semEmail) {
         nome = EC.nomeDoAtivo(ativos, codigo);
         if (!nome) throw new Error('o cliente ' + codigo + ' não está no cadastro (ou está inativo)');
+      } else if (via === 'whatsapp' || (!via && require('./whatsapp').chavesDoWhatsapp().documentosDp && /whats/i.test(await EC.entregaDoDp(db, codigo, competencia)))) {
+        // a Entrega do DP = WhatsApp (30/11/2026): os PDFs vão só pelo WhatsApp, no lugar do e-mail
+        soWhatsapp = true;
+        nome = EC.nomeDoAtivo(ativos, codigo) || '';
+        // antes de gravar qualquer coisa: se não dá, os arquivos ficam e a pessoa pode mudar para e-mail
+        const motivo = await dp.motivoSemWhatsapp(db, dp.idDoAtivo(ativos, codigo), codigo);
+        if (motivo) throw new Error('não foi pelo WhatsApp: ' + motivo);
       } else {
         const d = await dp.destinatarios(db, codigo, ativos);
         para = d.para;
@@ -246,10 +282,10 @@ async function dispararLote(db, ref, lote, deps) {
       }
       const anexos = [];
       for (const i of itens) anexos.push({ nome: i.vai.nome, mime: dp.mimeDe(i.vai.nome), buffer: await bufferDoArquivo(i.ref, i), tipo: i.vai.tipo, tributo: i.vai.tributo, pasta: (i.vai.destino || []).join('/'), valor: i.vai.valor, vencimento: ((i.leitura || {}).vencimento) || '' });
-      if (!ec.semEmail && anexos.reduce((s, a) => s + a.buffer.length, 0) > dp.MAX_BYTES) throw new Error('os arquivos do cliente passam de 18 MB juntos');
+      if (!ec.semEmail && !soWhatsapp && anexos.reduce((s, a) => s + a.buffer.length, 0) > dp.MAX_BYTES) throw new Error('os arquivos do cliente passam de 18 MB juntos');
       let gmailId = '';
       let assunto = '';
-      if (!ec.semEmail) {
+      if (!ec.semEmail && !soWhatsapp) {
         const cfg = deps.config ? await deps.config().catch(() => ({})) : {};
         ({ gmailId, assunto } = await dp.mandarEmailDoDp(db, { comp: competencia, nome, para, anexos }, { enviar: deps.enviar, caixa: deps.caixa, assinatura: cfg.assinatura || 'Nilma Contabilidade' }));
       }
@@ -258,7 +294,7 @@ async function dispararLote(db, ref, lote, deps) {
       const registro = await db.collection('solicitacoesEmail').add({
         tipo: 'envioDp', origem: 'lote', lote: ref.id, status: 'enviado', competencia, codigo: String(codigo), empresa: nome, arquivos: [],
         para, enviados: anexos.map(a => a.nome), assunto, gmailId, enviadoEm: agora, criadoEm: agora,
-        criadoPor: lote.disparadoPor || '', criadoPorUid: lote.disparadoPorUid || '', ...(ec.semEmail ? { via: 'econtador' } : {}),
+        criadoPor: lote.disparadoPor || '', criadoPorUid: lote.disparadoPorUid || '', ...(ec.semEmail ? { via: 'econtador' } : soWhatsapp ? { via: 'whatsapp' } : {}),
       });
       // e no Drive, na pasta do cliente (sem sobrescrever: o mesmo arquivo de novo não duplica), com o nome limpo sem o
       // cliente (06/11/2026, Vitor: "Quero que o robô renomeie o arquivos quando subir também"): "Folha de pagamento 10-2026.pdf"
@@ -274,6 +310,19 @@ async function dispararLote(db, ref, lote, deps) {
       }
       Object.assign(resultado, { status: 'enviado', para, enviadoEm: agora, salvos });
       if (ec.semEmail) resultado.via = 'econtador';
+      // a Entrega = WhatsApp (30/11/2026): os PDFs (os que foram salvos no Drive) pela fila do WhatsApp, no lugar do e-mail
+      if (soWhatsapp) {
+        resultado.via = 'whatsapp';
+        resultado.whatsapp = await dp.avisarDpPeloWhatsapp(db, { codigo, competencia, empresa: nome, clienteId: dp.idDoAtivo(ativos, codigo), arquivos: salvos.filter(x => x.id).map(x => ({ id: x.id, nome: x.nome })), criadoPor: lote.disparadoPor, criadoPorUid: lote.disparadoPorUid, origem: 'lote-dp', semEmail: true,
+          ...(cumprimentados.has(String(codigo)) ? { semSaudacao: true } : { resumo: resumoDoCliente.get(String(codigo)) }) });
+        if (resultado.whatsapp.pedidos) cumprimentados.add(String(codigo));
+        if (!resultado.whatsapp.pedidos) {
+          // não entrou na fila: o registro não fica como enviado, e os pedaços ficam para disparar de novo
+          const erro = 'não foi pelo WhatsApp: ' + (resultado.whatsapp.semEnvio || resultado.whatsapp.erro || 'sem motivo');
+          await registro.update({ status: 'erro', erro });
+          throw new Error(erro);
+        }
+      }
       if (ec.pasta) {
         const arquivos = salvos.map((s, k) => ({ driveId: s.id || '', nome: s.nome, tipo: itens[k].vai.tipo, tributo: itens[k].vai.tributo, pasta: (itens[k].vai.destino || []).join('/') }));
         resultado.econtadorSaida = await EC.anotarSaida(db, { origem: 'lote-dp', codigo, competencia, empresa: nome, registro: registro.id, arquivos })
@@ -299,6 +348,27 @@ async function dispararLote(db, ref, lote, deps) {
   painel.atividade('gmail', 'Disparou o lote do DP (' + enviados + ' clientes' + (erros ? ', ' + erros + ' com erro' : '') + ')', lote.disparadoPor ? 'pedido de ' + lote.disparadoPor : '');
 }
 
+/**
+ * O que fazer com o lote que ficou no meio quando o robô parou (03/12/2026, chamado UHRKH7: a fila só traz o que está
+ * 'pendente', então o 'lendo' interrompido ficava assim para sempre). A leitura volta para a fila (o que já foi lido fica);
+ * o disparo não é repetido às cegas, para ninguém receber duas vezes. null = nada a fazer. O do Fiscal usa o mesmo.
+ */
+function depoisDeReiniciar(status, agora, onde = 'em "Enviados"') {
+  if (status === 'lendo') return { status: 'pendente' };
+  if (status === 'disparando') return { status: 'erro', erro: 'o robô reiniciou no meio do disparo; confira ' + onde + ' quem já recebeu antes de mandar de novo', erroEm: agora };
+  return null;
+}
+
+async function recuperarInterrompidos(db, { colecao, nome, onde }, log) {
+  const presos = await db.collection(colecao).where('status', 'in', ['lendo', 'disparando']).get();
+  for (const d of presos.docs) {
+    const muda = depoisDeReiniciar(d.get('status'), new Date().toISOString(), onde);
+    if (!muda) continue;
+    await d.ref.update(muda);
+    log(nome, d.id, 'tinha ficado no meio:', muda.status === 'pendente' ? 'volta para a leitura' : 'disparo marcado com erro');
+  }
+}
+
 // deps: { enviar(dados), getDrive(), config() (a assinatura: config/cobranca), caixa, log }
 function iniciarLoteDp(db, deps) {
   const { log } = deps;
@@ -311,11 +381,13 @@ function iniciarLoteDp(db, deps) {
     try {
       do {
         deNovo = false;
-        const snap = await db.collection(COLECAO).where('status', 'in', ['pendente', 'disparar']).get();
+        const snap = await db.collection(COLECAO).where('status', 'in', ['pendente', 'disparar', 'cancelado']).get();
         for (const doc of snap.docs.sort((a, b) => String(a.get('criadoEm')).localeCompare(String(b.get('criadoEm'))))) {
           const lote = doc.data();
           try {
-            if (lote.status === 'pendente') await lerLote(db, doc.ref, lote, log);
+            // excluído na tela (UHRKH7): some do banco, com os arquivos e os pedaços
+            if (lote.status === 'cancelado') { await db.recursiveDelete(doc.ref); log('lote do DP', doc.id, 'excluído por', lote.canceladoPor || '?'); }
+            else if (lote.status === 'pendente') await lerLote(db, doc.ref, lote, log);
             else if (agendadoNoFuturo(lote)) continue;   // agendado: espera a hora (ficha E17)
             else await dispararLote(db, doc.ref, lote, deps);
           } catch (err) {
@@ -327,7 +399,10 @@ function iniciarLoteDp(db, deps) {
       } while (deNovo);
     } catch (err) { log('lote do DP: não li a fila:', err.message); } finally { ocupado = false; require('./ocupado').marcar('lote-dp', null); }
   }
-  ouvir('Lote do DP', () => db.collection(COLECAO).where('status', 'in', ['pendente', 'disparar']), () => { void atender(); }, log);
+  // primeiro o que ficou no meio; só depois a fila, para a recuperação não pegar o lote que esta partida já está atendendo
+  recuperarInterrompidos(db, { colecao: COLECAO, nome: 'lote do DP', onde: 'no histórico de envios do DP' }, log)
+    .catch(err => log('lote do DP: não recuperei os interrompidos:', err.message))
+    .then(() => ouvir('Lote do DP', () => db.collection(COLECAO).where('status', 'in', ['pendente', 'disparar', 'cancelado']), () => { void atender(); }, log));
   // o agendado não muda nada no banco na hora marcada: o robô olha a fila de novo de tempo em tempo (ficha E17)
   setInterval(() => { void atender(); }, OLHAR_AGENDADOS_MS);
   // o lote esquecido some, com os arquivos e os pedaços
@@ -343,10 +418,12 @@ function iniciarLoteDp(db, deps) {
 
 module.exports = {
   iniciarLoteDp,
+  // o lote que ficou no meio ao reiniciar (UHRKH7), também para o do Fiscal
+  depoisDeReiniciar, recuperarInterrompidos,
   // o lote do Fiscal (lote-fiscal.js, 03/11/2026) usa o mesmo cadastro do arquivador, os mesmos pedaços e a mesma checagem
   contextoDoArquivador, bufferDoArquivo, apagarPartes,
   // puras, pro teste
   // o envio agendado (ficha E17), também para o lote do Fiscal
   agendadoNoFuturo, OLHAR_AGENDADOS_MS,
-  competenciaIso, valorNumero, tributoDoNome, leituraDe, doArquivo, grupos, valoresDoGrupo, PASTA_DO_TIPO, COLECAO,
+  competenciaIso, valorNumero, tributoDoNome, leituraDe, doArquivo, grupos, viaDoGrupo, valoresDoGrupo, PASTA_DO_TIPO, COLECAO,
 };

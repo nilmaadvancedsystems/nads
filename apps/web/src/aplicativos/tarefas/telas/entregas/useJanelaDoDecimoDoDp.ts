@@ -39,6 +39,16 @@ export function useJanelaDoDecimoDoDp(fechar: () => void) {
   const clientes = repo.clientes();
   const doMes = repo.doMes(competencia);
   useEffect(() => { void repo.garantirTodosOsClientes(); }, [repo]);
+  // o documento deste mês lançado na competência seguinte (03/12/2026: "tem algumas que já entreguei e tá marcando vai pra
+  // rota"; a Nova entrega vinha com o mês de hoje): as confirmadas do dia 1 ao 20 do mês seguinte, uma leitura por competência
+  const [doMesSeguinte, setDoMesSeguinte] = useState<{ competencia: string; lista: entregas.Entrega[] } | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    const { inicio, fim } = entregas.periodoDaCompetenciaSeguinte(competencia);
+    repo.doPeriodo(inicio, fim).then(lista => { if (vivo) setDoMesSeguinte({ competencia, lista }); }, () => { if (vivo) setDoMesSeguinte({ competencia, lista: [] }); });
+    return () => { vivo = false; };
+  }, [repo, competencia]);
+  const seguinte = doMesSeguinte?.competencia === competencia ? doMesSeguinte.lista : null;
   const [gravando, setGravando] = useState(false);
 
   const linhas = useMemo(() => {
@@ -47,10 +57,10 @@ export function useJanelaDoDecimoDoDp(fechar: () => void) {
     const pronta = (ex: (typeof execucoes)[number] | null) => (escolhido === 'folha' ? t.folhaProntaParaEntregar(ex) : t.parcelaProntaParaEntregar(ex, escolhido));
     const empresasDoDp = doDp.clientes.filter(c => c.movimento === 'Folha' && c.entrega === 'Office boy')
       .map(c => ({ codigo: c.codigo, nome: c.nomeNaTela, pronta: pronta(porNome.get(c.nomeNaTela) || null) }));
-    return entregas.dpParaARota({ documento, empresas: empresasDoDp, clientes: clientes.lista, doMes: doMes.lista });
-  }, [execucoes, doDp.clientes, escolhido, documento, clientes.lista, doMes.lista]);
+    return entregas.dpParaARota({ documento, empresas: empresasDoDp, clientes: clientes.lista, doMes: doMes.lista, doMesSeguinte: seguinte || [] });
+  }, [execucoes, doDp.clientes, escolhido, documento, clientes.lista, doMes.lista, seguinte]);
   const vao = linhas.filter(l => l.situacao === 'vai' && l.cliente);
-  const carregando = !carregada || !doDp.carregado || !clientes.carregada || !doMes.carregada;
+  const carregando = !carregada || !doDp.carregado || !clientes.carregada || !doMes.carregada || !seguinte;
   const ROTULOS: Record<entregas.SituacaoDoDecimo, { rotulo: string; tom: 'ok' | 'warn' | 'bad' | 'neutral' }> = {
     ...ROTULO, 'falta-marcar': { rotulo: escolhido === 'folha' ? 'Falta marcar Recibos e Folha no DP' : 'Falta marcar Recibos e Folha no 13º', tom: 'neutral' },
   };
@@ -67,7 +77,7 @@ export function useJanelaDoDecimoDoDp(fechar: () => void) {
       ...(doMesAgora ? t.PARCELAS_DO_13.map(p => ({ valor: p.id as DocumentoDaJanela, rotulo: '13º ' + p.rotulo + ' · ' + p.mes })) : []),
     ],
     // o "Já entregue" com a data, para conferir (30/11/2026)
-    linhas: linhas.map(l => ({ chave: String(l.codigo), nome: l.nome, ...ROTULOS[l.situacao], ...(l.situacao === 'entregue' && l.entregueEm ? { rotulo: 'Já entregue em ' + l.entregueEm.slice(8, 10) + '/' + l.entregueEm.slice(5, 7) } : {}) })),
+    linhas: linhas.map(l => ({ chave: String(l.codigo), nome: l.nome, ...ROTULOS[l.situacao], ...(l.situacao === 'entregue' && l.entregueEm ? { rotulo: 'Já entregue em ' + l.entregueEm.slice(8, 10) + '/' + l.entregueEm.slice(5, 7) + (l.lancadaEm ? ' (lançada em ' + entregas.rotuloDaCompetencia(l.lancadaEm) + ')' : '') } : {}) })),
     competenciaDaFolha, setCompetenciaDaFolha,
     contagem: (s: entregas.SituacaoDoDecimo) => linhas.filter(l => l.situacao === s).length,
     quantasVao: vao.length,

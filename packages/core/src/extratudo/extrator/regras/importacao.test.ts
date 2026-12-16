@@ -92,4 +92,14 @@ describe('importação', () => {
   it('soNovos conta repetições', () => {
     expect(soNovos([l(1, 1, 'Á')], [l(1, 1, 'a'), l(1, 1, 'a')])).toEqual([l(1, 1, 'a')]);
   });
+
+  it('soNovos sem histórico: o igual de verdade casa primeiro, e o que entra é o que não está guardado (09/12/2026, a 49)', () => {
+    // guardados: o Pix da Maria e um de mesmo valor com o nome em outro lançamento (a quebra de página); o arquivo traz os
+    // dois da Maria e do Jonas e mais um: entra o Jonas, nunca a Maria de novo
+    const velhos = [l(31, 3000, '15:11 Pix Maria'), l(31, 3000, '08:28 Pix')];
+    const novos = [l(31, 3000, '08:28 Pix Julio'), l(31, 3000, '15:11 Pix Maria'), l(31, 3000, '16:06 Pix Jonas')];
+    expect(soNovos(velhos, novos, true)).toEqual([l(31, 3000, '16:06 Pix Jonas')]);
+    // importar o mesmo de novo: nada
+    expect(soNovos([...velhos, l(31, 3000, '16:06 Pix Jonas')], novos, true)).toEqual([]);
+  });
 });

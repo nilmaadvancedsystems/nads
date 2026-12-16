@@ -6,8 +6,9 @@
 // depois, o resultado de cada um: enviado para quem, gravado em que pasta do Drive, ou o erro). "Salvos" (29/10/2026: "tenha a
 // opção só de salvar para enviar posteriormente"): os lotes ainda não disparados, para abrir, revisar e disparar depois.
 import { AgendarEnvio } from '../janela/AgendarEnvio';
-import { BotaoAcao, CampoArquivos, Esqueleto, Icone, MenuSuspenso, SeletorMes } from '@nads/ui';
-import { useState } from 'react';
+import { BotaoAcao, BotaoIcone, CampoArquivos, Esqueleto, Icone, LogoGmail, LogoWhatsApp, MenuSuspenso, Segmentado, SeletorMes } from '@nads/ui';
+import { robos, type tarefas } from '@nads/core';
+import { useState, type ReactNode } from 'react';
 import type { ArquivoDoLote } from '../../dados/loteDp';
 import { JanelaLateral } from '../janela/JanelaLateral';
 import { efetivo, ROTULO_DO_VALOR, TIPOS_DO_LOTE, useLoteDoDp, type VmLoteDoDp } from './useLoteDoDp';
@@ -22,6 +23,11 @@ const STATUS_DO_LOTE: Record<string, { classe: string; rotulo: string }> = {
   disparar: { classe: 'badge badge-warn', rotulo: 'Na fila para disparar' }, disparando: { classe: 'badge badge-warn', rotulo: 'Disparando' },
   disparado: { classe: 'badge badge-ok', rotulo: 'Disparado' }, erro: { classe: 'badge badge-parada', rotulo: 'Não deu' },
 };
+
+// por onde o cliente recebe, com as logos, como no Envio das guias do Fiscal (08/12/2026)
+const VIAS: { valor: tarefas.ViaDoLote; rotulo: string; icone: ReactNode; soIcone: boolean }[] = [
+  { valor: 'email', rotulo: 'E-mail', icone: <LogoGmail />, soIcone: true }, { valor: 'whatsapp', rotulo: 'WhatsApp', icone: <LogoWhatsApp />, soIcone: true },
+];
 
 /** escolher o cliente na lista do DP, com a busca (o mesmo menu do Creditor) */
 function MenuDeCliente({ vm, arquivo }: { vm: VmLoteDoDp; arquivo: ArquivoDoLote }) {
@@ -59,7 +65,7 @@ function LinhaDoArquivo({ vm, a, mexe }: { vm: VmLoteDoDp; a: ArquivoDoLote; mex
       <span className="dp-lote-nome" title={a.nome}>{l?.nomeFinal || a.nome}</span>
       {l?.valor && !x.escolhido && <span className="num fraco">{l.valor.replace('R$', 'R$ ')}{l.vencimento ? ' · vence ' + l.vencimento.replace(/-/g, '/') : ''}</span>}
       {x.escolhido && <span className="fraco">escolhido à mão</span>}
-      {mexe && <button type="button" className="link-btn" onClick={() => void vm.tirar(a, true)}>Tirar</button>}
+      {mexe && <BotaoIcone icone="lixeira" pequeno titulo={'Tirar ' + a.nome + ' do lote'} onClick={() => void vm.tirar(a, true)} />}
     </li>
   );
 }
@@ -68,7 +74,8 @@ export function JanelaDoLote({ fechar }: { fechar: () => void }) {
   const vm = useLoteDoDp();
   const [topico, setTopico] = useState<'lote' | 'salvos' | 'novo'>(vm.lotes.length ? 'lote' : 'novo');
   const lote = vm.atual;
-  const s = lote ? STATUS_DO_LOTE[lote.status] || { classe: 'badge badge-neutral', rotulo: lote.status } : null;
+  const s = !lote ? null : vm.parado ? { classe: 'badge badge-parada', rotulo: vm.parado.fase === 'envio' ? 'Envio parou' : vm.parado.fase === 'disparo' ? 'Disparo parado' : 'Parado' }
+    : STATUS_DO_LOTE[lote.status] || { classe: 'badge badge-neutral', rotulo: lote.status };
   // depois de disparado, ainda dá para corrigir quem deu erro e disparar de novo (o robô pula quem já recebeu)
   const mexe = !!lote && (lote.status === 'lido' || lote.status === 'disparado');
   const andando = !!lote && ['enviando', 'pendente', 'lendo', 'disparar', 'disparando'].includes(lote.status);
@@ -120,6 +127,19 @@ export function JanelaDoLote({ fechar }: { fechar: () => void }) {
               {vm.podeSalvar && (
                 <button type="button" className="btn btn-outline" onClick={() => { vm.salvar(); setTopico('salvos'); }}><Icone nome="clock" />Salvar para enviar depois</button>
               )}
+              {vm.podeExcluir && (
+                <button type="button" className="btn btn-outline btn-danger" onClick={() => void vm.excluirLote()}><Icone nome="lixeira" />Excluir lote</button>
+              )}
+              {!!vm.parado?.chegaram && (
+                <button type="button" className="btn btn-primary" onClick={() => void vm.seguirComOsQueChegaram()}>Seguir com os que chegaram · {vm.parado.chegaram}</button>
+              )}
+              {vm.podeLerDeNovo && (
+                <button type="button" className="btn btn-primary" onClick={() => void vm.lerDeNovo()}>Ler de novo</button>
+              )}
+              {mexe && vm.paraDisparar > 1 && (
+                <MenuSuspenso rotulo="Todos por" className="btn btn-outline" titulo="Todos por" dica="Muda de uma vez os clientes que ainda não receberam"
+                  itens={VIAS.map(v => ({ rotulo: v.rotulo, onClick: () => void vm.enviarPor(v.valor) }))} />
+              )}
               {mexe && (<>
                 <BotaoAcao carregando={vm.disparando} textoCarregando="Pedindo…" disabled={!vm.paraDisparar} onClick={() => void vm.disparar()}>
                   <Icone nome="aviao" />Disparar{vm.paraDisparar ? ' · ' + vm.paraDisparar + (vm.paraDisparar === 1 ? ' cliente' : ' clientes') : ''}
@@ -131,12 +151,14 @@ export function JanelaDoLote({ fechar }: { fechar: () => void }) {
             {vm.agendado && (
               <p className="hint"><span className="badge badge-info">Agendado</span> Sai {vm.agendado}, na primeira vez que o robô passar depois dessa hora. <button type="button" className="btn btn-ghost" onClick={() => void vm.cancelarAgendamento()}>Cancelar agendamento</button></p>
             )}
-            {andando && !vm.agendado && (
+            {andando && !vm.agendado && !vm.parado && (
               <span className="tarefas-barra fgts-barra dp-lote-barra" role="progressbar" aria-valuemin={0} aria-valuemax={lote.total} aria-valuenow={lote.lidos} aria-label="Arquivos lidos">
                 <span style={{ width: (lote.status === 'lendo' ? Math.max(5, (lote.lidos / Math.max(1, lote.total)) * 100) : lote.status === 'pendente' ? 3 : 100) + '%' }} />
               </span>
             )}
             {lote.erro && <p className="fgts-pedido-erro dp-lote-texto">{lote.erro}</p>}
+            {vm.parado && <p className="fgts-pedido-erro dp-lote-texto" role="alert">{vm.parado.texto}</p>}
+            {vm.envio && <p className="hint dp-lote-texto">{vm.envio}</p>}
             {!andando && <p className="hint dp-lote-texto">{vm.grupos.length} {vm.grupos.length === 1 ? 'cliente' : 'clientes'} · {vm.faltam.length} sem cliente · {vm.tirados.length} {vm.tirados.length === 1 ? 'tirado' : 'tirados'}{vm.comErro.length ? ' · ' + vm.comErro.length + ' não lidos' : ''}</p>}
           </div>
 
@@ -155,7 +177,7 @@ export function JanelaDoLote({ fechar }: { fechar: () => void }) {
                           <MenuSuspenso rotulo={'Tipo: ' + (ROTULO_DO_TIPO[x.tipo] || 'escolher')} className="btn btn-outline" titulo="Tipo"
                             itens={TIPOS_DO_LOTE.map(o => ({ rotulo: o.rotulo, marcado: x.tipo === o.valor, onClick: () => void vm.escolher(a, { tipo: o.valor }) }))} />
                           <SeletorMes valor={x.competencia || vm.competenciaDoLote} onMudar={c => void vm.escolher(a, { competencia: c })} rotulo="Competência" />
-                          <button type="button" className="link-btn" onClick={() => void vm.tirar(a, true)}>Tirar</button>
+                          <BotaoIcone icone="lixeira" pequeno titulo={'Tirar ' + a.nome + ' do lote'} onClick={() => void vm.tirar(a, true)} />
                         </div>
                       )}
                     </li>
@@ -167,14 +189,16 @@ export function JanelaDoLote({ fechar }: { fechar: () => void }) {
 
           {vm.grupos.map(g => {
             const r = g.resultado;
+            const zap = r?.status === 'enviado' ? r.via === 'whatsapp' : g.via === 'whatsapp';
             return (
               <div key={g.chave} className="card">
                 <div className="dp-lote-topo">
                   <h3><span className="num fraco">{g.codigo}</span> {g.nome || 'Cliente ' + g.codigo} · {mesAno(g.competencia)}</h3>
-                  {r ? <span className={r.status === 'enviado' ? 'badge badge-ok' : 'badge badge-parada'}>{r.status === 'enviado' ? 'Enviado' : 'Não deu'}</span>
-                    : !g.email ? <span className="badge badge-parada">Sem e-mail</span> : null}
+                  {r ? <span className={r.status === 'enviado' ? 'badge badge-ok' : 'badge badge-parada'}>{r.status !== 'enviado' ? 'Não deu' : zap ? 'Na fila do WhatsApp' : 'Enviado'}</span>
+                    : !zap && !g.email ? <span className="badge badge-parada">Sem e-mail</span> : null}
+                  {mexe && r?.status !== 'enviado' && (<><span className="tarefas-barra-espaco" /><Segmentado valor={g.via} opcoes={VIAS} onMudar={v => void vm.enviarPor(v, g.chave)} /></>)}
                 </div>
-                <p className="fraco dp-lote-texto">Para: {r?.para.length ? r.para.join(', ') : g.email || 'sem e-mail no cadastro'}</p>
+                <p className="fraco dp-lote-texto">Para: {zap ? (r?.status === 'enviado' && r.whatsapp ? 'WhatsApp ' + robos.numeroFormatado(r.whatsapp.para) + (r.whatsapp.teste ? ' (teste: a Central dos robôs não está liberada para clientes)' : '') : 'WhatsApp do cadastro') : r?.para.length ? r.para.join(', ') : g.email || 'sem e-mail no cadastro'}</p>
                 <ul className="dp-lote-lista">
                   {g.arquivos.map(a => <LinhaDoArquivo key={a.id} vm={vm} a={a} mexe={mexe && r?.status !== 'enviado'} />)}
                 </ul>
@@ -199,12 +223,14 @@ export function JanelaDoLote({ fechar }: { fechar: () => void }) {
                   <li key={a.id} className="dp-lote-arquivo">
                     <span className="dp-lote-nome" title={a.nome}>{a.nome}</span>
                     {mexe && <button type="button" className="link-btn" onClick={() => void vm.tirar(a, false)}>Pôr de volta</button>}
+                    <BotaoIcone icone="lixeira" pequeno titulo={'Excluir ' + a.nome + ' da lista'} onClick={() => vm.excluirDeFora(a)} />
                   </li>
                 ))}
                 {vm.comErro.map(a => (
                   <li key={a.id} className="dp-lote-arquivo">
                     <span className="dp-lote-nome" title={a.nome}>{a.nome}</span>
                     <span className="fgts-pedido-erro">{a.erro || 'não deu para ler'}</span>
+                    <BotaoIcone icone="lixeira" pequeno titulo={'Excluir ' + a.nome + ' da lista'} onClick={() => vm.excluirDeFora(a)} />
                   </li>
                 ))}
               </ul>

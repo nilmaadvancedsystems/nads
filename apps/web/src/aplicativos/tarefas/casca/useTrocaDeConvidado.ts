@@ -47,7 +47,8 @@ export function useTrocaDeConvidado() {
       const perfil = u ? usuarios.perfilDeOperador(u) : null;
       if (!perfil) return;
       t.agirComo(null);
-      imitar({ uid: p.uid, perfil, resumo: p.resumo, novidades: imitacao?.novidades ?? false });
+      // começa com as novidades do modo dev (Vitor, 10/12/2026: sem elas, o Chamar na mesa "sumiu dnv"); a opção do menu desliga
+      imitar({ uid: p.uid, perfil, resumo: p.resumo, novidades: imitacao?.novidades ?? true });
     },
     novidades: novidadesNaImitacao,
   };

@@ -16,6 +16,8 @@ export interface Conta {
   dc: 'D' | 'C';
   grupo: Grupo;
   sintetica?: boolean;
+  /** a profundidade no plano do arquivo (o recuo ou os pontos da classificação): só serve para comparar com a de cima */
+  nivel?: number;
   /** saldo atual (coluna H) */
   valor: number;
   /** posição no plano de contas importado */
@@ -125,7 +127,8 @@ export interface CategoriaDoParticipante {
   nome: string;
 }
 
-export type EstadoVerificacao = 'ok' | 'conferido';
+/** 'direto' = o Conferido dado no formulário do Verificar, sem o relatório da conta: vale em qualquer conta (Vitor, 07/12/2026). */
+export type EstadoVerificacao = 'ok' | 'conferido' | 'direto';
 
 /** O documento inteiro de uma empresa. */
 export interface Empresa {
@@ -149,6 +152,8 @@ export interface Empresa {
   naturezaConta: Record<string, string[] | string>;
   /** participante normalizado → categoria, por tipo de serviço */
   servCat: Partial<Record<TipoServico, Record<string, CategoriaDoParticipante>>>;
+  /** os tipos opcionais de serviço que a empresa tem (o "Adicionar tipo" das Configurações; 01/12/2026) */
+  servTipos?: Partial<Record<TipoServico, string[]>>;
   vendaVista: VendaVista;
   /** naturezas marcadas "Não vai para o Contábil" */
   naoContabil: Record<string, boolean>;

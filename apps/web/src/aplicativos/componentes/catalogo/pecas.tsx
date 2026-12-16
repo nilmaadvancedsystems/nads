@@ -5,7 +5,7 @@ import {
   CalendarioDoMes, LogoFgts, LogoGovernoMinas, LogoInss, LogoReceitaFederal, LogoSimplesNacional, LogoWhatsApp, MarcaN, MenuSuspenso, Segmentado, SoltarArquivos, BlocosDeEscolha, SeletorMes, SeletorTema, Stat, type NomeIcone, type OpcoesModal,
 } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
-import { CampoAssinatura, FORMATOS_DE_ARQUIVO, IconeDeArquivo } from '@nads/ui';
+import { CampoAssinatura, CancelarComProgresso, FORMATOS_DE_ARQUIVO, IconeDeArquivo } from '@nads/ui';
 import { entregas, financeiro } from '@nads/core';
 import { CONCILIA, EXECUTOR, EXTRATUDO, TAREFAS, TODAS } from './telas';
 import type { Peca } from './tipos';
@@ -44,6 +44,7 @@ import { ListaDaSaude } from '../../tarefas/telas/cadastro/configuracoes/ListaDa
 import { resumoDeExemplo } from '../../admin/dados/saudeBanco';
 import '../../admin/admin.css';
 import '../../cliente/cliente.css';
+import '../../tarefas/telas/contabil/alterdata/errosDoBalancete.css';
 import { CorreioDeTarefas } from '../../tarefas/telas/delegador/partes/CorreioDeTarefas';
 import { SeloDaPrioridade, SeloDoStatus } from '../../tarefas/telas/delegador/partes/SelosDaTarefa';
 import { ListaDeTarefas, type LinhaDaListaDeTarefas } from '../../tarefas/telas/delegador/partes/ListaDeTarefas';
@@ -1189,6 +1190,8 @@ export const PECAS_BASE: Peca[] = [
   { id: 'correio-de-tarefas', tipo: 'botoes', nome: 'Correio das tarefas (pé do menu ☰)', descricao: 'Ao lado da engrenagem, para toda a equipe: o ícone da caixa de entrada (o envelope é dos Feedbacks do admin) com o número das tarefas em aberto da pessoa (pendente ou em andamento) no cantinho; sem nenhuma, só o ícone. O título diz "Minhas tarefas (N em aberto)". Abre a Central em Minhas tarefas', componente: 'CorreioDeTarefas', classes: ['drawer-icones', 'icon-btn', 'tdl-correio', 'tdl-correio-qtd'], telas: TAREFAS,
     uso: '<CorreioDeTarefas emAberto={3} titulo="Minhas tarefas (3 em aberto)" abrir={abrir} />',
     demo: () => <div className="drawer-icones"><CorreioDeTarefas emAberto={3} titulo="Minhas tarefas (3 em aberto)" abrir={nada} /><CorreioDeTarefas emAberto={0} titulo="Minhas tarefas (0 em aberto)" abrir={nada} /><BotaoIcone icone="settings" titulo="Configurações" /></div> },
+  { id: 'cancelar-com-progresso', tipo: 'botoes', nome: 'Cancelar com o carregamento em volta', descricao: 'O × de 28 px com o andamento na borda: verde com a porcentagem, um pedaço girando enquanto conecta e a volta toda amarela na fila; no lugar da barra com o Cancelar ao lado', componente: 'CancelarComProgresso', classes: ['x-progresso'], telas: ['e-importacao', 'c-verificar'],
+    demo: () => <><CancelarComProgresso pct={35} onCancelar={nada} titulo="35%" /><CancelarComProgresso pct={80} onCancelar={nada} titulo="80%" /><CancelarComProgresso conectando onCancelar={nada} titulo="Conectando" /><CancelarComProgresso fila onCancelar={nada} titulo="Na fila" /><CancelarComProgresso pct={60} titulo="Sem cancelar" /></> },
   { id: 'selo-da-tarefa', tipo: 'selos', nome: 'Status e prioridade da tarefa (Central de tarefas)', descricao: 'O status no selo suave com a bolinha na cor da legenda do Toriba — Pendente amarelo, Em andamento azul (badge-info, novo), Concluída verde, Cancelada cinza — e a prioridade: Urgente vermelho e Alta amarelo no selo; Normal e Baixa só no texto, para a lista não virar um mar de selos', componente: 'SeloDoStatus · SeloDaPrioridade', classes: ['badge badge-suave', 'badge-warn', 'badge-info', 'badge-ok', 'badge-neutral', 'badge-bad'], telas: ['t-central-tarefas'],
     demo: () => (
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
@@ -1251,4 +1254,13 @@ export const PECAS_BASE: Peca[] = [
         ))}
       </ol>
     ) },
+  // as peças da Correção geral (07/12/2026)
+  { id: 'caminho-do-saldo', tipo: 'cartoes', nome: 'Caminho do saldo (a conta no mês)', descricao: 'O saldo anterior, os débitos, os créditos e o saldo final numa linha; o final errado em laranja, com o lado (D ou C)', classes: ['eb-caminho', 'eb-final', 'eb-lado'], telas: ['t-alterdata-erros'], largo: true,
+    demo: () => <dl className="eb-caminho" style={{ width: '100%' }}>{([['Saldo anterior', '2.150,00', 'D'], ['Débitos do mês', '1.650,00', ''], ['Créditos do mês', '5.050,00', ''], ['Saldo final', '1.250,00', 'C']] as const).map(([r, v, l]) => <div key={r} className={l === 'C' ? 'eb-final' : ''}><dt>{r}</dt><dd>{v}{l && <span className="eb-lado">{l}</span>}</dd></div>)}</dl> },
+  { id: 'desde-quando', tipo: 'graficos', nome: 'Desde quando (os 12 meses do erro)', descricao: 'Um botão por mês: laranja com o erro, verde sem ele, tracejado não conferido; o mês aberto com o contorno. Clicar abre o mês', classes: ['eb-meses', 'eb-mes', 'erro', 'certo', 'sem-dado'], telas: ['t-alterdata-erros'], largo: true,
+    demo: () => <div className="eb-meses" style={{ width: '100%' }}>{['dez', 'jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov'].map((m, i) => <button key={m} type="button" className={'eb-mes ' + (i < 2 ? 'sem-dado' : i < 8 ? 'certo' : 'erro')} aria-current={i === 11 || undefined}>{m}</button>)}</div> },
+  { id: 'erros-por-mes', tipo: 'graficos', nome: 'Erros por mês', descricao: 'Um botão por mês guardado, com a quantidade de erros: vermelho com erro, verde sem, tracejado não conferido. Clicar abre o mês', classes: ['cg-meses', 'cg-mes', 'erro', 'certo', 'sem-dado'], telas: ['t-alterdata-erros'], largo: true,
+    demo: () => <div className="cg-meses" style={{ width: '100%' }}>{([['Agosto', 'sem-dado', 'Não conferido'], ['Setembro', 'certo', 'Sem erro'], ['Outubro', 'erro', '1 erro'], ['Novembro', 'erro', '3 erros']] as const).map(([m, c, x]) => <button key={m} type="button" className={'cg-mes ' + c} aria-current={m === 'Novembro' || undefined}><b>{m}</b><span>{x}</span></button>)}</div> },
+  { id: 'areas-do-balancete', tipo: 'listas', nome: 'Áreas do balancete', descricao: 'A lista da esquerda na Correção geral: o sinal (certo, conferir, corrigir), a área, o que falta nela e quantos', classes: ['cg-areas', 'cg-area', 'cg-sinal', 'cg-area-nome'], telas: ['t-alterdata-erros'],
+    demo: () => <div className="cg-areas" style={{ width: 264 }}>{([['Caixa e bancos', 'Caixa credor', 'erro', 1], ['Clientes', '42 contas certas', 'certo', 0], ['Despesas e receitas', 'Sem lançamento neste mês', 'aviso', 1]] as const).map(([a, x, c, n], i) => <button key={a} type="button" className="cg-area" aria-current={!i || undefined}><span className={'cg-sinal ' + c}><Icone nome={n ? 'alert' : 'checkCircle'} width={18} height={18} /></span><span className="cg-area-nome"><b>{a}</b><span>{x}</span></span>{n > 0 && <span className="eb-item-qtd num">{n}</span>}</button>)}</div> },
 ];

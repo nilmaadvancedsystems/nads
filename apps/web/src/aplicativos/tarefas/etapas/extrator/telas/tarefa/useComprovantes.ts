@@ -45,8 +45,11 @@ export function useComprovantes(meses: readonly string[], bancos: readonly Banco
       if (!p) setErro('A pasta desta empresa não está no mapa do Drive.');
     } catch (e) { if (vivo.current) setErro(mensagemDeErro(e)); } finally { if (vivo.current) setLendo(false); }
   }
-  // lê a pasta ao abrir a aba (com o login do Entregas; sem ele, o Buscar no Drive pede)
-  useEffect(() => { if (pode) void ler(); }, [pode, s.codigo]); // eslint-disable-line react-hooks/exhaustive-deps
+  // a pasta só é lida quando a pessoa abre a faixa ou pede (01/12/2026, Vitor, na 66: "está puxando comprovantes por quê?"): os
+  // comprovantes são opcionais, e abrir a Importação não vai mais ao Drive atrás deles
+  const [pedido, setPedido] = useState(false);
+  useEffect(() => { setPedido(false); setPasta(null); }, [s.codigo]);
+  useEffect(() => { if (pode && pedido) void ler(); }, [pode, pedido, s.codigo]); // eslint-disable-line react-hooks/exhaustive-deps
   const comLogin = (f: () => void) => { if (!pode) { pedirLogin(f); return; } f(); };
 
   /** o comprovante vai para o Drive pelo robô do arquivamento (a pasta COMPROVANTES do banco no mês) */
@@ -120,6 +123,10 @@ export function useComprovantes(meses: readonly string[], bancos: readonly Banco
 
   return {
     lendo, erro, entrou: pode, buscaExiste: em.existe, em,
+    /** a pasta já foi lida (antes de abrir a faixa, não se sabe quantos há) */
+    lido: pedido && !!pasta && !lendo,
+    /** abriu a faixa: lê a pasta (uma vez) */
+    abrir: () => setPedido(true),
     bancos: bancos.map(b => {
       const alvo = cr.bancoDaLinha(b.nome, b.id);
       const linhas = meses.map(m => ({ mes: m, rotulo: rotuloDoMes(m), arquivos: x.comprovantesDoBanco(porMes[m] || [], alvo, unico), enviando: (mandando[b.id + '|' + m] || []).length > 0 }));
@@ -129,7 +136,7 @@ export function useComprovantes(meses: readonly string[], bancos: readonly Banco
     todosDoComputador: (b: BancoDosComprovantes, fs: File[], restantes: boolean) => { void todosDoComputador(b, fs, restantes); },
     /** as opções do mês sem comprovante (as mesmas do extrato) */
     doComputador: (b: BancoDosComprovantes, fs: File[], mes: string) => { void mandar(b, fs, mes); },
-    buscarNoDrive: () => comLogin(() => { void ler(true); }),
+    buscarNoDrive: () => comLogin(() => { setPedido(true); void ler(true); }),
     buscarNoEmail: (b: BancoDosComprovantes, mes: string) => em.abrir({ id: b.id, nome: b.nome }, mes),
     /** o link temporário para ver o comprovante (a View abre a janela) */
     link: (a: { id: string; nome: string }) => drive.link(a.id, a.nome),

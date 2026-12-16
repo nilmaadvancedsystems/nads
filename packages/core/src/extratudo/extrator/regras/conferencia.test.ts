@@ -23,6 +23,15 @@ describe('conferência extrato × sistema', () => {
     // sem a Contrapartida (outra planilha), a contagem de antes: 2 não bastam
     expect(conferir([B(8, -1947, 'PIX ENVIADO'), B(11, -300, 'COMPRA')], [S(8, 1947, 'x'), S(11, 300, 'y')], 3).sistemaInvertido).toBe(false);
   });
+  it('o par igual e contrário no razão do Alterdata (estorno e pagamento, ajuste do cheque especial) não decide o sentido', () => {
+    // o BB da 429 em 19/01/2026: o razão traz o crédito positivo; o Pix de 40,00 (débito, -40) e os pares BB Giro / cheque especial
+    // casam com os dois sinais; o Pix saía como "lançado ao contrário"
+    const A = (d: number, v: number, h: string) => ({ ...S(d, v, h), conta: '10101' });
+    const extrato = [B(19, 40, 'PIX RECEBIDO'), B(19, -73086.65, 'BB GIRO'), B(19, 73086.65, 'BB GIRO'), B(19, -19306.87, 'ESTORNO'), B(19, 19306.87, 'PAGTO CARTAO'), B(19, -18845.25, 'CHEQUE ESPECIAL'), B(19, 18845.25, 'CHEQUE ESPECIAL')];
+    const razao = [A(19, 73086.65, 'BB Giro'), A(19, -73086.65, 'BB Giro'), A(19, 19306.87, 'Estorno'), A(19, -19306.87, 'Pagto'), A(19, 18845.25, 'Cheque'), A(19, -18845.25, 'Cheque'), A(19, -40, 'Caixa')];
+    const r = conferir(extrato, razao, 3);
+    expect([r.sistemaInvertido, r.contagem.diferente, r.contagem.ok]).toEqual([true, 0, 7]);
+  });
   it('classifica cada caso', () => {
     const r = conferir([
       B(3, 450000, 'PIX RECEBIDO CLIENTE ALFA'), B(10, -73500, 'DARF SIMPLES'), B(10, -73500, 'DARF SIMPLES'),
@@ -118,5 +127,30 @@ describe('conferido pelo total do dia (cobrança em lote)', () => {
     expect(r.contagem).toMatchObject({ ok: 0, faltando: 1, amais: 2 });
     const r2 = conferir([B(6, 300000, 'CRÉD.LIQ.COBRANÇA DOC.: 1')], [S(6, 100000, 'A'), S(7, 200000, 'B')], 0);
     expect(r2.contagem).toMatchObject({ ok: 0, faltando: 1, amais: 2 });
+  });
+});
+
+describe('a data errada num dia que já tem outro do mesmo valor (Vitor, 08/12/2026, a 66)', () => {
+  const R = (d: number, v: number, complemento: string) => ({ ...S(d, -v, 'Caixa'), conta: '10101', complemento });
+  const pendentes = (r: ReturnType<typeof conferir>) => r.linhas.filter(x => x.situacao !== 'ok').map(x => [x.situacao, x.extrato?.historico || '', x.sistema?.complemento || '', x.motivo]);
+
+  it('um Pix lançado um dia depois é uma pendência só, "data errada", e não "falta lançar" mais "lançado duas vezes"', () => {
+    const r = conferir([
+      B(1, 5000, 'PIX RECEBIDO 1222008 REM: ANA'), B(1, 5000, 'REM: BRUNO 1224180'), B(1, 5000, 'PIX RECEBIDO 1703245 REM: CARLA'), B(2, 5000, 'PIX RECEBIDO 2000001 REM: DAVI'),
+    ], [
+      R(1, 5000, 'PIX RECEBIDO REM: ANA 1222008'), R(1, 5000, 'PIX RECEBIDO REM: CARLA 1703245'), R(2, 5000, 'PIX RECEBIDO REM: DAVI 2000001'), R(2, 5000, '812310 - OUTRO NOME'),
+    ]);
+    // e o que aparece é o Pix certo (o do documento que não está no dia), não o último do dia
+    expect(pendentes(r)).toEqual([['diferente', 'REM: BRUNO 1224180', '812310 - OUTRO NOME', 'Data diferente: 1 dia']]);
+  });
+  it('o repetido no extrato que está no razão do dia seguinte também é só a data', () => {
+    const r = conferir([B(22, 3000, 'PIX RECEBIDO EVA'), B(22, 3000, 'PIX RECEBIDO EVA')], [R(22, 3000, 'a'), R(23, 3000, 'b')]);
+    expect(pendentes(r).map(x => [x[0], x[3]])).toEqual([['diferente', 'Data diferente: 1 dia']]);
+  });
+  it('lançado duas vezes de verdade continua: sem sobra no banco, com sobra longe, ou com mais cópias que sobras', () => {
+    const copia = { ok: 1, duplicado: 1 };
+    expect(conferir([B(2, 5000, 'PIX X')], [R(2, 5000, 'a'), R(2, 5000, 'b')]).contagem).toMatchObject(copia);
+    expect(conferir([B(2, 5000, 'PIX X'), B(12, 5000, 'PIX Y')], [R(2, 5000, 'a'), R(2, 5000, 'b')]).contagem).toMatchObject({ ...copia, faltando: 1 });
+    expect(conferir([B(1, 5000, 'PIX Y'), B(2, 5000, 'PIX X')], [R(2, 5000, 'a'), R(2, 5000, 'b'), R(2, 5000, 'c')]).contagem).toMatchObject({ ...copia, diferente: 1, faltando: 0, amais: 0 });
   });
 });

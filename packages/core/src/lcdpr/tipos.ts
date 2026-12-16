@@ -49,7 +49,8 @@ export type ItemDaLista<L extends ListaDoLcdpr> = ConfigLcdpr[L][number];
 /** De onde veio: a nota, o CT-e ou o lançamento feito à mão (11/11/2026). */
 export type OrigemDoDocumento = 'NF' | 'CTe' | 'Manual';
 /** Como o lançamento foi classificado (a etiqueta da linha). */
-export type OrigemDaRegra = 'NCM' | 'Padrão CT-e' | 'Manual' | 'Nenhuma';
+/** Fornecedor (03/12/2026): a conta em que o fornecedor caiu nos anos anteriores (o movimento do LCDPR do Alterdata). */
+export type OrigemDaRegra = 'NCM' | 'Padrão CT-e' | 'Fornecedor' | 'Manual' | 'Nenhuma';
 
 /** Um lançamento montado de uma nota ou de um CT-e do SIEG. */
 export interface Lancamento {
@@ -80,6 +81,15 @@ export interface Lancamento {
   origemRegra: OrigemDaRegra;
   /** a chave da NF-e/CT-e (os que vieram do SIEG; 11/11/2026: abrir a DANFE pela lista) */
   chave?: string;
+  /** a data da nota, quando o pagamento já foi marcado (07/12/2026): aí `data` é o dia em que pagou */
+  emissao?: string;
+  /** o item do DP que virou este lançamento (a folha, as férias, as guias; folha.ts) */
+  folha?: string;
+  /**
+   * a parcela da nota paga em vários boletos ("1/3"; 09/12/2026: cada boleto com o seu "PG Sicoob" e o seu dia): cada
+   * parcela é um lançamento no dia em que foi paga (pagamento.ts: dividirEmParcelas)
+   */
+  parcela?: string;
 }
 
 /** Os campos do lançamento que dá para corrigir à mão (a janela do lançamento). */

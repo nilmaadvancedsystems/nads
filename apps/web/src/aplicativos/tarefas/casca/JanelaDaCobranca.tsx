@@ -2,13 +2,15 @@
 // cobrar, não deixa o usuario sair enquanto nao responder a cobrança, faça uma bela popup"): por cima de qualquer tela da
 // Tarefas, com o fundo coberto; sem X, sem Esc e sem clique fora. Mandar atualização pede a resposta; para mais tempo, a pessoa
 // escolhe Mais 5 ou Mais 10 minutos e só então escreve o motivo (18/11/2026), e a janela volta quando o tempo acaba. O ViewModel é o useJanelaDaCobranca.
-import { Alerta, BotaoAcao, Icone, useJanela } from '@nads/ui';
+import { Alerta, BotaoAcao, Icone, useJanela, useRetorno } from '@nads/ui';
+import { fecharPopupDeTeste, usePopupDeTeste } from './popupsDeTeste';
 import { useId, useRef, useState } from 'react';
 import { useJanelaDaCobranca } from './useJanelaDaCobranca';
 
 /** a janela nova (18/11/2026; publicada para todos: "tirando o carteira pode publicar tudo") */
-export function JanelaDaCobranca() {
-  const vm = useJanelaDaCobranca();
+export function JanelaDaCobranca({ exemplo }: { exemplo?: ReturnType<typeof useJanelaDaCobranca> } = {}) {
+  const real = useJanelaDaCobranca();
+  const vm = exemplo || real;
   const janela = useRef<HTMLDivElement>(null);
   const id = useId();
   // sem fechar: o Esc não faz nada (a pessoa responde ou pede mais tempo); no modo desenvolvedor, o Esc e o X fecham (27/11/2026)
@@ -76,4 +78,23 @@ export function JanelaDaCobranca() {
       </div>
     </div>
   );
+}
+
+/** A cobrança de exemplo do ⚡ Dados de teste (10/12/2026): a mesma janela, com uma tarefa de mentira; responder ou pedir tempo só fecha. */
+export function CobrancaDeTeste() {
+  const aberta = usePopupDeTeste() === 'cobranca';
+  const [resposta, setResposta] = useState('');
+  const [justificativa, setJustificativa] = useState('');
+  const { toast } = useRetorno();
+  if (!aberta) return null;
+  const fechar = (texto: string) => { setResposta(''); setJustificativa(''); fecharPopupDeTeste(); toast(texto + ' (exemplo: nada foi enviado).'); };
+  const exemplo: ReturnType<typeof useJanelaDaCobranca> = {
+    cobranca: { chave: 'exemplo', por: 'Fabiana', quando: 'hoje, ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }), texto: '',
+      tarefa: 'Envio de documentos', cliente: '600 · ALVES CRUZ ACADEMIA PREMIUM LTDA', adiamentos: [], outras: 1 },
+    resposta, setResposta, justificativa, setJustificativa, erro: '', ocupado: '', minutos: [5, 10] as unknown as ReturnType<typeof useJanelaDaCobranca>['minutos'], maiorTexto: 1000,
+    responder: async () => fechar('Resposta mandada'),
+    adiar: async (m: 5 | 10) => fechar('Pediu mais ' + m + ' minutos'),
+    fechar: () => fecharPopupDeTeste(),
+  };
+  return <JanelaDaCobranca exemplo={exemplo} />;
 }

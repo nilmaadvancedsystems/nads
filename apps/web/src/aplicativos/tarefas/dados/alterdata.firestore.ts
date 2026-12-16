@@ -3,15 +3,24 @@
 //     criadoPorUid} (só essas chaves; o tipo 'balancete' é o da Conferência). O robô escreve o andamento (passos), os
 //     arquivos ({balancete|razao: {status, nome, tamanho, partes, erro}}) e, se o mesmo mês já saiu, mesmoQue;
 //   - os pedaços dos arquivos em pedidosAlterdata/{id}/partes/{relatorio}-{nnn} ({dados: base64});
+//   - balancetesAlterdata/{codigo}_{AAAA-MM} e .../partes: o balancete e o razão lidos do backup, gravados pelo robô
+//     noturno (aqui só leitura; o formato está em alterdataBalancete.ts);
+//   - nadsCorrecaoGeral/{codigo}_{AAAA-MM}: as decisões da Correção geral (grava só admin e contábil);
+//   - defisDigitado/{codigo}_{ano}: o aluguel e o parcelamento digitados na DEFIS (grava quem vê a planilha);
 //   - robo/alterdata (só leitura): o Contábil de cada máquina do robô (maquinas.{servidor|pc}.contabil).
-import { addDoc as addDocBruto, collection, doc, getDocs, onSnapshot, query, updateDoc as updateDocBruto, where } from 'firebase/firestore';
+import { defis } from '@nads/core';
+import { addDoc as addDocBruto, collection, doc, getDoc, getDocs, onSnapshot, query, setDoc as setDocBruto, updateDoc as updateDocBruto, where } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
-import { pedidoAndando, type ArquivoDoAlterdata, type ContabilDoRobo, type PedidoMensalDoAlterdata, type RelatorioDoAlterdata, type RepoAlterdata } from './alterdata';
+import { balanceteDosPedacos, COLECAO_DOS_BALANCETES, idDoBalancete, idsDasPartes, type BalanceteGuardado, type CabecaDoBalancete } from './alterdataBalancete';
+import { pedidoAndando, type ArquivoDoAlterdata, type ContabilDoRobo, type DigitadoGuardado, type PedidoMensalDoAlterdata, type RelatorioDoAlterdata, type RepoAlterdata, type TotaisGuardados } from './alterdata';
+import { SEM_CORRECAO, type CorrecaoGuardada } from './correcaoGeral';
+import { empresaConferida } from './errosDoBalancete';
 import { travarPedido } from '../../../comum/disjuntorDeGravacao';
 // o "Imitar…" do modo teste (30/11/2026): esta gravação passava por fora da trava; enquanto imita, nada grava (travaDoModoDev.ts)
 const addDoc = travarPedido(addDocBruto) as typeof addDocBruto;
 
+const setDoc = guardar(setDocBruto) as typeof setDocBruto;
 const updateDoc = guardar(updateDocBruto) as typeof updateDocBruto;
 
 type Quem = { nome: string; uid: string } | null;
@@ -62,8 +71,97 @@ export function criarAlterdataFirestore(quem: () => Quem): RepoAlterdata {
   let robo: ContabilDoRobo = { carregado: false, maquinas: [] };
   let ouvindoRobo = false;
 
+  // um documento de balancete, ao vivo: quando o robô grava de novo, os pedaços são lidos de novo
+  const guardados = new Map<string, BalanceteGuardado>();
+  const guardado = (codigo: number, competencia: string): BalanceteGuardado => {
+    const id = idDoBalancete(codigo, competencia);
+    const ja = guardados.get(id);
+    if (ja) return ja;
+    const por = (b: BalanceteGuardado) => { guardados.set(id, b); mudou(); };
+    const falhou = (e: unknown) => por({
+      carregado: true, dados: null,
+      erro: (e as { code?: string })?.code === 'permission-denied' ? 'sem acesso a esses dados no banco (a regra ainda não foi publicada?)' : e instanceof Error ? e.message : String(e),
+    });
+    const vazio: BalanceteGuardado = { carregado: false, dados: null, erro: '' };
+    guardados.set(id, vazio);
+    let vez = 0;
+    onSnapshot(doc(db, COLECAO_DOS_BALANCETES, id), s => {
+      const minha = ++vez;
+      const d = s.data();
+      if (!d) { por({ carregado: true, dados: null, erro: '' }); return; }
+      const partes = (d.partes || {}) as Record<string, unknown>;
+      const cabeca: CabecaDoBalancete = {
+        formato: texto(d.formato), codigo, empresa: texto(d.empresa), competencia, geradoEm: texto(d.geradoEm), origem: texto(d.origem),
+        alertaDados: texto(d.alertaDados), versao: texto(d.versao), partes: { contas: Number(partes.contas) || 0, lancamentos: Number(partes.lancamentos) || 0 },
+      };
+      const ler = async () => {
+        const pedacos = await Promise.all(idsDasPartes(cabeca).map(async parte => [parte, texto((await getDoc(doc(db, COLECAO_DOS_BALANCETES, id, 'partes', parte))).data()?.json)] as const));
+        return balanceteDosPedacos(cabeca, new Map(pedacos));
+      };
+      ler().then(dados => { if (minha === vez) por({ carregado: true, dados, erro: '' }); }, e => { if (minha === vez) falhou(e); });
+    }, falhou);
+    return vazio;
+  };
+
+  // os totais do Fiscal e do DP (DEFIS): lidos uma vez por empresa e ano. Sem documento, sem a regra publicada ou fora do
+  // formato, a planilha sai só pelo contábil
+  const leitorDeTotais = <T>(colecao: string, formato: string, ler: (json: string) => T) => {
+    const lidos = new Map<string, TotaisGuardados<T>>();
+    return (codigo: number, ano: number): TotaisGuardados<T> => {
+      const id = codigo + '_' + ano;
+      const ja = lidos.get(id);
+      if (ja) return ja;
+      const vazio: TotaisGuardados<T> = { carregado: false, versao: '', dados: null };
+      lidos.set(id, vazio);
+      getDoc(doc(db, colecao, id)).then((s): TotaisGuardados<T> => {
+        const d = s.data();
+        return d && d.formato === formato ? { carregado: true, versao: texto(d.versao), dados: ler(texto(d.json)) } : { ...vazio, carregado: true };
+      }).catch((): TotaisGuardados<T> => ({ ...vazio, carregado: true })).then(x => { lidos.set(id, x); mudou(); });
+      return vazio;
+    };
+  };
+
+  const digitados = new Map<string, DigitadoGuardado>();
+
   return {
     exemplos: false,
+    balancete: guardado,
+    async errosDoMes(competencia) {
+      return (await getDocs(query(collection(db, COLECAO_DOS_BALANCETES), where('competencia', '==', competencia)))).docs.map(x => empresaConferida(x.data()));
+    },
+    async historicoDosErros(codigo) {
+      return (await getDocs(query(collection(db, COLECAO_DOS_BALANCETES), where('codigo', '==', codigo)))).docs.map(x => empresaConferida(x.data()));
+    },
+    async correcao(codigo, competencia) {
+      const d = (await getDoc(doc(db, 'nadsCorrecaoGeral', idDoBalancete(codigo, competencia)))).data();
+      return d ? { aceites: (d.aceites || {}) as CorrecaoGuardada['aceites'], concluida: (d.concluida || null) as CorrecaoGuardada['concluida'] } : SEM_CORRECAO;
+    },
+    async guardarCorrecao(codigo, competencia, c) {
+      const q = quem();
+      if (!q) throw new Error('Sem login.');
+      await setDoc(doc(db, 'nadsCorrecaoGeral', idDoBalancete(codigo, competencia)), { codigo, competencia, aceites: c.aceites, concluida: c.concluida, atualizadoEm: new Date().toISOString(), atualizadoPorUid: q.uid });
+    },
+    quem: () => quem()?.nome || '',
+    totaisDoFiscal: leitorDeTotais(defis.COLECAO_DOS_TOTAIS, defis.FORMATO_DOS_TOTAIS, defis.lerTotaisDoFiscal),
+    totaisDoDp: leitorDeTotais(defis.COLECAO_DO_DP, defis.FORMATO_DO_DP, defis.lerTotaisDoDp),
+    digitadoDaDefis(codigo, ano) {
+      const id = codigo + '_' + ano;
+      const ja = digitados.get(id);
+      if (ja) return ja;
+      const vazio: DigitadoGuardado = { carregado: false, versao: '', dados: defis.lerDigitado(null), por: '', erro: '' };
+      digitados.set(id, vazio);
+      onSnapshot(doc(db, defis.COLECAO_DO_DIGITADO, id), s => {
+        const d = s.data();
+        digitados.set(id, { carregado: true, versao: texto(d?.atualizadoEm), dados: defis.lerDigitado(d), por: texto(d?.atualizadoPor), erro: '' });
+        mudou();
+      }, () => { digitados.set(id, { ...vazio, carregado: true, erro: 'Não deu para ler o que já foi digitado. Recarregue a página.' }); mudou(); });
+      return vazio;
+    },
+    async guardarDigitado(codigo, ano, d) {
+      const q = quem();
+      if (!q) throw new Error('Sem login.');
+      await setDoc(doc(db, defis.COLECAO_DO_DIGITADO, codigo + '_' + ano), { codigo, ano, aluguel: d.aluguel, parcelamento: d.parcelamento, celulas: d.celulas, atualizadoEm: new Date().toISOString(), atualizadoPor: q.nome.slice(0, 200), atualizadoPorUid: q.uid });
+    },
     pedidos(codigo) {
       if (!daEmpresa.has(codigo)) {
         daEmpresa.set(codigo, { carregados: false, lista: [] });

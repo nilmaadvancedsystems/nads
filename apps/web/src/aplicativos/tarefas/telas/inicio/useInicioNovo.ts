@@ -8,7 +8,7 @@ import { tarefas, usuarios } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { useAcesso, useAvisos, useTarefasDelegadas } from '../../dados/repo';
+import { useAcesso, useAvisos, useTarefasDelegadas, useTesteDoInicio } from '../../dados/repo';
 import { encolherAnexo } from '../../dados/encolherAnexo';
 import type { ArquivoParaAnexar } from '../../dados/tarefasDelegadas';
 import { useOperador, type Operador } from '../../casca/operador';
@@ -18,7 +18,9 @@ import { useNivelDoInicio, useReunioesDoInicio } from './useReunioesDoInicio';
 import { useRecorrentes } from './useRecorrentes';
 import { useConcluirComPergunta } from '../delegador/useConcluirComPergunta';
 import { useNovidade } from '../../../../comum/novidades';
+import { empresaDoCertificado, fraseDoCertificado, marcoDoCertificado, useCertificadosDoResponsavel } from '../../casca/certificadosDoResponsavel';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
+import { ALVO_RASCUNHO, useRascunhosDaTarefa } from '../delegador/rascunhosDaTarefa';
 
 const d = tarefas.delegadas;
 const ag = tarefas.agenda;
@@ -36,7 +38,7 @@ export interface PessoaComFoto { uid: string; nome: string; foto: string | null;
 /** o card da reunião que mudou nas últimas 24 h (24/11/2026); '' = o card de sempre */
 type Mudanca = '' | 'cancelada' | 'remarcada' | 'finalizada';
 type IdDoFiltro = 'atrasadas' | 'hoje' | 'urgentes' | 'delegadas' | 'documentos' | 'recebidos' | 'enviados' | 'pendentes' | 'concluidos' | 'avisos' | 'reunioes' | 'estudos' | 'fixados';
-type Filtro = { id: IdDoFiltro; rotulo: string; icone: 'alert' | 'clock' | 'zap' | 'aviao' | 'clipe' | 'caixaEntrada' | 'checkCircle' | 'calendar' | 'lampada' | 'mapaPin' };
+type Filtro = { id: IdDoFiltro; rotulo: string; icone: 'alert' | 'clock' | 'zap' | 'aviao' | 'clipe' | 'caixaEntrada' | 'checkCircle' | 'calendar' | 'lampada' | 'mapaPin' | 'alfinete' };
 const DE_TAREFA: Filtro[] = [
   { id: 'atrasadas', rotulo: 'Atrasadas', icone: 'alert' },
   { id: 'hoje', rotulo: 'Para hoje', icone: 'clock' },
@@ -56,10 +58,20 @@ export const FILTROS_POR_ABA: Record<AbaDoInicio, Filtro[]> = {
     { id: 'avisos', rotulo: 'Avisos', icone: 'alert' },
     { id: 'reunioes', rotulo: 'Reuniões', icone: 'calendar' },
     { id: 'estudos', rotulo: 'Estudos', icone: 'lampada' },
-    { id: 'fixados', rotulo: 'Fixados', icone: 'mapaPin' },
+    { id: 'fixados', rotulo: 'Fixados', icone: 'alfinete' },
   ],
 };
 const PLACEHOLDER: Record<AbaDoInicio, string> = { painel: 'Buscar nas tarefas', tarefas: 'Buscar nas tarefas', documentos: 'Buscar nos documentos', notificacoes: 'Buscar nas notificações' };
+/** as cobranças da mesma tarefa numa linha só (a mais nova fica; a lista já vem da mais nova para a mais velha) */
+function juntarCobrancas<T extends { tarefa: string; icone: string; acao: string; linha2?: string; vezes: number }>(l: readonly T[]): T[] {
+  const fora: T[] = [];
+  for (const c of l) {
+    const ja = c.icone === 'sino' ? fora.find(x => x.tarefa === c.tarefa && x.icone === 'sino') : undefined;
+    if (!ja) fora.push({ ...c });
+    else { ja.vezes++; ja.acao = 'cobrou de novo'; }
+  }
+  return fora.map(c => (c.vezes > 1 ? { ...c, linha2: 'Cobrou ' + c.vezes + ' vezes' + (c.linha2 ? ' · ' + c.linha2 : '') } : c));
+}
 const nomeDoCliente = (c: tarefas.delegadas.ClienteVinculado) => (c.codigo != null ? c.codigo + ' · ' : '') + c.nome;
 /** a data e a hora da cobrança: "16/11/2026, 10:30" */
 const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -91,6 +103,7 @@ export function useInicioNovo() {
   const comFoto = (p: tarefas.delegadas.Pessoa): PessoaComFoto => ({ uid: p.uid, nome: p.nome, foto: String(docs[p.uid]?.fotoPerfil || '') || null, iniciais: usuarios.iniciais(p.nome) });
   const eu = repo.eu();
   const uid = eu?.uid || '';
+  const rascunhos = useRascunhosDaTarefa(uid);
   const meuNome = eu?.nome || op.nome;
   const { carregadas, tarefas: todas } = repo.lista();
   const hoje = d.hojeIso();
@@ -130,12 +143,27 @@ export function useInicioNovo() {
   // só os avisos para a pessoa (todos, o setor dela ou ela escolhida; o Diretor, o Dono e o admin veem todos)
   const veTodos = op.admin || reunioes.papel === 'aprova';
   const equipeComSetor = acesso.equipe().lista.filter(u => u.ativo).map(u => ({ uid: u.uid, nome: u.nome, departamento: u.departamento }));
-  const paraMim = (a: tarefas.AvisoDoEscritorio) => veTodos || tarefas.avisoParaMim(a, { uid, departamento: op.departamento });
+  // os avisos que o admin publicou, numa janela (Vitor, 10/12/2026: "o adm ve os avisos que fez, tbm em uma popup"): quem já
+  // marcou o Recebido e quem falta; com os Avisos de exemplo do ⚡, os da Nilma de exemplo contam como dele
+  const avisosDeTeste = useTesteDoInicio().avisos;
+  // a tela Avisos (10/12/2026: "faz uma tela que eu consigo acessar avisos ja colocados e que eu consiga criar um novo"): quem vê
+  // todos (o admin, o Diretor) vê todos; os outros, os que publicaram
+  const meusAvisos = tarefas.ordenarAvisos(mural.avisos.filter(a => a.tipo !== 'reuniao' && (veTodos || a.porUid === uid || (avisosDeTeste && a.porUid === 'exemplo-1'))))
+    .map(a => ({
+      id: a.id, titulo: a.titulo || a.texto.split('\n')[0].slice(0, 80), quandoFoi: tarefas.quandoFoi(a.em, agoraIso), por: a.porUid === uid ? 'Você' : a.por, texto: a.texto, fixado: !!a.fixado,
+      destino: tarefas.rotuloDoDestino(a.para, usuarios.DEPARTAMENTOS) + (a.ate ? (tarefas.avisoValeEm(a, hoje) ? ' · fica até ' : ' · ficou até ') + a.ate.slice(8, 10) + '/' + a.ate.slice(5, 7) : ''), pedeRecebido: !!a.pedeConfirmacao,
+      recebidos: (a.recebidos || []).map(r => r.nome), faltam: tarefas.faltaReceber(a, equipeComSetor).map(p => p.nome),
+    }));
+  // passou do "fica até", o aviso sai das notificações e do Painel (quem escreveu ainda o vê na tela Avisos)
+  const paraMim = (a: tarefas.AvisoDoEscritorio) => tarefas.avisoValeEm(a, hoje) && (veTodos || tarefas.avisoParaMim(a, { uid, departamento: op.departamento }));
+  // o aviso pronto é da direção: sem o nome de quem publicou, só a data e a hora (Vitor, 11/12/2026)
+  const semNome = useNovidade('aviso-sem-nome');
   const comunicados = tarefas.ordenarAvisos(mural.avisos.filter(paraMim).filter(passaComunicado)).map(a => ({
     ...a,
     tipoRotulo: tarefas.rotuloDoTipoDoAviso(a),
     tituloNaLista: a.titulo || a.texto.split('\n')[0].slice(0, 80),
-    quandoFoi: tarefas.quandoFoi(a.em, agoraIso),
+    por: semNome && a.modelo ? '' : a.por,
+    quandoFoi: semNome && a.modelo ? tarefas.dataEHora(a.em) : tarefas.quandoFoi(a.em, agoraIso),
     reuniao: a.quando ? new Date(a.quando).toLocaleString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '',
     // o Recebido: a pessoa ainda precisa marcar? quem escreveu (e o Diretor) vê quem marcou e quem falta
     // no modo desenvolvedor, todo aviso pede o Recebido (Vitor, 18/11/2026: "todos vao ter confirmacao")
@@ -177,35 +205,169 @@ export function useInicioNovo() {
   const retornos = cobrancaNotificada ? d.retornosDasCobrancas(todas, uid) : [];
   // e o ok de quem cobrou na resposta (a novidade 'ok-na-resposta'; 24/11/2026: "que ela fique informada disso")
   const oks = useNovidade('ok-na-resposta') ? d.oksRecebidos(todas, uid) : [];
-  const cobrancas = [
-    ...recebidas.map(c => ({ tarefa: c.tarefa, nota: c.nota, aberta: c.aberta, icone: 'sino' as const, texto: c.nota.por + ' cobrou atualização da tarefa ' + c.tarefa.titulo })),
+  const primeiro = (nome: string) => (nome || '').trim().split(/\s+/)[0] || 'Alguém';
+  // as notificações ditas com clareza (a novidade 'notificacoes-claras', só no dev; Vitor, 14/12/2026: "Clara iniciou ATUALIZACAO
+  // NADS"): o verbo de verdade, a 2ª linha com o detalhe útil (o parecer, a empresa, o prazo) e as repetidas juntas
+  const claras = useNovidade('notificacoes-claras');
+  /** a empresa e o prazo da tarefa, para a 2ª linha quando não há outro detalhe: "40 · MADEIREIRA MIRANDA +1 · prazo amanhã" */
+  const ondeEQuando = (t: tarefas.delegadas.TarefaDelegada) => [
+    t.clientes.length ? nomeDoCliente(t.clientes[0]) + (t.clientes.length > 1 ? ' +' + (t.clientes.length - 1) : '') : '',
+    t.prazo ? 'prazo ' + (ag.prazoCurto(t.prazo, hoje) || d.prazoParaTela(t.prazo)) : '',
+  ].filter(Boolean).join(' · ');
+  const acaoClara = (c: { nota: { tipo?: string }; icone: string }) =>
+    c.icone === 'sino' ? 'cobrou atualização em'
+    : c.icone === 'check' ? 'deu ok na sua resposta em'
+    : c.nota.tipo === 'adiamento' ? 'pediu mais ' + ((c.nota as { minutos?: number }).minutos || 0) + ' minutos em'
+    : 'respondeu à sua cobrança em';
+  const frasesCurtas = (c: { nota: { por: string; tipo?: string }; icone: string }) =>
+    c.icone === 'sino' ? primeiro(c.nota.por) + ' cobrou atualização'
+    : c.icone === 'check' ? primeiro(c.nota.por) + ' deu ok na sua resposta'
+    : c.nota.tipo === 'adiamento' ? primeiro(c.nota.por) + ' pediu mais tempo'
+    : primeiro(c.nota.por) + ' respondeu à cobrança';
+  const cobrancasTodas = [
+    ...recebidas.map(c => ({ tarefa: c.tarefa, nota: c.nota, pessoa: c.tarefa.criadaPor, aberta: c.aberta, icone: 'sino' as const, texto: c.nota.por + ' cobrou atualização da tarefa ' + c.tarefa.titulo })),
     ...retornos.map(c => ({
-      tarefa: c.tarefa, nota: c.nota, aberta: false, icone: c.nota.tipo === 'adiamento' ? 'clock' as const : 'checkCircle' as const,
+      tarefa: c.tarefa, nota: c.nota, pessoa: c.tarefa.responsavel, aberta: false, icone: c.nota.tipo === 'adiamento' ? 'clock' as const : 'checkCircle' as const,
       texto: c.nota.tipo === 'adiamento' ? c.nota.por + ' pediu mais ' + (c.nota.minutos || 0) + ' minutos na tarefa ' + c.tarefa.titulo + ': ' + c.nota.texto
         : c.nota.por + ' respondeu à cobrança da tarefa ' + c.tarefa.titulo + ': ' + c.nota.texto,
     })),
-    ...oks.map(c => ({ tarefa: c.tarefa, nota: c.nota, aberta: false, icone: 'check' as const, texto: c.nota.por + ' viu a sua resposta na tarefa ' + c.tarefa.titulo + ' e deu ok' })),
+    ...oks.map(c => ({ tarefa: c.tarefa, nota: c.nota, pessoa: c.tarefa.criadaPor, aberta: false, icone: 'check' as const, texto: c.nota.por + ' viu a sua resposta na tarefa ' + c.tarefa.titulo + ' e deu ok' })),
   ].sort((a, b) => b.nota.em.localeCompare(a.nota.em))
     .filter(c => aba !== 'notificacoes' || (!filtros.length && (!q || (c.texto + ' ' + c.nota.por).toLowerCase().includes(q))))
     .map(c => ({
       id: c.tarefa.id + '|' + c.nota.em + '|' + (c.nota.tipo || ''), tarefa: c.tarefa.id, aberta: c.aberta, icone: c.icone, texto: c.texto,
+      // a frase do sistema resumida (Vitor, 10/12/2026: "Clara respondeu a cobranca... Pronto. Nao precisa ter 1000 caracteres"):
+      // só o primeiro nome e o que fez; a tarefa e a resposta ficam no texto inteiro, ao abrir
+      curto: claras ? primeiro(c.nota.por) + ' ' + acaoClara(c) + ' ' + c.tarefa.titulo : frasesCurtas(c),
+      // as partes da frase, para a caixa de entrada da central (10/12/2026: "tenta seguir essa logica de inbox"):
+      // **Clara** respondeu à cobrança em **Tarefa**, e o que ela escreveu embaixo
+      autor: c.nota.por, acao: claras ? acaoClara(c) : frasesCurtas(c).replace(/^\S+\s/, '') + ' em', objeto: c.tarefa.titulo,
+      trecho: claras && c.icone === 'sino' ? String((c.nota as { texto?: string }).texto || '').trim() || (c.aberta ? 'Responda como está a tarefa.' : 'Você já respondeu.')
+        : c.icone === 'sino' || c.icone === 'check' ? '' : String((c.nota as { texto?: string }).texto || ''),
+      /** a 2ª linha do popup (só com as claras): o que escreveram, ou a empresa e o prazo */
+      linha2: claras ? (c.icone === 'check' ? '' : String((c.nota as { texto?: string }).texto || '').trim()) || (c.icone === 'sino' && c.aberta ? 'Responda como está a tarefa' : ondeEQuando(c.tarefa)) : undefined,
+      /** quantas vezes cobraram a mesma tarefa (as claras juntam numa linha só) */
+      vezes: 1,
       quando: dataHora(c.nota.em), quandoFoi: tarefas.quandoFoi(c.nota.em, agoraIso),
+      // a foto de quem cobrou ou respondeu (pelo uid da tarefa) e a hora, para a central de notificações (10/12/2026)
+      em: c.nota.em, pessoa: comFoto(c.pessoa),
+      // todos da tarefa (quem pediu e quem faz), as fotos lado a lado na central (10/12/2026)
+      envolvidos: [c.tarefa.criadaPor, c.tarefa.responsavel].map(comFoto),
+      // as empresas da tarefa: o filtro Empresa da central de notificações (10/12/2026)
+      empresas: c.tarefa.clientes.map(nomeDoCliente),
     }));
+  // as cobranças repetidas da mesma tarefa numa linha só, a mais nova (com as claras): "Savio cobrou de novo… · Cobrou 3 vezes"
+  const cobrancas = claras ? juntarCobrancas(cobrancasTodas) : cobrancasTodas;
+  // os certificados digitais nas Notificações (a novidade 'certificado-em-popup', só no dev; Vitor, 10/12/2026: "um mes para
+  // vencer, notificacao, 15 dias para vencer, notificacoes, 7 dias para baixo, vc avisa todo dia"): os das empresas que a
+  // pessoa cuida (o admin, todas); cada marco é uma notificação nova (na contagem e no vencido, uma por dia)
+  const certLigado = useNovidade('certificado-em-popup');
+  const certs = useCertificadosDoResponsavel(certLigado);
+  const hojeIso = new Date().toISOString().slice(0, 10);
+  const marcos = (certLigado ? certs.itens : []).flatMap(c => { const m = marcoDoCertificado(c, hojeIso); return m ? [{ c, m }] : []; });
+  const linhaDoCertificado = ({ c, m }: (typeof marcos)[number]) => {
+    const em = new Date(m.em + 'T08:00:00').toISOString();
+    const f = claras ? fraseDoCertificado(c) : null;
+    return { id: 'cert|' + m.chave, titulo: f ? f.titulo : m.titulo, curto: f ? f.titulo : m.titulo, texto: m.texto, trecho: m.texto, linha2: f?.linha2, atrasado: m.atrasado, vencido: c.dias < 0,
+      quando: dataHora(em), em, empresas: [(c.codigo != null ? c.codigo + ' - ' : '') + c.empresa] };
+  };
+  // com as claras, os de hoje do mesmo assunto (os vencidos; os da contagem regressiva) numa linha só: "3 certificados vencidos"
+  const grupoDoCertificado = (x: (typeof marcos)[number]) => (!claras || x.m.em !== hojeIso ? '' : x.c.dias < 0 ? 'vencidos' : 'vencendo');
+  const certificados = [
+    ...marcos.filter(x => !grupoDoCertificado(x) || marcos.filter(y => grupoDoCertificado(y) === grupoDoCertificado(x)).length === 1).map(linhaDoCertificado),
+    ...(['vencidos', 'vencendo'] as const).flatMap(g => {
+      const xs = marcos.filter(x => grupoDoCertificado(x) === g);
+      if (xs.length < 2) return [];
+      const em = new Date(hojeIso + 'T08:00:00').toISOString();
+      const titulo = xs.length + ' certificados ' + g;
+      const lista = xs.map(({ c }) => empresaDoCertificado(c) + ' (' + tarefas.notificacao.quandoOCertificadoVence(c.dias) + ')').join(' · ');
+      return [{ id: 'cert|' + g + '|' + xs.map(x => x.m.chave).join(','), titulo, curto: titulo, texto: xs.map(x => x.m.texto).join(' '),
+        trecho: lista + (g === 'vencidos' ? '. Anexe os novos.' : '. Já peça os novos aos clientes.'), linha2: lista,
+        atrasado: xs.some(x => x.m.atrasado), vencido: g === 'vencidos', quando: dataHora(em), em,
+        empresas: xs.map(({ c }) => (c.codigo != null ? c.codigo + ' - ' : '') + c.empresa) }];
+    }),
+  ].filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || x.texto.toLowerCase().includes(q))));
+  // os lembretes do prazo que já tocaram (a novidade 'lembrete-do-prazo', só no dev; Vitor, 10/12/2026: "adicionar lembrete, que vai
+  // aparecer em notificacoes"): as tarefas abertas de quem faz, até concluir
+  const lembreteLigado = useNovidade('lembrete-do-prazo');
+  const lembretes = (lembreteLigado ? d.lembretesQueTocaram(todas, uid, agoraLocal) : [])
+    .filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || x.tarefa.titulo.toLowerCase().includes(q))))
+    .map(x => {
+      const prazo = d.prazoComHora(x.tarefa) || d.prazoParaTela(x.tarefa.prazo);
+      const em = new Date(x.em).toISOString();
+      return {
+        id: x.tarefa.id + '|lembrete', tarefa: x.tarefa.id, titulo: x.tarefa.titulo,
+        curto: claras ? (d.atrasada(x.tarefa, hoje, agora) ? 'Prazo vencido: ' : 'Prazo chegando: ') + x.tarefa.titulo : 'Lembrete: ' + x.tarefa.titulo,
+        claro: claras, linha2: claras ? ['O prazo é ' + prazo, x.tarefa.clientes[0] ? nomeDoCliente(x.tarefa.clientes[0]) : ''].filter(Boolean).join(' · ') : undefined,
+        texto: 'Lembrete da tarefa ' + x.tarefa.titulo + ': o prazo é ' + prazo + ' (' + d.rotuloDoLembrete(x.tarefa.lembreteMin || 0) + ')',
+        trecho: 'O prazo é ' + prazo + (x.tarefa.prazoHora ? '' : ' (sem hora, às ' + d.HORA_DO_PRAZO_SEM_HORA + ')') + '.',
+        quando: dataHora(em), em, pessoa: comFoto(x.tarefa.criadaPor),
+        envolvidos: [x.tarefa.criadaPor, x.tarefa.responsavel].map(comFoto),
+        empresas: x.tarefa.clientes.map(nomeDoCliente),
+      };
+    });
+  // os documentos nas Notificações (só no dev; Vitor, 10/12/2026: "me pedindo um documento, me mandando um documento e respondendo
+  // minha requisicao"): pediram para mim (falta enviar), mandaram para mim (falta confirmar) e responderam o que eu pedi (falta conferir)
+  const docsNasNotificacoes = useNovidade('documentos-nas-notificacoes');
+  const documentos = (!docsNasNotificacoes ? [] : todas.filter(t => d.pedeDocumentos(t) && t.status !== 'concluida' && t.status !== 'cancelada').flatMap((t): { t: tarefas.delegadas.TarefaDelegada; quem: { uid: string; nome: string }; icone: 'clipe' | 'download' | 'checkCircle'; acao: string; linha2: string; curto: string; em: string }[] => {
+    const ultima = t.atualizadaEm || t.criadaEm;
+    if (t.responsavel.uid === uid && t.criadaPor.uid !== uid && d.requerDocumentos(t) && t.entrega !== 'enviada')
+      return [{ t, quem: t.criadaPor, icone: 'clipe' as const, acao: 'pediu documentos em', linha2: 'Para você mandar', curto: primeiro(t.criadaPor.nome) + ' pediu documentos', em: t.criadaEm }];
+    if (t.responsavel.uid === uid && t.criadaPor.uid !== uid && !d.requerDocumentos(t))
+      return [{ t, quem: t.criadaPor, icone: 'download' as const, acao: 'mandou documentos em', linha2: 'Para você conferir', curto: primeiro(t.criadaPor.nome) + ' mandou documentos', em: t.criadaEm }];
+    if (t.criadaPor.uid === uid && t.responsavel.uid !== uid && d.requerDocumentos(t) && t.entrega === 'enviada')
+      return [{ t, quem: t.responsavel, icone: 'checkCircle' as const, acao: claras ? 'enviou os documentos de' : 'respondeu ao seu pedido em', linha2: 'Os que você pediu', curto: primeiro(t.responsavel.nome) + ' respondeu ao seu pedido', em: ultima }];
+    return [];
+  }))
+    .filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || (x.t.titulo + ' ' + x.t.descricao + ' ' + x.quem.nome).toLowerCase().includes(q))))
+    .sort((a, b) => b.em.localeCompare(a.em))
+    .map(x => ({
+      id: x.t.id + '|docs', tarefa: x.t.id, icone: x.icone, curto: x.curto, texto: x.curto + ': ' + x.t.descricao,
+      autor: x.quem.nome, acao: x.acao, objeto: x.t.titulo, trecho: x.t.descricao,
+      linha2: claras ? [x.linha2, ondeEQuando(x.t) || x.t.descricao.split('\n')[0]].filter(Boolean).join(' · ') : undefined,
+      quando: dataHora(x.em), em: x.em, pessoa: comFoto(x.quem),
+      envolvidos: [x.t.criadaPor, x.t.responsavel].map(comFoto),
+      empresas: x.t.clientes.map(nomeDoCliente),
+    }));
+  // as atualizações das minhas tarefas feitas pelos outros (a novidade 'atualizacao-da-tarefa', só no dev; Vitor, 11/12/2026:
+  // "notificar a pessoa sobre as atualizacoes daquela tarefa, destacando na aba de notificacoes"): uma por tarefa, a última leva;
+  // mexeram de novo, volta como não lida
+  const atualizacoesLigadas = useNovidade('atualizacao-da-tarefa');
+  const atualizacoes = (atualizacoesLigadas ? d.atualizacoesDasTarefas(todas, uid, op.nome, agoraIso.toISOString()) : [])
+    .filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || (x.tarefa.titulo + ' ' + x.por + ' ' + x.textos.join(' ')).toLowerCase().includes(q))))
+    .map(x => {
+      // com as claras, o verbo de verdade: "Clara iniciou ATUALIZAÇÃO NADS" (pelo histórico; nada muda no banco)
+      const f = claras ? tarefas.notificacao.fraseDaAtualizacao(x.textos, x.tarefa.pareceres, x.por) : null;
+      return {
+      id: x.tarefa.id + '|atualizacao|' + x.em, tarefa: x.tarefa.id, por: x.por, titulo: x.tarefa.titulo, textos: x.textos,
+      acao: f ? f.acao : 'atualizou', depois: f?.depois || '', feitos: f ? f.outros : x.textos, detalhe: f?.detalhe || '',
+      linha2: f ? [f.detalhe, ...f.outros].filter(Boolean).join(' · ') || ondeEQuando(x.tarefa) : undefined,
+      curto: primeiro(x.por) + ' ' + (f ? f.acao + ' ' + x.tarefa.titulo + (f.depois ? ' ' + f.depois : '') : 'atualizou ' + x.tarefa.titulo),
+      texto: x.por + ' atualizou a tarefa ' + x.tarefa.titulo + ': ' + x.textos.join(' · '),
+      quando: dataHora(x.em), em: x.em, pessoa: x.pessoa ? comFoto(x.pessoa) : null,
+      empresas: x.tarefa.clientes.map(nomeDoCliente),
+      };
+    });
   const dicaDoCobrada = (t: tarefas.delegadas.TarefaDelegada) => {
     const n = d.cobrancaAberta(t);
     return cobrancaNotificada && n ? d.dicaDaCobranca(n, dataHora(n.em)) : 'Cobraram uma atualização: abra a tarefa e responda';
   };
 
   return {
+    /** quem está logado (o lido e o arquivado da central de notificações são por pessoa) */
+    eu: uid,
     nome: op.nome.split(/[ .]/)[0],
     carregando: !carregadas,
     exemplos: repo.exemplos,
     aba, mudarAba,
     abas: ABAS_DO_INICIO.map(a => ({
       ...a, ativa: a.id === aba,
-      qtd: a.id === 'tarefas' ? minhas.filter(t => !d.pedeDocumentos(t)).length : a.id === 'documentos' ? abertas.filter(d.pedeDocumentos).length : a.id === 'notificacoes' ? mural.avisos.length + recebidas.filter(c => c.aberta).length : 0,
+      qtd: a.id === 'tarefas' ? minhas.filter(t => !d.pedeDocumentos(t)).length : a.id === 'documentos' ? abertas.filter(d.pedeDocumentos).length : a.id === 'notificacoes' ? mural.avisos.length + recebidas.filter(c => c.aberta).length + atualizacoes.length : 0,
     })),
     // a tarefa aberta
+    /** os rascunhos de tarefa da pessoa (o Salvar rascunho da tarefa nova; 04/12/2026) */
+    rascunhos,
+    abrirRascunho: (id: string) => setAberta(ALVO_RASCUNHO + id),
     aberta, abrir: (id: string) => setAberta(id), nova: () => setAberta('nova'), pedirDocumentos: () => setAberta('documentos'), fechar: () => setAberta(null),
     criada: (paraMim: boolean) => { setAberta(null); mudarAba(paraMim ? 'tarefas' : 'painel'); },
 
@@ -265,6 +427,11 @@ export function useInicioNovo() {
         dicaDaCobranca: dicaDoCobrada(t),
       })),
     },
+    /** a tarefa em conjunto (08/12/2026): as em aberto em que a pessoa só foi marcada para ver, embaixo das minhas (sem dia escolhido) */
+    emConjunto: dia ? [] : d.ordenar(todas.filter(t => d.emAberto(t) && d.soVe(t, uid)), hoje, agora).slice(0, 4).map(t => ({
+      id: t.id, titulo: t.titulo, de: comFoto(t.criadaPor), dica: d.dicaDoConjunto(t), prazo: ag.prazoCurto(t.prazo, hoje) || 'Sem prazo', atrasada: d.atrasada(t, hoje, agora),
+      cliente: t.clientes[0] ? (t.clientes[0].codigo != null ? t.clientes[0].codigo + ' – ' : '') + t.clientes[0].nome + (t.clientes.length > 1 ? ' +' + (t.clientes.length - 1) : '') : '',
+    })),
     /**
      * As delegadas por mim (Vitor, 13/11/2026): a foto de quem faz, "código – cliente" e, embaixo, a tarefa. A cápsula: Pendente
      * em cinza, Visualizada em amarelo, Em andamento como sempre, com o cronômetro (horas e minutos trabalhados) embaixo.
@@ -289,6 +456,15 @@ export function useInicioNovo() {
         cobranca: d.podeCobrar(t, uid) ? 'cobrar' as const : d.cobrancaAberta(t) ? 'esperando' as const : null,
         cobrar: () => repo.cobrar(t.id, '').then(() => toast('Cobrança enviada para ' + t.responsavel.nome + '.'))
           .catch((e: unknown) => toast('Não cobrei: ' + (e instanceof Error ? e.message : String(e)))),
+        /** o Pausar / Retomar de quem delegou, ao lado da pílula (Vitor, 03/12/2026): grava o status como o botão de quem faz */
+        pausa: (() => {
+          const a = d.pausaDeQuemDelegou(t, uid, relogio);
+          return a && {
+            id: a.id, rotulo: a.rotulo,
+            fazer: () => repo.salvar(t.id, { status: a.status }).then(() => toast(a.id === 'pausar' ? 'Tarefa pausada.' : 'Tarefa retomada.'))
+              .catch((e: unknown) => toast('Não gravei: ' + (e instanceof Error ? e.message : String(e)))),
+          };
+        })(),
       };
     }),
     /**
@@ -297,7 +473,9 @@ export function useInicioNovo() {
      */
     // os fixados ficam sempre; os outros, até a pessoa marcar o Recebido (18/11/2026: o fixado "fica meio que permanente na tela inicial")
     avisosNoQuadro: comunicados.filter(c => c.tipo !== 'reuniao' && (c.fixado || c.precisaReceber)).slice(0, 6).map(c => ({
-      id: c.id, titulo: c.tituloNaLista, detalhe: [c.tipoRotulo, c.por, c.quandoFoi].filter(Boolean).join(' · '), em: c.em, fixado: !!c.fixado, precisaReceber: c.precisaReceber,
+      id: c.id, titulo: c.tituloNaLista, detalhe: [c.por && c.tipoRotulo, c.por, c.quandoFoi].filter(Boolean).join(' · '), em: c.em, fixado: !!c.fixado, precisaReceber: c.precisaReceber,
+      // os detalhes da janela de vidro (10/12/2026)
+      texto: c.texto, por: c.por, quandoFoi: c.quandoFoi, tipoRotulo: c.tipoRotulo, destino: c.destino, link: c.link || '', modelo: c.modelo,
     })),
     // as próximas: as reuniões aprovadas (ou remarcadas) e os comunicados de reunião, a mais perto primeiro
     reunioes: [
@@ -324,8 +502,13 @@ export function useInicioNovo() {
       ...reunioes.lista.filter(x => x.acoes.includes('confirmar') && x.minhaPresenca === null && x.pedirPresenca === true)
         .map(x => ({ tipo: 'reuniao' as const, id: x.id, titulo: x.titulo, texto: x.pauta, quem: x.criadaPor.nome, quando: x.quandoTexto })),
       ...comunicados.filter(c => c.precisaReceber)
-        .map(c => ({ tipo: 'aviso' as const, id: c.id, titulo: c.tituloNaLista, texto: c.texto, quem: c.por, quando: c.quandoFoi })),
+        .map(c => ({ tipo: 'aviso' as const, id: c.id, titulo: c.tituloNaLista, texto: c.texto, quem: c.por, quando: c.quandoFoi, modelo: c.modelo })),
     ],
+    /** os avisos que a pessoa publicou, com quem recebeu e quem falta (a janela Meus avisos do admin) */
+    meusAvisos,
+    /** editar e excluir o aviso já publicado (10/12/2026: "tem que ter a opcao de editar e excluir") */
+    editarAviso: (id: string, titulo: string, texto: string) => avisos.editar(id, titulo, texto).then(() => toast('Aviso editado.')).catch(e => aviso({ tom: 'erro', titulo: 'Não deu para editar', texto: e instanceof Error ? e.message : String(e) })),
+    apagarAviso: (id: string) => avisos.apagar(id).then(() => toast('Aviso excluído.')).catch(e => aviso({ tom: 'erro', titulo: 'Não deu para excluir', texto: e instanceof Error ? e.message : String(e) })),
     /** o ViewModel das reuniões (os botões das Notificações e o detalhe) */
     reunioesVm: reunioes,
     comFoto,
@@ -334,6 +517,26 @@ export function useInicioNovo() {
     carregandoMural: !mural.carregados,
     /** as cobranças que a pessoa recebeu, a mais nova primeiro (aberta = ainda sem resposta); clicar abre a tarefa */
     cobrancas,
+    /** as atualizações das tarefas feitas pelos outros, em destaque */
+    atualizacoes,
+    /**
+     * responde a cobrança ali mesmo, na notificação (Vitor, 10/12/2026: "clicando em responder eu nao consigo responder"):
+     * a mesma resposta da tarefa aberta; devolve se foi
+     */
+    async responderCobranca(tarefaId: string, texto: string): Promise<boolean> {
+      const t = todas.find(x => x.id === tarefaId);
+      if (!t) { toast('Não achei a tarefa dessa cobrança.'); return false; }
+      const problema = d.problemaDaResposta(t, uid, texto);
+      if (problema) { toast(problema); return false; }
+      try { await repo.responderCobranca(t.id, texto); toast('Resposta enviada para ' + t.criadaPor.nome + '.'); return true; }
+      catch (e) { toast('Não respondi: ' + (e instanceof Error ? e.message : String(e))); return false; }
+    },
+    /** os certificados vencendo e vencidos das empresas que a pessoa cuida (só no dev) */
+    certificados,
+    /** os lembretes do prazo que já tocaram (só no dev) */
+    lembretes,
+    /** os documentos pedidos, mandados e respondidos (só no dev) */
+    documentos,
     comunicados,
     comunicado: comunicados.find(c => c.id === comunicado) || (reunioes.lista.some(x => x.id === comunicado) ? null : comunicados[0]) || null,
     /** a reunião escolhida (o mesmo escolher dos comunicados: o id diz qual é) */
@@ -344,8 +547,10 @@ export function useInicioNovo() {
     /** o PDF da norma da empresa */
     async baixarPdf(id: string) {
       const a = mural.avisos.find(x => x.id === id)?.anexo;
-      const bytes = await avisos.baixar(id).catch(() => null);
-      if (!a || !bytes) { toast('O PDF não foi encontrado.'); return; }
+      // o PDF no Drive (10/12/2026) pode ter sido removido (30 dias) ou ainda estar a caminho: o motivo vem no erro
+      let problema = '';
+      const bytes = await avisos.baixar(id).catch((e: unknown) => { problema = e instanceof Error ? e.message : ''; return null; });
+      if (!a || !bytes) { toast(problema || 'O PDF não foi encontrado.'); return; }
       baixarBytes(bytes, a.nome, 'application/pdf');
     },
     marcarRecebido: (id: string) => avisos.marcarRecebido(id, { uid, nome: meuNome }).then(() => toast('Marcado como recebido.'))
@@ -367,9 +572,18 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
   const [data, setData] = useState('');
   const [hora, setHora] = useState('');
   const [texto, setTexto] = useState('');
+  // o aviso pronto escolhido (a corujinha do popup; só no dev, 10/12/2026)
+  const [modelo, setModelo] = useState<tarefas.ModeloDeAviso | ''>('');
   const [publicando, setPublicando] = useState(false);
   // o Diretor e o Dono pedem o Recebido e escolhem para quem é (todos, setores ou pessoas)
   const [pedeConfirmacao, setPedeConfirmacao] = useState(false);
+  // publicar como a pessoa ou como a Direção, e o Recebido opcional, os dois na prévia (Vitor, 14/12/2026: "coloca um campo,
+  // publicar como Savio, ou usuario logado que esta criando o aviso, ou publicar como direcao"; "Confirmar recebimento tbm, deixa
+  // como opcional"); só no dev. O porUid continua o de quem publicou (a regra do banco confere)
+  const publicarComo = useNovidade('aviso-publicar-como');
+  const [comoDirecao, setComoDirecao] = useState(true);
+  const [confirmarRecebimento, setConfirmarRecebimento] = useState(true);
+  const nomeNoAviso = publicarComo && comoDirecao ? 'Direção' : op.nome;
   // todo aviso novo pede o Recebido e quem cria escolhe fixar na tela inicial (18/11/2026; publicado para todos)
   const devAviso = true;
   const [fixarNoInicio, setFixarNoInicio] = useState(false);
@@ -380,15 +594,32 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
   const uid = useTarefasDelegadas().eu()?.uid || '';
   const para: tarefas.DestinoDoAviso = destino === 'setor' ? { tipo: 'setor', setores } : destino === 'pessoas' ? { tipo: 'pessoas', pessoas } : { tipo: 'todos' };
   const dia = d.prazoDaTela(data);
+  // até quando o aviso fica nas notificações (só no dev; Vitor, 10/12/2026: "escolher o tempo de quanto tempo vai ficar a notificacao, ate x data")
+  const [ateData, setAteData] = useState('');
+  const ate = d.prazoDaTela(ateData) || '';
   const norma = tipo === 'aviso' && jeito === 'norma';
-  const extras: tarefas.ExtrasDoComunicado = { tipo, titulo, link: tipo === 'aviso' ? '' : link, quando: tipo === 'reuniao' && dia && hora ? dia + 'T' + hora : '', pedeConfirmacao: devAviso ? tipo !== 'reuniao' : pedeConfirmacao, para, jeito, comPdf: norma && !!pdf };
+  const extras: tarefas.ExtrasDoComunicado = { tipo, titulo, link: tipo === 'aviso' ? '' : link, quando: tipo === 'reuniao' && dia && hora ? dia + 'T' + hora : '', pedeConfirmacao: devAviso ? tipo !== 'reuniao' && (!publicarComo || confirmarRecebimento) : pedeConfirmacao, para, jeito, comPdf: norma && !!pdf, ...(devAviso && tipo !== 'reuniao' && ate ? { ate } : {}), ...(devAviso && modelo ? { modelo } : {}) };
   // o menu do Tipo: os jeitos do aviso (o aviso não tem link; a norma leva o PDF), o estudo e o comunicado
-  const opcoes = [
+  // no dev, o aviso normal, o de datas (recesso) e o comunicado viram um só, o Comunicado (Vitor, 10/12/2026: "aviso normal,
+  // recesso, comunicado, a mesma coisa, pode deixar em uma coisa so: Comunicado"); ficam a norma e o estudo
+  const umComunicado = useNovidade('notificacoes-no-perfil');
+  const opcoes = umComunicado ? [
+    { tipo: 'aviso' as const, jeito: 'normal' as const, rotulo: 'Comunicado' },
+    ...tarefas.JEITOS_DO_AVISO.filter(j => j.valor === 'norma').map(j => ({ tipo: 'aviso' as const, jeito: j.valor, rotulo: j.rotulo })),
+    ...tarefas.TIPOS_DE_COMUNICADO.filter(t => t.valor === 'estudo').map(t => ({ tipo: t.valor, jeito: 'normal' as const, rotulo: t.rotulo })),
+  ] : [
     ...tarefas.JEITOS_DO_AVISO.map(j => ({ tipo: 'aviso' as const, jeito: j.valor, rotulo: j.rotulo })),
     ...tarefas.TIPOS_DE_COMUNICADO.filter(t => t.valor === 'estudo' || t.valor === 'geral').map(t => ({ tipo: t.valor, jeito: 'normal' as const, rotulo: t.rotulo })),
   ];
-  const problema = tarefas.problemaDoComunicado(texto, extras);
+  // nada fica para sempre (Vitor, 14/12/2026: "Tira essa regra, nada nunca fica sempre, deixa obrigatorio esse campo, para nao
+  // poluir"): com a novidade, o Fica até é obrigatório
+  const ateObrigatorio = publicarComo && devAviso && tipo !== 'reuniao';
+  const problema = tarefas.problemaDoComunicado(texto, extras) || (ateObrigatorio && !ate ? 'Escolha até quando o aviso fica.' : '');
   return {
+    /** no dev, um tipo só (Comunicado) e o "Fixado na tela inicial" */
+    umComunicado,
+    /** até quando fica (vazio = sempre) */
+    ateData, setAteData,
     tipo, jeito, norma, pdf,
     opcoes: opcoes.map(o => ({ ...o, marcada: o.tipo === tipo && (tipo !== 'aviso' || o.jeito === jeito) })),
     escolher: (o: { tipo: tarefas.TipoDeComunicado; jeito: tarefas.JeitoDoAviso }) => { setTipo(o.tipo); setJeito(o.jeito); },
@@ -396,6 +627,14 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
     temLink: tipo !== 'aviso',
     async escolherPdf(f: File) { setPdf(await encolherAnexo(f)); },
     tirarPdf: () => setPdf(null),
+    /** os avisos prontos: escolher um preenche o título e o texto; de novo, desmarca */
+    modelos: devAviso && tipo === 'aviso' ? tarefas.MODELOS_DE_AVISO : [],
+    modelo,
+    usarModelo: (m: tarefas.ModeloDeAviso) => {
+      if (modelo === m) { setModelo(''); return; }
+      const x = tarefas.MODELOS_DE_AVISO.find(y => y.valor === m)!;
+      setModelo(m); setTitulo(x.titulo); setTexto(x.texto);
+    },
     titulo, setTitulo, maiorTitulo: tarefas.MAIOR_TITULO_DO_COMUNICADO,
     link, setLink, data, setData, hora, setHora, texto, setTexto,
     faltam: tarefas.MAIOR_AVISO - tarefas.limparAviso(texto).length,
@@ -403,6 +642,12 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
     /** só o Diretor, o Dono e o admin pedem o Recebido */
     podePedirConfirmacao: op.admin || usuarios.nivelDeDiretor(nivel),
     pedeConfirmacao, setPedeConfirmacao, devAviso, fixarNoInicio, setFixarNoInicio,
+    /** publicar como (a pessoa ou a Direção) e o Recebido opcional (só no dev) */
+    publicarComo, comoDirecao, setComoDirecao, meuNome: op.nome, nomeNoAviso, confirmarRecebimento, setConfirmarRecebimento,
+    /** a prévia mostra o Recebido */
+    /** o Fica até é obrigatório (sem o "Sem data, fica sempre") */
+    ateObrigatorio,
+    previaComRecebido: tipo !== 'reuniao' && (!publicarComo || confirmarRecebimento),
     destino, setDestino, setores, pessoas,
     opcoesDeSetor: usuarios.DEPARTAMENTOS,
     equipe: acesso.equipe().lista.filter(u => u.ativo && u.uid !== uid && !usuarios.ehContaReservada(u.email)).map(u => ({ uid: u.uid, nome: u.nome })),
@@ -413,7 +658,7 @@ export function useNovoComunicado(fechar: () => void, tipoInicial: tarefas.TipoD
       if (problema) { aviso({ tom: 'erro', titulo: problema }); return; }
       setPublicando(true);
       try {
-        const id = await repo.publicar(texto, op.nome, extras, uid || undefined, norma && pdf ? pdf : undefined);
+        const id = await repo.publicar(texto, nomeNoAviso, extras, uid || undefined, norma && pdf ? pdf : undefined);
         if (devAviso && fixarNoInicio && id) await repo.fixar(id, true);
         toast('Publicado nas Notificações.'); fechar();
       }

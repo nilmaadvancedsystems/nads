@@ -25,8 +25,10 @@ const nomeDe = (r: string) => (r ? r.split('.').map(p => p.charAt(0) + p.slice(1
 /** o ano do 13º que abre: o do ano corrente (em janeiro, ainda o do ano que passou) */
 function anoPadrao(hoje = new Date()): number { return hoje.getMonth() === 0 ? hoje.getFullYear() - 1 : hoje.getFullYear(); }
 
-/** o que vem das Obrigações: o ano e a parcela da competência e os filtros da lista */
-export interface DeFora { ano: number; parcela: '1' | '2'; busca: string; responsavel: string; status: '' | 'pendentes' | 'concluidas' }
+/** o que vem das Obrigações: o ano e a parcela da competência e os filtros da lista, todos em lista (#TEWLLC, o Savio, 11/12/2026:
+ * "os filtros e busca de cliente não funcionam"); vazio = todos */
+export interface FiltrosDoDecimo { busca: string; responsavel: readonly string[]; status: readonly string[]; movimento: readonly string[]; enquadramento: readonly string[]; entrega: readonly string[]; agrupamento: readonly string[]; passaNaReinf: (c: { codigo: number; reinfAutorizada: boolean }) => boolean; documentoDe: (codigo: number) => string }
+export interface DeFora extends FiltrosDoDecimo { ano: number; parcela: '1' | '2' }
 
 export function useDecimoTerceiro(fora?: DeFora) {
   const repo = useRepo();
@@ -43,8 +45,8 @@ export function useDecimoTerceiro(fora?: DeFora) {
   const [statusAqui, setStatus] = useState<'' | 'pendentes' | 'concluidas'>('');
   const [parcelaAqui, setParcela] = useState<FiltroDeParcela>('todas');
   const busca = fora ? fora.busca : buscaAqui;
-  const responsavel = fora ? fora.responsavel : responsavelAqui;
-  const status = fora ? fora.status : statusAqui;
+  const responsavel = responsavelAqui;
+  const status = statusAqui;
   const parcela: FiltroDeParcela = fora ? fora.parcela : parcelaAqui;
 
   const todas = doDp.clientes.filter(c => c.movimento === 'Folha').map(c => {
@@ -58,17 +60,31 @@ export function useDecimoTerceiro(fora?: DeFora) {
     const primeira = feitaA('1'), segunda = feitaA('2');
     const algumaFeita = marcas.some(m => m.estado === 'feita');
     return {
-      codigo: c.codigo, nome: c.nomeNaTela, responsavelNome: nomeDe(c.responsavel), temResponsavel: !!c.responsavel, ex, marcas, primeira, segunda,
+      ...c, nome: c.nomeNaTela, responsavelNome: nomeDe(c.responsavel), temResponsavel: !!c.responsavel, ex, marcas, primeira, segunda,
       concluida: primeira && segunda,
       situacao: primeira && segunda ? 'Concluído' : primeira ? '1ª parcela feita' : algumaFeita ? 'Em andamento' : 'Não iniciado',
     };
   }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 
-  const achadas = busca.trim() ? new Set(empresas.buscarEmpresas(todas.map(c => ({ codigo: c.codigo, nome: c.nome, regime: '' })), busca).map(e => e.codigo)) : null;
+  // a busca pelo nome, pelo código e pelo CNPJ/CPF, como na lista do mês
+  const digitos = busca.replace(/\D/g, '');
+  const achadas = busca.trim() ? new Set([
+    ...empresas.buscarEmpresas(todas.map(c => ({ codigo: c.codigo, nome: c.nome, regime: c.enquadramento })), busca).map(e => e.codigo),
+    ...(fora && digitos.length >= 5 ? todas.filter(c => fora.documentoDe(c.codigo).includes(digitos)).map(c => c.codigo) : []),
+  ]) : null;
   // "concluída" olhando só a parcela escolhida (ou as duas)
   const pronta = (c: (typeof todas)[number]) => (parcela === '1' ? c.primeira : parcela === '2' ? c.segunda : c.concluida);
+  const vale = (lista: readonly string[] | undefined, v: string) => !lista?.length || lista.includes(v);
+  /** a situação da parcela, com os mesmos nomes do filtro Status das Obrigações (o 13º sempre tem o que fazer: sem "Nada no mês") */
+  const situacaoId = (c: (typeof todas)[number]) => {
+    const dela = c.marcas.filter(m => parcela === 'todas' || m.parcela === parcela);
+    return pronta(c) ? 'concluida' : dela.some(m => m.estado === 'parada') ? 'parada' : dela.some(m => m.estado === 'feita') ? 'em-andamento' : 'nao-iniciada';
+  };
   const linhas = todas.filter(c => (!achadas || achadas.has(c.codigo)) && (!responsavel || c.responsavelNome === responsavel)
-    && (!status || (status === 'concluidas') === pronta(c)));
+    && (!status || (status === 'concluidas') === pronta(c))
+    && (!fora || (vale(fora.responsavel, c.responsavelNome) && vale(fora.movimento, c.movimento) && vale(fora.enquadramento, c.enquadramento)
+      && vale(fora.entrega, c.entrega) && vale(fora.agrupamento, c.agrupamento) && fora.passaNaReinf(c)
+      && (!fora.status.length || fora.status.some(s => (s === 'pendentes' ? !pronta(c) : situacaoId(c) === s))))));
   const colunas = COLUNAS.filter(col => parcela === 'todas' || col.parcela === parcela);
 
   return {
@@ -81,7 +97,7 @@ export function useDecimoTerceiro(fora?: DeFora) {
     gruposDeColunas: PARCELAS_DO_13.filter(p => parcela === 'todas' || p.id === parcela).map(p => ({ rotulo: p.rotulo + ' · ' + p.mes, colunas: p.obrigacoes.length, primeira: p.id + '-' + p.obrigacoes[0].id })),
     primeiras: new Set(PARCELAS_DO_13.map(p => p.id + '-' + p.obrigacoes[0].id)),
     colunas,
-    linhas: linhas.map(c => ({ ...c, marcas: c.marcas.filter(m => parcela === 'todas' || m.parcela === parcela) })),
+    linhas: linhas.map(c => ({ ...c, situacaoId: situacaoId(c), marcas: c.marcas.filter(m => parcela === 'todas' || m.parcela === parcela) })),
     total: todas.length,
     primeiraFeitas: todas.filter(c => c.primeira).length,
     segundaFeitas: todas.filter(c => c.segunda).length,

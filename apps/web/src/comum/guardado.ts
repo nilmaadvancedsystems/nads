@@ -8,10 +8,13 @@
 // empresa aberta (useEscopoDoGuardado), o que é dela vai para o remoto (ligarGuardadoRemoto, no banco da Tarefas) e, ao
 // abrir, o mais novo do remoto volta para cá. Outra aba ou o quadro da Importação gravou: os hooks releem (evento storage).
 import { releitura } from '@nads/core';
+import { emConsulta } from './travaDoModoDev';
 import { useCallback, useEffect, useState, useSyncExternalStore, type SetStateAction } from 'react';
 
 const PREFIXO = 'nads-onde-parou-v1|';
-const DURA_DIAS = 60;
+/** a marca de que o guardado da empresa neste navegador já foi para o banco (uma vez) */
+const JA_MANDOU = 'nads-guardado-no-banco|';
+export const DURA_DIAS = 60;
 
 interface Guardado { em: number; v: unknown }
 
@@ -179,10 +182,46 @@ if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') descarregar(); });
 }
 
+// o que terminou de entrar com a empresa numa aba escondida do nads (08/12/2026): vai ao banco quando a pessoa volta a ela
+// (só o das empresas já abertas nesta guia; o do Contatudo nunca: lá nada vai ao banco)
+const semEmpresaAberta = new Set<string>();
+const marcasJaAbertas = new Set<string>();
+
 function mandarAoRemoto(chave: string, v: unknown, em: number) {
+  if (remoto && !daAberta(chave) && !emConsulta() && chave.split('|').some(p => marcasJaAbertas.has(p))) semEmpresaAberta.add(chave);
   if (!remoto || !aberta || !daAberta(chave)) return;
+  semEmpresaAberta.delete(chave);
   pendentes.set(aberta.id + '|' + chave, { id: aberta.id, e: { chave, em, v: v === undefined ? null : v } });
   if (!espera) espera = setTimeout(descarregar, 800);
+}
+
+/**
+ * O que este navegador já tinha da empresa antes de o banco aceitar (a regra nadsGuardado, 08/12/2026) vai para lá uma vez por
+ * empresa; o do banco mais novo fica. Só uma vez: senão o que outra pessoa apagou voltaria daqui.
+ */
+function mandarOQueJaTinha(id: string, doBanco: readonly EntradaGuardada[]) {
+  try {
+    if (localStorage.getItem(JA_MANDOU + id)) return;
+    const noBanco = new Map(doBanco.map(e => [e.chave, e.em]));
+    for (const g of guardadas()) {
+      const chave = g.chave.slice(PREFIXO.length);
+      if (!daAberta(chave) || Date.now() - g.em > DURA_DIAS * 864e5 || (noBanco.get(chave) ?? 0) >= g.em) continue;
+      const v = (JSON.parse(localStorage.getItem(g.chave) || 'null') as Guardado | null)?.v;
+      if (v != null) mandarAoRemoto(chave, v, g.em);
+    }
+    localStorage.setItem(JA_MANDOU + id, '1');
+  } catch { /* sem localStorage, ou sem espaço para a marca */ }
+}
+
+/** O mesmo com o que foi gravado sem a empresa aberta, nesta guia; o do banco mais novo fica. */
+function mandarOQueEntrouEscondido(doBanco: readonly EntradaGuardada[]) {
+  for (const chave of [...semEmpresaAberta].filter(daAberta)) {
+    semEmpresaAberta.delete(chave);
+    try {
+      const g = JSON.parse(localStorage.getItem(PREFIXO + chave) || 'null') as Guardado | null;
+      if (g && g.em > (doBanco.find(e => e.chave === chave)?.em ?? 0)) mandarAoRemoto(chave, g.v, g.em);
+    } catch { /* estragado */ }
+  }
 }
 
 /**
@@ -195,6 +234,7 @@ export function useEscopoDoGuardado(id: string | null, marcas: readonly (string 
     if (!id) return;
     const lista = marcas.filter((m): m is string | number => m != null && m !== '').map(String);
     aberta = { id, marcas: lista };
+    for (const m of lista) marcasJaAbertas.add(m);
     let vivo = true;
     if (remoto) {
       void remoto.carregar(id).then(entradas => {
@@ -208,6 +248,8 @@ export function useEscopoDoGuardado(id: string | null, marcas: readonly (string 
           mudou.push(e.chave);
         }
         if (mudou.length) mudouDeFora(mudou);
+        mandarOQueJaTinha(id, entradas);
+        mandarOQueEntrouEscondido(entradas);
       }).catch(() => { /* sem o banco: fica o deste navegador */ });
     }
     return () => { vivo = false; descarregar(); if (aberta?.id === id) aberta = null; };

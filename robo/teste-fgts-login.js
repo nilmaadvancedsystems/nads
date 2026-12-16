@@ -1,7 +1,7 @@
 // O login do FGTS no servidor (08/11/2026: 25 guias pararam em "o login não foi", sem dizer o que a página mostrava).
 // A extensão e o relógio são falsos: nada abre o Chrome nem o gov.br.
 const { _teste } = require('./fgts-extensao.js');
-const { garantirLogin, descreverTela, manifestoComVersao, argumentosDoChrome } = _teste;
+const { garantirLogin, jaLogado, descreverTela, manifestoComVersao, argumentosDoChrome } = _teste;
 let ok = 0, falha = 0;
 const igual = (n, a, b) => { if (JSON.stringify(a) === JSON.stringify(b)) ok++; else { falha++; console.log('FALHOU', n, JSON.stringify(a), '!=', JSON.stringify(b)); } };
 
@@ -61,6 +61,28 @@ const passo = t => passos.push(t);
   // 5) já logado: não clica em nada
   s = cenario(() => LOGADO, LOGADO);
   igual('já logado', [await garantirLogin(passo, s.dep), s.cliques], ['', 0]);
+
+  // 5b) a recusa do hCaptcha nos 3 cliques volta marcada (a fila para de tentar e espera alguém entrar; 09/12/2026)
+  s = cenario(() => erroHc);
+  r = await garantirLogin(passo, s.dep);
+  igual('hCaptcha nos 3 cliques: marcado', [r.erro, r.hcaptcha, s.cliques], ['login', true, 3]);
+  s = cenario(() => Object.assign({}, TELA_LOGIN, { certCarregando: true }));
+  r = await garantirLogin(passo, s.dep);
+  igual('sem o erro do hCaptcha: não marca', r.hcaptcha, undefined);
+
+  // 5c) o jaLogado só olha: logado, a pessoa no meio do gov.br (não mexe) e a aba em outro lugar (abre o portal, sem clicar)
+  s = cenario(() => LOGADO, LOGADO);
+  igual('jaLogado: logado', [await jaLogado(() => {}, {}, s.dep), s.cliques], [true, 0]);
+  const abriu = [];
+  s = cenario(() => TELA_LOGIN, TELA_LOGIN);
+  const mandar0 = s.dep.mandar;
+  s.dep.mandar = async c => { if (c.tipo === 'abrir') abriu.push(c.url); return mandar0(c); };
+  igual('jaLogado: no gov.br não abre nem clica', [await jaLogado(() => {}, {}, s.dep), s.cliques, abriu.length], [false, 0, 0]);
+  s = cenario(() => LOGADO, { url: 'chrome://newtab/', texto: '' });
+  s.dep.mandar = async c => { if (c.tipo === 'abrir') { s.tela = LOGADO; return { valor: c.url }; } return mandar0.call(null, c); };
+  const st2 = s;
+  st2.dep.mandar = async c => (c.tipo === 'abrir' ? (st2.tela = LOGADO, { valor: c.url }) : { valor: st2.tela });
+  igual('jaLogado: aba vazia abre o portal e vê logado', await jaLogado(() => {}, {}, st2.dep), true);
 
   // 6) a extensão antiga (sem os campos novos) ainda funciona
   const antiga = { url: LOGIN, texto: 'Seu certificado digital', captcha: false };

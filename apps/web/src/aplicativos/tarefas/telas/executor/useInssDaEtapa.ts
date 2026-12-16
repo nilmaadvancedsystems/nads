@@ -11,8 +11,13 @@ import { useGuardado } from '../../../../comum/guardado';
 import { rotuloDaImportacao, useContabilDaEmpresa } from '../../../../comum/contabilDaEmpresa';
 import { useContaDoTipo } from './useContaDoTipo';
 import { useModelosDeHistorico } from '../../dados/useModelosDeHistorico';
+import { useHistoricoPeloRobo } from './useHistoricoPeloRobo';
+import { useCorrecoesPeloRobo } from './useCorrecoesPeloRobo';
 
 extrator.definirWorkerDoPdf(workerDoPdf);
+
+/** '2026-02' → '28/02/2026' (o último dia do mês, a data da provisão) */
+const fimDoMes = (mes: string) => String(new Date(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0).getDate()).padStart(2, '0') + '/' + mes.slice(5, 7) + '/' + mes.slice(0, 4);
 
 const dataBR = (d: string) => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '');
 const reais = formatos.reais;
@@ -58,6 +63,11 @@ export function useInssDaEtapa(chave: string, meses: readonly string[], balancet
   const [naoPagas, setNaoPagas] = useGuardado<string[]>('inss-nao-pagas|' + chave, []);
   // só as verbas exatas nos lançamentos sugeridos (Vitor, 19/11/2026; na final)
   const c = r && g ? t.conferirInss(r.razao, g.guias, meses, modelos, naoPagas, { soExatas: true }) : null;
+  // a competência trocada no histórico (09/12/2026, a 287): o robô corrige o texto, lançamento a lançamento
+  const historicos = useHistoricoPeloRobo({
+    chave, codigo: codigoDaEmpresa, empresa, conta: contaInss.trim() || contaDoRobo.conta,
+    trocadas: r && g ? t.competenciasTrocadasNoHistorico(r.razao, g.guias, meses, naoPagas) : [],
+  });
 
   async function importarRazao(f: File | null) {
     if (!f) return;
@@ -104,12 +114,18 @@ export function useInssDaEtapa(chave: string, meses: readonly string[], balancet
     ...(r ? r.razao.lancamentos.filter(l => l.contrapartida).map(l => [l.contrapartida, { codigo: l.contrapartida, nome: l.nomeContrapartida }] as const) : []),
     ...balancete.map(x => [x.codigo, x] as const),
   ]).values()];
+  // corrigir no Alterdata pelo robô (09/12/2026, a 66): o Lançar e o Trocar a devedora do pagamento, com a confirmação antes
+  const correcoes = useCorrecoesPeloRobo({ chave, codigo: codigoDaEmpresa, empresa, nomeDaConta: cod => contas.find(x => x.codigo === cod)?.nome || '' });
   /** as linhas do .xls (todas as sugestões do período): as mesmas no Baixar e no Importar no Alterdata */
   const linhasDoInss = () => t.linhasDoAlterdata(todas, contaInss.trim(), contrapartidas).map(l => ({ automatico: '', codHistorico: '', documento: '', tipo: 'principal' as const, tituloId: 0, ...l }));
   const planilha = () => creditor.planilhaDeImportacao(linhasDoInss());
 
   return {
     importarRazao, importarGuias, lendo,
+    /** os lançamentos com a competência do histórico trocada e o pedido ao robô de cada um */
+    historicos,
+    /** o Lançar e o Trocar a devedora do pagamento, pelo robô do PC */
+    correcoes,
     /** o botão Vitor do razão do INSS (19/11/2026): a conta do balancete (ou a digitada), senão a do dinâmico */
     robo: empresa ? { empresa, codigo: codigoDaEmpresa, conta: (contaInss.trim() || contaDoRobo.conta), informar: contaDoRobo.informar, meses } : null,
     temRazao: !!r, temGuias: !!g, pronto: !!c,
@@ -147,7 +163,8 @@ export function useInssDaEtapa(chave: string, meses: readonly string[], balancet
         totalDaGuia: m.guia?.documento != null ? reais(m.guia.documento) : '',
         diferenca: m.foraDoRazao || !m.guia ? '' : reais(m.diferenca), bate: Math.abs(m.diferenca) < 0.01,
         // a guia do mês: baixada, sem a baixa, paga depois do período, ou o PDF não trouxe
-        baixa: !m.guia ? 'sem-guia' as const : naoPagas.includes(m.mes) ? 'nao-pago' as const : baixa ? (baixa.lancamento ? 'ok' as const : 'falta' as const) : m.guia.pagaEm > ultimoDia || !m.guia.pagaEm ? 'depois' as const : 'fora' as const,
+        // sem guia: o mês com a provisão no razão e nenhum pagamento é o em aberto (falta a guia; 01/12/2026, a 581 em 08/2026)
+        baixa: !m.guia ? (m.emAberto ? 'em-aberto' as const : 'sem-guia' as const) : naoPagas.includes(m.mes) ? 'nao-pago' as const : baixa ? (baixa.lancamento ? 'ok' as const : 'falta' as const) : m.guia.pagaEm > ultimoDia || !m.guia.pagaEm ? 'depois' as const : 'fora' as const,
         pagaEm: m.guia ? dataBR(m.guia.pagaEm) : '',
         // a baixa achada pelo "ref" ou pela data, com outro valor (o lançamento com várias contrapartidas; 26/10/2026)
         baixaComOutroValor: baixa?.lancamento && baixa.outroValor ? reais(-baixa.lancamento.valor) : '',
@@ -160,6 +177,8 @@ export function useInssDaEtapa(chave: string, meses: readonly string[], balancet
     /** marca a guia do mês como não paga, ou desfaz */
     alternarNaoPago: (m: string) => setNaoPagas(x => (x.includes(m) ? x.filter(y => y !== m) : [...x, m])),
     temNaoPagas: naoPagas.some(m => meses.includes(m)),
+    /** algum mês com a provisão e sem guia nem pagamento (01/12/2026) */
+    temEmAberto: !!c?.meses.some(m => m.emAberto),
     mostrando: mesAberto ? t.rotuloCompetencia(mesAberto) : t.rotuloDoPeriodo([...meses]),
     /** os lançamentos sugeridos (o período todo ou o mês aberto) */
     sugestoes: sugestoes.map((s, i) => {
@@ -172,6 +191,11 @@ export function useInssDaEtapa(chave: string, meses: readonly string[], balancet
         lado: cp.lado, sugerida: cp.sugerida, contrapartida: contraDe(s),
         /** o nome da conta escolhida (do balancete ou do razão); sem ela na lista, o texto sugerido sem o código */
         nomeDaContrapartida: contas.find(x => x.codigo === contraDe(s))?.nome || cp.sugerida.replace(/^[0-9]+ */, ''),
+        /** o lançamento pronto para o Lançar (o último dia do mês; a contrapartida de um lado e o INSS a recolher do outro) */
+        paraLancar: {
+          data: fimDoMes(s.mes), valor: s.valor.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'), historico: s.historico.replace(/[—–]/g, '-'),
+          debito: cp.lado === 'credito' ? contaInss.trim() : contraDe(s), credito: cp.lado === 'credito' ? contraDe(s) : contaInss.trim(),
+        },
       };
     }),
     contas, contaInss, setContaInss,

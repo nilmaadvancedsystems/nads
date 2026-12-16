@@ -45,6 +45,39 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
   // o que fazer depois de entrar, quando o login foi pedido por outra coisa (o Pedir extratos)
   const depois = useRef<(() => void) | null>(null);
 
+  // o arquivo do Drive já lido nesta tela (10 minutos): quem diz o mês é o que está dentro dele, e o OCR não roda duas vezes
+  const lidosDoDrive = useRef(new Map<string, { em: number; lido: x.ArquivoLido }>());
+  async function lerDoDrive(a: { id: string; nome: string }): Promise<x.ArquivoLido> {
+    const guardado = lidosDoDrive.current.get(a.id);
+    if (guardado && Date.now() - guardado.em < 10 * 60e3) return guardado.lido;
+    const conteudo = await drive.baixar(a.id, a.nome);
+    const lido = await x.lerArquivo(a.nome, new Uint8Array(conteudo), 'banco');
+    lidosDoDrive.current.set(a.id, { em: Date.now(), lido });
+    return lido;
+  }
+  const vmAgora = useRef(vm);
+  vmAgora.current = vm;
+  const contaDa = (linha: Linha) => ({ nome: linha.nome, marca: linha.marca, conta: linha.numeroConta });
+  /**
+   * O arquivo que tem o mês dentro (Vitor, 07/12/2026, na 175: "mês 05 tá puxando o extrato do mês de abril"): os do nome do mês e, se
+   * forem de outro, os dos meses vizinhos (o de abril e o de maio guardados um no lugar do outro). null = nenhum.
+   */
+  async function conferidoNoMes(linha: Linha, mes: string, arquivos: readonly { id: string; nome: string }[], serve: (lido: x.ArquivoLido) => boolean = l => !x.leituraDeOutroMes(l, mes)) {
+    const outros: string[] = [];
+    for (const a of arquivos) {
+      const lido = await lerDoDrive(a);
+      if (serve(lido)) return { arquivo: { id: a.id, nome: a.nome }, lido };
+      outros.push(...x.mesesDaLeitura(lido));
+    }
+    const pasta = await drive.pastaDoCliente(codigo);
+    for (const a of x.extratosVizinhosNoDrive(pasta?.itens || [], pasta?.raiz || null, mes, contaDa(linha), outros.slice(0, 2))) {
+      if (arquivos.some(b => b.id === a.id)) continue;
+      const lido = await lerDoDrive(a);
+      if (!lido.erro && x.mesesDaLeitura(lido).includes(mes) && serve(lido) && !x.deOutroBanco(lido.bancoNoTexto, linha.marca)) return { arquivo: { id: a.id, nome: a.nome }, lido };
+    }
+    return null;
+  }
+
   // o saldo anterior dos extratos que abrem a conta e vieram do Drive antes de a leitura guardar o saldo: com o login,
   // pede o arquivo de novo ao robô e lê só o saldo (uma vez por arquivo; se não der, fica como está)
   const tentados = useRef(new Set<string>());
@@ -58,7 +91,7 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
       const doDrive = a.drive;
       drive.baixar(doDrive.id, doDrive.nome)
         .then(conteudo => x.lerArquivo(doDrive.nome, new Uint8Array(conteudo), 'banco'))
-        .then(lido => { if (typeof lido.saldoAnterior === 'number') gravarSaldoAnterior(a.id, lido.saldoAnterior); })
+        .then(lido => { if (typeof lido.saldoAnterior === 'number' && !x.releituraPerderiaMes(a, lido)) gravarSaldoAnterior(a.id, lido.saldoAnterior); })
         .catch(() => { /* sem o robô agora: fica sem o saldo (reimportar resolve) */ });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -71,7 +104,7 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
   // um laço de cada vez: cada releitura muda a lista, e o laço que já está rodando segue até o fim
   const relendo = useRef(false);
   const paraReler = vm.extratosParaReler.map(a => a.id).join(',');
-  const { relerExtrato, avisar } = vm;
+  const { relerExtrato, religarAoDrive, avisar } = vm;
   useEffect(() => {
     if (!acesso.entrou || drive.exemplos || relendo.current) return;
     const fila = vm.extratosParaReler.filter(a => a.drive && !relidos.current.has(a.id));
@@ -83,8 +116,16 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
         if (!a.drive) continue;
         relidos.current.add(a.id);
         try {
-          const conteudo = await drive.baixar(a.drive.id, a.drive.nome);
-          const lido = await x.lerArquivo(a.drive.nome, new Uint8Array(conteudo), 'banco');
+          let lido = await lerDoDrive(a.drive);
+          // ligado ao arquivo de outro mês (07/12/2026, na 175: o maio apontava para o PDF de abril): acha o certo e liga nele
+          const linha = vm.bancos.find(b => b.id === (a.banco || vm.bancos[0]?.id));
+          const meses = [...new Set(a.lancamentos.map(l => l.data.slice(0, 7)))];
+          if (linha && meses.length === 1 && x.leituraDeOutroMes(lido, meses[0])) {
+            const pasta = await drive.pastaDoCliente(codigo);
+            const doNome = x.acharExtratoNoDrive(pasta?.itens || [], pasta?.raiz || null, meses[0], contaDa(linha)).arquivo;
+            const certo = await conferidoNoMes(linha, meses[0], [a.drive, ...(doNome && doNome.id !== a.drive.id ? [doNome] : [])], l => x.leituraCobreOArquivo(a, l));
+            if (certo) { religarAoDrive(a.id, certo.arquivo); lido = certo.lido; }
+          }
           // a leitura nova que perderia um mês não troca nada: fica a de antes (como na releitura pelo Drive, logo abaixo)
           if (x.releituraPerderiaMes(a, lido) || x.releituraPioraOSaldo(a, lido)) continue;
           relerExtrato(a.id, lido);
@@ -122,8 +163,7 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
             const arq = await arquivoNoDrive(linha, mes);
             if (!arq || vistos.has(arq.id)) continue;
             vistos.add(arq.id);
-            const conteudo = await drive.baixar(arq.id, arq.nome);
-            const lido = await x.lerArquivo(arq.nome, new Uint8Array(conteudo), 'banco');
+            const lido = await lerDoDrive(arq);
             if (!x.leituraCobreOArquivo(a, lido) || x.releituraPioraOSaldo(a, lido)) continue;
             relerExtrato(a.id, lido);
             n++;
@@ -141,27 +181,40 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
   /**
    * Traz do Drive o primeiro dos arquivos do mês que tiver o extrato: o achado e, se ele vier vazio, os outros do mês (o
    * "(1)" com o mesmo nome pode ser outra coisa). 'vazio': nenhum tinha lançamento; false: não entrou (cancelou a pergunta).
+   * Com o mês, o arquivo que é de outro não entra: procura o certo nos vizinhos (07/12/2026); sem ele, 'outro-mes'. O escolhido
+   * pela pessoa (`escolhido`) não é trocado por outro: só avisa.
    */
-  async function trazer(linha: Linha, arquivos: creditor.ArquivoAchado[], mes?: string): Promise<boolean | 'vazio'> {
+  async function trazer(linha: Linha, arquivos: creditor.ArquivoAchado[], mes?: string, escolhido = false): Promise<boolean | 'vazio' | 'outro-mes'> {
+    let outroMes = false;
     for (const [i, a] of arquivos.entries()) {
-      const conteudo = await drive.baixar(a.id, a.nome);
-      const ok = await vm.importarDoDrive(linha.id, { id: a.id, nome: a.nome }, conteudo, mes, i < arquivos.length - 1, linha.marca);
+      const lido = await lerDoDrive(a);
+      if (mes && x.leituraDeOutroMes(lido, mes) && !x.deOutroBanco(lido.bancoNoTexto, linha.marca)) { outroMes = true; continue; }
+      const ok = await vm.importarDoDrive(linha.id, { id: a.id, nome: a.nome }, lido, mes, outroMes || i < arquivos.length - 1, linha.marca);
       if (ok !== 'vazio') return ok;
     }
-    return 'vazio';
+    if (!outroMes || !mes) return 'vazio';
+    const certo = escolhido ? null : await conferidoNoMes(linha, mes, arquivos);
+    return certo ? vm.importarDoDrive(linha.id, certo.arquivo, certo.lido, mes, false, linha.marca) : 'outro-mes';
   }
+  /** "05-2026.pdf é de 04/2026", para o aviso do arquivo que está no mês errado */
+  const deQueMes = (a: { id: string; nome: string }) => {
+    const meses = x.mesesDaLeitura(lidosDoDrive.current.get(a.id)?.lido || { nome: a.nome, lancamentos: [], erro: null });
+    return a.nome + ' é de ' + meses.map(m => m.slice(5) + '/' + m.slice(0, 4)).join(', ');
+  };
   /**
    * Mais de um arquivo no mês: baixa e passa cada um pela pré-verificação; se só um for o extrato da conta, é ele (Vitor,
    * 10/11/2026: a fatura e a aplicação na pasta do banco empatavam com o extrato). Sobrando dois ou mais, a pessoa escolhe.
    */
-  async function soOExtrato(r: creditor.BuscaNoDrive, marca?: string): Promise<creditor.BuscaNoDrive> {
+  async function soOExtrato(r: creditor.BuscaNoDrive, mes: string, marca?: string): Promise<creditor.BuscaNoDrive> {
     if (r.situacao !== 'varios') return r;
-    const extratos: creditor.ArquivoAchado[] = [];
+    const extratos: creditor.ArquivoAchado[] = [], deOutroMes: creditor.ArquivoAchado[] = [];
     for (const c of r.candidatos.filter(a => a.daCompetencia).slice(0, 6)) {
-      const lido = await x.lerArquivo(c.nome, new Uint8Array(await drive.baixar(c.id, c.nome)), 'banco');
+      const lido = await lerDoDrive(c);
       // (e o de outro banco, pelo cabeçalho: 12/11/2026)
-      if (!lido.faturaDeCartao && !lido.naoEExtrato && !x.deOutroBanco(lido.bancoNoTexto, marca)) extratos.push(c);
+      if (!lido.faturaDeCartao && !lido.naoEExtrato && !x.deOutroBanco(lido.bancoNoTexto, marca)) (x.leituraDeOutroMes(lido, mes) ? deOutroMes : extratos).push(c);
     }
+    // só os de outro mês: segue com eles, que o trazer procura o certo nos vizinhos
+    if (!extratos.length && deOutroMes.length) return { ...r, situacao: 'achou', arquivo: deOutroMes[0] };
     return extratos.length === 1 ? { ...r, situacao: 'achou', arquivo: extratos[0] } : r;
   }
 
@@ -169,11 +222,13 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
   const doMes = (r: { arquivo: creditor.ArquivoAchado | null; candidatos: creditor.ArquivoAchado[] }) =>
     r.arquivo ? [r.arquivo, ...r.candidatos.filter(c => c.id !== r.arquivo?.id && c.daCompetencia)] : [];
 
-  async function usar(linha: Linha, a: creditor.ArquivoAchado, outros: creditor.ArquivoAchado[] = [], mes?: string) {
+  async function usar(linha: Linha, a: creditor.ArquivoAchado, outros: creditor.ArquivoAchado[] = [], mes?: string, escolhido = false) {
     setEscolha(null);
     vm.marcarLendo(linha.id);
     try {
-      await trazer(linha, [a, ...outros], mes);
+      const ok = await trazer(linha, [a, ...outros], mes, escolhido);
+      if (ok === 'outro-mes' || ok === 'vazio') vm.marcarLendo(null);
+      if (ok === 'outro-mes') vm.avisarErro('Este extrato é de outro mês', deQueMes(a) + ', e não de ' + (mes || '').slice(5) + '/' + (mes || '').slice(0, 4) + '. Nada foi importado.');
     } catch (e) {
       vm.marcarLendo(null);
       vm.avisarErro('O extrato não veio do Drive', mensagemDeErro(e));
@@ -203,8 +258,8 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
     setBuscando(linha.id);
     try {
       const pasta = await pastaComOsMeses(linha, [vm.competencia]);
-      const r = await soOExtrato(x.acharExtratoNoDrive(pasta?.itens || [], pasta?.raiz || null, vm.competencia, { nome: linha.nome, marca: linha.marca, conta: linha.numeroConta }), linha.marca);
-      if (r.situacao === 'achou' && r.arquivo) await usar(linha, r.arquivo, doMes(r).slice(1));
+      const r = await soOExtrato(x.acharExtratoNoDrive(pasta?.itens || [], pasta?.raiz || null, vm.competencia, contaDa(linha)), vm.competencia, linha.marca);
+      if (r.situacao === 'achou' && r.arquivo) await usar(linha, r.arquivo, doMes(r).slice(1), vm.competencia);
       else setEscolha({ linha, texto: x.mensagemDaBuscaDoExtrato(r, vm.competencia.slice(5) + '/' + vm.competencia.slice(0, 4)), candidatos: r.candidatos });
     } catch (e) {
       vm.avisarErro('Não consegui olhar o Drive', mensagemDeErro(e));
@@ -252,6 +307,8 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
     const achados: string[] = [];
     const faltam: string[] = [];
     const vazios: string[] = [];
+    const trocados: string[] = [];
+    const jaVieram = new Set<string>();
     const rotuloDe = (m: string) => m.slice(5) + '/' + m.slice(0, 4);
     setLote({ banco: linha.nome, meses: meses.map(rotuloDe), feitos: [], atual: rotuloDe(meses[0]), inicio: Date.now(), pronto: false });
     const passou = (mes: string, ok: boolean, proximo?: string) => setLote(l => (l ? { ...l, feitos: [...l.feitos, { mes, ok }], atual: proximo || '' } : l));
@@ -265,19 +322,26 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
           return;
         }
         setMesAtual(mes);
-        const r = await soOExtrato(x.acharExtratoNoDrive(pasta?.itens || [], pasta?.raiz || null, mes, { nome: linha.nome, marca: linha.marca, conta: linha.numeroConta }), linha.marca);
+        // já veio no PDF de um período ("09-2026 A 10-2026.pdf", 08/12/2026, na 49): não pergunta como importar o mesmo mês de novo
+        if (jaVieram.has(mes)) { achados.push(rotuloDe(mes)); passou(rotuloDe(mes), true, seguinte); continue; }
+        const r = await soOExtrato(x.acharExtratoNoDrive(pasta?.itens || [], pasta?.raiz || null, mes, contaDa(linha)), mes, linha.marca);
         const rotulo = mes.slice(5) + '/' + mes.slice(0, 4);
         if (r.situacao !== 'achou' || !r.arquivo) { faltam.push(rotulo); passou(rotulo, false, seguinte); continue; }
         // só conta como trazido o que entrou (Vitor, 19/10/2026: "fala que traz, mas não traz nada")
         const ok = await trazer(linha, doMes(r), mes);
         if (ok === 'vazio') vazios.push(rotulo);
-        else if (ok) achados.push(rotulo);
+        else if (ok === 'outro-mes') trocados.push(rotulo + ' (' + deQueMes(r.arquivo) + ')');
+        else if (ok) {
+          achados.push(rotulo);
+          const arq = r.arquivo, lido = lidosDoDrive.current.get(arq.id)?.lido;
+          if (lido && x.mesesDaLeitura(lido).includes(mes)) for (const m of x.mesesDaLeitura(lido)) if (x.noPeriodoDoNome(arq.nome, m)) jaVieram.add(m);
+        }
         else faltam.push(rotulo);
         passou(rotulo, ok === true, seguinte);
       }
-      if (faltam.length || vazios.length) {
+      if (faltam.length || vazios.length || trocados.length) {
         vm.avisarErro(linha.nome + ': ' + (achados.length ? 'trouxe ' + achados.join(', ') : 'nada veio do Drive'),
-          [faltam.length ? 'Não achei no Drive: ' + faltam.join(', ') + '.' : '', vazios.length ? 'O arquivo do Drive não tem lançamentos (não é o extrato?): ' + vazios.join(', ') + '.' : ''].filter(Boolean).join(' '));
+          [faltam.length ? 'Não achei no Drive: ' + faltam.join(', ') + '.' : '', vazios.length ? 'O arquivo do Drive não tem lançamentos (não é o extrato?): ' + vazios.join(', ') + '.' : '', trocados.length ? 'O arquivo do mês no Drive é de outro mês: ' + trocados.join(', ') + '.' : ''].filter(Boolean).join(' '));
       } else vm.avisar(linha.nome + ': extratos de ' + achados.join(', ') + ' trazidos do Drive');
     } catch (e) {
       vm.avisarErro('Não consegui olhar o Drive', mensagemDeErro(e));
@@ -345,8 +409,25 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
           // já tem o extrato DESTE mês no Drive: não manda de novo. (Vitor, 19/10/2026: "não está sendo armazenado" — o mês
           // sem arquivo devolve como candidatos os extratos dos OUTROS meses, e o envio era pulado em toda empresa que já
           // tinha algum extrato no Drive)
-          const substituir = r.situacao === 'achou' && r.arquivo && (!meses || meses.includes(p.mes)) ? r.arquivo.id : undefined;
-          if (!substituir && (r.situacao === 'achou' || r.situacao === 'varios' || r.candidatos.some(c => c.daCompetencia))) continue;
+          const doNome = r.situacao === 'achou' && r.arquivo && (!meses || meses.includes(p.mes)) && x.arquivoDoBanco(r.arquivo, conta) ? r.arquivo : null;
+          // o arquivo com o nome do mês que é de outro mês não é substituído (é o extrato do outro): o importado sobe ao lado dele
+          // (nem o PDF de um período, que tem os outros meses dentro; 08/12/2026)
+          const trocado = !!doNome && (x.noPeriodoDoNome(doNome.nome, p.mes) === true || x.leituraDeOutroMes(await lerDoDrive(doNome), p.mes));
+          const substituir = doNome && !trocado ? doNome.id : undefined;
+          // só o arquivo do mês que é DESTE banco conta como "o mês já está lá" (Vitor, 15/12/2026, na 429: dos 4 Santander de 01 a 04,
+          // só um ia para o Drive; o "MM-2026.pdf" sem banco, de outro banco, fazia o envio pular os outros, sem aviso)
+          const jaEstaLa = r.situacao === 'achou' || r.situacao === 'varios' || r.candidatos.some(c => c.daCompetencia)
+            ? [...(r.arquivo ? [r.arquivo] : []), ...r.candidatos.filter(c => c.daCompetencia)].some(c => x.arquivoDoBanco(c, conta))
+            : false;
+          if (!substituir && !trocado && jaEstaLa) {
+            // o mês já está no Drive em mais de um arquivo (as partes "01-2026_parte1.pdf"…): não manda de novo, mas liga o mês ao
+            // que tem o mês dentro, para o ícone do Drive aparecer ao lado do importado (Vitor, 15/12/2026, na 429: Santander 01 a 03)
+            const doBanco = [...(r.arquivo ? [r.arquivo] : []), ...r.candidatos.filter(c => c.daCompetencia)].filter(c => x.arquivoDoBanco(c, conta));
+            const certo = doBanco.length ? await conferidoNoMes(linha, p.mes, doBanco.slice(0, 4)) : null;
+            // (o vm desta chamada é o de antes do import: espera a tela pegar o extrato e liga pelo vm de agora)
+            if (certo) { await new Promise(r => setTimeout(r, 1200)); vmAgora.current.ligarMesAoDrive(linha.id, p.mes, certo.arquivo); }
+            continue;
+          }
           const envio = await drive.enviarAoDrive({ nome: p.nome, bytes: p.bytes }, { competencia: p.mes, codigo, cliente, ...(substituir ? { substituir } : {}) });
           if (envio) setSubindo(x => ({ ...x, [linha.id + '|' + p.mes]: { envio, em: Date.now() } }));
           mandados.push(p.mes.slice(5) + '/' + p.mes.slice(0, 4) + (substituir ? ' (o do Drive vai para SUBSTITUÍDOS)' : ''));
@@ -397,6 +478,10 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
   // uma vez, por até 15 minutos)
   const conferindo = useRef(false);
   const releuOMapaEm = useRef(0);
+  // os bancos de agora (08/12/2026, na 49: a página recarregou no meio do envio, a conferência começou antes de os bancos
+  // chegarem e ficou com a lista vazia: o arquivo já no Drive e o ícone girando 15 minutos)
+  const bancosDeAgora = useRef(vm.bancos);
+  useEffect(() => { bancosDeAgora.current = vm.bancos; }, [vm.bancos]);
   useEffect(() => {
     if (!chavesSubindo || !drive.situacaoDosEnvios || !acesso.entrou) return;
     let vivo = true;
@@ -411,8 +496,9 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
       const prontos = lista.filter(([, v]) => sit[v.envio]?.status === 'pronto');
       const sair: string[] = lista.filter(([, v]) => sit[v.envio]?.status === 'erro' || Date.now() - v.em > 15 * 60e3).map(([k]) => k);
       // o fim de cada envio vira aviso (Vitor, 19/10/2026: "bota algo pra eu saber se está arquivado no Drive")
-      const rotuloDe = (k: string) => { const [banco, mes] = k.split('|'); return (vm.bancos.find(b => b.id === banco)?.nome || banco) + ' ' + mes.slice(5) + '/' + mes.slice(0, 4); };
-      const falharam = [...sair];
+      const rotuloDe = (k: string) => { const [banco, mes] = k.split('|'); return (bancosDeAgora.current.find(b => b.id === banco)?.nome || banco) + ' ' + mes.slice(5) + '/' + mes.slice(0, 4); };
+      // (o que o robô já gravou e só não apareceu no mapa está no Drive: sai calado)
+      const falharam = sair.filter(k => sit[subindo[k].envio]?.status !== 'pronto');
       const arquivados: string[] = [];
       if (prontos.length) {
         const antes = await drive.pastaDoCliente(codigo);
@@ -423,10 +509,13 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
         const pasta = await drive.pastaDoCliente(codigo);
         for (const [k] of prontos) {
           const [banco, mes] = k.split('|');
-          const linha = vm.bancos.find(b => b.id === banco);
+          const linha = bancosDeAgora.current.find(b => b.id === banco);
           const conta = { nome: linha?.nome || banco, marca: linha?.marca, conta: linha?.numeroConta };
           const r = x.acharExtratoNoDrive(pasta?.itens || [], pasta?.raiz || null, mes, conta);
-          if (r.situacao === 'achou' && r.arquivo) { ligarMesAoDrive(banco, mes, { id: r.arquivo.id, nome: r.arquivo.nome }); sair.push(k); arquivados.push(rotuloDe(k) + (sit[subindo[k].envio]?.pasta ? ' (' + sit[subindo[k].envio].pasta + ')' : '')); }
+          // (com mais de um no mês, ou o do nome sendo de outro mês, liga no que tem o mês dentro)
+          const doNome = doMes(r).length ? doMes(r) : r.candidatos.filter(c => c.daCompetencia);
+          const certo = linha && doNome.length ? await conferidoNoMes(linha, mes, doNome.slice(0, 4)) : null;
+          if (certo) { ligarMesAoDrive(banco, mes, certo.arquivo); sair.push(k); arquivados.push(rotuloDe(k) + (sit[subindo[k].envio]?.pasta ? ' (' + sit[subindo[k].envio].pasta + ')' : '')); }
         }
       }
       if (vivo && sair.length) setSubindo(x => { const n = { ...x }; for (const k of sair) delete n[k]; return n; });
@@ -443,8 +532,8 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
   async function arquivoNoDrive(linha: Linha, mes: string): Promise<{ id: string; nome: string } | null> {
     if (!acesso.entrou) return null;
     const pasta = await drive.pastaDoCliente(codigo);
-    const r = x.acharExtratoNoDrive(pasta?.itens || [], pasta?.raiz || null, mes, { nome: linha.nome, marca: linha.marca, conta: linha.numeroConta });
-    return r.situacao === 'achou' && r.arquivo ? { id: r.arquivo.id, nome: r.arquivo.nome } : null;
+    const r = x.acharExtratoNoDrive(pasta?.itens || [], pasta?.raiz || null, mes, contaDa(linha));
+    return r.situacao === 'achou' && r.arquivo ? (await conferidoNoMes(linha, mes, [r.arquivo]))?.arquivo ?? null : null;
   }
 
   return {
@@ -469,7 +558,7 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
     /** pede o login do Entregas e, ao entrar, faz `f` */
     pedirLogin: (f: () => void) => { depois.current = f; setLogin(l => ({ ...l, aberto: true, erro: '' })); },
     escolha,
-    usar: (a: creditor.ArquivoAchado) => { if (escolha) void usar(escolha.linha, a, [], escolha.mes); },
+    usar: (a: creditor.ArquivoAchado) => { if (escolha) void usar(escolha.linha, a, [], escolha.mes, true); },
     selecionar: (linha: Linha, mes: string) => { void selecionar(linha, mes); },
     /** o navegador de pastas aberto: o título, o caminho (as migalhas), o que tem na pasta */
     navegador: navegador ? {
@@ -489,7 +578,7 @@ export function useDriveDaLinha(vm: Vm, codigo: number | null) {
       if (!n) return;
       setNavegador(null);
       const caminho = [...x.caminhoAtePasta(n.itens, n.raiz, n.pasta).map(p => p.n), it.n].join(' › ');
-      void usar(n.linha, { id: it.i, nome: it.n, caminho, modificado: it.m, credliquidacao: false, daCompetencia: true }, [], n.mes);
+      void usar(n.linha, { id: it.i, nome: it.n, caminho, modificado: it.m, credliquidacao: false, daCompetencia: true }, [], n.mes, true);
     },
     fecharNavegador: () => setNavegador(null),
     fecharEscolha: () => setEscolha(null),

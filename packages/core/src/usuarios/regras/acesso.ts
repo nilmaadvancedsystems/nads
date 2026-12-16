@@ -10,6 +10,10 @@ import { nivelDeDiretor } from './papeis';
 /** As contas que só o Diretor e o admin enxergam nas listas da equipe (Vitor, 09/11/2026); são usuários, não setores. */
 const CONTAS_RESERVADAS: readonly string[] = ['fiscal.xereta@nilma.local', 'contabil.curioso@nilma.local'];
 export const ehContaReservada = (email: string | null | undefined): boolean => CONTAS_RESERVADAS.includes((email || '').trim().toLowerCase());
+/** As mesmas contas pelo uid (10/12/2026: o e-mail do Contábil Curioso mudou e ele entrou na lista do Chamar na mesa). */
+const UIDS_RESERVADOS: readonly string[] = ['iFObNen6QpVS2Yqo3ARkPxo4gkx1', '9dmNfDRtefbTysRrY42ZOocwKb22'];
+/** É uma das contas de teste reservadas (o Fiscal Xereta e o Contábil Curioso), pelo uid ou pelo e-mail? */
+export const ehPessoaReservada = (u: { uid?: string | null; email?: string | null }): boolean => UIDS_RESERVADOS.includes(u.uid || '') || ehContaReservada(u.email);
 
 export type Recurso =
   // aplicativos do nads

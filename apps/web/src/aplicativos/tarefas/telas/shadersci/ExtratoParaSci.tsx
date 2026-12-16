@@ -7,6 +7,7 @@ import { Icone, LogoExcel, MenuSuspenso, SeletorMes } from '@nads/ui';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { AcoesDoTopo } from '../../../../comum/topo';
+import { BotaoImportarNoSci } from './ImportarNoSci';
 import { BalaoDeGuia } from './BalaoDeGuia';
 import { ContaNaTabela, HistoricoNaTabela } from './CelulasDaTabela';
 import { JanelaBuscarNoEmail } from '../../etapas/extrator/telas/tarefa/JanelaBuscarNoEmail';
@@ -51,6 +52,7 @@ export function ExtratoParaSci({ min, naContabilizacao = false }: { min: VmShade
             <LogoExcel />Baixar planilha do SCI{vm.prontos > 0 && <span className="menu-contador">{vm.prontos}</span>}
           </button>
         )}
+        {vm.extrato && <BotaoImportarNoSci origem={vm.origemNoSci} lancamentos={() => vm.paraOSci} desabilitado={!vm.prontos} />}
       </AcoesDoTopo>
       <input ref={campo} type="file" accept=".pdf,.ofx,.xls,.xlsx,.csv,.txt,.jpg,.jpeg,.png" hidden onChange={e => { void vm.importar(e.target.files?.[0]); e.target.value = ''; }} />
       {janela && !vm.extrato && <JanelaDoArquivo vm={vm} escolher={escolher} fechar={() => setJanela(false)} />}

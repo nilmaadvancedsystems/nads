@@ -50,6 +50,8 @@ let ARQUIVO_DOS_AVISOS = path.join(__dirname, 'whatsapp-avisos.json');
 let ARQUIVO_DO_RESUMO = path.join(__dirname, 'whatsapp-resumo.json');
 // o freio do áudio (30/11/2026): quantos foram ao Gemini hoje (fora do git)
 let ARQUIVO_DOS_AUDIOS = path.join(__dirname, 'whatsapp-audios.json');
+// as caras das últimas mensagens (30/11/2026, nunca a mesma num lote; fora do git)
+let ARQUIVO_DAS_CARAS = path.join(__dirname, 'whatsapp-caras.json');
 let relogioDosAvisos = null;
 let relogioDasRespostas = null;
 const MAX_ARQUIVO_BYTES = 10 * 1024 * 1024;
@@ -157,8 +159,31 @@ function guardarRastreio() {
   try { fs.writeFileSync(ARQUIVO_DO_RASTREIO, JSON.stringify(rastreio)); } catch (e) { st.log('whatsapp: não guardei o rastreio no disco:', e.message); }
 }
 /** Um tique da Baileys (messages.update): entregue ou lida, grava no pedido da fila (sem ler nada do banco). */
+/** as mensagens das conversas que esperam o tique: id da mensagem → a conversa (na memória; o reinício esquece) */
+const tiquesDasConversas = new Map();
+function esperarTique(wid, ref) {
+  if (!wid) return;
+  tiquesDasConversas.set(wid, ref);
+  if (tiquesDasConversas.size > 2000) tiquesDasConversas.delete(tiquesDasConversas.keys().next().value);
+}
+function tiqueNaConversa(wid, status) {
+  const ref = tiquesDasConversas.get(wid);
+  if (!ref || !(status >= 3)) return;
+  const tique = status >= 4 ? 'lida' : 'entregue';
+  if (tique === 'lida') tiquesDasConversas.delete(wid);
+  filaDaConversa = filaDaConversa.then(async () => {
+    const mensagens = ((await ref.get()).data() || {}).mensagens || [];
+    const m = mensagens.find(x => x.wid === wid);
+    if (!m || m.tique === tique || m.tique === 'lida') return;
+    m.tique = tique;
+    m[tique === 'lida' ? 'lidaEm' : 'entregueEm'] = agoraIso();
+    await ref.update({ mensagens });
+  }).catch(err => { if (st) st.log('whatsapp: não gravei o tique na conversa:', err.message); });
+}
+
 function marcarEntrega(key, update) {
   const id = key && key.id;
+  if (id && update) tiqueNaConversa(id, Number(update.status));
   const r = id && rastreio[id];
   if (!r || !update || update.status == null) return;
   const novo = R.marcasDaEntrega(r, update.status, agoraIso());
@@ -262,8 +287,16 @@ async function conectar(pedirQr) {
     for (const u of lista || []) { try { marcarEntrega(u.key, u.update); } catch (e) { /* um tique a menos */ } }
   });
   // o que chega no chip (27/11/2026): a resposta ao pedido e o autoatendimento, só com as chaves ligadas
+  // as conversas que já estavam no celular (08/12/2026): chegam uma vez, quando o QR code é lido
+  s.ev.on('messaging-history.set', h => {
+    if (sock !== s || !h) return;
+    trazerHistorico(h).catch(err => st.log('whatsapp: não trouxe as conversas antigas:', err.message));
+  });
   s.ev.on('messages.upsert', ev => {
     if (sock !== s || !ev || ev.type !== 'notify') return;
+    for (const m of ev.messages || []) aplicarEvento(m).catch(err => st.log('whatsapp: não apliquei a reação ou a edição:', err.message));
+    for (const m of ev.messages || []) guardarDoGrupo(m).catch(err => st.log('whatsapp: não guardei a mensagem do grupo:', err.message));
+    for (const m of ev.messages || []) if (m && m.key && m.key.fromMe) guardarDoCelular(m).catch(err => st.log('whatsapp: não guardei o que saiu pelo celular:', err.message));
     for (const m of ev.messages || []) receber(m).catch(err => st.log('whatsapp: não tratei a mensagem que chegou:', err.message));
   });
   s.ev.on('connection.update', u => {
@@ -291,6 +324,7 @@ async function conectar(pedirQr) {
       const id = String((s.user && s.user.id) || '');
       gravarEstado({ situacao: 'conectado', numero: id.split(':')[0].split('@')[0], nome: (s.user && (s.user.name || s.user.verifiedName)) || '', desde: agoraIso(), motivo: '' });
       st.log('whatsapp: conectado', R.numeroFormatado(estado.numero));
+      setTimeout(() => { if (sock === s) fotosQueFaltam().catch(err => st.log('whatsapp: não olhei as fotos:', err.message)); }, 90000).unref();
       clearInterval(renovar);
       renovar = setInterval(() => { if (estado.situacao === 'conectado') gravarEstado(estado); }, RENOVAR_A_CADA_MS);
     }
@@ -350,6 +384,8 @@ function iniciarWhatsapp({ db, log, roboRef, painel, avisos }) {
     rodarAvisos(Date.now()).catch(err => log('whatsapp: os avisos do dia falharam:', err.message));
     rodarAvaliacoes(Date.now()).catch(err => log('whatsapp: a pesquisa de satisfação falhou:', err.message));
     rodarResumo(Date.now()).catch(err => log('whatsapp: o resumo do dia falhou:', err.message));
+    // o protocolo sem resposta do cliente há 3 dias se encerra sozinho (10/12/2026)
+    rodarEncerramentos(Date.now()).catch(err => log('whatsapp: o encerramento dos protocolos falhou:', err.message));
   }, 30 * 60000);
   // a resposta das tarefas concluídas volta ao cliente (30/11/2026): mais perto do concluir que os avisos
   clearInterval(relogioDasRespostas);
@@ -364,12 +400,15 @@ function iniciarWhatsapp({ db, log, roboRef, painel, avisos }) {
     log('whatsapp: chaves ' + (ligadas.length ? ligadas.join(', ') : 'todas desligadas'));
     if (antes !== JSON.stringify([chaves.liberado, chaves.numerosDeTeste])) gravarEstado(estado);
   }, err => log('whatsapp: não li as chaves (ficam como estavam):', err.message));
+  pararContatos = db.collection('solicitacoesEmail').where('tipo', '==', W.TIPO_DO_CONTATO).onSnapshot(s => { contatos = new Map(s.docs.map(d => [d.id, W.lerContato(d.data())])); },
+    err => log('whatsapp: não li os contatos:', err.message));
   if (temSessao()) conectar(false).catch(falhou);
   else gravarEstado({ situacao: 'desconectado', motivo: 'ainda não conectado: peça o QR code na Central dos robôs' });
 }
 
 /** Desliga com o vigia, sem desconectar o celular (a sessão fica no disco para a próxima vez). */
 function pararWhatsapp() {
+  if (pararContatos) { try { pararContatos(); } catch (e) { /* segue */ } pararContatos = null; }
   if (pararChaves) { try { pararChaves(); } catch (e) { /* segue */ } pararChaves = null; }
   clearInterval(relogioDosAvisos); relogioDosAvisos = null;
   clearInterval(relogioDasRespostas); relogioDasRespostas = null;
@@ -395,27 +434,45 @@ async function enviar(numero, conteudo, responder, quem) {
   const freio = responder ? W.motivoDoFreioDaResposta(respostasEnviadas, Date.now()) : R.motivoDoFreio(enviados, Date.now());
   if (freio) throw new Error(freio);
   const espera = (responder ? W.esperaParaResponder : R.esperaAntesDeMandar)(ultimoEnvio, Date.now(), Math.random());
-  if (espera) await esperar(espera);
+  // a pausa longa no meio do lote (30/11/2026, o anti-ban: "coloque pausas"): uns 8 a 12 envios seguidos, de 3 a 8 min
+  const longa = responder ? 0 : W.pausaDoLote(enviados, Date.now(), [Math.random(), Math.random()]);
+  if (espera || longa) await esperar(Math.max(espera, longa));
   if (!sock || estado.situacao !== 'conectado') throw new Error('o WhatsApp desconectou antes de mandar');
-  let achado = null;
-  for (const n of R.variantesDoNumero(numero)) {
-    const [a] = await sock.onWhatsApp(R.jidDe(n));
-    if (a && a.exists) { achado = a; break; }
-  }
+  const achado = quem && quem.jid ? { jid: quem.jid } : await acharNoWhatsapp(numero);
   if (!achado) throw new Error(R.numeroFormatado(numero) + ' não tem WhatsApp');
+  // o "digitando…" antes de mandar (30/11/2026): pelo tamanho do texto, como quem escreve; na resposta, no máximo 4 s
+  await digitando(achado.jid, String(conteudo.text || conteudo.caption || ''), responder);
   // toda mensagem com o nome "NADS (Autoatendimento Nilma Contabilidade)" na frente (27/11/2026): o texto e a legenda do
   // primeiro arquivo; o arquivo sozinho (sem legenda) vai como está
-  const comNome = Object.assign({}, conteudo);
-  if (typeof comNome.text === 'string') comNome.text = W.comCabecalho(comNome.text);
-  if (typeof comNome.caption === 'string' && comNome.caption.trim()) comNome.caption = W.comCabecalho(comNome.caption);
-  const msg = await sock.sendMessage(achado.jid, comNome);
+  const comNome = Object.assign({}, conteudo, quem && quem.encaminhada ? { contextInfo: { isForwarded: true, forwardingScore: 1 } } : {});
+  // a resposta da pessoa, pela conversa do nads, sai com o nome dela (08/12/2026)
+  const titulo = t => (quem && quem.comNome ? W.comNomeDaPessoa(t, quem.por, quem.setor || '') : W.comCabecalho(t));
+  if (typeof comNome.text === 'string') comNome.text = titulo(comNome.text);
+  if (typeof comNome.caption === 'string' && comNome.caption.trim()) comNome.caption = titulo(comNome.caption);
+  const msg = await (quem && quem.citada ? sock.sendMessage(achado.jid, comNome, { quoted: quem.citada }) : sock.sendMessage(achado.jid, comNome));
   if (responder) { guardarRespostaEnviada(Date.now()); contar({ tipo: 'resposta' }); } else guardarEnvio(Date.now());
   // na conversa do número (chave conversas): o que o robô (ou a equipe, pela tela) mandou
   if (chaves.conversas) {
-    const t = comNome.text || comNome.caption || (comNome.fileName ? '(arquivo ' + comNome.fileName + ')' : '');
-    if (t) registrarNaConversa(numero, { de: quem && quem.de === 'equipe' ? 'equipe' : 'robo', texto: semONome(String(t)), em: agoraIso(), ...(quem && quem.por ? { por: quem.por } : {}) });
+    const t = comNome.text || comNome.caption || (comNome.audio ? '(áudio)' : '') || (comNome.video ? '(vídeo)' : '') || (quem && quem.especial ? W.textoDoEspecial(quem.especial) : '') || (comNome.fileName ? '(arquivo ' + comNome.fileName + ')' : '');
+    // o arquivo da equipe aparece pelo nome, com a legenda embaixo
+    const dito = quem && quem.comNome ? String(conteudo.text || conteudo.caption || '').trim() : semONome(String(t));
+    const naTela = comNome.audio ? '🎤 Áudio' : quem && quem.especial ? W.textoDoEspecial(quem.especial) : quem && quem.arquivo ? '📎 ' + quem.arquivo + (dito && dito !== quem.arquivo ? '\n' + dito : '') : dito;
+    const midia = W.midiaDaMensagem(msg);
+    const wid = (msg && msg.key && msg.key.id) || '';
+    if (t) registrarNaConversa(numero, { de: quem && quem.de === 'equipe' ? 'equipe' : 'robo', texto: naTela, em: agoraIso(), ...(wid ? { wid } : {}), ...(midia ? { midia } : {}), ...(quem && quem.especial ? { especial: quem.especial } : {}), ...(quem && quem.encaminhada ? { encaminhada: true } : {}), ...(quem && quem.cita ? { cita: quem.cita } : {}), ...(quem && quem.por ? { por: quem.por } : {}), ...(quem && quem.de === 'equipe' && quem.uid ? { uid: quem.uid } : {}) }, quem && quem.empresa, quem && quem.uid, quem && quem.nome);
   }
   return (msg && msg.key && msg.key.id) || '';
+}
+
+/** O "digitando…" no WhatsApp do cliente antes da mensagem (sem socket que saiba, nada; nunca derruba o envio). */
+async function digitando(jid, texto, responder) {
+  if (!sock || typeof sock.sendPresenceUpdate !== 'function') return;
+  try {
+    const ms = W.tempoDigitando(texto, Math.random());
+    await sock.sendPresenceUpdate('composing', jid);
+    await esperar(responder ? Math.min(ms, 4000) : ms);
+    await sock.sendPresenceUpdate('paused', jid);
+  } catch (e) { /* segue: é só a aparência */ }
 }
 
 /** O boleto do lote de Boletos que vai junto (27/11/2026): só o já enviado por e-mail e do mesmo cliente do pedido. */
@@ -441,9 +498,19 @@ async function cadastroDoPedido(p) {
     const t = (await st.db.collection('tickets').doc(String(p.ticket)).get()).data();
     return t && t.para ? { telefone: t.para.whatsapp || '' } : null;
   }
+  // a conversa nova do módulo WhatsApp vem com o código da empresa (08/12/2026)
+  if (!p.clienteId && p.origem === 'conversa' && p.codigo) {
+    let achado = null;
+    (await require('./clientes-cache').clientesAtivos(st.db)).forEach(d => { const c = d.data() || {}; if (!achado && String(c.codigoOrigem || '').trim() === String(p.codigo)) achado = Object.assign({ id: d.id }, c); });
+    return achado;
+  }
   if (!p.clienteId) return null;
   const snap = await st.db.collection('clientes').doc(String(p.clienteId)).get();
-  return snap.exists ? snap.data() : null;
+  if (!snap.exists) return null;
+  const c = snap.data() || {};
+  // o WhatsApp de Empresas › Contato também é do cadastro (09/12/2026, a RDS: o pedido ia para ele e a trava recusava)
+  const w = await telefoneDoCliente(st.db, null, p.codigo || c.codigoOrigem).catch(() => '');
+  return w ? Object.assign({}, c, { whatsappDoContato: w }) : c;
 }
 
 /**
@@ -454,21 +521,49 @@ async function atenderPedido(p, ref, anexo) {
   if (!st) throw naoLigado();
   if (estado.situacao !== 'conectado' || !sock) throw new Error('o WhatsApp do robô não está conectado (' + (estado.motivo || estado.situacao) + ')');
   const cliente = await cadastroDoPedido(p);
-  const motivo = R.motivoParaNaoMandar(p, cliente, { liberado: chaves.liberado, teste: numerosDeTeste() });
+  const daConversa = p.origem === 'conversa' ? (await st.db.collection('solicitacoesEmail').doc(String(p.conversa || '-')).get()).data() || null : null;
+  const grupo = daConversa && W.ehGrupo(String(daConversa.numero)) ? String(daConversa.numero) : '';
+  // a equipe responde quem já conversa com o número, ou um contato registrado, mesmo fora do cadastro
+  const conhecido = p.origem === 'conversa' && (!!contatoDe(R.numeroDoWhatsApp(p.para)) || !!(((await st.db.collection('solicitacoesEmail').doc(W.idDaConversa(R.numeroDoWhatsApp(p.para))).get()).data() || {}).mensagens || []).length);
+  const motivo = grupo ? (chaves.liberado ? '' : 'o WhatsApp do robô ainda não foi liberado para clientes') : R.motivoParaNaoMandar(p, cliente, { liberado: chaves.liberado, teste: numerosDeTeste(), conhecido });
   if (motivo) throw new Error(motivo);
-  const arquivo = p.boleto ? await anexoDoBoleto(p) : p.anexo && anexo ? await anexo.ler() : null;
-  const motivoDoArquivo = R.motivoDoAnexo(arquivo);
+  // o PDF do Drive (30/11/2026, os documentos do DP): baixado agora, com o nome do pedido
+  const encaminhada = p.encaminhar ? await mensagemParaEncaminhar(p) : null;
+  const arquivo = encaminhada && encaminhada.arquivo ? encaminhada.arquivo : p.boleto ? await anexoDoBoleto(p) : p.anexo && anexo ? await anexo.ler()
+    : p.arquivoDrive && p.arquivoDrive.id ? Object.assign(await doDrive(String(p.arquivoDrive.id)), { nome: String(p.arquivoDrive.nome || 'documento.pdf') }) : null;
+  const motivoDoArquivo = R.motivoDoAnexo(arquivo, p.origem === 'conversa');
   if (motivoDoArquivo) throw new Error(motivoDoArquivo);
-  const numero = R.numeroDoWhatsApp(p.para);
-  const texto = String(p.texto).trim();
+  const numero = grupo || R.numeroDoWhatsApp(p.para);
+  const texto = encaminhada && !encaminhada.arquivo ? encaminhada.texto : String(p.texto).trim();
+  // a enquete, o evento ou o contato do menu do clipe (08/12/2026)
+  const especial = p.origem === 'conversa' && p.especial ? W.lerEspecial(p.especial) : null;
+  // a mensagem citada (08/12/2026)
+  const alvo = p.citar && daConversa ? (daConversa.mensagens || []).find(x => x.wid === p.citar) : null;
   // com o PDF, a mensagem vai de legenda dele (uma mensagem só, como o Acessórias)
   // a resposta da equipe pela tela Conversas (28/11/2026): conta no freio de resposta e fica na conversa como da equipe
   const daEquipe = p.origem === 'conversa' || p.origem === 'tarefa';
-  const idDaMensagem = await emOrdem(() => enviar(numero, arquivo
-    ? { document: arquivo.buffer, mimetype: arquivo.mime, fileName: arquivo.nome, caption: texto }
-    : { text: texto }, daEquipe, daEquipe ? { de: 'equipe', por: String(p.criadoPor || '') } : null));
+  // com o atendimento aberto, a assinatura leva o setor ("Felipe · Contábil", 10/12/2026)
+  const setor = p.origem === 'conversa' ? setorAberto(daConversa) : '';
+  let idDaMensagem;
+  try {
+    idDaMensagem = await emOrdem(() => enviar(numero, especial ? W.conteudoDoEspecial(especial) : arquivo && arquivo.mime === 'video/mp4' ? { video: arquivo.buffer, mimetype: arquivo.mime, caption: texto } : arquivo && /^audio\//.test(arquivo.mime) ? { audio: arquivo.buffer, mimetype: arquivo.mime } : arquivo && /^image\//.test(arquivo.mime) ? { image: arquivo.buffer, mimetype: arquivo.mime, caption: texto } : arquivo
+      ? { document: arquivo.buffer, mimetype: arquivo.mime, fileName: arquivo.nome, caption: texto }
+      // a conversa nova não é resposta: vai no ritmo dos envios (o intervalo maior e o limite do chip)
+      : { text: texto }, daEquipe && !p.nova, daEquipe ? { de: 'equipe', por: String(p.criadoPor || ''), comNome: p.origem === 'conversa', setor, ...(especial ? { especial } : {}), ...(encaminhada ? { encaminhada: true } : {}), ...(grupo ? { jid: grupo } : {}), ...(alvo ? { citada: { key: chaveDaMensagem(daConversa, alvo), message: { conversation: alvo.texto } }, cita: { texto: String(alvo.texto).slice(0, 160), quem: alvo.por || (alvo.de === 'cliente' ? '' : 'Robô') } } : {}), uid: p.origem === 'conversa' ? String(p.criadoPorUid || '') : '', empresa: p.origem === 'conversa' && p.codigo ? { codigo: String(p.codigo), nome: String(p.clienteNome || ''), clienteId: String(p.clienteId || (cliente && cliente.id) || '') } : null, arquivo: arquivo ? arquivo.nome : '' } : { nome: p.clienteId ? String(p.clienteNome || '') : '' }));
+  } catch (err) {
+    // no limite do chip, o pedido que pode esperar volta para a fila (30/11/2026, os documentos do DP): o vigia tenta de
+    // novo depois de ESPERA_NO_FREIO_MS, em vez de dar erro
+    if (p.esperarNoFreio && W.ehFreioDoChip(err && err.message)) {
+      return { status: 'pendente', esperarAte: new Date(Date.now() + W.ESPERA_NO_FREIO_MS).toISOString(), aguardando: String(err.message).slice(0, 160) };
+    }
+    throw err;
+  }
   if (idDaMensagem && ref && ref.path) { rastreio[idDaMensagem] = { caminho: ref.path, em: Date.now() }; guardarRastreio(); }
   if (ref && ref.path) registrarConversa(numero, ref.path);
+  // respondido pelo nads: a conversa fica com esta pessoa (o robô não se mete)
+  if (p.origem === 'conversa' && p.criadoPorUid && !grupo) gravarAtendimento(numero, Object.assign({}, W.CONVERSA_NOVA, atendimentos[numero] || {}, { pessoa: { uid: String(p.criadoPorUid), em: Date.now() } }));
+  // respondeu sem aceitar o pedido: vale como aceito (o pedido sai da tela; o cliente já está falando com a pessoa)
+  if (p.origem === 'conversa' && p.criadoPorUid && W.pedidoNaTela(W.lerAtendimento(daConversa && daConversa.atendimento), String(p.criadoPorUid))) await aceitarSemAvisar(String(p.conversa), String(p.criadoPorUid), String(p.criadoPor || '')).catch(err => st.log('whatsapp: não marquei o aceite -', err.message));
   if (arquivo && anexo && !p.boleto) await anexo.apagar().catch(() => {});
   st.log('whatsapp: mandou para', p.clienteNome || R.numeroFormatado(numero));
   return { status: 'enviado', enviadoEm: agoraIso(), whatsappId: idDaMensagem, de: estado.numero, ...(arquivo ? { anexoEnviado: arquivo.nome } : {}) };
@@ -482,12 +577,16 @@ async function atenderPedido(p, ref, anexo) {
 async function pedirPeloWhatsapp(db, origem, d) {
   if (!st || !chaves[origem]) return null;
   let telefone = d.telefone;
-  if (telefone === undefined && d.clienteId) {
-    const c = (await db.collection('clientes').doc(String(d.clienteId)).get()).data();
-    telefone = c ? c.telefone : '';
-  }
-  const pedido = W.pedidoParaCliente({ telefone, cliente: String(d.cliente || ''), texto: d.mensagem(chaves.autoatendimento) }, chaves.liberado, numerosDeTeste());
+  if (telefone === undefined && (d.clienteId || d.codigo)) telefone = await telefoneDoCliente(db, d.clienteId, d.codigo);
+  // nunca a mesma cara (30/11/2026, "num lote de 40 clientes todos recebem mensagens diferentes"): outra versão (o sal)
+  // enquanto a sorteada já tiver saído nos últimos dias
+  const texto = textoSemRepetir(d.mensagem, String(d.cliente || ''));
+  const pedido = W.pedidoParaCliente({ telefone, cliente: String(d.cliente || ''), texto }, chaves.liberado, numerosDeTeste());
   if (!pedido) return { semEnvio: 'sem o WhatsApp no cadastro' };
+  // o número tem WhatsApp? antes de entrar na fila (09/12/2026, a RDS: o envio ficava "Enviado" e o robô recusava depois)
+  if ((await acharNoWhatsapp(pedido.para).catch(() => undefined)) === null) {
+    return { semEnvio: R.numeroFormatado(pedido.para) + ' não tem WhatsApp: corrija o WhatsApp no Contato da empresa (Empresas › Contato)' };
+  }
   const agora = agoraIso();
   const w = await db.collection('solicitacoesEmail').add(Object.assign({
     tipo: 'whatsapp', status: 'pendente', para: pedido.para, texto: pedido.texto, clienteNome: String(d.cliente || ''), teste: pedido.teste,
@@ -496,50 +595,489 @@ async function pedirPeloWhatsapp(db, origem, d) {
   return { pedido: w.id, para: pedido.para, teste: pedido.teste };
 }
 
+/**
+ * O WhatsApp do cliente (09/12/2026, a RDS: o número certo estava em Empresas › Contato e o robô lia só o telefone do
+ * Entregas): o WhatsApp do Cadastro do nads (cadastro.contato.whatsapp, pelo código) vem na frente, como o e-mail do DP;
+ * sem ele, o telefone do cliente do Entregas.
+ */
+async function telefoneDoCliente(db, clienteId, codigo) {
+  const c = clienteId ? ((await db.collection('clientes').doc(String(clienteId)).get()).data() || null) : null;
+  const cod = Number(String(codigo || (c && c.codigoOrigem) || '').replace(/\D/g, ''));
+  const w = (await cadastrosDoCodigo(db, cod, 3)).map(x => (x.contato || {}).whatsapp).find(x => W.numeroDoWhatsapp(x));
+  if (w) return String(w);
+  return c ? String(c.telefone || '') : '';
+}
+
+/**
+ * Os documentos do cadastro do código (09/12/2026, "o robo do whats ta lendo cadastro"): da cópia que a Área do Cliente já
+ * escuta no mesmo robô, sem ler o banco; sem ela (outra máquina, ou antes da primeira leitura), do banco.
+ */
+async function cadastrosDoCodigo(db, codigo, limite) {
+  const n = Number(codigo);
+  if (!Number.isFinite(n) || !n) return [];
+  let m;
+  try { m = require('./area-cliente').cadastroDoCodigo(n); } catch (e) { m = undefined; }
+  if (m !== undefined) return m ? [m] : [];
+  const s = await db.collection('cadastro').where('codigo', '==', n).limit(limite || 1).get().catch(() => null);
+  return s ? s.docs.map(d => d.data() || {}) : [];
+}
+
+/**
+ * Onde o número está no WhatsApp (com e sem o 9): o { jid } achado, null se não tem WhatsApp, undefined se não deu para saber
+ * (desconectado). A resposta fica 10 min guardada (o lote do DP pergunta uma vez por PDF).
+ */
+const ACHADOS = new Map();
+async function acharNoWhatsapp(numero) {
+  const k = String(numero || '');
+  const g = ACHADOS.get(k);
+  // a resposta vale para a conexão em que foi dada (reconectou: pergunta de novo)
+  if (g && g.s === sock && Date.now() - g.em < 10 * 60000) return g.a;
+  if (!sock || estado.situacao !== 'conectado') return undefined;
+  let a = null;
+  for (const n of R.variantesDoNumero(numero)) {
+    const [x] = await sock.onWhatsApp(R.jidDe(n));
+    if (x && x.exists) { a = x; break; }
+  }
+  ACHADOS.set(k, { a, em: Date.now(), s: sock });
+  return a;
+}
+
+/** O texto da mensagem com uma cara que não saiu nos últimos dias (guarda a cara nova). mensagem(atende, sal). */
+function textoSemRepetir(mensagem, cliente) {
+  const guardado = lerJson(ARQUIVO_DAS_CARAS);
+  const caras = Array.isArray(guardado.caras) ? guardado.caras : [];
+  const ja = new Set(caras);
+  let texto = '';
+  let cara = '';
+  for (let t = 0; t < W.TENTATIVAS_SEM_REPETIR; t++) {
+    texto = String(mensagem(chaves.autoatendimento, t ? '#' + t : '') || '');
+    cara = W.assinaturaDaMensagem(texto, [cliente, W.nomeDaEmpresa(cliente)]);
+    if (!ja.has(cara)) break;
+  }
+  if (cara) guardarJson(ARQUIVO_DAS_CARAS, { caras: caras.concat(cara).slice(-W.ASSINATURAS_LEMBRADAS) }, 'as caras das mensagens');
+  return texto;
+}
+
 /** As chaves de agora (os outros envios do robô perguntam aqui). */
 const chavesDoWhatsapp = () => Object.assign({}, chaves);
 
 // ---------- o que chega no chip (27/11/2026) ----------
 
+/** As mensagens já tratadas (o id): o WhatsApp pode entregar de novo depois de cair a conexão (09/12/2026, a varredura). */
+let ARQUIVO_DAS_VISTAS = path.join(__dirname, 'whatsapp-vistas.json');
+let vistas = null;
+function jaTratada(id) {
+  if (!id) return false;
+  if (!vistas) vistas = (lerJson(ARQUIVO_DAS_VISTAS).ids || []).slice(-2000);
+  if (vistas.includes(id)) return true;
+  vistas.push(id);
+  if (vistas.length > 2000) vistas = vistas.slice(-2000);
+  guardarJson(ARQUIVO_DAS_VISTAS, { ids: vistas }, 'as mensagens tratadas');
+  return false;
+}
+/** O número de teste só vale com a trava fechada (09/12/2026): liberado, ele é um número como outro qualquer. */
+const deTeste = numero => !chaves.liberado && numerosDeTeste().some(t => W.mesmoNumero(t, numero));
+
 async function receber(m) {
   if (!st) return;
   const r = W.lerMensagemRecebida(m);
-  if (!r) return;
+  if (!r || jaTratada(r.id)) return;
   const agora = Date.now();
+  if (chaves.conversas) await guardarNaConversa(r, agora, m).catch(err => st.log('whatsapp: não guardei na conversa:', err.message));
+  // o número do próprio escritório é a equipe, não cliente (09/12/2026, "resolve todos os bugs nesse estilo"): fica só na
+  // conversa. Nada de guardar arquivo, esperar resposta, avisar no celular, transcrever, autoatendimento, avaliação ou aviso
+  // do dia. Com a trava fechada os pedidos de teste vão a ele, e aí a resposta dele vale como a do cliente (o teste da trava).
+  if (ehOEscritorio(r.numero)) { if (chaves.respostas && !chaves.liberado) await guardarResposta(r, agora); return; }
   // quem falou com o robô (os avisos do dia só vão a quem conversou nos últimos 60 dias)
   atendimentos[r.numero] = Object.assign({}, W.CONVERSA_NOVA, atendimentos[r.numero] || {}, { vistoEm: agora });
   contar({ tipo: 'mensagem', numero: r.numero });
-  if (chaves.conversas) await guardarNaConversa(r, agora).catch(err => st.log('whatsapp: não guardei na conversa:', err.message));
-  if (chaves.respostas) await guardarResposta(r, agora);
+  if (chaves.respostas) await guardarResposta(r, agora).catch(err => st.log('whatsapp: não guardei a resposta:', err.message));
   // a nota da pesquisa de satisfação (28/11/2026): o número sozinho, logo depois da pergunta, é a nota (não a opção do menu)
   if (chaves.avaliacao && r.tipo === 'texto' && await emOrdem(() => receberANota(r, agora))) return;
-  if (chaves.audio && chaves.autoatendimento && r.tipo === 'audio') await emOrdem(() => atenderAudio(m, r, agora));
-  if (chaves.arquivos && W.TIPOS_DE_ARQUIVO_RECEBIDO.includes(r.tipo)) await emOrdem(() => guardarArquivo(m, r, agora));
-  if (chaves.autoatendimento && r.tipo === 'texto') await emOrdem(() => atender(r, agora));
+  // a conversa que está com uma pessoa da equipe (08/12/2026): o robô não responde, e ela vê a mensagem no balão do nads
+  // a pessoa escreveu para o número do cadastro (com o 9) e o cliente responde pelo do WhatsApp (sem ele): é a mesma conversa
+  const outro = Object.keys(atendimentos).find(n => n !== r.numero && atendimentos[n] && atendimentos[n].pessoa && W.mesmoNumero(n, r.numero));
+  if (outro) { atendimentos[r.numero].pessoa = atendimentos[outro].pessoa; delete atendimentos[outro].pessoa; }
+  if (W.pediuOMenu(r.texto)) delete atendimentos[r.numero].pessoa;   // daqui em diante é com o robô de novo
+  const pessoa = chaves.conversas ? W.falandoComAPessoa(atendimentos[r.numero], r.texto, agora) : '';
+  // sem empresa no cadastro o robô nunca responde (o autoatendimento é só dos registrados): quem vê é o Contábil
+  const teste = deTeste(r.numero);
+  const semCadastro = chaves.conversas && (!(await empresasDoNumero(r.numero, teste).catch(() => [])).length || (!chaves.liberado && !teste));
+  const semRobo = semCadastro || (r.tipo === 'texto' && !chaves.autoatendimento) || (r.tipo === 'audio' && !(chaves.audio && chaves.autoatendimento))
+    || (W.TIPOS_DE_ARQUIVO_RECEBIDO.includes(r.tipo) && !chaves.arquivos) || r.tipo === 'video';
+  if (pessoa || semRobo) await esperarResposta(r, '', { pessoa: pessoa === W.PELO_CELULAR ? '' : pessoa });
+  if (chaves.audio && chaves.autoatendimento && r.tipo === 'audio') await emOrdem(() => atenderAudio(m, r, agora, !!pessoa));
+  if (chaves.arquivos && W.TIPOS_DE_ARQUIVO_RECEBIDO.includes(r.tipo)) await emOrdem(() => guardarArquivo(m, r, agora, !!pessoa));
+  if (chaves.autoatendimento && r.tipo === 'texto' && !pessoa) await emOrdem(() => atender(r, agora));
 }
 
 // a conversa de cada número (28/11/2026): uma gravação de cada vez (lê, junta a mensagem e grava)
 let filaDaConversa = Promise.resolve();
-function registrarNaConversa(numero, mensagem, empresa) {
+function registrarNaConversa(numero, mensagem, empresa, uid, nome, jid) {
   const vai = filaDaConversa.then(async () => {
     const ref = st.db.collection('solicitacoesEmail').doc(W.idDaConversa(numero));
+    // o que vem de fora antes de ler a conversa: entre ler e gravar não há espera (o que a tela mudou não se perde)
+    const grupo = W.ehGrupo(String(numero));
+    const doNumero = grupo ? [] : await empresasDaConversa(numero);
     const atual = (await ref.get()).data() || null;
-    await ref.set(W.conversaComMensagem(atual, numero, mensagem, empresa));
+    const contato = contatoDe(numero);
+    // a conversa que tinha ficado com a empresa de teste volta a ser do número de verdade
+    if (atual && atual.codigo && atual.codigo === chaves.empresaDeTeste && numerosDeTeste().some(t => W.mesmoNumero(t, numero)) && !doNumero.some(e => e.codigo === atual.codigo)) Object.assign(atual, { empresa: '', codigo: '', clienteId: '', outras: [] });
+    const nova = W.conversaComMensagem(atual, numero, mensagem, empresa, (contato && contato.nome) || (ehOEscritorio(numero) ? 'Escritório' : '') || (atual && atual.nome ? '' : nome) || '');
+    // cada um só vê o que é seu (10/12/2026): quem escreveu entra; o Contábil inteiro não entra mais em número sem cadastro
+    nova.pessoas = W.pessoasDaConversa(nova.pessoas, uid ? [uid] : []);
+    if (jid) nova.jid = jid;
+    nova.outras = nova.codigo && !grupo ? doNumero.filter(e => e.codigo !== nova.codigo).map(e => ({ codigo: e.codigo, nome: e.nome })) : [];
+    if (mensagem.wid && mensagem.de !== 'cliente') esperarTique(mensagem.wid, ref);
+    await ref.set(nova);
+    pedirFoto(ref, nova);
   });
   filaDaConversa = vai.catch(err => { if (st) st.log('whatsapp: não guardei na conversa:', err.message); });
   return filaDaConversa;
 }
 
-/** A mensagem do cliente na conversa (só de número do cadastro, ou de teste com a trava fechada). */
-async function guardarNaConversa(r, agora) {
-  const teste = numerosDeTeste().some(t => W.mesmoNumero(t, r.numero));
-  if (!chaves.liberado && !teste) return;
-  const empresas = await empresasDoNumero(r.numero, teste);
+// os contatos registrados no nads (08/12/2026), escutados: id do contato → { numero, nome, codigo, empresa }
+let contatos = new Map();
+let pararContatos = null;
+const contatoDe = numero => contatos.get(W.idDoContato(String(numero || ''))) || null;
+
+// a equipe (para achar quem responde), guardada 10 min
+let equipeLida = { em: 0, lista: [] };
+async function equipeDoNads() {
+  if (!equipeLida.lista.length || Date.now() - equipeLida.em > 10 * 60000) {
+    equipeLida = { em: Date.now(), lista: (await st.db.collection('usuarios').get()).docs.map(d => Object.assign({}, d.data(), { uid: d.id })) };
+  }
+  return equipeLida.lista;
+}
+
+/**
+ * A foto do perfil do cliente (08/12/2026): a pequena, guardada na própria conversa e olhada de novo a cada semana. Uma de cada
+ * vez, com uma pausa, para o WhatsApp não estranhar. Quem esconde a foto fica com a inicial.
+ */
+let filaDasFotos = Promise.resolve();
+const fotosNaFila = new Set();
+let baixarFoto = async url => { const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); return Buffer.from(await r.arrayBuffer()); };
+function pedirFoto(ref, c) {
+  if (!sock || typeof sock.profilePictureUrl !== 'function' || fotosNaFila.has(ref.path) || !W.fotoVelha(c, Date.now())) return filaDasFotos;
+  fotosNaFila.add(ref.path);
+  filaDasFotos = filaDasFotos.then(async () => {
+    await esperar(5000);
+    let foto = '';
+    try {
+      const url = await sock.profilePictureUrl(W.ehGrupo(c.numero) ? c.numero : R.jidDe(c.numero), 'preview', 10000);
+      const bytes = url ? await baixarFoto(url) : null;
+      if (bytes && bytes.length && bytes.length < 40000) foto = 'data:image/jpeg;base64,' + bytes.toString('base64');
+    } catch (e) { /* sem foto, ou escondida */ }
+    // a conversa pode ter sido excluída enquanto isso: o update não cria de novo
+    await ref.update({ foto, fotoEm: agoraIso() });
+  }).catch(() => {}).then(() => { fotosNaFila.delete(ref.path); });
+  return filaDasFotos;
+}
+/** As conversas do mês que ainda não têm a foto (ao conectar). */
+async function fotosQueFaltam() {
+  if (!chaves.conversas) return;
+  const snap = await st.db.collection('solicitacoesEmail').where('ultimaEm', '>=', W.desdeDasConversas(new Date())).orderBy('ultimaEm', 'desc').limit(150).get();
+  for (const d of snap.docs) if (d.get('tipo') === 'whatsapp-conversa') pedirFoto(d.ref, d.data());
+}
+
+/** O link de meia hora de um arquivo, no mesmo lugar do abrir-do-drive.js (o Google apaga o que sobrar em um dia). */
+let guardarPorMeiaHora = async (nome, mime, buffer) => {
+  const balde = process.env.BUCKET_ABERTOS || 'entregas-2e5e2-abertos';
+  const chave = require('crypto').randomUUID();
+  const caminho = 'whatsapp/' + require('crypto').randomUUID();
+  const arquivo = require('firebase-admin/storage').getStorage().bucket(balde).file(caminho);
+  await arquivo.save(buffer, { resumable: false, metadata: { contentType: mime || 'application/octet-stream', contentDisposition: 'attachment; filename*=UTF-8\'\'' + encodeURIComponent(nome), cacheControl: 'private, max-age=0', metadata: { firebaseStorageDownloadTokens: chave } } });
+  setTimeout(() => { arquivo.delete({ ignoreNotFound: true }).catch(() => {}); }, 30 * 60000).unref();
+  return 'https://firebasestorage.googleapis.com/v0/b/' + balde + '/o/' + encodeURIComponent(caminho) + '?alt=media&token=' + chave;
+};
+const MAX_BAIXAR_BYTES = 25 * 1024 * 1024;
+
+/** O Baixar da conversa (tipo W.TIPO_DO_ARQUIVO_DA_CONVERSA, 08/12/2026): só para quem vê a conversa. */
+async function atenderArquivo(p) {
+  const c = await conversaDeQuemPede(p, p.conversa, p.mensagem);
+  const m = String(p.mensagem).startsWith('antiga|') ? await midiaAntiga(c, p) : (c.mensagens || []).map(x => x.midia).find(x => x && x.id === p.mensagem);
+  if (!m) throw new Error('não achei o arquivo na conversa');
+  const buffer = await arquivoDaMensagem(m);
+  return { status: 'concluido', concluidoEm: agoraIso(), url: await guardarPorMeiaHora(m.nome, m.mime, buffer) };
+}
+
+/**
+ * O arquivo de uma mensagem antiga, que está na conversa só pelo nome (08/12/2026: "nao consigo relogar pois estou em casa"):
+ * pede as mensagens daquela época ao celular do escritório (ele precisa estar com internet; o cliente não recebe nada). Elas
+ * chegam pelo messaging-history.set e o comHistorico completa a que já estava guardada. O pedido parte da mensagem seguinte
+ * que tem id; sem nenhuma, tenta só pela hora.
+ */
+const donosPedidos = new Map();
+let esperaDoCelular = 1000;
+async function midiaAntiga(c, p) {
+  const alvo = (c.mensagens || []).find(x => { const a = W.arquivoAntigo(x); return a && a.id === p.mensagem; });
+  if (!alvo) throw new Error('não achei o arquivo na conversa');
+  if (estado.situacao !== 'conectado' || !sock || typeof sock.fetchMessageHistory !== 'function') throw new Error('o WhatsApp do robô não está conectado');
+  const grupo = W.ehGrupo(String(c.numero));
+  const pelo = R.jidDe(c.numero);
+  const lid = grupo || !sock.signalRepository || !sock.signalRepository.lidMapping ? '' : await sock.signalRepository.lidMapping.getLIDForPN(pelo).catch(() => '');
+  if (lid) donosPedidos.set(String(lid), pelo);
+  if (c.jid && /@lid$/.test(String(c.jid))) donosPedidos.set(String(c.jid), pelo);
+  const jids = grupo ? [String(c.numero)] : [...new Set([c.jid, lid, pelo].filter(Boolean).map(String))].slice(0, 2);
+  const depois = (c.mensagens || []).filter(x => x.wid && x.em > alvo.em).sort((a, b) => a.em.localeCompare(b.em))[0];
+  for (const jid of jids) {
+    const key = depois ? Object.assign(chaveDaMensagem(c, depois), { remoteJid: jid }) : { id: '3EB0' + require('crypto').randomBytes(9).toString('hex').toUpperCase(), remoteJid: jid, fromMe: false };
+    await sock.fetchMessageHistory(50, key, Date.parse(depois ? depois.em : alvo.em) + (depois ? 0 : 60000));
+    for (let i = 0; i < 10; i++) {
+      await esperar(esperaDoCelular);
+      const agora = (await st.db.collection('solicitacoesEmail').doc(String(p.conversa)).get()).data() || {};
+      const veio = (agora.mensagens || []).find(x => x.midia && x.em === alvo.em && x.texto === alvo.texto);
+      if (veio) { st.log('whatsapp: o celular mandou um arquivo antigo'); return veio.midia; }
+    }
+  }
+  st.log('whatsapp: o celular não mandou o arquivo antigo (' + (depois ? 'com' : 'sem') + ' mensagem de referência, ' + jids.length + ' tentativa(s))');
+  throw new Error('o celular do escritório não mandou esse arquivo antigo. Veja se ele está com internet, ou leia o QR code de novo');
+}
+
+/**
+ * Quem pede vê esta conversa (e a mensagem, quando o pedido é sobre uma)? Devolve a conversa; senão, erro com o motivo. Desde
+ * 10/12/2026 cada um só mexe nos próprios protocolos e mensagens (core, whatsappVisao.ts); tudo, só quem responde todos.
+ */
+async function conversaDeQuemPede(p, id, mensagem) {
+  if (!st) throw naoLigado();
+  const uid = String(p.criadoPorUid || '');
+  const u = uid ? (await st.db.collection('usuarios').doc(uid).get()).data() : null;
+  if (!u || u.ativo === false || !Array.isArray(u.roles) || !u.roles.includes('staff')) throw new Error('só a equipe mexe nas conversas');
+  const c = (await st.db.collection('solicitacoesEmail').doc(String(id || '-')).get()).data();
+  if (!c || c.tipo !== 'whatsapp-conversa') throw new Error('não achei a conversa');
+  if (!W.respondeTodos(u.nome)) {
+    const vista = W.conversaDaPessoa(W.lerConversa(String(id), c), { uid, nome: String(u.nome || '') });
+    // o Aceitar de quem recebeu o pedido depois que um colega já aceitou: passa, para ouvir quem foi
+    if (!vista && !(p.acao === 'aceitar' && (c.pessoas || []).includes(uid))) throw new Error('essa conversa é de outra pessoa');
+    if (vista && mensagem && !W.veAMensagem(vista, String(mensagem))) throw new Error('essa mensagem é de outra pessoa');
+  }
+  return c;
+}
+const jidDaConversa = c => (W.ehGrupo(String(c.numero)) ? String(c.numero) : c.jid || R.jidDe(c.numero));
+const chaveDaMensagem = (c, m) => Object.assign({ id: m.wid, remoteJid: jidDaConversa(c), fromMe: m.de !== 'cliente' }, m.participante ? { participant: m.participante } : {});
+
+/** O arquivo de uma mensagem, buscado no WhatsApp. */
+async function arquivoDaMensagem(m) {
+  if (m.tamanho > MAX_BAIXAR_BYTES) throw new Error('o arquivo passa de 25 MB: use o celular');
+  if (estado.situacao !== 'conectado' || !sock) throw new Error('o WhatsApp do robô não está conectado');
+  try {
+    return await baixarMidia({ key: { id: m.id, remoteJid: m.jid, fromMe: !!m.minha }, message: { [m.tipo + 'Message']: {
+      url: 'https://mmg.whatsapp.net' + m.caminho, directPath: m.caminho, mediaKey: Buffer.from(m.chave, 'base64'), mimetype: m.mime, ...(m.hash ? { fileEncSha256: Buffer.from(m.hash, 'base64') } : {}) } } });
+  } catch (err) { st.log('whatsapp: não baixei um arquivo da conversa:', err.message); throw new Error('o WhatsApp não tem mais esse arquivo: veja no celular'); }
+}
+
+async function mensagemParaEncaminhar(p) {
+  const c = await conversaDeQuemPede(p, p.encaminhar.conversa, p.encaminhar.mensagem);
+  const m = (c.mensagens || []).find(x => x.wid === p.encaminhar.mensagem);
+  if (!m || m.apagada) throw new Error('não achei a mensagem para encaminhar');
+  return m.midia ? { arquivo: { nome: m.midia.nome, mime: m.midia.mime, buffer: await arquivoDaMensagem(m.midia) } } : { texto: String(m.texto) };
+}
+
+/** Muda as mensagens de uma conversa, uma gravação de cada vez. */
+function mudarConversa(id, mudar) {
+  const vai = filaDaConversa.then(async () => {
+    const ref = st.db.collection('solicitacoesEmail').doc(id);
+    const c = (await ref.get()).data();
+    const novo = c ? mudar(c) : null;
+    if (novo) await ref.update(novo);
+  });
+  filaDaConversa = vai.catch(err => { if (st) st.log('whatsapp: não mudei a conversa:', err.message); });
+  return vai;
+}
+const comMudanca = e => c => { const mensagens = W.comEvento(c.mensagens || [], e); return mensagens ? { mensagens, ultimaTexto: mensagens[mensagens.length - 1].texto.slice(0, 200) } : null; };
+
+/** A reação, o apagar e a edição feitos no celular, de um lado ou do outro. */
+async function aplicarEvento(m) {
+  const e = st && chaves.conversas ? W.eventoDaMensagem(m) : null;
+  if (!e) return;
+  let id = W.ehGrupo(e.jid) ? W.idDaConversa(e.jid) : '';
+  if (!id && /@s\.whatsapp\.net$/.test(e.jid)) id = W.idDaConversa(e.jid.split('@')[0].split(':')[0]);
+  if (id) await mudarConversa(id, comMudanca(e));
+}
+
+/** As mensagens dos grupos (08/12/2026): só guardadas, com quem escreveu; o robô não responde nem avisa ninguém. */
+const nomesDosGrupos = new Map();
+/** No grupo, o participante pode vir só pelo código (LID): o telefone dele, se o WhatsApp já contou ao robô. */
+async function comTelefone(m, donos) {
+  const p = String((m && m.key && m.key.participant) || '');
+  if (!/@lid$/.test(p) || (m.key && m.key.participantAlt)) return m;
+  const pn = (donos && donos.get(p)) || (sock && sock.signalRepository && sock.signalRepository.lidMapping ? await sock.signalRepository.lidMapping.getPNForLID(p).catch(() => '') : '');
+  return pn ? Object.assign({}, m, { key: Object.assign({}, m.key, { participantAlt: String(pn) }) }) : m;
+}
+
+async function guardarDoGrupo(m) {
+  const g = st && chaves.conversas ? W.mensagemDoGrupo(await comTelefone(m)) : null;
+  if (!g) return;
+  if (!nomesDosGrupos.has(g.jid)) nomesDosGrupos.set(g.jid, await Promise.resolve().then(() => sock.groupMetadata(g.jid)).then(x => String(x.subject || ''), () => ''));
+  await registrarNaConversa(g.jid, g.mensagem, null, '', nomesDosGrupos.get(g.jid), g.jid);
+}
+
+/** Reagir, apagar, editar e marcar como lida, pela conversa do nads (tipo W.TIPO_DA_ACAO). */
+async function atenderAcao(p) {
+  const c = await conversaDeQuemPede(p, p.conversa, p.mensagem);
+  if (estado.situacao !== 'conectado' || !sock) throw new Error('o WhatsApp do robô não está conectado');
+  if (!chaves.liberado && !numerosDeTeste().some(t => W.mesmoNumero(t, c.numero))) throw new Error('o WhatsApp do robô ainda não foi liberado para clientes');
+  const feito = { status: 'concluido', concluidoEm: agoraIso() };
+  const jid = jidDaConversa(c);
+  if (p.acao === 'lidas') {
+    const quantas = Math.min(Number(c.naoLidas) || 0, 50);
+    const novas = quantas ? (c.mensagens || []).filter(m => m.de === 'cliente' && m.wid).slice(-quantas) : [];
+    if (novas.length) await sock.readMessages(novas.map(m => chaveDaMensagem(c, m)));
+    await mudarConversa(String(p.conversa), () => ({ naoLidas: 0 }));
+    return feito;
+  }
+  if (p.acao === 'transferir' || p.acao === 'encerrar' || p.acao === 'aceitar') { await mudarOAtendimento(p, c); return feito; }
+  const m = (c.mensagens || []).find(x => x.wid && x.wid === p.mensagem);
+  if (!m || m.apagada) throw new Error('não achei a mensagem');
+  const key = chaveDaMensagem(c, m);
+  const evento = { alvo: m.wid, minha: true, quem: 'equipe', mudar: {} };
+  if (p.acao === 'reagir') {
+    evento.mudar.reacao = String(p.emoji || '').slice(0, 16);
+    await sock.sendMessage(jid, { react: { text: evento.mudar.reacao, key } });
+  } else if (p.acao === 'apagar') {
+    if (m.de === 'cliente') throw new Error('só dá para apagar o que o escritório mandou');
+    evento.mudar.apagada = true;
+    await sock.sendMessage(jid, { delete: key });
+  } else if (p.acao === 'editar') {
+    const texto = String(p.texto || '').trim().slice(0, 3000);
+    if (m.de !== 'equipe' || m.midia || !texto) throw new Error('essa mensagem não dá para editar');
+    if (Date.now() - Date.parse(m.em) > W.EDITAR_ATE_MS) throw new Error('o WhatsApp só deixa editar por 15 minutos');
+    evento.mudar.texto = texto;
+    await sock.sendMessage(jid, { text: m.por === 'Celular' ? texto : W.comNomeDaPessoa(texto, m.por || '', setorAberto(c)), edit: key });
+  } else if (p.acao === 'fixar' || p.acao === 'desafixar') {
+    // fixar no alto da conversa (09/12/2026), para os dois lados, por 7 dias
+    const fixa = p.acao === 'fixar';
+    await sock.sendMessage(jid, fixa ? { pin: key, type: 1, time: W.FIXAR_POR_S } : { pin: key, type: 2 });
+    evento.mudar.fixadaAte = fixa ? new Date(Date.now() + W.FIXAR_POR_S * 1000).toISOString() : '';
+  } else throw new Error('ação desconhecida');
+  await mudarConversa(String(p.conversa), comMudanca(evento));
+  return feito;
+}
+
+/**
+ * A empresa de verdade do número, para a conversa (08/12/2026: "pq ta com o nome torra torra?"): a empresa de teste só vale no
+ * autoatendimento, não no nome de quem conversa.
+ */
+const empresasDaConversa = numero => empresasDoNumero(numero, false);
+const ehOEscritorio = numero => W.mesmoNumero(W.NUMERO_DO_ESCRITORIO, String(numero));
+
+/** As outras empresas do mesmo número, além da que está na conversa. */
+async function outrasEmpresas(numero, codigo) {
+  if (!codigo || W.ehGrupo(String(numero))) return [];
+  return (await empresasDaConversa(numero)).filter(e => e.codigo !== codigo).map(e => ({ codigo: e.codigo, nome: e.nome }));
+}
+
+/** Quem responde a empresa no setor (os uids). */
+async function responsaveisDe(codigo, setor) {
+  const [cad] = await cadastrosDoCodigo(st.db, codigo, 1);
+  return W.quemResponde(await equipeDoNads(), setor, cad ? (cad.responsaveis || {})[setor] : '');
+}
+
+/**
+ * A resposta que saiu pelo celular ou pelo WhatsApp Web (08/12/2026): entra na conversa, tira a espera do balão, e o robô fica
+ * quieto com esse cliente como se ela tivesse saído pelo nads. De qualquer número, menos grupo.
+ */
+async function guardarDoCelular(m) {
+  const r = st && chaves.conversas ? W.lerMensagemMandada(m) : null;
+  if (!r || r.tipo === 'outro') return;
+  const empresas = await empresasDaConversa(r.numero);
+  const { mensagem } = W.mensagemDoHistorico(m) || {};
+  if (!mensagem) return;
+  gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, atendimentos[r.numero] || {}, { pessoa: { uid: W.PELO_CELULAR, em: Date.now() } }));
+  const atual = (await st.db.collection('solicitacoesEmail').doc(W.idDaConversa(r.numero)).get()).data();
+  await registrarNaConversa(r.numero, mensagem, atual && atual.codigo ? null : empresas[0] || null);
+}
+
+/** As conversas do celular, com ou sem cadastro (08/12/2026, "libera todas as conversas do contabil"); com os grupos. */
+async function trazerHistorico(h) {
+  // a trava (liberado) é do que sai: guardar o que já estava no celular não manda nada a ninguém
+  if (!st || !chaves.conversas) return;
+  const donos = new Map([...donosPedidos, ...(h.lidPnMappings || []).map(x => [String(x.lid), String(x.pn)])]);
+  // o nome de cada um na agenda do celular (ou no perfil)
+  const nomes = new Map();
+  for (const c of h.contacts || []) {
+    const jid = [c.phoneNumber, donos.get(String(c.id)), c.id].find(x => /@s\.whatsapp\.net$/.test(String(x || '')));
+    if (jid && (c.name || c.notify)) nomes.set(W.idDaConversa(String(jid).split('@')[0].split(':')[0]), String(c.name || c.notify));
+  }
+  for (const c of h.chats || []) if (c && W.ehGrupo(String(c.id)) && c.name) nomes.set(W.idDaConversa(String(c.id)), String(c.name));
+  const porConversa = new Map();
+  for (const m of h.messages || []) {
+    const jid = String((m && m.key && m.key.remoteJid) || '');
+    const g = W.mensagemDoGrupo(await comTelefone(m, donos));
+    if (g) {
+      // sem o nome no perfil, o da agenda do celular
+      const pn = String((g.mensagem.participante && donos.get(g.mensagem.participante)) || '').split('@')[0].split(':')[0];
+      if (pn && nomes.has(W.idDaConversa(pn)) && !(m && m.pushName)) g.mensagem.por = nomes.get(W.idDaConversa(pn));
+      const id = W.idDaConversa(g.jid);
+      if (!porConversa.has(id)) porConversa.set(id, { numero: g.jid, mensagens: [] });
+      porConversa.get(id).mensagens.push(g.mensagem);
+      continue;
+    }
+    const x = W.mensagemDoHistorico(donos.has(jid) ? Object.assign({}, m, { key: Object.assign({}, m.key, { remoteJidAlt: donos.get(jid) }) }) : m);
+    if (!x) continue;
+    const id = W.idDaConversa(x.numero);
+    if (!porConversa.has(id)) porConversa.set(id, { numero: x.numero, mensagens: [] });
+    porConversa.get(id).mensagens.push(x.mensagem);
+  }
+  let trouxe = 0;
+  for (const [id, c] of porConversa) {
+    const empresa = (await empresasDoNumero(c.numero, false))[0] || null;
+    const contato = contatoDe(c.numero);
+    const vai = filaDaConversa.then(async () => {
+      const ref = st.db.collection('solicitacoesEmail').doc(id);
+      const atual = (await ref.get()).data() || null;
+      const pessoas = empresa && !(atual && Array.isArray(atual.pessoas) && atual.pessoas.length) ? await responsaveisDe(empresa.codigo, 'contabil') : [];
+      const nova = W.comHistorico(atual, c.numero, c.mensagens, empresa, pessoas, (contato && contato.nome) || nomes.get(id) || '');
+      nova.outras = await outrasEmpresas(c.numero, nova.codigo);
+      await ref.set(nova);
+      pedirFoto(ref, nova);
+      trouxe++;
+    });
+    filaDaConversa = vai.catch(err => { if (st) st.log('whatsapp: não trouxe uma conversa antiga:', err.message); });
+    await filaDaConversa;
+  }
+  if ((h.messages || []).length) st.log('whatsapp: trouxe ' + trouxe + ' conversa(s) do celular (' + h.messages.length + ' mensagens lidas)');
+}
+
+/**
+ * O cliente espera uma pessoa (08/12/2026, "o responsavel pela empresa vai responder"): marca na conversa quem deve responder
+ * (esperaDe), e ela aparece no balão do nads dessa pessoa. opcoes: pessoa (o uid de quem já está conversando), codigo (a
+ * empresa do pedido) e semAviso (a tarefa já avisa no celular). Só o primeiro pedido avisa; o "ok" e o "obrigado" não contam.
+ */
+function esperarResposta(r, motivo, opcoes = {}) {
+  if (!chaves.conversas || simulacao.getStore() || (r.tipo === 'texto' && !motivo && W.ehOkOuObrigado(r.texto))) return Promise.resolve();
+  const vai = filaDaConversa.then(async () => {
+    const ref = st.db.collection('solicitacoesEmail').doc(W.idDaConversa(r.numero));
+    const c = (await ref.get()).data();
+    if (!c || (Array.isArray(c.esperaDe) && c.esperaDe.length)) return;
+    // a última coisa que foi a este número diz o setor; se foi uma resposta da equipe, continua com quem respondeu
+    const caminho = W.pedidoRespondido(conversas, r.numero, Date.now());
+    const ultimo = caminho ? (await st.db.doc(caminho).get()).data() || {} : {};
+    let uids = [opcoes.pessoa || (ultimo.origem === 'conversa' ? String(ultimo.criadoPorUid || '') : '')].filter(Boolean);
+    // com o protocolo aberto (10/12/2026), quem cuida dele
+    const aberto = W.lerAtendimento(c.atendimento);
+    if (!uids.length && aberto && aberto.status === 'aberto' && aberto.responsaveis.length) uids = aberto.responsaveis.slice();
+    if (!uids.length && !c.codigo && !opcoes.codigo && W.setorQueResponde(ultimo.origem) === 'contabil') { uids = W.quemCuidaDosSemCadastro(await equipeDoNads()); opcoes.semAviso = true; }
+    if (!uids.length) {
+      const setor = W.setorQueResponde(ultimo.origem);
+      uids = await responsaveisDe(opcoes.codigo || c.codigo, setor);
+    }
+    if (!uids.length) { st.log('whatsapp: ninguém para responder', c.empresa); return; }
+    await ref.update({ ...W.espera(uids), pessoas: W.pessoasDaConversa(c.pessoas, uids) });
+    if (!opcoes.semAviso) for (const uid of uids) avisarNoCelular(uid, { nome: c.empresa }, { motivo: motivo || c.ultimaTexto || 'mandou mensagem' }, false);
+  });
+  filaDaConversa = vai.catch(err => { if (st) st.log('whatsapp: não marquei quem responde:', err.message); });
+  return filaDaConversa;
+}
+
+/** A mensagem que chegou, na conversa do número (com ou sem cadastro; guardar não manda nada, então a trava não conta). */
+async function guardarNaConversa(r, agora, m) {
+  const empresas = await empresasDaConversa(r.numero);
   const conversa = atendimentos[r.numero] || null;
   const empresa = (conversa && conversa.empresa && empresas.find(e => e.codigo === conversa.empresa.codigo)) || empresas[0] || null;
-  if (!empresa) return;
-  const t = r.tipo === 'texto' ? r.texto : W.textoDaResposta(W.respostaParaGravar(r, new Date(agora).toISOString()));
-  await registrarNaConversa(r.numero, { de: 'cliente', texto: t || '(mensagem)', em: r.em || new Date(agora).toISOString() }, empresa);
+  const t = W.textoNaConversa(r);
+  const midia = W.midiaDaMensagem(m), cita = W.citacaoDa(m), encaminhada = W.foiEncaminhada(m), link = W.previaDoLink(m);
+  await registrarNaConversa(r.numero, { de: 'cliente', texto: t || '(mensagem)', em: r.em || new Date(agora).toISOString(), wid: r.id, ...(midia ? { midia } : {}), ...(cita ? { cita } : {}), ...(encaminhada ? { encaminhada } : {}), ...(link ? { link } : {}) }, empresa, '', String((m && m.pushName) || ''), String((m && m.key && m.key.remoteJid) || ''));
 }
 
 /**
@@ -568,7 +1106,7 @@ let transcrever = async (buffer, mime) => {
   }
   throw ultimo || new Error('nenhum modelo de transcrição disponível');
 };
-async function atenderAudio(m, r, agora) {
+async function atenderAudio(m, r, agora, comPessoa) {
   const teste = numerosDeTeste().some(t => W.mesmoNumero(t, r.numero));
   if (!chaves.liberado && !teste) return;
   // só de número de cliente (30/11/2026): o áudio de quem não está no cadastro nem é baixado
@@ -596,7 +1134,8 @@ async function atenderAudio(m, r, agora) {
   if (!t) return;
   st.log('whatsapp: áudio de', R.numeroFormatado(r.numero), 'transcrito (' + t.length + ' letras)');
   if (chaves.conversas) registrarNaConversa(r.numero, { de: 'cliente', texto: '(áudio, transcrito) ' + t, em: new Date(agora).toISOString() });
-  await atender(Object.assign({}, r, { tipo: 'texto', texto: t }), agora);
+  // com uma pessoa na conversa, ela lê a transcrição e responde
+  if (!comPessoa) await atender(Object.assign({}, r, { tipo: 'texto', texto: t }), agora);
 }
 
 /** A mídia da mensagem (o PDF, a foto) em bytes, pela Baileys. O teste troca por uma de mentira. */
@@ -607,12 +1146,18 @@ let baixarMidia = async m => baileys.downloadMediaMessage(m, 'buffer', {}, { log
  * (enviosSecretario + partes; o robo/envios-do-nads.js grava). Só de número do cadastro (ou de teste, como a empresa de
  * teste); a resposta a um Mandei (o último pedido a este número) entra no ticket. Uma confirmação a cada 2 minutos.
  */
-async function guardarArquivo(m, r, agora) {
-  const teste = numerosDeTeste().some(t => W.mesmoNumero(t, r.numero));
+/** quieto: uma pessoa está na conversa; o arquivo vai para o Drive, mas o robô não responde (09/12/2026) */
+async function guardarArquivo(m, r, agora, quieto) {
+  const teste = deTeste(r.numero);
   if (!chaves.liberado && !teste) return;
+  // o número do próprio escritório não é cliente (09/12/2026: a foto que a equipe encaminhou foi para a pasta da empresa de
+  // teste, "nao faz sentido"); o celular de teste continua guardando na empresa de teste
+  if (ehOEscritorio(r.numero)) return;
   const empresas = await empresasDoNumero(r.numero, teste);
   const conversa = atendimentos[r.numero] || null;
-  const empresa = (conversa && conversa.empresa && empresas.find(e => e.codigo === conversa.empresa.codigo)) || (empresas.length === 1 ? empresas[0] : null);
+  // com mais de uma empresa no número, a escolhida no menu só vale por um dia (09/12/2026): depois, a equipe confere
+  const escolhida = conversa && conversa.empresa && (empresas.length === 1 || agora - (conversa.menuEm || 0) < 864e5) ? empresas.find(e => e.codigo === conversa.empresa.codigo) : null;
+  const empresa = escolhida || (empresas.length === 1 ? empresas[0] : null);
   if (!empresa) {
     // número fora do cadastro (fica só no celular) ou em mais de uma empresa (a equipe confere: o arquivo não vai para a pasta errada)
     if (empresas.length > 1) await avisarAEquipe(empresas[0], r, 'mandou um arquivo (' + (r.arquivo || r.tipo) + ') e o número está em mais de uma empresa');
@@ -647,7 +1192,7 @@ async function guardarArquivo(m, r, agora) {
   guardarJson(ARQUIVO_DO_ATENDIMENTO, atendimentos, 'o autoatendimento');
   contar({ tipo: 'arquivo' });
   st.log('whatsapp: arquivo de ' + empresa.nome + ' para o Drive' + (ticketDoMandei ? ' (Mandei)' : '') + ': ' + nome);
-  if (confirmar) await enviar(r.numero, { text: W.textoDoArquivoRecebido(nome, !!ticketDoMandei) }, true);
+  if (confirmar && !quieto) await enviar(r.numero, { text: W.textoDoArquivoRecebido(nome, !!ticketDoMandei) }, true);
 }
 
 /** A resposta vai para o último pedido mandado a este número (7 dias), até MAX_RESPOSTAS_POR_PEDIDO. */
@@ -677,6 +1222,13 @@ async function empresasDoNumero(numero, teste) {
     const casa = teste ? !!chaves.empresaDeTeste && codigo === chaves.empresaDeTeste : W.mesmoNumero(W.numeroDoWhatsapp(c.telefone), numero);
     if (casa) lista.push({ codigo, nome: String(c.nome || '').trim() || 'Cliente ' + codigo, clienteId: d.id });
   });
+  // o contato registrado com a empresa vale como o telefone do cadastro, e a empresa dele vem na frente
+  const contato = teste ? null : contatoDe(numero);
+  for (const x of ((contato && contato.empresas) || []).slice().reverse()) {
+    const ja = lista.findIndex(e => e.codigo === x.codigo);
+    if (ja >= 0) lista.unshift(lista.splice(ja, 1)[0]);
+    else snap.forEach(d => { const c = d.data() || {}; if (String(c.codigoOrigem || '').trim() === x.codigo) lista.unshift({ codigo: x.codigo, nome: String(c.nome || '').trim() || x.nome, clienteId: d.id }); });
+  }
   return lista.slice(0, 9);
 }
 
@@ -703,8 +1255,215 @@ let perguntarAoClaude = async pergunta => {
   }
 };
 
-/** O pedido para falar com a equipe (o 4, o "não entendi" 2x, ou o Claude chamando): fica na fila como whatsapp-recebida. */
-async function avisarAEquipe(e, r, oque, itens = []) {
+// ---------- o atendimento com protocolo (10/12/2026, core whatsappProtocolo.ts) ----------
+// "vamos usar um numero so para o contabil e fiscal, entao precisamos montar um sistema de encaminhamento e protocolo" (o
+// dono; "dp tambem"): o cliente escolhe o setor no menu, o robô abre o protocolo e avisa quem cuida dele na empresa.
+
+/** O próximo número de protocolo: o contador (config/whatsappProtocolo) numa transação, um por ano. */
+async function novoProtocolo() {
+  const ref = st.db.collection('config').doc(W.CONTADOR_DO_PROTOCOLO);
+  return st.db.runTransaction(async tx => {
+    const s = await tx.get(ref);
+    const p = W.proximoProtocolo(s.exists ? s.data() : null, new Date());
+    tx.set(ref, p.contador, { merge: true });
+    return p.protocolo;
+  });
+}
+
+/** Quem recebe o atendimento do setor na empresa (o responsável do cadastro; sem ele, o setor inteiro). */
+async function quemRecebe(codigo, setor) {
+  const [cad] = await cadastrosDoCodigo(st.db, codigo, 1);
+  return W.quemRecebeOAtendimento(await equipeDoNads(), setor, cad ? (cad.responsaveis || {})[setor] : '');
+}
+
+/** Os nomes de quem cuida, para o cliente (até 2; o setor inteiro fica "a equipe"). */
+async function nomesDe(uids) {
+  if (!uids.length || uids.length > 2) return [];
+  const equipe = await equipeDoNads();
+  return uids.map(u => (equipe.find(p => p.uid === u) || {}).nome).filter(Boolean).map(String);
+}
+
+/** O setor quando o cliente não escolheu (o "não entendi" 2x, o Claude): o da última coisa que foi a ele; sem ela, o Contábil. */
+async function setorDeduzido(numero) {
+  const caminho = W.pedidoRespondido(conversas, numero, Date.now());
+  const ultimo = caminho ? (await st.db.doc(caminho).get()).data() || {} : {};
+  return W.setorQueResponde(ultimo.origem);
+}
+
+/**
+ * Abre o atendimento com protocolo do número (ou retoma o aberto: o mesmo setor avisa de novo; outro setor encaminha, com o
+ * mesmo número; `pessoas`: os uids de quem o cliente pediu pelo nome), grava na conversa quem cuida e avisa no celular. Devolve { atendimento, texto, setor, uids } (o texto ao
+ * cliente: quem chama manda) ou null sem a conversa guardada (a chave conversas desligada): aí fica o aviso de antes.
+ */
+async function abrirAtendimento(e, r, { setor, naoEntendi = false, motivo = '', pessoas = [] } = {}) {
+  if (!chaves.conversas) return null;
+  const id = W.idDaConversa(r.numero);
+  const ref = st.db.collection('solicitacoesEmail').doc(id);
+  const doc = (await ref.get()).data();
+  if (!doc) return null;
+  const atual = W.lerAtendimento(doc.atendimento);
+  // sem saber o setor, o atendimento aberto fica onde está (10/12/2026: ia sempre para o Contábil)
+  const s = W.ehSetor(setor) ? setor : atual && atual.status === 'aberto' ? atual.setor : await setorDeduzido(r.numero).catch(() => 'contabil');
+  const agora = new Date();
+  const fora = W.foraDoHorario(agora.getTime());
+  const quem = async () => (pessoas.length ? pessoas.slice() : quemRecebe(e.codigo, s));
+  // quem cuida já é quem o cliente pediu?
+  const comQuemPediu = a => !pessoas.length || (a.responsaveis.length > 0 && a.responsaveis.every(u => pessoas.includes(u)));
+  let atendimento;
+  let texto;
+  if (atual && atual.status === 'aberto' && atual.setor === s && comQuemPediu(atual)) {
+    // o mesmo setor de novo: continua com quem já cuida (pode ter sido passado a uma pessoa)
+    atendimento = atual.responsaveis.length ? atual : Object.assign({}, atual, { responsaveis: await quem() });
+    texto = W.textoDoProtocoloAberto({ protocolo: atual.protocolo, setor: s, nomes: await nomesDe(atendimento.responsaveis), fora, jaAberto: true });
+  } else if (atual && atual.status === 'aberto') {
+    const uids = await quem();
+    atendimento = W.atendimentoEncaminhado(atual, s, uids, agora, 'cliente');
+    texto = W.textoDoEncaminhado(atual.protocolo, s, await nomesDe(uids));
+  } else {
+    const uids = await quem();
+    atendimento = W.atendimentoAberto(await novoProtocolo(), s, uids, agora);
+    texto = W.textoDoProtocoloAberto({ protocolo: atendimento.protocolo, setor: s, nomes: await nomesDe(uids), fora, naoEntendi });
+  }
+  const uids = atendimento.responsaveis;
+  await mudarConversa(id, c => {
+    // o encerrado vai para os antigos quando um novo abre
+    const antes = W.lerAtendimento(c.atendimento);
+    const antigos = antes && antes.status === 'encerrado' && antes.protocolo !== atendimento.protocolo
+      ? [antes].concat(Array.isArray(c.atendimentos) ? c.atendimentos : []).slice(0, W.MAX_ATENDIMENTOS_ANTIGOS) : (Array.isArray(c.atendimentos) ? c.atendimentos : []);
+    return Object.assign({ atendimento, atendimentos: antigos, pessoas: W.pessoasDaConversa(c.pessoas, uids) }, uids.length ? W.espera(uids) : {});
+  });
+  for (const uid of uids) avisarNoCelular(uid, { nome: e.nome }, { motivo: 'Protocolo ' + atendimento.protocolo + ' (' + W.NOME_DO_SETOR[s] + ')' + (motivo ? ': ' + motivo : '') }, false);
+  st.log('whatsapp: protocolo ' + atendimento.protocolo + ' de ' + e.nome + ' com o ' + W.NOME_DO_SETOR[s] + ' (' + uids.length + ' pessoa(s))');
+  return { atendimento, texto, setor: s, uids };
+}
+
+/**
+ * Transferir (para outro setor, ou para uma pessoa dele) e encerrar, pela conversa do nads (10/12/2026). O cliente é avisado;
+ * no encerramento, com a chave avaliacao, vem a pesquisa de satisfação (a nota fica no atendimento).
+ */
+async function mudarOAtendimento(p, c) {
+  const a = W.lerAtendimento(c.atendimento);
+  if (!a || a.status !== 'aberto') throw new Error('a conversa não tem atendimento aberto');
+  const id = String(p.conversa);
+  const por = String(p.criadoPor || 'Equipe').slice(0, 80);
+  const agora = new Date();
+  if (p.acao === 'aceitar') {
+    // o pedido na tela (10/12/2026): quem aceita passa a cuidar sozinho e o cliente fica sabendo
+    const uid = String(p.criadoPorUid || '');
+    if (!uid) throw new Error('não sei quem aceitou');
+    if (a.aceitoPor) {
+      if (a.aceitoPor.uid === uid) return;
+      throw new Error((a.aceitoPor.nome || 'outra pessoa') + ' já aceitou este atendimento');
+    }
+    await mudarConversa(id, x => Object.assign({ atendimento: W.atendimentoAceito(a, { uid, nome: por }, agora), pessoas: W.pessoasDaConversa(x.pessoas, [uid]) }, W.espera([uid])));
+    await tarefaDoProtocolo(a.protocolo, { uid, por });
+    const pode = chaves.liberado || numerosDeTeste().some(t => W.mesmoNumero(t, c.numero));
+    if (pode) await emOrdem(() => enviar(c.numero, { text: W.textoDoAceito(a.protocolo, a.setor, por) }, true));
+    st.log('whatsapp: protocolo ' + a.protocolo + ' aceito por ' + por);
+    return;
+  }
+  if (p.acao === 'transferir') {
+    if (!W.ehSetor(p.setor)) throw new Error('setor inválido');
+    let uids;
+    if (p.pessoa) {
+      const u = (await equipeDoNads()).find(x => x.uid === String(p.pessoa) && x.ativo !== false);
+      if (!u) throw new Error('não achei essa pessoa na equipe');
+      uids = [u.uid];
+    } else uids = await quemRecebe(c.codigo, p.setor);
+    const novo = W.atendimentoEncaminhado(a, p.setor, uids, agora, por);
+    await mudarConversa(id, x => Object.assign({ atendimento: novo, pessoas: W.pessoasDaConversa(x.pessoas, uids) }, W.espera(uids)));
+    await tarefaDoProtocolo(a.protocolo, { uid: uids[0], por });
+    const nomes = await nomesDe(uids);
+    await emOrdem(() => enviar(c.numero, { text: W.textoDoEncaminhado(a.protocolo, p.setor, nomes) }, true));
+    for (const uid of uids) avisarNoCelular(uid, { nome: c.empresa }, { motivo: 'Protocolo ' + a.protocolo + ' passado por ' + por }, false);
+    st.log('whatsapp: protocolo ' + a.protocolo + ' passado para o ' + W.NOME_DO_SETOR[p.setor] + ' por ' + por);
+    return;
+  }
+  await encerrarOAtendimento(id, c, a, agora, por, 'equipe');
+}
+
+/**
+ * A tarefa do Início acompanha o protocolo (10/12/2026, "ta chamando sempre a mesma pessoa"): passa para quem cuida agora
+ * (`uid`) ou conclui com o encerramento (`encerradoPor`). Sem a tarefa, ou com erro, nada: o atendimento não depende dela.
+ */
+async function tarefaDoProtocolo(protocolo, { uid = '', por = '', encerradoPor = '' }) {
+  if (!chaves.tarefaDaEquipe) return;
+  try {
+    const ref = st.db.collection('nadsTarefasDelegadas').doc(W.idDaTarefaDoProtocolo(protocolo));
+    const t = (await ref.get()).data();
+    if (!t) return;
+    const em = agoraIso();
+    const mais = (quem, texto) => (Array.isArray(t.historico) ? t.historico : []).concat({ por: quem, em, texto });
+    if (encerradoPor) {
+      if (t.status === 'concluida' || t.status === 'cancelada') return;
+      // a resposta já foi pela conversa, e a nota é a do protocolo: a tarefa concluída não manda mais nada ao cliente
+      await ref.update({ status: 'concluida', concluidaEm: em, atualizadaEm: em, 'whatsapp.resposta': 'nao', historico: mais(encerradoPor, 'Encerrou o atendimento ' + protocolo + ' no WhatsApp') });
+      return;
+    }
+    const u = (await equipeDoNads()).find(x => x.uid === uid);
+    if (!u || (t.responsavel && t.responsavel.uid === uid)) return;
+    const responsavel = { uid, nome: String(u.nome || '') };
+    await ref.update({ responsavel, pessoas: W.pessoasDaTarefa(Object.assign({}, t, { responsavel })), atualizadaEm: em, historico: mais(por || 'Robô', 'O atendimento ' + protocolo + ' ficou com ' + responsavel.nome) });
+  } catch (err) { st.log('whatsapp: não mexi na tarefa do protocolo', protocolo, '-', err.message); }
+}
+
+/** O setor do atendimento aberto da conversa ('Contábil'; '' sem atendimento aberto), para a assinatura. */
+function setorAberto(c) {
+  const a = c ? W.lerAtendimento(c.atendimento) : null;
+  return a && a.status === 'aberto' ? W.NOME_DO_SETOR[a.setor] : '';
+}
+
+/** A resposta pela conversa sem o Aceitar: a pessoa assume o atendimento em silêncio. */
+async function aceitarSemAvisar(id, uid, nome) {
+  await mudarConversa(id, c => {
+    const a = W.lerAtendimento(c.atendimento);
+    return a && a.status === 'aberto' && !a.aceitoPor ? { atendimento: W.atendimentoAceito(a, { uid, nome }, new Date()) } : null;
+  });
+  const agora = W.lerAtendimento(((await st.db.collection('solicitacoesEmail').doc(id).get()).data() || {}).atendimento);
+  if (agora) await tarefaDoProtocolo(agora.protocolo, { uid, por: nome });
+}
+
+/** Encerra o protocolo, avisa o cliente e (encerrado pela equipe, com a chave avaliacao) pergunta a nota. */
+async function encerrarOAtendimento(id, c, a, agora, por, motivo) {
+  const novo = W.atendimentoEncerrado(a, agora, por, motivo);
+  await mudarConversa(id, () => Object.assign({ atendimento: novo }, W.espera([])));
+  // encerrado, a conversa volta para o robô na hora (10/12/2026: ele ficava até 4 h quieto, como se a pessoa ainda atendesse)
+  const daPessoa = Object.keys(atendimentos).filter(n => atendimentos[n] && atendimentos[n].pessoa && W.mesmoNumero(n, c.numero));
+  for (const n of daPessoa) delete atendimentos[n].pessoa;
+  if (daPessoa.length) guardarJson(ARQUIVO_DO_ATENDIMENTO, atendimentos, 'o autoatendimento');
+  await tarefaDoProtocolo(a.protocolo, { encerradoPor: motivo === 'equipe' ? por : 'Robô' });
+  st.log('whatsapp: protocolo ' + a.protocolo + ' encerrado (' + (motivo === 'equipe' ? 'por ' + por : 'sem resposta') + ')');
+  const pode = estado.situacao === 'conectado' && sock && (chaves.liberado || numerosDeTeste().some(t => W.mesmoNumero(t, c.numero)));
+  if (!pode) return;
+  await emOrdem(() => enviar(c.numero, { text: W.textoDoEncerrado(a.protocolo, motivo) }, true));
+  if (motivo === 'equipe' && chaves.avaliacao) {
+    const empresa = String(c.empresa || '');
+    await emOrdem(() => enviar(c.numero, { text: W.perguntaDaAvaliacao(empresa) }, true));
+    atendimentos[c.numero] = Object.assign({}, W.CONVERSA_NOVA, atendimentos[c.numero] || {}, { aguardandoNota: { conversa: id, protocolo: a.protocolo, empresa, em: agora.getTime() } });
+    guardarJson(ARQUIVO_DO_ATENDIMENTO, atendimentos, 'o autoatendimento');
+  }
+}
+
+/** Os protocolos abertos sem resposta do cliente há 3 dias se encerram sozinhos (no relógio dos avisos, a cada 30 min). */
+async function rodarEncerramentos(agora) {
+  if (!st || !chaves.conversas || !chaves.equipe || estado.situacao !== 'conectado') return 0;
+  const snap = await st.db.collection('solicitacoesEmail').where('atendimento.status', '==', 'aberto').limit(50).get();
+  let n = 0;
+  for (const d of snap.docs) {
+    const c = d.data() || {};
+    const a = W.lerAtendimento(c.atendimento);
+    if (!W.deveEncerrarSozinho(a, Array.isArray(c.mensagens) ? c.mensagens : [], agora)) continue;
+    await encerrarOAtendimento(d.id, c, a, new Date(agora), 'robô', 'sem-resposta').catch(err => st.log('whatsapp: não encerrei o protocolo', a.protocolo, '-', err.message));
+    n++;
+  }
+  return n;
+}
+
+/**
+ * O pedido para falar com a equipe (o 4, o "não entendi" 2x, ou o Claude chamando): fica na fila como whatsapp-recebida.
+ * Com o protocolo (`p`: { atendimento, setor, uids }), quem cuida já foi marcado e avisado: a tarefa vai ao primeiro deles.
+ */
+async function avisarAEquipe(e, r, oque, itens = [], p = null) {
   const resumo = itens.length ? itens.join('; ') : String(oque);
   // a chave equipe desligada (30/11/2026): ninguém é avisado (o cliente já recebeu o WhatsApp do escritório)
   if (!chaves.equipe) { naSimulacao({ tipo: 'nota', texto: 'A chave Passar para a equipe está desligada: ninguém seria avisado (' + resumo.slice(0, 200) + ').' }); return; }
@@ -713,12 +1472,14 @@ async function avisarAEquipe(e, r, oque, itens = []) {
   await st.db.collection('solicitacoesEmail').add({
     tipo: 'whatsapp-recebida', status: 'recebida', origem: 'autoatendimento', pedeEscritorio: true, numero: r.numero, codigo: e.codigo,
     clienteId: e.clienteId, clienteNome: e.nome, empresa: e.nome, ultimaResposta: resumo.slice(0, 300), respondidoEm: agora,
-    criadoEm: agora, criadoPor: 'robô',
+    criadoEm: agora, criadoPor: 'robô', ...(p ? { protocolo: p.atendimento.protocolo, setor: p.setor } : {}),
   });
   st.log('whatsapp: ' + e.nome + ' pediu para falar com o escritório');
   contar({ tipo: 'pedido', empresa: e.nome, motivo: String(oque) });
+  if (!p) await esperarResposta(r, resumo, { codigo: e.codigo, semAviso: !!chaves.tarefaDaEquipe });
   // a tarefa só com a chave (30/11/2026); sem ela, fica o registro em Respostas
-  if (chaves.tarefaDaEquipe) await criarTarefaDaEquipe(e, r, oque, itens).catch(err => st.log('whatsapp: não criei a tarefa da equipe de', e.nome, '-', err.message));
+  const motivo = p ? 'Protocolo ' + p.atendimento.protocolo + ' (' + W.NOME_DO_SETOR[p.setor] + '): ' + oque : oque;
+  if (chaves.tarefaDaEquipe) await criarTarefaDaEquipe(e, r, motivo, itens, p).catch(err => st.log('whatsapp: não criei a tarefa da equipe de', e.nome, '-', err.message));
 }
 
 /**
@@ -733,10 +1494,10 @@ function avisarNoCelular(uid, e, d, novoPedido) {
     .catch(err => st.log('whatsapp: não avisei no celular -', err.message));
 }
 
-async function criarTarefaDaEquipe(e, r, oque, itens = []) {
+async function criarTarefaDaEquipe(e, r, oque, itens = [], p = null) {
   const db = st.db;
   const agora = Date.now();
-  const ref = db.collection('nadsTarefasDelegadas').doc(W.idDaTarefaDoWhatsapp(String(e.codigo), agora));
+  const ref = db.collection('nadsTarefasDelegadas').doc(p ? W.idDaTarefaDoProtocolo(p.atendimento.protocolo) : W.idDaTarefaDoWhatsapp(String(e.codigo), agora));
   const existe = await ref.get();
   if (existe.exists) {
     // o segundo pedido do dia (30/11/2026): entra na mesma tarefa, com a hora; a já concluída (ou cancelada) volta a pendente
@@ -748,7 +1509,9 @@ async function criarTarefaDaEquipe(e, r, oque, itens = []) {
     if (t.whatsapp && t.whatsapp.numero) Object.assign(mudar, { 'whatsapp.resposta': 'pendente', 'whatsapp.respostaDesde': new Date(agora).toISOString() });
     await ref.update(mudar);
     st.log('whatsapp: novo pedido na tarefa #' + (t.numero || '?') + ' (' + e.nome + ')');
-    avisarNoCelular(t.responsavel && t.responsavel.uid, e, { motivo: String(oque), itens }, true);
+    // com o protocolo, quem cuida já foi avisado; se mudou (pediu outro setor, outra pessoa), a tarefa vai junto
+    if (p && p.uids.length && !p.uids.includes(t.responsavel && t.responsavel.uid)) await tarefaDoProtocolo(p.atendimento.protocolo, { uid: p.uids[0] });
+    if (!p) avisarNoCelular(t.responsavel && t.responsavel.uid, e, { motivo: String(oque), itens }, true);
     return true;
   }
   const equipe = (await db.collection('usuarios').get()).docs.map(d => Object.assign({ uid: d.id }, d.data())).filter(u => u.ativo !== false && u.nome);
@@ -756,10 +1519,12 @@ async function criarTarefaDaEquipe(e, r, oque, itens = []) {
   const codigo = Number(e.codigo);
   let nomeResp = '';
   if (Number.isFinite(codigo)) {
-    const cad = await db.collection('cadastro').where('codigo', '==', codigo).limit(1).get().catch(() => null);
-    nomeResp = cad && !cad.empty ? String(((cad.docs[0].data() || {}).responsaveis || {}).contabil || '') : '';
+    const [cad] = await cadastrosDoCodigo(db, codigo, 1);
+    nomeResp = cad ? String((cad.responsaveis || {}).contabil || '') : '';
   }
-  const u = (nomeResp && equipe.find(x => W.chaveDoNome(x.nome) === W.chaveDoNome(nomeResp) && (x.departamento === 'contabil' || (x.roles || []).includes('contabil')))) || diretor;
+  // com o protocolo, a tarefa vai a quem cuida dele no setor escolhido (10/12/2026)
+  const u = (p && p.uids.length && equipe.find(x => x.uid === p.uids[0]))
+    || (nomeResp && equipe.find(x => W.chaveDoNome(x.nome) === W.chaveDoNome(nomeResp) && (x.departamento === 'contabil' || (x.roles || []).includes('contabil')))) || diretor;
   if (!u) { st.log('whatsapp: ninguém para receber a tarefa de', e.nome); return false; }
   const ultima = await db.collection('nadsTarefasDelegadas').orderBy('numero', 'desc').limit(1).get();
   const numero = (Number(ultima.empty ? 0 : ultima.docs[0].get('numero')) || 0) + 1;
@@ -769,11 +1534,34 @@ async function criarTarefaDaEquipe(e, r, oque, itens = []) {
   delete campos.id;
   // o número que pediu (28/11/2026): com a chave avaliacao, ao concluir a tarefa o robô pergunta a nota (rodarAvaliacoes)
   // a resposta da tarefa (30/11/2026): fica pendente até a tarefa ser concluída (com ou sem a resposta ao cliente)
-  campos.whatsapp = Object.assign({ numero: r.numero, resposta: 'pendente', respostaDesde: new Date(agora).toISOString() }, chaves.avaliacao ? { avaliacao: 'pendente' } : {});
+  campos.whatsapp = Object.assign({ numero: r.numero, resposta: 'pendente', respostaDesde: new Date(agora).toISOString() }, chaves.avaliacao && !p ? { avaliacao: 'pendente' } : {});   // com o protocolo, a nota é pedida no encerramento dele
   try { await ref.create(campos); } catch (err) { if (err.code !== 6) throw err; return false; }
   st.log('whatsapp: tarefa #' + numero + ' para ' + u.nome + ' (' + e.nome + ')');
-  avisarNoCelular(u.uid, e, { motivo: String(oque), itens }, false);
+  if (!p) avisarNoCelular(u.uid, e, { motivo: String(oque), itens }, false);
   return true;
+}
+
+/**
+ * Falar com o Fiscal, o Contábil ou o DP (o menu, ou o 2º "não entendi"; 10/12/2026): com a chave equipe, abre o protocolo e
+ * manda o número ao cliente; sem a conversa guardada, o aviso de antes. Sem a chave, o passo já mandou o cliente chamar o
+ * escritório.
+ */
+async function falarComOSetor(acao, r) {
+  const e = acao.empresa;
+  const oque = 'pediu para falar com ' + (acao.nome || (acao.setor ? 'o ' + W.NOME_DO_SETOR[acao.setor] : 'o escritório'));
+  if (!chaves.equipe) { await avisarAEquipe(e, r, oque); return; }
+  const agora = Date.now();
+  if (simulacao.getStore()) {
+    // no simulador nada é gravado: o texto mostra como seria, com um número de exemplo
+    const s = acao.setor || 'contabil';
+    await enviar(r.numero, { text: W.textoDoProtocoloAberto({ protocolo: new Date(agora).getUTCFullYear() + '-000000', setor: s, nomes: acao.nome ? [acao.nome] : [], fora: W.foraDoHorario(agora), naoEntendi: !!acao.naoEntendi }) }, true);
+    await avisarAEquipe(e, r, oque);
+    return;
+  }
+  const p = await abrirAtendimento(e, r, { setor: acao.setor, naoEntendi: !!acao.naoEntendi, motivo: oque, pessoas: acao.pessoas || [] })
+    .catch(err => { st.log('whatsapp: não abri o protocolo de', e.nome, '-', err.message); return null; });
+  await enviar(r.numero, { text: p ? p.texto : acao.naoEntendi ? W.textoNaoEntendiEquipe(agora) : W.textoDoEscritorio(agora) }, true);
+  await avisarAEquipe(e, r, oque, [], p);
 }
 
 /** Manda os arquivos (cada um baixado na hora); a legenda vai no primeiro. Devolve quantos foram. */
@@ -880,7 +1668,7 @@ async function extrasDaEmpresa(e) {
  * enviado e a pasta do Drive), manda ao Claude com as últimas falas, confere a resposta (só códigos da lista) e manda o
  * texto e os arquivos. false = o Claude não respondeu direito: quem chamou segue com o menu.
  */
-async function escreverComOClaude(r, empresa, guardada, agora) {
+async function escreverComOClaude(r, empresa, guardada, agora, daEquipe) {
   const citados = W.mesesCitados(r.texto, agora);
   const achados = {};
   const grupos = [];
@@ -901,7 +1689,7 @@ async function escreverComOClaude(r, empresa, guardada, agora) {
     }));
   }
   const historico = (guardada && guardada.historico) || [];
-  const saida = await perguntarAoClaude(W.conversaParaOClaude({ empresa: empresa.nome, agora, documentos, historico, recebido: r.texto, informacoes: extras ? extras.informacoes : [] })).catch(() => null);
+  const saida = await perguntarAoClaude(W.conversaParaOClaude({ empresa: empresa.nome, agora, documentos, historico, recebido: r.texto, informacoes: extras ? extras.informacoes : [], daEquipe: !!daEquipe })).catch(() => null);
   const resp = W.respostaDoEscritor(saida, documentos);
   if (!resp) return false;
   // o pedido que a equipe precisa fazer (28/11/2026, item 6): com a chave chamados, vira chamado na Área do Cliente; sem a
@@ -924,10 +1712,50 @@ async function escreverComOClaude(r, empresa, guardada, agora) {
     if (a) mandou += await mandarArquivos(r.numero, [{ id: d.id, nome: d.nome, nomeNoWhatsapp: W.nomeParaOCliente(d, empresa.nome) }], a.baixar, '');
   }
   if (chamaAEquipe) {
-    await avisarAEquipe(empresa, r, resp.chamado ? 'pediu (' + resp.chamado.tipo + '): ' + resp.chamado.texto : 'o cliente escreveu: ' + r.texto, itens);
+    const oque = resp.chamado ? 'pediu (' + resp.chamado.tipo + '): ' + resp.chamado.texto : 'o cliente escreveu: ' + r.texto;
+    // o protocolo (10/12/2026): no setor da última coisa que foi ao cliente; a linha com o número vai logo depois
+    const p = chaves.equipe && !simulacao.getStore()
+      ? await abrirAtendimento(empresa, r, { setor: W.setorDoAssunto(r.texto + ' ' + itens.join(' ')) || resp.setor, motivo: itens.join('; ') || oque }).catch(err => { st.log('whatsapp: não abri o protocolo de', empresa.nome, '-', err.message); return null; })
+      : null;
+    if (p) await enviar(r.numero, { text: W.linhaDoProtocolo(p.atendimento.protocolo, p.setor, await nomesDe(p.uids)) }, true);
+    await avisarAEquipe(empresa, r, oque, itens, p);
   }
   st.log('whatsapp: o Claude respondeu a ' + empresa.nome + (simulacao.getStore() ? ' na simulação' : '') + ' (' + mandou + ' arquivo(s)' + (chamado === 'aberto' ? ', abriu um chamado' : resp.equipe || resp.chamado ? ', chamou a equipe' : '') + ')');
   return true;
+}
+
+/**
+ * A pessoa passou a pergunta do cliente para a IA (tipo W.TIPO_DA_IA, 08/12/2026, o balão do nads): o Claude responde as
+ * últimas mensagens dele, com os documentos, e a conversa volta para o robô. Se ele não responder, a espera fica como estava.
+ */
+async function atenderComAIa(p) {
+  if (!st) throw naoLigado();
+  if (!chaves.ia) throw new Error('a chave Entender com o Claude do escritório está desligada (Ajustes › WhatsApp)');
+  const u = p.criadoPorUid ? (await st.db.collection('usuarios').doc(String(p.criadoPorUid)).get()).data() : null;
+  if (!u || u.ativo === false || !Array.isArray(u.roles) || !u.roles.includes('staff')) throw new Error('só a equipe passa a conversa para a IA');
+  const ref = st.db.collection('solicitacoesEmail').doc(String(p.conversa || '-'));
+  const c = (await ref.get()).data();
+  if (!c || c.tipo !== 'whatsapp-conversa') throw new Error('não achei a conversa');
+  const teste = numerosDeTeste().some(t => W.mesmoNumero(t, c.numero));
+  if (!chaves.liberado && !teste) throw new Error('o WhatsApp do robô ainda não foi liberado para clientes');
+  const empresa = (await empresasDoNumero(c.numero, teste)).find(e => e.codigo === c.codigo);
+  if (!empresa) throw new Error('esse número não está mais no cadastro da empresa');
+  const { pergunta, antes } = W.paraAIa(c.mensagens || []);
+  if (!pergunta) throw new Error('o cliente ainda não escreveu nada');
+  const espera = Array.isArray(c.esperaDe) ? c.esperaDe : [];
+  await ref.update(W.espera([]));
+  try {
+    const foi = await emOrdem(() => {
+      const guardada = Object.assign({}, W.CONVERSA_NOVA, atendimentos[c.numero] || {}, { historico: antes.reduce((h, f) => W.historicoCom(h, f), []) });
+      delete guardada.pessoa;
+      return escreverComOClaude({ numero: c.numero, tipo: 'texto', texto: pergunta }, empresa, guardada, Date.now(), true);
+    });
+    if (!foi) throw new Error('a IA não respondeu (o Claude do PC do escritório está ligado?)');
+  } catch (err) {
+    await ref.update(W.espera(espera)).catch(() => {});
+    throw err;
+  }
+  return { status: 'concluido', concluidoEm: agoraIso() };
 }
 
 /** O autoatendimento: a regra (core) diz o que responder e o que buscar; aqui só busca e manda. */
@@ -944,10 +1772,21 @@ async function atender(r, agora) {
     if (ok.responder) await enviar(r.numero, { text: ok.responder }, true);
     return;
   }
+  // "queria falar com o Gustavo" (10/12/2026): o nome de alguém da equipe (ou o setor) abre o protocolo direto, sem o Claude
+  const daConversa = (guardada && guardada.empresa && empresas.find(e => e.codigo === guardada.empresa.codigo)) || (empresas.length === 1 ? empresas[0] : null);
+  if (chaves.equipe && daConversa && W.vaiAoClaude(r.texto)) {
+    const [cad] = await cadastrosDoCodigo(st.db, daConversa.codigo, 1);
+    const alvo = W.comQuemQuerFalar(r.texto, await equipeDoNads(), Object.values((cad && cad.responsaveis) || {}));
+    if (alvo) {
+      const historico = W.historicoCom(W.historicoCom((guardada && guardada.historico) || [], { de: 'cliente', texto: r.texto }), { de: 'robo', texto: '(passou para ' + (alvo.nome || W.NOME_DO_SETOR[alvo.setor]) + ')' });
+      gravarAtendimento(r.numero, Object.assign({}, W.CONVERSA_NOVA, guardada || {}, { etapa: 'menu', empresa: daConversa, empresas: [], menuEm: agora, aguardando: false, invalidas: 0, historico }));
+      await fazer({ tipo: 'escritorio', empresa: daConversa, pessoas: alvo.uids, nome: alvo.nome, ...(alvo.setor ? { setor: alvo.setor } : {}) }, r);
+      return;
+    }
+  }
   // o texto livre ("me manda o DAS") com a chave ia: o Claude do escritório escreve a resposta
   if (chaves.ia && W.vaiAoClaude(r.texto) && empresas.length) {
-    const empresa = (guardada && guardada.empresa && empresas.find(e => e.codigo === guardada.empresa.codigo)) || (empresas.length === 1 ? empresas[0] : null);
-    if (empresa && await escreverComOClaude(r, empresa, guardada, agora)) return;
+    if (daConversa && await escreverComOClaude(r, daConversa, guardada, agora)) return;
   }
   const passo = W.passoDoAtendimento(guardada, r.texto, empresas, agora, ultimoPedidoPara(r.numero), { comClaude: !!chaves.ia, comEquipe: !!chaves.equipe });
   const h = W.historicoCom(W.historicoCom((guardada && guardada.historico) || [], { de: 'cliente', texto: r.texto }),
@@ -955,6 +1794,8 @@ async function atender(r, agora) {
   gravarAtendimento(r.numero, Object.assign({}, passo.conversa, { empresas: [], historico: h }));
   if (passo.responder) await enviar(r.numero, { text: passo.responder }, true);
   if (passo.acao) await fazer(passo.acao, r);
+  // o texto solto de quem responde a um envio: o robô fica quieto, e a pessoa responde pelo nads
+  if (!passo.responder && !passo.acao && empresas.length) await esperarResposta(r, '');
 }
 
 let drive = () => require('./drive-indice').getDrive();   // o teste troca por um de mentira
@@ -1052,7 +1893,7 @@ async function registrosDe(tipo, e, citados = []) {
 /** A opção que o cliente escolheu no menu: o pedido para falar com a equipe ou os arquivos do mês mais recente. */
 async function fazer(acao, r) {
   const e = acao.empresa;
-  if (acao.tipo === 'escritorio') { await avisarAEquipe(e, r, 'pediu para falar com o escritório'); return; }
+  if (acao.tipo === 'escritorio') { await falarComOSetor(acao, r); return; }
   const achado = await registrosDe(acao.tipo, e).catch(err => { st.log('whatsapp: não achei os documentos (' + acao.tipo + ') de', e.codigo, '-', err.message); return null; });
   const registro = achado ? W.envioMaisRecente(achado.registros) : null;
   const legenda = W.textoDosDocumentos(acao.tipo, e, registro);
@@ -1162,7 +2003,7 @@ async function atenderCobranca(p) {
   const link = cliente.portalToken ? 'https://nilmaadvancedsystems.github.io/Entregas/cliente.html?portal=' + cliente.portalToken : '';
   const w = await pedirPeloWhatsapp(st.db, 'cobranca', {
     clienteId: cliente.id, cliente: cliente.nome || p.empresa || '',
-    mensagem: () => W.textoDaCobrancaDeDocumentos({ empresa: cliente.nome || p.empresa || '', competencia, faltando: faltando.map(t => t.label), link }),
+    mensagem: (atende, sal) => W.textoDaCobrancaDeDocumentos({ empresa: cliente.nome || p.empresa || '', competencia, faltando: faltando.map(t => t.label), link, sal }),
     extra: { origem: 'cobranca', codigo, competencia }, criadoPor: p.criadoPor || 'Equipe', criadoPorUid: p.criadoPorUid || '',
   });
   if (!w || !w.pedido) throw new Error((w && w.semEnvio) || 'a cobrança não foi para a fila');
@@ -1209,7 +2050,13 @@ async function atenderComando(p) {
  * Só para o teste (robo/teste-whatsapp.js): um banco e um socket de mentira, as chaves do teste, os arquivos numa pasta
  * temporária e sem a espera entre as mensagens. Nunca chamado pelo vigia.
  */
-function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, log, esperarFalso, claudeFalso, leitorFalso, midiaFalsa, transcreverFalso }) {
+function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, log, esperarFalso, claudeFalso, leitorFalso, midiaFalsa, transcreverFalso, fotoFalsa, guardarFalso, contatosDoTeste }) {
+  contatos = new Map((contatosDoTeste || []).map(c => [W.idDoContato(c.numero), c]));
+  tiquesDasConversas.clear();
+  if (fotoFalsa) baixarFoto = fotoFalsa;
+  if (guardarFalso) guardarPorMeiaHora = guardarFalso;
+  equipeLida = { em: 0, lista: [] };
+  esperaDoCelular = 1;
   if (midiaFalsa) baixarMidia = midiaFalsa;
   if (transcreverFalso) transcrever = transcreverFalso;
   filaDaConversa = Promise.resolve();
@@ -1218,6 +2065,7 @@ function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, l
   if (leitorFalso) lerAGuia = leitorFalso;
   st = { db, log: log || (() => {}), roboRef: { set: async () => {} }, painel: null };
   ARQUIVO_DOS_AUDIOS = path.join(pasta, 'whatsapp-audios.json');
+  ARQUIVO_DAS_CARAS = path.join(pasta, 'whatsapp-caras.json');
   sock = sockFalso;
   estado = { situacao: 'conectado', numero: '553800000000', motivo: '' };
   chaves = W.lerChaves(chavesDoTeste);
@@ -1226,6 +2074,8 @@ function prepararParaOTeste({ db, sockFalso, driveFalso, chavesDoTeste, pasta, l
   ARQUIVO_DO_RASTREIO = path.join(pasta, 'whatsapp-rastreio.json');
   ARQUIVO_DAS_CONVERSAS = path.join(pasta, 'whatsapp-conversas.json');
   ARQUIVO_DO_ATENDIMENTO = path.join(pasta, 'whatsapp-atendimento.json');
+  ARQUIVO_DAS_VISTAS = path.join(pasta, 'whatsapp-vistas.json');
+  vistas = null;
   ARQUIVO_DOS_AVISOS = path.join(pasta, 'whatsapp-avisos.json');
   ARQUIVO_DO_RESUMO = path.join(pasta, 'whatsapp-resumo.json');
   enviados = []; respostasEnviadas = []; ultimoEnvio = 0; rastreio = {}; conversas = {}; atendimentos = {}; simulacoes.clear();
@@ -1253,8 +2103,8 @@ async function rodarAvisos(agora) {
   const db = st.db;
   let mandou = 0;
   for (const [numero, conversa] of Object.entries(atendimentos)) {
-    if (!W.conversouHaPouco(conversa && conversa.vistoEm, agora)) continue;
-    const teste = numerosDeTeste().some(t => W.mesmoNumero(t, numero));
+    if (!W.conversouHaPouco(conversa && conversa.vistoEm, agora) || ehOEscritorio(numero)) continue;
+    const teste = deTeste(numero);
     if (!chaves.liberado && !teste) continue;
     const empresas = await empresasDoNumero(numero, teste).catch(() => []);
     const e = (conversa.empresa && empresas.find(x => x.codigo === conversa.empresa.codigo)) || (empresas.length === 1 ? empresas[0] : null);
@@ -1346,7 +2196,7 @@ async function rodarAvaliacoes(agora) {
     // a resposta da equipe vai antes da pergunta da nota (rodarRespostasDasTarefas, a cada 3 min)
     if ((t.whatsapp || {}).resposta === 'pendente') continue;
     const empresa = String(((t.clientes || [])[0] || {}).nome || '');
-    const w = await pedirPeloWhatsapp(db, 'avaliacao', { telefone: numero, cliente: empresa, mensagem: () => W.perguntaDaAvaliacao(empresa), extra: { origem: 'avaliacao', tarefa: d.id } })
+    const w = await pedirPeloWhatsapp(db, 'avaliacao', { telefone: numero, cliente: empresa, mensagem: (atende, sal) => W.perguntaDaAvaliacao(empresa, sal), extra: { origem: 'avaliacao', tarefa: d.id } })
       .catch(err => { st.log('whatsapp: a pergunta da nota não foi para a fila:', err.message); return null; });
     if (!w) continue;
     if (!w.pedido) { await d.ref.update({ 'whatsapp.avaliacao': 'nao' }); continue; }
@@ -1405,9 +2255,17 @@ async function receberANota(r, agora) {
   const n = W.notaDaAvaliacao(r.texto);
   if (!n) return false;
   const em = new Date(agora).toISOString();
-  await st.db.collection('nadsTarefasDelegadas').doc(String(espera.tarefa)).update({
-    'whatsapp.avaliacao': 'respondida', 'whatsapp.nota': n.nota, 'whatsapp.comentario': n.comentario, 'whatsapp.respondidaEm': em,
-  }).catch(err => st.log('whatsapp: não gravei a nota na tarefa:', err.message));
+  if (espera.conversa) {
+    // a nota do protocolo encerrado (10/12/2026): fica no atendimento, se ele ainda é o mesmo
+    await mudarConversa(String(espera.conversa), c => {
+      const a = W.lerAtendimento(c.atendimento);
+      return a && a.protocolo === espera.protocolo ? { atendimento: Object.assign({}, a, { nota: n.nota, ...(n.comentario ? { comentario: n.comentario } : {}) }) } : null;
+    });
+  } else {
+    await st.db.collection('nadsTarefasDelegadas').doc(String(espera.tarefa)).update({
+      'whatsapp.avaliacao': 'respondida', 'whatsapp.nota': n.nota, 'whatsapp.comentario': n.comentario, 'whatsapp.respondidaEm': em,
+    }).catch(err => st.log('whatsapp: não gravei a nota na tarefa:', err.message));
+  }
   // em Respostas: com a chave respostas ela já foi para o pedido da pergunta; sem ela, um registro à parte
   if (!chaves.respostas) {
     await st.db.collection('solicitacoesEmail').add({
@@ -1417,7 +2275,7 @@ async function receberANota(r, agora) {
     }).catch(err => st.log('whatsapp: não registrei a nota em Respostas:', err.message));
   }
   contar({ tipo: 'nota', nota: n.nota });
-  await enviar(r.numero, { text: W.obrigadoPelaNota(n.nota) }, true);
+  if (chaves.liberado || numerosDeTeste().some(t => W.mesmoNumero(t, r.numero))) await enviar(r.numero, { text: W.obrigadoPelaNota(n.nota) }, true);
   st.log('whatsapp: nota ' + n.nota + ' de ' + (espera.empresa || R.numeroFormatado(r.numero)));
   return true;
 }
@@ -1438,4 +2296,4 @@ async function rodarResumo(agora) {
   return true;
 }
 
-module.exports = { atenderCobranca, rodarRespostasDasTarefas, prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, atenderComando, atenderSimulacao, pedirPeloWhatsapp, chavesDoWhatsapp, receber };
+module.exports = { atenderAcao, aplicarEvento, guardarDoGrupo, atenderArquivo, atenderComAIa, atenderCobranca, rodarRespostasDasTarefas, prepararParaOTeste, prepararAvisosParaOTeste, rodarAvisos, rodarAvaliacoes, rodarEncerramentos, rodarResumo, filtrarConsole, iniciarWhatsapp, pararWhatsapp, atenderPedido, marcarEntrega, guardarDoCelular, trazerHistorico, atenderComando, atenderSimulacao, pedirPeloWhatsapp, telefoneDoCliente, chavesDoWhatsapp, receber };

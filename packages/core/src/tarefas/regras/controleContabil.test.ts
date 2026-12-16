@@ -11,6 +11,8 @@ const CABECALHO = ['Nº', 'EMPRESAS', 'Meses', 'Regime', 'OBSERVAÇÕES'];
 
 describe('o Controle contábil (23/11/2026)', () => {
   it('liberado só para o Fernando fora do modo desenvolvedor', () => {
+    // o Gustavo.S entra pelo login inteiro; o Gustavo do Fiscal, não
+    expect(['Gustavo.S', 'gustavo.s', ' GUSTAVO.S ', 'Gustavo', 'Gustavo Silva', 'Gustavo.M'].map(controleContabilLiberadoPara)).toEqual([true, true, true, false, false, false]);
     expect(['Fernando', 'Fernando Souza', 'FERNANDO', 'fernando.s', 'Clara', 'Felipe', '', null].map(controleContabilLiberadoPara))
       .toEqual([true, true, true, true, false, false, false, false]);
   });

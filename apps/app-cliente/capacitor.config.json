@@ -1,0 +1,10 @@
+{
+  "appId": "com.nilmacontabilidade.cliente",
+  "appName": "Nilma",
+  "webDir": "www",
+  "backgroundColor": "#111114",
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true
+  }
+}

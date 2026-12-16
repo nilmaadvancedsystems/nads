@@ -241,11 +241,11 @@ export function useImportacao() {
    * arquivo sem nada (sem lançamento e sem o "sem movimento") não grava nem avisa e volta 'vazio', para quem chama tentar o
    * próximo arquivo do mês (Vitor, 19/10/2026, na 450: o "MM-2026 (1).pdf" eram comprovantes e o nads dizia que trouxe).
    */
-  async function importarDoDrive(banco: string, arquivo: { id: string; nome: string }, conteudo: ArrayBuffer, mes?: string, tentativa = false, marca?: string): Promise<boolean | 'vazio'> {
+  async function importarDoDrive(banco: string, arquivo: { id: string; nome: string }, conteudo: ArrayBuffer | x.ArquivoLido, mes?: string, tentativa = false, marca?: string): Promise<boolean | 'vazio'> {
     setMensagemBruta(null);
     setLendoLinha(banco + '|banco');
     try {
-    let lido = await x.lerArquivo(arquivo.nome, new Uint8Array(conteudo), 'banco');
+    let lido = conteudo instanceof ArrayBuffer ? await x.lerArquivo(arquivo.nome, new Uint8Array(conteudo), 'banco') : conteudo;
     // o arquivo de outro banco na pasta desta conta não entra (Vitor, 12/11/2026, na 429: a InfinitePay no Santander)
     if (x.deOutroBanco(lido.bancoNoTexto, marca)) {
       const nomeDe = (id?: string) => empresas.BANCOS_CONHECIDOS.find(b => b.id === id)?.nome || id || '';
@@ -277,6 +277,28 @@ export function useImportacao() {
   /** `arquivos`: os do cartão do andamento (o resultado mostra cada um, no lugar do "ficou de fora" junto no texto). */
   async function gravarLidos(lado: x.Lado, lidos: x.ArquivoLido[], banco?: string, doDrive?: { id: string; nome: string }, modoFixo?: x.ModoImportacao, mesesDaBusca?: string[], arquivos?: ArquivoNoAndamento[]): Promise<boolean> {
     const comArquivos = arquivos && (arquivos.length > 1 || arquivos.some(a => a.situacao !== 'ok')) ? { arquivos } : {};
+    // o extrato de outra conta (Vitor, 08/12/2026: os da 66 entraram na 49, no mesmo banco e na mesma agência): pergunta antes.
+    // O que entra sozinho (modoFixo, do e-mail) não pergunta: fica de fora, e a pessoa importa se quiser
+    const daConta = lado === 'banco' && banco ? bancos.find(b => b.id === banco) : undefined;
+    const deOutra = daConta ? lidos.filter(l => l.semMovimento || (!l.erro && l.lancamentos.length)).flatMap(l => { const c = x.deOutraConta(l.contasNoTexto, daConta.conta); return c ? [{ nome: l.nome, conta: c }] : []; }) : [];
+    if (daConta && deOutra.length) {
+      const quais = deOutra.map(o => o.nome + ': conta ' + o.conta);
+      let seguir = false;
+      if (!modoFixo) {
+        setAndamento(a => a && { ...a, etapa: 'perguntando' });
+        seguir = !!(await modal<boolean>({
+          icone: 'alert', titulo: deOutra.length === 1 ? 'Este extrato é de outra conta' : 'Estes extratos são de outra conta',
+          html: quais.map(escapar).join('<br>') + '<br><br>A conta do ' + escapar(daConta.nome) + ' desta empresa é <b>' + escapar(daConta.conta || '') + '</b>. Confira se o arquivo não é de outro cliente.',
+          botoes: [{ rotulo: 'Importar mesmo assim', valor: true, variante: 'btn-outline' }, { rotulo: 'Não importar', valor: false, variante: 'btn-primary' }],
+        }));
+      }
+      if (!seguir) {
+        setLendo(null);
+        setMensagem({ tom: modoFixo ? 'erro' : 'info', titulo: 'Nada foi importado', textos: quais.map(q => ({ texto: q + ', e a desta empresa é ' + daConta.conta + '.' })) });
+        return false;
+      }
+      setAndamento(a => a && { ...a, etapa: 'gravando' });
+    }
     // o extrato que diz que não teve movimento ("Nenhuma movimentação encontrada"): marca o mês como sem movimento e avisa
     // (Vitor, 13/10/2026), em vez de "Nada para importar"
     const semMov = lado === 'banco' && banco ? lidos.filter(l => l.semMovimento) : [];
@@ -535,8 +557,11 @@ export function useImportacao() {
           extrato: extrato.qtdArquivos > 0 && (!x.soAPontaDoMes(arquivosDe(banco, 'banco', mes), arquivosDe(banco, 'sistema', mes), mes)
             || !!x.pontaFechadaPeloSaldo(s.empresa, banco, primeiro, mes)), razao: razao.qtdArquivos > 0, ladoExtrato: extrato, ladoRazao: razao,
           semMovimento: (semMovimentoPorMes[mes] || []).includes(banco),
+          semConsolidado: x.semOConsolidadoNoMes(arquivosDe(banco, 'banco', mes), mes),
         };
       }),
+    /** O mês do Bradesco só com o extrato simples, sem as aplicações (Vitor, 09/12/2026): a célula fica laranja. */
+    semConsolidado: (banco: string, mes: string) => x.semOConsolidadoNoMes(arquivosDe(banco, 'banco', mes), mes),
     prontoNoMes: (competencia: string, semMovimento: string[]) => {
       const bs = x.bancosDaEmpresaNa(s.empresa, cad.cadastro, s.codigo, competencia).bancos;
       return bs.length > 0 && bs.every(b => semMovimento.includes(b.id) ||
@@ -574,6 +599,8 @@ export function useImportacao() {
     /** os importados do computador lidos por um leitor mais velho: o useDriveDaLinha relê pelo PDF do mês no Drive (26/10/2026) */
     extratosParaRelerPeloDrive,
     relerExtrato: (arquivoId: string, lido: x.ArquivoLido) => s.aplicar(e => x.relerExtrato(e, arquivoId, lido, new Date())),
+    /** o extrato estava ligado ao arquivo de outro mês no Drive (07/12/2026): liga ao certo */
+    religarAoDrive: (arquivoId: string, drive: { id: string; nome: string }) => s.aplicar(e => x.definirDriveDoArquivo(e, arquivoId, drive, new Date())),
     /** quem marca o mês como sem movimento quando o extrato importado não teve movimento */
     aoSemMovimento: (fn: (banco: string, meses: string[]) => void) => { aoSemMovimento.current = fn; },
     gravarSaldoAnterior: (arquivoId: string, saldo: number) => s.aplicar(e => x.definirSaldoAnterior(e, arquivoId, saldo, new Date())),

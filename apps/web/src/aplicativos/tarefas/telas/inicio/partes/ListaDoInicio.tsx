@@ -31,6 +31,9 @@ export function ListaDoInicio({ documentos = false, lista: qual = 'minhas', busc
   const delegadasNovas = useNovidade('delegadas-por-pessoa') && !documentos && vm.aba === 'delegadas';
   // a tarefa da etapa em partes em Minhas tarefas e Concluídas (a novidade 'titulo-da-etapa'; 23/11/2026)
   const emPartes = useNovidade('titulo-da-etapa');
+  const organizada = useNovidade('lista-organizada');
+  // nas Concluídas, a situação só aparece na cancelada, ao lado do nome
+  const semSituacao = organizada && vm.aba === 'concluidas' && !documentos;
   if (delegadasNovas) return <DelegadasPorMim vm={vm} abrir={abrir} comFoto={comFoto} cobrarLigado={cobrarLigado} discreta={discreta} lugarDosFiltros={lugarDosFiltros} lugarDoFim={lugarDoFim} />;
   const filtros = !vm.abaVazia && (
     <>
@@ -47,7 +50,7 @@ export function ListaDoInicio({ documentos = false, lista: qual = 'minhas', busc
       ]} />
   );
   return (
-    <section className="ini-lista">
+    <section className={'ini-lista' + (organizada ? ' organizada' : '')}>
       {lugarDosFiltros && lugarDoFim ? <>{createPortal(filtros, lugarDosFiltros)}{createPortal(planilha, lugarDoFim)}</> : (
         <div className="tarefas-barra-topo">
           {filtros}
@@ -69,7 +72,7 @@ export function ListaDoInicio({ documentos = false, lista: qual = 'minhas', busc
           <div className="table-wrap">
             <table className="table-compact ini-tabela">
               <thead>
-                <tr><th aria-label="Concluir" /><th>Tarefa</th><th>Prazo</th><th>Situação</th><th>Prioridade</th><th>Cliente</th><th>{documentos ? vm.colunaDaPessoa : vm.aba === 'minhas' ? 'Quem delegou' : 'Responsável'}</th></tr>
+                <tr><th aria-label="Concluir" /><th>Tarefa</th><th className="col-prazo">Prazo</th>{!semSituacao && <th className="col-situacao">Situação</th>}<th className="col-prioridade">Prioridade</th>{!organizada && <th>Cliente</th>}<th className="col-pessoa">{documentos ? vm.colunaDaPessoa : vm.aba === 'minhas' && g.id !== 'conjunto' ? 'Quem delegou' : 'Responsável'}</th></tr>
               </thead>
               <tbody>
                 {g.linhas.map(l => {
@@ -80,20 +83,24 @@ export function ListaDoInicio({ documentos = false, lista: qual = 'minhas', busc
                     <tr key={l.id} className="ini-tr" onClick={() => abrir(l.id)} title="Abrir a tarefa">
                       <td className="ini-marca" onClick={e => e.stopPropagation()}>
                         {/* a Caixinha da etapa (o catálogo): vazia conclui; a concluída fica marcada (Vitor, 13/11/2026: "Melhora esse check") */}
-                        {concluir
+                        {/* a tarefa em conjunto em que a pessoa só foi marcada: o olho, sem caixinha para concluir (08/12/2026) */}
+                        {l.soVe && l.status.valor !== 'concluida' ? <span className="tdl-so-ve" title="Marcaram você para ver esta tarefa"><Icone nome="olho" /></span> : concluir
                           ? <button type="button" className="subnav-caixa vazia" title="Concluir" aria-label={'Concluir ' + l.titulo} onClick={() => vm.fazerAcao(l.id, concluir.status)} />
                           : <span className={'subnav-caixa ' + (l.status.valor === 'concluida' ? 'marcada' : 'vazia')} aria-hidden="true">{l.status.valor === 'concluida' && <Icone nome="check" />}</span>}
                       </td>
-                      <td>{emPartes ? <TituloDaLinha l={l} abrir={abrir} /> : <button type="button" className="ini-abrir" onClick={e => { e.stopPropagation(); abrir(l.id); }}>{l.titulo}</button>}</td>
-                      <td className={l.atrasada ? 'tdl-atrasada' : undefined}>{l.prazoCurto || '—'}</td>
-                      <td><SeloDoStatus rotulo={l.status.rotulo} tom={TOM[l.status.valor] || 'neutral'} /></td>
-                      <td><SeloDaPrioridade valor={l.prioridade.valor} rotulo={l.prioridade.rotulo} /></td>
-                      <td title={l.clientes}>{emPartes ? <ClienteDaLinha l={l} /> : <>{l.cliente ? <span className="ini-empresa">{l.cliente}</span> : '—'}{(l.maisClientes ?? 0) > 0 && <span className="fraco"> +{l.maisClientes}</span>}</>}</td>
+                      <td className="col-tarefa">{emPartes ? <TituloDaLinha l={l} abrir={abrir} /> : <button type="button" className="ini-abrir" onClick={e => { e.stopPropagation(); abrir(l.id); }}>{l.titulo}</button>}
+                        {semSituacao && l.status.valor === 'cancelada' && <> <SeloDoStatus rotulo={l.status.rotulo} tom="neutral" /></>}
+                        {organizada && l.cliente && <span className="hint ini-cliente-embaixo" title={l.clientes}><ClienteDaLinha l={l} /></span>}
+                      </td>
+                      <td className={'col-prazo' + (l.atrasada ? ' tdl-atrasada' : '')}>{l.prazoCurto || '—'}</td>
+                      {!semSituacao && <td><SeloDoStatus rotulo={l.status.rotulo} tom={TOM[l.status.valor] || 'neutral'} /></td>}
+                      <td className="col-prioridade">{organizada && l.prioridade.valor === 'normal' ? <span className="fraco">{l.prioridade.rotulo}</span> : <SeloDaPrioridade valor={l.prioridade.valor} rotulo={l.prioridade.rotulo} />}</td>
+                      {!organizada && <td title={l.clientes}>{emPartes ? <ClienteDaLinha l={l} /> : <>{l.cliente ? <span className="ini-empresa">{l.cliente}</span> : '—'}{(l.maisClientes ?? 0) > 0 && <span className="fraco"> +{l.maisClientes}</span>}</>}</td>}
                       <td>
                         {/* o sino ao lado da pessoa (Vitor, 13/11/2026: "Coloca o sino do lado do responsavel"): cobrar quem faz, a
                             cobrança esperando a resposta, ou (em Minhas tarefas) que quem delegou cobrou */}
                         <span className="ini-pessoa-com-sino">
-                          {vm.aba === 'minhas' || documentos ? l.pessoa
+                          {(vm.aba === 'minhas' && !l.soVe) || documentos ? l.pessoa
                             : <span className="ini-pessoa"><Foto p={comFoto(l.responsavel)} />{l.responsavel.nome}</span>}
                           {cobrarLigado && l.cobranca === 'cobrada' && <span className="ini-sino" title={l.dicaDaCobranca}><Icone nome="sino" />{!discreta && 'Cobrada'}</span>}
                           {cobrarLigado && l.cobranca === 'esperando' && <span className="ini-sino" title="Você cobrou uma atualização: esperando a resposta"><Icone nome="sino" /></span>}

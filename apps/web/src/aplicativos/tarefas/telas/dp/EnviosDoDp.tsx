@@ -144,7 +144,9 @@ export function EnviosDoDp() {
                       <td className="fraco">
                         {/* mudar o e-mail daqui (28/10/2026: "mudar o gmail do cliente direto do envios") */}
                         <button type="button" className="fgts-situacao dp-envio-email" title={(l.emails.join('\n') || 'Sem e-mail') + ' · mudar o e-mail'} onClick={() => vm.abrir(l.codigo, 'email')}>
-                          {l.emails.length ? <span>{l.emails[0]}{l.emails.length > 1 ? ' +' + (l.emails.length - 1) : ''}</span> : <span className="badge badge-parada">Pôr e-mail</span>}
+                          {l.soWhatsapp ? <span className="badge badge-neutral" title="Entrega = WhatsApp nas Configurações do DP: os PDFs vão pelo WhatsApp do cadastro">WhatsApp</span>
+                            : l.emails.length ? <span>{l.emails[0]}{l.emails.length > 1 ? ' +' + (l.emails.length - 1) : ''}</span>
+                            : <span className="badge badge-parada">Pôr e-mail</span>}
                           <Icone nome="lapis" />
                         </button>
                       </td>

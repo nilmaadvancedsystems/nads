@@ -375,6 +375,42 @@ export function checklistEmTexto(): string {
 /** O id do registro do checklist de um cliente num mês (um só: o robô cria com create, e o segundo falha). */
 export const idDoChecklist = (competencia: string, codigo: number | string) => 'checklist_' + competencia + '_' + String(codigo);
 
+/**
+ * O pedido do checklist na hora (02/12/2026: "libera para eles poderem disparar logo com algum botão"): a tela grava no
+ * próprio registro do mês (id checklist_<AAAA-MM>_<código>), com status 'pendente', e o robô manda mesmo com o automático
+ * travado. Um registro por cliente e mês: quem já recebeu ou está na fila não vai de novo; o que deu erro vai.
+ */
+export interface PedidoDoChecklist {
+  tipo: 'checklistMensal';
+  status: 'pendente';
+  departamento: 'fiscal';
+  origem: 'nads';
+  /** pedido na tela (o automático do robô grava origem 'robo' e não passa pela fila) */
+  naHora: true;
+  competencia: string;
+  codigo: string;
+  empresa: string;
+  criadoEm: string;
+  criadoPor: string;
+  criadoPorEmail: string;
+  criadoPorUid: string;
+}
+
+export function pedidoDoChecklist(o: {
+  codigo: number | string; empresa: string; competencia: string;
+  quem: { nome: string; email: string; uid: string }; agora: Date;
+}): PedidoDoChecklist {
+  if (!COMPETENCIA.test(String(o.competencia || ''))) throw new Error('o mês do checklist não é válido');
+  const codigo = String(o.codigo ?? '').trim();
+  if (!/^\d+$/.test(codigo)) throw new Error('o cliente está sem código');
+  return {
+    tipo: 'checklistMensal', status: 'pendente', departamento: 'fiscal', origem: 'nads', naHora: true,
+    competencia: o.competencia, codigo, empresa: String(o.empresa || '').trim().slice(0, 200),
+    criadoEm: o.agora.toISOString(), criadoPor: String(o.quem.nome || '').slice(0, 100),
+    criadoPorEmail: String(o.quem.email || '').trim().toLowerCase(), criadoPorUid: String(o.quem.uid || ''),
+  };
+}
+
 /** config/checklistMensal: pausado (ligado false) e os clientes que não recebem (os códigos). */
 export interface ConfigDoChecklist { ligado: boolean; fora: string[] }
 

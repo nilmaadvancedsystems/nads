@@ -6,6 +6,7 @@
 //   Área do Cliente .............. /cliente/<token>/<aba>  (o link secreto da empresa, Vitor, 16/10/2026)
 //   Admin ........................ /admin/<página>  (só para admin: o robô, o uso, a saúde do banco; Vitor, 21/10/2026)
 //   Central dos robôs ............ /robos, /robos/robo/<id>/<aba>  (só para admin; Vitor, 07/11/2026)
+//   App do Entregas .............. /app  (a rota no celular do office boy; o app Android, apps/app-entregas, 01/12/2026)
 // São caminhos de verdade na URL; a hospedagem (firebase.json) reescreve qualquer caminho para index.html.
 //
 // VITE_APLICATIVO=<id> gera um site com UM aplicativo só (o link de cada um): as rotas dos outros
@@ -17,11 +18,13 @@
 // outros nem é gerado.
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { rotasAdmin } from './aplicativos/admin/rotas';
+import { rotasAppEntregas } from './aplicativos/appEntregas/rotas';
 import { rotasComponentes } from './aplicativos/componentes/rotas';
 import { rotasCliente } from './aplicativos/cliente/rotas';
 import { rotasConversor } from './aplicativos/conversor/rotas';
 import { rotasTarefas } from './aplicativos/tarefas/rotas';
 import { rotasMandei } from './aplicativos/mandei/rotas';
+import { rotasSimulador } from './aplicativos/simulador/rotas';
 import { rotasRobos } from './aplicativos/robos/rotas';
 import { ErroDaTela } from './comum/ErroDaTela';
 import { rotasDoModoDev } from './rotasDoModoDev';
@@ -43,7 +46,7 @@ const APLICATIVOS: Record<string, { nome: string; rotas: RouteObject[]; raiz: st
   // a Central dos robôs (Vitor, 07/11/2026): os robôs das três máquinas, num site próprio; no build do site, o rotasDosRobos.tsx
   robos: { nome: NOMES_DOS_APLICATIVOS['robos'], rotas: SO === 'robos' ? rotasRobos : [], raiz: '/robos' },
   // com a Área do Cliente e a Central dos robôs só no modo desenvolvedor (o módulo Desenvolvedor; 13/11/2026, rotasDoModoDev.tsx)
-  tarefas: { nome: NOMES_DOS_APLICATIVOS['tarefas'], rotas: SO === 'tarefas' ? [...rotasTarefas, ...rotasMandei, ...rotasDoModoDev(true)] : [], raiz: '/tarefas' },
+  tarefas: { nome: NOMES_DOS_APLICATIVOS['tarefas'], rotas: SO === 'tarefas' ? [...rotasTarefas, ...rotasMandei, ...rotasSimulador, ...rotasDoModoDev(true)] : [], raiz: '/tarefas' },
 };
 
 const so = APLICATIVOS[SO];
@@ -56,10 +59,14 @@ export const roteador = createBrowserRouter(comErro(so
   : !TODOS ? [] : [
     ...rotasConversor,
     ...rotasMandei,
+    // o Simulador de jornada, aberto para mandar aos clientes (02/12/2026: "quero que seja um pagina separada do nads")
+    ...rotasSimulador,
     // a Área do Cliente e a Central dos robôs abrem sempre aqui; no modo desenvolvedor, com a faixa de volta ao módulo
     ...rotasDoModoDev(false),
     ...rotasAdmin,
     ...rotasComponentes,
+    // o app do Entregas (01/12/2026): no app Android o site é só ele (rotasDoAppEntregas.tsx); aqui, para ver no navegador
+    ...rotasAppEntregas,
     ...rotasTarefas,
     { path: '/', element: <Navigate to="/tarefas" replace /> },
     { path: '*', element: <Navigate to="/" replace /> },

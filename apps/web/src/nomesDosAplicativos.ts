@@ -8,6 +8,8 @@ export const NOMES_DOS_APLICATIVOS: Record<string, string> = {
   cliente: 'Área do Cliente',
   admin: 'Admin',
   robos: 'Central dos robôs',
+  'app-entregas': 'Entregas',
+  'app-cliente': 'Área do Cliente',
   tarefas: 'Tarefas',
 };
 

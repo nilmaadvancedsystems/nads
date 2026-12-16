@@ -449,11 +449,32 @@ def preencher(h):
     mascaras = sorted([e for e in its if classe(e) == 'TcxMaskEdit'], key=lambda e: (caixa(e)[1] // 20, caixa(e)[0]))
     if len(mascaras) < 2:
         falhar('não achei as duas caixas do período')
+
+    def mes_na_caixa(c):
+        v = valor(c)
+        if v and '/' in v:
+            return v
+        try:
+            return proc.texto_da_caixa(c.handle, lambda t: t.count('/') == 1 and len(t) == 7)
+        except Exception:
+            return ''
+    # cada mês conferido depois de digitar, de novo se não pegou (07/12/2026: o da 287 foi pedido até 10/2026 e saiu até 09/2026, sem erro)
+    lidos = []
     for c, d in zip(mascaras[:2], (INICIO, FIM)):
-        clicar(c, 'período ' + d[3:])
-        keyboard.send_keys('{HOME}' + d[3:5] + d[6:10] + '{TAB}', pause=0.04)
-        time.sleep(.4)
-    lidos = [valor(c) for c in mascaras[:2]]
+        lido = ''
+        for vez in range(3):
+            if vez:
+                diag('o mês não ficou ' + d[3:] + ' (ficou "' + lido + '"): de novo')
+                proc.trazer_para_frente(h)
+            clicar(c, 'período ' + d[3:])
+            keyboard.send_keys(('{HOME}+{END}{DEL}{HOME}' if vez == 1 else '{HOME}') + d[3:5] + d[6:10] + '{TAB}', pause=0.04 + .06 * vez)
+            time.sleep(.4)
+            lido = mes_na_caixa(c)
+            if not lido or d[3:] in lido:
+                break
+        lidos.append(lido)
+    # o segundo mês pode mexer no primeiro: lê os dois no fim
+    lidos = [mes_na_caixa(c) or x for c, x in zip(mascaras[:2], lidos)]
     diag('o período na tela: ' + ' a '.join(x or '(sem leitura)' for x in lidos))
     if all(lidos) and not (INICIO[3:] in lidos[0] and FIM[3:] in lidos[1]):
         falhar('o período na tela (' + ' a '.join(lidos) + ') não é o pedido (' + INICIO[3:] + ' a ' + FIM[3:] + ')')

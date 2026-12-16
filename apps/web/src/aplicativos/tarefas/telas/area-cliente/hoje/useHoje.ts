@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router';
 import { useAreaCliente } from '../../../dados/repo';
 import { contarFila, filaDoHoje, filaPorResponsavel, resumoDoHoje, SEM_RESPONSAVEL, type FilaDoHoje, type ItemDaFila } from '../../../dados/hojeDaArea';
 import { caminhoDaPagina } from '../../../casca/navegacao';
+import { useOperador } from '../../../casca/operador';
 import { useEmpresasDaPessoa as useResponsaveis } from '../../empresas/andamento';
 import { dataEHora } from '../base/comum';
 import { useEmpresasDaPessoa } from '../base/useEmpresasDaPessoa';
@@ -24,6 +25,8 @@ export const textoDaEspera = (dias: number) => (dias <= 0 ? 'hoje' : dias === 1 
 export function useHoje() {
   const repo = useAreaCliente();
   const navegar = useNavigate();
+  // os Clientes com acesso são só do admin (30/11/2026): o quadro que leva para lá some para os outros
+  const admin = !!useOperador().operador?.admin;
   const agora = useMemo(() => new Date(), []);
   // só as empresas da pessoa (26/11/2026: "a pessoa vai ver apenas as empresas dela")
   const daPessoa = useEmpresasDaPessoa();
@@ -49,6 +52,7 @@ export function useHoje() {
   const resumo = resumoDoHoje({ chamados: chamados.lista, recebidos: recebidos.lista, comunicados: comunicados.lista, links: links.lista, pessoas: pessoas.lista, agora });
 
   return {
+    admin,
     exemplos: repo.exemplos,
     carregando: !chamados.carregada || !recebidos.carregada,
     // o erro de ler as solicitações ou os recebidos (os outros números ficam em zero sem atrapalhar)

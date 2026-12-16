@@ -1,0 +1,432 @@
+// As peças do WhatsApp no nads, na aba do balão do canto e no módulo (08/12/2026: "usa literalmente o whatsapp como base"), no
+// desenho do WhatsApp Web: a lista, a conversa com o menu da setinha em cada mensagem, os três pontinhos, e o painel da direita
+// com os dados do contato e a pesquisa. Enter envia e Shift+Enter pula a linha; o arquivo também entra colado.
+import { BotaoFechar, Esqueleto, Interruptor, LogoWhatsApp } from '@nads/ui';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { BotaoAnexar, CaixaDeCriar, Emojis, EspecialDaBolha, IconeDoArquivo, PreviaDosAnexos, type CriarNoZap } from './AnexosDoZap';
+import { AudioDoZap } from './AudioDoZap';
+import { FaixaDoProtocolo, JanelaDoAtendimento } from './AtendimentoDoZap';
+import { VisorDoZap } from './VisorDoZap';
+import { BotaoDoZap, FotoDoCliente, ItemDoMenu, MenuDoZap, MenuNoPonteiro, type Ponto } from './BasicosDoZap';
+import { tocarAviso, useGravador } from './gravador';
+import { IconeDoZap, Tiques } from './IconeDoZap';
+import { classesDoZap, REACOES, type VmDosClientes } from './useClientesNoWhatsapp';
+
+type Aberta = NonNullable<VmDosClientes['aberta']>;
+type Mensagem = Aberta['mensagens'][number];
+type Arquivo = NonNullable<Mensagem['arquivo']>;
+const ABRIR: Record<Arquivo['tipo'], string> = { document: '', image: 'Ver foto', audio: 'Ouvir', video: 'Ver vídeo', sticker: 'Ver figurinha' };
+/** leva à mensagem na conversa e pisca */
+function irAte(ancora: string) {
+  const e = document.querySelector('[data-zap="' + CSS.escape(ancora) + '"]');
+  e?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  e?.animate([{ background: 'rgba(33,192,99,.3)' }, { background: 'transparent' }], 1600);
+}
+
+export function AvisoDoCliente({ vm, abrir }: { vm: VmDosClientes; abrir: (id: string) => void }) {
+  const a = vm.aviso, toque = vm.prefs.som ? a?.chave : '';
+  useEffect(() => { if (toque) tocarAviso(); }, [toque]);
+  if (!a) return null;
+  return (
+    <div className="card suporte-aviso" role="status">
+      <button type="button" className="suporte-aviso-abrir" onClick={() => abrir(a.id)}>
+        <span className="suporte-aviso-quem"><LogoWhatsApp />{a.empresa}</span>
+        <span className="suporte-aviso-texto">{a.texto}</span>
+      </button>
+      <BotaoFechar onClick={vm.fecharAviso} />
+    </div>
+  );
+}
+
+/** a conversa que recebeu mensagem desliza até o lugar novo na lista, como no WhatsApp */
+function useListaQueDesliza(lista: RefObject<HTMLDivElement | null>) {
+  const antes = useRef(new Map<string, number>());
+  useLayoutEffect(() => {
+    const agora = new Map<string, number>(), anda = !matchMedia('(prefers-reduced-motion:reduce)').matches;
+    for (const e of lista.current?.querySelectorAll<HTMLElement>('[data-conversa]') || []) {
+      const id = e.dataset.conversa || '', de = antes.current.get(id);
+      agora.set(id, e.offsetTop);
+      if (anda && de !== undefined && de !== e.offsetTop) e.animate([{ transform: 'translateY(' + (de - e.offsetTop) + 'px)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,0,0,1)' });
+    }
+    antes.current = agora;
+  });
+}
+
+/** busca: só as que têm o texto no nome, no código ou no número; escolher: para quem encaminhar */
+export function ListaDeConversas({ vm, busca = '', escolher }: { vm: VmDosClientes; busca?: string; escolher?: (id: string) => void }) {
+  const caixa = useRef<HTMLDivElement>(null);
+  const [menu, setMenu] = useState<(Ponto & { id: string }) | null>(null);
+  const fecharMenu = useCallback(() => setMenu(null), []);
+  useListaQueDesliza(caixa);
+  if (vm.carregando) return <Esqueleto linhas={4} />;
+  const q = busca.trim().toLowerCase();
+  const lista = q ? vm.lista.filter(c => c.procura.includes(q)) : vm.lista;
+  const doMenu = menu && vm.lista.find(c => c.id === menu.id);
+  return (
+    <div className="zap-lista" ref={caixa}>
+      {vm.erro && !vm.aberta && <p className="zap-erro" role="alert">{vm.erro}</p>}
+      {!q && !escolher && vm.filtro === 'todas' && vm.quantasArquivadas > 0 && <button type="button" className="zap-arquivadas" onClick={() => vm.setFiltro('arquivadas')}><IconeDoZap nome="arquivar" /><span>Arquivadas</span><small>{vm.quantasArquivadas}</small></button>}
+      {vm.filtro === 'arquivadas' && <button type="button" className="zap-arquivadas" onClick={() => vm.setFiltro('todas')}><IconeDoZap nome="voltar" /><span>Arquivadas</span></button>}
+      {!lista.length && <p className="zap-vazio">{q || vm.filtro !== 'todas' ? 'Nenhuma conversa aqui.' : 'Nenhuma conversa ainda. Quando alguém escrever, ela aparece aqui.'}</p>}
+      {lista.map(c => (
+        <button key={c.id} data-conversa={c.id} type="button" aria-current={!escolher && vm.aberta?.id === c.id ? 'true' : undefined} className={'zap-item' + (c.nova ? ' nova' : '')} aria-pressed={!escolher && vm.selConversas ? vm.selConversas.includes(c.id) : undefined} onClick={() => (escolher || (vm.selConversas ? vm.marcarConversa : vm.abrir))(c.id)} onContextMenu={e => { if (!escolher && !vm.selConversas) { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, id: c.id }); } }}>
+          {!escolher && vm.selConversas && <span className="zap-marca zap-item-marca">{vm.selConversas.includes(c.id) && <IconeDoZap nome="tique" />}</span>}
+          <FotoDoCliente foto={c.foto} grupo={c.grupo} />
+          <span className="zap-item-nome">{c.empresa}</span>
+          <span className="zap-item-hora">{c.quando}</span>
+          <span className="zap-item-texto">{c.nossa && <Tiques tique={c.tique} />}<span>{c.texto}</span></span>
+          <span className="zap-item-sinais">{c.setor && <i className="zap-item-setor" title="Atendimento aberto">{c.setor}</i>}{c.silenciada && <IconeDoZap nome="mudo" />}{c.fixada && <IconeDoZap nome="fixar" />}{c.nova && <b key={c.naoLidas} title={c.espera ? 'Esperando resposta' : 'Não lidas'}>{c.naoLidas || ''}</b>}</span>
+        </button>
+      ))}
+      {menu && doMenu && (
+        <MenuNoPonteiro ponto={menu} fechar={fecharMenu}>{fazer => (<>
+          <ItemDoMenu icone="arquivar" onClick={fazer(() => vm.arquivar(menu.id))}>{doMenu.arquivada ? 'Desarquivar conversa' : 'Arquivar conversa'}</ItemDoMenu>
+          <ItemDoMenu icone={doMenu.silenciada ? 'sino' : 'mudo'} onClick={fazer(() => vm.silenciar(menu.id))}>{doMenu.silenciada ? 'Ativar notificações' : 'Silenciar notificações'}</ItemDoMenu>
+          <ItemDoMenu icone="fixar" onClick={fazer(() => vm.fixar(menu.id))}>{doMenu.fixada ? 'Desafixar conversa' : 'Fixar conversa'}</ItemDoMenu>
+          {doMenu.nova ? <ItemDoMenu icone="tique" onClick={fazer(() => vm.abrir(menu.id))}>Abrir e marcar como lida</ItemDoMenu> : <ItemDoMenu icone="naoLida" onClick={fazer(() => vm.marcarNaoLida(menu.id))}>Marcar como não lida</ItemDoMenu>}
+          <ItemDoMenu icone="coracao" onClick={fazer(() => vm.favoritar(menu.id))}>{doMenu.favorita ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}</ItemDoMenu>
+          {vm.listas.map(l => <ItemDoMenu key={l.id} icone="enquete" onClick={fazer(() => vm.naLista(l.id, menu.id))}>{(l.conversas.includes(menu.id) ? 'Tirar de ' : 'Adicionar a ') + l.nome}</ItemDoMenu>)}
+          {vm.podeExcluir && <><hr /><ItemDoMenu icone="lixeira" onClick={fazer(() => vm.excluir(menu.id))}>Apagar conversa</ItemDoMenu></>}
+        </>)}</MenuNoPonteiro>
+      )}
+      {vm.temMais && !q && !escolher && <button type="button" className="zap-mais" onClick={vm.verMais}>Ver conversas mais antigas</button>}
+    </div>
+  );
+}
+
+/** o arquivo da mensagem, mandado ou recebido: o cartão do documento; a foto, o áudio e o vídeo abrem ali mesmo */
+function ArquivoDaMensagem({ a, vm, ancora }: { a: Arquivo; vm: VmDosClientes; ancora: string }) {
+  return (
+    <span className="zap-arquivo">
+      {(a.url || a.miniatura) && (a.tipo === 'image' || a.tipo === 'sticker' || (a.tipo === 'video' && !a.url)) ? <button type="button" className={'zap-abrir-foto' + (a.url ? '' : ' miniatura') + (a.tipo === 'video' ? ' video' : '')} title="Ver em tela cheia" onClick={() => vm.abrirVisor(ancora)}><img src={a.url && a.tipo !== 'video' ? a.url : a.miniatura} alt={a.nome} />{a.tipo === 'video' && <IconeDoZap nome="tocar" cheio />}</button>
+        : a.tipo === 'audio' ? <AudioDoZap a={a} vm={vm} />
+          : a.url && a.tipo === 'video' ? <video src={a.url} controls /> : (
+            <button type="button" className="zap-documento" disabled={a.buscando} title={ABRIR[a.tipo] || 'Baixar ' + a.nome} onClick={() => (a.tipo === 'image' || a.tipo === 'video' || a.tipo === 'sticker' ? vm.abrirVisor(ancora) : vm.baixar(a))}>
+              {a.miniatura && a.tipo === 'document' && <img className="zap-documento-capa" src={a.miniatura} alt="" />}{ABRIR[a.tipo] ? <IconeDoZap nome="midia" /> : <IconeDoArquivo nome={a.nome} />}<span><b>{ABRIR[a.tipo] || a.nome}</b><small>{a.buscando ? 'Baixando…' : a.detalhe}</small></span>{a.buscando ? <i className="zap-baixando" role="status" aria-label="Baixando" /> : <IconeDoZap nome={ABRIR[a.tipo] ? 'seta' : 'baixar'} />}
+            </button>
+          )}
+      {a.erro && <span className="zap-arquivo-erro" role="alert">{a.erro}</span>}
+    </span>
+  );
+}
+
+/** o texto com os links clicáveis e o *negrito* do WhatsApp */
+function TextoComLinks({ texto }: { texto: string }) {
+  return <>{texto.split(/(https?:\/\/[^\s]+)/).map((p, i) => (i % 2 ? <a key={i} href={p} target="_blank" rel="noopener noreferrer">{p}</a> : p.split(/\*([^*\n]+)\*/).map((n, k) => (k % 2 ? <b key={k}>{n}</b> : n))))}</>;
+}
+
+type Fazer = (f: () => void) => () => void;
+/** o menu da mensagem, na setinha e no botão direito */
+function ItensDaMensagem({ m, vm, fazer }: { m: Mensagem; vm: VmDosClientes; fazer: Fazer }) {
+  return (
+    <>
+      <span className="zap-reagir">{REACOES.map(e => <button key={e} type="button" aria-label={'Reagir com ' + e} onClick={fazer(() => vm.reagir(m.wid, e))}>{e}</button>)}</span>
+      {m.minha && <ItemDoMenu icone="info" onClick={fazer(() => vm.verDados(m.ancora))}>Dados da mensagem</ItemDoMenu>}
+      <ItemDoMenu icone="responder" onClick={fazer(() => vm.citar(m.wid))}>Responder</ItemDoMenu>
+      {m.texto && <ItemDoMenu icone="copiar" onClick={fazer(() => vm.copiar(m.texto))}>Copiar</ItemDoMenu>}
+      {m.arquivo && <ItemDoMenu icone="baixar" onClick={fazer(() => { if (m.arquivo) vm.baixar(m.arquivo); })}>Baixar</ItemDoMenu>}
+      <ItemDoMenu icone="encaminhar" onClick={fazer(() => vm.encaminhar(m.wid))}>Encaminhar</ItemDoMenu>
+      <ItemDoMenu icone="fixar" onClick={fazer(() => vm.fixarMensagem(m.wid, !m.fixada))}>{m.fixada ? 'Desafixar' : 'Fixar'}</ItemDoMenu>
+      <ItemDoMenu icone="estrela" onClick={fazer(() => vm.estrelar(m.wid))}>{m.estrela ? 'Desfavoritar' : 'Favoritar'}</ItemDoMenu>
+      {m.podeEditar && <ItemDoMenu icone="lapis" onClick={fazer(() => vm.editar(m.wid, m.texto))}>Editar</ItemDoMenu>}
+      {m.minha && <><hr /><ItemDoMenu icone="lixeira" onClick={fazer(() => vm.apagar(m.wid))}>Apagar</ItemDoMenu></>}
+    </>
+  );
+}
+
+function Bolha({ m, vm }: { m: Mensagem; vm: VmDosClientes }) {
+  // chegou agora, com a conversa aberta: surge; a minha já surgiu enquanto saía
+  const [chegou] = useState(() => !m.minha && Date.now() - Date.parse(m.ancora.split('|')[0]) < 15000);
+  const [menu, setMenu] = useState<Ponto | null>(null);
+  const fecharMenu = useCallback(() => setMenu(null), []);
+  const comMenu = !!m.wid && !m.apagada && !vm.selecao;
+  const escolhendo = !!vm.selecao && !!m.wid && !m.apagada;
+  const escolhida = escolhendo && !!vm.selecao?.includes(m.wid);
+  return (
+    <div className={'zap-linha' + (m.primeira ? ' primeira' : '') + (escolhida ? ' escolhida' : '') + (chegou ? ' chegou' : '')} data-zap={m.ancora}>
+      {m.dia && <span className="zap-dia">{m.dia}</span>}
+      {escolhendo && <button type="button" className="zap-escolher" aria-pressed={escolhida} aria-label={'Selecionar: ' + (m.texto || m.arquivo?.nome)} onClick={() => vm.marcar(m.wid)}><span>{escolhida && <IconeDoZap nome="tique" />}</span></button>}
+      <div className={'zap-bolha' + (m.minha ? ' minha' : '') + (m.apagada ? ' apagada' : '')} onContextMenu={e => { if (comMenu) { e.preventDefault(); e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY }); } }}>
+        {comMenu && (
+          <MenuDoZap classe="zap-seta" rotulo="Opções da mensagem" icone="seta" direita={m.minha}>{fazer => (<>
+            <ItensDaMensagem m={m} vm={vm} fazer={fazer} />
+          </>)}</MenuDoZap>
+        )}
+        {comMenu && (
+          <MenuDoZap lugar="zap-rapido" classe="zap-botao" rotulo="Reagir" icone="sorriso" direita={!m.minha}>{fazer => (
+            <span className="zap-reagir">{REACOES.map(e => <button key={e} type="button" aria-label={'Reagir com ' + e} onClick={fazer(() => vm.reagir(m.wid, e))}>{e}</button>)}</span>
+          )}</MenuDoZap>
+        )}
+        {m.quem && <b className="zap-quem">{m.quem}</b>}
+        {m.encaminhada && <span className="zap-encaminhada"><IconeDoZap nome="encaminhar" />Encaminhada</span>}
+        {m.cita && <span className="zap-cita">{m.cita.quem && <b>{m.cita.quem}</b>}{m.cita.texto}</span>}
+        {m.arquivo && <ArquivoDaMensagem a={m.arquivo} vm={vm} ancora={m.ancora} />}{m.link && <a className="zap-link" href={m.link.url} target="_blank" rel="noopener noreferrer">{m.link.foto && <img src={m.link.foto} alt="" />}<span><b>{m.link.titulo}</b>{m.link.descricao && <small>{m.link.descricao}</small>}<small className="zap-link-site">{(/^https?:\/\/([^/]+)/.exec(m.link.url)?.[1] || '').replace(/^www\./, '')}</small></span></a>}
+        {m.especial ? <EspecialDaBolha e={m.especial} copiar={vm.copiar} /> : <TextoComLinks texto={m.texto} />}
+        <span className="zap-hora" title={m.minha ? (m.tique === 'lida' ? 'Lida' : m.tique === 'entregue' ? 'Entregue' : 'Enviada') : undefined}>
+          {m.estrela && <IconeDoZap nome="estrela" cheio />}{m.editada && 'Editada '}{m.hora}{m.minha && !m.apagada && <Tiques tique={m.tique} />}
+        </span>
+      </div>
+      {menu && comMenu && <MenuNoPonteiro ponto={menu} fechar={fecharMenu}>{fazer => <ItensDaMensagem m={m} vm={vm} fazer={fazer} />}</MenuNoPonteiro>}
+      {m.reacoes && <span key={m.reacoes} className={'zap-reacoes' + (m.minha ? ' minha' : '')}>{m.reacoes}</span>}
+    </div>
+  );
+}
+
+/** registrar ou editar o contato: o nome, o número e as empresas dele */
+export function FormDoContato({ vm }: { vm: VmDosClientes }) {
+  const id = useId();
+  const c = vm.contato;
+  if (!c) return null;
+  return (
+    <form className="zap-painel" onSubmit={e => { e.preventDefault(); vm.salvarContato(); }}>
+      <header className="zap-topo"><BotaoDoZap icone="voltar" rotulo="Voltar" onClick={vm.fecharContato} /><span className="zap-painel-titulo">{c.fixo ? 'Editar contato' : 'Novo contato'}</span></header>
+      <div className="zap-painel-corpo">
+        <FotoDoCliente foto={c.fixo ? vm.aberta?.foto || '' : ''} />
+        <label htmlFor={id + 'n'} className="zap-campo"><IconeDoZap nome="pessoa" /><span><small>Nome</small>
+          <input id={id + 'n'} type="text" autoFocus maxLength={80} value={c.nome} onChange={e => vm.mudarContato({ nome: e.target.value })} /></span></label>
+        <label htmlFor={id + 't'} className="zap-campo"><LogoWhatsApp /><span><small>Telefone com o DDD</small>
+          <input id={id + 't'} type="tel" autoComplete="off" disabled={c.fixo} value={c.fixo ? c.formatado : c.numero} onChange={e => vm.mudarContato({ numero: e.target.value })} /></span></label>
+        {c.empresas.map(x => (
+          <div key={x.codigo} className="zap-campo"><IconeDoZap nome="empresa" /><span><small>Empresa · {x.codigo}</small>{x.nome}</span>
+            <BotaoDoZap icone="fechar" rotulo={'Tirar ' + x.nome} onClick={() => vm.mudarContato({ empresas: c.empresas.filter(y => y.codigo !== x.codigo) })} /></div>
+        ))}
+        <label htmlFor={id + 'e'} className="zap-campo"><IconeDoZap nome="empresa" /><span><small>{c.empresas.length ? 'Adicionar outra empresa' : 'Empresa (se for cliente)'}</small>
+          <input id={id + 'e'} type="text" autoComplete="off" placeholder="Nome ou código" value={c.busca} onChange={e => vm.mudarContato({ busca: e.target.value })} /></span></label>
+        {c.achadas.map(e => <button key={e.codigo} type="button" className="zap-achada" onClick={() => vm.mudarContato({ empresas: [...c.empresas, e], busca: '' })}><span>{e.nome}</span><small>{e.codigo}</small></button>)}
+        {c.empresas.length > 0 && <p className="zap-dica">{c.empresas.length > 1 ? 'O autoatendimento pergunta de qual empresa é e pode mandar os documentos dela para este número.' : 'O autoatendimento pode mandar os documentos desta empresa para este número.'}</p>}
+        {c.erro && <p className="zap-arquivo-erro" role="alert">{c.erro}</p>}
+        <button type="submit" className="zap-salvar" disabled={c.gravando}>{c.gravando ? 'Salvando…' : 'Salvar contato'}</button>
+      </div>
+    </form>
+  );
+}
+
+/** os dados do contato, no painel da direita */
+function DadosDoContato({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
+  const [parte, setParte] = useState<'' | 'midia' | 'estrelas'>('');
+  const titulo = parte === 'midia' ? 'Mídia, links e docs' : parte === 'estrelas' ? 'Mensagens favoritas' : c.grupo ? 'Dados do grupo' : 'Dados do contato';
+  return (
+    <div className="zap-painel">
+      <header className="zap-topo"><BotaoDoZap icone={parte ? 'voltar' : 'fechar'} rotulo={parte ? 'Voltar' : 'Fechar'} onClick={() => (parte ? setParte('') : vm.setPainel(''))} /><span className="zap-painel-titulo">{titulo}</span>
+        {!parte && !c.grupo && <BotaoDoZap icone="lapis" rotulo={c.registrada ? 'Editar contato' : 'Registrar contato'} onClick={vm.abrirContato} />}</header>
+      {parte === 'midia' ? (
+        <div className="zap-painel-corpo">
+          {!c.midias.length && !c.links.length && <p className="zap-vazio">Nada por aqui ainda.</p>}
+          {c.midias.map(m => <button key={m.id} type="button" className="zap-opcao" disabled={m.buscando} onClick={() => vm.baixar(m)}><IconeDoZap nome={m.tipo === 'document' ? 'documento' : 'midia'} /><span>{m.nome}<small>{m.erro || (m.buscando ? 'Buscando…' : m.dia)}</small></span><IconeDoZap nome="baixar" /></button>)}
+          {c.links.map(l => <a key={l} className="zap-opcao" href={l} target="_blank" rel="noopener noreferrer"><IconeDoZap nome="encaminhar" /><span>{l}</span></a>)}
+        </div>
+      ) : parte === 'estrelas' ? (
+        <div className="zap-painel-corpo">
+          {!c.estrelas.length && <p className="zap-vazio">Nenhuma mensagem favorita nesta conversa.</p>}
+          {c.estrelas.map(m => <button key={m.id} type="button" className="zap-achado" onClick={() => irAte(m.id)}><small>{m.dia}</small><span>{m.texto}</span></button>)}
+        </div>
+      ) : (
+        <div className="zap-painel-corpo">
+          <FotoDoCliente foto={c.foto} grupo={c.grupo} />
+          <b className="zap-dados-nome">{c.empresa}</b>
+          <span className="zap-dados-numero">{c.numero}</span>
+          <div className="zap-dados-botoes">
+            {!c.grupo && <span><BotaoDoZap icone="novoContato" rotulo={c.registrada ? 'Editar' : 'Registrar'} onClick={vm.abrirContato} />{c.registrada ? 'Editar' : 'Registrar'}</span>}
+            <span><BotaoDoZap icone="lupa" rotulo="Pesquisar" onClick={() => vm.setPainel('pesquisa')} />Pesquisar</span>
+          </div>
+          {c.empresas.length > 0 && <><hr />{c.empresas.map(e => <div key={e.codigo} className="zap-opcao"><IconeDoZap nome="empresa" /><span>{e.nome}<small>Código {e.codigo}</small></span></div>)}</>}
+          <hr />
+          <button type="button" className="zap-opcao" onClick={() => setParte('midia')}><IconeDoZap nome="midia" /><span>Mídia, links e docs</span><small>{c.midias.length + c.links.length}</small></button>
+          <button type="button" className="zap-opcao" onClick={() => setParte('estrelas')}><IconeDoZap nome="estrela" /><span>Mensagens favoritas</span><small>{c.estrelas.length || ''}</small></button>
+          <div className="zap-opcao"><IconeDoZap nome="sino" /><span>Silenciar notificações</span><Interruptor ligado={c.silenciada} onMudar={() => vm.silenciar()} rotulo="Silenciar notificações" /></div>
+          <hr />
+          <button type="button" className="zap-opcao" onClick={() => vm.favoritar()}><IconeDoZap nome="coracao" cheio={c.favorita} /><span>{c.favorita ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}</span></button>
+          <button type="button" className="zap-opcao" onClick={vm.exportar}><IconeDoZap nome="baixar" /><span>Exportar conversa</span></button>
+          {vm.podeExcluir && <button type="button" className="zap-opcao zap-perigo" onClick={() => vm.excluir()}><IconeDoZap nome="lixeira" /><span>Apagar conversa</span></button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ComDestaque({ texto, q }: { texto: string; q: string }) {
+  const i = texto.toLowerCase().indexOf(q.trim().toLowerCase());
+  const de = Math.max(0, i - 30);
+  return i < 0 ? <>{texto}</> : <>{de > 0 && '…'}{texto.slice(de, i)}<b>{texto.slice(i, i + q.trim().length)}</b>{texto.slice(i + q.trim().length, i + 120)}</>;
+}
+
+/** o painel "Pesquisar mensagens": cada achada leva à mensagem na conversa */
+function PesquisaNaConversa({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
+  return (
+    <div className="zap-painel">
+      <header className="zap-topo"><BotaoDoZap icone="fechar" rotulo="Fechar" onClick={() => vm.setPainel('')} /><span className="zap-painel-titulo">Pesquisar mensagens</span></header>
+      <label className="zap-busca"><IconeDoZap nome="lupa" /><input type="text" autoFocus placeholder="Pesquisar" aria-label="Pesquisar mensagens" value={vm.buscaNaConversa} onChange={e => vm.setBuscaNaConversa(e.target.value)} />
+        {vm.buscaNaConversa && <BotaoDoZap icone="fechar" rotulo="Limpar" onClick={() => vm.setBuscaNaConversa('')} />}</label>
+      <div className="zap-achados">
+        {!c.achadas.length && <p className="zap-vazio">{vm.buscaNaConversa.trim() ? 'Nenhuma mensagem encontrada.' : 'Pesquisar mensagens com ' + c.empresa + '.'}</p>}
+        {c.achadas.map(m => <button key={m.id} type="button" className="zap-achado" onClick={() => irAte(m.id)}><small>{m.dia}</small><span>{m.minha && <Tiques tique={m.tique} />}<ComDestaque texto={m.texto} q={vm.buscaNaConversa} /></span></button>)}
+      </div>
+    </div>
+  );
+}
+
+/** os Dados da mensagem: quando chegou ao cliente e quando ele leu */
+function DadosDaMensagem({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
+  const m = c.mensagens.find(x => x.ancora === vm.daMensagem);
+  return (
+    <div className="zap-painel">
+      <header className="zap-topo"><BotaoDoZap icone="fechar" rotulo="Fechar" onClick={() => vm.setPainel('')} /><span className="zap-painel-titulo">Dados da mensagem</span></header>
+      {m ? (
+        <div className="zap-painel-corpo zap-dados-msg">
+          <div className="zap-papel-caixa"><div className="zap-linha primeira"><div className="zap-bolha minha">{m.arquivo ? m.arquivo.nome : m.texto}<span className="zap-hora">{m.hora}<Tiques tique={m.tique} /></span></div></div></div>
+          <div className="zap-opcao"><Tiques tique="lida" /><span>Lida<small>{m.lidaEm || (m.tique === 'lida' ? 'Lida (sem a hora: antes de 09/12)' : '—')}</small></span></div>
+          <div className="zap-opcao"><Tiques tique="entregue" /><span>Entregue<small>{m.entregueEm || (m.tique ? 'Entregue (sem a hora: antes de 09/12)' : '—')}</small></span></div>
+        </div>
+      ) : <p className="zap-vazio">A mensagem não está mais na conversa.</p>}
+    </div>
+  );
+}
+
+/** o painel da direita aberto (null = fechado) */
+export function PainelDoZap({ vm }: { vm: VmDosClientes }) {
+  if (vm.contato) return <FormDoContato vm={vm} />;
+  if (!vm.aberta || !vm.painel) return null;
+  if (vm.painel === 'mensagem') return <DadosDaMensagem vm={vm} c={vm.aberta} />;
+  return vm.painel === 'pesquisa' ? <PesquisaNaConversa vm={vm} c={vm.aberta} /> : <DadosDoContato key={vm.aberta.id} vm={vm} c={vm.aberta} />;
+}
+
+function Escrever({ vm, criar }: { vm: VmDosClientes; criar: (c: CriarNoZap) => void }) {
+  const campo = useRef<HTMLTextAreaElement>(null);
+  const [emojis, setEmojis] = useState(false);
+  const som = useGravador(vm.mandarDireto, vm.setErro);
+  const foco = (vm.aberta?.id || '') + (vm.sobre?.titulo || '');
+  useEffect(() => { campo.current?.focus(); }, [foco]);
+  // os atalhos da caixa de escrever, como no WhatsApp: Ctrl+Alt+E os emojis, Alt+A o clipe
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.getModifierState('AltGraph')) return;
+      if (e.ctrlKey && e.altKey && !e.shiftKey && e.code === 'KeyE') { e.preventDefault(); setEmojis(x => !x); }
+      else if (e.altKey && !e.ctrlKey && !e.shiftKey && e.code === 'KeyA') { e.preventDefault(); campo.current?.closest('.zap')?.querySelector<HTMLButtonElement>('.zap-pe .zap-menu > button')?.click(); }
+    };
+    document.addEventListener('keydown', tecla);
+    return () => document.removeEventListener('keydown', tecla);
+  }, []);
+  if (vm.selecao) {
+    return (
+      <div className="zap-envio"><BotaoDoZap icone="fechar" rotulo="Cancelar" onClick={vm.largarSelecao} /><span className="zap-gravando">{vm.selecao.length} {vm.selecao.length === 1 ? 'selecionada' : 'selecionadas'}</span>
+        {vm.selecao.length > 0 && <><BotaoDoZap icone="copiar" rotulo="Copiar" onClick={vm.copiarSelecao} /><BotaoDoZap icone="encaminhar" rotulo="Encaminhar" onClick={vm.encaminharSelecao} /></>}</div>
+    );
+  }
+  if (som.gravando) {
+    return (
+      <div className="zap-envio"><BotaoDoZap icone="lixeira" rotulo="Cancelar o áudio" onClick={som.cancelar} /><span className="zap-gravando perigo" role="status">Gravando {som.tempo}</span>
+        <BotaoDoZap icone="enviar" rotulo="Enviar o áudio" classe="verde" onClick={som.mandar} /></div>
+    );
+  }
+  return (
+    <>
+      {emojis && <Emojis por={e => { vm.setTexto(vm.texto + e); campo.current?.focus(); }} />}
+      {vm.sobre && <div className="zap-anexo"><span className="zap-cita"><b>{vm.sobre.titulo}</b>{vm.sobre.texto}</span><BotaoDoZap icone="fechar" rotulo="Cancelar" onClick={vm.largar} /></div>}
+      <form className="zap-envio" onSubmit={e => { e.preventDefault(); setEmojis(false); vm.enviar(); }}>
+        <BotaoAnexar vm={vm} criar={criar} />
+        <BotaoDoZap icone="sorriso" rotulo="Emojis" onClick={() => setEmojis(x => !x)} />
+        <textarea ref={campo} rows={1} placeholder="Digite uma mensagem" aria-label="Digite uma mensagem" maxLength={3000} value={vm.texto} onChange={e => vm.setTexto(e.target.value)}
+          onPaste={e => { const f = Array.from(e.clipboardData.files); if (f.length && !e.clipboardData.getData('text/plain').trim()) { e.preventDefault(); vm.anexar(f); } }}
+          onKeyDown={e => { if (e.key === 'ArrowUp' && e.ctrlKey && !vm.texto) { e.preventDefault(); vm.editarUltima(); return; } if (e.key === 'Enter' && vm.prefs.enter && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); setEmojis(false); vm.enviar(); } }} />
+        {vm.podeEnviar ? <button type="submit" className="zap-botao verde" title="Enviar" aria-label="Enviar"><IconeDoZap nome="enviar" /></button>
+          : som.pode && !vm.aberta?.saindo && <BotaoDoZap icone="microfone" rotulo="Gravar áudio" onClick={som.comecar} />}
+      </form>
+    </>
+  );
+}
+
+/** o menu da conversa, nos três pontinhos e no botão direito */
+function ItensDaConversa({ vm, c, fazer }: { vm: VmDosClientes; c: Aberta; fazer: Fazer }) {
+  return (
+    <>
+      <ItemDoMenu icone="info" onClick={fazer(() => vm.setPainel('dados'))}>{c.grupo ? 'Dados do grupo' : 'Dados do contato'}</ItemDoMenu>
+      <ItemDoMenu icone="lupa" onClick={fazer(() => vm.setPainel('pesquisa'))}>Pesquisar</ItemDoMenu>
+      <ItemDoMenu icone="selecionar" onClick={fazer(vm.selecionar)}>Selecionar mensagens</ItemDoMenu>
+      <ItemDoMenu icone={c.silenciada ? 'sino' : 'mudo'} onClick={fazer(vm.silenciar)}>{c.silenciada ? 'Ativar notificações' : 'Silenciar notificações'}</ItemDoMenu>
+      <ItemDoMenu icone="fixar" onClick={fazer(vm.fixar)}>{c.fixada ? 'Desafixar conversa' : 'Fixar conversa'}</ItemDoMenu>
+      <ItemDoMenu icone="arquivar" onClick={fazer(vm.arquivar)}>{c.arquivada ? 'Desarquivar conversa' : 'Arquivar conversa'}</ItemDoMenu>
+      <ItemDoMenu icone="coracao" onClick={fazer(vm.favoritar)}>{c.favorita ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}</ItemDoMenu>
+      <ItemDoMenu icone="baixar" onClick={fazer(vm.exportar)}>Exportar conversa</ItemDoMenu>
+      <ItemDoMenu icone="sair" onClick={fazer(vm.voltar)}>Fechar conversa</ItemDoMenu>
+      {!c.grupo && !c.nova && <><hr />
+        {c.registrada ? <ItemDoMenu icone="ia" onClick={fazer(vm.passarParaAIa)}>Passar para a IA</ItemDoMenu> : <ItemDoMenu icone="novoContato" onClick={fazer(vm.abrirContato)}>Registrar contato</ItemDoMenu>}
+        {c.espera && <ItemDoMenu icone="tique" onClick={fazer(vm.dispensar)}>Não precisa responder</ItemDoMenu>}</>}
+      {vm.podeExcluir && !c.nova && <><hr /><ItemDoMenu icone="lixeira" onClick={fazer(vm.excluir)}>Apagar conversa</ItemDoMenu></>}
+    </>
+  );
+}
+
+export function ConversaDoZap({ vm, c }: { vm: VmDosClientes; c: Aberta }) {
+  const papel = useRef<HTMLDivElement>(null);
+  const [criando, setCriando] = useState<CriarNoZap>('');
+  // a janela do protocolo (10/12/2026): transferir ou encerrar
+  const [janela, setJanela] = useState<JanelaDoAtendimento>('');
+  const fecharCriar = useCallback(() => setCriando(''), []);
+  const [menu, setMenu] = useState<Ponto | null>(null);
+  const fecharMenu = useCallback(() => setMenu(null), []);
+  const comPrevia = vm.anexos.length > 0;
+  const fixadas = c.mensagens.filter(m => m.fixada && m.wid);
+  // as últimas fotos da conversa aberta carregam sozinhas, como no WhatsApp (6, uma vez cada)
+  const pedidas = useRef(new Set<string>());
+  const carregar = c.mensagens.flatMap(m => (m.arquivo && (m.arquivo.tipo === 'image' || m.arquivo.tipo === 'sticker') && !m.arquivo.url && !m.arquivo.buscando && !m.arquivo.erro && !m.arquivo.id.startsWith('antiga|') ? [m.arquivo] : [])).slice(-6);
+  const chaveDasFotos = carregar.map(a => a.id).join(',');
+  useEffect(() => { for (const a of carregar) if (!pedidas.current.has(a.id)) { pedidas.current.add(a.id); vm.ver(a); } }, [chaveDasFotos]); // eslint-disable-line react-hooks/exhaustive-deps
+  // veio da Mídia de todas as conversas: rola até a mensagem e pisca
+  const { destaque, limparDestaque } = vm;
+  useEffect(() => { if (!destaque) return; const t = setTimeout(() => { irAte(destaque); limparDestaque(); }, 350); return () => clearTimeout(t); }, [destaque, limparDestaque]);
+  // longe do fim, o botãozinho que desce, como no WhatsApp
+  const [longe, setLonge] = useState(false);
+  const descer = () => papel.current?.scrollTo({ top: papel.current.scrollHeight, behavior: 'smooth' });
+  const ultima = useRef('');
+  useEffect(() => { const p = papel.current; p?.scrollTo({ top: p.scrollHeight, behavior: ultima.current === c.id ? 'smooth' : 'instant' }); ultima.current = p ? c.id : ''; }, [comPrevia, vm.encaminhando, c.id, c.mensagens.length, c.saindo, vm.iaEscrevendo]);
+  if (vm.encaminhando) {
+    return (<><header className="zap-topo"><BotaoDoZap icone="voltar" rotulo="Voltar" onClick={() => vm.encaminhar('')} /><span className="zap-painel-titulo">Encaminhar para</span></header>
+      <ListaDeConversas vm={vm} escolher={vm.encaminharPara} /></>);
+  }
+  if (comPrevia) return <PreviaDosAnexos vm={vm} />;
+  return (
+    <>
+      <header className="zap-topo">
+        <BotaoDoZap icone="voltar" rotulo="Voltar às conversas" classe="zap-so-estreito" onClick={vm.voltar} />
+        <button type="button" className="zap-topo-contato" title={c.grupo ? 'Dados do grupo' : 'Dados do contato'} onClick={() => vm.setPainel('dados')}>
+          <FotoDoCliente foto={c.foto} grupo={c.grupo} />
+          <span><b>{c.empresa}</b><small>{c.detalhe}</small></span>
+        </button>
+        <BotaoDoZap icone="lupa" rotulo="Pesquisar" onClick={() => vm.setPainel('pesquisa')} />
+        <MenuDoZap classe="zap-botao" rotulo="Mais opções" icone="pontos" direita>{fazer => (<>
+          <ItensDaConversa vm={vm} c={c} fazer={fazer} />
+          {c.atendimento && <><hr />
+            <ItemDoMenu icone="encaminhar" onClick={fazer(() => setJanela('transferir'))}>Transferir atendimento</ItemDoMenu>
+            <ItemDoMenu icone="tique" onClick={fazer(() => setJanela('encerrar'))}>Encerrar atendimento</ItemDoMenu></>}
+        </>)}</MenuDoZap>
+      </header>
+      <FaixaDoProtocolo c={c} vm={vm} abrir={setJanela} />
+      {fixadas.length > 0 && (
+        <div className="zap-fixada">
+          <button type="button" className="zap-fixada-ir" onClick={() => irAte(fixadas[fixadas.length - 1].ancora)}><IconeDoZap nome="fixar" /><span>{fixadas[fixadas.length - 1].arquivo?.nome || fixadas[fixadas.length - 1].texto}</span>{fixadas.length > 1 && <small>+{fixadas.length - 1}</small>}</button>
+          <BotaoDoZap icone="fechar" rotulo="Desafixar" onClick={() => vm.fixarMensagem(fixadas[fixadas.length - 1].wid, false)} />
+        </div>
+      )}
+      <div className="zap-papel-caixa" onContextMenu={e => { if (!(e.target as Element).closest('.zap-menu')) { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY }); } }} onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); vm.anexar(Array.from(e.dataTransfer.files)); }}>
+        <div key={c.id} className="zap-papel" ref={papel} aria-live="polite" onScroll={e => setLonge(e.currentTarget.scrollHeight - e.currentTarget.scrollTop - e.currentTarget.clientHeight > 160)}>
+          {c.nova && !c.saindo && <span className="zap-dia">Escreva a primeira mensagem. Ela sai pelo número do escritório.</span>}
+          {c.mensagens.map(m => <Bolha key={m.id} m={m} vm={vm} />)}
+          {vm.iaEscrevendo && <div className="zap-linha primeira chegou"><div className="zap-bolha minha"><b className="zap-quem">IA</b><span className="zap-escrevendo"><i /><i /><i /><span className="sr-only">escrevendo…</span></span></div></div>}
+          {c.saindo && <div className="zap-linha primeira chegou"><div className="zap-bolha minha saindo">{c.saindo}<span className="zap-hora"><IconeDoZap nome="relogio" /></span></div></div>}
+        </div>
+        {longe && <BotaoDoZap icone="seta" rotulo="Ir para o fim" classe="zap-descer" onClick={descer} />}
+      </div>
+      {vm.erro && <p className="zap-erro" role="alert">{vm.erro}</p>}
+      <div className="zap-pe"><Escrever key={c.id} vm={vm} criar={setCriando} /></div>
+      {menu && <MenuNoPonteiro ponto={menu} fechar={fecharMenu}>{fazer => <ItensDaConversa vm={vm} c={c} fazer={fazer} />}</MenuNoPonteiro>}
+      {vm.visor && <VisorDoZap vm={vm} c={c} />}
+      {criando && <CaixaDeCriar qual={criando} vm={vm} fechar={fecharCriar} />}
+      {janela && <JanelaDoAtendimento qual={janela} vm={vm} c={c} fechar={() => setJanela('')} />}
+    </>
+  );
+}
+
+/** a aba do balão: uma coisa de cada vez */
+export function AbaDoWhatsapp({ vm }: { vm: VmDosClientes }) {
+  return <div className={'zap' + classesDoZap(vm.prefs)}>{vm.contato || (vm.aberta && vm.painel) ? <PainelDoZap vm={vm} /> : vm.aberta ? <ConversaDoZap vm={vm} c={vm.aberta} /> : <ListaDeConversas vm={vm} />}</div>;
+}

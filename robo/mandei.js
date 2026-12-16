@@ -90,7 +90,7 @@ async function atenderMandei(p, deps) {
       const cliente = texto(p.empresa) || texto(ticket.empresa && ticket.empresa.nome);
       whatsapp = await require('./whatsapp').pedirPeloWhatsapp(db, 'mandei', {
         telefone: fone, cliente,
-        mensagem: atende => W.mensagemDoMandei({ cliente, numero: texto(p.numero), link: LINK_DO_FORMULARIO + p.link }, atende),
+        mensagem: (atende, sal) => W.mensagemDoMandei({ cliente, numero: texto(p.numero), link: LINK_DO_FORMULARIO + p.link, sal }, atende),
         extra: { origem: 'mandei', ticket: texto(p.ticket), link: texto(p.link) }, criadoPor: texto(p.criadoPor) || 'robô', criadoPorUid: texto(p.criadoPorUid),
       });
     } catch (e) { log('Mandei: o WhatsApp de', p.numero || p.ticket, 'não foi para a fila -', e.message); }

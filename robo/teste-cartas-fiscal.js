@@ -102,8 +102,10 @@ const ativosDe = lista => ({ size: lista.length, forEach: fn => lista.forEach((c
 
   await caso('a trava: só o teste sai enquanto não for liberado; só o Fiscal e o admin; ano e prazo conferidos', async () => {
     const p = { tipo: 'cartaBalanco', codigo: '58', ano: 2026, prazo: '2027-01-10' };
-    assert.strictEqual(K.LIBERADO_PARA_CLIENTES, false, 'a carta não pode nascer liberada');
-    assert.match(K.motivoParaNaoMandarCarta(p, { podeFiscal: true }), /ainda não foi liberado/);
+    // liberada em 30/11/2026 pelo dono ("tira a trava")
+    assert.strictEqual(K.LIBERADO_PARA_CLIENTES, true, 'a carta e o checklist liberados para os clientes');
+    assert.strictEqual(K.motivoParaNaoMandarCarta(p, { podeFiscal: true }), '');
+    assert.match(K.motivoParaNaoMandarCarta(p, { podeFiscal: true, liberado: false }), /ainda não foi liberado/);
     assert.strictEqual(K.motivoParaNaoMandarCarta(Object.assign({ teste: true }, p), { podeFiscal: true }), '');
     assert.strictEqual(K.motivoParaNaoMandarCarta(p, { podeFiscal: true, liberado: true }), '');
     assert.match(K.motivoParaNaoMandarCarta(p, { podeFiscal: false, liberado: true }), /só o Fiscal/);
@@ -133,7 +135,7 @@ const ativosDe = lista => ({ size: lista.length, forEach: fn => lista.forEach((c
     const db = bancoDeMentira({ usuarios: { u1: { roles: ['fiscal'] } } });
     let mandou = false;
     await assert.rejects(K.atenderCartaBalanco({ tipo: 'cartaBalanco', codigo: '58', ano: 2026, prazo: '2027-01-10', criadoPorUid: 'u1' }, {
-      db, clientesAtivos: async () => ativosDe([]), certificado: () => cert, agora: () => Date.now(), enviar: async () => { mandou = true; },
+      db, liberado: false, clientesAtivos: async () => ativosDe([]), certificado: () => cert, agora: () => Date.now(), enviar: async () => { mandou = true; },
     }), /ainda não foi liberado/);
     assert.strictEqual(mandou, false);
   });
@@ -179,7 +181,7 @@ const ativosDe = lista => ({ size: lista.length, forEach: fn => lista.forEach((c
     const mandados = [];
     let vagas = 1;
     const deps = {
-      clientesAtivos: async () => ativos, pdf: Buffer.from('%PDF-1.4'), agora: () => Date.parse('2026-11-30T12:00:00Z'),
+      clientesAtivos: async () => ativos, pdf: Buffer.from('%PDF-1.4'), agora: () => Date.parse('2026-11-30T12:00:00Z'), checklistLiberado: true,
       envio: async () => ({ de: 'fiscal@x.com', assinatura: 'Nilma', podeMais: () => vagas > 0, enviar: async d => { vagas--; mandados.push(d.para); return 'g' + mandados.length; } }),
     };
     const ja = new Set();
@@ -201,6 +203,30 @@ const ativosDe = lista => ({ size: lista.length, forEach: fn => lista.forEach((c
   await caso('o checklist pausado em config/checklistMensal não manda nada', async () => {
     const db = bancoDeMentira({ config: { checklistMensal: { ligado: false } } });
     assert.strictEqual(await K.mandarChecklistDoMes(db, { clientesAtivos: async () => ativosDe([{ codigoOrigem: '7', nome: 'A' }]), envio: async () => ({ podeMais: () => true }) }, '2026-11', new Set()), null);
+  });
+
+  await caso('o checklist na hora (o botão da tela): sai com o automático travado, para todos os e-mails; só o Fiscal; o Recebe desligado não', async () => {
+    assert.strictEqual(K.CHECKLIST_LIBERADO, false, 'o automático segue travado');
+    const db = bancoDeMentira({
+      usuarios: { u1: { roles: ['fiscal'] }, u2: { roles: ['contabil'] } },
+      cadastro: [{ codigo: 7, nome: 'EMPRESA EXEMPLO LTDA', contato: { email: 'um@exemplo.com; dois@exemplo.com' } }],
+      config: { checklistMensal: { ligado: false, fora: ['9'] } },
+    });
+    const mandados = [];
+    const deps = {
+      db, clientesAtivos: async () => ativosDe([{ codigoOrigem: '7', nome: 'EMPRESA EXEMPLO LTDA' }]), pdf: Buffer.from('%PDF-1.4'),
+      agora: () => Date.parse('2026-12-02T12:00:00Z'), de: 'fiscal@x.com', assinatura: 'Nilma', enviar: async d => { mandados.push(d); return 'g1'; },
+    };
+    const p = { tipo: 'checklistMensal', status: 'pendente', naHora: true, competencia: '2026-12', codigo: '7', criadoPorUid: 'u1' };
+    const r = await K.atenderChecklistNaHora(p, deps);
+    assert.strictEqual(r.status, 'enviado');
+    assert.deepStrictEqual(r.para, ['um@exemplo.com', 'dois@exemplo.com']);
+    assert.strictEqual(mandados[0].para, 'um@exemplo.com, dois@exemplo.com');
+    assert.match(mandados[0].assunto, /dezembro de 2026/);
+    await assert.rejects(K.atenderChecklistNaHora(Object.assign({}, p, { criadoPorUid: 'u2' }), deps), /só quem é do Fiscal/);
+    await assert.rejects(K.atenderChecklistNaHora(Object.assign({}, p, { codigo: '9' }), deps), /Recebe desligado/);
+    await assert.rejects(K.atenderChecklistNaHora(Object.assign({}, p, { competencia: '2026-13' }), deps), /mês do checklist/);
+    assert.strictEqual(mandados.length, 1);
   });
 
   console.log('\n' + ok + ' ok, ' + falhas + ' falha(s)');

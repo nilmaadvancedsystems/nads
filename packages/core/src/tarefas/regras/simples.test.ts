@@ -56,3 +56,25 @@ describe('o pagamento do Simples pelo banco (16/10/2026)', () => {
     expect([c.saldoDoRazao, c.saldoAjustado, c.saldoEsperado, c.diferenca]).toEqual([4300, 1800, 1800, 0]);
   });
 });
+
+describe('o DAS pago em parcelas e com atraso (01/12/2026, a 581)', () => {
+  const l = (data: string, valor: number, saldo: number, historico: string) => ({ data, valor, saldo, contrapartida: '10507', nomeContrapartida: '', codigoHistorico: '', historico });
+  const razao: RazaoDaConta = {
+    lancamentos: [
+      l('2026-07-31', 149.21, 149.21, 'Pelo valor do Simples nacional a recolher. <07/2026>'),
+      l('2026-07-31', 1172.08, 1321.29, 'Pelo valor do Simples nacional a recolher. <07/2026>'),
+      l('2026-08-20', -1172.08, 149.21, 'Pago Simples Nacional referente <07/2026> conforme DARF quitado.'),
+      l('2026-08-31', 1673.79, 1823, 'Pelo valor do Simples nacional a recolher.<08/2026>'),
+      l('2026-09-10', -149.21, 1673.79, 'Pago Simples Nacional referente <07/2026> conforme DARF quitado.'),
+      l('2026-10-09', -1673.79, 0, 'PAGAMENTOS SIMPLES NACIONAL 00.394.460/0058-87'),
+    ],
+    saldoInicial: 0, saldoFinal: 0, inicio: '2026-07-31', fim: '2026-10-09',
+  };
+  it('o DAS de 07 está pago (as duas parcelas, pelo "referente <07/2026>") e o de 08 também (com atraso)', () => {
+    const c = conferirSimples(razao, ['2026-07', '2026-08', '2026-09', '2026-10'], []);
+    expect(c.obrigacoes.map(o => [o.competencia, o.situacao, (o.pagamentos || []).map(p => p.data)])).toEqual([
+      ['2026-07', 'ok', ['2026-08-20', '2026-09-10']], ['2026-08', 'ok', ['2026-10-09']],
+    ]);
+    expect(c.sugestoes).toEqual([]);
+  });
+});

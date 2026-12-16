@@ -7,6 +7,7 @@ import { Icone, LogoExcel, MenuSuspenso } from '@nads/ui';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { AcoesDoTopo } from '../../../../comum/topo';
+import { BotaoImportarNoSci } from './ImportarNoSci';
 import { BalaoDeGuia } from './BalaoDeGuia';
 import { ContaNaTabela, HistoricoNaTabela } from './CelulasDaTabela';
 import { useBaixaNoCaixa, type VmBaixaNoCaixa } from './useBaixaNoCaixa';
@@ -44,6 +45,7 @@ export function BaixaNoCaixa({ min }: { min: VmShadersCi }) {
             <LogoExcel />Baixar planilha do SCI{vm.prontos > 0 && <span className="menu-contador">{vm.prontos}</span>}
           </button>
         )}
+        {vm.temConsulta && <BotaoImportarNoSci origem="baixa no caixa" lancamentos={() => vm.lancamentos} desabilitado={!vm.prontos} />}
       </AcoesDoTopo>
       <input ref={campo} type="file" accept=".xls,.xlsx,.csv" hidden onChange={e => { void vm.importar(e.target.files?.[0]); e.target.value = ''; }} />
       {janela && !vm.temConsulta && <JanelaDoArquivo vm={vm} escolher={escolher} fechar={() => setJanela(false)} />}

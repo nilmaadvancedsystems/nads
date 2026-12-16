@@ -1,7 +1,8 @@
 // O módulo Desenvolvedor (Vitor, 13/11/2026: "um botão que só aparece ou funciona no modo dev que fica lá no nads, pode
-// colocar como um módulo pra quem tá no modo dev"): a Área do Cliente de uma empresa e a Central dos robôs, abertas aqui
-// dentro do nads. Só aparece com o modo desenvolvedor ligado (navegacao.ts). As telas leem o banco de verdade e não gravam
-// nada: nem solicitação, envio ou pedido de DANFE do cliente, nem comando ou ajuste dos robôs (rotasDoModoDev.tsx).
+// colocar como um módulo pra quem tá no modo dev"): a Área do Cliente de uma empresa, aberta aqui dentro do nads. Só aparece
+// com o modo desenvolvedor ligado (navegacao.ts). Ela lê o banco de verdade e não grava nada: nem solicitação, envio ou
+// pedido de DANFE do cliente (rotasDoModoDev.tsx). A Central dos robôs foi para as Configurações (09/12/2026: "deixa
+// disponível apenas para desenvolvedores, em configurações"; telas/configuracoes/CentralDosRobos.tsx).
 import { Alerta, Esqueleto, Icone, Vazio } from '@nads/ui';
 import { useOutrosSites } from './useOutrosSites';
 
@@ -9,8 +10,8 @@ export function OutrosSites() {
   const vm = useOutrosSites();
   return (
     <div className="outros-sites">
-      <Alerta naLinha titulo="Só para ver" texto={'Estas telas leem o banco de verdade, mas no modo desenvolvedor nada é gravado nem enviado: nenhuma '
-        + 'solicitação, envio de arquivo ou pedido de DANFE do cliente, e nenhum comando ou ajuste dos robôs.'} />
+      <Alerta naLinha titulo="Só para ver" texto={'A Área do Cliente lê o banco de verdade, mas no modo desenvolvedor nada é gravado nem enviado: nenhuma '
+        + 'solicitação, envio de arquivo ou pedido de DANFE do cliente.'} />
 
       <section className="card outros-sites-cartao">
         <div className="card-head">
@@ -39,14 +40,6 @@ export function OutrosSites() {
               ))}
             </ul>
           )}
-      </section>
-
-      <section className="card outros-sites-cartao">
-        <div className="card-head">
-          <h3><Icone nome="robo" width={16} height={16} /> Central dos robôs</h3>
-          <button type="button" className="btn btn-primary" onClick={vm.abrirCentral}>Abrir a Central</button>
-        </div>
-        <p className="hint outros-sites-texto">Os robôs das três máquinas, as filas e os registros. Só olhar: os comandos não saem.</p>
       </section>
     </div>
   );

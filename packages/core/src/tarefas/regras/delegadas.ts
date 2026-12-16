@@ -6,7 +6,9 @@
 // o documento do banco. A gravação é do repositório da Tarefas (dados/tarefasDelegadas*.ts).
 import { diaEmBrasilia, nomeNorm } from '../../formatos';
 import { feriadoDoDia } from './feriados';
+import { mesmoPeriodoDaTarefa } from './competencias';
 import { proximaOcorrencia, type Recorrencia } from './recorrencia';
+import { mudancasDoChecklist, separar as separarChecklist } from './checklist';
 
 export type Prioridade = 'baixa' | 'normal' | 'alta' | 'urgente';
 export type Status = 'pendente' | 'andamento' | 'pausada' | 'cancelada' | 'concluida';
@@ -33,7 +35,10 @@ export interface Nota {
 /** Um link fixado na tarefa: o endereço, quem fixou e quando. */
 export interface LinkDaTarefa { url: string; por: string; em: string }
 
-export interface Anexo { id: string; nome: string; extensao: string; tamanho: number; em: string; por: string; partes: number; gzip?: true }
+export interface Anexo { id: string; nome: string; extensao: string; tamanho: number; em: string; por: string; partes: number; gzip?: true;
+  /** o anexo da notificação no Drive (10/12/2026: "notificacoes que possuem anexo, sao armazenadas no drive e a cada 30 dias, e
+   *  excluida"): o arquivo não fica no banco (partes 0); o robô grava e responde o fileId; 30 dias depois apaga e marca removidoEm */
+  noDrive?: true; fileId?: string; removidoEm?: string }
 
 /**
  * A etapa que dá para delegar (Vitor, 10/11/2026: Clientes e Fornecedores; 11/11/2026: a Contabilização da Folha, id 'dp', em
@@ -100,6 +105,15 @@ export interface TarefaDelegada {
   visualizadaEm?: string;
   /** a tarefa recorrente (18/11/2026): concluída, nasce a próxima (recorrencia.ts) */
   recorrencia?: Recorrencia;
+  /**
+   * a tarefa em conjunto (Vitor, 08/12/2026: "vem com o criador marcado e ele marca outras pessoas para ver aquela tarefa"): quem,
+   * além de quem criou e do responsável, vê a tarefa. Só vê: não inicia, não conclui e não muda. Não é a etapaDelegada.conjunto
+   * (aquela divide as etapas de uma empresa)
+   */
+  participantes?: Pessoa[];
+  /** o lembrete do prazo (Vitor, 10/12/2026: "coloque um botao de adicionar lembrete, que vai aparecer em notificacoes, e a pessoa
+   *  pode escolher o tempo antes do lembrete"): quantos minutos antes do prazo; sem o campo, sem lembrete */
+  lembreteMin?: number;
 }
 
 /** O que a pessoa preenche no cadastro da tarefa (a nova e a aberta). */
@@ -120,6 +134,10 @@ export interface Rascunho {
   entrega?: Entrega;
   /** só ao criar: a recorrência (o prazo vai para o próximo dia útil) */
   recorrencia?: Recorrencia;
+  /** a tarefa em conjunto: quem mais vê (sem o campo, não mexe; vazio, ninguém). Só quem criou muda */
+  participantes?: Pessoa[];
+  /** o lembrete: minutos antes do prazo (0 ou sem o campo = sem lembrete) */
+  lembreteMin?: number;
 }
 
 /** Os documentos (13/11/2026): 'documentos' = requerer (quem recebe anexa e envia); 'envio' = quem delega manda os arquivos. */
@@ -155,6 +173,8 @@ export const rotuloDoStatus = (s: Status): string => STATUS.find(x => x.valor ==
 export const tomDoStatus = (s: Status) => STATUS.find(x => x.valor === s)?.tom || 'neutral';
 
 export const MAIS_CLIENTES = 20;
+/** quantas pessoas dá para marcar na tarefa em conjunto (além de quem criou e do responsável); a regra do banco confere */
+export const MAIS_PARTICIPANTES = 30;
 export const MAIOR_TITULO = 200;
 export const MAIOR_DESCRICAO = 5000;
 export const MAIOR_PARECER = 2000;
@@ -233,6 +253,7 @@ export function problemaDaTarefa(r: Rascunho): string {
   if (!horaValida(r.prazoHora)) return 'A hora do prazo não é válida.';
   if (r.prazoHora && !r.prazo) return 'Escolha a data do prazo.';
   if (r.clientes.some(c => !limparTexto(c.nome))) return 'O cliente vinculado está sem nome.';
+  if ((r.participantes?.length || 0) > MAIS_PARTICIPANTES) return 'A tarefa em conjunto aceita até ' + MAIS_PARTICIPANTES + ' pessoas.';
   return '';
 }
 
@@ -377,20 +398,22 @@ export const ABAS: readonly { valor: Aba; rotulo: string }[] = [
 ];
 
 /** A tarefa é da aba, para quem tem este uid? */
-export function naAba(t: Pick<TarefaDelegada, 'status' | 'criadaPor' | 'responsavel'>, aba: Aba, uid: string): boolean {
+export function naAba(t: Pick<TarefaDelegada, 'status' | 'criadaPor' | 'responsavel' | 'participantes'>, aba: Aba, uid: string): boolean {
   const minha = t.responsavel.uid === uid;
   const criei = t.criadaPor.uid === uid;
   if (aba === 'minhas') return minha && emAberto(t);
   if (aba === 'delegadas') return criei && !minha && emAberto(t);
-  return (minha || criei) && !emAberto(t);
+  // a encerrada em que a pessoa só foi marcada (a tarefa em conjunto) também fica nas Concluídas; a em aberto, não entra nas
+  // minhas (não é dela para fazer): a lista mostra à parte (soVe)
+  return (minha || criei || soVe(t, uid)) && !emAberto(t);
 }
 
-export function daAba<T extends Pick<TarefaDelegada, 'status' | 'criadaPor' | 'responsavel'>>(lista: readonly T[], aba: Aba, uid: string): T[] {
+export function daAba<T extends Pick<TarefaDelegada, 'status' | 'criadaPor' | 'responsavel' | 'participantes'>>(lista: readonly T[], aba: Aba, uid: string): T[] {
   return lista.filter(t => naAba(t, aba, uid));
 }
 
 /** Quantas tem em cada aba (os contadores da lateral; o das minhas é o número do correio). */
-export function contarAbas(lista: readonly Pick<TarefaDelegada, 'status' | 'criadaPor' | 'responsavel'>[], uid: string): Record<Aba, number> {
+export function contarAbas(lista: readonly Pick<TarefaDelegada, 'status' | 'criadaPor' | 'responsavel' | 'participantes'>[], uid: string): Record<Aba, number> {
   return { minhas: daAba(lista, 'minhas', uid).length, delegadas: daAba(lista, 'delegadas', uid).length, concluidas: daAba(lista, 'concluidas', uid).length };
 }
 
@@ -718,6 +741,17 @@ export function acoesDaTarefa(t: Pick<TarefaDelegada, 'status' | 'tipo' | 'anexo
   return podeConfirmarDocumentos(t) ? acoes.map(a => (a.id === 'concluir' ? { ...a, rotulo: 'Anexei tudo, concluir' } : a)) : acoes;
 }
 
+/**
+ * O Pausar e o Retomar de quem delegou (Vitor, 03/12/2026: "poder pausar as tarefas que eu deleguei"): os mesmos botões de
+ * quem faz, só os dois, na em andamento e na pausada; a gravação é a de sempre (o status e o "Pausou a tarefa" no histórico),
+ * então o cronômetro para e volta igual. Quem delegou é conferido pelo uid; a delegada para si mesma já tem os botões de quem
+ * faz; a de documentos tem o fluxo dela; na pausa do intervalo (o banco segue Em andamento) não tem o que pausar.
+ */
+export function pausaDeQuemDelegou(t: Pick<TarefaDelegada, 'status' | 'tipo' | 'criadaPor' | 'responsavel'>, uid: string, agora: Date | string): AcaoDaTarefa | null {
+  if (!uid || t.criadaPor.uid !== uid || t.responsavel.uid === uid || pedeDocumentos(t)) return null;
+  return acoesNoHorario(t, agora).find(a => a.id === 'pausar' || a.id === 'retomar') || null;
+}
+
 /** Quem recebeu abriu agora e ainda não estava marcada: gravar o visualizadaEm (quem delegou para si mesmo não conta). */
 export const marcaVisualizada = (t: Pick<TarefaDelegada, 'responsavel' | 'criadaPor' | 'visualizadaEm'>, uid: string): boolean =>
   !!uid && t.responsavel.uid === uid && t.criadaPor.uid !== uid && !t.visualizadaEm;
@@ -769,12 +803,17 @@ export function historicoDaCriacao(t: Pick<TarefaDelegada, 'criadaPor' | 'respon
   return linhas;
 }
 
-/** O que mudou entre a tarefa e o rascunho salvo, uma linha por mudança (vazio = nada mudou). */
-export function historicoDaMudanca(antes: TarefaDelegada, r: Rascunho, por: string, em: string): Nota[] {
+/** O que mudou entre a tarefa e o rascunho salvo, uma linha por mudança (vazio = nada mudou); detalhado = o checklist item por item. */
+export function historicoDaMudanca(antes: TarefaDelegada, r: Rascunho, por: string, em: string, detalhado = false): Nota[] {
   const linhas: string[] = [];
   const titulo = limparTexto(r.titulo);
   if (titulo !== antes.titulo) linhas.push('Mudou o título para "' + titulo + '"');
-  if (limparTexto(r.descricao) !== antes.descricao) linhas.push('Mudou a descrição');
+  if (limparTexto(r.descricao) !== antes.descricao) {
+    const doChecklist = detalhado ? mudancasDoChecklist(antes.descricao, limparTexto(r.descricao)) : [];
+    linhas.push(...doChecklist);
+    // o texto livre mudou (ou mudou o checklist de um jeito que não tem linha própria)
+    if (!doChecklist.length || separarChecklist(limparTexto(r.descricao)).texto.trim() !== separarChecklist(antes.descricao).texto.trim()) linhas.push('Mudou a descrição');
+  }
   const clientes = r.clientes.map(clienteLimpo);
   const sairam = antes.clientes.filter(c => !clientes.some(x => mesmoCliente(x, c)));
   const entraram = clientes.filter(c => !antes.clientes.some(x => mesmoCliente(x, c)));
@@ -796,6 +835,11 @@ export function historicoDaMudanca(antes: TarefaDelegada, r: Rascunho, por: stri
     if (!antes.prazo) linhas.push('Pôs o prazo ' + prazoComHora(r));
     else if (!r.prazo) linhas.push('Tirou o prazo ' + prazoComHora(antes));
     else linhas.push('Mudou o prazo de ' + prazoComHora(antes) + ' para ' + prazoComHora(r));
+  }
+  if (r.participantes) {
+    const eram = antes.participantes || [], ficam = participantesLimpos(r.participantes, antes.criadaPor.uid);
+    for (const p of eram) if (!ficam.some(x => x.uid === p.uid)) linhas.push('Tirou ' + p.nome + ' da tarefa em conjunto');
+    for (const p of ficam) if (!eram.some(x => x.uid === p.uid)) linhas.push('Marcou ' + p.nome + ' na tarefa em conjunto');
   }
   return linhas.map(texto => ({ por, em, texto }));
 }
@@ -865,6 +909,36 @@ export function problemaDaResposta(t: Pick<TarefaDelegada, 'responsavel' | 'pare
   return '';
 }
 
+/** As atualizações de uma tarefa feitas por outra pessoa: quem, quando foi a última e o que fez. */
+export interface AtualizacaoDaTarefa { tarefa: TarefaDelegada; por: string; pessoa: Pessoa | null; em: string; textos: string[] }
+
+/** por quantos dias a atualização fica nas Notificações */
+export const DIAS_DA_ATUALIZACAO = 7;
+// o que já tem a sua notificação (a tarefa nova e a cobrança)
+const FORA_DAS_ATUALIZACOES = /^(Criou a tarefa$|Delegou para |Cobrou uma atualização|Respondeu à cobrança|Pediu mais \d+ minutos|Deu ok na resposta)/;
+
+/**
+ * As atualizações das tarefas da pessoa (que ela criou, faz ou vê em conjunto) feitas pelos outros nos últimos dias (Vitor,
+ * 11/12/2026: "notificar a pessoa sobre as atualizacoes daquela tarefa"): a última leva de cada tarefa, de quem mexeu por
+ * último, a mais nova primeiro. O histórico só guarda o nome de quem fez: o da própria pessoa é o que a tarefa tem no uid dela.
+ */
+export function atualizacoesDasTarefas(lista: readonly TarefaDelegada[], uid: string, nome: string, agora: string): AtualizacaoDaTarefa[] {
+  if (!uid) return [];
+  const desde = new Date(Date.parse(agora) - DIAS_DA_ATUALIZACAO * 864e5).toISOString();
+  return lista.flatMap((t): AtualizacaoDaTarefa[] => {
+    const pessoas = [t.criadaPor, t.responsavel, ...(t.participantes || [])];
+    if (pedeDocumentos(t) || !pessoas.some(p => p.uid === uid)) return [];
+    const meus = new Set([nome, ...pessoas.filter(p => p.uid === uid).map(p => p.nome)]);
+    const dosOutros = t.historico.filter(h => h.em >= desde && !meus.has(h.por) && !FORA_DAS_ATUALIZACOES.test(h.texto));
+    const ultima = dosOutros[dosOutros.length - 1];
+    if (!ultima) return [];
+    // a leva: o que a mesma pessoa fez no mesmo dia
+    const leva = dosOutros.filter(h => h.por === ultima.por && h.em.slice(0, 10) === ultima.em.slice(0, 10));
+    const textos = [...new Set(leva.map(h => h.texto).reverse())];
+    return [{ tarefa: t, por: ultima.por, pessoa: pessoas.find(p => p.nome === ultima.por) || null, em: ultima.em, textos }];
+  }).sort((a, b) => b.em.localeCompare(a.em));
+}
+
 /** Uma cobrança que a pessoa recebeu (as Notificações do Início; 16/11/2026): a tarefa, quem cobrou, quando e se ainda espera a resposta. */
 export interface CobrancaRecebida { tarefa: TarefaDelegada; nota: Nota; aberta: boolean }
 
@@ -878,6 +952,46 @@ export function cobrancasRecebidas(lista: readonly TarefaDelegada[], uid: string
     const aberta = cobrancaAberta(t);
     return t.pareceres.filter(p => p.tipo === 'cobranca').map(nota => ({ tarefa: t, nota, aberta: nota === aberta }));
   }).sort((a, b) => b.nota.em.localeCompare(a.nota.em));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// o lembrete do prazo (Vitor, 10/12/2026): quantos minutos antes; chegou a hora, aparece nas Notificações de quem faz a tarefa
+// (e de quem criou, quando é a mesma pessoa) até ela ser concluída ou cancelada. O prazo sem hora conta às 18:00.
+
+/**
+ * O lembrete na hora exata do prazo (Vitor, 14/12/2026: "coloca a opcao de 5 minutos antes e na hora"). O 0 já quer dizer "sem
+ * lembrete" (e a regra do banco só aceita de 0 a 43200), então a hora exata é gravada como este número reservado, que conta 0
+ * minuto antes.
+ */
+export const LEMBRETE_NA_HORA = 43200;
+/** Os minutos antes do prazo de verdade (o "na hora" conta 0). */
+export const minutosDoLembrete = (min: number): number => (min === LEMBRETE_NA_HORA ? 0 : min);
+/** As escolhas do "Adicionar lembrete", em minutos antes do prazo (como no Google Agenda: na hora, 5, 10, 30 minutos…). */
+export const LEMBRETES: readonly { min: number; rotulo: string }[] = [
+  { min: LEMBRETE_NA_HORA, rotulo: 'Na hora do prazo' }, { min: 5, rotulo: '5 minutos antes' }, { min: 10, rotulo: '10 minutos antes' }, { min: 30, rotulo: '30 minutos antes' }, { min: 60, rotulo: '1 hora antes' },
+  { min: 120, rotulo: '2 horas antes' }, { min: 1440, rotulo: '1 dia antes' }, { min: 2880, rotulo: '2 dias antes' },
+];
+export const rotuloDoLembrete = (min: number): string => LEMBRETES.find(x => x.min === min)?.rotulo || min + ' minutos antes';
+/** O prazo sem hora conta às 18:00 (o fim do expediente). */
+export const HORA_DO_PRAZO_SEM_HORA = '18:00';
+
+/** Quando o lembrete toca, 'aaaa-mm-ddThh:mm' (hora local), ou '' sem prazo ou sem lembrete. */
+export function horaDoLembrete(t: Pick<TarefaDelegada, 'prazo' | 'prazoHora' | 'lembreteMin'>): string {
+  if (!t.prazo || !t.lembreteMin) return '';
+  const [a, m, d] = t.prazo.split('-').map(Number);
+  const [h, mi] = (t.prazoHora || HORA_DO_PRAZO_SEM_HORA).split(':').map(Number);
+  const x = new Date(a, m - 1, d, h, mi - minutosDoLembrete(t.lembreteMin));
+  const dois = (n: number) => String(n).padStart(2, '0');
+  return x.getFullYear() + '-' + dois(x.getMonth() + 1) + '-' + dois(x.getDate()) + 'T' + dois(x.getHours()) + ':' + dois(x.getMinutes());
+}
+
+/** Os lembretes que já tocaram para a pessoa (agora = 'aaaa-mm-ddThh:mm', hora local): as tarefas dela ainda abertas. */
+export function lembretesQueTocaram(lista: readonly TarefaDelegada[], uid: string, agora: string): { tarefa: TarefaDelegada; em: string }[] {
+  if (!uid) return [];
+  return lista.filter(t => t.responsavel.uid === uid && t.status !== 'concluida' && t.status !== 'cancelada')
+    .map(t => ({ tarefa: t, em: horaDoLembrete(t) }))
+    .filter(x => x.em && x.em <= agora)
+    .sort((a, b) => b.em.localeCompare(a.em));
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1015,7 +1129,8 @@ export function rascunhoVazio(responsavel: Pessoa | null): Rascunho {
 }
 
 export function rascunhoDe(t: TarefaDelegada): Rascunho {
-  return { titulo: t.titulo, descricao: t.descricao, clientes: t.clientes, prioridade: t.prioridade, prazo: t.prazo, prazoHora: t.prazoHora, status: t.status, responsavel: t.responsavel };
+  return { titulo: t.titulo, descricao: t.descricao, clientes: t.clientes, prioridade: t.prioridade, prazo: t.prazo, prazoHora: t.prazoHora, status: t.status, responsavel: t.responsavel,
+    ...(t.participantes?.length ? { participantes: t.participantes } : {}), ...(t.lembreteMin ? { lembreteMin: t.lembreteMin } : {}) };
 }
 
 /** O rascunho mudou alguma coisa da tarefa? */
@@ -1038,15 +1153,16 @@ export function nova(r: Rascunho, o: { id: string; numero: number; por: Pessoa; 
     ...(r.etapaDelegada ? { etapaDelegada: r.etapaDelegada } : {}),
     ...(r.tipo === 'documentos' || r.tipo === 'envio' ? { tipo: r.tipo } : {}),
     ...(r.recorrencia ? { recorrencia: r.recorrencia } : {}),
+    ...(r.lembreteMin && r.prazo ? { lembreteMin: r.lembreteMin } : {}),
   };
 }
 
 /**
  * As tarefas em conjunto em aberto desta empresa e período (a rota e o período do executor): a canceladas não entram; as
- * concluídas, sim (a etapa continua da pessoa, para ela rever).
+ * concluídas, sim (a etapa continua da pessoa, para ela rever). A delegada antes de estender o período vale no estendido.
  */
 export function tarefasEmConjunto<T extends Pick<TarefaDelegada, 'status' | 'etapaDelegada'>>(lista: readonly T[], rota: string, periodo: string): T[] {
-  return lista.filter(x => !!x.etapaDelegada?.conjunto && x.etapaDelegada.rota === rota && x.etapaDelegada.periodo === periodo && x.status !== 'cancelada');
+  return lista.filter(x => !!x.etapaDelegada?.conjunto && x.etapaDelegada.rota === rota && mesmoPeriodoDaTarefa(x.etapaDelegada.periodo, periodo) && x.status !== 'cancelada');
 }
 
 /** As etapas que estão com a pessoa na tarefa em conjunto (vazio: ela não recebeu nenhuma e vê a empresa inteira). */
@@ -1072,8 +1188,8 @@ export function comContaFeita(t: TarefaDelegada, conta: ContaDelegada, feita: bo
  * A tarefa com o rascunho salvo: os campos novos, o histórico do que mudou e a data de conclusão (concluiu agora: hoje;
  * saiu de concluída: limpa). Sem mudança, a mesma tarefa.
  */
-export function mudar(antes: TarefaDelegada, r: Rascunho, por: Pessoa, em: string): TarefaDelegada {
-  const linhas = historicoDaMudanca(antes, r, por.nome, em);
+export function mudar(antes: TarefaDelegada, r: Rascunho, por: Pessoa, em: string, detalhado = false): TarefaDelegada {
+  const linhas = historicoDaMudanca(antes, r, por.nome, em, detalhado);
   if (!linhas.length) return antes;
   const concluidaEm = r.status === 'concluida' ? (antes.status === 'concluida' ? antes.concluidaEm : em) : '';
   return {
@@ -1081,6 +1197,8 @@ export function mudar(antes: TarefaDelegada, r: Rascunho, por: Pessoa, em: strin
     prioridade: r.prioridade, prazo: r.prazo, prazoHora: r.prazoHora, status: r.status, responsavel: r.responsavel || antes.responsavel,
     concluidaEm, atualizadaEm: em, historico: noHistorico(antes.historico, linhas),
     ...(r.entrega !== undefined && r.entrega !== (antes.entrega ?? '') ? { entrega: r.entrega } : {}),
+    ...(r.participantes && !mesmasPessoas(r.participantes, antes.participantes) ? { participantes: participantesLimpos(r.participantes, antes.criadaPor.uid) } : {}),
+    ...(r.lembreteMin !== undefined && (r.lembreteMin || 0) !== (antes.lembreteMin || 0) ? { lembreteMin: r.lembreteMin || 0 } : {}),
   };
 }
 
@@ -1099,13 +1217,15 @@ export function mudancasDoRascunho(inicial: Rascunho, r: Rascunho): Partial<Rasc
   if (r.prazoHora !== inicial.prazoHora) m.prazoHora = r.prazoHora;
   if (r.status !== inicial.status) m.status = r.status;
   if ((r.responsavel?.uid || '') !== (inicial.responsavel?.uid || '')) m.responsavel = r.responsavel;
+  if (!mesmasPessoas(r.participantes, inicial.participantes)) m.participantes = r.participantes || [];
+  if ((r.lembreteMin || 0) !== (inicial.lembreteMin || 0)) m.lembreteMin = r.lembreteMin || 0;
   return m;
 }
 
 /** O rascunho da tarefa como está agora com as mudanças da pessoa por cima (o resto fica como está no banco). */
 export const comMudancas = (t: TarefaDelegada, m: Partial<Rascunho>): Rascunho => ({ ...rascunhoDe(t), ...m });
 
-const CAMPOS_DA_MUDANCA = ['titulo', 'descricao', 'cliente', 'clientes', 'prioridade', 'prazo', 'prazoHora', 'status', 'responsavel', 'concluidaEm', 'entrega'] as const;
+const CAMPOS_DA_MUDANCA = ['titulo', 'descricao', 'cliente', 'clientes', 'prioridade', 'prazo', 'prazoHora', 'status', 'responsavel', 'concluidaEm', 'entrega', 'participantes'] as const;
 export type CampoDaMudanca = typeof CAMPOS_DA_MUDANCA[number];
 
 /**
@@ -1113,12 +1233,14 @@ export type CampoDaMudanca = typeof CAMPOS_DA_MUDANCA[number];
  * pessoa mexeu, e a data de conclusão quando o status muda), as linhas do histórico só desses campos e a tarefa já mudada.
  * Sem mudança (a pessoa voltou atrás, ou outra pessoa já tinha feito o mesmo), nada a gravar: linhas vazias.
  */
-export function gravacaoDasMudancas(antes: TarefaDelegada, m: Partial<Rascunho>, por: Pessoa, em: string): {
+export function gravacaoDasMudancas(antes: TarefaDelegada, m: Partial<Rascunho>, por: Pessoa, em: string, detalhado = false): {
   campos: Partial<Pick<TarefaDelegada, CampoDaMudanca>>; linhas: Nota[]; tarefa: TarefaDelegada;
 } {
   const r = comMudancas(antes, m);
-  const linhas = historicoDaMudanca(antes, r, por.nome, em);
-  const tarefa = mudar(antes, r, por, em);
+  // quem está na tarefa em conjunto, só quem criou muda (a regra do banco também confere)
+  if (por.uid !== antes.criadaPor.uid) delete r.participantes;
+  const linhas = historicoDaMudanca(antes, r, por.nome, em, detalhado);
+  const tarefa = mudar(antes, r, por, em, detalhado);
   const campos: Record<string, unknown> = {};
   for (const k of CAMPOS_DA_MUDANCA) if (JSON.stringify(tarefa[k]) !== JSON.stringify(antes[k])) campos[k] = tarefa[k];
   return { campos: campos as Partial<Pick<TarefaDelegada, CampoDaMudanca>>, linhas, tarefa };
@@ -1189,6 +1311,41 @@ export function semAnexo(t: TarefaDelegada, anexoId: string, por: string, em: st
 export const pessoasDaTarefa = (t: Pick<TarefaDelegada, 'criadaPor' | 'responsavel'>): string[] => [...new Set([t.criadaPor.uid, t.responsavel.uid])];
 
 // ---------------------------------------------------------------------------------------------------------------------
+// a tarefa em conjunto (08/12/2026): quem criou marca outras pessoas para ver
+// ---------------------------------------------------------------------------------------------------------------------
+// ao lado da nova e da pessoasDaTarefa, sem mexer nelas: os robôs usam as duas (robo/gerado) e nunca criam tarefa em conjunto
+
+const mesmasPessoas = (a: readonly Pessoa[] = [], b: readonly Pessoa[] = []): boolean => a.length === b.length && a.every(p => b.some(x => x.uid === p.uid));
+
+/** Os marcados para gravar: pelo uid, sem repetir, sem quem criou (já vê) e sem os que vierem em tirar. */
+export function participantesLimpos(lista: readonly Pessoa[], ...tirar: string[]): Pessoa[] {
+  return lista.filter((p, i) => !!p.uid && !tirar.includes(p.uid) && lista.findIndex(x => x.uid === p.uid) === i).map(p => ({ uid: p.uid, nome: p.nome }));
+}
+
+/** A pessoa só vê a tarefa (foi marcada, e não é quem criou nem o responsável)? */
+export const soVe = (t: Pick<TarefaDelegada, 'criadaPor' | 'responsavel' | 'participantes'>, uid: string): boolean =>
+  !!uid && t.criadaPor.uid !== uid && t.responsavel.uid !== uid && !!t.participantes?.some(p => p.uid === uid);
+
+/** Todos os que veem a tarefa (quem criou, o responsável e os marcados): o campo pessoas do banco. */
+export const quemVe = (t: Pick<TarefaDelegada, 'criadaPor' | 'responsavel' | 'participantes'>): string[] =>
+  [...new Set([...pessoasDaTarefa(t), ...(t.participantes || []).map(p => p.uid)])];
+
+/** A tarefa nova com os marcados da tarefa em conjunto (sem ninguém marcado, a tarefa de sempre). */
+export function novaComParticipantes(r: Rascunho, o: { id: string; numero: number; por: Pessoa; em: string }): TarefaDelegada {
+  const t = nova(r, o);
+  const participantes = participantesLimpos(r.participantes || [], t.criadaPor.uid, t.responsavel.uid);
+  if (!participantes.length) return t;
+  return { ...t, participantes, historico: [...t.historico, { por: o.por.nome, em: o.em, texto: 'Tarefa em conjunto com ' + participantes.map(p => p.nome).join(', ') }] };
+}
+
+/** O selo Em conjunto da lista, ao passar o mouse: todos os que veem ('' = não é em conjunto). */
+export function dicaDoConjunto(t: Pick<TarefaDelegada, 'criadaPor' | 'responsavel' | 'participantes'>): string {
+  if (!t.participantes?.length) return '';
+  const todos = [t.criadaPor, t.responsavel, ...t.participantes];
+  return 'Tarefa em conjunto: ' + todos.filter((p, i) => todos.findIndex(x => x.uid === p.uid) === i).map(p => p.nome).join(', ');
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // ler do banco
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -1222,6 +1379,7 @@ export function lerTarefa(id: string, x: Record<string, unknown>): TarefaDelegad
   // a tarefa de antes só tem o campo cliente
   const clientes = Array.isArray(x.clientes) && x.clientes.length ? x.clientes.map(lerCliente).filter((c): c is ClienteVinculado => !!c) : cliente ? [cliente] : [];
   const anexos = Array.isArray(x.anexos) ? x.anexos.map(obj).filter((a): a is Record<string, unknown> => !!a) : [];
+  const participantes = Array.isArray(x.participantes) ? participantesLimpos(x.participantes.map(lerPessoa)) : [];
   const ed = obj(x.etapaDelegada);
   const lerContas = (v: unknown): ContaDelegada[] => (Array.isArray(v) ? v.map(obj).filter((c): c is Record<string, unknown> => !!c).map(c => ({ codigo: texto(c.codigo), nome: texto(c.nome) })) : []);
   const conjunto = ed?.conjunto === true;
@@ -1238,8 +1396,10 @@ export function lerTarefa(id: string, x: Record<string, unknown>): TarefaDelegad
     criadaPor: lerPessoa(x.criadaPor), responsavel: lerPessoa(x.responsavel),
     criadaEm: texto(x.criadaEm), concluidaEm: texto(x.concluidaEm), atualizadaEm: texto(x.atualizadaEm) || texto(x.criadaEm),
     pareceres: lerNotas(x.pareceres), historico: lerNotas(x.historico),
-    anexos: anexos.map(a => ({ id: texto(a.id), nome: texto(a.nome), extensao: texto(a.extensao), tamanho: Number(a.tamanho) || 0, em: texto(a.em), por: texto(a.por), partes: Number(a.partes) || 0, ...(a.gzip === true ? { gzip: true as const } : {}) }))
-      .filter(a => a.id && a.partes > 0),
+    anexos: anexos.map(a => ({ id: texto(a.id), nome: texto(a.nome), extensao: texto(a.extensao), tamanho: Number(a.tamanho) || 0, em: texto(a.em), por: texto(a.por), partes: Number(a.partes) || 0, ...(a.gzip === true ? { gzip: true as const } : {}),
+      // o anexo no Drive (10/12/2026): sem pedaços no banco; o fileId que o robô respondeu e quando ele apagou (30 dias)
+      ...(a.noDrive === true ? { noDrive: true as const } : {}), ...(a.fileId ? { fileId: texto(a.fileId) } : {}), ...(a.removidoEm ? { removidoEm: texto(a.removidoEm) } : {}) }))
+      .filter(a => a.id && (a.partes > 0 || a.noDrive)),
     ...(Array.isArray(x.links) && x.links.length ? { links: x.links.map(obj).filter((l): l is Record<string, unknown> => !!l && !!texto(l.url)).map(l => ({ url: texto(l.url), por: texto(l.por), em: texto(l.em) })) } : {}),
     ...(etapaDelegada ? { etapaDelegada } : {}),
     ...(x.tipo === 'documentos' || x.tipo === 'envio' ? { tipo: x.tipo } : {}),
@@ -1247,6 +1407,7 @@ export function lerTarefa(id: string, x: Record<string, unknown>): TarefaDelegad
     ...(texto(x.visualizadaEm) ? { visualizadaEm: texto(x.visualizadaEm) } : {}),
     // a recorrência (18/11/2026)
     ...(lerRecorrencia(x.recorrencia) ? { recorrencia: lerRecorrencia(x.recorrencia)! } : {}),
+    ...(participantes.length ? { participantes } : {}),
   };
 }
 
@@ -1284,6 +1445,8 @@ export function rascunhoDaProxima(t: TarefaDelegada): Rascunho | null {
   return {
     titulo: t.titulo, descricao: t.descricao, clientes: t.clientes, prioridade: t.prioridade, prazo: p.prazo, prazoHora: t.prazoHora,
     status: 'pendente', responsavel: t.responsavel, recorrencia: p.recorrencia,
+    // a próxima continua em conjunto com os mesmos
+    ...(t.participantes?.length ? { participantes: t.participantes } : {}),
   };
 }
 

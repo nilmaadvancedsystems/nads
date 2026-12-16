@@ -90,6 +90,28 @@ export function CartasDoFiscal() {
         </label>
         <MenuSuspenso rotulo={'Regime: ' + (vm.regime || 'Todos')} titulo="Regime" dica="Regime" className={'btn btn-outline' + (vm.regime ? ' ativo' : '')}
           itens={[{ rotulo: 'Todos', marcado: !vm.regime, onClick: () => vm.setRegime('') }, ...vm.regimes.map(r => ({ rotulo: r, marcado: r === vm.regime, onClick: () => vm.setRegime(r) }))]} />
+        {vm.responsaveis.length > 0 && (
+          // mais de um responsável de uma vez (30/11/2026): o menu fica aberto e cada clique marca ou desmarca
+          <MenuSuspenso titulo="Responsável do Fiscal" dica="Responsável do Fiscal (pode marcar mais de um)"
+            className={'btn btn-outline' + (vm.responsaveisEscolhidos.length ? ' ativo' : '')}
+            rotulo={'Responsável: ' + (!vm.responsaveisEscolhidos.length ? 'Todos'
+              : vm.responsaveisEscolhidos.length <= 2 ? vm.responsaveisEscolhidos.join(', ') : vm.responsaveisEscolhidos.length + ' pessoas')}
+            conteudo={() => (
+              <>
+                <button type="button" className="popover-item" role="menuitemcheckbox" aria-checked={!vm.responsaveisEscolhidos.length} onClick={vm.todosOsResponsaveis}>
+                  <span className="popover-marca">{!vm.responsaveisEscolhidos.length && <Icone nome="check" />}</span>
+                  <span className="popover-texto">Todos</span>
+                </button>
+                <hr className="popover-sep" />
+                {vm.responsaveis.map(r => (
+                  <button key={r} type="button" className="popover-item" role="menuitemcheckbox" aria-checked={vm.responsavelEscolhido(r)} onClick={() => vm.alternarResponsavel(r)}>
+                    <span className="popover-marca">{vm.responsavelEscolhido(r) && <Icone nome="check" />}</span>
+                    <span className="popover-texto">{r}</span>
+                  </button>
+                ))}
+              </>
+            )} />
+        )}
         {vm.soAsSuas && <span className="badge badge-suave badge-info" title="Você vê só as empresas em que é o responsável do Fiscal no Cadastro">Só as suas empresas</span>}
         {vm.exemplos && <span className="badge badge-warn" title="Modo de exemplo: nada vai para o robô">Exemplo</span>}
       </div>
@@ -117,6 +139,11 @@ export function CartasDoFiscal() {
               <BotaoAcao className="btn btn-outline" carregando={vm.pedindo === 'teste'} textoCarregando="Pedindo…" disabled={!!vm.problema || !vm.linhas.length}
                 onClick={() => void vm.mandarTeste()} title="Manda a carta do 1º marcado só para o e-mail do escritório">
                 <Icone nome="envelope" />Mandar teste ao escritório
+              </BotaoAcao>
+              {/* as cartas dos marcados num PDF só, para entregar em mãos (02/12/2026) */}
+              <BotaoAcao className="btn btn-outline" carregando={vm.pedindo === 'imprimir'} textoCarregando="Montando…" disabled={!vm.quantosParaImprimir || !!vm.problema}
+                onClick={() => void vm.imprimirCartas()} title="Abre as cartas dos marcados num PDF só, para imprimir e entregar em mãos">
+                <Icone nome="printer" />Imprimir marcados{vm.quantosParaImprimir ? ' · ' + vm.quantosParaImprimir : ''}
               </BotaoAcao>
               <BotaoAcao carregando={vm.pedindo === 'enviar'} textoCarregando="Pedindo…" disabled={!vm.quantosMarcados || !!vm.problema} onClick={() => void vm.enviar()}>
                 <Icone nome="aviao" />Enviar marcados{vm.quantosMarcados ? ' · ' + vm.quantosMarcados : ''}
@@ -164,11 +191,23 @@ export function CartasDoFiscal() {
               <h3 className="dp-titulo">Checklist de {vm.mes}</h3>
               <span className="hint">O checklist no corpo do e-mail e o PDF do escritório anexo, para cada cliente ativo.</span>
               <span className="tarefas-barra-espaco" />
-              {/* o interruptor de sempre, agora com o nome (30/11/2026: era só um "Sim/Não" solto): pausa o mês inteiro */}
-              <span className="cartas-chave">
-                <span className="cartas-chave-rotulo">Envio automático</span>
-                <Interruptor ligado={vm.config.ligado} rotulo="Envio automático do checklist todo mês" onMudar={() => void vm.pausar(!vm.config.ligado)} />
-              </span>
+              {/* desliga o "Recebe" de todos os sem e-mail da tela de uma vez (30/11/2026) */}
+              <button type="button" className="btn btn-outline" disabled={!vm.semEmailLigados || vm.pedindo === 'config'}
+                title="Desligar o Recebe de quem não tem e-mail no Cadastro (os da tela)" onClick={() => void vm.desligarOsSemEmail()}>
+                <Icone nome="envelope" />Desligar os sem e-mail{vm.semEmailLigados ? ' (' + vm.semEmailLigados + ')' : ''}
+              </button>
+              {/* o interruptor de sempre, agora com o nome (30/11/2026: era só um "Sim/Não" solto): pausa o mês inteiro; só o admin (02/12/2026) */}
+              {vm.podePausar && (
+                <span className="cartas-chave">
+                  <span className="cartas-chave-rotulo">Envio automático</span>
+                  <Interruptor ligado={vm.config.ligado} rotulo="Envio automático do checklist todo mês" onMudar={() => void vm.pausar(!vm.config.ligado)} />
+                </span>
+              )}
+              {/* o checklist na hora (02/12/2026): os da tela com o Recebe ligado que ainda não receberam neste mês */}
+              <button type="button" className="btn btn-primary" disabled={!vm.paraMandarAgora || !!vm.pedindo}
+                title="Mandar agora o checklist do mês para os clientes da tela com o Recebe ligado" onClick={() => void vm.mandarAgora()}>
+                <Icone nome="aviao" />Mandar agora{vm.paraMandarAgora ? ' · ' + vm.paraMandarAgora : ''}
+              </button>
             </div>
 
             {/* o resumo (30/11/2026: no lugar do parágrafo): quando sai, o prazo do cliente e os números da tela */}
@@ -182,7 +221,12 @@ export function CartasDoFiscal() {
             {vm.carregando ? <Esqueleto linhas={8} /> : !vm.linhasDoChecklist.length ? <Vazio compacto titulo="Nenhum cliente com esses filtros" /> : (
               <div className="table-wrap" ref={tabela}>
                 <table className="dp-tabela fgts-tabela">
-                  <thead><tr><th>Cód.</th><th>Cliente</th><th>Regime</th><th>E-mail</th><th>Checklist de {vm.mes}</th><th className="cartas-recebe">Recebe</th></tr></thead>
+                  <thead><tr><th>Cód.</th><th>Cliente</th><th>Regime</th><th>E-mail</th><th>Checklist de {vm.mes}</th><th className="cartas-recebe">
+                    {/* a chave de todos (30/11/2026): desliga ou liga de uma vez todos os clientes da tela (com a busca e os filtros) */}
+                    <span className="cartas-recebe-todos">Recebe
+                      <Interruptor semTexto ligado={vm.todosRecebem} rotulo={vm.todosRecebem ? 'Desligar todos os clientes da tela' : 'Ligar todos os clientes da tela'} onMudar={() => void vm.alternarTodos()} />
+                    </span>
+                  </th></tr></thead>
                   <tbody>
                     {vm.linhasDoChecklist.map(l => (
                       <tr key={l.codigo} className={'dp-linha' + (l.fora ? ' cartas-fora' : '')}>

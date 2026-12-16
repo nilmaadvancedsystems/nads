@@ -13,16 +13,22 @@
 //   solicitacoesEmail      o simulador (30/11/2026): um pedido tipo 'whatsapp-simulacao' por mensagem; o robô (só admin)
 //                          responde no próprio pedido (saidas), ouvido só até ele responder (até 90 s)
 import { robos as r } from '@nads/core';
-import { addDoc as addDocBruto, collection, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc as setDocBruto, updateDoc as updateDocBruto, where, type DocumentReference } from 'firebase/firestore';
+import { addDoc as addDocBruto, collection, deleteDoc as deleteDocBruto, doc, getDoc, getDocs, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc as setDocBruto, updateDoc as updateDocBruto, where, type DocumentReference } from 'firebase/firestore';
 import { guardarPedido } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas, contaDoEntregas } from '../../tarefas/dados/entregas.firestore';
 import type { RepoWhatsapp } from './whatsapp';
+import { imitacaoAtual } from '../../../comum/imitacao';
 
 const addDoc = guardarPedido(addDocBruto) as typeof addDocBruto;
 const setDoc = guardarPedido(setDocBruto) as typeof setDocBruto;
 const updateDoc = guardarPedido(updateDocBruto) as typeof updateDocBruto;
+const deleteDoc = guardarPedido(deleteDocBruto) as typeof deleteDocBruto;
 const MAX_RESPOSTAS = 30;
+/** de quem são as conversas: quem entrou ou, no "Imitar…" do modo teste, a pessoa imitada (senão a tela dela mostraria as minhas) */
+const quemVe = (): string => imitacaoAtual()?.uid || contaDoEntregas()?.uid || '';
 const MAX_CONVERSAS = 40;
+/** as conversas de uma pessoa (a busca não traz em ordem: o limite é folgado) */
+const MAX_DA_PESSOA = 300;
 const ESPERA_MS = 60000;
 // o simulador espera mais: o Claude do escritório pode levar uns 30 s, e a fila pode ter outro pedido na frente
 const ESPERA_DA_SIMULACAO_MS = 90000;
@@ -40,9 +46,9 @@ function esperarASimulacao(ref: DocumentReference): Promise<r.ResultadoDaSimulac
 }
 
 /** Espera o robô responder no próprio pedido (feito, erro com o motivo, ou 'na-fila' depois de 1 minuto). */
-function esperarORobo(ref: DocumentReference): Promise<'feito' | 'na-fila'> {
+function esperarORobo(ref: DocumentReference, espera = ESPERA_MS): Promise<'feito' | 'na-fila'> {
   return new Promise((ok, falha) => {
-    const fim = setTimeout(() => { parar(); ok('na-fila'); }, ESPERA_MS);
+    const fim = setTimeout(() => { parar(); ok('na-fila'); }, espera);
     const parar = onSnapshot(ref, d => {
       const s = d.data() || {};
       if (s.status === 'enviado' || s.status === 'concluido') { clearTimeout(fim); parar(); ok('feito'); }
@@ -60,13 +66,13 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
   const ouvintes = new Set<() => void>();
   const mudou = () => { ver++; for (const f of ouvintes) f(); };
 
-  async function pedir(dados: Record<string, unknown>, por: string) {
+  async function pedir(dados: Record<string, unknown>, por: string, espera?: number) {
     const conta = contaDoEntregas();
     if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');
     const ref = await addDoc(collection(db, 'solicitacoesEmail'), {
       ...dados, status: 'pendente', criadoEm: serverTimestamp(), criadoPor: por || 'Central dos robôs', criadoPorEmail: conta.email, criadoPorUid: conta.uid, origem: 'nads',
     });
-    return esperarORobo(ref);
+    return esperarORobo(ref, espera);
   }
 
   return {
@@ -92,16 +98,74 @@ export function criarWhatsappFirestore(): RepoWhatsapp {
     async gravarChaves(c, por) {
       await setDoc(doc(db, 'config', 'whatsapp'), r.chavesParaGravar(c, por || 'Central dos robôs', new Date().toISOString()));
     },
-    ouvirConversas(aoMudar, aoErrar) {
-      const q = query(collection(db, 'solicitacoesEmail'), where('ultimaEm', '>=', r.desdeDasConversas(new Date())), orderBy('ultimaEm', 'desc'), limit(MAX_CONVERSAS));
+    ouvirConversas(aoMudar, aoErrar, quantas = MAX_CONVERSAS) {
+      const q = query(collection(db, 'solicitacoesEmail'), where('ultimaEm', '>=', r.desdeDasConversas(new Date())), orderBy('ultimaEm', 'desc'), limit(quantas));
       return onSnapshot(q, snap => aoMudar(snap.docs.filter(d => d.get('tipo') === 'whatsapp-conversa').map(d => r.lerConversa(d.id, d.data()))),
         e => aoErrar(/permission|insufficient/i.test(e.message) ? 'Sem acesso às conversas.' : e.message));
     },
-    async responder(c, texto, por) {
+    ouvirMinhas(so, aoMudar) {
+      const conta = contaDoEntregas();
+      if (!conta) return () => {};
+      // só as que esperam esta pessoa (quem responde todos: as que esperam alguém)
+      return onSnapshot(query(collection(db, 'solicitacoesEmail'), so === null ? where('espera', '==', true) : where('esperaDe', 'array-contains', quemVe()), limit(MAX_CONVERSAS)),
+        snap => aoMudar(r.conversasDaPessoa(snap.docs.map(d => r.lerConversa(d.id, d.data())).sort((a, b) => b.ultimaEm.localeCompare(a.ultimaEm)), so === null ? null : { uid: quemVe(), nome: so })), () => aoMudar([]));
+    },
+    ouvirRecentes(so, quantas, aoMudar, aoErrar) {
+      if (so === null) return this.ouvirConversas(aoMudar, aoErrar, quantas);
+      // cada um só as suas (10/12/2026): só elas saem do banco, e delas só a parte da pessoa
+      const uid = quemVe();
+      if (!uid) return () => {};
+      const desde = r.desdeDasConversas(new Date());
+      return onSnapshot(query(collection(db, 'solicitacoesEmail'), where('pessoas', 'array-contains', uid), limit(MAX_DA_PESSOA)),
+        snap => aoMudar(r.conversasDaPessoa(snap.docs.filter(d => d.get('tipo') === 'whatsapp-conversa').map(d => r.lerConversa(d.id, d.data())).filter(c => c.ultimaEm >= desde), { uid, nome: so })),
+        e => aoErrar(/permission|insufficient/i.test(e.message) ? 'Sem acesso às conversas.' : e.message));
+    },
+    async baixarArquivo(conversa, mensagem, por) {
       const conta = contaDoEntregas();
       if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');
-      const p = r.pedidoDaEquipe(c, texto, { nome: por || 'Equipe', email: conta.email || '', uid: conta.uid });
-      const ref = await addDoc(collection(db, 'solicitacoesEmail'), { ...p, criadoEm: serverTimestamp() });
+      const ref = await addDoc(collection(db, 'solicitacoesEmail'), {
+        tipo: r.TIPO_DO_ARQUIVO_DA_CONVERSA, status: 'pendente', conversa, mensagem, criadoEm: serverTimestamp(), criadoPor: por, criadoPorEmail: conta.email, criadoPorUid: conta.uid, origem: 'nads',
+      });
+      if (await esperarORobo(ref, ESPERA_DA_SIMULACAO_MS) === 'na-fila') throw new Error('o robô está ocupado, tente de novo daqui a pouco');
+      const url = String((await getDoc(ref)).get('url') || '');
+      if (!url.startsWith('https://')) throw new Error('o robô não devolveu o arquivo');
+      return url;
+    },
+    async agir(conversa, acao, por) { await pedir({ tipo: r.TIPO_DA_ACAO, conversa, ...acao }, por); },
+    async salvarContato(c, conversa, por) {
+      const conta = contaDoEntregas();
+      if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');
+      const d = r.contatoParaGravar(c, { nome: por, uid: conta.uid }, new Date().toISOString());
+      await setDoc(doc(db, 'solicitacoesEmail', r.idDoContato(String(d.numero))), d);
+      // a conversa já aberta muda na hora; as próximas mensagens o robô grava com o contato
+      if (conversa) await updateDoc(doc(db, 'solicitacoesEmail', conversa), { nome: d.nome, codigo: c.empresas[0]?.codigo || '', empresa: c.empresas[0]?.nome || '', outras: c.empresas.slice(1), clienteId: '' });
+    },
+    async contatos() {
+      return (await getDocs(query(collection(db, 'solicitacoesEmail'), where('tipo', '==', r.TIPO_DO_CONTATO)))).docs.map(d => r.lerContato(d.data())).filter(c => c.numero);
+    },
+    async excluirConversa(id) {
+      if (!id.startsWith('whatsapp-conversa-')) throw new Error('não é uma conversa');
+      await deleteDoc(doc(db, 'solicitacoesEmail', id));
+    },
+    passarParaAIa: (id, por) => pedir({ tipo: r.TIPO_DA_IA, conversa: id }, por, ESPERA_DA_SIMULACAO_MS),
+    async dispensar(id) {
+      await updateDoc(doc(db, 'solicitacoesEmail', id), r.espera([]));
+    },
+    async responder(c, texto, por, arquivo, mais) {
+      const conta = contaDoEntregas();
+      if (!conta) throw new Error('Entre com a conta do Entregas primeiro.');
+      const p = r.pedidoDaEquipe(c, texto, { nome: por || 'Equipe', email: conta.email || '', uid: conta.uid }, arquivo?.nome);
+      // o arquivo em pedaços, como o PDF do Pedir extratos: o pedido nasce "subindo" e só vira pendente com ele inteiro
+      const pedacos = arquivo ? r.pedacosDoAnexo(arquivo.bytes) : [];
+      if (arquivo && !pedacos.length) throw new Error('O arquivo está vazio.');
+      const ref = await addDoc(collection(db, 'solicitacoesEmail'), {
+        ...p, ...(mais || {}), criadoEm: serverTimestamp(),
+        ...(arquivo ? { status: 'subindo', anexo: { nome: arquivo.nome.slice(-120), mime: r.tipoDoArquivoDaConversa(arquivo.nome), partes: pedacos.length } } : {}),
+      });
+      if (arquivo) {
+        for (let i = 0; i < pedacos.length; i++) await setDoc(doc(ref, 'partes', String(i)), { dados: pedacos[i] });
+        await updateDoc(ref, { status: 'pendente' });
+      }
       return esperarORobo(ref);
     },
     async cobrar(d, por) {

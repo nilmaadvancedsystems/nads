@@ -47,6 +47,30 @@ export function rotaDoPeriodo(de: string, ate: string): string {
   return a === b ? a : a + '..' + b;
 }
 
+/**
+ * Estender o período da Tarefa (Vitor, 14/12/2026: "atualizei a 309 até o 09, pela metade, agora quero atualizar até o 10,
+ * aproveitando dados do 09"): o mesmo começo, o fim mais para a frente. Cada mês tem a própria execução, então o que já foi
+ * feito nos meses de antes fica; só entram os meses novos. '' = não dá (o mês não é depois do fim ou passa de 24 meses).
+ */
+export function estenderPeriodo(periodo: string, ate: string): string {
+  const meses = competenciasDoPeriodo(periodo);
+  if (!meses.length || !competenciasDoPeriodo(ate).length || ate <= meses[meses.length - 1]) return '';
+  const novo = rotaDoPeriodo(meses[0], ate);
+  const novos = competenciasDoPeriodo(novo);
+  return novos[novos.length - 1] === ate ? novo : '';
+}
+
+/** O `novo` é o `antigo` estendido: o mesmo primeiro mês e mais meses no fim (o link antigo leva ao período novo). */
+export function periodoEstendido(antigo: string, novo: string): boolean {
+  const a = competenciasDoPeriodo(antigo), n = competenciasDoPeriodo(novo);
+  return a.length > 0 && n.length > a.length && a[0] === n[0] && n.includes(a[a.length - 1]);
+}
+
+/** A tarefa delegada no período `delegado` vale no período `atual`: o mesmo ou ele estendido depois. */
+export function mesmoPeriodoDaTarefa(delegado: string, atual: string): boolean {
+  return delegado === atual || periodoEstendido(delegado, atual);
+}
+
 /** "Agosto/2026", "Junho a Agosto/2026", "Dezembro/2025 a Fevereiro/2026". */
 export function rotuloDoPeriodo(competencias: string[]): string {
   if (competencias.length <= 1) return competencias[0] ? rotuloCompetencia(competencias[0]) : '';

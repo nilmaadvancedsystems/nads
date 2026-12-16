@@ -163,6 +163,11 @@ function contexto(pedidos, emitir) {
     igual('lê as duas chaves e grava uma vez', feitos, ['query', 'query', 'add']);
     const jaTem = (cmd, args) => (args[0] === 'query' && /^HKLM/.test(args[1]) ? saida + '    3    REG_SZ    {"pattern":"https://[*.]fazenda.mg.gov.br","filter":{}}\r\n' : (() => { throw new Error('x'); })());
     verdade('a regra que já existe não é mexida', /já existe/.test(C.garantirRegra('https://[*.]fazenda.mg.gov.br', 'fazenda.mg.gov.br', jaTem)));
+    // 09/12/2026: no servidor, a regra 1 do HKLM vazia; a nova ocupa o lugar dela, com o filtro (ISSUER e SUBJECT) da da fazenda.mg
+    const comVazia = ['HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome\\AutoSelectCertificateForUrls', '    1    REG_SZ', '    2    REG_SZ    {"pattern":"https://[*.]fazenda.mg.gov.br","filter":{"ISSUER":{"CN":"AC FICTICIA"},"SUBJECT":{"CN":"ESCRITORIO:99888777000166"}}}', ''].join('\r\n');
+    igual('lê o valor vazio', C.lerSaidaDoReg(comVazia), [{ nome: '1', valor: '' }, { nome: '2', valor: '{"pattern":"https://[*.]fazenda.mg.gov.br","filter":{"ISSUER":{"CN":"AC FICTICIA"},"SUBJECT":{"CN":"ESCRITORIO:99888777000166"}}}' }]);
+    igual('a regra do gov.br ocupa o valor vazio', C.regraNova(C.lerSaidaDoReg(comVazia), 'https://[*.]acesso.gov.br', 'acesso.gov.br'),
+      { nome: '1', valor: '{"pattern":"https://[*.]acesso.gov.br","filter":{"ISSUER":{"CN":"AC FICTICIA"},"SUBJECT":{"CN":"ESCRITORIO:99888777000166"}}}' });
     verdade('sem a do gov.br para copiar, avisa', /não achei a regra/.test(C.garantirRegra('p', 'fazenda.mg.gov.br', () => { throw new Error('nada'); })));
     // 27/11/2026: no servidor a do gov.br não está no registro; a regra sai pelo certificado e-CNPJ instalado
     const certs = ['CN=PESSOA FISICA:12345678901, OU=x|CN=AC QUALQUER, O=ICP-Brasil|2027-05-01',
@@ -213,7 +218,20 @@ function contexto(pedidos, emitir) {
   }
 
   verdade('CDT: o aviso de pendência é a pendência de verdade', (r => r.final && /SEF-MG/.test(r.impedimento))(R.respostaDaCdt(['Contribuinte possui pendências. Não é possível emitir a certidão.'], 'menu')));
+  verdade('CDT: a janela do CNPJ e o nome do portal não são pendência (01/12/2026)', (r => !r.final && !r.impedimento)(R.respostaDaCdt(['Emissão de CDT para empresa Para prosseguir com a emissão da CDT, informe o CNPJ desejado. CNPJ CANCELAR', 'Secretaria de Fazenda CDT Certidão de Débitos Tributários'], 'menu')));
+  verdade('CDT: "usuário sem permissão" não é pendência da empresa (02/12/2026)', (r => r.final && !r.impedimento && /não tem permissão/.test(r.erro))(R.respostaDaCdt(['Erro na emissão da CDT Não foi possível emitir a CDT para o CNPJ informado. Usuário sem permissão CONFIRMAR'], 'menu')));
   verdade('CDT: sem aviso, erro comum (tenta de novo)', (r => !r.final && /sem aviso/.test(r.erro))(R.respostaDaCdt([], 'menu')));
+
+  {
+    const chave = n => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const equipe = [{ uid: 'u1', nome: 'Heverton', departamento: 'fiscal', ativo: true }, { uid: 'u2', nome: 'Savio', departamento: 'dp' }, { uid: 'u3', nome: 'Adivania', roles: ['staff', 'fiscal'] }, { uid: 'u4', nome: 'Antiga', departamento: 'fiscal', ativo: false }];
+    igual('aviso: o responsável fiscal do Cadastro', R.uidDoResponsavelFiscal({ responsaveis: { fiscal: 'HEVERTON' } }, equipe, chave), 'u1');
+    igual('aviso: pelo papel fiscal, sem acento', R.uidDoResponsavelFiscal({ responsaveis: { fiscal: 'adivânia' } }, equipe, chave), 'u3');
+    igual('aviso: quem não é do Fiscal não vale', R.uidDoResponsavelFiscal({ responsaveis: { fiscal: 'Savio' } }, equipe, chave), '');
+    igual('aviso: inativo não vale', R.uidDoResponsavelFiscal({ responsaveis: { fiscal: 'Antiga' } }, equipe, chave), '');
+    igual('aviso: sem responsável escolhido', R.uidDoResponsavelFiscal({ responsaveis: {} }, equipe, chave), '');
+    igual('aviso: sem cadastro', R.uidDoResponsavelFiscal(null, equipe, chave), '');
+  }
 
   console.log((falhas ? falhas + ' de ' + total + ' FALHARAM' : 'ok: ' + total + ' testes do robô das certidões'));
   process.exit(falhas ? 1 : 0);

@@ -1,17 +1,20 @@
 // A casca de todos os aplicativos (nasceu na Conferência): cabeçalho (☰, logo, trilha "Sistema / Empresa", abas das páginas),
 // barra lateral das seções (com "Ocultar barra lateral") — ou, com lateral="caixa", a caixa de seções ao lado da página —,
 // gaveta ☰ com tema e a área da página (título + ações no canto direito). Marcação e classes iguais às do conferencia.html (~L973-1033).
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { cleanInlineStyles } from 'animejs';
 import { animar, digitarTitulo, ENTRAR, entrar, revelarTitulo, sairComo, useIndicador } from './animacao';
+import { AbasDaCasca, FaixaDasAbas } from './abasDaCasca';
 import { useAbasParaAEtapa, useAlturaNaEtapa } from './etapa';
 import { Icone, MarcaN, type NomeIcone } from './icones';
-import { LogoDrive, LogoFgts, LogoGmail, LogoReceitaFederal, LogoSieg, LogoSimplesDaAba, LogoSped } from './logos';
+import { LogoDrive, LogoFgts, LogoGmail, LogoWhatsApp, LogoReceitaFederal, LogoSieg, LogoSimplesDaAba, LogoSped } from './logos';
 import { SeletorTema } from './tema';
 import { atualizarVersao, useVersaoNova } from './versaoNova';
 import { useMotivoParaEsperar } from './carregamento';
 import { BotaoFechar } from './componentes';
 import { useJanela } from './janela';
+import { NeveDaGaveta, NeveDeNatal, PiscaPisca, TrenoDoPapaiNoel } from './natal';
+import { sortearNeveDaGaveta } from './natalGaveta';
 
 /** caixa: no lugar do ícone, uma caixinha de checklist (vazia, marcada ou parada) — as etapas de uma tarefa */
 /** titulo: o nome do grupo, em cima da primeira seção dele (Ativo, Passivo…) */
@@ -87,6 +90,8 @@ export function Casca(p: {
   acoes?: ReactNode;
   /** o seletor de tema no pé da gaveta ☰ (false: o app tem a página do usuário e o tema fica lá — a Tarefas) */
   temaNaGaveta?: boolean;
+  /** um item logo abaixo do Início na gaveta ☰ (a Tarefas: o Chamar na mesa do júnior, 10/12/2026); recebe o fechar da gaveta */
+  noAltoDaGaveta?: (fechar: () => void) => ReactNode;
   /** itens no pé da gaveta ☰, logo acima da versão (a Tarefas: os Feedbacks); recebe o fechar da gaveta */
   peDaGaveta?: (fechar: () => void) => ReactNode;
   /** mais pedaços da trilha depois da empresa ("Sistema / Empresa / …") */
@@ -105,7 +110,7 @@ export function Casca(p: {
   aplicativos?: {
     id: string; nome: string; icone: NomeIcone; ativo?: boolean; contador?: string;
     /** a logo da marca no lugar do ícone (14/10/2026: "no Drive, coloca a logo do Drive") */
-    marca?: 'drive' | 'gmail' | 'minimum';
+    marca?: 'drive' | 'gmail' | 'minimum' | 'whatsapp';
     /** o nome do grupo na gaveta (Rotinas, Comunicação, Escritório), quando muda */
     grupo?: string;
   }[];
@@ -151,6 +156,8 @@ export function Casca(p: {
     return () => window.removeEventListener('nads-lateral', mudou);
   }, []);
   const [gaveta, setGaveta] = useState(false);
+  // a neve que se solta do alto da gaveta, 1 em 10 aberturas (o tema de Natal; natalGaveta.ts)
+  const [neveNaGaveta, setNeveNaGaveta] = useState(false);
   // o menu do título (o minimum, 25/11/2026): abre no clique, fecha no clique fora e no Esc; sem menu, o clique troca direto
   const [menuDoTitulo, setMenuDoTitulo] = useState(false);
   const menuDoTituloRef = useRef<HTMLDivElement>(null);
@@ -214,6 +221,9 @@ export function Casca(p: {
   // um aplicativo inteiro dentro da etapa, com as abas de todas as páginas: elas sobem para o cabeçalho da Tarefas
   const abasSobem = embutida() && !acoplada() && !!p.inteiroNaEtapa && !!p.abasNaEtapa;
   useAbasParaAEtapa(abasSobem ? p.abasNaEtapa || null : null, p.onAbaNaEtapa);
+
+  const abasDaCasca = useContext(AbasDaCasca);
+  const temAbasNoTopo = !!abasDaCasca?.noCabecalho && abasDaCasca.abas.length > 0;
 
   // a altura do cabeçalho (muda no celular): a barra lateral vai dele até o fim da tela
   useLayoutEffect(() => {
@@ -289,25 +299,11 @@ export function Casca(p: {
   const abasDaEtapa = naEtapa && p.abasNaEtapa ? p.abasNaEtapa : null;
   if (embutida() && !noOutro) return <div id="app" className="on embutida">{principal}</div>;
 
-  let grupoAnt: number | null = null;
-  return (
-    <div id="app" className={'on' + (p.larga ? ' larga' : '') + (noOutro ? ' acoplada' : '')}>
-      {/* a faixa acima do cabeçalho: os avisos da tela (acimaDoCabecalho) e o lugar dos Alerta (Vitor, 08/10/2026) */}
-      <div className="acima-do-cabecalho">{p.acimaDoCabecalho}<div id="alertas-topo" className="alertas-topo" aria-live="polite" /></div>
-      <header className="gh-header" ref={cabecalho} hidden={abasSobem}>
-        <div className="gh-header-top" hidden={naEtapa}>
-          {!noOutro && (
-            <>
-              <button className="gh-hamb" type="button" aria-label={'Abrir menu' + (versaoNova ? ' (versão nova)' : '') + (p.contadorDoInicio ? ' (aviso novo no Início)' : '')}
-                title={versaoNova ? 'Menu · saiu a versão ' + versaoNova : p.contadorDoInicio ? 'Menu · aviso novo no Início' : 'Menu'} onClick={() => setGaveta(true)}>
-                {(versaoNova || p.contadorDoInicio) && <span className="gh-hamb-ponto" aria-hidden="true" />}
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-              </button>
-              <span className="brand-mark" aria-hidden="true"><MarcaN /></span>
-            </>
-          )}
+  // as abas abertas na linha do cabeçalho (11/12/2026): o N leva ao Início e o caminho da empresa desce para uma linha fina
+  const abasNoTopo = !noOutro && !naEtapa && temAbasNoTopo;
+  const caminho = (
           <nav className="gh-crumbs" aria-label="Local">
-            {!noOutro && !p.marcaNoCentro && (
+            {!noOutro && !p.marcaNoCentro && !abasNoTopo && (
               <>
                 <button className="gh-crumb" type="button" title="Voltar para a tela inicial" onClick={p.onInicio}>{p.sistema}</button>
                 {p.empresa && <span className="gh-sep">/</span>}
@@ -323,11 +319,38 @@ export function Casca(p: {
               </span>
             ))}
           </nav>
+  );
+  let grupoAnt: number | null = null;
+  return (
+    <div id="app" className={'on' + (p.larga ? ' larga' : '') + (noOutro ? ' acoplada' : '')}>
+      {/* a faixa acima do cabeçalho: os avisos da tela (acimaDoCabecalho) e o lugar dos Alerta (Vitor, 08/10/2026) */}
+      <div className="acima-do-cabecalho">{p.acimaDoCabecalho}<div id="alertas-topo" className="alertas-topo" aria-live="polite" /></div>
+      {/* o tema de Natal (01/12/2026): a neve, o trenó e os pisca-piscas, que o CSS só mostra com a classe natal no <html> (natal.tsx) */}
+      <NeveDeNatal />
+      <TrenoDoPapaiNoel />
+      <header className={'gh-header' + (abasNoTopo ? ' com-abas-no-topo' : '')} ref={cabecalho} hidden={abasSobem}>
+        <PiscaPisca />
+        {!noOutro && !abasNoTopo && <FaixaDasAbas />}
+        <div className="gh-header-top" hidden={naEtapa}>
+          {!noOutro && (
+            <>
+              <button className="gh-hamb" type="button" aria-label={'Abrir menu' + (versaoNova ? ' (versão nova)' : '') + (p.contadorDoInicio ? ' (aviso novo no Início)' : '')}
+                title={versaoNova ? 'Menu · saiu a versão ' + versaoNova : p.contadorDoInicio ? 'Menu · aviso novo no Início' : 'Menu'} onClick={() => { setNeveNaGaveta(sortearNeveDaGaveta()); setGaveta(true); }}>
+                {(versaoNova || p.contadorDoInicio) && <span className="gh-hamb-ponto" aria-hidden="true" />}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+              </button>
+              {abasNoTopo
+                ? <button type="button" className="brand-mark gh-marca-inicio" title="Início" aria-label="Início" onClick={p.onInicio}><MarcaN /></button>
+                : <span className="brand-mark" aria-hidden="true"><MarcaN /></span>}
+            </>
+          )}
+          {abasNoTopo ? <FaixaDasAbas /> : caminho}
           {p.marcaNoCentro && !noOutro && (
             <button type="button" className="gh-marca-centro" title={p.marcaNoCentro.titulo} aria-label={p.marcaNoCentro.titulo} onClick={p.marcaNoCentro.onClick}>{p.marcaNoCentro.conteudo}</button>
           )}
           {p.topoDireita && <><span className="gh-header-spacer" /><div className="gh-topo-direita">{p.topoDireita}</div></>}
         </div>
+        {abasNoTopo && (p.cartaoNoTopo || p.empresa || !!p.trilha?.length) && <div className="gh-header-caminho">{caminho}</div>}
         <nav ref={abasInd} className="menu com-indicador" id="menu" aria-label="Páginas da seção" hidden={!(abasDaEtapa || p.paginas).some(x => !x.oculta)}>
           {(abasDaEtapa || p.paginas).filter(x => !x.oculta).map(x => (
             <button key={x.id} type="button" className={'menu-item' + (x.ativa ? ' active' : '') + (x.travada ? ' is-locked' : '')}
@@ -342,6 +365,8 @@ export function Casca(p: {
       {gaveta && <div ref={fundoEl} className="drawer-overlay" onClick={fecharGaveta} />}
       {gaveta && (
         <aside ref={gavetaEl} className="drawer" role="dialog" aria-modal="true" aria-label="Menu">
+          <PiscaPisca className="na-gaveta" quantas={3} />
+          {neveNaGaveta && <NeveDaGaveta onFim={() => setNeveNaGaveta(false)} />}
           <div className="drawer-head">
             <span className="brand-mark" aria-hidden="true"><MarcaN /></span>
             {(() => {
@@ -359,6 +384,7 @@ export function Casca(p: {
               {p.contadorDoInicio && <span className="menu-contador drawer-contador" title="Avisos novos no mural">{p.contadorDoInicio}</span>}
             </button>
           )}
+          {p.noAltoDaGaveta?.(fecharGaveta)}
           {p.aplicativos && p.aplicativos.length > 0 && (
             <>
               {!p.semInicio && <hr className="drawer-sep" />}
@@ -369,7 +395,7 @@ export function Casca(p: {
                     onClick={() => { fecharGaveta(); p.onAplicativo?.(a.id); }}>
                     {/* o minimum com o m da logo dele, na serifada pesada (25/11/2026: "Coloca o m de minimum, na logo do menu lateral") */}
                     <span className={'drawer-app-icone' + (a.marca === 'minimum' ? ' minimum' : a.marca ? ' marca' : '')} aria-hidden="true">
-                      {a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'minimum' ? <span className="logo-minimum drawer-app-m">m</span> : <Icone nome={a.icone} />}
+                      {a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <span className="logo-minimum drawer-app-m">m</span> : <Icone nome={a.icone} />}
                     </span>
                     {a.nome}{a.contador && <span className="menu-contador drawer-contador">{a.contador}</span>}
                   </button>

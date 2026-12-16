@@ -14,7 +14,7 @@ export { ehOfx, lancamentosDoOfx } from './regras/ofx';
 export { conferir, totais, rotuloSituacao, csvConferencia, PARECIDO_MESMO_DIA, PARECIDO_OUTRO_DIA, PARECIDO_DUPLICADO } from './regras/conferencia';
 export {
   empresaNova, normalizarEmpresa, lancamentosDe, periodo, rotuloPeriodo, competencias, jaTemNoPeriodo, soNovos,
-  importar, excluirArquivo, excluirMesesDoArquivo, bytesNoBanco, linhasAuditoria, extratosParaReler, extratosParaRelerPeloDrive, leituraCobreOArquivo, releituraPerderiaMes, releituraPioraOSaldo, tirarSobreposicaoDosExtratos, relerExtrato, VERSAO_DO_LEITOR, type ResultadoImportacao,
+  importar, excluirArquivo, excluirMesesDoArquivo, bytesNoBanco, linhasAuditoria, extratosParaReler, extratosParaRelerPeloDrive, leituraCobreOArquivo, releituraPerderiaMes, releituraPioraOSaldo, tirarSobreposicaoDosExtratos, relerExtrato, semOConsolidadoNoMes, VERSAO_DO_LEITOR, type ResultadoImportacao,
 } from './regras/importacao';
 export { EXTENSOES_EXTRATO, EXTENSOES_SISTEMA, EXTENSOES_IMAGEM, MAIOR_ARQUIVO_PARA_IMPORTAR, abasDaPlanilha, lerArquivo, problemaDoArquivoParaImportar } from './arquivos/leitura';
 export { definirWorkerDoPdf, definirOcr, ehPdf, itensDoPdf, type Ocr } from './arquivos/pdf';
@@ -30,10 +30,10 @@ export { saldoDoPeriodo, partesForaDoRazao, razaoDeTesteDaExclusao, type SaldoDo
 export { movimentoDoExtrato, TODOS_OS_MESES, extratosSemSaldoAnterior, definirSaldoAnterior, definirDriveDoArquivo, type LinhaDoMovimento, type MovimentoDoExtrato } from './regras/movimento';
 export { requisitosDaImportacao, requisitosDasNotas, requisitosDoChequeEspecial, type ImportadosDaConferencia, type RequisitosDaImportacao } from './regras/requisitos';
 export { correcoesDoRazao, ROTULO_CORRECAO, type CorrecaoDoRazao, type TipoCorrecao } from './regras/correcoes';
-export { chequeEspecialDoBanco, lancamentosDoChequeEspecial, type ChequeEspecialDoBanco } from './regras/chequeEspecial';
+export { chequeEspecialDoBanco, contaDoChequeNoRazao, lancamentosDoChequeEspecial, type ChequeEspecialDoBanco } from './regras/chequeEspecial';
 export { lancamentosParaOSistema, sugestoesPorPendente, lancamentosDoQueFaltaNoRazao, type PendenteDoBanco, type SugestaoDeLancamento } from './regras/lancamentosParaOSistema';
-export { acharExtratoNoDrive, arquivosDoMesNoDrive, caminhoAtePasta, conteudoDaPasta, mensagemDaBuscaDoExtrato, pastaInicialDoMes, type ContaProcurada } from './regras/drive';
-export { bancoDoTexto, deOutroBanco, preVerificarExtrato, type NaoEExtrato, type OutroDocumento } from './regras/preVerificacao';
+export { acharExtratoNoDrive, arquivoDoBanco, arquivosDoMesNoDrive, caminhoAtePasta, conteudoDaPasta, extratosVizinhosNoDrive, leituraDeOutroMes, mensagemDaBuscaDoExtrato, mesesDaLeitura, noPeriodoDoNome, pastaInicialDoMes, type ContaProcurada } from './regras/drive';
+export { bancoDoTexto, contasDoTexto, deOutraConta, deOutroBanco, preVerificarExtrato, type NaoEExtrato, type OutroDocumento } from './regras/preVerificacao';
 export { comprovantesDoBanco, comprovantesNoDrive, mesDoComprovante, nomeDoComprovante, nomeDoComprovanteDoMes, type ComprovanteNoDrive } from './regras/comprovantes';
 export { linhaDoRecebido, type ExtratoRecebido, type LinhaParaRecebido } from './regras/recebidos';
 export { gravacao, semMudanca, empresaDoBanco, lotesDaGravacao, LIMITE_DO_DOCUMENTO, type Gravacao, type DocEmpresaExtrator } from './regras/banco';

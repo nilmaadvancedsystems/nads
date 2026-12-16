@@ -94,6 +94,10 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bk-'));
   igual('fora: o registro dos robôs, o mapa do Drive e os zips do SIEG', ['roboAtividade', 'driveIndice', 'siegNotas', 'siegContagens', 'robosRegistros', 'uso'].map(c => entraNoBackup(c)), [false, false, false, false, false, false]);
   igual('dentro: entregas, clientes, rotinas, cadastro, financeiro, cofre', ['entregas', 'clientes', 'rotinas', 'cadastro', 'financeiroCaixa', 'cofre', 'pedidosSieg'].map(c => entraNoBackup(c)), [true, true, true, true, true, true, true]);
   igual('subcoleção: os XMLs subidos ao SIEG ficam fora; os eventos da rotina e os anexos ficam', [entraNoBackup('pedidosSieg', 'xmls'), entraNoBackup('rotinas', 'eventos'), entraNoBackup('entregas', 'anexos')], [false, true, true]);
+  // 10/12/2026: os pedaços do Alterdata (o retrato foi de 417 MB a 1,4 GB) ficam fora; as cabeças e o resto do Alterdata ficam
+  igual('Alterdata: os pedaços ficam fora', [entraNoBackup('balancetesAlterdata', 'partes'), entraNoBackup('pedidosAlterdata', 'partes')], [false, false]);
+  igual('Alterdata: os balancetes, os pedidos, os números e o arquivo da Conferência ficam', [entraNoBackup('balancetesAlterdata'), entraNoBackup('pedidosAlterdata'), entraNoBackup('pedidosAlterdata', 'numeros'), entraNoBackup('pedidosAlterdata', 'arquivo')], [true, true, true, true]);
+  igual('partes de outras coleções continuam (extratos, tarefas, contas a pagar)', [entraNoBackup('extratosRecebidos', 'partes'), entraNoBackup('nadsTarefasDelegadas', 'partes'), entraNoBackup('financeiroContasPagar', 'partes')], [true, true, true]);
 
   // as subcoleções pelo mapa (11/11/2026): a descoberta pergunta a cada documento; com o mapa, só lê as conhecidas
   {

@@ -6,6 +6,24 @@
 // sessão, como em 16/11 (a conversa dos Feedbacks) e em 18/11 (o nadsPresenca). Nesse caso, recusar e dizer como juntar.
 import { createHash } from 'node:crypto';
 
+/** o máximo do Firebase para a regra compilada; passando, ele recusa só na hora de publicar (o --dry-run passa) */
+export const LIMITE_COMPILADA = 256_000;
+
+/** O tamanho da regra compilada e a folga, numa frase. */
+export function fraseDoTamanho(bytes) {
+  const n = v => v.toLocaleString('pt-BR');
+  const folga = LIMITE_COMPILADA - bytes;
+  return 'a compilada no ar tem ' + n(bytes) + ' de ' + n(LIMITE_COMPILADA) + ' bytes (folga de ' + n(folga) + ').'
+    + (folga < 8_000 ? ' ATENÇÃO: perto do limite. Regra nova tem de ser curta, ou enxugue o arquivo antes (veja firebase/LEIAME.md).' : '');
+}
+
+/** O motivo de a publicação falhar, tirado da saída detalhada do firebase CLI. O 409 "already exists" é só a segunda
+ *  tentativa dele, e esconde o primeiro erro. Só a mensagem da API sai daqui: o resto da saída pode ter token. */
+export function motivoDaFalha(saida) {
+  const motivos = [...saida.matchAll(/"error":\s*\{\s*"code":\s*\d+,\s*"message":\s*"([^"]+)"/g)].map(m => m[1]);
+  return motivos.find(m => !m.includes('already exists')) ?? motivos[0] ?? '';
+}
+
 /** sha256 do texto da regra, exatamente como está (sem mexer em fim de linha nem espaços). */
 export function sha256(texto) {
   return createHash('sha256').update(texto, 'utf8').digest('hex');

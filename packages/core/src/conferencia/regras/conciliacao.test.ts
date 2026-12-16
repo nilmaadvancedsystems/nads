@@ -24,6 +24,8 @@ describe('situacaoDaConta', () => {
   it('conferido só quando a conta pode ser conferida', () => {
     expect(situacaoDaConta({ ...base, saldo: 90, conferidoManual: true, podeConferir: true }).tipo).toBe('conferido');
     expect(situacaoDaConta({ ...base, saldo: 90, revisao: 'conferido', podeConferir: true }).tipo).toBe('conferido');
+    expect(situacaoDaConta({ ...base, saldo: 90, revisao: 'conferido', podeConferir: false }).tipo).toBe('diferenca');
+    expect(situacaoDaConta({ ...base, saldo: 90, revisao: 'direto', podeConferir: false })).toEqual({ tipo: 'conferido', diferenca: 10 });
     expect(situacaoDaConta({ ...base, saldo: 90, conferidoManual: true, podeConferir: false })).toEqual({ tipo: 'diferenca', diferenca: 10 });
   });
 });

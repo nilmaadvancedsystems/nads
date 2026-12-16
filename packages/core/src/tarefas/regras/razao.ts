@@ -15,6 +15,8 @@ export interface LancamentoDoRazao {
   historico: string;
   /** negativo = devedor */
   saldo: number;
+  /** a coluna "Status conciliação" ("Não conciliado", "Conciliação manual"...), quando veio (09/12/2026: o F7 nos zerados pula o que já está conciliado) */
+  conciliacao?: string;
 }
 
 export interface RazaoDaConta {
@@ -29,11 +31,11 @@ export interface RazaoDaConta {
   conta?: string;
 }
 
-type Campo = 'data' | 'contrapartida' | 'nomeContrapartida' | 'valor' | 'codigoHistorico' | 'historico' | 'saldo';
+type Campo = 'data' | 'contrapartida' | 'nomeContrapartida' | 'valor' | 'codigoHistorico' | 'historico' | 'saldo' | 'conciliacao';
 
 const CAMPOS: Record<string, Campo> = {
   data: 'data', contrapartida: 'contrapartida', descricao: 'nomeContrapartida', valor: 'valor',
-  historico: 'codigoHistorico', 'descricao historico': 'historico', saldo: 'saldo',
+  historico: 'codigoHistorico', 'descricao historico': 'historico', saldo: 'saldo', 'status conciliacao': 'conciliacao',
 };
 
 const centavos = (n: number) => Math.round(n * 100) / 100;
@@ -73,6 +75,7 @@ export function lerRazao(linhas: unknown[][]): RazaoDaConta {
       data, valor: centavos(valor), saldo: centavos(saldo),
       contrapartida: texto(l, 'contrapartida'), nomeContrapartida: texto(l, 'nomeContrapartida'),
       codigoHistorico: texto(l, 'codigoHistorico'), historico: texto(l, 'historico'),
+      ...(texto(l, 'conciliacao') ? { conciliacao: texto(l, 'conciliacao') } : {}),
     });
   }
   if (!lancamentos.length) throw new Error('O razão não tem nenhum lançamento.');
@@ -142,6 +145,22 @@ export function mesesDoRazao(razao: RazaoDaConta, meses: readonly string[]): Mes
     for (const l of lancamentos) fimDoDia.set(l.data, l.saldo);
     const diasCredor = [...fimDoDia].filter(([, s]) => s > 0).map(([d]) => d);
     return { mes, lancamentos, saldoInicial, saldoFinal: lancamentos.length ? lancamentos[lancamentos.length - 1].saldo : saldoInicial, diasCredor };
+  });
+}
+
+/**
+ * Os meses de uma conta pelo balancete dinâmico, sem o razão (Vitor, 09/12/2026, no Pró-labore da 49: "pq tá me pedindo pró-labore?
+ * puxa do balancete"): o saldo do fim de cada mês, no sinal do razão (o dinâmico vem devedor positivo). Sem os lançamentos.
+ * Null quando o balancete não tem todos os meses.
+ */
+export function mesesDoBalancete(saldoAnterior: number, saldos: Readonly<Record<string, number>>, meses: readonly string[]): MesDoRazao[] | null {
+  if (!meses.length || meses.some(m => !(m in saldos))) return null;
+  const doBalancete = Object.keys(saldos).sort();
+  const fimDe = (m: string) => -(saldos[m] || 0) || 0;
+  return meses.map(mes => {
+    const antes = doBalancete.filter(x => x < mes);
+    const saldoInicial = antes.length ? fimDe(antes[antes.length - 1]) : -(saldoAnterior || 0) || 0;
+    return { mes, lancamentos: [], saldoInicial: centavos(saldoInicial), saldoFinal: centavos(fimDe(mes)), diasCredor: [] };
   });
 }
 
@@ -270,6 +289,25 @@ export function sobrasDaFolha(meses: readonly MesDoRazao[]): { mes: string; sobr
       return { mes: m.mes, sobra: centavos(m.saldoFinal - creditos) };
     })
     .filter(x => x.sobra > 0.005);
+}
+
+/**
+ * As sobras que não foram quitadas até o fim do período (01/12/2026, Vitor, no Simples da 581: "no razão está tudo zeradinho";
+ * o DAS de 07 foi pago em duas vezes e o de 08 com atraso, e a conta zerou em 10). A sobra do mês (o que vinha de antes e não foi
+ * pago nele) só fica quando os pagamentos dos meses seguintes, até o último do período, não a cobrem.
+ */
+export function sobrasNaoQuitadas(meses: readonly MesDoRazao[]): { mes: string; sobra: number }[] {
+  const creditos = (m: MesDoRazao) => m.lancamentos.filter(l => l.valor > 0).reduce((t, l) => t + l.valor, 0);
+  return sobrasDaFolha(meses).filter(x => {
+    const i = meses.findIndex(m => m.mes === x.mes);
+    // o que vinha de antes até este mês: quitado quando, num mês seguinte, o saldo não passa do que entrou depois deste mês
+    let entrouDepois = 0;
+    for (let k = i + 1; k < meses.length; k++) {
+      entrouDepois += creditos(meses[k]);
+      if (centavos(meses[k].saldoFinal - entrouDepois) <= 0.005) return false;
+    }
+    return true;
+  });
 }
 
 /**

@@ -2,7 +2,7 @@
 // do core dizem como ela fica); os arquivos (o Problema e a Solução) vão em pedaços em partes/{arquivo}-{n}, como os anexos
 // das tarefas. A regra ainda não está no ar: até o Vitor aprovar, o banco recusa e a lista fica vazia (no modo
 // desenvolvedor nada grava mesmo).
-import { Bytes, collection, doc, getDoc, limit, orderBy, query, setDoc as setDocBruto } from 'firebase/firestore';
+import { Bytes, collection, deleteDoc as deleteDocBruto, doc, getDoc, limit, orderBy, query, setDoc as setDocBruto } from 'firebase/firestore';
 import { entregas, tarefas } from '@nads/core';
 import { bancoDoEntregas } from './entregas.firestore';
 import { ouvirInsistindo } from './ouvirInsistindo.firestore';
@@ -13,6 +13,7 @@ import { guardar, modoDesenvolvedor } from '../../../comum/modoDesenvolvedor';
 
 // a trava do modo desenvolvedor: com o modo ligado, nada é gravado
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;
+const deleteDoc = guardar(deleteDocBruto) as typeof deleteDocBruto;
 
 const COLECAO = 'nadsReunioes';
 type Reuniao = tarefas.reunioes.Reuniao;
@@ -85,6 +86,12 @@ export function criarReunioesFirestore(quem: () => { uid: string; nome: string }
     remarcar: (id, quando) => mudar(id, x => r.remarcar(x, quando, eu().nome, agora())),
     cancelar: id => mudar(id, x => r.cancelar(x, eu().nome, agora())),
     fixar: (id, sim) => mudar(id, x => r.fixar(x, sim, eu().nome, agora())),
+    editar: (id, titulo, pauta) => mudar(id, x => ({ ...x, titulo: titulo.trim() || x.titulo, pauta: pauta.trim() })),
+    async apagar(id) {
+      await deleteDoc(doc(db, COLECAO, id));
+      // no modo desenvolvedor nada sai do banco: some só desta tela
+      if (modoDesenvolvedor() && estado) { estado = { ...estado, reunioes: estado.reunioes.filter(y => y.id !== id) }; mudou(); }
+    },
     confirmar: (id, vai) => mudar(id, x => r.confirmarPresenca(x, eu(), vai, agora())),
     iniciar: id => mudar(id, x => r.iniciar(x, eu().nome, agora())),
     async anexar(id, qual, arquivo) {

@@ -24,7 +24,10 @@ export function AvisosDeLiberacao({ admin }: { admin: boolean }) {
         <div key={c.codigo} className="liberar-aviso liberado">
           <p>Passe este código para <b>{c.nome}</b> ({c.computador}):</p>
           <p className="liberar-codigo-grande">{c.codigo.slice(0, 3)} {c.codigo.slice(3)}</p>
-          <div className="liberar-aviso-acoes"><button type="button" className="btn btn-outline" onClick={() => vm.fecharCodigo(c.codigo)}>Pronto</button></div>
+          <div className="liberar-aviso-acoes">
+            <button type="button" className="btn btn-outline" onClick={() => vm.copiar(c.codigo)}><Icone nome="copiar" />Copiar</button>
+            <button type="button" className="btn btn-outline" onClick={() => vm.fecharCodigo(c.codigo)}>Pronto</button>
+          </div>
         </div>
       ))}
     </div>

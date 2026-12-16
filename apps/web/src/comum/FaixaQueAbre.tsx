@@ -3,14 +3,17 @@
 import { Icone } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
 
-/** acoes: os botões à direita da barra (Vitor, 13/10/2026: o "gerar os lançamentos" das Pendências), fora do botão que abre. */
-export function FaixaQueAbre({ titulo, qtd, aviso, acoes, children }: { titulo: string; qtd: number; aviso?: boolean; acoes?: ReactNode; children: ReactNode }) {
+/**
+ * acoes: os botões à direita da barra (Vitor, 13/10/2026: o "gerar os lançamentos" das Pendências), fora do botão que abre.
+ * qtd null: ainda não se sabe (sem o número); aoAbrir: na hora de abrir (os comprovantes leem o Drive só então; 01/12/2026).
+ */
+export function FaixaQueAbre({ titulo, qtd, aviso, acoes, aoAbrir, children }: { titulo: string; qtd: number | null; aviso?: boolean; acoes?: ReactNode; aoAbrir?: () => void; children: ReactNode }) {
   const [aberta, setAberta] = useState(false);
   const barra = (
-    <button type="button" className="imp-faixa-barra" aria-expanded={aberta} onClick={() => setAberta(a => !a)}>
+    <button type="button" className="imp-faixa-barra" aria-expanded={aberta} onClick={() => { if (!aberta) aoAbrir?.(); setAberta(a => !a); }}>
       <Icone nome="caretDown" className="imp-faixa-seta" />
       <b>{titulo}</b>
-      <span className="imp-faixa-qtd">{qtd}</span>
+      {qtd != null && <span className="imp-faixa-qtd">{qtd}</span>}
     </button>
   );
   return (

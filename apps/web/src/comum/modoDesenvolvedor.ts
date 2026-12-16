@@ -4,10 +4,11 @@
 // gravou — o que a pessoa fez fica só nesta sessão, na tela — e os pedidos que disparam ação (addDoc: e-mail, robô, IA)
 // são recusados. Ficam livres só o que não altera dado: os pedidos para ler o Drive (aberturasDrive, pedidosMapaDrive) e
 // o registro do login (nadsSessoes). Ligar ou desligar recarrega a página (desligado, volta tudo ao que está no banco).
-// A interface fica azul (data-dev no <html>), para nunca confundir com o uso de verdade.
+// A interface muda de cor (data-dev no <html>; em dezembro, o tema de Natal), para nunca confundir com o uso de verdade.
 import { useRetorno } from '@nads/ui';
 import { useEffect, useSyncExternalStore } from 'react';
 import { travar, travarLote, travarPedido } from './disjuntorDeGravacao';
+import { aplicarNatal } from './natal';
 import { CHAVE_DO_MODO_DEV as CHAVE, EVENTO_BLOQUEADO, MENSAGEM_BLOQUEADO, modoDevLigado } from './travaDoModoDev';
 
 // a chave e a mensagem moram em travaDoModoDev.ts (sem imports, para a Área do Cliente usar sem levar o disjuntor)
@@ -21,12 +22,23 @@ const EVENTO = 'nads-modo-desenvolvedor';
 // desenvolvedor; as regras, as contas aprendidas e as escolhas de cada mês ficam guardadas de verdade (só ela usa esse lugar)
 const LIVRES = [/^aberturasDrive(\/|$)/, /^pedidosMapaDrive(\/|$)/, /^nadsSessoes(\/|$)/, /^extrator\/[^/]+\/lancatudo(\/|$)/];
 
+// o Baixar da conversa do WhatsApp (08/12/2026): o robô só busca o arquivo, e nada vai ao cliente; o resto do WhatsApp continua parado
+const pedidoLivre = (a: readonly unknown[]) => caminhoDe(a[0]) === 'solicitacoesEmail' && (a[1] as { tipo?: unknown } | undefined)?.tipo === 'whatsapp-arquivo';
+
 export function modoDesenvolvedor(): boolean {
   return modoDevLigado();
 }
 
 // a interface azul (o CSS troca o vermelho da marca pelo azul quando o <html> tem data-dev)
-if (typeof document !== 'undefined') document.documentElement.toggleAttribute('data-dev', modoDesenvolvedor());
+// e o tema de Natal: nasceu no modo desenvolvedor (Vitor, 01/12/2026: "coloca no modo DEV") e foi para todos ("pode colocar
+// na versão final"), até o Dia de Reis (comum/natal.ts). A classe natal traz o vermelho e o verde, a neve e o pisca-pisca
+// (nads.css, "O tema de Natal"; @nads/ui natal.tsx); no modo desenvolvedor, ela também troca o azul dele
+if (typeof document !== 'undefined') {
+  document.documentElement.toggleAttribute('data-dev', modoDesenvolvedor());
+  // a classe natal e a fonte natalina do Feliz NADStal, só com o tema ligado (no período e sem a pessoa ter desligado em
+  // Minha conta › Preferências; comum/natal.ts)
+  aplicarNatal();
+}
 
 export function definirModoDesenvolvedor(ligado: boolean) {
   try { if (ligado) localStorage.setItem(CHAVE, '1'); else localStorage.removeItem(CHAVE); } catch { /* sem armazenamento: não liga */ }
@@ -47,6 +59,15 @@ function assinar(f: () => void) {
 }
 
 /** O modo desenvolvedor, ao vivo (o mesmo em todas as guias e nas ferramentas dentro da Tarefa). */
+/**
+ * A janela pode abrir sozinha? No modo desenvolvedor, não (a regra do Vitor, 11/12/2026: "popup é só quando pede, no modo dev"): lá
+ * ela só abre pelo ⚡ Dados de teste. Toda janela que abre sozinha pergunta aqui antes.
+ */
+export function usePopupSozinho(): boolean {
+  const [dev] = useModoDesenvolvedor();
+  return !dev;
+}
+
 export function useModoDesenvolvedor(): [boolean, (ligado: boolean) => void] {
   const ligado = useSyncExternalStore(assinar, modoDesenvolvedor, () => false);
   return [ligado, definirModoDesenvolvedor];
@@ -72,7 +93,7 @@ export function guardar<A extends unknown[], R>(gravar: (...a: A) => Promise<R>)
 export function guardarPedido<A extends unknown[], R>(gravar: (...a: A) => Promise<R>): (...a: A) => Promise<R> {
   const comDisjuntor = travarPedido(gravar);
   return (...a: A) => {
-    if (gravaDeVerdade(caminhoDe(a[0]))) return comDisjuntor(...a);
+    if (gravaDeVerdade(caminhoDe(a[0])) || pedidoLivre(a)) return comDisjuntor(...a);
     window.dispatchEvent(new CustomEvent(EVENTO_BLOQUEADO));
     return Promise.reject(new Error(MENSAGEM_BLOQUEADO));
   };

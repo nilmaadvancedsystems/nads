@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemDrive } from '../../creditor/regras/drive';
 import type { ArquivoImportado, EmpresaExtrator } from '../tipos';
-import { acharExtratoNoDrive, semNumeroDaCopia } from './drive';
+import { acharExtratoNoDrive, arquivoDoBanco, semNumeroDaCopia } from './drive';
 import { definirSaldoAnterior, extratosSemSaldoAnterior, movimentoDoExtrato, TODOS_OS_MESES } from './movimento';
 
 const arq = (id: string, lancamentos: [string, number][], banco?: string, lado: 'banco' | 'sistema' = 'banco'): ArquivoImportado => ({
@@ -24,6 +24,13 @@ describe('movimento do extrato (a setinha da linha do banco)', () => {
     expect(m.linhas.map(l => [l.data, l.valor, l.saldo])).toEqual([['2026-08-02', 3000, 10500], ['2026-08-05', -1000, 9500]]);
     expect([m.entradas, m.saidas]).toEqual([3000, -1000]);
     expect(movimentoDoExtrato(e, 'itau', 'sicoob', '2026-08').linhas.map(l => l.saldo)).toEqual([777]);
+  });
+  it('o buraco de dois meses ou mais depois de um extrato antigo: o saldo anterior do extrato novo vale dali em diante', () => {
+    // o BB da 429: um extrato de 07/2025 abria a conta e janeiro/2026 herdava um saldo que o banco não teve
+    const velho = { ...arq('jul25', [['2025-07-10', -500]]), saldoAnterior: -772848 };
+    const jan = { ...arq('jan', [['2026-01-02', 4000]]), saldoAnterior: -1884525 };
+    const m = movimentoDoExtrato(emp([velho, jan]), 'sicoob', 'sicoob', '2026-01');
+    expect(m.linhas.map(l => l.saldo)).toEqual([-1884525 + 4000]);
   });
   it('o primeiro extrato do Drive sem o saldo anterior: completa e fica no histórico', () => {
     const jan = { ...arq('jan', [['2026-01-02', 4500]]), drive: { id: 'd1', nome: '01-2026.pdf' } };

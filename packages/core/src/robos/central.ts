@@ -14,7 +14,7 @@ export type IdMaquina = 'servidor' | 'nuvem' | 'escritorio';
 export type IdAcao = 'pausar' | 'retomar' | 'rodar-agora' | 'limpar-fila' | 'reiniciar' | 'atualizar' | 'assistir' | 'refazer' | 'cancelar-item' | 'na-frente' | 'pedir-cliente' | 'parar-tudo' | 'retomar-tudo';
 export type Tom = 'ok' | 'aviso' | 'erro' | 'neutro';
 
-export interface MaquinaDaCentral { id: IdMaquina; nome: string; /** o nome curto, para os lugares apertados */ curto: string; /** "no Servidor", "na Nuvem" */ em: string; host: string; onde: string; batimento: string; icone: string }
+export interface MaquinaDaCentral { id: IdMaquina; nome: string; /** o nome curto, para os lugares apertados */ curto: string; /** "no Servidor", "na Nuvem" */ em: string; host: string; onde: string; batimento: string; icone: string; /** o PC de uma pessoa (roboNoPc.ts): sem ações */ soVer?: boolean }
 export interface TarefaDoRobo { id: string; nome: string }
 /** A fila vista pedido a pedido: a coleção, os status de cada lado (os de robo/painel.js FILAS) e o que se pode fazer com um pedido. */
 export interface ItensDaFila { colecao: string; esperando: string[]; andamento: string[]; cancelar: boolean; naFrente: boolean; refazer: boolean }
@@ -37,6 +37,8 @@ export interface RoboDaCentral {
   pedidos?: TarefaDoRobo[];
   /** aceita horário próprio (Ajustes › Horários); sem isto, não */
   horario?: { janela: boolean; intervalo: boolean; nota?: string };
+  /** o robô do PC de uma pessoa (roboNoPc.ts): não escuta os comandos da Central, só aparece */
+  soVer?: boolean;
 }
 export interface AcaoDaCentral { id: IdAcao; nome: string; alvo: 'robo' | 'maquina'; destrutiva: boolean; interna?: boolean; descricao: string; nivel: 'ver' | 'comandar' | 'administrar' }
 
@@ -155,6 +157,8 @@ export interface SituacaoDoRoboNaCentral {
   ultimoErro: AtividadeDoRobo | null;
   errosHoje: number;
   pausa: Pausa | null;
+  /** só no robô do PC de uma pessoa: o que ele fez, o que espera e os programas abertos */
+  noPc?: { atividades: AtividadeDoRobo[]; naFila: { id: string; texto: string }[]; programas: { nome: string; estado: string }[] };
 }
 
 const daChave = (r: RoboDaCentral, chave: string) => {

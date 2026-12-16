@@ -6,6 +6,7 @@ import { Navigate, useLocation, useParams } from 'react-router';
 import { NaEspera, pedaco } from '../../../comum/pedaco';
 import { TopoProvider } from '../../../comum/topo';
 import { EmpresaTarefas } from '../telas/empresa/EmpresaTarefas';
+import { useNomeDaAba } from './abasAbertas';
 import { CascaTarefas } from './CascaTarefas';
 import { BASE } from './navegacao';
 import { useEmpresaAberta } from './useEmpresaAberta';
@@ -16,7 +17,10 @@ const ProjecaoDoFatorR = pedaco(() => import('../telas/fiscal/fatorR/ProjecaoDoF
 const BaixarDoSieg = pedaco(() => import('../telas/fiscal/sieg/BaixarDoSieg'), 'BaixarDoSieg');
 const CalculadoraDoSimples = pedaco(() => import('../telas/fiscal/simples/CalculadoraDoSimples'), 'CalculadoraDoSimples');
 const AntecipacaoIcms = pedaco(() => import('../telas/fiscal/antecipacao/AntecipacaoIcms'), 'AntecipacaoIcms');
-const AlterdataDaEmpresa = pedaco(() => import('../telas/contabil/alterdata/AlterdataDaEmpresa'), 'AlterdataDaEmpresa');
+const PaginaAlterdataDaEmpresa = pedaco(() => import('../telas/contabil/alterdata/PaginaAlterdataDaEmpresa'), 'PaginaAlterdataDaEmpresa');
+const CorrecaoGeralDaEmpresa = pedaco(() => import('../telas/contabil/alterdata/CorrecaoGeral'), 'CorrecaoGeralDaEmpresa');
+// o balancete e o razão do SCI lidos do banco (02/12/2026): só no modo desenvolvedor (a página só entra na lista em navegacao.ts)
+const SciDaEmpresa = pedaco(() => import('../telas/contabil/sci/SciDaEmpresa'), 'SciDaEmpresa');
 
 function PaginaDaEmpresa({ rota, pagina }: { rota: string; pagina: string }) {
   switch (pagina) {
@@ -27,7 +31,9 @@ function PaginaDaEmpresa({ rota, pagina }: { rota: string; pagina: string }) {
     case 'sieg': return <BaixarDoSieg />;
     case 'simples': return <CalculadoraDoSimples />;
     case 'antecipacao-es': return <AntecipacaoIcms />;
-    case 'alterdata': return <AlterdataDaEmpresa />;
+    case 'alterdata': return <PaginaAlterdataDaEmpresa />;
+    case 'correcao': return <CorrecaoGeralDaEmpresa />;
+    case 'sci': return <SciDaEmpresa />;
     default: return <EmpresaTarefas rota={rota} parte="visao" />;
   }
 }
@@ -36,6 +42,8 @@ export function EmpresaAberta() {
   const { empresa: rota = '', pagina = 'visao', lcdpr } = useParams();
   const { search } = useLocation();
   const vm = useEmpresaAberta(rota, pagina);
+  // na faixa das abas, a empresa (a lista é que é "Minhas empresas")
+  useNomeDaAba(vm.empresa ? [vm.empresa.codigo, vm.empresa.nome].filter(x => x != null && x !== '').join(' · ') : '');
   if (lcdpr != null) return <Navigate to={BASE + '/minhas-empresas/empresa/' + rota + search} replace />;
   if (vm.esperando) return null;
   if (!vm.casca) return <Navigate to={BASE} replace />;

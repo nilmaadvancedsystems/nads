@@ -5,6 +5,7 @@
 // anexos sobem e saem na hora; na nova, ficam esperando o Salvar.
 import { empresas as emp, entregas, tarefas, usuarios } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
+import type { PreviaAberta } from './partes/PreviaDoAnexo';
 import { useEffect, useMemo, useState } from 'react';
 import { useNovidade } from '../../../../comum/novidades';
 import { useConcluirComPergunta } from './useConcluirComPergunta';
@@ -15,6 +16,7 @@ import { bytesDoAnexo, encolherAnexo } from '../../dados/encolherAnexo';
 import { tamanhoDoArquivo, type ArquivoParaAnexar } from '../../dados/tarefasDelegadas';
 import { useEmpresasPermitidas } from '../empresas/andamento';
 import { useAgoraDoExpediente } from './useAgoraDoExpediente';
+import { ALVO_RASCUNHO, apagarRascunho, guardarRascunho, rascunhoGuardado } from './rascunhosDaTarefa';
 
 const d = tarefas.delegadas;
 type Rascunho = tarefas.delegadas.Rascunho;
@@ -38,6 +40,29 @@ export async function printDeExemplo(): Promise<File> {
   const blob = await tela.convertToBlob({ type: 'image/png' });
   return new File([blob], 'image.png', { type: 'image/png' });
 }
+
+/** O PDF de teste do ⚡ Dados de teste (uma página com o texto EXEMPLO; nada vai para o banco). */
+export function pdfDeExemplo(): File {
+  const conteudo = 'BT /F1 24 Tf 72 720 Td (Documento de teste - EXEMPLO) Tj ET';
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    '<< /Length ' + conteudo.length + ' >>\nstream\n' + conteudo + '\nendstream',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ];
+  let pdf = '%PDF-1.4\n';
+  const pos: number[] = [];
+  objs.forEach((o, i) => { pos.push(pdf.length); pdf += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+  const xref = pdf.length;
+  pdf += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + pos.map(n => String(n).padStart(10, '0') + ' 00000 n \n').join('')
+    + 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF';
+  return new File([pdf], 'documento-de-teste.pdf', { type: 'application/pdf' });
+}
+
+/** A planilha de teste do ⚡ Dados de teste (um CSV que o Excel abre; nada vai para o banco). */
+export const planilhaDeExemplo = (): File =>
+  new File(['Conta;Descrição;Valor\n11101;Caixa (EXEMPLO);1.234,56\n21403;Fornecedores (EXEMPLO);789,00\n'], 'planilha-de-teste.csv', { type: 'text/csv' });
 
 /** Lê os arquivos escolhidos, já encolhidos para gastar o mínimo no banco (a imagem em WebP, o resto em gzip). */
 const lerArquivos = (fs: File[]): Promise<ArquivoParaAnexar[]> => Promise.all(fs.map(encolherAnexo));
@@ -63,7 +88,10 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   const todasAsEmpresas = useRepo().listarEmpresas();
   const permitidas = useEmpresasPermitidas().filtrar(todasAsEmpresas);
   const empresas = pedido ? todasAsEmpresas : permitidas;
-  const ehNova = alvo === 'nova' || pedido;
+  // o rascunho guardado (04/12/2026, "deixa um botão de salvar, que vira rascunho"): abre como a nova, com o que estava escrito
+  const rascunhoId = alvo.startsWith(ALVO_RASCUNHO) ? alvo.slice(ALVO_RASCUNHO.length) : '';
+  const [daRascunho] = useState(() => (rascunhoId ? rascunhoGuardado(uid, rascunhoId) : null));
+  const ehNova = alvo === 'nova' || pedido || !!rascunhoId;
   const { carregadas, tarefas: todas } = repo.lista();
   const tarefa = ehNova ? null : todas.find(t => t.id === alvo) || null;
   const relogio = useAgoraDoExpediente();
@@ -74,9 +102,9 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   }, [marcar, tarefa?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // o rascunho começa da tarefa (ou vazio); o prazo fica no texto do CampoData (dd/mm/aaaa) até salvar
-  const [inicial, setInicial] = useState<Rascunho>(() => (tarefa ? d.rascunhoDe(tarefa) : pedido ? { ...d.rascunhoVazio(null), titulo: d.TITULO_DO_PEDIDO, tipo: 'documentos' } : d.rascunhoVazio(null)));
+  const [inicial, setInicial] = useState<Rascunho>(() => (tarefa ? d.rascunhoDe(tarefa) : pedido ? { ...d.rascunhoVazio(null), titulo: d.TITULO_DO_PEDIDO, tipo: 'documentos' } : daRascunho ? daRascunho.r : d.rascunhoVazio(null)));
   const [r, setR] = useState<Rascunho>(inicial);
-  const [prazoTexto, setPrazoTexto] = useState(() => d.prazoParaTela(inicial.prazo));
+  const [prazoTexto, setPrazoTexto] = useState(() => daRascunho?.prazoTexto ?? d.prazoParaTela(inicial.prazo));
   const [aba, setAba] = useState<AbaDaTarefa>('tarefa');
   const [pendentes, setPendentes] = useState<ArquivoParaAnexar[]>([]);
   // o print colado nos Detalhes (a novidade 'colar-print', 16/11/2026): na nova, a miniatura embaixo do campo no lugar da
@@ -86,6 +114,9 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     ? pendentes.flatMap((a, i) => (d.ehPrintColado(a.nome) ? [{ id: 'p' + i, nome: a.nome, bytes: a.bytes, tipo: tipoDaImagem(d.extensaoDe(a.nome)) }] : []))
     : []), [colarPrint, ehNova, pendentes]);
   // os links da tarefa nova esperam o Criar, como os anexos (o Início novo; 13/11/2026)
+  /** o anexo aberto só para ver (a planilha ou o PDF; 10/12/2026) e o que está abrindo */
+  const [previa, setPrevia] = useState<(PreviaAberta & { id: string }) | null>(null);
+  const [abrindoPrevia, setAbrindoPrevia] = useState('');
   const [linksPendentes, setLinksPendentes] = useState<string[]>([]);
   const [parecer, setParecer] = useState('');
   const [ocupado, setOcupado] = useState<'' | 'salvar' | 'excluir' | 'anexar' | 'parecer' | 'cobranca' | 'zip'>('');
@@ -95,7 +126,7 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   // o toggle Delegar (09/11/2026: "caso esteja off, não é para a tarefa ser delegada, é para o próprio usuário"): enquanto a
   // pessoa não mexe, segue a tarefa (de outra pessoa = ligado; a nova e a dela mesma = desligado)
   // (o pedido de documentos já abre delegando: é para outra pessoa anexar)
-  const [delegarEscolhido, setDelegarEscolhido] = useState<boolean | null>(pedido ? true : null);
+  const [delegarEscolhido, setDelegarEscolhido] = useState<boolean | null>(pedido ? true : daRascunho ? daRascunho.delegar : null);
   // a tarefa recorrente (Vitor, 18/11/2026: "ao criar a tarefa, colocar ela recorrente, se cair em um dia nao util, colocar no
   // proximo dia util"): só na nova (para todos desde 18/11/2026)
   const dev = true;
@@ -108,11 +139,25 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   const [pessoasDocs, setPessoasDocs] = useState<string[]>([]);
   // o ⚡ preencheu com o exemplo: o Criar não grava nada (modo desenvolvedor)
   const [deTeste, setDeTeste] = useState(false);
-  // a Entrega (a novidade 'entrega-do-office-boy', 16/11/2026): a nova delegada ao office boy vai para a fila dele no Entregas
-  // (Entregas › Solicitações) em vez de virar tarefa; null = a caixinha desmarcada
+  // a Entrega (a novidade 'entrega-do-office-boy', 16/11/2026): a nova delegada ao office boy ganha a parada na Rota
+  // (30/11/2026: antes ia para Entregas › Solicitações em vez de virar tarefa); null = a caixinha desmarcada
   const entregaLigada = useNovidade('entrega-do-office-boy');
   const repoDasEntregas = useEntregasDeDocumentos();
   const [tipoDaEntrega, setTipoDaEntrega] = useState<TipoDaEntrega | null>(null);
+
+  // a Tarefa em conjunto (a novidade 'tarefa-em-conjunto', 08/12/2026): quem criou marca quem mais vê a tarefa. Enquanto não mexe
+  // na caixinha, segue a tarefa; desmarcar e marcar de novo não perde as escolhas. Fora dela, os documentos (têm o fluxo deles) e
+  // a etapa delegada (lá "em conjunto" é dividir as etapas da empresa)
+  const conjuntoLigado = useNovidade('tarefa-em-conjunto');
+  const soMarcaLigado = useNovidade('recebe-so-marca');
+  const varios = useNovidade('cliente-digitado');
+  const participanteMarca = useNovidade('participante-marca');
+  // toda tarefa com prazo e o Adicionar lembrete (a novidade 'lembrete-do-prazo', só no dev; Vitor, 10/12/2026: "Toda tarefa tem um
+  // prazo... coloque um botao de adicionar lembrete, que vai aparecer em notificacoes")
+  const lembreteLigado = useNovidade('lembrete-do-prazo');
+  const podeConjunto = conjuntoLigado && !pedido && !(tarefa && (d.pedeDocumentos(tarefa) || tarefa.etapaDelegada));
+  const [conjuntoEscolhido, setConjuntoEscolhido] = useState<boolean | null>(null);
+  const emConjunto = podeConjunto && (conjuntoEscolhido ?? !!r.participantes?.length);
 
   // a tarefa que chega do banco depois de aberta (a lista ainda carregava, ou outra pessoa mudou; 29/10/2026: "não salva
   // nada"): o formulário acompanha o banco nos campos que a pessoa não mexeu, e o que ela mudou fica por cima (30/10/2026:
@@ -141,8 +186,12 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     // a nova que vai para outra pessoa nasce pendente: quem recebe é que inicia
     status: ehNova && delegar ? 'pendente' : r.status,
     ...(recorrencia ? { recorrencia } : {}),
+    participantes: podeConjunto ? (emConjunto ? r.participantes || [] : []) : ehNova ? undefined : r.participantes,
   };
-  // a Entrega só aparece na nova (não a de documentos) delegada a quem é office boy; marcada, o Criar manda para o Entregas
+  const criador = tarefa?.criadaPor ?? eu;
+  // quem conta como marcado (além de quem criou e de quem faz, que já veem)
+  const marcados = d.participantesLimpos(final.participantes || [], criador?.uid || '', final.responsavel?.uid || '');
+  // a Entrega só aparece na nova (não a de documentos) delegada a quem é office boy; marcada, o Criar põe também a parada na Rota
   const papeisDe = (u: string) => acesso.equipe().lista.find(x => x.uid === u)?.papeis || [];
   const podeEntrega = entregaLigada && ehNova && !pedido && delegar && !!r.responsavel && entregas.ehOfficeBoy(papeisDe(r.responsavel.uid));
   const emEntrega = podeEntrega && tipoDaEntrega !== null;
@@ -150,11 +199,15 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
   // o que a pessoa mudou desde que abriu: é só isso que o Salvar grava
   const mudancas = ehNova ? {} : d.mudancasDoRascunho(inicial, final);
   const mudou = ehNova
-    ? !!(r.titulo.trim() !== inicial.titulo || r.descricao.trim() || r.clientes.length || r.responsavel || prazoTexto || r.prazoHora || pendentes.length || r.prioridade !== 'normal' || r.status !== 'pendente' || linksPendentes.length || !!modoDocs || pessoasDocs.length)
+    ? !!(r.titulo.trim() !== inicial.titulo || r.descricao.trim() || r.clientes.length || r.responsavel || emConjunto || prazoTexto || r.prazoHora || pendentes.length || r.prioridade !== 'normal' || r.status !== 'pendente' || linksPendentes.length || !!modoDocs || pessoasDocs.length)
     : !!tarefa && (Object.keys(mudancas).length > 0 || prazo === null);
   const podeMudar = ehNova || (!!tarefa && d.podeMudar(tarefa, uid));
   // os Detalhes da concluída ficam só para ler, para todos (16/11/2026)
-  const podeMudarDetalhes = podeMudar && !(tarefa && d.detalhesTravados(tarefa));
+  // quem recebe só marca o check e anexa (a novidade 'recebe-so-marca', só no dev; Vitor, 10/12/2026: "quem recebe a tarefa, so marca o
+  // check onde tem o nome (se caso for compartilhada) e so pode marcar check e anexar arquivo, ele nao pode de maneira alguma editar
+  // essa tarefa"): o nome, a descrição e os anexos dos outros ficam só para ler
+  const recebeSoMarca = soMarcaLigado && !!tarefa && tarefa.criadaPor.uid !== uid;
+  const podeMudarDetalhes = podeMudar && !(tarefa && d.detalhesTravados(tarefa)) && !recebeSoMarca;
   // a etapa delegada a esta pessoa (Vitor, 10/11/2026): abre só ela, com o resto da empresa bloqueado
   const caminhoDaEtapa = tarefa?.etapaDelegada && tarefa.responsavel.uid === uid && tarefa.status !== 'cancelada' ? caminhoDoExecutor(tarefa.etapaDelegada.rota, tarefa.etapaDelegada.periodo) + '?delegada=' + tarefa.id : null;
 
@@ -243,6 +296,33 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     setTitulo: (titulo: string) => mudar({ titulo }),
     /** os Detalhes: na concluída, só para ler (nem quem criou muda; 16/11/2026) */
     podeMudarDetalhes,
+    /** quem recebe (não criou): não muda o nome, a descrição nem tira anexo; só marca o check e anexa */
+    recebeSoMarca,
+    /** o item do checklist que quem recebe pode marcar: na tarefa em conjunto, só o que tem o nome dele (o sem nome, quem faz) */
+    podeMarcarItem: (it: { quem?: string }) => recebeSoMarca && !!tarefa && !d.detalhesTravados(tarefa)
+      && (tarefa.responsavel.uid === uid || (participanteMarca && d.soVe(tarefa, uid)))
+      && (!tarefa.participantes?.length ? tarefa.responsavel.uid === uid : it.quem ? it.quem === uid : tarefa.responsavel.uid === uid),
+    /** marca ou desmarca o item i e grava na hora (sem o Salvar) */
+    async marcarItem(i: number, feito: boolean) {
+      if (!tarefa) return;
+      const { texto, itens } = tarefas.checklist.separar(r.descricao);
+      if (!itens[i]) return;
+      const descricao = tarefas.checklist.juntar(texto, itens.map((x, k) => (k === i ? { ...x, feito } : x)));
+      setR(x => ({ ...x, descricao }));
+      try { await repo.salvar(tarefa.id, { descricao }); }
+      catch (e) { setR(x => ({ ...x, descricao: r.descricao })); setErro('Não marquei: ' + (e instanceof Error ? e.message : String(e))); }
+    },
+    /** a observação da conta por quem recebe (a dele; a novidade 'observacao-por-pessoa'): grava na hora, sem o Salvar */
+    async observarItem(i: number, textoDoItem: string) {
+      if (!tarefa) return;
+      const { texto, itens } = tarefas.checklist.separar(r.descricao);
+      if (!itens[i]) return;
+      const descricao = tarefas.checklist.juntar(texto, itens.map((x, k) => (k === i ? { ...x, texto: textoDoItem } : x)));
+      if (descricao.length > d.MAIOR_DESCRICAO) { setErro('A observação não cabe na tarefa: encurte um pouco.'); return; }
+      setR(x => ({ ...x, descricao }));
+      try { await repo.salvar(tarefa.id, { descricao }); }
+      catch (e) { setR(x => ({ ...x, descricao: r.descricao })); setErro('Não gravei a observação: ' + (e instanceof Error ? e.message : String(e))); }
+    },
     setDescricao: (descricao: string) => { if (podeMudarDetalhes) mudar({ descricao }); },
     maiorTitulo: d.MAIOR_TITULO,
     maiorDescricao: d.MAIOR_DESCRICAO,
@@ -263,6 +343,13 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     prazoNoDiaUtil: prazoUtil && prazoUtil !== prazo ? d.prazoParaTela(prazoUtil) : '',
     prazoHora: r.prazoHora,
     setPrazoHora: (prazoHora: string) => mudar({ prazoHora }),
+    /** a criação nova (a prioridade colorida e o prazo com a data e a hora à vista), na final (Vitor, 11/12/2026); sem esperar a regra
+     *  do banco, que só a tarefa em conjunto e o lembrete precisam */
+    criacaoNova: varios && ehNova && !pedido,
+    /** o lembrete antes do prazo (só na nova, só no dev) */
+    comLembrete: lembreteLigado && ehNova && !pedido,
+    lembreteMin: r.lembreteMin || 0,
+    setLembrete: (lembreteMin: number) => mudar({ lembreteMin }),
     prioridades: d.PRIORIDADES,
     setPrioridade: (v: string) => { if (d.ehPrioridade(v)) mudar({ prioridade: v }); },
     opcoesDeStatus: d.STATUS.map(s => ({ valor: s.valor, rotulo: s.rotulo })),
@@ -274,8 +361,8 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     mudaStatus: !!tarefa && (tarefa.criadaPor.uid === uid || admin),
     /** quem criou a tarefa (ou a nova): só ela muda o prazo, a prioridade, os clientes e para quem (o Início novo; 13/11/2026) */
     criouEu: ehNova || (!!tarefa && tarefa.criadaPor.uid === uid),
-    /** Iniciar, Pausar, Retomar e Concluir: de quem vai fazer a tarefa */
-    acoes: tarefa && tarefa.responsavel.uid === uid ? d.acoesDaTarefa(tarefa, relogio) : [],
+    /** Iniciar, Pausar, Retomar e Concluir: de quem vai fazer a tarefa; quem delegou tem o Pausar e o Retomar (03/12/2026) */
+    acoes: !tarefa ? [] : tarefa.responsavel.uid === uid ? d.acoesDaTarefa(tarefa, relogio) : [d.pausaDeQuemDelegou(tarefa, uid, relogio)].filter(a => !!a),
     /** o pedido de documentos: o aviso no alto da janela */
     pedeDocumentos: pedido || (!!tarefa && d.pedeDocumentos(tarefa)),
     souQuemFaz: !!tarefa && tarefa.responsavel.uid === uid,
@@ -357,6 +444,26 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     },
     equipe,
     delegar,
+    /** a Tarefa em conjunto (08/12/2026): quem criou e quem faz vêm marcados e presos; os outros, quem criou marca e desmarca */
+    conjunto: {
+      pode: podeConjunto,
+      ligado: emConjunto,
+      quantos: marcados.length,
+      alternar: () => { setConjuntoEscolhido(!emConjunto); setErro(''); },
+      pessoas: (() => {
+        const fixas = [criador, final.responsavel].filter((p): p is tarefas.delegadas.Pessoa => !!p?.uid);
+        // quem já estava marcado fica, mesmo desativado depois
+        const todas = [...fixas, ...marcados, ...equipe];
+        return todas.filter((p, i) => todas.findIndex(x => x.uid === p.uid) === i).map(p => ({
+          ...pessoa(p), papel: p.uid === criador?.uid ? 'criou' as const : p.uid === final.responsavel?.uid ? 'faz' as const : null,
+          marcada: fixas.some(x => x.uid === p.uid) || marcados.some(x => x.uid === p.uid),
+        }));
+      })(),
+      alternarPessoa(p: { uid: string; nome: string }) {
+        const l = r.participantes || [];
+        mudar({ participantes: l.some(x => x.uid === p.uid) ? l.filter(x => x.uid !== p.uid) : [...l, { uid: p.uid, nome: p.nome }] });
+      },
+    },
     /** a Entrega ao office boy (a novidade 'entrega-do-office-boy'): pode = a caixinha aparece; tipo = null, desmarcada */
     entrega: {
       pode: podeEntrega,
@@ -372,6 +479,30 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
       setDelegarEscolhido(!delegar);
       if (delegar) setErro(''); else mudar(r.responsavel?.uid === uid ? { responsavel: null } : {});
     },
+    /**
+     * delegar para várias pessoas de uma vez (Vitor, 10/12/2026: "ao marcar delegar, se o usuario selecionar mais de um, ja vira
+     * tarefa em grupo automaticamente, deixa o proprio usuario por ultimo"; só no dev): a primeira marcada faz a tarefa, as outras
+     * entram na tarefa em conjunto; tirar quem faz passa a tarefa para a próxima marcada
+     */
+    delegarVarios: varios && ehNova && !pedido && podeConjunto,
+    escolhidos: [r.responsavel?.uid, ...(r.participantes || []).map(p => p.uid)].filter((x): x is string => !!x),
+    alternarEscolhido(u: string) {
+      const p = acesso.equipe().lista.find(x => x.uid === u);
+      if (!p) return;
+      const pessoaP = { uid: p.uid, nome: p.nome };
+      const outros = (r.participantes || []);
+      if (!r.responsavel) { mudar({ responsavel: pessoaP }); return; }
+      if (r.responsavel.uid === u) {
+        const [proximo, ...resto] = outros;
+        mudar({ responsavel: proximo || null, participantes: resto });
+        if (!resto.length) setConjuntoEscolhido(null);
+        return;
+      }
+      const tem = outros.some(x => x.uid === u);
+      const novos = tem ? outros.filter(x => x.uid !== u) : [...outros, pessoaP];
+      mudar({ participantes: novos });
+      setConjuntoEscolhido(novos.length ? true : null);
+    },
     setResponsavel: (uidDoResponsavel: string) => {
       const u = acesso.equipe().lista.find(x => x.uid === uidDoResponsavel);
       mudar({ responsavel: u ? { uid: u.uid, nome: u.nome } : r.responsavel?.uid === uidDoResponsavel ? r.responsavel : null });
@@ -384,7 +515,8 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     adicionarCliente: (e: { codigo: number | null; nome: string }) => { if (r.clientes.length < d.MAIS_CLIENTES) mudar({ clientes: [...r.clientes, { codigo: e.codigo, nome: e.nome }] }); },
     tirarCliente: (i: number) => mudar({ clientes: r.clientes.filter((_, n) => n !== i) }),
     // a cobrança (o sino; 13/11/2026): a aberta, a última resposta, quem cobra e quem responde
-    cobranca: tarefa ? (() => {
+    // quem só foi marcado para ver (a tarefa em conjunto) não entra na cobrança
+    cobranca: tarefa && !d.soVe(tarefa, uid) ? (() => {
       const aberta = d.cobrancaAberta(tarefa);
       const respondida = d.ultimaResposta(tarefa);
       return {
@@ -413,8 +545,13 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
 
     // ---- os anexos: na nova, esperando o Salvar; na que existe, sobem na hora
     anexos: ehNova
-      ? pendentes.flatMap((a, i) => (prints.some(p => p.id === 'p' + i) ? [] : [{ id: 'p' + i, nome: a.nome, detalhe: entregas.tamanhoLegivel(tamanhoDoArquivo(a)) + ' · vai ao salvar' }]))
-      : (tarefa?.anexos || []).map(a => ({ id: a.id, nome: a.nome, detalhe: [a.extensao.toUpperCase(), entregas.tamanhoLegivel(a.tamanho), quando(a.em), a.por].filter(Boolean).join(' · ') })),
+      ? pendentes.flatMap((a, i) => (prints.some(p => p.id === 'p' + i) ? [] : [{ id: 'p' + i, nome: a.nome, detalhe: entregas.tamanhoLegivel(tamanhoDoArquivo(a)) + ' · vai ao salvar',
+        // o PDF da nova com os bytes, para a capa (a miniatura quadrada; 10/12/2026)
+        pdf: /\.pdf$/i.test(a.nome), planilha: /\.(xlsx?|xlsm|csv|ods)$/i.test(a.nome), arquivo: a as ArquivoParaAnexar | undefined, removido: false }]))
+      : (tarefa?.anexos || []).map(a => ({ id: a.id, nome: a.nome,
+        // no Drive (a novidade 'anexo-no-drive'): indo para o Drive até o robô responder; depois de 30 dias, só o nome com o aviso
+        detalhe: a.removidoEm ? entregas.ANEXO_REMOVIDO : [a.extensao.toUpperCase(), entregas.tamanhoLegivel(a.tamanho), quando(a.em), a.por, a.noDrive && !a.fileId ? 'indo para o Drive' : ''].filter(Boolean).join(' · '),
+        pdf: a.extensao.toLowerCase() === 'pdf' && !a.removidoEm, planilha: /^(xlsx?|xlsm|csv|ods)$/i.test(a.extensao) && !a.removidoEm, arquivo: undefined as ArquivoParaAnexar | undefined, removido: !!a.removidoEm })),
     limiteDosAnexos: 'Até ' + d.MAIS_ANEXOS + ' arquivos de ' + d.MAIOR_ANEXO / 1024 / 1024 + ' MB cada (' + d.MAIOR_TOTAL_DE_ANEXOS / 1024 / 1024 + ' MB por tarefa).',
     anexando: ocupado === 'anexar',
     /** o Ctrl+V de imagem nos Detalhes vira anexo (a novidade 'colar-print') */
@@ -490,6 +627,32 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
         if (faltaram.length) toast('Baixei ' + achados.length + ' de ' + lista.length + ': ' + faltaram.join(', ') + (faltaram.length === 1 ? ' não está' : ' não estão') + ' mais no banco.');
       } catch (e) { toast('Não baixei: ' + (e instanceof Error ? e.message : String(e))); } finally { setOcupado(''); }
     },
+    previa,
+    abrindoPrevia,
+    fecharPrevia: () => setPrevia(null),
+    /** abre o anexo só para ver, sem baixar (Vitor, 10/12/2026); nada muda no arquivo */
+    async verAnexo(id: string) {
+      if (abrindoPrevia) return;
+      const daNova = ehNova ? pendentes.find((_, i) => 'p' + i === id) : undefined;
+      const nome = daNova?.nome ?? tarefa?.anexos.find(x => x.id === id)?.nome;
+      if (!nome) return;
+      setAbrindoPrevia(id);
+      try {
+        const bytes = daNova ? await bytesDoAnexo(daNova.bytes, daNova.gzip) : tarefa ? await repo.baixarAnexo(tarefa.id, id) : null;
+        if (!bytes) { toast('O arquivo não está mais no banco.'); return; }
+        if (/\.pdf$/i.test(nome)) { setPrevia({ id, nome, pdf: bytes }); return; }
+        const planilha = await entregas.lerPlanilhaNoNavegador(nome, bytes);
+        if (!planilha.abas.length) throw new Error('a planilha não tem nenhuma aba visível');
+        // a coluna estreita demais para o texto alarga só na tela (o arquivo do robô vem sem as larguras)
+        const abas = planilha.abas.map(aba => {
+          const maior: Record<string, number> = {};
+          aba.linhas.forEach(l => l.celulas.forEach(c => { if (c.colunas === 1) maior[c.coluna] = Math.max(maior[c.coluna] || 0, c.texto.length); }));
+          const daLetra = (letra: string) => [...letra].reduce((n, x) => n * 26 + x.charCodeAt(0) - 64, 0) - 1;
+          return { ...aba, colunas: aba.colunas.map(c => ({ ...c, largura: Math.max(c.largura, Math.min(380, (maior[daLetra(c.letra)] || 0) * 8.5 + 14)) })) };
+        });
+        setPrevia({ id, nome, planilha: { ...planilha, abas } });
+      } catch (e) { toast('Não consegui abrir "' + nome + '": ' + (e instanceof Error ? e.message : String(e)) + '.'); } finally { setAbrindoPrevia(''); }
+    },
     async baixarAnexo(id: string) {
       if (ehNova) { const a = pendentes.find((_, i) => 'p' + i === id); if (a) baixarBytes(await bytesDoAnexo(a.bytes, a.gzip), a.nome, tipoDoArquivo(d.extensaoDe(a.nome))); return; }
       const a = tarefa?.anexos.find(x => x.id === id);
@@ -519,6 +682,19 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
       if (!tarefa) return;
       try { await repo.tirarLink(tarefa.id, url); } catch (e) { toast('Não tirei: ' + (e instanceof Error ? e.message : String(e))); }
     },
+    /** o Salvar rascunho: só na nova (não no pedido de documentos) */
+    podeRascunho: ehNova && !pedido && !!uid,
+    deRascunho: !!rascunhoId,
+    salvarRascunho() {
+      guardarRascunho(uid, { id: rascunhoId || undefined, r: { ...r, participantes: final.participantes }, prazoTexto, delegar: delegarEscolhido });
+      toast('Rascunho salvo: fica no Início, em Rascunhos.' + (pendentes.length ? ' Os anexos não ficam no rascunho.' : ''));
+      voltar();
+    },
+    excluirRascunho() {
+      if (rascunhoId) apagarRascunho(uid, rascunhoId);
+      toast('Rascunho excluído.');
+      voltar();
+    },
     async salvar() {
       if (pedido && modoDocs) {
         if (prazo === null) { setErro('O prazo não é uma data válida (dd/mm/aaaa).'); return; }
@@ -542,29 +718,38 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
         return;
       }
       if (prazo === null) { setErro('O prazo não é uma data válida (dd/mm/aaaa).'); return; }
+      if (varios && ehNova && !pedido && !prazo) { setErro('Coloque o prazo da tarefa.'); return; }
+      if (lembreteLigado && ehNova && !pedido && r.lembreteMin && d.horaDoLembrete({ prazo: final.prazo, prazoHora: final.prazoHora, lembreteMin: r.lembreteMin }) <= d.hojeIso() + 'T' + new Date().toTimeString().slice(0, 5)) {
+        setErro('O lembrete já passou: escolha um tempo menor antes do prazo.'); return;
+      }
       if (dev && ehNova && !pedido && repete && !prazo) { setErro('Para repetir, coloque o prazo (a data da primeira vez).'); return; }
       if (dev && ehNova && !pedido && repete && vezes && !(Number(vezes) >= 1 && Number(vezes) <= tarefas.recorrencia.MAIS_VEZES)) { setErro('Repetir: de 1 a ' + tarefas.recorrencia.MAIS_VEZES + ' vezes.'); return; }
       const problema = d.problemaDaTarefa(final);
       if (problema) { setErro(problema); setAba('tarefa'); return; }
-      // a Entrega: nenhuma tarefa é criada; o pedido vai para a fila do office boy no Entregas
+      if (emConjunto && conjuntoEscolhido && !marcados.length) { setErro('Marque quem mais vai ver a tarefa em conjunto, ou desmarque a Tarefa em conjunto.'); return; }
+      // a Entrega (30/11/2026: a Solicitação saiu do Entregas): a tarefa é criada como as outras e, junto, a parada na Rota
       if (emEntrega && tipoDaEntrega) {
-        const problemaDaEntrega = entregas.problemaDaEntregaDaTarefa({ ...tarefaParaEntrega, anexos: pendentes.length, links: linksPendentes.length }, tipoDaEntrega);
+        const problemaDaEntrega = entregas.problemaDaEntregaDaTarefa(tarefaParaEntrega);
         if (problemaDaEntrega) { setErro(problemaDaEntrega); return; }
-        setOcupado('salvar');
-        try {
-          const onde = await repoDasEntregas.enviarSolicitacao(entregas.solicitacaoDaTarefa(tarefaParaEntrega, tipoDaEntrega));
-          toast(onde === 'aparelho' ? 'Sem conexão: a entrega fica no aparelho e sobe sozinha quando a rede voltar.' : 'Entrega enviada para a fila do office boy (Solicitações do Entregas).');
-          criada(false);
-        } catch (e) { setErro('Não enviei a entrega: ' + (e instanceof Error ? e.message : String(e))); } finally { setOcupado(''); }
-        return;
       }
       setOcupado('salvar');
       try {
         if (ehNova) {
           const id = await repo.criar(final, pendentes);
           for (const u of linksPendentes) await repo.fixarLink(id, u);
+          // virou tarefa: o rascunho sai da lista
+          if (rascunhoId) apagarRascunho(uid, rascunhoId);
           const paraMim = final.responsavel?.uid === uid;
-          toast(paraMim ? 'Tarefa criada.' : 'Tarefa delegada para ' + final.responsavel?.nome + '.');
+          if (emEntrega && tipoDaEntrega) {
+            // a parada aponta a tarefa: confirmada na Rota (aqui ou no app do Entregas), o robô conclui a tarefa
+            const numero = repo.lista().tarefas.find(x => x.id === id)?.numero ?? 0;
+            try {
+              const { resultado } = await repoDasEntregas.registrar(entregas.paradaDaTarefa(tarefaParaEntrega, tipoDaEntrega, repoDasEntregas.clientes().lista, { id, numero }), []);
+              toast('Tarefa delegada para ' + final.responsavel?.nome + (resultado === 'aparelho' ? '. Sem conexão: a parada na Rota sobe sozinha quando a rede voltar.' : ' e posta na Rota.'));
+            } catch (e) {
+              toast('Tarefa delegada para ' + final.responsavel?.nome + ', mas a parada não entrou na Rota: ' + (e instanceof Error ? e.message : String(e)));
+            }
+          } else toast(paraMim ? 'Tarefa criada.' : 'Tarefa delegada para ' + final.responsavel?.nome + '.');
           criada(paraMim);
         } else if (tarefa) {
           // o parecer escrito vai junto (primeiro: se não gravar, a pessoa fica na tarefa com o texto)
@@ -602,6 +787,20 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     async escreverParecer() { await gravarParecer(); },
 
     // ---- o histórico, o mais novo em cima
+    /** quem marcou cada conta do checklist (11/12/2026) */
+    quemMarcou: tarefas.checklist.quemMarcou(tarefa?.historico || []),
+    // o marcado antes de o histórico dizer item por item foi, no mais tardar, na última mudança da descrição; o que a pessoa
+    // acabou de marcar e ainda não salvou não conta
+    criadorUid: tarefa?.criadaPor.uid,
+    /** quando o comentário que não traz a hora foi escrito, pelo histórico ('' = não se sabe) */
+    quandoComentou: (item: string, texto: string, autor: { uid: string; nome: string }) => tarefas.checklist.quandoComentou(tarefa?.historico || [],
+      { item, texto, autor: autor.nome, ...(autor.uid === tarefa?.criadaPor.uid ? { criadaEm: tarefa.criadaEm } : {}) }),
+    marcadoEm(item: tarefas.checklist.ItemDoChecklist) {
+      const t = tarefa;
+      const nome = tarefas.checklist.nomeNoHistorico(item.texto);
+      if (!t || !tarefas.checklist.separar(t.descricao).itens.some(x => x.feito && tarefas.checklist.nomeNoHistorico(x.texto) === nome)) return '';
+      return tarefas.checklist.quemMarcou(t.historico).get(nome)?.em ?? [...t.historico].reverse().find(h => h.texto === 'Mudou a descrição')?.em ?? '';
+    },
     historico: (tarefa?.historico || []).map((h, i) => ({ id: String(i), por: h.por, quando: quando(h.em), texto: h.texto })).reverse(),
   };
 }

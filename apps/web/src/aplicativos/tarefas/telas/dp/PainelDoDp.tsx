@@ -9,6 +9,8 @@ import { Fragment, useState } from 'react';
 import { copiarTexto } from './copiarTexto';
 import { DecimoNaLista } from './DecimoTerceiro';
 import { JanelaDasEtiquetas } from './JanelaDasEtiquetas';
+import { JanelaHistoricoReinf, JanelaLembrarReinf } from './JanelaLembrarReinf';
+import type { CobrancaNoHistorico } from './useCobrancaDaReinf';
 import { useEtiquetasDaFolha } from './useEtiquetasDaFolha';
 import { MenuDeFiltroVarios } from './MenuDeFiltro';
 import { ROTULO_DASH, usePainelDoDp, type AbaDoPainel, type EstadoDaObrigacao, type SituacaoDoDash } from './usePainelDoDp';
@@ -64,6 +66,9 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
   // os filtros avançados (Vitor, 28/10/2026: "reduza esses filtros, coloque um ícone de filtro"): Movimento, Enquadramento,
   // Entrega e Agrupamento numa segunda linha, que o funil abre e fecha
   const [avancados, setAvancados] = useState(false);
+  // a janela do Lembrar REINF
+  const [lembrar, setLembrar] = useState(false);
+  const [historico, setHistorico] = useState<{ codigo: number; nome: string; linhas: readonly CobrancaNoHistorico[] } | null>(null);
   const algumAvancado = !!(f.movimento.length || f.enquadramento.length || f.entrega.length || f.reinf.length || f.agrupamento.length);
   // o 13º salário (Vitor, 13/10/2026): o interruptor no topo da tabela, só em novembro (1ª parcela) e dezembro (2ª)
   const [decimo, setDecimo] = useState(false);
@@ -96,8 +101,11 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
           itens={vm.competencias.map(c => ({ rotulo: c.rotulo, marcado: c.valor === vm.competencia, onClick: () => vm.setCompetencia(c.valor) }))} />
         {!buscaNaTabela && busca}
         <MenuDeFiltroVarios rotulo="Responsável" valores={f.responsavel} mudar={f.setResponsavel} opcoes={f.responsaveis} />
+        {/* o responsável fiscal, pelo login (Vitor, 14/12/2026: "deixa ele filtrar por responsavel e nao transmitidas"): a contagem
+            é de quantas REINF não transmitidas cada um tem */}
+        {vm.reinf.ligada && <MenuDeFiltroVarios rotulo="Resp. fiscal" valores={f.respFiscal} mudar={f.setRespFiscal} opcoes={f.fiscais} todos="Todos (REINF não transmitidas)" />}
         {/* o Status com a situação da coluna (21/10/2026: "preciso de um filtro melhor de status"); pode marcar mais de um */}
-        <MenuDeFiltroVarios rotulo="Status" valores={f.status} mudar={f.setStatus} opcoes={f.statusOpcoes} />
+        <MenuDeFiltroVarios rotulo="Status" valores={f.status} mudar={f.setStatus} opcoes={mostrarDecimo ? f.statusDoDecimo : f.statusOpcoes} />
         <button type="button" className={'btn btn-outline' + (algumAvancado ? ' ativo' : '')} aria-pressed={avancados} onClick={() => setAvancados(a => !a)}
           title={avancados ? 'Esconder os filtros avançados' : 'Filtros avançados: movimento, enquadramento, entrega, REINF e agrupamento'}
           aria-label="Filtros avançados"><Icone nome="funil" /></button>
@@ -169,7 +177,7 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
 
           {mostrarDecimo ? (
             <DecimoNaLista ano={doDecimo?.ano || hoje.getFullYear()} parcela={mesDaCompetencia === 11 ? '1' : '2'}
-              busca={f.busca} responsavel={f.responsavel.length === 1 ? f.responsavel[0] : ''} status={f.statusDoDecimo} desligar={() => setDecimo(false)} />
+              {...f.doDecimo} desligar={() => setDecimo(false)} />
           ) : (
           <>
             {/* o topo da tabela (Vitor, 28/10/2026): sem o título, a contagem e o Agrupar por (o agrupamento fica no filtro de cima);
@@ -183,6 +191,21 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
                 </>
               )}
               <span className="tarefas-barra-espaco" />
+              {/* o Lembrar REINF (Vitor, 14/12/2026: "ao inves de ser por linha, deixa um botao"): abre a janela com as empresas
+                  da competência com a REINF não transmitida, todas marcadas, e o Cobrar atualização */}
+              {vm.reinf.ligada && (
+                <button type="button" className="btn btn-outline btn-sm" disabled={!vm.reinf.pendentes} onClick={() => setLembrar(true)}
+                  title={vm.reinf.pendentes ? vm.reinf.pendentes + ' REINF não transmitidas na competência: cobrar do responsável fiscal' : 'Todas as REINF da competência foram transmitidas'}>
+                  <Icone nome="sino" />Lembrar REINF
+                </button>
+              )}
+              {/* o Não transmitidas: o filtro REINF só com as que o Fiscal ainda não transmitiu, junto da busca e do Resp. fiscal */}
+              {vm.reinf.ligada && (
+                <button type="button" className={'btn btn-outline btn-sm' + (f.naoTransmitidas ? ' ativo' : '')} aria-pressed={f.naoTransmitidas}
+                  onClick={f.alternarNaoTransmitidas} title="Mostrar só as empresas com a REINF não transmitida">
+                  {f.naoTransmitidas && <Icone nome="check" />}Não transmitidas ({f.quantasNaoTransmitidas})
+                </button>
+              )}
               {busca}
               {/* a tabela atual em Excel (Vitor, 07/10/2026) */}
               <button type="button" className="icon-btn" title="Exportar a tabela para o Excel" aria-label="Exportar a tabela para o Excel"
@@ -224,6 +247,15 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
                             <td className="dp-cliente dp-cliente-inteiro">
                               <span className="dp-cliente-nome">{c.nomeNaTela}</span>
                               <span className="dp-cliente-info">{c.responsavel ? c.responsavelNome : 'Sem responsável'} · <span title="Movimento">{c.movimento}</span></span>
+                              {/* a última cobrança e se o fiscal viu; o clique abre o histórico (Vitor, 14/12/2026: "deixa um historico de cobranca tbm,
+                                  se foi visualizada a notificacao") */}
+                              {c.cobrancaReinf?.ultima && (
+                                <button type="button" className="dp-cobrada-reinf" title="Ver o histórico das cobranças da REINF"
+                                  onClick={() => setHistorico({ codigo: c.codigo, nome: c.nomeNaTela, linhas: c.cobrancaReinf!.historico })}>
+                                  <Icone nome="sino" width={11} height={11} />{c.cobrancaReinf.ultima}{c.cobrancaReinf.vezes > 1 ? ' · ' + c.cobrancaReinf.vezes + 'ª vez' : ''}
+                                  {' · '}<span className={c.cobrancaReinf.vistaOk ? 'dp-reinf-vista' : 'dp-reinf-nao-vista'}>{c.cobrancaReinf.vista}</span>
+                                </button>
+                              )}
                             </td>
                             <td className="dp-documento">
                               {/* clicar no número copia só os dígitos, como nas Configurações; sem CNPJ/CPF, cadastra-se lá */}
@@ -267,6 +299,9 @@ export function PainelDoDp({ aba }: { aba: AbaDoPainel }) {
         </>
       )}
       <JanelaDasEtiquetas vm={etiquetas} />
+      {historico && <JanelaHistoricoReinf {...historico} competencia={vm.competencias.find(c => c.valor === vm.competencia)?.rotulo ?? vm.competencia} fechar={() => setHistorico(null)} />}
+      {lembrar && <JanelaLembrarReinf linhas={vm.reinf.linhas()} busca={f.busca} fiscais={f.respFiscal} competencia={vm.competencias.find(c => c.valor === vm.competencia)?.rotulo ?? vm.competencia}
+        prazo={vm.reinf.prazo} cobrar={vm.reinf.cobrarEstas} fechar={() => setLembrar(false)} />}
     </section>
   );
 }

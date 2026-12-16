@@ -54,6 +54,11 @@ export function useNovaEntrega() {
   const [listaAberta, setListaAberta] = useState(false);
   const [ativo, setAtivo] = useState(-1);
   const [competencia, setCompetencia] = useState(entregas.competenciaAtual());
+  // a competência que a pessoa escolheu (ou o rascunho, ou o PDF) fica; sem isso, a dos documentos marcados (03/12/2026: a
+  // folha de novembro entregue em dezembro entrava como dezembro e a janela da Folha do DP não a achava)
+  const competenciaMexida = useRef(false);
+  const competenciaAuto = useRef<string | null>(null);
+  const mudarCompetencia = (c: string) => { competenciaMexida.current = true; competenciaAuto.current = null; setCompetencia(c); };
   const [vencimento, setVencimentoIso] = useState('');
   const [vencimentoTexto, setVencimentoTexto] = useState('');
   const ultimoAuto = useRef<string | null>(null);
@@ -101,6 +106,15 @@ export function useNovaEntrega() {
   ], [marcados, valores, funcionarios, outro, duplicatas]);
   const apenas = (chave: string) => marcados.length === 1 && marcados[0] === chave && !outro.trim() && !duplicatas.length;
   const apenasHonorario = apenas('honorario');
+
+  // ---- a competência dos documentos: só a Folha (ou só uma parcela do 13º) vai para a dela; o resto, a do mês ----
+  const documentosMarcados = [...marcados, ...(outro.trim() || duplicatas.length ? ['outro'] : [])].join('|');
+  useEffect(() => {
+    if (competenciaMexida.current) return;
+    const sugerida = entregas.competenciaSugeridaDosDocumentos(documentosMarcados ? documentosMarcados.split('|') : [], new Date());
+    if (sugerida) { competenciaAuto.current = sugerida; setCompetencia(sugerida); }
+    else if (competenciaAuto.current) { competenciaAuto.current = null; setCompetencia(entregas.competenciaAtual()); }
+  }, [documentosMarcados]);
 
   // ---- o vencimento automático: só por cima do que ele mesmo pôs (nunca do digitado ou do PDF) ----
   const tiposComRegra = marcados.filter(entregas.temVencimentoAutomatico).map(k => entregas.tipoPelaChave(k)?.rotulo || '').join('|');
@@ -156,7 +170,7 @@ export function useNovaEntrega() {
     if (r.avulso) { setAvulso(true); setAvulsoNome(String(r.avulsoNome || '')); }
     else if (r.selectedClienteId && porId.has(String(r.selectedClienteId))) { const c = porId.get(String(r.selectedClienteId)) as Cliente; setEscolhido(c); setBusca(entregas.rotuloDoCliente(c)); }
     else if (r.clienteInputValor) setBusca(String(r.clienteInputValor));
-    if (r.competencia) setCompetencia(String(r.competencia));
+    if (r.competencia) mudarCompetencia(String(r.competencia));
     if (r.vencimento) { setVencimentoIso(String(r.vencimento)); setVencimentoTexto(dataBr(String(r.vencimento))); }
     if (r.zona) setZona(String(r.zona));
     if (Array.isArray(r.itensChecados)) setMarcados(r.itensChecados.map(String));
@@ -188,7 +202,7 @@ export function useNovaEntrega() {
     if (imagem) { setFotoEhGuia(true); setFoto(imagem); achados.push('foto'); }
     if (d.cliente && !daPasta) { escolher(d.cliente); achados.push('cliente'); }
     if (d.tipo) { setMarcados(m => (m.includes(d.tipo as string) ? m : [...m, d.tipo as string])); achados.push('tipo de documento'); }
-    if (d.competencia && !daPasta) { setCompetencia(d.competencia); achados.push('competência'); }
+    if (d.competencia && !daPasta) { mudarCompetencia(d.competencia); achados.push('competência'); }
     aplicarPagamento(d, daPasta, achados);
     if (d.tipo && d.valor) { setValores(v => ({ ...v, [d.tipo as string]: d.valor as string })); achados.push('valor'); }
     return achados;
@@ -429,7 +443,7 @@ export function useNovaEntrega() {
     },
     escolher,
     adicionarCliente,
-    competencia, setCompetencia,
+    competencia, setCompetencia: mudarCompetencia,
     vencimento: vencimentoTexto,
     setVencimento(v: string) { setVencimentoTexto(v); const iso = dataIso(v); setVencimentoIso(iso); if (iso !== ultimoAuto.current) ultimoAuto.current = null; },
     // ---- os documentos ----

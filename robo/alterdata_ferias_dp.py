@@ -1,0 +1,662 @@
+# Os recibos de férias do Departamento Pessoal do Alterdata em planilha (10/12/2026, o "PUXAR RELATORIO DE FERIAS" que o Vitor
+# gravou: "puxar as férias. Testa aí na 49"). O caminho gravado:
+#   1. o DP (aberto, ou pelo WPHD: alterdata_abrir.py); a aba Férias › "Relatórios de Férias" (abre a "Impressão de Processos");
+#   2. Recibo › "Imprimir férias do funcionário selecionado, iniciadas no período" com as datas (ddmmaaaa ENTER ddmmaaaa) e
+#      "Imprimir funcionários demitidos" marcado › Avançar;
+#   3. na Seleção de Empresas, o código + ENTER (como o Vitor: ENTER três vezes) › Avançar › Visualizar;
+#   4. na "Visualizando impressão", Imprimir: "Imprimir para arquivo", o tipo "Xlsx Dados Arquivo", o arquivo no destino; OK.
+# Não escolhe funcionário: vêm as férias de todos, iniciadas no período; quem filtra é o nads. Só gera o relatório: não grava nada.
+#
+# Uso: python alterdata_ferias_dp.py <código> <ddmmaaaa início> <ddmmaaaa fim> <destino .xlsx>
+#   → RESULTADO: {"ok": true, "arquivo": "...", "bytes": n, "formato": "Xlsx Dados Arquivo"}
+import json
+import os
+import sys
+import time
+import unicodedata
+
+import win32con
+import win32gui
+from pywinauto import Desktop, keyboard, mouse
+
+sys.stdout.reconfigure(encoding='utf-8')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # o -I tira a pasta do roteiro do caminho
+import alterdata_abrir as abrir  # noqa: E402
+
+ARGS = sys.argv[1:]
+CODIGO = ARGS[0] if ARGS else ''
+INICIO = ARGS[1] if len(ARGS) > 1 else ''
+FIM = ARGS[2] if len(ARGS) > 2 else ''
+DESTINO = ARGS[3] if len(ARGS) > 3 else ''
+uia = Desktop(backend='uia')
+FORMATO = {'tipo': ''}
+
+TELA = 'TfrmImpressao'                       # a "Impressão de Processos" (Relatórios de Férias)
+VISUALIZACAO = 'TAlterdataTppPrintPreview'
+IMPRIMIR = 'TAlterdataPpPrintDialogPatch'
+
+
+def passo(t):
+    print('PASSO: ' + t, flush=True)
+
+
+def diag(t):
+    t = ' '.join(str(t).split())
+    while t:
+        print('DIAG: ' + t[:260], flush=True)
+        t = t[260:]
+
+
+def fim(**r):
+    print('RESULTADO: ' + json.dumps(r, ensure_ascii=False), flush=True)
+    sys.exit(0 if r.get('ok') else 1)
+
+
+def falhar(motivo):
+    try:
+        import alterdata_tela
+        caminho, _ = alterdata_tela.foto(os.environ.get('ALTERDATA_TELA') or os.path.dirname(DESTINO), 'ferias-dp')
+        if caminho:
+            motivo += ' (foto ' + caminho + ')'
+    except Exception:
+        pass
+    fim(ok=False, erro=motivo)
+
+
+def norm(t):
+    t = unicodedata.normalize('NFD', str(t or '')).encode('ascii', 'ignore').decode().lower()
+    return ' '.join(t.replace('&', '').replace(':', ' ').split())
+
+
+def esperar(teste, segundos, intervalo=0.4):
+    limite = time.time() + segundos
+    while time.time() < limite:
+        x = teste()
+        if x:
+            return x
+        time.sleep(intervalo)
+    return None
+
+
+def topo():
+    r = []
+    win32gui.EnumWindows(lambda h, _: r.append(h) if win32gui.IsWindowVisible(h) else None, None)
+    return r
+
+
+def classe(h):
+    try:
+        return win32gui.GetClassName(h)
+    except Exception:
+        return ''
+
+
+def texto(h):
+    try:
+        return win32gui.GetWindowText(h) or ''
+    except Exception:
+        return ''
+
+
+def janela(cls):
+    for h in topo():
+        if classe(h) == cls:
+            return h
+    return None
+
+
+def filhos(h):
+    r = []
+    try:
+        win32gui.EnumChildWindows(h, lambda c, _: r.append(c) or True, None)
+    except Exception:
+        pass
+    return r
+
+
+def filho(h, cls=None, txt=None):
+    for c in filhos(h):
+        try:
+            if not win32gui.IsWindowVisible(c):
+                continue
+        except Exception:
+            continue
+        if cls and classe(c) != cls:
+            continue
+        if txt is not None and norm(texto(c)) != norm(txt):
+            continue
+        return c
+    return None
+
+
+def clicar_janela(c, oque):
+    x0, y0, x1, y1 = win32gui.GetWindowRect(c)
+    try:
+        raiz = win32gui.GetAncestor(c, 2)
+    except Exception:
+        raiz = 0
+    if raiz and classe(raiz) == TELA:
+        na_frente(raiz, (x0 + x1) // 2, (y0 + y1) // 2)
+    print('CLIQUE: ' + oque, flush=True)
+    mouse.click(coords=((x0 + x1) // 2, (y0 + y1) // 2))
+    time.sleep(.4)
+
+
+def itens(h):
+    try:
+        todos = uia.window(handle=h).descendants()
+    except Exception:
+        return []
+    r = []
+    for e in todos:
+        try:
+            if e.is_visible():
+                rc = e.rectangle()
+                if rc.right > rc.left and rc.bottom > rc.top:
+                    r.append(e)
+        except Exception:
+            pass
+    return r
+
+
+def nome(e):
+    try:
+        return (e.element_info.name or '').strip()
+    except Exception:
+        return ''
+
+
+def tipo(e):
+    try:
+        return str(e.element_info.control_type or '')
+    except Exception:
+        return ''
+
+
+def cls_uia(e):
+    try:
+        return e.element_info.class_name or ''
+    except Exception:
+        return ''
+
+
+def caixa(e):
+    try:
+        r = e.rectangle()
+        return r.left, r.top, r.right, r.bottom
+    except Exception:
+        return 0, 0, 0, 0
+
+
+def meio(e):
+    l, t, r, b = caixa(e)
+    return (l + r) // 2, (t + b) // 2
+
+
+def valor(e):
+    try:
+        v = e.get_value() if hasattr(e, 'get_value') else ''
+        if v:
+            return str(v)
+    except Exception:
+        pass
+    try:
+        return (e.window_text() or '').strip()
+    except Exception:
+        return ''
+
+
+def dp_respondendo(h, segundos=240):
+    """Espera o DP sair do "Não está respondendo" antes de clicar."""
+    import ctypes
+    limite = time.time() + segundos
+    while time.time() < limite:
+        try:
+            if not ctypes.windll.user32.IsHungAppWindow(h):
+                return True
+        except Exception:
+            return True
+        time.sleep(2)
+    return False
+
+
+class _W:
+    def __init__(self, h):
+        self.handle = h
+
+
+def avisos_do_dp(h):
+    """As mensagens do próprio DP (TMessageForm, #32770) que apareceram por cima: o texto delas, ou ''."""
+    import alterdata_processo as proc
+    pid = proc.pid_da_janela(h)
+    for m in topo():
+        if classe(m) in ('TMessageForm', '#32770') and m != h and proc.pid_da_janela(m) == pid:
+            return ' '.join(texto(c) for c in filhos(m) if texto(c))[:300] or texto(m)
+    return ''
+
+
+def fechar(h, oque):
+    """Fecha uma janela do DP sem gravar: o Cancelar/Fechar dela, senão o fechar do sistema."""
+    if not h or not win32gui.IsWindow(h):
+        return True
+    b = next((c for c in filhos(h) if classe(c) in ('TcxButton', 'TButton') and norm(texto(c)) in ('cancelar', 'fechar', 'sair')), None)
+    if b:
+        win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
+    else:
+        win32gui.PostMessage(h, win32con.WM_SYSCOMMAND, win32con.SC_CLOSE, 0)
+    if esperar(lambda: not win32gui.IsWindow(h) or not win32gui.IsWindowVisible(h), 6):
+        return True
+    win32gui.PostMessage(h, win32con.WM_CLOSE, 0, 0)
+    ok = bool(esperar(lambda: not win32gui.IsWindow(h) or not win32gui.IsWindowVisible(h), 6))
+    if not ok:
+        diag(oque + ' não fechou')
+    return ok
+
+
+def fechar_visualizacao(pv):
+    """A visualização do ReportBuilder não fecha com WM_CLOSE (02/12/2026, o TRCT; 10/12/2026, a folha da 49): o fechar do sistema,
+    o Esc com ela na frente e, por último, o WM_CLOSE."""
+    import alterdata_processo as _p
+    for jeito in ('sistema', 'esc', 'close'):
+        try:
+            if jeito == 'sistema':
+                win32gui.PostMessage(pv, win32con.WM_SYSCOMMAND, win32con.SC_CLOSE, 0)
+            elif jeito == 'esc':
+                win32gui.ShowWindow(pv, win32con.SW_SHOW)
+                if not _p.principal_ou_login(pv):
+                    _p.trazer_para_frente(pv)
+                    time.sleep(.3)
+                    if win32gui.GetForegroundWindow() == pv:
+                        keyboard.send_keys('{ESC}')
+            else:
+                win32gui.PostMessage(pv, win32con.WM_CLOSE, 0, 0)
+        except Exception:
+            pass
+        if esperar(lambda: not win32gui.IsWindow(pv) or not win32gui.IsWindowVisible(pv), 5):
+            return True
+    diag('a visualização não fechou')
+    return False
+
+
+def limpar_sobras():
+    """O que sobrou de uma vez anterior (o Imprimir, a visualização, a Impressão de Processos): fecha tudo, sem gravar."""
+    for cls, oque in ((IMPRIMIR, 'o Imprimir'), (VISUALIZACAO, 'a visualização'), (TELA, 'a Impressão de Processos')):
+        h = janela(cls)
+        if h:
+            passo('fechando ' + oque + ' da vez anterior')
+            if cls == VISUALIZACAO:
+                fechar_visualizacao(h)
+            else:
+                fechar(h, oque)
+    for cls in (IMPRIMIR, VISUALIZACAO, TELA):
+        if janela(cls):
+            falhar('a janela ' + cls + ' da vez anterior não fechou')
+
+
+# ---------------------------------------------------------------- o caminho
+def abrir_relatorios(dp):
+    import alterdata_faixa as fx
+    import alterdata_processo as proc
+    if not dp_respondendo(dp):
+        falhar('o DP ficou "Não está respondendo" por 4 min')
+    n = proc.tirar_outros_da_frente(dp, log=lambda t: None)
+    if n:
+        passo('minimizei ' + str(n) + ' janela(s) de outro programa do Alterdata que estava(m) na frente do DP')
+    win32gui.ShowWindow(dp, win32con.SW_MAXIMIZE)
+    proc.trazer_para_frente(dp)
+    time.sleep(.6)
+    import alterdata_dp_janela as dj
+    passo('Férias › Relatórios de Férias')
+
+    def clicar():
+        try:
+            fx.aba(_W(dp), 'Férias')
+            fx.botao(_W(dp), 'Relatórios de Férias', pedacos=('relat', 'f'))
+        except Exception as e:
+            falhar('não achei Férias › Relatórios de Férias: ' + str(e)[:300])
+    h = dj.abrir_pela_faixa(dp, clicar, lambda: janela(TELA), passo)
+    if not h:
+        falhar('cliquei em Relatórios de Férias e a "Impressão de Processos" não abriu')
+    # o Vitor teve de clicar na miniatura da barra de tarefas: a janela abre atrás; traz para a frente
+    try:
+        proc.trazer_para_frente(h)
+    except Exception:
+        pass
+    time.sleep(1.5)
+    return h
+
+
+def por_nome(h, alvo, tipos=None, segundos=15):
+    def achar():
+        for e in itens(h):
+            if norm(nome(e)).startswith(norm(alvo)) and (not tipos or tipo(e) in tipos):
+                return e
+        return None
+    return esperar(achar, segundos)
+
+
+def _raiz_no_ponto(x, y):
+    try:
+        return win32gui.GetAncestor(win32gui.WindowFromPoint((int(x), int(y))), 2)   # GA_ROOT
+    except Exception:
+        return 0
+
+
+def na_frente(h, x, y):
+    """O ponto (x, y) tem de cair na Impressão de Processos (10/12/2026, na 49: a janela abriu atrás do DP, o clique no Recibo caiu
+    no DP e a seleção nunca apareceu). Não cai: traz a Impressão para a frente e olha de novo; não deu, para e diz."""
+    import alterdata_processo as proc
+    for _ in range(3):
+        raiz = _raiz_no_ponto(x, y)
+        if raiz == h:
+            return
+        # a dica (o "hint") de um botão em cima do ponto (10/12/2026, na 49: a TcxHintWindow do Recibo): tira o mouse de cima e,
+        # se ainda estiver lá, clica assim mesmo (a dica some no clique)
+        if 'hint' in classe(raiz).lower() or classe(raiz) == 'tooltips_class32':
+            try:
+                x0, y0, _, _ = win32gui.GetWindowRect(h)
+                mouse.move(coords=(x0 + 40, y0 + 12))
+            except Exception:
+                pass
+            time.sleep(.6)
+            r2 = _raiz_no_ponto(x, y)
+            if r2 == h or 'hint' in classe(r2).lower() or classe(r2) == 'tooltips_class32':
+                return
+            continue
+        try:
+            proc.trazer_para_frente(h)
+        except Exception:
+            pass
+        time.sleep(.6)
+    outra = _raiz_no_ponto(x, y)
+    falhar('a "Impressão de Processos" não veio para a frente (no ponto do clique está ' + classe(outra) + ' "' + texto(outra)[:60] + '")')
+
+
+def clicar_item(e, oque, h=None):
+    x, y = meio(e)
+    if h:
+        na_frente(h, x, y)
+    print('CLIQUE: ' + oque, flush=True)
+    mouse.click(coords=(x, y))
+    time.sleep(.8)
+
+
+def radio_win32(h, comeco):
+    """A opção pelo Windows (TcxRadioButton é uma janela de verdade), quando a árvore da acessibilidade não a mostra."""
+    for c in filhos(h):
+        try:
+            if classe(c) == 'TcxRadioButton' and win32gui.IsWindowVisible(c) and norm(texto(c)).startswith(norm(comeco)[:50]):
+                return c
+        except Exception:
+            continue
+    return None
+
+
+def avancar(h, oque):
+    bt = esperar(lambda: filho(h, 'TcxButton', '&Avançar') or filho(h, 'TcxButton', 'Avançar'), 15)
+    if not bt:
+        falhar('não achei o Avançar (' + oque + ')')
+    passo('Avançar')
+    clicar_janela(bt, 'Avançar (' + oque + ')')
+    time.sleep(1.5)
+    if not dp_respondendo(h, 120):
+        falhar('o DP ficou "Não está respondendo" depois do Avançar (' + oque + ')')
+    aviso = avisos_do_dp(h)
+    if aviso:
+        falhar('depois do Avançar (' + oque + '), o DP avisou: ' + aviso)
+
+
+def marcado(e):
+    try:
+        return e.get_toggle_state() == 1
+    except Exception:
+        return None
+
+
+def pagina(h):
+    """A página do assistente que está à mostra (TPage visível): TipoFerias, SelecaoReciboFerias, ParametrosFeriasZeradas..."""
+    for c in filhos(h):
+        try:
+            if classe(c) == 'TPage' and win32gui.IsWindowVisible(c):
+                return texto(c)
+        except Exception:
+            continue
+    return ''
+
+
+def selecionar(h):
+    OPCAO = 'Imprimir férias do funcionário selecionado, iniciadas no período'
+    # 10/12/2026, na 49: a Impressão abriu numa página de outra vez (ParametrosFeriasZeradas); volta até a primeira (TipoFerias)
+    for _ in range(6):
+        pg = pagina(h)
+        if not pg or pg == 'TipoFerias':
+            break
+        vt = filho(h, 'TcxButton', '&Voltar') or filho(h, 'TcxButton', 'Voltar')
+        if not vt or not win32gui.IsWindowEnabled(vt):
+            break
+        passo('Voltar (a Impressão estava em ' + pg + ')')
+        clicar_janela(vt, 'Voltar')
+        time.sleep(1)
+    # o botão "Recibo" exato, pela janela do Windows (o começo do nome pegava outro botão)
+    rec = esperar(lambda: filho(h, 'TcxButton', 'Recibo') or filho(h, 'TcxButton', '&Recibo'), 15)
+    if not rec:
+        diag('a página: ' + pagina(h))
+        diag('os botões: ' + ' | '.join(sorted({texto(c) for c in filhos(h) if classe(c) == 'TcxButton' and win32gui.IsWindowVisible(c)}))[:1200])
+        falhar('não achei o Recibo na Impressão de Processos')
+    passo('Recibo')
+    clicar_janela(rec, 'Recibo')
+    ok = esperar(lambda: pagina(h) == 'SelecaoReciboFerias' or radio_win32(h, OPCAO), 15)
+    if not ok:
+        diag('a página depois do Recibo: ' + pagina(h))
+        diag('as janelas dentro: ' + ' | '.join(sorted({classe(c) + ('"' + texto(c)[:40] + '"' if texto(c) else '') for c in filhos(h) if win32gui.IsWindowVisible(c)}))[:1200])
+        falhar('cliquei no Recibo e a seleção das férias (SelecaoReciboFerias) não apareceu; a página é ' + (pagina(h) or '?'))
+    time.sleep(.5)
+    r = por_nome(h, OPCAO, ('RadioButton',), 5)
+    rw = None if r else radio_win32(h, OPCAO)
+    if not r and not rw:
+        diag('as janelas dentro: ' + ' | '.join(sorted({classe(c) + ('"' + texto(c)[:40] + '"' if texto(c) else '') for c in filhos(h) if win32gui.IsWindowVisible(c)}))[:1200])
+        falhar('não achei "' + OPCAO + '"')
+    passo('férias iniciadas no período ' + INICIO[:2] + '/' + INICIO[2:4] + '/' + INICIO[4:] + ' a ' + FIM[:2] + '/' + FIM[2:4] + '/' + FIM[4:])
+    if r:
+        clicar_item(r, 'férias iniciadas no período', h)
+    else:
+        x0, y0, x1, y1 = win32gui.GetWindowRect(rw)
+        na_frente(h, (x0 + x1) // 2, (y0 + y1) // 2)
+        clicar_janela(rw, 'férias iniciadas no período')
+    # como o Vitor: o cursor fica na data inicial; a data, ENTER, a final
+    keyboard.send_keys('{HOME}' + INICIO + '{ENTER}{HOME}' + FIM, pause=0.05)
+    time.sleep(.8)
+    datas = [valor(e) for e in itens(h) if tipo(e) == 'Edit' and sum(ch.isdigit() for ch in valor(e)) == 8]
+    diag('as datas na tela: ' + ' | '.join(datas))
+    digs = [''.join(ch for ch in d if ch.isdigit()) for d in datas]
+    if INICIO not in digs or FIM not in digs:
+        falhar('o período na tela (' + ' a '.join(datas) + ') não é o pedido')
+    cb = por_nome(h, 'Imprimir funcionários demitidos', ('CheckBox',), 5)
+    if not cb:
+        falhar('não achei "Imprimir funcionários demitidos"')
+    if not marcado(cb):
+        passo('Imprimir funcionários demitidos')
+        clicar_item(cb, 'Imprimir funcionários demitidos', h)
+        if marcado(cb) is False:
+            falhar('"Imprimir funcionários demitidos" não ficou marcado')
+    avancar(h, 'seleção das férias')
+
+
+def empresa(h):
+    def campo():
+        for e in itens(h):
+            if tipo(e) == 'Edit' and cls_uia(e) == 'TcxCustomInnerTextEdit':
+                return e
+        return None
+    ed = esperar(campo, 15)
+    if not ed:
+        diag('os campos: ' + ' | '.join(cls_uia(e) for e in itens(h) if tipo(e) == 'Edit')[:800])
+        falhar('não achei o Código na Seleção de Empresas')
+    passo('empresa ' + CODIGO)
+    na_frente(h, *meio(ed))
+    mouse.click(coords=meio(ed))
+    time.sleep(.2)
+    keyboard.send_keys('{END}+{HOME}{DEL}' + str(int(CODIGO)) + '{ENTER}{ENTER}{ENTER}', pause=0.06)
+    time.sleep(1.5)
+    aviso = avisos_do_dp(h)
+    if aviso:
+        falhar('depois da empresa, o DP avisou: ' + aviso)
+    # até o Visualizar (10/12/2026, na 49: o ENTER depois do código às vezes já avança, e um Avançar a mais passava da página do
+    # Visualizar): olha antes de cada Avançar e anota as páginas por onde passou
+    def achar_vis():
+        return filho(h, 'TcxButton', '&Visualizar') or filho(h, 'TcxButton', 'Visualizar')
+    paginas = []
+    vis = esperar(achar_vis, 4)
+    for _ in range(4):
+        if vis:
+            break
+        paginas.append(pagina(h) or '?')
+        bt = filho(h, 'TcxButton', '&Avançar') or filho(h, 'TcxButton', 'Avançar')
+        if not bt or not win32gui.IsWindowEnabled(bt):
+            break
+        avancar(h, 'empresa' if len(paginas) == 1 else 'até o Visualizar')
+        vis = esperar(achar_vis, 15)
+    if not vis:
+        diag('as páginas: ' + ' › '.join(paginas + [pagina(h) or '?']))
+        diag('os botões: ' + ' | '.join(sorted({texto(c) + ('' if win32gui.IsWindowEnabled(c) else ' (apagado)') for c in filhos(h) if classe(c) == 'TcxButton' and win32gui.IsWindowVisible(c)}))[:800])
+        diag('as janelas dentro: ' + ' | '.join(sorted({classe(c) + ('"' + texto(c)[:40] + '"' if texto(c) else '') for c in filhos(h) if win32gui.IsWindowVisible(c)}))[:1200])
+        falhar('não achei o Visualizar (a página é ' + (pagina(h) or '?') + ')')
+    passo('Visualizar')
+    clicar_janela(vis, 'Visualizar')
+    prev = esperar(lambda: janela(VISUALIZACAO), 240, 1)
+    if not prev:
+        aviso = avisos_do_dp(h)
+        falhar('a visualização das férias não abriu' + (' (o DP avisou: ' + aviso + ')' if aviso else ''))
+    time.sleep(3)
+    return prev
+
+
+def exportar(prev):
+    global DESTINO
+    from pywinauto.controls.win32_controls import ComboBoxWrapper, EditWrapper
+    win32gui.ShowWindow(prev, win32con.SW_MAXIMIZE)
+    time.sleep(1)
+    its = itens(prev)
+    bts = sorted([e for e in its if tipo(e) == 'Button' and caixa(e)[1] - win32gui.GetWindowRect(prev)[1] < 160], key=lambda e: caixa(e)[0])
+    if not bts:
+        falhar('não achei o Imprimir na visualização')
+    passo('Imprimir (para arquivo)')
+    d = None
+    for tentativa in range(3):
+        try:
+            win32gui.SetForegroundWindow(prev)
+        except Exception:
+            pass
+        mouse.click(coords=meio(bts[0]))
+        d = esperar(lambda: janela(IMPRIMIR), 15)
+        if d:
+            break
+        diag('o Imprimir não abriu na tentativa ' + str(tentativa + 1))
+    if not d:
+        falhar('a janela Imprimir não abriu')
+    time.sleep(.8)
+    caixas = [c for c in filhos(d) if classe(c) == 'TCheckBox']
+    certas = sorted([c for c in caixas if norm(texto(c)) in ('imprimir para arquivo', 'cbxprinttofile')], key=lambda c: win32gui.GetWindowRect(c)[1])
+    cb = certas[-1] if certas else None
+
+    def combo_arquivo():
+        for c in filhos(d):
+            if classe(c) == 'TComboBox':
+                try:
+                    if any('arquivo' in norm(x) or 'file' in norm(x) for x in ComboBoxWrapper(c).item_texts()):
+                        return c
+                except Exception:
+                    pass
+        return None
+    cx = combo_arquivo()
+    for _ in range(4):
+        if cx and win32gui.IsWindowEnabled(cx):
+            break
+        if cb and not win32gui.SendMessage(cb, win32con.BM_GETCHECK, 0, 0):
+            print('CLIQUE: Imprimir para arquivo', flush=True)
+            win32gui.PostMessage(cb, win32con.BM_CLICK, 0, 0)
+        time.sleep(.8)
+        cx = combo_arquivo()
+    if not cx or not win32gui.IsWindowEnabled(cx):
+        diag('as caixinhas do Imprimir: ' + ' | '.join('"' + texto(c) + '"' for c in caixas))
+        falhar('o "Imprimir para arquivo" não ligou o tipo do arquivo')
+    tipos = ComboBoxWrapper(cx).item_texts()
+    diag('os tipos do arquivo: ' + ' | '.join(tipos))
+    # 10/12/2026, na 49: o "Xlsx Dados Arquivo" traz só as verbas, sem o cabeçalho de cada recibo (o funcionário, o gozo). O
+    # "XLS Relatório Arquivo" (o do TRCT) mantém o desenho do recibo; sem ele, outro de relatório, e só por último os de dados
+    rel = [x for x in tipos if 'relat' in norm(x) and 'xls' in norm(x)]
+    pref = sorted(rel, key=lambda x: (norm(x) != 'xls relatorio arquivo', 'xlsx' in norm(x))) + [x for x in tipos if 'xls' in norm(x) and x not in rel]
+    if not pref:
+        falhar('não achei o "XLS Relatório Arquivo" (tipos: ' + ' | '.join(tipos) + ')')
+    FORMATO['tipo'] = pref[0]
+    DESTINO = os.path.splitext(DESTINO)[0] + ('.xlsx' if 'xlsx' in norm(pref[0]) else '.xls')
+    try:
+        ComboBoxWrapper(cx).select(pref[0])
+    except Exception as e:
+        falhar('não escolhi o tipo do arquivo: ' + type(e).__name__)
+    passo('formato ' + pref[0])
+    time.sleep(.6)
+
+    def texto_do_campo(c):
+        try:
+            return EditWrapper(c).text_block()
+        except Exception:
+            return ''
+
+    def onde_do_arquivo():
+        ty = win32gui.GetWindowRect(cx)[1]
+        cands = sorted([c for c in filhos(d) if classe(c) == 'TEdit' and win32gui.IsWindowVisible(c) and win32gui.GetWindowRect(c)[1] > ty],
+                       key=lambda c: win32gui.GetWindowRect(c)[1] - ty)
+        for c in cands:
+            t = texto_do_campo(c)
+            if '\\' in t or t.lower().endswith(('.xls', '.xlsx', '.pdf', '.txt', '.csv')):
+                return c
+        return cands[0] if cands else None
+    onde = esperar(onde_do_arquivo, 5)
+    if not onde:
+        falhar('não achei o "Onde" do arquivo')
+    if os.path.exists(DESTINO):
+        os.remove(DESTINO)
+    try:
+        EditWrapper(onde).set_edit_text(DESTINO)
+    except Exception:
+        win32gui.SendMessage(onde, win32con.WM_SETTEXT, 0, DESTINO)
+    time.sleep(.4)
+    if os.path.basename(DESTINO).lower() not in texto_do_campo(onde).lower():
+        falhar('o "Onde" não ficou com o arquivo pedido (' + texto_do_campo(onde) + ')')
+    ok = filho(d, 'TButton', 'OK')
+    if not ok:
+        falhar('não achei o OK do Imprimir')
+    passo('salvando a planilha')
+    clicar_janela(ok, 'OK (salvar a planilha)')
+    if not esperar(lambda: os.path.exists(DESTINO) and os.path.getsize(DESTINO) > 0, 180, .7):
+        falhar('a planilha não apareceu em ' + DESTINO)
+    t0 = -1
+    while os.path.getsize(DESTINO) != t0:   # espera terminar de escrever
+        t0 = os.path.getsize(DESTINO)
+        time.sleep(1)
+
+
+try:
+    if not CODIGO.isdigit() or len(INICIO) != 8 or not INICIO.isdigit() or len(FIM) != 8 or not FIM.isdigit() or not DESTINO:
+        fim(ok=False, erro='uso: alterdata_ferias_dp.py <código> <ddmmaaaa> <ddmmaaaa> <destino>')
+    os.makedirs(os.path.dirname(DESTINO), exist_ok=True)
+    try:
+        dp = abrir.garantir('dp', log=lambda t: print(t, flush=True))
+    except abrir.Falha as e:
+        fim(ok=False, erro=str(e))
+    limpar_sobras()
+    tela = abrir_relatorios(dp)
+    selecionar(tela)
+    prev = empresa(tela)
+    exportar(prev)
+    # fecha o que abriu (a próxima vez começa limpa); nada foi gravado no DP
+    if janela(VISUALIZACAO):
+        fechar_visualizacao(janela(VISUALIZACAO))
+    fechar(janela(TELA), TELA)
+    passo('recibos de férias salvos')
+    fim(ok=True, arquivo=DESTINO, formato=FORMATO['tipo'], bytes=os.path.getsize(DESTINO))
+except SystemExit:
+    raise
+except Exception as e:
+    falhar('o roteiro parou: ' + type(e).__name__ + ': ' + str(e)[:200])

@@ -12,13 +12,37 @@ import { useOperador } from '../../../casca/operador';
 import { useNovoUsuario } from './useNovoUsuario';
 import { EmpresasDaPessoa } from '../responsaveis/EmpresasDaPessoa';
 import type { VmUsuarios } from './useUsuariosDoNads';
+import { useNovidade } from '../../../../../comum/novidades';
+import { useSupervisorDoJunior } from '../../../casca/mesa/useMesaDoTreino';
+
+/**
+ * O supervisor do júnior no Chamar na mesa (10/12/2026: "Fabiana supervisiona o Matheus; Heverton supervisiona o Luiz Gabriel"):
+ * quem atende a chamada dele, entre os Plenos, Sêniores, Diretores e o Dono ativos. Pelo uid, nunca pelo nome; só o admin muda.
+ */
+function SupervisorDoJunior({ p, admin }: { p: usuarios.Usuario; admin: boolean }) {
+  const s = useSupervisorDoJunior(p);
+  return (
+    <Linha rotulo="Supervisor" dica="Quem atende o Chama deste júnior.">
+      <select className="pessoal-select" value={s.atual} disabled={!admin || !s.carregados} aria-label={'Supervisor de ' + p.nome} onChange={ev => void s.mudar(ev.target.value)}>
+        <option value="">Sem supervisor</option>
+        {s.opcoes.map(u => <option key={u.uid} value={u.uid}>{u.nome}</option>)}
+      </select>
+    </Linha>
+  );
+}
 
 /** O link do convite (cadastro ou nova senha), para copiar e mandar à pessoa (15/10/2026). */
-function LinkDoConvite({ link, copiar }: { link: string; copiar: () => void }) {
+function LinkDoConvite({ link, copiar, novo }: { link: string; copiar: () => void; novo?: { gerar: () => void; gerando: boolean } }) {
   return (
-    <span className="convite-link">
+    <span className={'convite-link' + (novo ? ' com-novo' : '')}>
       <input className="usuario-campo" type="text" readOnly value={link} aria-label="Link" onFocus={ev => ev.currentTarget.select()} />
       <button type="button" className="btn btn-outline" onClick={copiar}><Icone nome="copiar" />Copiar</button>
+      {/* 08/12/2026: "Coloca pra eu gerar um novo link": o link usado uma vez não serve mais */}
+      {novo && (
+        <button type="button" className="btn btn-outline" disabled={novo.gerando} onClick={novo.gerar}>
+          {novo.gerando ? <span className="btn-spinner" aria-hidden="true" /> : <Icone nome="link" />}Gerar novo
+        </button>
+      )}
     </span>
   );
 }
@@ -73,6 +97,8 @@ export function JanelaDoUsuario({ vm }: { vm: VmUsuarios }) {
   const [topico, setTopico] = useState<TopicoDaPessoa>('cargo');
   const p = vm.pessoa;
   const { operador } = useOperador();
+  // o supervisor do júnior (o Chamar na mesa, só com a novidade)
+  const mesa = useNovidade('chamar-na-mesa');
   if (!p) return null;
   const topicos: TopicoDaJanela<TopicoDaPessoa>[] = [
     { id: 'cargo', rotulo: 'Cargo', icone: 'briefcase' },
@@ -123,6 +149,21 @@ export function JanelaDoUsuario({ vm }: { vm: VmUsuarios }) {
               </select>
             </Linha>
           )}
+          {mesa && p.nivel === 'junior' && <SupervisorDoJunior p={p} admin={vm.admin} />}
+        </Cartao>
+      )}
+      {/* o sexo (Vitor, 01/12/2026: "o um/uma vai do sexo da pessoa… se for homem, um, se for mulher, uma"): quem administra
+          marca; sem ele, as mensagens usam uma frase que não precisa do artigo. Nunca pelo nome */}
+      {topico === 'cargo' && (
+        <Cartao titulo="Pessoal">
+          <Linha rotulo="Sexo" dica="Para o “um” ou “uma” das mensagens do nads, como a carta do Feliz NADStal.">
+            <select className="pessoal-select" value={p.sexo || ''} disabled={!vm.admin} aria-label="Sexo"
+              onChange={ev => void vm.mudarSexo(p, (ev.target.value || null) as usuarios.Sexo | null)}>
+              <option value="">Não informado</option>
+              <option value="masculino">Masculino</option>
+              <option value="feminino">Feminino</option>
+            </select>
+          </Linha>
         </Cartao>
       )}
       {topico === 'papeis' && (
@@ -154,7 +195,7 @@ export function JanelaDoUsuario({ vm }: { vm: VmUsuarios }) {
             <Cartao titulo="Senha">
               <Linha rotulo="Nova senha" dica="Vale 24 horas e uma vez só.">
                 {vm.linkDeSenha(p.uid)
-                  ? <LinkDoConvite link={vm.linkDeSenha(p.uid)} copiar={() => vm.copiar(vm.linkDeSenha(p.uid))} />
+                  ? <LinkDoConvite link={vm.linkDeSenha(p.uid)} copiar={() => vm.copiar(vm.linkDeSenha(p.uid))} novo={{ gerar: () => void vm.gerarLinkDeSenha(p), gerando: vm.gerandoSenha }} />
                   : <button type="button" className="btn btn-outline" disabled={vm.gerandoSenha} onClick={() => void vm.gerarLinkDeSenha(p)}>
                     {vm.gerandoSenha ? <span className="btn-spinner" aria-hidden="true" /> : <Icone nome="link" />}Gerar link de nova senha
                   </button>}
@@ -190,7 +231,7 @@ export function JanelaNovoUsuario({ fechar }: { fechar: () => void }) {
   const vm = useNovoUsuario(fechar);
   const [topico, setTopico] = useState<TopicoDoNovo>('dados');
   // o que falta (depois de tentar criar) acende o tópico onde está
-  const faltaDados = vm.erros.some(e => /nome|senha|acesso com esse nome/i.test(e));
+  const faltaDados = vm.erros.some(e => /nome|senha|e-mail/i.test(e));
   const faltaCargo = vm.erros.some(e => /departamento|nível/i.test(e));
   const topicos: TopicoDaJanela<TopicoDoNovo>[] = [
     { id: 'dados', rotulo: 'Dados', icone: 'usuario', alerta: faltaDados },
@@ -214,7 +255,7 @@ export function JanelaNovoUsuario({ fechar }: { fechar: () => void }) {
           <button type="button" className="btn btn-outline" onClick={fechar}>Cancelar</button>
           {topico !== 'papeis' && <button type="button" className="btn btn-outline" onClick={() => setTopico(topico === 'dados' ? 'cargo' : 'papeis')}>Próximo<Icone nome="chevronRight" /></button>}
           <button type="button" className="btn btn-outline" disabled={vm.gerandoLink || !vm.podeGerarLink} onClick={() => void vm.gerarLink()}
-            title={vm.podeGerarLink ? 'A pessoa abre o link e escolhe o nome e a senha' : 'Escolha o departamento e o nível primeiro'}>
+            title={vm.podeGerarLink ? 'A pessoa abre o link e escolhe o nome, o e-mail e a senha' : 'Escolha o departamento e o nível primeiro'}>
             {vm.gerandoLink ? <span className="btn-spinner" aria-hidden="true" /> : <Icone nome="link" />}Link de cadastro
           </button>
           <button type="button" className="btn btn-primary" disabled={vm.criando} onClick={() => void vm.criar()}>
@@ -231,11 +272,14 @@ export function JanelaNovoUsuario({ fechar }: { fechar: () => void }) {
       )}
       {topico === 'dados' && (
         <Cartao titulo="Dados">
-          <Linha rotulo="Nome" dica="É o login: a pessoa entra com ele. Não pode repetir o de outra pessoa.">
+          <Linha rotulo="Nome" dica="A pessoa entra com ele ou com o e-mail. Não pode repetir o de outra pessoa.">
             <input className="usuario-campo" type="text" aria-label="Nome" value={vm.nome} onChange={ev => vm.setNome(ev.target.value)} placeholder="Ex.: Maria" autoComplete="off" autoFocus />
           </Linha>
           <Linha rotulo="Sobrenome">
             <input className="usuario-campo" type="text" aria-label="Sobrenome" value={vm.sobrenome} onChange={ev => vm.setSobrenome(ev.target.value)} placeholder="Ex.: Souza" autoComplete="off" />
+          </Linha>
+          <Linha rotulo="E-mail" dica="O e-mail pessoal. Em branco, o nads pede no primeiro acesso.">
+            <input className="usuario-campo" type="email" aria-label="E-mail" value={vm.email} onChange={ev => vm.setEmail(ev.target.value)} placeholder="nome@gmail.com" autoComplete="off" />
           </Linha>
           <Linha rotulo="Senha" dica="Pelo menos 6 caracteres.">
             <input className="usuario-campo" type="password" aria-label="Senha" value={vm.senha} onChange={ev => vm.setSenha(ev.target.value)} autoComplete="new-password"

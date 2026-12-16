@@ -1,6 +1,7 @@
 // O delegador de tarefas no banco do Entregas (28/10/2026; regra em firestore.rules, bloco nadsTarefasDelegadas): quem
 // está no nads lê; quem cria é o criadaPor (o próprio login); mudam o criador e o responsável; apagam o criador e o
-// admin. Cada pessoa ouve só as dela (o campo pessoas: o uid de quem criou e o do responsável). Os anexos vão em pedaços
+// admin. Cada pessoa ouve só as dela (o campo pessoas: o uid de quem criou, o do responsável e os dos marcados na tarefa em
+// conjunto, que só veem; 08/12/2026: a regra no ar ainda não aceita o campo participantes). Os anexos vão em pedaços
 // de até 900 KB em nadsTarefasDelegadas/{id}/partes/{anexo}-{n} (como os dos feedbacks), sem Storage; a lista deles fica
 // no documento; o arquivo já chega encolhido (a imagem em WebP, o resto em gzip: encolherAnexo.ts). O número da tarefa
 // é o maior que existe + 1 (duas criadas no mesmo segundo podem repetir o número: é só o rótulo, o id é o do documento).
@@ -16,6 +17,8 @@ import { entregas, escutasDoBanco, tarefas } from '@nads/core';
 import { bancoDoEntregas } from './entregas.firestore';
 import { anexoDe, conferirAnexos, type ArquivoParaAnexar, type RepoTarefasDelegadas } from './tarefasDelegadas';
 import { bytesDoAnexo } from './encolherAnexo';
+import { novidadeLigada } from '../../../comum/novidades';
+import { lerAnexoDoDrive, mandarAnexoAoDrive } from './anexoNoDrive.firestore';
 import { ouvirInsistindo } from './ouvirInsistindo.firestore';
 import { guardar, guardarPedido, modoDesenvolvedor } from '../../../comum/modoDesenvolvedor';
 
@@ -63,8 +66,22 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
   const escutas = escutasDoBanco.criarEscutas(mudou);
   const daEquipe = new Map<string, { carregadas: boolean; tarefas: TarefaDelegada[]; erro?: string }>();
   const daPessoa = (uid: string) => query(collection(db, COLECAO), where('pessoas', 'array-contains', uid), limit(500));
+  // a tarefa que a pessoa acabou de mudar vai para a tela na hora (Vitor, 03/12/2026: "cliquei em pausar, ele continua em
+  // andamento"): no modo desenvolvedor a gravação só finge, e a lista (que vem do banco) não mudava nunca. Lá, a mudança fica
+  // guardada aqui até recarregar, por cima do que o ouvinte trouxer; fora dele, o ouvinte confirma o que já está na tela
+  const fingidas = new Map<string, TarefaDelegada>();
+  const comAsFingidas = (lista: TarefaDelegada[]) => (fingidas.size ? lista.map(t => fingidas.get(t.id) || t) : lista);
+  function naTela(t: TarefaDelegada) {
+    if (modoDesenvolvedor()) fingidas.set(t.id, t);
+    if (!estado?.tarefas.some(x => x.id === t.id)) return;
+    estado = { ...estado, tarefas: estado.tarefas.map(x => (x.id === t.id ? t : x)) };
+    mudou();
+  }
   /** a tarefa como está no banco agora (sem o banco, a da lista) */
   async function noBanco(id: string): Promise<TarefaDelegada> {
+    // no modo desenvolvedor, a que a pessoa já mudou nesta sessão (senão o Retomar depois do Pausar não via mudança nenhuma)
+    const fingida = fingidas.get(id);
+    if (fingida) return fingida;
     try {
       const s = await getDocFromServer(doc(db, COLECAO, id));
       if (!s.exists()) throw new Error('a tarefa não existe mais');
@@ -86,24 +103,54 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       mudou();
     } catch { /* sem rede: fica o que o ouvinte trouxer */ }
   }
-  // a aba que volta relê a lista do servidor (27/11/2026: "a tarefa só aparece se recarregar a tela"): com o nads aberto em
-  // mais de uma aba, o cache é dividido entre elas e a aba que ficou para trás podia não receber a tarefa nova até
-  // recarregar. Ao aparecer (ou a rede voltar), no máximo uma vez a cada 3 min: a lista da pessoa, uma leitura por tarefa
-  let ultimaReleitura = 0;
+  /** liga o ouvinte da lista da pessoa (negada, tenta de novo: ouvirInsistindo.firestore.ts) */
+  function ligar(este: NonNullable<typeof estado>) {
+    // sem orderBy (a ordem é a do core): a busca por um campo só não pede índice composto. Negada, tenta de novo: o login
+    // recém-liberado ainda não chegou ao banco, e a lista ficava vazia até recarregar
+    parar = ouvirInsistindo(daPessoa(este.uid), s => {
+      if (estado?.uid !== este.uid) return;
+      estado = { uid: este.uid, carregadas: true, tarefas: comAsFingidas(s.docs.map(x => d.lerTarefa(x.id, x.data()))) };
+      mudou();
+    }, e => {
+      if (estado?.uid !== este.uid) return;
+      console.warn('As tarefas delegadas não abriram:', e instanceof Error ? e.message : e);
+      estado = { uid: este.uid, carregadas: true, tarefas: [], erro: 'Não consegui abrir as tarefas (o banco recusou). Vou tentar de novo sozinho a cada minuto.' };
+      mudou();
+    });
+  }
+  // a pessoa que volta para o nads religa o ouvinte (27/11/2026: "a tarefa só aparece se recarregar a tela"; 30/11/2026: "o
+  // tarefas não tá atualizando nem notificando"). O ouvinte que fica para trás (a aba que dormiu atrás do Alterdata, a conexão
+  // que caiu e não voltou, a outra aba do nads que é quem fala com o banco) não recebe a tarefa nova até recarregar. Ao voltar
+  // para a janela (o foco), à aba (visível) ou à rede, no máximo uma vez a cada 3 min: religado em menos de 30 min, o banco
+  // cobra só o que mudou (a releitura inteira de antes cobrava uma leitura por tarefa)
+  let ultimaReligada = Date.now();
   if (typeof document !== 'undefined' && typeof window !== 'undefined') {
     const aoVoltar = () => {
-      if (document.visibilityState !== 'visible' || Date.now() - ultimaReleitura < 3 * 60 * 1000) return;
-      ultimaReleitura = Date.now();
-      void reler();
+      if (document.visibilityState !== 'visible' || !estado || !parar || modoDesenvolvedor()) return;
+      if (Date.now() - ultimaReligada < 3 * 60 * 1000) return;
+      ultimaReligada = Date.now();
+      parar();
+      ligar(estado);
     };
     document.addEventListener('visibilitychange', aoVoltar);
+    window.addEventListener('focus', aoVoltar);
     window.addEventListener('online', aoVoltar);
   }
   const parte = (id: string, anexoId: string, n: number) => doc(db, COLECAO, id, 'partes', anexoId + '-' + n);
 
-  /** sobe os pedaços de cada arquivo e devolve a lista dos anexos (para o documento) */
+  /** sobe os pedaços de cada arquivo e devolve a lista dos anexos (para o documento); com a novidade 'anexo-no-drive'
+   *  (10/12/2026: "Esses anexos sao armazenados no drive e excluidos depois de 30 dias") o anexo entra na lista só com o nome
+   *  (noDrive) e o arquivo vai depois, pelo robô (paraODrive, chamado com a lista já no banco) */
   async function subir(id: string, arquivos: readonly ArquivoParaAnexar[], por: string, em: string) {
     const anexos: TarefaDelegada['anexos'] = [];
+    if (novidadeLigada('anexo-no-drive')) {
+      for (const a of arquivos) {
+        const { partes: _p, gzip: _g, ...resto } = anexoDe(a, { id: doc(collection(db, COLECAO)).id, em, por, partes: 0 });
+        void _p; void _g;
+        anexos.push({ ...resto, partes: 0, noDrive: true });
+      }
+      return anexos;
+    }
     for (const a of arquivos) {
       const anexoId = doc(collection(db, COLECAO)).id;
       const pedacos = entregas.partesDoArquivo(a.bytes);
@@ -111,6 +158,17 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       anexos.push(anexoDe(a, { id: anexoId, em, por, partes: pedacos.length }));
     }
     return anexos;
+  }
+
+  /** os anexos noDrive vão para "Anexos do nads" pelo robô (o arquivo sem o gzip: no Drive fica o arquivo de verdade) */
+  async function paraODrive(id: string, arquivos: readonly ArquivoParaAnexar[], anexos: TarefaDelegada['anexos']) {
+    const q = quem();
+    if (!q) return;
+    for (let i = 0; i < anexos.length; i++) {
+      if (!anexos[i].noDrive) continue;
+      const a = arquivos[i];
+      await mandarAnexoAoDrive(db, { uid: q.uid, nome: q.nome }, a.nome, await bytesDoAnexo(a.bytes, a.gzip), { colecao: COLECAO, id, anexo: anexos[i].id });
+    }
   }
 
   /** o histórico: as linhas novas no fim (arrayUnion, sem perder as de quem gravou junto); cheio, a lista já aparada */
@@ -127,18 +185,9 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
         parar?.();
         const este: NonNullable<typeof estado> = { uid: q.uid, carregadas: false, tarefas: [] };
         estado = este;
-        // sem orderBy (a ordem é a do core): a busca por um campo só não pede índice composto. Negada, tenta de novo
-        // (ouvirInsistindo.firestore.ts): o login recém-liberado ainda não chegou ao banco, e a lista ficava vazia até recarregar
-        parar = ouvirInsistindo(daPessoa(q.uid), s => {
-          if (estado !== este) return;
-          estado = { uid: q.uid, carregadas: true, tarefas: s.docs.map(x => d.lerTarefa(x.id, x.data())) };
-          mudou();
-        }, e => {
-          if (estado !== este) return;
-          console.warn('As tarefas delegadas não abriram:', e instanceof Error ? e.message : e);
-          estado = { uid: q.uid, carregadas: true, tarefas: [], erro: 'Não consegui abrir as tarefas (o banco recusou). Vou tentar de novo sozinho a cada minuto.' };
-          mudou();
-        });
+        // a conferência é pela pessoa (30/11/2026): era "estado !== este", e a primeira foto troca o estado por outro objeto;
+        // dali em diante toda foto era jogada fora e a tarefa nova só aparecia recarregando (ou depois de gravar algo)
+        ligar(este);
       }
       return estado;
     },
@@ -151,15 +200,16 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       const numero = (Number(ultima.docs[0]?.data().numero) || 0) + 1;
       const ref = doc(collection(db, COLECAO));
       const em = new Date().toISOString();
-      const t = d.nova(r, { id: ref.id, numero, por, em });
+      const t = d.novaComParticipantes(r, { id: ref.id, numero, por, em });
       // o id é o do documento: não vai dentro dele
-      const campos: Record<string, unknown> = { ...t, pessoas: d.pessoasDaTarefa(t) };
+      const campos: Record<string, unknown> = { ...t, pessoas: d.quemVe(t) };
       delete campos.id;
       await criarDoc(ref, campos);
       // os anexos depois do documento (a regra dos pedaços confere quem é da tarefa); a lista só entra com todos no banco
       if (anexos.length) {
         const novos = await subir(ref.id, anexos, por.nome, em);
         await updateDoc(ref, { anexos: novos, historico: arrayUnion(...novos.map(a => d.historicoDoAnexo('anexou', a.nome, por.nome, em))), atualizadaEm: em });
+        await paraODrive(ref.id, anexos, novos);
       }
       await reler();
       return ref.id;
@@ -172,11 +222,13 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       const problema = d.problemaDaTarefa(d.comMudancas(antes, mudancas));
       if (problema) throw new Error(problema);
       const em = new Date().toISOString();
-      const { campos, linhas, tarefa: t } = d.gravacaoDasMudancas(antes, mudancas, por, em);
+      const { campos, linhas, tarefa: t } = d.gravacaoDasMudancas(antes, mudancas, por, em, novidadeLigada('observacao-por-pessoa'));
       if (!linhas.length) return;
       await updateDoc(doc(db, COLECAO, id), {
-        ...campos, ...('responsavel' in campos ? { pessoas: d.pessoasDaTarefa(t) } : {}), atualizadaEm: em, historico: historicoNovo(antes, linhas),
+        // pessoas: quem criou, o responsável e os marcados da tarefa em conjunto (a lista de cada um busca por ele)
+        ...campos, ...('responsavel' in campos || 'participantes' in campos ? { pessoas: d.quemVe(t) } : {}), atualizadaEm: em, historico: historicoNovo(antes, linhas),
       });
+      naTela(t);
       await reler();
     },
     async marcarContaFeita(id, conta, feita) {
@@ -258,6 +310,7 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
       await updateDoc(doc(db, COLECAO, id), {
         anexos: arrayUnion(...novos), historico: historicoNovo(t, novos.map(a => d.historicoDoAnexo('anexou', a.nome, por.nome, em))), atualizadaEm: em,
       });
+      await paraODrive(id, arquivos, novos);
       await reler();
     },
     async fixarLink(id, url) {
@@ -294,6 +347,15 @@ export function criarTarefasDelegadasFirestore(quem: () => Pessoa | null): RepoT
     async baixarAnexo(id, anexoId) {
       const a = daTarefa(id).anexos.find(x => x.id === anexoId);
       if (!a) return null;
+      // o anexo no Drive: lido pelo robô; removido (30 dias) ou ainda a caminho, avisa pelo erro
+      if (a.noDrive) {
+        if (a.removidoEm) throw new Error(entregas.ANEXO_REMOVIDO + '.');
+        const fileId = a.fileId || (await noBanco(id)).anexos.find(x => x.id === anexoId)?.fileId;
+        if (!fileId) throw new Error('O anexo ainda está indo para o Drive. Tente de novo em instantes.');
+        const q = quem();
+        if (!q) throw new Error('Entre com a conta do Entregas.');
+        return lerAnexoDoDrive(db, { uid: q.uid, nome: q.nome }, fileId, a.nome);
+      }
       const docs = await Promise.all(Array.from({ length: a.partes }, (_, n) => getDoc(parte(id, anexoId, n))));
       if (docs.some(x => !x.exists())) return null;
       const pedacos = docs.map(x => (x.data()?.dados as Bytes).toUint8Array());

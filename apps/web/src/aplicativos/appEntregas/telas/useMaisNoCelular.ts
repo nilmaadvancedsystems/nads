@@ -1,0 +1,40 @@
+// ViewModel da aba Mais do app (01/12/2026, o Perfil do entregas.html): quem está no app (o nome, o e-mail e os papéis), os
+// avisos deste celular, a meta do mês, a versão e sair da conta.
+import { usuarios } from '@nads/core';
+import { useNavigate } from 'react-router';
+import { useOperador } from '../../tarefas/casca/operador';
+import { useSessao } from '../../tarefas/dados/sessao';
+import { useJanelasDasEntregas } from '../../tarefas/telas/entregas/contextoDasJanelas';
+import { VERSAO_SISTEMA } from '../../../versao';
+import { useEstadoDosAvisos } from '../casca/useAvisosDoApp';
+import { ehApp } from '../dados/aparelho';
+
+const TEXTO_DOS_AVISOS = {
+  sim: 'Ligados: parada nova na rota e tarefa nova chegam neste celular.',
+  nao: 'Desligados. Ligue em Configurações › Apps › Entregas Nilma › Notificações.',
+  perguntar: 'Ainda não liberados. Abra o app de novo e toque em Permitir.',
+  'fora-do-app': 'Só no app do celular.',
+} as const;
+
+export function useMaisNoCelular() {
+  const sessao = useSessao();
+  const { operador, escolher } = useOperador();
+  const janelas = useJanelasDasEntregas();
+  const avisos = useEstadoDosAvisos();
+  const navegar = useNavigate();
+  const u = sessao?.usuario || null;
+  const papeis = (u?.papeis || []).map(p => usuarios.PAPEIS.find(x => x.id === p)?.rotulo || p);
+  return {
+    nome: operador?.nome || u?.nome || '',
+    email: u?.email || operador?.email || '',
+    papeis: [...new Set(papeis)].filter(p => p !== 'staff'),
+    avisos: avisos.permissao ? TEXTO_DOS_AVISOS[avisos.permissao] : 'Conferindo…',
+    avisosLigados: avisos.permissao === 'sim',
+    noApp: ehApp(),
+    versao: VERSAO_SISTEMA,
+    abrirMeta: () => janelas.abrir({ tipo: 'meta' }),
+    // os honorários do mês: como no entregas.html, só o admin e o office boy
+    abrirHonorarios: !!operador?.admin || !!u?.papeis.some(p => p === 'admin' || p === 'office_boy') ? () => navegar('/app/honorarios') : null,
+    sair: () => escolher(null),
+  };
+}

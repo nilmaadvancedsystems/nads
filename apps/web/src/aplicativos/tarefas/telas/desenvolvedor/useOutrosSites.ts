@@ -1,5 +1,5 @@
 // ViewModel do módulo Desenvolvedor (13/11/2026): as empresas com o link da Área do Cliente (para abrir a área de uma delas
-// como o cliente vê) e a Central dos robôs. As telas abrem dentro do nads, pelas rotas de rotasDoModoDev.tsx.
+// como o cliente vê), dentro do nads, pelas rotas de rotasDoModoDev.tsx. A Central dos robôs foi para as Configurações (09/12/2026).
 import { empresas as emp } from '@nads/core';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -40,6 +40,5 @@ export function useOutrosSites() {
     abrirArea: (token: string) => ir('/cliente/' + encodeURIComponent(token)),
     /** a área de exemplo (dados de mentira, nada sai do navegador) */
     abrirExemplo: () => ir('/cliente/exemplo'),
-    abrirCentral: () => ir('/robos'),
   };
 }

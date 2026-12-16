@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { VERSAO_SISTEMA } from '../../../../../versao';
 import { useRepo } from '../dados/repo';
 import { PAGINAS_ESCONDIDAS, paginaPorId, SECOES, secaoDaPagina, type IdSecao } from './navegacao';
-import { MSG_CADASTRO_BLOQ, servicosDoEndereco, useSessao, useSincronizarPrestaServico } from './sessao';
+import { MSG_CADASTRO_BLOQ, servicosDoEndereco, useAdaptarServicos, useSessao, useSincronizarPrestaServico } from './sessao';
 import { useParametrosDaEtapa, usePonteDaTarefa, useRequisitosParaATarefa } from '../../../telas/executor/etapas/ponte';
 
 /** No "?" da Tarefas cabem poucas linhas: as primeiras e "e mais N". */
@@ -32,6 +32,7 @@ export function useCascaConciliaAi() {
   const params = useParametrosDaEtapa();
   const [servicosDoCadastro] = useState(() => servicosDoEndereco('?' + params.toString()));
   useSincronizarPrestaServico(servicosDoCadastro);
+  useAdaptarServicos();
 
   // dentro da etapa Conferência fiscal da Tarefas: o que falta para tudo ficar Ok (o avançar só aparece sem nada).
   // Conta o período da tarefa (o ?meses= do endereço), não o filtro de meses que a pessoa mexe na tela.

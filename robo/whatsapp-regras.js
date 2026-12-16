@@ -57,7 +57,7 @@ function numeroFormatado(numero) {
  * documento do cliente no Entregas (null = não achou). O número de teste passa sem cliente; o de cliente só com a
  * trava aberta e se for o telefone do cadastro.
  */
-function motivoParaNaoMandar(p, cliente, { liberado = LIBERADO_PARA_CLIENTES, teste = NUMEROS_DE_TESTE } = {}) {
+function motivoParaNaoMandar(p, cliente, { liberado = LIBERADO_PARA_CLIENTES, teste = NUMEROS_DE_TESTE, conhecido = false } = {}) {
   const para = numeroDoWhatsApp(p && p.para);
   if (!para) return 'número de WhatsApp inválido: ' + (texto(p && p.para) || 'vazio');
   const msg = texto(p && p.texto).trim();
@@ -65,8 +65,13 @@ function motivoParaNaoMandar(p, cliente, { liberado = LIBERADO_PARA_CLIENTES, te
   if (msg.length > MAX_LETRAS) return 'mensagem longa demais (' + msg.length + ' letras; o máximo é ' + MAX_LETRAS + ')';
   if (teste.some(t => variantesDoNumero(t).includes(para))) return '';
   if (!liberado) return 'o WhatsApp do robô ainda não foi liberado para clientes: por enquanto só sai para os números de teste';
+  // a resposta da equipe a quem já conversa com este número, ou a um contato registrado (08/12/2026)
+  if (conhecido) return '';
   if (!cliente) return 'cliente não encontrado';
-  if (numeroDoWhatsApp(cliente.telefone) !== para) return numeroFormatado(para) + ' não é o telefone do cadastro deste cliente';
+  // com e sem o 9 da frente é o mesmo celular: o WhatsApp de muita gente do DDD 38 é sem ele (08/12/2026)
+  // o WhatsApp de Empresas › Contato (whatsappDoContato, 09/12/2026) vale tanto quanto o telefone do Entregas
+  const doCadastro = [cliente.telefone, cliente.whatsappDoContato].flatMap(t => variantesDoNumero(numeroDoWhatsApp(t)));
+  if (!doCadastro.includes(para)) return numeroFormatado(para) + ' não é o telefone do cadastro deste cliente';
   return '';
 }
 
@@ -93,10 +98,11 @@ function esperaAntesDeMandar(ultimo, agora, sorteio) {
 }
 
 /** O anexo que pode ir pelo WhatsApp (17/11/2026): por enquanto só o PDF da solicitação. '' = pode. */
-function motivoDoAnexo(anexo) {
+function motivoDoAnexo(anexo, daConversa) {
   if (!anexo) return '';
-  if (anexo.mime !== 'application/pdf') return 'pelo WhatsApp só vai anexo em PDF';
-  if (!anexo.buffer || !anexo.buffer.length) return 'o PDF chegou vazio';
+  // na conversa da equipe (08/12/2026) vai também foto, Word e Excel (os tipos que o vigia aceita)
+  if (anexo.mime !== 'application/pdf' && !daConversa) return 'pelo WhatsApp só vai anexo em PDF';
+  if (!anexo.buffer || !anexo.buffer.length) return 'o arquivo chegou vazio';
   return '';
 }
 

@@ -4,6 +4,8 @@
 // "Impressão de campos da consulta". Só para o dono do robô (robosDePc), pela conta.
 import { useEffect, useRef, useState } from 'react';
 import { marcarPedidoFeito, semConectar, useConexaoDoRobo } from '../../dados/useConexaoDoRobo';
+import { useEsperaDoPc } from '../../dados/useEsperaDoPc';
+import { useFilaDoPc } from '../../dados/filaDoPc';
 import { cancelarPedidoDoFiscal, ouvirLancamentosDoSci, pedirLancamentosDoSci, planilhaDoFiscal, roboDePcDoUsuario, type PedidoDoFiscal, type TipoDoSci } from '../../dados/notasDoFiscal.firestore';
 
 const ANDANDO = ['pendente', 'pendentePc', 'trabalhando'];
@@ -42,7 +44,11 @@ export function useLancamentosDoSciPeloRobo(o: { codigo: number | null; empresa:
   }, [atual]);
   const andando = pedindo || (!!atual && ANDANDO.includes(atual.status));
   // 3 s sem o robô do PC conectar: cancela e o botão volta, com o erro
-  const conexao = useConexaoDoRobo(atual, '');
+  // a fila dos dois sistemas (02/12/2026): o robô do PC faz um pedido por vez, da Tarefa ou do minimum; enquanto este espera, quantos
+  // estão na frente e, com o robô desligado, o porquê
+  const fila = useFilaDoPc(atual);
+  const espera = useEsperaDoPc(atual, 'sci');
+  const conexao = useConexaoDoRobo(atual, espera);
   const erro = falha || conexao.erro || (atual?.status === 'erro' && VISTOS.has(atual.id) ? 'O robô não conseguiu puxar do SCI: ' + atual.erro : '');
   return {
     disponivel,
@@ -52,6 +58,10 @@ export function useLancamentosDoSciPeloRobo(o: { codigo: number | null; empresa:
     pct: atual?.pct || 0,
     etapa: andando ? atual?.etapa || '' : '',
     conectando: pedindo || semConectar(atual),
+    /** quantos pedidos (da Tarefa ou do minimum) o robô faz antes deste; 0 = sem fila */
+    fila: andando ? fila : 0,
+    /** parado na fila do PC: o porquê (o robô desligado) */
+    espera: andando ? espera : '',
     erro,
     /** a competência do pedido andando ou do último */
     competencia: atual?.competencia || '',

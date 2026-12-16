@@ -108,16 +108,14 @@ function tirarOsDeFora(lista, fora, comp) {
 // o primeiro que tiver) e os outros dele (contato.outrosEmails, 05/11/2026); senão os do Entregas (clientes: email + emails).
 // Em minúsculas, sem repetir.
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Mais de um e-mail no mesmo campo (02/12/2026: "adiciona suporte para envio para mais de um Gmail", a Artefato tem 2):
+// "a@x.com; b@y.com", "a@x.com, b@y.com" ou "a@x.com b@y.com" viram dois; todos recebem.
+const separar = v => (Array.isArray(v) ? v : [v]).flatMap(x => String(x || '').split(/[;,\s]+/)).map(e => e.trim().toLowerCase()).filter(e => EMAIL.test(e));
 function paraQuem(cadastrosDoNads, clienteDoEntregas) {
-  const limpo = e => String(e || '').trim().toLowerCase();
-  const doNads = (cadastrosDoNads || []).map(c => limpo(c && c.contato && c.contato.email)).find(e => EMAIL.test(e));
-  if (doNads) {
-    const cad = (cadastrosDoNads || []).find(c => limpo(c && c.contato && c.contato.email) === doNads) || {};
-    const outros = Array.isArray(cad.contato && cad.contato.outrosEmails) ? cad.contato.outrosEmails : [];
-    return [...new Set([doNads].concat(outros).map(limpo).filter(e => EMAIL.test(e)))];
-  }
+  const cad = (cadastrosDoNads || []).find(c => separar(c && c.contato && c.contato.email).length);
+  if (cad) return [...new Set(separar(cad.contato.email).concat(separar(cad.contato.outrosEmails || [])))];
   const c = clienteDoEntregas || {};
-  return [...new Set([c.email].concat(Array.isArray(c.emails) ? c.emails : []).map(limpo).filter(e => EMAIL.test(e)))];
+  return [...new Set(separar(c.email).concat(separar(Array.isArray(c.emails) ? c.emails : [])))];
 }
 
 // "2026-10" -> "outubro de 2026"
@@ -179,6 +177,62 @@ const MIME = { pdf: 'application/pdf', xlsx: 'application/vnd.openxmlformats-off
 
 // ctx: { db, getDrive, enviar(dados), clientesAtivos(), assinatura, caixa, log, pedidoId (o solicitacoesEmail/{id}, para a
 // pasta do eContador marcar nele) }. Devolve o que vai no pedido.
+/**
+ * Os PDFs do DP pelo WhatsApp depois do envio (30/11/2026, chave documentosDp de config/whatsapp; desligada, nada; "vai
+ * enviar o arquivo bruto"): um pedido da fila por PDF (o arquivo do Drive, baixado na hora do envio), o primeiro com a
+ * mensagem e os outros com o nome; esperarNoFreio: no limite do chip, o pedido espera na fila em vez de dar erro. Nunca
+ * derruba o envio: devolve { pedidos, para } | { semEnvio } | { erro }. Também o lote do DP (lote-dp.js).
+ * d.arquivos: [{ id (do Drive), nome }]
+ */
+async function avisarDpPeloWhatsapp(db, d) {
+  try {
+    const Z = require('./whatsapp');
+    if (!Z.chavesDoWhatsapp().documentosDp) return { semEnvio: 'a chave Documentos do DP está desligada' };
+    const pdfs = (d.arquivos || []).filter(a => a && a.id && /\.pdf$/i.test(String(a.nome || '')));
+    if (!pdfs.length) return { semEnvio: 'nenhum PDF para mandar (pelo WhatsApp só vai PDF)' };
+    const W = require('./gerado/whatsapp');
+    const pedidos = [];
+    let para = '';
+    let teste = false;
+    for (let k = 0; k < pdfs.length; k++) {
+      const r = await Z.pedirPeloWhatsapp(db, 'documentosDp', {
+        clienteId: d.clienteId, codigo: d.codigo, cliente: d.empresa,
+        // um cumprimento só por cliente no lote (09/12/2026): o primeiro grupo leva o resumo (os meses e o total de PDFs);
+        // os outros grupos do mesmo cliente vão só com a legenda
+        mensagem: (atende, sal) => (k === 0 && !d.semSaudacao
+          ? W.mensagemDoDp({ cliente: d.empresa, competencia: d.competencia, quantos: (d.resumo && d.resumo.quantos) || pdfs.length, competencias: d.resumo && d.resumo.competencias, sal, semEmail: !!d.semEmail }, atende)
+          : W.legendaDoArquivoDoDp(pdfs[k].nome, d.empresa, sal)),
+        extra: { origem: d.origem || 'envio-dp', codigo: String(d.codigo), competencia: d.competencia, arquivoDrive: { id: String(pdfs[k].id), nome: String(pdfs[k].nome) }, esperarNoFreio: true, ordem: k },
+        criadoPor: d.criadoPor || 'robô', criadoPorUid: d.criadoPorUid || '',
+      });
+      if (!r) return { semEnvio: 'o WhatsApp não está ligado nesta máquina' };
+      if (!r.pedido) return r;   // sem WhatsApp no cadastro: o primeiro já diz
+      pedidos.push(r.pedido);
+      para = r.para;
+      teste = !!r.teste;
+    }
+    return { pedidos, para, teste };
+  } catch (err) { return { erro: String(err.message || err).slice(0, 200) }; }
+}
+
+/**
+ * Por que o cliente não pode receber pelo WhatsApp agora ('' = pode): a chave desligada ou o WhatsApp que falta (o do Contato
+ * da empresa no nads; sem ele, o telefone do Entregas: robo/whatsapp.js › telefoneDoCliente).
+ */
+async function motivoSemWhatsapp(db, clienteId, codigo) {
+  const Z = require('./whatsapp');
+  if (!Z.chavesDoWhatsapp().documentosDp) return 'o Envio pelo WhatsApp está desligado em DP › Configurações';
+  const tel = await Z.telefoneDoCliente(db, clienteId, codigo);
+  return require('./gerado/whatsapp').numeroDoWhatsapp(tel) ? '' : 'o cliente está sem WhatsApp com DDD (em Empresas › Contato ou no Entregas)';
+}
+
+/** O id do cliente do Entregas (ativo) pelo código (para o telefone do aviso pelo WhatsApp). */
+function idDoAtivo(ativos, codigo) {
+  let id = '';
+  ativos.forEach(d => { if (!id && String(d.data().codigoOrigem || '').trim() === String(codigo)) id = d.id; });
+  return id;
+}
+
 async function atenderEnvioDp(p, ctx) {
   const { db } = ctx;
   const quem = p.criadoPorUid ? ((await db.collection('usuarios').doc(String(p.criadoPorUid)).get()).data() || {}) : {};
@@ -212,6 +266,19 @@ async function atenderEnvioDp(p, ctx) {
       enviados: vao.map(a => a.n), resumo: vao.length + ' arquivo(s) para a pasta do eContador',
     };
   }
+  // a Entrega do DP = WhatsApp (30/11/2026, o dono: "apenas os que estao marcados nas configuracoes na entrega como
+  // whatsapp recebe via whatsapp"): com a chave documentosDp ligada, os PDFs vão só pelo WhatsApp, no lugar do e-mail
+  const semEmail = require('./whatsapp').chavesDoWhatsapp().documentosDp && /whats/i.test(await EC.entregaDoDp(db, codigo, comp));
+  if (semEmail) {
+    const empresa = EC.nomeDoAtivo(ativos, codigo) || String(p.empresa || '');
+    const whatsapp = await avisarDpPeloWhatsapp(db, { codigo, competencia: comp, empresa, clienteId: idDoAtivo(ativos, codigo), arquivos: vao.map(a => ({ id: a.i, nome: a.n })), criadoPor: p.criadoPor, criadoPorUid: p.criadoPorUid, semEmail: true });
+    if (!whatsapp.pedidos) throw new Error('a Entrega é WhatsApp e não foi pelo WhatsApp: ' + (whatsapp.semEnvio || whatsapp.erro || 'sem motivo'));
+    ctx.log('DP: documentos de', comp, 'de', codigo, empresa, 'pelo WhatsApp (a Entrega; ' + whatsapp.pedidos.length + ' PDF(s) na fila)');
+    return {
+      status: 'enviado', via: 'whatsapp', enviadoEm: new Date().toISOString(), gmailId: '', para: [], assunto: '', whatsapp,
+      enviados: vao.filter(a => /\.pdf$/i.test(a.n)).map(a => a.n), resumo: whatsapp.pedidos.length + ' PDF(s) pelo WhatsApp (a Entrega do cliente)',
+    };
+  }
   const total = vao.reduce((s, a) => s + (a.s || 0), 0);
   if (total > MAX_BYTES) throw new Error('os arquivos passam de 18 MB juntos (' + (total / 1048576).toFixed(1).replace('.', ',') + ' MB); desmarque alguns');
 
@@ -240,11 +307,20 @@ const mimeDe = nome => MIME[(String(nome).match(/\.([a-z0-9]{2,5})$/i) || [, '']
 // O cliente do Entregas (ativo, pelo código) e para quem vai: o e-mail do Cadastro do nads manda (28/10/2026: "quando eu
 // altero no cadastro da empresa o gmail não altera lá no envios"), como o regime; o do Entregas só quando o nads não tem.
 // ativos: o snapshot dos clientes ativos (clientes-cache). Também o lote do DP (lote-dp.js).
+// o nome da empresa no Cadastro do nads: a razão social trocada no nads, senão o nome de sempre
+function clienteDoNads(c) {
+  const trocada = c && c.razaoSocial && typeof c.razaoSocial.atual === 'string' ? c.razaoSocial.atual.trim() : '';
+  return trocada || String((c && c.nome) || '').trim();
+}
+
 async function destinatarios(db, codigo, ativos) {
   let cliente = null;
   ativos.forEach(d => { if (!cliente && String(d.data().codigoOrigem || '').trim() === String(codigo)) cliente = d.data(); });
-  if (!cliente) throw new Error('o cliente ' + codigo + ' não está no cadastro (ou está inativo)');
   const doNads = (await db.collection('cadastro').where('codigo', '==', Number(codigo)).limit(2).get()).docs.map(d => d.data());
+  // fora da lista de clientes ativos do Entregas, mas no Cadastro do nads (30/11/2026: a carta da Aurora, 394 e 395, "não
+  // está no cadastro" enquanto a tela das Cartas, que lê o Cadastro do nads, mostrava a empresa com e-mail): vale o nads
+  if (!cliente && doNads.length === 1) cliente = { nome: clienteDoNads(doNads[0]), codigoOrigem: String(codigo) };
+  if (!cliente) throw new Error('o cliente ' + codigo + ' não está no cadastro (ou está inativo)');
   const para = paraQuem(doNads, cliente);
   if (!para.length) throw new Error('o cliente não tem e-mail no cadastro');
   return { cliente, para };
@@ -313,5 +389,5 @@ async function mandarEmailDoDp(db, { comp, nome, para, anexos }, ctx) {
 module.exports = {
   gravarArquivosDoDp, atenderEnvioDp, destinatarios, mandarEmailDoDp, mimeDe, MAX_BYTES,
   // puras, pro teste
-  competenciaDoDp, arquivosDoDpNaPasta, nomesNoEmail, documentoDoAnexo, escolhidos, doSetorDoDp, tirarOsDeFora, paraQuem, mesPorExtenso, mesesRecentes, mesAnterior, mensagemDoEnvio, MODELO_PADRAO, COLECAO,
+  competenciaDoDp, arquivosDoDpNaPasta, nomesNoEmail, documentoDoAnexo, escolhidos, doSetorDoDp, tirarOsDeFora, paraQuem, mesPorExtenso, mesesRecentes, mesAnterior, mensagemDoEnvio, MODELO_PADRAO, COLECAO, avisarDpPeloWhatsapp, motivoSemWhatsapp, idDoAtivo,
 };

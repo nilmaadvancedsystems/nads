@@ -45,11 +45,22 @@ export function useCorreioDeTarefas() {
   const minhas = uid ? d.daAba(lista, 'minhas', uid) : [];
   // as que outra pessoa delegou para mim (a que eu criei para mim mesmo não precisa de aviso)
   const recebidas = minhas.filter(t => t.criadaPor.uid !== uid);
-  const marca = carregadas && uid ? uid + ':' + recebidas.map(t => t.id).join(',') : '';
+  // as em que me marcaram só para ver (a tarefa em conjunto; 08/12/2026): o aviso uma vez, com a chave própria
+  const marcadas = uid ? lista.filter(t => d.emAberto(t) && d.soVe(t, uid)) : [];
+  const chaves = [...recebidas.map(t => t.id), ...marcadas.map(t => 'c:' + t.id)];
+  const marca = carregadas && uid ? uid + ':' + chaves.join(',') : '';
   useEffect(() => {
     if (!marca) return;
     const ja = avisadas(uid);
-    if (ja === null) { guardar(uid, recebidas.map(t => t.id)); return; }
+    if (ja === null) { guardar(uid, chaves); return; }
+    const vistas = marcadas.filter(t => !ja.includes('c:' + t.id));
+    if (vistas.length) {
+      const titulo = vistas.length === 1 ? 'Tarefa em conjunto' : vistas.length + ' tarefas em conjunto';
+      const texto = vistas.length === 1 ? vistas[0].criadaPor.nome + ' marcou você para ver: "' + curto(vistas[0].titulo) + '"' : 'Marcaram você para ver. Abra Minhas tarefas, no Início.';
+      aviso({ tom: 'info', icone: 'equipe', titulo, texto });
+      notificar(titulo, texto);
+      guardar(uid, [...ja, ...vistas.map(t => 'c:' + t.id)]);
+    }
     const novas = recebidas.filter(t => !ja.includes(t.id));
     if (!novas.length) return;
     const titulo = novas.length === 1 ? 'Tarefa nova para você' : novas.length + ' tarefas novas para você';
@@ -58,7 +69,7 @@ export function useCorreioDeTarefas() {
       : 'De ' + [...new Set(novas.map(t => t.criadaPor.nome))].join(', ') + '. Abra Minhas tarefas, no Início, para ver.';
     aviso({ tom: 'info', icone: 'caixaEntrada', titulo, texto });
     notificar(titulo, texto);
-    guardar(uid, [...ja, ...novas.map(t => t.id)]);
+    guardar(uid, [...ja, ...vistas.map(t => 'c:' + t.id), ...novas.map(t => t.id)]);
   // os ids das recebidas (e quem está) dizem tudo
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [marca]);

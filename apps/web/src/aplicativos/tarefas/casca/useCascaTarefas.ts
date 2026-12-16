@@ -5,7 +5,8 @@ import { useRetorno, type NomeIcone } from '@nads/ui';
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { VERSAO_SISTEMA } from '../../../versao';
-import { aplicacao, aplicacoesDe, BASE, caminhoDaPagina, FERRAMENTAS_DO_FISCAL, type IdAplicacao } from './navegacao';
+import { aplicacao, aplicacoesDe, BASE, caminhoDaPagina, caminhoDoInicio, ehDoPonto, FERRAMENTAS_DO_FISCAL, RELATORIOS_DO_FISCAL, type IdAplicacao } from './navegacao';
+import { useMenuComAbas } from './abasAbertas';
 import { useOperador, type Operador } from './operador';
 import { useAcesso, useTarefasDelegadas } from '../dados/repo';
 import { usePessoal } from '../telas/pessoal/contexto';
@@ -18,6 +19,8 @@ import { aplicarSimulacao, useSaudacaoSimulada } from '../telas/inicio/saudacaoS
 
 export function useCascaTarefas(app: IdAplicacao, pagina: string) {
   const navegar = useNavigate();
+  // o menu ☰ abre cada app numa aba (08/12/2026); as páginas do app continuam na aba dele
+  const menu = useMenuComAbas();
   const { search } = useLocation();
   const { escolher, comLogin, eu } = useOperador();
   const op = useOperador().operador as Operador;
@@ -29,10 +32,12 @@ export function useCascaTarefas(app: IdAplicacao, pagina: string) {
   // a tela "em desenvolvimento", sem abas. O Financeiro também (Vitor, 12/11/2026: "coloca o menu superior") e o DP ("para aumentar o espaço da tabela")
   // o Início novo (só no modo desenvolvedor) também (Vitor, 13/11/2026: "Menu superior abaixo do cabeçalho!")
   const inicioNovo = useNovidade('inicio-novo') && app === 'inicio';
+  const popupDasNotificacoes = useNovidade('notificacoes-no-perfil');
   const comAbas = inicioNovo || app === 'administrativo' || app === 'fiscal' || app === 'financeiro' || app === 'dp' || (app === 'carteira' && (a?.paginas.length ?? 0) > 1);
-  // dentro da aba Ferramentas do Fiscal, as ferramentas ficam na barra lateral
-  const ehFerramenta = (id: string) => FERRAMENTAS_DO_FISCAL.includes(id);
-  const emFerramentas = comAbas && ehFerramenta(pagina);
+  // dentro das abas Ferramentas e Relatórios do Fiscal (02/12/2026), as páginas delas ficam na barra lateral
+  const grupoDa = (id: string): 'ferramentas' | 'relatorios' | 'ponto' | null => (app === 'dp' && ehDoPonto(id) ? 'ponto' : app !== 'fiscal' ? null : FERRAMENTAS_DO_FISCAL.includes(id) ? 'ferramentas' : RELATORIOS_DO_FISCAL.includes(id) ? 'relatorios' : null);
+  const grupoAberto = comAbas ? grupoDa(pagina) : null;
+  const emFerramentas = grupoAberto != null;
   const pessoal = usePessoal();
   const acesso = useAcesso();
   // o modo desenvolvedor (no avatar): só ver, sem alterar (Vitor, 06/10/2026)
@@ -85,13 +90,18 @@ export function useCascaTarefas(app: IdAplicacao, pagina: string) {
       ...LISTAS_DAS_TAREFAS.map(l => ({ id: l.id as string, rotulo: l.rotulo, icone: l.icone as NomeIcone, grupo: 1, ativa: l.id === listaDoInicio, contador: quantas && quantas[l.id] ? String(quantas[l.id]) : undefined })),
       ...(comColaboradores ? [{ id: OUTROS_COLABORADORES.id as string, rotulo: OUTROS_COLABORADORES.rotulo, icone: OUTROS_COLABORADORES.icone as NomeIcone, grupo: 1, ativa: listaDoInicio === OUTROS_COLABORADORES.id, contador: undefined }] : []),
     ]
-      : comAbas && !emFerramentas ? [] : (a?.paginas || []).filter(p => !comAbas || ehFerramenta(p.id)).map(p => ({ id: p.id, rotulo: p.rotulo, icone: p.icone, marca: p.marca === 'fgts' ? p.marca : undefined, grupo: p.secao ? 1 + [...new Set(a?.paginas.map(x => x.secao))].indexOf(p.secao) : 1, titulo: p.secao, ativa: p.id === pagina, travada: !!p.emDesenvolvimento })),
-    paginas: inicioNovo ? ABAS_DO_INICIO.map(x => ({ id: x.id, rotulo: x.rotulo, icone: x.icone as NomeIcone, ativa: x.id === abaDoInicio })) : comAbas ? [
-      ...(a?.paginas || []).filter(p => !ehFerramenta(p.id)).map(p => ({ id: p.id, rotulo: p.rotulo, icone: p.icone as NomeIcone, marca: p.marca === 'fgts' ? undefined : p.marca, ativa: p.id === pagina })),
-      ...(app === 'fiscal' ? [{ id: 'ferramentas', rotulo: 'Ferramentas', icone: 'wrench' as NomeIcone, ativa: emFerramentas }] : []),
+      : comAbas && !emFerramentas ? [] : (a?.paginas || []).filter(p => !comAbas || grupoDa(p.id) === grupoAberto).map(p => ({ id: p.id, rotulo: p.rotulo, icone: p.icone, marca: p.marca === 'fgts' ? p.marca : undefined, grupo: p.secao ? 1 + [...new Set(a?.paginas.map(x => x.secao))].indexOf(p.secao) : 1, titulo: p.secao, ativa: p.id === pagina, travada: !!p.emDesenvolvimento })),
+    // as Notificações saem das abas com o popup da foto de perfil (10/12/2026, a novidade 'chamar-na-mesa'); o Ver todas do popup ainda abre a página
+    paginas: inicioNovo ? ABAS_DO_INICIO.filter(x => !popupDasNotificacoes || x.id !== 'notificacoes' || abaDoInicio === 'notificacoes').map(x => ({ id: x.id, rotulo: x.rotulo, icone: x.icone as NomeIcone, ativa: x.id === abaDoInicio })) : comAbas ? [
+      ...(a?.paginas || []).filter(p => !grupoDa(p.id)).map(p => ({ id: p.id, rotulo: p.rotulo, icone: p.icone as NomeIcone, marca: p.marca === 'fgts' ? undefined : p.marca, ativa: p.id === pagina })),
+      ...(app === 'fiscal' ? [{ id: 'ferramentas', rotulo: 'Ferramentas', icone: 'wrench' as NomeIcone, ativa: grupoAberto === 'ferramentas' },
+        // a aba Relatórios, ao lado da Ferramentas (02/12/2026): as cartas e os papéis para imprimir
+        { id: 'relatorios', rotulo: 'Relatórios', icone: 'printer' as NomeIcone, ativa: grupoAberto === 'relatorios' }] : []),
+      // a aba Ponto do DP (08/12/2026), com as páginas dele na barra lateral
+      ...(app === 'dp' && a?.paginas.some(p => ehDoPonto(p.id)) ? [{ id: 'ponto', rotulo: 'Ponto', icone: 'clock' as NomeIcone, ativa: grupoAberto === 'ponto' }] : []),
     ] : [],
     /** a aba do alto (o Cadastro): a página, mantendo a competência */
-    onPagina: (id: string) => inicioNovo ? navegar(BASE + '/inicio?aba=' + id, { replace: true }) : navegar(caminhoDaPagina(app, id === 'ferramentas' ? FERRAMENTAS_DO_FISCAL[0] : id) + search),
+    onPagina: (id: string) => inicioNovo ? navegar(BASE + '/inicio?aba=' + id, { replace: true }) : navegar(caminhoDaPagina(app, id === 'ferramentas' ? FERRAMENTAS_DO_FISCAL[0] : id === 'relatorios' ? RELATORIOS_DO_FISCAL[0] : id === 'ponto' ? 'ponto-folha' : id) + search),
     // o Início já tem o item dele no alto da gaveta
     // as Configurações saem da lista: ficam no pé da gaveta, só com o ícone da engrenagem (Vitor, 28/10/2026)
     // o Lançatudo sai da gaveta (25/11/2026: "remove o lanca tudo do menu lateral"): ele mora no minimum, como o Extratudo; o link
@@ -109,12 +119,12 @@ export function useCascaTarefas(app: IdAplicacao, pagina: string) {
     configuracoes: aplicacoesDe(op).some(x => x.id === 'cadastro') ? { ativa: app === 'cadastro' } : null,
     /** o botão das Ferramentas, ao lado da engrenagem no pé da gaveta (para todos) */
     ferramentas: { ativa: app === 'ferramentas' },
-    onAplicacao: (id: string) => { const x = aplicacao(id); if (x) navegar(caminhoDaPagina(x.id, x.paginas[0].id)); },
-    inicio: () => navegar(BASE),
+    onAplicacao: (id: string) => { const x = aplicacao(id); if (x) menu.abrir(caminhoDaPagina(x.id, (aplicacoesDe(op).find(y => y.id === id) ?? x).paginas[0].id)); },
+    inicio: () => menu.abrir(caminhoDoInicio(op)),
     /** o Início da gaveta ☰ abre o Início (o mural), seja qual for a tela em que a pessoa escolheu abrir (06/11/2026) */
-    abrirInicio: () => navegar(BASE + '/inicio'),
+    abrirInicio: () => menu.abrir(BASE + '/inicio'),
     /** "Minhas tarefas" no menu do avatar: a página, agora dentro do Início (09/11/2026) */
-    abrirTarefas: () => navegar(caminhoDaPagina('inicio', 'minhas')),
+    abrirTarefas: () => menu.ir(caminhoDaPagina('inicio', 'minhas')),
     trocarPessoa: () => escolher(null),
     /** o perfil no canto do cabeçalho (como o do GitHub): as iniciais, o nome e trocar de pessoa / sair */
     perfil: { nome: op.nome, iniciais: usuarios.iniciais(op.nome), foto: acesso.minhaFoto(), sair: comLogin ? 'Sair da conta' : 'Trocar de pessoa' },

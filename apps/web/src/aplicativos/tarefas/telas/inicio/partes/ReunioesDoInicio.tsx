@@ -3,12 +3,15 @@
 // "+ Adicionar aviso" (Reunião, marcada direto, ou Aviso geral); os outros níveis ficam com Delegar documentos e Nova tarefa.
 // À direita das Notificações, o detalhe da reunião escolhida: o status, quem vai (e quem confirmou), a decisão, a pauta, os
 // arquivos do Problema e da Solução, os comentários e os botões do que a pessoa pode fazer agora (tarefas.reunioes.acoes).
-import { tarefas } from '@nads/core';
+import { useNovidade } from '../../../../../comum/novidades';
+import { tarefas, usuarios } from '@nads/core';
 import { BotaoFechar, CampoData, Icone, Interruptor, MenuSuspenso, useJanela, Vazio } from '@nads/ui';
 import { useRef, useState, type ReactNode } from 'react';
 import { Propriedade } from '../../financeiro/partes/Propriedade';
+import { useAcesso } from '../../../dados/repo';
 import type { useReunioesDoInicio } from '../useReunioesDoInicio';
 import { NovoComunicado } from './NotificacoesDoInicio';
+import { OQueCriar } from './OQueCriar';
 
 type Vm = ReturnType<typeof useReunioesDoInicio>;
 type Item = Vm['lista'][number];
@@ -48,6 +51,7 @@ export function JanelaDeRemarcar({ id, titulo, quando, podeCancelar, vm, fechar 
   // cancelar pergunta se quer anexar um arquivo (24/11/2026): a mesma janela do Finalizar
   const x = vm.lista.find(y => y.id === id);
   if (cancelando && x) return <JanelaDeEncerrar x={x} modo="cancelar" vm={vm} fechar={fechar} />;
+  const separado = useNovidade('notificacoes-no-perfil');
   return (
     <Janela titulo="Não vai dar?" fechar={fechar}
       pe={<>
@@ -55,7 +59,11 @@ export function JanelaDeRemarcar({ id, titulo, quando, podeCancelar, vm, fechar 
         <button type="button" className="btn btn-primary" disabled={!novaData} onClick={() => { void vm.remarcar(id, novaData); fechar(); }}><Icone nome="repeat" />Remarcar</button>
       </>}>
       <div className="registro-props">
-        <Propriedade icone="calendar" rotulo="Reunião"><span><b>{titulo}</b><span className="fraco"> · {quando}</span></span></Propriedade>
+        {/* no dev, o nome e o dia em linhas separadas (Vitor, 10/12/2026: "Separa essas data, ta embolado") */}
+        {separado ? <>
+          <Propriedade icone="list" rotulo="Reunião"><b>{titulo}</b></Propriedade>
+          <Propriedade icone="calendar" rotulo="Marcada para"><span>{quando}</span></Propriedade>
+        </> : <Propriedade icone="calendar" rotulo="Reunião"><span><b>{titulo}</b><span className="fraco"> · {quando}</span></span></Propriedade>}
         <Propriedade icone="repeat" rotulo="Novo dia">
           <span className="ini-reuniao-linha">
             <CampoData rotulo="Novo dia" valor={nova.data} onMudar={v => setNova(n => ({ ...n, data: v }))} />
@@ -118,6 +126,40 @@ export function JanelaDeEncerrar({ x, modo, vm, fechar }: { x: Item; modo: 'fina
 
 /** escolher várias pessoas da equipe (o menu fica aberto; cada clique marca ou desmarca) */
 export function EscolherPessoas({ equipe, escolhidas, alternar, vazio = 'Escolher as pessoas' }: { equipe: readonly Pessoa[]; escolhidas: readonly Pessoa[]; alternar: (p: Pessoa) => void; vazio?: string }) {
+  // no dev, o mesmo seletor da tarefa, com as fotinhas (Vitor, 10/12/2026: "quando for pessoas deixa o seletor de tarefas que tem
+  // as fotinhas, tanto aqui quanto na reuniao")
+  const comFotos = useNovidade('notificacoes-no-perfil');
+  const docs = useAcesso().equipe().docs;
+  if (comFotos) {
+    const foto = (p: Pessoa) => {
+      const f = String(docs[p.uid]?.fotoPerfil || '');
+      return <span className="pessoa-foto" aria-hidden="true">{f ? <img src={f} alt="" /> : usuarios.iniciais(p.nome)}</span>;
+    };
+    const primeiro = (n: string) => n.split(' ')[0];
+    const nomes = escolhidas.map(p => primeiro(p.nome));
+    const rot = escolhidas.length
+      ? <span className="pessoa-escolhida"><span className="pessoas-fotos">{escolhidas.slice(0, 4).map(p => <span key={p.uid}>{foto(p)}</span>)}</span>
+          <span>{nomes.length > 3 ? nomes.slice(0, 3).join(', ') + ' e mais ' + (nomes.length - 3) : nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : escolhidas[0].nome}</span></span>
+      : <span className="pessoa-escolhida fraco">{vazio}</span>;
+    return (
+      <MenuSuspenso rotulo={rot} flutuante className="btn btn-outline pessoa-botao" titulo="As pessoas" dica="Marque uma ou mais pessoas"
+        conteudo={() => (
+          <div className="pessoa-lista" role="listbox" aria-multiselectable="true">
+            {equipe.map(p => {
+              const marcada = escolhidas.some(x => x.uid === p.uid);
+              return (
+                <button key={p.uid} type="button" className="popover-item" role="option" aria-selected={marcada} onClick={() => alternar(p)}>
+                  {foto(p)}
+                  <span className="popover-texto">{p.nome}</span>
+                  {marcada && <Icone nome="check" width={16} height={16} />}
+                </button>
+              );
+            })}
+            {!equipe.length && <p className="hint">Ninguém na equipe.</p>}
+          </div>
+        )} />
+    );
+  }
   const rotulo = escolhidas.length ? (escolhidas.length <= 2 ? escolhidas.map(p => p.nome).join(' e ') : escolhidas.length + ' pessoas') : vazio;
   return (
     <MenuSuspenso rotulo={rotulo} className={'btn btn-ghost registro-escolha' + (escolhidas.length ? '' : ' vazio')} titulo="As pessoas" flutuante largura={260}
@@ -209,25 +251,154 @@ function Solicitacoes({ vm, fechar, escolher }: { vm: Vm; fechar: () => void; es
 }
 
 /** os botões do alto na aba Notificações; null para quem só participa (ficam os de sempre) */
-export function BotoesDasNotificacoes({ vm, escolher }: { vm: Vm; escolher: (id: string) => void }) {
-  const [aberta, setAberta] = useState<'' | 'lista' | 'reuniao' | 'aviso'>('');
+export interface MeuAviso { id: string; titulo: string; quandoFoi: string; por: string; texto: string; fixado: boolean; destino: string; pedeRecebido: boolean; recebidos: string[]; faltam: string[] }
+
+/**
+ * As telas dos avisos e das reuniões (Vitor, 10/12/2026: "faz uma tela que eu consigo acessar avisos ja colocados e que eu consiga
+ * criar um novo… mesma coisa reuniao, coloca tudo ai, inclusiva as solicitacoes"; depois "tem que deixar separado, seniores
+ * solicitam reunioes e apenas diretores e donos que podem publicar avisos"): a dos avisos (só o Diretor e o Dono) e a das reuniões,
+ * com as Solicitações numa aba; a busca, o Novo no alto, e o Editar e o Excluir em cada linha ("tem que ter a opcao de editar e
+ * excluir, nao esquece").
+ */
+interface Mexer { titulo: string; texto: string; salvar: (titulo: string, texto: string) => void; excluir: () => void; tipo: 'aviso' | 'reunião' }
+
+function BotoesDaLinha({ m, abrir }: { m: Mexer; abrir: (m: Mexer, o: 'editar' | 'excluir') => void }) {
+  return (
+    <span className="mural-linha-acoes">
+      <button type="button" className="btn btn-ghost btn-icone" title={'Editar ' + (m.tipo === 'aviso' ? 'o aviso' : 'a reunião')} aria-label="Editar" onClick={() => abrir(m, 'editar')}><Icone nome="lapis" width={15} height={15} /></button>
+      <button type="button" className="btn btn-ghost btn-icone" title={'Excluir ' + (m.tipo === 'aviso' ? 'o aviso' : 'a reunião')} aria-label="Excluir" onClick={() => abrir(m, 'excluir')}><Icone nome="lixeira" width={15} height={15} /></button>
+    </span>
+  );
+}
+
+function EditarOuExcluir({ m, o, fechar }: { m: Mexer; o: 'editar' | 'excluir'; fechar: () => void }) {
+  const [titulo, setTitulo] = useState(m.titulo);
+  const [texto, setTexto] = useState(m.texto);
+  if (o === 'excluir') return (
+    <Janela titulo={m.tipo === 'aviso' ? 'Excluir o aviso' : 'Excluir a reunião'} fechar={fechar} pe={<>
+      <button type="button" className="btn btn-outline" onClick={fechar}>Cancelar</button>
+      <button type="button" className="btn btn-danger" onClick={() => { m.excluir(); fechar(); }}><Icone nome="lixeira" />Excluir</button>
+    </>}>
+      <p>{m.tipo === 'aviso' ? 'O aviso' : 'A reunião'} <b>{m.titulo}</b> sai para todos. Não dá para desfazer.</p>
+    </Janela>
+  );
+  return (
+    <Janela titulo={m.tipo === 'aviso' ? 'Editar o aviso' : 'Editar a reunião'} fechar={fechar} pe={<>
+      <button type="button" className="btn btn-outline" onClick={fechar}>Cancelar</button>
+      <button type="button" className="btn btn-primary" disabled={!titulo.trim() && !texto.trim()} onClick={() => { m.salvar(titulo, texto); fechar(); }}><Icone nome="check" />Salvar</button>
+    </>}>
+      <input className="tdl-janela-titulo" maxLength={120} placeholder="Título" aria-label="Título" value={titulo} onChange={e => setTitulo(e.target.value)} />
+      <textarea className="input mural-editar-texto" rows={6} placeholder="Texto" aria-label="Texto" value={texto} onChange={e => setTexto(e.target.value)} />
+    </Janela>
+  );
+}
+
+function TelaDoMural({ parte, avisos, vm, fechar, escolher, novo, editarAviso, apagarAviso }: {
+  parte: 'avisos' | 'reunioes'; avisos: MeuAviso[]; vm: Vm; fechar: () => void; escolher: (id: string) => void; novo: () => void;
+  editarAviso?: (id: string, titulo: string, texto: string) => void; apagarAviso?: (id: string) => void;
+}) {
+  const [aba, setAba] = useState<'reunioes' | 'solicitacoes'>('reunioes');
+  const [busca, setBusca] = useState('');
+  const [mexendo, setMexendo] = useState<{ m: Mexer; o: 'editar' | 'excluir' } | null>(null);
+  const abrirMexer = (m: Mexer, o: 'editar' | 'excluir') => setMexendo({ m, o });
+  const q = busca.trim().toLowerCase();
+  const passa = (t: string) => !q || t.toLowerCase().includes(q);
+  const listaAvisos = avisos.filter(a => passa(a.titulo + ' ' + a.texto + ' ' + a.por));
+  const reunioes = vm.lista.filter(x => x.origem !== 'pedido' || x.status !== 'em-analise').filter(x => passa(x.titulo + ' ' + x.criadaPor.nome))
+    .sort((a, b) => b.quando.localeCompare(a.quando));
+  const solicitacoes = vm.solicitacoes.filter(x => passa(x.titulo + ' ' + x.criadaPor.nome));
+  const abrir = (id: string) => { escolher(id); fechar(); };
+  const mexerNaReuniao = (x: Item): Mexer => ({ tipo: 'reunião', titulo: x.titulo, texto: x.pauta, salvar: (t, p) => void vm.editar(x.id, t, p), excluir: () => void vm.apagar(x.id) });
+  const LinhaDaReuniao = ({ x }: { x: Item }) => (
+    <li className="mural-linha">
+      <button type="button" className="meus-avisos-linha" onClick={() => abrir(x.id)}>
+        <span className="meus-avisos-topo"><b>{x.fixada && <Icone nome="alfinete" width={13} height={13} />}{x.titulo}</b><SeloDaReuniao x={x} /></span>
+        <span className="hint">{x.quandoTexto}{x.duracaoTexto && ' · ' + x.duracaoTexto} · {x.tipoRotulo}</span>
+        <span className="hint">{x.origem === 'pedido' ? 'Pedida por ' : 'Marcada por '}{x.criadaPor.nome}{x.participantes.length > 0 && ' · com ' + x.participantes.map(p => p.nome.split(' ')[0]).join(', ')}</span>
+        {x.status === 'recusada' && x.observacao && <span className="hint"><b>Justificativa:</b> {x.observacao}</span>}
+      </button>
+      {vm.podeMexer(x) && <BotoesDaLinha m={mexerNaReuniao(x)} abrir={abrirMexer} />}
+    </li>
+  );
+  const ehAviso = parte === 'avisos';
+  return (
+    <Janela titulo={ehAviso ? 'Avisos' : 'Reuniões'} fechar={fechar}>
+      <div className="avisos-tela-topo">
+        <input type="search" className="input" placeholder={ehAviso ? 'Buscar nos avisos' : 'Buscar nas reuniões'} value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar" />
+        <button type="button" className="btn btn-primary" onClick={novo}><Icone nome="plus" />{ehAviso ? 'Novo aviso' : vm.papel === 'pede' ? 'Solicitar reunião' : 'Nova reunião'}</button>
+      </div>
+      {!ehAviso && (
+        <div className="inbox-abas avisos-tela-abas" role="tablist">
+          {([['reunioes', 'Reuniões', 0], ['solicitacoes', 'Solicitações', vm.pendentes]] as const).map(([id, rotulo, n]) => (
+            <button key={id} type="button" role="tab" aria-selected={aba === id} className={'inbox-aba' + (aba === id ? ' on' : '')} onClick={() => setAba(id)}>
+              {rotulo}{n > 0 && <span className="inbox-num">{n}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+      {ehAviso && (listaAvisos.length ? <ul className="meus-avisos">{listaAvisos.map(a => {
+        const total = a.recebidos.length + a.faltam.length;
+        return (
+          <li key={a.id} className="mural-linha">
+            <button type="button" className="meus-avisos-linha" onClick={() => abrir(a.id)}>
+              <span className="meus-avisos-topo"><b>{a.fixado && <Icone nome="alfinete" width={13} height={13} />}{a.titulo}</b><span className="hint">{a.quandoFoi}</span></span>
+              <span className="hint">{a.por} · {a.destino}</span>
+              {a.pedeRecebido && total > 0 && (
+                <span className="meus-avisos-recebido">
+                  <span className="meus-avisos-barra"><i style={{ width: Math.round((a.recebidos.length / total) * 100) + '%' }} /></span>
+                  <span>{a.recebidos.length} de {total} marcaram o Recebido{a.faltam.length ? ' · falta' + (a.faltam.length === 1 ? ' ' : 'm ') + a.faltam.slice(0, 4).join(', ') + (a.faltam.length > 4 ? ' e mais ' + (a.faltam.length - 4) : '') : ''}</span>
+                </span>
+              )}
+            </button>
+            {editarAviso && apagarAviso && <BotoesDaLinha abrir={abrirMexer} m={{ tipo: 'aviso', titulo: a.titulo, texto: a.texto, salvar: (t, x) => editarAviso(a.id, t, x), excluir: () => apagarAviso(a.id) }} />}
+          </li>
+        );
+      })}</ul> : <Vazio compacto icone="mensagem" titulo={q ? 'Nenhum aviso com essa busca' : 'Nenhum aviso publicado'} />)}
+      {!ehAviso && aba === 'reunioes' && (reunioes.length ? <ul className="meus-avisos">{reunioes.map(x => <LinhaDaReuniao key={x.id} x={x} />)}</ul>
+        : <Vazio compacto icone="calendar" titulo={q ? 'Nenhuma reunião com essa busca' : 'Nenhuma reunião'} />)}
+      {!ehAviso && aba === 'solicitacoes' && (solicitacoes.length ? <ul className="meus-avisos">{solicitacoes.map(x => <LinhaDaReuniao key={x.id} x={x} />)}</ul>
+        : <Vazio compacto icone="caixaEntrada" titulo={vm.papel === 'aprova' ? 'Nenhuma reunião esperando a decisão' : 'Você ainda não pediu reunião'} />)}
+      {mexendo && <EditarOuExcluir m={mexendo.m} o={mexendo.o} fechar={() => setMexendo(null)} />}
+    </Janela>
+  );
+}
+
+export function BotoesDasNotificacoes({ vm, escolher, discreto = false, meusAvisos, editarAviso, apagarAviso }: { vm: Vm; escolher: (id: string) => void; discreto?: boolean; meusAvisos?: MeuAviso[]; editarAviso?: (id: string, titulo: string, texto: string) => void; apagarAviso?: (id: string) => void }) {
+  const [aberta, setAberta] = useState<'' | 'lista' | 'reuniao' | 'aviso' | 'escolher' | 'avisos' | 'reunioes'>('');
   const fechar = () => setAberta('');
   if (vm.papel === 'participa') return null;
   return (
     <>
+      {discreto && meusAvisos ? <>
+        {/* no Painel, separados (10/12/2026): os avisos só o Diretor e o Dono publicam; as reuniões, com as solicitações, todos que pedem ou marcam */}
+        {vm.papel === 'aprova' && <button type="button" className="btn btn-outline" onClick={() => setAberta('avisos')}><Icone nome="mensagem" />Avisos</button>}
+        <button type="button" className="btn btn-outline" onClick={() => setAberta('reunioes')}>
+          <Icone nome="calendar" />Reuniões{vm.pendentes > 0 && <span className="tdl-aba-qtd">{vm.pendentes}</span>}
+        </button>
+      </> : <>
       <button type="button" className="btn btn-outline" onClick={() => setAberta('lista')}>
         <Icone nome="caixaEntrada" />Solicitações{vm.pendentes > 0 && <span className="tdl-aba-qtd">{vm.pendentes}</span>}
       </button>
       {vm.papel === 'pede'
-        ? <button type="button" className="btn btn-primary" onClick={() => setAberta('reuniao')}><Icone nome="plus" />Solicitar reunião</button>
-        : <MenuSuspenso rotulo="Adicionar aviso" icone="plus" className="btn btn-primary" direita largura={220} titulo="Adicionar aviso"
+        ? <button type="button" className={'btn ' + (discreto ? 'btn-outline' : 'btn-primary')} onClick={() => setAberta('reuniao')}><Icone nome="plus" />Solicitar reunião</button>
+        : discreto
+          ? <button type="button" className="btn btn-outline" onClick={() => setAberta('escolher')}><Icone nome="plus" />Adicionar aviso</button>
+          : <MenuSuspenso rotulo="Adicionar aviso" icone="plus" className={'btn ' + (discreto ? 'btn-outline' : 'btn-primary')} direita largura={220} titulo="Adicionar aviso"
             itens={[
               { rotulo: 'Reunião', icone: 'calendar', onClick: () => setAberta('reuniao') },
               { rotulo: 'Aviso geral', icone: 'alert', onClick: () => setAberta('aviso') },
             ]} />}
+      </>}
       {aberta === 'lista' && <Solicitacoes vm={vm} fechar={fechar} escolher={escolher} />}
+      {aberta === 'avisos' && meusAvisos && <TelaDoMural parte="avisos" avisos={meusAvisos} vm={vm} fechar={fechar} escolher={escolher} novo={() => setAberta('aviso')} editarAviso={editarAviso} apagarAviso={apagarAviso} />}
+      {aberta === 'reunioes' && <TelaDoMural parte="reunioes" avisos={[]} vm={vm} fechar={fechar} escolher={escolher} novo={() => setAberta('reuniao')} />}
       {aberta === 'reuniao' && <NovaReuniao vm={vm} fechar={fechar} />}
       {aberta === 'aviso' && <NovoComunicado tipo="aviso" fechar={fechar} />}
+      {/* no Painel, a mesma janela do Nova tarefa (Vitor, 10/12/2026: "mesma cara de popup de nova tarefa") */}
+      {aberta === 'escolher' && <OQueCriar<'reuniao' | 'aviso'> rotulo="O que você quer avisar?" semDestaque fechar={fechar} escolher={o => setAberta(o)} opcoes={[
+        { id: 'reuniao', icone: 'calendar', titulo: 'Reunião', quando: 'Marcar uma reunião com a equipe ou com algumas pessoas.' },
+        { id: 'aviso', icone: 'alert', titulo: 'Aviso geral', quando: 'Um comunicado para todos do escritório lerem.' },
+      ]} />}
     </>
   );
 }
@@ -255,6 +426,8 @@ function Arquivo({ x, vm, qual, rotulo }: { x: Item; vm: Vm; qual: 'problema' | 
 
 /** o detalhe da reunião escolhida, com as ações de quem está vendo */
 export function DetalheDaReuniao({ x, vm }: { x: Item; vm: Vm }) {
+  const pinDev = useNovidade('notificacoes-no-perfil');
+  const soConfirmar = useNovidade('notificacoes-no-perfil');
   // o Finalizar e o Cancelar abrem a janela que pergunta pelos arquivos (24/11/2026)
   const [encerrando, setEncerrando] = useState<'finalizar' | 'cancelar' | null>(null);
   const [obs, setObs] = useState('');
@@ -309,9 +482,15 @@ export function DetalheDaReuniao({ x, vm }: { x: Item; vm: Vm }) {
         )}
         {pode('confirmar') && (
           <div className="ini-reuniao-linha">
+            {/* no dev, só o Confirmar (Vitor, 10/12/2026: "deixa apenas um botao de confirmar") */}
+            {soConfirmar ? <>
+              <span>{x.minhaPresenca ? 'Presença confirmada.' : 'Confirme a sua presença.'}</span>
+              {!x.minhaPresenca && <button type="button" className="btn btn-primary" onClick={() => void vm.confirmar(x.id, true)}><Icone nome="check" />Confirmar presença</button>}
+            </> : <>
             <span>Você vai?{x.minhaPresenca != null && <span className="fraco"> (respondeu: {x.minhaPresenca ? 'vou' : 'não vou'})</span>}</span>
             <button type="button" className={'btn ' + (x.minhaPresenca === true ? 'btn-primary' : 'btn-outline')} onClick={() => void vm.confirmar(x.id, true)}><Icone nome="check" />Vou</button>
             <button type="button" className={'btn ' + (x.minhaPresenca === false ? 'btn-primary' : 'btn-outline')} onClick={() => void vm.confirmar(x.id, false)}><Icone nome="x" />Não vou</button>
+            </>}
           </div>
         )}
         {pode('revisar') && (
@@ -339,7 +518,7 @@ export function DetalheDaReuniao({ x, vm }: { x: Item; vm: Vm }) {
         {pode('fixar') && (
           <div className="ini-reuniao-linha">
             <span>{x.fixada ? 'Fixada no Painel: quem foi convidado vê o card e baixa os arquivos.' : 'Fixar no Painel, para quem foi convidado ter os arquivos à mão.'}</span>
-            <button type="button" className={'btn ' + (x.fixada ? 'btn-outline' : 'btn-primary')} onClick={() => void vm.fixar(x.id, !x.fixada)}><Icone nome="mapaPin" />{x.fixada ? 'Tirar do Painel' : 'Fixar no Painel'}</button>
+            <button type="button" className={'btn ' + (x.fixada ? 'btn-outline' : 'btn-primary')} onClick={() => void vm.fixar(x.id, !x.fixada)}><Icone nome={pinDev ? 'alfinete' : 'mapaPin'} />{x.fixada ? 'Tirar do Painel' : 'Fixar no Painel'}</button>
           </div>
         )}
         {pode('cancelar') && (

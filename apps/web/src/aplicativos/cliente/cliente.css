@@ -2427,8 +2427,8 @@ html.cli-tut-aberto::-webkit-scrollbar,html.cli-tut-aberto body::-webkit-scrollb
 /* (24/11/2026: "esse valor fica escondido na lgpd") a janela cabe na tela: o título e o Concordo ficam à vista e só o texto
    rola por dentro (antes, em tela baixa, a janela passava da tela e o título sumia em cima) */
 .modal.modal-centro:has(.cli-politica){display:flex;flex-direction:column;max-height:calc(100dvh - 32px);}
-.modal.modal-centro:has(.cli-politica) > *{flex:none;}
-.modal.modal-centro:has(.cli-politica) > :has(.cli-politica){flex:1 1 auto;min-height:0;display:flex;flex-direction:column;}
+/* (10/12/2026) sem "> *": o :has() com qualquer elemento no fim fazia o navegador refazer a página inteira a cada mudança */
+.modal.modal-centro:has(.cli-politica) > :is(h3,p,.modal-actions){flex:none;}
 .modal.modal-centro:has(.cli-politica) .cli-politica{flex:1 1 auto;min-height:0;max-height:none;}
 .cli-politica h4{margin:0 0 2px;font-size:14px;}
 .cli-politica p{margin:0;font-size:13.5px;line-height:1.5;color:var(--ink-muted);}
@@ -2500,4 +2500,181 @@ html.cli-tut-aberto::-webkit-scrollbar,html.cli-tut-aberto body::-webkit-scrollb
   .cli-app .cli-contato-destaque .cli-contato-txt{flex:none;align-items:center;}
   .cli-app .cli-contato-destaque .cli-acoes{display:flex;justify-content:center;width:100%;gap:8px;}
   .cli-app .cli-contato-destaque .cli-acoes > *{flex:1 1 0;justify-content:center;}
+}
+
+/* ═══ O Cristal na Área do Cliente (01/12/2026: "aplica isso na área do cliente", "Visual único") ═══
+   A Área vem sempre no visual Cristal (dados/aparencia.ts): as janelas, os menus, os cartões e os botões seguem o do nads
+   (estilo/nads.css, "O visual Cristal"); aqui, o vidro nas peças próprias da Área: a barra de cima (presa no alto, a página
+   rola por baixo), a barra lateral, a janela dos arquivos, a busca e o balão do tutorial. Com o OLED, o preto puro de
+   sempre (as regras do OLED, acima, valem por cima destas). */
+html[data-visual="cristal"]{
+  .cli-app .cli-topo{background:transparent;border-bottom-color:var(--vidro-linha);box-shadow:none;isolation:isolate;}
+  .cli-app .cli-topo::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:var(--vidro-reflexo), var(--vidro-barra);
+    -webkit-backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao));backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao));}
+  .cli-app .cli-lateral{background:var(--vidro-reflexo), var(--vidro-gaveta);border-right-color:var(--vidro-linha);
+    -webkit-backdrop-filter:blur(28px) saturate(var(--vidro-saturacao));backdrop-filter:blur(28px) saturate(var(--vidro-saturacao));}
+  /* a janela dos arquivos e a busca: o mesmo vidro das janelas do nads */
+  .cli-arquivo-janela,.cli-app.cli-busca-janela{position:relative;isolation:isolate;background:transparent;border-color:transparent;border-radius:var(--vidro-canto);box-shadow:var(--vidro-sombra);}
+  .cli-arquivo-janela::before,.cli-app.cli-busca-janela::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+    background:var(--vidro-reflexo), var(--vidro-regular);box-shadow:var(--vidro-espessura);
+    -webkit-backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade));
+    backdrop-filter:blur(var(--vidro-desfoque)) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade));}
+  .cli-arquivo-janela::after,.cli-app.cli-busca-janela::after{content:"";position:absolute;inset:0;z-index:5;border-radius:inherit;pointer-events:none;padding:1px;background:var(--vidro-aro);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+    mask:linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);}
+  .cli-arquivo-fundo{-webkit-backdrop-filter:none;backdrop-filter:none;}
+  /* o balão do tutorial: vidro regular, com o véu de trás sem desfoque */
+  .cli-tut-balao{background:var(--vidro-regular);border-color:transparent;
+    -webkit-backdrop-filter:blur(22px) saturate(var(--vidro-saturacao));backdrop-filter:blur(22px) saturate(var(--vidro-saturacao));
+    box-shadow:var(--vidro-sombra), inset 0 0 0 1px light-dark(rgba(255,255,255,.7), rgba(255,255,255,.10)), inset 0 1px 0 light-dark(rgba(255,255,255,.95), rgba(255,255,255,.14));}
+  .cli-tut-fundo{-webkit-backdrop-filter:none;backdrop-filter:none;}
+  @media (max-width:640px){.cli-arquivo-janela{border-radius:0;}}
+  /* no computador, a barra lateral flutua: o painel de vidro solto da borda, como a barra lateral do macOS novo (Apple: as
+     barras laterais "flutuam" na camada de vidro); o conteúdo se afasta na mesma medida */
+  @media (min-width:768px){
+    .cli-app .cli-lateral{top:10px;left:10px;bottom:10px;border:0;border-radius:20px;
+      box-shadow:var(--vidro-sombra), inset 0 0 0 1px light-dark(rgba(255,255,255,.7), rgba(255,255,255,.08)), inset 0 1px 0 light-dark(rgba(255,255,255,.95), rgba(255,255,255,.12));}
+    .cli-app .cli-corpo{padding-left:284px;}
+    .cli-app.cli-recolhida .cli-corpo{padding-left:84px;}
+  }
+  /* a barra de abas do celular: a cápsula de vidro solta da borda, como a barra de abas do iPhone (iOS 26) */
+  @media (max-width:767px){
+    .cli-app .cli-abas-baixo{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));padding:6px;border:0;border-radius:30px;
+      background:var(--vidro-reflexo), var(--vidro-menu);
+      -webkit-backdrop-filter:blur(22px) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade));backdrop-filter:blur(22px) saturate(var(--vidro-saturacao)) brightness(var(--vidro-claridade));
+      box-shadow:var(--vidro-sombra), inset 0 0 0 1px light-dark(rgba(255,255,255,.7), rgba(255,255,255,.10)), inset 0 1px 0 light-dark(rgba(255,255,255,.95), rgba(255,255,255,.14));}
+    .cli-app .cli-aba-baixo{border-radius:24px;}
+    .cli-app .cli-aba-baixo-conta{box-shadow:none;}
+    .cli-app .cli-main{padding-bottom:calc(108px + env(safe-area-inset-bottom));}
+  }
+  /* ─── a mesma família de controles (01/12/2026: "pode mexer na ui pra ficar mais condizente") ───
+     As três "abas" da Área (as segmentadas do RH e do Faturamento, as fichas Ativos/Inativos e as sublinhadas das
+     Solicitações) viram o controle segmentado da Apple: a cápsula com o item escolhido numa pílula neutra levantada (sem o
+     realce vermelho); os botões, a busca e o "Nova solicitação" em cápsula, como os controles do iPhone. */
+  .cli-app :is(.cli-fat-abas,.cli-sol-filtros,.cli-sc-filtros){gap:2px;padding:3px;border:1px solid var(--vidro-linha);border-radius:999px;
+    background:light-dark(rgba(31,35,40,.05), rgba(255,255,255,.05));}
+  .cli-app .cli-sol-filtros{align-self:flex-start;margin:4px 4px 10px;width:max-content;max-width:calc(100% - 8px);}
+  .cli-app .cli-sc-filtros{margin:10px 10px 4px;width:max-content;max-width:calc(100% - 20px);}
+  .cli-app .cli-reg-equipe-topo .cli-sol-filtros{margin:0;}
+  .cli-app :is(.cli-fat-aba,.cli-sol-filtro,.cli-sc-filtro){height:30px;padding:0 14px;border-radius:999px;font-size:13px;font-weight:500;color:var(--ink-muted);}
+  .cli-app :is(.cli-fat-aba,.cli-sol-filtro,.cli-sc-filtro):hover:not(.ativa):not(.ativo){background:light-dark(rgba(31,35,40,.05), rgba(255,255,255,.06));color:var(--ink);}
+  /* o escolhido como no seletor de abas do nads (01/12/2026: "eu gostei dessas seleções aqui"): a pílula da cor do cartão,
+     com o contorno fino e o brilho em cima */
+  .cli-app :is(.cli-fat-aba.ativa,.cli-sol-filtro.ativo,.cli-sc-filtro.ativo){color:var(--ink);font-weight:600;background:light-dark(#fff, var(--surface));
+    box-shadow:inset 0 0 0 1px light-dark(rgba(31,35,40,.10), rgba(255,255,255,.10)), 0 1px 2px light-dark(rgba(31,35,40,.12), rgba(0,0,0,.45)), inset 0 1px 0 light-dark(rgba(255,255,255,.9), rgba(255,255,255,.08));}
+  .cli-app .cli-fat-aba.ativa svg{color:var(--ink);}
+  .cli-app .cli-sc-filtro.ativo::after{display:none;}
+  .cli-app .cli-sol-filtro.ativo b{background:light-dark(rgba(31,35,40,.10), rgba(255,255,255,.16));color:var(--ink);}
+  /* botões e busca em cápsula */
+  .cli-app :is(.btn,.cli-busca-topo){border-radius:999px;}
+  .cli-app .cli-topo :is(.icon-btn,.cli-sino){border-radius:999px;}
+  /* os cartões da Área, os cantos da mesma família das janelas */
+  .cli-app .card{border-radius:16px;}
+  @media (max-width:560px){.cli-app .cli-fat-abas{width:auto;}}
+  /* o segmentado das Solicitações cabe no painel estreito */
+  .cli-app .cli-sc-filtro{padding:0 10px;font-size:12.5px;}
+  /* (02/12/2026: o "Concluídas 1" saía cortado na borda) as quatro dividem a largura do painel, sem rolar para o lado */
+  .cli-app .cli-sc-filtros{width:auto;overflow:visible;}
+  .cli-app .cli-sc-filtro{flex:1 1 auto;min-width:0;justify-content:center;gap:5px;padding:0 8px;}
+  /* sem a luz ambiente colorida (01/12/2026: "erro de cor": o brilho da cor do nads, realçado pelo vidro, deixava a barra de
+     cima e a lateral num marrom avermelhado); o fundo de sempre */
+  /* a barra de cima no tom do fundo (01/12/2026: "a parte de cima com a Personaly Company ... tá estranho"): sem a faixa mais
+     escura e sem a linha de baixo, que paravam na lateral flutuante e faziam uma emenda; fica só o desfoque quando o
+     conteúdo passa por baixo (o "scroll edge" da Apple) */
+  .cli-app .cli-topo{border-bottom-color:transparent;}
+  .cli-app .cli-topo::before{background:color-mix(in srgb, var(--bg) 80%, transparent);
+    -webkit-mask-image:linear-gradient(to bottom, #000 70%, transparent);mask-image:linear-gradient(to bottom, #000 70%, transparent);}
+  /* o quadrinho da empresa: sem o aro branco grosso; o logo ocupa o quadrinho, com o contorno fino */
+  .cli-app .cli-empresa-ico{border-color:var(--vidro-linha);border-radius:10px;}
+  .cli-app .cli-empresa-logo{padding:0;}
+}
+
+/* ═══ As animações no computador (01/12/2026: "quero que se a pessoa tá no PC tenha algumas animações") ═══
+   Com o nível Parciais (dados/aparencia.ts liga no computador), os cartões de cada tela entram em sequência: sobem um
+   pouco e aparecem, um depois do outro. O nads desliga as animações de CSS no Parciais; estas valem só aqui. */
+@keyframes cli-surge{from{opacity:0;transform:translateY(10px) scale(.985);}to{opacity:1;transform:none;}}
+@media (min-width:1024px) and (prefers-reduced-motion:no-preference){
+  html[data-animacoes=parciais] .cli-app .cli-main > *,
+  html[data-animacoes=parciais] .cli-app .cli-main :is(.cli-coluna,.cli-numeros,.cli-duas,.cli-tres,.cli-iguais) > *{
+    animation:cli-surge .5s cubic-bezier(.2,.8,.2,1) both !important;}
+  html[data-animacoes=parciais] .cli-app .cli-main > :nth-child(2),html[data-animacoes=parciais] .cli-app .cli-main :is(.cli-coluna,.cli-numeros,.cli-duas,.cli-tres,.cli-iguais) > :nth-child(2){animation-delay:.05s !important;}
+  html[data-animacoes=parciais] .cli-app .cli-main > :nth-child(3),html[data-animacoes=parciais] .cli-app .cli-main :is(.cli-coluna,.cli-numeros,.cli-duas,.cli-tres,.cli-iguais) > :nth-child(3){animation-delay:.1s !important;}
+  html[data-animacoes=parciais] .cli-app .cli-main > :nth-child(4),html[data-animacoes=parciais] .cli-app .cli-main :is(.cli-coluna,.cli-numeros,.cli-duas,.cli-tres,.cli-iguais) > :nth-child(4){animation-delay:.15s !important;}
+  html[data-animacoes=parciais] .cli-app .cli-main > :nth-child(n+5),html[data-animacoes=parciais] .cli-app .cli-main :is(.cli-coluna,.cli-numeros,.cli-duas,.cli-tres,.cli-iguais) > :nth-child(n+5){animation-delay:.2s !important;}
+  /* o passar do mouse: o cartão e as linhas reagem com suavidade */
+  html[data-animacoes=parciais] .cli-app :is(.card,.btn,.cli-sc-item,.cli-menu button,.cli-fat-aba,.cli-sol-filtro,.cli-sc-filtro){
+    transition:background-color .18s ease, box-shadow .2s ease, transform .2s ease, color .18s ease !important;}
+  html[data-animacoes=parciais] .cli-app .btn:active{transform:scale(.97);}
+}
+
+
+/* o modo de Natal (02/12/2026: "aplica o modo de Natal na área do cliente"): as cores vêm do nads (a classe natal no <html>,
+   dados/aparencia.ts); a neve cai por trás do conteúdo, como no nads: o fundo da Área fica no <body> (o mesmo tom), para o
+   fundo próprio dela não cobrir os flocos. No OLED, o preto puro de sempre. */
+html.natal:not([data-oled]) .cli-app.cli-raiz{background:transparent;}
+html.natal:not([data-oled]) body{background:var(--bg);}
+/* mais natalino (02/12/2026: "deixa mais natalino"): a linha fina vermelha e verde embaixo da barra de cima, de onde pende o
+   pisca-pisca (o mesmo do nads), e o trenó passando de vez em quando no alto */
+html.natal .cli-app .cli-topo::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;pointer-events:none;z-index:1;opacity:.85;
+  background:repeating-linear-gradient(90deg, var(--natal-linha-vermelha) 0 40px, var(--natal-linha-verde) 40px 80px);}
+/* o nome da empresa na barra de cima nunca quebra letra por letra (02/12/2026: em ~800 px de largura, com a lateral flutuante,
+   ele ficava espremido na vertical): uma linha só, com reticências, e o bloco encolhe antes da busca */
+.cli-app .cli-topo-esq{flex:1 1 220px;min-width:140px;}
+.cli-app .cli-topo-dir{min-width:0;flex:0 1 auto;}
+.cli-app .cli-topo .cli-busca-topo{min-width:0;flex:0 1 240px;}
+.cli-app .cli-topo .cli-empresa-troca,.cli-app .cli-topo .cli-empresa{min-width:0;max-width:100%;}
+.cli-app .cli-topo .cli-empresa-txt{min-width:0;}
+.cli-app .cli-topo .cli-empresa-txt :is(b,span,small){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* mais enfeites de Natal na Área (02/12/2026: "quero que fique melhor em todos os aspectos"):
+   - a neve acumulada no alto de cada cartão (os montinhos irregulares das tabelas do nads), sem cobrir o conteúdo;
+   - o gorrinho de Papai Noel inclinado sobre o quadrinho da empresa, na barra de cima;
+   - a arvorezinha antes do nome das seções da barra lateral. */
+html.natal .cli-app .cli-main .card{position:relative;}
+html.natal .cli-app .cli-main .card::after{content:"";position:absolute;left:10px;right:10px;top:-2px;height:9px;z-index:3;pointer-events:none;
+  border-radius:9px 9px 0 0;background:var(--natal-neve-fundo);background-repeat:repeat-x;background-size:var(--natal-neve-tamanho);
+  background-position:var(--natal-neve-posicao);opacity:.9;}
+html.natal .cli-app .cli-topo :is(.cli-empresa-troca,.cli-empresa){position:relative;}
+html.natal .cli-app .cli-topo :is(.cli-empresa-troca,.cli-empresa)::before{content:"";position:absolute;left:-4px;top:-9px;width:22px;height:18px;
+  transform:rotate(-24deg);pointer-events:none;z-index:2;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 20'%3E%3Cpath d='M4 15C6 7 11 2 18 3c-2 3-1 6 1 10Z' fill='%23D42A3A' stroke='%237A0F1C' stroke-width='.7'/%3E%3Crect x='2' y='13.4' width='19' height='4.6' rx='2.3' fill='%23fff'/%3E%3Ccircle cx='19' cy='3.6' r='2.6' fill='%23fff'/%3E%3C/svg%3E") center/contain no-repeat;}
+html.natal .cli-app .cli-lateral .subnav-title::before{content:"";display:inline-block;width:11px;height:11px;margin:0 6px -1px 0;
+  background:var(--natal-arvore) center/contain no-repeat;}
+/* a faixa de Natal no alto da tela (02/12/2026, como a contagem do evento de fim de ano do Discord): a frase do dia
+   (comum/natal.ts) numa cápsula de vidro com a borda vermelha e verde; tocar faz nevar (rajadaDeNeve). Só com o tema ligado */
+.cli-app .cli-natal-faixa{display:none;}
+html.natal .cli-app .cli-natal-faixa{display:inline-flex;align-items:center;gap:10px;align-self:flex-start;padding:6px 14px 6px 8px;border-radius:999px;
+  border:1px solid var(--vidro-linha, var(--border));background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;
+  box-shadow:0 1px 2px light-dark(rgba(31,35,40,.08), rgba(0,0,0,.4)), inset 0 1px 0 light-dark(rgba(255,255,255,.9), rgba(255,255,255,.05));}
+html.natal .cli-app .cli-natal-faixa:hover{border-color:light-dark(rgba(31,35,40,.18), rgba(255,255,255,.16));}
+/* a arvorezinha do tema (o mesmo desenho do nads) num círculo verde-claro, com a bolinha dourada piscando de leve */
+html.natal .cli-app .cli-natal-faixa-arvore{position:relative;display:inline-flex;flex:none;width:26px;height:26px;border-radius:50%;font-size:0;
+  background:var(--natal-arvore) center/16px 16px no-repeat, light-dark(#E4F3E9, #1F8A4726);}
+html.natal .cli-app .cli-natal-faixa-arvore::after{content:"";position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:#F5C451;
+  box-shadow:0 0 6px #F5C451;animation:natal-cintila 2.4s ease-in-out infinite !important;}
+/* a chave do tema de Natal em Aparência */
+.cli-app .cli-aparencia-natal{display:flex;align-items:center;gap:8px;width:100%;margin-top:6px;padding:7px 10px;border:0;border-radius:10px;background:none;
+  color:var(--ink);font:inherit;font-size:13px;cursor:pointer;}
+.cli-app .cli-aparencia-natal:hover{background:light-dark(rgba(31,35,40,.05), rgba(255,255,255,.06));}
+.cli-app .cli-aparencia-natal-chave{position:relative;flex:none;width:30px;height:18px;margin-left:auto;border-radius:999px;background:var(--surface-3);transition:background-color .2s;}
+.cli-app .cli-aparencia-natal-chave::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:transform .2s;}
+.cli-app .cli-aparencia-natal.ligado .cli-aparencia-natal-chave{background:var(--natal-verde, #1F8A47);}
+.cli-app .cli-aparencia-natal.ligado .cli-aparencia-natal-chave::after{transform:translateX(12px);}
+.cli-app .cli-aparencia.recolhida .cli-aparencia-natal{justify-content:center;padding:7px 0;}
+
+
+/* o registro em passos (02/12/2026: "nao gostei de como ficou a parte de registro"; "Em passos"): a barra no alto, um passo
+   de cada vez e o Voltar/Continuar embaixo */
+.cli-app .cli-pa-passos{display:flex;gap:6px;margin:2px 0 6px;padding:0;list-style:none;counter-reset:none;}
+.cli-app .cli-pa-passos li{flex:1 1 0;min-width:0;}
+.cli-app .cli-pa-passos button{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:0;border-bottom:2px solid var(--cli-linha);background:none;color:var(--ink-muted);font:inherit;font-size:13px;font-weight:600;text-align:left;cursor:pointer;}
+.cli-app .cli-pa-passos button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cli-app .cli-pa-passos i{display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--surface-3);color:var(--ink-muted);font-style:normal;font-size:12px;font-weight:700;}
+.cli-app .cli-pa-passos li.pronto i{background:var(--success-soft);color:var(--success-ink);}
+.cli-app .cli-pa-passos li.agora button{border-bottom-color:var(--accent);color:var(--ink);}
+.cli-app .cli-pa-passos li.agora i{background:var(--accent);color:#fff;}
+.cli-app .cli-pa-passos button:hover{color:var(--ink);}
+.cli-app .cli-pa-navegar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;padding-top:12px;border-top:1px solid var(--cli-linha);}
+.cli-app .cli-pa-navegar .hint{margin:0;}
+@media (max-width:640px){
+  .cli-app .cli-pa-passos button span{display:none;}
+  .cli-app .cli-pa-passos li.agora button span{display:inline;}
 }

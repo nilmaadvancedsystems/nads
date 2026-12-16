@@ -4,12 +4,13 @@ import type { empresas, entregas, tarefas, usuarios } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { RepoAcesso } from './acesso';
-import { repoDeBoletos, assinarRegimesDoEntregas, bancosDoEntregas, contatosDoEntregas, dadosDaEmpresaNoEntregas, versaoDosRegimesDoEntregas, gravarLeituraDoRobo, ouvirLeituraDoRobo, repoDaAreaCliente, repoDeAcesso, repoDoCadastro, repoDoDrive, repoDoGmail, repoDaSaude, repoDoPainelRobo, repoDaIA, repoDeFeedback, repoDeAvisos, repoDeReunioes, repoDasEntradas, assinarTesteDasEntradas, versaoDoTesteDasEntradas, testeDasEntradasLigado, ligarTesteDasEntradas, repoDeUso, repoDeParcelamentos, repoDeCategoriasDp, repoDoControleTributos, repoDoControleContabil, repoDoFatorR, repoDeLegislacaoDp, repoDoArquivoFisico, repoDoLcdpr, repoDoLancatudo, repoDoArquivador, repoDosAgentes, repoDoFgts, repoDoAlterdata, repoDeEnviosDp, repoDoLoteDp, repoDoLoteFiscal, repoDasCartasDoFiscal, repoDeNfse, repoDoCaixa, repoDeHonorarios, repoDeContasPagar, repoDoSieg, repoPessoal, repoDoCofre, repoDeTarefasDelegadas, assinarTesteDoInicio, versaoDoTesteDoInicio, testeDoInicioLigado, ligarTesteDoInicio, agindoComoNoTeste, agirComoNoTeste, perfisFicticios, mudarPerfilFicticio, repoDaCarteira, assinarTesteDaCarteira, versaoDoTesteDaCarteira, testeDaCarteiraLigado, ligarTesteDaCarteira, repoDosInsights, repoDaConfigSci, repoDosPlanosSci, repoDoRhNet } from './fonte';
+import { repoDeBoletos, repoDaForestry, assinarRegimesDoEntregas, bancosDoEntregas, contatosDoEntregas, dadosDaEmpresaNoEntregas, versaoDosRegimesDoEntregas, gravarLeituraDoRobo, ouvirLeituraDoRobo, repoDaAreaCliente, repoDeAcesso, repoDoCadastro, repoDoDrive, repoDoGmail, repoDaSaude, repoDoPainelRobo, repoDaIA, repoDeFeedback, repoDeAvisos, repoDeReunioes, repoDasEntradas, assinarTesteDasEntradas, versaoDoTesteDasEntradas, testeDasEntradasLigado, ligarTesteDasEntradas, repoDeUso, repoDeParcelamentos, repoDeCategoriasDp, repoDoControleTributos, repoDoControleContabil, repoDoFatorR, repoDeLegislacaoDp, repoDoArquivoFisico, repoDoLcdpr, repoDoLancatudo, repoDoSci, repoDoArquivador, repoDosAgentes, repoDoFgts, repoDoAlterdata, repoDeEnviosDp, repoDoLoteDp, repoDoLoteFiscal, repoDasCartasDoFiscal, repoDeNfse, repoDoCaixa, repoDeHonorarios, repoDeContasPagar, repoDoSieg, repoPessoal, repoDoCofre, repoDeTarefasDelegadas, assinarTesteDoInicio, versaoDoTesteDoInicio, testeDoInicioLigado, ligarTesteDoInicio, agindoComoNoTeste, agirComoNoTeste, perfisFicticios, mudarPerfilFicticio, repoDaCarteira, assinarTesteDaCarteira, versaoDoTesteDaCarteira, testeDaCarteiraLigado, ligarTesteDaCarteira, repoDosInsights, repoDaConfigSci, repoDosPlanosSci, repoDoRhNet, repoDaMesa, mesaDoTeste, assinarTesteDaMesa, versaoDoTesteDaMesa, testeDaMesaLigado, ligarTesteDaMesa } from './fonte';
 import type { RepoCofre } from './cofre';
 import type { RepoAgentes } from './agentes';
 import type { RepoSieg } from './sieg';
 import type { RepoFgts } from './fgts';
 import type { RepoAlterdata } from './alterdata';
+import type { RepoSci } from './sci';
 import type { RepoEnviosDp } from './enviosDp';
 import type { RepoLoteDp } from './loteDp';
 import type { RepoLoteFiscal } from './loteFiscal';
@@ -21,8 +22,9 @@ import type { RepoHonorarios } from './honorarios';
 import type { RepoBoletos } from './boletos';
 import type { RepoContasPagar } from './contasPagar';
 import type { RepoCarteira } from './carteira';
-import { repoDosInsumos } from './fonte';
+import { repoDosInsumos, repoDoPonto } from './fonte';
 import type { RepoInsumos } from './insumos';
+import type { RepoPonto } from './ponto';
 import type { RepoNfse } from './nfse';
 import { repoDeEntregasDeDocumentos } from './fonte';
 import type { RepoEntregasDeDocumentos } from './entregasDeDocumentos';
@@ -39,6 +41,7 @@ import type { RepoPlanosSci } from './planosSci';
 import type { RepoRhNet } from './rhNet';
 import type { RepoControleTributos } from './controleTributos';
 import type { RepoControleContabil } from './controleContabil';
+import type { RepoForestry } from './forestry';
 import type { RepoFatorR } from './fatorR';
 import type { RepoLegislacaoDp } from './legislacaoDp';
 import type { RepoArquivoFisico } from './arquivoFisico';
@@ -235,6 +238,13 @@ export function useAlterdata(): RepoAlterdata {
   return repo;
 }
 
+/** O balancete e o razão do SCI lidos do banco pelo robô, ao vivo: os pedidos da empresa e o leitor do robô. */
+export function useSci(): RepoSci {
+  const repo = repoDoSci();
+  useSyncExternalStore(repo.assinar, repo.versao, repo.versao);
+  return repo;
+}
+
 /** O DP › Envios, ao vivo: os documentos do DP de cada mês nas pastas e os envios aos clientes. */
 export function useEnviosDp(): RepoEnviosDp {
   const repo = repoDeEnviosDp();
@@ -313,6 +323,13 @@ export function useTesteDaCarteira() {
   return { ...testeDaCarteiraLigado(), ligar: ligarTesteDaCarteira };
 }
 
+/** O Ponto do escritório (07/12/2026). */
+export function usePontoRepo(): RepoPonto {
+  const repo = repoDoPonto();
+  useSyncExternalStore(repo.assinar, repo.versao, repo.versao);
+  return repo;
+}
+
 /** Os Insumos da Carteira (12/11/2026). */
 export function useInsumos(): RepoInsumos {
   useSyncExternalStore(assinarTesteDaCarteira, versaoDoTesteDaCarteira, versaoDoTesteDaCarteira);
@@ -351,6 +368,13 @@ export function useArquivador(): RepoArquivador {
 /** O controle de tributos do Fiscal, ao vivo (o mês pedido). */
 export function useControleTributos(): RepoControleTributos {
   const repo = repoDoControleTributos();
+  useSyncExternalStore(repo.assinar, repo.versao, repo.versao);
+  return repo;
+}
+
+/** As compras Forestry do mês pedido, ao vivo. */
+export function useForestry(): RepoForestry {
+  const repo = repoDaForestry();
   useSyncExternalStore(repo.assinar, repo.versao, repo.versao);
   return repo;
 }
@@ -572,4 +596,20 @@ export function useParcelamentos(): RepoParcelamentos {
   const repo = repoDeParcelamentos();
   useSyncExternalStore(repo.assinar, repo.versao, repo.versao);
   return repo;
+}
+
+/** As chamadas na mesa do treinamento (10/12/2026), ao vivo (o ⚡ troca pelo teste de duas abas). */
+export function useMesa() {
+  useSyncExternalStore(assinarTesteDaMesa, versaoDoTesteDaMesa, versaoDoTesteDaMesa);
+  const repo = repoDaMesa();
+  useSyncExternalStore(repo.assinar, repo.versao, repo.versao);
+  return repo;
+}
+
+/** O teste de duas abas do "Chamar na mesa" (o ⚡ do modo desenvolvedor): ligado, o lado desta aba e como trocar. */
+export function useTesteDaMesa() {
+  useSyncExternalStore(assinarTesteDaMesa, versaoDoTesteDaMesa, versaoDoTesteDaMesa);
+  const t = mesaDoTeste();
+  useSyncExternalStore(t.assinar, t.versao, t.versao);
+  return { ligado: testeDaMesaLigado(), ligar: ligarTesteDaMesa, lado: t.lado(), mudarLado: t.mudarLado, limpar: t.limpar };
 }

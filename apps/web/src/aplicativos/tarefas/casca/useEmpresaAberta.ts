@@ -25,7 +25,7 @@ export function useEmpresaAberta(rota: string, pagina: string) {
   // Cadastro chegar (de onde vem o responsável), nenhuma: a tela espera, sem mostrar
   const permitidas = useEmpresasPermitidas();
   const achada = empresas.empresaPelaRota(repo.listarEmpresas(), rota);
-  const empresa = achada && permitidas.carregada && permitidas.pode(achada) ? achada : null;
+  const empresa = achada && permitidas.carregada && permitidas.pode(achada, params.get('competencia') ? [params.get('competencia') as string] : []) ? achada : null;
   const paginas = paginasDaEmpresa(dep);
   const valida = paginas.some(p => p.id === pagina);
   const mapa = drive.mapa();

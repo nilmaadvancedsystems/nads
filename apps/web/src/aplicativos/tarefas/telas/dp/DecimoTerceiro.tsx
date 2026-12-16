@@ -43,7 +43,6 @@ export function DecimoNaLista({ desligar, ...fora }: DeFora & { desligar: () => 
             <tbody>
               {vm.linhas.map(c => {
                 const pronta = fora.parcela === '1' ? c.primeira : c.segunda;
-                const alguma = c.marcas.some(m => m.estado === 'feita');
                 return (
                   <tr key={c.codigo} className={'dp-linha' + (pronta ? ' feita' : '')}>
                     <td className="num fraco">{c.codigo}</td>
@@ -58,7 +57,7 @@ export function DecimoNaLista({ desligar, ...fora }: DeFora & { desligar: () => 
                         </button>
                       </td>
                     ))}
-                    <td><span className={'badge ' + (pronta ? 'badge-ok' : alguma ? 'badge-warn' : 'badge-neutral')}>{pronta ? 'Concluído' : alguma ? 'Em andamento' : 'Não iniciado'}</span></td>
+                    <td><span className={'badge ' + (pronta ? 'badge-ok' : c.situacaoId === 'em-andamento' ? 'badge-warn' : c.situacaoId === 'parada' ? 'badge-bad' : 'badge-neutral')}>{pronta ? 'Concluído' : c.situacaoId === 'em-andamento' ? 'Em andamento' : c.situacaoId === 'parada' ? 'Parada' : 'Não iniciado'}</span></td>
                   </tr>
                 );
               })}

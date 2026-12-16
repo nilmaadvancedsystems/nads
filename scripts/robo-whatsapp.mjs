@@ -18,6 +18,18 @@ const caminho = rel => JSON.stringify(path.join(raiz, rel).split(path.sep).join(
 
 const codigo = [
   'export * from ' + caminho('packages/core/src/robos/whatsappAtendimento.ts') + ';',
+  // quem responde o cliente pelo nads (08/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappParaAPessoa.ts') + ';',
+  // a enquete, o evento e o contato da conversa (08/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappEspecial.ts') + ';',
+  // o atendimento com protocolo e o encaminhamento entre setores (10/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappProtocolo.ts') + ';',
+  // "queria falar com o Gustavo" (10/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappComQuem.ts') + ';',
+  // o que cada pessoa vê na conversa (10/12/2026)
+  'export * from ' + caminho('packages/core/src/robos/whatsappVisao.ts') + ';',
+  // as mensagens variadas e as pausas (30/11/2026, o anti-ban)
+  'export * from ' + caminho('packages/core/src/robos/whatsappVariar.ts') + ';',
   'export { mesmoNumero } from ' + caminho('packages/core/src/robos/whatsapp.ts') + ';',
   // a tarefa para a equipe (27/11/2026): quem vê a tarefa e o nome para achar o responsável
   'export { pessoasDaTarefa } from ' + caminho('packages/core/src/tarefas/regras/delegadas.ts') + ';',

@@ -6,10 +6,12 @@
 // ? (o que falta) e o perfil. Sem a seta do Próximo (Vitor, 28/10/2026: "remova essa seta e dê um check"): tudo ok, a etapa
 // ganha o check na lateral e a próxima aparece liberada; o clique nela marca esta feita e segue.
 import { AberturaN, Alerta, Casca, destacarNaTela, Icone, MenuSuspenso, useCarregando, type NomeIcone } from '@nads/ui';
+import { AutoConferenciaDoBalancete } from './AutoConferencia';
 import { demo } from '@nads/core';
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { useAvisoDeBloqueio } from '../../../../comum/modoDesenvolvedor';
+import { useGuardado } from '../../../../comum/guardado';
 import { implantarNotasFiscaisDeTeste } from '../../etapas/conferencia/importadosNaEtapa';
 import { BASE } from '../../casca/navegacao';
 import { useCascaTarefas } from '../../casca/useCascaTarefas';
@@ -29,11 +31,14 @@ import { useExecutor } from './useExecutor';
 import { ListaDoQueFalta, type ItemQueFalta } from './partes/OQueFalta';
 import { MenuDaRotina, type GrupoDoMenu } from './partes/MenuDaRotina';
 import { InssDaEtapa } from './partes/InssDaEtapa';
+import { InssPorFuncionarioDoDp } from './partes/InssPorFuncionarioDoDp';
 import { PagamentosDoProLabore } from './partes/PagamentosDoProLabore';
 import { RazaoDaEtapa } from './partes/RazaoDaEtapa';
 import { ChecklistDisfarcado } from './partes/ChecklistDisfarcado';
 import { animarPronto } from './partes/animarPainel';
 import { useInssDaEtapa } from './useInssDaEtapa';
+import { ReplicarDoAnoAnterior } from './partes/ReplicarDoAnoAnterior';
+import { useReplicarDoAnoAnterior } from './useReplicarDoAnoAnterior';
 import { useRazaoDaEtapa } from './useRazaoDaEtapa';
 import type { ItemDeTeste } from '../../../../comum/BotaoDeTeste';
 import { EtapaProvider, type AbasDaEtapa, type RequisitosDaEtapa } from './etapas/contexto';
@@ -42,6 +47,7 @@ import { TelaDaEtapa } from './etapas/TelaDaEtapa';
 import { PeriodoDaTarefa } from './partes/PeriodoDaTarefa';
 import { SeletorDoPeriodo } from './partes/SeletorDoPeriodo';
 import { publicarOndeEsta } from '../suporte/contextoDoSuporte';
+import { useNomeDaAba } from '../../casca/abasAbertas';
 import { JanelaDaCobranca } from '../../casca/JanelaDaCobranca';
 import { JanelaDoEmailPrincipal } from '../../casca/JanelaDoEmailPrincipal';
 
@@ -77,6 +83,10 @@ export function Executor() {
     vm.empresa ? { nome: vm.empresa.nome, codigo: vm.empresa.codigo, caixa: vm.etapa?.razao?.conta === 'caixa' } : null);
   // a conferência do INSS (a etapa da folha): o razão do INSS a recolher × o PDF das guias pagas
   const inss = useInssDaEtapa(rota + '|' + (vm.etapa?.id || '') + '|' + periodo, vm.meses.length ? vm.meses : [vm.competencia], [], vm.empresa?.nome || '', vm.empresa?.codigo ?? null);
+  // o Replicar do ano anterior (09/12/2026): nas etapas do Passivo e do Resultado do Contábil e na Conferência fiscal (o PIS, a
+  // COFINS e o ICMS vêm do Fiscal; e o Passivo fica travado até a Preparação acabar), para o dono do robô de PC
+  const comReplicar = vm.departamento === 'contabil' && !!vm.etapa && (['Passivo', 'Resultado'].includes(vm.etapa.secao || '') || vm.etapa.id === 'fiscal');
+  const replicar = useReplicarDoAnoAnterior({ empresa: comReplicar ? vm.empresa?.nome || '' : '', codigo: vm.empresa?.codigo ?? null, meses: vm.meses.length ? vm.meses : [vm.competencia], etapa: vm.etapa?.id || '' });
   // a tela da etapa (as ferramentas viraram telas da Tarefa, sem iframe): diz o que falta e oferece os dados de teste pelo
   // contexto (etapas/contexto.tsx); a ponte (etapas/ponte.tsx) leva os bancos sem movimento, o período e o Resolver
   const chaveDaTela = vm.tela ? rota + '|' + vm.tela.id + '|' + vm.tela.etapa.meses.join(',') : '';
@@ -168,6 +178,8 @@ export function Executor() {
     document.title = tituloDaAba;
     return () => { document.title = antes; };
   }, [tituloDaAba]);
+  // e o da aba dentro do nads (08/12/2026)
+  useNomeDaAba(tituloDaAba.replace(' — NADS', ''), tituloDaAba && vm.empresa ? tituloDaAba.replace(' — NADS', '') + ' · ' + vm.nomeNaTela + ' · ' + vm.rotuloCompetencia : '');
   // os botões da etapa só com a tela pronta; o avançar, se a tela tem requisitos, só depois que ela disser o que falta
   const telaPronta = !vm.carregando;
   // o Cheque especial já aberto sem nenhum dia negativo (a ferramenta conferiu todos os bancos): dispensa e segue
@@ -178,7 +190,32 @@ export function Executor() {
     dispensou.current = chaveDaTela;
     vm.dispensarSemCheque();
   }, [chequeDesnecessario, chaveDaTela, vm]);
+  // o Pró-labore da empresa sem conta de pró-labore (01/12/2026, Vitor: "Sim, dispensa"): na etapa da vez, dispensa e segue, como o cheque
+  const dispensouProlabore = useRef('');
+  const prolaboreDesnecessario = vm.etapa?.id === 'pro-labore' && requisitos?.semProlabore === true && !vm.soOlhando && !vm.revendo && !vm.delegada;
+  useEffect(() => {
+    if (!prolaboreDesnecessario || dispensouProlabore.current === chaveDaTela) return;
+    dispensouProlabore.current = chaveDaTela;
+    vm.dispensarSemProlabore();
+  }, [prolaboreDesnecessario, chaveDaTela, vm]);
   const requisitosConhecidos = temChecklist ? folha.faltam !== null : vm.tela ? !!requisitos : true;
+  // a etapa da frente vista com tudo ok fica com o check (Vitor, 04/12/2026: "zerou fica check, não?"; "deleguei… tbm fica check"):
+  // antes o check só valia com ela aberta, e ao abrir outra a caixinha voltava vazia. Guardado pela empresa e o período; aberta
+  // de novo com algo faltando, sai
+  // e a concluída em algum mês, aberta para rever (04/12/2026, na 237: "Adiantamento a fornecedores já foi concluída" e a caixinha vazia,
+  // porque a feita conta só com todos os meses do período)
+  // (o diretor na empresa de outra pessoa: a da vez também, para o Concluir saber que está tudo verde; 08/12/2026)
+  const vistaComTela = !!vm.etapa && telaPronta && (vm.soOlhando || vm.revendo || vm.diretorDeFora) && requisitosConhecidos && !vm.conferindo;
+  const semCheckAoVer = !!requisitos?.semCheckAoVer;
+  const idDaVista = vm.etapa?.id || '';
+  const [vistasOk, setVistasOk] = useGuardado<string[]>(vm.empresa ? 'etapas-vistas-ok|' + String(vm.empresa.codigo ?? vm.empresa.nome) + '|' + (vm.meses.length ? vm.meses : [vm.competencia]).join(',') : null, []);
+  // só grava quando muda (gravar de novo o mesmo desenharia a tela outra vez)
+  const vistaOkAgora = vistaComTela && !faltam && !semCheckAoVer;
+  const precisaMudar = !!idDaVista && vistaComTela && vistaOkAgora !== vistasOk.includes(idDaVista);
+  useEffect(() => {
+    if (!precisaMudar) return;
+    setVistasOk(l => (vistaOkAgora ? (l.includes(idDaVista) ? l : [...l, idDaVista]) : l.filter(x => x !== idDaVista)));
+  }, [precisaMudar, vistaOkAgora, idDaVista, setVistasOk]);
   // sair da etapa por qualquer lugar do app só sai: o "Por que interromper?" saiu (Vitor, 12/11/2026: "Remove isso aqui, não quero mais")
   if (vm.esperandoEmpresa) return null;
   if (!vm.empresa || vm.semEtapaLiberada) return <Navigate to={BASE} replace />;
@@ -191,11 +228,18 @@ export function Executor() {
   // tudo ok na etapa da vez (Vitor, 28/10/2026): o check automático e a próxima etapa revelada, para a pessoa clicar
   const botoesDaEtapa = vm.etapa && telaPronta && !vm.revendo && !vm.delegada && !vm.soOlhando;
   const liberada = !!botoesDaEtapa && !faltam && requisitosConhecidos && !vm.conferindo;
+  // a etapa da frente aberta só para ver, com tudo ok (01/12/2026, Vitor, no Honorários: "se honorário tá zerando, tá certo uai, pode
+  // dar check"): o mesmo check automático da da vez; quando ela chegar, segue como sempre
+  const vistaOk = !!vm.etapa && telaPronta && (vm.soOlhando || vm.revendo) && !faltam && !semCheckAoVer && requisitosConhecidos && !vm.conferindo;
   // a etapa delegada: só ela na lateral, o resto da empresa fica bloqueado
   // a tarefa em conjunto: quem recebeu vê só as etapas dele (Vitor, 12/11/2026)
   const visiveis = vm.delegada ? vm.etapas.filter(e => e.atual)
     : vm.etapas.filter(e => !e.oculta && !(semCheque && e.id === 'cheque-especial') && (!vm.soAsMinhas || vm.ehMinha(e.id)));
   const daVez = vm.etapas.find(x => x.daVez);
+  // o diretor na empresa de outra pessoa, com tudo o que falta verde (08/12/2026): a faixa com o Concluir a empresa
+  const queFaltam = vm.etapas.filter(e => !e.oculta && e.situacao !== 'feita');
+  const tudoVerde = vm.diretorDeFora && !vm.delegada && !vm.soAsMinhas && !vm.conferindo && queFaltam.length > 0
+    && queFaltam.every(e => (e.atual ? vistaOkAgora : vistasOk.includes(e.id)));
   const nDaVez = daVez?.n ?? 0;
   // a que falta no grupo vem antes do grupo seguinte (com as etapas do grupo livres, ela pode estar antes da da vez)
   const proxima = liberada ? visiveis.find(e => !e.daVez && e.situacao !== 'feita' && e.secao === daVez?.secao) || visiveis.find(e => e.n > nDaVez && e.situacao !== 'feita') || null : null;
@@ -217,7 +261,7 @@ export function Executor() {
     // icone do aviaozinho de papel, para mostrar que aquela etapa esta delegada"); feita, o check de sempre. Na final desde 19/11/2026.
     caixa: e.situacao === 'feita' && e.laranja ? 'laranja' as const : e.situacao === 'feita' ? 'marcada' as const
       : !vm.soAsMinhas && !vm.delegada && vm.comQuem(e.id) ? 'delegada' as const
-      : e.daVez && liberada ? 'marcada' as const : e.situacao === 'interrompida' ? 'parada' as const : 'vazia' as const,
+      : (e.daVez && liberada) || (e.atual && vistaOk) || ((!e.daVez || vm.diretorDeFora) && !e.atual && vistasOk.includes(e.id)) ? 'marcada' as const : e.situacao === 'interrompida' ? 'parada' as const : 'vazia' as const,
     // as da frente que ainda não foram feitas: mais apagadas; a próxima, liberada, revelada
     apagada: !vm.diretorDeFora && !vm.delegada && !vm.soAsMinhas && !!vm.etapa && e.n > nDaVez && e.situacao !== 'feita' && e.id !== proxima?.id && !vm.livre(e.id),
   }));
@@ -237,14 +281,17 @@ export function Executor() {
   // o Em lote voltou para a tela da Importação (Vitor, 05/10/2026): o menu é só o dos grupos
   const emLote = null;
 
+  // o Estender até (14/12/2026): quem trabalha a empresa inteira e o diretor (não quem recebeu só uma etapa)
+  const estender = vm.varios && !vm.delegada && !vm.soAsMinhas && !vm.carregando && vm.mesesParaEstender.length
+    ? { opcoes: vm.mesesParaEstender, ate: vm.estenderAte } : null;
   const topo = (
     <>
       <nav className="gh-topo-acoes" aria-label="Etapa">
         {/* o período no cabeçalho, no canto direito, em todas as etapas do Contábil (Vitor, 07/10/2026); só a Importação troca */}
         {/* na Importação, o seletor que troca (o Em lote no cabeçalho, Vitor, 04/11/2026); nas outras, o período só mostra */}
         {vm.departamento === 'contabil' && vm.empresa && vm.etapa && !COM_A_LINHA_DO_PERIODO.has(vm.etapa.id) && (vm.etapa.id === 'extratos'
-          ? <SeletorDoPeriodo meses={vm.meses} competencia={vm.competencia} concluido={vm.periodoConcluido} trocar={vm.trocarCompetencia} encerrar={vm.encerrarPeriodo} />
-          : <PeriodoDaTarefa nome={vm.empresa.nome} codigo={vm.empresa.codigo} meses={vm.meses.length ? vm.meses : [vm.competencia]} />
+          ? <SeletorDoPeriodo meses={vm.meses} competencia={vm.competencia} concluido={vm.periodoConcluido} trocar={vm.trocarCompetencia} encerrar={vm.encerrarPeriodo} estender={estender} />
+          : <PeriodoDaTarefa nome={vm.empresa.nome} codigo={vm.empresa.codigo} meses={vm.meses.length ? vm.meses : [vm.competencia]} estender={estender} />
         )}
         {/* um grupo só (a rotina do LCDPR, 16/10/2026): sem o menu dos grupos */}
         {/* a tarefa em conjunto: quem não recebeu nada na empresa delega as etapas (Vitor, 12/11/2026) */}
@@ -324,6 +371,12 @@ export function Executor() {
     <div className="alerta-linha faixa-dev">
       <Alerta naLinha titulo="Modo desenvolvedor" texto="Os dados de verdade, mas o que você fizer fica só nesta tela: nada vai para o banco." />
     </div>
+  ) : tudoVerde ? (
+    <div className="alerta-linha">
+      <Alerta naLinha tom="ok" titulo={'Tudo verde em ' + vm.rotuloCompetencia}>
+        <div className="btn-row"><button type="button" className="btn btn-primary" onClick={() => vm.concluirVerdes(queFaltam.map(e => e.id))}>Concluir a empresa</button></div>
+      </Alerta>
+    </div>
   ) : vm.soOlhando ? (
     // o diretor numa etapa da frente da empresa de outra pessoa: só ver (o Próximo concluiria a da vez, não esta)
     <div className="alerta-linha">
@@ -351,7 +404,7 @@ export function Executor() {
   const avisos = vm.tela && !vm.carregando ? <>{avisosDoExecutor}<div ref={setAlvoDosAvisos} className="avisos-da-etapa" /></> : avisosDoExecutor;
 
   return (
-    <Casca sistema="Tarefas" temaNaGaveta={false} larga rotuloLateral="Etapas" lateral={semLateral ? 'nenhuma' : undefined} topoDireita={topo} acimaDoCabecalho={avisos}
+    <Casca sistema="NADS" temaNaGaveta={false} larga rotuloLateral="Etapas" lateral={semLateral ? 'nenhuma' : undefined} topoDireita={topo} acimaDoCabecalho={avisos}
       empresa={{ codigo: (vm.empresa.codigo != null ? vm.empresa.codigo + ' · ' : '') + vm.nomeNaTela, nome: '' }}
 
       versao={casca.versao} secoes={checklist} paginas={vm.tela && abasDaTela ? abasDaTela.paginas : []} titulo=""
@@ -389,6 +442,8 @@ export function Executor() {
         </div>
       ) : (
         <div className="executor-area">
+          {/* a auto-conferência de saldos pelo balancete do Alterdata (só no modo desenvolvedor): ✅ ou ⚠️ acima da ferramenta */}
+          {vm.autoConferencia && <AutoConferenciaDoBalancete c={vm.autoConferencia} />}
           {/* revendo uma etapa concluída, a tela fica livre: navegar entre as telas dela e editar, como voltando à etapa (Vitor,
               16/10/2026: "deixe o usuário, quando ver, ter a opção de navegar entre as telas e editar as coisas"); ela continua concluída */}
           <div className="executor-ferramenta">
@@ -453,7 +508,11 @@ export function Executor() {
                 {naFolha && delegacao.aberta && <JanelaDelegar vm={delegacao} />}
               </div>
             ) : vm.etapa.conferenciaDoInss ? (
-              <InssDaEtapa inss={inss} conferir={vm.etapa.conferir} teste={vm.dev ? opcoesDeTeste : []} />
+              <>
+                <InssDaEtapa inss={inss} conferir={vm.etapa.conferir} teste={vm.dev ? opcoesDeTeste : []} />
+                {/* o INSS por funcionário do DP (10/12/2026, a gravação do Vitor) */}
+                {vm.empresa && <InssPorFuncionarioDoDp codigo={vm.empresa.codigo ?? null} empresa={vm.empresa.nome} meses={vm.meses.length ? vm.meses : [vm.competencia]} />}
+              </>
             ) : vm.etapa.razao ? (
               <RazaoDaEtapa conta={vm.etapa.razao.conta} razao={razao} conferir={vm.etapa.conferir} teste={vm.dev ? opcoesDeTeste : []} />
             ) : (
@@ -466,6 +525,7 @@ export function Executor() {
               </div>
             )}
           </div>
+          {comReplicar && <ReplicarDoAnoAnterior vm={replicar} />}
           {vm.aviso && <Alerta titulo="Ainda não dá para seguir" texto={vm.aviso} />}
         </div>
       )}

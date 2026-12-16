@@ -6,9 +6,10 @@
 import { gerarLancamentos, HISTORICO_PADRAO } from '../../cheque-especial/regras/lancamentos';
 import type { DiaSaldo, Lancamento as LancamentoDoCheque } from '../../cheque-especial/tipos';
 import type { EmpresaExtrator } from '../tipos';
-import { arquivosDoBanco } from './bancos';
+import { nomeDeChequeEspecial } from '../../../empresas/cadastro/regras';
+import { arquivosDoBanco, bancoDoArquivo } from './bancos';
 import { movimentoDoExtrato } from './movimento';
-import { conferenciaDoBanco, diasNegativos, type DiaNegativo } from './situacaoDoBanco';
+import { conferenciaDoBanco, diasNegativos, ehDoChequeEspecial, type DiaNegativo } from './situacaoDoBanco';
 
 export interface ChequeEspecialDoBanco {
   /** os dias negativos do período sem o cheque especial no razão (os que vão para o arquivo) */
@@ -77,4 +78,18 @@ export function lancamentosDoChequeEspecial(e: EmpresaExtrator, banco: string, p
     if (l.tipo === 'Ajuste') { levaOEstorno = querem.has(isoLocal(l.data)); if (levaOEstorno) out.push(l); }
   }
   return out;
+}
+
+/**
+ * A conta do cheque especial que o razão do banco já usou, em qualquer mês importado (Vitor, 07/12/2026: "caso a empresa tenha
+ * feito"): a contrapartida do lançamento mais novo em que o nome da conta é do cheque especial, ou do par que se anula (o ajuste e
+ * o estorno do mesmo valor, até 7 dias depois, na mesma conta). Os juros do cheque especial não têm estorno e ficam de fora.
+ * '' = o razão não tem.
+ */
+export function contaDoChequeNoRazao(e: EmpresaExtrator, banco: string, primeiro: string, contaBanco = ''): string {
+  const linhas = e.arquivos.filter(a => a.lado === 'sistema' && bancoDoArquivo(a, primeiro) === banco).flatMap(a => a.lancamentos)
+    .filter(l => l.conta && /^\d+$/.test(l.conta) && l.conta !== contaBanco && ehDoChequeEspecial(l));
+  const dias = (a: string, b: string) => Math.abs(diaLocal(a).getTime() - diaLocal(b).getTime()) / 86400000;
+  const certas = linhas.filter(l => nomeDeChequeEspecial(l.historico) || linhas.some(m => m.conta === l.conta && m.valor === -l.valor && dias(m.data, l.data) <= 7.1));
+  return certas.sort((a, b) => b.data.localeCompare(a.data))[0]?.conta || '';
 }

@@ -23,32 +23,43 @@ function versaoDoSite(): Plugin {
 // ícones com o N da Nilma (src/aplicativos/cliente/app). O app instalado abre pela /cliente, que vai para a última empresa
 // aberta no aparelho (useAreaCliente); a barra do celular e a tela inicial pegam a cor do fundo escuro.
 const PASTA_DO_APP = path.resolve(__dirname, 'src/aplicativos/cliente/app');
-const MANIFESTO_DO_CLIENTE = {
-  name: 'Área do Cliente — Nilma', short_name: 'Nilma', lang: 'pt-BR', start_url: '/cliente', scope: '/', display: 'standalone',
-  background_color: '#111114', theme_color: '#111114',
-  icons: [
-    { src: '/app/icone-192.png', sizes: '192x192', type: 'image/png' },
-    { src: '/app/icone-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
-  ],
+const ICONES_DO_APP = [
+  { src: '/app/icone-192.png', sizes: '192x192', type: 'image/png' },
+  { src: '/app/icone-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+];
+// A Tarefas instalável como app no Mac (Vitor, 10/12/2026: "instala o nads web app no meu Mac", "que fica com o ícone
+// bonitinho"): o mesmo N da Nilma no Dock (Safari: Arquivo › Adicionar ao Dock; Chrome: Instalar página como app).
+const APPS_INSTALAVEIS: Record<string, { manifesto: object; titulo: string }> = {
+  cliente: {
+    titulo: 'Nilma',
+    manifesto: { name: 'Área do Cliente — Nilma', short_name: 'Nilma', lang: 'pt-BR', start_url: '/cliente', scope: '/', display: 'standalone', background_color: '#111114', theme_color: '#111114', icons: ICONES_DO_APP },
+  },
+  tarefas: {
+    titulo: 'NADS',
+    manifesto: { name: 'NADS', short_name: 'NADS', lang: 'pt-BR', start_url: '/tarefas/inicio', scope: '/', display: 'standalone', background_color: '#111114', theme_color: '#111114', icons: ICONES_DO_APP },
+  },
 };
-function appDoCliente(): Plugin {
+function appInstalavel(app: { manifesto: object; titulo: string }): Plugin {
   return {
-    name: 'nads-app-do-cliente',
+    name: 'nads-app-instalavel',
     apply: 'build',
     transformIndexHtml: html => html.replace('</head>', [
       '<link rel="manifest" href="/manifest.webmanifest" />',
       '<meta name="theme-color" content="#111114" />',
       '<link rel="apple-touch-icon" href="/app/icone-180.png" />',
       '<meta name="apple-mobile-web-app-capable" content="yes" />',
-      '<meta name="apple-mobile-web-app-title" content="Nilma" />',
+      '<meta name="apple-mobile-web-app-title" content="' + app.titulo + '" />',
       '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />',
     ].join('\n    ') + '\n  </head>'),
     generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: JSON.stringify(MANIFESTO_DO_CLIENTE, null, 2) });
-      for (const nome of ['icone-180.png', 'icone-192.png', 'icone-512.png']) this.emitFile({ type: 'asset', fileName: 'app/' + nome, source: fs.readFileSync(path.join(PASTA_DO_APP, nome)) });
+      this.emitFile({ type: 'asset', fileName: 'manifest.webmanifest', source: JSON.stringify(app.manifesto, null, 2) });
+      // o assetlinks.json (02/12/2026, o app Android da Área, apps/app-cliente): diz ao Android que o app é dono dos links da
+      // Área, e o link do WhatsApp abre o app sem perguntar. Servido em /.well-known/assetlinks.json (firebase.json, rewrites)
+      for (const nome of ['icone-180.png', 'icone-192.png', 'icone-512.png', 'assetlinks.json']) this.emitFile({ type: 'asset', fileName: 'app/' + nome, source: fs.readFileSync(path.join(PASTA_DO_APP, nome)) });
     },
   };
 }
+const APP_DO_SITE = APPS_INSTALAVEIS[process.env.VITE_APLICATIVO || ''];
 
 // O título da aba já no index.html de cada site (Vitor, 28/10/2026): antes, todos saíam com "Concilia aí — Nilma" e só
 // trocavam quando o app abria; sem aplicativo (o npm run dev com todos), só "Nilma".
@@ -93,7 +104,10 @@ function arquivosDoOcr(): Plugin {
 // O site do admin (VITE_APLICATIVO=admin, 21/10/2026) faz o mesmo com src/rotasDoAdmin.tsx: leva só o site do admin e as
 // telas da Tarefas que ele reaproveita (sem o OCR, que nenhuma tela dele usa).
 // A Central dos robôs (VITE_APLICATIVO=robos, 07/11/2026) também: src/rotasDosRobos.tsx, só a central e o login.
-const ROTAS_PROPRIAS: Record<string, string> = { cliente: 'src/rotasDoCliente.tsx', admin: 'src/rotasDoAdmin.tsx', robos: 'src/rotasDosRobos.tsx' };
+// O app do Entregas para Android (VITE_APLICATIVO=app-entregas, 01/12/2026; apps/app-entregas): src/rotasDoAppEntregas.tsx, só a
+// rota no celular, as janelas da entrega e o login. O app da Área do Cliente (VITE_APLICATIVO=app-cliente, 02/12/2026;
+// apps/app-cliente): src/rotasDoAppCliente.tsx, a Área do Cliente com a camada do Android.
+const ROTAS_PROPRIAS: Record<string, string> = { cliente: 'src/rotasDoCliente.tsx', admin: 'src/rotasDoAdmin.tsx', robos: 'src/rotasDosRobos.tsx', 'app-entregas': 'src/rotasDoAppEntregas.tsx', 'app-cliente': 'src/rotasDoAppCliente.tsx' };
 const ROTAS_DO_SITE = ROTAS_PROPRIAS[process.env.VITE_APLICATIVO || ''] || '';
 function rotasProprias(): Plugin {
   return {
@@ -132,8 +146,10 @@ const BIBLIOTECAS = [
 export default defineConfig({
   // o banco do Entregas com cache local, sem dado velho na tela: todo onSnapshot passa pelo filtro (ver o arquivo)
   resolve: { alias: [{ find: /^firebase\/firestore$/, replacement: path.resolve(__dirname, 'src/aplicativos/tarefas/dados/ouvirSemDadoVelho.firestore.ts') }] },
-  plugins: [react(), versaoDoSite(), tituloDoSite(), ...(process.env.VITE_APLICATIVO === 'cliente' ? [appDoCliente()] : []), ...(ROTAS_DO_SITE ? [rotasProprias()] : [arquivosDoOcr()])],
+  plugins: [react(), versaoDoSite(), tituloDoSite(), ...(APP_DO_SITE ? [appInstalavel(APP_DO_SITE)] : []), ...(ROTAS_DO_SITE ? [rotasProprias()] : [arquivosDoOcr()])],
   build: { rolldownOptions: { treeshake: SEM_EFEITO_NO_CORE, output: { codeSplitting: { groups: BIBLIOTECAS } } } },
   base: '/',
-  server: { port: 5178 },
+  // o nads no localhost (01/12/2026, Vitor, na 66: "Failed to fetch" ao trazer o extrato do Drive): o armazenamento do Entregas só
+  // libera os sites publicados (CORS); aqui o servidor de desenvolvimento repassa a cópia do Drive (só no dev; o site não usa)
+  server: { port: 5178, proxy: { '/__copia-do-drive': { target: 'https://firebasestorage.googleapis.com', changeOrigin: true, rewrite: p => p.replace(/^\/__copia-do-drive/, '') } } },
 });

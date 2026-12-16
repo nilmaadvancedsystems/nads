@@ -1,5 +1,6 @@
 // O popup do Delegar (Vitor, 10/11/2026): para quem; todos ou específicos, num grid de colunas iguais; a observação, se
 // precisar, pelo lápis.
+import { formatos } from '@nads/core';
 import { BotaoFechar, Icone, MenuSuspenso, Segmentado, useJanela } from '@nads/ui';
 import { useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -37,20 +38,27 @@ export function JanelaDelegar({ vm }: { vm: VmDelegacao }) {
           <div className="tarefas-barra-topo" style={{ margin: 0 }}>
             <Segmentado<'todos' | 'especificos'> valor={vm.modo} onMudar={vm.setModo} opcoes={[{ valor: 'todos', rotulo: 'Todos (' + vm.total + ')' }, { valor: 'especificos', rotulo: 'Específicos' + (vm.qtdEscolhidas ? ' (' + vm.qtdEscolhidas + ')' : '') }]} />
             <span className="tarefas-barra-espaco" />
-            {vm.modo === 'especificos' && (
+            {vm.contas.length + (vm.busca ? 1 : 0) > 8 && (
               <label className="busca-curta">
                 <Icone nome="search" />
                 <input type="text" placeholder="Buscar" aria-label="Buscar" value={vm.busca} onChange={e => vm.setBusca(e.target.value)} />
               </label>
             )}
           </div>
-          {vm.modo === 'especificos' && (
-            <div className="delegar-grade">
+          {/* a lista com o saldo (04/12/2026, Vitor: "tanto cliente quanto fornecedor, deixa listado, bonito, com os saldos pra eu
+              saber"): uma linha por conta, o código, o nome inteiro e o saldo (devedor azul, credor vermelho); em Todos, só para ver */}
+          {vm.contas.length > 0 && (
+            <div className={'delegar-lista' + (vm.modo === 'todos' ? ' so-ver' : '')} role="list">
               {vm.contas.map(c => (
-                <label key={c.codigo} className={'delegar-conta' + (vm.comCodigo ? '' : ' sem-codigo')} title={vm.comCodigo ? c.codigo + ' — ' + c.nome : c.nome}>
-                  <input type="checkbox" checked={c.marcada} onChange={() => vm.marcar(c.codigo)} />
-                  {vm.comCodigo && <span className="num">{c.codigo}</span>}
-                  <span className="delegar-conta-nome">{c.nome}</span>
+                <label key={c.codigo} role="listitem" className={'delegar-linha' + (c.marcada || vm.modo === 'todos' ? ' marcada' : '')} title={vm.comCodigo ? c.codigo + ' — ' + c.nome : c.nome}>
+                  <input type="checkbox" checked={vm.modo === 'todos' || c.marcada} disabled={vm.modo === 'todos'} onChange={() => vm.marcar(c.codigo)} />
+                  {vm.comCodigo && <span className="delegar-linha-codigo num">{c.codigo}</span>}
+                  <span className="delegar-linha-nome">{c.nome}</span>
+                  {c.saldo != null && (
+                    <span className={'delegar-linha-saldo num' + (c.dc ? ' dc-' + c.dc.toLowerCase() : '')} title={c.dc === 'D' ? 'Devedor' : c.dc === 'C' ? 'Credor' : undefined}>
+                      {formatos.reais(c.saldo)}{c.dc ? ' ' + c.dc : ''}
+                    </span>
+                  )}
                 </label>
               ))}
             </div>

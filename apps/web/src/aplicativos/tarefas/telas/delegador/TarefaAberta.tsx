@@ -11,6 +11,7 @@ import { LinhaDoTempoDaTarefa } from './partes/LinhaDoTempoDaTarefa';
 import { SeloDoStatus } from './partes/SelosDaTarefa';
 import { useNovidade } from '../../../../comum/novidades';
 import { useTarefaAberta } from './useTarefaAberta';
+import { ChecklistDaTarefa, comTextoNovo, RotuloComChecklist, textoSemChecklist } from './partes/ChecklistDaTarefa';
 
 type Vm = ReturnType<typeof useTarefaAberta>;
 
@@ -33,14 +34,17 @@ function FormularioDaTarefa({ vm }: { vm: Vm }) {
         {/* na concluída (e de quem não muda), o texto só para ler, sem a caixa (16/11/2026) */}
         {vm.podeMudarDetalhes ? (
           <div className="field tdl-campo-largo">
-            <label htmlFor={id + '-descricao'}>Descrição detalhada</label>
-            <textarea id={id + '-descricao'} rows={5} value={r.descricao} maxLength={vm.maiorDescricao}
-              placeholder="Os detalhes, o que já foi visto, onde estão os documentos" onChange={e => vm.setDescricao(e.target.value)} />
+            <RotuloComChecklist rotulo="Descrição detalhada" htmlFor={id + '-descricao'} descricao={r.descricao} onMudar={vm.setDescricao} />
+            <textarea id={id + '-descricao'} rows={5} value={textoSemChecklist(r.descricao)}
+              maxLength={vm.maiorDescricao - (r.descricao.length - textoSemChecklist(r.descricao).length)}
+              placeholder="Os detalhes, o que já foi visto, onde estão os documentos" onChange={e => vm.setDescricao(comTextoNovo(r.descricao, e.target.value))} />
+            <ChecklistDaTarefa descricao={r.descricao} onMudar={vm.setDescricao} maior={vm.maiorDescricao} />
           </div>
         ) : r.descricao.trim() ? (
           <div className="field tdl-campo-largo">
-            <span className="field-rotulo">Descrição detalhada</span>
-            <p className="ini-detalhe-texto">{r.descricao}</p>
+            <RotuloComChecklist rotulo="Descrição detalhada" descricao={r.descricao} />
+            {textoSemChecklist(r.descricao).trim() && <p className="ini-detalhe-texto">{textoSemChecklist(r.descricao)}</p>}
+            <ChecklistDaTarefa descricao={r.descricao} />
           </div>
         ) : null}
         <div className="field tdl-campo-largo">
@@ -183,6 +187,7 @@ export function EscolherPessoa({ vm, so, rotuloId }: { vm: ReturnType<typeof use
     ? <span className="pessoa-escolhida"><FotoDaPessoa p={atual} /><span>{atual.nome}{atual.voce && <span className="fraco"> (você)</span>}</span></span>
     : <span className="pessoa-escolhida fraco">Escolha a pessoa</span>;
   if (so) return <div className="pessoa-escolhida-fixa" aria-labelledby={rotuloId}>{rotulo}</div>;
+  if (vm.delegarVarios) return <EscolherVarios vm={vm} rotuloId={rotuloId} />;
   return (
     <MenuSuspenso rotulo={rotulo} flutuante className="btn btn-outline pessoa-botao" titulo="Delegar para" dica="Escolher para quem delegar"
       conteudo={fechar => (
@@ -195,6 +200,41 @@ export function EscolherPessoa({ vm, so, rotuloId }: { vm: ReturnType<typeof use
               {p.uid === atual?.uid && <Icone nome="check" width={16} height={16} />}
             </button>
           ))}
+        </div>
+      )} />
+  );
+}
+
+/**
+ * Delegar para várias pessoas (só no dev; Vitor, 10/12/2026): o menu fica aberto e marca quantas quiser; a primeira faz a tarefa e as
+ * outras viram a tarefa em conjunto. A própria pessoa por último ("as vezes ele participa da tarefa em conjunto tbm").
+ */
+function EscolherVarios({ vm, rotuloId }: { vm: ReturnType<typeof useTarefaAberta>; rotuloId: string }) {
+  const escolhidas = vm.escolhidos.map(u => vm.equipe.find(p => p.uid === u)).filter((p): p is (typeof vm.equipe)[number] => !!p);
+  const primeiro = (n: string) => n.split(' ')[0];
+  const nomes = escolhidas.map(p => (p.voce ? 'você' : primeiro(p.nome)));
+  const rotulo = escolhidas.length
+    ? <span className="pessoa-escolhida">
+        <span className="pessoas-fotos">{escolhidas.slice(0, 4).map(p => <FotoDaPessoa key={p.uid} p={p} />)}</span>
+        <span>{nomes.length > 1 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : escolhidas[0].nome}</span>
+      </span>
+    : <span className="pessoa-escolhida fraco">Escolha as pessoas</span>;
+  const ordem = [...vm.equipe.filter(p => !p.voce), ...vm.equipe.filter(p => p.voce)];
+  return (
+    <MenuSuspenso rotulo={rotulo} flutuante className="btn btn-outline pessoa-botao" titulo="Delegar para" dica="Marque uma ou mais pessoas"
+      conteudo={() => (
+        <div className="pessoa-lista" role="listbox" aria-multiselectable="true" aria-labelledby={rotuloId}>
+          <p className="hint pessoa-lista-dica">A primeira faz a tarefa; marcando mais, vira tarefa em conjunto.</p>
+          {ordem.map(p => {
+            const i = vm.escolhidos.indexOf(p.uid);
+            return (
+              <button key={p.uid} type="button" className="popover-item" role="option" aria-selected={i >= 0} onClick={() => vm.alternarEscolhido(p.uid)}>
+                <FotoDaPessoa p={p} />
+                <span className="popover-texto">{p.nome}{p.voce && <span className="fraco"> (você)</span>}{i === 0 && <span className="fraco"> · faz</span>}</span>
+                {i >= 0 && <Icone nome="check" width={16} height={16} />}
+              </button>
+            );
+          })}
         </div>
       )} />
   );

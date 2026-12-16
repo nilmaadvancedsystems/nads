@@ -100,7 +100,7 @@ function iniciarInsights({ db, log, ouvir, core, fontes, agora = () => new Date(
     // 0. a equipe toda (os usuários do nads com o setor): a tela conta cada um pelo tabelão do setor dele, e o responsável
     // escolhido no Cadastro só vale se é da equipe daquele setor
     const time = await timeDaEquipe(P);
-    const empresas = P.empresasDoInsight(fontes.cadastroPorCodigo, fontes.cadastroPorSlug || new Map(), time);
+    const empresas = P.empresasDoInsight(fontes.cadastroPorCodigo, fontes.cadastroPorSlug || new Map(), time, compAnterior);
 
     // 1. o Fiscal pelo tabelão (o Relatório do Fiscal: as empresas do Simples e do Presumido, concluída quando a entrega foi
     // marcada) e o Contábil pelas rotinas (a competência anterior), cada um pelo responsável do setor

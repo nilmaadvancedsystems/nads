@@ -38,11 +38,11 @@ export function PainelMaquinas({ central, acoes }: { central: Central; acoes: Ac
               <Estado tom={m.tom}>{m.rotulo}</Estado>
             </div>
             <p className="cr-fraco cr-pequeno">{m.maquina.onde}, <span className="num">{m.host}</span></p>
-            <div className="cr-barras">
+            {!m.maquina.soVer && <div className="cr-barras">
               <Barra rotulo="CPU" valor={m.sinais?.cpu ?? null} />
               <Barra rotulo="Memória" valor={m.sinais?.memoria ?? null} />
               <Barra rotulo="Disco" valor={m.sinais?.disco ?? null} />
-            </div>
+            </div>}
             <dl className="cr-dl">
               <dt>Último sinal</dt><dd>{m.sinal}</dd>
               {m.sinais?.discoLivreGb != null && <><dt>Disco livre</dt><dd className="num">{m.sinais.discoLivreGb} GB</dd></>}
@@ -50,8 +50,8 @@ export function PainelMaquinas({ central, acoes }: { central: Central; acoes: Ac
               {m.versao && <><dt>Versão</dt><dd className="num">{m.versao}</dd></>}
               <dt>Robôs</dt><dd>{robos.map(s => s.robo.nome).join(', ')}</dd>
             </dl>
-            {!m.sinais && <p className="cr-nota">Sem CPU e memória ainda: chegam com o código novo do robô.</p>}
-            {central.administra && <div className="cr-botoes">
+            {!m.sinais && !m.maquina.soVer && <p className="cr-nota">Sem CPU e memória ainda: chegam com o código novo do robô.</p>}
+            {central.administra && !m.maquina.soVer && <div className="cr-botoes">
               {r.ACOES.filter(a => a.alvo === 'maquina' && !a.interna).map(a => (
                 <button key={a.id} type="button" className="cr-botao perigo-leve" disabled={acoes.enviando || m.semGancho.includes(a.id)}
                   title={m.semGancho.includes(a.id) ? 'Esta máquina ainda não sabe fazer isso' : a.descricao} onClick={() => acoes.pedir(a, m.maquina, null)}>{a.id === 'reiniciar' ? 'Reiniciar' : 'Atualizar'}</button>

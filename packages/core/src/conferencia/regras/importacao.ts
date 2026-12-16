@@ -55,11 +55,17 @@ function docsCompativeis(a: Pick<Nota, 'doc'>, b: Pick<Nota, 'doc'>): boolean {
   return !x || !y || x === y;
 }
 
+/** O documento e o lançamento como vieram no arquivo: duas linhas da mesma nota iguais também nisso são a nota quebrada. */
+const comoVeio = (n: Pick<Nota, 'doc' | 'lanc'>): string => (n.doc || '') + '|' + (n.lanc || '');
+
 /**
  * Mescla notas fiscais. Não muda as listas de entrada.
  * A chave da nota (cfop, número, data e valor) não tem o participante: dois fornecedores com o mesmo número, data e valor viravam
  * uma nota só e a outra se perdia (09/11/2026). No arquivo, documentos diferentes são duas notas; contra o que já está guardado,
  * a linha do arquivo procura primeiro a nota com o mesmo documento, e a que sobrar sem dono recebe o documento novo (a correção).
+ * A nota quebrada em duas linhas iguais (dois abastecimentos de 50,03 na mesma NFC-e) são as duas linhas: só a primeira entrava, e na
+ * 237 faltavam 40 linhas, 2.276,31, com o razão certo (07/12/2026, Vitor: "o sistema quebra, não quer dizer que tá errado"). É a mesma
+ * linha só quando o documento vem escrito de outro jeito ou o lançamento é outro. Contra o que está guardado, cada linha do arquivo fica com uma nota.
  */
 export function mesclarNotas(existentes: Nota[], novas: Nota[], modo: ModoImportacao): ResultadoMescla<Nota> {
   let atuais: Nota[];
@@ -71,7 +77,7 @@ export function mesclarNotas(existentes: Nota[], novas: Nota[], modo: ModoImport
     for (const n of novas) {
       const k = chaveNota(n);
       const iguais = vistos.get(k) || [];
-      if (iguais.some(x => docsCompativeis(x, n))) continue;
+      if (iguais.some(x => docsCompativeis(x, n)) && !iguais.some(x => comoVeio(x) === comoVeio(n))) continue;
       vistos.set(k, [...iguais, n]);
       atuais.push({ ...n });
     }
@@ -80,14 +86,20 @@ export function mesclarNotas(existentes: Nota[], novas: Nota[], modo: ModoImport
     atuais = existentes.map(n => ({ ...n }));
     const porChave = new Map<string, Nota[]>();
     for (const n of atuais) porChave.set(chaveNota(n), [...(porChave.get(chaveNota(n)) || []), n]);
-    const mesmoDoc = (n: Nota) => { const d = docLimpo(n.doc); return d ? (porChave.get(chaveNota(n)) || []).find(x => docLimpo(x.doc) === d) : undefined; };
+    const doMesmoDoc = (n: Nota) => { const d = docLimpo(n.doc); return d ? (porChave.get(chaveNota(n)) || []).filter(x => docLimpo(x.doc) === d) : []; };
     const comDono = new Set<Nota>();
-    for (const n of novas) { const ex = mesmoDoc(n); if (ex) comDono.add(ex); }
+    for (const n of novas) for (const ex of doMesmoDoc(n)) comDono.add(ex);
+    // a nota que uma linha deste arquivo já pegou, com o documento e o lançamento como vieram nela
+    const pegas = new Map<Nota, string>();
     for (const n of novas) {
       const k = chaveNota(n);
       const iguais = porChave.get(k) || [];
-      const ex = mesmoDoc(n) || iguais.find(x => !comDono.has(x)) || iguais.find(x => docsCompativeis(x, n));
-      if (!ex) { const c = { ...n }; atuais.push(c); porChave.set(k, [...iguais, c]); comDono.add(c); add++; continue; }
+      const mesmas = doMesmoDoc(n);
+      const livres = mesmas.filter(x => !pegas.has(x));
+      const docIgual = iguais.filter(x => x.doc === n.doc && !pegas.has(x));
+      const ex = livres.find(x => x.lanc === n.lanc) || livres[0] || mesmas[0] || docIgual[0] || iguais.find(x => !comDono.has(x)) || iguais.find(x => docsCompativeis(x, n));
+      if (!ex || pegas.get(ex) === comoVeio(n)) { const c = { ...n }; atuais.push(c); porChave.set(k, [...iguais, c]); comDono.add(c); pegas.set(c, comoVeio(n)); add++; continue; }
+      if (!pegas.has(ex)) pegas.set(ex, comoVeio(n));
       comDono.add(ex);
       if (n.doc && ex.doc !== n.doc) ex.doc = n.doc;
       if (n.exportado && ex.exportado !== n.exportado) ex.exportado = n.exportado;
@@ -105,23 +117,61 @@ export function mesclarNotas(existentes: Nota[], novas: Nota[], modo: ModoImport
 }
 
 // ---------- serviços ----------
-export function mesclarServicos(existentes: NotaServico[], novas: NotaServico[], modo: ModoImportacao): ResultadoMescla<NotaServico> {
+/**
+ * A mesma nota de serviço lançada duas vezes no Fiscal, uma com o número curto e outra com o número da NFS-e nacional
+ * (o ano na frente e zeros: "3192" e "2600000003192"), do mesmo fornecedor, no mesmo dia e com o mesmo valor (Vitor,
+ * 09/12/2026, na 66: "são as mesmas notas... porém duplicou, lança apenas uma delas").
+ */
+export function mesmaNotaComOutroNumero(a: NotaServico, b: NotaServico): boolean {
+  if (a.data !== b.data || Math.abs(a.valor - b.valor) >= 0.005) return false;
+  const da = docLimpo(a.cnpj), db = docLimpo(b.cnpj);
+  if (da || db ? da !== db : nomeNorm(a.nome) !== nomeNorm(b.nome)) return false;
+  const [curto, longo] = a.numero.length <= b.numero.length ? [a.numero, b.numero] : [b.numero, a.numero];
+  if (!curto || curto === longo || !/^\d+$/.test(longo)) return false;
+  return longo.endsWith(curto) && /^\d{2}0+$/.test(longo.slice(0, longo.length - curto.length));
+}
+
+/** Fica uma de cada nota repetida com outro número: a do número completo (o mais longo). */
+export function semNotasRepetidas(notas: NotaServico[]): { notas: NotaServico[]; repetidas: number } {
+  const porDia: Record<string, NotaServico[]> = Object.create(null);
+  for (const n of notas) (porDia[n.data + '|' + n.valor.toFixed(2)] = porDia[n.data + '|' + n.valor.toFixed(2)] || []).push(n);
+  const sai = new Set<NotaServico>();
+  for (const k of Object.keys(porDia)) {
+    const l = porDia[k];
+    if (l.length < 2) continue;
+    for (const a of l) for (const b of l) {
+      if (a === b || sai.has(a) || sai.has(b) || !mesmaNotaComOutroNumero(a, b)) continue;
+      sai.add(a.numero.length < b.numero.length ? a : b);
+    }
+  }
+  return sai.size ? { notas: notas.filter(n => !sai.has(n)), repetidas: sai.size } : { notas, repetidas: 0 };
+}
+
+export function mesclarServicos(existentes: NotaServico[], novas: NotaServico[], modo: ModoImportacao): ResultadoMescla<NotaServico> & { repetidas: number } {
   let atuais: NotaServico[];
   let add = 0;
   let atualizadas = 0;
+  let repetidas: number;
   if (modo === 'sobrepor') {
     const vistos: Record<string, 1> = {};
     atuais = [];
     for (const n of novas) { const k = chaveServ(n); if (!vistos[k]) { vistos[k] = 1; atuais.push({ ...n }); } }
+    const s = semNotasRepetidas(atuais);
+    atuais = s.notas; repetidas = s.repetidas;
     add = atuais.length;
   } else {
-    atuais = existentes.map(n => ({ ...n }));
+    // a repetida que já estava guardada sai ao importar de novo
+    const s = semNotasRepetidas(existentes);
+    repetidas = s.repetidas;
+    atuais = s.notas.map(n => ({ ...n }));
     const por: Record<string, NotaServico> = {};
     for (const n of atuais) por[chaveServ(n)] = n;
     for (const n of novas) {
       const k = chaveServ(n);
-      const ex = por[k];
+      // a mesma nota com o outro número: conta como a guardada (a do número completo fica)
+      const ex = por[k] || atuais.find(x => mesmaNotaComOutroNumero(x, n));
       if (!ex) { const c = { ...n }; atuais.push(c); por[k] = c; add++; continue; }
+      if (ex.numero.length < n.numero.length) { delete por[chaveServ(ex)]; ex.numero = n.numero; por[chaveServ(ex)] = ex; }
       if (n.conta && ex.conta !== n.conta) ex.conta = n.conta;
       // o ISS como as retenções abaixo: o relatório sem a coluna não apaga o guardado (10/11/2026)
       const iss = n.iss ?? ex.iss;
@@ -132,7 +182,7 @@ export function mesclarServicos(existentes: NotaServico[], novas: NotaServico[],
     }
   }
   atuais.sort((a, b) => dataOrdem(a.data) - dataOrdem(b.data));
-  return { notas: atuais, adicionadas: add, atualizadas, semMudanca: novas.length - add - atualizadas };
+  return { notas: atuais, adicionadas: add, atualizadas, semMudanca: novas.length - add - atualizadas, repetidas };
 }
 
 // ---------- balancete ----------

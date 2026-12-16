@@ -80,6 +80,14 @@ describe('conferirConta', () => {
     const ate8 = r({ dataDe: '01/01/2026', dataAte: '31/08/2026', meses: [] });
     expect([ate8.faltando.length, ate8.somaFiscal]).toEqual([0, 1200]);
   });
+  it('o razão até o mês seguinte (08/12/2026, a 49): o que sobra depois do período não é "A mais"; a nota do período lançada lá é achada', () => {
+    const depois = (numero: string, valor: number): LinhaRazao => ({ ...linha(numero, valor), data: '06/08/2026' });
+    const r = (linhas: LinhaRazao[]) => conferirConta({ empresa: e, contas: [e.contas[0]], razaoPorConta: { 66005: linhas }, cfopGrupo: COMPRA, servTipo: null, periodo: { dataDe: '01/01/2026', dataAte: '31/07/2026', meses: [] } });
+    const a = r([linha('100', 500), linha('101', 300), depois('200', 400), depois('5998', 47880)]);
+    expect([semPendencias(a), a.somaRazao, a.somaFiscal, a.linhas.length]).toEqual([true, 1200, 1200, 3]);
+    const b = r([linha('100', 500), linha('101', 300), linha('200', 400), linha('5998', 47880)]);
+    expect(b.aMais.map(l => l.valor)).toEqual([47880]);
+  });
   it('tudo lançado: sem pendências', () => {
     const r = conferir([linha('100', 500), linha('101', 300), linha('200', 400)]);
     expect(semPendencias(r)).toBe(true);
@@ -120,6 +128,30 @@ describe('conferirConta', () => {
     expect(r.duplicada[0]).toMatchObject({ numero: '100', vezes: 2 });
     expect(r.duplicada[0].valor).toBeCloseTo(120, 5);
     expect(r.duplicada[0].linhas.map(l => l.valor)).toEqual([120]);
+  });
+  it('o código do cliente no nome da contrapartida não é nota (237, "135 JOAO MOURA ROCHA", 07/12/2026)', () => {
+    const t = '100 CLIENTE DA SILVA 00194 Pelas vendas de mercadorias a prazo conforme Nota Fiscal Eletronica nº 101-12345678901-100 CLIENTE DA SILVA';
+    expect(numerosDoHistorico(t, false)).toEqual(['101']);
+    const r = conferir([linha('100', 500), { txt: t, data: '05/07/2026', valor: 300, sinal: 1, contra: '' }, linha('200', 400)]);
+    expect(r.duplicada).toEqual([]);
+    expect(semPendencias(r)).toBe(true);
+  });
+  it('a mesma nota com dois CFOPs de mesmo valor, um de outra conta: não é duplicada, vai pra "a mais" com a dica (07/12/2026)', () => {
+    const base = empresa();
+    const n = (cfop: string, valor: number, numero: string, extra = {}) => nota(cfop, '6', valor, numero, extra);
+    const dois = (outra: ReturnType<typeof nota>) => {
+      const notas = [n('1102', 80, '900'), outra];
+      const e = { ...base, entradas: notas, saidas: [] };
+      const g = chaveNaturezaNota(notas[0], 'Entrada');
+      return conferirConta({ empresa: e, contas: [conta('65001', 'Compras')], razaoPorConta: { 65001: [linha('900', 80), linha('900', 80)] }, cfopGrupo: g, servTipo: null });
+    };
+    const r = dois(n('1556', 80, '900'));
+    expect(r.duplicada).toEqual([]);
+    expect(r.aMais.map(l => [l.valor, /CFOP 1556/.test(l.dica || '')])).toEqual([[80, true]]);
+    // a nota de mesmo número em outro dia é outra nota: aí é duplicada mesmo
+    const d = dois(n('1556', 80, '900', { data: '20/07/2026' }));
+    expect(d.duplicada.map(x => [x.numero, x.valor])).toEqual([['900', 80]]);
+    expect(d.aMais).toEqual([]);
   });
   it('linha com o valor do item de outro CFOP da mesma NF: vai pra "a mais" com a dica', () => {
     const r = conferir([linha('100', 500), linha('101', 300), linha('200', 400), linha('200', 50)]);
@@ -324,6 +356,22 @@ describe('só as notas: o simples faturamento da entrega futura e as contas de a
     expect(conferirSoAsNotas(['1102'], [{ nome: 'Adiantamentos a Fornecedores' }])).toBe(true);
     expect(conferirSoAsNotas(['1102'], [{ nome: 'Compras de Mercadorias' }])).toBe(false);
   });
+  it('o Caixa (Vitor, 01/12/2026): só procura o cupom; a Caixa Econômica é banco', () => {
+    expect(conferirSoAsNotas(['5929'], [{ nome: 'Caixa' }])).toBe(true);
+    expect(conferirSoAsNotas(['5929'], [{ nome: 'Caixa Geral' }])).toBe(true);
+    expect(conferirSoAsNotas(['1102'], [{ nome: 'Caixa Econômica Federal' }])).toBe(false);
+    expect(conferirSoAsNotas(['1102'], [{ nome: 'Banco Caixa' }])).toBe(false);
+  });
+  it('o Caixa: a nota achada no meio de tudo, sem pendência; o Pix que cita o mesmo número não é duplicada', () => {
+    const cupom = nota('5929', '30', 30, '14');
+    const kc = chaveNaturezaNota(cupom, 'Saída');
+    const ec = empresa({ contas: [conta('10101', 'Caixa', 0, 'Ativo', 'D')], saidas: [cupom], naturezaConta: { [kc]: ['10101'] } });
+    const rz = [linha('14', 30), { ...linha('0', 12.9), txt: 'PIX RECEBIDO FULANO 014.445.835-73' }, { ...linha('0', 5000), txt: 'Vendas do dia' }];
+    const r = conferirConta({ empresa: ec, contas: [ec.contas[0]], razaoPorConta: { 10101: rz }, cfopGrupo: kc, servTipo: null });
+    expect(r.soNotas).toMatchObject({ encontradas: 1, total: 1 });
+    expect(r.duplicada).toEqual([]);
+    expect(semPendencias(r)).toBe(true);
+  });
 });
 
 describe('a nota do fornecedor da categoria com o CFOP de outra natureza (Vitor, 10/11/2026)', () => {
@@ -352,5 +400,49 @@ describe('a nota do fornecedor da categoria com o CFOP de outra natureza (Vitor,
     const r = conferir([nota('1556', '38', 63.79, '7749')], [linha('1', 10)]);
     expect(r.faltando).toEqual([]);
     expect(r.somaFiscal).toBeCloseTo(10);
+  });
+});
+
+describe('conta grande (03/12/2026: as Vendas da 237, 25 mil notas contra 23 mil linhas, travavam o navegador)', () => {
+  it('casa pelo valor a linha mais perto na data, sem olhar todas as linhas para cada nota', () => {
+    const VENDA = 'Venda de mercadoria adquirida ou recebida de terceiros';
+    const entradas: never[] = [];
+    const saidas = [];
+    const linhas: LinhaRazao[] = [];
+    // 20 mil notas sem o número no histórico: tudo vai pelo valor; muitos valores repetidos (o posto vende 50,00 e 100,00)
+    for (let i = 0; i < 20000; i++) {
+      const dia = String(1 + (i % 28)).padStart(2, '0'), mes = String(1 + (i % 10)).padStart(2, '0');
+      const valor = [50, 100, 73.15, 12.4][i % 4] + (i % 97) / 100;
+      saidas.push(nota('5102', '1', valor, String(500000 + i), { data: dia + '/' + mes + '/2026', nome: 'CONSUMIDOR FINAL' }));
+      linhas.push({ txt: 'Pelas vendas de mercadorias a vista', data: dia + '/' + mes + '/2026', valor, sinal: 1, contra: '10101' });
+    }
+    const e = empresa({ contas: [conta('40101', 'Vendas de mercadorias', 0, 'Receita', 'C')], entradas, saidas, naturezaConta: { [VENDA]: ['40101'] } });
+    const t = Date.now();
+    const r = conferirConta({ empresa: e, contas: [e.contas[0]], razaoPorConta: { 40101: linhas }, cfopGrupo: VENDA, servTipo: null });
+    expect(Date.now() - t).toBeLessThan(10000);
+    expect(r.peloValor).toHaveLength(20000);
+    expect(r.faltando).toHaveLength(0);
+    expect(r.aMais).toHaveLength(0);
+    // cada nota casou com uma linha do mesmo dia e do mesmo valor
+    expect(r.peloValor.every(p => p.linha.data === p.nota.data && Math.abs(p.linha.valor - p.nota.valor) < 0.005)).toBe(true);
+  }, 60000);
+
+  it('com duas linhas de mesmo valor, a mais perto na data; empate fica com a que vem antes', () => {
+    const VENDA = 'Venda de mercadoria adquirida ou recebida de terceiros';
+    const e = empresa({ contas: [conta('40101', 'Vendas', 0, 'Receita', 'C')], saidas: [nota('5102', '1', 80, '9001', { data: '10/03/2026' })], naturezaConta: { [VENDA]: ['40101'] } });
+    const l = (data: string, txt = 'venda a vista'): LinhaRazao => ({ txt, data, valor: 80, sinal: 1, contra: '' });
+    const r = (ls: LinhaRazao[]) => conferirConta({ empresa: e, contas: [e.contas[0]], razaoPorConta: { 40101: ls }, cfopGrupo: VENDA, servTipo: null });
+    expect(r([l('14/03/2026'), l('11/03/2026'), l('20/03/2026')]).peloValor[0].linha.data).toBe('11/03/2026');
+    expect(r([l('12/03/2026', 'b'), l('08/03/2026', 'a')]).peloValor[0].linha.data).toBe('08/03/2026');
+    expect(r([l('16/03/2026')]).peloValor).toHaveLength(0);
+  });
+});
+
+describe('o consumidor final com 16 zeros no documento (04/12/2026)', () => {
+  it('lê a nota de 1 e 2 dígitos', () => {
+    expect(numerosDoHistorico('Pelas vendas de mercadorias a vista conforme NF-e  nº  56-0000000000000000-CONSUMIDOR FINAL', false)).toEqual(['56']);
+    expect(numerosDoHistorico('Pelas vendas de mercadorias a vista conforme NF-e  nº  7-0000000000000000-CONSUMIDOR FINAL', false)).toEqual(['7']);
+    expect(numerosDoHistorico('Pelas vendas de mercadorias a vista conforme NF-e  nº  196471-0000000000000000-CONSUMIDOR FINAL', false)).toEqual(['196471']);
+    expect(partesDoHistorico('Pelas vendas de mercadorias a vista conforme NF-e  nº  56-0000000000000000-CONSUMIDOR FINAL').nota).toBe('56');
   });
 });

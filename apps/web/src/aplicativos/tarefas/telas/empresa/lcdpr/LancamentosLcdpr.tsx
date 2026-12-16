@@ -7,17 +7,26 @@
 // a lupa no documento abre a DANFE idêntica à original (o PDF desenhado do XML que o robô traz; o CT-e, no espelho).
 import { Alerta, CampoArquivos, Icone, MenuSuspenso, Segmentado, Vazio } from '@nads/ui';
 import { VerANota } from '../../fiscal/partes/VerANota';
+import { useListaAosPoucos } from '../../../../../comum/useListaAosPoucos';
+import { AnoDoLcdpr } from './AnoDoLcdpr';
+import { BiparNotas } from './BiparNotas';
+import { ConferirPapeis } from './ConferirPapeis';
 import { JanelaDoLancamento } from './JanelaDoLancamento';
+import { LinhaDoLancamento, useAcoesDaLinha } from './LinhaDoLancamento';
 import { useLancamentosLcdpr } from './useLancamentosLcdpr';
+
 
 const ACEITA = '.xlsx,.xls';
 
-export function LancamentosLcdpr() {
+export function LancamentosLcdpr({ abrirMes }: { abrirMes: (mes: string) => void }) {
   const vm = useLancamentosLcdpr();
-  const opcoes = (vazio: string) => [<option key="" value="">{vazio}</option>, ...vm.categorias.map(c => <option key={c} value={c}>{c}</option>)];
+  const acoes = useAcoesDaLinha(vm);
+  const lista = useListaAosPoucos(vm.linhas.length);
   return (
     <>
-      {vm.aberto !== null && <JanelaDoLancamento key={vm.aberto} id={vm.aberto} fechar={vm.fechar} />}
+      {vm.aberto !== null && <JanelaDoLancamento key={vm.aberto} id={vm.aberto} fechar={vm.fechar} inicial={vm.rascunhoInicial} rascunhoDe={vm.rascunhoAberto ?? undefined} />}
+      {vm.bipando && <BiparNotas fechar={vm.fecharBipar} />}
+      {vm.conferindoPapeis && <ConferirPapeis fechar={vm.fecharPapeis} />}
       {vm.vendo && <VerANota nota={vm.vendo.nota} codigo={vm.empresa} competencia={vm.vendo.competencia} fechar={vm.fecharNota} />}
       {vm.desfazer && (
         <Alerta tom="ok" titulo={vm.desfazer.titulo} onFechar={vm.esquecerDesfazer}>
@@ -53,9 +62,43 @@ export function LancamentosLcdpr() {
             <Icone nome="fileDown" />Puxar do SIEG
           </button>
         )}
+        <button type="button" className="btn btn-outline" disabled={!vm.carregada || !!vm.erro} onClick={vm.abrirBipar} title="Com a nota na mão: leia o código de barras e marque o dia e o banco em que foi paga"><Icone nome="codigoBarras" />Bipar notas</button>
+        <button type="button" className="btn btn-outline" disabled={!vm.carregada || !!vm.erro} onClick={vm.abrirPapeis} title="O PDF que a impressora digitalizou: o nads lê cada página, confronta com as notas do SIEG e mostra a página para marcar o dia e o banco"><Icone nome="fileSearch" />Conferir papéis</button>
         <button type="button" className="btn btn-primary" disabled={!vm.carregada} onClick={vm.novoLancamento}><Icone nome="plus" />Novo lançamento</button>
       </div>
 
+      <AnoDoLcdpr abrirMes={abrirMes} />
+
+      {vm.rascunhos.length > 0 && (
+        <section className="card fgts-resumo">
+          <div className="fgts-resumo-topo">
+            <div className="fgts-resumo-titulo">
+              <h3>Rascunhos</h3>
+              <span className="hint">lançamentos começados à mão: ficam salvos enquanto você escreve e só entram no mês quando gravados</span>
+            </div>
+          </div>
+          <div className="table-wrap">
+            <table className="table-compact">
+              <thead><tr><th>Fornecedor</th><th>Documento</th><th>Data</th><th className="num">Valor</th><th>Salvo em</th><th aria-label="Ações" /></tr></thead>
+              <tbody>
+                {vm.rascunhos.map(r => (
+                  <tr key={r.id}>
+                    <td><b>{r.fornecedor}</b></td>
+                    <td>{r.documento || <span className="fraco">—</span>}</td>
+                    <td>{r.data || <span className="fraco">—</span>}</td>
+                    <td className="num">{r.valor || <span className="fraco">—</span>}</td>
+                    <td>{r.salvoEm}</td>
+                    <td className="fc-acao">
+                      <button type="button" className="btn btn-outline btn-sm" onClick={() => vm.abrirRascunho(r.id)}>Continuar</button>{' '}
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => void vm.descartarRascunho(r.id)}>Descartar</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       {vm.total === 0 ? (
         <div className="gh-blank">
           <Icone nome="fileUp" />
@@ -72,7 +115,7 @@ export function LancamentosLcdpr() {
             <div className="fgts-resumo-topo">
               <div className="fgts-resumo-titulo">
                 <h3>Lançamentos do LCDPR</h3>
-                <span className="hint"><b className="num">{vm.classificados}</b> de <b className="num">{vm.total}</b> classificados · {vm.valor}</span>
+                <span className="hint"><b className="num">{vm.classificados}</b> de <b className="num">{vm.total}</b> classificados · {vm.valor} · <b className="num">{vm.pagos}</b> com o pagamento marcado</span>
               </div>
               <span className="fgts-robo-linha">
                 <span className={'bolinha-sit ' + (vm.revisar ? 'parada' : 'concluida')} aria-hidden="true" />
@@ -106,6 +149,12 @@ export function LancamentosLcdpr() {
               ]} />
             )}
             <span className="tarefas-barra-espaco" />
+            {vm.anosAnteriores.corrigir > 0 && (
+              <button type="button" className="btn btn-outline" onClick={vm.usarContaDosAnosAnteriores}
+                title={'Lançamentos de fornecedores que o escritório sempre lançou em outra conta no LCDPR do Alterdata (o backup). O que foi escolhido à mão fica.'}>
+                <Icone nome="girar" />Conta do Alterdata · {vm.anosAnteriores.corrigir}
+              </button>
+            )}
             <label className="busca-curta">
               <Icone nome="search" />
               <input type="text" placeholder="Fornecedor, documento, histórico" aria-label="Buscar por fornecedor, documento, histórico ou produto" value={vm.busca}
@@ -131,59 +180,16 @@ export function LancamentosLcdpr() {
                 </tr>
               </thead>
               <tbody>
-                {vm.linhas.map(l => (
-                  <tr key={l.id} className="linha-abre" tabIndex={0} title="Ver e corrigir o lançamento"
-                    onClick={() => vm.abrir(l.id)} onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) vm.abrir(l.id); }}>
-                    <td className="lcdpr-marca" onClick={e => e.stopPropagation()}>
-                      <input type="checkbox" checked={l.selecionado} onChange={() => vm.alternar(l.id)} aria-label={'Selecionar ' + l.fornecedor + ' ' + l.documento} />
-                    </td>
-                    <td>
-                      <span className="lcdpr-selos">
-                        <span className="badge badge-neutral">{l.origem}</span>
-                        {l.revisar ? <span className="badge badge-warn">REVISAR</span> : l.regra && <span className={l.regra.classe} title={'Classificado por: ' + l.regra.rotulo}>{l.regra.rotulo}</span>}
-                      </span>
-                    </td>
-                    <td onClick={e => e.stopPropagation()}>
-                      <select className={'select-compact lanc-sel' + (l.categoria ? ' preenchido' : '')} value={l.categoria} aria-label={'Categoria de ' + l.fornecedor}
-                        onChange={e => vm.escolherCategoria(l.id, e.target.value)}>
-                        {opcoes(l.categoria ? '— sem categoria —' : '— nenhuma —')}
-                      </select>
-                    </td>
-                    <td onClick={e => e.stopPropagation()}>
-                      <select className={'select-compact lanc-sel lcdpr-conta preenchido' + (l.contaFora ? ' fora' : '')} value={l.conta} aria-label={'Conta de pagamento de ' + l.fornecedor}
-                        title={l.contaFora ? 'A conta ' + l.conta + ' não está entre as contas de pagamento' : 'A Conta Credora da planilha'} onChange={e => vm.escolherConta(l.id, e.target.value)}>
-                        {(l.contaFora || !l.conta) && <option value={l.conta}>{l.conta || '— escolher —'}</option>}
-                        {vm.contas.map(c => <option key={c.valor} value={c.valor}>{c.rotulo}</option>)}
-                      </select>
-                    </td>
-                    {vm.varios && <td className="fraco">{l.mes}</td>}
-                    <td className="num fraco">{l.data}</td>
-                    <td>
-                      <span className="lcdpr-fornecedor">
-                        <span className="lcdpr-corta" title={l.fornecedor}>{l.fornecedor}</span>
-                        {l.itens && <span className="lcdpr-itens" title={l.itens}>{l.itens}</span>}
-                      </span>
-                    </td>
-                    <td className="num">
-                      <span className="lcdpr-doc">
-                        {l.documento}
-                        {l.temNota && (
-                          <button type="button" className="btn btn-ghost lcdpr-ver-nota" title="Ver a nota (DANFE)" aria-label={'Ver a nota ' + l.documento}
-                            onClick={e => { e.stopPropagation(); vm.verNota(l.id); }}>
-                            <Icone nome="fileSearch" />
-                          </button>
-                        )}
-                      </span>
-                    </td>
-                    <td className="num">{l.valor}</td>
-                  </tr>
-                ))}
+                {vm.linhas.slice(0, lista.quantas).map(l => <LinhaDoLancamento key={l.id} l={l} varios={vm.varios} categorias={vm.categorias} contas={vm.contas} acoes={acoes} />)}
+                {lista.quantas < vm.linhas.length && <tr ref={lista.fim}><td colSpan={vm.varios ? 9 : 8} className="fraco">Carregando mais…</td></tr>}
                 {!vm.linhas.length && <tr><td colSpan={vm.varios ? 9 : 8}><Vazio compacto texto="Nenhum lançamento com isso." /></td></tr>}
               </tbody>
             </table>
           </div>
         </>
       )}
+
+      {vm.erroDoAlterdata && <p className="registro-dica registro-dica-erro nf-exemplos"><Icone nome="alert" />{vm.erroDoAlterdata}</p>}
 
       {vm.importacoes.length > 0 && (
         <div className="card lcdpr-arquivos">

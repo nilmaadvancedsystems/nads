@@ -67,3 +67,291 @@ def do_fiscal(h):
     if '\\alterdata\\' not in exe or os.path.basename(exe) == os.path.basename(CONTABIL).lower():
         return False
     return 'fisc' in exe.split('\\alterdata\\', 1)[1]
+
+
+# ---------------------------------------------------------------- a janela da frente (03/12/2026)
+# Os robôs do Contábil, do Fiscal e do DP dividem a mesma tela. Um programa do Alterdata por cima do outro fazia os cliques caírem
+# na janela errada e o que se digitava ir para outro lugar (o Contábil por cima do Fiscal: as datas das Entradas da 237 não
+# pegaram e as notas saíram só até 29/08; o DP por cima do Contábil: a empresa virou "30112"). Uma regra só, para todos os robôs:
+# antes de mexer, os outros programas do Alterdata saem da frente (minimizados, continuam abertos) e a janela vem para a frente
+# de um jeito que o Windows aceita; antes de cada clique, o ponto tem de ser do programa certo.
+
+def _raiz(h):
+    import ctypes
+    try:
+        return ctypes.windll.user32.GetAncestor(h, 2) or h   # GA_ROOT
+    except Exception:
+        return h
+
+
+def trazer_para_frente(h):
+    """Restaura (se minimizada) e põe a janela na frente. O SetForegroundWindow sozinho o Windows recusa quando outro programa
+    está na frente; ligado ao fio da janela da frente (AttachThreadInput), ele aceita. Devolve se ficou na frente."""
+    import ctypes
+    import time
+    import win32gui
+    u = ctypes.windll.user32
+    try:
+        if win32gui.IsIconic(h):
+            win32gui.ShowWindow(h, win32con.SW_RESTORE)
+        frente = u.GetForegroundWindow()
+        meu = ctypes.windll.kernel32.GetCurrentThreadId()
+        dele = u.GetWindowThreadProcessId(frente, None) if frente else 0
+        ligado = bool(dele and dele != meu and u.AttachThreadInput(meu, dele, True))
+        try:
+            u.BringWindowToTop(h)
+            u.SetForegroundWindow(h)
+        finally:
+            if ligado:
+                u.AttachThreadInput(meu, dele, False)
+    except Exception:
+        pass
+    time.sleep(.3)
+    try:
+        f = win32gui.GetForegroundWindow()
+        return bool(f) and pid_da_janela(f) == pid_da_janela(h)
+    except Exception:
+        return False
+
+
+def tirar_outros_da_frente(h, log=None):
+    """Minimiza as janelas dos OUTROS programas do Alterdata (Contábil, Fiscal, DP; o WPHD fica) que estejam à mostra. Devolve
+    quantas minimizou."""
+    import ctypes
+    import time
+    import win32gui
+    meu = pid_da_janela(h)
+    feitas = set()
+
+    def ver(w, _):
+        try:
+            if not win32gui.IsWindowVisible(w) or win32gui.IsIconic(w):
+                return True
+            c = win32gui.GetClassName(w)
+            if not c.startswith('Tfrm') or c == 'TfrmPrincipalPhd' or pid_da_janela(w) == meu:
+                return True
+            if '\\alterdata\\' not in exe_da_janela(w):
+                return True
+            dona = ctypes.windll.user32.GetAncestor(w, 3) or w   # GA_ROOTOWNER
+            if dona not in feitas:
+                feitas.add(dona)
+                win32gui.ShowWindow(dona, win32con.SW_MINIMIZE)
+        except Exception:
+            pass
+        return True
+    win32gui.EnumWindows(ver, None)
+    if feitas:
+        (log or (lambda t: print('TELA: ' + t, flush=True)))('minimizei ' + str(len(feitas)) + ' janela(s) de outro programa do Alterdata que estava(m) na frente')
+        time.sleep(.6)
+    return len(feitas)
+
+
+def texto_da_caixa(hd, serve):
+    """O texto de uma caixa do DevExpress (ou da de dentro) pelo WM_GETTEXT, que lê caixa de outro programa (o UI Automation e o
+    GetWindowText voltam vazios). serve(texto) diz se é o que se procura; '' sem leitura."""
+    import ctypes
+    import win32gui
+
+    def ler(h):
+        try:
+            n = win32gui.SendMessage(h, win32con.WM_GETTEXTLENGTH, 0, 0)
+            buf = ctypes.create_unicode_buffer(n + 1)
+            ctypes.windll.user32.SendMessageW(h, win32con.WM_GETTEXT, n + 1, buf)
+            return (buf.value or '').strip()
+        except Exception:
+            return ''
+    if not hd:
+        return ''
+    todos = [hd]
+    try:
+        win32gui.EnumChildWindows(hd, lambda x, _: todos.append(x) or True, None)
+    except Exception:
+        pass
+    return next((t for t in map(ler, todos) if serve(t)), '')
+
+
+# ---------------------------------------------------------------- o programa minimizado (07/12/2026)
+# O Contábil e o Fiscal minimizados (pela pessoa ou pelo tirar_outros_da_frente) escondem todas as janelas: só a TApplication fica,
+# recolhida. O robô não via a TfrmPrincipal e dizia "fechado" com o programa aberto, e o pedido ficava parado na fila.
+
+def minimizados(eh):
+    """As TApplication recolhidas dos programas que eh(janela) aceita, com a principal (escondida) e sem tela de login: [(app, pid)]."""
+    import win32gui
+    apps, classes = [], {}
+
+    def ver(w, _):
+        try:
+            c, pid = win32gui.GetClassName(w), pid_da_janela(w)
+            classes.setdefault(pid, set()).add(c)
+            if c == 'TApplication' and win32gui.IsWindowVisible(w) and win32gui.IsIconic(w) and eh(w):
+                apps.append((w, pid))
+        except Exception:
+            pass
+        return True
+    win32gui.EnumWindows(ver, None)
+    return [(w, pid) for w, pid in apps if 'TfrmPrincipal' in classes[pid] and not any(c.startswith('TfrmLogin') for c in classes[pid])]
+
+
+def _principal_a_mostra(eh):
+    import win32gui
+    r = []
+
+    def ver(w, _):
+        try:
+            if win32gui.GetClassName(w) == 'TfrmPrincipal' and win32gui.IsWindowVisible(w) and eh(w):
+                r.append(w)
+        except Exception:
+            pass
+        return True
+    win32gui.EnumWindows(ver, None)
+    return bool(r)
+
+
+def restaurar(eh):
+    """O programa está aberto, só que minimizado: traz de volta (o mesmo que clicar nele na barra do Windows). Devolve se trouxe."""
+    import time
+    import win32gui
+    if _principal_a_mostra(eh):
+        return False
+    for w, _ in minimizados(eh):
+        win32gui.PostMessage(w, win32con.WM_SYSCOMMAND, win32con.SC_RESTORE, 0)
+        limite = time.time() + 8
+        while time.time() < limite:
+            if _principal_a_mostra(eh):
+                time.sleep(.8)
+                print('TELA: o programa estava minimizado; trouxe de volta', flush=True)
+                return True
+            time.sleep(.2)
+    return False
+
+
+def ponto_e_do(h, x, y):
+    """O ponto (x, y) da tela é de uma janela do mesmo programa que h (o clique vai cair nele)."""
+    import win32gui
+    try:
+        w = win32gui.WindowFromPoint((int(x), int(y)))
+        return bool(w) and pid_da_janela(_raiz(w)) == pid_da_janela(h)
+    except Exception:
+        return True
+
+
+def garantir_ponto(h, x, y):
+    """Antes de clicar: o ponto tem de ser do programa de h. Não é: os outros programas saem da frente e h vem para a frente;
+    devolve se ficou livre (quem chama decide parar)."""
+    if ponto_e_do(h, x, y):
+        return True
+    tirar_outros_da_frente(h)
+    trazer_para_frente(h)
+    return ponto_e_do(h, x, y)
+
+
+# ---------------------------------------------------------------- o ESC e o fechar só onde pode (09/12/2026)
+# O que aconteceu (09/12/2026, das 15:03 às 15:19 de Brasília): a limpeza depois de um erro (alterdata_limpar.py) mandava fechar
+# (WM_CLOSE) toda janela do Alterdata que não fosse exatamente a TfrmPrincipal, e o WPHD é a TfrmPrincipalPhd: o WPHD recebia o
+# "fechar" quatro vezes seguidas, perguntava se era para sair (TMessageForm) e ficava na frente do Contábil; todo pedido seguinte
+# parava com "a janela TfrmPrincipalPhd está na frente" e, no fim, o Contábil fechou. O Vitor: "de alguma maneira o robô tá
+# querendo fechar o Alterdata, pode ser muitos ESCs ou algo do tipo". A regra, para todos os robôs:
+#   - ESC e fechar só numa janela do Contábil ou do Fiscal (pelo .exe), e nunca numa janela principal (TfrmPrincipal*, o WPHD
+#     inclusive), nem na de login, nem na TApplication;
+#   - o ESC pelo teclado só sai com a janela certa na frente; se ela não vier para a frente, não sai ESC nenhum;
+#   - a pergunta leva Não/Cancelar/Fechar, nessa ordem; OK só no aviso que não tem Sim.
+
+def _classe(h):
+    import win32gui
+    try:
+        return win32gui.GetClassName(h) or ''
+    except Exception:
+        return ''
+
+
+def principal_ou_login(h):
+    """A janela não pode levar ESC nem fechar: a principal de qualquer programa do Alterdata (o WPHD é a TfrmPrincipalPhd), a de
+    login e a TApplication."""
+    c = _classe(h)
+    return c.startswith('TfrmPrincipal') or c.startswith('TfrmLogin') or c == 'TApplication'
+
+
+def do_contabil_ou_fiscal(h):
+    """A janela é do Contábil (wcont.exe) ou do Fiscal, com certeza (o .exe lido). O WPHD, o DP e outro programa não são."""
+    return do_contabil_certo(h) or do_fiscal(h)
+
+
+def pode_fechar(h):
+    """ESC ou WM_CLOSE nesta janela não fecha o Alterdata: é do Contábil/Fiscal e não é principal, login nem TApplication."""
+    import win32gui
+    try:
+        return bool(h) and win32gui.IsWindow(h) and not principal_ou_login(h) and do_contabil_ou_fiscal(h)
+    except Exception:
+        return False
+
+
+def botao_na_ordem(h, rotulos):
+    """O primeiro botão visível da janela na ordem dos rótulos (a ordem vale: Não antes de Cancelar antes de OK), ou None."""
+    import win32gui
+    achou = {}
+
+    def ver(c, _):
+        try:
+            if win32gui.IsWindowVisible(c):
+                t = (win32gui.GetWindowText(c) or '').replace('&', '').strip().lower()
+                achou.setdefault(t, c)
+        except Exception:
+            pass
+        return True
+    try:
+        win32gui.EnumChildWindows(h, ver, None)
+    except Exception:
+        pass
+    for r in rotulos:
+        c = achou.get(r.replace('&', '').strip().lower())
+        if c:
+            return c
+    return None
+
+
+def botao_para_nao(h):
+    """Na pergunta do Contábil: Não, Cancelar ou Fechar; OK só no aviso sem Sim (um "Deseja sair? OK/Cancelar" leva Cancelar)."""
+    b = botao_na_ordem(h, ('Não', 'Nao', 'No', 'Cancelar', 'Cancel', 'Fechar'))
+    if b:
+        return b
+    if botao_na_ordem(h, ('Sim', 'Yes')):
+        return None
+    return botao_na_ordem(h, ('OK', 'Ok'))
+
+
+def esc_seguro(h, log=None):
+    """Um ESC só na janela h: ela tem de poder fechar (pode_fechar) e estar na frente. Devolve se mandou."""
+    import time
+    import win32gui
+    from pywinauto import keyboard
+    diz = log or (lambda t: print('TELA: ' + t, flush=True))
+    if not pode_fechar(h):
+        diz('não mandei ESC: a janela ' + _classe(h) + ' não é uma janela do Contábil que se fecha')
+        return False
+    trazer_para_frente(h)
+    time.sleep(.2)
+    f = win32gui.GetForegroundWindow()
+    if f != h and _raiz(f) != h:
+        diz('não mandei ESC: a janela da frente é ' + _classe(f) + ', não a ' + _classe(h))
+        return False
+    keyboard.send_keys('{ESC}')
+    return True
+
+
+def esc_no_menu(menu, log=None):
+    """O menu aberto da faixa (TdxBarSubMenuControl) fecha com ESC; só manda com o menu ainda à mostra e a janela da frente do
+    Contábil (o menu fica com o teclado). Devolve se mandou."""
+    import win32gui
+    from pywinauto import keyboard
+    diz = log or (lambda t: print('TELA: ' + t, flush=True))
+    try:
+        if not (win32gui.IsWindow(menu) and win32gui.IsWindowVisible(menu)) or not do_contabil_ou_fiscal(menu):
+            return False
+        f = win32gui.GetForegroundWindow()
+        if not do_contabil_ou_fiscal(f):
+            diz('não mandei ESC no menu: a janela da frente é ' + _classe(f) + ', de outro programa')
+            return False
+    except Exception:
+        return False
+    keyboard.send_keys('{ESC}')
+    return True

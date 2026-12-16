@@ -2,12 +2,14 @@
 // que segue o Notion) — à esquerda a pessoa, a busca e os tópicos em grupos; à direita o tópico aberto, em seções
 // com cabeçalho e uma opção por linha (o rótulo e a explicação à esquerda, o controle à direita). Fecha no ×, no Esc e
 // clicando fora.
-import { animacoesPedidas, BotaoFechar, CampoArquivo, ConfigLinha, ConfigSecao, definirNivelDeAnimacao, Icone, MenuSuspenso, NIVEIS_DE_ANIMACAO, nivelDeAnimacao, SeletorTema, useIndicador, useJanela, type NivelDeAnimacao, type NomeIcone } from '@nads/ui';
+import { animacoesPedidas, BotaoFechar, CampoArquivo, ConfigLinha, ConfigSecao, definirNivelDeAnimacao, Icone, Interruptor, MenuSuspenso, NIVEIS_DE_ANIMACAO, nivelDeAnimacao, Segmentado, SeletorTema, useIndicador, useJanela, useVisual, VISUAIS, type NivelDeAnimacao, type NomeIcone } from '@nads/ui';
 import { animate, cleanInlineStyles, spring, stagger, type JSAnimation } from 'animejs';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { assinarNatal, definirNatalNoNads, natalDesligadoAqui, natalLigado } from '../../../../comum/natal';
 import { useNovidade } from '../../../../comum/novidades';
 import { simularEmailPrincipal } from '../../casca/simulacaoDoEmailPrincipal';
 import { EntradaDeTeste } from '../entrar/EntradaDeTeste';
+import { useChaveDoWhatsapp } from '../suporte/useClientesNoWhatsapp';
 
 // As animações (14/10/2026: "faça do clique ao perfil as configurações pessoais", com o animejs): a janela chega com mola e
 // a lateral em cascata; trocar de tópico desliza o conteúdo e as linhas chegam em cascata (os ícones de perfil saltam);
@@ -158,6 +160,8 @@ function DadosDeTesteDoEmailPrincipal() {
 function MinhaConta({ vm }: { vm: VmPessoal }) {
   const c = vm.conta;
   const arquivo = useRef<HTMLInputElement>(null);
+  // no dev, só a foto de perfil, sem os ícones (Vitor, 10/12/2026: "remove os icones, vai ser foto de perfil, apenas")
+  const soFoto = useNovidade('lembrete-da-foto');
   return (
     <>
       {/* no estilo das configurações do Notion (14/10/2026: "vamos trabalhar nessas telas"): seções com a linha fina, uma
@@ -176,6 +180,7 @@ function MinhaConta({ vm }: { vm: VmPessoal }) {
             {c.foto && <button type="button" className="btn btn-ghost" disabled={c.salvandoFoto} onClick={c.tirarFoto}>Tirar a foto</button>}
           </div>
         </div>
+        {!soFoto && <>
         <p className="cfg-linha-desc pessoal-icones-rotulo">Ou um ícone</p>
         <div className="pessoal-icones" role="list">
           {c.icones.map(i => (
@@ -185,6 +190,7 @@ function MinhaConta({ vm }: { vm: VmPessoal }) {
             </button>
           ))}
         </div>
+        </>}
       </ConfigSecao>
       <ConfigSecao titulo="Conta">
         <ConfigLinha titulo="Nome" descricao={c.comLogin ? 'O seu nome de usuário: você entra com ele. Não pode repetir o de outra pessoa.' : undefined}>
@@ -204,6 +210,9 @@ function MinhaConta({ vm }: { vm: VmPessoal }) {
       </ConfigSecao>
       <ConfigSecao titulo="Preferências">
         <ConfigLinha titulo="Tema"><SeletorTema /></ConfigLinha>
+        <SeletorDoVisual />
+        <ChaveDoNatal />
+        <ChaveDoWhatsapp />
         <NivelDasAnimacoes />
       </ConfigSecao>
       <ConfigSecao titulo="Sessão">
@@ -306,5 +315,48 @@ export function JanelaPessoal({ topico, mudar, fechar }: { topico: TopicoPessoal
         </section>
       </div>
     </div>
+  );
+}
+
+/**
+ * O tema de Natal (02/12/2026: "coloca para poder desativar o tema de natal no nads assim como na área do cliente"): só
+ * aparece no período do tema (comum/natal.ts); desligado, some a neve, o pisca-pisca, as cores e o Feliz NADStal, neste
+ * navegador e na hora.
+ */
+function ChaveDoNatal() {
+  const ligado = useSyncExternalStore(assinarNatal, () => !natalDesligadoAqui(), () => true);
+  if (!natalLigado()) return null;
+  return (
+    <ConfigLinha titulo="Tema de Natal" descricao="A neve, o pisca-pisca e as cores de Natal. Vale neste navegador.">
+      <Interruptor ligado={ligado} onMudar={() => definirNatalNoNads(!ligado)} rotulo="Tema de Natal" />
+    </ConfigLinha>
+  );
+}
+
+/**
+ * O WhatsApp no balão (14/12/2026: "coloca um liga e desliga pra esse modulo nas config de gustavo"): só para quem usa o
+ * WhatsApp dos clientes. Desligado, some a aba do balão, o aviso no canto e o número no botão; guardado na pessoa.
+ */
+function ChaveDoWhatsapp() {
+  const { ve, ligado, mudar } = useChaveDoWhatsapp();
+  if (!ve) return null;
+  return (
+    <ConfigLinha titulo="WhatsApp no balão" descricao="A aba WhatsApp do balão, o aviso de mensagem no canto e o número no botão. O módulo WhatsApp do menu continua.">
+      <Interruptor ligado={ligado} onMudar={mudar} rotulo="WhatsApp no balão" />
+    </ConfigLinha>
+  );
+}
+
+/**
+ * O visual do nads (01/12/2026: "coloca isso como uma opção de visual no nads, padrão ou (inventa algum nome)"): o Padrão
+ * ou o Cristal (o Liquid Glass da Apple), guardado neste navegador como o tema.
+ */
+function SeletorDoVisual() {
+  const [visual, mudar] = useVisual();
+  const atual = VISUAIS.find(v => v.valor === visual);
+  return (
+    <ConfigLinha titulo="Visual" descricao={atual?.dica}>
+      <Segmentado valor={visual} opcoes={VISUAIS.map(v => ({ valor: v.valor, rotulo: v.rotulo }))} onMudar={mudar} />
+    </ConfigLinha>
   );
 }

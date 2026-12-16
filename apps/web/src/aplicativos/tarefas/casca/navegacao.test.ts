@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { aplicacoesDe, ehDiretor, podeMexerNoCadastro, podeTrocarRazaoSocial, podeVerOFinanceiro } from './navegacao';
+import { aplicacoesDe, ehDiretor, ehDoPonto, podeMexerNoCadastro, podeTrocarRazaoSocial, podeVerOFinanceiro } from './navegacao';
 import type { Operador } from './operador';
 
 const op = (nivel: Operador['nivel'], admin = false): Operador => ({ nome: 'X', departamento: 'contabil', nivel, admin, desenvolvedor: false });
@@ -65,7 +65,10 @@ describe('a Área do Cliente para toda a equipe, o Fiscal também (26/11/2026, o
     expect(vê({ ...op('pleno'), departamento: 'dp' })).toBe(true);
   });
   it('as cinco seções; o Mandei saiu da gaveta (26/11/2026: "remove o madei")', () => {
-    expect(paginas(op('pleno'))).toEqual(['hoje', 'solicitacoes', 'documentos', 'comunicados', 'clientes']);
+    expect(paginas({ ...op('pleno'), admin: true })).toEqual(['hoje', 'solicitacoes', 'documentos', 'comunicados', 'clientes']);
+    // os Clientes com acesso, só o admin (30/11/2026: "quem não é adm não deveria ter acesso a essa tela")
+    expect(paginas(op('pleno'))).toEqual(['hoje', 'solicitacoes', 'documentos', 'comunicados']);
+    expect(paginas({ ...op('diretor'), departamento: 'fiscal' })).not.toContain('clientes');
     expect(aplicacoesDe(op('pleno')).some(a => a.id === 'mandei')).toBe(false);
   });
 });
@@ -74,8 +77,8 @@ describe('Sênior, Pleno e Júnior: Entregas só o Painel, e o Início para todo
   const paginas = (o: Operador) => aplicacoesDe(o).find(a => a.id === 'entregas')?.paginas.map(p => p.id);
   it('quem não é Diretor só vê o Painel do Entregas; o Diretor e o admin veem tudo', () => {
     for (const n of ['senior', 'pleno', 'junior'] as const) expect(paginas({ ...op(n), departamento: 'fiscal' })).toEqual(['painel']);
-    expect(paginas(op('diretor'))).toEqual(['nova', 'rota', 'painel', 'solicitacoes']);
-    expect(paginas(op('pleno', true))).toEqual(['nova', 'rota', 'painel', 'solicitacoes']);
+    expect(paginas(op('diretor'))).toEqual(['nova', 'rota', 'painel']);
+    expect(paginas(op('pleno', true))).toEqual(['nova', 'rota', 'painel']);
   });
   it('o Início volta para todo mundo', () => {
     for (const n of ['diretor', 'senior', 'pleno', 'junior'] as const) for (const d of ['fiscal', 'contabil', 'dp'] as const)
@@ -120,5 +123,40 @@ describe('o módulo Desenvolvedor', () => {
     comModoDev(true);
     expect(vê(op('diretor', true))).toBe(false);
     expect(vê(op('pleno'))).toBe(false);
+  });
+});
+
+describe('a DEFIS (07/12/2026: "libera pra todos do fiscal")', () => {
+  const vê = (o: Operador) => aplicacoesDe(o).some(a => a.id === 'defis');
+  it('o Fiscal inteiro e o admin veem; o Contábil, só no modo desenvolvedor; o DP, não', () => {
+    expect(vê({ ...op('junior'), departamento: 'fiscal' })).toBe(true);
+    expect(vê(op('pleno', true))).toBe(true);
+    expect(vê(op('pleno'))).toBe(false);
+    expect(vê({ ...op('pleno'), departamento: 'dp' })).toBe(false);
+  });
+});
+
+describe('o Ponto dentro do DP (08/12/2026: "coloca o ponto dentro do dp")', () => {
+  const paginas = (o: Operador) => aplicacoesDe(o).find(a => a.id === 'dp')?.paginas.map(p => p.id) ?? [];
+  const doPonto = (o: Operador) => paginas(o).filter(ehDoPonto).length;
+  it('só o Diretor e o Dono veem o Ponto; o DP e o admin sem esse nível, só o resto do DP', () => {
+    expect(doPonto({ ...op('senior'), departamento: 'dp' })).toBe(0);
+    expect(doPonto(op('senior', true))).toBe(0);
+    expect(paginas({ ...op('senior'), departamento: 'dp' })).toContain('obrigacoes');
+    expect(doPonto(op('dono', true))).toBe(6);
+    expect(paginas(op('dono', true))).toContain('obrigacoes');
+  });
+  it('o Diretor de outro setor, sem ser admin, entra no DP só pelo Ponto; os outros setores não veem o DP', () => {
+    expect(paginas(op('diretor')).every(ehDoPonto)).toBe(true);
+    expect(doPonto(op('diretor'))).toBe(6);
+    expect(paginas(op('pleno'))).toEqual([]);
+  });
+});
+
+describe('o WhatsApp dos clientes (10/12/2026: "libera o whatsapp pro modo normal mais so pra Gustavo.S")', () => {
+  it('fora do modo desenvolvedor, só o Gustavo.S vê o módulo; nem o admin, nem outro Gustavo', () => {
+    const ve = (nome: string, admin = false) => aplicacoesDe({ ...op('pleno', admin), nome }).some(a => a.id === 'whatsapp');
+    expect(ve('Gustavo.S')).toBe(true);
+    expect([ve('Gustavo'), ve('Felipe'), ve('Nilma', true)]).toEqual([false, false, false]);
   });
 });

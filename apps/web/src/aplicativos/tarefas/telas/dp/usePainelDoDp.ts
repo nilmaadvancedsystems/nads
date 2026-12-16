@@ -12,6 +12,7 @@ import { useOperador, type Operador } from '../../casca/operador';
 import { useAcesso, useCategoriasDp, useExecucoes, useRepo, useTodosOsCadastros } from '../../dados/repo';
 import { useClientesDoDp } from './useClientesDoDp';
 import { useDocumentosDoDp } from './useDocumentosDoDp';
+import { opcoesDoFiscal, useCobrancaDaReinf } from './useCobrancaDaReinf';
 import { documentoFormatado } from '../financeiro/formatosDaNota';
 
 /** Como cada obrigação está no mês: não tem, a fazer, feita, parada. */
@@ -90,6 +91,8 @@ export function usePainelDoDp(aba: AbaDoPainel = 'resumo') {
   const { execucoes, carregada } = useExecucoes(competencia, 'dp');
   const porNome = new Map(execucoes.map(e => [e.empresa, e]));
   const doDp = useClientesDoDp(competencia);
+  // o Cobrar da REINF (Vitor, 14/12/2026: "o cara do dp quer cobrar"): o sino na REINF que falta, para o responsável fiscal
+  const cobranca = useCobrancaDaReinf(competencia, carregada && doDp.carregado);
   // o CNPJ/CPF de cada cliente, como nas Configurações (10/11/2026: "quero que aqui tenha a informação do cnpj e o movimento")
   const documentos = useDocumentosDoDp(doDp.clientes).porCodigo;
   // as categorias novas: colunas na parte delas e a etapa dp-<id> da rotina do mês
@@ -112,7 +115,15 @@ export function usePainelDoDp(aba: AbaDoPainel = 'resumo') {
   // o filtro de Entrega (Vitor, 07/10/2026: como chega ao cliente)
   const [entrega, setEntrega] = useState<string[]>([]);
   // o filtro da REINF (04/11/2026: "coloca a opção de reinf não autoriza de autorizada nos filtros")
-  const [filtroReinf, setFiltroReinf] = useState<string[]>([]);
+  // por padrão, a tabela já abre nas não transmitidas (Vitor, 14/12/2026: "por padrao venha marcado nao transmitidas e nao
+  // marcadas"); o Resumo e o 13º ficam com todas. Quem mexe no filtro (desliga, Limpar filtros) escolhe dali em diante
+  const [filtroEscolhido, setFiltroEscolhido] = useState<string[] | null>(null);
+  const filtroReinf = filtroEscolhido ?? (cobranca.ligada && aba !== 'resumo' ? [REINF_NAO_TRANSMITIDA] : []);
+  const setFiltroReinf = (f: string[] | ((r: string[]) => string[])) => setFiltroEscolhido(typeof f === 'function' ? f(filtroReinf) : f);
+  const filtroReinfDoDecimo = filtroEscolhido ?? [];
+  // o responsável fiscal (Vitor, 14/12/2026: "deixa ele filtrar por responsavel e nao transmitidas, alem da funcao de pesquisa"):
+  // pelo login (uid), com a novidade da REINF ligada
+  const [respFiscal, setRespFiscal] = useState<string[]>([]);
   // o que o dashboard do Resumo escolheu para a lista: uma situação (a rosca) ou uma parte da rotina (a barra), nunca as duas
   const [situacaoEscolhida, setSituacaoEscolhida] = useState<SituacaoDoDash | null>(null);
   const [parteEscolhida, setParteEscolhida] = useState<ParteDoDp | null>(null);
@@ -150,8 +161,13 @@ export function usePainelDoDp(aba: AbaDoPainel = 'resumo') {
     const parada = tem.some(o => o.estado === 'parada');
     const concluida = !temAlguma || feitas === tem.length;
     const situacao: t.SituacaoGeral = concluida ? 'concluida' : parada ? 'parada' : feitas > 0 ? 'em-andamento' : 'nao-iniciada';
+    const reinfPendente = obrigacoes.some(o => o.id === 'reinf' && (o.estado === 'a-fazer' || o.estado === 'parada'));
     return {
-      ...c, chave: String(c.codigo), responsavelNome: nomeDe(c.responsavel), ex,
+      ...c, chave: String(c.codigo), responsavelNome: nomeDe(c.responsavel), ex, reinfPendente,
+      /** a cobrança da REINF na linha (null = sem a novidade ou nada a cobrar) */
+      cobrancaReinf: cobranca.daLinha({ codigo: c.codigo, nomeNaTela: c.nomeNaTela, ex, reinfPendente }),
+      /** o responsável fiscal (o login) para o filtro */
+      fiscal: cobranca.ligada ? cobranca.fiscalDe(c) : null,
       /** a empresa está no SCI (a linha levemente azul) */
       noSci: noSci.has(c.codigo),
       /** o CNPJ/CPF só com os dígitos (o que se copia) e com a máscara (o que aparece) */
@@ -171,6 +187,7 @@ export function usePainelDoDp(aba: AbaDoPainel = 'resumo') {
   ]) : null;
   // o filtro Pendente em saiu (12/11/2026: "quando eu marco filtros do dp ele buga a reinf"; "volta com o da reinf e remove esse")
   const filtradas = todas.filter(c => (!achadas || achadas.has(c.codigo)) && (!responsavel.length || responsavel.includes(c.responsavelNome)) && (!entrega.length || entrega.includes(c.entrega)) && (!filtroReinf.length || filtroReinf.includes(rotuloDaReinf(c) ?? ''))
+    && (!respFiscal.length || (!!c.fiscal && respFiscal.includes(c.fiscal.chave)))
     && (!movimento.length || movimento.includes(c.movimento)) && (!enquadramento.length || enquadramento.includes(c.enquadramento))
     && (!agrupamento.length || agrupamento.includes(c.agrupamento)) && (!status.length || status.some(s => (s === 'pendentes' ? !c.concluida : c.situacaoId === s))))
     .sort((a, b) => a.nomeNaTela.localeCompare(b.nomeNaTela, 'pt-BR'));
@@ -325,8 +342,18 @@ export function usePainelDoDp(aba: AbaDoPainel = 'resumo') {
     filtros: {
       busca, setBusca, responsavel, setResponsavel, movimento, setMovimento, enquadramento, setEnquadramento,
       status, setStatus, agrupamento, setAgrupamento, agrupar, setAgrupar,
-      /** o Status para o 13º (lá só há pendentes e concluídas) */
-      statusDoDecimo: (status.length === 1 && status[0] === 'pendentes' ? 'pendentes' : status.length === 1 && status[0] === 'concluida' ? 'concluidas' : '') as '' | 'pendentes' | 'concluidas',
+      /** o Status no 13º: os mesmos, sem a contagem do mês (a do 13º é outra) e sem o Nada no mês */
+      statusDoDecimo: [{ valor: 'pendentes', rotulo: 'Pendentes' }, ...(['nao-iniciada', 'em-andamento', 'parada', 'concluida'] as const).map(id => ({ valor: id, rotulo: t.ROTULO_SITUACAO_GERAL[id] }))],
+      /** todos os filtros, para a lista do 13º */
+      doDecimo: {
+        busca, responsavel, status, movimento, enquadramento, entrega, agrupamento,
+        passaNaReinf: (c: { codigo: number; reinfAutorizada: boolean }) => {
+          const x = todas.find(y => y.codigo === c.codigo);
+          return (!filtroReinfDoDecimo.length || filtroReinfDoDecimo.includes((x ? rotuloDaReinf(x) : null) ?? ''))
+            && (!respFiscal.length || (!!x?.fiscal && respFiscal.includes(x.fiscal.chave)));
+        },
+        documentoDe: (codigo: number) => documentos.get(codigo) || '',
+      },
       /** as opções do Status, com quantos clientes em cada (Pendentes = tudo o que não está concluído) */
       statusOpcoes: [
         { valor: 'pendentes', rotulo: 'Pendentes (' + todas.filter(c => !c.concluida).length + ')' },
@@ -339,9 +366,15 @@ export function usePainelDoDp(aba: AbaDoPainel = 'resumo') {
       enquadramentos: contar(todas.map(c => c.enquadramento)).map(x => x.rotulo),
       agrupamentos: contar(todas.map(c => c.agrupamento).filter(Boolean)).map(x => x.rotulo).sort((a, b) => a.localeCompare(b, 'pt-BR')),
       entrega, setEntrega, reinf: filtroReinf, setReinf: setFiltroReinf, opcoesDaReinf: [REINF_TRANSMITIDA, REINF_NAO_TRANSMITIDA],
+      /** o responsável fiscal (pelo uid), com quantas REINF não transmitidas cada um tem */
+      respFiscal, setRespFiscal, fiscais: cobranca.ligada ? opcoesDoFiscal(todas.map(c => ({ fiscal: c.fiscal, pendente: rotuloDaReinf(c) === REINF_NAO_TRANSMITIDA }))) : [],
+      /** o "Não transmitidas" do topo da tabela: o mesmo filtro REINF, só com a não transmitida */
+      naoTransmitidas: filtroReinf.length === 1 && filtroReinf[0] === REINF_NAO_TRANSMITIDA,
+      quantasNaoTransmitidas: todas.filter(c => rotuloDaReinf(c) === REINF_NAO_TRANSMITIDA).length,
+      alternarNaoTransmitidas: () => setFiltroReinf(r => (r.length === 1 && r[0] === REINF_NAO_TRANSMITIDA ? [] : [REINF_NAO_TRANSMITIDA])),
       entregas: contar(todas.map(c => c.entrega).filter(Boolean)).map(x => x.rotulo),
-      algum: !!(busca || responsavel.length || movimento.length || enquadramento.length || status.length || agrupamento.length || entrega.length || filtroReinf.length),
-      limpar: () => { setBusca(''); setResponsavel([]); setMovimento([]); setEnquadramento([]); setStatus([]); setAgrupamento([]); setEntrega([]); setFiltroReinf([]); },
+      algum: !!(busca || responsavel.length || movimento.length || enquadramento.length || status.length || agrupamento.length || entrega.length || filtroReinf.length || respFiscal.length),
+      limpar: () => { setBusca(''); setResponsavel([]); setMovimento([]); setEnquadramento([]); setStatus([]); setAgrupamento([]); setEntrega([]); setFiltroReinf([]); setRespFiscal([]); },
     },
     /** a tabela que está na tela (com os filtros e a ordem dela), em Excel (Vitor, 07/10/2026) */
     exportar() {
@@ -357,6 +390,14 @@ export function usePainelDoDp(aba: AbaDoPainel = 'resumo') {
       const cabecalho = [...(agrupado ? [agrupar === 'responsavel' ? 'Responsável (grupo)' : 'Agrupamento'] : []), 'Cód.', 'Cliente', 'CNPJ/CPF', 'Movimento', 'Responsável', 'Folha do mês',
         ...cols.map(col => col.nome), 'Onde', 'Situação'];
       return { bytes: t.planilhaXlsx('Obrigações ' + competencia.slice(5, 7) + '-' + competencia.slice(0, 4), cabecalho, linhas), nome: 'DP obrigações ' + competencia + '.xlsx' };
+    },
+    /** o Cobrar da REINF: um cliente, ou todas as pendentes que a tabela mostra (com os filtros) */
+    reinf: {
+      ligada: cobranca.ligada, prazo: cobranca.prazo,
+      /** o Lembrar REINF (14/12/2026): todas as empresas da competência com a REINF não transmitida (sem os filtros da tabela) */
+      pendentes: cobranca.ligada ? todas.filter(c => c.reinfPendente).length : 0,
+      linhas: () => cobranca.linhasDoLembrete(todas),
+      cobrarEstas: (codigos: readonly number[]) => cobranca.cobrarEstas(todas.filter(c => codigos.includes(c.codigo))),
     },
     /** a bolinha da obrigação: a fazer → feita; feita → volta a fazer (grava com quem e quando, como o executor) */
     /** o total da folha do mês que o DP informou (o Fiscal vê ao lado do faturamento; Vitor, 07/10/2026) */

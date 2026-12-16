@@ -1,0 +1,29 @@
+/* A planilha da DEFIS na tela como papel (07/12/2026: "no estilo normal da planilha da defis mesmo"): a folha branca, com as
+   cores dela mesmo no tema escuro, sem as réguas e a grade do Excel. */
+.defis-papel{display:flex;flex-direction:column;height:calc(100vh - 215px);min-height:420px;border-radius:12px;overflow:hidden;background:#fff;}
+.defis-papel.cheia{position:fixed;inset:0;z-index:1200;height:auto;min-height:0;border-radius:0;}
+.defis-barra{flex:none;margin:0;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--border);}
+.defis-mesa{color-scheme:light;background:#fff;padding:0;outline:none;scrollbar-width:thin;scrollbar-color:#c4c7cc transparent;}
+.defis-folha{width:max-content;margin:0 auto;padding:16px;}
+.defis-folha .planilha-tabela{background:#fff;color:#000;}
+/* só as bordas que a planilha tem: a grade clara e as linhas listradas saem */
+.defis-folha .planilha-tabela td{border-color:transparent;}
+.defis-folha .planilha-tabela tbody tr,.defis-folha .planilha-tabela tbody tr:hover{background:none !important;}
+.defis-folha .planilha-tabela tbody tr > td{background:none;}
+/* a barra de rolagem da página sai enquanto a planilha está aberta ("ranca essa barra"); a roda do mouse continua rolando */
+html:has(.defis-papel){scrollbar-width:none;}
+html:has(.defis-papel)::-webkit-scrollbar,body:has(.defis-papel)::-webkit-scrollbar{display:none;}
+.defis-nota{margin:0 0 8px;}
+/* a janela de digitar o aluguel e o parcelamento: por cima da tela cheia */
+.modal-overlay.defis-digitar{z-index:1300;}
+.defis-digitar .modal.registro-novo.cart-servicos-janela{max-width:640px;}
+.defis-digitar .cart-servicos-tabela td.defis-digitar-mes{padding:8px 10px;}
+.defis-digitar .cart-servicos-tabela td.defis-digitar-total{padding:8px 10px;text-align:right;font-variant-numeric:tabular-nums;}
+.defis-digitar-titulo{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+/* o contorno do foco é o do campo inteiro (o R$ junto), não outro por dentro */
+.defis-digitar .cart-servicos-tabela td .campo-reais input[type="text"]:focus{outline:none !important;}
+/* a célula de digitar (09/12/2026): a mão e um contorno leve ao passar; o campo ocupa a célula inteira */
+.defis-folha .planilha-tabela td.editavel{cursor:text;}
+.defis-folha .planilha-tabela td.editavel:hover{box-shadow:inset 0 0 0 1px #8ab4f8;}
+.defis-folha .planilha-tabela td:has(> .planilha-campo){padding:0;box-shadow:inset 0 0 0 2px #1a73e8;}
+.defis-folha .planilha-campo{width:100%;height:100%;min-height:18px;box-sizing:border-box;border:0;outline:none;padding:1px 3px;font:inherit;color:#1f4e9e;background:#fff;text-align:inherit;}

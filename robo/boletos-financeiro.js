@@ -154,7 +154,7 @@ async function mandarUm(db, ref, deps) {
       const W = require('./gerado/whatsapp');
       const w = contrato.clienteId ? await require('./whatsapp').pedirPeloWhatsapp(db, 'boletos', {
         cliente, clienteId: contrato.clienteId,
-        mensagem: atende => W.mensagemDoBoleto({ cliente, competencia: String(b.competencia || ''), valor: Number(b.valor) || 0, vencimento: String(b.vencimento || '') }, atende),
+        mensagem: (atende, sal) => W.mensagemDoBoleto({ cliente, competencia: String(b.competencia || ''), valor: Number(b.valor) || 0, vencimento: String(b.vencimento || ''), sal }, atende),
         extra: { origem: 'boleto', boleto: ref.id }, criadoPor: b.envio.por || 'robô', criadoPorUid: b.envio.porUid || '',
       }) : null;
       if (w) await ref.update({ 'envio.whatsapp': w });

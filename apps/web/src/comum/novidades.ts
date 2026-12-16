@@ -6,6 +6,9 @@ import { imitacaoAtual, useImitacao } from './imitacao';
 import { modoDesenvolvedor, useModoDesenvolvedor } from './modoDesenvolvedor';
 
 export const NOVIDADES = {
+  /** o WhatsApp dos clientes (08/12/2026: "muda pra dev isso o mais rapido possivel"): o módulo, a aba do balão e o aviso; ficou
+   *  para todos por umas horas, e voltou a ser só do modo desenvolvedor; fora dele, só o Gustavo.S (robos.usaOWhatsapp, 10/12/2026) */
+  whatsapp: { desde: '08/12/2026', aprovada: false },
   /** o Início repaginado (13/11/2026: só no modo desenvolvedor "até eu testar tudo"; aprovado no mesmo dia, para todos: "pode tirar
    *  do modo desenvolvedor e publicar para todos os usuarios, a nova versao do inicio!") */
   'inicio-novo': { desde: '13/11/2026', aprovada: true },
@@ -42,8 +45,12 @@ export const NOVIDADES = {
   /** o valor de cada serviço comissionado, definido pelo Financeiro, e a quantidade na comissão (23/11/2026: "O valor que nao foi
    *  inputado no financeiro, o usuario coloca manual, mas deixa configurado no financeiro"; "Adiciona quantidade tambem") */
   'comissao-quantidade': { desde: '23/11/2026', aprovada: true },
+  /** o Diretor e o Dono digitam o valor do serviço na comissão, mesmo com o do Financeiro, que vem já no campo (30/11/2026: "Coloca
+   *  pro diretor definir o valor tbm, que nao fique bloqueado pelo financeiro, ele pode colocar o valor que quiser"); aprovada para todos no mesmo dia ("PUBLICA NA FINAL") */
+  'comissao-valor-do-diretor': { desde: '30/11/2026', aprovada: true },
   /** a Entrega na tarefa nova delegada ao office boy (16/11/2026: "quando for delegado para o officeboy, a opcao 'entrega' que vai
-   *  jogar direto no modulo de entregas"): marcada, nenhuma tarefa é criada; o pedido vai para Entregas › Solicitações */
+   *  jogar direto no modulo de entregas"); desde 30/11/2026, com a aba Solicitações fora do Entregas, marcada, a tarefa é criada e
+   *  vai junto a parada na Rota (confirmada a parada, o robô conclui a tarefa) */
   'entrega-do-office-boy': { desde: '16/11/2026', aprovada: false },
   /** a conversa de cada feedback (16/11/2026: "preciso de um chat onde eu possa responder os feedbacks, para entender mais,
    *  fazendo perguntas"): o Perguntar na janela do feedback do admin; quem mandou responde na janela grande e no balão (só aparece
@@ -98,6 +105,100 @@ export const NOVIDADES = {
   /** o "Mostrar apenas as minhas" na barra de Minhas empresas (26/11/2026): para quem vê a coluna Responsável, esconde as empresas
    *  de outra pessoa; aprovada para todos no mesmo dia ("Liberar para todos") */
   'apenas-as-minhas': { desde: '26/11/2026', aprovada: true },
+  /** a Tarefa em conjunto (08/12/2026: "na secao de delegar tem essa opcao, onde vem com o criador marcado e ele marca outras pessoas
+   *  para ver aquela tarefa"; "publica modo dev primeiro"): quem criou marca quem mais vê a tarefa; os marcados só veem. Antes de
+   *  aprovar para todos, publicar a regra do banco (nadsTarefasDelegadas aceitar o campo participantes) */
+  'tarefa-em-conjunto': { desde: '08/12/2026', aprovada: true }, // na final, com a regra publicada (Vitor, 11/12/2026)
+  /** quem só participa da tarefa em conjunto marca o item com o nome dele (11/12/2026) */
+  'participante-marca': { desde: '11/12/2026', aprovada: true }, // na final, com a regra publicada (11/12/2026)
+  /** o Ponto do escritório (07/12/2026: "integre todas as funcoes [do Expert Ponto] no nads com um layout bonito"): a folha, o banco de
+   *  horas, os funcionários, a importação do relógio e as regras; só o Diretor e o Dono; aprovada no mesmo dia ("Pode colocar") */
+  ponto: { desde: '07/12/2026', aprovada: true },
+  /** o Chamar na mesa do treinamento (10/12/2026: "Quem é júnior, no início e no menu lateral vai ter algo para chamar"; "faz isso
+   *  no modo dev primeiro antes de publicar na final"): o júnior chama o supervisor (o som, a aba piscando, a notificação), que
+   *  responde Já vou ou 1, 5 ou 10 min; as notificações num popup na foto de perfil. Antes de aprovar para todos, publicar a regra
+   *  do banco (nadsMesa e nadsMesaPares). Aprovada para todos no mesmo dia ("pode deixar esse botão para todos os juniores") */
+  'chamar-na-mesa': { desde: '10/12/2026', aprovada: true }, // virou "Chama", para todo colaborador; na final (Vitor, 10/12/2026: "Sim, libera")
+  /** as notificações num popup na foto de perfil, sem a aba Notificações (10/12/2026); separadas do Chamar na mesa no mesmo dia:
+   *  "vc publicou notificacoes na final, deixa so no dev" */
+  // aprovada para todos (Vitor, 10/12/2026: "pode publicar tudo na final, ta pronto"): os avisos, as reuniões, a corujinha, o suporte
+  'notificacoes-no-perfil': { desde: '10/12/2026', aprovada: true },
+  /** o Nova tarefa do Painel pergunta antes: Uma tarefa ou Pedir documentos (10/12/2026: "pessoal ta confundindo em qual
+   *  situacao usar qual"); "Só no dev" no mesmo dia. Sem ela, o Painel volta a ter o Delegar documentos e o Nova tarefa */
+  'o-que-voce-precisa': { desde: '10/12/2026', aprovada: true }, // na final (Vitor, 10/12/2026: "as alteracoes nas tarefas publica na final tbm")
+  /** o SIEG por período (10/12/2026: "no SIEG, em vez de puxar por competência, coloca a opção de puxar por período"): no Fiscal ›
+   *  SIEG, Competência ou Período (de dd/mm/aaaa até dd/mm/aaaa); por período, os meses que ele toca juntos e só as notas das datas */
+  'sieg-por-periodo': { desde: '10/12/2026', aprovada: true }, // na final (Vitor, 10/12/2026: "o sieg tbm publica na final")
+  /** o anexo das notificações no Drive (10/12/2026: "notificacoes que possuem anexo, sao armazenadas no drive e a cada 30 dias, e
+   *  excluida"; "fica so o texto"): o PDF do comunicado e o print da dúvida vão para "Anexos do nads" no Drive, não para o banco */
+  'anexo-no-drive': { desde: '10/12/2026', aprovada: false },
+  /** o cliente da tarefa nova digitado (Vitor, 10/12/2026: "coloca um input de digitacao, o usuario pode colocar o numero direto e
+   *  selecionar"; "Se for avulso ele pode continuar digitando e dar proximo"; "Nao existe tarefa sem cliente"): só no dev */
+  'cliente-digitado': { desde: '10/12/2026', aprovada: true }, // na final (Vitor, 10/12/2026: "as alteracoes nas tarefas publica na final tbm")
+  /** toda tarefa nova com prazo e o Adicionar lembrete (minutos antes), que aparece nas Notificações de quem faz (Vitor, 10/12/2026):
+   *  só no dev. O lembrete grava na criação (o campo lembreteMin); mudar depois ainda não */
+  'lembrete-do-prazo': { desde: '10/12/2026', aprovada: true }, // na final, com a regra publicada (Vitor, 11/12/2026)
+  /** quem recebe a tarefa só marca o check (na em conjunto, só o item com o nome dele) e anexa; não muda o nome, a descrição nem tira
+   *  anexo (Vitor, 10/12/2026): só no dev. Quem só vê (a tarefa em conjunto) marcar precisa da regra do banco publicada */
+  'recebe-so-marca': { desde: '10/12/2026', aprovada: true }, // na final (Vitor, 10/12/2026: "as alteracoes nas tarefas publica na final tbm")
+  /** os documentos nas Notificações: pediram, mandaram e responderam o meu pedido (Vitor, 10/12/2026): só no dev */
+  'documentos-nas-notificacoes': { desde: '10/12/2026', aprovada: true }, // na final (Vitor, 10/12/2026: "as alteracoes nas tarefas publica na final tbm")
+  /** o lembrete da foto de perfil para quem ainda não tem, no lugar da janela do e-mail pessoal (Vitor, 10/12/2026): só no dev */
+  'lembrete-da-foto': { desde: '10/12/2026', aprovada: false },
+  /** o certificado vencendo numa janela, para quem é responsável pela empresa (o admin vê todas; Vitor, 10/12/2026): só no dev */
+  'certificado-em-popup': { desde: '10/12/2026', aprovada: false },
+  /** o botão Atualizações do Início, com as apresentações da corujinha, para o Desenvolvedor (Vitor, 10/12/2026) */
+  /** no Novo aviso, "Publicar como" (a pessoa ou a Direção) e o "Confirmar recebimento" opcional, os dois na prévia (Vitor, 14/12/2026): só no dev */
+  'aviso-publicar-como': { desde: '14/12/2026', aprovada: false },
+  /** as notificações dizem o que a pessoa fez de verdade ("Clara iniciou ATUALIZAÇÃO NADS", "Savio publicou o aviso…", o certificado
+   *  com a empresa) e as repetidas do mesmo assunto ficam juntas (Vitor, 14/12/2026: "comunicar melhor nessas notificacoes"): só no dev */
+  'notificacoes-claras': { desde: '14/12/2026', aprovada: false },
+  'atualizacoes': { desde: '10/12/2026', aprovada: true }, // na final, só para o Desenvolvedor (Vitor, 10/12/2026)
+  /** no checklist do balancete, a observação de cada pessoa separada (Vitor, 11/12/2026: "Tem observacoes que eu faco e que clara faz,
+   *  tem como separar isso?"): só no dev */
+  /** as notificações de hoje no popup da foto, sem o filtro Hoje na central (Vitor, 11/12/2026): só no dev */
+  /** o Novo aviso pergunta antes (aviso pronto ou digitar) e mostra como a equipe vai ver (Vitor, 11/12/2026; na final no mesmo dia) */
+  'aviso-em-passos': { desde: '11/12/2026', aprovada: true },
+  /** Minhas tarefas, Concluídas e Documentos organizadas: o cliente embaixo da tarefa, sem cortar nem passar da tela (Vitor, 11/12/2026): só no dev */
+  'lista-organizada': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "Publica")
+  /** a foto do alto e o sino de cobrar das delegadas, maiores (Vitor, 11/12/2026: "aumenta o tamanho disso"): só no dev */
+  'foto-e-sino-maiores': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "Publica")
+  /** no popup da foto, o título só "Hoje" e sem o Chamar alguém (Vitor, 11/12/2026): só no dev */
+  'hoje-enxuto': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026)
+  'hoje-no-perfil': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "os de hoje pode publicar tudo")
+  /** as abas abertas dentro do cabeçalho, no lugar do "NADS", com a lista de todas (Vitor, 11/12/2026: "monta um novo sistema delas,
+   *  to achando muito separado do sistema"): só no dev */
+  'abas-no-cabecalho': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026)
+  /** o check na sintética do balancete: todas as contas dela vão para o checklist, com ela de título (Vitor, 11/12/2026): só no dev */
+  'grupo-no-checklist': { desde: '11/12/2026', aprovada: false },
+  /** o Filtro das notificações enxuto, uma linha por escolha (Vitor, 11/12/2026: "deixa o balao mais enxuto"); para todos no mesmo dia ("Publica os dois") */
+  'filtro-enxuto': { desde: '11/12/2026', aprovada: true },
+  /** a notificação não vista em cinza, no lugar do verde; a vista, sem fundo (Vitor, 11/12/2026); para todos no mesmo dia ("corrige e publica na final") */
+  'nao-vista-cinza': { desde: '11/12/2026', aprovada: true },
+  /** o período do balancete numa linha só, com os meses num campo (Vitor, 11/12/2026: "Feio demais, melhora isso"); para todos no mesmo dia ("Publica os dois") */
+  'periodo-do-balancete': { desde: '11/12/2026', aprovada: true },
+  /** o aviso pronto sai sem o nome de quem publicou, só com a data e a hora (Vitor, 11/12/2026: "normalmente e a direcao que manda") */
+  'aviso-sem-nome': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "Pode publicar")
+  /** reimportar o balancete no checklist, com o aviso de que os checks se perdem (Vitor, 11/12/2026): só no dev */
+  'reimportar-balancete': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "os de hoje pode publicar tudo")
+  'observacao-por-pessoa': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "os de hoje pode publicar tudo")
+  /** as atualizações das tarefas da pessoa feitas pelos outros, em destaque nas Notificações (Vitor, 11/12/2026: "notificar a pessoa
+   *  sobre as atualizacoes daquela tarefa, destacando na aba de notificacoes"): só no dev */
+  'atualizacao-da-tarefa': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "os de hoje pode publicar tudo")
+  /** o balancete do checklist em árvore, com as sintéticas que abrem e fecham (Vitor, 11/12/2026): só no dev */
+  'balancete-em-arvore': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "os de hoje pode publicar tudo")
+  /** no checklist, o item marcado apaga, desce e some 24 horas depois (Vitor, 11/12/2026: "deixar superior apenas as pendentes"): só no dev */
+  'checklist-feitas-descem': { desde: '11/12/2026', aprovada: true }, // na final (Vitor, 11/12/2026: "os de hoje pode publicar tudo")
+  /** o filtro de responsável em Minhas empresas (Vitor, 14/12/2026: "filtro aqui ta bem lixo para seniores e diretores, donos. Queria um
+   *  filtro de responsavel"; "a box ta toda bugada"): o sênior, o diretor e o dono escolhem uma ou várias pessoas (pelo uid) ou as sem
+   *  responsável, com o "Só as minhas" dentro; e a barra de cima arrumada (a busca à esquerda, sem o menu Situação): só no dev */
+  'filtro-de-responsavel': { desde: '14/12/2026', aprovada: true }, // na final (Vitor, 14/12/2026: "o fitro das minhas empresas publica na final")
+  /** o Lembrar REINF no Painel do DP: a janela com as não transmitidas avisa o responsável fiscal nas Notificações, uma vez por dia; transmitiu, quem cobrou
+   *  fica sabendo; do dia 13 ao prazo (dia 15), o lembrete das que faltam (Vitor, 14/12/2026: "o cara do dp quer cobrar isso") */
+  'cobrar-reinf': { desde: '14/12/2026', aprovada: true }, // na final (Vitor, 14/12/2026: "publica na final")
+  /** o histórico no Trocar a devedora do Corrigir no Alterdata pelo robô, com o modelo do pagamento a fornecedor ("Pagamento de título
+   *  nº [NF]/[DUP] - [NOME]", a NF tirada da compra no razão do fornecedor) e o atalho para o F7 na conta dele (Vitor, 14/12/2026) */
+  'historico-do-titulo': { desde: '14/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

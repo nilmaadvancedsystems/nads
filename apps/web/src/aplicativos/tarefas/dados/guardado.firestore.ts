@@ -6,8 +6,8 @@
 // razão upado some" — o razão do BB de um posto, 1,2 MB, ficava só no navegador, que também não tinha espaço): o
 // documento da chave leva o 1º pedaço e quantos são; os outros ficam em {id}~1, {id}~2…, com o mesmo "em". Os pedaços vão
 // antes e o documento da chave por último; ao ler, só vale quando todos os pedaços daquela gravação chegaram.
-import { collection, deleteDoc as apagarBruto, doc, getDocs, setDoc as gravarBruto } from 'firebase/firestore';
-import type { EntradaGuardada, RemotoDoGuardado } from '../../../comum/guardado';
+import { collection, deleteDoc as apagarBruto, doc, getDocs, query, setDoc as gravarBruto, where } from 'firebase/firestore';
+import { DURA_DIAS, type EntradaGuardada, type RemotoDoGuardado } from '../../../comum/guardado';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
 
@@ -44,7 +44,8 @@ export function criarGuardadoFirestore(quem: () => string): RemotoDoGuardado {
   };
   return {
     async carregar(escopo) {
-      const s = await getDocs(collection(db, 'nadsGuardado', escopo, 'itens'));
+      // só o que ainda vale (o mais velho o navegador já joga fora): a leitura não cresce para sempre
+      const s = await getDocs(query(collection(db, 'nadsGuardado', escopo, 'itens'), where('em', '>', Date.now() - DURA_DIAS * 864e5)));
       for (const d of s.docs) {
         const x = d.data() as { chave?: unknown; em?: unknown; parte?: unknown };
         if (typeof x.chave === 'string' && typeof x.em === 'number' && typeof x.parte !== 'number') enviados.set(escopo + '|' + x.chave, x.em);

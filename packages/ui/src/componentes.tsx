@@ -2,6 +2,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type DragEvent, type ReactNode, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { animate, cleanInlineStyles, spring, stagger } from 'animejs';
+import { emAbaEscondida } from './abasDaCasca';
 import { animacoesPedidas, useIndicador, useNumeroAnimado } from './animacao';
 import { Icone, type NomeIcone } from './icones';
 
@@ -14,7 +15,7 @@ export const TEMPO_DO_ALERTA = 3000;
  */
 function faixaDosAlertas(): HTMLElement {
   const profundidade = (el: Element) => { let n = 0; for (let p = el.parentElement; p; p = p.parentElement) n++; return n; };
-  const daCasca = Array.from(document.querySelectorAll<HTMLElement>('.alertas-topo')).filter(el => !el.classList.contains('alertas-soltos'))
+  const daCasca = Array.from(document.querySelectorAll<HTMLElement>('.alertas-topo')).filter(el => !el.classList.contains('alertas-soltos') && !emAbaEscondida(el))
     .sort((a, b) => profundidade(a) - profundidade(b))[0];
   if (daCasca) return daCasca;
   let solta = document.getElementById('alertas-soltos');
@@ -168,9 +169,10 @@ export function Segmentado<T extends string>({ valor, opcoes, onMudar, id }: {
   valor: T;
   /**
    * ponto: o pontinho vermelho de "falta configurar" (o texto vai na dica; Vitor, 08/10/2026); icone: a logo antes do nome
-   * (12/11/2026, o WhatsApp no Envio das guias do Fiscal)
+   * (12/11/2026, o WhatsApp no Envio das guias do Fiscal); soIcone: só a logo, o nome na dica e no leitor de tela (30/11/2026,
+   * o Envio das guias: "coloca so a logo ao invez do nome")
    */
-  opcoes: { valor: T; rotulo: string; oculta?: boolean; travada?: string | false; ponto?: string; icone?: ReactNode }[];
+  opcoes: { valor: T; rotulo: string; oculta?: boolean; travada?: string | false; ponto?: string; icone?: ReactNode; soIcone?: boolean }[];
   onMudar: (v: T) => void;
   id?: string;
 }) {
@@ -179,9 +181,9 @@ export function Segmentado<T extends string>({ valor, opcoes, onMudar, id }: {
   return (
     <div ref={trilho} className="steps com-indicador" id={id}>
       {opcoes.filter(o => !o.oculta).map(o => (
-        <button key={o.valor} type="button" className={'step-pill' + (o.travada ? ' is-locked' : '')} aria-current={o.valor === valor ? 'true' : 'false'} aria-pressed={o.valor === valor}
-          aria-disabled={o.travada ? 'true' : undefined} title={o.travada || o.ponto || undefined} onClick={() => onMudar(o.valor)}>
-          {o.icone}{o.rotulo}{o.ponto && <span className="ponto-vermelho" aria-label={o.ponto} />}
+        <button key={o.valor} type="button" className={'step-pill' + (o.travada ? ' is-locked' : '') + (o.soIcone && o.icone ? ' so-icone' : '')} aria-current={o.valor === valor ? 'true' : 'false'} aria-pressed={o.valor === valor}
+          aria-disabled={o.travada ? 'true' : undefined} title={o.travada || o.ponto || (o.soIcone && o.icone ? o.rotulo : undefined)} aria-label={o.soIcone && o.icone ? o.rotulo : undefined} onClick={() => onMudar(o.valor)}>
+          {o.icone}{o.soIcone && o.icone ? null : o.rotulo}{o.ponto && <span className="ponto-vermelho" aria-label={o.ponto} />}
         </button>
       ))}
     </div>
@@ -619,8 +621,11 @@ export function MenuSuspenso({ rotulo, icone, titulo, dica, className = 'btn btn
     if (!aberto || !flutuante) { setLugar(null); return; }
     const medir = () => {
       const b = botao.current?.getBoundingClientRect(); if (!b) return;
-      const w = Math.min(largura || (larguraDoBotao ? b.width : 0) || pop.current?.offsetWidth || 200, window.innerWidth - 16);
-      const left = Math.max(8, Math.min(direita ? b.right - w : b.left, window.innerWidth - w - 8));
+      // a largura sem a barra de rolagem (30/11/2026: com o innerWidth, o menu perto da borda direita ficava espremido pela
+      // largura da barra e o item mais comprido, o "Não se aplica" da Entrega, quebrava a linha: "ta torto")
+      const tela = document.documentElement.clientWidth || window.innerWidth;
+      const w = Math.min(largura || (larguraDoBotao ? b.width : 0) || pop.current?.offsetWidth || 200, tela - 16);
+      const left = Math.max(8, Math.min(direita ? b.right - w : b.left, tela - w - 8));
       // o espaço livre embaixo e em cima do botão (4px de folga dele e 8px da borda da tela)
       const embaixo = window.innerHeight - b.bottom - 12;
       const emCima = b.top - 12;
@@ -773,8 +778,21 @@ export function CampoAssinatura({ valor, onMudar, rotulo = 'Assinatura', altura:
   const devolvido = useRef<string | null | undefined>(undefined);
   const [vazio, setVazio] = useState(!valor);
   const [cheia, setCheia] = useState(false);
-  // na tela cheia, o quadro vai até embaixo (sobra o espaço do estado e dos botões)
-  const altura = cheia ? Math.max(320, Math.round((window.visualViewport?.height || window.innerHeight) - 130)) : alturaNormal;
+  const caixa = useRef<HTMLDivElement>(null);
+  // na tela cheia, o quadro ocupa todo o espaço que sobra do estado e dos botões (01/12/2026: no celular ficava pequeno,
+  // com uma faixa vazia embaixo): mede o quadro de verdade e acompanha a tela (barra do navegador, girar o aparelho)
+  const [alturaCheia, setAlturaCheia] = useState(0);
+  useLayoutEffect(() => {
+    const el = caixa.current;
+    if (!cheia || !el) return;
+    const medir = () => setAlturaCheia(Math.round(el.clientHeight));
+    medir();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [cheia]);
+  const altura = cheia ? alturaCheia || 320 : alturaNormal;
   // trocou de tamanho: a assinatura que já estava é redesenhada no quadro novo (esticada, como o Entregas)
   useLayoutEffect(() => {
     const atual = devolvido.current;
@@ -783,7 +801,7 @@ export function CampoAssinatura({ valor, onMudar, rotulo = 'Assinatura', altura:
     const img = new Image();
     img.onload = () => { const q = quadroDaAssinatura(quadro.current, altura); if (q) q.ctx.drawImage(img, 0, 0, q.largura, q.alto); };
     img.src = atual;
-  }, [altura]);
+  }, [altura, cheia]);
 
   // a assinatura de fora (ou o "limpar" de fora): redesenha só quando o valor não é o que este quadro acabou de devolver
   useEffect(() => {
@@ -801,9 +819,9 @@ export function CampoAssinatura({ valor, onMudar, rotulo = 'Assinatura', altura:
     const r = ev.currentTarget.getBoundingClientRect();
     return { x: ev.clientX - r.left, y: ev.clientY - r.top };
   };
-  return (
+  const conteudo = (
     <div className={'assinatura' + (cheia ? ' assinatura-cheia' : '')}>
-      <div className="assinatura-quadro" style={{ height: altura }}>
+      <div ref={caixa} className="assinatura-quadro" style={cheia ? undefined : { height: altura }}>
         <canvas ref={quadro} aria-label={rotulo} role="img"
           onPointerDown={ev => {
             const q = quadroDaAssinatura(quadro.current, altura);
@@ -849,4 +867,27 @@ export function CampoAssinatura({ valor, onMudar, rotulo = 'Assinatura', altura:
       </div>
     </div>
   );
+  // a tela cheia vai direto no body: dentro da janela (o fundo com desfoque e a animação) o "fixed" ficava preso na moldura
+  return cheia ? createPortal(conteudo, document.body) : conteudo;
+}
+
+/**
+ * O × de cancelar com o carregamento em volta (Vitor, 07/12/2026: "só deixar o botão de X enquanto em volta desse botão tem o
+ * feedback do carregamento... iria economizar espaço"), no lugar da barra com o botão ao lado. pct de 0 a 100; conectando: um
+ * pedaço girando; fila: a volta toda amarela. Sem onCancelar (não dá para cancelar agora), só a volta.
+ */
+export function CancelarComProgresso({ pct = 0, conectando = false, fila = false, titulo, rotulo = 'Cancelar', onCancelar, disabled, className = '' }: {
+  pct?: number; conectando?: boolean; fila?: boolean; titulo?: string; rotulo?: string; onCancelar?: () => void; disabled?: boolean; className?: string;
+}) {
+  const feito = Math.max(4, Math.min(100, Math.round(pct)));
+  const classe = 'icon-btn icon-btn-sm x-progresso' + (conectando ? ' conectando' : fila ? ' fila' : '') + (className ? ' ' + className : '');
+  const volta = 'M14 1H21A6 6 0 0 1 27 7V21A6 6 0 0 1 21 27H7A6 6 0 0 1 1 21V7A6 6 0 0 1 7 1Z';
+  const anel = (
+    <svg className="x-progresso-volta" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <path className="trilho" d={volta} />
+      <path className="feito" d={volta} pathLength={100} style={conectando || fila ? undefined : { strokeDasharray: feito + ' 100' }} />
+    </svg>
+  );
+  if (!onCancelar) return <span className={classe + ' so-volta'} title={titulo}>{anel}</span>;
+  return <button type="button" className={classe} onClick={onCancelar} disabled={disabled} title={titulo} aria-label={rotulo}>{anel}<Icone nome="x" /></button>;
 }

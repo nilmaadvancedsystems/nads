@@ -40,7 +40,9 @@ const eOutraTela = (para: unknown) => {
 };
 roteador.navigate = ((para: unknown, opcoes?: unknown) => {
   const seguir = () => (navegarNoRoteador as (a: unknown, b?: unknown) => Promise<void>)(para, opcoes);
-  return eOutraTela(para) ? trocarDeTelaComBarra(seguir) : seguir();
+  // a aba do nads que já está montada troca na hora, sem a barrinha (08/12/2026, tarefas/casca/abasAbertas.ts)
+  const pronta = !!(opcoes as { state?: { pronta?: boolean } | null } | undefined)?.state?.pronta;
+  return eOutraTela(para) && !pronta ? trocarDeTelaComBarra(seguir) : seguir();
 }) as typeof roteador.navigate;
 
 createRoot(document.getElementById('raiz') as HTMLElement).render(

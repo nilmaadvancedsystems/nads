@@ -4,6 +4,7 @@
 // Média, Baixa) e a ordem (Mais novos ou Prioridade) em cima da lista.
 import { Alerta, BotaoFechar, BotaoIcone, Esqueleto, Icone, MenuSuspenso, Segmentado, useJanela, Vazio, BotaoAcao } from '@nads/ui';
 import { useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { FotoDaPessoa } from '../cadastro/responsaveis/FotoDaPessoa';
 import { JanelaLateral, type TopicoDaJanela } from '../janela/JanelaLateral';
 import { PRIORIDADES, type PrioridadeDoFeedback, type SituacaoDoFeedback } from '../../dados/feedback';
@@ -108,10 +109,10 @@ export function ListaDosFeedbacks({ vm }: { vm: ReturnType<typeof useFeedbacks> 
       )}
       {vm.aberto && <JanelaDoFeedback f={vm.aberto} fechar={vm.fecharAberto} ampliar={vm.setAberta} marcar={vm.marcar} baixar={(id, i) => { void vm.baixarArquivoDoBug(id, i); }} baixarTudo={vm.baixarTudo} copiar={vm.copiarSolicitacao}
         desenvolvedores={vm.desenvolvedores} delegar={(id, uid) => { void vm.delegar(id, uid); }} />}
-      {vm.aberta && (
+      {vm.aberta && createPortal(
         <div className="modal-overlay pessoal-fundo feedback-zoom" onMouseDown={() => vm.setAberta('')}>
           <img src={vm.aberta} alt="O print do feedback" />
-        </div>
+        </div>, document.body,
       )}
     </>
   );
@@ -133,7 +134,9 @@ function JanelaDoFeedback({ f, fechar, ampliar, marcar, baixar, baixarTudo, copi
   // revisão da UI, 16/10/2026: Esc, foco preso e o foco de volta pela peça useJanela (antes, um Esc à mão por janela)
   const janela = useRef<HTMLDivElement>(null);
   useJanela(janela, fechar);
-  return (
+  // no corpo da página, não dentro da janela dos Feedbacks (02/12/2026: o feedback aberto ficava preso no painel da direita,
+  // transparente e por cima da lista): a janela de fora prende o "position: fixed" das de dentro
+  return createPortal(
     <div className="modal-overlay pessoal-fundo" onMouseDown={e => { if (e.target === e.currentTarget) fechar(); }}>
       <div ref={janela} className="pessoal-janela feedback-janela" role="dialog" aria-modal="true" aria-label={'Feedback de ' + (f.nome || f.email)}>
         <header className="pessoal-topo">
@@ -225,7 +228,7 @@ function JanelaDoFeedback({ f, fechar, ampliar, marcar, baixar, baixarTudo, copi
           {f.status === 'feito' && <button type="button" className="btn btn-outline" onClick={() => marcar(f.id, 'novo')}>Reabrir</button>}
         </footer>
       </div>
-    </div>
+    </div>, document.body,
   );
 }
 

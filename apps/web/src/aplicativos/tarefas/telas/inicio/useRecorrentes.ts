@@ -3,14 +3,16 @@
 // tarefa: a próxima já existe quando há, das que a pessoa criou, uma com o mesmo título e a âncora seguinte. Uma vez por chave.
 // Para todos desde 18/11/2026.
 import { tarefas } from '@nads/core';
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useTarefasDelegadas } from '../../dados/repo';
+
+// as já vistas, uma lista só para o aplicativo: a central de notificações monta o Início de novo por cima, e a próxima não sai duas vezes
+const feitas = new Set<string>();
 
 export function useRecorrentes() {
   const repo = useTarefasDelegadas();
   const uid = repo.eu()?.uid || '';
   const { carregadas, tarefas: lista } = repo.lista();
-  const feitas = useRef(new Set<string>());
   useEffect(() => {
     if (!carregadas || !uid) return;
     const minhas = lista.filter(t => t.criadaPor.uid === uid);
@@ -19,9 +21,9 @@ export function useRecorrentes() {
       const r = tarefas.delegadas.rascunhoDaProxima(t);
       if (!r || !r.recorrencia) continue;
       const chave = t.titulo + '|' + r.recorrencia.ancora;
-      if (feitas.current.has(chave)) continue;
+      if (feitas.has(chave)) continue;
       const jaTem = minhas.some(x => x.titulo === t.titulo && x.recorrencia?.ancora === r.recorrencia!.ancora);
-      feitas.current.add(chave);
+      feitas.add(chave);
       if (jaTem) continue;
       repo.criar(r, []).catch((e: unknown) => { console.warn('[nads] não criei a próxima da recorrente', t.titulo, e instanceof Error ? e.message : e); });
     }

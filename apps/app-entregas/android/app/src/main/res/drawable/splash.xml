@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A abertura do app: fundo branco e o N da Nilma no meio (no lugar da logo do Capacitor). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@android:color/white" />
+    <item android:drawable="@drawable/ic_launcher_n" android:gravity="center" android:width="160dp" android:height="160dp" />
+</layer-list>

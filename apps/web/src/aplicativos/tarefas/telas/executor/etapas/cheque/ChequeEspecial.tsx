@@ -53,7 +53,7 @@ function BlocoDoBanco({ b, vm }: { b: Banco; vm: Vm }) {
           {/* as contas com o nome em cima, sem o #, e mais espaço entre as caixas (Vitor, 13/10/2026: "deixa mais bonitinho") */}
           <div style={{ display: 'flex', alignItems: 'flex-end', flexWrap: 'wrap', gap: 16, marginTop: 16 }}>
             <Conta rotulo="Conta do banco" valor={b.contaBanco} desabilitado={!b.noCadastro} onGravar={v => vm.gravarConta(b.id, 'contaContabil', v)} />
-            <Conta rotulo="Conta do cheque especial" valor={b.contaCheque} desabilitado={!b.noCadastro} onGravar={v => vm.gravarConta(b.id, 'contaChequeEspecial', v)} />
+            <Conta rotulo="Conta do cheque especial" valor={b.contaCheque} titulo={b.origemDoCheque} desabilitado={!b.noCadastro} onGravar={v => vm.gravarConta(b.id, 'contaChequeEspecial', v)} />
             <span style={{ flex: 1 }} />
             <BotaoImportarNoAlterdata {...b.importacao} disabled={!b.contaBanco || !b.contaCheque} motivo="Informe a conta do banco e a do cheque especial" />
             <button type="button" className="btn btn-primary" disabled={!b.contaBanco || !b.contaCheque} onClick={() => vm.baixar(b.id)}
@@ -61,6 +61,10 @@ function BlocoDoBanco({ b, vm }: { b: Banco; vm: Vm }) {
               <Icone nome="download" />Baixar .xls
             </button>
           </div>
+          {/* não achou sozinho: pede (07/12/2026) */}
+          {b.noCadastro && (!b.contaBanco || !b.contaCheque) && (
+            <p className="hint">{'Não achei a conta ' + (b.contaBanco ? 'do cheque especial' : b.contaCheque ? 'do banco' : 'do banco e a do cheque especial') + ' no razão nem no plano da empresa. Informe o código: fica gravado para as próximas vezes.'}</p>
+          )}
           {!b.noCadastro && <p className="hint">Cadastre esta conta em Cadastro › Contas bancárias para gravar as contas contábeis.</p>}
           {b.semRazao.length > 0 && <p className="hint">{'Sem o razão de ' + b.semRazao.join(', ') + ' na Importação: os dias negativos ' + (b.semRazao.length === 1 ? 'deste mês' : 'destes meses') + ' saem todos do extrato. Confira se o cheque especial já não foi lançado.'}</p>}
           {b.pendencias > 0 && <p className="hint">{b.pendencias === 1 ? 'Há 1 pendência' : 'Há ' + b.pendencias + ' pendências'} entre o extrato e o razão deste banco na Importação: o cheque especial sai igual, mas confira lá.</p>}
@@ -71,13 +75,13 @@ function BlocoDoBanco({ b, vm }: { b: Banco; vm: Vm }) {
 }
 
 /** O código da conta: grava no Cadastro ao sair do campo (ou no Enter); na próxima vez já vem preenchido. */
-function Conta({ rotulo, valor, desabilitado, onGravar }: { rotulo: string; valor: string; desabilitado: boolean; onGravar: (v: string) => void }) {
+function Conta({ rotulo, valor, titulo, desabilitado, onGravar }: { rotulo: string; valor: string; titulo?: string; desabilitado: boolean; onGravar: (v: string) => void }) {
   const [texto, setTexto] = useState(valor);
   useEffect(() => { setTexto(valor); }, [valor]);
   return (
     <label className="field" style={{ margin: 0, width: 260 }}>
       <span style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>{rotulo}</span>
-      <input type="text" inputMode="numeric" placeholder="Código da conta" aria-label={rotulo} value={texto} disabled={desabilitado}
+      <input type="text" inputMode="numeric" placeholder="Código da conta" aria-label={rotulo} title={titulo || undefined} value={texto} disabled={desabilitado}
         onChange={e => setTexto(e.target.value)} onBlur={() => { if (texto !== valor) onGravar(texto); }}
         onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
     </label>

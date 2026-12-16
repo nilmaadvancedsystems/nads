@@ -113,6 +113,11 @@ export function useContabilDaEmpresa(nome: string, codigo: number | null = null)
       if (Object.keys(lidos).length) setG(x => ({ ...x, razoes: { ...(x.razoes || {}), ...lidos } }));
       return { contas: Object.keys(lidos), semConta, erros };
     },
+    /** o razão que o robô puxou de uma conta (01/12/2026): o nome do arquivo do robô começa pelo código da empresa, não da conta */
+    async importarRazaoDaConta(conta: string, f: File) {
+      const r = releitura.lerRazao(await f.arrayBuffer(), f.name);
+      setG(x => ({ ...x, razoes: { ...(x.razoes || {}), [conta]: { arquivo: f.name, razao: { ...r, conta } } } }));
+    },
     tirarRazao: (conta: string) => setG(x => { const r = { ...(x.razoes || {}) }; delete r[conta]; return { ...x, razoes: r }; }),
     /** o razão da conta (o código) */
     razaoDaConta: (conta: string): RazaoGuardado | null => razoes[conta] || null,
@@ -120,7 +125,7 @@ export function useContabilDaEmpresa(nome: string, codigo: number | null = null)
     razoesDoTipo: (tipo: cl.TipoDoRazao): (RazaoGuardado & { conta: string })[] =>
       Object.entries(razoes).filter(([k]) => tipos[k] === tipo).map(([conta, r]) => ({ ...r, conta })),
     /** o código da conta de um tipo pelo dinâmico (o botão Vitor pede o razão dela; 19/11/2026); '' = sem dinâmico ou sem a conta */
-    contaDoTipo: (tipo: cl.TipoDoRazao): string => (dinamico ? dinamico.d.linhas.find(l => cl.tipoDoRazao(dinamico.d, l.codigo) === tipo)?.codigo || '' : ''),
+    contaDoTipo: (tipo: cl.TipoDoRazao): string => (dinamico ? cl.contaDoTipoNoDinamico(dinamico.d, tipo) : ''),
     /** o primeiro razão de um tipo (Caixa, INSS, Salários…) */
     razaoDoTipo: (tipo: cl.TipoDoRazao): (RazaoGuardado & { conta: string }) | null => {
       const k = Object.keys(razoes).find(x => tipos[x] === tipo);

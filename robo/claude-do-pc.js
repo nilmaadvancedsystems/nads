@@ -13,7 +13,7 @@ const log = (...m) => console.log(new Date().toLocaleString('pt-BR'), '[pc]', ..
 const TRAVA = path.join(__dirname, 'claude-do-pc.lock');
 try {
   const pid = parseInt(fs.readFileSync(TRAVA, 'utf8'), 10);
-  if (pid && pid !== process.pid) { try { process.kill(pid, 0); log('já existe um claude-do-pc rodando (processo ' + pid + ')'); process.exit(3); } catch (e) {} }
+  if (pid && pid !== process.pid) { if (require('./trava').roboVivo(pid)) { log('já existe um claude-do-pc rodando (processo ' + pid + ')'); process.exit(3); } }
 } catch (e) {}
 fs.writeFileSync(TRAVA, String(process.pid));
 process.on('exit', () => { try { if (parseInt(fs.readFileSync(TRAVA, 'utf8'), 10) === process.pid) fs.unlinkSync(TRAVA); } catch (e) {} });
@@ -40,6 +40,10 @@ catch (err) { log('suporte desligado:', err.message); }
 // "Entender com o Claude do escritório" ligada a nuvem manda pedidos)
 try { require('./whatsapp-claude').iniciarWhatsappClaude({ db, log }); }
 catch (err) { log('o Claude do WhatsApp não ligou:', err.message); }
+// o banco e o dia escritos à mão nos papéis do LCDPR (10/12/2026, lcdpr-anotacoes-claude.js): o OCR do navegador não lê
+// letra de caneta; a tela do "Conferir papéis" deixa a imagem da página e espera
+try { require('./lcdpr-anotacoes-claude').iniciarAnotacoesClaude({ db, log }); }
+catch (err) { log('o Claude dos papéis do LCDPR não ligou:', err.message); }
 // a Central dos robôs (07/11/2026, central.js): os comandos do site robos-nilma para este PC (lista fechada), o espelho do
 // log e o estado da máquina. O atendente de IA sabe pausar (para de atender; retomar liga de novo).
 try {

@@ -5,6 +5,7 @@
 import { bandeira } from '../tabelas/bandeiras';
 import type { Contas, IdBandeira, LinhaArquivo, Mes, ResultadoBandeira, SaidaDoMes, Venda } from '../tipos';
 import { pad2, rotuloMes } from './formatos';
+import { HISTORICO_BRUTO_SEM_NOTA } from './conciliacao';
 import { chaveMes, slugMeses, porCalendario } from './meses';
 
 /** Conta de caixa quando o usuário diz que usa a padrão. */
@@ -30,6 +31,23 @@ export function linhasDaBandeira(r: ResultadoBandeira, contaBandeira: string, co
       tipo: l.tipo, casou: l.casou,
     };
   });
+}
+
+/**
+ * As linhas da bandeira quando as vendas JÁ estão no Alterdata, lançadas no caixa pela integração fiscal (11/12/2026, a 66): só tiram o
+ * dinheiro do caixa para a bandeira, sem lançar a venda de novo (com a conta de vendas, a receita dobrava). Um mês por vez.
+ * Bruto: D bandeira / C caixa, histórico 181, como o "sem nota"; a taxa, igual.
+ */
+export function linhasComAsVendasNoCaixa(r: ResultadoBandeira, contaBandeira: string, contas: Contas): { mes: string; linhas: LinhaArquivo[] }[] {
+  const caixa = contaCaixa(contas);
+  const porMes = new Map<string, LinhaArquivo[]>();
+  for (const l of linhasDaBandeira(r, contaBandeira, contas)) {
+    const mes = l.data.slice(6, 10) + '-' + l.data.slice(3, 5);
+    const nova = l.tipo === 'Bruto' ? { ...l, credora: caixa, historico: HISTORICO_BRUTO_SEM_NOTA, complemento: '', nota: '' } : l;
+    const lista = porMes.get(mes);
+    if (lista) lista.push(nova); else porMes.set(mes, [nova]);
+  }
+  return [...porMes.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([mes, linhas]) => ({ mes, linhas }));
 }
 
 /** 'conciliacao-<slug>-<meses>' (filenameBase do buildFinalOutputs; os meses são os do resultado da bandeira). */

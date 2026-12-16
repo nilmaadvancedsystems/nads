@@ -12,6 +12,8 @@ export * from './regras/dePara';
 export * from './regras/balancete';
 export * from './regras/consulta';
 export * from './regras/baixa';
+// importar no SCI pelo robô do PC: conferir cada linha pela chave e corrigir só a errada (07/12/2026)
+export * from './regras/importacao';
 // as provisões de cada conta do balancete e os pagamentos que faltam (27/11/2026)
 export * from './regras/provisoes';
 // o balancete calculado pelo nads com os lançamentos e o saldo anterior do balancete do SCI (27/11/2026)

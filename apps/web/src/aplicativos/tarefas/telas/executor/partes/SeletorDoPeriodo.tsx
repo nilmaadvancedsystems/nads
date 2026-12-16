@@ -6,8 +6,9 @@ import { tarefas } from '@nads/core';
 import { Icone, MenuSuspenso } from '@nads/ui';
 import { useState } from 'react';
 import { CANCELAR_LOTE_A_QUALQUER_HORA } from '../../../../../comum/desenvolvimento';
+import { EstenderAte, type Estender } from './EstenderAte';
 
-export function SeletorDoPeriodo({ meses, competencia, concluido, trocar, encerrar, competencias: daTela, rotulo: rotuloDaTela }: {
+export function SeletorDoPeriodo({ meses, competencia, concluido, trocar, encerrar, competencias: daTela, rotulo: rotuloDaTela, estender }: {
   /** os meses do Em lote (vazio ou um só = um mês) */
   meses: readonly string[];
   competencia: string;
@@ -20,6 +21,8 @@ export function SeletorDoPeriodo({ meses, competencia, concluido, trocar, encerr
   competencias?: readonly string[];
   /** o rótulo do botão num mês só (sem ele, "set 2026") */
   rotulo?: string;
+  /** o Estender até (a Tarefa: o mesmo começo, mais meses no fim) */
+  estender?: Estender | null;
 }) {
   const mmaaaa = tarefas.rotuloNumericoCompetencia;
   const periodo = meses.length > 1 ? meses : [];
@@ -66,6 +69,7 @@ export function SeletorDoPeriodo({ meses, competencia, concluido, trocar, encerr
                   ? <p className="hint">Em desenvolvimento: dá para cancelar mesmo sem os meses concluídos. O que já foi feito em cada mês continua.</p>
                   : <p className="hint">Para cancelar a função, os {periodo.length} meses precisam estar 100% concluídos (todas as etapas). Até lá, a empresa abre sempre nesses meses.</p>}
               <button type="button" className="btn btn-primary comp-varios-botao" disabled={!concluido && !CANCELAR_LOTE_A_QUALQUER_HORA} onClick={() => { fechar(); encerrar?.(); }}>Cancelar função</button>
+              {estender && <EstenderAte estender={estender} fechar={fechar} />}
             </div>
           ) : (
             <div className="comp-varios">

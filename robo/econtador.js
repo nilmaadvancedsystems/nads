@@ -210,6 +210,17 @@ async function decisaoDoDp(db, codigo, competencia) {
   } catch (e) { return DESLIGADO; }
 }
 
+/**
+ * Como o cliente do DP recebe (a Entrega das Configurações do DP: a do Cadastro na competência, ou a da planilha): 'WhatsApp',
+ * 'E-mail', 'eContador'... (30/11/2026: os PDFs pelo WhatsApp só para quem está com WhatsApp). '' se não der para ler.
+ */
+async function entregaDoDp(db, codigo, competencia) {
+  try {
+    const cadastros = (await db.collection('cadastro').where('codigo', '==', Number(codigo)).limit(3).get()).docs.map(d => d.data());
+    return entregaQueVale(entregaDaPlanilha(codigo), cadastros, competencia);
+  } catch (e) { return ''; }
+}
+
 /** A via eContador do Fiscal (a tela já escolheu): só a pasta ligada importa. Nunca derruba o envio. */
 async function pastaLigada(db) {
   try { return (await configDoBanco(db)).pasta.ligado; } catch (e) { return false; }
@@ -321,7 +332,7 @@ if (require.main === module) {
 
 module.exports = {
   // a nuvem
-  decisaoDoDp, pastaLigada, anotarSaida, nomeDoAtivo, configDoBanco,
+  decisaoDoDp, entregaDoDp, pastaLigada, anotarSaida, nomeDoAtivo, configDoBanco,
   // o servidor
   iniciarPastaEcontador, atenderPedido, gravarPedido, gravarSemSobrescrever, baixadorDoDrive,
   // puras, pro teste

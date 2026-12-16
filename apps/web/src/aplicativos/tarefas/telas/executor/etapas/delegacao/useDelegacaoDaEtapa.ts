@@ -29,19 +29,22 @@ export function useEquipeQueRecebe(uid: string) {
 }
 
 /** A empresa e os meses da etapa aberta (as telas das etapas). */
-export function useDelegacaoDaEtapa(etapa: t.delegadas.EtapaQueDelega, contas: readonly t.delegadas.ContaDelegada[]) {
+/** a conta na janela do Delegar: o saldo e o D/C só para mostrar (04/12/2026); a tarefa grava só o código e o nome */
+export type ContaParaDelegar = t.delegadas.ContaDelegada & { saldo?: number; dc?: 'D' | 'C' };
+
+export function useDelegacaoDaEtapa(etapa: t.delegadas.EtapaQueDelega, contas: readonly ContaParaDelegar[]) {
   return useDelegacao(etapa, contas, useEtapaAberta());
 }
 
 /** O mesmo, com a empresa e os meses passados (o checklist da folha, que não fica dentro do EtapaProvider). */
-export function useDelegacao(etapa: t.delegadas.EtapaQueDelega, contas: readonly t.delegadas.ContaDelegada[], s: { codigo: number | null; nome: string; meses: readonly string[] }) {
+export function useDelegacao(etapa: t.delegadas.EtapaQueDelega, contas: readonly ContaParaDelegar[], s: { codigo: number | null; nome: string; meses: readonly string[] }) {
   const { empresa: rota = '', competencia: periodo = '' } = useParams();
   const [params] = useSearchParams();
   const repo = useTarefasDelegadas();
   const { toast, modal } = useRetorno();
   const uid = repo.eu()?.uid || '';
   // as tarefas desta etapa, nesta empresa e período (a tarefa em conjunto é a etapa inteira: fica no executor)
-  const daEtapa = repo.lista().tarefas.filter(x => x.etapaDelegada?.etapa === etapa && !x.etapaDelegada.conjunto && x.etapaDelegada.rota === rota && x.etapaDelegada.periodo === periodo && x.status !== 'cancelada');
+  const daEtapa = repo.lista().tarefas.filter(x => x.etapaDelegada?.etapa === etapa && !x.etapaDelegada.conjunto && x.etapaDelegada.rota === rota && t.mesmoPeriodoDaTarefa(x.etapaDelegada.periodo, periodo) && x.status !== 'cancelada');
   const idRecebida = params.get('delegada');
   const recebida = (idRecebida && daEtapa.find(x => x.id === idRecebida && x.responsavel.uid === uid)) || null;
   const enviadas = daEtapa.filter(x => x.criadaPor.uid === uid);

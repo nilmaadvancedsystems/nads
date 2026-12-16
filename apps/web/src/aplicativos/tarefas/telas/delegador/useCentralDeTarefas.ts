@@ -71,16 +71,22 @@ export function useCentralDeTarefas(abaInicial: AbaDaCentral, opcoes: { agenda?:
   };
   const doBanco = new Map(todas.map(t => [t.id, t]));
   const contadores = d.contarAbas(todas, uid);
-  const daAba = (opcoes.documentos ? todas : d.daAba(todas, aba, uid)).map(t => ({ ...t, status: d.situacaoNoHorario(t, relogio).status }));
+  // a tarefa em conjunto (08/12/2026): nas minhas, as em aberto em que a pessoa só foi marcada para ver, num grupo à parte, sem
+  // botões e fora dos números (não são dela para fazer)
+  const soVejo = (t: tarefas.delegadas.TarefaDelegada) => aba === 'minhas' && !opcoes.documentos && d.soVe(t, uid);
+  const daAba = (opcoes.documentos ? todas : [...d.daAba(todas, aba, uid), ...todas.filter(t => soVejo(t) && d.emAberto(t))]).map(t => ({ ...t, status: d.situacaoNoHorario(t, relogio).status }));
   const pessoa = (t: tarefas.delegadas.TarefaDelegada) => {
     if (aba === 'minhas' && !opcoes.documentos) return t.criadaPor.uid === uid ? 'Você mesmo' : t.criadaPor.nome;
     if (aba === 'delegadas') return t.responsavel.nome;
+    if (d.soVe(t, uid)) return 'de ' + t.criadaPor.nome;
     if (t.criadaPor.uid === t.responsavel.uid) return 'Você mesmo';
     return t.responsavel.uid === uid ? 'de ' + t.criadaPor.nome : 'para ' + t.responsavel.nome;
   };
   // os filtros de cima e a busca valem para os números; o número clicado só escolhe o que a lista mostra
   const filtradas = d.buscar(daAba, opcoes.busca ?? busca).filter(t => (!opcoes.filtrar || opcoes.filtrar(t)) && (!prioridade || t.prioridade === prioridade) && (!quem || pessoa(t) === quem) && (!cliente || t.clientes.some(x => nomeDoCliente(x) === cliente)));
   const lista = d.ordenar(d.filtrarPorSituacao(filtradas, filtro, hoje, agora), hoje, agora);
+  const minhaLista = lista.filter(t => !soVejo(t));
+  const emConjunto = lista.filter(soVejo);
   const algumFiltro = !!filtro || !!prioridade || !!quem || !!cliente || !!busca.trim();
   const limparFiltros = () => { setFiltro(''); setPrioridade(''); setQuem(''); setCliente(''); setBusca(''); };
   const nomeDoArquivo = 'tarefas-' + aba + '-' + hoje;
@@ -101,7 +107,7 @@ export function useCentralDeTarefas(abaInicial: AbaDaCentral, opcoes: { agenda?:
     // o tipo (os documentos não concluem pela caixinha da lista)
     ...(t.tipo ? { tipo: t.tipo } : {}),
     // os botões de quem faz a tarefa (Minhas tarefas)
-    acoes: (aba === 'minhas' || (opcoes.documentos && t.responsavel.uid === uid)) ? d.acoesNoHorario(doBanco.get(t.id) || t, relogio) : [],
+    acoes: ((aba === 'minhas' && !soVejo(t)) || (opcoes.documentos && t.responsavel.uid === uid)) ? d.acoesNoHorario(doBanco.get(t.id) || t, relogio) : [],
     // o que aconteceu por último (Delegadas por mim)
     // e se quem recebeu já abriu a tarefa (o Visualizado, 12/11/2026)
     movimento: aba === 'delegadas' ? [movimentoDe(t), d.rotuloDaVisualizacao(t)].filter(Boolean).join(' · ') : '',
@@ -110,6 +116,8 @@ export function useCentralDeTarefas(abaInicial: AbaDaCentral, opcoes: { agenda?:
       : t.criadaPor.uid === uid && d.cobrancaAberta(t) ? 'esperando' as const : null,
     /** ao passar o mouse no Cobrada: quem cobrou e quando */
     dicaDaCobranca: dicaDoCobrada(t),
+    /** o selo Em conjunto, com todos os que veem ('' = não é, ou já está no grupo Em conjunto); soVe: a pessoa só foi marcada para ver */
+    conjunto: soVejo(t) ? '' : d.dicaDoConjunto(t), soVe: d.soVe(t, uid),
   });
   return {
     carregando: !carregadas,
@@ -121,7 +129,7 @@ export function useCentralDeTarefas(abaInicial: AbaDaCentral, opcoes: { agenda?:
     busca, setBusca,
     exemplos: repo.exemplos,
     /** os números do alto: clicar filtra a lista, clicar de novo volta a todas */
-    numeros: d.numerosDaLista(filtradas, aba, hoje, agora),
+    numeros: d.numerosDaLista(filtradas.filter(t => !soVejo(t)), aba, hoje, agora),
     filtro, setFiltro,
     prioridade, setPrioridade,
     opcoesDePrioridade: d.PRIORIDADES.map(x => ({ valor: x.valor as string, rotulo: x.rotulo })),
@@ -150,9 +158,10 @@ export function useCentralDeTarefas(abaInicial: AbaDaCentral, opcoes: { agenda?:
       ? [...ag.GRUPOS_DA_AGENDA.map(g => ({ id: g.valor as string, rotulo: g.rotulo, linhas: lista.filter(t => d.emAberto(t) && ag.grupoDaAgenda(t, hoje, agora) === g.valor).map(linha) })), { id: 'encerradas', rotulo: 'Concluídos', linhas: lista.filter(t => !d.emAberto(t)).map(linha) }].filter(g => g.linhas.length > 0)
       : aba === 'concluidas'
       ? [{ id: 'encerradas', rotulo: '', linhas: lista.map(linha) }]
-      : opcoes.agenda
-        ? ag.GRUPOS_DA_AGENDA.map(g => ({ id: g.valor as string, rotulo: g.rotulo, linhas: lista.filter(t => ag.grupoDaAgenda(t, hoje, agora) === g.valor).map(linha) })).filter(g => g.linhas.length > 0)
-        : d.GRUPOS_DO_PRAZO.map(g => ({ id: g.valor as string, rotulo: g.rotulo, linhas: lista.filter(t => d.grupoDoPrazo(t, hoje, agora) === g.valor).map(linha) })).filter(g => g.linhas.length > 0),
+      : [...(opcoes.agenda
+        ? ag.GRUPOS_DA_AGENDA.map(g => ({ id: g.valor as string, rotulo: g.rotulo, linhas: minhaLista.filter(t => ag.grupoDaAgenda(t, hoje, agora) === g.valor).map(linha) })).filter(g => g.linhas.length > 0)
+        : d.GRUPOS_DO_PRAZO.map(g => ({ id: g.valor as string, rotulo: g.rotulo, linhas: minhaLista.filter(t => d.grupoDoPrazo(t, hoje, agora) === g.valor).map(linha) })).filter(g => g.linhas.length > 0)),
+        ...(emConjunto.length ? [{ id: 'conjunto', rotulo: 'Em conjunto', linhas: emConjunto.map(linha) }] : [])],
     temLinhas: lista.length > 0,
     aberta,
     abrir: (id: string) => setAberta(id),

@@ -3,15 +3,16 @@
 //     disparadoPor/disparadoPorUid) → disparando → disparado (o robô), criadoEm, criadoPor, criadoPorUid, total, lidos,
 //     resultados.<código>_<AAAA-MM> };
 //   - lotesDp/{lote}/arquivos/{k}: { nome, tamanho, partes, status: 'enviando' → 'pendente' }, com os pedaços em
-//     .../partes/{n} { dados: Bytes } (como o enviosSecretario); o robô grava a leitura (ou o erro); a tela, a escolha e o fora.
-import { addDoc as addDocBruto, Bytes, collection, deleteField, doc, onSnapshot, query, setDoc as setDocBruto, updateDoc as updateDocBruto, where } from 'firebase/firestore';
-import { entregas as e } from '@nads/core';
-import { guardar, guardarPedido } from '../../../comum/modoDesenvolvedor';
+//     .../partes/{n} { dados: Bytes } (como o enviosSecretario); o robô grava a leitura (ou o erro); a tela, a escolha (com a
+//     via: e-mail ou WhatsApp) e o fora.
+import { Bytes, collection, deleteField, doc, onSnapshot, query, setDoc as setDocBruto, updateDoc as updateDocBruto, where } from 'firebase/firestore';
+import { entregas as e, tarefas as t } from '@nads/core';
+import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
+import { estaMandando, mandandoOLote } from './loteParado';
 import type { ArquivoDoLote, LeituraDoArquivo, LoteDp, RepoLoteDp, ResultadoDoLote } from './loteDp';
 
 // a trava do modo desenvolvedor (comum/modoDesenvolvedor.ts): com o modo ligado, só ver — nada é gravado
-const addDoc = guardarPedido(addDocBruto) as typeof addDocBruto;
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;
 const updateDoc = guardar(updateDocBruto) as typeof updateDocBruto;
 const texto = (v: unknown) => (v == null ? '' : String(v));
@@ -32,12 +33,17 @@ export function arquivoDoBanco(id: string, d: Record<string, unknown>): ArquivoD
   return {
     id, nome: texto(d.nome), tamanho: Number(d.tamanho) || 0, status: texto(d.status), erro: texto(d.erro), leitura: leituraDoBanco(d.leitura),
     escolha: es && numero(es.cliente) != null ? { cliente: numero(es.cliente) as number, tipo: texto(es.tipo), competencia: texto(es.competencia) } : null,
-    fora: d.fora === true,
+    fora: d.fora === true, via: t.viaEscolhida(es?.via),
   };
+}
+function zapDoBanco(v: unknown): Pick<ResultadoDoLote, 'whatsapp'> {
+  const z = (v || {}) as Record<string, unknown>;
+  return z.para ? { whatsapp: { para: texto(z.para), teste: z.teste === true } } : {};
 }
 export function loteDoBanco(id: string, d: Record<string, unknown>): LoteDp {
   const r = (d.resultados || {}) as Record<string, Record<string, unknown>>;
   const resultados: ResultadoDoLote[] = Object.entries(r).map(([chave, x]) => ({
+    via: texto(x.via), ...zapDoBanco(x.whatsapp),
     chave, codigo: Number(x.codigo) || 0, competencia: texto(x.competencia), status: texto(x.status), erro: texto(x.erro), para: textos(x.para),
     enviadoEm: texto(x.enviadoEm), arquivos: textos(x.arquivos),
     salvos: (Array.isArray(x.salvos) ? x.salvos : []).map(s => { const o = (s || {}) as Record<string, unknown>; return { nome: texto(o.nome), pasta: texto(o.pasta), jaEstava: o.jaEstava === true, erro: texto(o.erro) }; }),
@@ -45,7 +51,7 @@ export function loteDoBanco(id: string, d: Record<string, unknown>): LoteDp {
   })).sort((a, b) => a.codigo - b.codigo);
   return {
     id, status: texto(d.status), criadoEm: texto(d.criadoEm), criadoPor: texto(d.criadoPor), total: Number(d.total) || 0, lidos: Number(d.lidos) || 0,
-    erro: texto(d.erro), disparadoPor: texto(d.disparadoPor), agendadoPara: texto(d.agendadoPara), resultados,
+    erro: texto(d.erro), disparadoPor: texto(d.disparadoPor), agendadoPara: texto(d.agendadoPara), pedidoEm: texto(d.pedidoEm), resultados,
   };
 }
 
@@ -65,7 +71,7 @@ export function criarLoteDpFirestore(quem: () => e.Quem | null): RepoLoteDp {
         ouvindo = q.uid;
         // só igualdade (sem orderBy, que pediria um índice): a ordem é feita aqui
         onSnapshot(query(collection(db, 'lotesDp'), where('criadoPorUid', '==', q.uid)), s => {
-          lotes = { carregados: true, lista: s.docs.map(x => loteDoBanco(x.id, x.data())).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm)) };
+          lotes = { carregados: true, lista: s.docs.filter(x => x.get('status') !== 'cancelado').map(x => loteDoBanco(x.id, x.data())).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm)) };
           mudou();
         }, () => { lotes = { carregados: true, lista: [] }; mudou(); });
       }
@@ -79,7 +85,10 @@ export function criarLoteDpFirestore(quem: () => e.Quem | null): RepoLoteDp {
     async subir(lista, andamento) {
       const q = quem();
       if (!q) throw new Error('Sem login.');
-      const ref = await addDoc(collection(db, 'lotesDp'), { status: 'enviando', criadoEm: new Date().toISOString(), criadoPor: q.nome, criadoPorUid: q.uid, total: lista.length });
+      // o id antes da gravação, para a tela saber que o lote é desta página mesmo antes de o banco responder
+      const ref = doc(collection(db, 'lotesDp'));
+      return mandandoOLote(ref.id, async () => {
+      await setDoc(ref, { status: 'enviando', criadoEm: new Date().toISOString(), criadoPor: q.nome, criadoPorUid: q.uid, total: lista.length });
       for (let k = 0; k < lista.length; k++) {
         const a = lista[k];
         const partes = e.partesDoArquivo(a.bytes);
@@ -91,9 +100,14 @@ export function criarLoteDpFirestore(quem: () => e.Quem | null): RepoLoteDp {
       }
       await updateDoc(ref, { status: 'pendente' });
       return ref.id;
+      });
     },
     async escolher(lote, arquivo, escolha) {
-      await updateDoc(doc(db, 'lotesDp', lote, 'arquivos', arquivo), { escolha: escolha ? { cliente: escolha.cliente, tipo: escolha.tipo, competencia: escolha.competencia } : null });
+      await updateDoc(doc(db, 'lotesDp', lote, 'arquivos', arquivo), { escolha: escolha ? { cliente: escolha.cliente, tipo: escolha.tipo, competencia: escolha.competencia, ...(escolha.via ? { via: escolha.via } : {}) } : null });
+    },
+    async enviarPor(lote, arquivos, via) {
+      // dentro da escolha, que a regra já deixa a pessoa gravar; só este campo (o cliente, o tipo e o mês ficam como estão)
+      await Promise.all(arquivos.map(a => updateDoc(doc(db, 'lotesDp', lote, 'arquivos', a), { 'escolha.via': via })));
     },
     async tirar(lote, arquivo, fora) {
       await updateDoc(doc(db, 'lotesDp', lote, 'arquivos', arquivo), { fora });
@@ -107,6 +121,18 @@ export function criarLoteDpFirestore(quem: () => e.Quem | null): RepoLoteDp {
     },
     async cancelarAgendamento(lote) {
       await updateDoc(doc(db, 'lotesDp', lote), { status: 'lido', agendadoPara: deleteField() });
+    },
+    async excluir(lote) {
+      const q = quem();
+      if (!q) throw new Error('Sem login.');
+      await updateDoc(doc(db, 'lotesDp', lote), { status: 'cancelado', canceladoPor: q.nome, canceladoPorUid: q.uid, canceladoEm: new Date().toISOString() });
+    },
+    enviandoAqui: estaMandando,
+    async seguirComOsQueChegaram(lote) {
+      await updateDoc(doc(db, 'lotesDp', lote), { status: 'pendente' });
+    },
+    async lerDeNovo(lote) {
+      await updateDoc(doc(db, 'lotesDp', lote), { status: 'pendente' });
     },
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
     versao: () => ver,

@@ -1,6 +1,7 @@
 // O andamento das empresas na competência, usado pela lista (Empresas) e pelos números (Insights):
 // a competência escolhida (na URL), e para cada empresa as etapas feitas, a situação e a próxima etapa.
 import { empresas, formatos, tarefas as t, usuarios } from '@nads/core';
+import { useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import { useAcesso, useExecucoes, useRegimesDoEntregas, useRepo, useTodosOsCadastros } from '../../dados/repo';
 import { useOperador, type Operador } from '../../casca/operador';
@@ -64,10 +65,20 @@ export function useEmpresasDoOperador(op: Operador | null) {
    */
   const daEquipeDoDep = (dep: 'fiscal' | 'contabil', nome: string) => !ativos.length
     || ativos.some(p => (p.departamento === dep || (p.papeis as string[]).includes(dep)) && (igual(p.nome, nome) || igual(p.nome.split('.')[0], nome)));
+  // (10/12/2026: um índice pelo código; antes cada empresa sem o nome no Cadastro percorria o Cadastro inteiro)
+  const { porId } = cadastros;
+  const porCodigo = useMemo(() => {
+    const m = new Map<number, NonNullable<ReturnType<typeof porId.get>>>();
+    for (const c of porId.values()) if (c.codigo != null && !m.has(c.codigo)) m.set(c.codigo, c);
+    return m;
+  }, [porId]);
   // o cadastro pelo nome e, se o nome não bate (o Concilia aí e o Extratudo têm a lista deles), pelo código do ERP
   const cadastroDe = (emp: { nome: string; codigo: number | null }) => cadastros.porId.get(formatos.slug(emp.nome))
-    || (emp.codigo != null ? [...cadastros.porId.values()].find(c => c.codigo === emp.codigo) : undefined);
-  const responsavelDe = (emp: { nome: string; codigo: number | null }, dep: 'fiscal' | 'contabil') => {
+    || (emp.codigo != null ? porCodigo.get(emp.codigo) : undefined);
+  // com a competência, quem cuidava naquele mês (08/12/2026); se a pessoa saiu da equipe do setor, vale o de hoje
+  const responsavelDe = (emp: { nome: string; codigo: number | null }, dep: 'fiscal' | 'contabil', competencia?: string) => {
+    const antigo = empresas.cadastro.responsavelAntigo(cadastroDe(emp), dep, competencia);
+    if (antigo && daEquipeDoDep(dep, antigo)) return antigo;
     const escolhido = cadastroDe(emp)?.responsaveis?.[dep] || '';
     const r = escolhido && daEquipeDoDep(dep, escolhido) ? escolhido : '';
     return r || (dep === 'fiscal' ? empresas.clienteDoDp(emp.codigo)?.responsavel || '' : '');
@@ -77,6 +88,11 @@ export function useEmpresasDoOperador(op: Operador | null) {
    * seniores, vai aparecer as empresas dos plenos e dos juniores, essa e a regra"); o pleno e o júnior, só as deles.
    */
   const nivelDe = (nome: string) => ativos.find(p => igual(p.nome, nome) || igual(p.nome.split('.')[0], nome))?.nivel;
+  /** a conta da equipe (ativa) que tem esse nome de responsável: o filtro de responsável vai pelo uid dela, nunca pelo nome */
+  const contaDe = (nome: string) => (nome ? ativos.find(p => igual(p.nome, nome) || igual(p.nome.split('.')[0], nome)) : undefined);
+  /** a conta de quem está entrando, pelo e-mail */
+  const email = op?.email?.trim().toLowerCase() || '';
+  const minhaConta = email ? ativos.find(p => p.email?.trim().toLowerCase() === email) : undefined;
   const veOsDeBaixo = (dep: 'fiscal' | 'contabil') => dep === 'contabil' && !!op && (usuarios.nivelDeDiretor(op.nivel) || op.nivel === 'senior');
   return {
     /** o admin, o diretor (26/10/2026) e as contas liberadas pelo login podem ver todas */
@@ -89,14 +105,18 @@ export function useEmpresasDoOperador(op: Operador | null) {
     /** a leitura do Cadastro falhou e está tentando de novo */
     falhou: cadastros.falhou,
     /** só a empresa em que a pessoa é a responsável do setor (a sem responsável fica de fora) */
-    e: (emp: { nome: string; codigo: number | null }, dep: 'fiscal' | 'contabil') => {
-      const r = responsavelDe(emp, dep);
+    e: (emp: { nome: string; codigo: number | null }, dep: 'fiscal' | 'contabil', competencia?: string) => {
+      const r = responsavelDe(emp, dep, competencia);
       return !!r && (nomes.some(n => igual(n, r)) || (veOsDeBaixo(dep) && DE_BAIXO.includes(nivelDe(r) || '')));
     },
     /** a própria pessoa é a responsável do setor (sem contar a regra do diretor e do sênior, que veem também as dos de baixo) */
-    minha: (emp: { nome: string; codigo: number | null }, dep: 'fiscal' | 'contabil') => { const r = responsavelDe(emp, dep); return !!r && nomes.some(n => igual(n, r)); },
+    minha: (emp: { nome: string; codigo: number | null }, dep: 'fiscal' | 'contabil', competencia?: string) => { const r = responsavelDe(emp, dep, competencia); return !!r && nomes.some(n => igual(n, r)); },
     /** quem o Cadastro diz que é o responsável do setor ('' = ninguém), para o aviso dizer o que foi conferido */
     responsavel: responsavelDe,
+    /** a conta (ativa) do responsável, para o filtro de responsável (pelo uid) */
+    contaDe,
+    /** a conta de quem está entrando (pelo e-mail) */
+    minhaConta,
     /** quantas empresas o Cadastro trouxe (0 com a leitura certa quer dizer que ela veio vazia) */
     noCadastro: cadastros.porId.size,
   };
@@ -126,7 +146,9 @@ export function useEmpresasPermitidasDoOperador(op: Operador | null) {
   const daPessoa = useEmpresasDoOperador(op);
   const setor = op && SETORES_COM_RESPONSAVEL.includes(op.departamento as 'fiscal' | 'contabil') ? (op.departamento as 'fiscal' | 'contabil') : null;
   const filtra = !daPessoa.podeVerTodas && !!setor;
-  const pode = (e: { nome: string; codigo: number | null }) => !filtra || !setor || daPessoa.e(e, setor);
+  // quem cuida hoje abre qualquer mês; quem cuidava antes, só os meses dele (08/12/2026)
+  const pode = (e: { nome: string; codigo: number | null }, meses: readonly string[] = []) => !filtra || !setor || daPessoa.e(e, setor)
+    || (meses.length > 0 && meses.every(m => daPessoa.e(e, setor, m)));
   return {
     filtra,
     carregada: !filtra || daPessoa.carregada,
@@ -141,7 +163,9 @@ export function useEmpresasPermitidasDoOperador(op: Operador | null) {
       voce: op?.nome || '', setor: setor === 'fiscal' ? 'Fiscal' : setor === 'contabil' ? 'Contábil' : '',
       responsavel: setor ? daPessoa.responsavel(e, setor) : '', noCadastro: daPessoa.noCadastro,
     }),
-    filtrar: <T extends { nome: string; codigo: number | null }>(lista: readonly T[]): T[] => (filtra ? lista.filter(pode) : [...lista]),
+    /** a empresa é da pessoa naquele mês (as contagens de uma competência) */
+    doMes: (e: { nome: string; codigo: number | null }, competencia: string) => !filtra || !setor || daPessoa.e(e, setor, competencia),
+    filtrar: <T extends { nome: string; codigo: number | null }>(lista: readonly T[]): T[] => (filtra ? lista.filter(e => pode(e)) : [...lista]),
   };
 }
 
@@ -184,8 +208,8 @@ export function useAndamento() {
   const setorDoResponsavel = temResponsavel ? (dep as 'fiscal' | 'contabil') : null;
   const verResponsavel = !!setorDoResponsavel && (usuarios.nivelDeDiretor(op.nivel) || op.nivel === 'senior');
   const semResponsavelFora = setorDoResponsavel === 'contabil' && (op.nivel === 'diretor' || op.nivel === 'senior');
-  const linhas = rotinaDoDep ? t.empresasDaRotina(dep, repo.listarEmpresas()).filter(emp => (!filtrar || daPessoa.e(emp, dep as 'fiscal' | 'contabil'))
-    && (!semResponsavelFora || !!daPessoa.responsavel(emp, 'contabil'))).map(emp => {
+  const linhas = rotinaDoDep ? t.empresasDaRotina(dep, repo.listarEmpresas()).filter(emp => (!filtrar || daPessoa.e(emp, dep as 'fiscal' | 'contabil', competencia))
+    && (!semResponsavelFora || !!daPessoa.responsavel(emp, 'contabil', competencia))).map(emp => {
     const ex = porNome.get(emp.nome) || null;
     // a rotina da empresa (16/10/2026): no Contábil, a 62 (com o LCDPR) conta 1 etapa só
     const rotina = t.rotinaDaEmpresa(dep, emp.codigo) || rotinaDoDep;
@@ -195,10 +219,16 @@ export function useAndamento() {
     // a última vez que quem está trabalhando mexeu nesta empresa (para 'Minhas recentes' do Iniciar)
     const minhas = ex ? Object.values(ex.etapas).filter(e => e.por === op.nome).map(e => e.em) : [];
     const mexiEm = minhas.length ? minhas.reduce((x, y) => (y > x ? y : x)) : null;
-    const minha = !setorDoResponsavel || daPessoa.minha(emp, setorDoResponsavel);
+    const minha = !setorDoResponsavel || daPessoa.minha(emp, setorDoResponsavel, competencia);
+    // a conta do responsável (o filtro de responsável vai pelo uid dela; sem conta ativa = sem responsável)
+    const conta = verResponsavel ? daPessoa.contaDe(daPessoa.responsavel(emp, setorDoResponsavel as 'fiscal' | 'contabil', competencia)) : undefined;
     return {
+      /** o uid da conta do responsável ('' = sem responsável), para o filtro de responsável */
+      responsavelUid: conta?.uid || '',
+      /** o nome da conta do responsável, para o menu do filtro */
+      responsavelConta: conta ? [conta.nome, conta.sobrenome].filter(Boolean).join(' ') : '',
       /** quem é o responsável do setor, em branco quando é a própria pessoa (só para quem vê a coluna) */
-      responsavel: verResponsavel && !minha ? daPessoa.responsavel(emp, setorDoResponsavel as 'fiscal' | 'contabil') : '',
+      responsavel: verResponsavel && !minha ? daPessoa.responsavel(emp, setorDoResponsavel as 'fiscal' | 'contabil', competencia) : '',
       /** a empresa não é da pessoa (a linha fica apagada para quem vê a coluna) */
       deOutro: verResponsavel && !minha,
       /** a empresa está no SCI (a aba SCI de Minhas empresas); as outras são do Alterdata */
@@ -235,6 +265,8 @@ export function useAndamento() {
     linhas,
     /** a coluna Responsável (o dono, o diretor e o sênior) */
     verResponsavel,
+    /** o uid da conta de quem está entrando (o "Eu" do filtro de responsável) */
+    meuUid: daPessoa.minhaConta?.uid || '',
     /** se o setor tem responsável por empresa, e se quem vê é o admin ou o diretor (vê todas) */
     podeVerTodas: podeVerTodas && temResponsavel,
     escopo,

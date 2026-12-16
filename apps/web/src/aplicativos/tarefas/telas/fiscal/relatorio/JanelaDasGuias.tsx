@@ -7,7 +7,7 @@
 // apuração (o registro do robô; fica mesmo depois que o lote some). "Modelo do e-mail": o assunto e o texto
 // (config/envioFiscal), como o do DP › Envios.
 import { AgendarEnvio } from '../../janela/AgendarEnvio';
-import { BotaoAcao, BotaoIcone, CampoArquivos, ConfigLinha, ConfigSecao, Esqueleto, Icone, LogoWhatsApp, MenuSuspenso, Segmentado, SeletorMes } from '@nads/ui';
+import { BotaoAcao, BotaoIcone, CampoArquivos, ConfigLinha, ConfigSecao, Esqueleto, Icone, LogoEcontador, LogoGmail, LogoSciReport, LogoWhatsApp, MenuSuspenso, Segmentado, SeletorMes } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
 import { fraseDoSciReport, type GuiaDoLote, type ViaDaGuia } from '../../../dados/loteFiscal';
 import { JanelaLateral } from '../../janela/JanelaLateral';
@@ -28,7 +28,12 @@ const STATUS_DO_LOTE: Record<string, { classe: string; rotulo: string }> = {
 const naoEGuia = (a: GuiaDoLote) => a.escolha?.tipo === 'OUTRO';
 // o leitor não achou o tipo: vale o da escolha (o tipo do menu leva a pasta: "DAE" do ICMS-ST; 26/11/2026)
 const tipoDaGuia = (a: GuiaDoLote) => naoEGuia(a) ? a.nome.replace(/\.[^.]+$/, '') : [a.leitura?.tipo || a.escolha?.tipo,(a.leitura?.partes?.length ?? 0) > 1 ? a.leitura!.partes!.map(p => p.tributo).join(' + ') : a.leitura?.tributo].filter(Boolean).join(' ') || '?';
-const VIAS: { valor: ViaDaGuia; rotulo: string; icone?: ReactNode }[] = [{ valor: 'email', rotulo: 'Gmail' }, { valor: 'impresso', rotulo: 'Impresso' }, { valor: 'econtador', rotulo: 'eContador' }, { valor: 'scireport', rotulo: 'SCI Report' }, { valor: 'zap', rotulo: 'WhatsApp', icone: <LogoWhatsApp /> }];
+// só as logos, o nome na dica (30/11/2026: "coloca so a logo ao invez do nome")
+const VIAS: { valor: ViaDaGuia; rotulo: string; icone?: ReactNode; soIcone?: boolean }[] = [
+  { valor: 'email', rotulo: 'Gmail', icone: <LogoGmail />, soIcone: true }, { valor: 'impresso', rotulo: 'Impresso', icone: <Icone nome="printer" width={16} height={16} />, soIcone: true },
+  { valor: 'econtador', rotulo: 'eContador', icone: <LogoEcontador />, soIcone: true }, { valor: 'scireport', rotulo: 'SCI Report', icone: <LogoSciReport />, soIcone: true },
+  { valor: 'zap', rotulo: 'WhatsApp', icone: <LogoWhatsApp />, soIcone: true },
+];
 // o ícone do WhatsApp é a imagem que o Vitor mandou (12/11/2026, ticket 1ORUBY: "O icone"), em logos-bancos/whatsapp.png
 const ROTULO_DA_VIA: Record<ViaDaGuia, string> = { email: 'Gmail', impresso: 'Impresso', econtador: 'eContador', scireport: 'SCI Report', zap: 'WhatsApp' };
 /** o número do wa.me para ler: '5527999990000' -> '(27) 99999-0000' */
@@ -92,7 +97,7 @@ function TabelaDosProntos({ vm, grupos, mexe }: { vm: VmEnvioDeGuias; grupos: Vm
             const r = vm.noRelatorio(a);
             const erro = g.resultado?.status === 'erro' ? g.resultado.erro : g.via === 'email' && !g.email ? 'sem e-mail no cadastro' : g.via === 'zap' && !g.whatsapp ? 'sem WhatsApp no Cadastro nem no Entregas' : '';
             const jaNaRota = g.resultado?.jaNaRota || [];
-            const destino = g.via === 'impresso' ? (jaNaRota.length ? 'já estava na rota do Entregas: ' + jaNaRota.join(', ') : 'vai para a rota do Entregas') : g.via === 'econtador' ? 'vai pelo eContador do Alterdata' : g.via === 'scireport' ? (fraseDoSciReport(g.resultado?.sciReport) || 'vai pelo SCI Report') : g.via === 'zap' ? 'WhatsApp ' + foneLegivel(g.whatsapp) : g.resultado?.para.length ? g.resultado.para.join(', ') : g.email;
+            const destino = g.via === 'impresso' ? (jaNaRota.length ? 'já estava na rota do Entregas: ' + jaNaRota.join(', ') : 'vai para a rota do Entregas') : g.via === 'econtador' ? 'vai pelo eContador do Alterdata' : g.via === 'scireport' ? (fraseDoSciReport(g.resultado?.sciReport) || 'vai pelo SCI Report') : g.via === 'zap' ? foneLegivel(g.whatsapp) : g.resultado?.para.length ? g.resultado.para.join(', ') : g.email;
             return (
               <tr key={g.chave + '|' + a.id}>
                 {k === 0 && (
@@ -102,10 +107,12 @@ function TabelaDosProntos({ vm, grupos, mexe }: { vm: VmEnvioDeGuias; grupos: Vm
                       <span className="dp-cliente-nome" title={g.nome}>{g.nome || 'Cliente ' + g.codigo}</span>
                       {/* a empresa de outro regime (26/11/2026): os tipos e o Relatório são os do regime dela */}
                       {g.outroRelatorio && <span className="fraco" title={'O robô preenche o Relatório do ' + g.outroRelatorio}>{g.outroRelatorio}</span>}
-                      {erro ? <span className="fgts-pedido-erro">{erro}</span> : <span className="fraco">{destino}</span>}
-                      {/* o WhatsApp (12/11/2026): a conversa com a mensagem do modelo e as guias baixadas para anexar */}
-                      {g.via === 'zap' && g.whatsapp && g.resultado?.status !== 'enviado' && (
-                        <button type="button" className="link-btn" title="Abre a conversa com a mensagem do Modelo do e-mail e baixa as guias para anexar" onClick={() => vm.abrirWhatsApp(g)}>Abrir no WhatsApp</button>
+                      {/* o WhatsApp (12/11/2026): a conversa com a mensagem do modelo e as guias baixadas para anexar; na mesma linha
+                          do número (30/11/2026: "os layouts mudam quando eu troco", a linha a mais crescia a tabela) */}
+                      {erro ? <span className="fgts-pedido-erro">{erro}</span> : (
+                        <span className="fraco" title={destino}>{destino}
+                          {g.via === 'zap' && g.whatsapp && g.resultado?.status !== 'enviado' && <>{' · '}<button type="button" className="link-btn" title="Abre a conversa com a mensagem do Modelo do e-mail e baixa as guias para anexar" onClick={() => vm.abrirWhatsApp(g)}>Abrir</button></>}
+                        </span>
                       )}
                     </td>
                     <td rowSpan={g.arquivos.length}>
@@ -207,10 +214,10 @@ function JaNaPasta({ vm, criado }: { vm: VmEnvioDeGuias; criado: () => void }) {
       <p className="hint">As guias do mês que o robô já arquivou na pasta FISCAL de cada cliente. Viram um lote sem subir de novo: o robô lê cada uma pelo Drive e você revisa antes de disparar.</p>
       {p.erro ? <p className="hint">{p.erro}</p> : !p.guias.length ? <p className="hint">Nenhuma guia deste grupo na pasta do Drive neste mês.</p> : (
         <>
-          <ul className="lista-simples">
+          <ul className="lista-simples dp-pasta-lista">
             {p.guias.map(g => (
               <li key={g.driveId}>
-                <label><input type="checkbox" checked={g.marcada} onChange={() => p.alternar(g.driveId)} /> <b>{g.codigo} · {g.cliente}</b> <span className="fraco">{g.nome}</span></label>
+                <label><input type="checkbox" checked={g.marcada} onChange={() => p.alternar(g.driveId)} /><span><b>{g.codigo} · {g.cliente}</b> <span className="fraco">{g.nome}</span></span></label>
               </li>
             ))}
           </ul>
@@ -230,7 +237,8 @@ export function JanelaDasGuias({ regime, competencia, fechar }: { regime: Regime
   const [loteNovo, setLoteNovo] = useState(false);
   const noLote = vm.podeAdicionar && !loteNovo;
   const lote = vm.atual;
-  const s = lote ? STATUS_DO_LOTE[lote.status] || { classe: 'badge badge-neutral', rotulo: lote.status } : null;
+  const s = !lote ? null : vm.parado ? { classe: 'badge badge-parada', rotulo: vm.parado.fase === 'envio' ? 'Envio parou' : vm.parado.fase === 'disparo' ? 'Disparo parado' : 'Parado' }
+    : STATUS_DO_LOTE[lote.status] || { classe: 'badge badge-neutral', rotulo: lote.status };
   // depois de disparado, ainda dá para corrigir quem deu erro e disparar de novo (o robô pula quem já recebeu)
   const mexe = !!lote && (lote.status === 'lido' || lote.status === 'disparado');
   const andando = !!lote && ['enviando', 'pendente', 'lendo', 'disparar', 'disparando'].includes(lote.status);
@@ -266,8 +274,9 @@ export function JanelaDasGuias({ regime, competencia, fechar }: { regime: Regime
       )}
     </div>
   );
-  const andamento = !lote ? '' : andando
-    ? (lote.status === 'disparar' || lote.status === 'disparando' ? 'O robô está mandando os e-mails e pondo os impressos na rota…' : 'O robô está lendo as guias (' + (lote.lidos || 0) + ' de ' + lote.total + ')…')
+  const andamento = !lote || vm.parado ? '' : andando
+    ? vm.envio || (lote.status === 'disparar' || lote.status === 'disparando' ? 'O robô está mandando os e-mails e pondo os impressos na rota…' : 'O robô está lendo as guias (' + (lote.lidos || 0) + ' de ' + lote.total + ')…')
+    : lote.status === 'erro' ? 'O robô não conseguiu terminar este lote.' + (vm.podeLerDeNovo ? ' Peça a leitura de novo, ou exclua e suba as guias outra vez.' : lote.disparadoPor ? ' Confira em "Enviados" quem já recebeu.' : ' Exclua o lote e suba as guias de novo.')
     : prontos.length + (prontos.length === 1 ? ' cliente pronto' : ' clientes prontos') + (vm.faltam.length ? ' · ' + vm.faltam.length + ' para você escolher' : '') + (fora ? ' · ' + fora + ' fora' : '') + '. Fica aqui por 3 dias até você disparar ou excluir.';
   return (
     <JanelaLateral rotulo="Enviar guias" topico={topico} mudar={setTopico} fechar={fechar} classe="fgts-janela guias-janela"
@@ -303,6 +312,12 @@ export function JanelaDasGuias({ regime, competencia, fechar }: { regime: Regime
                   {vm.podeExcluir && (
                     <button type="button" className="btn btn-outline btn-danger" onClick={() => void vm.excluirLote()}><Icone nome="lixeira" width={16} height={16} />Excluir lote</button>
                   )}
+                  {!!vm.parado?.chegaram && (
+                    <button type="button" className="btn btn-primary" onClick={() => void vm.seguirComAsQueChegaram()}>Seguir com as que chegaram · {vm.parado.chegaram}</button>
+                  )}
+                  {vm.podeLerDeNovo && (
+                    <button type="button" className="btn btn-primary" onClick={() => void vm.lerDeNovo()}>Ler de novo</button>
+                  )}
                   {mexe && (<>
                     <BotaoAcao carregando={vm.disparando} textoCarregando="Pedindo…" disabled={!vm.paraDisparar} onClick={() => void vm.disparar()}>
                       <Icone nome="aviao" width={16} height={16} />Disparar{vm.paraDisparar ? ' · ' + vm.paraDisparar + (vm.paraDisparar === 1 ? ' cliente' : ' clientes') : ''}
@@ -314,13 +329,14 @@ export function JanelaDasGuias({ regime, competencia, fechar }: { regime: Regime
                 {vm.agendado && (
                   <p className="hint"><span className="badge badge-info">Agendado</span> Sai {vm.agendado}, na primeira vez que o robô passar depois dessa hora. <button type="button" className="btn btn-ghost" onClick={() => void vm.cancelarAgendamento()}>Cancelar agendamento</button></p>
                 )}
-                {andando && !vm.agendado && (
+                {andando && !vm.agendado && !vm.parado && (
                   <span className="tarefas-barra fgts-barra dp-lote-barra" role="progressbar" aria-valuemin={0} aria-valuemax={lote.total} aria-valuenow={lote.lidos} aria-label="Guias lidas">
                     <span style={{ width: (lote.status === 'lendo' ? Math.max(5, (lote.lidos / Math.max(1, lote.total)) * 100) : lote.status === 'pendente' ? 3 : 100) + '%' }} />
                   </span>
                 )}
                 {lote.erro && <p className="fgts-pedido-erro dp-lote-texto">{lote.erro}</p>}
-                <p className="hint dp-lote-texto">{andamento}</p>
+                {vm.parado && <p className="fgts-pedido-erro dp-lote-texto" role="alert">{vm.parado.texto}</p>}
+                {andamento && <p className="hint dp-lote-texto">{andamento}</p>}
                 {!andando && prontos.length > 0 && <TabelaDosProntos vm={vm} grupos={prontos} mexe={mexe} />}
               </div>
 

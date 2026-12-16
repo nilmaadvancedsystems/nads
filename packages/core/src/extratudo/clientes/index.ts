@@ -317,6 +317,9 @@ const PELO_NOME: [TipoDoRazao, RegExp][] = [
   ['simples', /^(simples nacional|das)\b.*\ba recolher\b/],
 ];
 
+/** Os honorários do Passivo sem o "a pagar" no nome ("HONORARIOS CONTABEIS", na 49). */
+const HONORARIOS_NO_PASSIVO = /^honorarios?\b/;
+
 /** O caixa da empresa (a Caixa Econômica é banco, não o caixa). */
 const CAIXA_PELO_NOME = /^caixa\b(?! economica\b| federal\b)/;
 
@@ -330,6 +333,9 @@ export function tipoDoRazao(d: BalanceteDinamico, codigo: string): TipoDoRazao |
   if (ADIANTAMENTO.clientes.test(n)) return 'adiantamento-clientes';
   // as obrigações pelo nome, mesmo debaixo da sintética "CONTAS A PAGAR" (o "SALARIOS A PAGAR" não é fornecedor)
   for (const [tipo, re] of PELO_NOME) if (re.test(n)) return tipo;
+  // o a pagar do honorário só com o nome da despesa (Vitor, 09/12/2026, na 49: o 21403 "Honorários Contábeis" do Passivo, "isso já
+  // era pra tá preenchido pelo nads"): no Passivo, o nome que começa por honorários é o a pagar
+  if (l.classificacao.startsWith('2') && HONORARIOS_NO_PASSIVO.test(n)) return 'honorarios';
   // a seção vem antes do caixa: o cliente "CAIXA ESCOLAR…" é cliente, e o fornecedor "CAIXA ECONOMICA…" é fornecedor
   const daSecao = (lado: LadoDaConta) => { analiticasDaSecao(d, lado); return !!indiceDo(d).codigosDasSecoes[lado]?.has(codigo); };
   if (daSecao('clientes')) return 'cliente';
@@ -361,6 +367,16 @@ export function razoesPedidos(d: BalanceteDinamico): RazaoPedido[] {
     if (tipo && TIPOS_DE_RAZAO_PEDIDOS.includes(tipo)) out.push({ codigo: l.codigo, nome: l.descricao, tipo });
   }
   return out.sort((a, b) => TIPOS_DE_RAZAO_PEDIDOS.indexOf(a.tipo) - TIPOS_DE_RAZAO_PEDIDOS.indexOf(b.tipo) || a.codigo.localeCompare(b.codigo));
+}
+
+/**
+ * A conta de um tipo no dinâmico, para o botão Vitor pedir o razão dela (01/12/2026, a 581: a sintética "SALARIOS A PAGAR" 00215
+ * vinha antes da analítica 21501 e o robô puxava a 00215): só a analítica; a que mexe no período primeiro. '' = sem a conta.
+ */
+export function contaDoTipoNoDinamico(d: BalanceteDinamico, tipo: TipoDoRazao): string {
+  const mexe = (l: LinhaDinamico) => Math.abs(l.saldoAnterior) >= 0.005 || d.meses.some(m => Math.abs(l.saldos[m] || 0) >= 0.005);
+  const doTipo = d.linhas.filter(l => l.codigo && !temContaDebaixo(d, l) && tipoDoRazao(d, l.codigo) === tipo);
+  return (doTipo.find(mexe) || doTipo[0])?.codigo || '';
 }
 
 /**

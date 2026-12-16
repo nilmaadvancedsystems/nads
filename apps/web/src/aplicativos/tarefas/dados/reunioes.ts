@@ -22,6 +22,9 @@ export interface RepoReunioes {
   cancelar(id: string): Promise<void>;
   /** o Diretor ou o Dono fixa (ou tira) no Painel a reunião que terminou ou foi cancelada (24/11/2026) */
   fixar(id: string, sim: boolean): Promise<void>;
+  /** editar o assunto e o texto, e excluir a reunião (10/12/2026: "tem que ter a opcao de editar e excluir") */
+  editar(id: string, titulo: string, pauta: string): Promise<void>;
+  apagar(id: string): Promise<void>;
   /** o convidado responde se vai */
   confirmar(id: string, vai: boolean): Promise<void>;
   /** quem criou inicia a reunião (24/11/2026): fica Em andamento e o card para de piscar */
@@ -104,6 +107,8 @@ export function criarReunioesMemoria(quem: () => Pessoa | null, paraQuemUsa = fa
     async remarcar(id, quando) { trocar(id, x => r.remarcar(x, quando, eu().nome, agora())); },
     async cancelar(id) { trocar(id, x => r.cancelar(x, eu().nome, agora())); },
     async fixar(id, sim) { trocar(id, x => r.fixar(x, sim, eu().nome, agora())); },
+    async editar(id, titulo, pauta) { trocar(id, x => ({ ...x, titulo: titulo.trim() || x.titulo, pauta: pauta.trim() })); },
+    async apagar(id) { lista = lista.filter(y => y.id !== id); estado = { carregadas: true, reunioes: lista }; mudou(); },
     async confirmar(id, vai) { trocar(id, x => r.confirmarPresenca(x, eu(), vai, agora())); },
     async iniciar(id) { trocar(id, x => r.iniciar(x, eu().nome, agora())); },
     async anexar(id, qual, arquivo) {

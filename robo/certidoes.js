@@ -46,6 +46,18 @@ function cnpjValido(cnpj) {
   return dv(d.slice(0, 12)) === Number(d[12]) && dv(d.slice(0, 13)) === Number(d[13]);
 }
 
+/**
+ * O uid do responsável fiscal da empresa (01/12/2026, o dono: "ta notificando pra todos os responsáveis, e apenas pro do
+ * fiscal"): o nome em cadastro.responsaveis.fiscal casado com a equipe ativa do Fiscal (pelo nome, sem acento nem caixa).
+ * '' quando a empresa não tem responsável escolhido ou ele não é do Fiscal.
+ */
+function uidDoResponsavelFiscal(cadastro, equipe, chave) {
+  const nome = String(((cadastro || {}).responsaveis || {}).fiscal || '').trim();
+  if (!nome) return '';
+  const u = (equipe || []).find(x => x && x.uid && x.ativo !== false && chave(x.nome) === chave(nome) && (x.departamento === 'fiscal' || (x.roles || []).includes('fiscal')));
+  return u ? u.uid : '';
+}
+
 function motivoDoPedidoRuim(p) {
   if (!p || typeof p !== 'object') return 'pedido vazio';
   if (!ORGAOS[p.orgao]) return 'órgão que o robô ainda não emite (' + String(p.orgao) + ')';
@@ -145,7 +157,7 @@ async function atenderPedidos(o) {
           const em = new Date(agora()).toISOString();
           // o aviso antes do resumo: quem avisa olha o resumo para não avisar a mesma empresa todo dia
           if (o.avisarImpedimento) { try { await o.avisarImpedimento(p, r.impedimento); } catch (err) { o.log('Certidões: o aviso do impedimento não foi -', err.message); } }
-          await o.gravarResumo(Number(p.codigo), { codigo: Number(p.codigo), [p.orgao + 'Impedimento']: { texto: String(r.impedimento).slice(0, 400), em } });
+          await o.gravarResumo(Number(p.codigo), { codigo: Number(p.codigo), [p.orgao + 'Impedimento']: { texto: String(r.impedimento).slice(0, 400), em, empresa: String(p.empresa || '').slice(0, 120) } });
         }
         if (semCadastroNaPrefeitura(r.erro)) {
           await o.gravarResumo(Number(p.codigo), { codigo: Number(p.codigo), [org.semCadastro]: diaEHora(agora()).dia });
@@ -345,8 +357,14 @@ const CRF = 'https://consulta-crf.caixa.gov.br/consultacrf/pages/consultaEmprega
  * de verdade (final, no resumo e no aviso); sem aviso nenhum, um erro comum (tenta de novo) com a tela.
  */
 function respostaDaCdt(avisos, tela) {
-  const ditos = (avisos || []).join(' | ');
-  if (/pend.ncia|d.bito|irregular|inadimpl|positiva|n.o .{0,20}poss.vel emitir/i.test(ditos)) {
+  // 01/12/2026: 8 empresas viraram "pendência na SEF-MG" por engano: a janela "informe o CNPJ desejado" entrou como aviso e o
+  // nome do portal ("Certidão de Débitos Tributários") casou com "débito". Agora essa janela não conta e o nome sai antes.
+  const ditos = (avisos || []).filter(a => !/informe o CNPJ desejado/i.test(a)).join(' | ');
+  // 02/12/2026: "Usuário sem permissão" é o certificado do escritório sem autorização na SEF-MG para o CNPJ, não uma
+  // pendência da empresa: erro explicado, sem marcar o resumo nem avisar ninguém
+  if (/usu.rio sem permiss/i.test(ditos)) return { erro: 'o escritório não tem permissão na SEF-MG para emitir a CDT desta empresa ("usuário sem permissão"); confira a procuração ou a autorização no portal do estado', final: true };
+  const semONome = ditos.replace(/Certid.o de D.bitos Tribut.rios/gi, '');
+  if (/pend.ncia|d.bito|irregular|inadimpl|positiva|n.o .{0,20}poss.vel emitir/i.test(semONome)) {
     return { erro: 'a SEF-MG não emitiu a CDT: ' + ditos.slice(0, 300), final: true, impedimento: 'SEF-MG: ' + ditos.slice(0, 300) };
   }
   if (/n.o (encontrad|localizad|cadastrad|inscrit)|inv.lid/i.test(ditos)) return { erro: 'a SEF-MG não emitiu a CDT: ' + ditos.slice(0, 300), final: true };
@@ -389,7 +407,15 @@ function criarPortalDoFgts(log) {
         const desafio = await page.evaluate(() => /shieldsquare|captcha/i.test(document.title || '') || [...document.querySelectorAll('iframe')].some(f => /captcha|perfdrive|shieldsquare/i.test(f.src || ''))).catch(() => false);
         if (desafio) return { erro: 'a Caixa mostrou a verificação anti-robô; tento de novo depois', final: false };
         const campo = '[id="mainForm:txtInscricao1"]';
-        if (!(await page.$(campo))) return { erro: 'não achei o campo da inscrição na consulta do CRF' };
+        // 01/12/2026: as 15 do lote deram "não achei o campo" sem dizer o que a página mostrava. Agora a aba vai para a frente
+        // (a de fundo o Chrome não desenha), espera o campo até 20 s e, se ele não vier, o erro leva o endereço e o texto da tela.
+        await page.bringToFront().catch(() => {});
+        await page.waitForSelector(campo, { timeout: 20000 }).catch(() => {});
+        if (!(await page.$(campo))) {
+          const onde = page.url().split('?')[0];
+          const naTela = String(await page.evaluate(() => (document.title || '') + ' · ' + (document.body ? document.body.innerText : '')).catch(() => '')).replace(/\s+/g, ' ').slice(0, 300);
+          return { erro: 'não achei o campo da inscrição na consulta do CRF · ' + onde + ' · ' + naTela };
+        }
         await page.evaluate(() => { const s = document.getElementById('mainForm:tipoEstabelecimento'); if (s && s.value !== '1') { s.value = '1'; s.dispatchEvent(new Event('change', { bubbles: true })); } });
         await page.$eval(campo, e => { e.value = ''; });
         await page.type(campo, cnpj, { delay: 60 });
@@ -552,7 +578,13 @@ function criarPortalEstadualMG(log) {
         if (!pdf) {
           texto = await page.evaluate(() => document.body ? document.body.innerText : '').catch(() => '');
           // o menu da CDT ("Selecione uma das opções abaixo para emitir") também diz "Certidão": não é a certidão
-          if (!/CERTID/i.test(texto) || /Selecione uma das op..es abaixo para emitir/i.test(texto)) return respostaDaCdt(avisos, await tela());
+          if (!/CERTID/i.test(texto) || /Selecione uma das op..es abaixo para emitir/i.test(texto)) {
+            const controles = await page.evaluate(() => [...document.querySelectorAll('button, input, a[role=button]')].filter(x => x.getBoundingClientRect().width > 0).map(x => (x.tagName === 'INPUT' ? 'campo:' + (x.placeholder || x.name || x.type) + '=' + (x.value ? x.value.length + ' car.' : 'vazio') : 'botão:' + (x.innerText || x.value || x.getAttribute('aria-label') || '').trim().slice(0, 30) + (x.disabled ? '(desligado)' : ''))).slice(0, 14).join(' ; ')).catch(() => '');
+            const r = respostaDaCdt(avisos, await tela());
+            // os controles na frente: o motivo é cortado em 300 letras no pedido
+            if (!r.final) r.erro = 'a CDT não saiu · controles: ' + controles.slice(0, 220);
+            return r;
+          }
           pdf = Buffer.from(await page.pdf({ format: 'A4', printBackground: true }).catch(() => Buffer.alloc(0)));
         }
         return { texto, pdf };
@@ -644,10 +676,15 @@ function iniciarCertidoes(db, log) {
           const ja = antes[p.orgao + 'Impedimento'];
           if (ja && ja.texto) return;
           const envio = require('./avisos-push').criarEnvio(db, log);
-          const fgts = p.orgao === 'fgts';
-          const titulo = fgts ? 'FGTS: impedimento na Caixa' : ORGAOS[p.orgao].nome + ': pendência';
+          const titulo = p.orgao === 'fgts' ? 'FGTS: impedimento na Caixa' : ORGAOS[p.orgao].nome + ': pendência';
           const corpo = quem(p) + ': ' + String(texto).slice(0, 160) + ' A certidão não sai até resolver.';
-          for (const papel of [fgts ? 'dp' : 'fiscal', 'admin']) await envio.enviar(papel, '', titulo, corpo, 'certidao-impedimento-' + p.orgao + '-' + p.codigo, LINK_CENTRAL);
+          const tag = 'certidao-impedimento-' + p.orgao + '-' + p.codigo;
+          // só o responsável fiscal da empresa (o do Cadastro); sem ele, o admin, para a pendência não se perder
+          const cad = await db.collection('cadastro').where('codigo', '==', Number(p.codigo)).limit(1).get().catch(() => null);
+          const equipe = (await db.collection('usuarios').get()).docs.map(d => Object.assign({ uid: d.id }, d.data()));
+          const uid = uidDoResponsavelFiscal(cad && !cad.empty ? cad.docs[0].data() : null, equipe, P.chaveDoNome);
+          if (uid) await envio.enviarPara([uid], titulo, corpo, tag, LINK_CENTRAL);
+          else log('Certidões: a empresa', p.codigo, 'não tem responsável fiscal no Cadastro; sem aviso no celular (a pendência fica no resumo)');
         },
       });
     } catch (err) {
@@ -708,4 +745,4 @@ function iniciarCertidoes(db, log) {
   log('Certidões: ligado (a municipal de Taiobeiras)');
 }
 
-module.exports = { cnpjValido, respostaDoCrf, respostaDaPrefeitura, respostaDaCdt, iniciarCertidoes, atenderPedidos, criarPortalDeTaiobeiras, criarPortalDoFgts, criarPortalEstadualMG, criarPortalTrabalhista, ORGAOS, motivoDoPedidoRuim, motivoParaNaoPedir, semCadastroNaPrefeitura, diaEHora, COLECAO, PORTAL_TAIOBEIRAS, POR_DIA };
+module.exports = { uidDoResponsavelFiscal, cnpjValido, respostaDoCrf, respostaDaPrefeitura, respostaDaCdt, iniciarCertidoes, atenderPedidos, criarPortalDeTaiobeiras, criarPortalDoFgts, criarPortalEstadualMG, criarPortalTrabalhista, ORGAOS, motivoDoPedidoRuim, motivoParaNaoPedir, semCadastroNaPrefeitura, diaEHora, COLECAO, PORTAL_TAIOBEIRAS, POR_DIA };

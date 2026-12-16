@@ -7,7 +7,7 @@ import { comecarAberturaDoLogin, pararAberturaDoLogin } from './aberturaDoLogin'
 
 export function useEntrar(sessao: Sessao) {
   // a entrada pelo e-mail (Vitor, 16/11/2026: "se o usuario for logar, peça o email, ao inves do usuario"): o campo pede o
-  // e-mail; o nome continua entrando por baixo (o índice loginPorNome), para quem ainda não deu o e-mail não ficar de fora
+  // e-mail ou o nome (o índice loginPorNome), para quem ainda não deu o e-mail não ficar de fora (08/12/2026: o Matheus)
   const porEmail = useNovidade('email-principal');
   const [login, setLogin] = useState('');
   const [senha, setSenha] = useState('');

@@ -56,6 +56,16 @@ publicada, juntava a mudança e publicava. Quem publicou de uma cópia velha apa
 **Nunca** publique a regra pelo console, pela REST ou pelo `firebase deploy` direto. Se alguém fizer isso, a próxima sessão é
 recusada e precisa trazer.
 
+## O tamanho da regra
+
+O Firebase recusa a regra **compilada** com mais de 256.000 bytes, e só na hora de publicar: o `--dry-run` passa. Em 08/12/2026
+ela chegou lá. O script diz o tamanho da que está no ar e a folga. Comentário e espaço não contam; cada nome escrito conta.
+
+- **Condição com muitos campos:** ponha numa função que recebe os dados, como `function cria1(d) { return … d.campo … ; }` e
+  `allow create: if cria1(request.resource.data);`. Encolhe a regra e gasta menos do limite de 1.000 contas por pedido.
+- **Só em `create` e `update`:** no `delete` não existe `request.resource`, e a chamada daria erro.
+- **O nome da função** não pode repetir dentro do mesmo bloco `match`.
+
 ## O que o script precisa
 
 - **Para ler a regra no ar:** o **gcloud** logado com uma conta que leia as regras do projeto. O script usa a conta ativa. Se

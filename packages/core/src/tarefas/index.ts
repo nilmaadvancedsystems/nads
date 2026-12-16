@@ -16,6 +16,12 @@ export * from './regras/folha';
 export * from './regras/planilha';
 export * from './regras/zip';
 export * from './regras/razao';
+export * from './regras/replicarDoAnoAnterior';
+export * from './regras/f7NosZerados';
+export * from './regras/pagamentoDeTitulo';
+export * from './regras/inssPorFuncionario';
+export * from './regras/feriasDoDp';
+export * from './regras/folhaDoDp';
 export * from './regras/diario';
 export * from './regras/sugestaoDeConta';
 export * from './regras/proLabore';
@@ -43,12 +49,14 @@ export * from './regras/inicio';
 export * from './regras/enviosDoDp';
 // o envio agendado dos lotes do DP e do Fiscal (plano do Acessórias, 17/11/2026, ficha E17)
 export * from './regras/agendamento';
+export * from './regras/viaDoLote';
 export * from './regras/configuracoesDoDp';
 // o 13º salário do DP (as parcelas e quando estão prontas; a tabela do DP e o botão da Rota do Entregas)
 export * from './regras/decimoTerceiro';
 export { idDaExecucao, type RepoTarefas } from './repo';
 export { criarRepoTarefasMemoria, execucoesDeExemplo, execucoesVariadas, type GuardaTarefas } from './repo.memoria';
 export * from './reinf/reinf';
+export * from './reinf/cobrancaDaReinf';
 export * from './regras/deTeste';
 export * from './regras/caixaNoBanco';
 export * from './regras/adiantamentoSalarial';
@@ -64,6 +72,10 @@ export * as auditoriaItens from './auditoriaItens';
 export * as painel from './painel';
 // o delegador de tarefas (28/10/2026, o "Minhas Tarefas" do Toriba): tarefas.delegadas.*
 export * as delegadas from './regras/delegadas';
+// o checklist nos Detalhes da tarefa (02/12/2026): tarefas.checklist.*
+export * as checklist from './regras/checklist';
+// a frase das notificações das tarefas (14/12/2026): tarefas.notificacao.*
+export * as notificacao from './regras/fraseDaNotificacao';
 // o Início novo (13/11/2026): os grupos Hoje / Amanhã / Esta semana, o calendário, os comentários e as notificações
 export * as agenda from './regras/agenda';
 // os feriados e os pontos facultativos de Taiobeiras (o calendário do Início; 15/11/2026): tarefas.feriados.*
@@ -78,3 +90,5 @@ export * as saudacao from './regras/saudacao';
 export * as reunioes from './regras/reunioes';
 export * from './regras/historicosDoContabil';
 export * from './regras/insights';
+// o "Chamar na mesa" do treinamento (10/12/2026): o júnior chama o supervisor, que responde "Já vou" ou pede 1, 5 ou 10 min
+export * as mesa from './mesa';

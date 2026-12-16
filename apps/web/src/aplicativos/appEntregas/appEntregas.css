@@ -1,0 +1,651 @@
+/* O app do Entregas no celular (01/12/2026, 2ª versão: "não tem nada a ver com UI do html, quero que saia algo legal"). As
+   regras são as do DESIGN.md do Entregas: a cena que manda é o office boy na calçada, no sol — por isso o claro é o padrão
+   (segue o tema do nads); uma superfície neutra só, separada por fio de 1 px, nada de cartão boiando; a cor da marca em
+   menos de 10% da tela (o botão principal, o item ativo, o foco); verde, amarelo e vermelho só com significado; raio de no
+   máximo 10 px; uma sombra só, no que flutua (a barra de abas, o pé da tela cheia); a fonte do sistema (Roboto no Android),
+   16 px, pesos 400/600; linha de 52 px; campo é um poço afundado. Movimento curto (120–280 ms), sem coreografia.
+   Tudo debaixo de html.app-entregas (o AppEntregas liga a classe): as telas cheias e as janelas do nads abrem fora da casca. */
+
+html.app-entregas {
+  --ax-fundo: var(--surface);
+  --ax-superficie: var(--surface);
+  --ax-poco: light-dark(#F1F1F3, #1C1C20);
+  --ax-poco-forte: light-dark(#E6E6EA, #26262B);
+  --ax-linha: light-dark(#E3E3E7, #2A2A2F);
+  --ax-texto: var(--ink);
+  --ax-suave: var(--ink-muted);
+  --ax-marca: light-dark(#B0262D, #E5484F);
+  --ax-marca-forte: light-dark(#8E1F25, #FF7F86);
+  --ax-marca-suave: light-dark(#B0262D12, #E5484F22);
+  --ax-ok: light-dark(#1A7F37, #3FB950);
+  --ax-ok-suave: light-dark(#1A7F3714, #3FB95022);
+  --ax-atencao: light-dark(#8A5A00, #D29922);
+  --ax-atencao-suave: light-dark(#D2992220, #D2992226);
+  --ax-perigo: light-dark(#C4271F, #F85149);
+  --ax-perigo-suave: light-dark(#C4271F12, #F8514922);
+  --ax-raio: 10px;
+  --ax-linha-altura: 52px;
+  --ax-fonte: system-ui, -apple-system, Roboto, 'Segoe UI', 'Noto Sans', sans-serif;
+  --ax-abas: calc(64px + env(safe-area-inset-bottom));
+  --ax-sombra: 0 -1px 0 var(--ax-linha), 0 -8px 24px light-dark(#1D1C1F14, #00000080);
+  --ax-mov: cubic-bezier(.23, 1, .32, 1);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+html.app-entregas body { background: var(--ax-fundo); font-family: var(--ax-fonte); font-size: 16px; }
+html.app-entregas :focus-visible { outline: 2px solid var(--ax-marca); outline-offset: 2px; }
+/* os ícones do nads não têm tamanho próprio (cada lugar do site dá o seu): no app, 20 px, e cada peça ajusta o seu */
+html.app-entregas .appx svg[data-icone], .appx-tela svg[data-icone] { width: 20px; height: 20px; flex: none; }
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   a casca: o topo, o conteúdo e a barra de abas
+   --------------------------------------------------------------------------------------------------------------------- */
+.appx { box-sizing: border-box; width: 100%; min-height: 100dvh; color: var(--ax-texto); font-family: var(--ax-fonte); }
+.appx-topo {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 64px;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+  background: var(--ax-superficie);
+  border-bottom: 1px solid var(--ax-linha);
+}
+.appx-topo-textos { flex: 1; min-width: 0; }
+.appx-topo h1 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
+.appx-topo h1 { min-width: 0; }
+.appx-topo-titulo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.appx-topo p { margin: 2px 0 0; color: var(--ax-suave); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.appx-topo-acoes { display: flex; align-items: center; gap: 8px; }
+.appx-topo-acoes .btn { min-height: 40px; border-radius: 999px; padding: 0 14px; font-size: 14px; }
+.appx-selo-exemplo { padding: 2px 8px; border: 1px solid var(--ax-linha); border-radius: 999px; color: var(--ax-suave); font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+
+.appx-conteudo { box-sizing: border-box; max-width: 680px; margin: 0 auto; padding: 12px 16px calc(var(--ax-abas) + 24px); }
+
+.appx-abas {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  height: var(--ax-abas);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--ax-superficie);
+  box-shadow: var(--ax-sombra);
+}
+.appx-aba { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; background: none; color: var(--ax-suave); font: inherit; cursor: pointer; }
+.appx-aba-icone {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 30px;
+  border-radius: 999px;
+  transition: background-color .2s var(--ax-mov);
+}
+.appx-aba-rotulo { font-size: 12px; font-weight: 500; }
+.appx-aba.ativa { color: var(--ax-texto); }
+.appx-aba.ativa .appx-aba-icone { background: var(--ax-marca-suave); color: var(--ax-marca); }
+.appx-aba.ativa .appx-aba-rotulo { font-weight: 600; }
+.appx-aba-selo {
+  position: absolute;
+  top: -2px;
+  right: 6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--ax-marca);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   as peças
+   --------------------------------------------------------------------------------------------------------------------- */
+.appx-pagina { display: flex; flex-direction: column; gap: 12px; }
+.appx-titulo-secao { margin: 8px 0 -4px; color: var(--ax-suave); font-size: 13px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+.appx-suave { color: var(--ax-suave); }
+.appx-atencao { color: var(--ax-atencao); }
+.appx-cartao { background: var(--ax-superficie); border: 1px solid var(--ax-linha); border-radius: var(--ax-raio); }
+
+.appx-dica, .appx-erro { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: var(--ax-raio); background: var(--ax-poco); font-size: 14px; }
+.appx .appx-dica svg[data-icone], .appx .appx-erro svg[data-icone], .appx-tela .appx-dica svg[data-icone], .appx-tela .appx-erro svg[data-icone] { width: 18px; height: 18px; margin-top: 1px; }
+.appx-erro { background: var(--ax-perigo-suave); color: var(--ax-perigo); }
+
+/* o controle segmentado: o ativo "sobe" (fundo claro e borda), sem cor cheia */
+.appx-segmentos { display: flex; gap: 4px; padding: 4px; border-radius: var(--ax-raio); background: var(--ax-poco); }
+.appx-segmentos.rolavel { overflow-x: auto; scrollbar-width: none; }
+.appx-segmentos.rolavel::-webkit-scrollbar { display: none; }
+.appx-segmentos button {
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--ax-suave);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .16s var(--ax-mov), color .16s var(--ax-mov);
+}
+.appx-segmentos button.ativa { background: var(--ax-superficie); border-color: var(--ax-linha); color: var(--ax-texto); font-weight: 600; box-shadow: 0 1px 2px light-dark(#1D1C1F14, #0000004D); }
+.appx-conta { min-width: 22px; padding: 0 6px; border-radius: 999px; background: var(--ax-poco-forte); font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* a busca e os campos: o poço afundado */
+.appx-busca { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border-radius: var(--ax-raio); background: var(--ax-poco); color: var(--ax-suave); }
+.appx-busca input { flex: 1; min-width: 0; height: 48px; border: 0; background: none; color: var(--ax-texto); font: inherit; font-size: 16px; outline: none; }
+.appx-busca input::-webkit-search-cancel-button { display: none; }
+.appx-busca button { display: inline-flex; padding: 8px; border: 0; background: none; color: inherit; }
+.appx-campo {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px;
+  border: 1px solid transparent;
+  border-radius: var(--ax-raio);
+  background: var(--ax-poco);
+  color: var(--ax-texto);
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+.appx-campo:focus { outline: none; border-color: var(--ax-marca); background: var(--ax-superficie); }
+
+/* as pílulas (regiões, motivos, nomes) e os selos */
+.appx-pilulas { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 2px; scrollbar-width: none; }
+.appx-pilulas::-webkit-scrollbar { display: none; }
+.appx-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.appx-chip {
+  flex: none;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--ax-linha);
+  border-radius: 999px;
+  background: var(--ax-superficie);
+  color: var(--ax-texto);
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.appx-chip.ativa { border-color: var(--ax-marca); background: var(--ax-marca-suave); color: var(--ax-marca-forte); font-weight: 600; }
+.appx-chip-select { appearance: none; padding-right: 14px; }
+.appx-ficha, .appx-selo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--ax-poco);
+  color: var(--ax-texto);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.appx-selo { font-size: 12px; font-weight: 600; }
+.appx .appx-selo svg[data-icone], .appx-tela .appx-selo svg[data-icone] { width: 13px; height: 13px; }
+.appx-selo.ok { background: var(--ax-ok-suave); color: var(--ax-ok); }
+.appx-selo.atencao { background: var(--ax-atencao-suave); color: var(--ax-atencao); }
+.appx-selo.perigo { background: var(--ax-perigo-suave); color: var(--ax-perigo); }
+
+/* os botões: o grande (a ação da tela), o claro (secundário), o redondo (ícone) e o pequeno */
+.appx-botao-grande {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1;
+  min-height: 52px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: var(--ax-raio);
+  background: var(--ax-marca);
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform .12s var(--ax-mov), filter .12s;
+}
+.appx-botao-grande:active { transform: scale(.98); filter: brightness(.92); }
+.appx-botao-grande.falha { background: var(--ax-perigo); }
+.appx-botao-grande:disabled { opacity: .6; }
+.appx-botao-claro {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--ax-linha);
+  border-radius: var(--ax-raio);
+  background: var(--ax-superficie);
+  color: var(--ax-texto);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.appx-botao-claro.largo { width: 100%; }
+.appx-botao-claro:active { background: var(--ax-poco); }
+.appx-botao-redondo {
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ax-poco);
+  color: var(--ax-texto);
+  font: inherit;
+  cursor: pointer;
+}
+.appx-botao-redondo:active { background: var(--ax-poco-forte); }
+.appx-botao-redondo:disabled { opacity: .35; }
+.appx-botao-redondo.perigo { color: var(--ax-perigo); }
+.appx-botao-redondo.grande { width: 64px; height: 56px; border-radius: var(--ax-raio); }
+.appx-botao-redondo small { font-size: 11px; font-weight: 600; }
+.appx-botao-pequeno { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--ax-linha); border-radius: 999px; background: var(--ax-superficie); color: var(--ax-texto); font: inherit; font-size: 14px; font-weight: 600; }
+.appx-link { display: inline-flex; align-items: center; gap: 4px; padding: 6px 0; border: 0; background: none; color: var(--ax-marca); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.appx .appx-link svg[data-icone], .appx-tela .appx-link svg[data-icone] { width: 16px; height: 16px; }
+
+/* as listas: linhas de 52 px, fio de 1 px entre elas */
+.appx-lista-cartao { margin: 0; padding: 0; list-style: none; }
+.appx-lista-cartao > h2 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 14px 16px 6px; font-size: 15px; font-weight: 600; }
+.appx .appx-lista-cartao > h2 svg[data-icone] { width: 18px; height: 18px; color: var(--ax-suave); }
+.appx-lista-cartao ul { margin: 0; padding: 0; list-style: none; }
+.appx-lista-cartao li + li { border-top: 1px solid var(--ax-linha); }
+.appx-lista-cartao > h2 + ul { border-top: 1px solid var(--ax-linha); }
+.appx-lista-cartao > .appx-link { margin: 0 16px 8px; }
+.appx-lista-cartao li > button, .appx-linha-estatica {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--ax-linha-altura);
+  padding: 10px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.appx-linha-estatica { flex-wrap: wrap; }
+.appx-linha-estatica > .appx-linha-texto { min-width: 60%; }
+.appx-lista-cartao li > button { cursor: pointer; }
+.appx-lista-cartao li > button:active { background: var(--ax-poco); }
+.appx .appx-lista-cartao li > button > svg[data-icone]:last-child { width: 18px; height: 18px; color: var(--ax-suave); }
+.appx-linha-texto { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.appx-linha-texto b { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.appx-linha-texto small { color: var(--ax-suave); font-size: 14px; }
+.appx-hora { color: var(--ax-suave); font-size: 14px; font-variant-numeric: tabular-nums; }
+.appx-feita-icone { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 999px; background: var(--ax-ok-suave); color: var(--ax-ok); }
+.appx .appx-feita-icone svg[data-icone] { width: 18px; height: 18px; }
+.appx-feita-icone.falha { background: var(--ax-perigo-suave); color: var(--ax-perigo); }
+.appx-feita-icone.neutro { background: var(--ax-poco); color: var(--ax-texto); }
+.appx-sair .appx-linha-texto b { color: var(--ax-perigo); }
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   a Rota
+   --------------------------------------------------------------------------------------------------------------------- */
+.appx-dia { display: flex; flex-direction: column; gap: 14px; padding: 16px; }
+.appx-dia-topo { display: flex; align-items: center; gap: 16px; }
+.appx-anel-caixa { position: relative; flex: none; width: 72px; height: 72px; }
+.appx .appx-anel { width: 72px; height: 72px; transform: rotate(-90deg); }
+.appx-anel circle { fill: none; stroke-width: 7; }
+.appx-anel-fundo { stroke: var(--ax-poco-forte); }
+.appx-anel-cheio { stroke: var(--ax-ok); stroke-linecap: round; transition: stroke-dashoffset .5s var(--ax-mov); }
+.appx-anel-numero { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.appx-anel-numero b { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.appx-anel-numero small { margin-top: 2px; color: var(--ax-suave); font-size: 11px; }
+.appx-dia-textos { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.appx-dia-textos b { font-size: 16px; font-weight: 600; }
+.appx-dia-textos span { color: var(--ax-suave); font-size: 14px; }
+.appx-dia-acoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 8px; }
+.appx-acao { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 64px; padding: 10px 4px; border: 0; border-radius: var(--ax-raio); background: var(--ax-poco); color: var(--ax-texto); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+.appx-acao.ativa { background: var(--ax-marca-suave); color: var(--ax-marca-forte); font-weight: 600; }
+.appx-acao:active { background: var(--ax-poco-forte); }
+.appx-dia-extras { display: flex; flex-wrap: wrap; gap: 8px; }
+.appx-dia-extras:empty { display: none; }
+.appx-dia-extras .appx-botao-claro { flex: 1 1 auto; font-size: 14px; }
+
+/* a próxima parada: o fio da marca à esquerda diz "é esta" */
+.appx-proxima { display: flex; flex-direction: column; gap: 8px; padding: 16px; border-color: var(--ax-marca); box-shadow: inset 3px 0 0 var(--ax-marca); }
+.appx-sobretitulo { color: var(--ax-marca); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.appx-proxima-nome { display: flex; align-items: flex-start; gap: 6px; padding: 0; border: 0; background: none; color: var(--ax-texto); font: inherit; text-align: left; cursor: pointer; }
+.appx-proxima-nome b { flex: 1; font-size: 20px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.appx .appx-proxima-nome svg[data-icone] { margin-top: 3px; color: var(--ax-suave); }
+.appx-proxima-docs { margin: 0; font-size: 15px; }
+.appx-proxima-linha { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 15px; }
+.appx .appx-proxima-linha svg[data-icone] { width: 18px; height: 18px; margin-top: 2px; color: var(--ax-suave); }
+.appx .appx-proxima-linha.appx-atencao svg[data-icone] { color: inherit; }
+.appx-lembrete { display: flex; gap: 8px; margin: 0; padding: 10px 12px; border-radius: var(--ax-raio); background: var(--ax-atencao-suave); font-size: 14px; }
+.appx .appx-lembrete svg[data-icone] { width: 18px; height: 18px; color: var(--ax-atencao); }
+.appx-proxima-acoes { display: flex; gap: 8px; margin-top: 6px; }
+.appx-proxima > .appx-botao-claro { width: 100%; }
+
+/* a linha do tempo das outras paradas */
+.appx-linha-do-tempo { position: relative; display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.appx-linha-do-tempo::before { content: ''; position: absolute; top: 16px; bottom: 16px; left: 15px; width: 2px; background: var(--ax-linha); }
+.appx-tempo-item { position: relative; display: flex; align-items: flex-start; gap: 12px; }
+.appx-tempo-ponto {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  margin-top: 10px;
+  border: 2px solid var(--ax-linha);
+  border-radius: 999px;
+  background: var(--ax-superficie);
+  color: var(--ax-suave);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.appx-tempo-cartao { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 0; border: 1px solid var(--ax-linha); border-radius: var(--ax-raio); background: var(--ax-superficie); }
+.appx-tempo-abre { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 8px 0 8px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.appx-tempo-abre b { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.appx-tempo-abre small { display: flex; align-items: flex-start; gap: 6px; color: var(--ax-suave); font-size: 14px; }
+.appx-tempo-abre small.appx-atencao { color: var(--ax-atencao); }
+.appx .appx-tempo-abre small svg[data-icone] { width: 15px; height: 15px; margin-top: 2px; }
+.appx-tempo-acoes { display: flex; flex-direction: column; gap: 6px; }
+.appx-feitas li > button { min-height: 60px; }
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   Clientes, Honorários e Mais
+   --------------------------------------------------------------------------------------------------------------------- */
+.appx-cliente { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
+.appx-cliente-abre { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 4px 8px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.appx-cliente .appx-botao-redondo { width: 40px; height: 40px; }
+.appx-avatar { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 999px; background: var(--ax-poco); color: var(--ax-texto); font-size: 14px; font-weight: 600; }
+.appx-avatar.grande { width: 56px; height: 56px; font-size: 20px; background: var(--ax-marca-suave); color: var(--ax-marca-forte); }
+.appx-perfil { display: flex; align-items: center; gap: 14px; padding: 16px; }
+.appx-rodape { margin: 8px 0 0; color: var(--ax-suave); font-size: 13px; text-align: center; }
+.appx-mes { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.appx-mes b { font-size: 17px; font-weight: 600; text-transform: capitalize; }
+
+/* o Painel: o seletor (o colaborador do Fiscal), a faixa de alerta, as barras por dia, a meta e o ranking */
+.appx-seletor { position: relative; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border-radius: var(--ax-raio); background: var(--ax-poco); color: var(--ax-suave); }
+.appx-seletor select { appearance: none; flex: 1; min-width: 0; height: 48px; border: 0; background: none; color: var(--ax-texto); font: inherit; font-size: 16px; outline: none; }
+.appx-faixa-alerta { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--ax-linha-altura); padding: 10px 14px; border: 0; border-radius: var(--ax-raio); background: var(--ax-atencao-suave); color: var(--ax-texto); font: inherit; text-align: left; cursor: pointer; }
+.appx .appx-faixa-alerta > svg[data-icone]:first-child { color: var(--ax-atencao); }
+.appx .appx-faixa-alerta > svg[data-icone]:last-child { width: 18px; height: 18px; color: var(--ax-suave); }
+.appx-barras-caixa { padding: 8px 16px 14px; }
+.appx-barras { display: flex; align-items: flex-end; gap: 4px; height: 140px; overflow-x: auto; scrollbar-width: none; }
+.appx-barras::-webkit-scrollbar { display: none; }
+.appx-barra { flex: 1 0 18px; max-width: 32px; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; padding: 0; border: 0; background: none; color: var(--ax-suave); font: inherit; cursor: pointer; }
+.appx-barra-coluna { flex: 1; display: flex; align-items: flex-end; width: 100%; }
+.appx-barra-coluna span { width: 100%; min-height: 4px; border-radius: 4px 4px 2px 2px; background: var(--ax-poco-forte); transition: background-color .16s; }
+.appx-barra.ativa .appx-barra-coluna span { background: var(--ax-marca); }
+.appx-barra small { font-size: 11px; font-variant-numeric: tabular-nums; }
+.appx-barra.ativa small { color: var(--ax-marca); font-weight: 600; }
+.appx-barras-texto { margin: 8px 0 0; font-size: 14px; }
+.appx-meta { display: flex; flex-direction: column; gap: 6px; padding: 4px 16px 12px; font-size: 14px; }
+.appx-meta p { margin: 0; color: var(--ax-suave); }
+.appx-progresso { display: block; height: 8px; border-radius: 999px; background: var(--ax-poco-forte); overflow: hidden; }
+.appx-progresso.pequeno { height: 5px; margin-top: 4px; }
+.appx-progresso span { display: block; height: 100%; border-radius: inherit; background: var(--ax-marca); transition: width .4s var(--ax-mov); }
+.appx-progresso span.batida { background: var(--ax-ok); }
+.appx-posicao { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 999px; background: var(--ax-poco); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.appx-posicao.p1 { background: light-dark(#F5D36B, #8A6D12); color: light-dark(#5A4300, #FFF2C4); }
+.appx-posicao.p2 { background: light-dark(#DADDE2, #4A4D55); }
+.appx-posicao.p3 { background: light-dark(#EBC6A0, #6E4A2A); }
+.appx-numero { display: flex; flex-direction: column; align-items: flex-end; font-size: 20px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.appx-numero small { color: var(--ax-suave); font-size: 11px; font-weight: 500; }
+.appx-link-rodape { margin: 4px 16px 10px; }
+
+/* a Nova entrega: o rótulo dos campos, o total, a faixa de repetir, os documentos com valor, o anexo e o botão preso embaixo */
+.appx-rotulo { color: var(--ax-suave); font-size: 14px; font-weight: 500; }
+.appx-total { color: var(--ax-texto); font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+.appx-faixa-repetir { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--ax-raio); background: var(--ax-poco); font-size: 14px; }
+.appx-faixa-repetir span { flex: 1; }
+.appx-docs { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.appx-docs li { display: flex; flex-direction: column; gap: 6px; }
+.appx-doc { display: flex; align-items: center; gap: 8px; }
+.appx-doc-nome { flex: 1; min-width: 0; font-size: 16px; }
+b.appx-doc-nome { font-weight: 600; }
+.appx-doc-valor { flex: 0 0 120px; width: 120px; text-align: right; font-variant-numeric: tabular-nums; }
+.appx-doc .appx-botao-redondo { width: 40px; height: 40px; }
+.appx-doc-aviso { display: flex; gap: 6px; margin: 0; font-size: 13px; }
+.appx .appx-doc-aviso svg[data-icone] { width: 15px; height: 15px; }
+.appx .appx-chip svg[data-icone] { width: 14px; height: 14px; margin-right: 2px; vertical-align: -2px; }
+.appx-anexo { display: flex; align-items: center; gap: 12px; }
+.appx-anexo img { border-radius: 6px; object-fit: cover; }
+.appx .appx-foto-vazia svg[data-icone] { width: 28px; height: 28px; color: var(--ax-marca); }
+.appx-foto-vazia.pequena { min-height: 100px; }
+.appx-combo { display: flex; flex-direction: column; gap: 6px; }
+.appx-achados { max-height: 320px; overflow-y: auto; }
+.appx-achados .appx-avatar { width: auto; min-width: 40px; padding: 0 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.appx-com-acao { padding-bottom: 76px; }
+.appx-acao-fixa { position: fixed; left: 0; right: 0; bottom: var(--ax-abas); z-index: 25; display: flex; padding: 10px 16px; background: linear-gradient(to top, var(--ax-fundo) 70%, transparent); }
+.appx-acao-fixa .appx-botao-grande { max-width: 680px; margin: 0 auto; width: 100%; box-shadow: 0 4px 16px light-dark(#B0262D40, #00000080); }
+
+/* a página do cliente: o topo com as ações, os números em grade, os dados e os lembretes */
+.appx-cliente-topo { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4px 0 4px; text-align: center; }
+.appx-cliente-topo .appx-chips { justify-content: center; }
+.appx-cliente-acoes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; width: 100%; }
+.appx-cliente-acoes .appx-acao:disabled { opacity: .4; }
+.appx-logo-whats { display: inline-flex; width: 20px; height: 20px; }
+.appx-logo-whats svg { width: 20px; height: 20px; }
+.appx-numeros { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.appx-numero-caixa { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--ax-linha); border-radius: var(--ax-raio); background: var(--ax-superficie); }
+.appx-numero-caixa small { color: var(--ax-suave); font-size: 13px; }
+.appx-numero-caixa b { font-size: 20px; font-weight: 600; line-height: 1.2; }
+.appx-numero-caixa span { color: var(--ax-suave); font-size: 13px; }
+.appx-numero-caixa.pendente b { color: var(--ax-perigo); }
+.appx-dados { margin: 0; padding: 0 16px 6px; }
+.appx-dados > div { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; }
+.appx-dados > div + div { border-top: 1px solid var(--ax-linha); }
+.appx-dados dt { color: var(--ax-suave); font-size: 13px; }
+.appx-dados dd { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.appx-vazio-linha { margin: 0; padding: 4px 16px 14px; color: var(--ax-suave); font-size: 14px; }
+.appx-lembrete-novo { display: flex; flex-direction: column; gap: 8px; padding: 8px 16px 14px; }
+.appx-telefone { margin: 0; padding: 4px 16px 0; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.appx-mes-titulo { justify-content: space-between; }
+.appx-mes-titulo small { color: var(--ax-suave); font-size: 13px; font-weight: 500; }
+.appx-mes-acoes { display: flex; gap: 8px; padding: 0 16px 10px; }
+.appx-tela .appx-lista-cartao > h2 svg[data-icone] { width: 18px; height: 18px; color: var(--ax-suave); }
+.appx-tela .appx-lista-cartao li > button > svg[data-icone]:last-child { width: 18px; height: 18px; color: var(--ax-suave); }
+.appx-tela .appx-feita-icone svg[data-icone], .appx-tela .appx-selo svg[data-icone] { width: 14px; height: 14px; }
+.appx-tela .appx-feita-icone svg[data-icone] { width: 18px; height: 18px; }
+.appx-tela a.appx-botao-redondo { text-decoration: none; }
+
+/* as telas menores: o comprovante, o botão do lugar, o WhatsApp e os lembretes depois de entregar */
+.appx-comprovante { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+.appx-comprovante img { width: 100%; max-height: 280px; object-fit: contain; border-radius: var(--ax-raio); background: #fff; }
+.appx-comprovante figcaption { color: var(--ax-suave); font-size: 13px; }
+.appx-botao-local { flex: none; width: 100%; }
+.appx-whats { background: #1FA855; }
+.appx-lembrete-cartao { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--ax-linha); border-radius: var(--ax-raio); background: var(--ax-superficie); }
+.appx-lembrete-cartao.feito { border-color: var(--ax-ok); background: var(--ax-ok-suave); }
+.appx-lembrete-texto { display: flex; gap: 10px; }
+.appx-tela .appx-lembrete-texto > svg[data-icone] { color: var(--ax-atencao); }
+.appx-lembrete-cartao .appx-dia-extras .appx-botao-grande { flex: 1 1 auto; min-height: 48px; }
+
+/* as categorias do admin na Rota: a linha da ordem fixa, as opções, achar na ordem, incluir e o período */
+.appx-fixa-linha { flex-wrap: nowrap; gap: 8px; padding-right: 12px; }
+.appx-fixa-linha .appx-botao-redondo { width: 40px; height: 40px; }
+.appx-fixa-linha > .appx-linha-texto { min-width: 0; }
+.appx-fixa-opcoes { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 12px 56px; }
+.appx-chip-perigo { border-color: var(--ax-perigo); color: var(--ax-perigo); }
+.appx-apagada { opacity: .35; }
+.appx-achada .appx-linha-texto b { color: var(--ax-marca); }
+.appx-fixa-incluir { display: flex; flex-direction: column; gap: 6px; padding: 8px 16px 14px; border-top: 1px solid var(--ax-linha); }
+.appx-periodo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.appx-periodo .appx-campo { min-width: 0; padding: 10px 8px; }
+.appx-periodo label { display: flex; flex-direction: column; gap: 4px; }
+
+/* as telas de apoio: o QR, o leitor da guia (fundo escuro, a mira), o número grande da meta e o botão de perigo */
+.appx-centro { align-items: center; text-align: center; }
+.appx-passo { margin: 0; font-size: 16px; }
+.appx-qr-caixa { display: flex; align-items: center; justify-content: center; min-width: 240px; min-height: 240px; padding: 12px; border-radius: var(--ax-raio); background: #fff; }
+.appx-ao-vivo { flex: none; width: 10px; height: 10px; margin-top: 4px; border-radius: 999px; background: var(--ax-ok); animation: appx-pulsa 1.4s ease-in-out infinite; }
+@keyframes appx-pulsa { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .appx-ao-vivo { animation: none; } }
+.appx-tela-escura { background: #000; color: #fff; }
+.appx-tela-escura .appx-tela-topo, .appx-tela-escura .appx-tela-pe { background: #0B0B0D; border-color: #222; box-shadow: none; color: #fff; }
+.appx-tela-escura .appx-tela-titulo p { color: #A0A0A8; }
+.appx-tela-escura .appx-botao-redondo { background: #1F1F23; color: #fff; }
+.appx-tela-escura .appx-botao-redondo.aceso { background: #F5D36B; color: #3D2E00; }
+.appx-tela-escura .appx-tela-pe { align-items: center; }
+.appx-leitor { position: relative; flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.appx-leitor video { width: 100%; height: 100%; object-fit: cover; }
+.appx-leitor-mira { position: absolute; left: 10%; right: 10%; top: 38%; height: 24%; border: 3px solid #fff; border-radius: 14px; box-shadow: 0 0 0 9999px #0000008C; pointer-events: none; }
+.appx-leitor-status { position: absolute; left: 16px; right: 16px; bottom: 16px; margin: 0; padding: 10px 12px; border-radius: var(--ax-raio); background: #000000B3; color: #fff; font-size: 14px; text-align: center; }
+.appx-numero-grande { max-width: 200px; font-size: 32px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.appx-perigo { border-color: var(--ax-perigo); color: var(--ax-perigo); }
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   a tela cheia (a entrega, as juntas)
+   --------------------------------------------------------------------------------------------------------------------- */
+.appx-tela { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--ax-fundo); color: var(--ax-texto); font-family: var(--ax-fonte); animation: appx-sobe .26s var(--ax-mov); }
+@keyframes appx-sobe { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .appx-tela, html.app-entregas .modal-overlay > .modal { animation: none; } }
+.appx-tela-topo { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: calc(10px + env(safe-area-inset-top)) 12px 10px; background: var(--ax-superficie); border-bottom: 1px solid var(--ax-linha); }
+.appx-tela-titulo { flex: 1; min-width: 0; }
+.appx-tela-titulo h2 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.appx-tela-titulo p { margin: 2px 0 0; color: var(--ax-suave); font-size: 13px; }
+.appx-tela-corpo { box-sizing: border-box; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; max-width: 680px; width: 100%; margin: 0 auto; padding: 12px 16px 24px; }
+.appx-tela-pe { display: flex; gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--ax-superficie); box-shadow: var(--ax-sombra); }
+.appx-tela-pe .appx-botao-grande { max-width: 680px; margin: 0 auto; width: 100%; }
+
+.appx-secao { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--ax-linha); border-radius: var(--ax-raio); background: var(--ax-superficie); }
+.appx-secao > h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0; color: var(--ax-suave); font-size: 13px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+.appx-secao > h3 label { cursor: inherit; }
+.appx-aviso-amarelo { display: flex; gap: 10px; padding: 12px 14px; border-radius: var(--ax-raio); background: var(--ax-atencao-suave); }
+.appx-tela .appx-aviso-amarelo svg[data-icone] { color: var(--ax-atencao); }
+.appx-aviso-amarelo b { display: block; margin-bottom: 2px; }
+.appx-aviso-amarelo p { margin: 0; font-size: 15px; }
+
+/* "Entregue | Não entregue" */
+.appx-escolha { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.appx-escolha button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 76px;
+  padding: 12px;
+  border: 2px solid var(--ax-linha);
+  border-radius: var(--ax-raio);
+  background: var(--ax-superficie);
+  color: var(--ax-suave);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color .16s, background-color .16s, color .16s;
+}
+.appx-tela .appx-escolha button svg[data-icone] { width: 24px; height: 24px; }
+.appx-escolha button.ok.ativa { border-color: var(--ax-ok); background: var(--ax-ok-suave); color: var(--ax-ok); }
+.appx-escolha button.falha.ativa { border-color: var(--ax-perigo); background: var(--ax-perigo-suave); color: var(--ax-perigo); }
+
+/* o interruptor (Pix, não assinou) */
+.appx-interruptor { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; cursor: pointer; }
+.appx-interruptor span { display: flex; flex-direction: column; gap: 2px; }
+.appx-interruptor b { font-size: 16px; font-weight: 600; }
+.appx-interruptor small { color: var(--ax-suave); font-size: 13px; }
+.appx-interruptor input { appearance: none; flex: none; position: relative; width: 52px; height: 32px; margin: 0; border-radius: 999px; background: var(--ax-poco-forte); cursor: pointer; transition: background-color .2s var(--ax-mov); }
+.appx-interruptor input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 999px; background: #fff; box-shadow: 0 1px 3px #0000004D; transition: transform .2s var(--ax-mov); }
+.appx-interruptor input:checked { background: var(--ax-marca); }
+.appx-interruptor input:checked::after { transform: translateX(20px); }
+
+/* a foto */
+.appx-foto-vazia { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 140px; border: 2px dashed var(--ax-linha); border-radius: var(--ax-raio); background: var(--ax-poco); color: var(--ax-texto); text-align: center; cursor: pointer; }
+.appx-tela .appx-foto-vazia svg[data-icone] { width: 32px; height: 32px; color: var(--ax-marca); }
+.appx-foto-vazia b { font-size: 16px; }
+.appx-foto-vazia span { color: var(--ax-suave); font-size: 13px; }
+.appx-foto-vazia input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.appx-foto { display: flex; flex-direction: column; gap: 8px; }
+.appx-foto img { width: 100%; max-height: 320px; object-fit: cover; border-radius: var(--ax-raio); }
+
+.appx-assinatura { border-radius: var(--ax-raio); overflow: hidden; }
+.appx-pix { display: flex; flex-direction: column; gap: 10px; }
+.appx-pix-qr { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; border-radius: var(--ax-raio); background: #fff; color: #1D1C1F; }
+.appx-pix-qr .appx-suave { color: #5E5D64; text-align: center; }
+.appx-qr { align-self: center; border-radius: var(--ax-raio); background: #fff; padding: 8px; }
+.appx-lugar { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ax-suave); font-size: 14px; }
+.appx-tela .appx-lugar svg[data-icone] { width: 18px; height: 18px; }
+.appx-marcaveis { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.appx-marcavel { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 12px; border: 1px solid var(--ax-linha); border-radius: var(--ax-raio); cursor: pointer; }
+.appx-marcavel.marcada { border-color: var(--ax-marca); background: var(--ax-marca-suave); }
+.appx-marcavel input { position: absolute; opacity: 0; pointer-events: none; }
+.appx-marcavel-caixa { flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 24px; height: 24px; border: 2px solid var(--ax-linha); border-radius: 6px; color: transparent; }
+.appx-marcavel.marcada .appx-marcavel-caixa { border-color: var(--ax-marca); background: var(--ax-marca); color: #fff; }
+.appx-tela .appx-marcavel-caixa svg[data-icone] { width: 16px; height: 16px; }
+.appx-marcavel-texto { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.appx-edicao { display: flex; flex-direction: column; gap: 10px; }
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   as telas e janelas do nads dentro do app (Nova entrega, Painel, Ordem fixa, Protocolos, Qualidade, a página do
+   cliente, a entrega feita, a meta, Ler guia…): o mesmo conteúdo, no tamanho do dedo e em tela cheia
+   --------------------------------------------------------------------------------------------------------------------- */
+html.app-entregas .appx-nads .card, html.app-entregas .appx-nads .ent-cartao { border-radius: var(--ax-raio); }
+html.app-entregas .appx-nads .card-head, html.app-entregas .appx-nads .card-head-ctl, html.app-entregas .appx-nads .tarefas-barra-topo { flex-wrap: wrap; gap: 8px; }
+html.app-entregas .appx-nads .ent-tela { padding: 0; gap: 12px; }
+html.app-entregas .appx-nads .menu.ent-categorias { display: flex; gap: 4px; padding: 4px; border: 0; border-radius: var(--ax-raio); background: var(--ax-poco); overflow-x: auto; }
+html.app-entregas .appx-nads .menu.ent-categorias .menu-item { flex: 1 0 auto; justify-content: center; min-height: 40px; border-radius: 8px; border: 1px solid transparent; }
+html.app-entregas .appx-nads .menu.ent-categorias .menu-item.active { background: var(--ax-superficie); border-color: var(--ax-linha); box-shadow: 0 1px 2px light-dark(#1D1C1F14, #0000004D); }
+html.app-entregas .appx-nads .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+html.app-entregas .appx-nads svg[data-icone] { width: 16px; height: 16px; }
+html.app-entregas :is(.appx-nads, .modal) :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { font-size: 16px; min-height: 44px; }
+html.app-entregas :is(.appx-nads, .modal) .btn { min-height: 44px; }
+
+/* as janelas do nads viram telas cheias, com o rodapé preso embaixo */
+html.app-entregas .modal-overlay { padding: 0; align-items: stretch; justify-content: stretch; z-index: 70; }
+html.app-entregas .modal-overlay > .modal { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; border: 0; border-radius: 0; display: flex; flex-direction: column; animation: appx-sobe .26s var(--ax-mov); }
+html.app-entregas .modal-overlay > .modal.modal-centro { height: auto; margin: auto 16px; border-radius: var(--ax-raio); width: calc(100% - 32px); }
+html.app-entregas .modal .registro-topo { padding-top: calc(12px + env(safe-area-inset-top)); min-height: 60px; }
+html.app-entregas .modal .registro-corpo { flex: 1; overflow-y: auto; }
+html.app-entregas .modal .registro-pe { padding-bottom: calc(12px + env(safe-area-inset-bottom)); flex-wrap: wrap; gap: 8px; }
+html.app-entregas .modal .registro-pe .btn { flex: 1 1 auto; justify-content: center; }
+html.app-entregas .modal .registro-pe .btn-primary { min-height: 52px; font-size: 16px; }
+
+/* o campo dentro da busca e do seletor não tem moldura própria (o poço já é o campo) */
+html.app-entregas :is(.appx-busca, .appx-seletor) :is(input, select),
+html.app-entregas :is(.appx-busca, .appx-seletor) :is(input, select):focus { border: 0; box-shadow: none; outline: none; padding: 0; background: none; min-height: 0; }
+html.app-entregas :is(.appx-busca, .appx-seletor):focus-within { box-shadow: inset 0 0 0 1px var(--ax-marca); }
+
+/* na tela cheia o corpo rola: nada dentro dele encolhe para caber (as abas do cliente sumiam numa linha) */
+.appx-tela-corpo > * { flex-shrink: 0; }
+
+/* a entrada do app: o N, o nome e os campos grandes, no meio da tela */
+.appx-entrar { box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 28px; min-height: 100dvh; max-width: 420px; margin: 0 auto;
+  padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); color: var(--ax-texto); font-family: var(--ax-fonte); }
+.appx-entrar-marca { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.appx-entrar-n { display: inline-flex; width: 64px; height: 64px; margin-bottom: 8px; }
+.appx-entrar-n svg { width: 100%; height: 100%; }
+.appx-entrar-marca h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -.01em; }
+.appx-entrar-marca p { margin: 0; color: var(--ax-suave); font-size: 15px; }
+.appx-entrar-caixa { display: flex; flex-direction: column; gap: 8px; }
+.appx-entrar-caixa .appx-rotulo { margin-top: 6px; }
+.appx-entrar-caixa .appx-botao-grande { flex: none; margin-top: 12px; }
+.appx-entrar-espera { margin: 0; color: var(--ax-suave); text-align: center; }

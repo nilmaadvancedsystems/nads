@@ -16,8 +16,8 @@ const rodando = (p: PedidoSieg | null) => !!p && (p.status === 'pendente' || p.s
 type Janela = 'contagem' | 'xmls';
 
 // o formato do .zip (11/11/2026: "uma opção de baixar pdf ou uma de baixar os 2"): lembrado neste navegador
-const CHAVE_FORMATO = 'nads-sieg-formato';
-function formatoGuardado(): FormatoDoSieg {
+export const CHAVE_FORMATO = 'nads-sieg-formato';
+export function formatoGuardado(): FormatoDoSieg {
   try { const v = localStorage.getItem(CHAVE_FORMATO); return v === 'xml' || v === 'pdf' || v === 'ambos' ? v : 'ambos'; } catch { return 'ambos'; }
 }
 

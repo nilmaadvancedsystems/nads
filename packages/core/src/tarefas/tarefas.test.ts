@@ -277,3 +277,24 @@ describe('quanto cada etapa leva (16/10/2026)', () => {
     expect(r).toEqual({ caixa: { minutos: 30, n: 2 }, bancos: { minutos: 10, n: 1 } });
   });
 });
+
+describe('estender o período da Tarefa (a 309: de até 09 para até 10)', () => {
+  it('o mesmo começo, o fim mais para a frente; o link antigo vale no novo', async () => {
+    const { estenderPeriodo, periodoEstendido, mesmoPeriodoDaTarefa } = await import('./index');
+    expect(estenderPeriodo('2026-01..2026-09', '2026-10')).toBe('2026-01..2026-10');
+    expect(estenderPeriodo('2026-09', '2026-10')).toBe('2026-09..2026-10');
+    expect(estenderPeriodo('2025-11..2026-02', '2026-03')).toBe('2025-11..2026-03');
+    expect(estenderPeriodo('2026-01..2026-09', '2026-09')).toBe('');
+    expect(estenderPeriodo('2026-01..2026-09', '2026-08')).toBe('');
+    expect(estenderPeriodo('2026-01..2026-09', 'x')).toBe('');
+    expect(estenderPeriodo('2025-01..2026-09', '2027-02')).toBe(''); // passaria de 24 meses
+    expect(periodoEstendido('2026-01..2026-09', '2026-01..2026-10')).toBe(true);
+    expect(periodoEstendido('2026-09', '2026-09..2026-10')).toBe(true);
+    expect(periodoEstendido('2026-01..2026-09', '2026-01..2026-09')).toBe(false);
+    expect(periodoEstendido('2026-01..2026-10', '2026-01..2026-09')).toBe(false);
+    expect(periodoEstendido('2026-02..2026-09', '2026-01..2026-10')).toBe(false);
+    expect(mesmoPeriodoDaTarefa('2026-01..2026-09', '2026-01..2026-09')).toBe(true);
+    expect(mesmoPeriodoDaTarefa('2026-01..2026-09', '2026-01..2026-10')).toBe(true);
+    expect(mesmoPeriodoDaTarefa('2026-01..2026-10', '2026-01..2026-09')).toBe(false);
+  });
+});

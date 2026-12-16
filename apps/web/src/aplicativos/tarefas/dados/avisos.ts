@@ -19,6 +19,8 @@ export interface RepoAvisos {
   marcarRecebido(id: string, quem: { uid: string; nome: string }): Promise<void>;
   fixar(id: string, fixado: boolean): Promise<void>;
   apagar(id: string): Promise<void>;
+  /** editar o título e o texto de um aviso já publicado (10/12/2026: "tem que ter a opcao de editar e excluir") */
+  editar(id: string, titulo: string, texto: string): Promise<void>;
   assinar(f: () => void): () => void;
   versao(): number;
 }
@@ -68,6 +70,7 @@ export function criarAvisosMemoria(completo = false): RepoAvisos {
     async fixar(id, fixado) { avisos = avisos.map(a => (a.id === id ? { ...a, fixado } : a)); mudou(); },
     async marcarRecebido(id, quem) { avisos = avisos.map(a => (a.id === id ? t.comRecebido(a, quem, new Date().toISOString()) : a)); mudou(); },
     async apagar(id) { avisos = avisos.filter(a => a.id !== id); mudou(); },
+    async editar(id, titulo, texto) { avisos = avisos.map(a => (a.id === id ? { ...a, titulo: titulo.trim() || undefined, texto: t.limparAviso(texto) } : a)); mudou(); },
     async baixar(id) {
       const a = avisos.find(x => x.id === id)?.anexo;
       if (!a) return null;

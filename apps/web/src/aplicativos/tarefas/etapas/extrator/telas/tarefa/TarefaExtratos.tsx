@@ -11,7 +11,7 @@
 // Ao importar, um cartão por cima da tela com cada arquivo (lendo, a página do OCR, guardando) que vira o resultado no fim:
 // some sozinho quando deu tudo certo; com erro ou aviso, fica até fechar (16/11/2026).
 import { clientes as cl, creditor, demo, extrator as x, type conferencia, tarefas } from '@nads/core';
-import { Alerta, baixarArquivo, BotaoFechar, classeDaJanela, destacarNaTela, Icone, LogoBanco, LogoDrive, LogoGmail, MensagemFlutuante, MenuSuspenso, preCarregarLogosDosApps, urlDoLogoBanco, urlDoLogoNilma, SoltarArquivos, useCarregando, type AbaDaEtapa } from '@nads/ui';
+import { CancelarComProgresso, Alerta, baixarArquivo, BotaoFechar, classeDaJanela, destacarNaTela, Icone, LogoBanco, LogoDrive, LogoGmail, MensagemFlutuante, MenuSuspenso, preCarregarLogosDosApps, urlDoLogoBanco, urlDoLogoNilma, SoltarArquivos, useCarregando, type AbaDaEtapa } from '@nads/ui';
 import { useAbasDaEtapa } from '../../../../telas/executor/etapas/contexto';
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useDadosDeTesteNaTarefa, usePonteDaTarefa, useRequisitosParaATarefa, type OpcaoDeTeste } from '../../../../telas/executor/etapas/ponte';
@@ -45,6 +45,7 @@ import { MarcaAlterdata } from '../../../conferencia/telas/importacao/partes/Mar
 import { NavegadorDoDrive } from './NavegadorDoDrive';
 import { ComRoboDoRazao, MenuDeImportar, type RoboDoImportar } from './BotaoVitorDoRazao';
 import { useRazaoDoRobo } from './useRazaoDoRobo';
+import { useListaAosPoucos } from '../../../../../../comum/useListaAosPoucos';
 import { ROBO_NAS_ETAPAS, roboNasEtapas, useContabilDaEmpresa } from '../../../../../../comum/contabilDaEmpresa';
 
 type Vm = ReturnType<typeof useImportacao>;
@@ -53,6 +54,8 @@ type Lado = { qtdArquivos: number; qtdLancamentos: number; lendo: boolean };
 /** A dica do razão que ainda não pode subir: o extrato do mês vem antes (Vitor, 04/11/2026: "enquanto o PDF não for upado do mês,
  * não libera o botão de upar o razão"). */
 const DICA_SEM_EXTRATO = 'Suba antes o extrato do mês';
+/** O Bradesco no extrato normal, sem as aplicações e os resgates do Invest Fácil (Vitor, 09/12/2026): a célula fica laranja. */
+const DICA_SEM_CONSOLIDADO = 'Extrato do Bradesco sem o consolidado: não traz as aplicações e os resgates (Invest Fácil). Puxe o Extrato Unificado do mês';
 
 /** Botão só de ícone de um lado (extrato ou razão): importar → check verde → (mouse em cima) × para excluir.
  *  semExtrato = o motivo de não poder importar ainda (o botão fica ofuscado, com essa dica); o check e o excluir seguem. */
@@ -229,6 +232,7 @@ function Movimento({ m, pdf, onPdf, competencia }: {
 }) {
   const [busca, setBusca] = useState('');
   const [ordem, setOrdem] = useState<{ coluna: ColunaMov; dir: 'asc' | 'desc' } | null>(null);
+  const lista = useListaAosPoucos(m.linhas.length);
   if (!m.linhas.length) return <p className="hint imp-mov-vazio">Nenhum lançamento do extrato nesta competência.</p>;
   const q = semAcento(busca.trim());
   const achadas = q ? m.linhas.filter(l => semAcento([x.dataBR(l.data), l.historico, x.valorBR(Math.abs(l.valor)), x.valorBR(l.saldo)].join(' ')).includes(q)) : m.linhas;
@@ -238,7 +242,7 @@ function Movimento({ m, pdf, onPdf, competencia }: {
   const saiu = achadas.filter(l => l.valor < 0).reduce((t, l) => t - l.valor, 0);
   const saldoBusca = entrou - saiu;
   const ordenar = (c: ColunaMov) => setOrdem(o => (o?.coluna === c && o.dir === 'asc' ? { coluna: c, dir: 'desc' } : { coluna: c, dir: 'asc' }));
-  const Titulo = ({ c, rotulo, num }: { c: ColunaMov; rotulo: string; num?: boolean }) => (
+  const titulo = (c: ColunaMov, rotulo: string, num?: boolean) => (
     <th className={'th-sort' + (num ? ' num' : '')} onClick={() => ordenar(c)} title="Ordenar por esta coluna"
       aria-sort={ordem?.coluna === c ? (ordem.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
       {rotulo}{ordem?.coluna === c && <Icone nome="caretDown" className={'th-seta' + (ordem.dir === 'asc' ? ' cima' : '')} />}
@@ -271,8 +275,8 @@ function Movimento({ m, pdf, onPdf, competencia }: {
     <div className="imp-mov">
       <table className="table-compact">
         <thead><tr>
-          <Titulo c="data" rotulo="Data" /><Titulo c="historico" rotulo="Descrição" /><Titulo c="valor" rotulo="Valor" num />
-          <Titulo c="tipo" rotulo="Entrou/Saiu" /><Titulo c="saldo" rotulo="Saldo atual" num />
+          {titulo('data', 'Data')}{titulo('historico', 'Descrição')}{titulo('valor', 'Valor', true)}
+          {titulo('tipo', 'Entrou/Saiu')}{titulo('saldo', 'Saldo atual', true)}
         </tr></thead>
         <tbody>
           <tr className="imp-mov-anterior">
@@ -280,7 +284,7 @@ function Movimento({ m, pdf, onPdf, competencia }: {
             <td className="num">{x.reaisBR(m.saldoAnterior)}</td>
           </tr>
           {!linhas.length && <tr><td colSpan={5} className="hint">Nada com essa busca.</td></tr>}
-          {linhas.map((l, i) => (
+          {linhas.slice(0, lista.quantas).map((l, i) => (
             <tr key={i}>
               <td style={{ whiteSpace: 'nowrap' }}>{x.dataBR(l.data)}</td>
               <td className="wrap">{l.historico}</td>
@@ -289,6 +293,7 @@ function Movimento({ m, pdf, onPdf, competencia }: {
               <td className={'num' + (l.saldo < 0 ? ' ext-neg' : '')}>{x.reaisBR(l.saldo)}</td>
             </tr>
           ))}
+          {lista.quantas < linhas.length && <tr ref={lista.fim}><td colSpan={5} className="hint">Carregando mais…</td></tr>}
         </tbody>
       </table>
     </div>
@@ -322,7 +327,7 @@ function SubindoAoDrive() {
 function DriveDoSemMovimento({ subindo, arquivo }: { subindo: boolean; arquivo: { nome: string } | null }) {
   if (subindo) return <SubindoAoDrive />;
   if (!arquivo) return null;
-  return <span className="icon-btn icon-btn-sm imp-btn imp-drive" title={'Arquivado no Drive: ' + arquivo.nome} aria-label="Arquivado no Drive"><LogoDrive /></span>;
+  return <span className="icon-btn icon-btn-sm imp-btn imp-drive" title={'Arquivado no Drive: ' + arquivo.nome} aria-label="Arquivado no Drive"><LogoDrive cor /></span>;
 }
 
 function MesesDoBanco({ meses, competencia, soltar, buscandoMes, travado, aceitarExtrato, aceitarRazao, onMes, onArquivos, onExcluir, onDrive, onSelecionar, onEmail, onVer, onVerImportado, onSemMovimento, naTarefa, puxados, subindo, semMovimentoDoDrive , roboDoRazao}: {
@@ -356,16 +361,19 @@ function MesesDoBanco({ meses, competencia, soltar, buscandoMes, travado, aceita
       // "todos os s/ mov. tem que ter o olhinho")
       const doDrive = lado === 'banco' ? semMovimentoDoDrive(m.mes) : null;
       const doEmail = lado === 'banco' && !doDrive ? puxados(m.mes) : [];
+      const olho = lado === 'sistema' ? null // o razão não tem o olhinho (Vitor, 06/11/2026: "o razão não precisa do olho")
+        : doDrive ? <BotaoVer titulo={'Ver o extrato sem movimento: ' + doDrive.nome} onVer={() => onVer(doDrive)} />
+        : doEmail.length > 0 ? <BotaoVer titulo={'Ver o extrato sem movimento: ' + doEmail.map(p => p.nome).join(', ')} onVer={() => doEmail.forEach(abrirPuxado)} />
+        : null;
+      const pilula = <button type="button" className="imp-mes-sem" disabled={travado || !naTarefa} onClick={() => onSemMovimento(m.mes, false)} title="Não teve movimento — clique para desfazer">s/ mov.</button>;
+      if (!olho && !(lado === 'banco' && subindo(m.mes))) return pilula;
+      // o Drive e o olhinho em cima, o "s/ mov." embaixo: na mesma linha não cabiam na coluna do mês e o olhinho ficava coberto
+      // pelo mês do lado (Vitor, 14/12/2026: "os sem movimento tbm tem que ter o olho pra eu ver")
       return (
-        <>
-          {lado === 'banco' && <DriveDoSemMovimento subindo={subindo(m.mes)} arquivo={doDrive} />}
-          <button type="button" className="imp-mes-sem" disabled={travado || !naTarefa} onClick={() => onSemMovimento(m.mes, false)} title="Não teve movimento — clique para desfazer">s/ mov.</button>
-          {/* o razão não tem o olhinho (Vitor, 06/11/2026: "o razão não precisa do olho") */}
-          {lado === 'sistema' ? null
-            : doDrive ? <BotaoVer titulo={'Ver o extrato sem movimento: ' + doDrive.nome} onVer={() => onVer(doDrive)} />
-            : doEmail.length > 0 ? <BotaoVer titulo={'Ver o extrato sem movimento: ' + doEmail.map(p => p.nome).join(', ')} onVer={() => doEmail.forEach(abrirPuxado)} />
-            : null}
-        </>
+        <div className="imp-mes-semver">
+          <span><DriveDoSemMovimento subindo={subindo(m.mes)} arquivo={doDrive} />{olho}</span>
+          {pilula}
+        </div>
       );
     }
     if (info.lendo || (lado === 'banco' && buscandoMes === m.mes)) return <span className="icon-btn icon-btn-sm imp-btn" title={'Buscando o extrato de ' + m.rotulo + ' no Drive'}><span className="btn-spinner" /></span>;
@@ -415,7 +423,8 @@ function MesesDoBanco({ meses, competencia, soltar, buscandoMes, travado, aceita
         </thead>
         <tbody>
           <tr><th scope="row">Extrato</th>{meses.map((m, n) => (
-            <td key={m.mes} className={m.mes === competencia ? 'atual' : undefined}>
+            <td key={m.mes} className={[m.mes === competencia ? 'atual' : '', m.semConsolidado && !m.semMovimento ? 'imp-mes-sem-consolidado' : ''].filter(Boolean).join(' ') || undefined}
+              title={m.semConsolidado && !m.semMovimento ? DICA_SEM_CONSOLIDADO : undefined}>
               {/* o mês sem movimento não recebe: desmarca primeiro */}
               {soltar && !travado && !m.semMovimento
                 ? <SoltarArquivos multiplo aceitar={aceitarExtrato} className="imp-mes-soltar" onArquivos={fs => onArquivos('banco', fs, m.mes)}>{celula(m, 'banco', n)}</SoltarArquivos>
@@ -831,8 +840,11 @@ export function TarefaExtratos() {
   const [importado, setImportado] = useState<{ titulo: string; linhas: x.Lancamento[]; semPdf: boolean; semMovimento: boolean } | null>(null);
   async function verImportado(b: (typeof vm.bancos)[number], lado: 'banco' | 'sistema', mes: string, semMovimento = false) {
     if (lado === 'banco') {
+      // a janela abre no clique (o arquivo é lido para conferir o mês, e depois disso o navegador já bloquearia)
+      const janela = d.entrou ? janelaDoDrive('o extrato') : null;
       const arq = await d.arquivoNoDrive(b, mes).catch(() => null);
-      if (arq) { visualizarDoDrive(arq); return; }
+      if (arq) { visualizarDoDrive(arq, janela); return; }
+      janela?.close();
       const aqui = puxadosDe(chaveDoExtrato(s.codigo, b.id), mes);
       if (aqui.length) { aqui.forEach(abrirPuxado); return; }
     }
@@ -840,10 +852,14 @@ export function TarefaExtratos() {
     setImportado({ titulo: (lado === 'banco' ? 'Extrato' : 'Razão') + ' do ' + b.nome + ' · ' + rotulo, linhas: vm.lancamentosImportados(b.id, lado, mes), semPdf: lado === 'banco', semMovimento });
   }
 
-  function visualizarDoDrive(arquivo: { id: string; nome: string }) {
-    if (!d.entrou) { d.pedirLogin(() => visualizarDoDrive(arquivo)); return; }
+  function janelaDoDrive(nome: string): Window | null {
     const janela = window.open('', '_blank');
-    janela?.document.write('<p style="font:14px sans-serif;padding:24px;color:#555">Buscando ' + arquivo.nome.replace(/</g, '') + ' no Drive…</p>');
+    janela?.document.write('<p style="font:14px sans-serif;padding:24px;color:#555">Buscando ' + nome.replace(/</g, '') + ' no Drive…</p>');
+    return janela;
+  }
+  function visualizarDoDrive(arquivo: { id: string; nome: string }, aberta?: Window | null) {
+    if (!d.entrou) { d.pedirLogin(() => visualizarDoDrive(arquivo)); return; }
+    const janela = aberta || janelaDoDrive(arquivo.nome);
     d.link(arquivo).then(url => { if (janela) janela.location.href = url; else window.open(url, '_blank'); },
       e => { janela?.close(); vm.avisarErro('Não consegui abrir do Drive', e instanceof Error ? e.message : String(e)); });
   }
@@ -1022,10 +1038,8 @@ export function TarefaExtratos() {
                       ) : (
                         // buscando no Drive: no lugar do ícone, o "Cancelar" (para depois do mês que está baixando)
                         buscando ? (
-                          <button type="button" className="btn btn-outline imp-todos imp-cancelar" disabled={d.cancelando}
-                            title="Cancelar: para depois do mês que está baixando (os meses que já vieram ficam)" onClick={() => d.cancelar()}>
-                            <span className="btn-spinner" />{d.cancelando ? 'Cancelando…' : 'Cancelar'}
-                          </button>
+                          <CancelarComProgresso conectando disabled={d.cancelando} onCancelar={() => d.cancelar()}
+                            titulo={d.cancelando ? 'Cancelando…' : 'Cancelar: para depois do mês que está baixando (os meses que já vieram ficam)'} rotulo="Cancelar a busca no Drive" />
                         ) : (
                           <ImportarExtratoTodos restantes={lote.comExtrato.length > 0} aceitar={cxExtrato.aceitar} travado={ocupadoGeral}
                             onArquivos={fs => importarExtrato(b, fs)} onDrive={() => d.buscarNoPeriodo(b, lote.faltamExtrato)}
@@ -1052,7 +1066,8 @@ export function TarefaExtratos() {
                   </div>
                 ) : (
                   <div className="imp-grupos">
-                    <div className="imp-grupo" aria-label="Extrato do banco">
+                    <div className={'imp-grupo' + (vm.semConsolidado(b.id, vm.competencia) ? ' imp-mes-sem-consolidado' : '')} aria-label="Extrato do banco"
+                      title={vm.semConsolidado(b.id, vm.competencia) ? DICA_SEM_CONSOLIDADO : undefined}>
                       <span className="imp-rotulo">Extrato</span>
                       {buscando || b.extrato.lendo ? (
                         <span className="icon-btn icon-btn-sm imp-btn" title="Trazendo o extrato…"><span className="btn-spinner" /></span>

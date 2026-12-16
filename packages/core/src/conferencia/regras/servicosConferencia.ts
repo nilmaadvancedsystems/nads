@@ -162,6 +162,12 @@ export interface CategoriaNoCadastro {
   participantes: ParticipanteNaCategoria[];
   /** participantes na categoria geral lançados com o lançamento desta categoria (nenhum quando ela usa o lançamento padrão, como Comissões) */
   sugestoes: string[];
+  /**
+   * aparece na empresa: o fixo sempre; o opcional quando a empresa adicionou ou já usa (conta, fornecedor ou nota com o
+   * lançamento dele). adicionado: foi pelo "Adicionar tipo" (dá para tirar enquanto não tem conta nem fornecedor)
+   */
+  visivel: boolean;
+  adicionado: boolean;
 }
 
 export function cadastroServicos(e: Empresa, t: TipoServico): CategoriaNoCadastro[] {
@@ -173,14 +179,17 @@ export function cadastroServicos(e: Empresa, t: TipoServico): CategoriaNoCadastr
   return SERV_CAT[t].map(c => {
     const chaveConta = 'serv|' + t + '|' + (c.id === 'geral' ? '*' : 'cat:' + c.id);
     const especifica = c.id !== 'geral' && !c.travado;
+    const contas = contasDaNatureza(e, chaveConta);
+    const participantes = especifica ? (porCat[c.id] || []).slice().sort().map(k => {
+      const p = parts[k];
+      const m = mapa[k];
+      return { chave: k, nome: p ? p.nome : m ? m.nome : k, qtd: p ? p.qtd : null };
+    }) : [];
+    const sugestoes = especifica && c.lanc !== SV[t].lancPadrao ? Object.keys(parts).filter(k => catDoPart(e, t, parts[k].nome) === 'geral' && parts[k].lancs[c.lanc]).sort().map(k => parts[k].nome) : [];
+    const adicionado = (((e.servTipos || {})[t]) || []).indexOf(c.id) > -1;
     return {
-      cat: c, chaveConta, contas: contasDaNatureza(e, chaveConta),
-      participantes: especifica ? (porCat[c.id] || []).slice().sort().map(k => {
-        const p = parts[k];
-        const m = mapa[k];
-        return { chave: k, nome: p ? p.nome : m ? m.nome : k, qtd: p ? p.qtd : null };
-      }) : [],
-      sugestoes: especifica && c.lanc !== SV[t].lancPadrao ? Object.keys(parts).filter(k => catDoPart(e, t, parts[k].nome) === 'geral' && parts[k].lancs[c.lanc]).sort().map(k => parts[k].nome) : [],
+      cat: c, chaveConta, contas, participantes, sugestoes, adicionado,
+      visivel: !c.opcional || adicionado || contas.length > 0 || participantes.length > 0 || sugestoes.length > 0,
     };
   });
 }

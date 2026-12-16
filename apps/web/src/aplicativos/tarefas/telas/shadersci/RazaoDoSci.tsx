@@ -3,10 +3,11 @@
 // campos da consulta" que o SCI exporta (.xls), lida e mostrada na tabela do minimum, com o nome das contas e dos históricos. Só para
 // ver: nada volta para o SCI nem para os Lançamentos. O arquivo fica guardado por empresa, só neste navegador.
 import { sci } from '@nads/core';
-import { BotaoAcao, CampoDataComCalendario, Icone, LogoSci, MenuSuspenso, SeletorMes, Vazio, useRetorno } from '@nads/ui';
-import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { CancelarComProgresso, BotaoAcao, CampoDataComCalendario, Icone, LogoSci, MenuSuspenso, SeletorMes, Vazio, useRetorno } from '@nads/ui';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { AcoesDoTopo } from '../../../../comum/topo';
+import { useListaAosPoucos } from '../../../../comum/useListaAosPoucos';
 import { BalaoDeGuia } from './BalaoDeGuia';
 import { ContaNaTabela, HistoricoNaTabela } from './CelulasDaTabela';
 import { Paleta, type ItemDaPaleta } from './Paleta';
@@ -29,7 +30,10 @@ export const gravarConsultaDaContabilizacao = (codigo: number, g: ConsultaGuarda
 /** os lançamentos do SCI que a Contabilização puxou para a empresa (o balancete abre cada conta com eles; 27/11/2026) */
 export const lancamentosDaContabilizacao = (codigo: number | null): sci.LancamentoDaConsulta[] => lerGuardado(codigo, PREFIXO_DA_CONTABILIZACAO)?.lancamentos || [];
 /** a empresa já tem a consulta do SCI importada neste navegador (os Lançamentos escondem o "Quero visualizar lançamentos") */
-export const temConsultaDoSci = (codigo: number | null) => !!lerGuardado(codigo);
+export const temConsultaDoSci = (codigo: number | null) => {
+  // sem ler o arquivo inteiro (o minimum pergunta a cada tecla): só se ele existe
+  try { return codigo != null && !!localStorage.getItem(PREFIXO + codigo); } catch { return false; }
+};
 function gravarGuardado(codigo: number, g: Guardado | null, prefixo = PREFIXO) {
   try { if (g) localStorage.setItem(prefixo + codigo, JSON.stringify(g)); else localStorage.removeItem(prefixo + codigo); } catch { /* sem espaço: fica só na tela */ }
 }
@@ -198,15 +202,17 @@ export function RazaoDoSci({ vm, modo = 'razao' }: { vm: VmShadersCi; modo?: 'ra
     for (const l of linhas) m.set(l.tipo, (m.get(l.tipo) || 0) + 1);
     return [...m.entries()].map(([t, n]) => ({ t, n }));
   }, [linhas]);
-  const q = sci.semAcento(busca.trim());
-  const filtradas = linhas.filter(l => (!tipo || l.tipo === tipo) && (!conta || l.debito === conta || l.credito === conta) && (!ate || (!!l.data && l.data <= ate)) && (!de || (!!l.data && l.data >= de)) && (!q || [sci.dataParaTexto(l.data), l.debito, l.credito, l.nomeD, l.nomeC, sci.valorParaTexto(l.valor), l.historico, l.nomeH, l.complemento, l.documento, l.participanteD, l.participanteC, l.lote || '']
-    .some(v => sci.semAcento(v).includes(q))));
+  // (10/12/2026, o nads travando) a busca não segura a digitação, e a lista só se refaz quando muda o que entra nela
+  const q = sci.semAcento(useDeferredValue(busca).trim());
+  const filtradas = useMemo(() => linhas.filter(l => (!tipo || l.tipo === tipo) && (!conta || l.debito === conta || l.credito === conta) && (!ate || (!!l.data && l.data <= ate)) && (!de || (!!l.data && l.data >= de)) && (!q || [sci.dataParaTexto(l.data), l.debito, l.credito, l.nomeD, l.nomeC, sci.valorParaTexto(l.valor), l.historico, l.nomeH, l.complemento, l.documento, l.participanteD, l.participanteC, l.lote || '']
+    .some(v => sci.semAcento(v).includes(q)))), [linhas, tipo, conta, ate, de, q]);
   // a ordem pelo clique no cabeçalho (25/11/2026: "Ao clicar na coluna do cabecalho ele organiza em ordem crescente ou decrescente"):
   // o primeiro clique, crescente; o segundo, decrescente; o empate fica na ordem do arquivo
-  const visiveis = ordem ? filtradas.map((l, i) => ({ l, i, k: chaveDoRazao(l, ordem.coluna) })).sort((a, b) => {
+  const visiveis = useMemo(() => ordem ? filtradas.map((l, i) => ({ l, i, k: chaveDoRazao(l, ordem.coluna) })).sort((a, b) => {
     const d = typeof a.k === 'number' && typeof b.k === 'number' ? a.k - b.k : String(a.k).localeCompare(String(b.k), 'pt-BR', { numeric: true, sensitivity: 'base' });
     return (ordem.desc ? -d : d) || a.i - b.i;
-  }).map(x => x.l) : filtradas;
+  }).map(x => x.l) : filtradas, [filtradas, ordem]);
+  const lista = useListaAosPoucos(visiveis.length);
   const ordenar = (coluna: ColunaDoRazao) => setOrdem(o => (o?.coluna === coluna ? { coluna, desc: !o.desc } : { coluna, desc: false }));
   const cabeca = (coluna: ColunaDoRazao, rotulo: string, extra?: { numero?: boolean; dica?: string }) => {
     const sentido = ordem?.coluna === coluna ? (ordem.desc ? 'desc' : 'asc') : null;
@@ -379,7 +385,7 @@ export function RazaoDoSci({ vm, modo = 'razao' }: { vm: VmShadersCi; modo?: 'ra
                   </tr>
                 </thead>
                 <tbody>
-                  {visiveis.map((l, i) => (
+                  {visiveis.slice(0, lista.quantas).map((l, i) => (
                     // o on-line do fiscal e da folha levemente apagados (25/11/2026: "Lancamentos online fiscal, devem ficar levemente
                     // ofuscados"; "Lançamento on-line folha, tbm, ofuscado"), com a faixa da cor do tipo
                     <tr key={l.chave} className={'ini-tr sci-razao-linha' + (i % 2 ? ' sci-zebra' : '') + (aberto === l.chave ? ' sci-marcada' : '') + (/on-?line\s+(fiscal|folha)/i.test(l.tipo) ? ' sci-razao-apagada' : '') + (corDoTipo(l.tipo) ? ' sci-razao-' + corDoTipo(l.tipo) : '')}
@@ -404,6 +410,7 @@ export function RazaoDoSci({ vm, modo = 'razao' }: { vm: VmShadersCi; modo?: 'ra
                       )}
                     </tr>
                   ))}
+                  {lista.quantas < visiveis.length && <tr ref={lista.fim}><td colSpan={8 + (comLote ? 1 : 0) + (podeExcluir ? 1 : 0)} className="hint">Carregando mais…</td></tr>}
                   {!visiveis.length && <tr><td colSpan={8 + (comLote ? 1 : 0) + (podeExcluir ? 1 : 0)} className="hint sci-razao-nada">Nada com esses filtros.</td></tr>}
                 </tbody>
               </table>
@@ -486,16 +493,26 @@ export function PuxarDoSci({ robo, temLancamentos = false, semTudo = false }: { 
 }
 
 /** O andamento do robô do SCI: a barra, o passo do roteiro e o Cancelar; o erro, quando não deu. */
+/**
+ * A fila dos dois sistemas (02/12/2026): o robô do PC faz um pedido por vez, da Tarefa (Alterdata) ou do minimum (SCI). Este
+ * esperando: a barra amarela e quantos estão na frente (o mesmo "Na fila" dos botões da Tarefa); com o robô desligado, o porquê.
+ */
+export function textoDaFila(fila: number, espera: string): string {
+  if (espera) return espera;
+  return fila > 0 ? 'Na fila do robô · ' + fila + ' na frente' : '';
+}
+
 export function SituacaoDoRobo({ robo }: { robo: RoboDoSci }) {
   const barra = robo.andando || robo.lendo;
+  const naFila = robo.andando && !robo.conectando && !robo.lendo && (robo.fila > 0 || !!robo.espera);
   const texto = robo.erro || (robo.lendo ? 'A planilha chegou: lendo os lançamentos…'
-    : robo.andando ? (robo.conectando ? 'Chamando o robô do PC de ' + robo.rotulo + '…' : 'Puxando ' + rotuloDaCompetenciaDoSci(robo.competencia) + ' do SCI' + (robo.etapa ? ' · ' + robo.etapa : '')) : '');
+    : robo.andando ? (robo.conectando ? 'Chamando o robô do PC de ' + robo.rotulo + '…' : naFila ? textoDaFila(robo.fila, robo.espera) : 'Puxando ' + rotuloDaCompetenciaDoSci(robo.competencia) + ' do SCI' + (robo.etapa ? ' · ' + robo.etapa : '')) : '');
   if (!barra && !texto) return null;
   return (
-    <div className={'imp-robo-fiscal sci-contab-robo' + (robo.erro ? ' ext-neg' : '')} role="status" aria-label={barra ? 'Puxando do SCI' : undefined}>
-      {barra && <div className={'imp-robo-barra' + (robo.conectando && !robo.lendo ? ' conectando' : '')}><span style={robo.conectando && !robo.lendo ? undefined : { width: (robo.lendo ? 100 : Math.max(4, robo.pct)) + '%' }} /></div>}
-      {texto && <span>{texto}</span>}
-      {robo.andando && !robo.conectando && <button type="button" className="btn btn-ghost btn-sm imp-robo-cancelar" onClick={robo.cancelar} title="O robô para e fecha as janelas do SCI">Cancelar</button>}
+    <div className={'imp-robo-fiscal sci-contab-robo' + (robo.erro ? ' ext-neg' : '')} role="status" aria-label={barra ? (naFila ? 'Na fila do robô' : 'Puxando do SCI') : undefined}>
+      {barra && <CancelarComProgresso className="imp-robo-cancelar" pct={robo.lendo ? 100 : robo.pct} conectando={robo.conectando && !robo.lendo} fila={naFila} rotulo="Cancelar o robô"
+        onCancelar={robo.andando && !robo.conectando ? robo.cancelar : undefined} titulo={robo.andando && !robo.conectando ? 'Cancelar: o robô para e fecha as janelas do SCI' : undefined} />}
+      {texto && <span className={naFila ? 'imp-robo-fila' : undefined}>{texto}</span>}
     </div>
   );
 }
@@ -503,15 +520,16 @@ export function SituacaoDoRobo({ robo }: { robo: RoboDoSci }) {
 /** O andamento da exclusão no SCI: a barra, o passo e o Cancelar; no lote, o lembrete da senha de segurança no PC. */
 function SituacaoDaExclusao({ exclusao }: { exclusao: ExcluirNoSci }) {
   const senha = exclusao.andando && exclusao.doLote && /senha/i.test(exclusao.etapa);
+  const naFila = exclusao.andando && !exclusao.conectando && (exclusao.fila > 0 || !!exclusao.espera);
   const texto = exclusao.erro || (exclusao.andando ? (exclusao.conectando ? 'Chamando o robô do PC de ' + exclusao.rotulo + '…'
-    : senha ? 'O SCI pediu a senha de segurança: digite no PC de ' + exclusao.rotulo + ' para excluir ' + exclusao.alvo
+    : naFila ? textoDaFila(exclusao.fila, exclusao.espera) : senha ? 'O SCI pediu a senha de segurança: digite no PC de ' + exclusao.rotulo + ' para excluir ' + exclusao.alvo
       : 'Excluindo ' + exclusao.alvo + ' no SCI' + (exclusao.etapa ? ' · ' + exclusao.etapa : '')) : '');
   if (!exclusao.andando && !texto) return null;
   return (
     <div className={'imp-robo-fiscal sci-contab-robo' + (exclusao.erro ? ' ext-neg' : '')} role="status" aria-label={exclusao.andando ? 'Excluindo no SCI' : undefined}>
-      {exclusao.andando && <div className={'imp-robo-barra' + (exclusao.conectando ? ' conectando' : '')}><span style={exclusao.conectando ? undefined : { width: Math.max(4, exclusao.pct) + '%' }} /></div>}
-      {texto && <span>{texto}</span>}
-      {exclusao.andando && !exclusao.conectando && <button type="button" className="btn btn-ghost btn-sm imp-robo-cancelar" onClick={exclusao.cancelar} title="O robô para (as janelas do SCI ficam como estão)">Cancelar</button>}
+      {exclusao.andando && <CancelarComProgresso className="imp-robo-cancelar" pct={exclusao.pct} conectando={exclusao.conectando} fila={naFila} rotulo="Cancelar o robô"
+        onCancelar={exclusao.conectando ? undefined : exclusao.cancelar} titulo={exclusao.conectando ? undefined : 'Cancelar: o robô para (as janelas do SCI ficam como estão)'} />}
+      {texto && <span className={naFila ? 'imp-robo-fila' : undefined}>{texto}</span>}
     </div>
   );
 }

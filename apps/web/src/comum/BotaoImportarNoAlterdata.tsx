@@ -58,7 +58,7 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
   const conexao = useConexaoDoRobo(estado && estado.id === id ? estado : null);
   const semCodigo = !p.codigo;
   const desligado = IMPORTAR_DESLIGADO || p.disabled || semCodigo || andando || mandando;
-  const titulo = IMPORTAR_DESLIGADO ? MOTIVO_DESLIGADO : semCodigo ? 'A empresa não tem o código do Alterdata' : p.disabled ? p.motivo : andando ? 'O robô está importando' : (roboDePcDoUsuario() ? 'O robô do seu PC (' + roboDePcDoUsuario()!.rotulo + ') importa' : 'O robô do servidor importa') + ' estes lançamentos no Alterdata Contábil, no lote "IMPORTAÇÃO NADS"';
+  const titulo = IMPORTAR_DESLIGADO ? MOTIVO_DESLIGADO : semCodigo ? 'A empresa não tem o código do Alterdata' : p.disabled ? p.motivo : andando ? 'O robô está importando' : (roboDePcDoUsuario() ? 'O robô do seu PC (' + roboDePcDoUsuario()!.rotulo + ') importa' : 'O robô do servidor importa') + ' estes lançamentos no Alterdata Contábil, no lote "MOVIMENTO" do ano, já existente';
 
   async function importar() {
     const pl = p.planilha();
@@ -66,7 +66,7 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
     const ok = await modal<boolean>({
       icone: 'upload', titulo: 'Importar no Alterdata?',
       html: 'O robô vai importar <b>' + pl.linhas.toLocaleString('pt-BR') + (pl.linhas === 1 ? ' lançamento' : ' lançamentos') + '</b> na empresa <b>'
-        + String(p.codigo) + '</b>, no lote <b>IMPORTAÇÃO NADS</b> (se não existir, o robô cria).',
+        + String(p.codigo) + '</b>, no lote <b>MOVIMENTO</b> do ano dos lançamentos, o que já existe no Alterdata (o robô não cria outro lote; sem ele, para e avisa).',
       botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Importar', valor: true, variante: 'btn-primary' }],
     });
     if (!ok) return;
@@ -132,7 +132,7 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
             conteudo={fechar => (
               <>
                 <button type="button" className="popover-item" role="menuitem" disabled={desligado} title={titulo} onClick={() => { fechar(); void importar(); }}>
-                  <Icone nome="upload" /><span className="popover-texto"><b>Importar direto no Alterdata</b><br /><span className="hint">{roboDePcDoUsuario() ? 'O robô do seu PC importa, no lote "IMPORTAÇÃO NADS"' : 'O robô importa daqui, no lote "IMPORTAÇÃO NADS"'}</span></span>
+                  <Icone nome="upload" /><span className="popover-texto"><b>Importar direto no Alterdata</b><br /><span className="hint">{roboDePcDoUsuario() ? 'O robô do seu PC importa, no lote "MOVIMENTO" do ano, já existente' : 'O robô importa daqui, no lote "MOVIMENTO" do ano, já existente'}</span></span>
                 </button>
                 <button type="button" className="popover-item" role="menuitem" disabled={p.disabled} title={p.disabled ? p.motivo : undefined} onClick={() => { fechar(); baixar(); }}>
                   <Icone nome="download" /><span className="popover-texto"><b>Baixar a planilha</b><br /><span className="hint">Você importa no Alterdata</span></span>

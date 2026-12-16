@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- As cores da Nilma no app da Área do Cliente (a barra do Android e o destaque). -->
+<resources>
+    <color name="colorPrimary">#111114</color>
+    <color name="colorPrimaryDark">#111114</color>
+    <color name="colorAccent">#B0262D</color>
+</resources>

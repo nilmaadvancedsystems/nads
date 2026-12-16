@@ -5,7 +5,8 @@
 import { usuarios } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
-import { BASE, temNivelDiretor } from '../../../casca/navegacao';
+import { temNivelDiretor } from '../../../casca/navegacao';
+import { linkDoConvite } from './linkDoConvite';
 import { useOperador } from '../../../casca/operador';
 import { useAcesso } from '../../../dados/repo';
 
@@ -121,6 +122,8 @@ export function useUsuariosDoNads() {
       if ((p.nivel === 'dono' && nivel !== 'dono') || (nivel === 'dono' && p.nivel !== 'dono')) { toast('O nível do Dono não muda por aqui.'); return Promise.resolve(); }
       return tentar(() => repo.salvarCargo(p.uid, departamento, nivel), 'Cargo de ' + p.nome + ' salvo.');
     },
+    /** o sexo (01/12/2026: o "um"/"uma" das mensagens, como a carta do Feliz NADStal); só o administrador */
+    mudarSexo: (p: usuarios.Usuario, sexo: usuarios.Sexo | null) => tentar(() => repo.salvarSexo(p.uid, sexo), 'Sexo de ' + p.nome + ' salvo.'),
     /** o Dono vendo a própria ficha: só ele tem o Deixar de ser dono */
     ehODonoQueVe: (p: usuarios.Usuario) => p.nivel === 'dono' && operador?.nivel === 'dono' && !!operador.email && operador.email.trim().toLowerCase() === p.email.trim().toLowerCase(),
     /**
@@ -179,7 +182,7 @@ export function useUsuariosDoNads() {
       setGerandoSenha(true);
       try {
         const codigo = await repo.criarConviteDeSenha(p.uid);
-        setLinkDeSenha({ uid: p.uid, link: location.origin + BASE + '/convite/' + codigo });
+        setLinkDeSenha({ uid: p.uid, link: linkDoConvite(codigo) });
         toast('Link de nova senha de ' + p.nome + ' criado: vale 24 horas.');
       } catch (err) { toast('Não consegui gerar o link: ' + (err as Error).message); } finally { setGerandoSenha(false); }
     },

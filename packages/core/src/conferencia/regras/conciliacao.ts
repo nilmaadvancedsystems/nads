@@ -130,6 +130,8 @@ export function situacaoDaConta(x: EntradaSituacao): Situacao {
   const diferenca = diferencaDaConta(x.somaNotas, x.saldo);
   if (Math.abs(diferenca) < TOLERANCIA) return { tipo: 'ok' };
   if (x.revisao === 'ok') return { tipo: 'ok-pela-revisao', diferenca };
+  // o 'conferido' só vale nas contas CONFERIVEIS; o 'direto', em qualquer uma (Vitor, 07/12/2026: "dá conferido laranja aqui", no Caixa da 237)
+  if (x.revisao === 'direto') return { tipo: 'conferido', diferenca };
   if ((x.conferidoManual || x.revisao === 'conferido') && x.podeConferir) return { tipo: 'conferido', diferenca };
   return { tipo: 'diferenca', diferenca };
 }

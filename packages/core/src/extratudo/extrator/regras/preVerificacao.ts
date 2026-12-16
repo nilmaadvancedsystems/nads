@@ -101,8 +101,15 @@ const BANCO_NO_TOPO: Record<string, RegExp> = {
   'mercado-pago': /\bmercado ?pago\b/, pagbank: /\bpagbank\b|\bpagseguro\b/, inter: /\bbanco inter\b/, bnb: /\bbanco do nordeste\b/,
   c6: /\bc6 ?bank\b/, btg: /\bbtg pactual\b/, safra: /\bbanco safra\b/, banrisul: /\bbanrisul\b/, cresol: /\bcresol\b/,
 };
+/**
+ * O cabeçalho para de valer onde os lançamentos começam (01/12/2026, a 66: o extrato do Bradesco não diz "Bradesco" no topo, e a
+ * TED "REMET.PAGSEGURO" do primeiro dia caía nos 700 primeiros caracteres: o nads dizia "É o extrato do PagBank" e não trazia).
+ */
+const COMECO_DOS_LANCAMENTOS = /\bsaldo anterior\b|\bdata\s+(?:lancamento|historico|descricao|movimentacao|documento)\b/;
 export function bancoDoTexto(texto: string): string | null {
-  const topo = normalizarTexto(texto).slice(0, TOPO);
+  const tudo = normalizarTexto(texto).slice(0, TOPO);
+  const m = COMECO_DOS_LANCAMENTOS.exec(tudo);
+  const topo = m ? tudo.slice(0, m.index) : tudo;
   const achados = Object.keys(BANCO_NO_TOPO).filter(id => BANCO_NO_TOPO[id].test(topo));
   return achados.length === 1 ? achados[0] : null;
 }
@@ -110,6 +117,34 @@ export function bancoDoTexto(texto: string): string | null {
 /** O arquivo é de outro banco que não o da conta? Só quando o texto diz o banco e a conta tem a marca de um que dá para reconhecer. */
 export function deOutroBanco(bancoDoArquivo: string | null | undefined, marcaDaConta: string | null | undefined): boolean {
   return !!bancoDoArquivo && !!marcaDaConta && marcaDaConta in BANCO_NO_TOPO && bancoDoArquivo !== marcaDaConta;
+}
+
+/**
+ * As contas impressas no cabeçalho do extrato ("0551042-2", "12.345-6"): o número com um dígito depois do traço, antes de os
+ * lançamentos começarem. O CNPJ, o CPF, o CEP, o telefone, as datas e os valores ficam de fora.
+ */
+export function contasDoTexto(texto: string): string[] {
+  const tudo = texto.slice(0, 1500);
+  const m = /saldo\s+anterior|\bdata\s+(?:lan[cç]amento|hist[oó]rico|descri[cç][aã]o|movimenta[cç][aã]o|documento)/i.exec(tudo);
+  const topo = (m ? tudo.slice(0, m.index) : tudo)
+    .replace(/\d{2,3}\.?\d{3}\.?\d{3}\s?\/\s?\d{4}\s?-\s?\d{2}/g, ' ').replace(/\d{3}\.?\d{3}\.?\d{3}\s?-\s?\d{2}(?!\d)/g, ' ')
+    .replace(/\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/g, ' ').replace(/\d[\d.]*,\d{2}(?!\d)/g, ' ');
+  return [...new Set([...topo.matchAll(/(?<![\d.,/-])(\d[\d.]{2,14}-[\dxX])(?![\d./-]|\s?-)/g)].map(a => a[1]))];
+}
+
+/**
+ * O extrato é de outra conta? Devolve a conta que está nele, ou null (Vitor, 08/12/2026: os extratos da 66 entraram na 49, no
+ * mesmo banco e na mesma agência). Só quando dá para ter certeza: nenhum número do cabeçalho é o da conta do cadastro (com ou
+ * sem o dígito e os zeros, e com a agência ou a operação na frente) e sobra um que é conta. O "1234-5" sozinho pode ser a agência.
+ */
+export function deOutraConta(contasNoArquivo: readonly string[] | null | undefined, numeroDaConta: string | null | undefined): string | null {
+  const so = (v: string) => v.replace(/[xX]$/, '0').replace(/\D/g, '').replace(/^0+/, '');
+  const minha = so(numeroDaConta || '');
+  if (minha.length < 4 || !contasNoArquivo?.length) return null;
+  const igual = (c: string) => c === minha || c.slice(0, -1) === minha || minha.slice(0, -1) === c
+    || (c.length >= 4 && (c.endsWith(minha) || minha.endsWith(c) || c.slice(0, -1).endsWith(minha) || minha.slice(0, -1).endsWith(c)));
+  if (contasNoArquivo.some(c => igual(so(c)))) return null;
+  return contasNoArquivo.find(c => so(c).length >= 6) ?? null;
 }
 
 export function nomeDeOutroDocumento(nome: string): boolean {

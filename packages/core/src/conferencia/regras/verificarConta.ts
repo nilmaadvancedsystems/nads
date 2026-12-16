@@ -4,7 +4,7 @@
 // (~L3980-4108); vcNumerosDoHistorico/vcPartesHistorico/ehLinhaIcms (~L3754-3792),
 // vcLinhasDuplicadas/vcLinhasFaltando/vcLinhaRazao (~L3785-3806), vcComposicao (~L4110),
 // vcNotasServ (~L3735), vcBtCsv (~L4225). O relatório nunca é salvo: só memória.
-import { brl, compararNumerico, dataOrdem, nomeNorm } from '../../formatos';
+import { brl, compararNumerico, dataOrdem, docLimpo, nomeNorm } from '../../formatos';
 import { SV } from '../tabelas/servicos';
 import type { Conta, Empresa, FiltroMovimento, NotaComTipo, NotaServico, TipoServico } from '../tipos';
 import { agruparTotaisPorNatureza, chaveNaturezaNota, chaveNota, emCentavos } from './cfop';
@@ -43,12 +43,35 @@ const semZeros = (t: string) => t.replace(/^0+/, '') || t;
  * real vem logo antes do CNPJ. Sem esse padrão, todo número de 3+ dígitos (serviço aceita até 15,
  * sem confundir com CPF/CNPJ). O grupo é limitado ({1,9}) pra regex não travar em texto comprido.
  */
+// o que já se leu de cada histórico (03/12/2026: as Vendas da 237, 23 mil linhas, liam o mesmo histórico 5 vezes com as mesmas
+// regex e o navegador travava). As funções são puras: a mesma entrada dá sempre a mesma saída. Limpa quando passa do tamanho.
+const LEMBRAR_ATE = 200000;
+const lidosNumeros = new Map<string, string[]>();
+const lidosPartes = new Map<string, { nota: string; doc: string; nome: string; contra: string; lanc: string }>();
+
 export function numerosDoHistorico(txt: string, serv: boolean): string[] {
+  const k = (serv ? '1' : '0') + txt;
+  const j = lidosNumeros.get(k);
+  if (j) return j.slice();
+  const r = numerosDoHistoricoSemLembrar(txt, serv);
+  if (lidosNumeros.size > LEMBRAR_ATE) lidosNumeros.clear();
+  lidosNumeros.set(k, r);
+  return r.slice();
+}
+
+function numerosDoHistoricoSemLembrar(txt: string, serv: boolean): string[] {
   // o código do histórico padrão (a coluna Histórico do relatório, "00014" antes do texto) não é nota (Vitor, 22/10/2026:
   // na 75001 da 289, todo "… 00014 Pelos Serviços Prestados conf. Nota Fiscal nº 186/186 -CNPJ -NOME" virava a NF 14, e
   // 60 lançamentos de clientes diferentes apareciam em "Duplicadas na conta", sem nada duplicado no razão)
+  // o nome da contrapartida vem antes desse código, e o código do cliente no nome não é nota (Vitor, 07/12/2026: na 237, o "135 JOAO
+  // MOURA ROCHA 00194 Pelas vendas … nº 2343-CPF-…" virava a NF 135, "Duplicadas na conta" sem nada duplicado). Só sai quando o resto
+  // do histórico traz a nota com o documento
+  const semContra = /^.*?\s0\d{4}\s+(?=\p{L})(.+)$/su.exec(txt);
+  if (semContra && NOTA_DOC_NOME.test(semContra[1])) txt = semContra[1];
   txt = txt.replace(/(^|\s)0\d{4}(?=\s+\p{L})/gu, '$1');
-  const m = txt.match(/(\d{1,9})-(\d{14})-/);
+  // o documento do consumidor final vem com 16 zeros ("nº 56-0000000000000000-CONSUMIDOR FINAL"; Vitor, 04/12/2026: as notas de 1 e 2
+  // dígitos da 237 apareciam "Faltando na conta" estando lá)
+  const m = txt.match(/(\d{1,9})-(\d{14}|0{15,16})-/);
   if (m) return [m[1]];
   // "nota - documento - nome" (o CNPJ com ou sem pontuação, o CPF): a nota é o número de antes do documento; os números do
   // documento e do nome não são nota (Vitor, 08/10/2026: na 309, o "/0001-" do CNPJ "08760011/0001-81" virava a NF 1 do
@@ -70,7 +93,7 @@ export function numerosDoHistorico(txt: string, serv: boolean): string[] {
  * "nota - documento - nome" no fim do histórico. O documento vem de vários jeitos:
  * 54540585000161, 7314935000191 (CNPJ sem o zero da frente), 07314935/0001-91, 12345678901 (CPF).
  */
-const NOTA_DOC_NOME = /(\d{1,15})\s*-\s*(\d{2}\.?\d{3}\.?\d{3}\/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11,14})\s*-\s*(.+)$/;
+const NOTA_DOC_NOME = /(\d{1,15})\s*-\s*(\d{2}\.?\d{3}\.?\d{3}\/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2}|\d{11,14}|0{15,16})\s*-\s*(.+)$/;
 
 function docDoHistorico(bruto: string): string {
   const d = bruto.replace(/\D/g, '');
@@ -78,6 +101,15 @@ function docDoHistorico(bruto: string): string {
 }
 
 export function partesDoHistorico(txt: string): { nota: string; doc: string; nome: string; contra: string; lanc: string } {
+  const j = lidosPartes.get(txt);
+  if (j) return { ...j };
+  const r = partesDoHistoricoSemLembrar(txt);
+  if (lidosPartes.size > LEMBRAR_ATE) lidosPartes.clear();
+  lidosPartes.set(txt, r);
+  return { ...r };
+}
+
+function partesDoHistoricoSemLembrar(txt: string): { nota: string; doc: string; nome: string; contra: string; lanc: string } {
   const t = String(txt || '').replace(/\s+/g, ' ').trim();
   const p = { nota: '', doc: '', nome: '', contra: '', lanc: '' };
   const m = t.match(NOTA_DOC_NOME);
@@ -266,7 +298,15 @@ export interface ResultadoVerificacao {
 
 /** A conferência só procura as notas na conta (os outros lançamentos são de outro assunto)? */
 export function conferirSoAsNotas(cfops: readonly string[], contas: readonly Pick<Conta, 'nome'>[]): boolean {
-  return (cfops.length > 0 && cfops.every(c => /922$/.test(c))) || (contas.length > 0 && contas.every(a => /\badiantament/.test(nomeNorm(a.nome))));
+  return (cfops.length > 0 && cfops.every(c => /922$/.test(c))) || (contas.length > 0 && contas.every(a => /\badiantament/.test(nomeNorm(a.nome)))) || contaDeCaixa(contas);
+}
+
+/**
+ * A conta Caixa (01/12/2026, Vitor: "quando a conta for caixa, só procura aquele cupom no meio de tudo"): o caixa movimenta a
+ * empresa inteira; a conferência só procura as notas (o 5929 do cupom) nele. A Caixa Econômica (o banco) não é o caixa.
+ */
+export function contaDeCaixa(contas: readonly Pick<Conta, 'nome'>[]): boolean {
+  return contas.length > 0 && contas.every(a => { const n = nomeNorm(a.nome); return /\bcaixa\b/.test(n) && !/econom|\bcef\b|banco/.test(n); });
 }
 
 export interface EntradaVerificacao {
@@ -324,17 +364,29 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
       && razao.some(l => Math.abs(l.valor - n.valor) < IGUAL && numerosDoHistorico(l.txt, true).some(t => semZeros(t) === semZeros(n.numero)))));
   }
 
-  const icmsLinhas = razao.filter(ehLinhaIcms);
+  // o razão do robô vem até o fim do mês seguinte (18/11/2026: o pagamento pode estar lá): o lançamento depois do período serve para
+  // achar a nota, mas o que sobrar dele não é "A mais" nem soma na conta (08/12/2026, a 49: a compra de 06/11 na conferência de 01 a 10)
+  const fimDoPeriodo = periodo?.dataAte?.length === 10 ? dataOrdem(periodo.dataAte) : 0;
+  const depoisDoPeriodo = (l: LinhaRazao) => fimDoPeriodo > 0 && dataOrdem(l.data) > fimDoPeriodo;
+  const icmsLinhas = razao.filter(l => ehLinhaIcms(l) && !depoisDoPeriodo(l));
   let linhasConf = razao.filter(l => !ehLinhaIcms(l));
 
   // nota com mais de um CFOP (ex.: NF 21112 = CFOP 1411 + CFOP 1201): a linha com o valor do item
   // do outro CFOP não é duplicada — pertence a outra conta; vai pra "A mais" com a dica
   const deOutroCfop: LinhaRazao[] = [];
+  // os itens da mesma nota (número, data, documento e operação) com o CFOP de outra conta
+  let itensDeOutroCfop: (numero: string) => NotaComTipo[] = () => [];
+  const dicaDoCfop = (f: NotaComTipo) => { const cs = contasDaNatureza(e, chaveNaturezaNota(f, f.tipo)); return 'é do CFOP ' + f.cfop + (cs.length ? ' (conta ' + cs.join(', ') + ')' : ' (sem conta vinculada)'); };
   if (!x.servTipo) {
     const chAlvo: Record<string, 1> = {};
     for (const n of alvo) chAlvo[chaveNota(n as NotaComTipo)] = 1;
     const porNum: Record<string, NotaComTipo[]> = {};
     for (const n of todas) { const k = String(n.numero || '').replace(/^0+/, '') || n.numero; if (k) (porNum[k] = porNum[k] || []).push(n); }
+    itensDeOutroCfop = numero => {
+      const ns = porNum[numero] || [];
+      const doAlvo = ns.filter(n => chAlvo[chaveNota(n)]);
+      return ns.filter(n => !chAlvo[chaveNota(n)] && doAlvo.some(a => a.tipo === n.tipo && a.data === n.data && docLimpo(a.doc) === docLimpo(n.doc)));
+    };
     linhasConf = linhasConf.filter(l => {
       for (const t of numerosDoHistorico(l.txt, false)) {
         const ns = porNum[semZeros(t)] || [];
@@ -342,8 +394,7 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
         if (!doAlvo.length || doAlvo.some(n => Math.abs(n.valor - l.valor) < IGUAL)) continue;
         const f = ns.find(n => !chAlvo[chaveNota(n)] && Math.abs(n.valor - l.valor) < IGUAL);
         if (f) {
-          const cs = contasDaNatureza(e, chaveNaturezaNota(f, f.tipo));
-          l.dica = 'é do CFOP ' + f.cfop + (cs.length ? ' (conta ' + cs.join(', ') + ')' : ' (sem conta vinculada)');
+          l.dica = dicaDoCfop(f);
           deOutroCfop.push(l);
           return false;
         }
@@ -361,22 +412,36 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
   // nota de valor zero não tem o que lançar: não entra em "Faltando na conta"
   const faltandoPeloNumero = alvo.filter(n => !!n.numero && Math.abs(n.valor) >= IGUAL && !vistos[n.numero.replace(/^0+/, '') || n.numero]);
 
-  const itensPorNumero: Record<string, number[]> = {};
+  const itensPorNumero: Record<string, NotaAlvo[]> = {};
   const linhasPorNumero: Record<string, LinhaRazao[]> = {};
-  for (const n of alvo) { if (!n.numero) continue; const k = n.numero.replace(/^0+/, '') || n.numero; (itensPorNumero[k] = itensPorNumero[k] || []).push(n.valor); }
+  for (const n of alvo) { if (!n.numero) continue; const k = n.numero.replace(/^0+/, '') || n.numero; (itensPorNumero[k] = itensPorNumero[k] || []).push(n); }
   linhasConf.forEach((l, i) => { for (const t of numerosPorLinha[i]) { const k = semZeros(t); const a = (linhasPorNumero[k] = linhasPorNumero[k] || []); if (a.indexOf(l) < 0) a.push(l); } });
+  // a nota com mais de um CFOP: o lançamento de cada CFOP tem a soma dos itens dele
+  const somaPorCfop = (its: readonly NotaAlvo[]) => { const m = new Map<string, number>(); for (const n of its) m.set(n.cfop || '', (m.get(n.cfop || '') || 0) + n.valor); return m; };
+  const repetidaDeOutroCfop: LinhaRazao[] = [];
   // duplicada é decidida pelo VALOR: só quando o lançado com o número da nota passa do valor dela
   const duplicada: Duplicada[] = Object.keys(linhasPorNumero).filter(k => numerosAlvo[k] && linhasPorNumero[k].length > 1).map(k => {
     const ls = linhasPorNumero[k];
     const its = itensPorNumero[k] || [];
-    const esperado = its.reduce((s, v) => s + v, 0);
+    const esperado = its.reduce((s, n) => s + n.valor, 0);
     const lancado = ls.reduce((s, l) => s + l.valor, 0);
-    const extra = lancado - esperado;
+    let extra = lancado - esperado;
     if (extra < IGUAL) return null; // bate com a nota (inteira ou item a item)
-    const resto = ls.slice().sort((a, b) => a.valor - b.valor);
-    const inteira = resto.findIndex(l => Math.abs(l.valor - esperado) < IGUAL);
-    if (inteira >= 0) resto.splice(inteira, 1);
-    else for (const v of its) { const i = resto.findIndex(l => Math.abs(l.valor - v) < IGUAL); if (i >= 0) resto.splice(i, 1); }
+    let resto = ls.slice().sort((a, b) => a.valor - b.valor);
+    const tirar = (v: number) => { const i = resto.findIndex(l => Math.abs(l.valor - v) < IGUAL); if (i >= 0) resto.splice(i, 1); return i >= 0; };
+    if (!tirar(esperado)) for (const [cfop, soma] of somaPorCfop(its)) if (!tirar(soma)) for (const n of its) if ((n.cfop || '') === cfop) tirar(n.valor);
+    // o que sobrou com o valor da mesma nota em outro CFOP não é a nota lançada de novo (Vitor, 07/12/2026: "fala que tá duplicado, mas
+    // às vezes é uma nota com CFOP diferente"): vai para "A mais" com a dica, como a linha de outro CFOP lá em cima
+    const outros = itensDeOutroCfop(k);
+    for (const [cfop, soma] of somaPorCfop(outros)) {
+      const l = resto.find(r => Math.abs(r.valor - soma) < IGUAL);
+      if (!l) continue;
+      l.dica = dicaDoCfop(outros.find(n => n.cfop === cfop)!);
+      repetidaDeOutroCfop.push(l);
+      resto = resto.filter(r => r !== l);
+      extra -= l.valor;
+    }
+    if (extra < IGUAL) return null;
     return { numero: k, vezes: ls.length, valor: extra, linhas: resto };
   }).filter((d): d is Duplicada => d !== null);
 
@@ -387,13 +452,38 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
   // em ordem de data, depois número (e a linha por data e texto): com uma linha para duas notas de mesmo valor, a nota que ficava
   // "Faltando" mudava conforme a ordem do arquivo (10/11/2026)
   const linhasEmOrdem = semNumero.slice().sort((a, b) => dataOrdem(a.data) - dataOrdem(b.data) || a.txt.localeCompare(b.txt));
+  // as linhas por valor em centavos e, dentro do valor, em ordem de data (03/12/2026: as Vendas da 237, 25 mil notas contra 23 mil
+  // linhas, travavam o navegador; cada nota olhava todas as linhas). Cada nota olha só as do mesmo valor (e o centavo vizinho, pelo
+  // arredondamento) que caem nos DIAS_PELO_VALOR em volta, achadas por busca binária. Empate de distância: a linha que vem antes na
+  // ordem de antes (data, texto), como no laço original
+  const porCentavos = new Map<number, { dia: number; ordem: number; l: LinhaRazao }[]>();
+  linhasEmOrdem.forEach((l, i) => {
+    const dia = diaDe(l.data);
+    if (Number.isNaN(dia)) return;   // sem data legível, o laço original nunca casava a linha
+    const c = Math.round(l.valor * 100);
+    const it = { dia, ordem: i, l };
+    const g = porCentavos.get(c);
+    if (g) g.push(it); else porCentavos.set(c, [it]);
+  });
+  for (const g of porCentavos.values()) g.sort((p, q) => (p.dia - q.dia) || (p.ordem - q.ordem));
+  const primeiroDesde = (g: { dia: number }[], dia: number) => { let lo = 0, hi = g.length; while (lo < hi) { const m = (lo + hi) >> 1; if (g[m].dia < dia) lo = m + 1; else hi = m; } return lo; };
   const casadas = new Set<NotaAlvo>();
   for (const n of faltandoPeloNumero.slice().sort((a, b) => dataOrdem(a.data) - dataOrdem(b.data) || compararNumerico(a.numero, b.numero))) {
-    let melhor: LinhaRazao | null = null, dist = Infinity;
-    for (const l of linhasEmOrdem) {
-      if (usadas.has(l) || Math.abs(l.valor - Math.abs(n.valor)) >= IGUAL) continue;
-      const d = Math.abs(diaDe(l.data) - diaDe(n.data));
-      if (d <= DIAS_PELO_VALOR && d < dist) { dist = d; melhor = l; }
+    let melhor: LinhaRazao | null = null, dist = Infinity, ordemMelhor = Infinity;
+    const alvoValor = Math.abs(n.valor);
+    const c = Math.round(alvoValor * 100);
+    const diaNota = diaDe(n.data);
+    for (const cc of [c - 1, c, c + 1]) {
+      const g = porCentavos.get(cc);
+      if (!g) continue;
+      // sem data legível (NaN), o laço original nunca casava: aqui também não
+      if (Number.isNaN(diaNota)) continue;
+      for (let i = primeiroDesde(g, diaNota - DIAS_PELO_VALOR); i < g.length && g[i].dia <= diaNota + DIAS_PELO_VALOR; i++) {
+        const { l, ordem } = g[i];
+        if (usadas.has(l) || Math.abs(l.valor - alvoValor) >= IGUAL) continue;
+        const d = Math.abs(g[i].dia - diaNota);
+        if (d < dist || (d === dist && ordem < ordemMelhor)) { dist = d; melhor = l; ordemMelhor = ordem; }
+      }
     }
     if (!melhor) continue;
     usadas.add(melhor);
@@ -401,7 +491,12 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
     peloValor.push({ nota: n, linha: melhor });
   }
   const faltando = faltandoPeloNumero.filter(n => !casadas.has(n));
-  const sobra = semNumero.filter(l => !usadas.has(l)).concat(deOutroCfop);
+  // no caixa, as outras linhas que citam o número (o Pix com o CPF "014…" e a nota 14) não são a nota lançada de novo
+  const semDuplicadas = !x.servTipo && contaDeCaixa(x.contas);
+  const sobrou = semNumero.filter(l => !usadas.has(l)).concat(deOutroCfop, semDuplicadas ? [] : repetidaDeOutroCfop);
+  const doMesSeguinte = new Set(sobrou.filter(depoisDoPeriodo));
+  const sobra = sobrou.filter(l => !doMesSeguinte.has(l));
+  const daConta = linhasConf.concat(deOutroCfop).filter(l => !doMesSeguinte.has(l));
   // a operação de cada linha (a coluna Operação) e a da conta: a linha que só é nota de outra operação sai do "A mais"
   const porNumero = notasPorNumero(e);
   const operacoesDaConta: Operacao[] = [];
@@ -425,7 +520,7 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
   const restante = sobra.filter(l => honorarioSemNota.indexOf(l) < 0);
   const operacaoIncorreta = soNotas ? [] : restante.filter(deOutraOperacao);
   const aMais = soNotas ? [] : restante.filter(l => !deOutraOperacao(l));
-  const somaSemIcms = emCentavos(linhasConf.concat(deOutroCfop).reduce((s, l) => s + l.valor, 0));
+  const somaSemIcms = emCentavos(daConta.reduce((s, l) => s + l.valor, 0));
   const neg = linhasConf.filter(l => l.sinal < 0).length;
   const sinalConta = neg > linhasConf.length / 2 ? -1 : 1;
   const icmsSub = icmsLinhas.reduce((s, l) => s + (l.sinal === sinalConta ? -l.valor : l.valor), 0);
@@ -446,10 +541,10 @@ export function conferirConta(x: EntradaVerificacao): ResultadoVerificacao {
     : { codigo: comRel.map(a => a.codigo).join(' + '), nome: nomeComumContas(comRel.map(a => a.nome)) || rot.slice(rot.indexOf(' — ') + 3) };
 
   return {
-    faltando, duplicada, aMais, operacaoIncorreta, operacoesDaConta, peloValor, foraDoContabil, icms: icmsLinhas, honorarioSemNota, somaRazao, somaSemIcms, icmsSub, somaFiscal,
+    faltando, duplicada: semDuplicadas ? [] : duplicada, aMais, operacaoIncorreta, operacoesDaConta, peloValor, foraDoContabil, icms: icmsLinhas, honorarioSemNota, somaRazao, somaSemIcms, icmsSub, somaFiscal,
     serv: x.servTipo, conta,
     contas: comRel.length > 1 ? comRel.map(a => ({ codigo: a.codigo, nome: a.nome })) : null,
-    fonte, linhas: razao,
+    fonte, linhas: razao.filter(l => !doMesSeguinte.has(l) && !(ehLinhaIcms(l) && depoisDoPeriodo(l))),
     ...(soNotas ? { soNotas: { encontradas: alvoComValor(alvo).length - faltando.length, total: alvoComValor(alvo).length, outros: sobra.length } } : {}),
   };
 }

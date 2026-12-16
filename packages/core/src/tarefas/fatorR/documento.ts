@@ -15,6 +15,11 @@ export interface FatorRDoAno {
   folha: ValoresDoAno;
   /** os meses que vieram do PDF do PGDAS-D: 'r01' (a receita de janeiro), 'f01' (a folha de janeiro) */
   doPdf: string[];
+  /**
+   * os meses digitados por cima do PGDAS-D do robô (03/12/2026: "o bug de campos não editáveis na planilha de fator"): o
+   * digitado vale mais que o do robô; apagar volta ao do robô. As mesmas marcas do doPdf ('r01', 'f01'). Sem = nenhum.
+   */
+  acimaDoPgdas?: string[];
   atualizadoEm: string;
   atualizadoPor: string;
 }
@@ -67,13 +72,14 @@ export function lerFatorRDoAno(dados: unknown): FatorRDoAno | null {
   return {
     ano, codigo, receita: valoresDe(d.receita), folha: valoresDe(d.folha),
     doPdf: Array.isArray(d.doPdf) ? [...new Set((d.doPdf as unknown[]).filter((x): x is string => typeof x === 'string' && MARCA.test(x)))].sort() : [],
+    ...(Array.isArray(d.acimaDoPgdas) ? { acimaDoPgdas: [...new Set((d.acimaDoPgdas as unknown[]).filter((x): x is string => typeof x === 'string' && MARCA.test(x)))].sort() } : {}),
     atualizadoEm: typeof d.atualizadoEm === 'string' ? d.atualizadoEm.slice(0, 40) : '',
     atualizadoPor: typeof d.atualizadoPor === 'string' ? d.atualizadoPor.slice(0, 100) : '',
   };
 }
 
 /** O documento com o valor do mês trocado (null tira o valor). Valor negativo ou absurdo: o documento volta igual. */
-export function comValorDoMes(doc: FatorRDoAno, competencia: string, campo: CampoDoFatorR, valor: number | null, fonte: 'digitado' | 'pdf' = 'digitado'): FatorRDoAno {
+export function comValorDoMes(doc: FatorRDoAno, competencia: string, campo: CampoDoFatorR, valor: number | null, fonte: 'digitado' | 'pdf' | 'acima-do-pgdas' = 'digitado'): FatorRDoAno {
   const [a, mm] = competencia.split('-');
   if (Number(a) !== doc.ano || !MES.test(mm || '')) return doc;
   if (valor != null && !valorBom(valor)) return doc;
@@ -82,7 +88,12 @@ export function comValorDoMes(doc: FatorRDoAno, competencia: string, campo: Camp
   const marca = (campo === 'receita' ? 'r' : 'f') + mm;
   const doPdf = doc.doPdf.filter(x => x !== marca);
   if (valor != null && fonte === 'pdf') doPdf.push(marca);
-  return { ...doc, [campo]: valores, doPdf: doPdf.sort() };
+  // digitar por cima do PGDAS-D marca o mês; qualquer outra troca (ou apagar) tira a marca
+  const acima = (doc.acimaDoPgdas || []).filter(x => x !== marca);
+  if (valor != null && fonte === 'acima-do-pgdas') acima.push(marca);
+  const resto: FatorRDoAno = { ...doc, [campo]: valores, doPdf: doPdf.sort() };
+  delete resto.acimaDoPgdas;
+  return acima.length ? { ...resto, acimaDoPgdas: acima.sort() } : resto;
 }
 
 /** o pedaço do PGDAS-D do robô que a projeção usa (o pgdas/{código}) */
@@ -98,14 +109,23 @@ export interface PgdasParaOFatorR {
 export function mesesDaEmpresa(docs: readonly FatorRDoAno[], pgdas: PgdasParaOFatorR | null): Record<string, MesDoFatorR> {
   const meses: Record<string, MesDoFatorR> = {};
   const mes = (c: string) => (meses[c] ??= { receita: null, folha: null });
+  // os meses digitados por cima do PGDAS-D (03/12/2026): esses valem mais que o do robô
+  const acima = new Set<string>();
   for (const d of docs) {
     const doPdf = new Set(d.doPdf);
+    for (const m of d.acimaDoPgdas || []) acima.add(d.ano + '-' + m.slice(1) + m[0]);
     const fonte = (marca: string): FonteDoValor => (doPdf.has(marca) ? 'pdf' : 'digitado');
     for (const [mm, v] of Object.entries(d.receita)) mes(d.ano + '-' + mm).receita = { valor: v, fonte: fonte('r' + mm) };
     for (const [mm, v] of Object.entries(d.folha)) mes(d.ano + '-' + mm).folha = { valor: v, fonte: fonte('f' + mm) };
   }
-  for (const [c, m] of Object.entries(pgdas?.meses || {})) mes(c).receita = { valor: m.receita, fonte: 'pgdas' };
-  for (const [c, f] of Object.entries(pgdas?.folhas || {})) mes(c).folha = { valor: f.valor, fonte: 'pgdas' };
+  for (const [c, m] of Object.entries(pgdas?.meses || {})) {
+    const atual = mes(c).receita;
+    mes(c).receita = acima.has(c + 'r') && atual ? { ...atual, fonte: 'digitado', doPgdas: m.receita } : { valor: m.receita, fonte: 'pgdas' };
+  }
+  for (const [c, f] of Object.entries(pgdas?.folhas || {})) {
+    const atual = mes(c).folha;
+    mes(c).folha = acima.has(c + 'f') && atual ? { ...atual, fonte: 'digitado', doPgdas: f.valor } : { valor: f.valor, fonte: 'pgdas' };
+  }
   return meses;
 }
 

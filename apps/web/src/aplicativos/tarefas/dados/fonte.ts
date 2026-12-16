@@ -17,6 +17,8 @@ import { criarFgtsMemoria, type RepoFgts } from './fgts';
 import { criarFgtsFirestore } from './fgts.firestore';
 import { criarAlterdataMemoria, type RepoAlterdata } from './alterdata';
 import { criarAlterdataFirestore } from './alterdata.firestore';
+import { criarSciMemoria, type RepoSci } from './sci';
+import { criarSciFirestore } from './sci.firestore';
 import { criarEnviosDpMemoria, type RepoEnviosDp } from './enviosDp';
 import { criarEnviosDpFirestore } from './enviosDp.firestore';
 import { criarLoteDpMemoria, type RepoLoteDp } from './loteDp';
@@ -38,6 +40,8 @@ import { criarCarteiraMemoria, type RepoCarteira } from './carteira';
 import { criarCarteiraFirestore } from './carteira.firestore';
 import { criarInsumosMemoria, type RepoInsumos } from './insumos';
 import { criarInsumosFirestore } from './insumos.firestore';
+import { criarPontoMemoria, type RepoPonto } from './ponto';
+import { criarPontoFirestore } from './ponto.firestore';
 import { criarContasPagarFirestore } from './contasPagar.firestore';
 import { criarNfseMemoria, type RepoNfse } from './nfse';
 import { criarNfseFirestore } from './nfse.firestore';
@@ -54,6 +58,8 @@ import { criarControleTributosMemoria, type RepoControleTributos } from './contr
 import { criarControleTributosFirestore } from './controleTributos.firestore';
 import { criarControleContabilMemoria, type RepoControleContabil } from './controleContabil';
 import { criarControleContabilFirestore } from './controleContabil.firestore';
+import { criarForestryMemoria, type RepoForestry } from './forestry';
+import { criarForestryFirestore } from './forestry.firestore';
 import { criarFatorRMemoria, exemploDoFatorR, type RepoFatorR } from './fatorR';
 import { criarFatorRFirestore } from './fatorR.firestore';
 import { criarCategoriasDpFirestore } from './categoriasDp.firestore';
@@ -93,7 +99,7 @@ import { criarSaudeMemoria, type RepoSaude } from './saude';
 import { criarSaudeFirestore } from './saude.firestore';
 import { criarPainelRoboMemoria, type RepoPainelRobo } from './painelRobo';
 import { criarPainelRoboFirestore } from './painelRobo.firestore';
-import { balanceteNoEntregas, clientesNoEntregas, conferenciaNoBanco, gravarLeituraDeContas, ouvirLeituraDeContas, portaCadastroFirestore } from './cadastro.firestore';
+import { ativarNoEntregas, balanceteNoEntregas, bytesDoCcmeiNoBanco, ccmeiNoBanco, clientesNoEntregas, conferenciaNoBanco, gravarLeituraDeContas, guardarCcmeiNoBanco, ouvirLeituraDeContas, portaCadastroFirestore, type CcmeiNoBanco } from './cadastro.firestore';
 import { criarRepoTarefasFirestore, extratorNoBanco, type RepoTarefasFirestore } from './tarefas.firestore';
 import { ligadoAoBanco } from '../../../comum/modoDesenvolvedor';
 import { definirEmpresasExtras } from '../../../comum/empresaDaRota';
@@ -103,6 +109,8 @@ import { criarAgentesMemoria, type RepoAgentes } from './agentes';
 import { criarAgentesFirestore } from './agentes.firestore';
 import { criarGuardadoFirestore } from './guardado.firestore';
 import { ligarGuardadoRemoto } from '../../../comum/guardado';
+import { criarMesaDeTeste, criarMesaMemoria, type RepoMesa } from './mesa';
+import { criarMesaFirestore } from './mesa.firestore';
 
 export const noBanco = ligadoAoBanco(); // no modo desenvolvedor, os dados de exemplo (nada vai para o banco)
 
@@ -122,11 +130,20 @@ export function repoDaTarefas(): tarefas.RepoTarefas {
     const r = demo.tarefasComDemo(noBanco ? criarRepoTarefasFirestore(empresas.EMPRESAS_COM_DP) : tarefas.criarRepoTarefasMemoria({ empresas: empresas.EMPRESAS_COM_DP }));
     // a lista do escritório com as empresas cadastradas pelo nads (Cadastro › Nova empresa)
     const listar = r.listarEmpresas.bind(r);
-    let cache: { base: readonly empresas.EmpresaDoEscritorio[]; novas: readonly empresas.EmpresaDoEscritorio[]; junto: readonly empresas.EmpresaDoEscritorio[] } | null = null;
+    // sem as empresas desativadas no Cadastro (02/12/2026: "um botão para desativar uma empresa que já foi baixada"): saem
+    // das listas e das rotinas; o Cadastro continua mostrando todas (lê a lista inteira)
+    let cache: { base: readonly empresas.EmpresaDoEscritorio[]; novas: readonly empresas.EmpresaDoEscritorio[]; ver: number; junto: readonly empresas.EmpresaDoEscritorio[] } | null = null;
     r.listarEmpresas = () => {
       const base = listar();
       const novas = empresasNovas();
-      if (!cache || cache.base !== base || cache.novas !== novas) cache = { base, novas, junto: novas.length ? [...base, ...novas] : base };
+      const cad = repoDoCadastro();
+      const ver = cad.versao();
+      if (!cache || cache.base !== base || cache.novas !== novas || cache.ver !== ver) {
+        const todas = novas.length ? [...base, ...novas] : base;
+        const porId = cad.todos().porId;
+        const ativas = todas.filter(e => !empresas.cadastro.empresaInativa(porId.get(formatos.slug(e.nome))));
+        cache = { base, novas, ver, junto: ativas.length === todas.length ? todas : ativas };
+      }
       return cache.junto;
     };
     definirEmpresasExtras(empresasNovas);
@@ -261,7 +278,7 @@ const CLIENTES_EXEMPLO: Record<string, unknown>[] = [
       abertura: '2015-03-02', endereco: 'Rua Exemplo, 100, Centro, Montes Claros/MG', socios: ['FULANO DE TAL', 'BELTRANA DA SILVA'], conferidoEm: '2026-10-01T10:00:00Z' },
     bancos: ['sicoob', 'bb'], contasBancarias: [{ banco: 'sicoob', agencia: '3144-5', conta: '12.345-6' }] },
   { codigoOrigem: '14', bancos: ['itau'], contasBancarias: [{ banco: 'itau', agencia: '0412', conta: '99887-7' }] },
-  { codigoOrigem: '58', bancos: ['sicoob', 'nubank'] },
+  { codigoOrigem: '58', bancos: ['sicoob', 'nubank'], telefone: '(11) 99999-0000' },
 ];
 
 let docsDoEntregas: Promise<Record<string, unknown>[]> | null = null;
@@ -275,10 +292,32 @@ export function dadosDaEmpresaNoEntregas(): Promise<Map<number, empresas.cadastr
   return dadosEntregas;
 }
 
+/** Liga ou desliga a empresa no Entregas pelo código (o Desativar do Cadastro, 02/12/2026); nos exemplos, nada muda. */
+export function ativarEmpresaNoEntregas(codigo: number, ativo: boolean): Promise<number> {
+  return noBanco ? ativarNoEntregas(codigo, ativo) : Promise.resolve(0);
+}
+
 /** Os clientes do Entregas (só leitura), lidos uma vez por sessão e usados pelos bancos e pelo contato (falha = vazio). */
 function clientesDoEntregas(): Promise<Record<string, unknown>[]> {
   if (!docsDoEntregas) docsDoEntregas = (noBanco ? clientesNoEntregas() : Promise.resolve(CLIENTES_EXEMPLO)).catch(() => []);
   return docsDoEntregas;
+}
+
+// o CCMEI do MEI (01/12/2026): no banco, cadastro/{slug}/documentos/ccmei; no modo desenvolvedor, só nesta aba
+export type { CcmeiNoBanco };
+const ccmeisDeExemplo = new Map<string, { info: CcmeiNoBanco; bytes: Uint8Array }>();
+export function guardarCcmei(nome: string, a: { nome: string; bytes: Uint8Array }, cnpj: string, por: string): Promise<void> {
+  if (noBanco) return guardarCcmeiNoBanco(nome, a, cnpj, por);
+  ccmeisDeExemplo.set(formatos.slug(nome), { info: { arquivo: a.nome, tamanho: a.bytes.length, cnpj, enviadoEm: new Date().toISOString(), enviadoPor: por }, bytes: a.bytes });
+  return Promise.resolve();
+}
+export function ccmeiDaEmpresa(nome: string): Promise<CcmeiNoBanco | null> {
+  return noBanco ? ccmeiNoBanco(nome) : Promise.resolve(ccmeisDeExemplo.get(formatos.slug(nome))?.info ?? null);
+}
+export function bytesDoCcmei(nome: string): Promise<Uint8Array> {
+  if (noBanco) return bytesDoCcmeiNoBanco(nome);
+  const x = ccmeisDeExemplo.get(formatos.slug(nome));
+  return x ? Promise.resolve(x.bytes) : Promise.reject(new Error('O CCMEI não está guardado.'));
 }
 
 /** Os bancos que o Entregas já sabe de cada cliente, por código do ERP (lido uma vez por sessão; falha = vazio). */
@@ -424,6 +463,14 @@ export function repoDoAlterdata(): RepoAlterdata {
   return alterdata;
 }
 
+let sci: RepoSci | null = null;
+
+/** O balancete e o razão do SCI lidos do banco Firebird pelo robô do servidor (02/12/2026): os pedidos de cada empresa. */
+export function repoDoSci(): RepoSci {
+  if (!sci) sci = noBanco ? criarSciFirestore(() => { const q = quemPede(); return q ? { nome: q.nome, uid: q.uid } : null; }) : criarSciMemoria();
+  return sci;
+}
+
 let enviosDp: RepoEnviosDp | null = null;
 
 /** O DP › Envios (27/10/2026): os documentos do DP de cada mês nas pastas e os envios aos clientes pelo robô da nuvem. */
@@ -540,6 +587,14 @@ export function repoDaCarteira(): RepoCarteira {
   if (testeDaCarteira.repo) return testeDaCarteira.repo;
   if (!carteiraRepo) carteiraRepo = noBanco ? criarCarteiraFirestore(quemDasTarefas) : criarCarteiraMemoria(quemDasTarefas);
   return carteiraRepo;
+}
+
+let pontoRepo: RepoPonto | null = null;
+
+/** O Ponto do escritório (07/12/2026). */
+export function repoDoPonto(): RepoPonto {
+  if (!pontoRepo) pontoRepo = noBanco ? criarPontoFirestore(quemDasTarefas) : criarPontoMemoria(quemDasTarefas);
+  return pontoRepo;
 }
 
 let insumosRepo: RepoInsumos | null = null;
@@ -747,6 +802,14 @@ export function repoDoControleTributos(): RepoControleTributos {
   return controleTributos;
 }
 
+let forestryCompras: RepoForestry | null = null;
+
+/** As compras Forestry (08/12/2026): no banco, forestryCompras (o robô) e forestryDestinos (o Fernando); nos exemplos, na memória. */
+export function repoDaForestry(): RepoForestry {
+  if (!forestryCompras) forestryCompras = noBanco ? criarForestryFirestore(() => quemPede()?.nome || '') : criarForestryMemoria();
+  return forestryCompras;
+}
+
 let controleContabil: RepoControleContabil | null = null;
 
 /**
@@ -888,4 +951,33 @@ function repoDeAcessoDoBanco(): RepoAcesso {
       });
   }
   return acesso;
+}
+
+// o "Chamar na mesa" do treinamento (10/12/2026): no banco, nadsMesa e nadsMesaPares; o ⚡ do modo desenvolvedor troca pelo teste
+// de duas abas (mesa.ts), que fica ligado neste navegador (todas as abas) até desligar
+const CHAVE_TESTE_DA_MESA = 'nads-mesa-teste-ligado';
+let mesa: RepoMesa | null = null;
+let mesaDeTeste: ReturnType<typeof criarMesaDeTeste> | null = null;
+let verDoTesteDaMesa = 0;
+const ouvintesDoTesteDaMesa = new Set<() => void>();
+const testeDaMesaGuardado = () => { try { return localStorage.getItem(CHAVE_TESTE_DA_MESA) === '1'; } catch { return false; } };
+const avisarTesteDaMesa = () => { verDoTesteDaMesa++; for (const f of ouvintesDoTesteDaMesa) f(); };
+if (typeof window !== 'undefined') window.addEventListener('storage', e => { if (e.key === CHAVE_TESTE_DA_MESA) avisarTesteDaMesa(); });
+export const assinarTesteDaMesa = (f: () => void) => { ouvintesDoTesteDaMesa.add(f); return () => { ouvintesDoTesteDaMesa.delete(f); }; };
+export const versaoDoTesteDaMesa = () => verDoTesteDaMesa;
+export const testeDaMesaLigado = () => testeDaMesaGuardado();
+export function ligarTesteDaMesa(ligar: boolean) {
+  try { if (ligar) localStorage.setItem(CHAVE_TESTE_DA_MESA, '1'); else localStorage.removeItem(CHAVE_TESTE_DA_MESA); } catch { /* vale só agora */ }
+  avisarTesteDaMesa();
+}
+/** O teste de duas abas (o lado de cada aba e limpar), quando ligado. */
+export function mesaDoTeste(): ReturnType<typeof criarMesaDeTeste> {
+  if (!mesaDeTeste) mesaDeTeste = criarMesaDeTeste();
+  return mesaDeTeste;
+}
+/** As chamadas na mesa: no banco, nadsMesa do Entregas; nos exemplos e no teste do ⚡, neste navegador. */
+export function repoDaMesa(): RepoMesa {
+  if (testeDaMesaGuardado() || !noBanco) return noBanco ? mesaDoTeste() : (mesa ??= criarMesaMemoria());
+  if (!mesa) mesa = criarMesaFirestore(() => { const q = quemPede(); return q ? { uid: q.uid, nome: q.nome } : null; });
+  return mesa;
 }

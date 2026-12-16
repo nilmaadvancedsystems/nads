@@ -32,6 +32,11 @@ export interface RepoAcesso {
   equipe(): { carregada: boolean; lista: usuarios.Usuario[]; docs: Record<string, usuarios.DocUsuario> };
   salvarCargo(uid: string, departamento: usuarios.Departamento | null, nivel: usuarios.Nivel | null): Promise<void>;
   salvarPapeis(uid: string, papeis: string[]): Promise<void>;
+  /** o sexo da pessoa (null = não informado, apaga o campo); só o administrador, na tela Usuários (01/12/2026) */
+  salvarSexo(uid: string, sexo: usuarios.Sexo | null): Promise<void>;
+  /** quem está logado já viu o Feliz NADStal deste ano (usuarios/{uid}.felizNadstalVisto; as regras deixam a pessoa gravar no
+   *  próprio cadastro). No modo desenvolvedor, como toda gravação, só finge */
+  marcarFelizNadstalVisto(ano: number): Promise<void>;
   /** uma linha no Registro de alterações (ficha E20) feita fora do acesso, como a troca de responsável (M02); nos exemplos, nada */
   registrarAlteracao(acao: usuarios.AcaoDoRegistro, detalhe: string): void;
   /** a foto de perfil de quem está logado (a mesma do Entregas: usuarios.fotoPerfil), ao vivo */
@@ -124,6 +129,7 @@ export function criarAcessoMemoria(quem: () => { nome: string } | null): RepoAce
     equipe: () => ({ carregada: true, lista: equipe(), docs }),
     async salvarCargo(uid, dep, nivel) { Object.assign(docs[uid], usuarios.mudancaDeCargo(docs[uid], dep, nivel)); mudou(); },
     async salvarPapeis(uid, papeis) { docs[uid].roles = papeis as usuarios.Papel[]; mudou(); },
+    async salvarSexo(uid, sexo) { if (sexo) docs[uid].sexo = sexo; else delete docs[uid].sexo; mudou(); },
     registrarAlteracao() { /* nos exemplos não há registro */ },
     minhaFoto: () => Object.values(docs).find(d => d.nome === quem()?.nome)?.fotoPerfil || null,
     async marcarPresenca() {
@@ -137,6 +143,10 @@ export function criarAcessoMemoria(quem: () => { nome: string } | null): RepoAce
     // nos exemplos, o ponto fica no próprio documento da equipe de exemplo (marcarPresenca, acima)
     presencas: () => ({}),
     ouvirPresencas: () => () => undefined,
+    async marcarFelizNadstalVisto(ano) {
+      const d = Object.values(docs).find(x => x.nome === quem()?.nome);
+      if (d) { d.felizNadstalVisto = ano; mudou(); }
+    },
     async salvarMinhaFoto(foto) {
       const d = Object.values(docs).find(x => x.nome === quem()?.nome);
       if (d) { d.fotoPerfil = foto || undefined; mudou(); }

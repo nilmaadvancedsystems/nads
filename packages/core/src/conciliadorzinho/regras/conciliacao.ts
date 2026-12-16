@@ -99,7 +99,7 @@ export function conciliar(entrada: {
 
   // o que ficou no monte nenhuma bandeira pegou: vendas sem cartão (arquivo de Saídas),
   // na ordem em que cada data+valor apareceu pela primeira vez na planilha
-  let sobras: Venda[] = [];
-  for (const fila of monte.values()) sobras = sobras.concat(fila);
+  const sobras: Venda[] = [];
+  for (const fila of monte.values()) for (const v of fila) sobras.push(v);
   return { porBandeira, sobras };
 }

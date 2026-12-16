@@ -10,11 +10,28 @@
 import { empresas } from '@nads/core';
 import { BotaoAcao, BotaoIcone, ConfigLinha, ConfigSecao, Icone, Interruptor, LogoSci, MenuSuspenso, SeletorMes, useCarregando } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { JanelaDaReceita } from './JanelaDaReceita';
-import { useDadosDaEmpresa } from './useDadosDaEmpresa';
+import { useCcmeiDaEmpresa, useDadosDaEmpresa } from './useDadosDaEmpresa';
 
 const dataBr = (iso: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : iso; };
 const Valor = ({ v }: { v: string }) => <span className={'cfg-valor' + (v ? '' : ' vazio')}>{v || '—'}</span>;
+
+/** O CCMEI guardado na Empresa nova (01/12/2026), com o Abrir; nada quando a empresa não tem. */
+function CcmeiDaEmpresa({ nome }: { nome: string }) {
+  const { ccmei, abrir } = useCcmeiDaEmpresa(nome);
+  if (!ccmei) return null;
+  return (
+    <Dado rotulo="CCMEI">
+      <span className="cfg-razao">
+        <span className="cfg-valor">{'Guardado em ' + dataBr(ccmei.enviadoEm) + (ccmei.enviadoPor ? ' por ' + ccmei.enviadoPor : '')}</span>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={abrir}>
+          <Icone nome="fileText" />Abrir
+        </button>
+      </span>
+    </Dado>
+  );
+}
 
 /** Um dado da grade (26/11/2026: "os elementos estao muito baguncados"): o nome em cima, o valor embaixo; largo ocupa as duas colunas. */
 function Dado({ rotulo, valor, largo, manual, children }: { rotulo: string; valor?: ReactNode; largo?: boolean; manual?: boolean; children?: ReactNode }) {
@@ -109,6 +126,7 @@ function Identificacao({ vm, daReceita, acaoDaReceita }: { vm: ReturnType<typeof
             <Dado rotulo="Nome fantasia" valor={d.fantasia.valor} manual={d.fantasia.manual} />
             <Dado rotulo="Inscrição estadual" valor={d.inscricaoEstadual.valor} manual={d.inscricaoEstadual.manual} />
             <Dado rotulo="Endereço" valor={d.endereco.valor} manual={d.endereco.manual} largo />
+            <CcmeiDaEmpresa nome={vm.empresa?.nome || ''} />
           </>
         )}
         {/* o que a Receita diz, na mesma grade (26/11/2026: "Coloca isso tudo dentro de identificacao") */}
@@ -123,6 +141,7 @@ function descricaoDoResponsavel(x: ReturnType<typeof useDadosDaEmpresa>['respons
   const partes = [
     x.origem === 'planilha' ? 'Da planilha do Checklist Folha' : '',
     x.origem === 'fora' ? x.foraDaEquipe + ' não está mais na equipe' : '',
+    x.antes.length ? 'Antes: ' + x.antes.join(', ') : '',
     x.transferencia ? 'Transferência pedida para ' + x.transferencia.para + (x.transferencia.faltam.length ? ' (falta o aceite de ' + x.transferencia.faltam.join(' e ') + ')' : '') : '',
   ].filter(Boolean);
   return partes.length ? partes.join(' · ') : undefined;
@@ -151,8 +170,24 @@ export function DadosDaEmpresa({ rota }: { rota: string }) {
     : nr.simples?.optante ? 'Simples' + (nr.simples.desde ? ' desde ' + dataBr(nr.simples.desde) : '')
       : nr.simples?.optante === false ? 'Fora do Simples' + (nr.simples.exclusao ? ' (excluída em ' + dataBr(nr.simples.exclusao) + ')' : '') : '';
   const conferido = vm.conferidoNaReceita;
+  const d = vm.desativacao;
   return (
     <>
+      {/* a empresa desativada (02/12/2026): a faixa no alto, com quem e quando, e o Reativar (admin e diretor) */}
+      {d.inativa && (
+        <div className="alert alert-warn cad-inativa" role="status">
+          <Icone nome="alert" width={16} height={16} />
+          <span><b>Empresa desativada</b> em {dataBr(d.inativa.em.slice(0, 10))} por {d.inativa.por}{d.inativa.motivo ? ' · ' + d.inativa.motivo : ''}. Está fora das listas, das rotinas e dos robôs.</span>
+          {d.pode && <BotaoAcao className="btn btn-sm" onClick={() => { void d.reativar(); }}>Reativar</BotaoAcao>}
+        </div>
+      )}
+      {/* a empresa que saiu da cartela de clientes, ainda ativa na Receita (11/12/2026): o Desativar também, para admin e diretor; o
+          cadastro e o histórico ficam */}
+      {d.pode && !d.inativa && !d.sugerida && (
+        <div className="btn-row" style={{ justifyContent: 'flex-end', marginBottom: 8 }}>
+          <BotaoAcao className="btn btn-sm btn-outline cad-desativar" onClick={() => { void d.desativar(); }}><Icone nome="lixeira" />Desativar (saiu da cartela)</BotaoAcao>
+        </div>
+      )}
       {/* a identificação com o que a Receita diz na mesma grade e o Consultar na Receita no topo (26/11/2026: "Coloca isso tudo
           dentro de identificacao"); o retrato é o do vigia do Entregas (toda semana) ou o gravado aqui (17/11/2026) */}
       <Identificacao vm={vm}
@@ -173,6 +208,10 @@ export function DadosDaEmpresa({ rota }: { rota: string }) {
                   <span className="cad-dado-linha"><span className={'badge ' + (ativa ? 'badge-ok' : 'badge-bad')}>{nr.situacao}</span>
                     {nr.situacaoDesde && <span className="cad-dado-nota">desde {dataBr(nr.situacaoDesde)}</span>}</span>
                   {!ativa && <span className="cad-dado-aviso">A empresa não está ativa na Receita.{nr.motivoSituacao ? ' ' + nr.motivoSituacao : ''}</span>}
+                  {/* o Desativar (02/12/2026: "um botão para desativar uma empresa que já foi baixada"): admin e diretor */}
+                  {!ativa && d.pode && !d.inativa && (
+                    <BotaoAcao className="btn btn-sm btn-danger cad-desativar" onClick={() => { void d.desativar(); }}><Icone nome="lixeira" />Desativar empresa</BotaoAcao>
+                  )}
                 </Dado>
                 <Dado rotulo="Simples / MEI" valor={simples} />
                 <Dado rotulo="Atividade principal" largo valor={nr.cnae ? nr.cnae.codigo + (nr.cnae.descricao ? ' · ' + nr.cnae.descricao : '') : ''} />
@@ -200,9 +239,18 @@ export function DadosDaEmpresa({ rota }: { rota: string }) {
               : <Valor v={x.atual} />}
           </ConfigLinha>
         ))}
+        {/* 08/12/2026: "empresa 66 competencia 11, passar para heverton a partir dai" */}
+        {vm.podeTrocarResponsavel && (
+          <ConfigLinha titulo="A troca vale a partir de" descricao="Escolha o mês antes de trocar. Os meses anteriores ficam com quem cuidava.">
+            <MenuSuspenso rotulo={vm.opcoesResponsavelDesde.find(o => o.valor === vm.responsavelDesde)?.rotulo || vm.responsavelDesde} className="btn btn-ghost" titulo="A partir de qual competência" direita largura={200}
+              itens={vm.opcoesResponsavelDesde.map(o => ({ rotulo: o.rotulo, marcado: o.valor === vm.responsavelDesde, onClick: () => vm.setResponsavelDesde(o.valor) }))} />
+          </ConfigLinha>
+        )}
       </ConfigSecao>
 
-      {vm.consulta.aberta && <JanelaDaReceita consulta={vm.consulta} />}
+      {/* na raiz da página (04/12/2026: "ta comendo o canto"): dentro da tela, o cabeçalho e a lateral do Cadastro
+          passavam por cima da janela e cortavam o canto; fora dela, a janela fica por cima de tudo */}
+      {vm.consulta.aberta && createPortal(<JanelaDaReceita consulta={vm.consulta} />, document.body)}
 
       {/* os sócios, com o nome e o CPF (Vitor, 06/10/2026): o relatório da etapa Bancos mostra a transferência para eles */}
       <ConfigSecao titulo="Sócios" acao={(

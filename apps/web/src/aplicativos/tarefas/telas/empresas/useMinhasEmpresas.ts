@@ -1,13 +1,16 @@
 // ViewModel de "Minhas empresas": a barra de cima (competência, situação, busca e "Iniciar", que escolhe
 // a empresa) e a lista, que ordena pela coluna clicada, com o botão de iniciar/continuar. Os números por situação ficam nos Insights.
 import { empresas, tarefas as t } from '@nads/core';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { caminhoDaEmpresa, caminhoDoExecutor } from '../../casca/navegacao';
 import { ACAO, SITUACOES, useAndamento } from './andamento';
 import { useDepartamentoDaTela } from '../../casca/departamento';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { useNovidade } from '../../../../comum/novidades';
+import { useRepoPessoal } from '../../dados/repo';
+import { useOperador } from '../../casca/operador';
+import { alternarOculta, aplicarFixo, PARAMETROS_DO_FILTRO, descreverFiltro, escreverFiltro, filtroDaUrl, igualAoFixo, lerFiltro, PREFERENCIA_DO_FILTRO, podeFiltrar, temFiltroFixo, type FiltroSalvo } from './filtroSalvo';
 
 export const LIMITE = 60;
 /** Quantas empresas a lista do "Iniciar" mostra de uma vez. */
@@ -18,6 +21,7 @@ export const LIMITE_INICIAR = 30;
 // clica, ele organiza"): o código, a empresa, o responsável, o progresso, a etapa e a última vez
 export type Coluna = 'codigo' | 'nome' | 'situacao' | 'responsavel' | 'progresso' | 'etapa' | 'quando';
 const COLUNAS: readonly Coluna[] = ['codigo', 'nome', 'situacao', 'responsavel', 'progresso', 'etapa', 'quando'];
+const ROTULO_COLUNA: Record<Coluna, string> = { codigo: 'Código', nome: 'Empresa', situacao: 'Situação', responsavel: 'Responsável', progresso: 'Progresso', etapa: 'Etapa', quando: 'Última vez' };
 
 /** As abas do painel do Iniciar (como Local / Codespaces do botão Code do GitHub). */
 export type AbaIniciar = 'escolher' | 'recentes' | 'lote';
@@ -31,18 +35,23 @@ type FiltroIniciar = (typeof FILTROS_INICIAR)[number]['valor'] | 'todas';
 const RECENTE_MS = 3 * 24 * 60 * 60 * 1000;
 
 type Linha = ReturnType<typeof useAndamento>['linhas'][number];
+/** No filtro de responsável, a escolha das empresas sem responsável (as outras são o uid da conta). */
+export const SEM_RESPONSAVEL = 'sem';
+
 /** A aba de Minhas empresas do Contábil: as empresas do Alterdata ou as do SCI. */
 export type SistemaContabil = 'alterdata' | 'sci';
 
 /** ⚡ Dados de teste do "Mostrar apenas as minhas": cinco empresas fictícias, duas da pessoa e três de outro responsável. */
-function linhasDeTeste(): Linha[] {
+function linhasDeTeste(meuUid: string): Linha[] {
   const TOTAL = 14;
   return ([['em-andamento', 6, false], ['nao-iniciada', 0, false], ['parada', 2, true], ['nao-iniciada', 0, true], ['concluida', TOTAL, true]] as const)
     .map(([situacao, concluidas, deOutro], i) => {
       const nome = 'EMPRESA DE TESTE ' + (i + 1) + ' LTDA';
       const empresa = { codigo: 9990 + i, nome, regime: 'Simples Nacional' };
       return {
-        responsavel: deOutro ? 'Colega de teste' : '', deOutro, noSci: false,
+        responsavel: i === 3 ? '—' : deOutro ? 'Colega de teste' : '', deOutro, noSci: false,
+        // a 4ª fica sem responsável, para ver o "Sem responsável" do filtro
+        responsavelUid: i === 3 ? '' : deOutro ? 'teste-colega' : meuUid, responsavelConta: i === 3 ? '' : deOutro ? 'Colega de teste' : 'Pessoa de teste',
         empresa, chave: 'teste-' + i, codigo: empresa.codigo, nome, nomeNaTela: nome, rota: 'teste-' + (i + 1),
         concluidas, total: TOTAL, situacao, rotuloSituacao: t.ROTULO_SITUACAO_GERAL[situacao],
         proxima: '—', acao: ACAO[situacao], mexiEm: null, etapaAtual: '', ultimaVez: null,
@@ -78,10 +87,72 @@ export function useMinhasEmpresas() {
   const [dev] = useModoDesenvolvedor();
   // ⚡ Dados de teste: empresas fictícias, da pessoa e de outro responsável, só na tela, para ver o botão funcionar
   const [teste, setTeste] = useState(false);
-  const comTeste = dev && teste ? [...a.linhas, ...linhasDeTeste()] : a.linhas;
-  const temOpcaoApenasMinhas = novidade && (a.verResponsavel || (dev && teste));
+  // o uid da pessoa: o da conta pelo e-mail; sem ele, o das empresas em que ela é a responsável
+  const meuUid = a.meuUid || a.linhas.find(l => !l.deOutro && l.responsavelUid)?.responsavelUid || (dev && teste ? 'teste-eu' : '');
+  const comTeste = dev && teste ? [...a.linhas, ...linhasDeTeste(meuUid)] : a.linhas;
+  const verResponsavel = a.verResponsavel || (dev && teste);
+  // o filtro de responsável (Vitor, 14/12/2026: "filtro aqui ta bem lixo para seniores e diretores, donos. Queria um filtro de
+  // responsavel"): quem vê a coluna Responsável escolhe uma ou várias pessoas (pelo uid da conta, nunca pelo nome) ou as sem
+  // responsável; no lugar do "Mostrar apenas as minhas", que vira o atalho "Só as minhas" dentro dele. Na URL (?resp=uid1,uid2)
+  const novaBarra = useNovidade('filtro-de-responsavel');
+  const comFiltroDeResponsavel = novaBarra && verResponsavel;
+  const temOpcaoApenasMinhas = novidade && verResponsavel && !comFiltroDeResponsavel;
   const apenasMinhas = temOpcaoApenasMinhas && a.params.get('apenas') === 'minhas';
-  const doSistema = (comAbas ? comTeste.filter(l => l.noSci === (sistema === 'sci')) : comTeste).filter(l => !apenasMinhas || !l.deOutro);
+  // o link antigo com "apenas as minhas" vira o filtro com a própria pessoa
+  const respDaUrl = (a.params.get('resp') || '').split(',').filter(Boolean);
+  const responsaveis = !comFiltroDeResponsavel ? [] : respDaUrl.length ? respDaUrl : a.params.get('apenas') === 'minhas' && meuUid ? [meuUid] : [];
+  const doResponsavel = (l: Linha) => !responsaveis.length || responsaveis.includes(l.responsavelUid || SEM_RESPONSAVEL);
+  const mudarResponsaveis = (lista: string[]) => {
+    const novo = new URLSearchParams(a.params);
+    novo.delete('apenas');
+    if (lista.length) novo.set('resp', lista.join(',')); else novo.delete('resp');
+    a.setParams(novo);
+  };
+  // ocultar empresas e fixar o filtro (10/12/2026): o sênior, o diretor e o dono, no Contábil; guardado na conta (filtroSalvo.ts)
+  const pessoal = useRepoPessoal();
+  const op = useOperador().operador;
+  // na barra nova o botão Filtro saiu (Vitor, 14/12/2026: "Deixa so o filtro de responsavel e situacao", "remove isso aqui"): sem
+  // ele, nada fica oculto e o filtro fixo não entra, para nenhuma empresa sumir sem ter como mostrar de novo. O que a pessoa
+  // guardou continua na conta (sem a novidade, volta como era)
+  const comFiltroSalvo = podeFiltrar(dep, op?.nivel) && !novaBarra;
+  const guardado = comFiltroSalvo ? pessoal.preferencia(PREFERENCIA_DO_FILTRO) : '';
+  // a mudança vale na hora; o banco confirma depois (sem internet, fica até sair da tela)
+  const [local, setLocal] = useState<FiltroSalvo | null>(null);
+  const filtroSalvo = local ?? lerFiltro(guardado);
+  const guardar = (f: FiltroSalvo) => {
+    setLocal(f);
+    pessoal.guardarPreferencia(PREFERENCIA_DO_FILTRO, escreverFiltro(f)).catch(() => { /* sem internet: vale até sair da tela */ });
+  };
+  const [verOcultas, setVerOcultas] = useState(false);
+  const ocultas = new Set(comFiltroSalvo ? filtroSalvo.ocultas : []);
+  // ao abrir sem filtro na URL, entra o filtro fixo (uma vez, quando a preferência chega do banco)
+  const fixoAplicado = useRef(false);
+  useEffect(() => {
+    if (fixoAplicado.current || !comFiltroSalvo || guardado === undefined) return;
+    fixoAplicado.current = true;
+    const novo = aplicarFixo(filtroSalvo, a.params);
+    if (novo) a.setParams(novo, { replace: true });
+  });
+  const daAba = (comAbas ? comTeste.filter(l => l.noSci === (sistema === 'sci')) : comTeste).filter(l => !apenasMinhas || !l.deOutro);
+  // as pessoas do filtro, com quantas empresas cada uma tem na aba (sem as ocultas, a não ser mostrando-as): a própria pessoa
+  // primeiro, as outras em ordem alfabética, e as sem responsável no fim
+  const contaveis = verOcultas || !comFiltroSalvo ? daAba : daAba.filter(l => !new Set(filtroSalvo.ocultas).has(l.chave));
+  const porPessoa = new Map<string, { uid: string; nome: string; quantas: number }>();
+  for (const l of contaveis) {
+    const uid = l.responsavelUid || SEM_RESPONSAVEL;
+    const p = porPessoa.get(uid) || { uid, nome: uid === SEM_RESPONSAVEL ? 'Sem responsável' : l.responsavelConta || l.responsavel, quantas: 0 };
+    p.quantas++;
+    porPessoa.set(uid, p);
+  }
+  // quem está no filtro e não tem empresa nesta aba continua no menu (com 0), para poder tirar
+  for (const uid of responsaveis) if (!porPessoa.has(uid)) porPessoa.set(uid, { uid, nome: uid === SEM_RESPONSAVEL ? 'Sem responsável' : comTeste.find(l => l.responsavelUid === uid)?.responsavelConta || 'Outra pessoa', quantas: 0 });
+  const pessoasDoFiltro = [...porPessoa.values()].filter(p => p.uid !== SEM_RESPONSAVEL)
+    .sort((x, y) => Number(y.uid === meuUid) - Number(x.uid === meuUid) || x.nome.localeCompare(y.nome, 'pt-BR'));
+  const semResponsavel = porPessoa.get(SEM_RESPONSAVEL) || null;
+  const doSistemaComOcultas = daAba.filter(doResponsavel);
+  const quantasOcultas = doSistemaComOcultas.filter(l => ocultas.has(l.chave)).length;
+  const doSistema = verOcultas ? doSistemaComOcultas : doSistemaComOcultas.filter(l => !ocultas.has(l.chave));
+  const nomeDoResponsavel = (uid: string) => uid === SEM_RESPONSAVEL ? 'sem responsável' : uid === meuUid ? 'as minhas' : (porPessoa.get(uid)?.nome || 'outra pessoa').split(' ')[0];
   const achadas = busca.trim() ? new Set(empresas.buscarEmpresas(doSistema.map(l => l.empresa), busca)) : null;
   const linhas = doSistema.filter(l => (!situacao || l.situacao === situacao) && (!achadas || achadas.has(l.empresa)));
   const comparar: Record<Coluna, (x: Linha, y: Linha) => number> = {
@@ -147,15 +218,49 @@ export function useMinhasEmpresas() {
     limparFiltros: () => { setBusca(''); a.mudar('situacao', ''); },
     carregando: a.carregando,
     /** a coluna Responsável, para o dono, o diretor e o sênior */
-    verResponsavel: a.verResponsavel || (dev && teste),
+    verResponsavel,
+    /** a barra nova (a novidade 'filtro-de-responsavel'): a busca à esquerda, sem o menu Situação (os números já filtram) */
+    novaBarra,
+    /** o filtro de responsável (quem vê a coluna Responsável, com a novidade) */
+    comFiltroDeResponsavel, responsaveis, meuUid,
+    pessoasDoFiltro, semResponsavel, totalDoFiltro: contaveis.length,
+    rotuloDoFiltroDeResponsavel: !responsaveis.length ? 'Responsável'
+      : responsaveis.length === 1 && responsaveis[0] === meuUid ? 'Só as minhas'
+      : responsaveis.length === 1 ? (responsaveis[0] === SEM_RESPONSAVEL ? 'Sem responsável' : (porPessoa.get(responsaveis[0])?.nome || 'Responsável').split(' ')[0])
+      : responsaveis.length + ' responsáveis',
+    /** marca ou desmarca uma pessoa (ou as sem responsável); o menu fica aberto para marcar várias */
+    alternarResponsavel: (uid: string) => mudarResponsaveis(responsaveis.includes(uid) ? responsaveis.filter(x => x !== uid) : [...responsaveis, uid]),
+    /** "Só as minhas": só a própria pessoa (de novo, todos) */
+    soAsMinhas: () => mudarResponsaveis(responsaveis.length === 1 && responsaveis[0] === meuUid ? [] : [meuUid]),
+    todosOsResponsaveis: () => mudarResponsaveis([]),
     /** o botão "Mostrar apenas as minhas" (só para quem vê empresas de outra pessoa) */
     temOpcaoApenasMinhas, apenasMinhas,
     alternarApenasMinhas: () => a.mudar('apenas', apenasMinhas ? '' : 'minhas'),
+    /** ocultar empresas e fixar o filtro (o sênior, o diretor e o dono, no Contábil) */
+    comFiltroSalvo,
+    alternarOculta: (chave: string) => guardar(alternarOculta(filtroSalvo, chave)),
+    quantasOcultas, verOcultas,
+    alternarVerOcultas: () => setVerOcultas(v => !v),
+    mostrarTodasAsOcultas: () => { guardar({ ...filtroSalvo, ocultas: [] }); setVerOcultas(false); },
+    temFiltroFixo: temFiltroFixo(filtroSalvo),
+    filtroEhOFixo: temFiltroFixo(filtroSalvo) && igualAoFixo(filtroSalvo, a.params),
+    temFiltroNaTela: Object.keys(filtroDaUrl(a.params)).length > 0,
+    descricaoDoFixo: descreverFiltro(filtroSalvo.fixo, s => SITUACOES.find(x => x.valor === s)?.rotulo || s, c => ROTULO_COLUNA[c as Coluna] || c, nomeDoResponsavel),
+    descricaoDaTela: descreverFiltro(filtroDaUrl(a.params), s => SITUACOES.find(x => x.valor === s)?.rotulo || s, c => ROTULO_COLUNA[c as Coluna] || c, nomeDoResponsavel),
+    fixarFiltro: () => guardar({ ...filtroSalvo, fixo: filtroDaUrl(a.params) }),
+    tirarFiltroFixo: () => guardar({ ...filtroSalvo, fixo: {} }),
+    aplicarFiltroFixo: () => {
+      const novo = new URLSearchParams(a.params);
+      for (const p of PARAMETROS_DO_FILTRO) novo.delete(p);
+      const comFixo = aplicarFixo(filtroSalvo, novo);
+      a.setParams(comFixo || novo);
+    },
     /** o ⚡ Dados de teste (modo desenvolvedor) */
     testeApenasMinhas: dev && novidade ? [{ rotulo: teste ? 'Tirar as empresas de teste' : 'Empresas de outro responsável', onClick: () => setTeste(v => !v) }] : [],
     // quando mexeram por último ("há 5 horas", "ontem"), e a data e hora completas para o título
     linhas: linhas.slice(0, LIMITE).map(l => ({
       ...l,
+      oculta: ocultas.has(l.chave),
       quando: l.ultimaVez ? t.quandoFoi(l.ultimaVez, new Date()) : '',
       quandoCompleto: l.ultimaVez ? new Date(l.ultimaVez).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '',
       porcentagem: t.porcentagemDe(l.concluidas, l.total),

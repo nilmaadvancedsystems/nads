@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ArquivoImportado, EmpresaExtrator, Lancamento } from '../tipos';
+import { empresaDoBanco, gravacao } from './banco';
 import { excluirMesesDoArquivo, relerExtrato, VERSAO_DO_LEITOR } from './importacao';
 
 const l = (data: string, valor: number): Lancamento => ({ data, valor, historico: 'H ' + data });
@@ -45,5 +46,17 @@ describe('excluir só o mês do arquivo', () => {
     expect(fev.leitor).toBe(VERSAO_DO_LEITOR);
     expect(fev.saldoAnterior).toBe(1600);
     expect(fev.saldosDoDia?.map(s => s.data)).toEqual(['2026-02-03']);
+  });
+  it('o mesmo razão guardado duas vezes: excluir o mês leva a cópia escondida junto, e ela não volta', () => {
+    const a: ArquivoImportado = { ...OUTRO, id: 'a', lancamentos: [l('2026-09-05', -200), l('2026-10-05', 300)] };
+    const noBanco = [a, { ...a, id: 'b' }, OUTRO];
+    const antes = empresaDoBanco('Teste', null, noBanco);
+    expect(antes.arquivos.map(x => x.id).sort()).toEqual(['a', 'y']);
+    const depois = excluirMesesDoArquivo(antes, 'a', ['2026-10'], agora);
+    const g = gravacao(antes, depois, noBanco);
+    expect(g.arquivos.map(x => x.id)).toEqual(['a|2026-09']);
+    expect(g.apagar).toEqual(['a', 'b']);
+    // importar outro arquivo não mexe nas cópias
+    expect(gravacao(antes, { ...antes, arquivos: [...antes.arquivos, { ...OUTRO, id: 'z' }] }, noBanco).apagar).toEqual([]);
   });
 });

@@ -11,6 +11,7 @@
 // Fase 3 (01/10/2026): antes de as metades chegarem, o contorno prateado do N se desenha (as metades pousam dentro dele).
 // A abertura inteira roda no primeiro acesso do dia; nas outras vezes a logo só acende, montada (quem abre o app
 // várias vezes ao dia não espera a mesma apresentação de novo).
+import { ArcoDeLuzes } from './natal';
 import { animate, createDrawable, createTimeline } from 'animejs';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ENTRAR, GAVETA, MOLA_VIVA, prefereMenosMovimento } from './animacao';
@@ -117,6 +118,8 @@ export function AberturaN({ vidro, inteira, rapida: soRapida }: { vidro?: boolea
   }
   return (
     <div ref={raiz} className={'abertura' + (anima ? ' anima' : '')} role="status" aria-label="Abrindo">
+      {/* o pisca-pisca de Natal por cima da logo (só com a classe natal; natal.tsx) */}
+      <ArcoDeLuzes />
       <div className="abertura-logo">
         <N className="abertura-logo-n" />
         <svg className="abertura-palavra" viewBox={VIEWBOX_NILMA} preserveAspectRatio="none" aria-hidden="true"><path fill="url(#nlRed)" fillRule="evenodd" d={CAMINHO_NILMA} /></svg>

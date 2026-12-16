@@ -109,6 +109,12 @@ async function limparEspelhosOrfaos(db, vivos, log, { so = null, lote = 20, paus
   return apagados;
 }
 
+// o cadastro que o ouvinte daqui já guarda, para os outros módulos do mesmo robô (09/12/2026, o WhatsApp: "ta lendo
+// cadastro"): null enquanto a primeira leitura não chegou (quem pergunta lê do banco)
+let cadastroOuvido = null;
+/** O documento do cadastro pelo código, sem ler o banco; undefined = o ouvinte não está pronto (leia do banco). */
+const cadastroDoCodigo = codigo => (cadastroOuvido ? cadastroOuvido.get(Number(codigo)) || null : undefined);
+
 function iniciarAreaDoCliente(db, log) {
   const espelhoDe = token => db.collection('areasCliente').doc(token);
   const core = lerDadosDoCore(log);
@@ -1202,6 +1208,7 @@ function iniciarAreaDoCliente(db, log) {
     }
     if (!primeiroCadastro) for (const ch of snap.docChanges()) tokensDaEmpresa(ch.doc.get('codigo')).forEach(t => fila.add(t));
     primeiroCadastro = false;
+    cadastroOuvido = cadastroPorCodigo;
     pronto('cadastro');
     agendar();
   }, log);
@@ -1731,4 +1738,4 @@ function iniciarAreaDoCliente(db, log) {
   log('Área do Cliente: ligado (espelho dos links, caixas de chamados e de envios)');
 }
 
-module.exports = { iniciarAreaDoCliente, limparEspelhosOrfaos, pastaDoCliente, salvarSemRepetir, ESCRITORIO };
+module.exports = { iniciarAreaDoCliente, limparEspelhosOrfaos, pastaDoCliente, salvarSemRepetir, cadastroDoCodigo, ESCRITORIO };

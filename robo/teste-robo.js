@@ -2,6 +2,8 @@
 // Rode antes de publicar qualquer mudança no robô:  node teste-robo.js
 // Não acessa Gmail nem Firestore: só as funções de detecção.
 const r = require('./download-attachments');
+// o texto do DUA do Espírito Santo como o arquivador lê o PDF (02/12/2026; dados fictícios: o CLIENTE SEIS EXEMPLO)
+const T_DUA_ES = require('fs').readFileSync(require('path').join(__dirname, 'teste-guia-dua-es.txt'), 'utf8');
 
 let falhas = 0, total = 0;
 function igual(nome, obtido, esperado) {
@@ -417,17 +419,20 @@ const lembretes = [{ texto: 'GFIP', dia: 5, quem: 'contabil' }, { texto: 'Boleto
 igual('só o que cai hoje', lb.lembretesDeHoje(lembretes, new Date(2026, 8, 7), semFeriado).map(l => l.texto), ['GFIP']);
 igual('dia sem lembrete devolve vazio', lb.lembretesDeHoje(lembretes, new Date(2026, 8, 10), semFeriado), []);
 
-// ---------- recado da página do cliente ----------
+// ---------- recado da página do cliente (vira tarefa do office boy; 30/11/2026) ----------
 const pp = require('./pedidos-do-portal');
-const solic = pp.solicitacaoDoPedido(
-  { assunto: 'segunda-via', texto: 'Perdi a guia do DAS de agosto' },
-  { id: 'c1', nome: 'PADARIA SAO JORGE LTDA', nomeFantasia: 'Padaria São Jorge' },
-  new Date('2026-09-20T12:00:00Z'));
-igual('recado vira solicitação com nome e texto', [solic.tipo, solic.status, solic.clienteId, solic.descricao],
-  ['documento', 'pendente', 'c1', 'Segunda via de guia — Padaria São Jorge: Perdi a guia do DAS de agosto']);
-igual('assunto desconhecido cai em "outro"', pp.solicitacaoDoPedido({ assunto: 'xxx', texto: 'oi' }, { nome: 'X' }).tipo, 'outro');
-igual('texto comprido é cortado em 400', pp.solicitacaoDoPedido({ assunto: 'duvida', texto: 'a'.repeat(500) }, { nome: 'X' }).descricao.length,
-  'Dúvida do cliente — X: '.length + 400);
+const Pp = require('./gerado/danfse');
+const ob = { uid: 'ob', nome: 'Joaquim' };
+const clienteDoRecado = { id: 'c1', nome: 'PADARIA SAO JORGE LTDA', nomeFantasia: 'Padaria São Jorge', codigoOrigem: '292', zona: 'Centro' };
+const rec = pp.tarefaDoPedido(Pp, { id: 'p1', assunto: 'segunda-via', texto: 'Perdi a guia do DAS de agosto' }, clienteDoRecado, ob, 41, new Date('2026-11-30T12:00:00Z'));
+igual('recado vira tarefa do office boy, com a empresa e o texto', [rec.id, rec.campos.numero, rec.campos.titulo, rec.campos.responsavel.uid, rec.campos.criadaPor.uid, rec.campos.clientes, rec.campos.pessoas],
+  ['recado-p1', 41, 'Segunda via de guia — Padaria São Jorge', 'ob', 'robo', [{ codigo: 292, nome: 'Padaria São Jorge' }], ['robo', 'ob']]);
+igual('o texto do cliente nos Detalhes', rec.campos.descricao, 'O cliente escreveu pela página dele: "Perdi a guia do DAS de agosto"');
+igual('segunda via não vai para a Rota', rec.parada, null);
+const busca = pp.tarefaDoPedido(Pp, { id: 'p2', assunto: 'buscar-documento', texto: 'Pode buscar o contrato' }, clienteDoRecado, ob, 42, new Date('2026-11-30T12:00:00Z'));
+igual('buscar documento vira também parada na Rota, ligada à tarefa', [busca.parada.clienteId, busca.parada.status, busca.parada.zona, busca.parada.tarefaId, busca.parada.tarefaNumero, busca.parada.itens[0].tipo, busca.parada.competencia],
+  ['c1', 'pendente', 'Centro', 'recado-p2', 42, 'Buscar: Buscar documento no cliente — Padaria São Jorge', '2026-11']);
+igual('o código do ERP vem de codigoOrigem; sem ele, nada', [pp.codigoDoCliente({ codigoOrigem: '292' }), pp.codigoDoCliente({ codigo: 7 }), pp.codigoDoCliente({ codigoOrigem: 'x' }), pp.codigoDoCliente({})], [292, 7, null, null]);
 
 // ---------- certidão, procuração e certificado vencendo ----------
 const pv = require('./papeis-vencendo');
@@ -1080,6 +1085,8 @@ igual('sem nome no assunto: não decide pelo nome', r.desempatarPorNome(fitos, '
   igual('DP: o e-mail do Cadastro do nads vale no lugar do Entregas', dp.paraQuem([{ contato: { email: ' Novo@Cliente.com ' } }], { email: 'velho@x.com' }), ['novo@cliente.com']);
   igual('DP: sem e-mail no nads, vão os do Entregas (sem repetir)', dp.paraQuem([{ contato: {} }], { email: 'a@x.com', emails: ['B@x.com', 'a@x.com'] }), ['a@x.com', 'b@x.com']);
   igual('DP: e-mail inválido não conta', dp.paraQuem([{ contato: { email: 'sem-arroba' } }], { email: 'ruim' }), []);
+  igual('DP: dois e-mails no mesmo campo (; ou ,) recebem os dois', dp.paraQuem([{ contato: { email: 'Um@Exemplo.com; dois@exemplo.com.br', outrosEmails: ['tres@exemplo.com, um@exemplo.com'] } }], {}), ['um@exemplo.com', 'dois@exemplo.com.br', 'tres@exemplo.com']);
+  igual('DP: os outros e-mails do Cadastro também recebem', dp.paraQuem([{ contato: { email: 'a@exemplo.com', outrosEmails: ['b@exemplo.com'] } }], {}), ['a@exemplo.com', 'b@exemplo.com']);
   // o lote do DP (28/10/2026): a leitura do arquivador, a escolha na revisão, os grupos e os valores
   const L = require('./lote-dp');
   igual('lote: o valor da guia vira número', [L.valorNumero('R$1234,56'), L.valorNumero('1.234,56'), L.valorNumero('')], [1234.56, 1234.56, null]);
@@ -1097,12 +1104,21 @@ igual('sem nome no assunto: não decide pelo nome', r.desempatarPorNome(fitos, '
   const gL = L.grupos(lote, pastaL);
   igual('lote: um grupo por cliente e competência; o fora e o não identificado ficam de fora', [[...gL.porChave.keys()], gL.fora.map(a => a.nome)], [['191_2026-10'], ['x.pdf', 'sem.pdf']]);
   igual('lote: o escolhido à mão vai para a pasta do DP do mês, com o nome original', gL.porChave.get('191_2026-10')[2].vai.destino.join('/'), '2026/191 - PEDRO/DEPARTAMENTO PESSOAL/10/FOLHA');
+  // a via escolhida na revisão (08/12/2026): não muda o arquivo, e escolhas diferentes vão por e-mail
+  const soVia = { nome: 'p.pdf', leitura: { cliente: 191, tipo: '', competencia: '2026-10', nomeFinal: 'n.pdf', destino: ['2026', 'x'] }, escolha: { via: 'whatsapp' } };
+  igual('lote: a escolha só da via não muda o arquivo', L.doArquivo(soVia, pastaL), L.doArquivo(Object.assign({}, soVia, { escolha: null }), pastaL));
+  igual('lote: a via do cliente', [[soVia, {}], [soVia, { escolha: { via: 'email' } }], [{}, { escolha: null }]].map(L.viaDoGrupo), ['whatsapp', 'email', '']);
   igual('lote: os valores do mês (FGTS e DARF do INSS)', L.valoresDoGrupo(gL.porChave.get('191_2026-10')), { fgts: 129.68, darf: 165.33 });
 }
 
 // ---------- Fiscal › Enviar guias (03/11/2026): a leitura da guia, a coluna do Relatório e a linha depois do envio ----------
 {
   const F = require('./lote-fiscal');
+  // o lote que o robô deixou no meio ao reiniciar (03/12/2026): a leitura volta à fila; o disparo não se repete sozinho
+  igual('DP: o disparo interrompido aponta o histórico do DP', require('./lote-dp').depoisDeReiniciar('disparando', 'x', 'no histórico de envios do DP').erro.includes('histórico de envios do DP'), true);
+  igual('Guias: a leitura interrompida volta para a fila', F.depoisDeReiniciar('lendo', 'x'), { status: 'pendente' });
+  igual('Guias: o disparo interrompido vira erro, sem repetir', [F.depoisDeReiniciar('disparando', 'x').status, /Enviados/.test(F.depoisDeReiniciar('disparando', 'x').erro)], ['erro', true]);
+  igual('Guias: o lote parado esperando a pessoa fica como está', ['enviando', 'lido', 'disparar', 'erro'].map(s => F.depoisDeReiniciar(s, 'x')), [null, null, null, null]);
   const R = require('./arquivador-regras');
   const darf = R.norm('DOCUMENTO DE ARRECADAÇÃO DE RECEITAS FEDERAIS\nPeríodo de Apuração 30/09/2026\nCódigo da Receita 8109\nData de Vencimento 24/10/2026\nValor Total do Documento 1.234,56');
   const g = F.camposDaGuiaFiscal('DARF', darf);
@@ -1114,6 +1130,24 @@ igual('sem nome no assunto: não decide pelo nome', r.desempatarPorNome(fitos, '
     const u = 'HISTORICO ORGAO: SECRET EST FAZENDA-DAE ON LINE RECEITA: 0327-7 ICMS REC.ANTECIPADO-INDUSTRIA PERIODO REF. DOC. ORIGEM VENCIMENTO VALOR MULTA JUROS TOTAL 01 A 31/10/2026 3417 21/12/2026 344.12 0.00 0.00 344.12\n\nSECRETARIA DE ESTADO DE FAZENDA DE MINAS GERAIS\n\nDOCUMENTO DE ARRECADACAO ESTADUAL - DAE\n\nMES ANO DE REFERENCIA 10 / 2026\n';
     const g = F.camposDaGuiaFiscal('DAE', u);
     igual('fiscal: a receita do DAE do SIARE', [g.receita, g.tributo, F.colunaDaGuia('sn', 'DAE', g.tributo, g.parcelamento, g.receita)], ['0327-7 ICMS REC.ANTECIPADO-INDUSTRIA', 'ICMS', 'icms-ant']);
+  }
+  {
+    // 02/12/2026 (feedback DKEWGG: "Valor de ICMS não esta aparecendo!"): o DUA do Espírito Santo da Antecipação ICMS-ES (dados fictícios, o layout
+    // do PDF como o arquivador lê): é DAE, o valor no "Total", o vencimento, a referência e o "Serviço" como receita → coluna Antec.
+    const u = R.norm(T_DUA_ES);
+    igual('fiscal: o DUA do ES é DAE', R.REGRAS_PDF.find(r => r.re.test(u)).tipo, 'DAE');
+    const g = F.camposDaGuiaFiscal('DAE', u);
+    igual('fiscal: o DUA do ES (valor, vencimento, referência, receita e a coluna Antec. do Simples)', [g.tributo, g.valor, g.vencimento, g.competencia, g.receita, F.colunaDaGuia('sn', 'DAE', g.tributo, g.parcelamento, g.receita)], ['ICMS', 'R$1591,10', '10-01-2027', { mes: 11, ano: 2026 }, 'ICMS - ANTECIPACAO PARCIAL', 'icms-ant']);
+    // o DAE consolidado de Minas (várias notas; 02/12/2026, o da 492): a receita em cada linha da tabela, sem o "Receita:". A mesma em todas → a coluna dela
+    const consolidado = linhas => R.norm('DOCUMENTO DE ARRECADAÇÃO ESTADUAL - DAE\nHistórico: DAE CONSOLIDADO\nÓrgão: SECRET EST FAZENDA-DAE ON LINE\nNº do DAE      Receita                                   Período Ref.     Doc. Origem                  Valor        Multa        Juros        Total\n' + linhas.join('\n') + '\nTOTAL:          100.00         0.00         0.00       100.00\n');
+    const l1 = '00000000001-01 0326-9 ICMS REC.ANTECIPADO-COMERCIO       01 a 30/11/2026  1001                       60.00         0.00         0.00       60.00';
+    const l2 = '00000000002-02 0326-9 ICMS REC.ANTECIPADO-COMERCIO       01 a 30/11/2026  1002                       40.00         0.00         0.00       40.00';
+    const cIgual = F.camposDaGuiaFiscal('DAE', consolidado([l1, l2]));
+    igual('fiscal: o DAE consolidado com a mesma receita nas linhas: a coluna Antec.', [cIgual.receita, F.colunaDaGuia('sn', 'DAE', cIgual.tributo, cIgual.parcelamento, cIgual.receita)], ['0326-9 ICMS REC.ANTECIPADO-COMERCIO', 'icms-ant']);
+    const cDif = F.camposDaGuiaFiscal('DAE', consolidado([l1, l2.replace('0326-9 ICMS REC.ANTECIPADO-COMERCIO', '0317-8 ICMS DIFERENCA DE ALIQUOTA')]));
+    igual('fiscal: o DAE consolidado com receitas diferentes não escolhe a coluna', cDif.receita, '');
+    // o "Serviço" só vale no DUA: num DAE de Minas sem receita, continua sem coluna
+    igual('fiscal: o "Serviço" não vira receita fora do DUA', F.camposDaGuiaFiscal('DAE', R.norm('DOCUMENTO DE ARRECADACAO ESTADUAL - DAE\nServiço\nICMS - Antecipação Parcial\nTOTAL\n10,00')).receita, '');
   }
   {
     // 05/11/2026 (o lote da 356 e da 444): o DAE do ICMS normal sem o "Doc. Origem" no Histórico, como o arquivador lê o PDF

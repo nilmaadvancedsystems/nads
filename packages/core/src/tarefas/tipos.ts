@@ -174,6 +174,11 @@ export interface Execucao {
    * voltar nela"): quem, quando (ISO) e por qual etapa. O histórico inteiro fica nos eventos (tipo 'reaberta').
    */
   rotinaReaberta?: ReaberturaDaRotina;
+  /**
+   * as cobranças da REINF do mês (só na execução do DP; Vitor, 14/12/2026: "o cara do dp quer cobrar"), por id: quem cobrou e
+   * o responsável fiscal cobrado, pelo login (reinf/cobrancaDaReinf.ts)
+   */
+  cobrancasReinf?: Record<string, import('./reinf/cobrancaDaReinf').CobrancaDaReinf>;
 }
 
 /** Quem reabriu a rotina concluída, quando (ISO) e em qual etapa. */
@@ -184,7 +189,7 @@ export interface ReaberturaDaRotina {
 }
 
 export type TipoEvento = 'inicio' | 'feita' | 'dispensada' | 'interrompida' | 'verificacao-falhou' | 'sem-movimento' | 'com-movimento' | 'reaberta'
-  | 'periodo' | 'periodo-encerrado' | 'adicionada' | 'retirada' | 'valor';
+  | 'periodo' | 'periodo-encerrado' | 'adicionada' | 'retirada' | 'valor' | 'cobranca';
 
 /** O que aconteceu, quando e com quem (para produtividade e análise das objeções). */
 export interface Evento {

@@ -125,8 +125,12 @@ const XMLS_POR_SEGUNDO = 12;
  * aoAndar(texto, fracao): fracao vai de 0 a 1 ao longo do download. Cada tipo pesa o que a contagem espera dele
  * (esperado: { 'NF-e': 300 … }); enquanto o .zip não chega, a parte dele anda sozinha devagarinho, sem chegar ao fim.
  */
-async function xmlsPeloPortal(doc, competencia, aoAndar, lerZip, soTipos, esperado, reaproveitar) {
+async function xmlsPeloPortal(doc, competencia, aoAndar, lerZip, soTipos, esperado, reaproveitar, opcoes) {
   doc = soDigitos(doc);
+  // opcoes (para os testes): cookies e zipDoPeriodo no lugar dos de verdade, e as esperas entre as tentativas
+  const cookiesDoPortal_ = (opcoes && opcoes.cookies) || cookiesDoPortal;
+  const zipDoPeriodo_ = (opcoes && opcoes.zipDoPeriodo) || zipDoPeriodo;
+  const ESPERAS = (opcoes && opcoes.esperas) || [5000, 15000, 30000];
   const andar = (t, f) => (aoAndar ? aoAndar(t, Math.max(0, Math.min(1, f))) : undefined);
   const arquivos = new Map();
   const resumo = { emitidas: [], recebidas: [] };
@@ -147,7 +151,7 @@ async function xmlsPeloPortal(doc, competencia, aoAndar, lerZip, soTipos, espera
   };
   const tipos = TIPOS.filter(([nome]) => !soTipos || soTipos.includes(nome));
   await andar('Entrando no portal do SIEG', 0);
-  let cookie = await cookiesDoPortal();
+  let cookie = await cookiesDoPortal_();
   // o peso de cada tipo: as notas esperadas (com os eventos, uns 20% a mais) e um mínimo (o pedido sem nota leva ~1 s)
   const peso = nome => Math.max(3, ((esperado && esperado[nome]) || 0) * 1.2);
   const total = tipos.reduce((t, [nome]) => t + peso(nome), 0) || 1;
@@ -173,6 +177,10 @@ async function xmlsPeloPortal(doc, competencia, aoAndar, lerZip, soTipos, espera
     for (const t of (r && r.tipos) || []) if (cancelar.has(t) && andamento.get(t) < 1) { doDrive.add(t); cancelar.get(t).abort(); }
     xmlsDoDrive = ((r && r.xmls) || []).filter(x => doDrive.has(sx.tipoDeNota(x)));
   }).catch(() => {});
+  // os tipos que o portal não deu (01/12/2026, a 450 de 11/2026: "as notas de serviço do SIEG não vieram"): antes, um tipo com
+  // erro derrubava o portal inteiro e o mês todo ia pela API, que não entrega a NFS-e recebida (a 450 contou 2 e baixou 0; a
+  // 474, 3 e 0). Agora o que o portal trouxe fica e só os tipos que falharam vão pela API (o sieg.js)
+  const falhas = new Map();
   try {
     const baixar = async ([nome, tipo]) => {
       const sinal = cancelar.get(nome).signal;
@@ -183,27 +191,29 @@ async function xmlsPeloPortal(doc, competencia, aoAndar, lerZip, soTipos, espera
         // (03/11/2026: no NILMA-SERVER, o 183 falhou uma vez em 33 s e foi pela API; o mesmo mês, refeito, deu em 8 s)
         // 04/11/2026: à tarde o servidor deu "Connect Timeout" (10 s para conectar em app.sieg.com) várias vezes, e cada
         // queda na API custou ~14 min (4.413 XMLs da 66 para achar 35 novos). Agora são até 3 novas tentativas, com 5, 15
-        // e 30 s de folga, antes de desistir do portal
+        // e 30 s de folga, antes de desistir do portal. Desde 01/12/2026 também o portal fora do ar por instantes (5xx) e a
+        // resposta sem o .zip
+        const deNovo = err => (err instanceof TypeError && /fetch failed/i.test(err.message)) || /respondeu 5\d\d/.test(err.message) || err.message.startsWith(SEM_NADA);
         const doPortal = async c => {
-          for (const espera of [5000, 15000, 30000]) {
-            try { return await zipDoPeriodo(c, doc, tipo, competencia, sinal); }
+          for (const espera of ESPERAS) {
+            try { return await zipDoPeriodo_(c, doc, tipo, competencia, sinal); }
             catch (err) {
-              if (sinal.aborted || !(err instanceof TypeError) || !/fetch failed/i.test(err.message)) throw err;
+              if (sinal.aborted || !deNovo(err)) throw err;
               await new Promise(r => setTimeout(r, espera));
             }
           }
-          return zipDoPeriodo(c, doc, tipo, competencia, sinal);
+          return zipDoPeriodo_(c, doc, tipo, competencia, sinal);
         };
         try { zip = await doPortal(usada); }
         catch (err) {
           if (sinal.aborted) return;
           // a sessão guardada venceu: pega a do perfil (o Chrome) e tenta uma vez mais
           if (!err.message.startsWith(SEM_LOGIN)) throw err;
-          cookie = await cookiesDoPortal(true, usada);
+          cookie = await cookiesDoPortal_(true, usada);
           zip = await doPortal(cookie);
         }
         if (zip && !doDrive.has(nome)) juntar(lerZip(zip));
-      } catch (err) { if (!sinal.aborted) throw err; }
+      } catch (err) { if (!sinal.aborted) falhas.set(nome, err); }
       finally { andamento.set(nome, 1); andar(texto(), somar()); }
     };
     // sem esperar a conferência (31/10/2026: "Quero que melhore a velocidade do sieg"): ela só serve enquanto algum tipo
@@ -212,10 +222,15 @@ async function xmlsPeloPortal(doc, competencia, aoAndar, lerZip, soTipos, espera
     // da API (2 s num dia bom; em 31/10 às 6:31, 2 minutos sem resposta)
     await Promise.all(tipos.map(baixar));
   } finally { clearInterval(relogio); }
+  // nenhum tipo deu: o portal não serve (sem login, 404 do cliente...) e o erro sobe, como antes (o sieg.js vai pela API)
+  if (falhas.size && falhas.size === tipos.length) throw falhas.values().next().value;
   if (xmlsDoDrive.length) juntar(xmlsDoDrive);
   await andar('Baixados ' + arquivos.size + ' XMLs', 1);
   sx.marcarCanceladas(resumo, canceladas);
-  return { arquivos: [...arquivos].map(([nome, xml]) => ({ nome, xml })), resumo, contagem, doDrive: xmlsDoDrive.length, tiposDoDrive: [...doDrive] };
+  return {
+    arquivos: [...arquivos].map(([nome, xml]) => ({ nome, xml })), resumo, contagem, doDrive: xmlsDoDrive.length, tiposDoDrive: [...doDrive],
+    tiposQueFalharam: [...falhas.keys()], falhasDoPortal: [...falhas].map(([nome, err]) => nome + ': ' + String((err && err.message) || err).slice(0, 120)),
+  };
 }
 
 /**

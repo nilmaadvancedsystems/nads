@@ -11,6 +11,7 @@ import type { tarefas } from '@nads/core';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { ValorEditavel } from '../../financeiro/partes/ValorEditavel';
 import { EmpresaDaBarra } from '../partes/EmpresaDaBarra';
+import { ListaDasEmpresas } from '../partes/ListaDasEmpresas';
 import { VerANota } from '../partes/VerANota';
 import { useRateioDeFrete, type VmRateioDeFrete } from './useRateioDeFrete';
 
@@ -31,7 +32,7 @@ export function RateioDeFrete() {
         {!doCte && <button type="button" className="btn btn-ghost" onClick={vm.voltarAsNotas}><Icone nome="chevronLeft" width={16} height={16} />Voltar aos CT-e do SIEG</button>}
         {doCte && (
           <>
-            <EmpresaDaBarra vm={vm} id="rateio-empresas" />
+            <EmpresaDaBarra vm={vm} id="rateio-empresas" comLista />
             <SeletorMes valor={vm.competencia} onMudar={vm.setCompetencia} rotulo="Competência" />
           </>
         )}
@@ -44,7 +45,7 @@ export function RateioDeFrete() {
       {vm.exemplos && doCte && <p className="hint fc-exemplo">Dados de exemplo: o CT-e T701 leva a NF-e T502, com os números da planilha.</p>}
 
       {!doCte ? <Digitar vm={vm} />
-        : !vm.empresa ? <div className="card fc-cartao"><Vazio icone="caminhao" titulo="Escolha a empresa" texto="Depois o mês e o CT-e: o valor dele vai para as notas que ele transporta." /></div>
+        : !vm.empresa ? <ListaDasEmpresas empresas={vm.paraEscolher} busca={vm.busca} escolher={vm.escolher} dica="clique para escolher o CT-e" />
         : vm.carregando ? <Esqueleto linhas={6} />
         : !vm.quantosCtes ? (
           <div className="card fc-cartao">

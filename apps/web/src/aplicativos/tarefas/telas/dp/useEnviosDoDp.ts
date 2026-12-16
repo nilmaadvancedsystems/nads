@@ -86,6 +86,8 @@ export function useEnviosDoDp() {
   const emailsDe = new Map(clientesDoEntregas.lista.map(c => [c.codigo, [...new Set([c.email, ...c.emails].filter(Boolean))]]));
   const porNome = new Map(execucoes.map(e => [e.empresa, e]));
 
+  // o WhatsApp do DP (a chave documentosDp): ligado, quem tem Entrega = WhatsApp vai só por ele (30/11/2026)
+  const whatsapp = repo.whatsappDoDp();
   const comTirados = doDp.clientes
     // os clientes com alguma obrigação do DP no mês (os mesmos das Obrigações)
     .filter(c => c.obrigacoes.length > 0)
@@ -113,11 +115,13 @@ export function useEnviosDoDp() {
       const escolhidos = desmarcados ? arquivos.filter(a => !desmarcados.has(a.id)) : arquivos;
       return {
         codigo: c.codigo, nome: c.nomeNaTela, responsavel: nomeDe(c.responsavel), arquivos, arquivosFora, tirado: !!tirado?.tudo, escolhidos, emails, origemDoEmail, emailDoCadastro: doCadastro, emailsDoEntregas: doEntregas, envio, jaEnviados,
-        situacao: situacaoDoEnvio(envio, arquivos.length, emails.length, jaEnviados.completo), ex: porNome.get(c.nomeNaTela) || null,
+        situacao: situacaoDoEnvio(envio, arquivos.length, emails.length || (whatsapp.ligado && /whats/i.test(c.entrega || '') ? 1 : 0), jaEnviados.completo), ex: porNome.get(c.nomeNaTela) || null,
+        // a Entrega = WhatsApp (30/11/2026): com a chave ligada, vai só pelo WhatsApp (o e-mail não importa)
+        soWhatsapp: whatsapp.ligado && /whats/i.test(c.entrega || ''),
       };
     })
     // marcar para o lote: tem arquivo e e-mail e não está com o robô
-    .map(l => ({ ...l, podeMarcar: l.arquivos.length > 0 && l.emails.length > 0 && l.situacao !== 'fila' && l.situacao !== 'enviando' }))
+    .map(l => ({ ...l, podeMarcar: l.arquivos.length > 0 && (l.emails.length > 0 || l.soWhatsapp) && l.situacao !== 'fila' && l.situacao !== 'enviando' }))
     .sort((a, b) => a.codigo - b.codigo);
   type Linha = (typeof comTirados)[number];
   // o cliente tirado sai da lista (e do lote, do progresso e da contagem); fica no cartão Fora da lista, para pôr de volta
@@ -157,13 +161,14 @@ export function useEnviosDoDp() {
     if (!arquivos.length) return;
     await repo.enviar({ codigo: l.codigo, empresa: l.nome, competencia, arquivos: arquivos.map(a => a.id) });
   }
-  const podeEnviar = (l: Linha) => l.emails.length > 0 && l.situacao !== 'fila' && l.situacao !== 'enviando';
+  const podeEnviar = (l: Linha) => (l.emails.length > 0 || l.soWhatsapp) && l.situacao !== 'fila' && l.situacao !== 'enviando';
   /** um lote (os prontos ou os marcados), depois de confirmar: são e-mails para muitos clientes de uma vez */
   async function enviarLote(lote: readonly Linha[], depois?: () => void) {
     if (enviandoTodos || !lote.length) return;
     const ok = await modal({
       icone: 'envelope', titulo: 'Enviar para ' + lote.length + (lote.length === 1 ? ' cliente?' : ' clientes?'),
-      texto: 'Cada cliente recebe, no e-mail do cadastro, os documentos do DP de ' + t.rotuloCompetencia(competencia) + ' que estão na pasta dele.',
+      texto: 'Cada cliente recebe, no e-mail do cadastro, os documentos do DP de ' + t.rotuloCompetencia(competencia) + ' que estão na pasta dele' +
+        (whatsapp.ligado ? '; quem tem Entrega = WhatsApp recebe os PDFs pelo WhatsApp (no limite do chip, o resto sai depois, sozinho).' : '.'),
       botoes: [{ rotulo: 'Enviar', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
     });
     if (!ok) return;

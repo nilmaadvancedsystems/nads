@@ -19,6 +19,7 @@ import { guardar, guardarPedido } from '../../../comum/modoDesenvolvedor';
 import { bancoDoEntregas } from './entregas.firestore';
 import type { ModeloDoEnvio } from './enviosDp';
 import { arquivoDoBanco, loteDoBanco } from './loteDp.firestore';
+import { estaMandando, mandandoOLote } from './loteParado';
 import { guiasDoDocumento, viaDaGuia, type EnvioDasGuias, type GuiaDoLote, type LoteFiscal, type RepoLoteFiscal, type ResultadoDoLoteFiscal } from './loteFiscal';
 
 // a trava do modo desenvolvedor (comum/modoDesenvolvedor.ts): com o modo ligado, só ver — nada é gravado
@@ -113,7 +114,9 @@ export function criarLoteFiscalFirestore(quem: () => e.Quem | null): RepoLoteFis
     async subir(grupo, lista, andamento) {
       const q = quem();
       if (!q) throw new Error('Sem login.');
-      const ref = await addDoc(collection(db, 'lotesFiscal'), { status: 'enviando', grupo, criadoEm: new Date().toISOString(), criadoPor: q.nome, criadoPorUid: q.uid, total: lista.length });
+      const ref = doc(collection(db, 'lotesFiscal'));
+      return mandandoOLote(ref.id, async () => {
+      await setDoc(ref, { status: 'enviando', grupo, criadoEm: new Date().toISOString(), criadoPor: q.nome, criadoPorUid: q.uid, total: lista.length });
       for (let k = 0; k < lista.length; k++) {
         const a = lista[k];
         const partes = e.partesDoArquivo(a.bytes);
@@ -125,6 +128,7 @@ export function criarLoteFiscalFirestore(quem: () => e.Quem | null): RepoLoteFis
       }
       await updateDoc(ref, { status: 'pendente' });
       return ref.id;
+      });
     },
     async adicionar(lote, lista, andamento) {
       if (!quem()) throw new Error('Sem login.');
@@ -132,6 +136,7 @@ export function criarLoteFiscalFirestore(quem: () => e.Quem | null): RepoLoteFis
       // as novas continuam a numeração; o lote volta a "enviando" (a regra só deixa do lido, aumentando o total)
       const antes = await getDocs(collection(ref, 'arquivos'));
       const inicio = antes.docs.reduce((n, x) => Math.max(n, Number(x.id) + 1), 0);
+      return mandandoOLote(lote, async () => {
       await updateDoc(ref, { status: 'enviando', total: antes.size + lista.length });
       for (let k = 0; k < lista.length; k++) {
         const a = lista[k];
@@ -144,6 +149,14 @@ export function criarLoteFiscalFirestore(quem: () => e.Quem | null): RepoLoteFis
       }
       await updateDoc(ref, { status: 'pendente' });
       return lista.map((_, k) => String(inicio + k));
+      });
+    },
+    enviandoAqui: estaMandando,
+    async seguirComAsQueChegaram(lote) {
+      await updateDoc(doc(db, 'lotesFiscal', lote), { status: 'pendente' });
+    },
+    async lerDeNovo(lote) {
+      await updateDoc(doc(db, 'lotesFiscal', lote), { status: 'pendente' });
     },
     async escolher(lote, arquivo, escolha) {
       // sem a coluna, o campo não vai (o Firestore não aceita undefined): vale a do leitor

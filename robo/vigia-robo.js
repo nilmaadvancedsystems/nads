@@ -48,9 +48,7 @@ const SO_VER_RESUMO = args.includes('--ver-resumo');   // imprime o resumo de ho
 // este sai com código 3.
 const fs = require('fs');
 const TRAVA = path.join(__dirname, 'vigia.lock');
-function processoVivo(pid) {
-  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
-}
+const processoVivo = require('./trava').roboVivo;
 if (!SO_VER_RESUMO) try {
   const pidAntigo = parseInt(fs.readFileSync(TRAVA, 'utf8'), 10);
   if (pidAntigo && pidAntigo !== process.pid && processoVivo(pidAntigo)) {
@@ -72,6 +70,9 @@ const fila = db.collection('solicitacoesEmail');
 const HORA_DO_RESUMO = 18;              // o resumo do dia sai a partir das 18h
 const DIAS_NA_FILA = 30;                // pedido terminado some da fila depois disso
 const ALERTA_A_CADA_H = 6;              // no máximo um alerta de erro a cada 6h
+// os e-mails do vigia para o escritório (09/12/2026, o dono: "quero que o robo pare de mandar relatorio no gmail"): o resumo do
+// dia, o da semana e os alertas de erro não saem mais; o erro continua na tela do Robô do Gmail. Para voltar, troque para true.
+const AVISOS_POR_EMAIL = false;
 
 const agora = () => new Date().toISOString();
 const log = (...m) => console.log(new Date().toLocaleString('pt-BR'), ...m);
@@ -332,7 +333,7 @@ async function atenderLote(p) {
 // o e-mail do outro), em grupos de MAX_CCO. Só admin pede (regras do banco);
 // aqui confere de novo pelo cadastro de quem pediu. O arquivo chega em
 // pedaços base64 em solicitacoesEmail/{id}/partes/{n} e é apagado depois.
-const TIPOS_DE_ANEXO = /^(application\/pdf|image\/(jpeg|png)|application\/(msword|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet))|application\/vnd\.ms-excel|text\/(plain|csv))$/;
+const TIPOS_DE_ANEXO = /^(application\/pdf|image\/(jpeg|png)|application\/(msword|vnd\.openxmlformats-officedocument\.(wordprocessingml\.document|spreadsheetml\.sheet))|application\/vnd\.ms-excel|text\/(plain|csv)|audio\/(mp4|mpeg)|video\/mp4)$/;
 const MAX_ANEXO = 5 * 1024 * 1024;
 // o arquivo que a tela subiu em pedaços (solicitacoesEmail/{id}/partes/{n})
 async function lerAnexoDasPartes(p, ref) {
@@ -419,6 +420,25 @@ async function atenderCartaBalanco(p) {
     },
   });
   auditoria('carta_balanco', (p.teste ? 'teste · ' : '') + r.empresa + ' (' + p.codigo + ') · ' + p.ano + ' · para ' + r.para.join(', '), p);
+  return r;
+}
+
+// O checklist do mês pedido na tela (02/12/2026, Fiscal › Cartas › Checklist do mês, o botão Mandar agora): pela caixa do
+// Fiscal, como a carta; a conferência em cartas-fiscal.js (atenderChecklistNaHora)
+async function atenderChecklistNaHora(p) {
+  const envio = await envioDoSetor('fiscal');
+  if (!dentroDoLimite(1, envio.caixa)) throw new Error('limite de ' + MAX_ENVIOS_POR_HORA + ' envios por hora atingido; tente mais tarde');
+  const cfg = await configDaCobranca('fiscal');
+  const r = await require('./cartas-fiscal').atenderChecklistNaHora(p, {
+    db, agora: () => Date.now(), de: envio.de, assinatura: cfg.assinatura || 'Nilma Contabilidade',
+    clientesAtivos: () => require('./clientes-cache').clientesAtivos(db, m => log(m)),
+    enviar: async dados => {
+      const id = await enviar(Object.assign({}, dados, envio.respostas ? { respostasPara: envio.respostas } : {}), envio.caixa);
+      enviosDa(envio.caixa).push(Date.now());
+      return id;
+    },
+  });
+  auditoria('checklist_mensal', r.empresa + ' (' + p.codigo + ') · ' + p.competencia + ' · para ' + r.para.join(', '), p);
   return r;
 }
 
@@ -758,6 +778,7 @@ async function destinoDosAvisos() {
 async function alertar(titulo, detalhe) {
   try {
     if (/gmail-auth\.js/.test(detalhe)) return;
+    if (!AVISOS_POR_EMAIL) { log('alerta sem e-mail (desligado):', titulo); return; }
     const { estado, para } = await destinoDosAvisos();
     const ultimo = estado.ultimoAlertaEm ? Date.parse(estado.ultimoAlertaEm) : 0;
     if (Date.now() - ultimo < ALERTA_A_CADA_H * 36e5) { log('alerta segurado (já foi um há menos de ' + ALERTA_A_CADA_H + 'h):', titulo); return; }
@@ -877,7 +898,7 @@ async function montarResumo(hoje) {
 let resumindo = false;
 let resumoFeitoNoDia = '';   // na memória: sem isto eram até 360 leituras por noite só pra ouvir "já foi"
 async function talvezMandarResumo() {
-  if (resumindo || new Date().getHours() < HORA_DO_RESUMO || resumoFeitoNoDia === hojeLocal()) return;
+  if (!AVISOS_POR_EMAIL || resumindo || new Date().getHours() < HORA_DO_RESUMO || resumoFeitoNoDia === hojeLocal()) return;
   resumindo = true;
   try {
     const hoje = hojeLocal();
@@ -912,6 +933,7 @@ let ocupado = false;
 // Falha de rede no meio da fila não gera novo aviso do Firestore: sem isto o
 // pedido ficava "na fila" até alguém fazer outro.
 let filaFalhou = false;
+let filaEsperando = false;
 async function atenderFila() {
   if (ocupado) return;
   ocupado = true;
@@ -920,7 +942,11 @@ async function atenderFila() {
   try {
     for (;;) {
       const snap = await fila.where('status', '==', 'pendente').get();
-      const pendentes = snap.docs.filter(d => d.data().tipo !== 'cancelar').sort((a, b) => String(a.data().criadoEm).localeCompare(String(b.data().criadoEm)));
+      // o pedido que espera o limite do chip (esperarAte, 30/11/2026) fica para depois: o relógio de 1 min passa de novo
+      const agoraMs = Date.now();
+      const esperando = snap.docs.filter(d => d.data().esperarAte && Date.parse(d.data().esperarAte) > agoraMs);
+      filaEsperando = esperando.length > 0;
+      const pendentes = snap.docs.filter(d => d.data().tipo !== 'cancelar' && !esperando.includes(d)).sort((a, b) => String(a.data().criadoEm).localeCompare(String(b.data().criadoEm)));
       if (!pendentes.length) break;
       const doc = pendentes[0];
       const p = doc.data();
@@ -942,9 +968,13 @@ async function atenderFila() {
         whatsapp: 'WhatsApp para ' + (p.clienteNome || p.para || 'um cliente'),
         'whatsapp-conectar': 'Conectando o WhatsApp',
         'whatsapp-desconectar': 'Desconectando o WhatsApp',
+        'whatsapp-acao': 'Uma ação na conversa do WhatsApp',
+        'whatsapp-arquivo': 'Um arquivo da conversa do WhatsApp',
+        'whatsapp-ia': 'A IA responde um cliente no WhatsApp',
         'whatsapp-simulacao': 'Simulação do WhatsApp (nada é mandado)',
         'whatsapp-cobranca': 'Cobrança de documentos pelo WhatsApp' + (p.empresa ? ' para ' + p.empresa : ''),
         cartaBalanco: 'Carta de balanço ' + (p.teste ? '(teste) ' : '') + 'para ' + (p.empresa || 'o cliente ' + (p.codigo || '')),
+        checklistMensal: 'Checklist do mês para ' + (p.empresa || 'o cliente ' + (p.codigo || '')),
         rhnet: 'RH NET (' + (p.acao || '?') + ') da empresa ' + (p.codigo || '?'),
       }[p.tipo] || 'Pedido da tela';
       atendeuAlgum = true;
@@ -981,15 +1011,22 @@ async function atenderFila() {
         else if (p.tipo === 'whatsapp-conectar' || p.tipo === 'whatsapp-desconectar') resultado = await require('./whatsapp').atenderComando(p);
         // o simulador da Central (30/11/2026): o autoatendimento de verdade, sem mandar nada; a resposta volta no pedido
         else if (p.tipo === 'whatsapp-simulacao') resultado = await require('./whatsapp').atenderSimulacao(p, doc.ref);
+        else if (p.tipo === 'whatsapp-acao') resultado = await require('./whatsapp').atenderAcao(p);
+        // o Baixar da conversa (08/12/2026)
+        else if (p.tipo === 'whatsapp-arquivo') resultado = await require('./whatsapp').atenderArquivo(p);
+        // a pessoa passou a pergunta do cliente para a IA, no balão do nads (08/12/2026)
+        else if (p.tipo === 'whatsapp-ia') resultado = await require('./whatsapp').atenderComAIa(p);
         // cobrar os documentos pelo WhatsApp (30/11/2026): com um clique na Central, nunca sozinho
         else if (p.tipo === 'whatsapp-cobranca') resultado = await require('./whatsapp').atenderCobranca(p);
         else if (p.tipo === 'cartaBalanco') resultado = await atenderCartaBalanco(p);
+        else if (p.tipo === 'checklistMensal') resultado = await atenderChecklistNaHora(p);
         // o RH NET da SCI (25/11/2026, robo/rhnet.js; desligado em config/sci): os dados pessoais do pedido saem do banco também no erro
         else if (p.tipo === 'rhnet') resultado = await require('./rhnet').atenderPedido(db, p).catch(async err => { await doc.ref.update({ dados: null }).catch(() => {}); throw err; });
         else throw new Error('tipo de pedido desconhecido: ' + p.tipo);
         await doc.ref.update(resultado);
         // no painel do robô (a leitura do Gmail já se registra sozinha em rodarRobo)
-        const feito = resultado && resultado.status !== 'cancelado' && {
+        // o pedido que voltou para esperar o limite do chip (status pendente) ainda não foi feito
+        const feito = resultado && resultado.status !== 'cancelado' && resultado.status !== 'pendente' && {
           um: ['cobranca', 'Enviou a cobrança de ' + (p.clienteNome || p.para || 'um cliente')],
           lote: ['cobranca', 'Enviou a cobrança em lote' + (Array.isArray(p.clientes) ? ' (' + p.clientes.length + ' clientes)' : '')],
           salvar: ['gmail', 'Salvou no Drive um e-mail' + (p.clienteNome ? ' de ' + p.clienteNome : '')],
@@ -1000,15 +1037,16 @@ async function atenderFila() {
           mandei: ['gmail', 'Mandou o link do Mandei ' + (p.numero || '') + ' para ' + (p.empresa || p.para || 'o cliente')],
           whatsapp: ['gmail', 'Mandou um WhatsApp para ' + (p.clienteNome || p.para || 'um cliente')],
           cartaBalanco: ['gmail', 'Mandou a carta de balanço ' + (p.teste ? '(teste) ' : '') + 'de ' + (p.empresa || 'o cliente ' + (p.codigo || ''))],
+          checklistMensal: ['gmail', 'Mandou o checklist do mês de ' + (p.empresa || 'o cliente ' + (p.codigo || ''))],
           rhnet: ['gmail', 'RH NET da empresa ' + (p.codigo || '?')],
         }[p.tipo];
         if (feito) painel.atividade(feito[0], feito[1], [p.criadoPor ? 'pedido de ' + p.criadoPor : '', resultado.resumo || ''].filter(Boolean).join(' · '));
       } catch (err) {
         const erro = traduzirErro(err);
         log('pedido', doc.id, 'falhou:', erro);
-        painel.erro(p.tipo === 'um' || p.tipo === 'lote' ? 'cobranca' : 'gmail', ({ um: 'A cobrança de ' + (p.clienteNome || p.para || 'um cliente'), lote: 'A cobrança em lote', verificar: 'A leitura do Gmail', salvar: 'Salvar o e-mail no Drive', disparo: 'O disparo', responder: 'A resposta de e-mail', desligar: 'Tirar o e-mail do cliente errado', envioDp: 'O envio dos documentos do DP', mandei: 'O e-mail do Mandei', cartaBalanco: 'A carta de balanço', whatsapp: 'O WhatsApp' + (p.clienteNome ? ' para ' + p.clienteNome : ''), 'whatsapp-conectar': 'Conectar o WhatsApp', 'whatsapp-desconectar': 'Desconectar o WhatsApp' }[p.tipo] || 'Um pedido') + ' deu erro', erro);
+        painel.erro(p.tipo === 'um' || p.tipo === 'lote' ? 'cobranca' : 'gmail', ({ um: 'A cobrança de ' + (p.clienteNome || p.para || 'um cliente'), lote: 'A cobrança em lote', verificar: 'A leitura do Gmail', salvar: 'Salvar o e-mail no Drive', disparo: 'O disparo', responder: 'A resposta de e-mail', desligar: 'Tirar o e-mail do cliente errado', envioDp: 'O envio dos documentos do DP', mandei: 'O e-mail do Mandei', cartaBalanco: 'A carta de balanço', checklistMensal: 'O checklist do mês', whatsapp: 'O WhatsApp' + (p.clienteNome ? ' para ' + p.clienteNome : ''), 'whatsapp-conectar': 'Conectar o WhatsApp', 'whatsapp-desconectar': 'Desconectar o WhatsApp' }[p.tipo] || 'Um pedido') + ' deu erro', erro);
         await doc.ref.update({ status: 'erro', erro, erroEm: agora() }).catch(() => {});
-        const oque = { um: 'a cobrança de ' + (p.clienteNome || p.para), lote: 'a cobrança em lote', verificar: 'a verificação do Gmail', salvar: 'salvar anexo no Drive', disparo: 'o disparo "' + (p.assunto || '') + '"', responder: 'a resposta de e-mail' + (p.para ? ' para ' + p.para : ''), desligar: 'tirar o e-mail do cliente errado', envioDp: 'o envio dos documentos do DP' + (p.empresa ? ' para ' + p.empresa : ''), mandei: 'o e-mail do Mandei ' + (p.numero || '') + (p.empresa ? ' para ' + p.empresa : ''), cartaBalanco: 'a carta de balanço' + (p.empresa ? ' para ' + p.empresa : ''), whatsapp: 'o WhatsApp' + (p.clienteNome ? ' para ' + p.clienteNome : ''), 'whatsapp-conectar': 'conectar o WhatsApp', 'whatsapp-desconectar': 'desconectar o WhatsApp' }[p.tipo] || 'um pedido';
+        const oque = { um: 'a cobrança de ' + (p.clienteNome || p.para), lote: 'a cobrança em lote', verificar: 'a verificação do Gmail', salvar: 'salvar anexo no Drive', disparo: 'o disparo "' + (p.assunto || '') + '"', responder: 'a resposta de e-mail' + (p.para ? ' para ' + p.para : ''), desligar: 'tirar o e-mail do cliente errado', envioDp: 'o envio dos documentos do DP' + (p.empresa ? ' para ' + p.empresa : ''), mandei: 'o e-mail do Mandei ' + (p.numero || '') + (p.empresa ? ' para ' + p.empresa : ''), cartaBalanco: 'a carta de balanço' + (p.empresa ? ' para ' + p.empresa : ''), checklistMensal: 'o checklist do mês' + (p.empresa ? ' para ' + p.empresa : ''), whatsapp: 'o WhatsApp' + (p.clienteNome ? ' para ' + p.clienteNome : ''), 'whatsapp-conectar': 'conectar o WhatsApp', 'whatsapp-desconectar': 'desconectar o WhatsApp' }[p.tipo] || 'um pedido';
         await alertar(oque + ' deu erro', 'Pedido de ' + (p.criadoPor || 'alguém') + ' em ' + new Date(p.criadoEm).toLocaleString('pt-BR') + ':\n' + erro);
       }
     }
@@ -1035,7 +1073,7 @@ async function iniciar() {
   await limparEstadoPreso('o robô reiniciou no meio da leitura; a próxima continua de onde parou').catch(err => log('não consegui limpar o estado:', err.message));
 
   baterPonto();
-  setInterval(() => { baterPonto(); talvezMandarResumo(); if (filaFalhou) atenderFila(); }, 60 * 1000);
+  setInterval(() => { baterPonto(); talvezMandarResumo(); if (filaFalhou || filaEsperando) atenderFila(); }, 60 * 1000);
   painel.iniciar(db, { robo: 'vm', log, filas: painel.FILAS.vm });
   painel.modulo('gmail', 'Gmail e cobranças', true);
 
@@ -1069,7 +1107,8 @@ async function iniciar() {
   catch (err) { log('espelhos dos clientes e do cadastro desligados:', err.message); }
   try { require('./entrega-pelo-link').iniciarEntregaPeloLink(db, log); }
   catch (err) { log('entrega pelo link desligada:', err.message); }
-  try { require('./resumo-semanal').iniciarResumoSemanal({ db, log, enviar, destino: destinoDosAvisos }); }
+  // o resumo da semana também era e-mail para o escritório: desligado junto (09/12/2026)
+  if (AVISOS_POR_EMAIL) try { require('./resumo-semanal').iniciarResumoSemanal({ db, log, enviar, destino: destinoDosAvisos }); }
   catch (err) { log('resumo da semana desligado:', err.message); }
   try { require('./papeis-vencendo').iniciarPapeisVencendo({ db, log, avisos, core: () => require('./gerado/danfse') }); }
   catch (err) { log('aviso de documento vencendo desligado:', err.message); }
@@ -1221,6 +1260,9 @@ async function iniciar() {
     catch (err) { log('mapa do Drive desligado:', err.message); painel.modulo('drive', 'Mapa do Drive', false, err.message); }
     try { tarefa('abrir-do-drive', () => require('./abrir-do-drive').iniciarAberturaDoDrive(db, log)); }
     catch (err) { log('abrir arquivo do Drive desligado:', err.message); }
+    // o anexo das notificações do nads (10/12/2026): a limpeza de 30 dias da pasta "Anexos do nads"
+    try { tarefa('anexos-de-notificacao', () => require('./anexos-de-notificacao').iniciarAnexosDeNotificacao(db, log)); }
+    catch (err) { log('anexos das notificações desligado:', err.message); }
   }
   // A guia do FGTS Digital (07/10/2026): só na máquina do Google, que tem o navegador e o certificado do escritório.
   // Sem o certificado, fica desligado e diz por quê em robo/fgts (ver fgts-digital.js).

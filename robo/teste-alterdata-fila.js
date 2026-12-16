@@ -38,11 +38,28 @@ const banco = {
 // ── o roteiro de mentira: conta quantos rodam juntos; escreve quem pediu no arquivo; a empresa 999 trava até o sinal
 let rodando = 0, maximo = 0;
 const chamadas = [];
-async function rodar(rel, a, passo, sinal) {
+async function rodar(rel, a, passo, sinal, clique, extra = {}) {
   rodando++; maximo = Math.max(maximo, rodando);
   chamadas.push(rel + ' ' + a.codigo + ' ' + a.inicio);
   try {
     await passo('abrindo ' + rel);
+    if (a.codigo === 998) {     // anda devagar, mas anda: passa do limite no total e não é parado (09/12/2026)
+      for (let i = 0; i < 7; i++) {
+        if (sinal.aborted) return { ok: false, erro: 'parado' };
+        await espera(100); await passo('andando ' + i);
+      }
+    }
+    // o razão grande (09/12/2026): sem passo nenhum, só "vivo" (o Contábil trabalhando); passa do teto de 3 × limiteMs. O 997 pede
+    // mais tempo (PRAZO:) e termina; o 996 não pede e é parado no teto
+    if (a.codigo === 997 || a.codigo === 996) {
+      if (a.codigo === 997 && extra.prazo) extra.prazo(1);
+      for (let i = 0; i < 12; i++) {
+        // o sinal para na hora (no robô, ele mata o Python)
+        await Promise.race([espera(100), new Promise(r => sinal.addEventListener('abort', r))]);
+        if (sinal.aborted) return { ok: false, erro: 'parado' };
+        if (extra.vivo) extra.vivo();
+      }
+    }
     if (a.codigo === 999) {
       await new Promise(resolve => sinal.addEventListener('abort', resolve));
       return { ok: false, erro: 'parado' };
@@ -65,6 +82,9 @@ function novo(id, tipo, codigo, competencia) {
   novo('a', 'mensal', 101, '2026-09');
   novo('b', 'mensal', 102, '2026-09');
   novo('trava', 'mensal', 999, '2026-09');
+  novo('anda', 'mensal', 998, '2026-09');
+  novo('grande', 'mensal', 997, '2026-09');
+  novo('grandeSemPrazo', 'mensal', 996, '2026-09');
   novo('c', 'mensal', 101, '2026-08');
   novo('dup1', 'mensal', 103, '2026-09');
   novo('dup2', 'mensal', 103, '2026-09');      // o mesmo mês da 103, por outra pessoa
@@ -72,7 +92,7 @@ function novo(id, tipo, codigo, competencia) {
   novo('conf', 'balancete', 105, '2026-09');   // o da Conferência
   novo('d', 'mensal', 106, '2026-02');
   novo('ruim', 'mensal', 107, '2026-13');      // competência inválida
-  for (const id of ['a', 'b', 'trava', 'c', 'dup1', 'dup2', 'cancela', 'conf', 'd', 'ruim']) fila.chegou(id);
+  for (const id of ['a', 'b', 'trava', 'anda', 'grande', 'grandeSemPrazo', 'c', 'dup1', 'dup2', 'cancela', 'conf', 'd', 'ruim']) fila.chegou(id);
   fila.chegou('a'); fila.chegou('b');           // avisado de novo (o ouvinte do banco repete): não entra duas vezes
   pedidos.set('cancela', { ...pedidos.get('cancela'), status: 'cancelado' });   // cancelado antes da vez
   await espera(5);
@@ -97,7 +117,12 @@ function novo(id, tipo, codigo, competencia) {
   assert.strictEqual(chamadas.filter(c => c.startsWith('dinamico 103 ')).length, 1, 'o mês repetido rodou duas vezes');
   // 4. o travado virou erro com o motivo, e a fila seguiu (os de depois dele ficaram prontos, acima)
   assert.strictEqual(st('trava'), 'erro');
-  assert.match(pedidos.get('trava').erro, /passou de .* min sem terminar/);
+  assert.strictEqual(st('anda'), 'pronto', 'o pedido que anda devagar foi parado: ' + JSON.stringify(pedidos.get('anda')));
+  assert.match(pedidos.get('trava').erro, /passou de .* min sem (terminar|andar)/);
+  // o razão grande: vivo e com o prazo maior, termina; vivo sem pedir prazo, para no teto (e não no "sem andar")
+  assert.strictEqual(st('grande'), 'pronto', 'o razão grande foi parado: ' + JSON.stringify(pedidos.get('grande')));
+  assert.strictEqual(st('grandeSemPrazo'), 'erro');
+  assert.match(JSON.stringify(pedidos.get('grandeSemPrazo')), /sem terminar/);
   // 5. o cancelado não rodou; o avisado duas vezes rodou uma vez; a competência inválida virou erro
   assert.strictEqual(st('cancela'), 'cancelado');
   assert.ok(!chamadas.some(c => c.includes(' 104 ')), 'o cancelado rodou');
@@ -210,6 +235,21 @@ function novo(id, tipo, codigo, competencia) {
     assert.strictEqual(pedidos.get('fc').status, 'cancelado');
   }
 
+  // ── alguém mexendo no PC (09/12/2026): o pedido só começa quando ninguém mexe
+  {
+    let olhadas = 0, comecou = 0;
+    const fg = criarFilaAlterdata({ banco, limiteMs: 5000, genteNoPcMs: 20, pastaDoPedido: id => path.join(BASE, 'gente', id), limparTela: async () => {},
+      genteNoPc: async () => ++olhadas <= 3,
+      rodar: async (rel, ag) => { comecou = olhadas; fs.writeFileSync(ag.destino, 'x'); return { ok: true, arquivo: ag.destino }; } });
+    pedidos.set('gente1', { status: 'pendente', tipo: 'razaoConta', codigo: 403, conta: '21304', competencia: '2026-09', ate: '2026-09', criadoEm: new Date().toISOString() });
+    fg.chegou('gente1');
+    await espera(30);
+    assert.strictEqual(comecou, 0, 'o pedido começou com alguém mexendo no PC');
+    await fg.ocioso();
+    assert.strictEqual(pedidos.get('gente1').status, 'pronto', 'o pedido não andou depois que pararam de mexer: ' + JSON.stringify(pedidos.get('gente1')));
+    assert.ok(comecou >= 4, 'começou antes de pararem de mexer (' + comecou + ')');
+  }
+
   // ── o razão da conta até o último dia do mês seguinte (18/11/2026); sem movimento nele, de novo só até o mês pedido
   {
     const fins = [];
@@ -224,6 +264,22 @@ function novo(id, tipo, codigo, competencia) {
     f5.chegou('rs2');
     await f5.ocioso();
     assert.deepStrictEqual(fins, ['01/11/2026-31/12/2026', '01/11/2026-30/11/2026'], 'sem movimento no mês seguinte, não puxou de novo até o pedido: ' + fins.join(', '));
+  }
+
+  // ── bugou, tenta outro caminho (07/12/2026): limpa a tela e roda mais uma vez; o que grava e o lançamento aberto da pessoa, não
+  {
+    const vezes = []; let limpas = 0, erro = 'a conta 31113 não entrou';
+    const f13 = criarFilaAlterdata({ banco, limiteMs: 5000, pastaDoPedido: id => path.join(BASE, 'caminho', id), limparTela: async () => { limpas++; },
+      rodar: async (rel, a) => { vezes.push(a.caminho || 1); if (!a.caminho) return { ok: false, erro, diag: ['x'] }; fs.writeFileSync(a.destino, 'x'); return { ok: true, arquivo: a.destino }; } });
+    const base13 = { status: 'pendente', tipo: 'razaoConta', codigo: 403, conta: '31113', competencia: '2026-01', ate: '2026-10', criadoEm: new Date().toISOString() };
+    const roda = async (id, mais) => { vezes.length = 0; limpas = 0; pedidos.set(id, { ...base13, ...mais }); f13.chegou(id); await f13.ocioso(); return vezes.join(); };
+    assert.strictEqual(await roda('cm1', {}), '1,2');
+    assert.strictEqual(pedidos.get('cm1').status, 'pronto');
+    assert.strictEqual(limpas, 1);
+    assert.strictEqual(await roda('cm2', { soConsultar: true }), '1', 'o que fica na tela ou grava não roda duas vezes');
+    erro = 'há um lançamento aberto no Contábil: feche ou grave antes; não mexi';
+    assert.strictEqual(await roda('cm3', {}), '1');
+    assert.strictEqual(limpas, 0, 'não fecha o lançamento que a pessoa deixou aberto');
   }
 
   // ── os lançamentos do SCI (27/11/2026): a empresa e a competência do SCI (MM/AAAA) vão para o roteiro; a planilha sobe em
@@ -302,6 +358,204 @@ function novo(id, tipo, codigo, competencia) {
     assert.match(pedidos.get('x7').erro, /não é de um lançamento do lote/);
     assert.match(pedidos.get('x8').erro, /não é de um lançamento do lote/);
     assert.strictEqual(limpou, 0, 'o SCI não mexe na tela do Alterdata');
+  }
+
+  // ── importar no SCI (07/12/2026): a planilha do pedido vira o .xlsx na pasta, o roteiro recebe o nome da empresa para conferir;
+  // o que não é lote do minimum, o ano torto e a planilha que não é .xlsx nem rodam; cancelado no meio, o resultado fica escrito
+  {
+    const recebidos = [];
+    const fi = criarFilaAlterdata({ banco, limiteMs: 5000, apagarPasta: true, pastaDoPedido: id => path.join(BASE, 'sciimp', id), limparTela: async () => {},
+      rodar: async (rel, a, passoI) => {
+        recebidos.push([rel, a.codigo, path.basename(a.destino), a.nomeDaEmpresa, fs.readFileSync(a.destino).length].join('|'));
+        if (a.codigo === 591) return { ok: false, erro: 'não vi o nome da empresa 591' };
+        await passoI('cliquei no ✔');
+        if (a.codigo === 592) return { ok: false, erro: 'o SCI listou inconsistências: linha 3' };
+        if (a.codigo === 593) pedidos.get('i4').status = 'cancelado';
+        return { ok: true, mensagem: 'Registros importados: 2' };
+      } });
+    const planilha = Buffer.concat([Buffer.from('PK'), Buffer.alloc(998)]).toString('base64');
+    const imp = (id, codigo, mais = {}) => { pedidos.set(id, { status: 'pendente', tipo: 'sciImportar', codigo, empresa: 'PADARIA "DO ZE"', lote: 'M000012', ano: '2026', planilha, linhas: 2, criadoEm: new Date().toISOString(), ...mais }); fi.chegou(id); };
+    imp('i1', 590);
+    imp('i2', 591);
+    imp('i3', 592);
+    imp('i4', 593);
+    imp('i5', 590, { lote: 'MOVIMENTO' });
+    imp('i6', 590, { ano: '26' });
+    imp('i7', 590, { planilha: Buffer.alloc(1000).toString('base64') });
+    imp('i8', 590, { empresa: '' });
+    await espera(5);
+    await fi.ocioso();
+    assert.deepStrictEqual(recebidos, [590, 591, 592, 593].map(c => 'sciImportar|' + c + '|Lote M000012 - ' + c + '.xlsx|PADARIA  DO ZE|1000'));
+    assert.strictEqual(st('i1'), 'pronto');
+    assert.match(pedidos.get('i1').resultado, /Registros importados: 2/);
+    assert.ok(!fs.existsSync(path.join(BASE, 'sciimp', 'i1')), 'a pasta da importação não foi apagada');
+    assert.strictEqual(st('i2'), 'erro');
+    assert.strictEqual(pedidos.get('i2').comecou, false);
+    assert.strictEqual(pedidos.get('i3').comecou, true);
+    assert.strictEqual(st('i4'), 'pronto', 'cancelar no meio não esconde o que foi importado');
+    assert.match(pedidos.get('i5').erro, /não é um lote do minimum/);
+    assert.match(pedidos.get('i6').erro, /não é AAAA/);
+    assert.match(pedidos.get('i7').erro, /não é \.xlsx/);
+    assert.match(pedidos.get('i8').erro, /sem o nome da empresa/);
+  }
+
+  // ── a fila dos dois sistemas (02/12/2026, Vitor: "tem vez que vai puxar do minimum e tem vez que vai puxar do Tarefa"): os
+  // pedidos do Alterdata (Tarefa) e do SCI (minimum) chegam embaralhados (o robô reiniciou: o ouvinte manda na ordem dos ids);
+  // rodam um de cada vez, o "passar na frente" primeiro e depois pelo criadoEm; o pedido que não pôde começar (o Contábil
+  // assentando) volta para o lugar dele, não para o fim
+  {
+    const rodou = [];
+    let juntos = 0, maxJuntos = 0, pausada = true, adiou = false;
+    let f8 = null;
+    const banco8 = { ...banco, async pegar(id) {
+      // a primeira vez do ta1: o Contábil ainda assentando (alterdata.js põe de volta na fila depois)
+      if (id === 'ta1' && !adiou) { adiou = true; return null; }
+      return banco.pegar(id);
+    } };
+    f8 = criarFilaAlterdata({ banco: banco8, limiteMs: 5000, pausado: () => pausada, pastaDoPedido: id => path.join(BASE, 'dois', id),
+      rodar: async (rel, a8) => {
+        juntos++; maxJuntos = Math.max(maxJuntos, juntos);
+        rodou.push(rel);
+        // o ta1 volta à fila enquanto o primeiro do SCI depois dele roda
+        if (rel === 'sciLancamentos') f8.chegou('ta1');
+        await espera(10);
+        juntos--;
+        if (rel === 'sciExcluir') return { ok: true, mensagem: 'lote excluído' };
+        const arq = a8.destino || path.join(BASE, 'dois-' + rel + '.xls');
+        fs.mkdirSync(path.dirname(arq), { recursive: true });
+        fs.writeFileSync(arq, rel);
+        return { ok: true, arquivo: arq };
+      } });
+    const em = s => '2026-12-02T10:00:0' + s + '.000Z';
+    const pedidosDoTeste = {
+      ta1: { tipo: 'fiscal', relatorio: 'entradas', codigo: 501, competencia: '2026-11', criadoEm: em(1) },
+      mi1: { tipo: 'sciLancamentos', codigo: 590, competencia: '11/2026', criadoEm: em(2) },
+      ta2: { tipo: 'razaoConta', codigo: 501, conta: '10503', competencia: '2026-11', ate: '2026-11', criadoEm: em(3) },
+      mi2: { tipo: 'sciExcluir', codigo: 590, lote: 'M000001', chave: '', ano: '2026', criadoEm: em(4) },
+      mi3: { tipo: 'sciBalancete', codigo: 590, competencia: '00/2026', criadoEm: em(5), naFrenteEm: em(6) },
+    };
+    for (const id of ['mi2', 'ta2', 'mi3', 'ta1', 'mi1']) {
+      const p = pedidosDoTeste[id];
+      pedidos.set(id, { status: 'pendente', ...p });
+      f8.chegou(id, { criadoEm: p.criadoEm, naFrente: !!p.naFrenteEm });
+    }
+    assert.deepStrictEqual(f8.emOrdem(), ['mi3', 'ta1', 'mi1', 'ta2', 'mi2'], 'a fila não ficou na ordem (na frente, depois o criadoEm)');
+    pausada = false;
+    f8.retomar();
+    await espera(5);
+    await f8.ocioso();
+    assert.strictEqual(maxJuntos, 1, 'o Alterdata e o SCI rodaram juntos: ' + maxJuntos);
+    assert.deepStrictEqual(rodou, ['sciBalancete', 'sciLancamentos', 'fiscal', 'razaoConta', 'sciExcluir'], 'a ordem dos dois sistemas: ' + rodou.join(', '));
+    for (const id of Object.keys(pedidosDoTeste)) assert.strictEqual(st(id), 'pronto', id + ': ' + JSON.stringify(pedidos.get(id).erro));
+    // o mesmo pedido avisado de novo, sem a informação, não perde o lugar
+    pausada = true;
+    pedidos.set('o1', { status: 'pendente', tipo: 'sciLancamentos', codigo: 1, competencia: '01/2026', criadoEm: em(1) });
+    pedidos.set('o2', { status: 'pendente', tipo: 'sciLancamentos', codigo: 2, competencia: '01/2026', criadoEm: em(2) });
+    f8.chegou('o2', { criadoEm: em(2) }); f8.chegou('o1', { criadoEm: em(1) }); f8.chegou('o1'); f8.naFrente('o2');
+    assert.deepStrictEqual(f8.emOrdem(), ['o2', 'o1']);
+    f8.saiu('o1'); f8.saiu('o2');
+    assert.deepStrictEqual(f8.emOrdem(), []);
+  }
+
+  // ── olhar a tela (02/12/2026): só a foto e a árvore; os dois sobem em pedaços e o pedido fica pronto
+  {
+    const f9 = criarFilaAlterdata({ banco, limiteMs: 5000, pastaDoPedido: id => path.join(BASE, 'olhar', id),
+      rodar: async (rel, a9) => {
+        assert.strictEqual(rel, 'olhar');
+        const foto = path.join(a9.pasta, 'tela.png'), arvore = path.join(a9.pasta, 'tela.txt');
+        fs.writeFileSync(foto, 'png'); fs.writeFileSync(arvore, 'TfrmPrincipal | "Contábil"');
+        return { ok: true, foto, arvore };
+      } });
+    pedidos.set('ol1', { status: 'pendente', tipo: 'olhar', criadoEm: new Date().toISOString() });
+    f9.chegou('ol1');
+    await espera(5); await f9.ocioso();
+    assert.strictEqual(st('ol1'), 'pronto', JSON.stringify(pedidos.get('ol1')));
+    assert.strictEqual(partes.get('ol1').arvore.toString(), 'TfrmPrincipal | "Contábil"');
+    assert.strictEqual(partes.get('ol1').foto.toString(), 'png');
+  }
+
+  // ── as notas do Fiscal para o Contábil (07/12/2026): sem o nome do lote não importa; o desmarcar não leva lote; o resultado volta
+  {
+    const pedidosFeitos = [];
+    const f10 = criarFilaAlterdata({ banco, limiteMs: 5000, pastaDoPedido: id => path.join(BASE, 'integracao', id),
+      rodar: async (rel, a) => { pedidosFeitos.push([rel, a.acao, a.relatorio, a.inicio, a.fim, a.lote, a.simular]); return { ok: true, leu: true, semMovimento: a.acao === 'desmarcar', log: 'log' }; } });
+    const base10 = { status: 'pendente', tipo: 'integracaoContabil', codigo: 287, competencia: '2026-10', ate: '2026-10', criadoEm: new Date().toISOString() };
+    pedidos.set('ic1', { ...base10, acao: 'importar', relatorio: 'entradas' });
+    pedidos.set('ic2', { ...base10, acao: 'importar', relatorio: 'entradas', lote: 'ENTRADAS 10/2026' });
+    pedidos.set('ic3', { ...base10, acao: 'desmarcar', relatorio: 'tomados', lote: 'X Y Z' });
+    for (const id of ['ic1', 'ic2', 'ic3']) { f10.chegou(id); await espera(5); await f10.ocioso(); }
+    assert.strictEqual(st('ic1'), 'erro');
+    assert.deepStrictEqual(pedidosFeitos, [['integracaoContabil', 'importar', 'entradas', '01/10/2026', '31/10/2026', 'ENTRADAS 10/2026', false], ['integracaoContabil', 'desmarcar', 'tomados', '01/10/2026', '31/10/2026', '', false]]);
+    assert.ok(/^terminou/.test(pedidos.get('ic2').resultado) && /^sem movimento/.test(pedidos.get('ic3').resultado));
+  }
+
+  // ── os lucros no REINF (07/12/2026): um PDF por mês volta no pedido; o período invertido não roda
+  {
+    const f11 = criarFilaAlterdata({ banco, limiteMs: 5000, pastaDoPedido: id => path.join(BASE, 'lucros', id),
+      rodar: async (rel, a) => { assert.strictEqual(rel, 'lucrosReinf'); const arq = path.join(a.pasta, 'x.pdf'); fs.writeFileSync(arq, 'pdf'); return { ok: true, meses: [{ mes: a.de, arquivo: arq, foto: '', aviso: '' }, { mes: a.ate, arquivo: '', foto: '', aviso: 'sem' }] }; } });
+    const base11 = { status: 'pendente', tipo: 'lucrosReinf', codigo: 287, criadoEm: new Date().toISOString() };
+    pedidos.set('lr1', { ...base11, competencia: '2026-09', ate: '2026-10' });
+    pedidos.set('lr2', { ...base11, competencia: '2026-10', ate: '2026-09' });
+    for (const id of ['lr1', 'lr2']) { f11.chegou(id); await espera(5); await f11.ocioso(); }
+    assert.strictEqual(st('lr1'), 'pronto', JSON.stringify(pedidos.get('lr1')));
+    assert.strictEqual(partes.get('lr1').rel202609.toString(), 'pdf');
+    assert.strictEqual(st('lr2'), 'erro');
+  }
+
+  // ── a barra suspensa do PC (07/12/2026): o Parar corta o roteiro na hora e segura a fila; a importação não para no meio
+  {
+    let pausada = false;
+    const f12 = criarFilaAlterdata({ banco, limiteMs: 5000, cancelarVerificarMs: 60000, pausado: () => pausada, pastaDoPedido: id => path.join(BASE, 'barra', id),
+      rodar: async (rel, a, passo, sinal) => {
+        if (a.codigo !== 71) return { ok: true, meses: [] };
+        await new Promise(r => sinal.addEventListener('abort', r)); return { ok: false, erro: 'parado' };
+      } });
+    const base12 = { status: 'pendente', tipo: 'lucrosReinf', competencia: '2026-10', ate: '2026-10', criadoEm: new Date().toISOString() };
+    pedidos.set('b1', { ...base12, codigo: 71 }); pedidos.set('b2', { ...base12, codigo: 72 });
+    assert.strictEqual(await f12.pararAtual(), false, 'nada rodando: não para nada');
+    f12.chegou('b1'); f12.chegou('b2');
+    await espera(80);
+    assert.ok(f12.podeParar() && f12.atual() === 'b1');
+    pausada = true;
+    const t0 = Date.now();
+    assert.strictEqual(await f12.pararAtual(), true);
+    await espera(80);
+    assert.ok(Date.now() - t0 < 1000);
+    assert.strictEqual(st('b1'), 'cancelado', JSON.stringify(pedidos.get('b1')));
+    assert.strictEqual(st('b2'), 'pendente', 'pausada: o próximo não começa');
+    assert.ok(!f12.podeParar());
+    pausada = false; f12.retomar();
+    await espera(80);
+    assert.notStrictEqual(st('b2'), 'pendente', 'continuar: a fila anda');
+
+    // parado pelo Pausar no meio (08/12/2026): o prazo não conta; voltou a andar, conta de novo
+    let parado = true;
+    const f13 = criarFilaAlterdata({ banco, limiteMs: 60, parado: () => parado, pastaDoPedido: id => path.join(BASE, 'parado', id),
+      rodar: async (rel, a, passo, sinal) => { await new Promise(r => sinal.addEventListener('abort', r)); return { ok: false, erro: 'prazo' }; } });
+    pedidos.set('b3', { ...base12, codigo: 73 });
+    f13.chegou('b3');
+    await espera(300);
+    assert.strictEqual(st('b3'), 'trabalhando', 'parado: o prazo não vence');
+    parado = false;
+    await espera(300);
+    assert.strictEqual(st('b3'), 'erro', 'andando: o prazo vence');
+
+    const { ligarPainel, nomeDoPedido, pausaEmDisco } = require('./painel-do-robo');
+    assert.strictEqual(nomeDoPedido({ tipo: 'razaoConta', conta: '21403', codigo: 175 }), 'Razão 21403 · 175');
+    assert.strictEqual(nomeDoPedido({ tipo: 'olhar' }), 'Olhar a tela');
+    const p12 = pausaEmDisco(path.join(BASE, 'x', 'pausado.txt'));
+    p12.gravar(true); assert.ok(p12.ler()); p12.gravar(false); assert.ok(!p12.ler());
+    // a conversa com a barra: o estado vai, o comando volta (o desconhecido é ignorado)
+    const { EventEmitter } = require('events');
+    const filho = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), stdin: Object.assign(new EventEmitter(), { escrito: [], write(t) { this.escrito.push(JSON.parse(t)); } }) });
+    const feitos = [];
+    const controle = { estado: () => ({ rodando: null, fila: ['a'], pausado: false }), marca: 7, parar() { feitos.push(this.marca); }, pausar() {}, continuar() {}, limpar() {} };
+    ligarPainel({ python: 'x', controle, log: () => {}, abrir: () => filho, cadaMs: 5 });
+    await espera(40);
+    assert.deepStrictEqual(filho.stdin.escrito, [{ rodando: null, fila: ['a'], pausado: false }], 'só manda quando muda');
+    filho.stdout.emit('data', Buffer.from('{"comando":"par')); filho.stdout.emit('data', Buffer.from('ar"}\n{"comando":"constructor"}\nlixo\n'));
+    await espera(5);
+    assert.deepStrictEqual(feitos, [7]);
   }
 
   fs.rmSync(BASE, { recursive: true, force: true });

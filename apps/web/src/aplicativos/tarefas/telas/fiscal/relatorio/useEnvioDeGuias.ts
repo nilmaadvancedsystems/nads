@@ -15,6 +15,7 @@ import { baixarBytes, useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
 import { useContatosDoEntregas, useControleTributos, useDriveDoEntregas, useGmailDoEntregas, useLoteFiscal, useRepo, useTodosOsCadastros } from '../../../dados/repo';
 import { colunaQueVale, MODELO_PADRAO_DAS_GUIAS, valorDaGuia, valoresDaGuia, type EscolhaDaGuia, type GuiaDoLote, type GuiaNaPasta, type ViaDaGuia } from '../../../dados/loteFiscal';
+import { useLoteParado } from '../../janela/useLoteParado';
 import { CURTO, type RegimeDoRelatorio } from './useRelatorioGeral';
 import { useSepararPorCliente } from '../../ferramentas/useSepararPorCliente';
 import { useGuardado } from '../../../../../comum/guardado';
@@ -119,6 +120,7 @@ export function useEnvioDeGuias(grupo: RegimeDoRelatorio, competenciaDaTela: str
     return repo.arquivos(idAtual, lista => setArquivos({ lote: idAtual, lista }));
   }, [idAtual, repo]);
   const lista = arquivos && arquivos.lote === idAtual ? arquivos.lista : [];
+  const { parado, envio, podeLerDeNovo } = useLoteParado(atual, lista, !!atual && repo.enviandoAqui(atual.id), 'guias');
   // o Excluir do que está fora do lote (24/11/2026: "nao tem como excluir coisas fora do lote"; o dono escolheu "só esconder"):
   // a guia tirada ou com erro some da lista neste navegador; ela já não vai no disparo e o robô apaga o lote inteiro em 3 dias
   const [escondidas, setEscondidas] = useGuardado<string[]>(idAtual ? 'fiscal-lote-escondidas|' + idAtual : null, []);
@@ -150,6 +152,8 @@ export function useEnvioDeGuias(grupo: RegimeDoRelatorio, competenciaDaTela: str
   const tirados: GuiaDoLote[] = [];
   const comErro: GuiaDoLote[] = [];
   for (const a of lista) {
+    // o envio que seguiu só com as que chegaram (UHRKH7): a que ficou pela metade aparece em "Fora do lote"
+    if (a.status === 'enviando' && atual && atual.status !== 'enviando') { if (!escondidas.includes(a.id)) comErro.push({ ...a, erro: 'não chegou inteira ao banco: suba de novo' }); continue; }
     if (a.status === 'erro') { if (!escondidas.includes(a.id)) comErro.push(a); continue; }
     if (a.status !== 'lido') continue;
     if (a.fora) { if (!escondidas.includes(a.id)) tirados.push(a); continue; }
@@ -322,7 +326,20 @@ export function useEnvioDeGuias(grupo: RegimeDoRelatorio, competenciaDaTela: str
       window.open(link, '_blank', 'noopener');
     },
     /** o lote aberto pode ser excluído: parado (lido, com erro, ou disparado com alguém que não recebeu), não no meio do robô */
-    podeExcluir: !!atual && ['lido', 'disparado', 'erro'].includes(atual.status),
+    podeExcluir: !!atual && (['lido', 'disparado', 'erro'].includes(atual.status) || (!!parado && parado.fase !== 'disparo')),
+    parado,
+    envio,
+    async seguirComAsQueChegaram() {
+      if (!atual) return;
+      try { await repo.seguirComAsQueChegaram(atual.id); toast('O robô vai ler as guias que chegaram.'); }
+      catch (e) { toast('Não consegui seguir: ' + (e instanceof Error ? e.message : String(e))); }
+    },
+    podeLerDeNovo,
+    async lerDeNovo() {
+      if (!atual) return;
+      try { await repo.lerDeNovo(atual.id); toast('O lote voltou para a fila do robô.'); }
+      catch (e) { toast('Não consegui pedir de novo: ' + (e instanceof Error ? e.message : String(e))); }
+    },
     /** exclui o lote aberto, depois de confirmar (04/11/2026: "Coloca o botão de excluir o para enviar"); quem já recebeu continua em Enviados */
     async excluirLote() {
       if (!atual) return;

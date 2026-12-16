@@ -20,6 +20,8 @@ export interface Lancamento {
   complemento?: string;
   /**
    * Só no extrato do BB "Consultas": a Dt. balancete, quando o lançamento vai pela Dt. movimento e as duas são diferentes
+   * (desde o leitor 25, no extrato do mês da Dt. balancete, a linha com a Dt. movimento no mês seguinte fica na Dt.
+   * balancete, sem este campo; a do extrato do mês seguinte segue com ele, extrato.ts)
    * (Vitor, 27/10/2026: a "Devolução Juros-Lim Esp" de 30/04 com movimento em 04/05 "é do mês 04" — o extrato de abril já
    * traz ela em 30/04, e a de maio sai como repetida: importacao.ts, tirarSobreposicaoDosExtratos).
    */
@@ -58,6 +60,12 @@ export interface ArquivoImportado {
   conferenciaPeloSaldo?: ConferenciaPeloSaldo;
   /** a versão do leitor que leu o arquivo (VERSAO_DO_LEITOR); sem = antes de 14/10/2026. O que veio do Drive é relido sozinho quando o leitor muda */
   leitor?: number;
+  /**
+   * O extrato do Bradesco com o Invest Fácil: 'consolidado' = traz as aplicações e os resgates (o saldo costuma ficar em 1,00);
+   * 'simples' = o extrato normal, só com o rendimento. O mês só com o simples fica laranja na Importação (Vitor, 09/12/2026, na
+   * 49: o junho veio no normal e as 39 pendências eram o Invest Fácil). Sem o Invest Fácil no extrato, fica sem
+   */
+  modeloDoBradesco?: 'consolidado' | 'simples';
 }
 
 /**
@@ -133,10 +141,18 @@ export interface ArquivoLido {
   naoEExtrato?: boolean;
   /** de qual banco é o arquivo, pelo nome no cabeçalho (preVerificacao.bancoDoTexto); sem = não deu para dizer */
   bancoNoTexto?: string;
+  /** as contas impressas no cabeçalho ('0551042-2'), para avisar quando o extrato é de outra conta (preVerificacao.contasDoTexto) */
+  contasNoTexto?: string[];
   /** lido pelo OCR (o PDF escaneado ou a imagem): a tela avisa para conferir (Vitor, 13/10/2026) */
   ocr?: boolean;
   /** o extrato conferido pelo saldo impresso, quando ele tem: o que não fecha é leitura a conferir */
   conferenciaPeloSaldo?: ConferenciaPeloSaldo;
+  /**
+   * O extrato do Bradesco com o Invest Fácil: 'consolidado' = traz as aplicações e os resgates (o saldo costuma ficar em 1,00);
+   * 'simples' = o extrato normal, só com o rendimento. O mês só com o simples fica laranja na Importação (Vitor, 09/12/2026, na
+   * 49: o junho veio no normal e as 39 pendências eram o Invest Fácil). Sem o Invest Fácil no extrato, fica sem
+   */
+  modeloDoBradesco?: 'consolidado' | 'simples';
   /** preenchido quando não deu para aproveitar o arquivo */
   erro: string | null;
 }

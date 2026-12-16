@@ -10,12 +10,18 @@ import { useCascaTarefas } from './useCascaTarefas';
 import { JanelaDosFeedbacks } from '../telas/feedback/FeedbacksDoNads';
 import { peDaGaveta } from './PeDaGaveta';
 import { AvisoDeCertificados } from './AvisoDeCertificados';
-import { JanelaDaCobranca } from './JanelaDaCobranca';
-import { JanelaDoEmailPrincipal } from './JanelaDoEmailPrincipal';
+import { CobrancaDeTeste, JanelaDaCobranca } from './JanelaDaCobranca';
+import { LembreteDaFoto } from './LembreteDaFoto';
+import { PopupDeCertificados } from './PopupDeCertificados';
+import { FelizNadstalDaVez } from './FelizNadstalDaVez';
 import { useAvisoDosMeusFeedbacks } from './useAvisoDosMeusFeedbacks';
 import { CartaoDaEmpresa } from './CartaoDaEmpresa';
 import { useCorreioDeTarefas } from './useCorreioDeTarefas';
+import { useAvisoDaReinf } from './reinfNasNotificacoes';
 import { useMuralNovo } from './useMuralNovo';
+import { useNovidade } from '../../../comum/novidades';
+import { PopupDoPerfil } from './mesa/PopupDoPerfil';
+import { CentralDeNotificacoes } from '../telas/inicio/CentralDeNotificacoes';
 
 /**
  * O avatar no canto do cabeçalho (como o do Entregas e o do GitHub): as iniciais; aberto, a Minha página e sair. Sem o
@@ -23,6 +29,19 @@ import { useMuralNovo } from './useMuralNovo';
  * tarefas (28/10/2026: o delegador "irá estar em perfil"), logo depois da Minha conta.
  */
 function AvatarDaPessoa({ vm, abrirCentral }: { vm: ReturnType<typeof useCascaTarefas>; abrirCentral: () => void }) {
+  // as notificações na foto, em popup (10/12/2026, a novidade 'chamar-na-mesa': "essa aba de notificações eu quero trocar para a
+  // foto de perfil e em formato de popup"), com os mesmos itens do menu de antes embaixo
+  const popup = useNovidade('notificacoes-no-perfil');
+  if (popup) return (<>
+    <CentralDeNotificacoes />
+    <PopupDoPerfil nome={vm.perfil.nome} foto={vm.perfil.foto} itens={[
+      { rotulo: 'Minha conta', icone: 'usuario', onClick: () => vm.abrirPessoal('conta') },
+      { rotulo: 'Minhas tarefas', icone: 'checklist', onClick: abrirCentral },
+      ...(vm.podeDev ? [{ rotulo: 'Modo desenvolvedor', icone: 'settings' as const, marcado: vm.dev, onClick: () => vm.setDev(!vm.dev) }] : []),
+      'separador',
+      { rotulo: vm.perfil.sair, icone: 'logOut', onClick: vm.trocarPessoa },
+    ]} />
+  </>);
   return (
     <MenuSuspenso rotulo={vm.perfil.foto ? <img className="gh-avatar-foto" src={vm.perfil.foto} alt="" /> : vm.perfil.iniciais} className={'gh-avatar' + (vm.naPessoal ? ' ativo' : '')} dica={vm.perfil.nome} titulo={vm.perfil.nome} direita animado
       itens={[
@@ -61,6 +80,7 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
   const trocarDoTitulo = !empresa && tituloDaPagina.texto ? tituloDaPagina.trocar : undefined;
   const trilha = useTrilhaDoTopo();
   const [dev] = useModoDesenvolvedor();
+  const certificadoEmPopup = useNovidade('certificado-em-popup');
   // o minimum (25/11/2026: "Troca o nome tarefas, pela logo do minimum, deixando ela centralizada no cabeçalho"): a logo no
   // centro; o clique volta aos apps da empresa aberta (tira o ?m=), ou fica na escolha da empresa
   const [, setParams] = useSearchParams();
@@ -70,16 +90,19 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
   const [feedbacks, setFeedbacks] = useState(false);
   // o aviso da tarefa nova (28/10/2026); a Central virou o módulo Minhas tarefas (30/10/2026), sem o correio no pé do menu
   useCorreioDeTarefas();
+  // a REINF cobrada pelo DP, a transmitida que a pessoa cobrou e o lembrete do prazo (14/12/2026; só no dev)
+  useAvisoDaReinf();
   // os avisos novos do mural: o número no Início da gaveta e o aviso quando chega (06/11/2026)
   const mural = useMuralNovo();
   useAvisoDeBloqueio();
   // o feedback que o admin pôs em Resolvendo: avisa quem mandou (26/10/2026)
   useAvisoDosMeusFeedbacks();
   return (
-    <Casca sistema="Tarefas" marcaNoCentro={marcaNoCentro} temaNaGaveta={false} empresa={vm.empresa} versao={vm.versao} trilha={trilha} secoes={secoes} paginas={vm.paginas} titulo={telaInteira || vm.semTitulo ? '' : titulo} seloDoTitulo={telaInteira || vm.semTitulo ? undefined : seloDoTitulo} trocarDoTitulo={telaInteira || vm.semTitulo ? undefined : trocarDoTitulo} saudacao={vm.saudacao}
+    <Casca sistema="NADS" marcaNoCentro={marcaNoCentro} temaNaGaveta={false} empresa={vm.empresa} versao={vm.versao} trilha={trilha} secoes={secoes} paginas={vm.paginas} titulo={telaInteira || vm.semTitulo ? '' : titulo} seloDoTitulo={telaInteira || vm.semTitulo ? undefined : seloDoTitulo} trocarDoTitulo={telaInteira || vm.semTitulo ? undefined : trocarDoTitulo} saudacao={vm.saudacao}
       lateral={!telaInteira && lateralDaPagina ? undefined : telaInteira || semLateral || vm.soAbas ? 'nenhuma' : undefined} larga={telaInteira || larga}
       acoes={telaInteira || vm.semTitulo || (empresa && !titulo) ? undefined : <LugarDasAcoes />} onSecao={lateralDaPagina ? lateralDaPagina.onSecao : empresa ? empresa.onPagina : vm.onSecao} onPagina={vm.onPagina} onInicio={vm.inicio} onAplicativos={vm.abrirInicio}
       contadorDoInicio={mural.naoLidos ? String(mural.naoLidos) : undefined}
+      // o Chamar na mesa fica só no balão do suporte (Vitor, 10/12/2026: "Chamar só no suporte")
       onEmpresa={vm.trocarPessoa} aplicativos={vm.aplicacoes} onAplicativo={vm.onAplicacao}
       cartaoNoTopo={empresa ? <CartaoDaEmpresa empresa={empresa} /> : undefined}
       topoDireita={<AvatarDaPessoa vm={vm} abrirCentral={vm.abrirTarefas} />}
@@ -87,13 +110,19 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
       peDaGaveta={peDaGaveta(vm, () => setFeedbacks(true))}>
       {feedbacks && <JanelaDosFeedbacks fechar={() => setFeedbacks(false)} />}
       {/* os certificados vencidos ou vencendo (19/10/2026): só o admin */}
-      <AvisoDeCertificados ligado={vm.admin} />
+      {/* no dev, o certificado vencendo numa janela, para quem é responsável pela empresa (e o admin, todas; 10/12/2026) */}
+      {certificadoEmPopup ? <PopupDeCertificados /> : <AvisoDeCertificados ligado={vm.admin} />}
       {children}
       {/* a cobrança de quem delegou, por cima de tudo até responder (16/11/2026); no modo desenvolvedor não abre (27/11/2026: "isso
           ta bugado no modo dev, remove isso!"): fora dele, segue igual */}
       {!dev && <JanelaDaCobranca />}
-      {/* o e-mail principal de quem ainda entra pelo nome (16/11/2026; só no modo desenvolvedor) */}
-      <JanelaDoEmailPrincipal />
+      {/* a de exemplo do ⚡ Dados de teste (10/12/2026) */}
+      {dev && <CobrancaDeTeste />}
+      {/* no lugar da janela do e-mail pessoal (o e-mail passa a ser obrigatório no cadastro), o lembrete da foto de perfil
+          para quem ainda não tem (Vitor, 10/12/2026; só no modo desenvolvedor) */}
+      <LembreteDaFoto />
+      {/* o Feliz NADStal, uma vez por pessoa no ano, quando o tema de Natal valer para todos (fora do modo desenvolvedor) */}
+      <FelizNadstalDaVez />
     </Casca>
   );
 }

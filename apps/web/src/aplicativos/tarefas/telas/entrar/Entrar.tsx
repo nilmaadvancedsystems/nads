@@ -26,8 +26,9 @@ export function Entrar({ sessao, titulo = 'Entrar na Tarefas' }: { sessao: Sessa
             <h1 className="auth-title">{titulo}</h1>
             <form className="auth-box" onSubmit={e => { e.preventDefault(); void vm.entrar(); }}>
               <div className="field">
-                <label htmlFor="fLogin">{vm.porEmail ? 'E-mail' : 'Nome ou e-mail'}</label>
-                <input id="fLogin" type="text" inputMode={vm.porEmail ? 'email' : undefined} autoComplete="username" autoFocus placeholder={vm.porEmail ? 'seu e-mail principal' : undefined}
+                {/* 08/12/2026: "Primeiro login ou vc loga so pelo nome ou vc loga pelo email" */}
+                <label htmlFor="fLogin">Nome ou e-mail</label>
+                <input id="fLogin" type="text" inputMode={vm.porEmail ? 'email' : undefined} autoComplete="username" autoFocus placeholder="seu nome ou o seu e-mail"
                   value={vm.login} onChange={e => vm.setLogin(e.target.value)} />
               </div>
               <div className="field" style={{ marginTop: 12 }}>
@@ -40,7 +41,7 @@ export function Entrar({ sessao, titulo = 'Entrar na Tarefas' }: { sessao: Sessa
               </button>
             </form>
             <p className="auth-foot">
-              {vm.porEmail ? <>Entre com o seu e-mail principal e a senha de sempre.<br />Ainda não deu o seu e-mail? Entre com o nome; o nads pede o e-mail em seguida.</> : 'Use o mesmo nome e a mesma senha do Entregas.'}
+              {vm.porEmail ? <>Primeiro acesso? Entre com o nome ou com o e-mail que você cadastrou.</> : 'Use o mesmo nome e a mesma senha do Entregas.'}
               <br />Versão do sistema: {VERSAO_SISTEMA}
             </p>
           </>

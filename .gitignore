@@ -32,9 +32,11 @@ robo/whatsapp-rastreio.json
 # 27/11/2026: a quem o robô mandou (liga a resposta ao pedido) e a conversa do autoatendimento: têm número de cliente
 robo/whatsapp-conversas.json
 robo/whatsapp-atendimento.json
+robo/whatsapp-vistas.json
 robo/whatsapp-avisos.json
 robo/whatsapp-resumo.json
 robo/whatsapp-audios.json
+robo/whatsapp-caras.json
 robo/gmail-processados-*.json
 robo/gmail-processados.json
 robo/gmail-sem-cliente-*.json
@@ -58,3 +60,20 @@ robo/fgts_certificado.senha
 robo/fgts-telas/
 robo/.suporte/
 robo/sci_credenciais.json
+
+# o app do Entregas para Android (01/12/2026, apps/app-entregas): o site do app (gerado), o APK e as cópias do Capacitor
+apps/app-entregas/www/
+apps/app-entregas/saida/
+apps/app-entregas/android/app/src/main/assets/public/
+apps/app-entregas/android/app/src/main/assets/capacitor.config.json
+apps/app-entregas/android/app/src/main/assets/capacitor.plugins.json
+apps/app-entregas/android/capacitor-cordova-android-plugins/
+
+# o app da Área do Cliente para Android (02/12/2026, apps/app-cliente): o site do app (gerado), o APK e as cópias do Capacitor
+apps/app-cliente/www/
+apps/app-cliente/saida/
+apps/app-cliente/android/app/src/main/assets/public/
+apps/app-cliente/android/app/src/main/assets/capacitor.config.json
+apps/app-cliente/android/app/src/main/assets/capacitor.plugins.json
+apps/app-cliente/android/capacitor-cordova-android-plugins/
+firebase-debug.log

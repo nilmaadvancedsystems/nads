@@ -11,9 +11,10 @@
 // que entra vai para o mês da data; o "Puxar do SIEG" puxa cada mês; a planilha sai com todos.
 import { formatos, lcdpr, type tarefas } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { PedidoSieg } from '../../../dados/sieg';
-import { useSieg } from '../../../dados/repo';
+import { useLcdpr, useSieg } from '../../../dados/repo';
+import type { RascunhoSalvo } from '../../../dados/lcdpr';
 import { useRegrasDoLcdpr } from './useRegrasDoLcdpr';
 import { contasLembradas, lembrarContasDe, lerSessao, mesDoLancamento, mudarCadaMes, mudarMes, mudarTela, trocarLancamentos, useSessaoDoLcdpr } from './useSessaoDoLcdpr';
 
@@ -23,6 +24,8 @@ export interface Desfazivel { titulo: string; voltar: () => void }
 const ROTULO_DA_REGRA: Record<lcdpr.OrigemDaRegra, { rotulo: string; classe: string } | null> = {
   'NCM': { rotulo: 'NCM', classe: 'badge badge-ok' },
   'Padrão CT-e': { rotulo: 'padrão CT-e', classe: 'badge badge-neutral' },
+  // a conta em que o fornecedor caiu no LCDPR do Alterdata (03/12/2026)
+  'Fornecedor': { rotulo: 'Alterdata', classe: 'badge badge-ok' },
   'Manual': { rotulo: 'manual', classe: 'badge badge-neutral' },
   'Nenhuma': null,
 };
@@ -38,22 +41,44 @@ export function useLancamentosLcdpr() {
   const r = useRegrasDoLcdpr();
   const s = useSessaoDoLcdpr();
   const sieg = useSieg();
+  const repoLcdpr = useLcdpr();
+  // o LCDPR transmitido, que o robô tira do backup do Alterdata (03/12/2026: "puxa do backup os lancamentos de anos
+  // anteriores"; "verifique o lcdpr que foi transmitido e resolva os problemas de leitura errada"): a conta de
+  // cada fornecedor (o ano, mês a mês, está no painel AnoDoLcdpr). A planilha do movimento (Configuração) só completa os fornecedores que o backup não tem.
+  const doAlterdata = s.empresa != null ? repoLcdpr.alterdata(s.empresa) : { carregado: true, anos: [], erro: '' };
+  const planilha = s.empresa != null ? repoLcdpr.cadastros(s.empresa).cadastros : lcdpr.cadastrosVazios();
+  const anos = doAlterdata.anos;
+  const aprendidos = useMemo(() => {
+    const doBackup = lcdpr.fornecedoresDoAlterdata(anos);
+    const tem = new Set(doBackup.map(f => f.cnpj));
+    return { fornecedores: [...doBackup, ...planilha.fornecedores.filter(f => !tem.has(f.cnpj))], historicos: planilha.historicos };
+  }, [anos, planilha]);
   const { modal, toast, aviso } = useRetorno();
   const [lendo, setLendo] = useState('');
+  const [bipando, setBipando] = useState(false);
+  /** o "Conferir papéis" (09/12/2026): o PDF digitalizado confrontado com o SIEG */
+  const [conferindoPapeis, setConferindoPapeis] = useState(false);
   const [aberto, setAberto] = useState<number | 'novo' | null>(null);
   const [desfazer, setDesfazer] = useState<Desfazivel | null>(null);
+  /** o rascunho que está sendo continuado na janela (sem ele, um lançamento novo) */
+  const [rascunhoAberto, setRascunhoAberto] = useState<string | null>(null);
   /** os meses à espera do robô no "Puxar do SIEG": o mês → o id do pedido de antes do clique (para não pegar o velho) */
   const [esperandoSieg, setEsperandoSieg] = useState<Readonly<Record<string, string>>>({});
   /** a nota aberta (a DANFE; 11/11/2026: "tem que ter como ver a nota (danfe) por aqui") e o mês dela */
   const [vendo, setVendo] = useState<{ nota: tarefas.sieg.NotaDoSieg; competencia: string } | null>(null);
 
   const falhou = (msg: string) => aviso({ tom: 'erro', titulo: 'Não gravou o mês do LCDPR', texto: msg });
+  // os rascunhos (começados à mão e ainda não gravados), fora dos meses
+  const rascunhosNoBanco: { carregados: boolean; itens: RascunhoSalvo[] } = s.empresa != null ? repoLcdpr.rascunhos(s.empresa) : { carregados: true, itens: [] };
   const lancs = s.lancamentos;
   const total = lancs.length;
   const revisar = lancs.filter(l => l.revisar).length;
   const valor = lancs.reduce((t, l) => t + (Number(l.valor) || 0), 0);
-  const visiveis = lcdpr.lancamentosVisiveis(lancs, { busca: s.busca, soRevisar: s.soRevisar });
-  const contas = lcdpr.contasDePagamento(r.config);
+  // (10/12/2026, "o lcdpr trava toda vez que abro ele") a lista, as contas e as linhas só se refazem quando o que entra nelas muda
+  const visiveis = useMemo(() => lcdpr.lancamentosVisiveis(lancs, { busca: s.busca, soRevisar: s.soRevisar }), [lancs, s.busca, s.soRevisar]);
+  const contas = useMemo(() => lcdpr.contasDePagamento(r.config), [r.config]);
+  const categorias = useMemo(() => r.config.categorias.map(c => c.nome), [r.config]);
+  const opcoesDeConta = useMemo(() => contas.map(c => ({ valor: c.codigo, rotulo: c.codigo + ' — ' + c.nome })), [contas]);
   const padrao = r.config.config.contaCredoraPadrao;
   const varios = s.meses.length > 1;
   // a situação: a de cada mês e a de todos juntos (baixada só quando todos os meses com lançamento foram baixados)
@@ -68,7 +93,9 @@ export function useLancamentosLcdpr() {
   const doSieg = s.meses.map(mes => ({ mes, notas: codigo ? sieg.notas(codigo, mes).dados : null, pedido: codigo ? sieg.pedido(codigo, mes, 'xmls') : null }));
   const baixandoMeses = doSieg.filter(x => rodando(x.pedido) || x.mes in esperandoSieg);
   const baixando = baixandoMeses.length > 0;
-  const notasDoMes = (mes: string) => doSieg.find(x => x.mes === mes)?.notas || null;
+  // o mês da nota paga em outro mês pode não estar aberto
+  const notasDoMes = (mes: string) => (doSieg.find(x => x.mes === mes) || { notas: codigo ? sieg.notas(codigo, mes).dados : null }).notas;
+  const mesDaNota = (l: lcdpr.Lancamento) => lcdpr.mesDaNotaDoLancamento(l, mesDoLancamento(l.id));
   const servem = doSieg.filter(x => lcdpr.resumoServeParaOLcdpr(x.notas));
 
   /** a categoria em vários de uma vez, com o Desfazer (aplicar em lote reescrevia 200 linhas sem volta) */
@@ -90,6 +117,12 @@ export function useLancamentosLcdpr() {
     lembrarContasDe(depois, padrao).catch((e: Error) => falhou(e.message));
     if (antes.length > 1) setDesfazer({ titulo: antes.length + ' lançamento(s) com a conta ' + lcdpr.rotuloDaConta(contas, conta), voltar: () => trocarLancamentos(antes, falhou) });
   };
+
+  /** os lançamentos dos meses abertos que estão numa conta diferente da que o fornecedor teve nos anos anteriores (ou em REVISAR) */
+  const paraCorrigir = useMemo(() => {
+    const comAnosAnteriores = lcdpr.comContaDosAnosAnteriores(lancs, aprendidos, r.config.categorias);
+    return comAnosAnteriores === lancs ? 0 : comAnosAnteriores.filter((l, i) => l !== lancs[i]).length;
+  }, [lancs, aprendidos, r.config]);
 
   /** depois de classificar à mão: oferece a regra do NCM (que vale já para o que está em REVISAR e para as próximas) */
   const talvezVirarRegra = async (l: lcdpr.Lancamento) => {
@@ -118,8 +151,10 @@ export function useLancamentosLcdpr() {
       mudarMes(mes, m => {
         // os ids são os do mês (o que veio do arquivo é renumerado depois dos guardados)
         let proximo = lcdpr.proximoIdDoMes(m.lancamentos, mes);
-        const novos = lcdpr.comContaDosFornecedores(doMes, contasLembradas()).map(l => ({ ...l, id: proximo++ }));
-        const j = lcdpr.juntarNoMes(m.lancamentos, novos);
+        const comAConta = lcdpr.comContaDosAnosAnteriores(doMes, aprendidos, r.atual().categorias);
+        // o combustível, no Banco do Brasil (vale antes da conta lembrada do posto)
+        const novos = lcdpr.comContaDeCostume(lcdpr.comContaDosFornecedores(comAConta, contasLembradas()), r.atual()).map(l => ({ ...l, id: proximo++ }));
+        const j = lcdpr.juntarNoMes(m.lancamentos, novos, m.movidos);
         entraram += j.entraram.length;
         repetidos += j.repetidos;
         const imp: lcdpr.ImportacaoDoMes = { id: novoId(), arquivo, bytes, em: new Date().toISOString(), quantos: j.entraram.length, repetidos: j.repetidos, erro: '', ids: j.entraram.map(l => l.id), desfeita: '', por: '' };
@@ -159,6 +194,25 @@ export function useLancamentosLcdpr() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [esperandoSieg, situacaoDosPedidos]);
+  const versaoDoSieg = sieg.versao();
+  const linhas = useMemo(() => visiveis.map(l => ({
+    mes: formatos.mesCurto(mesDoLancamento(l.id)),
+    id: l.id, origem: l.origem === 'NF' ? 'NF' : l.origem === 'CTe' ? 'CT-e' : 'À mão', revisar: l.revisar, regra: ROTULO_DA_REGRA[l.origemRegra],
+    categoria: l.categoria, data: lcdpr.dataBr(l.data), fornecedor: l.fornecedor, documento: l.documento, valor: formatos.brl(Number(l.valor) || 0),
+    /** os itens da nota (12/11/2026: "preciso saber quais os itens"): os produtos; sem eles, os NCMs */
+    itens: l.produto ? l.produto.split(' | ').join(' · ') : l.ncm ? 'NCM ' + l.ncm : '',
+    conta: l.contaCred,
+    /** a conta que não está mais entre as de pagamento aparece como está */
+    contaFora: !!l.contaCred && !contas.some(c => c.codigo === l.contaCred),
+    /** a nota está no resumo do SIEG do mês (dá para abrir a DANFE) */
+    temNota: !!lcdpr.notaDoLancamento(l, notasDoMes(mesDaNota(l))),
+    /** o pagamento já foi marcado (a data é a de quando pagou) */
+    pago: l.emissao ? 'Pago em ' + lcdpr.dataBr(l.data) + ' · nota de ' + lcdpr.dataBr(l.emissao) : '',
+    selecionado: s.selecionados.has(l.id),
+  })),
+  // a versão do SIEG muda quando chegam notas (as de um mês fechado também)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [visiveis, contas, s.selecionados, s.meses, codigo, versaoDoSieg]);
   const emAndamento = baixandoMeses.find(x => rodando(x.pedido)) || baixandoMeses[0];
 
   return {
@@ -179,25 +233,13 @@ export function useLancamentosLcdpr() {
     busca: s.busca, soRevisar: s.soRevisar,
     setBusca: (v: string) => mudarTela(x => ({ ...x, busca: v })),
     alternarRevisar: () => mudarTela(x => ({ ...x, soRevisar: !x.soRevisar })),
-    categorias: r.config.categorias.map(c => c.nome),
+    categorias,
     /** as contas de pagamento (o Caixa e os bancos), para a coluna Conta e o "Pagar com" da seleção */
-    contas: contas.map(c => ({ valor: c.codigo, rotulo: c.codigo + ' — ' + c.nome })),
+    contas: opcoesDeConta,
 
     /** a coluna do mês (só com vários meses abertos) */
     varios,
-    linhas: visiveis.map(l => ({
-      mes: formatos.mesCurto(mesDoLancamento(l.id)),
-      id: l.id, origem: l.origem === 'NF' ? 'NF' : l.origem === 'CTe' ? 'CT-e' : 'À mão', revisar: l.revisar, regra: ROTULO_DA_REGRA[l.origemRegra],
-      categoria: l.categoria, data: lcdpr.dataBr(l.data), fornecedor: l.fornecedor, documento: l.documento, valor: formatos.brl(Number(l.valor) || 0),
-      /** os itens da nota (12/11/2026: "preciso saber quais os itens"): os produtos; sem eles, os NCMs */
-      itens: l.produto ? l.produto.split(' | ').join(' · ') : l.ncm ? 'NCM ' + l.ncm : '',
-      conta: l.contaCred,
-      /** a conta que não está mais entre as de pagamento aparece como está */
-      contaFora: !!l.contaCred && !contas.some(c => c.codigo === l.contaCred),
-      /** a nota está no resumo do SIEG do mês (dá para abrir a DANFE) */
-      temNota: !!lcdpr.notaDoLancamento(l, notasDoMes(mesDoLancamento(l.id))),
-      selecionado: s.selecionados.has(l.id),
-    })),
+    linhas,
     importacoes: s.importacoes.map(i => ({
       id: i.id, arquivo: (varios ? formatos.mesCurto(i.mes) + ' · ' : '') + i.arquivo, em: dataHora(i.em), erro: i.erro,
       resultado: i.erro || i.quantos + ' lançamento(s)' + (i.repetidos ? ' · ' + i.repetidos + ' já estavam' : ''),
@@ -234,6 +276,22 @@ export function useLancamentosLcdpr() {
           aviso({ tom: 'erro', titulo: 'Não pediu ao robô (' + formatos.mesCurto(mes) + ')', texto: e instanceof Error ? e.message : String(e) });
         }
       }
+    },
+
+    /** a conta de cada fornecedor no Alterdata: quantos fornecedores têm conta certa e quantos lançamentos abertos estão fora dela */
+    anosAnteriores: { fornecedores: aprendidos.fornecedores.length, corrigir: paraCorrigir },
+
+    /** o que veio do backup do Alterdata não carregou */
+    erroDoAlterdata: doAlterdata.erro,
+    /** passa os lançamentos abertos para a conta dos anos anteriores (o feito ou escolhido à mão fica), com o Desfazer */
+    usarContaDosAnosAnteriores() {
+      const atuais = lerSessao().lancamentos;
+      const novos = lcdpr.comContaDosAnosAnteriores(atuais, aprendidos, r.atual().categorias);
+      const antes = atuais.filter((l, i) => l !== novos[i]);
+      if (!antes.length) { toast('Tudo já está na conta do Alterdata.'); return; }
+      const depois = novos.filter((l, i) => l !== atuais[i]);
+      trocarLancamentos(depois, falhou);
+      setDesfazer({ titulo: depois.length + ' lançamento(s) na conta do Alterdata', voltar: () => trocarLancamentos(antes, falhou) });
     },
 
     /** lê os relatórios escolhidos (um de cada vez, dizendo em qual está) */
@@ -285,8 +343,21 @@ export function useLancamentosLcdpr() {
 
     /** a planilha .xls; com lançamento sem classificar, pergunta antes (ele iria sem conta e com o aviso no histórico) */
     async baixar() {
-      const todos = lerSessao().lancamentos;
+      let todos: readonly lcdpr.Lancamento[] = lerSessao().lancamentos;
       if (!todos.length) return;
+      // o mês que já está no Alterdata entraria em dobro (07/12/2026: janeiro a julho já estavam lançados)
+      const jaLancados = lerSessao().meses.filter(m => lcdpr.doMesNoAlterdata(anos, m).length && todos.some(l => mesDoLancamento(l.id) === m));
+      if (jaLancados.length) {
+        // a folha e o feito à mão desses meses ainda precisam ir: dá para baixar sem as notas deles
+        const semAsNotas = todos.filter(l => !jaLancados.includes(mesDoLancamento(l.id)) || l.origem === 'Manual');
+        const ok = await modal<false | 'tudo' | 'semNotas'>({
+          icone: 'alert', titulo: 'Esses meses já estão no Alterdata',
+          texto: jaLancados.map(formatos.mesCurto).join(', ') + (jaLancados.length === 1 ? ' já tem lançamento' : ' já têm lançamentos') + ' lá. Importando esta planilha, as notas podem entrar em dobro.' + (semAsNotas.length ? ' Sem as notas deles, vão só a folha, as guias e o que foi feito à mão.' : ' Abra só os meses que faltam.'),
+          botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Baixar tudo', valor: 'tudo', variante: 'btn-outline' }, ...(semAsNotas.length ? [{ rotulo: 'Baixar sem as notas', valor: 'semNotas' as const, variante: 'btn-primary' as const }] : [])],
+        });
+        if (!ok) return;
+        if (ok === 'semNotas') todos = semAsNotas;
+      }
       const pendentes = todos.filter(l => l.revisar);
       if (pendentes.length) {
         const soma = pendentes.reduce((t, l) => t + (Number(l.valor) || 0), 0);
@@ -339,7 +410,7 @@ export function useLancamentosLcdpr() {
     empresa: codigo,
     verNota: (id: number) => {
       const l = lerSessao().lancamentos.find(x => x.id === id);
-      const mes = mesDoLancamento(id);
+      const mes = l ? mesDaNota(l) : mesDoLancamento(id);
       const n = l ? lcdpr.notaDoLancamento(l, notasDoMes(mes)) : null;
       if (n) setVendo({ nota: n, competencia: mes });
     },
@@ -349,7 +420,27 @@ export function useLancamentosLcdpr() {
     aberto,
     abrir: (id: number) => setAberto(id),
     /** a janela do lançamento à mão */
-    novoLancamento: () => setAberto('novo'),
-    fechar: () => setAberto(null),
+    novoLancamento: () => { setRascunhoAberto(null); setAberto('novo'); },
+    /** os rascunhos: a lista da tela (fornecedor, documento, data, valor e quando foi salvo) */
+    rascunhos: rascunhosNoBanco.itens.map(x => ({
+      id: x.id, fornecedor: x.rascunho.fornecedor.trim() || 'Sem fornecedor', documento: x.rascunho.documento, data: x.rascunho.data, valor: x.rascunho.valor, salvoEm: dataHora(x.atualizadoEm),
+    })),
+    rascunhoAberto,
+    rascunhoInicial: rascunhoAberto ? rascunhosNoBanco.itens.find(x => x.id === rascunhoAberto)?.rascunho : undefined,
+    abrirRascunho(id: string) { setRascunhoAberto(id); setAberto('novo'); },
+    async descartarRascunho(id: string) {
+      if (s.empresa == null) return;
+      const ok = await modal({
+        icone: 'alert', titulo: 'Descartar este rascunho?', texto: 'Ele some da lista. O que foi escrito nele não volta.',
+        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Descartar', valor: true, variante: 'btn-danger' }],
+      });
+      if (!ok) return;
+      repoLcdpr.excluirRascunho(s.empresa, id).catch((e: Error) => falhou(e.message));
+    },
+    /** a janela de marcar o pagamento, com a câmera no código de barras */
+    bipando, abrirBipar: () => setBipando(true), fecharBipar: () => setBipando(false),
+    conferindoPapeis, abrirPapeis: () => setConferindoPapeis(true), fecharPapeis: () => setConferindoPapeis(false),
+    pagos: lancs.filter(l => l.emissao).length,
+    fechar: () => { setAberto(null); setRascunhoAberto(null); },
   };
 }
