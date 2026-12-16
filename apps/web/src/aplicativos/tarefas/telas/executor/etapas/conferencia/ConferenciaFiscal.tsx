@@ -2,6 +2,7 @@
 // no período da Tarefa. As páginas dela (Balancete, Relatório, Consulta, Cadastro, Auditoria) ficam nas abas do
 // cabeçalho da Tarefa, como quando ela abria inteira dentro da etapa.
 import type { conferencia as c } from '@nads/core';
+import { Vazio } from '@nads/ui';
 import { LugarDasAcoes, TopoProvider } from '../../../../../../comum/topo';
 import { useCascaConciliaAi } from '../../../../etapas/conferencia/casca/useCascaConciliaAi';
 import { SessaoProvider, useSessao } from '../../../../etapas/conferencia/casca/sessao';
@@ -51,7 +52,8 @@ function Pagina() {
 
 function Empresa() {
   const e = useEmpresaDaConferencia();
-  if (!e.pronto) return null; // só a barra do topo, sem texto
+  // enquanto carrega, diz que está carregando em vez de ficar em branco (Vitor, 16/12/2026: "ta todo bugado")
+  if (!e.pronto) return <Vazio compacto icone="clock" titulo="Carregando os dados da empresa…" />;
   return (
     // key = empresa: trocar de empresa zera a sessão (como o entrar() do original)
     <SessaoProvider key={e.nome} nome={e.nome} rota={e.rota} codigo={e.codigo} pagina="movimento/relatorio">
