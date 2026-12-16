@@ -2998,13 +2998,19 @@ def excluir_todos(h):
     fim(ok=True, consultado=True, alterado=True, excluido=True, excluidos=n)
 
 
-def editar_lancamento(h):
+def lancamento_do_editar(f):
+    """O lançamento aberto é o que o "editar" vai trocar? Valor, débito (a conta consultada) e o crédito antigo (vazio = em branco)."""
+    v = _lido(f)
+    return (v['valor'], v['debito'], v['credito']) == (sem_milhar(LANC.get('valor', '')), CONTA, LANC.get('creditoAntes', ''))
+
+
+def editar_lancamento(h, ja_aberto=None):
     """Troca a conta credora do lançamento (03/12/2026, o Vitor: "clica 2 vezes dentro do lançamento e altera a conta credora para
     rescisões a pagar"). Duplo clique na primeira linha da consulta; só mexe se a tela mostrar o valor, o débito (a conta consultada) e
     o crédito antigo pedidos; troca o crédito, confere o nome da conta nova (a trava do nome) e grava. Qualquer coisa fora disso:
     fecha sem gravar."""
     valor_pedido, cred_novo, cred_antes = sem_milhar(LANC.get('valor', '')), LANC.get('credito', ''), LANC.get('creditoAntes', '')
-    f = abrir_linha_que_bate(h, lambda f: (lambda v: (v['valor'], v['debito'], v['credito']) == (valor_pedido, CONTA, cred_antes))(_lido(f)), 'o lançamento de ' + valor_pedido)
+    f = ja_aberto or abrir_linha_que_bate(h, lancamento_do_editar, 'o lançamento de ' + valor_pedido)
     if not f:
         falhar('não achei na consulta o lançamento de ' + valor_pedido + ' (D ' + CONTA + ' / C ' + cred_antes + ')')
 
@@ -3058,6 +3064,12 @@ def editar_lancamento(h):
         for m in mensagens():
             t = texto_da_mensagem(m)
             diag('depois do Gravar, o Contábil disse: ' + t)
+            # a do mês/ano diferente do de processamento (03/12/2026, o Vitor: "é só você clicar sim")
+            if norm(win32gui.GetWindowText(m) or '') == 'confirmacao' and 'processamento' in norm(t) and botao_win32(m, 'Sim'):
+                clique('Sim (mês de processamento)')
+                win32gui.PostMessage(botao_win32(m, 'Sim'), win32con.BM_CLICK, 0, 0)
+                time.sleep(1)
+                continue
             if any(p in norm(t) for p in ('sucesso', 'alterad', 'gravad', 'conclu', 'realizad')):
                 b = botao_win32(m, 'OK', 'Fechar')
                 if b:
@@ -3077,7 +3089,7 @@ def editar_lancamento(h):
     if win32gui.IsWindow(f) and win32gui.IsWindowVisible(f):
         contar_tela(f, 'o lançamento depois do Gravar')
         falhar('o lançamento continua aberto depois do Gravar')
-    a = next((e for e in itens(h) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None)
+    a = h and next((e for e in itens(h) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None)
     if a:
         clicar(a, 'Atualizar')
         time.sleep(1.5)
@@ -3349,6 +3361,11 @@ try:
         fechar_sem_gravar(aberto)
         time.sleep(1)
         aberto = next((x for x in topo_do_fiscal() if win32gui.IsWindowVisible(x) and win32gui.GetClassName(x).startswith('TfrmEdicaoLanc')), None)
+    # o lançamento que a pessoa deixou aberto é o próprio do pedido (16/12/2026, o Vitor: "joga Caixa, deixei aberto o lançamento"):
+    # troca nele mesmo
+    if aberto and LANC.get('acao') == 'editar' and LANC.get('itens') is None and lancamento_do_editar(aberto):
+        passo('o lançamento pedido já está aberto: troco nele mesmo')
+        editar_lancamento(None, aberto)
     if aberto:
         falhar('há um lançamento aberto no Contábil (' + (win32gui.GetWindowText(aberto) or '')[:60] + '): feche ou grave antes; não mexi')
     form = abrir_a_consulta(principal)
