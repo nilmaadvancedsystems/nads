@@ -39,12 +39,13 @@ export function FolhaDoLcdpr({ vm }: { vm: VmDaFolha }) {
           {g.itens.map(i => (
             <button key={i.id} type="button" className={'popover-item lcdpr-folha-item' + (i.marcado ? ' marcado' : '')} aria-pressed={i.marcado} onClick={() => vm.alternar(i.id)}>
               <span className="lcdpr-fornecedor"><span className="lcdpr-corta">{i.nome}</span><span className="lcdpr-itens">{i.fazenda} · {i.quando}</span></span>
-              <span className="num">{i.valor}</span>
+              <span className={i.semValor ? 'lcdpr-sem-valor' : 'num'}>{i.valor}</span>
             </button>
           ))}
         </div>
       ))}
-      <div className="lcdpr-bipar-acoes lcdpr-folha-pe"><button type="button" className="btn btn-primary" disabled={!vm.escolhidos} onClick={vm.continuar}>{vm.escolhidos ? 'Continuar com ' + vm.escolhidos : 'Toque no que foi pago'}</button></div>
+      {/* o botão só aparece com algo marcado (16/12/2026, "isso aqui ta uma bosta": apagado e sem fundo, a lista passava por baixo dele) */}
+      {vm.escolhidos > 0 && <div className="lcdpr-bipar-acoes lcdpr-folha-pe"><button type="button" className="btn btn-primary" onClick={vm.continuar}>Continuar com {vm.escolhidos}</button></div>}
     </div>
   );
 }

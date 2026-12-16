@@ -46,7 +46,7 @@ export function useFolhaDoLcdpr() {
   const linha = (i: lcdpr.ItemDaFolha) => {
     const t = lcdpr.TIPOS_DA_FOLHA[i.tipo];
     return {
-      id: i.id, nome: t.nome + ' de ' + formatos.rot(i.competencia).split(' ')[0], fazenda: fazenda(i), valor: i.valor ? formatos.reais(i.valor) : 'Digite o valor',
+      id: i.id, nome: t.nome + ' de ' + formatos.rot(i.competencia).split(' ')[0], fazenda: fazenda(i), valor: i.valor ? formatos.reais(i.valor) : 'Digite o valor', semValor: !i.valor,
       quando: (t.guia ? 'vence ' : 'no DP, ') + lcdpr.dataBr(i.data).slice(0, 5), marcado: marcados.includes(i.id),
     };
   };
