@@ -4951,10 +4951,38 @@ table.lcdpr-ano-tabela{display:table;table-layout:fixed;width:100%;min-width:0;}
 .lcdpr-bipar-acoes{display:flex;gap:8px;}
 .lcdpr-bipar-pilha{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--accent);border-radius:10px;background:var(--accent-soft);}
 .lcdpr-bipar-pilha > span{display:flex;flex-direction:column;min-width:0;}
-.lcdpr-folha-item.marcado{background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent) inset;}
-/* o rodapé grudado embaixo tem fundo e linha (16/12/2026): sem eles, a lista aparecia por baixo do botão */
-.lcdpr-folha-pe{position:sticky;bottom:-6px;z-index:1;margin:0 -18px -6px;padding:12px 18px;background:var(--surface);border-top:1px solid var(--border);}
-.lcdpr-sem-valor{flex:none;color:var(--ink-muted);font-size:var(--fs-13,13px);}
+/* A Folha e guias refeita (16/12/2026, "era pra refazer a tela"): o mês com total, a linha com a caixa de marcar e a barra de baixo */
+/* na Folha e guias a janela é larga (16/12/2026, "deixa esse bagulho maior pros lado"): a lista pede espaço, e o celular a mostra inteira do mesmo jeito */
+.modal.registro-novo.lcdpr-bipar.larga{width:min(820px,100%);max-width:none;}
+.lcdpr-bipar.larga .lcdpr-bipar-bancos{grid-template-columns:repeat(3,1fr);}
+.lcdpr-folha{display:flex;flex-direction:column;gap:14px;}
+/* o .modal p das janelas de aviso põe 16px de recuo em todo parágrafo: aqui não */
+.modal .lcdpr-folha p{padding:0;}
+.lcdpr-folha-intro{margin:0;color:var(--ink-muted);font-size:var(--fs-13);}
+.lcdpr-folha-mes{display:flex;flex-direction:column;}
+.lcdpr-folha-mes-topo{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;margin:0 -18px 2px;padding:8px 18px;background:var(--surface);border-bottom:1px solid var(--border);}
+.lcdpr-folha-mes-topo > b::first-letter{text-transform:uppercase;}
+.lcdpr-folha-mes-soma{margin-left:auto;color:var(--ink-muted);font-size:var(--fs-12);white-space:nowrap;}
+.lcdpr-folha-linha{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;min-height:58px;padding:8px 8px;border-radius:8px;border-bottom:1px solid var(--border-muted);cursor:pointer;}
+.lcdpr-folha-linha:hover{background:var(--surface-2);}
+.lcdpr-folha-linha.marcado{background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent) inset;border-bottom-color:transparent;}
+.lcdpr-folha-linha input[type="checkbox"]{flex:none;}
+.lcdpr-folha-linha .num{font-weight:600;white-space:nowrap;}
+.lcdpr-folha-texto{display:flex;flex-direction:column;gap:1px;min-width:0;}
+.lcdpr-folha-texto > b{font-weight:600;}
+.lcdpr-folha-texto > span{color:var(--ink-muted);font-size:var(--fs-12);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lcdpr-folha-pe{flex:none;margin-top:0;}
+.lcdpr-folha-pe .btn{min-height:44px;justify-content:center;}
+.lcdpr-folha-marcados{display:flex;flex-direction:column;line-height:1.25;}
+.lcdpr-folha-marcados .num{color:var(--ink-muted);font-size:var(--fs-13);}
+.lcdpr-folha-resumo{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:10px;background:var(--surface-2);}
+.lcdpr-folha-resumo b{font-size:var(--fs-20);}
+.lcdpr-folha-conferir{display:flex;flex-direction:column;gap:12px;}
+.lcdpr-folha-confere{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,220px);align-items:center;gap:6px 12px;padding-bottom:12px;border-bottom:1px solid var(--border-muted);}
+.lcdpr-folha-confere > .hint{grid-column:1 / -1;margin:0;font-size:var(--fs-12);}
+.lcdpr-folha-confere .campo-reais{max-width:none;}
+@media (max-width:640px){.lcdpr-folha-texto > span{white-space:normal;}.lcdpr-bipar.larga .lcdpr-bipar-bancos{grid-template-columns:1fr 1fr;}}
+.lcdpr-folha-confere .campo-reais input{font-size:var(--fs-16);height:auto;}
 .lcdpr-bipar-acoes .btn{min-height:48px;justify-content:center;}
 .lcdpr-bipar-acoes .btn-primary{flex:1;}
 .lcdpr-bipar-numero{display:flex;gap:8px;}

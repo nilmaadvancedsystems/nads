@@ -5,7 +5,7 @@
 import { BotaoAcao, BotaoFechar, Icone, Segmentado, useJanela } from '@nads/ui';
 import { useRef, useState, type ReactNode } from 'react';
 import { BancoEDia } from './BancoEDia';
-import { FolhaDoLcdpr } from './FolhaDoLcdpr';
+import { FolhaDoLcdpr, RodapeDaFolha } from './FolhaDoLcdpr';
 import { useBiparNotas, useNotaParaPagar, usePilha, type EscritoAMao, type VmDeBipar } from './useBiparNotas';
 import { useFolhaDoLcdpr } from './useFolhaDoLcdpr';
 
@@ -75,7 +75,7 @@ export function BiparNotas({ fechar }: { fechar: () => void }) {
   const { camera } = vm;
   return (
     <div className="modal-overlay">
-      <div ref={janela} className="modal registro-novo lcdpr-bipar" role="dialog" aria-modal="true" aria-label="Bipar notas">
+      <div ref={janela} className={'modal registro-novo lcdpr-bipar' + (naFolha ? ' larga' : '')} role="dialog" aria-modal="true" aria-label="Bipar notas">
         <header className="registro-topo">
           <span className="registro-caminho"><Icone nome="codigoBarras" />LCDPR<Icone nome="chevronRight" /><b>Bipar notas</b></span>
           <BotaoFechar onClick={fechar} />
@@ -118,6 +118,7 @@ export function BiparNotas({ fechar }: { fechar: () => void }) {
             {vm.feitas.length > 0 && <Lista titulo={vm.feitas.length + (vm.feitas.length === 1 ? ' marcada agora' : ' marcadas agora') + ' (toque para corrigir)'} itens={vm.feitas} abrir={vm.abrir} />}
           </div>
         </div>
+        {naFolha && <RodapeDaFolha vm={folha} />}
       </div>
     </div>
   );
