@@ -114,7 +114,7 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
       // o Chamar na mesa fica só no balão do suporte (Vitor, 10/12/2026: "Chamar só no suporte")
       onEmpresa={vm.trocarPessoa} aplicativos={vm.aplicacoes} onAplicativo={vm.onAplicacao}
       cartaoNoTopo={empresa ? <CartaoDaEmpresa empresa={empresa} /> : undefined} aoLadoDoN={cartaoDoMinimum}
-      marca={app === 'lancatudo' ? <InfinitoAnimado /> : app === 'shadersci' ? <MinimumAnimado /> : undefined}
+      marca={app === 'lancatudo' ? <InfinitoAnimado /> : app === 'shadersci' ? <MinimumAnimado comLuminaria /> : undefined}
       topoDireita={<AvatarDaPessoa vm={vm} abrirCentral={vm.abrirTarefas} />}
       // o pé da gaveta: Feedbacks, Ferramentas e Configurações (PeDaGaveta.tsx; o mesmo dentro da Tarefa)
       peDaGaveta={peDaGaveta(vm, () => setFeedbacks(true))}>

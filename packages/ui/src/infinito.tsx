@@ -27,7 +27,35 @@ export function InfinitoAnimado() {
 
 // o "m" do minimum no mesmo estilo do infinito (16/12/2026: "faz algo pro minimum no mesmo estilo"; o m desenhado num traço
 // "ficou ruim"): a letra de sempre, na serifada pesada, com a mesma luz passando por ela devagar
-/** A marca do minimum com a luz: no lugar do N do cabeçalho, na aba e no menu de apps. */
-export function MinimumAnimado() {
-  return <span className="logo-minimum minimum-animado" aria-hidden="true">m</span>;
+/**
+ * A marca do minimum com a luz: no lugar do N do cabeçalho, na aba e no menu de apps. Com a luminária (o cabeçalho, 16/12/2026:
+ * "tem como fazer uma corda segurando uma luz passando?"): uma lâmpada pendurada numa corda balança sobre o m, e o foco de luz na
+ * letra vai e volta junto com ela (o mesmo tempo e a mesma curva).
+ */
+export function MinimumAnimado({ comLuminaria = false }: { comLuminaria?: boolean }) {
+  if (!comLuminaria) return <span className="logo-minimum minimum-animado" aria-hidden="true">m</span>;
+  return (
+    <span className="minimum-com-luminaria" aria-hidden="true">
+      {/* a poça de luz no que está em volta (16/12/2026: "quero que reaja com as coisas do lado"): clareia o botão do menu, a
+          divisória e o nome ao lado, indo e voltando com a lâmpada */}
+      <span className="minimum-poca" />
+      <svg className="minimum-luminaria" viewBox="0 0 40 64" fill="none">
+        {/* o pendente de teto ("tá parecendo uma lanterna"): a cúpula larga e preta, e a luz aberta e difusa que sai dela */}
+        <defs>
+          <radialGradient id="minimum-feixe" cx="20" cy="23" r="42" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stopColor="#fff" stopOpacity=".42" />
+            <stop offset=".35" stopColor="#fff" stopOpacity=".14" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <path className="minimum-feixe" d="M12 23.5 L28 23.5 L45 64 L-5 64 Z" fill="url(#minimum-feixe)" />
+        <line x1="20" y1="0" x2="20" y2="15" stroke="currentColor" strokeWidth=".8" />
+        <path d="M9 23.5 C9 17 13.5 14.5 20 14.5 C26.5 14.5 31 17 31 23.5 Z" fill="#000" stroke="color-mix(in srgb,currentColor 40%,transparent)" strokeWidth=".5" />
+        <ellipse cx="20" cy="23.6" rx="6" ry="1" fill="#fff" opacity=".7" />
+      </svg>
+      {/* o m apagado e, por cima, o m aceso só onde o feixe bate (16/12/2026: "não faz sentido o brilho da lâmpada em comparação com
+          o brilho do m"): a mancha de luz anda com a lâmpada, no mesmo tempo e no mesmo ângulo */}
+      <span className="logo-minimum minimum-m-apagado">m<span className="minimum-m-aceso">m</span></span>
+    </span>
+  );
 }

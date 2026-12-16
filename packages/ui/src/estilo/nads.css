@@ -12462,11 +12462,72 @@ html[data-animacoes=nenhuma] .infinito-animado animate{display:none;}
 .lt-carregando svg.infinito-animado{width:96px;height:48px;color:var(--ink);overflow:visible;}
 .lt-comp-lendo svg.infinito-animado,.btn svg.infinito-animado{width:28px;height:14px;flex:none;overflow:visible;}
 /* o m do minimum com a luz que passa (o mesmo ritmo da luz do infinito) */
-.minimum-animado{display:inline-block;line-height:1;background:linear-gradient(105deg,var(--ink) 0%,var(--ink) 40%,color-mix(in srgb,var(--ink) 35%,transparent) 47%,#fff 50%,color-mix(in srgb,var(--ink) 35%,transparent) 53%,var(--ink) 60%,var(--ink) 100%);
-  background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:minimum-luz 4.2s linear infinite;}
-@keyframes minimum-luz{from{background-position:100% 0}to{background-position:-200% 0}}
+/* a luz de teto (16/12/2026: "como se tivesse uma luz de teto passando por cima dele, indo de um lado pro outro"): a letra um pouco
+   apagada e um foco claro e macio que vai e volta devagar sobre ela */
+.minimum-animado{display:inline-block;line-height:1;color:transparent;
+  background-image:linear-gradient(90deg,light-dark(#6e7781,#8b949e) 0%,light-dark(#6e7781,#8b949e) 38%,light-dark(#000,#fff) 50%,light-dark(#6e7781,#8b949e) 62%,light-dark(#6e7781,#8b949e) 100%);
+  background-size:300% 100%;background-repeat:no-repeat;-webkit-background-clip:text;background-clip:text;
+  animation:minimum-teto 3.6s ease-in-out infinite alternate !important;}
+@keyframes minimum-teto{from{background-position:100% 0}to{background-position:0% 0}}
 .brand-mark .minimum-animado{font-size:28px;}
 .aba-aberta .minimum-animado,.popover .minimum-animado{font-size:18px;}
 .drawer-app-icone .minimum-animado{font-size:20px;}
-html[data-animacoes=nenhuma] .minimum-animado{animation:none;color:var(--ink);background:none;}
-@media (prefers-reduced-motion: reduce){.minimum-animado{animation:none;color:var(--ink);background:none;}}
+html[data-animacoes=nenhuma] .minimum-animado{animation:none !important;color:var(--ink);background:none;}
+@media (prefers-reduced-motion: reduce){.minimum-animado{animation:none !important;color:var(--ink);background:none;}}
+/* a luminária do minimum (16/12/2026): a lâmpada numa corda presa em cima balança como um pêndulo; o foco no m vai e volta junto */
+.minimum-com-luminaria{position:relative;display:inline-flex;align-items:flex-end;padding-top:14px;margin-top:-14px;}
+.minimum-luminaria{position:absolute;top:-2px;left:50%;width:9px;height:14px;margin-left:-4.5px;color:var(--ink-muted);overflow:visible;
+  transform-origin:50% 0;animation:minimum-pendulo 3.6s ease-in-out infinite alternate !important;}
+@keyframes minimum-pendulo{from{transform:rotate(34deg)}to{transform:rotate(-34deg)}}
+html[data-animacoes=nenhuma] .minimum-luminaria{animation:none !important;}
+@media (prefers-reduced-motion: reduce){.minimum-luminaria{animation:none !important;}}
+.minimum-luminaria{top:3px;height:15px;width:10px;margin-left:-5px;}
+/* o quarto escuro do minimum (16/12/2026): a luminária mais alta, preta, com o feixe de luz; o m quase apagado, aceso só onde a luz bate */
+.minimum-com-luminaria{padding-top:22px;margin-top:-22px;}
+.minimum-luminaria{top:-12px !important;width:30px !important;height:48px !important;margin-left:-15px !important;color:var(--ink-muted);}
+.minimum-luminaria .minimum-feixe{mix-blend-mode:screen;}
+.minimum-com-luminaria .minimum-animado{
+  background-image:linear-gradient(90deg,light-dark(#c9ced4,#262b32) 0%,light-dark(#c9ced4,#262b32) 40%,light-dark(#000,#fff) 50%,light-dark(#c9ced4,#262b32) 60%,light-dark(#c9ced4,#262b32) 100%) !important;}
+@keyframes minimum-pendulo{from{transform:rotate(20deg)}to{transform:rotate(-20deg)}}
+.minimum-com-luminaria .minimum-animado{background-size:240% 100% !important;}
+/* o pendente de teto e a luz em volta (16/12/2026): balanço curto e lento, como uma luminária de quarto; a poça de luz clareia o que
+   está do lado (o botão do menu, a divisória, o nome) e anda junto */
+@keyframes minimum-pendulo{from{transform:rotate(12deg)}to{transform:rotate(-12deg)}}
+.minimum-luminaria,.minimum-com-luminaria .minimum-animado,.minimum-poca{animation-duration:4.4s !important;}
+.minimum-poca{position:absolute;left:50%;top:-6px;width:150px;height:64px;margin-left:-75px;pointer-events:none;z-index:3;border-radius:50%;
+  background:radial-gradient(ellipse 50% 60% at 50% 35%,rgba(255,255,255,.16),rgba(255,255,255,.05) 55%,transparent 75%);mix-blend-mode:screen;
+  animation:minimum-poca 4.4s ease-in-out infinite alternate !important;}
+@keyframes minimum-poca{from{transform:translateX(-26px)}to{transform:translateX(26px)}}
+html[data-animacoes=nenhuma] .minimum-poca{animation:none !important;}
+@media (prefers-reduced-motion: reduce){.minimum-poca{animation:none !important;}}
+/* a luminária em todo lugar (16/12/2026: "quero que apareça em todos os lugares"): as medidas em em, proporcionais à letra — no
+   cabeçalho, na aba e no menu de apps */
+.minimum-com-luminaria{padding-top:.8em;margin-top:-.8em;}
+.minimum-luminaria{top:-.43em !important;width:1.07em !important;height:1.71em !important;margin-left:-.535em !important;}
+.minimum-poca{top:-.2em;width:5.4em;height:2.3em;margin-left:-2.7em;}
+@keyframes minimum-poca{from{transform:translateX(-.9em)}to{transform:translateX(.9em)}}
+.brand-mark .minimum-com-luminaria{font-size:28px;}
+.aba-aberta .minimum-com-luminaria,.popover .minimum-com-luminaria{font-size:18px;}
+.drawer-app-icone .minimum-com-luminaria{font-size:20px;}
+.drawer-app-icone:has(.minimum-com-luminaria),.aba-aberta-ir:has(.minimum-com-luminaria){overflow:visible;}
+/* "tá bem bugado" (16/12/2026): a luz em volta fraca e na altura da letra (sem o borrão em cima do menu), a lâmpada mais baixa e o m
+   um pouco menos apagado */
+.minimum-com-luminaria{padding-top:.55em;margin-top:-.55em;}
+.minimum-luminaria{top:-.12em !important;}
+.minimum-poca{top:.35em;height:1.5em;width:4.6em;margin-left:-2.3em;
+  background:radial-gradient(ellipse 50% 50% at 50% 50%,rgba(255,255,255,.09),rgba(255,255,255,.03) 55%,transparent 72%) !important;}
+.minimum-com-luminaria .minimum-animado{
+  background-image:linear-gradient(90deg,light-dark(#b8bec6,#3b424b) 0%,light-dark(#b8bec6,#3b424b) 40%,light-dark(#000,#fff) 50%,light-dark(#b8bec6,#3b424b) 60%,light-dark(#b8bec6,#3b424b) 100%) !important;}
+/* o m aceso pela lâmpada (16/12/2026): a base apagada e a cópia clara recortada por uma mancha que segue o feixe */
+@property --luz-x{syntax:'<length>';inherits:false;initial-value:0px;}
+.minimum-m-apagado{position:relative;display:inline-block;line-height:1;color:light-dark(#c3c9d0,#353b43);}
+.minimum-m-aceso{position:absolute;inset:0;color:light-dark(#000,#fff);
+  -webkit-mask-image:radial-gradient(ellipse .62em .95em at calc(50% + var(--luz-x)) 0%,#000 0%,#000 30%,rgba(0,0,0,.55) 55%,transparent 85%);
+          mask-image:radial-gradient(ellipse .62em .95em at calc(50% + var(--luz-x)) 0%,#000 0%,#000 30%,rgba(0,0,0,.55) 55%,transparent 85%);
+  animation:minimum-luz-x 4.4s ease-in-out infinite alternate !important;}
+@keyframes minimum-luz-x{from{--luz-x:-.42em}to{--luz-x:.42em}}
+.brand-mark .minimum-m-apagado{font-size:28px;}
+.aba-aberta .minimum-m-apagado,.popover .minimum-m-apagado{font-size:18px;}
+.drawer-app-icone .minimum-m-apagado{font-size:20px;}
+html[data-animacoes=nenhuma] .minimum-m-aceso{animation:none !important;}
+@media (prefers-reduced-motion: reduce){.minimum-m-aceso{animation:none !important;}}

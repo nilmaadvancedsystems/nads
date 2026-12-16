@@ -3,7 +3,7 @@
 // (09/12/2026: "segurar e organizar elas, juntamente se for abas do mesmo app, fazer um grupo automatico") segurar e arrastar
 // muda a ordem (no celular, segurar um pouco antes de arrastar); as do mesmo app ficam num grupo com a cor dele, que recolhe
 // no clique no nome e arrasta inteiro pelo nome. Pelo teclado: Alt+Shift+← e → na aba.
-import { InfinitoAnimado, MinimumAnimado } from './infinito';
+import { InfinitoAnimado } from './infinito';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as EventoDeTecla, type PointerEvent as EventoDoPonteiro } from 'react';
 import { createPortal } from 'react-dom';
 import { MenuSuspenso } from './componentes';
@@ -56,7 +56,8 @@ interface Arrasto {
 }
 
 /** o ícone da aba: a logo do app, quando tem */
-const simbolo = (a: AbaDaCasca) => (a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <MinimumAnimado /> : a.marca === 'infinitus' ? <InfinitoAnimado /> : <Icone nome={a.icone} />);
+// a luminária só no m grande do cabeçalho (16/12/2026: "deixa só no m grande"): a aba e o menu com o m parado
+const simbolo = (a: AbaDaCasca) => (a.marca === 'drive' ? <LogoDrive cor /> : a.marca === 'gmail' ? <LogoGmail /> : a.marca === 'whatsapp' ? <LogoWhatsApp /> : a.marca === 'minimum' ? <span className="logo-minimum aba-aberta-m" aria-hidden="true">m</span> : a.marca === 'infinitus' ? <InfinitoAnimado /> : <Icone nome={a.icone} />);
 
 /** O menu do botão direito na aba. */
 function MenuDaAba({ x, y, fixa, fixar, fecharAba, sair }: { x: number; y: number; fixa: boolean; fixar: () => void; fecharAba?: () => void; sair: () => void }) {
