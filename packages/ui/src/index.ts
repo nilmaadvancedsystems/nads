@@ -30,3 +30,4 @@ export { RoscaComLegenda, BarrasEmColuna, AnelDeContagem, CartaoComAnel, MapaDeC
 export { destacarNaTela } from './destaque';
 export { CampoAssinatura, CancelarComProgresso } from './componentes';
 export { IconeDeArquivo, FORMATOS_DE_ARQUIVO, formatoPeloNome, type FormatoDoArquivo } from './iconeDeArquivo';
+export { InfinitoAnimado, MinimumAnimado } from './infinito';

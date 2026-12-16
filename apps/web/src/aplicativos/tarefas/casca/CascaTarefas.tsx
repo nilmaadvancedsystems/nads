@@ -1,5 +1,5 @@
 // View da casca da Tarefas (a Casca comum do nads). telaInteira: sem a barra lateral e sem o título (o Drive).
-import { InfinitoAnimado } from '../telas/lancatudo/LogoInfinitus';
+import { InfinitoAnimado, MinimumAnimado } from '@nads/ui';
 import { Casca, Icone, MenuSuspenso, type NomeIcone } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
 import { LugarDasAcoes, useLateralDoTopo, useTituloDoTopo, useTrilhaDoTopo } from '../../../comum/topo';
@@ -114,7 +114,7 @@ export function CascaTarefas({ app, pagina, telaInteira, semLateral, larga, empr
       // o Chamar na mesa fica só no balão do suporte (Vitor, 10/12/2026: "Chamar só no suporte")
       onEmpresa={vm.trocarPessoa} aplicativos={vm.aplicacoes} onAplicativo={vm.onAplicacao}
       cartaoNoTopo={empresa ? <CartaoDaEmpresa empresa={empresa} /> : undefined} aoLadoDoN={cartaoDoMinimum}
-      marca={app === 'lancatudo' ? <InfinitoAnimado /> : undefined}
+      marca={app === 'lancatudo' ? <InfinitoAnimado /> : app === 'shadersci' ? <MinimumAnimado /> : undefined}
       topoDireita={<AvatarDaPessoa vm={vm} abrirCentral={vm.abrirTarefas} />}
       // o pé da gaveta: Feedbacks, Ferramentas e Configurações (PeDaGaveta.tsx; o mesmo dentro da Tarefa)
       peDaGaveta={peDaGaveta(vm, () => setFeedbacks(true))}>

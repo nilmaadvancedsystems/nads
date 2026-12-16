@@ -1,5 +1,6 @@
 // Rota de uma aplicação da Tarefas: /tarefas/:app/:pagina. Monta a casca e escolhe a tela; as
 // aplicações que ainda não foram feitas mostram "Em desenvolvimento". O Cadastro tem rota própria (CadastroAberto).
+import { InfinitoAnimado } from '@nads/ui';
 import { Navigate, useParams, useSearchParams } from 'react-router';
 import { useNovidade } from '../../../comum/novidades';
 import { NaEspera, pedaco } from '../../../comum/pedaco';
@@ -172,7 +173,7 @@ export function AplicacaoAberta() {
   return (
     <TopoProvider>
       <CascaTarefas app={a.id} pagina={pagina} telaInteira={a.id === 'drive' || a.id === 'whatsapp'} semLateral={(a.id === 'inicio' && !tarefasNoInicioNovo) || (a.id === 'carteira' && a.paginas.length <= 1) || a.id === 'minhas-empresas' || a.id === 'contato' || a.id === 'ferramentas' || a.id === 'desenvolvedor' || a.id === 'lancatudo' || a.id === 'defis' || a.id === 'shadersci'} larga>
-        <NaEspera><Tela app={a.id} pagina={pagina} /></NaEspera>
+        <NaEspera espera={a.id === 'lancatudo' ? <div className="lt-carregando" role="status"><InfinitoAnimado /><span>Carregando…</span></div> : undefined}><Tela app={a.id} pagina={pagina} /></NaEspera>
       </CascaTarefas>
     </TopoProvider>
   );

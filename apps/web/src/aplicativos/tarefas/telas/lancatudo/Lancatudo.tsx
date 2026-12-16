@@ -12,7 +12,7 @@ import { useState, type ReactNode } from 'react';
 import { BotaoImportarNoAlterdata } from '../../../../comum/BotaoImportarNoAlterdata';
 import { useBaixarParaOSci } from '../../../../comum/useBaixarParaOSci';
 import { TituloDoTopo } from '../../../../comum/topo';
-import { LogoInfinitus } from './LogoInfinitus';
+import { CarregandoInfinito, InfinitoAnimado, LogoInfinitus } from './LogoInfinitus';
 import { ComprovantesDoMes } from './ComprovantesDoMes';
 import { ExtratoDoMes } from './ExtratoDoMes';
 import { comprovantesDeTeste, ContasBancarias, ExtratoLimpo, NotasDeTeste, LateralDoExtratudo, PlanoDeContas, type SecaoDoExtratudo } from './SecoesDoExtratudo';
@@ -134,6 +134,8 @@ function EmpresaAberta({ empresa, entrada, pagina, minimum }: { empresa: Empresa
       <div className="lt-com-lateral">
         <LateralDoExtratudo vm={vm} secao={secao} setSecao={setSecao} />
         <div className="lt-miolo">
+          {/* o carregando do Infinitus é o infinito (16/12/2026: "todas as telas de loading desse módulo vão carregar no símbolo do infinito") */}
+          {!vm.pronto && <CarregandoInfinito />}
           {secao === 'registro' && <Lancamentos vm={vm} irParaOMes={entrada.setCompetencia} abrirExtrato={() => setSecao('extrato')} verComprovante={comp.ver} servidor={servidor} soSci={!!minimum} />}
           {secao === 'extrato' && <ExtratoLimpo vm={vm} marcada={linhaMarcada} importar={<><h4 className="lt-importar-titulo">Importar e conferir · {vm.rotuloDoMes.toLowerCase()}</h4><ExtratoDoMes empresa={empresa} competencia={vm.competencia} /></>} />}
           {secao === 'comprovantes' && <div className="card lt-pagina-cartao"><div className="card-head" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><h3 style={{ marginRight: 'auto' }}>Comprovantes de {vm.rotuloDoMes.toLowerCase()} · {vm.banco.nome}{vm.banco.conta ? ' ' + vm.banco.conta : ''}</h3>
@@ -200,7 +202,6 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, s
   }
   const revisar = t.pendentes + t.sugeridas;
   const marcadas = vm.selecionadas.size;
-  const entradas = vm.linhas.filter(l => l.valor > 0).length;
   return (
     <>
       {/* só os botões (16/12/2026: "nao irei querer esses dados, apenas os dois botoes para limpar a interface"): os totais
@@ -210,7 +211,7 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, s
             {servidor.disponivel && !soSci && (
               <button type="button" className="btn btn-outline lt-atualizar" disabled={servidor.andando} onClick={servidor.atualizar}
                 title="Pede ao robô do Alterdata do servidor o razão e o balancete do mês: o que já está lançado no Alterdata fica em Fora">
-                {servidor.andando ? <span className="btn-spinner" /> : <Icone nome="repeat" />}Atualizar do Alterdata
+                {servidor.andando ? <InfinitoAnimado /> : <Icone nome="repeat" />}Atualizar do Alterdata
               </button>
             )}
             {soSci ? (

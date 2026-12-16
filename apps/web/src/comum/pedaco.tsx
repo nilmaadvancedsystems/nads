@@ -38,6 +38,7 @@ export function EsperaDoPedaco({ inteira }: { inteira?: boolean }) {
 }
 
 /** Em volta das telas que são pedaços: o Suspense com a espera. */
-export function NaEspera({ children, inteira }: { children: ReactNode; inteira?: boolean }) {
-  return <Suspense fallback={<EsperaDoPedaco inteira={inteira} />}>{children}</Suspense>;
+/** espera: no lugar do esqueleto (o Infinitus carrega no infinito, 16/12/2026) */
+export function NaEspera({ children, inteira, espera }: { children: ReactNode; inteira?: boolean; espera?: ReactNode }) {
+  return <Suspense fallback={espera ?? <EsperaDoPedaco inteira={inteira} />}>{children}</Suspense>;
 }

@@ -5,6 +5,7 @@
 import { Icone, LogoDrive, MenuSuspenso, Segmentado, SoltarArquivos, Vazio } from '@nads/ui';
 import { useRef, useState } from 'react';
 import { Janela } from './Janelas';
+import { InfinitoAnimado } from '@nads/ui';
 import type { useComprovantesDoLancatudo } from './useComprovantesDoLancatudo';
 import type { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
 
@@ -41,7 +42,7 @@ export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; ir
           </div>
         </SoltarArquivos>
 
-        {c.lendo && <p className="lt-comp-lendo"><span className="btn-spinner" />{c.lendo}</p>}
+        {c.lendo && <p className="lt-comp-lendo"><InfinitoAnimado />{c.lendo}</p>}
         {c.resumo && (
           <div className={'lt-comp-resumo' + (c.resumo.erros.length ? ' com-erro' : '')}>
             <span><Icone nome={c.resumo.erros.length ? 'alert' : 'checkCircle'} />
@@ -128,7 +129,7 @@ export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; ir
           <Janela titulo="Comprovante" caminho={<b>{c.vendo.nome}{c.vendo.pagina ? ' · página ' + c.vendo.pagina : ''}</b>} fechar={c.fecharVer} className="lt-janela-ver-comp">
             <div className="lt-ver-comp">
               {c.vendo.erro ? <p className="registro-dica registro-dica-erro"><Icone nome="alert" />{c.vendo.erro}</p>
-                : !c.vendo.url ? <p className="lt-comp-lendo"><span className="btn-spinner" />{c.vendo.carregando || 'Abrindo…'}</p>
+                : !c.vendo.url ? <p className="lt-comp-lendo"><InfinitoAnimado />{c.vendo.carregando || 'Abrindo…'}</p>
                 : c.vendo.tipo === 'application/pdf' ? <iframe title={c.vendo.nome} src={c.vendo.url + '#page=' + (c.vendo.pagina || 1) + '&view=FitH'} />
                 : <img src={c.vendo.url} alt={c.vendo.nome} />}
             </div>
@@ -170,7 +171,7 @@ function EscolhaDoDrive({ vm, c }: { vm: Vm; c: Comp }) {
           <Segmentado valor={todos ? 'todos' : 'banco'} onMudar={v => { setTodos(v === 'todos'); setMarcados(null); }}
             opcoes={[{ valor: 'banco', rotulo: 'Só do ' + vm.banco.nome }, { valor: 'todos', rotulo: 'Todos do mês' }]} />
         </div>
-        {d.procurando ? <p className="lt-comp-lendo"><span className="btn-spinner" />Procurando na pasta da empresa…</p>
+        {d.procurando ? <p className="lt-comp-lendo"><InfinitoAnimado />Procurando na pasta da empresa…</p>
           : d.erro ? <p className="registro-dica registro-dica-erro"><Icone nome="alert" />{d.erro}</p>
           : !visiveis.length ? <Vazio compacto icone="pasta" titulo="Nenhum comprovante aqui" texto={todos ? 'A pasta deste mês está vazia.' : 'Nenhum de ' + vm.banco.nome + ' neste mês: veja Todos do mês.'} />
           : (
