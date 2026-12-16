@@ -18,7 +18,6 @@ import { NotificacoesDoInicio } from './partes/NotificacoesDoInicio';
 import { PainelDoInicio } from './partes/PainelDoInicio';
 import { BotoesDasNotificacoes } from './partes/ReunioesDoInicio';
 import { OQueCriar } from './partes/OQueCriar';
-import { BotaoDasAtualizacoes } from './partes/AtualizacoesDoNads';
 import { DadosDeTesteDoInicio } from './DadosDeTesteDoInicio';
 import { useInicio } from './useInicio';
 import { useInicioNovo } from './useInicioNovo';
@@ -78,7 +77,6 @@ export function InicioNovo() {
             principal, sempre botao principal por ultimo") */}
         <span ref={setLugarDoFim} className="ini-topo-lugar" />
         {/* as atualizações do nads, só para o Desenvolvedor (10/12/2026) */}
-        {!daSolicitacao && vm.aba === 'painel' && <BotaoDasAtualizacoes />}
         {/* o Solicitações e o Adicionar aviso (reunião e aviso geral) no menu de cima do Painel, já que as Notificações viraram a
             central (Vitor, 10/12/2026: "os botoes de adicionar avisos e reunioes… deixa no menu superior do inicio") */}
         {!daSolicitacao && vm.aba === 'painel' && <BotoesDasNotificacoes vm={vm.reunioesVm} escolher={vm.escolherComunicado} discreto meusAvisos={vm.meusAvisos} editarAviso={(id, t, x) => void vm.editarAviso(id, t, x)} apagarAviso={id => void vm.apagarAviso(id)} />}

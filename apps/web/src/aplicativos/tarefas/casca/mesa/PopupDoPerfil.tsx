@@ -1,24 +1,19 @@
 // As notificações na foto de perfil, em popup (Vitor, 10/12/2026: "essa aba de notificações eu quero trocar para a foto de perfil
-// e em formato de popup"; a novidade 'chamar-na-mesa'). Clicando na foto, no alto: as chamadas na mesa (o supervisor responde
-// ali mesmo; o júnior vê a dele e chama), os comunicados mais novos do escritório com o "Ver todas", e o que já ficava no menu
-// da foto (Minha conta, Minhas tarefas, o modo desenvolvedor e sair). O número vermelho na foto: as chamadas esperando resposta.
-import { tarefas, usuarios } from '@nads/core';
+// e em formato de popup"). Clicando na foto, no alto: as notificações de hoje e o que já ficava no menu da foto (Minha conta,
+// Minhas tarefas, o modo desenvolvedor e sair). O número vermelho no sino: os comunicados que esperam o Recebido.
+import { usuarios } from '@nads/core';
 import { Icone, type NomeIcone } from '@nads/ui';
 import { useEffect, useRef } from 'react';
 import { useNovidade } from '../../../../comum/novidades';
 import { NotificacoesDeHoje } from '../../telas/inicio/NotificacoesDeHoje';
-import { ChamadaRecebida } from './MesaDoTreino';
 import { pararDePiscar, piscarAba, tocar } from './alertaDaMesa';
-import { SeloDaChamada } from './JanelaDeChamar';
 import { abrirCentralDeNotificacoes, mudarPopupDoPerfil, usePopupDoPerfilAberto } from './estadoDoPopup';
-import { abrirChamarNaMesa, useMesaDoTreino, useNotificacoesPendentes } from './useMesaDoTreino';
+import { useNotificacoesPendentes } from './useNotificacoesPendentes';
 
-const m = tarefas.mesa;
 export interface ItemDoPerfil { rotulo: string; icone: NomeIcone; marcado?: boolean; onClick: () => void }
 
 export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: string | null; itens: (ItemDoPerfil | 'separador')[] }) {
   const aberto = usePopupDoPerfilAberto();
-  const vm = useMesaDoTreino();
   const comHoje = useNovidade('hoje-no-perfil');
   const caixa = useRef<HTMLDivElement>(null);
   const fechar = () => mudarPopupDoPerfil(false);
@@ -39,9 +34,8 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
   }, [aberto]);
 
   const maior = useNovidade('foto-e-sino-maiores');
-  const pendentes = vm.pedemResposta;
   // o sino à esquerda da foto, com o número do que espera a pessoa; abre as Notificações do Início
-  const noSino = useNotificacoesPendentes(pendentes);
+  const noSino = useNotificacoesPendentes();
   // com notificação esperando, a aba pisca (o título e o ícone), para quem está sem som no PC (Vitor, 10/12/2026: "se tiver
   // notificacoes o icone do navegador pisca, caso ele nao tenha som no pc"); chegou uma nova, toca o som escolhido na central
   const antes = useRef(noSino);
@@ -52,19 +46,6 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
     else pararDePiscar('notificacoes');
   }, [noSino]);
   useEffect(() => () => pararDePiscar('notificacoes'), []);
-  const temChamadas = vm.recebidas.length > 0 || !!vm.minha || vm.podeChamar;
-  // o Chama: as chamadas que esperam resposta, a da pessoa e o botão de chamar
-  const recebidas = vm.recebidas.map(c => <ChamadaRecebida key={c.id} vm={vm} c={c} compacta />);
-  const minha = vm.minha && (
-    <button type="button" className="perfil-popup-item" onClick={() => { fechar(); abrirChamarNaMesa(); }}>
-      <Icone nome="mao" />
-      <span className="perfil-popup-item-texto"><b>Sua chamada</b><span className="hint">{m.fraseParaOJunior(vm.minha, vm.agora)}</span></span>
-      <SeloDaChamada c={vm.minha} agora={vm.agora} />
-    </button>
-  );
-  const chamar = vm.podeChamar && !vm.minha && (
-    <button type="button" className={'btn btn-outline perfil-popup-chamar' + (comHoje ? ' btn-sm' : '')} onClick={() => { fechar(); abrirChamarNaMesa(); }}><Icone nome="mao" />Chamar alguém</button>
-  );
   return (
     <div ref={caixa} className={'perfil-popup-lugar' + (maior ? ' maior' : '')}>
       <button type="button" className="icon-btn perfil-sino" title={noSino ? noSino + ' notificaç' + (noSino > 1 ? 'ões' : 'ão') + ' esperando você' : 'Notificações'}
@@ -73,7 +54,7 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
         {noSino > 0 && <span className="perfil-popup-numero" aria-hidden="true">{noSino > 9 ? '9+' : noSino}</span>}
       </button>
       <button type="button" className={'gh-avatar perfil-popup-botao' + (aberto ? ' ativo' : '')} aria-haspopup="dialog" aria-expanded={aberto}
-        title={nome + (pendentes ? ' · ' + pendentes + ' chamada' + (pendentes > 1 ? 's' : '') + ' esperando você' : ' · notificações')}
+        title={nome + ' · notificações'}
         onClick={() => mudarPopupDoPerfil(!aberto)}>
         {foto ? <img className="gh-avatar-foto" src={foto} alt="" /> : usuarios.iniciais(nome)}
       </button>
@@ -85,15 +66,7 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
           </header>
           {/* as notificações saíram do popup da foto (Vitor, 10/12/2026: "notificacoes da foto de perfil pode remover"): ficam no sino */}
           {/* só as de hoje voltaram (Vitor, 11/12/2026: "deixa as notificacoes de hoje"); todas, no sino */}
-          {(temChamadas || comHoje) && <div className="perfil-popup-corpo">
-              {comHoje ? <NotificacoesDeHoje emCima={[...vm.recebidas, ...(vm.minha ? [vm.minha] : [])].map(c => c.id)} chamar={chamar} chamadas={vm.recebidas.length || vm.minha ? <>{recebidas}{minha}</> : null} /> : (
-                <section className="perfil-popup-secao">
-                  <h4><Icone nome="mao" width={14} height={14} />Chama</h4>
-                  {recebidas}{minha}{chamar}
-                  {vm.supervisiona && !vm.recebidas.length && <p className="hint perfil-popup-vazio">Nenhuma chamada esperando você.</p>}
-                </section>
-              )}
-          </div>}
+          {comHoje && <div className="perfil-popup-corpo"><NotificacoesDeHoje /></div>}
           <nav className="perfil-popup-menu" aria-label="Conta">
             {itens.map((i, k) => i === 'separador' ? <hr key={k} /> : (
               <button key={i.rotulo} type="button" className="perfil-popup-menu-item" aria-pressed={i.marcado} onClick={() => { fechar(); i.onClick(); }}>
