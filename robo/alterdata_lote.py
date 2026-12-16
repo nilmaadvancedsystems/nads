@@ -381,6 +381,16 @@ def avisos_de_ok(principal, quando):
         time.sleep(2)
 
 
+def tela_de_confirmar(principal):
+    """A tela do "Apagar Lote" (classe TConfirmacaoDigitada: a caixa para digitar CONFIRMO, Confirmar e Cancelar)."""
+    pid = proc.pid_da_janela(principal)
+    return next((h for h in topo() + filhos(principal) if classe(h) == 'TConfirmacaoDigitada' and win32gui.IsWindowVisible(h) and proc.pid_da_janela(h) == pid), None)
+
+
+def botao_de(w, nome):
+    return next((c for c in filhos(w) if win32gui.IsWindowVisible(c) and norm(texto(c).replace('&', '')) == nome), None)
+
+
 def renomear(principal, barra, caixa):
     if not (NOME and NOVO and caixa and 'liberar' in barra):
         fechar_lote(principal)
@@ -421,37 +431,45 @@ def apagar(principal, barra):
     if not NOME:
         fechar_lote(principal)
         fim(ok=False, erro='apagar pede o nome do lote (só abri e fechei)')
-    antes = set(janelas(principal))
     passo('Apagar Lote ' + LOTE)
     clicar_em(principal, *barra['apagar lote'], 'Apagar Lote')
-    time.sleep(3)
-    novas_ = [h for h in janelas(principal) if h not in antes]
+    d = None
+    limite = time.time() + 20
+    while time.time() < limite and not d:
+        time.sleep(1)
+        d = tela_de_confirmar(principal)
     fotografar('apagar')
-    if not novas_:
+    if not d:
         fim(ok=False, erro='cliquei em Apagar Lote e não vi a tela de confirmação (veja a foto)')
-    d = novas_[0]
-    descrever(d, 'a confirmação')
-    diag('texto: ' + pergunta_na_frente(principal)[1])
-    botoes = {norm(texto(c).replace('&', '')): c for c in filhos(d) if texto(c)}
-    caixa = next((c for c in filhos(d) if win32gui.IsWindowVisible(c) and classe(c) in ('TEdit', 'TcxTextEdit', 'Edit', 'TMaskEdit', 'TcxMaskEdit')), None)
+    caixa = next((c for c in filhos(d) if win32gui.IsWindowVisible(c) and classe(c) == 'TcxTextEdit'), None)
     if NOVO not in ('CONFIRMA', 'CONFIRMO') or not caixa:
-        b = botoes.get('cancelar') or botoes.get('nao') or botoes.get('fechar')
+        b = botao_de(d, 'cancelar')
         if b:
-            win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
+            clicar_em(d, *meio(b), 'Cancelar o apagar')
             time.sleep(2)
-        fim(ok=True, visto=True, confirmar='só mostrei a confirmação e cancelei; o lote ficou aberto' if b else 'a confirmação ficou na tela')
+        fim(ok=True, visto=True, confirmar='só mostrei a confirmação e cancelei; o lote ficou aberto')
     clicar_em(d, *meio(caixa), 'campo da confirmação')
     time.sleep(.4)
     keyboard.send_keys(NOVO, pause=0.06)
     time.sleep(.8)
     fotografar('digitado')
     keyboard.send_keys('{ENTER}')
-    time.sleep(6)
+    time.sleep(3)
+    d = tela_de_confirmar(principal)
+    if d:   # o Enter não bastou: o botão Confirmar
+        b = botao_de(d, 'confirmar')
+        if b:
+            clicar_em(d, *meio(b), 'Confirmar')
+    limite = time.time() + 90
+    while time.time() < limite and tela_de_confirmar(principal):
+        time.sleep(2)
+    time.sleep(4)
     avisos_de_ok(principal, 'ao apagar')
     time.sleep(2)
     fotografar('depois')
-    if barra_do_lote(principal) and campos_do_lote(principal, barra_do_lote(principal))[0] == LOTE.zfill(5):
-        fim(ok=False, erro='o lote continua aberto na tela depois do Enter (veja a foto)')
+    barra = barra_do_lote(principal)
+    if barra and campos_do_lote(principal, barra)[0] == LOTE.zfill(5):
+        fim(ok=False, erro='o lote continua aberto na tela depois de confirmar (veja a foto)')
 
 
 try:
@@ -465,6 +483,10 @@ try:
     proc.trazer_para_frente(principal)
     time.sleep(.6)
 
+    d = tela_de_confirmar(principal)
+    if d and botao_de(d, 'cancelar'):   # um "Apagar Lote" que ficou na tela: cancela
+        clicar_em(d, *meio(botao_de(d, 'cancelar')), 'Cancelar o apagar')
+        time.sleep(2)
     if pergunta_na_frente(principal)[0]:   # uma pergunta que ficou na tela: Não é sempre seguro
         responder_nao(principal)
     barra = barra_do_lote(principal)
