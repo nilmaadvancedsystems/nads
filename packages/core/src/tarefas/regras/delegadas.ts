@@ -922,14 +922,16 @@ const FORA_DAS_ATUALIZACOES = /^(Criou a tarefa$|Delegou para |Cobrou uma atuali
  * 11/12/2026: "notificar a pessoa sobre as atualizacoes daquela tarefa"): a última leva de cada tarefa, de quem mexeu por
  * último, a mais nova primeiro. O histórico só guarda o nome de quem fez: o da própria pessoa é o que a tarefa tem no uid dela.
  */
-export function atualizacoesDasTarefas(lista: readonly TarefaDelegada[], uid: string, nome: string, agora: string): AtualizacaoDaTarefa[] {
+export function atualizacoesDasTarefas(lista: readonly TarefaDelegada[], uid: string, nome: string, agora: string, comNovas = false): AtualizacaoDaTarefa[] {
   if (!uid) return [];
   const desde = new Date(Date.parse(agora) - DIAS_DA_ATUALIZACAO * 864e5).toISOString();
   return lista.flatMap((t): AtualizacaoDaTarefa[] => {
     const pessoas = [t.criadaPor, t.responsavel, ...(t.participantes || [])];
     if (pedeDocumentos(t) || !pessoas.some(p => p.uid === uid)) return [];
     const meus = new Set([nome, ...pessoas.filter(p => p.uid === uid).map(p => p.nome)]);
-    const dosOutros = t.historico.filter(h => h.em >= desde && !meus.has(h.por) && !FORA_DAS_ATUALIZACOES.test(h.texto));
+    // comNovas: a tarefa nova que outra pessoa me passou também entra (antes era só o aviso que passa na tela; 16/12/2026)
+    const nova = (texto: string) => comNovas && t.criadaPor.uid !== uid && /^(Criou a tarefa$|Delegou para )/.test(texto);
+    const dosOutros = t.historico.filter(h => h.em >= desde && !meus.has(h.por) && (nova(h.texto) || !FORA_DAS_ATUALIZACOES.test(h.texto)));
     const ultima = dosOutros[dosOutros.length - 1];
     if (!ultima) return [];
     // a leva: o que a mesma pessoa fez no mesmo dia

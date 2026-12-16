@@ -11121,6 +11121,8 @@ textarea.tdl-cc-obs:focus{border-color:var(--border) !important;background:var(-
 :root.natal .perfil-sino svg[data-icone="sino"] > *{display:inline;}
 .perfil-sino .perfil-popup-numero{top:-4px;right:-5px;min-width:16px;height:16px;padding:0 4px;font-size:10px;line-height:16px;}
 .perfil-sino:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
+/* o número do sino em vermelho e maior que o ícone, como o da Caixa de entrada (Vitor, 16/12/2026) */
+.perfil-sino.da-caixa .perfil-popup-numero{top:-6px;right:-8px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#d93025;font-size:12px;line-height:22px;}
 .perfil-popup-lugar.maior .gh-avatar.perfil-popup-botao{width:42px;height:42px;}
 .ini-delegadas-sino.maior{width:56px;padding-left:4px;padding-right:8px;}
 .ini-delegadas-sino.maior .icon-btn.ini-sino-cobrar{width:36px;height:36px;min-width:36px;padding:0;}

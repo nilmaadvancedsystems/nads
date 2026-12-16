@@ -6,7 +6,7 @@
 // que pede confirmação tem o Recebido; quem escreveu vê quem marcou e quem falta. Só os destinatários veem o aviso.
 import { entregas } from '@nads/core';
 import { BotaoFechar, CampoData, Icone, MenuSuspenso, Segmentado, urlDoLogoNilma, useJanela, useRetorno, Vazio, type NomeIcone } from '@nads/ui';
-import { Fragment, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
 import { useNovidade } from '../../../../../comum/novidades';
@@ -17,7 +17,7 @@ import { useNovoComunicado, type useInicioNovo } from '../useInicioNovo';
 import { CorujaDoAviso } from './CorujaDoAviso';
 import { OQueCriar } from './OQueCriar';
 import { DetalheDaReuniao, EscolherPessoas, SeloDaReuniao } from './ReunioesDoInicio';
-import { avisarQueLeu, chaveDaCaixa } from '../../../casca/mesa/lidasDaCaixa';
+import { guardarCaixa, textoDaCaixa, useTextoDaCaixa } from '../../../casca/mesa/lidasDaCaixa';
 import { useReinfNasNotificacoes } from '../../../casca/reinfNasNotificacoes';
 import { useReinfDeTeste } from '../../../casca/reinfDeTeste';
 import { abrirLembreteDaFoto, useFaltaFoto } from '../../../casca/faltaFoto';
@@ -298,7 +298,8 @@ interface LinhaDaLista { chave: string; id: string; cobranca?: string;
  * As Notificações em lista (modo desenvolvedor, 18/11/2026): as cobranças, as reuniões e os comunicados numa lista só, com os
  * filtros do tipo no alto; clicar abre o detalhe logo embaixo da linha (a cobrança abre a tarefa).
  */
-export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hojeNoPerfil }: {
+export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hojeNoPerfil, contar }: {
+  /** só conta as não lidas da caixa de entrada, sem desenhar nada (o número do sino; 16/12/2026) */ contar?: (n: number) => void;
   /** só as de hoje, curtas, no popup da foto: clicar abre a tarefa ou (sem tarefa) chama isto, que abre a central */ hojeNoPerfil?: { fechar: () => void; abrirCentral: () => void }; vm: ReturnType<typeof useInicioNovo>; mural: ReturnType<typeof useInicio>; podeMexer: boolean; lugarDosFiltros?: HTMLElement | null }) {
   const navegar = useNavigate();
   const irAosCertificados = () => navegar(caminhoDaPagina('senhas', 'certificados'));
@@ -503,6 +504,8 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
     }
     caixa.arquivar(cs, true);
   };
+  useEffect(() => { contar?.(naoLidas); }, [contar, naoLidas]);
+  if (contar) return null;
   const clicar = (l: LinhaDaLista) => {
     caixa.ler([l.chave]);
     if (l.abrir) { l.abrir(); return; }
@@ -703,31 +706,31 @@ function FotoDaLinha({ p, icone }: { p: { nome: string; foto: string | null; ini
  * ainda pede algo) vem como não lido: o histórico antigo não entra todo de uma vez.
  */
 function useCaixaDeEntrada(uid: string) {
-  const chave = chaveDaCaixa(uid);
   type Estado = { lidas: string[]; naoLidas: string[]; arquivadas: string[]; arquivadasEm: Record<string, string>; desde: string; semAviso?: boolean };
-  const [estado, setEstado] = useState<Estado>(() => {
-    const agora = new Date().toISOString();
+  // lido direto do guardado: o número do sino e a janela (e a outra aba) veem a mesma caixa; antes cada um tinha a sua cópia, e a
+  // lida ao montar, sem o uid ainda, era a de ninguém
+  const texto = useTextoDaCaixa(uid);
+  const [desdeDoComeco] = useState(() => new Date(Date.now() - 3 * 864e5).toISOString());
+  const [montadoEm] = useState(() => new Date().toISOString());
+  const ler = (t: string | null): Estado => {
     try {
-      const v = JSON.parse(localStorage.getItem(chave) || 'null');
+      const v = JSON.parse(t || 'null');
       if (v && Array.isArray(v.lidas)) {
-        const e: Estado = { naoLidas: [], arquivadas: [], arquivadasEm: {}, ...v };
+        const e: Estado = { naoLidas: [], arquivadas: [], arquivadasEm: {}, desde: desdeDoComeco, ...v };
         // as arquivadas sem data (de antes do prazo) contam de agora
-        for (const c of e.arquivadas) e.arquivadasEm[c] ??= agora;
+        for (const c of e.arquivadas) e.arquivadasEm[c] ??= montadoEm;
         return e;
       }
     } catch { /* começa do zero */ }
-    return { lidas: [], naoLidas: [], arquivadas: [], arquivadasEm: {}, desde: new Date(Date.now() - 3 * 864e5).toISOString() };
-  });
-  const mudar = (f: (e: Estado) => Estado) => setEstado(e => {
-    const n = f(e);
-    try { localStorage.setItem(chave, JSON.stringify(n)); } catch { /* vale só agora */ }
-    avisarQueLeu();
-    return n;
-  });
+    return { lidas: [], naoLidas: [], arquivadas: [], arquivadasEm: {}, desde: desdeDoComeco };
+  };
+  const estado = ler(texto);
+  const mudar = (f: (e: Estado) => Estado) => guardarCaixa(uid, JSON.stringify(f(ler(textoDaCaixa(uid)))));
   const sem = (lista: string[], tirar: string[]) => lista.filter(x => !tirar.includes(x));
   const TRINTA_DIAS = 30 * 864e5;
   return {
-    lida: (l: LinhaDaLista) => !estado.naoLidas.includes(l.chave) && (estado.lidas.includes(l.chave) || (!l.pendente && !!l.em && l.em < estado.desde)),
+    // a foto que falta fica não lida até a foto entrar
+    lida: (l: LinhaDaLista) => l.chave !== 'foto' && !estado.naoLidas.includes(l.chave) && (estado.lidas.includes(l.chave) || (!l.pendente && !!l.em && l.em < estado.desde)),
     arquivada: (c: string) => estado.arquivadas.includes(c),
     /** arquivada há mais de 30 dias: não aparece em lugar nenhum */
     sumiu: (c: string) => estado.arquivadas.includes(c) && Date.now() - new Date(estado.arquivadasEm[c] || Date.now()).getTime() > TRINTA_DIAS,
