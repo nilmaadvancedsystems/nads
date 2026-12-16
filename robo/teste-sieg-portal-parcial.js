@@ -106,6 +106,17 @@ const notas = r => ({ emitidas: r.resumo.emitidas.map(n => n.tipo + ' ' + n.nume
   igual('log: o aviso de "ainda baixando" do NF-e aparece uma vez', linhasDoLog.filter(l => l.includes('NF-e 2026-11 ainda baixando')).length, 1);
   igual('log: o resumo traz o tempo do NF-e (montou, baixou, KB, XMLs) e a falha do NFC-e', [/NF-e: 1,\d s \(o portal montou o \.zip em 1,1 s, baixar levou 0,2 s, 2 KB\) - 2 XMLs/.test(todas), /NFC-e: .* - FALHOU: o portal do SIEG respondeu 500/.test(todas), todas.includes('2026-11 em ')], [true, true, true]);
   igual('log: o tipo rápido e sem erro (NFS-e, 204) fica de fora', todas.includes('NFS-e:'), false);
+  // o texto da barra ganha o tempo quando o pedido demora (>= 1 min): aqui, com o relógio adiantado
+  const textos = [];
+  const agoraReal = Date.now;
+  let adiantado = 0;
+  Date.now = () => agoraReal() + adiantado;
+  try {
+    const devagar = { cookies: async () => 'c', esperas: [0], zipDoPeriodo: async () => { adiantado = 95000; await new Promise(r => setTimeout(r, 1100)); return null; } };
+    await sp.xmlsPeloPortal(CLIENTE, '2026-11', (t) => textos.push(t), lerZip, ['NF-e'], null, null, devagar);
+  } finally { Date.now = agoraReal; }
+  igual('barra: com o pedido demorando, o texto traz "está demorando: há 1 min 30 s"', textos.some(t => /Baixando NF-e do portal · o portal do SIEG está demorando: há 1 min 30 s/.test(t)), true);
+  igual('barra: o pedido rápido não ganha o texto', (await (async () => { const out = []; await sp.xmlsPeloPortal(CLIENTE, '2026-11', t => out.push(t), lerZip, null, null, null, portal().opcoes); return out; })()).some(t => /demorando/.test(t)), false);
   // sem tipo lento, sem falha e rápido: nada no log
   linhasDoLog.length = 0;
   console.log = (...a) => { linhasDoLog.push(a.join(' ')); };

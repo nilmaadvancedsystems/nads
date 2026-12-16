@@ -192,7 +192,10 @@ async function xmlsPeloPortal(doc, competencia, aoAndar, lerZip, soTipos, espera
   const faltando = () => tipos.filter(([nome]) => andamento.get(nome) < 1).map(([nome]) => nome);
   const texto = () => {
     const f = faltando();
-    return f.length ? 'Baixando ' + f.join(', ') + ' do portal' + (arquivos.size ? ' (' + arquivos.size + ' XMLs até agora)' : '') : 'Baixados ' + arquivos.size + ' XMLs';
+    // o pedido demorando (16/12/2026: o 292 ficou 12 min com a barra parada): o tempo vai no texto, em passos de 30 s para o texto
+    // (e a gravação no banco) não mudar a cada segundo
+    const demora = Math.floor((Date.now() - inicio) / 30000) * 30;
+    return f.length ? 'Baixando ' + f.join(', ') + ' do portal' + (arquivos.size ? ' (' + arquivos.size + ' XMLs até agora)' : '') + (demora >= 60 ? ' · o portal do SIEG está demorando: há ' + duracao(demora) : '') : 'Baixados ' + arquivos.size + ' XMLs';
   };
   // a barra anda enquanto o portal monta os .zip: 1 − e^(−t/T) por tipo, nunca chega ao fim antes da hora
   const relogio = setInterval(() => {
