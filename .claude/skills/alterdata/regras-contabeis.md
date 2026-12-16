@@ -185,3 +185,10 @@ Todos os serviços tomados levam o lançamento automático **527**, menos os da 
 - A troca é no Fiscal: ISS, Receitas e Deduções › ISS Tomador › período › Filtrar (tirando a NILMA DIAS) › marcar › **Editar** › "Lanc. Cont. Vl. Documento" › 527 › Adicionar › Aplicar. O robô ainda não faz essa troca; em 16/12 o Vitor fez na mão.
 - Depois da troca, importar os tomados (não precisa desmarcar o que nunca foi exportado) e liberar o lote.
 
+## Lote com débito diferente do crédito (Vitor, 16/12/2026)
+
+- Olhar dentro do lote e ir na raiz: somar as linhas até bater com a diferença.
+- Lado **em branco**, ou com um nome estranho sem código de conta: pôr a **Caixa (10101)** nele e liberar o lote. "Caso aconteça de novo, jogue caixa."
+- **Não preencher a conta no cadastro do lançamento automático**: o lado em branco é conta variável (nas coisas a prazo entra a do cliente ou fornecedor); com a conta no cadastro, fica só aquela.
+- Avisar quando o Caixa deixar o fornecedor devedor (a baixa sem o crédito da compra) ou quando o lançamento ficar ao contrário de um recebimento.
+
