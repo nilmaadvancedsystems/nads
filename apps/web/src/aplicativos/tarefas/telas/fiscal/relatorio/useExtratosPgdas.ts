@@ -7,7 +7,7 @@
 import { formatos, tarefas as t } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
 import { useEffect, useState } from 'react';
-import { EMAIL_DO_TESTE, periodoIso, type ItemParaEnviar, type LotePgdas } from '../../../dados/envioPgdas';
+import { EMAIL_DO_TESTE, periodoIso, type ItemParaEnviar, type LotePgdas, type ResumoDoRelatorio } from '../../../dados/envioPgdas';
 import { dadosDaEmpresaNoEntregas } from '../../../dados/fonte';
 import { useEnvioPgdas, useRepo, useTodosOsCadastros } from '../../../dados/repo';
 import { desenharRelatorioPgdas } from '../partes/relatorioPgdasPdf';
@@ -37,6 +37,8 @@ export interface ExtratoLido {
   /** o PDF do relatório, pronto (null quando há erro) */
   pdf: Uint8Array | null;
   rascunho: boolean;
+  /** os números do relatório (null quando não há relatório) */
+  resumo: ResumoDoRelatorio | null;
 }
 
 /** o nome do arquivo do relatório: "Resumo do Simples 09-2026 - EMPRESA.pdf" */
@@ -95,7 +97,7 @@ export function useExtratosPgdas() {
   };
 
   async function lerUm(arquivo: File, k: number): Promise<ExtratoLido> {
-    const vazio: ExtratoLido = { id: Date.now() + '-' + k, nome: arquivo.name, erro: '', periodo: '', empresa: '', cnpj: '', codigo: 0, clienteNome: '', email: '', rbt12: 0, das: null, vencimento: '', conferencia: [], pdf: null, rascunho: true };
+    const vazio: ExtratoLido = { id: Date.now() + '-' + k, nome: arquivo.name, erro: '', periodo: '', empresa: '', cnpj: '', codigo: 0, clienteNome: '', email: '', rbt12: 0, das: null, vencimento: '', conferencia: [], pdf: null, rascunho: true, resumo: null };
     try {
       const bytes = new Uint8Array(await arquivo.arrayBuffer());
       const extrato = sieg.lerExtratoPgdas(await textoDoExtratoPgdas(bytes));
@@ -110,7 +112,14 @@ export function useExtratosPgdas() {
       };
       // com erro na conferência, nada é desenhado: o relatório não pode ir com número que não fecha
       if (conferencia.some(a => a.nivel === 'erro')) return base;
-      return { ...base, pdf: await desenharRelatorioPgdas(relatorio) };
+      const f = relatorio.faturamento;
+      const resumo: ResumoDoRelatorio = {
+        rbt12: f.rbt12, media: f.media, mesesNaMedia: f.mesesNaMedia, faixa: f.faixa, faixaTexto: f.faixaTexto, percentualDoLimite: f.percentualDoLimite, limite: f.limite, rascunho: relatorio.rascunho,
+        das: relatorio.das ? { valor: relatorio.das.valor, vencimento: relatorio.das.vencimento } : null,
+        aliquotas: relatorio.aliquotas.map(a => ({ atividade: a.atividade, aliquotaEfetiva: a.aliquotaEfetiva })),
+        meses: relatorio.meses.map(m => ({ rotulo: m.rotulo, valor: m.valor })),
+      };
+      return { ...base, pdf: await desenharRelatorioPgdas(relatorio), resumo };
     } catch (e) {
       return { ...vazio, erro: e instanceof Error ? e.message : String(e) };
     }
@@ -147,7 +156,7 @@ export function useExtratosPgdas() {
       if (!ok) return;
       setEnviando(true);
       try {
-        const itens: ItemParaEnviar[] = paraEnviar.map(x => ({ codigo: x.codigo, empresa: x.clienteNome || x.empresa, cnpj: x.cnpj, periodo: periodoIso(x.periodo), nome: nomeDoRelatorio(x), rascunho: x.rascunho, pdf: x.pdf as Uint8Array }));
+        const itens: ItemParaEnviar[] = paraEnviar.map(x => ({ codigo: x.codigo, empresa: x.clienteNome || x.empresa, cnpj: x.cnpj, periodo: periodoIso(x.periodo), nome: nomeDoRelatorio(x), rascunho: x.rascunho, pdf: x.pdf as Uint8Array, resumo: x.resumo as ResumoDoRelatorio }));
         setLoteId(await envio.enviar(itens, () => undefined));
         toast('Pedido enviado ao robô.');
       } catch (e) { toast('Não consegui enviar: ' + (e instanceof Error ? e.message : String(e))); } finally { setEnviando(false); }

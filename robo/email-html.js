@@ -690,4 +690,138 @@ function htmlDoAvisoFiscal(o) {
   return { html, imagens };
 }
 
-module.exports = { htmlDaCobranca, htmlDoDisparo, htmlDoAvisoFiscal, htmlDaNfse, htmlDaSenha, htmlDoEnvioDp, textoDoPrazo, progresso, PASTA_LOGOS, PASTA_ICONES };
+// O relatório do PGDAS-D ao cliente (16/12/2026: "refaça o html do gmail de entrada"; lote-pgdas.js). O mesmo desenho
+// "banco digital" do DP/Fiscal, mas com os números do relatório no próprio e-mail: no bloco vinho o faturamento dos 12 meses,
+// a faixa e o DAS; no cartão, a média, o uso do limite, o gráfico dos 12 meses e a alíquota de cada atividade; depois o PDF
+// anexado, o texto do modelo e o rodapé. Em modo teste, uma faixa amarela em cima avisa que o cliente não recebeu.
+// { assunto, texto, cliente, competencia, anexos, assinatura, caixa, rodape, teste, resumo: { rbt12, media, mesesNaMedia,
+//   faixa, faixaTexto, percentualDoLimite, limite, rascunho, das: { valor, vencimento } | null, aliquotas: [{ atividade,
+//   aliquotaEfetiva }], meses: [{ rotulo, valor }] } } -> { html, imagens }
+const ROSA_BARRA = '#E9A3A7';
+const pctDe = v => (typeof v === 'number' && Number.isFinite(v)) ? v.toFixed(2).replace('.', ',') + '%' : '';
+const milDe = v => (v >= 1000000 ? (Math.round(v / 10000) / 100).toFixed(2).replace('.', ',').replace(/,?0+$/, '') + ' mi' : v >= 1000 ? Math.round(v / 1000) + ' mil' : String(Math.round(v)));
+function htmlDoRelatorioPgdas(o) {
+  const imagens = [];
+  const r = o.resumo || {};
+  const nome = o.assinatura || 'Nilma Contabilidade';
+  const mesAno = mesPorExtenso(o.competencia);
+  const mes = mesAno.replace(/ de \d{4}$/, '');
+  const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const logo = imagem(imagens, PASTA_ICONES, 'marca', [14, 22], 'display:block;margin:0 auto') || '';
+  const icone = imagem(imagens, PASTA_ICONES, 'arquivo', [22, 26], 'display:block;margin:0 auto') || '';
+  const clipe = imagem(imagens, PASTA_ICONES, 'anexo', 14, 'display:inline-block;vertical-align:middle;margin-right:6px;opacity:.7') || '';
+  const anexos = o.anexos || [];
+  const das = r.das && num(r.das.valor) != null ? r.das : null;
+  const venc = das ? diaMes(das.vencimento) : null;
+  // os números do bloco vinho (como o numeroDoBloco do DP, com a classe que os empilha no celular)
+  const numeroDoTopo = (rotulo, valor, primeiro) => '<td class="nb" valign="top" style="' + (primeiro ? '' : 'padding-left:28px;') + '">' +
+    '<div style="font:500 12px/16px ' + FONTE + ';color:#F6CFD1">' + esc(rotulo) + '</div>' +
+    '<div style="font:700 22px/30px ' + FONTE + ';color:#FFFFFF;white-space:nowrap">' + esc(valor) + '</div></td>';
+  const resumoTopo = (num(r.rbt12) != null ? numeroDoTopo('Faturamento em 12 meses', reaisDe(r.rbt12), true) : '') +
+    (num(r.faixa) != null ? numeroDoTopo('Faixa do Simples', r.faixa + 'ª faixa') : '') +
+    (das ? numeroDoTopo('DAS a pagar', reaisDe(das.valor)) : '');
+  const titulo = t => '<div style="padding:18px 0 10px;font:700 12px/16px ' + FONTE + ';color:' + COR.suave + ';text-transform:uppercase;letter-spacing:.06em">' + esc(t) + '</div>';
+  const linhaSeparada = '<div style="height:1px;line-height:1px;font-size:0;background:#F0EAEA">&nbsp;</div>';
+
+  // a média e o uso do limite
+  const pct = Math.max(0, Math.min(100, num(r.percentualDoLimite) || 0));
+  const limite = num(r.limite) || 4800000;
+  const media = num(r.media) != null
+    ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>' +
+      '<td class="nb" valign="top"><div style="font:12px/16px ' + FONTE + ';color:' + COR.fraca + '">Média mensal</div><div style="font:700 18px/26px ' + FONTE + ';color:' + COR.tinta + '">' + esc(reaisDe(r.media)) + '</div>' +
+        '<div style="font:12px/16px ' + FONTE + ';color:' + COR.fraca + '">' + esc((r.mesesNaMedia || 12) + ' meses antes de ' + (String(o.competencia || '').replace(/^(\d{4})-(\d{2})$/, '$2/$1'))) + '</div></td>' +
+      (r.faixaTexto ? '<td class="nb fx" valign="top" align="right"><div style="font:12px/16px ' + FONTE + ';color:' + COR.fraca + '">Sua faixa vai</div><div style="font:600 13px/19px ' + FONTE + ';color:' + COR.tinta + '">' + esc(String(r.faixaTexto).replace(/^\d+ª faixa: /, '')) + '</div></td>' : '') +
+      '</tr></table>' : '';
+  const barraDoLimite = '<div style="padding:16px 0 4px;font:12px/16px ' + FONTE + ';color:' + COR.suave + '">Uso do limite anual de ' + esc(reaisDe(limite).replace(',00', '')) + ': <b style="color:' + COR.tinta + '">' + esc(pctDe(pct)) + '</b></div>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-radius:99px;border-collapse:separate;overflow:hidden"><tr>' +
+      (pct > 0 ? '<td width="' + Math.max(1, Math.round(pct)) + '%" height="10" bgcolor="' + VINHO_FUNDO + '" style="background:' + VINHO_FUNDO + ';height:10px;font-size:0;line-height:0">&nbsp;</td>' : '') +
+      (pct < 100 ? '<td height="10" bgcolor="#EEE6E6" style="background:#EEE6E6;height:10px;font-size:0;line-height:0">&nbsp;</td>' : '') +
+    '</tr></table>';
+
+  // o gráfico dos 12 meses: uma barra por mês (a maior em vinho), o valor curto em cima e o mês embaixo
+  const meses = (Array.isArray(r.meses) ? r.meses : []).filter(m => m && num(m.valor) != null).slice(-12);
+  const maior = Math.max(1, ...meses.map(m => m.valor));
+  const ALTURA = 84;
+  const grafico = meses.length ? titulo('Faturamento mês a mês') +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed"><tr>' +
+      meses.map(m => {
+        const h = Math.max(3, Math.round((m.valor / maior) * ALTURA));
+        return '<td valign="bottom" align="center" style="padding:0 2px;height:' + (ALTURA + 18) + 'px">' +
+          '<div' + (m.valor === maior ? '' : ' class="vb"') + ' style="font:600 9px/12px ' + FONTE + ';color:' + COR.suave + ';white-space:nowrap">' + esc(milDe(m.valor)) + '</div>' +
+          '<div style="height:' + h + 'px;line-height:' + h + 'px;font-size:0;background:' + (m.valor === maior ? VINHO_FUNDO : ROSA_BARRA) + ';border-radius:4px 4px 0 0;margin-top:3px">&nbsp;</div></td>';
+      }).join('') +
+    '</tr><tr>' +
+      meses.map((m, k) => {
+        const x = String(m.rotulo || '').match(/^(\d{2})\/\d{2}(\d{2})$/);
+        const mesCurto = x ? MES_ABREV[Number(x[1]) - 1] : String(m.rotulo || '');
+        const ano = x && (k === 0 || x[1] === '01') ? x[2] : '';
+        return '<td align="center" style="padding:5px 0 0;font:10px/13px ' + FONTE + ';color:' + COR.fraca + ';white-space:nowrap">' + esc(mesCurto) +
+          '<div style="font:9px/11px ' + FONTE + ';color:#B0A5A6">' + (ano ? esc(ano) : '&nbsp;') + '</div></td>';
+      }).join('') +
+    '</tr></table>' : '';
+
+  // a alíquota efetiva de cada atividade
+  const aliquotas = (Array.isArray(r.aliquotas) ? r.aliquotas : []).filter(a => a && num(a.aliquotaEfetiva) != null);
+  const tabela = aliquotas.length ? titulo(aliquotas.length === 1 ? 'Alíquota efetiva no DAS' : 'Alíquota efetiva de cada atividade') +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' + aliquotas.map((a, k) =>
+      '<tr><td style="padding:10px 0;' + (k ? 'border-top:1px solid #F0EAEA;' : '') + 'font:14px/19px ' + FONTE + ';color:' + COR.tinta + ';overflow-wrap:anywhere">' + esc(a.atividade) + '</td>' +
+      '<td align="right" valign="middle" style="padding:10px 0 10px 12px;' + (k ? 'border-top:1px solid #F0EAEA;' : '') + 'white-space:nowrap"><span style="display:inline-block;padding:3px 10px;border-radius:99px;background:' + COR.vinhoClaro + ';font:700 14px/19px ' + FONTE + ';color:' + VINHO_FUNDO + '">' + esc(pctDe(a.aliquotaEfetiva)) + '</span></td></tr>').join('') +
+    '</table>' : '';
+
+  const css = '@media only screen and (max-width:520px){.px{padding-left:16px!important;padding-right:16px!important}.hero{padding:26px 22px 60px!important}' +
+    '.manchete{font-size:24px!important;line-height:31px!important}.cartao{padding:4px 18px!important}.texto{padding:20px 18px 6px!important}' +
+    '.nb{display:block!important;width:auto!important;padding-left:0!important;padding-top:12px!important;text-align:left!important}.vb{visibility:hidden!important}}';
+  const faixaDeAviso = (cor, fundo, borda, texto) => '<tr><td class="px" style="padding:0 24px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + fundo + ';border:1px solid ' + borda + ';border-radius:12px;border-collapse:separate"><tr>' +
+    '<td style="padding:10px 14px;font:600 12px/18px ' + FONTE + ';color:' + cor + '">' + texto + '</td></tr></table></td></tr>';
+  const html = '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light"><title>' + esc(o.assunto || nome) + '</title>' +
+    '<style>' + css + '</style></head>' +
+    '<body style="margin:0;padding:0;background:' + FUNDO_DP + ';-webkit-text-size-adjust:100%">' +
+    '<div style="display:none;max-height:0;overflow:hidden;mso-hide:all">' + esc(('Faturamento dos últimos 12 meses: ' + reaisDe(r.rbt12) + (das ? ' · DAS de ' + reaisDe(das.valor) : '')).trim()) + '&#8199;&#65279;&#847;'.repeat(20) + '</div>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + FUNDO_DP + '"><tr><td align="center" style="padding:' + (o.teste ? '16px' : '0') + ' 0 32px">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px">' +
+      (o.teste ? faixaDeAviso('#7A4D00', '#FFF6D6', '#F2D98B', 'TESTE: este e-mail foi só para o escritório. ' + esc(o.cliente || 'O cliente') + ' não recebeu nada.') : '') +
+      // o bloco vinho
+      '<tr><td class="hero" bgcolor="' + VINHO_FUNDO + '" style="background:' + VINHO_FUNDO + ';padding:30px 40px 68px">' +
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>' +
+          '<td valign="middle"><table role="presentation" cellpadding="0" cellspacing="0"><tr>' +
+            (logo ? '<td width="34" height="34" align="center" valign="middle" style="width:34px;height:34px;background:#FFFFFF;border-radius:10px">' + logo + '</td>' : '') +
+            '<td style="padding-left:10px;font:700 15px/20px ' + FONTE + ';color:#FFFFFF">' + esc(nome) + '</td></tr></table></td>' +
+          '<td align="right" valign="middle"><span style="display:inline-block;padding:4px 12px;border-radius:99px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);font:600 12px/16px ' + FONTE + ';color:#FFFFFF;white-space:nowrap">Fiscal</span></td>' +
+        '</tr></table>' +
+        (o.cliente ? '<div style="font:600 12px/16px ' + FONTE + ';color:#F6CFD1;margin-top:30px;text-transform:uppercase;letter-spacing:.07em">' + esc(o.cliente) + '</div>' : '<div style="height:30px;line-height:30px;font-size:0">&nbsp;</div>') +
+        '<div class="manchete" style="font:700 28px/36px ' + FONTE + ';color:#FFFFFF;margin-top:6px">Seu resumo do Simples Nacional de ' + esc(mes) + '</div>' +
+        (resumoTopo ? '<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:20px"><tr>' + resumoTopo + '</tr></table>' : '') +
+        (venc ? '<div style="margin-top:10px"><span style="display:inline-block;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.16);font:600 12px/16px ' + FONTE + ';color:#FFFFFF">o DAS vence em ' + esc(venc.dm) + '</span></div>' : '') +
+      '</td></tr>' +
+      // o cartão dos números, encostado no bloco
+      '<tr><td class="px" bgcolor="' + FUNDO_DP + '" style="padding:0 24px;background-image:linear-gradient(180deg,' + VINHO_FUNDO + ' 0,' + VINHO_FUNDO + ' 44px,' + FUNDO_DP + ' 44px)">' +
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border-radius:20px;border-collapse:separate;box-shadow:0 10px 30px rgba(80,20,24,.12)"><tr><td class="cartao" style="padding:10px 24px 18px">' +
+          titulo('Como a sua empresa está') + media + barraDoLimite +
+          (grafico ? '<div style="height:12px;font-size:0;line-height:0">&nbsp;</div>' + linhaSeparada + grafico : '') +
+          (tabela ? '<div style="height:12px;font-size:0;line-height:0">&nbsp;</div>' + linhaSeparada + tabela : '') +
+          (r.rascunho ? '<div style="margin-top:12px;font:12px/17px ' + FONTE + ';color:#7A4D00">Rascunho: a parte do IBS e da CBS ainda está sendo conferida pelo Fiscal.</div>' : '') +
+        '</td></tr></table>' +
+      '</td></tr>' +
+      // o PDF anexado
+      (anexos.length ? '<tr><td class="px" style="padding:16px 24px 0">' +
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border-radius:20px;border-collapse:separate"><tr><td class="cartao" style="padding:6px 24px">' +
+          '<div style="padding:14px 0 2px;font:700 12px/16px ' + FONTE + ';color:' + COR.suave + ';text-transform:uppercase;letter-spacing:.06em">' + clipe +
+            '<span style="vertical-align:middle">O relatório completo em PDF</span></div>' +
+          '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' + anexos.map((a, k) => linhaDoArquivo(a, k, icone)).join('') + '</table>' +
+          '<div style="padding:12px 0 16px;border-top:1px solid #F0EAEA;font:12px/17px ' + FONTE + ';color:' + COR.fraca + '">Uma página, pronta para imprimir ou guardar: está no fim deste e-mail.</div>' +
+        '</td></tr></table></td></tr>' : '') +
+      // o texto do modelo
+      (o.texto ? '<tr><td class="px" style="padding:16px 24px 0">' +
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;border-radius:20px;border-collapse:separate"><tr><td class="texto" style="padding:24px 28px 10px">' + textoRecibo(o.texto) + '</td></tr></table>' +
+      '</td></tr>' : '') +
+      // o rodapé
+      '<tr><td align="center" class="px" style="padding:22px 28px 0;font:12px/18px ' + FONTE + ';color:#8C7A7B">' +
+        '<b style="color:' + COR.suave + '">' + esc(nome) + '</b>' + (o.caixa ? ' · <a href="mailto:' + esc(o.caixa) + '" style="color:#8C7A7B">' + esc(o.caixa) + '</a>' : '') +
+        '<br>Os números são os do extrato do PGDAS-D do período. Dúvidas? É só responder este e-mail.' + (o.rodape ? '<br><span style="color:#A89B9C">' + esc(o.rodape) + '</span>' : '') +
+      '</td></tr>' +
+    '</table></td></tr></table></body></html>';
+  return { html, imagens };
+}
+
+module.exports = { htmlDaCobranca, htmlDoDisparo, htmlDoAvisoFiscal, htmlDaNfse, htmlDaSenha, htmlDoEnvioDp, htmlDoRelatorioPgdas, textoDoPrazo, progresso, PASTA_LOGOS, PASTA_ICONES };

@@ -3,6 +3,21 @@
 // envio aos clientes não for liberado no robô (modo teste), tudo sai SÓ para o escritório. Interface + a versão de exemplo;
 // a do banco é envioPgdas.firestore.ts.
 
+/** os números do relatório que o e-mail mostra (o robô monta o e-mail com eles; robo/email-html.js, htmlDoRelatorioPgdas) */
+export interface ResumoDoRelatorio {
+  rbt12: number;
+  media: number;
+  mesesNaMedia: number;
+  faixa: number;
+  faixaTexto: string;
+  percentualDoLimite: number;
+  limite: number;
+  rascunho: boolean;
+  das: { valor: number; vencimento: string } | null;
+  aliquotas: { atividade: string; aliquotaEfetiva: number }[];
+  meses: { rotulo: string; valor: number }[];
+}
+
 /** o PDF pronto de um cliente, com o que o robô precisa para mandar */
 export interface ItemParaEnviar {
   codigo: number;
@@ -15,6 +30,8 @@ export interface ItemParaEnviar {
   /** relatório em rascunho (a regra do IBS/CBS não validada): o robô nunca o manda ao cliente */
   rascunho: boolean;
   pdf: Uint8Array;
+  /** os números do relatório, para o corpo do e-mail */
+  resumo: ResumoDoRelatorio;
 }
 
 export interface ResultadoDoEnvio {
