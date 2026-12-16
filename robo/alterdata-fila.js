@@ -1302,7 +1302,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const passos = [];
     const r = await comPrazo('lote', { codigo, acao: p.acao, lote: p.lote, nome: p.nome || '', novoNome: p.novoNome || '', liberar: p.liberar === true }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
     const arquivos = {};
-    for (const [i, arq] of (Array.isArray(r.fotos) ? r.fotos : []).slice(0, 4).entries()) {
+    for (const [i, arq] of (Array.isArray(r.fotos) ? r.fotos : []).slice(-6).entries()) {
       if (!arq || !fs.existsSync(arq)) continue;
       const buf = fs.readFileSync(arq), rel = 'foto' + (i || '');
       const g = await banco.gravarArquivo(id, rel, buf, path.basename(arq), 'olhar');

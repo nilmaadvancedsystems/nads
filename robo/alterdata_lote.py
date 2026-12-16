@@ -3,7 +3,9 @@
 # para digitar CONFIRMA ou CONFIRMO, conforme a tela, e Enter).
 #
 # Uso: python alterdata_lote.py <código> <ver|renomear|apagar> <código do lote> [--nome=ENTRADAS 10/2026] [--novo-nome=x] [--liberar]
-# "ver" não muda nada. Apagar não tem volta: só o pedido "apagar", com o lote e o nome conferidos na tela.
+# "ver" não muda nada: sem --nome só fotografa a lista; com --nome abre o lote, confere, fotografa e fecha.
+# Apagar não tem volta: só o pedido "apagar", com o lote e o nome conferidos na tela. A palavra que a tela pede vem em --novo-nome
+# (CONFIRMA ou CONFIRMO); sem ela o robô só abre a pergunta, fotografa e cancela.
 import ctypes
 import json
 import os
@@ -27,6 +29,7 @@ sys.stdout.reconfigure(encoding='utf-8')
 ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
 CODIGO, ACAO, LOTE = (ARGS + [''] * 3)[:3]
 NOME = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--nome=')), '')
+NOVO = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--novo-nome=')), '')
 FOTOS = []
 
 
@@ -243,6 +246,16 @@ def buscar_lote(w):
     keyboard.send_keys('{END}+{HOME}{DEL}', pause=0.03)
     keyboard.send_keys(LOTE.zfill(5), pause=0.08)
     time.sleep(2.5)
+    try:   # a lista até o pé da tela: cabem mais lotes na foto
+        x0, y0, x1, y1 = win32gui.GetWindowRect(w)
+        pai = win32gui.GetParent(w)
+        if pai:
+            x0, y0 = win32gui.ScreenToClient(pai, (x0, y0))
+            x1 = x0 + (win32gui.GetWindowRect(w)[2] - win32gui.GetWindowRect(w)[0])
+        win32gui.MoveWindow(w, x0, 0, x1 - x0, win32api.GetSystemMetrics(win32con.SM_CYFULLSCREEN), True)
+        time.sleep(1.5)
+    except Exception as e:
+        diag('não deu para esticar a lista: ' + str(e)[:100])
     fotografar('busca')
 
 
@@ -276,7 +289,26 @@ def campos_do_lote(principal, barra):
     return texto(cod).strip(), texto(nome).strip() if nome else '', nome
 
 
+def sim_do_00456(principal):
+    """16/12/2026: o Vitor respondeu "Sim" à pergunta se o robô podia clicar Sim no aviso "Valor calculado a débito difere do
+    valor informado" para fechar o 00456 (aberto por engano). Vale só para esse lote, e para uma pergunta."""
+    if LOTE.zfill(5) != '00456':
+        return
+    m, _ = pergunta_na_frente(principal)
+    barra = barra_do_lote(principal)
+    if not (m and barra and campos_do_lote(principal, barra)[0] == '00456'):
+        return
+    b = next((c for c in filhos(m) if norm(texto(c).replace('&', '')) == 'sim'), None)
+    if not b:
+        return
+    fotografar('aviso-456')
+    clique('Sim no aviso, para fechar o 00456')
+    win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
+    time.sleep(3)
+
+
 def fechar_lote(principal):
+    sim_do_00456(principal)   # a pergunta que já estava na tela
     barra = barra_do_lote(principal)
     if not barra:
         return
@@ -284,6 +316,7 @@ def fechar_lote(principal):
         fim(ok=False, erro='há um lote aberto e não achei o Fechar dele')
     clicar_em(principal, *barra['fechar'], 'Fechar o lote')
     time.sleep(2.5)
+    sim_do_00456(principal)
     m, t = pergunta_na_frente(principal)
     if m:
         # não responde sem saber o que é: fotografa, diz o texto e deixa a pergunta na tela
@@ -319,11 +352,96 @@ def abrir_lote(principal, w):
     return barra, caixa_nome
 
 
+def cancelar_abrir(principal):
+    w = da_classe(principal, 'TfrmDlgAbertLote')
+    if not w:
+        return
+    b = next((c for c in filhos(w) if win32gui.IsWindowVisible(c) and norm(texto(c).replace('&', '')) == 'cancelar'), None)
+    if b:
+        clicar_em(w, *meio(b), 'Cancelar a tela de abertura')
+        time.sleep(1.5)
+
+
+def avisos_de_ok(principal, quando):
+    """Depois de um botão que grava: aviso só com OK, aperta; pergunta com Sim/Não, fotografa e deixa na tela."""
+    for _ in range(4):
+        m, t = pergunta_na_frente(principal)
+        if not m:
+            return
+        diag(quando + ', o Contábil disse: ' + t)
+        botoes = {norm(texto(c).replace('&', '')): c for c in filhos(m) if texto(c)}
+        if 'sim' in botoes or 'ok' not in botoes:
+            fotografar('pergunta')
+            fim(ok=False, erro=quando + ' o Contábil perguntou: ' + t + ' (não respondi)')
+        fotografar('aviso')
+        win32gui.PostMessage(botoes['ok'], win32con.BM_CLICK, 0, 0)
+        time.sleep(2)
+
+
+def renomear(principal, barra, caixa):
+    if not (NOME and NOVO and caixa and 'liberar' in barra):
+        fechar_lote(principal)
+        fim(ok=False, erro='para renomear preciso do nome de hoje, do novo, da caixa do nome e do Liberar (só abri e fechei)')
+    passo('renomeando para ' + NOVO)
+    clicar_em(principal, *meio(caixa), 'campo do nome do lote')
+    time.sleep(.5)
+    keyboard.send_keys('{END}+{HOME}{DEL}', pause=0.03)
+    keyboard.send_keys(NOVO, pause=0.05, with_spaces=True)
+    time.sleep(1)
+    if norm(texto(caixa)) != norm(NOVO):
+        fotografar('nome')
+        fim(ok=False, erro='o campo do nome ficou "' + texto(caixa) + '", não "' + NOVO + '"; não liberei')
+    fotografar('nome')
+    passo('liberando o lote')
+    clicar_em(principal, *barra['liberar'], 'Liberar')
+    time.sleep(5)
+    avisos_de_ok(principal, 'ao liberar')
+    time.sleep(3)
+    fotografar('liberado')
+    fechar_lote(principal)
+
+
+def apagar(principal, barra):
+    if not NOME:
+        fechar_lote(principal)
+        fim(ok=False, erro='apagar pede o nome do lote (só abri e fechei)')
+    antes = set(janelas(principal))
+    passo('Apagar Lote ' + LOTE)
+    clicar_em(principal, *barra['apagar lote'], 'Apagar Lote')
+    time.sleep(3)
+    novas_ = [h for h in janelas(principal) if h not in antes]
+    fotografar('apagar')
+    if not novas_:
+        fim(ok=False, erro='cliquei em Apagar Lote e não vi a tela de confirmação (veja a foto)')
+    d = novas_[0]
+    descrever(d, 'a confirmação')
+    diag('texto: ' + pergunta_na_frente(principal)[1])
+    botoes = {norm(texto(c).replace('&', '')): c for c in filhos(d) if texto(c)}
+    caixa = next((c for c in filhos(d) if win32gui.IsWindowVisible(c) and classe(c) in ('TEdit', 'TcxTextEdit', 'Edit', 'TMaskEdit', 'TcxMaskEdit')), None)
+    if NOVO not in ('CONFIRMA', 'CONFIRMO') or not caixa:
+        b = botoes.get('cancelar') or botoes.get('nao') or botoes.get('fechar')
+        if b:
+            win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
+            time.sleep(2)
+            fechar_lote(principal)
+        fim(ok=True, visto=True, confirmar='só mostrei a confirmação e cancelei; nada apagado' if b else 'a confirmação ficou na tela')
+    clicar_em(d, *meio(caixa), 'campo da confirmação')
+    time.sleep(.4)
+    keyboard.send_keys(NOVO, pause=0.06)
+    time.sleep(.8)
+    fotografar('digitado')
+    keyboard.send_keys('{ENTER}')
+    time.sleep(6)
+    avisos_de_ok(principal, 'ao apagar')
+    time.sleep(2)
+    fotografar('depois')
+    if barra_do_lote(principal) and campos_do_lote(principal, barra_do_lote(principal))[0] == LOTE.zfill(5):
+        fim(ok=False, erro='o lote continua aberto na tela depois do Enter (veja a foto)')
+
+
 try:
     if not (CODIGO.isdigit() and ACAO in ('ver', 'renomear', 'apagar') and LOTE.isdigit()):
         fim(ok=False, erro='uso: alterdata_lote.py <código> <ver|renomear|apagar> <lote>')
-    if ACAO != 'ver':
-        fim(ok=False, erro='o robô ainda está aprendendo a tela do lote: por enquanto só o "ver" (nada foi feito)')
     principal = abrir.principal_do('contabil')
     if not principal:
         fim(ok=False, erro='o Alterdata Contábil não está aberto')
@@ -335,9 +453,18 @@ try:
     fechar_lote(principal)   # um lote que ficou aberto de antes
     w = abrir_tela(principal)
     buscar_lote(w)
-    abrir_lote(principal, w)
-    fechar_lote(principal)
-    fim(ok=True, visto=True)
+    if ACAO == 'ver' and not NOME:   # só a lista
+        cancelar_abrir(principal)
+        fim(ok=True, visto=True)
+    barra, caixa = abrir_lote(principal, w)
+    if ACAO == 'renomear':
+        renomear(principal, barra, caixa)
+    elif ACAO == 'apagar':
+        apagar(principal, barra)
+    else:
+        fechar_lote(principal)
+    cancelar_abrir(principal)
+    fim(ok=True, feito=ACAO)
 except SystemExit:
     raise
 except Exception as e:
