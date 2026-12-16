@@ -42,8 +42,7 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
         { rotulo: 'Popup: aviso pronto, banheiro feminino interditado', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-banheiro') },
         // o comunicado fixado na tela inicial (10/12/2026): liga os avisos de exemplo, que trazem um fixado no Painel
         { rotulo: 'Comunicado fixado na tela inicial', icone: 'alfinete', marcado: t.avisos, onClick: () => t.ligar('avisos', !t.avisos) },
-        { rotulo: 'Popup: lembrete da foto de perfil', icone: 'camera', onClick: () => abrirPopupDeTeste('foto') },
-        { rotulo: 'Aviso fixo: falta a foto de perfil', icone: 'camera', onClick: () => abrirPopupDeTeste('foto-aviso') },
+        { rotulo: 'Popup fixo: falta a foto de perfil', icone: 'camera', onClick: () => abrirPopupDeTeste('foto-aviso') },
         'separador',
         // o certificado em cada marco (10/12/2026): as notificações e a janela juntas
         ...itensDoCertificadoDeTeste(certSimulado),

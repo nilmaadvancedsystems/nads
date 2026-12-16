@@ -316,9 +316,9 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
   // a foto de perfil que falta (obrigatória, 16/12/2026): a primeira linha, que só sai quando a foto entra
   const faltaFoto = useFaltaFoto();
   const linhas: LinhaDaLista[] = [
-    ...(faltaFoto ? [{ chave: 'foto', id: 'foto', tipo: 'avisos' as const, icone: 'camera' as NomeIcone, titulo: 'Coloque a sua foto de perfil', completo: 'A foto é obrigatória. Este aviso só sai depois que você colocar.',
+    ...(faltaFoto ? [{ chave: 'foto', id: 'foto', tipo: 'avisos' as const, icone: 'camera' as NomeIcone, titulo: 'Coloque a sua foto de perfil', completo: 'Todo mundo merece ver sua beleza. Ajude-nos colocando sua foto de perfil para melhorar o fluxo do sistema.',
       rotulo: 'Foto de perfil', quem: 'Sistema', quando: 'Hoje', pendente: true, selo: <span className="badge badge-suave badge-warn">Obrigatória</span>, abrir: abrirLembreteDaFoto,
-      sistema: 'alerta' as const, botao: 'Colocar foto', geral: true, pessoa: null, em: new Date().toISOString(), trecho: 'Este aviso só sai depois que você colocar.', linha2: 'Este aviso só sai depois que você colocar.' }] : []),
+      sistema: 'alerta' as const, botao: 'Colocar foto', geral: true, pessoa: null, em: new Date().toISOString(), trecho: 'Todo mundo merece ver sua beleza. Ajude-nos colocando sua foto de perfil para melhorar o fluxo do sistema.', linha2: 'Todo mundo merece ver sua beleza. Ajude-nos colocando sua foto de perfil para melhorar o fluxo do sistema.' }] : []),
     // as atualizações das tarefas, em destaque e em primeiro (só no dev; 11/12/2026)
     ...vm.atualizacoes.map(x => ({ chave: 't' + x.id, id: x.id, tipo: 'atualizacoes' as const, icone: 'checklist' as NomeIcone, titulo: x.curto, completo: x.texto, rotulo: 'Atualização da tarefa', quem: x.por, quando: x.quando, pendente: false,
       selo: null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em, empresas: x.empresas,

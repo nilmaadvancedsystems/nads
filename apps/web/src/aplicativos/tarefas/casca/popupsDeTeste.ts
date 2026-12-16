@@ -3,7 +3,7 @@
 // aba e com dados de exemplo: nada vai ao banco. Cada janela olha o usePopupDeTeste e mostra o exemplo; fechar volta ao normal.
 import { useSyncExternalStore } from 'react';
 
-export type PopupDeTeste = 'cobranca' | 'confirmar-reuniao' | 'confirmar-aviso' | 'certificados' | 'foto' | 'foto-aviso'
+export type PopupDeTeste = 'cobranca' | 'confirmar-reuniao' | 'confirmar-aviso' | 'certificados' | 'foto-aviso'
   // os avisos prontos com a corujinha (10/12/2026)
   | 'modelo-celular' | 'modelo-redes' | 'modelo-cafe' | 'modelo-cafe2' | 'modelo-horario' | 'modelo-atraso' | 'modelo-banheiro' | 'modelo-chama';
 
