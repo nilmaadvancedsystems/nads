@@ -6,6 +6,8 @@ import { conciliadorzinho as cz } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useState } from 'react';
 import { lerExtratoForaDaTela } from '../../casca/leitorForaDaTela';
+import workerPdf from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
+import { useNovidade } from '../../../../../../comum/novidades';
 import { transacoesDa, useSessao, type ArquivoExtrato } from '../../casca/sessao';
 
 export interface FalhaArquivo { nome: string; motivo: string }
@@ -27,6 +29,8 @@ export function useExtrato(b: cz.IdBandeira) {
   const dados = s.estado.dados[b] || { arquivos: [], conta: '' };
   const transacoes = transacoesDa(s.estado, b);
   const meses = cz.contarMeses(transacoes);
+  // o PDF do extrato detalhado da Getnet (a novidade 'getnet-em-pdf'; Vitor, 16/12/2026)
+  const comPdf = useNovidade('getnet-em-pdf');
   const i = s.estado.bandeiras.indexOf(b);
   const proxima = s.estado.bandeiras[i + 1];
 
@@ -42,6 +46,16 @@ export function useExtrato(b: cz.IdBandeira) {
     const andamento = s.acompanhar(total === 1 ? 'Lendo o extrato' : 'Lendo os extratos', arquivos[0]?.name || '', 5);
     for (const [n, f] of arquivos.entries()) {
       andamento.passo((total > 1 ? (n + 1) + ' de ' + total + ' · ' : '') + f.name, 5 + Math.round((n / total) * 90));
+      if (comPdf && cz.extensaoValida(f.name, ['.pdf'])) {
+        try {
+          const lido = cz.montarExtrato(await cz.lerGetnetPdf(await f.arrayBuffer(), workerPdf, (p, de) => {
+            if (p % 50 === 0 || p === de) andamento.passo(f.name + ' · página ' + p + ' de ' + de, 5 + Math.round(((n + p / de) / total) * 90));
+          }));
+          if (!lido) throw new Error('nenhuma venda aprovada no arquivo.');
+          lidos.push({ id: proximoId++, nome: f.name, tamanho: f.size, transacoes: lido.transacoes });
+        } catch (e) { erros.push({ nome: f.name, motivo: e instanceof Error ? e.message : String(e) }); }
+        continue;
+      }
       if (!cz.extensaoValida(f.name, cz.EXTENSOES_EXTRATO)) { erros.push({ nome: f.name, motivo: 'formato não suportado.' }); continue; }
       const r = await lerExtratoForaDaTela(f);
       if (!r) { erros.push({ nome: f.name, motivo: 'confira se segue o padrão coluna A = Data, coluna B = Valor Bruto, coluna C = Valor da Taxa.' }); continue; }
@@ -68,7 +82,8 @@ export function useExtrato(b: cz.IdBandeira) {
 
   return {
     rotulo,
-    aceitar: cz.EXTENSOES_EXTRATO.join(','),
+    aceitar: [...cz.EXTENSOES_EXTRATO, ...(comPdf ? ['.pdf'] : [])].join(','),
+    comPdf,
     arquivos: dados.arquivos.map(a => ({ id: a.id, nome: a.nome, info: tamanho(a.tamanho) + ' · ' + a.transacoes.length + ' lançamentos' })),
     adicionar,
     remover: (id: number) => mudarDados(d => ({ ...d, arquivos: d.arquivos.filter(a => a.id !== id) })),
