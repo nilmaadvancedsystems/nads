@@ -1322,6 +1322,9 @@ tr.linha-excluida > td{color:var(--ink-muted);text-decoration:line-through;}
 .subnav-caixa{width:16px;height:16px;flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;border:1.5px solid var(--border-strong);}
 .subnav-caixa.marcada{background:var(--success);border-color:var(--success);}
 .subnav-caixa.marcada svg,.subnav-caixa.laranja svg{width:12px;height:12px;color:#FFFFFF;stroke-width:3;}
+/* o ✓ branco em qualquer visual (Vitor, 16/12/2026: "finalizada e nao houve check"): a cor dos ícones do menu no visual
+   cristal vencia esta e o ✓ sumia, cinza sobre a bola verde; só o da etapa aberta aparecia */
+.subnav-item .subnav-caixa.marcada svg,.subnav-item .subnav-caixa.laranja svg{color:#FFFFFF;}
 /* feita pelo check laranja do executor (seguiu com pendência) */
 .subnav-caixa.laranja{background:var(--danger);border-color:var(--danger);}
 .subnav-caixa.parada{border-color:var(--danger);background:var(--danger-soft);}
