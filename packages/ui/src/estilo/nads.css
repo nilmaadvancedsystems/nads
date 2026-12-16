@@ -12439,3 +12439,16 @@ html[data-animacoes=nenhuma] .infinito-animado .ia-trilho{opacity:1;}
 .lt-cad-lado > .lt-nota-assoc .lt-nota-assoc-lista,.lt-cad-lado:has(.lt-cad-razao) .lt-nota-assoc-lista{flex:1;height:auto;max-height:none;min-height:0;}
 .lt-cad-lado > .lt-cad-cartao:first-child{flex:1 1 auto;}
 .lt-cad-lado > .lt-nota-assoc{margin-top:auto;}
+/* o infinito refeito (16/12/2026: "dá uma melhorada nesse símbolo"): traço mais fino, o trilho mais visível e a luz com cauda
+   suave, que corre devagar */
+.brand-mark svg.infinito-animado{height:20px;width:40px;}
+.infinito-animado path{stroke-width:7 !important;}
+.infinito-animado .ia-trilho{opacity:.28 !important;}
+.infinito-animado .ia-c1{stroke-dasharray:30 70;opacity:.14;animation:ia-c1 4.2s linear infinite !important;}
+.infinito-animado .ia-c2{stroke-dasharray:20 80;opacity:.3;animation:ia-c2 4.2s linear infinite !important;}
+.infinito-animado .ia-c3{stroke-dasharray:11 89;opacity:.6;animation:ia-c3 4.2s linear infinite !important;}
+.infinito-animado .ia-ponta{stroke-dasharray:4 96 !important;opacity:1;animation:ia-p 4.2s linear infinite !important;filter:drop-shadow(0 0 2px currentColor) !important;}
+@keyframes ia-c1{from{stroke-dashoffset:0}to{stroke-dashoffset:-100}}
+@keyframes ia-c2{from{stroke-dashoffset:-10}to{stroke-dashoffset:-110}}
+@keyframes ia-c3{from{stroke-dashoffset:-19}to{stroke-dashoffset:-119}}
+@keyframes ia-p{from{stroke-dashoffset:-26}to{stroke-dashoffset:-126}}
