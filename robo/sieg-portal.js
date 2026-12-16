@@ -337,6 +337,29 @@ async function entrar() {
   await new Promise(r => browser.on('disconnected', r));
 }
 
+/**
+ * node sieg-portal.js testar (16/12/2026: "já ta logado e ta acusando de estar pedindo login"): diz na hora se o perfil do robô
+ * está logado no SIEG, sem baixar nada e sem esperar a contagem da madrugada. Mostra o perfil, o Chrome e a sessão guardada;
+ * abre o perfil escondido (como o robô) e confere se o portal aceita. A sessão boa fica guardada, como no robô.
+ */
+async function testar() {
+  const existe = p => fs.existsSync(p);
+  console.log('Perfil do robô:', PERFIL, existe(PERFIL) ? '(existe)' : '(NÃO existe: rode "node sieg-portal.js entrar" neste PC)');
+  console.log('Chrome:', CHROME, existe(CHROME) ? '(existe)' : '(NÃO existe: defina SIEG_CHROME com o caminho do chrome.exe)');
+  try { console.log('Sessão guardada em:', fs.statSync(SESSAO).mtime.toLocaleString('pt-BR')); } catch (_) { console.log('Sessão guardada: nenhuma'); }
+  if (!existe(PERFIL) || !existe(CHROME)) return false;
+  try {
+    const cookies = await abrirSessao();
+    console.log('LOGADO: o portal do SIEG aceitou a sessão do perfil (' + cookies.split('; ').length + ' cookies). O robô vai usar o portal.');
+    return true;
+  } catch (e) {
+    console.log('NÃO LOGADO: ' + e.message);
+    console.log('Feche todas as janelas do Chrome e rode de novo. Se continuar, entre de novo com "node sieg-portal.js entrar", com o mesmo usuário do Windows e a mesma NADS_LOCAL do robô.');
+    return false;
+  }
+}
+
 if (require.main === module && process.argv[2] === 'entrar') entrar().catch(e => { console.error(e.message); process.exit(1); });
+if (require.main === module && process.argv[2] === 'testar') testar().then(ok => process.exit(ok ? 0 : 1)).catch(e => { console.error(e.message); process.exit(1); });
 
 module.exports = { xmlsPeloPortal, xmlsPorChaves, montarXmls, soDoCliente, zipDaResposta, SEM_LOGIN, SEM_NADA, PERFIL };
