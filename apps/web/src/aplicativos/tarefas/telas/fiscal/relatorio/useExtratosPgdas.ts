@@ -1,12 +1,14 @@
 // ViewModel do Fiscal › Relatório › Extratos do PGDAS-D (15/12/2026: "suba o extrato do PGDAS-D e crie um relatório bem
 // bonito visualmente e dispare para o cliente"). Sobe os extratos (PDF), lê no navegador (pdf.js + tarefas.sieg.lerExtratoPgdas),
 // confere (conferirExtrato), acha o cliente pelo CNPJ no Cadastro e desenha o PDF de uma página (relatorioPgdasPdf). Nada
-// é gravado no banco e nenhum arquivo sai daqui: o PDF fica na memória até a pessoa abrir ou baixar. O envio ao cliente
-// (robô, Drive e Relatório) é a etapa seguinte; enquanto a regra do IBS/CBS não for validada pelo Fiscal, o PDF sai RASCUNHO.
+// é gravado antes do envio: o PDF fica na memória até a pessoa abrir, baixar ou pedir o envio. O envio grava o lote com os PDFs
+// prontos (lotesPgdas) e o robô manda o e-mail (robo/lote-pgdas.js): em modo teste, SÓ para o escritório. Enquanto a regra do
+// IBS/CBS não for validada pelo Fiscal, o PDF sai RASCUNHO e nunca vai ao cliente.
 import { formatos, tarefas as t } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
-import { useState } from 'react';
-import { useRepo, useTodosOsCadastros } from '../../../dados/repo';
+import { useEffect, useState } from 'react';
+import { EMAIL_DO_TESTE, periodoIso, type ItemParaEnviar, type LotePgdas } from '../../../dados/envioPgdas';
+import { useEnvioPgdas, useRepo, useTodosOsCadastros } from '../../../dados/repo';
 import { desenharRelatorioPgdas } from '../partes/relatorioPgdasPdf';
 import { textoDoExtratoPgdas } from '../partes/textoDoExtratoPgdas';
 
@@ -45,9 +47,18 @@ export function nomeDoRelatorio(e: Pick<ExtratoLido, 'periodo' | 'empresa'>): st
 export function useExtratosPgdas() {
   const tarefas = useRepo();
   const cadastros = useTodosOsCadastros();
-  const { toast } = useRetorno();
+  const { toast, modal } = useRetorno();
+  const envio = useEnvioPgdas();
   const [lista, setLista] = useState<ExtratoLido[]>([]);
   const [lendo, setLendo] = useState<{ feitos: number; total: number } | null>(null);
+  // o envio: o lote que o robô está disparando, ao vivo
+  const [loteId, setLoteId] = useState('');
+  const [lote, setLote] = useState<LotePgdas | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  useEffect(() => {
+    if (!loteId) return undefined;
+    return envio.acompanhar(loteId, setLote);
+  }, [loteId, envio]);
 
   // o CNPJ (14 dígitos, e o básico de 8 como segunda chance: o extrato traz o do estabelecimento) → o cliente do escritório
   const porCnpj = new Map<string, { codigo: number; nome: string; email: string }>();
@@ -91,9 +102,44 @@ export function useExtratosPgdas() {
     }
   }
 
+  /** os que podem ir: com o PDF pronto e o cliente achado no Cadastro (o robô precisa do código) */
+  const paraEnviar = lista.filter(x => x.pdf && x.codigo > 0);
+  const andando = !!lote && ['enviando', 'disparar', 'disparando'].includes(lote.status);
+
   return {
     lista,
     lendo,
+    paraEnviar: paraEnviar.length,
+    /** o lote em andamento ou terminado (null = nenhum) */
+    lote,
+    enviando: enviando || andando,
+    emailDoTeste: EMAIL_DO_TESTE,
+    modoTeste: true,
+    /** pede o envio ao robô, depois de confirmar (em modo teste, o e-mail vai só para o escritório) */
+    async enviar() {
+      if (!paraEnviar.length || enviando || andando) return;
+      const ok = await modal({
+        icone: 'envelope', titulo: 'Enviar ' + paraEnviar.length + (paraEnviar.length === 1 ? ' relatório?' : ' relatórios?'),
+        texto: 'MODO TESTE: o robô manda cada relatório SÓ para ' + EMAIL_DO_TESTE + ' (com [TESTE] no assunto). Nenhum cliente recebe nada e nada é gravado no Drive dos clientes. ' +
+          'Quando o Fiscal validar a regra do IBS/CBS e o escritório liberar, o envio aos clientes passa a valer.',
+        botoes: [{ rotulo: 'Enviar para o escritório', valor: true, variante: 'btn-primary' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
+      });
+      if (!ok) return;
+      setEnviando(true);
+      try {
+        const itens: ItemParaEnviar[] = paraEnviar.map(x => ({ codigo: x.codigo, empresa: x.clienteNome || x.empresa, cnpj: x.cnpj, periodo: periodoIso(x.periodo), nome: nomeDoRelatorio(x), rascunho: x.rascunho, pdf: x.pdf as Uint8Array }));
+        setLoteId(await envio.enviar(itens, () => undefined));
+        toast('Pedido enviado ao robô.');
+      } catch (e) { toast('Não consegui enviar: ' + (e instanceof Error ? e.message : String(e))); } finally { setEnviando(false); }
+    },
+    /** tira o resultado da tela e apaga o lote (o robô apaga os PDFs) */
+    async fecharLote() {
+      if (!loteId) return;
+      const id = loteId;
+      setLoteId('');
+      setLote(null);
+      try { await envio.excluir(id); } catch { /* o robô apaga o lote esquecido em 3 dias */ }
+    },
     /** lê os extratos escolhidos e põe na lista (os já lidos ficam) */
     async subir(escolhidos: FileList | File[]) {
       const pdfs = Array.from(escolhidos).filter(f => /\.pdf$/i.test(f.name));

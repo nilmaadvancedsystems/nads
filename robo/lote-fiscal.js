@@ -658,5 +658,7 @@ module.exports = {
   // puras, pro teste
   grupoDoRegime, grupoDoClientePeloCadastro, colunaDaGuia, colunaDoIcmsDoSimples, camposDaGuiaFiscal, leituraDaGuia, doGuia, gruposFiscais, valoresPorColuna, textoDoValor, diaEmBrasilia, linhaDepoisDoEnvio,
   diaIso, entregaDoImpresso, idsDosAnexos, jaNaRota, linhaComADataDaEntrega, dataDaEntregaDoImpresso,
+  // a pasta da guia pela árvore do regime do cliente (o relatório do PGDAS-D, lote-pgdas.js, usa a mesma)
+  destinoPeloArquivador,
   MODELO_PADRAO, COLUNAS, COLECAO,
 };

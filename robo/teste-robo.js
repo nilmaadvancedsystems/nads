@@ -1323,6 +1323,20 @@ const esperarDataDoImpresso = (async () => {
   igual('fiscal impresso entregue: a entrega que não veio do Fiscal não mexe no Relatório', await F.dataDaEntregaDoImpresso(b2.db, { id: 'outra', status: 'confirmada', confirmadoEm: '2026-11-13T15:00:00Z' }), []);
 })();
 
+// ---------- o relatório do PGDAS-D ao cliente (16/12/2026): a trava do modo teste ----------
+{
+  const P = require('./lote-pgdas');
+  const cli = ['financeiro@cliente.com.br'];
+  igual('PGDAS-D: a trava está ligada (só o escritório)', P.LIBERADO_PARA_CLIENTES, false);
+  igual('PGDAS-D: sem liberar, vai ao escritório mesmo com e-mail do cliente', P.destinoDoEnvio({ liberado: false, rascunho: false, doCliente: cli }), { para: P.INTERNOS, teste: true, motivo: 'o envio do relatório aos clientes ainda não foi liberado (modo teste)' });
+  igual('PGDAS-D: liberado e validado, vai ao cliente', P.destinoDoEnvio({ liberado: true, rascunho: false, doCliente: cli }), { para: cli, teste: false, motivo: '' });
+  igual('PGDAS-D: liberado mas em rascunho, nunca vai ao cliente', P.destinoDoEnvio({ liberado: true, rascunho: true, doCliente: cli }).para, P.INTERNOS);
+  igual('PGDAS-D: liberado sem e-mail do cliente, cai no escritório', P.destinoDoEnvio({ liberado: true, rascunho: false, doCliente: [] }).teste, true);
+  const pdf = Buffer.concat([Buffer.from('%PDF-1.7 '), Buffer.alloc(200, 1)]);
+  igual('PGDAS-D: o item bom passa', P.motivoDoItem({ codigo: 58, periodo: '2026-09', pdf }), '');
+  igual('PGDAS-D: sem código, apuração torta ou arquivo que não é PDF, o item trava', [P.motivoDoItem({ codigo: 0, periodo: '2026-09', pdf }) !== '', P.motivoDoItem({ codigo: 58, periodo: '09/2026', pdf }) !== '', P.motivoDoItem({ codigo: 58, periodo: '2026-09', pdf: Buffer.alloc(300, 65) }) !== '', P.motivoDoItem(null) !== ''], [true, true, true, true]);
+}
+
 Promise.all([esperarExtratos, esperarSieg, esperarFaxina, esperarSubstituidos, esperarDataDoImpresso]).then(() => {
   console.log(falhas ? '\n' + falhas + ' de ' + total + ' testes FALHARAM' : total + ' testes, todos passaram');
   process.exit(falhas ? 1 : 0);

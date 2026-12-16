@@ -1,13 +1,14 @@
 // Fiscal › Relatório › Extratos do PGDAS-D (15/12/2026): a janela que lê os extratos do Simples, confere os números e desenha o
-// relatório de uma página para o cliente (useExtratosPgdas). Por enquanto só mostra, abre e baixa o PDF: o envio ao cliente
-// (robô, Drive e Relatório) é a etapa seguinte, em modo teste (só o e-mail do escritório). Enquanto a regra do IBS/CBS não for
-// validada pelo Fiscal, todo relatório sai marcado RASCUNHO.
+// relatório de uma página para o cliente (useExtratosPgdas). Abre, baixa e envia o PDF: o envio entrega os PDFs ao robô, que
+// em modo teste manda SÓ ao e-mail do escritório (16/12/2026). Enquanto a regra do IBS/CBS não for validada pelo Fiscal,
+// todo relatório sai marcado RASCUNHO e nunca vai ao cliente.
 import { formatos } from '@nads/core';
-import { BotaoIcone, CampoArquivos } from '@nads/ui';
+import { BotaoAcao, BotaoIcone, CampoArquivos, Icone } from '@nads/ui';
 import { useState } from 'react';
 import { JanelaLateral } from '../../janela/JanelaLateral';
 import { nomeDoRelatorio, useExtratosPgdas, type ExtratoLido } from './useExtratosPgdas';
 
+const STATUS_DO_LOTE: Record<string, string> = { enviando: 'Subindo os PDFs…', disparar: 'Na fila do robô…', disparando: 'O robô está mandando…', disparado: 'Pronto', erro: 'Não deu' };
 const NIVEL: Record<string, string> = { erro: 'badge badge-parada', aviso: 'badge badge-warn', info: 'badge badge-neutral' };
 
 function Conferencia({ x }: { x: ExtratoLido }) {
@@ -36,14 +37,38 @@ export function JanelaExtratosPgdas({ fechar }: { fechar: () => void }) {
             ? <p className="hint">Lendo {vm.lendo.feitos} de {vm.lendo.total}…</p>
             : <CampoArquivos id="fiscal-extratos-pgdas" aceitar=".pdf" rotulo="Arraste os extratos do PGDAS-D (PDF) para cá ou escolha" onEscolher={fs => void vm.subir(fs)} />}
         </div>
-        <p className="hint dp-lote-texto">O sistema lê cada extrato aqui na tela, confere se os totais fecham e monta o relatório de uma página. O extrato com número que não fecha não gera relatório. Nada é enviado ao cliente por esta janela.</p>
+        <p className="hint dp-lote-texto">O sistema lê cada extrato aqui na tela, confere se os totais fecham e monta o relatório de uma página. O extrato com número que não fecha não gera relatório. O envio está em modo teste: o robô manda só para o e-mail do escritório.</p>
       </div>
+      {vm.lote && (
+        <div className="card">
+          <div className="dp-lote-topo">
+            <h3>Envio · {STATUS_DO_LOTE[vm.lote.status] || vm.lote.status}</h3>
+            <span className="tarefas-barra-espaco" />
+            {['disparado', 'erro'].includes(vm.lote.status) && <button type="button" className="btn btn-ghost" onClick={() => void vm.fecharLote()}>Fechar</button>}
+          </div>
+          {vm.lote.erro && <p className="fgts-pedido-erro dp-lote-texto">{vm.lote.erro}</p>}
+          <ul className="dp-lote-lista">
+            {vm.lote.resultados.map(r => (
+              <li key={r.chave}>
+                <b>{r.empresa || r.codigo}</b>{' '}
+                {r.status === 'enviado'
+                  ? <span className="fraco">enviado para {r.para.join(', ')}{r.teste ? ' (teste: ' + (r.motivoDoTeste || 'só o escritório') + ')' : ''}{r.erroNoDrive ? ' · não gravou no Drive: ' + r.erroNoDrive : ''}</span>
+                  : <span className="badge badge-parada">{r.erro}</span>}
+              </li>
+            ))}
+          </ul>
+          {vm.modoTeste && <p className="hint dp-lote-texto">Modo teste: nada foi para os clientes. Os relatórios chegam em {vm.emailDoTeste}.</p>}
+        </div>
+      )}
       {vm.lista.length > 0 && (
         <div className="card">
           <div className="dp-lote-topo">
             <h3>{comPdf} de {vm.lista.length} {vm.lista.length === 1 ? 'relatório pronto' : 'relatórios prontos'}</h3>
             <span className="tarefas-barra-espaco" />
             <button type="button" className="btn btn-ghost" onClick={vm.limpar}>Limpar a lista</button>
+            <BotaoAcao carregando={vm.enviando} textoCarregando="Enviando…" disabled={!vm.paraEnviar} onClick={() => void vm.enviar()}>
+              <Icone nome="envelope" width={16} height={16} />Enviar (teste){vm.paraEnviar ? ' · ' + vm.paraEnviar : ''}
+            </BotaoAcao>
           </div>
           <div className="table-wrap">
             <table className="dp-tabela dp-tabela-guias">

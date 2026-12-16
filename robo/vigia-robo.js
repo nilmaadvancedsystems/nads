@@ -1150,6 +1150,13 @@ async function iniciar() {
         getDrive: () => require('./drive-indice').getDrive(),
       }));
     } catch (err) { log('lote do Fiscal desligado:', err.message); }
+    // e o relatório do PGDAS-D (16/12/2026): o PDF que a tela desenhou, por e-mail; em modo teste só para o escritório
+    try {
+      tarefa('lote-pgdas', () => require('./lote-pgdas').iniciarLotePgdas(db, {
+        log, caixa: CAIXA, enviar: dados => enviar(dados), config: () => configDaCobranca(),
+        getDrive: () => require('./drive-indice').getDrive(),
+      }));
+    } catch (err) { log('relatório do PGDAS-D desligado:', err.message); }
     // e o que o cliente fez com as guias publicadas no SCI Report (24/11/2026, sci.js): só age com config/sci.lerDeVolta
     try {
       tarefa('sci-de-volta', () => require('./sci').iniciarLeituraDeVolta(db, log));

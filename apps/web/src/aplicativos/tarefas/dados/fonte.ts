@@ -24,6 +24,8 @@ import { criarLoteDpFirestore } from './loteDp.firestore';
 import { criarBoletosFirestore } from './boletos.firestore';
 import { criarLoteFiscalMemoria, type RepoLoteFiscal } from './loteFiscal';
 import { criarLoteFiscalFirestore } from './loteFiscal.firestore';
+import { criarEnvioPgdasMemoria, type RepoEnvioPgdas } from './envioPgdas';
+import { criarEnvioPgdasFirestore } from './envioPgdas.firestore';
 import { criarCartasFiscalMemoria, type RepoCartasFiscal } from './cartasFiscal';
 import { criarCartasFiscalFirestore } from './cartasFiscal.firestore';
 import { criarCaixaMemoria, type RepoCaixa } from './caixa';
@@ -447,6 +449,14 @@ let loteFiscal: RepoLoteFiscal | null = null;
 export function repoDoLoteFiscal(): RepoLoteFiscal {
   if (!loteFiscal) loteFiscal = noBanco ? criarLoteFiscalFirestore(quemPede) : criarLoteFiscalMemoria(repoDoControleTributos);
   return loteFiscal;
+}
+
+let envioPgdas: RepoEnvioPgdas | null = null;
+
+/** O envio do relatório do PGDAS-D ao cliente (Fiscal › Relatório › Extratos do PGDAS-D, 16/12/2026): os PDFs que a tela desenhou, mandados pelo robô (em modo teste, só ao escritório). */
+export function repoDoEnvioPgdas(): RepoEnvioPgdas {
+  if (!envioPgdas) envioPgdas = noBanco ? criarEnvioPgdasFirestore(quemPede) : criarEnvioPgdasMemoria();
+  return envioPgdas;
 }
 
 let cartasDoFiscal: RepoCartasFiscal | null = null;

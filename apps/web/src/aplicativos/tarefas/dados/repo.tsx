@@ -13,6 +13,8 @@ import type { RepoAlterdata } from './alterdata';
 import type { RepoEnviosDp } from './enviosDp';
 import type { RepoLoteDp } from './loteDp';
 import type { RepoLoteFiscal } from './loteFiscal';
+import type { RepoEnvioPgdas } from './envioPgdas';
+import { repoDoEnvioPgdas } from './fonte';
 import type { RepoCartasFiscal } from './cartasFiscal';
 import type { RepoCaixa } from './caixa';
 import type { RepoHonorarios } from './honorarios';
@@ -243,6 +245,13 @@ export function useEnviosDp(): RepoEnviosDp {
 /** O lote do DP › Envios, ao vivo: os lotes de quem está no nads. */
 export function useLoteDp(): RepoLoteDp {
   const repo = repoDoLoteDp();
+  useSyncExternalStore(repo.assinar, repo.versao, repo.versao);
+  return repo;
+}
+
+/** O envio do relatório do PGDAS-D (Relatório › Extratos do PGDAS-D): grava o lote com os PDFs e acompanha o robô. */
+export function useEnvioPgdas(): RepoEnvioPgdas {
+  const repo = repoDoEnvioPgdas();
   useSyncExternalStore(repo.assinar, repo.versao, repo.versao);
   return repo;
 }
