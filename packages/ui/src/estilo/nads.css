@@ -12440,10 +12440,11 @@ html[data-animacoes=nenhuma] .infinito-animado .ia-trilho{opacity:1;}
 @media (prefers-reduced-motion: reduce){.infinito-animado .ia-luz{display:none;}.infinito-animado .ia-trilho{opacity:1;}}
 /* a janela não cresce além da tela (16/12/2026: "por que tá desse tamanho", com o cartão do razão): o histórico tem teto, a regra
    ocupa a sobra; o cartão do razão enxuto; a nota mais baixa quando o razão está ao lado */
-.lt-cad-corpo:has(.lt-cad-razao) > :first-child > .lt-cad-texto textarea{max-height:120px;}
-.lt-cad-corpo:has(.lt-cad-razao) > :first-child > .lt-cad-regra-curta{flex:1 0 auto;}
 .lt-cad-razao{gap:6px;padding-top:12px;padding-bottom:12px;}
 .lt-cad-razao .lt-cad-razao-hist{margin:0;font-size:var(--fs-13);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.lt-cad-lado:has(.lt-cad-razao) > .lt-nota-assoc{height:auto;min-height:150px;}
+.lt-cad-lado:has(.lt-cad-razao) > .lt-nota-assoc{height:auto;min-height:0;}
 .lt-cad-lado:has(.lt-cad-razao) .lt-nota-assoc-lista{height:auto;max-height:64px;}
 .lt-cad-lado:has(.lt-cad-razao) > .lt-cad-cartao:first-child .lt-cad-valor-grande{font-size:var(--fs-20);}
+/* "agora o vira regra tá enorme" (16/12/2026): a regra sempre na altura dela; quem completa a coluna é o histórico, e a coluna da
+   direita fica mais baixa com o razão (os cartões enxutos) */
+.lt-cad-corpo > :first-child > .lt-cad-regra-curta{flex:none !important;height:auto;}
