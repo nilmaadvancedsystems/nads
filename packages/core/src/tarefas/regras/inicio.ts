@@ -141,15 +141,10 @@ export const MODELOS_DE_AVISO = [
     texto: 'O bebedouro está em limpeza e a água foi desligada.\n\nEnquanto isso, use o banheiro masculino. Na segunda-feira (14/12), estará tudo certo!' },
 ] as const;
 /**
- * As atualizações do nads, apresentadas pela corujinha num passo a passo (Vitor, 10/12/2026: "coloca um botao, de atualizacoes, para
- * esses avisos de atualizacao, para quem e desenvolvedor"). Publicada, vira um aviso que pede o Recebido.
+ * As atualizações que a corujinha apresentava. O Chama saiu do nads (Vitor, 16/12/2026: "ngm ta usando"), e a lista ficou vazia;
+ * o tipo continua para os avisos antigos gravados com o modelo.
  */
-export const ATUALIZACOES_DO_NADS = [
-  // já publicada (Vitor, 14/12/2026: "ja foi publicado, todo mundo ja viu, deixa como publicado"): a apresentação foi para a
-  // equipe sem ficar gravada no mural, então o botão não tinha como saber
-  { valor: 'chama', rotulo: 'Chama', titulo: 'Precisa de alguém? Chama!', jaPublicada: true,
-    texto: 'Para tirar uma dúvida ou só chamar o coleguinha: no suporte, toque na mãozinha. A pessoa recebe o aviso na hora e responde "Já vou" ou pede 1, 5 ou 10 minutos.' },
-] as const;
+export const ATUALIZACOES_DO_NADS: readonly { valor: 'chama'; rotulo: string; titulo: string; texto: string; jaPublicada?: boolean }[] = [];
 export type AtualizacaoDoNads = (typeof ATUALIZACOES_DO_NADS)[number]['valor'];
 export type ModeloDeAviso = (typeof MODELOS_DE_AVISO)[number]['valor'] | AtualizacaoDoNads;
 const TODOS_OS_MODELOS: readonly { valor: ModeloDeAviso; titulo: string }[] = [...MODELOS_DE_AVISO, ...ATUALIZACOES_DO_NADS];
@@ -230,10 +225,13 @@ export function ordenarAvisos<T extends Pick<AvisoDoEscritorio, 'em' | 'fixado'>
  * saía da leitura dos mais novos e sumia do mural). O mesmo aviso nas duas fica uma vez, como está nos mais novos (a
  * leitura que chega primeiro quando alguém fixa ou desafixa).
  */
-export function juntarAvisos<T extends Pick<AvisoDoEscritorio, 'id'>>(recentes: readonly T[], fixados: readonly T[]): T[] {
+export function juntarAvisos<T extends Pick<AvisoDoEscritorio, 'id'> & { modelo?: unknown; titulo?: unknown }>(recentes: readonly T[], fixados: readonly T[]): T[] {
   const ids = new Set(recentes.map(a => a.id));
-  return [...recentes, ...fixados.filter(a => !ids.has(a.id))];
+  return [...recentes, ...fixados.filter(a => !ids.has(a.id))].filter(a => !avisoDoChama(a));
 }
+
+/** O aviso que apresentou o Chama, que saiu do nads (16/12/2026): fica no banco e não aparece mais. */
+const avisoDoChama = (a: { modelo?: unknown; titulo?: unknown }) => a.modelo === 'chama' || a.titulo === 'Precisa de alguém? Chama!';
 
 /** O resumo do progresso das empresas (o painel de Minhas empresas). */
 export interface ResumoDoProgresso {

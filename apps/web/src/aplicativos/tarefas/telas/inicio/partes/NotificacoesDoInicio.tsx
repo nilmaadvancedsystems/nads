@@ -17,10 +17,7 @@ import { useNovoComunicado, type useInicioNovo } from '../useInicioNovo';
 import { CorujaDoAviso } from './CorujaDoAviso';
 import { OQueCriar } from './OQueCriar';
 import { DetalheDaReuniao, EscolherPessoas, SeloDaReuniao } from './ReunioesDoInicio';
-import { SeloDaChamada } from '../../../casca/mesa/JanelaDeChamar';
-import { DetalheDaDuvida } from '../../../casca/mesa/DetalheDaDuvida';
 import { avisarQueLeu, chaveDaCaixa } from '../../../casca/mesa/lidasDaCaixa';
-import { useHistoricoDaMesa } from '../../../casca/mesa/useMesaDoTreino';
 import { useReinfNasNotificacoes } from '../../../casca/reinfNasNotificacoes';
 import { useReinfDeTeste } from '../../../casca/reinfDeTeste';
 
@@ -278,9 +275,9 @@ export function DetalheDoComunicado({ c, vm, mural, podeMexer, devNovo }: { c: C
   );
 }
 
-type FiltroDaLista = 'todos' | 'atualizacoes' | 'avisos' | 'reunioes' | 'cobrancas' | 'duvidas' | 'lembretes' | 'documentos' | 'certificados';
+type FiltroDaLista = 'todos' | 'atualizacoes' | 'avisos' | 'reunioes' | 'cobrancas' | 'lembretes' | 'documentos' | 'certificados';
 interface LinhaDaLista { chave: string; id: string; cobranca?: string;
-  /** o texto do botão do aviso do sistema (sem: "Anexar o novo", o do certificado) */ botao?: string; sistema?: 'info' | 'alerta' | 'perigo'; duvida?: { c: import('@nads/core').tarefas.mesa.ChamadaNaMesa; enviada: boolean }; tipo: Exclude<FiltroDaLista, 'todos'>; comunicado?: boolean; icone: NomeIcone; titulo: string; completo?: string; rotulo: string; quem: string; quando: string; pendente: boolean; selo: ReactNode; abrir?: () => void;
+  /** o texto do botão do aviso do sistema (sem: "Anexar o novo", o do certificado) */ botao?: string; sistema?: 'info' | 'alerta' | 'perigo'; tipo: Exclude<FiltroDaLista, 'todos'>; comunicado?: boolean; icone: NomeIcone; titulo: string; completo?: string; rotulo: string; quem: string; quando: string; pendente: boolean; selo: ReactNode; abrir?: () => void;
   /** quem envolve (pelo uid: a foto no lugar do ícone) e a hora (o filtro Hoje) */
   pessoa?: { uid: string; nome: string } | null; em?: string;
   /** as empresas da tarefa (só as cobranças têm): o filtro Empresa da central */
@@ -301,8 +298,7 @@ interface LinhaDaLista { chave: string; id: string; cobranca?: string;
  * filtros do tipo no alto; clicar abre o detalhe logo embaixo da linha (a cobrança abre a tarefa).
  */
 export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hojeNoPerfil }: {
-  /** só as de hoje, curtas, no popup da foto: clicar abre a tarefa ou (sem tarefa) chama isto, que abre a central */ hojeNoPerfil?: { fechar: () => void; abrirCentral: () => void;
-    /** o Chama na mesma lista: as chamadas abertas (em cima), o botão de chamar e as que já estão em cima */ chamadas: ReactNode; chamar: ReactNode; emCima: readonly string[] }; vm: ReturnType<typeof useInicioNovo>; mural: ReturnType<typeof useInicio>; podeMexer: boolean; lugarDosFiltros?: HTMLElement | null }) {
+  /** só as de hoje, curtas, no popup da foto: clicar abre a tarefa ou (sem tarefa) chama isto, que abre a central */ hojeNoPerfil?: { fechar: () => void; abrirCentral: () => void }; vm: ReturnType<typeof useInicioNovo>; mural: ReturnType<typeof useInicio>; podeMexer: boolean; lugarDosFiltros?: HTMLElement | null }) {
   const navegar = useNavigate();
   const irAosCertificados = () => navegar(caminhoDaPagina('senhas', 'certificados'));
   const [filtro, setFiltro] = useState<FiltroDaLista>('todos');
@@ -310,26 +306,10 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
   const soPendentes = false;
   // quem chegou por um card do Painel (a reunião fixada, 24/11/2026) já encontra a linha aberta, com os arquivos
   const [aberta, setAberta] = useState<string | null>(() => (vm.reuniao ? 'r' + vm.reuniao.id : vm.comunicado ? 'a' + vm.comunicado.id : null));
-  // as dúvidas do Chamar na mesa (10/12/2026, só com a novidade): as que eu mandei e as que recebi
-  const mesa = useHistoricoDaMesa();
   // a REINF (14/12/2026, só no dev): a cobrança do DP, a transmitida que eu cobrei e o lembrete do prazo, no filtro Cobranças
   // e as de exemplo do ⚡ Dados de teste da central (14/12/2026)
   const reinf = [...useReinfNasNotificacoes(), ...useReinfDeTeste()];
   const quandoDa = (iso: string) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const duvidas: LinhaDaLista[] = !mesa ? [] : [
-    ...mesa.enviadas.map(c => ({ c, enviada: true })),
-    ...mesa.recebidas.map(c => ({ c, enviada: false })),
-  ].sort((a, b) => b.c.criadaEm.localeCompare(a.c.criadaEm)).map(({ c, enviada }) => ({
-    chave: 'm' + c.id + (enviada ? 'e' : 'r'), id: c.id, tipo: 'duvidas' as const, duvida: { c, enviada }, icone: 'mao' as NomeIcone,
-    titulo: c.texto ? c.texto.split('\n')[0].slice(0, 90) : 'Só chamou', rotulo: enviada ? 'Dúvida enviada' : 'Dúvida recebida',
-    quem: enviada ? (c.supervisorNome || 'Os supervisores') : c.juniorNome, quando: quandoDa(c.criadaEm),
-    pendente: !enviada && c.aberta && c.estado === 'chamado', selo: <SeloDaChamada c={c} agora={new Date()} />,
-    pessoa: enviada ? (c.supervisorUid ? { uid: c.supervisorUid, nome: c.supervisorNome || '' } : c.supervisorUids[0] ? { uid: c.supervisorUids[0], nome: '' } : null) : { uid: c.juniorUid, nome: c.juniorNome }, em: c.criadaEm,
-    // quem chamou mostra quem foi chamado (Vitor, 10/12/2026: "quando a pessoa chama na mesa alguem, aparece a foto desse alguem")
-    temAnexo: !!c.temImagem,
-    envolvidos: enviada ? (c.supervisorUid ? [] : c.supervisorUids.map(uid => ({ uid, nome: '' }))) : (c.supervisorUid ? [{ uid: c.supervisorUid, nome: c.supervisorNome || '' }] : []),
-    autor: enviada ? 'Você' : c.juniorNome, acao: enviada ? 'chamou na mesa' : 'chamou você na mesa', objeto: '', trecho: c.texto || '',
-  }));
   // as notificações ditas com clareza (só no dev, 14/12/2026): o verbo de verdade e a 2ª linha com o detalhe útil
   const claras = useNovidade('notificacoes-claras');
   const linhas: LinhaDaLista[] = [
@@ -337,7 +317,6 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
     ...vm.atualizacoes.map(x => ({ chave: 't' + x.id, id: x.id, tipo: 'atualizacoes' as const, icone: 'checklist' as NomeIcone, titulo: x.curto, completo: x.texto, rotulo: 'Atualização da tarefa', quem: x.por, quando: x.quando, pendente: false,
       selo: null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em, empresas: x.empresas,
       autor: x.por, acao: x.acao, objeto: x.titulo, depois: x.depois, feitos: x.feitos, trecho: x.detalhe, linha2: x.linha2 })),
-    ...duvidas,
     // a REINF sai como aviso do sistema (Vitor, 14/12/2026: "deixa isso automatico e 'sistema' as notificacoes do dp, pode deixar a foto
     // de perfil da pessoa que cobrou"): o lembrete com a logo, a cobrança com a foto de quem cobrou
     ...reinf.map(x => ({ chave: 'q' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: (x.tipo === 'transmitida' ? 'checkCircle' : 'sino') as NomeIcone, titulo: x.linha1, completo: x.texto,
@@ -405,7 +384,7 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
     && (!q || sem(l.titulo + ' ' + (l.completo || '') + ' ' + l.rotulo + ' ' + l.quem + ' ' + (l.pessoa?.nome || '') + ' ' + (l.empresas || []).join(' ')).includes(q));
   const conta = (f: FiltroDaLista) => linhas.filter(l => (f === 'todos' || l.tipo === f) && passa(l)).length;
   const visiveis = linhas.filter(l => (filtro === 'todos' || l.tipo === filtro) && passa(l));
-  const FILTROS: { id: FiltroDaLista; rotulo: string }[] = [{ id: 'todos', rotulo: 'Todos' }, ...(vm.atualizacoes.length ? [{ id: 'atualizacoes' as const, rotulo: 'Atualizações' }] : []), { id: 'avisos', rotulo: 'Avisos' }, { id: 'reunioes', rotulo: 'Reuniões' }, { id: 'cobrancas', rotulo: 'Cobranças' }, ...(vm.documentos.length ? [{ id: 'documentos' as const, rotulo: 'Documentos' }] : []), ...(vm.certificados.length ? [{ id: 'certificados' as const, rotulo: 'Certificados' }] : []), ...(vm.lembretes.length ? [{ id: 'lembretes' as const, rotulo: 'Lembretes' }] : []), ...(mesa ? [{ id: 'duvidas' as const, rotulo: 'Dúvidas' }] : [])];
+  const FILTROS: { id: FiltroDaLista; rotulo: string }[] = [{ id: 'todos', rotulo: 'Todos' }, ...(vm.atualizacoes.length ? [{ id: 'atualizacoes' as const, rotulo: 'Atualizações' }] : []), { id: 'avisos', rotulo: 'Avisos' }, { id: 'reunioes', rotulo: 'Reuniões' }, { id: 'cobrancas', rotulo: 'Cobranças' }, ...(vm.documentos.length ? [{ id: 'documentos' as const, rotulo: 'Documentos' }] : []), ...(vm.certificados.length ? [{ id: 'certificados' as const, rotulo: 'Certificados' }] : []), ...(vm.lembretes.length ? [{ id: 'lembretes' as const, rotulo: 'Lembretes' }] : [])];
   const filtros = (
     <div className="notif-filtros" role="toolbar" aria-label="Filtrar as notificações">
       <Icone nome="funil" width={16} height={16} />
@@ -519,17 +498,16 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
     caixa.ler([l.chave]);
     if (l.abrir) { l.abrir(); return; }
     if (aberta === l.chave) { setAberta(null); return; }
-    if (!l.duvida) vm.escolherComunicado(l.id);
+    vm.escolherComunicado(l.id);
     setAberta(l.chave);
   };
   if (hojeNoPerfil) {
-    // as chamadas abertas já estão em cima, com as respostas (Vitor, 11/12/2026: "inclui o chama tbm nas mesmas notificacoes")
-    const deHoje = linhas.filter(l => !!l.em && new Date(l.em).toDateString() === hoje && !caixa.arquivada(l.chave) && !caixa.sumiu(l.chave) && !(l.duvida && hojeNoPerfil.emCima.includes(l.id)))
+    const deHoje = linhas.filter(l => !!l.em && new Date(l.em).toDateString() === hoje && !caixa.arquivada(l.chave) && !caixa.sumiu(l.chave))
       .sort((a, b) => new Date(b.em!).getTime() - new Date(a.em!).getTime());
     return (
       <section className="perfil-popup-secao perfil-popup-hoje">
         <h4><Icone nome="sino" width={14} height={14} />{hojeEnxuto ? 'Hoje' : 'Notificações de hoje'}</h4>
-        {(deHoje.length > 0 || hojeNoPerfil.chamadas) && <div className="perfil-popup-hoje-lista">{hojeNoPerfil.chamadas}{deHoje.map(l => (
+        {deHoje.length > 0 && <div className="perfil-popup-hoje-lista">{deHoje.map(l => (
           <button key={l.chave} type="button" className={'perfil-popup-item' + (caixa.lida(l) ? '' : ' nao-lida')} title={l.completo || l.titulo}
             onClick={() => { caixa.ler([l.chave]); hojeNoPerfil.fechar(); if (l.abrir) l.abrir(); else hojeNoPerfil.abrirCentral(); }}>
             {l.pessoa?.uid ? <FotoDaLinha p={vm.comFoto(l.pessoa)} icone={l.icone} /> : <Icone nome={l.icone} />}
@@ -540,8 +518,8 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
             <span className="hint num">{horaCurta(l)}</span>
           </button>
         ))}</div>}
-        {!deHoje.length && !hojeNoPerfil.chamadas && <p className="hint perfil-popup-vazio">Nenhuma notificação hoje.</p>}
-        <div className="perfil-popup-hoje-pe">{!hojeEnxuto && hojeNoPerfil.chamar}<button type="button" className="btn btn-ghost btn-sm" onClick={() => { hojeNoPerfil.fechar(); hojeNoPerfil.abrirCentral(); }}>Ver todas</button></div>
+        {!deHoje.length && <p className="hint perfil-popup-vazio">Nenhuma notificação hoje.</p>}
+        <div className="perfil-popup-hoje-pe"><button type="button" className="btn btn-ghost btn-sm" onClick={() => { hojeNoPerfil.fechar(); hojeNoPerfil.abrirCentral(); }}>Ver todas</button></div>
       </section>
     );
   }
@@ -602,7 +580,7 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
                       <div className="inbox-rodape">
                         {l.cobranca ? <button type="button" className={'btn btn-sm ' + (respondendo === l.chave ? 'btn-ghost' : 'btn-outline')} onClick={() => { caixa.ler([l.chave]); setRespondendo(r => (r === l.chave ? null : l.chave)); }}>{respondendo === l.chave ? 'Cancelar' : 'Responder'}</button>
                           : l.abrir && l.pendente ? <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}>{l.sistema ? l.botao || 'Anexar o novo' : 'Responder'}</button>
-                          : l.temAnexo && <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}><Icone nome={l.duvida ? 'imagem' : 'clipe'} />Abrir</button>}
+                          : l.temAnexo && <button type="button" className="btn btn-outline btn-sm" onClick={() => clicar(l)}><Icone nome="clipe" />Abrir</button>}
                         {/* o selo "Responder" repetia o botão */}
                         {!(l.abrir && l.pendente) && l.selo}
                       </div>
@@ -615,7 +593,6 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
                     {aqui && (
                       <div className="notif-detalhe">
                         {!l.comunicado && vm.reuniao?.id === l.id && <DetalheDaReuniao x={vm.reuniao} vm={vm.reunioesVm} />}
-                        {l.duvida && mesa && <DetalheDaDuvida c={l.duvida.c} enviada={l.duvida.enviada} imagem={mesa.imagem} />}
                         {l.comunicado && vm.comunicado?.id === l.id && <DetalheDoComunicado c={vm.comunicado} vm={vm} mural={mural} podeMexer={podeMexer} devNovo />}
                       </div>
                     )}
@@ -651,7 +628,6 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
               {aqui && (
                 <div className="notif-detalhe">
                   {!l.comunicado && vm.reuniao?.id === l.id && <DetalheDaReuniao x={vm.reuniao} vm={vm.reunioesVm} />}
-                  {l.duvida && mesa && <DetalheDaDuvida c={l.duvida.c} enviada={l.duvida.enviada} imagem={mesa.imagem} />}
                   {l.comunicado && vm.comunicado?.id === l.id && <DetalheDoComunicado c={vm.comunicado} vm={vm} mural={mural} podeMexer={podeMexer} devNovo />}
                 </div>
               )}

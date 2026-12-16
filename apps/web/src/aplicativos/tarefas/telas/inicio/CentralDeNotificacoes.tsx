@@ -14,7 +14,6 @@ import { useInicio } from './useInicio';
 import { useInicioNovo } from './useInicioNovo';
 import { useOperador } from '../../casca/operador';
 import { useNovidade } from '../../../../comum/novidades';
-import { apagarDuvidasDeExemplo, criarDuvidasDeExemplo, useDuvidasDeExemplo } from '../../casca/mesa/duvidasDeExemplo';
 
 export function CentralDeNotificacoes() {
   const aberta = useCentralDeNotificacoesAberta();
@@ -55,14 +54,11 @@ function JanelaDaCentral() {
 /**
  * O ⚡ Dados de teste na central (Vitor, 10/12/2026: "coloca aqui os dados teste"): só o que aparece nas notificações, um tipo
  * de notificação por item (Vitor, 14/12/2026: "DADOS TESTE DEIXE SOMENTE TUDO RELACIONADO A AQUELA TELA, nao quero dados teste do
- * programa todo"); as janelas (os avisos prontos, o Chama) ficam no ⚡ do Início, onde abrem. Nada vai para o banco.
+ * programa todo"); as janelas (os avisos prontos) ficam no ⚡ do Início, onde abrem. Nada vai para o banco.
  */
 function DadosDeTesteDaCentral({ teste: t }: { teste: ReturnType<typeof useInicio>['teste'] }) {
   const certSimulado = useCertificadoDeTeste();
   const op = useOperador().operador;
-  const chamarNaMesa = useNovidade('chamar-na-mesa');
-  const duvidas = useDuvidasDeExemplo();
-  const temDuvidas = duvidas.recebidas.length > 0;
   const reinf = useReinfDeTesteLigados();
   const cobrarReinf = useNovidade('cobrar-reinf');
   return (
@@ -72,9 +68,6 @@ function DadosDeTesteDaCentral({ teste: t }: { teste: ReturnType<typeof useInici
         'separador',
         { rotulo: 'Tarefas: atualizações, cobranças, lembretes e documentos', icone: 'checklist', marcado: t.tarefas, onClick: () => t.ligar('tarefas', !t.tarefas) },
         { rotulo: 'Avisos e reuniões', icone: 'alert', marcado: t.avisos, onClick: () => t.ligar('avisos', !t.avisos) },
-        ...(chamarNaMesa ? [{ rotulo: 'Dúvida da Clara com print (Chama)', icone: 'mao' as const, marcado: temDuvidas, onClick: () => {
-          if (temDuvidas) apagarDuvidasDeExemplo(); else criarDuvidasDeExemplo({ uid: 'eu', nome: op?.nome || 'Você' });
-        } }] : []),
         // a REINF (14/12/2026): o lembrete do sistema, a cobrança do DP e a transmitida
         ...(cobrarReinf ? [
           'separador' as const,
@@ -86,7 +79,7 @@ function DadosDeTesteDaCentral({ teste: t }: { teste: ReturnType<typeof useInici
         'separador',
         ...itensDoCertificadoDeTeste(certSimulado),
         'separador',
-        { rotulo: 'Apagar os dados de teste', icone: 'x', desabilitado: !t.tarefas && !t.avisos && !temDuvidas && certSimulado == null && !reinf.length, onClick: () => { t.ligar('tarefas', false); t.ligar('avisos', false); apagarDuvidasDeExemplo(); simularCertificado(null); apagarReinfDeTeste(); } },
+        { rotulo: 'Apagar os dados de teste', icone: 'x', desabilitado: !t.tarefas && !t.avisos && certSimulado == null && !reinf.length, onClick: () => { t.ligar('tarefas', false); t.ligar('avisos', false); simularCertificado(null); apagarReinfDeTeste(); } },
       ]} />
   );
 }

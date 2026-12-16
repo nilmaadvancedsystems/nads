@@ -27,6 +27,7 @@ from pywinauto import Desktop, keyboard, mouse
 sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # o -I tira a pasta do roteiro do caminho
 import alterdata_processo as proc  # noqa: E402
+import alterdata_vez as vez  # noqa: E402
 
 # o "só consultar" (Vitor, 02/12/2026, ensinando do zero: "ir em lançamentos, selecionar empresa, conta, período e pesquisar, faz
 # isso e para"): preenche, clica em Consultar e para com a tela aberta, sem exportar e sem fechar nada (nem no erro)
@@ -415,6 +416,7 @@ def atualizar_consulta(h):
 
 
 def falhar(motivo):
+    vez.pegar(FORM['h'] or JANELA['h'])   # a foto e o fechar só com a tela
     try:
         if FORM['h'] and win32gui.IsWindow(FORM['h']):
             contar_tela(FORM['h'], 'a tela quando parou')
@@ -1160,12 +1162,26 @@ def explorar_lote(h):
     foto_lotes = ''
     if nova:
         # com lote (07/12/2026): pesquisa pela descrição e devolve a foto da lista (antes de reimportar, o lote antigo ainda está lá?)
-        cx = caixa_em(nova, 702, 88) if LANC.get('lote') else None
+        # ">" no fim do texto = mostrar o fim da lista (rola com a rodinha antes da foto)
+        texto = str(LANC.get('lote') or '')
+        rolar, texto = texto.endswith('>'), texto.rstrip('>')
+        cx = caixa_em(nova, 702, 88) if texto else None
         if cx:
-            passo('pesquisando o lote "' + LANC['lote'] + '"')
+            passo('pesquisando o lote "' + texto + '"')
             clicar(cx, 'pesquisa do lote')
-            keyboard.send_keys(_teclas(LANC['lote']) + '{ENTER}', pause=0.03, with_spaces=True)
+            keyboard.send_keys(_teclas(texto) + '{ENTER}', pause=0.03, with_spaces=True)
             time.sleep(2.5)
+        # a lista esticada até o pé da tela (Vitor, 16/12/2026: "usa o scroll ou digita só /2026"): os 40 lotes do ano numa foto só
+        try:
+            l, t, r_, b = win32gui.GetWindowRect(nova)
+            win32gui.MoveWindow(nova, l, 0, r_ - l, win32api.GetSystemMetrics(win32con.SM_CYFULLSCREEN), True)
+            time.sleep(1.2)
+        except Exception as e:
+            diag('a lista dos lotes não esticou: ' + str(e)[:120])
+        if rolar:
+            l, t, r_, b = win32gui.GetWindowRect(nova)
+            mouse.scroll(coords=((l + r_) // 2, (t + b) // 2), wheel_dist=-60)   # a rodinha só rola, não escolhe nada
+            time.sleep(1.2)
         contar_tela(nova, 'o que a lupa abriu')
         try:
             import alterdata_tela
@@ -3119,11 +3135,15 @@ def esperar_contabil_livre(oque, limite_s=240):
             if not avisou:
                 passo('esperando o Contábil terminar de ' + oque)
                 avisou = True
+            if time.time() - comeco > 20:
+                vez.soltar()   # só esperando: outro programa pode usar a tela
         else:
             livres += 1
             if livres >= 2:
+                vez.pegar(JANELA['h'] or FORM['h'])
                 return True
         time.sleep(.7)
+    vez.pegar(JANELA['h'] or FORM['h'])
     diag('o Contábil ainda ocupado depois de ' + str(limite_s) + ' s (' + oque + ')')
     return False
 
@@ -3255,7 +3275,10 @@ def exportar(h):
             if not avisou_demora:
                 passo('a planilha é grande: esperando o Contábil terminar de gravar')
                 avisou_demora = True
+        if time.time() - inicio_salvar > 30 and not mensagens():
+            vez.soltar()   # gravando o Excel há um tempo: a tela fica para outro programa
         for m in mensagens():
+            vez.pegar(JANELA['h'] or FORM['h'])
             diag('depois do Salvar, o Contábil perguntou: ' + texto_da_mensagem(m))
             responder_nao(m)
             time.sleep(.8)
@@ -3266,6 +3289,7 @@ def exportar(h):
             tamanhos.append(t)
             if t > 0 and tamanhos[-2:] == [t, t] and not contabil_ocupado(1):
                 break
+    vez.pegar(JANELA['h'] or FORM['h'])
     if not novo or os.path.getsize(novo) <= 0:
         falhar('a planilha não apareceu na pasta depois do Salvar')
     return novo

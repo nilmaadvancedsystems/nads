@@ -53,6 +53,7 @@ const ROTEIROS_OPCIONAIS = { sciBalancete: path.join(__dirname, 'sci_balancete.p
   feriasDp: path.join(__dirname, 'alterdata_ferias_dp.py'),
   folhaDp: path.join(__dirname, 'alterdata_folha_dp.py'),
   // substituir contas pela Manutenção do Contábil (03/12/2026, o caminho que o Vitor gravou): a troca em massa de uma conta
+  lote: path.join(__dirname, 'alterdata_lote.py'),
   substituirContas: path.join(__dirname, 'alterdata_substituir_contas.py'),
   // as notas do Fiscal para o Contábil (07/12/2026, as gravações do Vitor): importar (exportar para o Contábil) e desmarcar
   integracaoContabil: path.join(__dirname, 'alterdata_integracao_contabil.py'),
@@ -135,6 +136,7 @@ let registrarDiag = () => {};
 let registrarPausa = () => {};
 
 /** Roda um roteiro; PASSO: … vira passo; RESULTADO: {…} é o fim; o sinal (o prazo da fila) mata o roteiro. */
+let contadorDaVez = 0;
 function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}, extra = {}) {
   const roteiro = ROTEIROS[relatorio] || ROTEIROS_OPCIONAIS[relatorio];
   if (ROTEIROS_OPCIONAIS[relatorio] && !fs.existsSync(roteiro)) return Promise.resolve({ ok: false, erro: 'falta o roteiro ' + path.basename(roteiro) + ' neste PC (o robô ainda não aprendeu esse caminho)' });
@@ -144,6 +146,7 @@ function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}, extra = {})
     : relatorio === 'inssFuncionarioDp' ? [String(a.codigo), a.mesAno, a.destino]
     : relatorio === 'feriasDp' ? [String(a.codigo), a.inicio, a.fim, a.destino]
     : relatorio === 'folhaDp' ? [String(a.codigo), a.inicio, a.destino]
+    : relatorio === 'lote' ? [String(a.codigo), a.acao, a.lote, ...(a.nome ? ['--nome=' + a.nome] : []), ...(a.novoNome ? ['--novo-nome=' + a.novoNome] : []), ...(a.liberar ? ['--liberar'] : [])]
     : relatorio === 'substituirContas' ? [String(a.codigo), a.de, a.para, a.inicio, a.fim, ...(a.nomeTem ? ['--nome-tem=' + a.nomeTem] : []), ...(a.simular ? ['--simular'] : [])]
     : relatorio === 'lucrosReinf' ? [String(a.codigo), a.de, a.ate, a.pasta]
     : relatorio === 'integracaoContabil' ? [a.acao, a.relatorio, String(a.codigo), a.inicio, a.fim, a.pasta, ...(a.lote ? ['--lote=' + a.lote] : []), ...(a.simular ? ['--simular'] : [])]
@@ -156,16 +159,20 @@ function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}, extra = {})
         : relatorio === 'razaoConta' ? [String(a.codigo), a.conta, a.inicio, a.fim, a.destino, ...(a.caminho ? ['--caminho=' + a.caminho] : []), ...(a.soConsultar ? ['--so-consultar'] : []), ...(a.contrapartida ? ['--contrapartida=' + a.contrapartida] : []), ...((a.contrapartida || a.lancamento) && a.nomeTem ? ['--nome-tem=' + a.nomeTem] : []), ...(a.pesquisa ? ['--pesquisa=' + a.pesquisa] : []), ...(a.lancamento ? ['--lancamento=' + JSON.stringify(a.lancamento)] : []), ...(a.manter ? ['--manter'] : [])]
           : relatorio === 'dinamicoPeriodo' ? [String(a.codigo), a.inicio, a.fim, a.destino]
       : [String(a.codigo), a.inicio, a.fim, a.destino];
+  // o revezamento (16/12/2026): o arquivo que a fila cria quando devolve a tela ao roteiro (alterdata_vez.py)
+  const arquivoVez = extra.soltou ? path.join(PASTA_TELA, 'vez-' + process.pid + '-' + (++contadorDaVez) + '.txt') : '';
+  if (arquivoVez) { try { fs.mkdirSync(PASTA_TELA, { recursive: true }); } catch (_) { /* segue */ } }
   return new Promise(resolve => {
     // ALTERDATA_SERVIDOR: no servidor, o roteiro não clica com alguém conectado por acesso remoto (alterdata_sessao.py)
     // no PC com a barra do robô, o roteiro roda pelo com_pausa.py: o Pausar para na hora (08/12/2026)
-    const filho = spawn(PYTHON, ['-I', ...(DONO_UID && process.platform === 'win32' ? [ROTEIRO_PAUSA, ARQUIVO_PAUSA] : []), roteiro, ...args], { cwd: __dirname, windowsHide: true, env: { ...process.env, ALTERDATA_TELA: PASTA_TELA, ALTERDATA_SERVIDOR: ONDE === 'servidor' ? '1' : '' } });
+    const filho = spawn(PYTHON, ['-I', ...(DONO_UID && process.platform === 'win32' ? [ROTEIRO_PAUSA, ARQUIVO_PAUSA] : []), roteiro, ...args], { cwd: __dirname, windowsHide: true, env: { ...process.env, ALTERDATA_VEZ: arquivoVez, ALTERDATA_TELA: PASTA_TELA, ALTERDATA_SERVIDOR: ONDE === 'servidor' ? '1' : '' } });
     let resto = '', erros = '', resultado = null, prazoDoFim = null, terminou = false, sessao = null;
     const diags = [];
     const terminar = () => {
       if (terminou) return;
       terminou = true;
       clearTimeout(prazoDoFim);
+      if (arquivoVez) { try { fs.unlinkSync(arquivoVez); } catch (_) { /* não criado */ } }
       resolve(Object.assign(resultado || { ok: false, erro: 'o roteiro parou sem resultado' + (erros ? ': ' + erros.trim().split('\n').pop().slice(0, 200) : '') }, diags.length ? { diag: diags.slice(-60) } : {}, sessao ? { sessao } : {}));
     };
     filho.stdout.on('data', b => {
@@ -177,6 +184,16 @@ function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}, extra = {})
         if (ps) { registrarPausa(ps[1].trim()); continue; }
         // o roteiro esperando o Contábil trabalhar (o razão grande, 09/12/2026): vivo, e o teto maior que ele pede
         if (/^VIVO:/.test(l)) { if (extra.vivo) extra.vivo(); continue; }
+        // o revezamento: soltou a tela; quer de volta (o arquivo aparece quando ela vagar)
+        const vz = l.match(/^VEZ:\s*(soltei|quero)/);
+        if (vz) {
+          if (vz[1] === 'soltei') { if (extra.soltou) extra.soltou(); }
+          else {
+            const dar = () => { try { fs.writeFileSync(arquivoVez, '1'); } catch (e) { diags.push('não devolvi a tela: ' + e.message); } };
+            if (extra.querer) extra.querer(dar); else if (arquivoVez) dar();
+          }
+          continue;
+        }
         const pz = l.match(/^PRAZO:\s*(\d+)/);
         if (pz) { if (extra.prazo) extra.prazo(Number(pz[1])); continue; }
         // o roteiro do SCI escreve em português simples (27/11/2026): cada linha é um passo; "pronto: <arquivo> (n bytes)" é o
@@ -456,7 +473,7 @@ function iniciarAlterdata(db, log) {
       // o robô de um PC sem dono no robosDePc.json não pega nada (ALTERDATA_SO_DONO, alterdata-no-pc.js)
       if (process.env.ALTERDATA_SO_DONO === '1' && !DONO_UID) return null;
       // o SCI (27/11/2026) só existe no PC: o servidor nunca pega
-      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'inssFuncionarioDp', 'feriasDp', 'folhaDp', 'conferirRescisao', 'substituirContas', 'integracaoContabil', 'lucrosReinf', 'pagamentosReceita'].includes(ped.data().tipo))))) return null;
+      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'inssFuncionarioDp', 'feriasDp', 'folhaDp', 'conferirRescisao', 'substituirContas', 'lote', 'integracaoContabil', 'lucrosReinf', 'pagamentosReceita'].includes(ped.data().tipo))))) return null;
       let est = await verificar(true);
       // o login do robô no Contábil começou agora (ele abre o Contábil e digita na tela): nenhum pedido, nem o do SCI, roda junto
       // (02/12/2026, a fila dos dois sistemas). Espera o login terminar (até 6 min) e olha de novo; se ainda estiver entrando,
@@ -490,7 +507,7 @@ function iniciarAlterdata(db, log) {
         if (!s.exists || !ESPERANDO.includes(s.data().status)) return null;
         t.update(ref, { status: 'trabalhando', onde: ONDE, pegoEm: agora() });
         return s.data();
-      }).then(p => { if (p) { rodando = { id, nome: nomeDoPedido(p), desde: Date.now() }; etapaAgora = ''; andou(); paradoMs = 0; } return p; });
+      }).then(p => { if (p) { rodando = { id, nome: nomeDoPedido(p), desde: Date.now() }; if (emCurso.size > 20) emCurso.clear(); emCurso.set(id, rodando); etapaAgora = ''; andou(); paradoMs = 0; } return p; });
     },
     atualizar: (id, campos) => pedidos.doc(id).update(campos),
     async gravarArquivo(id, rel, buf, nome, tipo) {
@@ -549,6 +566,7 @@ function iniciarAlterdata(db, log) {
   // para a barra suspensa do PC (controle, no fim): o passo de agora, o pedido que roda e o nome de cada um
   let etapaAgora = '';
   let rodando = null;   // {id, nome, desde}
+  const emCurso = new Map();   // id → o mesmo, para a barra mostrar quem está com a tela (o revezamento)
   // parado no meio pelo Pausar da barra: desde quando, quanto já ficou parado neste pedido e o que falta para continuar
   // esperando: a pessoa está mexendo no PC e o roteiro espera 10 s sem ela mexer para seguir (com_pausa.py, 09/12/2026)
   let paradoDesde = 0, paradoMs = 0, volte = '', esperando = false;
@@ -624,12 +642,13 @@ function iniciarAlterdata(db, log) {
   }
   const rodarMarcandoOFim = (...a) => rodarComSessao(...a).finally(() => { fimDoRobo = Date.now(); });
 
-  const fila = criarFilaAlterdata({ banco, rodar: rodarMarcandoOFim, genteNoPc, pastaDoPedido: id => path.join(PASTA_PEDIDOS, id), log, painel, limiteMs: LIMITE_MS, reabrirContabil, pausado: () => pausaLocal.estaPausado('alterdata'), parado: () => !!paradoDesde,
+  // o revezamento só no PC de uma pessoa; ALTERDATA_REVEZAR=0 desliga. Ao soltar a tela, os cliques até ali são do robô
+  const fila = criarFilaAlterdata({ banco, rodar: rodarMarcandoOFim, genteNoPc, revezar: ONDE.startsWith('pc-') && process.env.ALTERDATA_REVEZAR !== '0', aoSoltar: () => { fimDoRobo = Date.now(); }, pastaDoPedido: id => path.join(PASTA_PEDIDOS, id), log, painel, limiteMs: LIMITE_MS, reabrirContabil, pausado: () => pausaLocal.estaPausado('alterdata'), parado: () => !!paradoDesde,
     // ALTERDATA_COPIA: a pasta onde fica uma cópia de cada planilha do Fiscal (alterdata-no-pc.js: Downloads\robo)
     copiarPara: process.env.ALTERDATA_COPIA || '',
     // o Cancelar do nads (17/11/2026): fecha o que o roteiro deixou aberto no Alterdata
-    limparTela: async () => {
-      const r = await rodarPy(path.join(__dirname, 'alterdata_limpar.py'), [], 30 * 1000).finally(() => { fimDoRobo = Date.now(); });
+    limparTela: async (poupar = []) => {
+      const r = await rodarPy(path.join(__dirname, 'alterdata_limpar.py'), poupar.map(x => '--poupar=' + x), 30 * 1000).finally(() => { fimDoRobo = Date.now(); });
       const m = r.out.match(/RESULTADO:\s*(\{.*\})/);
       log('Alterdata: voltei a tela ao ponto de antes: ' + (m ? m[1] : 'sem resultado'));
     } });
@@ -698,7 +717,7 @@ function iniciarAlterdata(db, log) {
   const naFila = () => fila.emOrdem().filter(id => (pendentes.get(id) || {}).meu);
   return {
     estado() {
-      const r = rodando && fila.atual() === rodando.id ? rodando : null;
+      const r = emCurso.get(fila.atual()) || null;
       return {
         rodando: r && { nome: r.nome, etapa: esperando ? 'Esperando 10 s sem você mexer' : etapaAgora, seg: paradoDesde ? 0 : Math.max(0, Math.round((Date.now() - r.desde - paradoMs) / 1000)), parado: !!paradoDesde, volte, podeParar: fila.podeParar() },
         fila: naFila().map(id => pendentes.get(id).nome), pausado: pausaLocal.estaPausado('alterdata'), motivo: volte,

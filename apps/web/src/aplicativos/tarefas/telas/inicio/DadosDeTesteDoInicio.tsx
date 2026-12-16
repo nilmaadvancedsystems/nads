@@ -8,8 +8,6 @@ import { useNovidade } from '../../../../comum/novidades';
 import { abrirPopupDeTeste } from '../../casca/popupsDeTeste';
 import { itensDoCertificadoDeTeste, useCertificadoDeTeste } from '../../casca/certificadosDoResponsavel';
 import { useOperador } from '../../casca/operador';
-import { useTesteDaMesaNoInicio } from '../../casca/mesa/useMesaDoTreino';
-import { testarAviso } from '../../casca/mesa/alertaDaMesa';
 
 export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof useInicio>['teste'] }) {
   const s = useSaudacaoSimulada();
@@ -20,9 +18,6 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
   const agindo = t.agindo;
   // sem os testes do Natal (o Feliz NADStal e a neve; Vitor, 10/12/2026: "pode remover os dados teste do natal do nads")
   const { toast } = useRetorno();
-  // o Chamar na mesa (10/12/2026): o teste de duas abas, numa o júnior chama e na outra o supervisor recebe
-  const mesa = useTesteDaMesaNoInicio();
-  const chamarNaMesa = useNovidade('chamar-na-mesa');
   return (
     <>
     <MenuSuspenso rotulo="Dados de teste" icone="zap" className="btn btn-outline" direita largura={280} titulo="Modo desenvolvedor · nada vai para o banco"
@@ -45,7 +40,6 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
         { rotulo: 'Popup: aviso pronto, horário de expediente', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-horario') },
         { rotulo: 'Popup: aviso pronto, atrasos', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-atraso') },
         { rotulo: 'Popup: aviso pronto, banheiro feminino interditado', icone: 'lampada', onClick: () => abrirPopupDeTeste('modelo-banheiro') },
-        { rotulo: 'Popup: apresentação do Chama', icone: 'mao', onClick: () => abrirPopupDeTeste('modelo-chama') },
         // o comunicado fixado na tela inicial (10/12/2026): liga os avisos de exemplo, que trazem um fixado no Painel
         { rotulo: 'Comunicado fixado na tela inicial', icone: 'alfinete', marcado: t.avisos, onClick: () => t.ligar('avisos', !t.avisos) },
         { rotulo: 'Popup: lembrete da foto de perfil', icone: 'camera', onClick: () => abrirPopupDeTeste('foto') },
@@ -53,18 +47,6 @@ export function DadosDeTesteDoInicio({ teste: t }: { teste: ReturnType<typeof us
         // o certificado em cada marco (10/12/2026): as notificações e a janela juntas
         ...itensDoCertificadoDeTeste(certSimulado),
         'separador',
-        ...(chamarNaMesa ? [
-          'separador' as const,
-          { rotulo: 'Chama: ouvir o som e ver a notificação', icone: 'sino' as const, onClick: () => void testarAviso().then(r => { if (r !== 'ok') toast(r === 'sem-permissao' ? 'Tocou o som. A notificação está bloqueada no navegador: libere no cadeado da barra de endereço.' : 'Tocou o som. Este navegador não mostra notificações.'); }) },
-          // a dúvida da Clara (as Notificações) foi para o ⚡ da central (Vitor, 14/12/2026: "DADOS TESTE DEIXE SOMENTE TUDO
-          // RELACIONADO A AQUELA TELA"); a dos documentos também
-          { rotulo: 'Chama: teste de duas abas', icone: 'mao' as const, marcado: mesa.ligado, onClick: () => mesa.ligar(!mesa.ligado) },
-          ...(mesa.ligado ? [
-            { rotulo: 'Nesta aba: quem chama', icone: 'usuario' as const, marcado: mesa.lado === 'junior', onClick: () => mesa.mudarLado('junior') },
-            { rotulo: 'Nesta aba: quem atende', icone: 'usuario' as const, marcado: mesa.lado === 'supervisor', onClick: () => mesa.mudarLado('supervisor') },
-            { rotulo: 'Apagar as chamadas de teste', icone: 'x' as const, onClick: mesa.limpar },
-          ] : []),
-        ] : []),
         ...(t.tarefas ? [
           'separador' as const,
           { rotulo: 'Agir como: eu' + (op ? ' (' + op.nome + ')' : ''), icone: 'usuario' as const, marcado: !agindo, onClick: () => t.agirComo(null) },

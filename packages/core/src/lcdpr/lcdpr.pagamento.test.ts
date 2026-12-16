@@ -88,6 +88,15 @@ describe('marcar o pagamento', () => {
   const nov = mes('2026-11', { lancamentos: [lanc({ id: l.id + 1, documento: '1' }), l], importacoes: [imp([l.id, l.id + 1])], baixadaEm: 'ontem' });
   const dez = mes('2026-12', { baixadaEm: 'ontem' });
 
+  it('o valor corrigido na tela vale no lançamento; sem ele, fica o da nota', () => {
+    const certo = marcarPagamento(nov, nov, l.id, { data: '2026-11-25', conta: '71', valor: 11697.5 })!;
+    expect(certo.lancamento.valor).toBe(11697.5);
+    const sem = marcarPagamento(nov, nov, l.id, { data: '2026-11-25', conta: '71' })!;
+    expect(sem.lancamento.valor).toBe(l.valor);
+    const zero = marcarPagamento(nov, nov, l.id, { data: '2026-11-25', conta: '71', valor: 0 })!;
+    expect(zero.lancamento.valor).toBe(l.valor);
+  });
+
   it('no mesmo mês: muda a data e o banco, guarda a da nota', () => {
     const r = marcarPagamento(nov, nov, l.id, { data: '2026-11-25', conta: '71' })!;
     expect(r.lancamento).toMatchObject({ id: l.id, data: '2026-11-25', emissao: '2026-11-20', contaCred: '71' });

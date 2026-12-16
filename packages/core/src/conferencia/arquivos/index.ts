@@ -346,7 +346,7 @@ export function lerBalanceteDinamicoComoContas(rows: Linhas): { contas: Record<s
       const g = classificarGrupo(nome);
       if (!cla.includes('.')) { grupoAtual = g || ''; topoSemGrupo = !g; } else if (topoSemGrupo && g) grupoAtual = g;
     }
-    const saldo = Math.round(valor(r[ultimo.i]) * sinal(cla) * 100) / 100;
+    const saldo = Math.round(valor(r[ultimo.i]) * sinal(cla, i) * 100) / 100;
     const prox = linhas[i + 1];
     const sintetica = !!cla && !!prox && cCla >= 0 && String(prox[cCla] ?? '').trim().startsWith(cla + '.');
     m[codigo] = { codigo, nome: nome.slice(0, 70), valor: Math.abs(saldo), dc: saldo < 0 ? 'C' : 'D', grupo: grupoAtual || 'Outros', ordem: i, sintetica };

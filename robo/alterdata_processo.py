@@ -115,10 +115,13 @@ def trazer_para_frente(h):
 
 
 def tirar_outros_da_frente(h, log=None):
-    """Minimiza as janelas dos OUTROS programas do Alterdata (Contábil, Fiscal, DP; o WPHD fica) que estejam à mostra. Devolve
-    quantas minimizou."""
+    """Põe o programa de h na frente dos outros do Alterdata como um clique nele na barra de tarefas, SEM minimizar ninguém (Vitor,
+    16/12/2026: "não precisa minimizar para o app parar de responder, só clicar um e outro na barra de tarefas"): o outro pode estar
+    carregando ou exportando atrás, e minimizado ele escondia as próprias janelas. As janelas dos outros vão para o fundo da pilha, sem
+    ativar. Devolve quantas estavam à mostra."""
     import ctypes
     import time
+    import win32con
     import win32gui
     meu = pid_da_janela(h)
     feitas = set()
@@ -135,14 +138,16 @@ def tirar_outros_da_frente(h, log=None):
             dona = ctypes.windll.user32.GetAncestor(w, 3) or w   # GA_ROOTOWNER
             if dona not in feitas:
                 feitas.add(dona)
-                win32gui.ShowWindow(dona, win32con.SW_MINIMIZE)
+                win32gui.SetWindowPos(dona, win32con.HWND_BOTTOM, 0, 0, 0, 0,
+                                      win32con.SWP_NOMOVE | win32con.SWP_NOSIZE | win32con.SWP_NOACTIVATE)
         except Exception:
             pass
         return True
     win32gui.EnumWindows(ver, None)
     if feitas:
-        (log or (lambda t: print('TELA: ' + t, flush=True)))('minimizei ' + str(len(feitas)) + ' janela(s) de outro programa do Alterdata que estava(m) na frente')
-        time.sleep(.6)
+        (log or (lambda t: print('TELA: ' + t, flush=True)))('passei para a frente de ' + str(len(feitas)) + ' janela(s) de outro programa do Alterdata, sem minimizar')
+        trazer_para_frente(h)
+        time.sleep(.4)
     return len(feitas)
 
 

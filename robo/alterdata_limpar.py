@@ -21,12 +21,20 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # o -I tira a p
 import alterdata_processo as proc  # noqa: E402
 
 
+# o programa do outro pedido que está rodando (16/12/2026, o revezamento): --poupar=fiscal / --poupar=contabil
+POUPAR = [a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--poupar=')]
+
+
+def do_outro_pedido(h):
+    return ('fiscal' in POUPAR and proc.do_fiscal(h)) or ('contabil' in POUPAR and proc.do_contabil_certo(h))
+
+
 def janelas():
     r = []
 
     def junta(h, _):
         try:
-            if win32gui.IsWindowVisible(h) and proc.pode_fechar(h):
+            if win32gui.IsWindowVisible(h) and proc.pode_fechar(h) and not do_outro_pedido(h):
                 r.append(h)
         except Exception:
             pass

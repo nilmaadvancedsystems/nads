@@ -35,6 +35,7 @@ from pywinauto import Desktop, keyboard, mouse
 sys.stdout.reconfigure(encoding='utf-8')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # o -I tira a pasta do roteiro do caminho
 import alterdata_processo as proc  # noqa: E402
+import alterdata_vez as vez  # noqa: E402
 
 SO_VER = '--ver' in sys.argv
 ARGS = [a for a in sys.argv[1:] if a != '--ver']
@@ -415,6 +416,7 @@ def limpar():
 
 
 def falhar(motivo):
+    vez.pegar(JANELA['h'])   # a foto e o fechar só com a tela
     try:
         if FORM['h'] and win32gui.IsWindow(FORM['h']):
             contar_tela(FORM['h'], 'a tela quando parou')
@@ -902,6 +904,7 @@ def preencher(h):
         time.sleep(1)
         break
     time.sleep(2)
+    vez.enquanto_travado(JANELA['h'], 10 * 60)   # a consulta grande: a tela fica para outro programa enquanto o Fiscal carrega
 
 
 def achar_exportar(h, principal):
@@ -992,9 +995,13 @@ def exportar(h, principal):
     novo = None
     tamanhos = []
     limite = time.time() + 120
+    gravando = time.time()
     while time.time() < limite:
         time.sleep(.5)
+        if time.time() - gravando > 30 and not mensagens():
+            vez.soltar()
         for m in mensagens():
+            vez.pegar(principal)
             # a pergunta depois do Salvar (a gravação: "Informação", Sim/Não; o Vitor clicou em Sim e o Excel abriu): o robô
             # responde Não (não abre nada); o texto vai para o log
             diag('depois do Salvar, o Fiscal perguntou: ' + texto_da_mensagem(m))
@@ -1008,6 +1015,7 @@ def exportar(h, principal):
             tamanhos.append(t)
             if t > 0 and tamanhos[-2:] == [t, t]:
                 break
+    vez.pegar(principal)
     if not novo or os.path.getsize(novo) <= 0:
         falhar('a planilha não apareceu na pasta depois do Salvar')
     return novo

@@ -150,6 +150,14 @@ def _raiz_no_ponto(x, y):
     return int(u.GetAncestor(ctypes.c_void_p(h), 2) or 0) if h else 0   # GA_ROOT
 
 
+def _outro_do_alterdata(r, h):
+    try:
+        import alterdata_processo as proc
+        return _pid(r) != _pid(h) and '\\alterdata\\' in proc.exe_da_janela(r)
+    except Exception:
+        return False
+
+
 def _livre(principal, x, y, oque):
     """O ponto (x, y) mostra a principal do Contábil? Se outra janela está por cima: a que pode fechar fecha, a de outro
     programa minimiza; se continuar, Falha com o nome dela (antes o clique caía nela e o roteiro seguia às cegas)."""
@@ -162,7 +170,12 @@ def _livre(principal, x, y, oque):
             cls = win32gui.GetClassName(r)
         except Exception:
             return   # a janela sumiu entre uma leitura e outra
-        if _fechavel(cls):
+        if _outro_do_alterdata(r, h):
+            # o Fiscal ou o DP por cima (pode estar carregando um pedido): a principal vem para a frente, como o clique na barra de
+            # tarefas; não fecha nem minimiza (Vitor, 16/12/2026)
+            import alterdata_processo as proc
+            proc.trazer_para_frente(h)
+        elif _fechavel(cls):
             win32gui.PostMessage(r, win32con.WM_CLOSE, 0, 0)
         elif _pid(r) == _pid(h):
             # outra janela do próprio Contábil (uma dica, um menu): o clique segue como antes, só fica no log

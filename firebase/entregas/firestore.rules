@@ -2131,6 +2131,23 @@ service cloud.firestore {
         && d.criadoEm is string && d.criadoEm.size() <= 40
         && d.criadoPor is string && d.criadoPor.size() <= 200; }
       allow create: if cria7(request.resource.data);
+      // um lote do Contábil (16/12/2026, o Vitor ensinando): ver, renomear e liberar, ou apagar (não tem volta); só o admin, só no
+      // robô do PC; o apagar exige o nome do lote, que o robô confere na tela
+      function criaLote(d) { return d.tipo == 'lote' && ehAdmin()
+        && d.status == 'pendentePc'
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'acao', 'lote', 'nome', 'novoNome', 'liberar', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && d.codigo is int && d.codigo > 0
+        && d.empresa is string && d.empresa.size() <= 200
+        && d.acao in ['ver', 'renomear', 'apagar']
+        && d.lote is string && d.lote.matches('^[0-9]{1,6}$')
+        && (!('nome' in d) || (d.nome is string && d.nome.size() <= 40))
+        && (!('novoNome' in d) || (d.novoNome is string && d.novoNome.size() <= 40))
+        && (!('liberar' in d) || d.liberar is bool)
+        && (d.acao != 'apagar' || ('nome' in d && d.nome.size() > 0))
+        && d.criadoEm is string && d.criadoEm.size() <= 40
+        && d.criadoPor is string && d.criadoPor.size() <= 200; }
+      allow create: if criaLote(request.resource.data);
       // as notas do Fiscal para o Contábil (07/12/2026, as rotinas que o Vitor gravou): importar (com o nome do lote) ou desmarcar, um tipo
       // de nota por pedido; só o admin, só no robô do PC; simular=true preenche, devolve a foto e cancela
       function cria8(d) { return d.tipo == 'integracaoContabil' && ehAdmin()

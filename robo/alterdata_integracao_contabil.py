@@ -31,6 +31,7 @@ import alterdata_abrir as abrir  # noqa: E402
 import alterdata_faixa as fx  # noqa: E402
 import alterdata_processo as proc  # noqa: E402
 import alterdata_tela as tela  # noqa: E402
+import alterdata_vez as vez  # noqa: E402
 
 sys.stdout.reconfigure(encoding='utf-8')
 LOTE = next((a.split('=', 1)[1] for a in sys.argv[1:] if a.startswith('--lote=')), '').strip()
@@ -226,6 +227,7 @@ def e_do_robo(h):
 
 
 def falhar(motivo):
+    vez.pegar(PRINCIPAL.get('h'))   # a foto e o fechar só com a tela
     f = foto('integracao-parou')
     # depois do botão final o Fiscal pode estar gravando: a janela fica como está
     if ABRI['sim'] and not ABRI['apertou']:
@@ -515,15 +517,17 @@ try:
     opcoes = {norm(AGLUTINAR): True, norm(GERAR_LOTE): True} if ACAO == 'importar' else {}
     if any(k not in cxs for k in opcoes):
         falhar('não achei o Aglutinar ou o Gerar Lote na tela')
+    # ao marcar Saída o Fiscal marca a Redução Z junto, e é para ir com ela (Vitor, 16/12/2026: a 429)
+    junto = [k for k in cxs if k.startswith('reducao')] if TIPO == 'saidas' else []
     for k, c in cxs.items():
-        if k != alvo and k not in opcoes:
+        if k != alvo and k not in opcoes and k not in junto:
             deixar(w, c, False)
     deixar(w, cxs[alvo], True)
-    for k in opcoes:
+    for k in [*junto, *opcoes]:
         deixar(w, cxs[k], True)
     # de novo, tudo junto, antes de seguir
     marcadas = sorted(k for k, c in caixinhas(w).items() if estado(c) is not False)
-    if marcadas != sorted([alvo, *opcoes]):
+    if marcadas != sorted([alvo, *junto, *opcoes]):
         falhar('as caixinhas marcadas não são as pedidas (' + ', '.join(marcadas) + ')')
     if (texto(datas[0]), texto(datas[1])) != (INICIO, FIM):
         falhar('o período mudou na tela (' + texto(datas[0]) + ' a ' + texto(datas[1]) + ')')
@@ -568,15 +572,29 @@ try:
     marcar_janela(0)
     apertar(final, BOTAO_FINAL[ACAO])
     # o texto dos avisos do Fiscal não se lê (só o título, 07/12/2026): o fim é a janela trocar o Cancelar pelo Fechar, como na gravação
-    terminou, avisos = False, 0
+    terminou, avisos, centralizou = False, 0, 0
     while time.time() < desde + 8 * 60 and not terminou:
         time.sleep(1)
+        # exportando há um tempo sem perguntar nada: a tela fica para outro programa (os avisos daqui se respondem sem mouse)
+        if time.time() - desde > 12 and not mensagens():
+            vez.soltar()
         for m in mensagens():
+            # "a empresa é Centralizadora, deseja seus resultados centralizados?": Sim para Todos (Vitor, 16/12/2026). O texto nem
+            # sempre se lê: a pergunta se conhece pelos botões "para Todos"; lido outro texto, não responde.
+            todos = botao(m, 'Sim para Todos')
+            if todos and botao(m, 'Não para Todos'):
+                t = texto_da_mensagem(m)
+                if (' / ' in t and 'centraliz' not in norm(t)) or centralizou >= 3:
+                    falhar('o Fiscal perguntou alguma coisa (veja a foto): ' + t + ' (não respondi; ensine a resposta)')
+                centralizou += 1
+                diag('a pergunta da centralizadora, Sim para Todos: ' + t + ' ' + ('' if vez.solta() else '(foto ' + os.path.basename(foto('integracao-centralizar-' + str(centralizou))) + ')'))
+                apertar(todos, 'Sim para Todos')
+                continue
             ok = botao(m, 'OK')
             if not ok or botao(m, 'Sim', 'Não'):
                 falhar('o Fiscal perguntou alguma coisa (veja a foto): ' + texto_da_mensagem(m) + ' (não respondi; ensine a resposta)')
             avisos += 1
-            diag('o Fiscal avisou: ' + texto_da_mensagem(m) + ' (foto ' + os.path.basename(foto('integracao-aviso-' + str(avisos))) + ')')
+            diag('o Fiscal avisou: ' + texto_da_mensagem(m) + ('' if vez.solta() else ' (foto ' + os.path.basename(foto('integracao-aviso-' + str(avisos))) + ')'))
             apertar(ok, 'OK')
         if mensagens():
             continue
@@ -586,6 +604,7 @@ try:
         terminou = avisos > 0 and (not w or bool(bf and win32gui.IsWindowEnabled(bf) and not (be and win32gui.IsWindowEnabled(be))))
         if not terminou and avisos and be and win32gui.IsWindowEnabled(be):
             falhar('o Fiscal avisou e não seguiu (veja a foto)')
+    vez.pegar(janela() or PRINCIPAL.get('h'))
     if not terminou:
         falhar('não terminou em 8 min')
     time.sleep(1)

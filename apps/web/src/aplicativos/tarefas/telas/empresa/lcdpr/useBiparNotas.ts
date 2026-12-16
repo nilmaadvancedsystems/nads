@@ -195,6 +195,13 @@ export function usePilha(vm: VmDeBipar) {
 /** O banco e o dia escritos à mão no papel (o Claude do PC, no "Conferir papéis"): a conta e a data ISO ('' = não tem). */
 export interface EscritoAMao { conta: string; data: string }
 
+/** 'R$ 11.697,00' ou '11697,5' -> 11697.5; NaN quando não é um valor */
+export function valorDoTexto(t: string): number {
+  const s = t.replace(/R\$|\s/g, '');
+  if (!/^\d{1,3}(\.\d{3})*(,\d{1,2})?$|^\d+(,\d{1,2})?$/.test(s)) return NaN;
+  return Number(s.replace(/\./g, '').replace(',', '.'));
+}
+
 /**
  * A nota achada: o banco e o dia (os da nota anterior já vêm; na já marcada, os dela). diaSugerido: o vencimento do boleto
  * que veio junto no papel (o "Conferir papéis"), quando o papel não diz o dia. aMao: o banco e o dia escritos à mão, que
@@ -211,6 +218,10 @@ export function useNotaParaPagar(vm: VmDeBipar, l: lcdpr.Lancamento, diaSugerido
     if (aMao?.conta && !mexeu.current.conta) setContaBruto(aMao.conta);
     if (aMao?.data && !mexeu.current.texto) setTextoBruto(lcdpr.dataBr(aMao.data));
   }, [aMao?.conta, aMao?.data, l.emissao]);
+  // o valor da nota, corrigível (16/12/2026): vem da nota e, se estiver errado, a pessoa muda aqui
+  const [valorTexto, setValorTexto] = useState(() => (Number(l.valor) || 0).toFixed(2).replace('.', ','));
+  const valor = valorDoTexto(valorTexto);
+  const valorOk = Number.isFinite(valor) && valor > 0;
   const [gravando, setGravando] = useState(false);
   const [erro, setErro] = useState(vm.erroDaPilha);
   const emissao = lcdpr.dataDaNota(l);
@@ -221,17 +232,20 @@ export function useNotaParaPagar(vm: VmDeBipar, l: lcdpr.Lancamento, diaSugerido
   const jaBaixados = data ? [...new Set([de, para])].filter(vm.baixado) : [];
   return {
     conta, setConta, texto, setTexto, gravando, erro,
-    pronto: !!data && !!conta,
+    valorTexto, setValorTexto, valorOk,
+    /** o valor mudou em relação ao da nota (o lançamento passa a ter o corrigido) */
+    valorMudou: valorOk && Math.round(valor * 100) !== Math.round((Number(l.valor) || 0) * 100),
+    pronto: !!data && !!conta && valorOk,
     /** a data entendida, ou o que há com ela */
     dica: data ? lcdpr.dataBr(data) + (antesDaNota ? ' · antes da data da nota, confira' : para !== de ? ' · vai para ' + formatos.rot(para) : '')
       : completo ? 'Essa data não existe ou ainda não chegou.' : 'Só o dia e o mês: 0512 é 05/12.',
     atencao: antesDaNota || (!data && completo),
     aviso: jaBaixados.length ? jaBaixados.map(formatos.rot).join(' e ') + ' já foi para a planilha. Se ela já entrou no Alterdata, acerte esta nota lá também, para não ficar em dobro.' : '',
     async gravar() {
-      if (!data || !conta || gravando) return;
+      if (!data || !conta || !valorOk || gravando) return;
       setGravando(true);
       setErro('');
-      const problema = await vm.gravar(l, { data, conta });
+      const problema = await vm.gravar(l, { data, conta, valor: Math.round(valor * 100) / 100 });
       if (problema) setErro(problema);
       setGravando(false);
     },

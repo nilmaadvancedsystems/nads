@@ -30,7 +30,12 @@ export function NotaParaPagar({ vm, nota, diaSugerido, aMao, children }: { vm: V
     <form className="lcdpr-bipar-nota" onSubmit={e => { e.preventDefault(); void p.gravar(); }}>
       <div className="lcdpr-bipar-quem">
         <b>{nota.fornecedor}</b>
-        <span className="lcdpr-bipar-valor num">{nota.valor}</span>
+        <label className="lcdpr-bipar-valor-campo">
+          <span className="hint">Valor da nota (corrija se a leitura veio errada)</span>
+          <span className="num">R$ <input className="nf-entrada num" inputMode="decimal" aria-label="Valor da nota" value={p.valorTexto} onChange={e => p.setValorTexto(e.target.value)} /></span>
+        </label>
+        {p.valorMudou && <p className="hint">O lançamento vai com este valor, não com o da nota.</p>}
+        {!p.valorOk && <p className="registro-dica registro-dica-erro" role="alert">Escreva um valor, como 11.697,00.</p>}
         <span className="hint">Nota {nota.documento || 'sem número'} de {nota.daNota}</span>
         {nota.pago && <span className="badge badge-ok">Já marcada: {nota.pago}</span>}
       </div>

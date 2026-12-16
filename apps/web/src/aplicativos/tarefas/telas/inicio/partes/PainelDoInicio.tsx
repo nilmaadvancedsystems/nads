@@ -12,7 +12,6 @@ import { useNovidade } from '../../../../../comum/novidades';
 import { SeloDoStatus } from '../../delegador/partes/SelosDaTarefa';
 import type { PessoaComFoto, useInicioNovo } from '../useInicioNovo';
 import { JanelaDeRemarcar } from './ReunioesDoInicio';
-import { ApresentacaoDoChama } from './ApresentacaoDoChama';
 import { CorujaDoAviso } from './CorujaDoAviso';
 import { tarefas } from '@nads/core';
 import { fecharPopupDeTeste, usePopupDeTeste } from '../../../casca/popupsDeTeste';
@@ -84,11 +83,6 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
   const exemplo = teste === 'confirmar-reuniao' ? { tipo: 'reuniao' as const, id: 'exemplo', titulo: 'Fechamento de dezembro', texto: 'Os balancetes que faltam e as pendências do Felipe.', quem: 'Heverton', quando: 'sex., 12/12, 09:00' }
     : teste === 'confirmar-aviso' ? { tipo: 'aviso' as const, id: 'exemplo', titulo: 'Expediente de fim de ano', texto: 'Nos dias 24 e 31 o escritório fecha às 13h.', quem: 'Direção', quando: 'hoje' }
     // os avisos prontos com a corujinha (10/12/2026)
-    // a apresentação do Chama pela corujinha: só o teste, fora da lista de avisos prontos (Vitor, 10/12/2026)
-    : teste === 'modelo-chama' ? (() => {
-      const m = tarefas.ATUALIZACOES_DO_NADS.find(x => x.valor === 'chama')!;
-      return { tipo: 'aviso' as const, id: 'exemplo', titulo: m.titulo as string, texto: m.texto as string, quem: 'Direção', quando: 'agora', modelo: m.valor as tarefas.ModeloDeAviso };
-    })()
     : teste?.startsWith('modelo-') ? (() => {
       const m = tarefas.MODELOS_DE_AVISO.find(x => 'modelo-' + x.valor === teste)!;
       return { tipo: 'aviso' as const, id: 'exemplo', titulo: m.titulo, texto: m.texto as string, quem: 'Direção', quando: 'agora', modelo: m.valor as tarefas.ModeloDeAviso };
@@ -149,11 +143,8 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
               <div className="modal-overlay pc-fundo">
                 {/* clean (Vitor, 10/12/2026: "quero algo mais clean"): o rótulo pequeno no alto, o título, o texto e o Recebido à direita */}
                 <div className="modal pc" role="alertdialog" aria-modal="true" aria-labelledby="pc-aviso-titulo">
-                  {modeloDoPopup === 'chama' ? (
-                    <ApresentacaoDoChama quem={avisoEmJanela.quem} quando={avisoEmJanela.quando} aoTerminar={receber} />
-                  ) : (
-                    <>
-                      {modeloDoPopup && <CorujaDoAviso key={modeloDoPopup} modelo={modeloDoPopup} />}
+                  <>
+                      {modeloDoPopup && modeloDoPopup !== 'chama' && <CorujaDoAviso key={modeloDoPopup} modelo={modeloDoPopup} />}
                       <div className="pc-topo">
                         <span className="pc-icone" aria-hidden="true"><Icone nome="sino" /></span>
                         <span className="pc-rotulo">Comunicado</span>
@@ -165,7 +156,6 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
                         <button type="button" className="btn btn-primary" autoFocus onClick={receber}><Icone nome="check" />Recebido</button>
                       </div>
                     </>
-                  )}
                 </div>
               </div>,
               document.body,
