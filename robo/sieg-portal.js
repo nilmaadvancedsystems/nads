@@ -25,6 +25,14 @@ const SEM_LOGIN = 'o portal do SIEG pediu login de novo';
 const SEM_NADA = 'o portal do SIEG não mandou um .zip';
 
 const soDigitos = v => String(v || '').replace(/\D/g, '');
+// o log do SIEG (a marca [sieg] é a que o espelho do painel reconhece)
+const registrar = (...a) => console.log(new Date().toLocaleString('pt-BR'), '[sieg]', ...a);
+/** 75 -> '75 s'; 200 -> '3 min 20 s'; 0,4 -> '0,4 s' */
+const duracao = s => (s < 10 ? String(Math.round(s * 10) / 10).replace('.', ',') + ' s' : s < 60 ? Math.round(s) + ' s' : Math.floor(s / 60) + ' min ' + String(Math.round(s % 60)).padStart(2, '0') + ' s');
+// os avisos enquanto um tipo de nota segue baixando (segundos desde o começo do pedido): uma linha por marco
+const MARCOS_S = [60, 180, 300, 540];
+// o tipo que passa de tanto (s) entra no log mesmo sem falhar; os rápidos ficam de fora (a madrugada baixa centenas de clientes)
+const LENTO_S = 20;
 const ultimoDia = comp => { const [a, m] = comp.split('-').map(Number); return comp + '-' + String(new Date(a, m, 0).getDate()).padStart(2, '0'); };
 
 // a sessão fica na memória e no disco, junto do perfil (abrir o Chrome custa de 2 s a mais de 2 min: 08/10/2026, o 62
@@ -89,15 +97,17 @@ async function abrirSessao() {
 }
 
 /** Um tipo de nota do mês, pelo "baixar período" do portal: o .zip, ou null sem documentos. */
-async function zipDoPeriodo(cookie, doc, tipo, competencia, sinal) {
+async function zipDoPeriodo(cookie, doc, tipo, competencia, sinal, tempos) {
   const id = EMPRESA + '-' + doc;
+  const t0 = Date.now();
   const r = await fetch(APP + '/api/v1/client-details/docs-fiscals/' + encodeURIComponent(id) + '/xmls/download/period', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Cookie: cookie, Origin: APP, Referer: APP + '/detalhes-do-cliente/docs-fiscais?id=' + id },
     body: JSON.stringify({ clientId: id, fiscalDocumentType: tipo, cnpjRole: 1, periodType: 1, startDate: competencia + '-01', endDate: ultimoDia(competencia), includeEvents: true, folderStructure: 1, fileType: 1 }),
     signal: sinal ? AbortSignal.any([sinal, AbortSignal.timeout(10 * 60000)]) : AbortSignal.timeout(10 * 60000),
   });
-  return zipDaResposta(r, cookie, sinal);
+  if (tempos) tempos.montou = (Date.now() - t0) / 1000;   // quanto o portal levou para responder (montar o .zip)
+  return zipDaResposta(r, cookie, sinal, fetch, false, tempos);
 }
 
 /**
@@ -107,7 +117,7 @@ async function zipDoPeriodo(cookie, doc, tipo, competencia, sinal) {
  * o 380 de 10/2026 levou 310 s em vez de uns 15 (31/10/2026: "Quero que melhore a velocidade do sieg"). A página de login
  * no lugar do .zip é a sessão vencida (SEM_LOGIN: o robô pega a do perfil e tenta de novo).
  */
-async function zipDaResposta(r, cookie, sinal, buscar = fetch, seguiu = false) {
+async function zipDaResposta(r, cookie, sinal, buscar = fetch, seguiu = false, tempos = null) {
   if (r.status === 204) return null;
   if (r.status === 401 || r.status === 403 || /auth\.sieg\.com/.test(r.url)) throw new Error(SEM_LOGIN);
   if (!r.ok) throw new Error('o portal do SIEG respondeu ' + r.status);
@@ -118,8 +128,11 @@ async function zipDaResposta(r, cookie, sinal, buscar = fetch, seguiu = false) {
     try { j = JSON.parse(texto); } catch (_) { /* não era JSON */ }
     const url = j && (j.downloadUrl || j.DownloadUrl || j.url);
     if (seguiu || !url || !/^https:\/\/[\w.-]+\.sieg\.com\//.test(String(url))) throw new Error(SEM_NADA + ' (' + texto.slice(0, 120) + ')');
+    const t1 = Date.now();
     const z = await buscar(String(url), { headers: { Cookie: cookie, Referer: APP + '/' }, signal: sinal ? AbortSignal.any([sinal, AbortSignal.timeout(10 * 60000)]) : AbortSignal.timeout(10 * 60000) });
-    return zipDaResposta(z, cookie, sinal, buscar, true);
+    const zip = await zipDaResposta(z, cookie, sinal, buscar, true, tempos);
+    if (tempos) { tempos.baixou = (Date.now() - t1) / 1000; tempos.bytes = zip ? zip.length : 0; }   // o .zip vindo do endereço de download
+    return zip;
   }
   const buf = Buffer.from(await r.arrayBuffer());
   if (buf.length >= 4 && buf.readUInt32LE(0) === 0x04034b50) return buf;
@@ -167,7 +180,9 @@ async function xmlsPeloPortal(doc, competencia, aoAndar, lerZip, soTipos, espera
   };
   const tipos = TIPOS.filter(([nome]) => !soTipos || soTipos.includes(nome));
   await andar('Entrando no portal do SIEG', 0);
+  const tSessao = Date.now();
   let cookie = await cookiesDoPortal_();
+  if ((Date.now() - tSessao) / 1000 >= 5) registrar('SIEG portal: a sessão do portal levou', duracao((Date.now() - tSessao) / 1000), '(abrindo o Chrome do perfil)');
   // o peso de cada tipo: as notas esperadas (com os eventos, uns 20% a mais) e um mínimo (o pedido sem nota leva ~1 s)
   const peso = nome => Math.max(3, ((esperado && esperado[nome]) || 0) * 1.2);
   const total = tipos.reduce((t, [nome]) => t + peso(nome), 0) || 1;
@@ -184,7 +199,16 @@ async function xmlsPeloPortal(doc, competencia, aoAndar, lerZip, soTipos, espera
     const s = (Date.now() - inicio) / 1000;
     for (const [nome] of tipos) if (andamento.get(nome) < 1) andamento.set(nome, Math.min(0.95, 1 - Math.exp(-s / (2 + peso(nome) / XMLS_POR_SEGUNDO))));
     andar(texto(), somar());
+    // (16/12/2026: o 292 ficou 12 min na barra parada e o log não dizia nada) um aviso por marco para cada tipo que segue baixando
+    for (const [nome] of tipos) {
+      const marco = marcosS.filter(m => s >= m && !avisados.has(nome + m)).pop();
+      if (marco != null && andamento.get(nome) < 1) { avisados.add(nome + marco); registrar('SIEG portal:', nome, competencia, 'ainda baixando há', duracao(s)); }
+    }
   }, 1000);
+  const avisados = new Set();
+  const marcosS = (opcoes && opcoes.marcosS) || MARCOS_S;   // (opcoes.marcosS e lentoS: para os testes)
+  const lentoS = (opcoes && opcoes.lentoS != null) ? opcoes.lentoS : LENTO_S;
+  const temposDosTipos = new Map();   // nome -> { seg, qtd, montou, baixou, bytes, erro }
   const cancelar = new Map(tipos.map(([nome]) => [nome, new AbortController()]));
   const doDrive = new Set();
   let xmlsDoDrive = [];
@@ -200,6 +224,9 @@ async function xmlsPeloPortal(doc, competencia, aoAndar, lerZip, soTipos, espera
   try {
     const baixar = async ([nome, tipo]) => {
       const sinal = cancelar.get(nome).signal;
+      const tempos = {};
+      const tTipo = Date.now();
+      let qtd = 0;
       try {
         let zip;
         const usada = cookie;
@@ -212,13 +239,13 @@ async function xmlsPeloPortal(doc, competencia, aoAndar, lerZip, soTipos, espera
         const deNovo = err => (err instanceof TypeError && /fetch failed/i.test(err.message)) || /respondeu 5\d\d/.test(err.message) || err.message.startsWith(SEM_NADA);
         const doPortal = async c => {
           for (const espera of ESPERAS) {
-            try { return await zipDoPeriodo_(c, doc, tipo, competencia, sinal); }
+            try { return await zipDoPeriodo_(c, doc, tipo, competencia, sinal, tempos); }
             catch (err) {
               if (sinal.aborted || !deNovo(err)) throw err;
               await new Promise(r => setTimeout(r, espera));
             }
           }
-          return zipDoPeriodo_(c, doc, tipo, competencia, sinal);
+          return zipDoPeriodo_(c, doc, tipo, competencia, sinal, tempos);
         };
         try { zip = await doPortal(usada); }
         catch (err) {
@@ -233,9 +260,13 @@ async function xmlsPeloPortal(doc, competencia, aoAndar, lerZip, soTipos, espera
             throw new Error(SEM_LOGIN + ' (renovei a sessão pelo perfil e o portal recusou o download mesmo assim: entre de novo com "node sieg-portal.js entrar" no servidor)');
           }
         }
-        if (zip && !doDrive.has(nome)) juntar(lerZip(zip));
+        if (zip && !doDrive.has(nome)) { const xs = lerZip(zip); qtd = xs.length; juntar(xs); }
       } catch (err) { if (!sinal.aborted) falhas.set(nome, err); }
-      finally { andamento.set(nome, 1); andar(texto(), somar()); }
+      finally {
+        andamento.set(nome, 1); andar(texto(), somar());
+        const seg = (Date.now() - tTipo) / 1000;
+        temposDosTipos.set(nome, { seg, qtd, ...tempos, erro: falhas.has(nome) ? String((falhas.get(nome) && falhas.get(nome).message) || falhas.get(nome)).slice(0, 100) : '', cancelado: sinal.aborted });
+      }
     };
     // sem esperar a conferência (31/10/2026: "Quero que melhore a velocidade do sieg"): ela só serve enquanto algum tipo
     // ainda baixa (cancela o download dele e põe os XMLs do Drive no lugar, tudo no mesmo instante, antes de o download
@@ -243,6 +274,12 @@ async function xmlsPeloPortal(doc, competencia, aoAndar, lerZip, soTipos, espera
     // da API (2 s num dia bom; em 31/10 às 6:31, 2 minutos sem resposta)
     await Promise.all(tipos.map(baixar));
   } finally { clearInterval(relogio); }
+  // o tempo de cada tipo no log (16/12/2026): só o lento (>= LENTO_S) ou o que falhou; os rápidos da madrugada ficam de fora
+  const duracaoTotal = (Date.now() - inicio) / 1000;
+  const linhas = [...temposDosTipos].filter(([, t]) => (t.seg >= lentoS || t.erro) && !t.cancelado).map(([nome, t]) => nome + ': ' + duracao(t.seg) +
+    (t.montou != null ? ' (o portal montou o .zip em ' + duracao(t.montou) + (t.baixou != null ? ', baixar levou ' + duracao(t.baixou) + (t.bytes ? ', ' + Math.max(1, Math.round(t.bytes / 1024)) + ' KB' : '') : '') + ')' : '') +
+    (t.erro ? ' - FALHOU: ' + t.erro : t.qtd ? ' - ' + t.qtd + ' XMLs' : ''));
+  if (linhas.length || duracaoTotal >= (opcoes && opcoes.totalS != null ? opcoes.totalS : 30)) registrar('SIEG portal:', competencia, 'em', duracao(duracaoTotal) + (linhas.length ? ' | ' + linhas.join(' | ') : ''));
   // nenhum tipo deu: o portal não serve (sem login, 404 do cliente...) e o erro sobe, como antes (o sieg.js vai pela API)
   if (falhas.size && falhas.size === tipos.length) throw falhas.values().next().value;
   if (xmlsDoDrive.length) juntar(xmlsDoDrive);
