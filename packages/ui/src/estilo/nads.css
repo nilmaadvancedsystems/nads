@@ -12452,3 +12452,26 @@ html[data-animacoes=nenhuma] .infinito-animado .ia-trilho{opacity:1;}
 @keyframes ia-c2{from{stroke-dashoffset:-10}to{stroke-dashoffset:-110}}
 @keyframes ia-c3{from{stroke-dashoffset:-19}to{stroke-dashoffset:-119}}
 @keyframes ia-p{from{stroke-dashoffset:-26}to{stroke-dashoffset:-126}}
+/* o infinito "instável" (16/12/2026: "deixa esse símbolo variando como se estivesse instável"): treme de leve, entorta um pouco,
+   pisca de vez em quando e o traço engrossa e afina, em ritmos que não batem entre si */
+.infinito-animado{animation:ia-treme 2.7s steps(1,end) infinite,ia-respira 3.1s ease-in-out infinite !important;transform-origin:50% 50%;}
+.infinito-animado .ia-trilho{animation:ia-pisca 4.3s linear infinite !important;}
+@keyframes ia-treme{
+  0%{transform:translate(0,0) skewX(0deg)}
+  7%{transform:translate(.6px,-.4px) skewX(-3deg)}
+  9%{transform:translate(-.5px,.3px) skewX(2deg)}
+  11%{transform:translate(0,0) skewX(0deg)}
+  46%{transform:translate(-.4px,0) skewX(1.5deg) scaleY(.94)}
+  48%{transform:translate(.3px,.2px) skewX(-2deg) scaleY(1.05)}
+  50%{transform:translate(0,0)}
+  78%{transform:translate(.8px,0) skewX(-4deg)}
+  79%{transform:translate(-.8px,0) skewX(4deg)}
+  80%{transform:translate(0,0)}
+}
+@keyframes ia-respira{0%,100%{stroke-width:7}50%{stroke-width:5.5}}
+@keyframes ia-pisca{0%,100%{opacity:.28}31%{opacity:.28}32%{opacity:.08}33%{opacity:.4}34%{opacity:.28}71%{opacity:.28}72%{opacity:.12}74%{opacity:.34}}
+
+html[data-animacoes=nenhuma] .infinito-animado,html[data-animacoes=nenhuma] .infinito-animado .ia-trilho{animation:none !important;}
+@media (prefers-reduced-motion: reduce){.infinito-animado,.infinito-animado .ia-trilho{animation:none !important;}}
+.infinito-animado{stroke-width:7;}
+.infinito-animado path{stroke-width:inherit !important;}
