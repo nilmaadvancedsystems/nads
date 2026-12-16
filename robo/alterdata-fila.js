@@ -860,7 +860,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
         && L.itens.reduce((t, x) => t + (x.lado === 'D' ? -1 : 1) * centavos(x.valor), 0) === 0
         ? { acao: 'conciliar' }
       : ['explorar', 'explorarInserir', 'explorarLote'].includes(L.acao) && L.itens === undefined ? { acao: L.acao }
-        : L.acao === 'editar' && contaOk(L.credito) && contaOk(L.creditoAntes) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
+        : L.acao === 'editar' && contaOk(L.credito) && (contaOk(L.creditoAntes) || L.creditoAntes === '') && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
           ? { acao: 'editar', credito: L.credito, creditoAntes: L.creditoAntes, valor: L.valor }
           // o "editar" com itens (08/12/2026, Vitor, na 66: "alterando as datas dos lançamentos para a do banco"): troca só a data, até 10
           // por pedido, no mesmo mês; cada um com a data de hoje no razão, a nova, o valor, as contas (uma é a consultada) e o nome no

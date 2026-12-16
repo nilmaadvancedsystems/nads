@@ -50,11 +50,21 @@ export function useFolhaDoLcdpr() {
       quando: (t.guia ? 'vence ' : 'no DP, ') + lcdpr.dataBr(i.data).slice(0, 5), marcado: marcados.includes(i.id),
     };
   };
-  const grupos = [...new Set(itens.map(i => i.data.slice(0, 7)))].map(m => ({ mes: m, nome: formatos.rot(m), itens: itens.filter(i => i.data.slice(0, 7) === m).map(linha) }));
+  const mesesDaLista = [...new Set(itens.map(i => i.data.slice(0, 7)))];
+  const grupos = mesesDaLista.map(m => {
+    const doMes = itens.filter(i => i.data.slice(0, 7) === m);
+    return { mes: m, nome: formatos.rot(m), itens: doMes.map(linha), total: formatos.reais(doMes.reduce((t, i) => t + valorDe(i), 0)), todos: doMes.every(i => marcados.includes(i.id)) };
+  });
 
   return {
     carregando, quantos: itens.length, grupos,
     alternar: (id: string) => setMarcados(x => (x.includes(id) ? x.filter(y => y !== id) : [...x, id])),
+    /** marca o mês todo; com o mês já todo marcado, desmarca */
+    alternarMes: (mes: string) => {
+      const ids = itens.filter(i => i.data.slice(0, 7) === mes).map(i => i.id);
+      setMarcados(x => (ids.every(id => x.includes(id)) ? x.filter(id => !ids.includes(id)) : [...new Set([...x, ...ids])]));
+    },
+    limpar: () => setMarcados([]),
     escolhidos: escolhidos.length,
     marcando: marcando && escolhidos.length > 0,
     continuar() {
@@ -69,8 +79,9 @@ export function useFolhaDoLcdpr() {
     resumo: escolhidos.map(linha),
     /** os pagamentos escolhidos: o valor para conferir, digitar ou corrigir (16/12/2026: a folha também é corrigível) */
     guias: escolhidos.map(i => ({
-      id: i.id, nome: linha(i).nome, valor: valores[i.id] ?? (i.valor ? formatos.brl(i.valor) : ''),
-      dica: !lcdpr.TIPOS_DA_FOLHA[i.tipo].guia ? 'Valor lido do DP. Corrija se estiver errado.'
+      id: i.id, nome: linha(i).nome, fazenda: linha(i).fazenda, quando: linha(i).quando, valor: valores[i.id] ?? (i.valor ? formatos.brl(i.valor) : ''),
+      // a dica é só das guias (a folha vem do DP, e a frase de cima já diz para corrigir)
+      dica: !lcdpr.TIPOS_DA_FOLHA[i.tipo].guia ? ''
         : i.tipo === 'inss' ? 'O valor da DARF paga.' : i.conferir ? 'Teve rescisão ou ajuste nesse mês: confira na guia.' : 'Só o FGTS, sem o consignado que vem junto na guia.',
     })),
     setValor: (id: string, v: string) => setValores(x => ({ ...x, [id]: v })),

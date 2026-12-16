@@ -332,6 +332,31 @@ def texto_da_mensagem(h):
     return ' '.join(partes)[:300] or (win32gui.GetWindowText(h) or '')
 
 
+def texto_copiado(m):
+    """A mensagem de um aviso padrão do Delphi (TMessageForm): o rótulo não tem janela, mas o Ctrl+C do aviso copia o texto."""
+    try:
+        import win32clipboard
+        win32clipboard.OpenClipboard()
+        try:
+            win32clipboard.EmptyClipboard()
+        finally:
+            win32clipboard.CloseClipboard()
+        try:
+            win32gui.SetForegroundWindow(m)
+        except Exception:
+            pass
+        time.sleep(.4)
+        keyboard.send_keys('^c')
+        time.sleep(.6)
+        win32clipboard.OpenClipboard()
+        try:
+            return ' '.join(str(win32clipboard.GetClipboardData(win32con.CF_UNICODETEXT)).split())[:400]
+        finally:
+            win32clipboard.CloseClipboard()
+    except Exception:
+        return ''
+
+
 def botao_win32(h, *rotulos):
     rs = [norm(r) for r in rotulos]
     achou = []
@@ -1725,6 +1750,9 @@ def conciliar_linhas(h):
 ULTIMA_LINHA = {'n': 0}   # a linha da grade em que o abrir_linha_que_bate achou o lançamento (o excluir seleciona ela)
 
 
+AVISO_AO_ABRIR = {'texto': ''}   # o que o Contábil disse no lugar de abrir o lançamento
+
+
 def abrir_linha_que_bate(h, bate, oque, maximo=12):
     """Duplo clique linha a linha (a grade não se lê): a tela do lançamento que bate com o pedido fica aberta; as outras fecham sem
     gravar. Acabaram as linhas (o duplo clique não abre nada) ou passou do máximo: None."""
@@ -1763,6 +1791,10 @@ def abrir_linha_que_bate(h, bate, oque, maximo=12):
             passo(oque + ': linha ' + str(n))
             ULTIMA_LINHA['n'] = n
             return f
+        if win32gui.GetClassName(f) == 'TMessageForm':
+            aviso = texto_copiado(f) or texto_da_mensagem(f)
+            diag('linha ' + str(n) + ': ao abrir, o Contábil disse: ' + aviso)
+            AVISO_AO_ABRIR['texto'] = aviso
         try:
             diag('linha ' + str(n) + ': ' + win32gui.GetClassName(f) + ' ' + json.dumps(_lido(f), ensure_ascii=False) + ' (não é o pedido)')
         except Exception:
@@ -2998,15 +3030,22 @@ def excluir_todos(h):
     fim(ok=True, consultado=True, alterado=True, excluido=True, excluidos=n)
 
 
-def editar_lancamento(h):
+def lancamento_do_editar(f):
+    """O lançamento aberto é o que o "editar" vai trocar? Valor, débito (a conta consultada) e o crédito antigo (vazio = em branco)."""
+    v = _lido(f)
+    return (v['valor'], v['debito'], v['credito']) == (sem_milhar(LANC.get('valor', '')), CONTA, LANC.get('creditoAntes', ''))
+
+
+def editar_lancamento(h, ja_aberto=None):
     """Troca a conta credora do lançamento (03/12/2026, o Vitor: "clica 2 vezes dentro do lançamento e altera a conta credora para
     rescisões a pagar"). Duplo clique na primeira linha da consulta; só mexe se a tela mostrar o valor, o débito (a conta consultada) e
     o crédito antigo pedidos; troca o crédito, confere o nome da conta nova (a trava do nome) e grava. Qualquer coisa fora disso:
     fecha sem gravar."""
     valor_pedido, cred_novo, cred_antes = sem_milhar(LANC.get('valor', '')), LANC.get('credito', ''), LANC.get('creditoAntes', '')
-    f = abrir_linha_que_bate(h, lambda f: (lambda v: (v['valor'], v['debito'], v['credito']) == (valor_pedido, CONTA, cred_antes))(_lido(f)), 'o lançamento de ' + valor_pedido)
+    f = ja_aberto or abrir_linha_que_bate(h, lancamento_do_editar, 'o lançamento de ' + valor_pedido)
     if not f:
-        falhar('não achei na consulta o lançamento de ' + valor_pedido + ' (D ' + CONTA + ' / C ' + cred_antes + ')')
+        falhar('não achei na consulta o lançamento de ' + valor_pedido + ' (D ' + CONTA + ' / C ' + cred_antes + ')'
+               + (' (ao abrir, o Contábil disse: ' + AVISO_AO_ABRIR['texto'] + ')' if AVISO_AO_ABRIR['texto'] else ''))
 
     def desistir(motivo):
         contar_tela(f, 'o lançamento quando desisti')
@@ -3028,8 +3067,11 @@ def editar_lancamento(h):
         desistir('o crédito do lançamento não é a conta ' + cred_antes)
     passo('lançamento de ' + valor_pedido + ': débito ' + CONTA + ', crédito ' + cred_antes + ' → ' + cred_novo)
     pos = caixa(cred)
-    limpar_e_digitar(cred, cred_novo, 'conta credora')
-    time.sleep(1.5)
+    # só com o cursor dentro da caixa (16/12/2026, a 429: a devolução do 257 com o crédito em branco não recebeu o que se digitou)
+    erro = digitar_na_caixa(f, cred, cred_novo, 'conta credora')
+    if erro:
+        desistir(erro)
+    time.sleep(1)
     for m in mensagens():
         t = texto_da_mensagem(m)
         responder_nao(m)
@@ -3056,8 +3098,14 @@ def editar_lancamento(h):
     while time.time() < limite:
         time.sleep(.6)
         for m in mensagens():
-            t = texto_da_mensagem(m)
+            t = texto_copiado(m) or texto_da_mensagem(m)
             diag('depois do Gravar, o Contábil disse: ' + t)
+            # a do mês/ano diferente do de processamento (03/12/2026, o Vitor: "é só você clicar sim")
+            if norm(win32gui.GetWindowText(m) or '') == 'confirmacao' and 'processamento' in norm(t) and botao_win32(m, 'Sim'):
+                clique('Sim (mês de processamento)')
+                win32gui.PostMessage(botao_win32(m, 'Sim'), win32con.BM_CLICK, 0, 0)
+                time.sleep(1)
+                continue
             if any(p in norm(t) for p in ('sucesso', 'alterad', 'gravad', 'conclu', 'realizad')):
                 b = botao_win32(m, 'OK', 'Fechar')
                 if b:
@@ -3077,7 +3125,7 @@ def editar_lancamento(h):
     if win32gui.IsWindow(f) and win32gui.IsWindowVisible(f):
         contar_tela(f, 'o lançamento depois do Gravar')
         falhar('o lançamento continua aberto depois do Gravar')
-    a = next((e for e in itens(h) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None)
+    a = h and next((e for e in itens(h) if norm(nome(e)).replace('&', '') == 'atualizar' and tipo(e) == 'Button'), None)
     if a:
         clicar(a, 'Atualizar')
         time.sleep(1.5)
@@ -3349,6 +3397,11 @@ try:
         fechar_sem_gravar(aberto)
         time.sleep(1)
         aberto = next((x for x in topo_do_fiscal() if win32gui.IsWindowVisible(x) and win32gui.GetClassName(x).startswith('TfrmEdicaoLanc')), None)
+    # o lançamento que a pessoa deixou aberto é o próprio do pedido (16/12/2026, o Vitor: "joga Caixa, deixei aberto o lançamento"):
+    # troca nele mesmo
+    if aberto and LANC.get('acao') == 'editar' and LANC.get('itens') is None and lancamento_do_editar(aberto):
+        passo('o lançamento pedido já está aberto: troco nele mesmo')
+        editar_lancamento(None, aberto)
     if aberto:
         falhar('há um lançamento aberto no Contábil (' + (win32gui.GetWindowText(aberto) or '')[:60] + '): feche ou grave antes; não mexi')
     form = abrir_a_consulta(principal)

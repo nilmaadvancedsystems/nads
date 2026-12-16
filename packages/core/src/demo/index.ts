@@ -248,6 +248,7 @@ export function conferenciaComDemo<R extends RepoConferencia>(real: R): R {
   const w: RepoConferencia = {
     exemplos: real.exemplos,
     pronto: () => real.pronto(),
+    pronta: nome => ehEmpresaDemo(nome) || (real.pronta ? real.pronta(nome) : real.pronto()),
     listarEmpresas: () => comEmpresaDemo(real.listarEmpresas(), daLista),
     obter: nome => (ehEmpresaDemo(nome) ? dados : real.obter(nome)),
     empresaPelaRota: rota => (ehEmpresaDemo(rota) ? { nome: EMPRESA_DEMO.nome, codigo: EMPRESA_DEMO.codigo, rota: String(EMPRESA_DEMO.codigo) } : real.empresaPelaRota(rota)),

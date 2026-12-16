@@ -23,7 +23,23 @@ export function lidasDoTexto(texto: string | null): ReadonlySet<string> {
   } catch { return new Set(); }
 }
 
+/** O guardado da caixa desta pessoa, sempre em dia: o número do sino e a janela leem o mesmo (16/12/2026). */
+export function useTextoDaCaixa(uid: string): string | null {
+  return useSyncExternalStore(assinar, () => textoDaCaixa(uid), () => null);
+}
+// sem armazenamento (janela anônima cheia), vale o que está na memória desta aba
+const memoria = new Map<string, string>();
+export function textoDaCaixa(uid: string): string | null {
+  const chave = chaveDaCaixa(uid);
+  try { return localStorage.getItem(chave) ?? memoria.get(chave) ?? null; } catch { return memoria.get(chave) ?? null; }
+}
+export function guardarCaixa(uid: string, texto: string) {
+  const chave = chaveDaCaixa(uid);
+  try { localStorage.setItem(chave, texto); memoria.delete(chave); } catch { memoria.set(chave, texto); }
+  avisarQueLeu();
+}
+
 /** As lidas desta pessoa, sempre em dia. */
 export function useLidasDaCaixa(uid: string): ReadonlySet<string> {
-  return lidasDoTexto(useSyncExternalStore(assinar, () => { try { return localStorage.getItem(chaveDaCaixa(uid)); } catch { return null; } }, () => null));
+  return lidasDoTexto(useTextoDaCaixa(uid));
 }

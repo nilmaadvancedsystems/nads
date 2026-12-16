@@ -176,3 +176,19 @@ De 07/2026 em diante só a nota do Fiscal, paga pelo Bradesco no dia 15 do mês 
 
 - **CFOP 1949 da Copasa** (água): vai para Água e Esgoto, não para "Não vai" (Vitor, na 49).
 - **O razão do robô vem até o fim do mês seguinte:** a Conferência fiscal ignora a sobra depois do período, desde a versão 0.1.221. Uma compra de 06/11 no razão de 01 a 10 não é mais "A mais".
+
+## Lançamento automático dos serviços tomados (Vitor, 16/12/2026)
+
+Todos os serviços tomados levam o lançamento automático **527**, menos os da **NILMA DIAS**, que são honorários contábeis. Vale para as outras empresas também (os códigos são conferidos em cada uma).
+
+- Sem o lançamento automático, a nota **não é exportada** para o Contábil, e o robô não acusa erro: confira o relatório de tomados do Fiscal (coluna "Lanc Cont. Valor Documento" e "Exp. Wcont.").
+- A troca é no Fiscal: ISS, Receitas e Deduções › ISS Tomador › período › Filtrar (tirando a NILMA DIAS) › marcar › **Editar** › "Lanc. Cont. Vl. Documento" › 527 › Adicionar › Aplicar. O robô ainda não faz essa troca; em 16/12 o Vitor fez na mão.
+- Depois da troca, importar os tomados (não precisa desmarcar o que nunca foi exportado) e liberar o lote.
+
+## Lote com débito diferente do crédito (Vitor, 16/12/2026)
+
+- Olhar dentro do lote e ir na raiz: somar as linhas até bater com a diferença.
+- Lado **em branco**, ou com um nome estranho sem código de conta: pôr a **Caixa (10101)** nele e liberar o lote. "Caso aconteça de novo, jogue caixa."
+- **Não preencher a conta no cadastro do lançamento automático**: o lado em branco é conta variável (nas coisas a prazo entra a do cliente ou fornecedor); com a conta no cadastro, fica só aquela.
+- Avisar quando o Caixa deixar o fornecedor devedor (a baixa sem o crédito da compra) ou quando o lançamento ficar ao contrário de um recebimento.
+- **Lote aberto não deixa alterar:** com o lote aberto e sem liberar, o lançamento fica "em uso" e o duplo clique na consulta só dá "Informação". Liberar o lote (nunca Fechar) antes de alterar pela consulta, ou alterar dentro do próprio lote (duplo clique no lançamento) e liberar.

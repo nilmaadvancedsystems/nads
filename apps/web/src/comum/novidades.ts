@@ -143,8 +143,11 @@ export const NOVIDADES = {
   'recebe-so-marca': { desde: '10/12/2026', aprovada: true }, // na final (Vitor, 10/12/2026: "as alteracoes nas tarefas publica na final tbm")
   /** os documentos nas Notificações: pediram, mandaram e responderam o meu pedido (Vitor, 10/12/2026): só no dev */
   'documentos-nas-notificacoes': { desde: '10/12/2026', aprovada: true }, // na final (Vitor, 10/12/2026: "as alteracoes nas tarefas publica na final tbm")
-  /** o lembrete da foto de perfil para quem ainda não tem, no lugar da janela do e-mail pessoal (Vitor, 10/12/2026): só no dev */
-  'lembrete-da-foto': { desde: '10/12/2026', aprovada: false },
+  /** a foto de perfil obrigatória: quem não tem vê a janela fixa desde o primeiro login, até salvar a foto (Vitor, 10 e
+   *  16/12/2026) */
+  'lembrete-da-foto': { desde: '10/12/2026', aprovada: true }, // na final (Vitor, 16/12/2026: "libera... quem nao tem foto de perfil, ja deixa obrigatorio apos o primeiro login")
+  /** o número do sino igual ao da Caixa de entrada, vermelho e maior, e a tarefa nova que me passaram na lista (Vitor, 16/12/2026) */
+  'sino-da-caixa': { desde: '16/12/2026', aprovada: true }, // na final (Vitor, 16/12/2026: "Libera")
   /** o certificado vencendo numa janela, para quem é responsável pela empresa (o admin vê todas; Vitor, 10/12/2026): só no dev */
   'certificado-em-popup': { desde: '10/12/2026', aprovada: false },
   /** o botão Atualizações do Início, com as apresentações da corujinha, para o Desenvolvedor (Vitor, 10/12/2026) */

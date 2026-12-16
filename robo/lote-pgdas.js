@@ -32,7 +32,8 @@ const MODELO_PADRAO = {
 };
 const MODELO_TESTE = {
   assunto: '[TESTE · não foi ao cliente] ' + MODELO_PADRAO.assunto,
-  texto: 'TESTE: este e-mail foi só para o escritório. O cliente {cliente} não recebeu nada.\n\n' + MODELO_PADRAO.texto,
+  // o aviso de teste vai numa faixa amarela no alto do e-mail (htmlDoRelatorioPgdas); o texto é o mesmo
+  texto: MODELO_PADRAO.texto,
 };
 const MODELO = { config: 'envioPgdas', padrao: MODELO_PADRAO, chip: 'Fiscal', rotulo: 'do relatório do PGDAS-D', rodape: 'Mensagem enviada pelo sistema do escritório com o resumo do Simples Nacional.' };
 
@@ -49,6 +50,23 @@ function destinoDoEnvio({ liberado = LIBERADO_PARA_CLIENTES, rascunho, doCliente
     : rascunho ? 'relatório em rascunho (a regra do IBS/CBS ainda não foi validada pelo Fiscal)'
       : 'o cliente não tem e-mail no cadastro';
   return { para: internos.slice(), teste: true, motivo };
+}
+
+/**
+ * Os números do relatório que a tela gravou no item (resumo), conferidos: só o que é número ou texto do formato esperado
+ * entra no e-mail (o que vem do banco nunca vai direto para o HTML sem passar por aqui). Sem resumo, o e-mail sai só com o PDF.
+ */
+function resumoDoItem(it) {
+  const r = it && typeof it.resumo === 'object' && it.resumo ? it.resumo : {};
+  const n = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const t = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+  const lista = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
+  return {
+    rbt12: n(r.rbt12), media: n(r.media), mesesNaMedia: n(r.mesesNaMedia), faixa: n(r.faixa), faixaTexto: t(r.faixaTexto, 80), percentualDoLimite: n(r.percentualDoLimite), limite: n(r.limite), rascunho: r.rascunho === true,
+    das: r.das && n(r.das.valor) != null ? { valor: r.das.valor, vencimento: t(r.das.vencimento, 12) } : null,
+    aliquotas: lista(r.aliquotas, 12).filter(a => a && n(a.aliquotaEfetiva) != null).map(a => ({ atividade: t(a.atividade, 120), aliquotaEfetiva: a.aliquotaEfetiva })),
+    meses: lista(r.meses, 12).filter(m => m && n(m.valor) != null).map(m => ({ rotulo: t(m.rotulo, 10), valor: m.valor })),
+  };
 }
 
 /** Por que o item não pode ir ('' = pode): o que a tela gravou conferido de novo no robô. */
@@ -97,7 +115,11 @@ async function dispararLote(db, ref, lote, deps) {
       const nomeDoCliente = String((cliente && cliente.nome) || it.empresa || '').trim();
       const buffer = Buffer.from(it.pdf);
       const cfg = deps.config ? await deps.config().catch(() => ({})) : {};
-      const ctx = { enviar: deps.enviar, caixa: deps.caixa, assinatura: cfg.assinatura || 'Nilma Contabilidade', modelo: destino.teste ? Object.assign({}, MODELO, { config: 'envioPgdasTeste', padrao: MODELO_TESTE }) : MODELO };
+      // o e-mail é o do relatório (email-html.js, htmlDoRelatorioPgdas), com os números que a tela gravou no item
+      const ctx = {
+        enviar: deps.enviar, caixa: deps.caixa, assinatura: cfg.assinatura || 'Nilma Contabilidade', modelo: destino.teste ? Object.assign({}, MODELO, { config: 'envioPgdasTeste', padrao: MODELO_TESTE }) : MODELO,
+        montarHtml: require('./email-html').htmlDoRelatorioPgdas, extraDoHtml: { teste: destino.teste, resumo: resumoDoItem(it) },
+      };
       const anexos = [{ nome: String(it.nome || 'resumo.pdf'), mime: 'application/pdf', buffer, rotulo: ROTULO_DO_ANEXO }];
       const { gmailId, assunto } = await dp.mandarEmailDoDp(db, { comp: it.periodo, nome: nomeDoCliente, para: destino.para, anexos }, ctx);
       const agora = new Date().toISOString();
@@ -175,6 +197,6 @@ function iniciarLotePgdas(db, deps) {
 module.exports = {
   iniciarLotePgdas,
   // puras, pro teste
-  destinoDoEnvio, motivoDoItem,
+  destinoDoEnvio, motivoDoItem, resumoDoItem,
   LIBERADO_PARA_CLIENTES, INTERNOS, MODELO_PADRAO, MODELO_TESTE, COLECAO,
 };

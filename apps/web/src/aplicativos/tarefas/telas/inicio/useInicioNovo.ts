@@ -333,11 +333,15 @@ export function useInicioNovo() {
   // "notificar a pessoa sobre as atualizacoes daquela tarefa, destacando na aba de notificacoes"): uma por tarefa, a última leva;
   // mexeram de novo, volta como não lida
   const atualizacoesLigadas = useNovidade('atualizacao-da-tarefa');
-  const atualizacoes = (atualizacoesLigadas ? d.atualizacoesDasTarefas(todas, uid, op.nome, agoraIso.toISOString()) : [])
+  const comNovas = useNovidade('sino-da-caixa');
+  const atualizacoes = (atualizacoesLigadas ? d.atualizacoesDasTarefas(todas, uid, op.nome, agoraIso.toISOString(), comNovas) : [])
     .filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || (x.tarefa.titulo + ' ' + x.por + ' ' + x.textos.join(' ')).toLowerCase().includes(q))))
     .map(x => {
       // com as claras, o verbo de verdade: "Clara iniciou ATUALIZAÇÃO NADS" (pelo histórico; nada muda no banco)
-      const f = claras ? tarefas.notificacao.fraseDaAtualizacao(x.textos, x.tarefa.pareceres, x.por) : null;
+      // a tarefa que acabaram de me passar diz isso, e não "atualizou"
+      const nova = comNovas && x.textos.includes('Criou a tarefa');
+      const f = nova ? { acao: x.tarefa.responsavel.uid === uid ? 'te passou' : 'marcou você em', depois: '', outros: [] as string[], detalhe: x.tarefa.descricao.split('\n')[0] }
+        : claras ? tarefas.notificacao.fraseDaAtualizacao(x.textos, x.tarefa.pareceres, x.por) : null;
       return {
       id: x.tarefa.id + '|atualizacao|' + x.em, tarefa: x.tarefa.id, por: x.por, titulo: x.tarefa.titulo, textos: x.textos,
       acao: f ? f.acao : 'atualizou', depois: f?.depois || '', feitos: f ? f.outros : x.textos, detalhe: f?.detalhe || '',

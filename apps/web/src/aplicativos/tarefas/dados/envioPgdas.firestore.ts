@@ -2,7 +2,8 @@
 // lotesPgdas):
 //   - lotesPgdas/{lote}: { status: 'enviando' (a tela) → 'disparar' (a tela, com disparadoPor/disparadoPorUid) → disparando →
 //     disparado (o robô, robo/lote-pgdas.js), criadoEm, criadoPor, criadoPorUid, total, resultados.<código>_<AAAA-MM> };
-//   - lotesPgdas/{lote}/itens/{k}: { codigo, empresa, cnpj, periodo, nome, rascunho, pdf: Bytes } (o PDF de uma página, ~50 KB);
+//   - lotesPgdas/{lote}/itens/{k}: { codigo, empresa, cnpj, periodo, nome, rascunho, pdf: Bytes, resumo } (o PDF de uma página, ~50 KB;
+//     o resumo são os números do relatório para o corpo do e-mail);
 //   - solicitacoesEmail { tipo: 'envioPgdas' }: o registro de cada e-mail que o robô mandou.
 import { addDoc as addDocBruto, Bytes, collection, doc, onSnapshot, setDoc as setDocBruto, updateDoc as updateDocBruto } from 'firebase/firestore';
 import { entregas as e } from '@nads/core';
@@ -42,7 +43,7 @@ export function criarEnvioPgdasFirestore(quem: () => e.Quem | null): RepoEnvioPg
       const ref = await addDoc(collection(db, 'lotesPgdas'), { status: 'enviando', criadoEm: new Date().toISOString(), criadoPor: q.nome, criadoPorUid: q.uid, total: itens.length });
       for (let k = 0; k < itens.length; k++) {
         const i = itens[k];
-        await setDoc(doc(ref, 'itens', String(k)), { codigo: i.codigo, empresa: i.empresa.slice(0, 200), cnpj: i.cnpj, periodo: i.periodo, nome: i.nome.slice(0, 200), rascunho: i.rascunho, pdf: Bytes.fromUint8Array(i.pdf) });
+        await setDoc(doc(ref, 'itens', String(k)), { codigo: i.codigo, empresa: i.empresa.slice(0, 200), cnpj: i.cnpj, periodo: i.periodo, nome: i.nome.slice(0, 200), rascunho: i.rascunho, pdf: Bytes.fromUint8Array(i.pdf), resumo: i.resumo });
         andamento(k + 1, itens.length);
       }
       await updateDoc(ref, { status: 'disparar', disparadoPor: q.nome, disparadoPorUid: q.uid, pedidoEm: new Date().toISOString() });

@@ -3,9 +3,10 @@
 // Minhas tarefas, o modo desenvolvedor e sair). O número vermelho no sino: os comunicados que esperam o Recebido.
 import { usuarios } from '@nads/core';
 import { Icone, type NomeIcone } from '@nads/ui';
-import { useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNovidade } from '../../../../comum/novidades';
 import { NotificacoesDeHoje } from '../../telas/inicio/NotificacoesDeHoje';
+import { ContadorDaCaixa } from '../../telas/inicio/ContadorDaCaixa';
 import { pararDePiscar, piscarAba, tocar } from './alertaDaMesa';
 import { abrirCentralDeNotificacoes, mudarPopupDoPerfil, usePopupDoPerfilAberto } from './estadoDoPopup';
 import { useNotificacoesPendentes } from './useNotificacoesPendentes';
@@ -35,12 +36,17 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
 
   const maior = useNovidade('foto-e-sino-maiores');
   // o sino à esquerda da foto, com o número do que espera a pessoa; abre as Notificações do Início
-  const noSino = useNotificacoesPendentes();
+  const daCaixa = useNovidade('sino-da-caixa');
+  const pendentes = useNotificacoesPendentes();
+  const [naCaixa, setNaCaixa] = useState(0);
+  const noSino = daCaixa ? naCaixa : pendentes;
+  const abertoEm = useRef(Date.now());
   // com notificação esperando, a aba pisca (o título e o ícone), para quem está sem som no PC (Vitor, 10/12/2026: "se tiver
   // notificacoes o icone do navegador pisca, caso ele nao tenha som no pc"); chegou uma nova, toca o som escolhido na central
   const antes = useRef(noSino);
   useEffect(() => {
-    if (noSino > antes.current) tocar();
+    // a caixa carrega aos poucos: nos primeiros segundos o número sobe sem ser notificação nova
+    if (noSino > antes.current && (!daCaixa || Date.now() - abertoEm.current > 8000)) tocar();
     antes.current = noSino;
     if (noSino > 0) piscarAba(noSino === 1 ? '1 notificação' : noSino + ' notificações', 'notificacoes');
     else pararDePiscar('notificacoes');
@@ -48,8 +54,9 @@ export function PopupDoPerfil({ nome, foto, itens }: { nome: string; foto: strin
   useEffect(() => () => pararDePiscar('notificacoes'), []);
   return (
     <div ref={caixa} className={'perfil-popup-lugar' + (maior ? ' maior' : '')}>
-      <button type="button" className="icon-btn perfil-sino" title={noSino ? noSino + ' notificaç' + (noSino > 1 ? 'ões' : 'ão') + ' esperando você' : 'Notificações'}
-        aria-label={'Notificações' + (noSino ? ', ' + noSino + ' esperando você' : '')} onClick={() => { abrirCentralDeNotificacoes(); }}>
+      {daCaixa && <ContadorDaCaixa contar={setNaCaixa} />}
+      <button type="button" className={'icon-btn perfil-sino' + (daCaixa ? ' da-caixa' : '')} title={noSino ? noSino + ' notificaç' + (noSino > 1 ? 'ões' : 'ão') + (daCaixa ? ' não lida' + (noSino > 1 ? 's' : '') : ' esperando você') : 'Notificações'}
+        aria-label={'Notificações' + (noSino ? ', ' + noSino + (daCaixa ? ' não lida' + (noSino > 1 ? 's' : '') : ' esperando você') : '')} onClick={() => { abrirCentralDeNotificacoes(); }}>
         <Icone nome="sino" />
         {noSino > 0 && <span className="perfil-popup-numero" aria-hidden="true">{noSino > 9 ? '9+' : noSino}</span>}
       </button>
