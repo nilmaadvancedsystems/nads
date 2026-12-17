@@ -65,7 +65,8 @@ describe('conferência extrato × sistema', () => {
   it('entre dois candidatos iguais, fica o de histórico mais parecido', () => {
     const r = conferir([B(5, -1000, 'TARIFA PIX')], [S(5, -1000, 'Energia'), S(5, -1000, 'Tarifa pix')], 0);
     expect(r.linhas[0].sistema?.historico).toBe('Tarifa pix');
-    expect(r.linhas[1].situacao).toBe('amais');
+    // o outro, do mesmo dia e valor, existe no extrato: é a cópia, não "só no sistema"
+    expect(r.linhas[1].situacao).toBe('duplicado');
   });
 
   it('sistema com os sinais todos trocados é invertido para comparar', () => {
@@ -152,5 +153,45 @@ describe('a data errada num dia que já tem outro do mesmo valor (Vitor, 08/12/2
     expect(conferir([B(2, 5000, 'PIX X')], [R(2, 5000, 'a'), R(2, 5000, 'b')]).contagem).toMatchObject(copia);
     expect(conferir([B(2, 5000, 'PIX X'), B(12, 5000, 'PIX Y')], [R(2, 5000, 'a'), R(2, 5000, 'b')]).contagem).toMatchObject({ ...copia, faltando: 1 });
     expect(conferir([B(1, 5000, 'PIX Y'), B(2, 5000, 'PIX X')], [R(2, 5000, 'a'), R(2, 5000, 'b'), R(2, 5000, 'c')]).contagem).toMatchObject({ ...copia, diferente: 1, faltando: 0, amais: 0 });
+  });
+});
+
+describe('o razão do Alterdata com a mesma saída lançada em contrapartidas diferentes (a 250, BB, 17/12/2026)', () => {
+  // o histórico do razão é o nome da contrapartida; o texto do banco fica no complemento
+  const R = (d: number, v: number, historico: string, conta: string, complemento = '') => ({ ...S(d, v, historico), conta, ...(complemento ? { complemento } : {}) });
+  const duplicados = (r: ReturnType<typeof conferir>) => r.linhas.filter(x => x.situacao === 'duplicado').map(x => [x.ladoDuplicado, x.sistema?.historico]);
+
+  it('DARF paga e estornada no banco: o INSS a Recolher a mais é lançamento em dobro, não "só no razão"', () => {
+    const extrato = [B(31, -51308, 'Pagamento de DARF/RFB 13013 3941 RFB-PGTO DARF/SIST.DARA'), B(31, 51308, 'Estorno de Débito 13013 3941 RFB-PGTO DARF/SIST.DARA')];
+    const razao = [
+      R(31, 51308, 'Caixa', '10101', '13013 3941 Pagamento de DARF/RFB RFB-PGTO DARF/SISTDARA'),
+      R(31, -51308, 'Caixa', '10101', '13013 3941 Estorno de Débito RFB-PGTO DARF/SISTDARA'),
+      R(31, 51308, 'INSS a Recolher', '21607', '13013 3941 Pagamento de DARF/RFB RFB-PGTO DARF/SISTDARA'),
+    ];
+    const r = conferir(extrato, razao);
+    expect(r.contagem).toMatchObject({ ok: 2, duplicado: 1, amais: 0, faltando: 0 });
+    expect(duplicados(r)).toEqual([['sistema', 'INSS a Recolher']]);
+  });
+
+  it('a mesma saída na Caixa e em outra conta (mesmo texto do banco) é lançada duas vezes', () => {
+    const r = conferir([B(28, -3832470, 'Pagto cartão crédito 13158 109995063')],
+      [R(28, 3832470, 'Adiantamento de Clientes', '21701', '13158 109995063 Pagto cartão crédito'), R(28, 3832470, 'Caixa', '10101', '13158 109995063 Pagto cartão crédito')]);
+    expect(r.contagem).toMatchObject({ ok: 1, duplicado: 1, amais: 0 });
+  });
+
+  it('a linha do razão sem histórico, do mesmo dia e valor de um Pix já conferido, é lançamento em dobro', () => {
+    const r = conferir([B(10, -295067, 'Pix - Enviado 13105 71002 13:37 CEF MATRIZ')],
+      [R(10, 295067, 'Caixa', '10101', '13105 71002 Pix - Enviado 10/07 13:37 CEF MATRIZ'), R(10, 295067, '(sem histórico)', '', 'Pagamento de FGTS referente 06/2026, conforme GFD quitada.')]);
+    expect(r.contagem).toMatchObject({ ok: 1, duplicado: 1, amais: 0 });
+    expect(duplicados(r)).toEqual([['sistema', '(sem histórico)']]);
+  });
+
+  it('qualquer linha a mais do mesmo dia e valor de um lançamento conferido é duplicado (o valor existe no extrato)', () => {
+    const r = conferir([B(5, -1000, 'TARIFA PIX')], [R(5, 1000, 'Tarifa pix', '31303', 'TARIFA PIX'), R(5, 1000, 'Energia', '31101', 'Conta de luz')]);
+    expect(r.contagem).toMatchObject({ ok: 1, duplicado: 1, amais: 0 });
+  });
+  it('sem o mesmo dia e valor no extrato, continua "só no razão"', () => {
+    const r = conferir([B(5, -1000, 'TARIFA PIX')], [R(5, 1000, 'Tarifa pix', '31303', 'TARIFA PIX'), R(5, 2000, 'Energia', '31101', 'Conta de luz')]);
+    expect(r.contagem).toMatchObject({ ok: 1, duplicado: 0, amais: 1 });
   });
 });

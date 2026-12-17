@@ -8,6 +8,8 @@ import { lancatudo as lt } from '@nads/core';
 import { AssociarNota } from './AssociarNota';
 import { LogoDaConta } from './LogoDaConta';
 import { BotaoFechar, Icone, LogoBanco, MenuSuspenso, useJanela } from '@nads/ui';
+import { enterAvanca } from '../../../../comum/enterAvanca';
+import { useNovidade } from '../../../../comum/novidades';
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { ROTULO_DA_PARTIDA, useJanelaDaLinha } from './useJanelaDaLinha';
 import { useJanelaDoPlano } from './useJanelaDoPlano';
@@ -169,6 +171,15 @@ function ContaComLupa({ id, rotulo, conta, lado, abrir, mudar }: {
 
 export function JanelaDaLinha({ vm, l }: { vm: Vm; l: Linha }) {
   const j = useJanelaDaLinha(vm, l);
+  // o teclado (17/12/2026, só no dev): o Enter vai para o próximo campo; no último, grava (o Ctrl+Enter e o F2 ficam aqui embaixo)
+  const teclado = useNovidade('teclado-no-lancamento');
+  const podeGravar = !j.problema && !(j.fora && !j.vaiCriarRegra);
+  // voltou da lupa (escolheu ou Esc): o foco volta para a conta, para seguir no teclado
+  const estavaNaLupa = useRef(false);
+  useEffect(() => {
+    if (teclado && estavaNaLupa.current && !j.pesquisando) document.querySelector<HTMLInputElement>('#lt-devedora, #lt-credora')?.focus();
+    estavaNaLupa.current = j.pesquisando;
+  }, [teclado, j.pesquisando]);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
       if (j.pesquisando) return;
@@ -197,12 +208,12 @@ export function JanelaDaLinha({ vm, l }: { vm: Vm; l: Linha }) {
           <span className="lt-cad-teclas">F2 abre o plano de contas · Ctrl+Enter grava</span>
           <span className="tarefas-barra-espaco" />
           <button type="button" className="btn btn-outline" onClick={vm.fecharLinha}><Icone nome="x" />Cancelar</button>
-          <button type="button" className="btn btn-primary" disabled={!!j.problema || (j.fora && !j.vaiCriarRegra)} onClick={j.gravar} title="Gravar (Ctrl+Enter)"><Icone nome="check" />{rotuloDoGravar}</button>
+          <button type="button" className="btn btn-primary" disabled={!podeGravar} onClick={j.gravar} title="Gravar (Ctrl+Enter)"><Icone nome="check" />{rotuloDoGravar}</button>
         </>
       )}>
       {j.pesquisando ? <ArvoreDoPlano vm={vm} conta={j.r.conta || null} escolher={j.escolherNaPesquisa} /> : (
         <div className="registro-corpo lt-cad-corpo">
-          <div className="lcdpr-form lt-cad">
+          <div className="lcdpr-form lt-cad" onKeyDown={teclado ? enterAvanca(() => { if (podeGravar) j.gravar(); }, { ctrlEnter: false }) : undefined}>
             <div className="lt-cad-linha lt-cad-topo">
               <Campo rotulo="Data" para="lt-data" className="lt-cad-data">
                 <span className="lcdpr-adorno"><Icone nome="calendar" /><input id="lt-data" type="text" className="lt-fixo" value={j.data} readOnly tabIndex={-1} /></span>

@@ -921,7 +921,11 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
             ? { acao: 'excluirVarios', itens: L.itens.map(x => ({ data: x.data, valor: x.valor, debito: x.debito, credito: x.credito, pesquisa: x.pesquisa || '' })) }
           // o "excluirVarios" sem itens e com a quantidade no valor (08/12/2026, Vitor, na 49: "deleta tudo e importa apenas um"): todos os
           // lançamentos da conta em UM mês, de uma vez; simule antes e confira a quantidade na foto. Com pesquisa, não vale
-          : L.acao === 'excluirVarios' && L.itens === undefined && typeof L.valor === 'string' && /^[1-9][0-9]{0,2}$/.test(L.valor) && ate === p.competencia && !p.pesquisa
+          // (17/12/2026, a 429: os 120 lançamentos do cheque especial do Santander importados errados, 2 min cada um pelo "itens"):
+          // com a pesquisa (o histórico, 12 caracteres ou mais) o período pode passar de um mês, e a grade só mostra o que a pesquisa
+          // acha; quem pede simula antes e confere "Registros: 1/N" na foto
+          : L.acao === 'excluirVarios' && L.itens === undefined && typeof L.valor === 'string' && /^[1-9][0-9]{0,2}$/.test(L.valor)
+            && ((ate === p.competencia && !p.pesquisa) || (typeof p.pesquisa === 'string' && p.pesquisa.length >= 12 && L.simular !== undefined))
             && (L.simular === undefined || typeof L.simular === 'boolean')
             ? { acao: 'excluirTodos', registros: Number(L.valor), simular: L.simular === true }
           : L.acao === 'inserir' && contaOk(L.debito) && contaOk(L.credito) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)

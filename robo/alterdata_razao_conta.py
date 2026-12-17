@@ -2956,6 +2956,53 @@ def excluir_varios(h):
     fim(ok=True, consultado=True, alterado=True, excluido=True, excluidos=feitos, falhas=falhas)
 
 
+def confirmacao_digitada():
+    """A tela "Confirmação" que pede para digitar CONFIRMO (classe TConfirmacaoDigitada): a Exclusão em bloco abre uma (17/12/2026, a 429,
+    os 120 lançamentos do cheque especial do Santander: o robô esperava um "Sim" e dizia "não perguntou nada" com a tela aberta)."""
+    return next((w for w in topo_do_fiscal() if win32gui.GetClassName(w) == 'TConfirmacaoDigitada' and win32gui.IsWindowVisible(w)), None)
+
+
+def cancelar_confirmacao_digitada(w):
+    b = botao_win32(w, 'Cancelar')
+    if b:
+        win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
+        time.sleep(1.5)
+
+
+def digitar_confirmo(w, simular):
+    """Só a Exclusão de lançamentos em bloco (o texto da tela diz), e só no pedido de excluir em bloco do Vitor ("apaga os 120", 17/12/2026):
+    com simular, cancela sem digitar; sem simular, digita CONFIRMO e clica Confirmar. Qualquer outra tela de confirmação: cancela."""
+    texto = texto_da_mensagem(w)
+    diag('a tela de confirmação digitada: ' + texto[:200])
+    if simular or 'exclusao de lancamentos em bloco' not in norm(texto):
+        cancelar_confirmacao_digitada(w)
+        return False
+    caixa = []
+
+    def ver(c, _):
+        try:
+            if win32gui.IsWindowVisible(c) and win32gui.GetClassName(c) == 'TcxCustomInnerTextEdit':
+                caixa.append(c)
+        except Exception:
+            pass
+        return True
+    win32gui.EnumChildWindows(w, ver, None)
+    if not caixa:
+        cancelar_confirmacao_digitada(w)
+        falhar('a confirmação pede digitar CONFIRMO e não achei a caixa; cancelei, nada foi excluído')
+    x0, y0, x1, y1 = win32gui.GetWindowRect(caixa[0])
+    mouse.click(coords=((x0 + x1) // 2, (y0 + y1) // 2))
+    time.sleep(.4)
+    keyboard.send_keys('CONFIRMO', pause=0.06)
+    time.sleep(.8)
+    b = botao_win32(w, 'Confirmar')
+    if not b:
+        cancelar_confirmacao_digitada(w)
+        falhar('digitei CONFIRMO e não achei o Confirmar; cancelei, nada foi excluído')
+    win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
+    return True
+
+
 def excluir_todos(h):
     """Exclui de uma vez TODOS os lançamentos da consulta (08/12/2026, o Vitor, na 49: outubro do Bradesco importado em dobro no mesmo
     lote e no mesmo segundo: "filtra só de 01 de out até 31 de out, deleta tudo e importa apenas um"). A empresa, a conta e o mês são
@@ -2963,6 +3010,10 @@ def excluir_todos(h):
     todas, Ajustes em bloco › Exclusão, Sim, Atualizar. Com simular, tira a foto da pergunta e responde Não."""
     simular = LANC.get('simular') is True
     n = int(LANC.get('registros') or 0)
+    velha = confirmacao_digitada()
+    if velha:
+        diag('cancelei a confirmação digitada que ficou aberta de antes')
+        cancelar_confirmacao_digitada(velha)
     esperar_contabil_livre('carregar a consulta', 60)
     time.sleep(1.5)
     # o preencher já parou se a conta ou o período não fossem os pedidos; aqui a empresa tem de estar legível também
@@ -2991,9 +3042,22 @@ def excluir_todos(h):
     clicar(item, 'Exclusão')
 
     def responder(quando, prazo, maximo):
-        feitas, limite = 0, time.time() + prazo
+        feitas, extra, limite = 0, 0, time.time() + prazo
         while time.time() < limite:
             time.sleep(.5)
+            cd = confirmacao_digitada()
+            if cd:
+                if simular:
+                    motivo = 'simulei, nada excluído: a Exclusão em bloco pede digitar CONFIRMO (' + texto_da_mensagem(cd)[:200] + ')'
+                    digitar_confirmo(cd, True)
+                    fim(ok=False, erro=motivo)
+                digitar_confirmo(cd, False)
+                feitas += 1
+                extra += 1
+                prazo = 8
+                limite = time.time() + prazo
+                esperar(lambda: not confirmacao_digitada(), 30)
+                continue
             ms = mensagens()
             if not ms:
                 if feitas and time.time() > limite - prazo + 4:
@@ -3012,7 +3076,7 @@ def excluir_todos(h):
                     pass
                 responder_nao(m)
                 fim(ok=False, erro=motivo)
-            if feitas >= maximo or not (sim or ok):
+            if feitas >= maximo + extra or not (sim or ok):
                 falhar(quando + ' veio uma pergunta que não sei responder: ' + texto[:200])
             win32gui.PostMessage(sim or ok, win32con.BM_CLICK, 0, 0)
             feitas += 1

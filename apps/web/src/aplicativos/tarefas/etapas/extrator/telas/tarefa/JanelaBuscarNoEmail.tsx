@@ -19,6 +19,7 @@ import { creditor as cr, extrator as x, type creditor } from '@nads/core';
 import { BotaoFechar, CampoData, classeDaJanela, Icone, LogoGmail, Segmentado } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useDriveDaBusca } from './useDriveDaBusca';
+import { EscFecha } from '../../../../../../comum/EscFecha';
 
 const mensagemDeErro = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const ultimoDia = (a: number, m: number) => new Date(Date.UTC(a, m, 0)).getUTCDate();
@@ -173,6 +174,7 @@ export function JanelaBuscarNoEmail({ vm }: { vm: Vm }) {
     <div className="modal-overlay" role="presentation" onClick={() => { if (!ocupado) vm.fechar(); }}>
       <div className={classeDaJanela({})} role="dialog" aria-modal="true" aria-labelledby="tituloEmail" style={{ maxWidth: 'min(1180px, 96vw)', width: '100%', textAlign: 'left', padding: 20 }} onClick={ev => ev.stopPropagation()}>
         <BotaoFechar canto disabled={ocupado} onClick={vm.fechar} />
+        <EscFecha fechar={ocupado ? null : vm.fechar} />
         <h3 id="tituloEmail">{(vm.comprovantes ? 'Buscar comprovantes no e-mail · ' : 'Buscar no e-mail · ') + e.linha.nome + ' · ' + rotuloDoMes(e.mes)}</h3>
         <form style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 14 }} onSubmit={ev => { ev.preventDefault(); vm.buscar(); }}>
           <div className="field" style={{ margin: 0 }}>
