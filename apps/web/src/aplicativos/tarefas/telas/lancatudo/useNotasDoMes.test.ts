@@ -51,6 +51,11 @@ describe('a escolha da nota na linha', () => {
     expect(escolhasDaLinha([nota], l, { busca: '', folga: 5, outras }).lista.map(x => x.parcela.n)).toEqual([2]);
   });
 
+  it('a busca acha o número com letra, digitado em maiúsculas (série T701)', () => {
+    const t = compra('T701');
+    expect(escolhasDaLinha([t], l, { busca: 'T701', folga: 5, outras: () => [] }).listaGrande).toHaveLength(t.parcelas.length);
+  });
+
   it('NB-01: a parcela já em outra linha do mês pede confirmação e avisa que sai de lá', () => {
     const p = problemasDaEscolha({ nota, parcela: nota.parcelas[0] }, l, 5, outras({ parcela: { n: 1 } } as never), AQUI, fmt);
     expect(p.join(' ')).toMatch(/2026-11\/b1\/l1.*tira de lá/);

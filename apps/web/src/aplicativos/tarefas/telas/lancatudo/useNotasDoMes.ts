@@ -110,7 +110,8 @@ export function escolhasDaLinha(notas: readonly NotaDeTeste[], l: LinhaDaNota, o
     const x = { nota, parcela };
     return { x, paga: o.outras(x).length > 0, casa: casa(l, nota, parcela, o.folga) };
   }));
-  const acha = (e: { x: Escolha }) => e.x.nota.numero.includes(q) || e.x.nota.empresa.toLowerCase().includes(q);
+  // o número em minúsculas também (17/12/2026): a busca "T701" não achava a nota de série T701
+  const acha = (e: { x: Escolha }) => e.x.nota.numero.toLowerCase().includes(q) || e.x.nota.empresa.toLowerCase().includes(q);
   const distancia = (x: Escolha) => Math.abs(new Date(x.parcela.vencimento).getTime() - new Date(l.data).getTime());
   const diferenca = (x: Escolha) => Math.abs(Math.abs(l.valor) - x.parcela.valor);
   // a ainda sem pagamento, a que casa, o valor mais perto e, no empate, o vencimento mais perto do dia do banco
