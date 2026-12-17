@@ -177,6 +177,13 @@ function EmpresaAberta({ empresa, entrada, minimum, secao, setSecao }: { empresa
           <button type="button" className="btn btn-sm btn-outline" onClick={() => setSecao('extrato')}><Icone nome="upload" />Importar o extrato</button>
         </div>
       )}
+      {/* 279-S4 (17/12/2026): o extrato cobre só parte do mês e há comprovantes fora da faixa; só avisa */}
+      {vm.pronto && !vm.ponta && vm.avisoDaFaixa && (
+        <div className="lt-conta-banco">
+          <span className="lt-conta-banco-texto"><Icone nome="alert" /><span>{vm.avisoDaFaixa}</span></span>
+          <button type="button" className="btn btn-sm btn-outline" onClick={() => setSecao('extrato')}><Icone nome="upload" />Importar o extrato</button>
+        </div>
+      )}
       {/* sem o aviso de "a empresa ainda não tem plano" (16/12/2026: "remove isso"): a seção Plano de contas já diz */}
       <div className="lt-com-lateral">
         <LateralDoExtratudo vm={vm} secao={secao} setSecao={setSecao} />

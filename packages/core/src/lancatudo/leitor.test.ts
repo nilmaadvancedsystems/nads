@@ -42,7 +42,7 @@ const BB_PIX = [
 const BB_PIX_QR = [
   'SISBB - SISTEMA DE INFORMACOES BANCO DO BRASIL', 'Comprovante Pix', 'CLIENTE: EMPRESA CLIENTE LT', 'PAGAMENTO VIA QR CODE',
   'CNPJ DO PAGADOR: 99.888.777/0001-66', 'VALOR: R$12.960,00', 'DATA: 29/09/2026 - 08:00:00', 'DEVEDOR: EMPRESA CLIENTE',
-  'CNPJ DO DEVEDOR: 99.***.***/****-66', 'PAGO PARA: Distribuidora Exemplo de Petroleo', 'CNPJ: 2.345.678/0001-90',
+  'CNPJ DO DEVEDOR: 99.***.***/****-66', 'PAGO PARA: Distribuidora Exemplo de Petroleo', 'CNPJ: 1.234.567/0001-95',
 ].join('\n');
 
 const BB_TITULOS = [
@@ -101,7 +101,7 @@ describe('o leitor nos modelos dos bancos (17/12/2026)', () => {
     expect(lerComprovante(BB_PIX)).toEqual({ data: '2026-09-04', valor: 321000, favorecido: 'JOAO A PEREIRA LIMA', documento: '', tipo: 'pix' });
   });
   it('Pix BB por QR code: o CNPJ sem o zero da esquerda volta a ter 14 dígitos', () => {
-    expect(lerComprovante(BB_PIX_QR)).toMatchObject({ favorecido: 'DISTRIBUIDORA EXEMPLO DE PETROLEO', documento: '02345678000190', valor: 1296000 });
+    expect(lerComprovante(BB_PIX_QR)).toMatchObject({ favorecido: 'DISTRIBUIDORA EXEMPLO DE PETROLEO', documento: '01234567000195', valor: 1296000 });
   });
   it('BB "PAGAMENTO DE TITULOS" é boleto', () => {
     expect(lerComprovante(BB_TITULOS)).toEqual({ data: '2026-11-23', valor: 43725, favorecido: 'FORNECEDOR EXEMPLO LTDA', documento: '22333444000155', tipo: 'boleto' });

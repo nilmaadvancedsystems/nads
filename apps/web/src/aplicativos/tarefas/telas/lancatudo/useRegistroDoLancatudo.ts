@@ -39,6 +39,11 @@ const DESTINO_DA_SAIDA: Record<string, string> = { conferencia: ' (Simples Confe
 
 const dataBR = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+const diaMes = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+/** O aviso do extrato que não cobre os comprovantes do mês ('' = nada a avisar). 279-S4, 17/12/2026. */
+export const textoDaFaixa = (rotulo: string, f: lt.FaixaDoExtrato | null) => f?.fora
+  ? 'O extrato de ' + rotulo.toLowerCase() + ' vai de ' + diaMes(f.de) + ' a ' + diaMes(f.ate) + ' e há ' + f.fora.quantos + (f.fora.quantos === 1 ? ' comprovante' : ' comprovantes') + ' de ' + diaMes(f.fora.de) + ' a ' + diaMes(f.fora.ate) + ' fora dele: importe o extrato do mês inteiro no Extrator.'
+  : '';
 const rotuloDoMes = (c: string) => MESES[Number(c.slice(5, 7)) - 1] + ' de ' + c.slice(0, 4);
 /** o mês n meses antes ('aaaa-mm'); n negativo = depois */
 const mesAntes = (c: string, n: number) => { const d = new Date(Number(c.slice(0, 4)), Number(c.slice(5, 7)) - 1 - n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
@@ -83,6 +88,8 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   const problemaDoBanco = contaDoBanco ? lt.problemaDaConta(contaDoBanco, plano) : null;
   // o CNPJ da própria empresa (17/12/2026): no histórico, nunca é o favorecido (a chave aprendida, a regra, o participante)
   const cnpjDaEmpresa = (cad.cadastro.cnpj || cad.cadastro.receita?.cnpj || '').replace(/\D/g, '');
+  // 309-S1 (17/12/2026): a razão social também sai do histórico (o Pix a terceiros com o nome da empresa no meio deixava de conciliar)
+  const razaoDaEmpresa = cad.cadastro.razaoSocial?.atual || cad.cadastro.receita?.razaoSocial || nome;
   // F3 (17/12/2026): o plano do SCI da empresa (o do minimum; fora dele, o do Cadastro), para o participante ir no lado certo
   const planoSciDoCadastro = cad.cadastro.planoSci || '';
   const planoSci = useMemo(() => planoSciDeFora || (planoSciDoCadastro ? sci.planoDoSci(planoSciDoCadastro) : null), [planoSciDeFora, planoSciDoCadastro]);
@@ -101,8 +108,11 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     .map(m => ({ valor: m, rotulo: rotuloDoMes(m) })), [e, banco.id, primeiro, competencia]);
   // os comprovantes do banco no mês (18/11/2026): casam com as linhas e ajudam a achar a conta
   const comprovantes = mesNoBanco.mes.comprovantes?.[banco.id];
-  const linhas = useMemo(() => lt.montarRegistro({ dados, banco: banco.id, contaDoBanco, config: cfg.config, decisoes: decisoes || {}, plano, comprovantes: comprovantes || [], cnpjDaEmpresa }),
-    [dados, banco.id, contaDoBanco, cfg.config, decisoes, plano, comprovantes, cnpjDaEmpresa]);
+  const linhas = useMemo(() => lt.montarRegistro({ dados, banco: banco.id, contaDoBanco, config: cfg.config, decisoes: decisoes || {}, plano, comprovantes: comprovantes || [], cnpjDaEmpresa, razaoDaEmpresa }),
+    [dados, banco.id, contaDoBanco, cfg.config, decisoes, plano, comprovantes, cnpjDaEmpresa, razaoDaEmpresa]);
+  // 279-S4 (17/12/2026): o extrato que cobre só parte do mês, com comprovantes fora da faixa (só avisa, não bloqueia)
+  const faixa = useMemo(() => lt.faixaDoExtratoNoMes(dados.extrato, comprovantes, competencia), [dados.extrato, comprovantes, competencia]);
+  const avisoDaFaixa = textoDaFaixa(rotuloDoMes(competencia), faixa);
   const totais = useMemo(() => lt.totaisDoRegistro(linhas), [linhas]);
 
   // NB-02 (17/12/2026): as parcelas pagas no mês, nos dois anteriores (a janela das notas) e no seguinte, em todas as contas. Os
@@ -551,7 +561,7 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     /** o mês é só a ponta do PDF de outro mês (17/12/2026): o último dia que ele cobre e o aviso da faixa; '' = não */
     ponta: dados.ponta || '', avisoDaPonta: dados.ponta ? textoDaPonta(rotuloDoMes(competencia), dados.ponta) : '',
     /** o CNPJ da empresa aberta (só os números; '' = sem no Cadastro) */
-    cnpjDaEmpresa, planoSci,
+    cnpjDaEmpresa, planoSci, avisoDaFaixa,
     // no minimum o código é o do SCI, nunca o do Cadastro (PC-2)
     bancos, banco, contaDoBanco, contaDoBancoNoCadastro: !noSci && !!contaDoCadastro, gravarContaDoBanco, abrirPlanoDoBanco, semPlano: cad.carregada && !plano, contasDoPlano, nomeDaConta,
     semExtrato: extratorChegou && !dados.extrato.length, razaoDoMes: dados.razaoDoMes.length > 0, mesesComExtrato, rotuloDoMes: rotuloDoMes(competencia),

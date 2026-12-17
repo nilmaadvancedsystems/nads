@@ -87,6 +87,17 @@ export function expressaoCasa(r: Pick<RegraDoLancatudo, 'tipo' | 'expressao'>, h
   const texto = ' ' + normalizarTexto(historico) + ' ';
   const partes = exp.split('*').map(p => normalizarTexto(p)).filter(Boolean);
   if (!partes.length) return false;
+  if (casaEmOrdem(partes, texto)) return true;
+  // 54-S1 (17/12/2026): o número do documento entra no meio do histórico ("RESGATE FUNDOS 52647 AUTOMATICO", "PIX
+  // RECEBIDO 650339 REM") e a regra do Mister, sem *, não casava; a regra sem número tenta sem os números soltos (4 ou
+  // mais dígitos). A ordem continua valendo; a regra com número continua exigindo o número (os históricos já gravados).
+  if (/\d/.test(partes.join(''))) return false;
+  const semNumeros = texto.replace(/ \d{4,}(?= )/g, '');
+  return semNumeros !== texto && casaEmOrdem(partes, semNumeros);
+}
+
+/** As partes aparecem no texto, nesta ordem. */
+function casaEmOrdem(partes: readonly string[], texto: string): boolean {
   let de = 0;
   for (const p of partes) {
     const i = texto.indexOf(p, de);

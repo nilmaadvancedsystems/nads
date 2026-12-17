@@ -7,7 +7,7 @@ export type {
 } from './tipos';
 export { TIPOS_DE_PARTIDA, sinalDaPartida, valorDoPrincipal, problemaDasPartidas } from './regras/partidas';
 export { historicoLimpo, documentoNoHistorico, chaveDoFavorecido, chaveLembrada, expressaoCasa, regraCasa, regraDaLinha, historicoPelaRegra, regraSugerida } from './regras/motor';
-export { dadosDoBanco, mesesComExtrato, chavesDasLinhas, problemaDaConta, montarRegistro, totaisDoRegistro, percentualConciliado, type DadosDoBanco, type EntradaDoRegistro } from './regras/registro';
+export { dadosDoBanco, mesesComExtrato, chavesDasLinhas, problemaDaConta, montarRegistro, totaisDoRegistro, percentualConciliado, faixaDoExtratoNoMes, type FaixaDoExtrato, type DadosDoBanco, type EntradaDoRegistro } from './regras/registro';
 export {
   configVazia, mesVazio, problemaDaRegra, criarRegra, editarRegra, excluirRegras, escolherConta, removerConta, voltarAoAutomatico, editarHistorico,
   ignorarLinha, esquecerLembrada, registrarExportacao, linhasJaExportadas, separarJaExportadas, type SistemaDaExportacao, gravarLinha, definirContaDoBanco, contaDoBancoNaConfig,

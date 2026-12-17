@@ -207,6 +207,31 @@ function lancamentoDoRazao(l: Lancamento): NonNullable<LinhaDoRegistro['doRazao'
   return { data: l.data, valor: Math.abs(l.valor), conta: l.conta || '', historico: (l.complemento || l.historico || '').trim() };
 }
 
+/** Até onde vai o extrato do banco no mês e os comprovantes do mês que ficam fora dele. */
+export interface FaixaDoExtrato {
+  /** a primeira e a última data ('aaaa-mm-dd') do extrato no mês */
+  de: string;
+  ate: string;
+  /** os comprovantes do mês com a data fora da faixa (mais a folga do casamento); null = nenhum */
+  fora: { quantos: number; de: string; ate: string } | null;
+}
+
+const somarDias = (d: string, n: number) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+
+/**
+ * A faixa do extrato do banco no mês ('aaaa-mm') e os comprovantes do mês fora dela (279-S4, 17/12/2026): o extrato
+ * exportado com "Periodo: 01/04 a 01/04" e comprovantes até 30/04 passava por mês inteiro ("100% pronto"). A folga é a do
+ * casamento (3 dias). null = sem extrato no mês. Só avisa: quem decide é a tela.
+ */
+export function faixaDoExtratoNoMes(extrato: readonly Pick<Lancamento, 'data'>[], comprovantes: readonly Pick<ComprovanteDoLancatudo, 'data'>[] | undefined, competencia: string): FaixaDoExtrato | null {
+  const datas = extrato.map(l => l.data).filter(d => d.startsWith(competencia)).sort();
+  if (!datas.length) return null;
+  const de = datas[0], ate = datas[datas.length - 1];
+  const limiteDe = somarDias(de, -3), limiteAte = somarDias(ate, 3);
+  const foraDatas = (comprovantes || []).map(c => c.data).filter(d => d && d.startsWith(competencia) && (d < limiteDe || d > limiteAte)).sort();
+  return { de, ate, fora: foraDatas.length ? { quantos: foraDatas.length, de: foraDatas[0], ate: foraDatas[foraDatas.length - 1] } : null };
+}
+
 /** Os números do Registro. */
 export function totaisDoRegistro(linhas: readonly LinhaDoRegistro[]): TotaisDoRegistro {
   const t: TotaisDoRegistro = { linhas: linhas.length, conciliadas: 0, sugeridas: 0, pendentes: 0, ignoradas: 0, noRazao: 0, entradas: 0, saidas: 0 };

@@ -65,7 +65,8 @@ describe('o BB "Extrato de Conta Corrente": o tipo acima da data sozinha é do l
     expect(h[2]).toMatch(/^Pix - Enviado 13105 40101 .*BELTRANO SILVA$/);
     expect(h[3]).toMatch(/^Pix - Enviado 13105 40102 .*CICRANO SOUZA$/);
     expect(h[4]).toMatch(/^Tarifa Pix Enviado 13113 .*Tar\. agrupadas - ocorrencia$/);
-    expect(h[5]).toMatch(/^BB Rende Fácil 9903 Rende Facil$/);
+    // (o documento sozinho na linha do valor vai para o fim do histórico: 17/12/2026, laboratório da 54)
+    expect(h[5]).toMatch(/^BB Rende Fácil Rende Facil 9903$/);
     expect(h[6]).toMatch(/^Pix - Recebido 14397 .*FULANA DE TAL$/);
     expect(h[7]).toMatch(/^Pix - Enviado 13105 40602 .*MARIA FICTICIA DOS SANTOS$/);
     expect(h[8]).toMatch(/^Pix - Enviado 13105 40603 .*JOSE INVENTADO$/);

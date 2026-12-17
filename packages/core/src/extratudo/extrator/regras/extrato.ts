@@ -152,6 +152,8 @@ export function montarLinhas(itens: ItemDeTexto[]): Linha[] {
 
 /** a diferença de altura que ainda é empate: o PDF arredonda a altura no centésimo (17/12/2026) */
 const EMPATE_NA_ALTURA = 0.05;
+/** o vão entre as linhas do histórico que separa dois lançamentos (o BNB "no período": 15,5 contra 12,1; 17/12/2026) */
+const VAO_BEM_MAIOR = 2;
 /** os pedaços soltos de um lançamento: só o valor, ou só a letra C/D do sinal */
 const SO_VALOR = /^\(?-?(?:\d{1,3}(?:\.\d{3})*|\d{4,}),\d{2}\)?$/;
 const SO_SINAL = /^[CD]$/;
@@ -333,7 +335,12 @@ export function mesesSemMovimento(texto: string): string[] | null {
   if (!/nenhuma movimentacao|nenhum lancamento|sem movimentacao|sem movimento|nao (?:ha|houve|existem?|possui) (?:movimentacao|movimentacoes|lancamentos?)/.test(t)) return null;
   // o Extrato Consolidado do BNB (Vitor, 09/11/2026: "só tem aplicação"): várias contas e fundos num PDF, cada conta com a sua
   // frase; só é sem movimento se TODA conta corrente disser que não houve. O mês vem em "Mês: Outubro/2026"
-  if (/extrato consolidado/.test(t) && /> ?conta corrente/i.test(texto)) {
+  // (17/12/2026, 417: a conta com movimento também traz a frase, logo depois do demonstrativo; o demonstrativo com uma linha de
+  // valor com o sinal depois, "55,00+", diz que houve movimento)
+  if (/demonstrativo da movimentacao de conta corrente/.test(t)
+    && texto.split(/DEMONSTRATIVO DA MOVIMENTACAO DE CONTA CORRENTE/i).slice(1).some(d => /\d,\d{2}[+-](?!\d)/.test(d.split(/\*\*\*|>|</)[0]))) return null;
+  // (e o mesmo extrato só com a "REFERENCIA: OUTUB", sem o título nem o mês com o ano)
+  if ((/extrato consolidado/.test(t) || (/\binternet banking bnb\b/.test(t) && RE_REFERENCIA_DO_BNB.test(t))) && /> ?conta corrente/i.test(texto)) {
     const contas = texto.split(/>\s*CONTA CORRENTE/i).slice(1).map(c => normalizarTexto(c.split('>')[0]));
     if (!contas.every(c => /nao houve movimentacao/.test(c))) return null;
     const ref = t.match(new RegExp('\\bmes (' + MESES_POR_EXTENSO.join('|') + ') (\\d{4})\\b'));
@@ -797,39 +804,82 @@ function soAContaDoUnificado(todas: Linha[][]): Linha[][] {
  */
 export function ehBnbConsolidado(texto: string): boolean {
   const t = normalizarTexto(texto);
-  return /\binternet banking bnb\b/.test(t) && /\bextrato consolidado\b/.test(t) && /\bdemonstrativo da movimentacao de conta corrente\b/.test(t);
+  // (17/12/2026, laboratório da 417: o mesmo extrato vem também sem o título "Extrato Consolidado" e sem o "Mês:", só com a
+  // "REFERENCIA: OUTUB"; era lido como sem movimento e sumiam 14 lançamentos)
+  return /\binternet banking bnb\b/.test(t) && (/\bextrato consolidado\b/.test(t) || RE_REFERENCIA_DO_BNB.test(t)) && /\bdemonstrativo da movimentacao de conta corrente\b/.test(t);
 }
 
-/** o valor do BNB: com o sinal depois ("105,00-") */
-const RE_VALOR_DO_BNB = /^(?:\d{1,3}(?:\.\d{3})*|\d{4,}),\d{2}-?$/;
+/** a "REFERENCIA: OUTUB" do BNB (o mês cortado, sem o ano), no texto do normalizarTexto */
+const RE_REFERENCIA_DO_BNB = /\breferencia\W*([a-z]{3,})\b/;
+
+/**
+ * O mês do consolidado do BNB: o "Mês: Abril/2026"; sem ele, a "REFERENCIA: OUTUB" com o ano da data de emissão do cabeçalho
+ * ("05/11/2026, 22:28"; o de antes, quando o mês é depois do da emissão) ou, sem ela, a data de hoje com a mesma regra
+ * (17/12/2026, 417: a tela não passa o ano, e o anoPadrao é o de hoje; em janeiro, o dezembro ia para o ano que vem). Um ano
+ * passado de propósito, diferente do de hoje, vale como está.
+ */
+function mesDoBnbConsolidado(texto: string, anoPadrao: number): { mes: string; ano: string } | null {
+  const t = normalizarTexto(texto);
+  const ref = t.match(new RegExp('\\bmes (' + MESES_POR_EXTENSO.join('|') + ') (\\d{4})\\b'));
+  if (ref) return { mes: String(MESES_POR_EXTENSO.indexOf(ref[1]) + 1).padStart(2, '0'), ano: ref[2] };
+  const abreviado = t.match(RE_REFERENCIA_DO_BNB)?.[1];
+  const i = abreviado ? MESES_POR_EXTENSO.findIndex(m => m.startsWith(abreviado)) : -1;
+  if (i < 0) return null;
+  const emissao = texto.match(/\b\d{2}\/(\d{2})\/(20\d{2}),/);
+  const hoje = new Date();
+  const ano = emissao ? +emissao[2] - (i + 1 > +emissao[1] ? 1 : 0)
+    : anoPadrao === hoje.getFullYear() ? anoPadrao - (i + 1 > hoje.getMonth() + 1 ? 1 : 0) : anoPadrao;
+  return { mes: String(i + 1).padStart(2, '0'), ano: String(ano) };
+}
+
+/** o valor do BNB: com o sinal depois ("105,00-", e o crédito "20,00+": 17/12/2026, na 412 e na 415 o "+" não era lido) */
+const RE_VALOR_DO_BNB = /^(?:\d{1,3}(?:\.\d{3})*|\d{4,}),\d{2}[+-]?$/;
 
 /**
  * Só as linhas dos demonstrativos da conta corrente: o dia abre a linha (ou vale o de cima), o penúltimo número é o valor e o
  * último o saldo; o sinal confere com a diferença dos saldos. Os fundos, o CDB e o resumo das contas ficam de fora.
+ * Com mais de uma conta com movimento (17/12/2026, 415: três contas viravam uma lista só, fora de ordem e sem saldo), cada
+ * linha diz a conta no fim do histórico ("(AG 199 CC 20.696-1)"), a lista vai na ordem das datas e o saldo é o das contas
+ * juntas; o saldo de cada conta confere linha a linha.
  */
-function lancamentosDoBnbConsolidado(todas: Linha[][], texto: string): { lancamentos: Lancamento[]; pagina: number[]; saldosDoDia: Map<string, number>; saldoAnteriorConferido: number | null } {
-  const lancamentos: Lancamento[] = [], pagina: number[] = [];
+function lancamentosDoBnbConsolidado(todas: Linha[][], texto: string, anoPadrao: number): { lancamentos: Lancamento[]; pagina: number[]; saldosDoDia: Map<string, number>; saldoAnteriorConferido: number | null; conferenciaPeloSaldo: ConferenciaPeloSaldo | null } {
   const saldosDoDia = new Map<string, number>();
-  const ref = normalizarTexto(texto).match(new RegExp('\\bmes (' + MESES_POR_EXTENSO.join('|') + ') (\\d{4})\\b'));
-  if (!ref) return { lancamentos, pagina, saldosDoDia, saldoAnteriorConferido: null };
-  const mes = String(MESES_POR_EXTENSO.indexOf(ref[1]) + 1).padStart(2, '0'), ano = ref[2];
-  const anteriores: number[] = [];
+  const conferencia: ConferenciaPeloSaldo = { conferidos: 0, naoFecham: 0, exemplos: [] };
+  const ref = mesDoBnbConsolidado(texto, anoPadrao);
+  if (!ref) return { lancamentos: [], pagina: [], saldosDoDia, saldoAnteriorConferido: null, conferenciaPeloSaldo: null };
+  const { mes, ano } = ref;
+  type Bloco = { conta: string; anterior: number | null; itens: { l: Lancamento; pagina: number; saldo: number | null }[] };
+  const blocos: Bloco[] = [];
+  let bloco: Bloco | null = null, conta = '', naContaCorrente = false;
   let dentro = false, xHist: number | null = null, dia: number | null = null, saldo: number | null = null;
   let ultimo: Lancamento | null = null, antes = '';
   for (const [nPagina, linhas] of todas.entries()) {
     for (const l of linhas) {
       const n = normalizarTexto(l.texto);
-      if (/^demonstrativo da movimentacao de conta corrente\b/.test(n)) { dentro = true; xHist = null; dia = null; saldo = null; ultimo = null; antes = ''; continue; }
-      if (!dentro) continue;
+      // a conta do demonstrativo: o "AGENCIA: 12 CONTA 11.111-1 - …" do "> CONTA CORRENTE" de cima; o AGENCIA de outra seção
+      // (uma aplicação no meio) não muda a conta (17/12/2026, revisão)
+      const secao = /^\s*[<>]/.test(l.texto) && !/^demonstrativo da movimentacao de conta corrente\b/.test(n);
+      if (secao && !dentro) naContaCorrente = /^conta corrente\b/.test(n);
+      const ag = l.texto.match(/^\s*AGENCIA:?\s*(\d+)\s+CONTA\s+([\d.]+-\w)/i);
+      if (ag && !dentro) { if (naContaCorrente) conta = 'AG ' + ag[1] + ' CC ' + ag[2]; continue; }
+      if (/^demonstrativo da movimentacao de conta corrente\b/.test(n)) {
+        dentro = true; xHist = null; dia = null; saldo = null; ultimo = null; antes = '';
+        bloco = { conta, anterior: null, itens: [] };
+        blocos.push(bloco);
+        continue;
+      }
+      if (!dentro || !bloco) continue;
       // a seção seguinte ("> CONTA CORRENTE", "> APLICACOES…", "***NAO HOUVE…", "< RESUMO…") fecha o demonstrativo
-      if (/^\s*(>|<|\*\*\*)/.test(l.texto)) { dentro = false; continue; }
+      if (/^\s*(>|<|\*\*\*)/.test(l.texto)) { dentro = false; conta = ''; if (secao) naContaCorrente = /^conta corrente\b/.test(n); continue; }
       // o cabeçalho e o rodapé de cada página, e o traço da tabela
       if (!n || /\binternet banking bnb\b/.test(n) || /^https? /.test(n)) continue;
       if (/^dia historico\b/.test(n)) { xHist = l.tokens.find(k => normalizarTexto(k.s) === 'historico')?.x ?? xHist; continue; }
       const valores = l.tokens.filter(k => RE_VALOR_DO_BNB.test(k.s));
+      // (o "+" do fim: o centavos só lê o do começo)
+      const valorDe = (k: Token) => centavos(k.s.replace(/\+$/, ''));
       if (/^saldo (anterior|do dia)\b/.test(n)) {
-        const s = valores.length ? centavos(valores[valores.length - 1].s) : null;
-        if (s != null) { saldo = s; if (/^saldo anterior/.test(n)) anteriores.push(s); }
+        const s = valores.length ? valorDe(valores[valores.length - 1]) : null;
+        if (s != null) { saldo = s; if (/^saldo anterior/.test(n) && bloco.anterior == null) bloco.anterior = s; }
         continue;
       }
       let tokens = l.tokens.filter(k => !valores.includes(k));
@@ -843,22 +893,46 @@ function lancamentosDoBnbConsolidado(todas: Linha[][], texto: string): { lancame
         continue;
       }
       if (dia == null || dia < 1 || dia > 31) continue;
-      const lido = centavos(valores.length > 1 ? valores[valores.length - 2].s : valores[0].s);
+      const tokenDoValor = valores.length > 1 ? valores[valores.length - 2] : valores[0];
+      const lido = valorDe(tokenDoValor);
       if (lido == null || lido === 0) continue;
-      const saldoDaLinha = valores.length > 1 ? centavos(valores[valores.length - 1].s) : null;
+      const saldoDaLinha = valores.length > 1 ? valorDe(valores[valores.length - 1]) : null;
       let c = lido;
       if (saldoDaLinha != null && saldo != null && Math.abs(saldoDaLinha - saldo) === Math.abs(lido)) c = saldoDaLinha - saldo;
-      saldo = saldoDaLinha ?? (saldo != null ? saldo + c : null);
       const data = ano + '-' + mes + '-' + String(dia).padStart(2, '0');
-      if (saldoDaLinha != null) saldosDoDia.set(data, saldoDaLinha);
+      // a conferência pelo saldo, em cada conta: o saldo de antes mais o valor tem de dar o saldo impresso
+      if (saldoDaLinha != null && saldo != null) {
+        conferencia.conferidos++;
+        if (saldo + c !== saldoDaLinha) {
+          conferencia.naoFecham++;
+          if (conferencia.exemplos.length < 5) conferencia.exemplos.push({ data, impresso: saldoDaLinha, calculado: saldo + c });
+        }
+      }
+      saldo = saldoDaLinha ?? (saldo != null ? saldo + c : null);
       ultimo = { data, valor: c, historico: (antes ? antes + ' ' + hist : hist).trim() || '(sem histórico)' };
       antes = '';
-      lancamentos.push(ultimo);
-      pagina.push(nPagina);
+      bloco.itens.push({ l: ultimo, pagina: nPagina, saldo: saldoDaLinha });
     }
   }
-  // (com mais de uma conta com movimento, o saldo anterior não é de uma conta só)
-  return { lancamentos, pagina, saldosDoDia, saldoAnteriorConferido: anteriores.length === 1 ? anteriores[0] : null };
+  const comMovimento = blocos.filter(b => b.itens.length);
+  const varias = comMovimento.length > 1;
+  if (varias) for (const b of comMovimento) if (b.conta) for (const it of b.itens) it.l.historico += ' (' + b.conta + ')';
+  // (com uma conta só, a ordem do PDF; com várias, a das datas, e na mesma data a do PDF)
+  const itens = comMovimento.flatMap((b, i) => b.itens.map(it => ({ ...it, b: i })));
+  if (varias) itens.sort((a, b) => a.l.data.localeCompare(b.l.data));
+  // o saldo das contas juntas: só com o saldo anterior de todas
+  const anteriores = comMovimento.map(b => b.anterior);
+  const todosOsAnteriores = anteriores.every(a => a != null);
+  if (!varias) for (const it of itens) { if (it.saldo != null) saldosDoDia.set(it.l.data, it.saldo); }
+  else if (todosOsAnteriores) {
+    const atual = anteriores.slice() as number[];
+    for (const it of itens) {
+      atual[it.b] = it.saldo ?? atual[it.b] + it.l.valor;
+      saldosDoDia.set(it.l.data, atual.reduce((s, x) => s + x, 0));
+    }
+  }
+  const saldoAnteriorConferido = comMovimento.length && todosOsAnteriores ? (anteriores as number[]).reduce((s, x) => s + x, 0) : null;
+  return { lancamentos: itens.map(it => it.l), pagina: itens.map(it => it.pagina), saldosDoDia, saldoAnteriorConferido, conferenciaPeloSaldo: conferencia.conferidos ? conferencia : null };
 }
 
 function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: number): { lancamentos: Lancamento[]; pagina: number[]; saldosDoDia?: Map<string, number>; saldoAnteriorPelaLinha?: number | null; saldoAnteriorConferido?: number | null; conferenciaPeloSaldo?: ConferenciaPeloSaldo | null } {
@@ -876,7 +950,7 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
     if (ehCaixaDoApp(texto)) return lancamentosDaCaixaDoApp(todas, anoDoTexto(texto, anoPadrao));
     if (ehCaixaDataEfetiva(texto)) { const lido = lancamentosDaCaixaDataEfetiva(paginas, anoDoTexto(texto, anoPadrao)); if (lido.lancamentos.length) return lido; }
     // o Extrato Consolidado do BNB com movimento (17/12/2026); sem lançamento, segue o genérico (e o sem movimento)
-    if (ehBnbConsolidado(texto)) { const lido = lancamentosDoBnbConsolidado(todas, texto); if (lido.lancamentos.length) return lido; }
+    if (ehBnbConsolidado(texto)) { const lido = lancamentosDoBnbConsolidado(todas, texto, anoPadrao); if (lido.lancamentos.length) return lido; }
     // o valor que o OCR estragou volta pela diferença dos saldos, antes da leitura (07/12/2026)
     if (ehCaixaPorPeriodo(texto)) conferenciaDaCaixa = consertarCaixaPeloSaldo(todas, anoDoTexto(texto, anoPadrao));
   }
@@ -957,12 +1031,17 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
   // o último lançamento da página de cima: no Bradesco e no BB "Extrato de Conta Corrente", o fim do favorecido dele ("LTDA") pode
   // cair no alto da página seguinte (17/12/2026)
   let ultimoDaPaginaDeCima: Lancamento | null = null;
+  // o número da coluna Documento sozinho na linha do valor, com o histórico em cima e embaixo ("RESGATE FUNDOS" / "02/03 11111
+  // 50,00" / "AUTOMATICO" no BNB; "PIX RECEBIDO" / "650001 5.000,00" / "REM: FULANO" no Bradesco): vai para o fim do
+  // histórico, que fica contíguo como no razão do Mister e casa com as regras importadas dele (17/12/2026, laboratório da 54)
+  const documentoSozinho = new Map<Lancamento, string>();
   const caixaPorPeriodo = lado === 'banco' && ehCaixaPorPeriodo(textoTodo);
   let xValorDaCaixa: number | null = null;
   // a conferência pelo saldo (10/11/2026), em todo banco: o saldo de antes mais cada lançamento tem de dar o saldo impresso. Fora
   // o extrato do mais novo para o mais velho (a coluna Saldo anda ao contrário), o Inter (o saldo do dia vem antes dos
   // lançamentos) e o Bradesco escaneado (que já confere e conserta pelo saldo, acima)
   const conferePeloSaldo = lado === 'banco' && !decrescente && !inter && !entre;
+  const itauComAplicAut = itauMensal && /\baplic aut\b/.test(normalizarTexto(textoTodo));
   let esperadoPeloSaldo: number | null = null;
   const conferencia: ConferenciaPeloSaldo = { conferidos: 0, naoFecham: 0, exemplos: [] };
   const conferirPeloSaldo = (data: string, impresso: number) => {
@@ -1102,7 +1181,10 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
         else if (data) dataSozinhaY = null;
         if (hist && !RE_SALDO.test(hist) && !/^(data|dt\.?)\b/i.test(hist) && hist.length <= 90) {
           const acima = perto.length ? perto[perto.length - 1].y : ultimaY;
-          if ((bradescoPorPeriodo || bbContaCorrente) && !data && !ultimo && ultimoDaPaginaDeCima && !solta) topo.push({ texto: hist, y: l.y });
+          // (e o BB "Consultas": 17/12/2026, 417, o "22/10 08:41 FAVORECIDO" do último Pix da página caía no alto da seguinte e sumia;
+          // a data da impressão do navegador no alto da página, "03/07/2026, 13:41 Banco do Brasil", não é de ninguém)
+          if (pelaDtMovimento && !data && /^\d{2}\/\d{2}\/\d{4},\s*\d{1,2}:\d{2}\b/.test(hist)) continue;
+          if ((bradescoPorPeriodo || bbContaCorrente || pelaDtMovimento) && !data && !ultimo && ultimoDaPaginaDeCima && !solta) topo.push({ texto: hist, y: l.y });
           else if (data) { juntarPerto(); const doTopo = topo.map(p => p.texto).join(' '); topo = []; solta = (doTopo ? doTopo + ' ' : '') + hist; soltaY = l.y; }
           else if (ultimo && acima != null && Math.abs(acima - l.y) < 16 && !solta) perto.push({ texto: hist, y: l.y });
           else { juntarPerto(); solta = (solta ? solta + ' ' : '') + hist; soltaY = l.y; }
@@ -1140,7 +1222,9 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
         const sv = diaDoSaldo ? centavos(valores[valores.length - 1].s) : null;
         if (sv != null && diaDoSaldo) saldosDoDia.set(diaDoSaldo, sv);
         // a conferência pelo saldo: o saldo anterior abre a conta; o saldo do dia confere a soma até ali
-        if (conferePeloSaldo && /saldo (?:anterior|inicial)/.test(n) && saldoCorrido != null) esperadoPeloSaldo = saldoCorrido;
+        // (no Itaú mensal com a Aplic Aut, o "Saldo anterior" é a conta mais a aplicação: a 1ª linha com saldo é que abre a conta;
+        // 17/12/2026, 474: o 1º ponto sempre "não fechava")
+        if (conferePeloSaldo && /saldo (?:anterior|inicial)/.test(n) && saldoCorrido != null) { if (!itauComAplicAut) esperadoPeloSaldo = saldoCorrido; }
         else if (conferePeloSaldo && sv != null && diaDoSaldo) conferirPeloSaldo(diaDoSaldo, sv);
         juntarPerto();
         // o texto entre o último lançamento do dia e o saldo é dele (o Sicoob do SISBR: "Pagto de Simples Nacional" embaixo
@@ -1275,9 +1359,21 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
       // o texto entre o lançamento de cima e este: o que está mais perto de cima fica lá; o resto abre este. No empate fica em
       // cima, e empate é até 0,05 ponto: o PDF arredonda a altura no centésimo (17/12/2026, o BB "Consultas" da 237: o detalhe
       // a 11,82 do seu lançamento e a 11,81 do de baixo ia para o de baixo, e o histórico juntava pedaços das duas linhas)
+      // Com várias linhas, um vão bem maior (2 pontos ou mais) antes do corte de sempre é o corte: o BNB "no período" centra o
+      // histórico na linha do valor ("TRANSF RECURSOS VIA" / "TED" / valor / "COMERCIAL…"), e a 1ª linha do TED, a 15,5 do fim
+      // da tarifa e a 12,1 do "TED", ia para a tarifa (17/12/2026, laboratório da 54). Os vãos quase iguais (o BB, 10,47 e 10,05)
+      // ficam como estavam.
+      let corte = 0;
+      if (ultimo && ultimaY != null) {
+        let y = ultimaY;
+        while (corte < perto.length && Math.abs(y - perto[corte].y) <= longeDeste(perto[corte].y) + EMPATE_NA_ALTURA) y = perto[corte++].y;
+        const vaos = perto.map((p, i) => Math.abs((i ? perto[i - 1].y : ultimaY as number) - p.y));
+        vaos.push(perto.length ? longeDeste(perto[perto.length - 1].y) : 0);
+        for (let k = 0; k < corte; k++) if (vaos[k] > vaos[corte] + VAO_BEM_MAIOR && vaos[k] === Math.max(...vaos.slice(0, corte + 1))) { corte = k; break; }
+      }
       let antes = '';
-      for (const p of perto) {
-        if (!antes && ultimo && ultimaY != null && Math.abs(ultimaY - p.y) <= longeDeste(p.y) + EMPATE_NA_ALTURA) { ultimo.historico = (ultimo.historico + ' ' + p.texto).trim(); ultimaY = p.y; }
+      for (const [i, p] of perto.entries()) {
+        if (i < corte && ultimo) { ultimo.historico = (ultimo.historico + ' ' + p.texto).trim(); ultimaY = p.y; }
         else antes = (antes ? antes + ' ' : '') + p.texto;
       }
       perto = [];
@@ -1307,6 +1403,7 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
       if (caixaPorPeriodo) h = semHoraNemDocumentoDaCaixa(h);
       const novo: Lancamento = { data: dataDoLanc, valor: c, historico: h || '(sem histórico)', ...(dataDoLanc !== dataAtual ? { balancete: dataAtual } : {}) };
       ultimo = novo;
+      if (/^\d{3,}$/.test(hist)) documentoSozinho.set(novo, hist);
       if (ficouInseguro != null) inseguro = { l: novo, antes: ficouInseguro };
       ultimaY = l.y;
       // a linha fora do mês do extrato: vem no extrato do outro mês (senão entraria duas vezes)
@@ -1318,6 +1415,11 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
     juntarPerto();
     // (a página sem lançamento não muda quem é o último)
     if (ultimo) ultimoDaPaginaDeCima = ultimo;
+  }
+  for (const [l, doc] of documentoSozinho) {
+    const partes = l.historico.split(' ');
+    const i = partes.indexOf(doc);
+    if (i >= 0 && i < partes.length - 1) { partes.splice(i, 1); partes.push(doc); l.historico = partes.join(' '); }
   }
   // o saldo antes do primeiro lançamento pela coluna Saldo, quando o extrato não imprime a linha do saldo anterior (o Stone;
   // Vitor, 26/10/2026): o saldo da linha do lançamento mais antigo menos o valor dele
@@ -1331,7 +1433,7 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
   // o "extrato mensal" do Itaú com a Aplic Aut Mais: o "Saldo anterior" impresso é a conta MAIS a aplicação automática (o quadro
   // de cima diz "Conta Corrente e Aplicações Automáticas"), e o resgate entra como movimento: o saldo da conta é o da coluna
   // Saldo da primeira linha que tem, menos o movimento até ela (LC Florestal: a cadeia dos 8 meses fecha só assim)
-  if (itauMensal && /\baplic aut\b/.test(normalizarTexto(textoTodo))) {
+  if (itauComAplicAut) {
     let acumulado = 0;
     for (let i = 0; i < saida.length; i++) {
       acumulado += saida[i].valor;

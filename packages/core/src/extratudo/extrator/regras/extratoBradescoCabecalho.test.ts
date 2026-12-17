@@ -46,9 +46,10 @@ describe('o Bradesco "Extrato Consolidado / Por Período": o cabeçalho da pági
   it('o 1º lançamento da página 2 fica sem o cabeçalho, e o "LTDA" do alto da página volta para o último da página 1', () => {
     expect(l.map(x => x.historico)).toEqual([
       'RESGATE INVEST FACIL 7000001',
-      'PAGTO ELETRON COBRANCA 2333 FORNECEDOR FICTICIO DE PECAS LTDA',
-      'TARIFA BANCARIA 240426 TRANSF PGTO PIX',
-      'TED-TRANSF ELET DISPON 2325728 REMET.FULANO DE TAL',
+      // (o Dcto. sozinho na linha do valor vai para o fim do histórico: 17/12/2026, laboratório da 54)
+      'PAGTO ELETRON COBRANCA FORNECEDOR FICTICIO DE PECAS LTDA 2333',
+      'TARIFA BANCARIA TRANSF PGTO PIX 240426',
+      'TED-TRANSF ELET DISPON REMET.FULANO DE TAL 2325728',
     ]);
   });
 });

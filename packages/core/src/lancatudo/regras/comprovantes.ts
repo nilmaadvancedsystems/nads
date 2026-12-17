@@ -5,7 +5,7 @@
 // regras de favorecido e as contas aprendidas olham também o comprovante. Do PDF só ficam esses dados; o arquivo fica no Drive
 // (ou no computador de quem enviou).
 import { normalizarTexto } from '../../formatos';
-import { cnpjValido } from '../../empresas/cadastro/receita';
+import { cnpjValido, cpfValido } from '../../empresas/cadastro/receita';
 import type { ItemDeTexto } from '../../extratudo/extrator/regras/extrato';
 
 export type TipoDeComprovante = 'pix' | 'transferencia' | 'boleto' | 'guia' | 'outro';
@@ -86,18 +86,37 @@ const DATA_ISO_G = new RegExp(DATA_ISO.source, 'g');
  * O CPF/CNPJ. 17/12/2026: aceita o CNPJ do BB sem o zero da esquerda ("2.345.678/0001-90", com os pontos); não começa
  * depois de ponto ("00.123456789-01" é o número da guia) nem acaba antes de hífen ("85800000001-2" é o código de barras).
  */
-const DOC = /(?<![\d*.])(0\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}|\d\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{3}\.?\d{3}\.?\d{3}-?\d{2})(?![\d*-])/g;
+// 17/12/2026 (rodada 6): também o CNPJ do BB sem DOIS zeros ou mais ("360.305/0001-04" da CAIXA, 12 dígitos), sempre com a
+// pontuação do BB (a 4ª alternativa); o lookbehind impede começar no meio de "12.345.678/0001-90"
+const DOC = /(?<![\d*.])(0\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}|\d\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{1,3}\.\d{3}\/\d{4}-\d{2}|\d{3}\.?\d{3}\.?\d{3}-?\d{2})(?![\d*-])/g;
 /**
  * só os dígitos; o CNPJ sem o zero da esquerda volta a ter 14. 17/12/2026 (o laboratório): o Bradesco NET Empresa imprime o
  * CNPJ com um zero a mais ("011.222.333/0001-81", 15 dígitos, a 1ª alternativa do DOC, sempre com a pontuação): sai o zero,
  * e só vale com os dígitos verificadores certos ('' = não vale: o OCR do BB lia "061.557..." de um "01.557..." e o CNPJ saía
- * errado, pior que vazio).
+ * errado, pior que vazio). 17/12/2026 (rodada 6): o de 9 a 13 dígitos (com a barra: os zeros cortados pelo BB) ganha os zeros
+ * e também só vale com os dígitos verificadores certos.
  */
 const soDigitos = (s: string) => {
   const d = s.replace(/\D/g, '');
   if (d.length === 15) return d[0] === '0' && cnpjValido(d.slice(1)) ? d.slice(1) : '';
-  return d.length === 13 ? '0' + d : d;
+  if (s.includes('/') && d.length >= 9 && d.length <= 13) { const c = d.padStart(14, '0'); return cnpjValido(c) ? c : ''; }
+  return d;
 };
+/**
+ * O CNPJ que o OCR estragou na pontuação (17/12/2026, rodada 6, o BB escaneado): o espaço antes ou depois do ponto, da barra
+ * ou do hífen ("1.234 .567/0001-95") e um dígito sobrando depois do verificador ("1.234.567/0001-955"). Só vale com os
+ * dígitos verificadores certos: o que o OCR estragou mais que isso fica sem documento (melhor vazio que errado).
+ */
+function cnpjDoOcr(l: string): string {
+  const junto = l.replace(/(\d) +(?=[./-]\d)|(?<=\d[./-]) +(?=\d)/g, '$1');
+  for (const m of junto.matchAll(/(?<![\d*.])(\d{1,3}(?:\.\d{3}){1,2}\/\d{4}-\d{2})(\d?)(?![\d*-])/g)) {
+    const c = m[1].replace(/\D/g, '').padStart(14, '0');
+    if (c.length === 14 && cnpjValido(c)) return c;
+  }
+  return '';
+}
+/** o miolo do CPF mascarado do BB ("CPF: ***.456.789-**"): os 6 dígitos do meio */
+const MIOLO_DO_CPF = /\*{3}\.?(\d{3})\.?(\d{3})-?\*{2}/;
 /** minúsculas e sem acento, do mesmo tamanho do original (para recortar o nome pela posição) */
 const baixa = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 /**
@@ -106,9 +125,14 @@ const baixa = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerC
  * da CAIXA é o banco, não quem recebeu. "Reneficiario" é o OCR do BB escaneado (o B vira R). 17/12/2026 (o laboratório): o
  * "Banco destinatário: 237 - BCO BRADESCO" também é o banco.
  */
-const RECEBEDOR = /\b(favorecido|(?<!banco )destinatario|[br]eneficiario|(?<!banco )recebedor|quem recebeu|conta destino|conta creditada|cedente|pago para|transferido para)\b|^(para|destino)\b|^credito\s*:?$/;
-/** o rótulo de quem paga; "de" e "origem" só no começo da linha; "Débito :" sozinho na linha (Sicoob, 17/12/2026) */
-const PAGADOR = /\b(pagador|quem pagou|remetente|conta origem|conta debitada|sacado)\b|^(de|origem)\b|^debito\s*:?$/;
+// 17/12/2026 (rodada 6): "Benfficiario" também é o OCR do BB escaneado (o E vira F)
+const RECEBEDOR = /\b(favorecido|(?<!banco )destinatario|[br]en[ef]ficiario|(?<!banco )recebedor|quem recebeu|conta destino|conta creditada|cedente|pago para|transferido para)\b|^(para|destino)\b|^credito\s*:?$|^creditado\s*:?$/;
+/**
+ * o rótulo de quem paga; "de" e "origem" só no começo da linha; "Débito :" sozinho na linha (Sicoob, 17/12/2026). 17/12/2026
+ * (rodada 6): "Debitado" e "Creditado" sozinhos na linha ("Entre contas correntes BB"); ancorados, para não pegar o "valor
+ * debitado"
+ */
+const PAGADOR = /\b(pagador|quem pagou|remetente|conta origem|conta debitada|sacado)\b|^(de|origem)\b|^debito\s*:?$|^debitado\s*:?$/;
 /**
  * o que não é nome (os rótulos que vêm na linha do nome ou logo depois; 17/12/2026: os títulos de seção do Sicoob). 17/12/2026
  * (o laboratório): com o "Nº" na frente ("Nº Instituição/Banco : 1-BANCO DO BRASIL" da TED do Sicoob virava o favorecido), o
@@ -132,19 +156,23 @@ function semDocumento(norm: string): boolean {
 const TELEFONE = /\b(ouvidoria|sac|alo caixa|telefone|fone|tel)\b[^a-z]*|(?<!\d)0800[\d .-]*/g;
 
 /** O primeiro CPF/CNPJ inteiro (sem *) da linha, sem o telefone e fora das linhas de código (17/12/2026). */
-function documentoDaLinha(linha: string, norm: string, b: string): string {
+function documentoDaLinha(linha: string, norm: string, b: string, miolo = ''): string {
   if (semDocumento(norm)) return '';
   let l = linha;
   for (const m of b.matchAll(TELEFONE)) l = l.slice(0, m.index) + ' '.repeat(m[0].length) + l.slice((m.index ?? 0) + m[0].length);
   const chave = /\bchave\b/.test(norm);
   for (const m of l.matchAll(DOC)) {
     // na chave Pix, 11 dígitos soltos tanto são CPF quanto celular (DDD + 9 dígitos): não servem. O CNPJ e o CPF com os
-    // pontos servem: a chave é de quem recebe
-    if (chave && /^\d{11}$/.test(m[0])) continue;
+    // pontos servem: a chave é de quem recebe. 17/12/2026 (rodada 6, o Pix do BB): servem quando o miolo bate com o do CPF
+    // mascarado logo acima ("CPF: ***.456.789-**") e os dígitos verificadores fecham; o celular não fecha as duas coisas
+    if (chave && /^\d{11}$/.test(m[0])) {
+      if (miolo && m[0].slice(3, 9) === miolo && cpfValido(m[0])) return m[0];
+      continue;
+    }
     const d = soDigitos(m[0]);
     if (d) return d;
   }
-  return '';
+  return cnpjDoOcr(l);
 }
 
 /** os centavos do número; no milhar com vírgula do OCR ("5,894,49", 17/12/2026) só a última vírgula é a dos centavos */
@@ -156,7 +184,9 @@ const centavos = (s: string) => Math.round(Number(s.replace(/\./g, '').replace(/
  * fim da linha também é palavra comum: "Informações das" quebrado, o sobrenome). 17/12/2026 (o laboratório): o número não é
  * a hora ("das 8h às 18h" da Ouvidoria do Bradesco fazia de todo boleto uma guia).
  */
-const DAS_DA_GUIA = /^das\b|\b(pagamento|guia|recolhimento) (de |do )?das$|\bdas (do |de )?(simples|mei|documento|\d(?!\d*\s*h\b))/;
+// 17/12/2026 (rodada 6, o DAS do Sicoob): "Operação : 03/26 - Recebimento DAS" e o título "PAGAMENTO SIMPLES NACIONAL" (só
+// no começo da linha: "optante pelo Simples Nacional" aparece em outros documentos)
+const DAS_DA_GUIA = /^das\b|^pagamento (do |de )?simples nacional\b|\b(pagamento|guia|recolhimento|recebimento|arrecadacao) (de |do )?das$|\bdas (do |de )?(simples|mei|documento|\d(?!\d*\s*h\b))/;
 /** a linha do atendimento (o rodapé com o horário), que não diz nada do tipo (17/12/2026) */
 const ATENDIMENTO = /\b(ouvidoria|sac|atendimento|central de relacionamento)\b/;
 
@@ -169,7 +199,8 @@ function tipoDoTexto(norm: readonly string[]): TipoDeComprovante {
   if (/\b(darf|gps|gare|dae|fgts|grrf|guia|documento de arrecadacao|sefaz)\b|\bsecret(aria)?( de estado)?( de| da)? fazenda\b/.test(t) || norm.some(l => !ATENDIMENTO.test(l) && DAS_DA_GUIA.test(l))) return 'guia';
   if (/\bpix\b/.test(t)) return 'pix';
   if (/\b(boleto|codigo de barras|linha digitavel|titulos?)\b/.test(t)) return 'boleto';
-  if (/\b(ted|doc|transferencia|tef)\b/.test(t)) return 'transferencia';
+  // "Entre contas correntes BB" (17/12/2026, rodada 6)
+  if (/\b(ted|doc|transferencia|tef|entre contas)\b/.test(t)) return 'transferencia';
   return 'outro';
 }
 
@@ -329,17 +360,38 @@ function acrescimosDoTexto(linhas: string[], bx: string[], acima: boolean, pago:
  * A data dd/mm/aaaa que existe (17/12/2026: o OCR lê "08/09/2026" como "88/09/2026", e o 2026-09-88 passava): o dia de 1 ao
  * último do mês e o mês de 1 a 12.
  */
-function dataQueExiste(dia: string, mes: string, ano: string): string {
+function dataQueExiste(dia: string, mes: string, ano: string, anoDoTexto = ''): string {
+  // 17/12/2026 (rodada 6, o BB escaneado): o OCR lê "2026" como "2826" ou "2626", e a data de 800 anos depois passava. O ano
+  // fora da janela (2000 até o ano que vem) não vale; com um dígito só de diferença do ano das outras datas do texto
+  // (anoDoTexto), é ele
+  if (!anoPlausivel(ano)) {
+    if (!anoDoTexto || [...ano].filter((c, i) => c !== anoDoTexto[i]).length !== 1) return '';
+    ano = anoDoTexto;
+  }
   const d = Number(dia), m = Number(mes), a = Number(ano);
   if (m < 1 || m > 12 || d < 1 || d > new Date(Date.UTC(a, m, 0)).getUTCDate()) return '';
   return ano + '-' + mes + '-' + dia;
 }
+const anoPlausivel = (ano: string) => Number(ano) >= 2000 && Number(ano) <= new Date().getUTCFullYear() + 1;
+
+/**
+ * O ano das datas do texto que estão na janela (17/12/2026, rodada 6): o que mais aparece, para consertar o ano que o OCR
+ * estragou (dataQueExiste). Vale a data de dia ilegível ("88/04/2026"): só o ano importa. '' = nenhum.
+ */
+function anoDasDatas(linhas: readonly string[]): string {
+  const conta = new Map<string, number>();
+  for (const l of linhas) {
+    for (const m of l.matchAll(DATA_G)) { const a = m[3] || m[6]; if (anoPlausivel(a)) conta.set(a, (conta.get(a) ?? 0) + 1); }
+    for (const m of l.matchAll(DATA_ISO_G)) if (anoPlausivel(m[1])) conta.set(m[1], (conta.get(m[1]) ?? 0) + 1);
+  }
+  return [...conta].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+}
 
 /** a primeira data que existe na linha, dd/mm/aaaa ou aaaa-mm-dd, em 'aaaa-mm-dd' (a que não existe é pulada) */
-function dataDaLinha(l: string | undefined): string {
+function dataDaLinha(l: string | undefined, anoDoTexto = ''): string {
   if (!l) return '';
-  for (const m of l.matchAll(DATA_G)) { const d = dataQueExiste(m[1] || m[4], m[2] || m[5], m[3] || m[6]); if (d) return d; }
-  for (const m of l.matchAll(DATA_ISO_G)) { const d = dataQueExiste(m[3], m[2], m[1]); if (d) return d; }
+  for (const m of l.matchAll(DATA_G)) { const d = dataQueExiste(m[1] || m[4], m[2] || m[5], m[3] || m[6], anoDoTexto); if (d) return d; }
+  for (const m of l.matchAll(DATA_ISO_G)) { const d = dataQueExiste(m[3], m[2], m[1], anoDoTexto); if (d) return d; }
   return '';
 }
 /** a linha tem alguma coisa com cara de data, mesmo que não exista */
@@ -355,6 +407,7 @@ const temData = (l: string | undefined) => !!l && (DATA.test(l) || DATA_ISO.test
 function dataDoTexto(linhas: string[], norm: string[], bx: string[], acima: boolean): string {
   const rotulos = [/data (do|de|da) (pagamento|debito|transferencia|transacao|efetivacao|credito|lancamento|arrecadacao)|pago em|realizad[oa] em|efetivad[oa] em|^pagamento\s*:/, /\bdata\b/];
   let ilegivel = false;
+  const ano = anoDasDatas(linhas);
   // 17/12/2026 (o laboratório, a CAIXA escaneada): o rótulo partido pelo OCR ("Data de" / "Efetivação / Agendamento:") vale
   // como um só na segunda linha
   const partido = (i: number) => i > 0 && /^data (de|do|da)$/.test(norm[i - 1]) ? norm[i - 1] + ' ' + norm[i] : '';
@@ -367,7 +420,7 @@ function dataDoTexto(linhas: string[], norm: string[], bx: string[], acima: bool
       if (!(r.test(norm[i]) || r.test(bx[i]) || (p && r.test(p))) || /vencimento|emissao|documento|nascimento/.test(norm[i])) continue;
       const vizinhas = acima && soNumeros(linhas[i - 1]) && !deOutroRotulo(i) ? [i - 1, i + 1] : [i + 1];
       for (const j of [i, ...vizinhas]) {
-        const d = dataDaLinha(linhas[j]);
+        const d = dataDaLinha(linhas[j], ano);
         if (d) return d;
         if (k === 0 && temData(linhas[j])) { ilegivel = true; break; }
       }
@@ -378,7 +431,7 @@ function dataDoTexto(linhas: string[], norm: string[], bx: string[], acima: bool
   for (const pulaCabecalho of [true, false]) {
     for (let i = 0; i < linhas.length; i++) {
       if (/vencimento/.test(norm[i]) || (pulaCabecalho && cabecalho(i))) continue;
-      const d = dataDaLinha(linhas[i]);
+      const d = dataDaLinha(linhas[i], ano);
       if (d) return d;
     }
   }
@@ -407,7 +460,7 @@ function nomeDoConvenio(linhas: readonly string[], bx: readonly string[]): strin
 }
 
 /** o rótulo do beneficiário final ("Reneficiario" é o OCR do BB escaneado) */
-const FINAL = /\b[br]eneficiario final\b/;
+const FINAL = /\b[br]en[ef]ficiario final\b/;
 /** o fim de um pedaço do comprovante: o rótulo de outra parte, ou os títulos "Datas :" e "Valores :" do Sicoob */
 const FIM_DO_PEDACO = (n: string, b: string) => RECEBEDOR.test(b) || PAGADOR.test(b) || /^(datas|valores)$/.test(n);
 /** a palavra que sozinha não é nome (o resto do rótulo ou o sufixo da empresa que o OCR separou do nome; 17/12/2026) */
@@ -423,9 +476,14 @@ function nomeDepois(linhas: string[], bx: string[], i: number, rotulo: RegExp): 
   // data e o valor não (4+ dígitos seguidos, número com pontuação no meio ou mais dígitos que letras/2). Também não é nome o
   // nome do banco que o OCR soltou do "Banco Recebedor" ("CAIXA ECONÓMICA", "CANA ECONÔMICA") nem a palavra solta ("LTDA",
   // "ORIGINAL", "FEDERAL") ou as letras repetidas do OCR ("AAA")
-  const ehNome = (s: string) => {
+  // 17/12/2026 (rodada 6): o nome que começa com "Banco" ("PAGO PARA: Banco de Desenvolvimento...", "Nome/Razão Social : BANCO
+  // COOPERATIVO ...") é o credor de verdade (o cartão, o financiamento) quando vem depois do rótulo de quem recebe na mesma
+  // linha ou do "Nome/Razão Social :" (aceitaBanco). "Banco : 001 - ..." e "Banco Recebedor" continuam rótulo, e o banco solto
+  // numa linha de baixo continua fora
+  const ehNome = (s: string, aceitaBanco = false) => {
     const n = normalizarTexto(s);
-    if (!/[a-z]{3}/.test(n) || ROTULO.test(n) || RECEBEDOR.test(n) || PAGADOR.test(n)) return false;
+    const banco = aceitaBanco && /^banco\b/.test(n) && !/^banco( \d|$| (recebedor|destinatario|destino|favorecido|emissor|pagador|origem)\b)/.test(n);
+    if (!/[a-z]{3}/.test(n) || (ROTULO.test(n) && !banco) || RECEBEDOR.test(n) || PAGADOR.test(n)) return false;
     if (/\d{4}|\d[.,\-/]\d/.test(s) || (s.match(/\d/g)?.length ?? 0) > (s.match(/\p{L}/gu)?.length ?? 0) / 2) return false;
     if (/^(\S{3,6} )?economica( federal)?$|^\d{1,3} (banco|bco)\b|^nao informad[oa]$/.test(n)) return false;
     return n.split(' ').some(p => p.length >= 3 && new Set(p).size >= 2 && !PALAVRA_SOLTA.has(p));
@@ -446,7 +504,7 @@ function nomeDepois(linhas: string[], bx: string[], i: number, rotulo: RegExp): 
     // o "FINAL" do "BENEFICIÁRIO FINAL:" e do "Pagador Final / Efetivo" não é o nome (17/12/2026: virava o favorecido "FINAL")
     const resto = linhas[i].slice(m.index + m[0].length).replace(/^\s*final\b(\s*[/\-–]\s*(efetivo|correntista))?/i, '');
     const r = limpa(tiraRotulo(resto.replace(/^\s*[:\-–]?\s*/, '')));
-    if (r && ehNome(r)) return r;
+    if (r && ehNome(r, true)) return r;
     // o Bradesco NET Empresa põe a "Razão Social X" na linha de cima do "Beneficiário:" (as duas colunas juntas) e, embaixo,
     // o "Nome Fantasia" ou "Não informado" (17/12/2026, o laboratório): vale a razão social
     if (!r && i > 0 && /^raz[aã]o social\b/.test(bx[i - 1])) {
@@ -460,16 +518,21 @@ function nomeDepois(linhas: string[], bx: string[], i: number, rotulo: RegExp): 
     if (FIM_DO_PEDACO(normalizarTexto(linhas[j]), bx[j])) break;
     // da 5ª linha em diante, só o "Nome :" com o rótulo (a TED do Sicoob: banco, ISPB, agência, conta e tipo vêm antes dele)
     if (j >= i + 5 && !/^[nm]ome\b/.test(bx[j])) continue;
-    const r = limpa(tiraRotulo(linhas[j]));
-    if (r && ehNome(r)) return r;
+    const semRotulo = tiraRotulo(linhas[j]);
+    const r = limpa(semRotulo);
+    if (r && ehNome(r, semRotulo !== linhas[j] && /^\s*([nm]ome|raz[aã]o)/i.test(linhas[j]))) return r;
   }
   return '';
 }
 
 /** O primeiro CPF/CNPJ entre as linhas de..até (documentoDaLinha). */
 function documentoEntre(linhas: string[], norm: string[], bx: string[], de: number, ate: number): string {
+  // o miolo do CPF mascarado de até 2 linhas acima, para conferir a chave Pix (17/12/2026, rodada 6)
+  let miolo = '', ondeMiolo = -9;
   for (let j = de; j < ate; j++) {
-    const d = documentoDaLinha(linhas[j], norm[j], bx[j]);
+    const mm = MIOLO_DO_CPF.exec(linhas[j]);
+    if (mm) { miolo = mm[1] + mm[2]; ondeMiolo = j; }
+    const d = documentoDaLinha(linhas[j], norm[j], bx[j], j - ondeMiolo <= 2 ? miolo : '');
     if (d) return d;
   }
   return '';
@@ -605,10 +668,11 @@ export function lerComprovante(texto: string): ComprovanteLido | null {
   const tudo = norm.join(' ');
   if (naoEPagamento(norm, bx)) return null;
   const acima = valorAcima(linhas, norm);
-  const valor = valorDoTexto(linhas, norm, bx, acima);
-  if (!valor) return null;
+  const valorLido = valorDoTexto(linhas, norm, bx, acima);
+  if (!valorLido) return null;
   const recebido = /\b(pix recebido|transferencia recebida|ted recebida|voce recebeu|recebimento de pix|credito recebido)\b/.test(tudo);
   const tipo = tipoDoTexto(norm);
+  const valor = tipo === 'boleto' ? valorConferidoPeloCodigo(linhas, bx, acima, valorLido) : valorLido;
   const lado = recebido ? PAGADOR : RECEBEDOR;
   const outro = recebido ? RECEBEDOR : PAGADOR;
   let favorecido = '';
@@ -634,7 +698,14 @@ export function lerComprovante(texto: string): ComprovanteLido | null {
   // banco põe no histórico (ajuda a casar com a linha) e a pessoa vê por onde o pagamento passou, em vez de um nome vazio.
   // O nome do final sem documento continua sem documento: o do intermediário levaria à conta errada.
   const final = recebido ? null : beneficiarioFinal(linhas, norm, bx);
-  if (final) { if (final.nome) favorecido = final.nome; documento = final.documento; }
+  // 17/12/2026 (rodada 6): o final com o MESMO nome do beneficiário e sem documento (o OCR estragou o CNPJ, "068B.xxx...", ou o
+  // banco repete o nome sem ele) não apaga o CNPJ do beneficiário: é a mesma empresa. Só o CPF/CNPJ com os dígitos
+  // verificadores certos: o do beneficiário também pode ter vindo estragado ("€61.557..." de um "01.557...")
+  if (final) {
+    const mesmo = !!final.nome && !!favorecido && mesmoNome(final.nome, favorecido) && (cnpjValido(documento) || cpfValido(documento));
+    if (final.nome) favorecido = final.nome;
+    if (final.documento || !mesmo) documento = final.documento;
+  }
   // sem quem recebeu, o convênio (17/12/2026, o laboratório: "Convênio : CEMIG DISTRIB - MG" do Sicoob, "CONVENIO: 0123 BB
   // SEGUROS" do débito automático do BB): as regras de favorecido dos clientes usam esse nome, com ou sem a palavra
   // "Convênio", e ela fica na frente. Sem CPF/CNPJ: o número por perto é o código de barras
@@ -642,6 +713,9 @@ export function lerComprovante(texto: string): ComprovanteLido | null {
     const convenio = nomeDoConvenio(linhas, bx);
     if (convenio) favorecido = 'CONVENIO ' + convenio;
   }
+  // o DAS do Sicoob não diz quem recebe (17/12/2026, rodada 6): o favorecido é o SIMPLES NACIONAL, o nome da regra que os
+  // clientes trazem do Mister
+  if (!favorecido && !recebido && tipo === 'guia' && norm.some(l => /^pagamento (do |de )?simples nacional\b|\brecebimento (de |do )?das$/.test(l))) favorecido = 'SIMPLES NACIONAL';
   // sem os rótulos: o CPF/CNPJ que não está do lado de quem paga. Na guia, não (17/12/2026): sem rótulo, o número que
   // aparece é o da própria guia, o código de barras ou o CNPJ de quem pagou, nunca o do órgão.
   if (!documento && tipo !== 'guia' && !final) {
@@ -657,8 +731,76 @@ export function lerComprovante(texto: string): ComprovanteLido | null {
   }
   return {
     data: dataDoTexto(linhas, norm, bx, acima), valor, favorecido: ltdaDoOcr(favorecido.toUpperCase(), documento).slice(0, 80), documento, tipo,
-    ...(recebido ? { recebido: true } : {}), ...acrescimosDoTexto(linhas, bx, acima, valor),
+    // os acréscimos pelo valor lido: o do documento lido junto com ele tem o mesmo erro do OCR (não é desconto)
+    ...(recebido ? { recebido: true } : {}), ...acrescimosDoTexto(linhas, bx, acima, valorLido),
   };
+}
+
+/** o dígito do módulo 10 (os campos da linha digitável do boleto) */
+function modulo10(s: string): number {
+  let soma = 0, peso = 2;
+  for (let i = s.length - 1; i >= 0; i--) { const p = Number(s[i]) * peso; soma += p > 9 ? p - 9 : p; peso = 3 - peso; }
+  return (10 - (soma % 10)) % 10;
+}
+/** o dígito geral do código de barras do boleto (módulo 11, pesos 2 a 9; 0, 10 e 11 viram 1) */
+function modulo11(s: string): number {
+  let soma = 0, peso = 2;
+  for (let i = s.length - 1; i >= 0; i--) { soma += Number(s[i]) * peso; peso = peso === 9 ? 2 : peso + 1; }
+  const r = 11 - (soma % 11);
+  return r === 0 || r === 10 || r === 11 ? 1 : r;
+}
+
+/**
+ * O valor do boleto pelo código de barras ou pela linha digitável (17/12/2026, rodada 6), em centavos; 0 = não tem, ilegível ou
+ * com os dígitos verificadores errados (o código também passa pelo OCR). Conserta as letras que o OCR põe no lugar dos
+ * números (O, S, I, B) e confere os verificadores: os 3 campos da linha digitável (módulo 10) e o geral (módulo 11). Só o
+ * boleto bancário: o de arrecadação (começa com 8) é outro formato.
+ */
+function valorDoCodigoDeBarras(linhas: readonly string[], bx: readonly string[]): number {
+  // o "S" do OCR tanto é 5 quanto 8 (o 412 real: "...O5S1410..." com o verificador geral 8): tenta os dois
+  const ocr = (s: string) => s.replace(/[Oo]/g, '0').replace(/[Il|]/g, '1').replace(/B/g, '8');
+  const soCodigo = (s: string) => /\d/.test(s) && /^[\d\s.\-Ss]+$/.test(s);
+  const valorDe = (d: string): number => {
+    if (d[0] === '8') return 0;
+    if (d.length === 47 && [[0, 9], [10, 20], [21, 31]].some(([a, b]) => modulo10(d.slice(a, b)) !== Number(d[b]))) return 0;
+    const barras = d.length === 47 ? d.slice(0, 4) + d[32] + d.slice(33, 47) + d.slice(4, 9) + d.slice(10, 20) + d.slice(21, 31) : d;
+    if (modulo11(barras.slice(0, 4) + barras.slice(5)) !== Number(barras[4])) return 0;
+    return Number(barras.slice(9, 19));
+  };
+  for (let i = 0; i < linhas.length; i++) {
+    const m = /\b(codigo de barras|linha digitavel|representacao numerica)\b[^\d]*/.exec(bx[i]);
+    let s = m ? ocr(linhas[i].slice(m.index + m[0].length)) : ocr(linhas[i]);
+    if (m) for (let j = i + 1; j < Math.min(linhas.length, i + 4) && soCodigo(ocr(linhas[j])); j++) s += ' ' + ocr(linhas[j]);
+    if (!soCodigo(s)) continue;
+    const d = s.replace(/[^\dSs]/g, '');
+    const letras = (d.match(/[Ss]/g) ?? []).length;
+    if (letras > 3 || (d.length !== 47 && d.length !== 44)) continue;
+    // cada combinação de 5/8 no lugar dos "S"; vale só quando todas as que fecham dão o mesmo valor
+    const valores = new Set<number>();
+    for (let k = 0; k < 1 << letras; k++) {
+      let b = 0;
+      const v = valorDe(d.replace(/[Ss]/g, () => ((k >> b++) & 1 ? '8' : '5')));
+      if (v) valores.add(v);
+    }
+    if (valores.size === 1) return [...valores][0];
+  }
+  return 0;
+}
+
+/**
+ * O valor do boleto conferido pelo código de barras (17/12/2026, rodada 6, o BB escaneado: o OCR leu "2.479,58" de um
+ * "2.429,58", nas duas linhas do valor, e o comprovante não casava com a linha). Vale o do código quando ele difere do lido em
+ * UM dígito e o valor do documento lido é igual ao pago (sem acréscimo: no pago com juros ou desconto, o código traz o valor do
+ * documento, não o pago). Senão, o lido.
+ */
+function valorConferidoPeloCodigo(linhas: string[], bx: string[], acima: boolean, lido: number): number {
+  const codigo = valorDoCodigoDeBarras(linhas, bx);
+  if (!codigo || codigo === lido) return lido;
+  const [a, b] = [String(lido), String(codigo)];
+  if (a.length !== b.length || [...a].filter((c, i) => c !== b[i]).length !== 1) return lido;
+  const r = /valor do documento|valor nominal|^documento\s*:/;
+  const i = bx.findIndex(l => r.test(l));
+  return i >= 0 && valorDoRotulo(linhas, bx, i, r, acima) === lido ? codigo : lido;
 }
 
 const dias = (a: string, b: string) => Math.abs((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 86400000);
