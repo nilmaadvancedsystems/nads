@@ -96,15 +96,13 @@ export function conferir(extrato: LancamentoDoArquivo[], sistema: LancamentoDoAr
     const livresB = B.filter(b => !usadoB.has(b.id)), livresC = C.filter(c => !usadoC.has(c.id));
     const temVizinho = (x: Item, outros: Item[]) => esperar && outros.some(o => o.valor === x.valor && Math.abs(o.dia - x.dia) <= tolerancia);
     // o razão do Alterdata guarda no histórico o nome da contrapartida ("Caixa", "INSS a Recolher") e o texto do banco no
-    // complemento: compara os dois textos. E a linha do razão sem histórico nenhum, no mesmo dia e com o mesmo valor de um
-    // lançamento já conferido, é o mesmo lançamento a mais: não tem texto para comparar (Vitor, 17/12/2026, na 250: o Pix de
-    // 2.950,67 de 10/07 tinha uma segunda linha só com "Pagamento de FGTS" e saía como "só no razão"; a DARF e o INSS a
-    // Recolher, com o texto do banco no complemento, também eram lançados duas vezes)
-    const texto = (x: Item) => x.historico + ' ' + (x.complemento || '');
+    // complemento, então os textos não servem de prova. O que sobra no razão com o mesmo dia e o mesmo valor de um lançamento
+    // já conferido existe no extrato (não é "só no razão"): é o mesmo lançamento lançado mais de uma vez (Vitor, 17/12/2026,
+    // na 250: o Pix de 2.950,67 de 10/07, a DARF e o INSS a Recolher, o cartão na Caixa e no Adiantamento de Clientes)
     const ehCopia = (x: Item, conferidos: Map<string, Item[]>) => {
       const g = conferidos.get(x.data + '|' + x.valor) || [];
-      if (x.lado === 'sistema' && g.length && x.historico === '(sem histórico)') return true;
-      return g.some(o => parecido(o.historico, x.historico) >= PARECIDO_DUPLICADO || parecido(texto(o), texto(x)) >= PARECIDO_DUPLICADO);
+      if (x.lado === 'sistema') return g.length > 0;
+      return g.some(o => parecido(o.historico, x.historico) >= PARECIDO_DUPLICADO);
     };
     for (const c of livresC) {
       if (!ehCopia(c, conferidosC)) continue;

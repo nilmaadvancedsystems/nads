@@ -65,7 +65,8 @@ describe('conferência extrato × sistema', () => {
   it('entre dois candidatos iguais, fica o de histórico mais parecido', () => {
     const r = conferir([B(5, -1000, 'TARIFA PIX')], [S(5, -1000, 'Energia'), S(5, -1000, 'Tarifa pix')], 0);
     expect(r.linhas[0].sistema?.historico).toBe('Tarifa pix');
-    expect(r.linhas[1].situacao).toBe('amais');
+    // o outro, do mesmo dia e valor, existe no extrato: é a cópia, não "só no sistema"
+    expect(r.linhas[1].situacao).toBe('duplicado');
   });
 
   it('sistema com os sinais todos trocados é invertido para comparar', () => {
@@ -185,8 +186,12 @@ describe('o razão do Alterdata com a mesma saída lançada em contrapartidas di
     expect(duplicados(r)).toEqual([['sistema', '(sem histórico)']]);
   });
 
-  it('um lançamento de outro assunto, de mesmo dia e valor, continua "a mais" (não é cópia)', () => {
+  it('qualquer linha a mais do mesmo dia e valor de um lançamento conferido é duplicado (o valor existe no extrato)', () => {
     const r = conferir([B(5, -1000, 'TARIFA PIX')], [R(5, 1000, 'Tarifa pix', '31303', 'TARIFA PIX'), R(5, 1000, 'Energia', '31101', 'Conta de luz')]);
+    expect(r.contagem).toMatchObject({ ok: 1, duplicado: 1, amais: 0 });
+  });
+  it('sem o mesmo dia e valor no extrato, continua "só no razão"', () => {
+    const r = conferir([B(5, -1000, 'TARIFA PIX')], [R(5, 1000, 'Tarifa pix', '31303', 'TARIFA PIX'), R(5, 2000, 'Energia', '31101', 'Conta de luz')]);
     expect(r.contagem).toMatchObject({ ok: 1, duplicado: 0, amais: 1 });
   });
 });
