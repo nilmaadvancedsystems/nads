@@ -707,7 +707,12 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (!Number.isInteger(codigo) || codigo <= 0) return erro('código da empresa inválido');
     const lote = String(p.lote || '').trim();
     if (!lote) return erro('sem o nome do lote');
-    const buf = Buffer.from(String(p.planilha || ''), 'base64');
+    let buf = Buffer.from(String(p.planilha || ''), 'base64');
+    // a planilha compactada (17/12/2026, as saídas sem cartão de 3 mil lançamentos passavam de 1 MiB do pedido): gzip no mesmo
+    // campo, reconhecido pelos 2 primeiros bytes (1f 8b); o sha256 e o que o Alterdata importa são os da planilha de verdade
+    if (buf.length > 2 && buf[0] === 0x1f && buf[1] === 0x8b) {
+      try { buf = require('zlib').gunzipSync(buf); } catch (e) { return erro('não consegui abrir a planilha compactada: ' + String(e.message || e).slice(0, 120)); }
+    }
     if (buf.length < 512) return erro('a planilha veio vazia');
     const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
     if (banco.importadoIgual) {
@@ -742,7 +747,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // o lote MOVIMENTO [ano] (04/12/2026, Vitor: "ao invés de jogar no IMPORTAÇÃO NADS, colocar no lote MOVIMENTO [ANO]"): o
     // ano que mais aparece nas datas da planilha (a coluna D); o roteiro só usa o lote já existente, nunca cria outro
     // os lotes da Vendas no cartão (04/12/2026, Vitor: "Cielo em CIELO 10/2026 e vendas sem cartão, SAIDAS/2026"): pedidos pelo nome
-    const loteDoPedido = /^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}\/\d{4}$|^SAIDAS\/\d{4}$|^BNB [A-Z]{3} A [A-Z]{3}$/.test(lote.toUpperCase()) ? lote.toUpperCase() : '';
+    const loteDoPedido = /^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}\/\d{4}$|^SAIDAS\/\d{4}$|^SAIDAS SEM CARTAO \d{2}\/\d{4}$|^BNB [A-Z]{3} A [A-Z]{3}$/.test(lote.toUpperCase()) ? lote.toUpperCase() : '';
     const r = await comPrazo('importar', { codigo, lote: loteDoPedido || loteDoAno(buf), destino }, passo, clique);
     const msgs = Array.isArray(r.mensagens) ? r.mensagens.map(m => String(m).slice(0, 300)).slice(0, 10) : [];
     if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (err) { log('Alterdata: não apaguei a pasta', pasta, err.message); } }
