@@ -56,6 +56,11 @@ export interface ConfigDoLancatudo {
    */
   contasDosBancos?: Record<string, string>;
   /**
+   * PC-2 (17/12/2026): o código de cada conta bancária no plano do SCI (o Extratudo dentro do minimum). Fica à parte do
+   * Cadastro e do contasDosBancos, que são do Alterdata: antes, trocar o código no minimum gravava o do SCI no Cadastro
+   */
+  contasDosBancosSci?: Record<string, string>;
+  /**
    * os ajustes da conciliação (17/12/2026, como o Questor): a folga, em %, para a nota casar com um pagamento maior (os juros);
    * sem, 5%
    */

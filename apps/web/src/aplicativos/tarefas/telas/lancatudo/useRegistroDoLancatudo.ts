@@ -1,7 +1,7 @@
 // ViewModel do Lançatudo aberto numa empresa: as linhas do extrato do mês (o que o Extrator já leu) com a contrapartida,
 // as regras da empresa e a saída para o Alterdata. As regras do negócio são do core (lancatudo); aqui só junta os dados
 // (Extrator, Cadastro e o próprio Lançatudo no banco), guarda o que a pessoa faz e prepara o que a View mostra.
-import { creditor, extrator, formatos, lancatudo as lt, sci, type empresas, type tarefas } from '@nads/core';
+import { creditor, empresas, extrator, formatos, lancatudo as lt, sci, type tarefas } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { nomeDoLote } from '../../../../comum/importarNoAlterdata';
@@ -40,6 +40,10 @@ const DESTINO_DA_SAIDA: Record<string, string> = { conferencia: ' (Simples Confe
 const dataBR = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 const rotuloDoMes = (c: string) => MESES[Number(c.slice(5, 7)) - 1] + ' de ' + c.slice(0, 4);
+/** o mês n meses antes ('aaaa-mm'); n negativo = depois */
+const mesAntes = (c: string, n: number) => { const d = new Date(Number(c.slice(0, 4)), Number(c.slice(5, 7)) - 1 - n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+/** a expressão da regra para comparar (sem diferença de maiúsculas e espaços) */
+const mesmaExpressao = (a: string, b: string) => a.trim().replace(/\s+/g, ' ').toUpperCase() === b.trim().replace(/\s+/g, ' ').toUpperCase();
 
 /**
  * planoDeFora: o plano no lugar do plano do Cadastro (o Extratudo dentro do minimum: o plano do SCI da empresa, 25/11/2026), para
@@ -66,7 +70,12 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   const banco = bancos.find(b => b.id === bancoEscolhido) || bancos[0];
   // o código contábil da conta bancária: o do Cadastro; sem ele, o escolhido aqui (18/11/2026: "tem que ter como configurar por aqui as contas")
   const contaDoCadastro = cad.cadastro.bancos?.find(b => b.id === banco.id)?.contaContabil || '';
-  const contaDoBanco = lt.contaDoBancoNaConfig(cfg.config, banco.id, contaDoCadastro);
+  // PC-2 (17/12/2026): no minimum (com o plano do SCI), o código do banco é o do plano do SCI, num campo à parte; o do Cadastro
+  // é o do Alterdata (o Extrator, o Creditor e as etapas leem dele) e os dois modos brigavam pelo mesmo campo
+  const noSci = !!planoDeFora?.length;
+  const contaDoBancoEm = (c: lt.ConfigDoLancatudo, id: string, doCadastro: string | undefined) =>
+    (noSci ? c.contasDosBancosSci?.[id] || '' : lt.contaDoBancoNaConfig(c, id, doCadastro));
+  const contaDoBanco = contaDoBancoEm(cfg.config, banco.id, contaDoCadastro);
   const plano = useMemo(() => planoDeFora?.length ? planoDeFora : cad.plano?.contas.length ? cad.plano.contas : null, [planoDeFora, cad.plano]);
   const contasDoPlano = useMemo((): { codigo: string; nome: string }[] => (plano || []).filter(c => !c.sintetica).map(c => ({ codigo: c.codigo, nome: c.nome })), [plano]);
   const nomeDaConta = (codigo: string) => plano?.find(c => c.codigo === codigo)?.nome || '';
@@ -96,6 +105,19 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     [dados, banco.id, contaDoBanco, cfg.config, decisoes, plano, comprovantes, cnpjDaEmpresa]);
   const totais = useMemo(() => lt.totaisDoRegistro(linhas), [linhas]);
 
+  // NB-02 (17/12/2026): as parcelas pagas no mês, nos dois anteriores (a janela das notas) e no seguinte, em todas as contas. Os
+  // outros meses só são lidos do banco quando alguém procura (a janela da linha, a seção Notas): o achar abre na primeira vez
+  const versaoDoRepo = repo.versao();
+  const parcelasPagas = useMemo((): lt.ParcelasPagas => {
+    let feito: lt.ParcelasPagas | null = null;
+    return {
+      achar: (n, parcela) => {
+        feito ??= lt.parcelasPagas([mesNoBanco.mes, ...[1, 2, -1].map(k => repo.mes(nome, mesAntes(competencia, k)).mes)]);
+        return feito.achar(n, parcela);
+      },
+    };
+  }, [mesNoBanco.mes, repo, nome, competencia, versaoDoRepo]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ---- filtro, busca e seleção
   // como no LCDPR: Todos, Só REVISAR (sem conta ou sugerida) e Fora (no razão ou tirada da exportação)
   const [filtro, setFiltro] = useState<FiltroDasLinhas>('todas');
@@ -124,19 +146,35 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   // ---- gravar
   const pronto = extratorChegou && cad.carregada && cfg.carregada && mesNoBanco.carregado;
   // o resumo do mês desta conta para o painel da lista de empresas (17/12/2026): grava só quando os números mudam
-  const resumoGuardado = empresa.codigo != null ? repo.resumos(competencia).porEmpresa.get(empresa.codigo)?.[banco.id] : undefined;
-  const exportacaoDoResumo = mesNoBanco.mes.exportacoes.filter(x => x.banco === banco.id).sort((a, b) => b.em.localeCompare(a.em))[0];
+  // PD-7 (17/12/2026): no minimum o resumo não é lido nem gravado (o painel é o do Infinitus, com o plano do Cadastro; com o plano
+  // do SCI os números saíam outros e as duas telas regravavam uma por cima da outra)
+  const resumosDoMes = empresa.codigo != null && !noSci ? repo.resumos(competencia) : null;
+  const guardadosDaEmpresa = empresa.codigo != null ? resumosDoMes?.porEmpresa.get(empresa.codigo) : undefined;
+  const resumoGuardado = guardadosDaEmpresa?.[banco.id];
+  // PD-5 (17/12/2026): a Simples Conferência não é exportação (o mês que nunca foi ao Alterdata aparecia como exportado no painel)
+  const exportacaoDoResumo = mesNoBanco.mes.exportacoes.filter(x => x.banco === banco.id && x.destino !== 'conferencia').sort((a, b) => b.em.localeCompare(a.em))[0];
+  // PD-4 (17/12/2026): os bancos que valem no mês; o resumo de um banco que saiu (o genérico, a conta trocada) é apagado
+  const idsDosBancos = bancos.map(b => b.id).join('|');
+  // PD-1 (17/12/2026): a assinatura da última gravação desta tela; duas telas com totais diferentes (outro plano, o razão do
+  // servidor só numa delas) regravavam uma por cima da outra sem parar. Cada tela grava no máximo uma vez por assinatura
+  const ultimaGravacao = useRef('');
   useEffect(() => {
-    if (!pronto || empresa.codigo == null || !repo.resumos(competencia).carregado) return;
+    if (!pronto || empresa.codigo == null || !resumosDoMes?.carregado) return;
     const prontas = totais.conciliadas + totais.ignoradas + totais.noRazao;
+    const exportadoEm = exportacaoDoResumo?.em || '', exportadoPor = exportacaoDoResumo?.por || '';
+    const valem = idsDosBancos.split('|');
+    const sobra = Object.keys(guardadosDaEmpresa || {}).some(id => !valem.includes(id));
     const g = resumoGuardado;
-    if (g && g.linhas === totais.linhas && g.pendentes === totais.pendentes && g.prontas === prontas && (g.exportadoEm || '') === (exportacaoDoResumo?.em || '')) return;
-    if (!g && !totais.linhas) return;
+    const igual = !!g && g.linhas === totais.linhas && g.pendentes === totais.pendentes && g.prontas === prontas && (g.exportadoEm || '') === exportadoEm;
+    if (!sobra && (igual || (!g && !totais.linhas))) return;
+    const assinatura = [competencia, empresa.codigo, banco.id, totais.linhas, totais.pendentes, prontas, exportadoEm, sobra ? idsDosBancos : ''].join('|');
+    if (ultimaGravacao.current === assinatura) return;
+    ultimaGravacao.current = assinatura;
+    // os campos da exportação vão sempre (PD-5): '' apaga a data que a Simples Conferência deixou no resumo (o merge não apaga o omitido)
     repo.salvarResumo(competencia, empresa.codigo, banco.id, {
-      linhas: totais.linhas, pendentes: totais.pendentes, prontas, em: new Date().toISOString(),
-      ...(exportacaoDoResumo ? { exportadoEm: exportacaoDoResumo.em, exportadoPor: exportacaoDoResumo.por } : {}),
-    }).catch(() => undefined);
-  }, [pronto, empresa.codigo, competencia, banco.id, totais, resumoGuardado, exportacaoDoResumo, repo]);
+      linhas: totais.linhas, pendentes: totais.pendentes, prontas, em: new Date().toISOString(), exportadoEm, exportadoPor,
+    }, valem).catch(() => { ultimaGravacao.current = ''; });
+  }, [pronto, empresa.codigo, competencia, banco.id, totais, resumoGuardado, guardadosDaEmpresa, resumosDoMes?.carregado, exportacaoDoResumo, idsDosBancos, repo]);
   const falhou = (err: unknown) => aviso({ tom: 'erro', titulo: 'Não deu para salvar', texto: (err as Error).message });
   const salvarMes = (m: lt.MesDoLancatudo) => { repo.salvarMes(nome, m).catch(falhou); };
   // o mês e as regras de AGORA, lidos do repositório na hora de gravar (17/12/2026): quem grava depois de um tempo (o plano
@@ -250,7 +288,8 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   /** As linhas do mês que a regra do formulário pega (para a pessoa ver antes de gravar). */
   /** As linhas deste mês que a regra do formulário pega (a janela mostra as primeiras, para ver o efeito antes de gravar). */
   const linhasQueCasam = useMemo(() => (regra && regra.expressao.trim()
-    ? linhas.filter(l => lt.regraCasa({ ...regra, id: '', criadaEm: '', por: '', conta: regra.conta || '0' }, { historico: l.historicoDoBanco, valor: l.valor }, banco.id))
+    // com o favorecido do comprovante, como o Registro casa (17/12/2026, R8)
+    ? linhas.filter(l => lt.regraCasa({ ...regra, id: '', criadaEm: '', por: '', conta: regra.conta || '0' }, { historico: lt.textoParaAsRegras(l.historicoDoBanco, l.comprovante), valor: l.valor }, banco.id))
     : []), [regra, linhas, banco.id]);
   const casamDaRegra = linhasQueCasam.length;
   const exemplosDaRegra = linhasQueCasam.slice(0, 5).map(l => ({ chave: l.chave, data: dataBR(l.data).slice(0, 5), historico: l.historicoDoBanco, valor: extrator.valorBR(Math.abs(l.valor)), entrada: l.valor > 0 }));
@@ -259,7 +298,8 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     // as regras são por banco (18/11/2026: "as regras são por banco", como no Mister): a nova já vem da conta bancária aberta
     const base = { ...regraVazia(), banco: banco.id };
     if (!linha) { setRegra(base); return; }
-    setRegra({ ...base, ...lt.regraSugerida({ historico: linha.historicoDoBanco, valor: linha.valor }, cnpjDaEmpresa), conta: linha.conta || '' });
+    // o texto com o CPF/CNPJ do comprovante, quando tem (17/12/2026, R8): a sugestão sai por favorecido
+    setRegra({ ...base, ...lt.regraSugerida({ historico: linha.textoParaAprender || linha.historicoDoBanco, valor: linha.valor }, cnpjDaEmpresa), conta: linha.conta || '' });
   }
   function editarRegra(id: string) {
     const r = cfg.config.regras.find(x => x.id === id);
@@ -297,14 +337,36 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
    * Cadastro, nele também. O Cadastro vale mais que a do Lançatudo, então sem isso a escolha daqui não mudava nada numa conta
    * que já tinha código lá; e o Extrator, o Creditor e as etapas do Contábil passam a ver o mesmo código.
    */
-  const gravarContaDoBanco = (codigo: string) => {
+  const gravarContaDoBanco = (digitado: string) => {
     if (!pronto) return;
-    salvarConfig(lt.definirContaDoBanco(configAgora(), banco.id, codigo));
-    // o Cadastro de agora (17/12/2026), não o do render em que o plano abriu
+    const codigo = digitado.replace(/\D/g, '');
+    if (!codigo) return;
+    // PC-4 (17/12/2026): o código ia para o Cadastro sem conferir (sintético, fora do plano, o de outro banco); o Extrator, o
+    // Creditor e o Cheque especial leem de lá sem a trava daqui
+    const problema = plano ? lt.problemaDaConta(codigo, plano) : null;
+    if (problema) { aviso({ tom: 'erro', titulo: 'Código não aceito', texto: problema }); return; }
+    // o Cadastro e a config de agora (17/12/2026), não os do render em que o plano abriu
     const cadastro = repoDoCadastro().cadastro(nome, empresa.codigo);
-    const doCadastro = cadastro.bancos;
-    if (doCadastro?.some(b => b.id === banco.id && (b.contaContabil || '') !== codigo)) {
-      void cad.salvar({ ...cadastro, bancos: doCadastro.map(b => (b.id === banco.id ? { ...b, contaContabil: codigo } : b)) });
+    const config = configAgora();
+    const outros = [...new Set([...bancos.map(b => b.id), ...(cadastro.bancos || []).map(b => b.id)])].filter(id => id !== banco.id);
+    const repetido = outros.find(id => contaDoBancoEm(config, id, cadastro.bancos?.find(b => b.id === id)?.contaContabil) === codigo);
+    if (repetido) {
+      const b = bancos.find(x => x.id === repetido) || cadastro.bancos?.find(x => x.id === repetido);
+      const rotulo = b ? [b.nome, b.conta || ''].filter(Boolean).join(' ') || repetido : repetido;
+      aviso({ tom: 'erro', titulo: 'Código já usado', texto: 'O código ' + codigo + ' já é o da conta ' + rotulo + ': cada conta bancária tem o seu.' });
+      return;
+    }
+    // PC-2 (17/12/2026): no minimum, só no campo do SCI; o Cadastro (o do Alterdata) fica como está
+    if (noSci) {
+      salvarConfig({ ...config, contasDosBancosSci: { ...(config.contasDosBancosSci || {}), [banco.id]: codigo } });
+      return;
+    }
+    salvarConfig(lt.definirContaDoBanco(config, banco.id, codigo));
+    // pelo core do Cadastro (PC-4): a troca entra no histórico como "Editou conta", como no Cheque especial
+    if (cadastro.bancos?.some(b => b.id === banco.id && (b.contaContabil || '') !== codigo)) {
+      const r = empresas.cadastro.definirContasDoBanco(cadastro, banco.id, { contaContabil: codigo }, cadastro.bancos, quem || 'Infinitus', agora());
+      if (r.erro) aviso({ tom: 'erro', titulo: 'Não gravei no Cadastro', texto: r.erro });
+      else if (r.cadastro !== cadastro) void cad.salvar(r.cadastro);
     }
   };
   const abrirPlanoDoBanco = () => setEscolhendo({ conta: contaDoBanco || null, quantas: 0, para: 'banco' });
@@ -336,10 +398,18 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     }
     const mesAntes = mesAgora(), configAntes = configAgora();
     const x = lt.gravarLinha(mesAntes, configAntes, banco.id, l, r, agora(), quem, cnpjDaEmpresa);
-    const config = regraNova ? lt.criarRegra(x.config, { ...regraNova, banco: banco.id }, agora(), quem) : x.config;
+    // a regra igual (o mesmo banco, tipo, sentido e expressão) não é criada de novo (17/12/2026, R5): com a mesma conta, nada; com
+    // outra, a que existe passa para a conta nova
+    const igual = regraNova ? x.config.regras.find(y => (y.banco || '') === banco.id && y.tipo === regraNova.tipo && y.sentido === regraNova.sentido && mesmaExpressao(y.expressao, regraNova.expressao)) : undefined;
+    const config = !regraNova ? x.config
+      : !igual ? lt.criarRegra(x.config, { ...regraNova, banco: banco.id }, agora(), quem)
+      : igual.conta === regraNova.conta ? x.config
+      : lt.editarRegra(x.config, igual.id, { ...igual, conta: regraNova.conta }, quem, agora());
     if (x.mes !== mesAntes) salvarMes(x.mes);
     if (config !== configAntes) salvarConfig(config);
-    if (regraNova) aviso({ tom: 'ok', titulo: 'Regra criada', texto: 'Nos próximos meses, "' + regraNova.expressao + '" vai para a conta ' + regraNova.conta + '.' });
+    if (regraNova && (!igual || igual.conta !== regraNova.conta)) {
+      aviso({ tom: 'ok', titulo: igual ? 'Regra alterada' : 'Regra criada', texto: 'Nos próximos meses, "' + regraNova.expressao + '" vai para a conta ' + regraNova.conta + '.' });
+    }
     return true;
   }
 
@@ -351,7 +421,7 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   const linhasParaExportar = useMemo(() => lt.linhasParaExportar(linhas), [linhas]);
   const rotuloDaConta = banco.nome + (banco.conta ? ' ' + banco.conta : '');
   const motivoSemExportar = motivoParaNaoExportar({
-    pronto, contaDoBanco, problemaDoBanco, rotuloDoBanco: rotuloDaConta, ponta: dados.ponta, rotuloDoMes: rotuloDoMes(competencia),
+    pronto, contaDoBanco, problemaDoBanco, rotuloDoBanco: rotuloDaConta, ponta: dados.ponta, rotuloDoMes: rotuloDoMes(competencia), noSci,
     pendentes: totais.pendentes, sugeridas: totais.sugeridas, paraExportar: linhasParaExportar.length,
   });
   // F2 (17/12/2026): cada sistema leva só as linhas que ainda não foram para ele (o .xls e o robô são o Alterdata; a planilha
@@ -431,7 +501,10 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   const planilhaParaOSci = () => {
     if (motivoSemSci) return null;
     ultimaDoSci.current = doSci.novas;
-    return { bytes: creditor.planilhaDeImportacao(paraOSci), linhas: paraOSci.length, participantes: participantesDosLancamentos(doSci.novas, cnpjDaEmpresa) };
+    // grupos (17/12/2026, N6c): quantos lançamentos cada linha tem, na ordem do .xls; a linha vai inteira para a aba Importar ou
+    // inteira para a Conferir (antes, com um na Conferir, o resto da linha ia e a próxima planilha levava a linha de novo)
+    return { bytes: creditor.planilhaDeImportacao(paraOSci), linhas: paraOSci.length, participantes: participantesDosLancamentos(doSci.novas, cnpjDaEmpresa),
+      grupos: doSci.novas.map(l => lt.lancamentosDaLinha(l).length) };
   };
   // a conta no lote (17/12/2026): duas contas do mesmo banco (dois Sicoob) não dividem o andamento do Importar no Alterdata
   // o período do lote sai de todas as linhas exportáveis, não só das novas (17/12/2026, revisão): o lote não muda quando a
@@ -469,6 +542,8 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     notaDaLinha: (chave: string) => lt.notaDaLinha(mesNoBanco.mes, banco.id, chave),
     associarNota: (chave: string, nota: lt.NotaAssociada | null) => { if (pronto) salvarMes(lt.associarNota(mesAgora(), banco.id, chave, nota)); },
     linhasDasNotas: lt.linhasDasNotas(mesNoBanco.mes, banco.id),
+    /** NB-02 (17/12/2026): onde cada parcela já foi paga, neste mês, nos dois anteriores e no seguinte, em todas as contas */
+    parcelasPagas,
     /** a linha do extrato de cada comprovante (o casamento do Registro) */
     linhaDoComprovante: (id: string) => linhas.find(l => l.comprovante?.id === id) || null,
     /** o que está errado no código contábil do banco pelo plano (17/12/2026, F1); null = nada */
@@ -477,7 +552,8 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     ponta: dados.ponta || '', avisoDaPonta: dados.ponta ? textoDaPonta(rotuloDoMes(competencia), dados.ponta) : '',
     /** o CNPJ da empresa aberta (só os números; '' = sem no Cadastro) */
     cnpjDaEmpresa, planoSci,
-    bancos, banco, contaDoBanco, contaDoBancoNoCadastro: !!contaDoCadastro, gravarContaDoBanco, abrirPlanoDoBanco, semPlano: cad.carregada && !plano, contasDoPlano, nomeDaConta,
+    // no minimum o código é o do SCI, nunca o do Cadastro (PC-2)
+    bancos, banco, contaDoBanco, contaDoBancoNoCadastro: !noSci && !!contaDoCadastro, gravarContaDoBanco, abrirPlanoDoBanco, semPlano: cad.carregada && !plano, contasDoPlano, nomeDaConta,
     semExtrato: extratorChegou && !dados.extrato.length, razaoDoMes: dados.razaoDoMes.length > 0, mesesComExtrato, rotuloDoMes: rotuloDoMes(competencia),
     linhas, visiveis, totais, percentual: lt.percentualConciliado(totais),
     filtro, setFiltro, busca, setBusca, selecionadas, marcar, todasMarcadas, marcarVisiveis, marcarRevisar, limparSelecao: () => setSelecionadas(new Set()),

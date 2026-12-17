@@ -70,6 +70,8 @@ export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; ir
 
         {lista.length ? (
           <>
+            {/* só a tabela rola de lado (17/12/2026): com o corpo todo rolando, o menu Importar abria cortado */}
+            <div className="lt-regras-rola">
             <table className="lt-tabela-regras lt-tabela-comp">
               <colgroup><col className="c-data" /><col className="c-arq" /><col className="c-valor" /><col className="c-extra-v" /><col className="c-extra-v" /><col className="c-extra-v" /><col /><col className="c-linha" /><col className="c-acoes" /></colgroup>
               <thead><tr><th>Data</th><th>Comprovante</th><th className="num">Valor</th><th className="num">Juros</th><th className="num">Multa</th><th className="num">Desconto</th><th>Cliente / Fornecedor</th><th>Linha do extrato</th><th aria-label="Tirar" /></tr></thead>
@@ -131,6 +133,7 @@ export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; ir
                 })}
               </tbody>
             </table>
+            </div>
           </>
         ) : !c.lendo && <Vazio compacto icone="clipe" titulo="Nenhum comprovante neste mês" texto="Envie do computador ou puxe do Drive: cada comprovante vira o cliente ou o fornecedor da linha do extrato, e o CPF/CNPJ ajuda a achar a conta." />}
         {vendo && (

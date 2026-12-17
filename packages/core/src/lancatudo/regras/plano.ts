@@ -32,8 +32,13 @@ export function linhasDoPlano(contas: readonly ContaDoPlano[]): LinhaDoPlano[] {
     if (comClassificacao && classificacao) {
       nivel = classificacao.split('.').length;
       while (pilha.length && !(classificacao.startsWith(pilha[pilha.length - 1].classificacao + '.') && pilha[pilha.length - 1].nivel < nivel)) pilha.pop();
+    } else if (c.nivel) {
+      // sem classificação, com o nível guardado na importação (17/12/2026): a pilha por nível, como na classificação;
+      // antes, depois da primeira analítica todo grupo voltava ao topo
+      nivel = c.nivel;
+      while (pilha.length && pilha[pilha.length - 1].nivel >= nivel) pilha.pop();
     } else if (c.sintetica) {
-      // sem classificação: a sintética seguida de outra sintética desce um nível; depois de analíticas, volta para o topo
+      // sem classificação e sem nível (plano gravado antes): a sintética seguida de outra sintética desce um nível; depois de analíticas, volta para o topo
       const ultima = linhas[linhas.length - 1];
       if (!ultima || !ultima.sintetica) pilha.length = 0;
       nivel = pilha.length + 1;

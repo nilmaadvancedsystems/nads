@@ -16,6 +16,12 @@ describe('motivoParaNaoExportar', () => {
     const m = motivoParaNaoExportar({ ...base, problemaDoBanco: 'A conta 100 é de título (sintética): não recebe lançamento' });
     expect(m).toContain('sintética');
     expect(m).toMatch(/troque o código/i);
+    expect(m).toContain('Cadastro');
+  });
+  it('PC-2 (17/12/2026): no minimum não manda trocar no Cadastro (o código do SCI não fica lá)', () => {
+    const m = motivoParaNaoExportar({ ...base, noSci: true, problemaDoBanco: 'A conta 100 não está no plano.' });
+    expect(m).toMatch(/troque o código no aviso em cima\.$/);
+    expect(m).not.toContain('Cadastro');
   });
   it('sem o código continua com o aviso antigo', () => {
     expect(motivoParaNaoExportar({ ...base, contaDoBanco: '' })).toContain('Falta o código contábil da conta Sicoob 123');
@@ -84,6 +90,11 @@ describe('revisão de 17/12/2026', () => {
     expect(s.aviso).toContain('1 foi mexida depois de ir');
     const tudo = saidaParaOSistema(m, 'sicoob', 'alterdata', [linha('a'), linha('b')]);
     expect(tudo.motivo).toContain('1 foi mexida depois de ir');
+    // N6b (17/12/2026): saía "acerte direto nAlterdata" / "nSCI"
+    expect(s.aviso).toContain('acerte direto no Alterdata');
+    expect(tudo.motivo).toContain('acerte direto no Alterdata.');
+    const mSci = { ...m, exportacoes: m.exportacoes.map(e => ({ ...e, destino: 'sci' as const })) };
+    expect(saidaParaOSistema(mSci, 'sicoob', 'sci', [linha('a'), linha('b'), linha('c')]).aviso).toContain('acerte direto no SCI');
   });
 
   it('o lote usa todas as linhas exportáveis (não muda quando a exportação esvazia as novas)', () => {

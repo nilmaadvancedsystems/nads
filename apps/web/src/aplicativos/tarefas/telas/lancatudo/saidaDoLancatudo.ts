@@ -21,6 +21,8 @@ export interface EntradaDoMotivo {
   /** o mês só tem a ponta do PDF de outro mês, até este dia (AAAA-MM-DD) */
   ponta?: string;
   rotuloDoMes: string;
+  /** o Extratudo dentro do minimum (o código do banco é o do plano do SCI, fora do Cadastro) */
+  noSci?: boolean;
   pendentes: number;
   sugeridas: number;
   /** quantas linhas estão prontas para sair (antes de tirar as que já foram) */
@@ -39,7 +41,8 @@ export const textoDaPonta = (rotuloDoMes: string, ponta: string) =>
 export function motivoParaNaoExportar(p: EntradaDoMotivo): string {
   if (!p.pronto) return 'Ainda carregando o mês…';
   if (!p.contaDoBanco) return 'Falta o código contábil da conta ' + p.rotuloDoBanco + ': escolha no aviso em cima.';
-  if (p.problemaDoBanco) return 'O código contábil do banco não serve (' + p.problemaDoBanco.replace(/\.$/, '') + '): troque o código no aviso em cima ou no Cadastro › Contas bancárias.';
+  // no minimum o código é o do plano do SCI, que não fica no Cadastro (17/12/2026, PC-2)
+  if (p.problemaDoBanco) return 'O código contábil do banco não serve (' + p.problemaDoBanco.replace(/\.$/, '') + '): troque o código no aviso em cima' + (p.noSci ? '.' : ' ou no Cadastro › Contas bancárias.');
   if (p.ponta) return textoDaPonta(p.rotuloDoMes, p.ponta);
   const faltam = [
     p.pendentes ? p.pendentes + ' sem conta' : '',
@@ -51,6 +54,8 @@ export function motivoParaNaoExportar(p: EntradaDoMotivo): string {
 }
 
 const NOME_DO_SISTEMA: Record<lt.SistemaDaExportacao, string> = { alterdata: 'o Alterdata', sci: 'o SCI' };
+/** "no Alterdata", "no SCI" (17/12/2026, N6b: o 'n' + o nome sem o artigo saía "nAlterdata") */
+const NO_SISTEMA: Record<lt.SistemaDaExportacao, string> = { alterdata: 'no Alterdata', sci: 'no SCI' };
 const DESTINOS: Record<lt.SistemaDaExportacao, readonly string[]> = { alterdata: ['arquivo', 'alterdata'], sci: ['sci', 'lancamentos'] };
 
 export interface SaidaParaOSistema {
@@ -87,7 +92,7 @@ export function saidaParaOSistema(mes: lt.MesDoLancatudo, banco: string, sistema
   const mexidas = jaExportadas.map(l => l.chave).filter(k => { const d = decisoes[k]; const f = foiEm.get(k); return !!d?.em && !!f && d.em > f; });
   const nome = NOME_DO_SISTEMA[sistema];
   const mx = mexidas.length;
-  const dasMexidas = !mx ? '' : (mx === 1 ? '1 foi mexida' : mx + ' foram mexidas') + ' depois de ir e não ' + (mx === 1 ? 'vai' : 'vão') + ' de novo: acerte direto n' + nome.slice(2);
+  const dasMexidas = !mx ? '' : (mx === 1 ? '1 foi mexida' : mx + ' foram mexidas') + ' depois de ir e não ' + (mx === 1 ? 'vai' : 'vão') + ' de novo: acerte direto ' + NO_SISTEMA[sistema];
   if (!novas.length) return { novas, jaForam: n, aviso: '', motivo: 'Tudo deste mês já foi para ' + nome + quando + '.' + (dasMexidas ? ' ' + dasMexidas.charAt(0).toUpperCase() + dasMexidas.slice(1) + '.' : ''), mexidas };
   const ja = n === 1 ? '1 já foi' : n + ' já foram';
   const vao = novas.length === 1 ? 'vai só a nova' : 'vão só as ' + novas.length + ' novas';

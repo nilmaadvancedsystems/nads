@@ -13,7 +13,7 @@ import { normalizarTexto } from '../../formatos';
 import type { ConfigDoLancatudo, DecisaoDaLinha, LinhaDoRegistro, OrigemDaConta, SituacaoDaLinha, TotaisDoRegistro } from '../tipos';
 import { idDaChave } from './documento';
 import { problemaDasPartidas } from './partidas';
-import { chaveLembrada, historicoLimpo, historicoPelaRegra, regraDaLinha } from './motor';
+import { chaveLembrada, ehDaAplicacaoAutomatica, historicoLimpo, historicoPelaRegra, regraDaLinha } from './motor';
 
 /** O que o Extrator tem de um banco para o mês. */
 export interface DadosDoBanco {
@@ -125,11 +125,16 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
     const d = decisoes[chaves[i]];
     const historicoDoBanco = historicoLimpo(l.historico);
     const comp = casados.get(chaves[i]);
-    // as regras olham também o nome e o CPF/CNPJ do comprovante; o histórico do lançamento continua o do banco
-    const r = regraDaLinha(config.regras, comp ? { ...l, historico: textoParaAsRegras(l.historico, comp) } : l, p.banco);
-    const historicoBase = r ? historicoPelaRegra(r, l.historico) : historicoDoBanco;
+    // as regras olham também o nome e o CPF/CNPJ do comprovante; o histórico do lançamento continua o do banco. A da
+    // aplicação automática olha só o histórico do banco: "APLIC SERVICOS LTDA" no comprovante não é aplicação (17/12/2026)
+    const r = (comp ? regraDaLinha(config.regras.filter(x => !ehDaAplicacaoAutomatica(x)), { ...l, historico: textoParaAsRegras(l.historico, comp) }, p.banco) : null)
+      || regraDaLinha(config.regras, l, p.banco);
+    // a pessoa trocou (ou tirou) a conta da regra: o histórico e o código do histórico da regra não valem mais, volta o do
+    // banco (17/12/2026: o IOF corrigido saía com "Aplicação financeira"); com a mesma conta da regra, continuam
+    const rh = d && d.conta !== undefined && d.conta !== r?.conta ? null : r;
+    const historicoBase = rh ? historicoPelaRegra(rh, l.historico) : historicoDoBanco;
     const historico = d?.historico?.trim() || historicoBase;
-    const codHistorico = d?.codHistorico !== undefined ? d.codHistorico : r?.codHistorico || '';
+    const codHistorico = d?.codHistorico !== undefined ? d.codHistorico : rh?.codHistorico || '';
     if (d && d.conta !== undefined) return { conta: d.conta || null, nome: '', origem: d.conta ? 'pessoa' : null, historico, codHistorico };
     if (r) return { conta: r.conta, nome: '', origem: 'regra', regra: r.id, historico, codHistorico };
     const k = chaveLembrada(textoParaAprender(l.historico, comp), l.valor, p.cnpjDaEmpresa);

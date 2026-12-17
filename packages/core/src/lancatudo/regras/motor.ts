@@ -2,7 +2,8 @@
 // Regra 'historico': a expressão no histórico do banco, sem acento e sem caixa; o * é "qualquer coisa no meio"
 // ("PIX*RECEB" acha "PIX RECEBIDO JOAO"). Regra 'favorecido': todas as palavras do nome no histórico, em qualquer ordem,
 // ou os dígitos do CPF/CNPJ (com ou sem pontuação). Entre várias que casam, vale a da conta bancária antes da de todas,
-// e depois a de expressão mais longa (a mais específica).
+// depois a do favorecido (CPF/CNPJ antes do nome) antes da de texto, e depois a de expressão mais longa (a mais específica).
+// As duas da aplicação automática ficam abaixo de todas (17/12/2026).
 import { cnpjValido, cpfValido } from '../../empresas/cadastro/receita';
 import { normalizarTexto } from '../../formatos';
 import type { RegraDoLancatudo, SentidoDaRegra } from '../tipos';
@@ -44,17 +45,24 @@ const DA_TRANSACAO = new Set([
 ]);
 
 /**
+ * As palavras que também não dizem quem é (boleto, título, compe...). Ficam fora de DA_TRANSACAO para não mudar as chaves
+ * já gravadas ("nome:boleto fulano" continua): só servem para ver se sobrou um nome (17/12/2026).
+ */
+const GENERICAS = new Set(['boleto', 'boletos', 'titulo', 'titulos', 'tit', 'compe', 'efetivado', 'efetivada', 'if', 'qr', 'code', 'qrcode', 'codigo', 'barras', 'liq', 'liquidacao']);
+
+/**
  * A chave do favorecido de um histórico (para a conta aprendida): o CPF/CNPJ, quando aparece; senão as palavras sem
- * número, sem as de transação ("PIX EMIT JOAO DA SILVA 123" → "joao silva"). Sem nada que sobre, o histórico inteiro sem
- * números ("TARIFA COBRANCA"). null quando o histórico não tem nenhuma palavra.
+ * número, sem as de transação ("PIX EMIT JOAO DA SILVA 123" → "joao silva"); "TARIFA COBRANCA" fica como está. null quando
+ * não sobra nome: desde 17/12/2026 "Pix - Recebido 10.609..." ou "PAGTO BOLETO 34191..." não viram chave ("nome:pix
+ * recebido" dava a conta do primeiro cliente a todo Pix sem nome, conciliado sem revisão).
  */
 export function chaveDoFavorecido(historico: string, cnpjDaEmpresa?: string): string | null {
   const doc = documentoNoHistorico(historico, cnpjDaEmpresa);
   if (doc) return 'doc:' + doc;
   const palavras = normalizarTexto(historico).split(' ').filter(p => p && !/\d/.test(p));
   const nome = palavras.filter(p => !DA_TRANSACAO.has(p) && p.length > 1);
-  const usadas = nome.length ? nome : palavras;
-  return usadas.length ? 'nome:' + usadas.join(' ') : null;
+  if (!nome.some(p => !GENERICAS.has(p))) return null;
+  return 'nome:' + nome.join(' ');
 }
 
 /** A chave com o sentido (o mesmo favorecido pode ser cliente na entrada e fornecedor na saída). */
@@ -88,14 +96,34 @@ export function expressaoCasa(r: Pick<RegraDoLancatudo, 'tipo' | 'expressao'>, h
   return true;
 }
 
+/**
+ * As duas regras da aplicação automática (a tela grava "Aplicação automática (aplicação)" com APLIC e "(resgate)" com RESG).
+ * Casavam por pedaço de palavra em qualquer lugar e com o peso de regra do banco: pegavam "IOF S/ APLIC", "IRRF S/
+ * APLICACAO", "APLICATIVOS DELTA", "RESGATE ... CAPITALIZACAO" e ganhavam das regras da pessoa (17/12/2026).
+ */
+export function ehDaAplicacaoAutomatica(r: Pick<RegraDoLancatudo, 'tipo' | 'descricao'>): boolean {
+  return r.tipo === 'historico' && /^aplicacao automatica (aplicacao|resgate)$/.test(normalizarTexto(r.descricao || ''));
+}
+/** O que vem depois de APLIC/RESG numa palavra da operação (APLICACAO, RESGATE...); APLICATIVO não. */
+const SUFIXO_DA_OPERACAO = /^(|a|acao|acoes|ado|ada|ar|at|ate|ates|atado|atada|atar)$/;
+/** O que nunca é aplicação nem resgate, mesmo com a palavra: imposto, tarifa, rendimento, capitalização, consórcio, previdência. */
+const FORA_DA_APLICACAO = /^(iof|ir|irrf|imposto|impostos|tarifa|tarifas|tar|rend|rendimento|rendimentos|capitaliz.*|consorcio|previd.*)$/;
+function aplicacaoCasa(exp: string, historico: string): boolean {
+  const op = normalizarTexto(exp).replace(/ /g, '');
+  const palavras = normalizarTexto(historico).split(' ');
+  if (!op || palavras.some(p => FORA_DA_APLICACAO.test(p))) return false;
+  return palavras.some(p => p.startsWith(op) && SUFIXO_DA_OPERACAO.test(p.slice(op.length)));
+}
+
 /** A regra vale para a linha (expressão, sentido e conta bancária)? */
 export function regraCasa(r: RegraDoLancatudo, linha: { historico: string; valor: number }, banco: string): boolean {
   if (r.banco && r.banco !== banco) return false;
   if (!r.conta || !valeNoSentido(r.sentido, linha.valor)) return false;
+  if (ehDaAplicacaoAutomatica(r)) return aplicacaoCasa(r.expressao, linha.historico);
   return expressaoCasa(r, linha.historico);
 }
 
-/** A regra que vale para a linha: a da conta bancária antes da de todas; depois a de expressão mais longa. */
+/** A regra que vale para a linha: a da conta bancária antes da de todas; depois a do favorecido; depois a mais longa. */
 export function regraDaLinha(regras: readonly RegraDoLancatudo[], linha: { historico: string; valor: number }, banco: string): RegraDoLancatudo | null {
   let melhor: RegraDoLancatudo | null = null;
   for (const r of regras) {
@@ -105,7 +133,15 @@ export function regraDaLinha(regras: readonly RegraDoLancatudo[], linha: { histo
   return melhor;
 }
 
-const peso = (r: RegraDoLancatudo) => (r.banco ? 1000 : 0) + normalizarTexto(r.expressao).length;
+// 17/12/2026: a do favorecido (o CPF/CNPJ +500, o nome +250) ganha da de texto mais longa ("PIX EMITIDO OUTRA IF" ganhava
+// do CNPJ do fornecedor); o documento mede só os dígitos (a pontuação digitada mudava o peso); a aplicação automática
+// fica abaixo de toda regra da pessoa
+const ehDocumento = (r: RegraDoLancatudo) => r.tipo === 'favorecido' && /^[\d\s./-]+$/.test(r.expressao.trim());
+const peso = (r: RegraDoLancatudo) => {
+  if (ehDaAplicacaoAutomatica(r)) return -1;
+  if (ehDocumento(r)) return (r.banco ? 1000 : 0) + 500 + r.expressao.replace(/\D/g, '').length;
+  return (r.banco ? 1000 : 0) + (r.tipo === 'favorecido' ? 250 : 0) + normalizarTexto(r.expressao).length;
+};
 const mais = (a: RegraDoLancatudo, b: RegraDoLancatudo) => peso(a) > peso(b) || (peso(a) === peso(b) && a.criadaEm > b.criadaEm);
 
 /** O histórico do lançamento pela regra: o texto, e o do extrato depois quando a regra pede (sem texto, só o do extrato). */
@@ -118,12 +154,19 @@ export function historicoPelaRegra(r: Pick<RegraDoLancatudo, 'historico' | 'comH
 
 /**
  * A regra que a tela oferece ao "Criar regra" de uma linha: o favorecido pelo CPF/CNPJ quando o histórico tem; senão o
- * texto do histórico sem números (o que muda de um mês para o outro: documento, NSU, data), no sentido da linha.
+ * texto do histórico sem números (o que muda de um mês para o outro: documento, NSU, data), no sentido da linha. O número
+ * do meio vira * ("PIX EMIT 123456 JOAO" → "PIX EMIT*JOAO"): juntar com espaço dava uma regra que nem a própria linha
+ * pegava (17/12/2026); o das pontas só sai.
  */
 export function regraSugerida(linha: { historico: string; valor: number }, cnpjDaEmpresa?: string): Pick<RegraDoLancatudo, 'tipo' | 'expressao' | 'sentido'> {
   const sentido: SentidoDaRegra = linha.valor > 0 ? 'entrada' : 'saida';
   const doc = documentoNoHistorico(linha.historico, cnpjDaEmpresa);
   if (doc) return { tipo: 'favorecido', expressao: doc, sentido };
-  const palavras = linha.historico.toUpperCase().split(/\s+/).filter(p => p && !/\d/.test(p));
-  return { tipo: 'historico', expressao: palavras.join(' ').trim() || linha.historico.trim(), sentido };
+  const trechos: string[][] = [[]];
+  for (const p of linha.historico.toUpperCase().split(/\s+/).filter(Boolean)) {
+    if (/\d/.test(p)) { if (trechos[trechos.length - 1].length) trechos.push([]); } else trechos[trechos.length - 1].push(p);
+  }
+  // o trecho só de pontuação ("-") some na normalização: não pode virar parte do *
+  const expressao = trechos.map(t => t.join(' ')).filter(t => normalizarTexto(t)).join('*');
+  return { tipo: 'historico', expressao: expressao || linha.historico.trim(), sentido };
 }

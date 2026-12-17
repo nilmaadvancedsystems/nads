@@ -13,7 +13,7 @@ import { BotaoImportarNoAlterdata } from '../../../../comum/BotaoImportarNoAlter
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { useBaixarParaOSci } from '../../../../comum/useBaixarParaOSci';
 import { TituloDoTopo } from '../../../../comum/topo';
-import { CarregandoInfinito, InfinitoAnimado, LogoInfinitus } from './LogoInfinitus';
+import { CarregandoInfinito, LogoInfinitus } from './LogoInfinitus';
 import { usePainelDoInfinitus } from './usePainelDoInfinitus';
 import { ComprovantesDoMes } from './ComprovantesDoMes';
 import { ExtratoDoMes } from './ExtratoDoMes';
@@ -112,7 +112,8 @@ function ListaDeEmpresas({ entrada }: { entrada: Entrada }) {
 }
 
 function EmpresaAberta({ empresa, entrada, minimum, secao, setSecao }: { empresa: EmpresaDoLancatudo; entrada: Entrada; minimum?: LigacaoComOMinimum; secao: SecaoDoExtratudo; setSecao: (s: SecaoDoExtratudo) => void }) {
-  // o Atualizar (19/11/2026: "atualizar o balancete, ele vai chamar o alterdata do servidor"): o razão do mês pelo robô
+  // o razão do mês que o robô do Alterdata do servidor já trouxe (19/11/2026); o botão Atualizar saiu da barra em 17/12/2026
+  // (pedido do dono), mas o razão do último pedido pronto continua entrando no Registro
   const servidor = useRazaoDoServidor(empresa.codigo, empresa.nome, entrada.competencia);
   const vm = useRegistroDoLancatudo(empresa, entrada.competencia, entrada.banco, servidor.lancamentos, minimum?.plano ?? null, minimum?.planoSci ?? null);
   const { aviso } = useRetorno();
@@ -182,7 +183,7 @@ function EmpresaAberta({ empresa, entrada, minimum, secao, setSecao }: { empresa
         <div className="lt-miolo">
           {/* o carregando do Infinitus é o infinito (16/12/2026: "todas as telas de loading desse módulo vão carregar no símbolo do infinito") */}
           {!vm.pronto && <CarregandoInfinito />}
-          {secao === 'registro' && <Lancamentos vm={vm} irParaOMes={entrada.setCompetencia} abrirExtrato={() => setSecao('extrato')} verComprovante={comp.ver} servidor={servidor} soSci={!!minimum} />}
+          {secao === 'registro' && <Lancamentos vm={vm} irParaOMes={entrada.setCompetencia} abrirExtrato={() => setSecao('extrato')} verComprovante={comp.ver} soSci={!!minimum} />}
           {secao === 'extrato' && <ExtratoLimpo vm={vm} marcada={linhaMarcada} importar={<><h4 className="lt-importar-titulo">Importar e conferir · {vm.rotuloDoMes.toLowerCase()}</h4><ExtratoDoMes empresa={empresa} competencia={vm.competencia} /></>} />}
           {secao === 'comprovantes' && <div className="card lt-pagina-cartao"><div className="card-head" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><h3 style={{ marginRight: 'auto' }}>Comprovantes de {vm.rotuloDoMes.toLowerCase()} · {vm.banco.nome}{vm.banco.conta ? ' ' + vm.banco.conta : ''}</h3>
             {dev && <button type="button" className="btn btn-outline" disabled={!vm.linhas.length} title={vm.linhas.length ? 'Comprovantes fictícios, um para cada linha do extrato' : 'Sem extrato neste mês'}
@@ -224,7 +225,7 @@ function ContaDoBanco({ vm, rotulo }: { vm: Vm; rotulo: string }) {
  * soSci: o Extratudo dentro do minimum (25/11/2026: "atualiza alterdata numa aplicacao so pro sci?"; "remove alterdata e coloca so
  * sci"): sem o Atualizar do Alterdata, sem a planilha e o .xls do Alterdata; a saída é só a planilha do SCI.
  */
-function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, soSci }: { vm: Vm; irParaOMes: (competencia: string) => void; abrirExtrato: () => void; verComprovante: (c: NonNullable<Linha['comprovante']>) => void; servidor: ReturnType<typeof useRazaoDoServidor>; soSci: boolean }) {
+function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, soSci }: { vm: Vm; irParaOMes: (competencia: string) => void; abrirExtrato: () => void; verComprovante: (c: NonNullable<Linha['comprovante']>) => void; soSci: boolean }) {
   const t = vm.totais;
   // só as linhas que ainda não foram ao SCI, com o participante de cada lançamento e o plano do SCI (17/12/2026, F2 e F3)
   const paraOSci = useBaixarParaOSci(vm.empresa.nome, 'extratudo', vm.planilhaParaOSci, (n, prontos) => vm.registrarSaida('sci', n, undefined, prontos), vm.planoSci);
@@ -254,15 +255,10 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, s
   return (
     <>
       {/* só os botões (16/12/2026: "nao irei querer esses dados, apenas os dois botoes para limpar a interface"): os totais
-          seguem no rodapé da tabela e as contagens nos filtros; o texto do robô só aparece quando ele tem o que dizer */}
+          seguem no rodapé da tabela e as contagens nos filtros */}
       <div className="lt-acoes">
           <div className="lt-acoes-botoes" data-tut="lt-exportar">
-            {servidor.disponivel && !soSci && (
-              <button type="button" className="btn btn-outline lt-atualizar" disabled={servidor.andando} onClick={servidor.atualizar}
-                title="Pede ao robô do Alterdata do servidor o razão e o balancete do mês: o que já está lançado no Alterdata fica em Fora">
-                {servidor.andando ? <InfinitoAnimado /> : <Icone nome="repeat" />}Atualizar do Alterdata
-              </button>
-            )}
+            {/* sem o Atualizar do Alterdata e o texto do robô (17/12/2026, pedido do dono); a planilha do Alterdata só com o ícone do Excel */}
             {soSci ? (
               <button type="button" className="btn btn-secondary" disabled={!!vm.motivoSemSci || paraOSci.ocupado} onClick={paraOSci.baixar}
                 title={vm.motivoSemSci || (vm.avisoDoSci ? 'Só as novas: ' + vm.avisoDoSci : 'A planilha que o SCI importa (Lançamentos contábeis via planilha)')}>
@@ -271,7 +267,7 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, s
             ) : (
               <BotaoImportarNoAlterdata codigo={vm.empresa.codigo} empresa={vm.empresa.nome} lote={vm.lote} origem="lancatudo" planilha={vm.planilhaParaOAlterdata}
                 disabled={!!vm.motivoSemAlterdata} motivo={vm.motivoSemAlterdata} quem={vm.quem} baixar={vm.baixarArquivo} aoConcluir={vm.registrarSaida}
-                planilhaDoSci={vm.planilhaParaOSci} planoSci={vm.planoSci} motivoSci={vm.motivoSemSci} />
+                planilhaDoSci={vm.planilhaParaOSci} planoSci={vm.planoSci} motivoSci={vm.motivoSemSci} soIcone />
             )}
             <MenuSuspenso rotulo="Ações" className="btn btn-primary" titulo="Ações" direita flutuante largura={340} itens={[
               // o .xls de 10 colunas é o do Alterdata: no minimum, não
@@ -295,7 +291,6 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, s
               { rotulo: 'Selecionar os não conciliados', icone: 'alert', onClick: vm.marcarRevisar },
             ]} />
           </div>
-          {servidor.texto && !soSci && <small className={'lt-acoes-nota' + (servidor.comErro ? ' lt-nota-erro' : '')}>{servidor.texto}</small>}
           {/* a última exportação deste banco no mês (17/12/2026): quem, quando, quantos e para onde */}
           {vm.ultimaExportacao && <small className="lt-acoes-nota">{vm.ultimaExportacao}</small>}
           {/* o que a próxima exportação leva (17/12/2026, F2): só as novas, ou nada quando tudo já foi */}

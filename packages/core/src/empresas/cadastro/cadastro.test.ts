@@ -6,6 +6,7 @@ import {
   lerPlanilhaDoPlano, linhasDoTexto, registrarPlano, planoDoBalancete, planoDoDocumento, pontoDePartida, primeiroBancoDoCadastro, reabrirConta, salvarConta, textoDoArquivo,
   type PlanoDeContas,
 } from '.';
+import { linhasDoPlano } from '../../lancatudo/regras/plano';
 
 const AGORA = new Date('2026-09-30T12:00:00Z');
 const vazio = () => cadastroVazio('FITO', 292);
@@ -210,6 +211,26 @@ describe('plano de contas', () => {
     expect(r.contas.map(c => [c.codigo, c.grupo, !!c.sintetica])).toEqual([
       ['1', 'Ativo', true], ['100', 'Ativo', true], ['10503', 'Ativo', false], ['3', 'Receita', true], ['97304', 'Receita', false],
     ]);
+  });
+
+  it('sem classificação, guarda o nível do recuo (17/12/2026)', () => {
+    const rows = [
+      ['ATIVO [1]'], ['      CIRCULANTE [2]'], ['            CAIXA [3]'], ['                  Caixa geral [4]'],
+      ['            BANCOS [5]'], ['                  Banco X [6]'], ['PASSIVO [7]'], ['      Fornecedor [8]'],
+    ];
+    const r = lerPlanoDeContas(rows);
+    expect(r.contas.map(c => [c.codigo, c.nivel])).toEqual([['1', 1], ['2', 2], ['3', 3], ['4', 4], ['5', 3], ['6', 4], ['7', 1], ['8', 2]]);
+  });
+
+  it('PC-5 (17/12/2026): o nível volta na leitura do banco e a árvore usa', () => {
+    const rows = [['ATIVO [1]'], ['      Caixa [2]'], ['      Banco [3]'], ['PASSIVO [4]'], ['      Fornecedor [5]']];
+    const gravado = { contas: lerPlanoDeContas(rows).contas.map(c => ({ ...c })) };
+    const lido = planoDoDocumento(gravado)!;
+    expect(lido.contas.map(c => c.nivel)).toEqual([1, 2, 2, 1, 2]);
+    expect(linhasDoPlano(lido.contas).filter(l => l.nivel === 1).map(l => l.codigo)).toEqual(['1', '4']);
+    // o nível que não é inteiro ≥ 1 não entra
+    const ruim = planoDoDocumento({ contas: [{ codigo: '1', nome: 'A', nivel: 0 }, { codigo: '2', nome: 'B', nivel: 1.5 }, { codigo: '3', nome: 'C', nivel: '2' }] })!;
+    expect(ruim.contas.map(c => c.nivel)).toEqual([undefined, undefined, undefined]);
   });
 
   it('lê uma tabela com cabeçalho (classificação diz quem é sintética)', () => {

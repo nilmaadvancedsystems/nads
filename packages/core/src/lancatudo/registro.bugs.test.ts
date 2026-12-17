@@ -42,21 +42,27 @@ describe('X1: a contrapartida não pode ser a conta do próprio banco', () => {
 
 describe('B5: com o CPF/CNPJ no comprovante, não vale a conta lembrada pelo histórico do banco', () => {
   const comp: ComprovanteDoLancatudo = { id: 'c1', nome: 'pix.pdf', data: '2026-09-05', valor: 125000, favorecido: 'OUTRO FORNECEDOR LTDA', documento: '55666777000181', tipo: 'pix', em: '', por: 'Ana' };
-  // a conta de outro fornecedor, aprendida quando o histórico genérico ainda não tinha comprovante
-  const config = lembrar(configVazia(), chaveLembrada('PIX EMITIDO OUTRA IF', -1)!, '21101');
+  // a conta de outro fornecedor, aprendida pelo nome no histórico do banco ainda sem comprovante; o histórico só com palavras
+  // de transação ("PIX EMITIDO OUTRA IF") não vira mais chave (17/12/2026)
+  const comNome = { ...base, dados: { ...dados, extrato: [{ ...dados.extrato[0], historico: 'PIX EMITIDO OUTRA IF LOJA ALFA' }] } };
+  const config = lembrar(configVazia(), chaveLembrada('PIX EMITIDO OUTRA IF LOJA ALFA', -1)!, '21101');
+
+  it('o histórico genérico não tem conta lembrada', () => {
+    expect(chaveLembrada('PIX EMITIDO OUTRA IF', -1)).toBeNull();
+  });
 
   it('o CNPJ que o nads não conhece: a linha fica sem conta', () => {
-    const [l] = montarRegistro({ ...base, config, comprovantes: [comp] });
+    const [l] = montarRegistro({ ...comNome, config, comprovantes: [comp] });
     expect([l.conta, l.origem, l.situacao]).toEqual([null, null, 'pendente']);
   });
 
   it('comprovante sem CPF/CNPJ continua usando o histórico do banco', () => {
-    const [l] = montarRegistro({ ...base, config, comprovantes: [{ ...comp, documento: '' }] });
+    const [l] = montarRegistro({ ...comNome, config, comprovantes: [{ ...comp, documento: '' }] });
     expect([l.conta, l.origem, l.situacao]).toEqual(['21101', 'lembrada', 'conciliada']);
   });
 
   it('sem comprovante, o histórico do banco vale', () => {
-    const [l] = montarRegistro({ ...base, config });
+    const [l] = montarRegistro({ ...comNome, config });
     expect([l.conta, l.origem]).toEqual(['21101', 'lembrada']);
   });
 });

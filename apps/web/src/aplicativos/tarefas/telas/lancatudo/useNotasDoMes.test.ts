@@ -1,0 +1,72 @@
+// As notas do mês e a escolha da nota na janela do lançamento (17/12/2026, revisão: NB-01, 02, 03, 04, 06 e 07). Dados de mentira.
+import { describe, expect, it } from 'vitest';
+import type { NotaDeTeste } from './SecoesDoExtratudo';
+import { daNotaDoSieg, escolhasDaLinha, juntarNotas, problemasDaEscolha, type PagamentoDaParcela } from './useNotasDoMes';
+
+const CHAVE = '31261211222333000181550010000001231000001234';
+const parcelas = (n: number, valor: number) => Array.from({ length: n }, (_, i) => ({ n: i + 1, vencimento: '2026-11-' + String(5 + i * 10).padStart(2, '0'), valor, casa: null }));
+const compra = (numero: string, mais: Partial<NotaDeTeste> = {}): NotaDeTeste => ({
+  numero, tipo: 'Compra', modelo: 'NF-e 55', empresa: 'FORNECEDOR TESTE', cnpj: '99888777000166', emissao: '2026-11-01', total: 150000, parcelas: parcelas(3, 50000), ...mais,
+});
+const AQUI = { competencia: '2026-11', banco: 'b1' };
+const fmt = { onde: (p: PagamentoDaParcela) => p.competencia + '/' + p.banco + '/' + p.linha, valor: (c: number) => (c / 100).toFixed(2) };
+
+describe('daNotaDoSieg', () => {
+  const sieg = (entrada?: boolean) => ({ tipo: 'NF-e' as const, chave: CHAVE, numero: '123', serie: '1', data: '10/11/2026', emitente: { doc: '11222333000181', nome: 'A' }, destinatario: { doc: '99888777000166', nome: 'B' }, valor: 10, entrada });
+  it('NB-04: a emitida de entrada (tpNF 0) é compra; a recebida de entrada é venda', () => {
+    expect(daNotaDoSieg(sieg(true), true).tipo).toBe('Compra');
+    expect(daNotaDoSieg(sieg(true), true).cnpj).toBe('99888777000166');
+    expect(daNotaDoSieg(sieg(true), false).tipo).toBe('Venda');
+    expect(daNotaDoSieg(sieg(), true).tipo).toBe('Venda');
+  });
+});
+
+describe('juntarNotas', () => {
+  it('NB-03: a do XML fica com a chave da do SIEG (e com as parcelas do XML)', () => {
+    const doXml = compra('123');
+    const doSieg = { ...compra('0123', { chave: CHAVE }), parcelas: parcelas(1, 150000) };
+    const r = juntarNotas([doXml], [doSieg]);
+    expect(r).toHaveLength(1);
+    expect(r[0].chave).toBe(CHAVE);
+    expect(r[0].parcelas).toHaveLength(3);
+  });
+  it('a venda e a compra de mesmo número e CNPJ são notas diferentes', () => {
+    expect(juntarNotas([], [compra('5'), compra('5', { tipo: 'Venda' })])).toHaveLength(2);
+  });
+});
+
+describe('a escolha da nota na linha', () => {
+  const l = { chave: 'l2', valor: -50000, data: '2026-11-15' };
+  const nota = compra('123', { chave: CHAVE });
+  // a 1/3 já está na linha l1 do mesmo mês e conta
+  const outras = (x: { nota: NotaDeTeste; parcela: { n: number } }): PagamentoDaParcela[] => (x.parcela.n === 1 ? [{ competencia: '2026-11', banco: 'b1', linha: 'l1' }] : []);
+
+  it('NB-07: na janela grande e na busca aparecem todas as parcelas da nota, a já paga por último', () => {
+    const grande = escolhasDaLinha([nota], l, { busca: '', folga: 5, outras }).listaGrande;
+    expect(grande.map(x => x.parcela.n)).toEqual([2, 3, 1]);
+    const busca = escolhasDaLinha([nota], l, { busca: '123', folga: 5, outras });
+    expect(busca.lista.map(x => x.parcela.n)).toEqual([2, 3, 1]);
+    expect(busca.listaGrande.map(x => x.parcela.n)).toEqual([2, 3, 1]);
+    // as sugeridas, sem a já paga, uma por nota
+    expect(escolhasDaLinha([nota], l, { busca: '', folga: 5, outras }).lista.map(x => x.parcela.n)).toEqual([2]);
+  });
+
+  it('NB-01: a parcela já em outra linha do mês pede confirmação e avisa que sai de lá', () => {
+    const p = problemasDaEscolha({ nota, parcela: nota.parcelas[0] }, l, 5, outras({ parcela: { n: 1 } } as never), AQUI, fmt);
+    expect(p.join(' ')).toMatch(/2026-11\/b1\/l1.*tira de lá/);
+    expect(problemasDaEscolha({ nota, parcela: nota.parcelas[1] }, l, 5, [], AQUI, fmt)).toEqual([]);
+  });
+
+  it('NB-02: a parcela paga em outro mês ou outra conta avisa da baixa em dobro', () => {
+    const p = problemasDaEscolha({ nota, parcela: nota.parcelas[0] }, l, 5, [{ competencia: '2026-10', banco: 'b1', linha: 'x' }], AQUI, fmt);
+    expect(p.join(' ')).toMatch(/duas baixas/);
+  });
+
+  it('NB-06: o sentido trocado e o pagamento em parte pedem confirmação', () => {
+    expect(problemasDaEscolha({ nota, parcela: nota.parcelas[1] }, { ...l, valor: 50000 }, 5, [], AQUI, fmt).join(' ')).toMatch(/entrada no banco/);
+    expect(problemasDaEscolha({ nota, parcela: nota.parcelas[1] }, { ...l, valor: -30000 }, 5, [], AQUI, fmt).join(' ')).toMatch(/em parte/);
+    expect(problemasDaEscolha({ nota, parcela: nota.parcelas[1] }, { ...l, valor: -90000 }, 5, [], AQUI, fmt).join(' ')).toMatch(/a mais/);
+    // com juros dentro da folga, nada
+    expect(problemasDaEscolha({ nota, parcela: nota.parcelas[1] }, { ...l, valor: -51000 }, 5, [], AQUI, fmt)).toEqual([]);
+  });
+});

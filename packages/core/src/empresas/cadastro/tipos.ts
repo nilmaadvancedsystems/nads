@@ -43,6 +43,8 @@ export interface ContaDoPlano {
   sintetica?: boolean;
   /** posição no plano */
   ordem: number;
+  /** o nível lido do recuo na importação (1 = grupo de cima); só nos planos sem classificação (17/12/2026) */
+  nivel?: number;
 }
 
 export interface PlanoDeContas {

@@ -16,7 +16,11 @@ function lembrar(k: string, v: string) { try { localStorage.setItem(k, v); } cat
  * participantes (opcional, 17/12/2026, F3 do Infinitus): o CNPJ/CPF de cada lançamento, na ordem em que estão no .xls (as linhas
  * com conta ou valor, sem as vazias do começo); vai na conta que pede participante no plano do SCI. Sem ela, como antes.
  */
-export interface PlanilhaDaTela { bytes: Uint8Array; linhas: number; participantes?: readonly (string | null | undefined)[] }
+export interface PlanilhaDaTela {
+  bytes: Uint8Array; linhas: number; participantes?: readonly (string | null | undefined)[];
+  /** quantos lançamentos cada linha da tela tem, na ordem do .xls (17/12/2026, N6c): a linha sai inteira ou não sai; sem ele, como antes */
+  grupos?: readonly number[];
+}
 
 /**
  * aoConcluir (opcional, 17/12/2026): chamado depois de a planilha do SCI ser baixada, com quantos lançamentos foram na aba Importar
@@ -56,7 +60,7 @@ export function useBaixarParaOSci(empresa: string, origem: string, planilha: () 
         botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Baixar', valor: true, variante: 'btn-primary' }],
       });
       if (!ok) return;
-      const op = { cnpjEmpresa: valores.cnpj, historicoPadrao: valores.historico, planoSci: planoSci || null, participantes: pl.participantes, cnpjDoCadastro: doCadastro || cnpj };
+      const op = { cnpjEmpresa: valores.cnpj, historicoPadrao: valores.historico, planoSci: planoSci || null, participantes: pl.participantes, grupos: pl.grupos, cnpjDoCadastro: doCadastro || cnpj };
       const r = sci.planilhaDoSciDaTela(pl.bytes, origem, op);
       if (!r.resumo.total) return aviso({ tom: 'erro', titulo: 'Nenhum lançamento pronto para o SCI', texto: 'Não achei lançamentos na planilha desta tela.' });
       if (!r.resumo.prontos) {

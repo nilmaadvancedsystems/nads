@@ -3,7 +3,7 @@
 // barra da página Alterdata da empresa) e o que o Alterdata respondeu. O último pedido de cada lugar fica lembrado neste
 // navegador (a pessoa volta e vê se importou).
 import type { sci } from '@nads/core';
-import { Icone, MenuSuspenso, useRetorno } from '@nads/ui';
+import { Icone, LogoExcel, MenuSuspenso, useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { roboDePcDoUsuario } from '../aplicativos/tarefas/dados/notasDoFiscal.firestore';
 import { marcarPedidoFeito, useConexaoDoRobo } from '../aplicativos/tarefas/dados/useConexaoDoRobo';
@@ -48,7 +48,14 @@ export interface PropsImportarNoAlterdata {
    * dos lançamentos que foram para a aba Importar (17/12/2026): a tela registra só as linhas que foram inteiras.
    */
   aoConcluir?: (destino: 'alterdata' | 'sci', lancamentos: number, chaves?: readonly string[], indicesDoSci?: readonly number[]) => void;
+  /**
+   * opcional (17/12/2026, pedido do dono para o Infinitus): o botão do baixar só com o ícone do Excel, sem o texto; o nome vai no
+   * title e no leitor de tela, e o motivo quando está desligado. O menu que ele abre é o mesmo. Sem ele, como sempre.
+   */
+  soIcone?: boolean;
 }
+
+const BAIXAR_PARA_O_ALTERDATA = 'Baixar a planilha para importar no Alterdata';
 
 const chave = (p: PropsImportarNoAlterdata) => 'importarAlterdata|' + p.origem + '|' + p.codigo + '|' + p.lote;
 function lembrado(k: string): string { try { return localStorage.getItem(k) || ''; } catch { return ''; } }
@@ -92,6 +99,13 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
   const desligado = IMPORTAR_DESLIGADO || p.disabled || semCodigo || andando || mandando;
   const titulo = IMPORTAR_DESLIGADO ? MOTIVO_DESLIGADO : semCodigo ? 'A empresa não tem o código do Alterdata' : p.disabled ? p.motivo : andando ? 'O robô está importando' : (roboDePcDoUsuario() ? 'O robô do seu PC (' + roboDePcDoUsuario()!.rotulo + ') importa' : 'O robô do servidor importa') + ' estes lançamentos no Alterdata Contábil, no lote "MOVIMENTO" do ano, já existente';
 
+  // o rótulo do botão do baixar: o ícone com o texto, ou só o do Excel (soIcone, 17/12/2026)
+  const rotuloDoBaixar = (texto: string) => (p.soIcone
+    ? <><LogoExcel /><span className="sr-only">{BAIXAR_PARA_O_ALTERDATA}</span></>
+    : <><Icone nome="download" width={16} height={16} />{texto}</>);
+  const classeDoBaixar = p.soIcone ? 'icon-btn' : 'btn btn-secondary';
+  const dicaDoBaixar = (outra: string) => (p.disabled ? p.motivo : p.soIcone ? BAIXAR_PARA_O_ALTERDATA : outra);
+
   async function importar() {
     const pl = p.planilha();
     if (!pl || !pl.linhas || !p.codigo) return;
@@ -132,8 +146,8 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
     if (paraOSci.ligado) {
       const baixar = p.baixar;
       return (
-        <MenuSuspenso rotulo={<><Icone nome="download" width={16} height={16} />Baixar a planilha</>} className="btn btn-secondary" flutuante direita largura={290}
-          dica={p.disabled ? p.motivo : 'Para o Alterdata ou para o SCI'}
+        <MenuSuspenso rotulo={rotuloDoBaixar('Baixar a planilha')} className={classeDoBaixar} semSeta={p.soIcone} flutuante direita largura={290}
+          dica={dicaDoBaixar('Para o Alterdata ou para o SCI')}
           conteudo={fechar => (
             <>
               <button type="button" className="popover-item" role="menuitem" disabled={p.disabled} title={p.disabled ? p.motivo : undefined} onClick={() => { fechar(); baixar(); }}>
@@ -149,8 +163,8 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
       );
     }
     return (
-      <button type="button" className="btn btn-secondary" disabled={p.disabled} title={p.disabled ? p.motivo : 'Baixar a planilha para importar no Alterdata'} onClick={p.baixar}>
-        <Icone nome="download" width={16} height={16} />Baixar a planilha
+      <button type="button" className={classeDoBaixar} disabled={p.disabled} title={p.disabled ? p.motivo : BAIXAR_PARA_O_ALTERDATA} onClick={p.baixar}>
+        {rotuloDoBaixar('Baixar a planilha')}
       </button>
     );
   }
@@ -162,8 +176,8 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
         {mandando || andando ? (
           <button type="button" className="btn btn-secondary" disabled aria-busy="true"><span className="btn-spinner" />Importando no Alterdata</button>
         ) : (
-          <MenuSuspenso rotulo={<><Icone nome="download" width={16} height={16} />Lançamentos</>} className="btn btn-secondary" flutuante direita largura={290}
-            dica={p.disabled ? p.motivo : 'Importar no Alterdata daqui ou baixar a planilha'}
+          <MenuSuspenso rotulo={rotuloDoBaixar('Lançamentos')} className={classeDoBaixar} semSeta={p.soIcone} flutuante direita largura={290}
+            dica={dicaDoBaixar('Importar no Alterdata daqui ou baixar a planilha')}
             conteudo={fechar => (
               <>
                 <button type="button" className="popover-item" role="menuitem" disabled={desligado} title={titulo} onClick={() => { fechar(); void importar(); }}>

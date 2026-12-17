@@ -110,46 +110,66 @@ export function planilhaDaConferencia(linhas: readonly LinhaDoRegistro[], plano:
   return new Uint8Array(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer);
 }
 
+// As abas das baixas. O CT-e (17/12/2026, NB-04) em abas próprias: não é NF-e
+const ABAS_DAS_BAIXAS: { nome: string; cabe: (n: NotaAssociada) => boolean }[] = [
+  { nome: 'NF-e entrada', cabe: n => n.tipo === 'Compra' && n.modelo !== 'CT-e' }, { nome: 'NF-e saida', cabe: n => n.tipo === 'Venda' && n.modelo !== 'CT-e' },
+  { nome: 'NFS-e tomado', cabe: n => n.tipo === 'Serviço tomado' }, { nome: 'NFS-e prestado', cabe: n => n.tipo === 'Serviço prestado' },
+  { nome: 'CT-e tomado', cabe: n => n.tipo === 'Compra' && n.modelo === 'CT-e' }, { nome: 'CT-e prestado', cabe: n => n.tipo === 'Venda' && n.modelo === 'CT-e' },
+];
+/**
+ * A nota da linha que vira baixa (17/12/2026, NB-08): a linha Fora (ignorada) não entra, mesmo com a nota gravada; a No razão entra
+ * (pedido do dono em 16/12). Só as notas de uma das abas, para o número do menu bater com a planilha.
+ */
+function notaDaBaixa(l: LinhaDoRegistro, notas: Readonly<Record<string, NotaAssociada>>): NotaAssociada | null {
+  const n = notas[l.chave];
+  return n && l.situacao !== 'ignorada' && ABAS_DAS_BAIXAS.some(a => a.cabe(n)) ? n : null;
+}
+
 /**
  * As baixas das notas (17/12/2026, como o Mister: "Exportar baixa NF-e entrada/saída, NFS-e tomado/prestado"): cada parcela paga
  * no mês, pela nota associada à linha do extrato — o dia do pagamento, a nota, o lado, a empresa, o valor da parcela e o que o banco
  * pagou, com os juros, a multa, o desconto e a tarifa das partidas e as retenções da NFS-e. Uma aba por tipo de baixa.
+ * A diferença e a observação no fim (17/12/2026, NB-06): a parcela paga em parte e a nota no sentido contrário do banco não saem
+ * como baixa normal sem aviso.
  */
 export function planilhaDasBaixas(linhas: readonly LinhaDoRegistro[], notas: Readonly<Record<string, NotaAssociada>>): Uint8Array {
   const reais = (c: number) => Math.round(c) / 100;
-  const ABAS: { nome: string; tipos: string[] }[] = [
-    { nome: 'NF-e entrada', tipos: ['Compra'] }, { nome: 'NF-e saida', tipos: ['Venda'] },
-    { nome: 'NFS-e tomado', tipos: ['Serviço tomado'] }, { nome: 'NFS-e prestado', tipos: ['Serviço prestado'] },
-  ];
   const wb = XLSX.utils.book_new();
-  const cabeca = ['Pagamento', 'Nota', 'Modelo', 'Parcela', 'Vencimento', 'CNPJ/CPF', 'Empresa', 'Valor da parcela', 'Pago no banco', 'Juros', 'Multa', 'Desconto', 'Tarifa', 'Retenções', 'Histórico do banco'];
-  for (const aba of ABAS) {
+  const cabeca = ['Pagamento', 'Nota', 'Modelo', 'Parcela', 'Vencimento', 'CNPJ/CPF', 'Empresa', 'Valor da parcela', 'Pago no banco', 'Juros', 'Multa', 'Desconto', 'Tarifa', 'Retenções', 'Histórico do banco', 'Diferença', 'Observação'];
+  for (const aba of ABAS_DAS_BAIXAS) {
     const aoa: (string | number)[][] = [cabeca];
     for (const l of linhas) {
-      const n = notas[l.chave];
-      if (!n || !aba.tipos.includes(n.tipo)) continue;
+      const n = notaDaBaixa(l, notas);
+      if (!n || !aba.cabe(n)) continue;
       const da = (t: string) => reais((l.partidas || []).filter(p => p.tipo === t).reduce((x, p) => x + p.valor, 0)) || '';
+      // o que o banco devia pagar: a parcela, sem as retenções quando a nota é de uma parcela só (como a tela casa)
+      const liquido = n.valor - (n.parcelas === 1 ? (n.retencoes || []).reduce((x, r) => x + r.valor, 0) : 0);
+      const diferenca = Math.abs(l.valor) - liquido;
+      const entra = n.tipo === 'Venda' || n.tipo === 'Serviço prestado';
+      const obs = entra !== l.valor > 0 ? 'Sentido trocado: a nota é de ' + (entra ? 'recebimento' : 'pagamento') + ' e o banco ' + (l.valor > 0 ? 'recebeu' : 'pagou') + '; confira'
+        : diferenca < 0 ? 'Paga em parte: falta ' + reais(-diferenca).toFixed(2).replace('.', ',') : '';
       aoa.push([
         l.data.split('-').reverse().join('/'), n.numero, n.modelo, n.parcela + '/' + n.parcelas, n.vencimento.split('-').reverse().join('/'), n.cnpj, n.empresa,
         reais(n.valor), reais(Math.abs(l.valor)), da('juros'), da('multa'), da('desconto'), da('tarifa'),
         (n.retencoes || []).map(r => r.imposto + ' ' + reais(r.valor).toFixed(2).replace('.', ',')).join(' · '), l.historicoDoBanco,
+        reais(diferenca), obs,
       ]);
     }
     if (aoa.length === 1) continue;
     const ws = XLSX.utils.aoa_to_sheet(aoa);
-    for (let r = 1; r < aoa.length; r++) for (const col of [7, 8, 9, 10, 11, 12]) {
+    for (let r = 1; r < aoa.length; r++) for (const col of [7, 8, 9, 10, 11, 12, 15]) {
       const cel = ws[XLSX.utils.encode_cell({ r, c: col })];
       if (cel && typeof cel.v === 'number') cel.z = '#,##0.00';
     }
-    ws['!cols'] = [{ wch: 11 }, { wch: 10 }, { wch: 9 }, { wch: 8 }, { wch: 11 }, { wch: 16 }, { wch: 40 }, { wch: 14 }, { wch: 14 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 28 }, { wch: 50 }];
+    ws['!cols'] = [{ wch: 11 }, { wch: 10 }, { wch: 9 }, { wch: 8 }, { wch: 11 }, { wch: 16 }, { wch: 40 }, { wch: 14 }, { wch: 14 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 28 }, { wch: 50 }, { wch: 12 }, { wch: 40 }];
     XLSX.utils.book_append_sheet(wb, ws, aba.nome);
   }
   if (!wb.SheetNames.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([cabeca]), 'Sem baixas');
   return new Uint8Array(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer);
 }
 
-/** Quantas baixas há no mês (as linhas com nota associada). */
-export const quantasBaixas = (linhas: readonly LinhaDoRegistro[], notas: Readonly<Record<string, NotaAssociada>>) => linhas.filter(l => !!notas[l.chave]).length;
+/** Quantas baixas há no mês: as linhas com nota que entram na planilha (sem as Fora, 17/12/2026). */
+export const quantasBaixas = (linhas: readonly LinhaDoRegistro[], notas: Readonly<Record<string, NotaAssociada>>) => linhas.filter(l => !!notaDaBaixa(l, notas)).length;
 
 export const TIPO_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 

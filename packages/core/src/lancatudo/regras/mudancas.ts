@@ -254,16 +254,65 @@ export function notaDaLinha(m: MesDoLancatudo, banco: string, chave: string): No
   return m.notas?.[banco]?.[chave] || null;
 }
 
-/** Associa a nota à linha (troca a que havia); null tira. */
-export function associarNota(m: MesDoLancatudo, banco: string, chave: string, nota: NotaAssociada | null): MesDoLancatudo {
-  const doBanco = { ...(m.notas?.[banco] || {}) };
-  if (nota) doBanco[chave] = nota; else delete doBanco[chave];
-  return { ...m, notas: { ...(m.notas || {}), [banco]: doBanco } };
+/**
+ * A mesma nota (17/12/2026, NB-03): pela chave de acesso quando as duas têm a de 44 dígitos; senão pelo número (sem os zeros à
+ * esquerda) e o CNPJ/CPF. A nota do XML pode vir sem a chave e a gravada antes pode ser 'número|CNPJ': as duas são a mesma.
+ */
+export function mesmaNota(a: { chave?: string; numero: string; cnpj: string }, b: { chave?: string; numero: string; cnpj: string }): boolean {
+  const de44 = (c?: string) => !!c && /^\d{44}$/.test(c);
+  if (de44(a.chave) && de44(b.chave)) return a.chave === b.chave;
+  const num = (n: string) => n.trim().replace(/^0+(?=.)/, '');
+  return num(a.numero) === num(b.numero) && a.cnpj.replace(/\D/g, '') === b.cnpj.replace(/\D/g, '');
 }
 
-/** As linhas de cada nota já associada (a chave da nota + a parcela → a chave da linha): para marcar a nota como "paga". */
+/**
+ * Associa a nota à linha (troca a que havia); null tira. A parcela fica numa linha só (17/12/2026, NB-01: a mesma parcela em duas
+ * linhas saía em duas baixas): associar numa linha tira a mesma parcela de qualquer outra linha do mês, de qualquer conta.
+ */
+export function associarNota(m: MesDoLancatudo, banco: string, chave: string, nota: NotaAssociada | null): MesDoLancatudo {
+  const notas: Record<string, Record<string, NotaAssociada>> = {};
+  for (const [b, linhas] of Object.entries(m.notas || {})) {
+    notas[b] = {};
+    for (const [l, n] of Object.entries(linhas)) {
+      if (nota && n.parcela === nota.parcela && mesmaNota(n, nota) && !(b === banco && l === chave)) continue;
+      notas[b][l] = n;
+    }
+  }
+  const doBanco = notas[banco] || {};
+  if (nota) doBanco[chave] = nota; else delete doBanco[chave];
+  notas[banco] = doBanco;
+  return { ...m, notas };
+}
+
+/**
+ * As linhas de cada nota já associada (a chave da nota + a parcela → a chave da linha): para marcar a nota como "paga". Também pelo
+ * número e CNPJ (17/12/2026, NB-03): a nota do XML sem a chave acha a associação gravada com a chave do SIEG.
+ */
 export function linhasDasNotas(m: MesDoLancatudo, banco: string): Map<string, string> {
   const r = new Map<string, string>();
-  for (const [linha, n] of Object.entries(m.notas?.[banco] || {})) r.set(n.chave + '|' + n.parcela, linha);
+  for (const [linha, n] of Object.entries(m.notas?.[banco] || {})) {
+    r.set(n.chave + '|' + n.parcela, linha);
+    const pelaNumero = n.numero + '|' + n.cnpj + '|' + n.parcela;
+    if (!r.has(pelaNumero)) r.set(pelaNumero, linha);
+  }
   return r;
+}
+
+/** Onde uma parcela foi paga: o mês, a conta bancária e a linha do extrato. */
+export interface ParcelaPaga { competencia: string; banco: string; linha: string; nota: NotaAssociada }
+/** As parcelas pagas de vários meses, de todas as contas: achar(nota, parcela) devolve onde ela já foi associada. */
+export interface ParcelasPagas { achar(n: { chave?: string; numero: string; cnpj: string }, parcela: number): ParcelaPaga[] }
+
+/**
+ * As parcelas já pagas nos meses dados, em todas as contas bancárias (17/12/2026, NB-02: a nota de outubro paga em outubro voltava
+ * "sem pagamento" em novembro, e a paga no Sicoob era sugerida de novo no Efí). A tela passa o mês aberto e os da janela das notas.
+ */
+export function parcelasPagas(meses: readonly MesDoLancatudo[]): ParcelasPagas {
+  const porNumero = new Map<string, ParcelaPaga[]>();
+  const num = (numero: string, parcela: number) => numero.trim().replace(/^0+(?=.)/, '') + '|' + parcela;
+  for (const m of meses) for (const [banco, linhas] of Object.entries(m.notas || {})) for (const [linha, nota] of Object.entries(linhas)) {
+    const k = num(nota.numero, nota.parcela);
+    porNumero.set(k, [...(porNumero.get(k) || []), { competencia: m.competencia, banco, linha, nota }]);
+  }
+  return { achar: (n, parcela) => (porNumero.get(num(n.numero, parcela)) || []).filter(p => mesmaNota(p.nota, n)) };
 }

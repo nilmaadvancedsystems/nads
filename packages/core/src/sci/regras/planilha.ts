@@ -319,15 +319,36 @@ export function loteDaOrigem(origem: string, mes: string): string {
   return letras ? letras + base.slice(4) : base;
 }
 
+export const MOTIVO_DO_GRUPO = 'outro lançamento da mesma linha está na Conferir';
+
+/**
+ * A linha sai inteira ou não sai (17/12/2026, N6c): numa linha com partidas, se um lançamento cai na Conferir e os outros vão para
+ * a Importar, a reexportação manda a linha toda de novo e os que já entraram no SCI saem em dobro. grupos = quantos lançamentos
+ * cada linha da tela tem, na ordem do .xls; o com problema leva os outros do grupo para a Conferir. Muda os lançamentos no lugar.
+ * Sem grupos, ou com soma diferente da dos lançamentos (ordem incerta), nada muda.
+ */
+function aLinhaSaiInteira(lancamentos: LancamentoSci[], grupos?: readonly number[]): void {
+  if (!grupos?.length || grupos.some(g => !Number.isInteger(g) || g < 0) || grupos.reduce((a, b) => a + b, 0) !== lancamentos.length) return;
+  let ini = 0;
+  for (const g of grupos) {
+    const grupo = lancamentos.slice(ini, ini + g);
+    ini += g;
+    if (!grupo.some(l => l.problemas.length)) continue;
+    for (const l of grupo) if (!l.problemas.length) l.problemas = [MOTIVO_DO_GRUPO];
+  }
+}
+
 /**
  * O que o botão das telas baixa: a planilha do SCI feita da planilha do Alterdata da tela, e o resumo para o aviso.
  * indicesProntos (17/12/2026): as posições, nas linhas lidas do .xls (as com conta ou valor), dos que foram para a aba Importar;
  * a tela registra só esses como saídos (os da Conferir não entraram no SCI e voltam no próximo Baixar).
  */
-export function planilhaDoSciDaTela(bytesDoAlterdata: Uint8Array, origem: string, op: Omit<OpcoesDoSci, 'lote'>): { bytes: Uint8Array; nome: string; resumo: ResumoDoSci; indicesProntos: number[] } {
+export function planilhaDoSciDaTela(bytesDoAlterdata: Uint8Array, origem: string, op: Omit<OpcoesDoSci, 'lote'> & { grupos?: readonly number[] }): { bytes: Uint8Array; nome: string; resumo: ResumoDoSci; indicesProntos: number[] } {
   const linhas = lerPlanilhaDoNads(bytesDoAlterdata, origem);
   const mes = mesPrincipal(linhas);
-  const lancamentos = lancamentosParaOSci(linhas, { ...op, lote: loteDaOrigem(origem, mes) });
+  const { grupos, ...opcoes } = op;
+  const lancamentos = lancamentosParaOSci(linhas, { ...opcoes, lote: loteDaOrigem(origem, mes) });
+  aLinhaSaiInteira(lancamentos, grupos);
   const indicesProntos = lancamentos.flatMap((l, i) => (l.problemas.length ? [] : [i]));
   return { bytes: planilhaDoSci(lancamentos), nome: nomeDaPlanilhaSci(op.cnpjEmpresa, mes, origem), resumo: resumoDoSci(lancamentos), indicesProntos };
 }

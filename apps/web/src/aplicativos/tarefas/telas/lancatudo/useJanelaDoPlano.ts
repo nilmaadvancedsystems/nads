@@ -4,6 +4,15 @@
 import { lancatudo as lt } from '@nads/core';
 import { useMemo, useState } from 'react';
 
+/**
+ * A conta destacada: a que a pessoa moveu com as setas; sem isso, a de código igual ao digitado (o reduzido exato) e só depois a
+ * primeira da lista. Antes, "10" + Enter gravava a "105", que vinha antes na ordem do plano (17/12/2026).
+ */
+export function contaDestacada(escolhiveis: readonly lt.LinhaDoPlano[], destaque: string | null, busca: string): string | null {
+  const q = busca.trim();
+  return escolhiveis.find(l => l.codigo === destaque)?.codigo ?? (q ? escolhiveis.find(l => l.codigo === q)?.codigo : undefined) ?? escolhiveis[0]?.codigo ?? null;
+}
+
 export function useJanelaDoPlano(linhas: readonly lt.LinhaDoPlano[], contaAtual: string | null, escolher: (codigo: string) => void) {
   const [busca, setBusca] = useState('');
   // um plano pequeno abre inteiro; o grande começa com os grupos de baixo fechados, menos o caminho da conta atual
@@ -16,7 +25,7 @@ export function useJanelaDoPlano(linhas: readonly lt.LinhaDoPlano[], contaAtual:
   const visiveis = useMemo(() => lt.linhasVisiveisDoPlano(linhas, busca, fechados), [linhas, busca, fechados]);
   const escolhiveis = visiveis.filter(l => !l.sintetica);
   const [destaque, setDestaque] = useState<string | null>(contaAtual);
-  const destacada = escolhiveis.find(l => l.codigo === destaque)?.codigo ?? escolhiveis[0]?.codigo ?? null;
+  const destacada = contaDestacada(escolhiveis, destaque, busca);
 
   const q = busca.trim();
   const digitado = /^\d+$/.test(q) && !linhas.some(l => l.codigo === q) ? q : '';

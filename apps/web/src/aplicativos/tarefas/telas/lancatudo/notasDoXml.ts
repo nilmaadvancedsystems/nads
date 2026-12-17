@@ -24,20 +24,33 @@ export const notasImportadas = {
 
 const centavos = (v: string | null | undefined) => Math.round(Number((v || '0').replace(',', '.')) * 100);
 
-/** Uma NF-e/NFC-e do XML, do ponto de vista da empresa (o emitente com o nome dela é venda; senão, compra); null se não for nota. */
-export function notaDoXml(xml: string, nomeDaEmpresa: string): NotaDeTeste | null {
+/** O que a leitura do XML deu: a nota, ou por que não (não é nota; é de outra empresa, 17/12/2026). */
+export type LeituraDoXml = { nota: NotaDeTeste } | { erro: 'sem-nota' | 'outra-empresa' };
+
+/**
+ * Uma NF-e/NFC-e do XML, do ponto de vista da empresa. Desde 17/12/2026 (revisão): pelo CNPJ/CPF da empresa (NB-05: pelo nome, a
+ * venda com o nome fantasia virava compra dela mesma) — emitente é ela, destinatário é ela, ou nenhum dos dois (recusada); o nome
+ * só sem o CNPJ no Cadastro. O tpNF decide o lado (NB-04: a nota de entrada que ela emite, de produtor rural ou devolução, é
+ * compra). E a chave de acesso (NB-03: sem ela, a nota do XML e a do SIEG eram duas e a associação se perdia).
+ */
+export function lerNotaDoXml(xml: string, nomeDaEmpresa: string, cnpjDaEmpresa = ''): LeituraDoXml {
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
   const um = (tag: string, dentro: ParentNode = doc) => (dentro as Element | Document).getElementsByTagName(tag)[0] || null;
   const texto = (tag: string, dentro?: ParentNode) => um(tag, dentro)?.textContent?.trim() || '';
   const ide = um('ide');
-  if (!ide) return null;
+  if (!ide) return { erro: 'sem-nota' };
   const emit = um('emit'), dest = um('dest');
-  const cnpjEmit = (emit && (texto('CNPJ', emit) || texto('CPF', emit))) || '';
-  const cnpjDest = (dest && (texto('CNPJ', dest) || texto('CPF', dest))) || '';
   const so = (s: string) => s.replace(/\D/g, '');
+  const cnpjEmit = so((emit && (texto('CNPJ', emit) || texto('CPF', emit))) || '');
+  const cnpjDest = so((dest && (texto('CNPJ', dest) || texto('CPF', dest))) || '');
+  const empresa = so(cnpjDaEmpresa);
   const base = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(w => w.length > 2).slice(0, 3).join(' ');
-  const venda = !!nomeDaEmpresa && !!emit && base(texto('xNome', emit)) === base(nomeDaEmpresa);
-  const outro = venda ? dest : emit;
+  const ehEmitente = empresa ? cnpjEmit === empresa : !!nomeDaEmpresa && !!emit && base(texto('xNome', emit)) === base(nomeDaEmpresa);
+  if (empresa && !ehEmitente && cnpjDest !== empresa) return { erro: 'outra-empresa' };
+  // tpNF 0 = entrada: emitida por ela é compra; emitida contra ela (o comprador do produtor), venda
+  const saida = texto('tpNF', ide) !== '0';
+  const venda = ehEmitente === saida;
+  const outro = ehEmitente ? dest : emit;
   const emissao = (texto('dhEmi', ide) || texto('dEmi', ide)).slice(0, 10);
   const total = centavos(texto('vNF'));
   const dups = [...doc.getElementsByTagName('dup')];
@@ -45,8 +58,15 @@ export function notaDoXml(xml: string, nomeDaEmpresa: string): NotaDeTeste | nul
     ? dups.map((d, i) => ({ n: i + 1, vencimento: texto('dVenc', d) || emissao, valor: centavos(texto('vDup', d)), casa: null }))
     : [{ n: 1, vencimento: emissao, valor: total, casa: null }];
   const modelo = texto('mod', ide) === '65' ? 'NFC-e 65' : 'NF-e 55';
-  return {
+  const chaveDeAcesso = [(um('infNFe')?.getAttribute('Id') || '').replace(/^NFe/, ''), texto('chNFe')].find(c => /^\d{44}$/.test(c));
+  return { nota: {
     numero: texto('nNF', ide), tipo: venda ? 'Venda' : 'Compra', modelo, empresa: (outro && texto('xNome', outro)) || '—',
-    cnpj: so(venda ? cnpjDest : cnpjEmit), emissao, total, parcelas,
-  };
+    cnpj: ehEmitente ? cnpjDest : cnpjEmit, emissao, total, parcelas, ...(chaveDeAcesso ? { chave: chaveDeAcesso } : {}),
+  } };
+}
+
+/** A nota do XML, ou null (não é nota, ou é de outra empresa). */
+export function notaDoXml(xml: string, nomeDaEmpresa: string, cnpjDaEmpresa = ''): NotaDeTeste | null {
+  const r = lerNotaDoXml(xml, nomeDaEmpresa, cnpjDaEmpresa);
+  return 'nota' in r ? r.nota : null;
 }

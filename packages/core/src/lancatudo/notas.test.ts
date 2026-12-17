@@ -53,3 +53,84 @@ describe('baixas das notas', () => {
     expect(String(tomado[1][13])).toContain('ISS 50,00');
   });
 });
+
+// Os achados da revisão de 17/12/2026 (NB-01, 02, 03, 04, 06 e 08). Notas e CNPJs de mentira.
+describe('notas: a mesma parcela, outros meses e outras contas (17/12/2026)', () => {
+  it('NB-01: a mesma parcela numa segunda linha sai da primeira (também de outra conta do mês)', async () => {
+    const { quantasBaixas } = await import('./index');
+    let m = associarNota(mesVazio('2026-11'), 'b1', 'l1', nota);
+    m = associarNota(m, 'b1', 'l2', nota);
+    expect(notaDaLinha(m, 'b1', 'l1')).toBeNull();
+    expect(notaDaLinha(m, 'b1', 'l2')?.numero).toBe('7780');
+    const linha = (chave: string) => ({ chave, data: '2026-11-02', valor: 850000, historicoDoBanco: '', situacao: 'conciliada' } as never);
+    expect(quantasBaixas([linha('l1'), linha('l2')], m.notas!.b1)).toBe(1);
+    // outra parcela da mesma nota fica onde está
+    m = associarNota(m, 'b1', 'l3', { ...nota, parcela: 2, parcelas: 2 });
+    expect(notaDaLinha(m, 'b1', 'l2')).not.toBeNull();
+    m = associarNota(m, 'b2', 'x1', nota);
+    expect(notaDaLinha(m, 'b1', 'l2')).toBeNull();
+    expect(notaDaLinha(m, 'b2', 'x1')?.numero).toBe('7780');
+  });
+
+  it('NB-02: parcelasPagas acha a parcela paga em outro mês e em outra conta', async () => {
+    const { parcelasPagas } = await import('./regras/mudancas');
+    const outubro = associarNota(mesVazio('2026-10'), 'b1', 'l1', nota);
+    const novembro = associarNota(associarNota(mesVazio('2026-11'), 'b2', 'x1', { ...nota, parcela: 2, parcelas: 2 }), 'b1', 'y1', { ...nota, chave: '99', numero: '1' });
+    const pagas = parcelasPagas([novembro, outubro]);
+    expect(pagas.achar(nota, 1)).toEqual([{ competencia: '2026-10', banco: 'b1', linha: 'l1', nota }]);
+    expect(pagas.achar(nota, 2).map(p => p.banco + '/' + p.linha)).toEqual(['b2/x1']);
+    expect(pagas.achar(nota, 3)).toEqual([]);
+  });
+
+  it('NB-03: a nota sem a chave de acesso casa pelo número e CNPJ; duas chaves diferentes não', async () => {
+    const { parcelasPagas } = await import('./regras/mudancas');
+    const semChave = { ...nota, chave: '7780|12345678000199' };
+    const m = associarNota(associarNota(mesVazio('2026-11'), 'b1', 'l1', semChave), 'b1', 'l2', { ...nota, numero: '900', chave: '31261212345678000199550010000009001000009001' });
+    const pagas = parcelasPagas([m]);
+    // gravada sem a chave, achada pela nota com a chave (o SIEG baixou depois)
+    expect(pagas.achar({ chave: nota.chave, numero: '7780', cnpj: '12.345.678/0001-99' }, 1).map(p => p.linha)).toEqual(['l1']);
+    // gravada com a chave, achada pela nota do XML sem a chave (e com zeros à esquerda no número)
+    expect(pagas.achar({ numero: '0900', cnpj: '12345678000199' }, 1).map(p => p.linha)).toEqual(['l2']);
+    // a outra série: mesmo número e CNPJ, chave diferente
+    expect(pagas.achar({ chave: '31261212345678000199550020000009001000009009', numero: '900', cnpj: '12345678000199' }, 1)).toEqual([]);
+    // linhasDasNotas também responde pelo número e CNPJ (a tela das Notas procura assim a nota sem chave)
+    expect(linhasDasNotas(associarNota(mesVazio('2026-11'), 'b1', 'l9', nota), 'b1').get('7780|12345678000199|1')).toBe('l9');
+  });
+});
+
+describe('baixas das notas: o que não é baixa normal (17/12/2026)', () => {
+  const linha = (chave: string, valor: number, situacao = 'conciliada') => ({ chave, data: '2026-11-02', valor, historicoDoBanco: 'PIX ' + chave, situacao } as never);
+
+  it('NB-08: a linha Fora não entra; a No razão entra', async () => {
+    const XLSX = await import('xlsx');
+    const { planilhaDasBaixas, quantasBaixas } = await import('./index');
+    const linhas = [linha('l1', 850000, 'ignorada'), linha('l2', 850000, 'no-razao')];
+    const notas = { l1: nota, l2: { ...nota, numero: '7790' } };
+    expect(quantasBaixas(linhas, notas)).toBe(1);
+    const saida = XLSX.utils.sheet_to_json<(string | number)[]>(XLSX.read(planilhaDasBaixas(linhas, notas), { type: 'array' }).Sheets['NF-e saida'], { header: 1 });
+    expect(saida.slice(1).map(r => r[1])).toEqual(['7790']);
+  });
+
+  it('NB-06: a parcela paga em parte e o sentido trocado saem marcados, com a diferença', async () => {
+    const XLSX = await import('xlsx');
+    const { planilhaDasBaixas } = await import('./index');
+    const compra = { ...nota, tipo: 'Compra', numero: '10', valor: 100000 };
+    const linhas = [linha('l1', -30000), linha('l2', 40000), linha('l3', -100000)];
+    const notas = { l1: compra, l2: { ...compra, numero: '11' }, l3: { ...compra, numero: '12' } };
+    const ent = XLSX.utils.sheet_to_json<(string | number)[]>(XLSX.read(planilhaDasBaixas(linhas, notas), { type: 'array' }).Sheets['NF-e entrada'], { header: 1 });
+    expect(ent[0].slice(15)).toEqual(['Diferença', 'Observação']);
+    const por = Object.fromEntries(ent.slice(1).map(r => [r[1], r]));
+    expect(por['10'][15]).toBe(-700);
+    expect(String(por['10'][16])).toContain('Paga em parte');
+    expect(String(por['11'][16])).toContain('Sentido trocado');
+    expect(por['12'][16] ?? '').toBe('');
+  });
+
+  it('NB-04: o CT-e sai em abas próprias, não nas de NF-e', async () => {
+    const XLSX = await import('xlsx');
+    const { planilhaDasBaixas } = await import('./index');
+    const linhas = [linha('l1', -20000), linha('l2', 30000)];
+    const notas = { l1: { ...nota, tipo: 'Compra', modelo: 'CT-e', valor: 20000 }, l2: { ...nota, tipo: 'Venda', modelo: 'CT-e', valor: 30000 } };
+    expect(XLSX.read(planilhaDasBaixas(linhas, notas), { type: 'array' }).SheetNames).toEqual(['CT-e tomado', 'CT-e prestado']);
+  });
+});

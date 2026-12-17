@@ -37,8 +37,12 @@ export function configDoDocumento(d: unknown): ConfigDoLancatudo {
   }
   const contasDosBancos: Record<string, string> = {};
   if (ehObj(d.contasDosBancos)) for (const [k, v] of Object.entries(d.contasDosBancos)) if (txt(v)) contasDosBancos[k] = txt(v);
+  // PC-2 (17/12/2026): os códigos do plano do SCI, à parte dos do Alterdata
+  const contasDosBancosSci: Record<string, string> = {};
+  if (ehObj(d.contasDosBancosSci)) for (const [k, v] of Object.entries(d.contasDosBancosSci)) if (txt(v)) contasDosBancosSci[k] = txt(v);
   const c: ConfigDoLancatudo = { regras, lembradas };
   if (Object.keys(contasDosBancos).length) c.contasDosBancos = contasDosBancos;
+  if (Object.keys(contasDosBancosSci).length) c.contasDosBancosSci = contasDosBancosSci;
   if (typeof d.folgaDaNota === 'number' && d.folgaDaNota >= 0 && d.folgaDaNota <= 50) c.folgaDaNota = d.folgaDaNota;
   return c;
 }
@@ -138,7 +142,7 @@ function comprovanteDoDocumento(v: unknown): ComprovanteDoLancatudo | null {
 /** Só JSON (sem undefined). */
 const json = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
-export const documentoDaConfig = (c: ConfigDoLancatudo) => json({ regras: c.regras, lembradas: c.lembradas, contasDosBancos: c.contasDosBancos || {}, ...(c.folgaDaNota !== undefined ? { folgaDaNota: c.folgaDaNota } : {}) });
+export const documentoDaConfig = (c: ConfigDoLancatudo) => json({ regras: c.regras, lembradas: c.lembradas, contasDosBancos: c.contasDosBancos || {}, ...(c.contasDosBancosSci && Object.keys(c.contasDosBancosSci).length ? { contasDosBancosSci: c.contasDosBancosSci } : {}), ...(c.folgaDaNota !== undefined ? { folgaDaNota: c.folgaDaNota } : {}) });
 export const documentoDoMes = (m: MesDoLancatudo) => json({ competencia: m.competencia, decisoes: m.decisoes, exportacoes: m.exportacoes, comprovantes: m.comprovantes || {}, notas: m.notas || {} });
 
 /**

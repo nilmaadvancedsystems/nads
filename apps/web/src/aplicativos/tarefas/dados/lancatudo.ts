@@ -24,8 +24,11 @@ export interface RepoLancatudo {
   salvarMes(empresa: string, m: lancatudo.MesDoLancatudo): Promise<void>;
   /** os resumos do mês de todas as empresas (o painel da lista), ao vivo */
   resumos(competencia: string): ResumosNoBanco;
-  /** grava o resumo de uma conta bancária da empresa no mês (junta com o que já estava) */
-  salvarResumo(competencia: string, codigo: number, banco: string, r: ResumoDoBanco): Promise<void>;
+  /**
+   * grava o resumo de uma conta bancária da empresa no mês (junta com o que já estava). `valem`: os ids dos bancos que
+   * valem no mês; os outros guardados da empresa são apagados (17/12/2026: o de banco que deixou de existir somava em dobro)
+   */
+  salvarResumo(competencia: string, codigo: number, banco: string, r: ResumoDoBanco, valem?: readonly string[]): Promise<void>;
   assinar(aoMudar: () => void): () => void;
   versao(): number;
 }
@@ -74,9 +77,11 @@ export function criarLancatudoMemoria(): RepoLancatudo {
       if (!resumos.has(competencia)) resumos.set(competencia, { carregado: true, porEmpresa: new Map() });
       return resumos.get(competencia)!;
     },
-    async salvarResumo(competencia, codigo, banco, r) {
+    async salvarResumo(competencia, codigo, banco, r, valem) {
       const porEmpresa = new Map(resumos.get(competencia)?.porEmpresa || []);
-      porEmpresa.set(codigo, { ...(porEmpresa.get(codigo) || {}), [banco]: r });
+      const juntos = { ...(porEmpresa.get(codigo) || {}), [banco]: r };
+      // o mesmo filtro do banco: sai o que não vale mais no mês (17/12/2026)
+      porEmpresa.set(codigo, valem ? Object.fromEntries(Object.entries(juntos).filter(([id]) => id === banco || valem.includes(id))) : juntos);
       resumos.set(competencia, { carregado: true, porEmpresa });
       mudou();
     },

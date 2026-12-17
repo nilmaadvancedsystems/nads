@@ -7,8 +7,8 @@ import { LogoDaConta } from './LogoDaConta';
 import { Icone, InfinitoAnimado, LogoBanco, MenuSuspenso, Segmentado, Vazio, type NomeIcone } from '@nads/ui';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { modoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
-import { useNotasDoMes } from './useNotasDoMes';
-import { notaDoXml, notasImportadas } from './notasDoXml';
+import { liquido, useNotasDoMes } from './useNotasDoMes';
+import { lerNotaDoXml, notasImportadas } from './notasDoXml';
 import type { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
 
 type Vm = ReturnType<typeof useRegistroDoLancatudo>;
@@ -315,23 +315,36 @@ export function NotasDeTeste({ vm }: { vm: Vm }) {
   const notas = doMes.notas;
   const exemplo = doMes.origem === 'exemplo';
   const chaveDaNota = (n: NotaDeTeste) => n.chave || n.numero + '|' + n.cnpj;
-  /** o dia em que a parcela foi paga: a linha do extrato com a nota associada (nos exemplos, a casada de mentira) */
-  const pagoEm = (n: NotaDeTeste, p: ParcelaDeTeste) => {
-    if (exemplo) return p.casa;
-    const chave = vm.linhasDasNotas.get(chaveDaNota(n) + '|' + p.n);
-    const l = chave ? vm.linhas.find(x => x.chave === chave) : null;
-    return l ? vm.dataBR(l.data).slice(0, 5) : null;
+  /**
+   * onde a parcela foi paga, já no texto ("pago em 05/08"; nos exemplos, a casada de mentira). Desde 17/12/2026 (NB-02): também
+   * a paga em outro mês ou em outra conta ("pago em 07/2026 · Sicoob", antes "sem pagamento") e a paga a menos ("pago em parte")
+   */
+  const pagoEm = (n: NotaDeTeste, p: ParcelaDeTeste): string | null => {
+    if (exemplo) return p.casa ? 'pago em ' + p.casa : null;
+    const onde = vm.parcelasPagas.achar(n, p.n)[0];
+    if (!onde) return null;
+    const outroBanco = onde.banco !== vm.banco.id ? ' · ' + (vm.bancos.find(b => b.id === onde.banco)?.nome || 'outra conta') : '';
+    if (onde.competencia !== vm.competencia) return 'pago em ' + onde.competencia.slice(5) + '/' + onde.competencia.slice(0, 4) + outroBanco;
+    if (outroBanco) return 'pago em ' + vm.rotuloDoMes.toLowerCase() + outroBanco;
+    const l = vm.linhas.find(x => x.chave === onde.linha);
+    if (!l) return 'pago neste mês';
+    return (Math.abs(l.valor) < liquido(n, p) ? 'pago em parte em ' : 'pago em ') + vm.dataBR(l.data).slice(0, 5);
   };
   const saida = (n: NotaDeTeste) => n.tipo === 'Venda' || n.tipo === 'Serviço prestado';
   const inputXml = useRef<HTMLInputElement>(null);
   const [aviso, setAviso] = useState('');
   const importarXml = async (fs: readonly File[]) => {
-    const lidas: NotaDeTeste[] = []; let erros = 0;
+    // pelo CNPJ da empresa (17/12/2026, NB-05): a nota de outra empresa é contada à parte, não como "sem nota"
+    const lidas: NotaDeTeste[] = []; let erros = 0, deOutra = 0;
     for (const f of fs) {
-      try { const n = notaDoXml(await f.text(), vm.empresa.nome); if (n) lidas.push(n); else erros++; } catch { erros++; }
+      try {
+        const r = lerNotaDoXml(await f.text(), vm.empresa.nome, vm.cnpjDaEmpresa);
+        if ('nota' in r) lidas.push(r.nota); else if (r.erro === 'outra-empresa') deOutra++; else erros++;
+      } catch { erros++; }
     }
     const entraram = notasImportadas.juntar(vm.empresa.codigo, vm.competencia, lidas);
-    setAviso(entraram + (entraram === 1 ? ' nota importada' : ' notas importadas') + (lidas.length - entraram ? ' · ' + (lidas.length - entraram) + ' já estava' + (lidas.length - entraram === 1 ? '' : 'm') + ' aqui' : '') + (erros ? ' · ' + erros + ' arquivo' + (erros === 1 ? '' : 's') + ' sem nota' : ''));
+    setAviso(entraram + (entraram === 1 ? ' nota importada' : ' notas importadas') + (lidas.length - entraram ? ' · ' + (lidas.length - entraram) + ' já estava' + (lidas.length - entraram === 1 ? '' : 'm') + ' aqui' : '')
+      + (deOutra ? ' · ' + deOutra + ' de outra empresa' : '') + (erros ? ' · ' + erros + ' arquivo' + (erros === 1 ? '' : 's') + ' sem nota' : ''));
   };
   // ver em parcelas ou em notas inteiras (16/12/2026: "coloca a opção para ver em parcelas ou integral")
   const [jeito, setJeito] = useState<'parcelas' | 'integral'>('parcelas');
@@ -378,7 +391,7 @@ export function NotasDeTeste({ vm }: { vm: Vm }) {
               <span className="lt-nota-modelo">{n.modelo}</span>
               <b className="num lt-ext-valor">R$ {vm.valor(p ? p.valor : n.total)}</b>
               {p
-                ? (pagoEm(n, p) ? <span className="lt-status lt-status-conciliada">pago em {pagoEm(n, p)}</span> : <span className="lt-status lt-status-pendente">sem pagamento</span>)
+                ? (pagoEm(n, p) ? <span className="lt-status lt-status-conciliada">{pagoEm(n, p)}</span> : <span className="lt-status lt-status-pendente">sem pagamento</span>)
                 : <span className="lt-nota-modelo">{n.parcelas.length === 1 ? 'à vista (1/1)' : n.parcelas.length + ' parcelas'}</span>}
               <button type="button" className="icon-btn icon-btn-sm" title="Ver a NF" aria-label={'Ver a NF ' + n.numero} onClick={() => setVendo(n)}><Icone nome="olho" /></button>
             </li>
@@ -404,7 +417,7 @@ export function NotasDeTeste({ vm }: { vm: Vm }) {
             </dl>
             <table className="table-compact lt-nota-parcelas">
               <thead><tr><th>Parcela</th><th>Vencimento</th><th className="num">Valor</th><th>No extrato</th></tr></thead>
-              <tbody>{vendo.parcelas.map(p => <tr key={p.n}><td className="num">{p.n}/{vendo.parcelas.length}</td><td className="num">{vm.dataBR(p.vencimento)}</td><td className="num">{vm.valor(p.valor)}</td><td>{pagoEm(vendo, p) ? 'pago em ' + pagoEm(vendo, p) : '—'}</td></tr>)}</tbody>
+              <tbody>{vendo.parcelas.map(p => <tr key={p.n}><td className="num">{p.n}/{vendo.parcelas.length}</td><td className="num">{vm.dataBR(p.vencimento)}</td><td className="num">{vm.valor(p.valor)}</td><td>{pagoEm(vendo, p) || '—'}</td></tr>)}</tbody>
             </table>
           </div>
         </Janela>

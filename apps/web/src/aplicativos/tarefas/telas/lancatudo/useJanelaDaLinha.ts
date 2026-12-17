@@ -17,6 +17,27 @@ export interface PartidaNoFormulario { tipo: lt.TipoDaPartida; conta: string; va
 const centavos = (v: string) => Math.round((Number(v.replace(/\./g, '').replace(',', '.')) || 0) * 100);
 const reais = (c: number) => (c / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/**
+ * A regra deste banco que já pega a linha, olhando o mesmo texto do Registro (histórico do banco + nome e CPF/CNPJ do
+ * comprovante). As regras já vêm só do banco aberto (e as de todos), então o banco é o das próprias regras (17/12/2026).
+ */
+export function regraQueJaPega(regras: readonly lt.RegraDoLancatudo[], l: Pick<lt.LinhaDoRegistro, 'historicoDoBanco' | 'comprovante' | 'valor'>): lt.RegraDoLancatudo | null {
+  const banco = regras.find(x => x.banco)?.banco || '';
+  return lt.regraDaLinha(regras, { historico: lt.textoParaAsRegras(l.historicoDoBanco, l.comprovante), valor: l.valor }, banco);
+}
+
+/**
+ * O histórico que vai na regra nova. O digitado só para esta linha NÃO vai (viraria o histórico de todas as próximas, com o
+ * nome e o número desta, sem a pessoa ver, 17/12/2026); só vai o da regra escolhida no Lançamento automático, se a pessoa
+ * não mexeu nele depois. Nos outros casos a regra usa o do extrato.
+ */
+export function historicoDaNovaRegra(escolhida: lt.RegraDoLancatudo | undefined, historicoDigitado: string, historicoDoBanco: string): Pick<lt.DadosDaRegra, 'historico' | 'comHistoricoDoExtrato'> {
+  if (escolhida && historicoDigitado.trim() === lt.historicoPelaRegra(escolhida, historicoDoBanco)) {
+    return { historico: escolhida.historico || '', comHistoricoDoExtrato: !!escolhida.comHistoricoDoExtrato };
+  }
+  return { historico: '', comHistoricoDoExtrato: false };
+}
+
 export function useJanelaDaLinha(vm: Vm, l: lt.LinhaDoRegistro) {
   const [r, setR] = useState<lt.RascunhoDaLinha>({ conta: l.conta || '', historico: l.historico, codHistorico: l.codHistorico || '', documento: l.documento || '' });
   const [regra, setRegra] = useState<string>(l.regra || '');
@@ -54,15 +75,20 @@ export function useJanelaDaLinha(vm: Vm, l: lt.LinhaDoRegistro) {
   // a regra para os próximos meses: oferecida quando a conta não veio de uma regra; já vem marcada (16/12/2026: "deixa quando
   // clicar para gravar, regra automático"; antes, de 18/11, vinha desmarcada). Quem não quiser a regra desmarca.
   // sem o CNPJ da própria empresa como favorecido da regra (17/12/2026)
-  const sugestao = lt.regraSugerida({ historico: l.historicoDoBanco, valor: l.valor }, vm.cnpjDaEmpresa);
+  // com comprovante, o texto é o mesmo de onde sai a conta aprendida (traz o CPF/CNPJ do favorecido): sem ele a regra saía
+  // com "PIX EMITIDO OUTRA IF", igual para qualquer fornecedor, e ganhava da conta aprendida (17/12/2026)
+  const sugestao = lt.regraSugerida({ historico: l.textoParaAprender || l.historicoDoBanco, valor: l.valor }, vm.cnpjDaEmpresa);
+  // a regra que já pega esta linha: reabrir e gravar não cria a mesma regra de novo (17/12/2026)
+  const jaPega = regraQueJaPega(vm.regras, l);
   // também na linha que já está no razão: a regra vale para os próximos meses (16/12/2026: "cadê o gravar regra?")
-  const podeCriarRegra = l.origem !== 'regra';
-  // a linha que já veio de uma regra mostra qual (no lugar do Vira regra)
-  const regraDaLinha = l.origem === 'regra' ? regras.find(x => x.id === (l.regra || ''))?.rotulo || 'uma regra deste banco' : '';
+  const podeCriarRegra = l.origem !== 'regra' && !jaPega;
+  // a linha que já veio de uma regra, ou que uma regra já pega (a conta foi gravada à mão), mostra qual (no lugar do Vira regra)
+  const idDaRegra = l.origem === 'regra' ? l.regra || '' : jaPega?.id || '';
+  const regraDaLinha = l.origem === 'regra' || jaPega ? regras.find(x => x.id === idDaRegra)?.rotulo || 'uma regra deste banco' : '';
   const [criarRegra, setCriarRegra] = useState(true);
   const [expressao, setExpressao] = useState(sugestao.expressao);
   // as linhas do mês que a regra pegaria (a janela mostra as primeiras, 16/12/2026)
-  const linhasDaRegra = expressao.trim() ? vm.linhas.filter(x => lt.expressaoCasa({ tipo: sugestao.tipo, expressao }, x.historicoDoBanco) && (x.valor > 0) === entrada) : [];
+  const linhasDaRegra = expressao.trim() ? vm.linhas.filter(x => lt.expressaoCasa({ tipo: sugestao.tipo, expressao }, lt.textoParaAsRegras(x.historicoDoBanco, x.comprovante)) && (x.valor > 0) === entrada) : [];
   const casam = linhasDaRegra.length;
 
   const faltam: string[] = [];
@@ -82,7 +108,7 @@ export function useJanelaDaLinha(vm: Vm, l: lt.LinhaDoRegistro) {
 
   const novaRegraDaLinha = (): lt.DadosDaRegra => ({
     tipo: sugestao.tipo, expressao: expressao.trim(), sentido: sugestao.sentido, conta,
-    historico: r.historico.trim() !== lt.historicoLimpo(l.historicoDoBanco) ? r.historico.trim() : '', comHistoricoDoExtrato: false,
+    ...historicoDaNovaRegra(vm.regras.find(x => x.id === regra), r.historico, l.historicoDoBanco),
     codHistorico: r.codHistorico.trim(),
   });
   function gravar() {

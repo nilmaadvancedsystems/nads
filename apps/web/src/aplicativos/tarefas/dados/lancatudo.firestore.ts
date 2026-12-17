@@ -4,8 +4,8 @@
 //   extrator/{slug(nome)}/lancatudo/{aaaa-mm}  → { competencia, decisoes, exportacoes }
 // Carrega só a empresa e o mês abertos (dois documentos ouvidos); grava o documento inteiro, com quem e quando. A tela já
 // mostra a mudança na hora (o estado local vai antes da resposta do banco). No modo desenvolvedor, a gravação é fingida.
-import { formatos, lancatudo } from '@nads/core';
-import { doc, onSnapshot, setDoc as setDocBruto } from 'firebase/firestore';
+import { escutasDoBanco, formatos, lancatudo } from '@nads/core';
+import { deleteField, doc, onSnapshot, setDoc as setDocBruto } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDaConferencia } from './extrator.firestore';
 import type { ConfigNoBanco, MesNoBanco, RepoLancatudo, ResumoDoBanco, ResumosNoBanco } from './lancatudo';
@@ -13,12 +13,36 @@ import type { ConfigNoBanco, MesNoBanco, RepoLancatudo, ResumoDoBanco, ResumosNo
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;
 
 const erroDe = (e: Error) => 'Não deu para salvar no banco: ' + e.message;
+// a escuta que deu erro (cota, permissão) está morta: religa ao ser lida de novo, mas no máximo uma vez por minuto, para
+// não abrir uma escuta nova a cada desenho da tela (17/12/2026)
+const RELIGAR_DEPOIS_DE_ERRO_MS = 60 * 1000;
 
 export function criarLancatudoFirestore(quem: () => string): RepoLancatudo {
   const db = bancoDaConferencia();
   let ver = 0;
   const ouvintes = new Set<() => void>();
   const mudou = () => { ver++; for (const f of ouvintes) f(); };
+  // as escutas que ninguém lê há 15 minutos se desligam, como no Extrator (17/12/2026: antes ficava uma escuta viva por
+  // empresa, mês e competência que passou pela aba, até recarregar a página)
+  const escutas = escutasDoBanco.criarEscutas(mudou);
+  const paradas = new Map<string, () => void>();
+  const falhas = new Map<string, number>(); // chave da escuta → quando deu erro
+  /** Abre a escuta `chave` (ou marca a leitura dela); devolve true se precisa abrir agora. */
+  const precisaAbrir = (chave: string, existe: boolean): boolean => {
+    if (!existe) return true;
+    const t = falhas.get(chave);
+    if (t !== undefined && Date.now() - t >= RELIGAR_DEPOIS_DE_ERRO_MS) { paradas.get(chave)?.(); return true; }
+    escutas.usar(chave);
+    return false;
+  };
+  const abrir = (chave: string, parar: () => void, esquecer: () => void) => {
+    falhas.delete(chave);
+    paradas.set(chave, parar);
+    escutas.guardar(chave, () => { parar(); paradas.delete(chave); falhas.delete(chave); esquecer(); });
+  };
+  // o último estado que o banco confirmou, para a gravação que falha voltar a ele (PD-3, 17/12/2026)
+  const configsFirmes = new Map<string, ConfigNoBanco>();
+  const mesesFirmes = new Map<string, MesNoBanco>();
   const configs = new Map<string, ConfigNoBanco>();
   const meses = new Map<string, MesNoBanco>();
   const ref = (empresa: string, id: string) => doc(db, 'extrator', formatos.slug(empresa), 'lancatudo', id);
@@ -43,62 +67,104 @@ export function criarLancatudoFirestore(quem: () => string): RepoLancatudo {
   return {
     exemplos: false,
     config(empresa) {
+      const chave = 'config|' + empresa;
       const ja = configs.get(empresa);
-      if (ja) return ja;
-      const c: ConfigNoBanco = { carregada: false, config: lancatudo.configVazia(), erro: '' };
+      if (!precisaAbrir(chave, !!ja)) return ja!;
+      const c: ConfigNoBanco = ja || { carregada: false, config: lancatudo.configVazia(), erro: '' };
       configs.set(empresa, c);
-      onSnapshot(ref(empresa, 'config'), s => { configs.set(empresa, { carregada: true, config: lancatudo.configDoDocumento(s.data()), erro: '' }); mudou(); },
-        e => { configs.set(empresa, { ...configs.get(empresa)!, carregada: true, erro: e.message }); mudou(); });
+      const parar = onSnapshot(ref(empresa, 'config'), s => {
+        const nova = { carregada: true, config: lancatudo.configDoDocumento(s.data()), erro: '' };
+        configs.set(empresa, nova);
+        if (!s.metadata.hasPendingWrites) configsFirmes.set(empresa, nova);
+        mudou();
+      }, e => {
+        // o erro NÃO marca como carregada (17/12/2026, PD-2): com a config vazia por carregada, a próxima gravação
+        // apagava no banco as regras e as contas aprendidas. Se já tinha chegado, os dados e o carregada ficam.
+        falhas.set(chave, Date.now());
+        configs.set(empresa, { ...(configs.get(empresa) ?? c), erro: e.message });
+        mudou();
+      });
+      abrir(chave, parar, () => { configs.delete(empresa); configsFirmes.delete(empresa); });
       return c;
     },
     async salvarConfig(empresa, c) {
       const antes = configs.get(empresa);
       if (!antes?.carregada) throw new Error('as regras da empresa ainda não chegaram do banco');
-      configs.set(empresa, { ...antes, config: c });
+      const posto = { ...antes, config: c };
+      configs.set(empresa, posto);
       mudou();
       try {
         await setDoc(ref(empresa, 'config'), { ...lancatudo.documentoDaConfig(c), atualizadoEm: new Date().toISOString(), atualizadoPor: quem().slice(0, 100) });
+        if (configs.get(empresa) === posto) configsFirmes.set(empresa, posto);
       } catch (e) {
-        configs.set(empresa, antes);
-        mudou();
+        // só desfaz se a memória ainda é desta gravação, e volta ao que o banco confirmou (17/12/2026, PD-3: o "antes"
+        // desta chamada desfazia a gravação seguinte, que tinha ido ao banco)
+        if (configs.get(empresa) === posto) { configs.set(empresa, configsFirmes.get(empresa) ?? antes); mudou(); }
         throw new Error(erroDe(e as Error), { cause: e });
       }
     },
     mes(empresa, competencia) {
       const k = empresa + '|' + competencia;
+      const chave = 'mes|' + k;
       const ja = meses.get(k);
-      if (ja) return ja;
-      const m: MesNoBanco = { carregado: false, mes: lancatudo.mesVazio(competencia), erro: '' };
+      if (!precisaAbrir(chave, !!ja)) return ja!;
+      const m: MesNoBanco = ja || { carregado: false, mes: lancatudo.mesVazio(competencia), erro: '' };
       meses.set(k, m);
-      onSnapshot(ref(empresa, competencia), s => { meses.set(k, { carregado: true, mes: lancatudo.mesDoDocumento(s.data(), competencia), erro: '' }); mudou(); },
-        e => { meses.set(k, { ...meses.get(k)!, carregado: true, erro: e.message }); mudou(); });
+      const parar = onSnapshot(ref(empresa, competencia), s => {
+        const novo = { carregado: true, mes: lancatudo.mesDoDocumento(s.data(), competencia), erro: '' };
+        meses.set(k, novo);
+        if (!s.metadata.hasPendingWrites) mesesFirmes.set(k, novo);
+        mudou();
+      }, e => {
+        // o erro NÃO marca como carregado (17/12/2026, PD-2): o mês vazio por carregado apagava decisões e exportações
+        falhas.set(chave, Date.now());
+        meses.set(k, { ...(meses.get(k) ?? m), erro: e.message });
+        mudou();
+      });
+      abrir(chave, parar, () => { meses.delete(k); mesesFirmes.delete(k); });
       return m;
     },
     async salvarMes(empresa, m) {
       const k = empresa + '|' + m.competencia;
       const antes = meses.get(k);
       if (!antes?.carregado) throw new Error('o mês ainda não chegou do banco');
-      meses.set(k, { ...antes, mes: m });
+      const posto = { ...antes, mes: m };
+      meses.set(k, posto);
       mudou();
       try {
         await setDoc(ref(empresa, m.competencia), { ...lancatudo.documentoDoMes(m), atualizadoEm: new Date().toISOString(), atualizadoPor: quem().slice(0, 100) });
+        if (meses.get(k) === posto) mesesFirmes.set(k, posto);
       } catch (e) {
-        meses.set(k, antes);
-        mudou();
+        // só desfaz se a memória ainda é desta gravação, e volta ao que o banco confirmou (17/12/2026, PD-3)
+        if (meses.get(k) === posto) { meses.set(k, mesesFirmes.get(k) ?? antes); mudou(); }
         throw new Error(erroDe(e as Error), { cause: e });
       }
     },
     resumos(competencia) {
+      const chave = 'resumo|' + competencia;
       const ja = resumos.get(competencia);
-      if (ja) return ja;
-      const r: ResumosNoBanco = { carregado: false, porEmpresa: new Map() };
+      if (!precisaAbrir(chave, !!ja)) return ja!;
+      const r: ResumosNoBanco = ja || { carregado: false, porEmpresa: new Map() };
       resumos.set(competencia, r);
-      onSnapshot(refDoResumo(competencia), s => { resumos.set(competencia, { carregado: true, porEmpresa: doDocumento(s.data()) }); mudou(); },
-        () => { resumos.set(competencia, { carregado: true, porEmpresa: new Map() }); mudou(); });
+      const parar = onSnapshot(refDoResumo(competencia), s => { resumos.set(competencia, { carregado: true, porEmpresa: doDocumento(s.data()) }); mudou(); },
+        () => {
+          falhas.set(chave, Date.now());
+          // o painel só lê: no erro mostra o que já tinha (ou vazio), sem risco de gravação
+          resumos.set(competencia, { carregado: true, porEmpresa: resumos.get(competencia)?.porEmpresa ?? new Map() });
+          mudou();
+        });
+      abrir(chave, parar, () => { resumos.delete(competencia); });
       return r;
     },
-    async salvarResumo(competencia, codigo, banco, r) {
-      await setDoc(refDoResumo(competencia), { [String(codigo)]: { [banco]: JSON.parse(JSON.stringify(r)) } }, { merge: true });
+    async salvarResumo(competencia, codigo, banco, r, valem) {
+      // os bancos da empresa que não valem mais no mês saem do resumo (17/12/2026, PD-4: o do banco genérico ou o de uma
+      // conta trocada ficava para sempre e o painel somava em dobro). Sem a lista, só junta.
+      const guardados = Object.keys(resumos.get(competencia)?.porEmpresa.get(codigo) ?? {});
+      const velhos = valem ? guardados.filter(id => id !== banco && !valem.includes(id)) : [];
+      await setDoc(refDoResumo(competencia), { [String(codigo)]: {
+        [banco]: JSON.parse(JSON.stringify(r)),
+        ...Object.fromEntries(velhos.map(id => [id, deleteField()])),
+      } }, { merge: true });
     },
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
     versao: () => ver,

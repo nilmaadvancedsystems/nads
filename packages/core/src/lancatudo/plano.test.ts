@@ -44,4 +44,12 @@ describe('o plano em árvore', () => {
   it('começa com os grupos de baixo fechados', () => {
     expect([...gruposFechadosNoInicio(linhas)].sort()).toEqual(['3', '4']);
   });
+
+  // 17/12/2026: plano sem classificação (FITO): depois da primeira analítica, todo grupo virava nível 1
+  it('sem classificação, com o nível guardado na importação: os grupos ficam debaixo do grupo de cima', () => {
+    const n = (codigo: string, nome: string, nivel: number, sintetica = false): ContaDoPlano => ({ codigo, nome, ordem: Number(codigo), nivel, ...(sintetica ? { sintetica } : {}) });
+    const l = linhasDoPlano([n('1', 'ATIVO', 1, true), n('2', 'CIRCULANTE', 2, true), n('3', 'CAIXA', 3, true), n('4', 'Caixa geral', 4), n('5', 'BANCOS', 3, true), n('6', 'Banco X', 4), n('7', 'PASSIVO', 1, true), n('8', 'Fornecedor', 2)]);
+    expect(l.map(x => [x.codigo, x.nivel, x.pais.join('>')])).toEqual([['1', 1, ''], ['2', 2, '1'], ['3', 3, '1>2'], ['4', 4, '1>2>3'], ['5', 3, '1>2'], ['6', 4, '1>2>5'], ['7', 1, ''], ['8', 2, '7']]);
+    expect(linhasVisiveisDoPlano(l, '', new Set(['2'])).map(x => x.codigo)).toEqual(['1', '2', '7', '8']);
+  });
 });

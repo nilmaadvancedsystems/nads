@@ -69,7 +69,7 @@ describe('a chave do favorecido (o que o nads aprende)', () => {
     expect(chaveDoFavorecido('PIX EMIT 123.456.789-09 MARIA')).toBe('doc:12345678909');
     expect(chaveDoFavorecido('PIX EMIT JOAO DA SILVA 0001')).toBe('nome:joao silva');
     expect(chaveDoFavorecido('TED JOAO SILVA')).toBe('nome:joao silva');
-    expect(chaveDoFavorecido('PIX RECEBIDO')).toBe('nome:pix recebido');
+    expect(chaveDoFavorecido('PIX RECEBIDO')).toBeNull(); // sem nome não aprende (17/12/2026)
     expect(chaveDoFavorecido('123 456')).toBeNull();
   });
 });
@@ -273,5 +273,12 @@ describe('o documento no banco', () => {
     expect(contaDoBancoNaConfig(c, 'bb', undefined)).toBe('');
     expect(configDoDocumento(documentoDaConfig(c))).toEqual(c);
     expect(definirContaDoBanco(c, 'sicoob', '').contasDosBancos).toEqual({});
+  });
+  it('PC-2 (17/12/2026): o código do banco no plano do SCI fica à parte e vai e volta do banco', () => {
+    const c = { ...definirContaDoBanco(configVazia(), 'sicoob', '10503'), contasDosBancosSci: { sicoob: '1120' } };
+    const volta = configDoDocumento(documentoDaConfig(c));
+    expect(volta.contasDosBancosSci).toEqual({ sicoob: '1120' });
+    expect(volta.contasDosBancos).toEqual({ sicoob: '10503' });
+    expect(configDoDocumento({ regras: [], lembradas: {}, contasDosBancosSci: { sicoob: '', bb: 5 } }).contasDosBancosSci).toBeUndefined();
   });
 });

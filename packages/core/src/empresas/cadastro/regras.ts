@@ -418,6 +418,8 @@ export function planoDoDocumento(doc: Record<string, unknown> | null | undefined
       if (texto(c?.classificacao)) x.classificacao = texto(c.classificacao);
       if (texto(c?.grupo)) x.grupo = texto(c.grupo);
       if (c?.sintetica === true) x.sintetica = true;
+      // PC-5 (17/12/2026): a profundidade do plano sem classificação (o recuo do Alterdata); sem ela a árvore ficava plana na tela
+      if (typeof c?.nivel === 'number' && Number.isInteger(c.nivel) && c.nivel >= 1) x.nivel = c.nivel;
       return x;
     })
     .filter(c => c.codigo)

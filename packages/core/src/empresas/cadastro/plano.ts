@@ -75,8 +75,10 @@ const COLCHETE = /\[\s*(\d+)\s*\]/;
 const CLASSIFICACAO = /^\d+(\.\d+)+$/;
 
 function lerAlterdata(rows: Linhas): ContaDoPlano[] {
-  const lidas: (ContaDoPlano & { nivel: number })[] = [];
+  const lidas: (ContaDoPlano & { nivel: number; profundidade?: number })[] = [];
   let grupo: string | null = null;
+  // pilha dos recuos abertos: o nível sem classificação é a profundidade, não o recuo cru (17/12/2026)
+  const recuos: number[] = [];
   for (const r of rows) {
     const i = r.findIndex(c => COLCHETE.test(String(c)));
     if (i < 0) continue;
@@ -87,17 +89,22 @@ function lerAlterdata(rows: Linhas): ContaDoPlano[] {
     const nome = (desc.slice(0, desc.indexOf(m[0])).replace(/[-–\s]+$/, '').trim() || codigo).slice(0, 80);
     const classificacao = r.map(texto).find(c => CLASSIFICACAO.test(c));
     const nivel = classificacao ? classificacao.split('.').length : (desc.match(/^ */) as RegExpMatchArray)[0].length;
+    while (recuos.length && recuos[recuos.length - 1] >= nivel) recuos.pop();
+    recuos.push(nivel);
+    const profundidade = recuos.length;
     const topo = classificacao ? nivel === 1 : nivel <= 5;
     if (topo) grupo = grupoPeloNome(nome) || grupo;
-    const c: ContaDoPlano & { nivel: number } = { codigo, nome, ordem: lidas.length, nivel };
+    const c: ContaDoPlano & { nivel: number; profundidade?: number } = { codigo, nome, ordem: lidas.length, nivel };
     if (classificacao) c.classificacao = classificacao;
+    else c.profundidade = profundidade;
     if (grupo) c.grupo = grupo;
     lidas.push(c);
   }
   return lidas.map((c, i) => {
     const prox = lidas[i + 1];
-    const { nivel, ...resto } = c;
-    return prox && prox.nivel > nivel ? { ...resto, sintetica: true } : resto;
+    const { nivel, profundidade, ...resto } = c;
+    const com: ContaDoPlano = profundidade ? { ...resto, nivel: profundidade } : resto;
+    return prox && prox.nivel > nivel ? { ...com, sintetica: true } : com;
   });
 }
 

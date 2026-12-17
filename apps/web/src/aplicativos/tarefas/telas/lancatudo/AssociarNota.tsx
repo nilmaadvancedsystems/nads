@@ -3,58 +3,49 @@
 // e no sentido certo (venda e serviço prestado no que entrou, compra e serviço tomado no que saiu); dá para buscar outra pelo
 // número ou pela empresa. Desde 17/12/2026 ("vamos fazer tudo"): as notas de verdade (as do SIEG e as do XML, useNotasDoMes) e a
 // nota associada gravada no mês; a NFS-e com retenção casa pelo valor líquido (o que o banco pagou).
+// Desde 17/12/2026 (revisão): a parcela fica numa linha só (NB-01), a paga em outro mês ou conta é vista (NB-02, quando o vm trouxer
+// o parcelasPagas), todas as parcelas na busca e na janela grande (NB-07), e a escolha fora do comum pede confirmação (NB-06).
 import { Icone } from '@nads/ui';
 import { useState } from 'react';
 import { Janela } from './Janelas';
-import type { NotaDeTeste, ParcelaDeTeste } from './SecoesDoExtratudo';
-import { useNotasDoMes } from './useNotasDoMes';
+import { casa, chaveDaNota, escolhasDaLinha, liquido, mesmaNota, pagasDoMesAberto, problemasDaEscolha, seloDaParcela, useNotasDoMes,
+  type Escolha, type PagamentoDaParcela, type ParcelasPagasDaTela } from './useNotasDoMes';
 import type { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
 
 type Vm = ReturnType<typeof useRegistroDoLancatudo>;
 type Linha = Vm['linhas'][number];
-interface Escolha { nota: NotaDeTeste; parcela: ParcelaDeTeste }
-
-const entra = (n: NotaDeTeste) => n.tipo === 'Venda' || n.tipo === 'Serviço prestado';
-const somaDasRetencoes = (n: NotaDeTeste) => (n.retencoes || []).reduce((s, r) => s + r.valor, 0);
-/** o que o banco paga pela parcela: na nota de uma parcela só, sem as retenções */
-const liquido = (n: NotaDeTeste, p: ParcelaDeTeste) => p.valor - (n.parcelas.length === 1 ? somaDasRetencoes(n) : 0);
-const chaveDaNota = (n: NotaDeTeste) => n.chave || n.numero + '|' + n.cnpj;
-
-/** a nota casa com a linha: mesmo sentido e o líquido da parcela igual ao valor, ou até a folga menor (os juros; 5% sem ajuste) */
-function casa(l: Linha, n: NotaDeTeste, p: ParcelaDeTeste, folga = 5): boolean {
-  if (entra(n) !== l.valor > 0) return false;
-  const banco = Math.abs(l.valor);
-  const v = liquido(n, p);
-  return v <= banco && banco - v <= Math.max(folga ? 100 : 0, banco * (folga / 100));
-}
 
 export function AssociarNota({ vm, l }: { vm: Vm; l: Linha }) {
   const doMes = useNotasDoMes(vm);
-  // as notas já pagas em outra linha saem das sugestões
-  const outraLinha = (x: Escolha) => { const c = vm.linhasDasNotas.get(chaveDaNota(x.nota) + '|' + x.parcela.n); return c && c !== l.chave ? c : null; };
+  const aqui = { competencia: vm.competencia, banco: vm.banco.id };
+  // as parcelas já associadas: do vm, com os meses da janela das notas e todas as contas (NB-02, a ligação é do vm); até lá, as do
+  // mês e da conta abertos
+  const doVm = 'parcelasPagas' in vm ? (vm as unknown as { parcelasPagas?: ParcelasPagasDaTela }).parcelasPagas : undefined;
+  const pagas = doVm || pagasDoMesAberto(aqui.competencia, aqui.banco, vm.linhasDasNotas, vm.notaDaLinha);
+  // onde mais a parcela está (fora desta linha): as já pagas saem das sugestões e pedem confirmação
+  const outras = (x: Escolha) => pagas.achar(x.nota, x.parcela.n).filter(p => !(p.competencia === aqui.competencia && p.banco === aqui.banco && p.linha === l.chave));
   const notas = doMes.notas;
   const [busca, setBusca] = useState('');
   // a janelinha na frente, maior (16/12/2026: "deixa abrir outra popup dessas notas, uma mini popup na frente, só para aumentar a tela")
   const [grande, setGrande] = useState(false);
   const salva = vm.notaDaLinha(l.chave);
 
-  const todas: Escolha[] = notas.flatMap(nota => nota.parcelas.map(parcela => ({ nota, parcela })));
   const q = busca.trim().toLowerCase();
-  const distancia = (x: Escolha) => Math.abs(new Date(x.parcela.vencimento).getTime() - new Date(l.data).getTime());
-  const ordenar = (xs: Escolha[]) => xs
-    // a mais perto: o valor e, no empate, o vencimento mais perto do dia do banco; uma parcela por nota
-    .sort((a, b) => Math.abs(Math.abs(l.valor) - a.parcela.valor) - Math.abs(Math.abs(l.valor) - b.parcela.valor) || distancia(a) - distancia(b))
-    .filter((x, i, xs2) => xs2.findIndex(y => chaveDaNota(y.nota) === chaveDaNota(x.nota)) === i);
-  const lista = ordenar(q
-    ? todas.filter(x => x.nota.numero.includes(q) || x.nota.empresa.toLowerCase().includes(q))
-    : todas.filter(x => casa(l, x.nota, x.parcela, vm.folgaDaNota) && !outraLinha(x))
-  ).slice(0, 4);
-  // na janela grande: com busca, o que achar; sem, as que casam primeiro e depois todas as outras do mês
-  const listaGrande = q ? ordenar(todas.filter(x => x.nota.numero.includes(q) || x.nota.empresa.toLowerCase().includes(q)))
-    : [...ordenar(todas.filter(x => casa(l, x.nota, x.parcela, vm.folgaDaNota))), ...ordenar(todas.filter(x => !casa(l, x.nota, x.parcela, vm.folgaDaNota)))]
-      .filter((x, i, xs) => xs.findIndex(y => chaveDaNota(y.nota) === chaveDaNota(x.nota)) === i);
+  // com busca, o que achar; sem, as que casam primeiro e depois todas as outras do mês; as já pagas por último
+  const { lista, listaGrande } = escolhasDaLinha(notas, l, { busca, folga: vm.folgaDaNota, outras });
+  /** onde a parcela já está, para o aviso: a linha do mês (dia e valor), a outra conta, o outro mês */
+  const onde = (p: PagamentoDaParcela) => {
+    const conta = p.banco === aqui.banco ? '' : ' no ' + (vm.bancos.find(b => b.id === p.banco)?.nome || 'outra conta');
+    if (p.competencia !== aqui.competencia) return 'em ' + p.competencia.slice(5) + '/' + p.competencia.slice(0, 4) + conta;
+    const linha = p.banco === aqui.banco ? vm.linhas.find(x => x.chave === p.linha) : null;
+    return (linha ? 'na linha de ' + vm.dataBR(linha.data).slice(0, 5) + ' (R$ ' + vm.valor(linha.valor) + ')' : 'em outra linha') + conta;
+  };
 
   const associar = (x: Escolha | null) => {
+    if (x) {
+      const problemas = problemasDaEscolha(x, l, vm.folgaDaNota, outras(x), aqui, { onde, valor: vm.valor });
+      if (problemas.length && !window.confirm(rotulo(x) + ' · ' + x.nota.empresa + '\n\n' + problemas.join('\n') + '\n\nAssociar mesmo assim?')) return;
+    }
     vm.associarNota(l.chave, x ? {
       chave: chaveDaNota(x.nota), numero: x.nota.numero, modelo: x.nota.modelo, empresa: x.nota.empresa, cnpj: x.nota.cnpj, tipo: x.nota.tipo,
       parcela: x.parcela.n, parcelas: x.nota.parcelas.length, valor: x.parcela.valor, vencimento: x.parcela.vencimento,
@@ -94,9 +85,9 @@ export function AssociarNota({ vm, l }: { vm: Vm; l: Linha }) {
           <div className="lt-nota-assoc-lista">
           {lista.map(x => (
             // a linha inteira associa, com um clique (16/12/2026: "deixa isso aqui mais usável")
-            <button type="button" key={x.nota.numero + '|' + x.parcela.n} className="lt-nota-assoc-item lt-nota-assoc-opcao" onClick={() => associar(x)} title={'Associar a ' + rotulo(x) + ' (' + x.nota.modelo + ')'}>
+            <button type="button" key={chaveDaNota(x.nota) + '|' + x.parcela.n} className="lt-nota-assoc-item lt-nota-assoc-opcao" onClick={() => associar(x)} title={'Associar a ' + rotulo(x) + ' (' + x.nota.modelo + ')'}>
               <span className="lt-nota-assoc-radio" aria-hidden="true" />
-              <span className="lt-nota-assoc-quem"><b>{x.nota.empresa}</b><small title={x.nota.modelo}>{rotulo(x)} · vence {vm.dataBR(x.parcela.vencimento).slice(0, 5)}</small></span>
+              <span className="lt-nota-assoc-quem"><b>{x.nota.empresa}</b><small title={x.nota.modelo}>{rotulo(x)} · vence {vm.dataBR(x.parcela.vencimento).slice(0, 5)}{q && seloDaParcela(outras(x), aqui) ? ' · ' + seloDaParcela(outras(x), aqui) : ''}</small></span>
               <span className="num lt-nota-assoc-valor">R$ {vm.valor(x.parcela.valor)}{juros(x) > 0 && <small>+ {vm.valor(juros(x))} de juros</small>}</span>
               <span className="lt-nota-assoc-acao"><Icone nome="plus" />Associar</span>
             </button>
@@ -119,16 +110,16 @@ export function AssociarNota({ vm, l }: { vm: Vm; l: Linha }) {
             <div className="lt-notas-grande-lista">
               {listaGrande.map(x => {
                 const sugerida = casa(l, x.nota, x.parcela, vm.folgaDaNota);
-                const eh = salva?.chave === chaveDaNota(x.nota) && salva.parcela === x.parcela.n;
-                const paga = outraLinha(x);
+                const eh = !!salva && salva.parcela === x.parcela.n && mesmaNota(salva, x.nota);
+                const paga = seloDaParcela(outras(x), aqui);
                 return (
-                  <button type="button" key={x.nota.numero + '|' + x.parcela.n} className={'lt-notas-grande-item' + (eh ? ' escolhida' : '')} onClick={() => associar(x)}>
+                  <button type="button" key={chaveDaNota(x.nota) + '|' + x.parcela.n} className={'lt-notas-grande-item' + (eh ? ' escolhida' : '')} onClick={() => associar(x)}>
                     <span className="lt-nota-assoc-radio" aria-hidden="true" />
                     <span className="lt-nota-assoc-quem"><b>{x.nota.empresa}</b><small className="num">{vm.mascaraDocumento(x.nota.cnpj)}</small></span>
                     <span className="lt-nota-assoc-quem"><b>{rotulo(x)}</b><small title={retencoes(x.nota)}>{x.nota.modelo} · {x.nota.tipo}{x.nota.retencoes ? ' · ' + retencoes(x.nota) : ''}</small></span>
                     <span className="num">{vm.dataBR(x.parcela.vencimento)}</span>
                     <span className="num lt-nota-assoc-valor">R$ {vm.valor(x.parcela.valor)}{juros(x) > 0 && <small>+ {vm.valor(juros(x))} de juros</small>}</span>
-                    <span>{eh ? <span className="lt-status lt-status-conciliada">associada</span> : paga ? <span className="lt-status">já em outra linha</span> : sugerida ? <span className="lt-status lt-status-sugerida">pelo valor</span> : null}</span>
+                    <span>{eh ? <span className="lt-status lt-status-conciliada">associada</span> : paga ? <span className="lt-status">{paga}</span> : sugerida ? <span className="lt-status lt-status-sugerida">pelo valor</span> : null}</span>
                   </button>
                 );
               })}

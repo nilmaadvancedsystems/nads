@@ -12,7 +12,8 @@ describe('documentoNoHistorico', () => {
   it('número de transação sem dígito verificador válido não vira CPF/CNPJ', () => {
     expect(documentoNoHistorico('Pix - Recebido 10.609.431.211.242')).toBeNull();
     expect(documentoNoHistorico('Cielo Vendas 47.206.312.001')).toBeNull();
-    expect(chaveDoFavorecido('Pix - Recebido 10.609.431.211.242')).toBe('nome:pix recebido');
+    // sem nome, não vira chave (17/12/2026: "nome:pix recebido" dava a mesma conta a todo Pix sem nome)
+    expect(chaveDoFavorecido('Pix - Recebido 10.609.431.211.242')).toBeNull();
     expect(regraSugerida({ historico: 'Cielo Vendas 47.206.312.001', valor: 1 })).toEqual({ tipo: 'historico', expressao: 'CIELO VENDAS', sentido: 'entrada' });
   });
 

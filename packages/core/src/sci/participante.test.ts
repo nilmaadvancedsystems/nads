@@ -105,3 +105,30 @@ describe('o CPF do BB e o extrato do SCI', () => {
     expect(s).toMatchObject({ debito: '148', credito: '7', participanteD: FORNECEDOR, participanteC: '', problemas: [] });
   });
 });
+
+// 17/12/2026 (N6c): a linha com partidas sai inteira ou não sai; senão a reexportação manda de novo o que já entrou no SCI
+describe('a linha sai inteira ou não sai (grupos)', () => {
+  const bytes = planilhaDeImportacao([
+    { automatico: '', data: '05/11/2026', debito: '148', credito: '7', valor: 1500, codHistorico: '116', historico: 'LINHA 1 PARTE A', documento: '' },
+    { automatico: '', data: '05/11/2026', debito: '7', credito: '16', valor: 900, codHistorico: '116', historico: 'LINHA 1 PARTE B SEM CPF', documento: '' },
+    { automatico: '', data: '07/11/2026', debito: '457', credito: '7', valor: 300, codHistorico: '116', historico: 'LINHA 2', documento: '' },
+  ]);
+  const op = { cnpjEmpresa: EMPRESA, planoSci: plano, participantes: [FORNECEDOR, '', ''] };
+
+  it('sem grupos, nada muda: o pronto vai mesmo com o irmão na Conferir', () => {
+    expect(planilhaDoSciDaTela(bytes, 'extratudo', op).indicesProntos).toEqual([0, 2]);
+  });
+
+  it('com grupos, o irmão do que tem problema vai junto para a Conferir', () => {
+    const r = planilhaDoSciDaTela(bytes, 'extratudo', { ...op, grupos: [2, 1] });
+    expect(r.indicesProntos).toEqual([2]);
+    expect(r.resumo).toMatchObject({ total: 3, prontos: 1, comProblema: 2 });
+    const wb = XLSX.read(r.bytes, { type: 'array' });
+    const conferir = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets.Conferir, { header: 1, raw: true, defval: '' });
+    expect(String(conferir[1][conferir[1].length - 1])).toContain('outro lançamento da mesma linha está na Conferir');
+  });
+
+  it('grupos que não somam os lançamentos são ignorados', () => {
+    expect(planilhaDoSciDaTela(bytes, 'extratudo', { ...op, grupos: [2] }).indicesProntos).toEqual([0, 2]);
+  });
+});
