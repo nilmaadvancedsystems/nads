@@ -929,6 +929,11 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
             && ((ate === p.competencia && !p.pesquisa) || (typeof p.pesquisa === 'string' && p.pesquisa.length >= 12 && L.simular !== undefined))
             && (L.simular === undefined || typeof L.simular === 'boolean')
             ? { acao: 'excluirTodos', registros: Number(L.valor), simular: L.simular === true }
+          // o bloco com o histórico (17/12/2026, a 429): vem como acao 'editar' só com historicoCodigo (a regra do banco já aceita),
+          // junto da contrapartida; marca "alterar histórico" na Alteração em bloco e põe o código
+          : L.acao === 'editar' && L.valor === undefined && L.debito === undefined && L.credito === undefined && contrapartida && typeof L.historicoCodigo === 'string' && /^[0-9]{1,6}$/.test(L.historicoCodigo)
+            && (L.simular === undefined || typeof L.simular === 'boolean')
+            ? { acao: 'bloco', historicoCodigo: L.historicoCodigo, simular: L.simular === true }
           : L.acao === 'inserir' && contaOk(L.debito) && contaOk(L.credito) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
             && typeof L.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(L.data) && typeof L.historico === 'string' && /^[A-Za-zÀ-ú0-9 .,<>\/()º°-]{3,200}$/.test(L.historico)
             && (L.lote === undefined || (typeof L.lote === 'string' && /^[A-Za-zÀ-ú0-9 -]{1,40}$/.test(L.lote)))

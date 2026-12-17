@@ -835,6 +835,54 @@ def preencher(h):
     esperar_contabil_livre('carregar a consulta', 40 * 60)   # o razão grande: até 40 min, com a fila sabendo que está vivo
 
 
+def descrever_janela(d, rotulo):
+    dx0, dy0, _, _ = win32gui.GetWindowRect(d)
+    diag(rotulo + ': ' + ' | '.join(tipo(e) + '/' + classe(e) + ('"' + nome(e)[:30] + '"' if nome(e) else '') + ('=' + str(valor(e))[:30] if tipo(e) == 'Edit' and valor(e) else '') + '@' + str(caixa(e)[0] - dx0) + ',' + str(caixa(e)[1] - dy0) for e in itens(d))[:1800])
+
+
+def hist_bloco(d, campo_contra):
+    """Na Alteração em bloco: marca a caixa do histórico e põe o código pedido (o nome do histórico tem de aparecer ao lado)."""
+    cod = str(LANC.get('historicoCodigo'))
+    descrever_janela(d, 'a Alteração em bloco antes do histórico')
+    cx = next((e for e in itens(d) if tipo(e) == 'CheckBox' and 'hist' in norm(nome(e))), None)
+    if not cx:
+        fechar_sem_gravar(d)
+        falhar('na Alteração em bloco não achei a caixa do histórico: não gravei')
+    try:
+        marcada = cx.get_toggle_state() == 1
+    except Exception:
+        marcada = False
+    if not marcada:
+        clicar(cx, 'caixa ' + nome(cx))
+        time.sleep(.8)
+    descrever_janela(d, 'depois de marcar o histórico')
+    y_cx = caixa(cx)[1]
+    contra_y = caixa(campo_contra)[1]
+    eds = sorted([e for e in itens(d) if (classe(e) in ('TcxCustomInnerTextEdit', 'TcxButtonEdit') or tipo(e) == 'Edit') and abs(caixa(e)[1] - contra_y) > 15
+                  and (caixa(e)[2] - caixa(e)[0]) < 400], key=lambda e: (abs(caixa(e)[1] - y_cx), caixa(e)[0]))
+    if not eds:
+        fechar_sem_gravar(d)
+        falhar('na Alteração em bloco não achei o campo do histórico: não gravei')
+    campo = eds[0]
+    passo('histórico ' + cod)
+    clicar(campo, 'campo do histórico')
+    keyboard.send_keys('^a{DEL}' + cod + '{ENTER}', pause=0.05)
+    time.sleep(1.2)
+    for m in mensagens():
+        t = texto_da_mensagem(m)
+        responder_nao(m)
+        fechar_sem_gravar(d)
+        falhar('o Alterdata não aceitou o histórico ' + cod + ': ' + t)
+    cy = caixa(campo)[1]
+    largas = [e for e in itens(d) if tipo(e) == 'Edit' and abs(caixa(e)[1] - cy) < 15 and caixa(e)[0] > caixa(campo)[2] - 5]
+    nome_h = next((valor(e) for e in largas if valor(e) and not str(valor(e)).isdigit()), '')
+    descrever_janela(d, 'depois do histórico')
+    diag('o histórico ' + cod + ' na tela: "' + str(nome_h)[:80] + '"')
+    if not nome_h:
+        fechar_sem_gravar(d)
+        falhar('o Alterdata não mostrou o texto do histórico ' + cod + ': não gravei')
+
+
 def alterar_contrapartida(h):
     """Ajustes em bloco › Contrapartida em todas as linhas da consulta (o caminho gravado pelo Vitor em 02/12/2026): marca a caixa do
     cabeçalho da grade, Ajustes em bloco, Contrapartida, a conta nova, Gravar e Atualizar. Só grava se o Alterdata mostrar o nome da
@@ -911,9 +959,18 @@ def alterar_contrapartida(h):
         falhar('o Alterdata não mostrou o nome da conta ' + CONTRAPARTIDA + ' (não existe no plano?): não gravei')
     if NOME_TEM and norm(NOME_TEM) not in norm(nome_conta):
         falhar('a conta ' + CONTRAPARTIDA + ' é "' + nome_conta + '", sem "' + NOME_TEM + '" no nome: não gravei')
+    # o histórico junto (17/12/2026, a 429, o Vitor: "tinha que marcar a opção de alterar histórico, aí você deixa igual ao histórico
+    # de a prazo"): lancamento { acao: 'bloco', historicoCodigo: '00194' } marca a caixa do histórico e põe o código; simular=true
+    # preenche, descreve a janela e cancela
+    if LANC.get('acao') == 'bloco' and LANC.get('historicoCodigo'):
+        hist_bloco(d, edits[0])
     g = next((e for e in itens(d) if norm(nome(e)) == 'gravar' and tipo(e) == 'Button'), None)
     if not g:
         falhar('não achei o Gravar da Alteração em bloco')
+    if LANC.get('simular') is True:
+        diag('simulei: a Alteração em bloco ficou preenchida e cancelei sem gravar')
+        fechar_sem_gravar(d)
+        fim(ok=True, consultado=True, contrapartida=CONTRAPARTIDA, nomeConta=nome_conta, simulado=True)
     passo('gravando (' + nome_conta + ')')
     clique('Gravar')
     mouse.click(coords=meio(g))   # o Gravar só aqui, na Alteração em bloco pedida (o clicar() barra o Gravar)
