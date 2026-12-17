@@ -111,6 +111,63 @@ function banco(para, usuario) {
   await B.mandarUm(db, db.ref('financeiroBoletos/b1'), Object.assign({}, deps, { enviar: async () => { throw new Error('Gmail fora'); } }));
   igual('Gmail falhou: erro com a mensagem', [db.docs.get('financeiroBoletos/b1').envio.status, db.docs.get('financeiroBoletos/b1').envio.erro], ['erro', 'Gmail fora']);
 
+  // ---------- 3. a via escolhida no Disparar (17/12/2026: "opcao de disparar para whatsapp") ----------
+  // o whatsapp.js de mentira: anota o pedido; `chave` diz se a chave boletos está ligada (desligada, null como o de verdade)
+  const pedidosZap = [];
+  let chave = true, semZap = '';
+  require.cache[require.resolve('./whatsapp')] = { id: 'whatsapp', filename: require.resolve('./whatsapp'), loaded: true, exports: {
+    pedirPeloWhatsapp: async (_db, origem, d) => { if (!chave) return null; if (semZap) return { semEnvio: semZap }; pedidosZap.push([origem, d.clienteId, d.extra]); return { pedido: 'w' + pedidosZap.length, para: '5527999990000', teste: true }; },
+  } };
+  const comVia = (via, para) => {
+    const d = banco(para || ['nilmacontabilidade@gmail.com']);
+    d.docs.get('financeiroBoletos/b1').envio.via = via;
+    d.docs.get('financeiroHonorarios/h7').clienteId = 'c7';
+    return d;
+  };
+  igual('via: sem e-mail, só pelo WhatsApp passa', B.motivoParaNaoMandar({ contratoId: 'h7', envio: { status: 'fila', para: [], porUid: 'u1', via: 'whatsapp' } }, trava), '');
+  igual('via: os dois ainda pedem o e-mail', B.motivoParaNaoMandar({ contratoId: 'h7', envio: { status: 'fila', para: [], porUid: 'u1', via: 'ambos' } }, trava), 'sem e-mail válido para mandar');
+  igual('via: a desconhecida vale como a de antes', B.viaDoEnvio({ via: 'sms' }), '');
+
+  const antes = mandados.length;
+  db = comVia('email');
+  await B.mandarUm(db, db.ref('financeiroBoletos/b1'), deps);
+  igual('só e-mail: o e-mail sai e o WhatsApp não', [db.docs.get('financeiroBoletos/b1').envio.status, mandados.length - antes, pedidosZap.length], ['enviado', 1, 0]);
+
+  db = comVia('whatsapp', []);
+  await B.mandarUm(db, db.ref('financeiroBoletos/b1'), deps);
+  b = db.docs.get('financeiroBoletos/b1');
+  igual('só WhatsApp: nenhum e-mail, o pedido na fila com o boleto', [b.envio.status, mandados.length - antes, pedidosZap.length, pedidosZap[0] && pedidosZap[0][0], pedidosZap[0] && pedidosZap[0][2]],
+    ['enviado', 1, 1, 'boletos', { origem: 'boleto', boleto: 'financeiroBoletos/b1' }]);
+  igual('só WhatsApp: guarda o número', b.envio.whatsapp, { pedido: 'w1', para: '5527999990000', teste: true });
+
+  db = comVia('ambos');
+  await B.mandarUm(db, db.ref('financeiroBoletos/b1'), deps);
+  b = db.docs.get('financeiroBoletos/b1');
+  igual('os dois: o e-mail e o WhatsApp', [b.envio.status, mandados.length - antes, pedidosZap.length, b.envio.whatsapp.pedido], ['enviado', 2, 2, 'w2']);
+
+  chave = false;
+  db = comVia('whatsapp', []);
+  await B.mandarUm(db, db.ref('financeiroBoletos/b1'), deps);
+  b = db.docs.get('financeiroBoletos/b1');
+  igual('só WhatsApp com a chave desligada: erro, nada sai', [b.envio.status, /desligado/.test(b.envio.erro), mandados.length - antes, pedidosZap.length], ['erro', true, 2, 2]);
+
+  db = comVia('ambos');
+  await B.mandarUm(db, db.ref('financeiroBoletos/b1'), deps);
+  b = db.docs.get('financeiroBoletos/b1');
+  igual('os dois com a chave desligada: o e-mail sai e o motivo fica', [b.envio.status, /desligado/.test(b.envio.whatsapp.semEnvio), mandados.length - antes], ['enviado', true, 3]);
+
+  chave = true; semZap = '(27) 99999-0000 não tem WhatsApp';
+  db = comVia('whatsapp', []);
+  await B.mandarUm(db, db.ref('financeiroBoletos/b1'), deps);
+  igual('só WhatsApp com número sem WhatsApp: erro com o motivo', db.docs.get('financeiroBoletos/b1').envio.erro, 'não foi pelo WhatsApp: (27) 99999-0000 não tem WhatsApp');
+
+  chave = false; semZap = '';
+  db = banco(['nilmacontabilidade@gmail.com']);
+  db.docs.get('financeiroHonorarios/h7').clienteId = 'c7';
+  await B.mandarUm(db, db.ref('financeiroBoletos/b1'), deps);
+  b = db.docs.get('financeiroBoletos/b1');
+  igual('sem via (os de antes) e a chave desligada: só o e-mail, sem motivo gravado', [b.envio.status, b.envio.whatsapp, mandados.length - antes], ['enviado', undefined, 4]);
+
   console.log((total - falhas) + ' de ' + total + ' passaram' + (falhas ? '  <<< ' + falhas + ' FALHARAM' : ''));
   process.exit(falhas ? 1 : 0);
 })();
