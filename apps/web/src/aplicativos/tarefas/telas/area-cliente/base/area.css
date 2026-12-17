@@ -106,7 +106,7 @@ nav.menu.area-menu{padding:0;margin-left:-8px;border-bottom:1px solid var(--bord
 .hoje-grade{display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);gap:16px;align-items:start;}
 .hoje-grade .card{margin-bottom:0;}
 .hoje-lado{display:flex;flex-direction:column;gap:16px;}
-@media (max-width:1000px){.hoje-grade{grid-template-columns:1fr;}}
+@media (max-width:1000px){.hoje-grade{grid-template-columns:minmax(0,1fr);}}
 .hoje-fila-topo{gap:8px;flex-wrap:wrap;}
 .hoje-abas{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;}
 .hoje-aba{position:relative;display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border:0;background:none;color:var(--ink-muted);font:inherit;font-size:var(--fs-13);font-weight:600;cursor:pointer;white-space:nowrap;}

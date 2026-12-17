@@ -12639,3 +12639,61 @@ html[data-animacoes=nenhuma] .minimum-m-aceso{animation:none !important;}
 .inbox-check-texto{min-width:0;overflow-wrap:anywhere;}
 .inbox-check-obs{margin-left:6px;color:var(--ink-muted);font-style:italic;quotes:"“" "”";}
 .inbox-checklist .inbox-feitos-mais{padding-left:24px;}
+/* O nads no celular (Vitor, 17/12/2026, no iPhone: "deixa as telas responsivas"). Só abaixo de 640px (ou no toque): o desktop
+   não muda. O iPhone não aumenta a letra sozinho, e o campo com letra de 16px não dá zoom ao tocar nele */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+@media (max-width:768px) and (pointer:coarse){
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px;}
+}
+@media (max-width:640px){
+  /* a central de notificações quase na tela toda, as abas numa linha que rola e cada aviso com a hora embaixo da frase e a
+     notificação aberta na largura toda */
+  .modal-overlay:has(> .central-notif){padding:8px;}
+  .modal.central-notif{height:calc(100dvh - 16px);max-height:calc(100dvh - 16px);}
+  .central-notif-topo{padding:10px 12px;gap:6px;}
+  .central-notif-corpo{padding:10px 12px 14px;}
+  .inbox-abas{gap:14px;overflow-x:auto;scrollbar-width:none;}
+  .inbox-abas::-webkit-scrollbar{display:none;}
+  .inbox-aba{flex:none;white-space:nowrap;font-size:14px;}
+  .inbox-abas .popover-wrap{flex:none;}
+  .inbox-acoes{gap:8px;}
+  .inbox-acoes .btn{padding-left:8px;padding-right:8px;}
+  .inbox-item{grid-template-columns:8px 32px minmax(0,1fr);gap:8px;padding:12px 2px;}
+  .inbox-item > .notif-foto,.inbox-item > .notif-foto img,.inbox-item > .notif-foto .notif-foto-iniciais{width:32px;height:32px;}
+  .inbox-item > .inbox-ponto,.inbox-item > .notif-foto{grid-row:1 / span 2;}
+  .inbox-item > .inbox-corpo{grid-column:3;grid-row:1;}
+  .inbox-item > .inbox-hora{grid-column:3;grid-row:2;align-self:center;font-size:var(--fs-12,12px);}
+  .inbox-item > .inbox-mexer{grid-column:3;grid-row:2;justify-self:end;}
+  .inbox-item .notif-detalhe{margin:10px 0 0 -40px;padding:0;background:none;border:0;}
+  .inbox-item .notif-detalhe > .card{padding:12px;}
+  /* o Início: a barra de cima a partir da esquerda, a busca larga; nas tabelas das tarefas, a tarefa e o cliente com largura
+     para ler (a tabela rola de lado) em vez de uma letra por linha */
+  .ini-topo{justify-content:flex-start;}
+  .ini-topo > .ini-busca{flex:1 1 180px;}
+  .fc-tabela td:first-child:has(> .ini-abrir){min-width:170px;}
+  .fc-tabela td:has(> .ini-empresa){min-width:180px;}
+  /* o rodapé não fica embaixo do balão do suporte */
+  .rodape{padding-right:72px;}
+  /* a janela da tarefa: o nome da propriedade mais curto, o cliente cabe na linha (cortado com …) e, no pé, Cancelar e Salvar
+     numa linha só deles, largos para o dedo */
+  .registro-prop-nome{width:96px;flex:none;}
+  .tdl-clientes{min-width:0;max-width:100%;flex-wrap:wrap;}
+  .tdl-clientes > .btn.empresa-da-barra{max-width:100%;}
+  .tdl-janela-nova .registro-pe{padding:10px 12px;}
+  .tdl-janela-nova .registro-pe > .tarefas-barra-espaco{display:block;flex:1 0 100%;height:0;}
+  .tdl-janela-nova .registro-pe > .tarefas-barra-espaco ~ .btn{flex:1;justify-content:center;}
+  /* Minhas empresas: os filtros a partir da esquerda e a busca na largura toda, por último */
+  .barra-empresas .busca-curta{flex:1 1 100%;}
+  .barra-empresas .barra-acoes{margin-left:0;}
+  /* a faixa amarela acima do cabeçalho (os certificados) mais baixa: o texto em cima e os botões lado a lado, menores */
+  .acima-do-cabecalho .alerta-no-topo .alert{padding:8px 12px;}
+  .acima-do-cabecalho .alerta-no-topo .alert > div{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:4px 8px;}
+  .acima-do-cabecalho .alerta-no-topo .alert > div > p{flex:1 0 100%;margin:0;}
+  .acima-do-cabecalho .alerta-no-topo .alert .btn{min-height:32px;padding:4px 12px;font-size:var(--fs-13,13px);}
+  /* a lista de empresas do Cadastro rola de lado dentro dela, sem levar a página junto */
+  .cad-lista-rolagem{overflow-x:auto;}
+  /* no cabeçalho, só a aba aberta agora (as outras ficavam cortadas atrás da logo); trocar de aba é pela setinha ao lado */
+  .abas-no-topo .aba-aberta:not(.active),.abas-no-topo .aba-grupo:not(:has(.aba-aberta.active)),.abas-no-topo .aba-grupo-nome{display:none;}
+  .abas-no-topo .aba-grupo{margin:0;background:none;}
+  .abas-no-topo .aba-aberta.active{flex-shrink:1;min-width:0;}
+}
