@@ -56,9 +56,9 @@ const cad = R.montarCadastro(LINHAS, PASTAS);
 const ctx = { cadastro: cad, hoje: new Date(), reservados: new Map(), existe: new Map(), hashes: new Map(), manifesto: new Map() };
 const entrada = (nome, extra) => Object.assign({ nome, rel: 'NÃO IDENTIFICADOS\\X\\' + nome, hash: sha256(Buffer.from(nome)), texto: ['documento sem nada que as regras reconheçam'] }, extra || {});
 let d = M.decidirManual(entrada('2026-2151 BRAZILIAN.pdf'), ctx, { codigo: 568, tipoDoc: 'DAS', competencia: '2026-01', por: 'Vitor' });
-igual('DAS do Simples: a pasta do regime e o nome da regra', [d.acao, d.destinoRelativo, d.nomeFinal, d.decididoPor], ['ARQUIVAR', '568 - BRAZILIAN EXEMPLO LTDA\\FISCAL\\SIMPLES NACIONAL\\01. DAS', '01-2026.pdf', 'Vitor']);
+igual('DAS do Simples: a pasta do regime e o nome da regra', [d.acao, d.destinoRelativo, d.nomeFinal, d.decididoPor], ['ARQUIVAR', '568 - BRAZILIAN EXEMPLO LTDA\\FISCAL\\SIMPLES NACIONAL\\01. DAS\\01', '01-2026.pdf', 'Vitor']);
 d = M.decidirManual(entrada('guia.pdf'), ctx, { codigo: 413, tipoDoc: 'DARF', competencia: '2026-09', por: 'Vitor' });
-igual('DARF do Presumido: a pasta do regime dele', [d.acao, d.destinoRelativo, d.nomeFinal], ['ARQUIVAR', '413 - BRAZILIAN FORESTRY EXEMPLO LTDA\\FISCAL\\LUCRO PRESUMIDO\\05. DARF', '09-2026 - DARF - guia.pdf']);
+igual('DARF do Presumido: a pasta do regime dele', [d.acao, d.destinoRelativo, d.nomeFinal], ['ARQUIVAR', '413 - BRAZILIAN FORESTRY EXEMPLO LTDA\\FISCAL\\LUCRO PRESUMIDO\\05. DARF\\09', '09-2026 - DARF - guia.pdf']);
 d = M.decidirManual(entrada('guia.pdf'), ctx, { codigo: 413, tipoDoc: 'DAS', competencia: '2026-09', por: 'Vitor' });
 igual('DAS em cliente do Presumido: a árvore não tem (as regras recusam)', [d.acao, d.motivo], ['NAO_IDENTIFICADO', 'TIPO_INCOMPATIVEL_COM_REGIME']);
 d = M.decidirManual(entrada('extrato.pdf'), ctx, { codigo: 568, tipoDoc: 'EXTRATO', competencia: '2026-09', por: 'Vitor' });
@@ -136,13 +136,13 @@ igual('planilha: as regras com o hash confirmado dão o destino (OUTROS DOCUMENT
 
     await P2.tratar('p1', { tipo: 'previa', rel: relNi, hash: hashLista, codigo: 568, tipoDoc: 'DAS', competencia: '2026-01', pedidoPor: 'Vitor' });
     const p1 = docs.get('pedidosArquivador/p1');
-    igual('prévia: o destino, sem mexer em nada', [p1.status, p1.resposta.destino, fs.existsSync(path.join(ni, '2026-2151 BRAZILIAN.txt'))], ['pronto', '568 - BRAZILIAN EXEMPLO LTDA\\FISCAL\\SIMPLES NACIONAL\\01. DAS\\01-2026.txt', true]);
+    igual('prévia: o destino, sem mexer em nada', [p1.status, p1.resposta.destino, fs.existsSync(path.join(ni, '2026-2151 BRAZILIAN.txt'))], ['pronto', '568 - BRAZILIAN EXEMPLO LTDA\\FISCAL\\SIMPLES NACIONAL\\01. DAS\\01\\01-2026.txt', true]);
     await P2.tratar('p2', { tipo: 'previa', rel: relNi, hash: hashLista, codigo: 568, tipoDoc: 'DAS', pedidoPor: 'Vitor' });
     igual('prévia sem o mês: erro com o motivo', [docs.get('pedidosArquivador/p2').status, /mês/.test(docs.get('pedidosArquivador/p2').erro)], ['erro', true]);
 
     await P2.tratar('r1', { tipo: 'arquivar', rel: relNi, hash: hashLista, codigo: 568, tipoDoc: 'DAS', competencia: '2026-01', pedidoPor: 'Vitor' });
     const r1 = docs.get('pedidosArquivador/r1');
-    const alvo = path.join(clientes, '568 - BRAZILIAN EXEMPLO LTDA', 'FISCAL', 'SIMPLES NACIONAL', '01. DAS', '01-2026.txt');
+    const alvo = path.join(clientes, '568 - BRAZILIAN EXEMPLO LTDA', 'FISCAL', 'SIMPLES NACIONAL', '01. DAS', '01', '01-2026.txt');
     igual('arquivar: feito, pela trava', [r1.status, exclusivos >= 1], ['feito', true]);
     igual('arquivar: a cópia no cliente, igual ao original', fs.existsSync(alvo) && fs.readFileSync(alvo).equals(conteudo), true);
     igual('arquivar: o original saiu de NÃO IDENTIFICADOS (quarentena)', fs.existsSync(path.join(ni, '2026-2151 BRAZILIAN.txt')), false);

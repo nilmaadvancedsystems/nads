@@ -49,7 +49,8 @@ export function LogoDaConta({ nome, vaga }: { nome: string; /** sem logo, deixa 
   else if (r.tipo === 'operadora') dentro = <span className="lt-logo-operadora" dangerouslySetInnerHTML={{ __html: LOGOS_BANDEIRAS[r.qual as Operadora] }} />;
   else if (r.tipo === 'bandeira') return <span className="lt-plano-logo lt-plano-logo-largo"><SeloDaBandeira nome={r.qual} pequeno /></span>;
   else dentro = r.qual === 'inss' ? <LogoInss cor /> : r.qual === 'fgts' ? <LogoFgts cor /> : r.qual === 'simples' ? <LogoSimplesNacional /> : r.qual === 'icms' ? <LogoGovernoMinas /> : <LogoReceitaFederal />;
-  return <span className={'lt-logo lt-plano-logo' + (r.tipo === 'operadora' ? ' lt-plano-logo-largo lt-plano-logo-claro' : '')} title={nome}>{dentro}</span>;
+  // a maquininha sem o fundo branco (17/12/2026: "essa logo da Cielo tá feia"; "deixa sem fundo"), na largura dela
+  return <span className={'lt-logo lt-plano-logo' + (r.tipo === 'operadora' ? ' lt-plano-logo-operadora' : '')} title={nome}>{dentro}</span>;
 }
 
 /**

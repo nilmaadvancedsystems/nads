@@ -296,7 +296,7 @@ try {
   // DARF 0289 = INSS
   const darf = '1ªVia MINISTÉRIODAFAZENDA DocumentodeArrecadaçãodeReceitasFederais DARF 02PeríododeApuração15/10/2026 03NúmerodoCPFouCNPJ27.119.416/0002-60 04CódigodaReceita0289 01Nome/RazãoSocial OUROVERDEMINERACAOLTDA 06DatadeVencimento29/10/2026 07ValordoPrincipal631,38 10ValorTotal631,38';
   const dD = R.decidir({ nome: 'g.pdf', rel: 'g.pdf', texto: [darf] }, ctx3);
-  igual('DARF 0289 com o texto colado: INSS', [dD.acao, dD.nomeFinal, dD.destinoRelativo], ['ARQUIVAR', '10-2026 - DARF INSS - VALOR R$631,38 - VENCIMENTO 29-10-2026.pdf', '409 - OURO VERDE MINERACAO LTDA - FILIAL 02\\FISCAL\\LUCRO PRESUMIDO\\05. DARF']);
+  igual('DARF 0289 com o texto colado: INSS', [dD.acao, dD.nomeFinal, dD.destinoRelativo], ['ARQUIVAR', '10-2026 - DARF INSS - VALOR R$631,38 - VENCIMENTO 29-10-2026.pdf', '409 - OURO VERDE MINERACAO LTDA - FILIAL 02\\FISCAL\\LUCRO PRESUMIDO\\05. DARF\\10']);
   // FITO pelo nome escrito
   igual('"FITO IND. E COM." é a 292 (não a 294, mesmo nome)', R.clientesPeloNomeNoTexto('FITO IND. E COM. DE ALIMENTOS LTDA RELATÓRIO PERIÓDICO FITO INDUSTRIA E COMERCIO DE ALIMENTOS LTDA', cad3), [292]);
   igual('"FITO A" é a 309', R.clientesPeloNomeNoTexto('PAGADOR FITO A', cad3), [309]);

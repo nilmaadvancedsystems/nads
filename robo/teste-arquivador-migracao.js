@@ -84,7 +84,7 @@ igual('o recibo: a data da transmissão', R.anoDaEntrega({ texto: ['Recibo de en
 // ---------- 5. o tipo pela pasta de origem (o mapa da migração) ----------
 const decidirMig = (rel, texto, c) => { const e = { nome: path.win32.basename(rel), rel, texto: [texto] }; const c2 = c || ctx; const d0 = R.decidir(e, c2); return MIG.decidir(e, c2, d0) || d0; };
 d = decidirMig('0010 - DORNAS HAVANA LTDA - ME\\DEPARTAMENTO FISCAL\\DESTDA\\2024\\04-2024.pdf', 'recibo de entrega sem titulo conhecido', { cadastro: montar({ 2024: ['10 - DORNAS HAVANA LTDA'] }), hoje: new Date(2026, 9, 23) });
-igual('DESTDA pela pasta: 2024\\10 - DORNAS…\\FISCAL\\SIMPLES NACIONAL\\04. DeSTDA\\04-2024.pdf', [d.acao, d.anoRaiz, d.destinoRelativo, d.nomeFinal], ['ARQUIVAR', 2024, '10 - DORNAS HAVANA LTDA\\FISCAL\\SIMPLES NACIONAL\\04. DeSTDA', '04-2024.pdf']);
+igual('DESTDA pela pasta: 2024\\10 - DORNAS…\\FISCAL\\SIMPLES NACIONAL\\04. DeSTDA\\04-2024.pdf', [d.acao, d.anoRaiz, d.destinoRelativo, d.nomeFinal], ['ARQUIVAR', 2024, '10 - DORNAS HAVANA LTDA\\FISCAL\\SIMPLES NACIONAL\\04. DeSTDA\\04', '04-2024.pdf']);
 d = decidirMig('0010 - DORNAS HAVANA LTDA - ME\\DEPARTAMENTO FISCAL\\DESTDA\\2023\\04-2023.pdf', 'recibo de entrega\nCNPJ 36.462.778/0001-60\nDORNAS HAVANA LTDA');
 igual('com o CNPJ no conteúdo (o mesmo da pasta): a pasta do ano nasce', [d.acao, d.anoRaiz, d.criarPastaCliente], ['ARQUIVAR', 2023, true]);
 // 23/10/2026 (Vitor): sem o CNPJ, o cliente da pasta de origem com o código E o nome conferidos também faz a pasta do ano nascer
@@ -106,7 +106,7 @@ d = decidirMig('0066 - ADERLEI DOS SANTOS & CIA LTDA - EPP\\DEPARTAMENTO FISCAL\
 igual('DESTDA num cliente do Presumido: a árvore do regime não tem a pasta', [d.acao, d.motivo], ['NAO_IDENTIFICADO', 'TIPO_INCOMPATIVEL_COM_REGIME']);
 // 23/10/2026 (Vitor): o documento ANTIGO de quando a empresa era de outro regime: a pasta do regime da época pelo tipo
 d = decidirMig('0066 - ADERLEI DOS SANTOS & CIA LTDA - EPP\\DEPARTAMENTO FISCAL\\DESTDA\\2021\\04-2021.pdf', 'recibo de entrega sem titulo conhecido', { cadastro: montar({ 2021: ['66 - ADERLEI DOS SANTOS E CIA'] }), hoje: new Date(2026, 9, 23) });
-igual('DESTDA de 2021 de um cliente hoje do Presumido: na pasta do Simples (a DeSTDA só existe nele)', [d.acao, d.anoRaiz, d.destinoRelativo], ['ARQUIVAR', 2021, '66 - ADERLEI DOS SANTOS E CIA\\FISCAL\\SIMPLES NACIONAL\\04. DeSTDA']);
+igual('DESTDA de 2021 de um cliente hoje do Presumido: na pasta do Simples (a DeSTDA só existe nele)', [d.acao, d.anoRaiz, d.destinoRelativo], ['ARQUIVAR', 2021, '66 - ADERLEI DOS SANTOS E CIA\\FISCAL\\SIMPLES NACIONAL\\04. DeSTDA\\04']);
 // o cliente pela pasta conferida quando o conteúdo não acha o cliente e não traz CNPJ de outro
 {
   const ctx21 = { cadastro: montar({ 2023: ['10 - DORNAS HAVANA LTDA'] }), hoje: new Date(2026, 9, 23) };
@@ -119,12 +119,12 @@ igual('DESTDA de 2021 de um cliente hoje do Presumido: na pasta do Simples (a De
   igual('o conteúdo com o CNPJ de outro cliente: a pasta não vale', d3.acao === 'NAO_IDENTIFICADO' ? !MIG.clientePelaPasta(e2, ctx21, d3) || MIG.clientePelaPasta(e2, ctx21, d3).cliente !== 10 : Number(d3.cliente) !== 10, true);
 }
 d = decidirMig('0010 - DORNAS HAVANA LTDA - ME\\DEPARTAMENTO FISCAL\\DES - BH\\2023\\12-2023.pdf', 'recibo de entrega da declaracao municipal sem titulo conhecido pelas regras');
-igual('a pasta DES - BH (declaração do ISS): <regime>\\DAM\\DECLARAÇÕES, nome original (Vitor, 27/10/2026)', [d.acao, d.destinoRelativo, d.nomeFinal], ['ARQUIVAR', '10 - DORNAS HAVANA LTDA\\FISCAL\\SIMPLES NACIONAL\\08. DAM\\DECLARAÇÕES', '12-2023.pdf']);
+igual('a pasta DES - BH (declaração do ISS): <regime>\\DAM\\DECLARAÇÕES, nome original (Vitor, 27/10/2026)', [d.acao, d.destinoRelativo, d.nomeFinal], ['ARQUIVAR', '10 - DORNAS HAVANA LTDA\\FISCAL\\SIMPLES NACIONAL\\08. DAM\\12\\DECLARAÇÕES', '12-2023.pdf']);
 {
   const ctx24 = { cadastro: montar({ 2024: ['10 - DORNAS HAVANA LTDA'] }), hoje: new Date(2026, 9, 23) };
   const e = { nome: 'DAE ICMS ANTECIPADO REF. 10.2024.pdf', rel: '0010 - DORNAS HAVANA LTDA - ME\\ADIVANIA\\Impostos\\DAE ICMS ANTECIPADO REF. 10.2024.pdf', texto: ['x'] };
   d = MIG.decidir(e, ctx24, { acao: 'NAO_IDENTIFICADO', motivo: 'COMPETENCIA_AUSENTE', tipo: 'DAE', cliente: 10, comoCliente: 'doc', evidencias: [] });
-  igual('o conteúdo disse DAE e faltou só a competência: o nome do arquivo dá (10.2024)', [d.acao, d.anoRaiz, d.destinoRelativo, d.nomeFinal], ['ARQUIVAR', 2024, '10 - DORNAS HAVANA LTDA\\FISCAL\\SIMPLES NACIONAL\\02. DAE', '10-2024 - DAE - DAE ICMS ANTECIPADO REF. 10.2024.pdf']);
+  igual('o conteúdo disse DAE e faltou só a competência: o nome do arquivo dá (10.2024)', [d.acao, d.anoRaiz, d.destinoRelativo, d.nomeFinal], ['ARQUIVAR', 2024, '10 - DORNAS HAVANA LTDA\\FISCAL\\SIMPLES NACIONAL\\02. DAE\\10', '10-2024 - DAE - DAE ICMS ANTECIPADO REF. 10.2024.pdf']);
 }
 igual('o grupo: o motivo e a pasta de origem sem as de data', MIG.chaveDoGrupo('TIPO_NAO_RECONHECIDO', '0010 - DORNAS HAVANA LTDA - ME\\DEPARTAMENTO FISCAL\\DES - BH\\2023\\12-2023.pdf'), { motivo: 'TIPO_NAO_RECONHECIDO', pasta: '0010 - DORNAS HAVANA LTDA - ME\\DEPARTAMENTO FISCAL\\DES - BH' });
 

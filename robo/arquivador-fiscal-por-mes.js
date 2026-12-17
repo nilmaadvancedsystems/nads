@@ -33,15 +33,29 @@ const N = s => R.norm(s).trim();
 const dois = n => String(n).padStart(2, '0');
 const PASTA_MES = /^\d{2}$/;
 const PASTA_ANO = /^\d{4}$/;
+const RODADA = 2;   // sobe quando o que é "por mês" muda (1: documentos e XML, 11/11/2026; 2: as guias, 17/12/2026)
 
 /** O mês (MM) e o ano (AAAA) pelo nome do arquivo, ou null: "MM-AAAA_…" (o XML), "DD-MM-AAAA - …", "MM-AAAA - …". */
 function mesDoNome(nome) {
   const s = String(nome || '');
   let m = /^(\d{2})-(\d{2})-(\d{4}) - /.exec(s);
   if (m) return +m[2] >= 1 && +m[2] <= 12 ? { mes: m[2], ano: +m[3] } : null;
-  m = /^(\d{2})-(\d{4})(?:_| - )/.exec(s);
+  m = /^(\d{2})-(\d{4})(?:_| - |\.[A-Za-z0-9]+$)/.exec(s);   // "10-2026.pdf" é o nome do DAS (17/12/2026)
   if (m) return +m[1] >= 1 && +m[1] <= 12 ? { mes: m[1], ano: +m[2] } : null;
   return null;
+}
+/**
+ * Nas pastas das guias (17/12/2026), quando o nome não começa pelo mês: a única competência "MM-AAAA" ou "MM.AAAA" escrita no
+ * nome ("PGDAS-D EXTRATO 10-2026 58.pdf", "DARF INSS 10-2026.pdf"). Duas diferentes, ou nenhuma: null (fica).
+ */
+function mesNoMeioDoNome(nome) {
+  const achados = new Set();
+  const re = /(?:^|\D)(0[1-9]|1[0-2])[-.](20\d{2})(?!\d)/g;
+  let m;
+  while ((m = re.exec(String(nome || '')))) achados.add(m[1] + '-' + m[2]);
+  if (achados.size !== 1) return null;
+  const [mes, ano] = [...achados][0].split('-');
+  return { mes, ano: +ano };
 }
 
 /**
@@ -53,6 +67,15 @@ function lugarNovo(rel, nome, ano) {
   const resto = rel.slice(1);
   const docs = /DOCUMENTOS FISCAIS$/.test(N(raiz));
   const xml = /^\d+\.\s*XML$/i.test(String(raiz).trim());
+  if (R.ehPastaMensal(raiz)) {
+    // as guias e as obrigações mensais (17/12/2026): <pasta>\<MM>\…; a única subpasta prevista é a DECLARAÇÕES do DAM
+    if (PASTA_MES.test(resto[0] || '')) return null;                                         // já em <pasta>\<MM>
+    if (resto.length > 1 || (resto.length === 1 && N(resto[0]) !== 'DECLARACOES')) return { fica: 'subpasta fora do padrão da pasta ' + raiz };
+    const q = mesDoNome(nome) || mesNoMeioDoNome(nome);
+    if (!q) return { fica: 'sem o mês no nome' };
+    if (q.ano !== ano) return { fica: 'o ano do nome (' + q.ano + ') não é o da raiz (' + ano + ')' };
+    return { para: [raiz, q.mes].concat(resto) };
+  }
   if (!docs && !xml) return null;
   if (docs && PASTA_MES.test(resto[0] || '')) return null;                                  // já em DOCUMENTOS FISCAIS\<MM>
   if (xml) {
@@ -76,7 +99,7 @@ function lugarNovo(rel, nome, ano) {
 
 /** A pasta (rel, a partir da pasta dos documentos ou do XML) já é uma pasta do mês: DOCUMENTOS FISCAIS\<MM>, XML\<tipo>\<MM>, XML\<tipo>\EVENTOS|INUTILIZAÇÕES\<MM>. */
 function jaNoMes(rel) {
-  if (/DOCUMENTOS FISCAIS$/.test(N(rel[0]))) return PASTA_MES.test(rel[1] || '');
+  if (/DOCUMENTOS FISCAIS$/.test(N(rel[0])) || R.ehPastaMensal(rel[0])) return PASTA_MES.test(rel[1] || '');
   const sub = N(rel[2] || '');
   return PASTA_MES.test(rel[2] || '') || ((sub === 'EVENTOS' || sub === 'INUTILIZACOES') && PASTA_MES.test(rel[3] || ''));
 }
@@ -97,7 +120,7 @@ function planejar(ler, raizes) {
         for (const reg of dirs(W.join(pCli, fis.nome))) {
           const pReg = W.join(pCli, fis.nome, reg.nome);
           regimes++;
-          for (const topo of dirs(pReg).filter(x => /DOCUMENTOS FISCAIS$/.test(N(x.nome)) || /^\d+\.\s*XML$/i.test(x.nome.trim()))) {
+          for (const topo of dirs(pReg).filter(x => /DOCUMENTOS FISCAIS$/.test(N(x.nome)) || /^\d+\.\s*XML$/i.test(x.nome.trim()) || R.ehPastaMensal(x.nome))) {
             // desce a árvore (sem entrar nas pastas do mês, que já estão no lugar)
             const andar = rel => {
               const p = W.join(pReg, ...rel);
@@ -111,7 +134,7 @@ function planejar(ler, raizes) {
                 plano.push({
                   ordem: 3, etapa: 'pasta', gravidade: 'ERRADO-PASTA', acao: 'MOVER', de, para: W.join(pReg, ...l.para, it.nome), igualA: null,
                   confianca: 0.95, automatico: true,
-                  porque: 'fiscal por mês (11/11/2026): ' + rel.join('\\') + ' → ' + l.para.join('\\'),
+                  porque: (R.ehPastaMensal(rel[0]) ? 'guias por mês (17/12/2026): ' : 'fiscal por mês (11/11/2026): ') +rel.join('\\') + ' → ' + l.para.join('\\'),
                   evidencia: 'o mês pelo nome do arquivo', tamanho: it.tamanho == null ? null : it.tamanho, hash: null,
                   ano, cliente: cli.nome, outros: [],
                 });
@@ -141,7 +164,7 @@ function lerDoDisco(p) {
 function resumir(r) {
   const porPasta = {}, porAno = {}, porQue = {};
   for (const p of r.plano) {
-    const k = /DOCUMENTOS FISCAIS/i.test(p.para) ? 'DOCUMENTOS FISCAIS' : 'XML';
+    const k = /DOCUMENTOS FISCAIS/i.test(p.para) ? 'DOCUMENTOS FISCAIS' : /^guias/.test(p.porque) ? 'GUIAS' : 'XML';
     porPasta[k] = (porPasta[k] || 0) + 1;
     porAno[p.ano] = (porAno[p.ano] || 0) + 1;
   }
@@ -165,7 +188,8 @@ function criarMudancaDaMadrugada(o) {
   const anos = o.anos || [2026];
   const ler = o.ler || lerDoDisco;
   const dirBase = W.join(o.controle, 'fiscal-por-mes');
-  const arqFeito = ano => W.join(dirBase, 'feito-' + ano + '.json');
+  // a rodada 2 (17/12/2026, as guias por mês): o feito-<ano>.json de novembro é da rodada 1; a 2 roda de novo e grava feito-<ano>-v2.json
+  const arqFeito = ano => W.join(dirBase, 'feito-' + ano + (RODADA > 1 ? '-v' + RODADA : '') + '.json');
   let rodando = false;
   const rotinaAntigaRodando = () => {
     if (!o.travaDaRotinaAntiga) return false;

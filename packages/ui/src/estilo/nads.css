@@ -12617,3 +12617,8 @@ html[data-animacoes=nenhuma] .minimum-m-aceso{animation:none !important;}
 @media (max-width:1200px){.lt-registro{min-width:760px;}}
 /* na janela de ~800 px, um pouco de cada coluna fixa vai para o histórico (17/12/2026) */
 @media (max-width:900px){.lt-registro .c-marca{width:36px;}.lt-registro .c-data{width:88px;}.lt-registro .c-extra{width:100px;}}
+/* a logo da maquininha sem fundo (17/12/2026: "deixa sem fundo"): na largura dela, sem cortar; o cinza escuro da Cielo clareia no
+   tema escuro para ler */
+.lt-plano-logo.lt-plano-logo-operadora{width:auto !important;max-width:none !important;min-width:0;height:18px;background:none !important;padding:0 !important;display:inline-flex;align-items:center;}
+.lt-plano-logo-operadora .lt-logo-operadora,.lt-plano-logo-operadora .lt-logo-operadora svg{height:13px !important;width:auto !important;}
+.lt-plano-logo-operadora svg path[style*="5a646e"]{fill:light-dark(#5a646e,#c9d1d9) !important;}
