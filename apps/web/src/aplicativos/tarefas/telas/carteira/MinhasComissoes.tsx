@@ -62,12 +62,26 @@ export function MinhasComissoes({ m: mesDeFora, onMateriais }: { m?: ReturnType<
           ] : [{ rotulo: 'Abrir', icone: 'olho', onClick: () => setAberta(c) }]} />
       ),
     })),
-    ...vm.docsDoMes.map(doc => ({
+    ...vm.docsNaLista.map((doc): Item => (vm.comBaixa && doc.tipo === 'holerite' ? {
+      // o holerite a receber e a baixa dele na mesma linha (Vitor, 17/12/2026: "holerite entra a receber e vc paga com o comprovante")
+      chave: 'd' + doc.id, data: doc.enviadoEm.slice(0, 10), icone: 'recibo' as NomeIcone, tom: 'salario', titulo: 'Holerite',
+      sub: 'Salário' + (!vm.baixa.pago ? ' · aguardando o comprovante' : vm.baixa.como === 'caixa' ? ' · pago pelo Caixa' : ' · comprovante anexado') + (vm.baixa.pagoEm ? ' em ' + ddmmaaaa(vm.baixa.pagoEm) : ''),
+      valor: doc.valor != null ? valor(doc.valor) : '',
+      status: vm.baixa.pago ? <span className="badge badge-ok">Pago</span> : <span className="badge badge-suave badge-info">A receber</span>,
+      abrir: () => vm.abrirDocumento(doc),
+      mais: vm.baixa.doc || vm.baixa.anexo ? (
+        <MenuSuspenso rotulo="" icone="mais" semSeta className="icon-btn icon-btn-sm" dica="Holerite e comprovante" flutuante direita largura={220}
+          itens={[
+            { rotulo: 'Abrir o holerite', icone: 'recibo', onClick: () => vm.abrirDocumento(doc) },
+            { rotulo: 'Abrir o comprovante', icone: 'comprovante', onClick: () => { if (vm.baixa.doc) vm.abrirDocumento(vm.baixa.doc); else if (vm.baixa.anexo) vm.abrirComprovante(vm.baixa.anexo.contaId, vm.baixa.anexo); } },
+          ]} />
+      ) : undefined,
+    } : {
       chave: 'd' + doc.id, data: doc.enviadoEm.slice(0, 10), icone: (doc.tipo === 'holerite' ? 'recibo' : 'checkCircle') as NomeIcone, tom: 'salario',
       titulo: doc.tipo === 'holerite' ? 'Holerite' : carteira.rotuloDoDocumento(doc.tipo), sub: 'Salário', valor: doc.valor != null ? valor(doc.valor) : '',
       status: <span className="fraco">PDF</span>, abrir: () => vm.abrirDocumento(doc),
     })),
-    ...vm.pagsDoMes.map(p => ({
+    ...vm.pagsNaLista.map(p => ({
       chave: 'p' + p.id, data: p.pago && p.pagoEm ? p.pagoEm : p.vencimento, icone: 'landmark' as NomeIcone, tom: 'salario', titulo: p.rotulo,
       sub: 'Pagamento do escritório', valor: valor(p.pago ? p.valorPago ?? p.valor : p.valor),
       status: p.pago ? <span className="badge badge-ok">Pago</span> : <span className="badge badge-suave badge-info">A receber</span>,

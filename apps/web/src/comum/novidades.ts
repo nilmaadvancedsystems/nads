@@ -218,6 +218,11 @@ export const NOVIDADES = {
    *  Esc nas janelas com × que ainda não fechavam por ele (Vitor, 17/12/2026: "deixa o teclado ativado, comandos tipo enter, esc,
    *  coloca o esc nas popups do nads que tem o 'x' para fechar"): só no dev */
   'teclado-no-lancamento': { desde: '17/12/2026', aprovada: false },
+  /** o holerite entra a receber no Ihul! e a baixa é o comprovante do salário, na mesma linha (Vitor, 17/12/2026: "holerite entra a
+   *  receber e vc paga com o comprovante, ok?"); e, nas Contas a pagar, o Pagar pelo Caixa, que lança a saída no Caixa e dá a baixa
+   *  do holerite sem comprovante, e o Salários no Caixa, que lança os já pagos ("vc mesmo cria o lançamento replicando os salários
+   *  pagos com o caixa"): só no dev */
+  'holerite-com-baixa': { desde: '17/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

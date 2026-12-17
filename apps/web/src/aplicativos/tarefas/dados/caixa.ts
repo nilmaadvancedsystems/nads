@@ -62,6 +62,7 @@ export function criarCaixaMemoria(): RepoCaixa {
     c('p1', '1', 'Ativo', 'ATIVO', null, false), c('p11', '1.1', 'Caixa', 'ATIVO', 'p1'),
     c('p4', '4', 'Receitas', 'RECEITA', null, false), c('p41', '4.1', 'Receitas operacionais', 'RECEITA', 'p4', false), c('p4101', '4.1.01', 'Honorários contábeis', 'RECEITA', 'p41'),
     c('p5', '5', 'Despesas', 'DESPESA', null, false), c('p5101', '5.1.01', 'Material de escritório', 'DESPESA', 'p5'),
+    c('p5102', '5.1.02', 'Salários', 'DESPESA', 'p5'),
   ];
   const l = (id: string, dias: number, tipo: financeiro.TipoDeLancamento, descricao: string, valor: number, conta?: string, observacoes?: string): financeiro.LancamentoDeCaixa =>
     ({ id, data: DIA(dias), descricao, valor, tipo, conta, observacoes, origem: 'nads', criadoEm: AGORA(), criadoPor: 'Exemplo' });

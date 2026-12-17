@@ -112,6 +112,11 @@ export function criarCarteiraMemoria(quem: QuemNaCarteira, oculta = false): Repo
   const pdf = new TextEncoder().encode('%PDF-1.4 exemplo');
   let documentos: (carteira.DocumentoDaCarteira & { bytes: Uint8Array })[] = [
     { id: 'd1', uid: eu().uid, nome: eu().nome, tipo: 'holerite', competencia: antes, valor: 3200, arquivo: 'holerite-' + antes + '.pdf', tamanho: pdf.length, partes: 1, enviadoEm: antes + '-28T12:00:00.000Z', enviadoPor: 'Financeiro', bytes: pdf },
+    // o do mês, ainda sem o comprovante: a receber (17/12/2026)
+    { id: 'd2', uid: eu().uid, nome: eu().nome, tipo: 'holerite', competencia: mes, valor: 1142, arquivo: 'holerite-' + mes + '.pdf', tamanho: pdf.length, partes: 1, enviadoEm: mes + '-17T12:00:00.000Z', enviadoPor: 'Financeiro', bytes: pdf },
+    // os da equipe, para o Salários no Caixa: o Felipe com o comprovante (pago) e a Clara só com o holerite
+    { id: 'd3', uid: 'uid-felipe', nome: 'Felipe', tipo: 'holerite', competencia: antes, valor: 1300, arquivo: 'holerite-felipe.pdf', tamanho: pdf.length, partes: 1, enviadoEm: antes + '-25T12:00:00.000Z', enviadoPor: 'Financeiro', bytes: pdf },
+    { id: 'd4', uid: 'uid-felipe', nome: 'Felipe', tipo: 'comprovante', competencia: antes, valor: null, arquivo: 'pix-felipe.pdf', tamanho: pdf.length, partes: 1, enviadoEm: antes + '-28T12:00:00.000Z', enviadoPor: 'Financeiro', bytes: pdf },
   ];
   const contas: financeiro.ContaAPagar[] = [{
     id: 'cp1', numero: 7, fornecedorId: 'f', documento: 'Folha ' + antes, emissao: antes + '-28', vencimento: antes + '-30', valor: 3200,

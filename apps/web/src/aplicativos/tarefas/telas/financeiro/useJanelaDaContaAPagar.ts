@@ -7,10 +7,11 @@
 // apenas pra controle"); a conta contábil fica para o relatório. A paga antes disso tem a saída no Caixa: Desfazer o
 // pagamento e Excluir ainda tiram essa saída. Paga, a conta
 // só muda as observações e os anexos. Excluir uma parcela pergunta "só esta" ou "esta e as próximas" (as em aberto).
-import { extrator, financeiro, formatos } from '@nads/core';
+import { carteira, extrator, financeiro, formatos } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
 import workerDoPdf from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { useState } from 'react';
+import { useNovidade } from '../../../../comum/novidades';
 import { useOperador } from '../../casca/operador';
 import type { ArquivoParaAnexar } from '../../dados/contasPagar';
 import { useAcesso, useCaixa, useContasPagar } from '../../dados/repo';
@@ -87,6 +88,12 @@ export function useJanelaDaContaAPagar(id: string | undefined, topicoInicial: To
   const [desconto, setDesconto] = useState('');
   const [valorPago, setValorPago] = useState(valorNoCampo(existente?.valor ?? 0));
   const [comprovante, setComprovante] = useState<Escolhido | null>(null);
+  // o Pagar pelo Caixa (Vitor, 17/12/2026: "Deixa no financeiro a opção caixa, tbm, que aí ele marca como pago no caixa e já desconta
+  // direto na despesa"; a novidade 'holerite-com-baixa'): a saída entra no Caixa, como antes de 30/10/2026, e o salário ligado a um
+  // funcionário fica Pago no Ihul! sem precisar de comprovante. Ligado por padrão só na conta de salário
+  const comCaixa = useNovidade('holerite-com-baixa');
+  const doSalario = existente?.funcionario?.tipo === 'salario';
+  const [peloCaixa, setPeloCaixa] = useState(doSalario);
 
   const [erros, setErros] = useState<string[]>([]);
   const [fazendo, setFazendo] = useState('');
@@ -118,7 +125,37 @@ export function useJanelaDaContaAPagar(id: string | undefined, topicoInicial: To
     try { await repo.anexar(contaId, a, quem); return true; } catch (e) { toast('O ' + (a.tipo === 'boleto' ? 'boleto' : 'comprovante') + ' não subiu: ' + mensagem(e, 'tente de novo.')); return false; }
   };
 
+  /** a conta contábil da saída no Caixa: a da conta a pagar; sem ela, no salário, a dos salários do plano */
+  const contaDaSaida = existente?.conta || (doSalario ? carteira.contaDosSalarios(plano)?.id : undefined) || undefined;
+  const contaDaSaidaNoPlano = contaDaSaida ? plano.find(c => c.id === contaDaSaida) : undefined;
+  /** grava a saída no Caixa (o id fixo pela conta: pagar de novo não duplica) e devolve o id */
+  const lancarNoCaixa = (c: financeiro.ContaAPagar, data: string, valorPg: number) => caixa.salvarLancamento({
+    id: (c.funcionario?.tipo === 'salario' ? 'salario-conta-' : 'conta-') + c.id, data, valor: valorPg, tipo: 'S', conta: contaDaSaida,
+    descricao: c.funcionario?.tipo === 'salario'
+      ? financeiro.descricaoDoPagamento('SALÁRIO ' + c.funcionario.nome, c.documento, c.recorrencia)
+      : financeiro.descricaoDoPagamento(financeiro.nomeDoFornecedor(fornecedores.find(f => f.id === c.fornecedorId)), c.documento, c.recorrencia),
+    observacoes: 'Contas a pagar, ID ' + c.numero,
+  }, quem);
+
   return {
+    comCaixa, doSalario, peloCaixa, setPeloCaixa,
+    /** "5.1.03 · Salários" (ou vazio: a saída vai sem a conta contábil) */
+    rotuloDaContaDaSaida: contaDaSaidaNoPlano ? contaDaSaidaNoPlano.codigo + ' · ' + contaDaSaidaNoPlano.descricao : '',
+    /** a conta paga sem a saída no Caixa (marcada só como paga): lança a saída agora, com a data e o valor do pagamento */
+    async lancarPagamentoNoCaixa() {
+      const p = existente?.pagamento;
+      if (!existente || !p || p.lancamentoId) return;
+      setFazendo('caixa');
+      let lancamentoId: string | undefined;
+      try {
+        lancamentoId = await lancarNoCaixa(existente, p.data, p.valorPago);
+        await repo.definirPagamento(existente.id, { ...p, lancamentoId });
+        toast('Saída lançada no Caixa.');
+      } catch (e) {
+        if (lancamentoId) await caixa.excluirLancamento(lancamentoId).catch(() => undefined);
+        toast(mensagem(e, 'Não consegui lançar no Caixa.'));
+      } finally { setFazendo(''); }
+    },
     novo: !id, existente, paga, situacao, fornecedores, contas, fornecedor,
     topico, setTopico,
     fornecedorId, escolherFornecedor, conta, setConta, documento, setDocumento, emissao, setEmissao, vencimento, setVencimento,
@@ -221,7 +258,7 @@ export function useJanelaDaContaAPagar(id: string | undefined, topicoInicial: To
       // paga: sobe na hora; ainda não paga, sobe junto com o Pagar conta
       if (id && paga) { if (await anexarAgora(id, { ...lido, tipo: 'comprovante' })) toast('Comprovante anexado.'); } else setComprovante(lido);
     },
-    /** Pagar conta: grava o pagamento na conta (não lança no Caixa) */
+    /** Pagar conta: grava o pagamento na conta; com o Pagar pelo Caixa, lança também a saída no Caixa */
     async pagar() {
       if (!existente) return;
       const p = { data: isoDaData(dataPg), valorPago: valorDigitado(valorPago), juros: valorDigitado(juros), desconto: valorDigitado(desconto) };
@@ -229,16 +266,21 @@ export function useJanelaDaContaAPagar(id: string | undefined, topicoInicial: To
       setErros(problemas);
       if (problemas.length) return;
       setFazendo('pagar');
+      // pelo Caixa: a saída primeiro e, depois, o pagamento na conta; se o pagamento falhar, a saída sai (como antes de 30/10/2026)
+      const noCaixa = comCaixa && peloCaixa;
+      let lancamentoId: string | undefined;
       try {
-        await repo.definirPagamento(existente.id, { ...p, por: quem, em: new Date().toISOString() });
+        if (noCaixa) lancamentoId = await lancarNoCaixa(existente, p.data, p.valorPago);
+        await repo.definirPagamento(existente.id, { ...p, ...(lancamentoId ? { lancamentoId } : {}), por: quem, em: new Date().toISOString() });
       } catch (e) {
+        if (lancamentoId) await caixa.excluirLancamento(lancamentoId).catch(() => undefined);
         setErros([mensagem(e, 'Não consegui gravar o pagamento.')]);
         setFazendo('');
         return;
       }
       if (comprovante) { await anexarAgora(existente.id, { ...comprovante, tipo: 'comprovante' }); setComprovante(null); }
       setFazendo('');
-      toast('Conta paga.');
+      toast(noCaixa ? 'Conta paga e lançada no Caixa.' : 'Conta paga.');
     },
     /** Desfazer o pagamento: a conta volta a ficar em aberto; a paga antes de 30/10/2026 tem a saída no Caixa, que sai junto */
     async desfazerPagamento() {
