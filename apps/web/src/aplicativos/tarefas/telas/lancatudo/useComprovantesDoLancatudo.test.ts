@@ -1,6 +1,11 @@
 // 17/12/2026: a lista do Drive em ordem natural e a gravação aos poucos dos comprovantes importados
 import { describe, expect, it } from 'vitest';
-import { gravadorAosPoucos, porNomeNatural } from './useComprovantesDoLancatudo';
+import { gravadorAosPoucos, porNomeNatural, rotuloDoMes } from './useComprovantesDoLancatudo';
+
+// 17/12/2026: a janela do Drive mostrava "Agosto De 2026"
+describe('rotuloDoMes', () => {
+  it('só a primeira letra maiúscula, como o resto da tela', () => { expect(rotuloDoMes('2026-08')).toBe('Agosto de 2026'); });
+});
 
 describe('porNomeNatural', () => {
   it('ordena (1), (2), (10) e não (1), (10), (2)', () => {

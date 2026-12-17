@@ -9,6 +9,7 @@ import type { LancamentoSci, LinhaDoNads, OpcoesDoSci, ResumoDoSci } from '../ti
 import { lerPlanilhaDoNads } from './leitura';
 import { classificacaoNormal } from './dePara';
 import { contaDoPlano, type ContaDoPlanoSci, type PlanoSci } from './plano';
+import { cnpjValido, cpfValido } from '../../empresas/cadastro/receita';
 
 /**
  * As 11 colunas da planilha do SCI, as do modelo "nads" do Gerador de integração de lançamentos contábeis por planilha, na
@@ -164,6 +165,18 @@ function problemasNoPlano(plano: PlanoSci, lado: 'débito' | 'crédito', codigo:
   return [];
 }
 
+/**
+ * O CNPJ/CPF do participante só com números, se o dígito verificador bate e não é o da própria empresa; '' se não (17/12/2026:
+ * participante inválido o SCI recusa, e a empresa não é participante dela mesma).
+ */
+export function participanteValido(doc: string | null | undefined, cnpjDaEmpresa = ''): string {
+  let d = so(doc || '');
+  // o BB imprime o CPF com 14 dígitos ("000" + CPF): vai o CPF
+  if (d.length === 14 && d.startsWith('000') && !cnpjValido(d) && cpfValido(d.slice(3))) d = d.slice(3);
+  if (!(cnpjValido(d) || cpfValido(d))) return '';
+  return d === so(cnpjDaEmpresa) ? '' : d;
+}
+
 /** Os lançamentos do SCI a partir das linhas do nads: troca as contas pelo de/para e aponta o que impede a importação. */
 export function lancamentosParaOSci(linhas: readonly LinhaDoNads[], op: OpcoesDoSci): LancamentoSci[] {
   const cnpj = documentoComMascara(op.cnpjEmpresa);
@@ -175,7 +188,7 @@ export function lancamentosParaOSci(linhas: readonly LinhaDoNads[], op: OpcoesDo
     return p ? { codigo: p.codigo, nome: p.nome, semPar: false } : { codigo: c, nome: '', semPar: true };
   };
   const nomeNoPlano = (codigo: string) => (op.planoSci && codigo ? contaNoPlanoSci(op.planoSci, codigo)?.nome || '' : '');
-  return linhas.map(l => {
+  return linhas.map((l, i) => {
     const d = conta(l.debito);
     const c = conta(l.credito);
     const historico = l.codHistorico || op.historicoPadrao?.trim() || '';
@@ -189,14 +202,23 @@ export function lancamentosParaOSci(linhas: readonly LinhaDoNads[], op: OpcoesDo
     if (!(l.valor > 0)) problemas.push('sem valor');
     if (!historico) problemas.push('sem histórico');
     // o CNPJ não vai mais na planilha (a coluna I vazia) e não impede mais (27/11/2026: "Sim, tira")
+    let participanteD = '';
+    let participanteC = '';
     if (op.planoSci) {
-      if (!d.semPar) problemas.push(...problemasNoPlano(op.planoSci, 'débito', d.codigo, ''));
-      if (!c.semPar) problemas.push(...problemasNoPlano(op.planoSci, 'crédito', c.codigo, ''));
+      // o participante da linha (17/12/2026): só no lado que pede; os dois pedindo, nenhum (o SCI não aceita o mesmo nos dois)
+      // o da janela e o do Cadastro: nenhum dos dois é participante (17/12/2026: a janela pode vir vazia)
+      let doc = participanteValido(op.participantes?.[i], cnpj);
+      if (doc && doc === so(op.cnpjDoCadastro || '')) doc = '';
+      const pedeD = !d.semPar && !!contaNoPlanoSci(op.planoSci, d.codigo)?.participante;
+      const pedeC = !c.semPar && !!contaNoPlanoSci(op.planoSci, c.codigo)?.participante;
+      if (doc && pedeD !== pedeC) { if (pedeD) participanteD = doc; else participanteC = doc; }
+      if (!d.semPar) problemas.push(...problemasNoPlano(op.planoSci, 'débito', d.codigo, participanteD));
+      if (!c.semPar) problemas.push(...problemasNoPlano(op.planoSci, 'crédito', c.codigo, participanteC));
     }
     return {
       data: l.data, debito: d.codigo, credito: c.codigo, valor: isNaN(l.valor) ? 0 : l.valor, historico,
       complemento: limparComplemento(l.complemento), documento: l.documento, lote, cnpjEmpresa: cnpj,
-      participanteD: '', participanteC: '', nomeD: d.nome || nomeNoPlano(d.codigo), nomeC: c.nome || nomeNoPlano(c.codigo), origem: l.origem, problemas,
+      participanteD, participanteC, nomeD: d.nome || nomeNoPlano(d.codigo), nomeC: c.nome || nomeNoPlano(c.codigo), origem: l.origem, problemas,
     };
   });
 }
@@ -297,10 +319,15 @@ export function loteDaOrigem(origem: string, mes: string): string {
   return letras ? letras + base.slice(4) : base;
 }
 
-/** O que o botão das telas baixa: a planilha do SCI feita da planilha do Alterdata da tela, e o resumo para o aviso. */
-export function planilhaDoSciDaTela(bytesDoAlterdata: Uint8Array, origem: string, op: Omit<OpcoesDoSci, 'lote'>): { bytes: Uint8Array; nome: string; resumo: ResumoDoSci } {
+/**
+ * O que o botão das telas baixa: a planilha do SCI feita da planilha do Alterdata da tela, e o resumo para o aviso.
+ * indicesProntos (17/12/2026): as posições, nas linhas lidas do .xls (as com conta ou valor), dos que foram para a aba Importar;
+ * a tela registra só esses como saídos (os da Conferir não entraram no SCI e voltam no próximo Baixar).
+ */
+export function planilhaDoSciDaTela(bytesDoAlterdata: Uint8Array, origem: string, op: Omit<OpcoesDoSci, 'lote'>): { bytes: Uint8Array; nome: string; resumo: ResumoDoSci; indicesProntos: number[] } {
   const linhas = lerPlanilhaDoNads(bytesDoAlterdata, origem);
   const mes = mesPrincipal(linhas);
   const lancamentos = lancamentosParaOSci(linhas, { ...op, lote: loteDaOrigem(origem, mes) });
-  return { bytes: planilhaDoSci(lancamentos), nome: nomeDaPlanilhaSci(op.cnpjEmpresa, mes, origem), resumo: resumoDoSci(lancamentos) };
+  const indicesProntos = lancamentos.flatMap((l, i) => (l.problemas.length ? [] : [i]));
+  return { bytes: planilhaDoSci(lancamentos), nome: nomeDaPlanilhaSci(op.cnpjEmpresa, mes, origem), resumo: resumoDoSci(lancamentos), indicesProntos };
 }

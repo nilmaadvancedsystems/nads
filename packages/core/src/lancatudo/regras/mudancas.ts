@@ -161,9 +161,38 @@ export function esquecerLembrada(c: ConfigDoLancatudo, chave: string): ConfigDoL
   return { ...c, lembradas };
 }
 
-/** Guarda a exportação (as mais novas primeiro; até 200 no mês). */
+/** Guarda a exportação (as mais novas primeiro; até 200 no mês), com as chaves das linhas que saíram (sem repetir). */
 export function registrarExportacao(m: MesDoLancatudo, e: ExportacaoFeita): MesDoLancatudo {
-  return { ...m, exportacoes: [e, ...m.exportacoes].slice(0, 200) };
+  const x: ExportacaoFeita = { ...e };
+  if (e.chaves) x.chaves = [...new Set(e.chaves.filter(k => typeof k === 'string' && !!k))]; else delete x.chaves;
+  return { ...m, exportacoes: [x, ...m.exportacoes].slice(0, 200) };
+}
+
+/**
+ * Para onde a linha já foi (17/12/2026): 'alterdata' = o .xls baixado ou o robô (os dois acabam no Alterdata); 'sci' = a
+ * planilha do SCI ou os Lançamentos do SCI. A Simples Conferência não conta (não importa nada).
+ */
+export type SistemaDaExportacao = 'alterdata' | 'sci';
+const DESTINOS_DO_SISTEMA: Record<SistemaDaExportacao, readonly ExportacaoFeita['destino'][]> = {
+  alterdata: ['arquivo', 'alterdata'], sci: ['sci', 'lancamentos'],
+};
+
+/**
+ * As chaves das linhas do banco que já foram para o sistema no mês (17/12/2026: o robô só barra a planilha idêntica byte a
+ * byte, e a 2ª exportação com uma linha a mais levava o mês inteiro de novo). As exportações antigas, sem chaves, não contam.
+ */
+export function linhasJaExportadas(m: MesDoLancatudo, banco: string, sistema: SistemaDaExportacao): Set<string> {
+  const destinos = DESTINOS_DO_SISTEMA[sistema];
+  const r = new Set<string>();
+  for (const e of m.exportacoes) if (e.banco === banco && destinos.includes(e.destino)) for (const k of e.chaves || []) r.add(k);
+  return r;
+}
+
+/** Separa as linhas que ainda não foram das que já foram (a próxima exportação leva só as novas; a tela avisa das outras). */
+export function separarJaExportadas<T extends Pick<LinhaDoRegistro, 'chave'>>(linhas: readonly T[], jaExportadas: ReadonlySet<string>): { novas: T[]; jaExportadas: T[] } {
+  const novas: T[] = [], ja: T[] = [];
+  for (const l of linhas) (jaExportadas.has(l.chave) ? ja : novas).push(l);
+  return { novas, jaExportadas: ja };
 }
 
 /**

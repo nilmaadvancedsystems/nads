@@ -99,6 +99,11 @@ export interface ExportacaoFeita {
    * planilha do SCI; 'lancamentos' = mandou aos Lançamentos do SCI (os dois últimos de 17/12/2026, para o registro dizer para onde foi)
    */
   destino: 'arquivo' | 'alterdata' | 'conferencia' | 'sci' | 'lancamentos';
+  /**
+   * as chaves das linhas que saíram (17/12/2026): exportar de novo o mês depois de conciliar mais uma linha mandava o mês
+   * inteiro e o Alterdata ficava em dobro; com elas, a próxima leva só as novas. Sem (exportação antiga) = não dá para saber.
+   */
+  chaves?: string[];
 }
 
 /** O mês da empresa: as decisões de cada banco (pela chave da linha) e as exportações. */

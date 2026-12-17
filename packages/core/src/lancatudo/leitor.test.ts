@@ -83,7 +83,8 @@ const DAE_MG = [
 
 describe('o leitor nos modelos dos bancos (17/12/2026)', () => {
   it('boleto Sicoob: a data do "Pagamento :" (não a emissão do PDF), o valor pago e a razão social sem o rótulo', () => {
-    expect(lerComprovante(SICOOB_BOLETO)).toEqual({ data: '2026-09-02', valor: 124456, favorecido: 'BETA ALIMENTOS LTDA', documento: '11222333000144', tipo: 'boleto' });
+    // os juros do "Juros/Multa :" vão para o campo dos juros (17/12/2026); o valor é o pago
+    expect(lerComprovante(SICOOB_BOLETO)).toEqual({ data: '2026-09-02', valor: 124456, favorecido: 'BETA ALIMENTOS LTDA', documento: '11222333000144', tipo: 'boleto', juros: 1000 });
   });
   it('Pix Sicoob: a data ISO, o valor sem ponto de milhar e sem o telefone da Ouvidoria como CPF', () => {
     expect(lerComprovante(sicoobPix('Ana Exemplo de Souza', '***.111.222-**', '2468,13'))).toEqual({ data: '2026-09-03', valor: 246813, favorecido: 'ANA EXEMPLO DE SOUZA', documento: '', tipo: 'pix' });
@@ -161,5 +162,73 @@ describe('o leitor não perde o que já lia (17/12/2026, a revisão)', () => {
   });
   it('o nome que começa por número continua inteiro', () => {
     expect(lerComprovante(['Comprovante de Pix', 'Valor R$ 100,00', 'Destino', 'Nome 4 RODAS PECAS LTDA'].join('\n'))?.favorecido).toBe('4 RODAS PECAS LTDA');
+  });
+});
+
+// O BB escaneado (17/12/2026, o teste com o leitor novo): o texto que o OCR da tela dá, com a folha torta (o valor numa linha
+// à parte, acima ou abaixo do rótulo) e as letras trocadas. Nomes, CNPJs, valores e autenticação inventados.
+const bbEscaneado = (o: { data?: string; documento?: string; cobrado?: string; final?: string[]; beneficiario?: string; cnpj?: string } = {}) => [
+  '08/09/2026 * BANCO DO BRASIL 09:31:40', 'COMPROVANTE DE PAGAMENTO DE TITULOS', 'CLIENTE: EMPRESA CLIENTE LT',
+  'AGENCIA: 1111-1 CONTA: 22.222-2', 'BANCO EXEMPLO S.A.', '00190000090000000000000000000000000000000012345',
+  'RENEFICIARIO:', o.beneficiario ?? 'DISTRIBUIDORA EXEMPLO DE PE', 'NOME FANTASIA:', 'DISTRIBUIDORA EXEMPLO', 'CNPJ: ' + (o.cnpj ?? '12.345.678/0001-90'),
+  ...(o.final ?? ['BENEFICIÁRIO FINAL:', 'DISTRIBUIDORA EXEMPLO DE PETROLEO', 'CNPJ: 12.345.678/0001-90']),
+  'PAGADOR:', 'EMPRESA CLIENTE LTDA', 'CNPJ: 99.888.777/0001-66', '99.802', 'NR. DOCUMENTO', '05/09/2026', 'DATA DE VENCIMENTO',
+  o.data ?? '08/09/2026', 'DATA DO PAGAMENTO', o.documento ?? '17.070,00', 'VALOR DO DOCUMENTO', o.cobrado ?? '17.070,00', 'VALOR COBRADO',
+  '1.AAA.BBB.CCC.DDD.EEE', 'NR. AUTENTICACAO', 'Central de Atendimento BB',
+].join('\n');
+
+describe('o BB escaneado, pelo OCR (17/12/2026)', () => {
+  it('o valor e a data na linha de cima do rótulo; o beneficiário final igual ao beneficiário', () => {
+    expect(lerComprovante(bbEscaneado())).toEqual({ data: '2026-09-08', valor: 1707000, favorecido: 'DISTRIBUIDORA EXEMPLO DE PETROLEO', documento: '12345678000190', tipo: 'boleto' });
+  });
+  it('o valor na linha de baixo do rótulo (a folha torta para o outro lado)', () => {
+    const t = ['COMPROVANTE DE PAGAMENTO DE TITULOS', 'BENEFICIARIO:', 'FORNECEDOR EXEMPLO LTDA', 'PAGADOR:', 'EMPRESA CLIENTE LTDA',
+      'NR. DOCUMENTO', '92.102', 'DATA DE VENCIMENTO', '20/09/2026', 'DATA DO PAGAMENTO', '21/09/2026', 'VALOR DO DOCUMENTO', '33.000,00',
+      'VALOR COBRADO', '33.000,00', 'Central de Atendimento BB'].join('\n');
+    expect(lerComprovante(t)).toMatchObject({ data: '2026-09-21', valor: 3300000, favorecido: 'FORNECEDOR EXEMPLO LTDA' });
+  });
+  it('o valor é o cobrado (o que saiu da conta); a diferença para o do documento vai para os juros', () => {
+    expect(lerComprovante(bbEscaneado({ documento: '32.700,00', cobrado: '32.760,00' }))).toMatchObject({ valor: 3276000, juros: 6000 });
+    const t = ['COMPROVANTE DE PAGAMENTO DE TITULOS', 'BENEFICIARIO: FORNECEDOR EXEMPLO LTDA', 'DATA DO PAGAMENTO 21/09/2026',
+      'VALOR DO DOCUMENTO 32.700,00 VALOR COBRADO 32.760,00'].join('\n');
+    expect(lerComprovante(t)).toMatchObject({ valor: 3276000, juros: 6000 });
+    expect(lerComprovante(['COMPROVANTE DE PAGAMENTO DE TITULOS', 'BENEFICIARIO: FORNECEDOR EXEMPLO LTDA', '17.070,00 VALOR DO DOCUMENTO'].join('\n'))?.valor).toBe(1707000);
+  });
+  it('a data que não existe não vale: a próxima da linha, senão sem data (não chuta a emissão nem o vencimento)', () => {
+    expect(lerComprovante(bbEscaneado({ data: '88/09/2026' }))?.data).toBe('');
+    expect(lerComprovante(['Comprovante de Pix', 'Valor R$ 100,00', 'DATA DO PAGAMENTO 31/02/2026 02/03/2026'].join('\n'))?.data).toBe('2026-03-02');
+    expect(lerComprovante(['Comprovante de Pix', 'Valor R$ 100,00', 'Data do pagamento 2026-13-01', 'Emitido em 05/09/2026'].join('\n'))?.data).toBe('');
+  });
+  it('"LIDA" no fim do nome é o LTDA; o CNPJ com o começo comido pelo OCR fica vazio', () => {
+    const t = bbEscaneado({ beneficiario: 'POSTO EXEMPLO COMBUSTIVEIS LIDA', cnpj: 'OR .345.678/0001-90', final: [] });
+    expect(lerComprovante(t)).toMatchObject({ favorecido: 'POSTO EXEMPLO COMBUSTIVEIS LTDA', documento: '' });
+  });
+});
+
+describe('o beneficiário final (17/12/2026, o teste com a FITO)', () => {
+  const boleto = (final: string[]) => ['COMPROVANTE DE PAGAMENTO DE TITULOS', 'CLIENTE: EMPRESA CLIENTE LTDA', 'BENEFICIARIO:',
+    'INTERMEDIADORA EXEMPLO DE PAGAMENTOS', 'CNPJ: 11.111.111/0001-11', ...final, 'PAGADOR:', 'EMPRESA CLIENTE LTDA',
+    'CNPJ: 99.888.777/0001-66', 'DATA DO PAGAMENTO 10/09/2026', 'VALOR DO DOCUMENTO 500,00', 'VALOR COBRADO 500,00'].join('\n');
+  it('no pagamento por intermediário (o Mercado Pago, a factoring), o favorecido e o CNPJ são do beneficiário final', () => {
+    expect(lerComprovante(boleto(['BENEFICIARIO FINAL:', 'FORNECEDOR DE VERDADE LTDA', 'CNPJ: 22.222.222/0001-22']))).toMatchObject({ favorecido: 'FORNECEDOR DE VERDADE LTDA', documento: '22222222000122' });
+  });
+  it('o nome na mesma linha do rótulo; sem o CPF/CNPJ dele, o documento fica vazio (não o do intermediário)', () => {
+    expect(lerComprovante(boleto(['BENEFICIARIO FINAL: FORNECEDOR DE VERDADE LTDA']))).toMatchObject({ favorecido: 'FORNECEDOR DE VERDADE LTDA', documento: '' });
+  });
+  it('o "FINAL" do rótulo não é o nome', () => {
+    const t = ['COMPROVANTE DE PAGAMENTO DE TITULOS', 'BENEFICIARIO FINAL:', 'FORNECEDOR EXEMPLO LTDA', 'CNPJ: 22.222.222/0001-22',
+      'DATA DO PAGAMENTO 10/09/2026', 'VALOR COBRADO 500,00'].join('\n');
+    expect(lerComprovante(t)).toMatchObject({ favorecido: 'FORNECEDOR EXEMPLO LTDA', documento: '22222222000122' });
+  });
+  it('quando o banco repete o pagador como beneficiário final, fica o beneficiário', () => {
+    expect(lerComprovante(boleto(['BENEFICIARIO FINAL:', 'EMPRESA CLIENTE LTDA', 'CNPJ: 99.888.777/0001-66']))).toMatchObject({ favorecido: 'INTERMEDIADORA EXEMPLO DE PAGAMENTOS', documento: '11111111000111' });
+  });
+  it('boleto Sicoob: "Beneficiário final :" com a razão social', () => {
+    const t = SICOOB_BOLETO.replace('Pagador :', 'Beneficiário final :\nNome/Razão social : FORNECEDOR FINAL EXEMPLO LTDA\nCPF/CNPJ : 33.333.333/0001-33\nPagador :');
+    expect(lerComprovante(t)).toMatchObject({ favorecido: 'FORNECEDOR FINAL EXEMPLO LTDA', documento: '33333333000133', valor: 124456 });
+  });
+  it('no recebido o beneficiário final não muda quem pagou', () => {
+    const t = ['Pix recebido', 'Valor R$ 100,00', 'Data 05/09/2026', 'Pagador', 'Nome CLIENTE EXEMPLO DA SILVA', 'Beneficiário final', 'Nome OUTRO EXEMPLO'].join('\n');
+    expect(lerComprovante(t)).toMatchObject({ recebido: true, favorecido: 'CLIENTE EXEMPLO DA SILVA' });
   });
 });

@@ -41,6 +41,17 @@ export interface OpcoesDoSci {
   dePara?: DeParaDasContas | null;
   /** o plano padrão do SCI da empresa: confere se a conta existe, se recebe lançamento e se pede participante */
   planoSci?: PlanoSci | null;
+  /**
+   * o CNPJ/CPF do participante de cada linha, na ordem das linhas (17/12/2026, F3 do Infinitus: o .xls do Alterdata não tem
+   * participante e o SCI recusa a linha numa conta que pede). Vai só no lado cuja conta pede participante no planoSci (a
+   * contrapartida; o banco não pede) e só se o dígito verificador bate. '' ou faltando = sem participante.
+   */
+  participantes?: readonly (string | null | undefined)[];
+  /**
+   * o CNPJ da empresa no Cadastro (17/12/2026): com o campo da janela vazio ou outro, a empresa continua fora dos participantes
+   * (o comprovante pode trazer o CNPJ dela como pagador). Não vai na planilha.
+   */
+  cnpjDoCadastro?: string;
 }
 
 /** Um lançamento pronto para a planilha do SCI, com o que impede a importação. */

@@ -10,7 +10,7 @@ export { historicoLimpo, documentoNoHistorico, chaveDoFavorecido, chaveLembrada,
 export { dadosDoBanco, mesesComExtrato, chavesDasLinhas, problemaDaConta, montarRegistro, totaisDoRegistro, percentualConciliado, type DadosDoBanco, type EntradaDoRegistro } from './regras/registro';
 export {
   configVazia, mesVazio, problemaDaRegra, criarRegra, editarRegra, excluirRegras, escolherConta, removerConta, voltarAoAutomatico, editarHistorico,
-  ignorarLinha, esquecerLembrada, registrarExportacao, gravarLinha, definirContaDoBanco, contaDoBancoNaConfig,
+  ignorarLinha, esquecerLembrada, registrarExportacao, linhasJaExportadas, separarJaExportadas, type SistemaDaExportacao, gravarLinha, definirContaDoBanco, contaDoBancoNaConfig,
   comprovantesDoMes, adicionarComprovantes, removerComprovante, ligarComprovante, notaDaLinha, associarNota, linhasDasNotas, type DadosDaRegra, type RascunhoDaLinha,
 } from './regras/mudancas';
 export { linhasParaExportar, lancamentoDaLinha, lancamentosDaLinha, lancamentosParaImportar, planilhaDaConferencia, linhasDaConferencia, quantidadeNaConferencia, ROTULO_DA_SITUACAO_NA_CONFERENCIA, planilhaDasBaixas, quantasBaixas, nomeDoArquivoDoLancatudo, TIPO_XLSX } from './regras/exportacao';

@@ -161,7 +161,9 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
     const partidas = d?.partidas?.length ? d.partidas : undefined;
     // a contrapartida (ou a partida) na conta do próprio banco sairia D e C na mesma conta (17/12/2026)
     const doBanco = (c: string) => (c && c === p.contaDoBanco ? 'A conta ' + c + ' é a do próprio banco: escolha a contrapartida' : null);
-    const problema = (e.conta ? doBanco(e.conta) || problemaDaConta(e.conta, plano, porCodigo) : null)
+    // a linha com valor 0 (o "saldo anterior" lido como lançamento) não vira lançamento: fica pendente (17/12/2026)
+    const problema = (l.valor === 0 ? 'Linha sem valor no extrato' : null)
+      || (e.conta ? doBanco(e.conta) || problemaDaConta(e.conta, plano, porCodigo) : null)
       || (partidas ? problemaDasPartidas(l.valor, partidas) || partidas.map(x => doBanco(x.conta.trim()) || problemaDaConta(x.conta, plano, porCodigo)).find(Boolean) || null : null);
     const comp = casados.get(chaves[i]);
     let situacao: SituacaoDaLinha;

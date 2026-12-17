@@ -6,6 +6,7 @@ import { Icone, LogoDrive, MenuSuspenso, Segmentado, SoltarArquivos, Vazio } fro
 import { useRef, useState } from 'react';
 import { Janela } from './Janelas';
 import { InfinitoAnimado } from '@nads/ui';
+import { comprovantesRepetidos } from '@nads/core/lancatudo/repetidos';
 import { ESPERE_O_MES, porNomeNatural, rotuloDoMes, type useComprovantesDoLancatudo } from './useComprovantesDoLancatudo';
 import type { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
 
@@ -18,7 +19,18 @@ const ROTULO_DO_TIPO: Record<string, string> = { pix: 'Pix', transferencia: 'TED
 export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; irParaALinha?: (chave: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const lista = [...vm.comprovantes].sort((a, b) => (a.data || '9').localeCompare(b.data || '9') || porNomeNatural(a, b)); // 17/12/2026: no mesmo dia, (2) antes de (10)
-  const semLinha = lista.filter(x => !vm.linhaDoComprovante(x.id)).length;
+  // 17/12/2026: o mesmo pagamento em dois comprovantes ("entre contas" e Pix; o digital e o escaneado): o repetido não é "sem
+  // linha", é "repetido de"; o casamento não muda (só aviso)
+  const repetidos = comprovantesRepetidos(lista, id => !!vm.linhaDoComprovante(id));
+  const porId = new Map(lista.map(x => [x.id, x]));
+  // o principal sem linha cujo repetido casou: a linha que ele deveria ter
+  const linhaDoRepetido = new Map<string, { linha: NonNullable<ReturnType<Vm['linhaDoComprovante']>>; repetido: (typeof lista)[number] }>();
+  for (const [id, principal] of repetidos) {
+    const l = vm.linhaDoComprovante(id);
+    if (l && !vm.linhaDoComprovante(principal) && !linhaDoRepetido.has(principal)) linhaDoRepetido.set(principal, { linha: l, repetido: porId.get(id)! });
+  }
+  const ondeEsta = (x: (typeof lista)[number]) => x.nome + (x.pagina ? ' · página ' + x.pagina : '');
+  const semLinha = lista.filter(x => !vm.linhaDoComprovante(x.id) && !repetidos.has(x.id)).length;
   // a linha do extrato em texto; o seletor só aparece no "trocar" (16/12/2026: o "Automático: …" cortado poluía a tabela)
   const [trocando, setTrocando] = useState<string | null>(null);
   // o olhinho (16/12/2026: "clicável para ver o comprovante"): com o arquivo, abre o arquivo; sem (os de teste), os dados lidos
@@ -32,7 +44,7 @@ export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; ir
         <SoltarArquivos aceitar={c.aceitar} multiplo onArquivos={c.doComputador} desabilitada={semLer} className={'lt-comp-soltar' + (lista.length ? ' lt-comp-soltar-fino' : '')}
           titulo="Solte os comprovantes aqui" dica={dicaSemMes || 'PDF ou imagem. O nads lê a data, o valor e quem recebeu ou pagou, e acha a linha do extrato.'}>
           <div className="lt-comp-botoes">
-            {lista.length > 0 && <span className="lt-comp-conta">{lista.length} {lista.length === 1 ? 'comprovante' : 'comprovantes'}{semLinha ? ' · ' + semLinha + ' sem linha no extrato' : ' · todos com a linha do extrato'}</span>}
+            {lista.length > 0 && <span className="lt-comp-conta">{lista.length} {lista.length === 1 ? 'comprovante' : 'comprovantes'}{semLinha ? ' · ' + semLinha + ' sem linha no extrato' : ' · todos com a linha do extrato'}{repetidos.size ? ' · ' + repetidos.size + (repetidos.size === 1 ? ' repetido' : ' repetidos') : ''}</span>}
             {/* um Importar só (16/12/2026: "ao invés de do computador e puxar do Drive, coloca um balão de importar") */}
             <MenuSuspenso rotulo={<><Icone nome="upload" />Importar</>} className="btn btn-primary" direita titulo="Importar comprovantes"
               itens={[
@@ -99,7 +111,17 @@ export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; ir
                           {candidatas.map(y => <option key={y.chave} value={y.chave}>{vm.dataBR(y.data).slice(0, 5)} · {y.historicoDoBanco.slice(0, 34)} · {vm.valor(y.valor)}</option>)}
                         </select>
                         )}
-                        {!l && <span className="lt-regra-procura lt-comp-sem">sem linha</span>}
+                        {(() => {
+                          const principal = repetidos.has(x.id) ? porId.get(repetidos.get(x.id)!) : undefined;
+                          if (principal) return <span className="lt-regra-procura" title="O mesmo pagamento (valor, data e quem) em outro comprovante">repetido de {ondeEsta(principal)}</span>;
+                          if (l) return null;
+                          // o principal sem linha: a linha está com o repetido; o seletor acima liga este a ela
+                          const r = linhaDoRepetido.get(x.id);
+                          return <>
+                            <span className="lt-regra-procura lt-comp-sem">sem linha</span>
+                            {r && <span className="lt-regra-procura">a linha {vm.dataBR(r.linha.data).slice(0, 5)} · {r.linha.historicoDoBanco.slice(0, 28)} ficou com o repetido ({ondeEsta(r.repetido)}), que tem menos dados: escolha-a no seletor</span>}
+                          </>;
+                        })()}
                       </td>
                       <td className="lt-regra-acoes"><span className="lt-comp-acoes">
                         <button type="button" className="icon-btn icon-btn-sm" title="Ver o comprovante" aria-label="Ver o comprovante" onClick={() => ver(x)}><Icone nome="olho" /></button>
@@ -123,6 +145,7 @@ export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; ir
                 <dt>{vendo.recebido ? 'Quem pagou' : 'Quem recebeu'}</dt><dd>{vendo.favorecido || '—'}</dd>
                 <dt>CPF/CNPJ</dt><dd className="num">{vendo.documento ? vm.mascaraDocumento(vendo.documento) : '—'}</dd>
                 <dt>Linha do extrato</dt><dd>{(() => { const l = vm.linhaDoComprovante(vendo.id); return l ? vm.dataBR(l.data).slice(0, 5) + ' · ' + l.historicoDoBanco : 'nenhuma'; })()}</dd>
+                {repetidos.has(vendo.id) && <><dt>Repetido de</dt><dd>{(() => { const p = porId.get(repetidos.get(vendo.id)!); return p ? ondeEsta(p) : '—'; })()}</dd></>}
               </dl>
             </div>
           </Janela>

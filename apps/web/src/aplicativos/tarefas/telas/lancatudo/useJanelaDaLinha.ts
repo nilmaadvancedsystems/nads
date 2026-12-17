@@ -53,7 +53,8 @@ export function useJanelaDaLinha(vm: Vm, l: lt.LinhaDoRegistro) {
 
   // a regra para os próximos meses: oferecida quando a conta não veio de uma regra; já vem marcada (16/12/2026: "deixa quando
   // clicar para gravar, regra automático"; antes, de 18/11, vinha desmarcada). Quem não quiser a regra desmarca.
-  const sugestao = lt.regraSugerida({ historico: l.historicoDoBanco, valor: l.valor });
+  // sem o CNPJ da própria empresa como favorecido da regra (17/12/2026)
+  const sugestao = lt.regraSugerida({ historico: l.historicoDoBanco, valor: l.valor }, vm.cnpjDaEmpresa);
   // também na linha que já está no razão: a regra vale para os próximos meses (16/12/2026: "cadê o gravar regra?")
   const podeCriarRegra = l.origem !== 'regra';
   // a linha que já veio de uma regra mostra qual (no lugar do Vira regra)

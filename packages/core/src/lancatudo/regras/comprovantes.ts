@@ -39,7 +39,8 @@ export interface ComprovanteDoLancatudo {
   por: string;
 }
 
-export type ComprovanteLido = Pick<ComprovanteDoLancatudo, 'data' | 'valor' | 'favorecido' | 'documento' | 'tipo' | 'recebido'>;
+/** 17/12/2026: com os juros, a multa e o desconto que o comprovante traz (só quando há, > 0) */
+export type ComprovanteLido = Pick<ComprovanteDoLancatudo, 'data' | 'valor' | 'favorecido' | 'documento' | 'tipo' | 'recebido' | 'juros' | 'multa' | 'desconto'>;
 
 /** O texto do PDF (ou do OCR) em linhas: os pedaços da mesma altura, da esquerda para a direita. */
 export function textoEmLinhas(paginas: readonly (readonly ItemDeTexto[])[]): string {
@@ -61,8 +62,10 @@ const VALOR = /R\$\s*(-?\d{1,3}(?:\.\d{3})*,\d{2}|-?\d+,\d{2})/;
 /** o valor sem R$ (17/12/2026): inteiro, sem começar no meio do número ("Valor 2468,13" do Pix Sicoob virava 468,13) */
 const VALOR_SEM_RS = /(?<![\d.,])(\d{1,3}(?:\.\d{3})+,\d{2}|\d+,\d{2})(?!\d)/;
 const DATA = /(?<!\d)(\d{2})\/(\d{2})\/(\d{4})(?!\d)/;
+const DATA_G = new RegExp(DATA.source, 'g');
 /** a data ISO do Pix Sicoob, "2026-09-03 09:08:07.123" (17/12/2026) */
 const DATA_ISO = /(?<![\dA-Za-z])(\d{4})-(\d{2})-(\d{2})(?!\d)/;
+const DATA_ISO_G = new RegExp(DATA_ISO.source, 'g');
 /**
  * O CPF/CNPJ. 17/12/2026: aceita o CNPJ do BB sem o zero da esquerda ("2.345.678/0001-90", com os pontos); não começa
  * depois de ponto ("00.123456789-01" é o número da guia) nem acaba antes de hífen ("85800000001-2" é o código de barras).
@@ -75,9 +78,9 @@ const baixa = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerC
 /**
  * O rótulo de quem recebe (no pago); "para" e "destino" só no começo da linha. 17/12/2026: "pago para" (Pix do BB),
  * "transferido para" (transferência do BB) e "Crédito :" sozinho na linha (transferência do Sicoob); o "Banco Recebedor"
- * da CAIXA é o banco, não quem recebeu.
+ * da CAIXA é o banco, não quem recebeu. "Reneficiario" é o OCR do BB escaneado (o B vira R).
  */
-const RECEBEDOR = /\b(favorecido|destinatario|beneficiario|(?<!banco )recebedor|quem recebeu|conta destino|conta creditada|cedente|pago para|transferido para)\b|^(para|destino)\b|^credito\s*:?$/;
+const RECEBEDOR = /\b(favorecido|destinatario|[br]eneficiario|(?<!banco )recebedor|quem recebeu|conta destino|conta creditada|cedente|pago para|transferido para)\b|^(para|destino)\b|^credito\s*:?$/;
 /** o rótulo de quem paga; "de" e "origem" só no começo da linha; "Débito :" sozinho na linha (Sicoob, 17/12/2026) */
 const PAGADOR = /\b(pagador|quem pagou|remetente|conta origem|conta debitada|sacado)\b|^(de|origem)\b|^debito\s*:?$/;
 /** o que não é nome (os rótulos que vêm na linha do nome ou logo depois; 17/12/2026: os títulos de seção do Sicoob) */
@@ -150,43 +153,146 @@ function naoEPagamento(norm: readonly string[], bx: readonly string[]): boolean 
   return norm.slice(0, 12).some(l => /^(comprovante (de )?)?(aplicacao|resgate)\b|\bcomprovante de (aplicacao|resgate)\b|\b(aplicacao|resgate) (em |de |no |na )?(fundos?|cdb|rdb|lci|lca|poupanca|renda fixa|bb rf|rf )|\bempresa agil\b/.test(l));
 }
 
-/** O valor: o da linha com o rótulo mais forte (valor pago, valor total…), senão o primeiro R$ do comprovante. */
-function valorDoTexto(linhas: string[], norm: string[], bx: string[]): number {
-  // 17/12/2026: "Pago : R$ ..." do boleto Sicoob (o "Documento" vem antes e não tem os juros)
+/** a linha só com o rótulo, sem o valor (o BB escaneado, 17/12/2026: "DATA DO PAGAMENTO" numa linha, a data em outra) */
+const SO_ROTULO = /^(data (de|do|da) [a-z ]+|valor( (de|do|da))? [a-z ]+|valor|nr documento|nr autenticacao|nosso numero|convenio)$/;
+/** a linha só com números (o valor, a data, o número do documento) */
+const soNumeros = (l: string | undefined) => !!l && /\d/.test(l) && /^[\s\d.,/:-]+$/.test(l);
+
+/**
+ * O valor do rótulo está na linha de cima (17/12/2026)? No BB escaneado o rótulo fica à esquerda e o valor à direita; com a
+ * folha torta o valor cai numa linha à parte, acima ou abaixo do rótulo, e a página inteira entorta para o mesmo lado. Acima
+ * quando mais rótulos sozinhos têm só números na linha de cima que na de baixo (o último rótulo não tem valor embaixo).
+ */
+function valorAcima(linhas: readonly string[], norm: readonly string[]): boolean {
+  let acima = 0, abaixo = 0;
+  for (let i = 0; i < linhas.length; i++) {
+    if (!SO_ROTULO.test(norm[i])) continue;
+    if (soNumeros(linhas[i - 1])) acima++;
+    if (soNumeros(linhas[i + 1])) abaixo++;
+  }
+  return acima > abaixo;
+}
+
+/** o primeiro valor do texto (R$ antes do número sem R$) */
+function valorEm(s: string | undefined): number {
+  if (!s) return 0;
+  const m = VALOR.exec(s) || VALOR_SEM_RS.exec(s);
+  return m ? Math.abs(centavos(m[1])) : 0;
+}
+
+/**
+ * O valor do rótulo da linha i (17/12/2026): o que vem depois do rótulo na mesma linha ("VALOR DO DOCUMENTO 32.700,00 VALOR
+ * COBRADO 32.760,00": o do cobrado, não o primeiro), senão o R$ da linha, o R$ da linha de baixo, o número da linha (antes do
+ * rótulo: "17.070,00 VALOR DO DOCUMENTO") e, com o rótulo sozinho, a linha só de números de cima (valorAcima) ou de baixo.
+ */
+function valorDoRotulo(linhas: readonly string[], bx: readonly string[], i: number, r: RegExp, acima: boolean): number {
+  const m = r.exec(bx[i]);
+  const depois = m ? valorEm(linhas[i].slice(m.index + m[0].length)) : 0;
+  if (depois) return depois;
+  const rs = VALOR.exec(linhas[i]) || (linhas[i + 1] ? VALOR.exec(linhas[i + 1]) : null) || VALOR_SEM_RS.exec(linhas[i]);
+  if (rs) return Math.abs(centavos(rs[1]));
+  for (const j of acima ? [i - 1, i + 1] : [i + 1]) if (soNumeros(linhas[j])) { const v = valorEm(linhas[j]); if (v) return v; }
+  return 0;
+}
+
+/**
+ * O valor: o da linha com o rótulo mais forte (valor pago, valor total…), senão o primeiro R$ do comprovante. 17/12/2026:
+ * "Pago : R$ ..." do boleto Sicoob e o "VALOR COBRADO" do BB: o que saiu da conta (com juros e multa) é o que casa com o
+ * extrato; o do documento fica para os acréscimos (acrescimosDoTexto).
+ */
+function valorDoTexto(linhas: string[], norm: string[], bx: string[], acima: boolean): number {
   const rotulos = [/valor (pago|total|do pagamento|cobrado|da transferencia|do pix|transferido|debitado)|^pago\s*:/, /\bvalor\b/];
   for (const r of rotulos) {
     for (let i = 0; i < linhas.length; i++) {
       if (!(r.test(norm[i]) || r.test(bx[i])) || /\b(desconto|juros|multa|tarifa)\b/.test(norm[i])) continue;
-      const m = VALOR.exec(linhas[i]) || (linhas[i + 1] ? VALOR.exec(linhas[i + 1]) : null) || VALOR_SEM_RS.exec(linhas[i]);
-      if (m) return Math.abs(centavos(m[1]));
+      const v = valorDoRotulo(linhas, bx, i, r, acima);
+      if (v) return v;
     }
   }
   const m = VALOR.exec(linhas.join('\n'));
   return m ? Math.abs(centavos(m[1])) : 0;
 }
 
-/** a data da linha, dd/mm/aaaa ou aaaa-mm-dd, em 'aaaa-mm-dd' */
+type Acrescimos = Pick<ComprovanteLido, 'juros' | 'multa' | 'desconto'>;
+
+/**
+ * Os juros, a multa e o desconto do comprovante (17/12/2026), em centavos, só os maiores que zero: o valor de cada rótulo na
+ * mesma linha ("Juros/Multa : R$ 10,00" do Sicoob vai para os juros). Sem nenhum desses rótulos, a diferença entre o pago e
+ * o valor do documento ("VALOR DO DOCUMENTO 32.700,00 / VALOR COBRADO 32.760,00" do BB): a mais são juros, a menos é desconto
+ * (até a metade do pago: mais que isso é o OCR que errou um dos dois).
+ */
+function acrescimosDoTexto(linhas: string[], bx: string[], acima: boolean, pago: number): Acrescimos {
+  const soma = (r: RegExp, fora?: RegExp) => {
+    let t = 0, achou = false;
+    for (let i = 0; i < linhas.length; i++) {
+      const m = r.exec(bx[i]);
+      if (!m || fora?.test(bx[i])) continue;
+      achou = true;
+      t += valorEm(linhas[i].slice(m.index + m[0].length));
+    }
+    return { t, achou };
+  };
+  const juros = soma(/\b(juros|outros encargos)\b/);
+  const multa = soma(/\bmulta\b/, /\bjuros\b/);
+  const desconto = soma(/\b(desconto|abatimento|outras deducoes)\b/);
+  const out: Acrescimos = {};
+  if (juros.achou || multa.achou || desconto.achou) {
+    if (juros.t) out.juros = juros.t;
+    if (multa.t) out.multa = multa.t;
+    if (desconto.t) out.desconto = desconto.t;
+    return out;
+  }
+  const r = /valor do documento|valor nominal|^documento\s*:/;
+  const i = bx.findIndex(l => r.test(l));
+  const doDocumento = i >= 0 ? valorDoRotulo(linhas, bx, i, r, acima) : 0;
+  const dif = pago - doDocumento;
+  if (doDocumento && dif && Math.abs(dif) <= pago / 2) {
+    if (dif > 0) out.juros = dif; else out.desconto = -dif;
+  }
+  return out;
+}
+
+/**
+ * A data dd/mm/aaaa que existe (17/12/2026: o OCR lê "08/09/2026" como "88/09/2026", e o 2026-09-88 passava): o dia de 1 ao
+ * último do mês e o mês de 1 a 12.
+ */
+function dataQueExiste(dia: string, mes: string, ano: string): string {
+  const d = Number(dia), m = Number(mes), a = Number(ano);
+  if (m < 1 || m > 12 || d < 1 || d > new Date(Date.UTC(a, m, 0)).getUTCDate()) return '';
+  return ano + '-' + mes + '-' + dia;
+}
+
+/** a primeira data que existe na linha, dd/mm/aaaa ou aaaa-mm-dd, em 'aaaa-mm-dd' (a que não existe é pulada) */
 function dataDaLinha(l: string | undefined): string {
   if (!l) return '';
-  const m = DATA.exec(l);
-  if (m) return m[3] + '-' + m[2] + '-' + m[1];
-  const i = DATA_ISO.exec(l);
-  return i ? i[1] + '-' + i[2] + '-' + i[3] : '';
+  for (const m of l.matchAll(DATA_G)) { const d = dataQueExiste(m[1], m[2], m[3]); if (d) return d; }
+  for (const m of l.matchAll(DATA_ISO_G)) { const d = dataQueExiste(m[3], m[2], m[1]); if (d) return d; }
+  return '';
 }
+/** a linha tem alguma coisa com cara de data, mesmo que não exista */
+const temData = (l: string | undefined) => !!l && (DATA.test(l) || DATA_ISO.test(l));
 
 /**
  * A data do pagamento (não o vencimento nem a emissão), senão a primeira do comprovante. 17/12/2026: "Pagamento : dd/mm"
  * no começo da linha (boleto Sicoob), "Data do lançamento" e a data ISO; sem rótulo, a data com hora das primeiras linhas
- * (a emissão do PDF, "01/10/2026 08:00:02") só vale se não houver outra.
+ * (a emissão do PDF, "01/10/2026 08:00:02") só vale se não houver outra. No BB escaneado a data pode estar na linha de cima
+ * do rótulo (valorAcima). A data do pagamento que não existe ("88/09/2026", o OCR) deixa o comprovante sem data: a emissão
+ * ou o vencimento no lugar dela seriam um chute (o sem data casa pelo valor, depois dos que têm data).
  */
-function dataDoTexto(linhas: string[], norm: string[], bx: string[]): string {
+function dataDoTexto(linhas: string[], norm: string[], bx: string[], acima: boolean): string {
   const rotulos = [/data (do|de|da) (pagamento|debito|transferencia|transacao|efetivacao|credito|lancamento|arrecadacao)|pago em|realizad[oa] em|efetivad[oa] em|^pagamento\s*:/, /\bdata\b/];
-  for (const r of rotulos) {
+  let ilegivel = false;
+  for (const [k, r] of rotulos.entries()) {
     for (let i = 0; i < linhas.length; i++) {
       if (!(r.test(norm[i]) || r.test(bx[i])) || /vencimento|emissao|documento|nascimento/.test(norm[i])) continue;
-      const d = dataDaLinha(linhas[i]) || dataDaLinha(linhas[i + 1]);
-      if (d) return d;
+      const vizinhas = acima && soNumeros(linhas[i - 1]) ? [i - 1, i + 1] : [i + 1];
+      for (const j of [i, ...vizinhas]) {
+        const d = dataDaLinha(linhas[j]);
+        if (d) return d;
+        if (k === 0 && temData(linhas[j])) { ilegivel = true; break; }
+      }
     }
+    if (ilegivel) return '';
   }
   const cabecalho = (i: number) => i < 5 && /\d{2}[:.]\d{2}[:.]\d{2}/.test(linhas[i]);
   for (const pulaCabecalho of [true, false]) {
@@ -212,13 +318,15 @@ function nomeDepois(linhas: string[], bx: string[], i: number, rotulo: RegExp): 
     .replace(/^\s*(nome\s*\/\s*raz[aã]o\s+social|nome\s+fantasia|raz[aã]o\s+social|nome)\s*[:\-–]?\s*/i, '')
     // o "cliente" só com dois-pontos: sem eles é o começo do nome ("CLIENTE EXEMPLO LTDA")
     .replace(/^\s*cliente\s*:\s*/i, '')
-    .replace(/^\s*conta\s*:\s*[\d.\-]+\s*\/\s*/i, '')
+    .replace(/^\s*conta\s*:\s*[\d.-]+\s*\/\s*/i, '')
     // só a raiz do CNPJ (8 dígitos, "12 345 678"): o nome pode começar por número ("4 RODAS PECAS")
     .replace(/^\d{2}[\s.]?\d{3}[\s.]?\d{3}\s+(?=\p{L})/u, '');
   // na mesma linha: o que vem depois do rótulo ("Favorecido: JOÃO DA SILVA")
   const m = rotulo.exec(bx[i]);
   if (m) {
-    const r = limpa(tiraRotulo(linhas[i].slice(m.index + m[0].length).replace(/^\s*[:\-–]?\s*/, '')));
+    // o "FINAL" do "BENEFICIÁRIO FINAL:" e do "Pagador Final / Efetivo" não é o nome (17/12/2026: virava o favorecido "FINAL")
+    const resto = linhas[i].slice(m.index + m[0].length).replace(/^\s*final\b(\s*[/\-–]\s*(efetivo|correntista))?/i, '');
+    const r = limpa(tiraRotulo(resto.replace(/^\s*[:\-–]?\s*/, '')));
     if (r && ehNome(r)) return r;
   }
   for (let j = i + 1; j < Math.min(linhas.length, i + 5); j++) {
@@ -238,6 +346,52 @@ function documentoEntre(linhas: string[], norm: string[], bx: string[], de: numb
   return '';
 }
 
+/** o rótulo do beneficiário final ("Reneficiario" é o OCR do BB escaneado) */
+const FINAL = /\b[br]eneficiario final\b/;
+/** o fim de um pedaço do comprovante: o rótulo de outra parte, ou os títulos "Datas :" e "Valores :" do Sicoob */
+const FIM_DO_PEDACO = (n: string, b: string) => RECEBEDOR.test(b) || PAGADOR.test(b) || /^(datas|valores)$/.test(n);
+/** o nome igual, ou um o começo do outro com 12+ letras (o banco corta o nome) */
+function mesmoNome(a: string, b: string): boolean {
+  const x = normalizarTexto(a), y = normalizarTexto(b);
+  if (!x || !y) return false;
+  return x === y || (Math.min(x.length, y.length) >= 12 && (x.startsWith(y) || y.startsWith(x)));
+}
+
+/**
+ * O beneficiário final (17/12/2026, o teste com a FITO): no boleto pago a um intermediário (o Mercado Pago, a factoring ou o
+ * fomento), o "Beneficiário final" é o fornecedor de verdade, e é ele o favorecido para a contabilidade. Vale só quando é
+ * outra pessoa: há banco que repete ali o próprio pagador (o boleto de honorários pago pelo cliente), e aí fica o beneficiário.
+ * null = não tem, ou é o pagador.
+ */
+function beneficiarioFinal(linhas: string[], norm: string[], bx: string[]): { nome: string; documento: string } | null {
+  const i = bx.findIndex(l => FINAL.test(l));
+  if (i < 0) return null;
+  let fim = Math.min(linhas.length, i + 6);
+  for (let j = i + 1; j < fim; j++) if (FIM_DO_PEDACO(norm[j], bx[j])) { fim = j; break; }
+  const nome = nomeDepois(linhas, bx, i, FINAL);
+  const documento = documentoEntre(linhas, norm, bx, i, fim);
+  if (!nome && !documento) return null;
+  // quem pagou: cada pedaço do pagador ("Pagador Final / Efetivo", "Pagador Sacado"…) e o "CLIENTE:" da conta
+  for (let k = 0; k < linhas.length; k++) {
+    if (k === i) continue;
+    if (/^cliente\s*:/.test(bx[k]) && nome && mesmoNome(nome, linhas[k].replace(/^\s*cliente\s*:\s*/i, ''))) return null;
+    if (!PAGADOR.test(bx[k]) || RECEBEDOR.test(bx[k])) continue;
+    let ate = Math.min(linhas.length, k + 6);
+    for (let j = k + 1; j < ate; j++) if (FIM_DO_PEDACO(norm[j], bx[j])) { ate = j; break; }
+    const doPagador = documentoEntre(linhas, norm, bx, k, ate);
+    if (documento && doPagador === documento) return null;
+    const nomeDoPagador = nomeDepois(linhas, bx, k, PAGADOR);
+    if (nome && nomeDoPagador && mesmoNome(nome, nomeDoPagador) && (!documento || !doPagador)) return null;
+  }
+  return { nome, documento };
+}
+
+/**
+ * O "LTDA" que o OCR lê "LIDA" ou "LTOA" no fim do nome da empresa (17/12/2026, o BB escaneado: "SADA COMBUSTIVEIS LIDA").
+ * Só a palavra solta no fim: no meio do nome pode ser palavra de verdade.
+ */
+const ltdaDoOcr = (nome: string) => nome.replace(/\s(LIDA|LTOA)\.?$/i, ' LTDA');
+
 /**
  * Lê o comprovante pelo texto em linhas (textoEmLinhas). O favorecido é quem está do lado de quem recebe (favorecido,
  * destinatário, beneficiário, recebedor, "para"); no Pix recebido, quem pagou. Sem achar o valor, null (não é comprovante);
@@ -249,7 +403,8 @@ export function lerComprovante(texto: string): ComprovanteLido | null {
   const bx = linhas.map(baixa);
   const tudo = norm.join(' ');
   if (naoEPagamento(norm, bx)) return null;
-  const valor = valorDoTexto(linhas, norm, bx);
+  const acima = valorAcima(linhas, norm);
+  const valor = valorDoTexto(linhas, norm, bx, acima);
   if (!valor) return null;
   const recebido = /\b(pix recebido|transferencia recebida|ted recebida|voce recebeu|recebimento de pix|credito recebido)\b/.test(tudo);
   const tipo = tipoDoTexto(norm);
@@ -266,9 +421,12 @@ export function lerComprovante(texto: string): ComprovanteLido | null {
     const doc = documentoEntre(linhas, norm, bx, i, fim);
     if (nome || doc) { favorecido = nome; documento = doc; break; }
   }
+  // com o beneficiário final (o fornecedor por trás do intermediário), o favorecido e o CPF/CNPJ são dele (17/12/2026)
+  const final = recebido ? null : beneficiarioFinal(linhas, norm, bx);
+  if (final) { favorecido = final.nome; documento = final.documento; }
   // sem os rótulos: o CPF/CNPJ que não está do lado de quem paga. Na guia, não (17/12/2026): sem rótulo, o número que
   // aparece é o da própria guia, o código de barras ou o CNPJ de quem pagou, nunca o do órgão.
-  if (!documento && tipo !== 'guia') {
+  if (!documento && tipo !== 'guia' && !final) {
     let doOutro = false;
     for (let i = 0; i < linhas.length; i++) {
       if (outro.test(bx[i])) doOutro = true;
@@ -278,7 +436,10 @@ export function lerComprovante(texto: string): ComprovanteLido | null {
       if (documento) break;
     }
   }
-  return { data: dataDoTexto(linhas, norm, bx), valor, favorecido: favorecido.toUpperCase().slice(0, 80), documento, tipo, ...(recebido ? { recebido: true } : {}) };
+  return {
+    data: dataDoTexto(linhas, norm, bx, acima), valor, favorecido: ltdaDoOcr(favorecido.toUpperCase()).slice(0, 80), documento, tipo,
+    ...(recebido ? { recebido: true } : {}), ...acrescimosDoTexto(linhas, bx, acima, valor),
+  };
 }
 
 const dias = (a: string, b: string) => Math.abs((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 86400000);

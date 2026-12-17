@@ -6,7 +6,7 @@
 // pessoa escolher (decisão do dono, 25/11/2026) e, se baixar assim, vai para a aba Conferir. Tudo no navegador: nada vai para o banco.
 import type { Lancamento, ConferenciaPeloSaldo } from '../../extratudo/extrator/tipos';
 import { chavesDasLinhas } from '../../lancatudo/regras/registro';
-import { chaveLembrada, historicoLimpo, historicoPelaRegra, regraDaLinha, regraSugerida } from '../../lancatudo/regras/motor';
+import { chaveLembrada, documentoNoHistorico, historicoLimpo, historicoPelaRegra, regraDaLinha, regraSugerida } from '../../lancatudo/regras/motor';
 import type { ContaLembrada, RegraDoLancatudo } from '../../lancatudo/tipos';
 import type { DeParaDasContas, LancamentoSci, LinhaDoNads } from '../tipos';
 import { historicoDoSci } from './historicos';
@@ -52,6 +52,8 @@ export interface EntradaDoExtratoSci {
   historicoPadrao: HistoricosPadrao;
   /** as decisões da pessoa, pela chave da linha */
   decisoes?: Readonly<Record<string, DecisaoNoExtratoSci>>;
+  /** o CNPJ da empresa (17/12/2026): ao achar o favorecido no histórico, pula o da própria empresa */
+  cnpjDaEmpresa?: string;
 }
 
 /** Uma linha da grade: a do extrato com as duas contas do SCI e o que falta nela. */
@@ -130,7 +132,7 @@ export function linhasDoExtratoSci(e: EntradaDoExtratoSci): LinhaDoExtratoSci[] 
         if (contrapartida) origem = 'regra';
         else semPar = doLancatudo.conta;
       } else {
-        const k = chaveLembrada(l.historico, l.valor);
+        const k = chaveLembrada(l.historico, l.valor, e.cnpjDaEmpresa);
         const lembrada = k ? e.lembradas?.[k] : undefined;
         if (lembrada) {
           contrapartida = contaDoNadsNoSci(lembrada.conta, e.dePara, e.plano);
@@ -190,7 +192,9 @@ export function lancamentosDoExtratoSci(linhas: readonly LinhaDoExtratoSci[], op
     data: l.data, debito: l.debito, credito: l.credito, valor: Math.abs(l.valor), codHistorico: l.historico, complemento: l.complemento, documento: '', origem,
   }));
   const lote = (op.lote?.trim() || loteDoExtrato(op.nomeDoBanco, mesPrincipal(vao))).toUpperCase();
-  const lancamentos = lancamentosParaOSci(doNads, { cnpjEmpresa: op.cnpjEmpresa, lote, planoSci: op.plano });
+  // o favorecido do histórico vai como participante da contrapartida que pede (17/12/2026: sem ele o SCI recusa a linha)
+  const participantes = vao.map(l => documentoNoHistorico(l.historicoDoBanco, op.cnpjEmpresa) || '');
+  const lancamentos = lancamentosParaOSci(doNads, { cnpjEmpresa: op.cnpjEmpresa, lote, planoSci: op.plano, participantes });
   return lancamentos.map((x, i) => {
     const l = vao[i];
     const proprios = problemasDaLinha(l);
@@ -238,8 +242,9 @@ let contadorDeRegras = 0;
  * A regra do minimum a partir de uma linha da grade (decisão do dono, 25/11/2026: a regra fica só no minimum, nas contas do SCI):
  * o favorecido pelo CPF/CNPJ quando o histórico tem, senão o texto do histórico sem números, no sentido da linha.
  */
-export function regraDoMinimumDaLinha(l: Pick<LinhaDoExtratoSci, 'historicoDoBanco' | 'valor'>, conta: string, quem: string, agora: Date, historico = ''): RegraDoLancatudo {
-  const s = regraSugerida({ historico: l.historicoDoBanco, valor: l.valor });
+export function regraDoMinimumDaLinha(l: Pick<LinhaDoExtratoSci, 'historicoDoBanco' | 'valor'>, conta: string, quem: string, agora: Date, historico = '', cnpjDaEmpresa?: string): RegraDoLancatudo {
+  // cnpjDaEmpresa (17/12/2026): a regra não vira "favorecido = a própria empresa"
+  const s = regraSugerida({ historico: l.historicoDoBanco, valor: l.valor }, cnpjDaEmpresa);
   return {
     id: 'min-' + agora.getTime().toString(36) + (contadorDeRegras++).toString(36),
     tipo: s.tipo, expressao: s.expressao, sentido: s.sentido, conta: conta.trim(), comHistoricoDoExtrato: true,
