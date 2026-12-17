@@ -35,8 +35,8 @@ describe('o ponto batido no nads', () => {
   });
 
   it('só o Felipe e o Gustavo.S batem pelo nads; nem o outro Gustavo', () => {
-    expect(['Felipe', 'felipe', 'Gustavo.S', 'gustavo.s'].every(podeBaterPeloNads)).toBe(true);
-    expect(['Gustavo', 'Nilma', 'Clara', '', null].some(podeBaterPeloNads)).toBe(false);
+    expect(['Felipe Souza', 'felipe.souza', 'Gustavo.S', 'gustavo.s'].every(podeBaterPeloNads)).toBe(true);
+    expect(['Gustavo', 'Felipe', 'Nilma', 'Clara', '', null].some(podeBaterPeloNads)).toBe(false);
   });
 
   it('a próxima batida', () => {

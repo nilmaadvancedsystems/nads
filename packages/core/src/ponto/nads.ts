@@ -5,10 +5,10 @@ import { mesVazio, type CadastroDoPonto, type MesDoPonto } from './tipos';
 import { chaveDoNome } from '../usuarios/regras/login';
 
 /**
- * Quem pode bater o ponto pelo nads (17/12/2026, o dono: "apenas para felipe e gustavo", o Gustavo.S): o nome do login. Mais
- * alguém: é só pôr o nome aqui. Além disso, o Diretor liga a pessoa ao funcionário do Ponto.
+ * Quem pode bater o ponto pelo nads (17/12/2026, o dono: "apenas para felipe e gustavo", o Gustavo.S): o nome do login (o do
+ * Felipe é "Felipe Souza"; o nome sozinho não bate). Mais alguém: é só pôr o nome aqui. Além disso, o Diretor liga a pessoa ao funcionário do Ponto.
  */
-export const QUEM_BATE_PELO_NADS: readonly string[] = ['Felipe', 'Gustavo.S'];
+export const QUEM_BATE_PELO_NADS: readonly string[] = ['Felipe Souza', 'Gustavo.S'];
 
 /** A pessoa (o nome do login, sem ligar para maiúsculas e acentos) pode bater o ponto pelo nads? */
 export const podeBaterPeloNads = (nome: string | null | undefined): boolean =>

@@ -50,7 +50,8 @@ export type VmDoPonto = ReturnType<typeof usePonto>;
 
 /** Os usuários do nads que podem bater o ponto pelo nads (os ativos da lista, Felipe e Gustavo.S, e quem já está ligado). */
 export function useEquipeDoPonto(ligado: string) {
-  const lista = useAcesso().equipe().lista.filter(u => (u.ativo && p.podeBaterPeloNads(u.nome)) || u.uid === ligado);
+  // pelo login ou pelo nome com o sobrenome (o Felipe aparece como "Felipe Souza")
+  const lista = useAcesso().equipe().lista.filter(u => (u.ativo && (p.podeBaterPeloNads(u.nome) || p.podeBaterPeloNads([u.nome, u.sobrenome].filter(Boolean).join(' ')))) || u.uid === ligado);
   return {
     opcoes: lista.map(u => ({ valor: u.uid, rotulo: [u.nome, u.sobrenome].filter(Boolean).join(' ') || u.email })),
     nomeDe: (uid: string) => lista.find(u => u.uid === uid)?.nome || uid,
