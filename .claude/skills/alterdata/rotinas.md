@@ -76,6 +76,17 @@ O Vitor chama de **"importar"** (o Contábil recebe as notas); no Fiscal, o bot�
 |---|---|---|
 | "conferir rescisões" | `{ tipo: 'conferirRescisao', codigo, empresa, competencia, ate, contas?: { rescisoes, salarios, inss }, corrigir?: false }` | Faz tudo numa passada: <ul><li>o TRCT;</li><li>para cada funcionário, a Rescisões a pagar com o nome na pesquisa;</li><li>verba por verba contra o TRCT;</li><li>as correções de `regras-contabeis.md`;</li><li>a conferência e o F7.</li></ul>O relatório por funcionário fica no campo `relatorio` do pedido. Na 363, já certa, levou 79 s. |
 
+## Contábil: backup de lote (Lançamentos › Exportar lançamentos)
+
+Ensinada pelo Vitor em 17/12/2026 ("COMO FAZER BACKUP DE LOTES NO ALTERDATA", gravação em Gravações do robô › pc-vitor-ensino-como-fazer-backup-de-lotes-no-alterdata-20261217-081558). Ainda **não é um pedido do robô**: falta o Vitor dizer a pasta de destino.
+
+1. Ribbon › aba **Lançamentos** › botão **Exportar lançamentos** (janela "Exportação de Movimento").
+2. **Empresa**: digita o código (429) e dois Enter.
+3. **Modelo da Exportação**: marcar **Exportação WCont**; **Avançar >**.
+4. Grupo **Lote**: o botão de pesquisa abre "Pesquisa de lote"; digita o nome do lote na busca (ex.: `SAIDAS 11/2026`), escolhe o lote na grade e volta.
+5. Grupo **Período**: **o ano todo, 01/01 a 31/12, mesmo que o lote seja de um mês só** (Vitor, 17/12/2026: "coloca o ano todo, mesmo que seja apenas o 11/2026, coloca jan a dez"). Digita `01012026`, Enter, `31122026`; **Avançar >**.
+6. Página **Arquivo**: o nome vem como `Exp00429.txt` (extensão TXT); o **Local** é a pasta onde grava (o botão ao lado abre "Selecionar pasta"; dá para digitar o caminho completo). **Concluir**.
+
 ## Outros
 
 | Rotina | Como pedir |
