@@ -233,6 +233,22 @@ def colar(campo, valor):
             pass
 
 
+def escrever(campo, valor):
+    """Campo de texto comum (TEdit): o Ctrl+A dele não seleciona tudo; escreve direto (WM_SETTEXT) e, se não pegar, seleciona com Home/Shift+End."""
+    try:
+        campo.set_edit_text(valor)
+        time.sleep(.3)
+        if norm(campo.window_text()) == norm(valor):
+            return True
+    except Exception:
+        pass
+    campo.click_input()
+    campo.type_keys('{HOME}+{END}{DEL}', pause=0.03)
+    campo.type_keys(seguro(valor), pause=0.01, with_spaces=True)
+    time.sleep(.3)
+    return norm(campo.window_text()) == norm(valor)
+
+
 def avancar(jan):
     b = [b for b, t in botoes(jan) if t.startswith('Avançar')]
     if not b:
@@ -322,7 +338,7 @@ try:
         falhar(com_tela('não achei o campo Empresa', 'backup-empresa'))
     emp = edits[0]
     clique('campo Empresa: ' + str(int(CODIGO)))
-    digitar(emp, str(int(CODIGO)))
+    escrever(emp, str(int(CODIGO)))
     emp.type_keys('{ENTER}{ENTER}', pause=0.2)
     time.sleep(1)
     for w in mensagens_abertas():
@@ -444,7 +460,7 @@ try:
         falhar(com_tela('não achei os campos Local e Arquivo', 'backup-arquivo'))
     local, arq = edits[0], edits[1]
     clique('Local: ' + PASTA)
-    digitar(local, PASTA)
+    escrever(local, PASTA)
     local.type_keys('{TAB}', pause=0.05)
     time.sleep(.5)
     for w in mensagens_abertas():
@@ -452,8 +468,7 @@ try:
     clique('Arquivo: ' + NOME + '.txt')
     esperado = NOME + '.txt'
     for tentativa in (NOME + '.txt', NOME):
-        digitar(arq, tentativa)
-        time.sleep(.3)
+        escrever(arq, tentativa)
         if norm(arq.window_text()) == norm(esperado):
             break
     if norm(arq.window_text()) != norm(esperado):
