@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLIENTES_DO_DP, EMPRESAS_COM_DP, SO_DO_DP } from '../../empresas/dp';
+import { CLIENTES_DO_DP, EMPRESAS_COM_DP, SO_DO_DP, clienteDoDp, clientesDoDp, usarEmpresasNovasNoDp } from '../../empresas/dp';
 import { EMPRESAS } from '../../empresas/lista';
 import { empresasDaRotina, etapaNoMes, execucaoNova } from '../regras/execucao';
 import { ROTINA_DP } from './dp';
@@ -124,5 +124,21 @@ describe('a transferência de responsável (com o aceite do emitente e do destin
     const lido = cad.cadastroDoDocumento('EMPRESA X', 1, cad.documentoDoCadastro(r2.cadastro));
     expect(lido.transferencias?.fiscal?.para).toBe('Adivania');
     expect(cad.pedirTransferencia(c, 'fiscal', 'Nilma', 'Nilma', 'Vitor', agora).erro).toMatch(/já é de/);
+  });
+
+  it('as empresas criadas pelo Cadastro entram no DP como Sem Movimento (17/12/2026)', () => {
+    const novas = [{ codigo: 9616, nome: 'EMPRESA NOVA LTDA', regime: 'Simples' }, { codigo: 10, nome: 'DORNAS HAVANA LTDA', regime: 'Simples' }];
+    usarEmpresasNovasNoDp(() => novas);
+    try {
+      // a da planilha vale antes: a 10 não entra duas vezes
+      expect(clientesDoDp()).toHaveLength(CLIENTES_DO_DP.length + 1);
+      expect(clienteDoDp(10)?.movimento).toBe('Folha');
+      expect(clienteDoDp(9616)).toMatchObject({ nome: 'EMPRESA NOVA LTDA', enquadramento: 'Simples', movimento: 'Sem Movimento', obrigacoes: ['s1299', 'dctfweb'] });
+      // entra na rotina do DP
+      expect(empresasDaRotina('dp', [...EMPRESAS_COM_DP, novas[0]]).some(e => e.codigo === 9616)).toBe(true);
+    } finally {
+      usarEmpresasNovasNoDp(() => []);
+    }
+    expect(clienteDoDp(9616)).toBeNull();
   });
 });

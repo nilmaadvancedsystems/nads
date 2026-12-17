@@ -145,6 +145,8 @@ export function repoDaTarefas(): tarefas.RepoTarefas {
       return cache.junto;
     };
     definirEmpresasExtras(empresasNovas);
+    // e no DP (17/12/2026: a 615 não aparecia no checklist do DP): as criadas pelo Cadastro, menos as desativadas
+    empresas.usarEmpresasNovasNoDp(novasAtivas);
     // o regime do Cadastro › Empresa vale no lugar do da lista (13/10/2026): muda as etapas da rotina
     tarefas.usarRegimesDoCadastro(regimeNoCadastro);
     // as etapas que cada empresa tem de diferente (Cadastro › Obrigações, ficha E08)
@@ -166,6 +168,19 @@ export function empresasNovas(): readonly empresas.EmpresaDoEscritorio[] {
   const lista = empresas.cadastro.empresasCadastradasNoNads(c.todos().porId.values()).filter(e => !ja.has(e.nome));
   novasCache = { ver, lista };
   return lista;
+}
+
+let ativasCache: { de: readonly empresas.EmpresaDoEscritorio[]; ver: number; lista: readonly empresas.EmpresaDoEscritorio[] } | null = null;
+/** As empresas cadastradas pelo nads que não foram desativadas no Cadastro (a mesma lista enquanto nada muda). */
+function novasAtivas(): readonly empresas.EmpresaDoEscritorio[] {
+  const de = empresasNovas();
+  const c = repoDoCadastro();
+  const ver = c.versao();
+  if (!ativasCache || ativasCache.de !== de || ativasCache.ver !== ver) {
+    const porId = c.todos().porId;
+    ativasCache = { de, ver, lista: de.filter(e => !empresas.cadastro.empresaInativa(porId.get(formatos.slug(e.nome)))) };
+  }
+  return ativasCache.lista;
 }
 
 let cadastrosCache: { ver: number; mapa: Map<number, empresas.cadastro.CadastroDaEmpresa> } | null = null;

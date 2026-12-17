@@ -32,7 +32,7 @@ export function useClientesDoDp(competencia?: string) {
     }).map(([codigo]) => codigo);
     if (soltar.length) setPendentes(m => { const n = new Map(m); for (const k of soltar) n.delete(k); return n; });
   }, [pendentes, todos.porId]);
-  const clientes = empresas.CLIENTES_DO_DP.map(base => {
+  const clientes = empresas.clientesDoDp().map(base => {
     const emp = daLista.get(base.codigo) || { codigo: base.codigo, nome: base.nome, regime: base.enquadramento };
     const cadastro = pendentes.get(base.codigo) || doEspelho(emp.nome);
     const mudadoNoMes = !!competencia && !!cadastro?.dp?.porCompetencia?.[competencia];
