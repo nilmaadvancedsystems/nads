@@ -279,6 +279,9 @@ const LINHAS: readonly Linha[] = [
   [613,"CAMPO E GESTAO AGROASSESSORIA LTDA","Simples","GUSTAVO","Pró-Labore",0,"11111110","E-mail",""],
   // 11/11/2026: "a empresa 614 teve movimento e nao apareceu no dp"; "ela e sem movimento so vai ter honorario e declaracoes"
   [614,"CASA VEREDAS BAR LTDA","Simples","GUSTAVO","Sem Movimento",0,"00001100","E-mail",""],
+  // 17/12/2026: "a 615 nao ta no checklist do dp" (criada pelo Cadastro › Nova empresa em 25/11; o movimento e a entrega
+  // são o padrão e se mudam nas Configurações do DP)
+  [615,"VPS SERVICOS LTDA","Simples","","Folha",0,"11111111","Office boy",""],
 ];
 
 // a REINF autorizada: a da planilha do DP (só 19 empresas) ou a empresa estar na REINF do Fiscal (04/11/2026: "resolva esse
