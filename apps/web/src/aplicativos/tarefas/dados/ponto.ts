@@ -49,7 +49,7 @@ export function criarPontoMemoria(quem: () => { nome: string; uid?: string } | n
   let banco = p.bancoDeExemplo(ate.slice(0, 7));
   let historico: RegistroDoPonto[] = [];
   const meses: Record<string, p.MesDoPonto> = {};
-  // no exemplo, quem pode bater pelo nads (o Felipe) bate como a Elisa (nº 5)
+  // no exemplo, quem pode bater pelo nads (o Felipe Souza, o Gustavo.S) bate como a Elisa (nº 5)
   let doNads: p.BatidaDoNads[] = [];
   const mes = (m: string) => (meses[m] ??= m >= '2026-01' ? p.mesDeExemplo(m, ate) : p.mesVazio());
   const lido = <T>(valor: T): Lido<T> => ({ carregado: true, valor, erro: '' });

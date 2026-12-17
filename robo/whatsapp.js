@@ -475,13 +475,14 @@ async function digitando(jid, texto, responder) {
   } catch (e) { /* segue: é só a aparência */ }
 }
 
-/** O boleto do lote de Boletos que vai junto (27/11/2026): só o já enviado por e-mail e do mesmo cliente do pedido. */
+/** O boleto do lote de Boletos que vai junto (27/11/2026): só o já disparado e do mesmo cliente do pedido. */
 async function anexoDoBoleto(p) {
   const ref = st.db.collection('financeiroBoletos').doc(String(p.boleto));
   const s = await ref.get();
   const b = s.exists ? s.data() : null;
   if (!b) throw new Error('o boleto do pedido não existe mais');
-  if (!b.envio || b.envio.status !== 'enviado') throw new Error('o boleto ainda não foi enviado por e-mail');
+  // só pelo WhatsApp (17/12/2026), o pedido entra na fila com o boleto ainda 'enviando' (o robô grava 'enviado' logo depois)
+  if (!b.envio || !['enviado', 'enviando'].includes(b.envio.status)) throw new Error('o boleto ainda não foi enviado');
   const contrato = (await st.db.collection('financeiroHonorarios').doc(String(b.contratoId || '-')).get()).data();
   if (!contrato || String(contrato.clienteId || '') !== String(p.clienteId || '')) throw new Error('o boleto não é do cliente do pedido');
   const buffer = await require('./lote-dp').bufferDoArquivo(ref, b);

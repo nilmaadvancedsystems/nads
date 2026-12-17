@@ -7,7 +7,7 @@ import { addDoc as addDocBruto, Bytes, collection, deleteDoc as deleteDocBruto, 
 import { entregas as e, financeiro } from '@nads/core';
 import { guardar, guardarPedido } from '../../../comum/modoDesenvolvedor';
 import type { ListaAoVivo } from './agentes';
-import type { RepoBoletos } from './boletos';
+import type { RepoBoletos, WhatsappDosBoletos } from './boletos';
 import { bancoDoEntregas } from './entregas.firestore';
 
 // a trava do modo desenvolvedor (comum/modoDesenvolvedor.ts): com o modo ligado, só ver — nada é gravado
@@ -23,7 +23,13 @@ function envioDoBanco(v: unknown): financeiro.EnvioDoBoleto | undefined {
   if (!v || typeof v !== 'object') return undefined;
   const d = v as Record<string, unknown>;
   if (!STATUS.includes(d.status as financeiro.StatusDoEnvio)) return undefined;
-  return { status: d.status as financeiro.StatusDoEnvio, para: textos(d.para), em: texto(d.em), por: texto(d.por), ...(d.erro ? { erro: texto(d.erro) } : {}) };
+  const via = financeiro.VIAS_DO_BOLETO.find(v => v === d.via);
+  const w = d.whatsapp && typeof d.whatsapp === 'object' ? (d.whatsapp as Record<string, unknown>) : null;
+  return {
+    status: d.status as financeiro.StatusDoEnvio, para: textos(d.para), em: texto(d.em), por: texto(d.por), ...(d.erro ? { erro: texto(d.erro) } : {}),
+    ...(via ? { via } : {}),
+    ...(w ? { whatsapp: { ...(w.para ? { para: texto(w.para) } : {}), ...(w.teste === true ? { teste: true } : {}), ...(w.semEnvio ? { semEnvio: texto(w.semEnvio) } : {}) } } : {}),
+  };
 }
 
 export function boletoDoBanco(id: string, d: Record<string, unknown>): financeiro.BoletoDoLote {
@@ -43,6 +49,9 @@ export function criarBoletosFirestore(quem: () => e.Quem | null, emails: (c: fin
   const ouvintes = new Set<() => void>();
   const mudou = () => { ver++; for (const f of ouvintes) f(); };
   const porCompetencia = new Map<string, ListaAoVivo<financeiro.BoletoDoLote>>();
+  // a chave boletos de config/whatsapp (Central dos robôs › Ajustes › WhatsApp): desligada, o robô não manda pelo WhatsApp
+  let ouvindoWhatsapp = false;
+  let whatsapp: WhatsappDosBoletos = { carregado: false, ligado: false, liberado: false };
   const quemE = () => { const q = quem(); if (!q) throw new Error('Sem login.'); return q; };
 
   return {
@@ -87,10 +96,18 @@ export function criarBoletosFirestore(quem: () => e.Quem | null, emails: (c: fin
       for (const p of partes.docs) await deleteDoc(p.ref);
       await deleteDoc(doc(db, 'financeiroBoletos', id));
     },
-    async disparar(lista) {
+    async disparar(lista, via) {
       const q = quemE();
       const em = new Date().toISOString();
-      for (const b of lista) await updateDoc(doc(db, 'financeiroBoletos', b.id), { envio: { status: 'fila', para: b.destinatarios, em, por: q.nome, porUid: q.uid } });
+      for (const b of lista) await updateDoc(doc(db, 'financeiroBoletos', b.id), { envio: { status: 'fila', para: b.destinatarios, em, por: q.nome, porUid: q.uid, via } });
+    },
+    whatsappLigado() {
+      if (!ouvindoWhatsapp) {
+        ouvindoWhatsapp = true;
+        onSnapshot(doc(db, 'config', 'whatsapp'), s => { const d = s.data() || {}; whatsapp = { carregado: true, ligado: d.boletos === true, liberado: d.liberado === true }; mudou(); },
+          () => { whatsapp = { carregado: true, ligado: false, liberado: false }; mudou(); });
+      }
+      return whatsapp;
     },
     async pdf(id) {
       const s = await getDocs(collection(db, 'financeiroBoletos', id, 'partes'));

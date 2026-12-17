@@ -5,6 +5,14 @@ import { competenciaBr, type ContratoDeHonorario, type RecebimentoDeHonorario } 
 
 export type StatusDoEnvio = 'fila' | 'enviando' | 'enviado' | 'erro';
 
+/**
+ * Por onde o boleto sai (17/12/2026: "no financeiro na parte de envio de boleto tenha opcao de disparar para whatsapp"):
+ * o Diretor escolhe no Disparar. Sem a via (os disparos de antes): o e-mail, e o WhatsApp junto se a chave estiver ligada.
+ */
+export type ViaDoBoleto = 'email' | 'whatsapp' | 'ambos';
+export const VIAS_DO_BOLETO: readonly ViaDoBoleto[] = ['email', 'whatsapp', 'ambos'];
+export const ROTULO_DA_VIA_DO_BOLETO: Record<ViaDoBoleto, string> = { email: 'E-mail', whatsapp: 'WhatsApp', ambos: 'Os dois' };
+
 export interface EnvioDoBoleto {
   status: StatusDoEnvio;
   para: string[];
@@ -12,6 +20,9 @@ export interface EnvioDoBoleto {
   em: string;
   por: string;
   erro?: string;
+  via?: ViaDoBoleto;
+  /** o que o robô fez no WhatsApp: o número (na fila) ou por que não foi */
+  whatsapp?: { para?: string; teste?: boolean; semEnvio?: string };
 }
 
 export interface BoletoDoLote {

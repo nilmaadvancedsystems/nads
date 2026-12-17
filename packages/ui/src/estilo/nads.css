@@ -5491,6 +5491,16 @@ html[data-visual] .modal.lcdpr-papeis::before{-webkit-backdrop-filter:none;backd
 .fin-corta{display:inline-block;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom;}
 /* Financeiro › Boletos: o Revisar e a lixeira lado a lado no fim da linha (10/11/2026) */
 .fin-acoes-da-linha{display:inline-flex;align-items:center;gap:4px;}
+/* Boletos pelo WhatsApp (17/12/2026): a logo na coluna Para e a escolha da via na janela do Disparar */
+.fin-via-zap{display:inline-flex;align-items:center;gap:6px;margin-right:6px;}
+.fin-via-zap > svg,.fin-via-zap > .logo-img{width:14px;height:14px;flex:none;}
+.fin-via-do-boleto{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:4px;}
+.fin-via-do-boleto .step-pill > svg,.fin-via-do-boleto .step-pill > .logo-img{width:16px;height:16px;flex:none;}
+.fin-via-do-boleto .steps{flex-wrap:nowrap;}
+.fin-via-do-boleto .step-pill{white-space:nowrap;flex:none;}
+.fin-via-dois{display:inline-flex;align-items:center;gap:6px;}
+.fin-via-dois > svg,.fin-via-dois > .logo-img{width:16px;height:16px;flex:none;}
+.fin-via-do-boleto p{margin:0;text-align:center;max-width:380px;}
 .fin-valor{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .fin-valor-entrada{color:var(--success);}
 .fin-valor-saida{color:var(--destructive);}

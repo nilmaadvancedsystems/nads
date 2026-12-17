@@ -3110,7 +3110,9 @@ service cloud.firestore {
         || (!(envioDoBoleto(resource.data) in ['fila', 'enviando'])
           && meuDoc().get('nivel', '') in ['dono', 'diretor']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['envio'])
-          && request.resource.data.envio.keys().hasOnly(['status', 'para', 'em', 'por', 'porUid'])
+          && request.resource.data.envio.keys().hasOnly(['status', 'para', 'em', 'por', 'porUid', 'via'])
+          // por onde sai (17/12/2026: "opcao de disparar para whatsapp"): e-mail, WhatsApp ou os dois; sem via, o de antes
+          && request.resource.data.envio.get('via', 'email') in ['email', 'whatsapp', 'ambos']
           && request.resource.data.envio.status == 'fila'
           && request.resource.data.envio.porUid == request.auth.uid
           && request.resource.data.envio.para == resource.data.destinatarios

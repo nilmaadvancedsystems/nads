@@ -2,12 +2,13 @@
 // conferência de cada linha, a revisão cliente a cliente e o disparo, que só um Diretor pede e que sempre pergunta antes.
 import { empresas, financeiro, formatos } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { useMemo, useState } from 'react';
+import { createElement, useMemo, useState } from 'react';
 import { temNivelDiretor } from '../../casca/navegacao';
 import { useOperador } from '../../casca/operador';
 import { useBoletos, useHonorarios } from '../../dados/repo';
 import type { BoletoNovo } from '../../dados/boletos';
 import { dadosDaEmpresaNoEntregas, empresasNovas, repoDoCadastro } from '../../dados/fonte';
+import { EscolhaDaViaDoBoleto } from './EscolhaDaViaDoBoleto';
 import { hoje } from './formatosDaNota';
 import { textoDoPdf } from './useJanelaDaContaAPagar';
 
@@ -109,6 +110,21 @@ export function useLoteDeBoletos() {
   const boletosSemCliente = todas.filter(l => !l.boleto.contratoId && solto(l));
   const [achando, setAchando] = useState<{ feitos: number; total: number } | null>(null);
   const falhou = (e: unknown, o: string) => toast(o + ' ' + (e instanceof Error ? e.message : ''));
+  const whatsapp = repo.whatsappLigado();
+  // a última via escolhida volta escolhida no próximo disparo (17/12/2026); sem o WhatsApp ligado, o e-mail
+  const [ultimaVia, setUltimaVia] = useState<financeiro.ViaDoBoleto>('email');
+  /** a janela do disparo com a escolha da via: devolve a via, ou null se desistiu */
+  async function perguntarVia(titulo: string, texto: string, rotulo: string): Promise<financeiro.ViaDoBoleto | null> {
+    let via: financeiro.ViaDoBoleto = whatsapp.ligado ? ultimaVia : 'email';
+    const ok = await modal<boolean>({
+      icone: 'envelope', titulo, texto,
+      corpo: createElement(EscolhaDaViaDoBoleto, { inicial: via, whatsapp, aoMudar: v => { via = v; } }),
+      botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo, valor: true, variante: 'btn-primary' }],
+    });
+    if (!ok) return null;
+    setUltimaVia(via);
+    return via;
+  }
 
   return {
     carregando: !boletos.carregada || !contratos.carregada || !recebimentos.carregada,
@@ -203,14 +219,11 @@ export function useLoteDeBoletos() {
     podeReenviar: (l: LinhaDoLote) => podeDisparar && l.conferencia.situacao === 'enviado' && !!l.boleto.contratoId && l.boleto.destinatarios.length > 0 && !l.boleto.fora,
     async reenviar(l: LinhaDoLote) {
       if (!podeDisparar || disparando) return;
-      const ok = await modal<boolean>({
-        icone: 'envelope', titulo: 'Enviar este boleto de novo?',
-        texto: `${l.contrato?.nome || l.boleto.arquivo} recebe o mesmo boleto outra vez em ${l.boleto.destinatarios.join(', ')}.` + (repo.exemplos ? ' Estes são dados de exemplo: nenhum e-mail sai.' : ''),
-        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Enviar de novo', valor: true, variante: 'btn-primary' }],
-      });
-      if (!ok) return;
+      const via = await perguntarVia('Enviar este boleto de novo?',
+        `${l.contrato?.nome || l.boleto.arquivo} recebe o mesmo boleto outra vez.` + (repo.exemplos ? ' Estes são dados de exemplo: nada sai.' : ''), 'Enviar de novo');
+      if (!via) return;
       setDisparando(true);
-      try { await repo.disparar([l.boleto]); toast('Boleto na fila para sair de novo.'); }
+      try { await repo.disparar([l.boleto], via); toast('Boleto na fila para sair de novo.'); }
       catch (e) { falhou(e, 'Não consegui pôr o boleto na fila de novo.'); } finally { setDisparando(false); }
     },
 
@@ -277,14 +290,11 @@ export function useLoteDeBoletos() {
       if (!vao.length) return;
       const soma = vao.reduce((t, l) => t + Math.round((l.boleto.valor ?? 0) * 100), 0) / 100;
       const n = vao.length;
-      const ok = await modal<boolean>({
-        icone: 'envelope', titulo: `Disparar ${n} ${n === 1 ? 'boleto' : 'boletos'}?`,
-        texto: `${formatos.reais(soma)} em boletos de ${financeiro.competenciaBr(competencia)}. Cada cliente recebe o boleto dele no e-mail que está na linha.` + (repo.exemplos ? ' Estes são dados de exemplo: nenhum e-mail sai.' : ''),
-        botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Disparar', valor: true, variante: 'btn-primary' }],
-      });
-      if (!ok) return;
+      const via = await perguntarVia(`Disparar ${n} ${n === 1 ? 'boleto' : 'boletos'}?`,
+        `${formatos.reais(soma)} em boletos de ${financeiro.competenciaBr(competencia)}. Cada cliente recebe o boleto dele.` + (repo.exemplos ? ' Estes são dados de exemplo: nada sai.' : ''), 'Disparar');
+      if (!via) return;
       setDisparando(true);
-      try { await repo.disparar(vao.map(l => l.boleto)); setMarcadas(new Set()); }
+      try { await repo.disparar(vao.map(l => l.boleto), via); setMarcadas(new Set()); }
       catch (e) { falhou(e, 'Não consegui disparar.'); } finally { setDisparando(false); }
     },
   };
