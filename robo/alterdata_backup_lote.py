@@ -333,20 +333,18 @@ try:
     grupo = [g for g in filhos(exp, 'TGroupBox', 'Lote')]
     antes_pesq = {w.handle for w in janelas('TPesquisaGeralView')}
     pesq = None
-    if grupo:
-        gr = grupo[0].rectangle()
+    # o ponto que o Vitor clicou (470,374 na janela, em pixels da tela: foi gravado neste PC, sem escala)
+    ri = exp.rectangle()
+    clique('ponto da pesquisa do lote (470,374 na janela)')
+    mouse.click(coords=(ri.left + 470, ri.top + 374))
+    pesq = esperar(lambda: [w for w in janelas('TPesquisaGeralView') if w.handle not in antes_pesq], 6)
+    if not pesq and grupo:
         cand = [b for b in filhos(grupo[0]) if b.class_name() in BOTOES + ('TSpeedButton', 'TcxButton')]
         cand.sort(key=lambda b: -b.rectangle().left)
         for b in cand[:1]:
             clique('botão da pesquisa do lote')
             b.click_input()
-            pesq = esperar(lambda: [w for w in janelas('TPesquisaGeralView') if w.handle not in antes_pesq], 4)
-    if not pesq:
-        # o ponto que o Vitor clicou (470,374 na janela), pela escala do monitor
-        ri = exp.rectangle()
-        clique('ponto da pesquisa do lote (470,374)')
-        mouse.click(coords=(ri.left + int(470 * k), ri.top + int(374 * k)))
-        pesq = esperar(lambda: [w for w in janelas('TPesquisaGeralView') if w.handle not in antes_pesq], 8)
+            pesq = esperar(lambda: [w for w in janelas('TPesquisaGeralView') if w.handle not in antes_pesq], 6)
     if not pesq:
         falhar(com_tela('a pesquisa de lote não abriu', 'backup-pesquisa'))
     pesq = pesq[0]
