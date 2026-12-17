@@ -182,3 +182,21 @@ describe('quemObservou (de quem é o comentário, pelo histórico)', () => {
     expect(quemObservou([], '10101 Caixa', 'Já pedi')).toEqual([]);
   });
 });
+
+describe('o comentário escrito ao importar o balancete leva a marca de quem escreveu (17/12/2026)', () => {
+  it('a marca não é cortada, mesmo com o item comprido, e a conta volta com o autor certo', () => {
+    const longo = 'x'.repeat(MAIOR_ITEM);
+    const obs = comComentario('', 'uidDoVitor', longo, '2026-12-17T12:00Z');
+    const item = itemDaConta({ codigo: '10101', nome: 'Caixa', valor: 100, dc: 'D' }, obs);
+    expect(item).toContain('@obs{uidDoVitor|2026-12-17T12:00Z}');
+    const volta = observacoesDaConta(contaDoItem(item)!.observacao);
+    expect(volta.semAutor).toBe('');
+    expect(volta.porPessoa).toHaveLength(1);
+    expect(volta.porPessoa[0].uid).toBe('uidDoVitor');
+  });
+  it('um comentário curto sai com a marca e a conta continua lendo o texto', () => {
+    const item = itemDaConta({ codigo: '11002', nome: 'Banco', valor: 5, dc: 'C' }, comComentario('', 'u1', 'Perguntar o gerente', '2026-12-17T12:00Z'));
+    const c = contaDoItem(item)!;
+    expect(observacoesDaConta(c.observacao).porPessoa[0]).toMatchObject({ uid: 'u1', texto: 'Perguntar o gerente' });
+  });
+});

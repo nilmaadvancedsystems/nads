@@ -13,7 +13,7 @@ import { useNotasDoRobo } from '../../../etapas/conferencia/telas/importacao/use
 import { useNovidade } from '../../../../../comum/novidades';
 import { useModoDesenvolvedor } from '../../../../../comum/modoDesenvolvedor';
 import { useOperador } from '../../../casca/operador';
-import { useAcesso, usePerfisDeTeste } from '../../../dados/repo';
+import { useAcesso, usePerfisDeTeste, useTarefasDelegadas } from '../../../dados/repo';
 
 const ch = tarefas.checklist;
 type Conta = conferencia.Conta;
@@ -49,6 +49,7 @@ const mesNaTela = (mes: string) => mes.slice(5) + '/' + mes.slice(0, 4);
 /** cliente: o primeiro cliente da tarefa com código (o do pedido ao robô) */
 export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: string) => void, maior: number, cliente: { codigo: number | null; nome: string } | null) {
   const disponivel = useVeOBalancete();
+  const eu = useTarefasDelegadas().eu();
   const [contas, setContas] = useState<Conta[] | null>(null);
   const { modal } = useRetorno();
   // reimportar (a novidade 'reimportar-balancete'): com contas no checklist, o balancete novo tira os checks, e avisa antes
@@ -254,9 +255,13 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
   function confirmar(codigo: string) {
     const conta = contas?.find(x => x.codigo === codigo);
     if (!conta) return;
+    // o comentário vai com a marca de quem o escreveu (Vitor, 17/12/2026: "eu fazer comentario e aparecer ela"): sem a marca, o
+    // comentário virava o de quem criou a tarefa
+    const escrito = (marcadas[codigo] || '').replace(/\s+/g, ' ').trim();
+    const observacao = escrito && eu ? ch.comComentario('', eu.uid, escrito, ch.horaDaObservacao()) : escrito;
     const { texto, itens } = ch.separar(descricao);
     const existentes = itens.filter(i => i.texto.trim());
-    const d = ch.juntar(texto, [...existentes, { feito: false, texto: ch.itemDaConta(conta, marcadas[codigo] || '') }]);
+    const d = ch.juntar(texto, [...existentes, { feito: false, texto: ch.itemDaConta(conta, observacao) }]);
     if (d.length > maior) {
       setErro('Não cabe na tarefa (até ' + maior.toLocaleString('pt-BR') + ' letras): encurte as observações ou tire itens do checklist.');
       return;

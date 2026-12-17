@@ -30,8 +30,7 @@ export function useMinhasComissoes(mesDeFora?: ReturnType<typeof useMes>) {
   const lista = todas.lista.filter(c => c.data.startsWith(m.mes));
   // a escondida conta como comissão, mas o valor dela não entra no total (16/11/2026: "não deixe essa informação visualizável")
   const totais = { ...carteira.totaisDasComissoes(carteira.comValorParaAPessoa(lista)), quantas: lista.filter(c => c.situacao !== 'recusada').length };
-  // o total do mês é só das comissões (Vitor, 19/11/2026: o salário só aparece quando o DP gera a folha; "Só comissões"): o holerite e o
-  // pagamento ficam nos lançamentos e no gráfico
+  // o total do mês: as comissões e, quando o DP gera a folha, o salário do holerite (19/11/2026 era só comissões; 17/12/2026: "não tá somando")
   const docs = repo.meusDocumentos(), contas = repo.minhasContas();
   // os lançamentos do mês numa lista só (Vitor, 19/11/2026: "Essas boxes da pra unificar em uma unica box de lancamentos"): as comissões,
   // os holerites e comprovantes do mês e os pagamentos do escritório que vencem ou foram pagos no mês
@@ -40,6 +39,8 @@ export function useMinhasComissoes(mesDeFora?: ReturnType<typeof useMes>) {
   const diretorSemTrava = usuarios.nivelDeDiretor(useOperador().operador?.nivel);
   const docsDoMes = docs.lista.filter(d => d.competencia === m.mes);
   const pagsDoMes = pagamentosDe(contas.lista).filter(p => p.vencimento.startsWith(m.mes) || (p.pagoEm || '').startsWith(m.mes));
+  const salario = Math.round(docsDoMes.filter(d => d.tipo === 'holerite' && d.valor != null).reduce((x, d) => x + (d.valor as number), 0) * 100) / 100;
+  const salarioPago = docsDoMes.some(d => d.tipo !== 'holerite') || pagsDoMes.some(p => p.tipo !== 'comissao' && p.comprovantes.length > 0);
   // os materiais (os insumos) que a pessoa registrou no mês, na mesma tabela (19/11/2026: "tipo: Comissao, salario, materiais")
   const repoInsumos = useRepoDosInsumos();
   const insumos = repoInsumos.meusInsumos();
@@ -56,7 +57,10 @@ export function useMinhasComissoes(mesDeFora?: ReturnType<typeof useMes>) {
       const validas = carteira.comValorParaAPessoa(todas.lista).filter(c => c.situacao !== 'recusada');
       return meses.map(x => ({ mes: x, valor: validas.filter(c => c.data.startsWith(x)).reduce((t, c) => t + c.valor, 0) }));
     })(),
-    totalDoMes: totais.total,
+    /** o salário do holerite do mês entra no saldo (Vitor, 17/12/2026: "não tá somando"): o saldo é as comissões mais o salário; o
+     *  salário conta como pago quando o comprovante dele já chegou */
+    salario, salarioPago,
+    totalDoMes: totais.total + salario,
     docsDoMes, pagsDoMes, materiaisDoMes,
     /** a tabela dos lançamentos em planilha (Vitor, 19/11/2026: "Coloca a opcao excel, para exportar em planilha"): as mesmas colunas da
      *  tela; os materiais sem o valor (que fica no Financeiro) */

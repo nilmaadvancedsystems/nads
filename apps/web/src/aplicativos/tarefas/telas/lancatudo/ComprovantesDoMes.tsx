@@ -2,11 +2,10 @@
 // comprovantes tem como saber o cliente e afins… ele também precisa puxar os comprovantes do drive"). Em cima, do computador
 // (ou soltando os arquivos) e do Drive; o andamento da leitura e o que deu certo ou não. Embaixo, cada comprovante lido: o
 // arquivo (abre), a data, o valor, quem (o nome e o CPF/CNPJ) e a linha do extrato em que ele caiu (dá para trocar).
-import { Icone, LogoDrive, MenuSuspenso, Segmentado, SoltarArquivos, Vazio } from '@nads/ui';
+import { lancatudo as lt } from '@nads/core';
+import { Icone, InfinitoAnimado, LogoDrive, MenuSuspenso, Segmentado, SoltarArquivos, Vazio } from '@nads/ui';
 import { useRef, useState } from 'react';
 import { Janela } from './Janelas';
-import { InfinitoAnimado } from '@nads/ui';
-import { comprovantesRepetidos } from '@nads/core/lancatudo/repetidos';
 import { ESPERE_O_MES, porNomeNatural, rotuloDoMes, type useComprovantesDoLancatudo } from './useComprovantesDoLancatudo';
 import type { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
 
@@ -21,7 +20,7 @@ export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; ir
   const lista = [...vm.comprovantes].sort((a, b) => (a.data || '9').localeCompare(b.data || '9') || porNomeNatural(a, b)); // 17/12/2026: no mesmo dia, (2) antes de (10)
   // 17/12/2026: o mesmo pagamento em dois comprovantes ("entre contas" e Pix; o digital e o escaneado): o repetido não é "sem
   // linha", é "repetido de"; o casamento não muda (só aviso)
-  const repetidos = comprovantesRepetidos(lista, id => !!vm.linhaDoComprovante(id));
+  const repetidos = lt.comprovantesRepetidos(lista, id => !!vm.linhaDoComprovante(id));
   const porId = new Map(lista.map(x => [x.id, x]));
   // o principal sem linha cujo repetido casou: a linha que ele deveria ter
   const linhaDoRepetido = new Map<string, { linha: NonNullable<ReturnType<Vm['linhaDoComprovante']>>; repetido: (typeof lista)[number] }>();
