@@ -800,6 +800,8 @@ export function useTarefaAberta(alvo: string, voltar: () => void, criada: (paraM
     /** quando o comentário que não traz a hora foi escrito, pelo histórico ('' = não se sabe) */
     quandoComentou: (item: string, texto: string, autor: { uid: string; nome: string }) => tarefas.checklist.quandoComentou(tarefa?.historico || [],
       { item, texto, autor: autor.nome, ...(autor.uid === tarefa?.criadaPor.uid ? { criadaEm: tarefa.criadaEm } : {}) }),
+    /** quem escreveu o comentário, pelo histórico (os nomes, o mais recente primeiro) */
+    quemObservou: (item: string, texto: string) => tarefas.checklist.quemObservou(tarefa?.historico || [], item, texto),
     marcadoEm(item: tarefas.checklist.ItemDoChecklist) {
       const t = tarefa;
       const nome = tarefas.checklist.nomeNoHistorico(item.texto);

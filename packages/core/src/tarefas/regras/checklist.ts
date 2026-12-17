@@ -242,6 +242,18 @@ export function quandoComentou(historico: readonly { por: string; em: string; te
   return ultima(h => h.texto === linha) ?? ultima(h => h.texto === 'Mudou a descrição') ?? x.criadaEm ?? '';
 }
 
+/**
+ * Quem escreveu o comentário, pelo histórico (Vitor, 17/12/2026: "estao com a foto de clara... mas fui eu quem fiz"): a linha
+ * "Observou em <item>: <texto>" diz quem salvou; os nomes de quem escreveu esse texto, o mais recente primeiro. O comentário de
+ * antes das marcas de autor ficava com quem criou a tarefa, e na tarefa em conjunto isso pôs o de todos na foto do criador.
+ */
+export function quemObservou(historico: readonly { por: string; texto: string }[], item: string, texto: string): string[] {
+  const linha = 'Observou em ' + item + ': ' + texto;
+  const nomes: string[] = [];
+  for (const h of [...historico].reverse()) if (h.texto === linha && !nomes.includes(h.por)) nomes.push(h.por);
+  return nomes;
+}
+
 /** depois de quantas horas o item marcado some da lista */
 export const HORAS_DO_FEITO = 24;
 
