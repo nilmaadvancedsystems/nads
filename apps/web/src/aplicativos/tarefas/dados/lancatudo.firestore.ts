@@ -8,7 +8,7 @@ import { formatos, lancatudo } from '@nads/core';
 import { doc, onSnapshot, setDoc as setDocBruto } from 'firebase/firestore';
 import { guardar } from '../../../comum/modoDesenvolvedor';
 import { bancoDaConferencia } from './extrator.firestore';
-import type { ConfigNoBanco, MesNoBanco, RepoLancatudo } from './lancatudo';
+import type { ConfigNoBanco, MesNoBanco, RepoLancatudo, ResumoDoBanco, ResumosNoBanco } from './lancatudo';
 
 const setDoc = guardar(setDocBruto) as typeof setDocBruto;
 
@@ -22,6 +22,24 @@ export function criarLancatudoFirestore(quem: () => string): RepoLancatudo {
   const configs = new Map<string, ConfigNoBanco>();
   const meses = new Map<string, MesNoBanco>();
   const ref = (empresa: string, id: string) => doc(db, 'extrator', formatos.slug(empresa), 'lancatudo', id);
+  // o resumo do mês de todas as empresas (o painel, 17/12/2026): um documento por mês, no mesmo caminho dos outros
+  const resumos = new Map<string, ResumosNoBanco>();
+  const refDoResumo = (competencia: string) => doc(db, 'extrator', '_resumo', 'lancatudo', competencia);
+  const doDocumento = (d: Record<string, unknown> | undefined): Map<number, Record<string, ResumoDoBanco>> => {
+    const r = new Map<number, Record<string, ResumoDoBanco>>();
+    for (const [cod, bancos] of Object.entries(d || {})) {
+      const n = Number(cod);
+      if (!Number.isFinite(n) || !bancos || typeof bancos !== 'object') continue;
+      const doCod: Record<string, ResumoDoBanco> = {};
+      for (const [banco, v] of Object.entries(bancos as Record<string, Partial<ResumoDoBanco>>)) {
+        if (!v || typeof v !== 'object' || typeof v.linhas !== 'number') continue;
+        doCod[banco] = { linhas: v.linhas, pendentes: Number(v.pendentes) || 0, prontas: Number(v.prontas) || 0, em: String(v.em || ''),
+          ...(v.exportadoEm ? { exportadoEm: String(v.exportadoEm), exportadoPor: String(v.exportadoPor || '') } : {}) };
+      }
+      r.set(n, doCod);
+    }
+    return r;
+  };
   return {
     exemplos: false,
     config(empresa) {
@@ -69,6 +87,18 @@ export function criarLancatudoFirestore(quem: () => string): RepoLancatudo {
         mudou();
         throw new Error(erroDe(e as Error), { cause: e });
       }
+    },
+    resumos(competencia) {
+      const ja = resumos.get(competencia);
+      if (ja) return ja;
+      const r: ResumosNoBanco = { carregado: false, porEmpresa: new Map() };
+      resumos.set(competencia, r);
+      onSnapshot(refDoResumo(competencia), s => { resumos.set(competencia, { carregado: true, porEmpresa: doDocumento(s.data()) }); mudou(); },
+        () => { resumos.set(competencia, { carregado: true, porEmpresa: new Map() }); mudou(); });
+      return r;
+    },
+    async salvarResumo(competencia, codigo, banco, r) {
+      await setDoc(refDoResumo(competencia), { [String(codigo)]: { [banco]: JSON.parse(JSON.stringify(r)) } }, { merge: true });
     },
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
     versao: () => ver,

@@ -12533,3 +12533,27 @@ html[data-animacoes=nenhuma] .minimum-poca{animation:none !important;}
 .drawer-app-icone .minimum-m-apagado{font-size:20px;}
 html[data-animacoes=nenhuma] .minimum-m-aceso{animation:none !important;}
 @media (prefers-reduced-motion: reduce){.minimum-m-aceso{animation:none !important;}}
+/* as partidas de volta na janela (17/12/2026), enxutas, embaixo da conta */
+.lt-janela-linha .lt-pe-lista{margin:-2px 0 6px;gap:6px;}
+.lt-pe-rodape{display:flex;align-items:center;gap:12px;}
+.lt-pe-rodape .hint{margin:0;font-size:var(--fs-12);}
+.lt-pe-mais{display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-13);padding:0;}
+.lt-pe-mais svg{width:13px;height:13px;}
+.lt-pe input{height:32px;}
+/* o painel na lista de empresas do Infinitus (17/12/2026, como o Mister): a barra do % conciliado (azul cheia, laranja no meio,
+   vermelha em zero), quantos faltam e a última exportação */
+.lt-entrada-cabeca,.lt-entrada-item{grid-template-columns:72px minmax(0,1fr) 170px 70px 170px 20px !important;}
+.lt-painel-barra{display:flex;align-items:center;gap:8px;}
+.lt-painel-trilho{flex:1;height:6px;border-radius:3px;background:color-mix(in srgb,var(--ink) 10%,transparent);overflow:hidden;}
+.lt-painel-trilho > span{display:block;height:100%;border-radius:3px;background:var(--warn);}
+.lt-painel-barra.cheia .lt-painel-trilho > span{background:var(--accent);}
+.lt-painel-barra.zero .lt-painel-trilho > span{background:var(--destructive);}
+.lt-painel-barra b{width:38px;text-align:right;font-size:var(--fs-12);}
+.lt-painel-faltam{color:var(--warn);font-weight:600;}
+.lt-entrada-topo .seletor-mes,.lt-entrada-topo > button{flex:none;}
+.lt-aplicacao{display:flex;align-items:center;gap:8px;}
+.lt-aplicacao input{width:90px;height:28px;padding:0 8px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--ink);font:inherit;}
+.lt-aplicacao .hint{margin:0;font-size:var(--fs-12);}
+.lt-entrada-cabeca,.lt-entrada-item{grid-template-columns:64px minmax(0,1fr) 160px 60px 150px 110px 20px !important;}
+.lt-folga{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-13);color:var(--ink-muted);}
+.lt-folga input{width:52px;height:30px;padding:0 6px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--ink);font:inherit;text-align:right;}

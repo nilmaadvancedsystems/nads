@@ -3,7 +3,7 @@
 // (Extrator, Cadastro e o próprio Lançatudo no banco), guarda o que a pessoa faz e prepara o que a View mostra.
 import { creditor, extrator, formatos, lancatudo as lt, type empresas, type tarefas } from '@nads/core';
 import { baixarBytes, useRetorno } from '@nads/ui';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { nomeDoLote } from '../../../../comum/importarNoAlterdata';
 import { useOperador } from '../../casca/operador';
 import { repoDoExtrator, useExtratorDaEmpresa } from '../../dados/extrator';
@@ -104,6 +104,20 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
 
   // ---- gravar
   const pronto = extratorChegou && cad.carregada && cfg.carregada && mesNoBanco.carregado;
+  // o resumo do mês desta conta para o painel da lista de empresas (17/12/2026): grava só quando os números mudam
+  const resumoGuardado = empresa.codigo != null ? repo.resumos(competencia).porEmpresa.get(empresa.codigo)?.[banco.id] : undefined;
+  const exportacaoDoResumo = mesNoBanco.mes.exportacoes.filter(x => x.banco === banco.id).sort((a, b) => b.em.localeCompare(a.em))[0];
+  useEffect(() => {
+    if (!pronto || empresa.codigo == null || !repo.resumos(competencia).carregado) return;
+    const prontas = totais.conciliadas + totais.ignoradas + totais.noRazao;
+    const g = resumoGuardado;
+    if (g && g.linhas === totais.linhas && g.pendentes === totais.pendentes && g.prontas === prontas && (g.exportadoEm || '') === (exportacaoDoResumo?.em || '')) return;
+    if (!g && !totais.linhas) return;
+    repo.salvarResumo(competencia, empresa.codigo, banco.id, {
+      linhas: totais.linhas, pendentes: totais.pendentes, prontas, em: new Date().toISOString(),
+      ...(exportacaoDoResumo ? { exportadoEm: exportacaoDoResumo.em, exportadoPor: exportacaoDoResumo.por } : {}),
+    }).catch(() => undefined);
+  }, [pronto, empresa.codigo, competencia, banco.id, totais, resumoGuardado, exportacaoDoResumo, repo]);
   const falhou = (err: unknown) => aviso({ tom: 'erro', titulo: 'Não deu para salvar', texto: (err as Error).message });
   const salvarMes = (m: lt.MesDoLancatudo) => { repo.salvarMes(nome, m).catch(falhou); };
   /** guarda os comprovantes lidos; devolve quantos entraram (os repetidos ficam fora) */
@@ -115,6 +129,25 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     return r.entraram;
   };
   const salvarConfig = (c: lt.ConfigDoLancatudo) => { repo.salvarConfig(nome, c).catch(falhou); };
+  // a conta da aplicação automática do banco (17/12/2026, como o Mister): duas regras deste banco, a aplicação (sai com APLIC) e o
+  // resgate (entra com RESG), as duas para a conta da aplicação; trocar a conta troca as duas, apagar tira
+  const APLICACAO = 'Aplicação automática';
+  const regrasDaAplicacao = cfg.config.regras.filter(r => r.banco === banco.id && (r.descricao || '').startsWith(APLICACAO));
+  const contaDaAplicacao = regrasDaAplicacao[0]?.conta || '';
+  function definirAplicacao(digitada: string) {
+    const conta = digitada.replace(/\D/g, '');
+    if (conta === contaDaAplicacao) return;
+    const p = conta ? lt.problemaDaConta(conta, plano) : null;
+    if (p) { aviso({ tom: 'erro', titulo: 'Conta não aceita', texto: p }); return; }
+    let c = lt.excluirRegras(cfg.config, regrasDaAplicacao.map(r => r.id));
+    if (conta) {
+      const base = { tipo: 'historico' as const, banco: banco.id, conta, comHistoricoDoExtrato: false, codHistorico: '' };
+      c = lt.criarRegra(c, { ...base, descricao: APLICACAO + ' (aplicação)', expressao: 'APLIC', sentido: 'saida', historico: 'Aplicação financeira' }, agora(), quem);
+      c = lt.criarRegra(c, { ...base, descricao: APLICACAO + ' (resgate)', expressao: 'RESG', sentido: 'entrada', historico: 'Resgate de aplicação financeira' }, agora(), quem);
+    }
+    salvarConfig(c);
+    aviso({ tom: 'ok', titulo: conta ? 'Aplicação automática' : 'Aplicação tirada', texto: conta ? 'Aplicações e resgates de ' + banco.nome + ' vão para a conta ' + conta + '.' : 'As duas regras da aplicação saíram.' });
+  }
   const agora = () => new Date();
 
   /** O código digitado ou escolhido ("10503" ou "10503 — Banco Sicoob") e o que está errado nele. */
@@ -263,8 +296,13 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   // ---- saída
   const [comSugeridas, setComSugeridas] = useState(false);
   const paraExportar = useMemo(() => lt.lancamentosParaImportar(linhas, comSugeridas), [linhas, comSugeridas]);
+  // a exportação só com o mês inteiro conciliado (17/12/2026, como o Mister: enquanto houver pendente, só a conferência sai); a
+  // sugerida pelo razão conta como pendente até ser confirmada (ou até ligar o Levar as sugeridas sem confirmar)
+  const faltamParaExportar = totais.pendentes + (comSugeridas ? 0 : totais.sugeridas);
   const motivoSemExportar = !contaDoBanco ? 'Falta o código contábil da conta ' + banco.nome + (banco.conta ? ' ' + banco.conta : '') + ': escolha no aviso em cima.'
+    : faltamParaExportar > 0 ? (faltamParaExportar === 1 ? 'Falta 1 lançamento' : 'Faltam ' + faltamParaExportar + ' lançamentos') + ' sem conta ou sem confirmar neste mês: com tudo conciliado, a exportação libera. A conferência já pode sair.'
     : !paraExportar.length ? 'Nenhuma linha conciliada para exportar.' : '';
+  const motivoSemConferir = !linhas.length ? 'Nenhum lançamento neste mês.' : '';
   const registrar = (destino: lt.ExportacaoFeita['destino'], quantidade: number) =>
     salvarMes(lt.registrarExportacao(mesNoBanco.mes, { em: new Date().toISOString(), por: quem, banco: banco.id, quantidade, destino }));
 
@@ -276,9 +314,18 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     aviso({ tom: 'ok', titulo: paraExportar.length + (paraExportar.length === 1 ? ' lançamento' : ' lançamentos'), texto: arquivo });
   }
   function baixarConferencia() {
-    if (motivoSemExportar) { aviso({ tom: 'erro', titulo: 'Nada para conferir', texto: motivoSemExportar }); return; }
+    if (motivoSemConferir) { aviso({ tom: 'erro', titulo: 'Nada para conferir', texto: motivoSemConferir }); return; }
     baixarBytes(lt.planilhaDaConferencia(linhas, plano, comSugeridas), lt.nomeDoArquivoDoLancatudo(empresa.codigo, banco.nome, competencia, true), lt.TIPO_XLSX);
     registrar('conferencia', paraExportar.length);
+  }
+  /** as baixas das notas pagas no mês (17/12/2026, como o Mister): só com o mês todo conciliado, como a exportação */
+  const notasDoBanco = mesNoBanco.mes.notas?.[banco.id] || {};
+  const baixas = lt.quantasBaixas(linhas, notasDoBanco);
+  function baixarBaixas() {
+    if (motivoSemExportar) { aviso({ tom: 'erro', titulo: 'Ainda não', texto: motivoSemExportar }); return; }
+    if (!baixas) { aviso({ tom: 'info', titulo: 'Nenhuma baixa', texto: 'Nenhuma linha deste mês tem nota fiscal associada.' }); return; }
+    baixarBytes(lt.planilhaDasBaixas(linhas, notasDoBanco), lt.nomeDoArquivoDoLancatudo(empresa.codigo, banco.nome, competencia).replace(/\.xls$/, '_baixas.xlsx'), lt.TIPO_XLSX);
+    aviso({ tom: 'ok', titulo: baixas + (baixas === 1 ? ' baixa' : ' baixas'), texto: 'As parcelas pagas no mês, uma aba por tipo de nota.' });
   }
   const planilhaParaOAlterdata = () => (motivoSemExportar ? null : { bytes: creditor.planilhaDeImportacao(paraExportar), linhas: paraExportar.length });
   const lote = nomeDoLote('Lançatudo ' + banco.nome, paraExportar.map(l => l.data));
@@ -297,6 +344,10 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     comprovantes: comprovantes || [], guardarComprovantes,
     tirarComprovante: (id: string) => { if (pronto) salvarMes(lt.removerComprovante(mesNoBanco.mes, banco.id, id)); },
     ligarComprovante: (id: string, chave: string) => { if (pronto) salvarMes(lt.ligarComprovante(mesNoBanco.mes, banco.id, id, chave)); },
+    /** a nota fiscal de cada linha do extrato, gravada no mês (17/12/2026) */
+    notaDaLinha: (chave: string) => lt.notaDaLinha(mesNoBanco.mes, banco.id, chave),
+    associarNota: (chave: string, nota: lt.NotaAssociada | null) => { if (pronto) salvarMes(lt.associarNota(mesNoBanco.mes, banco.id, chave, nota)); },
+    linhasDasNotas: lt.linhasDasNotas(mesNoBanco.mes, banco.id),
     /** a linha do extrato de cada comprovante (o casamento do Registro) */
     linhaDoComprovante: (id: string) => linhas.find(l => l.comprovante?.id === id) || null,
     bancos, banco, contaDoBanco, contaDoBancoNoCadastro: !!contaDoCadastro, gravarContaDoBanco, abrirPlanoDoBanco, semPlano: cad.carregada && !plano, contasDoPlano, nomeDaConta,
@@ -307,13 +358,17 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     linhasDoPlano, escolhendo, abrirPlano, abrirPlanoDaRegra, escolherNoPlano, fecharPlano: () => setEscolhendo(null), gravarLinha,
     escolherConta, confirmarSugeridas, removerConta, voltarAoAutomatico, editarHistorico, ignorar,
     // as regras do banco aberto (e as que valem para todos), as da conta bancária primeiro
+    contaDaAplicacao, definirAplicacao,
+    /** a folga para a nota casar com um pagamento maior (os juros), em %, da empresa (17/12/2026) */
+    folgaDaNota: cfg.config.folgaDaNota ?? 5,
+    mudarFolgaDaNota: (pct: number) => { if (pronto && Number.isFinite(pct) && pct >= 0 && pct <= 50) salvarConfig({ ...cfg.config, folgaDaNota: pct }); },
     regras: cfg.config.regras.filter(r => !r.banco || r.banco === banco.id).sort((a, b) => Number(!a.banco) - Number(!b.banco)), linhasDaRegra,
     /** o nome do banco no plano sem o "C/ MOVIMENTO" (18/11/2026: "tira o C/ movimento"); sem plano, o do cadastro */
     nomeDoBanco: nomeCurtoDoBanco(nomeDaConta(contaDoBanco), banco.nome), regra, setRegra, problemaDaRegra, casamDaRegra, exemplosDaRegra, novaRegra, editarRegra, salvarRegra, excluirRegra,
     lembradas, esquecer,
     /** as linhas que iriam para o Alterdata (conciliadas e, com a opção, as sugeridas): o Extratudo as manda para os Lançamentos do SCI */
     linhasParaEnviar: lt.linhasParaExportar(linhas, comSugeridas),
-    comSugeridas, setComSugeridas, paraExportar: paraExportar.length, motivoSemExportar, baixarArquivo, baixarConferencia, planilhaParaOAlterdata, lote, exportacoes,
+    comSugeridas, setComSugeridas, paraExportar: paraExportar.length, motivoSemExportar, motivoSemConferir, baixas, baixarBaixas, baixarArquivo, baixarConferencia, planilhaParaOAlterdata, lote, exportacoes,
     dataBR, valor: (c: number) => extrator.valorBR(Math.abs(c)),
     /** a classificação da conta no plano (1.1.1.03), como o Registro Contábil do Mister mostra */
     classificacao: (codigo: string | null) => (codigo ? linhasDoPlano.find(x => x.codigo === codigo)?.classificacao || '' : ''),

@@ -13,6 +13,7 @@ import { BotaoImportarNoAlterdata } from '../../../../comum/BotaoImportarNoAlter
 import { useBaixarParaOSci } from '../../../../comum/useBaixarParaOSci';
 import { TituloDoTopo } from '../../../../comum/topo';
 import { CarregandoInfinito, InfinitoAnimado, LogoInfinitus } from './LogoInfinitus';
+import { usePainelDoInfinitus } from './usePainelDoInfinitus';
 import { ComprovantesDoMes } from './ComprovantesDoMes';
 import { ExtratoDoMes } from './ExtratoDoMes';
 import { comprovantesDeTeste, ContasBancarias, ExtratoLimpo, NotasDeTeste, LateralDoExtratudo, PlanoDeContas, type SecaoDoExtratudo } from './SecoesDoExtratudo';
@@ -53,7 +54,11 @@ export function Lancatudo({ pagina, minimum }: { pagina: string; minimum?: Ligac
 /** A entrada do Infinitus: a lista das empresas, com a busca pelo código ou pelo nome; um clique abre a empresa. */
 function ListaDeEmpresas({ entrada }: { entrada: Entrada }) {
   const q = entrada.busca.trim();
-  const mostradas = q ? empresasCore.buscarEmpresas(entrada.lista, q) : entrada.lista;
+  // o painel do mês (17/12/2026, como o Mister): o % conciliado, quantos faltam, a última exportação e quem cuida; cada um vê as
+  // empresas dele (a regra do Cadastro)
+  const painel = usePainelDoInfinitus(entrada.competencia);
+  const daPessoa = entrada.lista.filter(e => painel.pode(e));
+  const mostradas = q ? empresasCore.buscarEmpresas(daPessoa, q) : daPessoa;
   return (
     <section className="lt lt-no-minimum lt-entrada">
       <div className="lt-entrada-topo">
@@ -63,17 +68,29 @@ function ListaDeEmpresas({ entrada }: { entrada: Entrada }) {
           <input type="text" autoFocus value={entrada.busca} onChange={e => entrada.setBusca(e.target.value)} placeholder="Empresa: código ou nome" aria-label="Buscar a empresa"
             onKeyDown={e => { if (e.key === 'Enter' && mostradas[0]) entrada.escolher(mostradas[0]); if (e.key === 'Escape') entrada.setBusca(''); }} />
         </label>
-        <span className="hint">{mostradas.length} {mostradas.length === 1 ? 'empresa' : 'empresas'}</span>
+        <SeletorMes valor={entrada.competencia} onMudar={entrada.setCompetencia} rotulo="Competência" />
+        <span className="hint">{mostradas.length} {mostradas.length === 1 ? 'empresa' : 'empresas'}{painel.soAsMinhas ? ' · as suas' : ''}</span>
       </div>
       <div className="card lt-entrada-lista">
-        <div className="lt-entrada-cabeca" aria-hidden="true"><span>Código</span><span>Empresa</span><span /></div>
-        {mostradas.slice(0, 300).map(e => (
-          <button type="button" key={e.codigo} className="lt-entrada-item" onClick={() => entrada.escolher(e)}>
-            <b className="num">{e.codigo}</b>
-            <span className="lt-corta">{e.nome}</span>
-            <Icone nome="chevronRight" />
-          </button>
-        ))}
+        <div className="lt-entrada-cabeca" aria-hidden="true"><span>Código</span><span>Empresa</span><span>Conciliado</span><span className="num">Faltam</span><span>Última exportação</span><span>Quem cuida</span><span /></div>
+        {mostradas.slice(0, 300).map(e => {
+          const r = painel.resumoDe(e.codigo);
+          return (
+            <button type="button" key={e.codigo} className="lt-entrada-item" onClick={() => entrada.escolher(e)}>
+              <b className="num">{e.codigo}</b>
+              <span className="lt-corta">{e.nome}</span>
+              {r ? (
+                <span className={'lt-painel-barra ' + (r.pct >= 100 ? 'cheia' : r.pct === 0 ? 'zero' : 'meio')} title={r.linhas + ' lançamentos · ' + r.pct + '% conciliado'}>
+                  <span className="lt-painel-trilho"><span style={{ width: r.pct + '%' }} /></span><b className="num">{r.pct}%</b>
+                </span>
+              ) : <span className="hint lt-painel-nada">—</span>}
+              <span className={'num' + (r?.pendentes ? ' lt-painel-faltam' : ' hint')}>{r ? r.pendentes || '—' : ''}</span>
+              <span className="hint num">{r?.exportadoEm ? new Date(r.exportadoEm).toLocaleDateString('pt-BR') + (r.exportadoPor ? ' · ' + r.exportadoPor : '') : ''}</span>
+              <span className="hint lt-corta">{painel.quemCuida(e)}</span>
+              <Icone nome="chevronRight" />
+            </button>
+          );
+        })}
         {!mostradas.length && <Vazio compacto icone="search" titulo="Nenhuma empresa com essa busca" />}
       </div>
     </section>
@@ -122,8 +139,8 @@ function EmpresaAberta({ empresa, entrada, pagina, minimum }: { empresa: Empresa
         <span className="tarefas-barra-espaco" />
         {/* no minimum, o conciliado vai para os Lançamentos do SCI (25/11/2026): a mesma linha não entra duas vezes */}
         {minimum && (
-          <button type="button" className="btn btn-primary" disabled={!vm.contaDoBanco || !vm.linhasParaEnviar.length} onClick={enviarAosLancamentos}
-            title={!vm.contaDoBanco ? 'Falta o código contábil da conta bancária' : !vm.linhasParaEnviar.length ? 'Nenhuma linha conciliada para enviar' : 'As linhas conciliadas viram lançamentos do SCI, na aba Lançamentos'}>
+          <button type="button" className="btn btn-primary" disabled={!!vm.motivoSemExportar || !vm.linhasParaEnviar.length} onClick={enviarAosLancamentos}
+            title={vm.motivoSemExportar || (!vm.linhasParaEnviar.length ? 'Nenhuma linha conciliada para enviar' : 'As linhas conciliadas viram lançamentos do SCI, na aba Lançamentos')}>
             <Icone nome="list" />Enviar aos Lançamentos{vm.linhasParaEnviar.length > 0 && <span className="menu-contador">{vm.linhasParaEnviar.length}</span>}
           </button>
         )}
@@ -226,7 +243,9 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, s
             <MenuSuspenso rotulo="Ações" className="btn btn-primary" titulo="Ações" direita flutuante largura={340} itens={[
               // o .xls de 10 colunas é o do Alterdata: no minimum, não
               ...(soSci ? [] : [{ rotulo: 'Exportar lançamentos contábeis (.xls) · ' + vm.paraExportar, icone: 'download' as const, desabilitado: !!vm.motivoSemExportar, onClick: vm.baixarArquivo }]),
-              { rotulo: 'Exportar Simples Conferência (Excel)', icone: 'fileText', desabilitado: !!vm.motivoSemExportar, onClick: vm.baixarConferencia },
+              { rotulo: 'Exportar Simples Conferência (Excel)', icone: 'fileText', desabilitado: !!vm.motivoSemConferir, onClick: vm.baixarConferencia },
+              // as baixas das notas pagas (17/12/2026, como o Mister): NF-e de entrada e de saída, NFS-e tomada e prestada
+              { rotulo: 'Exportar baixas das notas (Excel)' + (vm.baixas ? ' · ' + vm.baixas : ''), icone: 'recibo', desabilitado: !!vm.motivoSemExportar || !vm.baixas, onClick: vm.baixarBaixas },
               ...(vm.contaDoBanco && !vm.contaDoBancoNoCadastro ? [{ rotulo: 'Código contábil do banco: ' + vm.contaDoBanco + ' (trocar)', icone: 'landmark' as const, onClick: vm.abrirPlanoDoBanco }] : []),
               'separador',
               { rotulo: 'Confirmar as ' + t.sugeridas + ' sugeridas pelo razão', icone: 'check', desabilitado: !t.sugeridas, onClick: vm.confirmarSugeridas },
@@ -460,6 +479,13 @@ function Regras({ vm, trocarBanco }: { vm: Vm; trocarBanco: (banco: string) => v
           rotulo={<><span className="lt-logo"><LogoBanco banco={vm.banco.marca || 'outro'} cor /></span>{vm.banco.nome}{vm.banco.conta ? ' ' + vm.banco.conta : ''}</>}
           itens={vm.bancos.map(b => ({ rotulo: <span className="lt-banco-item"><span className="lt-logo"><LogoBanco banco={b.marca || 'outro'} cor /></span>{b.nome}{b.conta ? ' ' + b.conta : ''}</span>, marcado: b.id === vm.banco.id, onClick: () => trocarBanco(b.id) }))} />
         <span>· cada conta bancária tem as suas.</span>
+        <span className="tarefas-barra-espaco" />
+        {/* o ajuste da conciliação (17/12/2026, como o Questor): a folga para a nota casar com o pagamento com juros */}
+        <label className="lt-folga" title="Até quanto o pagamento pode ser maior que a nota (os juros) para ela aparecer nas sugeridas">
+          Folga da nota
+          <input type="number" min={0} max={50} step={1} className="num" defaultValue={vm.folgaDaNota} key={vm.folgaDaNota}
+            onBlur={e => vm.mudarFolgaDaNota(Number(e.target.value))} onKeyDown={e => { if (e.key === 'Enter') vm.mudarFolgaDaNota(Number((e.target as HTMLInputElement).value)); }} />%
+        </label>
       </div>
       <div className="lt-regras-topo">
         <Segmentado valor={aba} onMudar={setAba} opcoes={[

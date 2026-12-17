@@ -55,6 +55,11 @@ export interface ConfigDoLancatudo {
    * que ter como configurar por aqui as contas"); vale quando o Cadastro não tem
    */
   contasDosBancos?: Record<string, string>;
+  /**
+   * os ajustes da conciliação (17/12/2026, como o Questor): a folga, em %, para a nota casar com um pagamento maior (os juros);
+   * sem, 5%
+   */
+  folgaDaNota?: number;
 }
 
 /**
@@ -100,6 +105,33 @@ export interface MesDoLancatudo {
   exportacoes: ExportacaoFeita[];
   /** os comprovantes lidos de cada conta bancária no mês (18/11/2026) */
   comprovantes?: Record<string, ComprovanteDoLancatudo[]>;
+  /** as notas fiscais associadas às linhas do extrato (17/12/2026): por conta bancária e pela chave da linha */
+  notas?: Record<string, Record<string, NotaAssociada>>;
+}
+
+/**
+ * A nota fiscal associada a uma linha do extrato (17/12/2026, como o Mister): a parcela que esse pagamento quita. Vem do SIEG
+ * (a chave de acesso) ou do XML que a pessoa subiu; sem as duplicatas no resumo do SIEG, a parcela é a nota inteira (1/1).
+ */
+export interface NotaAssociada {
+  /** a chave de acesso (44 dígitos) ou, sem ela, o número com o CNPJ */
+  chave: string;
+  numero: string;
+  modelo: string;
+  /** quem emitiu ou recebeu, do outro lado */
+  empresa: string;
+  cnpj: string;
+  /** 'Venda' (saída), 'Compra' (entrada) ou 'Serviço tomado'/'Serviço prestado' */
+  tipo: string;
+  /** a parcela: o número e quantas são */
+  parcela: number; parcelas: number;
+  /** centavos: o valor da parcela */
+  valor: number;
+  /** 'aaaa-mm-dd' */
+  vencimento: string;
+  /** as retenções da NFS-e (ISS, IR, INSS, PIS, COFINS, CSLL), em centavos */
+  retencoes?: { imposto: string; valor: number }[];
+  em: string; por: string;
 }
 
 /** De onde veio a contrapartida da linha. */

@@ -4,7 +4,7 @@
 import * as XLSX from 'xlsx';
 import type { ContaDoPlano } from '../../empresas/cadastro/tipos';
 import type { LinhaDeImportacao } from '../../extratudo/creditor/arquivos/gerar';
-import type { LinhaDoRegistro } from '../tipos';
+import type { LinhaDoRegistro, NotaAssociada } from '../tipos';
 import { sinalDaPartida, valorDoPrincipal } from './partidas';
 
 const dataBR = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
@@ -72,6 +72,47 @@ export function planilhaDaConferencia(linhas: readonly LinhaDoRegistro[], plano:
   XLSX.utils.book_append_sheet(wb, ws, 'Conferencia');
   return new Uint8Array(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer);
 }
+
+/**
+ * As baixas das notas (17/12/2026, como o Mister: "Exportar baixa NF-e entrada/saída, NFS-e tomado/prestado"): cada parcela paga
+ * no mês, pela nota associada à linha do extrato — o dia do pagamento, a nota, o lado, a empresa, o valor da parcela e o que o banco
+ * pagou, com os juros, a multa, o desconto e a tarifa das partidas e as retenções da NFS-e. Uma aba por tipo de baixa.
+ */
+export function planilhaDasBaixas(linhas: readonly LinhaDoRegistro[], notas: Readonly<Record<string, NotaAssociada>>): Uint8Array {
+  const reais = (c: number) => Math.round(c) / 100;
+  const ABAS: { nome: string; tipos: string[] }[] = [
+    { nome: 'NF-e entrada', tipos: ['Compra'] }, { nome: 'NF-e saida', tipos: ['Venda'] },
+    { nome: 'NFS-e tomado', tipos: ['Serviço tomado'] }, { nome: 'NFS-e prestado', tipos: ['Serviço prestado'] },
+  ];
+  const wb = XLSX.utils.book_new();
+  const cabeca = ['Pagamento', 'Nota', 'Modelo', 'Parcela', 'Vencimento', 'CNPJ/CPF', 'Empresa', 'Valor da parcela', 'Pago no banco', 'Juros', 'Multa', 'Desconto', 'Tarifa', 'Retenções', 'Histórico do banco'];
+  for (const aba of ABAS) {
+    const aoa: (string | number)[][] = [cabeca];
+    for (const l of linhas) {
+      const n = notas[l.chave];
+      if (!n || !aba.tipos.includes(n.tipo)) continue;
+      const da = (t: string) => reais((l.partidas || []).filter(p => p.tipo === t).reduce((x, p) => x + p.valor, 0)) || '';
+      aoa.push([
+        l.data.split('-').reverse().join('/'), n.numero, n.modelo, n.parcela + '/' + n.parcelas, n.vencimento.split('-').reverse().join('/'), n.cnpj, n.empresa,
+        reais(n.valor), reais(Math.abs(l.valor)), da('juros'), da('multa'), da('desconto'), da('tarifa'),
+        (n.retencoes || []).map(r => r.imposto + ' ' + reais(r.valor).toFixed(2).replace('.', ',')).join(' · '), l.historicoDoBanco,
+      ]);
+    }
+    if (aoa.length === 1) continue;
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    for (let r = 1; r < aoa.length; r++) for (const col of [7, 8, 9, 10, 11, 12]) {
+      const cel = ws[XLSX.utils.encode_cell({ r, c: col })];
+      if (cel && typeof cel.v === 'number') cel.z = '#,##0.00';
+    }
+    ws['!cols'] = [{ wch: 11 }, { wch: 10 }, { wch: 9 }, { wch: 8 }, { wch: 11 }, { wch: 16 }, { wch: 40 }, { wch: 14 }, { wch: 14 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 28 }, { wch: 50 }];
+    XLSX.utils.book_append_sheet(wb, ws, aba.nome);
+  }
+  if (!wb.SheetNames.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([cabeca]), 'Sem baixas');
+  return new Uint8Array(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer);
+}
+
+/** Quantas baixas há no mês (as linhas com nota associada). */
+export const quantasBaixas = (linhas: readonly LinhaDoRegistro[], notas: Readonly<Record<string, NotaAssociada>>) => linhas.filter(l => !!notas[l.chave]).length;
 
 export const TIPO_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 

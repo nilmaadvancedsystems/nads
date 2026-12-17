@@ -3,7 +3,7 @@
 //   extrator/{slug}/lancatudo/config  → { regras, lembradas }
 //   extrator/{slug}/lancatudo/{aaaa-mm} → { competencia, decisoes, exportacoes }
 import type { ComprovanteDoLancatudo } from './comprovantes';
-import type { ConfigDoLancatudo, ContaLembrada, DecisaoDaLinha, ExportacaoFeita, MesDoLancatudo, RegraDoLancatudo, SentidoDaRegra, TipoDaRegra } from '../tipos';
+import type { ConfigDoLancatudo, ContaLembrada, DecisaoDaLinha, ExportacaoFeita, MesDoLancatudo, NotaAssociada, RegraDoLancatudo, SentidoDaRegra, TipoDaRegra } from '../tipos';
 import { configVazia, mesVazio } from './mudancas';
 
 const ehObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -36,7 +36,10 @@ export function configDoDocumento(d: unknown): ConfigDoLancatudo {
   }
   const contasDosBancos: Record<string, string> = {};
   if (ehObj(d.contasDosBancos)) for (const [k, v] of Object.entries(d.contasDosBancos)) if (txt(v)) contasDosBancos[k] = txt(v);
-  return Object.keys(contasDosBancos).length ? { regras, lembradas, contasDosBancos } : { regras, lembradas };
+  const c: ConfigDoLancatudo = { regras, lembradas };
+  if (Object.keys(contasDosBancos).length) c.contasDosBancos = contasDosBancos;
+  if (typeof d.folgaDaNota === 'number' && d.folgaDaNota >= 0 && d.folgaDaNota <= 50) c.folgaDaNota = d.folgaDaNota;
+  return c;
 }
 
 function decisaoDoDocumento(v: unknown): DecisaoDaLinha | null {
@@ -73,7 +76,34 @@ export function mesDoDocumento(d: unknown, competencia: string): MesDoLancatudo 
       if (doBanco.length) comprovantes[banco] = doBanco;
     }
   }
-  return Object.keys(comprovantes).length ? { competencia, decisoes, exportacoes, comprovantes } : { competencia, decisoes, exportacoes };
+  const notas: Record<string, Record<string, NotaAssociada>> = {};
+  if (ehObj(d.notas)) {
+    for (const [banco, linhas] of Object.entries(d.notas)) {
+      if (!ehObj(linhas)) continue;
+      const doBanco: Record<string, NotaAssociada> = {};
+      for (const [chave, v] of Object.entries(linhas)) { const n = notaDoDocumento(v); if (n) doBanco[chave] = n; }
+      if (Object.keys(doBanco).length) notas[banco] = doBanco;
+    }
+  }
+  const m: MesDoLancatudo = { competencia, decisoes, exportacoes };
+  if (Object.keys(comprovantes).length) m.comprovantes = comprovantes;
+  if (Object.keys(notas).length) m.notas = notas;
+  return m;
+}
+
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+/** A nota associada guardada (17/12/2026); sem a chave ou o número, não vale. */
+function notaDoDocumento(v: unknown): NotaAssociada | null {
+  if (!ehObj(v) || !txt(v.chave) || !txt(v.numero)) return null;
+  const n: NotaAssociada = {
+    chave: txt(v.chave), numero: txt(v.numero), modelo: txt(v.modelo), empresa: txt(v.empresa), cnpj: txt(v.cnpj), tipo: txt(v.tipo),
+    parcela: num(v.parcela) || 1, parcelas: num(v.parcelas) || 1, valor: num(v.valor), vencimento: txt(v.vencimento), em: txt(v.em), por: txt(v.por),
+  };
+  if (Array.isArray(v.retencoes)) {
+    const r = v.retencoes.filter(ehObj).map(x => ({ imposto: txt(x.imposto), valor: num(x.valor) })).filter(x => x.imposto && x.valor);
+    if (r.length) n.retencoes = r;
+  }
+  return n;
 }
 
 const TIPOS_DE_COMPROVANTE: readonly ComprovanteDoLancatudo['tipo'][] = ['pix', 'transferencia', 'boleto', 'guia', 'outro'];
@@ -86,14 +116,17 @@ function comprovanteDoDocumento(v: unknown): ComprovanteDoLancatudo | null {
   if (txt(v.driveId)) c.driveId = txt(v.driveId);
   if (v.recebido === true) c.recebido = true;
   if (txt(v.linha)) c.linha = txt(v.linha);
+  // a página do PDF com vários comprovantes e os juros, a multa e o desconto lidos (16/12/2026): ficavam de fora ao ler do banco
+  if (num(v.pagina)) c.pagina = num(v.pagina);
+  for (const k of ['juros', 'multa', 'desconto'] as const) if (num(v[k])) c[k] = num(v[k]);
   return c;
 }
 
 /** Só JSON (sem undefined). */
 const json = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
-export const documentoDaConfig = (c: ConfigDoLancatudo) => json({ regras: c.regras, lembradas: c.lembradas, contasDosBancos: c.contasDosBancos || {} });
-export const documentoDoMes = (m: MesDoLancatudo) => json({ competencia: m.competencia, decisoes: m.decisoes, exportacoes: m.exportacoes, comprovantes: m.comprovantes || {} });
+export const documentoDaConfig = (c: ConfigDoLancatudo) => json({ regras: c.regras, lembradas: c.lembradas, contasDosBancos: c.contasDosBancos || {}, ...(c.folgaDaNota !== undefined ? { folgaDaNota: c.folgaDaNota } : {}) });
+export const documentoDoMes = (m: MesDoLancatudo) => json({ competencia: m.competencia, decisoes: m.decisoes, exportacoes: m.exportacoes, comprovantes: m.comprovantes || {}, notas: m.notas || {} });
 
 /**
  * O id da chave da linha no documento: o Firestore não aceita "." nem "/" no nome de um campo de mapa sem escapar, e a
