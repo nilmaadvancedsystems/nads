@@ -12569,3 +12569,8 @@ html[data-animacoes=nenhuma] .minimum-m-aceso{animation:none !important;}
 .lt-entrada-cabeca,.lt-entrada-item{grid-template-columns:64px minmax(0,1fr) 160px 60px 150px 110px 20px !important;}
 .lt-folga{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-13);color:var(--ink-muted);}
 .lt-folga input{width:52px;height:30px;padding:0 6px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--ink);font:inherit;text-align:right;}
+/* a logo da maquininha sem fundo (17/12/2026: "deixa sem fundo"): na largura dela, sem cortar; o cinza escuro da Cielo clareia no
+   tema escuro para ler */
+.lt-plano-logo.lt-plano-logo-operadora{width:auto !important;max-width:none !important;min-width:0;height:18px;background:none !important;padding:0 !important;display:inline-flex;align-items:center;}
+.lt-plano-logo-operadora .lt-logo-operadora,.lt-plano-logo-operadora .lt-logo-operadora svg{height:13px !important;width:auto !important;}
+.lt-plano-logo-operadora svg path[style*="5a646e"]{fill:light-dark(#5a646e,#c9d1d9) !important;}
