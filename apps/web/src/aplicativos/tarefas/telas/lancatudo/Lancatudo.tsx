@@ -8,7 +8,7 @@
 import { lancatudo as lt, empresas as empresasCore, type empresas, type sci } from '@nads/core';
 import { LogoDaConta } from './LogoDaConta';
 import { BotaoIcone, Icone, LogoBanco, MenuSuspenso, Segmentado, SeletorMes, useCarregando, useRetorno, Vazio } from '@nads/ui';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { BotaoImportarNoAlterdata } from '../../../../comum/BotaoImportarNoAlterdata';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { useBaixarParaOSci } from '../../../../comum/useBaixarParaOSci';
@@ -170,6 +170,13 @@ function EmpresaAberta({ empresa, entrada, minimum, secao, setSecao }: { empresa
       {vm.erro && <p className="registro-dica registro-dica-erro lt-dica"><Icone nome="alert" />O banco recusou: {vm.erro}</p>}
       {/* sem o código, ou com ele fora do plano ou sintético (17/12/2026, F1: o Alterdata recusava o mês inteiro) */}
       {vm.pronto && (!vm.contaDoBanco || vm.problemaDoBanco) && <ContaDoBanco key={vm.banco.id} vm={vm} rotulo={rotuloDoBanco(vm.banco)} />}
+      {/* 17/12/2026: o que falta no Cadastro (as outras contas sem código, o CNPJ, o plano) antes de descobrir na exportação */}
+      {vm.pronto && vm.faltaNoCadastro.texto && (
+        <div className="lt-conta-banco">
+          <span className="lt-conta-banco-texto"><Icone nome="alert" /><span>{vm.faltaNoCadastro.texto}</span></span>
+          {vm.faltaNoCadastro.bancos && <button type="button" className="btn btn-sm btn-outline" onClick={() => setSecao('contas')}><Icone nome="predio" />Contas bancárias</button>}
+        </div>
+      )}
       {/* o mês que é só a ponta do PDF de outro mês (17/12/2026): falta o extrato do mês; a exportação fica travada */}
       {vm.pronto && vm.ponta && (
         <div className="lt-conta-banco">
@@ -522,6 +529,58 @@ const SELO: Record<Linha['situacao'], { classe: string; rotulo: string }> = {
 
 // ------------------------------------------------------------------------------------------------- as regras
 /**
+ * A conferência das regras (17/12/2026): uma linha discreta com quantos avisos de cada tipo e, aberta, a lista com as regras de
+ * cada aviso (o clique abre a regra para alterar). Só avisa: nenhuma regra muda sozinha. A conta 10101 (Caixa) não é aviso.
+ */
+function ConferenciaDasRegras({ vm }: { vm: Vm }) {
+  const [aberta, setAberta] = useState(false);
+  const { conferirRegras } = vm;
+  const avisos = useMemo(() => conferirRegras(), [conferirRegras]);
+  const contagem = useMemo(() => lt.contagemDosAvisos(avisos), [avisos]);
+  if (!avisos.length) return null;
+  const porId = new Map(vm.regras.map(r => [r.id, r]));
+  const rotulo = new Map(lt.TIPOS_DO_AVISO_DA_REGRA.map(t => [t.tipo, t.rotulo]));
+  return (
+    <>
+      <div className="lt-regras-banco">
+        <span>Conferência das regras: {contagem.map(c => c.quantos + ' ' + c.rotulo).join(' · ')}</span>
+        <span className="tarefas-barra-espaco" />
+        <button type="button" className="btn btn-sm btn-outline" onClick={() => setAberta(!aberta)}>{aberta ? 'Esconder' : 'Ver os avisos'}</button>
+      </div>
+      {aberta && (
+        <div className="lt-regras-rola">
+          <table className="lt-tabela-regras">
+            <colgroup><col /><col className="c-conta" /></colgroup>
+            <thead><tr><th>Aviso</th><th>Regras</th></tr></thead>
+            <tbody>
+              {avisos.slice(0, 300).map((a, i) => (
+                <tr key={a.tipo + i} onClick={() => vm.editarRegra(a.regras[0])} title="Alterar a regra">
+                  <td>
+                    <span className="lt-regra-procura">{rotulo.get(a.tipo)}</span>
+                    <p className="lt-cad-hist">{a.texto}</p>
+                  </td>
+                  <td onClick={e => e.stopPropagation()}>
+                    {a.regras.map(id => {
+                      const r = porId.get(id);
+                      return r ? (
+                        <button type="button" key={id} className="lt-comp-ir" onClick={() => vm.editarRegra(id)} title="Alterar a regra">
+                          <span className="lt-corta">{(r.descricao || r.expressao) + ' · ' + r.conta}</span>
+                        </button>
+                      ) : null;
+                    })}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {avisos.length > 300 && <p className="hint">Mostrando os 300 primeiros de {avisos.length}.</p>}
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
  * As Regras numa janela, no jeito da tela de Regras do Mister (18/11/2026: "refaça completamente essa tela"): uma tabela de cada
  * vez (Regras · Contas aprendidas), a busca, e em cada regra o D/C da contrapartida, o que ela procura, a conta na cor do lado,
  * o histórico, a conta bancária (o logo, ou Todas), quantas linhas ela pegou no mês e os botões de alterar e excluir.
@@ -550,6 +609,7 @@ function Regras({ vm, trocarBanco }: { vm: Vm; trocarBanco: (banco: string) => v
             onBlur={e => vm.mudarFolgaDaNota(Number(e.target.value))} onKeyDown={e => { if (e.key === 'Enter') vm.mudarFolgaDaNota(Number((e.target as HTMLInputElement).value)); }} />%
         </label>
       </div>
+      {aba === 'regras' && <ConferenciaDasRegras vm={vm} />}
       <div className="lt-regras-topo">
         <Segmentado valor={aba} onMudar={setAba} opcoes={[
           { valor: 'regras', rotulo: 'Regras · ' + vm.regras.length },

@@ -2,7 +2,7 @@
 // participante de cada lançamento, a ponta do mês). Dados fictícios.
 import { creditor, lancatudo as lt, sci } from '@nads/core';
 import { describe, expect, it } from 'vitest';
-import { chavesQueForamAoSci, datasDoLote, motivoParaNaoExportar, participantesDosLancamentos, saidaParaOSistema } from './saidaDoLancatudo';
+import { chavesQueForamAoSci, datasDoLote, motivoParaNaoExportar, participantesDosLancamentos, saidaParaOSistema, textoDoQueFaltaNoCadastro } from './saidaDoLancatudo';
 
 const linha = (chave: string, extra: Partial<lt.LinhaDoRegistro> = {}): lt.LinhaDoRegistro => ({
   chave, data: '2026-12-03', valor: -10000, historicoDoBanco: 'PIX ENVIADO FULANO', historico: 'Pagamento', codHistorico: '', documento: '',
@@ -123,5 +123,18 @@ describe('revisão de 17/12/2026', () => {
     // registradas, a próxima planilha leva só a 'b'
     const m = lt.registrarExportacao(lt.mesVazio('2026-12'), { em: '2026-12-10T13:00:00.000Z', por: 'Ana', banco: 'sicoob', quantidade: r.resumo.prontos, destino: 'sci', chaves });
     expect(saidaParaOSistema(m, 'sicoob', 'sci', ls).novas.map(l => l.chave)).toEqual(['b']);
+  });
+});
+
+describe('o que falta no Cadastro (17/12/2026)', () => {
+  it('nada falta: sem aviso', () => {
+    expect(textoDoQueFaltaNoCadastro({ bancosSemCodigo: [], semCnpj: false, semPlano: false })).toBe('');
+  });
+  it('o código das outras contas trava a exportação; o CNPJ e o plano não', () => {
+    expect(textoDoQueFaltaNoCadastro({ bancosSemCodigo: ['Banco Alfa 123-4'], semCnpj: false, semPlano: false }))
+      .toBe('Falta no Cadastro da empresa: o código contábil de Banco Alfa 123-4 (sem ele a exportação dessa conta trava).');
+    const tudo = textoDoQueFaltaNoCadastro({ bancosSemCodigo: ['Banco Alfa', 'Banco Beta'], semCnpj: true, semPlano: true });
+    expect(tudo).toContain('Banco Alfa e Banco Beta (sem ele a exportação dessas contas trava), o CNPJ');
+    expect(tudo).toContain(' e o plano de contas');
   });
 });

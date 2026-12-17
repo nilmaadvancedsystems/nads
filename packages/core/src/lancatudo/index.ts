@@ -6,7 +6,7 @@ export type {
   OrigemDaConta, SituacaoDaLinha, LinhaDoRegistro, TotaisDoRegistro, TipoDaPartida, PartidaDaLinha, NotaAssociada,
 } from './tipos';
 export { TIPOS_DE_PARTIDA, sinalDaPartida, valorDoPrincipal, problemaDasPartidas } from './regras/partidas';
-export { historicoLimpo, documentoNoHistorico, chaveDoFavorecido, chaveLembrada, expressaoCasa, regraCasa, regraDaLinha, historicoPelaRegra, regraSugerida } from './regras/motor';
+export { historicoLimpo, documentoNoHistorico, chaveDoFavorecido, chaveLembrada, expressaoCasa, regraCasa, regraDaLinha, contarLinhasDasRegras, expressaoLimpa, historicoPelaRegra, regraSugerida } from './regras/motor';
 export { dadosDoBanco, mesesComExtrato, chavesDasLinhas, problemaDaConta, montarRegistro, totaisDoRegistro, percentualConciliado, faixaDoExtratoNoMes, type FaixaDoExtrato, type DadosDoBanco, type EntradaDoRegistro } from './regras/registro';
 export {
   configVazia, mesVazio, problemaDaRegra, criarRegra, editarRegra, excluirRegras, escolherConta, removerConta, voltarAoAutomatico, editarHistorico,
@@ -20,3 +20,5 @@ export { razaoDaContaDoServidor, comRazaoDoServidor } from './regras/razaoDoServ
 export { textoEmLinhas, lerComprovante, repartirComprovantes, identificadorDoComprovante, casarComprovantes, comprovantesDaLinha, idsCasados, faltaNoLote, historicoDeLote, textoParaAsRegras, textoParaAprender, type ComprovanteDoLancatudo, type ComprovantesCasados, type LinhaParaCasar, type ComprovanteLido, type TipoDeComprovante } from './regras/comprovantes';
 export { configDoDocumento, mesDoDocumento, documentoDaConfig, documentoDoMes, idDaChave } from './regras/documento';
 export { comprovantesRepetidos, mesmoPagamento } from './regras/repetidos';
+// a conferência das regras na tela das Regras (17/12/2026): só avisa, não muda nada
+export { conferirRegras, contagemDosAvisos, TIPOS_DO_AVISO_DA_REGRA, type AvisoDaRegra, type TipoDoAvisoDaRegra, type DadosDaConferencia } from './regras/conferenciaDasRegras';

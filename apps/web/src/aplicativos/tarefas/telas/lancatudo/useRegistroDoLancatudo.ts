@@ -3,7 +3,7 @@
 // (Extrator, Cadastro e o próprio Lançatudo no banco), guarda o que a pessoa faz e prepara o que a View mostra.
 import { creditor, empresas, extrator, formatos, lancatudo as lt, sci, type tarefas } from '@nads/core';
 import { useRetorno } from '@nads/ui';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { nomeDoLote } from '../../../../comum/importarNoAlterdata';
 import { usePastaDeSaida } from '../../../../comum/usePastaDeSaida';
 import type { Salvo } from '../../../../comum/pastaDeSaida';
@@ -11,7 +11,7 @@ import { useOperador } from '../../casca/operador';
 import { repoDoExtrator, useExtratorDaEmpresa } from '../../dados/extrator';
 import { repoDoCadastro } from '../../dados/fonte';
 import { useCadastro, useRepoLancatudo } from '../../dados/repo';
-import { chavesQueForamAoSci, datasDoLote, motivoParaNaoExportar, participantesDosLancamentos, saidaParaOSistema, textoDaPonta } from './saidaDoLancatudo';
+import { chavesQueForamAoSci, datasDoLote, motivoParaNaoExportar, participantesDosLancamentos, saidaParaOSistema, textoDaPonta, textoDoQueFaltaNoCadastro } from './saidaDoLancatudo';
 import type { EmpresaDoLancatudo } from './useLancatudo';
 
 export type FiltroDasLinhas = 'todas' | 'revisar' | 'conciliadas' | 'fora';
@@ -341,6 +341,31 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   const esquecer = (chave: string) => { if (pronto) salvarConfig(lt.esquecerLembrada(configAgora(), chave)); };
   const lembradas = useMemo(() => Object.entries(cfg.config.lembradas).map(([chave, l]) => ({ chave, ...l, nome: nomeDaConta(l.conta), sentido: chave.startsWith('e:') ? 'Entrou' : 'Saiu' }))
     .sort((a, b) => b.em.localeCompare(a.em)), [cfg.config.lembradas, plano]); // eslint-disable-line react-hooks/exhaustive-deps
+  // as regras do banco aberto (e as que valem para todos), as da conta bancária primeiro
+  const regrasDoBanco = useMemo(() => cfg.config.regras.filter(r => !r.banco || r.banco === banco.id).sort((a, b) => Number(!a.banco) - Number(!b.banco)), [cfg.config.regras, banco.id]);
+  // o código contábil de cada conta bancária da empresa (17/12/2026): a conferência das regras e o aviso do Cadastro
+  const cadastroBancos = cad.cadastro.bancos;
+  const contasDosBancos = useMemo(() => {
+    const m: Record<string, string> = {};
+    for (const b of bancos) m[b.id] = contaDoBancoEm(cfg.config, b.id, cadastroBancos?.find(x => x.id === b.id)?.contaContabil);
+    return m;
+  }, [bancos, cfg.config, cadastroBancos]); // eslint-disable-line react-hooks/exhaustive-deps
+  /**
+   * A conferência das regras (17/12/2026): as regras do banco aberto contra elas mesmas, o plano, os códigos dos bancos, as
+   * contas aprendidas e as linhas do mês. Só avisa; chamada pela tela das Regras (a conta pesa nas empresas com centenas de regras).
+   */
+  const conferirRegras = useCallback(() => lt.conferirRegras({ regras: regrasDoBanco, lembradas: cfg.config.lembradas }, {
+    plano, contasDosBancos, banco: banco.id, contaDoBanco, cnpjDaEmpresa, razaoDaEmpresa,
+    linhas: linhas.map(l => ({ historico: l.historicoDoBanco, valor: l.valor, comprovante: l.comprovante })),
+  }), [regrasDoBanco, cfg.config.lembradas, plano, contasDosBancos, banco.id, contaDoBanco, cnpjDaEmpresa, razaoDaEmpresa, linhas]);
+  // o que falta no Cadastro (17/12/2026): as outras contas bancárias sem código (a aberta tem o aviso dela), o CNPJ e o plano (o
+  // do Cadastro; no minimum o plano é o do SCI)
+  const bancosSemCodigo = bancos.filter(b => b.id !== banco.id && !contasDosBancos[b.id]).map(b => b.nome + (b.conta ? ' ' + b.conta : ''));
+  const faltaNoCadastro = {
+    texto: cad.carregada ? textoDoQueFaltaNoCadastro({ bancosSemCodigo, semCnpj: !cnpjDaEmpresa, semPlano: false /* 16/12/2026: o dono mandou tirar o aviso do plano ("remove isso") */ }) : '',
+    /** falta o código de outra conta bancária (o botão leva às Contas bancárias) */
+    bancos: bancosSemCodigo.length > 0,
+  };
 
   // ---- o plano de contas em árvore (como no eContador): quem abre diz o que fazer com a conta escolhida
   const linhasDoPlano = useMemo(() => lt.linhasDoPlano(plano || []), [plano]);
@@ -597,7 +622,7 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     /** a folga para a nota casar com um pagamento maior (os juros), em %, da empresa (17/12/2026) */
     folgaDaNota: cfg.config.folgaDaNota ?? 5,
     mudarFolgaDaNota: (pct: number) => { if (pronto && Number.isFinite(pct) && pct >= 0 && pct <= 50) salvarConfig({ ...configAgora(), folgaDaNota: pct }); },
-    regras: cfg.config.regras.filter(r => !r.banco || r.banco === banco.id).sort((a, b) => Number(!a.banco) - Number(!b.banco)), linhasDaRegra,
+    regras: regrasDoBanco, linhasDaRegra, conferirRegras, faltaNoCadastro,
     /** o nome do banco no plano sem o "C/ MOVIMENTO" (18/11/2026: "tira o C/ movimento"); sem plano, o do cadastro */
     nomeDoBanco: nomeCurtoDoBanco(nomeDaConta(contaDoBanco), banco.nome), regra, setRegra, problemaDaRegra, casamDaRegra, exemplosDaRegra, novaRegra, editarRegra, salvarRegra, excluirRegra,
     lembradas, esquecer,

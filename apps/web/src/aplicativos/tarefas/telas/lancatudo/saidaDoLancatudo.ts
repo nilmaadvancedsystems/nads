@@ -34,6 +34,21 @@ export const textoDaPonta = (rotuloDoMes: string, ponta: string) =>
   'O extrato de ' + rotuloDoMes.toLowerCase() + ' é só o fim do PDF de outro mês (até ' + diaMes(ponta) + '): importe o extrato do mês no Extrator.';
 
 /**
+ * O que falta no Cadastro da empresa, dito no topo antes de a pessoa descobrir na exportação (17/12/2026: a 506 só via na hora de
+ * exportar). A conta bancária aberta já tem o aviso dela (ContaDoBanco): aqui vêm as outras. Só o código do banco trava a
+ * exportação; o CNPJ e o plano não travam, mas sem eles o motor e a conferência das contas ficam cegos. '' = nada falta.
+ */
+export function textoDoQueFaltaNoCadastro(p: { bancosSemCodigo: readonly string[]; semCnpj: boolean; semPlano: boolean }): string {
+  const lista = (xs: readonly string[]) => (xs.length > 1 ? xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1] : xs[0] || '');
+  const partes = [
+    p.bancosSemCodigo.length ? 'o código contábil de ' + lista(p.bancosSemCodigo) + ' (sem ele a exportação ' + (p.bancosSemCodigo.length === 1 ? 'dessa conta' : 'dessas contas') + ' trava)' : '',
+    p.semCnpj ? 'o CNPJ (o CNPJ da própria empresa no extrato pode ser lido como o favorecido)' : '',
+    p.semPlano ? 'o plano de contas (as contas das regras e das linhas não são conferidas e o erro só aparece no Alterdata)' : '',
+  ].filter(Boolean);
+  return partes.length ? 'Falta no Cadastro da empresa: ' + lista(partes) + '.' : '';
+}
+
+/**
  * Por que nada sai (.xls, Importar no Alterdata, SCI, Enviar aos Lançamentos); '' = pode sair. 17/12/2026: o código do banco
  * fora do plano ou sintético saía e o Alterdata recusava o mês inteiro (F1); o mês que é só a ponta do PDF de outro mês
  * também não sai, porque falta o extrato dele.

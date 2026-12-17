@@ -2,8 +2,8 @@
 // Regra 'historico': a expressão no histórico do banco, sem acento e sem caixa; o * é "qualquer coisa no meio"
 // ("PIX*RECEB" acha "PIX RECEBIDO JOAO"). Regra 'favorecido': todas as palavras do nome no histórico, em qualquer ordem,
 // ou os dígitos do CPF/CNPJ (com ou sem pontuação). Entre várias que casam, vale a da conta bancária antes da de todas,
-// depois a do favorecido (CPF/CNPJ antes do nome) antes da de texto, e depois a de expressão mais longa (a mais específica).
-// As duas da aplicação automática ficam abaixo de todas (17/12/2026).
+// depois a do favorecido (CPF/CNPJ antes do nome) antes da de texto, e depois a mais específica: a que casa menos linhas do
+// mês, e então a de expressão mais longa. As duas da aplicação automática ficam abaixo de todas (17/12/2026).
 import { cnpjValido, cpfValido } from '../../empresas/cadastro/receita';
 import { normalizarTexto } from '../../formatos';
 import type { RegraDoLancatudo, SentidoDaRegra } from '../tipos';
@@ -73,36 +73,158 @@ export function chaveLembrada(historico: string, valor: number, cnpjDaEmpresa?: 
 
 const valeNoSentido = (s: SentidoDaRegra, valor: number) => s === 'ambos' || (s === 'entrada' ? valor > 0 : valor < 0);
 
+const ENTIDADES: Record<string, string> = { amp: '&', quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ', '#39': "'" };
+
+/**
+ * A expressão da regra como o motor lê (o dado gravado não muda). As regras foram importadas do Mister uma vez só e vieram
+ * com sujeira que fazia a regra nunca casar (17/12/2026): a entidade HTML ("Xamp;Y" no lugar de "X&Y", "&amp;"), o rótulo
+ * da página ("do Beneficiário Xamp;Y ..."), o código do fornecedor do Mister na frente do nome ("12.345-6 / NOME", às vezes
+ * com a raiz do CNPJ: "12.345-6 /99.888.777 NOME").
+ */
+export function expressaoLimpa(exp: string): string {
+  return exp
+    .replace(/&(amp|quot|apos|lt|gt|nbsp|#39);/gi, (_, e: string) => ENTIDADES[e.toLowerCase()])
+    .replace(/amp;/gi, '&')
+    .replace(/^\s*(?:nome\s+)?do\s+benefici[aá]rio\s+/i, '')
+    .replace(/^\s*\d{1,3}(?:\.\d{3})*-\d\s*\/\s*(?:\d{2}\.\d{3}\.\d{3}\s+)?/, '')
+    .trim();
+}
+
+/** O CPF/CNPJ (válido) colado ao nome na regra de favorecido ("FULANO DE TAL" + os 11 dígitos do CPF): os dígitos e o nome sem ele. */
+function documentoColado(exp: string): { doc: string; nome: string } | null {
+  const m = /(?<!\d)(\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2})(?!\d)/.exec(exp);
+  if (!m) return null;
+  const doc = m[1].replace(/\D/g, '');
+  if (!(doc.length === 14 ? cnpjValido(doc) : cpfValido(doc))) return null;
+  return { doc, nome: (exp.slice(0, m.index) + ' ' + exp.slice(m.index + m[0].length)).trim() };
+}
+
+/** Até 4 letras/dígitos ("CR", "TAR", "DÉB.", "DES:"): a regra curta só casa a palavra inteira (17/12/2026). */
+export const ehCurta = (exp: string) => normalizarTexto(exp).replace(/[^a-z0-9]/g, '').length <= 4;
+
+/**
+ * A curta que é abreviação de propósito (17/12/2026): "TAR" com a conta de tarifa, "DEP" para o depósito, "SAQ" para o saque,
+ * "STON" para a Stone. Casa a palavra inteira ou o começo só destas palavras ("TAR" pega "TARIFA", não "ESTAR" nem
+ * "PITARELLI"). "CR", "DES:" e "DÉB" ficam de palavra inteira: "DÉB." mandava IOF e energia ("DÉBITO ...") para o Caixa.
+ */
+export const ABREVIADAS: Record<string, RegExp> = { tar: /^tarif/, dep: /^depos/, saq: /^saque/, ston: /^stone/ };
+
+/** Guarda o resultado por texto (a mesma regra e o mesmo histórico são lidos milhares de vezes por mês, 17/12/2026). */
+function guardado<T>(f: (s: string) => T): (s: string) => T {
+  const m = new Map<string, T>();
+  return s => {
+    if (m.has(s)) return m.get(s) as T;
+    if (m.size > 50000) m.clear();
+    const v = f(s);
+    m.set(s, v);
+    return v;
+  };
+}
+const limpaGuardada = guardado(expressaoLimpa);
+const normalGuardado = guardado(normalizarTexto);
+const palavrasDoHistorico = guardado(h => {
+  const lista = normalGuardado(h).split(' ');
+  return { lista, todas: new Set(lista) };
+});
+const numerosDoHistorico = guardado(h => new Set(digitosDoTexto(h).match(/\d+/g) ?? []));
+
+/** O nome da regra só vale com 2 palavras ou mais depois de tirar o número ("FULANO 987654321" não vira "FULANO", 17/12/2026). */
+const nomeQueServe = (n: string) => (normalizarTexto(n).split(' ').filter(Boolean).length >= 2 ? n : null);
+/** O número de 6 dígitos ou mais solto no nome (a raiz do CNPJ, o CPF cortado), trocado por espaço. */
+const semNumero = (n: string) => n.replace(/(?<![\w])[\d.\-/]*\d[\d.\-/]*(?![\w])/g, x => (x.replace(/\D/g, '').length >= 6 ? ' ' : x));
+
+type RegraLida =
+  | { tipo: 'documento'; doc: string }
+  | { tipo: 'nome'; doc: string | null; nomes: string[][] }
+  | { tipo: 'texto'; partes: string[]; abreviada: RegExp | null; comNumero: boolean };
+
+/** A regra lida uma vez só (por tipo + expressão): o motor não refaz a limpeza a cada linha. */
+const lerRegra = guardado((chave: string): RegraLida | null => {
+  const tipo = chave.slice(0, chave.indexOf('|'));
+  const exp = limpaGuardada(chave.slice(tipo.length + 1));
+  if (!exp) return null;
+  if (tipo === 'favorecido') {
+    // só dígitos (o CPF/CNPJ, com ou sem pontuação): o mesmo número inteiro no histórico
+    if (/^[\d\s./-]+$/.test(exp)) return { tipo: 'documento', doc: exp.replace(/\D/g, '') };
+    const palavras = (n: string) => normalizarTexto(n).split(' ').filter(Boolean);
+    // o nome com o CPF/CNPJ colado (o Mister): casa pelo documento ou pelo nome sem ele; o número que não é documento (a raiz
+    // do CNPJ "99.888.777 NOME", o CPF cortado "NOME 987654321") fica fora do nome (17/12/2026)
+    const colado = documentoColado(exp);
+    if (colado) {
+      const nome = nomeQueServe(semNumero(colado.nome));
+      return { tipo: 'nome', doc: colado.doc, nomes: nome ? [palavras(nome)] : [] };
+    }
+    const nome = nomeQueServe(semNumero(exp)) || exp;
+    return { tipo: 'nome', doc: null, nomes: [palavras(nome)].filter(p => p.length > 0) };
+  }
+  // a curta casa só a palavra inteira: "CR" não pega "CRÉDITO", "DES:" não pega "DESCRIÇÃO" (17/12/2026)
+  const inteira = ehCurta(exp);
+  const partes = exp.split('*').map(p => normalizarTexto(p)).filter(Boolean);
+  if (!partes.length) return null;
+  const abreviada = inteira && partes.length === 1 ? ABREVIADAS[partes[0]] || null : null;
+  return { tipo: 'texto', partes: partes.map(p => (inteira ? ' ' + p + ' ' : p)), abreviada, comNumero: /\d/.test(partes.join('')) };
+});
+
 /** A regra casa com o histórico (sem olhar sentido nem banco)? */
 export function expressaoCasa(r: Pick<RegraDoLancatudo, 'tipo' | 'expressao'>, historico: string): boolean {
-  const exp = r.expressao.trim();
-  if (!exp) return false;
-  if (r.tipo === 'favorecido') {
-    // só dígitos (o CPF/CNPJ, com ou sem pontuação): o mesmo número inteiro no histórico
-    if (/^[\d\s./-]+$/.test(exp)) return (digitosDoTexto(historico).match(/\d+/g) ?? ([] as string[])).includes(exp.replace(/\D/g, ''));
-    const doHist = new Set(normalizarTexto(historico).split(' '));
-    const doNome = normalizarTexto(exp).split(' ').filter(Boolean);
-    return doNome.length > 0 && doNome.every(p => doHist.has(p));
+  return casa(r, historico, true);
+}
+
+/**
+ * A de favorecido que só casa pelo nome cortado (17/12/2026): no desempate conta como de texto, e a de texto que casa o mesmo
+ * trecho por inteiro ganha dela ("LOJA ALFA INFORMATICA E SERVI", a da pessoa, continua valendo).
+ */
+const soPeloCorte = (r: Pick<RegraDoLancatudo, 'tipo' | 'expressao'>, historico: string) => r.tipo === 'favorecido' && !casa(r, historico, false);
+
+function casa(r: Pick<RegraDoLancatudo, 'tipo' | 'expressao'>, historico: string, aceitaCortado: boolean): boolean {
+  const lida = lerRegra((r.tipo === 'favorecido' ? 'favorecido' : 'historico') + '|' + r.expressao);
+  if (!lida) return false;
+  if (lida.tipo === 'documento') return numerosDoHistorico(historico).has(lida.doc);
+  if (lida.tipo === 'nome') {
+    if (lida.doc && numerosDoHistorico(historico).has(lida.doc)) return true;
+    const h = palavrasDoHistorico(historico);
+    return lida.nomes.some(n => n.every(p => h.todas.has(p)) || (aceitaCortado && nomeCortado(n, h.lista)));
   }
-  const texto = ' ' + normalizarTexto(historico) + ' ';
-  const partes = exp.split('*').map(p => normalizarTexto(p)).filter(Boolean);
-  if (!partes.length) return false;
-  if (casaEmOrdem(partes, texto)) return true;
+  const texto = ' ' + normalGuardado(historico) + ' ';
+  if (casaEmOrdem(lida.partes, texto)) return true;
+  if (lida.abreviada && palavrasDoHistorico(historico).lista.some(p => lida.abreviada!.test(p))) return true;
   // 54-S1 (17/12/2026): o número do documento entra no meio do histórico ("RESGATE FUNDOS 52647 AUTOMATICO", "PIX
   // RECEBIDO 650339 REM") e a regra do Mister, sem *, não casava; a regra sem número tenta sem os números soltos (4 ou
   // mais dígitos). A ordem continua valendo; a regra com número continua exigindo o número (os históricos já gravados).
-  if (/\d/.test(partes.join(''))) return false;
+  if (lida.comNumero) return false;
   const semNumeros = texto.replace(/ \d{4,}(?= )/g, '');
-  return semNumeros !== texto && casaEmOrdem(partes, semNumeros);
+  return semNumeros !== texto && casaEmOrdem(lida.partes, semNumeros);
 }
 
-/** As partes aparecem no texto, nesta ordem. */
+/** O fim de razão social que não é pedaço de nome ("S A", "SA", "ME"): não serve de corte (17/12/2026). */
+const NAO_E_CORTE = new Set(['sa', 'me', 'epp', 'ltd', 'ltda', 'eireli', 'cia']);
+
+/**
+ * O nome cortado pelo banco: o Sicoob corta o favorecido ("FAV.: DISTRIBUIDORA ALFA DE GAS E AG Transferência Pix") e a
+ * regra com o nome inteiro nunca casava (292, 17/12/2026). Vale quando o histórico traz o começo do nome em seguida (2
+ * palavras ou mais, 15 letras ou mais) e a palavra seguinte é o começo da do nome, com 2 letras ou mais (1 só no fim do
+ * histórico) e que não seja fim de razão social: "COMERCIAL ALFA S A" não é "COMERCIAL ALFA SANTOS LTDA".
+ */
+function nomeCortado(nome: readonly string[], hist: readonly string[]): boolean {
+  for (let i = 0; i < hist.length; i++) {
+    let k = 0;
+    while (k < nome.length - 1 && hist[i + k] === nome[k]) k++;
+    const corte = hist[i + k];
+    // a letra solta só no fim do histórico, onde o banco corta ("... COMERCIO D", "... ML L")
+    const serve = !!corte && !NAO_E_CORTE.has(corte) && (corte.length >= 2 || i + k === hist.length - 1);
+    if (k >= 2 && nome.slice(0, k).join(' ').length >= 15 && serve && corte !== nome[k] && nome[k].startsWith(corte)) return true;
+  }
+  return false;
+}
+
+
+/** As partes aparecem no texto, nesta ordem (a palavra inteira vem com o espaço das pontas, que pode ser o mesmo entre duas). */
 function casaEmOrdem(partes: readonly string[], texto: string): boolean {
   let de = 0;
   for (const p of partes) {
     const i = texto.indexOf(p, de);
     if (i < 0) return false;
-    de = i + p.length;
+    de = i + p.length - (p.endsWith(' ') ? 1 : 0);
   }
   return true;
 }
@@ -119,18 +241,30 @@ export function ehDaAplicacaoAutomatica(r: Pick<RegraDoLancatudo, 'tipo' | 'desc
 const SUFIXO_DA_OPERACAO = /^(|a|acao|acoes|ado|ada|ar|at|ate|ates|atado|atada|atar)$/;
 /** O que nunca é aplicação nem resgate, mesmo com a palavra: imposto, tarifa, rendimento, capitalização, consórcio, previdência. */
 const FORA_DA_APLICACAO = /^(iof|ir|irrf|imposto|impostos|tarifa|tarifas|tar|rend|rendimento|rendimentos|capitaliz.*|consorcio|previd.*)$/;
+const foraDaAplicacao = guardado(h => palavrasDoHistorico(h).lista.some(p => FORA_DA_APLICACAO.test(p)));
 function aplicacaoCasa(exp: string, historico: string): boolean {
-  const op = normalizarTexto(exp).replace(/ /g, '');
-  const palavras = normalizarTexto(historico).split(' ');
-  if (!op || palavras.some(p => FORA_DA_APLICACAO.test(p))) return false;
+  const op = normalGuardado(exp).replace(/ /g, '');
+  const palavras = palavrasDoHistorico(historico).lista;
+  if (!op || foraDaAplicacao(historico)) return false;
   return palavras.some(p => p.startsWith(op) && SUFIXO_DA_OPERACAO.test(p.slice(op.length)));
 }
+
+/**
+ * A regra comum de aplicação ("APLIC", "RESGATE INVEST FACIL", "APLICACAO FUNDO"): uma palavra de aplicação/resgate e
+ * nenhuma de imposto, tarifa ou rendimento ("Rend Pago Aplic" e "RESG.TIT.CAPITALIZACAO" ficam de fora: são disso mesmo).
+ */
+const ehExpressaoDeAplicacao = guardado((exp: string) => {
+  const palavras = normalizarTexto(limpaGuardada(exp)).split(' ').filter(Boolean);
+  return palavras.some(p => /^(aplic|resg)/.test(p)) && !palavras.some(p => FORA_DA_APLICACAO.test(p));
+});
 
 /** A regra vale para a linha (expressão, sentido e conta bancária)? */
 export function regraCasa(r: RegraDoLancatudo, linha: { historico: string; valor: number }, banco: string): boolean {
   if (r.banco && r.banco !== banco) return false;
   if (!r.conta || !valeNoSentido(r.sentido, linha.valor)) return false;
   if (ehDaAplicacaoAutomatica(r)) return aplicacaoCasa(r.expressao, linha.historico);
+  // a regra comum de aplicação também não pega o IOF/IR da aplicação ("APLIC" da 571 ganhava do IOF, 17/12/2026)
+  if (!ehDocumento(r) && ehExpressaoDeAplicacao(r.expressao) && foraDaAplicacao(linha.historico)) return false;
   return expressaoCasa(r, linha.historico);
 }
 
@@ -141,48 +275,125 @@ export interface EmpresaDasRegras {
 }
 
 /**
- * A regra que vale para a linha: a da conta bancária antes da de todas; depois a do favorecido; depois a mais longa. A de
- * favorecido com o nome ou o CNPJ da própria empresa (o Mister importou) perde de qualquer outra: no Pix pago do Sicoob o
- * extrato traz o bloco do pagador, e ela vencia a regra certa (292-S2, 17/12/2026). Sozinha, ainda vale (a transferência
- * para a própria empresa).
+ * A regra que vale para a linha (17/12/2026): a da conta bancária antes da de todas; depois o documento (CPF/CNPJ), depois o
+ * nome do favorecido, depois a de texto; na mesma classe, a mais específica: a que casa MENOS linhas do extrato do mês
+ * (`vezes`, de contarLinhasDasRegras: "Pagamento de Boleto" casa todo boleto, "LOJA ALFA" só os dele, e a genérica vencia por
+ * ser mais longa); empate, a mais longa; empate, a mais nova. A de favorecido que é rótulo do banco ("COBRANCA", "PIX
+ * ENVIADO", "TARIFA") conta como de texto. A com o nome ou o CNPJ da própria empresa (o Mister importou; de favorecido ou de
+ * texto) perde de qualquer outra: no Pix pago do Sicoob o extrato traz o bloco do pagador, e ela vencia a regra certa
+ * (292-S2). Sozinha, ainda vale (a transferência para a própria empresa). Sem `vezes` (uma linha só), fica a mais longa.
  */
-export function regraDaLinha(regras: readonly RegraDoLancatudo[], linha: { historico: string; valor: number }, banco: string, propria?: EmpresaDasRegras): RegraDoLancatudo | null {
-  let melhor: RegraDoLancatudo | null = null;
+export function regraDaLinha(
+  regras: readonly RegraDoLancatudo[], linha: { historico: string; valor: number }, banco: string, propria?: EmpresaDasRegras, vezes?: ReadonlyMap<string, number>,
+): RegraDoLancatudo | null {
+  let melhor: Candidata | null = null;
   for (const r of regras) {
     if (!regraCasa(r, linha, banco)) continue;
-    if (!melhor || mais(r, melhor, propria)) melhor = r;
+    const c = { r, cortada: soPeloCorte(r, linha.historico) };
+    if (!melhor || mais(c, melhor, propria, vezes)) melhor = c;
   }
-  return melhor;
+  return melhor?.r ?? null;
+}
+type Candidata = { r: RegraDoLancatudo; cortada: boolean };
+
+/**
+ * Quantas linhas do mês cada regra casa (o id → o número), para a mais específica vencer em regraDaLinha. Cada linha vem com
+ * os textos que as regras olham (o do banco e, com comprovante, o com o nome dele): conta uma vez se casa em qualquer um.
+ */
+export function contarLinhasDasRegras(regras: readonly RegraDoLancatudo[], linhas: readonly { textos: readonly string[]; valor: number }[], banco: string): Map<string, number> {
+  const vezes = new Map<string, number>();
+  for (const r of regras) {
+    let n = 0;
+    for (const l of linhas) if (l.textos.some(h => regraCasa(r, { historico: h, valor: l.valor }, banco))) n++;
+    vezes.set(r.id, n);
+  }
+  return vezes;
 }
 
-// 17/12/2026: a do favorecido (o CPF/CNPJ +500, o nome +250) ganha da de texto mais longa ("PIX EMITIDO OUTRA IF" ganhava
-// do CNPJ do fornecedor); o documento mede só os dígitos (a pontuação digitada mudava o peso); a aplicação automática
-// fica abaixo de toda regra da pessoa; a da própria empresa, acima só da aplicação automática
-const ehDocumento = (r: RegraDoLancatudo) => r.tipo === 'favorecido' && /^[\d\s./-]+$/.test(r.expressao.trim());
-const peso = (r: RegraDoLancatudo, propria?: EmpresaDasRegras) => {
-  if (ehDaAplicacaoAutomatica(r)) return -1;
-  if (propria && ehDaPropriaEmpresa(r, propria)) return 0;
-  if (ehDocumento(r)) return (r.banco ? 1000 : 0) + 500 + r.expressao.replace(/\D/g, '').length;
-  return (r.banco ? 1000 : 0) + (r.tipo === 'favorecido' ? 250 : 0) + normalizarTexto(r.expressao).length;
-};
-const mais = (a: RegraDoLancatudo, b: RegraDoLancatudo, propria?: EmpresaDasRegras) => {
-  const pa = peso(a, propria), pb = peso(b, propria);
-  return pa > pb || (pa === pb && a.criadaEm > b.criadaEm);
+export const ehDocumento = (r: Pick<RegraDoLancatudo, 'tipo' | 'expressao'>) => r.tipo === 'favorecido' && /^[\d\s./-]+$/.test(r.expressao.trim());
+
+/**
+ * As palavras de rótulo do extrato (tipo de operação, tarifa, imposto, nome de banco). A regra de favorecido feita só delas
+ * ("COBRANCA", "PIX ENVIADO", "TARIFA", "SIMPLES NACIONAL", "SANTANDER") não diz quem é: o Mister importou como favorecido e
+ * ela ganhava de tudo (380: "COBRANCA" levou 242 linhas, 17/12/2026). Conta como regra de texto; o dado não muda.
+ */
+const ROTULOS_DO_BANCO = new Set([
+  ...DA_TRANSACAO, ...GENERICAS,
+  'cobranca', 'cobrancas', 'tarifa', 'tarifas', 'tar', 'agrupadas', 'pacote', 'servico', 'servicos', 'cesta', 'juros', 'iof', 'multa', 'moratoria',
+  'encargos', 'estorno', 'dep', 'din', 'dinheiro', 'disp', 'deposito', 'depositos', 'depositado', 'cheque', 'ch', 'compensado', 'dev', 'devolucao',
+  'devolvido', 'desconto', 'principal', 'depositan', 'depositante', 'simples', 'nacional', 'receita', 'federal', 'rfb', 'darf', 'gps', 'inss',
+  'fgts', 'sispag', 'fornecedores', 'salario', 'salarios', 'folha', 'recebimento', 'transacao', 'cartao', 'outros', 'nao', 'informado', 'emprestimo',
+  'parcela', 'giro', 'capital', 'pronampe', 'recebidas', 'enviadas', 'transferido', 'transferida', 'compras', 'saque', 'tributo', 'tributos', 'impostos', 'eletron', 'eletronico', 'bancaria', 'bancarias', 'bancario',
+  'bb', 'brasil', 'sicoob', 'itau', 'bradesco', 'santander', 'caixa', 'cef', 'matriz', 'sicredi', 'nubank', 'bnb', 'nordeste', 'unibanco', 'safra', 'bco',
+]);
+/** As palavras em volta do nome numa regra de texto que não dizem quem é ("PIX REC.OUTRA IF MT ...", "REM: ..."). */
+const EM_VOLTA_DO_NOME = new Set([...DA_TRANSACAO, ...GENERICAS, 'rem', 'remet', 'des', 'fav', 'recebimento', 'mt', 'contas', 'tr', 'ct', 'favorecido', 'beneficiario', 'pagador', 'nome']);
+
+/** A expressão é só de rótulo do banco (as palavras de transação, tarifa, imposto, banco; o número e a letra solta não contam). */
+const soRotulo = guardado((exp: string) => {
+  const palavras = normalizarTexto(limpaGuardada(exp).replace(/\*/g, ' ')).split(' ').filter(p => p && !/\d/.test(p));
+  return palavras.length > 0 && palavras.every(p => ROTULOS_DO_BANCO.has(p) || EM_VOLTA_DO_NOME.has(p) || p.length === 1 || p === 'cr' || p === 'db');
+});
+export const ehRotuloDoBanco = (r: Pick<RegraDoLancatudo, 'tipo' | 'expressao'>) => r.tipo === 'favorecido' && !ehDocumento(r) && soRotulo(r.expressao);
+/**
+ * A regra de texto (ou o rótulo como favorecido) só com palavras do banco ("Pagamento de Boleto", "PIX ENVIADO", "Débito
+ * Serviço Cobrança") é genérica: a com um nome ("LOJA ALFA") ganha dela sempre, não só no mês em que casa menos linhas
+ * (17/12/2026: com todo boleto do mês do mesmo fornecedor, ou o fornecedor também pago por Pix, a genérica voltava a vencer).
+ */
+const ehGenerica = (c: Candidata) => !ehDocumento(c.r) && (c.r.tipo !== 'favorecido' || ehRotuloDoBanco(c.r)) && soRotulo(c.r.expressao);
+
+// 17/12/2026: a aplicação automática fica abaixo de toda regra da pessoa; a da própria empresa, acima só dela; depois a do
+// banco; depois a classe (documento, nome, texto; o rótulo do banco e o nome cortado contam como texto); a com nome antes
+// da genérica; depois a que casa menos linhas; a que casa por inteiro; a mais longa; a mais nova
+const nivel = (r: RegraDoLancatudo, propria?: EmpresaDasRegras) => (ehDaAplicacaoAutomatica(r) ? -1 : propria && ehDaPropriaEmpresa(r, propria) ? 0 : 1);
+const classe = (c: Candidata) => (ehDocumento(c.r) ? 2 : c.r.tipo === 'favorecido' && !ehRotuloDoBanco(c.r) && !c.cortada ? 1 : 0);
+// o documento mede só os dígitos (a pontuação digitada mudava o peso)
+const tamanho = (r: RegraDoLancatudo) => (ehDocumento(r) ? r.expressao.replace(/\D/g, '').length : normalGuardado(limpaGuardada(r.expressao)).length);
+// (a casada pelo nome cortado perde da que casa por inteiro, antes do tamanho)
+const mais = (ca: Candidata, cb: Candidata, propria?: EmpresaDasRegras, vezes?: ReadonlyMap<string, number>) => {
+  const a = ca.r, b = cb.r;
+  const passos: [number, number][] = [
+    [nivel(a, propria), nivel(b, propria)],
+    [a.banco ? 1 : 0, b.banco ? 1 : 0],
+    [classe(ca), classe(cb)],
+    [ehGenerica(ca) ? 0 : 1, ehGenerica(cb) ? 0 : 1],
+    [-(vezes?.get(a.id) ?? 0), -(vezes?.get(b.id) ?? 0)],
+    [ca.cortada ? 0 : 1, cb.cortada ? 0 : 1],
+    [tamanho(a), tamanho(b)],
+  ];
+  for (const [x, y] of passos) if (x !== y) return x > y;
+  return a.criadaEm > b.criadaEm;
 };
 
 /**
- * A regra de favorecido é a da própria empresa? Pelo CNPJ (os dígitos iguais) ou pelo nome: a primeira palavra é a da razão
- * social e as outras estão nela ("FITO ALIMENTOS LTDA" na "FITO INDUSTRIA E COMERCIO DE ALIMENTOS LTDA"); a última pode vir
- * cortada pelo banco ("... ALIMENTOS L"). O número na frente ("21.824-3 / FITO ...", a conta do Mister) não conta (17/12/2026).
+ * A regra é a da própria empresa? Pelo CNPJ (os dígitos iguais) ou pelo nome: a primeira palavra é a da razão social e as
+ * outras estão nela ("ALFA ALIMENTOS LTDA" na "ALFA INDUSTRIA E COMERCIO DE ALIMENTOS LTDA"); a última pode vir cortada pelo
+ * banco ("... ALIMENTOS L"). O número na frente ("12.345-6 / ALFA ...", a conta do Mister) não conta (17/12/2026). Desde
+ * 17/12/2026 também a de texto: o nome (2 palavras ou mais) com só palavras de transação em volta ("PIX RECEBIDO REM:
+ * ALFA E BETA", "ALFA FLORESTAL"); com outro nome junto ("... LOJA GAMA NF 123 ALFA E BETA") não.
  */
 export function ehDaPropriaEmpresa(r: Pick<RegraDoLancatudo, 'tipo' | 'expressao'>, propria: EmpresaDasRegras): boolean {
-  if (r.tipo !== 'favorecido') return false;
   const cnpj = semZerosDoCpf((propria.cnpj || '').replace(/\D/g, ''));
-  if (/^[\d\s./-]+$/.test(r.expressao.trim())) return !!cnpj && semZerosDoCpf(r.expressao.replace(/\D/g, '')) === cnpj;
   const razao = normalizarTexto(propria.razaoSocial || '').split(' ').filter(Boolean);
-  const nome = normalizarTexto(r.expressao).split(' ').filter(p => p && !/\d/.test(p));
-  if (!razao.length || !nome.length || nome[0] !== razao[0]) return false;
-  return nome.every((p, i) => razao.includes(p) || (i === nome.length - 1 && razao.some(x => x.startsWith(p))));
+  const exp = expressaoLimpa(r.expressao);
+  const eNome = (nome: string[]) => !!razao.length && nome.length > 0 && nome[0] === razao[0]
+    && nome.every((p, i) => razao.includes(p) || (i === nome.length - 1 && razao.some(x => x.startsWith(p))));
+  if (r.tipo === 'favorecido') {
+    if (/^[\d\s./-]+$/.test(exp)) return !!cnpj && semZerosDoCpf(exp.replace(/\D/g, '')) === cnpj;
+    return eNome(normalizarTexto(exp).split(' ').filter(p => p && !/\d/.test(p)));
+  }
+  if (cnpj && digitosDoTexto(exp).match(/\d+/g)?.some(d => semZerosDoCpf(d) === cnpj)) return true;
+  if (!razao.length) return false;
+  const palavras = normalizarTexto(exp.replace(/\*/g, ' ')).split(' ').filter(p => p && !/\d/.test(p));
+  const i = palavras.indexOf(razao[0]);
+  if (i < 0) return false;
+  // o trecho do nome: a partir da primeira palavra da razão, enquanto as palavras estão nela (a última pode vir cortada)
+  let fim = i + 1;
+  while (fim < palavras.length && razao.includes(palavras[fim])) fim++;
+  if (fim < palavras.length && razao.some(x => x.startsWith(palavras[fim]))) fim++;
+  const nome = palavras.slice(i, fim);
+  if (nome.length < Math.min(2, razao.length) || !eNome(nome)) return false;
+  return [...palavras.slice(0, i), ...palavras.slice(fim)].every(p => EM_VOLTA_DO_NOME.has(p));
 }
 
 /**

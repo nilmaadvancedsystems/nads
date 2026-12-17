@@ -6,7 +6,7 @@
 // pessoa escolher (decisão do dono, 25/11/2026) e, se baixar assim, vai para a aba Conferir. Tudo no navegador: nada vai para o banco.
 import type { Lancamento, ConferenciaPeloSaldo } from '../../extratudo/extrator/tipos';
 import { chavesDasLinhas } from '../../lancatudo/regras/registro';
-import { chaveLembrada, documentoNoHistorico, historicoLimpo, historicoPelaRegra, regraDaLinha, regraSugerida } from '../../lancatudo/regras/motor';
+import { chaveLembrada, contarLinhasDasRegras, documentoNoHistorico, historicoLimpo, historicoPelaRegra, regraDaLinha, regraSugerida } from '../../lancatudo/regras/motor';
 import type { ContaLembrada, RegraDoLancatudo } from '../../lancatudo/tipos';
 import type { DeParaDasContas, LancamentoSci, LinhaDoNads } from '../tipos';
 import { historicoDoSci } from './historicos';
@@ -101,6 +101,10 @@ export function linhasDoExtratoSci(e: EntradaDoExtratoSci): LinhaDoExtratoSci[] 
   const chaves = chavesDasLinhas(e.lancamentos);
   const banco = so(e.contaDoBanco);
   const doBanco = banco ? contaDoPlano(e.plano, banco)?.codigo || banco : '';
+  // a mais específica vence como no Registro do Infinitus: as linhas do mês que cada regra casa (17/12/2026)
+  const doMes = e.lancamentos.map(l => ({ textos: [l.historico], valor: l.valor }));
+  const vezesMinimum = contarLinhasDasRegras(e.regrasDoMinimum || [], doMes, e.banco);
+  const vezesLancatudo = contarLinhasDasRegras(e.regrasDoLancatudo || [], doMes, e.banco);
   return e.lancamentos.map((l, i) => {
     const chave = chaves[i];
     const d = e.decisoes?.[chave] || {};
@@ -116,8 +120,8 @@ export function linhasDoExtratoSci(e: EntradaDoExtratoSci): LinhaDoExtratoSci[] 
       contrapartida = so(d.conta || '');
       origem = contrapartida ? 'pessoa' : null;
     }
-    const doMinimum = regraDaLinha(e.regrasDoMinimum || [], linha, e.banco);
-    const doLancatudo = doMinimum ? null : regraDaLinha(e.regrasDoLancatudo || [], linha, e.banco);
+    const doMinimum = regraDaLinha(e.regrasDoMinimum || [], linha, e.banco, undefined, vezesMinimum);
+    const doLancatudo = doMinimum ? null : regraDaLinha(e.regrasDoLancatudo || [], linha, e.banco, undefined, vezesLancatudo);
     const valeARegra = doMinimum || doLancatudo;
     if (valeARegra) complemento = historicoPelaRegra(valeARegra, l.historico);
     if (doMinimum?.codHistorico) historico = doMinimum.codHistorico;

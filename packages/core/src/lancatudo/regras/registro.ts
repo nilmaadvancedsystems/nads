@@ -10,10 +10,23 @@ import { pontaSemOExtratoDoMes } from '../../extratudo/extrator/regras/situacaoD
 import { sugestoesPorPendente } from '../../extratudo/extrator/regras/lancamentosParaOSistema';
 import type { EmpresaExtrator, Lancamento, LancamentoDoArquivo } from '../../extratudo/extrator/tipos';
 import { normalizarTexto } from '../../formatos';
-import type { ConfigDoLancatudo, DecisaoDaLinha, LinhaDoRegistro, OrigemDaConta, SituacaoDaLinha, TotaisDoRegistro } from '../tipos';
+import type { ConfigDoLancatudo, DecisaoDaLinha, LinhaDoRegistro, OrigemDaConta, RegraDoLancatudo, SituacaoDaLinha, TotaisDoRegistro } from '../tipos';
 import { idDaChave } from './documento';
 import { problemaDasPartidas } from './partidas';
-import { chaveLembrada, ehDaAplicacaoAutomatica, historicoLimpo, historicoPelaRegra, regraDaLinha, semOPagador } from './motor';
+import { chaveLembrada, contarLinhasDasRegras, ehDaAplicacaoAutomatica, historicoLimpo, historicoPelaRegra, regraDaLinha, semOPagador } from './motor';
+
+/**
+ * A contagem das regras não depende das decisões: o Registro é refeito a cada conta escolhida e contar de novo custava meio
+ * segundo nas empresas grandes (17/12/2026). Guarda a última (as mesmas regras, o mesmo banco, os mesmos textos e valores).
+ */
+let ultimaContagem: { regras: readonly RegraDoLancatudo[]; chave: string; vezes: Map<string, number> } | null = null;
+function vezesGuardadas(regras: readonly RegraDoLancatudo[], linhas: { textos: string[]; valor: number }[], banco: string): Map<string, number> {
+  const chave = banco + '\u0001' + linhas.map(l => l.valor + '\u0002' + l.textos.join('\u0002')).join('\u0001');
+  if (ultimaContagem && ultimaContagem.regras === regras && ultimaContagem.chave === chave) return ultimaContagem.vezes;
+  const vezes = contarLinhasDasRegras(regras, linhas, banco);
+  ultimaContagem = { regras, chave, vezes };
+  return vezes;
+}
 
 /** O que o Extrator tem de um banco para o mês. */
 export interface DadosDoBanco {
@@ -128,17 +141,25 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
 
   // a sugestão pelo razão só para as que ficaram sem conta (a conta é calculada antes)
   type Escolha = { conta: string | null; nome: string; origem: OrigemDaConta | null; regra?: string; historico: string; codHistorico: string };
+  // sem o bloco do pagador (a própria empresa) no texto das regras, e a regra da própria empresa abaixo das outras (292-S2,
+  // 17/12/2026); com comprovante, as regras olham também o nome e o CPF/CNPJ dele
+  const textos = dados.extrato.map((l, i) => {
+    const base = semOPagador(l.historico, p.cnpjDaEmpresa, p.razaoDaEmpresa);
+    const comp = casados.get(chaves[i]);
+    return { base, comComp: comp ? textoParaAsRegras(base, comp) : null };
+  });
+  // quantas linhas do mês cada regra casa: entre as que casam a mesma linha, vence a mais específica (17/12/2026)
+  const vezes = vezesGuardadas(config.regras, dados.extrato.map((l, i) => ({ valor: l.valor, textos: textos[i].comComp ? [textos[i].base, textos[i].comComp!] : [textos[i].base] })), p.banco);
+  const semAplicacao = config.regras.filter(x => !ehDaAplicacaoAutomatica(x));
   const escolhas: Escolha[] = dados.extrato.map((l, i) => {
     const d = decisoes[chaves[i]];
     const historicoDoBanco = historicoLimpo(l.historico);
     const comp = casados.get(chaves[i]);
     // as regras olham também o nome e o CPF/CNPJ do comprovante; o histórico do lançamento continua o do banco. A da
     // aplicação automática olha só o histórico do banco: "APLIC SERVICOS LTDA" no comprovante não é aplicação (17/12/2026)
-    // sem o bloco do pagador (a própria empresa) no texto das regras, e a regra da própria empresa abaixo das outras (292-S2,
-    // 17/12/2026)
-    const lr = { ...l, historico: semOPagador(l.historico, p.cnpjDaEmpresa, p.razaoDaEmpresa) };
-    const r = (comp ? regraDaLinha(config.regras.filter(x => !ehDaAplicacaoAutomatica(x)), { ...lr, historico: textoParaAsRegras(lr.historico, comp) }, p.banco, propria) : null)
-      || regraDaLinha(config.regras, lr, p.banco, propria);
+    const lr = { ...l, historico: textos[i].base };
+    const r = (textos[i].comComp ? regraDaLinha(semAplicacao, { ...lr, historico: textos[i].comComp! }, p.banco, propria, vezes) : null)
+      || regraDaLinha(config.regras, lr, p.banco, propria, vezes);
     // a pessoa trocou (ou tirou) a conta da regra: o histórico e o código do histórico da regra não valem mais, volta o do
     // banco (17/12/2026: o IOF corrigido saía com "Aplicação financeira"); com a mesma conta da regra, continuam
     const rh = d && d.conta !== undefined && d.conta !== r?.conta ? null : r;
