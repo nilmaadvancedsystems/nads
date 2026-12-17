@@ -212,7 +212,7 @@ function nomeDepois(linhas: string[], bx: string[], i: number, rotulo: RegExp): 
     .replace(/^\s*(nome\s*\/\s*raz[aã]o\s+social|nome\s+fantasia|raz[aã]o\s+social|nome)\s*[:\-–]?\s*/i, '')
     // o "cliente" só com dois-pontos: sem eles é o começo do nome ("CLIENTE EXEMPLO LTDA")
     .replace(/^\s*cliente\s*:\s*/i, '')
-    .replace(/^\s*conta\s*:\s*[\d.\-]+\s*\/\s*/i, '')
+    .replace(/^\s*conta\s*:\s*[\d.-]+\s*\/\s*/i, '')
     // só a raiz do CNPJ (8 dígitos, "12 345 678"): o nome pode começar por número ("4 RODAS PECAS")
     .replace(/^\d{2}[\s.]?\d{3}[\s.]?\d{3}\s+(?=\p{L})/u, '');
   // na mesma linha: o que vem depois do rótulo ("Favorecido: JOÃO DA SILVA")
