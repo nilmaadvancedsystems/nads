@@ -147,7 +147,7 @@ function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}, extra = {})
     : relatorio === 'rescisaoDp' ? [String(a.codigo), a.inicio, a.fim, a.destino]
     : relatorio === 'inssFuncionarioDp' ? [String(a.codigo), a.mesAno, a.destino]
     : relatorio === 'feriasDp' ? [String(a.codigo), a.inicio, a.fim, a.destino]
-    : relatorio === 'folhaDp' ? [String(a.codigo), a.inicio, a.destino]
+    : relatorio === 'folhaDp' ? [String(a.codigo), a.inicio, a.destino, ...(a.ate ? [a.ate] : [])]
     : relatorio === 'lote' ? [String(a.codigo), a.acao, a.lote, ...(a.nome ? ['--nome=' + a.nome] : []), ...(a.novoNome ? ['--novo-nome=' + a.novoNome] : []), ...(a.liberar ? ['--liberar'] : [])]
     : relatorio === 'substituirContas' ? [String(a.codigo), a.de, a.para, a.inicio, a.fim, ...(a.nomeTem ? ['--nome-tem=' + a.nomeTem] : []), ...(a.simular ? ['--simular'] : [])]
     : relatorio === 'lucrosReinf' ? [String(a.codigo), a.de, a.ate, a.pasta]

@@ -30,6 +30,11 @@ ARGS = sys.argv[1:]
 CODIGO = ARGS[0] if ARGS else ''
 INICIO = ARGS[1] if len(ARGS) > 1 else ''
 DESTINO = ARGS[2] if len(ARGS) > 2 else ''
+# 17/12/2026, o Vitor (a 429, o pró-labore): "ao invés de clicar em folha de pagamento, clica em folha geral e marque apenas a opção
+# de sócios". Vem quando o pedido tem o "ate" depois da competência: o 4º argumento é o fim (mmaaaa) e a folha é a Geral, só sócios
+ATE = ARGS[3] if len(ARGS) > 3 else ''
+GERAL = bool(ATE) and ATE != INICIO[2:]
+SOCIOS = {'marcado': False}
 uia = Desktop(backend='uia')
 FORMATO = {'tipo': ''}
 
@@ -475,8 +480,18 @@ def selecionar(h):
         diag('a página depois da Folha de Pagamento: ' + pagina(h))
         diag('as janelas dentro: ' + _janelas_dentro(h))
         falhar('cliquei na Folha de Pagamento e o botão "Folha" (TipoListagem) não apareceu; a página é ' + (pagina(h) or '?'))
-    passo('Folha')
-    clicar_janela(fo, 'Folha')
+    if GERAL:
+        fg = esperar(lambda: next((c for c in filhos(h) if classe(c) == 'TcxButton' and 'geral' in norm(texto(c)) and win32gui.IsWindowVisible(c)), None), 15)
+        if not fg:
+            diag('as janelas dentro: ' + _janelas_dentro(h))
+            falhar('não achei a "Folha Geral" (página ' + (pagina(h) or '?') + ')')
+        passo('Folha Geral')
+        clicar_janela(fg, 'Folha Geral')
+        time.sleep(1)
+        so_socios(h)
+    else:
+        passo('Folha')
+        clicar_janela(fo, 'Folha')
     eds = esperar(lambda: _campos_do_periodo(h), 15)
     if not eds:
         diag('a página depois da Folha: ' + pagina(h))
@@ -485,7 +500,8 @@ def selecionar(h):
     # 10/12/2026, na 49: o mês digitado não pegou (caiu no campo do fim) e a folha saiu do mês de hoje. Agora: o início (o campo da
     # esquerda) com o dia 1 e o fim (o da direita) com o último dia do mês, lidos pelo UI Automation, e só segue com os dois na tela
     import calendar
-    FIM = '%02d' % calendar.monthrange(int(INICIO[4:]), int(INICIO[2:4]))[1] + INICIO[2:]
+    MA = ATE if GERAL else INICIO[2:]
+    FIM = '%02d' % calendar.monthrange(int(MA[2:]), int(MA[:2]))[1] + MA
     def datas_na_tela():
         return [''.join(ch for ch in valor(e) if ch.isdigit()) for e in itens(h) if tipo(e) == 'Edit' and sum(ch.isdigit() for ch in valor(e)) >= 8]
 
@@ -504,7 +520,7 @@ def selecionar(h):
             if data in datas_na_tela():
                 return True
         return False
-    passo('mês ' + INICIO[2:4] + '/' + INICIO[4:] + ' (' + INICIO[:2] + ' a ' + FIM[:2] + ')')
+    passo('período ' + INICIO + ' a ' + FIM)
     if not digitar(eds[0], INICIO, 'início do período'):
         falhar('o início ' + INICIO + ' não ficou no período (na tela: ' + ' | '.join(datas_na_tela()) + ')')
     if len(eds) > 1 and not digitar(eds[1], FIM, 'fim do período'):
@@ -515,7 +531,32 @@ def selecionar(h):
     if not ok():
         falhar('o período não ficou de ' + INICIO + ' a ' + FIM + ' (na tela: ' + ' | '.join(datas_na_tela()) + ')')
     passo('o período na tela: ' + INICIO[:2] + '/' + INICIO[2:4] + '/' + INICIO[4:] + ' a ' + FIM[:2] + '/' + FIM[2:4] + '/' + FIM[4:])
+    if GERAL:
+        so_socios(h)
     avancar(h, 'período da folha')
+    if GERAL:
+        time.sleep(1)
+        so_socios(h)
+
+
+def so_socios(h):
+    """Na Folha Geral, só a opção de sócios marcada (as outras caixas de quem entra na folha, desmarcadas)."""
+    cxs = [e for e in itens(h) if tipo(e) in ('CheckBox', 'RadioButton') and nome(e)]
+    diag('as opções na página ' + (pagina(h) or '?') + ': ' + ' | '.join(tipo(e)[0] + ':' + nome(e)[:40] + '=' + str(marcado(e)) for e in cxs)[:1500])
+    soc = [e for e in cxs if 's' + 'ocio' in norm(nome(e))]
+    if not soc:
+        return
+    for e in cxs:
+        quero = e in soc
+        if e not in soc and tipo(e) == 'RadioButton':
+            continue
+        if e not in soc and not any(k in norm(nome(e)) for k in ('funcion', 'autonom', 'empregad', 'estagi', 'contribuint', 'diretor', 'aprendiz', 'socio')):
+            continue
+        if marcado(e) is not quero:
+            clicar_item(e, ('marcar ' if quero else 'desmarcar ') + nome(e), h)
+            time.sleep(.4)
+    SOCIOS['marcado'] = all(marcado(e) for e in soc)
+    passo('só sócios: ' + ', '.join(nome(e) for e in soc))
 
 
 def empresa(h):
@@ -694,8 +735,10 @@ try:
     if janela(VISUALIZACAO):
         fechar_visualizacao(janela(VISUALIZACAO))
     fechar(janela(TELA), TELA)
-    passo('folha de pagamento salva')
-    fim(ok=True, arquivo=DESTINO, formato=FORMATO['tipo'], bytes=os.path.getsize(DESTINO))
+    passo('folha geral (sócios) salva' if GERAL else 'folha de pagamento salva')
+    if GERAL and not SOCIOS['marcado']:
+        diag('não achei a opção de sócios: a folha saiu com todos')
+    fim(ok=True, arquivo=DESTINO, formato=FORMATO['tipo'], bytes=os.path.getsize(DESTINO), geral=GERAL, socios=SOCIOS['marcado'])
 except SystemExit:
     raise
 except Exception as e:

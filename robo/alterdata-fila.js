@@ -1685,9 +1685,12 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const inicio = '01' + p.competencia.slice(5, 7) + p.competencia.slice(0, 4);
     await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'folha ' + codigo + ' ' + p.competencia, clique: '', em: agora() } });
     const pasta = pastaVazia(pastaDoPedido(id));
-    const destino = path.join(pasta, 'Folha ' + codigo + ' ' + p.competencia + '.xls');
+    // 17/12/2026: com o "ate" depois da competência, a Folha Geral do período, só sócios (o pró-labore)
+    const geral = /^[0-9]{4}-(0[1-9]|1[0-2])$/.test(p.ate || '') && p.ate > p.competencia;
+    const ate = geral ? p.ate.slice(5, 7) + p.ate.slice(0, 4) : '';
+    const destino = path.join(pasta, (geral ? 'Folha geral socios ' + codigo + ' ' + p.competencia + ' a ' + p.ate : 'Folha ' + codigo + ' ' + p.competencia) + '.xls');
     const passos = [];
-    const r = await comPrazo('folhaDp', { codigo, inicio, destino }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
+    const r = await comPrazo('folhaDp', { codigo, inicio, destino, ate }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
     const arquivo = r.arquivo && fs.existsSync(r.arquivo) ? r.arquivo : destino;
     if (!r.ok || !fs.existsSync(arquivo)) {
       await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'a planilha não saiu').slice(0, 500), diag: Array.isArray(r.diag) ? r.diag.slice(0, 40) : [], passos, andamento: fim('erro'), fimEm: agora() });
@@ -1696,7 +1699,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const buf = fs.readFileSync(arquivo);
     const g = await banco.gravarArquivo(id, 'folha', buf, path.basename(arquivo), 'folha');
     if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
-    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: 'folha de ' + p.competencia.slice(5, 7) + '/' + p.competencia.slice(0, 4), formato: String(r.formato || '').slice(0, 60), arquivos: { folha: { status: 'pronto', nome: path.basename(arquivo), tamanho: buf.length, partes: g.partes, erro: '' } }, passos, andamento: fim('pronto'), fimEm: agora() });
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: (geral ? 'folha geral (' + (r.socios ? 'só sócios' : 'sem achar a opção de sócios') + ') de ' + p.competencia + ' a ' + p.ate : 'folha de ' + p.competencia.slice(5, 7) + '/' + p.competencia.slice(0, 4)), formato: String(r.formato || '').slice(0, 60), arquivos: { folha: { status: 'pronto', nome: path.basename(arquivo), tamanho: buf.length, partes: g.partes, erro: '' } }, passos, andamento: fim('pronto'), fimEm: agora() });
     log('Alterdata: folha', codigo, p.competencia, id);
   }
 
