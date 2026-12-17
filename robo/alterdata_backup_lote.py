@@ -522,13 +522,13 @@ try:
             # pergunta (Sim/Não): nunca Sim (inclusive "o arquivo já existe, sobrescrever?")
             apertar(w, ('Não', 'Nao', 'No', 'Cancelar'))
             falhar('o Alterdata perguntou: "' + txt + '" (' + '/'.join(nomes_b) + '); respondi Não')
-        if os.path.exists(ARQUIVO) and os.path.getsize(ARQUIVO) > 0 and not janelas(CLASSE):
-            break
+        # o arquivo gravado e parado (o tamanho igual em duas olhadas): a exportação acabou; a janela do assistente pode ficar na
+        # última página (com o Fechar), o limpar abaixo fecha
         if os.path.exists(ARQUIVO) and os.path.getsize(ARQUIVO) > 0:
-            time.sleep(1.5)   # o Alterdata ainda fecha a janela
-            if os.path.exists(ARQUIVO):
-                if not janelas(CLASSE):
-                    break
+            tam = os.path.getsize(ARQUIVO)
+            time.sleep(2)
+            if os.path.exists(ARQUIVO) and os.path.getsize(ARQUIVO) == tam:
+                break
     if not (os.path.exists(ARQUIVO) and os.path.getsize(ARQUIVO) > 0):
         falhar(com_tela('o arquivo ' + ARQUIVO + ' não apareceu', 'backup-sem-arquivo'))
     limpar()
