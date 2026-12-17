@@ -314,20 +314,41 @@ def campos_do_lote(principal, barra):
 
 
 def fechar_lote(principal):
+    """Sair do lote do pedido: o Vitor, 17/12/2026: "liberar não é fechar, ao entrar no lote você clica em liberar" e "para de
+    fechar os lotes". Por isso o robô NUNCA clica em Fechar: clica em Liberar (e responde só o que a regra dele permite)."""
     barra = barra_do_lote(principal)
     if not barra:
         return
-    if 'fechar' not in barra:
-        fim(ok=False, erro='há um lote aberto e não achei o Fechar dele')
-    clicar_em(principal, *barra['fechar'], 'Fechar o lote')
-    time.sleep(2.5)
+    if 'liberar' not in barra:
+        fim(ok=False, erro='há um lote aberto e não achei o Liberar dele (não cliquei em Fechar)')
+    clicar_em(principal, *barra['liberar'], 'Liberar o lote')
+    time.sleep(4)
+    avisos_de_ok(principal, 'ao liberar')
+    time.sleep(2)
     m, t = pergunta_na_frente(principal)
     if m:
-        # não responde sem saber o que é: fotografa, diz o texto e deixa a pergunta na tela
-        diag('ao fechar o lote, o Contábil perguntou: ' + t)
+        diag('ao liberar o lote, o Contábil perguntou: ' + t)
         fotografar('pergunta')
-        fim(ok=False, erro='ao fechar o lote o Contábil perguntou: ' + t + ' (não respondi)')
-    time.sleep(1)
+        fim(ok=False, erro='ao liberar o lote o Contábil perguntou: ' + t + ' (não respondi)')
+
+
+def lote_na_lista(w):
+    """Antes do Ok: o lote pedido tem de estar na lista da busca. Sem ele a grade mostra outros lotes e o Ok abriria um que não é do
+    pedido (foi assim que o robô entrou no SAIDAS SEM CARTAO 11/2026). Se a tela não deixar ler a grade, não dá para saber: segue."""
+    vistos = set()
+    try:
+        for e in Desktop(backend='uia').window(handle=w.handle if hasattr(w, 'handle') else w).descendants():
+            try:
+                n = (e.window_text() or '').strip()
+            except Exception:
+                continue
+            if re.match(r'^[0-9]{5}$', n) and int(n) != int(CODIGO):
+                vistos.add(n)
+    except Exception as e:
+        diag('não li a lista da busca: ' + str(e)[:100])
+        return True
+    diag('lotes que vi na lista: ' + ', '.join(sorted(vistos)[:12]))
+    return not vistos or LOTE.zfill(5) in vistos
 
 
 def abrir_lote(principal, w):
@@ -351,8 +372,7 @@ def abrir_lote(principal, w):
     diag('na tela: lote ' + cod + ' "' + nome + '"; barra: ' + ', '.join(barra))
     fotografar('lote')
     if cod != LOTE.zfill(5) or (NOME and norm(nome) != norm(NOME)):
-        fechar_lote(principal)
-        fim(ok=False, erro='o lote que abriu é o ' + (cod or '?') + ' "' + nome + '", não o ' + LOTE.zfill(5) + (' "' + NOME + '"' if NOME else '') + ' (só abri e fechei)')
+        fim(ok=False, erro='o lote que abriu é o ' + (cod or '?') + ' "' + nome + '", não o ' + LOTE.zfill(5) + (' "' + NOME + '"' if NOME else '') + ' (não fechei nem liberei: não é o lote do pedido)')
     return barra, caixa_nome
 
 
@@ -526,9 +546,15 @@ try:
         passo('o lote ' + LOTE + ' já está aberto')
         fotografar('lote')
     else:
-        fechar_lote(principal)   # outro lote que ficou aberto de antes
+        if barra:   # outro lote aberto na tela: não é do pedido, o robô não clica em Fechar nem em Liberar nele
+            fotografar('outro-lote')
+            fim(ok=False, erro='o lote ' + (cod or '?') + ' "' + nome + '" está aberto na tela e não é o do pedido; não mexi nele (feche ou libere à mão)')
         w = abrir_tela(principal)
         buscar_lote(w)
+        if not lote_na_lista(w):
+            fotografar('fora-da-lista')
+            cancelar_abrir(principal)
+            fim(ok=False, erro='o lote ' + LOTE.zfill(5) + ' não está na lista da empresa ' + CODIGO + ' (já foi apagado?); não abri nenhum outro')
         if ACAO == 'ver' and not NOME and not LIBERAR:   # só a lista
             cancelar_abrir(principal)
             fim(ok=True, visto=True)
