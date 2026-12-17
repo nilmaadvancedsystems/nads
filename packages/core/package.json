@@ -17,7 +17,8 @@
     "./usuarios": "./src/usuarios/index.ts",
     "./entregas": "./src/entregas/index.ts",
     "./tarefas": "./src/tarefas/index.ts",
-    "./reforma-tabelas": "./src/reforma/tabelas.json"
+    "./reforma-tabelas": "./src/reforma/tabelas.json",
+    "./importacao": "./src/importacao/index.ts"
   },
   "dependencies": {
     "@types/node-forge": "^1.3.14",

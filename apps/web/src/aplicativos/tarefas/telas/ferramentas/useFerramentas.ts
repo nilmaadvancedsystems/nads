@@ -10,7 +10,7 @@ import { imagemParaPdf, imagensDoPdf, miniaturasDoPdf, paginasEmJpg, textoDoPdf,
 
 const { arquivos: arq, pdf: regras } = ferramentas;
 
-export type Ferramenta = 'separar' | 'juntar' | 'paginas' | 'comprimir' | 'numerar' | 'imagens' | 'texto' | 'imagem-pdf' | 'planilha' | 'sci';
+export type Ferramenta = 'separar' | 'juntar' | 'paginas' | 'comprimir' | 'numerar' | 'imagens' | 'texto' | 'imagem-pdf' | 'planilha' | 'sci' | 'importacao';
 
 /** Os grupos da escolha da ferramenta (12/11/2026: "deixa essa seleção mais bonita"); o nads → SCI só com a novidade 'sci'. */
 export type GrupoDaFerramenta = 'Organizar' | 'Otimizar' | 'Converter';
@@ -28,6 +28,8 @@ export const FERRAMENTAS: { valor: Ferramenta; rotulo: string; grupo: GrupoDaFer
   { valor: 'planilha', rotulo: 'Planilha', grupo: 'Converter', icone: 'grade', descricao: 'Converta planilhas entre Excel (.xls, .xlsx), LibreOffice (.ods) e CSV.' },
   // nads → SCI (23/11/2026, docs/sci): só no modo desenvolvedor (novidade 'sci'), por gruposDasFerramentas
   { valor: 'sci', rotulo: 'nads → SCI', grupo: 'Converter', icone: 'upload', descricao: 'Junte as planilhas de importação do nads e baixe a planilha que o SCI importa (Lançamentos contábeis via planilha).' },
+  // o Simular importação (17/12/2026): a planilha do Alterdata ou do SCI passa pelo simulador do core (core/importacao)
+  { valor: 'importacao', rotulo: 'Simular importação', grupo: 'Converter', icone: 'fileSearch', descricao: 'Veja o que entraria no Alterdata ou no SCI antes de importar: o que entra, o que fica de fora e por quê.' },
 ];
 
 /** As ferramentas nos grupos, na ordem da lista (para os blocos da escolha). */

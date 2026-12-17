@@ -565,6 +565,8 @@ html:has(.modal-overlay:not([data-janela-escondida],[data-aba-escondida] *)){ove
 .import-box-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .file-picker{display:flex;align-items:center;gap:8px;border:1px dashed var(--border-strong);border-radius:6px;padding:8px 12px;cursor:pointer;
   background:var(--surface-2);color:var(--ink-muted);font-size:var(--fs-14);position:relative;flex:1 1 130px;min-width:110px;}
+/* dentro do .field o campo de arquivo continua o mesmo (a regra ".field label" o deixava em bloco e em negrito; 17/12/2026) */
+.field label.file-picker{display:flex;font-weight:400;margin-bottom:0;}
 .file-picker:hover{border-color:var(--accent);color:var(--accent);}
 .file-picker svg{width:16px;height:16px;flex:none;}
 .file-picker.has-file{border-style:solid;border-color:var(--success);color:var(--ink);background:var(--surface);}
