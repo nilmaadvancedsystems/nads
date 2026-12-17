@@ -4,7 +4,7 @@
 import { normalizarTexto } from '../../formatos';
 import type { ComprovanteDoLancatudo } from './comprovantes';
 
-type Dados = Pick<ComprovanteDoLancatudo, 'id' | 'data' | 'valor' | 'favorecido' | 'documento' | 'recebido'>;
+type Dados = Pick<ComprovanteDoLancatudo, 'id' | 'data' | 'valor' | 'favorecido' | 'documento' | 'recebido' | 'identificador'>;
 
 /** o que não diz quem é no nome (o mesmo do casamento) */
 const NOME_VAZIO = new Set(['ltda', 'eireli', 'epp', 'me', 'sa', 'de', 'da', 'do', 'das', 'dos', 'e', 'cia']);
@@ -25,10 +25,38 @@ function mesmaPessoa(a: Dados, b: Dados): boolean {
   return curto.every(p => longo.some(q => mesmaPalavra(p, q)));
 }
 
-/** O mesmo pagamento: o mesmo valor e sentido, a data igual ou a 1 dia (o agendado e o efetivado), e a mesma pessoa. */
+/**
+ * O identificador dos dois (17/12/2026, o laboratório): true = o mesmo pagamento, false = outro, null = não dá para saber (falta
+ * em um, ou são de tipos diferentes: o NSU de um e a autenticação do outro). O código de barras, o ID do Pix e a autenticação do
+ * escaneado podem ter até dois caracteres trocados pelo OCR ou vir cortados (o começo do outro, 8+); os de dois pagamentos
+ * diferentes mudam mais que isso (são aleatórios, e no código de barras os dígitos verificadores mudam junto). O NSU e o número
+ * da operação são sequenciais (dois pagamentos seguidos diferem num dígito): só iguais.
+ */
+function mesmoIdentificador(a: string | undefined, b: string | undefined): boolean | null {
+  if (!a || !b) return null;
+  const [ta, va] = [a.slice(0, a.indexOf(':')), a.slice(a.indexOf(':') + 1)];
+  const [tb, vb] = [b.slice(0, b.indexOf(':')), b.slice(b.indexOf(':') + 1)];
+  if (ta !== tb) return null;
+  if (ta === 'nsu' || ta === 'operacao') return va === vb;
+  const [curto, longo] = va.length <= vb.length ? [va, vb] : [vb, va];
+  if (curto.length >= 8 && longo.startsWith(curto)) return true;
+  if (va.length !== vb.length) return false;
+  let dif = 0;
+  for (let i = 0; i < va.length; i++) if (va[i] !== vb[i]) dif++;
+  return dif <= 2;
+}
+
+/**
+ * O mesmo pagamento: o mesmo valor e sentido, a data igual ou a 1 dia (o agendado e o efetivado), e a mesma pessoa.
+ * 17/12/2026 (o laboratório): o identificador (o código de barras, o NSU…) manda quando os dois têm o do mesmo tipo: duas guias
+ * sem favorecido, de mesmo valor e dia, com códigos diferentes, são dois pagamentos; o mesmo código é o mesmo pagamento,
+ * mesmo com o nome estragado pelo OCR num deles.
+ */
 export function mesmoPagamento(a: Dados, b: Dados): boolean {
   if (a.id === b.id || !a.valor || a.valor !== b.valor || !!a.recebido !== !!b.recebido) return false;
   if (!a.data || !b.data || dias(a.data, b.data) > 1) return false;
+  const id = mesmoIdentificador(a.identificador, b.identificador);
+  if (id !== null) return id;
   return mesmaPessoa(a, b);
 }
 

@@ -17,6 +17,6 @@ export {
 export { linhasParaExportar, lancamentoDaLinha, lancamentosDaLinha, lancamentosParaImportar, planilhaDaConferencia, linhasDaConferencia, quantidadeNaConferencia, ROTULO_DA_SITUACAO_NA_CONFERENCIA, planilhaDasBaixas, quantasBaixas, nomeDoArquivoDoLancatudo, TIPO_XLSX } from './regras/exportacao';
 export { linhasDoPlano, linhasVisiveisDoPlano, gruposFechadosNoInicio, type LinhaDoPlano } from './regras/plano';
 export { razaoDaContaDoServidor, comRazaoDoServidor } from './regras/razaoDoServidor';
-export { textoEmLinhas, lerComprovante, casarComprovantes, textoParaAsRegras, textoParaAprender, type ComprovanteDoLancatudo, type ComprovanteLido, type TipoDeComprovante } from './regras/comprovantes';
+export { textoEmLinhas, lerComprovante, repartirComprovantes, identificadorDoComprovante, casarComprovantes, textoParaAsRegras, textoParaAprender, type ComprovanteDoLancatudo, type ComprovanteLido, type TipoDeComprovante } from './regras/comprovantes';
 export { configDoDocumento, mesDoDocumento, documentoDaConfig, documentoDoMes, idDaChave } from './regras/documento';
 export { comprovantesRepetidos, mesmoPagamento } from './regras/repetidos';

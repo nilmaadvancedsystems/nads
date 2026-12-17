@@ -226,7 +226,7 @@ export function adicionarComprovantes(m: MesDoLancatudo, banco: string, novos: r
   // dois arquivos do Drive diferentes nunca são o mesmo, ainda que o nome, o valor e o dia batam (17/12/2026);
   // o nome com valor e data só vale quando falta o driveId (o mesmo arquivo enviado duas vezes do computador)
   const igual = (a: ComprovanteDoLancatudo, b: ComprovanteDoLancatudo) => {
-    if (a.pagina !== b.pagina) return false;
+    if (a.pagina !== b.pagina || a.parte !== b.parte) return false; // 17/12/2026: a parte, senão o 2º comprovante da mesma página sumia
     if (a.driveId && b.driveId) return a.driveId === b.driveId;
     return a.nome === b.nome && a.valor === b.valor && a.data === b.data;
   };

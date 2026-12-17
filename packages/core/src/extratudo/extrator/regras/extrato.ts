@@ -790,6 +790,77 @@ function soAContaDoUnificado(todas: Linha[][]): Linha[][] {
   }));
 }
 
+/**
+ * O "Extrato Consolidado" do BNB pelo Internet Banking com movimento na conta corrente (17/12/2026, laboratório da 413): várias
+ * contas e fundos num PDF, e a conta com movimento traz o "> DEMONSTRATIVO DA MOVIMENTACAO DE CONTA CORRENTE", com o dia sem o
+ * mês ("3"), o sinal depois do valor ("105,00-") e o mês só no "Mês: Novembro/2026". O leitor genérico não achava nada.
+ */
+export function ehBnbConsolidado(texto: string): boolean {
+  const t = normalizarTexto(texto);
+  return /\binternet banking bnb\b/.test(t) && /\bextrato consolidado\b/.test(t) && /\bdemonstrativo da movimentacao de conta corrente\b/.test(t);
+}
+
+/** o valor do BNB: com o sinal depois ("105,00-") */
+const RE_VALOR_DO_BNB = /^(?:\d{1,3}(?:\.\d{3})*|\d{4,}),\d{2}-?$/;
+
+/**
+ * Só as linhas dos demonstrativos da conta corrente: o dia abre a linha (ou vale o de cima), o penúltimo número é o valor e o
+ * último o saldo; o sinal confere com a diferença dos saldos. Os fundos, o CDB e o resumo das contas ficam de fora.
+ */
+function lancamentosDoBnbConsolidado(todas: Linha[][], texto: string): { lancamentos: Lancamento[]; pagina: number[]; saldosDoDia: Map<string, number>; saldoAnteriorConferido: number | null } {
+  const lancamentos: Lancamento[] = [], pagina: number[] = [];
+  const saldosDoDia = new Map<string, number>();
+  const ref = normalizarTexto(texto).match(new RegExp('\\bmes (' + MESES_POR_EXTENSO.join('|') + ') (\\d{4})\\b'));
+  if (!ref) return { lancamentos, pagina, saldosDoDia, saldoAnteriorConferido: null };
+  const mes = String(MESES_POR_EXTENSO.indexOf(ref[1]) + 1).padStart(2, '0'), ano = ref[2];
+  const anteriores: number[] = [];
+  let dentro = false, xHist: number | null = null, dia: number | null = null, saldo: number | null = null;
+  let ultimo: Lancamento | null = null, antes = '';
+  for (const [nPagina, linhas] of todas.entries()) {
+    for (const l of linhas) {
+      const n = normalizarTexto(l.texto);
+      if (/^demonstrativo da movimentacao de conta corrente\b/.test(n)) { dentro = true; xHist = null; dia = null; saldo = null; ultimo = null; antes = ''; continue; }
+      if (!dentro) continue;
+      // a seção seguinte ("> CONTA CORRENTE", "> APLICACOES…", "***NAO HOUVE…", "< RESUMO…") fecha o demonstrativo
+      if (/^\s*(>|<|\*\*\*)/.test(l.texto)) { dentro = false; continue; }
+      // o cabeçalho e o rodapé de cada página, e o traço da tabela
+      if (!n || /\binternet banking bnb\b/.test(n) || /^https? /.test(n)) continue;
+      if (/^dia historico\b/.test(n)) { xHist = l.tokens.find(k => normalizarTexto(k.s) === 'historico')?.x ?? xHist; continue; }
+      const valores = l.tokens.filter(k => RE_VALOR_DO_BNB.test(k.s));
+      if (/^saldo (anterior|do dia)\b/.test(n)) {
+        const s = valores.length ? centavos(valores[valores.length - 1].s) : null;
+        if (s != null) { saldo = s; if (/^saldo anterior/.test(n)) anteriores.push(s); }
+        continue;
+      }
+      let tokens = l.tokens.filter(k => !valores.includes(k));
+      const primeiro = tokens[0];
+      if (primeiro && /^\d{1,2}$/.test(primeiro.s) && tokens.length > 1 && (xHist == null || primeiro.x2 <= xHist + 1)) { dia = Number(primeiro.s); tokens = tokens.slice(1); }
+      const hist = tokens.map(k => k.s).join(' ').replace(/\s+/g, ' ').trim();
+      if (!valores.length) {
+        // o histórico em mais de uma linha: o que vem antes do 1º valor abre ele; depois, é do de cima
+        if (hist && ultimo) ultimo.historico = (ultimo.historico + ' ' + hist).trim();
+        else if (hist) antes = (antes ? antes + ' ' : '') + hist;
+        continue;
+      }
+      if (dia == null || dia < 1 || dia > 31) continue;
+      const lido = centavos(valores.length > 1 ? valores[valores.length - 2].s : valores[0].s);
+      if (lido == null || lido === 0) continue;
+      const saldoDaLinha = valores.length > 1 ? centavos(valores[valores.length - 1].s) : null;
+      let c = lido;
+      if (saldoDaLinha != null && saldo != null && Math.abs(saldoDaLinha - saldo) === Math.abs(lido)) c = saldoDaLinha - saldo;
+      saldo = saldoDaLinha ?? (saldo != null ? saldo + c : null);
+      const data = ano + '-' + mes + '-' + String(dia).padStart(2, '0');
+      if (saldoDaLinha != null) saldosDoDia.set(data, saldoDaLinha);
+      ultimo = { data, valor: c, historico: (antes ? antes + ' ' + hist : hist).trim() || '(sem histórico)' };
+      antes = '';
+      lancamentos.push(ultimo);
+      pagina.push(nPagina);
+    }
+  }
+  // (com mais de uma conta com movimento, o saldo anterior não é de uma conta só)
+  return { lancamentos, pagina, saldosDoDia, saldoAnteriorConferido: anteriores.length === 1 ? anteriores[0] : null };
+}
+
 function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: number): { lancamentos: Lancamento[]; pagina: number[]; saldosDoDia?: Map<string, number>; saldoAnteriorPelaLinha?: number | null; saldoAnteriorConferido?: number | null; conferenciaPeloSaldo?: ConferenciaPeloSaldo | null } {
   const saldosDoDia = new Map<string, number>();
   let ultimaDataDeValor: string | null = null;
@@ -804,6 +875,8 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
     if (ehExtratoDaCaixa(texto)) return lancamentosDaCaixa(todas, anoDoTexto(texto, anoPadrao));
     if (ehCaixaDoApp(texto)) return lancamentosDaCaixaDoApp(todas, anoDoTexto(texto, anoPadrao));
     if (ehCaixaDataEfetiva(texto)) { const lido = lancamentosDaCaixaDataEfetiva(paginas, anoDoTexto(texto, anoPadrao)); if (lido.lancamentos.length) return lido; }
+    // o Extrato Consolidado do BNB com movimento (17/12/2026); sem lançamento, segue o genérico (e o sem movimento)
+    if (ehBnbConsolidado(texto)) { const lido = lancamentosDoBnbConsolidado(todas, texto); if (lido.lancamentos.length) return lido; }
     // o valor que o OCR estragou volta pela diferença dos saldos, antes da leitura (07/12/2026)
     if (ehCaixaPorPeriodo(texto)) conferenciaDaCaixa = consertarCaixaPeloSaldo(todas, anoDoTexto(texto, anoPadrao));
   }
@@ -870,6 +943,20 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
   // na 49: agosto e setembro não fechavam com o saldo do banco no dia 1º)
   const infinitePay = /\bcloudwalk\b|\binfinitepay\b/.test(normalizarTexto(textoTodo));
   const sinalEscrito = ehPagBank(textoTodo) || ehItauPorPeriodo(textoTodo) || itauMensal || inter;
+  // o Bradesco "Extrato Consolidado / Por Período" repete o cabeçalho (título, empresa | CNPJ, usuário, data da operação,
+  // "Folha N/M") no alto de toda página; da 2ª em diante não há o título da tabela embaixo, e ele ia inteiro para o histórico
+  // do 1º lançamento da página (17/12/2026, laboratório da 174 e da 380)
+  const bradescoPorPeriodo = lado === 'banco' && /\bextrato consolidado por periodo\b/.test(normalizarTexto(textoTodo));
+  const cabecalhoDoBradesco = (l: Linha) => {
+    if (l.tokens.some(k => RE_VALOR.test(k.s))) return false;
+    const n = normalizarTexto(l.texto);
+    return /^extrato consolidado por periodo$/.test(n) || /\|\s*cnpj:/i.test(l.texto) || /^nome do usuario\b/.test(n) || /^data da operacao\b/.test(n) || /^folha \d+ \d+$/.test(n);
+  };
+  // o BB "Extrato de Conta Corrente" (o título da tabela "Dia Lote Documento Histórico Valor", sem coluna Saldo)
+  const bbContaCorrente = lado === 'banco' && /\bextrato de conta corrente\b/.test(normalizarTexto(textoTodo)) && /\bdia lote documento historico valor\b/.test(normalizarTexto(textoTodo));
+  // o último lançamento da página de cima: no Bradesco e no BB "Extrato de Conta Corrente", o fim do favorecido dele ("LTDA") pode
+  // cair no alto da página seguinte (17/12/2026)
+  let ultimoDaPaginaDeCima: Lancamento | null = null;
   const caixaPorPeriodo = lado === 'banco' && ehCaixaPorPeriodo(textoTodo);
   let xValorDaCaixa: number | null = null;
   // a conferência pelo saldo (10/11/2026), em todo banco: o saldo de antes mais cada lançamento tem de dar o saldo impresso. Fora
@@ -907,10 +994,16 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
     // Bradesco também) — decidido quando chega a próxima linha com valor
     let perto: { texto: string; y: number }[] = [];
     const juntarPerto = () => { if (ultimo) for (const p of perto) ultimo.historico = (ultimo.historico + ' ' + p.texto).trim(); perto = []; };
+    // a altura da linha só com a data (o BB "Extrato de Conta Corrente": o tipo do lançamento vem 5 pontos acima dela e o valor 5
+    // abaixo; 17/12/2026, laboratório da 495: o tipo ia para o lançamento de cima e o histórico saía trocado em 2/3 das linhas)
+    let dataSozinhaY: number | null = null;
+    // o texto no alto da página do Bradesco por período, antes do 1º valor: o que fica longe do valor é do último da página de cima
+    let topo: { texto: string; y: number }[] = [];
 
     for (const [iLinha, l] of linhas.entries()) {
       const t = l.tokens.slice();
       if (!t.length || noFim) continue;
+      if (bradescoPorPeriodo && cabecalhoDoBradesco(l)) continue;
       if (antesDoTitulo && RE_TITULO_DO_INFINITEPAY.test(normalizarTexto(l.texto))) antesDoTitulo = false;
       if (entre && col) consertarValoresDoOcr(t, col);
       for (let i = 0; i < t.length; i++) if (naColunaValor(t[i])) t[i] = { ...t[i], s: valorSemLetraDoOcr(t[i].s) };
@@ -1002,14 +1095,32 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
       if (!valores.length) {
         // o título da tabela: o que veio antes dele na página (o cabeçalho do PDF: "Extrato de conta corrente Emitido em… Página 67",
         // o nome e o CNPJ do cliente) não é histórico de ninguém, e ia para o 1º lançamento da página
-        if (!data && colunas([l])) { solta = null; soltaY = null; continue; }
+        // (o título do BB "Extrato de Conta Corrente" não tem coluna Saldo: o cabeçalho da página 2 em diante ia para o 1º
+        // lançamento dela; 17/12/2026)
+        if (!data && (colunas([l]) || (bbContaCorrente && /^dia lote documento historico valor$/.test(normalizarTexto(l.texto))))) { solta = null; soltaY = null; topo = []; continue; }
+        if (data && !hist) dataSozinhaY = l.y;
+        else if (data) dataSozinhaY = null;
         if (hist && !RE_SALDO.test(hist) && !/^(data|dt\.?)\b/i.test(hist) && hist.length <= 90) {
           const acima = perto.length ? perto[perto.length - 1].y : ultimaY;
-          if (data) { juntarPerto(); solta = hist; soltaY = l.y; }
+          if ((bradescoPorPeriodo || bbContaCorrente) && !data && !ultimo && ultimoDaPaginaDeCima && !solta) topo.push({ texto: hist, y: l.y });
+          else if (data) { juntarPerto(); const doTopo = topo.map(p => p.texto).join(' '); topo = []; solta = (doTopo ? doTopo + ' ' : '') + hist; soltaY = l.y; }
           else if (ultimo && acima != null && Math.abs(acima - l.y) < 16 && !solta) perto.push({ texto: hist, y: l.y });
           else { juntarPerto(); solta = (solta ? solta + ' ' : '') + hist; soltaY = l.y; }
         }
         continue;
+      }
+      // a linha só com a data logo acima desta (menos de 9 pontos) é deste lançamento: o texto acima dela está tão perto deste
+      // quanto da data (o BB "Extrato de Conta Corrente": tipo, data e valor a 5,24 pontos um do outro; 17/12/2026)
+      const yDaData = dataSozinhaY != null && dataSozinhaY > l.y && dataSozinhaY - l.y < 9 ? dataSozinhaY : null;
+      const longeDeste = (y: number) => Math.min(Math.abs(y - l.y), yDaData != null && y >= yDaData ? y - yDaData : Infinity);
+      // o alto da página: a linha a 9 pontos ou mais deste valor (ou da data dele) é o fim do favorecido do último lançamento da
+      // página de cima ("LTDA"); a que está colada (o tipo, 4,4 pontos acima no Bradesco) abre este (17/12/2026, laboratório da 380)
+      if (topo.length) {
+        for (const p of topo) {
+          if (ultimoDaPaginaDeCima && !solta && longeDeste(p.y) >= 9) ultimoDaPaginaDeCima.historico = (ultimoDaPaginaDeCima.historico + ' ' + p.texto).trim();
+          else { solta = (solta ? solta + ' ' : '') + p.texto; soltaY = p.y; }
+        }
+        topo = [];
       }
       // (no Unificado, a linha só com o número da coluna Saldo fecha o dia: não é lançamento)
       if (unificado && col && !hist && valores.every(x => colunaDoNumero(x.x2, col as Colunas) === 'saldo')) {
@@ -1035,7 +1146,7 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
         // o texto entre o último lançamento do dia e o saldo é dele (o Sicoob do SISBR: "Pagto de Simples Nacional" embaixo
         // do DB.CONV.TR FD-RFB; Vitor, 26/10/2026)
         if (solta && ultimo) ultimo.historico = (ultimo.historico + ' ' + solta).trim();
-        solta = null; continue;
+        solta = null; dataSozinhaY = null; continue;
       }
       if (!dataAtual) continue;
       // na Caixa por período, o número fora da coluna Valor é o saldo: sem valor legível, o lançamento não entra (e aparece
@@ -1166,7 +1277,7 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
       // a 11,82 do seu lançamento e a 11,81 do de baixo ia para o de baixo, e o histórico juntava pedaços das duas linhas)
       let antes = '';
       for (const p of perto) {
-        if (!antes && ultimo && ultimaY != null && Math.abs(ultimaY - p.y) <= Math.abs(p.y - l.y) + EMPATE_NA_ALTURA) { ultimo.historico = (ultimo.historico + ' ' + p.texto).trim(); ultimaY = p.y; }
+        if (!antes && ultimo && ultimaY != null && Math.abs(ultimaY - p.y) <= longeDeste(p.y) + EMPATE_NA_ALTURA) { ultimo.historico = (ultimo.historico + ' ' + p.texto).trim(); ultimaY = p.y; }
         else antes = (antes ? antes + ' ' : '') + p.texto;
       }
       perto = [];
@@ -1175,13 +1286,14 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
       // linha e é do lançamento de cima) e mais perto dela que do lançamento de cima abre este: o Stone
       // põe o nome do Pix 6 pontos acima do valor e o tipo ("Entrada") na linha dele (Vitor, 26/10/2026: o nome ia para a
       // tarifa de cima, e o mesmo lançamento saía com histórico diferente em cada PDF)
-      const desteLado = solta != null && soltaY != null && Math.abs(soltaY - l.y) < 9
-        && (!ultimo || ultimaY == null || Math.abs(soltaY - l.y) < Math.abs(ultimaY - soltaY));
+      const desteLado = solta != null && soltaY != null && longeDeste(soltaY) < 9
+        && (!ultimo || ultimaY == null || longeDeste(soltaY) < Math.abs(ultimaY - soltaY));
       if (!h && solta) { h = solta; solta = null; }
       else if (solta && desteLado) { h = (solta + ' ' + h).trim(); solta = null; }
       else if (solta && ultimo) { ultimo.historico = (ultimo.historico + ' ' + solta).trim(); solta = null; }
       else solta = null;
       soltaY = null;
+      dataSozinhaY = null;
       // o BB "Consultas": vale a Dt. movimento (a 2ª data), quando a linha tem (Vitor, 09/10/2026: "nesse layout, siga a
       // Dt. movimento") — menos no extrato do mês da Dt. balancete, quando a Dt. movimento cai no mês seguinte: aí fica na
       // Dt. balancete (Vitor, 02/12/2026, a "Devolução Juros-Lim Esp" de balancete 30/04 e movimento 04/05, que o razão traz em
@@ -1204,6 +1316,8 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
       paginaDe.push(nPagina);
     }
     juntarPerto();
+    // (a página sem lançamento não muda quem é o último)
+    if (ultimo) ultimoDaPaginaDeCima = ultimo;
   }
   // o saldo antes do primeiro lançamento pela coluna Saldo, quando o extrato não imprime a linha do saldo anterior (o Stone;
   // Vitor, 26/10/2026): o saldo da linha do lançamento mais antigo menos o valor dele

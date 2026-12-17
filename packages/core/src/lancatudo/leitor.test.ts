@@ -107,7 +107,8 @@ describe('o leitor nos modelos dos bancos (17/12/2026)', () => {
     expect(lerComprovante(BB_TITULOS)).toEqual({ data: '2026-11-23', valor: 43725, favorecido: 'FORNECEDOR EXEMPLO LTDA', documento: '22333444000155', tipo: 'boleto' });
   });
   it('guia no BB por convênio: sem CPF/CNPJ do código de barras; a da Fazenda estadual também é guia', () => {
-    expect(lerComprovante(bbConvenio('RFB-DARF CODIGO DE BARRAS'))).toEqual({ data: '2026-07-31', valor: 123456, favorecido: '', documento: '', tipo: 'guia' });
+    // 17/12/2026 (o laboratório): o convênio é o favorecido (as regras do cliente usam "Convenio RFB-DARF")
+    expect(lerComprovante(bbConvenio('RFB-DARF CODIGO DE BARRAS'))).toEqual({ data: '2026-07-31', valor: 123456, favorecido: 'CONVENIO RFB-DARF', documento: '', tipo: 'guia' });
     expect(lerComprovante(bbConvenio('SECRET. FAZENDA MG'))).toMatchObject({ documento: '', tipo: 'guia' });
   });
   it('transferência BB: "TRANSFERIDO PARA:" e o nome depois do "CLIENTE:"', () => {

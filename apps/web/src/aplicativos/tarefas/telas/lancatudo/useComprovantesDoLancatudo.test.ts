@@ -1,6 +1,6 @@
 // 17/12/2026: a lista do Drive em ordem natural e a gravação aos poucos dos comprovantes importados
 import { describe, expect, it } from 'vitest';
-import { gravadorAosPoucos, porNomeNatural, rotuloDoMes } from './useComprovantesDoLancatudo';
+import { foraDoMes, gravadorAosPoucos, porNomeNatural, porQueNaoLeu, rotuloDoMes } from './useComprovantesDoLancatudo';
 
 // 17/12/2026: a janela do Drive mostrava "Agosto De 2026"
 describe('rotuloDoMes', () => {
@@ -66,4 +66,26 @@ describe('gravadorAosPoucos', () => {
     await g.fim();
     expect(gravacoes).toEqual([[1]]);
   });
+});
+
+// 17/12/2026 (o laboratório, 363-S1): 36 comprovantes de janeiro e fevereiro entraram em março sem aviso
+describe('foraDoMes', () => {
+  const c = (nome: string, data: string) => ({ nome, data });
+  it('avisa os de fora do mês, por arquivo, com as datas', () => {
+    const r = foraDoMes([c('a.pdf', '2026-01-10'), c('a.pdf', '2026-02-20'), c('b.pdf', '2026-02-10'), c('c.pdf', '2026-03-10')], '2026-03');
+    expect(r).toEqual([{ nome: 'a.pdf', quantos: 2, de: '2026-01-10', ate: '2026-02-20' }, { nome: 'b.pdf', quantos: 1, de: '2026-02-10', ate: '2026-02-10' }]);
+  });
+  it('a folga de 3 dias do casamento não gera aviso (31/01 pode casar com 02/02)', () => {
+    expect(foraDoMes([c('a.pdf', '2026-02-26'), c('b.pdf', '2026-04-03')], '2026-03')).toEqual([]);
+    expect(foraDoMes([c('a.pdf', '2026-02-25'), c('b.pdf', '2026-04-04')], '2026-03').map(g => g.nome)).toEqual(['a.pdf', 'b.pdf']);
+  });
+  it('sem data lida, nada a dizer', () => { expect(foraDoMes([c('a.pdf', '')], '2026-03')).toEqual([]); });
+});
+
+describe('porQueNaoLeu', () => {
+  it('Pix rejeitado tem mensagem própria', () => {
+    expect(porQueNaoLeu('COMPROVANTE PIX REJEITADO Valor 10,00')).toMatch(/rejeitado/i);
+    expect(porQueNaoLeu('PIX NAO EFETUADO')).toMatch(/não efetuado/);
+  });
+  it('o resto continua "não achei o valor"', () => { expect(porQueNaoLeu('qualquer texto')).toMatch(/Não achei o valor/); });
 });

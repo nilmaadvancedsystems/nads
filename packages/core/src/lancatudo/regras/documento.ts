@@ -135,6 +135,9 @@ function comprovanteDoDocumento(v: unknown): ComprovanteDoLancatudo | null {
   if (txt(v.linha)) c.linha = txt(v.linha);
   // a página do PDF com vários comprovantes e os juros, a multa e o desconto lidos (16/12/2026): ficavam de fora ao ler do banco
   if (num(v.pagina)) c.pagina = num(v.pagina);
+  // 17/12/2026: a parte (o comprovante da página que traz mais de um; 0 vale) e o identificador (os repetidos perdiam depois de recarregar)
+  if (typeof v.parte === 'number' && Number.isFinite(v.parte) && v.parte >= 0) c.parte = v.parte;
+  if (txt(v.identificador)) c.identificador = txt(v.identificador);
   for (const k of ['juros', 'multa', 'desconto'] as const) if (num(v[k])) c[k] = num(v[k]);
   return c;
 }

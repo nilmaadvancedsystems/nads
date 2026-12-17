@@ -318,6 +318,13 @@ describe('o que o leitor aceitava e não pode perder', () => {
   it.each([['-.50', -50], ['.50', 50], ['+.50', 50], ['-1234.56', -123456], ['1.234,56', 123456]])('OFX %s', (v, c) => {
     expect(lancamentosDoOfx(ofx(v)).map(l => l.valor)).toEqual([c]);
   });
+  it('OFX: saldo de data depois do fim do período não vira saldo anterior (17/12/2026)', () => {
+    const t = (dtend: string, asof: string) => '<OFX><BANKTRANLIST><DTSTART>20260201<DTEND>' + dtend + '<STMTTRN><DTPOSTED>20260210<TRNAMT>-10.00<MEMO>X</STMTTRN></BANKTRANLIST><LEDGERBAL><BALAMT>100.00<DTASOF>' + asof + '</LEDGERBAL></OFX>';
+    expect(saldoAnteriorDoOfx(t('20260228', '20260303'), lancamentosDoOfx(t('20260228', '20260303')))).toBeNull();
+    expect(saldoAnteriorDoOfx(t('20260228', '20260228'), lancamentosDoOfx(t('20260228', '20260228')))).toBe(11000);
+    const sem = '<OFX><STMTTRN><DTPOSTED>20260210<TRNAMT>-10.00<MEMO>X</STMTTRN><LEDGERBAL><BALAMT>100.00<DTASOF>20260303</LEDGERBAL></OFX>';
+    expect(saldoAnteriorDoOfx(sem, lancamentosDoOfx(sem))).toBeNull();
+  });
   it('OFX: o saldo sem o zero na frente', () => {
     expect(saldoAnteriorDoOfx('<OFX><LEDGERBAL><BALAMT>.50</LEDGERBAL>', [])).toBe(50);
   });

@@ -28,7 +28,7 @@ export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; ir
     const l = vm.linhaDoComprovante(id);
     if (l && !vm.linhaDoComprovante(principal) && !linhaDoRepetido.has(principal)) linhaDoRepetido.set(principal, { linha: l, repetido: porId.get(id)! });
   }
-  const ondeEsta = (x: (typeof lista)[number]) => x.nome + (x.pagina ? ' · página ' + x.pagina : '');
+  const ondeEsta = (x: (typeof lista)[number]) => x.nome + (x.pagina ? ' · página ' + x.pagina : '') + (x.parte !== undefined ? ' · ' + (x.parte + 1) + 'º da página' : ''); // 17/12/2026: a página com dois comprovantes
   const semLinha = lista.filter(x => !vm.linhaDoComprovante(x.id) && !repetidos.has(x.id)).length;
   // a linha do extrato em texto; o seletor só aparece no "trocar" (16/12/2026: o "Automático: …" cortado poluía a tabela)
   const [trocando, setTrocando] = useState<string | null>(null);

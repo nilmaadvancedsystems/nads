@@ -13,7 +13,7 @@ import { normalizarTexto } from '../../formatos';
 import type { ConfigDoLancatudo, DecisaoDaLinha, LinhaDoRegistro, OrigemDaConta, SituacaoDaLinha, TotaisDoRegistro } from '../tipos';
 import { idDaChave } from './documento';
 import { problemaDasPartidas } from './partidas';
-import { chaveLembrada, ehDaAplicacaoAutomatica, historicoLimpo, historicoPelaRegra, regraDaLinha } from './motor';
+import { chaveLembrada, ehDaAplicacaoAutomatica, historicoLimpo, historicoPelaRegra, regraDaLinha, semOPagador } from './motor';
 
 /** O que o Extrator tem de um banco para o mês. */
 export interface DadosDoBanco {
@@ -93,6 +93,11 @@ export interface EntradaDoRegistro {
   comprovantes?: readonly ComprovanteDoLancatudo[];
   /** o CNPJ da própria empresa (17/12/2026): no histórico, nunca é o favorecido da chave aprendida */
   cnpjDaEmpresa?: string;
+  /**
+   * a razão social da própria empresa (17/12/2026, 292-S2): a regra de favorecido com o nome dela perde das outras, e o nome
+   * dela sai do texto das regras mesmo sem o "Transferência Pix" na frente. Sem ela, só o CNPJ serve de âncora.
+   */
+  razaoDaEmpresa?: string;
 }
 
 /** O que está errado na conta, pelo plano (null = nada). */
@@ -108,6 +113,7 @@ export function problemaDaConta(conta: string, plano: readonly ContaDoPlano[] | 
 export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
   const { dados, config, decisoes, plano } = p;
   const porCodigo = new Map((plano || []).map(c => [c.codigo, c]));
+  const propria = { cnpj: p.cnpjDaEmpresa, razaoSocial: p.razaoDaEmpresa };
   const chaves = chavesDasLinhas(dados.extrato);
   const casados = p.comprovantes?.length ? casarComprovantes(dados.extrato.map((l, i) => ({ chave: chaves[i], data: l.data, valor: l.valor, historico: l.historico })), p.comprovantes) : new Map<string, ComprovanteDoLancatudo>();
 
@@ -127,8 +133,11 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
     const comp = casados.get(chaves[i]);
     // as regras olham também o nome e o CPF/CNPJ do comprovante; o histórico do lançamento continua o do banco. A da
     // aplicação automática olha só o histórico do banco: "APLIC SERVICOS LTDA" no comprovante não é aplicação (17/12/2026)
-    const r = (comp ? regraDaLinha(config.regras.filter(x => !ehDaAplicacaoAutomatica(x)), { ...l, historico: textoParaAsRegras(l.historico, comp) }, p.banco) : null)
-      || regraDaLinha(config.regras, l, p.banco);
+    // sem o bloco do pagador (a própria empresa) no texto das regras, e a regra da própria empresa abaixo das outras (292-S2,
+    // 17/12/2026)
+    const lr = { ...l, historico: semOPagador(l.historico, p.cnpjDaEmpresa, p.razaoDaEmpresa) };
+    const r = (comp ? regraDaLinha(config.regras.filter(x => !ehDaAplicacaoAutomatica(x)), { ...lr, historico: textoParaAsRegras(lr.historico, comp) }, p.banco, propria) : null)
+      || regraDaLinha(config.regras, lr, p.banco, propria);
     // a pessoa trocou (ou tirou) a conta da regra: o histórico e o código do histórico da regra não valem mais, volta o do
     // banco (17/12/2026: o IOF corrigido saía com "Aplicação financeira"); com a mesma conta da regra, continuam
     const rh = d && d.conta !== undefined && d.conta !== r?.conta ? null : r;

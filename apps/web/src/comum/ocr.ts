@@ -6,6 +6,7 @@
 import type { extrator } from '@nads/core';
 import workerDoPdf from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 import { pretoEBrancoNosPixels, type PedidoDoDesenho, type RespostaDoDesenho } from './desenhoDaPagina';
+import { limiteDeOtsu } from './limiteDeOtsu';
 
 type Item = extrator.ItemDeTexto;
 /** a escala do desenho do PDF: 3 = ~216 dpi (Vitor, 14/10/2026: a 2 o BNB escaneado perdia linhas e trocava letras) */
@@ -54,10 +55,19 @@ async function itensDaImagem(img: HTMLCanvasElement | Blob, alturaPx: number, es
   return itens;
 }
 
+/**
+ * O limite do preto e branco: um número, 'otsu' (o corte pelo histograma da página) ou 'nenhum' (a imagem como veio; o Tesseract
+ * faz a própria binarização). 17/12/2026: o comprovante escaneado do BB tem o texto cinza claro e o 175 fixo o apagava; no
+ * laboratório, em 2 empresas, o 'nenhum' leu melhor que o 'otsu' e que o 175 (no BB da 413 o Otsu leu 10 de 11, mas com o valor
+ * e o ano trocados em vários). O padrão continua 175, para o extrato zebrado.
+ */
+export type LimiteDoPreto = number | 'otsu' | 'nenhum';
+
 /** A página em preto e branco: o cinza claro do fundo vira branco e o texto fica preto (o OCR erra menos). */
-function pretoEBranco(ctx: CanvasRenderingContext2D, w: number, h: number) {
+function pretoEBranco(ctx: CanvasRenderingContext2D, w: number, h: number, limite: LimiteDoPreto = LIMITE_DO_PRETO) {
+  if (limite === 'nenhum') return;
   const img = ctx.getImageData(0, 0, w, h);
-  pretoEBrancoNosPixels(img.data, LIMITE_DO_PRETO);
+  pretoEBrancoNosPixels(img.data, limite === 'otsu' ? limiteDeOtsu(img.data, LIMITE_DO_PRETO) : limite);
   ctx.putImageData(img, 0, 0);
 }
 
@@ -85,7 +95,7 @@ function desenhoForaDaTela(): { fazer(p: Omit<PedidoDoDesenho, 'id'>): Promise<R
 
 
 /** O OCR do arquivo: uma lista de pedaços por página (o formato do extrator.ItemDeTexto). aoAndar: as páginas já lidas (as Ferramentas mostram o andamento). */
-export async function ocrDoArquivo(bytes: Uint8Array, tipo: 'pdf' | 'imagem', aoAndar?: (feitas: number, total: number) => void): Promise<Item[][]> {
+export async function ocrDoArquivo(bytes: Uint8Array, tipo: 'pdf' | 'imagem', aoAndar?: (feitas: number, total: number) => void, limite: LimiteDoPreto = LIMITE_DO_PRETO): Promise<Item[][]> {
   if (tipo === 'imagem') {
     aoAndar?.(0, 1);
     // a foto também em preto e branco (o OCR erra menos)
@@ -96,7 +106,7 @@ export async function ocrDoArquivo(bytes: Uint8Array, tipo: 'pdf' | 'imagem', ao
     if (!ctx) throw new Error('o navegador não desenhou a imagem');
     ctx.drawImage(bmp, 0, 0);
     bmp.close();
-    pretoEBranco(ctx, canvas.width, canvas.height);
+    pretoEBranco(ctx, canvas.width, canvas.height, limite);
     const itens = await itensDaImagem(canvas, canvas.height, canvas.width / LARGURA_A4);
     canvas.width = canvas.height = 0;
     aoAndar?.(1, 1);
@@ -122,7 +132,7 @@ export async function ocrDoArquivo(bytes: Uint8Array, tipo: 'pdf' | 'imagem', ao
       // intent 'print': sem o requestAnimationFrame, que para quando a aba fica escondida (a pessoa troca de aba e o OCR
       // continuava parado)
       await pagina.render({ canvas, canvasContext: ctx, viewport: vista, intent: 'print' }).promise;
-      pretoEBranco(ctx, canvas.width, canvas.height);
+      pretoEBranco(ctx, canvas.width, canvas.height, limite);
       paginas.push(await itensDaImagem(canvas, canvas.height, ESCALA));
       aoAndar?.(n, doc.numPages);
       canvas.width = canvas.height = 0;
@@ -344,4 +354,5 @@ export function ouvirOcr(f: (feitas: number, total: number) => void): () => void
   ouvintesDoOcr.add(f);
   return () => { ouvintesDoOcr.delete(f); };
 }
-export const ocrQueAvisa = (bytes: Uint8Array, tipo: 'pdf' | 'imagem') => ocrDoArquivo(bytes, tipo, (feitas, total) => { for (const f of ouvintesDoOcr) f(feitas, total); });
+/** limite: o do preto e branco ('nenhum' no comprovante escaneado; sem = o 175 do extrato) */
+export const ocrQueAvisa = (bytes: Uint8Array, tipo: 'pdf' | 'imagem', limite?: LimiteDoPreto) => ocrDoArquivo(bytes, tipo, (feitas, total) => { for (const f of ouvintesDoOcr) f(feitas, total); }, limite);

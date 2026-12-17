@@ -123,26 +123,96 @@ export function regraCasa(r: RegraDoLancatudo, linha: { historico: string; valor
   return expressaoCasa(r, linha.historico);
 }
 
-/** A regra que vale para a linha: a da conta bancária antes da de todas; depois a do favorecido; depois a mais longa. */
-export function regraDaLinha(regras: readonly RegraDoLancatudo[], linha: { historico: string; valor: number }, banco: string): RegraDoLancatudo | null {
+/** Quem é a própria empresa (o CNPJ e, quando vem, a razão social), para o motor não confundir com o favorecido. */
+export interface EmpresaDasRegras {
+  cnpj?: string;
+  razaoSocial?: string;
+}
+
+/**
+ * A regra que vale para a linha: a da conta bancária antes da de todas; depois a do favorecido; depois a mais longa. A de
+ * favorecido com o nome ou o CNPJ da própria empresa (o Mister importou) perde de qualquer outra: no Pix pago do Sicoob o
+ * extrato traz o bloco do pagador, e ela vencia a regra certa (292-S2, 17/12/2026). Sozinha, ainda vale (a transferência
+ * para a própria empresa).
+ */
+export function regraDaLinha(regras: readonly RegraDoLancatudo[], linha: { historico: string; valor: number }, banco: string, propria?: EmpresaDasRegras): RegraDoLancatudo | null {
   let melhor: RegraDoLancatudo | null = null;
   for (const r of regras) {
     if (!regraCasa(r, linha, banco)) continue;
-    if (!melhor || mais(r, melhor)) melhor = r;
+    if (!melhor || mais(r, melhor, propria)) melhor = r;
   }
   return melhor;
 }
 
 // 17/12/2026: a do favorecido (o CPF/CNPJ +500, o nome +250) ganha da de texto mais longa ("PIX EMITIDO OUTRA IF" ganhava
 // do CNPJ do fornecedor); o documento mede só os dígitos (a pontuação digitada mudava o peso); a aplicação automática
-// fica abaixo de toda regra da pessoa
+// fica abaixo de toda regra da pessoa; a da própria empresa, acima só da aplicação automática
 const ehDocumento = (r: RegraDoLancatudo) => r.tipo === 'favorecido' && /^[\d\s./-]+$/.test(r.expressao.trim());
-const peso = (r: RegraDoLancatudo) => {
+const peso = (r: RegraDoLancatudo, propria?: EmpresaDasRegras) => {
   if (ehDaAplicacaoAutomatica(r)) return -1;
+  if (propria && ehDaPropriaEmpresa(r, propria)) return 0;
   if (ehDocumento(r)) return (r.banco ? 1000 : 0) + 500 + r.expressao.replace(/\D/g, '').length;
   return (r.banco ? 1000 : 0) + (r.tipo === 'favorecido' ? 250 : 0) + normalizarTexto(r.expressao).length;
 };
-const mais = (a: RegraDoLancatudo, b: RegraDoLancatudo) => peso(a) > peso(b) || (peso(a) === peso(b) && a.criadaEm > b.criadaEm);
+const mais = (a: RegraDoLancatudo, b: RegraDoLancatudo, propria?: EmpresaDasRegras) => {
+  const pa = peso(a, propria), pb = peso(b, propria);
+  return pa > pb || (pa === pb && a.criadaEm > b.criadaEm);
+};
+
+/**
+ * A regra de favorecido é a da própria empresa? Pelo CNPJ (os dígitos iguais) ou pelo nome: a primeira palavra é a da razão
+ * social e as outras estão nela ("FITO ALIMENTOS LTDA" na "FITO INDUSTRIA E COMERCIO DE ALIMENTOS LTDA"); a última pode vir
+ * cortada pelo banco ("... ALIMENTOS L"). O número na frente ("21.824-3 / FITO ...", a conta do Mister) não conta (17/12/2026).
+ */
+export function ehDaPropriaEmpresa(r: Pick<RegraDoLancatudo, 'tipo' | 'expressao'>, propria: EmpresaDasRegras): boolean {
+  if (r.tipo !== 'favorecido') return false;
+  const cnpj = semZerosDoCpf((propria.cnpj || '').replace(/\D/g, ''));
+  if (/^[\d\s./-]+$/.test(r.expressao.trim())) return !!cnpj && semZerosDoCpf(r.expressao.replace(/\D/g, '')) === cnpj;
+  const razao = normalizarTexto(propria.razaoSocial || '').split(' ').filter(Boolean);
+  const nome = normalizarTexto(r.expressao).split(' ').filter(p => p && !/\d/.test(p));
+  if (!razao.length || !nome.length || nome[0] !== razao[0]) return false;
+  return nome.every((p, i) => razao.includes(p) || (i === nome.length - 1 && razao.some(x => x.startsWith(p))));
+}
+
+/**
+ * O histórico para as regras sem o bloco do pagador: no Pix pago do Sicoob o extrato junta "Transferência Pix <nome da
+ * própria empresa> <CNPJ dela>" ao favorecido, e a regra com o nome da empresa casava (292-S2, 17/12/2026). A âncora é o
+ * CNPJ da empresa (com ou sem pontuação); sem ele no cadastro (a 292 não tem), um CNPJ logo depois do começo da razão
+ * social (o banco corta o nome: "... ALIMENTOS L"). O nome antes do CNPJ sai até o "Transferência Pix" ou até onde for o
+ * começo da razão social; com o CNPJ e sem a razão nem a marca, sai só o CNPJ. O histórico do lançamento não muda.
+ */
+export function semOPagador(h: string, cnpjDaEmpresa?: string, razaoSocial?: string): string {
+  const d = (cnpjDaEmpresa || '').replace(/\D/g, '');
+  const razao = normalizarTexto(razaoSocial || '');
+  // quantas palavras do fim do texto são o começo da razão social (0 = nenhuma)
+  const nomeNoFim = (texto: string, minimo: number) => {
+    if (!razao) return 0;
+    const palavras = texto.trimEnd().split(/\s+/);
+    let k = 0;
+    for (let n = 1; n <= palavras.length; n++) {
+      const trecho = normalizarTexto(palavras.slice(-n).join(' '));
+      if (trecho && razao.startsWith(trecho) && razao.split(' ')[0] === trecho.split(' ')[0]) k = n;
+    }
+    return k >= minimo ? k : 0;
+  };
+  let m: RegExpExecArray | null = null;
+  if (d.length === 14 || d.length === 11) m = new RegExp('(?<!\\d)' + d.split('').join('[\\s./-]?') + '(?!\\d)').exec(h);
+  else if (razao) {
+    // sem o CNPJ: o número com cara de CNPJ logo depois de pelo menos duas palavras da razão social
+    for (const x of h.matchAll(/(?<!\d)\d{2}\.?\d{3}\.?\d{3}[\s/]?\d{4}-?\d{2}(?!\d)/g)) if (nomeNoFim(h.slice(0, x.index), 2)) { m = x; break; }
+  }
+  if (!m) return h;
+  let antes = h.slice(0, m.index);
+  const depois = h.slice(m.index + m[0].length);
+  const marca = [...antes.matchAll(/transfer[eê]ncia\s+pix\s+/gi)].pop();
+  const nomeDepoisDaMarca = marca ? antes.slice(marca.index + marca[0].length) : '';
+  if (marca && !/\d/.test(nomeDepoisDaMarca) && nomeDepoisDaMarca.length <= 80) antes = antes.slice(0, marca.index + marca[0].length);
+  else {
+    const k = nomeNoFim(antes, 1);
+    if (k) antes = antes.trimEnd().split(/\s+/).slice(0, -k).join(' ');
+  }
+  return (antes.trimEnd() + ' ' + depois.trimStart()).trim();
+}
 
 /** O histórico do lançamento pela regra: o texto, e o do extrato depois quando a regra pede (sem texto, só o do extrato). */
 export function historicoPelaRegra(r: Pick<RegraDoLancatudo, 'historico' | 'comHistoricoDoExtrato'>, historicoDoBanco: string): string {

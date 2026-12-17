@@ -27,13 +27,52 @@ export const rotuloDoMes = (c: string) => {
 };
 const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
-/** O texto do comprovante: o do PDF; o PDF escaneado e a imagem, pelo OCR. */
-async function textoDoArquivo(nome: string, bytes: Uint8Array): Promise<string> {
-  if (/\.(png|jpe?g)$/i.test(nome)) return lt.textoEmLinhas(await ocrQueAvisa(bytes, 'imagem'));
+/**
+ * As páginas do arquivo: o texto do PDF; o PDF escaneado e a imagem, pelo OCR. 17/12/2026: o OCR do comprovante lê a imagem sem o
+ * preto e branco de limite 175 do extrato (o BB escaneado tem o texto cinza claro, e o 175 o apagava; ver LimiteDoPreto).
+ */
+async function paginasDoArquivo(nome: string, bytes: Uint8Array): Promise<x.ItemDeTexto[][]> {
+  if (/\.(png|jpe?g)$/i.test(nome)) return ocrQueAvisa(bytes, 'imagem', 'nenhum');
   const paginas = await x.itensDoPdf(bytes);
-  if (letras(paginas) >= 30) return lt.textoEmLinhas(paginas);
-  return lt.textoEmLinhas(await ocrQueAvisa(bytes, 'pdf'));
+  if (letras(paginas) >= 30) return paginas;
+  return ocrQueAvisa(bytes, 'pdf', 'nenhum');
 }
+
+/**
+ * Por que o texto não deu comprovante (17/12/2026: o Pix rejeitado e o não efetuado agora são recusados pelo leitor, e "Não achei
+ * o valor" confundia quem via o valor no papel).
+ */
+export function porQueNaoLeu(texto: string): string {
+  const t = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/\b(pix|ted|doc|transferencia|pagamento|transacao|operacao) (rejeitad[oa]|recusad[oa]|nao efetuad[oa]|nao efetivad[oa]|nao realizad[oa])\b|\brejeitad[oa] pelo psp\b/.test(t)) return 'Pagamento rejeitado ou não efetuado: não saiu dinheiro, então não é comprovante.';
+  return 'Não achei o valor neste arquivo (é um comprovante?).';
+}
+
+/**
+ * Os comprovantes de fora do mês aberto (17/12/2026, o laboratório: 36 PDFs de janeiro e fevereiro entraram em março sem aviso,
+ * e a tela só dizia "36 sem linha no extrato"). Só avisa: o casamento aceita até 3 dias de distância, então os do começo e do
+ * fim da folga ficam de fora do aviso. Agrupa por arquivo, com as datas.
+ */
+export const FOLGA_DO_MES_EM_DIAS = 3;
+export function foraDoMes(cs: readonly Pick<lt.ComprovanteDoLancatudo, 'nome' | 'data'>[], competencia: string): { nome: string; quantos: number; de: string; ate: string }[] {
+  const [a, m] = competencia.split('-').map(Number);
+  if (!a || !m) return [];
+  const dia = 86_400_000;
+  const inicio = Date.UTC(a, m - 1, 1) - FOLGA_DO_MES_EM_DIAS * dia;
+  const fim = Date.UTC(a, m, 1) + (FOLGA_DO_MES_EM_DIAS - 1) * dia; // último dia do mês + folga
+  const porArquivo = new Map<string, { nome: string; quantos: number; de: string; ate: string }>();
+  for (const c of cs) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(c.data)) continue; // sem data lida: nada a dizer
+    const t = Date.parse(c.data + 'T00:00:00Z');
+    if (t >= inicio && t <= fim) continue;
+    const g = porArquivo.get(c.nome);
+    if (g) { g.quantos++; if (c.data < g.de) g.de = c.data; if (c.data > g.ate) g.ate = c.data; } else porArquivo.set(c.nome, { nome: c.nome, quantos: 1, de: c.data, ate: c.data });
+  }
+  return [...porArquivo.values()];
+}
+const dataBR = (d: string) => d.split('-').reverse().join('/');
+const avisoDeForaDoMes = (g: { quantos: number; de: string; ate: string }, competencia: string) =>
+  (g.quantos === 1 ? '1 comprovante é' : g.quantos + ' comprovantes são') + ' de fora de ' + rotuloDoMes(competencia).toLowerCase() + ' (' + (g.de === g.ate ? dataBR(g.de) : dataBR(g.de) + ' a ' + dataBR(g.ate)) + '): foram gravados, mas não casam com o extrato deste mês.';
 
 export interface ResumoDaLeitura { lidos: number; jaEstavam: number; erros: { nome: string; erro: string }[] }
 
@@ -109,6 +148,7 @@ export function useComprovantesDoLancatudo(vm: Vm) {
     if (agora.competencia !== alvo.competencia || agora.banco.id !== alvo.banco) { r.erros.push({ nome, erro: 'O mês ou o banco da tela mudou durante a leitura: estes não foram gravados' + antes + '. Importe de novo.' }); return false; }
     if (!agora.pronto) { r.erros.push({ nome, erro: 'O mês ainda não tinha carregado: estes não foram gravados' + antes + '. Importe de novo.' }); return false; }
     const entraram = agora.guardarComprovantes(novos);
+    for (const g of foraDoMes(novos, alvo.competencia)) r.erros.push({ nome: g.nome, erro: avisoDeForaDoMes(g, alvo.competencia) });
     r.lidos += entraram;
     r.jaEstavam += novos.length - entraram;
     return true;
@@ -116,21 +156,31 @@ export function useComprovantesDoLancatudo(vm: Vm) {
   const naoPronto = () => setResumo({ lidos: 0, jaEstavam: 0, erros: [{ nome: 'Comprovantes', erro: ESPERE_O_MES }] });
 
   /**
-   * O arquivo lido: um comprovante, ou um por página quando o PDF junta vários (16/12/2026: "esse comprovante tem várias páginas
-   * com vários comprovantes de pagamento"). Com duas ou mais páginas que têm valor, cada página vira um comprovante.
+   * O arquivo lido: um comprovante, ou vários quando o arquivo junta vários (16/12/2026: "esse comprovante tem várias páginas
+   * com vários comprovantes de pagamento"). Cada página que tem valor vira um comprovante; e, desde 17/12/2026 (o laboratório:
+   * o Sicoob imprime dois boletos pagos na mesma página, e só o 1º era lido), a página com mais de um comprovante vira um por
+   * pedaço (repartirComprovantes), com a parte. O identificador (código de barras, ID do Pix, autenticação...) é o do texto lido.
    */
   async function ler(nome: string, bytes: Uint8Array, driveId?: string): Promise<lt.ComprovanteDoLancatudo[]> {
     const base = { ...(driveId ? { driveId } : {}), em: new Date().toISOString(), por: vm.quem };
-    if (/\.pdf$/i.test(nome)) {
-      const paginas = await x.itensDoPdf(bytes);
-      if (paginas.length > 1 && letras(paginas) >= 30) {
-        const porPagina = paginas.map((p, i) => ({ i, lido: lt.lerComprovante(lt.textoEmLinhas([p])) })).filter(p => p.lido);
-        if (porPagina.length > 1) return porPagina.map(p => ({ id: novoId(), nome, pagina: p.i + 1, ...p.lido!, ...base }));
-      }
+    const paginas = await paginasDoArquivo(nome, bytes);
+    const ehPdf = /\.pdf$/i.test(nome);
+    const textos = paginas.map(p => lt.textoEmLinhas([p]));
+    const achados = textos.flatMap((texto, i) => {
+      const pedacos = lt.repartirComprovantes(texto);
+      return pedacos.flatMap((s, j) => { const lido = lt.lerComprovante(s); return lido ? [{ i, j, varios: pedacos.length > 1, s, lido }] : []; });
+    });
+    // duas ou mais páginas (ou pedaços) com valor: um comprovante para cada; senão, o arquivo inteiro como sempre
+    if (achados.length > 1) {
+      return achados.map(a => ({
+        id: novoId(), nome, ...(ehPdf && paginas.length > 1 || a.varios ? { pagina: a.i + 1 } : {}), ...(a.varios ? { parte: a.j } : {}),
+        ...a.lido, identificador: lt.identificadorDoComprovante(a.s), ...base,
+      }));
     }
-    const lido = lt.lerComprovante(await textoDoArquivo(nome, bytes));
-    if (!lido) throw new Error('Não achei o valor neste arquivo (é um comprovante?).');
-    return [{ id: novoId(), nome, ...lido, ...base }];
+    const inteiro = lt.textoEmLinhas(paginas);
+    const lido = lt.lerComprovante(inteiro);
+    if (!lido) throw new Error(porQueNaoLeu(inteiro));
+    return [{ id: novoId(), nome, ...lido, identificador: lt.identificadorDoComprovante(inteiro), ...base }];
   }
 
   async function doComputador(arquivos: readonly File[]) {

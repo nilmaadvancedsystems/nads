@@ -26,6 +26,12 @@ export function saldoAnteriorDoOfx(texto: string, lancamentos: readonly Lancamen
   if (!m) return null;
   const final = valorDoOfx(m[1]);
   if (final == null) return null;
+  // 17/12/2026: o saldo de uma data depois do fim do período (a Caixa põe a data em que o arquivo foi gerado) não é o saldo do
+  // fim do mês; final − movimento daria um saldo anterior errado. Sem DTEND, vale o mês do último lançamento (o saldo é do fim do mês, depois do último lançamento). Devolve null: a tela usa o PDF ou o mês anterior.
+  const asof = /^(\d{8})/.exec(campo(texto.slice(m.index), 'DTASOF'))?.[1];
+  const dtend = /^(\d{8})/.exec(campo(texto, 'DTEND'))?.[1];
+  const ultimo = lancamentos.map(l => l.data.replace(/-/g, '')).sort().pop();
+  if (asof && (dtend ? asof > dtend : ultimo && asof.slice(0, 6) > ultimo.slice(0, 6))) return null;
   return final - lancamentos.reduce((t, l) => t + l.valor, 0);
 }
 
