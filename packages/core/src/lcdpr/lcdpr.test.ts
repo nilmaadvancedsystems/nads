@@ -137,6 +137,11 @@ describe('a classificação à mão', () => {
     expect(lancamentosVisiveis(lancs, { busca: '', soRevisar: false }).map(l => l.id)).toEqual([4, 2, 1, 3]);
     expect(lancamentosVisiveis(lancs, { busca: 'buscav', soRevisar: false }).map(l => l.id)).toEqual([4]);
     expect(lancamentosVisiveis(lancs, { busca: '', soRevisar: true }).map(l => l.id)).toEqual([2, 1, 3]);
+    // o filtro por banco: só as contas marcadas (várias de uma vez); nenhuma marcada, todas
+    const pagos = [base({ id: 1, contaCred: '35' }), base({ id: 2, contaCred: '40' }), base({ id: 3, contaCred: '50' }), base({ id: 4, contaCred: '' })];
+    expect(lancamentosVisiveis(pagos, { busca: '', soRevisar: false, contas: new Set(['35', '50']) }).map(l => l.id)).toEqual([1, 3]);
+    expect(lancamentosVisiveis(pagos, { busca: '', soRevisar: false, contas: new Set(['']) }).map(l => l.id)).toEqual([4]);
+    expect(lancamentosVisiveis(pagos, { busca: '', soRevisar: false, contas: new Set() })).toHaveLength(4);
   });
 
   it('o filtro das regras acha pelo campo ou pelo NCM inteiro', () => {

@@ -21,6 +21,8 @@ interface Tela {
   selecionados: ReadonlySet<number>;
   busca: string;
   soRevisar: boolean;
+  /** o filtro por banco: as contas de pagamento marcadas (nenhuma, todas) */
+  contas: ReadonlySet<string>;
 }
 
 export interface SessaoDoLcdpr extends Tela {
@@ -37,7 +39,7 @@ export interface SessaoDoLcdpr extends Tela {
   importacoes: readonly ImportacaoDoLcdpr[];
 }
 
-let tela: Tela = { empresa: null, nome: '', meses: [], selecionados: new Set(), busca: '', soRevisar: false };
+let tela: Tela = { empresa: null, nome: '', meses: [], selecionados: new Set(), busca: '', soRevisar: false, contas: new Set() };
 let versaoDaTela = 0;
 const ouvintes = new Set<() => void>();
 const avisar = () => { versaoDaTela++; for (const o of ouvintes) o(); };
@@ -51,6 +53,8 @@ export function abrirMeses(empresa: number | null, meses: readonly string[], nom
     ...tela, empresa, nome, meses: ordenados,
     // só ficam marcados os lançamentos dos meses que continuam abertos
     selecionados: mesmaEmpresa ? new Set([...tela.selecionados].filter(id => ordenados.includes(lcdpr.mesDoId(id)))) : new Set(),
+    // os bancos de uma empresa não valem para a outra
+    contas: mesmaEmpresa ? tela.contas : new Set(),
   };
   avisar();
 }
