@@ -84,11 +84,15 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
       const mes = lido.dinamico ? ', saldo de ' + lido.dinamico.mes.slice(5) + '/' + lido.dinamico.mes.slice(0, 4) : '';
       const linhas = conferencia.arvoreDoBalancete(Object.values(lido.contas));
       setArvore(linhas);
-      // começa com os grupos do alto abertos (Ativo, Passivo…) e o resto fechado
-      setAbertas(new Set(linhas.filter(x => x.conta.sintetica && x.profundidade === 0).map(x => x.conta.codigo)));
+      // todas as sintéticas abertas (Vitor, 17/12/2026: "abra com tudo aberto, os dropdowns, estou clicando manualmente")
+      setAbertas(new Set(linhas.filter(x => x.conta.sintetica).map(x => x.conta.codigo)));
       if (podeReimportar) {
         const d = ch.comBalanceteNovo(atual.current, lista);
-        if (d !== atual.current && d.length <= maior) onMudar(d);
+        if (d !== atual.current && d.length <= maior) {
+          // a importação mexe no checklist (Vitor, 17/12/2026: "desfazer ao adicionar conta no checklist, na hora que importo o balancete")
+          setAdicoes(a => [...a, { codigos: [], obs: {}, antes: atual.current }]);
+          onMudar(d);
+        }
       }
       setContas(lista); setOrigem(rotulo || f.name + mes); setMarcadas({}); setBusca(''); setSoComSaldo(true); setRemovidas(new Set());
     } catch (e) {
@@ -128,6 +132,16 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
     for (const it of ch.separar(descricao).itens) { const m = /^Revisar (\S+) /.exec(it.texto); if (m) ja.add(m[1]); }
     return ja;
   }, [descricao]);
+
+  // as que já foram marcadas como feitas: essas não saem pelo Desfazer
+  const feitasNoChecklist = useMemo(() => {
+    const feitas = new Set<string>();
+    for (const it of ch.separar(descricao).itens) { const m = /^Revisar (\S+) /.exec(it.texto); if (m && it.feito) feitas.add(m[1]); }
+    return feitas;
+  }, [descricao]);
+  // o que se pôs no checklist, para desfazer (Vitor, 17/12/2026: "da uma funcao tb de desfazer ao adicionar no checklist, fica
+  // permanente quando eu adiciono a conta"): cada vez, as contas e a observação que estava escrita
+  const [adicoes, setAdicoes] = useState<{ codigos: string[]; obs: Record<string, string>; antes?: string }[]>([]);
 
   const reimporta = podeReimportar && noChecklist.size > 0;
   /** importar de novo avisa antes; a ação roda no próprio clique (o navegador só abre a escolha do arquivo no clique) */
@@ -187,8 +201,42 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
       return;
     }
     setErro('');
+    const novas = situacaoDaSintetica(codigo) === 'todas' ? [] : cs.map(x => x.conta.codigo).filter(k => !noChecklist.has(k));
+    if (novas.length) setAdicoes(a => [...a, { codigos: novas, obs: {} }]);
     onMudar(d);
     setMarcadas(m => Object.fromEntries(Object.entries(m).filter(([k]) => !tirar.has(k))));
+  }
+
+  /** tira do checklist as contas que ainda ninguém marcou como feitas; devolve as que ficaram */
+  function tirarDoChecklist(codigos: readonly string[]): string[] {
+    const sair = new Set(codigos), ficaram: string[] = [];
+    const { texto, itens } = ch.separar(descricao);
+    const novos = itens.filter(i => {
+      const m = /^Revisar (\S+) /.exec(i.texto);
+      if (!m || !sair.has(m[1])) return true;
+      if (i.feito) { ficaram.push(m[1]); return true; }
+      return false;
+    });
+    onMudar(ch.juntar(texto, novos));
+    return ficaram;
+  }
+  function desfazer() {
+    // as que a pessoa já tirou à mão (o Tirar ou o lixo do item) não contam
+    let i = adicoes.length - 1;
+    while (i >= 0 && adicoes[i].antes === undefined && !adicoes[i].codigos.some(k => noChecklist.has(k))) i--;
+    if (i < 0) { setAdicoes([]); return; }
+    const ultima = adicoes[i];
+    setAdicoes(a => a.slice(0, i));
+    // a importação: o checklist volta como estava antes dela
+    if (ultima.antes !== undefined) { onMudar(ultima.antes); setErro(''); return; }
+    const ficaram = tirarDoChecklist(ultima.codigos);
+    setMarcadas(m => ({ ...m, ...Object.fromEntries(Object.entries(ultima.obs).filter(([k]) => !ficaram.includes(k))) }));
+    setErro(ficaram.length ? 'Já marcada como feita, ficou no checklist: ' + ficaram.join(', ') : '');
+  }
+  /** a conta que acabou de entrar sai do checklist (a marcada como feita não sai) */
+  function tirar(codigo: string) {
+    const ficaram = tirarDoChecklist([codigo]);
+    setErro(ficaram.length ? 'A conta ' + codigo + ' já foi marcada como feita: desmarque antes de tirar.' : '');
   }
 
   const alternar = (codigo: string) => setMarcadas(m => {
@@ -214,6 +262,7 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
       return;
     }
     setErro('');
+    setAdicoes(a => [...a, { codigos: [codigo], obs: { [codigo]: marcadas[codigo] || '' } }]);
     onMudar(d);
     setMarcadas(m => { const novo = { ...m }; delete novo[codigo]; return novo; });
   }
@@ -221,7 +270,9 @@ export function useBalanceteNoChecklist(descricao: string, onMudar: (descricao: 
   return {
     /** o botão e a caixa só aparecem para o Contábil (Sênior, Diretor ou Dono) */
     disponivel, reimporta, antesDeImportar,
-    aberto: !!contas, lendo, erro, origem, total: contas?.length ?? 0, visiveis, marcadas, noChecklist,
+    aberto: !!contas, lendo, erro, origem, total: contas?.length ?? 0, visiveis, marcadas, noChecklist, feitasNoChecklist,
+    /** desfaz a última vez que se pôs conta no checklist (null = nada para desfazer) e tira uma conta de lá */
+    desfazer: adicoes.some(a => a.antes !== undefined || a.codigos.some(k => noChecklist.has(k))) ? desfazer : null, tirar,
     quantasNoChecklist: contas ? contas.filter(x => noChecklist.has(x.codigo)).length : 0,
     /** a árvore do balancete (null: a lista solta de antes) */
     arvore: emArvore ? linhasDaArvore : null,

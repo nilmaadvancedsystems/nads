@@ -58,7 +58,9 @@ const ROTEIROS_OPCIONAIS = { sciBalancete: path.join(__dirname, 'sci_balancete.p
   // as notas do Fiscal para o Contábil (07/12/2026, as gravações do Vitor): importar (exportar para o Contábil) e desmarcar
   integracaoContabil: path.join(__dirname, 'alterdata_integracao_contabil.py'),
   // a distribuição de lucros no REINF do Fiscal (07/12/2026, a gravação do Vitor): só consulta, um PDF por mês
-  lucrosReinf: path.join(__dirname, 'alterdata_lucros_reinf.py') };
+  lucrosReinf: path.join(__dirname, 'alterdata_lucros_reinf.py'),
+  // o backup de um lote (17/12/2026, a gravação do Vitor): Lançamentos › Exportar lançamentos (WCont), o ano todo, num .txt na pasta de backup
+  backupLote: path.join(__dirname, 'alterdata_backup_lote.py') };
 const ROTEIRO_ESTADO = path.join(__dirname, 'alterdata_estado.py');
 // a sessão do Windows do robô (19/11/2026, o acesso remoto no meio dos pedidos): a de agora, para explicar um erro
 const ROTEIRO_SESSAO = path.join(__dirname, 'alterdata_sessao.py');
@@ -149,6 +151,7 @@ function rodarRoteiro(relatorio, a, passo, sinal, clique = () => {}, extra = {})
     : relatorio === 'lote' ? [String(a.codigo), a.acao, a.lote, ...(a.nome ? ['--nome=' + a.nome] : []), ...(a.novoNome ? ['--novo-nome=' + a.novoNome] : []), ...(a.liberar ? ['--liberar'] : [])]
     : relatorio === 'substituirContas' ? [String(a.codigo), a.de, a.para, a.inicio, a.fim, ...(a.nomeTem ? ['--nome-tem=' + a.nomeTem] : []), ...(a.simular ? ['--simular'] : [])]
     : relatorio === 'lucrosReinf' ? [String(a.codigo), a.de, a.ate, a.pasta]
+    : relatorio === 'backupLote' ? [String(a.codigo), a.lote, String(a.ano), a.pasta, a.nome, ...(a.ensaio ? ['--ensaio'] : [])]
     : relatorio === 'integracaoContabil' ? [a.acao, a.relatorio, String(a.codigo), a.inicio, a.fim, a.pasta, ...(a.lote ? ['--lote=' + a.lote] : []), ...(a.simular ? ['--simular'] : [])]
     : relatorio === 'sciLancamentos' || relatorio === 'sciBalancete' ? [String(a.codigo), a.competenciaSci]
     : relatorio === 'sciExcluir' ? [...(a.chave ? [String(a.codigo), '--chave', a.chave] : [String(a.codigo), a.lote]), ...(a.ano ? ['--ano', a.ano] : [])]
@@ -473,7 +476,7 @@ function iniciarAlterdata(db, log) {
       // o robô de um PC sem dono no robosDePc.json não pega nada (ALTERDATA_SO_DONO, alterdata-no-pc.js)
       if (process.env.ALTERDATA_SO_DONO === '1' && !DONO_UID) return null;
       // o SCI (27/11/2026) só existe no PC: o servidor nunca pega
-      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'inssFuncionarioDp', 'feriasDp', 'folhaDp', 'conferirRescisao', 'substituirContas', 'lote', 'integracaoContabil', 'lucrosReinf', 'pagamentosReceita'].includes(ped.data().tipo))))) return null;
+      if (DONO_UID ? quem !== DONO_UID : (ONDE === 'servidor' && ((DONOS_DE_PC.has(quem) && ['fiscal', 'importar'].includes(ped.data().tipo)) || (ped.exists && ['sciLancamentos', 'sciBalancete', 'sciExcluir', 'sciImportar', 'olhar', 'abrirPrograma', 'rescisaoDp', 'inssFuncionarioDp', 'feriasDp', 'folhaDp', 'conferirRescisao', 'substituirContas', 'lote', 'integracaoContabil', 'lucrosReinf', 'pagamentosReceita', 'backupLote'].includes(ped.data().tipo))))) return null;
       let est = await verificar(true);
       // o login do robô no Contábil começou agora (ele abre o Contábil e digita na tela): nenhum pedido, nem o do SCI, roda junto
       // (02/12/2026, a fila dos dois sistemas). Espera o login terminar (até 6 min) e olha de novo; se ainda estiver entrando,
@@ -707,6 +710,11 @@ function iniciarAlterdata(db, log) {
     }
   }, log);
   void verificar();
+  // os razões não ficam guardados (Vitor, 17/12/2026: "de 7 em 7 dias, exclua os razões, não faz sentido ficar armazenando"): o
+  // conteúdo (partes/) dos pedidos de razão com mais de 7 dias é apagado; o pedido fica, só sem o arquivo. Roda ao ligar e a cada
+  // 24 h, então nenhum razão passa de 7 dias. Só o razão: balancetes e o resto não mexem
+  limparRazoesAntigos(pedidos, log);
+  setInterval(() => limparRazoesAntigos(pedidos, log), 24 * 60 * 60 * 1000).unref();
   setInterval(async () => {
     await diagnostico();
     // os pedidos do SCI não dependem do Contábil: com algum pendente, a fila também anda
@@ -738,4 +746,28 @@ function iniciarAlterdata(db, log) {
   };
 }
 
-module.exports = { iniciarAlterdata, periodo, estadoDoContabil };
+const DIAS_DO_RAZAO = 7;
+/** Apaga o arquivo (partes/) dos pedidos de razão (tipo razaoConta) criados há mais de 7 dias; marca partesApagadasEm no pedido. */
+async function limparRazoesAntigos(pedidos, log = () => {}, agoraMs = Date.now()) {
+  try {
+    const corte = new Date(agoraMs - DIAS_DO_RAZAO * 24 * 60 * 60 * 1000).toISOString();
+    const s = await pedidos.where('tipo', '==', 'razaoConta').select('criadoEm', 'status', 'partesApagadasEm').get();
+    let pedidosLimpos = 0, partes = 0;
+    for (const doc of s.docs) {
+      const x = doc.data();
+      if (x.partesApagadasEm || !x.criadoEm || String(x.criadoEm) >= corte) continue;
+      if (['pendente', 'pendentePc', 'trabalhando'].includes(x.status)) continue;   // o que ainda roda nunca
+      const refs = await doc.ref.collection('partes').listDocuments();
+      for (let i = 0; i < refs.length; i += 400) {
+        const lote = doc.ref.firestore.batch();
+        refs.slice(i, i + 400).forEach(r => lote.delete(r));
+        await lote.commit();
+      }
+      await doc.ref.update({ partesApagadasEm: new Date().toISOString() });
+      pedidosLimpos++; partes += refs.length;
+    }
+    if (pedidosLimpos) log('Alterdata: apaguei o arquivo de ' + pedidosLimpos + ' razão(ões) com mais de ' + DIAS_DO_RAZAO + ' dias (' + partes + ' parte(s))');
+  } catch (e) { log('Alterdata: não limpei os razões antigos:', e.message); }
+}
+
+module.exports = { iniciarAlterdata, periodo, estadoDoContabil, limparRazoesAntigos };

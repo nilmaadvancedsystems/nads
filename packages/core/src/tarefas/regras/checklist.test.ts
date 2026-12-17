@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { quandoComentou, contaDoItem, itemComObservacao, itemDaConta, juntar, MAIOR_ITEM, progresso, separar, comAutor, comBalanceteNovo, comContasEmGrupo, comComentario, comComentarioTrocado, emOrdem, mudancasDoChecklist, observacoesDaConta, quemMarcou } from './checklist';
+import { quemObservou, quandoComentou, contaDoItem, itemComObservacao, itemDaConta, juntar, MAIOR_ITEM, progresso, separar, comAutor, comBalanceteNovo, comContasEmGrupo, comComentario, comComentarioTrocado, emOrdem, mudancasDoChecklist, observacoesDaConta, quemMarcou } from './checklist';
 
 describe('o checklist nos Detalhes da tarefa', () => {
   it('sem itens, a descrição fica como está', () => {
@@ -163,5 +163,22 @@ describe('o grupo de contas no checklist (a sintética de título)', () => {
   it('a conta que já estava vai para o grupo com o check e a observação', () => {
     const r = comContasEmGrupo([{ feito: true, texto: 'Revisar 1 Ana (10,00 D): ok' }, { feito: false, texto: 'Outro' }], [conta('1', 'Ana'), conta('2', 'Bia')]);
     expect(r).toEqual([{ feito: false, texto: 'Outro' }, { feito: true, texto: 'Revisar 1 Ana (10,00 D): ok', grupo: '9000 CLIENTES' }, { feito: false, texto: 'Revisar 2 Bia (10,00 D)', grupo: '9000 CLIENTES' }]);
+  });
+});
+
+describe('quemObservou (de quem é o comentário, pelo histórico)', () => {
+  const h = [
+    { por: 'Vitor', texto: 'Observou em 10101 Caixa: Abaixar para ficar parecido' },
+    { por: 'Clara', texto: 'Observou em 10101 Caixa: Já pedi' },
+    { por: 'Clara', texto: 'Observou em 10101 Caixa: Abaixar para ficar parecido' },
+    { por: 'Vitor', texto: 'Observou em 10101 Caixa: Abaixar para ficar parecido' },
+  ];
+  it('os nomes de quem escreveu esse texto nesse item, o mais recente primeiro', () => {
+    expect(quemObservou(h, '10101 Caixa', 'Abaixar para ficar parecido')).toEqual(['Vitor', 'Clara']);
+    expect(quemObservou(h, '10101 Caixa', 'Já pedi')).toEqual(['Clara']);
+  });
+  it('sem linha no histórico (ou de outro item), ninguém', () => {
+    expect(quemObservou(h, '11002 Banco', 'Já pedi')).toEqual([]);
+    expect(quemObservou([], '10101 Caixa', 'Já pedi')).toEqual([]);
   });
 });

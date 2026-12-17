@@ -130,6 +130,10 @@ export function PainelDoBalancete({ vm }: { vm: BalanceteNoChecklistVm }) {
                     <span className="num tdl-balancete-codigo">{x.codigo}</span>
                     <span className="tdl-balancete-nome" title={x.nome}>{x.nome}</span>
                     {ja && <span className="tdl-balancete-ja"><Icone nome="check" />No checklist</span>}
+                    {ja && !vm.feitasNoChecklist.has(x.codigo) && (
+                      <button type="button" className="btn btn-ghost btn-sm tdl-balancete-desfazer" title="Tirar a conta do checklist" aria-label={'Tirar ' + x.codigo + ' do checklist'}
+                        onClick={e => { e.preventDefault(); e.stopPropagation(); vm.tirar(x.codigo); }}>Tirar</button>
+                    )}
                     <span className={'num tdl-balancete-valor' + (x.dc === 'C' ? ' credor' : '')}>{saldo(x.valor, x.dc)}</span>
                     {!marcada && !ja && (
                       <button type="button" className="icon-btn icon-btn-sm tdl-balancete-tirar" title="Tirar a conta da lista" aria-label={'Tirar ' + x.codigo + ' da lista'}
@@ -155,7 +159,16 @@ export function PainelDoBalancete({ vm }: { vm: BalanceteNoChecklistVm }) {
                 </li>
               );
   };
-  if (!vm.aberto) return <><PeriodoDoVitor vm={vm} />{robo}{erro}</>;
+  if (!vm.aberto) return (
+    <>
+      <PeriodoDoVitor vm={vm} />{robo}{erro}
+      {vm.desfazer && (
+        <button type="button" className="btn btn-ghost btn-sm" onClick={vm.desfazer} title="Voltar o checklist como estava antes">
+          <Icone nome="girar" />Desfazer
+        </button>
+      )}
+    </>
+  );
   return (
     <>
       <PeriodoDoVitor vm={vm} />
@@ -201,6 +214,11 @@ export function PainelDoBalancete({ vm }: { vm: BalanceteNoChecklistVm }) {
           {vm.removidas > 0 && (
             <button type="button" className="btn btn-ghost btn-sm" onClick={vm.voltarRemovidas}>
               {vm.removidas === 1 ? 'Voltar a conta tirada' : 'Voltar as ' + vm.removidas + ' tiradas'}
+            </button>
+          )}
+          {vm.desfazer && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={vm.desfazer} title="Tirar do checklist o que acabou de entrar">
+              <Icone nome="girar" />Desfazer
             </button>
           )}
           <button type="button" className="btn btn-outline btn-sm" onClick={vm.fechar}>Fechar</button>
