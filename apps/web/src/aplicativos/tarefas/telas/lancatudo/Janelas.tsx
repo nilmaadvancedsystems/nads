@@ -13,7 +13,7 @@ import { useNovidade } from '../../../../comum/novidades';
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { ROTULO_DA_PARTIDA, useJanelaDaLinha } from './useJanelaDaLinha';
 import { useJanelaDoPlano } from './useJanelaDoPlano';
-import { ROTULO_SITUACAO, type useRegistroDoLancatudo } from './useRegistroDoLancatudo';
+import { ROTULO_SITUACAO, textoDoLote, type useRegistroDoLancatudo } from './useRegistroDoLancatudo';
 
 type Vm = ReturnType<typeof useRegistroDoLancatudo>;
 type Linha = NonNullable<Vm['linhaAberta']>;
@@ -169,7 +169,8 @@ function ContaComLupa({ id, rotulo, conta, lado, abrir, mudar }: {
   );
 }
 
-export function JanelaDaLinha({ vm, l }: { vm: Vm; l: Linha }) {
+/** verComprovante: abre o comprovante do lote (17/12/2026); sem, a lista só mostra */
+export function JanelaDaLinha({ vm, l, verComprovante }: { vm: Vm; l: Linha; verComprovante?: (c: NonNullable<Linha['lote']>[number]) => void }) {
   const j = useJanelaDaLinha(vm, l);
   // o teclado (17/12/2026, só no dev): o Enter vai para o próximo campo; no último, grava (o Ctrl+Enter e o F2 ficam aqui embaixo)
   const teclado = useNovidade('teclado-no-lancamento');
@@ -328,6 +329,26 @@ export function JanelaDaLinha({ vm, l }: { vm: Vm; l: Linha }) {
                 )}
                 {l.doRazao.historico && <p className="lt-cad-razao-hist">{l.doRazao.historico}</p>}
                 {/* sem o "Casou com esta linha…" (16/12/2026: "por que tá desse tamanho"): o selo No razão já diz */}
+              </section>
+            )}
+
+            {/* a linha paga em lote (17/12/2026: a folha, o pagamento a fornecedores): um lançamento só, com o valor do banco; os
+                comprovantes são a prova, cada um com quem recebeu e o valor */}
+            {!!l.lote?.length && (
+              <section className="lt-cad-cartao lt-cad-razao">
+                <span className="lcdpr-rotulo"><Icone nome="clipe" />Pago em lote</span>
+                <span className="hint">{textoDoLote(l)}</span>
+                {l.lote.map(c => (
+                  <div key={c.id} className="lt-cad-razao-conta">
+                    {verComprovante
+                      ? <button type="button" className="lt-quem-clipe" title={'Ver o comprovante: ' + c.nome + (c.pagina ? ' · página ' + c.pagina : '')} aria-label="Ver o comprovante" onClick={() => verComprovante(c)}><Icone nome="clipe" /></button>
+                      : null}
+                    <b className="num">R$ {vm.valor(c.valor)}</b>
+                    <span>{c.favorecido || 'sem nome'}</span>
+                    {/* o comprovante que não é desta linha (17/12/2026): sai do lote e o automático não o põe mais aqui */}
+                    <button type="button" className="link-btn" title="Este comprovante não é desta linha: tirar do lote" onClick={() => vm.tirarDoLote(c.id, l.chave)}>tirar</button>
+                  </div>
+                ))}
               </section>
             )}
 

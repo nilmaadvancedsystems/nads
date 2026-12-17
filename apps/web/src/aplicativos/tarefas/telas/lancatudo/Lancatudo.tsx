@@ -21,7 +21,7 @@ import { comprovantesDeTeste, ContasBancarias, ExtratoLimpo, NotasDeTeste, Later
 import { useComprovantesDoLancatudo } from './useComprovantesDoLancatudo';
 import { JanelaDaLinha, JanelaDaRegra, JanelaDoPlano } from './Janelas';
 import { useLancatudo, type EmpresaDoLancatudo } from './useLancatudo';
-import { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
+import { textoDoLote, useRegistroDoLancatudo } from './useRegistroDoLancatudo';
 import { useRazaoDoServidor } from './useRazaoDoServidor';
 
 type Vm = ReturnType<typeof useRegistroDoLancatudo>;
@@ -146,7 +146,7 @@ function EmpresaAberta({ empresa, entrada, minimum, secao, setSecao }: { empresa
   const comp = useComprovantesDoLancatudo(vm);
   return (
     <section className="lt lt-no-minimum">
-      {vm.linhaAberta && <JanelaDaLinha key={vm.linhaAberta.chave} vm={vm} l={vm.linhaAberta} />}
+      {vm.linhaAberta && <JanelaDaLinha key={vm.linhaAberta.chave} vm={vm} l={vm.linhaAberta} verComprovante={comp.ver} />}
       {vm.regra && <JanelaDaRegra vm={vm} />}
       {vm.escolhendo && <JanelaDoPlano vm={vm} />}
       <div className="tarefas-barra-topo">
@@ -431,6 +431,15 @@ function Partidas({ vm, l, verComprovante }: { vm: Vm; l: Linha; verComprovante:
   const historico = (
     <>
       <span className="lt-hist-texto">{l.codHistorico && <span className="lt-codhist num">{l.codHistorico}</span>}{l.historico}</span>
+      {/* a linha paga em lote (17/12/2026): um lançamento só, com os comprovantes como prova; o clipe abre a linha, que lista todos */}
+      {!!l.lote?.length && (
+        <span className="lt-hist-quem">
+          <button type="button" className="lt-quem-clipe" title="Ver os comprovantes do lote" aria-label="Ver os comprovantes do lote" onClick={e => { e.stopPropagation(); abrir(); }}>
+            <Icone nome="clipe" />
+          </button>
+          {textoDoLote(l)}
+        </span>
+      )}
       {(quem.nome || quem.documento || l.comprovante) && (
         <span className="lt-hist-quem">
           {l.comprovante && (

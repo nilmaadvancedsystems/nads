@@ -133,6 +133,8 @@ function comprovanteDoDocumento(v: unknown): ComprovanteDoLancatudo | null {
   if (txt(v.driveId)) c.driveId = txt(v.driveId);
   if (v.recebido === true) c.recebido = true;
   if (txt(v.linha)) c.linha = txt(v.linha);
+  // as linhas recusadas (17/12/2026, tirar do lote)
+  if (Array.isArray(v.recusadas)) { const r = v.recusadas.map(txt).filter(Boolean); if (r.length) c.recusadas = r; }
   // a página do PDF com vários comprovantes e os juros, a multa e o desconto lidos (16/12/2026): ficavam de fora ao ler do banco
   if (num(v.pagina)) c.pagina = num(v.pagina);
   // 17/12/2026: a parte (o comprovante da página que traz mais de um; 0 vale) e o identificador (os repetidos perdiam depois de recarregar)

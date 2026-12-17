@@ -115,7 +115,8 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
   const porCodigo = new Map((plano || []).map(c => [c.codigo, c]));
   const propria = { cnpj: p.cnpjDaEmpresa, razaoSocial: p.razaoDaEmpresa };
   const chaves = chavesDasLinhas(dados.extrato);
-  const casados = p.comprovantes?.length ? casarComprovantes(dados.extrato.map((l, i) => ({ chave: chaves[i], data: l.data, valor: l.valor, historico: l.historico })), p.comprovantes) : new Map<string, ComprovanteDoLancatudo>();
+  // na linha paga em lote (casados.lotes, 17/12/2026) o `comp` fica vazio: as regras e o que o nads aprende olham só o banco
+  const casados = casarComprovantes(dados.extrato.map((l, i) => ({ chave: chaves[i], data: l.data, valor: l.valor, historico: l.historico })), p.comprovantes || []);
 
   // o que já está no razão do mês: o mesmo valor no mesmo dia (o "ok" da conferência); a contrapartida que o razão tem (a
   // coluna Contrapartida do razão da conciliação do Alterdata) é a conta da linha
@@ -180,6 +181,7 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
       || (e.conta ? doBanco(e.conta) || problemaDaConta(e.conta, plano, porCodigo) : null)
       || (partidas ? problemaDasPartidas(l.valor, partidas) || partidas.map(x => doBanco(x.conta.trim()) || problemaDaConta(x.conta, plano, porCodigo)).find(Boolean) || null : null);
     const comp = casados.get(chaves[i]);
+    const lote = casados.lotes.get(chaves[i]);
     let situacao: SituacaoDaLinha;
     if (noRazao.has(i)) situacao = 'no-razao';
     else if (d?.ignorar) situacao = 'ignorada';
@@ -195,6 +197,7 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
         comprovante: { id: comp.id, nome: comp.nome, ...(comp.driveId ? { driveId: comp.driveId } : {}), favorecido: comp.favorecido, documento: comp.documento, tipo: comp.tipo },
         ...(comp.documento ? { textoParaAprender: textoParaAprender(l.historico, comp) } : {}),
       } : {}),
+      ...(lote ? { lote: lote.map(c => ({ id: c.id, nome: c.nome, ...(c.driveId ? { driveId: c.driveId } : {}), ...(c.pagina ? { pagina: c.pagina } : {}), favorecido: c.favorecido, documento: c.documento, tipo: c.tipo, valor: c.valor })) } : {}),
     };
   });
 }

@@ -190,6 +190,12 @@ export interface LinhaDoRegistro {
   partidas?: PartidaDaLinha[];
   /** o comprovante que casou com a linha (18/11/2026: "com os comprovantes tem como saber o cliente") */
   comprovante?: Pick<ComprovanteDoLancatudo, 'id' | 'nome' | 'driveId' | 'favorecido' | 'documento' | 'tipo'>;
+  /**
+   * os comprovantes da linha paga em lote (17/12/2026: a folha, o pagamento a fornecedores; 2 ou mais). A linha continua UM
+   * lançamento (o banco debitou um valor só): eles são a prova. Sem `comprovante` nessa linha: as regras e o que o nads aprende
+   * olham só o histórico do banco (o CPF de um funcionário não vira a regra da folha inteira)
+   */
+  lote?: Pick<ComprovanteDoLancatudo, 'id' | 'nome' | 'driveId' | 'pagina' | 'favorecido' | 'documento' | 'tipo' | 'valor'>[];
   /** o texto de onde sai a chave do que o nads aprende (o CPF/CNPJ do comprovante na frente); sem = o historicoDoBanco */
   textoParaAprender?: string;
   /**

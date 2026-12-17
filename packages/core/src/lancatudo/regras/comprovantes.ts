@@ -42,6 +42,11 @@ export interface ComprovanteDoLancatudo {
   identificador?: string;
   /** a linha do extrato escolhida pela pessoa (vale mais que o casamento automático) */
   linha?: string;
+  /**
+   * as linhas que a pessoa disse que NÃO são deste comprovante (17/12/2026: tirar do lote automático errado); o casamento
+   * automático não o põe mais nelas, nem um para um nem em lote. Ligar à mão de novo numa delas tira a recusa.
+   */
+  recusadas?: string[];
   /** ISO e quem pôs */
   em: string;
   por: string;
@@ -199,8 +204,9 @@ function tipoDoTexto(norm: readonly string[]): TipoDeComprovante {
   if (/\b(darf|gps|gare|dae|fgts|grrf|guia|documento de arrecadacao|sefaz)\b|\bsecret(aria)?( de estado)?( de| da)? fazenda\b/.test(t) || norm.some(l => !ATENDIMENTO.test(l) && DAS_DA_GUIA.test(l))) return 'guia';
   if (/\bpix\b/.test(t)) return 'pix';
   if (/\b(boleto|codigo de barras|linha digitavel|titulos?)\b/.test(t)) return 'boleto';
-  // "Entre contas correntes BB" (17/12/2026, rodada 6)
-  if (/\b(ted|doc|transferencia|tef|entre contas)\b/.test(t)) return 'transferencia';
+  // "Entre contas correntes BB" (17/12/2026, rodada 6). 17/12/2026 (folha em lote): o crédito de salário ("EVENTO: SALARIO
+  // ORD EMPREGADOR", "folha de pagamento") é transferência para a conta do funcionário; era "outro" e não entrava no lote
+  if (/\b(ted|doc|transferencia|tef|entre contas|salario|folha de pagamento)\b/.test(t)) return 'transferencia';
   return 'outro';
 }
 
@@ -893,13 +899,24 @@ function casarMaisBarato(nC: number, nL: number, arestas: readonly { c: number; 
  * dias; o boleto pago na sexta cai na segunda), no sentido do comprovante (noSentido). Uma linha, um comprovante.
  * 17/12/2026: casa o máximo possível (casarMaisBarato); no empate de data, a linha com o nome/CPF/CNPJ do comprovante no
  * histórico; e os sem data só ficam com o que sobrar depois dos que têm data (antes valiam distância 0 e roubavam a linha).
- * Devolve a chave da linha → o comprovante.
+ * Devolve a chave da linha → o comprovante; em `lotes`, a chave da linha paga em lote → os comprovantes dela (17/12/2026).
  */
-export function casarComprovantes(linhas: readonly { chave: string; data: string; valor: number; historico?: string }[], comprovantes: readonly ComprovanteDoLancatudo[]): Map<string, ComprovanteDoLancatudo> {
-  const out = new Map<string, ComprovanteDoLancatudo>();
+export function casarComprovantes(linhas: readonly LinhaParaCasar[], comprovantes: readonly ComprovanteDoLancatudo[]): ComprovantesCasados {
+  const out: ComprovantesCasados = Object.assign(new Map<string, ComprovanteDoLancatudo>(), { lotes: new Map<string, ComprovanteDoLancatudo[]>() });
   const chaves = new Set(linhas.map(l => l.chave));
-  for (const c of comprovantes) if (c.linha && chaves.has(c.linha) && !out.has(c.linha)) out.set(c.linha, c);
-  const usados = new Set([...out.values()].map(c => c.id));
+  // a escolha da pessoa: um comprovante na linha, ou vários (a folha em lote ligada à mão, 17/12/2026: a soma é conferida na
+  // hora de ligar, ligarComprovante, e a tela mostra se confere)
+  const daPessoa = new Map<string, ComprovanteDoLancatudo[]>();
+  for (const c of comprovantes) if (c.linha && chaves.has(c.linha)) { const g = daPessoa.get(c.linha); if (g) g.push(c); else daPessoa.set(c.linha, [c]); }
+  const porChave = new Map(linhas.map(l => [l.chave, l]));
+  for (const [chave, g] of daPessoa) {
+    const l = porChave.get(chave);
+    // o lote em andamento (17/12/2026): um só, menor que a linha com cara de lote, é o começo do lote montado à mão ("faltam
+    // R$ X"), não o um para um (só na saída: a folha é paga, não recebida); assim a linha fica sem comprovante para as regras e não aprende o CPF do funcionário
+    const andamento = g.length === 1 && !!l && l.valor < 0 && !g[0].recebido && g[0].valor > 0 && g[0].valor < Math.abs(l.valor) && historicoDeLote(l.historico || '');
+    if (g.length === 1 && !andamento) out.set(chave, g[0]); else out.lotes.set(chave, g);
+  }
+  const usados = new Set([...out.values(), ...[...out.lotes.values()].flat()].map(c => c.id));
   // por valor (só casa o mesmo valor): primeiro os com data, depois os sem data no que sobrou
   const porValor = new Map<number, ComprovanteDoLancatudo[]>();
   for (const c of comprovantes) {
@@ -911,19 +928,129 @@ export function casarComprovantes(linhas: readonly { chave: string; data: string
   for (const [valor, todos] of porValor) {
     for (const comData of [true, false]) {
       const cs = todos.filter(c => !!c.data === comData);
-      const ls = linhas.filter(l => Math.abs(l.valor) === valor && !out.has(l.chave));
+      const ls = linhas.filter(l => Math.abs(l.valor) === valor && !out.has(l.chave) && !out.lotes.has(l.chave));
       if (!cs.length || !ls.length) continue;
       const arestas: { c: number; l: number; custo: number }[] = [];
       cs.forEach((c, i) => ls.forEach((l, j) => {
         const sentido = custoDoSentido(c, l.valor);
         const d = c.data ? dias(c.data, l.data) : 0;
-        // o sentido manda, depois a data (1 dia vale mais que o nome inteiro); o nome só desempata
-        if (sentido !== Infinity && d <= 3) arestas.push({ c: i, l: j, custo: sentido + d * 1000 + distanciaDoNome(c, l.historico) });
+        // o sentido manda, depois a data (1 dia vale mais que o nome inteiro); o nome só desempata. A linha recusada pela
+        // pessoa não volta (17/12/2026)
+        if (sentido !== Infinity && d <= 3 && !c.recusadas?.includes(l.chave)) arestas.push({ c: i, l: j, custo: sentido + d * 1000 + distanciaDoNome(c, l.historico) });
       }));
       for (const [i, j] of casarMaisBarato(cs.length, ls.length, arestas)) out.set(ls[j].chave, cs[i]);
     }
   }
+  casarLotes(linhas, comprovantes, out);
   return out;
+}
+
+/** a linha do extrato como o casamento vê */
+export interface LinhaParaCasar { chave: string; data: string; valor: number; historico?: string }
+
+/**
+ * O resultado do casamento (17/12/2026, a folha em lote): o Map é o de sempre, a linha → o comprovante (um para um); `lotes` é a
+ * linha paga em lote → os comprovantes dela (2 ou mais). Uma linha está num ou no outro, nunca nos dois.
+ */
+export type ComprovantesCasados = Map<string, ComprovanteDoLancatudo> & { lotes: Map<string, ComprovanteDoLancatudo[]> };
+
+/** Os comprovantes da linha (17/12/2026): o do um para um ou os do lote; [] = nenhum. */
+export function comprovantesDaLinha(casados: ComprovantesCasados, chave: string): ComprovanteDoLancatudo[] {
+  const c = casados.get(chave);
+  return c ? [c] : casados.lotes.get(chave) ?? [];
+}
+
+/**
+ * Quanto falta para o lote somar o valor da linha (17/12/2026), em centavos: 0 = a soma confere; positivo = falta; negativo =
+ * passou. O automático só casa o que confere; o ligado à mão pode estar pela metade (a pessoa monta o lote um a um).
+ */
+export function faltaNoLote(lote: readonly Pick<ComprovanteDoLancatudo, 'valor'>[], valorDaLinha: number): number {
+  return Math.abs(valorDaLinha) - lote.reduce((s, c) => s + c.valor, 0);
+}
+
+/** O histórico do banco tem cara de pagamento em lote (17/12/2026: a tela oferece a linha para ligar vários comprovantes). */
+export const historicoDeLote = (historico: string) => HISTORICO_DE_LOTE.test(normalizarTexto(historico));
+
+/** Os ids de todos os comprovantes casados (17/12/2026): os do um para um e os dos lotes. */
+export function idsCasados(casados: ComprovantesCasados): Set<string> {
+  return new Set([...casados.values(), ...[...casados.lotes.values()].flat()].map(c => c.id));
+}
+
+/**
+ * O histórico do banco com cara de pagamento em lote (17/12/2026, olhando os extratos do laboratório): "FOLHA DE PAGAMENTO",
+ * "PAG SALAR CRED CONTA", "Pag Fornecedores", o SISPAG do Itaú, o MULTIPAG do Bradesco, o PAGFOR e o "LOTE".
+ */
+const HISTORICO_DE_LOTE = /\b(folha|salari\w*|salar|pag sal\w*|proventos|remuneracao|lote|sispag|multipag|pagfor|pag(to)? fornec\w*|pagamento (a |de )?fornec\w*|fornecedores)\b/;
+/** o lote tem de 2 a 40 comprovantes: com mais candidatos que isso a conta fica cara e o risco de acaso cresce */
+const MAXIMO_DO_LOTE = 40;
+/**
+ * O teto de trabalho de uma chamada de casarComprovantes (17/12/2026: 30 linhas de PAG FORNECEDORES contra 40 valores levavam
+ * 2–4 s): a soma das somas parciais visitadas em todas as linhas. Estourou, o lote não casa (o seguro).
+ */
+const TETO_DE_TRABALHO = 400000;
+
+/**
+ * O único subconjunto dos comprovantes que soma exatamente o alvo (centavos); null = nenhum ou mais de um (ambíguo não casa);
+ * 'teto' = o trabalho estourou. Programação dinâmica nas somas parciais (só as que ainda alcançam o alvo com o que falta),
+ * contando os jeitos até 2; com um jeito só, volta pelas camadas: em cada uma, ou a soma já existia sem o comprovante (fora)
+ * ou só existe com ele (dentro).
+ */
+function loteUnico(cs: readonly ComprovanteDoLancatudo[], alvo: number, teto: { resta: number }): ComprovanteDoLancatudo[] | null | 'teto' {
+  const camadas: Map<number, number>[] = [new Map([[0, 1]])];
+  let resto = cs.reduce((a, c) => a + c.valor, 0);
+  const soma = (m: Map<number, number>, s: number, n: number) => m.set(s, Math.min(2, (m.get(s) ?? 0) + n));
+  for (const c of cs) {
+    const antes = camadas[camadas.length - 1];
+    teto.resta -= antes.size;
+    if (teto.resta < 0) return 'teto';
+    resto -= c.valor;
+    const prox = new Map<number, number>();
+    for (const [s, n] of antes) {
+      if (s + resto >= alvo) soma(prox, s, n);
+      if (s + c.valor <= alvo && s + c.valor + resto >= alvo) soma(prox, s + c.valor, n);
+    }
+    camadas.push(prox);
+  }
+  if (camadas[cs.length].get(alvo) !== 1) return null;
+  const lote: ComprovanteDoLancatudo[] = [];
+  let s = alvo;
+  for (let i = cs.length; i > 0; i--) if (!camadas[i - 1].get(s)) { lote.push(cs[i - 1]); s -= cs[i - 1].valor; }
+  return lote.length >= 2 && s === 0 ? lote.reverse() : null;
+}
+
+/**
+ * A folha (ou o pagamento a fornecedores) paga em lote (17/12/2026, a 417 de out/2026: uma linha "FOLHA DE PAGAMENTO" de
+ * R$ 16.993,23 e 6 comprovantes de salário do mesmo dia que somam exatamente isso; ficavam "sem linha"). Depois do um para um:
+ * os comprovantes de saída ainda livres, da data da linha até 1 dia antes ou depois, que somam EXATAMENTE o valor de uma linha
+ * de saída ainda sem comprovante e com o histórico com cara de lote (HISTORICO_DE_LOTE; 17/12/2026: sem ele não casa, nem com
+ * os comprovantes todos de transferência, que juntava pagamentos soltos por acaso). De 2 a 40 comprovantes; mais de um jeito de
+ * somar não casa (ambíguo), e o comprovante que duas linhas quereriam também não. Nunca tira comprovante de quem já casou nem
+ * põe o comprovante na linha que a pessoa recusou. Com o teto de trabalho estourado, a linha não casa e os candidatos dela
+ * ficam fora dos outros lotes (o seguro). Grava em `casados.lotes`.
+ */
+function casarLotes(linhas: readonly LinhaParaCasar[], comprovantes: readonly ComprovanteDoLancatudo[], casados: ComprovantesCasados): void {
+  const usados = idsCasados(casados);
+  // a guia não vai em lote de folha nem de fornecedor; o recebido não é saída
+  const livres = comprovantes.filter(c => !usados.has(c.id) && c.valor > 0 && !!c.data && c.recebido !== true && c.tipo !== 'guia');
+  if (livres.length < 2) return;
+  const achados: { chave: string; lote: ComprovanteDoLancatudo[] }[] = [];
+  const duvidosos = new Set<string>();
+  const teto = { resta: TETO_DE_TRABALHO };
+  for (const l of linhas) {
+    if (l.valor >= 0 || !l.data || casados.has(l.chave) || casados.lotes.has(l.chave)) continue;
+    if (!HISTORICO_DE_LOTE.test(normalizarTexto(l.historico || ''))) continue;
+    const alvo = -l.valor;
+    // o comprovante do valor inteiro (ou maior) não entra: com os valores positivos, faria um "lote" de um só
+    const cs = livres.filter(c => c.valor < alvo && dias(c.data, l.data) <= 1 && !c.recusadas?.includes(l.chave));
+    if (cs.length < 2 || cs.length > MAXIMO_DO_LOTE) continue;
+    const lote = loteUnico(cs, alvo, teto);
+    if (lote === 'teto') for (const c of cs) duvidosos.add(c.id);
+    else if (lote) achados.push({ chave: l.chave, lote });
+  }
+  // o comprovante que entrou no lote de duas linhas (ou que a linha do teto estourado talvez quisesse): ninguém fica com ele
+  const vezes = new Map<string, number>();
+  for (const a of achados) for (const c of a.lote) vezes.set(c.id, (vezes.get(c.id) ?? 0) + 1);
+  for (const a of achados) if (a.lote.every(c => vezes.get(c.id) === 1 && !duvidosos.has(c.id))) casados.lotes.set(a.chave, a.lote);
 }
 
 /** O texto que as regras de favorecido olham: o histórico do banco, o nome e o CPF/CNPJ do comprovante. */

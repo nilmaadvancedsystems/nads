@@ -11,12 +11,12 @@ export { dadosDoBanco, mesesComExtrato, chavesDasLinhas, problemaDaConta, montar
 export {
   configVazia, mesVazio, problemaDaRegra, criarRegra, editarRegra, excluirRegras, escolherConta, removerConta, voltarAoAutomatico, editarHistorico,
   ignorarLinha, esquecerLembrada, registrarExportacao, linhasJaExportadas, separarJaExportadas, type SistemaDaExportacao, gravarLinha, definirContaDoBanco, contaDoBancoNaConfig,
-  comprovantesDoMes, adicionarComprovantes, removerComprovante, ligarComprovante, notaDaLinha, associarNota, linhasDasNotas, type DadosDaRegra, type RascunhoDaLinha,
+  comprovantesDoMes, adicionarComprovantes, removerComprovante, ligarComprovante, recusarComprovante, notaDaLinha, associarNota, linhasDasNotas, type DadosDaRegra, type RascunhoDaLinha,
   mesmaNota, parcelasPagas, type ParcelaPaga, type ParcelasPagas,
 } from './regras/mudancas';
 export { linhasParaExportar, lancamentoDaLinha, lancamentosDaLinha, lancamentosParaImportar, planilhaDaConferencia, linhasDaConferencia, quantidadeNaConferencia, ROTULO_DA_SITUACAO_NA_CONFERENCIA, planilhaDasBaixas, quantasBaixas, nomeDoArquivoDoLancatudo, TIPO_XLSX } from './regras/exportacao';
 export { linhasDoPlano, linhasVisiveisDoPlano, gruposFechadosNoInicio, type LinhaDoPlano } from './regras/plano';
 export { razaoDaContaDoServidor, comRazaoDoServidor } from './regras/razaoDoServidor';
-export { textoEmLinhas, lerComprovante, repartirComprovantes, identificadorDoComprovante, casarComprovantes, textoParaAsRegras, textoParaAprender, type ComprovanteDoLancatudo, type ComprovanteLido, type TipoDeComprovante } from './regras/comprovantes';
+export { textoEmLinhas, lerComprovante, repartirComprovantes, identificadorDoComprovante, casarComprovantes, comprovantesDaLinha, idsCasados, faltaNoLote, historicoDeLote, textoParaAsRegras, textoParaAprender, type ComprovanteDoLancatudo, type ComprovantesCasados, type LinhaParaCasar, type ComprovanteLido, type TipoDeComprovante } from './regras/comprovantes';
 export { configDoDocumento, mesDoDocumento, documentoDaConfig, documentoDoMes, idDaChave } from './regras/documento';
 export { comprovantesRepetidos, mesmoPagamento } from './regras/repetidos';

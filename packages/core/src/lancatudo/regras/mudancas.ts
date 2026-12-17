@@ -239,13 +239,51 @@ export function removerComprovante(m: MesDoLancatudo, banco: string, id: string)
   return { ...m, comprovantes: { ...(m.comprovantes || {}), [banco]: comprovantesDoMes(m, banco).filter(c => c.id !== id) } };
 }
 
-/** A pessoa diz de qual linha é o comprovante ('' = volta ao automático). */
-export function ligarComprovante(m: MesDoLancatudo, banco: string, id: string, chave: string): MesDoLancatudo {
-  return { ...m, comprovantes: { ...(m.comprovantes || {}), [banco]: comprovantesDoMes(m, banco).map(c => {
-    if (c.id !== id) return chave && c.linha === chave ? { ...c, linha: undefined } : c;
+/**
+ * A pessoa diz de qual linha é o comprovante ('' = volta ao automático). Uma linha, um comprovante: o que estava nela sai.
+ * 17/12/2026 (a folha em lote): com o valor da linha, os que já estavam ficam quando a soma de todos com este não passa do
+ * valor da linha (a pessoa monta o lote um a um; a tela diz se a soma confere); passando, este fica sozinho, como antes.
+ * `doLote` (17/12/2026): os comprovantes do lote automático da linha; ligar mais um não desmancha o lote: eles ganham a linha
+ * (viram lote à mão) e entram na mesma conta da soma. Ligar à mão numa linha recusada tira a recusa.
+ */
+export function ligarComprovante(m: MesDoLancatudo, banco: string, id: string, chave: string, valorDaLinha?: number, doLote: readonly string[] = []): MesDoLancatudo {
+  const todos = comprovantesDoMes(m, banco);
+  const este = todos.find(c => c.id === id);
+  const fixar = new Set(chave ? doLote.filter(x => x !== id) : []);
+  const naLinha = (c: ComprovanteDoLancatudo) => c.id !== id && (c.linha === chave || fixar.has(c.id));
+  const juntos = chave && este ? todos.filter(naLinha) : [];
+  const cabe = valorDaLinha !== undefined && !!este?.valor && juntos.every(c => c.valor > 0)
+    && juntos.reduce((s, c) => s + c.valor, este.valor) <= Math.abs(valorDaLinha);
+  return { ...m, comprovantes: { ...(m.comprovantes || {}), [banco]: todos.map(c => {
+    if (c.id !== id) {
+      if (!chave || !naLinha(c)) return c;
+      if (cabe) return c.linha === chave ? c : { ...c, linha: chave };
+      return c.linha === chave ? { ...c, linha: undefined } : c;
+    }
     const x = { ...c };
-    if (chave) x.linha = chave; else delete x.linha;
+    if (chave) {
+      x.linha = chave;
+      const r = (x.recusadas || []).filter(k => k !== chave);
+      if (r.length) x.recusadas = r; else delete x.recusadas;
+    } else delete x.linha;
     return x;
+  }) } };
+}
+
+/**
+ * A pessoa tira o comprovante da linha (17/12/2026: o lote automático errado): ele perde a linha, se era dela, e a linha fica
+ * recusada (o automático não o põe mais nela, nem um para um nem em lote). `restoDoLote`: os outros comprovantes do lote dessa
+ * linha, que ficam nela à mão (o lote continua, agora dizendo quanto falta), em vez de se espalharem pelo automático.
+ */
+export function recusarComprovante(m: MesDoLancatudo, banco: string, id: string, chave: string, restoDoLote: readonly string[] = []): MesDoLancatudo {
+  const resto = new Set(restoDoLote.filter(x => x !== id));
+  return { ...m, comprovantes: { ...(m.comprovantes || {}), [banco]: comprovantesDoMes(m, banco).map(c => {
+    if (c.id === id) {
+      const x: ComprovanteDoLancatudo = { ...c, recusadas: [...(c.recusadas || []).filter(k => k !== chave), chave] };
+      if (x.linha === chave) delete x.linha;
+      return x;
+    }
+    return resto.has(c.id) && !c.linha ? { ...c, linha: chave } : c;
   }) } };
 }
 

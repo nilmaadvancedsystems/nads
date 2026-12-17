@@ -44,6 +44,16 @@ const diaMes = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
 export const textoDaFaixa = (rotulo: string, f: lt.FaixaDoExtrato | null) => f?.fora
   ? 'O extrato de ' + rotulo.toLowerCase() + ' vai de ' + diaMes(f.de) + ' a ' + diaMes(f.ate) + ' e há ' + f.fora.quantos + (f.fora.quantos === 1 ? ' comprovante' : ' comprovantes') + ' de ' + diaMes(f.fora.de) + ' a ' + diaMes(f.fora.ate) + ' fora dele: importe o extrato do mês inteiro no Extrator.'
   : '';
+/**
+ * O resumo da linha paga em lote (17/12/2026: a folha, o pagamento a fornecedores): "6 comprovantes · soma confere"; o lote
+ * ligado à mão e ainda incompleto diz quanto falta (ou passa). '' = a linha não é de lote.
+ */
+export function textoDoLote(l: Pick<lt.LinhaDoRegistro, 'lote' | 'valor'>): string {
+  if (!l.lote?.length) return '';
+  const falta = lt.faltaNoLote(l.lote, l.valor);
+  const reais = (c: number) => 'R$ ' + extrator.valorBR(Math.abs(c));
+  return l.lote.length + (l.lote.length === 1 ? ' comprovante · ' : ' comprovantes · ') + (!falta ? 'soma confere' : falta > 0 ? 'faltam ' + reais(falta) : 'passam ' + reais(falta));
+}
 const rotuloDoMes = (c: string) => MESES[Number(c.slice(5, 7)) - 1] + ' de ' + c.slice(0, 4);
 /** o mês n meses antes ('aaaa-mm'); n negativo = depois */
 const mesAntes = (c: string, n: number) => { const d = new Date(Number(c.slice(0, 4)), Number(c.slice(5, 7)) - 1 - n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
@@ -547,7 +557,19 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     empresa, competencia, pronto, quem,
     comprovantes: comprovantes || [], guardarComprovantes,
     tirarComprovante: (id: string) => { if (pronto) salvarMes(lt.removerComprovante(mesAgora(), banco.id, id)); },
-    ligarComprovante: (id: string, chave: string) => { if (pronto) salvarMes(lt.ligarComprovante(mesAgora(), banco.id, id, chave)); },
+    // com o valor da linha, o 2º comprovante na mesma linha fica junto quando a soma cabe (a folha em lote, 17/12/2026); os do
+    // lote automático da linha ficam nela (ligar mais um não desmancha o lote)
+    ligarComprovante: (id: string, chave: string) => {
+      if (!pronto) return;
+      const l = linhas.find(x => x.chave === chave);
+      salvarMes(lt.ligarComprovante(mesAgora(), banco.id, id, chave, l?.valor, l?.lote?.map(c => c.id)));
+    },
+    /** tira o comprovante do lote da linha (17/12/2026): a linha fica recusada para ele e os outros do lote ficam nela */
+    tirarDoLote: (id: string, chave: string) => {
+      if (!pronto) return;
+      const l = linhas.find(x => x.chave === chave);
+      salvarMes(lt.recusarComprovante(mesAgora(), banco.id, id, chave, l?.lote?.map(c => c.id)));
+    },
     /** a nota fiscal de cada linha do extrato, gravada no mês (17/12/2026) */
     notaDaLinha: (chave: string) => lt.notaDaLinha(mesNoBanco.mes, banco.id, chave),
     associarNota: (chave: string, nota: lt.NotaAssociada | null) => { if (pronto) salvarMes(lt.associarNota(mesAgora(), banco.id, chave, nota)); },
@@ -555,7 +577,7 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     /** NB-02 (17/12/2026): onde cada parcela já foi paga, neste mês, nos dois anteriores e no seguinte, em todas as contas */
     parcelasPagas,
     /** a linha do extrato de cada comprovante (o casamento do Registro) */
-    linhaDoComprovante: (id: string) => linhas.find(l => l.comprovante?.id === id) || null,
+    linhaDoComprovante: (id: string) => linhas.find(l => l.comprovante?.id === id || !!l.lote?.some(c => c.id === id)) || null, // 17/12/2026: e os do lote
     /** o que está errado no código contábil do banco pelo plano (17/12/2026, F1); null = nada */
     problemaDoBanco,
     /** o mês é só a ponta do PDF de outro mês (17/12/2026): o último dia que ele cobre e o aviso da faixa; '' = não */

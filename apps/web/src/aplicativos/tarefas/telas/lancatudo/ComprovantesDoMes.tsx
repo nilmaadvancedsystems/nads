@@ -7,7 +7,7 @@ import { Icone, InfinitoAnimado, LogoDrive, MenuSuspenso, Segmentado, SoltarArqu
 import { useRef, useState } from 'react';
 import { Janela } from './Janelas';
 import { ESPERE_O_MES, porNomeNatural, rotuloDoMes, type useComprovantesDoLancatudo } from './useComprovantesDoLancatudo';
-import type { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
+import { textoDoLote, type useRegistroDoLancatudo } from './useRegistroDoLancatudo';
 
 type Vm = ReturnType<typeof useRegistroDoLancatudo>;
 type Comp = ReturnType<typeof useComprovantesDoLancatudo>;
@@ -79,6 +79,13 @@ export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; ir
                 {lista.map(x => {
                   const l = vm.linhaDoComprovante(x.id);
                   const candidatas = vm.linhas.filter(y => Math.abs(y.valor) === x.valor);
+                  // a folha em lote (17/12/2026): as linhas de saída maiores que o comprovante, perto da data, já em lote ou com o
+                  // histórico de lote; ligar vários na mesma linha vale enquanto a soma cabe (lt.ligarComprovante)
+                  const emLote = x.recebido || !x.valor ? [] : vm.linhas.filter(y => y.valor < 0 && -y.valor > x.valor && (!x.data || Math.abs(Date.parse(y.data) - Date.parse(x.data)) <= 3 * 86400000)
+                    && (!!y.lote?.length || lt.historicoDeLote(y.historicoDoBanco))
+                    // só a linha onde ele ainda cabe (17/12/2026): no lote que já confere, ligar mais um passava da soma e desmanchava o lote
+                    && (!y.comprovante || y.comprovante.id === x.id)
+                    && (y.lote || []).filter(o => o.id !== x.id).reduce((t, o) => t + o.valor, 0) + x.valor <= -y.valor);
                   return (
                     <tr key={x.id}>
                       <td className="num">{x.data ? vm.dataBR(x.data) : '—'}</td>
@@ -104,14 +111,21 @@ export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; ir
                             <button type="button" className="lt-status lt-status-conciliada lt-comp-ir" title={'Ver no extrato: ' + l.historicoDoBanco} disabled={!irParaALinha} onClick={() => irParaALinha?.(l.chave)}>
                               {vm.dataBR(l.data).slice(0, 5)} · <span className="lt-corta">{l.historicoDoBanco}</span>
                             </button>
-                            {candidatas.length > 1 && <button type="button" className="link-btn" onClick={() => setTrocando(x.id)}>trocar</button>}
+                            {candidatas.length + emLote.length > 1 && <button type="button" className="link-btn" onClick={() => setTrocando(x.id)}>trocar</button>}
                           </span>
                         ) : (
                         <select className="lt-comp-linha" value={x.linha || ''} onChange={e => { vm.ligarComprovante(x.id, e.target.value); setTrocando(null); }} onBlur={() => setTrocando(null)} aria-label="A linha do extrato deste comprovante">
                           <option value="">{l ? 'Automático: ' + vm.dataBR(l.data).slice(0, 5) + ' ' + l.historicoDoBanco.slice(0, 28) : candidatas.length ? 'Automático: nenhuma perto da data' : 'Nenhuma linha com este valor'}</option>
                           {candidatas.map(y => <option key={y.chave} value={y.chave}>{vm.dataBR(y.data).slice(0, 5)} · {y.historicoDoBanco.slice(0, 34)} · {vm.valor(y.valor)}</option>)}
+                          {emLote.length > 0 && (
+                            <optgroup label="Pago em lote (a soma dos comprovantes precisa bater)">
+                              {emLote.map(y => <option key={y.chave} value={y.chave}>{vm.dataBR(y.data).slice(0, 5)} · {y.historicoDoBanco.slice(0, 34)} · {vm.valor(y.valor)}</option>)}
+                            </optgroup>
+                          )}
                         </select>
                         )}
+                        {/* o comprovante de uma linha paga em lote (17/12/2026): quantos são e se a soma confere */}
+                        {l?.lote?.length ? <span className="lt-regra-procura">em lote: {textoDoLote(l)}</span> : null}
                         {(() => {
                           const principal = repetidos.has(x.id) ? porId.get(repetidos.get(x.id)!) : undefined;
                           if (principal) return <span className="lt-regra-procura" title="O mesmo pagamento (valor, data e quem) em outro comprovante">repetido de {ondeEsta(principal)}</span>;
