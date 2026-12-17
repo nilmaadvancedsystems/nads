@@ -10,7 +10,7 @@
 # qualquer outro lugar. Nunca pega o foco (o robô digita na janela da frente), e a lista da fila deixa o clique passar.
 # Presa pela direita, com botões de largura fixa: o texto muda de tamanho e os botões não saem do lugar.
 #
-# O visual é o do Windows 11: o tema (claro ou escuro) e a cor de destaque são os do PC, a letra é a Segoe UI Variable e os ícones,
+# O visual é o do Windows 11: o tema (claro ou escuro) é o do PC, o destaque é o vermelho do NADS, a letra é a Segoe UI Variable e os ícones,
 # os Segoe Fluent Icons. O tkinter não suaviza as curvas, então os cantos e o anel são desenhados ponto a ponto aqui (sem o Pillow).
 #
 # Quem manda é o painel-do-robo.js: cada linha que chega é o estado (JSON); cada linha que sai é um comando. Fechou a entrada,
@@ -39,9 +39,9 @@ from tkinter import font as tkfont  # noqa: E402
 
 LONGE = '+-20000+-20000'
 ESCURO = dict(fundo='#2c2c2c', borda='#454545', texto='#ffffff', fraco='#c5c5c5', apagado='#7a7a7a', botao='#3a3a3a', sobre='#424242', contorno='#484848',
-              trilho='#454545', verde='#6ccb5f', amarelo='#fce100', vermelho='#ff99a4', perigo='#c42b1c', perigo2='#d13f31', destaque='#60cdff', no_destaque='#000000')
+              trilho='#454545', verde='#6ccb5f', amarelo='#fce100', vermelho='#ff99a4', perigo='#c42b1c', perigo2='#d13f31', destaque='#f0626a', no_destaque='#000000')
 CLARO = dict(fundo='#f9f9f9', borda='#d0d0d0', texto='#1b1b1b', fraco='#5f5f5f', apagado='#a0a0a0', botao='#ffffff', sobre='#f3f3f3', contorno='#d6d6d6',
-             trilho='#dedede', verde='#0f7b0f', amarelo='#9d5d00', vermelho='#c42b1c', perigo='#c42b1c', perigo2='#d13f31', destaque='#005fb8', no_destaque='#ffffff')
+             trilho='#dedede', verde='#0f7b0f', amarelo='#9d5d00', vermelho='#c42b1c', perigo='#c42b1c', perigo2='#d13f31', destaque='#b0262d', no_destaque='#ffffff')
 PAUSA, TOCA, PARA, LIXO, LISTA, CERTO = '', '', '', '', '', ''
 QUADROS = 30
 
@@ -59,10 +59,7 @@ def cores_do_windows():
         return ESCURO
     claro = do_registro('Themes\\Personalize', 'SystemUsesLightTheme') == 1
     c = dict(CLARO if claro else ESCURO)
-    paleta = do_registro('Explorer\\Accent', 'AccentPalette')     # 8 cores RGBA, da mais clara à mais escura
-    if paleta and len(paleta) >= 20:
-        i = 16 if claro else 4
-        c['destaque'] = '#%02x%02x%02x' % tuple(paleta[i:i + 3])
+    # o destaque é o vermelho do NADS (o mesmo do app: #B0262D no claro, #F0626A no escuro), não mais o azul do Windows (Vitor, 17/12/2026)
     return c
 
 
@@ -431,7 +428,7 @@ class Painel:
     # ---------- o anel
     def quadro(self):
         c, n = self.cor, int(time.monotonic() * 24) % QUADROS
-        return self.imagem(('a', n, id(c)), lambda: anel(self.px(18), max(2, self.px(2.5)), n, c['destaque'], c['trilho'], c['fundo']))
+        return self.imagem(('a', n, id(c)), lambda: anel(self.px(18), max(1.5, self.px(1.7)), n, c['destaque'], c['trilho'], c['fundo']))
 
     def rodar_anel(self):
         try:
