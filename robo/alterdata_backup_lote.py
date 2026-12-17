@@ -314,7 +314,7 @@ try:
     time.sleep(1)
     for w in mensagens_abertas():
         falhar('o Alterdata mostrou uma mensagem ao escolher a empresa ' + CODIGO + ': ' + texto_da_mensagem(w))
-    if so_numeros(emp.window_text()) != str(int(CODIGO)):
+    if int(so_numeros(emp.window_text()) or 0) != int(CODIGO):   # a tela mostra 00429
         falhar('o código na tela (' + (emp.window_text() or '') + ') não é o ' + CODIGO)
 
     # ── o modelo: Exportação WCont
