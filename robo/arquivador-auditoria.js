@@ -37,6 +37,7 @@ const R = require('./arquivador-regras');
 const A = require('./arquivador-novo');
 const K = require('./arquivador-chaves');
 const CT = require('./arquivador-conteudos');
+const FM = require('./arquivador-fiscal-por-mes');   // o lugar na pasta do mês (17/12/2026), o mesmo cálculo da madrugada
 
 const W = path.win32;
 const ROTINA = process.env.ARQUIVO_RAIZ || 'C:\\Users\\DPTO FISCAL 004\\GUSTAVO\\claudio';
@@ -168,7 +169,13 @@ const ARVORE_COMPLETA = {
 /** "12. XML" → "XML"; "07. RESTITUIÇÃO" → "RESTITUICAO". */
 const chaveDaPastaFiscal = p => N(p).replace(/^\d{2}\.\s*/, '');
 const CONTABIL = ['EXTRATOS', 'RECEBIMENTO DE CLIENTES', 'REGISTRO DE LIVROS', 'OUTROS DOCUMENTOS', 'PAPÉIS DE TRABALHO', 'VENDA DE ATIVOS', 'INFORME DE RENDIMENTOS', 'OPERAÇÕES DE CRÉDITO', 'OPERAÇÕES DE CÂMBIO', 'PAGAMENTOS DE FORNECEDORES', 'NOTAS DE SERVIÇO RECEBIDAS'];
+// (17/12/2026) as pastas que as regras de hoje também criam (arquivador-regras: caminho: ['CONTÁBIL'|'SOCIETÁRIO', …]); dentro
+// delas a auditoria não exige mais nada (o conteúdo, na amostra, confere o lugar)
+const CONTABIL_NOVAS = ['SEGUROS', 'RELATÓRIOS ALTERDATA', 'ATIVOS'];
 const SOCIETARIO = ['IMPOSTOS', 'FOLHA DE PAGAMENTO', 'CERTIDÕES', 'CERTIFICADO DIGITAL', 'DOCUMENTOS CONSTITUTIVOS', 'DOCUMENTOS DE SÓCIOS', 'OUTROS DOCUMENTOS'];
+const SOCIETARIO_NOVAS = ['CONTRATOS', 'VEÍCULOS', 'ESCRITURAS', 'SÓCIOS', 'RURAL', 'INSCRIÇÕES', 'DOCUMENTOS', 'CORRESPONDÊNCIAS'];
+// no FISCAL\<regime>, fora da árvore numerada (as regras: RELATÓRIOS ALTERDATA\ANO, DMED\ANO, DCTF, OUTROS DOCUMENTOS\ANO)
+const FISCAL_NOVAS = ['RELATORIOS ALTERDATA', 'DMED', 'DCTF'];
 const EXTRATO_TIPOS = ['APLICAÇÕES', 'BANCÁRIOS', 'COMPROVANTES', 'MAQUININHAS'];
 const CERTIDOES = ['FEDERAL', 'ESTADUAL', 'MUNICIPAL', 'TRABALHISTA', 'FGTS'];
 const PARCELAMENTOS = ['DÍVIDA ATIVA', 'PREVIDENCIÁRIA', 'SIMPLES NACIONAL', 'FEDERAL', 'ESTADUAL'];
@@ -205,7 +212,12 @@ const NOMES = {
   GUIA: re('^' + MA + ' - (DARF|DAE|DAM|GPS|DAS)\\b.*\\.pdf$'),
   XML: re('^' + MA + '_(NF-e|NFC-e|CT-e|CT-e OS|NFS-e|MDF-e)_[^_]+' + SUF + '\\.xml$'),
   EVENTO: re('^(\\d{2})-' + MA + ' - .+ (NF-e|NFC-e|CT-e|CT-e OS|NFS-e|MDF-e) .+\\.xml$'),
-  NOTA_PDF: re('^(\\d{2})-' + MA + ' - (NF-e|NFC-e|CT-e|CT-e OS|NFS-e|MDF-e)\\b.*\\.pdf$'),
+  // a NFA-e do produtor rural (as regras, 26/11/2026): "dd-mm-aaaa - NFA-e nnnnnn - PRODUTOR.pdf"
+  NOTA_PDF: re('^(\\d{2})-' + MA + ' - (NF-e|NFA-e|NFC-e|CT-e|CT-e OS|NFS-e|MDF-e)\\b.*\\.pdf$'),
+  // "[MÊS E ANO] - <o que é>" (a apuração do SCI, o PGDAS-D, o DAM com o nome original, o protocolo do Sintegra…)
+  MES_DESCRITO: re('^' + MA + ' - .+\\.\\w+$'),
+  // o período escrito no nome original: "_01_2025", "-202603", "20260401_20260430"
+  PERIODO_NO_NOME: /(?:^|[^0-9])(?:(0[1-9]|1[0-2])[_.-]((?:19|20)\d{2})|((?:19|20)\d{2})(0[1-9]|1[0-2])(?:\d{2})?)(?:[^0-9]|$)/,
   RELATORIO: re('^(?:' + MA + '|((?:19|20)\\d{2})) - RELATORIO (?:NOTAS (?:EMITIDAS|RECEBIDAS)|VENDAS)\\b.*\\.pdf$'),
   MES_TXT: re('^' + MA + '(?: A ' + MA + ')?' + SUF + '(?: - .+)?\\.(txt|pdf|zip)$'),
   LIVRO: re('^' + MA + '(?: A ' + MA + ')? - .+\\.(pdf|txt)$'),
@@ -242,25 +254,58 @@ const COM_EXTENSAO = /\.(pdf|xml|ofx|txt|xlsx|xls|csv|zip|rar|7z|jpe?g|png|docx?
  * A auditoria analisa o caminho sem ela (a mesma árvore de antes); devolve o mesmo array quando não há pasta do mês.
  */
 function semPastaDoMesFiscal(sub) {
-  if (sub[0] !== 'FISCAL' || sub.length < 4) return sub;
-  const mes = s => /^\d{2}$/.test(String(s || ''));
-  if (/DOCUMENTOS FISCAIS$/i.test(sub[2]) && mes(sub[3])) return sub.slice(0, 3).concat(sub.slice(4));
+  if (sub[0] !== 'FISCAL' || sub.length < 4) return null;
+  const mes = s => /^(0[1-9]|1[0-2])$/.test(String(s || ''));
+  const tira = i => ({ sub: sub.slice(0, i).concat(sub.slice(i + 1)), i, mm: sub[i] });
+  if (/DOCUMENTOS FISCAIS$/i.test(sub[2]) && mes(sub[3])) return tira(3);
   // (17/12/2026) as guias e as obrigações mensais: 01. DAS\<MM>, 16. DARF\<MM>, 10. DAM\<MM>\DECLARAÇÕES…
-  if (R.ehPastaMensal(sub[2]) && mes(sub[3])) return sub.slice(0, 3).concat(sub.slice(4));
+  if (R.ehPastaMensal(sub[2]) && mes(sub[3])) return tira(3);
   if (/^\d+\.\s*XML$/i.test(sub[2])) {
-    if (mes(sub[4])) return sub.slice(0, 4).concat(sub.slice(5));
-    if (String(sub[4] || '').toUpperCase() === 'EVENTOS' && mes(sub[5])) return sub.slice(0, 5).concat(sub.slice(6));
+    if (mes(sub[4])) return tira(4);
+    if (/^(EVENTOS|INUTILIZACOES)$/.test(N(sub[4] || '')) && mes(sub[5])) return tira(5);
   }
-  return sub;
+  return null;
 }
-function analisarLocal(sub, nome, cli) {
-  { const s = semPastaDoMesFiscal(sub); if (s !== sub) return analisarLocal(s, nome, cli); }
+/** Põe a pasta do mês de volta (na posição i) no caminho sugerido que tem o mesmo começo do analisado sem ela. */
+function comOMesDeVolta(sug, t) {
+  if (!Array.isArray(sug) || sug.length < t.i || sug[0] !== 'FISCAL') return sug;
+  if (sug.slice(0, t.i).some((p, k) => N(p) !== N(t.sub[k]))) return sug;
+  return sug.slice(0, t.i).concat(t.mm, sug.slice(t.i));
+}
+function analisarLocal(sub, nome, cli, ctx) {
+  ctx = ctx || {};
+  {
+    // o fiscal por mês (11/11 e 17/12/2026): analisa sem a pasta do mês (a árvore de antes) e devolve os destinos com ela
+    const t = semPastaDoMesFiscal(sub);
+    if (t) {
+      const r = analisarLocal(t.sub, nome, cli, { porMes: true });
+      for (const a of r.achados) {
+        a.sugestao = comOMesDeVolta(a.sugestao, t);
+        if (a.pastaArquivo) { const ps = a.pastaArquivo.split('\\'); if (ps.length > t.i) a.pastaArquivo = comOMesDeVolta(ps, t).join('\\'); else a.pastaArquivo = ps.join('\\'); }
+      }
+      return r;
+    }
+  }
+  // o fiscal ainda fora da pasta do mês (arquivado antes de 11/11 ou de 17/12/2026, e que a madrugada não levou): o mesmo
+  // lugar que a madrugada daria, com o nome dizendo o mês; o resto da análise é a do lugar novo
+  if (sub[0] === 'FISCAL' && sub.length >= 3 && !ctx.porMes && !ctx.semMes) {
+    const l = FM.lugarNovo(sub.slice(2), nome, null);
+    if (l && l.para) {
+      const novoSub = sub.slice(0, 2).concat(l.para);
+      const r = analisarLocal(novoSub, nome, cli, { semMes: true });
+      // no lugar novo ainda falta uma subpasta certa (o PDF da NF-e recebida em RECEBIDOS\NF-e…): vai direto para lá, num passo só
+      const iMelhor = r.achados.findIndex(a => a.g === 'ERRADO-PASTA' && Array.isArray(a.sugestao) && a.conf >= 0.9);
+      const destino = iMelhor >= 0 ? r.achados.splice(iMelhor, 1)[0].sugestao : novoSub;
+      r.achados.unshift({ g: 'ERRADO-PASTA', problema: 'fora da pasta do mês (o fiscal é por mês: ' + sub.slice(2).join('\\') + ' → ' + destino.slice(2).join('\\') + ')', sugestao: destino, conf: 0.95, ev: 'o mês pelo nome do arquivo (arquivador-fiscal-por-mes.lugarNovo, o mesmo da madrugada)', local: false });
+      return r;
+    }
+  }
   // a rotina antiga deixou PASTAS com nome de arquivo ("…\NFC-e\09-2026_NFC-e_31411.xml\09-2026_NFC-e_31411.xml",
   // "…\17896320\CONTRATO.pdf\…"): o arquivo sobe para a pasta de cima; o resto da análise vale para o caminho sem ela
   const iArq = sub.findIndex(p => COM_EXTENSAO.test(p));
   if (iArq >= 0) {
     const sub2 = sub.filter(p => !COM_EXTENSAO.test(p));
-    const r = analisarLocal(sub2, nome, cli);
+    const r = analisarLocal(sub2, nome, cli, ctx);
     const local = r.achados.find(a => a.local);
     r.achados.unshift({ g: 'ERRADO-PASTA', problema: 'o arquivo está dentro de uma pasta com nome de arquivo ("' + sub[iArq] + '")', sugestao: local ? local.sugestao.slice() : sub2, conf: 0.95, ev: 'a pasta "' + sub[iArq] + '" deveria ser o próprio arquivo', local: false, pastaArquivo: sub.slice(0, iArq + 1).join('\\') });
     return r;
@@ -308,7 +353,9 @@ function analisarLocal(sub, nome, cli) {
   } else if (n0 === 'CONTABIL') {
     if (s0 !== 'CONTÁBIL') grafia(0, 'CONTÁBIL');
     const b1 = sub[1] != null ? bate(sub[1], CONTABIL) : null;
+    const nova = sub[1] != null && !b1 ? bate(sub[1], CONTABIL_NOVAS) : null;
     if (sub.length === 1) ach('ERRADO-PASTA', 'arquivo solto em CONTÁBIL', null, 0.85, '04: cada sub-regra tem a sua pasta');
+    else if (nova) { tipo = nova.c === 'SEGUROS' ? 'SEGURO' : nova.c === 'ATIVOS' ? 'ATIVO' : 'RELATORIO ALTERDATA'; if (nova.como === 'grafia') grafia(1, nova.c); }
     else if (!b1) pastaFora(1, 'subpasta fora do 04-ESPECIALISTA-CONTABIL', /GUIAS? FISCA/.test(N(sub[1])) ? guiaPeloNome(nome, cli) : null);
     else {
       if (b1.como === 'grafia') grafia(1, b1.c);
@@ -394,22 +441,33 @@ function analisarLocal(sub, nome, cli) {
         if (!p2) { const k = chaveDaPastaFiscal(sub[2]); const c = arv.find(p => chaveDaPastaFiscal(p) === k); if (c) p2 = { c, como: 'grafia' }; }
         const k2 = chaveDaPastaFiscal(sub[2]);
         if (!p2 && k2 === 'OUTROS DOCUMENTOS') p2 = { c: sub[2], como: 'igual' };   // 05d: OUTROS DOCUMENTOS\[ANO] dentro do regime
-        if (!p2) pastaFora(2, 'pasta fora da árvore numerada de ' + regPasta + ' (05a/05b/05c/05e/05f)');
+        if (!p2 && FISCAL_NOVAS.includes(k2)) { tipo = k2 === 'RELATORIOS ALTERDATA' ? 'RELATORIO ALTERDATA' : k2; if (k2 !== 'DCTF') exigeAno(3, sub[2]); }
+        else if (!p2) pastaFora(2, 'pasta fora da árvore numerada de ' + regPasta + ' (05a/05b/05c/05e/05f)');
         else {
           if (p2.como === 'grafia') grafia(2, p2.c);
           const k = chaveDaPastaFiscal(p2.c);
           const fundo = sub.length;
-          if (k === 'DAS') { tipo = 'DAS'; if (fundo > 3) pastaFora(3, 'subpasta dentro de DAS'); if (!porNome(NOMES.DAS) && !porNome(NOMES.GUIA)) nomeFora('[MÊS E ANO].pdf (DAS)'); }
-          else if (['DARF', 'DAE', 'DAM'].includes(k)) { tipo = k; if (!porNome(NOMES.GUIA) && !porNome(NOMES.DAS)) nomeFora('[MÊS E ANO] - ' + k + ' [TRIBUTO] - VALOR [VALOR] - VENCIMENTO [DATA].pdf (05d §4)'); }
+          // (17/12/2026) no DAS também ficam o PGDAS-D e a apuração do SCI ("MM-AAAA - APURACAO SN SCI.pdf"): [MÊS E ANO] - <o que é>
+          if (k === 'DAS') { tipo = 'DAS'; if (fundo > 3) pastaFora(3, 'subpasta dentro de DAS'); if (!porNome(NOMES.DAS) && !porNome(NOMES.GUIA) && !porNome(NOMES.MES_DESCRITO)) nomeFora('[MÊS E ANO].pdf (DAS)'); }
+          else if (['DARF', 'DAE', 'DAM'].includes(k)) {
+            tipo = k;
+            // as declarações do ISS (10. DAM\DECLARAÇÕES) ficam com o nome original (as regras, 27/10/2026)
+            const declaracao = k === 'DAM' && N(sub[3] || '') === 'DECLARACOES';
+            if (fundo > 3 && !(declaracao && fundo === 4)) pastaFora(3, 'subpasta dentro de ' + sub[2]);
+            else if (!declaracao && !porNome(NOMES.GUIA) && !porNome(NOMES.DAS) && !porNome(NOMES.MES_DESCRITO)) nomeFora('[MÊS E ANO] - ' + k + ' [TRIBUTO] - VALOR [VALOR] - VENCIMENTO [DATA].pdf (05d §4)');
+          }
           else if (k === 'XML') {
             const t = sub[3] ? bate(sub[3], XML_TIPOS) : null;
             if (!t) { if (fundo === 3) ach('ERRADO-PASTA', 'XML solto em ' + sub[2] + ' (falta a pasta do tipo: NF-e, NFC-e, CT-e, NFS-e, MDF-e)', null, 0.75, '05d §1b'); else pastaFora(3, 'tipo de XML fora de NF-e, NFC-e, CT-e, NFS-e, MDF-e'); }
             else {
               if (t.como === 'grafia') grafia(3, t.c);
-              const ev = sub[4] && N(sub[4]) === 'EVENTOS';
+              // EVENTOS e INUTILIZAÇÕES (as regras: XML\<tipo>\INUTILIZAÇÕES\<MM>, a inutilização da numeração)
+              const ev = sub[4] && /^(EVENTOS|INUTILIZACOES)$/.test(N(sub[4]));
               tipo = 'XML ' + t.c + (ev ? ' EVENTOS' : '');
-              if (sub[4] && !ev) pastaFora(4, 'subpasta dentro de XML\\' + t.c + ' que não é EVENTOS');
-              if (!/\.xml$/i.test(nome)) ach('ERRADO-PASTA', 'arquivo que não é XML dentro de ' + sub[2], null, 0.8, '05d §1b: a pasta XML é só de XML');
+              if (sub[4] && !ev) pastaFora(4, 'subpasta dentro de XML\\' + t.c + ' que não é EVENTOS nem INUTILIZAÇÕES');
+              // o PDF da nota fica junto do XML (o SIEG, 09/11/2026: "a pasta do Drive, junto dos XMLs")
+              if (/\.pdf$/i.test(nome)) tipo = 'NOTA PDF (junto do XML)';
+              else if (!/\.xml$/i.test(nome)) ach('ERRADO-PASTA', 'arquivo que não é XML nem o PDF da nota dentro de ' + sub[2], null, 0.8, '05d §1b: a pasta XML é do XML e do PDF dele (SIEG, 09/11/2026)');
               else if (!(ev ? porNome(NOMES.EVENTO) : porNome(NOMES.XML))) nomeFora(ev ? '[DATA] - [EVENTO] ' + t.c + ' [Nº].xml' : '[MÊS E ANO]_' + t.c + '_[Nº].xml', 0.9);
             }
           } else if (k === 'DOCUMENTOS FISCAIS') {
@@ -419,8 +477,9 @@ function analisarLocal(sub, nome, cli) {
             else {
               if (lado.como === 'grafia') grafia(3, lado.c);
               const r4 = sub[4] ? N(sub[4]) : null;
-              if (r4 === 'RELATORIO MENSAL') { tipo = 'RELATORIO DE NOTAS'; if (exigeAno(5, 'RELATÓRIO MENSAL') != null && !porNome(NOMES.RELATORIO, 3)) nomeFora('[MÊS E ANO] - RELATORIO NOTAS EMITIDAS/RECEBIDAS - [RAZÃO].pdf', 0.85); }
-              else if (r4 === 'NFC-E') { tipo = 'NFC-e PDF'; if (exigeAno(5, 'NFC-e') != null && exigeMes(6) != null && !porNome(NOMES.NOTA_PDF)) nomeFora('[DATA] - NFC-e [Nº].pdf', 0.85); }
+              // na pasta do mês (11/11/2026) a NFC-e e o relatório mensal ficam sem o <AAAA>\<MM> do fim: o mês já está no começo
+              if (r4 === 'RELATORIO MENSAL') { tipo = 'RELATORIO DE NOTAS'; if ((ctx.porMes || exigeAno(5, 'RELATÓRIO MENSAL') != null) && !porNome(NOMES.RELATORIO, 3)) nomeFora('[MÊS E ANO] - RELATORIO NOTAS EMITIDAS/RECEBIDAS - [RAZÃO].pdf', 0.85); }
+              else if (r4 === 'NFC-E') { tipo = 'NFC-e PDF'; if ((ctx.porMes || (exigeAno(5, 'NFC-e') != null && exigeMes(6) != null)) && !porNome(NOMES.NOTA_PDF)) nomeFora('[DATA] - NFC-e [Nº].pdf', 0.85); }
               else if (r4 && !['ESPECIFICOS', 'CANCELADAS'].concat(lado.c === 'RECEBIDOS' ? SUBS_RECEBIDOS : []).includes(r4)) pastaFora(4, 'subpasta fora do 05d §1 (ESPECÍFICOS, CANCELADAS, NFC-e, RELATÓRIO MENSAL' + (lado.c === 'RECEBIDOS' ? ', ' + Object.values(R.SUB_RECEBIDOS).join(', ') : '') + ')', null, 0.6);
               else if (!/\.pdf$/i.test(nome)) ach('ERRADO-PASTA', 'arquivo que não é PDF em DOCUMENTOS FISCAIS' + (/\.xml$/i.test(nome) ? ' (XML vai para a pasta XML)' : ''), /\.xml$/i.test(nome) ? ['FISCAL', regPasta, arv.find(p => /XML$/.test(p))] : null, 0.75, '05d §1 / §1b');
               else if (!porNome(NOMES.NOTA_PDF)) nomeFora('[DATA] - NF-e [Nº] - [EMITENTE].pdf (05d §1)', 0.8);
@@ -430,14 +489,22 @@ function analisarLocal(sub, nome, cli) {
                 if (s) ach('ERRADO-PASTA', 'PDF de ' + (s === R.SUB_RECEBIDOS['NFS-e'] ? 'NFS-e tomada' : 'NF-e recebida') + ' solto em RECEBIDOS (vai para RECEBIDOS\\' + s + ')', sub.slice(0, 4).concat(s), 0.95, 'RECEBIDOS separado por modelo (10/11/2026)');
               }
             }
-          } else if (['SPED FISCAL', 'SPED CONTRIBUICOES', 'SINTEGRA', 'DESTDA', 'MIT', 'DAPI'].includes(k)) { tipo = k; if (!porNome(NOMES.MES_TXT)) nomeFora('[MÊS E ANO].txt', 0.85); }
+          } else if (['SPED FISCAL', 'SPED CONTRIBUICOES', 'SINTEGRA', 'DESTDA', 'MIT', 'DAPI'].includes(k)) {
+            // os recibos (.REC, .QRP) e o MIT ficam com o nome original, que traz o período ("SPED00524_01_2025.REC",
+            // "PISCOFINS_20260401_20260430_….REC", "03149551-MIT-202603.json"): as regras, 29/10/2026
+            tipo = k;
+            if (!porNome(NOMES.MES_TXT) && !porNome(NOMES.MES_DESCRITO) && !NOMES.PERIODO_NO_NOME.test(nome)) nomeFora('[MÊS E ANO].txt', 0.85);
+          }
           else if (k === 'LIVROS FISCAIS') { tipo = 'LIVRO_FISCAL'; if (exigeAno(3, sub[2]) != null) { if (!porNome(NOMES.LIVRO, null, true)) nomeFora('[MÊS E ANO] - [LIVRO].pdf', 0.8); else conferePastas(3, null); } }
           else if (['DEFIS', 'DIRF', 'ECF'].includes(k)) { tipo = k; if (!porNome(NOMES.ANUAL, 1)) nomeFora('[ANO-CALENDÁRIO] - ' + k + '.pdf', 0.85); }
           else if (k === 'PARCELAMENTOS') {
             tipo = 'PARCELAMENTO';
             const m = sub[3] ? bate(sub[3], PARCELAMENTOS) : null;
-            if (!m) pastaFora(3, 'modalidade de parcelamento fora do 05d §2');
-            else { if (m.como === 'grafia') grafia(3, m.c); if (exigeAno(4, sub[3]) != null) { exigeMes(5); if (!porNome(NOMES.PARC)) nomeFora('[MÊS E ANO] - PARCELAMENTO … - PARCELA [Nº] - VALOR [VALOR].pdf', 0.8); } }
+            // (17/12/2026, as regras de hoje) a guia da parcela e o recibo do parcelamento ficam soltos em PARCELAMENTOS com o nome
+            // original (fiscal: ['PARC']); a modalidade vai em <modalidade>\<ANO> (fiscal: ['PARC', sub, ano]), sem a pasta do mês
+            if (fundo === 3) { /* solto em PARCELAMENTOS: como as regras */ }
+            else if (!m) pastaFora(3, 'modalidade de parcelamento fora do 05d §2');
+            else { if (m.como === 'grafia') grafia(3, m.c); if (exigeAno(4, sub[3]) != null && fundo > 6) pastaFora(6, 'subpasta a mais no parcelamento'); }
           } else if (['RESTITUICAO', 'REEMBOLSO', 'RESSARCIMENTO', 'COMPENSACAO'].includes(k)) { tipo = 'PER/DCOMP'; if (!porNome(NOMES.PERDCOMP)) nomeFora('[MÊS E ANO] - PER … [Nº] - VALOR [VALOR].pdf', 0.8); }
           else if (k === 'OUTROS DOCUMENTOS') { tipo = 'OUTROS DOCUMENTOS'; exigeAno(3, sub[2]); }
           else if (k === 'CONTROLES') tipo = 'CONTROLES';
@@ -448,7 +515,9 @@ function analisarLocal(sub, nome, cli) {
   } else if (n0 === 'SOCIETARIO') {
     if (s0 !== 'SOCIETÁRIO') grafia(0, 'SOCIETÁRIO');
     const b1 = sub[1] != null ? bate(sub[1], SOCIETARIO) : null;
+    const nova = sub[1] != null && !b1 ? bate(sub[1], SOCIETARIO_NOVAS) : null;
     if (sub.length === 1) ach('ERRADO-PASTA', 'arquivo solto em SOCIETÁRIO', null, 0.85, '04b');
+    else if (nova) { tipo = 'SOCIETARIO ' + N(nova.c); if (nova.como === 'grafia') grafia(1, nova.c); }
     else if (!b1) {
       const n1 = N(sub[1]);
       const sug = MAPA_FORA[n1] ? MAPA_FORA[n1].concat(sub.slice(2)) : n1 === 'SINTEGRA' && cli && cli.regime === 'SIMPLES NACIONAL' ? ['FISCAL', 'SIMPLES NACIONAL', '05. SINTEGRA'].concat(sub.slice(2)) : null;
@@ -478,7 +547,9 @@ function analisarLocal(sub, nome, cli) {
       if (!porNome(NOMES.DAS)) { const ms = mesesDoNome(nome); if (ms.length) { comp = ms[0]; compDe = 'nome'; } }
       if (comp && comp.mes && comp.mes !== +sub[1]) ach('ERRADO-PASTA', 'a competência do nome (' + dois(comp.mes) + '-' + comp.ano + ') não bate com a pasta do mês ' + sub[1], sub.slice(0, 1).concat(dois(comp.mes), sub.slice(2)), 0.8, 'robô do FGTS: DEPARTAMENTO PESSOAL\\MM\\FGTS');
     } else if (N(sub[1] || '') === 'FUNCIONARIOS') { tipo = 'DP FUNCIONARIO'; if (sub.length < 3) ach('ERRADO-PASTA', 'solto em FUNCIONÁRIOS (falta a pasta do funcionário)', null, 0.8, 'DP por funcionário (Vitor, 23/10/2026)'); }
-    else pastaFora(1, 'subpasta fora do DEPARTAMENTO PESSOAL (MM\\FGTS ou FUNCIONÁRIOS\\<NOME>)', null, 0.6);
+    // as outras pastas do mês que as regras de hoje criam: MM\FOLHA, MM\CARTÃO DE PONTO, MM\PRÓ-LABORE
+    else if (/^(0[1-9]|1[0-2])$/.test(sub[1] || '') && /^(FOLHA|CARTAO DE PONTO|PRO-LABORE)$/.test(N(sub[2] || ''))) tipo = 'DP ' + N(sub[2]);
+    else pastaFora(1, 'subpasta fora do DEPARTAMENTO PESSOAL (MM\\FGTS, MM\\FOLHA, MM\\CARTÃO DE PONTO, MM\\PRÓ-LABORE ou FUNCIONÁRIOS\\<NOME>)', null, 0.6);
   } else {
     pastaFora(0, 'pasta de primeiro nível fora da árvore (CONTÁBIL, FISCAL, SOCIETÁRIO, DEPARTAMENTO PESSOAL, Relatorios LJ)', null, 0.7);
   }
@@ -500,7 +571,16 @@ function analisarPastaCliente(nome, cad) {
   const out = { nome, codigo: null, cli: null, achados: [] };
   const ach = (problema, conf, ev, outro) => out.achados.push({ g: 'PASTA-FORA-DO-PADRAO', problema, conf, ev: ev || '', outro: outro || null });
   const m = /^(\d+)\s*-\s*(.+)$/.exec(nome);
-  if (!m) { ach('nome da pasta do cliente fora do padrão "[CÓDIGO] - [RAZÃO]"', 0.95, '10-AUDITORIA: G:\\Meu Drive\\2026\\[ID] - [CLIENTE]'); return out; }
+  if (!m) {
+    // (17/12/2026: "WB SUSHI" ao lado de "603 - WB SUSHI LTDA", criada à mão) o nome é de UM cliente do cadastro: o que está
+    // dentro vai para a pasta com o código, no mesmo caminho
+    const kn = R.chaveNome(nome);   // a mesma chave do cad.porNome
+    let donos = clientesNoNome(nome, cad);
+    if (!donos.length && kn.length >= 6) { const s = new Set(); for (const [nk, cs] of cad.porNome) if (nk.startsWith(kn) || (nk.length >= 8 && kn.startsWith(nk))) cs.forEach(c => s.add(c)); donos = [...s]; }
+    if (donos.length === 1) { out.juntarEm = donos[0]; out.cli = cad.porCod.get(donos[0]); }
+    ach('nome da pasta do cliente fora do padrão "[CÓDIGO] - [RAZÃO]"' + (out.juntarEm != null ? ' (é do cliente ' + out.juntarEm + ' - ' + out.cli.razao + ': juntar na pasta dele)' : donos.length > 1 ? ' (o nome bate com ' + donos.join(', ') + ')' : ''), 0.95, '10-AUDITORIA: G:\\Meu Drive\\2026\\[ID] - [CLIENTE]');
+    return out;
+  }
   out.codigo = +m[1];
   if (/^0\d/.test(m[1])) ach('código com zero à esquerda ("' + m[1] + '")', 0.8, 'o arquivador cria "<código> - <razão>" sem zeros');
   const cli = cad.porCod.get(out.codigo);
@@ -683,6 +763,11 @@ async function auditar(opcoes) {
     porArquivo.set(a.p, reg);
     tiposCont[loc.tipo] = (tiposCont[loc.tipo] || 0) + 1;
     const sugAbs = (s, nomeNovo) => s ? W.join(raiz, partes[0], ...s, nomeNovo || nome) : null;
+    // a pasta do cliente sem o código ("WB SUSHI", 17/12/2026): primeiro para a pasta com o código, no mesmo caminho
+    if (pc && pc.codigo == null && pc.juntarEm != null && cad.pastas.get(pc.juntarEm)) {
+      reg.codigo = pc.juntarEm;
+      novo('ERRADO-PASTA', a.p, pc.juntarEm, 'na pasta "' + partes[0] + '", sem o código: vai para a pasta do cliente, "' + cad.pastas.get(pc.juntarEm) + '"', W.join(raiz, cad.pastas.get(pc.juntarEm), ...partes.slice(1)), 0.95, 'o nome da pasta é de um cliente só do cadastro (a pasta criada à mão)');
+    }
     for (const x of loc.achados) novo(x.g, a.p, reg.codigo, x.problema, sugAbs(x.sugestao, x.nomeNovo), x.conf, x.ev, 'nome/pasta', x.pastaArquivo ? { pastaFora: partes[0] + '\\' + x.pastaArquivo } : null);
     // o ano: a raiz é a do ano da competência (Vitor, 23/10/2026)
     // as declarações anuais ficam no ano da ENTREGA (Vitor, 23/10/2026): o ano-calendário + 1 (não se lê o recibo aqui)

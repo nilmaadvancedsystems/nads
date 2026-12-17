@@ -61,6 +61,7 @@ function mesNoMeioDoNome(nome) {
 /**
  * O lugar novo de um arquivo do fiscal: { para (o caminho relativo ao regime) } ou { fica: o motivo } ou null (não é com ele:
  * já está na pasta do mês, ou fora das duas pastas). rel: as pastas entre o regime e o arquivo, [<nº>. DOCUMENTOS FISCAIS|<nº>. XML, …].
+ * ano: o da raiz (o nome de outro ano fica); null = o ano do próprio nome (a auditoria, 17/12/2026: o ano errado é outro achado).
  */
 function lugarNovo(rel, nome, ano) {
   const raiz = rel[0];
@@ -73,7 +74,7 @@ function lugarNovo(rel, nome, ano) {
     if (resto.length > 1 || (resto.length === 1 && N(resto[0]) !== 'DECLARACOES')) return { fica: 'subpasta fora do padrão da pasta ' + raiz };
     const q = mesDoNome(nome) || mesNoMeioDoNome(nome);
     if (!q) return { fica: 'sem o mês no nome' };
-    if (q.ano !== ano) return { fica: 'o ano do nome (' + q.ano + ') não é o da raiz (' + ano + ')' };
+    if (ano != null && q.ano !== ano) return { fica: 'o ano do nome (' + q.ano + ') não é o da raiz (' + ano + ')' };
     return { para: [raiz, q.mes].concat(resto) };
   }
   if (!docs && !xml) return null;
@@ -86,12 +87,12 @@ function lugarNovo(rel, nome, ano) {
   }
   const q = mesDoNome(nome);
   if (!q) return { fica: 'sem o mês no nome' };
-  if (q.ano !== ano) return { fica: 'o ano do nome (' + q.ano + ') não é o da raiz (' + ano + ')' };
+  if (ano != null && q.ano !== ano) return { fica: 'o ano do nome (' + q.ano + ') não é o da raiz (' + ano + ')' };
   if (xml) return { para: [raiz].concat(resto, q.mes) };
   // DOCUMENTOS FISCAIS: o mês logo no começo; o <AAAA> (e o <MM> depois dele) que já estavam no caminho saem
   const limpo = [];
   for (let i = 0; i < resto.length; i++) {
-    if (PASTA_ANO.test(resto[i]) && +resto[i] === ano) { if (PASTA_MES.test(resto[i + 1] || '')) i++; continue; }
+    if (PASTA_ANO.test(resto[i]) && +resto[i] === (ano != null ? ano : q.ano)) { if (PASTA_MES.test(resto[i + 1] || '')) i++; continue; }
     limpo.push(resto[i]);
   }
   return { para: [raiz, q.mes].concat(limpo) };
