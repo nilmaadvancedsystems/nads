@@ -170,13 +170,7 @@ function EmpresaAberta({ empresa, entrada, minimum, secao, setSecao }: { empresa
       {vm.erro && <p className="registro-dica registro-dica-erro lt-dica"><Icone nome="alert" />O banco recusou: {vm.erro}</p>}
       {/* sem o código, ou com ele fora do plano ou sintético (17/12/2026, F1: o Alterdata recusava o mês inteiro) */}
       {vm.pronto && (!vm.contaDoBanco || vm.problemaDoBanco) && <ContaDoBanco key={vm.banco.id} vm={vm} rotulo={rotuloDoBanco(vm.banco)} />}
-      {/* 17/12/2026: o que falta no Cadastro (as outras contas sem código, o CNPJ, o plano) antes de descobrir na exportação */}
-      {vm.pronto && vm.faltaNoCadastro.texto && (
-        <div className="lt-conta-banco">
-          <span className="lt-conta-banco-texto"><Icone nome="alert" /><span>{vm.faltaNoCadastro.texto}</span></span>
-          {vm.faltaNoCadastro.bancos && <button type="button" className="btn btn-sm btn-outline" onClick={() => setSecao('contas')}><Icone nome="predio" />Contas bancárias</button>}
-        </div>
-      )}
+      {/* o que falta no Cadastro saiu do topo (17/12/2026: o dono não quer faixa amarela fixa, pedido de 16/12): vai como dica na conferência da aba Regras */}
       {/* o mês que é só a ponta do PDF de outro mês (17/12/2026): falta o extrato do mês; a exportação fica travada */}
       {vm.pronto && vm.ponta && (
         <div className="lt-conta-banco">
@@ -537,16 +531,18 @@ function ConferenciaDasRegras({ vm }: { vm: Vm }) {
   const { conferirRegras } = vm;
   const avisos = useMemo(() => conferirRegras(), [conferirRegras]);
   const contagem = useMemo(() => lt.contagemDosAvisos(avisos), [avisos]);
-  if (!avisos.length) return null;
+  const falta = vm.faltaNoCadastro.texto;
+  if (!avisos.length && !falta) return null;
   const porId = new Map(vm.regras.map(r => [r.id, r]));
   const rotulo = new Map(lt.TIPOS_DO_AVISO_DA_REGRA.map(t => [t.tipo, t.rotulo]));
   return (
     <>
-      <div className="lt-regras-banco">
+      {falta && <p className="hint">{falta}</p>}
+      {!!avisos.length && <div className="lt-regras-banco">
         <span>Conferência das regras: {contagem.map(c => c.quantos + ' ' + c.rotulo).join(' · ')}</span>
         <span className="tarefas-barra-espaco" />
         <button type="button" className="btn btn-sm btn-outline" onClick={() => setAberta(!aberta)}>{aberta ? 'Esconder' : 'Ver os avisos'}</button>
-      </div>
+      </div>}
       {aberta && (
         <div className="lt-regras-rola">
           <table className="lt-tabela-regras">
