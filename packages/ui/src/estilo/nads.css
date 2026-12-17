@@ -12571,3 +12571,49 @@ html[data-animacoes=nenhuma] .minimum-m-aceso{animation:none !important;}
 .lt-entrada-cabeca,.lt-entrada-item{grid-template-columns:64px minmax(0,1fr) 160px 60px 150px 110px 20px !important;}
 .lt-folga{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-13);color:var(--ink-muted);}
 .lt-folga input{width:52px;height:30px;padding:0 6px;border:1px solid var(--border);border-radius:6px;background:var(--input-bg);color:var(--ink);font:inherit;text-align:right;}
+/* o painel em janela estreita (17/12/2026, o teste numa janela de ~800 px): os títulos "EMPRESA" e "CONCILIADO" ficavam um por
+   cima do outro e o nome da empresa sobrava com uma letra ("F.."). Cada título corta no seu lugar; abaixo de 960 px sai o
+   "Quem cuida" e abaixo de 720 px a "Última exportação", para o nome ter espaço */
+.lt-entrada-cabeca > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lt-entrada-topo .hint{white-space:nowrap;}
+@media (max-width:960px){
+  .lt-entrada-cabeca,.lt-entrada-item{grid-template-columns:56px minmax(0,1fr) 130px 52px 150px 20px !important;gap:12px;}
+  .lt-entrada-cabeca > :nth-child(6),.lt-entrada-item > :nth-child(6){display:none;}
+}
+@media (max-width:720px){
+  .lt-entrada-cabeca,.lt-entrada-item{grid-template-columns:56px minmax(0,1fr) 120px 52px 20px !important;}
+  .lt-entrada-cabeca > :nth-child(5),.lt-entrada-item > :nth-child(5){display:none;}
+  .lt-entrada-topo{flex-wrap:wrap;gap:10px;}
+}
+/* o item do menu Ações com a explicação embaixo do nome (17/12/2026): a frase não cabe na nota da direita do menu */
+.lt-menu-rotulo{display:block;}
+.lt-menu-rotulo small{display:block;margin-top:1px;font-size:var(--fs-12);line-height:1.35;color:var(--ink-muted);}
+/* a revisão das telas em 800, 1100 e 1400 px (17/12/2026) */
+/* o topo do Extrato e das Notas: sem espaço, o título quebrava em duas linhas e a última opção do seletor ("Saídas",
+   "Integral") caía para fora dele; agora a linha quebra inteira e cada peça fica do seu tamanho */
+.lt-ext-topo{flex-wrap:wrap;row-gap:8px;}
+.lt-ext-topo > h3,.lt-ext-topo > .steps,.lt-ext-topo > .btn,.lt-ext-topo > .popover-wrap{flex:none;}
+.lt-ext-topo > h3{white-space:nowrap;}
+.lt-ext-topo > .hint{margin:0;}
+/* as Regras: com a lateral, até uns 1300 px a coluna Regra ficava com largura zero; a tabela guarda a largura dela e rola de lado */
+.lt-regras-rola{min-width:0;}
+@media (max-width:1320px){
+  .lt-regras-rola{overflow-x:auto;}
+  .lt-tabela-regras.lt-tabela-larga{min-width:1000px;}
+  .lt-tabela-regras.lt-tabela-larga .c-conta{width:200px;}
+  .lt-tabela-regras.lt-tabela-larga .c-hist{width:170px;}
+  /* os Comprovantes: a coluna "Cliente / Fornecedor" sumia (largura zero); o miolo rola de lado e o topo (a contagem e o
+     Importar) fica parado */
+  .lt-pagina-cartao > .lt-comp-corpo{overflow-x:auto;}
+  .lt-pagina-cartao > .lt-comp-corpo .lt-tabela-comp{min-width:1000px;}
+  .lt-pagina-cartao > .lt-comp-corpo .lt-tabela-comp .c-arq{width:150px;}
+  .lt-pagina-cartao > .lt-comp-corpo .lt-tabela-comp .c-linha{width:190px;}
+  .lt-pagina-cartao > .lt-comp-corpo > .lt-comp-soltar,.lt-pagina-cartao > .lt-comp-corpo > .lt-comp-lendo,.lt-pagina-cartao > .lt-comp-corpo > .lt-comp-resumo{position:sticky;left:0;}
+  /* as Notas fiscais: as colunas fixas deixavam o nome da empresa com meia dúzia de letras */
+  .lt-notas-lista li,.lt-notas-cabeca{grid-template-columns:88px minmax(0,1fr) 70px 64px 108px 124px 30px;gap:10px;}
+}
+/* o Registro contábil: com a lateral, a 1100 px a tabela (840 px no mínimo) passava da largura e a Situação ficava cortada;
+   com 760 ela cabe a 800 e a 1100 px sem rolar de lado (o histórico quebra a linha) */
+@media (max-width:1200px){.lt-registro{min-width:760px;}}
+/* na janela de ~800 px, um pouco de cada coluna fixa vai para o histórico (17/12/2026) */
+@media (max-width:900px){.lt-registro .c-marca{width:36px;}.lt-registro .c-data{width:88px;}.lt-registro .c-extra{width:100px;}}

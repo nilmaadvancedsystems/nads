@@ -370,7 +370,7 @@ export function NotasDeTeste({ vm }: { vm: Vm }) {
             <li key={chaveDaNota(n) + '|' + (p?.n ?? 0)}>
               <span className="lt-ext-dia num">{vm.dataBR(p ? p.vencimento : n.emissao)}</span>
               <span className="lt-nota-quem">
-                <span className="lt-ext-hist">{n.empresa}</span>
+                <span className="lt-ext-hist" title={n.empresa}>{n.empresa}</span>
                 <small>NF {n.numero}{p ? ' · parcela ' + p.n + '/' + n.parcelas.length : ''} · {vm.mascaraDocumento(n.cnpj)}</small>
               </span>
               {/* entrada (compra, serviço tomado) ou saída (venda), e o modelo (16/12/2026) */}

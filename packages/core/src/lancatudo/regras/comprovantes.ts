@@ -181,9 +181,9 @@ function valorEm(s: string | undefined): number {
 }
 
 /**
- * O valor do rótulo da linha i (17/12/2026): o que vem depois do rótulo na mesma linha ("VALOR DO DOCUMENTO 32.700,00 VALOR
- * COBRADO 32.760,00": o do cobrado, não o primeiro), senão o R$ da linha, o R$ da linha de baixo, o número da linha (antes do
- * rótulo: "17.070,00 VALOR DO DOCUMENTO") e, com o rótulo sozinho, a linha só de números de cima (valorAcima) ou de baixo.
+ * O valor do rótulo da linha i (17/12/2026): o que vem depois do rótulo na mesma linha ("VALOR DO DOCUMENTO 1.000,00 VALOR
+ * COBRADO 1.010,00": o do cobrado, não o primeiro), senão o R$ da linha, o R$ da linha de baixo, o número da linha (antes do
+ * rótulo: "12.345,00 VALOR DO DOCUMENTO") e, com o rótulo sozinho, a linha só de números de cima (valorAcima) ou de baixo.
  */
 function valorDoRotulo(linhas: readonly string[], bx: readonly string[], i: number, r: RegExp, acima: boolean): number {
   const m = r.exec(bx[i]);
@@ -192,6 +192,24 @@ function valorDoRotulo(linhas: readonly string[], bx: readonly string[], i: numb
   const rs = VALOR.exec(linhas[i]) || (linhas[i + 1] ? VALOR.exec(linhas[i + 1]) : null) || VALOR_SEM_RS.exec(linhas[i]);
   if (rs) return Math.abs(centavos(rs[1]));
   for (const j of acima ? [i - 1, i + 1] : [i + 1]) if (soNumeros(linhas[j])) { const v = valorEm(linhas[j]); if (v) return v; }
+  return 0;
+}
+
+/** o número de um campo, sem R$ ("1.234,56", "10,00"); não a porcentagem ("multa 2,00%") */
+const NUMERO = String.raw`-?(?:\d{1,3}(?:\.\d{3})+|\d+),\d{2}(?!\d|\s*%)`;
+/** o valor colado no rótulo do valor: até duas palavras que não sejam de acréscimo ("do documento"), "(R$)", ":" e o número */
+const JUNTO_DO_ROTULO = new RegExp(String.raw`^(?:\s+(?!juros|mora|multa|descontos?|abatimentos?|tarifas?|encargos)[a-z]+){0,2}\s*(?:\(r\$\))?\s*[:=]?\s*(?:r\$)?\s*(${NUMERO})`);
+
+/**
+ * O valor da linha que também traz os acréscimos (17/12/2026): "Valor do documento 1.000,00 Juros 10,00 Valor cobrado
+ * 1.010,00" numa linha só era pulada inteira (por causa do "Juros") e o comprovante saía null. Vale só o número colado no
+ * rótulo do valor; "Valor dos juros 10,00" e "Valor da tarifa 1,50" continuam de fora. `linha` em minúsculas, sem acento.
+ */
+function valorJuntoDoRotulo(linha: string, r: RegExp): number {
+  for (const m of linha.matchAll(new RegExp(r.source, 'g'))) {
+    const v = JUNTO_DO_ROTULO.exec(linha.slice(m.index + m[0].length));
+    if (v) return Math.abs(centavos(v[1]));
+  }
   return 0;
 }
 
@@ -204,7 +222,13 @@ function valorDoTexto(linhas: string[], norm: string[], bx: string[], acima: boo
   const rotulos = [/valor (pago|total|do pagamento|cobrado|da transferencia|do pix|transferido|debitado)|^pago\s*:/, /\bvalor\b/];
   for (const r of rotulos) {
     for (let i = 0; i < linhas.length; i++) {
-      if (!(r.test(norm[i]) || r.test(bx[i])) || /\b(desconto|juros|multa|tarifa)\b/.test(norm[i])) continue;
+      if (!(r.test(norm[i]) || r.test(bx[i]))) continue;
+      // a linha que fala de juros, multa, desconto ou tarifa só vale pelo valor colado no rótulo do valor (17/12/2026)
+      if (/\b(desconto|juros|multa|tarifa)\b/.test(norm[i])) {
+        const junto = valorJuntoDoRotulo(bx[i], r);
+        if (junto) return junto;
+        continue;
+      }
       const v = valorDoRotulo(linhas, bx, i, r, acima);
       if (v) return v;
     }
@@ -215,31 +239,40 @@ function valorDoTexto(linhas: string[], norm: string[], bx: string[], acima: boo
 
 type Acrescimos = Pick<ComprovanteLido, 'juros' | 'multa' | 'desconto'>;
 
+/** o rótulo de um acréscimo; "Juros/Multa" e "Desconto/Abatimento" são um campo só, do primeiro nome */
+const ROTULO_DE_ACRESCIMO = /\b(juros(?: de mora)?|mora|outros (?:encargos|acrescimos)|multa|descontos?|abatimentos?|outras deducoes)\b/g;
+/** depois do rótulo: o resto do nome do campo ("/Multa", "e multa"), "(R$)", ":" e o número */
+const VALOR_DO_CAMPO = new RegExp(String.raw`^((?:\s*(?:/|\+|e|ou)\s*(?:juros|mora|multa|encargos|descontos?|abatimentos?))*\s*(?:\((?:r\$|[+-])\))?[\s:=]*)(?:r\$)?\s*(${NUMERO})`);
+/** antes do rótulo de campo: nada, um sinal "(+)", "Valor dos", "Total de" ou o número do campo anterior da mesma linha */
+const ANTES_DO_CAMPO = /^(?:[^a-z0-9]*|.*\d[^a-z0-9]*|.*\b(?:valor|total)(?: de)?(?: d[oae]s?)? )$/;
+
 /**
  * Os juros, a multa e o desconto do comprovante (17/12/2026), em centavos, só os maiores que zero: o valor de cada rótulo na
- * mesma linha ("Juros/Multa : R$ 10,00" do Sicoob vai para os juros). Sem nenhum desses rótulos, a diferença entre o pago e
- * o valor do documento ("VALOR DO DOCUMENTO 32.700,00 / VALOR COBRADO 32.760,00" do BB): a mais são juros, a menos é desconto
- * (até a metade do pago: mais que isso é o OCR que errou um dos dois).
+ * mesma linha ("Juros/Multa : R$ 10,00" do Sicoob vai para os juros). Só o rótulo de campo, com o número colado: no começo da
+ * linha (ou depois do campo anterior: "Valor do documento 1.000,00 Juros 10,00 Valor cobrado 1.010,00") ou com dois-pontos;
+ * a frase do boleto ("cobrar juros de 1% ao mês, R$ 0,10 por dia") dava juros de 0,10. Quando os rótulos somam zero ou não
+ * há rótulo ("DESCONTO 0,00" com o documento de 500,00 e o cobrado de 510,00), a diferença entre o pago e o valor do
+ * documento ("VALOR DO DOCUMENTO 1.000,00 / VALOR COBRADO 1.010,00" do BB): a mais são juros, a menos é desconto (até a
+ * metade do pago: mais que isso é o OCR que errou um dos dois).
  */
 function acrescimosDoTexto(linhas: string[], bx: string[], acima: boolean, pago: number): Acrescimos {
-  const soma = (r: RegExp, fora?: RegExp) => {
-    let t = 0, achou = false;
-    for (let i = 0; i < linhas.length; i++) {
-      const m = r.exec(bx[i]);
-      if (!m || fora?.test(bx[i])) continue;
-      achou = true;
-      t += valorEm(linhas[i].slice(m.index + m[0].length));
+  let juros = 0, multa = 0, desconto = 0;
+  for (const l of bx) {
+    const r = new RegExp(ROTULO_DE_ACRESCIMO.source, 'g');
+    for (let m = r.exec(l); m; m = r.exec(l)) {
+      const fim = m.index + m[0].length;
+      const v = VALOR_DO_CAMPO.exec(l.slice(fim));
+      if (!v || !(v[1].includes(':') || ANTES_DO_CAMPO.test(l.slice(0, m.index)))) continue;
+      const c = Math.abs(centavos(v[2]));
+      if (/^multa/.test(m[1])) multa += c; else if (/^(desc|abat|outras)/.test(m[1])) desconto += c; else juros += c;
+      r.lastIndex = fim + v[0].length;
     }
-    return { t, achou };
-  };
-  const juros = soma(/\b(juros|outros encargos)\b/);
-  const multa = soma(/\bmulta\b/, /\bjuros\b/);
-  const desconto = soma(/\b(desconto|abatimento|outras deducoes)\b/);
+  }
   const out: Acrescimos = {};
-  if (juros.achou || multa.achou || desconto.achou) {
-    if (juros.t) out.juros = juros.t;
-    if (multa.t) out.multa = multa.t;
-    if (desconto.t) out.desconto = desconto.t;
+  if (juros || multa || desconto) {
+    if (juros) out.juros = juros;
+    if (multa) out.multa = multa;
+    if (desconto) out.desconto = desconto;
     return out;
   }
   const r = /valor do documento|valor nominal|^documento\s*:/;
@@ -350,18 +383,76 @@ function documentoEntre(linhas: string[], norm: string[], bx: string[], de: numb
 const FINAL = /\b[br]eneficiario final\b/;
 /** o fim de um pedaço do comprovante: o rótulo de outra parte, ou os títulos "Datas :" e "Valores :" do Sicoob */
 const FIM_DO_PEDACO = (n: string, b: string) => RECEBEDOR.test(b) || PAGADOR.test(b) || /^(datas|valores)$/.test(n);
-/** o nome igual, ou um o começo do outro com 12+ letras (o banco corta o nome) */
+/** a distância de edição (letras trocadas, a mais ou a menos) entre duas palavras */
+function distancia(a: string, b: string): number {
+  let ant = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(ant[j] + 1, cur[j - 1] + 1, ant[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    ant = cur;
+  }
+  return ant[b.length];
+}
+
+/**
+ * Quantas letras o OCR pode ter errado na palavra (17/12/2026): duas na de 12+ letras, uma na de 8+; na menor só a letra que
+ * virou número ("CL1ENTE"). A palavra curta com outra letra é outro nome (JOAO e JOSE, MARIA e MARIO).
+ */
+function erroDoOcr(a: string, b: string): number {
+  const n = Math.max(a.length, b.length);
+  if (n >= 12) return 2;
+  if (n >= 8) return 1;
+  return n >= 4 && /\d/.test(a) !== /\d/.test(b) ? 1 : 0;
+}
+
+/** as palavras de x batem com as de y, uma a uma, com até duas letras erradas no nome inteiro (erroDoOcr) */
+function mesmasPalavras(x: readonly string[], y: readonly string[]): boolean {
+  let erros = 0;
+  for (let i = 0; i < x.length; i++) {
+    if (x[i] === y[i]) continue;
+    const d = distancia(x[i], y[i]);
+    if (d > erroDoOcr(x[i], y[i])) return false;
+    erros += d;
+  }
+  return erros <= 2;
+}
+
+/**
+ * O nome igual, ou um o começo do outro com 12+ letras (o banco corta o nome). 17/12/2026: com tolerância ao OCR, que estraga
+ * uma letra ("POSTO EXEMPLO COMAUSTIVEIS", "EMPRESA CL1ENTE LTDA") e fazia o próprio pagador passar por beneficiário final:
+ * as mesmas palavras, com poucas letras erradas (mesmasPalavras), no nome de 12+ letras; o nome cortado pode ser o começo
+ * ou o fim do outro (a última palavra cortada no meio).
+ */
 function mesmoNome(a: string, b: string): boolean {
   const x = normalizarTexto(a), y = normalizarTexto(b);
   if (!x || !y) return false;
-  return x === y || (Math.min(x.length, y.length) >= 12 && (x.startsWith(y) || y.startsWith(x)));
+  if (x === y) return true;
+  if (Math.min(x.length, y.length) < 12) return false;
+  if (x.startsWith(y) || y.startsWith(x)) return true;
+  const [menor, maior] = x.length <= y.length ? [x.split(' '), y.split(' ')] : [y.split(' '), x.split(' ')];
+  if (menor.length > maior.length) return false;
+  if (mesmasPalavras(menor, maior.slice(maior.length - menor.length))) return true;
+  // o começo: a última palavra do nome cortado pode estar pela metade ("EMPRESA CL1ENTE LT")
+  const comeco = maior.slice(0, menor.length);
+  const u = menor.length - 1;
+  if (comeco[u].startsWith(menor[u])) comeco[u] = menor[u];
+  return mesmasPalavras(menor, comeco);
+}
+
+/** o mesmo CPF/CNPJ com até dois dígitos trocados pelo OCR (só vale junto com o mesmo nome) */
+function quaseMesmoDocumento(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let dif = 0;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) dif++;
+  return dif <= 2;
 }
 
 /**
  * O beneficiário final (17/12/2026, o teste com a FITO): no boleto pago a um intermediário (o Mercado Pago, a factoring ou o
  * fomento), o "Beneficiário final" é o fornecedor de verdade, e é ele o favorecido para a contabilidade. Vale só quando é
  * outra pessoa: há banco que repete ali o próprio pagador (o boleto de honorários pago pelo cliente), e aí fica o beneficiário.
- * null = não tem, ou é o pagador.
+ * O pagador é reconhecido pelo CPF/CNPJ igual, ou pelo nome (mesmoNome, com a tolerância ao OCR) quando falta o CPF/CNPJ de
+ * um dos dois ou os dois quase batem (o OCR trocou um dígito). null = não tem, ou é o pagador.
  */
 function beneficiarioFinal(linhas: string[], norm: string[], bx: string[]): { nome: string; documento: string } | null {
   const i = bx.findIndex(l => FINAL.test(l));
@@ -374,23 +465,35 @@ function beneficiarioFinal(linhas: string[], norm: string[], bx: string[]): { no
   // quem pagou: cada pedaço do pagador ("Pagador Final / Efetivo", "Pagador Sacado"…) e o "CLIENTE:" da conta
   for (let k = 0; k < linhas.length; k++) {
     if (k === i) continue;
-    if (/^cliente\s*:/.test(bx[k]) && nome && mesmoNome(nome, linhas[k].replace(/^\s*cliente\s*:\s*/i, ''))) return null;
+    // "CL1ENTE:" é o OCR (17/12/2026)
+    if (/^cl[i1l]ente\s*:/.test(bx[k]) && nome && mesmoNome(nome, linhas[k].replace(/^\s*cl[i1l]ente\s*:\s*/i, ''))) return null;
     if (!PAGADOR.test(bx[k]) || RECEBEDOR.test(bx[k])) continue;
     let ate = Math.min(linhas.length, k + 6);
     for (let j = k + 1; j < ate; j++) if (FIM_DO_PEDACO(norm[j], bx[j])) { ate = j; break; }
     const doPagador = documentoEntre(linhas, norm, bx, k, ate);
     if (documento && doPagador === documento) return null;
     const nomeDoPagador = nomeDepois(linhas, bx, k, PAGADOR);
-    if (nome && nomeDoPagador && mesmoNome(nome, nomeDoPagador) && (!documento || !doPagador)) return null;
+    if (nome && nomeDoPagador && mesmoNome(nome, nomeDoPagador) && (!documento || !doPagador || quaseMesmoDocumento(documento, doPagador))) return null;
   }
   return { nome, documento };
 }
 
+/** a palavra que só nome de empresa tem (17/12/2026) */
+const PALAVRA_DE_EMPRESA = /\b(comerci(o|al)|combustiveis|industria(l|s)?|servicos|distribuidora|transportes?|transportadora|logistica|posto|pecas|autopecas|materiais|construcoes|construtora|engenharia|alimentos|bebidas|supermercados?|mercearia|atacad(o|ista)|varej(o|ista)|farmacia|drogaria|agropecuaria|agricola|representacoes|empreendimentos|participacoes|tecnologia|informatica|solucoes|consultoria|contabilidade|oficina|lubrificantes|petroleo|derivados|produtos|moveis|madeiras|locacoes|locadora|equipamentos|maquinas|veiculos|restaurante|padaria|lanchonete|importacao|exportacao|clinica|laboratorio|hotel|grafica|editora|telecomunicacoes|imobiliaria|incorporadora|mineracao|metalurgica|ferragens|tintas|embalagens|confeccoes|cia|companhia|associados|e filhos?|irmaos)\b/;
+
 /**
- * O "LTDA" que o OCR lê "LIDA" ou "LTOA" no fim do nome da empresa (17/12/2026, o BB escaneado: "SADA COMBUSTIVEIS LIDA").
- * Só a palavra solta no fim: no meio do nome pode ser palavra de verdade.
+ * O "LTDA" que o OCR lê "LIDA" ou "LTOA" no fim do nome da empresa (17/12/2026, o BB escaneado: "POSTO EXEMPLO COMBUSTIVEIS
+ * LIDA"). Só a palavra solta no fim (ou antes do ME/EPP/EIRELI): no meio do nome pode ser palavra de verdade. E só em nome
+ * de empresa: "MARIA LIDA", pessoa com CPF, virava "MARIA LTDA". É empresa com o CNPJ; sem documento nenhum (o OCR comeu),
+ * quando o nome tem palavra de empresa ou o ME/EPP/EIRELI/SA junto do LIDA. Com CPF, nunca.
  */
-const ltdaDoOcr = (nome: string) => nome.replace(/\s(LIDA|LTOA)\.?$/i, ' LTDA');
+function ltdaDoOcr(nome: string, documento: string): string {
+  const m = /\s(LIDA|LTOA)\.?((?:\s+(?:ME|EPP|EIRELI))?)$/i.exec(nome);
+  if (!m || documento.length === 11) return nome;
+  const antes = normalizarTexto(nome.slice(0, m.index));
+  const empresa = documento.length === 14 || !!m[2] || PALAVRA_DE_EMPRESA.test(antes) || /\b(me|epp|eireli|sa|s a)$/.test(antes);
+  return empresa ? nome.slice(0, m.index) + ' LTDA' + m[2].toUpperCase() : nome;
+}
 
 /**
  * Lê o comprovante pelo texto em linhas (textoEmLinhas). O favorecido é quem está do lado de quem recebe (favorecido,
@@ -421,9 +524,13 @@ export function lerComprovante(texto: string): ComprovanteLido | null {
     const doc = documentoEntre(linhas, norm, bx, i, fim);
     if (nome || doc) { favorecido = nome; documento = doc; break; }
   }
-  // com o beneficiário final (o fornecedor por trás do intermediário), o favorecido e o CPF/CNPJ são dele (17/12/2026)
+  // com o beneficiário final (o fornecedor por trás do intermediário), o favorecido e o CPF/CNPJ são dele (17/12/2026).
+  // Quando o final vem só com o CPF/CNPJ, sem nome, o documento é o dele (é pelo documento que a contabilidade acha a conta
+  // e o participante, e o certo é o do fornecedor) e o nome que fica é o do beneficiário, o intermediário: é o nome que o
+  // banco põe no histórico (ajuda a casar com a linha) e a pessoa vê por onde o pagamento passou, em vez de um nome vazio.
+  // O nome do final sem documento continua sem documento: o do intermediário levaria à conta errada.
   const final = recebido ? null : beneficiarioFinal(linhas, norm, bx);
-  if (final) { favorecido = final.nome; documento = final.documento; }
+  if (final) { if (final.nome) favorecido = final.nome; documento = final.documento; }
   // sem os rótulos: o CPF/CNPJ que não está do lado de quem paga. Na guia, não (17/12/2026): sem rótulo, o número que
   // aparece é o da própria guia, o código de barras ou o CNPJ de quem pagou, nunca o do órgão.
   if (!documento && tipo !== 'guia' && !final) {
@@ -437,7 +544,7 @@ export function lerComprovante(texto: string): ComprovanteLido | null {
     }
   }
   return {
-    data: dataDoTexto(linhas, norm, bx, acima), valor, favorecido: ltdaDoOcr(favorecido.toUpperCase()).slice(0, 80), documento, tipo,
+    data: dataDoTexto(linhas, norm, bx, acima), valor, favorecido: ltdaDoOcr(favorecido.toUpperCase(), documento).slice(0, 80), documento, tipo,
     ...(recebido ? { recebido: true } : {}), ...acrescimosDoTexto(linhas, bx, acima, valor),
   };
 }

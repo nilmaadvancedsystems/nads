@@ -166,33 +166,34 @@ describe('o leitor não perde o que já lia (17/12/2026, a revisão)', () => {
 });
 
 // O BB escaneado (17/12/2026, o teste com o leitor novo): o texto que o OCR da tela dá, com a folha torta (o valor numa linha
-// à parte, acima ou abaixo do rótulo) e as letras trocadas. Nomes, CNPJs, valores e autenticação inventados.
+// à parte, acima ou abaixo do rótulo) e as letras trocadas. Nomes, CNPJs, valores, números do documento, hora e autenticação
+// inventados (17/12/2026: saíram os que tinham vindo do OCR de um comprovante de verdade).
 const bbEscaneado = (o: { data?: string; documento?: string; cobrado?: string; final?: string[]; beneficiario?: string; cnpj?: string } = {}) => [
-  '08/09/2026 * BANCO DO BRASIL 09:31:40', 'COMPROVANTE DE PAGAMENTO DE TITULOS', 'CLIENTE: EMPRESA CLIENTE LT',
+  '08/09/2026 * BANCO DO BRASIL 10:20:30', 'COMPROVANTE DE PAGAMENTO DE TITULOS', 'CLIENTE: EMPRESA CLIENTE LT',
   'AGENCIA: 1111-1 CONTA: 22.222-2', 'BANCO EXEMPLO S.A.', '00190000090000000000000000000000000000000012345',
   'RENEFICIARIO:', o.beneficiario ?? 'DISTRIBUIDORA EXEMPLO DE PE', 'NOME FANTASIA:', 'DISTRIBUIDORA EXEMPLO', 'CNPJ: ' + (o.cnpj ?? '12.345.678/0001-90'),
   ...(o.final ?? ['BENEFICIÁRIO FINAL:', 'DISTRIBUIDORA EXEMPLO DE PETROLEO', 'CNPJ: 12.345.678/0001-90']),
-  'PAGADOR:', 'EMPRESA CLIENTE LTDA', 'CNPJ: 99.888.777/0001-66', '99.802', 'NR. DOCUMENTO', '05/09/2026', 'DATA DE VENCIMENTO',
-  o.data ?? '08/09/2026', 'DATA DO PAGAMENTO', o.documento ?? '17.070,00', 'VALOR DO DOCUMENTO', o.cobrado ?? '17.070,00', 'VALOR COBRADO',
+  'PAGADOR:', 'EMPRESA CLIENTE LTDA', 'CNPJ: 99.888.777/0001-66', '45.678', 'NR. DOCUMENTO', '05/09/2026', 'DATA DE VENCIMENTO',
+  o.data ?? '08/09/2026', 'DATA DO PAGAMENTO', o.documento ?? '12.345,00', 'VALOR DO DOCUMENTO', o.cobrado ?? '12.345,00', 'VALOR COBRADO',
   '1.AAA.BBB.CCC.DDD.EEE', 'NR. AUTENTICACAO', 'Central de Atendimento BB',
 ].join('\n');
 
 describe('o BB escaneado, pelo OCR (17/12/2026)', () => {
   it('o valor e a data na linha de cima do rótulo; o beneficiário final igual ao beneficiário', () => {
-    expect(lerComprovante(bbEscaneado())).toEqual({ data: '2026-09-08', valor: 1707000, favorecido: 'DISTRIBUIDORA EXEMPLO DE PETROLEO', documento: '12345678000190', tipo: 'boleto' });
+    expect(lerComprovante(bbEscaneado())).toEqual({ data: '2026-09-08', valor: 1234500, favorecido: 'DISTRIBUIDORA EXEMPLO DE PETROLEO', documento: '12345678000190', tipo: 'boleto' });
   });
   it('o valor na linha de baixo do rótulo (a folha torta para o outro lado)', () => {
     const t = ['COMPROVANTE DE PAGAMENTO DE TITULOS', 'BENEFICIARIO:', 'FORNECEDOR EXEMPLO LTDA', 'PAGADOR:', 'EMPRESA CLIENTE LTDA',
-      'NR. DOCUMENTO', '92.102', 'DATA DE VENCIMENTO', '20/09/2026', 'DATA DO PAGAMENTO', '21/09/2026', 'VALOR DO DOCUMENTO', '33.000,00',
-      'VALOR COBRADO', '33.000,00', 'Central de Atendimento BB'].join('\n');
-    expect(lerComprovante(t)).toMatchObject({ data: '2026-09-21', valor: 3300000, favorecido: 'FORNECEDOR EXEMPLO LTDA' });
+      'NR. DOCUMENTO', '34.567', 'DATA DE VENCIMENTO', '20/09/2026', 'DATA DO PAGAMENTO', '21/09/2026', 'VALOR DO DOCUMENTO', '25.000,00',
+      'VALOR COBRADO', '25.000,00', 'Central de Atendimento BB'].join('\n');
+    expect(lerComprovante(t)).toMatchObject({ data: '2026-09-21', valor: 2500000, favorecido: 'FORNECEDOR EXEMPLO LTDA' });
   });
   it('o valor é o cobrado (o que saiu da conta); a diferença para o do documento vai para os juros', () => {
-    expect(lerComprovante(bbEscaneado({ documento: '32.700,00', cobrado: '32.760,00' }))).toMatchObject({ valor: 3276000, juros: 6000 });
+    expect(lerComprovante(bbEscaneado({ documento: '20.000,00', cobrado: '20.060,00' }))).toMatchObject({ valor: 2006000, juros: 6000 });
     const t = ['COMPROVANTE DE PAGAMENTO DE TITULOS', 'BENEFICIARIO: FORNECEDOR EXEMPLO LTDA', 'DATA DO PAGAMENTO 21/09/2026',
-      'VALOR DO DOCUMENTO 32.700,00 VALOR COBRADO 32.760,00'].join('\n');
-    expect(lerComprovante(t)).toMatchObject({ valor: 3276000, juros: 6000 });
-    expect(lerComprovante(['COMPROVANTE DE PAGAMENTO DE TITULOS', 'BENEFICIARIO: FORNECEDOR EXEMPLO LTDA', '17.070,00 VALOR DO DOCUMENTO'].join('\n'))?.valor).toBe(1707000);
+      'VALOR DO DOCUMENTO 20.000,00 VALOR COBRADO 20.060,00'].join('\n');
+    expect(lerComprovante(t)).toMatchObject({ valor: 2006000, juros: 6000 });
+    expect(lerComprovante(['COMPROVANTE DE PAGAMENTO DE TITULOS', 'BENEFICIARIO: FORNECEDOR EXEMPLO LTDA', '12.345,00 VALOR DO DOCUMENTO'].join('\n'))?.valor).toBe(1234500);
   });
   it('a data que não existe não vale: a próxima da linha, senão sem data (não chuta a emissão nem o vencimento)', () => {
     expect(lerComprovante(bbEscaneado({ data: '88/09/2026' }))?.data).toBe('');
@@ -203,9 +204,19 @@ describe('o BB escaneado, pelo OCR (17/12/2026)', () => {
     const t = bbEscaneado({ beneficiario: 'POSTO EXEMPLO COMBUSTIVEIS LIDA', cnpj: 'OR .345.678/0001-90', final: [] });
     expect(lerComprovante(t)).toMatchObject({ favorecido: 'POSTO EXEMPLO COMBUSTIVEIS LTDA', documento: '' });
   });
+  it('"LIDA" só vira LTDA em nome de empresa: a pessoa com CPF (ou sem palavra de empresa) continua LIDA', () => {
+    const pix = (nome: string, doc: string) => ['Comprovante de Pix', 'Valor R$ 100,00', 'Data do pagamento 05/09/2026', 'Destino', 'Nome ' + nome, doc].join('\n');
+    expect(lerComprovante(pix('MARIA LIDA', 'CPF 123.456.789-09'))?.favorecido).toBe('MARIA LIDA');
+    expect(lerComprovante(pix('MARIA LIDA', 'CPF ***.456.789-**'))?.favorecido).toBe('MARIA LIDA');
+    expect(lerComprovante(pix('COMERCIO EXEMPLO LIDA', 'CPF 123.456.789-09'))?.favorecido).toBe('COMERCIO EXEMPLO LIDA');
+    expect(lerComprovante(pix('EXEMPLO E EXEMPLO LIDA', 'CNPJ 12.345.678/0001-95'))?.favorecido).toBe('EXEMPLO E EXEMPLO LTDA');
+    expect(lerComprovante(pix('TRANSPORTES EXEMPLO LTOA', 'CNPJ **.345.678/0001-**'))?.favorecido).toBe('TRANSPORTES EXEMPLO LTDA');
+    expect(lerComprovante(pix('EXEMPLO LIDA ME', 'CNPJ **.345.678/0001-**'))?.favorecido).toBe('EXEMPLO LTDA ME');
+    expect(lerComprovante(pix('EXEMPLO S.A. LIDA', ''))?.favorecido).toBe('EXEMPLO S.A. LTDA');
+  });
 });
 
-describe('o beneficiário final (17/12/2026, o teste com a FITO)', () => {
+describe('o beneficiário final (17/12/2026)', () => {
   const boleto = (final: string[]) => ['COMPROVANTE DE PAGAMENTO DE TITULOS', 'CLIENTE: EMPRESA CLIENTE LTDA', 'BENEFICIARIO:',
     'INTERMEDIADORA EXEMPLO DE PAGAMENTOS', 'CNPJ: 11.111.111/0001-11', ...final, 'PAGADOR:', 'EMPRESA CLIENTE LTDA',
     'CNPJ: 99.888.777/0001-66', 'DATA DO PAGAMENTO 10/09/2026', 'VALOR DO DOCUMENTO 500,00', 'VALOR COBRADO 500,00'].join('\n');
@@ -223,6 +234,29 @@ describe('o beneficiário final (17/12/2026, o teste com a FITO)', () => {
   it('quando o banco repete o pagador como beneficiário final, fica o beneficiário', () => {
     expect(lerComprovante(boleto(['BENEFICIARIO FINAL:', 'EMPRESA CLIENTE LTDA', 'CNPJ: 99.888.777/0001-66']))).toMatchObject({ favorecido: 'INTERMEDIADORA EXEMPLO DE PAGAMENTOS', documento: '11111111000111' });
   });
+  it('o final só com o CNPJ, sem nome: o documento é o dele e o nome que fica é o do beneficiário (o intermediário)', () => {
+    expect(lerComprovante(boleto(['BENEFICIARIO FINAL:', 'CNPJ: 22.222.222/0001-22']))).toMatchObject({ favorecido: 'INTERMEDIADORA EXEMPLO DE PAGAMENTOS', documento: '22222222000122' });
+  });
+  it('o pagador com o nome ou o CNPJ estragado pelo OCR ainda é o pagador; o nome parecido de outro não', () => {
+    const escaneado = (pagador: string[], final: string[], cliente = 'EMPRESA CLIENTE COMBUSTIVEIS LT') => ['COMPROVANTE DE PAGAMENTO DE TITULOS', 'CLIENTE: ' + cliente,
+      'RENEFICIARIO:', 'INTERMEDIADORA EXEMPLO DE PAGAMENTOS', 'CNPJ: 11.111.111/0001-11', 'BENEFICIARIO FINAL:', ...final, 'PAGADOR:', ...pagador,
+      'DATA DO PAGAMENTO 10/09/2026', 'VALOR COBRADO 500,00'].join('\n');
+    const intermediario = { favorecido: 'INTERMEDIADORA EXEMPLO DE PAGAMENTOS', documento: '11111111000111' };
+    const final = ['EMPRESA CLIENTE COMBUSTIVEIS LTDA', 'CNPJ: 99.888.777/0001-66'];
+    // uma letra do nome trocada e o CNPJ do pagador ilegível
+    expect(lerComprovante(escaneado(['EMPRESA CLIENTE COMAUSTIVEIS LTDA', 'CNPJ: 9S.888.777/0001-66'], final, 'OUTRA CONTA'))).toMatchObject(intermediario);
+    // a letra que virou número e um dígito do CNPJ trocado
+    expect(lerComprovante(escaneado(['EMPRESA CL1ENTE COMBUSTIVEIS LTDA', 'CNPJ: 99.888.771/0001-66'], final, 'OUTRA CONTA'))).toMatchObject(intermediario);
+    // só o "CLIENTE:" do cabeçalho, cortado pelo banco e com a letra trocada
+    expect(lerComprovante(escaneado(['CNPJ: 9S.888.777/0001-66'], final, 'EMPRESA CL1ENTE COMBUSTIVEIS LT'))).toMatchObject(intermediario);
+    // outro nome, mesmo parecido, é o fornecedor de verdade
+    const outro = (nome: string) => lerComprovante(escaneado(['POSTO SAO JOAO COMBUSTIVEIS LTDA'], [nome, 'CNPJ: 22.222.222/0001-22'], 'OUTRA CONTA'));
+    expect(outro('POSTO SAO JOSE COMBUSTIVEIS LTDA')).toMatchObject({ favorecido: 'POSTO SAO JOSE COMBUSTIVEIS LTDA', documento: '22222222000122' });
+    expect(outro('POSTO SAO JOAO LUBRIFICANTES LTDA')).toMatchObject({ favorecido: 'POSTO SAO JOAO LUBRIFICANTES LTDA', documento: '22222222000122' });
+    // o mesmo nome com outro CNPJ (a filial) continua sendo outro
+    expect(lerComprovante(escaneado(['EMPRESA CLIENTE COMBUSTIVEIS LTDA', 'CNPJ: 99.888.777/0001-66'], ['EMPRESA CLIENTE COMBUSTIVEIS LTDA', 'CNPJ: 99.888.777/0002-47'], 'OUTRA CONTA')))
+      .toMatchObject({ favorecido: 'EMPRESA CLIENTE COMBUSTIVEIS LTDA', documento: '99888777000247' });
+  });
   it('boleto Sicoob: "Beneficiário final :" com a razão social', () => {
     const t = SICOOB_BOLETO.replace('Pagador :', 'Beneficiário final :\nNome/Razão social : FORNECEDOR FINAL EXEMPLO LTDA\nCPF/CNPJ : 33.333.333/0001-33\nPagador :');
     expect(lerComprovante(t)).toMatchObject({ favorecido: 'FORNECEDOR FINAL EXEMPLO LTDA', documento: '33333333000133', valor: 124456 });
@@ -230,5 +264,31 @@ describe('o beneficiário final (17/12/2026, o teste com a FITO)', () => {
   it('no recebido o beneficiário final não muda quem pagou', () => {
     const t = ['Pix recebido', 'Valor R$ 100,00', 'Data 05/09/2026', 'Pagador', 'Nome CLIENTE EXEMPLO DA SILVA', 'Beneficiário final', 'Nome OUTRO EXEMPLO'].join('\n');
     expect(lerComprovante(t)).toMatchObject({ recebido: true, favorecido: 'CLIENTE EXEMPLO DA SILVA' });
+  });
+});
+
+describe('os juros, a multa e o desconto (17/12/2026)', () => {
+  const titulo = (...campos: string[]) => ['COMPROVANTE DE PAGAMENTO DE TITULOS', 'BENEFICIARIO: FORNECEDOR EXEMPLO LTDA', 'DATA DO PAGAMENTO 21/09/2026', ...campos].join('\n');
+  it('os rótulos com 0,00 não escondem a diferença entre o cobrado e o documento', () => {
+    expect(lerComprovante(titulo('VALOR DO DOCUMENTO 500,00', 'DESCONTO 0,00', 'JUROS/MULTA 0,00', 'VALOR COBRADO 510,00'))).toMatchObject({ valor: 51000, juros: 1000 });
+    const menos = lerComprovante(titulo('VALOR DO DOCUMENTO 500,00', 'JUROS 0,00', 'VALOR COBRADO 490,00'));
+    expect(menos).toMatchObject({ valor: 49000, desconto: 1000 });
+    expect(menos?.juros).toBeUndefined();
+  });
+  it('a frase do boleto que fala de juros e multa não é o campo', () => {
+    const l = lerComprovante(titulo('VALOR COBRADO 500,00', 'Apos o vencimento cobrar juros de 1% ao mes, R$ 0,10 por dia', 'Multa 2,00% apos o vencimento', 'Nao conceder desconto de R$ 5,00'));
+    expect(l).toMatchObject({ valor: 50000 });
+    expect([l?.juros, l?.multa, l?.desconto]).toEqual([undefined, undefined, undefined]);
+  });
+  it('os campos de cada modelo: com dois-pontos, com (R$), "Valor dos juros" e os dois nomes num campo só', () => {
+    expect(lerComprovante(titulo('Juros (R$): 1,50', 'Multa (R$): 2,00', 'Desconto (R$): 0,00', 'Abatimento (R$): 3,00', 'Valor Pago (R$): 500,50'))).toMatchObject({ valor: 50050, juros: 150, multa: 200, desconto: 300 });
+    expect(lerComprovante(titulo('Valor dos juros : R$ 1,50', 'Valor da multa : R$ 2,00', 'Outros encargos : R$ 0,25', 'Valor do desconto : R$ 0,00', 'Valor pago : R$ 503,75'))).toMatchObject({ valor: 50375, juros: 175, multa: 200 });
+    expect(lerComprovante(titulo('(-) Desconto / Abatimento 4,00', '(+) Mora / Multa 6,00', 'Valor cobrado 502,00'))).toMatchObject({ valor: 50200, juros: 600, desconto: 400 });
+  });
+  it('tudo numa linha só: o documento, os juros e o cobrado', () => {
+    expect(lerComprovante(titulo('Valor do documento 1.000,00 Juros 10,00 Valor cobrado 1.010,00'))).toMatchObject({ valor: 101000, juros: 1000 });
+    expect(lerComprovante(titulo('Valor do documento 1.000,00 Juros 10,00 Multa 20,00 Desconto 5,00 Valor cobrado 1.025,00'))).toMatchObject({ valor: 102500, juros: 1000, multa: 2000, desconto: 500 });
+    // o valor dos juros e o da tarifa não são o valor do comprovante
+    expect(lerComprovante(titulo('Valor dos juros 10,00 Valor da tarifa 1,50', 'TOTAL R$ 1.010,00'))?.valor).toBe(101000);
   });
 });

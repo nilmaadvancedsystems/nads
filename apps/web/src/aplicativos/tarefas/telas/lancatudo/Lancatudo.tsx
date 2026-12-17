@@ -52,9 +52,17 @@ export interface LigacaoComOMinimum {
  */
 export function Lancatudo({ pagina, minimum }: { pagina: string; minimum?: LigacaoComOMinimum }) {
   const entrada = useLancatudo();
+  // a seção escolhida mora aqui, fora da EmpresaAberta (17/12/2026): ela remonta a cada troca de mês (a key abaixo) e a seção
+  // voltava sozinha para o Registro contábil — quem trocava o mês e clicava em Comprovantes via a tela pular de volta. Vale
+  // para a empresa aberta: trocar de mês ou de conta bancária mantém; outra empresa começa no Registro
+  const [secaoDe, setSecaoDe] = useState<{ codigo: number; secao: SecaoDoExtratudo } | null>(null);
   // sem empresa: a lista das empresas para escolher (16/12/2026: "coloca como uma lista de empresas")
   if (!entrada.empresa) return <ListaDeEmpresas entrada={entrada} />;
-  return <EmpresaAberta key={entrada.empresa.codigo + '|' + entrada.competencia} empresa={entrada.empresa} entrada={entrada} pagina={pagina} minimum={minimum} />;
+  const codigo = entrada.empresa.codigo;
+  // o link antigo das Regras abre nelas
+  const secao: SecaoDoExtratudo = secaoDe?.codigo === codigo ? secaoDe.secao : pagina === 'regras' ? 'regras' : 'registro';
+  return <EmpresaAberta key={codigo + '|' + entrada.competencia} empresa={entrada.empresa} entrada={entrada} minimum={minimum}
+    secao={secao} setSecao={s => setSecaoDe({ codigo, secao: s })} />;
 }
 
 /** A entrada do Infinitus: a lista das empresas, com a busca pelo código ou pelo nome; um clique abre a empresa. */
@@ -91,7 +99,7 @@ function ListaDeEmpresas({ entrada }: { entrada: Entrada }) {
                 </span>
               ) : <span className="hint lt-painel-nada">—</span>}
               <span className={'num' + (r?.pendentes ? ' lt-painel-faltam' : ' hint')}>{r ? r.pendentes || '—' : ''}</span>
-              <span className="hint num">{r?.exportadoEm ? new Date(r.exportadoEm).toLocaleDateString('pt-BR') + (r.exportadoPor ? ' · ' + r.exportadoPor : '') : ''}</span>
+              <span className="hint num lt-corta">{r?.exportadoEm ? new Date(r.exportadoEm).toLocaleDateString('pt-BR') + (r.exportadoPor ? ' · ' + r.exportadoPor : '') : ''}</span>
               <span className="hint lt-corta">{painel.quemCuida(e)}</span>
               <Icone nome="chevronRight" />
             </button>
@@ -103,7 +111,7 @@ function ListaDeEmpresas({ entrada }: { entrada: Entrada }) {
   );
 }
 
-function EmpresaAberta({ empresa, entrada, pagina, minimum }: { empresa: EmpresaDoLancatudo; entrada: Entrada; pagina: string; minimum?: LigacaoComOMinimum }) {
+function EmpresaAberta({ empresa, entrada, minimum, secao, setSecao }: { empresa: EmpresaDoLancatudo; entrada: Entrada; minimum?: LigacaoComOMinimum; secao: SecaoDoExtratudo; setSecao: (s: SecaoDoExtratudo) => void }) {
   // o Atualizar (19/11/2026: "atualizar o balancete, ele vai chamar o alterdata do servidor"): o razão do mês pelo robô
   const servidor = useRazaoDoServidor(empresa.codigo, empresa.nome, entrada.competencia);
   const vm = useRegistroDoLancatudo(empresa, entrada.competencia, entrada.banco, servidor.lancamentos, minimum?.plano ?? null, minimum?.planoSci ?? null);
@@ -126,8 +134,7 @@ function EmpresaAberta({ empresa, entrada, pagina, minimum }: { empresa: Empresa
       : { tom: 'info', titulo: 'Nada novo para enviar', texto: 'As linhas conciliadas deste banco já estão nos Lançamentos.' });
   };
   useCarregando(!vm.pronto);
-  // as seções numa barra lateral, como o Mister (16/12/2026: "não tem side bar"); o link antigo das Regras abre nelas
-  const [secao, setSecao] = useState<SecaoDoExtratudo>(pagina === 'regras' ? 'regras' : 'registro');
+  // as seções numa barra lateral, como o Mister (16/12/2026: "não tem side bar"); a escolhida vem de fora (não zera na troca de mês)
   // a linha do extrato marcada, vinda dos comprovantes
   const [linhaMarcada, setLinhaMarcada] = useState<string | null>(null);
   const irParaALinha = (chave: string) => { setLinhaMarcada(chave); setSecao('extrato'); };
@@ -269,8 +276,8 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, s
             <MenuSuspenso rotulo="Ações" className="btn btn-primary" titulo="Ações" direita flutuante largura={340} itens={[
               // o .xls de 10 colunas é o do Alterdata: no minimum, não
               // só as linhas que ainda não foram ao Alterdata (17/12/2026, F2): o rótulo já diz quantas foram e quando
-              ...(soSci ? [] : [{ rotulo: 'Exportar lançamentos contábeis (.xls) · ' + (vm.avisoDoAlterdata || vm.paraExportar), icone: 'download' as const,
-                desabilitado: !!vm.motivoSemAlterdata, dica: vm.motivoSemAlterdata || undefined, onClick: vm.baixarArquivo }]),
+              ...(soSci ? [] : [{ rotulo: comExplicacao('Exportar lançamentos contábeis (.xls) · ' + (vm.avisoDoAlterdata || vm.paraExportar), vm.motivoSemAlterdata || undefined), icone: 'download' as const,
+                desabilitado: !!vm.motivoSemAlterdata, onClick: vm.baixarArquivo }]),
               { rotulo: 'Exportar Simples Conferência (Excel)', icone: 'fileText', desabilitado: !!vm.motivoSemConferir, onClick: vm.baixarConferencia },
               // as baixas das notas pagas (17/12/2026, como o Mister): NF-e de entrada e de saída, NFS-e tomada e prestada
               { rotulo: 'Exportar baixas das notas (Excel)' + (vm.baixas ? ' · ' + vm.baixas : ''), icone: 'recibo', desabilitado: !!vm.motivoSemExportar || !vm.baixas, onClick: vm.baixarBaixas },
@@ -278,8 +285,8 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, s
               // gravar direto numa pasta do computador (17/12/2026: "pra eu não precisar ficar apertando em salvar"): só Chrome/Edge
               ...(vm.pastaDeSaida.suportado ? [
                 vm.pastaDeSaida.nome
-                  ? { rotulo: 'Pasta: ' + vm.pastaDeSaida.nome + ' (trocar)', icone: 'pastaAberta' as const, dica: 'Os arquivos exportados vão direto para esta pasta', onClick: vm.pastaDeSaida.escolher }
-                  : { rotulo: 'Salvar direto numa pasta…', icone: 'pasta' as const, dica: 'Escolha uma vez e os arquivos exportados vão direto para ela, sem perguntar onde salvar', onClick: vm.pastaDeSaida.escolher },
+                  ? { rotulo: comExplicacao('Pasta: ' + vm.pastaDeSaida.nome + ' (trocar)', 'Os arquivos exportados vão direto para esta pasta'), icone: 'pastaAberta' as const, onClick: vm.pastaDeSaida.escolher }
+                  : { rotulo: comExplicacao('Salvar direto numa pasta…', 'Escolha uma vez e os arquivos exportados vão direto para ela, sem perguntar onde salvar'), icone: 'pasta' as const, onClick: vm.pastaDeSaida.escolher },
                 ...(vm.pastaDeSaida.nome ? [{ rotulo: 'Voltar a perguntar onde salvar', icone: 'x' as const, onClick: vm.pastaDeSaida.esquecer }] : []),
               ] : []),
               'separador',
@@ -351,6 +358,12 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, s
 }
 
 /** A palavra de onde veio a contrapartida (18/11/2026: "o que significa esses ícones?": a palavra no lugar do ícone). */
+/**
+ * O item do menu com a explicação embaixo do nome (17/12/2026): a `dica` do MenuSuspenso é a nota curta da direita (um número),
+ * e uma frase inteira nela espremia o nome numa coluna e ficava por cima dele ("Salvar direto numa pasta…").
+ */
+const comExplicacao = (texto: string, explicacao?: string): ReactNode => (explicacao ? <span className="lt-menu-rotulo">{texto}<small>{explicacao}</small></span> : texto);
+
 const ROTULO_DA_ORIGEM: Record<NonNullable<Linha['origem']>, string> = { regra: 'regra', lembrada: 'aprendida', pessoa: 'manual', razao: 'razão', lancada: 'no razão' };
 
 /** A explicação de onde veio a contrapartida (a dica no mouse). */
@@ -541,7 +554,10 @@ function Regras({ vm, trocarBanco }: { vm: Vm; trocarBanco: (banco: string) => v
 
       {aba === 'regras' ? (
         regras.length ? (
-          <table className="lt-tabela-regras">
+          // em janela estreita a tabela rola de lado em vez de espremer (17/12/2026: a coluna Regra sumia e o título dela ficava
+          // por cima de "Contrapartida")
+          <div className="lt-regras-rola">
+          <table className="lt-tabela-regras lt-tabela-larga">
             <colgroup><col className="c-dc" /><col /><col className="c-conta" /><col className="c-hist" /><col className="c-banco" /><col className="c-por" /><col className="c-mes" /><col className="c-acoes" /></colgroup>
             <thead><tr><th>Quando</th><th>Regra</th><th>Contrapartida</th><th>Histórico</th><th>Conta bancária</th><th>Criada por</th><th className="num">No mês</th><th aria-label="Ações" /></tr></thead>
             <tbody>
@@ -578,6 +594,7 @@ function Regras({ vm, trocarBanco }: { vm: Vm; trocarBanco: (banco: string) => v
               })}
             </tbody>
           </table>
+          </div>
         ) : <Vazio compacto icone="settings" titulo={q ? 'Nenhuma regra com essa busca' : 'Nenhuma regra ainda'} texto={q ? undefined : 'Crie pela Nova regra, ou abra um lançamento e use o "Criar regra com este lançamento" (ela já vem preenchida).'} />
       ) : (
         lembradas.length ? (
