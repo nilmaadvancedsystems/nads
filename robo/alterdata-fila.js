@@ -569,6 +569,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     if (tipo === 'lote') return mexerNoLote(id, p, codigo);
     if (tipo === 'integracaoContabil') return integracaoContabil(id, p, codigo);
     if (tipo === 'lucrosReinf') return lucrosReinf(id, p, codigo);
+    if (tipo === 'backupLote') return backupLote(id, p, codigo);
     if (tipo === 'pagamentosReceita') return pagamentosReceita(id, p, codigo);
     if (tipo !== 'balancete' && tipo !== 'mensal') { await banco.atualizar(id, { status: 'erro', erro: 'tipo de relatório desconhecido: ' + tipo, fimEm: agora() }); return; }
     if (!Number.isInteger(codigo) || codigo <= 0) { await banco.atualizar(id, { status: 'erro', erro: 'código da empresa inválido', fimEm: agora() }); return; }
@@ -1414,6 +1415,43 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     }
     const txt = 'lucros no REINF da ' + codigo + ', ' + p.competencia + ' a ' + p.ate + ': ' + meses.filter(m => m.arquivo).length + ' relatório(s)' + (avisos.length ? '; ' + avisos.join('; ') : '');
     await banco.atualizar(id, { status: 'pronto', erro: '', resultado: txt.slice(0, 1500), diag, arquivos, passos, andamento: fimSt('pronto'), fimEm: agora() });
+    log('Alterdata:', txt, id);
+  }
+
+  /**
+   * O backup de um lote (17/12/2026, a rotina que o Vitor gravou): Exportar lançamentos (WCont), o ano todo, num .txt dentro de
+   * Downloads\\robo\\Backup de lotes (a pasta de backup nunca é excluída nem limpa, e o arquivo nunca é sobrescrito: o nome leva a
+   * data e a hora). O arquivo fica no PC (não sobe para o banco). Pedido: { tipo: 'backupLote', codigo, empresa, lote, ano?, ensaio? }.
+   */
+  async function backupLote(id, p, codigo) {
+    const fimSt = st => ({ pct: 100, etapa: st, clique: '', em: agora() });
+    const lote = typeof p.lote === 'string' ? p.lote.trim() : '';
+    const ano = String(p.ano || (lote.match(/\/(\d{4})\b/) || [])[1] || new Date().getFullYear());
+    if (!Number.isInteger(codigo) || codigo <= 0 || !/^[A-Za-z0-9][A-Za-z0-9 \/.-]{2,59}$/.test(lote) || !/^20\d{2}$/.test(ano)) {
+      await banco.atualizar(id, { status: 'erro', erro: 'pedido inválido (empresa, lote ou ano)', andamento: fimSt('erro'), fimEm: agora() });
+      return;
+    }
+    const os = require('os');
+    const pasta = path.join(process.env.ALTERDATA_PEDIDOS || path.join(os.homedir(), 'Downloads', 'robo'), 'Backup de lotes');
+    try { fs.mkdirSync(pasta, { recursive: true }); } catch (e) {
+      await banco.atualizar(id, { status: 'erro', erro: 'não criei a pasta de backup ' + pasta + ': ' + e.message, andamento: fimSt('erro'), fimEm: agora() });
+      return;
+    }
+    const d = new Date(), z = n => String(n).padStart(2, '0');
+    const carimbo = d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds());
+    const nome = (String(codigo) + ' ' + lote + ' ' + carimbo).replace(/[\\/:*?"<>|]/g, '-');
+    await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'backup do lote', clique: '', em: agora() } });
+    if (painel) painel.fazendo('alterdata', 'backup do lote ' + codigo);
+    const passos = [];
+    const r = await comPrazo('backupLote', { codigo, lote, ano, pasta, nome, ensaio: p.ensaio === true }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
+    const diag = Array.isArray(r.diag) ? r.diag.slice(-60) : [];
+    if (!r.ok) {
+      await banco.atualizar(id, { status: r.cancelado ? 'cancelado' : 'erro', erro: String(r.erro || 'não deu').slice(0, 500), diag, passos, andamento: fimSt('erro'), fimEm: agora() });
+      return;
+    }
+    const txt = r.ensaio ? 'ensaio do backup do lote ' + lote + ' da ' + codigo + ' (tudo conferido, sem exportar)'
+      : 'backup do lote ' + lote + ' da ' + codigo + ': ' + r.arquivo + ' (' + r.tamanho + ' bytes), período 01/01/' + ano + ' a 31/12/' + ano;
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: txt.slice(0, 1500), diag, passos, andamento: fimSt('pronto'), fimEm: agora() });
     log('Alterdata:', txt, id);
   }
 

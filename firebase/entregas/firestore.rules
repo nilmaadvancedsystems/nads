@@ -2183,6 +2183,20 @@ service cloud.firestore {
         && d.criadoEm is string && d.criadoEm.size() <= 40
         && d.criadoPor is string && d.criadoPor.size() <= 200; }
       allow create: if cria9(request.resource.data);
+      // o backup de um lote (17/12/2026, a rotina que o Vitor gravou): Exportar lançamentos (WCont) do ano todo, num .txt na pasta de
+      // backup do PC; só no robô do PC ('pendentePc'). ensaio: preenche e confere, sem Concluir
+      function cria16(d) { return d.tipo == 'backupLote' && (ehAdmin() || doSetor('contabil'))
+        && d.status == 'pendentePc'
+        && d.criadoPorUid == request.auth.uid
+        && d.keys().hasOnly(['status', 'tipo', 'codigo', 'empresa', 'lote', 'ano', 'ensaio', 'criadoEm', 'criadoPor', 'criadoPorUid'])
+        && d.codigo is int && d.codigo > 0
+        && d.empresa is string && d.empresa.size() <= 200
+        && d.lote is string && d.lote.size() >= 3 && d.lote.size() <= 60
+        && (!('ano' in d) || (d.ano is string && d.ano.matches('^20[0-9]{2}$')))
+        && (!('ensaio' in d) || d.ensaio is bool)
+        && d.criadoEm is string && d.criadoEm.size() <= 40
+        && d.criadoPor is string && d.criadoPor.size() <= 200; }
+      allow create: if cria16(request.resource.data);
       // a conferência da rescisão de ponta a ponta (03/12/2026, a rotina única que o Vitor pediu): o TRCT do DP, a Rescisões a pagar
       // de cada funcionário, as correções das regras dele e a conciliação; só no robô do PC ('pendentePc'). contas: os códigos da
       // Rescisões a pagar, da Salários a pagar e da INSS a recolher (sem elas, as da 363); corrigir=false só confere
