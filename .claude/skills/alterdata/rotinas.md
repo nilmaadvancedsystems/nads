@@ -87,6 +87,8 @@ Ensinada pelo Vitor em 17/12/2026 ("COMO FAZER BACKUP DE LOTES NO ALTERDATA", gr
 5. Grupo **Período**: **o ano todo, 01/01 a 31/12, mesmo que o lote seja de um mês só** (Vitor, 17/12/2026: "coloca o ano todo, mesmo que seja apenas o 11/2026, coloca jan a dez"). Digita `01012026`, Enter, `31122026`; **Avançar >**.
 6. Página **Arquivo**: o nome vem como `Exp00429.txt` (extensão TXT); o **Local** é a pasta onde grava (o botão ao lado abre "Selecionar pasta"; dá para digitar o caminho completo). **Concluir**.
 
+**A pasta de backup nunca é excluída** (Vitor, 17/12/2026): o robô só grava nela, nunca apaga, limpa nem sobrescreve; o nome do arquivo é sempre novo.
+
 ## Outros
 
 | Rotina | Como pedir |
