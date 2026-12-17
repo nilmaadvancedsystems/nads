@@ -4,6 +4,7 @@
 // modal-overlay); no body: a página tem faixas com transform. Clicar fora não fecha (o trabalho está andando): só o ×.
 import { BotaoFechar, Icone, type NomeIcone } from '@nads/ui';
 import { createPortal } from 'react-dom';
+import { EscFecha } from '../../../../../../comum/EscFecha';
 
 export interface AndamentoDeExtratos {
   titulo: string;
@@ -27,6 +28,7 @@ export function AndamentoDosExtratos({ a, fechar }: { a: AndamentoDeExtratos; fe
         </div>
         <b className="sieg-andamento-pct num">{a.pct}%</b>
         <BotaoFechar onClick={fechar} />
+        <EscFecha fechar={fechar} />
       </div>
       <span className={'tarefas-barra fgts-barra' + (a.pronto ? '' : ' andando')}><span style={{ width: a.pct + '%' }} /></span>
       {a.detalhe && <span className="fgts-robo-linha"><span className={'bolinha-sit ' + (a.pronto ? 'concluida' : 'em-andamento')} aria-hidden="true" />{a.detalhe}</span>}

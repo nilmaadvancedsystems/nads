@@ -10,6 +10,7 @@ import { modoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { liquido, useNotasDoMes } from './useNotasDoMes';
 import { lerNotaDoXml, notasImportadas } from './notasDoXml';
 import type { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
+import { EscFecha } from '../../../../comum/EscFecha';
 
 type Vm = ReturnType<typeof useRegistroDoLancatudo>;
 
@@ -203,6 +204,7 @@ export function ExtratoLimpo({ vm, importar, marcada }: { vm: Vm; importar: Reac
             {abrirImportar && (
               <div className="lt-importar-balao" role="dialog" aria-label="Importar o extrato">
                 <button type="button" className="lt-comp-resumo-x lt-importar-fechar" onClick={() => setAbrirImportar(false)} aria-label="Fechar"><Icone nome="x" /></button>
+                <EscFecha fechar={() => setAbrirImportar(false)} />
                 {importar}
               </div>
             )}

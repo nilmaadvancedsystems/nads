@@ -6,6 +6,7 @@
 import { BotaoFechar, Icone, LogoBanco, LogoGmail, LogoWhatsApp, useCarregando, Vazio } from '@nads/ui';
 import { useState } from 'react';
 import type { usePedirExtratos } from './usePedirExtratos';
+import { EscFecha } from '../../../../../../comum/EscFecha';
 
 /** A prévia cresce até a altura inteira do e-mail (quem rola é a janela, uma barra só). */
 function ajustarAltura(ev: { currentTarget: HTMLIFrameElement }) {
@@ -48,6 +49,7 @@ export function JanelaPedirExtratos({ p }: { p: P }) {
           {conferir ? 'Conferir o e-mail' : 'Pedir documentos por e-mail'}
           <span className="pedir-passos" aria-hidden="true"><span className={conferir ? '' : 'on'}>1 Montar</span><span className={conferir ? 'on' : ''}>2 Conferir</span></span>
           <BotaoFechar className="pedir-x" onClick={p.fechar} />
+          <EscFecha fechar={p.fechar} />
         </h3>
 
         {!conferir ? (
@@ -189,6 +191,7 @@ export function JanelaHistoricoDePedidos({ p }: { p: P }) {
         <h3 className="pedir-titulo">
           <Icone nome="clock" />Histórico dos pedidos
           <BotaoFechar className="pedir-x" onClick={p.fecharHistorico} />
+          <EscFecha fechar={p.fecharHistorico} />
         </h3>
         <div className="pedir-hist-lista">
           {p.historico.erro && <p className="pedir-erro">{p.historico.erro}</p>}

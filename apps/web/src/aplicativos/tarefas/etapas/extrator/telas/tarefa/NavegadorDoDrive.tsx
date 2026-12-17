@@ -3,6 +3,7 @@
 // canto superior esquerdo ("Voltar sempre lado esquerdo superior"). Clicou no arquivo, ele entra no extrato do mês.
 import type { creditor } from '@nads/core';
 import { BotaoFechar, classeDaJanela, formatoPeloNome, Icone, IconeDeArquivo } from '@nads/ui';
+import { EscFecha } from '../../../../../../comum/EscFecha';
 
 export interface NavegadorAberto { titulo: string; naRaiz: boolean; caminho: creditor.ItemDrive[]; conteudo: creditor.ItemDrive[] }
 
@@ -18,6 +19,7 @@ export function NavegadorDoDrive({ n, abrirPasta, voltar, escolher, fechar, irPa
           <button type="button" className="btn btn-ghost btn-sm" disabled={n.naRaiz} onClick={voltar} aria-label="Voltar uma pasta"><Icone nome="chevronLeft" />Voltar</button>
           <h3 id="tituloNavDrive">Selecionar no Drive · {n.titulo}</h3>
           <BotaoFechar onClick={fechar} />
+          <EscFecha fechar={fechar} />
         </div>
         <nav className="drive-nav-caminho" aria-label="Caminho">
           <button type="button" className="drive-nav-migalha" onClick={irParaRaiz}><Icone nome="pasta" />Empresa</button>

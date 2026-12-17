@@ -211,6 +211,10 @@ export const NOVIDADES = {
   /** o Extrato de Vendas - Detalhado da Getnet em PDF na etapa do extrato dos cartões (Vitor, 16/12/2026: "consegue deixar para
    *  ele ler tb?"); na final no mesmo dia ("Libera") */
   'getnet-em-pdf': { desde: '16/12/2026', aprovada: true },
+  /** o teclado no lançamento do minimum e do Infinitus: o Enter vai para o próximo campo, no último (ou com Ctrl+Enter) lança; e o
+   *  Esc nas janelas com × que ainda não fechavam por ele (Vitor, 17/12/2026: "deixa o teclado ativado, comandos tipo enter, esc,
+   *  coloca o esc nas popups do nads que tem o 'x' para fechar"): só no dev */
+  'teclado-no-lancamento': { desde: '17/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

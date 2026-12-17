@@ -47,6 +47,7 @@ import { ComRoboDoRazao, MenuDeImportar, type RoboDoImportar } from './BotaoVito
 import { useRazaoDoRobo } from './useRazaoDoRobo';
 import { useListaAosPoucos } from '../../../../../../comum/useListaAosPoucos';
 import { ROBO_NAS_ETAPAS, roboNasEtapas, useContabilDaEmpresa } from '../../../../../../comum/contabilDaEmpresa';
+import { EscFecha } from '../../../../../../comum/EscFecha';
 
 type Vm = ReturnType<typeof useImportacao>;
 type Lado = { qtdArquivos: number; qtdLancamentos: number; lendo: boolean };
@@ -1198,6 +1199,7 @@ export function TarefaExtratos() {
         <div className="modal-overlay" role="presentation" onClick={d.fecharEscolha}>
           <div className={classeDaJanela({}) + ' drive-escolha'} role="dialog" aria-modal="true" aria-labelledby="tituloEscolha" onClick={e => e.stopPropagation()}>
             <BotaoFechar canto onClick={d.fecharEscolha} />
+            <EscFecha fechar={d.fecharEscolha} />
             <h3 id="tituloEscolha">{d.escolha.titulo || 'Extrato do ' + d.escolha.linha.nome + ' no Drive'}</h3>
             <p>{d.escolha.texto}</p>
             {d.escolha.candidatos.length > 0 && (
@@ -1222,6 +1224,7 @@ export function TarefaExtratos() {
         <div className="modal-overlay" role="presentation" onClick={() => setImportado(null)}>
           <div className={classeDaJanela({}) + ' imp-importado'} role="dialog" aria-modal="true" aria-labelledby="tituloImportado" onClick={e => e.stopPropagation()}>
             <BotaoFechar canto onClick={() => setImportado(null)} />
+            <EscFecha fechar={() => setImportado(null)} />
             <h3 id="tituloImportado">{importado.titulo}</h3>
             {importado.semMovimento ? (
               // o olhinho do "s/ mov." sem o arquivo à mão (Vitor, 21/10/2026)

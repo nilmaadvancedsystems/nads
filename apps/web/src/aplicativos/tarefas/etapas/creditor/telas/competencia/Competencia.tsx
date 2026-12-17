@@ -14,6 +14,7 @@ import { JanelaBuscarNoEmail } from '../../../extrator/telas/tarefa/JanelaBuscar
 import { BotaoDeTeste } from '../../../../../../comum/BotaoDeTeste';
 import { FaixaQueAbre } from '../../../../../../comum/FaixaQueAbre';
 import { useColunaAjustavel } from '../../../../../../comum/GradeDosMeses';
+import { EscFecha } from '../../../../../../comum/EscFecha';
 
 type VM = ReturnType<typeof useCompetencia>;
 
@@ -55,6 +56,7 @@ export function Competencia() {
         <div className="modal-overlay" role="presentation" onClick={vm.fecharProblema}>
           <div className={classeDaJanela({}) + ' drive-escolha'} role="dialog" aria-modal="true" aria-labelledby="tituloEscolhaCreditor" onClick={e => e.stopPropagation()}>
             <BotaoFechar canto onClick={vm.fecharProblema} />
+            <EscFecha fechar={vm.fecharProblema} />
             <h3 id="tituloEscolhaCreditor">Relatório de liquidação{vm.lote && b.mes ? ' de ' + vm.linhas.find(l => l.mes === b.mes)?.rotulo : ''}{b.candidatos.length ? ' no Drive' : ''}</h3>
             <p>{b.texto}</p>
             {b.candidatos.length > 0 && (
@@ -82,6 +84,7 @@ export function Competencia() {
         <div className="modal-overlay" role="presentation" onClick={vm.login.fechar}>
           <div className={classeDaJanela({}) + ' drive-login'} role="dialog" aria-modal="true" aria-labelledby="tituloDriveCreditor" onClick={e => e.stopPropagation()}>
             <BotaoFechar canto onClick={vm.login.fechar} />
+            <EscFecha fechar={vm.login.fechar} />
             <h3 id="tituloDriveCreditor">Entrar no Entregas</h3>
             <p className="drive-login-texto">Com a conta Google do escritório. Fica guardado neste computador: é só uma vez.</p>
             <div className="drive-login-google">

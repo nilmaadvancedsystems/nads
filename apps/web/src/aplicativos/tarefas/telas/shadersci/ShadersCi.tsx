@@ -7,6 +7,8 @@ import { MarcaInfinitus } from '../lancatudo/LogoInfinitus';
 import { empresas, sci } from '@nads/core';
 import { BotaoIcone, CampoDataComCalendario, Icone, Interruptor, LogoExcel, MenuSuspenso, Segmentado } from '@nads/ui';
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type MouseEvent } from 'react';
+import { enterAvanca } from '../../../../comum/enterAvanca';
+import { useNovidade } from '../../../../comum/novidades';
 import { AcoesDoTopo, TituloDoTopo } from '../../../../comum/topo';
 import { MenuDeContexto, type LinhaDoMenu, type MenuAberto } from '../drive/MenuDeContexto';
 import { Janela, NomeDoAppDasJanelas } from '../lancatudo/Janelas';
@@ -281,7 +283,7 @@ function ContaComParticipante({ vm, lado }: { vm: VmShadersCi; lado: 'debito' | 
  * vai aparecer os dados para fazer o lançamento, data, debito, credito, valor..."): a data (com a máscara e o calendário, sem
  * sábado nem feriado nacional), o valor e o documento; o débito e o crédito com a lupa (F2), cada um com o participante na
  * frente quando a conta pede; o histórico do plano de históricos (com a lupa) e o complemento. Tudo obrigatório (o complemento
- * não, no histórico que pula). Enter lança e a janela fica aberta para o próximo, na mesma data; a edição (Editar ou dois
+ * não, no histórico que pula). Enter lança (no dev, desde 17/12/2026, vai ao próximo campo e lança no último ou com Ctrl+Enter) e a janela fica aberta para o próximo, na mesma data; a edição (Editar ou dois
  * cliques na linha) grava e fecha; Esc fecha.
  */
 function JanelaDoLancamento({ vm }: { vm: VmShadersCi }) {
@@ -289,6 +291,15 @@ function JanelaDoLancamento({ vm }: { vm: VmShadersCi }) {
   const titulo = vm.editando ? 'Editar lançamento' : 'Novo lançamento';
   // a janela abre na data
   useEffect(() => { document.getElementById('sci-data')?.focus(); }, []);
+  // o teclado (17/12/2026, só no dev): o Enter vai para o próximo campo; no Documento, ou com Ctrl+Enter, lança
+  const teclado = useNovidade('teclado-no-lancamento');
+  // lançado pelo teclado, o foco volta para a data (já marcada: digitar troca, Enter mantém) para o próximo lançamento
+  const lancarPeloTeclado = () => {
+    if (!vm.podeLancar) return;
+    const novo = !vm.editando;
+    vm.gravar();
+    if (novo) setTimeout(() => { const d = document.getElementById('sci-data') as HTMLInputElement | null; d?.focus(); d?.select(); }, 0);
+  };
   const h = vm.historico;
   return (
     <Janela app="minimum" titulo={titulo} topo={<ChaveDoMultiplo vm={vm} />} fechar={vm.fecharJanela} className="sci-janela-lancamento"
@@ -298,7 +309,8 @@ function JanelaDoLancamento({ vm }: { vm: VmShadersCi }) {
         <span className="tarefas-barra-espaco" />
         <BotoesDoPe vm={vm} editando={!!vm.editando} form="sci-form" lancar="Lançar" podeLancar={vm.podeLancar} />
       </>}>
-      <form id="sci-form" className="registro-corpo sci-form" onSubmit={e => { e.preventDefault(); vm.gravar(); }}>
+      <form id="sci-form" className="registro-corpo sci-form" onSubmit={e => { e.preventDefault(); vm.gravar(); }}
+        onKeyDown={teclado ? enterAvanca(lancarPeloTeclado) : undefined}>
         {/* a data menor, já no formato ao digitar, e o calendário (24/11/2026: "diminui o input de data, tá grande, ao preencher, ele já coloca no formato") */}
         <div className="field sci-meia sci-data">
           {/* o dia da semana ao lado do rótulo (24/11/2026: "Deixa aparecendo o dia da semana, ao usuario lançar") */}
@@ -366,6 +378,7 @@ function JanelaDoMultiplo({ vm }: { vm: VmShadersCi }) {
   // abre na primeira conta (o que já foi digitado no simples vem junto)
   useEffect(() => { document.querySelector<HTMLInputElement>('.sci-mp-conta input')?.focus(); }, []);
   const pronto = !vm.problemasDoMultiplo.length;
+  const teclado = useNovidade('teclado-no-lancamento');
   // arrastar as linhas pela alça (24/11/2026: "De a opcao do usuario organizar as linhas arrastando")
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [sobre, setSobre] = useState<string | null>(null);
@@ -376,7 +389,8 @@ function JanelaDoMultiplo({ vm }: { vm: VmShadersCi }) {
         <span className="tarefas-barra-espaco" />
         <BotoesDoPe vm={vm} editando={m.editando} form="sci-form-multiplo" lancar="Lançar múltiplo" podeLancar={pronto} />
       </>}>
-      <form id="sci-form-multiplo" className="registro-corpo" onSubmit={e => { e.preventDefault(); vm.gravarMultiplo(); }}>
+      <form id="sci-form-multiplo" className="registro-corpo" onSubmit={e => { e.preventDefault(); vm.gravarMultiplo(); }}
+        onKeyDown={teclado ? enterAvanca(() => { if (pronto) vm.gravarMultiplo(); }) : undefined}>
         <div className="sci-form sci-multiplo-topo">
           <div className="field sci-terco sci-data">
             <label htmlFor="sci-mp-data">Data{vm.diaDaSemanaDoMultiplo && <span className="sci-dia-semana"> · {vm.diaDaSemanaDoMultiplo}</span>}</label>
