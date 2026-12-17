@@ -12618,3 +12618,13 @@ html[data-animacoes=nenhuma] .minimum-m-aceso{animation:none !important;}
 .lt-plano-logo.lt-plano-logo-operadora{width:auto !important;max-width:none !important;min-width:0;height:18px;background:none !important;padding:0 !important;display:inline-flex;align-items:center;}
 .lt-plano-logo-operadora .lt-logo-operadora,.lt-plano-logo-operadora .lt-logo-operadora svg{height:13px !important;width:auto !important;}
 .lt-plano-logo-operadora svg path[style*="5a646e"]{fill:light-dark(#5a646e,#c9d1d9) !important;}
+/* a confirmação da nota fora do comum, dentro da janela (17/12/2026: no lugar da caixa nativa do navegador) */
+.lt-nota-confirmar{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--warn) 55%,var(--border));border-radius:8px;
+  background:color-mix(in srgb,var(--warn) 7%,transparent);font-size:var(--fs-13);}
+.lt-nota-confirmar ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;color:var(--ink-muted);font-size:var(--fs-12);}
+.lt-nota-confirmar li{display:flex;align-items:flex-start;gap:6px;}
+.lt-nota-confirmar li svg{width:13px;height:13px;flex:none;margin-top:1px;color:var(--warn);}
+.lt-nota-confirmar-botoes{display:flex;justify-content:flex-end;gap:8px;}
+.lt-cad-lado > .lt-nota-assoc .lt-nota-confirmar{flex:1;min-height:0;overflow:auto;}
+.lt-notas-grande-lista .lt-nota-confirmar{margin:-2px 0 4px;}
+.lt-notas-grande-item.confirmando{border-color:color-mix(in srgb,var(--warn) 55%,var(--border));}
