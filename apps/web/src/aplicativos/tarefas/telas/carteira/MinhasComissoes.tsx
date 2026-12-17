@@ -8,7 +8,8 @@ import { DadosDeTesteDaCarteira, SeletorDoMes, type useMes, SeloDaComissao } fro
 import { JanelaDaComissao } from './JanelaDaComissao';
 import { useMinhasComissoes } from './useCarteiraDaPessoa';
 
-const ddmm = (d: string) => d.slice(0, 10).split('-').reverse().join('/').slice(0, 5);
+/** a data completa DD/MM/AAAA (Vitor, 17/12/2026: "deixa essa data mais aparente") */
+const ddmmaaaa = (d: string) => d.slice(0, 10).split('-').reverse().join('/');
 /** o nome do cliente sem o começo do CNPJ que o MEI leva no nome ("70.162.470 FELIPE…" → "FELIPE…") */
 const nomeDoCliente = (n: string) => n.replace(/^[\d./-]{6,}\s+/, '').trim() || n;
 
@@ -51,7 +52,7 @@ export function MinhasComissoes({ m: mesDeFora, onMateriais }: { m?: ReturnType<
   const itens: Item[] = [
     ...lista.map(c => ({
       chave: 'c' + c.id, data: c.data, icone: 'dinheiro' as NomeIcone, tom: 'comissao', titulo: nomeDoCliente(c.cliente),
-      sub: 'Comissão · ' + c.descricao + (c.porte ? ' · ' + c.porte : '') + ' · ' + ddmm(c.data), valor: c.oculta ? '—' : valor(c.valor), riscado: c.situacao === 'recusada',
+      sub: 'Comissão · ' + c.descricao + (c.porte ? ' · ' + c.porte : '') , valor: c.oculta ? '—' : valor(c.valor), riscado: c.situacao === 'recusada',
       status: <SeloDaComissao s={c.situacao} semAprovacao />, abrir: () => setAberta(c),
       mais: (
         <MenuSuspenso rotulo="" icone="mais" semSeta className="icon-btn icon-btn-sm" dica="Editar ou excluir" flutuante direita largura={180}
@@ -63,18 +64,18 @@ export function MinhasComissoes({ m: mesDeFora, onMateriais }: { m?: ReturnType<
     })),
     ...vm.docsDoMes.map(doc => ({
       chave: 'd' + doc.id, data: doc.enviadoEm.slice(0, 10), icone: (doc.tipo === 'holerite' ? 'recibo' : 'checkCircle') as NomeIcone, tom: 'salario',
-      titulo: doc.tipo === 'holerite' ? 'Holerite' : carteira.rotuloDoDocumento(doc.tipo), sub: 'Salário · ' + ddmm(doc.enviadoEm), valor: doc.valor != null ? valor(doc.valor) : '',
+      titulo: doc.tipo === 'holerite' ? 'Holerite' : carteira.rotuloDoDocumento(doc.tipo), sub: 'Salário', valor: doc.valor != null ? valor(doc.valor) : '',
       status: <span className="fraco">PDF</span>, abrir: () => vm.abrirDocumento(doc),
     })),
     ...vm.pagsDoMes.map(p => ({
       chave: 'p' + p.id, data: p.pago && p.pagoEm ? p.pagoEm : p.vencimento, icone: 'landmark' as NomeIcone, tom: 'salario', titulo: p.rotulo,
-      sub: 'Pagamento do escritório · ' + ddmm(p.pago && p.pagoEm ? p.pagoEm : p.vencimento), valor: valor(p.pago ? p.valorPago ?? p.valor : p.valor),
+      sub: 'Pagamento do escritório', valor: valor(p.pago ? p.valorPago ?? p.valor : p.valor),
       status: p.pago ? <span className="badge badge-ok">Pago</span> : <span className="badge badge-suave badge-info">A receber</span>,
       abrir: p.comprovantes[0] ? () => vm.abrirComprovante(p.id, p.comprovantes[0]) : undefined,
     })),
     ...vm.materiaisDoMes.map(x => ({
       chave: 'm' + x.id, data: x.data, icone: 'impressora' as NomeIcone, tom: 'material', titulo: x.cliente,
-      sub: 'Materiais · ' + x.nome + ' × ' + x.quantidade.toLocaleString('pt-BR') + ' · ' + ddmm(x.data), valor: '', status: <span className="fraco">Registrado</span>,
+      sub: 'Materiais · ' + x.nome + ' × ' + x.quantidade.toLocaleString('pt-BR') , valor: '', status: <span className="fraco">Registrado</span>,
     })),
   ].sort((a, b) => b.data.localeCompare(a.data));
 
@@ -97,9 +98,9 @@ export function MinhasComissoes({ m: mesDeFora, onMateriais }: { m?: ReturnType<
           </span>
           <b className="banco-valor num">{!vm.carregada ? '—' : oculto ? '••••••' : <ValorQueSobe key={m.mes} valor={vm.totalDoMes} />}</b>
           <span className="banco-partes">
-            <span><i className="cmc-ponto cmc-aprovada" />A receber <b className="num">{valor(t.lancadas + t.aprovadas)}</b></span>
-            <span><i className="cmc-ponto cmc-paga" />Pagas <b className="num">{valor(t.pagas)}</b></span>
-            <span className="fraco">{t.quantas === 1 ? '1 comissão' : t.quantas + ' comissões'}</span>
+            <span><i className="cmc-ponto cmc-aprovada" />A receber <b className="num">{valor(t.lancadas + t.aprovadas + (vm.salarioPago ? 0 : vm.salario))}</b></span>
+            <span><i className="cmc-ponto cmc-paga" />Pagas <b className="num">{valor(t.pagas + (vm.salarioPago ? vm.salario : 0))}</b></span>
+            <span className="fraco">{t.quantas === 1 ? '1 comissão' : t.quantas + ' comissões'}{vm.salario > 0 ? ' + salário' : ''}</span>
           </span>
         </div>
         <LinhaDosMeses serie={vm.serie} />
@@ -129,11 +130,12 @@ export function MinhasComissoes({ m: mesDeFora, onMateriais }: { m?: ReturnType<
       {vm.carregada && !itens.length ? (
         <p className="banco-vazio">Nada em {carteira.mesPorExtenso(m.mes)}. As comissões que você registrar, os holerites, os pagamentos e os materiais do mês aparecem aqui.</p>
       ) : (
-        <ul className="banco-lista">
+        <ul className="banco-lista cmc-lista">
           {itens.map(x => (
             <li key={x.chave} className={x.abrir ? 'abre' : undefined} tabIndex={x.abrir ? 0 : undefined} onClick={x.abrir} onKeyDown={x.abrir ? e => { if (e.key === 'Enter') x.abrir!(); } : undefined}>
               <span className={'banco-bola banco-' + x.tom} aria-hidden="true"><Icone nome={x.icone} /></span>
               <span className="banco-item-txt"><b>{x.titulo}</b><span>{x.sub}</span></span>
+              <time className="banco-item-data num" dateTime={x.data.slice(0, 10)}>{ddmmaaaa(x.data)}</time>
               <span className="banco-item-valor"><b className={'num' + (x.riscado ? ' riscado' : '')}>{x.valor}</b>{x.status}</span>
               <span className="banco-item-mais" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>{x.mais}</span>
             </li>
