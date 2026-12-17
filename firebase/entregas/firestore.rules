@@ -758,6 +758,25 @@ service cloud.firestore {
         && request.resource.data.texto is string && request.resource.data.texto.size() <= 500;
       allow update, delete: if false;
     }
+    // O ponto batido no nads (17/12/2026, quem trabalha meio período e não usa o relógio): pontoNads/{uid} diz de qual funcionário
+    // do ponto é aquele usuário (só o Diretor e o Dono ligam e desligam). Embaixo, cada batida guarda só a hora do servidor:
+    // ninguém escolhe a hora, nem muda ou apaga a batida (a correção é um ajuste na folha).
+    match /pontoNads/{uid} {
+      allow read: if diretorDoPonto() || (membroNoNads() && request.auth.uid == uid);
+      allow create, update: if diretorDoPonto()
+        && request.resource.data.keys().hasOnly(['funcionario', 'nome'])
+        && request.resource.data.funcionario is string && request.resource.data.funcionario.size() <= 20
+        && request.resource.data.nome is string && request.resource.data.nome.size() <= 100;
+      allow delete: if diretorDoPonto();
+      match /batidas/{id} {
+        allow read: if diretorDoPonto() || (membroNoNads() && request.auth.uid == uid);
+        allow create: if membroNoNads() && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['funcionario', 'em'])
+          && request.resource.data.em == request.time
+          && request.resource.data.funcionario == get(/databases/$(database)/documents/pontoNads/$(uid)).data.funcionario;
+        allow update, delete: if false;
+      }
+    }
 
     // ---------- honorários: exceção do mês ----------
     // Nem todo cliente tem honorário/boleto TODO mês (alguns são
@@ -3091,7 +3110,9 @@ service cloud.firestore {
         || (!(envioDoBoleto(resource.data) in ['fila', 'enviando'])
           && meuDoc().get('nivel', '') in ['dono', 'diretor']
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['envio'])
-          && request.resource.data.envio.keys().hasOnly(['status', 'para', 'em', 'por', 'porUid'])
+          && request.resource.data.envio.keys().hasOnly(['status', 'para', 'em', 'por', 'porUid', 'via'])
+          // por onde sai (17/12/2026: "opcao de disparar para whatsapp"): e-mail, WhatsApp ou os dois; sem via, o de antes
+          && request.resource.data.envio.get('via', 'email') in ['email', 'whatsapp', 'ambos']
           && request.resource.data.envio.status == 'fila'
           && request.resource.data.envio.porUid == request.auth.uid
           && request.resource.data.envio.para == resource.data.destinatarios

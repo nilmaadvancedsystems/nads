@@ -1,7 +1,7 @@
 // As mudanças do Lançatudo, como funções puras (o estado de antes → o novo): as regras da empresa, o que a pessoa decide
 // numa linha (e o que o nads aprende com isso) e o registro das exportações.
 import type { ComprovanteDoLancatudo } from './comprovantes';
-import type { ConfigDoLancatudo, DecisaoDaLinha, PartidaDaLinha, ExportacaoFeita, LinhaDoRegistro, MesDoLancatudo, RegraDoLancatudo } from '../tipos';
+import type { ConfigDoLancatudo, DecisaoDaLinha, PartidaDaLinha, ExportacaoFeita, LinhaDoRegistro, MesDoLancatudo, NotaAssociada, RegraDoLancatudo } from '../tipos';
 import { chaveLembrada, historicoLimpo } from './motor';
 
 /** A decisão ainda diz alguma coisa? (senão sai do documento) */
@@ -218,4 +218,23 @@ export function ligarComprovante(m: MesDoLancatudo, banco: string, id: string, c
     if (chave) x.linha = chave; else delete x.linha;
     return x;
   }) } };
+}
+
+/** A nota associada a uma linha do extrato (17/12/2026), ou null. */
+export function notaDaLinha(m: MesDoLancatudo, banco: string, chave: string): NotaAssociada | null {
+  return m.notas?.[banco]?.[chave] || null;
+}
+
+/** Associa a nota à linha (troca a que havia); null tira. */
+export function associarNota(m: MesDoLancatudo, banco: string, chave: string, nota: NotaAssociada | null): MesDoLancatudo {
+  const doBanco = { ...(m.notas?.[banco] || {}) };
+  if (nota) doBanco[chave] = nota; else delete doBanco[chave];
+  return { ...m, notas: { ...(m.notas || {}), [banco]: doBanco } };
+}
+
+/** As linhas de cada nota já associada (a chave da nota + a parcela → a chave da linha): para marcar a nota como "paga". */
+export function linhasDasNotas(m: MesDoLancatudo, banco: string): Map<string, string> {
+  const r = new Map<string, string>();
+  for (const [linha, n] of Object.entries(m.notas?.[banco] || {})) r.set(n.chave + '|' + n.parcela, linha);
+  return r;
 }

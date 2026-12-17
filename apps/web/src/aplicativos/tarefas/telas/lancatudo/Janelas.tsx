@@ -4,11 +4,12 @@
 // histórico padrão e o histórico; à direita, como vai para o Alterdata. A lupa (F2) troca o corpo pelo plano de contas em
 // árvore, como o eContador (17/11/2026: "quero que abra o plano de contas assim como no econtador"), a mesma árvore da
 // janela do plano (as linhas marcadas e a regra). Só desenham: tudo vem dos ViewModels.
+import { lancatudo as lt } from '@nads/core';
 import { AssociarNota } from './AssociarNota';
 import { LogoDaConta } from './LogoDaConta';
 import { BotaoFechar, Icone, LogoBanco, MenuSuspenso, useJanela } from '@nads/ui';
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
-import { useJanelaDaLinha } from './useJanelaDaLinha';
+import { ROTULO_DA_PARTIDA, useJanelaDaLinha } from './useJanelaDaLinha';
 import { useJanelaDoPlano } from './useJanelaDoPlano';
 import { ROTULO_SITUACAO, type useRegistroDoLancatudo } from './useRegistroDoLancatudo';
 
@@ -229,6 +230,29 @@ export function JanelaDaLinha({ vm, l }: { vm: Vm; l: Linha }) {
               <Campo rotulo="Conta credora" para="lt-credora">
                 <ContaComLupa id="lt-credora" rotulo="Conta credora" conta={j.credora} lado="c" abrir={j.abrirPesquisa} mudar={v => j.mudar('conta', v)} />
               </Campo>
+            )}
+            {/* juros, multa, desconto e tarifa no mesmo pagamento (17/12/2026, "vamos fazer tudo": o Mister separa o principal das
+                partidas): a conta acima fica com o principal, cada partida com a sua conta */}
+            {!j.fora && (
+              <div className="lt-pe-lista">
+                {j.partidas.map((x, i) => (
+                  <div key={i} className="lt-pe">
+                    <MenuSuspenso rotulo={ROTULO_DA_PARTIDA[x.tipo]} className="btn btn-outline btn-sm" compacto
+                      itens={lt.TIPOS_DE_PARTIDA.map(t => ({ rotulo: ROTULO_DA_PARTIDA[t], marcado: x.tipo === t, onClick: () => j.mudarPartida(i, { tipo: t }) }))} />
+                    <input type="text" className="num" inputMode="numeric" autoComplete="off" placeholder="Conta" aria-label={'Conta: ' + ROTULO_DA_PARTIDA[x.tipo]}
+                      value={x.conta} onChange={e => j.mudarPartida(i, { conta: e.target.value })} />
+                    <span className="lt-pe-nome" title={j.nomeDaContaDaPartida(x.conta)}>{j.nomeDaContaDaPartida(x.conta) || (x.conta ? 'fora do plano' : '')}</span>
+                    <input type="text" className="num lt-pe-valor" inputMode="decimal" autoComplete="off" placeholder="0,00" aria-label="Valor"
+                      value={x.valor} onChange={e => j.mudarPartida(i, { valor: e.target.value.replace(/[^\d.,]/g, '') })} />
+                    <button type="button" className="icon-btn icon-btn-sm danger" title="Tirar" aria-label="Tirar" onClick={() => j.tirarPartida(i)}><Icone nome="x" /></button>
+                  </div>
+                ))}
+                <span className="lt-pe-rodape">
+                  <MenuSuspenso rotulo={<><Icone nome="plus" />Juros, multa, desconto ou tarifa</>} className="link-btn lt-pe-mais" semSeta
+                    itens={lt.TIPOS_DE_PARTIDA.map(t => ({ rotulo: ROTULO_DA_PARTIDA[t], onClick: () => j.adicionarPartida(t) }))} />
+                  {j.partidas.length > 0 && <span className="hint">principal R$ {j.principal}</span>}
+                </span>
+              </div>
             )}
 
             {/* só o histórico (16/12/2026: "remove isso": o histórico padrão, o documento, o botão do plano e as informações

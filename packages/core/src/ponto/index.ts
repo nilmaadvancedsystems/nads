@@ -7,3 +7,4 @@ export * from './relogio';
 export * from './acoes';
 export * from './exemplo';
 export * from './papel';
+export * from './nads';

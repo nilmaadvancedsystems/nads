@@ -2,8 +2,8 @@
 // cliente, o valor e o vencimento do PDF, para quem vai e a situação (com o motivo, quando trava ou deu erro). Só um Diretor dispara.
 // Em 19/11/2026: o Emitir pelo Efí (o boleto com Pix dos clientes do mês; o robô emite e põe aqui) e a faixa dos pedidos —
 // só no modo desenvolvedor por enquanto ("deixa só no dev pro enquanto"), até o teste na homologação do Efí.
-import { financeiro, formatos } from '@nads/core';
-import { BotaoAcao, BotaoIcone, CampoArquivos, Icone, MenuSuspenso, Segmentado, SeletorMes, useCarregando, Vazio } from '@nads/ui';
+import { financeiro, formatos, robos } from '@nads/core';
+import { BotaoAcao, BotaoIcone, CampoArquivos, Icone, LogoWhatsApp, MenuSuspenso, Segmentado, SeletorMes, useCarregando, Vazio } from '@nads/ui';
 import { useState } from 'react';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { dataBr } from './formatosDaNota';
@@ -15,11 +15,28 @@ import { CLASSE_DA_SITUACAO, FILTROS_DO_LOTE, useLoteDeBoletos, type LinhaDoLote
 /** o motivo embaixo do nome: o erro do envio, o que trava, o aviso e, sem nada disso, o nome do arquivo */
 function Motivo({ l }: { l: LinhaDoLote }) {
   const erro = l.boleto.envio?.status === 'erro' ? l.boleto.envio.erro : '';
-  const trava = erro || l.conferencia.pendencias[0];
+  // o e-mail saiu e o WhatsApp não (17/12/2026): o porquê, para corrigir o número no Contato da empresa
+  const semZap = l.boleto.envio?.status === 'enviado' && l.boleto.envio.whatsapp?.semEnvio ? 'WhatsApp: ' + l.boleto.envio.whatsapp.semEnvio : '';
+  const trava = erro || semZap || l.conferencia.pendencias[0];
   const mais = l.conferencia.pendencias.length + l.conferencia.avisos.length - 1;
   if (trava) return <span className="fgts-pedido-erro fin-corta" title={[erro, ...l.conferencia.pendencias].filter(Boolean).join('\n')}>{trava}</span>;
   if (l.conferencia.avisos[0]) return <span className="fraco fin-corta" title={l.conferencia.avisos.join('\n')}>{l.conferencia.avisos[0]}{mais > 0 ? ` (+${mais})` : ''}</span>;
   return <span className="fraco fin-corta" title={l.boleto.arquivo}>{l.boleto.arquivo}</span>;
+}
+
+/** para quem foi: os e-mails e, pedido pelo WhatsApp (17/12/2026), a logo e o número que entrou na fila */
+function ParaQuem({ b }: { b: financeiro.BoletoDoLote }) {
+  const via = b.envio?.via;
+  const w = b.envio?.whatsapp;
+  const numero = w?.para ? robos.numeroFormatado(w.para) + (w.teste ? ' (teste)' : '') : 'WhatsApp do cadastro';
+  const emails = b.destinatarios.join(', ');
+  if (via === 'whatsapp') return <span className="fin-corta fin-via-zap" title={numero}><LogoWhatsApp />{numero}</span>;
+  return (
+    <span className="fin-corta" title={emails + (via === 'ambos' ? ' · ' + numero : '')}>
+      {via === 'ambos' && <span className="fin-via-zap"><LogoWhatsApp /></span>}
+      {b.destinatarios[0] || '—'}{b.destinatarios.length > 1 ? ` +${b.destinatarios.length - 1}` : ''}
+    </span>
+  );
 }
 
 export function Boletos() {
@@ -136,7 +153,7 @@ export function Boletos() {
                     </td>
                     <td className="fin-direita num">{b.valor == null ? '—' : formatos.reais(b.valor)}</td>
                     <td className="num">{b.vencimento ? dataBr(b.vencimento) : '—'}</td>
-                    <td><span className="fin-corta" title={b.destinatarios.join(', ')}>{b.destinatarios[0] || '—'}{b.destinatarios.length > 1 ? ` +${b.destinatarios.length - 1}` : ''}</span></td>
+                    <td><ParaQuem b={b} /></td>
                     <td><span className={CLASSE_DA_SITUACAO[c.situacao]}>{financeiro.ROTULO_DA_SITUACAO_DO_BOLETO[c.situacao]}</span></td>
                     <td className="fin-direita">
                       <span className="fin-acoes-da-linha">

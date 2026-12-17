@@ -4,7 +4,7 @@ import { BotaoIcone, CampoDataComCalendario, CampoEscolha, ConfigLinha, Esquelet
 import { useState, type ReactNode } from 'react';
 import { JanelaLateral } from '../janela/JanelaLateral';
 import { Campo, DuasDatas, Pessoa, Texto } from './partes';
-import { isoDe, proximoId, usePonto, type VmDoPonto } from './usePonto';
+import { isoDe, proximoId, useEquipeDoPonto, usePonto, type VmDoPonto } from './usePonto';
 
 export function Funcionarios() {
   const vm = usePonto();
@@ -51,13 +51,21 @@ function JanelaDoFuncionario({ vm, inicial, novo, fechar }: { vm: VmDoPonto; ini
   const [erro, setErro] = useState('');
   const mudar = (parte: Partial<p.FuncionarioDoPonto>) => setF(x => ({ ...x, ...parte }));
   const nomes = (l: readonly { id: string; nome: string }[]) => l.map(x => ({ valor: x.id, rotulo: x.nome }));
+  // quem bate o ponto pelo nads (17/12/2026, meio período sem relógio): o usuário do nads da pessoa
+  const equipe = useEquipeDoPonto(inicial.usuario ?? '');
   const salvar = async () => {
     const pronto = { ...f, id: String(Number(f.id)), nome: f.nome.trim(), admissao: isoDe(admissao), rescisao: isoDe(rescisao) };
     if (!pronto.nome || !/^\d+$/.test(f.id) || Number(f.id) < 1) { setErro('Preencha o nome e o número no relógio.'); return; }
     if ((admissao && !pronto.admissao) || (rescisao && !pronto.rescisao)) { setErro('Confira as datas de admissão e saída.'); return; }
     if (novo && c.funcionarios.some(x => x.id === pronto.id)) { setErro('Esse número do relógio já é de ' + vm.nomeDe(pronto.id) + '.'); return; }
+    const usuario = pronto.usuario ?? '', antes = novo ? '' : inicial.usuario ?? '';
+    const outro = usuario && c.funcionarios.find(x => x.id !== pronto.id && x.usuario === usuario);
+    if (outro) { setErro('Esse usuário do nads já bate o ponto como ' + outro.nome + '.'); return; }
     const funcionarios = novo ? [...c.funcionarios, pronto] : c.funcionarios.map(x => (x.id === pronto.id ? pronto : x));
-    if (await vm.salvarCadastro({ funcionarios }, (novo ? 'Cadastrou ' : 'Alterou o cadastro de ') + pronto.nome)) fechar();
+    const nads = usuario || antes ? { funcionario: pronto.id, nome: pronto.nome, usuario, antes } : undefined;
+    const texto = (novo ? 'Cadastrou ' : 'Alterou o cadastro de ') + pronto.nome
+      + (usuario !== antes ? (usuario ? ' (bate o ponto pelo nads como ' + equipe.nomeDe(usuario) + ')' : ' (não bate mais pelo nads)') : '');
+    if (await vm.salvarCadastro({ funcionarios }, texto, nads)) fechar();
   };
   return (
     <JanelaLateral<Topico> rotulo={novo ? 'Novo funcionário' : f.nome} fechar={fechar} topico={topico} mudar={setTopico}
@@ -74,6 +82,11 @@ function JanelaDoFuncionario({ vm, inicial, novo, fechar }: { vm: VmDoPonto; ini
           <Campo rotulo="Saída da empresa"><CampoDataComCalendario valor={rescisao} onMudar={setRescisao} rotulo="Saída da empresa" /></Campo>
           <Campo rotulo="CPF"><Texto valor={f.cpf} onMudar={cpf => mudar({ cpf })} rotulo="CPF" /></Campo>
           <Campo rotulo="CTPS"><Texto valor={f.ctps} onMudar={ctps => mudar({ ctps })} rotulo="CTPS" /></Campo>
+          <Campo rotulo="Bate o ponto pelo nads" inteiro>
+            <CampoEscolha rotulo="Bate o ponto pelo nads" valor={f.usuario ?? ''} onMudar={usuario => mudar({ usuario })}
+              opcoes={[{ valor: '', rotulo: 'Não, só no relógio' }, ...equipe.opcoes]} />
+          </Campo>
+          <p className="fraco ponto-inteiro">Por enquanto só o Felipe e o Gustavo.S (meio período, sem relógio): aparece um botão Bater ponto no topo do nads dessa pessoa, com a hora do servidor.</p>
         </div>}
         {topico === 'jornada' && <>
           <div className="ponto-grade">

@@ -4,9 +4,10 @@
 // As Notas fiscais e os Cartões ainda não têm tela no Extratudo: aparecem e dizem onde estão hoje.
 import { Janela } from './Janelas';
 import { LogoDaConta } from './LogoDaConta';
-import { Icone, LogoBanco, MenuSuspenso, Segmentado, Vazio, type NomeIcone } from '@nads/ui';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { modoDesenvolvedor, useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
+import { Icone, InfinitoAnimado, LogoBanco, MenuSuspenso, Segmentado, Vazio, type NomeIcone } from '@nads/ui';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { modoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
+import { useNotasDoMes } from './useNotasDoMes';
 import { notaDoXml, notasImportadas } from './notasDoXml';
 import type { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
 
@@ -119,6 +120,8 @@ export function ContasBancarias({ vm, trocarBanco, irPara }: { vm: Vm; trocarBan
               <dt>Conta</dt><dd className="num">{b.conta || '—'}</dd>
               <dt>Código contábil</dt><dd className="num">{atual ? (vm.contaDoBanco || <span className="lt-problema">falta</span>) : 'abra para ver'}</dd>
               {atual && vm.contaDoBanco && <><dt>Nome no plano</dt><dd>{vm.nomeDaConta(vm.contaDoBanco) || 'fora do plano'}</dd></>}
+              {/* a conta da aplicação automática (17/12/2026, como o Mister) */}
+              {atual && <><dt>Aplicação</dt><dd><ContaDaAplicacao vm={vm} /></dd></>}
             </dl>
             <div className="lt-conta-botoes">
               {atual
@@ -134,6 +137,19 @@ export function ContasBancarias({ vm, trocarBanco, irPara }: { vm: Vm; trocarBan
   );
 }
 
+
+/** O campo da conta da aplicação: grava ao sair do campo ou com Enter; vazio tira as regras. */
+function ContaDaAplicacao({ vm }: { vm: Vm }) {
+  const [valor, setValor] = useState(vm.contaDaAplicacao);
+  useEffect(() => { setValor(vm.contaDaAplicacao); }, [vm.contaDaAplicacao]);
+  return (
+    <span className="lt-aplicacao">
+      <input type="text" inputMode="numeric" className="num" placeholder="código" value={valor} aria-label="Conta da aplicação automática"
+        onChange={e => setValor(e.target.value.replace(/\D/g, ''))} onBlur={() => vm.definirAplicacao(valor)} onKeyDown={e => { if (e.key === 'Enter') vm.definirAplicacao(valor); }} />
+      <span className="hint">{vm.contaDaAplicacao ? vm.nomeDaConta(vm.contaDaAplicacao) || 'fora do plano' : 'aplicações e resgates vão sozinhos para esta conta'}</span>
+    </span>
+  );
+}
 
 /**
  * O extrato do mês no jeito limpo (16/12/2026, a imagem dos "Lançamentos do mês"): o resumo da conta (o logo, o que entrou e o
@@ -256,7 +272,13 @@ export interface ParcelaDeTeste { n: number; vencimento: string; valor: number; 
  * A nota de teste com as parcelas do XML (16/12/2026: "precisa puxar do XML as parcelas"); sem parcelas no XML, uma só, no valor
  * inteiro ("quando a nota não tiver parcelas, mesmo assim mostrar em parcelas, em valor integral").
  */
-export interface NotaDeTeste { numero: string; tipo: 'Venda' | 'Compra' | 'Serviço tomado'; modelo: 'NF-e 55' | 'NFC-e 65' | 'NFS-e'; empresa: string; cnpj: string; emissao: string; total: number; parcelas: ParcelaDeTeste[] }
+export interface NotaDeTeste {
+  numero: string; tipo: 'Venda' | 'Compra' | 'Serviço tomado' | 'Serviço prestado'; modelo: 'NF-e 55' | 'NFC-e 65' | 'NFS-e' | 'CT-e'; empresa: string; cnpj: string; emissao: string; total: number; parcelas: ParcelaDeTeste[];
+  /** a chave de acesso (as notas do SIEG e do XML); as de teste não têm */
+  chave?: string;
+  /** as retenções da NFS-e, em centavos */
+  retencoes?: { imposto: string; valor: number }[];
+}
 
 /** o dia somado a n meses ('aaaa-mm-dd') */
 const maisMeses = (iso: string, n: number) => { const d = new Date(iso + 'T12:00:00'); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); };
@@ -287,10 +309,20 @@ export function notasDeTeste(vm: Vm): NotaDeTeste[] {
 
 /** As notas fiscais de teste, a partir do extrato: algumas em parcelas (uma delas paga no mês), outras à vista. */
 export function NotasDeTeste({ vm }: { vm: Vm }) {
-  // sozinhas (16/12/2026: "era para puxar sozinho"): as de teste do extrato e as importadas do XML, sem botão de gerar
-  useSyncExternalStore(notasImportadas.assinar, notasImportadas.versao);
-  const [dev] = useModoDesenvolvedor();
-  const notas = [...notasImportadas.de(vm.empresa.codigo, vm.competencia), ...notasDeTeste(vm)];
+  // sozinhas (16/12/2026: "era para puxar sozinho"; 17/12/2026: as de verdade): as do SIEG do mês e dos dois anteriores e as do
+  // XML; as fictícias só no modo de exemplo
+  const doMes = useNotasDoMes(vm);
+  const notas = doMes.notas;
+  const exemplo = doMes.origem === 'exemplo';
+  const chaveDaNota = (n: NotaDeTeste) => n.chave || n.numero + '|' + n.cnpj;
+  /** o dia em que a parcela foi paga: a linha do extrato com a nota associada (nos exemplos, a casada de mentira) */
+  const pagoEm = (n: NotaDeTeste, p: ParcelaDeTeste) => {
+    if (exemplo) return p.casa;
+    const chave = vm.linhasDasNotas.get(chaveDaNota(n) + '|' + p.n);
+    const l = chave ? vm.linhas.find(x => x.chave === chave) : null;
+    return l ? vm.dataBR(l.data).slice(0, 5) : null;
+  };
+  const saida = (n: NotaDeTeste) => n.tipo === 'Venda' || n.tipo === 'Serviço prestado';
   const inputXml = useRef<HTMLInputElement>(null);
   const [aviso, setAviso] = useState('');
   const importarXml = async (fs: readonly File[]) => {
@@ -306,7 +338,9 @@ export function NotasDeTeste({ vm }: { vm: Vm }) {
   // ver a NF (16/12/2026: "opção de ver a NF também"): as fictícias não têm XML; a janela mostra os dados e as parcelas
   const [vendo, setVendo] = useState<NotaDeTeste | null>(null);
   // as parcelas que vencem no mês, ou as notas inteiras
-  const parcelasDoMes = notas.flatMap(n => n.parcelas.filter(p => p.vencimento.startsWith(vm.competencia)).map(p => ({ nota: n, p })));
+  // nos exemplos, as que vencem no mês; nas de verdade, todas da janela de três meses (o pagamento cai depois da emissão)
+  const parcelasDoMes = notas.flatMap(n => n.parcelas.filter(p => !exemplo || p.vencimento.startsWith(vm.competencia)).map(p => ({ nota: n, p })))
+    .sort((a, b) => b.p.vencimento.localeCompare(a.p.vencimento));
   const linhas = jeito === 'parcelas' ? parcelasDoMes : notas.map(n => ({ nota: n, p: null as ParcelaDeTeste | null }));
   return (
     <div className="lt-pagina">
@@ -314,7 +348,12 @@ export function NotasDeTeste({ vm }: { vm: Vm }) {
         {/* só o cabeçalho e a lista (16/12/2026: "remove parcelas do mês, casadas com o extrato, sem pagamento e afins") */}
         <div className="lt-ext-topo">
           <h3>Notas fiscais · {vm.rotuloDoMes}</h3>
-          <span className="hint">{dev ? 'as de teste vêm do extrato; as do XML, do Importar' : 'as do XML, do Importar'}</span>
+          <span className="hint">{exemplo ? 'de teste (o modo de exemplo)' : doMes.carregando ? 'procurando no SIEG…' : 'do SIEG e do XML · este mês e os dois anteriores'}</span>
+          {!exemplo && doMes.semResumo.length > 0 && (
+            <button type="button" className="btn btn-outline btn-sm" disabled={doMes.pedindo} onClick={doMes.pedirAoSieg} title={'Pede ao robô do SIEG os XMLs de ' + doMes.semResumo.join(', ')}>
+              {doMes.pedindo ? <><InfinitoAnimado />Baixando do SIEG…</> : <><Icone nome="download" />Puxar do SIEG</>}
+            </button>
+          )}
           <span className="tarefas-barra-espaco" />
           <Segmentado valor={jeito} onMudar={setJeito} opcoes={[{ valor: 'parcelas', rotulo: 'Parcelas' }, { valor: 'integral', rotulo: 'Integral' }]} />
           {/* subir notas além das que vêm sozinhas (16/12/2026: "as notas tinham que ter opção de upar") */}
@@ -328,18 +367,18 @@ export function NotasDeTeste({ vm }: { vm: Vm }) {
         </div>
         <ul className="lt-ext-lista lt-notas-lista">
           {linhas.map(({ nota: n, p }) => (
-            <li key={n.numero + '|' + (p?.n ?? 0)}>
+            <li key={chaveDaNota(n) + '|' + (p?.n ?? 0)}>
               <span className="lt-ext-dia num">{vm.dataBR(p ? p.vencimento : n.emissao)}</span>
               <span className="lt-nota-quem">
                 <span className="lt-ext-hist">{n.empresa}</span>
                 <small>NF {n.numero}{p ? ' · parcela ' + p.n + '/' + n.parcelas.length : ''} · {vm.mascaraDocumento(n.cnpj)}</small>
               </span>
               {/* entrada (compra, serviço tomado) ou saída (venda), e o modelo (16/12/2026) */}
-              <span className={'lt-nota-es ' + (n.tipo === 'Venda' ? 'saida' : 'entrada')}>{n.tipo === 'Venda' ? 'Saída' : 'Entrada'}</span>
+              <span className={'lt-nota-es ' + (saida(n) ? 'saida' : 'entrada')}>{saida(n) ? 'Saída' : 'Entrada'}</span>
               <span className="lt-nota-modelo">{n.modelo}</span>
               <b className="num lt-ext-valor">R$ {vm.valor(p ? p.valor : n.total)}</b>
               {p
-                ? (p.casa ? <span className="lt-status lt-status-conciliada">pago em {p.casa}</span> : <span className="lt-status lt-status-pendente">sem pagamento</span>)
+                ? (pagoEm(n, p) ? <span className="lt-status lt-status-conciliada">pago em {pagoEm(n, p)}</span> : <span className="lt-status lt-status-pendente">sem pagamento</span>)
                 : <span className="lt-nota-modelo">{n.parcelas.length === 1 ? 'à vista (1/1)' : n.parcelas.length + ' parcelas'}</span>}
               <button type="button" className="icon-btn icon-btn-sm" title="Ver a NF" aria-label={'Ver a NF ' + n.numero} onClick={() => setVendo(n)}><Icone nome="olho" /></button>
             </li>
@@ -349,19 +388,23 @@ export function NotasDeTeste({ vm }: { vm: Vm }) {
       {vendo && (
         <Janela titulo="Nota fiscal" caminho={<b>NF {vendo.numero} · {vendo.modelo}</b>} fechar={() => setVendo(null)} className="lt-janela-comp">
           <div className="registro-corpo lt-comp-ver">
-            {dev && <p className="hint">Nota fictícia (dados de teste): sem o XML nem o PDF de verdade.</p>}
+            {exemplo && <p className="hint">Nota fictícia (dados de teste): sem o XML nem o PDF de verdade.</p>}
             <dl>
               <dt>Número</dt><dd className="num">{vendo.numero}</dd>
               <dt>Modelo</dt><dd>{vendo.modelo}</dd>
-              <dt>Entrada ou saída</dt><dd>{vendo.tipo === 'Venda' ? 'Saída (venda)' : 'Entrada (' + vendo.tipo.toLowerCase() + ')'}</dd>
-              <dt>{vendo.tipo === 'Venda' ? 'Destinatário' : 'Emitente'}</dt><dd>{vendo.empresa}</dd>
+              <dt>Entrada ou saída</dt><dd>{saida(vendo) ? 'Saída (' + vendo.tipo.toLowerCase() + ')' : 'Entrada (' + vendo.tipo.toLowerCase() + ')'}</dd>
+              <dt>{saida(vendo) ? 'Destinatário' : 'Emitente'}</dt><dd>{vendo.empresa}</dd>
               <dt>CNPJ</dt><dd className="num">{vm.mascaraDocumento(vendo.cnpj)}</dd>
               <dt>Emissão</dt><dd className="num">{vm.dataBR(vendo.emissao)}</dd>
               <dt>Total</dt><dd className="num">R$ {vm.valor(vendo.total)}</dd>
+              {/* as retenções da NFS-e (17/12/2026, como o Mister): o banco paga o líquido */}
+              {vendo.retencoes?.map(r => <Fragment key={r.imposto}><dt>{r.imposto} retido</dt><dd className="num">R$ {vm.valor(r.valor)}</dd></Fragment>)}
+              {!!vendo.retencoes?.length && <><dt>Líquido</dt><dd className="num">R$ {vm.valor(vendo.total - vendo.retencoes.reduce((t, r) => t + r.valor, 0))}</dd></>}
+              {vendo.chave && <><dt>Chave</dt><dd className="num lt-nota-chave">{vendo.chave}</dd></>}
             </dl>
             <table className="table-compact lt-nota-parcelas">
               <thead><tr><th>Parcela</th><th>Vencimento</th><th className="num">Valor</th><th>No extrato</th></tr></thead>
-              <tbody>{vendo.parcelas.map(p => <tr key={p.n}><td className="num">{p.n}/{vendo.parcelas.length}</td><td className="num">{vm.dataBR(p.vencimento)}</td><td className="num">{vm.valor(p.valor)}</td><td>{p.casa ? 'pago em ' + p.casa : '—'}</td></tr>)}</tbody>
+              <tbody>{vendo.parcelas.map(p => <tr key={p.n}><td className="num">{p.n}/{vendo.parcelas.length}</td><td className="num">{vm.dataBR(p.vencimento)}</td><td className="num">{vm.valor(p.valor)}</td><td>{pagoEm(vendo, p) ? 'pago em ' + pagoEm(vendo, p) : '—'}</td></tr>)}</tbody>
             </table>
           </div>
         </Janela>

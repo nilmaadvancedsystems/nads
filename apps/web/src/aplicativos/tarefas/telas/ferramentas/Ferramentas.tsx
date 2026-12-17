@@ -8,6 +8,7 @@ import { ferramentas } from '@nads/core';
 import type { ReactNode } from 'react';
 import { useNovidade } from '../../../../comum/novidades';
 import { NadsParaSci } from './NadsParaSci';
+import { SimularImportacao } from './SimularImportacao';
 import { COM_UM_PDF, FERRAMENTAS, gruposDasFerramentas, useFerramentas, type Ferramenta, type ItemDaLista } from './useFerramentas';
 
 type Vm = ReturnType<typeof useFerramentas>;
@@ -29,6 +30,7 @@ export function Ferramentas() {
       {vm.ferramenta === 'imagem-pdf' && <ImagemEmPdf vm={vm} />}
       {vm.ferramenta === 'planilha' && <Planilha vm={vm} />}
       {vm.ferramenta === 'sci' && comSci && <NadsParaSci />}
+      {vm.ferramenta === 'importacao' && <SimularImportacao />}
     </div>
   );
 }

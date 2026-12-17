@@ -87,6 +87,8 @@ export interface FuncionarioDoPonto {
   observacao: string;
   /** Só para o escritório. */
   anotacao: string;
+  /** O usuário do nads que bate o ponto pelo nads (quem não usa o relógio, como o meio período). Vazio: só o relógio. */
+  usuario?: string;
   ferias: PeriodoDoPonto[];
   afastamentos: (PeriodoDoPonto & { justificativa: string })[];
   trocasDeEscala: (PeriodoDoPonto & { escala: string })[];

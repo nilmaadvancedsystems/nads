@@ -34,6 +34,10 @@ const MODELO_PADRAO = {
   texto: 'Olá, {cliente}!\n\nSegue em anexo o boleto dos honorários contábeis de {mes}, no valor de {valor}, com vencimento em {vencimento}.\n\n' +
     'Se o pagamento já foi feito, por favor desconsidere este e-mail.\n\nQualquer dúvida, é só responder este e-mail.\n\nAtenciosamente,\nNilma Contabilidade',
 };
+// por onde sai (17/12/2026, a escolha no Disparar): sem via (os disparos de antes), o e-mail e o WhatsApp se a chave estiver ligada
+const VIAS = ['email', 'whatsapp', 'ambos'];
+const viaDoEnvio = envio => (VIAS.includes(envio && envio.via) ? envio.via : '');
+const vaiPorEmail = via => via !== 'whatsapp';
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
 // ---------- funções puras (testadas sem rede) ----------
@@ -64,6 +68,8 @@ function motivoParaNaoMandar(b, { diretor, liberado = LIBERADO_PARA_CLIENTES, in
   if (!diretor) return 'só o Diretor dispara os boletos';
   if (b.fora === true) return 'o boleto foi tirado do lote';
   if (!b.contratoId) return 'o boleto está sem cliente';
+  // só pelo WhatsApp: o e-mail não importa (a trava do WhatsApp é a dele, em config/whatsapp)
+  if (!vaiPorEmail(viaDoEnvio(envio))) return '';
   const para = destinatariosValidos(envio.para);
   if (!para.length) return 'sem e-mail válido para mandar';
   if (!liberado) {
@@ -130,35 +136,52 @@ async function mandarUm(db, ref, deps) {
     const cliente = String(contrato.nome || '').trim();
     const buffer = await L.bufferDoArquivo(ref, b);
     if (buffer.length > MAX_BYTES) throw new Error('o PDF passa de 10 MB');
-    const para = destinatariosValidos(b.envio.para);
-    const cfg = (await db.collection('config').doc('envioBoletos').get()).data() || {};
-    const { assunto, texto } = dp.mensagemDoEnvio(cfg, camposDoModelo(b, cliente), MODELO_PADRAO);
-    const geral = deps.config ? await deps.config().catch(() => ({})) : {};
-    const nome = nomeDoAnexo(cliente);
-    const visual = require('./email-html').htmlDoEnvioDp({
-      assunto, texto, cliente, competencia: b.competencia, chip: 'Financeiro', assinatura: geral.assinatura || 'Nilma Contabilidade', caixa: deps.caixa,
-      anexos: [{ nome, rotulo: 'Boleto de honorários', valor: b.valor, vencimento: b.vencimento }],
-      rodape: 'Mensagem enviada pelo sistema do escritório com o boleto do mês.',
-    });
-    const gmailId = await deps.enviar({
-      para: para.join(', '), assunto, corpo: texto + '\n\n- ' + nome, html: visual.html, imagens: visual.imagens,
-      anexos: [{ nome, mime: 'application/pdf', buffer }],
-    });
-    enviosRecentes.push(Date.now());
-    const agora = new Date().toISOString();
-    await ref.update({ 'envio.status': 'enviado', 'envio.para': para, 'envio.enviadoEm': agora, 'envio.gmailId': String(gmailId || ''), 'envio.assunto': assunto });
-    log('boletos: enviado', ref.id, '(' + cliente + ') para', para.join(', '));
-    // pelo WhatsApp também (27/11/2026, a chave boletos de config/whatsapp; desligada, nada): o PDF vai de anexo, para o
-    // telefone do cliente do Entregas do contrato; com a trava fechada, ao escritório como TESTE. Falhar aqui não desfaz o e-mail
+    const via = viaDoEnvio(b.envio);
+    const agora = () => new Date().toISOString();
+    if (vaiPorEmail(via)) {
+      const para = destinatariosValidos(b.envio.para);
+      const cfg = (await db.collection('config').doc('envioBoletos').get()).data() || {};
+      const { assunto, texto } = dp.mensagemDoEnvio(cfg, camposDoModelo(b, cliente), MODELO_PADRAO);
+      const geral = deps.config ? await deps.config().catch(() => ({})) : {};
+      const nome = nomeDoAnexo(cliente);
+      const visual = require('./email-html').htmlDoEnvioDp({
+        assunto, texto, cliente, competencia: b.competencia, chip: 'Financeiro', assinatura: geral.assinatura || 'Nilma Contabilidade', caixa: deps.caixa,
+        anexos: [{ nome, rotulo: 'Boleto de honorários', valor: b.valor, vencimento: b.vencimento }],
+        rodape: 'Mensagem enviada pelo sistema do escritório com o boleto do mês.',
+      });
+      const gmailId = await deps.enviar({
+        para: para.join(', '), assunto, corpo: texto + '\n\n- ' + nome, html: visual.html, imagens: visual.imagens,
+        anexos: [{ nome, mime: 'application/pdf', buffer }],
+      });
+      enviosRecentes.push(Date.now());
+      await ref.update({ 'envio.status': 'enviado', 'envio.para': para, 'envio.enviadoEm': agora(), 'envio.gmailId': String(gmailId || ''), 'envio.assunto': assunto });
+      log('boletos: enviado', ref.id, '(' + cliente + ') para', para.join(', '));
+    }
+    if (via === 'email') return;
+    // pelo WhatsApp (27/11/2026, a chave boletos de config/whatsapp; desligada, nada): o PDF vai de anexo, para o telefone do
+    // cliente; com a trava fechada, ao escritório como TESTE. Junto do e-mail, falhar aqui não desfaz o e-mail; só pelo
+    // WhatsApp (17/12/2026), não entrar na fila é o erro do boleto
+    let w = null;
     try {
       const W = require('./gerado/whatsapp');
-      const w = contrato.clienteId ? await require('./whatsapp').pedirPeloWhatsapp(db, 'boletos', {
+      w = contrato.clienteId ? await require('./whatsapp').pedirPeloWhatsapp(db, 'boletos', {
         cliente, clienteId: contrato.clienteId,
         mensagem: (atende, sal) => W.mensagemDoBoleto({ cliente, competencia: String(b.competencia || ''), valor: Number(b.valor) || 0, vencimento: String(b.vencimento || ''), sal }, atende),
         extra: { origem: 'boleto', boleto: ref.id }, criadoPor: b.envio.por || 'robô', criadoPorUid: b.envio.porUid || '',
-      }) : null;
-      if (w) await ref.update({ 'envio.whatsapp': w });
-    } catch (err) { log('boletos: o WhatsApp de', ref.id, 'não foi para a fila:', err.message); }
+      }) : { semEnvio: 'o cliente dos honorários não está ligado a um cliente do Entregas' };
+    } catch (err) {
+      log('boletos: o WhatsApp de', ref.id, 'não foi para a fila:', err.message);
+      w = { semEnvio: String(err.message || err).slice(0, 200) };
+    }
+    if (!w && via) w = { semEnvio: 'o WhatsApp dos boletos está desligado (Central dos robôs › Ajustes › WhatsApp)' };
+    if (via === 'whatsapp') {
+      if (!w || !w.pedido) throw new Error('não foi pelo WhatsApp: ' + ((w && w.semEnvio) || 'sem motivo'));
+      enviosRecentes.push(Date.now());
+      await ref.update({ 'envio.status': 'enviado', 'envio.enviadoEm': agora(), 'envio.whatsapp': w });
+      log('boletos:', ref.id, '(' + cliente + ') na fila do WhatsApp para', w.para);
+      return;
+    }
+    if (w) await ref.update({ 'envio.whatsapp': w });
   } catch (err) {
     const msg = String(err.message || err).slice(0, 300);
     log('boletos:', ref.id, 'não foi:', msg);
@@ -212,5 +235,5 @@ module.exports = {
   iniciarBoletosFinanceiro, mandarUm,
   // puras, pro teste
   destinatariosValidos, motivoParaNaoMandar, nomeDoAnexo, camposDoModelo, dentroDoFreio, reais, dataBr, mesDe,
-  MODELO_PADRAO, LIBERADO_PARA_CLIENTES, INTERNOS, COLECAO,
+  viaDoEnvio, MODELO_PADRAO, LIBERADO_PARA_CLIENTES, INTERNOS, COLECAO,
 };

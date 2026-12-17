@@ -6,6 +6,14 @@ import { lancatudo } from '@nads/core';
 export interface ConfigNoBanco { carregada: boolean; config: lancatudo.ConfigDoLancatudo; erro: string }
 export interface MesNoBanco { carregado: boolean; mes: lancatudo.MesDoLancatudo; erro: string }
 
+/**
+ * O resumo do mês de uma conta bancária (17/12/2026, o painel como o do Mister: o % conciliado e a última exportação na lista
+ * de empresas): quantas linhas, quantas ainda sem conta e a última exportação. Um documento por mês com todas as empresas
+ * (extrator/_resumo/lancatudo/{aaaa-mm}), para a lista ler uma vez só.
+ */
+export interface ResumoDoBanco { linhas: number; pendentes: number; prontas: number; exportadoEm?: string; exportadoPor?: string; em: string }
+export interface ResumosNoBanco { carregado: boolean; porEmpresa: Map<number, Record<string, ResumoDoBanco>> }
+
 export interface RepoLancatudo {
   readonly exemplos: boolean;
   /** as regras e as contas aprendidas da empresa (pelo nome dela), ao vivo */
@@ -14,6 +22,10 @@ export interface RepoLancatudo {
   /** as decisões e as exportações do mês ('aaaa-mm'), ao vivo */
   mes(empresa: string, competencia: string): MesNoBanco;
   salvarMes(empresa: string, m: lancatudo.MesDoLancatudo): Promise<void>;
+  /** os resumos do mês de todas as empresas (o painel da lista), ao vivo */
+  resumos(competencia: string): ResumosNoBanco;
+  /** grava o resumo de uma conta bancária da empresa no mês (junta com o que já estava) */
+  salvarResumo(competencia: string, codigo: number, banco: string, r: ResumoDoBanco): Promise<void>;
   assinar(aoMudar: () => void): () => void;
   versao(): number;
 }
@@ -44,6 +56,7 @@ export function criarLancatudoMemoria(): RepoLancatudo {
   const mudou = () => { ver++; for (const f of ouvintes) f(); };
   const configs = new Map<string, ConfigNoBanco>([...exemplos()].map(([nome, config]) => [nome, { carregada: true, config, erro: '' }]));
   const meses = new Map<string, MesNoBanco>();
+  const resumos = new Map<string, ResumosNoBanco>();
   return {
     exemplos: true,
     config(empresa) {
@@ -57,6 +70,16 @@ export function criarLancatudoMemoria(): RepoLancatudo {
       return meses.get(k)!;
     },
     async salvarMes(empresa, m) { meses.set(empresa + '|' + m.competencia, { carregado: true, mes: m, erro: '' }); mudou(); },
+    resumos(competencia) {
+      if (!resumos.has(competencia)) resumos.set(competencia, { carregado: true, porEmpresa: new Map() });
+      return resumos.get(competencia)!;
+    },
+    async salvarResumo(competencia, codigo, banco, r) {
+      const porEmpresa = new Map(resumos.get(competencia)?.porEmpresa || []);
+      porEmpresa.set(codigo, { ...(porEmpresa.get(codigo) || {}), [banco]: r });
+      resumos.set(competencia, { carregado: true, porEmpresa });
+      mudou();
+    },
     assinar(f) { ouvintes.add(f); return () => { ouvintes.delete(f); }; },
     versao: () => ver,
   };
