@@ -411,10 +411,24 @@ try:
     if len(datas) < 2:
         falhar(com_tela('não achei as duas datas do período', 'backup-datas'))
     clique('período: 01/01/' + ANO + ' a 31/12/' + ANO)
-    datas[0].click_input()
-    datas[0].type_keys('^a{DEL}', pause=0.02)
-    datas[0].type_keys('01' + '01' + ANO + '{ENTER}31' + '12' + ANO, pause=0.03)
-    time.sleep(.5)
+    def preencher(campo, digitos):
+        """O campo com máscara: seleciona tudo e digita por cima; sem dar certo, limpa, vai ao começo e digita."""
+        for modo in (1, 2, 3):
+            campo.click_input()
+            if modo == 1:
+                campo.type_keys('^a', pause=0.05)
+            elif modo == 2:
+                campo.type_keys('^a{DEL}{HOME}', pause=0.05)
+            else:
+                campo.type_keys('{HOME}+{END}{DEL}{HOME}', pause=0.05)
+            campo.type_keys(digitos, pause=0.06)
+            time.sleep(.3)
+            if so_numeros(campo.window_text()) == digitos:
+                return True
+        return False
+    ok1 = preencher(datas[0], '0101' + ANO)
+    ok2 = preencher(datas[1], '3112' + ANO)
+    time.sleep(.3)
     ini, fi = so_numeros(datas[0].window_text()), so_numeros(datas[1].window_text())
     if ini != '0101' + ANO or fi != '3112' + ANO:
         falhar('o período na tela ficou "' + (datas[0].window_text() or '') + ' a ' + (datas[1].window_text() or '') + '", não 01/01/' + ANO + ' a 31/12/' + ANO)
