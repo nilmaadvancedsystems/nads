@@ -16,6 +16,7 @@ import { CorujaDoAviso } from './CorujaDoAviso';
 import { tarefas } from '@nads/core';
 import { fecharPopupDeTeste, usePopupDeTeste } from '../../../casca/popupsDeTeste';
 import { usePendenciasDoInicio } from '../usePendenciasDoInicio';
+import { useBaterPonto } from '../../ponto/useBaterPonto';
 
 type Vm = ReturnType<typeof useInicioNovo>;
 
@@ -30,6 +31,26 @@ function Cartao({ titulo, acao, children }: { titulo: ReactNode; acao?: ReactNod
       <div className="card-head"><h3>{titulo}</h3>{acao}</div>
       {children}
     </section>
+  );
+}
+
+/** Meu ponto (17/12/2026, "deixa algo no inicio"): as batidas de hoje, entrada e saída aos pares, e o bater. */
+function PontoDoInicio() {
+  const vm = useBaterPonto();
+  if (!vm.aparece) return null;
+  const pares = Array.from({ length: Math.max(1, Math.ceil(vm.horas.length / 2)) }, (_, i) => [vm.horas[i * 2], vm.horas[i * 2 + 1]] as const);
+  return (
+    <Cartao titulo="Meu ponto" acao={<button type="button" className="btn btn-primary btn-sm" disabled={vm.batendo} onClick={() => void vm.bater()}>
+      <Icone nome="clock" width={16} height={16} />{vm.batendo ? 'Batendo…' : 'Bater ' + vm.qual}</button>}>
+      {pares.map(([entrada, saida], i) => (
+        <div key={i} className="ini-linha">
+          <span className="ini-marca"><Icone nome="clock" width={18} height={18} /></span>
+          <span className="ini-linha-texto">Entrada <b className="num">{entrada ?? '—'}</b></span>
+          <span className="hint">Saída <b className="num">{saida ?? '—'}</b></span>
+        </div>
+      ))}
+      <p className="hint ini-ponto-nota">{vm.horas.length ? 'Hoje. ' : 'Nenhuma batida hoje. '}A hora é a do servidor; errou, fale com o Diretor.</p>
+    </Cartao>
   );
 }
 
@@ -241,6 +262,8 @@ export function PainelDoInicio({ vm }: { vm: Vm }) {
             ))}
           </div>
         )}
+        {/* o ponto de quem bate pelo nads (17/12/2026, meio período): as batidas de hoje e o botão; só para quem está ligado */}
+        <PontoDoInicio />
         {/* as pendências das certidões das empresas da pessoa (01/12/2026): só aparece quando há alguma */}
         <PendenciasDoInicio />
         {/* a dica "Passe o mouse em cima do aviso e marque recebido" saiu (27/11/2026: "remove isso") */}

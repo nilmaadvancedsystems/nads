@@ -98,3 +98,4 @@
 .ponto .fraco,.ponto-janela .fraco,.ponto-menu .fraco{color:var(--ink-muted);font-weight:400;}
 .ponto td.ponto-mais .fraco,.ponto td.ponto-menos .fraco,.ponto td.num .fraco{opacity:.7;}
 .ponto > .alerta-na-linha,.ponto > [role="alert"],.ponto > [role="status"]{margin-bottom:16px;}
+.ponto-inteiro{grid-column:1/-1;margin:0;}
