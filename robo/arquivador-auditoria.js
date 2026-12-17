@@ -245,6 +245,8 @@ function semPastaDoMesFiscal(sub) {
   if (sub[0] !== 'FISCAL' || sub.length < 4) return sub;
   const mes = s => /^\d{2}$/.test(String(s || ''));
   if (/DOCUMENTOS FISCAIS$/i.test(sub[2]) && mes(sub[3])) return sub.slice(0, 3).concat(sub.slice(4));
+  // (17/12/2026) as guias e as obrigações mensais: 01. DAS\<MM>, 16. DARF\<MM>, 10. DAM\<MM>\DECLARAÇÕES…
+  if (R.ehPastaMensal(sub[2]) && mes(sub[3])) return sub.slice(0, 3).concat(sub.slice(4));
   if (/^\d+\.\s*XML$/i.test(sub[2])) {
     if (mes(sub[4])) return sub.slice(0, 4).concat(sub.slice(5));
     if (String(sub[4] || '').toUpperCase() === 'EVENTOS' && mes(sub[5])) return sub.slice(0, 5).concat(sub.slice(6));

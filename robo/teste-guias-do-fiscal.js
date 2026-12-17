@@ -60,6 +60,14 @@ function caminhos(itens, raizId) {
     { i: 'g3', n: '10-2026 - DARF IRRF - VALOR 10,00 - VENCIMENTO 20-11-2026.pdf', c: 'FISCAL/SIMPLES NACIONAL/16. DARF', s: 9000 },
   ]);
   igual('setembro: o DAS', porMes.get('2026-09').map(a => a.i), ['g4']);
+  // (17/12/2026) as guias na pasta do mês: 01. DAS\11\11-2026.pdf vale; uma subpasta que não é mês, não
+  const porMes2 = G.guiasDoFiscalNaPasta(itens.concat([
+    { i: 'das11', n: '11', t: 'd', p: 'das' },
+    { i: 'g7', n: '11-2026.pdf', t: 'f', p: 'das11', s: 51000 },
+    { i: 'outra', n: 'ANTIGOS', t: 'd', p: 'das' },
+    { i: 'g8', n: '11-2026.pdf', t: 'f', p: 'outra' },
+  ]), 'raiz', caminhos, chave);
+  igual('novembro: o DAS na pasta do mês (e não o da subpasta qualquer)', porMes2.get('2026-11'), [{ i: 'g7', n: '11-2026.pdf', c: 'FISCAL/SIMPLES NACIONAL/01. DAS/11', s: 51000 }]);
   igual('as pastas de guia do Presumido (sem DAS)', [...G.pastasDeGuia(chave).get('LUCRO PRESUMIDO')].sort(), ['05. DARF', '06. DAE', '10. DAM']);
 
   // ---------- 3. a trava: só o id da lista do mês daquele cliente ----------

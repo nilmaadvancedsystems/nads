@@ -5592,16 +5592,26 @@ function pastaParecida(cli, cad) {
  *   03. DOCUMENTOS FISCAIS\<MM>\EMITIDOS|RECEBIDOS\…  (o mês logo depois da pasta dos documentos)
  *   12. XML\<tipo>\[EVENTOS|INUTILIZAÇÕES\]<MM>         (o mês no fim, como na escolha: 12. XML\NF-e\10, 12. XML\NF-e\EVENTOS\10)
  * O ano e o mês que alguns tipos já punham no fim (a NFC-e: …\NFC-e\<AAAA>\<MM>; o relatório mensal: …\<AAAA>) saem: a raiz
- * já é a do ano e o mês passa a ser a pasta do mês. Sem o mês (só o ano), fica como antes. As outras pastas do regime não mudam.
+ * já é a do ano e o mês passa a ser a pasta do mês. Sem o mês (só o ano), fica como antes.
+ * (17/12/2026, o dono: "o fiscal na parte de sub pastas ex: pasta do DAS e jogado tudo la e nao tem separacao por mes") as
+ * pastas das guias e das obrigações mensais também (PASTAS_MENSAIS): 01. DAS\<MM>\…, 16. DARF\<MM>\…, 10. DAM\<MM>\DECLARAÇÕES.
+ * As anuais (DEFIS, DIRF, ECF, livros, restituição) e os parcelamentos (por modalidade) não mudam.
  */
+const PASTAS_MENSAIS = ['DAS', 'DAE', 'DARF', 'DAM', 'DESTDA', 'SINTEGRA', 'MIT', 'SPEDF', 'SPEDC', 'DAPI'];
+/** O nome da pasta (ex.: "01. DAS", "SINTEGRA") é de uma pasta mensal da árvore do Fiscal (de qualquer regime)? */
+const NOMES_MENSAIS = new Set();
+function ehPastaMensal(nomePasta) {
+  if (!NOMES_MENSAIS.size) for (const arv of Object.values(ARVORE)) for (const k of PASTAS_MENSAIS) if (arv[k]) { NOMES_MENSAIS.add(norm(arv[k]).trim()); NOMES_MENSAIS.add(norm(arv[k]).replace(/^\d+\.\s*/, '').trim()); }
+  return NOMES_MENSAIS.has(norm(String(nomePasta || '')).trim());
+}
 function comPastaDoMes(caminho, chave, competencia) {
-  if (!competencia || !competencia.mes || (chave !== 'DOCS' && chave !== 'XML')) return caminho;
+  if (!competencia || !competencia.mes || (chave !== 'DOCS' && chave !== 'XML' && !PASTAS_MENSAIS.includes(chave))) return caminho;
   const mm = String(competencia.mes).padStart(2, '0');
   const ano = String(competencia.ano || '');
   let resto = caminho.slice(3);
   if (resto.length >= 2 && resto[resto.length - 2] === ano && String(resto[resto.length - 1]).padStart(2, '0') === mm) resto = resto.slice(0, -2);
   else if (resto.length && resto[resto.length - 1] === ano) resto = resto.slice(0, -1);
-  return chave === 'DOCS' ? caminho.slice(0, 3).concat(mm, resto) : caminho.slice(0, 3).concat(resto, mm);
+  return chave === 'XML' ? caminho.slice(0, 3).concat(resto, mm) : caminho.slice(0, 3).concat(mm, resto);
 }
 /** A pasta sem o mês do fim (12. XML\NF-e\10 → 12. XML\NF-e): o lugar do original no índice de chaves, para os eventos. */
 const semPastaDoMes = sub => (sub.length && /^\d{2}$/.test(sub[sub.length - 1]) ? sub.slice(0, -1) : sub);
@@ -5847,7 +5857,7 @@ function tipoDoDestino(destino) {
 }
 
 module.exports = {
-  pagamentoDoMovimento, fornecedorDoNomeDoArquivo, fornecedorDoNomeSemData, LIMIAR, RAIZ_CLIENTES, ARVORE, SUB_RECEBIDOS, subDoRecebidoPeloNome, semDataCompleta, periodoPelasDatas, ehFoto, REGRAS_PDF, BANCOS, ANUAIS, ofxCompetencia, anoDaEntrega, ANO_MINIMO, ANO_DAS_PASTAS, anoDaPasta, pastasDoAno, partesDoCaminho, comMotivoDoCodigo,
+  pagamentoDoMovimento, fornecedorDoNomeDoArquivo, fornecedorDoNomeSemData, LIMIAR, RAIZ_CLIENTES, ARVORE, PASTAS_MENSAIS, ehPastaMensal, SUB_RECEBIDOS, subDoRecebidoPeloNome, semDataCompleta, periodoPelasDatas, ehFoto, REGRAS_PDF, BANCOS, ANUAIS, ofxCompetencia, anoDaEntrega, ANO_MINIMO, ANO_DAS_PASTAS, anoDaPasta, pastasDoAno, partesDoCaminho, comMotivoDoCodigo,
   ehLivroContabil, anoDoLivro, decidirSpedAnual, semAcento, norm, chaveNome, nomeNormalizado, nomeSeguro, so, dataBr, valorBr, competenciaSolta, competenciaDoNome, competenciaDaPasta, periodoEscrito,
   cnpjValido, cpfValido, documentosDoTexto, docNoBlocoDoTitular, titularImpresso, titularEntre, relatorioAegro, mesNumericoDaPasta, clientePeloEmail, raizesDoTexto, mascarasDoTexto,
   regimeCanonico, montarCadastro, comAnosEMapa, clientesDoDoc, clienteDaPasta, grupoDaPasta, pagamentoDeFornecedor, clientesPeloNomeNoTexto,

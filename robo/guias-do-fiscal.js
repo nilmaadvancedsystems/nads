@@ -38,7 +38,8 @@ function competenciaDoNome(nome) {
 
 /**
  * As guias do Fiscal na pasta de um cliente, por mês: Map('2026-10' -> [{ i, n, c, s }]); c é a pasta onde está
- * ("FISCAL/SIMPLES NACIONAL/16. DARF"), s o tamanho. Só arquivo de verdade, direto na pasta de guia do regime.
+ * ("FISCAL/SIMPLES NACIONAL/16. DARF" ou ".../16. DARF/10"), s o tamanho. Só arquivo de verdade, direto na pasta de guia do
+ * regime ou na pasta do mês dela (17/12/2026: as guias passaram a ir para <pasta da guia>\<MM>).
  */
 function guiasDoFiscalNaPasta(itens, raizId, caminhos, chaveDeNome) {
   const cam = caminhos(itens, raizId);
@@ -47,7 +48,9 @@ function guiasDoFiscalNaPasta(itens, raizId, caminhos, chaveDeNome) {
   itens.forEach(it => {
     if (it.t !== 'f') return;
     const original = cam.get(it.i);
-    if (!original || original.length !== 4) return;   // FISCAL / <regime> / <pasta da guia> / <arquivo>
+    if (!original) return;
+    // FISCAL / <regime> / <pasta da guia> / [<MM> /] <arquivo>
+    if (original.length !== 4 && !(original.length === 5 && /^(0[1-9]|1[0-2])$/.test(String(original[3]).trim()))) return;
     const [setor, regime, pasta] = original.map(chaveDeNome);
     if (setor !== 'FISCAL' || !(pastas.get(regime) || new Set()).has(pasta)) return;
     const comp = competenciaDoNome(it.n);
