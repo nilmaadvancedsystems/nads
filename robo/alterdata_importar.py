@@ -39,7 +39,10 @@ LAYOUT = 'Importação Personalizada - Excel'
 # próxima vez a pesquisa acha). O MOVIMENTO nunca é criado
 LOTES_QUE_CRIA = re.compile(r'^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}/\d{4}$|^SAIDAS/\d{4}$|^SAIDAS SEM CARTAO \d{2}/\d{4}$|^BNB [A-Z]{3} A [A-Z]{3}$')   # o BNB da 581 (07/12/2026, Vitor: "em um novo lote chamado BNB JAN a OUT")
 _PEDIDO = LOTE.strip().upper()
-LOTE_NADS = _PEDIDO if re.match(r'^MOVIMENTO \d{4}$', _PEDIDO) or LOTES_QUE_CRIA.match(_PEDIDO) else 'MOVIMENTO ' + time.strftime('%Y')
+# o CRED LIQUIDAÇÃO do ano (17/12/2026, o dono: o Creditor da FITO; 309 "CRED LIQUIDAÇÃO 2026", 292 "CRED LIQUIDACAO 2026"): só o já
+# existente, como o MOVIMENTO (fora do LOTES_QUE_CRIA: o robô pesquisa e usa, nunca cria)
+LOTES_EXISTENTES = re.compile(r'^MOVIMENTO \d{4}$|^CRED LIQUIDA[ÇC][ÃA]O \d{4}$')
+LOTE_NADS = _PEDIDO if LOTES_EXISTENTES.match(_PEDIDO) or LOTES_QUE_CRIA.match(_PEDIDO) else 'MOVIMENTO ' + time.strftime('%Y')
 PODE_CRIAR = bool(LOTES_QUE_CRIA.match(LOTE_NADS))
 d = Desktop(backend='win32')
 mensagens = []
