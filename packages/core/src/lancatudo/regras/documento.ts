@@ -78,6 +78,8 @@ export function mesDoDocumento(d: unknown, competencia: string): MesDoLancatudo 
   const exportacoes = Array.isArray(d.exportacoes) ? d.exportacoes.filter(ehObj).map((e): ExportacaoFeita => ({
     em: txt(e.em), por: txt(e.por), banco: txt(e.banco), quantidade: typeof e.quantidade === 'number' ? e.quantidade : 0,
     destino: DESTINOS.includes(e.destino as ExportacaoFeita['destino']) ? (e.destino as ExportacaoFeita['destino']) : 'arquivo',
+    // as chaves das linhas que saíram (17/12/2026): sem lê-las, a próxima exportação mandava de novo o que já foi
+    ...(Array.isArray(e.chaves) ? { chaves: e.chaves.filter((k): k is string => typeof k === 'string' && !!k) } : {}),
   })) : [];
   const comprovantes: Record<string, ComprovanteDoLancatudo[]> = {};
   if (ehObj(d.comprovantes)) {

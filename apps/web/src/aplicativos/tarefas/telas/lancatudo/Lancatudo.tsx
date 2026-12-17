@@ -37,6 +37,11 @@ type Linha = Vm['linhas'][number];
 export interface LigacaoComOMinimum {
   /** o plano do SCI da empresa, no lugar do plano do Cadastro */
   plano: readonly empresas.cadastro.ContaDoPlano[];
+  /**
+   * o plano do SCI da empresa já montado (opcional, 17/12/2026): o participante vai no lado certo da planilha do SCI; sem ele,
+   * vale o plano do SCI do Cadastro
+   */
+  planoSci?: sci.PlanoSci;
   /** manda as linhas para os Lançamentos (só as dentro da norma do SCI); devolve quantas foram, quantas ficaram de fora e por quê */
   enviar: (banco: string, linhas: readonly sci.LinhaDoExtratoConciliada[]) => { enviadas: number; fora: number; motivo: string };
 }
@@ -101,17 +106,19 @@ function ListaDeEmpresas({ entrada }: { entrada: Entrada }) {
 function EmpresaAberta({ empresa, entrada, pagina, minimum }: { empresa: EmpresaDoLancatudo; entrada: Entrada; pagina: string; minimum?: LigacaoComOMinimum }) {
   // o Atualizar (19/11/2026: "atualizar o balancete, ele vai chamar o alterdata do servidor"): o razão do mês pelo robô
   const servidor = useRazaoDoServidor(empresa.codigo, empresa.nome, entrada.competencia);
-  const vm = useRegistroDoLancatudo(empresa, entrada.competencia, entrada.banco, servidor.lancamentos, minimum?.plano ?? null);
+  const vm = useRegistroDoLancatudo(empresa, entrada.competencia, entrada.banco, servidor.lancamentos, minimum?.plano ?? null, minimum?.planoSci ?? null);
   const { aviso } = useRetorno();
   // os dados de teste só no modo desenvolvedor (17/12/2026)
   const [dev] = useModoDesenvolvedor();
   const enviarAosLancamentos = () => {
     if (!minimum) return;
-    // só com o mês inteiro conciliado (17/12/2026, a mesma trava do .xls e do SCI)
-    if (vm.motivoSemExportar) { aviso({ tom: 'erro', titulo: 'Nada para enviar', texto: vm.motivoSemExportar }); return; }
-    const { enviadas: n, fora, motivo } = minimum.enviar(vm.banco.id, vm.linhasParaEnviar);
-    // o envio fica registrado no mês, como as outras saídas (17/12/2026)
-    vm.registrarSaida('lancamentos', n);
+    // só com o mês inteiro conciliado (17/12/2026, a mesma trava do .xls e do SCI) e só as linhas que ainda não foram ao SCI
+    if (vm.motivoSemSci) { aviso({ tom: 'erro', titulo: 'Nada para enviar', texto: vm.motivoSemSci }); return; }
+    const linhas = vm.linhasParaEnviar;
+    const { enviadas: n, fora, motivo } = minimum.enviar(vm.banco.id, linhas);
+    // o envio fica registrado no mês, como as outras saídas (17/12/2026); as chaves só quando todas foram (com alguma de fora,
+    // não dá para saber qual: os Lançamentos já barram a repetida)
+    vm.registrarSaida('lancamentos', n, fora ? undefined : linhas.map(l => l.chave));
     const deFora = fora ? (fora === 1 ? '1 linha ficou' : fora + ' linhas ficaram') + ' de fora, fora da norma do SCI (por exemplo: ' + motivo + '). Acerte na linha, com o histórico padrão do SCI, e envie de novo.' : '';
     aviso(n
       ? { tom: 'ok', titulo: n === 1 ? '1 lançamento nos Lançamentos' : n + ' lançamentos nos Lançamentos', texto: deFora || 'Todos dentro da norma do SCI.' }
@@ -146,14 +153,22 @@ function EmpresaAberta({ empresa, entrada, pagina, minimum }: { empresa: Empresa
         <span className="tarefas-barra-espaco" />
         {/* no minimum, o conciliado vai para os Lançamentos do SCI (25/11/2026): a mesma linha não entra duas vezes */}
         {minimum && (
-          <button type="button" className="btn btn-primary" disabled={!!vm.motivoSemExportar || !vm.linhasParaEnviar.length} onClick={enviarAosLancamentos}
-            title={vm.motivoSemExportar || 'As linhas conciliadas viram lançamentos do SCI, na aba Lançamentos'}>
+          <button type="button" className="btn btn-primary" disabled={!!vm.motivoSemSci || !vm.linhasParaEnviar.length} onClick={enviarAosLancamentos}
+            title={vm.motivoSemSci || (vm.avisoDoSci ? 'Só as novas: ' + vm.avisoDoSci : 'As linhas conciliadas viram lançamentos do SCI, na aba Lançamentos')}>
             <Icone nome="list" />Enviar aos Lançamentos{vm.linhasParaEnviar.length > 0 && <span className="menu-contador">{vm.linhasParaEnviar.length}</span>}
           </button>
         )}
       </div>
       {vm.erro && <p className="registro-dica registro-dica-erro lt-dica"><Icone nome="alert" />O banco recusou: {vm.erro}</p>}
-      {vm.pronto && !vm.contaDoBanco && <ContaDoBanco vm={vm} rotulo={rotuloDoBanco(vm.banco)} />}
+      {/* sem o código, ou com ele fora do plano ou sintético (17/12/2026, F1: o Alterdata recusava o mês inteiro) */}
+      {vm.pronto && (!vm.contaDoBanco || vm.problemaDoBanco) && <ContaDoBanco key={vm.banco.id} vm={vm} rotulo={rotuloDoBanco(vm.banco)} />}
+      {/* o mês que é só a ponta do PDF de outro mês (17/12/2026): falta o extrato do mês; a exportação fica travada */}
+      {vm.pronto && vm.ponta && (
+        <div className="lt-conta-banco">
+          <span className="lt-conta-banco-texto"><Icone nome="alert" /><span>{vm.avisoDaPonta}</span></span>
+          <button type="button" className="btn btn-sm btn-outline" onClick={() => setSecao('extrato')}><Icone nome="upload" />Importar o extrato</button>
+        </div>
+      )}
       {/* sem o aviso de "a empresa ainda não tem plano" (16/12/2026: "remove isso"): a seção Plano de contas já diz */}
       <div className="lt-com-lateral">
         <LateralDoExtratudo vm={vm} secao={secao} setSecao={setSecao} />
@@ -187,7 +202,9 @@ function ContaDoBanco({ vm, rotulo }: { vm: Vm; rotulo: string }) {
   const gravar = () => { if (codigo.trim()) vm.gravarContaDoBanco(codigo); };
   return (
     <div className="lt-conta-banco">
-      <span className="lt-conta-banco-texto"><Icone nome="alert" /><span>Falta o código contábil da conta <b>{rotulo}</b>: sem ele não dá para exportar. Digite o código ou escolha no plano.</span></span>
+      <span className="lt-conta-banco-texto"><Icone nome="alert" />{vm.contaDoBanco
+        ? <span>O código contábil <b>{vm.contaDoBanco}</b> da conta <b>{rotulo}</b> não serve: {(vm.problemaDoBanco || '').replace(/\.$/, '')}. Sem trocar não dá para exportar. Digite outro código ou escolha no plano{vm.contaDoBancoNoCadastro ? ' (troca também no Cadastro)' : ''}.</span>
+        : <span>Falta o código contábil da conta <b>{rotulo}</b>: sem ele não dá para exportar. Digite o código ou escolha no plano.</span>}</span>
       <input type="text" inputMode="numeric" className="lt-conta-banco-campo" value={codigo} placeholder="Código" aria-label={'O código contábil da conta ' + rotulo}
         onChange={e => setCodigo(e.target.value.replace(/\D/g, ''))} onKeyDown={e => { if (e.key === 'Enter') gravar(); }} />
       <button type="button" className="btn btn-sm btn-outline" onClick={vm.abrirPlanoDoBanco}><Icone nome="search" />No plano</button>
@@ -202,7 +219,8 @@ function ContaDoBanco({ vm, rotulo }: { vm: Vm; rotulo: string }) {
  */
 function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, soSci }: { vm: Vm; irParaOMes: (competencia: string) => void; abrirExtrato: () => void; verComprovante: (c: NonNullable<Linha['comprovante']>) => void; servidor: ReturnType<typeof useRazaoDoServidor>; soSci: boolean }) {
   const t = vm.totais;
-  const paraOSci = useBaixarParaOSci(vm.empresa.nome, 'extratudo', vm.planilhaParaOAlterdata, n => vm.registrarSaida('sci', n));
+  // só as linhas que ainda não foram ao SCI, com o participante de cada lançamento e o plano do SCI (17/12/2026, F2 e F3)
+  const paraOSci = useBaixarParaOSci(vm.empresa.nome, 'extratudo', vm.planilhaParaOSci, (n, prontos) => vm.registrarSaida('sci', n, undefined, prontos), vm.planoSci);
   if (vm.semExtrato) {
     const temOutros = vm.mesesComExtrato.length > 0;
     return (
@@ -239,17 +257,20 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, s
               </button>
             )}
             {soSci ? (
-              <button type="button" className="btn btn-secondary" disabled={!!vm.motivoSemExportar || paraOSci.ocupado} onClick={paraOSci.baixar}
-                title={vm.motivoSemExportar || 'A planilha que o SCI importa (Lançamentos contábeis via planilha)'}>
+              <button type="button" className="btn btn-secondary" disabled={!!vm.motivoSemSci || paraOSci.ocupado} onClick={paraOSci.baixar}
+                title={vm.motivoSemSci || (vm.avisoDoSci ? 'Só as novas: ' + vm.avisoDoSci : 'A planilha que o SCI importa (Lançamentos contábeis via planilha)')}>
                 <Icone nome="download" width={16} height={16} />Baixar para o SCI
               </button>
             ) : (
               <BotaoImportarNoAlterdata codigo={vm.empresa.codigo} empresa={vm.empresa.nome} lote={vm.lote} origem="lancatudo" planilha={vm.planilhaParaOAlterdata}
-                disabled={!!vm.motivoSemExportar} motivo={vm.motivoSemExportar} quem={vm.quem} baixar={vm.baixarArquivo} aoConcluir={vm.registrarSaida} />
+                disabled={!!vm.motivoSemAlterdata} motivo={vm.motivoSemAlterdata} quem={vm.quem} baixar={vm.baixarArquivo} aoConcluir={vm.registrarSaida}
+                planilhaDoSci={vm.planilhaParaOSci} planoSci={vm.planoSci} motivoSci={vm.motivoSemSci} />
             )}
             <MenuSuspenso rotulo="Ações" className="btn btn-primary" titulo="Ações" direita flutuante largura={340} itens={[
               // o .xls de 10 colunas é o do Alterdata: no minimum, não
-              ...(soSci ? [] : [{ rotulo: 'Exportar lançamentos contábeis (.xls) · ' + vm.paraExportar, icone: 'download' as const, desabilitado: !!vm.motivoSemExportar, onClick: vm.baixarArquivo }]),
+              // só as linhas que ainda não foram ao Alterdata (17/12/2026, F2): o rótulo já diz quantas foram e quando
+              ...(soSci ? [] : [{ rotulo: 'Exportar lançamentos contábeis (.xls) · ' + (vm.avisoDoAlterdata || vm.paraExportar), icone: 'download' as const,
+                desabilitado: !!vm.motivoSemAlterdata, dica: vm.motivoSemAlterdata || undefined, onClick: vm.baixarArquivo }]),
               { rotulo: 'Exportar Simples Conferência (Excel)', icone: 'fileText', desabilitado: !!vm.motivoSemConferir, onClick: vm.baixarConferencia },
               // as baixas das notas pagas (17/12/2026, como o Mister): NF-e de entrada e de saída, NFS-e tomada e prestada
               { rotulo: 'Exportar baixas das notas (Excel)' + (vm.baixas ? ' · ' + vm.baixas : ''), icone: 'recibo', desabilitado: !!vm.motivoSemExportar || !vm.baixas, onClick: vm.baixarBaixas },
@@ -270,6 +291,9 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, s
           {servidor.texto && !soSci && <small className={'lt-acoes-nota' + (servidor.comErro ? ' lt-nota-erro' : '')}>{servidor.texto}</small>}
           {/* a última exportação deste banco no mês (17/12/2026): quem, quando, quantos e para onde */}
           {vm.ultimaExportacao && <small className="lt-acoes-nota">{vm.ultimaExportacao}</small>}
+          {/* o que a próxima exportação leva (17/12/2026, F2): só as novas, ou nada quando tudo já foi */}
+          {(soSci ? vm.avisoDoSci : vm.avisoDoAlterdata) && <small className="lt-acoes-nota">{soSci ? vm.avisoDoSci : vm.avisoDoAlterdata}</small>}
+          {!vm.motivoSemExportar && (soSci ? vm.motivoSemSci : vm.motivoSemAlterdata) && <small className="lt-acoes-nota">{soSci ? vm.motivoSemSci : vm.motivoSemAlterdata}</small>}
       </div>
 
       <div className="tarefas-barra-topo lt-barra-registro">

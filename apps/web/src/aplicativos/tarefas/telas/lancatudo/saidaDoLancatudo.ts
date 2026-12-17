@@ -1,0 +1,131 @@
+// As contas da saída do Infinitus (17/12/2026), fora do hook para dar para testar: o motivo de nada sair, o recorte das linhas
+// que ainda não foram para o sistema e o participante (CPF/CNPJ) de cada lançamento da planilha do SCI.
+import { lancatudo as lt } from '@nads/core';
+
+const diaMes = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+/**
+ * o dia de uma exportação (17/12/2026): o "em" é o ISO em UTC; o slice dava o dia seguinte para a exportação depois das 21h
+ * em Brasília
+ */
+const diaMesDeBrasilia = (em: string) => {
+  const d = new Date(em);
+  return isNaN(d.getTime()) ? diaMes(em) : d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
+};
+
+export interface EntradaDoMotivo {
+  pronto: boolean;
+  contaDoBanco: string;
+  /** o que está errado no código contábil do banco pelo plano (fora do plano, sintético); null = nada */
+  problemaDoBanco: string | null;
+  rotuloDoBanco: string;
+  /** o mês só tem a ponta do PDF de outro mês, até este dia (AAAA-MM-DD) */
+  ponta?: string;
+  rotuloDoMes: string;
+  pendentes: number;
+  sugeridas: number;
+  /** quantas linhas estão prontas para sair (antes de tirar as que já foram) */
+  paraExportar: number;
+}
+
+/** O aviso da ponta do mês (o mesmo da faixa e da trava). */
+export const textoDaPonta = (rotuloDoMes: string, ponta: string) =>
+  'O extrato de ' + rotuloDoMes.toLowerCase() + ' é só o fim do PDF de outro mês (até ' + diaMes(ponta) + '): importe o extrato do mês no Extrator.';
+
+/**
+ * Por que nada sai (.xls, Importar no Alterdata, SCI, Enviar aos Lançamentos); '' = pode sair. 17/12/2026: o código do banco
+ * fora do plano ou sintético saía e o Alterdata recusava o mês inteiro (F1); o mês que é só a ponta do PDF de outro mês
+ * também não sai, porque falta o extrato dele.
+ */
+export function motivoParaNaoExportar(p: EntradaDoMotivo): string {
+  if (!p.pronto) return 'Ainda carregando o mês…';
+  if (!p.contaDoBanco) return 'Falta o código contábil da conta ' + p.rotuloDoBanco + ': escolha no aviso em cima.';
+  if (p.problemaDoBanco) return 'O código contábil do banco não serve (' + p.problemaDoBanco.replace(/\.$/, '') + '): troque o código no aviso em cima ou no Cadastro › Contas bancárias.';
+  if (p.ponta) return textoDaPonta(p.rotuloDoMes, p.ponta);
+  const faltam = [
+    p.pendentes ? p.pendentes + ' sem conta' : '',
+    p.sugeridas ? p.sugeridas + (p.sugeridas === 1 ? ' sugerida pelo razão não confirmada' : ' sugeridas pelo razão não confirmadas') : '',
+  ].filter(Boolean).join(' e ');
+  if (faltam) return 'Só exporta com o mês inteiro conciliado: ' + (p.pendentes + p.sugeridas === 1 ? 'falta ' : 'faltam ') + faltam + '.';
+  if (!p.paraExportar) return 'Nenhuma linha conciliada para exportar.';
+  return '';
+}
+
+const NOME_DO_SISTEMA: Record<lt.SistemaDaExportacao, string> = { alterdata: 'o Alterdata', sci: 'o SCI' };
+const DESTINOS: Record<lt.SistemaDaExportacao, readonly string[]> = { alterdata: ['arquivo', 'alterdata'], sci: ['sci', 'lancamentos'] };
+
+export interface SaidaParaOSistema {
+  /** as linhas que ainda não foram (as que saem agora) */
+  novas: lt.LinhaDoRegistro[];
+  jaForam: number;
+  /** "N já foram para o Alterdata em dd/mm; vão só as M novas" ('' = nenhuma foi) */
+  aviso: string;
+  /** "Tudo deste mês já foi…" quando não sobra nenhuma nova ('' = tem o que mandar) */
+  motivo: string;
+  /**
+   * as que já foram e depois foram mexidas (a decisão da linha é mais nova que a exportação, 17/12/2026): não saem de novo (o
+   * Alterdata ficaria com as duas), mas o aviso diz para acertar direto no sistema
+   */
+  mexidas: string[];
+}
+
+/**
+ * F2 (17/12/2026): exportar de novo o mês depois de conciliar mais uma linha mandava o mês inteiro e o Alterdata ficava em
+ * dobro; agora sai só o que ainda não foi para aquele sistema (o .xls e o robô contam juntos; o SCI e os Lançamentos, juntos).
+ */
+export function saidaParaOSistema(mes: lt.MesDoLancatudo, banco: string, sistema: lt.SistemaDaExportacao, linhas: readonly lt.LinhaDoRegistro[]): SaidaParaOSistema {
+  const { novas, jaExportadas } = lt.separarJaExportadas(linhas, lt.linhasJaExportadas(mes, banco, sistema));
+  const n = jaExportadas.length;
+  if (!n) return { novas, jaForam: 0, aviso: '', motivo: '', mexidas: [] };
+  const daqui = mes.exportacoes.filter(e => e.banco === banco && DESTINOS[sistema].includes(e.destino) && e.chaves?.length);
+  // o dia da última exportação com chaves deste banco para o sistema
+  const em = daqui.map(e => e.em).sort().pop() || '';
+  const quando = em ? ' em ' + diaMesDeBrasilia(em) : '';
+  // quando cada linha foi pela última vez; a decisão mais nova que isso = mexida depois de ir
+  const foiEm = new Map<string, string>();
+  for (const e of daqui) for (const k of e.chaves || []) if ((foiEm.get(k) || '') < e.em) foiEm.set(k, e.em);
+  const decisoes = mes.decisoes[banco] || {};
+  const mexidas = jaExportadas.map(l => l.chave).filter(k => { const d = decisoes[k]; const f = foiEm.get(k); return !!d?.em && !!f && d.em > f; });
+  const nome = NOME_DO_SISTEMA[sistema];
+  const mx = mexidas.length;
+  const dasMexidas = !mx ? '' : (mx === 1 ? '1 foi mexida' : mx + ' foram mexidas') + ' depois de ir e não ' + (mx === 1 ? 'vai' : 'vão') + ' de novo: acerte direto n' + nome.slice(2);
+  if (!novas.length) return { novas, jaForam: n, aviso: '', motivo: 'Tudo deste mês já foi para ' + nome + quando + '.' + (dasMexidas ? ' ' + dasMexidas.charAt(0).toUpperCase() + dasMexidas.slice(1) + '.' : ''), mexidas };
+  const ja = n === 1 ? '1 já foi' : n + ' já foram';
+  const vao = novas.length === 1 ? 'vai só a nova' : 'vão só as ' + novas.length + ' novas';
+  return { novas, jaForam: n, aviso: ja + ' para ' + nome + quando + '; ' + vao + (dasMexidas ? '; ' + dasMexidas : ''), motivo: '', mexidas };
+}
+
+/**
+ * As linhas que foram inteiras para a aba Importar do SCI (17/12/2026, revisão): o hook devolve as posições dos lançamentos
+ * prontos, na ordem do .xls (lancamentosDaLinha de cada linha, em ordem). A linha conta como exportada só se todos os
+ * lançamentos dela foram; antes, com um só na Conferir, nada era registrado e a próxima planilha levava o mês inteiro em dobro.
+ */
+export function chavesQueForamAoSci(linhas: readonly lt.LinhaDoRegistro[], indicesProntos: readonly number[]): string[] {
+  const prontos = new Set(indicesProntos);
+  const chaves: string[] = [];
+  let i = 0;
+  for (const l of linhas) {
+    const n = lt.lancamentosDaLinha(l).length;
+    let todos = n > 0;
+    for (let j = 0; j < n; j++) if (!prontos.has(i + j)) todos = false;
+    if (todos) chaves.push(l.chave);
+    i += n;
+  }
+  return chaves;
+}
+
+/**
+ * As datas do lote do Importar no Alterdata (17/12/2026, revisão): de todas as linhas exportáveis, não só das novas. Pelas
+ * novas, o lote perdia o período quando a exportação as esvaziava, a chave lembrada mudava e o acompanhamento do robô se perdia.
+ */
+export const datasDoLote = (linhasParaExportar: readonly lt.LinhaDoRegistro[]) => linhasParaExportar.flatMap(lt.lancamentosDaLinha).map(l => l.data);
+
+/**
+ * F3 (17/12/2026): o CPF/CNPJ do favorecido de cada lançamento, na ordem da planilha (lancamentosDaLinha de cada linha): o do
+ * comprovante; sem ele, o do histórico (nunca o da própria empresa). '' = sem. O core do SCI confere e põe no lado certo.
+ */
+export function participantesDosLancamentos(linhas: readonly lt.LinhaDoRegistro[], cnpjDaEmpresa: string): string[] {
+  return linhas.flatMap(l => {
+    const doc = (l.comprovante?.documento || '').replace(/\D/g, '') || lt.documentoNoHistorico(l.historicoDoBanco, cnpjDaEmpresa) || '';
+    return lt.lancamentosDaLinha(l).map(() => doc);
+  });
+}

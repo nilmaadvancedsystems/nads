@@ -37,7 +37,8 @@ export function lancamentosDaLinha(l: LinhaDoRegistro): LinhaDeImportacao[] {
     const mesmoLado = sinalDaPartida(x.tipo, entrada) > 0;
     const doBancoEntra = entrada === mesmoLado; // o banco é debitado (entra dinheiro) ou creditado (sai)
     return {
-      ...principal, historico: (ROTULO_DA_PARTIDA[x.tipo] + ' ' + l.historico).trim(), valor: x.valor / 100,
+      // cortado em 250 (17/12/2026): "Juros " + um histórico de 250 passava de 255 e o .xls (BIFF8) cortava calado
+      ...principal, historico: (ROTULO_DA_PARTIDA[x.tipo] + ' ' + l.historico).trim().slice(0, 250), valor: x.valor / 100,
       debito: doBancoEntra ? l.contaDoBanco : x.conta, credito: doBancoEntra ? x.conta : l.contaDoBanco,
     };
   })];

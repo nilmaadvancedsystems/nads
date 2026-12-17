@@ -17,8 +17,14 @@ type Vm = ReturnType<typeof useRegistroDoLancatudo>;
 const ACEITAR = ['.pdf', '.png', '.jpg', '.jpeg'];
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const letras = (ps: x.ItemDeTexto[][]) => ps.reduce((s, p) => s + p.reduce((t, i) => t + i.texto.length, 0), 0);
-/** "novembro de 2026" (o mesmo da janela do Drive) */
-export const rotuloDoMes = (c: string) => new Date(c + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+/**
+ * "Novembro de 2026", como o resto da tela (17/12/2026: o text-transform capitalize da janela do Drive dava "Agosto De 2026";
+ * agora só a primeira letra é maiúscula, aqui, e o CSS não mexe).
+ */
+export const rotuloDoMes = (c: string) => {
+  const t = new Date(c + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
 const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 /** O texto do comprovante: o do PDF; o PDF escaneado e a imagem, pelo OCR. */
@@ -183,7 +189,7 @@ export function useComprovantesDoLancatudo(vm: Vm) {
   /** por que não dá para importar a lista do Drive aqui (vazio = dá): o mês, o banco e a carga do mês (17/12/2026) */
   function motivoDoDrive(d: ArquivosNoDrive): string {
     if (!vm.pronto) return ESPERE_O_MES;
-    if (d.competencia !== vm.competencia) return 'Abra ' + rotuloDoMes(d.competencia) + ' no Infinitus para importar estes';
+    if (d.competencia !== vm.competencia) return 'Abra ' + rotuloDoMes(d.competencia).toLowerCase() + ' no Infinitus para importar estes';
     if (d.banco !== vm.banco.id) return 'O banco da tela mudou: procure de novo';
     return '';
   }

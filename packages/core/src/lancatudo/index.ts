@@ -10,7 +10,7 @@ export { historicoLimpo, documentoNoHistorico, chaveDoFavorecido, chaveLembrada,
 export { dadosDoBanco, mesesComExtrato, chavesDasLinhas, problemaDaConta, montarRegistro, totaisDoRegistro, percentualConciliado, type DadosDoBanco, type EntradaDoRegistro } from './regras/registro';
 export {
   configVazia, mesVazio, problemaDaRegra, criarRegra, editarRegra, excluirRegras, escolherConta, removerConta, voltarAoAutomatico, editarHistorico,
-  ignorarLinha, esquecerLembrada, registrarExportacao, gravarLinha, definirContaDoBanco, contaDoBancoNaConfig,
+  ignorarLinha, esquecerLembrada, registrarExportacao, linhasJaExportadas, separarJaExportadas, type SistemaDaExportacao, gravarLinha, definirContaDoBanco, contaDoBancoNaConfig,
   comprovantesDoMes, adicionarComprovantes, removerComprovante, ligarComprovante, notaDaLinha, associarNota, linhasDasNotas, type DadosDaRegra, type RascunhoDaLinha,
 } from './regras/mudancas';
 export { linhasParaExportar, lancamentoDaLinha, lancamentosDaLinha, lancamentosParaImportar, planilhaDaConferencia, linhasDaConferencia, quantidadeNaConferencia, ROTULO_DA_SITUACAO_NA_CONFERENCIA, planilhaDasBaixas, quantasBaixas, nomeDoArquivoDoLancatudo, TIPO_XLSX } from './regras/exportacao';
@@ -18,3 +18,4 @@ export { linhasDoPlano, linhasVisiveisDoPlano, gruposFechadosNoInicio, type Linh
 export { razaoDaContaDoServidor, comRazaoDoServidor } from './regras/razaoDoServidor';
 export { textoEmLinhas, lerComprovante, casarComprovantes, textoParaAsRegras, textoParaAprender, type ComprovanteDoLancatudo, type ComprovanteLido, type TipoDeComprovante } from './regras/comprovantes';
 export { configDoDocumento, mesDoDocumento, documentoDaConfig, documentoDoMes, idDaChave } from './regras/documento';
+export { comprovantesRepetidos, mesmoPagamento } from './regras/repetidos';

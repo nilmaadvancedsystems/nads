@@ -2,12 +2,13 @@
 // quantos lançamentos e o nome do lote), manda a planilha ao robô do servidor e mostra, no lugar, o andamento (a mesma
 // barra da página Alterdata da empresa) e o que o Alterdata respondeu. O último pedido de cada lugar fica lembrado neste
 // navegador (a pessoa volta e vê se importou).
+import type { sci } from '@nads/core';
 import { Icone, MenuSuspenso, useRetorno } from '@nads/ui';
 import { useEffect, useRef, useState } from 'react';
 import { roboDePcDoUsuario } from '../aplicativos/tarefas/dados/notasDoFiscal.firestore';
 import { marcarPedidoFeito, useConexaoDoRobo } from '../aplicativos/tarefas/dados/useConexaoDoRobo';
 import { acompanharImportacao, importarDesligado, MOTIVO_DESLIGADO, pedirImportacao, type ImportacaoNoAlterdata } from './importarNoAlterdata';
-import { useBaixarParaOSci } from './useBaixarParaOSci';
+import { useBaixarParaOSci, type PlanilhaDaTela } from './useBaixarParaOSci';
 
 export interface PropsImportarNoAlterdata {
   /** o código da empresa no Alterdata (sem ele, o botão fica desligado) */
@@ -17,8 +18,20 @@ export interface PropsImportarNoAlterdata {
   lote: string;
   /** de onde veio: creditor, honorarios, fgts, inss… */
   origem: string;
-  /** a planilha (os mesmos bytes do Baixar) e quantos lançamentos ela tem; null = nada a importar */
-  planilha: () => { bytes: Uint8Array; linhas: number } | null;
+  /**
+   * a planilha (os mesmos bytes do Baixar) e quantos lançamentos ela tem; null = nada a importar. Opcionais (17/12/2026, o
+   * Infinitus): as chaves das linhas que vão (voltam no aoConcluir, para o registro saber o que já foi) e o aviso das que já
+   * foram e ficaram de fora (vai na pergunta antes de importar)
+   */
+  planilha: () => { bytes: Uint8Array; linhas: number; chaves?: readonly string[]; aviso?: string } | null;
+  /**
+   * opcionais (17/12/2026, o Infinitus): a planilha do "Baixar para o SCI" quando não é a mesma do Alterdata (só as linhas que
+   * ainda não foram ao SCI, com o participante de cada lançamento), o plano do SCI da empresa e o motivo de o SCI não sair
+   * (o do Alterdata pode ser "tudo já foi" e o SCI ainda não). Sem eles, o SCI usa a planilha, o disabled e o motivo de sempre.
+   */
+  planilhaDoSci?: () => PlanilhaDaTela | null;
+  planoSci?: sci.PlanoSci | null;
+  motivoSci?: string;
   disabled?: boolean;
   /** por que está desligado (vai no title) */
   motivo?: string;
@@ -31,15 +44,17 @@ export interface PropsImportarNoAlterdata {
   baixar?: () => void;
   /**
    * opcional (17/12/2026): avisa a tela quando uma saída termina — a importação pedida daqui e feita pelo robô ('alterdata') ou a
-   * planilha do SCI baixada ('sci') —, com quantos lançamentos foram; o Infinitus registra no mês. Sem ele, nada muda.
+   * planilha do SCI baixada ('sci') —, com quantos lançamentos foram; o Infinitus registra no mês. Sem ele, nada muda. No SCI vão também as posições
+   * dos lançamentos que foram para a aba Importar (17/12/2026): a tela registra só as linhas que foram inteiras.
    */
-  aoConcluir?: (destino: 'alterdata' | 'sci', lancamentos: number) => void;
+  aoConcluir?: (destino: 'alterdata' | 'sci', lancamentos: number, chaves?: readonly string[], indicesDoSci?: readonly number[]) => void;
 }
 
 const chave = (p: PropsImportarNoAlterdata) => 'importarAlterdata|' + p.origem + '|' + p.codigo + '|' + p.lote;
 function lembrado(k: string): string { try { return localStorage.getItem(k) || ''; } catch { return ''; } }
 function lembrar(k: string, id: string) { try { localStorage.setItem(k, id); } catch { /* sem armazenamento */ } }
 const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const escaparHtml = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] as string);
 
 export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
   const { modal, aviso } = useRetorno();
@@ -50,10 +65,13 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
   // desligado para todos, menos para o dono do robô de PC (o botão Vitor)
   const IMPORTAR_DESLIGADO = importarDesligado();
   // o "Baixar para o SCI" (23/11/2026, docs/sci): para todos desde 25/11/2026 ("libera a planilha para fora do dev")
-  const paraOSci = useBaixarParaOSci(p.empresa, p.origem, p.planilha, p.aoConcluir ? n => p.aoConcluir?.('sci', n) : undefined);
+  const paraOSci = useBaixarParaOSci(p.empresa, p.origem, p.planilhaDoSci || p.planilha, p.aoConcluir ? (n, prontos) => p.aoConcluir?.('sci', n, undefined, prontos) : undefined, p.planoSci);
+  // o SCI com o motivo próprio, quando a tela manda (17/12/2026); sem, o mesmo disabled do Alterdata
+  const sciDesligado = p.motivoSci !== undefined ? !!p.motivoSci : !!p.disabled;
+  const motivoDoSci = p.motivoSci !== undefined ? p.motivoSci : p.motivo;
   // o pedido feito daqui, nesta tela (com o aoConcluir de quando foi pedido): quando o robô diz pronto, avisa uma vez só; o
   // pedido lembrado de outra visita não avisa de novo, e o "já estava importada" não conta como importação
-  const pedidoAqui = useRef<{ id: string; linhas: number; aoConcluir: NonNullable<PropsImportarNoAlterdata['aoConcluir']> } | null>(null);
+  const pedidoAqui = useRef<{ id: string; linhas: number; chaves?: readonly string[]; aoConcluir: NonNullable<PropsImportarNoAlterdata['aoConcluir']> } | null>(null);
 
   useEffect(() => { setId(lembrado(k)); setEstado(null); }, [k]);
   useEffect(() => {
@@ -65,7 +83,7 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
   useEffect(() => {
     const feito = pedidoAqui.current;
     if (!estado || !feito || estado.id !== feito.id) return;
-    if (estado.status === 'pronto' && !estado.mesmoQue) feito.aoConcluir('alterdata', feito.linhas);
+    if (estado.status === 'pronto' && !estado.mesmoQue) feito.aoConcluir('alterdata', feito.linhas, feito.chaves);
     if (estado.status === 'pronto' || estado.status === 'erro' || estado.status === 'cancelado') pedidoAqui.current = null;
   }, [estado]);
   // 3 s sem o robô do PC conectar: cancela e o botão volta, com o erro (19/11/2026, "em todos os botoes vitor")
@@ -80,7 +98,9 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
     const ok = await modal<boolean>({
       icone: 'upload', titulo: 'Importar no Alterdata?',
       html: 'O robô vai importar <b>' + pl.linhas.toLocaleString('pt-BR') + (pl.linhas === 1 ? ' lançamento' : ' lançamentos') + '</b> na empresa <b>'
-        + String(p.codigo) + '</b>, no lote <b>MOVIMENTO</b> do ano dos lançamentos, o que já existe no Alterdata (o robô não cria outro lote; sem ele, para e avisa).',
+        + String(p.codigo) + '</b>, no lote <b>MOVIMENTO</b> do ano dos lançamentos, o que já existe no Alterdata (o robô não cria outro lote; sem ele, para e avisa).'
+        // as linhas que já foram e ficaram de fora (17/12/2026), antes de a pessoa confirmar
+        + (pl.aviso ? '<br><br>' + escaparHtml(pl.aviso.charAt(0).toUpperCase() + pl.aviso.slice(1)) + '.' : ''),
       botoes: [{ rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }, { rotulo: 'Importar', valor: true, variante: 'btn-primary' }],
     });
     if (!ok) return;
@@ -89,7 +109,7 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
     try {
       const novo = await pedirImportacao({ codigo: p.codigo, empresa: p.empresa, lote: p.lote, origem: p.origem, planilha: pl.bytes, linhas: pl.linhas }, p.quem || '');
       lembrar(k, novo);
-      if (p.aoConcluir) pedidoAqui.current = { id: novo, linhas: pl.linhas, aoConcluir: p.aoConcluir };
+      if (p.aoConcluir) pedidoAqui.current = { id: novo, linhas: pl.linhas, chaves: pl.chaves, aoConcluir: p.aoConcluir };
       if (!novo.startsWith('exemplo-')) marcarPedidoFeito(novo);
       setEstado(null);
       setId(novo);
@@ -104,7 +124,7 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
     if (!p.baixar) {
       if (!paraOSci.ligado) return null;
       return (
-        <button type="button" className="btn btn-secondary" disabled={p.disabled || paraOSci.ocupado} title={p.disabled ? p.motivo : 'A planilha que o SCI importa'} onClick={paraOSci.baixar}>
+        <button type="button" className="btn btn-secondary" disabled={sciDesligado || paraOSci.ocupado} title={sciDesligado ? motivoDoSci : 'A planilha que o SCI importa'} onClick={paraOSci.baixar}>
           <Icone nome="download" width={16} height={16} />Baixar para o SCI
         </button>
       );
@@ -120,7 +140,7 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
                 <Icone nome="download" /><span className="popover-texto"><b>Baixar a planilha</b><br /><span className="hint">Você importa no Alterdata</span></span>
               </button>
                 {paraOSci.ligado && (
-                  <button type="button" className="popover-item" role="menuitem" disabled={p.disabled || paraOSci.ocupado} title={p.disabled ? p.motivo : undefined} onClick={() => { fechar(); paraOSci.baixar(); }}>
+                  <button type="button" className="popover-item" role="menuitem" disabled={sciDesligado || paraOSci.ocupado} title={sciDesligado ? motivoDoSci : undefined} onClick={() => { fechar(); paraOSci.baixar(); }}>
                     <Icone nome="download" /><span className="popover-texto"><b>Baixar para o SCI</b><br /><span className="hint">A planilha que o SCI importa</span></span>
                   </button>
                 )}
@@ -153,7 +173,7 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
                   <Icone nome="download" /><span className="popover-texto"><b>Baixar a planilha</b><br /><span className="hint">Você importa no Alterdata</span></span>
                 </button>
                 {paraOSci.ligado && (
-                  <button type="button" className="popover-item" role="menuitem" disabled={p.disabled || paraOSci.ocupado} title={p.disabled ? p.motivo : undefined} onClick={() => { fechar(); paraOSci.baixar(); }}>
+                  <button type="button" className="popover-item" role="menuitem" disabled={sciDesligado || paraOSci.ocupado} title={sciDesligado ? motivoDoSci : undefined} onClick={() => { fechar(); paraOSci.baixar(); }}>
                     <Icone nome="download" /><span className="popover-texto"><b>Baixar para o SCI</b><br /><span className="hint">A planilha que o SCI importa</span></span>
                   </button>
                 )}
@@ -172,7 +192,7 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
         {estado?.status === 'pronto' || estado?.status === 'erro' ? 'Importar de novo no Alterdata' : 'Importar no Alterdata'}
       </button>
       {paraOSci.ligado && (
-        <button type="button" className="btn btn-secondary" disabled={p.disabled || paraOSci.ocupado} title={p.disabled ? p.motivo : 'A planilha que o SCI importa'} onClick={paraOSci.baixar}>
+        <button type="button" className="btn btn-secondary" disabled={sciDesligado || paraOSci.ocupado} title={sciDesligado ? motivoDoSci : 'A planilha que o SCI importa'} onClick={paraOSci.baixar}>
           <Icone nome="download" width={16} height={16} />Baixar para o SCI
         </button>
       )}

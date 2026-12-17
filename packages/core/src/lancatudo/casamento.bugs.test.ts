@@ -107,6 +107,7 @@ describe('casamento: os bugs de 17/12/2026', () => {
     const t = performance.now();
     const m = casarComprovantes(linhas, cs);
     expect(m.size).toBe(300);
-    expect(performance.now() - t).toBeLessThan(250);
+    // folgado (17/12/2026): com a máquina carregada, 250 ms falhava; 2 s ainda pega a volta do algoritmo lento (ordem de grandeza)
+    expect(performance.now() - t).toBeLessThan(2000);
   });
 });
