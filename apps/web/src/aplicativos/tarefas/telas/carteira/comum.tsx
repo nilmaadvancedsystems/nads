@@ -50,6 +50,32 @@ export async function abrirBytes(buscar: () => Promise<Uint8Array>, nome: string
   } catch (e) { janela?.close(); falhou(mensagem(e, 'Não consegui abrir o arquivo.')); }
 }
 
+/**
+ * Abre a impressão do arquivo sem sair da tela (17/12/2026: o contracheque do Ihul): num quadro escondido, com a impressão do
+ * navegador. true = a janela de imprimir abriu; se o navegador não deixar, abre o arquivo numa aba (para imprimir de lá).
+ */
+export async function imprimirBytes(buscar: () => Promise<Uint8Array>, nome: string, falhou: (m: string) => void): Promise<boolean> {
+  let bytes: Uint8Array;
+  try { bytes = await buscar(); } catch (e) { falhou(mensagem(e, 'Não consegui abrir o arquivo.')); return false; }
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: tipoDoArquivo(nome) }));
+  const quadro = document.createElement('iframe');
+  quadro.setAttribute('aria-hidden', 'true');
+  quadro.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+  const limpar = () => setTimeout(() => { quadro.remove(); URL.revokeObjectURL(url); }, 60000);
+  return new Promise(resolve => {
+    quadro.onload = () => {
+      // o leitor de PDF do navegador precisa de um instante depois de carregar
+      setTimeout(() => {
+        try { quadro.contentWindow?.focus(); quadro.contentWindow?.print(); resolve(true); }
+        catch { window.open(url, '_blank'); resolve(true); }
+        limpar();
+      }, 400);
+    };
+    quadro.src = url;
+    document.body.appendChild(quadro);
+  });
+}
+
 export async function baixarDaCarteira(buscar: () => Promise<Uint8Array>, nome: string, falhou: (m: string) => void) {
   try { baixarBytes(await buscar(), nome, tipoDoArquivo(nome)); } catch (e) { falhou(mensagem(e, 'Não consegui baixar o arquivo.')); }
 }

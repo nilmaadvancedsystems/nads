@@ -13,7 +13,8 @@
 //   - usuarios/{uid}/carteiraLancamentos/{id}: {tipo, data, descricao, categoria, valor} — as finanças pessoais: só a dona
 //     (nem o admin, como as Anotações);
 //   - carteiraDocumentos/{id}: {uid, nome, tipo 'holerite'|'comprovante', competencia, valor, arquivo, tamanho, partes,
-//     enviadoEm, enviadoPor} e .../partes/{n}: {dados: Bytes, uid} — o Financeiro sobe; a pessoa só lê os dela;
+//     enviadoEm, enviadoPor, impressoEm?} e .../partes/{n}: {dados: Bytes, uid} — o Financeiro sobe; a pessoa só lê os dela
+//     e só marca o impressoEm (imprimiu e tirou da tela dela; 17/12/2026);
 //   - financeiroContasPagar com funcionario.uid = a pessoa: as contas que o Financeiro ligou a ela (ela lê a conta e os
 //     anexos; ver contasPagar.firestore.ts).
 import { carteira, entregas as e, financeiro } from '@nads/core';
@@ -74,6 +75,7 @@ function documentoDoBanco(id: string, d: Record<string, unknown>): carteira.Docu
     id, uid: texto(d.uid), nome: texto(d.nome), tipo: d.tipo === 'comprovante' ? 'comprovante' : 'holerite', competencia: texto(d.competencia),
     valor: typeof d.valor === 'number' ? d.valor : null, arquivo: texto(d.arquivo) || 'arquivo', tamanho: numero(d.tamanho), partes: numero(d.partes),
     enviadoEm: texto(d.enviadoEm), enviadoPor: texto(d.enviadoPor),
+    ...(texto(d.impressoEm) ? { impressoEm: texto(d.impressoEm) } : {}),
   };
 }
 const porData = (a: { data: string }, b: { data: string }) => b.data.localeCompare(a.data);
@@ -119,7 +121,8 @@ export function criarCarteiraFirestore(quem: QuemNaCarteira): RepoCarteira {
       lancamentos = { carregada: true, lista: s.docs.map(x => lancamentoDoBanco(x.id, x.data())).sort(porData), erro: '' }; mudou();
     }, falha(m => { lancamentos = { carregada: true, lista: [], erro: m }; })));
     paradas.push(onSnapshot(query(collection(db, 'carteiraDocumentos'), where('uid', '==', uid)), s => {
-      documentos = { carregada: true, lista: s.docs.map(x => documentoDoBanco(x.id, x.data())).sort((a, b) => b.competencia.localeCompare(a.competencia) || b.enviadoEm.localeCompare(a.enviadoEm)), erro: '' }; mudou();
+      // sem os que a pessoa imprimiu e tirou da tela (17/12/2026); o Financeiro vê todos pelo documentosDoMes
+      documentos = { carregada: true, lista: carteira.naTelaDaPessoa(s.docs.map(x => documentoDoBanco(x.id, x.data()))).sort((a, b) => b.competencia.localeCompare(a.competencia) || b.enviadoEm.localeCompare(a.enviadoEm)), erro: '' }; mudou();
     }, falha(m => { documentos = { carregada: true, lista: [], erro: m }; })));
     paradas.push(onSnapshot(query(collection(db, 'financeiroContasPagar'), where('funcionario.uid', '==', uid)), s => {
       contas = { carregada: true, lista: s.docs.map(x => contaDoBanco(x.id, x.data())), erro: '' }; mudou();
@@ -251,6 +254,7 @@ export function criarCarteiraFirestore(quem: QuemNaCarteira): RepoCarteira {
         throw err;
       }
     },
+    async tirarDaMinhaTela(id) { await updateDoc(doc(db, 'carteiraDocumentos', id), { impressoEm: new Date().toISOString() }); },
     async apagarDocumento(id) {
       const partes = await getDocs(collection(db, 'carteiraDocumentos', id, 'partes'));
       const b = writeBatch(db);

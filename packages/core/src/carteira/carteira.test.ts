@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ContaAPagar } from '../financeiro/contasPagar';
 import {
   avisosDaComissao, comValorParaAPessoa, conferirComissao, descricaoDaComissao, quantidadeDaComissao, valorDoServico, conferirDataDaPessoa, pessoaPodeMexer, conferirLancamento, conferirServicos, esperandoCalculo, percentualDoServico, mesDoPagamento, novoServico, servicosPadrao, valorDaComissao, historico, liberadaPara, pagamentosDaCarteira, recebidoNoMes, resumoDasFinancas,
-  resumoParaPagar, salarioDoMes, totaisDasComissoes, ultimosMeses, baixaDoSalario, contaDosSalarios, descricaoDoSalario, salariosParaOCaixa, type Comissao, type DocumentoDaCarteira, type Lancamento,
+  resumoParaPagar, salarioDoMes, totaisDasComissoes, ultimosMeses, baixaDoSalario, contaDosSalarios, descricaoDoSalario, salariosParaOCaixa, naTelaDaPessoa, type Comissao, type DocumentoDaCarteira, type Lancamento,
 } from '.';
 
 const comissao = (id: string, uid: string, valor: number, situacao: Comissao['situacao'], competencia = '2026-11'): Comissao => ({
@@ -201,5 +201,13 @@ describe('o holerite a receber e a baixa (17/12/2026)', () => {
     ]);
     // o que já entrou (pelo id fixo) não volta
     expect(salariosParaOCaixa(contas, docs, [...caixa, { ...caixa[0], id: 'salario-doc-cc' }]).map(x => x.id)).not.toContain('salario-doc-cc');
+  });
+});
+
+describe('naTelaDaPessoa (17/12/2026: imprimiu o contracheque e tirou da tela)', () => {
+  it('tira da Carteira da pessoa só o que ela marcou como impresso', () => {
+    const base = { uid: 'u', nome: 'F', tipo: 'holerite' as const, competencia: '2026-11', valor: 1000, arquivo: 'h.pdf', tamanho: 1, partes: 1, enviadoEm: '', enviadoPor: '' };
+    const docs: DocumentoDaCarteira[] = [{ ...base, id: 'a' }, { ...base, id: 'b', impressoEm: '2026-12-17T18:00:00.000Z' }, { ...base, id: 'c', impressoEm: '' }];
+    expect(naTelaDaPessoa(docs).map(d => d.id)).toEqual(['a', 'c']);
   });
 });

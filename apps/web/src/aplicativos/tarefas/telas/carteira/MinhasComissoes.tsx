@@ -47,6 +47,9 @@ export function MinhasComissoes({ m: mesDeFora, onMateriais }: { m?: ReturnType<
     { rotulo: 'Comissões', icone: 'comprovante', onClick: compComissoes ? () => vm.abrirComprovante(compComissoes.p.id, compComissoes.c) : null, dica: 'Comprovante de comissões' },
   ];
 
+  // imprimir o contracheque e tirar da tela (Fernando, 17/12/2026: "apagar a informação do contracheque quando imprimir")
+  const imprimir = (doc: carteira.DocumentoDaCarteira) => ({ rotulo: 'Imprimir e tirar da tela', icone: 'impressora' as NomeIcone, onClick: () => vm.imprimirDocumento(doc) });
+
   // os lançamentos do mês numa lista só, pela data
   type Item = { chave: string; data: string; icone: NomeIcone; tom: string; titulo: string; sub: string; valor: string; riscado?: boolean; status: ReactNode; abrir?: () => void; mais?: ReactNode };
   const itens: Item[] = [
@@ -69,17 +72,22 @@ export function MinhasComissoes({ m: mesDeFora, onMateriais }: { m?: ReturnType<
       valor: doc.valor != null ? valor(doc.valor) : '',
       status: vm.baixa.pago ? <span className="badge badge-ok">Pago</span> : <span className="badge badge-suave badge-info">A receber</span>,
       abrir: () => vm.abrirDocumento(doc),
-      mais: vm.baixa.doc || vm.baixa.anexo ? (
-        <MenuSuspenso rotulo="" icone="mais" semSeta className="icon-btn icon-btn-sm" dica="Holerite e comprovante" flutuante direita largura={220}
+      mais: (
+        <MenuSuspenso rotulo="" icone="mais" semSeta className="icon-btn icon-btn-sm" dica="Holerite e comprovante" flutuante direita largura={240}
           itens={[
             { rotulo: 'Abrir o holerite', icone: 'recibo', onClick: () => vm.abrirDocumento(doc) },
-            { rotulo: 'Abrir o comprovante', icone: 'comprovante', onClick: () => { if (vm.baixa.doc) vm.abrirDocumento(vm.baixa.doc); else if (vm.baixa.anexo) vm.abrirComprovante(vm.baixa.anexo.contaId, vm.baixa.anexo); } },
+            ...(vm.baixa.doc || vm.baixa.anexo ? [{ rotulo: 'Abrir o comprovante', icone: 'comprovante' as NomeIcone, onClick: () => { if (vm.baixa.doc) vm.abrirDocumento(vm.baixa.doc); else if (vm.baixa.anexo) vm.abrirComprovante(vm.baixa.anexo.contaId, vm.baixa.anexo); } }] : []),
+            imprimir(doc),
           ]} />
-      ) : undefined,
+      ),
     } : {
       chave: 'd' + doc.id, data: doc.enviadoEm.slice(0, 10), icone: (doc.tipo === 'holerite' ? 'recibo' : 'checkCircle') as NomeIcone, tom: 'salario',
       titulo: doc.tipo === 'holerite' ? 'Holerite' : carteira.rotuloDoDocumento(doc.tipo), sub: 'Salário', valor: doc.valor != null ? valor(doc.valor) : '',
       status: <span className="fraco">PDF</span>, abrir: () => vm.abrirDocumento(doc),
+      mais: doc.tipo === 'holerite' ? (
+        <MenuSuspenso rotulo="" icone="mais" semSeta className="icon-btn icon-btn-sm" dica="Holerite" flutuante direita largura={240}
+          itens={[{ rotulo: 'Abrir o holerite', icone: 'recibo', onClick: () => vm.abrirDocumento(doc) }, imprimir(doc)]} />
+      ) : undefined,
     })),
     ...vm.pagsNaLista.map(p => ({
       chave: 'p' + p.id, data: p.pago && p.pagoEm ? p.pagoEm : p.vencimento, icone: 'landmark' as NomeIcone, tom: 'salario', titulo: p.rotulo,

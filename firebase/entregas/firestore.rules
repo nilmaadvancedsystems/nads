@@ -3048,12 +3048,16 @@ service cloud.firestore {
     match /carteiraDocumentos/{id} {
       allow read: if membroNoNads() && (resource.data.uid == request.auth.uid || podeNoFinanceiroNads());
       function grava1(d) { return podeNoFinanceiroNads()
-        && d.keys().hasOnly(['uid', 'nome', 'tipo', 'competencia', 'valor', 'arquivo', 'tamanho', 'partes', 'enviadoEm', 'enviadoPor'])
+        && d.keys().hasOnly(['uid', 'nome', 'tipo', 'competencia', 'valor', 'arquivo', 'tamanho', 'partes', 'enviadoEm', 'enviadoPor', 'impressoEm'])
         && d.uid is string && d.tipo in ['holerite', 'comprovante']
         && d.competencia is string && d.competencia.matches('^[0-9]{4}-(0[1-9]|1[0-2])$')
         && d.tamanho is int && d.tamanho <= 10485760
         && d.partes is int && d.partes >= 1 && d.partes <= 20; }
       allow create, update: if grava1(request.resource.data);
+      // a pessoa imprimiu o holerite e tira da tela dela (Fernando, 17/12/2026): só a marca impressoEm, no dela
+      allow update: if membroNoNads() && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['impressoEm'])
+        && request.resource.data.impressoEm is string && request.resource.data.impressoEm.size() <= 40;
       allow delete: if podeNoFinanceiroNads();
       match /partes/{n} {
         // pelo documento do holerite (a leitura dos pedaços é uma lista, sem filtro pelo dono)
