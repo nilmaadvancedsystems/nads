@@ -78,6 +78,7 @@ export function HoleritesEPagamentos({ m: mesDeFora, soGrafico = false }: { m?: 
                 {d.valor != null && <b className="num">{formatos.reais(d.valor)}</b>}
                 <button type="button" className="btn btn-outline" onClick={() => vm.abrirDocumento(d)}><Icone nome="olho" />Abrir</button>
                 <button type="button" className="btn btn-outline" onClick={() => vm.baixarDocumento(d)}><Icone nome="download" />Baixar</button>
+                {d.tipo === 'holerite' && <button type="button" className="btn btn-outline" title="Imprimir e tirar da sua tela" onClick={() => vm.imprimirDocumento(d)}><Icone nome="impressora" />Imprimir</button>}
               </li>
             ))}
           </ul>

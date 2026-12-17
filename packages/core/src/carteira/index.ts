@@ -318,7 +318,13 @@ export interface DocumentoDaCarteira {
   partes: number;
   enviadoEm: string;
   enviadoPor: string;
+  /** quando a pessoa imprimiu e tirou da tela dela (Fernando, 17/12/2026: "apagar a informação do contracheque quando imprimir");
+   *  o Financeiro continua vendo o arquivo, o valor e a baixa */
+  impressoEm?: string;
 }
+
+/** Os documentos que aparecem na Carteira da pessoa: sem os que ela já imprimiu e tirou da tela. */
+export const naTelaDaPessoa = <T extends Pick<DocumentoDaCarteira, 'impressoEm'>>(docs: readonly T[]): T[] => docs.filter(d => !d.impressoEm);
 
 export const rotuloDoDocumento = (t: TipoDeDocumento) => (t === 'holerite' ? 'Holerite' : 'Comprovante de pagamento');
 

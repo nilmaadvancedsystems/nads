@@ -32,6 +32,8 @@ export interface RepoCarteira {
   salvarLancamento(l: carteira.LancamentoParaSalvar, id?: string): Promise<void>;
   apagarLancamento(id: string): Promise<void>;
   bytesDoDocumento(id: string): Promise<Uint8Array>;
+  /** a pessoa imprimiu o holerite e tira da tela dela (17/12/2026): marca impressoEm; o documento fica para o Financeiro */
+  tirarDaMinhaTela(id: string): Promise<void>;
   /** o comprovante de uma conta ligada à pessoa */
   bytesDoComprovante(contaId: string, anexoId: string): Promise<Uint8Array>;
   // ── o Financeiro ──
@@ -130,7 +132,7 @@ export function criarCarteiraMemoria(quem: QuemNaCarteira, oculta = false): Repo
     exemplos: true,
     minhasComissoes: () => lista(comissoes.filter(x => x.uid === eu().uid)),
     meusLancamentos: () => lista(lancamentos),
-    meusDocumentos: () => lista(documentos.filter(x => x.uid === eu().uid)),
+    meusDocumentos: () => lista(carteira.naTelaDaPessoa(documentos.filter(x => x.uid === eu().uid))),
     minhasContas: () => lista(contas.filter(x => x.funcionario?.uid === eu().uid)),
     async salvarComissao(x, id) {
       if (x.oculta && !id) {
@@ -156,6 +158,7 @@ export function criarCarteiraMemoria(quem: QuemNaCarteira, oculta = false): Repo
     },
     async apagarLancamento(id) { lancamentos = lancamentos.filter(x => x.id !== id); mudou(); },
     async bytesDoDocumento(id) { const d = documentos.find(x => x.id === id); if (!d) throw new Error('O documento não está mais lá.'); return d.bytes; },
+    async tirarDaMinhaTela(id) { documentos = documentos.map(x => (x.id === id && x.uid === eu().uid ? { ...x, impressoEm: agora() } : x)); mudou(); },
     async bytesDoComprovante() { return pdf; },
     comissoesDoMes: competencia => lista(comissoes.filter(x => x.competencia === competencia)),
     documentosDoMes: competencia => lista(documentos.filter(x => x.competencia === competencia)),

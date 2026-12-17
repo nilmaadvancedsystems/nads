@@ -10,7 +10,25 @@ import { useNovidade } from '../../../../comum/novidades';
 import { useOperador } from '../../casca/operador';
 import { useAcesso, useCarteira, useInsumos as useRepoDosInsumos, useTesteDaCarteira, useTodosOsCadastros } from '../../dados/repo';
 import { dataBr, hoje, isoDaData, valorDigitado, valorNoCampo } from '../financeiro/formatosDaNota';
-import { abrirBytes, baixarDaCarteira, mensagem, useMes } from './comum';
+import { abrirBytes, baixarDaCarteira, imprimirBytes, mensagem, useMes } from './comum';
+
+/**
+ * Imprimir o holerite e tirar da tela (Fernando, 17/12/2026: "poderia apagar a informação do contracheque quando imprimir"):
+ * abre a impressão; depois pergunta se tira da Carteira da pessoa. Só some da tela dela: o Financeiro continua com o arquivo,
+ * o valor e a baixa.
+ */
+function useImprimirETirar() {
+  const repo = useCarteira();
+  const { toast, modal } = useRetorno();
+  return async (d: carteira.DocumentoDaCarteira) => {
+    if (!(await imprimirBytes(() => repo.bytesDoDocumento(d.id), d.arquivo, toast))) return;
+    const tirar = await modal<boolean>({ icone: 'impressora', titulo: 'Tirar o holerite da sua tela?',
+      texto: 'Depois de imprimir, o holerite de ' + carteira.mesPorExtenso(d.competencia) + ' some do seu Ihul!. O Financeiro continua com ele.',
+      botoes: [{ rotulo: 'Deixar', valor: false, variante: 'btn-outline' }, { rotulo: 'Tirar da tela', valor: true, variante: 'btn-primary' }] });
+    if (!tirar) return;
+    try { await repo.tirarDaMinhaTela(d.id); toast('Holerite tirado da sua tela.'); } catch (e) { toast(mensagem(e, 'Não consegui tirar.')); }
+  };
+}
 import { textoDoPdf } from '../financeiro/useJanelaDaContaAPagar';
 
 
@@ -51,6 +69,7 @@ export function useMinhasComissoes(mesDeFora?: ReturnType<typeof useMes>) {
   const salarioPago = comBaixa ? baixa.pago : docsDoMes.some(d => d.tipo !== 'holerite') || pagsDoMes.some(p => p.tipo !== 'comissao' && p.comprovantes.length > 0);
   // os materiais (os insumos) que a pessoa registrou no mês, na mesma tabela (19/11/2026: "tipo: Comissao, salario, materiais")
   const repoInsumos = useRepoDosInsumos();
+  const imprimirETirar = useImprimirETirar();
   const insumos = repoInsumos.meusInsumos();
   const tiposDeInsumo = repoInsumos.tipos();
   const materiaisDoMes = insumos.lista.filter(x => x.competencia === m.mes).map(x => ({
@@ -104,6 +123,7 @@ export function useMinhasComissoes(mesDeFora?: ReturnType<typeof useMes>) {
     },
     abrirDocumento: (d: carteira.DocumentoDaCarteira) => void abrirBytes(() => repo.bytesDoDocumento(d.id), d.arquivo, toast),
     baixarDocumento: (d: carteira.DocumentoDaCarteira) => void baixarDaCarteira(() => repo.bytesDoDocumento(d.id), d.arquivo, toast),
+    imprimirDocumento: (d: carteira.DocumentoDaCarteira) => void imprimirETirar(d),
     abrirComprovante: (contaId: string, c: { id: string; nome: string }) => void abrirBytes(() => repo.bytesDoComprovante(contaId, c.id), c.nome, toast),
   };
 }
@@ -316,6 +336,7 @@ export function useJanelaDosServicos(fechar: () => void) {
 export function useHoleritesEPagamentos(mesDeFora?: ReturnType<typeof useMes>) {
   const repo = useCarteira();
   const { toast } = useRetorno();
+  const imprimirETirar = useImprimirETirar();
   const proprio = useMes();
   const m = mesDeFora ?? proprio;
   const comissoes = repo.minhasComissoes(), docs = repo.meusDocumentos(), contas = repo.minhasContas();
@@ -332,6 +353,7 @@ export function useHoleritesEPagamentos(mesDeFora?: ReturnType<typeof useMes>) {
     docs: docs.lista, docsCarregados: docs.carregada, pags, contasCarregadas: contas.carregada,
     abrirDocumento: (d: carteira.DocumentoDaCarteira) => void abrirBytes(() => repo.bytesDoDocumento(d.id), d.arquivo, toast),
     baixarDocumento: (d: carteira.DocumentoDaCarteira) => void baixarDaCarteira(() => repo.bytesDoDocumento(d.id), d.arquivo, toast),
+    imprimirDocumento: (d: carteira.DocumentoDaCarteira) => void imprimirETirar(d),
     abrirComprovante: (contaId: string, c: { id: string; nome: string }) => void abrirBytes(() => repo.bytesDoComprovante(contaId, c.id), c.nome, toast),
   };
 }

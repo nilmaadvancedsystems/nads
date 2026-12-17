@@ -158,7 +158,7 @@ export const NOVIDADES = {
   'notificacoes-claras': { desde: '14/12/2026', aprovada: false },
   /** na atualização da tarefa, o que a pessoa marcou no checklist vira uma lista com o check, e a observação vai entre aspas na conta
    *  (Vitor, 17/12/2026: "Consegue fazer algo de checklist nessa parte de marcou? E ao invés de observou, colocar entre aspas"): só no dev */
-  'checklist-na-notificacao': { desde: '17/12/2026', aprovada: false },
+  'checklist-na-notificacao': { desde: '17/12/2026', aprovada: true }, // na final (Vitor, 17/12/2026: "só deixar essa notificação mais visual, atualiza pra final")
   'atualizacoes': { desde: '10/12/2026', aprovada: true }, // na final, só para o Desenvolvedor (Vitor, 10/12/2026)
   /** no checklist do balancete, a observação de cada pessoa separada (Vitor, 11/12/2026: "Tem observacoes que eu faco e que clara faz,
    *  tem como separar isso?"): só no dev */
