@@ -287,6 +287,8 @@ interface LinhaDaLista { chave: string; id: string; cobranca?: string;
   autor?: string; acao?: string; objeto?: string; trecho?: string;
   /** o que vem depois do objeto ("Clara passou FOLHA **para Heverton**") e a 2ª linha do popup de hoje (só com as claras, 14/12/2026) */
   depois?: string; linha2?: string;
+  /** o checklist da atualização: a conta com o check e a observação entre aspas (só no dev, 17/12/2026) */
+  checklist?: import('@nads/core').tarefas.notificacao.ItemDoChecklistNaNotificacao[];
   /** a atualização da tarefa: o que a pessoa fez, uma linha cada (a linha vai em destaque) */
   feitos?: string[];
   /** todos os envolvidos (as fotos lado a lado) e o aviso geral da direção (a logo da Nilma no lugar da foto; 10/12/2026) */
@@ -323,7 +325,7 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
     // as atualizações das tarefas, em destaque e em primeiro (só no dev; 11/12/2026)
     ...vm.atualizacoes.map(x => ({ chave: 't' + x.id, id: x.id, tipo: 'atualizacoes' as const, icone: 'checklist' as NomeIcone, titulo: x.curto, completo: x.texto, rotulo: 'Atualização da tarefa', quem: x.por, quando: x.quando, pendente: false,
       selo: null, abrir: () => vm.abrir(x.tarefa), pessoa: x.pessoa, em: x.em, empresas: x.empresas,
-      autor: x.por, acao: x.acao, objeto: x.titulo, depois: x.depois, feitos: x.feitos, trecho: x.detalhe, linha2: x.linha2 })),
+      autor: x.por, acao: x.acao, objeto: x.titulo, depois: x.depois, feitos: x.feitos, trecho: x.detalhe, linha2: x.linha2, checklist: x.checklist })),
     // a REINF sai como aviso do sistema (Vitor, 14/12/2026: "deixa isso automatico e 'sistema' as notificacoes do dp, pode deixar a foto
     // de perfil da pessoa que cobrou"): o lembrete com a logo, a cobrança com a foto de quem cobrou
     ...reinf.map(x => ({ chave: 'q' + x.id, id: x.id, tipo: 'cobrancas' as const, icone: (x.tipo === 'transmitida' ? 'checkCircle' : 'sino') as NomeIcone, titulo: x.linha1, completo: x.texto,
@@ -574,6 +576,26 @@ export function ListaDeNotificacoes({ vm, mural, podeMexer, lugarDosFiltros, hoj
                       {l.autor ? <><b>{l.autor.split(' ')[0]}</b> {l.acao}{l.objeto ? <> <b>{l.objeto}</b></> : null}{l.depois ? ' ' + l.depois : null}</> : <b>{l.titulo}</b>}
                     </button>
                     <span className="hint inbox-onde">{onde}</span>
+                    {l.checklist && (
+                      <ul className="inbox-checklist" aria-label="Checklist">
+                        {(inteiras.includes(l.chave + '|ck') ? l.checklist : l.checklist.slice(0, 6)).map(i => (
+                          <li key={i.nome} className={i.marcado ? 'feito' : i.marcado === false ? 'desfeito' : 'so-obs'}>
+                            <span className="inbox-check" aria-label={i.marcado ? 'Marcado' : i.marcado === false ? 'Desmarcado' : 'Observado'}>{i.marcado && <Icone nome="check" width={12} height={12} />}</span>
+                            <span className="inbox-check-texto">
+                              <span className="inbox-check-nome">{i.nome}</span>
+                              {i.obs ? <q className="inbox-check-obs">{i.obs}</q> : i.mudouObs ? <span className="hint"> · mudou a observação</span> : null}
+                            </span>
+                          </li>
+                        ))}
+                        {l.checklist.length > 6 && (
+                          <li className="inbox-feitos-mais">
+                            <button type="button" className="btn-link" onClick={() => setInteiras(x => (x.includes(l.chave + '|ck') ? x.filter(c => c !== l.chave + '|ck') : [...x, l.chave + '|ck']))}>
+                              {inteiras.includes(l.chave + '|ck') ? 'Ver menos' : 'e mais ' + (l.checklist.length - 6)}
+                            </button>
+                          </li>
+                        )}
+                      </ul>
+                    )}
                     {l.feitos && l.feitos.length > 0 && (
                       <ul className="inbox-feitos">
                         {(inteiras.includes(l.chave) ? l.feitos : l.feitos.slice(0, 3)).map(t => <li key={t}>{t.length > 120 && !inteiras.includes(l.chave) ? t.slice(0, 120) + '…' : t}</li>)}

@@ -12628,3 +12628,14 @@ html[data-animacoes=nenhuma] .minimum-m-aceso{animation:none !important;}
 .lt-cad-lado > .lt-nota-assoc .lt-nota-confirmar{flex:1;min-height:0;overflow:auto;}
 .lt-notas-grande-lista .lt-nota-confirmar{margin:-2px 0 4px;}
 .lt-notas-grande-item.confirmando{border-color:color-mix(in srgb,var(--warn) 55%,var(--border));}
+
+/* o checklist na notificação da tarefa (17/12/2026, só no dev): a conta com o check e a observação entre aspas */
+.inbox-checklist{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:var(--fs-13,13px);line-height:1.45;color:var(--ink);}
+.inbox-checklist li{display:flex;align-items:flex-start;gap:8px;}
+.inbox-check{flex:0 0 auto;width:16px;height:16px;margin-top:2px;border-radius:4px;border:1.5px solid var(--border-strong,var(--ink-muted));display:inline-flex;align-items:center;justify-content:center;}
+.inbox-checklist li.feito .inbox-check{background:var(--success,#2da44e);border-color:var(--success,#2da44e);color:#fff;}
+.inbox-checklist li.so-obs .inbox-check{visibility:hidden;}
+.inbox-checklist li.desfeito .inbox-check-nome{text-decoration:line-through;color:var(--ink-muted);}
+.inbox-check-texto{min-width:0;overflow-wrap:anywhere;}
+.inbox-check-obs{margin-left:6px;color:var(--ink-muted);font-style:italic;quotes:"“" "”";}
+.inbox-checklist .inbox-feitos-mais{padding-left:24px;}
