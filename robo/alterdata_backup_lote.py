@@ -156,9 +156,22 @@ def limpar():
             time.sleep(.3)
         except Exception:
             pass
-        t = apertar(w, ('Cancelar', 'Fechar'))
-        time.sleep(1)
-        print('DIAG: limpar: cliquei em ' + str(t) + '; a janela ' + ('continua aberta' if janelas(CLASSE) else 'fechou'), flush=True)
+        for nome_b in (('Cancelar',), ('Fechar',), ('Cancelar', 'Fechar')):
+            t = apertar(w, nome_b)
+            time.sleep(1)
+            print('DIAG: limpar: cliquei em ' + str(t) + '; a janela ' + ('continua aberta' if janelas(CLASSE) else 'fechou'), flush=True)
+            if not janelas(CLASSE):
+                break
+            try:
+                alterdata_processo.trazer_para_frente(w.handle)
+            except Exception:
+                pass
+        if janelas(CLASSE):
+            try:
+                w.close()   # o X da janela (a mensagem de fechar)
+                time.sleep(1)
+            except Exception:
+                pass
         for m in mensagens_abertas():   # a pergunta de cancelar: lida e anotada, a resposta é Não (o roteiro nunca responde Sim sozinho)
             nomes_m = [x for _, x in botoes(m)]
             print('DIAG: limpar: mensagem "' + texto_da_mensagem(m) + '" ' + str(nomes_m), flush=True)
@@ -362,18 +375,24 @@ try:
     grupo = [g for g in filhos(exp, 'TGroupBox', 'Lote')]
     antes_pesq = {w.handle for w in janelas('TPesquisaGeralView')}
     pesq = None
-    # o ponto que o Vitor clicou (470,374 na janela, em pixels da tela: foi gravado neste PC, sem escala)
     ri = exp.rectangle()
-    clique('ponto da pesquisa do lote (470,374 na janela)')
-    mouse.click(coords=(ri.left + 470, ri.top + 374))
-    pesq = esperar(lambda: [w for w in janelas('TPesquisaGeralView') if w.handle not in antes_pesq], 6)
-    if not pesq and grupo:
-        cand = [b for b in filhos(grupo[0]) if b.class_name() in BOTOES + ('TSpeedButton', 'TcxButton')]
-        cand.sort(key=lambda b: -b.rectangle().left)
-        for b in cand[:1]:
-            clique('botão da pesquisa do lote')
-            b.click_input()
-            pesq = esperar(lambda: [w for w in janelas('TPesquisaGeralView') if w.handle not in antes_pesq], 6)
+    for tentativa in (1, 2, 3):
+        # a lupa fica entre as duas caixas do grupo Lote (o código e o nome); sem achar, o ponto que o Vitor clicou (470,374 na
+        # janela, em pixels da tela: gravado neste PC, sem escala)
+        alvo = (ri.left + 470, ri.top + 374)
+        if grupo:
+            caixas = sorted([c for c in filhos(grupo[0], 'TEdit')], key=lambda c: c.rectangle().left)
+            if len(caixas) >= 2:
+                r1, r2 = caixas[0].rectangle(), caixas[1].rectangle()
+                if r1.right < r2.left:
+                    alvo = ((r1.right + r2.left) // 2, (r1.top + r1.bottom) // 2)
+        clique('lupa do lote (' + str(alvo[0] - ri.left) + ',' + str(alvo[1] - ri.top) + ' na janela), tentativa ' + str(tentativa))
+        para_frente(exp)
+        time.sleep(.4)
+        mouse.click(coords=alvo)
+        pesq = esperar(lambda: [w for w in janelas('TPesquisaGeralView') if w.handle not in antes_pesq], 5)
+        if pesq:
+            break
     if not pesq:
         falhar(com_tela('a pesquisa de lote não abriu', 'backup-pesquisa'))
     pesq = pesq[0]
@@ -459,6 +478,14 @@ try:
     if len(edits) < 2:
         falhar(com_tela('não achei os campos Local e Arquivo', 'backup-arquivo'))
     local, arq = edits[0], edits[1]
+    def habilitados():
+        try:
+            return local.is_enabled() and arq.is_enabled()
+        except Exception:
+            return False
+    esperar(habilitados, 10)
+    if not habilitados():
+        falhar(com_tela('os campos Local e Arquivo ficaram desabilitados', 'backup-desabilitado'))
     clique('Local: ' + PASTA)
     escrever(local, PASTA)
     local.type_keys('{TAB}', pause=0.05)
@@ -522,13 +549,13 @@ try:
             # pergunta (Sim/Não): nunca Sim (inclusive "o arquivo já existe, sobrescrever?")
             apertar(w, ('Não', 'Nao', 'No', 'Cancelar'))
             falhar('o Alterdata perguntou: "' + txt + '" (' + '/'.join(nomes_b) + '); respondi Não')
-        if os.path.exists(ARQUIVO) and os.path.getsize(ARQUIVO) > 0 and not janelas(CLASSE):
-            break
+        # o arquivo gravado e parado (o tamanho igual em duas olhadas): a exportação acabou; a janela do assistente pode ficar na
+        # última página (com o Fechar), o limpar abaixo fecha
         if os.path.exists(ARQUIVO) and os.path.getsize(ARQUIVO) > 0:
-            time.sleep(1.5)   # o Alterdata ainda fecha a janela
-            if os.path.exists(ARQUIVO):
-                if not janelas(CLASSE):
-                    break
+            tam = os.path.getsize(ARQUIVO)
+            time.sleep(2)
+            if os.path.exists(ARQUIVO) and os.path.getsize(ARQUIVO) == tam:
+                break
     if not (os.path.exists(ARQUIVO) and os.path.getsize(ARQUIVO) > 0):
         falhar(com_tela('o arquivo ' + ARQUIVO + ' não apareceu', 'backup-sem-arquivo'))
     limpar()

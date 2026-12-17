@@ -2,7 +2,8 @@
 import { ponto as p } from '@nads/core';
 import { useRetorno } from '@nads/ui';
 import { useState } from 'react';
-import { usePontoRepo } from '../../dados/repo';
+import type { LigacaoNoNads } from '../../dados/ponto';
+import { useAcesso, usePontoRepo } from '../../dados/repo';
 
 const doisDigitos = (n: number) => String(n).padStart(2, '0');
 export const hojeIso = (): string => { const d = new Date(); return d.getFullYear() + '-' + doisDigitos(d.getMonth() + 1) + '-' + doisDigitos(d.getDate()); };
@@ -42,7 +43,16 @@ export function usePonto() {
     exemplos: repo.exemplos, carregado: cadastro.carregado && banco.carregado, erro: cadastro.erro || banco.erro,
     nomeDe: (id: string) => cadastro.valor.funcionarios.find(f => f.id === id)?.nome || 'Nº ' + id,
     setorDe: (f: p.FuncionarioDoPonto) => cadastro.valor.setores.find(s => s.id === f.setor)?.nome || '',
-    salvarCadastro: (parte: Partial<p.CadastroDoPonto>, registro: string) => fazer(() => repo.salvarCadastro(parte, registro), 'Gravado.'),
+    salvarCadastro: (parte: Partial<p.CadastroDoPonto>, registro: string, nads?: LigacaoNoNads) => fazer(() => repo.salvarCadastro(parte, registro, nads), 'Gravado.'),
   };
 }
 export type VmDoPonto = ReturnType<typeof usePonto>;
+
+/** Os usuários do nads que podem bater o ponto pelo nads (os ativos da lista, Felipe e Gustavo.S, e quem já está ligado). */
+export function useEquipeDoPonto(ligado: string) {
+  const lista = useAcesso().equipe().lista.filter(u => (u.ativo && p.podeBaterPeloNads(u.nome)) || u.uid === ligado);
+  return {
+    opcoes: lista.map(u => ({ valor: u.uid, rotulo: [u.nome, u.sobrenome].filter(Boolean).join(' ') || u.email })),
+    nomeDe: (uid: string) => lista.find(u => u.uid === uid)?.nome || uid,
+  };
+}

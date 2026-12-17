@@ -30,9 +30,12 @@ export function useFolha() {
   const livre = DATA.test(de) && DATA.test(ate) && de <= ate && p.diasEntre(de, ate) <= 92;
   const periodo: p.PeriodoDoPonto = livre ? { inicio: de, fim: ate } : { inicio: mes + '-01', fim: p.ultimoDiaDoMes(mes) };
   const lidos = new Map(vm.carregado ? p.mesesDoPeriodo(periodo).map(m => [m, repo.mes(m)] as const) : []);
-  const carregado = vm.carregado && [...lidos.values()].every(m => m.carregado);
+  // as batidas de quem bate pelo nads (17/12/2026, meio período) entram como se viessem do relógio
+  const doNads = vm.carregado ? p.mesesDoPeriodo(periodo).map(m => repo.doNads(m, cadastro.funcionarios)) : [];
+  const carregado = vm.carregado && [...lidos.values(), ...doNads].every(m => m.carregado);
   useCarregando(!carregado);
-  const doMes = (m: string) => lidos.get(m)?.valor;
+  const juntos = p.juntarBatidasDoNads(Object.fromEntries([...lidos].map(([m, l]) => [m, l.valor])), cadastro, doNads.flatMap(l => l.valor));
+  const doMes = (m: string) => juntos[m];
   const mudar = (novos: Record<string, string>) => setParams(antes => {
     const r = new URLSearchParams(antes);
     for (const [k, v] of Object.entries(novos)) if (v) r.set(k, v); else r.delete(k);
@@ -68,7 +71,7 @@ export function useFolha() {
   const livres = (d: p.DiaDaFolha, extra: boolean) => d.itens.filter(i => (i.tipo === 'extra') === extra && !doItem(d, i));
 
   return {
-    ...vm, carregado, erroDoMes: [...lidos.values()].find(m => m.erro)?.erro || '',
+    ...vm, carregado, erroDoMes: [...lidos.values(), ...doNads].find(m => m.erro)?.erro || '',
     mes, periodo, livre, doMes, folhas, todas, folha, dia, setor, setSetor, ver, setVer, busca, setBusca, daJanela, diaVisto, doDia, aVer, dias, futuros, comFuturos, setComFuturos, doItem, livres,
     mudarMes: (m: string) => mudar({ mes: m, de: '', ate: '' }),
     mudarDia: (d: string) => { setDiaEscolhido(d); if (!p.noPeriodo(d, periodo)) mudar({ mes: d.slice(0, 7), de: '', ate: '' }); },
