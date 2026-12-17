@@ -101,3 +101,46 @@ export function quandoOCertificadoVence(diasAteVencer: number): string {
   if (diasAteVencer === -1) return 'venceu ontem';
   return 'venceu há ' + dias(-diasAteVencer);
 }
+
+/** Uma conta (ou item) do checklist mexida na leva: marcada, desmarcada ou só observada, e a observação que ficou. */
+export interface ItemDoChecklistNaNotificacao { nome: string; marcado: boolean | null; obs: string; mudouObs: boolean }
+
+const DO_CHECKLIST: readonly { re: RegExp; marca?: boolean; obs?: boolean; mudou?: boolean }[] = [
+  { re: /^Marcou como feita: (.+)$/, marca: true },
+  { re: /^Desmarcou: (.+)$/, marca: false },
+  { re: /^Observou em (.+?): (.+)$/, obs: true },
+  { re: /^Mudou a observação de (.+)$/, mudou: true },
+  { re: /^Marcou (.+)$/, marca: true },
+  { re: /^Desmarcou (.+)$/, marca: false },
+];
+
+/**
+ * O checklist da leva (Vitor, 17/12/2026: "Consegue fazer algo de checklist nessa parte de marcou? E ao invés de observou, colocar
+ * entre aspas no check que ela observou?"): cada conta numa linha só, com o check (o estado mais novo) e a observação entre aspas,
+ * na ordem em que apareceram pela primeira vez. linhas: os textos do histórico que viraram item (o resto continua como estava).
+ * Os textos vêm do mais novo para o mais velho, como em atualizacoesDasTarefas.
+ */
+export function checklistDaAtualizacao(textos: readonly string[]): { itens: ItemDoChecklistNaNotificacao[]; linhas: Set<string> } {
+  const porNome = new Map<string, ItemDoChecklistNaNotificacao>();
+  const linhas = new Set<string>();
+  // do mais velho para o mais novo: o último que mexeu decide o check e a observação
+  for (const texto of [...textos].reverse()) {
+    if (/ na tarefa em conjunto$/.test(texto)) continue;
+    const r = DO_CHECKLIST.find(x => x.re.test(texto));
+    if (!r) continue;
+    const m = texto.match(r.re)!;
+    const nome = m[1].trim();
+    const item = porNome.get(nome) || { nome, marcado: null, obs: '', mudouObs: false };
+    if (r.marca !== undefined) item.marcado = r.marca;
+    if (r.obs) { item.obs = m[2].replace(/\s+/g, ' ').trim(); item.mudouObs = false; }
+    if (r.mudou && !item.obs) item.mudouObs = true;
+    porNome.set(nome, item);
+    linhas.add(texto);
+  }
+  return { itens: [...porNome.values()], linhas };
+}
+
+/** O checklist em texto, para a 2ª linha do popup: "✓ 16601 Veiculos · 21201 Pro-Labore “do mes 11”". */
+export function checklistEmTexto(itens: readonly ItemDoChecklistNaNotificacao[]): string {
+  return itens.map(i => (i.marcado ? '✓ ' : i.marcado === false ? '✗ ' : '') + i.nome + (i.obs ? ' “' + i.obs + '”' : '')).join(' · ');
+}

@@ -249,6 +249,11 @@ function delegadasPorPessoaDeExemplo(agora: Date, eu: Pessoa): TarefaDelegada[] 
       pareceres: [{ por: eu.nome, em: ha(100), texto: d.TEXTO_DA_COBRANCA, tipo: 'cobranca' }, { por: carla.nome, em: ha(99), texto: 'Já pego.', tipo: 'adiamento', minutos: 5 }],
       historico: [...criada(carla, 120), mov(carla, 110, 'Iniciou a tarefa'), mov(carla, 70, 'Concluiu a tarefa')] }),
     t(37, { titulo: 'Revisar o contrato de prestação de serviços', clientes: [], prioridade: 'normal', prazo: '', status: 'pendente', responsavel: carla, criadaEm: ha(2), atualizadaEm: ha(2), historico: criada(carla, 2) }),
+    // o checklist do balancete marcado e observado (17/12/2026): a notificação mostra as contas com o check e a observação entre aspas
+    t(38, { titulo: 'Revisão do mês 10', clientes: [omega], prioridade: 'normal', prazo: dia(1), status: 'andamento', responsavel: carla, criadaEm: ha(30), visualizadaEm: ha(29), atualizadaEm: ha(0.5),
+      historico: [...criada(carla, 30), mov(carla, 28, 'Iniciou a tarefa'), mov(carla, 0.9, 'Marcou 16601 Veiculos'), mov(carla, 0.9, 'Marcou 17004 Depreciacao Acumulada - Veiculos'),
+        mov(carla, 0.8, 'Observou em 23103 Emprestimos de Terceiros: Todos os valores são transferências para o sócio. (EXEMPLO)'), mov(carla, 0.6, 'Marcou 21201 Pro-Labore a Pagar'),
+        mov(carla, 0.5, 'Observou em 21201 Pro-Labore a Pagar: esse saldo credor que ainda ficou é do mes 11')] }),
     // a tarefa em conjunto (08/12/2026): uma que eu criei e marquei a Carla; e duas em que só me marcaram para ver (aberta e concluída)
     t(50, { titulo: 'Preparar a reunião de fechamento do ano', clientes: [sigma],
       descricao: 'A pauta e os números do ano para a reunião. (EXEMPLO)\n- [x] Montar a pauta @{' + bruno.uid + '}\n- [ ] Levantar o faturamento do ano @{' + carla.uid + '}\n- [ ] Reservar a sala e mandar o convite @{' + eu.uid + '}\n- [ ] Imprimir o balancete', prioridade: 'alta', prazo: dia(3), status: 'pendente', responsavel: bruno, participantes: [carla], criadaEm: ha(3), atualizadaEm: ha(3),

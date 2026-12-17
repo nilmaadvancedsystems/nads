@@ -62,6 +62,12 @@ export const FILTROS_POR_ABA: Record<AbaDoInicio, Filtro[]> = {
   ],
 };
 const PLACEHOLDER: Record<AbaDoInicio, string> = { painel: 'Buscar nas tarefas', tarefas: 'Buscar nas tarefas', documentos: 'Buscar nos documentos', notificacoes: 'Buscar nas notificações' };
+/** o verbo da leva que é só checklist: "marcou 3 itens de", "desmarcou um item de", "comentou 2 itens de" */
+function acaoDoChecklist(l: readonly { marcado: boolean | null }[]): string {
+  const n = (x: number, um: string) => (x === 1 ? um + ' um item de' : um + ' ' + x + ' itens de');
+  const marcou = l.filter(i => i.marcado).length, desmarcou = l.filter(i => i.marcado === false).length;
+  return marcou ? n(marcou, 'marcou') : desmarcou ? n(desmarcou, 'desmarcou') : n(l.length, 'comentou');
+}
 /** as cobranças da mesma tarefa numa linha só (a mais nova fica; a lista já vem da mais nova para a mais velha) */
 function juntarCobrancas<T extends { tarefa: string; icone: string; acao: string; linha2?: string; vezes: number }>(l: readonly T[]): T[] {
   const fora: T[] = [];
@@ -334,6 +340,7 @@ export function useInicioNovo() {
   // mexeram de novo, volta como não lida
   const atualizacoesLigadas = useNovidade('atualizacao-da-tarefa');
   const comNovas = useNovidade('sino-da-caixa');
+  const checklistNaNotificacao = useNovidade('checklist-na-notificacao');
   const atualizacoes = (atualizacoesLigadas ? d.atualizacoesDasTarefas(todas, uid, op.nome, agoraIso.toISOString(), comNovas) : [])
     .filter(x => aba !== 'notificacoes' || (!filtros.length && (!q || (x.tarefa.titulo + ' ' + x.por + ' ' + x.textos.join(' ')).toLowerCase().includes(q))))
     .map(x => {
@@ -342,10 +349,19 @@ export function useInicioNovo() {
       const nova = comNovas && x.textos.includes('Criou a tarefa');
       const f = nova ? { acao: x.tarefa.responsavel.uid === uid ? 'te passou' : 'marcou você em', depois: '', outros: [] as string[], detalhe: x.tarefa.descricao.split('\n')[0] }
         : claras ? tarefas.notificacao.fraseDaAtualizacao(x.textos, x.tarefa.pareceres, x.por) : null;
+      // o checklist (só no dev, 17/12/2026): as contas marcadas com o check e a observação entre aspas, no lugar das linhas
+      // "Marcou…" e "Observou em…"; se o verbo da frase veio do checklist, o detalhe (os nomes) não se repete embaixo
+      const ck = checklistNaNotificacao && !nova ? tarefas.notificacao.checklistDaAtualizacao(x.textos) : null;
+      const checklist = ck?.itens.length ? ck.itens : undefined;
+      const semChecklist = (l: readonly string[]) => (checklist ? l.filter(y => !ck!.linhas.has(y)) : [...l]);
+      const verboDoChecklist = !!checklist && !!f && x.textos.filter(y => !f.outros.includes(y)).every(y => ck!.linhas.has(y));
+      const detalhe = verboDoChecklist ? '' : f?.detalhe || '';
+      const feitos = semChecklist(f ? f.outros : x.textos);
       return {
       id: x.tarefa.id + '|atualizacao|' + x.em, tarefa: x.tarefa.id, por: x.por, titulo: x.tarefa.titulo, textos: x.textos,
-      acao: f ? f.acao : 'atualizou', depois: f?.depois || '', feitos: f ? f.outros : x.textos, detalhe: f?.detalhe || '',
-      linha2: f ? [f.detalhe, ...f.outros].filter(Boolean).join(' · ') || ondeEQuando(x.tarefa) : undefined,
+      // o verbo pelo checklist: "marcou 3 itens de" (as observações vão entre aspas na lista); só observou, "comentou 2 itens de"
+      acao: verboDoChecklist && checklist ? acaoDoChecklist(checklist) : f ? f.acao : 'atualizou', depois: f?.depois || '', feitos, detalhe, checklist,
+      linha2: f || checklist ? [checklist ? tarefas.notificacao.checklistEmTexto(checklist) : '', detalhe, ...feitos].filter(Boolean).join(' · ') || ondeEQuando(x.tarefa) : undefined,
       curto: primeiro(x.por) + ' ' + (f ? f.acao + ' ' + x.tarefa.titulo + (f.depois ? ' ' + f.depois : '') : 'atualizou ' + x.tarefa.titulo),
       texto: x.por + ' atualizou a tarefa ' + x.tarefa.titulo + ': ' + x.textos.join(' · '),
       quando: dataHora(x.em), em: x.em, pessoa: x.pessoa ? comFoto(x.pessoa) : null,

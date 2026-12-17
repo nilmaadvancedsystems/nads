@@ -75,10 +75,19 @@ export function useLancamentosLcdpr() {
   const revisar = lancs.filter(l => l.revisar).length;
   const valor = lancs.reduce((t, l) => t + (Number(l.valor) || 0), 0);
   // (10/12/2026, "o lcdpr trava toda vez que abro ele") a lista, as contas e as linhas só se refazem quando o que entra nelas muda
-  const visiveis = useMemo(() => lcdpr.lancamentosVisiveis(lancs, { busca: s.busca, soRevisar: s.soRevisar }), [lancs, s.busca, s.soRevisar]);
+  const visiveis = useMemo(() => lcdpr.lancamentosVisiveis(lancs, { busca: s.busca, soRevisar: s.soRevisar, contas: s.contas }), [lancs, s.busca, s.soRevisar, s.contas]);
   const contas = useMemo(() => lcdpr.contasDePagamento(r.config), [r.config]);
   const categorias = useMemo(() => r.config.categorias.map(c => c.nome), [r.config]);
   const opcoesDeConta = useMemo(() => contas.map(c => ({ valor: c.codigo, rotulo: c.codigo + ' — ' + c.nome })), [contas]);
+  // o filtro por banco: as contas que aparecem nos lançamentos abertos, com quantos e quanto (as de pagamento primeiro, na ordem delas)
+  const bancos = useMemo(() => {
+    const por = new Map<string, { quantos: number; valor: number }>();
+    for (const l of lancs) { const k = l.contaCred || ''; const x = por.get(k) || { quantos: 0, valor: 0 }; x.quantos++; x.valor += Number(l.valor) || 0; por.set(k, x); }
+    const ordem = (k: string) => { const i = contas.findIndex(c => c.codigo === k); return i < 0 ? (k ? contas.length : contas.length + 1) : i; };
+    return [...por.entries()].sort((a, b) => ordem(a[0]) - ordem(b[0]) || a[0].localeCompare(b[0])).map(([k, x]) => ({
+      valor: k, rotulo: k ? (opcoesDeConta.find(c => c.valor === k)?.rotulo || k) : 'Sem conta', quantos: x.quantos, soma: formatos.reais(x.valor),
+    }));
+  }, [lancs, contas, opcoesDeConta]);
   const padrao = r.config.config.contaCredoraPadrao;
   const varios = s.meses.length > 1;
   // a situação: a de cada mês e a de todos juntos (baixada só quando todos os meses com lançamento foram baixados)
@@ -233,6 +242,11 @@ export function useLancamentosLcdpr() {
     busca: s.busca, soRevisar: s.soRevisar,
     setBusca: (v: string) => mudarTela(x => ({ ...x, busca: v })),
     alternarRevisar: () => mudarTela(x => ({ ...x, soRevisar: !x.soRevisar })),
+    /** o filtro por banco (multisseleção): as contas dos lançamentos abertos, as marcadas e o marcar/desmarcar */
+    bancos: bancos.map(b => ({ ...b, marcado: s.contas.has(b.valor) })),
+    bancosMarcados: s.contas.size,
+    alternarBanco: (conta: string) => mudarTela(x => { const n = new Set(x.contas); if (n.has(conta)) n.delete(conta); else n.add(conta); return { ...x, contas: n }; }),
+    todosOsBancos: () => mudarTela(x => ({ ...x, contas: new Set() })),
     categorias,
     /** as contas de pagamento (o Caixa e os bancos), para a coluna Conta e o "Pagar com" da seleção */
     contas: opcoesDeConta,
@@ -389,11 +403,11 @@ export function useLancamentosLcdpr() {
     todosVisiveisMarcados: visiveis.length > 0 && visiveis.every(l => s.selecionados.has(l.id)),
     alternar: (id: number) => mudarTela(x => { const n = new Set(x.selecionados); if (n.has(id)) n.delete(id); else n.add(id); return { ...x, selecionados: n }; }),
     marcarVisiveis: (marcar: boolean) => {
-      const ids = lcdpr.lancamentosVisiveis(lerSessao().lancamentos, { busca: s.busca, soRevisar: s.soRevisar }).map(l => l.id);
+      const ids = lcdpr.lancamentosVisiveis(lerSessao().lancamentos, { busca: s.busca, soRevisar: s.soRevisar, contas: s.contas }).map(l => l.id);
       mudarTela(x => { const n = new Set(x.selecionados); for (const i of ids) { if (marcar) n.add(i); else n.delete(i); } return { ...x, selecionados: n }; });
     },
     marcarRevisar: () => {
-      const ids = lcdpr.lancamentosVisiveis(lerSessao().lancamentos, { busca: s.busca, soRevisar: s.soRevisar }).filter(l => l.revisar).map(l => l.id);
+      const ids = lcdpr.lancamentosVisiveis(lerSessao().lancamentos, { busca: s.busca, soRevisar: s.soRevisar, contas: s.contas }).filter(l => l.revisar).map(l => l.id);
       mudarTela(x => ({ ...x, selecionados: new Set([...x.selecionados, ...ids]) }));
     },
     limparSelecao: () => mudarTela(x => ({ ...x, selecionados: new Set() })),

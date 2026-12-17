@@ -3,6 +3,7 @@
 // salário e das finanças de cada pessoa e o controle das comissões, resumido para o Financeiro pagar.
 // Só a lógica (sem tela e sem banco). Por enquanto só o Vitor usa; os outros veem o botão e a tela "em desenvolvimento".
 import { rotuloDoVinculo, type ContaAPagar, type TipoDoVinculo } from '../financeiro/contasPagar';
+import type { ContaDoPlano, LancamentoDeCaixa } from '../financeiro/index';
 
 /** Quem já usa a Carteira (12/11/2026: "deixe essa nova função apenas para o Vítor disponível"): pelo primeiro nome. */
 export const LIBERADA_PARA: readonly string[] = ['vitor'];
@@ -373,6 +374,8 @@ export interface PagamentoNaCarteira {
   valorPago: number | null;
   /** os comprovantes anexados na conta (o boleto não aparece para a pessoa) */
   comprovantes: { id: string; nome: string; tamanho: number }[];
+  /** paga pelo Caixa do Financeiro (a saída lançada no Caixa; 17/12/2026): é a baixa do salário, sem precisar de comprovante */
+  peloCaixa: boolean;
 }
 
 /** As contas ligadas à pessoa, do vencimento mais novo para o mais velho. */
@@ -382,6 +385,7 @@ export function pagamentosDaCarteira(contas: readonly ContaAPagar[], uid: string
     competencia: c.vencimento.slice(0, 7), vencimento: c.vencimento, valor: c.valor,
     pago: !!c.pagamento, pagoEm: c.pagamento?.data ?? null, valorPago: c.pagamento?.valorPago ?? null,
     comprovantes: c.anexos.filter(a => a.tipo === 'comprovante').map(a => ({ id: a.id, nome: a.nome, tamanho: a.tamanho })),
+    peloCaixa: !!c.pagamento?.lancamentoId,
   })).sort((a, b) => b.vencimento.localeCompare(a.vencimento));
 }
 
@@ -392,6 +396,117 @@ export function recebidoNoMes(pags: readonly PagamentoNaCarteira[], competencia:
     recebido: soma(doMes.filter(p => p.pago).map(p => p.valorPago ?? p.valor)),
     aReceber: soma(doMes.filter(p => !p.pago).map(p => p.valor)),
   };
+}
+
+// ── a baixa do holerite (17/12/2026) ────────────────────────────────────────
+
+export interface BaixaDoSalario {
+  pago: boolean;
+  /** o que deu a baixa: o comprovante (da Carteira ou da conta do salário) ou o pagamento pelo Caixa */
+  como: 'comprovante' | 'caixa' | null;
+  /** AAAA-MM-DD, quando se sabe */
+  pagoEm: string | null;
+  /** o comprovante que a pessoa abre: o documento da Carteira ou o anexo da conta do salário */
+  doc: DocumentoDaCarteira | null;
+  anexo: { contaId: string; id: string; nome: string } | null;
+  /** as contas de salário que são a baixa (na tela, ficam dentro da linha do holerite) */
+  contas: string[];
+}
+
+/**
+ * O holerite entra a receber (Vitor, 17/12/2026: "holerite entra a receber e vc paga com o comprovante") e a baixa é o comprovante
+ * de pagamento do mês (o que o Financeiro sobe na Carteira, ou o anexado na conta do salário) ou a conta do salário paga pelo Caixa
+ * ("ele marca como pago no caixa"). docsDoMes: os documentos do mês da pessoa; pagsDoMes: as contas dela que vencem ou foram pagas no mês.
+ */
+export function baixaDoSalario(docsDoMes: readonly DocumentoDaCarteira[], pagsDoMes: readonly PagamentoNaCarteira[]): BaixaDoSalario {
+  const salarios = pagsDoMes.filter(p => p.tipo === 'salario');
+  const contas = salarios.map(p => p.id);
+  const doc = docsDoMes.filter(d => d.tipo === 'comprovante').sort((a, b) => a.enviadoEm.localeCompare(b.enviadoEm))[0] ?? null;
+  const comAnexo = salarios.find(p => p.comprovantes.length > 0) ?? null;
+  const anexo = comAnexo ? { contaId: comAnexo.id, id: comAnexo.comprovantes[0].id, nome: comAnexo.comprovantes[0].nome } : null;
+  if (doc) return { pago: true, como: 'comprovante', pagoEm: doc.enviadoEm.slice(0, 10) || null, doc, anexo, contas };
+  const caixa = salarios.find(p => p.pago && p.peloCaixa);
+  if (caixa) return { pago: true, como: 'caixa', pagoEm: caixa.pagoEm, doc: null, anexo, contas };
+  if (comAnexo && comAnexo.pago) return { pago: true, como: 'comprovante', pagoEm: comAnexo.pagoEm, doc: null, anexo, contas };
+  return { pago: false, como: null, pagoEm: null, doc: null, anexo, contas };
+}
+
+// ── os salários já pagos no Caixa do Financeiro (17/12/2026) ────────────────
+
+/** A conta do plano dos salários: a de despesa, que recebe lançamento, com "salário" no nome (a "Salários" primeiro). */
+export function contaDosSalarios(plano: readonly ContaDoPlano[]): ContaDoPlano | null {
+  const boas = plano.filter(c => c.ativo && c.movimentavel && c.tipo === 'DESPESA' && /sal[aá]rio/i.test(c.descricao) && !/13|f[eé]rias|pro.?labore|fgts|inss/i.test(c.descricao));
+  return boas.sort((a, b) => a.descricao.length - b.descricao.length || a.codigo.localeCompare(b.codigo, 'pt-BR', { numeric: true }))[0] ?? null;
+}
+
+const mesBarraAno = (c: string) => c.slice(5, 7) + '/' + c.slice(0, 4);
+/** "PAG SALÁRIO FULANO 11/2026": a saída do salário no Caixa */
+export const descricaoDoSalario = (nome: string, competencia: string) => ['PAG SALÁRIO', (nome || 'FUNCIONÁRIO').trim().toUpperCase(), competencia ? mesBarraAno(competencia) : ''].filter(Boolean).join(' ');
+
+export interface SalarioParaOCaixa {
+  /** o id fixo da saída no Caixa (o mesmo salário não entra duas vezes): salario-conta-<id> ou salario-doc-<id do comprovante> */
+  id: string;
+  uid: string;
+  nome: string;
+  /** o mês do salário, AAAA-MM */
+  competencia: string;
+  /** o dia que sai do Caixa, AAAA-MM-DD (o do pagamento; sem ele, o dia em que o comprovante subiu) */
+  data: string;
+  valor: number;
+  /** a conta do salário paga, sem a saída no Caixa (ganha o lancamentoId) */
+  contaId?: string;
+  /** a conta contábil da conta a pagar (vazia: a dos salários) */
+  conta?: string;
+  /** de onde veio, para a observação no Caixa */
+  origem: string;
+  /** um lançamento do Caixa que pode já ser este (saída do mesmo valor no mesmo mês): fica desmarcado */
+  parecido: LancamentoDeCaixa | null;
+}
+
+const mesmoValor = (a: number, b: number) => Math.round(a * 100) === Math.round(b * 100);
+
+/**
+ * Os salários que já foram pagos e ainda não estão no Caixa (Vitor, 17/12/2026: "vc mesmo cria o lançamento replicando os salários
+ * pagos com o caixa"): as contas de salário pagas sem a saída no Caixa e, de quem não tem conta de salário no mês, cada comprovante
+ * de pagamento que o Financeiro subiu na Carteira (o valor do comprovante; sem ele, o do holerite do mês). O que já tem a saída (pelo
+ * id fixo) fica de fora; a saída parecida (o mesmo valor no mesmo mês) vem junto, para conferir.
+ */
+export function salariosParaOCaixa(contas: readonly ContaAPagar[], docs: readonly DocumentoDaCarteira[], caixa: readonly LancamentoDeCaixa[]): SalarioParaOCaixa[] {
+  const noCaixa = new Set(caixa.map(l => l.id));
+  const itens: SalarioParaOCaixa[] = [];
+  const salarios = contas.filter(c => c.funcionario?.tipo === 'salario');
+  for (const c of salarios) {
+    const p = c.pagamento;
+    if (!p || p.lancamentoId || !(p.valorPago > 0)) continue;
+    const id = 'salario-conta-' + c.id;
+    if (noCaixa.has(id)) continue;
+    itens.push({ id, uid: c.funcionario!.uid, nome: c.funcionario!.nome, competencia: c.vencimento.slice(0, 7), data: p.data, valor: p.valorPago, contaId: c.id, conta: c.conta, origem: 'Contas a pagar, ID ' + c.numero, parecido: null });
+  }
+  // quem tem conta de salário no mês (vencendo ou paga nele) fica pela conta
+  const temConta = (uid: string, competencia: string) => salarios.some(c => c.funcionario!.uid === uid && (c.vencimento.startsWith(competencia) || (c.pagamento?.data || '').startsWith(competencia)));
+  for (const d of docs.filter(x => x.tipo === 'comprovante').sort((a, b) => a.enviadoEm.localeCompare(b.enviadoEm))) {
+    if (temConta(d.uid, d.competencia)) continue;
+    const id = 'salario-doc-' + d.id;
+    if (noCaixa.has(id)) continue;
+    const holerites = docs.filter(x => x.tipo === 'holerite' && x.uid === d.uid && x.competencia === d.competencia && x.valor != null);
+    const comprovantes = docs.filter(x => x.tipo === 'comprovante' && x.uid === d.uid && x.competencia === d.competencia);
+    const valor = d.valor ?? (holerites.length === 1 && comprovantes.length === 1 ? holerites[0].valor : null);
+    if (!valor || !(valor > 0)) continue;
+    itens.push({ id, uid: d.uid, nome: d.nome, competencia: d.competencia, data: d.enviadoEm.slice(0, 10), valor, origem: 'Ihul!, comprovante ' + d.arquivo, parecido: null });
+  }
+  // a saída parecida (o mesmo valor no mesmo mês), uma para cada: primeiro a que tem o nome da pessoa, depois qualquer uma
+  const usados = new Set<string>();
+  const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  const candidatas = (x: SalarioParaOCaixa) => caixa.filter(l => l.tipo === 'S' && !usados.has(l.id) && l.data.slice(0, 7) === x.data.slice(0, 7) && mesmoValor(l.valor, x.valor));
+  for (const comNome of [true, false]) {
+    for (const x of itens) {
+      if (x.parecido) continue;
+      const primeiro = semAcento(x.nome.trim().split(/\s+/)[0] || '');
+      const l = candidatas(x).find(c => !comNome || (!!primeiro && semAcento(c.descricao).includes(primeiro)));
+      if (l) { x.parecido = l; usados.add(l.id); }
+    }
+  }
+  return itens.sort((a, b) => a.competencia.localeCompare(b.competencia) || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
 // os Insumos (12/11/2026): impressões, pastas, envelopes e caixas de cada pessoa, por cliente

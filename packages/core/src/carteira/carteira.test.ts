@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ContaAPagar } from '../financeiro/contasPagar';
 import {
   avisosDaComissao, comValorParaAPessoa, conferirComissao, descricaoDaComissao, quantidadeDaComissao, valorDoServico, conferirDataDaPessoa, pessoaPodeMexer, conferirLancamento, conferirServicos, esperandoCalculo, percentualDoServico, mesDoPagamento, novoServico, servicosPadrao, valorDaComissao, historico, liberadaPara, pagamentosDaCarteira, recebidoNoMes, resumoDasFinancas,
-  resumoParaPagar, salarioDoMes, totaisDasComissoes, ultimosMeses, type Comissao, type DocumentoDaCarteira, type Lancamento,
+  resumoParaPagar, salarioDoMes, totaisDasComissoes, ultimosMeses, baixaDoSalario, contaDosSalarios, descricaoDoSalario, salariosParaOCaixa, type Comissao, type DocumentoDaCarteira, type Lancamento,
 } from '.';
 
 const comissao = (id: string, uid: string, valor: number, situacao: Comissao['situacao'], competencia = '2026-11'): Comissao => ({
@@ -155,5 +155,51 @@ describe('os avisos da comissão a pagar (auditoria de segurança, 24/11/2026)',
   it('a escondida e a já decidida não entram', () => {
     expect(avisosDaComissao(base({ valor: 999999, oculta: true }), servicos)).toEqual([]);
     expect(avisosDaComissao(base({ valor: 999999, situacao: 'paga' }), servicos)).toEqual([]);
+  });
+});
+
+describe('o holerite a receber e a baixa (17/12/2026)', () => {
+  const doc2 = (id: string, tipo: DocumentoDaCarteira['tipo'], competencia: string, valor: number | null, enviadoEm = competencia + '-17T12:00:00Z', uid = 'v'): DocumentoDaCarteira => ({
+    id, uid, nome: uid === 'v' ? 'Vitor' : 'Clara', tipo, competencia, valor, arquivo: id + '.pdf', tamanho: 1, partes: 1, enviadoEm, enviadoPor: 'Nilma',
+  });
+  const conta = (id: string, vencimento: string, pago: false | { caixa?: boolean; comprovante?: boolean }, uid = 'v'): ContaAPagar => ({
+    id, numero: Number(id.replace(/\D/g, '')) || 1, fornecedorId: 'f', documento: '', emissao: vencimento, vencimento, valor: 1142, lancadoEm: '', lancadoPor: '',
+    funcionario: { uid, nome: uid === 'v' ? 'Vitor' : 'Clara', tipo: 'salario' },
+    ...(pago ? { pagamento: { data: vencimento, valorPago: 1142, juros: 0, desconto: 0, por: 'Nilma', em: '', ...(pago.caixa ? { lancamentoId: 'l' + id } : {}) } } : {}),
+    anexos: pago && pago.comprovante ? [{ id: 'a' + id, tipo: 'comprovante', nome: 'pix.pdf', tamanho: 1, partes: 1, enviadoEm: '', enviadoPor: '' }] : [],
+  });
+  it('sem comprovante e sem Caixa, o holerite fica a receber', () => {
+    expect(baixaDoSalario([doc2('h', 'holerite', '2026-12', 1142)], []).pago).toBe(false);
+    // a conta do salário só marcada como paga (sem comprovante, sem o Caixa) não dá a baixa
+    expect(baixaDoSalario([doc2('h', 'holerite', '2026-12', 1142)], pagamentosDaCarteira([conta('1', '2026-12-17', {})], 'v')).pago).toBe(false);
+  });
+  it('o comprovante da Carteira, o anexado na conta ou o pagamento pelo Caixa dão a baixa', () => {
+    const h = doc2('h', 'holerite', '2026-12', 1142);
+    expect(baixaDoSalario([h, doc2('c', 'comprovante', '2026-12', null)], [])).toMatchObject({ pago: true, como: 'comprovante', pagoEm: '2026-12-17' });
+    expect(baixaDoSalario([h], pagamentosDaCarteira([conta('1', '2026-12-05', { comprovante: true })], 'v'))).toMatchObject({ pago: true, como: 'comprovante', anexo: { contaId: '1' } });
+    expect(baixaDoSalario([h], pagamentosDaCarteira([conta('1', '2026-12-05', { caixa: true })], 'v'))).toMatchObject({ pago: true, como: 'caixa', pagoEm: '2026-12-05' });
+  });
+  it('a conta dos salários do plano: a de despesa com salário no nome, fora 13º e férias', () => {
+    const c = (id: string, descricao: string, tipo: 'DESPESA' | 'ATIVO' = 'DESPESA') => ({ id, codigo: '5.1.' + id, descricao, tipo, nivel: 3, pai: null, ativo: true, movimentavel: true });
+    expect(contaDosSalarios([c('1', '13º salário'), c('2', 'Salários e ordenados'), c('3', 'Salários'), c('4', 'Salário a pagar', 'ATIVO')])?.id).toBe('3');
+    expect(contaDosSalarios([c('1', 'Aluguel')])).toBeNull();
+    expect(descricaoDoSalario('Felipe Souza', '2026-11')).toBe('PAG SALÁRIO FELIPE SOUZA 11/2026');
+  });
+  it('os salários pagos que faltam no Caixa: as contas pagas sem a saída e os comprovantes de quem não tem conta, sem repetir', () => {
+    const contas = [conta('1', '2026-11-05', {}), conta('2', '2026-12-05', { caixa: true }), conta('3', '2026-12-05', false), conta('4', '2026-11-30', {}, 'c')];
+    const docs = [
+      doc2('hv', 'holerite', '2026-11', 1142), doc2('cv', 'comprovante', '2026-11', null), // o Vitor tem a conta de novembro: fica pela conta
+      doc2('hc', 'holerite', '2026-12', 1500, undefined, 'c'), doc2('cc', 'comprovante', '2026-12', null, '2026-12-17T12:00:00Z', 'c'), // a Clara, sem conta em dezembro: o comprovante, com o valor do holerite
+      doc2('hs', 'holerite', '2026-12', 900, undefined, 'v'), // o Vitor em dezembro: a conta 2 já está no Caixa e o holerite sem comprovante não entra
+    ];
+    const caixa = [{ id: 'x', data: '2026-11-30', descricao: 'SALARIO CLARA', valor: 1142, tipo: 'S' as const, origem: 'nads' as const, criadoEm: '', criadoPor: '' }];
+    const l = salariosParaOCaixa(contas, docs, caixa);
+    expect(l.map(x => [x.id, x.nome, x.competencia, x.data, x.valor, x.parecido?.id ?? null])).toEqual([
+      ['salario-conta-4', 'Clara', '2026-11', '2026-11-30', 1142, 'x'],
+      ['salario-conta-1', 'Vitor', '2026-11', '2026-11-05', 1142, null],
+      ['salario-doc-cc', 'Clara', '2026-12', '2026-12-17', 1500, null],
+    ]);
+    // o que já entrou (pelo id fixo) não volta
+    expect(salariosParaOCaixa(contas, docs, [...caixa, { ...caixa[0], id: 'salario-doc-cc' }]).map(x => x.id)).not.toContain('salario-doc-cc');
   });
 });

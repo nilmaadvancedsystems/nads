@@ -156,6 +156,9 @@ export const NOVIDADES = {
   /** as notificações dizem o que a pessoa fez de verdade ("Clara iniciou ATUALIZAÇÃO NADS", "Savio publicou o aviso…", o certificado
    *  com a empresa) e as repetidas do mesmo assunto ficam juntas (Vitor, 14/12/2026: "comunicar melhor nessas notificacoes"): só no dev */
   'notificacoes-claras': { desde: '14/12/2026', aprovada: false },
+  /** na atualização da tarefa, o que a pessoa marcou no checklist vira uma lista com o check, e a observação vai entre aspas na conta
+   *  (Vitor, 17/12/2026: "Consegue fazer algo de checklist nessa parte de marcou? E ao invés de observou, colocar entre aspas"): só no dev */
+  'checklist-na-notificacao': { desde: '17/12/2026', aprovada: false },
   'atualizacoes': { desde: '10/12/2026', aprovada: true }, // na final, só para o Desenvolvedor (Vitor, 10/12/2026)
   /** no checklist do balancete, a observação de cada pessoa separada (Vitor, 11/12/2026: "Tem observacoes que eu faco e que clara faz,
    *  tem como separar isso?"): só no dev */
@@ -215,6 +218,11 @@ export const NOVIDADES = {
    *  Esc nas janelas com × que ainda não fechavam por ele (Vitor, 17/12/2026: "deixa o teclado ativado, comandos tipo enter, esc,
    *  coloca o esc nas popups do nads que tem o 'x' para fechar"): só no dev */
   'teclado-no-lancamento': { desde: '17/12/2026', aprovada: false },
+  /** o holerite entra a receber no Ihul! e a baixa é o comprovante do salário, na mesma linha (Vitor, 17/12/2026: "holerite entra a
+   *  receber e vc paga com o comprovante, ok?"); e, nas Contas a pagar, o Pagar pelo Caixa, que lança a saída no Caixa e dá a baixa
+   *  do holerite sem comprovante, e o Salários no Caixa, que lança os já pagos ("vc mesmo cria o lançamento replicando os salários
+   *  pagos com o caixa"): só no dev */
+  'holerite-com-baixa': { desde: '17/12/2026', aprovada: false },
 } satisfies Record<string, { desde: string; aprovada: boolean }>;
 
 export type IdNovidade = keyof typeof NOVIDADES;

@@ -69,6 +69,7 @@ export function criarContasPagarMemoria(): RepoContasPagar {
     f('toriba-1', 'PAPELARIA EXEMPLO LTDA', 'Papelaria Exemplo', '11222333000181', 'p5101'),
     f('toriba-2', 'COMPANHIA DE ENERGIA EXEMPLO SA', 'Energia Exemplo', '33444555000102'),
     f('toriba-3', 'IMOBILIARIA EXEMPLO LTDA', 'Aluguel Exemplo', '66777888000103'),
+    f('toriba-4', 'FOLHA DE PAGAMENTO', 'Folha', ''),
   ];
   const c = (id: string, numero: number, fornecedorId: string, dias: number, valor: number, extra: Partial<financeiro.ContaAPagar> = {}): financeiro.ContaAPagar =>
     ({ id, numero, fornecedorId, documento: String(1000 + numero), emissao: DIA(-20), vencimento: DIA(dias), valor, anexos: [], lancadoEm: AGORA(), lancadoPor: 'Exemplo', ...extra });
@@ -77,6 +78,9 @@ export function criarContasPagarMemoria(): RepoContasPagar {
     c('exp-2', 2, 'toriba-1', 0, 212.9, { conta: 'p5101' }),
     c('exp-3', 3, 'toriba-1', -10, 80, { conta: 'p5101', pagamento: { data: DIA(-11), valorPago: 80, juros: 0, desconto: 0, por: 'Exemplo', em: AGORA() } }),
     ...[0, 1, 2].map(k => c('exp-' + (4 + k), 4 + k, 'toriba-3', 5 + k * 30, 1800, { recorrencia: { grupo: 'exg-1', parcela: k + 1, de: 3 } })),
+    // os salários (17/12/2026, o Pagar pelo Caixa e o Salários no Caixa): um em aberto e um pago só como controle, sem a saída no Caixa
+    c('exp-7', 7, 'toriba-4', 0, 1142, { documento: 'FOLHA', funcionario: { uid: 'uid-clara', nome: 'Clara', tipo: 'salario' } }),
+    c('exp-8', 8, 'toriba-4', -5, 1500, { documento: 'FOLHA', funcionario: { uid: 'uid-felipe', nome: 'Felipe', tipo: 'salario' }, pagamento: { data: DIA(-5), valorPago: 1500, juros: 0, desconto: 0, por: 'Exemplo', em: AGORA() } }),
   ];
   const bytes = new Map<string, Uint8Array>();
   const trocar = (id: string, mudar: (x: financeiro.ContaAPagar) => financeiro.ContaAPagar) => { contas = contas.map(x => (x.id === id ? mudar(x) : x)); mudou(); };

@@ -167,8 +167,10 @@ export function gruposParaRevisar(lancs: readonly Lancamento[]): GrupoParaRevisa
 }
 
 /** Os lançamentos da tabela: só REVISAR (se pedido), a busca (fornecedor, documento, histórico, produto) e por data. */
-export function lancamentosVisiveis(lancs: readonly Lancamento[], f: { busca: string; soRevisar: boolean }): Lancamento[] {
+export function lancamentosVisiveis(lancs: readonly Lancamento[], f: { busca: string; soRevisar: boolean; contas?: ReadonlySet<string> }): Lancamento[] {
   let lista = f.soRevisar ? lancs.filter(l => l.revisar) : [...lancs];
+  // o filtro por banco (17/12/2026, "filtro por banco no lcdpr" "com multiseleção"): as contas de pagamento marcadas; nenhuma, todas
+  if (f.contas?.size) lista = lista.filter(l => f.contas!.has(l.contaCred || ''));
   const q = (f.busca || '').trim().toUpperCase();
   if (q) lista = lista.filter(l => (l.fornecedor + ' ' + l.documento + ' ' + l.historico + ' ' + l.produto).toUpperCase().includes(q));
   return porData(lista);

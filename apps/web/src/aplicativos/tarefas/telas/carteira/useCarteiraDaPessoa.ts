@@ -40,7 +40,15 @@ export function useMinhasComissoes(mesDeFora?: ReturnType<typeof useMes>) {
   const docsDoMes = docs.lista.filter(d => d.competencia === m.mes);
   const pagsDoMes = pagamentosDe(contas.lista).filter(p => p.vencimento.startsWith(m.mes) || (p.pagoEm || '').startsWith(m.mes));
   const salario = Math.round(docsDoMes.filter(d => d.tipo === 'holerite' && d.valor != null).reduce((x, d) => x + (d.valor as number), 0) * 100) / 100;
-  const salarioPago = docsDoMes.some(d => d.tipo !== 'holerite') || pagsDoMes.some(p => p.tipo !== 'comissao' && p.comprovantes.length > 0);
+  // o holerite entra a receber e a baixa é o comprovante do salário ou a conta do salário paga pelo Caixa (Vitor, 17/12/2026: "holerite
+  // entra a receber e vc paga com o comprovante"; a novidade 'holerite-com-baixa'): o holerite e a baixa ficam numa linha só
+  const comBaixa = useNovidade('holerite-com-baixa');
+  const baixa = carteira.baixaDoSalario(docsDoMes, pagsDoMes);
+  const comHolerite = docsDoMes.some(d => d.tipo === 'holerite');
+  // com o holerite no mês, o comprovante e a conta do salário são a baixa dele: não viram linhas à parte
+  const docsNaLista = comBaixa && comHolerite ? docsDoMes.filter(d => d.tipo === 'holerite') : docsDoMes;
+  const pagsNaLista = comBaixa && comHolerite ? pagsDoMes.filter(p => !baixa.contas.includes(p.id)) : pagsDoMes;
+  const salarioPago = comBaixa ? baixa.pago : docsDoMes.some(d => d.tipo !== 'holerite') || pagsDoMes.some(p => p.tipo !== 'comissao' && p.comprovantes.length > 0);
   // os materiais (os insumos) que a pessoa registrou no mês, na mesma tabela (19/11/2026: "tipo: Comissao, salario, materiais")
   const repoInsumos = useRepoDosInsumos();
   const insumos = repoInsumos.meusInsumos();
@@ -59,9 +67,9 @@ export function useMinhasComissoes(mesDeFora?: ReturnType<typeof useMes>) {
     })(),
     /** o salário do holerite do mês entra no saldo (Vitor, 17/12/2026: "não tá somando"): o saldo é as comissões mais o salário; o
      *  salário conta como pago quando o comprovante dele já chegou */
-    salario, salarioPago,
+    salario, salarioPago, comBaixa, baixa,
     totalDoMes: totais.total + salario,
-    docsDoMes, pagsDoMes, materiaisDoMes,
+    docsDoMes, pagsDoMes, docsNaLista, pagsNaLista, materiaisDoMes,
     /** a tabela dos lançamentos em planilha (Vitor, 19/11/2026: "Coloca a opcao excel, para exportar em planilha"): as mesmas colunas da
      *  tela; os materiais sem o valor (que fica no Financeiro) */
     exportar() {
@@ -70,8 +78,9 @@ export function useMinhasComissoes(mesDeFora?: ReturnType<typeof useMes>) {
       const linhas: { data: string; l: (string | number)[] }[] = [
         ...lista.map(c => ({ data: c.data, l: [br(c.data), semCnpj(c.cliente), c.porte || '', 'Comissão · ' + c.descricao, c.oculta ? '' : c.valor,
           c.situacao === 'paga' ? 'Paga' + (c.pagoEm ? ' em ' + br(c.pagoEm) : '') : c.situacao === 'recusada' ? 'Recusada' + (c.motivo ? ': ' + c.motivo : '') : 'A receber'] })),
-        ...docsDoMes.map(d => ({ data: d.enviadoEm.slice(0, 10), l: [br(d.enviadoEm), '', '', d.tipo === 'holerite' ? 'Salário · holerite' : carteira.rotuloDoDocumento(d.tipo), d.valor ?? '', 'Anexo: ' + d.arquivo] })),
-        ...pagsDoMes.map(p => ({ data: p.pago && p.pagoEm ? p.pagoEm : p.vencimento, l: [br(p.pago && p.pagoEm ? p.pagoEm : p.vencimento), '', '', p.rotulo, p.pago ? p.valorPago ?? p.valor : p.valor, p.pago ? 'Pago' : 'A receber'] })),
+        ...docsNaLista.map(d => ({ data: d.enviadoEm.slice(0, 10), l: [br(d.enviadoEm), '', '', d.tipo === 'holerite' ? 'Salário · holerite' : carteira.rotuloDoDocumento(d.tipo), d.valor ?? '',
+          comBaixa && d.tipo === 'holerite' ? (baixa.pago ? 'Pago' + (baixa.como === 'caixa' ? ' pelo Caixa' : '') + (baixa.pagoEm ? ' em ' + br(baixa.pagoEm) : '') : 'A receber') : 'Anexo: ' + d.arquivo] })),
+        ...pagsNaLista.map(p => ({ data: p.pago && p.pagoEm ? p.pagoEm : p.vencimento, l: [br(p.pago && p.pagoEm ? p.pagoEm : p.vencimento), '', '', p.rotulo, p.pago ? p.valorPago ?? p.valor : p.valor, p.pago ? 'Pago' : 'A receber'] })),
         ...materiaisDoMes.map(x => ({ data: x.data, l: [br(x.data), x.cliente, '', 'Materiais · ' + x.nome + ' × ' + x.quantidade, '', 'Registrado'] })),
       ].sort((a, b) => a.data.localeCompare(b.data));
       const nome = 'Lançamentos ' + carteira.mesPorExtenso(m.mes) + '.xlsx';

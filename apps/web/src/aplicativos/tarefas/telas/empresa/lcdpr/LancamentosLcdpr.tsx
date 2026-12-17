@@ -155,6 +155,27 @@ export function LancamentosLcdpr({ abrirMes }: { abrirMes: (mes: string) => void
                 <Icone nome="girar" />Conta do Alterdata · {vm.anosAnteriores.corrigir}
               </button>
             )}
+            {vm.bancos.length > 1 && (
+              // o filtro por banco (17/12/2026), com multisseleção: o menu fica aberto enquanto marca; nenhum marcado, todos
+              <MenuSuspenso rotulo={vm.bancosMarcados ? 'Banco · ' + vm.bancosMarcados : 'Banco'} icone="landmark" titulo="Filtrar pela conta de pagamento"
+                className={'btn ' + (vm.bancosMarcados ? 'btn-primary' : 'btn-outline')} largura={320} direita conteudo={() => (
+                  <>
+                    <button type="button" className="popover-item" role="menuitemcheckbox" aria-checked={!vm.bancosMarcados} onClick={vm.todosOsBancos}>
+                      <span className="popover-marca">{!vm.bancosMarcados && <Icone nome="check" />}</span>
+                      <span className="popover-texto">Todos os bancos</span>
+                    </button>
+                    <hr className="popover-sep" />
+                    {vm.bancos.map(b => (
+                      <button key={b.valor} type="button" className="popover-item" role="menuitemcheckbox" aria-checked={b.marcado} title={b.quantos + ' lançamento(s) · ' + b.soma}
+                        onClick={() => vm.alternarBanco(b.valor)}>
+                        <span className="popover-marca">{b.marcado && <Icone nome="check" />}</span>
+                        <span className="popover-texto">{b.rotulo}</span>
+                        <span className="popover-dica">{b.quantos}</span>
+                      </button>
+                    ))}
+                  </>
+                )} />
+            )}
             <label className="busca-curta">
               <Icone nome="search" />
               <input type="text" placeholder="Fornecedor, documento, histórico" aria-label="Buscar por fornecedor, documento, histórico ou produto" value={vm.busca}

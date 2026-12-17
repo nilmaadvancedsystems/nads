@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dias, fraseDaAtualizacao, quandoOCertificadoVence } from './fraseDaNotificacao';
+import { checklistDaAtualizacao, checklistEmTexto, dias, fraseDaAtualizacao, quandoOCertificadoVence } from './fraseDaNotificacao';
 
 describe('a frase da notificação da tarefa', () => {
   it('diz o verbo de verdade no lugar do "atualizou"', () => {
@@ -56,5 +56,35 @@ describe('a frase da notificação da tarefa', () => {
     expect(quandoOCertificadoVence(5)).toBe('vence em 5 dias');
     expect(quandoOCertificadoVence(-1)).toBe('venceu ontem');
     expect(quandoOCertificadoVence(-3)).toBe('venceu há 3 dias');
+  });
+});
+
+describe('o checklist na notificação (17/12/2026)', () => {
+  it('cada conta numa linha, com o check e a observação entre aspas', () => {
+    // do mais novo para o mais velho, como vem do histórico
+    const textos = [
+      'Observou em 21201 Pro-Labore a Pagar: esse saldo credor que ainda ficou é do mes 11',
+      'Marcou 21201 Pro-Labore a Pagar',
+      'Observou em 23103 Emprestimos de Terceiros: Todos os valores são transferências',
+      'Marcou 17004 Depreciacao Acumulada - Veiculos',
+      'Marcou 16601 Veiculos',
+      'Anexou o arquivo a.pdf',
+      'Marcou Vitor na tarefa em conjunto',
+    ];
+    const r = checklistDaAtualizacao(textos);
+    expect(r.itens).toEqual([
+      { nome: '16601 Veiculos', marcado: true, obs: '', mudouObs: false },
+      { nome: '17004 Depreciacao Acumulada - Veiculos', marcado: true, obs: '', mudouObs: false },
+      { nome: '23103 Emprestimos de Terceiros', marcado: null, obs: 'Todos os valores são transferências', mudouObs: false },
+      { nome: '21201 Pro-Labore a Pagar', marcado: true, obs: 'esse saldo credor que ainda ficou é do mes 11', mudouObs: false },
+    ]);
+    expect(r.linhas.has('Anexou o arquivo a.pdf')).toBe(false);
+    expect(r.linhas.has('Marcou Vitor na tarefa em conjunto')).toBe(false);
+    expect(checklistEmTexto(r.itens.slice(2))).toBe('23103 Emprestimos de Terceiros “Todos os valores são transferências” · ✓ 21201 Pro-Labore a Pagar “esse saldo credor que ainda ficou é do mes 11”');
+  });
+
+  it('o estado mais novo vale: marcou e depois desmarcou fica desmarcado', () => {
+    expect(checklistDaAtualizacao(['Desmarcou 16601 Veiculos', 'Marcou 16601 Veiculos']).itens[0].marcado).toBe(false);
+    expect(checklistDaAtualizacao(['Marcou como feita: 11201 Caixa']).itens[0]).toMatchObject({ nome: '11201 Caixa', marcado: true });
   });
 });

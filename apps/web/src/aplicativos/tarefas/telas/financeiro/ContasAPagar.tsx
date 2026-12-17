@@ -10,6 +10,8 @@ import { useState } from 'react';
 import { dataBr } from './formatosDaNota';
 import { JanelaDosFornecedores } from './Fornecedores';
 import { JanelaDaContaAPagar } from './JanelaDaContaAPagar';
+import { JanelaDosSalariosNoCaixa } from './JanelaDosSalariosNoCaixa';
+import { useNovidade } from '../../../../comum/novidades';
 import { useContasAPagar } from './useContasAPagar';
 
 const TOM: Record<financeiro.SituacaoDaConta, string> = { aberta: 'badge-warn', vencida: 'badge-bad', paga: 'badge-ok' };
@@ -24,11 +26,15 @@ const DO_NUMERO: Record<financeiro.FiltroDeSituacao, { tom: 'neutro' | 'aviso' |
 export function ContasAPagar() {
   const vm = useContasAPagar();
   const [fornecedores, setFornecedores] = useState(false);
+  // os salários já pagos que ainda não saíram do Caixa (17/12/2026, a novidade 'holerite-com-baixa'; só no dev)
+  const comCaixa = useNovidade('holerite-com-baixa');
+  const [salarios, setSalarios] = useState(false);
   useCarregando(vm.carregando);
   const algumFiltro = !!vm.fornecedor || !!vm.conta || vm.situacao !== 'todas' || !!vm.busca.trim();
   return (
     <section className="dp-painel">
       {fornecedores && <JanelaDosFornecedores fechar={() => setFornecedores(false)} />}
+      {salarios && <JanelaDosSalariosNoCaixa fechar={() => setSalarios(false)} />}
       {vm.aberta && <JanelaDaContaAPagar id={vm.aberta.id} topico={vm.aberta.topico} fechar={vm.fechar} />}
 
       <div className="tarefas-barra-topo dp-filtros-linha">
@@ -53,6 +59,7 @@ export function ContasAPagar() {
         {algumFiltro && <button type="button" className="btn btn-ghost dp-limpar" onClick={vm.limparFiltros}><Icone nome="x" />Limpar filtros</button>}
         <span className="tarefas-barra-espaco" />
         {vm.exemplos && <span className="badge badge-neutral">Exemplos</span>}
+        {comCaixa && <button type="button" className="btn btn-outline" onClick={() => setSalarios(true)} title="Os salários já pagos que ainda não saíram do Caixa"><Icone nome="dinheiro" />Salários no Caixa</button>}
         <button type="button" className="btn btn-outline" onClick={() => setFornecedores(true)} title="O cadastro dos fornecedores"><Icone nome="predio" />Fornecedores</button>
         <button type="button" className="btn btn-primary" onClick={() => vm.abrir({})}><Icone nome="plus" />Nova conta</button>
       </div>

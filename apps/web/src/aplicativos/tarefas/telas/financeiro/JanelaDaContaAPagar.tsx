@@ -98,6 +98,12 @@ function TopicoPagamento({ vm }: { vm: VmJanelaDaContaAPagar }) {
         {p.juros > 0 && <Linha rotulo="Juros"><span className="num">{formatos.reais(p.juros)}</span></Linha>}
         {p.desconto > 0 && <Linha rotulo="Desconto"><span className="num">{formatos.reais(p.desconto)}</span></Linha>}
         {p.lancamentoId && <Linha rotulo="No Caixa"><span className="badge badge-ok">Saída lançada</span></Linha>}
+        {/* a conta paga só como controle: a saída pode entrar no Caixa depois (17/12/2026, a novidade 'holerite-com-baixa') */}
+        {!p.lancamentoId && vm.comCaixa && (
+          <Linha rotulo="No Caixa" dica={'Lança a saída de ' + formatos.reais(p.valorPago) + ' em ' + dataBr(p.data) + (vm.rotuloDaContaDaSaida ? ', na conta ' + vm.rotuloDaContaDaSaida : ', sem conta contábil') + (vm.doSalario ? '. O holerite fica Pago no Ihul!.' : '.')}>
+            <BotaoAcao className="btn btn-outline" carregando={vm.fazendo === 'caixa'} textoCarregando="Lançando…" onClick={() => void vm.lancarPagamentoNoCaixa()}><Icone nome="dinheiro" />Lançar no Caixa</BotaoAcao>
+          </Linha>
+        )}
         <Linha rotulo="Comprovante">
           <CampoArquivos id="cp-comprovante-pago" aceitar={ACEITA_NO_ANEXO} rotulo="Escolher o comprovante" onEscolher={fs => void vm.escolherComprovante(fs[0])} />
         </Linha>
@@ -116,6 +122,14 @@ function TopicoPagamento({ vm }: { vm: VmJanelaDaContaAPagar }) {
       <Linha rotulo="Valor pago">
         <input className="usuario-campo cp-campo-curto" type="text" inputMode="decimal" value={vm.valorPago} onChange={e => vm.setValorPago(e.target.value)} placeholder="0,00" aria-label="Valor pago" />
       </Linha>
+      {/* o Pagar pelo Caixa (Vitor, 17/12/2026: "ele marca como pago no caixa e já desconta direto na despesa"; só no dev) */}
+      {vm.comCaixa && (
+        <Linha rotulo="Pagar pelo Caixa" dica={vm.peloCaixa
+          ? 'A saída entra no Caixa' + (vm.rotuloDaContaDaSaida ? ', na conta ' + vm.rotuloDaContaDaSaida : ', sem conta contábil') + (vm.doSalario ? '. O holerite fica Pago no Ihul!, sem precisar de comprovante.' : '.')
+          : 'Só marca a conta como paga (não lança no Caixa).'}>
+          <Interruptor ligado={vm.peloCaixa} onMudar={() => vm.setPeloCaixa(!vm.peloCaixa)} rotulo="Pagar pelo Caixa" />
+        </Linha>
+      )}
       <Linha rotulo="Comprovante" dica={vm.comprovante ? vm.comprovante.nome + ' · sobe ao pagar' : undefined}>
         <CampoArquivos id="cp-comprovante" aceitar={ACEITA_NO_ANEXO} rotulo="Escolher o comprovante" onEscolher={fs => void vm.escolherComprovante(fs[0])} />
       </Linha>
