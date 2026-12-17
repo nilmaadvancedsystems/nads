@@ -150,8 +150,19 @@ def limpar():
                 pass
         time.sleep(.4)
     for w in janelas(CLASSE):
-        if apertar(w, ('Cancelar', 'Fechar')):
-            time.sleep(.5)
+        try:
+            import alterdata_processo
+            alterdata_processo.trazer_para_frente(w.handle)
+            time.sleep(.3)
+        except Exception:
+            pass
+        t = apertar(w, ('Cancelar', 'Fechar'))
+        time.sleep(1)
+        print('DIAG: limpar: cliquei em ' + str(t) + '; a janela ' + ('continua aberta' if janelas(CLASSE) else 'fechou'), flush=True)
+        for m in mensagens_abertas():   # a pergunta de cancelar: lida e anotada, a resposta é Não (o roteiro nunca responde Sim sozinho)
+            nomes_m = [x for _, x in botoes(m)]
+            print('DIAG: limpar: mensagem "' + texto_da_mensagem(m) + '" ' + str(nomes_m), flush=True)
+            apertar(m, ('Não', 'Nao', 'No'))
 
 
 def com_tela(motivo, nome):
@@ -295,6 +306,8 @@ try:
     except alterdata_faixa.Falha as e:
         falhar(com_tela(str(e), 'backup-faixa'))
     exp = esperar(a_janela_nova, 10) or esperar(a_janela_nova, 15)
+    if not exp and janelas(CLASSE):
+        falhar(com_tela('a janela Exportação de Movimento da vez anterior continua aberta (o Cancelar não fechou) e não abriu outra', 'backup-sobrou'))
     if not exp:
         falhar(com_tela('a janela Exportação de Movimento não abriu', 'backup-nao-abriu'))
     exp = exp[0]
