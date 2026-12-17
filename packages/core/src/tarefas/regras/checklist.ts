@@ -94,7 +94,8 @@ export function itemDaConta(conta: { codigo: string; nome: string; valor: number
   const nome = conta.nome.replace(/\s+/g, ' ').trim();
   const obs = observacao.replace(/\s+/g, ' ').trim();
   const texto = 'Revisar ' + conta.codigo + (nome && nome !== conta.codigo ? ' ' + nome : '') + ' (' + saldo + ')' + (obs ? ': ' + obs : '');
-  return texto.slice(0, MAIOR_ITEM);
+  // com a marca de quem escreveu, cortar no fim comeria a marca e o comentário viraria o de outra pessoa
+  return AUTOR.test(obs) ? texto : texto.slice(0, MAIOR_ITEM);
 }
 
 /** O item de conta do balancete, separado (a tela desenha o código, a conta, o saldo e a observação cada um no seu lugar). */
