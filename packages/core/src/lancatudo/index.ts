@@ -13,7 +13,7 @@ export {
   ignorarLinha, esquecerLembrada, registrarExportacao, gravarLinha, definirContaDoBanco, contaDoBancoNaConfig,
   comprovantesDoMes, adicionarComprovantes, removerComprovante, ligarComprovante, type DadosDaRegra, type RascunhoDaLinha,
 } from './regras/mudancas';
-export { linhasParaExportar, lancamentoDaLinha, lancamentosDaLinha, lancamentosParaImportar, planilhaDaConferencia, nomeDoArquivoDoLancatudo, TIPO_XLSX } from './regras/exportacao';
+export { linhasParaExportar, lancamentoDaLinha, lancamentosDaLinha, lancamentosParaImportar, planilhaDaConferencia, linhasDaConferencia, quantidadeNaConferencia, ROTULO_DA_SITUACAO_NA_CONFERENCIA, nomeDoArquivoDoLancatudo, TIPO_XLSX } from './regras/exportacao';
 export { linhasDoPlano, linhasVisiveisDoPlano, gruposFechadosNoInicio, type LinhaDoPlano } from './regras/plano';
 export { razaoDaContaDoServidor, comRazaoDoServidor } from './regras/razaoDoServidor';
 export { textoEmLinhas, lerComprovante, casarComprovantes, textoParaAsRegras, textoParaAprender, type ComprovanteDoLancatudo, type ComprovanteLido, type TipoDeComprovante } from './regras/comprovantes';

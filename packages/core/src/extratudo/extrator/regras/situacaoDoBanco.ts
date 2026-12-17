@@ -115,6 +115,17 @@ export function pontaFechadaPeloSaldo(e: EmpresaExtrator, banco: string, primeir
   return Math.round(mov.saldoAnterior + doRazao - depois.saldoAnterior) === 0 ? ate : null;
 }
 
+/**
+ * O mês que só tem a ponta de um PDF de antes e o saldo não fecha (17/12/2026: o "10-2026.pdf" da Caixa com os primeiros dias de
+ * novembro deixava novembro como "já tem extrato", sem buscar o do mês): falta o extrato do mês. Devolve o último dia que o PDF
+ * cobre no mês; null = o mês tem o extrato dele (ou nenhum).
+ */
+export function pontaSemOExtratoDoMes(e: EmpresaExtrator, banco: string, primeiro: string, mes: string): string | null {
+  const extratos = arquivosDoBanco(e, banco, primeiro, 'banco', mes);
+  if (!soAPontaDoMes(extratos, arquivosDoBanco(e, banco, primeiro, 'sistema', mes), mes) || pontaFechadaPeloSaldo(e, banco, primeiro, mes)) return null;
+  return extratos.flatMap(a => a.lancamentos.map(l => l.data)).filter(d => d.startsWith(mes)).sort().pop() || null;
+}
+
 /** A conferência do banco no período: mês a mês, extrato × razão, tirando o cheque especial do razão. */
 export function conferenciaDoBanco(e: EmpresaExtrator, banco: string, primeiro: string, meses: readonly string[], semMovimento: readonly string[] = []): ConferenciaDoBanco {
   const comMovimento = meses.filter(m => !semMovimento.includes(m)).slice().sort();

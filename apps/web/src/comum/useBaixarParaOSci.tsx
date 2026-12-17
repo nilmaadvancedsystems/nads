@@ -14,7 +14,11 @@ function lembrar(k: string, v: string) { try { localStorage.setItem(k, v); } cat
 
 export interface PlanilhaDaTela { bytes: Uint8Array; linhas: number }
 
-export function useBaixarParaOSci(empresa: string, origem: string, planilha: () => PlanilhaDaTela | null) {
+/**
+ * aoConcluir (opcional, 17/12/2026): chamado depois de a planilha do SCI ser baixada, com quantos lançamentos foram na aba Importar
+ * (o Infinitus registra a saída no mês); as outras telas não passam e nada muda para elas.
+ */
+export function useBaixarParaOSci(empresa: string, origem: string, planilha: () => PlanilhaDaTela | null, aoConcluir?: (lancamentos: number) => void) {
   // para todos (25/11/2026: "libera a planilha para fora do dev"); o campo fica para as telas que ainda perguntam
   const ligado = true;
   const { modal, aviso } = useRetorno();
@@ -52,6 +56,7 @@ export function useBaixarParaOSci(empresa: string, origem: string, planilha: () 
       lembrar(CHAVE_DO_CNPJ(empresa), valores.cnpj.replace(/\D/g, ''));
       if (valores.historico) lembrar(CHAVE_DO_HISTORICO, valores.historico);
       baixarBytes(r.bytes, r.nome, sci.TIPO_XLSX_SCI);
+      aoConcluir?.(r.resumo.prontos);
       if (r.resumo.comProblema) {
         aviso({ tom: 'info', titulo: r.resumo.comProblema + (r.resumo.comProblema === 1 ? ' lançamento ficou' : ' lançamentos ficaram') + ' na aba Conferir', texto: 'A aba Importar leva só os prontos; a Conferir mostra o motivo de cada um.' });
       }

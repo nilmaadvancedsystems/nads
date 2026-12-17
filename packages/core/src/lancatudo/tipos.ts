@@ -89,8 +89,11 @@ export interface ExportacaoFeita {
   banco: string;
   /** quantos lançamentos foram */
   quantidade: number;
-  /** 'arquivo' = baixou o .xls; 'alterdata' = pediu ao robô para importar; 'conferencia' = a Simples Conferência */
-  destino: 'arquivo' | 'alterdata' | 'conferencia';
+  /**
+   * 'arquivo' = baixou o .xls; 'alterdata' = pediu ao robô para importar; 'conferencia' = a Simples Conferência; 'sci' = baixou a
+   * planilha do SCI; 'lancamentos' = mandou aos Lançamentos do SCI (os dois últimos de 17/12/2026, para o registro dizer para onde foi)
+   */
+  destino: 'arquivo' | 'alterdata' | 'conferencia' | 'sci' | 'lancamentos';
 }
 
 /** O mês da empresa: as decisões de cada banco (pela chave da linha) e as exportações. */

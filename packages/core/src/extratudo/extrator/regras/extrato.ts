@@ -150,6 +150,8 @@ export function montarLinhas(itens: ItemDeTexto[]): Linha[] {
   });
 }
 
+/** a diferença de altura que ainda é empate: o PDF arredonda a altura no centésimo (17/12/2026) */
+const EMPATE_NA_ALTURA = 0.05;
 /** os pedaços soltos de um lançamento: só o valor, ou só a letra C/D do sinal */
 const SO_VALOR = /^\(?-?(?:\d{1,3}(?:\.\d{3})*|\d{4,}),\d{2}\)?$/;
 const SO_SINAL = /^[CD]$/;
@@ -1159,10 +1161,12 @@ function lancamentosComPagina(paginas: ItemDeTexto[][], lado: Lado, anoPadrao: n
         if (saldoDaLinha != null) conferirPeloSaldo(dataAtual, saldoDaLinha);
       }
 
-      // o texto entre o lançamento de cima e este: o que está mais perto de cima fica lá; o resto abre este
+      // o texto entre o lançamento de cima e este: o que está mais perto de cima fica lá; o resto abre este. No empate fica em
+      // cima, e empate é até 0,05 ponto: o PDF arredonda a altura no centésimo (17/12/2026, o BB "Consultas" da 237: o detalhe
+      // a 11,82 do seu lançamento e a 11,81 do de baixo ia para o de baixo, e o histórico juntava pedaços das duas linhas)
       let antes = '';
       for (const p of perto) {
-        if (!antes && ultimo && ultimaY != null && Math.abs(ultimaY - p.y) <= Math.abs(p.y - l.y)) { ultimo.historico = (ultimo.historico + ' ' + p.texto).trim(); ultimaY = p.y; }
+        if (!antes && ultimo && ultimaY != null && Math.abs(ultimaY - p.y) <= Math.abs(p.y - l.y) + EMPATE_NA_ALTURA) { ultimo.historico = (ultimo.historico + ' ' + p.texto).trim(); ultimaY = p.y; }
         else antes = (antes ? antes + ' ' : '') + p.texto;
       }
       perto = [];

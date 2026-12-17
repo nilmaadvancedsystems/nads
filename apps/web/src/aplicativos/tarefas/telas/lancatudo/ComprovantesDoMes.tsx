@@ -6,7 +6,7 @@ import { Icone, LogoDrive, MenuSuspenso, Segmentado, SoltarArquivos, Vazio } fro
 import { useRef, useState } from 'react';
 import { Janela } from './Janelas';
 import { InfinitoAnimado } from '@nads/ui';
-import type { useComprovantesDoLancatudo } from './useComprovantesDoLancatudo';
+import { ESPERE_O_MES, porNomeNatural, rotuloDoMes, type useComprovantesDoLancatudo } from './useComprovantesDoLancatudo';
 import type { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
 
 type Vm = ReturnType<typeof useRegistroDoLancatudo>;
@@ -17,26 +17,29 @@ const ROTULO_DO_TIPO: Record<string, string> = { pix: 'Pix', transferencia: 'TED
 /** irParaALinha: abre o Extrato com a linha marcada (16/12/2026: "quando clicar na linha do extrato, puxa pro extrato marcado") */
 export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; irParaALinha?: (chave: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
-  const lista = [...vm.comprovantes].sort((a, b) => (a.data || '9').localeCompare(b.data || '9') || a.nome.localeCompare(b.nome));
+  const lista = [...vm.comprovantes].sort((a, b) => (a.data || '9').localeCompare(b.data || '9') || porNomeNatural(a, b)); // 17/12/2026: no mesmo dia, (2) antes de (10)
   const semLinha = lista.filter(x => !vm.linhaDoComprovante(x.id)).length;
   // a linha do extrato em texto; o seletor só aparece no "trocar" (16/12/2026: o "Automático: …" cortado poluía a tabela)
   const [trocando, setTrocando] = useState<string | null>(null);
   // o olhinho (16/12/2026: "clicável para ver o comprovante"): com o arquivo, abre o arquivo; sem (os de teste), os dados lidos
   const [vendo, setVendo] = useState<(typeof lista)[number] | null>(null);
   const ver = (x: (typeof lista)[number]) => (c.podeVer(x) ? c.ver(x) : setVendo(x));
+  // 17/12/2026: sem o mês carregado, o que fosse lido não seria gravado; nem deixa começar
+  const semLer = !!c.lendo || !vm.pronto;
+  const dicaSemMes = vm.pronto ? undefined : ESPERE_O_MES;
   return (
       <div className="lt-comp-corpo">
-        <SoltarArquivos aceitar={c.aceitar} multiplo onArquivos={c.doComputador} desabilitada={!!c.lendo} className={'lt-comp-soltar' + (lista.length ? ' lt-comp-soltar-fino' : '')}
-          titulo="Solte os comprovantes aqui" dica="PDF ou imagem. O nads lê a data, o valor e quem recebeu ou pagou, e acha a linha do extrato.">
+        <SoltarArquivos aceitar={c.aceitar} multiplo onArquivos={c.doComputador} desabilitada={semLer} className={'lt-comp-soltar' + (lista.length ? ' lt-comp-soltar-fino' : '')}
+          titulo="Solte os comprovantes aqui" dica={dicaSemMes || 'PDF ou imagem. O nads lê a data, o valor e quem recebeu ou pagou, e acha a linha do extrato.'}>
           <div className="lt-comp-botoes">
             {lista.length > 0 && <span className="lt-comp-conta">{lista.length} {lista.length === 1 ? 'comprovante' : 'comprovantes'}{semLinha ? ' · ' + semLinha + ' sem linha no extrato' : ' · todos com a linha do extrato'}</span>}
             {/* um Importar só (16/12/2026: "ao invés de do computador e puxar do Drive, coloca um balão de importar") */}
             <MenuSuspenso rotulo={<><Icone nome="upload" />Importar</>} className="btn btn-primary" direita titulo="Importar comprovantes"
               itens={[
-                { rotulo: 'Do computador', icone: 'upload', desabilitado: !!c.lendo, onClick: () => input.current?.click() },
+                { rotulo: 'Do computador', icone: 'upload', desabilitado: semLer, dica: dicaSemMes, onClick: () => input.current?.click() },
                 c.precisaEntrar
                   ? { rotulo: 'Entrar no Drive', icone: 'pasta', onClick: c.entrarNoDrive }
-                  : { rotulo: 'Do Drive…', icone: 'pasta', desabilitado: !!c.lendo, onClick: () => c.procurarNoDrive(vm.competencia) },
+                  : { rotulo: 'Do Drive…', icone: 'pasta', desabilitado: semLer, dica: dicaSemMes, onClick: () => c.procurarNoDrive(vm.competencia) },
               ]} />
             <input ref={input} type="file" hidden multiple accept={c.aceitar} onChange={e => { const fs = [...(e.target.files || [])]; e.target.value = ''; if (fs.length) c.doComputador(fs); }} />
           </div>
@@ -145,20 +148,23 @@ function EscolhaDoDrive({ vm, c }: { vm: Vm; c: Comp }) {
   const d = c.noDrive!;
   const [todos, setTodos] = useState(false);
   const visiveis = d.arquivos.filter(a => todos || a.doBanco);
+  // 17/12/2026: o importar grava no mês e no banco abertos; o de outro banco da empresa fica para quando ele estiver aberto
+  const novos = visiveis.filter(a => !a.ja && !a.deOutroBanco);
+  const motivo = c.motivoDoDrive(d);
   const [marcados, setMarcados] = useState<Set<string> | null>(null);
   // de começo, marcados os que ainda não estão aqui
-  const marc = marcados ?? new Set(visiveis.filter(a => !a.ja).map(a => a.id));
+  const marc = marcados ?? new Set(novos.map(a => a.id));
   const alternar = (id: string) => { const n = new Set(marc); if (n.has(id)) n.delete(id); else n.add(id); setMarcados(n); };
-  const escolhidos = visiveis.filter(a => marc.has(a.id) && !a.ja);
+  const escolhidos = novos.filter(a => marc.has(a.id));
   const mudarMes = (delta: number) => { const [a, m] = d.competencia.split('-').map(Number); const dt = new Date(a, m - 1 + delta, 1); setMarcados(null); c.procurarNoDrive(dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0')); };
-  const rotuloMes = new Date(d.competencia + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+  const rotuloMes = rotuloDoMes(d.competencia);
   return (
     <Janela titulo="Comprovantes no Drive" caminho={<b>EXTRATOS/{d.competencia.slice(0, 4)}/{d.competencia.slice(5)}/COMPROVANTES</b>} fechar={c.fecharDrive} className="lt-janela-drive"
       pe={<>
-        <span className="hint">{escolhidos.length} de {visiveis.filter(a => !a.ja).length} novos marcados</span>
+        <span className="hint">{motivo || escolhidos.length + ' de ' + novos.length + ' novos marcados'}</span>
         <span className="tarefas-barra-espaco" />
         <button type="button" className="btn btn-outline" onClick={c.fecharDrive}>Cancelar</button>
-        <button type="button" className="btn btn-primary" disabled={!escolhidos.length} onClick={() => c.importarDoDrive(escolhidos)}><Icone nome="upload" />Importar {escolhidos.length || ''}</button>
+        <button type="button" className="btn btn-primary" disabled={!escolhidos.length || !!motivo} title={motivo || undefined} onClick={() => c.importarDoDrive(escolhidos)}><Icone nome="upload" />Importar {escolhidos.length || ''}</button>
       </>}>
       <div className="registro-corpo lt-drive-escolha">
         <div className="lt-drive-opcoes">
@@ -176,15 +182,17 @@ function EscolhaDoDrive({ vm, c }: { vm: Vm; c: Comp }) {
           : !visiveis.length ? <Vazio compacto icone="pasta" titulo="Nenhum comprovante aqui" texto={todos ? 'A pasta deste mês está vazia.' : 'Nenhum de ' + vm.banco.nome + ' neste mês: veja Todos do mês.'} />
           : (
             <>
-              <label className="lt-drive-todos"><input type="checkbox" checked={escolhidos.length > 0 && escolhidos.length === visiveis.filter(a => !a.ja).length}
-                onChange={e => setMarcados(new Set(e.target.checked ? visiveis.filter(a => !a.ja).map(a => a.id) : []))} />Marcar todos os novos</label>
+              <label className="lt-drive-todos"><input type="checkbox" checked={escolhidos.length > 0 && escolhidos.length === novos.length}
+                onChange={e => setMarcados(new Set(e.target.checked ? novos.map(a => a.id) : []))} />Marcar todos os novos</label>
               <ul className="lt-drive-lista">
                 {visiveis.map(a => (
                   <li key={a.id}>
-                    <label className={a.ja ? 'ja' : undefined}>
-                      <input type="checkbox" disabled={a.ja} checked={a.ja || marc.has(a.id)} onChange={() => alternar(a.id)} />
+                    <label className={a.ja || a.deOutroBanco ? 'ja' : undefined} title={a.deOutroBanco ? 'É do ' + a.deOutroBanco + ': abra o ' + a.deOutroBanco + ' no Infinitus para importar este' : undefined}>
+                      <input type="checkbox" disabled={a.ja || !!a.deOutroBanco} checked={a.ja || (!a.deOutroBanco && marc.has(a.id))} onChange={() => alternar(a.id)} />
                       <LogoDrive cor /><span className="lt-corta">{a.nome}</span>
-                      {a.ja ? <span className="lt-status lt-status-conciliada">já está aqui</span> : !a.doBanco && <span className="lt-status">outro banco?</span>}
+                      {a.ja ? <span className="lt-status lt-status-conciliada">já está aqui</span>
+                        : a.deOutroBanco ? <span className="lt-status">é do {a.deOutroBanco}</span>
+                        : !a.doBanco && <span className="lt-status">outro banco?</span>}
                     </label>
                   </li>
                 ))}

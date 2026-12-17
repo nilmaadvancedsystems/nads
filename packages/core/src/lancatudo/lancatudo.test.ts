@@ -29,7 +29,7 @@ const EXTRATO: Lancamento[] = [
   { data: '2026-09-03', valor: -345090, historico: 'PAGTO BOLETO FORNECEDOR BETA 0 123456' },
   { data: '2026-09-05', valor: -8990, historico: 'TARIFA COBRANCA' },
   { data: '2026-09-05', valor: -8990, historico: 'TARIFA COBRANCA' },
-  { data: '2026-09-09', valor: -50000, historico: 'PIX EMIT 12.345.678/0001-90 ACME SA' },
+  { data: '2026-09-09', valor: -50000, historico: 'PIX EMIT 12.345.678/0001-95 ACME SA' },
 ];
 
 describe('a expressão da regra', () => {
@@ -42,9 +42,9 @@ describe('a expressão da regra', () => {
   it('o favorecido pelo nome (todas as palavras, qualquer ordem) ou pelo CPF/CNPJ com ou sem pontuação', () => {
     expect(expressaoCasa({ tipo: 'favorecido', expressao: 'Silva João' }, 'PIX EMIT JOAO DA SILVA')).toBe(true);
     expect(expressaoCasa({ tipo: 'favorecido', expressao: 'João Souza' }, 'PIX EMIT JOAO DA SILVA')).toBe(false);
-    expect(expressaoCasa({ tipo: 'favorecido', expressao: '12345678000190' }, 'PIX EMIT 12.345.678/0001-90 ACME')).toBe(true);
-    expect(expressaoCasa({ tipo: 'favorecido', expressao: '12.345.678/0001-90' }, 'TED 12345678000190')).toBe(true);
-    expect(expressaoCasa({ tipo: 'favorecido', expressao: '12345678000190' }, 'TED 123456780001901')).toBe(false);
+    expect(expressaoCasa({ tipo: 'favorecido', expressao: '12345678000195' }, 'PIX EMIT 12.345.678/0001-95 ACME')).toBe(true);
+    expect(expressaoCasa({ tipo: 'favorecido', expressao: '12.345.678/0001-95' }, 'TED 12345678000195')).toBe(true);
+    expect(expressaoCasa({ tipo: 'favorecido', expressao: '12345678000195' }, 'TED 123456780001951')).toBe(false);
   });
   it('vale a da conta bancária antes da de todas, depois a mais longa; o sentido conta', () => {
     const regras = [
@@ -59,7 +59,7 @@ describe('a expressão da regra', () => {
     expect(regraDaLinha(regras, { ...l, valor: 100 }, 'itau')?.id).toBe('d');
   });
   it('a regra sugerida pela linha: o CNPJ quando tem; senão o histórico sem números', () => {
-    expect(regraSugerida({ historico: 'PIX EMIT 12.345.678/0001-90 ACME', valor: -1 })).toEqual({ tipo: 'favorecido', expressao: '12345678000190', sentido: 'saida' });
+    expect(regraSugerida({ historico: 'PIX EMIT 12.345.678/0001-95 ACME', valor: -1 })).toEqual({ tipo: 'favorecido', expressao: '12345678000195', sentido: 'saida' });
     expect(regraSugerida({ historico: 'Tarifa cobrança 09/2026 0', valor: -1 })).toEqual({ tipo: 'historico', expressao: 'TARIFA COBRANÇA', sentido: 'saida' });
   });
 });
@@ -112,8 +112,8 @@ describe('o Registro do mês', () => {
     const linhas0 = montarRegistro({ ...base, dados: dados(EXTRATO), config: configVazia(), decisoes: {} });
     const { config } = escolherConta(mesVazio('2026-09'), configVazia(), 'sicoob', [linhas0[4]], '32016', AGORA, 'Ana');
     const outubro: Lancamento[] = [
-      { data: '2026-10-09', valor: -70000, historico: 'TED 12345678000190 ACME S/A' },
-      { data: '2026-10-10', valor: 70000, historico: 'TED 12345678000190 ACME S/A' },
+      { data: '2026-10-09', valor: -70000, historico: 'TED 12345678000195 ACME S/A' },
+      { data: '2026-10-10', valor: 70000, historico: 'TED 12345678000195 ACME S/A' },
     ];
     const linhas = montarRegistro({ ...base, dados: dados(outubro), config, decisoes: {} });
     expect(linhas[0]).toMatchObject({ conta: '32016', origem: 'lembrada', situacao: 'conciliada' });
@@ -222,9 +222,9 @@ describe('a exportação para o Alterdata', () => {
     const plano = [...PLANO, { codigo: '11201', nome: 'Cliente Alfa', classificacao: '1.1.2.01.001', ordem: 9 }];
     const wb = XLSX.read(planilhaDaConferencia(linhas, plano), { type: 'array' });
     const aoa = XLSX.utils.sheet_to_json<(string | number)[]>(wb.Sheets[wb.SheetNames[0]], { header: 1 });
-    expect(aoa[0]).toEqual(['Data', 'Histórico', 'Débito', 'Crédito', 'Conta', 'Classificação', 'Nome da conta']);
-    expect(aoa).toHaveLength(1 + 3 * 2);
-    expect(aoa[1]).toEqual(['02/09/2026', 'PIX RECEBIDO CLIENTE ALFA LTDA', 12500, '', 10503, '1.1.1.02.003', 'Banco Sicoob']);
+    expect(aoa[0]).toEqual(['Data', 'Histórico', 'Débito', 'Crédito', 'Conta', 'Classificação', 'Nome da conta', 'Situação']);
+    expect(aoa).toHaveLength(1 + 5 * 2); // 17/12/2026: o mês inteiro (as sem conta também)
+    expect(aoa[1]).toEqual(['02/09/2026', 'PIX RECEBIDO CLIENTE ALFA LTDA', 12500, '', 10503, '1.1.1.02.003', 'Banco Sicoob', 'Conciliada']);
     expect(aoa[2].slice(3, 7)).toEqual([12500, 11201, '1.1.2.01.001', 'Cliente Alfa']);
   });
 });

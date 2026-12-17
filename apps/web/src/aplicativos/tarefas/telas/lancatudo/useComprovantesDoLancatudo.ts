@@ -17,6 +17,8 @@ type Vm = ReturnType<typeof useRegistroDoLancatudo>;
 const ACEITAR = ['.pdf', '.png', '.jpg', '.jpeg'];
 const mensagem = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const letras = (ps: x.ItemDeTexto[][]) => ps.reduce((s, p) => s + p.reduce((t, i) => t + i.texto.length, 0), 0);
+/** "novembro de 2026" (o mesmo da janela do Drive) */
+export const rotuloDoMes = (c: string) => new Date(c + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 /** O texto do comprovante: o do PDF; o PDF escaneado e a imagem, pelo OCR. */
@@ -29,8 +31,52 @@ async function textoDoArquivo(nome: string, bytes: Uint8Array): Promise<string> 
 
 export interface ResumoDaLeitura { lidos: number; jaEstavam: number; erros: { nome: string; erro: string }[] }
 
+// 17/12/2026: a lista do Drive vinha "(1), (10), (11)… (2)"; os números contam como números
+const COLLATOR = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
+export const porNomeNatural = (a: { nome: string }, b: { nome: string }) => COLLATOR.compare(a.nome, b.nome);
+
+/**
+ * Grava aos poucos (17/12/2026: 22 arquivos levavam ~2 min e só gravavam no fim; uma recarga no meio perdia tudo). Cada lido
+ * vai para a fila e grava assim que passou o intervalo desde a última gravação (cada uma é um setDoc do mesmo mês: no máximo
+ * uma por segundo, longe do disjuntor de gravação); o fim espera o resto do intervalo e grava o que sobrou. gravar devolve
+ * false quando não pôde (o mês ou o banco mudou): aí para e não grava mais nada.
+ */
+export function gravadorAosPoucos<T>(gravar: (xs: T[]) => boolean, intervaloMs = 1000, agora: () => number = Date.now,
+  esperar: (ms: number) => Promise<void> = ms => new Promise(r => setTimeout(r, ms))) {
+  let fila: T[] = [];
+  let ultima = -Infinity;
+  let parou = false;
+  const descarregar = () => {
+    if (parou || !fila.length) return;
+    const xs = fila;
+    fila = [];
+    ultima = agora();
+    if (!gravar(xs)) parou = true;
+  };
+  return {
+    get parou() { return parou; },
+    juntar(xs: readonly T[]) { if (parou) return; fila.push(...xs); if (agora() - ultima >= intervaloMs) descarregar(); },
+    async fim() {
+      if (parou || !fila.length) return;
+      const falta = intervaloMs - (agora() - ultima);
+      if (falta > 0) await esperar(falta);
+      descarregar();
+    },
+  };
+}
+
 /** os comprovantes achados no Drive para a pessoa escolher */
-export interface ArquivosNoDrive { competencia: string; procurando: boolean; erro: string; arquivos: { id: string; nome: string; doBanco: boolean; ja: boolean }[] }
+export interface ArquivosNoDrive {
+  competencia: string;
+  /** o banco aberto quando a lista foi feita (os "deste banco" e os "já aqui" são dele) */
+  banco: string;
+  procurando: boolean; erro: string;
+  /** deOutroBanco: o nome do outro banco da empresa de que o arquivo é (pela pasta ou pelo nome); não entra neste */
+  arquivos: { id: string; nome: string; doBanco: boolean; ja: boolean; deOutroBanco?: string }[];
+}
+
+/** 17/12/2026: sem o mês carregado, o guardar não grava (e a leitura parecia "já estavam"); não deixa nem começar */
+export const ESPERE_O_MES = 'Espere o mês carregar para importar comprovantes.';
 
 export function useComprovantesDoLancatudo(vm: Vm) {
   const drive = driveDoExtrator();
@@ -40,6 +86,28 @@ export function useComprovantesDoLancatudo(vm: Vm) {
   // os arquivos do computador desta aba (para ver de novo); o do Drive abre pelo link do robô
   const locais = useRef(new Map<string, string>());
   useEffect(() => () => { for (const u of locais.current.values()) URL.revokeObjectURL(u); }, []);
+  // o vm da tela de agora: a leitura demora, e o guardar do começo dela pode ser de antes de o mês carregar (17/12/2026)
+  const atual = useRef(vm);
+  useEffect(() => { atual.current = vm; });
+
+  /**
+   * Grava os lidos no mês e no banco em que a leitura começou (17/12/2026). Se a tela trocou de mês ou de banco, ou o mês não
+   * carregou, não grava em outro lugar: vira erro, e o resumo só conta como "já estavam" os repetidos de verdade.
+   */
+  // 17/12/2026: chamado aos poucos (gravadorAosPoucos); soma no resumo e devolve false quando não pôde gravar
+  function guardar(novos: lt.ComprovanteDoLancatudo[], alvo: { competencia: string; banco: string }, r: ResumoDaLeitura): boolean {
+    if (!novos.length) return true;
+    const agora = atual.current;
+    const nome = novos.length === 1 ? '1 comprovante lido' : novos.length + ' comprovantes lidos';
+    const antes = r.lidos || r.jaEstavam ? ' (os lidos antes ficaram gravados)' : '';
+    if (agora.competencia !== alvo.competencia || agora.banco.id !== alvo.banco) { r.erros.push({ nome, erro: 'O mês ou o banco da tela mudou durante a leitura: estes não foram gravados' + antes + '. Importe de novo.' }); return false; }
+    if (!agora.pronto) { r.erros.push({ nome, erro: 'O mês ainda não tinha carregado: estes não foram gravados' + antes + '. Importe de novo.' }); return false; }
+    const entraram = agora.guardarComprovantes(novos);
+    r.lidos += entraram;
+    r.jaEstavam += novos.length - entraram;
+    return true;
+  }
+  const naoPronto = () => setResumo({ lidos: 0, jaEstavam: 0, erros: [{ nome: 'Comprovantes', erro: ESPERE_O_MES }] });
 
   /**
    * O arquivo lido: um comprovante, ou um por página quando o PDF junta vários (16/12/2026: "esse comprovante tem várias páginas
@@ -60,21 +128,23 @@ export function useComprovantesDoLancatudo(vm: Vm) {
   }
 
   async function doComputador(arquivos: readonly File[]) {
+    if (!vm.pronto) { naoPronto(); return; }
+    const alvo = { competencia: vm.competencia, banco: vm.banco.id };
     const r: ResumoDaLeitura = { lidos: 0, jaEstavam: 0, erros: [] };
-    const novos: lt.ComprovanteDoLancatudo[] = [];
+    const lote = gravadorAosPoucos<lt.ComprovanteDoLancatudo>(xs => guardar(xs, alvo, r));
     for (const [i, f] of arquivos.entries()) {
+      if (lote.parou) break;
       if (!ACEITAR.some(e => f.name.toLowerCase().endsWith(e))) { r.erros.push({ nome: f.name, erro: 'Só PDF ou imagem (PNG, JPG).' }); continue; }
       setLendo('Lendo ' + (i + 1) + ' de ' + arquivos.length + ': ' + f.name);
       try {
         const bytes = new Uint8Array(await f.arrayBuffer());
         const cs = await ler(f.name, bytes);
         const url = URL.createObjectURL(new Blob([bytes.slice()], { type: /\.pdf$/i.test(f.name) ? 'application/pdf' : 'image/' + (/png$/i.test(f.name) ? 'png' : 'jpeg') }));
-        for (const c of cs) { locais.current.set(c.id, url); novos.push(c); }
+        for (const c of cs) locais.current.set(c.id, url);
+        lote.juntar(cs);
       } catch (e) { r.erros.push({ nome: f.name, erro: mensagem(e) }); }
     }
-    const entraram = vm.guardarComprovantes(novos);
-    r.lidos = entraram;
-    r.jaEstavam = novos.length - entraram;
+    await lote.fim();
     setLendo('');
     setResumo(r);
   }
@@ -87,33 +157,58 @@ export function useComprovantesDoLancatudo(vm: Vm) {
    * EXTRATOS/aaaa/mm/COMPROVANTES (o mês escolhido), marcando os deste banco e os que já estão aqui; quem escolhe é a pessoa.
    */
   const [noDrive, setNoDrive] = useState<ArquivosNoDrive | null>(null);
+  // a última procura (as setas do mês: a resposta de um mês antigo não toma o lugar da do novo)
+  const procura = useRef(0);
   async function procurarNoDrive(competencia: string) {
     setResumo(null);
-    setNoDrive({ competencia, arquivos: [], procurando: true, erro: '' });
+    const n = ++procura.current;
+    const banco = vm.banco.id;
+    setNoDrive({ competencia, banco, arquivos: [], procurando: true, erro: '' });
     try {
       const pasta = await drive.pastaDoCliente(vm.empresa.codigo);
       if (!pasta) throw new Error('A empresa não tem pasta no Drive (pelo código ' + vm.empresa.codigo + ').');
       const doMes = x.comprovantesNoDrive(pasta.itens, pasta.raiz, [competencia])[competencia] || [];
       const doBanco = new Set(x.comprovantesDoBanco(doMes, cr.bancoDaLinha(vm.banco.nome, vm.banco.id), vm.bancos.length === 1).map(c => c.id));
       const ja = new Set(vm.comprovantes.map(c => c.driveId).filter(Boolean));
-      setNoDrive({ competencia, procurando: false, erro: '', arquivos: doMes.map(c => ({ id: c.id, nome: c.nome, doBanco: doBanco.has(c.id), ja: ja.has(c.id) })) });
-    } catch (e) { setNoDrive({ competencia, arquivos: [], procurando: false, erro: mensagem(e) }); }
+      // 17/12/2026: o guardar só grava no banco aberto; o arquivo que diz ser de outro banco da empresa fica para quando ele abrir
+      const outro = (b: string | null) => (b ? vm.bancos.find(o => o.id !== banco && cr.bancoDaLinha(o.nome, o.id) === b)?.nome : undefined);
+      const arquivos = doMes.map(c => {
+        const deOutroBanco = doBanco.has(c.id) ? undefined : outro(c.banco);
+        return { id: c.id, nome: c.nome, doBanco: doBanco.has(c.id), ja: ja.has(c.id), ...(deOutroBanco ? { deOutroBanco } : {}) };
+      }).sort(porNomeNatural); // 17/12/2026: (2) antes de (10)
+      if (n === procura.current) setNoDrive({ competencia, banco, procurando: false, erro: '', arquivos });
+    } catch (e) { if (n === procura.current) setNoDrive({ competencia, banco, arquivos: [], procurando: false, erro: mensagem(e) }); }
   }
 
-  async function importarDoDrive(escolhidos: readonly { id: string; nome: string }[]) {
+  /** por que não dá para importar a lista do Drive aqui (vazio = dá): o mês, o banco e a carga do mês (17/12/2026) */
+  function motivoDoDrive(d: ArquivosNoDrive): string {
+    if (!vm.pronto) return ESPERE_O_MES;
+    if (d.competencia !== vm.competencia) return 'Abra ' + rotuloDoMes(d.competencia) + ' no Infinitus para importar estes';
+    if (d.banco !== vm.banco.id) return 'O banco da tela mudou: procure de novo';
+    return '';
+  }
+
+  async function importarDoDrive(pedidos: readonly { id: string; nome: string }[]) {
+    // 17/12/2026: o guardar grava no mês e no banco abertos; os de outro mês ou de outro banco não entram aqui
+    const d = noDrive;
+    const motivo = d ? motivoDoDrive(d) : 'A lista do Drive fechou.';
+    if (!d || motivo) { setNoDrive(null); setResumo({ lidos: 0, jaEstavam: 0, erros: [{ nome: 'Drive', erro: motivo }] }); return; }
+    const deOutro = new Set(d.arquivos.filter(a => a.deOutroBanco).map(a => a.id));
+    const escolhidos = pedidos.filter(a => !deOutro.has(a.id));
+    const alvo = { competencia: d.competencia, banco: d.banco };
     setNoDrive(null);
     const r: ResumoDaLeitura = { lidos: 0, jaEstavam: 0, erros: [] };
-    const novos: lt.ComprovanteDoLancatudo[] = [];
+    const lote = gravadorAosPoucos<lt.ComprovanteDoLancatudo>(xs => guardar(xs, alvo, r));
     for (const [i, c] of escolhidos.entries()) {
+      if (lote.parou) break;
       setLendo('Baixando do Drive ' + (i + 1) + ' de ' + escolhidos.length + ': ' + c.nome);
       try {
         const bytes = new Uint8Array(await drive.baixar(c.id, c.nome, t => setLendo(t + ' (' + (i + 1) + ' de ' + escolhidos.length + ')')));
         setLendo('Lendo ' + (i + 1) + ' de ' + escolhidos.length + ': ' + c.nome);
-        novos.push(...await ler(c.nome, bytes, c.id));
+        lote.juntar(await ler(c.nome, bytes, c.id));
       } catch (e) { r.erros.push({ nome: c.nome, erro: mensagem(e) }); }
     }
-    r.lidos = vm.guardarComprovantes(novos);
-    r.jaEstavam += novos.length - r.lidos;
+    await lote.fim();
     setLendo('');
     setResumo(r);
   }
@@ -144,7 +239,7 @@ export function useComprovantesDoLancatudo(vm: Vm) {
     lendo, resumo, fecharResumo: () => setResumo(null), aceitar: ACEITAR.join(','),
     doComputador: (fs: readonly File[]) => { void doComputador(fs); },
     /** a escolha do Drive: o mês, os arquivos achados (deste banco? já aqui?) e o importar dos marcados */
-    noDrive, procurarNoDrive: (competencia: string) => { void procurarNoDrive(competencia); }, fecharDrive: () => setNoDrive(null),
+    noDrive, motivoDoDrive, procurarNoDrive: (competencia: string) => { void procurarNoDrive(competencia); }, fecharDrive: () => setNoDrive(null),
     importarDoDrive: (xs: readonly { id: string; nome: string }[]) => { void importarDoDrive(xs); },
     precisaEntrar, entrarNoDrive: () => { drive.entrarComGoogle().catch(e => setResumo({ lidos: 0, jaEstavam: 0, erros: [{ nome: 'Drive', erro: mensagem(e) }] })); },
     ver: (c: Pick<lt.ComprovanteDoLancatudo, 'id' | 'nome' | 'driveId' | 'pagina'>) => { void ver(c); }, vendo, fecharVer: () => setVendo(null), podeVer: (c: Pick<lt.ComprovanteDoLancatudo, 'id' | 'driveId'>) => !!c.driveId || locais.current.has(c.id),

@@ -3,7 +3,7 @@
 // barra da página Alterdata da empresa) e o que o Alterdata respondeu. O último pedido de cada lugar fica lembrado neste
 // navegador (a pessoa volta e vê se importou).
 import { Icone, MenuSuspenso, useRetorno } from '@nads/ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { roboDePcDoUsuario } from '../aplicativos/tarefas/dados/notasDoFiscal.firestore';
 import { marcarPedidoFeito, useConexaoDoRobo } from '../aplicativos/tarefas/dados/useConexaoDoRobo';
 import { acompanharImportacao, importarDesligado, MOTIVO_DESLIGADO, pedirImportacao, type ImportacaoNoAlterdata } from './importarNoAlterdata';
@@ -29,6 +29,11 @@ export interface PropsImportarNoAlterdata {
    * daqui ou baixar planilha (voce importa)"): as duas saídas da mesma planilha num botão só
    */
   baixar?: () => void;
+  /**
+   * opcional (17/12/2026): avisa a tela quando uma saída termina — a importação pedida daqui e feita pelo robô ('alterdata') ou a
+   * planilha do SCI baixada ('sci') —, com quantos lançamentos foram; o Infinitus registra no mês. Sem ele, nada muda.
+   */
+  aoConcluir?: (destino: 'alterdata' | 'sci', lancamentos: number) => void;
 }
 
 const chave = (p: PropsImportarNoAlterdata) => 'importarAlterdata|' + p.origem + '|' + p.codigo + '|' + p.lote;
@@ -45,7 +50,10 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
   // desligado para todos, menos para o dono do robô de PC (o botão Vitor)
   const IMPORTAR_DESLIGADO = importarDesligado();
   // o "Baixar para o SCI" (23/11/2026, docs/sci): para todos desde 25/11/2026 ("libera a planilha para fora do dev")
-  const paraOSci = useBaixarParaOSci(p.empresa, p.origem, p.planilha);
+  const paraOSci = useBaixarParaOSci(p.empresa, p.origem, p.planilha, p.aoConcluir ? n => p.aoConcluir?.('sci', n) : undefined);
+  // o pedido feito daqui, nesta tela (com o aoConcluir de quando foi pedido): quando o robô diz pronto, avisa uma vez só; o
+  // pedido lembrado de outra visita não avisa de novo, e o "já estava importada" não conta como importação
+  const pedidoAqui = useRef<{ id: string; linhas: number; aoConcluir: NonNullable<PropsImportarNoAlterdata['aoConcluir']> } | null>(null);
 
   useEffect(() => { setId(lembrado(k)); setEstado(null); }, [k]);
   useEffect(() => {
@@ -54,6 +62,12 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
   }, [id, IMPORTAR_DESLIGADO]);
 
   const andando = !!estado && (estado.status === 'pendente' || estado.status === 'trabalhando');
+  useEffect(() => {
+    const feito = pedidoAqui.current;
+    if (!estado || !feito || estado.id !== feito.id) return;
+    if (estado.status === 'pronto' && !estado.mesmoQue) feito.aoConcluir('alterdata', feito.linhas);
+    if (estado.status === 'pronto' || estado.status === 'erro' || estado.status === 'cancelado') pedidoAqui.current = null;
+  }, [estado]);
   // 3 s sem o robô do PC conectar: cancela e o botão volta, com o erro (19/11/2026, "em todos os botoes vitor")
   const conexao = useConexaoDoRobo(estado && estado.id === id ? estado : null);
   const semCodigo = !p.codigo;
@@ -75,6 +89,7 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
     try {
       const novo = await pedirImportacao({ codigo: p.codigo, empresa: p.empresa, lote: p.lote, origem: p.origem, planilha: pl.bytes, linhas: pl.linhas }, p.quem || '');
       lembrar(k, novo);
+      if (p.aoConcluir) pedidoAqui.current = { id: novo, linhas: pl.linhas, aoConcluir: p.aoConcluir };
       if (!novo.startsWith('exemplo-')) marcarPedidoFeito(novo);
       setEstado(null);
       setId(novo);

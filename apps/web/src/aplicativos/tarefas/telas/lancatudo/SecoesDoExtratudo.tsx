@@ -6,6 +6,7 @@ import { Janela } from './Janelas';
 import { LogoDaConta } from './LogoDaConta';
 import { Icone, LogoBanco, MenuSuspenso, Segmentado, Vazio, type NomeIcone } from '@nads/ui';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { modoDesenvolvedor, useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { notaDoXml, notasImportadas } from './notasDoXml';
 import type { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
 
@@ -233,6 +234,8 @@ function cnpjDeTeste(nome: string): string {
 }
 
 export function comprovantesDeTeste(vm: Vm): number {
+  // só no modo desenvolvedor (17/12/2026): fora dele, nada fictício entra no mês
+  if (!modoDesenvolvedor()) return 0;
   const agora = new Date().toISOString();
   const novos = vm.linhas.filter(l => !/TARIFA|IOF|RENDE|APLIC/i.test(l.historicoDoBanco)).slice(0, 8).map((l, i) => {
     const favorecido = nomeNoHistorico(l.historicoDoBanco);
@@ -263,6 +266,8 @@ const maisMeses = (iso: string, n: number) => { const d = new Date(iso + 'T12:00
  * lançamento usam a mesma lista): uma nota por linha do extrato (menos tarifas, rendimentos e folha) e uma solta, sem pagamento.
  */
 export function notasDeTeste(vm: Vm): NotaDeTeste[] {
+  // só no modo desenvolvedor (17/12/2026): fora dele, a tela das Notas e o "Associar nota" ficam só com as importadas do XML
+  if (!modoDesenvolvedor()) return [];
   const daLinha = vm.linhas.filter(l => !/TARIFA|IOF|RENDE|APLIC|SALARIO|FOLHA|LABORE/i.test(l.historicoDoBanco)).map((l, i): NotaDeTeste => {
     const empresa = nomeNoHistorico(l.historicoDoBanco);
     const juros = i % 4 === 3 ? 1450 : 0; // uma em cada quatro foi paga com juros: a parcela é um pouco menor que o banco
@@ -284,6 +289,7 @@ export function notasDeTeste(vm: Vm): NotaDeTeste[] {
 export function NotasDeTeste({ vm }: { vm: Vm }) {
   // sozinhas (16/12/2026: "era para puxar sozinho"): as de teste do extrato e as importadas do XML, sem botão de gerar
   useSyncExternalStore(notasImportadas.assinar, notasImportadas.versao);
+  const [dev] = useModoDesenvolvedor();
   const notas = [...notasImportadas.de(vm.empresa.codigo, vm.competencia), ...notasDeTeste(vm)];
   const inputXml = useRef<HTMLInputElement>(null);
   const [aviso, setAviso] = useState('');
@@ -308,7 +314,7 @@ export function NotasDeTeste({ vm }: { vm: Vm }) {
         {/* só o cabeçalho e a lista (16/12/2026: "remove parcelas do mês, casadas com o extrato, sem pagamento e afins") */}
         <div className="lt-ext-topo">
           <h3>Notas fiscais · {vm.rotuloDoMes}</h3>
-          <span className="hint">as de teste vêm do extrato; as do XML, do Importar</span>
+          <span className="hint">{dev ? 'as de teste vêm do extrato; as do XML, do Importar' : 'as do XML, do Importar'}</span>
           <span className="tarefas-barra-espaco" />
           <Segmentado valor={jeito} onMudar={setJeito} opcoes={[{ valor: 'parcelas', rotulo: 'Parcelas' }, { valor: 'integral', rotulo: 'Integral' }]} />
           {/* subir notas além das que vêm sozinhas (16/12/2026: "as notas tinham que ter opção de upar") */}
@@ -343,7 +349,7 @@ export function NotasDeTeste({ vm }: { vm: Vm }) {
       {vendo && (
         <Janela titulo="Nota fiscal" caminho={<b>NF {vendo.numero} · {vendo.modelo}</b>} fechar={() => setVendo(null)} className="lt-janela-comp">
           <div className="registro-corpo lt-comp-ver">
-            <p className="hint">Nota fictícia (dados de teste): sem o XML nem o PDF de verdade.</p>
+            {dev && <p className="hint">Nota fictícia (dados de teste): sem o XML nem o PDF de verdade.</p>}
             <dl>
               <dt>Número</dt><dd className="num">{vendo.numero}</dd>
               <dt>Modelo</dt><dd>{vendo.modelo}</dd>

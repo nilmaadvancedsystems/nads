@@ -3,14 +3,15 @@
 //   extrator/{slug}/lancatudo/config  → { regras, lembradas }
 //   extrator/{slug}/lancatudo/{aaaa-mm} → { competencia, decisoes, exportacoes }
 import type { ComprovanteDoLancatudo } from './comprovantes';
-import type { ConfigDoLancatudo, ContaLembrada, DecisaoDaLinha, ExportacaoFeita, MesDoLancatudo, RegraDoLancatudo, SentidoDaRegra, TipoDaRegra } from '../tipos';
+import type { ConfigDoLancatudo, ContaLembrada, DecisaoDaLinha, ExportacaoFeita, MesDoLancatudo, PartidaDaLinha, RegraDoLancatudo, SentidoDaRegra, TipoDaPartida, TipoDaRegra } from '../tipos';
 import { configVazia, mesVazio } from './mudancas';
+import { TIPOS_DE_PARTIDA } from './partidas';
 
 const ehObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 const txt = (x: unknown) => (typeof x === 'string' ? x : '');
 const SENTIDOS: readonly SentidoDaRegra[] = ['entrada', 'saida', 'ambos'];
 const TIPOS: readonly TipoDaRegra[] = ['historico', 'favorecido'];
-const DESTINOS: readonly ExportacaoFeita['destino'][] = ['arquivo', 'alterdata', 'conferencia'];
+const DESTINOS: readonly ExportacaoFeita['destino'][] = ['arquivo', 'alterdata', 'conferencia', 'sci', 'lancamentos'];
 
 function regraDoDocumento(x: unknown): RegraDoLancatudo | null {
   if (!ehObj(x) || !txt(x.id) || !txt(x.expressao) || !txt(x.conta)) return null;
@@ -39,6 +40,12 @@ export function configDoDocumento(d: unknown): ConfigDoLancatudo {
   return Object.keys(contasDosBancos).length ? { regras, lembradas, contasDosBancos } : { regras, lembradas };
 }
 
+/** Uma partida do documento: tipo conhecido, conta em texto e valor em número; o resto fica de fora. */
+function partidaDoDocumento(x: unknown): PartidaDaLinha | null {
+  if (!ehObj(x) || !TIPOS_DE_PARTIDA.includes(x.tipo as TipoDaPartida) || typeof x.conta !== 'string' || typeof x.valor !== 'number' || !Number.isFinite(x.valor)) return null;
+  return { tipo: x.tipo as TipoDaPartida, conta: x.conta, valor: x.valor };
+}
+
 function decisaoDoDocumento(v: unknown): DecisaoDaLinha | null {
   if (!ehObj(v)) return null;
   const d: DecisaoDaLinha = { em: txt(v.em), por: txt(v.por) };
@@ -47,7 +54,11 @@ function decisaoDoDocumento(v: unknown): DecisaoDaLinha | null {
   if (typeof v.codHistorico === 'string') d.codHistorico = v.codHistorico;
   if (txt(v.documento)) d.documento = txt(v.documento);
   if (v.ignorar === true) d.ignorar = true;
-  return d.conta !== undefined || d.historico || d.codHistorico !== undefined || d.documento || d.ignorar ? d : null;
+  // 17/12/2026: as partidas voltam do banco; sem isto o mês relido exportava um lançamento só, do valor cheio do banco,
+  // e a decisão que só tinha partidas sumia.
+  const partidas = Array.isArray(v.partidas) ? v.partidas.map(partidaDoDocumento).filter((p): p is PartidaDaLinha => !!p) : [];
+  if (partidas.length) d.partidas = partidas;
+  return d.conta !== undefined || d.historico || d.codHistorico !== undefined || d.documento || d.ignorar || d.partidas ? d : null;
 }
 
 export function mesDoDocumento(d: unknown, competencia: string): MesDoLancatudo {

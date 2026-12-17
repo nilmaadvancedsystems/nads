@@ -3,6 +3,7 @@
 // ("PIX*RECEB" acha "PIX RECEBIDO JOAO"). Regra 'favorecido': todas as palavras do nome no histórico, em qualquer ordem,
 // ou os dígitos do CPF/CNPJ (com ou sem pontuação). Entre várias que casam, vale a da conta bancária antes da de todas,
 // e depois a de expressão mais longa (a mais específica).
+import { cnpjValido, cpfValido } from '../../empresas/cadastro/receita';
 import { normalizarTexto } from '../../formatos';
 import type { RegraDoLancatudo, SentidoDaRegra } from '../tipos';
 
@@ -16,11 +17,24 @@ function digitosDoTexto(h: string): string {
   return h.replace(/(\d)[./-](?=\d)/g, '$1');
 }
 
-/** O CPF ou o CNPJ que aparece no histórico (11 ou 14 dígitos seguidos), ou null. */
-export function documentoNoHistorico(h: string): string | null {
-  const m = digitosDoTexto(h).match(/(?<!\d)(\d{14}|\d{11})(?!\d)/);
-  return m ? m[1] : null;
+/**
+ * O CPF ou o CNPJ que aparece no histórico (11 ou 14 dígitos seguidos), ou null. Só vale com o dígito verificador certo:
+ * o número da transação ("Pix - Recebido 10.609.431.211.242", "Cielo 47.206.312.001") virava documento falso; e o CNPJ da
+ * própria empresa (que o leitor junta da linha de cima) nunca é o favorecido: passa para o próximo (17/12/2026).
+ */
+export function documentoNoHistorico(h: string, cnpjDaEmpresa?: string): string | null {
+  const propria = semZerosDoCpf((cnpjDaEmpresa || '').replace(/\D/g, ''));
+  for (const m of digitosDoTexto(h).matchAll(/(?<!\d)(\d{14}|\d{11})(?!\d)/g)) {
+    const d = m[1];
+    if (propria && semZerosDoCpf(d) === propria) continue;
+    // o BB imprime o CPF com 14 dígitos ("00052998224725"): vale como está, para não mudar a chave já gravada (17/12/2026)
+    if (d.length === 14 ? cnpjValido(d) || (d.startsWith('000') && cpfValido(d.slice(3))) : cpfValido(d)) return d;
+  }
+  return null;
 }
+
+/** "000" + CPF → o CPF (para comparar com o da própria empresa nos dois formatos); o resto como está. */
+const semZerosDoCpf = (d: string) => (d.length === 14 && d.startsWith('000') && !cnpjValido(d) ? d.slice(3) : d);
 
 /** As palavras de transação que não dizem quem é o favorecido (ficam fora da chave do que é aprendido). */
 const DA_TRANSACAO = new Set([
@@ -34,8 +48,8 @@ const DA_TRANSACAO = new Set([
  * número, sem as de transação ("PIX EMIT JOAO DA SILVA 123" → "joao silva"). Sem nada que sobre, o histórico inteiro sem
  * números ("TARIFA COBRANCA"). null quando o histórico não tem nenhuma palavra.
  */
-export function chaveDoFavorecido(historico: string): string | null {
-  const doc = documentoNoHistorico(historico);
+export function chaveDoFavorecido(historico: string, cnpjDaEmpresa?: string): string | null {
+  const doc = documentoNoHistorico(historico, cnpjDaEmpresa);
   if (doc) return 'doc:' + doc;
   const palavras = normalizarTexto(historico).split(' ').filter(p => p && !/\d/.test(p));
   const nome = palavras.filter(p => !DA_TRANSACAO.has(p) && p.length > 1);
@@ -44,8 +58,8 @@ export function chaveDoFavorecido(historico: string): string | null {
 }
 
 /** A chave com o sentido (o mesmo favorecido pode ser cliente na entrada e fornecedor na saída). */
-export function chaveLembrada(historico: string, valor: number): string | null {
-  const k = chaveDoFavorecido(historico);
+export function chaveLembrada(historico: string, valor: number, cnpjDaEmpresa?: string): string | null {
+  const k = chaveDoFavorecido(historico, cnpjDaEmpresa);
   return k ? (valor > 0 ? 'e:' : 's:') + k : null;
 }
 
@@ -106,9 +120,9 @@ export function historicoPelaRegra(r: Pick<RegraDoLancatudo, 'historico' | 'comH
  * A regra que a tela oferece ao "Criar regra" de uma linha: o favorecido pelo CPF/CNPJ quando o histórico tem; senão o
  * texto do histórico sem números (o que muda de um mês para o outro: documento, NSU, data), no sentido da linha.
  */
-export function regraSugerida(linha: { historico: string; valor: number }): Pick<RegraDoLancatudo, 'tipo' | 'expressao' | 'sentido'> {
+export function regraSugerida(linha: { historico: string; valor: number }, cnpjDaEmpresa?: string): Pick<RegraDoLancatudo, 'tipo' | 'expressao' | 'sentido'> {
   const sentido: SentidoDaRegra = linha.valor > 0 ? 'entrada' : 'saida';
-  const doc = documentoNoHistorico(linha.historico);
+  const doc = documentoNoHistorico(linha.historico, cnpjDaEmpresa);
   if (doc) return { tipo: 'favorecido', expressao: doc, sentido };
   const palavras = linha.historico.toUpperCase().split(/\s+/).filter(p => p && !/\d/.test(p));
   return { tipo: 'historico', expressao: palavras.join(' ').trim() || linha.historico.trim(), sentido };

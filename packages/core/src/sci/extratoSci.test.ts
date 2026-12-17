@@ -125,8 +125,8 @@ describe('extrato → SCI', () => {
   });
 
   it('a regra do minimum a partir da linha, o lote por extrato e o saldo que não fecha', () => {
-    const r = regraDoMinimumDaLinha({ historicoDoBanco: 'PIX ENVIADO 12.345.678/0001-90 FORNECEDOR', valor: -500 }, ' 565 ', 'Ana', new Date('2026-11-25T12:00:00Z'), '1000');
-    expect(r).toMatchObject({ tipo: 'favorecido', expressao: '12345678000190', sentido: 'saida', conta: '565', codHistorico: '1000', por: 'Ana' });
+    const r = regraDoMinimumDaLinha({ historicoDoBanco: 'PIX ENVIADO 12.345.678/0001-95 FORNECEDOR', valor: -500 }, ' 565 ', 'Ana', new Date('2026-11-25T12:00:00Z'), '1000');
+    expect(r).toMatchObject({ tipo: 'favorecido', expressao: '12345678000195', sentido: 'saida', conta: '565', codHistorico: '1000', por: 'Ana' });
     expect(loteDoExtrato('Banco do Brasil', '2026-11')).toBe('BANC2611');
     expect(loteDoExtrato('BB', '2026-11')).toBe('BB2611');
     const s = saldoDoExtrato({ lancamentos: [{ data: '2026-08-03', valor: 100, historico: 'x' }], conferenciaPeloSaldo: { conferidos: 3, naoFecham: 1, exemplos: [{ data: '2026-08-03', impresso: 200, calculado: 100 }] } });

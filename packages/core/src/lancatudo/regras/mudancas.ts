@@ -63,7 +63,8 @@ function comDecisao(m: MesDoLancatudo, banco: string, chave: string, mudar: (d: 
 }
 
 /** A pessoa escolhe a conta das linhas (uma ou várias): grava a decisão e o nads aprende a conta do favorecido. */
-export function escolherConta(m: MesDoLancatudo, c: ConfigDoLancatudo, banco: string, linhas: readonly (Pick<LinhaDoRegistro, 'chave' | 'historicoDoBanco' | 'valor'> & { textoParaAprender?: string })[], conta: string, agora: Date, por: string):
+export function escolherConta(m: MesDoLancatudo, c: ConfigDoLancatudo, banco: string, linhas: readonly (Pick<LinhaDoRegistro, 'chave' | 'historicoDoBanco' | 'valor'> & { textoParaAprender?: string })[], conta: string, agora: Date, por: string,
+  /** o CNPJ da própria empresa: nunca vira a chave do favorecido (17/12/2026) */ cnpjDaEmpresa?: string):
   { mes: MesDoLancatudo; config: ConfigDoLancatudo } {
   const em = agora.toISOString();
   let mes = m;
@@ -71,7 +72,7 @@ export function escolherConta(m: MesDoLancatudo, c: ConfigDoLancatudo, banco: st
   for (const l of linhas) {
     mes = comDecisao(mes, banco, l.chave, d => ({ ...d, conta, em, por }));
     // com o comprovante, o CPF/CNPJ dele vira a chave (18/11/2026)
-    const k = chaveLembrada(l.textoParaAprender || l.historicoDoBanco, l.valor);
+    const k = chaveLembrada(l.textoParaAprender || l.historicoDoBanco, l.valor, cnpjDaEmpresa);
     if (k && conta) lembradas[k] = { conta, exemplo: historicoLimpo(l.textoParaAprender || l.historicoDoBanco).slice(0, 120), em, por };
   }
   return { mes, config: { ...c, lembradas } };
@@ -85,12 +86,12 @@ export interface RascunhoDaLinha { conta: string; historico: string; codHistoric
  * ao automático, não fica guardado) e o código do histórico padrão. Só o que mudou em relação à linha como estava.
  */
 export function gravarLinha(m: MesDoLancatudo, c: ConfigDoLancatudo, banco: string, linha: Pick<LinhaDoRegistro, 'chave' | 'historicoDoBanco' | 'valor' | 'conta' | 'historico' | 'codHistorico' | 'documento' | 'partidas'> & { origem?: LinhaDoRegistro['origem']; textoParaAprender?: string },
-  r: RascunhoDaLinha, agora: Date, por: string): { mes: MesDoLancatudo; config: ConfigDoLancatudo } {
+  r: RascunhoDaLinha, agora: Date, por: string, cnpjDaEmpresa?: string): { mes: MesDoLancatudo; config: ConfigDoLancatudo } {
   let mes = m, config = c;
   const conta = r.conta.trim();
   // a sugerida pelo razão gravada como está vira escolhida (18/11/2026: "não tem como eu resolver esse 'sugerido'?")
   if (conta !== (linha.conta || '') || (conta && linha.origem === 'razao')) {
-    if (conta) ({ mes, config } = escolherConta(mes, config, banco, [linha], conta, agora, por));
+    if (conta) ({ mes, config } = escolherConta(mes, config, banco, [linha], conta, agora, por, cnpjDaEmpresa));
     else mes = removerConta(mes, banco, linha.chave, agora, por);
   }
   const historico = r.historico.trim();
@@ -193,7 +194,13 @@ export function comprovantesDoMes(m: MesDoLancatudo, banco: string): Comprovante
 export function adicionarComprovantes(m: MesDoLancatudo, banco: string, novos: readonly ComprovanteDoLancatudo[]): { mes: MesDoLancatudo; entraram: number } {
   const atuais = comprovantesDoMes(m, banco);
   // o mesmo arquivo do Drive e a mesma página (o PDF com vários comprovantes, um por página, 16/12/2026)
-  const igual = (a: ComprovanteDoLancatudo, b: ComprovanteDoLancatudo) => (a.driveId && a.driveId === b.driveId && a.pagina === b.pagina) || (a.nome === b.nome && a.valor === b.valor && a.data === b.data && a.pagina === b.pagina);
+  // dois arquivos do Drive diferentes nunca são o mesmo, ainda que o nome, o valor e o dia batam (17/12/2026);
+  // o nome com valor e data só vale quando falta o driveId (o mesmo arquivo enviado duas vezes do computador)
+  const igual = (a: ComprovanteDoLancatudo, b: ComprovanteDoLancatudo) => {
+    if (a.pagina !== b.pagina) return false;
+    if (a.driveId && b.driveId) return a.driveId === b.driveId;
+    return a.nome === b.nome && a.valor === b.valor && a.data === b.data;
+  };
   const lista = [...atuais];
   for (const c of novos) if (!lista.some(x => igual(x, c))) lista.push(c);
   return { mes: { ...m, comprovantes: { ...(m.comprovantes || {}), [banco]: lista } }, entraram: lista.length - atuais.length };

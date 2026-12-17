@@ -21,7 +21,9 @@ function serialExcel(dataBr: string): number | string {
   return Date.UTC(+m[3], +m[2] - 1, +m[1]) / 86400000 + 25569;
 }
 
-const numeroOuTexto = (s: string): number | string => (/^\d+$/.test(s) ? Number(s) : s);
+// Acima de 15 dígitos vai como texto: o número do Excel perde precisão (documento de 20 dígitos virava ...567000), como
+// no do SCI (17/12/2026).
+const numeroOuTexto = (s: string): number | string => (/^\d{1,15}$/.test(s) ? Number(s) : s);
 
 export function livroDeImportacao(lancamentos: readonly LinhaDeImportacao[]): XLSX.WorkBook {
   const aoa: (string | number)[][] = [];

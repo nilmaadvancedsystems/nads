@@ -576,14 +576,17 @@ export function useImportacao() {
       const lado = (l: x.Lado) => {
         const arqs = arquivosDe(b.id, l, competenciaDeTeste);
         return {
-          qtdArquivos: arqs.length, qtdLancamentos: arqs.reduce((t, a) => t + a.lancamentos.length, 0), lendo: lendoLinha === b.id + '|' + l,
+          // só os do mês, como na grade (17/12/2026: o "10-2026.pdf" em novembro mostrava os 65 do arquivo inteiro)
+          qtdArquivos: arqs.length, qtdLancamentos: arqs.reduce((t, a) => t + a.lancamentos.filter(z => z.data.startsWith(competenciaDeTeste)).length, 0), lendo: lendoLinha === b.id + '|' + l,
           /** os arquivos que vieram do Drive (para o Visualizar pedir o link temporário); o do mês (o com mais lançamentos
               na competência) por último, que é o que o "ver PDF" abre (Vitor, 09/10/2026: janeiro abria o PDF de fevereiro) */
           doDrive: arqs.map(a => ({ a, n: a.lancamentos.filter(z => z.data.startsWith(competenciaDeTeste)).length }))
             .sort((p, q) => p.n - q.n).flatMap(({ a }) => (a.drive ? [a.drive] : [])),
         };
       };
-      return { ...b, marca: b.marca || b.id, numeroConta: b.conta, conta: empresas.rotuloDaConta(b), extrato: lado('banco'), razao: lado('sistema') };
+      return { ...b, marca: b.marca || b.id, numeroConta: b.conta, conta: empresas.rotuloDaConta(b), extrato: lado('banco'), razao: lado('sistema'),
+        /** o extrato do mês é só a ponta de um PDF de outro mês (até este dia): o mês não fecha, a linha deixa buscar o do mês (17/12/2026) */
+        ponta: x.pontaSemOExtratoDoMes(s.empresa, b.id, primeiro, competenciaDeTeste) };
     }),
     // o mesmo banco pode entrar de novo (outra conta, com outra agência/conta)
     bancosParaAdicionar: empresas.BANCOS_CONHECIDOS,

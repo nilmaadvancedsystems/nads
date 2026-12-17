@@ -377,10 +377,16 @@ function MesesDoBanco({ meses, competencia, soltar, buscandoMes, travado, aceita
       );
     }
     if (info.lendo || (lado === 'banco' && buscandoMes === m.mes)) return <span className="icon-btn icon-btn-sm imp-btn" title={'Buscando o extrato de ' + m.rotulo + ' no Drive'}><span className="btn-spinner" /></span>;
+    // só a ponta de um PDF de outro mês (o "10-2026.pdf" com os primeiros dias de novembro): o mês não fecha, e o menu de importar
+    // fica ao lado para trazer o do mês sem excluir o outro (17/12/2026)
+    const faltaODoMes = lado === 'banco' && info.qtdArquivos > 0 && !m.extrato
+      ? <FaltaExtratoDoMes rotulo={m.rotulo} aceitar={aceitarExtrato} travado={trava} naTarefa={naTarefa} direita={n >= meses.length / 2}
+          onArquivos={fs => onArquivos(lado, fs, m.mes)} onDrive={() => onDrive(m.mes)} onSelecionar={onSelecionar ? () => onSelecionar(m.mes) : undefined} onEmail={onEmail ? () => onEmail(m.mes) : undefined} onSemMovimento={() => onSemMovimento(m.mes, true)} />
+      : null;
     // veio do Drive: o olhinho ao lado abre o PDF de lá (Vitor, 14/10/2026)
     if (lado === 'banco' && info.doDrive.length) {
       const ultimo = info.doDrive[info.doDrive.length - 1];
-      return <><BotaoDoDrive arquivos={info.doDrive} travado={trava} rotulo={'de ' + m.rotulo} onExcluir={() => onExcluir(lado, m.mes)} onVer={onVer} /><BotaoVer titulo={'Ver o que foi puxado do Drive: ' + ultimo.nome} onVer={() => onVer(ultimo)} /></>;
+      return <><BotaoDoDrive arquivos={info.doDrive} travado={trava} rotulo={'de ' + m.rotulo} onExcluir={() => onExcluir(lado, m.mes)} onVer={onVer} />{faltaODoMes || <BotaoVer titulo={'Ver o que foi puxado do Drive: ' + ultimo.nome} onVer={() => onVer(ultimo)} />}</>;
     }
     if (lado === 'banco' && !info.qtdArquivos) {
       return <FaltaExtratoDoMes rotulo={m.rotulo} aceitar={aceitarExtrato} travado={trava} naTarefa={naTarefa} direita={n >= meses.length / 2}
@@ -405,7 +411,7 @@ function MesesDoBanco({ meses, competencia, soltar, buscandoMes, travado, aceita
     }
     return <><BotaoLado lado={info} titulo={(lado === 'banco' ? 'Extrato' : 'Razão') + ' de ' + m.rotulo} aceitar={lado === 'banco' ? aceitarExtrato : aceitarRazao} travado={trava} semExtrato={semExtrato}
       onArquivos={fs => onArquivos(lado, fs, m.mes)} onExcluir={() => onExcluir(lado, m.mes)} />
-      {lado === 'banco' && info.qtdArquivos > 0 && <BotaoVer titulo={'Ver o ' + nomeLado + ' importado de ' + m.rotulo} onVer={() => onVerImportado(lado, m.mes)} />}</>;
+      {faltaODoMes || (lado === 'banco' && info.qtdArquivos > 0 && <BotaoVer titulo={'Ver o ' + nomeLado + ' importado de ' + m.rotulo} onVer={() => onVerImportado(lado, m.mes)} />)}</>;
   };
   return (
     <div className="imp-periodo-linha">
@@ -970,6 +976,17 @@ export function TarefaExtratos() {
           const travado = semMov || ocupadoGeral;
           const temExtrato = b.extrato.qtdArquivos > 0;
           const doDrive = b.extrato.doDrive;
+          // o mês só com a ponta de um PDF de outro mês (17/12/2026: o "10-2026.pdf" da Caixa em novembro): ao lado do que veio, o
+          // importar e o Buscar no Drive do extrato do mês, sem precisar excluir o outro
+          const buscarODoMes = temExtrato && b.ponta && !buscando && !b.extrato.lendo ? (
+            <>
+              <BotaoLado lado={{ qtdArquivos: 0, qtdLancamentos: 0, lendo: false }} titulo="Extrato do mês" aceitar={cxExtrato.aceitar} travado={travado}
+                onArquivos={fs => importarExtrato(b, fs)} onExcluir={() => undefined} />
+              <button type="button" className="icon-btn icon-btn-sm imp-btn imp-drive" disabled={travado}
+                title={'O extrato importado só vai até ' + x.dataBR(b.ponta) + ': buscar no Drive o extrato do mês'} aria-label="Buscar no Drive o extrato do mês"
+                onClick={() => d.buscar(b)}><LogoDrive /></button>
+            </>
+          ) : null;
           // Em Lote: os meses do banco — completo (todo mês importado ou sem movimento) e os que faltam
           const meses = vm.periodo.length > 1 ? vm.mesesDoBanco(b.id, ponte.semMovimentoPorMes) : [];
           const lote = {
@@ -1076,6 +1093,7 @@ export function TarefaExtratos() {
                         <>
                           <BotaoDoDrive arquivos={doDrive} travado={travado} rotulo="" onExcluir={() => { void vm.excluirDoBanco(b.id, 'banco'); }} onVer={visualizarDoDrive} />
                           <BotaoVer titulo={'Ver o que foi puxado do Drive: ' + doDrive[doDrive.length - 1].nome} onVer={() => visualizarDoDrive(doDrive[doDrive.length - 1])} />
+                          {buscarODoMes}
                         </>
                       ) : temExtrato ? (
                         // importado à mão: fica só o check (do e-mail, com o olhinho); subindo para o Drive, só o Drive girando, sem o
@@ -1089,6 +1107,7 @@ export function TarefaExtratos() {
                             <BotaoVer titulo={'Ver o que foi puxado do e-mail: ' + puxadosDe(chaveDoExtrato(s.codigo, b.id), vm.competencia).map(p => p.nome).join(', ')}
                               onVer={() => puxadosDe(chaveDoExtrato(s.codigo, b.id), vm.competencia).forEach(abrirPuxado)} />
                           )}
+                          {buscarODoMes}
                         </>
                       ) : (
                         <>

@@ -4,7 +4,7 @@
 import * as XLSX from 'xlsx';
 import type { ContaDoPlano } from '../../empresas/cadastro/tipos';
 import type { LinhaDeImportacao } from '../../extratudo/creditor/arquivos/gerar';
-import type { LinhaDoRegistro } from '../tipos';
+import type { LinhaDoRegistro, SituacaoDaLinha } from '../tipos';
 import { sinalDaPartida, valorDoPrincipal } from './partidas';
 
 const dataBR = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
@@ -49,17 +49,53 @@ export function lancamentosParaImportar(linhas: readonly LinhaDoRegistro[], comS
   return linhasParaExportar(linhas, comSugeridas).flatMap(lancamentosDaLinha);
 }
 
+/** Os rótulos da situação na Simples Conferência: os mesmos da tela (ROTULO_SITUACAO do Registro), copiados (17/12/2026). */
+export const ROTULO_DA_SITUACAO_NA_CONFERENCIA: Record<SituacaoDaLinha, string> = {
+  conciliada: 'Conciliada', sugerida: 'Sugerida', pendente: 'Sem conta', ignorada: 'Fora', 'no-razao': 'No razão',
+};
+
+/**
+ * As linhas da Simples Conferência: todas as do mês (17/12/2026, decisão do dono: ela sai antes de o mês estar todo
+ * conciliado, para revisar com as pendentes; as Fora e No razão também, marcadas, para mostrar o mês inteiro).
+ */
+export function linhasDaConferencia(linhas: readonly LinhaDoRegistro[]): LinhaDoRegistro[] {
+  return [...linhas];
+}
+
+/** Quantos lançamentos do extrato entraram na Simples Conferência (o número que vai no registro da saída). */
+export function quantidadeNaConferencia(linhas: readonly LinhaDoRegistro[]): number {
+  return linhasDaConferencia(linhas).length;
+}
+
+/**
+ * Os lançamentos de uma linha na conferência. Sem conta (ou com a conta com problema, que também fica 'pendente'):
+ * um só, com o valor inteiro e a contrapartida em branco — as partidas ficam de fora, porque sem a conta do principal
+ * não dá para dividir (17/12/2026).
+ */
+function lancamentosNaConferencia(l: LinhaDoRegistro): LinhaDeImportacao[] {
+  if (l.situacao === 'pendente' || !l.conta) return [lancamentoDaLinha({ ...l, conta: '', partidas: undefined })];
+  return lancamentosDaLinha(l);
+}
+
 /**
  * A Simples Conferência: uma planilha (.xlsx) com cada lançamento em duas linhas, a do débito e a do crédito — Data,
- * Histórico, Débito, Crédito, Conta, Classificação e Nome da conta —, para conferir antes de importar.
+ * Histórico, Débito, Crédito, Conta, Classificação, Nome da conta e Situação —, para conferir antes de importar.
+ * Traz o mês inteiro (17/12/2026): a Situação diz o que vai para o Alterdata (Conciliada; Sugerida se aceitar) e o que
+ * não vai (Sem conta, com a contrapartida em branco; Fora; No razão, que já está lá).
+ * comSugeridas não muda mais nada (as sugeridas sempre entram, marcadas); fica só para quem ainda passa.
  */
-export function planilhaDaConferencia(linhas: readonly LinhaDoRegistro[], plano: readonly ContaDoPlano[] | null, comSugeridas = false): Uint8Array {
+export function planilhaDaConferencia(linhas: readonly LinhaDoRegistro[], plano: readonly ContaDoPlano[] | null, _comSugeridas?: boolean): Uint8Array {
   const porCodigo = new Map((plano || []).map(c => [c.codigo, c]));
-  const aoa: (string | number)[][] = [['Data', 'Histórico', 'Débito', 'Crédito', 'Conta', 'Classificação', 'Nome da conta']];
-  for (const l of linhasParaExportar(linhas, comSugeridas)) for (const x of lancamentosDaLinha(l)) {
-    for (const [conta, lado] of [[x.debito, 'D'], [x.credito, 'C']] as const) {
-      const c = porCodigo.get(conta);
-      aoa.push([x.data, x.historico, lado === 'D' ? x.valor : '', lado === 'C' ? x.valor : '', /^\d+$/.test(conta) ? Number(conta) : conta, c?.classificacao || '', c?.nome || (conta === l.contaDoBanco ? '' : l.nomeDaConta)]);
+  const aoa: (string | number)[][] = [['Data', 'Histórico', 'Débito', 'Crédito', 'Conta', 'Classificação', 'Nome da conta', 'Situação']];
+  for (const l of linhasDaConferencia(linhas)) {
+    const situacao = ROTULO_DA_SITUACAO_NA_CONFERENCIA[l.situacao] + (l.problema ? ' — ' + l.problema : '');
+    for (const x of lancamentosNaConferencia(l)) {
+      for (const [conta, lado] of [[x.debito, 'D'], [x.credito, 'C']] as const) {
+        const c = conta ? porCodigo.get(conta) : undefined;
+        // Fora do plano, o nome da linha só vale para a conta do principal; a de juros/multa/etc. fica sem nome (17/12/2026).
+        const nome = c?.nome || (conta && conta === l.conta ? l.nomeDaConta : '');
+        aoa.push([x.data, x.historico, lado === 'D' ? x.valor : '', lado === 'C' ? x.valor : '', /^\d+$/.test(conta) ? Number(conta) : conta, c?.classificacao || '', nome, situacao]);
+      }
     }
   }
   const ws = XLSX.utils.aoa_to_sheet(aoa);
@@ -67,7 +103,7 @@ export function planilhaDaConferencia(linhas: readonly LinhaDoRegistro[], plano:
     const cel = ws[XLSX.utils.encode_cell({ r, c: col })];
     if (cel && typeof cel.v === 'number') cel.z = '#,##0.00';
   }
-  ws['!cols'] = [{ wch: 11 }, { wch: 60 }, { wch: 14 }, { wch: 14 }, { wch: 9 }, { wch: 16 }, { wch: 40 }];
+  ws['!cols'] = [{ wch: 11 }, { wch: 60 }, { wch: 14 }, { wch: 14 }, { wch: 9 }, { wch: 16 }, { wch: 40 }, { wch: 14 }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, 'Conferencia');
   return new Uint8Array(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer);

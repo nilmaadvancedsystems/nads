@@ -8,7 +8,7 @@ import { documentoDoMes, mesDoDocumento } from './regras/documento';
 
 const PIX_ENVIADO = [
   'Comprovante de Pix', 'Pix enviado', 'Valor', 'R$ 1.250,00', 'Data do pagamento 05/09/2026 - 14:32',
-  'Destino', 'Nome FORNECEDOR EXEMPLO LTDA', 'CNPJ 12.345.678/0001-90', 'Instituição BANCO EXEMPLO',
+  'Destino', 'Nome FORNECEDOR EXEMPLO LTDA', 'CNPJ 12.345.678/0001-95', 'Instituição BANCO EXEMPLO',
   'Origem', 'Nome EMPRESA PAGADORA LTDA', 'CNPJ 98.765.432/0001-10',
 ].join('\n');
 
@@ -35,7 +35,7 @@ const DARF = ['Comprovante de Arrecadação', 'DARF', 'Código da receita 6106',
 
 describe('ler o comprovante (18/11/2026: "com os comprovantes tem como saber o cliente")', () => {
   it('Pix enviado: o destino é o favorecido, não a origem', () => {
-    expect(lerComprovante(PIX_ENVIADO)).toEqual({ data: '2026-09-05', valor: 125000, favorecido: 'FORNECEDOR EXEMPLO LTDA', documento: '12345678000190', tipo: 'pix' });
+    expect(lerComprovante(PIX_ENVIADO)).toEqual({ data: '2026-09-05', valor: 125000, favorecido: 'FORNECEDOR EXEMPLO LTDA', documento: '12345678000195', tipo: 'pix' });
   });
   it('TED: o favorecido e o CPF dele', () => {
     expect(lerComprovante(TED)).toEqual({ data: '2026-09-10', valor: 350000, favorecido: 'MARIA DE SOUZA', documento: '12345678909', tipo: 'transferencia' });
@@ -83,30 +83,30 @@ describe('casar o comprovante com a linha do extrato', () => {
 
 describe('o comprovante ajuda a achar a conta', () => {
   it('as regras olham o nome e o CPF/CNPJ do comprovante; o aprendido, o CPF/CNPJ na frente', () => {
-    const c = { favorecido: 'FORNECEDOR EXEMPLO LTDA', documento: '12345678000190' };
-    expect(textoParaAsRegras('PIX EMIT', c)).toBe('PIX EMIT FORNECEDOR EXEMPLO LTDA 12345678000190');
-    expect(chaveLembrada(textoParaAprender('PIX EMIT FORNECEDOR', c), -100)).toBe('s:doc:12345678000190');
+    const c = { favorecido: 'FORNECEDOR EXEMPLO LTDA', documento: '12345678000195' };
+    expect(textoParaAsRegras('PIX EMIT', c)).toBe('PIX EMIT FORNECEDOR EXEMPLO LTDA 12345678000195');
+    expect(chaveLembrada(textoParaAprender('PIX EMIT FORNECEDOR', c), -100)).toBe('s:doc:12345678000195');
     // sem o documento no comprovante, a chave continua a do histórico do banco
     expect(textoParaAprender('PIX EMIT FORNECEDOR', { documento: '' })).toBe('PIX EMIT FORNECEDOR');
   });
 });
 
 describe('o comprovante no Registro e no mês', () => {
-  const comp: ComprovanteDoLancatudo = { id: 'c1', nome: 'pix.pdf', data: '2026-09-05', valor: 125000, favorecido: 'FORNECEDOR EXEMPLO LTDA', documento: '12345678000190', tipo: 'pix', em: '', por: 'Ana' };
+  const comp: ComprovanteDoLancatudo = { id: 'c1', nome: 'pix.pdf', data: '2026-09-05', valor: 125000, favorecido: 'FORNECEDOR EXEMPLO LTDA', documento: '12345678000195', tipo: 'pix', em: '', por: 'Ana' };
   const dados = { extrato: [{ data: '2026-09-05', valor: -125000, historico: 'PIX EMITIDO OUTRA IF' }], razaoDoMes: [], modelos: [], razaoInvertido: false };
   const base = { dados, banco: 'sicoob', contaDoBanco: '10503', decisoes: {}, plano: null };
 
   it('a regra de favorecido pelo CNPJ do comprovante dá a conta; a linha mostra quem é', () => {
-    const config = criarRegra(configVazia(), { tipo: 'favorecido', expressao: '12.345.678/0001-90', sentido: 'saida', conta: '21101', comHistoricoDoExtrato: false }, new Date(), 'Ana');
+    const config = criarRegra(configVazia(), { tipo: 'favorecido', expressao: '12.345.678/0001-95', sentido: 'saida', conta: '21101', comHistoricoDoExtrato: false }, new Date(), 'Ana');
     const [l] = montarRegistro({ ...base, config, comprovantes: [comp] });
-    expect([l.conta, l.origem, l.comprovante?.favorecido, l.comprovante?.documento]).toEqual(['21101', 'regra', 'FORNECEDOR EXEMPLO LTDA', '12345678000190']);
+    expect([l.conta, l.origem, l.comprovante?.favorecido, l.comprovante?.documento]).toEqual(['21101', 'regra', 'FORNECEDOR EXEMPLO LTDA', '12345678000195']);
     expect(montarRegistro({ ...base, config }).map(x => x.conta)).toEqual([null]);
   });
 
   it('o nads aprende pelo CNPJ do comprovante e usa no mês seguinte', () => {
     const [l] = montarRegistro({ ...base, config: configVazia(), comprovantes: [comp] });
     const { config } = escolherConta(mesVazio('2026-09'), configVazia(), 'sicoob', [l], '21101', new Date(), 'Ana');
-    expect(Object.keys(config.lembradas)).toEqual(['s:doc:12345678000190']);
+    expect(Object.keys(config.lembradas)).toEqual(['s:doc:12345678000195']);
     const outubro = { ...dados, extrato: [{ data: '2026-10-06', valor: -9900, historico: 'PIX EMITIDO OUTRA IF' }] };
     const [o] = montarRegistro({ ...base, dados: outubro, config, comprovantes: [{ ...comp, id: 'c2', data: '2026-10-06', valor: 9900 }] });
     expect([o.conta, o.origem]).toEqual(['21101', 'lembrada']);

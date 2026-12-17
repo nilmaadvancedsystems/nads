@@ -6,6 +6,7 @@ import { casarComprovantes, textoParaAprender, textoParaAsRegras, type Comprovan
 import type { ContaDoPlano } from '../../empresas/cadastro/tipos';
 import { bancoDoArquivo } from '../../extratudo/extrator/regras/bancos';
 import { conferir } from '../../extratudo/extrator/regras/conferencia';
+import { pontaSemOExtratoDoMes } from '../../extratudo/extrator/regras/situacaoDoBanco';
 import { sugestoesPorPendente } from '../../extratudo/extrator/regras/lancamentosParaOSistema';
 import type { EmpresaExtrator, Lancamento, LancamentoDoArquivo } from '../../extratudo/extrator/tipos';
 import { normalizarTexto } from '../../formatos';
@@ -24,6 +25,8 @@ export interface DadosDoBanco {
   modelos: Lancamento[];
   /** o razão veio com os sinais trocados (o do Alterdata vem sempre: crédito positivo) */
   razaoInvertido: boolean;
+  /** o extrato do mês é só a ponta de um PDF de outro mês, até este dia: falta o do mês (17/12/2026) */
+  ponta?: string;
 }
 
 const doLado = (e: EmpresaExtrator, banco: string, primeiro: string, lado: 'banco' | 'sistema') =>
@@ -49,7 +52,9 @@ export function dadosDoBanco(e: EmpresaExtrator, banco: string, primeiro: string
     razaoInvertido = conferir(comId(b, 'b'), comId(s, 's')).sistemaInvertido;
     break;
   }
-  return { extrato, razaoDoMes, modelos, razaoInvertido };
+  // o "10-2026.pdf" com os primeiros dias de novembro: o Registro de novembro sairia só com eles, calado (17/12/2026)
+  const ponta = pontaSemOExtratoDoMes(e, banco, primeiro, competencia);
+  return { extrato, razaoDoMes, modelos, razaoInvertido, ...(ponta ? { ponta } : {}) };
 }
 
 /** Os meses ('aaaa-mm') com extrato do banco no Extrator, o mais novo primeiro (para a tela oferecer quando o mês escolhido não tem). */
@@ -86,6 +91,8 @@ export interface EntradaDoRegistro {
   plano: readonly ContaDoPlano[] | null;
   /** os comprovantes do banco no mês (18/11/2026): casam com as linhas e ajudam a achar a conta */
   comprovantes?: readonly ComprovanteDoLancatudo[];
+  /** o CNPJ da própria empresa (17/12/2026): no histórico, nunca é o favorecido da chave aprendida */
+  cnpjDaEmpresa?: string;
 }
 
 /** O que está errado na conta, pelo plano (null = nada). */
@@ -102,7 +109,7 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
   const { dados, config, decisoes, plano } = p;
   const porCodigo = new Map((plano || []).map(c => [c.codigo, c]));
   const chaves = chavesDasLinhas(dados.extrato);
-  const casados = p.comprovantes?.length ? casarComprovantes(dados.extrato.map((l, i) => ({ chave: chaves[i], data: l.data, valor: l.valor })), p.comprovantes) : new Map<string, ComprovanteDoLancatudo>();
+  const casados = p.comprovantes?.length ? casarComprovantes(dados.extrato.map((l, i) => ({ chave: chaves[i], data: l.data, valor: l.valor, historico: l.historico })), p.comprovantes) : new Map<string, ComprovanteDoLancatudo>();
 
   // o que já está no razão do mês: o mesmo valor no mesmo dia (o "ok" da conferência); a contrapartida que o razão tem (a
   // coluna Contrapartida do razão da conciliação do Alterdata) é a conta da linha
@@ -125,8 +132,10 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
     const codHistorico = d?.codHistorico !== undefined ? d.codHistorico : r?.codHistorico || '';
     if (d && d.conta !== undefined) return { conta: d.conta || null, nome: '', origem: d.conta ? 'pessoa' : null, historico, codHistorico };
     if (r) return { conta: r.conta, nome: '', origem: 'regra', regra: r.id, historico, codHistorico };
-    const k = chaveLembrada(textoParaAprender(l.historico, comp), l.valor);
-    const k0 = comp ? chaveLembrada(l.historico, l.valor) : null;
+    const k = chaveLembrada(textoParaAprender(l.historico, comp), l.valor, p.cnpjDaEmpresa);
+    // com o CPF/CNPJ no comprovante, a chave é a dele: cair no histórico do banco ("PIX EMITIDO OUTRA IF", o mesmo para
+    // qualquer fornecedor) dava a conta de outro (17/12/2026); sem o documento, o histórico do banco continua valendo
+    const k0 = comp && !comp.documento ? chaveLembrada(l.historico, l.valor, p.cnpjDaEmpresa) : null;
     const lembrada = (k ? config.lembradas[k] : undefined) || (k0 ? config.lembradas[k0] : undefined);
     if (lembrada) return { conta: lembrada.conta, nome: '', origem: 'lembrada', historico, codHistorico };
     return { conta: null, nome: '', origem: null, historico, codHistorico };
@@ -150,8 +159,10 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
     const e = escolhas[i];
     const d = decisoes[chaves[i]];
     const partidas = d?.partidas?.length ? d.partidas : undefined;
-    const problema = (e.conta ? problemaDaConta(e.conta, plano, porCodigo) : null)
-      || (partidas ? problemaDasPartidas(l.valor, partidas) || partidas.map(x => problemaDaConta(x.conta, plano, porCodigo)).find(Boolean) || null : null);
+    // a contrapartida (ou a partida) na conta do próprio banco sairia D e C na mesma conta (17/12/2026)
+    const doBanco = (c: string) => (c && c === p.contaDoBanco ? 'A conta ' + c + ' é a do próprio banco: escolha a contrapartida' : null);
+    const problema = (e.conta ? doBanco(e.conta) || problemaDaConta(e.conta, plano, porCodigo) : null)
+      || (partidas ? problemaDasPartidas(l.valor, partidas) || partidas.map(x => doBanco(x.conta.trim()) || problemaDaConta(x.conta, plano, porCodigo)).find(Boolean) || null : null);
     const comp = casados.get(chaves[i]);
     let situacao: SituacaoDaLinha;
     if (noRazao.has(i)) situacao = 'no-razao';

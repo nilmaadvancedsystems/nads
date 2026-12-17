@@ -10,6 +10,7 @@ import { LogoDaConta } from './LogoDaConta';
 import { BotaoIcone, Icone, LogoBanco, MenuSuspenso, Segmentado, SeletorMes, useCarregando, useRetorno, Vazio } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
 import { BotaoImportarNoAlterdata } from '../../../../comum/BotaoImportarNoAlterdata';
+import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { useBaixarParaOSci } from '../../../../comum/useBaixarParaOSci';
 import { TituloDoTopo } from '../../../../comum/topo';
 import { CarregandoInfinito, InfinitoAnimado, LogoInfinitus } from './LogoInfinitus';
@@ -85,9 +86,15 @@ function EmpresaAberta({ empresa, entrada, pagina, minimum }: { empresa: Empresa
   const servidor = useRazaoDoServidor(empresa.codigo, empresa.nome, entrada.competencia);
   const vm = useRegistroDoLancatudo(empresa, entrada.competencia, entrada.banco, servidor.lancamentos, minimum?.plano ?? null);
   const { aviso } = useRetorno();
+  // os dados de teste só no modo desenvolvedor (17/12/2026)
+  const [dev] = useModoDesenvolvedor();
   const enviarAosLancamentos = () => {
     if (!minimum) return;
+    // só com o mês inteiro conciliado (17/12/2026, a mesma trava do .xls e do SCI)
+    if (vm.motivoSemExportar) { aviso({ tom: 'erro', titulo: 'Nada para enviar', texto: vm.motivoSemExportar }); return; }
     const { enviadas: n, fora, motivo } = minimum.enviar(vm.banco.id, vm.linhasParaEnviar);
+    // o envio fica registrado no mês, como as outras saídas (17/12/2026)
+    vm.registrarSaida('lancamentos', n);
     const deFora = fora ? (fora === 1 ? '1 linha ficou' : fora + ' linhas ficaram') + ' de fora, fora da norma do SCI (por exemplo: ' + motivo + '). Acerte na linha, com o histórico padrão do SCI, e envie de novo.' : '';
     aviso(n
       ? { tom: 'ok', titulo: n === 1 ? '1 lançamento nos Lançamentos' : n + ' lançamentos nos Lançamentos', texto: deFora || 'Todos dentro da norma do SCI.' }
@@ -122,8 +129,8 @@ function EmpresaAberta({ empresa, entrada, pagina, minimum }: { empresa: Empresa
         <span className="tarefas-barra-espaco" />
         {/* no minimum, o conciliado vai para os Lançamentos do SCI (25/11/2026): a mesma linha não entra duas vezes */}
         {minimum && (
-          <button type="button" className="btn btn-primary" disabled={!vm.contaDoBanco || !vm.linhasParaEnviar.length} onClick={enviarAosLancamentos}
-            title={!vm.contaDoBanco ? 'Falta o código contábil da conta bancária' : !vm.linhasParaEnviar.length ? 'Nenhuma linha conciliada para enviar' : 'As linhas conciliadas viram lançamentos do SCI, na aba Lançamentos'}>
+          <button type="button" className="btn btn-primary" disabled={!!vm.motivoSemExportar || !vm.linhasParaEnviar.length} onClick={enviarAosLancamentos}
+            title={vm.motivoSemExportar || 'As linhas conciliadas viram lançamentos do SCI, na aba Lançamentos'}>
             <Icone nome="list" />Enviar aos Lançamentos{vm.linhasParaEnviar.length > 0 && <span className="menu-contador">{vm.linhasParaEnviar.length}</span>}
           </button>
         )}
@@ -139,9 +146,9 @@ function EmpresaAberta({ empresa, entrada, pagina, minimum }: { empresa: Empresa
           {secao === 'registro' && <Lancamentos vm={vm} irParaOMes={entrada.setCompetencia} abrirExtrato={() => setSecao('extrato')} verComprovante={comp.ver} servidor={servidor} soSci={!!minimum} />}
           {secao === 'extrato' && <ExtratoLimpo vm={vm} marcada={linhaMarcada} importar={<><h4 className="lt-importar-titulo">Importar e conferir · {vm.rotuloDoMes.toLowerCase()}</h4><ExtratoDoMes empresa={empresa} competencia={vm.competencia} /></>} />}
           {secao === 'comprovantes' && <div className="card lt-pagina-cartao"><div className="card-head" style={{ display: 'flex', alignItems: 'center', gap: 8 }}><h3 style={{ marginRight: 'auto' }}>Comprovantes de {vm.rotuloDoMes.toLowerCase()} · {vm.banco.nome}{vm.banco.conta ? ' ' + vm.banco.conta : ''}</h3>
-            <button type="button" className="btn btn-outline" disabled={!vm.linhas.length} title={vm.linhas.length ? 'Comprovantes fictícios, um para cada linha do extrato' : 'Sem extrato neste mês'}
+            {dev && <button type="button" className="btn btn-outline" disabled={!vm.linhas.length} title={vm.linhas.length ? 'Comprovantes fictícios, um para cada linha do extrato' : 'Sem extrato neste mês'}
               onClick={() => { const n = comprovantesDeTeste(vm); aviso({ tom: n ? 'ok' : 'info', titulo: n ? n + ' comprovantes de teste' : 'Nada novo', texto: n ? 'Cada um casa com uma linha do extrato: o favorecido e o CNPJ aparecem no Registro.' : 'Os comprovantes de teste já estão no mês.' }); }}>
-              <Icone nome="zap" />Dados de teste</button></div><ComprovantesDoMes vm={vm} c={comp} irParaALinha={irParaALinha} /></div>}
+              <Icone nome="zap" />Dados de teste</button>}</div><ComprovantesDoMes vm={vm} c={comp} irParaALinha={irParaALinha} /></div>}
           {secao === 'notas' && <NotasDeTeste vm={vm} />}
           {secao === 'plano' && <PlanoDeContas vm={vm} />}
           {secao === 'regras' && <div className="card lt-pagina-cartao"><Regras vm={vm} trocarBanco={entrada.setBanco} /></div>}
@@ -178,7 +185,7 @@ function ContaDoBanco({ vm, rotulo }: { vm: Vm; rotulo: string }) {
  */
 function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, soSci }: { vm: Vm; irParaOMes: (competencia: string) => void; abrirExtrato: () => void; verComprovante: (c: NonNullable<Linha['comprovante']>) => void; servidor: ReturnType<typeof useRazaoDoServidor>; soSci: boolean }) {
   const t = vm.totais;
-  const paraOSci = useBaixarParaOSci(vm.empresa.nome, 'extratudo', vm.planilhaParaOAlterdata);
+  const paraOSci = useBaixarParaOSci(vm.empresa.nome, 'extratudo', vm.planilhaParaOAlterdata, n => vm.registrarSaida('sci', n));
   if (vm.semExtrato) {
     const temOutros = vm.mesesComExtrato.length > 0;
     return (
@@ -221,21 +228,29 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, s
               </button>
             ) : (
               <BotaoImportarNoAlterdata codigo={vm.empresa.codigo} empresa={vm.empresa.nome} lote={vm.lote} origem="lancatudo" planilha={vm.planilhaParaOAlterdata}
-                disabled={!!vm.motivoSemExportar} motivo={vm.motivoSemExportar} quem={vm.quem} baixar={vm.baixarArquivo} />
+                disabled={!!vm.motivoSemExportar} motivo={vm.motivoSemExportar} quem={vm.quem} baixar={vm.baixarArquivo} aoConcluir={vm.registrarSaida} />
             )}
             <MenuSuspenso rotulo="Ações" className="btn btn-primary" titulo="Ações" direita flutuante largura={340} itens={[
               // o .xls de 10 colunas é o do Alterdata: no minimum, não
               ...(soSci ? [] : [{ rotulo: 'Exportar lançamentos contábeis (.xls) · ' + vm.paraExportar, icone: 'download' as const, desabilitado: !!vm.motivoSemExportar, onClick: vm.baixarArquivo }]),
-              { rotulo: 'Exportar Simples Conferência (Excel)', icone: 'fileText', desabilitado: !!vm.motivoSemExportar, onClick: vm.baixarConferencia },
+              { rotulo: 'Exportar Simples Conferência (Excel)', icone: 'fileText', desabilitado: !!vm.motivoSemConferir, onClick: vm.baixarConferencia },
               ...(vm.contaDoBanco && !vm.contaDoBancoNoCadastro ? [{ rotulo: 'Código contábil do banco: ' + vm.contaDoBanco + ' (trocar)', icone: 'landmark' as const, onClick: vm.abrirPlanoDoBanco }] : []),
+              // gravar direto numa pasta do computador (17/12/2026: "pra eu não precisar ficar apertando em salvar"): só Chrome/Edge
+              ...(vm.pastaDeSaida.suportado ? [
+                vm.pastaDeSaida.nome
+                  ? { rotulo: 'Pasta: ' + vm.pastaDeSaida.nome + ' (trocar)', icone: 'pastaAberta' as const, dica: 'Os arquivos exportados vão direto para esta pasta', onClick: vm.pastaDeSaida.escolher }
+                  : { rotulo: 'Salvar direto numa pasta…', icone: 'pasta' as const, dica: 'Escolha uma vez e os arquivos exportados vão direto para ela, sem perguntar onde salvar', onClick: vm.pastaDeSaida.escolher },
+                ...(vm.pastaDeSaida.nome ? [{ rotulo: 'Voltar a perguntar onde salvar', icone: 'x' as const, onClick: vm.pastaDeSaida.esquecer }] : []),
+              ] : []),
               'separador',
               { rotulo: 'Confirmar as ' + t.sugeridas + ' sugeridas pelo razão', icone: 'check', desabilitado: !t.sugeridas, onClick: vm.confirmarSugeridas },
-              { rotulo: 'Levar as sugeridas sem confirmar', icone: 'checklist', marcado: vm.comSugeridas, onClick: () => vm.setComSugeridas(!vm.comSugeridas) },
               'separador',
               { rotulo: 'Selecionar os não conciliados', icone: 'alert', onClick: vm.marcarRevisar },
             ]} />
           </div>
           {servidor.texto && !soSci && <small className={'lt-acoes-nota' + (servidor.comErro ? ' lt-nota-erro' : '')}>{servidor.texto}</small>}
+          {/* a última exportação deste banco no mês (17/12/2026): quem, quando, quantos e para onde */}
+          {vm.ultimaExportacao && <small className="lt-acoes-nota">{vm.ultimaExportacao}</small>}
       </div>
 
       <div className="tarefas-barra-topo lt-barra-registro">
@@ -243,7 +258,7 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, servidor, s
           <>
             <span className="tarefas-contador"><Icone nome="check" /><b>{marcadas}</b> selecionado(s)</span>
             <button type="button" className="btn btn-primary" onClick={() => vm.abrirPlano([...vm.selecionadas])}><Icone nome="list" />Associar conta contábil</button>
-            <button type="button" className="btn btn-outline" onClick={() => vm.ignorar([...vm.selecionadas], true)}>Tirar da exportação</button>
+            <button type="button" className="btn btn-outline" onClick={() => vm.ignorar([...vm.selecionadas], true, true)}>Tirar da exportação</button>
             <button type="button" className="btn btn-ghost" onClick={vm.limparSelecao}>Limpar seleção</button>
           </>
         ) : (
