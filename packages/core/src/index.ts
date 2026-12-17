@@ -25,6 +25,7 @@ export * as financeiro from './financeiro';
 export * as suporte from './suporte';
 export * as uso from './uso';
 export * as ferramentas from './ferramentas';
+export * as importacao from './importacao';
 export * as robos from './robos';
 export * as releitura from './releitura';
 export * as carteira from './carteira';
