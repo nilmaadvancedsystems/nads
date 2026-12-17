@@ -2208,13 +2208,15 @@ igual('a agência e a conta no nome do arquivo ("Entradas_Saidas_ag3155cc990348_
     const cli10 = { codigo: 55, regime: 'SIMPLES NACIONAL', razao: 'TORRA TORRA LTDA' };
     const loc = (sub, nome) => AUD.analisarLocal(sub, nome, cli10).achados.map(a => [a.g, a.sugestao && a.sugestao.join('\\'), a.conf]);
     const DOCS10 = ['FISCAL', 'SIMPLES NACIONAL', '03. DOCUMENTOS FISCAIS'];
-    igual('10/11: a auditoria aponta o PDF da NF-e solto em RECEBIDOS, com o destino em RECEBIDOS\\NF-e (automático)', loc(DOCS10.concat('RECEBIDOS'), '10-09-2026 - NF-e 9250 - CENTRO.pdf'),
-      [['ERRADO-PASTA', 'FISCAL\\SIMPLES NACIONAL\\03. DOCUMENTOS FISCAIS\\RECEBIDOS\\NF-e', 0.95]]);
-    igual('10/11: ... a NFS-e tomada solta em RECEBIDOS vai para RECEBIDOS\\NFS-e TOMADAS', loc(DOCS10.concat('RECEBIDOS'), '03-02-2025 - NFS-e 760 - PROGEO.pdf'),
-      [['ERRADO-PASTA', 'FISCAL\\SIMPLES NACIONAL\\03. DOCUMENTOS FISCAIS\\RECEBIDOS\\NFS-e TOMADAS', 0.95]]);
-    igual('10/11: ... nas subpastas novas, sem achado; em EMITIDOS elas não existem', [loc(DOCS10.concat('RECEBIDOS', 'NF-e'), '10-09-2026 - NF-e 9250 - CENTRO.pdf'), loc(DOCS10.concat('RECEBIDOS', 'NFS-e TOMADAS'), '03-02-2025 - NFS-e 760 - PROGEO.pdf'), loc(DOCS10.concat('EMITIDOS', 'NF-e'), '10-09-2026 - NF-e 9250 - CENTRO.pdf').map(a => a[0])],
+    // (17/12/2026) desde 11/11 o fiscal é por mês: os casos na pasta do mês (MM\RECEBIDOS\…); fora dela, a auditoria leva
+    // direto para o lugar certo com o mês (teste-arquivador-auditoria.js)
+    igual('10/11: a auditoria aponta o PDF da NF-e solto em RECEBIDOS, com o destino em MM\\RECEBIDOS\\NF-e (automático)', loc(DOCS10.concat('09', 'RECEBIDOS'), '10-09-2026 - NF-e 9250 - CENTRO.pdf'),
+      [['ERRADO-PASTA', 'FISCAL\\SIMPLES NACIONAL\\03. DOCUMENTOS FISCAIS\\09\\RECEBIDOS\\NF-e', 0.95]]);
+    igual('10/11: ... a NFS-e tomada solta em RECEBIDOS vai para MM\\RECEBIDOS\\NFS-e TOMADAS', loc(DOCS10.concat('02', 'RECEBIDOS'), '03-02-2025 - NFS-e 760 - PROGEO.pdf'),
+      [['ERRADO-PASTA', 'FISCAL\\SIMPLES NACIONAL\\03. DOCUMENTOS FISCAIS\\02\\RECEBIDOS\\NFS-e TOMADAS', 0.95]]);
+    igual('10/11: ... nas subpastas novas, sem achado; em EMITIDOS elas não existem', [loc(DOCS10.concat('09', 'RECEBIDOS', 'NF-e'), '10-09-2026 - NF-e 9250 - CENTRO.pdf'), loc(DOCS10.concat('02', 'RECEBIDOS', 'NFS-e TOMADAS'), '03-02-2025 - NFS-e 760 - PROGEO.pdf'), loc(DOCS10.concat('09', 'EMITIDOS', 'NF-e'), '10-09-2026 - NF-e 9250 - CENTRO.pdf').map(a => a[0])],
       [[], [], ['ERRADO-PASTA']]);
-    igual('10/11: ... o PDF da NF-e em EMITIDOS e o nome fora do padrão em RECEBIDOS não são movidos por isso', [loc(DOCS10.concat('EMITIDOS'), '10-09-2026 - NF-e 9250 - CENTRO.pdf'), loc(DOCS10.concat('RECEBIDOS'), 'PIVOT NF7148 DA FUTURA NF.6951.pdf').map(a => a[0])],
+    igual('10/11: ... o PDF da NF-e em EMITIDOS e o nome fora do padrão em RECEBIDOS não são movidos por isso', [loc(DOCS10.concat('09', 'EMITIDOS'), '10-09-2026 - NF-e 9250 - CENTRO.pdf'), loc(DOCS10.concat('09', 'RECEBIDOS'), 'PIVOT NF7148 DA FUTURA NF.6951.pdf').map(a => a[0])],
       [[], ['NOME-FORA-DO-PADRAO']]);
   }
 
