@@ -275,9 +275,11 @@ async function conectar(pedirQr) {
     // conectava; no celular aparece "Chrome (Ubuntu)" em Aparelhos conectados
     browser: baileys.Browsers.ubuntu('Chrome'),
     markOnlineOnConnect: false,          // o celular continua recebendo as notificações
-    // sem o histórico antigo; o recente fica (a Baileys avisa que sem ele os contatos novos do WhatsApp, os "LID", se
-    // perdem e a sessão cai); o chip é novo, então é pouca coisa
-    syncFullHistory: false,
+    // o histórico completo (18/12/2026, "resincroniza o whatsapp"): com só o recente, a releitura do QR do número do
+    // escritório trouxe 1 mensagem e as conversas de 14/12 a 18/12 ficaram só no celular. A Baileys recusa a leva FULL
+    // por padrão: aceita aqui; o trazerHistorico guarda só os últimos DIAS_DO_HISTORICO
+    syncFullHistory: true,
+    shouldSyncHistoryMessage: () => true,
     generateHighQualityLinkPreview: false,
   }, version ? { version } : {}));
   sock = s;
@@ -990,6 +992,9 @@ async function guardarDoCelular(m) {
 }
 
 /** As conversas do celular, com ou sem cadastro (08/12/2026, "libera todas as conversas do contabil"); com os grupos. */
+/** do histórico completo do celular, só o que cabe na lista do nads (18/12/2026): o resto ficaria no banco sem aparecer */
+const DIAS_DO_HISTORICO = 30;
+
 async function trazerHistorico(h) {
   // a trava (liberado) é do que sai: guardar o que já estava no celular não manda nada a ninguém
   if (!st || !chaves.conversas) return;
@@ -1002,10 +1007,12 @@ async function trazerHistorico(h) {
   }
   for (const c of h.chats || []) if (c && W.ehGrupo(String(c.id)) && c.name) nomes.set(W.idDaConversa(String(c.id)), String(c.name));
   const porConversa = new Map();
+  const desde = new Date(Date.now() - DIAS_DO_HISTORICO * 86400000).toISOString();
   for (const m of h.messages || []) {
     const jid = String((m && m.key && m.key.remoteJid) || '');
     const g = W.mensagemDoGrupo(await comTelefone(m, donos));
     if (g) {
+      if (!(String(g.mensagem.em || '') >= desde)) continue;
       // sem o nome no perfil, o da agenda do celular
       const pn = String((g.mensagem.participante && donos.get(g.mensagem.participante)) || '').split('@')[0].split(':')[0];
       if (pn && nomes.has(W.idDaConversa(pn)) && !(m && m.pushName)) g.mensagem.por = nomes.get(W.idDaConversa(pn));
@@ -1015,7 +1022,7 @@ async function trazerHistorico(h) {
       continue;
     }
     const x = W.mensagemDoHistorico(donos.has(jid) ? Object.assign({}, m, { key: Object.assign({}, m.key, { remoteJidAlt: donos.get(jid) }) }) : m);
-    if (!x) continue;
+    if (!x || !(String(x.mensagem.em || '') >= desde)) continue;
     const id = W.idDaConversa(x.numero);
     if (!porConversa.has(id)) porConversa.set(id, { numero: x.numero, mensagens: [] });
     porConversa.get(id).mensagens.push(x.mensagem);
