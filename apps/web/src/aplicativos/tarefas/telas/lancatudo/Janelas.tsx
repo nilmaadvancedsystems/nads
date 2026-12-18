@@ -202,7 +202,8 @@ export function JanelaDaLinha({ vm, l, verComprovante }: { vm: Vm; l: Linha; ver
           <MenuSuspenso rotulo="Mais" className="btn btn-ghost" acima largura={260} itens={[
             { rotulo: 'Criar uma regra completa', icone: 'plus', onClick: () => { vm.fecharLinha(); vm.novaRegra(l); } },
             ...(l.contaEscolhida ? [{ rotulo: 'Voltar ao automático', icone: 'repeat' as const, onClick: () => vm.voltarAoAutomatico(l.chave) }] : []),
-            ...(l.situacao === 'no-razao' ? [] : [l.situacao === 'ignorada'
+            // a "No razão" só tem o voltar, se a barra antiga a tirou (18/12/2026)
+            ...(l.situacao === 'no-razao' && !l.tiradaNoRazao ? [] : [l.situacao === 'ignorada' || l.tiradaNoRazao
               ? { rotulo: 'Voltar para a exportação', icone: 'upload' as const, onClick: () => vm.ignorar([l.chave], false) }
               : { rotulo: 'Tirar da exportação', icone: 'x' as const, onClick: () => { vm.ignorar([l.chave], true); vm.fecharLinha(); } }]),
           ]} />
@@ -381,7 +382,7 @@ export function JanelaDaRegra({ vm }: { vm: Vm }) {
     <Janela titulo={r.id ? 'Regra' : 'Nova regra'} fechar={fechar} className="lt-janela-regra"
       pe={(
         <>
-          {r.id && <button type="button" className="btn btn-ghost lt-perigo" onClick={() => vm.excluirRegra(r.id as string)}><Icone nome="lixeira" />Excluir</button>}
+          {r.id && <button type="button" className="btn btn-ghost lt-perigo" onClick={() => void vm.excluirRegra(r.id as string)}><Icone nome="lixeira" />Excluir</button>}
           <span className={'registro-dica' + (vm.problemaDaRegra ? ' registro-dica-erro' : '')}>{vm.problemaDaRegra && <><Icone nome="alert" />{vm.problemaDaRegra}</>}</span>
           <span className="tarefas-barra-espaco" />
           <button type="button" className="btn btn-outline" onClick={fechar}>Cancelar</button>

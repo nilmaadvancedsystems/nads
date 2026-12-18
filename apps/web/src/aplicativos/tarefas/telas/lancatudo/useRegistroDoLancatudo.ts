@@ -11,6 +11,7 @@ import { useOperador } from '../../casca/operador';
 import { repoDoExtrator, useExtratorDaEmpresa } from '../../dados/extrator';
 import { repoDoCadastro } from '../../dados/fonte';
 import { useCadastro, useRepoLancatudo } from '../../dados/repo';
+import { divisaoDaSelecao, linhaCasaComABusca, numerosDoResumo, perguntaParaEsquecer, perguntaParaExcluirRegra, perguntaParaTirarComprovante, sugeridasDaSelecao, textoDaUltimaExportacao, textoDoIgnorar } from './registroDaTela';
 import { chavesQueForamAoSci, datasDoLote, motivoParaNaoExportar, participantesDosLancamentos, saidaParaOSistema, textoDaPonta, textoDoQueFaltaNoCadastro } from './saidaDoLancatudo';
 import type { EmpresaDoLancatudo } from './useLancatudo';
 
@@ -33,9 +34,6 @@ const regraVazia = (): RegraNoFormulario => ({ id: null, tipo: 'historico', expr
 
 /** O nome do banco sem o "C/ MOVIMENTO" (ou "CONTA MOVIMENTO") do fim. */
 const nomeCurtoDoBanco = (doPlano: string, doCadastro: string) => (doPlano.replace(/\s*[-–]?\s*(C\/\s*|CONTA\s+)MOVIMENTO\s*$/i, '').trim() || doCadastro);
-
-/** como o "Exportado em…" diz para onde foi (o .xls não diz nada: é o de sempre) */
-const DESTINO_DA_SAIDA: Record<string, string> = { conferencia: ' (Simples Conferência)', alterdata: ' (importado no Alterdata)', sci: ' (planilha do SCI)', lancamentos: ' (enviado aos Lançamentos do SCI)' };
 
 const dataBR = (iso: string) => iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -68,7 +66,7 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   planoDeFora: readonly empresas.cadastro.ContaDoPlano[] | null = null, planoSciDeFora: sci.PlanoSci | null = null) {
   const { operador } = useOperador();
   const quem = operador?.nome || '';
-  const { aviso } = useRetorno();
+  const { aviso, modal } = useRetorno();
   // a pasta do computador onde o .xls e a Simples Conferência são gravados direto (17/12/2026), sem a janela de salvar
   const pastaDeSaida = usePastaDeSaida('infinitus');
   const nome = empresa.nome;
@@ -118,8 +116,9 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     .map(m => ({ valor: m, rotulo: rotuloDoMes(m) })), [e, banco.id, primeiro, competencia]);
   // os comprovantes do banco no mês (18/11/2026): casam com as linhas e ajudam a achar a conta
   const comprovantes = mesNoBanco.mes.comprovantes?.[banco.id];
-  const linhas = useMemo(() => lt.montarRegistro({ dados, banco: banco.id, contaDoBanco, config: cfg.config, decisoes: decisoes || {}, plano, comprovantes: comprovantes || [], cnpjDaEmpresa, razaoDaEmpresa }),
-    [dados, banco.id, contaDoBanco, cfg.config, decisoes, plano, comprovantes, cnpjDaEmpresa, razaoDaEmpresa]);
+  // 18/12/2026: com o número da conta do Cadastro, o comprovante de outra conta do mesmo banco não casa
+  const linhas = useMemo(() => lt.montarRegistro({ dados, banco: banco.id, contaDoBanco, config: cfg.config, decisoes: decisoes || {}, plano, comprovantes: comprovantes || [], contaDoExtrato: banco.conta, cnpjDaEmpresa, razaoDaEmpresa }),
+    [dados, banco.id, banco.conta, contaDoBanco, cfg.config, decisoes, plano, comprovantes, cnpjDaEmpresa, razaoDaEmpresa]);
   // 279-S4 (17/12/2026): o extrato que cobre só parte do mês, com comprovantes fora da faixa (só avisa, não bloqueia)
   const faixa = useMemo(() => lt.faixaDoExtratoNoMes(dados.extrato, comprovantes, competencia), [dados.extrato, comprovantes, competencia]);
   const avisoDaFaixa = textoDaFaixa(rotuloDoMes(competencia), faixa);
@@ -149,9 +148,8 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
       const passa = filtro === 'todas' || (filtro === 'revisar' ? l.situacao === 'pendente' || l.situacao === 'sugerida'
         : filtro === 'conciliadas' ? l.situacao === 'conciliada' : l.situacao === 'ignorada' || l.situacao === 'no-razao');
       if (!passa) return false;
-      if (!b) return true;
-      return l.historicoDoBanco.toLowerCase().includes(b) || l.historico.toLowerCase().includes(b) || (l.conta || '').includes(b)
-        || l.nomeDaConta.toLowerCase().includes(b) || extrator.valorBR(Math.abs(l.valor)).includes(b);
+      // TELA-4 (18/12/2026): também o favorecido e o CPF/CNPJ do comprovante (e do lote) e o valor sem pontuação
+      return linhaCasaComABusca(l, b);
     });
   }, [linhas, filtro, busca]);
   const marcar = (chave: string) => setSelecionadas(s => { const n = new Set(s); if (n.has(chave)) n.delete(chave); else n.add(chave); return n; });
@@ -180,19 +178,20 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   const ultimaGravacao = useRef('');
   useEffect(() => {
     if (!pronto || empresa.codigo == null || !resumosDoMes?.carregado) return;
-    const prontas = totais.conciliadas + totais.ignoradas + totais.noRazao;
+    // TELA-5 (18/12/2026): as sugeridas entram nas que faltam (a exportação trava por elas), na comparação e na assinatura também
+    const { pendentes, prontas } = numerosDoResumo(totais);
     const exportadoEm = exportacaoDoResumo?.em || '', exportadoPor = exportacaoDoResumo?.por || '';
     const valem = idsDosBancos.split('|');
     const sobra = Object.keys(guardadosDaEmpresa || {}).some(id => !valem.includes(id));
     const g = resumoGuardado;
-    const igual = !!g && g.linhas === totais.linhas && g.pendentes === totais.pendentes && g.prontas === prontas && (g.exportadoEm || '') === exportadoEm;
+    const igual = !!g && g.linhas === totais.linhas && g.pendentes === pendentes && g.prontas === prontas && (g.exportadoEm || '') === exportadoEm;
     if (!sobra && (igual || (!g && !totais.linhas))) return;
-    const assinatura = [competencia, empresa.codigo, banco.id, totais.linhas, totais.pendentes, prontas, exportadoEm, sobra ? idsDosBancos : ''].join('|');
+    const assinatura = [competencia, empresa.codigo, banco.id, totais.linhas, pendentes, prontas, exportadoEm, sobra ? idsDosBancos : ''].join('|');
     if (ultimaGravacao.current === assinatura) return;
     ultimaGravacao.current = assinatura;
     // os campos da exportação vão sempre (PD-5): '' apaga a data que a Simples Conferência deixou no resumo (o merge não apaga o omitido)
     repo.salvarResumo(competencia, empresa.codigo, banco.id, {
-      linhas: totais.linhas, pendentes: totais.pendentes, prontas, em: new Date().toISOString(), exportadoEm, exportadoPor,
+      linhas: totais.linhas, pendentes, prontas, em: new Date().toISOString(), exportadoEm, exportadoPor,
     }, valem).catch(() => { ultimaGravacao.current = ''; });
   }, [pronto, empresa.codigo, competencia, banco.id, totais, resumoGuardado, guardadosDaEmpresa, resumosDoMes?.carregado, exportacaoDoResumo, idsDosBancos, repo]);
   const falhou = (err: unknown) => aviso({ tom: 'erro', titulo: 'Não deu para salvar', texto: (err as Error).message });
@@ -262,8 +261,12 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   /** Confirma as sugeridas (as marcadas, ou todas): cada uma com a conta que o razão sugeriu, e o nads aprende. */
   function confirmarSugeridas() {
     if (!pronto) return;
-    const alvo = linhas.filter(l => l.situacao === 'sugerida' && (!selecionadas.size || selecionadas.has(l.chave)));
-    if (!alvo.length) return;
+    const alvo = sugeridasDaSelecao(linhas, selecionadas);
+    // TELA-3 (18/12/2026): com marcadas e nenhuma sugerida entre elas, diz em vez de sair calado
+    if (!alvo.length) {
+      if (selecionadas.size) aviso({ tom: 'info', titulo: 'Nada para confirmar', texto: 'Nenhuma das linhas marcadas é sugerida pelo razão.' });
+      return;
+    }
     let mes = mesAgora(), config = configAgora();
     for (const l of alvo) {
       const r = lt.escolherConta(mes, config, banco.id, [l], l.conta as string, agora(), quem, cnpjDaEmpresa);
@@ -291,11 +294,18 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
    * linha.
    */
   const ignorar = (chaves: readonly string[], sim: boolean, daSelecao = false) => {
-    const existem = new Set(linhas.map(l => l.chave));
-    const validas = chaves.filter(k => existem.has(k));
+    // TELA-6 (18/12/2026): tirar só as que ainda vão (a que está no razão não muda de situação) e voltar só as tiradas
+    const d = divisaoDaSelecao(linhas, chaves);
+    const validas = sim ? d.tirar : d.voltar;
     if (validas.length) mudarLinha(m => validas.reduce((x, k) => lt.ignorarLinha(x, banco.id, k, sim, agora(), quem), m));
-    if (daSelecao) setSelecionadas(new Set());
+    if (daSelecao) {
+      setSelecionadas(new Set());
+      if (pronto) aviso(validas.length ? { tom: 'ok', titulo: textoDoIgnorar(validas.length, sim) } : { tom: 'info', titulo: 'Nada mudou', texto: sim ? 'Nenhuma das marcadas vai na exportação.' : 'Nenhuma das marcadas estava fora da exportação.' });
+    }
   };
+  /** TELA-6 (18/12/2026): quantas das marcadas a barra tira e quantas devolve à exportação */
+  const divisaoDasMarcadas = useMemo(() => divisaoDaSelecao(linhas, selecionadas), [linhas, selecionadas]);
+  const sugeridasMarcadas = useMemo(() => (selecionadas.size ? sugeridasDaSelecao(linhas, selecionadas).length : 0), [linhas, selecionadas]);
 
   // ---- regras
   const [regra, setRegra] = useState<RegraNoFormulario | null>(null);
@@ -333,12 +343,26 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     setRegra(null);
     aviso({ tom: 'ok', titulo: id ? 'Regra alterada' : 'Regra criada', texto: casamDaRegra ? casamDaRegra + (casamDaRegra === 1 ? ' linha deste mês' : ' linhas deste mês') + ' com ela' : undefined });
   }
-  function excluirRegra(id: string) {
+  /** pergunta antes de apagar (TELA-7, 18/12/2026: um clique errado apagava na hora, sem volta); true = pode */
+  const confirmarApagar = (titulo: string, texto: string, rotulo: string) => modal<boolean>({
+    icone: 'alert', titulo, texto,
+    botoes: [{ rotulo, valor: true, variante: 'btn-danger' }, { rotulo: 'Cancelar', valor: false, variante: 'btn-outline' }],
+  });
+  async function excluirRegra(id: string) {
     if (!pronto) return;
+    const r = configAgora().regras.find(x => x.id === id);
+    if (!r) return;
+    if (!(await confirmarApagar('Excluir a regra?', perguntaParaExcluirRegra(r, linhasDaRegra[id] || 0), 'Excluir'))) return;
     salvarConfig(lt.excluirRegras(configAgora(), [id]));
-    if (regra?.id === id) setRegra(null);
+    setRegra(x => (x?.id === id ? null : x));
   }
-  const esquecer = (chave: string) => { if (pronto) salvarConfig(lt.esquecerLembrada(configAgora(), chave)); };
+  async function esquecer(chave: string) {
+    if (!pronto) return;
+    const l = configAgora().lembradas[chave];
+    if (!l) return;
+    if (!(await confirmarApagar('Esquecer a conta?', perguntaParaEsquecer(l.exemplo, l.conta), 'Esquecer'))) return;
+    salvarConfig(lt.esquecerLembrada(configAgora(), chave));
+  }
   const lembradas = useMemo(() => Object.entries(cfg.config.lembradas).map(([chave, l]) => ({ chave, ...l, nome: nomeDaConta(l.conta), sentido: chave.startsWith('e:') ? 'Entrou' : 'Saiu' }))
     .sort((a, b) => b.em.localeCompare(a.em)), [cfg.config.lembradas, plano]); // eslint-disable-line react-hooks/exhaustive-deps
   // as regras do banco aberto (e as que valem para todos), as da conta bancária primeiro
@@ -494,9 +518,13 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
    * O registro das saídas que terminam fora daqui (17/12/2026): a importação feita pelo robô do Alterdata, a planilha do SCI
    * baixada e o envio aos Lançamentos do SCI, cada uma com o seu destino e as chaves das linhas que foram.
    */
-  const registrarSaida = (onde: 'alterdata' | 'sci' | 'lancamentos', quantidade: number, chaves?: readonly string[], indicesDoSci?: readonly number[]) => {
+  const registrarSaida = (onde: 'alterdata' | 'sci' | 'lancamentos', quantidade: number, chaves?: readonly string[], indicesDoSci?: readonly number[]): boolean => {
+    // TELA-2 (18/12/2026): o robô que termina enquanto o mês ainda chega do banco não grava por cima de um mês vazio; false = o
+    // botão do Alterdata guarda o pedido e registra quando o mês chegar
+    if (!pronto) return false;
     if (onde === 'sci' && !chaves && indicesDoSci && ultimaDoSci.current) chaves = chavesQueForamAoSci(ultimaDoSci.current, indicesDoSci);
     registrar(onde, quantidade, chaves);
+    return true;
   };
 
   function baixarArquivo() {
@@ -556,10 +584,8 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   // exportação esvazia as novas, e o acompanhamento do robô (lembrado pelo lote) não se perde
   const lote = nomeDoLote('Lançatudo ' + banco.nome.slice(0, 20) + ' ' + (banco.conta || banco.id).slice(0, 16), datasDoLote(linhasParaExportar));
   const exportacoes = mesNoBanco.mes.exportacoes.filter(x => x.banco === banco.id);
-  const ultima = exportacoes[0];
-  const ultimaExportacao = ultima ? 'Exportado em ' + new Date(ultima.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) + (ultima.por ? ' por ' + ultima.por : '')
-    + ' · ' + ultima.quantidade + (ultima.quantidade === 1 ? ' lançamento' : ' lançamentos')
-    + (DESTINO_DA_SAIDA[ultima.destino] || '') : '';
+  // TELA-8 (18/12/2026): a Simples Conferência não esconde a última saída de verdade (vai à parte, quando é a mais nova)
+  const ultimaExportacao = textoDaUltimaExportacao(exportacoes);
   const prontas = totais.conciliadas + totais.ignoradas + totais.noRazao;
   const revisar = totais.pendentes + totais.sugeridas;
   // a saída principal da tela (17/12/2026): no minimum (com o plano de fora), o SCI; fora dele, o Alterdata
@@ -581,7 +607,14 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
   return {
     empresa, competencia, pronto, quem,
     comprovantes: comprovantes || [], guardarComprovantes,
-    tirarComprovante: (id: string) => { if (pronto) salvarMes(lt.removerComprovante(mesAgora(), banco.id, id)); },
+    // TELA-7 (18/12/2026): pergunta antes (o comprovante ligado perde o casamento e a ligação feita à mão)
+    tirarComprovante: async (id: string) => {
+      if (!pronto) return;
+      const c = (comprovantes || []).find(x => x.id === id);
+      const ligado = linhas.some(l => l.comprovante?.id === id || !!l.lote?.some(x => x.id === id));
+      if (!(await confirmarApagar('Tirar o comprovante?', perguntaParaTirarComprovante(c?.nome || '', ligado), 'Tirar'))) return;
+      salvarMes(lt.removerComprovante(mesAgora(), banco.id, id));
+    },
     // com o valor da linha, o 2º comprovante na mesma linha fica junto quando a soma cabe (a folha em lote, 17/12/2026); os do
     // lote automático da linha ficam nela (ligar mais um não desmancha o lote)
     ligarComprovante: (id: string, chave: string) => {
@@ -617,6 +650,10 @@ export function useRegistroDoLancatudo(empresa: EmpresaDoLancatudo, competencia:
     linhaAberta, abrirLinha: setAberta, fecharLinha: () => setAberta(null), prontas, situacao, ultimaExportacao, confirmar,
     linhasDoPlano, escolhendo, abrirPlano, abrirPlanoDaRegra, escolherNoPlano, fecharPlano: () => setEscolhendo(null), gravarLinha,
     escolherConta, confirmarSugeridas, removerConta, voltarAoAutomatico, editarHistorico, ignorar,
+    /** TELA-3 e TELA-6 (18/12/2026): as sugeridas entre as marcadas e o que a barra tira ou devolve */
+    sugeridasMarcadas, divisaoDasMarcadas,
+    /** TELA-11 (18/12/2026): o código contábil de cada conta bancária da empresa ('' = falta) */
+    contasDosBancos,
     // as regras do banco aberto (e as que valem para todos), as da conta bancária primeiro
     contaDaAplicacao, definirAplicacao,
     /** a folga para a nota casar com um pagamento maior (os juros), em %, da empresa (17/12/2026) */

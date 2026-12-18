@@ -104,6 +104,8 @@ export interface EntradaDoRegistro {
   plano: readonly ContaDoPlano[] | null;
   /** os comprovantes do banco no mês (18/11/2026): casam com as linhas e ajudam a achar a conta */
   comprovantes?: readonly ComprovanteDoLancatudo[];
+  /** o número da conta bancária no Cadastro (18/12/2026): o comprovante de outra conta do mesmo banco não casa (casarComprovantes) */
+  contaDoExtrato?: string;
   /** o CNPJ da própria empresa (17/12/2026): no histórico, nunca é o favorecido da chave aprendida */
   cnpjDaEmpresa?: string;
   /**
@@ -129,7 +131,7 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
   const propria = { cnpj: p.cnpjDaEmpresa, razaoSocial: p.razaoDaEmpresa };
   const chaves = chavesDasLinhas(dados.extrato);
   // na linha paga em lote (casados.lotes, 17/12/2026) o `comp` fica vazio: as regras e o que o nads aprende olham só o banco
-  const casados = casarComprovantes(dados.extrato.map((l, i) => ({ chave: chaves[i], data: l.data, valor: l.valor, historico: l.historico })), p.comprovantes || []);
+  const casados = casarComprovantes(dados.extrato.map((l, i) => ({ chave: chaves[i], data: l.data, valor: l.valor, historico: l.historico })), p.comprovantes || [], p.contaDoExtrato);
 
   // o que já está no razão do mês: o mesmo valor no mesmo dia (o "ok" da conferência); a contrapartida que o razão tem (a
   // coluna Contrapartida do razão da conciliação do Alterdata) é a conta da linha
@@ -213,7 +215,7 @@ export function montarRegistro(p: EntradaDoRegistro): LinhaDoRegistro[] {
       historico: e.historico, codHistorico: e.codHistorico, documento: d?.documento || '', contaDoBanco: p.contaDoBanco,
       conta: e.conta, nomeDaConta: (e.conta && porCodigo.get(e.conta)?.nome) || e.nome || '',
       origem: e.origem, ...(d && d.conta !== undefined ? { contaEscolhida: true } : {}), ...(e.regra ? { regra: e.regra } : {}), situacao, ...(problema ? { problema } : {}), ...(partidas ? { partidas } : {}),
-      ...(noRazao.has(i) ? { doRazao: lancamentoDoRazao(noRazao.get(i)!) } : {}),
+      ...(noRazao.has(i) ? { doRazao: lancamentoDoRazao(noRazao.get(i)!), ...(d?.ignorar ? { tiradaNoRazao: true as const } : {}) } : {}),
       ...(comp ? {
         comprovante: { id: comp.id, nome: comp.nome, ...(comp.driveId ? { driveId: comp.driveId } : {}), favorecido: comp.favorecido, documento: comp.documento, tipo: comp.tipo },
         ...(comp.documento ? { textoParaAprender: textoParaAprender(l.historico, comp) } : {}),

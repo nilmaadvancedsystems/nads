@@ -9,7 +9,7 @@ import type { ConfigDoLancatudo, RegraDoLancatudo } from '../tipos';
 import { textoParaAsRegras, type ComprovanteDoLancatudo } from './comprovantes';
 import {
   ABREVIADAS, contarLinhasDasRegras, ehCurta, ehDaAplicacaoAutomatica, ehDaPropriaEmpresa, ehDocumento, ehRotuloDoBanco, expressaoCasa, expressaoLimpa,
-  regraCasa, regraDaLinha, semOPagador, type EmpresaDasRegras,
+  regraCasa, regraDaLinha, regraGenerica, semOPagador, type EmpresaDasRegras,
 } from './motor';
 import { problemaDaConta } from './registro';
 
@@ -71,6 +71,17 @@ const lancamentoDa = (r: RegraDoLancatudo) =>
   r.conta + '|' + normalizarTexto(r.historico || '') + '|' + (r.historico?.trim() ? (r.comHistoricoDoExtrato ? 1 : 0) : '') + '|' + (r.codHistorico || '');
 
 /**
+ * A palavra de contrato, operação, financiamento ou seguro: o número depois dela volta todo mês (18/12/2026). A palavra
+ * inteira, não o começo: "SEGURANCA", "LIMITEX" e "FINANCEIRA" não são contrato (18/12/2026).
+ */
+const CONTRATO = new Set(['contr', 'contrato', 'contratos', 'giro', 'pronampe', 'limite', 'financ', 'financiamento',
+  'financiamentos', 'consorcio', 'consorcios', 'apolice', 'apolices', 'seguro', 'seguros', 'seguradora', 'emprest',
+  'emprestimo', 'emprestimos']);
+/** "OPERACAO" só é de contrato com o crédito/giro junto ("IOF S/OPERACAO CREDITO"); "PIX OPERACAO 123456" não (18/12/2026). */
+const OPERACAO = new Set(['operac', 'operacao', 'operacoes']);
+const DE_CREDITO = /(?:^| )(credito|giro|capital|financiamento|emprestimo)(?= |$)/;
+
+/**
  * O número que não volta no mês seguinte: a data, a hora, o valor, a nota, o NSU, ou um número de 5 dígitos ou mais que não é
  * CPF/CNPJ. Na de favorecido o motor já tira o número solto do nome: ali só a data, a hora e o valor contam.
  */
@@ -83,10 +94,22 @@ function numeroQueNaoSeRepete(r: RegraDoLancatudo): string | null {
   if (fixo || r.tipo === 'favorecido') return fixo;
   const nota = achou(/\b(?:nf-?e?|nfs-?e|nota|nsu|doc|documento|aut|autent)\b\.?\s*(?:n[º°o.]*\s*)?:?\s*\d+/i);
   if (nota) return nota;
-  // o número solto (não colado a letra: "AG02557" é a agência); só zeros ("000000") e o CPF/CNPJ válido se repetem
-  for (const m of exp.matchAll(/(?<![\p{L}\d])\d[\d./-]*\d(?![\p{L}\d%])/gu)) {
-    const d = m[0].replace(/\D/g, '');
-    if (d.length >= 5 && !/^0+$/.test(d) && !(d.length === 14 && cnpjValido(d)) && !(d.length === 11 && cpfValido(d))) return m[0];
+  // CONF-1 (18/12/2026): a agência/dependência do BB na frente ("0000 13999 107 ...", "13999 765432 ...") volta todo mês
+  const semAgencia = exp.replace(/^\s*\d{4}\s+\d{5}\s+\d{3}(?=\s|$)/, ' ').replace(/^\s*(?:0000\s+)?1[34]\d{3}(?=\s+\d)/, ' ');
+  // o número solto, olhando o token inteiro (o pedaço de "XYZ1111.22222-3" contava); só zeros ("000000") e o CPF/CNPJ
+  // válido se repetem; o colado a letra ("AG02557"), a conta "NNNNN-D" e o que vem depois de contrato/operação/seguro
+  // (a parcela muda, o número volta) também (18/12/2026)
+  const deCredito = DE_CREDITO.test(normalizarTexto(exp));
+  let deContrato = false;
+  for (const m of semAgencia.matchAll(/[^\s*]+/g)) {
+    const token = m[0].replace(/^[^\p{L}\d]+|[^\p{L}\d%]+$/gu, '');
+    if (/\p{L}/u.test(token) && normalizarTexto(token).split(' ').some(p => CONTRATO.has(p) || (deCredito && OPERACAO.has(p)))) deContrato = true;
+    if (deContrato || !token || token.includes('%') || /\p{L}\d|\d\p{L}/u.test(token) || /^\d{3,5}-\d$/.test(token)) continue;
+    // a letra separada por pontuação ("LC-202412"): o número dentro dela conta
+    for (const n of token.matchAll(/(?<![\p{L}\d])\d[\d./-]*\d(?![\p{L}\d])/gu)) {
+      const d = n[0].replace(/\D/g, '');
+      if (d.length >= 5 && !/^0+$/.test(d) && !(d.length === 14 && cnpjValido(d)) && !(d.length === 11 && cpfValido(d))) return n[0];
+    }
   }
   return null;
 }
@@ -207,7 +230,10 @@ export function conferirRegras(config: Pick<ConfigDoLancatudo, 'regras' | 'lembr
     for (const r of regras) {
       const p = perdeuPara.get(r.id);
       if (!p || venceu.has(r.id)) continue;
-      const outras = [...p.para.values()].filter(x => x.conta !== r.conta);
+      // CONF-2 (18/12/2026): o par de mesmo texto já saiu em 'mesma-expressao'; a genérica do banco ("COBRANCA", "Pagto")
+      // perde de propósito para a de nome: só avisa quando a vencedora também é genérica
+      const generica = regraGenerica(r);
+      const outras = [...p.para.values()].filter(x => x.conta !== r.conta && chaveDaExpressao(x) !== chaveDaExpressao(r) && (!generica || regraGenerica(x)));
       if (!outras.length) continue;
       avisos.push({
         tipo: 'nunca-ganha', regras: [r.id, ...outras.slice(0, 3).map(x => x.id)],

@@ -77,7 +77,8 @@ describe('a regra repetida (outra já faz o mesmo)', () => {
 
 describe('a regra que nunca vence no mês', () => {
   it('casa as linhas, mas a de favorecido de outra conta vence sempre', () => {
-    const boleto = regra({ expressao: 'PAGAMENTO DE BOLETO', conta: '10101' });
+    // 18/12/2026: a perdedora com nome (a genérica do banco perde de propósito e não avisa mais)
+    const boleto = regra({ expressao: 'PAGAMENTO DE BOLETO LOJA', conta: '10101' });
     const loja = regra({ tipo: 'favorecido', expressao: 'LOJA ALFA', conta: '21001' });
     const linhas = [
       { historico: 'PAGAMENTO DE BOLETO LOJA ALFA', valor: -100 },

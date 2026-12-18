@@ -28,6 +28,16 @@ export interface ComprovanteDoLancatudo {
   favorecido: string;
   /** o CPF/CNPJ do favorecido, só dígitos ('' = não achou) */
   documento: string;
+  /**
+   * a conta da empresa no comprovante, só os dígitos, sem o DV e sem os zeros da esquerda (18/12/2026, contaDoTexto: duas contas
+   * no mesmo banco, e o comprovante de uma casava com o extrato da outra); sem = não achou
+   */
+  conta?: string;
+  /**
+   * a conta de quem recebeu, do mesmo jeito (18/12/2026: o comprovante que o cliente manda do banco dele traz a conta DELE no
+   * cabeçalho e a da empresa no "PAGO PARA"); sem = não achou
+   */
+  contaDestino?: string;
   tipo: TipoDeComprovante;
   /** o comprovante é de dinheiro que entrou (o Pix recebido, o crédito) */
   recebido?: boolean;
@@ -53,7 +63,7 @@ export interface ComprovanteDoLancatudo {
 }
 
 /** 17/12/2026: com os juros, a multa e o desconto que o comprovante traz (só quando há, > 0) */
-export type ComprovanteLido = Pick<ComprovanteDoLancatudo, 'data' | 'valor' | 'favorecido' | 'documento' | 'tipo' | 'recebido' | 'juros' | 'multa' | 'desconto'>;
+export type ComprovanteLido = Pick<ComprovanteDoLancatudo, 'data' | 'valor' | 'favorecido' | 'documento' | 'conta' | 'contaDestino' | 'tipo' | 'recebido' | 'juros' | 'multa' | 'desconto'>;
 
 /** O texto do PDF (ou do OCR) em linhas: os pedaços da mesma altura, da esquerda para a direita. */
 export function textoEmLinhas(paginas: readonly (readonly ItemDeTexto[])[]): string {
@@ -192,6 +202,8 @@ const centavos = (s: string) => Math.round(Number(s.replace(/\./g, '').replace(/
 // 17/12/2026 (rodada 6, o DAS do Sicoob): "Operação : 03/26 - Recebimento DAS" e o título "PAGAMENTO SIMPLES NACIONAL" (só
 // no começo da linha: "optante pelo Simples Nacional" aparece em outros documentos)
 const DAS_DA_GUIA = /^das\b|^pagamento (do |de )?simples nacional\b|\b(pagamento|guia|recolhimento|recebimento|arrecadacao) (de |do )?das$|\bdas (do |de )?(simples|mei|documento|\d(?!\d*\s*h\b))/;
+/** o pagamento da conta de consumo (água, luz, telefone, gás) da CAIXA (18/12/2026), no texto normalizado */
+const CONCESSIONARIA = /\bpagamento de (agua( e)? luz|concessionarias?)\b/;
 /** a linha do atendimento (o rodapé com o horário), que não diz nada do tipo (17/12/2026) */
 const ATENDIMENTO = /\b(ouvidoria|sac|atendimento|central de relacionamento)\b/;
 
@@ -203,7 +215,8 @@ function tipoDoTexto(norm: readonly string[]): TipoDeComprovante {
   const t = norm.join(' ');
   if (/\b(darf|gps|gare|dae|fgts|grrf|guia|documento de arrecadacao|sefaz)\b|\bsecret(aria)?( de estado)?( de| da)? fazenda\b/.test(t) || norm.some(l => !ATENDIMENTO.test(l) && DAS_DA_GUIA.test(l))) return 'guia';
   if (/\bpix\b/.test(t)) return 'pix';
-  if (/\b(boleto|codigo de barras|linha digitavel|titulos?)\b/.test(t)) return 'boleto';
+  // 18/12/2026: a conta de consumo da CAIXA ("Comprovante de pagamento de água, luz, telefone e gás") é boleto de concessionária
+  if (/\b(boleto|codigo de barras|linha digitavel|titulos?)\b/.test(t) || CONCESSIONARIA.test(t)) return 'boleto';
   // "Entre contas correntes BB" (17/12/2026, rodada 6). 17/12/2026 (folha em lote): o crédito de salário ("EVENTO: SALARIO
   // ORD EMPREGADOR", "folha de pagamento") é transferência para a conta do funcionário; era "outro" e não entrava no lote
   if (/\b(ted|doc|transferencia|tef|entre contas|salario|folha de pagamento)\b/.test(t)) return 'transferencia';
@@ -216,11 +229,25 @@ function tipoDoTexto(norm: readonly string[]): TipoDeComprovante {
  * arquivo sem valor: a tela diz que não leu, em vez de gravar um comprovante errado.
  */
 const REJEITADO = /\b(pix|ted|doc|transferencia|pagamento|transacao|operacao) (rejeitad[oa]|recusad[oa]|nao efetuad[oa]|nao efetivad[oa]|nao realizad[oa])\b|\brejeitad[oa] pelo psp\b/;
+/**
+ * o extrato pelo título (o rodapé do comprovante pode falar do "extrato de conta corrente") ou pelo saldo anterior com as linhas
+ * de lançamento, cada uma começando pela data
+ */
+function ehExtratoPelasLinhas(norm: readonly string[], bx: readonly string[]): boolean {
+  return norm.slice(0, 8).some(l => /^extrato\b/.test(l)) || (norm.some(l => /\bsaldo anterior\b/.test(l)) && bx.filter(l => /^\d{2}\/\d{2}\b/.test(l)).length >= 3);
+}
+
+/**
+ * O texto (em linhas, do textoEmLinhas) é o extrato do banco, não um comprovante? O mesmo critério da recusa do leitor; a tela usa
+ * para dizer "coloque em Extratos" em vez de "não achei o valor" (18/12/2026, o extrato do BB posto na pasta de comprovantes).
+ */
+export function pareceExtrato(texto: string): boolean {
+  const linhas = texto.split('\n').map(l => l.trim()).filter(Boolean);
+  return ehExtratoPelasLinhas(linhas.map(l => normalizarTexto(l)), linhas.map(baixa));
+}
+
 function naoEPagamento(norm: readonly string[], bx: readonly string[]): boolean {
-  // o extrato pelo título (o rodapé do comprovante pode falar do "extrato de conta corrente") ou pelo saldo anterior com
-  // as linhas de lançamento, cada uma começando pela data
-  if (norm.slice(0, 8).some(l => /^extrato\b/.test(l))) return true;
-  if (norm.some(l => /\bsaldo anterior\b/.test(l)) && bx.filter(l => /^\d{2}\/\d{2}\b/.test(l)).length >= 3) return true;
+  if (ehExtratoPelasLinhas(norm, bx)) return true;
   // 17/12/2026 (o laboratório): o Pix (a TED) rejeitado ou não efetuado não tirou dinheiro da conta ("Comprovante Pix
   // Rejeitado", "PIX NAO EFETUADO", "rejeitado pelo PSP"): casava com o estorno ou disputava a linha com o Pix refeito. A
   // TED devolvida e o cancelado só pelo título; "cancelamento de produtos" do rodapé do BB não conta
@@ -248,6 +275,15 @@ function valorAcima(linhas: readonly string[], norm: readonly string[]): boolean
     if (soNumeros(linhas[i + 1])) abaixo++;
   }
   return acima > abaixo;
+}
+
+/**
+ * O espaço que o OCR põe na vírgula dos centavos ("VALOR COBRADO 1234, 56", "1.234 ,56"; 18/12/2026, o BB escaneado: o
+ * comprovante inteiro ficava sem valor). Só na linha com o rótulo de valor: em outra linha, "1, 23" pode ser dois números.
+ */
+function valorSemEspacoDoOcr(linha: string): string {
+  if (!/\b(valor|pago|total|cobrado)\b/.test(baixa(linha))) return linha;
+  return linha.replace(/(\d)\s*,\s+(\d{2})(?!\d)/g, '$1,$2').replace(/(\d)\s+,(\d{2})(?!\d)/g, '$1,$2');
 }
 
 /** o primeiro valor do texto (R$ antes do número sem R$) */
@@ -333,6 +369,20 @@ const ANTES_DO_CAMPO = /^(?:[^a-z0-9]*|.*\d[^a-z0-9]*|.*\b(?:valor|total)(?: de)
  * metade do pago: mais que isso é o OCR que errou um dos dois).
  */
 function acrescimosDoTexto(linhas: string[], bx: string[], acima: boolean, pago: number): Acrescimos {
+  const out = acrescimosDosRotulos(bx);
+  if (out.juros || out.multa || out.desconto) return out;
+  const r = /valor do documento|valor nominal|^documento\s*:/;
+  const i = bx.findIndex(l => r.test(l));
+  const doDocumento = i >= 0 ? valorDoRotulo(linhas, bx, i, r, acima) : 0;
+  const dif = pago - doDocumento;
+  if (doDocumento && dif && Math.abs(dif) <= pago / 2) {
+    if (dif > 0) out.juros = dif; else out.desconto = -dif;
+  }
+  return out;
+}
+
+/** só os juros, a multa e o desconto dos rótulos (18/12/2026: a conferência do valor com o espaço do OCR usa também) */
+function acrescimosDosRotulos(bx: readonly string[]): Acrescimos {
   let juros = 0, multa = 0, desconto = 0;
   for (const l of bx) {
     const r = new RegExp(ROTULO_DE_ACRESCIMO.source, 'g');
@@ -346,19 +396,9 @@ function acrescimosDoTexto(linhas: string[], bx: string[], acima: boolean, pago:
     }
   }
   const out: Acrescimos = {};
-  if (juros || multa || desconto) {
-    if (juros) out.juros = juros;
-    if (multa) out.multa = multa;
-    if (desconto) out.desconto = desconto;
-    return out;
-  }
-  const r = /valor do documento|valor nominal|^documento\s*:/;
-  const i = bx.findIndex(l => r.test(l));
-  const doDocumento = i >= 0 ? valorDoRotulo(linhas, bx, i, r, acima) : 0;
-  const dif = pago - doDocumento;
-  if (doDocumento && dif && Math.abs(dif) <= pago / 2) {
-    if (dif > 0) out.juros = dif; else out.desconto = -dif;
-  }
+  if (juros) out.juros = juros;
+  if (multa) out.multa = multa;
+  if (desconto) out.desconto = desconto;
   return out;
 }
 
@@ -455,12 +495,17 @@ function documentoDoPedaco(linhas: string[], norm: string[], bx: string[], i: nu
 }
 
 /** o nome do convênio ("Convênio : NOME", "Convenio NOME CODIGO DE BARRAS", "CONVENIO: 001234 NOME"), sem o código */
+// 18/12/2026 (a CAIXA escaneada): o OCR estraga a palavra ("Conv€nio") e põe o nome na linha de baixo ("Convênio:" sozinho e
+// "ARRECADACAO SEFAZ MG" embaixo); com o rótulo sozinho, vale a linha de baixo quando não é outro rótulo
 function nomeDoConvenio(linhas: readonly string[], bx: readonly string[]): string {
+  const limpa = (s: string) => s.replace(/\s+c[oó]digo de barras.*$/i, '').replace(/^\d+\s+/, '').trim();
   for (let i = 0; i < linhas.length; i++) {
-    const m = /^conv[eê]nio\b\s*[:;]?\s*/.exec(bx[i]);
+    const m = /^conv\S{0,2}nio\b\s*[:;]?\s*/.exec(bx[i]);
     if (!m) continue;
-    const nome = linhas[i].slice(m[0].length).replace(/\s+c[oó]digo de barras.*$/i, '').replace(/^\d+\s+/, '').trim();
+    const nome = limpa(linhas[i].slice(m[0].length));
     if (/\p{L}{2}/u.test(nome)) return nome;
+    const baixo = linhas[i + 1] ? limpa(linhas[i + 1]) : '';
+    if (!nome && /\p{L}{3}/u.test(baixo) && !/:/.test(baixo) && !ROTULO.test(normalizarTexto(baixo))) return baixo;
   }
   return '';
 }
@@ -545,7 +590,7 @@ function documentoEntre(linhas: string[], norm: string[], bx: string[], de: numb
 }
 
 /** a distância de edição (letras trocadas, a mais ou a menos) entre duas palavras */
-function distancia(a: string, b: string): number {
+export function distancia(a: string, b: string): number {
   let ant = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) {
     const cur = [i];
@@ -662,13 +707,70 @@ function ltdaDoOcr(nome: string, documento: string): string {
   return empresa ? nome.slice(0, m.index) + ' LTDA' + m[2].toUpperCase() : nome;
 }
 
+/** só os dígitos da conta, sem os zeros da esquerda (o DV "X" vira 0) */
+const digitosDaConta = (s: string) => s.replace(/[xX]$/, '0').replace(/\D/g, '').replace(/^0+/, '');
+/** o número da conta com o DV ("12.345-6") */
+const CONTA_COM_DV = String.raw`(\d[\d.]{2,16}-[\dx])(?![\d.\-/])`;
+
+/**
+ * A conta da empresa no comprovante (18/12/2026, a 417: duas contas no BB, e o comprovante de uma casava com o extrato da
+ * outra), só os dígitos, sem o DV e sem os zeros da esquerda; '' = não achou. A "Conta de débito" do Bradesco ("Agência: 1234 |
+ * Conta: 1234567-8") e da CAIXA ("01234 | 1292 | 000012345678-9", com o valor às vezes na linha de baixo); o cabeçalho do BB
+ * ("AGENCIA: 1234-5 CONTA: 12.345-6"), só antes do pedaço de quem recebe ou paga (depois vem a conta do outro: "TRANSFERIDO
+ * PARA: ... CONTA: 98.765-4"). O "Conta :" do Sicoob e dos outros fica de fora: pode ser a de quem recebe.
+ */
+function contaDoTexto(linhas: readonly string[], bx: readonly string[]): string {
+  const sem = (c: string) => digitosDaConta(c).slice(0, -1).replace(/^0+/, '');
+  for (let i = 0; i < linhas.length; i++) {
+    const m = /\bconta de debito\s*:?\s*/.exec(bx[i]);
+    if (!m) continue;
+    const resto = bx[i].slice(m.index + m[0].length) || bx[i + 1] || '';
+    const r = new RegExp(String.raw`\bconta\s*:\s*${CONTA_COM_DV}|^\d{3,5}\s*[|/]?\s*\d{3,4}\s*[|/]?\s*${CONTA_COM_DV}`).exec(resto);
+    const c = r ? sem(r[1] || r[2]) : '';
+    if (c.length >= 4) return c;
+  }
+  for (let i = 0; i < Math.min(linhas.length, 15); i++) {
+    // o título "DE CONTA CORRENTE P/ CONTA CORRENTE" da transferência do BB não é o rótulo de quem paga
+    if ((RECEBEDOR.test(bx[i]) || PAGADOR.test(bx[i])) && !/^de conta corrente\b/.test(bx[i])) break;
+    // a agência pode vir estragada pelo OCR ("G234-X"): só a conta importa
+    const r = new RegExp(String.raw`\bagencia\s*:\s*[\da-z]{1,5}(?:-[\da-z])?\s+conta\s*:\s*${CONTA_COM_DV}`).exec(bx[i]);
+    const c = r ? sem(r[1]) : '';
+    if (c.length >= 4) return c;
+  }
+  // o "Entre contas correntes BB": a "Conta corrente 12345-6" do pedaço "Debitado", até o "Creditado"
+  const i = bx.findIndex(l => /^debitado\s*:?$/.test(l));
+  for (let j = i + 1; i >= 0 && j < Math.min(linhas.length, i + 6) && !RECEBEDOR.test(bx[j]); j++) {
+    const r = new RegExp(String.raw`^conta(?: corrente)?\s*:?\s*${CONTA_COM_DV}`).exec(bx[j]);
+    const c = r ? sem(r[1]) : '';
+    if (c.length >= 4) return c;
+  }
+  return '';
+}
+
+/**
+ * A conta de quem recebeu (18/12/2026): a primeira "Conta" do pedaço de quem recebe ("PAGO PARA: ... CONTA:
+ * 00000000000000987654", "TRANSFERIDO PARA: ... CONTA: 98.765-4", "Creditado ... Conta corrente 98765-4"), do mesmo jeito que
+ * contaDoTexto (o último dígito é o DV); '' = não achou.
+ */
+function contaDestinoDoTexto(linhas: readonly string[], bx: readonly string[]): string {
+  const i = bx.findIndex(l => RECEBEDOR.test(l) && !/^motivo\b/.test(l));
+  for (let j = i; i >= 0 && j < Math.min(linhas.length, i + 10); j++) {
+    if (j > i && PAGADOR.test(bx[j]) && !RECEBEDOR.test(bx[j])) break;
+    const r = /\bconta(?: corrente)?\s*:?\s*(\d[\d.]{2,16}-[\dx]|\d{5,20})(?![\d.\-/])/.exec(bx[j]);
+    const c = r ? digitosDaConta(r[1]).slice(0, -1).replace(/^0+/, '') : '';
+    if (c.length >= 4) return c;
+  }
+  return '';
+}
+
 /**
  * Lê o comprovante pelo texto em linhas (textoEmLinhas). O favorecido é quem está do lado de quem recebe (favorecido,
  * destinatário, beneficiário, recebedor, "para"); no Pix recebido, quem pagou. Sem achar o valor, null (não é comprovante);
  * o extrato, a aplicação e o resgate também (17/12/2026).
  */
 export function lerComprovante(texto: string): ComprovanteLido | null {
-  const linhas = texto.split('\n').map(l => l.trim()).filter(Boolean);
+  const crus = texto.split('\n').map(l => l.trim()).filter(Boolean);
+  const linhas = crus.map(valorSemEspacoDoOcr);
   const norm = linhas.map(l => normalizarTexto(l));
   const bx = linhas.map(baixa);
   const tudo = norm.join(' ');
@@ -676,6 +778,10 @@ export function lerComprovante(texto: string): ComprovanteLido | null {
   const acima = valorAcima(linhas, norm);
   const valorLido = valorDoTexto(linhas, norm, bx, acima);
   if (!valorLido) return null;
+  // 18/12/2026 (o BB escaneado): com o espaço do OCR na vírgula, o valor só vale se o do documento confirma (igual, ou a
+  // diferença cabe em juros ou desconto); "VALOR DO DOCUMENTO 123, 45" e "VALOR COBRADO 9123, 46" de um boleto de 123,00 é o OCR
+  // errando os dígitos também: melhor sem valor que com o errado
+  if (linhas.some((l, i) => l !== crus[i]) && !valorDoOcrConfirmado(linhas, bx, acima, valorLido)) return null;
   const recebido = /\b(pix recebido|transferencia recebida|ted recebida|voce recebeu|recebimento de pix|credito recebido)\b/.test(tudo);
   const tipo = tipoDoTexto(norm);
   const valor = tipo === 'boleto' ? valorConferidoPeloCodigo(linhas, bx, acima, valorLido) : valorLido;
@@ -722,6 +828,23 @@ export function lerComprovante(texto: string): ComprovanteLido | null {
   // o DAS do Sicoob não diz quem recebe (17/12/2026, rodada 6): o favorecido é o SIMPLES NACIONAL, o nome da regra que os
   // clientes trazem do Mister
   if (!favorecido && !recebido && tipo === 'guia' && norm.some(l => /^pagamento (do |de )?simples nacional\b|\brecebimento (de |do )?das$/.test(l))) favorecido = 'SIMPLES NACIONAL';
+  // 18/12/2026: o "PAGAMENTO DARF" do Sicoob (e a GPS, o FGTS, a GARE, o DAE) também não diz quem recebe: o favorecido é o nome
+  // da guia, para as regras de favorecido terem o que olhar (o código da receita não entra: o nome junta os tributos)
+  if (!favorecido && !recebido && tipo === 'guia') {
+    const g = norm.map(l => /^(?:comprovante (?:de )?)?pagamento (?:de |do |da )?(darf|gps|fgts|gare|dae)\b/.exec(l)).find(Boolean);
+    if (g) favorecido = g[1].toUpperCase();
+  }
+  // 18/12/2026: na conta de consumo da CAIXA, quem recebe é a "Empresa:" (a COPASA, a CEMIG). Em outros comprovantes a "Empresa:"
+  // é quem paga (a do Bradesco NET Empresa, com o "| CNPJ" na linha): só aqui, e sem CNPJ na linha. Com o rótulo sozinho, a de baixo
+  if (!favorecido && !recebido && CONCESSIONARIA.test(tudo)) {
+    const i = bx.findIndex(l => /^empresa\s*:/.test(l) && !/\bcnpj\b|\|/.test(l));
+    const naLinha = i < 0 ? '' : linhas[i].replace(/^\s*empresa\s*:\s*/i, '').trim();
+    const nome = i < 0 ? '' : naLinha || (linhas[i + 1] && !/:/.test(linhas[i + 1]) ? linhas[i + 1] : '');
+    // 18/12/2026: com o CNPJ na linha de baixo do nome, a "Empresa:" também é a de quem paga
+    const depois = bx[i + (naLinha ? 1 : 2)] || '';
+    const cnpjEmbaixo = /^cnpj\b/.test(depois) || /^\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/.test(depois);
+    if (/\p{L}{3}/u.test(nome) && !cnpjEmbaixo) favorecido = nome;
+  }
   // sem os rótulos: o CPF/CNPJ que não está do lado de quem paga. Na guia, não (17/12/2026): sem rótulo, o número que
   // aparece é o da própria guia, o código de barras ou o CNPJ de quem pagou, nunca o do órgão.
   if (!documento && tipo !== 'guia' && !final) {
@@ -735,8 +858,10 @@ export function lerComprovante(texto: string): ComprovanteLido | null {
       if (documento) break;
     }
   }
+  const conta = contaDoTexto(linhas, bx), contaDestino = contaDestinoDoTexto(linhas, bx);
   return {
-    data: dataDoTexto(linhas, norm, bx, acima), valor, favorecido: ltdaDoOcr(favorecido.toUpperCase(), documento).slice(0, 80), documento, tipo,
+    data: dataDoTexto(linhas, norm, bx, acima), valor, favorecido: ltdaDoOcr(favorecido.toUpperCase(), documento).slice(0, 80), documento,
+    ...(conta ? { conta } : {}), ...(contaDestino ? { contaDestino } : {}), tipo,
     // os acréscimos pelo valor lido: o do documento lido junto com ele tem o mesmo erro do OCR (não é desconto)
     ...(recebido ? { recebido: true } : {}), ...acrescimosDoTexto(linhas, bx, acima, valorLido),
   };
@@ -754,6 +879,19 @@ function modulo11(s: string): number {
   for (let i = s.length - 1; i >= 0; i--) { soma += Number(s[i]) * peso; peso = peso === 9 ? 2 : peso + 1; }
   const r = 11 - (soma % 11);
   return r === 0 || r === 10 || r === 11 ? 1 : r;
+}
+
+/**
+ * O código do boleto bancário (não o de arrecadação, que começa com 8) que não fecha (18/12/2026, a 237: a cópia escaneada leu
+ * 48 dígitos de uma linha digitável de 47): o tamanho não é o do código (44) nem o da linha digitável (47), ou os dígitos
+ * verificadores não batem. Um código assim não serve para dizer que o pagamento é outro (repetidos.mesmoIdentificador).
+ */
+export function boletoQueNaoFecha(d: string): boolean {
+  if (!/^\d+$/.test(d) || d[0] === '8') return false;
+  if (d.length !== 44 && d.length !== 47) return true;
+  if (d.length === 47 && [[0, 9], [10, 20], [21, 31]].some(([a, b]) => modulo10(d.slice(a, b)) !== Number(d[b]))) return true;
+  const barras = d.length === 47 ? d.slice(0, 4) + d[32] + d.slice(33, 47) + d.slice(4, 9) + d.slice(10, 20) + d.slice(21, 31) : d;
+  return modulo11(barras.slice(0, 4) + barras.slice(5)) !== Number(barras[4]);
 }
 
 /**
@@ -809,6 +947,21 @@ function valorConferidoPeloCodigo(linhas: string[], bx: string[], acima: boolean
   return i >= 0 && valorDoRotulo(linhas, bx, i, r, acima) === lido ? codigo : lido;
 }
 
+/**
+ * O valor lido com o espaço do OCR na vírgula, confirmado (18/12/2026): pelo valor do documento (com os juros, a multa e o
+ * desconto dos rótulos, a conta tem de fechar; sem rótulo, a diferença até a metade do pago vira juros ou desconto) ou, sem a
+ * linha do documento, pelo código de barras do boleto. Sem nada para conferir, não vale: os dígitos também erram.
+ */
+function valorDoOcrConfirmado(linhas: string[], bx: string[], acima: boolean, lido: number): boolean {
+  const r = /valor do documento|valor nominal|^documento\s*:/;
+  const i = bx.findIndex(l => r.test(l));
+  const doDocumento = i >= 0 ? valorDoRotulo(linhas, bx, i, r, acima) : 0;
+  if (!doDocumento) return valorDoCodigoDeBarras(linhas, bx) === lido;
+  const { juros = 0, multa = 0, desconto = 0 } = acrescimosDosRotulos(bx);
+  if (juros || multa || desconto) return doDocumento + juros + multa - desconto === lido;
+  return Math.abs(lido - doDocumento) <= lido / 2;
+}
+
 const dias = (a: string, b: string) => Math.abs((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 86400000);
 
 /**
@@ -817,8 +970,13 @@ const dias = (a: string, b: string) => Math.abs((Date.parse(a + 'T00:00:00Z') - 
  * anterior), mas ainda casam com a entrada quando ela é a única: o tipo vem de palavras do texto e erra (a liquidação de
  * título recebido vira "boleto", e há comprovantes gravados com o tipo errado). O Pix e a TED casam com os dois lados.
  */
-function custoDoSentido(c: ComprovanteDoLancatudo, valor: number): number {
+function custoDoSentido(c: ComprovanteDoLancatudo, valor: number, contaDoExtrato = ''): number {
   if (c.recebido !== undefined) return (valor > 0) === c.recebido ? 0 : Infinity;
+  // 18/12/2026 (a 417): o Pix ou a TED enviados (com quem recebeu) da conta deste extrato só casam com a saída: a cópia da
+  // transferência de 200.000,00 entre as duas contas da empresa ficava com a "Transferência recebida" de outra pessoa
+  if (valor > 0 && contaDoExtrato && c.conta && c.favorecido && (c.tipo === 'pix' || c.tipo === 'transferencia') && mesmaConta(c.conta, contaDoExtrato)) return Infinity;
+  // e o pago de outra conta PARA a conta deste extrato (o Pix que o cliente manda do banco dele) só casa com a entrada
+  if (valor < 0 && contaDoExtrato && c.conta && c.contaDestino && !mesmaConta(c.conta, contaDoExtrato) && mesmaConta(c.contaDestino, contaDoExtrato)) return Infinity;
   if ((c.tipo === 'boleto' || c.tipo === 'guia') && valor > 0) return LADO_ERRADO;
   return 0;
 }
@@ -900,8 +1058,64 @@ function casarMaisBarato(nC: number, nL: number, arestas: readonly { c: number; 
  * 17/12/2026: casa o máximo possível (casarMaisBarato); no empate de data, a linha com o nome/CPF/CNPJ do comprovante no
  * histórico; e os sem data só ficam com o que sobrar depois dos que têm data (antes valiam distância 0 e roubavam a linha).
  * Devolve a chave da linha → o comprovante; em `lotes`, a chave da linha paga em lote → os comprovantes dela (17/12/2026).
+ * 18/12/2026 (a 417, duas contas no BB): o comprovante de outra conta do mesmo banco (comprovantesDeOutraConta) não casa. A conta
+ * do extrato é a do Cadastro (contaDoExtrato); sem ela, a dos comprovantes que casaram (contaDosCasados), num segundo casamento.
  */
-export function casarComprovantes(linhas: readonly LinhaParaCasar[], comprovantes: readonly ComprovanteDoLancatudo[]): ComprovantesCasados {
+export function casarComprovantes(linhas: readonly LinhaParaCasar[], comprovantes: readonly ComprovanteDoLancatudo[], contaDoExtrato = ''): ComprovantesCasados {
+  let conta = digitosDaConta(contaDoExtrato).length >= 4 ? contaDoExtrato : '';
+  if (!conta) {
+    const primeiro = casarUmaVez(linhas, comprovantes, '');
+    const casados = idsCasados(primeiro);
+    conta = comprovantes.some(c => c.conta) ? contaDosCasados(comprovantes, id => casados.has(id)) : '';
+    if (!conta) return primeiro;
+  }
+  const fora = comprovantesDeOutraConta(comprovantes, conta);
+  return casarUmaVez(linhas, fora.size ? comprovantes.filter(c => !fora.has(c.id)) : comprovantes, conta);
+}
+
+/**
+ * A mesma conta (18/12/2026)? A do comprovante (sem o DV) e a do extrato (com ou sem o DV, com a agência na frente ou os zeros):
+ * igual, uma o fim da outra, ou um dígito trocado pelo OCR. Na dúvida (número curto), é a mesma.
+ */
+function mesmaConta(doComprovante: string, doExtrato: string): boolean {
+  const c = digitosDaConta(doComprovante), e = digitosDaConta(doExtrato);
+  if (c.length < 4 || e.length < 4) return true;
+  return [e, e.slice(0, -1)].some(x => x.length >= 4 && (x === c || x.endsWith(c) || c.endsWith(x) || (x.length === c.length && distancia(x, c) <= 1)));
+}
+
+/**
+ * A conta dos comprovantes que casaram com o extrato (18/12/2026): a que mais casou, com 3 ou mais e mais que o dobro das
+ * outras contas juntas; '' = não dá para dizer (uma conta só sem 3 casados, ou duas parecidas).
+ */
+function contaDosCasados(comprovantes: readonly Pick<ComprovanteDoLancatudo, 'id' | 'conta'>[], casou: (id: string) => boolean): string {
+  const vezes = new Map<string, number>();
+  for (const c of comprovantes) if (c.conta && casou(c.id)) vezes.set(c.conta, (vezes.get(c.conta) ?? 0) + 1);
+  const [melhor, n] = [...vezes].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+  const outras = [...vezes].filter(([k]) => !mesmaConta(k, melhor)).reduce((s, [, v]) => s + v, 0);
+  return n >= 3 && n > 2 * outras ? melhor : '';
+}
+
+/**
+ * Os comprovantes de outra conta do mesmo banco (18/12/2026: uma empresa com duas contas no mesmo banco e os comprovantes das
+ * duas juntos): o id → a conta impressa nele. A conta do extrato é a do Cadastro (contaDoExtrato); sem ela, a dos comprovantes
+ * que casaram (casou, contaDosCasados). Fica de fora o comprovante sem conta legível e o que a pessoa ligou à mão. O pago PARA a
+ * conta do extrato também fica, venha de onde vier (o Pix que o cliente manda do banco dele, ou a transferência da outra conta
+ * da empresa: é o comprovante certo da entrada desta conta), e o custoDoSentido só deixa ele casar com a entrada. A tela diz
+ * "é de outra conta" em vez de "sem linha".
+ */
+export function comprovantesDeOutraConta(comprovantes: readonly Pick<ComprovanteDoLancatudo, 'id' | 'conta' | 'contaDestino' | 'linha'>[], contaDoExtrato = '', casou?: (id: string) => boolean): Map<string, string> {
+  const conta = digitosDaConta(contaDoExtrato).length >= 4 ? contaDoExtrato : casou ? contaDosCasados(comprovantes, casou) : '';
+  const out = new Map<string, string>();
+  if (!conta) return out;
+  for (const c of comprovantes) {
+    if (!c.conta || c.linha || mesmaConta(c.conta, conta)) continue;
+    // 18/12/2026: sem a exceção dos 3+ comprovantes da conta de origem, que tirava a transferência entre as contas da empresa
+    if (!c.contaDestino || !mesmaConta(c.contaDestino, conta)) out.set(c.id, c.conta);
+  }
+  return out;
+}
+
+function casarUmaVez(linhas: readonly LinhaParaCasar[], comprovantes: readonly ComprovanteDoLancatudo[], contaDoExtrato: string): ComprovantesCasados {
   const out: ComprovantesCasados = Object.assign(new Map<string, ComprovanteDoLancatudo>(), { lotes: new Map<string, ComprovanteDoLancatudo[]>() });
   const chaves = new Set(linhas.map(l => l.chave));
   // a escolha da pessoa: um comprovante na linha, ou vários (a folha em lote ligada à mão, 17/12/2026: a soma é conferida na
@@ -932,7 +1146,7 @@ export function casarComprovantes(linhas: readonly LinhaParaCasar[], comprovante
       if (!cs.length || !ls.length) continue;
       const arestas: { c: number; l: number; custo: number }[] = [];
       cs.forEach((c, i) => ls.forEach((l, j) => {
-        const sentido = custoDoSentido(c, l.valor);
+        const sentido = custoDoSentido(c, l.valor, contaDoExtrato);
         const d = c.data ? dias(c.data, l.data) : 0;
         // o sentido manda, depois a data (1 dia vale mais que o nome inteiro); o nome só desempata. A linha recusada pela
         // pessoa não volta (17/12/2026)

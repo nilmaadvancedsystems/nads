@@ -141,6 +141,9 @@ function comprovanteDoDocumento(v: unknown): ComprovanteDoLancatudo | null {
   if (typeof v.parte === 'number' && Number.isFinite(v.parte) && v.parte >= 0) c.parte = v.parte;
   if (txt(v.identificador)) c.identificador = txt(v.identificador);
   for (const k of ['juros', 'multa', 'desconto'] as const) if (num(v[k])) c[k] = num(v[k]);
+  // 18/12/2026: a conta de origem e a de destino; sem elas a tela nunca recusava o comprovante de outra conta
+  if (txt(v.conta)) c.conta = txt(v.conta);
+  if (txt(v.contaDestino)) c.contaDestino = txt(v.contaDestino);
   return c;
 }
 

@@ -5,7 +5,7 @@
 import { normalizarTexto } from '../../../formatos';
 import type { Lancamento } from '../tipos';
 
-export type OutroDocumento = 'fatura' | 'aplicacao' | 'emprestimo' | 'cobranca' | 'maquininha' | 'comprovante' | 'boleto' | 'nota' | 'guia' | 'sem-saldo';
+export type OutroDocumento = 'fatura' | 'aplicacao' | 'emprestimo' | 'cobranca' | 'maquininha' | 'comprovante' | 'boleto' | 'nota' | 'guia' | 'sem-saldo' | 'relatorio-sistema';
 
 export interface NaoEExtrato { tipo: OutroDocumento; motivo: string }
 
@@ -20,6 +20,7 @@ const MOTIVOS: Record<OutroDocumento, string> = {
   nota: 'É nota fiscal, não o extrato da conta.',
   guia: 'É guia de imposto, não o extrato da conta.',
   'sem-saldo': 'Não parece extrato: tem datas e valores, mas nenhum saldo da conta.',
+  'relatorio-sistema': 'É o relatório do sistema de gestão, não o extrato do banco: mande o PDF ou o OFX do banco.',
 };
 
 const nao = (tipo: OutroDocumento): NaoEExtrato => ({ tipo, motivo: MOTIVOS[tipo] });
@@ -42,6 +43,13 @@ const MAQUININHA = /relatorio de vendas|lista de vendas|extrato de (?:vendas|liq
 const COMPROVANTE = /comprovante (?:de )?(?:pagamento|transferencia|pix|agendamento|titulos|operacao|transacao|ted|doc)/;
 const NOTA = /\bdanfe\b|documento auxiliar da nota fiscal|nota fiscal de servicos?|nota fiscal eletronica|\bnfs e\b/;
 const GUIA = /documento de arrecadacao|guia da previdencia|\bdarf\b.*\bvencimento\b/;
+/**
+ * O relatório do ERP (o "Extrato" do Aegro, 18/12/2026): os filtros, a conta bancária do sistema e as colunas Conta, Origem/Destino
+ * e Produtor. Os saldos são os do sistema, não os do banco. Só a combinação, para o histórico de um extrato que cite "produtor"
+ * (ou o Pix pago ao próprio Aegro) não enganar.
+ */
+const RELATORIO_DO_SISTEMA = (topo: string) =>
+  /\bfiltros aplicados\b/.test(topo) && /\bconta bancaria\b/.test(topo) && /\bconta origem destino produtor\b/.test(topo);
 const LINHA_DIGITAVEL = /\d{5}\.\d{5}\s+\d{5}\.\d{6}\s+\d{5}\.\d{6}\s+\d\s+\d{14}(?!\d)/;
 
 /**
@@ -56,6 +64,7 @@ export function preVerificarExtrato(texto: string, lancamentos: readonly Lancame
   // o título da conta no topo decide: o extrato pode citar a fatura, a aplicação e o comprovante. Sem saldo, segue: o comprovante
   // impresso da tela do BB traz "Consultas - Extrato de conta corrente" no cabeçalho da página
   const tituloDeConta = TITULO_DE_CONTA.test(topo);
+  if (RELATORIO_DO_SISTEMA(t.slice(0, 1500))) return nao('relatorio-sistema');
   if (tituloDeConta && temSaldo) return null;
   if (FATURA.test(topo) && /\bvencimento\b/.test(t) && !/\bsaldo (?:anterior|inicial) (?:em|r|\d)/.test(t)) return nao('fatura');
   if (APLICACAO.test(topo)) {
@@ -105,13 +114,23 @@ const BANCO_NO_TOPO: Record<string, RegExp> = {
  * O cabeçalho para de valer onde os lançamentos começam (01/12/2026, a 66: o extrato do Bradesco não diz "Bradesco" no topo, e a
  * TED "REMET.PAGSEGURO" do primeiro dia caía nos 700 primeiros caracteres: o nads dizia "É o extrato do PagBank" e não trazia).
  */
-const COMECO_DOS_LANCAMENTOS = /\bsaldo anterior\b|\bdata\s+(?:lancamento|historico|descricao|movimentacao|documento)\b/;
+// 18/12/2026: o Nubank não tem "saldo anterior" nem "data histórico": o resumo ("saldo inicial", "total de entradas", "saldo do
+// dia") também encerra o cabeçalho; senão o "ITAÚ UNIBANCO" de uma transferência da 1ª página dizia que o Nubank era do Itaú
+const COMECO_DOS_LANCAMENTOS = /\bsaldo anterior\b|\bdata\s+(?:lancamento|historico|descricao|movimentacao|documento)\b|\bsaldo inicial\b|\btotal de (?:entradas|saidas)\b|\bsaldo do dia\b/;
+/**
+ * O banco que só aparece no rodapé ou no alto de cada página (18/12/2026): o "Internet Banking BNB" do consolidado do BNB e o
+ * "nubank.com.br/contatos" da ouvidoria do Nubank. Vale quando o cabeçalho não disse nenhum banco.
+ */
+const BANCO_NO_RODAPE: Record<string, RegExp> = { bnb: /\binternet banking bnb\b/, nubank: /\bnubank com br contatos\b/ };
 export function bancoDoTexto(texto: string): string | null {
-  const tudo = normalizarTexto(texto).slice(0, TOPO);
+  const todo = normalizarTexto(texto);
+  const tudo = todo.slice(0, TOPO);
   const m = COMECO_DOS_LANCAMENTOS.exec(tudo);
   const topo = m ? tudo.slice(0, m.index) : tudo;
   const achados = Object.keys(BANCO_NO_TOPO).filter(id => BANCO_NO_TOPO[id].test(topo));
-  return achados.length === 1 ? achados[0] : null;
+  if (achados.length) return achados.length === 1 ? achados[0] : null;
+  const noRodape = Object.keys(BANCO_NO_RODAPE).filter(id => BANCO_NO_RODAPE[id].test(todo));
+  return noRodape.length === 1 ? noRodape[0] : null;
 }
 
 /** O arquivo é de outro banco que não o da conta? Só quando o texto diz o banco e a conta tem a marca de um que dá para reconhecer. */
@@ -125,11 +144,21 @@ export function deOutroBanco(bancoDoArquivo: string | null | undefined, marcaDaC
  */
 export function contasDoTexto(texto: string): string[] {
   const tudo = texto.slice(0, 1500);
-  const m = /saldo\s+anterior|\bdata\s+(?:lan[cç]amento|hist[oó]rico|descri[cç][aã]o|movimenta[cç][aã]o|documento)/i.exec(tudo);
+  // 18/12/2026: o resumo do Nubank ("Saldo inicial", "Total de entradas", "Saldo do dia") também encerra o cabeçalho; senão as
+  // "Conta:" das transferências da 1ª página (e as contas da própria empresa em outros bancos) entravam como a conta do extrato
+  const m = /saldo\s+anterior|\bdata\s+(?:lan[cç]amento|hist[oó]rico|descri[cç][aã]o|movimenta[cç][aã]o|documento)|saldo\s+inicial|total\s+de\s+(?:entradas|sa[ií]das)|saldo\s+do\s+dia/i.exec(tudo);
   const topo = (m ? tudo.slice(0, m.index) : tudo)
     .replace(/\d{2,3}\.?\d{3}\.?\d{3}\s?\/\s?\d{4}\s?-\s?\d{2}/g, ' ').replace(/\d{3}\.?\d{3}\.?\d{3}\s?-\s?\d{2}(?!\d)/g, ' ')
     .replace(/\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/g, ' ').replace(/\d[\d.]*,\d{2}(?!\d)/g, ' ');
-  return [...new Set([...topo.matchAll(/(?<![\d.,/-])(\d[\d.]{2,14}-[\dxX])(?![\d./-]|\s?-)/g)].map(a => a[1]))];
+  return [...new Set([...contasDoConsolidado(topo), ...[...topo.matchAll(/(?<![\d.,/-])(\d[\d.]{2,14}-[\dxX])(?![\d./-]|\s?-)/g)].map(a => a[1])])];
+}
+
+/**
+ * As contas do consolidado do BNB ("AGENCIA: 60 CONTA 12.345-6 - NOME DA EMPRESA"), em todas as páginas (18/12/2026): o " - "
+ * depois do número tirava a conta da lista, e o consolidado traz uma conta por bloco, não só na 1ª página.
+ */
+export function contasDoConsolidado(texto: string): string[] {
+  return [...new Set([...texto.matchAll(/\bag[eê]ncia:?\s+\d{1,5}\s+conta\s+(\d[\d.]{2,14}-[\dxX])(?=\s+-\s)/gi)].map(a => a[1]))];
 }
 
 /**

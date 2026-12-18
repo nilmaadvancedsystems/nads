@@ -9,6 +9,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from '
 import { modoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { liquido, useNotasDoMes } from './useNotasDoMes';
 import { lerNotaDoXml, notasImportadas } from './notasDoXml';
+import { valorCasaComABusca } from './registroDaTela';
 import type { useRegistroDoLancatudo } from './useRegistroDoLancatudo';
 import { EscFecha } from '../../../../comum/EscFecha';
 
@@ -119,7 +120,8 @@ export function ContasBancarias({ vm, trocarBanco, irPara }: { vm: Vm; trocarBan
             </div>
             <dl className="lt-conta-dados">
               <dt>Conta</dt><dd className="num">{b.conta || '—'}</dd>
-              <dt>Código contábil</dt><dd className="num">{atual ? (vm.contaDoBanco || <span className="lt-problema">falta</span>) : 'abra para ver'}</dd>
+              {/* TELA-11 (18/12/2026): o código de cada conta, não só o da aberta (a que trava a exportação aparece sem abrir uma a uma) */}
+              <dt>Código contábil</dt><dd className="num">{(atual ? vm.contaDoBanco : vm.contasDosBancos[b.id]) || <span className="lt-problema">falta</span>}</dd>
               {atual && vm.contaDoBanco && <><dt>Nome no plano</dt><dd>{vm.nomeDaConta(vm.contaDoBanco) || 'fora do plano'}</dd></>}
               {/* a conta da aplicação automática (17/12/2026, como o Mister) */}
               {atual && <><dt>Aplicação</dt><dd><ContaDaAplicacao vm={vm} /></dd></>}
@@ -169,9 +171,9 @@ export function ExtratoLimpo({ vm, importar, marcada }: { vm: Vm; importar: Reac
   const [busca, setBusca] = useState('');
   const t = vm.totais;
   const q = busca.trim().toLowerCase();
-  const qNum = q.replace(/[^\d]/g, '');
+  // o valor casa inteiro, não um pedaço (18/12/2026: "8500" achava também R$ 85,00 e R$ 850,00)
   const linhas = vm.linhas.filter(l => (filtro === 'todos' ? true : filtro === 'entradas' ? l.valor > 0 : l.valor < 0))
-    .filter(l => !q || l.historicoDoBanco.toLowerCase().includes(q) || (!!qNum && String(Math.abs(l.valor)).includes(qNum)));
+    .filter(l => !q || l.historicoDoBanco.toLowerCase().includes(q) || valorCasaComABusca(l.valor, q));
   const logo = <span className="lt-logo"><LogoBanco banco={vm.banco.marca || 'outro'} cor /></span>;
   return (
     <div className="lt-pagina">

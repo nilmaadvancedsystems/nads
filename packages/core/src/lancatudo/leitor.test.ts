@@ -95,10 +95,10 @@ describe('o leitor nos modelos dos bancos (17/12/2026)', () => {
     expect(lerComprovante(sicoobPix('12 345 678 FULANO DE TAL', '**.345.678/0001-**', '3975,00'))).toMatchObject({ favorecido: 'FULANO DE TAL', valor: 397500, documento: '' });
   });
   it('transferência Sicoob: o favorecido é o da "Conta" depois do "Crédito :"', () => {
-    expect(lerComprovante(SICOOB_TRANSFERENCIA)).toEqual({ data: '2026-09-21', valor: 725000, favorecido: 'OFICINA EXEMPLO LTDA', documento: '', tipo: 'pix' });
+    expect(lerComprovante(SICOOB_TRANSFERENCIA)).toEqual({ data: '2026-09-21', valor: 725000, favorecido: 'OFICINA EXEMPLO LTDA', documento: '', contaDestino: '2222', tipo: 'pix' });
   });
   it('Pix BB: "PAGO PARA"; o CPF mascarado não vira a chave Pix', () => {
-    expect(lerComprovante(BB_PIX)).toEqual({ data: '2026-09-04', valor: 321000, favorecido: 'JOAO A PEREIRA LIMA', documento: '', tipo: 'pix' });
+    expect(lerComprovante(BB_PIX)).toEqual({ data: '2026-09-04', valor: 321000, favorecido: 'JOAO A PEREIRA LIMA', documento: '', conta: '22222', tipo: 'pix' });
   });
   it('Pix BB por QR code: o CNPJ sem o zero da esquerda volta a ter 14 dígitos', () => {
     expect(lerComprovante(BB_PIX_QR)).toMatchObject({ favorecido: 'DISTRIBUIDORA EXEMPLO DE PETROLEO', documento: '01234567000195', valor: 1296000 });
@@ -112,7 +112,7 @@ describe('o leitor nos modelos dos bancos (17/12/2026)', () => {
     expect(lerComprovante(bbConvenio('SECRET. FAZENDA MG'))).toMatchObject({ documento: '', tipo: 'guia' });
   });
   it('transferência BB: "TRANSFERIDO PARA:" e o nome depois do "CLIENTE:"', () => {
-    expect(lerComprovante(BB_TRANSFERENCIA)).toEqual({ data: '2026-11-30', valor: 231540, favorecido: 'MARIA EXEMPLO DA SILVA', documento: '', tipo: 'transferencia' });
+    expect(lerComprovante(BB_TRANSFERENCIA)).toEqual({ data: '2026-11-30', valor: 231540, favorecido: 'MARIA EXEMPLO DA SILVA', documento: '', conta: '11111', contaDestino: '12345', tipo: 'transferencia' });
   });
   it('boleto CAIXA: o cedente, não o "Banco Recebedor"; o código da operação não é CPF', () => {
     expect(lerComprovante(CAIXA_BOLETO)).toEqual({ data: '2026-09-17', valor: 31840, favorecido: 'LUBRIFICANTES EXEMPLO LTDA', documento: '33444555000166', tipo: 'boleto' });
@@ -181,7 +181,7 @@ const bbEscaneado = (o: { data?: string; documento?: string; cobrado?: string; f
 
 describe('o BB escaneado, pelo OCR (17/12/2026)', () => {
   it('o valor e a data na linha de cima do rótulo; o beneficiário final igual ao beneficiário', () => {
-    expect(lerComprovante(bbEscaneado())).toEqual({ data: '2026-09-08', valor: 1234500, favorecido: 'DISTRIBUIDORA EXEMPLO DE PETROLEO', documento: '12345678000190', tipo: 'boleto' });
+    expect(lerComprovante(bbEscaneado())).toEqual({ data: '2026-09-08', valor: 1234500, favorecido: 'DISTRIBUIDORA EXEMPLO DE PETROLEO', documento: '12345678000190', conta: '22222', tipo: 'boleto' });
   });
   it('o valor na linha de baixo do rótulo (a folha torta para o outro lado)', () => {
     const t = ['COMPROVANTE DE PAGAMENTO DE TITULOS', 'BENEFICIARIO:', 'FORNECEDOR EXEMPLO LTDA', 'PAGADOR:', 'EMPRESA CLIENTE LTDA',

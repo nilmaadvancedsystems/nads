@@ -16,6 +16,24 @@ function valorDoOfx(s: string): number | null {
   return /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(t) ? Math.round(parseFloat(t) * 100) || 0 : centavos(t);
 }
 
+/** o código do banco (<BANKID>, com ou sem os zeros) → o id do banco em BANCO_NO_TOPO (preVerificacao.ts) */
+const BANCO_DO_BANKID: Record<string, string> = {
+  '1': 'banco-do-brasil', '104': 'caixa', '237': 'bradesco', '341': 'itau', '33': 'santander', '756': 'sicoob', '748': 'sicredi',
+  '260': 'nubank', '77': 'inter', '4': 'bnb', '336': 'c6', '208': 'btg', '422': 'safra', '41': 'banrisul', '133': 'cresol',
+  '323': 'mercado-pago', '290': 'pagbank', '542': 'infinitepay',
+};
+
+/**
+ * De qual banco e de qual conta é o OFX (18/12/2026: o OFX não dizia, e o de outra conta do mesmo banco entrava sem aviso). O
+ * banco pelo <BANKID>, quando é um conhecido; as contas pelo <ACCTID>, como vem e sem os zeros na frente.
+ */
+export function identificacaoDoOfx(texto: string): { banco: string | null; contas: string[] } {
+  const id = campo(texto, 'BANKID').replace(/\D/g, '').replace(/^0+/, '');
+  const conta = campo(texto, 'ACCTID').trim();
+  const semZeros = conta.replace(/^0+(?=\d)/, '');
+  return { banco: BANCO_DO_BANKID[id] ?? null, contas: /\d/.test(conta) ? [...new Set([conta, semZeros])] : [] };
+}
+
 export function ehOfx(texto: string): boolean {
   return /<OFX>|OFXHEADER/i.test(texto);
 }
@@ -30,8 +48,16 @@ export function saldoAnteriorDoOfx(texto: string, lancamentos: readonly Lancamen
   // fim do mês; final − movimento daria um saldo anterior errado. Sem DTEND, vale o mês do último lançamento (o saldo é do fim do mês, depois do último lançamento). Devolve null: a tela usa o PDF ou o mês anterior.
   const asof = /^(\d{8})/.exec(campo(texto.slice(m.index), 'DTASOF'))?.[1];
   const dtend = /^(\d{8})/.exec(campo(texto, 'DTEND'))?.[1];
+  const dtstart = /^(\d{8})/.exec(campo(texto, 'DTSTART'))?.[1];
   const ultimo = lancamentos.map(l => l.data.replace(/-/g, '')).sort().pop();
   if (asof && (dtend ? asof > dtend : ultimo && asof.slice(0, 6) > ultimo.slice(0, 6))) return null;
+  // 18/12/2026: o OFX do Bradesco vem com o DTASOF zerado e o DTSTART igual ao DTEND (o dia em que foi gerado, depois do mês
+  // dos lançamentos): o BALAMT é desse dia, com movimento que o arquivo não traz. Sem data confiável do saldo, null
+  if (asof && /^0+$/.test(asof)) return null;
+  if (lancamentos.length && dtstart && dtend && dtstart === dtend) return null;
+  // 18/12/2026: o DTEND no mês seguinte (00:00 do dia 1º) não derruba o saldo quando o DTASOF é do mês do último lançamento e depois dele
+  const asofConfiavel = !!asof && !!ultimo && asof.slice(0, 6) === ultimo.slice(0, 6) && asof >= ultimo;
+  if (dtend && ultimo && dtend.slice(0, 6) > ultimo.slice(0, 6) && !asofConfiavel) return null;
   return final - lancamentos.reduce((t, l) => t + l.valor, 0);
 }
 

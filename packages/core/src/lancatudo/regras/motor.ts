@@ -136,7 +136,7 @@ const semNumero = (n: string) => n.replace(/(?<![\w])[\d.\-/]*\d[\d.\-/]*(?![\w]
 type RegraLida =
   | { tipo: 'documento'; doc: string }
   | { tipo: 'nome'; doc: string | null; nomes: string[][] }
-  | { tipo: 'texto'; partes: string[]; abreviada: RegExp | null; comNumero: boolean };
+  | { tipo: 'texto'; partes: string[]; abreviada: RegExp | null; comNumero: boolean; colada: string[] | null };
 
 /** A regra lida uma vez só (por tipo + expressão): o motor não refaz a limpeza a cada linha. */
 const lerRegra = guardado((chave: string): RegraLida | null => {
@@ -162,7 +162,10 @@ const lerRegra = guardado((chave: string): RegraLida | null => {
   const partes = exp.split('*').map(p => normalizarTexto(p)).filter(Boolean);
   if (!partes.length) return null;
   const abreviada = inteira && partes.length === 1 ? ABREVIADAS[partes[0]] || null : null;
-  return { tipo: 'texto', partes: partes.map(p => (inteira ? ' ' + p + ' ' : p)), abreviada, comNumero: /\d/.test(partes.join('')) };
+  // REG-3 (18/12/2026): a regra importada com a letra colada ao número ("ABC1234.56789-0") e o banco com o espaço ("ABC 1234...");
+  // a curta fica de fora: sem os espaços das pontas ela valeria em qualquer pedaço
+  const colada = !inteira && partes.some(p => /[a-z]\d|\d[a-z]/.test(p)) ? partes.map(colarLetraENumero) : null;
+  return { tipo: 'texto', partes: partes.map(p => (inteira ? ' ' + p + ' ' : p)), abreviada, comNumero: /\d/.test(partes.join('')), colada };
 });
 
 /** A regra casa com o histórico (sem olhar sentido nem banco)? */
@@ -188,6 +191,8 @@ function casa(r: Pick<RegraDoLancatudo, 'tipo' | 'expressao'>, historico: string
   const texto = ' ' + normalGuardado(historico) + ' ';
   if (casaEmOrdem(lida.partes, texto)) return true;
   if (lida.abreviada && palavrasDoHistorico(historico).lista.some(p => lida.abreviada!.test(p))) return true;
+  // REG-3 (18/12/2026): último recurso da letra colada ao número: as partes e o histórico sem o espaço entre letra e número
+  if (lida.colada && casaEmOrdem(lida.colada, colarLetraENumero(texto))) return true;
   // 54-S1 (17/12/2026): o número do documento entra no meio do histórico ("RESGATE FUNDOS 52647 AUTOMATICO", "PIX
   // RECEBIDO 650339 REM") e a regra do Mister, sem *, não casava; a regra sem número tenta sem os números soltos (4 ou
   // mais dígitos). A ordem continua valendo; a regra com número continua exigindo o número (os históricos já gravados).
@@ -219,6 +224,12 @@ function nomeCortado(nome: readonly string[], hist: readonly string[]): boolean 
 
 
 /** As partes aparecem no texto, nesta ordem (a palavra inteira vem com o espaço das pontas, que pode ser o mesmo entre duas). */
+/**
+ * Tira só o espaço entre letra e número ("abc 1234" vira "abc1234"); o espaço entre duas palavras fica, para o último recurso
+ * da letra colada não juntar palavras que nada têm a ver (18/12/2026).
+ */
+const colarLetraENumero = (s: string) => s.replace(/([a-z]) (?=\d)|(\d) (?=[a-z])/g, '$1$2');
+
 function casaEmOrdem(partes: readonly string[], texto: string): boolean {
   let de = 0;
   for (const p of partes) {
@@ -340,7 +351,8 @@ export const ehRotuloDoBanco = (r: Pick<RegraDoLancatudo, 'tipo' | 'expressao'>)
  * Serviço Cobrança") é genérica: a com um nome ("LOJA ALFA") ganha dela sempre, não só no mês em que casa menos linhas
  * (17/12/2026: com todo boleto do mês do mesmo fornecedor, ou o fornecedor também pago por Pix, a genérica voltava a vencer).
  */
-const ehGenerica = (c: Candidata) => !ehDocumento(c.r) && (c.r.tipo !== 'favorecido' || ehRotuloDoBanco(c.r)) && soRotulo(c.r.expressao);
+export const regraGenerica = (r: RegraDoLancatudo) => !ehDocumento(r) && (r.tipo !== 'favorecido' || ehRotuloDoBanco(r)) && soRotulo(r.expressao);
+const ehGenerica = (c: Candidata) => regraGenerica(c.r);
 
 // 17/12/2026: a aplicação automática fica abaixo de toda regra da pessoa; a da própria empresa, acima só dela; depois a do
 // banco; depois a classe (documento, nome, texto; o rótulo do banco e o nome cortado contam como texto); a com nome antes

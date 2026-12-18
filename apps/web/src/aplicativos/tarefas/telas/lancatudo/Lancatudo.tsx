@@ -10,6 +10,7 @@ import { LogoDaConta } from './LogoDaConta';
 import { BotaoIcone, Icone, LogoBanco, MenuSuspenso, Segmentado, SeletorMes, useCarregando, useRetorno, Vazio } from '@nads/ui';
 import { useMemo, useState, type ReactNode } from 'react';
 import { BotaoImportarNoAlterdata } from '../../../../comum/BotaoImportarNoAlterdata';
+import { rotuloDoConfirmarSugeridas } from './registroDaTela';
 import { useModoDesenvolvedor } from '../../../../comum/modoDesenvolvedor';
 import { useBaixarParaOSci } from '../../../../comum/useBaixarParaOSci';
 import { TituloDoTopo } from '../../../../comum/topo';
@@ -275,7 +276,8 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, soSci }: { 
             ) : (
               <BotaoImportarNoAlterdata codigo={vm.empresa.codigo} empresa={vm.empresa.nome} lote={vm.lote} origem="lancatudo" planilha={vm.planilhaParaOAlterdata}
                 disabled={!!vm.motivoSemAlterdata} motivo={vm.motivoSemAlterdata} quem={vm.quem} baixar={vm.baixarArquivo} aoConcluir={vm.registrarSaida}
-                planilhaDoSci={vm.planilhaParaOSci} planoSci={vm.planoSci} motivoSci={vm.motivoSemSci} soIcone />
+                planilhaDoSci={vm.planilhaParaOSci} planoSci={vm.planoSci} motivoSci={vm.motivoSemSci} soIcone
+                lugar={'lancatudo|' + vm.empresa.codigo + '|' + vm.competencia + '|' + vm.banco.id} />
             )}
             <MenuSuspenso rotulo="Ações" className="btn btn-primary" titulo="Ações" direita flutuante largura={340} itens={[
               // o .xls de 10 colunas é o do Alterdata: no minimum, não
@@ -294,7 +296,8 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, soSci }: { 
                 ...(vm.pastaDeSaida.nome ? [{ rotulo: 'Voltar a perguntar onde salvar', icone: 'x' as const, onClick: vm.pastaDeSaida.esquecer }] : []),
               ] : []),
               'separador',
-              { rotulo: 'Confirmar as ' + t.sugeridas + ' sugeridas pelo razão', icone: 'check', desabilitado: !t.sugeridas, onClick: vm.confirmarSugeridas },
+              // TELA-3 (18/12/2026): com linhas marcadas, o rótulo diz quantas das marcadas são sugeridas (confirma só elas)
+              { rotulo: rotuloDoConfirmarSugeridas(t.sugeridas, marcadas, vm.sugeridasMarcadas), icone: 'check', desabilitado: marcadas ? !vm.sugeridasMarcadas : !t.sugeridas, onClick: vm.confirmarSugeridas },
               'separador',
               { rotulo: 'Selecionar os não conciliados', icone: 'alert', onClick: vm.marcarRevisar },
             ]} />
@@ -311,7 +314,9 @@ function Lancamentos({ vm, irParaOMes, abrirExtrato, verComprovante, soSci }: { 
           <>
             <span className="tarefas-contador"><Icone nome="check" /><b>{marcadas}</b> selecionado(s)</span>
             <button type="button" className="btn btn-primary" onClick={() => vm.abrirPlano([...vm.selecionadas])}><Icone nome="list" />Associar conta contábil</button>
-            <button type="button" className="btn btn-outline" onClick={() => vm.ignorar([...vm.selecionadas], true, true)}>Tirar da exportação</button>
+            {/* TELA-6 (18/12/2026): tirar só as que vão e devolver as tiradas, em lote; cada botão conforme a seleção */}
+            {vm.divisaoDasMarcadas.tirar.length > 0 && <button type="button" className="btn btn-outline" onClick={() => vm.ignorar([...vm.selecionadas], true, true)}>Tirar da exportação{vm.divisaoDasMarcadas.tirar.length < marcadas ? ' (' + vm.divisaoDasMarcadas.tirar.length + ')' : ''}</button>}
+            {vm.divisaoDasMarcadas.voltar.length > 0 && <button type="button" className="btn btn-outline" onClick={() => vm.ignorar([...vm.selecionadas], false, true)}>Voltar para a exportação{vm.divisaoDasMarcadas.voltar.length < marcadas ? ' (' + vm.divisaoDasMarcadas.voltar.length + ')' : ''}</button>}
             <button type="button" className="btn btn-ghost" onClick={vm.limparSelecao}>Limpar seleção</button>
           </>
         ) : (
@@ -654,7 +659,7 @@ function Regras({ vm, trocarBanco }: { vm: Vm; trocarBanco: (banco: string) => v
                     <td className="num"><span className={'lt-regra-qtd' + (n ? '' : ' zero')}>{n}</span></td>
                     <td className="lt-regra-acoes" onClick={e => e.stopPropagation()}>
                       <BotaoIcone pequeno icone="lapis" titulo="Alterar a regra" onClick={() => vm.editarRegra(r.id)} />
-                      <BotaoIcone pequeno icone="lixeira" titulo="Excluir a regra (as linhas dela voltam a ficar sem conta)" onClick={() => vm.excluirRegra(r.id)} />
+                      <BotaoIcone pequeno icone="lixeira" titulo="Excluir a regra (as linhas dela voltam a ficar sem conta)" onClick={() => void vm.excluirRegra(r.id)} />
                     </td>
                   </tr>
                 );
@@ -680,7 +685,7 @@ function Regras({ vm, trocarBanco }: { vm: Vm; trocarBanco: (banco: string) => v
                     </td>
                     <td><span className={'lt-etiqueta lt-etiqueta-' + dc}><b className="lt-etiqueta-cod">{l.conta}</b><span className="lt-etiqueta-nome">{l.nome || 'fora do plano'}</span></span></td>
                     <td className="lt-regra-todas">{l.por || '—'}</td>
-                    <td className="lt-regra-acoes"><BotaoIcone pequeno icone="x" titulo="Esquecer: nos outros meses, o favorecido volta a ficar sem conta" onClick={() => vm.esquecer(l.chave)} /></td>
+                    <td className="lt-regra-acoes"><BotaoIcone pequeno icone="x" titulo="Esquecer: nos outros meses, o favorecido volta a ficar sem conta" onClick={() => void vm.esquecer(l.chave)} /></td>
                   </tr>
                 );
               })}

@@ -29,7 +29,9 @@ export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; ir
     if (l && !vm.linhaDoComprovante(principal) && !linhaDoRepetido.has(principal)) linhaDoRepetido.set(principal, { linha: l, repetido: porId.get(id)! });
   }
   const ondeEsta = (x: (typeof lista)[number]) => x.nome + (x.pagina ? ' · página ' + x.pagina : '') + (x.parte !== undefined ? ' · ' + (x.parte + 1) + 'º da página' : ''); // 17/12/2026: a página com dois comprovantes
-  const semLinha = lista.filter(x => !vm.linhaDoComprovante(x.id) && !repetidos.has(x.id)).length;
+  // 18/12/2026 (a 417, duas contas no BB): o comprovante de outra conta do mesmo banco não casa; diz de qual conta, não "sem linha"
+  const deOutraConta = lt.comprovantesDeOutraConta(lista, vm.banco.conta, id => !!vm.linhaDoComprovante(id));
+  const semLinha = lista.filter(x => !vm.linhaDoComprovante(x.id) && !repetidos.has(x.id) && !deOutraConta.has(x.id)).length;
   // a linha do extrato em texto; o seletor só aparece no "trocar" (16/12/2026: o "Automático: …" cortado poluía a tabela)
   const [trocando, setTrocando] = useState<string | null>(null);
   // o olhinho (16/12/2026: "clicável para ver o comprovante"): com o arquivo, abre o arquivo; sem (os de teste), os dados lidos
@@ -43,7 +45,7 @@ export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; ir
         <SoltarArquivos aceitar={c.aceitar} multiplo onArquivos={c.doComputador} desabilitada={semLer} className={'lt-comp-soltar' + (lista.length ? ' lt-comp-soltar-fino' : '')}
           titulo="Solte os comprovantes aqui" dica={dicaSemMes || 'PDF ou imagem. O nads lê a data, o valor e quem recebeu ou pagou, e acha a linha do extrato.'}>
           <div className="lt-comp-botoes">
-            {lista.length > 0 && <span className="lt-comp-conta">{lista.length} {lista.length === 1 ? 'comprovante' : 'comprovantes'}{semLinha ? ' · ' + semLinha + ' sem linha no extrato' : ' · todos com a linha do extrato'}{repetidos.size ? ' · ' + repetidos.size + (repetidos.size === 1 ? ' repetido' : ' repetidos') : ''}</span>}
+            {lista.length > 0 && <span className="lt-comp-conta">{lista.length} {lista.length === 1 ? 'comprovante' : 'comprovantes'}{semLinha ? ' · ' + semLinha + ' sem linha no extrato' : ' · todos com a linha do extrato'}{repetidos.size ? ' · ' + repetidos.size + (repetidos.size === 1 ? ' repetido' : ' repetidos') : ''}{deOutraConta.size ? ' · ' + deOutraConta.size + ' de outra conta' : ''}</span>}
             {/* um Importar só (16/12/2026: "ao invés de do computador e puxar do Drive, coloca um balão de importar") */}
             <MenuSuspenso rotulo={<><Icone nome="upload" />Importar</>} className="btn btn-primary" direita titulo="Importar comprovantes"
               itens={[
@@ -130,6 +132,8 @@ export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; ir
                           const principal = repetidos.has(x.id) ? porId.get(repetidos.get(x.id)!) : undefined;
                           if (principal) return <span className="lt-regra-procura" title="O mesmo pagamento (valor, data e quem) em outro comprovante">repetido de {ondeEsta(principal)}</span>;
                           if (l) return null;
+                          const outra = deOutraConta.get(x.id);
+                          if (outra) return <span className="lt-regra-procura" title="A conta impressa no comprovante não é a deste extrato: abra a outra conta no Infinitus, ou ligue à mão no seletor">é de outra conta do banco ({outra})</span>;
                           // o principal sem linha: a linha está com o repetido; o seletor acima liga este a ela
                           const r = linhaDoRepetido.get(x.id);
                           return <>
@@ -140,7 +144,7 @@ export function ComprovantesDoMes({ vm, c, irParaALinha }: { vm: Vm; c: Comp; ir
                       </td>
                       <td className="lt-regra-acoes"><span className="lt-comp-acoes">
                         <button type="button" className="icon-btn icon-btn-sm" title="Ver o comprovante" aria-label="Ver o comprovante" onClick={() => ver(x)}><Icone nome="olho" /></button>
-                        <button type="button" className="icon-btn icon-btn-sm" title="Tirar o comprovante daqui (o arquivo continua no Drive)" aria-label="Tirar o comprovante" onClick={() => vm.tirarComprovante(x.id)}><Icone nome="lixeira" /></button>
+                        <button type="button" className="icon-btn icon-btn-sm" title="Tirar o comprovante daqui (o arquivo continua no Drive)" aria-label="Tirar o comprovante" onClick={() => void vm.tirarComprovante(x.id)}><Icone nome="lixeira" /></button>
                       </span></td>
                     </tr>
                   );

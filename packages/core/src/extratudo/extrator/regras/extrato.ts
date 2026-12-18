@@ -391,7 +391,10 @@ function mesesDoPeriodo(texto: string): string[] {
 /** O mês do extrato quando ele diz ("Período do extrato 02 / 2026", o do BB "Consultas"): 'aaaa-mm', ou null. */
 export function periodoDoExtrato(texto: string): string | null {
   // (o normalizarTexto tira a barra: "02 / 2026" vira "02 2026")
-  const m = normalizarTexto(texto).match(/periodo do (?:extrato )?(\d{1,2}) (\d{4})\b/);
+  const n = normalizarTexto(texto);
+  // 18/12/2026: o BB "Consultas" também escreve "Período do extrato de 01 / 04 / 2026 até 30 / 04 / 2026"; sem o mês, a Devolução
+  // de Juros de balancete 30/04 e movimento 04/05 ficava em maio. Só o intervalo dentro de um mês; o que vira o mês segue null
+  const m = n.match(/periodo do (?:extrato )?(\d{1,2}) (\d{4})\b/) ?? n.match(/periodo do (?:extrato )?de \d{1,2} (\d{1,2}) (\d{4}) ate \d{1,2} 0?\1 \2\b/);
   return m && Number(m[1]) >= 1 && Number(m[1]) <= 12 ? m[2] + '-' + m[1].padStart(2, '0') : null;
 }
 

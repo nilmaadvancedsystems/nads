@@ -2,8 +2,8 @@
 // Nada do arquivo é guardado: quem chama recebe só os lançamentos (ou o motivo de não dar).
 import * as XLSX from 'xlsx';
 import { ehFaturaDeCartao, ehRelatorioDeTitulos, extratoDoPdf, mesesDoExtratoVazio, mesesSemMovimento, saldoAnteriorDoPdf } from '../regras/extrato';
-import { ehOfx, lancamentosDoOfx, mesesDoOfxVazio, saldoAnteriorDoOfx } from '../regras/ofx';
-import { bancoDoTexto, contasDoTexto, preVerificarExtrato, preVerificarOfx } from '../regras/preVerificacao';
+import { ehOfx, identificacaoDoOfx, lancamentosDoOfx, mesesDoOfxVazio, saldoAnteriorDoOfx } from '../regras/ofx';
+import { bancoDoTexto, contasDoConsolidado, contasDoTexto, preVerificarExtrato, preVerificarOfx } from '../regras/preVerificacao';
 import { lancamentosDaPlanilha, type Celula } from '../regras/planilha';
 import type { ArquivoLido, Lado } from '../tipos';
 import type { ItemDeTexto } from '../regras/extrato';
@@ -82,7 +82,8 @@ export async function lerArquivo(nome: string, bytes: Uint8Array, lado: Lado, an
     // de qual banco é (o cabeçalho): quem traz do Drive para uma conta não aceita o de outro banco
     const doBanco = lado === 'banco' ? bancoDoTexto(paginas.map(p => p.map(i => i.texto).join(' ')).join('\n')) : null;
     // a conta impressa (o OCR erra dígito: lá não vale)
-    const contas = lado === 'banco' && !porOcr ? contasDoTexto((paginas[0] || []).map(i => i.texto).join(' ')) : [];
+    // e no consolidado do BNB, a conta de cada bloco, em todas as páginas (18/12/2026)
+    const contas = lado === 'banco' && !porOcr ? [...new Set([...contasDoTexto((paginas[0] || []).map(i => i.texto).join(' ')), ...contasDoConsolidado(paginas.map(p => p.map(i => i.texto).join(' ')).join('\n'))])] : [];
     // o Bradesco com o Invest Fácil: o consolidado traz as aplicações e os resgates; o normal, só o rendimento (Vitor, 09/12/2026)
     const modelo = lado === 'banco' ? modeloDoBradesco(l) : {};
     const comBanco = { ...(doBanco ? { bancoNoTexto: doBanco } : {}), ...(contas.length ? { contasNoTexto: contas } : {}), ...modelo };
@@ -119,10 +120,13 @@ export async function lerArquivo(nome: string, bytes: Uint8Array, lado: Lado, an
       const outroOfx = lado === 'banco' ? preVerificarOfx(texto) : null;
       if (outroOfx) return { nome, lancamentos: [], erro: outroOfx.motivo, naoEExtrato: true };
       const l = lancamentosDoOfx(texto);
+      // o banco (<BANKID>) e a conta (<ACCTID>), como no PDF: o OFX de outra conta ou de outro banco avisa (18/12/2026)
+      const id = lado === 'banco' ? identificacaoDoOfx(texto) : null;
+      const comBancoOfx = { ...(id?.banco ? { bancoNoTexto: id.banco } : {}), ...(id?.contas.length ? { contasNoTexto: id.contas } : {}) };
       const semMovOfx = !l.length && lado === 'banco' ? mesesDoOfxVazio(texto) : null;
-      if (semMovOfx) return { nome, lancamentos: [], erro: 'Extrato sem movimento.', semMovimento: semMovOfx };
+      if (semMovOfx) return { nome, lancamentos: [], erro: 'Extrato sem movimento.', semMovimento: semMovOfx, ...comBancoOfx };
       const saldo = lado === 'banco' ? saldoAnteriorDoOfx(texto, l) : null;
-      return { nome, lancamentos: l, erro: l.length ? null : 'Não achei lançamentos neste OFX.', ...(saldo != null ? { saldoAnterior: saldo } : {}) };
+      return { nome, lancamentos: l, erro: l.length ? null : 'Não achei lançamentos neste OFX.', ...(saldo != null ? { saldoAnterior: saldo } : {}), ...comBancoOfx };
     }
     let melhor: { lancamentos: ArquivoLido['lancamentos']; erro: string | null } = { lancamentos: [], erro: 'Não achei as colunas de data, histórico e valor.' };
     let topoDaPlanilha = '';

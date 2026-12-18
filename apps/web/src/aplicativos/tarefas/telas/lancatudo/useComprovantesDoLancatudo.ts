@@ -45,6 +45,8 @@ async function paginasDoArquivo(nome: string, bytes: Uint8Array): Promise<x.Item
 export function porQueNaoLeu(texto: string): string {
   const t = texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   if (/\b(pix|ted|doc|transferencia|pagamento|transacao|operacao) (rejeitad[oa]|recusad[oa]|nao efetuad[oa]|nao efetivad[oa]|nao realizad[oa])\b|\brejeitad[oa] pelo psp\b/.test(t)) return 'Pagamento rejeitado ou não efetuado: não saiu dinheiro, então não é comprovante.';
+  // 18/12/2026: o extrato do BB na pasta de comprovantes dizia "não achei o valor", e o arquivo tinha 90 valores
+  if (lt.pareceExtrato(texto)) return 'Isto parece o extrato do banco, não um comprovante: coloque em Extratos.';
   return 'Não achei o valor neste arquivo (é um comprovante?).';
 }
 

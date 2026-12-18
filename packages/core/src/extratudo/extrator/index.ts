@@ -10,7 +10,7 @@ export { aplicarReleituras, type ReleituraDaEmpresa } from './regras/releituraGe
 export { montarLinhas, anoDoTexto, lancamentosDoPdf, paginasPorMes, ehFaturaDeCartao, ehItauMensal, type ItemDeTexto } from './regras/extrato';
 export { extratoPorMes, pdfComAsPaginas, nomeDoExtratoDoMes, type ExtratoDoMes } from './arquivos/porMes';
 export { lancamentosDaPlanilha, type Celula } from './regras/planilha';
-export { ehOfx, lancamentosDoOfx } from './regras/ofx';
+export { ehOfx, identificacaoDoOfx, lancamentosDoOfx } from './regras/ofx';
 export { conferir, totais, rotuloSituacao, csvConferencia, PARECIDO_MESMO_DIA, PARECIDO_OUTRO_DIA, PARECIDO_DUPLICADO } from './regras/conferencia';
 export {
   empresaNova, normalizarEmpresa, lancamentosDe, periodo, rotuloPeriodo, competencias, jaTemNoPeriodo, soNovos,
@@ -33,7 +33,7 @@ export { correcoesDoRazao, ROTULO_CORRECAO, type CorrecaoDoRazao, type TipoCorre
 export { chequeEspecialDoBanco, contaDoChequeNoRazao, lancamentosDoChequeEspecial, type ChequeEspecialDoBanco } from './regras/chequeEspecial';
 export { lancamentosParaOSistema, sugestoesPorPendente, lancamentosDoQueFaltaNoRazao, type PendenteDoBanco, type SugestaoDeLancamento } from './regras/lancamentosParaOSistema';
 export { acharExtratoNoDrive, arquivoDoBanco, arquivosDoMesNoDrive, caminhoAtePasta, conteudoDaPasta, extratosVizinhosNoDrive, leituraDeOutroMes, mensagemDaBuscaDoExtrato, mesesDaLeitura, noPeriodoDoNome, pastaInicialDoMes, type ContaProcurada } from './regras/drive';
-export { bancoDoTexto, contasDoTexto, deOutraConta, deOutroBanco, preVerificarExtrato, type NaoEExtrato, type OutroDocumento } from './regras/preVerificacao';
+export { bancoDoTexto, contasDoConsolidado, contasDoTexto, deOutraConta, deOutroBanco, preVerificarExtrato, type NaoEExtrato, type OutroDocumento } from './regras/preVerificacao';
 export { comprovantesDoBanco, comprovantesNoDrive, mesDoComprovante, nomeDoComprovante, nomeDoComprovanteDoMes, type ComprovanteNoDrive } from './regras/comprovantes';
 export { linhaDoRecebido, type ExtratoRecebido, type LinhaParaRecebido } from './regras/recebidos';
 export { gravacao, semMudanca, empresaDoBanco, lotesDaGravacao, LIMITE_DO_DOCUMENTO, type Gravacao, type DocEmpresaExtrator } from './regras/banco';

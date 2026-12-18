@@ -1,7 +1,7 @@
 // O leitor de comprovantes na rodada 6 do laboratório do Infinitus (17/12/2026): os achados de 11 empresas/meses reais, aqui
 // com a mesma estrutura de linhas e nomes, CPF/CNPJ, contas, valores, códigos de barras e autenticações INVENTADOS.
 import { describe, expect, it } from 'vitest';
-import { casarComprovantes, lerComprovante } from './regras/comprovantes';
+import { casarComprovantes, lerComprovante, pareceExtrato } from './regras/comprovantes';
 
 const juntar = (...l: string[]) => l.join('\n');
 const pixBB = (pagoPara: string[]) => juntar('Comprovante Pix', 'CLIENTE: EMPRESA EXEMPLO LTDA', 'PAGAMENTO VIA QR CODE',
@@ -155,5 +155,18 @@ describe('o favorecido que começa com "Banco" (279-S1)', () => {
     expect(lerComprovante(ted)!.favorecido).toBe('FULANO EXEMPLO');
     const solto = juntar('Comprovante de Pix', 'Valor R$ 100,00', 'Data do pagamento 05/04/2026', 'Favorecido:', 'BANCO DO BRASIL', 'MARIA EXEMPLO SOUZA');
     expect(lerComprovante(solto)!.favorecido).toBe('MARIA EXEMPLO SOUZA');
+  });
+});
+
+// 18/12/2026 (rodada 8): o extrato do banco posto na pasta de comprovantes; a tela diz "coloque em Extratos"
+describe('pareceExtrato: o mesmo critério da recusa do leitor', () => {
+  it('o extrato de conta corrente, pelo título ou pelo saldo anterior com as linhas de data', () => {
+    const extrato = juntar('Extrato de Conta Corrente', 'Agência 0001-9 Conta 12345-6', 'Saldo Anterior 0,00', '01/04 Pix - Recebido 10,00', '02/04 Tarifa 1,00', '03/04 Pix - Enviado 5,00');
+    expect(pareceExtrato(extrato)).toBe(true);
+    expect(lerComprovante(extrato)).toBeNull();
+    expect(pareceExtrato(juntar('Banco Exemplo', 'Saldo Anterior 0,00', '01/04 Pix 10,00', '02/04 Tarifa 1,00', '03/04 Pix 5,00'))).toBe(true);
+  });
+  it('o comprovante não parece extrato', () => {
+    expect(pareceExtrato(juntar('Comprovante de Pix', 'Valor R$ 100,00', 'Data do pagamento 05/04/2026', 'Favorecido: MARIA EXEMPLO'))).toBe(false);
   });
 });

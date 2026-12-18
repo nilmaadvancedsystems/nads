@@ -38,7 +38,7 @@ describe('ler o comprovante (18/11/2026: "com os comprovantes tem como saber o c
     expect(lerComprovante(PIX_ENVIADO)).toEqual({ data: '2026-09-05', valor: 125000, favorecido: 'FORNECEDOR EXEMPLO LTDA', documento: '12345678000195', tipo: 'pix' });
   });
   it('TED: o favorecido e o CPF dele', () => {
-    expect(lerComprovante(TED)).toEqual({ data: '2026-09-10', valor: 350000, favorecido: 'MARIA DE SOUZA', documento: '12345678909', tipo: 'transferencia' });
+    expect(lerComprovante(TED)).toEqual({ data: '2026-09-10', valor: 350000, favorecido: 'MARIA DE SOUZA', documento: '12345678909', contaDestino: '99999', tipo: 'transferencia' });
   });
   it('boleto: o beneficiário, a data do pagamento (não a do vencimento) e o valor pago', () => {
     expect(lerComprovante(BOLETO)).toEqual({ data: '2026-09-09', valor: 15000, favorecido: 'ENERGIA EXEMPLO S.A', documento: '11222333000181', tipo: 'boleto' });

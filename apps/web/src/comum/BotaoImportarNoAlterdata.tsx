@@ -4,10 +4,11 @@
 // navegador (a pessoa volta e vê se importou).
 import type { sci } from '@nads/core';
 import { Icone, LogoExcel, MenuSuspenso, useRetorno } from '@nads/ui';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { roboDePcDoUsuario } from '../aplicativos/tarefas/dados/notasDoFiscal.firestore';
 import { marcarPedidoFeito, useConexaoDoRobo } from '../aplicativos/tarefas/dados/useConexaoDoRobo';
 import { acompanharImportacao, importarDesligado, MOTIVO_DESLIGADO, pedirImportacao, type ImportacaoNoAlterdata } from './importarNoAlterdata';
+import { apagarPendente, destinoDoPendente, guardarPendente, lerPendente, tratarPendente } from './importacaoPendente';
 import { useBaixarParaOSci, type PlanilhaDaTela } from './useBaixarParaOSci';
 
 export interface PropsImportarNoAlterdata {
@@ -47,12 +48,17 @@ export interface PropsImportarNoAlterdata {
    * planilha do SCI baixada ('sci') —, com quantos lançamentos foram; o Infinitus registra no mês. Sem ele, nada muda. No SCI vão também as posições
    * dos lançamentos que foram para a aba Importar (17/12/2026): a tela registra só as linhas que foram inteiras.
    */
-  aoConcluir?: (destino: 'alterdata' | 'sci', lancamentos: number, chaves?: readonly string[], indicesDoSci?: readonly number[]) => void;
+  aoConcluir?: (destino: 'alterdata' | 'sci', lancamentos: number, chaves?: readonly string[], indicesDoSci?: readonly number[]) => void | boolean;
   /**
    * opcional (17/12/2026, pedido do dono para o Infinitus): o botão do baixar só com o ícone do Excel, sem o texto; o nome vai no
    * title e no leitor de tela, e o motivo quando está desligado. O menu que ele abre é o mesmo. Sem ele, como sempre.
    */
   soIcone?: boolean;
+  /**
+   * opcional (18/12/2026, TELA-2): onde o pedido com aoConcluir fica guardado até o robô terminar (no Infinitus, a empresa, o mês
+   * e o banco). O nome do lote muda com as datas das linhas; sem isto, vale o lugar do lote.
+   */
+  lugar?: string;
 }
 
 const BAIXAR_PARA_O_ALTERDATA = 'Baixar a planilha para importar no Alterdata';
@@ -66,7 +72,9 @@ const escaparHtml = (s: string) => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<
 export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
   const { modal, aviso } = useRetorno();
   const k = chave(p);
-  const [id, setId] = useState(() => lembrado(k));
+  // o pedido ainda não registrado vem antes do lembrado pelo lote (18/12/2026, TELA-2): o lote pode ter mudado de nome
+  const lugar = p.lugar || k;
+  const [id, setId] = useState(() => lerPendente(lugar)?.id || lembrado(k));
   const [estado, setEstado] = useState<ImportacaoNoAlterdata | null>(null);
   const [mandando, setMandando] = useState(false);
   // desligado para todos, menos para o dono do robô de PC (o botão Vitor)
@@ -76,23 +84,29 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
   // o SCI com o motivo próprio, quando a tela manda (17/12/2026); sem, o mesmo disabled do Alterdata
   const sciDesligado = p.motivoSci !== undefined ? !!p.motivoSci : !!p.disabled;
   const motivoDoSci = p.motivoSci !== undefined ? p.motivoSci : p.motivo;
-  // o pedido feito daqui, nesta tela (com o aoConcluir de quando foi pedido): quando o robô diz pronto, avisa uma vez só; o
-  // pedido lembrado de outra visita não avisa de novo, e o "já estava importada" não conta como importação
-  const pedidoAqui = useRef<{ id: string; linhas: number; chaves?: readonly string[]; aoConcluir: NonNullable<PropsImportarNoAlterdata['aoConcluir']> } | null>(null);
-
-  useEffect(() => { setId(lembrado(k)); setEstado(null); }, [k]);
+  useEffect(() => { setId(lerPendente(lugar)?.id || lembrado(k)); setEstado(null); }, [k, lugar]);
   useEffect(() => {
     if (!id || IMPORTAR_DESLIGADO) return;
     return acompanharImportacao(id, setEstado, () => setEstado(null));
   }, [id, IMPORTAR_DESLIGADO]);
 
   const andando = !!estado && (estado.status === 'pendente' || estado.status === 'trabalhando');
+  // o pedido feito com aoConcluir fica guardado pelo lugar (18/12/2026, TELA-2: antes era só a memória do botão, e sair do
+  // Registro ou trocar o mês antes de o robô terminar perdia o registro). Quem montar o botão do mesmo lugar (a mesma empresa,
+  // conta e período do lote) registra uma vez só; o "já estava importada" não conta. O aoConcluir que devolve false ainda não
+  // pôde gravar (o mês carregando): o pendente fica para a próxima vez.
+  const aoConcluir = p.aoConcluir;
   useEffect(() => {
-    const feito = pedidoAqui.current;
-    if (!estado || !feito || estado.id !== feito.id) return;
-    if (estado.status === 'pronto' && !estado.mesmoQue) feito.aoConcluir('alterdata', feito.linhas, feito.chaves);
-    if (estado.status === 'pronto' || estado.status === 'erro' || estado.status === 'cancelado') pedidoAqui.current = null;
-  }, [estado]);
+    if (!aoConcluir) return;
+    if (destinoDoPendente(lerPendente(lugar), estado) === 'esperar') return;
+    // dentro da trava entre as abas (18/12/2026): duas abas do mesmo lugar não registram a mesma exportação duas vezes
+    tratarPendente(lugar, pendente => {
+      const destino = destinoDoPendente(pendente, estado);
+      if (destino === 'esperar' || !pendente) return;
+      if (destino === 'registrar' && aoConcluir('alterdata', pendente.linhas, pendente.chaves) === false) return;
+      apagarPendente(lugar);
+    });
+  }, [estado, lugar, aoConcluir]);
   // 3 s sem o robô do PC conectar: cancela e o botão volta, com o erro (19/11/2026, "em todos os botoes vitor")
   const conexao = useConexaoDoRobo(estado && estado.id === id ? estado : null);
   const semCodigo = !p.codigo;
@@ -123,7 +137,7 @@ export function BotaoImportarNoAlterdata(p: PropsImportarNoAlterdata) {
     try {
       const novo = await pedirImportacao({ codigo: p.codigo, empresa: p.empresa, lote: p.lote, origem: p.origem, planilha: pl.bytes, linhas: pl.linhas }, p.quem || '');
       lembrar(k, novo);
-      if (p.aoConcluir) pedidoAqui.current = { id: novo, linhas: pl.linhas, chaves: pl.chaves, aoConcluir: p.aoConcluir };
+      if (p.aoConcluir) guardarPendente(lugar, { id: novo, linhas: pl.linhas, ...(pl.chaves ? { chaves: [...pl.chaves] } : {}) });
       if (!novo.startsWith('exemplo-')) marcarPedidoFeito(novo);
       setEstado(null);
       setId(novo);

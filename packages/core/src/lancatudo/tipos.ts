@@ -181,6 +181,11 @@ export interface LinhaDoRegistro {
   origem: OrigemDaConta | null;
   /** a pessoa mexeu na conta desta linha (escolheu ou tirou): dá para voltar ao automático */
   contaEscolhida?: boolean;
+  /**
+   * a linha "No razão" que também está tirada da exportação (18/12/2026): a barra antiga gravava o tirar nelas; sem este
+   * sinal ninguém conseguia voltar, e ela viraria "Fora" quando saísse do razão
+   */
+  tiradaNoRazao?: true;
   /** a regra que deu a conta */
   regra?: string;
   situacao: SituacaoDaLinha;

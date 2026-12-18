@@ -2,7 +2,7 @@
 // mesma transferência, ou a versão digital e a cópia escaneada. O segundo ficava "sem linha" sem aviso, e às vezes o que casou
 // era o com menos dados. Aqui só se acha quem é o mesmo e qual é o principal (o com mais dados); o casamento não muda.
 import { normalizarTexto } from '../../formatos';
-import type { ComprovanteDoLancatudo } from './comprovantes';
+import { boletoQueNaoFecha, distancia, type ComprovanteDoLancatudo } from './comprovantes';
 
 type Dados = Pick<ComprovanteDoLancatudo, 'id' | 'data' | 'valor' | 'favorecido' | 'documento' | 'recebido' | 'identificador'>;
 
@@ -11,7 +11,9 @@ const NOME_VAZIO = new Set(['ltda', 'eireli', 'epp', 'me', 'sa', 'de', 'da', 'do
 const palavras = (nome: string) => normalizarTexto(nome).split(' ').filter(p => p.length >= 2 && !NOME_VAZIO.has(p));
 const dias = (a: string, b: string) => Math.abs((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 86400000);
 /** a palavra igual, ou cortada no fim (4+ letras): um comprovante corta o nome e o outro não */
-const mesmaPalavra = (a: string, b: string) => a === b || (a.length >= 4 && b.startsWith(a)) || (b.length >= 4 && a.startsWith(b));
+// 18/12/2026 (a 237): também a letra trocada pelo OCR na cópia escaneada ("COMRBUSTIVEIS" e "COMBUSTIVEIS"), na palavra de 6+ letras
+const mesmaPalavra = (a: string, b: string) => a === b || (a.length >= 4 && b.startsWith(a)) || (b.length >= 4 && a.startsWith(b))
+  || (Math.min(a.length, b.length) >= 6 && distancia(a, b) <= 1);
 
 /**
  * Os nomes e os documentos não se contradizem: o mesmo CPF/CNPJ; ou, sem os dois documentos, as palavras do nome mais curto
@@ -40,6 +42,8 @@ function mesmoIdentificador(a: string | undefined, b: string | undefined): boole
   if (ta === 'nsu' || ta === 'operacao') return va === vb;
   const [curto, longo] = va.length <= vb.length ? [va, vb] : [vb, va];
   if (curto.length >= 8 && longo.startsWith(curto)) return true;
+  // o boleto que não fecha (o OCR da cópia escaneada pôs ou trocou dígitos, 18/12/2026): não diz que é outro
+  if (ta === 'barras' && (boletoQueNaoFecha(va) || boletoQueNaoFecha(vb))) return null;
   if (va.length !== vb.length) return false;
   let dif = 0;
   for (let i = 0; i < va.length; i++) if (va[i] !== vb[i]) dif++;
@@ -60,6 +64,19 @@ export function mesmoPagamento(a: Dados, b: Dados): boolean {
   return mesmaPessoa(a, b);
 }
 
+/**
+ * A cópia escaneada com o nome ilegível (18/12/2026: "RSS" do OCR no lugar de "AGROPECUARIA FICTICIA LTDA"): o mesmo
+ * valor e sentido, no MESMO dia, sem CPF/CNPJ e sem nenhuma palavra de 4+ letras no nome, e o identificador não diz que é outro.
+ * Só vale contra o principal que casou com a linha (comprovantesRepetidos): os dois disputavam a mesma linha.
+ */
+function copiaIlegivel(principal: Dados, b: Dados): boolean {
+  // 18/12/2026: só o nome que o OCR estragou; o sem nome nenhum é o caso do mesmoPagamento (mesmaPessoa), não deste
+  if (!b.favorecido.trim()) return false;
+  if (principal.id === b.id || !b.valor || principal.valor !== b.valor || !!principal.recebido !== !!b.recebido) return false;
+  if (!b.data || b.data !== principal.data || b.documento || palavras(b.favorecido).some(p => p.length >= 4)) return false;
+  return mesmoIdentificador(principal.identificador, b.identificador) !== false;
+}
+
 /** quanto o comprovante diz de quem é: o favorecido e o CPF/CNPJ */
 const pontos = (c: Dados) => (c.favorecido.trim() ? 1 : 0) + (c.documento ? 1 : 0);
 
@@ -72,12 +89,12 @@ const pontos = (c: Dados) => (c.favorecido.trim() ? 1 : 0) + (c.documento ? 1 : 
 export function comprovantesRepetidos(comprovantes: readonly Dados[], casou: (id: string) => boolean): Map<string, string> {
   const ordem = comprovantes.map((c, i) => ({ c, i, casou: casou(c.id) }))
     .sort((x, y) => pontos(y.c) - pontos(x.c) || Number(y.casou) - Number(x.casou) || y.c.favorecido.trim().length - x.c.favorecido.trim().length || x.i - y.i);
-  const grupos: { principal: Dados; temCasado: boolean }[] = [];
+  const grupos: { principal: Dados; principalCasou: boolean; temCasado: boolean }[] = [];
   const out = new Map<string, string>();
   for (const x of ordem) {
-    const g = grupos.find(g => !(x.casou && g.temCasado) && mesmoPagamento(g.principal, x.c));
+    const g = grupos.find(g => !(x.casou && g.temCasado) && (mesmoPagamento(g.principal, x.c) || (g.principalCasou && !x.casou && copiaIlegivel(g.principal, x.c))));
     if (g) { out.set(x.c.id, g.principal.id); g.temCasado ||= x.casou; }
-    else grupos.push({ principal: x.c, temCasado: x.casou });
+    else grupos.push({ principal: x.c, principalCasou: x.casou, temCasado: x.casou });
   }
   return out;
 }

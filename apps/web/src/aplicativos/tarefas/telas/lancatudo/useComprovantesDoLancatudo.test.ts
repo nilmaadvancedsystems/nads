@@ -88,4 +88,8 @@ describe('porQueNaoLeu', () => {
     expect(porQueNaoLeu('PIX NAO EFETUADO')).toMatch(/não efetuado/);
   });
   it('o resto continua "não achei o valor"', () => { expect(porQueNaoLeu('qualquer texto')).toMatch(/Não achei o valor/); });
+  it('o extrato do banco na pasta de comprovantes: coloque em Extratos (18/12/2026)', () => {
+    const extrato = ['Extrato de Conta Corrente', 'Agência 0001-9 Conta 12345-6', 'Saldo Anterior 0,00', '01/04 Pix - Recebido 10,00', '02/04 Tarifa 1,00', '03/04 Pix - Enviado 5,00'].join('\n');
+    expect(porQueNaoLeu(extrato)).toMatch(/extrato do banco.*coloque em Extratos/);
+  });
 });

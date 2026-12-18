@@ -17,7 +17,7 @@ export {
 export { linhasParaExportar, lancamentoDaLinha, lancamentosDaLinha, lancamentosParaImportar, planilhaDaConferencia, linhasDaConferencia, quantidadeNaConferencia, ROTULO_DA_SITUACAO_NA_CONFERENCIA, planilhaDasBaixas, quantasBaixas, nomeDoArquivoDoLancatudo, TIPO_XLSX } from './regras/exportacao';
 export { linhasDoPlano, linhasVisiveisDoPlano, gruposFechadosNoInicio, type LinhaDoPlano } from './regras/plano';
 export { razaoDaContaDoServidor, comRazaoDoServidor } from './regras/razaoDoServidor';
-export { textoEmLinhas, lerComprovante, repartirComprovantes, identificadorDoComprovante, casarComprovantes, comprovantesDaLinha, idsCasados, faltaNoLote, historicoDeLote, textoParaAsRegras, textoParaAprender, type ComprovanteDoLancatudo, type ComprovantesCasados, type LinhaParaCasar, type ComprovanteLido, type TipoDeComprovante } from './regras/comprovantes';
+export { textoEmLinhas, lerComprovante, pareceExtrato, repartirComprovantes, identificadorDoComprovante, casarComprovantes, comprovantesDeOutraConta, comprovantesDaLinha, idsCasados, faltaNoLote, historicoDeLote, textoParaAsRegras, textoParaAprender, type ComprovanteDoLancatudo, type ComprovantesCasados, type LinhaParaCasar, type ComprovanteLido, type TipoDeComprovante } from './regras/comprovantes';
 export { configDoDocumento, mesDoDocumento, documentoDaConfig, documentoDoMes, idDaChave } from './regras/documento';
 export { comprovantesRepetidos, mesmoPagamento } from './regras/repetidos';
 // a conferência das regras na tela das Regras (17/12/2026): só avisa, não muda nada
