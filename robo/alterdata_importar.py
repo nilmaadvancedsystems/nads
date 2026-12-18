@@ -264,6 +264,37 @@ def so_numeros(s):
     return int(n) if n else 0
 
 
+def escrever_conferido(campo, valor, certo, oque):
+    """Digita e confere; se o texto não entrou (18/12/2026, a 429: a empresa não apareceu, o digitar perdeu as teclas), cola e, por
+    fim, escreve direto na caixa (WM_SETTEXT)."""
+    for jeito in ('digitar', 'colar', 'direto'):
+        try:
+            if jeito == 'digitar':
+                digitar(campo, valor)
+            elif jeito == 'colar':
+                colar(campo, valor)
+            else:
+                import win32gui
+                import win32con
+                dentro = []
+                win32gui.EnumChildWindows(campo.handle, lambda c, _: dentro.append(c), None)
+                for hw in [campo.handle] + dentro:
+                    win32gui.SendMessage(hw, win32con.WM_SETTEXT, 0, valor)
+                campo.type_keys('{END}', pause=0.02)
+        except Exception as e:
+            print('DIAG: ' + oque + ' pelo jeito ' + jeito + ' deu erro: ' + str(e)[:120], flush=True)
+        time.sleep(.4)
+        try:
+            if certo(campo.window_text() or ''):
+                if jeito != 'digitar':
+                    print('DIAG: ' + oque + ' entrou pelo jeito ' + jeito, flush=True)
+                return True
+        except Exception:
+            pass
+        print('DIAG: ' + oque + ' não entrou pelo jeito ' + jeito, flush=True)
+    return False
+
+
 def arquivo_certo(arq):
     try:
         return os.path.normcase((arq.window_text() or '').strip()) == os.path.normcase(PLANILHA)
@@ -494,7 +525,7 @@ try:
         falhar('não achei os campos Empresa e Arquivo')
     emp, arq = edits[0], edits[1]
     clique('campo Empresa: ' + str(int(CODIGO)))
-    digitar(emp, str(int(CODIGO)))
+    escrever_conferido(emp, str(int(CODIGO)), lambda t: so_numeros(t) == int(CODIGO), 'empresa')
     emp.type_keys('{TAB}', pause=0.05)
     time.sleep(.8)
     for w in mensagens_abertas():
