@@ -159,4 +159,9 @@ describe('o WhatsApp dos clientes (10/12/2026: "libera o whatsapp pro modo norma
     expect(ve('Gustavo.S')).toBe(true);
     expect([ve('Gustavo'), ve('Felipe'), ve('Nilma', true)]).toEqual([false, false, false]);
   });
+  it('quem é Diretor (e o Dono) também vê, pelo nível da conta (18/12/2026: "libera o whatsapp pra quem e diretor")', () => {
+    const ve = (nivel: Parameters<typeof op>[0], admin = false) => aplicacoesDe({ ...op(nivel, admin), nome: 'Fulano' }).some(a => a.id === 'whatsapp');
+    expect([ve('diretor'), ve('dono')]).toEqual([true, true]);
+    expect([ve('senior'), ve('pleno', true)]).toEqual([false, false]);
+  });
 });
