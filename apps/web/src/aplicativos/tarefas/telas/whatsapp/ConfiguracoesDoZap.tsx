@@ -2,18 +2,20 @@
 // privacidade, a foto e o nome do número são do celular do escritório e se mudam nele.
 import { robos } from '@nads/core';
 import { Interruptor } from '@nads/ui';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { FormDoPix } from '../suporte/AnexosDoZap';
 import { BotaoDoZap, FotoDoCliente } from '../suporte/BasicosDoZap';
 import { IconeDoZap, type NomeDoIconeDoZap } from '../suporte/IconeDoZap';
+import { limparAtalho, MAX_ATALHO, MAX_RESPOSTAS, MAX_TEXTO_DA_RESPOSTA } from '../suporte/respostasRapidas';
 import { BALOES, classesDoZap, PAPEIS, type VmDosClientes } from '../suporte/useClientesNoWhatsapp';
 
-type Parte = 'aparencia' | 'conversas' | 'notificacoes' | 'pagamentos' | 'atalhos' | 'ajuda';
+type Parte = 'aparencia' | 'conversas' | 'notificacoes' | 'pagamentos' | 'rapidas' | 'atalhos' | 'ajuda';
 const PARTES: readonly { parte: Parte; icone: NomeDoIconeDoZap; nome: string; detalhe: string }[] = [
   { parte: 'aparencia', icone: 'pincel', nome: 'Aparência', detalhe: 'Balão, papel de parede, letra' },
   { parte: 'conversas', icone: 'conversa', nome: 'Conversas', detalhe: 'Tecla Enter' },
   { parte: 'notificacoes', icone: 'sino', nome: 'Notificações', detalhe: 'Avisos de mensagem, som' },
   { parte: 'pagamentos', icone: 'pix', nome: 'Pagamentos', detalhe: 'Sua chave Pix' },
+  { parte: 'rapidas', icone: 'conversa', nome: 'Respostas rápidas', detalhe: 'Textos prontos, com /' },
   { parte: 'atalhos', icone: 'teclado', nome: 'Atalhos do teclado', detalhe: 'Ações rápidas' },
   { parte: 'ajuda', icone: 'ajuda', nome: 'Ajuda', detalhe: 'Como funciona no nads' },
 ];
@@ -22,11 +24,45 @@ const ATALHOS: readonly (readonly [string, string])[] = [
   ['Nova conversa', 'Ctrl Alt N'], ['Pesquisar conversa', 'Ctrl Alt /'], ['Pesquisar na conversa', 'Ctrl Shift F'], ['Próxima conversa', 'Ctrl Alt Shift ]'], ['Conversa anterior', 'Ctrl Alt Shift ['],
   ['Fechar conversa', 'Esc'], ['Marcar como não lida', 'Ctrl Alt Shift U'], ['Silenciar', 'Ctrl Alt Shift M'], ['Arquivar conversa', 'Ctrl Alt Shift E'], ['Fixar conversa', 'Ctrl Alt Shift P'],
   ['Abrir os dados da conversa', 'Alt I'], ['Responder à última do cliente', 'Alt R'], ['Encaminhar a última do cliente', 'Ctrl Alt D'], ['Favoritar a última do cliente', 'Alt 8'],
-  ['Painel de emojis', 'Ctrl Alt E'], ['Abrir o menu de anexos', 'Alt A'], ['Editar a última mensagem', 'Ctrl ↑'], ['Pular linha', 'Shift Enter'], ['Configurações', 'Ctrl Alt ,'],
+  ['Painel de emojis', 'Ctrl Alt E'], ['Abrir o menu de anexos', 'Alt A'], ['Editar a última mensagem', 'Ctrl ↑'], ['Pular linha', 'Shift Enter'], ['Respostas rápidas', '/'], ['Configurações', 'Ctrl Alt ,'],
 ];
 
 function Chave({ nome, detalhe, ligado, mudar }: { nome: string; detalhe?: string; ligado: boolean; mudar: () => void }) {
   return <div className="zap-opcao"><span>{nome}{detalhe && <small>{detalhe}</small>}</span><Interruptor semTexto ligado={ligado} onMudar={mudar} rotulo={nome} /></div>;
+}
+
+/** as respostas rápidas (18/12/2026): a lista, e o formulário para criar ou editar; ficam guardadas com a pessoa */
+function RespostasRapidas({ vm }: { vm: VmDosClientes }) {
+  const id = useId();
+  // null = a lista; -1 = uma nova; o número = a que está sendo editada
+  const [editando, setEditando] = useState<number | null>(null);
+  const [d, setD] = useState({ atalho: '', texto: '' });
+  const [erro, setErro] = useState('');
+  const abrir = (i: number) => { setD(i >= 0 ? vm.rapidas[i] : { atalho: '', texto: '' }); setErro(''); setEditando(i); };
+  if (editando !== null) {
+    return (
+      <form className="zap-pix-form" onSubmit={e => { e.preventDefault(); const motivo = vm.guardarRapida(d, editando); if (motivo) setErro(motivo); else setEditando(null); }}>
+        <label htmlFor={id} className="zap-caixinha"><small>Atalho</small><input id={id} type="text" autoFocus autoComplete="off" maxLength={MAX_ATALHO + 1} placeholder="/bomdia" value={d.atalho ? '/' + d.atalho : ''} onChange={e => setD({ ...d, atalho: limparAtalho(e.target.value) })} /></label>
+        <label htmlFor={id + 't'} className="zap-caixinha"><small>Texto</small><textarea id={id + 't'} maxLength={MAX_TEXTO_DA_RESPOSTA} placeholder="Bom dia, {nome}! Como posso ajudar?" value={d.texto} onChange={e => setD({ ...d, texto: e.target.value })} /></label>
+        <small className="zap-pix-conta">{d.texto.length}/{MAX_TEXTO_DA_RESPOSTA}</small>
+        <p className="zap-dica">{'{nome}'} vira o primeiro nome do contato e {'{empresa}'} o nome da empresa.</p>
+        {erro && <p className="zap-erro" role="alert">{erro}</p>}
+        <footer><button type="button" className="zap-cancelar" onClick={() => setEditando(null)}>Cancelar</button><button type="submit" className="zap-salvar" disabled={!d.atalho || !d.texto.trim()}>Salvar</button></footer>
+      </form>
+    );
+  }
+  return (
+    <>
+      <div className="zap-cartao">
+        {vm.rapidas.map((r, i) => (
+          <div key={r.atalho} className="zap-opcao"><span><b>/{r.atalho}</b><small>{r.texto}</small></span>
+            <BotaoDoZap icone="lapis" rotulo={'Editar /' + r.atalho} onClick={() => abrir(i)} /><BotaoDoZap icone="lixeira" rotulo={'Apagar /' + r.atalho} onClick={() => vm.apagarRapida(i)} /></div>
+        ))}
+        {vm.rapidas.length < MAX_RESPOSTAS && <button type="button" className="zap-opcao zap-config-item" onClick={() => abrir(-1)}><IconeDoZap nome="mais" /><span>Nova resposta rápida</span></button>}
+      </div>
+      <p className="zap-dica">{vm.rapidas.length ? 'Na conversa, digite / e escolha a resposta.' : 'Nenhuma resposta rápida ainda. Na conversa, digite / para usar as que você criar.'}</p>
+    </>
+  );
 }
 
 function Conteudo({ parte, vm }: { parte: Parte; vm: VmDosClientes }): ReactNode {
@@ -68,6 +104,7 @@ function Conteudo({ parte, vm }: { parte: Parte; vm: VmDosClientes }): ReactNode
         <p className="zap-dica">Para mandar ao cliente, use o clipe da conversa e escolha Pix.</p></>
     ) : <FormDoPix vm={vm} />;
   }
+  if (parte === 'rapidas') return <RespostasRapidas vm={vm} />;
   if (parte === 'atalhos') return <div className="zap-cartao">{ATALHOS.map(([nome, teclas]) => <div key={nome} className="zap-opcao"><span>{nome}</span><span className="zap-teclas">{teclas.split(' ').map(t => <kbd key={t}>{t}</kbd>)}</span></div>)}</div>;
   return (
     <div className="zap-cartao zap-ajuda">

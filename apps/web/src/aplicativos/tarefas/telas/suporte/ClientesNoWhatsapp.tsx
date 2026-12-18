@@ -2,7 +2,7 @@
 // desenho do WhatsApp Web: a lista, a conversa com o menu da setinha em cada mensagem, os três pontinhos, e o painel da direita
 // com os dados do contato e a pesquisa. Enter envia e Shift+Enter pula a linha; o arquivo também entra colado.
 import { BotaoFechar, Esqueleto, Interruptor, LogoWhatsApp } from '@nads/ui';
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { BotaoAnexar, CaixaDeCriar, Emojis, EspecialDaBolha, IconeDoArquivo, PreviaDosAnexos, type CriarNoZap } from './AnexosDoZap';
 import { AudioDoZap } from './AudioDoZap';
 import { FaixaDoProtocolo, JanelaDoAtendimento } from './AtendimentoDoZap';
@@ -10,6 +10,7 @@ import { VisorDoZap } from './VisorDoZap';
 import { BotaoDoZap, FotoDoCliente, ItemDoMenu, MenuDoZap, MenuNoPonteiro, type Ponto } from './BasicosDoZap';
 import { tocarAviso, useGravador } from './gravador';
 import { IconeDoZap, Tiques } from './IconeDoZap';
+import { aplicarResposta, filtrarRespostas, porBarra, termoAtivo } from './respostasRapidas';
 import { classesDoZap, REACOES, type VmDosClientes } from './useClientesNoWhatsapp';
 
 type Aberta = NonNullable<VmDosClientes['aberta']>;
@@ -52,12 +53,20 @@ function useListaQueDesliza(lista: RefObject<HTMLDivElement | null>) {
   });
 }
 
-/** busca: só as que têm o texto no nome, no código ou no número; escolher: para quem encaminhar */
+/** busca: só as que têm o texto no nome, no código ou no número (com 3 letras, as mensagens já carregadas das conversas vêm embaixo; clicar vai até ela); escolher: para quem encaminhar */
 export function ListaDeConversas({ vm, busca = '', escolher }: { vm: VmDosClientes; busca?: string; escolher?: (id: string) => void }) {
   const caixa = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<(Ponto & { id: string }) | null>(null);
   const fecharMenu = useCallback(() => setMenu(null), []);
   useListaQueDesliza(caixa);
+  // 18/12/2026: a busca nas mensagens espera a digitação parar (250 ms) e só refaz quando a busca, o filtro ou as mensagens mudam
+  const [buscaAtrasada, setBuscaAtrasada] = useState(busca);
+  useEffect(() => { const t = setTimeout(() => setBuscaAtrasada(busca), 250); return () => clearTimeout(t); }, [busca]);
+  const buscar = useRef(vm.buscarMensagens);
+  buscar.current = vm.buscarMensagens;
+  const semMensagens = !!escolher || !busca.trim();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a chave da busca já diz quando as mensagens mudaram
+  const mensagens = useMemo(() => (semMensagens ? [] : buscar.current(buscaAtrasada)), [semMensagens, buscaAtrasada, vm.chaveDaBusca]);
   if (vm.carregando) return <Esqueleto linhas={4} />;
   const q = busca.trim().toLowerCase();
   const lista = q ? vm.lista.filter(c => c.procura.includes(q)) : vm.lista;
@@ -67,7 +76,7 @@ export function ListaDeConversas({ vm, busca = '', escolher }: { vm: VmDosClient
       {vm.erro && !vm.aberta && <p className="zap-erro" role="alert">{vm.erro}</p>}
       {!q && !escolher && vm.filtro === 'todas' && vm.quantasArquivadas > 0 && <button type="button" className="zap-arquivadas" onClick={() => vm.setFiltro('arquivadas')}><IconeDoZap nome="arquivar" /><span>Arquivadas</span><small>{vm.quantasArquivadas}</small></button>}
       {vm.filtro === 'arquivadas' && <button type="button" className="zap-arquivadas" onClick={() => vm.setFiltro('todas')}><IconeDoZap nome="voltar" /><span>Arquivadas</span></button>}
-      {!lista.length && <p className="zap-vazio">{q || vm.filtro !== 'todas' ? 'Nenhuma conversa aqui.' : 'Nenhuma conversa ainda. Quando alguém escrever, ela aparece aqui.'}</p>}
+      {!lista.length && !mensagens.length && <p className="zap-vazio">{q || vm.filtro !== 'todas' ? 'Nenhuma conversa aqui.' : 'Nenhuma conversa ainda. Quando alguém escrever, ela aparece aqui.'}</p>}
       {lista.map(c => (
         <button key={c.id} data-conversa={c.id} type="button" aria-current={!escolher && vm.aberta?.id === c.id ? 'true' : undefined} className={'zap-item' + (c.nova ? ' nova' : '')} aria-pressed={!escolher && vm.selConversas ? vm.selConversas.includes(c.id) : undefined} onClick={() => (escolher || (vm.selConversas ? vm.marcarConversa : vm.abrir))(c.id)} onContextMenu={e => { if (!escolher && !vm.selConversas) { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, id: c.id }); } }}>
           {!escolher && vm.selConversas && <span className="zap-marca zap-item-marca">{vm.selConversas.includes(c.id) && <IconeDoZap nome="tique" />}</span>}
@@ -78,6 +87,8 @@ export function ListaDeConversas({ vm, busca = '', escolher }: { vm: VmDosClient
           <span className="zap-item-sinais">{c.setor && <i className="zap-item-setor" title="Atendimento aberto">{c.setor}</i>}{c.silenciada && <IconeDoZap nome="mudo" />}{c.fixada && <IconeDoZap nome="fixar" />}{c.nova && <b key={c.naoLidas} title={c.espera ? 'Esperando resposta' : 'Não lidas'}>{c.naoLidas || ''}</b>}</span>
         </button>
       ))}
+      {mensagens.length > 0 && <small className="zap-config-titulo">Mensagens</small>}
+      {mensagens.map((a, i) => <button key={a.conversa + a.ancora + i} type="button" className="zap-achado" onClick={() => vm.irPara(a.conversa, a.ancora, false)}><small>{a.empresa} · {a.dia}</small><span>{a.antes}<b>{a.achado}</b>{a.depois}</span></button>)}
       {menu && doMenu && (
         <MenuNoPonteiro ponto={menu} fechar={fecharMenu}>{fazer => (<>
           <ItemDoMenu icone="arquivar" onClick={fazer(() => vm.arquivar(menu.id))}>{doMenu.arquivada ? 'Desarquivar conversa' : 'Arquivar conversa'}</ItemDoMenu>
@@ -295,6 +306,35 @@ function Escrever({ vm, criar }: { vm: VmDosClientes; criar: (c: CriarNoZap) => 
   const [emojis, setEmojis] = useState(false);
   const som = useGravador(vm.mandarDireto, vm.setErro);
   const foco = (vm.aberta?.id || '') + (vm.sobre?.titulo || '');
+  // as respostas rápidas (18/12/2026): o "/termo" no cursor abre a lista em cima do campo; o cursor volta depois da troca
+  const [cursor, setCursor] = useState(0), [escolhida, setEscolhida] = useState(0), [fechadaEm, setFechadaEm] = useState('');
+  const cursorDepois = useRef<number | null>(null);
+  const ativo = termoAtivo(vm.texto, cursor);
+  const chaveDoTermo = ativo ? ativo.inicio + '|' + ativo.termo : '';
+  const opcoes = ativo ? filtrarRespostas(vm.rapidas, ativo.termo) : [];
+  // sem nenhuma cadastrada a lista avisa; cadastradas mas sem casar, não atrapalha: o Enter envia como sempre
+  const listaAberta = !!ativo && chaveDoTermo !== fechadaEm && (!vm.rapidas.length || opcoes.length > 0);
+  const marcada = Math.min(escolhida, Math.max(0, opcoes.length - 1));
+  const listaRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { setEscolhida(0); }, [chaveDoTermo]);
+  // a lista fechada com Esc reabre quando o termo some ou a conversa muda
+  useEffect(() => { if (!ativo) setFechadaEm(''); }, [ativo]);
+  useEffect(() => { setFechadaEm(''); }, [vm.aberta?.id]);
+  useEffect(() => { listaRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }); }, [marcada, listaAberta]);
+  // o texto mudou: se foi a troca de uma resposta, o cursor vai para o fim dela; se veio de fora (emoji, rascunho, editar), o cursor é lido do campo
+  useLayoutEffect(() => { const c = cursorDepois.current; cursorDepois.current = null; if (!campo.current) return; if (c !== null) campo.current.setSelectionRange(c, c); setCursor(c ?? campo.current.selectionStart); }, [vm.texto]);
+  const porNoCampo = (novo: { texto: string; cursor: number }) => {
+    if (novo.texto === vm.texto) { campo.current?.setSelectionRange(novo.cursor, novo.cursor); setCursor(novo.cursor); } else { cursorDepois.current = novo.cursor; vm.setTexto(novo.texto); }
+    campo.current?.focus();
+  };
+  const usarResposta = (i: number) => {
+    const r = opcoes[i];
+    if (!r || !ativo) return;
+    porNoCampo(aplicarResposta(vm.texto, ativo, r, vm.contextoDaResposta));
+  };
+  const abrirRespostas = () => {
+    porNoCampo(porBarra(vm.texto, campo.current?.selectionStart ?? vm.texto.length));
+  };
   useEffect(() => { campo.current?.focus(); }, [foco]);
   // os atalhos da caixa de escrever, como no WhatsApp: Ctrl+Alt+E os emojis, Alt+A o clipe
   useEffect(() => {
@@ -321,13 +361,28 @@ function Escrever({ vm, criar }: { vm: VmDosClientes; criar: (c: CriarNoZap) => 
   return (
     <>
       {emojis && <Emojis por={e => { vm.setTexto(vm.texto + e); campo.current?.focus(); }} />}
+      {listaAberta && (
+        <div ref={listaRef} className="zap-rapidas" role="listbox" aria-label="Respostas rápidas">
+          {!opcoes.length && <p className="zap-dica">Nenhuma resposta rápida: cadastre em Configurações.</p>}
+          {opcoes.map((r, i) => (
+            <button key={r.atalho} type="button" role="option" aria-selected={i === marcada} className="zap-menu-item" onMouseDown={e => e.preventDefault()} onClick={() => usarResposta(i)}><b>/{r.atalho}</b><span>{r.texto}</span></button>
+          ))}
+        </div>
+      )}
       {vm.sobre && <div className="zap-anexo"><span className="zap-cita"><b>{vm.sobre.titulo}</b>{vm.sobre.texto}</span><BotaoDoZap icone="fechar" rotulo="Cancelar" onClick={vm.largar} /></div>}
       <form className="zap-envio" onSubmit={e => { e.preventDefault(); setEmojis(false); vm.enviar(); }}>
-        <BotaoAnexar vm={vm} criar={criar} />
+        <BotaoAnexar vm={vm} criar={criar} rapidas={abrirRespostas} />
         <BotaoDoZap icone="sorriso" rotulo="Emojis" onClick={() => setEmojis(x => !x)} />
-        <textarea ref={campo} rows={1} placeholder="Digite uma mensagem" aria-label="Digite uma mensagem" maxLength={3000} value={vm.texto} onChange={e => vm.setTexto(e.target.value)}
+        <textarea ref={campo} rows={1} placeholder="Digite uma mensagem" aria-label="Digite uma mensagem" maxLength={3000} value={vm.texto} onChange={e => { vm.setTexto(e.target.value); setCursor(e.target.selectionStart); }} onSelect={e => setCursor(e.currentTarget.selectionStart)}
           onPaste={e => { const f = Array.from(e.clipboardData.files); if (f.length && !e.clipboardData.getData('text/plain').trim()) { e.preventDefault(); vm.anexar(f); } }}
-          onKeyDown={e => { if (e.key === 'ArrowUp' && e.ctrlKey && !vm.texto) { e.preventDefault(); vm.editarUltima(); return; } if (e.key === 'Enter' && vm.prefs.enter && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); setEmojis(false); vm.enviar(); } }} />
+          onKeyDown={e => {
+            if (listaAberta && opcoes.length && !e.nativeEvent.isComposing) {
+              const passo = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' && !e.ctrlKey ? -1 : 0;
+              if (passo) { e.preventDefault(); setEscolhida((marcada + passo + opcoes.length) % opcoes.length); return; }
+              if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) { e.preventDefault(); usarResposta(marcada); return; }
+            }
+            if (listaAberta && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setFechadaEm(chaveDoTermo); return; }
+            if (e.key === 'ArrowUp' && e.ctrlKey && !vm.texto) { e.preventDefault(); vm.editarUltima(); return; } if (e.key === 'Enter' && vm.prefs.enter && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); setEmojis(false); vm.enviar(); } }} />
         {vm.podeEnviar ? <button type="submit" className="zap-botao verde" title="Enviar" aria-label="Enviar"><IconeDoZap nome="enviar" /></button>
           : som.pode && !vm.aberta?.saindo && <BotaoDoZap icone="microfone" rotulo="Gravar áudio" onClick={som.comecar} />}
       </form>

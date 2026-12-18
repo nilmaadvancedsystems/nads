@@ -22,7 +22,7 @@ export function IconeDoArquivo({ nome }: { nome: string }) {
   );
 }
 
-export function BotaoAnexar({ vm, criar }: { vm: VmDosClientes; criar: (c: CriarNoZap) => void }) {
+export function BotaoAnexar({ vm, criar, rapidas }: { vm: VmDosClientes; criar: (c: CriarNoZap) => void; /** abre a lista das respostas rápidas no campo */ rapidas?: () => void }) {
   const campo = useRef<HTMLInputElement>(null);
   const escolher = (accept: string) => { const c = campo.current; if (c) { c.accept = accept; c.click(); } };
   return (
@@ -36,6 +36,7 @@ export function BotaoAnexar({ vm, criar }: { vm: VmDosClientes; criar: (c: Criar
         <ItemDoMenu icone="enquete" cor="#ffb938" onClick={fazer(() => criar('enquete'))}>Enquete</ItemDoMenu>
         <ItemDoMenu icone="pix" cor="#4cc88a" onClick={fazer(() => criar('pix'))}>Pix</ItemDoMenu>
         <ItemDoMenu icone="calendario" cor="#ff2e74" onClick={fazer(() => criar('evento'))}>Evento</ItemDoMenu>
+        {rapidas && <ItemDoMenu icone="conversa" onClick={fazer(rapidas)}>Respostas rápidas</ItemDoMenu>}
       </>)}</MenuDoZap>
       <input ref={campo} type="file" multiple hidden aria-label="Escolher arquivos" onChange={e => { vm.anexar(Array.from(e.target.files || [])); e.target.value = ''; }} />
     </>
