@@ -183,6 +183,17 @@ export function juntarPedacosSoltos(linhas: Linha[]): Linha[] {
       i++;
       continue;
     }
+    // o saldo sozinho logo acima da linha da data que já tem o valor, à direita dele (o BB "Consultas" da 408, nov/2026: a
+    // coluna Saldo do último lançamento do dia sai 5 pontos acima e o C 5 abaixo; o saldo virava um crédito "(sem
+    // histórico)" de R$ 150 a 220 mil em cada dia). Vai para o fim da linha, como a coluna Saldo; a letra entra logo abaixo.
+    if (prox && l.tokens.length === 1 && SO_VALOR.test(l.tokens[0].s) && l.y - prox.y <= PERTO_DO_PEDACO
+      && RE_DATA.test(prox.tokens[0]?.s || '') && temValor(prox)
+      && l.tokens[0].x > Math.max(...prox.tokens.filter(t => RE_VALOR.test(t.s)).map(t => t.x2))) {
+      const tokens = [...prox.tokens, l.tokens[0]];
+      saida.push({ y: prox.y, tokens, texto: tokens.map(t => t.s).join(' ') });
+      i++;
+      continue;
+    }
     // a letra sozinha logo abaixo da linha que termina no valor
     const ant = saida[saida.length - 1];
     const valorDeCima = ant?.tokens[ant.tokens.length - 1];

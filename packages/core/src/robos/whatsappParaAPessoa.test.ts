@@ -55,5 +55,7 @@ describe('WhatsApp: quem responde o cliente pelo nads (08/12/2026)', () => {
   it('o WhatsApp fora do modo desenvolvedor: só o Gustavo.S (10/12/2026)', () => {
     for (const n of ['Gustavo.S', 'gustavo.s']) expect(usaOWhatsapp(n)).toBe(true);
     for (const n of ['Gustavo', 'Gustavo.P', 'Nilma', 'Felipe', '', null, undefined]) expect(usaOWhatsapp(n)).toBe(false);
+    // quem é Diretor ou Dono, pelo nível (18/12/2026)
+    expect([usaOWhatsapp('Felipe', 'diretor'), usaOWhatsapp('Nilma', 'dono'), usaOWhatsapp('Felipe', 'senior'), usaOWhatsapp(null, null)]).toEqual([true, true, false, false]);
   });
 });

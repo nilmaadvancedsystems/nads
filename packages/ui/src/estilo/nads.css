@@ -12639,3 +12639,89 @@ html[data-animacoes=nenhuma] .minimum-m-aceso{animation:none !important;}
 .inbox-check-texto{min-width:0;overflow-wrap:anywhere;}
 .inbox-check-obs{margin-left:6px;color:var(--ink-muted);font-style:italic;quotes:"“" "”";}
 .inbox-checklist .inbox-feitos-mais{padding-left:24px;}
+/* O nads no celular (Vitor, 17/12/2026, no iPhone: "deixa as telas responsivas"). Só abaixo de 640px (ou no toque): o desktop
+   não muda. O iPhone não aumenta a letra sozinho, e o campo com letra de 16px não dá zoom ao tocar nele */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+@media (max-width:768px) and (pointer:coarse){
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px;}
+}
+@media (max-width:640px){
+  /* a central de notificações quase na tela toda, as abas numa linha que rola e cada aviso com a hora embaixo da frase e a
+     notificação aberta na largura toda */
+  .modal-overlay:has(> .central-notif){padding:8px;}
+  .modal.central-notif{height:calc(100dvh - 16px);max-height:calc(100dvh - 16px);}
+  .central-notif-topo{padding:10px 12px;gap:6px;}
+  .central-notif-corpo{padding:10px 12px 14px;}
+  .inbox-abas{gap:14px;overflow-x:auto;scrollbar-width:none;}
+  .inbox-abas::-webkit-scrollbar{display:none;}
+  .inbox-aba{flex:none;white-space:nowrap;font-size:14px;}
+  .inbox-abas .popover-wrap{flex:none;}
+  .inbox-acoes{gap:8px;}
+  .inbox-acoes .btn{padding-left:8px;padding-right:8px;}
+  .inbox-item{grid-template-columns:8px 32px minmax(0,1fr);gap:8px;padding:12px 2px;}
+  .inbox-item > .notif-foto,.inbox-item > .notif-foto img,.inbox-item > .notif-foto .notif-foto-iniciais{width:32px;height:32px;}
+  .inbox-item > .inbox-ponto,.inbox-item > .notif-foto{grid-row:1 / span 2;}
+  .inbox-item > .inbox-corpo{grid-column:3;grid-row:1;}
+  .inbox-item > .inbox-hora{grid-column:3;grid-row:2;align-self:center;font-size:var(--fs-12,12px);}
+  .inbox-item > .inbox-mexer{grid-column:3;grid-row:2;justify-self:end;}
+  .inbox-item .notif-detalhe{margin:10px 0 0 -40px;padding:0;background:none;border:0;}
+  .inbox-item .notif-detalhe > .card{padding:12px;}
+  /* o Início: a barra de cima a partir da esquerda, a busca larga; nas tabelas das tarefas, a tarefa e o cliente com largura
+     para ler (a tabela rola de lado) em vez de uma letra por linha */
+  .ini-topo{justify-content:flex-start;}
+  .ini-topo > .ini-busca{flex:1 1 180px;}
+  .fc-tabela td:first-child:has(> .ini-abrir){min-width:170px;}
+  .fc-tabela td:has(> .ini-empresa){min-width:180px;}
+  /* o rodapé não fica embaixo do balão do suporte */
+  .rodape{padding-right:72px;}
+  /* a janela da tarefa: o nome da propriedade mais curto, o cliente cabe na linha (cortado com …) e, no pé, Cancelar e Salvar
+     numa linha só deles, largos para o dedo */
+  .registro-prop-nome{width:96px;flex:none;}
+  .tdl-clientes{min-width:0;max-width:100%;flex-wrap:wrap;}
+  .tdl-clientes > .btn.empresa-da-barra{max-width:100%;}
+  .tdl-janela-nova .registro-pe{padding:10px 12px;}
+  .tdl-janela-nova .registro-pe > .tarefas-barra-espaco{display:block;flex:1 0 100%;height:0;}
+  .tdl-janela-nova .registro-pe > .tarefas-barra-espaco ~ .btn{flex:1;justify-content:center;}
+  /* Minhas empresas: os filtros a partir da esquerda e a busca na largura toda, por último */
+  .barra-empresas .busca-curta{flex:1 1 100%;}
+  .barra-empresas .barra-acoes{margin-left:0;}
+  /* a faixa amarela acima do cabeçalho (os certificados) mais baixa: o texto em cima e os botões lado a lado, menores */
+  .acima-do-cabecalho .alerta-no-topo .alert{padding:8px 12px;}
+  .acima-do-cabecalho .alerta-no-topo .alert > div{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:4px 8px;}
+  .acima-do-cabecalho .alerta-no-topo .alert > div > p{flex:1 0 100%;margin:0;}
+  .acima-do-cabecalho .alerta-no-topo .alert .btn{min-height:32px;padding:4px 12px;font-size:var(--fs-13,13px);}
+  /* a lista de empresas do Cadastro rola de lado dentro dela, sem levar a página junto */
+  .cad-lista-rolagem{overflow-x:auto;}
+  /* no cabeçalho, só a aba aberta agora (as outras ficavam cortadas atrás da logo); trocar de aba é pela setinha ao lado */
+  .abas-no-topo .aba-aberta:not(.active),.abas-no-topo .aba-grupo:not(:has(.aba-aberta.active)),.abas-no-topo .aba-grupo-nome{display:none;}
+  .abas-no-topo .aba-grupo{margin:0;background:none;}
+  .abas-no-topo .aba-aberta.active{flex-shrink:1;min-width:0;}
+}
+
+/* A janela da tarefa no celular (Vitor, 17/12/2026, no iPhone 16 Pro: "Melhora essa UI pra celular, pô ... tá muito ruim mesmo") */
+@media (max-width:640px){
+  /* a janela ocupa a tela toda: sem a margem e a borda dos lados */
+  .modal-overlay:has(> .modal.tdl-janela-nova){padding:0;align-items:stretch;}
+  .modal.tdl-janela-nova{max-width:none;width:100%;height:100dvh;max-height:100dvh;border-radius:0;box-shadow:none;}
+  .tdl-janela-nova > .registro-topo{padding:calc(8px + env(safe-area-inset-top)) 8px 0 14px;}
+  .tdl-janela-nova > .registro-corpo{padding:12px 14px 8px;}
+  /* o rodapé numa linha só: o X do topo já fecha, então o Cancelar sai quando há outro botão depois dele */
+  .tdl-janela-nova .registro-pe{flex-wrap:wrap;gap:8px;margin-top:0;padding:8px 12px calc(8px + env(safe-area-inset-bottom));}
+  .tdl-janela-nova .registro-pe > .tarefas-barra-espaco{display:none;}
+  .tdl-janela-nova .registro-pe > .tarefas-barra-espaco + .btn-outline:not(:last-child){display:none;}
+  .tdl-janela-nova .registro-pe > .btn{min-height:42px;}
+  .tdl-janela-nova .registro-pe > .tarefas-barra-espaco ~ .btn{flex:1 1 auto;}
+  /* o cliente em duas linhas não fica numa pílula */
+  .tdl-janela-nova .tdl-clientes > span{display:block;border-radius:10px;padding:4px 10px;}
+  /* o cartão da conta: menos borda, e os comentários com a largura toda do cartão */
+  .tdl-checklist li.tdl-check-conta{gap:10px;padding:8px 10px 8px 8px;margin-bottom:6px;}
+  .tdl-checklist li.tdl-check-conta .tdl-obs-lista:not(.vazia){margin:6px 0 0 -26px;gap:8px;}
+  /* o comentário: a foto e o texto na linha toda; embaixo a hora, o lápis, a lixeira, e o Ver mais e o balão à direita
+     (a regra antiga não pegava: a ".tdl-obs .tdl-cc-obs{flex:1}" de depois zerava a largura e o texto saía uma letra por linha) */
+  .tdl-checklist .tdl-obs{flex-wrap:wrap;align-items:flex-start;column-gap:8px;row-gap:0;}
+  .tdl-checklist .tdl-obs > .tdl-obs-quem{padding-top:2px;}
+  .tdl-checklist .tdl-obs > p.tdl-cc-obs,.tdl-checklist .tdl-obs > textarea.tdl-cc-obs{flex:1 1 calc(100% - 28px);}
+  .tdl-checklist .tdl-obs > .tdl-obs-quando{margin-left:28px;line-height:24px;}
+  .tdl-checklist .tdl-obs > .tdl-obs-botoes{margin-left:auto;}
+  .tdl-checklist .tdl-obs > p.tdl-cc-obs + .tdl-obs-botoes{margin-left:auto;}
+}

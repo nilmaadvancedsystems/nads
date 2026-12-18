@@ -835,6 +835,54 @@ def preencher(h):
     esperar_contabil_livre('carregar a consulta', 40 * 60)   # o razão grande: até 40 min, com a fila sabendo que está vivo
 
 
+def descrever_janela(d, rotulo):
+    dx0, dy0, _, _ = win32gui.GetWindowRect(d)
+    diag(rotulo + ': ' + ' | '.join(tipo(e) + '/' + classe(e) + ('"' + nome(e)[:30] + '"' if nome(e) else '') + ('=' + str(valor(e))[:30] if tipo(e) == 'Edit' and valor(e) else '') + '@' + str(caixa(e)[0] - dx0) + ',' + str(caixa(e)[1] - dy0) for e in itens(d))[:1800])
+
+
+def hist_bloco(d, campo_contra):
+    """Na Alteração em bloco: marca a caixa do histórico e põe o código pedido (o nome do histórico tem de aparecer ao lado)."""
+    cod = str(LANC.get('historicoCodigo'))
+    descrever_janela(d, 'a Alteração em bloco antes do histórico')
+    cx = next((e for e in itens(d) if tipo(e) == 'CheckBox' and 'hist' in norm(nome(e))), None)
+    if not cx:
+        fechar_sem_gravar(d)
+        falhar('na Alteração em bloco não achei a caixa do histórico: não gravei')
+    try:
+        marcada = cx.get_toggle_state() == 1
+    except Exception:
+        marcada = False
+    if not marcada:
+        clicar(cx, 'caixa ' + nome(cx))
+        time.sleep(.8)
+    descrever_janela(d, 'depois de marcar o histórico')
+    y_cx = caixa(cx)[1]
+    contra_y = caixa(campo_contra)[1]
+    eds = sorted([e for e in itens(d) if (classe(e) in ('TcxCustomInnerTextEdit', 'TcxButtonEdit') or tipo(e) == 'Edit') and abs(caixa(e)[1] - contra_y) > 15
+                  and (caixa(e)[2] - caixa(e)[0]) < 400], key=lambda e: (abs(caixa(e)[1] - y_cx), caixa(e)[0]))
+    if not eds:
+        fechar_sem_gravar(d)
+        falhar('na Alteração em bloco não achei o campo do histórico: não gravei')
+    campo = eds[0]
+    passo('histórico ' + cod)
+    clicar(campo, 'campo do histórico')
+    keyboard.send_keys('^a{DEL}' + cod + '{ENTER}', pause=0.05)
+    time.sleep(1.2)
+    for m in mensagens():
+        t = texto_da_mensagem(m)
+        responder_nao(m)
+        fechar_sem_gravar(d)
+        falhar('o Alterdata não aceitou o histórico ' + cod + ': ' + t)
+    cy = caixa(campo)[1]
+    largas = [e for e in itens(d) if tipo(e) == 'Edit' and abs(caixa(e)[1] - cy) < 15 and caixa(e)[0] > caixa(campo)[2] - 5]
+    nome_h = next((valor(e) for e in largas if valor(e) and not str(valor(e)).isdigit()), '')
+    descrever_janela(d, 'depois do histórico')
+    diag('o histórico ' + cod + ' na tela: "' + str(nome_h)[:80] + '"')
+    if not nome_h:
+        fechar_sem_gravar(d)
+        falhar('o Alterdata não mostrou o texto do histórico ' + cod + ': não gravei')
+
+
 def alterar_contrapartida(h):
     """Ajustes em bloco › Contrapartida em todas as linhas da consulta (o caminho gravado pelo Vitor em 02/12/2026): marca a caixa do
     cabeçalho da grade, Ajustes em bloco, Contrapartida, a conta nova, Gravar e Atualizar. Só grava se o Alterdata mostrar o nome da
@@ -911,9 +959,18 @@ def alterar_contrapartida(h):
         falhar('o Alterdata não mostrou o nome da conta ' + CONTRAPARTIDA + ' (não existe no plano?): não gravei')
     if NOME_TEM and norm(NOME_TEM) not in norm(nome_conta):
         falhar('a conta ' + CONTRAPARTIDA + ' é "' + nome_conta + '", sem "' + NOME_TEM + '" no nome: não gravei')
+    # o histórico junto (17/12/2026, a 429, o Vitor: "tinha que marcar a opção de alterar histórico, aí você deixa igual ao histórico
+    # de a prazo"): lancamento { acao: 'bloco', historicoCodigo: '00194' } marca a caixa do histórico e põe o código; simular=true
+    # preenche, descreve a janela e cancela
+    if LANC.get('acao') == 'bloco' and LANC.get('historicoCodigo'):
+        hist_bloco(d, edits[0])
     g = next((e for e in itens(d) if norm(nome(e)) == 'gravar' and tipo(e) == 'Button'), None)
     if not g:
         falhar('não achei o Gravar da Alteração em bloco')
+    if LANC.get('simular') is True:
+        diag('simulei: a Alteração em bloco ficou preenchida e cancelei sem gravar')
+        fechar_sem_gravar(d)
+        fim(ok=True, consultado=True, contrapartida=CONTRAPARTIDA, nomeConta=nome_conta, simulado=True)
     passo('gravando (' + nome_conta + ')')
     clique('Gravar')
     mouse.click(coords=meio(g))   # o Gravar só aqui, na Alteração em bloco pedida (o clicar() barra o Gravar)
@@ -1028,7 +1085,7 @@ def pesquisar(h, texto):
     keyboard.send_keys('{END}+{HOME}{DEL}{END}{BACKSPACE 60}', pause=0.01)
     keyboard.send_keys(texto.replace('{', '').replace('}', '').replace('+', ' ').replace('^', ' ').replace('%', ' ').replace('~', ' '), pause=0.03, with_spaces=True)
     keyboard.send_keys('{ENTER}', pause=0.05)
-    time.sleep(1.5)
+    time.sleep(.8)   # 18/12/2026: era 1,5 s; o esperar_contabil_livre logo abaixo segura a grade grande
     # a grade filtra devagar com muitos lançamentos (09/12/2026): espera o Contábil terminar antes de abrir as linhas
     esperar_contabil_livre('filtrar a pesquisa', 90)
     for m in mensagens():
@@ -1677,19 +1734,21 @@ def f7_na_linha(h, n, rotulo):
     x, y = linha_da_grade(h, 1)
     clique('linha 1 da grade (selecionar)')
     mouse.click(coords=(x, y))
-    time.sleep(.6)
+    time.sleep(.35)
     if n > 1:
-        keyboard.send_keys('{DOWN ' + str(n - 1) + '}', pause=0.15)
-        time.sleep(.6)
+        keyboard.send_keys('{DOWN ' + str(n - 1) + '}', pause=0.1)
+        time.sleep(.35)
     para_frente(h)
     passo('F7 em ' + rotulo)
     clique('F7')
     keyboard.send_keys('{F7}')
     respondidas = 0
+    # 18/12/2026, o Vitor: "tá muito devagar, corta caminho": em vez de 4 s parado depois de cada F7, sai 1,5 s depois da última
+    # pergunta respondida (a 2ª pergunta, quando vem, aparece logo) ou com 2,5 s sem nenhuma
     limite = time.time() + 15
     quieto = time.time()
-    while time.time() < limite and time.time() - quieto < 4:
-        time.sleep(.6)
+    while time.time() < limite and time.time() - quieto < (1.5 if respondidas else 2.5):
+        time.sleep(.3)
         for m in mensagens():
             quieto = time.time()
             t = texto_da_mensagem(m)
@@ -1701,7 +1760,8 @@ def f7_na_linha(h, n, rotulo):
                 falhar('depois do F7 apareceu "' + t + '" sem Sim nem OK; não respondi')
             win32gui.PostMessage(b, win32con.BM_CLICK, 0, 0)
             respondidas += 1
-            time.sleep(.8)
+            time.sleep(.4)
+            quieto = time.time()
     return respondidas
 
 
@@ -1712,17 +1772,18 @@ def conciliar_linhas(h):
     não se lê) e F7, Sim em cada pergunta. Nada de duplo clique nem de abrir o lançamento. O nads conferiu antes que os créditos e
     os débitos da lista fecham exatos."""
     feitos, falhas = 0, []
+    # 18/12/2026 (o Vitor: "corta caminho"): a pesquisa zera uma vez no começo; entre uma linha e outra o pesquisar já troca o
+    # texto da caixa (e a troca grava o F7 da linha anterior, como o zerar fazia), sem a ida e volta da grade sem filtro
+    esperar_contabil_livre('recarregar a consulta', 60)
+    limpar_pesquisa(h)
     for it in LANC.get('itens') or []:
         vl, data, lado = sem_milhar(it.get('valor', '')), it.get('data', ''), it.get('lado', '')
         n = int(it.get('linha') or 1)
         # a pesquisa da linha: o valor ou, com o valor repetido no período, o pedaço do histórico que só ela tem (o nome)
         busca = it.get('pesquisa') or com_milhar(vl)
         rotulo = data + ' ' + lado + ' ' + vl + (' ("' + busca + '")' if it.get('pesquisa') else '') + (' (linha ' + str(n) + ' da pesquisa)' if n > 1 else '')
-        esperar_contabil_livre('recarregar a consulta', 60)
-        limpar_pesquisa(h)
         pesquisar(h, busca)
-        esperar_contabil_livre('filtrar a pesquisa', 30)
-        time.sleep(1)
+        time.sleep(.3)
         avisos = [texto_da_mensagem(m) for m in mensagens()]
         if avisos:
             for m in mensagens():
@@ -1731,7 +1792,7 @@ def conciliar_linhas(h):
             continue
         f7_na_linha(h, n, rotulo)
         feitos += 1
-        time.sleep(.8)
+        time.sleep(.2)
     # 10/12/2026, a 49, a 21309: as 7 primeiras ficaram "Conciliação manual" e a última (o pagamento de 19/06) não. Nas outras, o F7
     # se gravou quando a pesquisa foi zerada para a próxima; na última, o Atualizar veio com a linha ainda na pesquisa e o F7 se
     # perdeu. Agora zera a pesquisa e espera o Contábil antes do Atualizar, como entre uma linha e outra

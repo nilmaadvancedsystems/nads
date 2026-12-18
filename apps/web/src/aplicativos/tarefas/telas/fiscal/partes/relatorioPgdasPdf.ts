@@ -143,7 +143,7 @@ export async function desenharRelatorioPgdas(r: Relatorio): Promise<Uint8Array> 
     textoADireita('sublimite estadual ' + dinheiro(r.faturamento.sublimite).replace(',00', ''), xSub - 4, yBarra + 21, 7, fonte, cinza);
     y = yBarra + 32;
 
-    // ---------- o gráfico dos 12 meses ----------
+    // ---------- o gráfico do mês do PA e dos 11 antes ----------
     if (comGrafico && r.meses.length) {
       const hGrafico = 104;
       texto('Faturamento mês a mês', MARGEM, y + 8, 9, negrito, grafite);
@@ -170,7 +170,7 @@ export async function desenharRelatorioPgdas(r: Relatorio): Promise<Uint8Array> 
       y += hGrafico + 6;
     }
 
-    // ---------- os 12 meses, em duas colunas ----------
+    // ---------- o mês do PA e os 11 antes, em duas colunas ----------
     const wCol = (L - 14) / 2;
     const hLinha = compacto ? 13 : 15.5;
     const metade = Math.ceil(r.meses.length / 2);
@@ -188,8 +188,8 @@ export async function desenharRelatorioPgdas(r: Relatorio): Promise<Uint8Array> 
     });
     y += 17 + metade * hLinha;
     caixa(MARGEM, y, L, 20, vermelhoClaro);
-    texto('Total acumulado nos 12 meses (RBT12)', MARGEM + 8, y + 13.5, 9.5, negrito, vermelho);
-    textoADireita(dinheiro(r.faturamento.rbt12), MARGEM + L - 8, y + 13.5, 10.5, negrito, vermelho);
+    texto('Total de ' + r.meses[0].rotulo + ' a ' + r.periodo, MARGEM + 8, y + 13.5, 9.5, negrito, vermelho);
+    textoADireita(dinheiro(r.totalDosMeses), MARGEM + L - 8, y + 13.5, 10.5, negrito, vermelho);
     y += 20 + (compacto ? 10 : 18);
 
     // ---------- as alíquotas de cada atividade (sem título: a tabela fala por si) ----------

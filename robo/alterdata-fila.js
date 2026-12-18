@@ -34,6 +34,8 @@
 
 /** O aviso do pedido enquanto o dono do PC pausou o robô (10/12/2026). */
 const PAUSADO_PELO_DONO = 'pausado pelo Vitor';
+// o lote da integração Online do Fiscal, pelo nome que o Alterdata dá (18/12/2026): o grupo 1 é o código da empresa
+const LOTE_ONLINE = /^Int\. Online Fiscal - Emp: (\d{5}) - (Entradas|Sa[íi]das) - \d{2}\/\d{4}$/i;
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -742,6 +744,11 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', sha256, inicioEm: agora(), passos: [], andamento: { pct: 0, etapa, clique: '', em: agora() } });
     if (painel) painel.fazendo('alterdata', 'Importando lançamentos na ' + codigo + ' no Alterdata');
     log('Alterdata: importar', codigo, '"' + lote + '"', id);
+    // os lotes da integração Online do Fiscal (18/12/2026, o Vitor: as notas da FITO que ficaram fora da integração "nos lotes
+    // Online"): "Int. Online Fiscal - Emp: 00292 - Entradas - 10/2026". Só o já existente (o robô pesquisa e usa, nunca cria) e só
+    // o da própria empresa: o Emp do nome tem de ser o código do pedido
+    const loteOnline = lote.match(LOTE_ONLINE);
+    if (loteOnline && Number(loteOnline[1]) !== codigo) return erro('o lote "' + lote + '" é da empresa ' + Number(loteOnline[1]) + ', não da ' + codigo);
     const pasta = pastaVazia(pastaDoPedido(id));
     const destino = path.join(pasta, 'lancamentos ' + codigo + '.xls');
     fs.writeFileSync(destino, buf);
@@ -749,7 +756,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // ano que mais aparece nas datas da planilha (a coluna D); o roteiro só usa o lote já existente, nunca cria outro
     // os lotes da Vendas no cartão (04/12/2026, Vitor: "Cielo em CIELO 10/2026 e vendas sem cartão, SAIDAS/2026"): pedidos pelo nome
     // o CRED LIQUIDAÇÃO do ano (17/12/2026, o dono: o Creditor da FITO): lote que já existe no Alterdata; o robô só pesquisa e usa, nunca cria
-    const loteDoPedido = /^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}\/\d{4}$|^SAIDAS\/\d{4}$|^SAIDAS SEM CARTAO \d{2}\/\d{4}$|^BNB [A-Z]{3} A [A-Z]{3}$|^CRED LIQUIDA(Ç|C)(Ã|A)O \d{4}$|^SICOOB \d{2}\/\d{4}$/.test(lote.toUpperCase()) ? lote.toUpperCase() : '';
+    const loteDoPedido = /^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}\/\d{4}$|^SAIDAS\/\d{4}$|^SAIDAS SEM CARTAO \d{2}\/\d{4}$|^BNB [A-Z]{3} A [A-Z]{3}$|^CRED LIQUIDA(Ç|C)(Ã|A)O \d{4}$|^SICOOB \d{2}\/\d{4}$/.test(lote.toUpperCase()) ? lote.toUpperCase() : loteOnline ? lote : '';
     const r = await comPrazo('importar', { codigo, lote: loteDoPedido || loteDoAno(buf), destino }, passo, clique);
     const msgs = Array.isArray(r.mensagens) ? r.mensagens.map(m => String(m).slice(0, 300)).slice(0, 10) : [];
     if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (err) { log('Alterdata: não apaguei a pasta', pasta, err.message); } }
@@ -845,11 +852,11 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const somaDe = xs => xs.reduce((t, x) => t + (x.lado === 'D' ? -1 : 1) * centavos(x.valor), 0);
     const lancamento = !razaoConta ? null
       : L.acao === 'explorarLote' && typeof L.lote === 'string' && /^[A-Za-z0-9 /]{1,40}$/.test(L.lote) ? { acao: L.acao, lote: L.lote }   // a pesquisa pela descrição (07/12/2026): só olha
-      // o F7 linha a linha (09/12/2026, o Vitor: "pesquisa valor por valor, seleciona o lançamento, aperta F7"): até 40 linhas, cada uma
+      // o F7 linha a linha (09/12/2026, o Vitor: "pesquisa valor por valor, seleciona o lançamento, aperta F7"): até 80 linhas (eram 40 até 18/12/2026, menos pedidos), cada uma
       // com a data, o valor e o lado da conta consultada; os créditos e os débitos têm de fechar exatos
       // nenhum F7 numa linha já conciliada (09/12/2026, depois que o Vitor corrigiu à mão a 21309 da 49): cada linha vem com o status
       // do razão, e só "Não conciliado" ou "Pendente" passa
-      : L.acao === 'conciliar' && Array.isArray(L.itens) && L.itens.length >= (conciliadas ? 1 : 2) && L.itens.length <= 40
+      : L.acao === 'conciliar' && Array.isArray(L.itens) && L.itens.length >= (conciliadas ? 1 : 2) && L.itens.length <= 80
         && (L.conciliadas === undefined || conciliadas)
         && L.itens.every(x => x && Object.keys(x).every(k => ['data', 'valor', 'lado', 'linha', 'pesquisa', 'status'].includes(k)) && abertaParaF7(x)
           && (x.pesquisa === undefined || (typeof x.pesquisa === 'string' && /^[A-Za-zÀ-ú0-9 .,'\/<>-]{1,60}$/.test(x.pesquisa))) && ['D', 'C'].includes(x.lado)
@@ -929,6 +936,11 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
             && ((ate === p.competencia && !p.pesquisa) || (typeof p.pesquisa === 'string' && p.pesquisa.length >= 12 && L.simular !== undefined))
             && (L.simular === undefined || typeof L.simular === 'boolean')
             ? { acao: 'excluirTodos', registros: Number(L.valor), simular: L.simular === true }
+          // o bloco com o histórico (17/12/2026, a 429): vem como acao 'editar' só com historicoCodigo (a regra do banco já aceita),
+          // junto da contrapartida; marca "alterar histórico" na Alteração em bloco e põe o código
+          : L.acao === 'editar' && L.valor === undefined && L.debito === undefined && L.credito === undefined && contrapartida && typeof L.historicoCodigo === 'string' && /^[0-9]{1,6}$/.test(L.historicoCodigo)
+            && (L.simular === undefined || typeof L.simular === 'boolean')
+            ? { acao: 'bloco', historicoCodigo: L.historicoCodigo, simular: L.simular === true }
           : L.acao === 'inserir' && contaOk(L.debito) && contaOk(L.credito) && typeof L.valor === 'string' && /^[0-9.]{1,15},[0-9]{2}$/.test(L.valor)
             && typeof L.data === 'string' && /^[0-3][0-9]\/[01][0-9]\/20[0-9]{2}$/.test(L.data) && typeof L.historico === 'string' && /^[A-Za-zÀ-ú0-9 .,<>\/()º°-]{3,200}$/.test(L.historico)
             && (L.lote === undefined || (typeof L.lote === 'string' && /^[A-Za-zÀ-ú0-9 -]{1,40}$/.test(L.lote)))
@@ -1680,9 +1692,12 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const inicio = '01' + p.competencia.slice(5, 7) + p.competencia.slice(0, 4);
     await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', inicioEm: agora(), passos: [], andamento: { pct: 10, etapa: 'folha ' + codigo + ' ' + p.competencia, clique: '', em: agora() } });
     const pasta = pastaVazia(pastaDoPedido(id));
-    const destino = path.join(pasta, 'Folha ' + codigo + ' ' + p.competencia + '.xls');
+    // 17/12/2026: com o "ate" depois da competência, a Folha Geral do período, só sócios (o pró-labore)
+    const geral = /^[0-9]{4}-(0[1-9]|1[0-2])$/.test(p.ate || '') && p.ate > p.competencia;
+    const ate = geral ? p.ate.slice(5, 7) + p.ate.slice(0, 4) : '';
+    const destino = path.join(pasta, (geral ? 'Folha geral socios ' + codigo + ' ' + p.competencia + ' a ' + p.ate : 'Folha ' + codigo + ' ' + p.competencia) + '.xls');
     const passos = [];
-    const r = await comPrazo('folhaDp', { codigo, inicio, destino }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
+    const r = await comPrazo('folhaDp', { codigo, inicio, destino, ate }, t => { passos.push({ n: passos.length + 1, nome: String(t).slice(0, 200), quando: agora() }); void banco.atualizar(id, { passos }); }, () => {}, id);
     const arquivo = r.arquivo && fs.existsSync(r.arquivo) ? r.arquivo : destino;
     if (!r.ok || !fs.existsSync(arquivo)) {
       await banco.atualizar(id, { status: 'erro', erro: String(r.erro || 'a planilha não saiu').slice(0, 500), diag: Array.isArray(r.diag) ? r.diag.slice(0, 40) : [], passos, andamento: fim('erro'), fimEm: agora() });
@@ -1691,7 +1706,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     const buf = fs.readFileSync(arquivo);
     const g = await banco.gravarArquivo(id, 'folha', buf, path.basename(arquivo), 'folha');
     if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (_) { /* segue */ } }
-    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: 'folha de ' + p.competencia.slice(5, 7) + '/' + p.competencia.slice(0, 4), formato: String(r.formato || '').slice(0, 60), arquivos: { folha: { status: 'pronto', nome: path.basename(arquivo), tamanho: buf.length, partes: g.partes, erro: '' } }, passos, andamento: fim('pronto'), fimEm: agora() });
+    await banco.atualizar(id, { status: 'pronto', erro: '', resultado: (geral ? 'folha geral (' + (r.socios ? 'só sócios' : 'sem achar a opção de sócios') + ') de ' + p.competencia + ' a ' + p.ate : 'folha de ' + p.competencia.slice(5, 7) + '/' + p.competencia.slice(0, 4)), formato: String(r.formato || '').slice(0, 60), arquivos: { folha: { status: 'pronto', nome: path.basename(arquivo), tamanho: buf.length, partes: g.partes, erro: '' } }, passos, andamento: fim('pronto'), fimEm: agora() });
     log('Alterdata: folha', codigo, p.competencia, id);
   }
 

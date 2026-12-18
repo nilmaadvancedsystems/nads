@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLIENTES_DO_DP, EMPRESAS_COM_DP, SO_DO_DP } from '../../empresas/dp';
+import { CLIENTES_DO_DP, EMPRESAS_COM_DP, SO_DO_DP, clienteDoDp, clientesDoDp, usarEmpresasNovasNoDp } from '../../empresas/dp';
 import { EMPRESAS } from '../../empresas/lista';
 import { empresasDaRotina, etapaNoMes, execucaoNova } from '../regras/execucao';
 import { ROTINA_DP } from './dp';
@@ -11,9 +11,11 @@ describe('rotina do DP (o Checklist Folha)', () => {
     expect(ROTINA_DP.etapas.map(e => e.obrigacaoDp)).toEqual(['recibos', 'folha', 's1200', 's1210', 's1299', 'dctfweb', 'darf', 'fgts', 'econsignado', 'reinf', 'envio']);
     for (const e of ROTINA_DP.etapas) expect(e.checklist?.length).toBeGreaterThan(0);
   });
-  it('a planilha: 233 clientes, cada um com as obrigações do movimento', () => {
+  it('a planilha: 234 clientes, cada um com as obrigações do movimento', () => {
     // 233 com a 614 (CASA VEREDAS BAR LTDA, Sem Movimento; 11/11/2026)
-    expect(CLIENTES_DO_DP).toHaveLength(233);
+    expect(CLIENTES_DO_DP).toHaveLength(234);
+    // 234 com a 615 (VPS SERVICOS LTDA, criada pelo Cadastro; 17/12/2026)
+    expect(CLIENTES_DO_DP.find(c => c.codigo === 615)).toMatchObject({ nome: 'VPS SERVICOS LTDA', movimento: 'Folha' });
     expect(CLIENTES_DO_DP.find(c => c.codigo === 614)).toMatchObject({ nome: 'CASA VEREDAS BAR LTDA', movimento: 'Sem Movimento', obrigacoes: ['s1299', 'dctfweb'] });
     const semMov = CLIENTES_DO_DP.filter(c => c.movimento === 'Sem Movimento');
     expect(semMov.every(c => c.obrigacoes.includes('s1299') && !c.obrigacoes.includes('folha'))).toBe(true);
@@ -122,5 +124,21 @@ describe('a transferência de responsável (com o aceite do emitente e do destin
     const lido = cad.cadastroDoDocumento('EMPRESA X', 1, cad.documentoDoCadastro(r2.cadastro));
     expect(lido.transferencias?.fiscal?.para).toBe('Adivania');
     expect(cad.pedirTransferencia(c, 'fiscal', 'Nilma', 'Nilma', 'Vitor', agora).erro).toMatch(/já é de/);
+  });
+
+  it('as empresas criadas pelo Cadastro entram no DP como Sem Movimento (17/12/2026)', () => {
+    const novas = [{ codigo: 9616, nome: 'EMPRESA NOVA LTDA', regime: 'Simples' }, { codigo: 10, nome: 'DORNAS HAVANA LTDA', regime: 'Simples' }];
+    usarEmpresasNovasNoDp(() => novas);
+    try {
+      // a da planilha vale antes: a 10 não entra duas vezes
+      expect(clientesDoDp()).toHaveLength(CLIENTES_DO_DP.length + 1);
+      expect(clienteDoDp(10)?.movimento).toBe('Folha');
+      expect(clienteDoDp(9616)).toMatchObject({ nome: 'EMPRESA NOVA LTDA', enquadramento: 'Simples', movimento: 'Sem Movimento', obrigacoes: ['s1299', 'dctfweb'] });
+      // entra na rotina do DP
+      expect(empresasDaRotina('dp', [...EMPRESAS_COM_DP, novas[0]]).some(e => e.codigo === 9616)).toBe(true);
+    } finally {
+      usarEmpresasNovasNoDp(() => []);
+    }
+    expect(clienteDoDp(9616)).toBeNull();
   });
 });

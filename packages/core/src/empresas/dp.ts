@@ -279,6 +279,9 @@ const LINHAS: readonly Linha[] = [
   [613,"CAMPO E GESTAO AGROASSESSORIA LTDA","Simples","GUSTAVO","Pró-Labore",0,"11111110","E-mail",""],
   // 11/11/2026: "a empresa 614 teve movimento e nao apareceu no dp"; "ela e sem movimento so vai ter honorario e declaracoes"
   [614,"CASA VEREDAS BAR LTDA","Simples","GUSTAVO","Sem Movimento",0,"00001100","E-mail",""],
+  // 17/12/2026: "a 615 nao ta no checklist do dp" (criada pelo Cadastro › Nova empresa em 25/11; o movimento e a entrega
+  // são o padrão e se mudam nas Configurações do DP)
+  [615,"VPS SERVICOS LTDA","Simples","","Folha",0,"11111111","Office boy",""],
 ];
 
 // a REINF autorizada: a da planilha do DP (só 19 empresas) ou a empresa estar na REINF do Fiscal (04/11/2026: "resolva esse
@@ -293,9 +296,41 @@ export const CLIENTES_DO_DP: readonly ClienteDoDp[] = LINHAS.map(([codigo, nome,
 
 const POR_CODIGO = new Map(CLIENTES_DO_DP.map(c => [c.codigo, c]));
 
-/** O cliente do DP pelo código do ERP (null = não está na planilha do DP). */
+/**
+ * As empresas criadas pelo Cadastro › Nova empresa também são do DP (17/12/2026: a 615 "nao ta no checklist do dp";
+ * "faz" as do Cadastro entrarem sozinhas): quem tem o cadastro (a Tarefas) diz quais são; cada uma entra como Sem
+ * Movimento (S-1299 e DCTFWeb, o que toda empresa tem), e o movimento, a entrega e as obrigações se mudam nas
+ * Configurações do DP. As da planilha valem antes (o mesmo código não entra duas vezes).
+ */
+let novasDoCadastro: () => readonly EmpresaDoEscritorio[] = () => [];
+export function usarEmpresasNovasNoDp(f: () => readonly EmpresaDoEscritorio[]): void { novasDoCadastro = f; cacheNovas = null; }
+
+/** O cliente do DP de uma empresa criada pelo Cadastro (o padrão: Sem Movimento). */
+export function clienteDoDpDaEmpresaNova(e: EmpresaDoEscritorio & { codigo: number }): ClienteDoDp {
+  return {
+    codigo: e.codigo, nome: e.nome, enquadramento: e.regime || '', responsavel: '', movimento: 'Sem Movimento',
+    reinfAutorizada: NA_REINF_DO_FISCAL.has(e.codigo), obrigacoes: ['s1299', 'dctfweb'], entrega: 'E-mail', agrupamento: '',
+  };
+}
+
+let cacheNovas: { de: readonly EmpresaDoEscritorio[]; lista: readonly ClienteDoDp[]; todos: readonly ClienteDoDp[]; por: Map<number, ClienteDoDp> } | null = null;
+function novas() {
+  const de = novasDoCadastro();
+  if (!cacheNovas || cacheNovas.de !== de) {
+    const lista = de.filter((e): e is EmpresaDoEscritorio & { codigo: number } => e.codigo != null && !POR_CODIGO.has(e.codigo)).map(clienteDoDpDaEmpresaNova);
+    cacheNovas = { de, lista, todos: lista.length ? [...CLIENTES_DO_DP, ...lista] : CLIENTES_DO_DP, por: new Map(lista.map(c => [c.codigo, c])) };
+  }
+  return cacheNovas;
+}
+
+/** Todos os clientes do DP: os da planilha e, depois, as empresas criadas pelo Cadastro. */
+export function clientesDoDp(): readonly ClienteDoDp[] {
+  return novas().todos;
+}
+
+/** O cliente do DP pelo código do ERP (null = não está na planilha do DP nem foi criada pelo Cadastro). */
 export function clienteDoDp(codigo: number | null | undefined): ClienteDoDp | null {
-  return codigo == null ? null : POR_CODIGO.get(codigo) || null;
+  return codigo == null ? null : POR_CODIGO.get(codigo) || novas().por.get(codigo) || null;
 }
 
 const NA_LISTA = new Set(EMPRESAS.map(e => e.codigo));

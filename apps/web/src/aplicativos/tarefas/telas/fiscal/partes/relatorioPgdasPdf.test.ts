@@ -14,6 +14,7 @@ const base: Relatorio = {
   atividades: ['Serviços (Anexo III)', 'Serviços (Anexo III) · ISS retido'],
   faturamento: { rbt12: 540000, media: 45000, mesesNaMedia: 12, faixa: 3, faixaTexto: '3ª faixa: de R$ 360.000,01 a R$ 720.000,00', limite: 4800000, percentualDoLimite: 11.25, sublimite: 3600000 },
   meses,
+  totalDosMeses: 540000,
   aliquotas: [
     { atividade: 'Serviços (Anexo III)', receita: 40000, aliquotaEfetiva: 10.2333, destaque: 'CBS 0,9% e IBS 0,1% (teste)', cbsEquivalente: 1.6987, ibsEquivalente: 3.3258 },
     { atividade: 'Serviços (Anexo III) · ISS retido', receita: 10000, aliquotaEfetiva: 6.9075, destaque: 'CBS 0,9% e IBS 0,1% (teste)', cbsEquivalente: 1.6987, ibsEquivalente: 0 },

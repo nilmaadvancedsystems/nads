@@ -30,6 +30,11 @@ ARGS = sys.argv[1:]
 CODIGO = ARGS[0] if ARGS else ''
 INICIO = ARGS[1] if len(ARGS) > 1 else ''
 DESTINO = ARGS[2] if len(ARGS) > 2 else ''
+# 17/12/2026, o Vitor (a 429, o pró-labore): "ao invés de clicar em folha de pagamento, clica em folha geral e marque apenas a opção
+# de sócios". Vem quando o pedido tem o "ate" depois da competência: o 4º argumento é o fim (mmaaaa) e a folha é a Geral, só sócios
+ATE = ARGS[3] if len(ARGS) > 3 else ''
+GERAL = bool(ATE) and ATE != INICIO[2:]
+SOCIOS = {'marcado': False}
 uia = Desktop(backend='uia')
 FORMATO = {'tipo': ''}
 
@@ -463,20 +468,42 @@ def selecionar(h):
         passo('Voltar (a Impressão estava em ' + pg + ')')
         clicar_janela(vt, 'Voltar')
         time.sleep(1)
-    fp = esperar(lambda: _botao_exato(h, 'Folha de Pagamento', '&Folha de Pagamento'), 15)
-    if not fp:
-        diag('a página: ' + pagina(h))
-        diag('as janelas dentro: ' + _janelas_dentro(h))
-        falhar('não achei a "Folha de Pagamento" na Impressão de Processos')
-    passo('Folha de Pagamento')
-    clicar_janela(fp, 'Folha de Pagamento')
-    fo = esperar(lambda: pagina(h) == 'TipoListagem' and _botao_exato(h, 'Folha', '&Folha'), 15)
-    if not fo:
-        diag('a página depois da Folha de Pagamento: ' + pagina(h))
-        diag('as janelas dentro: ' + _janelas_dentro(h))
-        falhar('cliquei na Folha de Pagamento e o botão "Folha" (TipoListagem) não apareceu; a página é ' + (pagina(h) or '?'))
-    passo('Folha')
-    clicar_janela(fo, 'Folha')
+    if GERAL:
+        # 18/12/2026, o "COMO PUXAR RECIBO PRO-LABORE" que o Vitor gravou: a "Folha Geral" fica na primeira página (TipoImpressao), ao
+        # lado da Folha de Pagamento; na página seguinte (TipoListagemFolhaGeral), nos Processos, desmarca "Todos" e marca só a
+        # "Folha de Sócios"; depois o botão "Listagem" leva ao período
+        fg = esperar(lambda: _botao_exato(h, 'Folha Geral', '&Folha Geral'), 15)
+        if not fg:
+            diag('a página: ' + pagina(h))
+            diag('as janelas dentro: ' + _janelas_dentro(h))
+            falhar('não achei a "Folha Geral" na Impressão de Processos')
+        passo('Folha Geral')
+        clicar_janela(fg, 'Folha Geral')
+        if not esperar(lambda: _botao_exato(h, 'Listagem', '&Listagem'), 15):
+            diag('a página depois da Folha Geral: ' + pagina(h))
+            diag('as janelas dentro: ' + _janelas_dentro(h))
+            falhar('cliquei na Folha Geral e o botão "Listagem" não apareceu; a página é ' + (pagina(h) or '?'))
+        time.sleep(.5)
+        so_socios(h, processos=True)
+        if not SOCIOS['marcado']:
+            falhar('não consegui deixar só a "Folha de Sócios" marcada nos Processos da Folha Geral')
+        passo('Listagem')
+        clicar_janela(_botao_exato(h, 'Listagem', '&Listagem'), 'Listagem')
+    else:
+        fp = esperar(lambda: _botao_exato(h, 'Folha de Pagamento', '&Folha de Pagamento'), 15)
+        if not fp:
+            diag('a página: ' + pagina(h))
+            diag('as janelas dentro: ' + _janelas_dentro(h))
+            falhar('não achei a "Folha de Pagamento" na Impressão de Processos')
+        passo('Folha de Pagamento')
+        clicar_janela(fp, 'Folha de Pagamento')
+        fo = esperar(lambda: pagina(h) == 'TipoListagem' and _botao_exato(h, 'Folha', '&Folha'), 15)
+        if not fo:
+            diag('a página depois da Folha de Pagamento: ' + pagina(h))
+            diag('as janelas dentro: ' + _janelas_dentro(h))
+            falhar('cliquei na Folha de Pagamento e o botão "Folha" (TipoListagem) não apareceu; a página é ' + (pagina(h) or '?'))
+        passo('Folha')
+        clicar_janela(fo, 'Folha')
     eds = esperar(lambda: _campos_do_periodo(h), 15)
     if not eds:
         diag('a página depois da Folha: ' + pagina(h))
@@ -485,7 +512,8 @@ def selecionar(h):
     # 10/12/2026, na 49: o mês digitado não pegou (caiu no campo do fim) e a folha saiu do mês de hoje. Agora: o início (o campo da
     # esquerda) com o dia 1 e o fim (o da direita) com o último dia do mês, lidos pelo UI Automation, e só segue com os dois na tela
     import calendar
-    FIM = '%02d' % calendar.monthrange(int(INICIO[4:]), int(INICIO[2:4]))[1] + INICIO[2:]
+    MA = ATE if GERAL else INICIO[2:]
+    FIM = '%02d' % calendar.monthrange(int(MA[2:]), int(MA[:2]))[1] + MA
     def datas_na_tela():
         return [''.join(ch for ch in valor(e) if ch.isdigit()) for e in itens(h) if tipo(e) == 'Edit' and sum(ch.isdigit() for ch in valor(e)) >= 8]
 
@@ -504,7 +532,7 @@ def selecionar(h):
             if data in datas_na_tela():
                 return True
         return False
-    passo('mês ' + INICIO[2:4] + '/' + INICIO[4:] + ' (' + INICIO[:2] + ' a ' + FIM[:2] + ')')
+    passo('período ' + INICIO + ' a ' + FIM)
     if not digitar(eds[0], INICIO, 'início do período'):
         falhar('o início ' + INICIO + ' não ficou no período (na tela: ' + ' | '.join(datas_na_tela()) + ')')
     if len(eds) > 1 and not digitar(eds[1], FIM, 'fim do período'):
@@ -512,10 +540,58 @@ def selecionar(h):
     keyboard.send_keys('{TAB}', pause=0.05)
     time.sleep(.8)
     diag('o período na tela: ' + ' | '.join(datas_na_tela()))
+    # 18/12/2026, a 429 no pró-labore: na Folha Geral, sair do início com o TAB põe o fim no último dia do mesmo mês (31/01), por
+    # cima do fim já digitado. Então o fim entra de novo depois do TAB, e sem outro TAB (o Avançar sai do campo)
+    for _ in range(2):
+        if ok() or len(eds) < 2:
+            break
+        passo('o fim voltou para ' + ' | '.join(datas_na_tela()) + '; digitando o fim de novo')
+        digitar(eds[1], FIM, 'fim do período')
+        time.sleep(.6)
+        diag('o período na tela: ' + ' | '.join(datas_na_tela()))
     if not ok():
         falhar('o período não ficou de ' + INICIO + ' a ' + FIM + ' (na tela: ' + ' | '.join(datas_na_tela()) + ')')
     passo('o período na tela: ' + INICIO[:2] + '/' + INICIO[2:4] + '/' + INICIO[4:] + ' a ' + FIM[:2] + '/' + FIM[2:4] + '/' + FIM[4:])
+    if GERAL:
+        so_socios(h)
     avancar(h, 'período da folha')
+    if GERAL:
+        time.sleep(1)
+        so_socios(h)
+
+
+def so_socios(h, processos=False):
+    """Na Folha Geral, só a opção de sócios marcada (as outras caixas de quem entra na folha, desmarcadas). Nos Processos
+    (processos=True, a página TipoListagemFolhaGeral), como o Vitor: desmarca "Todos" e todo outro processo, marca a "Folha de Sócios"."""
+    def ler():
+        cxs = [e for e in itens(h) if tipo(e) in ('CheckBox', 'RadioButton') and nome(e)]
+        return cxs, [e for e in cxs if 's' + 'ocio' in norm(nome(e))]
+    cxs, soc = ler()
+    diag('as opções na página ' + (pagina(h) or '?') + ': ' + ' | '.join(tipo(e)[0] + ':' + nome(e)[:40] + '=' + str(marcado(e)) for e in cxs)[:1500])
+    if not soc:
+        return
+    if processos:
+        for e in cxs:
+            if norm(nome(e)).strip() == 'todos' and marcado(e):
+                clicar_item(e, 'desmarcar Todos', h)
+                time.sleep(.6)
+        cxs, soc = ler()
+    for e in cxs:
+        quero = e in soc
+        if e not in soc and tipo(e) == 'RadioButton':
+            continue
+        chaves = ('liquido', 'salario', 'adiantamento', 'ferias', 'rescis', 'autonom', 'complementar', 'resilic', 'todos') if processos \
+            else ('funcion', 'autonom', 'empregad', 'estagi', 'contribuint', 'diretor', 'aprendiz', 'socio')
+        if e not in soc and not any(k in norm(nome(e)) for k in chaves):
+            continue
+        if marcado(e) is not quero:
+            clicar_item(e, ('marcar ' if quero else 'desmarcar ') + nome(e), h)
+            time.sleep(.4)
+    cxs, soc = ler()
+    if processos:
+        diag('os processos depois: ' + ' | '.join(nome(e)[:30] + '=' + str(marcado(e)) for e in cxs)[:1500])
+    SOCIOS['marcado'] = bool(soc) and all(marcado(e) for e in soc)
+    passo('só sócios: ' + ', '.join(nome(e) for e in soc))
 
 
 def empresa(h):
@@ -563,8 +639,35 @@ def empresa(h):
         falhar('não achei o Visualizar (a página é ' + (pagina(h) or '?') + ')')
     passo('Visualizar')
     clicar_janela(vis, 'Visualizar')
-    prev = esperar(lambda: janela(VISUALIZACAO), 240, 1)
+    import win32process
+    pid = win32process.GetWindowThreadProcessId(h)[1]
+
+    def do_dp():
+        r = []
+        def cb(w, _):
+            try:
+                if win32gui.IsWindowVisible(w) and win32process.GetWindowThreadProcessId(w)[1] == pid:
+                    r.append(w)
+            except Exception:
+                pass
+            return True
+        win32gui.EnumWindows(cb, None)
+        return r
+    antes = set(do_dp())
+
+    def a_visualizacao():
+        p = janela(VISUALIZACAO)
+        if p:
+            return p
+        # 18/12/2026, a Folha Geral do pró-labore: a visualização pode vir noutra classe; qualquer janela nova do DP com cara de
+        # visualização (Preview/Visualiza no nome da classe ou no título) serve
+        for w in do_dp():
+            if w not in antes and any(k in (classe(w) + ' ' + texto(w)).lower() for k in ('preview', 'visualiz')):
+                return w
+        return None
+    prev = esperar(a_visualizacao, 240, 1)
     if not prev:
+        diag('as janelas do DP: ' + ' | '.join(classe(w) + '"' + texto(w)[:40] + '"' for w in do_dp())[:1500])
         aviso = avisos_do_dp(h)
         falhar('a visualização da folha não abriu' + (' (o DP avisou: ' + aviso + ')' if aviso else ''))
     time.sleep(3)
@@ -694,8 +797,10 @@ try:
     if janela(VISUALIZACAO):
         fechar_visualizacao(janela(VISUALIZACAO))
     fechar(janela(TELA), TELA)
-    passo('folha de pagamento salva')
-    fim(ok=True, arquivo=DESTINO, formato=FORMATO['tipo'], bytes=os.path.getsize(DESTINO))
+    passo('folha geral (sócios) salva' if GERAL else 'folha de pagamento salva')
+    if GERAL and not SOCIOS['marcado']:
+        diag('não achei a opção de sócios: a folha saiu com todos')
+    fim(ok=True, arquivo=DESTINO, formato=FORMATO['tipo'], bytes=os.path.getsize(DESTINO), geral=GERAL, socios=SOCIOS['marcado'])
 except SystemExit:
     raise
 except Exception as e:

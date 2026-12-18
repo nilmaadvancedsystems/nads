@@ -3,6 +3,7 @@
 // canto mostra só a essas pessoas, e a resposta sai pelo chip do robô. Quem responde é quem cuida do assunto: o documento do
 // DP, o DP; a guia, o Fiscal da empresa; o resto, o Contábil da empresa. Depois que a pessoa respondeu, a conversa fica com
 // ela por FICA_COM_A_PESSOA_MS (o robô não se mete; o cliente sai mandando "menu"). Só a lógica: robo/whatsapp.js grava.
+import { nivelDeDiretor } from '../usuarios/regras/papeis';
 
 export type SetorQueResponde = 'dp' | 'fiscal' | 'contabil';
 
@@ -89,7 +90,9 @@ export const respondeTodos = (nome: string | null | undefined): boolean => !!cha
  * para todos (10/12/2026: "libera o whatsapp pro modo normal mais so pra Gustavo.S"). Mais alguém: é só pôr o nome do login aqui.
  */
 export const QUEM_USA_O_WHATSAPP: readonly string[] = ['Gustavo.S'];
-export const usaOWhatsapp = (nome: string | null | undefined): boolean => !!chave(nome) && QUEM_USA_O_WHATSAPP.some(n => chave(n) === chave(nome));
+/** E quem é Diretor (o nível da conta: o Diretor e o Dono; o admin sem esse nível, não), desde 18/12/2026 ("libera o whatsapp pra quem e diretor"). */
+export const usaOWhatsapp = (nome: string | null | undefined, nivel?: string | null): boolean =>
+  nivelDeDiretor(nivel) || (!!chave(nome) && QUEM_USA_O_WHATSAPP.some(n => chave(n) === chave(nome)));
 
 /** Quem já esteve na conversa (vê ela na aba WhatsApp do balão), com os de agora. */
 export const pessoasDaConversa = (atual: unknown, agora: readonly string[] = []): string[] => [...new Set([...(Array.isArray(atual) ? atual.map(String) : []), ...agora])];

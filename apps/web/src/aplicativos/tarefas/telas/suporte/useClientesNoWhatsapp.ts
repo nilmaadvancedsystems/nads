@@ -75,12 +75,13 @@ export const PREFERENCIA_ZAP_NO_BALAO = 'whatsappNoBalao';
 
 /** A chave da Minha página: quem vê (quem usa o WhatsApp dos clientes), se está ligada e como mudar. */
 export function useChaveDoWhatsapp() {
-  const nome = useOperador().operador?.nome;
+  const operador = useOperador().operador;
+  const nome = operador?.nome;
   const emTeste = useNovidade('whatsapp');
   const pessoal = useRepoPessoal();
   const ligado = pessoal.preferencia(PREFERENCIA_ZAP_NO_BALAO) !== 'nao';
   return {
-    ve: emTeste || robos.usaOWhatsapp(nome),
+    ve: emTeste || robos.usaOWhatsapp(nome, operador?.nivel),
     ligado,
     mudar: () => { pessoal.guardarPreferencia(PREFERENCIA_ZAP_NO_BALAO, ligado ? 'nao' : 'sim').catch(() => { /* sem internet: fica como estava */ }); },
   };
@@ -94,10 +95,10 @@ export function useClientesNoWhatsapp(ligada: boolean, noBalao = false) {
   const { modal, toast } = useRetorno();
   // a equipe, para o protocolo (10/12/2026): quem cuida dele e para quem transferir
   const equipe = useAcesso().equipe().lista.filter(u => u.ativo).map(u => ({ uid: u.uid, nome: u.nome, setor: robos.ehSetor(u.departamento) ? u.departamento : u.papeis.find(robos.ehSetor) || '' }));
-  // só no modo desenvolvedor, e fora dele só para quem já usa (o Gustavo.S, 10/12/2026): para os outros, nada é lido
+  // só no modo desenvolvedor, e fora dele só para quem já usa (o Gustavo.S, 10/12/2026, e quem é Diretor, 18/12/2026): para os outros, nada é lido
   const emTeste = useNovidade('whatsapp');
   const desligadoNoBalao = useRepoPessoal().preferencia(PREFERENCIA_ZAP_NO_BALAO) === 'nao';
-  const disponivel = (emTeste || robos.usaOWhatsapp(operador?.nome)) && !(noBalao && desligadoNoBalao);
+  const disponivel = (emTeste || robos.usaOWhatsapp(operador?.nome, operador?.nivel)) && !(noBalao && desligadoNoBalao);
   const nome = disponivel ? operador?.nome || '' : '';
   const deTodos = robos.respondeTodos(nome);
   // cada pessoa só vê os próprios protocolos e mensagens (10/12/2026), o admin também; todas, só quem responde todos

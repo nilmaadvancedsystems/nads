@@ -64,8 +64,10 @@ export interface RelatorioPgdas {
     percentualDoLimite: number;
     sublimite: number;
   };
-  /** os 12 meses antes do PA (mercado interno + externo), do mais antigo ao mais recente */
+  /** o mês do PA e os 11 antes dele (mercado interno + externo), do mais antigo ao mais recente (18/12/2026) */
   meses: { rotulo: string; valor: number }[];
+  /** a soma de `meses` (não é o RBT12: este entra o mês do PA e sai o 12º mês anterior) */
+  totalDosMeses: number;
   aliquotas: LinhaDeAliquota[];
   das: { valor: number; vencimento: string; numero: string } | null;
   rodape: string[];
@@ -106,11 +108,15 @@ export function rotuloDaAtividade(a: AtividadeDoExtrato, e: Pick<ExtratoPgdas, '
 
 /**
  * Os dados do relatório. Não confere o extrato: quem chama roda conferirExtrato antes e trava o envio se houver erro.
- * Os 12 meses são os 12 anteriores ao PA; se o extrato listar menos (começo de atividade), vai o que tem.
+ * A lista de meses é o mês do PA (a receita do período, RPA) e os 11 anteriores (pedido do dono em 18/12/2026); se o
+ * extrato listar menos (começo de atividade), vai o que tem. A média e a faixa continuam pelo RBT12 (os 12 antes do PA).
  */
 export function relatorioDoExtrato(e: ExtratoPgdas, regra: RegraIbsCbs): RelatorioPgdas {
   const anteriores = e.meses.filter(m => m.competencia < e.periodo).slice(-12);
-  const meses = anteriores.map(m => ({ rotulo: rotuloDoMes(m.competencia), valor: centavos(m.interno + m.externo) }));
+  const meses = [
+    ...anteriores.slice(-11).map(m => ({ rotulo: rotuloDoMes(m.competencia), valor: centavos(m.interno + m.externo) })),
+    { rotulo: rotuloDoMes(e.periodo), valor: centavos(e.receitaDoPeriodo.interno + e.receitaDoPeriodo.externo) },
+  ];
   const base = e.rbt12Proporcional?.total ?? e.rbt12.total;
   const mesesNaMedia = Math.max(1, Math.min(12, anteriores.length));
   const faixa = faixaDoRbt12(base);
@@ -132,6 +138,7 @@ export function relatorioDoExtrato(e: ExtratoPgdas, regra: RegraIbsCbs): Relator
       sublimite: estab?.sublimite ?? 3600000,
     },
     meses,
+    totalDosMeses: centavos(meses.reduce((t, m) => t + m.valor, 0)),
     aliquotas: e.atividades.map((a, i) => ({
       atividade: rotulos[i],
       receita: a.receita,
