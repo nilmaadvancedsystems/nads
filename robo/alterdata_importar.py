@@ -42,7 +42,11 @@ _PEDIDO = LOTE.strip().upper()
 # o CRED LIQUIDAÇÃO do ano (17/12/2026, o dono: o Creditor da FITO; 309 "CRED LIQUIDAÇÃO 2026", 292 "CRED LIQUIDACAO 2026"): só o já
 # existente, como o MOVIMENTO (fora do LOTES_QUE_CRIA: o robô pesquisa e usa, nunca cria)
 LOTES_EXISTENTES = re.compile(r'^MOVIMENTO \d{4}$|^CRED LIQUIDA[ÇC][ÃA]O \d{4}$')
-LOTE_NADS = _PEDIDO if LOTES_EXISTENTES.match(_PEDIDO) or LOTES_QUE_CRIA.match(_PEDIDO) else 'MOVIMENTO ' + time.strftime('%Y')
+# o lote da integração Online do Fiscal (18/12/2026, o Vitor: as notas da FITO fora da integração "nos lotes Online"):
+# "Int. Online Fiscal - Emp: 00292 - Entradas - 10/2026", só o já existente; vai com o nome como veio (a pesquisa e a conferência
+# do nome ignoram maiúsculas e acentos)
+LOTE_ONLINE = re.compile(r'^INT\. ONLINE FISCAL - EMP: \d{5} - (ENTRADAS|SA[ÍI]DAS) - \d{2}/\d{4}$')
+LOTE_NADS = LOTE.strip() if LOTE_ONLINE.match(_PEDIDO) else _PEDIDO if LOTES_EXISTENTES.match(_PEDIDO) or LOTES_QUE_CRIA.match(_PEDIDO) else 'MOVIMENTO ' + time.strftime('%Y')
 PODE_CRIAR = bool(LOTES_QUE_CRIA.match(LOTE_NADS))
 d = Desktop(backend='win32')
 mensagens = []

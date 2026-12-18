@@ -34,6 +34,8 @@
 
 /** O aviso do pedido enquanto o dono do PC pausou o robô (10/12/2026). */
 const PAUSADO_PELO_DONO = 'pausado pelo Vitor';
+// o lote da integração Online do Fiscal, pelo nome que o Alterdata dá (18/12/2026): o grupo 1 é o código da empresa
+const LOTE_ONLINE = /^Int\. Online Fiscal - Emp: (\d{5}) - (Entradas|Sa[íi]das) - \d{2}\/\d{4}$/i;
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -742,6 +744,11 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     await banco.atualizar(id, { status: 'trabalhando', esperandoContabil: '', sha256, inicioEm: agora(), passos: [], andamento: { pct: 0, etapa, clique: '', em: agora() } });
     if (painel) painel.fazendo('alterdata', 'Importando lançamentos na ' + codigo + ' no Alterdata');
     log('Alterdata: importar', codigo, '"' + lote + '"', id);
+    // os lotes da integração Online do Fiscal (18/12/2026, o Vitor: as notas da FITO que ficaram fora da integração "nos lotes
+    // Online"): "Int. Online Fiscal - Emp: 00292 - Entradas - 10/2026". Só o já existente (o robô pesquisa e usa, nunca cria) e só
+    // o da própria empresa: o Emp do nome tem de ser o código do pedido
+    const loteOnline = lote.match(LOTE_ONLINE);
+    if (loteOnline && Number(loteOnline[1]) !== codigo) return erro('o lote "' + lote + '" é da empresa ' + Number(loteOnline[1]) + ', não da ' + codigo);
     const pasta = pastaVazia(pastaDoPedido(id));
     const destino = path.join(pasta, 'lancamentos ' + codigo + '.xls');
     fs.writeFileSync(destino, buf);
@@ -749,7 +756,7 @@ function criarFilaAlterdata({ banco, rodar, pastaDoPedido, log = () => {}, paine
     // ano que mais aparece nas datas da planilha (a coluna D); o roteiro só usa o lote já existente, nunca cria outro
     // os lotes da Vendas no cartão (04/12/2026, Vitor: "Cielo em CIELO 10/2026 e vendas sem cartão, SAIDAS/2026"): pedidos pelo nome
     // o CRED LIQUIDAÇÃO do ano (17/12/2026, o dono: o Creditor da FITO): lote que já existe no Alterdata; o robô só pesquisa e usa, nunca cria
-    const loteDoPedido = /^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}\/\d{4}$|^SAIDAS\/\d{4}$|^SAIDAS SEM CARTAO \d{2}\/\d{4}$|^BNB [A-Z]{3} A [A-Z]{3}$|^CRED LIQUIDA(Ç|C)(Ã|A)O \d{4}$|^SICOOB \d{2}\/\d{4}$/.test(lote.toUpperCase()) ? lote.toUpperCase() : '';
+    const loteDoPedido = /^(CIELO|REDE|GETNET|STONE|PAGBANK) \d{2}\/\d{4}$|^SAIDAS\/\d{4}$|^SAIDAS SEM CARTAO \d{2}\/\d{4}$|^BNB [A-Z]{3} A [A-Z]{3}$|^CRED LIQUIDA(Ç|C)(Ã|A)O \d{4}$|^SICOOB \d{2}\/\d{4}$/.test(lote.toUpperCase()) ? lote.toUpperCase() : loteOnline ? lote : '';
     const r = await comPrazo('importar', { codigo, lote: loteDoPedido || loteDoAno(buf), destino }, passo, clique);
     const msgs = Array.isArray(r.mensagens) ? r.mensagens.map(m => String(m).slice(0, 300)).slice(0, 10) : [];
     if (apagarPasta) { try { fs.rmSync(pasta, { recursive: true, force: true }); } catch (err) { log('Alterdata: não apaguei a pasta', pasta, err.message); } }
