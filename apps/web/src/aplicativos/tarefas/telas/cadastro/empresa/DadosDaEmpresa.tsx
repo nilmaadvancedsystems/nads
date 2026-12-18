@@ -8,9 +8,10 @@
 //     Fiscal (29/10/2026: segmento, monofásico, ICMS-ST, antecipação, DIFAL, retenções, benefício, parcelamento…).
 // Cada opção numa linha solta (ConfigLinha): o nome, a descrição curta e o controle à direita.
 import { empresas } from '@nads/core';
-import { BotaoAcao, BotaoIcone, ConfigLinha, ConfigSecao, Icone, Interruptor, LogoSci, MenuSuspenso, SeletorMes, useCarregando } from '@nads/ui';
+import { BotaoAcao, BotaoIcone, ConfigLinha, ConfigSecao, Icone, Interruptor, LogoSci, MenuSuspenso, SeletorMes, useCarregando, useRetorno } from '@nads/ui';
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { copiarTexto } from '../../dp/copiarTexto';
 import { JanelaDaReceita } from './JanelaDaReceita';
 import { useCcmeiDaEmpresa, useDadosDaEmpresa } from './useDadosDaEmpresa';
 
@@ -94,6 +95,7 @@ function Identificacao({ vm, daReceita, acaoDaReceita }: { vm: ReturnType<typeof
   const [editando, setEditando] = useState(false);
   const [t, setT] = useState({ cnpj: '', fantasia: '', inscricaoEstadual: '', endereco: '' });
   const [erro, setErro] = useState<string | null>(null);
+  const { toast } = useRetorno();
   const cnpj = vm.cnpj ? empresas.cadastro.cnpjFormatado(vm.cnpj) : '';
   const abrir = () => { setT({ cnpj, fantasia: d.fantasia.valor, inscricaoEstadual: d.inscricaoEstadual.valor, endereco: d.endereco.valor }); setErro(null); setEditando(true); };
   const salvar = () => { const e = vm.gravarDadosManuais(t); setErro(e); if (!e) setEditando(false); };
@@ -121,7 +123,15 @@ function Identificacao({ vm, daReceita, acaoDaReceita }: { vm: ReturnType<typeof
           </>
         ) : (
           <>
-            <Dado rotulo="CNPJ" valor={cnpj} />
+            {/* o Copiar ao lado do CNPJ (18/12/2026: "um botão de copiar o CNPJ do cadastro da empresa"): formatado, como aparece */}
+            {cnpj ? (
+              <Dado rotulo="CNPJ">
+                <span className="cad-dado-linha">
+                  <span className="cad-dado-valor">{cnpj}</span>
+                  <BotaoIcone icone="copiar" pequeno titulo="Copiar o CNPJ" onClick={() => { void copiarTexto(cnpj).then(ok => toast(ok ? 'Copiado.' : 'Não consegui copiar.')); }} />
+                </span>
+              </Dado>
+            ) : <Dado rotulo="CNPJ" valor="" />}
             <Dado rotulo="Código no Alterdata" valor={vm.empresa?.codigo != null ? String(vm.empresa.codigo) : ''} />
             <Dado rotulo="Nome fantasia" valor={d.fantasia.valor} manual={d.fantasia.manual} />
             <Dado rotulo="Inscrição estadual" valor={d.inscricaoEstadual.valor} manual={d.inscricaoEstadual.manual} />
